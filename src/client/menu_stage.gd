@@ -14,6 +14,9 @@ const MIN_DISTANCE := 2.6
 const MAX_DISTANCE := 6.4
 const FOV := 30.0
 const PEDESTAL_HEIGHT := 0.16
+## How far the camera wanders by itself and after the mouse, metres.
+const BREATH := 0.035
+const LOOK_AFTER := 0.09
 
 ## Seconds a thrown polearm is gone when the throw is shown off.
 const THROW_AWAY := 0.4
@@ -54,11 +57,16 @@ var _target_distance := DISTANCE
 ## How far to the right of the screen's centre the hero stands, metres.
 var _shift := 0.0
 var _target_shift := 0.0
+## What is only scenery, far behind and in the air: a mod's own scene takes its place.
+var _decor: Node3D
+var _clock := 0.0
+var _lean := Vector2.ZERO
 
 
 func _ready() -> void:
 	_build_world()
 	_build_pedestal()
+	_build_decor()
 	_pivot = Node3D.new()
 	_pivot.position.y = PEDESTAL_HEIGHT
 	add_child(_pivot)
@@ -154,6 +162,7 @@ func _process(delta: float) -> void:
 		_spin = 0.0
 	_distance = lerpf(_distance, _target_distance, ease_by)
 	_shift = lerpf(_shift, _target_shift, ease_by)
+	_breathe(delta)
 	_place()
 	if animator:
 		animator.update(delta, _pivot.global_position, -_pivot.global_basis.z, true)
@@ -305,7 +314,7 @@ func _place() -> void:
 	# From afar the whole figure is in the frame; up close the camera rises to the chest and the face.
 	var near := inverse_lerp(DISTANCE, MIN_DISTANCE, minf(_distance, DISTANCE))
 	var look := Vector3(0.0, lerpf(1.02, 1.42, near) + PEDESTAL_HEIGHT * 0.5, 0.0)
-	camera.position = look + Vector3(0.0, 0.18, 1.0).normalized() * _distance
+	camera.position = look + Vector3(0.0, 0.18, 1.0).normalized() * _distance + Vector3(_lean.x, _lean.y, 0.0)
 	camera.look_at(look)
 	# Shifts the picture sideways without turning the camera; closer up the same share of the screen.
 	camera.h_offset = -_shift * _distance / DISTANCE
@@ -372,9 +381,112 @@ func replace_scene(scene: Node3D, hero_stays: bool, camera_at: Variant = null) -
 		_environment = null
 		_env = null
 	_pivot.visible = hero_stays
+	_decor.visible = false
 	_camera_at = camera_at if camera_at is Transform3D else null
 	add_child(scene)
 	_place()
+
+
+## The camera is never quite still: it sways a little by itself and leans after the mouse.
+func _breathe(delta: float) -> void:
+	var to := Vector2.ZERO
+	if UiMotion.enabled():
+		_clock += delta
+		var view := get_viewport().get_visible_rect().size
+		var mouse := Vector2.ZERO
+		if view.x > 0.0 and view.y > 0.0:
+			mouse = (get_viewport().get_mouse_position() / view - Vector2(0.5, 0.5)).clamp(-Vector2(0.5, 0.5),
+				Vector2(0.5, 0.5))
+		to = Vector2(sin(_clock * 0.21), sin(_clock * 0.33)) * BREATH + Vector2(mouse.x, -mouse.y * 0.5) * LOOK_AFTER * 2.0
+	_lean = _lean.lerp(to, 1.0 - exp(-delta * 2.5))
+	if _decor:
+		var motes := _decor.get_node("Motes") as CPUParticles3D
+		motes.speed_scale = 1.0 if Settings.values.menu_motion else 0.0
+
+
+## Far ruins standing in the haze, and pale motes drifting up past the pedestal.
+func _build_decor() -> void:
+	_decor = Node3D.new()
+	_decor.name = "Decor"
+	add_child(_decor)
+	var stone := Palette.level(Color(0.028, 0.036, 0.07))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2512
+	# A broken ring, half sunk, off behind the hero's shoulder.
+	var ring := TorusMesh.new()
+	ring.inner_radius = 6.2
+	ring.outer_radius = 7.0
+	ring.rings = 48
+	ring.ring_segments = 8
+	var arch := _scenery(ring, stone, Vector3(9.0, -1.2, -34.0))
+	arch.rotation = Vector3(deg_to_rad(90.0), deg_to_rad(-24.0), deg_to_rad(9.0))
+	# Leaning stones at several depths, none behind the hero itself.
+	for i in 26:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var far := rng.randf_range(22.0, 50.0)
+		var height := rng.randf_range(0.6, 2.6) * (1.7 if i % 9 == 0 and far > 34.0 else 1.0)
+		var block := BoxMesh.new()
+		block.size = Vector3(rng.randf_range(0.35, 1.1), height, rng.randf_range(0.3, 0.9))
+		var at := Vector3(side * rng.randf_range(3.5, 5.0 + far * 0.55), height * 0.38, -far)
+		var rock := _scenery(block, stone, at)
+		rock.rotation = Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(0.0, TAU), rng.randf_range(-0.28, 0.28))
+	_decor.add_child(_motes())
+
+
+func _scenery(mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = material
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_decor.add_child(mi)
+	return mi
+
+
+func _motes() -> CPUParticles3D:
+	var dot := GradientTexture2D.new()
+	dot.width = 32
+	dot.height = 32
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	dot.gradient = fade
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	glow.vertex_color_use_as_albedo = true
+	glow.albedo_texture = dot
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.05, 0.05)
+	quad.material = glow
+	var motes := CPUParticles3D.new()
+	motes.name = "Motes"
+	motes.mesh = quad
+	motes.amount = 110
+	motes.lifetime = 14.0
+	motes.preprocess = 14.0  # the air is full from the first frame
+	motes.fixed_fps = 30
+	motes.position = Vector3(0.0, 1.6, -4.0)
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(9.0, 2.2, 6.0)
+	motes.direction = Vector3(0.3, 1.0, 0.0)
+	motes.spread = 35.0
+	motes.gravity = Vector3.ZERO
+	motes.initial_velocity_min = 0.03
+	motes.initial_velocity_max = 0.14
+	motes.scale_amount_min = 0.35
+	motes.scale_amount_max = 1.3
+	motes.color = Color(0.55, 0.82, 1.0, 0.55)
+	var life := Gradient.new()
+	life.offsets = PackedFloat32Array([0.0, 0.2, 0.75, 1.0])
+	life.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)])
+	motes.color_ramp = life
+	return motes
 
 
 func _apply_graphics() -> void:

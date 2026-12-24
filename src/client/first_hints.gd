@@ -29,6 +29,8 @@ func _init() -> void:
 		add_theme_constant_override("margin_" + side, 6)
 	cut = Vector2(8, 8)
 	seed = 41
+	# Lighter than the panels that stay: it comes and goes over the fight.
+	color = Color(UiStyle.ink, 0.78)
 	_label = HudStyle.label(17, 600, UiStyle.bone)
 	_label.custom_minimum_size.x = WIDTH
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

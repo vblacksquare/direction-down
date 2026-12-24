@@ -282,10 +282,33 @@ as `{name}` from `values`, as in `DESC` (without a phrase and stats, the first l
 without Russian texts shows those of its first language. The mod lower in the order wins, so a mod can also reword
 the game or another mod.
 
-To translate the game, make a `client` mod with `"languages": ["en"]` and a `lang/en.json` that has the keys of
-`mods/core/lang/ru.json`, and `LANGUAGE_NAME`, the language's own name for itself ("English"). That key puts the
-language on the settings page (it appears there once there are two); a mod that only translates its own items leaves it
-out. The game starts in the system's language if somebody brings it, and a change applies on restart.
+The game itself speaks Russian and English. On the settings page the player picks one of these, a language a mod
+brought, or "as the system": a language of the system's that somebody brings, otherwise Russian for a Russian,
+Ukrainian or Belarusian system and English for the rest. `--lang=xx` after `--` overrides the setting for a run. A
+change applies at once.
+
+**Add a language to the game.** Make a mod with `"side": "client"`, `"languages": ["de"]` and `lang/de.json`, a
+`{"KEY": "text"}` file with the keys of `mods/core/lang/en.json`. It must have `LANGUAGE_NAME`, the language's own name
+for itself ("Deutsch"): that key puts the language on the settings page. Keys you leave out are shown in Russian.
+
+**Translate another mod.** The same, with the keys of that mod's `lang/` files; add `"optional": ["that_mod"]` so yours
+loads after it. Leave `LANGUAGE_NAME` out if the game already speaks the language: a `client` mod with `lang/en.json`
+translates a Russian mod into English. A mod that only translates its own content leaves it out too.
+
+What a translation has to keep:
+
+- the values a text takes: `{name}`, `{0}`, `%s`, `%d` (the `%` ones in the same order, a percent sign as `%%`), tags
+  and line breaks;
+- the leading and trailing spaces of a text, where it has them;
+- an elite's name may be `"m|f|n"` forms, chosen by the enemy's `ENEMY_<ID>_GENDER` (`m`, `f` or `n`); a language
+  without grammatical gender gives one form.
+
+[glossary-en.md](glossary-en.md) has the terms and the voice of the English. `tools/tests/translations.gd` checks the
+game's own two dictionaries and names every key that lacks a text in one of them.
+
+**Text your code writes.** A `Control` whose text is a bare key follows a change of language by itself. What you compose
+(`tr()` with values) you have to write again on `NOTIFICATION_TRANSLATION_CHANGED`. The game's screens are built anew
+on a change, so their hooks (`menu.ready`, `lobby.ready`, `settings.page` and the others) fire again with new boxes.
 
 ## Build and install
 
@@ -970,7 +993,7 @@ its lights and environment), `hero` to false to leave the hero out, and `camera`
 elsewhere. It runs each time the menu comes back, so build a new node every time.
 
 `menu.ready` may move and remove the game's own parts of `box`. They are its children by name: `NameRow`, `Gap`,
-`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
+`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `LastRun`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
 `Settings`, `Intro`, `Quit` (some are there only when the game has what they show: ask with `box.has_node`).
 
 ```gdscript
@@ -2650,7 +2673,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 - `"upper": true` (since API 1.20) plays it from the waist up, over whatever the body is doing: the legs run or fly on, and
   the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
   with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
-  skeleton; of a `hurt` only the jolt is laid over the pose.
+  skeleton; of a `hurt` only the jolt is laid over the pose. A hand that is behind the back as such a clip comes or goes
+  swings round the hip, not through it (bones `upper_arm.R`, `forearm.R`, `hand.R` and `.L`).
 - `"legs": 1.0` with `upper` (since API 1.20) lets the hips, the legs and the height of the body follow the clip too, that far,
   while he stays where he is; the faster he goes the less of it is left, and at 3 m/s the legs do only what they did.
 - `"held": 0.35` with `upper` (since API 1.20) repeats the clip, and playing it again only prolongs it: it goes on for that many
@@ -3390,8 +3414,9 @@ func _mod_init() -> void:
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
 `evacuation` is the Rotten Tree's: the ship in orbit locks its gun on the boss point through the sight that unfolded there during
-the fight and holds it, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever
-is in the zone at the end is saved; then the ship fires and burns the whole sector with every enemy and player left in it.
+the fight and holds it, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. As soon
+as every living player is in the zone the countdown is cut to its last seconds; if somebody steps out before those run
+out, the whole countdown comes back, less the time gone. Whoever is in the zone at the end is saved; then the ship fires and burns the whole sector with every enemy and player left in it.
 The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, changed by the boss's
 `evacuation` or the hook `evacuation.start`):
 
@@ -3400,6 +3425,7 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 | `charge` | 3 | Seconds from the boss's death until the gun is locked on and the zone opens |
 | `radius` | 9 | The landing zone, metres |
 | `time` | 180 | Seconds from the first wish to leave to the departure |
+| `ready_time` | 3 | How many are left of them once every living player is in the zone; the fog rushes in from where it stood, and on a journey a vote starts these seconds again (since API 1.20) |
 | `poison_time` | 60 | How many of the last seconds the fog poisons |
 | `poison`, `poison_every` | `void_poison`, 10 | The effect, and the seconds between its stacks |
 | `rush` | 1.6 | 1: the fog comes evenly; more: fast at first, slower near the zone |
@@ -3643,6 +3669,7 @@ console's stay. A value outside the limits is kept within them.
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
 | `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
+| `evacuation_ready_time` | 3 | 0-3600 | ... how many are left once every living player is in the zone; as many as `evacuation_time` or more: never cut short (since API 1.20) |
 | `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
@@ -3730,7 +3757,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
@@ -3774,7 +3801,9 @@ The words are `TIDE_WARNING`, `TIDE_WARNING_LINE` (`%d`: seconds), `TIDE_RISING`
 slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
 
 `mods_src/example_ice_planet` is a planet with all of this but `shape` and `tide`. The base game's second planet,
-`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too.
+`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too. The third, `native_city`
+(`mods/core/planet_native_city.gd`), has a generator of its own (`city_plan.gd`), [windows that go out](level-blocks.md#the-last-city-the-third-planet)
+and watchtowers whose beams follow the run's clock (`city_watch.gd`): all of it through the same calls a mod has.
 
 `mods_src/example_journey` is a mode of three levels in a row.
 
@@ -3979,6 +4008,10 @@ with `<name_key>_LORE` as its lines when the mod has that translation; every car
 api.record({"id": "drowned_bell", "order": 100, "found_by": "object:mymod_bell"})
 api.place({"id": "bell_tower", "order": 100, "found_by": "object:mymod_bell"})
 ```
+
+The chosen line is shown on a small stage, with no code of the mod's: a creature's `model` in its `idle`, or its
+`view`, which is then called with `world` null; for a place found by `object:<id>` that map object, by `camp:<id>`
+the camp's `core`, by `planet:<id>` a globe in the planet's `fog_color`. What has not been met stands as a dark shape.
 
 Names are `RECORD_<ID>_TITLE` and `_TEXT`, `PLACE_<ID>_NAME` and `_DESC`. `"needs"` works as for achievements: while
 the content is missing the entry is not listed.
@@ -4446,6 +4479,7 @@ mods that change different ones work together; of two that replace the same one 
 | `minimap`, `team` | the map; the other players |
 | `boss_bar`, `evacuation_bar`, `flight_bar`, `elite_tag`, `enemy_bars` | the boss's health; the way off the planet; the flight to the next one; the aimed elite's name; bars over enemies |
 | `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
+| `danger_vignette` | the red edges of the screen while the health is low or a heavy hit lands |
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |
 | `first_hints` | the newcomer's hint at the bottom |

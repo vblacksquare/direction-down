@@ -52,17 +52,19 @@ func _run() -> void:
 
 func _check_route() -> void:
 	_check("the story is a journey", [GameModeDef.now().id, Journey.on()], ["story", true])
-	_check("the base game goes from the first planet to the coast", Journey.route(), ["", "ashen_coast"])
-	var coast: PlanetDef = Content.planets["ashen_coast"]
+	_check("the base game goes from the first planet to the coast and the last city", Journey.route(),
+		["", "ashen_coast", "native_city"])
+	var others: Dictionary = Content.planets.duplicate()
 	Content.planets.erase("ashen_coast")
+	Content.planets.erase("native_city")
 	_check("with one planet the route is that one", [Journey.route(), Journey.planet_at(0), Journey.planet_at(5)],
 		[[""], "", ""])
-	Content.planets["ashen_coast"] = coast
+	Content.planets.assign(others)
 	Content.register_planet(PlanetDef.new({"id": "early", "journey_order": 10}))
 	Content.register_planet(PlanetDef.new({"id": "own_mode_only", "journey_order": -1}))
-	_check("registered planets join it, by their order", Journey.route(), ["", "early", "ashen_coast"])
+	_check("registered planets join it, by their order", Journey.route(), ["", "early", "ashen_coast", "native_city"])
 	_check("it goes round", [Journey.planet_at(0), Journey.planet_at(1), Journey.planet_at(2), Journey.planet_at(3),
-		Journey.planet_at(4)], ["", "early", "ashen_coast", "", "early"])
+		Journey.planet_at(4)], ["", "early", "ashen_coast", "native_city", ""])
 	var api := ModApi.new(ModInfo.from_file("res://mods_src/example_journey/mod.json"))
 	api.journey(["ashen_coast", "nowhere", ""])
 	_check("a mod sets the whole route, unknown planets left out", Journey.route(), ["ashen_coast", ""])
@@ -70,7 +72,7 @@ func _check_route() -> void:
 	Content.journey_route.clear()
 	GameModeDef.select("story")
 	GameModeDef.current.planet = "ashen_coast"
-	_check("a mode's own planet is where it starts", [Journey.planet_at(0), Journey.planet_at(1)], ["ashen_coast", ""])
+	_check("a mode's own planet is where it starts", [Journey.planet_at(0), Journey.planet_at(1)], ["ashen_coast", "native_city"])
 	GameModeDef.current.planet = ""
 	for id: String in ["early", "own_mode_only"]:
 		Content.planets.erase(id)
@@ -101,7 +103,8 @@ func _check_travel() -> void:
 	var hooks := _hooks()
 	var counts: Array = []
 	var planets: Array = []
-	for stage in 4:
+	# Twice round the three planets, so that what a planet leaves behind is seen the second time.
+	for stage in 6:
 		await _frames(3)
 		var before := _world.level
 		a.hp = 37.0
@@ -173,14 +176,14 @@ func _check_travel() -> void:
 		_check("... the alarm stays raised: the planet's people are warned", _world.director.alarms.raised, ["natives"] as Array[String])
 		counts.append(_counts())
 		_world.saved_players.clear()
-	_check("the stages came in order", _changed.map(func(c: Array) -> int: return c[0]), [1, 2, 3, 4])
-	_check("... round the planets", planets, ["ashen_coast", "", "ashen_coast", ""])
+	_check("the stages came in order", _changed.map(func(c: Array) -> int: return c[0]), [1, 2, 3, 4, 5, 6])
+	_check("... round the planets", planets, ["ashen_coast", "native_city", "", "ashen_coast", "native_city", ""])
 	for name: String in COUNTED:
 		var seen: Array = counts.map(func(c: Dictionary) -> int: return c[name])
-		# Stages 2 and 4 are on the same planet with the same seed.
-		_check("%s do not pile up (%s)" % [name, seen], seen[3] <= seen[1] + 8, true)
+		# Stages 3 and 6 are on the same planet with the same seed.
+		_check("%s do not pile up (%s)" % [name, seen], seen[5] <= seen[2] + 8, true)
 	var memory: Array = counts.map(func(c: Dictionary) -> int: return c.memory)
-	_check("memory does not grow with the stages (%s)" % [memory], memory[3] - memory[1] < 4 * 1024 * 1024, true)
+	_check("memory does not grow with the stages (%s)" % [memory], memory[5] - memory[2] < 4 * 1024 * 1024, true)
 	_same_level = false
 	_world._reset_run()
 	await _frames(3)

@@ -45,7 +45,7 @@ func update(view: EvacuationView, p: Player) -> void:
 			var kills := Evacuation.fog_kills(view.state, view.clock)
 			var about := "HUD_EVACUATION_COMING"
 			if Evacuation.in_zone(view.state, p.position):
-				about = "HUD_EVACUATION_INSIDE"
+				about = "HUD_EVACUATION_ALL_INSIDE" if view.state.hurried else "HUD_EVACUATION_INSIDE"
 			elif kills:
 				about = "HUD_EVACUATION_KILLS"
 			_say("HUD_EVACUATION_LEAVING", about)

@@ -23,7 +23,8 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 ```
 
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
-(prints a `[report]` line and exits), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
+(prints a `[report]` line and exits), `--lang=xx` (the language for this run: `ru`, `en` or one a mod
+brings), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
 `--test-elite=ID` (every enemy the director buys is that elite: `fiery`, `shielded`, `fast`),
 `--test-evacuation=SECONDS` (the countdown to the departure takes that long, its deadly part a third of it; the
@@ -52,6 +53,7 @@ Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in p
 `tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
 download and join, against a local mock of GitHub. All of them run the game in a temporary `HOME`, so none reads or
 writes your settings and profile. CI, releases and exports: [docs/building.md](docs/building.md).
+The client that installs versions and mods from GitHub: [docs/client.md](docs/client.md).
 
 What of the first version's spec is in, and what nobody has seen yet: [docs/v1-status.md](docs/v1-status.md).
 
@@ -280,19 +282,22 @@ takes a copy of a card and gives another of the same rarity. Cards come in packs
 "Реквием" (souls, songs and the risen dead), "Бастион" (blows put out and given back), "Реликвии" (old things with a
 will of their own) and the vows (each gives one thing and takes another). A chest draws the pack first, each with the same chance, then a card inside it.
 
-What a player walks up to and deals with stands 6 to 10 metres tall and is told from the others across the map by its
+What a player walks up to and deals with stands 2 to 3 metres tall and is told from the others across the map by its
 outline, its material, its colour (the same on the minimap) and the sign over it, which goes out once it is spent:
 
 | | Outline | Made of | Colour | Sign |
 | --- | --- | --- | --- | --- |
-| Altar of blood | a ribcage over a bowl of teeth | bone | red | a drop |
+| Altar of blood | a headless giant on its knees, blood in its hands | stone | dark red | none |
 | Altar of chance | a thin column with the reels of a machine | brass | gold | a die |
 | Altar of challenge | a broad gate with horns, swords left before it | forged iron | violet | crossed swords |
 | Terminal | a stall under a striped awning | wood and cloth | turquoise | a hand of cards |
 | Exchanger | two crossed rings over toothed wheels | green bronze | green | two arrows |
 | Stone of the ancients | a hooded statue bent over a book | plain stone | none: no light in it | none |
 
-Their models are built by `tools/blender/build_structures.py`; `tools/blender/preview_level.py --put` stands them in a level.
+Their models are built by `tools/blender/build_structures.py`, but for the altar of blood: it was grown from a concept
+(`docs/images/structures/concepts.jpg`) by an image-to-3D model and made fit for the game by `tools/blender/fit_structure.py`.
+They are modelled three times as large as they stand (`STRUCTURE_SCALE` in `mods/core/altars.gd`).
+`tools/blender/preview_level.py --put` stands them in a level.
 
 ## How enemies find their way
 

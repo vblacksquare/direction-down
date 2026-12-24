@@ -8,14 +8,33 @@ extends CanvasLayer
 
 ## Seconds after the last combat action that the HUD stays in combat mode.
 const COMBAT_HOLD := 4.0
-## Opacity of the calm parts (currency, items, time) in combat.
+## Opacity of the calm parts (currency, items) in combat.
 const COMBAT_DIM := 0.38
+## The time and the difficulty stay readable in a fight: the run's pressure is in them.
+const TIMER_DIM := 0.75
 ## A hit only points at the nearest enemy when it is this close (melee range and a margin).
 const HIT_RANGE := 12.0
 ## Size of the boss's health between the panels of the open sheet.
 const BOSS_BAR_SHRUNK := 0.62
 ## Between the slots of the ability bar, pixels.
 const SLOT_GAP := 8
+## The sides of an item in the strip, largest first: the strip takes the first that keeps it short.
+const ITEM_SIDES: Array[float] = [36.0, 31.0, 27.0]
+const ITEM_GAP := 3
+## Rows of the item strip that are still a strip, not a wall.
+const ITEM_ROWS := 4
+## The item strip is no wider than this.
+const ITEMS_WIDE := 340.0
+## The vitals are this wide.
+const VITALS_WIDTH := 286.0
+## The newcomer's hint stays at the very bottom while its text can be this wide between the health and the abilities.
+const HINT_NARROWEST := 360.0
+## A canvas lower than this (a large interface on a small screen) has no room for everything at once.
+const SMALL_CANVAS := 560.0
+## A picked up card's words wrap past this, so that its band fits between the corners.
+const PICKUP_TEXT := 300.0
+## Toasts on screen at once: the older ones make way.
+const TOASTS_MOST := 3
 
 var world: World
 var _gold_label: Label
@@ -44,6 +63,10 @@ var _effects: HudWidgets.EffectRow
 var _hp_bar: HudWidgets.VitalBar
 var _mana_bar: HudWidgets.ManaBar
 var _mana_label: Label
+var _danger: HudWidgets.DangerVignette
+## Health plus barrier a frame ago, to feel a hit; the punch of the number after one, 1 down to 0.
+var _life_shown := -1.0
+var _punch := 0.0
 var _abilities: HFlowContainer
 var _charge: HudWidgets.ChargeArc
 ## Movement skills (the strafe), on the ability bar after the weapons.
@@ -60,6 +83,8 @@ var _toasts: VBoxContainer
 var _pickup: InkPanel
 var _pickup_icon: Control
 var _pickup_name: Label
+var _pickup_rarity: Label
+var _pickup_look: HudWidgets.PickupLook
 var _pickup_text: Label
 var _pickup_tween: Tween
 var _hint: InkPanel
@@ -118,6 +143,7 @@ var _stash: Control
 
 
 func _ready() -> void:
+	Relang.watch(self, _retext)
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -126,6 +152,11 @@ func _ready() -> void:
 	_stash = Control.new()
 	_stash.visible = false
 	add_child(_stash)
+
+	# Under all of the HUD: the screen itself says that the health is low.
+	_danger = HudWidgets.DangerVignette.new()
+	root.add_child(_danger)
+	_danger.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	enemy_bars = EnemyBars.new()
 	root.add_child(enemy_bars)
@@ -160,11 +191,11 @@ func _ready() -> void:
 		money.add_child(label)
 		_currency_labels[id] = label
 		_purses[id] = PurseCount.new(label, def.color, func(n: int) -> String: return "%s %d" % [tr(def.name_key), n])
-	# Four to a row: a longer one would run under the boss's health.
+	# _arrange sizes it by what it holds.
 	_items_box = HFlowContainer.new()
-	_items_box.custom_minimum_size = Vector2(4 * HudWidgets.ItemIcon.SIDE + 3 * 5, 0)
-	_items_box.add_theme_constant_override("h_separation", 5)
-	_items_box.add_theme_constant_override("v_separation", 5)
+	_items_box.custom_minimum_size = Vector2(4 * ITEM_SIDES[0] + 3 * ITEM_GAP, 0)
+	_items_box.add_theme_constant_override("h_separation", ITEM_GAP)
+	_items_box.add_theme_constant_override("v_separation", ITEM_GAP)
 	_items_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_items_box, Control.PRESET_TOP_LEFT, Vector2(26, 66))
 	root.add_child(_items_box)
@@ -201,7 +232,8 @@ func _ready() -> void:
 	_team_box = VBoxContainer.new()
 	_team_box.add_theme_constant_override("separation", 6)
 	_team_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pin(_team_box, Control.PRESET_CENTER_LEFT, Vector2(0, -60))
+	# _arrange puts it at the middle of the left edge, or under the item strip when that reaches so far.
+	_pin(_team_box, Control.PRESET_TOP_LEFT, Vector2(0, 220))
 	root.add_child(_team_box)
 
 	_covered.assign([gold, _items_box, timer_strip, _team_box])
@@ -211,7 +243,7 @@ func _ready() -> void:
 	# The lines of the display face are taller than its digits: the rows may overlap a little.
 	vitals.add_theme_constant_override("separation", -2)
 	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vitals.custom_minimum_size = Vector2(224, 0)
+	vitals.custom_minimum_size = Vector2(VITALS_WIDTH, 0)
 	_pin(vitals, Control.PRESET_BOTTOM_LEFT, Vector2(26, -16), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(vitals)
 	_effects = HudWidgets.EffectRow.new()
@@ -221,17 +253,17 @@ func _ready() -> void:
 	numbers.add_theme_constant_override("separation", 6)
 	numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vitals.add_child(numbers)
-	_hp_label = _edged(42)
+	_hp_label = _edged(56)
 	numbers.add_child(_hp_label)
-	_hp_max_label = _edged(18, Color(UiStyle.bone, 0.8))
+	_hp_max_label = _edged(21, Color(UiStyle.bone, 0.8))
 	numbers.add_child(_hp_max_label)
-	_barrier_label = _edged(18, UiStyle.barrier)
+	_barrier_label = _edged(21, UiStyle.barrier)
 	numbers.add_child(_barrier_label)
 	# On the base line of the big number.
 	var face := HudStyle.display()
 	for l: Label in [_hp_max_label, _barrier_label]:
 		l.size_flags_vertical = Control.SIZE_SHRINK_END
-		l.custom_minimum_size.y = face.get_height(18) + face.get_descent(42) - face.get_descent(18)
+		l.custom_minimum_size.y = face.get_height(21) + face.get_descent(56) - face.get_descent(21)
 	_hp_bar = HudWidgets.VitalBar.new()
 	vitals.add_child(_hp_bar)
 	var mana_row := HBoxContainer.new()
@@ -242,7 +274,7 @@ func _ready() -> void:
 	_mana_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mana_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mana_row.add_child(_mana_bar)
-	_mana_label = _edged(17, UiStyle.mana)
+	_mana_label = _edged(21, UiStyle.mana)
 	mana_row.add_child(_mana_label)
 
 	# Bottom right: abilities, seven to a row, further rows above (a mod may add any number).
@@ -263,25 +295,29 @@ func _ready() -> void:
 	_abilities.add_child(_movement)
 
 	# Bottom centre, above: the item just picked up.
-	_pickup = InkPanel.make(Vector4(34, 8, 42, 8), Vector2(14, 14), 4)
+	_pickup = InkPanel.make(Vector4(24, 2, 30, 6), Vector2(14, 14), 4)
 	_pin(_pickup, Control.PRESET_CENTER_BOTTOM, Vector2(0, -128), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(_pickup)
+	_pickup_look = HudWidgets.PickupLook.new()
+	_pickup.add_child(_pickup_look)
 	var pick_row := HBoxContainer.new()
-	pick_row.add_theme_constant_override("separation", 14)
+	pick_row.add_theme_constant_override("separation", 12)
 	pick_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pickup.add_child(pick_row)
 	_pickup_icon = Control.new()
-	_pickup_icon.custom_minimum_size = Vector2(36, 36)
+	_pickup_icon.custom_minimum_size = Vector2.ONE * HudWidgets.PickupLook.ICON
 	_pickup_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pickup_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pick_row.add_child(_pickup_icon)
 	var pick_text := VBoxContainer.new()
-	pick_text.add_theme_constant_override("separation", 0)
+	pick_text.add_theme_constant_override("separation", -3)
 	pick_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pick_row.add_child(pick_text)
-	_pickup_name = HudStyle.caption(21)
+	_pickup_rarity = HudStyle.caption(14, UiStyle.dim)
+	pick_text.add_child(_pickup_rarity)
+	_pickup_name = HudStyle.caption(24)
 	pick_text.add_child(_pickup_name)
-	_pickup_text = HudStyle.label(15, 400, Color(UiStyle.bone, 0.8))
+	_pickup_text = HudStyle.label(15, 400, Color(UiStyle.bone, 0.85))
 	pick_text.add_child(_pickup_text)
 	_pickup.visible = false
 
@@ -297,6 +333,12 @@ func _ready() -> void:
 	_flight_bar = FlightBar.new()
 	_pin(_flight_bar, Control.PRESET_CENTER_TOP, Vector2(0, 12), Control.GROW_DIRECTION_BOTH)
 	root.add_child(_flight_bar)
+
+	# No slab under the lines of these two: an edge of ink lets them be read over the sky.
+	for bar: Control in [_evacuation_bar, _flight_bar]:
+		for line: Label in bar.get_children():
+			line.add_theme_color_override("font_outline_color", UiStyle.ink)
+			line.add_theme_constant_override("outline_size", 8)
 
 	# Top centre: other messages.
 	_toasts = VBoxContainer.new()
@@ -377,6 +419,7 @@ func _ready() -> void:
 	run_screen.lobby_pressed.connect(func() -> void: world.request_lobby())
 	run_screen.menu_pressed.connect(func() -> void: world.leave_requested.emit())
 
+	_part("danger_vignette", _danger)
 	_part("enemy_bars", enemy_bars)
 	_part("pings", marks)
 	_part("damage_indicator", _hit)
@@ -445,47 +488,155 @@ func _arrange() -> void:
 	var gold: Control = (_parts["gold"] as HudPart).control
 	var vitals: Control = (_parts["vitals"] as HudPart).control
 	var canvas := _root.size
+	_fit_abilities()
+	if not (_parts["vitals"] as HudPart).moved():
+		# Narrower when the ability bar leaves less: large interface on a small screen.
+		var free := _abilities.position.x - vitals.position.x - 12.0
+		var wide := floorf(clampf(free, 180.0, VITALS_WIDTH))
+		if vitals.custom_minimum_size.x != wide:
+			vitals.custom_minimum_size.x = wide
 	if not (_parts["minimap"] as HudPart).moved():
 		_drop_to(_minimap, maxf(92.0, timer.position.y + timer.size.y + 4.0))
 	if not (_parts["first_hints"] as HudPart).moved():
 		# Between the corner blocks if there is room, else above them and narrow enough to pass the minimap.
-		var side := maxf(vitals.position.x + vitals.size.x, canvas.x - _abilities.position.x)
-		var narrow := canvas.x * 0.5 - (FirstHints.WIDTH * 0.5 + 22.0) < side + 8.0
+		var gap := _bottom_gap(vitals)
+		var room := gap.y - gap.x - 44.0
+		var narrow := room < HINT_NARROWEST
 		var between := canvas.x - 2.0 * (canvas.x - _minimap.position.x) - 60.0
-		_first_hints.set_width(clampf(between, 260.0, FirstHints.WIDTH) if narrow else FirstHints.WIDTH)
-		var bottom := -(maxf(vitals.size.y, _abilities.size.y) + 30.0) if narrow else -24.0
-		if _first_hints.offset_bottom != bottom:
-			_first_hints.offset_top = bottom
-			_first_hints.offset_bottom = bottom
-	if not (_parts["captions"] as HudPart).moved():
-		# Over the picked up item's band; on a small canvas over the hint, clear of the crosshair.
-		var low := -200.0
-		if canvas.y < 560.0:
-			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
-			if _first_hints.visible:
-				low = _first_hints.position.y - canvas.y - 4.0
-		if _captions.offset_bottom != low:
-			_captions.offset_top = low
-			_captions.offset_bottom = low
+		_first_hints.set_width(clampf(between, 260.0, FirstHints.WIDTH) if narrow else minf(room, FirstHints.WIDTH))
+		_lift(_first_hints, -(maxf(vitals.size.y, _abilities.size.y) + 30.0) if narrow else -16.0)
+		_slide(_first_hints, 0.0 if narrow else _into(gap, _first_hints.size.x))
+	var strip_bottom := 0.0
 	if not (_parts["items"] as HudPart).moved():
 		var top := maxf(66.0, gold.position.y + gold.size.y + 2.0)
 		_drop_to(_items_box, top)
-		var cell := HudWidgets.ItemIcon.SIDE + 5.0
-		var count := _items_box.get_child_count()
-		var floor_y := vitals.position.y
-		if _first_hints.visible:
-			floor_y = minf(floor_y, _first_hints.position.y)
-		var room := maxf(floor_y - top - 10.0, cell)
-		var across := 4
-		# As wide as it likes short of the boss's health at the top; what does not fit then is drawn smaller.
-		var beside := canvas.x * 0.5 - _boss_bar.get_combined_minimum_size().x * 0.5 - _items_box.position.x
-		var most := clampi(floori(beside / cell), 4, 8)
-		while ceilf(float(count) / across) * cell > room and across < most:
-			across += 1
-		var wide := across * cell - 5.0
-		if _items_box.custom_minimum_size.x != wide:
-			_items_box.custom_minimum_size.x = wide
-		_items_box.scale = Vector2.ONE * minf(1.0, room / maxf(ceilf(float(count) / across) * cell, 1.0))
+		strip_bottom = _arrange_items(top, vitals)
+	if not (_parts["team"] as HudPart).moved():
+		# At the middle of the left edge; under the strip if that comes down so far, clear of the vitals.
+		var high := _team_box.get_combined_minimum_size().y
+		var at := maxf(canvas.y * 0.5 - 104.0, strip_bottom + 10.0)
+		_drop_to(_team_box, floorf(maxf(minf(at, vitals.position.y - high - 6.0), 66.0)))
+	_arrange_top()
+	_arrange_bottom(vitals)
+
+
+## The item strip: large icons while there are few, smaller and wider as they come, short of the boss's health
+## above and of the team and the vitals below. Returns where it ends.
+func _arrange_items(top: float, vitals: Control) -> float:
+	var canvas := _root.size
+	var icons: Array[Node] = _items_box.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion())
+	var floor_y := vitals.position.y - 8.0
+	if _first_hints.visible:
+		floor_y = minf(floor_y, _first_hints.position.y - 6.0)
+	if _team_box.visible and _team_box.get_child_count() > 0 and not (_parts["team"] as HudPart).moved():
+		floor_y -= _team_box.get_combined_minimum_size().y + 10.0
+	var room := maxf(floor_y - top, ITEM_SIDES[0])
+	# Short of the boss's health at the top, and never a third of the screen.
+	var beside := canvas.x * 0.5 - _boss_bar.get_combined_minimum_size().x * 0.5 - _items_box.position.x - 8.0
+	var limit := beside if _boss_bar.visible else minf(ITEMS_WIDE, canvas.x * 0.3)
+	var side := ITEM_SIDES[0]
+	var across := 4
+	var rows := 0
+	for s: float in ITEM_SIDES:
+		side = s
+		var cell := s + ITEM_GAP
+		across = clampi(floori((limit + ITEM_GAP) / cell), 4, 12)
+		rows = ceili(icons.size() / float(across))
+		if rows <= ITEM_ROWS and rows * cell <= room:
+			break
+	for icon: Node in icons:
+		(icon as HudWidgets.ItemIcon).set_side(side)
+	var wide := across * (side + ITEM_GAP) - ITEM_GAP
+	if _items_box.custom_minimum_size.x != wide:
+		_items_box.custom_minimum_size.x = wide
+	# What still does not fit is drawn smaller.
+	var high := maxf(rows * (side + ITEM_GAP) - ITEM_GAP, 0.0)
+	_items_box.scale = Vector2.ONE * minf(1.0, room / maxf(high, 1.0))
+	return top + high * _items_box.scale.y
+
+
+## Under the bars at the top centre: the messages.
+func _arrange_top() -> void:
+	if (_parts["toasts"] as HudPart).moved():
+		return
+	var below := 96.0
+	for c: Control in [_boss_bar, _evacuation_bar, _flight_bar]:
+		if c.visible:
+			below = maxf(below, c.position.y + c.size.y * c.scale.y + 6.0)
+	_drop_to(_toasts, below)
+
+
+## Over the bottom middle, from below: the newcomer's hint, the picked up card, the captions of sounds.
+func _arrange_bottom(vitals: Control) -> void:
+	var canvas := _root.size
+	var pick_top := 0.0
+	if not (_parts["pickup"] as HudPart).moved():
+		# A small canvas has no room for the whole band: only the name and the rarity, over the abilities.
+		var cramped := canvas.y < SMALL_CANVAS
+		var telling := not cramped and _pickup_text.text != ""
+		if _pickup_text.visible != telling:
+			_pickup_text.visible = telling
+			_pickup.reset_size()
+		var gap := _bottom_gap(vitals)
+		var wide := _pickup.get_combined_minimum_size().x
+		if cramped:
+			# Beside the health, under the crosshair.
+			_lift(_pickup, -(_abilities.size.y + 18.0))
+			_slide(_pickup, roundf(gap.x + wide * 0.5 - canvas.x * 0.5))
+		else:
+			# Out of the fight: between the corners if it fits, else over them.
+			var fits := wide <= gap.y - gap.x
+			var low := -20.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 16.0)
+			if _first_hints.visible:
+				low = minf(low, _first_hints.position.y - canvas.y - 16.0)
+			_lift(_pickup, low)
+			_slide(_pickup, _into(gap, wide) if fits else 0.0)
+		if _pickup.visible:
+			pick_top = _pickup.position.y - canvas.y - 8.0
+	if not (_parts["captions"] as HudPart).moved():
+		# Over the picked up card's band; on a small canvas over the hint, clear of the crosshair.
+		var low := -200.0
+		if canvas.y < SMALL_CANVAS:
+			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
+			if _first_hints.visible:
+				low = _first_hints.position.y - canvas.y - 4.0
+		_lift(_captions, minf(low, pick_top) if canvas.y >= SMALL_CANVAS else low)
+
+
+## The bar is as wide as what is on it, up to seven slots, where it wraps: what is left of the bottom is free.
+func _fit_abilities() -> void:
+	var content := -float(SLOT_GAP)
+	for c: Node in _abilities.get_children():
+		if (c as Control).visible and not c.is_queued_for_deletion():
+			content += (c as Control).get_combined_minimum_size().x + SLOT_GAP
+	var most := 7.0 * HudWidgets.AbilitySlot.SIZE + 6.0 * SLOT_GAP
+	var wide := clampf(content, HudWidgets.AbilitySlot.SIZE, most)
+	if _abilities.custom_minimum_size.x != wide:
+		_abilities.custom_minimum_size.x = wide
+
+
+## The room at the bottom between the health and the abilities: x from, y to.
+func _bottom_gap(vitals: Control) -> Vector2:
+	return Vector2(vitals.position.x + vitals.size.x + 8.0, _abilities.position.x - 8.0)
+
+
+## How far off the middle a thing `wide` must stand to be in the gap: no further than it has to.
+func _into(gap: Vector2, wide: float) -> float:
+	var middle := _root.size.x * 0.5
+	return roundf(clampf(middle, gap.x + wide * 0.5, maxf(gap.y - wide * 0.5, gap.x + wide * 0.5)) - middle)
+
+
+func _slide(c: Control, by: float) -> void:
+	if c.offset_left != by:
+		c.offset_left = by
+		c.offset_right = by
+
+
+## Moves a control that grows upwards so that it ends `low` over the bottom edge (negative).
+func _lift(c: Control, low: float) -> void:
+	if c.offset_bottom != low:
+		c.offset_top = low
+		c.offset_bottom = low
 
 
 func _drop_to(c: Control, top: float) -> void:
@@ -576,12 +727,13 @@ func _update(delta: float) -> void:
 	var max_hp: float = p.stats["max_health"]
 	var barrier: float = p.barrier[0] + p.barrier[1] + p.barrier[2]
 	_hp_bar.set_values(p.hp, max_hp, barrier, delta)
+	_feel_hits(p, max_hp, barrier, delta)
 	_hp_label.text = str(ceili(p.hp))
 	_hp_label.modulate = UiStyle.blood if _hp_bar.is_low() else Color.WHITE
 	_hp_max_label.text = "/ %d" % roundi(max_hp)
 	_barrier_label.visible = barrier >= 1.0
 	_barrier_label.text = "+%d" % roundi(barrier)
-	_mana_bar.set_values(p.mana, p.stats["max_mana"])
+	_mana_bar.set_values(p.mana, p.stats["max_mana"], delta)
 	_mana_label.text = str(floori(p.mana))
 	(_purses[""] as PurseCount).update(int(p.gold), delta)
 	for id: String in _currency_labels:
@@ -598,7 +750,10 @@ func _update(delta: float) -> void:
 		_flight_bar.update(world.flight_view, world.view_player())
 		_flight_bar.visible = _flight_bar.visible and not _sheet.visible
 	spectator_panel.update(world)
-	_first_hints.update(world, p, _sheet.visible or world.run_over, delta)
+	_first_hints.update(world, p, _sheet.visible or menu_open or world.run_over, delta)
+	if menu_open:
+		_pickup.visible = false
+	_update_under_title()
 	for c in _own:
 		c.visible = p.alive
 	var use_text := InteractHint.text(world, p)
@@ -628,6 +783,20 @@ func _update(delta: float) -> void:
 	_center_band.visible = _center.text != ""
 	if Hooks.has_handlers("hud.update"):
 		_emit_update(p)
+
+
+## A hit jolts the health's number; one that took a real piece of it, and a low health, show on the screen's edge.
+func _feel_hits(p: Player, max_hp: float, barrier: float, delta: float) -> void:
+	var life := p.hp + barrier
+	if p.alive and _life_shown >= 0.0 and life < _life_shown - 0.5:
+		_punch = 1.0
+		if _life_shown - life > max_hp * 0.04:
+			_danger.strike()
+	_life_shown = life
+	_punch = maxf(_punch - delta * 5.0, 0.0)
+	_hp_label.pivot_offset = Vector2(0.0, _hp_label.size.y * 0.75)
+	_hp_label.scale = Vector2.ONE * (1.0 + (0.18 * _punch * _punch if Settings.values.menu_motion else 0.0))
+	_danger.show_health(p.hp / maxf(max_hp, 1.0), p.alive and not world.run_over, delta)
 
 
 ## The name of the stage of threat at the top right, in its colour, and the stroke towards the next one.
@@ -701,14 +870,11 @@ func _update_boss_bars() -> void:
 	var viewer := world.view_player()
 	# As wide as there is room for between the corners, and under the way off the planet when both are told.
 	if not (_parts["boss_bar"] as HudPart).moved():
-		var side := _root.size.x - _minimap.position.x
+		var timer: Control = (_parts["timer"] as HudPart).control
+		var side := _root.size.x - minf(_minimap.position.x, timer.position.x)
 		_boss_bar.set_width(clampf(_root.size.x - 2.0 * side - 24.0, 260.0, BossBar.WIDTH))
 		_drop_to(_boss_bar, 12.0 + (_evacuation_bar.size.y + 4.0 if _evacuation_bar.visible else 0.0))
 	_boss_bar.update(world.boss_view, viewer.position if viewer else Vector3.ZERO, world.enemy_view)
-	# The messages make way for as many bars as there are.
-	if not (_parts["toasts"] as HudPart).moved():
-		var below := _boss_bar.offset_top + _boss_bar.size.y * _boss_bar.scale.y + 4.0
-		_drop_to(_toasts, maxf(96.0, below if _boss_bar.visible else 96.0))
 
 
 func _threat_id() -> String:
@@ -881,6 +1047,7 @@ func _update_combat(p: Player, barrier: float, delta: float) -> void:
 	_calm_alpha = move_toward(_calm_alpha, target, delta * (3.0 if target < _calm_alpha else 0.8))
 	for c in _calm:
 		c.modulate.a = _calm_alpha
+	_calm[2].modulate.a = maxf(_calm_alpha, TIMER_DIM)
 	# Money coming in is seen in a fight too: a barrel is often shot open.
 	if _purses.values().any(func(purse: PurseCount) -> bool: return purse.busy()):
 		_calm[0].modulate.a = 1.0
@@ -889,6 +1056,18 @@ func _update_combat(p: Player, barrier: float, delta: float) -> void:
 ## Whether the HUD is in combat mode (for tests).
 func in_combat() -> bool:
 	return _combat_left > 0.0
+
+
+## The language changed: what is not written every frame is written again, and what only passes is taken away.
+func _retext() -> void:
+	for toast_label in _toasts.get_children():
+		toast_label.queue_free()
+	_pickup.visible = false
+	_captions.clear()
+	_journey_label.forget()
+	_objectives.forget()
+	if world:
+		refresh_items()
 
 
 func refresh_items() -> void:
@@ -921,14 +1100,24 @@ func pickup(def: ItemDef) -> void:
 	var color := Content.rarity_color(def.rarity)
 	for c in _pickup_icon.get_children():
 		c.queue_free()
-	var icon := HudWidgets.ItemIcon.new(def, 1)
+	var icon := HudWidgets.ItemIcon.new(def, 1, HudWidgets.PickupLook.ICON)
 	_pickup_icon.add_child(icon)
+	var tier := HudWidgets.PickupLook.tier_of(def.rarity)
+	_pickup_rarity.text = Content.rarity_name(def.rarity).to_upper()
+	_pickup_rarity.visible = tier > 0
+	_pickup_rarity.add_theme_color_override("font_color", Color(color, 0.85))
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
 	_pickup_text.text = Describe.short(def, stacks)
-	_pickup_text.visible = _pickup_text.text != ""
+	_pickup_text.visible = _pickup_text.text != ""  # _arrange hides it where there is no room
+	var long := _pickup_text.get_theme_font("font").get_string_size(_pickup_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
+	_pickup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
+	_pickup_text.custom_minimum_size.x = PICKUP_TEXT if long else 0.0
 	_pickup.visible = true
 	_pickup.modulate.a = 1.0
+	_pickup.reset_size()
+	_pickup_look.arrive(tier, color, _pickup)
 	if _pickup_tween:
 		_pickup_tween.kill()
 	_pickup_tween = _pickup.create_tween()
@@ -1018,21 +1207,29 @@ func _update_team() -> void:
 		if p == world.local_player:
 			continue
 		if not _team.has(peer):
-			var row := InkPanel.make(Vector4(26, 0, 30, 8), Vector2(0, 8), peer % 7, Vector4(40, 0, 0, 0))
+			var row := InkPanel.make(Vector4(26, 0, 26, 6), Vector2(0, 8), peer % 7, Vector4(40, 0, 0, 0))
 			var box := VBoxContainer.new()
 			box.add_theme_constant_override("separation", 0)
 			box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			row.add_child(box)
+			var head := HBoxContainer.new()
+			head.add_theme_constant_override("separation", 10)
+			head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			box.add_child(head)
 			var name_label := HudStyle.caption(20)
-			box.add_child(name_label)
-			var bar := HudWidgets.ThinBar.new(UiStyle.hp, 7)
-			bar.custom_minimum_size.x = 120
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			head.add_child(name_label)
+			var health := HudStyle.caption(20, Color(UiStyle.bone, 0.75))
+			head.add_child(health)
+			var bar := HudWidgets.ThinBar.new(UiStyle.hp, 8)
+			bar.custom_minimum_size.x = 140
 			bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			box.add_child(bar)
-			var state := HudStyle.caption(14, UiStyle.dim)
+			# What a health bar cannot say: dead, being revived, only watching.
+			var state := HudStyle.caption(15, UiStyle.dim)
 			box.add_child(state)
 			_team_box.add_child(row)
-			_team[peer] = {"strip": row, "name": name_label, "bar": bar, "state": state}
+			_team[peer] = {"strip": row, "name": name_label, "health": health, "bar": bar, "state": state}
 		var t: Dictionary = _team[peer]
 		var team := TeamLook.of(world, peer)
 		# The list is of one's own: another team's players show only where their health may be seen.
@@ -1042,9 +1239,12 @@ func _update_team() -> void:
 		(t.name as Label).text = ("▶ " if watched else "") + (TeamLook.sign_of(team) + " " if team else "") \
 			+ p.player_name.to_upper()
 		(t.state as Label).text = TeammateInfo.status(p).to_upper()
+		(t.state as Label).visible = not p.alive
+		(t.health as Label).text = str(ceili(p.hp)) if p.alive and TeammateInfo.health_shown(p) else ""
 		var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0) if p.alive else 0.0
 		(t.bar as HudWidgets.ThinBar).set_ratio(share)
 		(t.bar as HudWidgets.ThinBar).set_color(UiStyle.blood if share < HudStyle.LOW_HP else UiStyle.hp)
+		(t.health as Label).modulate = UiStyle.blood if p.alive and share < HudStyle.LOW_HP else Color.WHITE
 		(t.strip as Control).modulate.a = 1.0 if p.alive else 0.45
 	for peer: int in _team.keys():
 		if not world.players.has(peer):
@@ -1062,14 +1262,54 @@ func toast(text: String, color: Color = UiStyle.bone) -> void:
 	Hooks.emit("hud.toast", ctx)
 	if ctx.cancel:
 		return
-	var label := HudStyle.caption(24, ctx.color)
-	label.text = str(ctx.text).to_upper()
+	var words := str(ctx.text).to_upper()
+	var shown := _toasts.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion())
+	# The same words again are counted, not stacked.
+	for old: Node in shown:
+		if old.get_meta("words", "") == words:
+			var times := int(old.get_meta("times")) + 1
+			old.set_meta("times", times)
+			(old as Label).text = "%s  ×%d" % [words, times]
+			_toasts.move_child(old, -1)
+			_fade_toast(old)
+			return
+	if shown.size() >= TOASTS_MOST:
+		(shown[0] as Node).queue_free()
+	var label := HudStyle.caption(22, ctx.color)
+	label.add_theme_color_override("font_outline_color", UiStyle.ink)
+	label.add_theme_constant_override("outline_size", 5)
+	label.text = words
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.set_meta("words", words)
+	label.set_meta("times", 1)
 	_toasts.add_child(label)
+	_fade_toast(label)
+
+
+func _fade_toast(label: Label) -> void:
+	if label.has_meta("tween"):
+		(label.get_meta("tween") as Tween).kill()
+	label.modulate.a = 1.0
 	var tw := label.create_tween().set_ignore_time_scale()  # news come in a pause too
-	tw.tween_interval(2.5)
+	tw.tween_interval(2.8)
 	tw.tween_property(label, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(label.queue_free)
+	label.set_meta("tween", tw)
+
+
+## News wait while the planet's name is across the sky, and the enemies' names keep clear of it.
+func _update_under_title() -> void:
+	var title := world.get_node_or_null("PlanetTitle") as PlanetTitle
+	enemy_bars.keep_clear = title.area() if title else Rect2()
+	var wait := title != null
+	_toasts.modulate.a = 0.0 if wait else 1.0
+	for c: Node in _toasts.get_children():
+		var tw: Tween = c.get_meta("tween", null)
+		if tw and tw.is_valid():
+			if wait and tw.is_running():
+				tw.pause()
+			elif not wait and not tw.is_running():
+				tw.play()
 
 
 func show_run_summary(summary: Dictionary) -> void:

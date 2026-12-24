@@ -1,8 +1,10 @@
 name: Release
 
+# A tag v1.2.3 publishes the game, a tag client-v1.2.3 the client. Both also update the `index` release, which the
+# client reads (docs/building.md, "Release").
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "client-v*"]
 
 permissions:
   contents: read
@@ -10,11 +12,17 @@ permissions:
 env:
   GODOT_VERSION: 4.8-stable
 
+# One release at a time: each reads the index, adds itself and puts it back.
+concurrency:
+  group: release-index
+  cancel-in-progress: false
+
 jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
-  release:
+  game:
+    if: ${{ !startsWith(github.ref_name, 'client-v') }}
     needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -61,7 +69,99 @@ jobs:
           tar -C build/export/linux -czf "$out/direction-down-$GITHUB_REF_NAME-linux.tar.gz" .
           cp build/export/macos/direction-down.zip "$out/direction-down-$GITHUB_REF_NAME-macos.zip"
           tar -C build/export/server -czf "$out/direction-down-$GITHUB_REF_NAME-linux-server.tar.gz" .
+      - name: Files for the client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tools/ci/release_notes.sh
+          client/sync.sh
+          "$GODOT" --headless --path client --import
+          tools/ci/release_index.sh fetch build/index
+          tool() { "$GODOT" --headless --path client --script "res://tools/$1.gd" -- "${@:2}"; }
+          tool make_release --version="${GITHUB_REF_NAME#v}" --tag="$GITHUB_REF_NAME" --out="$PWD/build/release" \
+            --index="$PWD/build/index" --notes="$PWD/build/notes.md" \
+            --title="$(cat build/title.txt)" \
+            --windows="$PWD/build/export/windows" --linux="$PWD/build/export/linux" \
+            --macos="$PWD/build/export/macos/direction-down.zip"
+          # The example mods, as the catalogue of the client's mod page.
+          for mod in mods_src/*/; do
+            "$GODOT" --headless --path . --script res://tools/pack_mod.gd -- "${mod%/}" "$PWD/build/packs"
+          done
+          tool make_catalogue --packs="$PWD/build/packs" --out="$PWD/build/index" --meta="$PWD/mods_src/catalogue.json"
+          # A script that fails in Godot can still exit with 0.
+          test -s build/release/manifest.json
+          test -s build/index/versions.json
+          test -s build/index/mods.json
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" build/release/* --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          set -euo pipefail
+          kind=()
+          case "$GITHUB_REF_NAME" in *-*) kind+=(--prerelease) ;; esac
+          notes=(--generate-notes)
+          if [ -s build/notes.md ]; then notes=(--notes-file build/notes.md); fi
+          title=$(cat build/title.txt)
+          gh release create "$GITHUB_REF_NAME" build/release/* --title "${title:-$GITHUB_REF_NAME}" "${notes[@]}" \
+            ${kind[@]+"${kind[@]}"}
+          tools/ci/release_index.sh publish build/index
+
+  client:
+    if: ${{ startsWith(github.ref_name, 'client-v') }}
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-download/*.zip
+            ~/godot-download/*.tpz
+          key: godot-export-${{ env.GODOT_VERSION }}
+      - run: tools/ci/setup_godot.sh "$HOME/godot-download" templates
+      - name: Export
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#client-v}
+          # The client compares the index with its own version: they must be the same, or it updates for ever.
+          grep -qxF "config/version=\"$version\"" client/project.godot \
+            || { echo "client/project.godot does not say version $version" >&2; exit 1; }
+          # A released client reads the repository that released it.
+          jq --arg repo "$GITHUB_REPOSITORY" '.repo = $repo' client/github.json >build-github.json
+          mv build-github.json client/github.json
+          client/sync.sh
+          "$GODOT" --headless --path client --import
+          export_preset() { # export_preset <preset> <output file>
+            mkdir -p "client/build/$(dirname "$2")"
+            "$GODOT" --headless --path client --export-release "$1" "build/$2"
+            test -s "client/build/$2"
+          }
+          export_preset "Windows" windows/direction-down-client.exe
+          export_preset "Linux" linux/direction-down-client.x86_64
+          export_preset "macOS" macos/direction-down-client.zip
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tools/ci/release_notes.sh
+          version=${GITHUB_REF_NAME#client-v}
+          mkdir -p build/release
+          tools/ci/release_index.sh fetch build/index
+          "$GODOT" --headless --path client --script res://tools/make_release.gd -- --client \
+            --version="$version" --tag="$GITHUB_REF_NAME" --out="$PWD/build/release" --index="$PWD/build/index" \
+            --notes="$PWD/build/notes.md" --title="$(cat build/title.txt)" \
+            --windows="$PWD/client/build/windows" --linux="$PWD/client/build/linux" \
+            --macos="$PWD/client/build/macos/direction-down-client.zip"
+          test -s build/release/manifest.json
+          # What a new player downloads by hand.
+          (cd client/build/windows && zip -qr "$OLDPWD/build/release/direction-down-client-$version-windows.zip" .)
+          tar -C client/build/linux -czf "build/release/direction-down-client-$version-linux.tar.gz" .
+          cp client/build/macos/direction-down-client.zip "build/release/direction-down-client-$version-macos.zip"
+          gh release create "$GITHUB_REF_NAME" build/release/* --latest=false \
+            --title "Client $version" --notes-file build/notes.md
+          tools/ci/release_index.sh publish build/index

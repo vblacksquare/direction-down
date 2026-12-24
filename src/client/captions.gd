@@ -77,6 +77,12 @@ static func direction(to: Vector3, yaw: float) -> String:
 	return out if flat.length() < FAR else Describe.t("CAPTION_FAR") % out
 
 
+## Takes every line away: the words are of another language now.
+func clear() -> void:
+	for i in range(_lines.size() - 1, -1, -1):
+		_drop(i)
+
+
 ## The lines on screen.
 func texts() -> PackedStringArray:
 	return PackedStringArray(_lines.map(func(l: Dictionary) -> String: return (l.label as Label).text))

@@ -17,6 +17,16 @@ const MARGIN := 20
 const ICON_GAP := 5
 ## Seconds before a gamepad can press a button here: the hero died with a thumb on A.
 const PAD_ARM := 1.0
+## The screen opens in order: the result, the facts, then the cards one after another while their numbers count up.
+## Nothing waits for it: the buttons are there at once. All at once with "menu motion" off.
+const CARDS_FROM := 0.35
+const CARD_STEP := 0.12
+const FADE := 0.3
+const COUNT_TIME := 1.1
+## The stats of which the most among the players is marked.
+const RACED: Array[String] = ["kills", "damage", "picked"]
+## More players than one row of cards holds get smaller numbers, so that the next row shows more of itself.
+const ROOMY_CARDS := 4
 
 var again_button: Button
 var menu_button: Button
@@ -33,6 +43,15 @@ var _ready_count := 0
 var _total := 0
 var _time_left := 0.0
 var _shown_for := 0.0
+## What show_summary was last given.
+var _summary: Dictionary = {}
+var _local_name := ""
+## [label, number]: the numbers that count up.
+var _counting: Array = []
+var _revealing := false
+## Stat -> the most any player has of it; empty with one player.
+var _most: Dictionary = {}
+var _crowded := false
 
 
 func _init() -> void:
@@ -71,6 +90,9 @@ func _ready() -> void:
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", GAP)
+	# Few cards stand in the middle of the page, not under its head.
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
 	_scroll.add_child(body)
 	cards = HFlowContainer.new()
 	cards.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -106,10 +128,31 @@ func _ready() -> void:
 	menu_button = _button("RUN_MENU", menu_pressed.emit)
 	menu_button.name = "Menu"
 	footer.add_child(menu_button)
+	Relang.watch(self, _retext)
+
+
+## The language changed: the screen is written again, with the votes and the buttons as they were ("summary.shown").
+func _retext() -> void:
+	again_button.text = tr("RUN_AGAIN").to_upper()
+	lobby_button.text = tr("RUN_LOBBY").to_upper()
+	menu_button.text = tr("RUN_MENU").to_upper()
+	if not visible or _summary.is_empty():
+		return
+	var voted := [again_button.disabled, lobby_button.disabled, _total, _scroll.scroll_vertical, _shown_for]
+	show_summary(_summary, _local_name)
+	again_button.disabled = voted[0]
+	lobby_button.disabled = voted[1]
+	_total = voted[2]
+	_scroll.scroll_vertical = voted[3]
+	_shown_for = voted[4]
+	if _total > 0:
+		_show_status()
 
 
 ## `local_name` marks this player's own card.
 func show_summary(summary: Dictionary, local_name: String = "") -> void:
+	_summary = summary
+	_local_name = local_name
 	# A mode or a mod may say it otherwise ("run.summary").
 	var title := str(summary.get("title", ""))
 	_title.text = tr(title if title != "" else ("RUN_WON" if summary.won else "RUN_LOST")).to_upper()
@@ -134,6 +177,12 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 		said.free()
 	_facts.text = " · ".join(facts).to_upper()
 	Modal.clear(cards)
+	_counting.clear()
+	_most.clear()
+	_crowded = (summary.players as Array).size() > ROOMY_CARDS
+	if (summary.players as Array).size() > 1:
+		for stat: String in RACED:
+			_most[stat] = (summary.players as Array).map(func(e: Dictionary) -> int: return int(e[stat])).max()
 	for entry: Dictionary in summary.players:
 		cards.add_child(_card(entry, entry.name == local_name))
 	Modal.clear(_team_lines)
@@ -149,6 +198,8 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	_scroll.scroll_vertical = 0
 	_shown_for = 0.0
 	visible = true
+	_revealing = true
+	_reveal()
 	Hooks.emit("summary.shown", {"screen": self, "summary": summary, "box": _team_lines, "cards": cards,
 		"footer": _footer})
 
@@ -172,9 +223,27 @@ func _process(delta: float) -> void:
 		var mode := Control.FOCUS_ALL if Gamepad.active and _shown_for >= PAD_ARM else Control.FOCUS_NONE
 		for b: Button in [again_button, lobby_button, menu_button]:
 			b.focus_mode = mode
+		if _revealing:
+			_reveal()
 	if visible and _total > 0:
 		_time_left = maxf(_time_left - delta, 0.0)
 		_show_status()
+
+
+## Where the opening of the screen stands after _shown_for seconds.
+func _reveal() -> void:
+	var still: bool = not Settings.values.menu_motion
+	var at := INF if still else _shown_for
+	_title.modulate.a = clampf(at / FADE, 0.0, 1.0)
+	_facts.modulate.a = clampf((at - 0.15) / FADE, 0.0, 1.0)
+	var shown := cards.get_children()
+	for i in shown.size():
+		(shown[i] as Control).modulate.a = clampf((at - CARDS_FROM - i * CARD_STEP) / FADE, 0.0, 1.0)
+	var counted := ease(clampf((at - CARDS_FROM) / COUNT_TIME, 0.0, 1.0), 0.4)
+	for pair: Array in _counting:
+		(pair[0] as Label).text = str(roundi(int(pair[1]) * counted))
+	_team_lines.modulate.a = clampf((at - CARDS_FROM - shown.size() * CARD_STEP) / FADE, 0.0, 1.0)
+	_revealing = at < CARDS_FROM + COUNT_TIME + shown.size() * CARD_STEP + FADE
 
 
 func _disable_votes() -> void:
@@ -219,7 +288,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("v_separation", -5)
+	grid.add_theme_constant_override("v_separation", -5 if _crowded else -6)
 	box.add_child(grid)
 	for row: Array in [["RUN_KILLS", "kills"], ["RUN_DAMAGE", "damage"], ["RUN_TAKEN", "taken"],
 			["RUN_DEATHS", "deaths"], ["RUN_PICKED", "picked"]]:
@@ -227,10 +296,12 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		key.text = tr(row[0])
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(key)
-		var value := HudStyle.caption(18)
+		var best_of_all: bool = row[1] in _most and int(entry[row[1]]) == _most[row[1]] and _most[row[1]] > 0
+		var value := HudStyle.caption(18 if _crowded else 23, UiStyle.gold if best_of_all else UiStyle.bone)
 		value.text = str(entry[row[1]])
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(value)
+		_counting.append([value, int(entry[row[1]])])
 
 	var best: Array = entry.best
 	if not best.is_empty() and Content.items.has(best[0]):

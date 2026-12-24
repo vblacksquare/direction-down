@@ -107,6 +107,9 @@ func _no_headway() -> void:
 	var i := e.spawn("spider", Vector3(0.0, 0.0, 8.0), {}, 1.0)
 	var speed := e.speed[i]
 	e.speed[i] = 0.0
+	# Its way of coming at them (circling and the like, which starts the count anew) is not what is looked at here, and
+	# which one it picks goes by all that was drawn from the world's generator before it.
+	e.tactics.on[i] = 0
 	var seen := {}
 	for n in int(8.0 / DT):
 		p.hp = p.stats.max_health

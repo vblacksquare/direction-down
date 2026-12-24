@@ -642,13 +642,13 @@ static func _rule(ctx: Dictionary) -> Variant:
 	return _value(id, _num(Dials.of(id)))
 
 
-static func _rules(_ctx: Dictionary) -> String:
-	var lines := PackedStringArray()
+static func _rules(_ctx: Dictionary) -> Array:
+	var lines: Array = []
 	var all := Dials.rules()
 	for id: String in all:
-		lines.append("%s %s  (%s; %s-%s)  %s" % [id, _num(Dials.of(id)), _num(all[id][0]), _num(all[id][1]),
-			_num(all[id][2]), TranslationServer.translate(Dials.rule_desc_key(id))])
-	return "\n".join(lines)
+		lines.append(["%s %s  (%s; %s-%s)  %s", id, _num(Dials.of(id)), _num(all[id][0]), _num(all[id][1]),
+			_num(all[id][2]), {"tr": Dials.rule_desc_key(id)}])
+	return lines
 
 
 ## The size or the pace of time of single bodies (World.set_body).

@@ -77,6 +77,7 @@ const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
 const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
+const NativeCity := preload("planet_native_city.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
 const UnlockContent := preload("unlocks.gd")
@@ -130,6 +131,7 @@ func _mod_init() -> void:
 	Ambience.register(api)
 	Life.register(api)
 	AshenCoast.register(api)  # after them: it is made of their sounds
+	NativeCity.register(api)
 	GroundMarkKinds.register(api)
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.
@@ -272,6 +274,9 @@ func _register_sounds() -> void:
 	s.call("ui_back", "ui", 1, -7.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("ui_slider", "ui", 1, -11.0, {"pitch_random": 0.0, "min_interval": 0.06, "priority": 1})
 	s.call("ui_error", "ui", 1, -6.5, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_start", "ui", 1, -8.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_tick", "ui", 1, -10.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("ui_open", "ui", 1, -19.0, {"pitch_random": 0.04, "min_interval": 0.1, "priority": 1})
 	s.call("thunder", "world", 4, -1.0, {"max_voices": 3, "priority": 1, "pitch_random": 0.12, "bus": "Ambience"})
 
 
@@ -287,6 +292,7 @@ func _register_level() -> void:
 		for def in LevelBuiltinPieces.all():
 			Content.register_level_piece(def)
 		return
+	api.level_blocks(LEVEL_DIR + "/scenes")
 	var has := {"water": false, "structure": false, "mega": false}
 	for def in Content.level_piece_list():
 		has.water = has.water or def.has_water() or def.has_tag(LevelPieceDef.TAG_WATER)

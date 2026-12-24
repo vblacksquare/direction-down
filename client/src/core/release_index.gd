@@ -1,0 +1,131 @@
+class_name ReleaseIndex
+## The list of versions: versions.json of the index release, which costs nothing of GitHub's hourly allowance, or the
+## releases API when there is none. The last good list is kept, so that with no network everything installed is still
+## there. Blocking: run it in a thread (Worker).
+
+const CACHE := "versions.json"
+const API_PAGE := 40
+
+
+## {"versions": [entries, newest first], "client": entry or {}, "source": "index"|"api"|"cache"|"none",
+## "error": "" or "ERR_...|values"}. An entry: {"version", "channel" ("stable"/"test"), "date", "title", "notes",
+## "manifest" (whole address), "mod_api", "sizes" ({platform: bytes})}.
+static func fetch(cancelled: Callable = Callable()) -> Dictionary:
+	if not ClientConfig.has_repo():
+		return cached()
+	var http := Http.new()
+	http.cancelled = cancelled
+	var out := _from_index(http)
+	if out.error == "ERR_NOT_FOUND":
+		out = _from_api(http)
+	http.close()
+	if out.error == "":
+		JsonFile.write(ClientConfig.cache_dir().path_join(CACHE), {"versions": out.versions, "client": out.client,
+			"fetched": int(Time.get_unix_time_from_system()), "repo": ClientConfig.repo})
+		return out
+	var kept := cached()
+	kept.error = out.error
+	return kept
+
+
+## What was last read, without asking anyone.
+static func cached() -> Dictionary:
+	var data := JsonFile.read(ClientConfig.cache_dir().path_join(CACHE))
+	if not ClientConfig.has_repo() or not data.get("versions") is Array or data.get("repo") != ClientConfig.repo:
+		return {"versions": [], "client": {}, "source": "none", "error": "", "fetched": 0}
+	return {"versions": _clean(data.versions, ""), "client": data.get("client", {}), "source": "cache",
+		"error": "", "fetched": int(data.get("fetched", 0))}
+
+
+static func _from_index(http: Http) -> Dictionary:
+	var url := ClientConfig.index_url("versions.json")
+	var answer := http.fetch(url)
+	if answer.error != "":
+		return _failed(answer)
+	var data: Variant = JSON.parse_string(answer.body.get_string_from_utf8())
+	if not data is Dictionary or int(data.get("format", 0)) != 1 or not data.get("versions") is Array:
+		return {"versions": [], "client": {}, "source": "none", "error": "ERR_MANIFEST"}
+	var base := ClientConfig.releases_url()
+	var client: Variant = data.get("client")
+	if client is Dictionary and client.has("manifest"):
+		client = client.duplicate()
+		client.manifest = ClientConfig.resolve(str(client.manifest), base)
+	else:
+		client = {}
+	return {"versions": _clean(data.versions, base), "client": client, "source": "index", "error": "",
+		"fetched": int(Time.get_unix_time_from_system())}
+
+
+static func _from_api(http: Http) -> Dictionary:
+	var url := "%s/repos/%s/releases?per_page=%d" % [ClientConfig.api, ClientConfig.repo, API_PAGE]
+	var answer := http.fetch(url)
+	if answer.error != "":
+		return _failed(answer)
+	var data: Variant = JSON.parse_string(answer.body.get_string_from_utf8())
+	if not data is Array:
+		return {"versions": [], "client": {}, "source": "none", "error": "ERR_MANIFEST"}
+	var found: Array = []
+	var client := {}
+	for release: Variant in data:
+		if not release is Dictionary or release.get("draft", false):
+			continue
+		var manifest := ""
+		for asset: Variant in release.get("assets", []):
+			if asset is Dictionary and asset.get("name") == "manifest.json":
+				manifest = str(asset.get("browser_download_url", ""))
+		if manifest == "":
+			continue
+		var tag := str(release.get("tag_name", ""))
+		var entry := {"version": tag.trim_prefix("client-").trim_prefix("v"), "manifest": manifest,
+			"channel": "test" if release.get("prerelease", false) else "stable",
+			"date": str(release.get("published_at", "")).left(10), "title": str(release.get("name", "")),
+			"notes": str(release.get("body", "")), "mod_api": "", "sizes": {}}
+		if not tag.begins_with("client-"):
+			found.append(entry)
+		elif client.is_empty() or VersionOrder.newer(entry.version, client.version):
+			client = entry
+	return {"versions": _clean(found, ""), "client": client, "source": "api", "error": "",
+		"fetched": int(Time.get_unix_time_from_system())}
+
+
+static func _clean(list: Array, base: String) -> Array:
+	var out: Array = []
+	var seen: Dictionary = {}
+	var safe := RegEx.create_from_string("^[0-9A-Za-z][0-9A-Za-z._+-]{0,40}$")
+	for raw: Variant in list:
+		# The version becomes a folder's name.
+		if not raw is Dictionary or safe.search(str(raw.get("version", ""))) == null or seen.has(raw.version) \
+				or str(raw.get("manifest", "")) == "":
+			continue
+		seen[raw.version] = true
+		var entry: Dictionary = raw.duplicate()
+		if base != "":
+			entry.manifest = ClientConfig.resolve(str(entry.manifest), base)
+		entry["channel"] = "test" if str(entry.get("channel", "stable")) != "stable" else "stable"
+		for key: String in ["date", "title", "notes", "mod_api"]:
+			entry[key] = str(entry.get(key, ""))
+		if not entry.get("sizes") is Dictionary:
+			entry["sizes"] = {}
+		out.append(entry)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return VersionOrder.newer(a.version, b.version))
+	return out
+
+
+static func _failed(answer: Dictionary) -> Dictionary:
+	return {"versions": [], "client": {}, "source": "none", "error": error_of(answer)}
+
+
+## The words of a failed request; also GitHub's "enough for this hour".
+static func error_of(answer: Dictionary) -> String:
+	if answer.error == "offline":
+		return "ERR_OFFLINE"
+	if answer.error == "interrupted":
+		return "ERR_INTERRUPTED"
+	var status := int(answer.status)
+	if status == 429 or (status == 403 and str(answer.headers.get("x-ratelimit-remaining", "")) == "0"):
+		var reset := int(str(answer.headers.get("x-ratelimit-reset", "0")))
+		var minutes := maxi(ceili((reset - Time.get_unix_time_from_system()) / 60.0), 1)
+		return "ERR_RATE_LIMIT|%d" % mini(minutes, 60)
+	if status == 404:
+		return "ERR_NOT_FOUND"
+	return "ERR_HTTP|%d" % status

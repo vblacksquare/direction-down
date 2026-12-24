@@ -24,6 +24,7 @@ const SCROLL_STEP := 60.0
 const SCROLL_SPEED := 900.0
 const DIRECTIONS := {JOY_BUTTON_DPAD_UP: Vector2.UP, JOY_BUTTON_DPAD_DOWN: Vector2.DOWN,
 	JOY_BUTTON_DPAD_LEFT: Vector2.LEFT, JOY_BUTTON_DPAD_RIGHT: Vector2.RIGHT}
+const KEYS := {"ui_up": Vector2.UP, "ui_down": Vector2.DOWN, "ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT}
 
 var _mark: PadFocusMark
 var _keyboard_layer: CanvasLayer
@@ -112,7 +113,29 @@ static func _collect(node: Node, screen: Node, out: Array[Control]) -> void:
 		_collect(child, screen, out)
 
 
+## The arrow keys walk a menu as the d-pad does: the engine's own search goes to what is hidden behind an open
+## page and stops short of what is scrolled away. Only the screens outside a match: in one, the screens keep theirs.
+func _arrow(event: InputEventKey) -> void:
+	for action: String in KEYS:
+		if not event.is_action_pressed(action, true, true):
+			continue
+		var screen := top()
+		if not (screen is Modal or screen is MainMenu or screen is CharacterSelect or screen is LobbyScreen):
+			return
+		var owner := get_viewport().gui_get_focus_owner()
+		if (owner is LineEdit and (owner as LineEdit).is_editing()) or owner is TextEdit:
+			# Left and right move the caret; a line outside the screen (the chat) keeps the arrows.
+			if KEYS[action].x != 0.0 or not screen.is_ancestor_of(owner):
+				return
+		get_viewport().set_input_as_handled()
+		move(KEYS[action])
+		return
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		_arrow(event)
+		return
 	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		return
 	var screen := top()

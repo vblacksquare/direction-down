@@ -22,13 +22,15 @@ run in parallel, so a test that writes to `user://` puts `OS.get_process_id()` i
 `bench.sh` measures the server only. Headless runs render nothing, so client FPS is not measured anywhere in
 CI: check it in a window with `--perf`.
 
-Lint: `gdlint src mods mods_src templates tools addons` (settings in `gdlintrc`,
+The [client](client.md) has its own tests, `tools/test_client.sh`.
+
+Lint: `gdlint src mods mods_src templates tools addons client/src client/tests client/tools` (settings in `gdlintrc`,
 `pip install gdtoolkit==4.5.0`).
 
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request: lint, tests, smoke match, benchmark and the
-mod download check, on Ubuntu with Godot 4.8 downloaded from its official release
+mod download check, the client's tests, on Ubuntu with Godot 4.8 downloaded from its official release
 (`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
 
 ## Release
@@ -40,7 +42,7 @@ git tag v0.1.0 && git push origin v0.1.0
 ```
 
 `.github/workflows/release.yml` runs the CI checks, exports the four presets of `export_presets.cfg` and
-creates a GitHub release with:
+creates a GitHub release (a pre-release for a version with a `-`, such as `v0.2.0-test1`) with:
 
 | File | Contents |
 | --- | --- |
@@ -48,6 +50,13 @@ creates a GitHub release with:
 | `…-linux.tar.gz` | Linux x86_64 client |
 | `…-macos.zip` | macOS universal client |
 | `…-linux-server.tar.gz` | Linux x86_64 dedicated server |
+| `manifest.json`, `…--<file>`, `…chunks.json` | The same game file by file, for the [client](client.md) |
+
+It then adds the version to `versions.json` and the example mods (`mods_src/`) to `mods.json` in the release
+tagged `index`, which it creates the first time (`tools/ci/release_index.sh`). A tag `client-v1.0.0` publishes
+the client of that version instead ([client.md](client.md#releasing)); the version must match
+`client/project.godot`. One release workflow runs at a time: push tags one by one, as GitHub drops all but the
+newest of those waiting.
 
 Every archive also holds `docs/` with `modding.md`, `modding-tutorial.md` and `stable-api.md`: a mod author needs
 nothing but the game (`--new-mod`, `--check-mod`, `--pack-mod`, [modding.md](modding.md#tools)).

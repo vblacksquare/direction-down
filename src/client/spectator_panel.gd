@@ -16,20 +16,20 @@ func _init() -> void:
 	super()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right"]:
-		add_theme_constant_override("margin_" + side, 40)
-	add_theme_constant_override("margin_top", 6)
-	add_theme_constant_override("margin_bottom", 10)
+		add_theme_constant_override("margin_" + side, 36)
+	add_theme_constant_override("margin_top", 2)
+	add_theme_constant_override("margin_bottom", 8)
 	cut = Vector2(14, 14)
 	seed = 7
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
+	box.add_theme_constant_override("separation", -1)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_box = box
 	_title = _line(box, HudStyle.caption(18, UiStyle.dim))
-	_watched = _line(box, HudStyle.caption(30))
+	_watched = _line(box, HudStyle.caption(26))
 	_bar = HudWidgets.ThinBar.new(UiStyle.hp, 9)
-	_bar.custom_minimum_size.x = 360
+	_bar.custom_minimum_size.x = 300
 	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(_bar)
 	_health = _line(box, HudStyle.caption(20))
@@ -43,6 +43,10 @@ func update(world: World) -> void:
 	if not visible:
 		_told = [false, null]
 		return
+	# Death itself is loud; being brought back or only watching is not.
+	var fallen: bool = me.revive_progress <= 0.0 and not me.waiting
+	_title.add_theme_font_size_override("font_size", 32 if fallen else 19)
+	_title.add_theme_color_override("font_color", UiStyle.blood if fallen else UiStyle.dim)
 	if me.revive_progress > 0.0:
 		_title.text = (tr("HUD_BEING_REVIVED") % roundi(me.revive_progress * 100.0)).to_upper()
 	else:

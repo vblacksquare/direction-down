@@ -9,7 +9,7 @@ const SOIL := Color(0.18, 0.17, 0.15)
 const WINDUP := 0.18
 const SWING := 0.75
 const FADE := 1.1
-## Something higher than this (metres) has its price at the height of the eyes, on the side of the viewer.
+## A structure, or anything higher than this (metres), has its price at the height of the eyes, on the side of the viewer.
 const TALL := 3.0
 const PRICE_HEIGHT := 2.1
 ## The sign over a structure (the node "emblem" of its model): how it hovers, metres and radians a second.
@@ -75,7 +75,7 @@ static func make(def: MapObjectDef) -> Node3D:
 		var price := _price_label(top, def)
 		price.name = "Price"
 		price.modulate = Palette.DANGER
-		price.text = "-%d%% HP" % roundi(def.health_cost * 100.0)
+		price.text = Describe.t("OBJECT_HEALTH_PRICE") % roundi(def.health_cost * 100.0)
 		root.add_child(price)
 	return root
 
@@ -89,7 +89,7 @@ static func _price_label(top: float, def: MapObjectDef) -> Label3D:
 	label.outline_size = 7
 	label.outline_modulate = Color(Ink.INK, 0.9)
 	label.position.y = top + 0.5
-	if top > TALL:
+	if top > TALL or def.upright:
 		label.position.y = PRICE_HEIGHT
 		label.set_meta("out", def.footprint() + 0.4)
 	return label
@@ -110,7 +110,7 @@ static func face_prices(node: Node3D, eye: Vector3) -> void:
 static func show_state(node: Node3D, def: MapObjectDef, object: Dictionary) -> void:
 	var price := node.get_node_or_null("Price") as Label3D
 	if price:
-		price.text = "-%d%% HP" % roundi(MapObjects.health_share(object) * 100.0)
+		price.text = Describe.t("OBJECT_HEALTH_PRICE") % roundi(MapObjects.health_share(object) * 100.0)
 	var awake: bool = object.get("state", {}).get("awake", false)
 	var glow := Palette.glow(Palette.DANGER, BURST_ENERGY * 0.6) if awake else Palette.glow(_glow_color(def), NEON_ENERGY)
 	for mi in _meshes(node):

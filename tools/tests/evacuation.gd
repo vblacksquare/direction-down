@@ -1,6 +1,7 @@
 extends Node
 ## The way off the planet after the boss: the ship aims and holds, the landing zone waits, the countdown one player starts,
-## the void fog closing in on the zone and poisoning in the last minute, who is saved, the shot that burns the rest; and on the client the sight that
+## the void fog closing in on the zone and poisoning in the last minute, the countdown cut short once everybody is in the
+## zone, who is saved, the shot that burns the rest; and on the client the sight that
 ## unfolds with the boss's health and the fog where the server has it. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/evacuation.gd
@@ -43,6 +44,7 @@ func _physics_process(_delta: float) -> void:
 	_check_zone()
 	_check_fog()
 	_check_poison()
+	_check_ready()
 	_check_end()
 	_check_nobody()
 	_check_view()
@@ -153,6 +155,122 @@ func _check_poison() -> void:
 	_world._reset_run()
 
 
+## Everybody in the zone: there is nobody to wait for.
+func _check_ready() -> void:
+	var far := Vector3(40.0, 0.0, 0.0)
+	_place(_b, far)
+	_leave()
+	_skip(60.0)
+	_check("one of them outside: the countdown goes on", [snappedf(_left(), 0.1), _evac.hurried], [120.0, false])
+	var s := _evac.state()
+	var front := Evacuation.fog_radius(s, _world.run_time)
+	_place(_b, Vector3(-3.0, 0.0, 0.0))
+	_skip(DT)
+	_check("both in the zone: three seconds are left", [snappedf(_left(), 0.1), _evac.hurried], [3.0, true])
+	_check("... the fog comes from where it stood", Evacuation.fog_radius(_evac.state(), _world.run_time), front, 0.5)
+	_check("... and reaches the zone at the end", Evacuation.fog_radius(_evac.state(), _evac.ends_at), s.radius, 0.001)
+	_check("... it does no harm on the way", Evacuation.fog_kills(_evac.state(), _evac.ends_at), false)
+	_skip(1.0)
+	_place(_b, far)
+	_skip(Evacuation.SETTLE * 0.6)
+	_place(_b, Vector3(-3.0, 0.0, 0.0))
+	_skip(DT)
+	_check("a step over the rim and back changes nothing", [_evac.hurried, _left() < 2.0], [true, true])
+	_place(_b, far)
+	_skip(Evacuation.SETTLE + DT)
+	# 60 s went before the cut, and about 2 s since.
+	_check("one steps out for good: the whole countdown is back, less the time gone",
+		[_evac.hurried, snappedf(_left(), 1.0)], [false, 118.0])
+	var plain := _evac.state()
+	plain.fog_start = _evac.fog_from
+	_check("... and the fog where it would have been", Evacuation.fog_radius(_evac.state(), _world.run_time),
+		Evacuation.fog_radius(plain.merged({"ends_at": _evac.leaves_at + 180.0, "time": 180.0}, true), _world.run_time),
+		0.001)
+	_check("... as harmless as it was", [Evacuation.fog_kills(_evac.state(), _world.run_time),
+		float(_evac.rules.poison_time)], [false, 60.0])
+	_place(_b, Vector3(-3.0, 0.0, 0.0))
+	_skip(Evacuation.SETTLE - 2.0 * DT)
+	_check("back in: not at once", _evac.hurried, false)
+	_skip(3.0 * DT)
+	_check("... but in a moment it is cut again", [_evac.hurried, snappedf(_left(), 0.1)], [true, 3.0])
+	_skip(2.0)
+	var fog_at := Evacuation.fog_radius(_evac.state(), _world.run_time)
+	_check("a vote is given in the short countdown", _evac.try_leave(_a), true)
+	_check("... and the others have the seconds again to answer", snappedf(_left(), 0.1), 3.0)
+	_check("... without a jump of the fog", Evacuation.fog_radius(_evac.state(), _world.run_time), fog_at, 0.5)
+	_ends.clear()
+	_skip(3.1)
+	_check("then all of them leave", [_evac.stage, _ends], ["burning", [[[1, 2], []]]])
+	_check("the fire runs over the whole sector all the same", _evac.fire_radius(_evac.state(),
+		_evac.ends_at + Evacuation.LIFT + float(_evac.rules.burn) * Evacuation.SPREAD * 0.5), _evac.fog_from * 0.5, 0.01)
+	_world._reset_run()
+
+	_place(_b, far)
+	_leave()
+	_skip(150.0)
+	_check("in the last minute the fog kills", Evacuation.fog_kills(_evac.state(), _world.run_time), true)
+	_b.alive = false
+	_skip(DT)
+	_check("the fallen are not waited for", _left(), 3.0, 0.01)
+	_check("... and a fog that kills goes on killing", Evacuation.fog_kills(_evac.state(), _world.run_time), true)
+	_world._reset_run()
+
+	_place(_b, far)
+	_leave()
+	_place(_b, Vector3.ZERO)
+	_skip(DT)
+	_skip(2.8)
+	_place(_b, far)
+	_ends.clear()
+	_skip(0.4)
+	_check("who steps out as the short countdown ends is not left to burn", [_evac.stage, _evac.hurried, _ends],
+		["leaving", false, []])
+	_world._reset_run()
+
+	_place(_b, far)
+	_leave()
+	_b.alive = false
+	_world.respawns.pending[_b.player_name] = {"left": 100.0, "position": null, "health": 1.0}
+	_skip(DT)
+	_check("who is on the way back to life is waited for", _evac.hurried, false)
+	_world.respawns.pending.clear()
+	_skip(DT)
+	_check("... the fallen for good are not", _evac.hurried, true)
+	_b.alive = true
+	_place(_b, far)
+	_skip(Evacuation.SETTLE + DT)
+	_check("one brought back outside the zone gets the whole countdown", [_evac.hurried, _left() > 170.0],
+		[false, true])
+	_world._reset_run()
+
+	_place(_b, far)
+	_leave()
+	_world.players.erase(2)
+	_skip(DT)
+	_check("one who is gone is not waited for", _left(), 3.0, 0.01)
+	_world.players[2] = _b
+	_skip(Evacuation.SETTLE + DT)
+	_check("... and is, once back and outside", _evac.hurried, false)
+	_world._reset_run()
+
+	_place(_b, far)
+	_leave()
+	_skip(178.0)
+	_place(_b, Vector3.ZERO)
+	_skip(DT)
+	_check("it never makes the countdown longer", _left() < 2.0, true)
+	_world._reset_run()
+
+	_world.set_rule("evacuation_ready_time", 180.0)
+	_place(_b, Vector3.ZERO)
+	_leave()
+	_place(_b, Vector3.ZERO)
+	_skip(60.0)
+	_check("a rule can keep it whole", _left(), 120.0, 0.01)
+	_world.reset_rule("evacuation_ready_time")
+	_world._reset_run()
+
+
 func _check_end() -> void:
 	_leave()
 	_ended.clear()
@@ -238,6 +356,12 @@ func _check_view() -> void:
 	_check("the gun is held on the zone, there is no shot", [view.sight._mark.visible, view.sight._shot[0].visible,
 		view.sight._wall.visible, view.fire.visible], [true, false, true, false])
 	_check("no fog yet", view.fog.visible, false)
+	client.players = {1: _a, 2: _b}
+	_place(_b, Vector3(40.0, 0.0, 0.0))
+	_check("the prompt says how long it will take: the whole time", view.prompt(_a).ends_with("3:00"), true)
+	_place(_b, Vector3.ZERO)
+	_check("... with everybody here only the last seconds", view.prompt(_a).ends_with("0:03"), true)
+	client.players = {}
 	client.run_time = s.ends_at - 90.0
 	view.apply(s)
 	_watch(view, 0.05)
@@ -248,6 +372,19 @@ func _check_view() -> void:
 	_check("... and everywhere when the zone is far", _area(Minimap.fog_shapes(Vector2(500, 0), 20.0, 90.0)),
 		PI * 90.0 * 90.0, 200.0)
 	_check("minutes and seconds", [EvacuationView.time_text(180.0), EvacuationView.time_text(59.2)], ["3:00", "1:00"])
+	client.run_time = s.ends_at - 60.0
+	_watch(view, 0.05)
+	var stood := Evacuation.fog_radius(s, client.run_time)
+	view.apply(s.merged({"hurried": true, "time": 3.0, "poison_time": 0.0, "fog_start": stood,
+		"ends_at": client.run_time + 3.0}, true))
+	_watch(view, 0.05)
+	_check("cut short: the fog is still there and has not jumped", [view.fog.visible, absf(view.fog_radius() - stood) < 1.0],
+		[true, true])
+	var cut := view.fog_radius()
+	view.apply(s)
+	_check("the whole countdown is back: the fog does not jump out", view.fog_radius(), cut, 0.5)
+	_watch(view, 2.0)
+	_check("... it draws back to where the server has it", view.fog_radius(), Evacuation.fog_radius(s, client.run_time), 1.0)
 	client.run_time = s.ends_at + 1.0
 	view.apply(s.merged({"stage": "burning", "saved": [1]}, true))
 	_watch(view, 0.1)
@@ -301,6 +438,10 @@ func _leave() -> void:
 	_place(_a, Vector3.ZERO)
 	_evac.try_leave(_a)
 	_check("the countdown runs", _evac.stage, "leaving")
+
+
+func _left() -> float:
+	return Evacuation.time_left(_evac.state(), _world.run_time)
 
 
 ## Lets the evacuation run, and nothing else.

@@ -28,6 +28,7 @@ import soundfile
 
 from measure import loudness
 import ambience  # noqa: F401: registers its recipes
+import city  # noqa: F401: registers its recipes
 import recorded
 from kit import *  # noqa: F403: the vocabulary of this file
 from kit import RECIPES, bell, ghost, sound, spread
@@ -539,6 +540,28 @@ def ui_click(rng, i):
 def ui_back(rng, i):
     x = layers((click(rng, 0.01, 2200), 0.4), (thump(0.1, 330, 110, 0.012, 0.022), 1.0), (bell(rng, B5, 0.12, 0.018, 0.5), 0.35), (bell(rng, E5, 0.15, 0.025, 0.5), 0.45, 0.04))
     return finish(room(rng, x, 0.08, 0.1), 1.3, 80.0)
+
+
+@sound("ui")
+def ui_start(rng, i):
+    """A character locked in, a player ready, a saved run taken up: a low blow and the hero's matter breathing in."""
+    x = layers((click(rng, 0.012, 2000), 0.35), (thump(0.35, 180, 52, 0.02, 0.09), 1.0),
+               (ghost(rng, [E3, B3, E4], 0.75, 0.16), 0.11), (bell(rng, B5, 0.5, 0.11, 0.5), 0.3, 0.02))
+    return finish(room(rng, x, 0.35, 0.22), 1.2, 60.0)
+
+
+@sound("ui")
+def ui_tick(rng, i):
+    """A second of the lobby's countdown."""
+    x = layers((click(rng, 0.008, 1800), 0.4), (thump(0.12, 300, 140, 0.008, 0.03), 1.0), (bell(rng, E5, 0.3, 0.06, 0.45), 0.4))
+    return finish(room(rng, x, 0.18, 0.18), 1.2, 90.0)
+
+
+@sound("ui")
+def ui_open(rng, i):
+    """A page coming in: a dry brush over paper."""
+    x = band(noise(rng, 0.2), 900, 4200) * points(0.2, (0, 0), (0.05, 1), (0.09, 0.45), (0.2, 0))
+    return finish(room(rng, x, 0.08, 0.08), 1.0, 200.0)
 
 
 @sound("ui")

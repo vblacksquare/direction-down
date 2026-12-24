@@ -18,6 +18,8 @@ uniform vec3 planet_light : source_color = vec3(0.62, 0.7, 0.78);
 uniform vec3 planet_land : source_color = vec3(0.5, 0.48, 0.4);
 uniform vec3 atmosphere_color : source_color = vec3(0.5, 0.65, 0.9);
 uniform float cloud_cover = 0.55;
+// How strongly the low banks of cloud show (0: none).
+uniform float strata = 0.6;
 
 // The noise of the clouds and of the world in the sky. Its lattice is hashed in whole numbers, which every graphics card
 // works out alike: a hash of floats times large factors comes out differently on the two sides of a lattice line when a
@@ -106,5 +108,19 @@ void sky() {
 		col = mix(col, cc, cover * 0.72 * smoothstep(0.0, 0.3, h));
 	}
 	col = mix(col, horizon_color, (1.0 - smoothstep(0.0, 0.16, abs(h))) * 0.55);
+
+	// Banks of cloud standing low over the land, one behind another: they give the sky its depth. A flat deck seen at a
+	// low angle draws itself out into long strata; two octaves are enough, the edges stay soft. The colours are the
+	// sky's own, a bank darker than what is behind it and a little paler round its rim.
+	if (h > 0.0 && h < 0.45) {
+		vec2 sv = d.xz / (h + 0.085);
+		float s = gnoise(sv * 0.34 + vec2(41.0, 3.0)) * 0.72 + gnoise(sv * 0.91 + vec2(7.0, 19.0)) * 0.28;
+		s = clamp((s - 0.5) * 2.0 + 0.5, 0.0, 1.0);
+		float band = smoothstep(0.02, 0.085, h) * (1.0 - smoothstep(0.22, 0.45, h));
+		float bank = smoothstep(0.46, 0.8, s);
+		float rim = smoothstep(0.24, 0.48, s) * (1.0 - smoothstep(0.48, 0.72, s));
+		col = mix(col, mix(cloud_color, zenith_color, 0.6), bank * band * strata);
+		col = mix(col, mix(cloud_color, horizon_color, 0.5) * 1.12, rim * band * strata * 0.3);
+	}
 	COLOR = col;
 }

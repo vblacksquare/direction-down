@@ -224,7 +224,7 @@ func _check_page() -> void:
 	var page := SettingsMenu.new()
 	add_child(page)
 	var lists := page.find_children("*", "OptionButton", true, false)
-	_check("a list for the preset and for every setting with choices", lists.size(), Settings.CHOICES.size() + 1)
+	_check("a list for the preset, the language and every setting with choices", lists.size(), Settings.CHOICES.size() + 2)
 	var preset: OptionButton = page._preset
 	_check("the page shows the preset", preset.selected, Graphics.PRESET_ORDER.find("high"))
 	_check("... custom can't be picked", preset.is_item_disabled(Graphics.PRESET_ORDER.size()), true)

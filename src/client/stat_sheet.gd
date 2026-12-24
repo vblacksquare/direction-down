@@ -25,6 +25,8 @@ const HEADLINE_FONT := 40
 signal drop_requested(item_id: String)
 
 var _panels: Array[Control] = []
+## Whose sheet this is: the character's name over the numbers.
+var _hero: Label
 var _headlines: GridContainer
 var _stats: VBoxContainer
 var _unchanged: Label
@@ -68,6 +70,10 @@ func _ready() -> void:
 
 	var left := _panel(Vector4(26, 14, LEAN + EDGE, 12), Vector2(0, LEAN), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
 	var facts := _list(left, 0)
+	_hero = HudStyle.caption(28, UiStyle.spirit)
+	facts.add_child(_hero)
+	facts.add_child(UiTheme.rule())
+	facts.add_child(_gap(6))
 	_headlines = GridContainer.new()
 	_headlines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_headlines.columns = 2
@@ -98,7 +104,8 @@ func _ready() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(title)
 	var title_text := HudStyle.caption(21)
-	title_text.text = tr("SHEET_ITEMS").to_upper()
+	title_text.text = "SHEET_ITEMS"
+	title_text.uppercase = true
 	title_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(title_text)
 	_count = HudStyle.caption(21, UiStyle.text_dim)
@@ -211,6 +218,8 @@ func refresh(p: Player) -> void:
 	_cells.clear()
 	_chips.clear()
 	Modal.clear(_effects)
+	var hero: CharacterDef = Content.characters.get(p.character)
+	_hero.text = Describe.label(hero.name_key, hero.id).to_upper() if hero else p.player_name.to_upper()
 	_list_stats(p)
 	_list_items(p)
 	if difficulty_tip.is_valid():
@@ -458,7 +467,7 @@ func _gap(height: float) -> Control:
 
 func _note(parent: Control, key: String) -> Label:
 	var label := HudStyle.label(15, 400, UiStyle.text_dim)
-	label.text = tr(key) if key != "" else ""
+	label.text = key
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
 	return label

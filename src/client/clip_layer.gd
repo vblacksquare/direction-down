@@ -4,7 +4,8 @@ extends SkeletonModifier3D
 ## running or flying. The torso takes the clip's direction in the model, not relative to the hips, so a blow goes forward
 ## however far the body leans, and the hips give in half of the way. With `aim` the torso and the arms follow the look up
 ## and down. With `legs` the rest of him joins in as far as he stays where he is. Bones that hang on springs
-## (SpringBoneSimulator3D) are left to them. Time runs through advance(), driven by PlayerAnimator.
+## (SpringBoneSimulator3D) are left to them. An arm whose hand is behind the back goes round the hip, not through it, on
+## its way to the clip and back. Time runs through advance(), driven by PlayerAnimator.
 
 const FADE_OUT := 0.2
 ## A clip that begins during another starts from where that one had the body and is clear of it after this.
@@ -17,6 +18,12 @@ const AIM := {"spine": 0.22, "chest": 0.26, "shoulder.L": 0.52, "shoulder.R": 0.
 const STAYS := Vector2(0.6, 3.0)
 ## Looking further up or down than this moves the body no more, radians.
 const AIM_MOST := 1.2
+## An arm coming out from behind the back has its elbow this wide of the body half way there, radians.
+const ROUND := 0.6
+## A hand is behind the back this far behind the spine, metres, and no wider than its own shoulder.
+const BEHIND := 0.08
+## ... and it goes round as the joints have this far to turn, radians: none below the first, all of it from the second.
+const ROUND_FROM := Vector2(0.4, 1.2)
 
 ## Where he looks, radians up from level. Set every frame.
 var aim := 0.0
@@ -28,6 +35,7 @@ var _spine := -1
 var _upper: PackedInt32Array = []  # every bone above the spine, parents first
 var _lower: PackedInt32Array = []  # every bone below the hips, parents first
 var _aiming: Dictionary = {}  # bone -> its part of the look
+var _arms: Array[PackedInt32Array] = []  # upper arm, forearm, hand of each side that has them
 var _tracks: Dictionary = {}  # Animation -> {bone: rotation track}
 var _heights: Dictionary = {}  # Animation -> the track that moves the bone the hips stand on, -1: none
 var _anim: Animation
@@ -65,6 +73,10 @@ func setup(sk: Skeleton3D) -> void:
 				if not hanging.has(child) and child != _spine:
 					from[1].append(child)
 					left.append(child)
+	for side: String in [".R", ".L"]:
+		var arm := PackedInt32Array([sk.find_bone("upper_arm" + side), sk.find_bone("forearm" + side), sk.find_bone("hand" + side)])
+		if not arm.has(-1):
+			_arms.append(arm)
 	for bone_name: String in AIM:
 		if sk.find_bone(bone_name) >= 0:
 			_aiming[sk.find_bone(bone_name)] = AIM[bone_name]
@@ -135,6 +147,7 @@ func _process_modification() -> void:
 		return
 	var out := smoothstep(0.0, FADE_OUT, _left) if _left < INF else 1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, _time)
 	var weight := (1.0 if not _from.is_empty() else smoothstep(0.0, _fade_in, _time)) * out
+	var wide := _round_the_hip(weight)  # asked while the body still has the pose the movement gave it
 	var hips := _clip_pose(_hips)
 	var above := _sk.get_bone_parent(_hips)
 	var ground := _sk.get_bone_global_pose(above).basis.get_rotation_quaternion() if above >= 0 else Quaternion.IDENTITY
@@ -150,11 +163,32 @@ func _process_modification() -> void:
 	_turn(_spine, carried.inverse() * torso, weight)
 	for bone in _upper:
 		_turn(bone, _clip_pose(bone), weight)
+	for bone: int in wide:
+		_set_global(bone, Quaternion(Vector3.BACK, wide[bone]) * _sk.get_bone_global_pose(bone).basis.get_rotation_quaternion())
 	if _aims:
 		var look := clampf(aim, -AIM_MOST, AIM_MOST) * weight
 		for bone: int in _aiming:
 			var tilt := Quaternion(Vector3.RIGHT, look * float(_aiming[bone]))
 			_set_global(bone, tilt * _sk.get_bone_global_pose(bone).basis.get_rotation_quaternion())
+
+
+## Upper arm -> how far to swing it away from the body, radians, on the way between the movement's pose and the clip's.
+func _round_the_hip(weight: float) -> Dictionary:
+	var found := {}
+	var way := sin(PI * weight)
+	if way <= 0.01:
+		return found
+	var back := _sk.get_bone_global_pose(_spine).origin.z + BEHIND
+	for arm in _arms:
+		var shoulder := _sk.get_bone_global_pose(arm[0]).origin.x
+		var hand := _sk.get_bone_global_pose(arm[2]).origin
+		if hand.z < back or absf(hand.x) > absf(shoulder):
+			continue
+		var turns := 0.0
+		for bone in [arm[0], arm[1]]:
+			turns += _sk.get_bone_pose_rotation(bone).angle_to(_clip_pose(bone))
+		found[arm[0]] = signf(shoulder) * ROUND * way * smoothstep(ROUND_FROM.x, ROUND_FROM.y, turns)
+	return found
 
 
 func _clip_pose(bone: int) -> Quaternion:

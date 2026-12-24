@@ -68,10 +68,24 @@ static func apply() -> void:
 	t.set_icon("grabber", "HSlider", _grabber(UiStyle.bone))
 	t.set_icon("grabber_highlight", "HSlider", _grabber(UiStyle.spirit))
 
-	t.set_stylebox("scroll", "VScrollBar", InkBox.make(Color(UiStyle.text, 0.08), Vector2(3, 0)))
-	t.set_stylebox("grabber", "VScrollBar", InkBox.make(Color(UiStyle.text, 0.45), Vector2(3, 0)))
-	t.set_stylebox("grabber_highlight", "VScrollBar", InkBox.make(UiStyle.text, Vector2(3, 0)))
-	t.set_stylebox("grabber_pressed", "VScrollBar", InkBox.make(UiStyle.text, Vector2(3, 0)))
+	# A thin bar with a gap between it and the list.
+	t.set_stylebox("scroll", "VScrollBar", _bar(Color(UiStyle.text, 0.08)))
+	t.set_stylebox("grabber", "VScrollBar", _bar(Color(UiStyle.text, 0.4)))
+	t.set_stylebox("grabber_highlight", "VScrollBar", _bar(UiStyle.text))
+	t.set_stylebox("grabber_pressed", "VScrollBar", _bar(UiStyle.spirit))
+
+	# The lists that drop from an OptionButton.
+	t.set_stylebox("panel", "PopupMenu", InkBox.make(UiStyle.ink, Vector2(6, 8), Vector2(4, 4), 6))
+	t.set_stylebox("hover", "PopupMenu", InkBox.make(UiStyle.bone, Vector2(6, 0), Vector2(4, 4), 9))
+	t.set_stylebox("separator", "PopupMenu", InkBox.line(Color(UiStyle.bone, 0.3), Vector2.ZERO))
+	t.set_font("font", "PopupMenu", HudStyle.font(400))
+	t.set_font_size("font_size", "PopupMenu", TextScale.px(16))
+	t.set_color("font_color", "PopupMenu", UiStyle.text)
+	t.set_color("font_hover_color", "PopupMenu", UiStyle.ink)
+	t.set_color("font_disabled_color", "PopupMenu", Color(UiStyle.text, 0.35))
+	t.set_constant("v_separation", "PopupMenu", 8)
+	t.set_constant("item_start_padding", "PopupMenu", 10)
+	t.set_constant("item_end_padding", "PopupMenu", 10)
 
 	# Panels and tooltips.
 	t.set_stylebox("panel", "PanelContainer", InkBox.make(UiStyle.ink, Vector2(28, 20), Vector2(14, 0), 4))
@@ -87,6 +101,14 @@ static func apply() -> void:
 	t.set_font("italics_font", "RichTextLabel", italic)
 	t.set_color("default_color", "RichTextLabel", UiStyle.text)
 	Hooks.emit("ui.theme", {"theme": t})
+
+
+static func _bar(color: Color) -> InkBox:
+	var box := InkBox.make(color, Vector2.ZERO)
+	box.content_margin_left = 12.0
+	box.content_margin_right = 0.0
+	box.inset = 7.0
+	return box
 
 
 ## A heading: upper case, the display face.
@@ -118,6 +140,14 @@ static func entry(b: Button, size: int = 30) -> void:
 		(b.get_theme_stylebox("normal") as StyleBox).set_content_margin(side, pad.get_content_margin(side))
 	b.add_theme_font_size_override("font_size", size)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.set_meta("entry", true)  # grows from its left edge (UiMotion)
+	# No taller under the mouse than without it: a list of entries stays as low as its text.
+	for state: String in ["hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		b.remove_theme_stylebox_override(state)
+		var flat := b.get_theme_stylebox(state).duplicate() as StyleBox
+		flat.content_margin_top = 0.0
+		flat.content_margin_bottom = 0.0
+		b.add_theme_stylebox_override(state, flat)
 
 
 ## A button that holds labels of its own: stays dark, so they stay readable; a stroke marks the chosen one.
@@ -126,6 +156,15 @@ static func card(b: Button) -> void:
 		var lit: bool = state != "normal" and state != "disabled"
 		b.add_theme_stylebox_override(state, InkBox.make(UiStyle.raised.lightened(0.08) if lit else UiStyle.raised,
 			Vector2.ZERO, Vector2(10, 10), 7))
+
+
+## Turns an entry() back into an ordinary button, for primary() to dress.
+static func unentry(b: Button) -> void:
+	b.remove_meta("entry")
+	for state: String in ["normal", "hover", "pressed", "disabled", "font_color", "font_hover_color",
+			"font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+		b.remove_theme_stylebox_override(state)
+		b.remove_theme_color_override(state)
 
 
 ## A brush stroke under a heading.

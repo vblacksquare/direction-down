@@ -125,7 +125,7 @@ const CHOICES := {
 		"COLOR_MAGENTA"],
 }
 ## Settings that take effect with the next start of the game.
-const RESTART: Array[String] = ["renderer", "language"]
+const RESTART: Array[String] = ["renderer"]
 ## Where version 1 kept settings that have moved since: name -> its section then.
 const MOVED_FROM_V1 := {"ssao": "screen", "volumetric_fog": "screen", "far_scenery": "screen"}
 ## Sound buses the volumes control; sounds should play on "Music" or "SFX".
@@ -267,6 +267,10 @@ static func set_value(name: String, v: Variant) -> void:
 	# Only its own switch changes the window mode. The player can also make the window fullscreen
 	# with the system's button, and any other setting (a slider being dragged) must not undo that.
 	match name:
+		"language":
+			# A choice made in the game is stronger than the launch switch.
+			Net.args.erase("lang")
+			Mods.apply_language()
 		"fullscreen":
 			_apply_window_mode()
 		"vsync":

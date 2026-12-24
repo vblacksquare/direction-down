@@ -33,6 +33,19 @@ static func make(title: String, line: String, p_color: Color, symbol: String = "
 	return card
 
 
+## Only the name is written, for cards side by side; whoever does that says the line elsewhere.
+func hush() -> void:
+	if _line:
+		_line.visible = false
+	# Half as wide: a smaller name and sign, so a long name is not broken in two.
+	_title.add_theme_font_size_override("font_size", 16)
+	_box.add_theme_constant_override("separation", 5)
+	_box.offset_left = 9.0
+	_box.offset_right = -4.0
+	if _sign:
+		_sign.custom_minimum_size = Vector2(20, 24)
+
+
 ## The name and the line under it, as written on the card.
 func words() -> PackedStringArray:
 	return PackedStringArray([_title.text, _line.text if _line else ""])
@@ -131,7 +144,7 @@ func _draw() -> void:
 
 func _draw_sign() -> void:
 	var at := _sign.size * 0.5
-	var r := SIGN_SIZE * 0.45
+	var r := _sign.custom_minimum_size.x * 0.45
 	var tint := color if chosen else Color(color, 0.7)
 	if chosen:
 		_shape(at, r, Color(color, 0.3), 6.0)

@@ -1,7 +1,7 @@
-"""Builds the structures a player walks up to and deals with: the three altars, the terminal, the exchanger and the
-stone of records. They stand 6 to 9 metres tall, and no two share an outline or a material, so that each is known from across the map:
+"""Builds the structures a player walks up to and deals with: two of the altars, the terminal, the exchanger and the
+stone of records (the altar of blood comes from fit_structure.py). They are 6 to 9 metres tall (the game shows them at a third: STRUCTURE_SCALE in mods/core/altars.gd), and no two share an
+outline or a material, so that each is known from across the map:
 
-    altar_blood      a ribcage closing over a bowl of teeth        bone              a drop
     altar_chance     a thin column with reels, a claw on top       brass             a die
     altar_challenge  a broad gate with horns, swords before it     forged iron       crossed swords
     terminal         a stall under a striped awning                wood and cloth    a hand of cards
@@ -13,7 +13,7 @@ The surfaces "body", "plate", "iron", "neon" and "weeds" are those of the ancien
 node of its own called "emblem" (src/client/map_object_view.gd turns it to the camera and puts it out with the light).
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
-        --python tools/blender/build_structures.py -- --out mods/core/models [--only altar_blood,terminal]
+        --python tools/blender/build_structures.py -- --out mods/core/models [--only altar_chance,terminal]
 
 The solid boxes are not taken from here: they are `body_size` in mods/core (altars.gd, trade.gd, journal.gd).
 """
@@ -137,47 +137,6 @@ def turned(outline, degrees, at=(0.0, 0.0)):
 
 def rect(w, h):
     return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
-
-
-def altar_blood():
-    """Bone and flesh: a ribcage that closes over a bowl with teeth."""
-    m = Structure("altar_blood")
-    m.sharp_angle = 40.0
-    mound = []
-    for z, wide in ((DEEP, 1.95), (0.0, 1.85), (0.22, 1.62), (0.42, 1.2), (0.75, 0.8), (1.25, 0.56), (1.6, 0.78), (1.95, 1.25), (2.25, 1.42),
-                    (2.36, 1.3), (2.2, 1.05)):
-        mound.append([(wide * (1 + 0.07 * math.sin(k * 1.9 + z * 2)) * math.cos(math.tau * k / 20),
-                       wide * (1 + 0.07 * math.sin(k * 1.9 + z * 2)) * math.sin(math.tau * k / 20), z) for k in range(20)])
-    m.loft(mound, "body")
-    m.lathe([(1.2, 2.22), (1.2, 2.32)], segments=16, mat=NEON)
-    for k in range(15):  # teeth round the rim
-        a = math.tau * k / 15
-        c, s = math.cos(a), math.sin(a)
-        tall = 0.42 + 0.14 * math.sin(k * 2.7)
-        m.tube([(1.34 * c, 1.34 * s, 2.2), (1.44 * c, 1.44 * s, 2.3 + tall * 0.6), (1.34 * c, 1.34 * s, 2.3 + tall)], [0.12, 0.09, 0.015], "plate", sides=6, steps=2)
-    for k in range(5):  # what runs over the rim
-        a = math.tau * k / 5 + 0.3
-        c, s = math.cos(a), math.sin(a)
-        m.tube([(1.45 * c, 1.45 * s, 2.28), (1.2 * c, 1.2 * s, 1.85), (0.78 * c, 0.78 * s, 1.5), (0.62 * c, 0.62 * s, 1.05)], [0.07, 0.075, 0.06, 0.03], NEON, sides=6, steps=3)
-    for k in range(6):
-        a = math.tau * k / 6 + math.pi / 2
-        c, s = math.cos(a), math.sin(a)
-        line = [(1.35, 0.05, 0.27), (1.8, 0.9, 0.2), (2.05, 2.3, 0.17), (1.95, 3.7, 0.16), (1.5, 4.8, 0.12), (0.85, 5.5, 0.03)]
-        if k == 4:
-            line = line[:3] + [(2.02, 3.1, 0.15)]
-        m.tube([(q * c, q * s, z) for q, z, _ in line], [w for _, _, w in line], "plate")
-        m.blob((0.36, 0.36, 0.28), (1.4 * c, 1.4 * s, 0.25), mat="plate", detail=2)  # the joint
-    for k in range(9):  # the rest of the one it came from: a spine half in the ground
-        a = -0.95 + 0.17 * k
-        x, y = 2.2 * math.cos(a), 2.2 * math.sin(a)
-        m.blob((0.19, 0.15, 0.17), (x, y, 0.12), rot=(0, 0, math.degrees(a)), mat="plate", detail=2)
-        m.cone(0.07, 0.01, 0.3, (x, y, 0.36), mat="plate", segments=5)
-    m.weeds(1.7, 1.7, 40, 11)
-
-    e = Structure("emblem")
-    # Round, so it needs no side to be seen from.
-    e.lathe([(0.02, -0.72), (0.36, -0.62), (0.58, -0.3), (0.56, 0.02), (0.34, 0.5), (0.13, 0.95), (0.01, 1.25)], segments=10, mat=NEON)
-    return m, e, (0, 0, 6.05)
 
 
 def altar_chance():
@@ -492,9 +451,9 @@ def record_stone():
 
 
 ## The signs are drawn at about two metres and shown this much larger.
-SIGN = {"altar_blood": 1.3, "altar_chance": 1.25, "altar_challenge": 1.3, "terminal": 1.3, "exchanger": 1.0}
+SIGN = {"altar_chance": 1.25, "altar_challenge": 1.3, "terminal": 1.3, "exchanger": 1.0}
 
-BUILDS = (altar_blood, altar_chance, altar_challenge, terminal, exchanger, record_stone)
+BUILDS = (altar_chance, altar_challenge, terminal, exchanger, record_stone)
 
 
 def main():

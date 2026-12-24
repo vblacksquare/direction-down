@@ -301,8 +301,10 @@ func _check_presets() -> void:
 	var page := SettingsMenu.new()
 	add_child(page)
 	await _frames(2)
+	# "Less flashing and motion" is a setting of the section itself: it is not said twice.
 	_check("the settings head the section with the presets",
-		page.body.find_children("preset_*", "CheckButton", true, false).size(), Access.presets().size())
+		[page.body.find_children("preset_*", "CheckButton", true, false).size(),
+			page.body.find_child("preset_calm", true, false) != null], [Access.presets().size() - 1, false])
 	var calm: CheckButton = page.body.find_child("calm", true, false)
 	calm.grab_focus()
 	calm.button_pressed = true
