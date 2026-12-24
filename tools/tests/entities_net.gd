@@ -149,10 +149,8 @@ func _check_match() -> void:
 	_check("... and the move under way", cart.has("moving"), true)
 	await _until(func() -> bool: return not _world.level.weather.called.is_empty())
 	_check("... and the weather that was called", _world.level.weather.called.get("weather"), "rain")
-	# The match may stand still for the one who left and came back: a move waits with it.
-	if _world.paused:
-		_world.request_pause_toggle()
-		await _until(func() -> bool: return not _world.paused)
+	# The match stood still for the one who left and goes on by itself with them back: a move waits with it.
+	await _until(func() -> bool: return not _world.paused)
 	var z: float = all.info(2).position.z
 	await _wait(1.5)
 	# Asked for anew: the level's state may have come twice.

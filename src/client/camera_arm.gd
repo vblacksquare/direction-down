@@ -96,8 +96,11 @@ func _free_length() -> float:
 	_query.transform = Transform3D(Basis.IDENTITY, global_position)
 	_query.motion = back
 	if space.intersect_shape(_query, 1).is_empty():
-		return length * space.cast_motion(_query)[0]
-	# The shoulder itself touches a wall: along a line then, or the camera would sit in the hero's head.
+		var free: float = length * space.cast_motion(_query)[0]
+		if free > RADIUS:
+			return free
+	# The shoulder itself touches a wall, or a ceiling as near over it as the ball is wide (a flyer hard up under one):
+	# along a line then, or the camera would sit in the hero's head.
 	var ray := PhysicsRayQueryParameters3D.create(global_position, global_position + back, 1, _query.exclude)
 	var hit := space.intersect_ray(ray)
 	return length if hit.is_empty() else maxf(global_position.distance_to(hit.position) - RADIUS, 0.0)

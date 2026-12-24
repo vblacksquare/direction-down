@@ -285,7 +285,7 @@ static func hold_stance(moves: PlayerAnimator, character: String, on: bool) -> v
 		return
 	var def: CharacterDef = Content.characters.get(character)
 	var how: Dictionary = def.stance if def else {}
-	moves.hold_pose(str(how.get("clip", "crouch")) if on else "", float(how.get("at", -1.0)))
+	moves.hold_pose(str(how.get("clip", "crouch")) if on else "", float(how.get("at", -1.0)), str(how.get("then", "")))
 
 
 ## The pedestal's ring: 0 barely there, 1 lit as usual, more for a flare.

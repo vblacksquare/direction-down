@@ -72,12 +72,16 @@ void fragment() {
 			float share = (float(i) + 1.0) / float(steps);
 			float after = share * share * len;
 			vec3 p = eye + dir * (start + mix(before, after, jitter));
-			float n = billow(p, TIME);
-			float body = smoothstep(BEGIN, FULL, past_border(p.xz) + (n - 0.5) * UNEVEN);
-			body *= 1.0 - smoothstep(TOP_FROM, TOP, p.y + (n - 0.5) * UNEVEN);
-			float hidden = 1.0 - exp(-body * density * (after - before));
-			glow += left * hidden * color * mix(0.86, 1.06, smoothstep(0.25, 0.75, n));
-			left *= 1.0 - hidden;
+			float past = past_border(p.xz);
+			// A step too far inside the map or too high for the billows to reach is clear: their noise is not read.
+			if (past > BEGIN - UNEVEN * 0.5 && p.y < TOP + UNEVEN * 0.5) {
+				float n = billow(p, TIME);
+				float body = smoothstep(BEGIN, FULL, past + (n - 0.5) * UNEVEN);
+				body *= 1.0 - smoothstep(TOP_FROM, TOP, p.y + (n - 0.5) * UNEVEN);
+				float hidden = 1.0 - exp(-body * density * (after - before));
+				glow += left * hidden * color * mix(0.86, 1.06, smoothstep(0.25, 0.75, n));
+				left *= 1.0 - hidden;
+			}
 			before = after;
 		}
 		alpha = 1.0 - left;

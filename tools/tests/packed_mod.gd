@@ -64,9 +64,9 @@ func _check_sounds() -> void:
 		_check("... at its volume", beep.volume_db, -7.0)
 	var ring := Sfx.loop("packed_ring", self) as AudioStreamPlayer
 	var looped := _stream(ring) as AudioStreamWAV if ring else null
-	_check("a looping .wav loops from start to end",
+	_check("a looping .wav loops from its first sample to its last",
 		[looped.loop_mode, looped.loop_begin, looped.loop_end] if looped else [],
-		[AudioStreamWAV.LOOP_FORWARD, 0, int(Fixture.WAV_LENGTH * 22050)])
+		[AudioStreamWAV.LOOP_FORWARD, 0, int(Fixture.WAV_LENGTH * 22050) - 1])
 	var hum := Sfx.loop("packed_hum", self) as AudioStreamPlayer
 	var ogg := _stream(hum) as AudioStreamOggVorbis if hum else null
 	_check("a packed .ogg loops", [ogg.loop, ogg.get_length() > 1.0] if ogg else [], [true, true])
