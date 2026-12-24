@@ -62,11 +62,14 @@ func _ready() -> void:
 ## With her, and where her hand is drawn now.
 func _follow() -> void:
 	if is_instance_valid(_player):
-		global_position = _player.visual.global_position if _player.visual else _player.position
+		global_position = _player.visual.global_position if _player.visual and _player.visual.is_inside_tree() else _player.position
 	_gather()
 
 
 func _gather() -> void:
+	# Her skeleton goes on posing while the match is taken off the screen, with all of this out of the tree.
+	if not is_inside_tree():
+		return
 	var at := Vector3(0.0, 1.4, 0.0)
 	if is_instance_valid(_player):
 		at = (_breast() if _blood else _player.hand_position(_player.middle())) - global_position
@@ -78,7 +81,7 @@ func _gather() -> void:
 func _breast() -> Vector3:
 	var sk := _player.skeleton()
 	var bone := sk.find_bone("chest") if sk else -1
-	return sk.global_transform * sk.get_bone_global_pose(bone).origin if bone >= 0 else _player.middle()
+	return sk.global_transform * sk.get_bone_global_pose(bone).origin if bone >= 0 and sk.is_inside_tree() else _player.middle()
 
 
 func _process(delta: float) -> void:

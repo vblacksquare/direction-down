@@ -557,13 +557,16 @@ func _arrange_items(top: float, vitals: Control) -> float:
 
 ## Under the bars at the top centre: the messages.
 func _arrange_top() -> void:
-	if (_parts["toasts"] as HudPart).moved():
-		return
 	var below := 96.0
 	for c: Control in [_boss_bar, _evacuation_bar, _flight_bar]:
 		if c.visible:
 			below = maxf(below, c.position.y + c.size.y * c.scale.y + 6.0)
-	_drop_to(_toasts, below)
+	# The words of a planet's tide are in this column too.
+	var sea := world.level.get_node_or_null("Tide") as TideView if world and world.level else null
+	if sea:
+		below = sea.under(below)
+	if not (_parts["toasts"] as HudPart).moved():
+		_drop_to(_toasts, below)
 
 
 ## Over the bottom middle, from below: the newcomer's hint, the picked up card, the captions of sounds.

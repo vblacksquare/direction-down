@@ -157,9 +157,13 @@ func _run_parallel(fn: Callable, count: int) -> void:
 	# Over many frames: cores stay free, or the frames of the loading screen wait for one.
 	var threads := LoadBudget.workers() if _rest.is_valid() else -1
 	_group = WorkerThreadPool.add_group_task(fn, count, threads, true, "level terrain")
-	while _rest.is_valid() and not WorkerThreadPool.is_group_task_completed(_group):
+	var tree := get_tree() if _rest.is_valid() else null
+	while _rest.is_valid() and _group >= 0 and not WorkerThreadPool.is_group_task_completed(_group):
 		Perf.step()
-		await get_tree().process_frame
+		await tree.process_frame
+	# Taken off the screen meanwhile (see Level._next_frame): this is about to be freed, and builds no further.
+	while _rest.is_valid() and not is_inside_tree():
+		await tree.process_frame
 	_finish_group()
 
 

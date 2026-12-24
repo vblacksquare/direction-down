@@ -97,7 +97,8 @@ func level_changed() -> void:
 
 
 ## The bosses that may wait on the planet `planet_id` ("": the first one): those it names (PlanetDef.bosses) and those
-## that name it (EnemyDef.boss "planets"), or, when there are none, those that name no planet and none names. None on a
+## that name it (EnemyDef.boss "planets"), or, when there are none, those that name no planet and none names; a boss that
+## is the "default" one stays among these even when a planet names it too. None on a
 ## planet without a boss point. A mini-boss waits at the point only where a planet names it. "boss.activate" may still
 ## change which one comes.
 static func bosses(planet_id: String = "") -> Array[String]:
@@ -122,7 +123,7 @@ static func bosses(planet_id: String = "") -> Array[String]:
 		if not only.is_empty():
 			continue
 		all.append(def.id)
-		if def.id not in claimed:
+		if def.id not in claimed or def.boss.get("default", false):
 			free.append(def.id)
 	if not mine.is_empty():
 		return mine

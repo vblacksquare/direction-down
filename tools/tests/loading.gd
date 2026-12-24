@@ -17,6 +17,9 @@ var _ahead := false
 var _backwards := false
 var _shown := 0.0
 var _dump: Array = []
+## The level _take_off removes, once told to.
+var _leaving: Level
+var _take_it := false
 
 
 func _ready() -> void:
@@ -113,11 +116,31 @@ func _run() -> void:
 		await _wait(0.2)
 		_check("left after %.1f s" % wait, is_instance_valid(left), false)
 
+	# Taken off the way a match is when the server goes: in the frame, before what waits for that frame goes on. Nothing
+	# of the build may go on either (a script error fails the run).
+	get_tree().process_frame.connect(_take_off)
+	for wait: float in [0.1, 0.8, 1.6]:
+		_leaving = Level.new()
+		_take_it = false
+		add_child(_leaving)
+		_leaving.build(SEED + 2, true, info, true)
+		await _wait(wait)
+		_take_it = true
+		await _wait(0.5)
+		_check("gone before the frame's work, after %.1f s" % wait, is_instance_valid(_leaving), false)
+	get_tree().process_frame.disconnect(_take_off)
+
 	Engine.time_scale = 1.0
 	if Net.has_arg("dump"):
 		FileAccess.open(Net.arg("dump"), FileAccess.WRITE).store_string(JSON.stringify(_dump))
 	print("[test] loading: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _take_off() -> void:
+	if _take_it and is_instance_valid(_leaving) and _leaving.is_inside_tree():
+		remove_child(_leaving)
+		_leaving.queue_free()
 
 
 func _wait(seconds: float) -> void:
