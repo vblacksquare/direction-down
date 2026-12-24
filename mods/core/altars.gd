@@ -20,16 +20,16 @@ static func register(api: ModApi) -> void:
 		"volume_db": -4.0, "max_distance": 70.0})
 	var altar := {"mark": "altar", "sound": "altar_use", "bot": false, "upright": true, "obstacle": true,
 		"scale": STRUCTURE_SCALE}
-	api.map_object(_with(altar, {"id": "altar_blood", "count": 2, "model": "models/altar_blood.glb",
+	api.map_object(_with(altar, {"id": "altar_blood", "count": 2, "model": "models/altar_blood.glb", "voice": "voice_blood",
 		"body_size": Vector3(5.0, 6.0, 8.0), "glow": Color(0.36, 0.012, 0.012), "color": Color(0.45, 0.45, 0.43),
 		"trim": Color(0.5, 0.49, 0.46), "health_cost": 0.5, "cost_growth": 1.3, "uses": 3, "gold": 25.0,
 		"item_chance": 0.25, "rarities": {"white": 80.0, "green": 18.0, "red": 2.0},
 		"hint": _blood_hint, "report": _blood_report}))
-	api.map_object(_with(altar, {"id": "altar_chance", "count": 2, "model": "models/altar_chance.glb",
+	api.map_object(_with(altar, {"id": "altar_chance", "count": 2, "model": "models/altar_chance.glb", "voice": "voice_chance",
 		"body_size": Vector3(2.0, 6.0, 2.0), "glow": Color(1.0, 0.68, 0.1), "color": Color(0.5, 0.34, 0.13),
 		"trim": Color(0.72, 0.53, 0.23), "cost": 17.0, "cost_growth": 1.4, "chance": 0.45, "uses": 2,
 		"rarities": {"white": 72.0, "green": 24.0, "red": 4.0}, "hint": _chance_hint, "report": _chance_report}))
-	api.map_object(_with(altar, {"id": "altar_challenge", "count": 1, "model": "models/altar_challenge.glb",
+	api.map_object(_with(altar, {"id": "altar_challenge", "count": 1, "model": "models/altar_challenge.glb", "voice": "voice_trial",
 		"body_size": Vector3(4.6, 4.9, 1.9), "glow": Color(0.62, 0.3, 1.0), "color": Color(0.15, 0.13, 0.17),
 		"trim": Color(0.34, 0.3, 0.33),
 		"paints": {"steel": Color(0.56, 0.58, 0.62)}, "deferred": true, "per_player": true,

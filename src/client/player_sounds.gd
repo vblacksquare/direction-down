@@ -12,6 +12,13 @@ const LAND_AIR_TIME := 0.35
 const SPLASH_COVERS := 0.5
 ## The heartbeat starts under this share of the health.
 const LOW_HEALTH := 0.25
+## Only an ability that took this long to come back says that it is ready, seconds.
+const READY_COOLDOWN := 4.0
+## ... and that was away at least this long: less is the server correcting what was predicted.
+const READY_AWAY := 1.5
+## Health that Blood Debt has to have given back before it is heard, and how fast what it gave is forgotten, a second.
+const DEBT_HEARD := 4.0
+const DEBT_FADES := 1.0
 ## An upward speed gained in one frame that is at least this share of a jump's is a jump.
 const JUMP_SHARE := 0.8
 
@@ -24,6 +31,12 @@ var _air_jumps := 0
 var _gold := 0.0
 var _barrier := 0.0
 var _effects: Array = []
+## Ability id -> seconds it has had no charge left.
+var _spent: Dictionary = {}
+var _hp := INF
+## Seconds since the health last changed, and what came back beyond its own slow return.
+var _hp_still := 0.0
+var _drawn := 0.0
 ## id -> the player of a loop that sounds now.
 var _loops: Dictionary = {}
 
@@ -38,6 +51,8 @@ func advance(pos: Vector3, delta: float) -> void:
 	_jumps(running)
 	_footsteps(pos, delta, running)
 	_condition()
+	_abilities(delta)
+	_blood(delta)
 	hold("slide", running and _player.motor["slide_vel"] != Vector3.ZERO and bool(_player.motor["grounded"]), 0.05, 0.15)
 	hold("low_health", running and _player.hp < float(_player.stats["max_health"]) * LOW_HEALTH, 0.4, 0.8)
 
@@ -90,6 +105,40 @@ func _footsteps(pos: Vector3, delta: float, running: bool) -> void:
 	else:
 		_air_time += delta
 	_last_pos = pos
+
+
+## One quiet note when a long ability comes back; several at once are one note (the sound's min_interval).
+func _abilities(delta: float) -> void:
+	if not _player.alive:
+		_spent.clear()
+		return
+	for id: String in _player.ability_state:
+		var def: AbilityDef = Content.abilities.get(id)
+		if def == null or def.attack or def.weapon or Abilities.cooldown_of(def, _player.stats) < READY_COOLDOWN:
+			continue
+		if int(_player.ability_state[id][0]) < 1:
+			_spent[id] = float(_spent.get(id, 0.0)) + delta
+			continue
+		if float(_spent.get(id, 0.0)) >= READY_AWAY:
+			Sfx.play("ability_ready")
+		_spent.erase(id)
+
+
+## Blood Debt ("vow_blood"): wounds that close faster than they would by themselves are heard now and then.
+func _blood(delta: float) -> void:
+	_hp_still += delta
+	_drawn = maxf(_drawn - DEBT_FADES * delta, 0.0)
+	var hp: float = _player.hp
+	if hp == _hp:
+		return
+	# A body that was down and is up again has not drunk its health.
+	if _player.alive and _hp > 0.0 and hp > _hp and int(_player.items.get("vow_blood", 0)) > 0:
+		_drawn += maxf(hp - _hp - float(_player.stats.get("health_regen", 0.0)) * _hp_still, 0.0)
+		if _drawn >= DEBT_HEARD:
+			_drawn = 0.0
+			Sfx.play("blood_debt")
+	_hp = hp
+	_hp_still = 0.0
 
 
 ## Gold, barrier and effects, against what they were a frame ago.

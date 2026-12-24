@@ -197,6 +197,9 @@ class Seeker:
 		add_child(_body)
 		if _kind == "rocket" and not _silent:
 			Sfx.play_at("rocket_launch", _from)
+		# Set on the ground rather than stuck to a body: a charge laid, a mine.
+		elif _kind == "charge" and _enemy < 0 and not _silent:
+			Sfx.play_at("mine_lay", _from)
 
 	func _process(delta: float) -> void:
 		_age += delta

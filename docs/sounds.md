@@ -36,7 +36,8 @@ needed too. Without them `make_sounds.py` makes only the synthesized sounds and 
 ## Changing a sound
 
 1. Edit its recipe in `recorded.py` or `make_sounds.py`: the function has the sound's name. The building blocks
-   (thumps, struck metal, bubbles, crackle, throats, rooms) are in `tools/sounds/synth.py`.
+   (thumps, struck metal, bubbles, crackle, throats, rooms) are in `tools/sounds/synth.py`. The third planet's are
+   in `city.py`; the structures, the lift-off, the towers, the lobby and the other later cues in `cues.py`.
 2. `uv run tools/sounds/make_sounds.py hit` makes only that sound again.
 3. `uv run tools/sounds/measure.py` shows its loudness and balance and fails on clipping or a clicking loop.
 4. If the loudness moved, correct its `volume_db` in `mods/core/main.gd` (see Mix).
@@ -61,9 +62,10 @@ Every file is about equally loud; `volume_db` puts it in its place. The place is
 | Level | Sounds |
 |---|---|
 | −9 to −12 | the boss, the end of the run, the player's death, `pickup_yellow` |
+| −10 | `ship_strike`, `ship_liftoff` |
 | −13 to −15 | `spear_hit`, `hit_crit`, `hurt`, golems, `wisp_death`, chests, `pickup_green`, `pickup_red`, `ally_died` |
 | −16 to −21 | weapons, `hit`, `kill`, spiders, shots, barrels, `barrier_*`, `chain_arc`, pauses |
-| −22 to −28 | status effects, landings and jumps, `slide`, `low_health`, `gold`, `ui_click` |
+| −22 to −28 | status effects, landings and jumps, `slide`, `low_health`, `gold`, `ui_click`, `ability_ready`, `blood_debt`, `ui_card`, the structures' voices at the structure (further off they fall away), `watch_hold` |
 | −30 to −36 | `step`, `ui_hover`, `ui_slider`, the loops of the place (calls −25 to −28) |
 
 `Settings._mix` adds three effects: a compressor on `SFX` (a horde presses itself down instead of piling
@@ -95,6 +97,8 @@ surface, and for just under a second as the local player plunges in (the water s
 | `mage_beam` | while her beam of blood is held (`WeaponDef.loop_sound`) | a wet jet that swells with the two knocks of a heart | loop |
 | `mage_sea` | her ultimate (0.5 s in) | a long breath in, a wet crack and a deep thick gulp, slow bubbles and a low ring | 1 |
 | `ability_denied` | a press with no mana or no charge | two dry low blips | 1 |
+| `ability_ready` | an ability with a cooldown of 4 s or more has a charge again, after at least 1.5 s with none; not a primary attack or a weapon; several at once are one (`PlayerSounds`) | one small glass note over a soft knock | 1 |
+| `mine_lay` | a card's charge is set on the ground (Hex's Tripwire after a leap, `seekers.gd`); `rocket_blast` is its end | a catch thrown, then three ticks, quicker each time | 2 |
 
 The Walker is steel and hydraulics (all from recordings):
 
@@ -122,6 +126,7 @@ The Walker is steel and hydraulics (all from recordings):
 | `player_died`, `player_revived` | the player dies; anybody comes back, or the player appears as a run begins | a fall and a power-down; a rising chord | 1 each |
 | `step`, `jump`, `jump_double`, `land` | movement | boots on gravel; a thruster for the air jump | 8, 3, 2, 4 |
 | `water_splash` | any player falls into water (`WaterEntry`), quieter from a low drop; it covers `land` | a slap on the surface, water raining back, bubbles closing | 4 |
+| `blood_debt` | Blood Debt has given back 4 health beyond what returns by itself, at most every 3 s (`PlayerSounds`) | something wet drawn back in, one low breath | 2 |
 
 ## Status effects and procs
 
@@ -197,6 +202,34 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `void_fog` | near the fog and in it | a hollow wind with faint crackles | loop |
 | `ship_hum` | aboard the ship between two planets | a deep engine under the floor, air in the vents | loop |
 | `hatch_open` | the hatch of the ship opens: the jump | a heavy latch, two leaves sliding apart, the air rushing out | 1 |
+| `ship_strike` | everybody is aboard: one at each of the last 3 seconds, instead of `countdown_tick` | a ram coming home, the hull ringing dully, pressure let out | 2 |
+| `ship_liftoff` | the ship takes off with somebody aboard | clamps let go, engines biting, the weight climbing away | 1 |
+
+## The watchtowers of the last city
+
+| Id | When | Sounds like | Files |
+|---|---|---|---|
+| `watch_bell`, `watch_sweep`, `watch_break` | a tower sees you; its light finds you; its lamp is shot out | a hand bell struck fast; a low swelling hum; glass and fittings | 1, 1, 2 |
+| `watch_hold` | while the light is on the local player, louder as the tower is closer to seeing them | a rough beating buzz and the arc spitting | loop |
+| `watch_lose` | the light had them a while and has lost them | a shutter drops, the lamp breathes out | 1 |
+| `army_lob`, `army_shell_hit` | the shells a tower calls (the army's mortar) | see Enemies | |
+| `call_city_window` | a call of the place in the last city, at most every 35 s: a light put out near by | a shutter, a latch, or a voice that stops short | 3 |
+
+## The voices of the ancients' structures
+
+Loops (`MapObjectDef.voice`) heard within a dozen metres, silent once the structure is used up. Each is made of
+something else, so that they are told apart.
+
+| Id | Structure | Made of |
+|---|---|---|
+| `voice_blood` | altar of blood | thick drops into a bowl, a slow breath of stone |
+| `voice_chance` | altar of chance | a few coins shifting in a bronze bowl |
+| `voice_trial` | altar of trial | two slow beats of a great drum, iron answering |
+| `voice_terminal` | terminal | a mains hum under 450 Hz, relays clicking |
+| `voice_exchanger` | exchanger | a wheel of stone turning over, a ratchet |
+| `voice_stone` | stone of the ancients | hushed voices backwards and one note |
+
+Their moment of use was there already (`altar_use`, `trade_use`).
 
 ## World, HUD, menus, ambience
 
@@ -209,6 +242,8 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `hud_message` (`chest_denied`) | a message for the player, such as not enough gold | 1 |
 | `ally_died`, `pause`, `countdown_tick`, `run_won`, `run_lost` | the HUD's news; the ticks count down to the end of a pause | 1 each |
 | `toast` | a player joins or leaves (and for mods) | 1 |
+| `ui_card` | a pack or a card picked in the card pages | 2 |
+| `lobby_join`, `lobby_leave`, `lobby_ready` | in the lobby: somebody comes (two notes up), goes (down), another is ready (a latch) | 1 each |
 | `ui_hover`, `ui_click`, `ui_slider` | every button and slider | 1, 2, 1 |
 | `ui_back`, `ui_error` | back, close and cancel buttons; a failed mod download | 1 each |
 | `ui_start`, `ui_tick`, `ui_open` | a lock in, "ready" or "continue"; a second of the lobby's countdown; a page coming in | 1 each |

@@ -100,6 +100,10 @@ static func _sounds(api: ModApi) -> void:
 	api.sound({"id": "call_city_bell", "files": ["sounds/ambience/call_city_bell_01.ogg",
 		"sounds/ambience/call_city_bell_02.ogg", "sounds/ambience/call_city_bell_03.ogg"], "volume_db": -7.0, "bus": "Ambience", "pitch_random": 0.01,
 		"volume_random_db": 1.0, "max_voices": 1})
+	# A light put out near by: a shutter, a latch, a voice that stops.
+	api.sound({"id": "call_city_window", "files": ["sounds/ambience/call_window_01.ogg",
+		"sounds/ambience/call_window_02.ogg", "sounds/ambience/call_window_03.ogg"], "volume_db": -9.5,
+		"bus": "Ambience", "pitch_random": 0.04, "volume_random_db": 1.5, "max_voices": 1})
 
 
 ## The city's own layers and life.
@@ -108,6 +112,9 @@ static func _surroundings(api: ModApi) -> void:
 	api.ambience({"id": "city_bell", "kind": AmbienceDef.CALL, "sound": "call_city_bell",
 		"places": ["open", "ruins", "height", "border"], "weight": 2.5, "cooldown": 55.0,
 		"distance": Vector2(170.0, 230.0), "height": Vector2(20.0, 45.0), "planets": [ID]})
+	api.ambience({"id": "city_window", "kind": AmbienceDef.CALL, "sound": "call_city_window",
+		"places": ["open", "ruins"], "weight": 2.0, "cooldown": 35.0, "distance": Vector2(12.0, 28.0),
+		"height": Vector2(1.0, 6.0), "planets": [ID]})
 	api.ambience({"id": "city_beast", "kind": AmbienceDef.CALL, "sound": "call_beast", "places": ["open", "height"],
 		"weight": 0.6, "cooldown": 90.0, "distance": Vector2(60.0, 120.0), "height": Vector2(0.0, 8.0), "fades": 1.0,
 		"planets": [ID]})
