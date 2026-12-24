@@ -60,6 +60,7 @@ ROCKS_SURF = "Ocean Medium to Large Rocks 02"
 WAVE_HIT = "designed_water_impact_006"
 WAVE_RUSH = "designed_water_transition_impact_017"
 SLOSH = "WaterRockMovement04"
+TAP = "Sink, Bathroom, Water, Run"
 HAUNTED_METAL = "Haunted Metal Vol 3_14"
 HORN = "Cinematic Horn_MWSFX_CF 05"
 BELL = "Metallic Bell_ 22"
@@ -579,6 +580,21 @@ def land(rng, i):
         (cut(ROCK, 0.03, 0.25, j - 5, 0.06), 0.6),
         (cut(BRANCHES, take(i, 0.06, 0.55, 0.72, 1.22), 0.2, j - 8, 0.06), 0.3),
         (cut(SHIELD, take(i, 0.01, 2.46, 4.82, 7.35), 0.15, j + 2, 0.03), 0.2)))
+
+
+@sound("movement", 4)
+def water_splash(rng, i):
+    # Feet first into a pool: the slap of the surface, water thrown up and raining back, bubbles as it closes again.
+    j = rng.uniform(-1.0, 1.0)
+    s = 0.9
+    closing = lowpass(bubbles(rng, s, points(s, (0, 0), (0.12, 70), (s, 8)), 260, 900, 0.03), 2600)
+    rain = part(TAP, take(i, 0.5, 1.5, 2.5, 3.5), 0.8, j - 5, 0.06, 0.16, hp=900) * (0.6 + 0.4 * points(0.8, (0, 1), (0.8, 0))[:samples(0.8)])
+    return mix(rng, 1.5, *even(
+        (cut(WAVE_HIT, 0.0, 0.5, j + 5, 0.08, hp=70), 0.55),
+        (part(WAVE_RUSH, take(i, 1.86, 1.8, 0.95, 1.3), 0.6, j + 2, 0.006, 0.13, hp=180), 1.0),
+        (part(SPLASH, take(i, 0.3, 1.0, 1.2, 0.35), 0.7, j + 4, 0.03, 0.2, hp=180), 0.6, 0.05),
+        (rain, 0.4, 0.05),
+        (closing, 0.35, 0.14)), size=0.4, wet=0.1)
 
 
 # --- Enemies -----------------------------------------------------------------

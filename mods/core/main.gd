@@ -205,6 +205,7 @@ func _register_sounds() -> void:
 	s.call("jump", "movement", 3, -16.0, {"min_interval": 0.15})
 	s.call("jump_double", "movement", 2, -12.0)
 	s.call("land", "movement", 4, -7.0, {"min_interval": 0.2})
+	s.call("water_splash", "movement", 4, -6.0, {"min_interval": 0.1, "max_voices": 3, "max_distance": 40.0})
 	# Enemies (EnemyDef.attack_sound, death_sound, ProjectileDef.hit_sound). Hordes: few voices each.
 	# How an enemy comes into the world (EnemyAppear): quiet, and few at once.
 	s.call("enemy_rise", "enemies", 3, -13.0, {"max_voices": 3, "min_interval": 0.09, "max_distance": 35.0, "priority": -1})

@@ -93,6 +93,9 @@ func _check_builtins() -> void:
 		_api.vfx({"id": id, "color": Color.RED})
 		var node := Fx.show(id, _stage, {"position": Vector3.ZERO, "from": Vector3.ZERO, "to": Vector3.ONE * 3.0}) as MeshInstance3D
 		_check("%s takes a colour" % id, (node.material_override as ShaderMaterial).get_shader_parameter("tint"), Color.RED)
+	_api.vfx({"id": "water_splash", "color": Color.RED})
+	var splash := Fx.show("water_splash", _stage, {"position": Vector3.ZERO}) as WaterSplash
+	_check("water_splash takes a colour", (splash.material_override as ShaderMaterial).get_shader_parameter("color"), Color.RED)
 	_api.vfx({"id": "slide_ward", "color": Color.RED})
 	var ward := SlideWard.new()
 	_check("a look that stays on the hero takes it too",
