@@ -55,7 +55,8 @@ func update(view: EvacuationView, p: Player) -> void:
 			_time.modulate = UiStyle.blood if kills else Color.WHITE
 			if ceili(left) != _shown:
 				_shown = ceili(left)
-				if _shown in range(1, TICKS + 1):
+				# Cut short, the last seconds are struck by the ship instead (EvacuationView).
+				if _shown in range(1, TICKS + 1) and not view.state.hurried:
 					Sfx.play("countdown_tick")
 
 

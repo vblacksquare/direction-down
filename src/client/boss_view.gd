@@ -525,6 +525,25 @@ func _process(delta: float) -> void:
 			# Thin while it warns, full once it burns.
 			for beam: MeshInstance3D in beams.get_children():
 				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
+			if data.has("cover"):
+				_cut_beams(beams, data)
+
+
+## Beams end where cover stops them (EnemyAttacks.beam_reach).
+func _cut_beams(beams: Node3D, data: Dictionary) -> void:
+	var origin: Vector3 = data.points[0]
+	var length := float(data.length)
+	var k := 0
+	for beam: MeshInstance3D in beams.get_children():
+		var turn := TAU * k / int(data.count)
+		var a := beams.rotation.y + turn
+		var reach := EnemyAttacks.beam_reach(data.cover, origin, Vector2(-sin(a), -cos(a)), length,
+			origin.y + float(data.beam_height))
+		var width := beam.scale
+		beam.basis = Basis(Vector3.UP, turn)
+		beam.scale = Vector3(width.x, width.y, reach / length)
+		beam.position = Basis(Vector3.UP, turn) * Vector3(0.0, 0.0, -reach * 0.5)
+		k += 1
 
 
 ## A blow that flings people shakes the ground: the view of a player near it, and a ring of dust where it fell.

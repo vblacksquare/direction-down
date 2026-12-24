@@ -110,6 +110,8 @@ var mark := "dot"
 var ping := ""
 ## Sound id played where it is used.
 var sound := ""
+## Id of a looping SoundDef heard round it until it is used up, so that it is found by ear; "" for silence.
+var voice := ""
 var mod_id := ""
 
 
@@ -164,6 +166,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mark = str(d.get("mark", "dot"))
 	ping = str(d.get("ping", ""))
 	sound = str(d.get("sound", ""))
+	voice = str(d.get("voice", ""))
 	mod_id = p_mod_id
 
 

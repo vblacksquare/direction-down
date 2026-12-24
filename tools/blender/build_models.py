@@ -1022,6 +1022,19 @@ def _camp(name):
     return build
 
 
+def guardian():
+    """The Guardian, the third boss: see tools/blender/guardian.py."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    if tools not in sys.path:
+        sys.path.append(tools)
+    import guardian as boss
+
+    MATERIALS.update(boss.MATERIALS)
+    m = Model("guardian")
+    boss.build(m)
+    return m
+
+
 def keeper():
     """The Keeper of the Drowned Harbour, the second planet's boss: see tools/blender/keeper.py."""
     tools = os.path.dirname(os.path.abspath(__file__))
@@ -1065,6 +1078,7 @@ MODELS = {
     "army_beacon": _camp("army_beacon"),
     "nest_heart": _camp("nest_heart"),
     "keeper": keeper,
+    "guardian": guardian,
     "coast_hopper": _coast("hopper"),
     "coast_grabber": _coast("grabber"),
     "coast_spitter": _coast("spitter"),

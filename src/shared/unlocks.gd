@@ -55,6 +55,18 @@ static func is_locked(kind: String, id: String) -> bool:
 	return not givers(kind, id).is_empty()
 
 
+## Every locked id of a kind, {id: true}: is_locked for many at once, the achievements looked through only once.
+static func locked(kind: String) -> Dictionary:
+	var out := {}
+	for def: AchievementDef in Content.achievements.values():
+		if not active(def):
+			continue
+		for reward: Variant in def.rewards:
+			if reward is Array and reward.size() == 2 and reward[0] == kind:
+				out[reward[1]] = true
+	return out
+
+
 ## A client's claim as the server takes it: {"open": {kind: {id: true}}, "loadout": {character: {"kit", "skin"}}}.
 ## Only ids that exist, and are locked, of a bounded number; a kit or skin must fit the character and be open.
 static func clean_claim(raw: Variant) -> Dictionary:

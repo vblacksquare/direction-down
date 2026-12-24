@@ -60,6 +60,7 @@ func _fill() -> void:
 		if items.is_empty():
 			continue
 		var card := PackCard.new(pack, items)
+		card.set_meta(Sfx.CLICK_META, "ui_card")
 		card.pressed.connect(show_pack.bind(pack.id))
 		_pack_cards[pack.id] = card
 		packs.add_child(card)
@@ -116,6 +117,7 @@ func show_pack(id: String) -> void:
 			flow.add_theme_constant_override("v_separation", 10)
 			_cards.add_child(flow)
 		var card := ItemCard.new(def)
+		card.set_meta(Sfx.CLICK_META, "ui_card")
 		card.pressed.connect(show_item.bind(def.id))
 		card.focus_entered.connect(show_item.bind(def.id))
 		_item_cards[def.id] = card

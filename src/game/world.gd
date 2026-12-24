@@ -618,11 +618,13 @@ func _server_tick(delta: float) -> void:
 			projectiles.step(dt)
 			thrown.step(dt)
 			Perf.end("projectiles", t)
-			t = Perf.begin()
-			if not flight.on():
-				director.step(dt)
-				camps.step(dt)
-			Perf.end("director", t)
+		# The director and the camps have the tick between two enemy ticks, which has nothing else to do: a burst of
+		# spawns on top of an enemy step and its snapshot is what a long tick was made of.
+		if tick % NetConst.ENEMY_TICK_EVERY == NetConst.ENEMY_TICK_EVERY - 1 and not flight.on():
+			var t_spawn := Perf.begin()
+			director.step(delta * NetConst.ENEMY_TICK_EVERY)
+			camps.step(delta * NetConst.ENEMY_TICK_EVERY)
+			Perf.end("director", t_spawn)
 		entities.step(delta)
 		stats.tick(delta)
 		_record_wait -= delta
@@ -784,7 +786,15 @@ func _broadcast_snapshot() -> void:
 	var pl: Array = []
 	for p: Player in players.values():
 		pl.append(p.snapshot())
-	var seen := PlayerFeed.of_others(pl, tick)
+	# Packed once each, whole for its own client and as the others are told it, then put together per client.
+	var slim := PlayerFeed.of_others(pl, tick)
+	var ids := pl.map(func(s: Array) -> int: return s[0])
+	var whole: Array = []
+	var seen: Array = []
+	for k in pl.size():
+		var both := PlayerFeed.pack_both(pl[k], slim[k])
+		whole.append(both[0])
+		seen.append(both[1])
 	replicator.prepare()
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.
@@ -796,8 +806,8 @@ func _broadcast_snapshot() -> void:
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		for part in PacketSplit.by_size(PlayerFeed.for_peer(pl, seen, peer), PLAYERS_PER_PACKET):
-			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
+		for part in PacketSplit.by_size(PlayerFeed.for_peer(ids, whole, seen, peer), PLAYERS_PER_PACKET):
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, PlayerFeed.join(part))
 		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
@@ -810,9 +820,9 @@ func _broadcast_snapshot() -> void:
 
 ## Bytes ENet really sent (protocol overhead included, UDP/IP headers not), per client.
 func _measure_wire() -> void:
-	if not Perf.enabled:
-		return
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not Perf.enabled or peer == null:  # a profile may have no network (tools/tests/perf/spikes.gd)
+		return
 	var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 	Perf.value("wire_kB_per_s_per_client", sent / 1000.0 / ready_peers.size() * 60.0 / NetConst.SNAPSHOT_EVERY)
 
@@ -1589,9 +1599,12 @@ func _run_delayed(delta: float) -> void:
 			due.push_front(_delayed[i])
 			_delayed.remove_at(i)
 	for entry in due:
+		var fn: Callable = entry[1]
+		if not fn.is_valid():
+			continue  # whose it was is gone: an ability about to go off again, its player left
 		# A blow that lands later is still checked against what its player sees by then.
 		lag_comp.shooter = entry[2]
-		(entry[1] as Callable).call()
+		fn.call()
 	lag_comp.shooter = 0
 
 
@@ -2630,8 +2643,8 @@ func _set_stopped(stopped: bool) -> void:
 
 
 @rpc("authority", "unreliable_ordered")
-func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array) -> void:
-	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, pl))
+func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: PackedByteArray) -> void:
+	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, PlayerFeed.unpack(pl)))
 
 
 ## Unordered: EnemyView sorts out late packets itself, slot by slot.

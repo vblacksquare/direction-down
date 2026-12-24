@@ -40,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_made_ahead()
 	_check_watch()
 	_check_client()
 	print("[test] native_city: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -54,6 +55,20 @@ func _check_registry() -> void:
 	_check("... enough of them", own.size() >= 25, true)
 	_check("the first planet has none of them",
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("nc_")), false)
+
+
+## The plan is worked out on the level's worker thread, ahead of a journey's arrival, and is the same there.
+func _check_made_ahead() -> void:
+	var rules := LevelGenerator.planet_rules(_planet)
+	LevelPrep.expect({"planet": ID, "seed": SEEDS[0], "stage": 0})
+	var ahead := LevelPrep.taken(SEEDS[0], ID, rules)
+	_check("the city is made ahead", ahead != null, true)
+	if ahead == null:
+		return
+	ahead.finish()
+	var now := Level.own_layout(_planet, SEEDS[0], PlanetDef.pieces_of(_planet), rules)
+	_check("... the same as on the spot", [ahead.layout.boxes == now.boxes, ahead.layout.placements.size()],
+		[true, now.placements.size()])
 
 
 ## One seed: what the plan puts down, and that all of it can be walked to.

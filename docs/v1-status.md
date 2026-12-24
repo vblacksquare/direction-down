@@ -212,6 +212,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Nests and outposts: a core, guards, reinforcements and a locked cache | `camps.gd`, `t/camps` |
 | The coast's own fauna: a swarm that is quick in water, one that lies buried under the tide and seizes, one that climbs and lobs brine; a nest of theirs; which creatures live on a planet is data | `coast_fauna.gd`, `src/shared/fauna.gd`, `t/coast_fauna` |
 | A terminal that sells cards and an exchanger that swaps them | `trade.gd`, `t/trade`, `t/trade_net` |
+| The Guardian of the Planet, the last city's own boss: an old beast chained under the great square for so long that the city grew over it; three phases (on the chain, the alarm, the furnace) that change its body, beams that slabs of the paving shield from, a theme of its own and a yellow card it leaves | `guardian.gd`, `guardian_fx.gd`, `t/guardian`, `t/guardian_model` |
 | The Keeper of the Drowned Harbour, the coast's own boss: three phases on the planet's tide, and a yellow card it leaves | `keeper.gd`, `t/keeper`, `t/keeper_model` |
 | Weight of blows: pushes, heavy blows that break a swing off or lift a body, deaths that fall or fly apart | `impact.gd`, `t/combat_feel`, `t/heavy_blows`, `t/enemy_deaths` |
 | Achievements with what they open, and a journal of creatures, cards, places and records | `unlocks.gd`, `journal.gd`, `t/unlocks`, `t/journal` |

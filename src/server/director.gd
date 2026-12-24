@@ -33,6 +33,10 @@ var _next_elite: EliteDef
 ## Who lives on the level being played: enemy id -> weight, and the [planet, level] it was made for.
 var _fauna: Dictionary = {}
 var _fauna_of: Array = []
+## The cards enemies may carry, held while one burst of spawns lasts: looking them up is every item times every
+## achievement.
+var _burst_pool: Array = []
+var _in_burst := false
 
 
 func _init(p_world: World) -> void:
@@ -67,6 +71,7 @@ func step(dt: float) -> void:
 	credits += dt * float(ctx.rate)
 	if bench_enemies > 0:
 		credits = INF if world.enemies.hostile_count() < bench_enemies else 0.0
+	_in_burst = true  # one search of the cards an enemy may carry serves the whole burst
 	for attempt in (40 if bench_enemies > 0 else int(Dials.of("spawn_burst"))):
 		if world.enemies.hostile_count() >= max_enemies:
 			break
@@ -89,6 +94,8 @@ func step(dt: float) -> void:
 		if bench_enemies > 0 and world.enemies.hostile_count() >= bench_enemies:
 			break
 		_spawn(def, mod, spawn_pos)
+	_in_burst = false
+	_burst_pool = []
 
 
 ## Buys one enemy at once, whatever it has saved: the credits go below zero and are earned back.
@@ -198,13 +205,21 @@ func _roll_items() -> Dictionary:
 	var out: Dictionary = {}
 	if forced_item != "" and Content.items.has(forced_item):
 		out[forced_item] = 1
-	var pool: Array = Content.items.values().filter(func(d: ItemDef) -> bool: 
-		return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and world.unlocks.allows_item(d.id))
+	var rolls := int(world.difficulty * Dials.of("enemy_item_rolls_per_difficulty"))
+	if rolls <= 0:
+		return out
+	var pool := _burst_pool
+	if pool.is_empty():
+		var shut := world.unlocks.shut("item")
+		pool = Content.items.values().filter(func(d: ItemDef) -> bool:
+			return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and not shut.has(d.id))
+		if _in_burst:
+			_burst_pool = pool
 	if pool.is_empty():
 		return out
 	var chance := clampf((world.difficulty - 1.0) * Dials.of("enemy_item_chance_per_difficulty"), 0.0,
 		Dials.of("enemy_item_chance_max"))
-	for roll in int(world.difficulty * Dials.of("enemy_item_rolls_per_difficulty")):
+	for roll in rolls:
 		if world.rng.randf() < chance:
 			var def := _roll_item(pool)
 			if def == null:

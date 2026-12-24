@@ -29,6 +29,7 @@ import soundfile
 from measure import loudness
 import ambience  # noqa: F401: registers its recipes
 import city  # noqa: F401: registers its recipes
+import cues  # noqa: F401: registers its recipes
 import recorded
 from kit import *  # noqa: F403: the vocabulary of this file
 from kit import RECIPES, bell, ghost, sound, spread

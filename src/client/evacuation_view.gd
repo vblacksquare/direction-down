@@ -27,6 +27,8 @@ const HUSH := 0.8
 ## Who leaves is gone this many seconds after the departure; the camera goes up with them to where the sector is seen
 ## burning, metres behind and above the zone.
 const GONE_AFTER := 0.7
+## Strikes of the ship's machinery before it takes off with everybody aboard, one a second.
+const STRIKES := 3
 const VIEW_BACK := 58.0
 const VIEW_UP := 46.0
 ## The shot shakes the camera, less the further away; metres.
@@ -58,6 +60,9 @@ var _after := 0.0
 var _since := -INF
 ## The fog's own sound, louder the nearer it is; null without sound.
 var _wind: AudioStreamPlayer
+## The last second the ship has struck, and the time that was left then.
+var _struck := STRIKES + 1
+var _struck_at := 0.0
 var _wind_loud := 1.0
 
 
@@ -127,6 +132,8 @@ func apply(p_state: Dictionary) -> void:
 			Music.set_boss(true)
 		"burning":
 			_toast("HUD_EVACUATION_BURN", Palette.DANGER)
+			if before == "leaving" and not state.saved.is_empty():
+				Sfx.play("ship_liftoff")
 	if before == "leaving":
 		Music.set_boss(false)
 
@@ -218,6 +225,23 @@ func _process(delta: float) -> void:
 	_show_sight(delta)
 	_show_fog()
 	_show_fire()
+	_strike_machinery()
+
+
+## Everybody is aboard: the ship's own machinery strikes each of the last seconds, three at most.
+func _strike_machinery() -> void:
+	var left: float = float(state.ends_at) - clock
+	if state.stage != "leaving" or not state.hurried or world.run_over:
+		_struck = STRIKES + 1
+		return
+	# The count began again (a vote cuts it anew): so do the strikes.
+	if left > _struck_at + 0.5:
+		_struck = STRIKES + 1
+	var second := ceili(left)
+	if second >= 1 and second <= STRIKES and second < _struck:
+		_struck = second
+		_struck_at = left
+		Sfx.play("ship_strike")
 
 
 ## Seconds since the ship took those in the zone; below 0 before it has.
