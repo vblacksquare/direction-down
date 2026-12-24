@@ -200,7 +200,7 @@ class Trigger:
 			var r2 := radius * radius
 			var team := world.teams.of_body(owner)
 			var peer: int = owner.id if is_player() else 0
-			for i: int in triggers.slots_near(at, radius):
+			for i: int in world.item_triggers.slots_near(at, radius):
 				if e.alive[i] == 1 and e.hp[i] > 0.0 and e.pos[i].distance_squared_to(at) <= r2:
 					var theirs := e.sides.team_id(i)
 					if theirs == team if team != "" and theirs != "" else e.sides.spared(i, peer):
