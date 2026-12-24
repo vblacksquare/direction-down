@@ -254,8 +254,8 @@ work running). The tick in ms: mean / median / 99th percentile.
 
 | Enemies | Before | After |
 |---|---|---|
-| 300, the usual mix | 4.13 / 4.10 / 5.16 | 4.16 / 4.15 / 5.19 |
-| 500, the usual mix | 7.52 / 7.42 / 10.9 | 7.08 / 7.08 / 8.56 |
+| 300, the usual mix | 3.74 / 3.72 / 4.69 | 3.83 / 3.82 / 4.47 |
+| 500, the usual mix | 6.50 / 6.52 / 7.57 | 6.33 / 6.31 / 7.52 |
 | 500, the first cut of spawns under load | 7.33 / 7.27 / 9.17 | 6.88 / 6.85 / 8.36 |
 | 500, the hardest level of load | 7.19 / 7.20 / 8.83 | 6.68 / 6.64 / 8.47 |
 | 300, spiders only (the same code, `enemy_flock_from` 0 and 8, 900 ticks) | 4.72 / 4.75 / 6.02 | 3.89 / 3.89 / 5.60 |
@@ -266,7 +266,10 @@ The live server with two bots (`bench.sh`, median of the sampled ticks, `ENEMIES
 A horde (`RUNS=3 perf.sh horde 2000 1`) is as before or a little cheaper: 2.95 and 2.55 ms at 500 spiders, 8.09 and 7.96
 at 2,000. Above `horde_live` alive the horde's own ranks are in charge and no swarm minds are made of its members.
 
-- At 300 of the usual mix nothing changes: only the pack animals swarm, and most of the mix is not them.
+- At 300 of the usual mix there is nothing to gain (0.1 ms dearer): only the pack animals swarm, and most of the mix is
+  not them. The gain is where they are many.
+- The rows under load and of spiders only were taken on a busier machine, before the last two changes to how members
+  steer and bite; compare them within the row.
 - To each client: snapshots 26,850 B/s either way; events 17,991 and 18,357 B/s at 300, 25,432 and 25,343 at 500. Nothing
   new is sent.
 
