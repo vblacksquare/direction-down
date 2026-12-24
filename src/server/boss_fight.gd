@@ -257,10 +257,15 @@ func try_activate(p: Player) -> bool:
 	return activate({"kind": "player", "id": p.peer_id})
 
 
-func activate(by: Dictionary) -> bool:
+## `who`: the boss to call instead of one that waits here (the console's "boss start <id>"; "--test-boss=<id>").
+func activate(by: Dictionary, who: String = "") -> bool:
 	if stage != "idle" or world.run_over or world.flight.on():
 		return false
+	if who == "" and test:
+		who = Net.arg("test-boss")
 	var list := bosses(str(world.stages.info.get("planet", "")))
+	if Content.enemies.has(who) and not (Content.enemies[who] as EnemyDef).boss.is_empty():
+		list = [who]
 	if list.is_empty():
 		return false
 	var ctx := {"world": world, "player": by, "def_id": list[world.rng.randi() % list.size()],

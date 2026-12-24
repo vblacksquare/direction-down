@@ -488,9 +488,42 @@ func _burn(c: Dictionary, dt: float) -> void:
 			var dir := Vector2(-sin(a), -cos(a))
 			var along := d.dot(dir)
 			if along >= 0.0 and along <= float(t.length) and absf(d.cross(dir)) <= float(t.width) * 0.5 + sides.width_of(target[0]):
+				# Whoever stands behind cover (a telegraph's "cover") is in its shadow.
+				if d.length() > beam_reach(t.get("cover", []), origin, d.normalized(), float(t.length), beam_y) + 0.3:
+					continue
 				c.hits[target[0]] = Dials.of("enemy_beam_rehit")
 				_hit(c, target[0])
 				break
+
+
+## How far a beam from `origin` along `dir` (flat, of length 1) runs at height `beam_y` before cover stops it: a
+## telegraph's "cover" is boxes [centre, size, yaw], usually the solids raised for that attack.
+## `length` when nothing is in the way. The client draws the beam this long (BossView).
+static func beam_reach(cover: Array, origin: Vector3, dir: Vector2, length: float, beam_y: float) -> float:
+	var reach := length
+	for box: Array in cover:
+		var center: Vector3 = box[0]
+		var half: Vector3 = (box[1] as Vector3) * 0.5
+		if absf(beam_y - center.y) > half.y:
+			continue
+		# the ray against the box, in the box's own frame
+		var from := Vector2(origin.x - center.x, origin.z - center.z).rotated(float(box[2]))
+		var way := dir.rotated(float(box[2]))
+		var enter := 0.0
+		var leave := reach
+		for axis in 2:
+			var side := half.x if axis == 0 else half.z
+			if absf(way[axis]) < 0.0001:
+				if absf(from[axis]) > side:
+					leave = -1.0
+				continue
+			var a := (-side - from[axis]) / way[axis]
+			var b := (side - from[axis]) / way[axis]
+			enter = maxf(enter, minf(a, b))
+			leave = minf(leave, maxf(a, b))
+		if enter <= leave:
+			reach = enter
+	return reach
 
 
 ## Flings the enemies in a circle, a cone or a mod's shape out of it.

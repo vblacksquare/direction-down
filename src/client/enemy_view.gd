@@ -238,10 +238,14 @@ func level_changed(level: Level) -> void:
 
 
 ## Whether an enemy may come on a level of `planet`: anything but a boss that waits on another planet (a mini-boss comes
-## like the rest). A planet that names no boss has those no planet names.
+## like the rest). A planet that names no boss has those no planet names; a boss that names its planets ("planets") comes
+## to those alone.
 static func comes_to(def: EnemyDef, planet: PlanetDef) -> bool:
 	if def.bought():
 		return true
+	var only: Array = def.boss.get("planets", [])
+	if not only.is_empty():
+		return planet != null and (planet.id in only or def.id in planet.bosses)
 	if planet and not planet.bosses.is_empty():
 		return def.id in planet.bosses
 	for other: PlanetDef in Content.planets.values():
