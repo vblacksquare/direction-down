@@ -921,6 +921,19 @@ func alive_player_targets() -> Array:
 	return out
 
 
+## The packs of cards that every player of the run leaves out for themself. What they all share is drawn without them,
+## enemies' cards and a trader's stock, so a pack is in it if at least one player has it on. Before anybody is in the
+## world (guards placed as a level is built), those who are about to be.
+func shared_packs_off() -> Array:
+	var lists: Array = players.values().filter(func(p: Player) -> bool: return not p.waiting).map(
+		func(p: Player) -> Array: return p.packs_off)
+	if lists.is_empty() and lobby:
+		lists = lobby.members.keys().map(func(peer: int) -> Array: return lobby.packs_of(peer))
+	if lists.is_empty():
+		return []
+	return lists[0].filter(func(id: String) -> bool: return lists.all(func(off: Array) -> bool: return id in off))
+
+
 ## Players taking part in the run, living or dead, but not late joiners who only watch: what the run's
 ## difficulty and the boss fight scale with.
 func run_player_count() -> int:
@@ -1907,12 +1920,17 @@ func _reset_run(choose: bool = true) -> void:
 		p.gold = 0.0
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
+		# A new run: a saved one's packs ended with it (saved_players is empty by now).
+		if lobby and lobby.members.has(p.peer_id):
+			p.packs_off = lobby.packs_of(p.peer_id).duplicate()
 		respawns.place(p, "start", level.player_spawn_point(rng))
 	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
 			continue
 		_s_new_run.rpc_id(rp)
+		if players.has(rp):
+			_send_packs(players[rp])
 		solids.send_to(rp)
 		platforms.send_to(rp)
 		entities.send_to(rp)
@@ -1995,6 +2013,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character)
+	_send_packs(np)
 	builds.entered(peer, np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
@@ -2042,6 +2061,9 @@ func _set_timeout(peer: int, least: int, most: int) -> void:
 func _join_player(peer: int, pname: String, character: String) -> Player:
 	var np := _create_player(peer, pname, false, level.player_spawn_point(rng))
 	set_character(np, builds.joining(character, saved_players.get(pname, {})))
+	# Chosen in the lobby or on joining; one who left this run gets back what they had (restore_state).
+	if lobby:
+		np.packs_off = lobby.packs_of(peer).duplicate()
 	np.hp = np.stats["max_health"]
 	np.mana = np.stats["max_mana"]
 	var returning := saved_players.has(pname)
@@ -2201,6 +2223,19 @@ func _warm_up(hero: Node3D) -> EffectWarmup:
 	warmup.setup(self, hero)
 	add_child(warmup)
 	return warmup
+
+
+## Server: tells a player which packs of cards they play with: their own panels go by it, and in a saved run it may not
+## be what their game has chosen.
+func _send_packs(p: Player) -> void:
+	if _reachable(p.peer_id):
+		_s_packs.rpc_id(p.peer_id, p.packs_off)
+
+
+@rpc("authority", "reliable")
+func _s_packs(packs_off: Array) -> void:
+	if local_player:
+		local_player.packs_off = packs_off
 
 
 @rpc("authority", "reliable")

@@ -42,7 +42,7 @@ Lobby and server settings: `--no-lobby` (server or menu game: joining players en
 for `--write-movie` recordings with `--connect`; `--autoplay` and bots get ready by themselves),
 `--lobby-countdown=SEC` (3), `--friendly-fire[=false]`, `--max-players=N` (8), `--max-enemies=N` (300),
 `--bot-to-lobby` (test bots ask for the lobby on the end screen instead of the next run),
-`--mode=story|trial`, `--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (a trial only, below), `--packs-off=ID,ID` (packs of cards nobody finds), `--intro` (client: show the opening again).
+`--mode=story|trial`, `--difficulty=calm|normal|hard|merciless` and `--modifiers=ID,ID` (a trial only, below), `--packs-off=ID,ID` (packs of cards left out on this server for everybody; each player also switches packs off for themself in the lobby), `--intro` (client: show the opening again).
 
 `--show-mounts`, `--show-armor`, `--show-areas=blade_edge,leg.L` (client) show the heroes' accessory points (blue: body,
 orange: weapon), armour slots and particle areas, in the menu and in a match; `--test-items` shows how given items
@@ -285,6 +285,8 @@ takes a copy of a card and gives another of the same rarity. Cards come in packs
 (what happens on a hit and on a kill), "На краю" (power for taking risks), "Арсенал" (rockets, mines and shards),
 "Реквием" (souls, songs and the risen dead), "Бастион" (blows put out and given back), "Реликвии" (old things with a
 will of their own) and the vows (each gives one thing and takes another). A chest draws the pack first, each with the same chance, then a card inside it.
+In the lobby every player switches packs off for themself: what they open gives no card of those, while enemies and the
+terminals carry the packs that at least one player has on.
 
 What a player walks up to and deals with stands 2 to 3 metres tall, all of it old grey stone of the ancients. One is told
 from the others across the map by its outline and by the light that burns in it (its colour is the same on the minimap),

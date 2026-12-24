@@ -7,6 +7,8 @@ extends Control
 signal ready_toggled(ready: bool)
 signal character_chosen(character: String)
 signal settings_changed(values: Dictionary)
+## The card packs this player leaves out for themself.
+signal packs_changed(packs_off: Array)
 signal team_chosen(team: String)
 signal leave_requested
 signal chat_requested
@@ -53,7 +55,7 @@ var difficulty_cards: Dictionary = {}
 var modifiers_button: Button
 ## The picker, while it is open.
 var modifier_picker: ModifierPicker
-## Opens the picker of the packs of cards; null where there is nothing to choose.
+## Opens the picker of this player's own packs of cards; null where there is nothing to choose.
 var packs_button: Button
 ## The picker, while it is open.
 var pack_picker: PackPicker
@@ -69,7 +71,7 @@ var _settings: Dictionary = {}
 ## The modifiers' button and the names of those chosen, hidden in a mode that takes none.
 var _modifiers: VBoxContainer
 var _modifier_names: Label
-## The packs left out of the run.
+## The packs whose cards this player will not get.
 var _pack_names: Label
 ## The options of the chosen mode, under its card; what they were built for, and the settings they show.
 var _options: VBoxContainer
@@ -742,7 +744,7 @@ func _on_picker_closed() -> void:
 		modifiers_button.grab_focus()
 
 
-## The button that opens the packs of cards, and which are left out: in every mode.
+## The button that opens the packs of cards, and which are off for this player: in every mode, everybody's own.
 func _build_packs(box: VBoxContainer) -> void:
 	if not PackPicker.shown().any(func(p: PackDef) -> bool: return p.optional()):
 		return
@@ -765,18 +767,24 @@ func open_packs() -> void:
 	pack_picker = PackPicker.new()
 	pack_picker.name = "PackPicker"
 	add_child(pack_picker)
-	pack_picker.changed.connect(func(off: Array) -> void: settings_changed.emit({"packs_off": off}))
+	pack_picker.changed.connect(func(off: Array) -> void: packs_changed.emit(off))
 	pack_picker.closed.connect(func() -> void:
 		pack_picker = null
 		packs_button.grab_focus())
-	pack_picker.show_settings(_settings.get("packs_off", []), _edits)
+	_show_picked_packs()
 	pack_picker.focus_first()
 
 
-func _show_packs(host: bool) -> void:
+## The server's word on this player's packs (in a saved run it keeps those they had), and what it leaves out itself.
+func _show_picked_packs() -> void:
+	pack_picker.show_settings(_state.get("packs", {}).get(_own_peer, []), _settings.get("packs_off", []),
+		_own_peer in _state.get("held_packs", []))
+
+
+func _show_packs() -> void:
 	if packs_button == null:
 		return
-	var off: Array = _settings.get("packs_off", [])
+	var off: Array = _settings.get("packs_off", []) + _state.get("packs", {}).get(_own_peer, [])
 	var names: PackedStringArray = []
 	var total := 0
 	for def: PackDef in PackPicker.shown():
@@ -786,11 +794,11 @@ func _show_packs(host: bool) -> void:
 	packs_button.text = "%s · %d/%d" % [tr("LOBBY_PACKS_BUTTON").to_upper(), total - names.size(), total]
 	_pack_names.text = tr("LOBBY_PACKS_ALL") if names.is_empty() else tr("LOBBY_PACKS_OFF") % ", ".join(names)
 	if pack_picker:
-		pack_picker.show_settings(off, host)
+		_show_picked_packs()
 
 
 func _show_options(host: bool) -> void:
-	_show_packs(host)
+	_show_packs()
 	for id: String in difficulty_cards:
 		var card: ChoiceCard = difficulty_cards[id]
 		card.chosen = id == _settings.get("difficulty", RunOptions.NORMAL)

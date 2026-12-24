@@ -211,8 +211,11 @@ func _roll_items() -> Dictionary:
 	var pool := _burst_pool
 	if pool.is_empty():
 		var shut := world.unlocks.shut("item")
+		# An enemy is everybody's: its cards come from the packs of the whole group.
+		var off := world.shared_packs_off()
 		pool = Content.items.values().filter(func(d: ItemDef) -> bool:
-			return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and not shut.has(d.id))
+			return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and d.pack not in off \
+				and not shut.has(d.id))
 		if _in_burst:
 			_burst_pool = pool
 	if pool.is_empty():

@@ -1,6 +1,7 @@
 class_name Profile
-## The player's local profile: statistics, items found, the last name and character, what the player has earned
-## (achievements and what they open, Achievements) and mods' data. Client only; nothing in it makes a hero stronger.
+## The player's local profile: statistics, items found, the last name, character and card packs, what the player has
+## earned (achievements and what they open, Achievements) and mods' data. Client only; nothing in it makes a hero
+## stronger.
 ##
 ## Saved to user://profile.json (readable JSON with a "version" for migrations). Writing is atomic: a new
 ## file beside the old one, then renamed over it, with the previous state kept as profile.json.bak. A file
@@ -45,6 +46,7 @@ static func empty() -> Dictionary:
 		"version": VERSION,
 		"name": "",
 		"character": "",
+		"packs_off": [],  # ids of the card packs the player leaves out for themself
 		"totals": {"runs": 0, "wins": 0, "planets": 0, "deaths": 0, "kills": 0, "damage": 0, "play_time": 0.0},
 		"best": {"longest_run": 0.0, "highest_difficulty": 0.0, "fastest_win": 0.0, "most_planets": 0.0},
 		"characters": {},  # id -> {"runs", "wins"}
@@ -170,6 +172,9 @@ static func migrate(raw: Dictionary) -> Dictionary:
 	out.version = maxi(version, VERSION)
 	out.name = str(d.get("name", ""))
 	out.character = str(d.get("character", ""))
+	for id: Variant in _array(d.get("packs_off")):
+		if id is String and id not in out.packs_off:
+			out.packs_off.append(id)
 	var totals := _dict(d.get("totals"))
 	for key: String in TOTALS:
 		out.totals[key] = _number(totals.get(key), key == "play_time")
@@ -387,6 +392,22 @@ static func set_choice(player_name: String, character: String) -> void:
 		data.character = character
 		changed = true
 	if changed:
+		save()
+
+
+## The card packs chosen last: `off` are those the player leaves out for themself. A pack no mod registers now keeps
+## the choice made about it: its mod may only be switched off for a while. Where nothing is saved (a bot, a profile of a
+## newer version) the choice still holds until the game is closed.
+static func set_packs_off(off: Array) -> void:
+	if not read_only and not newer:
+		_reload()
+	var next: Array = data.packs_off.filter(func(id: String) -> bool: return not Content.packs.has(id))
+	for id: String in off:
+		if id not in next:
+			next.append(id)
+	next.sort()
+	if next != data.packs_off:
+		data.packs_off = next
 		save()
 
 

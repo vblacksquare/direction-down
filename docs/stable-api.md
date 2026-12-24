@@ -60,6 +60,7 @@ What `api.after` returns.
 | `var paused` | The match stands still |
 | `var difficulty` | Grows from 1 (`difficulty.compute`) |
 | `var friendly_fire` | Players hurt each other |
+| `func shared_packs_off() -> Array` | Server, since 1.24: the card packs every player of the run leaves out; what they all share is drawn without them |
 | `var counters` | Totals of the run, by name |
 | `var players: Dictionary` | Peer id -> Player, on clients too |
 | `var local_player: Player` | Client: this computer's Player, or null |
@@ -187,6 +188,7 @@ Client: visual effects by id, see `api.vfx`.
 | `var mana` |  |
 | `var gold` |  |
 | `var items: Dictionary` | Item id -> count; change it with `world.give_item` |
+| `var packs_off: Array` | Since API 1.24: the card packs this player leaves out for themself (ids); a client has its own player's only |
 | `var stats: Dictionary` | Stat id -> value, computed |
 | `var modifiers: Dictionary` | Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that |
 | `var motor` | State of the movement, see Movement |
@@ -372,7 +374,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func tell(peer: int, object: Dictionary, key: String, values: Array = []) -> void` | Server: a short line on one player's screen, or everyone's |
 | `func remove(id: int) -> void` | Server: takes one off the map |
 | `func price_of(p: Player, object: Dictionary) -> Dictionary` | `{currency, price}` for a player ("object.price") |
-| `func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String` | Server: draws an item as a chest would |
+| `func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String` | Server: draws an item as a chest would: from the packs of `player`, without one from those anybody has on |
 | `func move(id: int, to: Vector3, seconds: float) -> void` | Server: moves one to a place over some seconds |
 
 ### Pings
@@ -637,8 +639,8 @@ Static, on both sides; the difficulty, modifiers and packs of the run.
 | Member | |
 | --- | --- |
 | `static func has(modifier: String) -> bool` | Whether a modifier is on |
-| `static func state() -> Dictionary` | `{difficulty, modifiers, packs_off}`: what was chosen |
-| `static func has_pack(pack: String) -> bool` | Whether the cards of a pack can be found in this run (since 1.20) |
+| `static func state() -> Dictionary` | `{difficulty, modifiers, packs_off}`: what was chosen; `packs_off`: the packs the server leaves out for everybody |
+| `static func has_pack(pack: String) -> bool` | Whether this server has a pack in the run at all (since 1.20); a player may still leave it out |
 
 ### IntroScreen
 

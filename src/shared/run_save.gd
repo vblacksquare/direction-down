@@ -312,6 +312,11 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 		if values.size() != 3:
 			r.fail()
 		out[key] = values
+	# A save from before players had packs of their own has none: they had what the run had.
+	var packs_off: Array = []
+	for id: Variant in r.list(from.get("packs_off", [])):
+		packs_off.append(r.text(id))
+	out["packs_off"] = packs_off
 	return out
 
 

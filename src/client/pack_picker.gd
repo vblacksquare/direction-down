@@ -1,8 +1,9 @@
 class_name PackPicker
 extends Modal
-## The packs of cards of a run, over the lobby: each with its picture, what it is about and how many cards it has. A pack
-## switched off is found nowhere in the run; one that is always there (PackDef.always) cannot be. Everybody sees the
-## host's choice; only the host switches. It shows what show_settings() is told and asks for a change with `changed`.
+## A player's own packs of cards, over the lobby: each with its picture, what it is about and how many cards it has.
+## What this player opens gives no card of a pack they have switched off; one that is always there (PackDef.always)
+## cannot be switched off, and one the server leaves out cannot be switched on. It shows what show_settings() is told
+## and asks for a change with `changed`.
 
 signal changed(packs_off: Array)
 signal closed
@@ -14,9 +15,12 @@ const DIMMED := 0.45
 var checks: Dictionary = {}
 ## PackDef id -> what is dimmed when it is off.
 var _looks: Dictionary = {}
+## PackDef id -> the note that the server leaves it out.
+var _server_notes: Dictionary = {}
 var _cards: GridContainer
 var _count: Label
-var _guest: Label
+## Said where a saved run keeps the packs this player had in it.
+var _held: Label
 var _off: Array = []
 var _close: Button
 
@@ -33,7 +37,8 @@ static func cards_of(pack: String) -> Array:
 
 func _ready() -> void:
 	build("LOBBY_PACKS", 940.0)
-	_guest = add_text(tr("LOBBY_HOST_ONLY"), UiStyle.text_dim)
+	_held = add_text(tr("LOBBY_PACKS_HELD"), UiStyle.text_dim)
+	_held.visible = false
 	add_text(tr("LOBBY_PACKS_ABOUT"), UiStyle.text_dim)
 	_count = HudStyle.caption(22, UiStyle.spirit)
 	body.add_child(_count)
@@ -58,16 +63,19 @@ func focus_first() -> void:
 	pad_focus().grab_focus()
 
 
-## `off`: the packs that are left out; `host`: whether this player may switch them.
-func show_settings(off: Array, host: bool) -> void:
+## `off`: the packs this player leaves out; `server_off`: those the server leaves out for everybody; `held`: whether the
+## player's choice is fixed, as in a saved run.
+func show_settings(off: Array, server_off: Array, held: bool = false) -> void:
 	_off = off
-	_guest.visible = not host
+	_held.visible = held
 	var on_count := 0
 	for id: String in checks:
-		var on := id not in off
+		var here := id not in server_off
+		var on := here and id not in off
 		var check: CheckButton = checks[id]
 		check.set_pressed_no_signal(on)
-		check.disabled = not host or not (Content.packs[id] as PackDef).optional()
+		check.disabled = held or not here or not (Content.packs[id] as PackDef).optional()
+		(_server_notes[id] as Label).visible = not here
 		(check.get_parent().get_parent() as ToggleCard).restyle()
 		(_looks[id] as Control).modulate.a = 1.0 if on else DIMMED
 		if on:
@@ -104,6 +112,10 @@ func _row(def: PackDef) -> Control:
 		column.add_child(_line(desc, UiStyle.text))
 	var facts := Describe.t("ITEMS_COUNT").format([cards_of(def.id).size()])
 	column.add_child(_line(facts if def.optional() else facts + " · " + tr("LOBBY_PACK_ALWAYS"), UiStyle.text_dim))
+	var server_note := _line(tr("LOBBY_PACK_SERVER_OFF"), UiStyle.gold)
+	server_note.visible = false
+	_server_notes[def.id] = server_note
+	column.add_child(server_note)
 	var check := CheckButton.new()
 	check.name = "Pack_" + def.id
 	check.toggled.connect(_toggle.bind(def.id))

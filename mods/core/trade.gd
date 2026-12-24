@@ -135,7 +135,7 @@ static func _tradable(p: Player, item_id: String) -> bool:
 		return false
 	if not item.chest_allowed or item.pack == "":
 		return false
-	var packs := Content.pack_weights()
+	var packs := Content.pack_weights(p.packs_off)
 	var another := func(other: ItemDef) -> bool:
 		return (other.id != item_id and other.rarity == item.rarity and other.chest_allowed
 			and float(packs.get(other.pack, 0.0)) > 0.0

@@ -13,6 +13,8 @@ const TEXT_WIDTH := 270.0
 const SCROLL_SPEED := 600.0
 const BLANK := "— — — — —"
 
+## Given to the cards' page (ItemBrowser.left_out).
+var left_out: Variant = null
 var tab := "creatures"
 var _tabs: Dictionary = {}  # id -> Button
 var _list: VBoxContainer
@@ -80,6 +82,7 @@ func _column(parent: Control, width: float) -> VBoxContainer:
 
 func open_cards() -> ItemBrowser:
 	var page := ItemBrowser.new()
+	page.left_out = left_out
 	add_child(page)
 	return page
 

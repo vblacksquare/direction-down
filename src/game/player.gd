@@ -72,6 +72,10 @@ var stat_overrides: Dictionary = {}
 ## What mods set on top of its items (World.set_modifier), source -> {stat id: value}; clients have a copy.
 ## Server: the last character of theirs that can be picked (CharacterDef.selectable), to go back to from a form.
 var picked := ""
+## The packs of cards this player leaves out for themself (PackDef ids): nothing they open or trade for gives a card of
+## theirs. The server's word (Lobby.packs_of); a client has its own player's only. What the server leaves out for
+## everybody is not in it (RunOptions.packs_off).
+var packs_off: Array = []
 var modifiers: Dictionary = {}
 ## The effects whose stats are in `stats` (Effects.stat_key).
 var _effect_stats: Array = []
@@ -405,7 +409,8 @@ func save_state() -> Dictionary:
 		"alive": alive, "waiting": waiting, "position": position, "velocity": velocity, "yaw": yaw, "pitch": pitch,
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
-		"picked": picked, "peer": peer_id, "looks": world.looks_of({"kind": "player", "id": peer_id})}
+		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
+		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
 func restore_state(state: Dictionary) -> void:
@@ -413,6 +418,7 @@ func restore_state(state: Dictionary) -> void:
 	items = state.items.duplicate()
 	modifiers = state.get("modifiers", {}).duplicate(true)
 	picked = state.get("picked", picked)
+	packs_off = state.get("packs_off", packs_off).duplicate()
 	recompute_stats()
 	gold = state.gold
 	alive = state.alive

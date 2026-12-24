@@ -36,6 +36,7 @@ static func clean_players(save: Dictionary, lenient: bool) -> void:
 			var fallback := Content.character("")
 			state.character = fallback.id if fallback else ""
 		_items(state.items, lenient)
+		state.packs_off = RunOptions.clean(state).packs_off
 	for rec: Dictionary in save.stats.values():
 		for key: String in ["last_hit", "killer"]:
 			var foe: Dictionary = rec[key]

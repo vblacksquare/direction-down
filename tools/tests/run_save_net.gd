@@ -46,7 +46,7 @@ func _run() -> void:
 	RunSave.remove(_path)
 
 	# --- The run, up to the second planet. ---
-	await _start_match(["--seed=1", "--difficulty=hard", "--test-items=skill_sprint:2"])
+	await _start_match(["--seed=1", "--difficulty=hard", "--test-items=skill_sprint:2"], ["vows"])
 	await _until(func() -> bool: return _stage() >= 1, ARRIVE)
 	var save: Dictionary = RunSave.load_file(_path).save
 	if save.is_empty():
@@ -56,6 +56,7 @@ func _run() -> void:
 		save.players.size(), save.level.options.difficulty], [1, 1, BOTS + 1, "hard"])
 	# Until then the client may still hold the objects of the first planet.
 	await _until(func() -> bool: return _world.level_info().stage == 1 and not _world.loading_level, 20.0)
+	_check("the client is told the packs it joined with", _world.local_player.packs_off, ["vows"])
 	var objects := _objects()
 	var level := _world.level_info()
 	await _end_match()
@@ -63,11 +64,14 @@ func _run() -> void:
 	save = RunSave.load_file(_path).save
 
 	# --- A new server goes on with it. ---
-	await _start_match(["--continue"])
+	await _start_match(["--continue"], ["harvest"])
 	_check("the client is told the same level", _same_of(_world.level_info()), _same_of(level))
 	await _until(func() -> bool: return not _world.objects.list.is_empty() and _world.players.size() == BOTS + 1, 20.0)
 	_check("... with the same objects in the same places", _objects(), objects)
 	_check("... and the same players", _names(), ["Bot1", "Bot2", "Host"])
+	await _until(func() -> bool: return not _player("Host").packs_off.is_empty(), 10.0)
+	_check("the client is told that it plays with the packs it had, not those it has chosen since",
+		_world.local_player.packs_off, ["vows"])
 	var second_server := _logs[_logs.size() - 1 - BOTS]
 	for pname: String in save.players:
 		var state: Dictionary = save.players[pname]
@@ -136,8 +140,8 @@ func _finish() -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## A server, two bots and this client, all in.
-func _start_match(more: Array) -> void:
+## A server, two bots and this client, all in. `packs_off`: the card packs this client's player joins with.
+func _start_match(more: Array, packs_off: Array) -> void:
 	_port = Net.find_free_port()
 	var args: Array = ["--server", "--no-lobby", "--port=%d" % _port, "--test-boss=0.02", "--test-evacuation=3",
 		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--run-save=%s" % _path, "--quit-after-sec=200"]
@@ -150,7 +154,7 @@ func _start_match(more: Array) -> void:
 	_check("connected", _welcomed.is_empty(), false)
 	for i in BOTS:
 		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=195"], "bot%d" % i)
-	_lobby.send_join("", "")
+	_lobby.send_join("", "", packs_off)
 	await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 
 

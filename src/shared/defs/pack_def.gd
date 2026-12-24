@@ -11,7 +11,7 @@ var desc_key := ""
 var color := Color("#ebe5d6")
 ## Its chance against the other packs when a chest gives an item (0: chests never give it).
 var weight := 100.0
-## Always in the game: the lobby does not let the host leave it out (RunOptions.packs_off).
+## Always in the game: neither a server (RunOptions.packs_off) nor a player (Player.packs_off) can leave it out.
 var always := false
 var mod_id := ""
 

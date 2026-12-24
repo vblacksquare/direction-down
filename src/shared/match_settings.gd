@@ -5,7 +5,8 @@ extends RefCounted
 ## And the game mode, the difficulty, the modifiers and the packs of cards left out (RunOptions). A dedicated server takes them from the "settings" object of its config file (server.cfg) and from
 ## --max-players=N, --max-enemies=N and --friendly-fire[=false], --mode=ID, --difficulty=ID, --modifiers=ID,ID, --packs-off=ID,ID and --continue,
 ## which win over the file. A local server's host
-## changes them in the lobby. Mods may change them through the "server.settings" hook.
+## changes them in the lobby, all but the packs left out, which only the start of the server sets.
+## Mods may change them through the "server.settings" hook.
 
 const MIN_PLAYERS := 1
 const MAX_PLAYERS := 64
@@ -19,7 +20,7 @@ var mode := GameModeDef.STORY
 ## DifficultyDef id and ModifierDef ids.
 var difficulty := RunOptions.NORMAL
 var modifiers: Array[String] = []
-## PackDef ids whose cards nobody finds, in every mode.
+## PackDef ids this server leaves out for everybody, in every mode.
 var packs_off: Array[String] = []
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
