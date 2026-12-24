@@ -78,6 +78,7 @@ func setup(world: World, hero: Node3D = null) -> void:
 	_add_crowds()
 	_add_lasting()
 	_add_weather()
+	_add_life()
 	for def: GroundMarkDef in Content.ground_marks.values():
 		_todo.append(func() -> void: _stage.add_child(GroundTracks.sample(def)))
 	_groups = _group_plays()
@@ -350,6 +351,13 @@ func _add_sight() -> void:
 	# Its lights would light up the player's world too.
 	for light: Node3D in sight.find_children("*", "OmniLight3D", true, false):
 		light.hide()
+
+
+## The small life of the place.
+func _add_life() -> void:
+	if AmbientLife.enabled():
+		for def: LifeDef in Content.ambient_life.values():
+			_todo.append(func() -> void: AmbientLife.sample(_stage, def))
 
 
 ## What every weather lets fall: it sets in in the middle of a fight. In view: their shaders put them round the camera.

@@ -279,27 +279,10 @@ func _make(def: LifeDef) -> Herd:
 		return null
 	var herd := Herd.new()
 	herd.def = def
-	herd.material = ShaderMaterial.new()
-	herd.material.shader = FAR_SHADER if def.kind == LifeDef.FLOCK else SHADER
-	herd.material.set_shader_parameter("tint", def.color)
-	if def.kind != LifeDef.FLOCK:
-		herd.material.set_shader_parameter("motion",
-			{LifeDef.CRAWLER: 0, LifeDef.FLYER: 1, LifeDef.SWARM: 2, LifeDef.DRIFT: 3}[def.kind])
-		herd.material.set_shader_parameter("glow", def.glow)
-		herd.material.set_shader_parameter("speed", def.speed)
-		herd.material.set_shader_parameter("rise", def.rise)
-		herd.material.set_shader_parameter("box", Vector3(DRIFT_BOX.x, maxf(def.height.y, 1.0), DRIFT_BOX.z))
-	herd.multi = MultiMesh.new()
-	herd.multi.transform_format = MultiMesh.TRANSFORM_3D
-	herd.multi.use_custom_data = true
-	herd.multi.mesh = mesh
-	herd.multi.instance_count = def.count
-	herd.multi.visible_instance_count = 0
-	herd.node = MultiMeshInstance3D.new()
+	herd.node = _drawer(def, mesh, def.count)
+	herd.multi = herd.node.multimesh
+	herd.material = herd.node.material_override
 	herd.node.name = def.id.validate_node_name()
-	herd.node.multimesh = herd.multi
-	herd.node.material_override = herd.material
-	herd.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The shaders move them about: the box is all of the level.
 	var half := _level.outer_half + FLOCK_FAR
 	herd.node.custom_aabb = AABB(Vector3(-half, -40.0, -half), Vector3(half * 2.0, 160.0, half * 2.0))
@@ -319,6 +302,43 @@ func _make(def: LifeDef) -> Herd:
 			herd.homes.resize(maxi(1, ceili(float(def.count) / maxi((def.group.x + def.group.y) / 2, 1))))
 			herd.homes.fill(Vector3.INF)
 	return herd
+
+
+## What draws a herd of `count`, none of them shown yet.
+static func _drawer(def: LifeDef, mesh: Mesh, count: int) -> MultiMeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = FAR_SHADER if def.kind == LifeDef.FLOCK else SHADER
+	material.set_shader_parameter("tint", def.color)
+	if def.kind != LifeDef.FLOCK:
+		material.set_shader_parameter("motion",
+			{LifeDef.CRAWLER: 0, LifeDef.FLYER: 1, LifeDef.SWARM: 2, LifeDef.DRIFT: 3}[def.kind])
+		material.set_shader_parameter("glow", def.glow)
+		material.set_shader_parameter("speed", def.speed)
+		material.set_shader_parameter("rise", def.rise)
+		material.set_shader_parameter("box", Vector3(DRIFT_BOX.x, maxf(def.height.y, 1.0), DRIFT_BOX.z))
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = true
+	multi.mesh = mesh
+	multi.instance_count = count
+	multi.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = multi
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
+## One creature of a kind where `parent` is, for EffectWarmup: the first herds come out in the frame the hero appears in,
+## and what the renderer builds for them would hold that frame.
+static func sample(parent: Node3D, def: LifeDef) -> void:
+	var mesh := _mesh(def.model)
+	if mesh == null:
+		return
+	var node := _drawer(def, mesh, 1)
+	node.multimesh.set_instance_transform(0, Transform3D.IDENTITY)
+	node.multimesh.visible_instance_count = 1
+	parent.add_child(node)
 
 
 static func _mesh(path: String) -> Mesh:
