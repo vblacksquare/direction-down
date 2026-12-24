@@ -32,7 +32,7 @@ python3 "$root/tools/showcase/sink.py" $((port + 1)) &
 sink=$!
 sleep 0.3
 PORT=$port "$godot" --embedded --remote-debug "tcp://127.0.0.1:$((port + 1))" --wid 1 --editor-pid $$ --path "$root" \
-	--script res://tools/tests/run.gd -- res://tools/tests/perf/first_times.gd --timeout=2400 ${out:+--out="$out"} "$@"
+	--script res://tools/tests/run.gd -- "${PROFILE:-res://tools/tests/perf/first_times.gd}" --timeout=2400 ${out:+--out="$out"} "$@"
 status=$?
 [ -n "${cache:-}" ] && rm -rf "${cache:?}/$id"
 exit $status

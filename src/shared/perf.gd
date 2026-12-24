@@ -27,6 +27,16 @@ static func step(name: String = "") -> void:
 		steps.append([Time.get_ticks_usec(), name])
 
 
+## A mesh is about to be read back from the graphics card, which on the main thread is a long frame if it is a big one
+## (tools/tests/perf/journey.gd counts them). The step under way goes on after it.
+static func read_back(what: String) -> void:
+	if tracing and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		var going: String = steps[-1][1] if not steps.is_empty() else ""
+		var now := Time.get_ticks_usec()
+		steps.append([now, "read back: " + what])
+		steps.append([now, going])
+
+
 ## A file is about to be read from disk: said by who reads one that load() does not, and by tools/tests/lib/load_spy.gd.
 static func read(path: String) -> void:
 	if not tracing:

@@ -77,6 +77,7 @@ static func _cut_out(sk: Skeleton3D, bones: Array[String]) -> Mesh:
 			var mat := mi.mesh.surface_get_material(s)
 			if mat == null or mat.resource_name not in PARTS:
 				continue
+			Perf.read_back("ghost hand")
 			var arrays := mi.mesh.surface_get_arrays(s)
 			var from: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var facing: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
