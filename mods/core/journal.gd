@@ -73,6 +73,7 @@ func _records() -> void:
 	_record("outpost", "camp:outpost", {"needs": {"camps": ["outpost"]}})
 	_record("post", "object:altar_challenge")
 	_record("harbour", "planet:ashen_coast", {"needs": {"planets": ["ashen_coast"]}})
+	_record("last_city", "planet:native_city", {"needs": {"planets": ["native_city"]}})
 	_record("letter", "cleared:3")
 	_record("stone_tree", stone)
 	_record("biologist", "boss:rotten_treant")
