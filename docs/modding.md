@@ -3400,7 +3400,8 @@ A telegraph lying where the tide covers the ground is drawn on the sea above it,
 judged from the ground.
 
 **A lobbed shell.** `"lob": "<projectile id>"` shows that projectile arcing from the caster into the first circle over
-the windup. It is only a picture: the circle is what hits.
+the windup, and bursting there as the blow lands (its `impact_vfx`, else `projectile_impact`, with `radius` of the
+circle). It is only a picture: the circle is what hits.
 
 **Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
 `"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
