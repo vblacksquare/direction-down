@@ -12,6 +12,12 @@ const MAX_NUMBERS := 60
 const TREASURE_BEAM: Shader = preload("res://src/client/treasure_beam.gdshader")
 ## How bright the light out of an opened container stands at its root.
 const TREASURE_STRENGTH := 1.0
+const RING: Shader = preload("res://src/client/splash_ring.gdshader")
+## Seconds a shockwave and the front of an ability last.
+const WAVE_TIME := 0.5
+const FRONT_TIME := 0.42
+## How far an ability's front runs, metres, for size 1.
+const FRONT_RADIUS := 1.9
 
 static var _numbers := 0
 
@@ -350,40 +356,72 @@ static func _impact(parent: Node3D, pos: Vector3, dir: Vector3, power: float, sp
 	return cut
 
 
+## A shock over the ground: a thin torn front of dust with a lip of packed air, and low dust thrown along it.
 static func _shockwave(parent: Node3D, pos: Vector3, radius: float, color: Color, time: float, shine: float) -> Node:
-	var mi := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.94
-	ring.outer_radius = 1.0
-	mi.mesh = ring
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(color, 0.5 * shine)
-	mi.material_override = material
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	mi.position = pos + Vector3(0.0, 0.05, 0.0)
-	mi.scale = Vector3(0.3, 0.3, 0.3)
-	var tw := mi.create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(mi, "scale", Vector3(radius, 0.3, radius), 0.32 * time)
-	tw.tween_property(material, "albedo_color:a", 0.0, 0.32 * time)
-	tw.chain().tween_callback(mi.queue_free)
+	var lies := _on_ground(parent, pos, 0.0, radius)
+	var dust := color.lerp(Color(0.5, 0.5, 0.52), 0.3)
+	var motes := FxMotes.of(parent)
+	var mi := _wave(parent, lies, radius, Color(color, shine), WAVE_TIME * time,
+		{"dusty": 1.0, "width": minf(0.2, 0.9 / maxf(radius, 0.1)), "streaked": 0.07, "lined": 0.3, "lip": 0.22})
+	var at: Vector3 = lies[0]
+	for i in FxMotes.some(clampf(radius * 2.5, 4.0, 10.0), at):
+		var out := mi.quaternion * Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		motes.puff(at + out * radius * randf_range(0.35, 0.7) + Vector3.UP * 0.12,
+			out * radius * randf_range(0.8, 1.7) + Vector3.UP * randf_range(0.2, 0.7), Color(dust * randf_range(0.5, 0.75), 0.3),
+			randf_range(0.35, 0.65) * time, 0.14, minf(0.22 * radius, 0.8) * randf_range(0.8, 1.2), 4.0, 0.3)
 	return mi
 
 
+## Where an ability was used (`pos`: about the user's waist): a thin torn front of light running over the ground.
 static func _ability(parent: Node3D, pos: Vector3, color: Color, size: float, time: float, shine: float) -> Node:
+	var radius := FRONT_RADIUS * size
+	var lies := _on_ground(parent, pos, 0.9, radius)
+	return _wave(parent, lies, radius, Color(color, shine * lerpf(0.5, 1.0, Access.flash())), FRONT_TIME * time,
+		{"light": 1.0, "width": 0.2, "streaked": 0.0, "lined": 0.0, "lip": 0.35, "ragged": 0.6})
+
+
+## The ground under `pos`, which is `above` metres over the feet of what the effect is about: [the point, the way
+## the ground faces there]. With no ground near (a flyer, a menu), level at the feet.
+static func _on_ground(parent: Node3D, pos: Vector3, above: float, radius: float) -> Array:
+	var feet := pos - Vector3(0.0, above, 0.0)
+	var node: Node = parent
+	while node and not node is World:
+		node = node.get_parent()
+	var world := node as World
+	if world and world.level:
+		var level := world.level
+		var floor_y := level.height_at(feet.x, feet.z)
+		if floor_y > feet.y - 2.5 and floor_y < feet.y + 0.4:
+			var reach := radius * 0.7
+			var x := level.height_at(feet.x - reach, feet.z) - level.height_at(feet.x + reach, feet.z)
+			var z := level.height_at(feet.x, feet.z - reach) - level.height_at(feet.x, feet.z + reach)
+			# A cliff beside it is not a slope under it.
+			var up := Vector3(clampf(x, -reach, reach), 2.0 * reach, clampf(z, -reach, reach)).normalized()
+			return [Vector3(feet.x, maxf(floor_y, feet.y - 0.05) if above > 0.0 else floor_y, feet.z), up]
+	return [feet, Vector3.UP]
+
+
+## The wave of splash_ring.gdshader, run once over `seconds`; `look` holds its uniforms.
+static func _wave(parent: Node3D, lies: Array, radius: float, color: Color, seconds: float, look: Dictionary) -> MeshInstance3D:
+	var normal: Vector3 = lies[1]
 	var mi := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.55 * size
-	ring.outer_radius = 0.7 * size
-	mi.mesh = ring
-	mi.material_override = Palette.glow(color, 3.0 * shine)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * radius * 2.0
+	mi.mesh = plane
+	var mat := ShaderMaterial.new()
+	mat.shader = RING
+	mat.set_shader_parameter("color", color)
+	mat.set_shader_parameter("radius", radius)
+	mat.set_shader_parameter("seed", randf() * 100.0)
+	for key: String in look:
+		mat.set_shader_parameter(key, look[key])
+	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
-	mi.position = pos
+	mi.position = lies[0] + normal * 0.08
+	mi.quaternion = Quaternion(Vector3.UP, normal)
 	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.25 * time)
+	tw.tween_method(func(age: float) -> void: mat.set_shader_parameter("age", age), 0.0, 1.0, seconds)
 	tw.tween_callback(mi.queue_free)
 	return mi
 

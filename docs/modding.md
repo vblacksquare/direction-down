@@ -2769,8 +2769,8 @@ same lookup, so a change reaches every use of them:
 | `burst` | A flash (`fx` events); `burst_<kind>` changes one kind only | `kind` |
 | `arcs` | Lightning from one point to others | `from, targets` |
 | `impact` | A blade meeting a body | `dir, power, sparks` |
-| `shockwave` | The ring of a stamp on the ground | `radius` |
-| `ability` | The ring where an ability was used | |
+| `shockwave` | A torn wave of dust running over the ground out to `radius` (a stamp, a blast) | `radius` |
+| `ability` | A thin torn front of light running over the ground where an ability was used (`position`: about the user's waist) | |
 | `treasure` | A container falling open | |
 | `enemy_rise`, `enemy_condense` | An enemy coming into the world, a walker or a flyer (see [Coming into the world](#coming-into-the-world)); `color` is that of its cold light | `radius, height, seconds, flat` |
 | `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
