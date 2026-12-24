@@ -54,7 +54,7 @@ static func register(api: ModApi, id: String, planet: String) -> void:
 			ctx.cancel = true
 			Monument.of(ctx.world, ctx.solid.data.at).sleep())
 	api.on("boss.changed", func(ctx: Dictionary) -> void:
-		if ctx.stage == "arriving" and ctx.def_id == id and int(ctx.fight) == 0:
+		if ctx.stage == "arriving" and ctx.def_id == id and int(ctx.get("fight", 0)) == 0:
 			Monument.wake(ctx.world))
 
 

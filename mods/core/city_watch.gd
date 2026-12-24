@@ -63,7 +63,7 @@ static func register(api: ModApi, planet: String) -> void:
 	api.on("level.changed", func(ctx: Dictionary) -> void: _light_up(ctx.world, planet))
 	# Nobody is left to work them once the city's keeper has fallen; not a mini-boss or a boss called on the way.
 	api.on("boss.killed", func(ctx: Dictionary) -> void:
-		if int(ctx.fight) == 0:
+		if int(ctx.get("fight", 0)) == 0:
 			_all_out(ctx.world, planet))
 	var warning: RefCounted = view.warning()
 	api.on("hud.ready", func(ctx: Dictionary) -> void: warning.attach(ctx.hud))
