@@ -39,7 +39,10 @@ func for_match(info: Dictionary, character: String) -> void:
 		_enemy(type, planet)
 	for def: MapObjectDef in Content.map_objects.values():
 		if def.model != "" and not def.look.is_valid():
-			_job([def.model], _map_object.bind(def.model))
+			_job([def.model], Models.mesh.bind(def.model))
+			# A step each: the body and two parts cut out of it do not fit one frame together.
+			for part: String in ["lid", "emblem"]:
+				_job([def.model], Models.part.bind(def.model, part))
 	_on_thread("soil", MapObjectView.soil_image, MapObjectView.soil_texture)
 	for def: ItemDef in Content.items.values():
 		if not def.hidden:
@@ -104,12 +107,6 @@ func _enemy_model(path: String, still: bool) -> void:
 
 func _outline(model: Mesh) -> void:
 	Models.with_outline_normals(model)
-
-
-func _map_object(path: String) -> void:
-	Models.mesh(path)
-	Models.part(path, "lid")
-	Models.part(path, "emblem")
 
 
 func _hero(path: String) -> void:
