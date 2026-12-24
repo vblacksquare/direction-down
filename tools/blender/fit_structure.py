@@ -33,57 +33,15 @@ def red(c):
     return (c[:, 0] > 1.4 * c[:, 1]) & (c[:, 0] > 1.3 * c[:, 2]) & (c[:, 0] > 0.13)
 
 
-def flame(c):  # the lit bell: warm and bright
-    return (c[:, 0] > 0.66) & (c[:, 0] > 1.45 * c[:, 2]) & (c[:, 1] > 0.45)
-
-
-def bronze(c):
-    return (c[:, 0] > 1.18 * c[:, 2]) & (c[:, 0] > 1.04 * c[:, 1]) & (c[:, 0] > 0.3)
-
-
-def violet(c):
-    return (c[:, 2] > 1.12 * c[:, 1]) & (c[:, 0] > 1.04 * c[:, 1]) & (c[:, 2] > 0.3)
-
-
-def candle(c):  # turquoise light and the flames in it
-    return (c[:, 1] > 1.3 * c[:, 0]) & (c[:, 1] > 0.36) & (c[:, 2] > 0.3)
-
-
-def linen(c):  # the wrapped ones in their niches
-    return (c[:, 0] > 1.08 * c[:, 2]) & (c[:, 0] >= c[:, 1]) & (c[:, 0] > 0.38)
-
-
-def glass(c):
-    return (c[:, 1] > 1.07 * c[:, 0]) & (c[:, 1] >= 0.99 * c[:, 2]) & (c[:, 1] > 0.45)
-
-
-def pale(c):  # the light half of the ring, the pages of the book
-    return (c[:, 0] > 0.5) & (c[:, 0] >= c[:, 2])
-
-
 # turn: degrees about the vertical that make it face +Y. size: the most it is wide and tall, metres as modelled (the game
 # shows it at a third: STRUCTURE_SCALE), or scale: metres per unit of the grown model. sink: metres under the ground.
 # paint: surface and which colours of the picture go to it, the first that fits. crumbs: loose bits with less than this
 # share of the triangles are dropped. colors: what to give the map object in mods/core. A surface other than "body",
-# "plate" and "neon" (the glass of the ring, which half a model of light would drown in) is coloured by its "paints".
+# "plate" and "neon" is coloured by its "paints". The other structures are carved by build_structures.py.
 STONE, DARK = (0.45, 0.45, 0.43), (0.5, 0.49, 0.46)
 FITS = {
     "altar_blood": {"turn": 90.0, "scale": 8.0, "sink": 0.36, "drape": True, "paint": [("neon", red)],
                     "colors": {"glow": (0.36, 0.012, 0.012), "color": STONE, "trim": DARK}},
-    "altar_chance": {"turn": 90.0, "size": (5.0, 8.0), "sink": 0.3, "faces": 30000, "crumbs": 0.0005,
-                     "paint": [("neon", flame), ("plate", bronze)],
-                     "colors": {"glow": (1.0, 0.68, 0.1), "color": STONE, "trim": (0.62, 0.45, 0.2)}},
-    "altar_challenge": {"turn": 90.0, "size": (6.0, 7.5), "sink": 0.36, "crumbs": 0.002, "paint": [("neon", violet)],
-                        "colors": {"glow": (0.62, 0.3, 1.0), "color": STONE, "trim": DARK}},
-    "terminal": {"turn": 90.0, "size": (6.5, 6.0), "sink": 0.36, "crumbs": 0.002,
-                 "paint": [("neon", candle), ("plate", linen)],
-                 "colors": {"glow": (0.06, 0.9, 0.72), "color": STONE, "trim": (0.62, 0.52, 0.34)}},
-    "exchanger": {"turn": 90.0, "size": (6.0, 6.5), "sink": 0.36, "crumbs": 0.002,
-                  "paint": [("glass", glass), ("plate", pale)],
-                  "colors": {"glow": (0.45, 1.0, 0.16), "color": (0.3, 0.31, 0.32), "trim": (0.75, 0.72, 0.64),
-                             "paints": {"glass": (0.42, 0.66, 0.52)}}},
-    "record_stone": {"turn": 90.0, "size": (7.0, 6.5), "sink": 0.36, "crumbs": 0.002, "paint": [("plate", pale)],
-                     "colors": {"glow": (0.92, 0.95, 1.0), "color": (0.45, 0.445, 0.42), "trim": (0.72, 0.68, 0.56)}},
 }
 
 # How far under the ground it goes on, metres.

@@ -86,7 +86,8 @@ var scale := 1.0
 var color := Color(0.16, 0.17, 0.2)
 ## Colour of the "plate" parts: plinths, cornices.
 var trim := Color(0.43, 0.435, 0.43)
-## Colours of surfaces with names of your own: name -> Color (wood, cloth...).
+## Colours of surfaces with names of your own: name -> Color (wood, cloth...). An alpha below 1 makes it still water, seen
+## through and gone once the object is spent.
 var paints: Dictionary = {}
 ## How the node "lid" of the model lies once it is open, from where it was: turned by this (degrees) about its
 ## origin, and moved (metres).
@@ -95,6 +96,10 @@ var lid_move := Vector3.ZERO
 ## Colour of the "neon" parts: the rarity's colour when `rarity` is set.
 var rarity := ""
 var glow := Color(1.0, 0.75, 0.3)
+## A light of that colour burning in it until it is spent: where, metres before `scale` (Vector3.ZERO: none), and how
+## far it reaches, metres.
+var lamp := Vector3.ZERO
+var lamp_reach := 1.5
 ## func(def: MapObjectDef) -> Node3D: a look of the mod's own, instead of the model.
 var look: Callable
 ## Client: func(node: Node3D, object: Dictionary), when the object appears (also for one who joins), and on every change of
@@ -158,6 +163,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	lid_move = d.get("lid_move", lid_move)
 	rarity = str(d.get("rarity", ""))
 	glow = d.get("glow", glow)
+	lamp = d.get("lamp", lamp)
+	lamp_reach = float(d.get("lamp_reach", lamp_reach))
 	look = d.get("look", Callable())
 	update = d.get("update", Callable())
 	obstacle = bool(d.get("obstacle", false))
