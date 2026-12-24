@@ -83,9 +83,6 @@ static func _warm(parent: Node3D, _args: Dictionary) -> Node:
 	root.add_child(cracks)
 	cracks.setup({"position": Vector3.ZERO, "radius": 2.0, "grow": 0.1, "hold": 0.1, "color": GLOW})
 	Treant.Clods.of(root).call("fling", Vector3.UP, Vector3.UP, STONE, Vector3.ONE * 0.2, 0.3, 0.0)
-	var motes := FxMotes.of(root)
-	motes.puff(Vector3.UP, Vector3.ZERO, DUST, 0.3, 0.2, 0.4)
-	motes.spark(Vector3.UP, Vector3.UP, EMBER, 0.3)
 	return root
 
 
@@ -226,7 +223,9 @@ static func _bell_ring(parent: Node3D, args: Dictionary) -> Node:
 	parent.add_child(root)
 	for i in 3:
 		var ring := Ring.new()
-		ring.setup(at + Vector3(0.0, 1.0, 0.0), 1.0, radius * (1.0 - 0.14 * i), 0.8, 0.16 * i)
+		# (the loading's warm-up draws them all at once)
+		ring.setup(at + Vector3(0.0, 1.0, 0.0), 1.0, radius * (1.0 - 0.14 * i), 0.8,
+			0.0 if args.has("warmup") else 0.16 * i)
 		root.add_child(ring)
 	var motes := FxMotes.of(parent)
 	motes.lamp(at + Vector3(0.0, 1.5, 0.0), args.get("color", GLOW), 4.0, radius, 0.4)
@@ -1015,7 +1014,7 @@ class Ring extends MeshInstance3D:
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		custom_aabb = AABB(Vector3(-1.2, -0.3, -1.2), Vector3(2.4, 0.6, 2.4))
 		scale = Vector3(from, from, from)
-		visible = false
+		visible = wait <= 0.0
 
 	func _process(delta: float) -> void:
 		_time += delta
