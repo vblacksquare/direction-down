@@ -408,6 +408,20 @@ def _hump(m, g):
             g.stone(at, (big * g.rng.uniform(0.92, 1.18), big * g.rng.uniform(0.85, 1.05), 0.3), "body",
                     ("guard_slab", "guard_stone_dark", "guard_stone")[seed % 3], seed=seed, normal=normal,
                     spin=a + g.rng.uniform(-0.3, 0.3), moss=0.86 if seed % 2 else None, cuts=3, rough=0.08)
+    # And over the hill of each shoulder, so that nothing of it is bare: asleep, it is a paved mound.
+    for s in (-1, 1):
+        over = Vector((s * 2.05, 0.85, 5.35))
+        for tilt, count, turn in ((0.0, 1, 0.0), (0.55, 6, 0.5), (1.0, 8, 0.0)):
+            for i in range(count):
+                a = math.tau * (i + turn) / count
+                n = Vector((math.sin(tilt) * math.cos(a), math.sin(tilt) * math.sin(a), math.cos(tilt)))
+                if n.x * s < -0.5:
+                    continue  # under the courses of the dome
+                at = over + Vector((n.x * 1.45, n.y * 1.6, n.z * 1.55))
+                seed += 1
+                g.stone(at, (g.rng.uniform(0.42, 0.56), g.rng.uniform(0.4, 0.52), 0.17), "body",
+                        ("guard_slab", "guard_stone", "guard_stone")[seed % 3], seed=seed, normal=n,
+                        spin=a + g.rng.uniform(-0.4, 0.4), moss=0.9 if seed % 3 == 0 else None, cuts=3, rough=0.07)
     # A skirt of broken wall over the shoulders and hips.
     for i, (at, size, normal) in enumerate((
             ((2.5, 1.05, 6.5), (0.8, 0.95, 0.34), (0.6, 0.2, 0.8)), ((-2.5, 1.05, 6.5), (0.85, 0.9, 0.34), (-0.6, 0.2, 0.8)),

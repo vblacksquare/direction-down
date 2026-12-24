@@ -89,6 +89,12 @@ func point() -> Vector3:
 	return c
 
 
+## Which way a boss that sleeps under its point (EnemyDef.boss "sleeps") lies: towards the middle of the map, where
+## the ship set down. Both sides work it out from the point.
+static func lair_yaw(at: Vector3) -> float:
+	return atan2(at.x, at.z) if Vector2(at.x, at.z).length_squared() > 1.0 else 0.0
+
+
 ## Another level has its boss point elsewhere: the test players appear by that one.
 func level_changed() -> void:
 	if _test_spawn:
