@@ -56,6 +56,9 @@ static func add(mod_id: String, what: String, usec: int) -> void:
 	# The base game is not a mod here, and the game's own message channels are not either.
 	if mod_id == ModSet.CORE_ID or not Mods.is_loaded(mod_id):
 		return
+	# What prepares a level on its worker thread takes no time of a frame or a tick.
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return
 	var entry: Array = (_spent.get_or_add(mod_id, {}) as Dictionary).get_or_add(what, [0, 0, 0])
 	entry[1 if Engine.is_in_physics_frame() else 0] += usec
 	entry[2] += 1

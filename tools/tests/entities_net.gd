@@ -120,6 +120,9 @@ func _check_match() -> void:
 	_check("a move is drawn on the way", cart.position.x < 13.9, true)
 	await _until(func() -> bool: return not cart.has("moving"))
 	_check("... and ends where it should", cart.position.distance_to(Vector3(14.0, 0.0, 10.0)) < 0.01, true)
+	await _say("eval world.set_weather(\"rain\")")
+	await _until(func() -> bool: return not _world.level.weather.called.is_empty())
+	_check("a called weather arrives", _world.level.weather.called.get("weather"), "rain")
 	# Slow enough to be still going when the next one joins.
 	await _say("eval world.entities.move(2, Vector3(14.0, 0.0, -20.0), 60.0)")
 
@@ -141,6 +144,8 @@ func _check_match() -> void:
 	_check("... with their state and health", [totem.state.has("used_by"), totem.health, totem.max_health],
 		[true, 75.0, 100.0])
 	_check("... and the move under way", cart.has("moving"), true)
+	await _until(func() -> bool: return not _world.level.weather.called.is_empty())
+	_check("... and the weather that was called", _world.level.weather.called.get("weather"), "rain")
 	# The match may stand still for the one who left and came back: a move waits with it.
 	if _world.paused:
 		_world.request_pause_toggle()
