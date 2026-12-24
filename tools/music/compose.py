@@ -6,8 +6,8 @@
 
     uv run tools/music/compose.py [out_dir [track ...]]      # default: mods/core/sounds/music, all tracks
 
-Writes menu.ogg, run_atmo.ogg, run_rhythm.ogg, run_guitar.ogg, run_perc.ogg, boss.ogg and boss_sea.ogg
-(stereo, 44.1 kHz). The notes are here; the instruments are recordings from the sound library of Logic Pro, which
+Writes menu.ogg, run_atmo.ogg, run_rhythm.ogg, run_guitar.ogg, run_perc.ogg, boss.ogg, boss_sea.ogg and
+boss_guardian.ogg (stereo, 44.1 kHz). The notes are here; the instruments are recordings from the sound library of Logic Pro, which
 must be installed with its content (tools/music/sampler.py), and the synths are computed. The sound is the
 same on every run, the files are not byte for byte: the Ogg stream number is random.
 
@@ -37,6 +37,7 @@ TRACKS = {
     "run_perc": (120, 64, -24.0, -10.5),
     "boss": (150, 64, -15.5, -1.5),
     "boss_sea": (108, 64, -15.5, -1.5),
+    "boss_guardian": (90, 64, -15.5, -1.5),
 }
 STEPS = 16
 
@@ -710,8 +711,142 @@ def boss_sea(loop, rng):
         + synth * fx.db(-12.0) + voices * fx.db(-5.0) + strings * fx.db(-6.0)
 
 
+# --- The Guardian under the square ----------------------------------------------
+#
+# The natives' last city rings its own alarm: a slow march in E with great bells on the downbeats. On the chain, its
+# steps and one bell; the alarm, bells on every bar over a half-time riff that leans on F and Bb; a theme of its own with
+# the choir; and the furnace, double kick under the theme and its second voice.
+
+G_ALARM, G_THEME, G_FURY = 16, 32, 48
+GUARDIAN_CHORDS = [EM, EM, F, EM, C, AM, F, B]
+# (bar, step, steps long, note[, slide])
+GUARDIAN_MELODY = [
+    (0, 0, 8, 64, 2), (0, 8, 4, 67), (0, 12, 4, 71), (1, 0, 16, 70, 1),
+    (2, 0, 8, 69), (2, 8, 8, 72), (3, 0, 12, 71), (3, 12, 4, 67),
+    (4, 0, 8, 72, 2), (4, 8, 4, 76), (4, 12, 4, 79), (5, 0, 16, 81, 1),
+    (6, 0, 8, 77), (6, 8, 4, 76), (6, 12, 4, 72), (7, 0, 15, 75, 2),
+    (8, 0, 8, 76, 2), (8, 8, 4, 79), (8, 12, 4, 83), (9, 0, 16, 82, 1),
+    (10, 0, 8, 81), (10, 8, 8, 84), (11, 0, 12, 83), (11, 12, 4, 79),
+    (12, 0, 8, 84, 2), (12, 8, 8, 81), (13, 0, 16, 76, 1),
+    (14, 0, 8, 77, 1), (14, 8, 8, 81), (15, 0, 15, 83, 2),
+]
+GUARDIAN_HARMONY = [
+    (0, 0, 8, 59), (0, 8, 4, 64), (0, 12, 4, 67), (1, 0, 16, 64),
+    (2, 0, 8, 65), (2, 8, 8, 69), (3, 0, 12, 67), (3, 12, 4, 64),
+    (4, 0, 8, 67), (4, 8, 4, 72), (4, 12, 4, 76), (5, 0, 16, 76),
+    (6, 0, 8, 72), (6, 8, 4, 72), (6, 12, 4, 69), (7, 0, 15, 71),
+    (8, 0, 8, 71), (8, 8, 4, 76), (8, 12, 4, 79), (9, 0, 16, 76),
+    (10, 0, 8, 77), (10, 8, 8, 81), (11, 0, 12, 79), (11, 12, 4, 76),
+    (12, 0, 8, 79), (12, 8, 8, 76), (13, 0, 16, 72),
+    (14, 0, 8, 72), (14, 8, 8, 77), (15, 0, 15, 78),
+]
+
+
+def toll(loop, strikes, rng):
+    """(bar, step, note, gain): the city's bells: hum, prime, a minor third and a fifth over it, each dying on its
+    own, the higher partials first."""
+    out = loop.track()
+    partials = ((0.5, 1.0, 5.0), (1.0, 0.8, 3.6), (1.19, 0.55, 2.6), (1.5, 0.35, 1.8), (2.0, 0.6, 2.2),
+        (2.51, 0.25, 1.1), (3.01, 0.2, 0.8), (4.17, 0.12, 0.45))
+    for bar, step, note, gain in strikes:
+        freq = 440.0 * 2.0 ** ((note - 69) / 12.0)
+        t = np.arange(int(5.5 * SR)) / SR
+        ring = np.zeros((2, len(t)))
+        for ratio, level, tau in partials:
+            for side in range(2):
+                # two voices a little apart on each side: the slow beating of a real bell
+                beat = rng.uniform(0.25, 1.1)
+                phase = rng.random() * 2.0 * np.pi
+                ring[side] += level * np.exp(-t / tau) * (np.sin(2.0 * np.pi * freq * ratio * t + phase)
+                    + 0.6 * np.sin(2.0 * np.pi * (freq * ratio + beat) * t))
+        knock = np.random.default_rng(rng.randrange(1 << 30)).standard_normal(int(0.03 * SR))
+        ring[:, :len(knock)] += fx.lowpass(knock, 2500.0) * np.exp(-np.arange(len(knock)) / (0.006 * SR)) * 1.5
+        ring *= np.minimum(1.0, t / 0.004)
+        put(out, ring, loop.at(bar, step), gain)
+    return fx.level(out, -20.0)
+
+
+def guardian_chord(bar):
+    return GUARDIAN_CHORDS[(bar % 16) // 2]
+
+
+def guardian_riff():
+    out = []
+    for bar in range(64):
+        root = CHORDS[guardian_chord(bar)][0]
+        odd = bar % 2
+        if bar < G_ALARM:
+            # steps: one heavy chug a beat, the last bar of a pair answering
+            out += [(bar, 0, 4, 40, True, 124), (bar, 4, 4, 40, True, 112)]
+            out += [(bar, 8, 6, 41 if odd else 40, False, 122)]
+        elif bar < G_THEME:
+            out += [(bar, 0, 3, 40, False, 125), (bar, 3, 1, 40, True, 112), (bar, 4, 2, 40, True, 118),
+                (bar, 6, 2, 41, False, 120), (bar, 8, 3, 40, False, 122), (bar, 11, 1, 40, True, 110),
+                (bar, 12, 4, 46 if odd else 43, False, 122)]
+        elif bar < G_FURY:
+            out += [(bar, 0, 8, root, False, 122), (bar, 8, 6, root, False, 114), (bar, 14, 2, root, True, 108)]
+        else:
+            out += [(bar, 0, 4, root, False, 125)]
+            for step in range(4, 16):
+                if step % 4 == 3:
+                    continue
+                out.append((bar, step, 1, root, True, 122 if step % 4 == 0 else 108))
+    return out
+
+
+def boss_guardian(loop, rng):
+    riff = guardian_riff()
+    guitars = twin_rhythm(loop, riff, rng, 34.0)
+    low = [(bar, step, length, root - 12 if root - 12 >= 28 else root, 118 if not muted else 106)
+        for bar, step, length, root, muted, _ in riff]
+    bass = stereo(fx.level(bass_guitar(loop, low, rng, 24.0), -18.0), 0.0)
+    theme = moved(GUARDIAN_MELODY, G_THEME) + moved(GUARDIAN_MELODY, G_FURY)
+    lead = solo(loop, theme, rng, -0.15, wet=0.4) + solo(loop, moved(GUARDIAN_HARMONY, G_FURY), rng, 0.45) * fx.db(-2.5)
+    hits, arp, strikes = [], [], []
+    for bar in range(64):
+        odd, last = bar % 2, bar % 8 == 7
+        if bar % 8 == 0:
+            hits += [(bar, 0, CRASH, 122), (bar, 0, CRASH_2, 110, 0.8)]
+        if bar < G_ALARM:
+            strikes += [(bar, 0, 52, 1.0)] if not odd else []
+            hits += [(bar, 0, KICK, 124), (bar, 0, TOMS[3], 118), (bar, 8, KICK, 118), (bar, 8, TOMS[3], 108)]
+            if bar >= 8:
+                hits += [(bar, step, TOMS[2], 66 + step * 2) for step in (4, 12, 14)]
+        elif bar < G_THEME:
+            strikes += [(bar, 0, 52 if not odd else 47, 0.95), (bar, 8, 55, 0.45)]
+            hits += [(bar, step, KICK, 122) for step in (0, 3, 6, 10) if not (odd and step == 3)]
+            hits += [(bar, 8, SNARE, 126)]
+            hits += [(bar, step, OPEN_HAT, 106 if step % 8 == 0 else 84, 0.7) for step in range(0, 16, 4)]
+        elif bar < G_FURY:
+            strikes += [(bar, 0, CHORDS[guardian_chord(bar)][0] + 12, 0.7)] if not odd else []
+            hits += [(bar, step, KICK, 122) for step in ((0, 6, 10) if not odd else (0, 3, 6, 10, 11))]
+            hits += [(bar, step, SNARE, 124) for step in (4, 12) if not (last and step == 12)]
+            hits += [(bar, step, RIDE, 108 if step % 4 == 0 else 84, 0.7) for step in range(0, 16, 2)]
+        else:
+            strikes += [(bar, 0, CHORDS[guardian_chord(bar)][0] + 12, 0.95)]
+            hits += [(bar, step, KICK, 120 if step % 4 == 0 else 106) for step in range(16) if step not in (4, 12)]
+            hits += [(bar, step, SNARE, 126) for step in (4, 12) if not (last and step == 12)]
+            hits += [(bar, step, CRASH_2 if step == 0 and odd else RIDE, 106, 0.75) for step in range(0, 16, 2)]
+        if last:
+            fill = [SNARE, TOMS[0], TOMS[0], TOMS[1], TOMS[1], TOMS[2], TOMS[3], TOMS[3]]
+            hits += [(bar, 8 + i, drum, 104 + i * 3) for i, drum in enumerate(fill)]
+        a, _, c, d = CHORDS[guardian_chord(bar)][2]
+        ladder = (a, d, c, a + 12, d, c + 12, a + 12, d)
+        if bar >= G_ALARM:
+            arp += [(bar, step, ladder[step % 8] + 12, 1.0 if step % 4 == 0 else 0.65)
+                for step in range(0, 16, 1 if bar >= G_FURY else 2)]
+    kit = fx.level(drums(loop, hits, rng, 0.3), -20.0)
+    bells = fx.reverb(toll(loop, strikes, rng), fx.CHURCH, 0.35)
+    synth = fx.echo(synth_arpeggio(loop, arp, rng, dark=500.0, bright=2600.0, swells=8), loop.step * 3, 0.45, 0.35)
+    held = [(bar, 2, CHORDS[guardian_chord(bar)][2]) for bar in range(0, 64, 2)]
+    voices = fx.reverb(choir(loop, [(b, n, notes[-2:]) for b, n, notes in held if b >= G_ALARM]), fx.CHURCH, 0.55)
+    strings = fx.reverb(cellos(loop, [(b, n, notes[:2]) for b, n, notes in held], 108), fx.HALL, 0.4)
+    loop.sound += guitars * fx.db(-0.5) + bass * fx.db(1.0) + kit * fx.db(3.0) + lead * fx.db(0.0) \
+        + bells * fx.db(-4.0) + synth * fx.db(-13.0) + voices * fx.db(-6.0) + strings * fx.db(-6.5)
+
+
 COMPOSERS = {"menu": menu, "run_atmo": run_atmo, "run_rhythm": run_rhythm, "run_guitar": run_guitar,
-    "run_perc": run_perc, "boss": boss, "boss_sea": boss_sea}
+    "run_perc": run_perc, "boss": boss, "boss_sea": boss_sea, "boss_guardian": boss_guardian}
 
 
 def master(sound, rms_db, peak_db):

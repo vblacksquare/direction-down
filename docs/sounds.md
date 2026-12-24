@@ -163,6 +163,8 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `treant_warn_wave` | the Tree raises both fists: jump | two hollow knocks, then the ground rumbles | 2 |
 | `treant_warn_vines` | vines are about to seize | a dry rustle and ticking of roots, growing, with no knock | 2 |
 | `keeper_call` | the Keeper is called | a buoy bell struck far down, the sea drawing back, iron groaning, over a growing drone | 1 |
+| `guardian_call` | the Guardian is called | three strokes of a buried bell, stone grinding, chains, a growl that rises until the paving gives, 6 s | 1 |
+| `guardian_warn_blow`, `_crack`, `_fall`, `_fire` | its blows are shown | chain hauled taut and a groan; stone splitting faster; a heave and the air round a thrown block; the furnace drawing breath | 3, 2, 2, 1 |
 | `keeper_warn_blow` | its claw or anchor | a chain drawn taut and a dull clank | 3 |
 | `keeper_warn_spout` | the sea will burst under the players | a gulp of water and bubbles welling up | 2 |
 | `keeper_warn_wave` | the ninth wave or the maelstrom | one short low blast of the harbour's horn and shingle dragged back | 2 |
@@ -177,6 +179,9 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `treant_ridge` | a ridge of earth and roots runs off | rolling, tearing bursts that grow duller and weaker, 1.5 s | 2 |
 | `treant_roar`, `treant_roar_wounded` | its roar; badly hurt | breath through a hollow trunk, shuddering wood, a deep sub and splinters; wounded: higher strung, the voice catching, the trunk cracking | 3, 2 |
 | `keeper_roar`, `keeper_death` | the second planet's boss arrives and changes phase; it goes down | the harbour's fog horn over groaning iron and surf; the horn running down as the sea closes | 2, 1 |
+| `guardian_roar`, `guardian_death` | the third boss tears free and changes phase; it goes down | a huge growl over screeching iron and a bell; three falls with bells as its towers go | 2, 1 |
+| `guardian_slam`, `guardian_burst`, `guardian_fire` | its blows land; the paving bursts; the furnace lets go | a stone hammer and a sub-boom; a blast and thrown stone; a blast of flame that holds | 3, 3, 1 |
+| `guardian_bell`, `guardian_chain`, `guardian_snap` | the bells; its chains move; they give | bronze bells with a minor third; links dragged over stone; iron snapping with a bell | 3, 3, 1 |
 | `keeper_swing`, `keeper_chain` | its claw sweeps; its anchor and chain (and the chain it leaves behind) | a heavy rush of water and air; iron links drawn tight | 3, 3 |
 | `keeper_spout`, `keeper_surge` | the sea bursts up under a player; the ninth wave and the maelstrom break | a burst of water on rock; a breaking sea | 3, 1 |
 | `keeper_lamp` | its beams strike | a lever, a crackle of current and a bell over a cold hum | 1 |
@@ -270,6 +275,7 @@ levels, the loop seam, lengths and spectrum. Give both a folder to try things ou
 | `music_layer_perc` | `run` | `run_perc.ogg` | 120 bpm, 128 s | intensity ≥ 0.65: the drums at full force |
 | `music_boss` | `boss` | `boss.ogg` | 150 bpm, 102 s | while a boss fights |
 | `music_boss_sea` | `boss_sea` | `boss_sea.ogg` | 108 bpm, 142 s | while the Keeper of the Drowned Harbour fights |
+| `music_boss_guardian` | `boss_guardian` | `boss_guardian.ogg` | 90 bpm, 171 s | while the Guardian fights: a slow march with the city's bells, then the alarm, then fury |
 
 The run has four parts of 16 bars: a dark riff over a low E, the theme, a slow wide middle, and the theme again
 with two lead guitars. A layer of a mod stays in step if it is at 120 bpm and 16, 32 or 64 bars long.
