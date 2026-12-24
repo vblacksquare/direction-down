@@ -4,6 +4,7 @@ extends Node
 ## The pictures of one planet and weather are also laid out on one sheet. Nothing here is part of the game.
 ##
 ## --map shoots the map from straight above, to choose points by. --perf prints what the graphics card takes per view.
+## --fight stands enemies and pickups before the hero, to see that they still read against the world.
 ## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
 
 ## Planet id -> [seed, the stage it is built as].
@@ -30,6 +31,11 @@ const WIDE := {"planet1": [
 ## enough that the sea is still out.
 const TIMES := {"clear": 4.0, "rain": 16.0, "storm": 28.0}
 const SETTLE_FRAMES := 45
+## Who stands before the hero with --fight: [enemy, metres ahead, metres to the right].
+const FOES := {"planet1": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], ["golem", 17.0, -6.0],
+	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]],
+	"ashen_coast": [["coast_hopper", 7.0, -3.0], ["coast_spitter", 12.0, 4.0], ["coast_grabber", 17.0, -6.0],
+	["coast_hopper", 24.0, 7.0], ["coast_hopper", 34.0, 2.0]]}
 
 var _out := ""
 var _size := Vector2i(1600, 900)
@@ -40,6 +46,7 @@ var _level: Level
 var _hero: Node3D
 var _animator: PlayerAnimator
 var _label: Label
+var _foes: EnemyView
 
 
 func _ready() -> void:
@@ -96,6 +103,7 @@ func _run() -> void:
 				await _shoot(planet, weather)
 		_level.queue_free()
 		_hero = null
+		_foes = null
 		await get_tree().process_frame
 	get_tree().quit(0)
 
@@ -131,6 +139,43 @@ func _stand(view: Array) -> Vector3:
 	_camera.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, Player.CAMERA_DISTANCE))
 	_arm.update(_level.layout, 10.0)
 	return feet
+
+
+## Enemies of the planet and one item of every rarity, before the hero who stands at `feet` looking along `ahead`.
+func _fight(planet: String, feet: Vector3, ahead: Vector3) -> void:
+	if _foes == null:
+		_foes = EnemyView.new()
+		_level.add_child(_foes)
+		_foes.setup(true, _level)
+		var seen: Array = []
+		for item: ItemDef in Content.items.values():
+			if not item.rarity in seen:
+				seen.append(item.rarity)
+				var pickup := PickupView.new()
+				pickup.set_meta("spot", seen.size() - 1)
+				_level.add_child(pickup)
+				pickup.setup(null, item)
+				# Its own process looks for the local player of a match, and there is none.
+				pickup.set_process(false)
+	var right := ahead.cross(Vector3.UP)
+	for pickup: Node in _level.get_children():
+		if pickup is PickupView:
+			var spot: int = pickup.get_meta("spot")
+			var at := feet + ahead * (5.0 + 2.5 * (spot % 2)) + right * (1.8 * spot - 2.0)
+			pickup.global_position = Vector3(at.x, _level.height_at(at.x, at.z), at.z)
+	var types := EnemyWorld.type_table()
+	var now := Time.get_ticks_msec() / 1000.0
+	_foes.cur.clear()
+	var slot := 0
+	for foe: Array in FOES[planet]:
+		for t in types.size():
+			if types[t].id != foe[0]:
+				continue
+			var at := feet + ahead * float(foe[1]) + right * float(foe[2])
+			at.y = _level.height_at(at.x, at.z)
+			var yaw := atan2(ahead.x, ahead.z)
+			_foes.cur[slot] = [1, t, at, yaw, 1.0, at, yaw, now, 1.0 / 30.0, 1, 0, 0.0, 0, 1.0, 1.0]
+			slot += 1
 
 
 func _fly(view: Array) -> Vector3:
@@ -183,6 +228,8 @@ func _shoot(planet: String, weather: String) -> void:
 	var shots: Array[Image] = []
 	for entry: Array in _list(planet):
 		var at := _place_view(entry)
+		if Net.has_arg("fight") and not entry[2]:
+			_fight(planet, at, -_hero.global_basis.z.normalized())
 		_label.text = "%s  %s" % [entry[0], weather]
 		await _settle(at, TIMES[weather], SETTLE_FRAMES if weather == "clear" else SETTLE_FRAMES * 2)
 		# The arm measures against the bodies of the level, which are there by now.
