@@ -61,6 +61,18 @@ func _check_file() -> void:
 	_check("so does one of the wrong type", Settings.values.hit_flash, true)
 	_check("a fraction for a whole number is cut", Settings.values.max_fps, 144)
 
+	cfg.set_value("meta", "version", 2)
+	cfg.set_value("screen", "language", "")
+	cfg.save(_path)
+	Settings.load_file(_path)
+	_check("settings from before the game spoke English keep Russian", Settings.values.language, "ru")
+	Settings.values.language = ""
+	Settings.save()
+	Settings.load_file(_path)
+	_check("... later ones may leave it to the system", Settings.values.language, "")
+	# As the next check expects it.
+	cfg.save(_path)
+
 
 func _check_rebinding() -> void:
 	# The file from _check_file has jump on J.

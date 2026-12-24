@@ -9,7 +9,8 @@ A mod for Direction Down. The API and the list of hooks are in the game's `docs/
    (`both` for gameplay, `server`, or `client` for visuals and UI).
 3. `api` is the version of the mod API you write for (`ModApi.VERSION` in the game); if your mod needs other mods,
    add `"requires": {"their_id": "1.0.0"}`.
-4. Write the mod in `main.gd`; texts go to `lang/ru.json`.
+4. Write the mod in `main.gd`. Texts go to `lang/ru.json` and `lang/en.json`, the game's two languages. For a mod in one
+   of them delete the other file and its entry in `languages`: players of the other see the texts there are.
 
 ## Try it locally
 

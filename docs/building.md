@@ -33,12 +33,73 @@ Lint: `gdlint src mods mods_src templates tools addons client/src client/tests c
 mod download check, the client's tests, on Ubuntu with Godot 4.8 downloaded from its official release
 (`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
 
+## The first release
+
+Once, in this order. No token is needed anywhere: the workflows use their own.
+
+1. Turn on two-factor sign-in for your GitHub account: whoever can publish there can run programs on your
+   players' computers ([client.md](client.md#what-the-hashes-protect-from-and-what-they-do-not)).
+2. On GitHub, create an empty **public** repository, say `you/direction-down`: no README, licence or
+   `.gitignore`. It has to be public, because the client downloads without signing in. Everything committed
+   becomes public with it: the sources, `docs/`, `CLAUDE.md`, and the name and email address of the author of
+   every commit. So are the sound files: those made from the Sonniss recordings may be used in a game but not
+   passed on as sounds ([LICENSES.md](../mods/core/sounds/LICENSES.md)), and a public repository does pass them on.
+   Settle that before making it public. The other way, releases in a second repository that holds no sources,
+   needs a token and a change of `release.yml`, neither of which exists.
+3. Put its name into `client/github.json` (`"repo": "you/direction-down"`) and commit. A client built by the
+   release gets the name by itself; this is for running the client from the sources.
+4. Add it and push `main` only (every pushed branch runs the checks):
+
+   ```bash
+   git remote add origin git@github.com:you/direction-down.git
+   git push -u origin main
+   ```
+
+   The first push is about 600 MB of history.
+
+5. On the repository's **Actions** tab, wait for the `CI` run to turn green. It runs every test, so it is long. A
+   check that measures time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks
+   and stops if they fail.
+6. Publish the client. Its version is `config/version` in `client/project.godot` (now `1.0.0`), and the tag must
+   say the same:
+
+   ```bash
+   git tag -a client-v1.0.0 -m "The first client"
+   git push origin client-v1.0.0
+   ```
+
+   When the `Release` run is done, the **Releases** page has *Client 1.0.0*
+   (`direction-down-client-1.0.0-windows.zip`, `-linux.tar.gz`, `-macos.zip`, and the files the client updates
+   itself from) and *Versions and mods* (the tag `index`, the lists the client reads). Never delete or rename
+   the second one.
+7. Write what players will read about the game into a file outside the repository, say `~/notes.md`: the title
+   on the first line, an empty line, then Markdown. Tag with the file as it is (without
+   `--cleanup=verbatim` git drops every line that starts with `#`, the headings):
+
+   ```bash
+   git tag -a v0.1.0 --cleanup=verbatim -F ~/notes.md
+   git push origin v0.1.0
+   ```
+
+   Push one tag at a time, and the next one only when its `Release` run has ended. When it has: a release
+   *v0.1.0* with the game for Windows, Linux, macOS and the Linux server, and the version and the mod catalogue
+   in *Versions and mods*.
+8. As a player would: download the client of your system from *Client 1.0.0* and unpack it. On macOS run
+   `xattr -dr com.apple.quarantine "Direction Down Client.app"`; on Windows, SmartScreen: **More info**, **Run
+   anyway**.
+9. Start it: it lists 0.1.0. Press **Install**, then **Play**. On the **Mods** tab install a mod and play again.
+10. Send your friends the link to the client's release,
+    `https://github.com/you/direction-down/releases/tag/client-v1.0.0`. From then on a new game is a tag
+    `v0.1.1` (a test version: `v0.2.0-test1`), and the client offers it. A new client is a raised
+    `config/version` and a tag `client-v1.1.0`, and the client updates itself.
+
 ## Release
 
 Push a tag:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag -a v0.1.0 --cleanup=verbatim -F ~/notes.md
+git push origin v0.1.0
 ```
 
 `.github/workflows/release.yml` runs the CI checks, exports the four presets of `export_presets.cfg` and

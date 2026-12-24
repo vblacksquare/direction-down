@@ -78,6 +78,8 @@ const CARRY_MOST := 3.0
 ## In a horde, how long (seconds) a struck enemy stays among those worth a bar (notable()), and at most how many do.
 const STRUCK_TIME := 3.0
 const STRUCK_MOST := 24
+## Seconds a boss lies when its death has played, before it burns away: where it fell the ship comes down.
+const BOSS_LIES := 1.0
 
 
 ## Playback state of one animated enemy.
@@ -164,6 +166,7 @@ var burning: Array = []
 var coiled: Array = []
 ## Per type: how much of a body is taken for its reach when it is asked whether the camera sees it.
 var _reaches: PackedFloat32Array = []
+var _giants: PackedFloat32Array = []  # half a giant's width (GiantClearing), 0 for the rest
 var _frame := 0
 var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, power]
 ## Types whose animation is not loaded yet, type -> EnemyAnim: the bosses of other planets. It is tens of megabytes a
@@ -191,6 +194,7 @@ var _run_clips: Array = []
 ## The size and time dials the horde was last drawn with.
 var _dials := Vector2.ZERO
 var _eye := Vector3.ZERO  # the camera's place last frame
+var _seeing := false  # there was a camera
 ## The hero the camera looks at (watch()): his middle, null for none, and how many times an ordinary one he is.
 var _watched: Variant = null
 var _watched_size := 1.0
@@ -450,6 +454,9 @@ func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> voi
 		_reaches.append(maxf(def.radius, def.height))
 		var burn := EnemyBurn.layer(mmi, def.height)
 		burn.set_meta("ink", burn.material_overlay)
+		_giants.append(0.0 if def.view.is_valid() else GiantClearing.half_width(model, def.height))
+		if _giants[-1] > 0.0:
+			GiantClearing.dress(burn, def, _scales[-1])
 		add_child(burn)
 		_burn_layers.append(burn)
 		var forming := appearances.add_layer(_layers.size() - 1, def, anim, mmi)
@@ -1161,6 +1168,7 @@ func _process(delta: float) -> void:
 	if _worn:
 		_worn.begin()
 	_eye = eye
+	_seeing = camera != null
 	_veil_reach = eye.distance_to(_watched) + EnemyVeil.REACH if camera and _watched != null else 0.0
 	if _horde:
 		_horde.eye = eye
@@ -1180,7 +1188,7 @@ func _process(delta: float) -> void:
 		if horde and _veil_reach > 0.0:
 			var way := (_watched as Vector3) - eye
 			for slot: int in _cells.near(eye + way * 0.5, way.length() * 0.5 + EnemyVeil.REACH, EnemyVeil.REACH):
-				if _horde.has(slot) and _shown(cur[slot], now, size_dial) < 1.0:
+				if _horde.has(slot) and (_shown(cur[slot], now, size_dial) < 1.0 or _giants[cur[slot][1]] > 0.0):
 					wake(slot)
 		here = _busy.keys()
 	for slot: int in here:
@@ -1189,7 +1197,8 @@ func _process(delta: float) -> void:
 		if t >= _layers.size() or _dead.get(slot, -1) == c[0]:
 			continue
 		var shown := _shown(c, now, size_dial) if _veil_reach > 0.0 else 1.0
-		if horde and not _paused and _steadies[t] and shown >= 1.0 \
+		var open := _giants[t] > 0.0 and _opens(t, c[2], size_dial * _elite_scale(c[12]) * _size(c))
+		if horde and not _paused and _steadies[t] and shown >= 1.0 and not open \
 				and _settle(slot, c, t, worn, now, size_dial, time_dial):
 			continue
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
@@ -1235,7 +1244,7 @@ func _process(delta: float) -> void:
 			shape = moved_off[2]
 		var forms: bool = born != null and born.forming() and appearances.layers.has(t)
 		# On a layer that can leave out pixels.
-		var holed := forms or shown < 1.0
+		var holed := forms or shown < 1.0 or open
 		if holed:
 			mm = (appearances.layers[t] as MultiMeshInstance3D if forms else _burn_layers[t]).multimesh
 			n = forming_counts.get(t, 0) if forms else burnt_counts[t]
@@ -1320,9 +1329,17 @@ func _process(delta: float) -> void:
 	Perf.end("enemy_render", t0)
 
 
+## Whether the giant of type `t` standing at `at`, `size` times as big, is drawn open (GiantClearing).
+func _opens(t: int, at: Vector3, size: float) -> bool:
+	return _seeing and GiantClearing.near(_eye, _watched, _level.movers.shown(at) if _level.movers else at,
+		_giants[t] * size)
+
+
 ## How much of a living enemy shows, 1 but for one that hides the hero (EnemyVeil). c: its entry in cur.
 func _shown(c: Array, now: float, size_dial: float) -> float:
 	var t: int = c[1]
+	if _giants[t] > 0.0:
+		return 1.0  # it opens instead (GiantClearing)
 	var size := (float(c[13]) if c.size() > 13 else 1.0) * size_dial * _elite_scale(c[12])  # _drawn_scale(c)
 	var reach := _veil_reach + _reaches[t] * size
 	if _eye.distance_squared_to(c[2]) > reach * reach:
@@ -1604,9 +1621,11 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		var look := _look_of(figure.slot, figure.gen) if _worn else null
 		var size := _elite_scale(figure.elite) * figure.size * (look.scale if look else 1.0)
 		var shown := EnemyVeil.shown(_eye, _watched, _watched_size, figure.at, _defs[t].radius * size,
-			_defs[t].height * size) if _veil_reach > 0.0 and not figure.dormant and figure.prelude == "" else 1.0
+			_defs[t].height * size) if _veil_reach > 0.0 and _giants[t] <= 0.0 and not figure.dormant \
+			and figure.prelude == "" else 1.0
 		var burnt := figure.burnt()
-		var burns := burnt > 0.0 or shown < 1.0
+		# A sleeper is part of the ground, walked on: it does not open.
+		var burns := burnt > 0.0 or shown < 1.0 or (_giants[t] > 0.0 and not figure.dormant and _opens(t, figure.at, size))
 		data.a = EnemyBurn.data(figure.elite, burnt) if burns else float(figure.elite)
 		var mm := (_burn_layers if burns else _layers)[t].multimesh
 		var n := burnt_counts[t] if burns else counts[t]
@@ -1844,7 +1863,9 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 	figure.cast = EnemyCasts.make(clip, 0.0)
 	figure.burn_time = EnemyBurn.duration(def.height * figure.size)
 	if clip != "":
-		figure.burn_from = maxf(EnemyCasts.CORPSE_TIME, _anims[t].clips[clip].duration())
+		# A boss lies where the ship is to come down: it goes as soon as it has fallen.
+		var lies := 0.0 if not def.boss.is_empty() else EnemyCasts.CORPSE_TIME
+		figure.burn_from = maxf(lies, _anims[t].clips[clip].duration() + (0.0 if def.boss.is_empty() else BOSS_LIES))
 	else:
 		figure.tilt = _tilts.get(slot, 0.0) if _climbs[t] else 0.0
 		var p: Pose = _poses.get(slot)

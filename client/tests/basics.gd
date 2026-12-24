@@ -61,6 +61,28 @@ func run() -> void:
 	print("chunks of a program: %d of %d bytes to download" % [Chunks.to_download(exe), Files.length(new_exe)])
 	check(Chunks.to_download(exe) < download + 4096, "an embedded pack updates like a pack on its own")
 
+	_languages()
+
+
+## The client opens in the language the game is played in, until one is chosen in the client itself.
+func _languages() -> void:
+	eq(Saves.game_language(), "", "no game yet, no language of its own")
+	var path := Saves.game_dir().path_join("settings.cfg")
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 2)
+	cfg.set_value("screen", "language", "")
+	cfg.save(path)
+	eq(Saves.game_language(), "ru", "settings of a game that spoke Russian only")
+	eq([Lang.choose(""), Lang.choose("en")], ["ru", "en"], "the game's language, but for one chosen in the client")
+	cfg.set_value("meta", "version", 3)
+	cfg.save(path)
+	eq(Saves.game_language(), "", "later settings may leave it to the system")
+	cfg.set_value("screen", "language", "en")
+	cfg.save(path)
+	eq(Lang.choose(""), "en", "... or name one")
+	DirAccess.remove_absolute(path)
+
 
 ## A program with a pack at its end, laid out as Godot's "embed_pck" does: the pack, its size, "GDPC".
 func _embed(path: String, program: PackedByteArray, pack: String) -> void:

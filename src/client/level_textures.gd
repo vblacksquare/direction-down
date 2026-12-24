@@ -20,6 +20,7 @@ const SIZE := 1024
 static var _terrain: Dictionary = {}
 static var _water: Dictionary = {}
 static var _tried := false
+static var _groups: Array[int] = []  # build_ahead's tasks under way
 static var _tried_water := false
 ## The planet they were built for.
 static var _planet := ""
@@ -81,6 +82,13 @@ static func reset() -> void:
 	RelicMaterials.reset()
 
 
+## Waits for the pictures still being sized on the worker threads: the match ends.
+static func finish_ahead() -> void:
+	for group: int in _groups:
+		WorkerThreadPool.wait_for_group_task_completion(group)
+	_groups.clear()
+
+
 ## The same as terrain(), made over frames: the pictures are read a set at a time (`rest` is awaited between them) and
 ## brought to size on the worker threads. terrain() answers at once afterwards.
 static func build_ahead(rest: Callable) -> void:
@@ -97,8 +105,12 @@ static func build_ahead(rest: Callable) -> void:
 	made.resize(sources.size())
 	var group := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _made_of(sources[i]), sources.size(), -1,
 		false, "terrain textures")
-	while not WorkerThreadPool.is_group_task_completed(group):
+	_groups.append(group)
+	while group in _groups and not WorkerThreadPool.is_group_task_completed(group):
 		await (Engine.get_main_loop() as SceneTree).process_frame
+	if group not in _groups:
+		return  # the match was left meanwhile (finish_ahead)
+	_groups.erase(group)
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	# Somebody asked meanwhile, or another planet's are wanted now.
 	if _tried or planet != _planet:

@@ -19,6 +19,8 @@ var _thread: Thread
 ## Made ahead for a level that may come next, and work nobody wants any more that has not ended yet.
 static var _expected: LevelPrep
 static var _left: Array[LevelPrep] = []
+## Every one whose thread has not been joined yet, whoever holds it: none may outlive the match.
+static var _started: Array[LevelPrep] = []
 
 
 func _init(p_seed: int, p_planet: String, p_rules: Dictionary) -> void:
@@ -47,6 +49,7 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 func start(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned: Callable = Callable(),
 		own: LevelGenerator.Layout = null) -> void:
 	_thread = Thread.new()
+	_started.append(self)
 	_thread.start(make.bind(pieces, shape, parallel, planned, own), Thread.PRIORITY_NORMAL if parallel else Thread.PRIORITY_LOW)
 
 
@@ -58,6 +61,7 @@ func finish() -> void:
 	if _thread:
 		_thread.wait_to_finish()
 		_thread = null
+		_started.erase(self)
 
 
 ## The level a server or a client is about to build: what was made ahead if it fits, else begun now. Call it with the
@@ -118,11 +122,10 @@ static func give_up(prep: LevelPrep) -> void:
 			_left.remove_at(i)
 
 
-## Waits for every thread still at work: the match ends.
+## Waits for every thread still at work (seconds at most: a level's arithmetic): the match ends. Whatever they call
+## is still there while the world leaves the tree, and not later.
 static func drop_all() -> void:
-	if _expected:
-		_left.append(_expected)
-		_expected = null
-	for prep in _left:
+	for prep: LevelPrep in _started.duplicate():
 		prep.finish()
+	_expected = null
 	_left.clear()
