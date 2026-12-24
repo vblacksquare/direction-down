@@ -6,6 +6,8 @@
 #        tools/tests/perf.sh overload [enemies] [ms added]     what gives way when the server falls behind, and whether it returns
 #        tools/tests/perf.sh render                                what is in front of the camera on each planet
 #        tools/tests/perf.sh level [enemies] [stages]    a change of level: what stops, and the first ticks
+#        tools/tests/perf.sh loading [busy processes] [options]   how long the picture stands still while a level loads,
+#                                                          on a client that draws with no window (tools/tests/perf/loading.sh)
 #        tools/tests/perf.sh horde [last size] [players]   the server's tick with a growing pack of spiders after running
 #                                                          players, the best of RUNS=3 runs, as CSV
 #        tools/tests/perf.sh horde_client [enemies] [frames]   the client's scripts a frame with such a pack
@@ -16,6 +18,7 @@ set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 source "$root/tools/tests/lib/common.sh"
 name=${1:-}
+[ "$name" = loading ] && exec "$root/tools/tests/perf/loading.sh" "${@:2}"
 case ${1:-} in
 	server) count=ticks ;;
 	client) count=frames ;;
@@ -25,7 +28,7 @@ case ${1:-} in
 	levelhash) count=seeds ;;
 	render) count=none ;;
 	overload) count=added ;;
-	*) echo "usage: perf.sh server|client|level|levelhash|overload|render|horde|horde_client [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
+	*) echo "usage: perf.sh server|client|loading|level|levelhash|overload|render|horde|horde_client [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
 esac
 args=(--enemies="${2:-300}")
 if [ "$name" = horde ]; then
