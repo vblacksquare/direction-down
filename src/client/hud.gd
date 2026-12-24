@@ -35,6 +35,7 @@ const SMALL_CANVAS := 560.0
 const PICKUP_TEXT := 300.0
 ## Toasts on screen at once: the older ones make way.
 const TOASTS_MOST := 3
+const TOASTS_WIDE := 600.0
 
 var world: World
 var _gold_label: Label
@@ -344,7 +345,7 @@ func _ready() -> void:
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pin(_toasts, Control.PRESET_CENTER_TOP, Vector2(-300, 96))
-	_toasts.custom_minimum_size = Vector2(600, 0)
+	_toasts.custom_minimum_size = Vector2(TOASTS_WIDE, 0)
 	root.add_child(_toasts)
 
 	var crosshair := Control.new()
@@ -578,12 +579,20 @@ func _arrange_top() -> void:
 		below = sea.under(below)
 	if not (_parts["toasts"] as HudPart).moved():
 		_drop_to(_toasts, below)
+		# Between the team and the minimap, not under them.
+		var wide := clampf(_root.size.x - 2.0 * (Minimap.SIDE + 40.0), 300.0, TOASTS_WIDE)
+		_toasts.custom_minimum_size.x = wide
+		_toasts.offset_left = -wide * 0.5
+		_toasts.offset_right = wide * 0.5
 
 
 ## Over the bottom middle, from below: the newcomer's hint, the picked up card, the captions of sounds.
 func _arrange_bottom(vitals: Control) -> void:
 	var canvas := _root.size
 	var pick_top := 0.0
+	# A small screen has no room for both what to press now and a lesson: the lesson steps aside.
+	var lesson := _first_hints.visible and not (canvas.y < SMALL_CANVAS and _hint.visible)
+	_first_hints.modulate.a = 1.0 if lesson or not _first_hints.visible else 0.0
 	if not (_parts["pickup"] as HudPart).moved():
 		# A small canvas has no room for the whole band: only the name and the rarity, over the abilities.
 		var cramped := canvas.y < SMALL_CANVAS
@@ -595,13 +604,16 @@ func _arrange_bottom(vitals: Control) -> void:
 		var wide := _pickup.get_combined_minimum_size().x
 		if cramped:
 			# Beside the health, under the crosshair.
-			_lift(_pickup, -(_abilities.size.y + 18.0))
+			var low := -(_abilities.size.y + 18.0)
+			if lesson:
+				low = minf(low, _first_hints.position.y - canvas.y - 4.0)
+			_lift(_pickup, low)
 			_slide(_pickup, roundf(gap.x + wide * 0.5 - canvas.x * 0.5))
 		else:
 			# Out of the fight: between the corners if it fits, else over them.
 			var fits := wide <= gap.y - gap.x
 			var low := -20.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 16.0)
-			if _first_hints.visible:
+			if lesson:
 				low = minf(low, _first_hints.position.y - canvas.y - 16.0)
 			_lift(_pickup, low)
 			_slide(_pickup, _into(gap, wide) if fits else 0.0)
@@ -612,9 +624,9 @@ func _arrange_bottom(vitals: Control) -> void:
 		var low := -132.0  # under the hero's feet, not across their body
 		if canvas.y < SMALL_CANVAS:
 			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
-			if _first_hints.visible:
+			if lesson:
 				low = _first_hints.position.y - canvas.y - 4.0
-		_lift(_captions, minf(low, pick_top) if canvas.y >= SMALL_CANVAS else low)
+		_lift(_captions, minf(low, pick_top))
 
 
 ## The bar is as wide as what is on it, up to seven slots, where it wraps: what is left of the bottom is free.
@@ -1294,6 +1306,7 @@ func toast(text: String, color: Color = UiStyle.bone) -> void:
 	label.add_theme_constant_override("outline_size", 5)
 	label.text = words
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the column narrows on a small screen
 	label.set_meta("words", words)
 	label.set_meta("times", 1)
 	_toasts.add_child(label)
