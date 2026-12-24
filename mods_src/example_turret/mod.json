@@ -3,6 +3,7 @@
 	"name": "Example: Turret and cart (entities)",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-turret",
 	"api": "1.18",
 	"side": "both",
 	"entry": "main.gd",

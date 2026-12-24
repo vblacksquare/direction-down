@@ -3,6 +3,7 @@
 	"name": "Example: The Bellringer (a new hero)",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-bellringer",
 	"api": "1.20",
 	"side": "both",
 	"entry": "main.gd",
