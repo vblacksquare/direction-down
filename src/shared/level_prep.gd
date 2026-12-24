@@ -14,6 +14,8 @@ var layout: LevelGenerator.Layout
 var heights := PackedFloat32Array()
 ## The terrain's collision, chunk by chunk: [gx0, gz0, faces].
 var chunks: Array = []
+## The layout is whole and nothing changes it any more; the heights and the collision may still be at work.
+var laid := false
 var _thread: Thread
 
 ## Made ahead for a level that may come next, and work nobody wants any more that has not ended yet.
@@ -41,6 +43,7 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
 	if shape.is_valid():
 		shape.call(layout, pieces, rules, run_seed)
+	laid = true
 	heights = Level.terrain_heights(layout, parallel)
 	chunks = Level.terrain_chunks(layout, parallel)
 
@@ -108,10 +111,10 @@ static func taken(p_seed: int, p_planet: String, p_rules: Dictionary) -> LevelPr
 	return null
 
 
-## The layout of what is being made ahead for this level, once it is made; null until then, or if something else is
+## The layout of what is being made ahead for this level, once it is laid; null until then, or if something else is
 ## made ahead. It stays there to be taken (the chart table of the ship, ChartTable).
 static func expected_layout(p_seed: int, p_planet: String) -> LevelGenerator.Layout:
-	if _expected == null or _expected.run_seed != p_seed or _expected.planet_id != p_planet or not _expected.done():
+	if _expected == null or _expected.run_seed != p_seed or _expected.planet_id != p_planet or not _expected.laid:
 		return null
 	return _expected.layout
 

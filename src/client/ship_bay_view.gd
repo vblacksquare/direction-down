@@ -18,8 +18,8 @@ const LOOK := {
 	"ambient_color": Color(0.42, 0.54, 0.74),
 	## The chart table's land of the next planet (ChartTable): low and high ground, water, the landing place, and how many
 	## times higher than usual it stands. "chart" false leaves the table bare.
-	"chart": true, "chart_land": Color(0.15, 0.175, 0.21), "chart_high": Color(0.36, 0.4, 0.46),
-	"chart_water": Color(0.025, 0.07, 0.12), "chart_landing": Color(1.0, 0.72, 0.36), "chart_rise": 1.0,
+	"chart": true, "chart_land": Color(0.1, 0.125, 0.16), "chart_high": Color(0.46, 0.52, 0.6),
+	"chart_water": Color(0.03, 0.16, 0.3), "chart_landing": Color(1.0, 0.72, 0.36), "chart_rise": 1.0,
 	## The planet in the window, from the air of the one that was left (LevelAtmosphere) unless a mod says otherwise.
 	"planet_land": Color.BLACK, "planet_sea": Color.BLACK, "planet_air": Color.BLACK, "planet_cloud": Color.BLACK,
 }

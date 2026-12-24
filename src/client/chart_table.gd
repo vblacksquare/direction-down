@@ -15,8 +15,10 @@ const SIDE := 2.5
 const TOP := 0.945
 ## How much of the border's ring is shown round the map, how much steeper than it is the land stands and how high at
 ## the most, metres.
-const MARGIN := 1.06
+const MARGIN := 1.14
 const STEEPEN := 3.0
+## ... and at the least, so that a flat world still shows its river and craters.
+const LOWEST := 0.12
 const HIGHEST := 0.42
 ## Seconds of the flight before the land begins to rise and seconds it takes, and frames its points are read over, so
 ## that no frame pays for all of them.
@@ -87,7 +89,7 @@ static func read_rows(layout: LevelGenerator.Layout, into: PackedFloat32Array, f
 			var k := row + clampi(roundi(x + outer), 0, n - 1)
 			var y := terrain[k]
 			var wet := water[k] > LevelGenerator.WATER_NONE and y < water[k]
-			if sea != Vector2.ZERO and x * sea.x + z * sea.y > coast:
+			if sea != Vector2.ZERO and x * sea.x + z * sea.y > coast * 0.99:
 				wet = true
 			var at := (j * (CELLS + 1) + i) * 2
 			into[at] = y
@@ -158,7 +160,7 @@ func _show_land() -> void:
 	var half := _layout.map_half() * MARGIN
 	var scale_to := SIDE / (half * 2.0)
 	var span := level_values(_values)
-	var high := minf(span * scale_to * STEEPEN, HIGHEST) * float(_look.chart_rise)
+	var high := clampf(span * scale_to * STEEPEN, LOWEST, HIGHEST) * float(_look.chart_rise)
 	var image := Image.create_from_data(CELLS + 1, CELLS + 1, false, Image.FORMAT_RGF, _values.to_byte_array())
 	_ground.set_shader_parameter("map", ImageTexture.create_from_image(image))
 	_ground.set_shader_parameter("height", high)
@@ -184,7 +186,7 @@ static func stones_of(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef
 		if not great.has(placement.id) or out.size() >= STONES or absf(at.x) > half or absf(at.z) > half:
 			continue
 		var wide := Vector2(placement.size) * LevelPieceDef.BLOCK * scale_to * 0.6
-		var tall := clampf(maxf(wide.x, wide.y), 0.04, 0.13)
+		var tall := clampf(maxf(wide.x, wide.y) * 1.3, 0.05, 0.17)
 		var i := clampi(roundi((at.x + half) / (half * 2.0) * CELLS), 0, CELLS)
 		var j := clampi(roundi((at.z + half) / (half * 2.0) * CELLS), 0, CELLS)
 		out.append([Vector3(at.x * scale_to, values[(j * (CELLS + 1) + i) * 2] * high, at.z * scale_to),
@@ -211,9 +213,9 @@ func _put_relief() -> void:
 ## A low light from the window's side, so that the shape of the land reads.
 func _put_light() -> void:
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(-1.3, TOP + 0.9, -1.1)
+	lamp.position = Vector3(-1.3, TOP + 0.8, -1.1)
 	lamp.light_color = _look.light_color
-	lamp.light_energy = 0.9
+	lamp.light_energy = 1.6
 	lamp.omni_range = 4.0
 	add_child(lamp)
 
@@ -248,15 +250,36 @@ static func grid() -> ArrayMesh:
 	return _grid
 
 
+## A small stone of the ancients' make: a block that narrows upwards, its top broken aslant. A unit to a side, on the
+## ground at its origin.
+static func stone_mesh() -> ArrayMesh:
+	var low: Array[Vector3] = [Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 0.0, -0.5), Vector3(0.5, 0.0, 0.5),
+		Vector3(-0.5, 0.0, 0.5)]
+	var high: Array[Vector3] = [Vector3(-0.34, 1.0, -0.34), Vector3(0.34, 0.82, -0.34), Vector3(0.34, 0.55, 0.34),
+		Vector3(-0.34, 0.74, 0.34)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var faces: Array = [[high[0], high[1], high[2], high[3]]]
+	for k in 4:
+		var n := (k + 1) % 4
+		faces.append([low[k], low[n], high[n], high[k]])
+	for face: Array in faces:
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(face[i])
+	st.generate_normals()
+	return st.commit()
+
+
 func _put_stones(stones: Array) -> void:
-	var box := BoxMesh.new()
+	var block := stone_mesh()
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = (_look.chart_high as Color).lightened(0.3)
+	stone.albedo_color = (_look.chart_high as Color).lightened(0.06)
 	stone.roughness = 0.9
-	box.material = stone
+	block.surface_set_material(0, stone)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.mesh = box
+	many.mesh = block
 	many.instance_count = stones.size()
 	_stones = MultiMeshInstance3D.new()
 	_stones.name = "Stones"
@@ -274,16 +297,18 @@ func _raise_stones(rise: float) -> void:
 		var at: Vector3 = _set[i][0]
 		var size: Vector3 = _set[i][1]
 		size.y *= maxf(rise, 0.001)
-		_stones.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(size),
-			Vector3(at.x, at.y * rise + size.y * 0.5 - 0.02 * (1.0 - rise), at.z)))
+		# Each turned its own way, a quarter and a little, or they read as one brick over and over.
+		var turn := Basis(Vector3.UP, i * 2.3999)
+		_stones.multimesh.set_instance_transform(i, Transform3D(turn * Basis.from_scale(size),
+			Vector3(at.x, at.y * rise - 0.02 * (1.0 - rise) - 0.004, at.z)))
 
 
 func _put_words() -> void:
 	var found := words(_info)
-	var rows := [["Next", Describe.t("FLIGHT_CHART_NEXT"), 34, UiStyle.dim, 2.3],
-		["Planet", found[0], 96, UiStyle.bone, 2.1],
-		["Mood", found[1], 58, UiStyle.spirit, 1.88],
-		["Line", found[2], 40, UiStyle.dim, 1.7]]
+	var rows := [["Next", Describe.t("FLIGHT_CHART_NEXT"), 42, UiStyle.dim, 2.45],
+		["Planet", found[0], 120, UiStyle.bone, 2.21],
+		["Mood", found[1], 72, UiStyle.spirit, 1.94],
+		["Line", found[2], 50, UiStyle.dim, 1.72]]
 	for row: Array in rows:
 		var label := get_node_or_null(NodePath(str(row[0]))) as Label3D
 		if label == null:
@@ -293,11 +318,12 @@ func _put_words() -> void:
 			label.pixel_size = PIXEL
 			label.outline_size = 14
 			label.outline_modulate = Color(0.0, 0.01, 0.03, 0.85)
-			label.position.y = row[4]
 			label.font = HudStyle.display()
-			label.width = 1100.0
+			label.width = 1200.0
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			add_child(label)
 		label.font_size = row[2]
 		label.modulate = row[3]
 		label.text = row[1]
+		# Without a mood its line stands where the mood would.
+		label.position.y = float(rows[2][4]) if row[0] == "Line" and found[1] == "" else float(row[4])

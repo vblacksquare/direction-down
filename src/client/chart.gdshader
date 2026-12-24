@@ -48,7 +48,7 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = mix(0.92, 0.18, wet);
 	METALLIC = 0.0;
-	vec3 glow = light_color * (shore * 0.22 * rise + wet * 0.025);
+	vec3 glow = light_color * (shore * 0.35 * rise + wet * 0.13);
 	if (landing.x >= 0.0) {
 		float off = length(UV - landing) * side;
 		float ring = 1.0 - smoothstep(0.012, 0.022, abs(off - 0.09));
