@@ -148,6 +148,14 @@ func _note(what: String) -> void:
 	_events.append([Time.get_ticks_usec(), what])
 
 
+## What the process holds: preloading more costs memory, and this says how much.
+static func _print_memory(when: String) -> void:
+	print("[first] memory %s: %.0f MB of the engine's, %.0f MB of textures and %.0f MB of buffers on the card" % [when,
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1e6,
+		Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1e6])
+
+
 func _pipes() -> Array:
 	var out: Array = []
 	for what: int in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS,
@@ -360,6 +368,7 @@ func _run() -> void:
 		printerr("[first] never got into the match")
 		_finish(1)
 		return
+	_print_memory("as the match begins")
 	_take_hero()
 	_cmd("director off")
 	_cmd("gold 100000")

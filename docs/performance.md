@@ -201,7 +201,8 @@ Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 - **Projectiles** look for bodies only round themselves once several are in the air.
 - **Traffic**: packets are compressed (both ends must agree: an older build cannot join), enemy effects are sent when
   they change, and of the players a client does not control it gets motor state and abilities 10 times a second.
-- **Memory**: the animation of another planet's boss is not loaded until that boss shows up.
+- **Memory**: the animation of another planet's boss is not loaded until that boss shows up; it is then unpacked on a
+  worker thread ([first times](#first-times)).
 - **Ground**: pieces of 40 m instead of 20.
 
 ## The loading screen
@@ -243,6 +244,25 @@ frame that draws a new kind of thing, so `EffectWarmup` draws every effect behin
 new pieces a frame and one group of effects after the other. Forward+ and Mobile also precompile pipelines as meshes
 load and nodes are added (ubershaders, Godot 4.4 and later); Compatibility does not and needs that first draw, so the
 warm-up keeps everything in view of its camera.
+
+## First times
+
+What a match shows for the first time must not stop the picture: nothing read from disk on the main thread, no
+pipeline built by the renderer, no heap of nodes made in one frame. So it is made ready before:
+
+- `MatchPrep` reads, while the loading screen is up, the icons of everything a player may meet (abilities, effects,
+  packs, items), what a character's rig puts on the body (the walker's turrets) and the ship's compartment.
+- `EffectWarmup` also draws every hero's body with its turrets, the pieces a telegraph is made of
+  (`BossView.sample`), the ship's compartment (`ShipBayView.sample`) and each mod effect, and keeps their materials for
+  the match: a built-in material's shader and pipelines go with the last material that uses them.
+- The animation of an enemy that comes up mid-match (another planet's boss) is unpacked on a worker thread
+  (`EnemyView`); the boss is drawn once it is there.
+
+`tools/tests/first_times.sh` measures it: a match with a real renderer (without a window, `--embedded`) against its own
+server, with a shader cache that has seen nothing, through every first in turn, and a table of the longest frame of
+each, what was read on the main thread and how many pipelines were built (`--again` does things twice, so that what a
+thing costs anyway is told from what its first time costs; `--long-ticks=MS` makes the server name its long ticks).
+`tools/tests/boss_no_reads.gd` fails if a boss brings a read from disk on the main thread.
 
 ## What the host uploads
 
