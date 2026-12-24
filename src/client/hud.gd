@@ -982,7 +982,7 @@ func _add_passives(p: Player) -> void:
 	for item_id: String in passives:
 		var def: ItemDef = Content.items[item_id]
 		var level := int(passives[item_id])
-		var icon := HudWidgets.PassiveIcon.new(def, level)
+		var icon := HudWidgets.PassiveIcon.new(def, level, int(p.items.get(def.counts, 0)))
 		_passives.add_child(icon)
 		_tips[icon] = HoverTip.of_skill.bind(def, level)
 

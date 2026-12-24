@@ -34,7 +34,25 @@ var rig: Dictionary = {}
 ## False: a form that is not picked, only turned into (World.set_character). The character selection, the lobby and
 ## the command line do not offer it; a new run gives a player in it back the character they picked.
 var selectable := true
+## Chains of bones of its model that hang and swing by themselves, a cloak or a braid: [{"chains": the first bone of each,
+## "stiffness", "drag", "gravity", "radius": half the thickness in metres, "tip": length of the last bone, "centre": a bone
+## whose own motion does not count, "off": {a bone they stay outside of: its radius}, "behind": {a bone they stay behind of:
+## how far, metres}, "floor": metres over the ground under it at which they lie down on it, 0: they do not}] (Models.SWINGS
+## has the defaults).
+var swings: Array = []
+## How a body that floats leans into the way it goes, in degrees: {"forward": 35.0, "back": 15.0, "side": 20.0, "bank": 14.0}
+## and more (FlightLean.DEFAULTS). Empty: it does not lean. Not on the hero's skeleton.
+var lean: Dictionary = {}
+## Its textured surfaces in the game's cel shading instead of the material they came with, by the material's name:
+## {"steel": {"shine": 1.0, "glow": 4.0, "pulse": 1.0}, "cloak": {"embers": 1.0}}. The keys are SURFACE_KEYS, uniforms of
+## toon_textured.gdshader.
+var surfaces: Dictionary = {}
+## An effect (VfxDef) that stays with its figure in a match: played once as that is built, with the player as args.player.
+var aura := ""
 var mod_id := ""
+
+const SURFACE_KEYS := ["albedo", "tone", "brightness", "occlusion", "relief", "shine", "glow", "pulse", "glow_from", "glow_low",
+	"glow_mid", "glow_high", "embers", "embers_top", "hand", "half_band", "rim_strength", "rim_light"]
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
@@ -52,4 +70,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	without = d.get("without", without)
 	rig = (d.get("rig", rig) as Dictionary).duplicate(true)
 	selectable = bool(d.get("selectable", true))
+	swings = d.get("swings", swings)
+	lean = d.get("lean", lean)
+	surfaces = d.get("surfaces", surfaces)
+	aura = str(d.get("aura", aura))
 	mod_id = p_mod_id

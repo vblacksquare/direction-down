@@ -41,6 +41,9 @@ func _register() -> void:
 		_dir.path_join("figure.glb"))
 	_check("a missing one is left out", api.character({"id": "t_lost", "model": "lost.glb"}).model, "")
 	_check("... and reported", Mods.problems, ["test: character t_lost: no file %s" % _dir.path_join("lost.glb")])
+	api.character({"id": "t_painted", "surfaces": {"steel": {"shine": 1.0, "shin": 1.0}}})
+	_check("a key of a surface nobody knows is reported", (Mods.problems[-1] as String).begins_with(
+		"test: character t_painted: surface steel: unknown field \"shin\""), true)
 	_check("whose model", [Models.path_of("t_figure"), Models.path_of("t_lost"), Models.path_of("spearman"), Models.path_of("?")],
 		[_dir.path_join("figure.glb"), Models.PLAYER, Models.PLAYER, Models.PLAYER])
 

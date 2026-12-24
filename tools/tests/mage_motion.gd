@@ -1,0 +1,391 @@
+extends Node
+## How the mage moves: her clips, the lean, the casts laid over the flight and the swinging cloak together, as a match
+## shows them. She is taken through a flight, step by step, and what must hold is checked: she leans the way she goes, a
+## cast does not stop her legs, the cloak lags behind and stays out of her. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mage_motion.gd
+## --dump=<file.json> writes every bone of every frame, for tools/blender/render_mage.py --motion.
+## --clips=<file.glb> plays the clips of that file instead of the model's own: new ones can be seen without importing.
+
+const STEP := 1.0 / 60.0
+## [seconds, velocity in her own directions (right, up, -forward), yaw she turns to, radians, what she does as it begins,
+## how fast she turns if not at once].
+const FLIGHT := [
+	[1.2, Vector3.ZERO, 0.0, "ground"],
+	[0.7, Vector3(0, 6, 0), 0.0, "up"],
+	[0.9, Vector3.ZERO, 0.0, "hover"],
+	[0.7, Vector3.ZERO, 0.0, "mage_cast"],
+	[1.4, Vector3(0, 0, -6), 0.0, "fly"],
+	[0.7, Vector3(0, 0, -6), 0.0, "mage_cast"],
+	[1.1, Vector3(0, 0, -6), 0.0, "mage_call"],
+	[0.9, Vector3.ZERO, 0.0, "stop"],
+	[1.0, Vector3(6, 0, 0), 0.0, "right"],
+	[1.0, Vector3(-6, 0, 0), 0.0, "left"],
+	[1.2, Vector3(0, 0, 6), 0.0, "back"],
+	[0.8, Vector3(0, 0, 6), 0.0, "mage_channel"],
+	[0.8, Vector3.ZERO, 2.4, "turn"],
+	[1.3, Vector3(0, 0, -6), 0.0, "bank", 2.2],
+	[0.6, Vector3.ZERO, 2.4, "turn_back"],
+	[0.8, Vector3.ZERO, 2.4, "hurt"],
+	[1.8, Vector3.ZERO, 2.4, "mage_burst"],
+	[0.8, Vector3(0, -8, 0), 2.4, "down"],
+	[1.0, Vector3.ZERO, 2.4, "land"],
+	[1.0, Vector3.ZERO, 2.4, "mage_call"],
+	[1.0, Vector3(0, 0, -5), 2.4, "glide"],
+	[0.7, Vector3.ZERO, 2.4, "rest"],
+	[2.4, Vector3.ZERO, 2.4, "death"],
+	[1.6, Vector3.ZERO, 2.4, "revive"],
+]
+const HARD := 30.0  # metres a second she gains in a second, as PlayerMotor has it
+const MageDef := preload("res://mods/core/mage.gd")
+## What the cloak stays out of: from a bone to a bone, and how thick she is there (mage.gd CLOAK).
+const LIMBS := [["hips", "spine", 0.11], ["thigh.R", "shin.R", 0.085], ["thigh.L", "shin.L", 0.085], ["shin.R", "foot.R", 0.06],
+	["shin.L", "foot.L", 0.06]]
+
+var _failed := 0
+var _model: Node3D
+var _sk: Skeleton3D
+var _animator: PlayerAnimator
+var _part := -1
+var _left := 0.0
+var _time := 0.0
+var _velocity := Vector3.ZERO
+var _yaw := 0.0
+var _grounded := true
+var _frames: Array = []
+var _parts: Array = []  # [name, first frame]
+var _lights: Array[Vector2] = []  # of every frame: how far she flares, how much of her light is left
+
+
+func _ready() -> void:
+	Engine.max_fps = 0
+	Mods.load_all("client")
+	_model = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), Models.path_of("mage"))
+	add_child(_model)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--clips="):
+			_take_clips(a.trim_prefix("--clips="))
+	_sk = _model.find_children("*", "Skeleton3D", true, false)[0]
+	_animator = PlayerAnimator.new(Models.animation_player(_model), "mage")
+	# Every frame is a step of the same length, however fast the computer draws them.
+	_animator.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	_sk.skeleton_updated.connect(_keep)
+	seed(1)  # the same one of her two casts comes first every time
+
+
+func _process(_delta: float) -> void:
+	_left -= STEP
+	if _left <= 0.0:
+		_part += 1
+		if _part == FLIGHT.size():
+			_finish()
+			return
+		_left += float(FLIGHT[_part][0])
+		_parts.append([FLIGHT[_part][3], _frames.size()])
+		_begin(FLIGHT[_part][3])
+	var part: Array = FLIGHT[_part]
+	if part[3] == "mage_channel" and (_frames.size() - int(_parts[_part][1])) % 6 == 5:
+		_animator.play_action("mage_channel")  # every pulse of the beam plays it again
+	_yaw = rotate_toward(_yaw, part[2], (part[4] if part.size() > 4 else 9.0) * STEP)
+	_velocity = _velocity.move_toward(Basis(Vector3.UP, _yaw) * (part[1] as Vector3), HARD * STEP)
+	_model.position += _velocity * STEP
+	if _model.position.y <= 0.0:
+		_model.position.y = 0.0
+		_velocity.y = maxf(_velocity.y, 0.0)
+	_grounded = _model.position.y <= 0.0 and _velocity.y <= 0.0
+	_model.basis = Basis(Vector3.UP, _yaw)
+	_time += STEP
+	_animator.update(STEP, _model.position, -_model.basis.z, _grounded, "", false, "fly")
+	_animator.player.advance(STEP)
+	_sk.advance(STEP)
+
+
+func _take_clips(path: String) -> void:
+	var gltf := GLTFDocument.new()
+	var state := GLTFState.new()
+	_check("the file of clips opens", gltf.append_from_file(path, state), OK)
+	var scene := gltf.generate_scene(state)
+	var from: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	var to := Models.animation_player(_model)
+	var library := to.get_animation_library("")
+	for clip in from.get_animation_list():
+		if library.has_animation(clip):
+			library.remove_animation(clip)
+		library.add_animation(clip, from.get_animation(clip).duplicate())
+	scene.free()
+
+
+func _begin(what: String) -> void:
+	if what.begins_with("mage_"):
+		_check("she can " + what, _animator.play_action(what), true)
+	elif what == "hurt":
+		_animator.hurt(1.0)
+	elif what == "death":
+		_animator.die()
+	elif what == "revive":
+		_animator.revive()
+
+
+## She leans the way she goes, her legs trail behind, and she comes back to upright.
+func _check_carriage() -> void:
+	var level := _lean(_end("hover"))
+	var fly := _lean(_end("fly")) - level
+	_check("she leans into the flight", fly.y > 25.0, true, fly)
+	_check("her legs trail behind", _legs_back(_end("fly")) > 30.0, true, _legs_back(_end("fly")))
+	for side: Array in [["right", 1.0], ["left", -1.0]]:
+		var way := _lean(_end(side[0])) - level
+		_check("she leans to the " + str(side[0]), way.x * float(side[1]) > 14.0, true, way)
+	var back := _lean(_end("back")) - level
+	_check("she leans back when she backs off", back.y < -10.0, true, back)
+	var bank := _lean(_end("bank")) - level
+	_check("she banks into a right turn", bank.x > 5.0, true, bank)
+	for part: String in ["stop", "land", "rest", "revive"]:
+		_check("she is upright again after: " + part, (_lean(_end(part)) - level).length() < 5.0, true, _lean(_end(part)) - level)
+
+
+## The hand is where the spell leaves it when it leaves it, and the legs fly on.
+func _check_spells() -> void:
+	var before := {"mage_cast": MageDef.RELEASE, "mage_channel": 0.6}
+	for part in _parts.size():
+		var what: String = _parts[part][0]
+		if before.has(what):
+			var i := _first(part) + roundi(float(before[what]) * 60.0)
+			var ahead := maxf(-(_at(i, "hand.L") - _at(i, "chest")).z, -(_at(i, "hand.R") - _at(i, "chest")).z)
+			_check("%s (%d): a hand is thrown forward as the spell leaves" % [what, part], ahead > 0.3, true, ahead)
+	# She has two ways to call the fire, by turns: a hand tears it up out of the ground, or both come down on it.
+	var ways: Array[String] = []
+	for part in _parts.size():
+		if _parts[part][0] == "mage_call":
+			var i := _first(part) + roundi(MageDef.FIRE_AT * 60.0)
+			var high := maxf(_at(i, "hand.L").y, _at(i, "hand.R").y) - _at(i, "neck").y
+			ways.append("up" if high > 0.15 else "down" if high < -0.3 else "%.2f" % high)
+	ways.sort()
+	_check("a hand is up as the fire rises, or both are down", ways, ["down", "up"])
+	var open := _first(_index("mage_burst")) + roundi(MageDef.BURST_AT * 60.0) + 3
+	var least := minf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
+	_check("both arms are thrown open in the burst", least > 0.1, true, least)
+	var held := _index("mage_channel")
+	var drift := 0.0
+	for i in range(_first(held) + 20, _last(held)):
+		drift = maxf(drift, (_at(i, "hand.R") - _at(i, "chest")).distance_to(_at(i - 1, "hand.R") - _at(i - 1, "chest")))
+	_check("held, the beam's hand stays out and does not start over", drift < 0.05, true, drift)
+	var drawn := (_at(_end("mage_channel"), "hand.L") - _at(_end("mage_channel"), "chest")).z
+	_check("the left hand is drawn back from the beam", drawn > 0.1, true, drawn)
+	var most_drawn := 0.0
+	for i in range(_first(_index("mage_call", _end("land"))), _last(_index("mage_call", _end("land")))):
+		most_drawn = maxf(most_drawn, absf(_knee(i, "L") - _knee(_end("land"), "L")))
+	_check("where she stays, her legs join in", most_drawn > 30.0, true, most_drawn)
+	var stretched := _knee(_end("fly"))
+	for part in [_index("fly") + 1, _index("mage_call")]:  # the casts in the middle of the flight
+		var least_back := INF
+		var most_bent := 0.0
+		for i in range(_first(part), _last(part)):
+			least_back = minf(least_back, _legs_back(i))
+			most_bent = maxf(most_bent, absf(_knee(i) - stretched))
+		_check("%s in flight leaves her legs flying" % _parts[part][0], least_back > 18.0 and most_bent < 12.0, true,
+				Vector2(least_back, most_bent))
+
+
+## The cloak lags behind, lives in the wind and stays out of her and of the ground.
+func _check_cloak() -> void:
+	var tips := func(i: int) -> Vector3:
+		return (_at(i, "cloak_in_3.R") + _at(i, "cloak_in_3.L")) * 0.5 - _at(i, "chest")
+	_check("the cloak streams behind her", tips.call(_end("fly")).z > 0.5, true, tips.call(_end("fly")))
+	for side: Array in [["right", -1.0], ["left", 1.0]]:
+		var way: Vector3 = tips.call(_end(side[0]))
+		_check("the cloak lags as she goes " + str(side[0]), way.x * float(side[1]) > 0.35, true, way)
+	var most := -INF
+	var least := INF
+	for i in range(_first(_index("bank")) + 40, _last(_index("bank"))):
+		most = maxf(most, _at(i, "cloak_in_3.R").y)
+		least = minf(least, _at(i, "cloak_in_3.R").y)
+	_check("the cloak waves in the wind", most - least > 0.06, true, most - least)
+	var inside := 0
+	var deepest := 0.0
+	var lowest := INF
+	for i in _frames.size():
+		var gap := INF
+		for bone in _sk.get_bone_count():
+			var bone_name := _sk.get_bone_name(bone)
+			if not bone_name.begins_with("cloak") or "_0." in bone_name:
+				continue
+			var at := _at(i, bone_name)
+			lowest = minf(lowest, (_frames[i][0] as Transform3D * at).y)
+			for limb: Array in LIMBS:
+				var near := Geometry3D.get_closest_point_to_segment(at, _at(i, limb[0]), _at(i, limb[1]))
+				gap = minf(gap, at.distance_to(near) - float(limb[2]))
+		deepest = minf(deepest, gap)
+		inside += 1 if gap < -0.02 else 0
+	_check("the cloak stays out of her", inside < _frames.size() / 50, true, "%d frames, %.3f m deep" % [inside, deepest])
+	_check("the cloak stays out of the ground", lowest > -0.02, true, lowest)
+
+
+## Nothing jumps, nothing sinks, and she lies when she is dead.
+func _check_body() -> void:
+	var fastest := 0.0
+	var who := ""
+	var lowest := INF
+	for i in range(1, _frames.size()):
+		for bone in _sk.get_bone_count():
+			var now: Vector3 = (_frames[i][1][bone] as Transform3D).origin
+			var step := now.distance_to((_frames[i - 1][1][bone] as Transform3D).origin)
+			if step > fastest:
+				fastest = step
+				who = "%s, %.2f s" % [_sk.get_bone_name(bone), i / 60.0]
+			if _sk.get_bone_name(bone) != "root":
+				lowest = minf(lowest, (_frames[i][0] as Transform3D * now).y)
+	_check("nothing jumps", fastest < 0.6, true, "%.2f m in a frame: %s" % [fastest, who])
+	_check("nothing sinks into the ground", lowest > -0.03, true, lowest)
+	_check("she lies when she is dead", _at(_end("death"), "head").y < 0.3, true, _at(_end("death"), "head"))
+	_check("she is up again", _at(_end("revive"), "head").y > 1.4, true, _at(_end("revive"), "head"))
+
+
+## Where a bone is in the model, in frame i.
+func _at(i: int, bone_name: String) -> Vector3:
+	return (_frames[i][1][_sk.find_bone(bone_name)] as Transform3D).origin
+
+
+## How far the torso leans in frame i, degrees: x to the right, y forward.
+func _lean(i: int) -> Vector2:
+	var up := _at(i, "neck") - _at(i, "hips")
+	return Vector2(rad_to_deg(atan2(up.x, up.y)), rad_to_deg(atan2(-up.z, up.y)))
+
+
+## How far back the legs hang from plumb in frame i, degrees.
+func _legs_back(i: int) -> float:
+	var down := (_at(i, "foot.L") + _at(i, "foot.R")) * 0.5 - _at(i, "hips")
+	return rad_to_deg(atan2(down.z, -down.y))
+
+
+## How far a knee is bent in frame i, degrees.
+func _knee(i: int, side: String = "R") -> float:
+	return rad_to_deg((_at(i, "shin." + side) - _at(i, "thigh." + side)).angle_to(_at(i, "foot." + side) - _at(i, "shin." + side)))
+
+
+## The first part of that name, or the first one after the frame `after`.
+func _index(part: String, after: int = -1) -> int:
+	return _parts.find_custom(func(p: Array) -> bool: return p[0] == part and int(p[1]) > after)
+
+
+func _first(part: int) -> int:
+	return _parts[part][1]
+
+
+func _last(part: int) -> int:
+	return (_parts[part + 1][1] if part + 1 < _parts.size() else _frames.size()) - 1
+
+
+## The last frame of the first part of that name.
+func _end(part: String) -> int:
+	return _last(_index(part))
+
+
+## The skeleton as it is drawn, after every layer and the springs.
+func _keep() -> void:
+	if _part < 0 or _part >= FLIGHT.size():
+		return
+	var pose: Array[Transform3D] = []
+	for bone in _sk.get_bone_count():
+		pose.append(_sk.get_bone_global_pose(bone))
+	_frames.append([_model.global_transform, pose])
+	_lights.append(_light())
+
+
+func _light() -> Vector2:
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		if mi.has_meta("painted"):
+			var flare: Variant = mi.get_instance_shader_parameter("flare")
+			var left: Variant = mi.get_instance_shader_parameter("glow_left")
+			return Vector2(flare if flare != null else 0.0, left if left != null else 1.0)
+	return Vector2(-1.0, -1.0)
+
+
+## Her surfaces are in the game's cel shading with her own pictures; her light flares up with a spell and goes out with her.
+func _check_light() -> void:
+	var known: Array = Palette.TOON_TEXTURED.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+	_check("what a character may set are uniforms", CharacterDef.SURFACE_KEYS.filter(func(k: String) -> bool: return k not in known), [])
+	var seen := {}
+	for mi: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(i) as ShaderMaterial
+			if mat and mat.shader == Palette.TOON_TEXTURED:
+				seen[mat.resource_name] = ["albedo_texture", "normal_texture", "orm_texture", "glow_texture"].all(
+					func(key: String) -> bool: return mat.get_shader_parameter(key) is Texture2D)
+				var hand: Vector3 = mat.get_shader_parameter("hand")
+				_check("the flare is hottest in her hand", hand.distance_to(_sk.get_bone_global_rest(_sk.find_bone("hand.R")).origin) < 0.2,
+						true, hand)
+				_check("the shader knows where a point of her is at rest", (mi.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0) != 0, true)
+	_check("steel and cloth are cel shaded with their pictures", seen, {"mage_steel": true, "mage_cloth": true})
+	for spell: String in ["mage_cast", "mage_call", "mage_channel", "mage_burst"]:
+		var at := _first(_index(spell)) + 12
+		_check("she flares up for " + spell, _lights[at], Vector2.ONE)
+	_check("... and it dies down", [_lights[_end("fly")].x, _lights[_end("stop")].x], [0.0, 0.0])
+	_check("her light goes out in death and comes back", [_lights[_end("death")], _lights[_end("revive")]],
+			[Vector2.ZERO, Vector2(0.0, 1.0)])
+
+
+## In the menu she shows her own spells, and what an item lets her throw leaves her own hand.
+func _check_menu() -> void:
+	var stage := MenuStage.new()
+	add_child(stage)
+	stage.show_model(Models.path_of("mage"), {}, "mage")
+	for ability: String in ["ignition", "artery"]:
+		stage.preview("cast", ability)
+		_check("the menu shows her " + ability, stage.animator._over.playing(), true)
+		stage.animator._over.stop()
+	_check("a bolt of an item's is cast", stage.animator.cast() and stage.animator._over.playing(), true)
+	var from: Array[Vector3] = []
+	stage.animator.cast_released.connect(func(hand: Vector3) -> void: from.append(hand))
+	for i in 20:
+		stage.animator.update(STEP, Vector3.ZERO, Vector3.FORWARD, true)
+	_check("... and leaves her hand", from.size() == 1 and from[0].y > 0.5, true, from)
+	stage.preview("heavy", "blood_sea")
+	_check("the menu shows her burst", stage.animator.player.current_animation, "mod/mage_burst")
+	stage.show_model(Models.path_of("mage"), {}, "mage")
+	stage.preview("heavy")
+	_check("she takes the choice with a burst", stage.animator.player.current_animation, "mod/mage_burst")
+	stage.free()
+
+
+func _finish() -> void:
+	set_process(false)
+	_sk.skeleton_updated.disconnect(_keep)
+	print("[test] mage_motion: %d frames" % _frames.size())
+	_check_carriage()
+	_check_spells()
+	_check_cloak()
+	_check_body()
+	_check_light()
+	_check_menu()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dump="):
+			_dump(a.trim_prefix("--dump="))
+	print("[test] mage_motion: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _dump(path: String) -> void:
+	var names: Array[String] = []
+	for bone in _sk.get_bone_count():
+		names.append(_sk.get_bone_name(bone))
+	var frames: Array = []
+	for f: Array in _frames:
+		frames.append([_flat(f[0]), (f[1] as Array).map(_flat)])
+	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify({"bones": names, "parts": _parts, "frames": frames}))
+
+
+## A transform as twelve numbers: its three columns and the origin.
+static func _flat(t: Transform3D) -> Array:
+	var out: Array = []
+	for v: Vector3 in [t.basis.x, t.basis.y, t.basis.z, t.origin]:
+		for k in 3:
+			out.append(snappedf(v[k], 0.00001))
+	return out
+
+
+func _check(what: String, got: Variant, want: Variant, seen: Variant = null) -> void:
+	if got == want:
+		return
+	_failed += 1
+	print("[test] FAILED %s: %s" % [what, "%s, not %s" % [got, want] if seen == null else str(seen)])

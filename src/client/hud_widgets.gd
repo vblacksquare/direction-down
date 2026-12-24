@@ -552,8 +552,10 @@ class PassiveIcon:
 	## What the first of its mana_stats gives now, "" for a passive that has none.
 	var _bonus := ""
 	var _share := 0.0
+	## Copies of ItemDef.counts the player has.
+	var _count := 0
 
-	func _init(def: ItemDef, level: int) -> void:
+	func _init(def: ItemDef, level: int, count: int = 0) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(SIDE, SIDE)
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -562,6 +564,7 @@ class PassiveIcon:
 		_mono = HudStyle.monogram(Describe.label(def.name_key, def.id))
 		_level = Describe.level(level)
 		_level_number = level
+		_count = count
 
 	## `full`: the share of his mana the player has.
 	func update(full: float) -> void:
@@ -585,6 +588,8 @@ class PassiveIcon:
 			Ink.paint_stroke(get_canvas_item(), line, color, 0.0, minf(absf(_share), 1.0), false, 2)
 			var w := HudStyle.display().get_string_size(_bonus, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 			HudWidgets.outlined(self, Vector2((SIDE - w) * 0.5, SIDE - 7.0), _bonus, 14, color)
+		if _count > 0:
+			HudWidgets.outlined(self, Vector2(SIDE - 2.0, SIDE - 3.0), "+%d" % _count, 14, UiStyle.spirit, true)
 		HudWidgets.paint_level(self, _level_number, _level)
 
 

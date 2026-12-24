@@ -19,9 +19,10 @@ func _ready() -> void:
 	Mods.load_all("client")
 	Settings.values = Settings.defaults()
 	_check("the base game has no problems", Mods.problems, [])
-	# It adds effects of its own (the Walker's), but draws over none of the game's.
+	# It adds effects of its own (the Walker's, the mage's), but draws over none of the game's.
 	_check("... and changes none of the game's effects and animations",
-		[Content.vfx.keys().filter(func(id: String) -> bool: return id in Fx.BUILTIN), Content.animations.size()], [[], 0])
+		[Content.vfx.keys().filter(func(id: String) -> bool: return id in Fx.BUILTIN),
+			Content.animations.values().filter(func(def: AnimationDef) -> bool: return def.state != "")], [[], []])
 	_stage = Node3D.new()
 	add_child(_stage)
 	var info := ModInfo.new()

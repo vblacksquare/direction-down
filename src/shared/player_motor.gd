@@ -61,6 +61,16 @@ const BACK_STEP := 0.3
 const BACK_REACH := 1.05
 const BACK_CLIMB_SPEED := 6.0
 
+# Flight ("flight" stat): off the ground the body hangs in the air instead of falling. The jump key held takes it up,
+# crouch down; it neither crouches nor slides. A stun drops it.
+## How fast it climbs and sinks, m/s, and how fast its speed changes in the air, m/s per second.
+const FLIGHT_CLIMB := 6.0
+const FLIGHT_SINK := 8.0
+const FLIGHT_ACCEL := 30.0
+## It climbs no higher than this over what is under it, metres; higher up, or over nothing at all, it sinks slowly.
+const FLIGHT_CEILING := 12.0
+const FLIGHT_SETTLE := 2.0
+
 # The fog past the border of the map: the deeper, the slower, down to 0 at its full depth.
 ## Heading straight back to the map the fog leaves at least this share of the speed, so nobody gets stuck.
 const FOG_RETURN := 0.4
@@ -72,7 +82,8 @@ const FOG_MAX_SPEED := 16.0
 const TUNING := {
 	"gravity": GRAVITY, "ground_accel": GROUND_ACCEL, "air_accel": AIR_ACCEL, "sprint_mult": SPRINT_MULT,
 	"auto_run_delay": AUTO_RUN_DELAY,
-	"crouch_mult": CROUCH_MULT, "coyote_time": COYOTE_TIME, "jump_buffer": JUMP_BUFFER,
+	"flight_climb": FLIGHT_CLIMB, "flight_sink": FLIGHT_SINK, "flight_accel": FLIGHT_ACCEL,
+	"flight_ceiling": FLIGHT_CEILING, "crouch_mult": CROUCH_MULT, "coyote_time": COYOTE_TIME, "jump_buffer": JUMP_BUFFER,
 	"slide_min_fall": SLIDE_MIN_FALL, "slide_min_speed": SLIDE_MIN_SPEED, "slide_max_speed": SLIDE_MAX_SPEED,
 	"slide_fall_gain": SLIDE_FALL_GAIN, "slide_start_speed": SLIDE_START_SPEED, "slide_accel": SLIDE_ACCEL,
 	"slide_friction": SLIDE_FRICTION, "slide_turn": SLIDE_TURN, "slide_rest": SLIDE_REST,
@@ -208,9 +219,29 @@ static func jump_velocity(stats: Dictionary) -> float:
 
 ## Whether this frame crouches: crouch held on the ground, not stunned and not in a dash. Abilities.activate
 ## asks it before step() runs the frame (weapon attacks are refused crouched), so both go by the same answer.
-static func crouching(state: Dictionary, frame: Array) -> bool:
-	return int(frame[5]) & NetConst.BTN_CROUCH != 0 and bool(state.get("grounded", false)) \
+## A body that flies never does.
+static func crouching(state: Dictionary, frame: Array, stats: Dictionary = {}) -> bool:
+	return int(frame[5]) & NetConst.BTN_CROUCH != 0 and not flies(stats) and bool(state.get("grounded", false)) \
 		and float(state["stun_time"]) <= 0.0 and float(state["burst_time"]) <= 0.0
+
+
+static func flies(stats: Dictionary) -> bool:
+	return float(stats.get("flight", 0.0)) > 0.0
+
+
+## Vertical speed of a body in flight after this step: the keys take it up and down, without them it holds its height.
+static func _fly(body: CharacterBody3D, fall: float, buttons: int, stats: Dictionary, delta: float) -> float:
+	var goal := 0.0
+	if buttons & NetConst.BTN_CROUCH:
+		goal = -tuned(stats, "flight_sink")
+	elif buttons & NetConst.BTN_JUMP_HELD:
+		goal = tuned(stats, "flight_climb")
+	if goal >= 0.0:
+		var from := body.position + Vector3.UP * 0.5
+		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (tuned(stats, "flight_ceiling") + 0.5), 1)
+		if body.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			goal = -FLIGHT_SETTLE
+	return move_toward(fall, goal, tuned(stats, "flight_accel") * delta)
 
 
 ## state: see new_state(). `backs` returns the enemies' backs (BackField, or null); it is called only while
@@ -219,7 +250,7 @@ static func crouching(state: Dictionary, frame: Array) -> bool:
 ## map_half, fog_depth: half the side of the map and how deep the fog past it lets anyone (see fog_share()).
 static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: Dictionary, delta: float,
 		backs: Callable = Callable(), map_half: float = INF, fog_depth: float = 1.0) -> void:
-	state["crouching"] = crouching(state, frame)
+	state["crouching"] = crouching(state, frame, stats)
 	# Mods take part with the same arguments: they run on the server and in the owning client's prediction alike. A dead
 	# body only falls.
 	var hooked: bool = body.get("alive") != false
@@ -242,7 +273,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var wish := Basis(Vector3.UP, yaw) * Vector3(move.x, 0.0, move.y)
 	var aim := Vector2(wish.x, wish.z)
 	var grounded: bool = state.get("grounded", false)
-	var crouch := buttons & NetConst.BTN_CROUCH != 0
+	# A stunned or dead body falls like any other.
+	var flying := flies(stats) and hooked and float(state["stun_time"]) <= 0.0
+	var crouch := buttons & NetConst.BTN_CROUCH != 0 and not flies(stats)
 	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0) \
 		* Dials.of("player_speed")
 	if crouch and grounded:
@@ -300,16 +333,19 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	else:
 		if grounded:
 			state["carry"] = false
-		var accel := tuned(stats, "ground_accel") if grounded else tuned(stats, "air_accel")
+		var accel := tuned(stats, "ground_accel") if grounded else tuned(stats, "flight_accel" if flying else "air_accel")
 		horizontal = _speed_up(horizontal, aim * speed, walk, accel, float(stats.get("speed_up_time", 0.0)), delta)
 	v.x = horizontal.x
 	v.z = horizontal.y
 	if grounded:
 		state["air_jumps"] = 0
-		state["coyote_time"] = tuned(stats, "coyote_time")
+		state["coyote_time"] = 0.0 if flying else tuned(stats, "coyote_time")
+	elif flying:
+		v.y = _fly(body, v.y, buttons, stats, delta)
+		state["jump_buffer"] = 0.0
 	else:
 		v.y -= tuned(stats, "gravity") * delta
-	var pressed := buttons & NetConst.BTN_JUMP != 0
+	var pressed := buttons & NetConst.BTN_JUMP != 0 and (grounded or not flying)
 	if pressed:
 		state["jump_buffer"] = tuned(stats, "jump_buffer")
 	# A hovering burst (dash) holds the height: a jump pressed during it waits in the buffer.

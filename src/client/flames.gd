@@ -8,8 +8,8 @@ extends MultiMeshInstance3D
 ## The World adds it after the enemy view, so that bodies are where this frame draws them.
 
 ## Tongues on a body as slim as a player, before the settings thin them; bigger bodies get more.
-const PER_BODY := 6
-const MAX_PER_BODY := 16
+const PER_BODY := 7
+const MAX_PER_BODY := 18
 ## A player's body (its collision capsule).
 const PLAYER_RADIUS := 0.4
 const PLAYER_HEIGHT := 1.8
@@ -53,7 +53,11 @@ func _process(delta: float) -> void:
 		return
 	if not world.paused:
 		_clock = fposmod(_clock + delta, 3600.0)
-	(material_override as ShaderMaterial).set_shader_parameter("clock", _clock)
+	var material := material_override as ShaderMaterial
+	material.set_shader_parameter("clock", _clock)
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		material.set_shader_parameter("hero", EffectLoad.focus if EffectLoad.focus.is_finite() else camera.global_position)
 	var bodies: Array = world.enemy_view.burning + _burning_players()
 	var mm := multimesh
 	while mm.instance_count < bodies.size():
@@ -72,7 +76,7 @@ func _process(delta: float) -> void:
 		if count <= 0:
 			continue
 		mm.set_instance_transform(n, at)
-		mm.set_instance_color(n, EffectLoad.dim(body[4], EffectLoad.shine([middle])))
+		mm.set_instance_color(n, Color(body[4], EffectLoad.shine([middle])))
 		mm.set_instance_custom_data(n, Color(body[1], body[2], count, phase))
 		shown += count
 		n += 1

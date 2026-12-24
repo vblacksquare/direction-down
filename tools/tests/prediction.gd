@@ -36,12 +36,15 @@ func _physics_process(_delta: float) -> void:
 	_clear()
 	_check_uneven_ticks({"ghost_tide": 1})
 	_clear()
+	_check_uneven_ticks({"mage_levitation": 1})
+	_clear()
 	_check_end_screen()
 	print("[test] prediction: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## extra: items on top of the usual ones; with ghost_tide the speed follows the mana (ItemDef.mana_stats).
+## extra: items on top of the usual ones; with ghost_tide the speed follows the mana (ItemDef.mana_stats), with
+## mage_levitation both fly.
 func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 	var at := Vector3(10.0, 0.0, 10.0)
 	at.y = _world.level.height_at(at.x, at.z) + 0.1
@@ -52,6 +55,10 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 		p.items.merge(extra)
 		p.recompute_stats()
 	var frames := _make_frames()
+	if extra.has("mage_levitation"):
+		for i in frames.size():
+			if i % 240 < 90:  # the jump key held: up
+				frames[i][5] |= NetConst.BTN_JUMP_HELD
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
@@ -59,6 +66,7 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 	var ticks := 0
 	var double_ticks := 0
 	var server_slid := 0
+	var server_flew := 0
 	while server.last_processed_seq < FRAMES:
 		# Frames arrive in bursts of 2 to 7, never so late that the queue runs dry (the server would
 		# repeat the last frame, which the client never runs). With more than 4 waiting the server runs
@@ -72,6 +80,7 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 		server.server_tick(NetConst.PHYS_DT)
 		ticks += 1
 		server_slid += 1 if server.motor["slide_vel"] != Vector3.ZERO else 0
+		server_flew += 1 if PlayerMotor.flies(server.stats) and not server.motor["grounded"] else 0
 	for f in frames:
 		client._predict(f, NetConst.PHYS_DT)
 
@@ -80,6 +89,9 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 	_check("both have the same charges", client.ability_state, server.ability_state)
 	_check("both are at the same place", client.position.distance_to(server.position), 0.0, 0.0001)
 	_check("both are in the same movement state", PlayerMotor.pack_state(client.motor), PlayerMotor.pack_state(server.motor))
+	if extra.has("mage_levitation"):
+		_check("the server flew in many frames (%d)" % server_flew, server_flew > 300, true)
+		return
 	if not extra.is_empty():
 		_check("the bonus followed the mana", is_equal_approx(server.stats.move_speed_pct, 25.0), false)
 		_check("... on both alike", client.stats.move_speed_pct, server.stats.move_speed_pct, 0.0001)

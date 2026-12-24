@@ -54,9 +54,9 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts, the Walker (a six-legged machine) is the other choice; the cyborg (now shotgun and heat ray) and the archer are in the code but not offered (`"selectable": false`) |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts, the Walker (a six-legged machine) and the mage (she flies) are the other choices; the cyborg (now shotgun and heat ray) and the archer are in the code but not offered (`"selectable": false`) |
 | Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
-| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps); walking turns into a run by itself after 0.7 s |
+| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps; the mage has none of them either, she flies); walking turns into a run by itself after 0.7 s |
 
 ## 7. Combat and movement
 
@@ -220,6 +220,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Every pack that chests give has at least 15 cards, the vows too | `vows_pack.gd`, `t/effect_packs` |
 | Saving a run on each arrival and going on with it: "Продолжить" in the menu, `--continue` for a dedicated server, one save that goes when the run ends | `run_save.gd`, `run_keeper.gd`, `t/run_save`, `t/run_save_net` |
 | The Walker, a playable six-legged machine that runs on walls and ceilings, with legs moved by code and four weapons of its own | `walker.gd`, `surface_walk.gd`, `walker_rig.gd`, `t/surface_walk`, `t/walker_kit`, `t/walker_rig` |
+| The mage of fire and blood, a playable character who flies and has spells instead of a basic attack: fire round her, a held beam of blood paid for with mana, defilement, and a sea of blood where one fire lights all; flight is a stat any item can give | `mage.gd`, `mage_fx.gd`, `player_motor.gd`, `t/mage_kit`, `t/prediction` |
 | Deeper mods: currencies, goals, screens, damage types, settings and held keys of a mod's own, a catalogue of published mods, a new-mod script, a checker and hot reload | `docs/modding.md`, `t/mod_gaps`, `t/mod_tools`, `t/mod_catalogue` |
 | Mods without closed doors (mod API 1.18): sides of combatants with minions, charm and factions, entities of a mod's own, walls, doors and roofs during a run, moving platforms and vehicles, several boss fights, teams, stats from effects, ability and item gates, looks and models of anything, the camera, cutscenes, the lobby's options, patches of definitions and of the game's methods, data kept on the server, tools and a tutorial for authors without the sources | `docs/modding.md`, `docs/modding-tutorial.md`, `mods_src/example_*`, `t/sides`, `t/entities`, `t/runtime_solids`, `t/platforms`, `t/boss_fights`, `t/mod_builds`, `t/mod_looks`, `t/mod_camera`, `t/mod_scenes`, `t/mod_patches`, `t/method_patches`, `t/mod_assets`, `t/mod_tooling` |
 | Enemies with a life of their own: they come into the world with an animation, keep out of each other, climb spires and hunt a player up a wall; a few have moods, a pack surrounds and comes in waves, and forty or more after one player are a horde that just runs, simulated coarsely enough for thousands; the Rotten Tree is a towering, erupting boss; players and the Walker stand on enemies, the Walker on teammates too | `enemy_appear.gd`, `enemy_hunt.gd`, `enemy_tactics.gd`, `enemy_world.gd`, `teammate_hold.gd`, `treant_fx.gd`, `docs/performance.md`, `t/enemy_appear`, `t/enemy_overlap`, `t/enemy_hunting`, `t/enemy_tactics`, `t/horde`, `t/stand_on_enemies`, `t/climb_teammates`, `t/treant` |
@@ -238,5 +239,8 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - Marks, chat and the server list have only been exercised headless: how they look and how a pad reaches the chat
   line (only from the lobby) is for a player to judge.
 - With its three new buttons the main menu scrolls on a window 648 pixels high.
+- The mage's numbers are first guesses, some of them set by the owner after a first try. Staying 36 m up costs nothing,
+  which may be too safe against enemies that only bite, but from up there her beam, 30 m long, no longer reaches the ground.
+  Her looks and spells have been filmed in the running game, not judged in a long fight.
 - The Walker has no achievement, kit or skin of its own, and nobody has played it together with the rest: how it
   moves for another player (its wall is sent 10 times a second) is only checked by a headless test.

@@ -407,6 +407,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		flames.name = "Flames"
 		flames.world = self
 		add_child(flames)
+		var coils := Coils.new()
+		coils.name = "Coils"
+		coils.world = self
+		add_child(coils)
 	Perf.step("client: boss view")
 	net_sim = NetSim.new()
 	spectator = Spectator.new(self)
@@ -1010,6 +1014,13 @@ func ref_effect_resist(r: Dictionary) -> float:
 	if r.kind == "player":
 		return (players[r.id] as Player).resist_from_effects()
 	return 0.0 if r.kind == "entity" else enemies.fx_resist[r.id]
+
+
+## The same against magic.
+func ref_effect_magic_resist(r: Dictionary) -> float:
+	if r.kind == "player":
+		return (players[r.id] as Player).magic_resist_from_effects()
+	return 0.0 if r.kind == "entity" else enemies.fx_magic_resist[r.id]
 
 
 func take_dot_number() -> bool:
@@ -2583,7 +2594,8 @@ func _client_event(e: Array) -> void:
 			# Damage over time keeps the effect tint instead of flashing.
 			if e[5] >= 0 and e[6] != "dot":
 				if Settings.values.hit_flash:
-					enemy_view.flash(e[5])
+					var type: DamageTypeDef = Content.damage_types.get(e[6])
+					enemy_view.flash(e[5], type.flash if type else DamageTypeDef.FLASH)
 				enemy_view.hurt(e[5])
 				if feel:
 					feel.hurt(e)

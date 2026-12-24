@@ -23,6 +23,20 @@ var speed := 1.0
 var blend := -1.0
 ## Whether it repeats (bool); null: as the game's clip of this state does.
 var loop: Variant = null
+## Only the body from the waist up plays it, over whatever the legs are doing (ClipLayer). For a model that is not on the
+## hero's skeleton and has the bones "hips" and "spine"; on another it plays over the whole body. For the state "hurt":
+## only the jolt itself is laid over the pose (FlinchLayer).
+var upper := false
+## With `upper`: the torso and the arms follow the look up and down.
+var aim := false
+## With `upper`: how far, 0 to 1, the hips, the legs and the height of the body follow the clip too while he stays where he
+## is; the faster he goes the less of it is left.
+var legs := 0.0
+## With `upper`: above 0 the clip repeats, and playing it again only prolongs it: it goes on for this many seconds after
+## the last time. For what is held, like a beam that plays it with every pulse. Another clip interrupts it.
+var held := 0.0
+## How far the light on the body flares while it plays, 0 to 1: the glow of CharacterDef.surfaces, hottest in the hand.
+var flare := 0.0
 var mod_id := ""
 
 
@@ -35,6 +49,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	speed = maxf(float(d.get("speed", speed)), 0.05)
 	blend = float(d.get("blend", blend))
 	loop = d.get("loop", loop)
+	upper = bool(d.get("upper", upper))
+	aim = bool(d.get("aim", aim))
+	legs = clampf(float(d.get("legs", legs)), 0.0, 1.0)
+	held = maxf(float(d.get("held", held)), 0.0)
+	flare = clampf(float(d.get("flare", flare)), 0.0, 1.0)
 	if file != "" and clip == "":
 		clip = id
 	mod_id = p_mod_id

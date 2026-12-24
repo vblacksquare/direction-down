@@ -10,6 +10,8 @@ var desc_key := ""
 ## Tint of an affected enemy; the highest priority effect wins.
 var color := Color.WHITE
 var priority := 0
+## How far the tint takes over from the enemy's own colours, 0 to 1.
+var tint := 1.0
 ## Default duration in seconds; applying again adds a stack and refreshes the timer.
 var duration := 3.0
 var max_stacks := 1
@@ -33,10 +35,14 @@ var physical_resist := 0.0
 ## Stat id -> value added per stack to whoever has it, on top of its items: the body's stats are computed anew when the
 ## effect comes and goes.
 var stats: Dictionary = {}
+## The same for magical damage, on top of the stat "magic_resist", and for a mod's types magic defends against.
+var magic_resist := 0.0
 ## The target cannot move, attack or use abilities.
 var stuns := false
 ## Little flames in `color` play on the body (a fire; see Flames).
 var flames := false
+## Threads of liquid in `color` wind round the body, one for every stack (see Coils).
+var coils := false
 ## Sound id played where the effect takes hold of a body ("" = none).
 var sound := ""
 ## What an affected body leaves on the ground as it goes (GroundMarkDef id).
@@ -52,6 +58,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", "EFFECT_" + id.to_upper() + "_DESC"))
 	color = d.get("color", color)
 	priority = int(d.get("priority", priority))
+	tint = clampf(float(d.get("tint", tint)), 0.0, 1.0)
 	duration = float(d.get("duration", duration))
 	max_stacks = clampi(int(d.get("max_stacks", max_stacks)), 1, 255)
 	control = bool(d.get("control", control))
@@ -64,12 +71,14 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	armor = float(d.get("armor", armor))
 	physical_resist = float(d.get("physical_resist", physical_resist))
 	stats = d.get("stats", {})
+	magic_resist = float(d.get("magic_resist", magic_resist))
 	stuns = bool(d.get("stuns", stuns))
 	flames = bool(d.get("flames", flames))
+	coils = bool(d.get("coils", coils))
 	sound = str(d.get("sound", sound))
 	mark = str(d.get("mark", mark))
 	buff = bool(d.get("buff", not (stuns or hurts()
-			or ([move_speed_pct, attack_speed_pct, health_regen_pct, armor, physical_resist] + stats.values()).min() < 0.0)))
+			or ([move_speed_pct, attack_speed_pct, health_regen_pct, armor, physical_resist, magic_resist] + stats.values()).min() < 0.0)))
 	mod_id = p_mod_id
 
 

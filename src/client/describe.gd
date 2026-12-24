@@ -105,7 +105,7 @@ static func effect(def: EffectDef, stacks: int) -> PackedStringArray:
 			t("DAMAGE_TYPE_" + def.damage_type.to_upper())] + each.call(def.damage_percent_per_second, "%"))
 	for part: Array in [["EFFECT_MOVE_SPEED", def.move_speed_pct, "%"], ["EFFECT_ATTACK_SPEED", def.attack_speed_pct, "%"],
 			["EFFECT_HEALTH_REGEN", def.health_regen_pct, "%"], ["STAT_ARMOR", def.armor, ""],
-			["EFFECT_PHYSICAL_RESIST", def.physical_resist, "%"]]:
+			["EFFECT_PHYSICAL_RESIST", def.physical_resist, "%"], ["EFFECT_MAGIC_RESIST", def.magic_resist, "%"]]:
 		if part[1] != 0.0:
 			lines.append("%s: %s" % [t(part[0]), amount(float(part[1]) * stacks, part[2], true)] + each.call(float(part[1]), part[2]))
 	for stat_id: String in def.stats:
@@ -281,7 +281,8 @@ static func weapon(def: AbilityDef, stacks: int) -> String:
 	var parts := weapon_parts(def, stacks)
 	parts.append_array(fact_parts(def))
 	if def.mana_cost > 0.0:
-		parts.append(t("WEAPON_MANA") % number(def.mana_cost))
+		var beam := def.weapon.kind == "beam"
+		parts.append(t("WEAPON_MANA_SECOND" if beam else "WEAPON_MANA") % number(def.mana_cost / (def.weapon.interval if beam else 1.0)))
 	return " · ".join(parts)
 
 
@@ -289,17 +290,24 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds
 	var w := def.weapon
 	var sec := func(v: float) -> String: return amount(v, "UNIT_SECONDS")
 	var parts: PackedStringArray = [t("WEAPON_CLASS_" + w.kind.to_upper())]
+	# What the wielder's own stats add to it, in a second for a beam.
+	var times := 1.0 / w.interval if w.kind == "beam" else 1.0
+	var scaled := ""
+	for stat_id: String in w.scaling:
+		var stat: StatDef = Content.stats.get(stat_id)
+		scaled += " " + t("WEAPON_SCALING") % [_damage(float(w.scaling[stat_id]) * times * 100.0, mult),
+			label(stat.name_key, stat_id) if stat else stat_id]
 	match w.kind:
 		"shotgun":
-			parts.append(t("WEAPON_DAMAGE") % (_damage(w.damage, mult) + ("×%d" % w.pellets if w.pellets > 1 else "")))
+			parts.append(t("WEAPON_DAMAGE") % (_damage(w.damage, mult) + ("×%d" % w.pellets if w.pellets > 1 else "") + scaled))
 		"bow":
 			# The weakest shot to the fully drawn one.
-			parts.append(t("WEAPON_DAMAGE") % (_damage(w.damage * w.min_power, mult) + "–" + _damage(w.damage, mult)))
+			parts.append(t("WEAPON_DAMAGE") % (_damage(w.damage * w.min_power, mult) + "–" + _damage(w.damage, mult) + scaled))
 		"beam":
 			# It pulses many times a second: what it deals in one is what matters.
-			parts.append(t("WEAPON_DAMAGE") % (_damage(w.damage / w.interval, mult) + t("UNIT_PER_SECOND")))
+			parts.append(t("WEAPON_DAMAGE_SECOND") % (_damage(w.damage * times, mult) + scaled))
 		_:
-			parts.append(t("WEAPON_DAMAGE") % _damage(w.damage, mult))
+			parts.append(t("WEAPON_DAMAGE") % (_damage(w.damage, mult) + scaled))
 	if w.magazine > 0:
 		parts.append(t("WEAPON_MAGAZINE") % def.max_charges(stacks, rounds))
 	match w.kind:
@@ -318,9 +326,11 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds
 				parts.append(t("WEAPON_PIERCE") % w.pierce)
 		"beam":
 			parts.append(t("FACT_RANGE") % amount(w.reach, "UNIT_METRES"))
-			parts.append(t("WEAPON_RAMP") % [number(w.ramp_damage), sec.call(w.ramp_time)])
-			parts.append(t("WEAPON_HEAT") % sec.call(w.heat_time))
-			parts.append(t("WEAPON_COOL") % sec.call(w.cool_time))
+			if w.ramp_damage != 1.0:
+				parts.append(t("WEAPON_RAMP") % [number(w.ramp_damage), sec.call(w.ramp_time)])
+			if w.heat_time > 0.0:
+				parts.append(t("WEAPON_HEAT") % sec.call(w.heat_time))
+				parts.append(t("WEAPON_COOL") % sec.call(w.cool_time))
 	var flies: ProjectileDef = Content.projectiles.get(w.projectile)
 	if flies:
 		parts.append(t("WEAPON_SPEED") % amount(flies.speed, "UNIT_METRES_PER_SECOND"))

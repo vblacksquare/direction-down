@@ -58,6 +58,25 @@ var _which := -1  # of CASTS, the last one
 var _arm: Dictionary = {}  # the right arm, for PoseFade.reach
 
 
+## Hangs a node on the right hand, for palm_of().
+static func watch_palm(sk: Skeleton3D) -> void:
+	if sk.find_bone("hand.R") < 0:
+		return
+	var hand := BoneAttachment3D.new()
+	hand.name = "RightHand"
+	hand.bone_name = "hand.R"
+	sk.add_child(hand)
+
+
+## The middle of the right palm as it is drawn, in global space, or `fallback` for a skeleton without one. The hand's pose
+## asked of the skeleton itself is the one under its layers: a cast that raises the arm is not in it.
+static func palm_of(sk: Skeleton3D, fallback: Vector3) -> Vector3:
+	var hand := sk.get_node_or_null("RightHand") as BoneAttachment3D if sk else null
+	if hand == null or not hand.is_inside_tree():
+		return fallback
+	return hand.global_position + hand.global_basis.y.normalized() * PALM * sk.global_basis.get_scale().y
+
+
 func setup(sk: Skeleton3D, anim: Animation) -> void:
 	_anim = anim
 	for i in anim.get_track_count():

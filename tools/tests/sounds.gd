@@ -56,7 +56,7 @@ func _check_files() -> void:
 
 ## Every sound id the base game's definitions name.
 func _named() -> Array:
-	var out: Array = ["boss_roar", "item_drop"]
+	var out: Array = ["boss_roar", "item_drop", "mage_spread"]
 	# What the core mod's own effects play.
 	for file in DirAccess.get_files_at("res://mods/core"):
 		if file.get_extension() == "gd":

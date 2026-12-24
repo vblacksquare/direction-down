@@ -143,6 +143,7 @@ const OUTLINE_INK := Color(0.02, 0.012, 0.02)
 ## Per type: the model has a run of its own. Asked once: EnemyAnim.has_own() goes through all the clips.
 var _runs: Array[bool] = []
 var _flash: Dictionary = {}  # slot -> seconds left
+var _flash_colors: Dictionary = {}  # slot -> what it last flashed with
 ## Per type: walks up walls (EnemyDef.climbs). Per climbing enemy: its pitch now, radians (+ nose up).
 var _climbs: Array[bool] = []
 var _tilts: Dictionary = {}  # slot -> float
@@ -159,6 +160,8 @@ var _full_health: Dictionary = {}  # slot -> [gen, full health]
 ## The enemies drawn burning in the last frame, for Flames: [transform of the feet, radius, height, slot,
 ## colour of the flames] each.
 var burning: Array = []
+## The same of those under an effect with coils, for Coils: ... colour, stacks].
+var coiled: Array = []
 ## Per type: how much of a body is taken for its reach when it is asked whether the camera sees it.
 var _reaches: PackedFloat32Array = []
 var _frame := 0
@@ -882,9 +885,10 @@ func _flame_color(e: int) -> Color:
 	return color if color != null else Flames.color_of(range(Effects.defs().size()))
 
 
-func flash(slot: int) -> void:
+func flash(slot: int, color: Color = DamageTypeDef.FLASH) -> void:
 	wake(slot)
 	_flash[slot] = FLASH_TIME
+	_flash_colors[slot] = color
 	if _crowded:
 		_struck.erase(slot)  # to the end: the latest last
 		_struck[slot] = Time.get_ticks_msec() / 1000.0
@@ -1065,6 +1069,7 @@ func _process(delta: float) -> void:
 		return
 	var t0 := Perf.begin()
 	burning.clear()
+	coiled.clear()
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
 	for slot in _flash.keys():
@@ -1192,7 +1197,10 @@ func _process(delta: float) -> void:
 		var fx: Variant = _effects.get(slot)
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
-			color = effect_defs[fx[1]].color * (1.8 + 0.6 * sin(pulse_time + slot))
+			color = color.lerp(effect_defs[fx[1]].color * (1.8 + 0.6 * sin(pulse_time + slot)), effect_defs[fx[1]].tint)
+			var coil := Coils.of(fx[3]) if shown > 0.5 else []
+			if not coil.is_empty():
+				coiled.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot, coil[0], coil[1]])
 			if fx[2] and shown > 0.5:
 				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
 					_flame_color(fx[1])])
@@ -1208,7 +1216,7 @@ func _process(delta: float) -> void:
 		var placed := Transform3D(basis.scaled_local(shape * (_scales[t] * size)), p + Vector3(0.0, _lifts[t] * size, 0.0))
 		mm.set_instance_transform(n, placed)
 		if _flash.has(slot):
-			color = Color(4.0, 4.0, 4.0)
+			color = _flash_colors[slot]
 		var data := Color(0.0, 0.0, 0.0, 0.0)
 		if _anims[t]:
 			var pose: Pose = _poses.get(slot)
@@ -1550,7 +1558,7 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		mm.set_instance_transform(n, placed)
 		var color := _base_colors[t] * (look.tint if look else Color.WHITE)
 		# The blow that killed it still flashes.
-		color = Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else color
+		color = _flash_colors[figure.slot] if figure.corpse and _flash.has(figure.slot) else color
 		if not _defs[t].charge.is_empty():
 			color.a = _charge_of_figure(figure)
 		if burns:

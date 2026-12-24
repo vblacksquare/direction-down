@@ -152,7 +152,7 @@ func _add_pickup_view(items: Array[ItemDef]) -> void:
 
 ## One of each of what the match draws in crowds: those layers are there from the start, but empty.
 func _add_crowds() -> void:
-	for view: Node in [_world.enemy_view, _world.projectile_view, _world.get_node_or_null("Flames")]:
+	for view: Node in [_world.enemy_view, _world.projectile_view, _world.get_node_or_null("Flames"), _world.get_node_or_null("Coils")]:
 		if view == null:
 			continue
 		var layers: Array[Node] = view.find_children("*", "MultiMeshInstance3D", true, false)

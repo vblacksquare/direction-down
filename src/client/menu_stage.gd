@@ -28,6 +28,7 @@ var hero: Node3D
 ## The colours the hero wears.
 var skin: SkinDef
 var _model_path := ""
+var _character := ""  # whose model it is: its own animations play
 var animator: PlayerAnimator
 var rig: WalkerRig
 var _rig_spec: Dictionary = {}  # CharacterDef.rig of the one that stands there
@@ -79,7 +80,7 @@ func show_character(id: String) -> void:
 		show_model(Models.PLAYER)
 		return
 	set_accent(def.color)
-	show_model(Models.path_of(def.id), def.rig, def.size)
+	show_model(Models.path_of(def.id), def.rig, def.id, def.size)
 	dress(Achievements.skin_of(def.id))
 	set_thrower(Abilities.owned(def.items).keys().any(func(ability: String) -> bool:
 		var weapon := (Content.abilities[ability] as AbilityDef).weapon
@@ -94,14 +95,16 @@ func dress(wear: SkinDef) -> void:
 	var path := _model_path
 	_model_path = ""
 	if path != "":
-		show_model(path, _rig_spec, _size)
+		show_model(path, _rig_spec, _character, _size)
 
 
-## Puts the character with this model (Models.path_of) on the pedestal. p_rig, p_size: its CharacterDef.rig and .size.
-func show_model(path: String, p_rig: Dictionary = {}, p_size: float = 1.0) -> void:
-	if path == _model_path:
+## Puts the character with this model (Models.path_of) on the pedestal. p_rig, p_size: its CharacterDef.rig and .size;
+## character: its id.
+func show_model(path: String, p_rig: Dictionary = {}, character: String = "", p_size: float = 1.0) -> void:
+	if path == _model_path and character == _character:
 		return
 	_model_path = path
+	_character = character
 	_rig_spec = p_rig
 	_size = p_size
 	if _thrown:
@@ -125,7 +128,7 @@ func show_model(path: String, p_rig: Dictionary = {}, p_size: float = 1.0) -> vo
 			Accessories.attach(skeletons[0], path)
 	var anim := Models.animation_player(hero)
 	if anim:
-		animator = PlayerAnimator.new(anim)
+		animator = PlayerAnimator.new(anim, character)
 	rig = WalkerRig.make(hero, p_rig)
 	if rig == null:  # a rig draws itself as big as it is
 		hero.scale *= _size
@@ -218,7 +221,7 @@ func _pedestal_under(from: Vector3, to: Vector3) -> Dictionary:
 
 
 ## Plays an attack: "attack", "heavy", "throw" or "cast" (AbilityDef.preview). ability: the one shown off, for a character
-## with a rig.
+## with a rig and for an ability with an animation of its own.
 func preview(what: String, ability: String = "") -> void:
 	if rig:
 		if what == "heavy":
@@ -228,6 +231,9 @@ func preview(what: String, ability: String = "") -> void:
 			rig.fire(ability, 1.6 if what == "cast" else 1.0, WalkerRig.SWAP_TIME)
 		return
 	if animator == null:
+		return
+	var def: AbilityDef = Content.abilities.get(ability)
+	if def and def.animation != "" and animator.play_action(def.animation):
 		return
 	match what:
 		"attack":
