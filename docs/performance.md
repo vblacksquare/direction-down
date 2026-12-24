@@ -222,6 +222,15 @@ while the first level loads (`MatchPrep`).
   Drawn whole every frame it cost 3 to 5 ms.
 - **Pipelines** of the first level come while it is built: a camera turns over it behind the screen
   (`RunEntrance.Eye`).
+- **The warm-up** is cut the same way: a hero's body and what the rig puts on it are two steps, the heroes become whole
+  one a frame, the damage numbers' letters and the mods' drawings come a few a group, and the stage is taken down over
+  several frames (at once it cost 200 ms).
+- **Freeing** a material waits for the pipelines still being built for it. `EffectWarmup` therefore keeps what it has
+  drawn, and the lobby's screen goes with the match, not as it starts (with an empty shader cache: 500 ms).
+- **An empty shader cache** (the first start, a new Godot, a changed shader) makes some single frames of 0.5 to 1.5 s:
+  the renderer turns a shader into a Metal library in the call that first needs it, and nothing in a script can cut
+  that. The cache is kept in `user://shader_cache`, so it is paid once. Not tried: Godot's shader baker
+  (`shader_baker/enabled` in `export_presets.cfg`) puts compiled shaders into the exported game.
 
 A new piece of loading work belongs behind the budget, with a `Perf.step("name")` before it: the measurements then
 name it.
