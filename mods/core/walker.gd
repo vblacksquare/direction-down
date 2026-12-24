@@ -54,6 +54,8 @@ const ULT_COOLDOWN := 30.0
 
 const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)
+## radius -> _shell()
+static var _shell_parts: Dictionary = {}
 
 var api: ModApi
 ## Everything it looks like: walker_fx.gd.
@@ -70,7 +72,7 @@ func register() -> void:
 	api.projectile({"id": "mortar_shell", "speed": 25.0, "gravity": MORTAR_GRAVITY, "radius": 0.22, "life": 6.0,
 		"damage_type": "physical", "effect": "slow", "effect_stacks": MORTAR_SLOW, "effect_duration": MORTAR_SLOW_TIME,
 		"splash_radius": MORTAR_RADIUS, "color": STEEL, "hit_sound": "boulder_impact", "mark": "crater",
-		"trail_vfx": "walker_shell_trail", "impact_vfx": "walker_mortar_blast", "glow": 0.0})
+		"trail_vfx": "walker_shell_trail", "impact_vfx": "walker_mortar_blast", "glow": 0.0, "view": _shell_view})
 	looks.register(api)
 	_register_abilities()
 	_register_items()
@@ -299,6 +301,65 @@ func _use_mortar(world: World, caster: Dictionary, _stacks: int) -> void:
 ## Seconds the shell is in the air: high from the ground; from under a ceiling nearly straight.
 func _shell_time(p: Player, way: Vector3) -> float:
 	return clampf(way.length() / 24.0, 0.8, 1.7) if SurfaceWalk.up(p.motor).y > -0.3 else maxf(way.length() / 40.0, 0.15)
+
+
+## The shell in flight: a squat mine with a band, studs round it and a light above and below, tumbling.
+static func _shell_view(_world: Object, info: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var spin := Node3D.new()
+	root.add_child(spin)
+	for part: Array in _shell(float(info.radius) * 1.5):
+		var mi := MeshInstance3D.new()
+		mi.mesh = part[0]
+		mi.material_override = part[1]
+		mi.transform = part[2]
+		if part[3] and Settings.values.outlines:
+			mi.material_overlay = Palette.outline(false)
+		spin.add_child(mi)
+	var axis := Vector3(1.0, 0.25, 0.35).normalized()
+	spin.tree_entered.connect(func() -> void:
+		spin.create_tween().set_loops().tween_method(
+			func(turn: float) -> void: spin.basis = Basis(axis, turn), 0.0, TAU, 0.7), CONNECT_ONE_SHOT)
+	return root
+
+
+## [mesh, material, where, outlined] of each part of a shell of radius `r`, made once.
+static func _shell(r: float) -> Array:
+	if not _shell_parts.has(r):
+		var body := SphereMesh.new()
+		body.radius = r
+		body.height = r * 1.3
+		body.radial_segments = 10
+		body.rings = 4
+		var band := CylinderMesh.new()
+		band.top_radius = r * 1.1
+		band.bottom_radius = r * 1.1
+		band.height = r * 0.24
+		band.radial_segments = 10
+		band.rings = 0
+		var stud := CylinderMesh.new()
+		stud.top_radius = r * 0.1
+		stud.bottom_radius = r * 0.22
+		stud.height = r * 0.5
+		stud.radial_segments = 6
+		stud.rings = 0
+		var lamp := SphereMesh.new()
+		lamp.radius = r * 0.26
+		lamp.height = r * 0.4
+		lamp.radial_segments = 8
+		lamp.rings = 3
+		var dark := Palette.solid(Color(0.22, 0.26, 0.32))
+		var parts: Array = [[body, dark, Transform3D.IDENTITY, true],
+			[band, Palette.solid(STEEL * 0.75), Transform3D.IDENTITY, true]]
+		for k in 6:
+			var out := Basis(Vector3.UP, TAU * k / 6.0) * Vector3.RIGHT
+			var across := out.cross(Vector3.UP).normalized()
+			var along := Basis(across, out, across.cross(out))
+			parts.append([stud, dark, Transform3D(along, out * r * 1.25), true])
+		for side: float in [-1.0, 1.0]:
+			parts.append([lamp, Palette.glow(LIGHT, 1.6), Transform3D(Basis.IDENTITY, Vector3(0.0, r * 0.62 * side, 0.0)), false])
+		_shell_parts[r] = parts
+	return _shell_parts[r]
 
 
 func _play_mortar(p: Player) -> void:
