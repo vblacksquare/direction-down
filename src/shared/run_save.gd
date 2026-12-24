@@ -231,6 +231,7 @@ static func check(raw: Dictionary) -> Dictionary:
 		packs_off.append(r.text(id))
 	save["level"] = {"seed": r.whole(level.get("seed"), -(1 << 52), 1 << 52), "stage": r.whole(level.get("stage"), 0, 100000),
 		"cleared": r.whole(level.get("cleared"), 0, 100000), "planet": r.text(level.get("planet")),
+		"mood": r.text(level.get("mood", "")),
 		"data": _plain(r, level.get("data"), 0, [MAX_VALUES]), "mode": r.text(level.get("mode")),
 		"options": {"difficulty": r.text(options.get("difficulty")), "modifiers": modifiers,
 			"packs_off": packs_off}}

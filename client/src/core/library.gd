@@ -10,7 +10,7 @@ static func installed() -> Array:
 	if dir == null:
 		return out
 	for name in dir.get_directories():
-		if name.ends_with(".old"):
+		if name.ends_with(".old") or name.ends_with(".gone"):
 			continue
 		var record := read(root.path_join(name))
 		if not record.is_empty():
@@ -52,7 +52,7 @@ static func remove(version: String) -> String:
 	var dir := folder(version)
 	# Renamed first: a half-removed folder must not pass for an install. Renaming also fails on Windows while the
 	# game of this folder runs.
-	var gone := dir + ".old"
+	var gone := dir + ".gone"
 	Files.remove(gone)
 	if DirAccess.rename_absolute(dir, gone) != OK:
 		return "ERR_IN_USE"
@@ -60,6 +60,25 @@ static func remove(version: String) -> String:
 		return "ERR_IN_USE"
 	Files.remove(staging(version))
 	return ""
+
+
+## Ends what a crash or a power cut stopped, at the client's start. A swap stopped between its two renames leaves
+## only `<version>.old`: it goes back. A `<version>.gone` is a removal that did not finish.
+static func recover() -> void:
+	for root: String in [ClientConfig.versions_dir(), ClientConfig.client_dir()]:
+		var dir := DirAccess.open(root)
+		if dir == null:
+			continue
+		for name in dir.get_directories():
+			var path := root.path_join(name)
+			if name.ends_with(".gone"):
+				Files.remove(path)
+			elif name.ends_with(".old"):
+				var kept := path.trim_suffix(".old")
+				if DirAccess.dir_exists_absolute(kept):
+					Files.remove(path)
+				else:
+					DirAccess.rename_absolute(path, kept)
 
 
 static func staging(version: String) -> String:

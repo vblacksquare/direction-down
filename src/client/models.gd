@@ -188,16 +188,17 @@ static func vat_texture(anim: EnemyAnim) -> ImageTexture:
 
 ## The pixels of it, unpacked. Arithmetic and reading alone: on any thread.
 static func vat_image(anim: EnemyAnim) -> Image:
-	var width := anim.ids_per_row * 2
-	var height := anim.frames * anim.rows_per_frame
-	var size := width * height * 8  # RGBA half floats
+	# Of vertices: two texels of half floats a vertex and frame. Of bones: three of floats a bone and frame.
+	var width := anim.ids_per_row * (3 if anim.bones else 2)
+	var height := anim.frames - anim.rows_per_frame if anim.bones else anim.frames * anim.rows_per_frame
+	var size := width * height * (16 if anim.bones else 8)
 	Perf.read(anim.data_path)
 	var packed := FileAccess.get_file_as_bytes(anim.data_path)
 	var data := packed.decompress(size, FileAccess.COMPRESSION_GZIP) if not packed.is_empty() else packed
 	if data.size() != size:
 		push_warning("[models] bad vertex animation in %s" % anim.data_path)
 		return null
-	return Image.create_from_data(width, height, false, Image.FORMAT_RGBAH, data)
+	return Image.create_from_data(width, height, false, Image.FORMAT_RGBAF if anim.bones else Image.FORMAT_RGBAH, data)
 
 
 ## A copy of the mesh carrying, in CUSTOM0, normals averaged over every vertex at the same place across all
@@ -318,29 +319,58 @@ static func _surface_name(m: Mesh, surface: int) -> String:
 	return name
 
 
-## What player() makes of the hero's mesh once and keeps with it, in steps MatchPrep takes ahead of the first hero:
-## one that returns false has more to do and is to be called again. A mod's own character is dressed as it is built.
+## What player() makes of a hero's mesh once and keeps with it, in steps MatchPrep takes ahead of the first hero:
+## one that returns false has more to do and is to be called again. A mod's own character needs them for the surfaces
+## that are painted or ghostly (_character): read back from the graphics card all at once, they are a long frame.
 static func player_steps(path: String) -> Array[Callable]:
-	if (path != PLAYER and path != "") or not ResourceLoader.exists(PLAYER):
+	var own := path != PLAYER and path != ""
+	if not own and not ResourceLoader.exists(PLAYER):
 		return []
 	# Held from one call to the next: what is half done is kept with the meshes.
 	var held: Array[PackedScene] = []
 	var each := func(work: Callable) -> bool:
 		if held.is_empty():
-			held.append(load(PLAYER) as PackedScene)
+			held.append(ModFiles.scene(path) if own else load(PLAYER) as PackedScene)
 		var scene := held[0]
 		if scene == null:
 			return true
 		var root := scene.instantiate()
+		var meshes := root.find_children("*", "MeshInstance3D", true, false)
+		if root is MeshInstance3D:
+			meshes.append(root)
 		var done := true
-		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-			var got: Variant = work.call(mi.mesh)
+		for mi: MeshInstance3D in meshes:
+			if mi.mesh == null:
+				continue
+			var got: Variant = work.call(mi)
 			if got is bool and not got:
 				done = false
 				break
 		root.free()
 		return done
-	return [each.bind(_dress_hero), each.bind(_rest_positions_step)]
+	if own:
+		return [
+			each.bind(func(mi: MeshInstance3D) -> void: _dress_own(mi.mesh)),
+			each.bind(func(mi: MeshInstance3D) -> bool:
+				return not _wants_rest(mi, path) or _rest_positions_step(mi.mesh)),
+		]
+	return [
+		each.bind(func(mi: MeshInstance3D) -> void: _dress_hero(mi.mesh)),
+		each.bind(func(mi: MeshInstance3D) -> bool: return _rest_positions_step(mi.mesh)),
+	]
+
+
+## Whether _character gives this mesh of the character at `path` its rest positions: ghostly or painted (_paint).
+static func _wants_rest(mi: MeshInstance3D, path: String) -> bool:
+	if mi.skin and _has_ghostly(mi.mesh):
+		return true
+	for def: CharacterDef in Content.characters.values():
+		if def.model == path and not def.surfaces.is_empty():
+			for i in mi.mesh.get_surface_count():
+				if mi.mesh.surface_get_material(i) is BaseMaterial3D and def.surfaces.has(_surface_name(mi.mesh, i)):
+					return true
+			return false
+	return false
 
 
 static func _dress_hero(m: Mesh) -> void:
@@ -547,9 +577,14 @@ static func dress(root: Node) -> void:
 	if root is MeshInstance3D:
 		meshes.append(root)
 	for mi: MeshInstance3D in meshes:
-		if mi.mesh and not mi.mesh.has_meta("toon"):
-			_toon_surfaces(mi.mesh, true)
-			mi.mesh.set_meta("toon", true)
+		if mi.mesh:
+			_dress_own(mi.mesh)
+
+
+static func _dress_own(m: Mesh) -> void:
+	if not m.has_meta("toon"):
+		_toon_surfaces(m, true)
+		m.set_meta("toon", true)
 
 
 static func _has_ghostly(m: Mesh) -> bool:

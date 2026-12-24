@@ -4,11 +4,14 @@ extends RefCounted
 ## for parts of a file (Range), so a download goes on from where it broke off, and it hands the body over as it comes.
 ##
 ## `error` of an answer: "" or "offline" (no way to the host), "interrupted" (the answer broke off), "cancelled",
-## "http" (the status says so), "write" (the sink would not take the data).
+## "http" (the status says so), "write" (the sink would not take the data), "refused" (an address it does not go to).
 
 const MAX_REDIRECTS := 6
 const HEADERS: PackedStringArray = ["User-Agent: DirectionDownClient", "Accept: */*"]
 const CHUNK := 1 << 18
+## Where it goes, over https only. Downloads of GitHub redirect to its own *.githubusercontent.com.
+const HOSTS := ["github.com", "api.github.com"]
+const HOSTS_UNDER := ".githubusercontent.com"
 
 ## Seconds without a single byte after which an answer counts as broken off.
 var timeout := 20.0
@@ -45,6 +48,9 @@ func close() -> void:
 
 func _follow(url: String, options: Dictionary) -> Dictionary:
 	for i in MAX_REDIRECTS:
+		# Each step: a redirect too may not lead elsewhere.
+		if not allowed(url):
+			return _fail("refused", 0)
 		var answer := _once(url, options)
 		if int(answer.status) in [301, 302, 303, 307, 308]:
 			var to := str(answer.headers.get("location", ""))
@@ -58,6 +64,21 @@ func _follow(url: String, options: Dictionary) -> Dictionary:
 		answer.final = url
 		return answer
 	return _fail("http", 0)
+
+
+## Whether the client asks `url` at all: https of GitHub, or the address it was pointed at itself (github.json or
+## the command line: a mirror, a test). What a list or a manifest names never widens this.
+static func allowed(url: String) -> bool:
+	var parts := split(url)
+	if parts.is_empty():
+		return false
+	for own: String in [ClientConfig.web, ClientConfig.api, ClientConfig.mods_api]:
+		if own != "" and split(own).get("origin") == parts.origin:
+			return true
+	var host: String = parts.host.to_lower()
+	if not parts.tls or parts.port != 443 or RegEx.create_from_string("^[a-z0-9.-]+$").search(host) == null:
+		return false
+	return host in HOSTS or host.ends_with(HOSTS_UNDER)
 
 
 ## {"origin": "https://host:port", "tls", "host", "port", "path"}, {} for no web address.

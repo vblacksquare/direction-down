@@ -52,6 +52,22 @@ const DEFAULTS := {
 	"sky_cloud": Color(0.62, 0.67, 0.72),
 	"sky_sun": Color(0.85, 0.92, 1.0),
 	"cloud_cover": 0.55,
+	# Light low on the sky: a bright strip under the clouds, or fires beyond the horizon. Its alpha is its strength (0:
+	# none). sky_glow_height: how high it reaches (0 to 1 of the way up). sky_glow_toward 1 keeps it to the side of the
+	# sea (of the sun where there is none); sky_glow_broken 1 breaks it into separate fires with smoke above them.
+	"sky_glow": Color(0.9, 0.6, 0.3, 0.0),
+	"sky_glow_height": 0.06,
+	"sky_glow_toward": 0.0,
+	"sky_glow_broken": 0.0,
+	# A dark wall of cloud coming in from that same side, 0 none to 1.
+	"sky_front": 0.0,
+	# A thin ring round the world in the sky (an eclipse); alpha its strength, 0 none.
+	"planet_ring": Color(0.5, 0.1, 0.08, 0.0),
+	# Mist lying low (0 none to 1): it hides the far ground below low_mist_top metres and the feet of what stands in it,
+	# not what is near or walks on it.
+	"low_mist": 0.0,
+	"low_mist_top": 1.0,
+	"low_mist_color": Color(0.66, 0.71, 0.77),
 	"planet_radius": 0.34,
 	"planet_dark": Color(0.07, 0.1, 0.14),
 	"planet_light": Color(0.62, 0.7, 0.78),
@@ -83,6 +99,10 @@ const DEFAULTS := {
 	"paving_stone": Color(0.71, 0.77, 0.87),
 	"paving_dust": 0.0,
 	"paving_joints": 0.75,
+	# The stone pulled toward grey (0 to 1), and the metres from the eye by which the paving has sunk into the grass,
+	# keeping to flat ground (0: it shows everywhere).
+	"paving_grey": 0.8,
+	"paving_reach": 60.0,
 }
 
 ## Shader parameter of the sky -> its field above.
@@ -90,6 +110,8 @@ const SKY := {
 	"zenith_color": "sky_zenith", "horizon_color": "sky_horizon", "ground_color": "sky_ground", "cloud_color": "sky_cloud",
 	"sun_color": "sky_sun", "cloud_cover": "cloud_cover", "planet_dark": "planet_dark", "planet_light": "planet_light",
 	"planet_land": "planet_land", "atmosphere_color": "planet_air", "haze_color": "fog_color",
+	"glow_color": "sky_glow", "glow_height": "sky_glow_height", "glow_toward": "sky_glow_toward",
+	"glow_broken": "sky_glow_broken", "front": "sky_front", "ring_color": "planet_ring",
 }
 
 

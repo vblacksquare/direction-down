@@ -15,6 +15,8 @@ uniform vec3 char_color : source_color = vec3(0.05, 0.035, 0.04);
 uniform vec3 smoke_color : source_color = vec3(0.16, 0.105, 0.12);
 // How much of the planet burns or has burned, 0 to 1.
 uniform float burnt = 0.4;
+// On the way home: its fires go out and it is left a dark ball of ash, 0 to 1.
+uniform float dying = 0.0;
 // Seconds; its own clock, so that a pause holds it.
 uniform float clock = 0.0;
 // Another number, other continents.
@@ -88,13 +90,20 @@ void fragment() {
 	float along = dot(dir, way) * far;
 	float off = sqrt(max(far * far - along * along, 0.0));  // how near its middle the look passes
 	vec3 col = space(dir);
+	// What still burns, and how much of the day is left to see it by.
+	vec3 flame = flame_color * (1.0 - 0.93 * dying);
+	vec3 white_hot = flame_core * (1.0 - 0.97 * dying);
+	float daylight = 1.0 - 0.72 * dying;
 
 	// The air round it, alight where the fire has got to the rim.
 	vec3 beside = normalize(dir * along - way * far + vec3(0.0, 0.0001, 0.0));
 	float halo = exp(-max(off - 1.0, 0.0) * 13.0) * step(0.0, along);
 	float rim_fire = smoothstep(0.3, 0.75, burnt + 0.35 * (dot(beside, normalize(wound_dir)) - 0.1)
 			+ 0.25 * (noise3(beside * 3.0 + clock * 0.05) - 0.5));
-	vec3 rim = mix(air_color * (0.16 + 0.7 * smoothstep(-0.3, 0.7, dot(beside, sun))), flame_color * 0.9, rim_fire);
+	vec3 rim = mix(air_color * (0.16 + 0.7 * smoothstep(-0.3, 0.7, dot(beside, sun))), flame * 0.9, rim_fire);
+	// A dead planet has no air of its own left: only a thin cold edge where the far sun still finds it.
+	rim = mix(rim, vec3(0.07, 0.11, 0.2) * (0.08 + 0.9 * smoothstep(-0.2, 0.9, dot(beside, sun))), dying);
+	halo *= 1.0 - 0.45 * dying;
 
 	if (off < 1.0 && along > 0.0) {
 		vec3 n = normalize(dir * (along - sqrt(max(1.0 - off * off, 0.0))) - way * far);
@@ -107,6 +116,7 @@ void fragment() {
 		body = mix(body, cloud_color, cloud * 0.8);
 		float day = dot(n, sun);
 		float light = 0.05 + 0.4 * smoothstep(-0.12, -0.04, day) + 0.45 * smoothstep(0.16, 0.24, day);
+		light *= daylight;
 		body *= light;
 
 		// How long the fire has been here: below 0 not yet. It runs ahead over land and lags over the sea.
@@ -119,21 +129,22 @@ void fragment() {
 		float cracks = 1.0 - smoothstep(0.012, 0.034, abs(fbm3(ground * 8.0 + 3.0) - 0.5));
 		float beat = 0.8 + 0.2 * sin(clock * 0.8 + ragged * 30.0);
 		vec3 burned = char_color * (0.4 + light);
-		burned = mix(burned, flame_color * 1.5 * beat, cracks * (0.35 + 0.65 * exp(-max(fire, 0.0) * 4.0)));
+		burned = mix(burned, flame * 1.5 * beat, cracks * (0.35 + 0.65 * exp(-max(fire, 0.0) * 4.0)));
 		// Smoke drifts over what has burned.
 		float smoke = smoothstep(0.52, 0.57, fbm3(drift * 1.3 + vec3(clock * 0.012, 0.0, 0.0)));
 		burned = mix(burned, smoke_color * (0.35 + light), smoke * smoothstep(0.03, 0.12, fire) * 0.85);
+		burned = mix(burned, vec3(0.016, 0.019, 0.028) * (0.35 + 1.1 * light) + burned * 0.18, dying);
 		body = mix(body, burned, behind);
-		body = mix(body, flame_color * 1.8 * beat, ahead * (1.0 - behind));
+		body = mix(body, flame * 1.8 * beat, ahead * (1.0 - behind));
 		// The front itself: a white-hot line in a band of flame, and its light on the land before it.
 		float flicker = noise3(ground * 22.0 + vec3(0.0, clock * 0.5, 0.0));
 		float band = 1.0 - smoothstep(0.02, 0.05 + 0.03 * flicker, abs(fire - 0.012));
 		float core = 1.0 - smoothstep(0.004, 0.02, abs(fire - 0.008));
-		body += flame_color * 0.5 * exp(-abs(fire) * 11.0);
-		body = mix(body, flame_color * 2.4, band);
-		body = mix(body, flame_core * 3.4, core);
+		body += flame * 0.5 * exp(-abs(fire) * 11.0);
+		body = mix(body, flame * 2.4, band);
+		body = mix(body, white_hot * 3.4, core);
 		// The hole the shot has left glows on.
-		body = mix(body, mix(flame_color * 2.0, flame_core * 2.6, 1.0 - smoothstep(0.004, 0.016, from_wound + ragged * 0.05)),
+		body = mix(body, mix(flame * 2.0, white_hot * 2.6, 1.0 - smoothstep(0.004, 0.016, from_wound + ragged * 0.05)),
 				(1.0 - smoothstep(0.018, 0.026, from_wound + ragged * 0.05)) * beat);
 		// The air lies thicker towards the rim.
 		body = mix(body, rim, smoothstep(0.84, 1.0, off) * 0.6);

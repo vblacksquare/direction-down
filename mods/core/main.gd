@@ -78,6 +78,7 @@ const RunOptionsContent := preload("run_options.gd")
 const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
 const NativeCity := preload("planet_native_city.gd")
+const PlanetMoods := preload("planet_moods.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
 const GuardianContent := preload("guardian.gd")
@@ -85,6 +86,7 @@ const UnlockContent := preload("unlocks.gd")
 const JournalContent := preload("journal.gd")
 const PingKinds := preload("pings.gd")
 const Phrases := preload("phrases.gd")
+const Endings := preload("endings.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _keeper_content: KeeperContent
@@ -99,6 +101,7 @@ var _mage: Mage
 
 func _mod_init() -> void:
 	api.intro({"lines": [["INTRO_LINE_ALIVE", 4.0], ["INTRO_LINE_ORDERS", 4.5], ["INTRO_LINE_DOWN", 3.5]]})
+	Endings.register(api)
 	_register_sounds()
 	_register_music()
 	_register_stats()
@@ -136,6 +139,7 @@ func _mod_init() -> void:
 	Life.register(api)
 	AshenCoast.register(api)  # after them: it is made of their sounds
 	NativeCity.register(api)
+	PlanetMoods.register(api)
 	GroundMarkKinds.register(api)
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.

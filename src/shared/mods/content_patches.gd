@@ -18,7 +18,7 @@ const KINDS := {
 	"place": "places", "command": "commands", "hint": "hints", "action": "actions", "damage type": "damage_types",
 	"currency": "currencies", "threat stage": "threats", "ping kind": "ping_kinds", "phrase": "phrases",
 	"level piece": "level_pieces", "effect look": "vfx", "look": "looks", "animation": "animations", "map object": "map_objects",
-	"entity": "entities",
+	"entity": "entities", "ending": "endings",
 }
 ## Kinds that may be taken away: the game copes with their absence. Not: what the game's own code names (stats, ping
 ## kinds), what travels over the network by its place in the list (abilities, effects) and what definitions of other
@@ -26,11 +26,11 @@ const KINDS := {
 const REMOVABLE := ["pack", "item", "enemy", "elite", "map object", "planet", "camp", "alarm", "character", "kit",
 	"skin", "achievement", "record", "place", "mode", "difficulty", "modifier", "sound", "music", "ambience",
 	"ambient life", "weather", "ground mark", "effect look", "look", "animation", "hint", "phrase", "command", "threat stage",
-	"entity"]
+	"entity", "ending"]
 ## Of those, the ones that only change looks and sounds: a client mod may take them away too. The rest has to be the same
 ## for server and clients, so only a mod of both sides may.
 const PRESENTATION := ["sound", "music", "ambience", "ambient life", "ground mark", "effect look", "animation", "hint",
-	"threat stage"]
+	"threat stage", "ending"]
 ## Modes the game falls back on.
 const KEPT_MODES := [GameModeDef.STORY, GameModeDef.TRIAL]
 

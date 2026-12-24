@@ -74,6 +74,8 @@ var enabled := false
 var track := ""
 ## How much is going on, 0..1.
 var level := 0.0
+## The end of a run is being shown (RunEnding): only the quietest of the track is left.
+var thin := false
 var _boss := false
 ## The boss's own track; "boss" unless it names another (EnemyDef.boss "music").
 var _boss_track := BOSS
@@ -102,6 +104,7 @@ func _process(delta: float) -> void:
 ## The match to follow (World calls it on a client). Once it is freed, the menu's music comes back.
 func follow(world: Node) -> void:
 	_world = world
+	thin = false
 	_boss = false
 	_run_over = false
 	_think = 0.0
@@ -156,7 +159,7 @@ func step(delta: float) -> void:
 	var wanted := MENU
 	if in_run:
 		wanted = _boss_track if _boss else RUN
-	var heard := level
+	var heard := 0.0 if thin else level
 	if Hooks.has_handlers("music.update"):
 		var ctx := Hooks.emit("music.update", {"world": _world if in_run else null, "track": wanted, "intensity": level})
 		wanted = str(ctx.track)

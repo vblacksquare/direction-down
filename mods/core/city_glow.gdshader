@@ -12,7 +12,7 @@ varying float fall;
 varying float lit;
 
 void vertex() {
-	float left = (1.0 - gone) - turn_of(COLOR.r, MODEL_MATRIX[3].xyz);
+	float left = (1.0 - gone) - turn_of(COLOR.r, house_of(CUSTOM0, MODEL_MATRIX[3].xyz));
 	lit = smoothstep(-0.004, 0.004, left);
 	fall = COLOR.g;
 }

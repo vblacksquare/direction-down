@@ -170,8 +170,11 @@ def _solve(put, root, rest, target, turn, names):
     x = (a * a - b * b + length * length) / (2 * length)
     joint = root + along * x + pole * math.sqrt(max(a * a - x * x, 0.0))
     end = root + along * length
-    upper = _basis(joint - root, pole) @ _basis(r1 - r0, rest_pole).transposed()
-    lower = _basis(end - joint, pole) @ _basis(r2 - r1, rest_pole).transposed()
+    # Each part is turned by the plane the limb bends in, not by the pole itself: an elbow bent past a right angle
+    # takes the lower part's axis through the pole, and there the part would spin half a turn between two frames.
+    bend, rest_bend = along.cross(pole), (r2 - r0).normalized().cross(rest_pole)
+    upper = _basis(joint - root, bend.cross(joint - root)) @ _basis(r1 - r0, rest_bend.cross(r1 - r0)).transposed()
+    lower = _basis(end - joint, bend.cross(end - joint)) @ _basis(r2 - r1, rest_bend.cross(r2 - r1)).transposed()
     put(names[0], _place(root, upper, r0))
     put(names[1], _place(joint, lower, r1))
     return end, lower
@@ -338,7 +341,7 @@ def _idle(bearing):
         p["sway_y"] += 0.025 * math.sin(w - 1.8)
         p["ring"] = 0.12 * math.sin(2 * w - 1.0)
         p["tail"] = 0.2 * math.sin(w - 0.5)
-        p["gear"] = w * (2.0 if fury else 0.5)  # ten teeth: whole turns meet
+        p["gear"] = w * (2.0 if fury else 1.0)  # whole turns: a part of one would be blended back at the wrap
         for side, s in SIDES.items():
             p["hand_" + side] = p["hand_" + side] + Vector((0.0, 0.0, 0.0))
         if fury:  # it cannot hold still
@@ -758,7 +761,7 @@ def animate(obj, out_dir):
         clips.append(vat.Clip(name, seconds, clip(pose), loop=loop, speed=speed, fps=fps))
         if strike is not None:
             sockets.append(vat.Socket(name, name, strike, lambda: Vector((0.0, 3.5, 3.0))))
-    vat.bake_vat(obj, clips, out_dir, sockets=sockets, drop_bits=(3, 6))
+    vat.bake_bones(obj, armature, clips, out_dir, sockets=sockets)
     _alias(os.path.join(out_dir, obj.name + ".anim.json"), "attack", "lash")
 
 
