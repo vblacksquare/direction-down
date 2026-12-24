@@ -91,3 +91,14 @@ vec3 clump_color(vec3 c, vec3 k) {
 	c = mix(c, dry_color * 1.3, k.x * 0.75);
 	return mix(c, moss_color * 0.6, k.y * 0.75);
 }
+
+// Mist lying low (LevelAtmosphere low_mist*): its colour and, in alpha, how thick it is; and the height it reaches.
+global uniform vec4 low_mist : source_color;
+global uniform float low_mist_top;
+
+// How much of a spot is lost in it, 0 to 1. Near by there is none, so that a fight is never hidden.
+float low_mist_at(vec3 at, vec3 eye) {
+	if (low_mist.a <= 0.0) { return 0.0; }
+	float over = at.y - low_mist_top + (vnoise(at.xz * 0.045) - 0.5) * 3.5;
+	return low_mist.a * (1.0 - smoothstep(-1.6, 2.6, over)) * smoothstep(9.0, 60.0, distance(at.xz, eye.xz));
+}

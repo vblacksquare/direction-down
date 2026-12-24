@@ -196,9 +196,11 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	if _visuals:
 		await _begin_step(0.9)
 		_run_seed = run_seed
-		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
+		var mood := str(info.get("mood", ""))
+		air = LevelAtmosphere.complete(PlanetMoodDef.air_of(planet, mood))
 		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
-			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
+			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "mood": mood,
+			"data": info.get("data", {})}).air)
 		Perf.step("level: air and ground colours")
 		LevelTextures.follow_planet()
 		GroundColors.use(air)
@@ -483,7 +485,8 @@ func apply_graphics() -> void:
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	if _sky_mat:  # null: a mod's sky is not a shader
-		_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
+		_sky_mat.set_shader_parameter("planet_radius",
+			air.planet_radius if _far_scenery() or air.planet_ring.a > 0.0 else 0.0)
 	if _far_scenery() and _vista == null:
 		Perf.step("level: vista")
 		_vista = LevelVista.new()
@@ -990,6 +993,9 @@ func _environment() -> void:
 	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
 	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
 	_sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
+	# Where a storm comes from and a strip of light lies: the side of the sea, else the sun's.
+	var side := Vector3(layout.sea.x, 0.0, layout.sea.y) if layout.sea != Vector2.ZERO else Vector3(to_sun.x, 0.0, to_sun.z)
+	_sky_mat.set_shader_parameter("side", side.normalized())
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -1076,6 +1082,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	if with_sky and _sky_mat:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
+	GroundColors.mist(air)
 	_turn_air()
 
 

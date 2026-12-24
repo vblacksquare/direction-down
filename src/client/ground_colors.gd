@@ -40,6 +40,14 @@ static func shade() -> void:
 	RenderingServer.global_shader_parameter_set("ground_clumps", clumps())
 
 
+## The mist lying low, as the air of the moment has it (the weather darkens it with the rest).
+static func mist(air: Dictionary) -> void:
+	var color: Color = air.low_mist_color
+	color.a = air.low_mist
+	RenderingServer.global_shader_parameter_set("low_mist", color)
+	RenderingServer.global_shader_parameter_set("low_mist_top", float(air.low_mist_top))
+
+
 static func rain(amount: float) -> void:
 	if amount != _rain:
 		_rain = amount

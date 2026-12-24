@@ -114,7 +114,7 @@ func gather() -> Dictionary:
 	return {"format": RunSave.FORMAT, "version": RunSave.VERSION, "run_id": world.stats.run_id,
 		"saved_at": int(Time.get_unix_time_from_system()), "mods": RunSave.mods_here(), "seed": world.run_seed,
 		"level": {"seed": int(info.seed), "stage": int(info.stage), "cleared": world.journey.cleared,
-			"planet": str(info.planet), "data": data.value if data.ok else {}, "mode": str(info.mode),
+			"planet": str(info.planet), "mood": str(info.get("mood", "")), "data": data.value if data.ok else {}, "mode": str(info.mode),
 			"options": RunOptions.state()},
 		"objects_rng": str(world.objects_rng), "time": world.run_time, "difficulty": world.difficulty,
 		"floor": world.difficulty_floor, "growth": world.growth_ahead,
@@ -214,7 +214,11 @@ func _migrate(save: Dictionary) -> void:
 ## The level of a save, as Stages.info.
 static func level_info(save: Dictionary) -> Dictionary:
 	var level: Dictionary = save.level
-	return {"n": 1, "seed": level.seed, "stage": level.stage, "cleared": level.cleared, "planet": level.planet,
+	# A save that names none, or one no mod has now, takes the seed's own.
+	var mood := str(level.get("mood", ""))
+	if PlanetMoodDef.named(level.planet, mood) == null:
+		mood = PlanetMoodDef.pick(level.planet, level.seed)
+	return {"n": 1, "seed": level.seed, "stage": level.stage, "cleared": level.cleared, "planet": level.planet, "mood": mood,
 		"data": level.data.duplicate(true), "mode": level.mode, "time": save.time,
 		"options": RunOptions.clean(level.options)}
 

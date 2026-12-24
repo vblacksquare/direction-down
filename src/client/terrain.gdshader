@@ -48,12 +48,14 @@ uniform float normal_fade_end = 120.0;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying vec3 cloud_tint;
+varying float mist;
 varying vec3 clump;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	cloud_tint = cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME);
+	mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD);
 	clump = meadow_clumps(world_pos.xz, CAMERA_POSITION_WORLD);
 }
 
@@ -255,4 +257,8 @@ void fragment() {
 	SPECULAR = mix(0.25 * damp * (1.0 - ash), 0.7, puddle);
 	AO = mix(1.0, clamp(occl, 0.0, 1.0), 0.5);
 	AO_LIGHT_AFFECT = 0.3;
+	// The mist lying low takes the ground, and the light with it.
+	ALBEDO *= 1.0 - mist;
+	EMISSION = low_mist.rgb * mist;
+	SPECULAR *= 1.0 - mist;
 }

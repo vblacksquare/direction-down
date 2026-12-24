@@ -29,6 +29,7 @@ var fauna: Dictionary = {}     # planet id ("" the first) -> {enemy id: weight} 
 var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
+var planet_moods: Dictionary = {}  # id -> PlanetMoodDef
 var weathers: Dictionary = {}  # id -> WeatherDef
 var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
@@ -239,6 +240,11 @@ func register_ambient_life(def: LifeDef) -> void:
 func register_planet(def: PlanetDef) -> void:
 	_note_replaced("planet", planets.get(def.id), def)
 	planets[def.id] = def
+
+
+func register_planet_mood(def: PlanetMoodDef) -> void:
+	_note_replaced("planet mood", planet_moods.get(def.id), def)
+	planet_moods[def.id] = def
 
 
 func register_damage_type(def: DamageTypeDef) -> void:
@@ -508,6 +514,7 @@ func clear() -> void:
 	vfx.clear()
 	animations.clear()
 	planet_dress.clear()
+	planet_moods.clear()
 	shared_actions.clear()
 	movement.clear()
 	dials.clear()

@@ -32,6 +32,7 @@ uniform float indoors = 0.0;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying vec3 cloud_tint;
+varying float mist;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -40,6 +41,8 @@ void vertex() {
 	// read as a black cut-out. None of this indoors.
 	vec3 sky = mix(vec3(1.0), cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME), 0.5) * mix(1.0, 1.3, cloud_shade);
 	cloud_tint = mix(sky, vec3(1.0), indoors);
+	// The foot of what stands in the mist is lost in it, its top stands out.
+	mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD) * (1.0 - indoors);
 }
 
 float hash13(vec3 p) {
@@ -110,4 +113,6 @@ void fragment() {
 		float breath = 0.7 + 0.3 * sin(TIME * 0.6 + dot(world_pos, vec3(0.21, 0.13, 0.17)));
 		EMISSION = glow_color * glow_energy * smoothstep(0.1, 0.7, alb.a) * alive * breath * (1.0 - lie);
 	}
+	ALBEDO *= 1.0 - mist;
+	EMISSION += low_mist.rgb * mist;
 }

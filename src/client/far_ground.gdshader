@@ -9,10 +9,12 @@ uniform vec3 soil_color : source_color = vec3(0.2, 0.19, 0.175);
 
 varying vec3 world_pos;
 varying vec3 cloud_tint;
+varying float mist;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	cloud_tint = cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME);
+	mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
@@ -23,4 +25,6 @@ void fragment() {
 	ALBEDO = weathered(mix(c, soil_color, bare * 0.7) * 0.97, world_pos, 1.0) * cloud_tint;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	ALBEDO *= 1.0 - mist;
+	EMISSION = low_mist.rgb * mist;
 }

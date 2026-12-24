@@ -5,7 +5,7 @@ extends RefCounted
 ## its own build: the ground is made on a thread (LevelPrep) and the level is put together over many frames.
 ##
 ## `info` is all a client needs to build the same level: {"n": counts the levels of this match, "seed", "stage": 0 for the
-## first of a run, "cleared": planets cleared before it, "planet": PlanetDef id, "data": a mod's own, "mode": GameModeDef id,
+## first of a run, "cleared": planets cleared before it, "planet": PlanetDef id, "mood": PlanetMoodDef id or "", "data": a mod's own, "mode": GameModeDef id,
 ## "time": seconds of the run at which it begins, "options": the difficulty and modifiers (RunOptions.state())}.
 
 var world: World
@@ -28,7 +28,7 @@ func _init(p_world: World) -> void:
 ## What to play next. `reason`: "run" (a run begins) or "next" (World.change_level). Mods decide in "level.choose".
 func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	var ctx := {"world": world, "reason": reason, "stage": 0, "seed": world.run_seed, "planet": GameModeDef.now().planet, "data": {},
-		"mode": GameModeDef.now().id}
+		"mood": "", "mode": GameModeDef.now().id}
 	if reason == "run" and Journey.on():
 		ctx.planet = Journey.planet_at(0)
 	if reason == "next":
@@ -42,10 +42,15 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	if Net.has_arg(test):
 		ctx.planet = Net.arg(test)
 	Hooks.emit("level.choose", ctx)
+	# Test switch (--mood=ID): every level of its planet takes that mood.
+	if Net.has_arg("mood"):
+		ctx.mood = Net.arg("mood")
+	if PlanetMoodDef.named(str(ctx.planet), str(ctx.mood)) == null:
+		ctx.mood = PlanetMoodDef.pick(str(ctx.planet), int(ctx.seed))
 	# Test switch (--relief=flat|raised|SHAPE): every level takes that kind of relief (LevelRelief).
 	if Net.has_arg("relief"):
 		ctx.data = ctx.data.merged({"relief": Net.arg("relief")}, true)
-	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "data": ctx.data,
+	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "mood": str(ctx.mood), "data": ctx.data,
 		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
 		"options": RunOptions.state()}
 
@@ -58,7 +63,7 @@ static func after(p_info: Dictionary) -> Dictionary:
 
 
 func is_current(other: Dictionary) -> bool:
-	return ["seed", "stage", "planet", "data", "mode", "options"].all(func(k: String) -> bool: return other[k] == info.get(k))
+	return ["seed", "stage", "planet", "mood", "data", "mode", "options"].all(func(k: String) -> bool: return other[k] == info.get(k))
 
 
 func request(wanted: Dictionary) -> void:
