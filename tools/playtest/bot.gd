@@ -668,8 +668,11 @@ func _steer() -> void:
 			var rise := world.level.height_at(step.x, step.z) - here.y
 			if rise > nav.climb and not (walking and way.dot(want) > 0.9):
 				score -= 8.0
-			if world.level.distance_outside(at) > 0.0:
-				score -= 20.0
+		# Not past the border; once there, the further back the better.
+		var outside := world.level.distance_outside(at)
+		if outside > 0.0:
+			var now := world.level.distance_outside(here)
+			score -= (outside - now) * 4.0 + (20.0 if now <= 0.0 else 0.0)
 		if score > best_score:
 			best_score = score
 			best = way

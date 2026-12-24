@@ -161,7 +161,8 @@ func _places_check(delta: float) -> void:
 			continue
 		var fallen := _fallen_through(at)
 		var out := world.level.distance_outside(at)
-		if fallen or out > 60.0 or at.y > 300.0:
+		# The fog lets a hero go on this far past the border and no further.
+		if fallen or out > world.level.fog_depth() + 2.0 or at.y > 300.0:
 			why = "%s %s at (%.0f, %.0f, %.0f) on level %d (%s)" % [bot.p.character,
 				"fell through the ground" if fallen else "off the map", at.x, at.y, at.z, _level_n,
 				str(world.stages.info.get("planet", ""))]

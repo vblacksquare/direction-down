@@ -4,7 +4,7 @@ extends RefCounted
 
 var world: World
 var data: Dictionary = {"stages": [], "minutes": [], "deaths": [], "objects": {}, "camps": {}, "revives": 0,
-	"dealt": {}, "taken": {}, "ttk": {}, "odd": []}
+	"dealt": {}, "taken": {}, "ttk": {}, "odd": [], "from": {}}
 var _odd_seen: Dictionary = {}
 ## Peer id -> source -> damage that hero has dealt, and the damage it has taken.
 var _dealt_by: Dictionary = {}
@@ -86,9 +86,19 @@ func _damage(ctx: Dictionary) -> void:
 		key = "%s:%s" % [who if who != "" else "-", how]
 	_add(_minute.taken, key, amount)
 	_add(data.taken, key, amount)
+	if tags.has("effect"):
+		_add(data.from, "%s from %s" % [tags.effect, _setter(attacker)], amount)
 	_add(_taken_by, str(ctx.target.id), amount)
 	_stage().taken += amount
 	_last_hurt[ctx.target.id] = key
+
+
+## Who set an effect on a hero: a kind of enemy and whether it carries the ember heart of a fiery elite.
+func _setter(attacker: Dictionary) -> String:
+	if attacker.kind != "enemy" or world.enemies.alive[attacker.id] == 0:
+		return str(attacker.kind)
+	var elite := " (fiery elite)" if world.ref_stacks(attacker, "ember_heart") > 0 else ""
+	return (world.enemies.defs[world.enemies.etype[attacker.id]] as EnemyDef).id + elite
 
 
 func _killed(ctx: Dictionary) -> void:
