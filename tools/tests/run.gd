@@ -27,7 +27,12 @@ func _initialize() -> void:
 		printerr("usage: --script res://tools/tests/run.gd -- res://tools/tests/<test>.gd")
 		quit(2)
 		return
-	create_timer(TIMEOUT).timeout.connect(func() -> void:
+	# A long profile asks for more (--timeout=SECONDS).
+	var timeout := TIMEOUT
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--timeout="):
+			timeout = float(a.get_slice("=", 1))
+	create_timer(timeout).timeout.connect(func() -> void:
 		printerr("[test] %s: timed out" % path.get_file().get_basename())
 		quit(3))
 	root.add_child.call_deferred(script.new())
