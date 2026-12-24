@@ -16,6 +16,8 @@ var _failed := 0
 
 
 func _ready() -> void:
+	# A tip about an ability would save its key.
+	Settings.read_only = true
 	TranslationServer.set_locale("ru")
 	UiTheme.install()
 	Mods.load_all("client")
