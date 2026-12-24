@@ -73,6 +73,7 @@ func _physics_process(_delta: float) -> void:
 	_check_letting_go()
 	_check_leap()
 	_check_leaning()
+	_check_set_down()
 	_check_replay()
 	print("[test] surface_walk: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -301,6 +302,21 @@ func _check_leaning() -> void:
 			lowest = minf(lowest, _body.position.y)
 		_check("in a wedge under a leaning slab it stays over the ground (run %d, lowest %.2f)" % [trial, lowest],
 			lowest > -0.7, true)
+
+
+## A blow that takes it off its legs while its feet ride a little in the ground: it starts again from on top of it.
+func _check_set_down() -> void:
+	_reset(LEAN + Vector3(-10.0, 0.0, 10.0))
+	_steps(10, FORWARD)
+	_body.position.y = -0.3
+	var grip: Array = (_state.grip as Array).duplicate()
+	grip[SurfaceWalk.CARRIED] = true
+	_state.grip = grip
+	_state.grounded = false
+	var took := SurfaceWalk.step(_body, [0, Vector2.ZERO, 0, 0.0, 0.0], Vector3.ZERO, 6.0, 0, {"surface_walk": 1.0},
+		_state, 1.0 / 60.0, false)
+	_check("a blow hands it to the ordinary step", took, false)
+	_check("... with its feet on the ground (%.2f)" % _body.position.y, _body.position.y > -0.001, true)
 
 
 func _ground(parent: Node, center: Vector3, half: float) -> void:

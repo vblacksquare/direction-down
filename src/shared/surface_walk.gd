@@ -209,6 +209,8 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 				and _glide(body, space, c, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked, backs):
 			_stay_this_side(body, space, was, ride, state, g)
 			return true
+		if g[CARRIED]:
+			_set_down(body, space, c)
 		g[CARRIED] = false
 		return false
 	state["on_back"] = false
@@ -229,6 +231,15 @@ static func _stay_this_side(body: CharacterBody3D, space: PhysicsDirectSpaceStat
 	g[LEAP_TIME] = 0.0
 	g[CARRIED] = false
 	_leave(state, g)
+
+
+## The legs may carry it with its feet a little in the ground, beside a thing that presses it down. Before the ordinary
+## step takes over (a blow, a jump, a dash) the feet are put on the ground again: from below it, nothing stops a fall
+## through the whole world. c: the middle of the body.
+static func _set_down(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Vector3) -> void:
+	var hit := _ray(space, c, body.position)
+	if not hit.is_empty() and (hit.normal as Vector3).y > 0.05:
+		body.position.y = (hit.position as Vector3).y
 
 
 ## One step over the ground on its legs. False: it is in the air, or jumps, and the ordinary step is to be made.
