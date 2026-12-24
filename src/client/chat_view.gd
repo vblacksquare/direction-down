@@ -13,6 +13,13 @@ const FADES := 2.0
 ## Lines on screen while the window is closed.
 const SHOWN := 7
 const WIDTH := 430.0
+## In a match the window stands over the health, where the lines lie while it is closed: this far from the foot of the
+## screen. On a canvas lower than LOW it has the foot of the screen itself.
+const FOOT := 190.0
+const LOW := 560.0
+## Height of the lines in the window, and the least of it.
+const LINES := 176.0
+const LEAST_LINES := 56.0
 ## An answer to a command typed here is shown here too for this long.
 const ANSWERS_FOR := 3000
 
@@ -23,6 +30,7 @@ var wheel: PhraseWheel
 var in_lobby := false
 var _feed: VBoxContainer
 var _page: Page
+var _slab: InkPanel
 var _log: RichTextLabel
 var _line: LineEdit
 ## Whom a line goes to: everybody, or the team alone. Shown while this player is in a team.
@@ -98,6 +106,7 @@ func set_lobby(on: bool) -> void:
 	if in_lobby != on:
 		in_lobby = on
 		_place_feed()
+		_place_page()
 
 
 static func enabled() -> bool:
@@ -119,6 +128,7 @@ func open() -> void:
 	_channel.visible = _team() != ""
 	_fill_phrases()
 	_fill_people()
+	_place_page()
 	_line.grab_focus()
 	_log.scroll_to_line(maxi(_log.get_line_count() - 1, 0))
 
@@ -301,8 +311,8 @@ func _place_feed() -> void:
 		_feed.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_feed.offset_left = 24.0
 		_feed.offset_right = 24.0 + WIDTH
-		_feed.offset_top = -190.0
-		_feed.offset_bottom = -190.0
+		_feed.offset_top = -FOOT
+		_feed.offset_bottom = -FOOT
 		_feed.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
@@ -314,24 +324,22 @@ func _build_page() -> void:
 	_page.mouse_filter = Control.MOUSE_FILTER_STOP  # a click must not reach the game, which would take the mouse
 	add_child(_page)
 	_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var slab := InkPanel.make(Vector4(18, 14, 18, 14), Vector2(0, 12), 37, Vector4(14, 14, 14, 14))
-	slab.color = Color(UiStyle.ink, 0.94)
-	_page.add_child(slab)
-	slab.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	slab.offset_left = 20.0
-	slab.offset_right = 20.0 + WIDTH + 90.0
-	slab.offset_top = 60.0
-	slab.offset_bottom = -24.0
+	_slab = InkPanel.make(Vector4(18, 12, 18, 14), Vector2(0, 12), 37, Vector4(14, 8, 14, 6))
+	_slab.color = Color(UiStyle.ink, 0.94)
+	_page.add_child(_slab)
+	_slab.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_slab.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_page.resized.connect(_place_page)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	slab.add_child(box)
+	_slab.add_child(box)
 	_log = RichTextLabel.new()
 	_log.name = "Log"
 	_log.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_log.scroll_following = true
 	_log.selection_enabled = true
 	_log.focus_mode = Control.FOCUS_CLICK
-	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_log.add_theme_font_size_override("normal_font_size", 15)
 	box.add_child(_log)
 	var row := HBoxContainer.new()
@@ -353,24 +361,40 @@ func _build_page() -> void:
 	var send := _button("CHAT_SEND", func() -> void: submit(_line.text))
 	send.name = "Send"
 	row.add_child(send)
+	var close_button := _button("CHAT_CLOSE", close)
+	close_button.name = "Close"
+	close_button.set_meta(Sfx.CLICK_META, "ui_back")
+	row.add_child(close_button)
 	_phrases = HFlowContainer.new()
 	_phrases.name = "Phrases"
 	box.add_child(_phrases)
 	_people = HFlowContainer.new()
 	_people.name = "People"
 	box.add_child(_people)
-	var close_button := _button("CHAT_CLOSE", close)
-	close_button.name = "Close"
-	close_button.set_meta(Sfx.CLICK_META, "ui_back")
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	box.add_child(close_button)
 	_page.visible = false
+
+
+## The window is only as high as what is in it, so the fight, the health and the lobby's party stay in sight.
+func _place_page() -> void:
+	if _slab == null or _page.size.y <= 0.0:
+		return
+	var foot := 24.0 if in_lobby or _page.size.y < LOW else FOOT
+	# Beside the hero in a match, beside the buttons under the stage in the lobby.
+	var wide := minf(WIDTH if in_lobby else clampf(_page.size.x * 0.42, WIDTH, WIDTH + 90.0), _page.size.x - 40.0)
+	_slab.offset_left = 20.0
+	_slab.offset_right = 20.0 + wide
+	_slab.offset_top = -foot
+	_slab.offset_bottom = -foot
+	_slab.custom_minimum_size.x = wide
+	_log.custom_minimum_size.y = 0.0
+	var rest := _slab.get_combined_minimum_size().y
+	_log.custom_minimum_size.y = clampf(_page.size.y - foot - rest - 24.0, LEAST_LINES, LINES)
 
 
 static func _button(key: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = key
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	return b
 
