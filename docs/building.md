@@ -42,7 +42,10 @@ Once, in this order. No token is needed anywhere: the workflows use their own.
 2. On GitHub, create an empty **public** repository, say `you/direction-down`: no README, licence or
    `.gitignore`. It has to be public, because the client downloads without signing in. Everything committed
    becomes public with it: the sources, `docs/`, `CLAUDE.md`, and the name and email address of the author of
-   every commit.
+   every commit. So are the sound files: those made from the Sonniss recordings may be used in a game but not
+   passed on as sounds ([LICENSES.md](../mods/core/sounds/LICENSES.md)), and a public repository does pass them on.
+   Settle that before making it public. The other way, releases in a second repository that holds no sources,
+   needs a token and a change of `release.yml`, neither of which exists.
 3. Put its name into `client/github.json` (`"repo": "you/direction-down"`) and commit. A client built by the
    release gets the name by itself; this is for running the client from the sources.
 4. Add it and push `main` only (every pushed branch runs the checks):
@@ -51,6 +54,8 @@ Once, in this order. No token is needed anywhere: the workflows use their own.
    git remote add origin git@github.com:you/direction-down.git
    git push -u origin main
    ```
+
+   The first push is about 600 MB of history.
 
 5. On the repository's **Actions** tab, wait for the `CI` run to turn green. It runs every test, so it is long. A
    check that measures time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks
