@@ -162,6 +162,13 @@ func _check_panel() -> void:
 	var told := func(c: Node) -> bool:
 		return c.find_child("Name", true, false) != null and c.find_child("Price", true, false) != null
 	_check("... and each says its name and price", cards.all(told), true)
+	var lacking := func(c: Node) -> bool:
+		var price: int = panel.rows[c.get_index()].cost
+		var says := c.find_child("Lacking", true, false) as Label
+		return (says != null) == (price > 45) and (says == null or str(price - 45) in says.text)
+	_check("... and how much gold is missing, if any", cards.all(lacking), true)
+	_check("the panel is no higher than its cards need", panel._scroll.custom_minimum_size.y,
+		panel.cards.get_combined_minimum_size().y)
 	object.state.offers[1][2] = "Кто-то"
 	(cards[1] as Control).grab_focus()
 	panel.refresh()

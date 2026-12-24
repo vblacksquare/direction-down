@@ -2901,7 +2901,7 @@ cards, all of them buttons for mouse, keyboard or pad. Two fields make it:
 
 | Field | Meaning |
 | --- | --- |
-| `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String}` |
+| `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String, "gives": bool}` (`gives`, since API 1.22: the player gives this item away, so its numbers are those of now) |
 | `choose` | `func(world, player, object, key) -> Dictionary`, server: the player picked a row. `{"error": text key}` refuses; else it counts against `uses`, and `item` and `cost` in the result reach `report` and `object.used`. It takes the price itself. `key` comes from the client: check it |
 
 ```gdscript
