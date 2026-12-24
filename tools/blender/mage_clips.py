@@ -455,18 +455,19 @@ def fly_clip(period, back, flutter):
     def trail(wrist, curl, tips):
         return aloft(".L", wrist, (-0.9, -0.2, 0.3), (-0.1, -0.55, -0.82), (0.4, -0.3, 0.87), curl, tips)
 
-    # One leg straightens while the other folds, far enough to be seen from behind; both stay under her hips.
+    # One leg straightens while the other folds, far enough to be seen from behind; both stay under her hips. The left
+    # folds less: the camera looks over her right shoulder, and a shin that points back at it is seen going out sideways.
     def kick(right, left):
         return legs(right, left, (-3, -3))
 
-    return going(p, [(0.24, {**kick((-30, 6, 46), (4, 76, 40)), **reach((0.58, 0.40, 1.50), (0.4, 0.9, -0.16), -18, 0),
-                             **trail((-0.36, -0.40, 1.04), 2, 40), "chest": (31, -2, 15), "head": (-11, 4, -16),
+    return going(p, [(0.24, {**kick((-34, 8, 46), (2, 24, 46)), **reach((0.47, 0.42, 1.48), (0.4, 0.9, -0.16), -18, 0),
+                             **trail((-0.29, -0.43, 0.98), 2, 40), "chest": (31, -2, 15), "head": (-11, 4, -16),
                              "root": (0.0, 0.0, 0.06)}),
-                     (0.50, {**kick((6, 78, 40), (-30, 8, 46)), **reach((0.40, 0.40, 1.82), (0.15, 0.93, 0.33), -4, 34),
+                     (0.50, {**kick((-2, 44, 46), (-34, 8, 46)), **reach((0.40, 0.40, 1.82), (0.15, 0.93, 0.33), -4, 34),
                              **trail((-0.23, -0.44, 0.88), 8, 54), "chest": (25, -13, 11), "head": (-19, 8, -8),
                              "root": (0.0, 0.0, 0.015)}),
-                     (0.74, {**kick((-28, 10, 46), (0, 66, 42)), **reach((0.56, 0.32, 1.72), (0.5, 0.85, 0.12), 8, 20),
-                             **trail((-0.38, -0.36, 0.94), -14, 28), "chest": (29, -4, 12), "head": (-16, 7, -4),
+                     (0.74, {**kick((-32, 12, 46), (-4, 26, 46)), **reach((0.46, 0.38, 1.74), (0.5, 0.85, 0.12), 8, 20),
+                             **trail((-0.29, -0.42, 0.91), -14, 28), "chest": (29, -4, 12), "head": (-16, 7, -4),
                              "root": (0.0, 0.0, 0.045)})],
                  period, 0.8, back=back, flutter=flutter, beats=3)
 
