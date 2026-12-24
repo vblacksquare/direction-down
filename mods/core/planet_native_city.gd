@@ -79,7 +79,7 @@ const LIFE := ["duskmoth", "farwing", "city_motes", "ash"]
 static func register(api: ModApi) -> void:
 	_sounds(api)
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
-		"scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": CityPlan.generate, "generator_threaded": true,
+		"scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": CityPlan.generate, "generator_threaded": true, "merge_pieces": true,
 		"journey_order": 200, "picture": "pictures/last_city.webp",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "boss": BOSS,
 		"weather": {"clear": 3.0, "rain": 2.0}})

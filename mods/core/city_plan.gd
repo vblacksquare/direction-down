@@ -2,13 +2,19 @@ extends RefCounted
 ## The plan of the last city of the natives (PlanetDef.generator of planet_native_city.gd): streets on every fourth
 ## block, the 3x3 blocks between them filled with houses round their yards, some of those blocks raised on terraces
 ## with retaining walls and stairs, two dry canals with bridges, a great square for the boss, and watchtowers at
-## street corners.
+## street corners. Over the roofs, one in each quarter round the landing, stand the landmarks (a bell tower, a stepped
+## temple, a granary, a long stair up to a gate) and an aqueduct that crosses a part of the city. Over the streets lie
+## the pieces without collision: the worn stones, what people left, the washing, and the carved lines that lead from
+## the landing to the great square.
 ##
 ## Pieces are chosen by tag (never by id), so a piece of a mod with one of these tags and this planet in its
 ## `planets` takes its turn: city_house (1x1, 1x2, 2x2), city_hall (3x3), city_yard, city_watch (the tower in the
 ## -x,-z corner of its block), city_pylon, city_lamp, city_wall_1 / _2 and city_stair_1 / _2 (on the -z edge of
 ## their block, 2 and 4 m high), city_canal, city_canal_stair, city_bridge, city_crossing (the canal along z),
-## city_far (3x3, beyond the border).
+## city_far (3x3, beyond the border); the landmarks city_belfry, city_temple, city_granary, city_gate (3x3),
+## city_aqueduct and city_aqueduct_end (a span along x); and without collision city_paving (a street along x),
+## city_paving_cross, city_court, city_landing (3x3, where the ship comes down), city_line (washing across a street along z), city_kerb (against the houses at its
+## -z edge), city_way (carved lines that point to +x) and city_way_turn (from -x round to +z).
 ##
 ## Pure: the server and every client run it with the same result (one seeded RandomNumberGenerator, fixed order).
 
@@ -32,6 +38,16 @@ const TOWER_FROM_SPAWN := 48.0
 const TOWER_FROM_SQUARE := 46.0
 ## The seed of the plan, mixed with the run's.
 const SALT := 0x43495459
+## The landmarks, one to each quarter round the landing, how far from it they stand and from each other, metres.
+const LANDMARKS: Array[String] = ["city_belfry", "city_temple", "city_granary", "city_gate"]
+const LANDMARK_NEAR := 60.0
+const LANDMARK_FAR := 175.0
+const LANDMARK_BEST := 105.0
+const LANDMARK_APART := 100.0
+## Cells the aqueduct runs along.
+const AQUEDUCT := 18
+## How high each quarter round the landing mostly stands, in terraces: the upper town, the middle, two low.
+const QUARTERS: Array[int] = [2, 1, 0, 0]
 
 
 class _Plan:
@@ -56,6 +72,10 @@ class _Plan:
 	var square := Vector2i.ZERO
 	var square_mid := Vector2i.ZERO
 	var halls := 0
+	## Insula -> the tag of the landmark that fills it.
+	var marks: Dictionary = {}
+	## Cells a house, a hall or a yard stands on.
+	var lived: Dictionary = {}
 
 	func half() -> int:
 		return layout.total / 2
@@ -87,9 +107,12 @@ class _Plan:
 			return false
 		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
 		var mid := layout.total * 0.5
-		layout.placements.append({"id": piece.id, "cell": cell, "rot": rot, "size": size,
+		var pl := {"id": piece.id, "cell": cell, "rot": rot, "size": size,
 			"center": Vector3((cell.x + size.x * 0.5 - mid) * BLOCK, 0.0, (cell.y + size.y * 0.5 - mid) * BLOCK),
-			"kind": "piece", "lift": lift, "props": true})
+			"kind": "piece", "lift": lift, "props": true}
+		if piece.boxes.is_empty():  # lies on the ground: the loading screen's plan does not show it
+			pl["overlay"] = true
+		layout.placements.append(pl)
 		return true
 
 	func reserve(piece: LevelPieceDef, cell: Vector2i, rot: int, lift: float = 0.0) -> bool:
@@ -100,9 +123,12 @@ class _Plan:
 			for x in range(cell.x, cell.x + size.x):
 				if taken.has(Vector2i(x, z)):
 					return false
+		var home := piece.has_tag("city_house") or piece.has_tag("city_hall") or piece.has_tag("city_yard")
 		for z in range(cell.y, cell.y + size.y):
 			for x in range(cell.x, cell.x + size.x):
 				taken[Vector2i(x, z)] = true
+				if home:
+					lived[Vector2i(x, z)] = true
 		return put(piece, cell, rot, lift)
 
 	func is_open(cell: Vector2i) -> bool:
@@ -114,13 +140,16 @@ class _Plan:
 		_choose_square()
 		_choose_canals()
 		_spawn_and_target()
+		_choose_landmarks()
 		_choose_towers()
 		for j in range(0, layout.total / STREET):
 			for i in range(0, layout.total / STREET):
 				_insula(Vector2i(i, j))
 		_square_pieces()
+		_aqueduct()
 		_canals()
 		_street_lamps()
+		_street_life()
 		_ground()
 
 	func _choose_square() -> void:
@@ -169,6 +198,12 @@ class _Plan:
 		var home := Vector2i((mid - 1) / STREET, (mid - 1) / STREET)
 		var from := (RING_BLOCKS - 2) / STREET
 		var to := (RING_BLOCKS + MAP_BLOCKS) / STREET
+		var quarters := QUARTERS.duplicate()
+		for k in range(quarters.size() - 1, 0, -1):
+			var o := rng.randi() % (k + 1)
+			var held: int = quarters[k]
+			quarters[k] = quarters[o]
+			quarters[o] = held
 		for j in range(0, layout.total / STREET):
 			for i in range(0, layout.total / STREET):
 				var key := Vector2i(i, j)
@@ -182,8 +217,13 @@ class _Plan:
 				elif i == from or j == from or i == to or j == to:
 					kind = "far"
 				kinds[key] = kind
+				# A quarter stands mostly at one height, so that the city has its upper town.
 				var roll := rng.randf()
-				var tier := 2 if roll > 0.86 else (1 if roll > 0.52 else 0)
+				var tier: int = quarters[_quarter(key)]
+				if roll > 0.82:
+					tier = mini(tier + 1, 2)
+				elif roll < 0.18:
+					tier = maxi(tier - 1, 0)
 				if kind != "" or _by_canal(key):
 					tier = 0
 				elif (key - home).length_squared() <= 2:
@@ -198,6 +238,70 @@ class _Plan:
 			if c == canal_z:
 				return true
 		return false
+
+	## The quarter round the landing an insula is in, 0 to 3.
+	func _quarter(key: Vector2i) -> int:
+		var x := at(first(key.x) + 1)
+		var z := at(first(key.y) + 1)
+		return (1 if x > 0.0 else 0) + (2 if z > 0.0 else 0)
+
+	# --- Landmarks ------------------------------------------------------------------------------------------------
+
+	func _choose_landmarks() -> void:
+		var left := LANDMARKS.duplicate()
+		for k in range(left.size() - 1, 0, -1):
+			var o := rng.randi() % (k + 1)
+			var held: String = left[k]
+			left[k] = left[o]
+			left[o] = held
+		var square_at := Vector2(at(square_mid.x), at(square_mid.y))
+		var stood: Array[Vector2] = []
+		for quarter in LANDMARKS.size():
+			var best := Vector2i(-1, -1)
+			var score := INF
+			for key: Vector2i in kinds:
+				if kinds[key] != "" or _quarter(key) != quarter:
+					continue
+				var spot := Vector2(at(first(key.x) + 1), at(first(key.y) + 1))
+				var away := spot.length()
+				if away < LANDMARK_NEAR or away > LANDMARK_FAR or spot.distance_to(square_at) < 55.0:
+					continue
+				# Far from the others, or they would be one heap on the horizon.
+				var mine := absf(away - LANDMARK_BEST) + rng.randf() * 60.0
+				for other: Vector2 in stood:
+					mine += maxf(LANDMARK_APART - spot.distance_to(other), 0.0) * 4.0
+				if mine < score:
+					score = mine
+					best = key
+			if best.x >= 0:
+				marks[best] = left[quarter]
+				kinds[best] = "mark"
+				tiers[best] = 0
+				stood.append(Vector2(at(first(best.x) + 1), at(first(best.y) + 1)))
+
+	## A line of arches along one street, past the landing, broken at its far end.
+	func _aqueduct() -> void:
+		var along := rng.randi() % 2
+		var streets: Array[int] = []
+		for c in range(RING_BLOCKS, RING_BLOCKS + MAP_BLOCKS):
+			var off := absi(c - half())
+			if c % STREET == 0 and off >= 4 and off <= 11 and c != (canal_z if along == 0 else canal_x):
+				streets.append(c)
+		if streets.is_empty():
+			return
+		var street := streets[rng.randi() % streets.size()]
+		var from := half() - AQUEDUCT / 2 + rng.randi_range(-6, 6)
+		for k in AQUEDUCT:
+			var cell := Vector2i(from + k, street) if along == 0 else Vector2i(street, from + k)
+			if absi(cell.x - square_mid.x) <= 4 and absi(cell.y - square_mid.y) <= 4:
+				continue
+			var piece := pick("city_aqueduct_end" if k == AQUEDUCT - 1 else "city_aqueduct")
+			# A span runs along x; three quarter turns lay it along z, its +x (the broken side) towards +z.
+			var rot := 0 if along == 0 else 3
+			if (cell.x == canal_x or cell.y == canal_z):
+				put(piece, cell, rot)  # over a bridge or a canal: they are laid after
+			else:
+				reserve(piece, cell, rot)
 
 	# --- Watchtowers ----------------------------------------------------------------------------------------------
 
@@ -250,6 +354,12 @@ class _Plan:
 		if kind == "far":
 			reserve(pick("city_far", Vector2i(3, 3)), Vector2i(x0, z0), rng.randi() % 4)
 			return
+		if kind == "mark":
+			# Its face (the -z of the piece) towards the landing.
+			var spot := Vector2(at(x0 + 1), at(z0 + 1))
+			var rot := (0 if spot.y > 0.0 else 2) if absf(spot.y) >= absf(spot.x) else (1 if spot.x > 0.0 else 3)
+			reserve(pick(marks[key], Vector2i(3, 3)), Vector2i(x0, z0), rot)
+			return
 		if kind == "spawn":
 			# An empty court where the ship's people come down: a lamp in each corner.
 			for rot in 4:
@@ -267,7 +377,7 @@ class _Plan:
 		elif tier == 0:
 			var roll := rng.randf()
 			var away := Vector2(at(x0 + 1), at(z0 + 1)).length() > 60.0
-			if roll < 0.09 and away and halls < 4:
+			if roll < 0.09 and away and halls < 2:
 				if reserve(pick("city_hall", Vector2i(3, 3)), Vector2i(x0, z0), rng.randi() % 4):
 					halls += 1
 					return
@@ -356,6 +466,72 @@ class _Plan:
 				var on_square := absi(cell.x - square_mid.x) <= 3 and absi(cell.y - square_mid.y) <= 3
 				if rng.randf() < 0.5 and not on_square:
 					reserve(pick("city_lamp"), cell, rng.randi() % 4)
+
+	# --- What lies over the streets --------------------------------------------------------------------------------
+
+	func _street_life() -> void:
+		var way := _way()
+		put(pick("city_landing", Vector2i(3, 3)), Vector2i(half() - 1, half() - 1), rng.randi() % 4)
+		for z in range(RING_BLOCKS, RING_BLOCKS + MAP_BLOCKS):
+			for x in range(RING_BLOCKS, RING_BLOCKS + MAP_BLOCKS):
+				var cell := Vector2i(x, z)
+				var on_row := z % STREET == 0
+				var on_column := x % STREET == 0
+				# The canals keep their own stones, and the great square is its keeper's.
+				if x == canal_x or z == canal_z or (absi(x - square_mid.x) <= 3 and absi(z - square_mid.y) <= 3):
+					continue
+				if absi(x - half()) <= 1 and absi(z - half()) <= 1:  # the landing has its own stones
+					continue
+				if on_row and on_column:
+					put(pick("city_paving_cross"), cell, rng.randi() % 4)
+				elif on_row or on_column:
+					_street_cell(cell, 0 if on_row else 1)
+				else:
+					var tier: int = tiers.get(Vector2i((x - 1) / STREET, (z - 1) / STREET), 0)
+					if rng.randf() < 0.55:
+						put(pick("city_court"), cell, rng.randi() % 4, tier * TIER)
+					continue
+				if way.has(cell):
+					put(pick(way[cell][0]), cell, way[cell][1])
+
+	## A block of a street that runs along x (`along` 0) or along z (1).
+	func _street_cell(cell: Vector2i, along: int) -> void:
+		put(pick("city_paving"), cell, along + 2 * (rng.randi() % 2))
+		if not is_open(cell):
+			return
+		var side := Vector2i(0, 1) if along == 0 else Vector2i(1, 0)
+		var before := lived.has(cell - side)
+		var after := lived.has(cell + side)
+		if before and after and rng.randf() < 0.3:
+			put(pick("city_line"), cell, 1 - along + 2 * (rng.randi() % 2))
+		if (before or after) and rng.randf() < 0.45:
+			# A kerb's houses are at its -z edge; a quarter turn brings it to -x.
+			var near := before if not (before and after) else rng.randf() < 0.5
+			reserve(pick("city_kerb"), cell, along if near else along + 2)
+
+	## The carved lines from the landing to the great square: cell -> [tag, rot], along one row and one column.
+	func _way() -> Dictionary:
+		var out: Dictionary = {}
+		var mid := half()
+		var row := mid + (2 if square_mid.y > mid else -2)
+		var beside := absi(square_mid.y - row) <= 3
+		var column := square_mid.x
+		var dx := 1 if column > mid else -1
+		var dz := 1 if square_mid.y > row else -1
+		# +x, -z, -x, +z in quarter turns.
+		var east := 0 if dx > 0 else 2
+		var last := column - dx * 4 if beside else column
+		for x in range(mid, last + dx, dx):
+			out[Vector2i(x, row)] = ["city_way", east]
+		if beside:
+			return out
+		# The corner: in from -dx, out towards dz. A turn joins {-x,+z}, and turned: {+z,+x}, {+x,-z}, {-z,-x}.
+		var corners: Dictionary = {Vector2i(1, 1): 0, Vector2i(-1, 1): 1, Vector2i(-1, -1): 2, Vector2i(1, -1): 3}
+		out[Vector2i(column, row)] = ["city_way_turn", corners[Vector2i(dx, dz)]]
+		var south := 3 if dz > 0 else 1
+		for z in range(row + dz, square_mid.y - dz * 3, dz):
+			out[Vector2i(column, z)] = ["city_way", south]
+		return out
 
 	# --- The ground -----------------------------------------------------------------------------------------------
 

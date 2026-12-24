@@ -17,6 +17,10 @@ edge of their block (retaining walls, stairs, the walls of a canal).
 The stone is the stone of the ancients' towers: a pale plinth, a dark battered wall, a heavy pale cornice. Warm
 light is only in windows and lamps: they are the material `nc_window`, which the game puts out one by one (the
 vertex colour of a window is its place in that queue).
+
+What people left (city_life.py) is in the pieces' `_decor` mesh, without collision: by every door, in the yards, on
+pieces of their own that the plan lays over the streets (washing across a lane, a cart at a kerb, the worn stones).
+The landmarks that are seen over the roofs are in city_marks.py.
 """
 
 import math
@@ -27,6 +31,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
+import city_life as life  # noqa: E402
+import city_marks as marks  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/native_city"
 WINDOW = "nc_window"
@@ -46,7 +52,8 @@ lb.MATERIALS[WINDOW] = ((0.95, 0.6, 0.24), 1.1, False)
 lb.MATERIALS[GLOW] = ((0.95, 0.6, 0.24), 0.2, True)
 
 # Pieces that stand on an edge of their block: the check that their border can be walked does not hold for them.
-EDGE = {"nc_wall_t1_a", "nc_wall_t1_b", "nc_wall_t2_a", "nc_stair_t1_a", "nc_stair_t2_a"}
+EDGE = {"nc_wall_t1_a", "nc_wall_t1_b", "nc_wall_t2_a", "nc_stair_t1_a", "nc_stair_t2_a", "nc_aqueduct_1x1",
+        "nc_aqueduct_end_1x1"}
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -54,11 +61,11 @@ EDGE = {"nc_wall_t1_a", "nc_wall_t1_b", "nc_wall_t2_a", "nc_stair_t1_a", "nc_sta
 # ---------------------------------------------------------------------------------------------------------
 
 def city_weather(m, ground, seed, moss=0.5):
-    if m.empty() or "reed" in m.mat or GLOW in m.mat:
+    if m.empty() or "reed" in m.mat:
         return
-    keep = set()
+    keep = set()  # their vertex colour is not a shade but a number the game reads
     for face, mat in zip(m.f, m.mat):
-        if mat == WINDOW:
+        if mat in (WINDOW, GLOW) + life.OWN:
             keep.update(face)
     xs = np.array([v[0] for v in m.v])
     ys = np.array([v[1] for v in m.v])
@@ -173,6 +180,12 @@ def window(p, cx, cz, hx, hz, side, u, y, inset, w=0.46, h=0.82, late=None, fram
 
 
 def door(p, cx, cz, hx, hz, side, u, inset, lit=True, base=0.0, part=None):
+    if lit:  # what stands by it is put there when the piece is done (built)
+        dx, dz = SIDES[side]
+        reach = (hz if dz else hx) - inset
+        if not hasattr(p, "doors"):
+            p.doors = []
+        p.doors.append((cx + dx * reach - dz * u, base, cz + dz * reach + dx * u, dx, dz))
     quad_on(p.solid, cx, cz, hx, hz, side, u, base, base + 2.05, 1.15, inset - 0.03, "native_metal", tint=0.45)
     quad_on(p.solid, cx, cz, hx, hz, side, u, base + 2.05, base + 2.35, 1.55, inset - 0.12, "native_stone",
             tint=lb.TONE_EDGE, thick=0.14)
@@ -321,6 +334,12 @@ def built(fn):
     """A piece builder of this planet: the ground stays flat, the generator of the planet shapes it."""
     def build(f, p):
         fn(p)
+        for x, y, z, dx, dz in getattr(p, "doors", []):
+            rng = lb.look_rng(x, y, z, dx, dz)
+            life.by_a_door(p.decor, x, z, y, dx, dz, rng)
+            if rng.uniform() < 0.3 and y == 0.0:  # water by the door, with its lamp in it
+                life.puddle(p.decor, x + dx * 1.9 - dz * 0.6, z + dz * 1.9 + dx * 0.6, float(rng.uniform(0.5, 0.85)), 0.04,
+                            rng)
         return flat(f, p)
     return build
 
@@ -340,6 +359,9 @@ def house_low(seed):
         for k, (x, z) in enumerate(((0.9, 2.9), (1.3, 2.3))):
             pot(p, x, z, 3.5, 0.26 + 0.05 * k, 0.55)
         pot(p, 2.9, -3.4, 0.0, 0.42, 0.85)
+        life.smoke(p.decor, -2.6, 4.2, -2.4, 0.55)
+        life.firewood(p.decor, -1.6, -4.15, 0.0, 0.0, 2.6, 5)
+        life.rug(p.decor, 0.9, -3.68, 2.35, 0, -1, np.random.RandomState(seed))
         p.lookouts.append((-0.9, 0.0, 3.5))
     return built(make)
 
@@ -353,6 +375,10 @@ def house_tall(seed):
         for x, z in ((-3.4, -3.6), (3.4, -3.6)):
             p.solid_box(x, z, 0.7, 0.7, -0.05, 2.6, "native_stone", bevel=0.08)
             lantern_glass(p, x, z, 2.75, 0.2, 0.36, 0.3, floor=0.0, pool=2.2)
+        rng = np.random.RandomState(seed)
+        life.washing_line(p.decor, (-3.4, 2.75, -3.6), (-3.4, 3.3, 3.4), rng, low=1.95)
+        life.post(p.decor, -3.75, 3.4, 3.35)
+        life.handcart(p.decor, 4.1, 1.6, 0.0, math.pi / 2, "jars", rng)
     return built(make)
 
 
@@ -369,6 +395,14 @@ def house_split(seed):
             window(p, -2.2, 0.0, 1.8, 3.9, 1, u, 4.2, inset_at(back, 5.0), part=back)
         roof_block(p, 0.4, -3.0, 3.0, 0.8, 0.8, 0.55)
         horn_spire(p, -2.2, 1.8, 6.2, 2.6, 0.7, seed + 5)
+        life.smoke(p.decor, 0.4, 3.55, -3.0, 0.7)
+        rng = np.random.RandomState(seed)
+        life.awning(p.decor, 2.3, -2.4, 0.0, 1, 0, rng, 2.4, 1.3, 2.6)
+        life.basket(p.decor, 3.0, -3.0, 0.0, 0.32, life.YELLOW, rng)
+        life.basket(p.decor, 3.1, -2.2, 0.0, 0.28, life.LEAF, rng)
+        life.stool(p.decor, 3.1, -1.5, 0.0)
+        for x in (-0.9, 0.1, 1.1):
+            life.jug(p.decor, x, 2.5, 3.0, 0.75, rng=rng)
         p.lookouts.append((1.0, -0.9, 3.0))
     return built(make)
 
@@ -388,6 +422,12 @@ def house_arcade(seed):
         lantern_glass(p, -0.2, -1.8, 2.28, 0.2, 0.36, 0.1, floor=0.0, pool=3.0)
         pot(p, -3.1, -0.6, 0.0, 0.34, 0.7)
         pot(p, -2.55, -0.55, 0.0, 0.25, 0.5)
+        rng = np.random.RandomState(seed)
+        life.bench(p.decor, 2.2, -0.75, 0.0, 0.0, rng)
+        for k in range(3):
+            life.cloth(p.decor, (-3.5 + 2.4 * k, 2.86, -3.0), (-2.6 + 2.4 * k, 2.86, -3.0), 0.42, (life.MADDER, life.LINEN,
+                                                                                                  life.BLUE)[k], 0.45, 0.35, rng)
+        life.toys(p.decor, 0.9, -2.3, 0.0, 0, 0.7)
     return built(make)
 
 
@@ -404,6 +444,12 @@ def house_row(seed):
         fenestrate(p, room, seed + 9, sides=(1, 2, 3), density=0.8, spacing=1.6)
         p.solid_box(1.75, -4.9, 0.8, 0.9, 3.45, 4.25, "native_stone", bevel=0.05)
         pot(p, 1.6, 7.6, 3.5)
+        rng = np.random.RandomState(seed)
+        life.smoke(p.decor, -2.6, 4.15, -1.8, 0.82)
+        life.firewood(p.decor, 2.45, 7.2, 0.0, math.pi / 2, 2.4, 5, rng)
+        life.washing_line(p.decor, (2.3, 3.1, -7.8), (4.7, 3.1, -3.4), rng, low=1.95)
+        life.post(p.decor, 4.7, -3.4, 3.15)
+        life.handcart(p.decor, 3.7, 6.0, 0.0, math.pi / 2 + 0.2, "wood", rng)
         p.lookouts.append((-0.9, 2.0, 3.5))
     return built(make)
 
@@ -417,6 +463,11 @@ def house_row_b(seed):
         flight_up(p, 2.3, 3.9, 8.6, -1, 3.0)
         horn_spire(p, -0.3, -5.8, 5.0, 3.0, 0.8, seed + 7)
         pot(p, -2.8, 7.4, 3.0, 0.32, 0.62)
+        rng = np.random.RandomState(seed)
+        life.smoke(p.decor, 1.2, 3.0, 6.6, 0.47)
+        life.rug(p.decor, 2.12, 0.0, 2.6, 1, 0, rng)
+        for k, x in enumerate((-2.4, -1.7, -1.0)):
+            life.jug(p.decor, x, 6.6 - 0.3 * k, 3.0, 0.9 - 0.15 * k, rng=rng)
         p.lookouts.append((-0.8, 5.8, 3.0))
     return built(make)
 
@@ -440,6 +491,14 @@ def house_court(seed):
         flight_up(p, -4.4, -2.8, 2.4, -1, top)
         flight_up(p, 2.8, 4.4, -2.0, 1, top)
         dead_tree(p, 1.0, -0.6, seed)
+        rng = np.random.RandomState(seed)
+        life.washing_line(p.decor, (-4.3, 3.05, 2.9), (4.3, 3.15, 1.2), rng)
+        life.washing_line(p.decor, (-4.3, 3.0, -1.6), (-1.0, 3.2, -4.3), rng)
+        life.bench(p.decor, -2.6, -3.4, 0.0, 0.0, rng)
+        life.toys(p.decor, -1.9, -2.4, 0.0, 1)
+        life.toys(p.decor, 2.6, 3.3, 0.0, 2, 1.1)
+        life.basket(p.decor, -3.6, 1.0, 0.0, 0.34, life.LINEN, rng)
+        life.smoke(p.decor, 6.6, 3.5, 1.5, 0.63)
         p.solid_box(-1.2, 0.6, 1.7, 1.7, -0.05, 0.7, "native_stone", bevel=0.12)
         horn_spire(p, -6.6, -6.6, top, 3.6, 1.0, seed + 11)
         for x, z in ((6.4, -5.6), (-7.2, 3.0), (5.0, 7.4)):
@@ -467,8 +526,8 @@ def hall(seed):
         upper = mass(p, 0.0, 0.0, 13.0, 13.0, 12.0, y0=8.4, collide=False, batter=0.5, cornice=0.7)
         fenestrate(p, upper, seed + 2, density=0.55, spacing=2.4, storey=2.4)
         p.solid = ground_mesh
-        lb.shards(p.aerial, 0.0, 0.0, 11.9, 25.0, 4.6, 2.2, seed + 4, count=4, glow=False, rot=math.pi / 4)
-        lantern_glass(p, 0.0, 0.0, 15.0, 1.0, 1.7, 0.0)
+        lb.shards(p.aerial, 0.0, 0.0, 11.9, 17.5, 4.6, 2.6, seed + 4, count=4, glow=False, rot=math.pi / 4)
+        lantern_glass(p, 0.0, 0.0, 12.6, 1.0, 1.7, 0.0)
         for x in (-6.4, 6.4):
             for z in (-6.4, 6.4):
                 lantern_glass(p, x, z, 6.0, 0.34, 0.6, 0.12, floor=1.5, pool=3.6)
@@ -500,6 +559,18 @@ def yard_well(seed):
         lamp_post(p, 3.4, -3.3, at=0.2)
         pot(p, -2.7, 2.8, 0.0, 0.45, 0.9)
         pot(p, -2.0, 3.3, 0.0, 0.3, 0.6)
+        rng = np.random.RandomState(seed)
+        for x, z, k in ((1.65, 0.4, 1.0), (1.55, -0.3, 0.8), (-1.75, -0.45, 0.95), (0.5, 1.75, 0.75)):
+            life.jug(p.decor, x, z, 0.0, k, rng=rng)
+        life.bowl(p.decor, -0.5, -1.0, rim, 0.24)
+        life.handcart(p.decor, 2.6, 1.9, 0.0, 2.5, "jars", rng)
+        life.washing_line(p.decor, (-4.4, 3.2, -4.0), (-4.4, 3.0, 3.8), rng)
+        life.post(p.decor, -4.4, -4.0, 3.25)
+        life.post(p.decor, -4.4, 3.8, 3.05)
+        life.basket(p.decor, -3.7, 1.0, 0.0, 0.36, life.LINEN, rng)
+        life.stool(p.decor, -3.2, 0.1, 0.0, 0.4)
+        for x, z, r, at in ((0.4, -2.2, 1.0, 0.2), (-2.0, 1.4, 0.6, 0.7)):
+            life.puddle(p.decor, x, z, r, at, rng)
     return built(make)
 
 
@@ -517,6 +588,28 @@ def yard_market(seed):
             lantern_glass(p, x, z - 0.4, 2.05, 0.15, 0.28, 0.45 + 0.3 * k, floor=0.0, pool=2.4)
         for x, z, s in ((2.6, -2.9, 1.0), (3.3, -2.1, 0.7), (-3.0, 2.6, 1.1), (-2.0, 3.2, 0.7)):
             p.solid_box(x, z, s, s, -0.05, s * 0.8, "native_stone", bevel=0.08)
+        rng = np.random.RandomState(seed)
+        for k, (x, z, w) in enumerate(((-2.1, -2.3, 3.4), (2.3, 1.9, 3.0))):
+            for i, fill in enumerate((life.RED, life.YELLOW, life.LEAF)):
+                life.basket(p.decor, x - w / 2 + 0.55 + i * (w - 1.1) / 2, z + 0.98, 0.0, 0.3, fill, rng)
+            for i in range(5):
+                u = x - w / 2 + 0.4 + i * (w - 0.8) / 4
+                life.cloth(p.decor, (u - 0.24, 2.56, z + 1.22), (u + 0.24, 2.56, z + 1.22), 0.34,
+                           (life.MADDER, life.LINEN, life.BLUE, life.OCHRE, life.GREEN)[(i + k) % 5], 0.45, 0.35, rng)
+            for i in range(3):  # bolts of cloth and hanging bunches
+                life.block(p.decor, x - 0.8 + i * 0.8, 0.9, z + 0.28, 0.5, 0.16, 0.34,
+                           (life.BLUE, life.OCHRE, life.MADDER)[i], 0.55, 0.15 * (i - 1))
+                lb.cable(p.decor, (x - 0.9 + i * 0.9, 2.56, z - 0.8), (x - 0.9 + i * 0.9, 2.1, z - 0.8), 0.0, 0.015, 2)
+                life.turn_shape(p.decor, x - 0.9 + i * 0.9, z - 0.8, [(1.86, 0.03), (1.98, 0.13), (2.1, 0.04)],
+                                (life.YELLOW, life.STRAW, life.RED)[i], 6)
+            life.stool(p.decor, x, z - 0.35, 0.0, 0.3 * k)
+        life.handcart(p.decor, 2.4, -1.5, 0.0, 0.5, "sacks", rng)
+        life.sack(p.decor, -3.7, -0.4, 0.0, 1.1)
+        life.sack(p.decor, -3.2, 0.3, 0.0, 0.9)
+        life.basket(p.decor, -0.4, 0.3, 0.0, 0.34, None, rng)  # dropped
+        for k in range(6):
+            life.turn_shape(p.decor, -0.1 + 0.34 * math.cos(k * 2.1), 0.2 + 0.4 * math.sin(k * 1.7),
+                            [(0.02, 0.05), (0.09, 0.09), (0.16, 0.05)], life.RED, 6)
     return built(make)
 
 
@@ -531,6 +624,16 @@ def yard_shrine(seed):
             lantern_glass(p, x, z, 0.6, 0.13, 0.24, 0.02 + 0.05 * k, floor=0.0, pool=1.6)
         low_wall(p, -3.6, 0.0, 0.6, 4.0, 0.9)
         low_wall(p, 3.6, 0.0, 0.6, 4.0, 0.9)
+        rng = np.random.RandomState(seed)
+        for k in range(10):  # what was brought to it today
+            x, z = -1.7 + 0.38 * k, 1.9 + float(rng.uniform(-0.1, 0.1))
+            if k % 3 == 0:
+                life.jug(p.decor, x, z, 0.5, 0.6, life.PALE, rng)
+            else:
+                life.bowl(p.decor, x, z, 0.5, 0.14, (life.PALE, life.CLAY)[k % 2])
+        for k, x in enumerate((-0.6, 0.0, 0.6)):
+            life.cloth(p.decor, (x - 0.22, 2.4, 0.78), (x + 0.22, 2.4, 0.78), 0.9,
+                       (life.MADDER, life.LINEN, life.OCHRE)[k], 0.5, 0.25, rng)
     return built(make)
 
 
@@ -543,9 +646,15 @@ def yard_tree(seed):
         low_wall(p, 3.2, -3.3, 1.6, 0.7, 0.6)
         lamp_post(p, -3.5, -3.5, at=0.55)
         # washing left on a line
-        m = p.aerial
-        lb.cable(m, (-3.5, 3.1, -3.5), (3.5, 3.0, -0.5), 0.35, 0.025, 8)
-        p.solid_box(3.5, -0.5, 0.22, 0.22, -0.05, 3.05, "native_metal")
+        rng = np.random.RandomState(seed)
+        life.washing_line(p.decor, (-3.5, 3.25, -3.5), (3.5, 3.15, -0.5), rng)
+        p.solid_box(3.5, -0.5, 0.22, 0.22, -0.05, 3.15, "native_metal")
+        life.bench(p.decor, -3.2, 3.3, 0.2, 0.0, rng)
+        life.toys(p.decor, -2.2, 2.3, 0.0, 0, 0.4)
+        life.toys(p.decor, 2.4, 2.6, 0.0, 1)
+        life.basket(p.decor, -1.5, -3.2, 0.0, 0.36, life.LINEN, rng)
+        life.jug(p.decor, 2.1, 0.6, 0.0, 1.0, rng=rng)
+        life.puddle(p.decor, 2.6, -2.6, 0.8, 0.55, rng)
     return built(make)
 
 
@@ -713,6 +822,157 @@ def far_block(seed):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# The streets: things the plan lays over them (no collision: nothing here stops anybody or anything)
+# ---------------------------------------------------------------------------------------------------------
+
+def line_across(seed):
+    """Washing across a street: the piece spans it along x."""
+    def make(p):
+        rng = np.random.RandomState(seed)
+        z = float(rng.uniform(-2.5, 0.0))
+        # over the heads of a fight: the camera looks under it
+        high = 4.3 if seed % 2 else 4.8
+        life.washing_line(p.decor, (-4.9, high, z), (4.9, high - 0.2, z + float(rng.uniform(-1.0, 1.0))), rng, 0.4, 3.1)
+        for x in (-4.9, 4.9):
+            life.post(p.decor, x, z, high + (0.05 if x < 0 else -0.15))
+    return built(make)
+
+
+def kerb(seed, kind):
+    """What stands at the side of a street, against the houses at its -z edge."""
+    def make(p):
+        m, rng = p.decor, np.random.RandomState(seed)
+        if kind == 0:
+            life.handcart(m, -1.2, -3.9, 0.0, 0.15, "sacks", rng)
+            life.sack(m, 0.6, -4.3, 0.0, 1.0)
+            life.basket(m, 1.4, -4.2, 0.0, 0.34, life.YELLOW, rng)
+        elif kind == 1:
+            life.firewood(m, 0.4, -4.45, 0.0, 0.0, 2.8, 5, rng)
+            life.stool(m, -1.9, -3.9, 0.0, 0.3)
+            for k in range(3):  # split logs not stacked yet
+                life.log(m, -2.6 + 0.3 * k, 0.11, -3.4 - 0.2 * k, 0.55, 0.11, 0.7 * k, rng)
+        elif kind == 2:
+            life.bench(m, 0.0, -4.2, 0.0, 0.0, rng)
+            life.jug(m, 1.3, -4.3, 0.0, 1.15, rng=rng)
+            life.jug(m, 1.75, -4.15, 0.0, 0.75, life.PALE, rng)
+            life.toys(m, -1.6, -3.7, 0.0, seed)
+            life.puddle(m, 0.9, -2.6, 0.9, 0.3, rng)
+        else:
+            for k, (x, s) in enumerate(((-1.6, 1.1), (-0.9, 0.85), (-0.35, 1.0))):
+                life.jug(m, x, -4.3 + 0.12 * (k % 2), 0.0, s, (life.CLAY, life.CLAY, life.PALE)[k], rng)
+            life.basket(m, 0.6, -4.1, 0.0, 0.36, life.LEAF, rng)
+            life.awning(m, 0.0, -4.9, 0.0, 0, 1, rng, 3.6, 1.4, 2.8)
+            life.rug(m, 2.6, -4.85, 1.9, 0, 1, rng)
+            life.post(m, 2.0, -4.8, 1.95)
+            life.post(m, 3.2, -4.8, 1.95)
+    return built(make)
+
+
+def paving(seed, kind):
+    """The worn stones of a street that runs along x, its gutter, the water that stands in it."""
+    def make(p):
+        m, rng = p.decor, np.random.RandomState(seed)
+        life.worn_path(m, rng)
+        for _ in range(3):
+            life.flag(m, float(rng.uniform(-4.3, 4.3)), float(rng.uniform(1.9, 3.6)) * (1 if rng.uniform() < 0.5 else -1),
+                      float(rng.uniform(0.8, 1.6)), float(rng.uniform(0.7, 1.2)), rng)
+        if kind in (1, 3):
+            life.drain(m, 3.9 if kind == 1 else -3.9, rng)
+        if kind in (2, 3):
+            for _ in range(2):
+                life.puddle(m, float(rng.uniform(-3.5, 3.5)), float(rng.uniform(-2.4, 2.4)), float(rng.uniform(0.6, 1.1)),
+                            float(rng.uniform(0.02, 1.0)), rng, y=0.036)
+    return built(make)
+
+
+def crossing_stones(seed):
+    """Where two streets meet: the ways cross round a drain's grate."""
+    def make(p):
+        m, rng = p.decor, np.random.RandomState(seed)
+        life.worn_path(m, rng, x1=-1.45)
+        life.worn_path(m, rng, x0=1.45)
+        for k in range(4):
+            for z in (-4.3, -2.6):
+                x = float(rng.uniform(-0.25, 0.25))
+                z2 = z if k < 2 else -z
+                life.flag(m, x, z2, 2.4, 1.6, rng)
+        for k in range(12):
+            a, b = k * math.pi / 6, (k + 1) * math.pi / 6
+            life.inlay(m, (1.3 * math.cos(a), 1.3 * math.sin(a)), (1.3 * math.cos(b), 1.3 * math.sin(b)), 0.14)
+        life.drain(m, 0.0, rng, -1.0, 1.0)
+        life.puddle(m, 2.6, 2.4, 0.8, float(rng.uniform(0.1, 0.8)), rng)
+    return built(make)
+
+
+def way(turn):
+    """The carved lines that lead to the great square: two, and heads that point the way (+x). `turn`: a corner
+    from -x round to +z."""
+    def make(p):
+        m = p.decor
+        # two grooves, and every so often a small pale stone set between them
+        if not turn:
+            for z in (-0.3, 0.3):
+                life.inlay(m, (-5.0, z), (5.0, z))
+            for x in (-2.5, 2.5):
+                pts = ((x - 0.34, 0.0), (x, 0.2), (x + 0.34, 0.0), (x, -0.2))
+                for a, b in zip(pts, pts[1:] + pts[:1]):
+                    life.inlay(m, a, b, 0.09, 0.0, life.PALE)
+        else:
+            for r in (4.7, 5.3):
+                pts = [(-5.0 + r * math.sin(t), 5.0 - r * math.cos(t)) for t in np.linspace(0, math.pi / 2, 11)]
+                for a, b in zip(pts, pts[1:]):
+                    life.inlay(m, a, b)
+    return built(make)
+
+
+def landing(seed):
+    """The square before the houses where the ship's people come down: carved rings round its middle, ways to the
+    four gates of it, gutters to the corners and what was left in a hurry."""
+    def make(p):
+        m, rng = p.decor, np.random.RandomState(seed)
+        for r, n, width in ((3.2, 20, 0.14), (6.8, 40, 0.2), (7.5, 40, 0.1)):
+            for k in range(n):
+                a, b = k * 2 * math.pi / n, (k + 0.82) * 2 * math.pi / n
+                life.inlay(m, (r * math.cos(a), r * math.sin(a)), (r * math.cos(b), r * math.sin(b)), width)
+        for k in range(8):
+            a = k * math.pi / 4
+            c, s_ = math.cos(a), math.sin(a)
+            life.inlay(m, (3.5 * c, 3.5 * s_), (6.5 * c, 6.5 * s_))
+        for k in range(46):  # flags in two rings about the middle
+            r = (5.0 if k < 18 else 10.2) + float(rng.uniform(-0.5, 0.5))
+            a = (k / 18.0 if k < 18 else (k - 18) / 28.0) * 2 * math.pi + float(rng.uniform(-0.05, 0.05))
+            if rng.uniform() < 0.82:
+                life.flag(m, r * math.cos(a), r * math.sin(a), 1.5, 1.5, rng)
+        for x, z in ((-12.0, -12.0), (12.0, -12.0), (-12.0, 12.0), (12.0, 12.0)):
+            life.inlay(m, (x * 0.62, z * 0.62), (x, z), 0.34)
+        for x, z, r, at in ((5.2, -8.6, 1.3, 0.2), (-9.0, 4.0, 0.9, 0.6), (2.4, 9.6, 1.1, 0.04), (-4.6, -5.4, 0.7, 0.45)):
+            life.puddle(m, x, z, r, at, rng)
+        life.handcart(m, -11.6, -6.4, 0.0, 0.9, "jars", rng)
+        life.jug(m, -10.0, -7.2, 0.0, 1.0, rng=rng)
+        life.basket(m, 10.8, 7.0, 0.0, 0.36, life.YELLOW, rng)
+        life.basket(m, 11.6, 6.3, 0.0, 0.3, None, rng)
+        life.bench(m, 11.4, -5.0, 0.0, math.pi / 2, rng)
+        life.toys(m, -7.4, 10.4, 0.0, 1)
+        life.toys(m, -6.2, 10.9, 0.0, 2, 0.5)
+        for k in range(7):  # a jar broken as somebody ran
+            turn_x, turn_z = float(rng.uniform(-0.7, 0.7)), float(rng.uniform(-0.7, 0.7))
+            life.block(m, 7.8 + turn_x, 0.02, 3.0 + turn_z, 0.22, 0.05, 0.14, life.CLAY, 0.5, k * 1.1)
+    return built(make)
+
+
+def court_stones(seed):
+    """The paving of a court behind the houses."""
+    def make(p):
+        m, rng = p.decor, np.random.RandomState(seed)
+        for gx in range(-2, 3):
+            for gz in range(-2, 3):
+                if rng.uniform() < 0.8:
+                    life.flag(m, gx * 1.95 + float(rng.uniform(-0.2, 0.2)), gz * 1.95 + float(rng.uniform(-0.2, 0.2)), 1.75,
+                              1.75, rng)
+    return built(make)
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Catalogue
 # ---------------------------------------------------------------------------------------------------------
 
@@ -750,6 +1010,24 @@ def catalogue():
     lb.add("nc_canal_stair_1x1", (1, 1), 1.0, edge("city_canal_stair"), canal_stair(73))
     lb.add("nc_bridge_1x1_a", (1, 1), 1.0, edge("city_bridge"), bridge(74))
     lb.add("nc_crossing_1x1", (1, 1), 1.0, edge("city_crossing"), crossing(75))
+    kit = sys.modules[__name__]
+    lb.add("nc_belfry_3x3", (3, 3), 1.0, house("city_belfry"), marks.belfry(kit, 91))
+    lb.add("nc_temple_3x3", (3, 3), 1.0, house("city_temple"), marks.temple(kit, 92))
+    lb.add("nc_granary_3x3", (3, 3), 1.0, house("city_granary"), marks.granary(kit, 93))
+    lb.add("nc_gate_3x3", (3, 3), 1.0, house("city_gate"), marks.gate_stair(kit, 94))
+    lb.add("nc_aqueduct_1x1", (1, 1), 1.0, house("city_aqueduct"), marks.aqueduct(kit, 95))
+    lb.add("nc_aqueduct_end_1x1", (1, 1), 1.0, house("city_aqueduct_end"), marks.aqueduct(kit, 96, True))
+    lb.add("nc_line_a", (1, 1), 1.0, edge("city_line"), line_across(101))
+    lb.add("nc_line_b", (1, 1), 1.0, edge("city_line"), line_across(102))
+    for k, name in enumerate(("cart", "wood", "bench", "goods")):
+        lb.add("nc_kerb_%s" % name, (1, 1), 1.0, edge("city_kerb"), kerb(111 + k, k))
+    for k in range(4):
+        lb.add("nc_paving_%s" % "abcd"[k], (1, 1), 1.0, edge("city_paving"), paving(121 + k, k))
+    lb.add("nc_paving_cross", (1, 1), 1.0, edge("city_paving_cross"), crossing_stones(125))
+    lb.add("nc_paving_court", (1, 1), 1.0, edge("city_court"), court_stones(126))
+    lb.add("nc_landing", (3, 3), 1.0, edge("city_landing"), landing(127))
+    lb.add("nc_way", (1, 1), 1.0, edge("city_way"), way(False))
+    lb.add("nc_way_turn", (1, 1), 1.0, edge("city_way_turn"), way(True))
     lb.add("nc_far_3x3_a", (3, 3), 1.0, edge("city_far"), far_block(81))
     lb.add("nc_far_3x3_b", (3, 3), 1.0, edge("city_far"), far_block(82))
 
@@ -796,7 +1074,7 @@ SCATTER = {
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Far scenery: the bell tower, the rest of the city, the hills behind it
+# Far scenery: the rest of the city, the hills behind it
 # ---------------------------------------------------------------------------------------------------------
 
 def far_window(m, x, y, z, w, h, at):
@@ -807,35 +1085,6 @@ def far_window(m, x, y, z, w, h, at):
     centre = (x, y + h / 2, z)
     for k in range(4):
         m.quad(ids[0][k], ids[1][k], ids[1][(k + 1) % 4], ids[0][(k + 1) % 4], WINDOW, 1.0, centre)
-
-
-def vista_bell():
-    """The one bell tower, far off: taller than anything, its belfry open, its bell still hanging."""
-    m = lb.Mesh()
-    rng = np.random.RandomState(5)
-    y = 0.0
-    for top, h0, h1 in ((20.0, 34.0, 30.0), (84.0, 22.0, 18.0), (92.0, 21.0, 21.0), (140.0, 16.0, 14.0), (148.0, 19.0, 18.0)):
-        lb.sq_frustum(m, 0, 0, y, top, h0, h1, "native_stone", rng=rng)
-        y = top
-    for dx in (-13.0, 13.0):  # the four piers of the belfry
-        for dz in (-13.0, 13.0):
-            lb.sq_frustum(m, dx, dz, y, y + 42.0, 4.2, 3.4, "native_stone", rng=rng)
-    lb.sq_frustum(m, 0, 0, y + 42.0, y + 50.0, 19.0, 19.0, "native_stone", rng=rng, bottom=True)
-    lb.sweep(m, [(-13.0, y + 40.0, 0.0), (13.0, y + 40.0, 0.0)], [1.4, 1.4], 6, "native_stone")
-    lb.frustum(m, 0, 0, y + 12.0, y + 17.0, 9.5, 7.0, 10, "native_stone", tint=0.55, bottom=True)
-    lb.frustum(m, 0, 0, y + 17.0, y + 34.0, 7.0, 3.6, 10, "native_stone", tint=0.55, bottom=True)
-    lantern = y + 19.0
-    for k in range(4):
-        far_window(m, 13.0 * ((k % 2) * 2 - 1), lantern - 12.0, 13.0 * ((k // 2) * 2 - 1), 4.4, 3.0, 0.02 * k)
-    lb.frustum(m, 0, 0, y + 50.0, y + 96.0, 22.0, 2.0, 4, "native_stone", rot=math.pi / 4)
-    for k in range(4):
-        lb.fin(m, 0, 0, k * math.pi / 2, 0, 92, 30, 66, 6, "native_stone")
-    for row, yy in enumerate((34.0, 52.0, 68.0, 104.0, 122.0)):
-        for side in (-1, 1):
-            half = 21.5 if yy < 90 else 16.0
-            far_window(m, side * half * (1.0 - 0.1 * (row % 3)), yy, 0.0, 1.3, 5.0, float(rng.uniform(0.0, 0.5)))
-            far_window(m, 0.0, yy + 4.0, side * half, 1.3, 5.0, float(rng.uniform(0.0, 0.5)))
-    return m
 
 
 def plain(m, x, z, y0, y1, h0, h1, tint=1.0):
@@ -877,7 +1126,6 @@ def vista_quarter(seed, n, spread, hmin, hmax):
 
 
 VISTA = [
-    ("bell_tower", vista_bell, {"min_distance": 480, "max_distance": 620, "count": [1, 1]}),
     ("quarter_a", lambda: vista_quarter(21, 46, 240.0, 14.0, 40.0), {"min_distance": 560, "max_distance": 900, "count": [3, 3]}),
     ("quarter_b", lambda: vista_quarter(22, 60, 380.0, 18.0, 52.0), {"min_distance": 900, "max_distance": 1700, "count": [3, 4]}),
     ("spire_far", lb.vista_spire_a, {"min_distance": 1700, "max_distance": 3200, "count": [1, 2]}),

@@ -93,6 +93,17 @@ func _check_seed(s: int) -> void:
 	_check(tag + "two canals and their bridges", [count.get("city_canal", 0) > 20, count.get("city_bridge", 0) >= 12,
 		count.get("city_crossing", 0)], [true, true, 1])
 	_check(tag + "watchtowers", count.get("city_watch", 0) >= 6, true)
+	_check(tag + "one of each landmark", [count.get("city_belfry", 0), count.get("city_temple", 0),
+		count.get("city_granary", 0), count.get("city_gate", 0)], [1, 1, 1, 1])
+	_check(tag + "an aqueduct", count.get("city_aqueduct", 0) >= 10, true)
+	_check(tag + "streets with stones, washing and carts", [count.get("city_paving", 0) > 150, count.get("city_line", 0) > 8,
+		count.get("city_kerb", 0) > 30], [true, true, true])
+	_check(tag + "carved lines to the square", [count.get("city_way", 0) >= 8, count.get("city_way_turn", 0) <= 1], [true, true])
+	var into_square := layout.placements.filter(func(pl: Dictionary) -> bool:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		return piece != null and (piece.has_tag("city_line") or piece.has_tag("city_kerb") or piece.has_tag("city_aqueduct")) \
+			and pl.center.distance_to(Vector3(layout.target_rect.get_center().x, pl.center.y, layout.target_rect.get_center().y)) < 30.0)
+	_check(tag + "nothing new on the great square", into_square.size(), 0)
 	_check(tag + "the boss's site is far from the spawn", layout.target_rect.get_center().length() >= 130.0, true)
 	var flat := true
 	var r := layout.target_rect
@@ -221,24 +232,35 @@ func _check_client() -> void:
 	level.build(SEEDS[0], true, {"planet": ID})
 	_check("a client builds the same ground", [level.heights == server.heights, level.layout.boxes == server.layout.boxes],
 		[true, true])
+	# Joined square by square (PlanetDef.merge_pieces): vertices are counted, not meshes.
 	var windows := 0
 	var lights := 0
+	var goods := 0
+	var meshes := 0
 	for node: MeshInstance3D in level.find_children("*", "MeshInstance3D", true, false):
 		if node.mesh == null:
 			continue
 		for i in node.mesh.get_surface_count():
 			var material := node.mesh.surface_get_material(i) as ShaderMaterial
-			if material and material.shader.resource_path.ends_with("city_window.gdshader"):
-				windows += 1
-			elif material and material.shader.resource_path.ends_with("city_glow.gdshader"):
-				lights += 1
-	_check("its windows are its own to put out", windows > 200, true)
-	_check("... and what they light goes with them", lights > 200, true)
+			if material == null:
+				continue
+			var path := material.shader.resource_path
+			if path.ends_with("city_window.gdshader"):
+				windows += node.mesh.surface_get_array_len(i)
+			elif path.ends_with("city_glow.gdshader"):
+				lights += node.mesh.surface_get_array_len(i)
+			elif path.ends_with("city_goods.gdshader"):
+				goods += node.mesh.surface_get_array_len(i)
+		if node.name.begins_with("Merged") or node.name.begins_with("@MeshInstance3D"):
+			meshes += 1
+	_check("its windows are its own to put out", windows > 10000, true)
+	_check("... and what they light goes with them", lights > 10000, true)
+	_check("what people left is there", goods > 100000, true)
+	print("[test] joined meshes: %d" % meshes)
+	_check("the pieces are joined into a few hundred meshes", [meshes > 40, meshes < 600], [true, true])
 	_check("its shade is not black", [level.air.fill_energy > 0.0, level.air.shadow_opacity < 0.7], [true, true])
 	_check("... and they go dark as the run goes on", [Lights.gone(0.0) < 0.25, Lights.gone(300.0) > Lights.gone(100.0),
 		Lights.gone(10000.0) < Lights.MOURNING], [true, true, true])
-	_check("it has a far bell tower", level.find_children("*", "", true, false).size() > 0
-		and PlanetDef.dress("vista").any(func(v: Dictionary) -> bool: return str(v.path).contains("bell_tower")), true)
 	level.free()
 
 
