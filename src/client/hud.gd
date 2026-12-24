@@ -1335,9 +1335,9 @@ func _fade_toast(label: Label) -> void:
 func _update_under_title() -> void:
 	var title := world.get_node_or_null("PlanetTitle") as PlanetTitle
 	enemy_bars.keep_clear = title.area() if title else Rect2()
-	# A trader's panel stands where the bars of the top are.
+	# A trader's panel stands where the bars of the top and the strip of items are.
 	var trading := has_node("TradePanel")
-	for bar: Control in [_boss_bar, _evacuation_bar, _flight_bar]:
+	for bar: Control in [_boss_bar, _evacuation_bar, _flight_bar, _items_box]:
 		bar.modulate.a = 0.0 if trading else 1.0
 	var wait := title != null or _sheet.visible or trading
 	_toasts.modulate.a = 0.0 if wait else 1.0
