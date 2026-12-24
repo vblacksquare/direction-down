@@ -7,6 +7,9 @@ extends Node
 
 const ID := "native_city"
 const CityPlan := preload("res://mods/core/city_plan.gd")
+const Watch := preload("res://mods/core/city_watch.gd")
+const View := preload("res://mods/core/city_watch_view.gd")
+const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 131]
 const SPOTS := 300
 
@@ -36,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_watch()
 	print("[test] native_city: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -107,6 +111,88 @@ func _check_seed(s: int) -> void:
 				terraces.append(up.snappedf(0.1))
 	_check(tag + "every flight leads up to its terrace", terraces, [] as Array[Vector3])
 	level.free()
+
+
+## On the server: the city's guard is there from the first minute, and the watchtowers see, call and can be put out.
+func _check_watch() -> void:
+	var p := _world._join_player(1, "A", "")
+	p.set_process(false)
+	p.god = true
+	_world.enemies_frozen = true
+	_world._physics_process(DT)
+	var towers := 0
+	for pl: Dictionary in _world.level.layout.placements:
+		if pl.kind == "piece" and Content.level_pieces[pl.id].has_tag(Watch.TAG):
+			towers += 1
+	var lamps := _lamps(Watch.LAMP)
+	_check("a lamp on every watchtower", lamps.size(), towers)
+	var army := 0
+	for i in _world.enemies.alive.size():
+		if _world.enemies.alive[i] and _world.enemies.defs[_world.enemies.etype[i]].id.begins_with("army_"):
+			army += 1
+	_check("the army is there from the start", army >= 6, true)
+	if lamps.is_empty():
+		return
+
+	var e: Dictionary = lamps[0]
+	var again: Dictionary = e.state.duplicate(true)
+	_check("the same beam for everybody", Watch.spot(again, 77.7), Watch.spot(e.state, 77.7))
+	_check("... which moves", Watch.spot(e.state, 1.0).distance_to(Watch.spot(e.state, 5.0)) > 4.0, true)
+	var roofed := 0
+	var samples := 0
+	for lamp: Dictionary in lamps:
+		for k in 40:
+			var at := Watch.spot(lamp.state, k * 0.45)
+			samples += 1
+			if _world.level.height_at(at.x, at.z) > 1.5:
+				roofed += 1
+	_check("the light goes along the streets, not over the houses", roofed < samples / 12, true)
+
+	var tick: Callable = Content.entities[Watch.LAMP].tick
+	var saw := _stand_in(p, e, tick, 0.0)
+	_check("who stands in the light is seen after a moment", [saw > Watch.NOTICE - 0.1, saw < Watch.NOTICE + 0.3], [true, true])
+	_check("... and the light stays there", [Watch.locked(e.state, _world.run_time + 1.0),
+		Watch.spot(e.state, _world.run_time + 1.0).distance_to(p.position) < 1.0], [true, true])
+	var before := _world.enemies.alive_count
+	_stand_in(p, e, tick, Watch.COOLDOWN + 1.0)
+	_check("the second time it calls a patrol", _world.enemies.alive_count - before, 2)
+
+	# Away from the light nothing builds up.
+	_world.run_time += Watch.COOLDOWN + 2.0
+	var lock_at := float(e.state.lock_at)
+	for k in 90:
+		_world.run_time += DT
+		var at := Watch.spot(e.state, _world.run_time) + Vector3(Watch.RADIUS + 2.0, 0.0, Watch.RADIUS + 2.0)
+		p.position = Vector3(at.x, _world.level.height_at(at.x, at.z), at.z)
+		tick.call(_world, e, DT)
+	_check("beside the light one is not seen", float(e.state.lock_at), lock_at)
+
+	var view := View.lamp(e)
+	_world.entities.add_child(view)
+	view._process(DT)
+	view.free()
+
+	_world.entities.hurt(e.id, 10000.0)
+	_check("a lamp can be shot out", [_world.entities.info(e.id), _lamps(Watch.DARK).size()], [{}, 1])
+	_world.enemies_frozen = false
+
+
+func _lamps(def: String) -> Array:
+	return _world.entities.list.values().filter(func(e: Dictionary) -> bool: return e.def == def)
+
+
+## Keeps the hero in the middle of the lamp's light from `after` seconds on until the tower calls; the seconds it took.
+func _stand_in(p: Player, e: Dictionary, tick: Callable, after: float) -> float:
+	_world.run_time += after
+	var lock_at := float(e.state.get("lock_at", -1.0))
+	for k in 300:
+		_world.run_time += DT
+		var at := Watch.spot(e.state, _world.run_time)
+		p.position = Vector3(at.x, _world.level.height_at(at.x, at.z), at.z)
+		tick.call(_world, e, DT)
+		if float(e.state.get("lock_at", -1.0)) != lock_at:
+			return (k + 1) * DT
+	return -1.0
 
 
 func _target(level: Level) -> Vector3:
