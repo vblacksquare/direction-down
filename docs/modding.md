@@ -2535,7 +2535,9 @@ A mod's `.glb` (`model` of an enemy, a map object, a hero) keeps its textures, a
 where it stands in it. A surface named `body…` still takes the body's colour of the definition and one named `neon…`
 glows; a textured surface keeps its picture and is tinted when the body flashes. A map object swings its node `lid` by
 itself. An enemy drawn from `model` alone stands in its file's pose: for motion give it a `view` (below), or bake the
-animation (`tools/blender/ANIMATION.md`; a baked model has no textures, its UVs hold the vertex ids).
+animation (`tools/blender/ANIMATION.md`; a baked model has no textures, its UVs hold the vertex ids). It is baked
+as every vertex at every frame, or, for a big model moved by one or two bones a vertex, as the bones alone (since API
+1.21), a tenth of the size.
 
 ### A node of your own: `view`
 

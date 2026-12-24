@@ -188,16 +188,17 @@ static func vat_texture(anim: EnemyAnim) -> ImageTexture:
 
 ## The pixels of it, unpacked. Arithmetic and reading alone: on any thread.
 static func vat_image(anim: EnemyAnim) -> Image:
-	var width := anim.ids_per_row * 2
-	var height := anim.frames * anim.rows_per_frame
-	var size := width * height * 8  # RGBA half floats
+	# Of vertices: two texels of half floats a vertex and frame. Of bones: three of floats a bone and frame.
+	var width := anim.ids_per_row * (3 if anim.bones else 2)
+	var height := anim.frames - anim.rows_per_frame if anim.bones else anim.frames * anim.rows_per_frame
+	var size := width * height * (16 if anim.bones else 8)
 	Perf.read(anim.data_path)
 	var packed := FileAccess.get_file_as_bytes(anim.data_path)
 	var data := packed.decompress(size, FileAccess.COMPRESSION_GZIP) if not packed.is_empty() else packed
 	if data.size() != size:
 		push_warning("[models] bad vertex animation in %s" % anim.data_path)
 		return null
-	return Image.create_from_data(width, height, false, Image.FORMAT_RGBAH, data)
+	return Image.create_from_data(width, height, false, Image.FORMAT_RGBAF if anim.bones else Image.FORMAT_RGBAH, data)
 
 
 ## A copy of the mesh carrying, in CUSTOM0, normals averaged over every vertex at the same place across all

@@ -1,7 +1,15 @@
-# Enemy animations: vertex animation textures (VAT)
+# Enemy animations: textures of vertices (VAT) or of bones
 
 Enemies are drawn with one MultiMesh per type, so they have no skeletons or AnimationPlayers in the game.
-Instead every pose is baked in Blender and the vertex shader picks a frame per instance.
+Instead every pose is baked in Blender and the vertex shader picks a frame per instance. There are two ways to bake
+one, and the game reads both by the version in `<model>.anim.json`:
+
+| | vertices (version 1, `vat.bake_vat`) | bones (version 2, `vat.bake_bones`) |
+| --- | --- | --- |
+| What a frame holds | every vertex: position and normals | every bone: a 3x4 matrix |
+| What may move the model | anything that keeps the topology | the armature alone, one or two bones a vertex |
+| Cost in the shader | 4 texels a vertex | 9 to 15 texels a vertex |
+| Fits | small enemies, mods, anything moved by shape keys or by hand | a big model: the Guardian is 3 MB instead of 42, 12 MB of video memory instead of 108, at 30 to 60 frames a second |
 
 ## Adding an animation to a model
 
@@ -66,10 +74,24 @@ above, to check the reach of a swing) and `--times`. The options are at the top 
 | `bake_vat(..., drop_bits=(positions, normals))` | Rounds low bits of the half floats away, so a big model's file compresses better |
 | `rig(obj, weights)` | Optional: armature with one unparented bone per name used in `weights` |
 | `set_bone(armature, bone, deform)` | `deform`: 4x4 Matrix in mesh space, rest pose -> posed (no shear) |
+| `bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=30, quick=(0.15, 60))` | The same three files with a texture of bones; see below |
 | `islands(mesh)` | Connected parts as lists of vertex indices (to weight rigid chunks) |
 
 `pose` may do anything that keeps the topology: bones, shape keys, or writing `obj.data.vertices` directly
 (the rest `.glb` is exported before the first call; call `obj.data.update()` after moving vertices). Don't use modifiers that add or remove geometry.
+
+## Baking by bones
+
+`bake_bones` takes the armature of `rig` (or one like it: unparented bones, vertex groups of the same names). It ignores a
+clip's `fps` below its own 30: the data is so small that nothing has to be saved. A clip whose blend of two neighbouring
+frames strays more than `quick[0]` metres from the pose half way between them (a quick blow) is baked at `quick[1]`.
+
+It checks itself and prints, per clip and at worst: the greatest distance between a vertex as Blender has it and as the
+baked bones give it, on every frame (more than 1 cm is an error: something besides the bones moves the model), and half
+way between two frames. A number of the second kind that does not fall with a higher rate is a jump in the animation
+itself (a chain that snaps, a bone that is hidden). The blend is of matrices, so a bone that turns far between two
+frames shrinks on the way: keep a solver from flipping a part half a turn (`_solve` in `guardian_anim.py`), and let a
+wheel turn whole turns in a looping clip.
 
 ## Clips
 
@@ -146,11 +168,11 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 - `attack` starts the moment the server starts the attack. It strikes at the `time` of the first socket on
   `attack`: a melee hit lands then (if the target is still within reach), a ranged attack releases its
   projectile from the socket then. Without a socket it strikes at once, from the enemy's centre.
-- Baked at 30 fps and interpolated in the shader. All clips of a model: at most 2048 frames.
+- Interpolated in the shader. All clips of a model: at most 2048 frames of vertices, 4096 of bones.
 - The rest pose decides the model's size in the game (its top is scaled to the definition's `height`) and
   its origin is the enemy's feet.
 
-## File format (version 1)
+## File format, version 1: vertices
 
 Three files side by side, e.g. in `mods/core/models/`:
 
@@ -191,10 +213,25 @@ at `x = (id % ids_per_row) * 2`, `y = f * rows_per_frame + id / ids_per_row`:
   sockets included.
 - Socket positions are in Godot mesh space, before the enemy's scale.
 
+## File format, version 2: bones
+
+The same three files. **`<model>.glb`** as above. **`<model>.vat`** is gzip of raw little-endian RGBA 32 bit floats
+(`Image.FORMAT_RGBAF`), `ids_per_row * 3` wide and `table_rows + frames` high:
+
+- the first `table_rows` rows, the table of the vertices: id `i` has three texels at `x = (i % ids_per_row) * 3`,
+  `y = i / ids_per_row`: (rest position, first bone), (second bone, its share, 0, 0), (normal and outline normal of the
+  rest pose, octahedral);
+- every row after them, a frame: bone `b` has three texels at `x = b * 3`, the rows of the matrix that takes its
+  vertices from the rest pose to the posed one, in Godot mesh space. A bone scaled to nothing is hidden.
+
+**`<model>.anim.json`** as above, with `"version": 2`, `"bones"` and `"table_rows"` in place of `rows_per_frame`.
+The shader is told by the same two uniforms: `vat_ids_per_row`, and `vat_rows_per_frame` as `-table_rows`.
+
 ## In the game
 
 - `src/shared/enemy_anim.gd` reads the metadata (clips, sockets) on server and client.
-- `src/client/vat.gdshaderinc` samples the texture; the enemy shaders and the outline include it.
+- `src/client/vat.gdshaderinc` samples the texture, of either version; the enemy shaders and the outline include it and
+  do not know which it is.
   `INSTANCE_CUSTOM` of each instance is `(frame a, frame b, blend, 0)`, set by `src/client/enemy_view.gd`.
 - Mods: `pack_mod.gd` packs `.vat` and `.anim.json` with everything else. An exported game build must list
   `*.vat, *.anim.json` in the preset's non-resource include filter.
