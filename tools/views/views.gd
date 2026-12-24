@@ -7,8 +7,8 @@ extends Node
 ## --fight stands enemies and pickups before the hero, to see that they still read against the world.
 ## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
 
-## Planet id -> [seed, the stage it is built as].
-const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2]}
+## Planet id -> [seed, the stage it is built as]. --mood=ID shows one of its moods (PlanetMoodDef).
+const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2], "native_city": [5, 3]}
 ## Points a player could stand on: [name, x, z, looked at x, looked at z, pitch (degrees)].
 const VIEWS := {"planet1": [
 	["spawn_north", 0, 0, -5, -55, -6], ["spawn_east", 0, 0, 80, 10, -6], ["spawn_south", 0, 0, -10, 80, -6],
@@ -20,22 +20,28 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -75, 5, -7], ["hall", -72, 42, -112, 30, -5], ["seawall", 8, 58, 40, 98, -4],
 	["crane", -55, -28, -88, -48, -5], ["watch", 78, -88, 108, -118, -4], ["wreck", 168, 38, 210, 52, -6],
 	["causeway", -12, -18, 0, -55, -8], ["light", -68, 148, -92, 192, -2], ["gate", 122, -148, 148, -178, -5],
+], "native_city": [
+	["spawn_north", 0, 0, 0, -40, -5], ["spawn_east", 0, 0, 40, 0, -4], ["street", 0, 60, 0, 0, -8],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_water", -110, 30, 90, -30, 0, 160], ["wide_north", 80, 42, -40, 0, 4, -150],
 ], "ashen_coast": [
 	["wide_spawn", 55, 34, 60, -30, 0, -20], ["wide_harbour", -40, 30, -10, -120, 0, 40], ["wide_sea", 120, 40, -20, 200, 0, 70],
+], "native_city": [
+	["wide_city", 70, 45, 90, -20, 0, -20],
 ]}
 ## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early
 ## enough that the sea is still out.
-const TIMES := {"clear": 4.0, "rain": 16.0, "storm": 28.0}
+const TIMES := {"clear": 4.0, "rain": 16.0, "storm": 28.0, "ash": 16.0}
 const SETTLE_FRAMES := 45
 ## Who stands before the hero with --fight: [enemy, metres ahead, metres to the right].
 const FOES := {"planet1": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], ["golem", 17.0, -6.0],
 	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]],
 	"ashen_coast": [["coast_hopper", 7.0, -3.0], ["coast_spitter", 12.0, 4.0], ["coast_grabber", 17.0, -6.0],
-	["coast_hopper", 24.0, 7.0], ["coast_hopper", 34.0, 2.0]]}
+	["coast_hopper", 24.0, 7.0], ["coast_hopper", 34.0, 2.0]],
+	"native_city": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], ["golem", 17.0, -6.0],
+	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]]}
 
 var _out := ""
 var _size := Vector2i(1600, 900)
@@ -113,7 +119,8 @@ func _build(planet: String) -> void:
 	PlanetDef.current = Content.planets.get(planet)
 	_level = Level.new()
 	_port.add_child(_level)
-	_level.build(seed_of, true, {"planet": planet, "stage": PLANETS[planet][1], "seed": seed_of, "time": 0.0})
+	_level.build(seed_of, true, {"planet": planet, "stage": PLANETS[planet][1], "seed": seed_of, "time": 0.0,
+		"mood": Net.arg("mood", "")})
 	var def := Content.character("")
 	_hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(null), Models.path_of(def.id))
 	_level.add_child(_hero)
