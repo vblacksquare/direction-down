@@ -64,7 +64,7 @@ starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tid
 ## Long ticks
 
 A player feels the single long tick, not the average. `perf.sh spikes` ticks a full match by hand: 8 players with 60
-cards each and 500 enemies (or `500` `4`: `perf.sh spikes 300 4`), then a wave of 250, the death of everything near at
+cards each and 500 enemies (a smaller match: `perf.sh spikes 300 4`), then a wave of 250, the death of everything near at
 once, chests, ten more cards each, and the arrival of the boss. The same seed does the same work, so
 `spikes_best.py` takes the fastest of several `--out` files tick by tick: what is above that is the machine.
 
