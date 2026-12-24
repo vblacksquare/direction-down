@@ -9,7 +9,7 @@ render_mode cull_disabled;
 #include "res://src/client/painted_light.gdshaderinc"
 
 const vec3 PALETTE[16] = {
-	vec3(0.42, 0.42, 0.45),  // 0 undyed linen
+	vec3(0.3, 0.29, 0.3),  // 0 undyed linen
 	vec3(0.12, 0.17, 0.27),  // 1 blue cloth
 	vec3(0.27, 0.13, 0.11),  // 2 faded madder
 	vec3(0.25, 0.2, 0.1),  // 3 ochre cloth
@@ -22,7 +22,7 @@ const vec3 PALETTE[16] = {
 	vec3(0.36, 0.25, 0.07),  // 10 yellow fruit, grain
 	vec3(0.12, 0.19, 0.08),  // 11 leaves
 	vec3(0.04, 0.045, 0.05),  // 12 iron
-	vec3(0.34, 0.34, 0.33),  // 13 pale stone, glaze
+	vec3(0.3, 0.3, 0.29),  // 13 pale stone, glaze
 	vec3(0.09, 0.11, 0.16),  // 14 water in a jar
 	vec3(0.2, 0.19, 0.2)  // 15 sacking
 };

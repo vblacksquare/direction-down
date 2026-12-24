@@ -30,7 +30,7 @@ void fragment() {
 	ALBEDO = water;
 	ROUGHNESS = 0.2;
 	SPECULAR = 0.5;
-	EMISSION = sky * (0.12 + 0.55 * pow(low, 3.0) + 0.02 * ripple)
-			+ warm * lit * pow(max(streak, 0.0), 1.6) * (0.75 + 0.25 * ripple);
+	EMISSION = sky * (0.05 + 0.28 * pow(low, 4.0) + 0.015 * ripple)
+			+ warm * lit * pow(max(streak, 0.0), 1.3) * (0.8 + 0.3 * ripple);
 	ALPHA = smoothstep(0.0, 0.3, deep) * 0.9;
 }

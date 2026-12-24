@@ -50,8 +50,9 @@ def block(m, x, y, z, sx, sy, sz, colour, shade=0.5, rot=0.0, mat=GOODS, col=Non
     m.quad(*lo, mat, tint, centre)
 
 
-def turn_shape(m, x, z, rings, colour, sides=7, shade=0.5, rot=0.0):
-    """A turned thing: rings of (height, radius) from the foot up, closed on top."""
+def turn_shape(m, x, z, rings, colour, sides=6, shade=0.5, rot=0.0):
+    """A turned thing: rings of (height, radius) from the foot up, closed on top. Few sides: hundreds of them stand in
+    a city whose meshes are joined and have no coarser copies for the distance."""
     ids = []
     for y, r in rings:
         ids.append([m.vert((x + r * math.cos(rot + k * 2 * math.pi / sides), y,
@@ -70,31 +71,31 @@ def jug(m, x, z, base, s=1.0, colour=CLAY, rng=None):
     shade = 0.5 if rng is None else float(rng.uniform(0.38, 0.62))
     turn_shape(m, x, z, [(base, 0.14 * s), (base + 0.2 * s, 0.26 * s), (base + 0.42 * s, 0.22 * s),
                          (base + 0.55 * s, 0.09 * s), (base + 0.66 * s, 0.09 * s), (base + 0.7 * s, 0.13 * s)],
-               colour, 8, shade)
+               colour, 6, shade)
     lb.sweep(m, [(x + 0.1 * s, base + 0.64 * s, z), (x + 0.3 * s, base + 0.55 * s, z), (x + 0.2 * s, base + 0.34 * s, z)],
-             [0.03 * s] * 3, 4, GOODS, col_fn=lambda *a: paint(colour, shade))
+             [0.035 * s] * 3, 3, GOODS, col_fn=lambda *a: paint(colour, shade))
 
 
 def bowl(m, x, z, base, r=0.2, colour=PALE):
-    turn_shape(m, x, z, [(base, r * 0.5), (base + r * 0.6, r), (base + r * 0.62, r * 0.82)], colour, 8)
+    turn_shape(m, x, z, [(base, r * 0.5), (base + r * 0.6, r), (base + r * 0.62, r * 0.82)], colour, 6)
 
 
 def basket(m, x, z, base, r=0.3, fill=None, rng=None):
     """A woven basket, empty or heaped."""
-    turn_shape(m, x, z, [(base, r * 0.7), (base + r * 0.8, r), (base + r * 0.95, r * 1.04)], STRAW, 8, 0.45)
+    turn_shape(m, x, z, [(base, r * 0.7), (base + r * 0.8, r), (base + r * 0.95, r * 1.04)], STRAW, 6, 0.45)
     if fill is None:
         return
     rng = rng or np.random.RandomState(7)
-    for k in range(9):
-        a, d = k * 2.4, r * 0.72 * math.sqrt(k / 9.0)
+    for k in range(7):
+        a, d = k * 2.4, r * 0.72 * math.sqrt(k / 7.0)
         turn_shape(m, x + d * math.cos(a), z + d * math.sin(a),
-                   [(base + r * 0.82, r * 0.12), (base + r * 1.0, r * 0.22), (base + r * 1.18, r * 0.11)], fill, 5,
+                   [(base + r * 0.82, r * 0.14), (base + r * 1.02, r * 0.26)], fill, 4,
                    float(rng.uniform(0.4, 0.62)))
 
 
 def sack(m, x, z, base, s=1.0, colour=SACK):
     turn_shape(m, x, z, [(base, 0.24 * s), (base + 0.18 * s, 0.33 * s), (base + 0.46 * s, 0.24 * s),
-                         (base + 0.56 * s, 0.08 * s), (base + 0.66 * s, 0.12 * s)], colour, 7, 0.45)
+                         (base + 0.56 * s, 0.08 * s), (base + 0.66 * s, 0.12 * s)], colour, 6, 0.45)
 
 
 def log(m, x, y, z, length, r, along, rng):
@@ -138,11 +139,11 @@ def wheel(m, x, y, z, r, rot, lie=False):
         dx, dz = turned(out * math.cos(t), 0.0, rot)
         return (x + dx, y + out * math.sin(t), z + dz)
 
-    lb.sweep(m, [point(t, r) for t in np.linspace(0, 2 * math.pi, 11)], [0.05] * 11, 4, GOODS,
+    lb.sweep(m, [point(t, r) for t in np.linspace(0, 2 * math.pi, 9)], [0.055] * 9, 3, GOODS,
              col_fn=lambda *a: paint(WOOD, 0.35))
     for k in range(3):
         t = k * math.pi / 3
-        lb.sweep(m, [point(t, r), point(t + math.pi, r)], [0.025, 0.025], 4, GOODS, col_fn=lambda *a: paint(WOOD, 0.55))
+        lb.sweep(m, [point(t, r), point(t + math.pi, r)], [0.03, 0.03], 3, GOODS, col_fn=lambda *a: paint(WOOD, 0.55))
 
 
 def handcart(m, x, z, base, rot, load="sacks", rng=None):
@@ -220,7 +221,7 @@ def stool(m, x, z, base, rot=0.0):
             block(m, x + dx, base, z + dz, 0.07, 0.34, 0.07, WOOD, 0.35, rot)
 
 
-def cloth(m, top_left, top_right, drop, colour, shade=0.5, sway=1.0, rng=None, cols=3, rows=3):
+def cloth(m, top_left, top_right, drop, colour, shade=0.5, sway=1.0, rng=None, cols=2, rows=2):
     """A piece of washing: pinned along its top edge, it hangs `drop` metres and its foot swings."""
     rng = rng or np.random.RandomState(9)
     a, b = np.array(top_left, float), np.array(top_right, float)
@@ -249,7 +250,7 @@ def washing_line(m, a, b, rng, sag=0.25, low=2.05):
     def on(t):
         return a + (b - a) * t + np.array((0.0, -sag * 4.0 * t * (1.0 - t), 0.0))
 
-    lb.sweep(m, [tuple(on(t)) for t in np.linspace(0, 1, 9)], [0.02] * 9, 3, GOODS,
+    lb.sweep(m, [tuple(on(t)) for t in np.linspace(0, 1, 6)], [0.022] * 6, 3, GOODS,
              col_fn=lambda *x: paint(IRON, 0.5))
     length = float(np.linalg.norm(b - a))
     t = 0.5 / length
@@ -422,7 +423,7 @@ def puddle(m, x, z, r, at, rng, warm=1.0, y=0.033):
     ring = []
     for k in range(6):
         t = k * math.pi / 3
-        px, pz = turned(r * 0.62 * math.cos(t), r * 0.14 * math.sin(t), a0)
+        px, pz = turned(r * 0.92 * math.cos(t), r * 0.2 * math.sin(t), a0)
         ring.append(m.vert((x + sx * 0.6 + px, y + 0.002, z + sz * 0.6 + pz), (at, 0.0, 1.0)))
     for k in range(6):
         m.tri(ring[k], ring[(k + 1) % 6], glint, PUDDLE, 1.0, (x, -1.0, z))

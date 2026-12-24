@@ -952,6 +952,15 @@ def landing(seed):
         life.basket(m, 10.8, 7.0, 0.0, 0.36, life.YELLOW, rng)
         life.basket(m, 11.6, 6.3, 0.0, 0.3, None, rng)
         life.bench(m, 11.4, -5.0, 0.0, math.pi / 2, rng)
+        for x, z, r, at in ((-2.4, 4.6, 0.8, 0.3), (4.4, 1.8, 0.6, 0.9)):  # near where one comes down
+            life.puddle(m, x, z, r, at, rng)
+        life.basket(m, -4.9, 2.1, 0.0, 0.3, life.RED, rng)
+        for k in range(8):  # spilled from it
+            life.turn_shape(m, -4.4 + 0.3 * k * math.cos(k), 2.0 + 0.26 * k * math.sin(k * 1.7) + 0.2,
+                            [(0.02, 0.04), (0.08, 0.08), (0.14, 0.04)], life.RED, 6)
+        life.cloth(m, (3.1, 0.05, -5.6), (4.3, 0.05, -5.1), 0.02, life.BLUE, 0.4, 0.0, rng)  # a shawl let fall
+        life.jug(m, -3.9, -3.4, 0.0, 0.85, rng=rng)
+        life.bowl(m, -3.4, -3.8, 0.0, 0.2)
         life.toys(m, -7.4, 10.4, 0.0, 1)
         life.toys(m, -6.2, 10.9, 0.0, 2, 0.5)
         for k in range(7):  # a jar broken as somebody ran
