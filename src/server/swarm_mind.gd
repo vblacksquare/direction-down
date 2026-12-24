@@ -272,8 +272,7 @@ func _regroup(targets: Array, level: Dictionary) -> void:
 		if _kinds[t] == null and (not all or _plain[t] == null):
 			continue
 		if e.elite[i] != 0 or e.sides.owner[i] != 0 or e.sides.side[i] != EnemySides.HOSTILE or e.tactics.on[i] == 0 \
-				or e.appearing[i] > 0.0 or e.posts.has(i) or _world.enemy_attacks.carriers.has(i) \
-				or _world.enemy_roles.auras.has(i):
+				or e.appearing[i] > 0.0 or e.posts.has(i) or _world.enemy_roles.auras.has(i):
 			continue
 		var p := e.pos[i]
 		var peer := 0
