@@ -101,7 +101,7 @@ test, `web` and `api`. The command line overrides it: `-- --repo=owner/name`, `-
 `repo` is committed **empty**, and must stay so until the repository exists: a made-up name could be registered by
 anybody, and the client would run what they publish. With no address the client says so on Play, Versions and
 Mods, makes no request and still starts what is installed. A client built by the release workflow gets the
-repository that built it. A client run from the sources takes it from the file or the command line.
+repository its releases go to. A client run from the sources takes it from the file or the command line.
 
 ## What the client reads
 

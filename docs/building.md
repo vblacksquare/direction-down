@@ -35,20 +35,28 @@ mod download check, the client's tests, on Ubuntu with Godot 4.8 downloaded from
 
 ## The first release
 
-Once, in this order. No token is needed anywhere: the workflows use their own.
+Once, in this order.
 
 1. Turn on two-factor sign-in for your GitHub account: whoever can publish there can run programs on your
    players' computers ([client.md](client.md#what-the-hashes-protect-from-and-what-they-do-not)).
-2. On GitHub, create an empty **public** repository, say `you/direction-down`: no README, licence or
-   `.gitignore`. It has to be public, because the client downloads without signing in. Everything committed
-   becomes public with it: the sources, `docs/`, `CLAUDE.md`, and the name and email address of the author of
-   every commit. So are the sound files: those made from the Sonniss recordings may be used in a game but not
-   passed on as sounds ([LICENSES.md](../mods/core/sounds/LICENSES.md)), and a public repository does pass them on.
-   Settle that before making it public. The other way, releases in a second repository that holds no sources,
-   needs a token and a change of `release.yml`, neither of which exists.
-3. Put its name into `client/github.json` (`"repo": "you/direction-down"`) and commit. A client built by the
-   release gets the name by itself; this is for running the client from the sources.
-4. Add it and push `main` only (every pushed branch runs the checks):
+2. Decide where the sources live. The client downloads without signing in, so the repository with the **releases** has
+   to be public; the one with the sources need not be.
+
+   * **Two repositories** (recommended). A private one for the sources, say `you/direction-down`, left empty: no
+     README, licence or `.gitignore`. A public one for the releases, say `you/direction-down-game`, created **with** a
+     README (a release has to stand on a commit). Then in the private one, *Settings*, *Secrets and variables*,
+     *Actions*: a variable `RELEASES_REPO` with the value `you/direction-down-game`, and a secret `RELEASES_TOKEN`: a
+     fine-grained personal access token for that one repository with *Contents: Read and write* and nothing else. It
+     expires, a year from now at the latest: make a new one then. GitHub gives a private repository 2,000 free
+     minutes of Actions a month, and one run of the checks may take an hour.
+   * **One public repository**, `you/direction-down`, left empty. No token is needed. Everything committed becomes
+     public with it: the sources, `docs/`, `CLAUDE.md`, and the name and email address of the author of every commit.
+     So do the sound files, and those made from the Sonniss recordings may be used in a game but not passed on as
+     sounds ([LICENSES.md](../mods/core/sounds/LICENSES.md)): they would have to be taken out of the history first.
+3. Put the name of the repository with the releases into `client/github.json` (`"repo": "you/direction-down-game"`) and
+   commit. A client built by the release gets the name by itself; this is for running the client from the
+   sources.
+4. Add the repository of the sources and push `main` only (every pushed branch runs the checks):
 
    ```bash
    git remote add origin git@github.com:you/direction-down.git
@@ -68,7 +76,7 @@ Once, in this order. No token is needed anywhere: the workflows use their own.
    git push origin client-v1.0.0
    ```
 
-   When the `Release` run is done, the **Releases** page has *Client 1.0.0*
+   When the `Release` run is done, the **Releases** page of the repository with the releases has *Client 1.0.0*
    (`direction-down-client-1.0.0-windows.zip`, `-linux.tar.gz`, `-macos.zip`, and the files the client updates
    itself from) and *Versions and mods* (the tag `index`, the lists the client reads). Never delete or rename
    the second one.
@@ -89,7 +97,7 @@ Once, in this order. No token is needed anywhere: the workflows use their own.
    anyway**.
 9. Start it: it lists 0.1.0. Press **Install**, then **Play**. On the **Mods** tab install a mod and play again.
 10. Send your friends the link to the client's release,
-    `https://github.com/you/direction-down/releases/tag/client-v1.0.0`. From then on a new game is a tag
+    `https://github.com/you/direction-down-game/releases/tag/client-v1.0.0`. From then on a new game is a tag
     `v0.1.1` (a test version: `v0.2.0-test1`), and the client offers it. A new client is a raised
     `config/version` and a tag `client-v1.1.0`, and the client updates itself.
 
