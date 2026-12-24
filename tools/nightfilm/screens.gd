@@ -28,6 +28,8 @@ func _process(delta: float) -> void:
 	var main := get_tree().root.get_node_or_null("Main")
 	if main == null:
 		return
+	# The film has its own music; the game's sounds stay.
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
 	match mode:
 		"menu":
 			_menu(main, delta)
