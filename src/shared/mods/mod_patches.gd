@@ -11,7 +11,7 @@ const PHASES := {"before": 2, "after": 3, "around": 3}
 const SIGNATURES := {"before": "(self_, args)", "after": "(self_, args, result)", "around": "(next, self_, args)"}
 ## Scripts in use before a patch could be applied: what finds, mounts and patches the mods.
 const CLOSED := ["res://src/autoload/boot.gd", "res://src/shared/mods/mod_set.gd", "res://src/shared/mods/mod_info.gd",
-	"res://src/shared/mods/mod_requirements.gd", "res://src/shared/mods/pck_reader.gd",
+	"res://src/shared/mods/mod_requirements.gd", "res://src/shared/mods/pck_reader.gd", "res://src/shared/mods/mod_tags.gd",
 	"res://src/shared/mods/mod_packer.gd", "res://src/shared/mods/mod_source.gd",
 	"res://src/shared/mods/mod_patches.gd", "res://src/shared/mods/mod_patch_run.gd",
 	"res://src/shared/mods/mod_resource_loader.gd", "res://src/shared/mods/mod_start.gd"]
