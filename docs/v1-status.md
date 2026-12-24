@@ -198,7 +198,7 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Prediction, lag compensation, interpolation; playable at 200 ms | done † | `t/prediction`, `t/lag_compensation`; feel at latency untested by hand |
 | Tick rate 30, configurable on a dedicated server | changed | physics 60 Hz, enemies and snapshots 30 Hz, fixed (`net_const.gd`) |
 | Profile and settings as versioned readable files; server config file | done † | `t/profile`, `t/settings`, `server.cfg` |
-| Monorepo, CI on push: lint, tests, headless server with 2 bots | partly † | `.github/workflows/ci.yml`; own test runner, lint does not block, **never run on GitHub** |
+| Monorepo, CI on push: lint, tests, headless server with 2 bots | partly † | `.github/workflows/ci.yml`; own test runner, on GitHub only by hand for now; lint does not block |
 | Tag: client builds for 3 platforms and a Linux server in Releases | partly † | `release.yml`, never run |
 | CI benchmark with 300 enemies, failing on FPS or tick time | partly † | `bench.sh` checks the server tick; no FPS |
 
