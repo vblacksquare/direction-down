@@ -36,8 +36,8 @@ on your own machine before a release, or on GitHub by hand: **Actions**, `CI`, *
 ## The repositories
 
 The work goes on in a private repository, `direction-down-dev`: the history, all the sounds, the checks and the
-releases. `direction-down` is its public copy, without the history and the workflows, and with silence in the
-place of the sounds cut from recordings. This brings a folder with the copy up to date; look at it, commit and push there:
+releases. `direction-down` is its public copy, without the history and the workflows. This brings a folder with the copy up
+to date; look at it, commit and push there:
 
 ```bash
 tools/public_copy.py ../direction-down-public
@@ -74,11 +74,11 @@ Once, in this order. `you` is your GitHub account.
    players' computers (the client's README, "What the hashes protect from").
 2. Create three repositories, all left empty: no README, licence or `.gitignore`.
 
-   * `you/direction-down-dev`, **private**: this one, with the history. Public it must not be: the sound files made
-     from the Sonniss recordings may be used in a game but not passed on as sounds
-     ([LICENSES.md](../mods/core/sounds/LICENSES.md)), and every commit carries its author's name and address.
-   * `you/direction-down`, **public**: a copy of the sources with silence for those sounds and without the history, made by
-     `tools/public_copy.py`. Nothing is built from it.
+   * `you/direction-down-dev`, **private**: this one, with the history. Public it must not be: its older commits
+     hold sounds whose licence does not let them be passed on as files, and every commit carries its author's name and
+     address.
+   * `you/direction-down`, **public**: a copy of the sources without the history, made by `tools/public_copy.py`. Nothing is
+     built from it.
    * `you/direction-down-client`, **public**: the client's sources and the releases of both, the client and the game.
      Players download without signing in.
 3. In the private one, *Settings*, *Secrets and variables*, *Actions*: a variable `RELEASES_REPO` with the value

@@ -3,16 +3,14 @@
 
     python3 tools/public_copy.py OUT [COMMIT]        (COMMIT: main unless said)
 
-The sounds cut from recordings stay out: their licence lets them be used in the game, not handed on as files (see
-mods/core/sounds/LICENSES.md). Silence of the same length takes the place of each, so that the game finds every file:
-it reports each missing one, which makes a start several times longer. Left out too are the workflows, which run in the
-private repository, and CLAUDE.md. The history stays out by itself: OUT is a repository of its own, with one commit for
-every time it is brought up to date.
+Left out are the workflows, which run in the private repository, and CLAUDE.md. The history stays out by itself: OUT is a
+repository of its own, with one commit for every time it is brought up to date.
 
-Which sounds are recorded is read from the recipes in tools/sounds/ of that commit. A sound that has no recipe there
-stops the script, so that nothing of unknown origin gets out.
+Every sound has to come from a recipe in tools/sounds/ or from the music; one of unknown origin stops the script. So does
+a commit from before the recordings were exchanged for public domain ones: the licence of the old ones does not let them
+be handed on as files (see mods/core/sounds/LICENSES.md).
 
-It writes files only. Look at `git status` in OUT, commit and push there. Needs ffmpeg.
+It writes files only. Look at `git status` in OUT, commit and push there.
 """
 
 import ast
@@ -22,7 +20,6 @@ import re
 import subprocess
 import sys
 import tarfile
-import wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEFT_OUT = ("CLAUDE.md", ".github/")
@@ -30,11 +27,9 @@ KEEP = {".git", ".godot"}
 AUDIO = (".wav", ".ogg", ".mp3", ".flac")
 SOUNDS = "mods/core/sounds/"
 OWN = (SOUNDS + "music/", "mods_src/")
+RECORDINGS = "tools/sounds/recordings.tsv"
 NOTE = """
-> This is the public copy of the game's sources. {count} of its sound files are silent: in the game they are cut from
-> the recordings of the Sonniss GDC 2024 bundle, whose licence lets them be used in a game but not handed on as files.
-> [docs/sounds.md](docs/sounds.md#the-recordings) says how to make them from the bundle, which is free.
-> The released game has them all.
+> This is the public copy of the game's sources.
 """
 
 
@@ -46,52 +41,31 @@ def files_of(commit):
 
 
 def recipes(files):
-    """{name of a sound: whether it is cut from recordings}."""
-    out = {}
+    """The names of the sounds that have a recipe."""
+    out = set()
     for path, (data, _) in files.items():
         if not re.fullmatch(r"tools/sounds/\w+\.py", path):
             continue
         for node in ast.parse(data).body:
-            if not isinstance(node, ast.FunctionDef):
-                continue
-            marks = [getattr(d.func if isinstance(d, ast.Call) else d, "id", "") for d in node.decorator_list]
-            if "sound" in marks:
-                out[node.name] = path.endswith("/recorded.py") or "from_recordings" in marks
+            if isinstance(node, ast.FunctionDef) and any(
+                    getattr(d.func if isinstance(d, ast.Call) else d, "id", "") == "sound" for d in node.decorator_list):
+                out.add(node.name)
     return out
 
 
-def recorded(files):
-    """The sound files cut from recordings."""
-    known, out, unknown = recipes(files), set(), []
+def check_sounds(files):
+    """Stops where a sound is not known to be free."""
+    if RECORDINGS not in files:
+        sys.exit("public_copy: this commit has no %s: its sounds may not be handed on" % RECORDINGS)
+    known, unknown = recipes(files), []
     for path in files:
         if not path.endswith(AUDIO) or path.startswith(OWN):
             continue
         name = os.path.splitext(os.path.basename(path))[0]
-        names = [n for n in (name, re.sub(r"_loop$", "", name), re.sub(r"_\d+$", "", name)) if n in known]
-        if not names or not path.startswith(SOUNDS):
+        if not path.startswith(SOUNDS) or not {name, re.sub(r"_loop$", "", name), re.sub(r"_\d+$", "", name)} & known:
             unknown.append(path)
-        elif known[names[0]]:
-            out.add(path)
     if unknown:
         sys.exit("public_copy: no recipe says where these come from:\n  " + "\n  ".join(sorted(unknown)))
-    return out
-
-
-def silence(path, data):
-    """A sound file as long as this one, with nothing in it."""
-    if path.endswith(".wav"):
-        out = io.BytesIO()
-        with wave.open(io.BytesIO(data)) as old, wave.open(out, "wb") as new:
-            new.setparams(old.getparams())
-            new.writeframes(bytes(old.getnframes() * old.getnchannels() * old.getsampwidth()))
-        return out.getvalue()
-    if not path.endswith(".ogg"):
-        sys.exit("public_copy: no silence for %s" % path)
-    # ffmpeg's own encoder, which every build of it has; it makes stereo only.
-    return subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-map", "0:a", "-map_metadata", "-1",
-        "-af", "volume=0", "-ac", "2", "-c:a", "vorbis", "-strict", "-2",
-        "-fflags", "+bitexact", "-flags:a", "+bitexact", "-f", "ogg", "pipe:1"],
-        input=data, check=True, capture_output=True).stdout
 
 
 def main():
@@ -101,12 +75,11 @@ def main():
     if os.path.isdir(out) and os.listdir(out) and not os.path.isdir(os.path.join(out, ".git")):
         sys.exit("public_copy: %s has files but is not a repository" % out)
     files = files_of(commit)
-    hidden = recorded(files)
-    files = {p: (silence(p, f[0]) if p in hidden else f[0], f[1])
-        for p, f in files.items() if not p.startswith(LEFT_OUT)}
+    check_sounds(files)
+    files = {p: f for p, f in files.items() if not p.startswith(LEFT_OUT)}
     readme, mode = files["README.md"]
     title, rest = readme.decode().split("\n", 1)
-    files["README.md"] = ((title + "\n" + NOTE.format(count=len(hidden)) + rest).encode(), mode)
+    files["README.md"] = ((title + "\n" + NOTE + rest).encode(), mode)
 
     gone = 0
     for base, folders, names in os.walk(out):
@@ -123,8 +96,8 @@ def main():
         with open(target, "wb") as f:
             f.write(data)
         os.chmod(target, 0o755 if executable else 0o644)
-    print("%d files, %.0f MB; %d recorded sounds made silent; %d old files removed"
-        % (len(files), sum(len(f[0]) for f in files.values()) / 1048576, len(hidden), gone))
+    print("%d files, %.0f MB; %d old files removed"
+        % (len(files), sum(len(f[0]) for f in files.values()) / 1048576, gone))
 
 
 if __name__ == "__main__":
