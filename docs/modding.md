@@ -4002,6 +4002,10 @@ api.record({"id": "drowned_bell", "order": 100, "found_by": "object:mymod_bell"}
 api.place({"id": "bell_tower", "order": 100, "found_by": "object:mymod_bell"})
 ```
 
+The chosen line is shown on a small stage, with no code of the mod's: a creature's `model` in its `idle`, or its
+`view`, which is then called with `world` null; for a place found by `object:<id>` that map object, by `camp:<id>`
+the camp's `core`, by `planet:<id>` a globe in the planet's `fog_color`. What has not been met stands as a dark shape.
+
 Names are `RECORD_<ID>_TITLE` and `_TEXT`, `PLACE_<ID>_NAME` and `_DESC`. `"needs"` works as for achievements: while
 the content is missing the entry is not listed.
 

@@ -10,7 +10,7 @@ const PACKS_WIDTH := 236.0
 const DETAILS_WIDTH := 296.0
 const GAP := 22
 ## Side of the picture on the card's own page.
-const PICTURE := 128.0
+const PICTURE := 136.0
 
 var _pack := ""
 var _item := ""
@@ -131,8 +131,8 @@ func show_item(id: String) -> void:
 	_details_scroll.scroll_vertical = 0
 	var def: ItemDef = Content.items[id]
 	var color := Content.rarity_color(def.rarity)
-	var picture := CenterContainer.new()
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pack: PackDef = Content.packs.get(def.pack)
+	var picture := Plate.new(pack.color if pack else UiStyle.bone)
 	picture.add_child(HudWidgets.ItemIcon.new(def, 1, PICTURE))
 	_details.add_child(picture)
 	_details.add_child(_wrapped(UiTheme.heading(Describe.label(def.name_key, id), 34)))
@@ -233,6 +233,26 @@ func _rich(bbcode: String) -> RichTextLabel:
 	text.add_theme_constant_override("line_separation", 3)
 	text.text = bbcode.replace("[i]", "\n[i][color=#ffffff80]").replace("[/i]", "[/color][/i]").strip_edges()
 	return text
+
+
+## Behind the card's large picture: a torn plate and a glow of its pack's colour.
+class Plate:
+	extends CenterContainer
+
+	var color: Color
+
+	func _init(p_color: Color) -> void:
+		color = p_color
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size.y = ItemBrowser.PICTURE + 36.0
+
+	func _draw() -> void:
+		var box := Rect2(Vector2.ZERO, size)
+		Ink.paint_slab(get_canvas_item(), box, Color(color, 0.16), Vector2(10, 10), 4.0, 6)
+		var reach := minf(size.x, size.y) * 0.62
+		for i in 6:
+			draw_circle(size * 0.5, reach * (1.0 - i * 0.12), Color(color, 0.045), true, -1.0, true)
+		Ink.paint_stroke(get_canvas_item(), Rect2(14.0, size.y - 8.0, size.x - 28.0, 5.0), color)
 
 
 ## A pack: its name, how many cards it has and its chance, under its picture (icons/pack_<id>.png of its mod). One
