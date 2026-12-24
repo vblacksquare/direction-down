@@ -733,7 +733,10 @@ func _way_to(to: Dictionary) -> Vector3:
 	if to.kind == "hatch":
 		var way: Vector3 = to.pos - here
 		way.y = 0.0
-		return way.normalized() if way.length() > ShipBay.HATCH_HALF * 0.6 else Vector3.ZERO
+		# A fast hero needs metres to stop: let go of the keys in time, or it runs over the hatch and back for ever.
+		var speed := maxf(Vector2(p.velocity.x, p.velocity.z).dot(Vector2(way.x, way.z).normalized()), 0.0)
+		var brakes := speed * speed / (2.0 * PlayerMotor.tuned(p.stats, "ground_accel"))
+		return way.normalized() if way.length() - brakes > ShipBay.HATCH_HALF * 0.6 else Vector3.ZERO
 	match str(to.kind):
 		"zone":
 			arrive = float(world.evacuation.rules.radius) * 0.6
