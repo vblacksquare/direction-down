@@ -1,7 +1,7 @@
 extends RefCounted
 ## The altars of the ancients: risky deals. Each is an ordinary map object made with the same calls a mod has
 ## (api.map_object, api.sound), so a mod changes one by registering its id again (see docs/modding.md, Altars).
-## Each has an outline and a colour of its own (tools/blender/build_structures.py), so that one tells them apart. Prices and currency are those at difficulty 1. Numbers are placeholders until balancing.
+## Each has an outline and a light of its own (tools/blender/build_structures.py), so that one tells them apart. Prices and currency are those at difficulty 1. Numbers are placeholders until balancing.
 
 ## How far from the Challenge altar its guards rise, metres.
 const GUARD_RING := Vector2(6.0, 10.0)
@@ -13,6 +13,9 @@ const GUARD_STEP := 3.0
 const SPOT_TRIES := 12
 ## The structures are modelled as tall as houses and stand this share of it: 2 to 3 metres. Bodies are given unscaled.
 const STRUCTURE_SCALE := 1.0 / 3.0
+## The surfaces the structures share: what climbs the stone, and their chains.
+const ROOT := Color(0.2, 0.17, 0.12)
+const STEEL := Color(0.36, 0.38, 0.41)
 
 
 static func register(api: ModApi) -> void:
@@ -26,13 +29,13 @@ static func register(api: ModApi) -> void:
 		"item_chance": 0.25, "rarities": {"white": 80.0, "green": 18.0, "red": 2.0},
 		"hint": _blood_hint, "report": _blood_report}))
 	api.map_object(_with(altar, {"id": "altar_chance", "count": 2, "model": "models/altar_chance.glb", "voice": "voice_chance",
-		"body_size": Vector3(2.0, 6.0, 2.0), "glow": Color(1.0, 0.68, 0.1), "color": Color(0.5, 0.34, 0.13),
-		"trim": Color(0.72, 0.53, 0.23), "cost": 17.0, "cost_growth": 1.4, "chance": 0.45, "uses": 2,
+		"body_size": Vector3(3.1, 8.1, 0.9), "glow": Color(1.0, 0.62, 0.12), "lamp": Vector3(-0.3, 2.0, -0.28),
+		"color": Color(0.45, 0.45, 0.43), "trim": Color(0.4, 0.31, 0.19),
+		"paints": {"root": ROOT, "steel": STEEL, "patina": Color(0.29, 0.35, 0.29)}, "cost": 17.0, "cost_growth": 1.4, "chance": 0.45, "uses": 2,
 		"rarities": {"white": 72.0, "green": 24.0, "red": 4.0}, "hint": _chance_hint, "report": _chance_report}))
 	api.map_object(_with(altar, {"id": "altar_challenge", "count": 1, "model": "models/altar_challenge.glb", "voice": "voice_trial",
-		"body_size": Vector3(4.6, 4.9, 1.9), "glow": Color(0.62, 0.3, 1.0), "color": Color(0.15, 0.13, 0.17),
-		"trim": Color(0.34, 0.3, 0.33),
-		"paints": {"steel": Color(0.56, 0.58, 0.62)}, "deferred": true, "per_player": true,
+		"body_size": Vector3(5.0, 7.4, 2.4), "glow": Color(0.62, 0.3, 1.0), "lamp": Vector3(0.28, 4.1, -0.74), "lamp_reach": 1.1,
+		"color": Color(0.4, 0.41, 0.42), "trim": Color(0.5, 0.49, 0.46), "deferred": true, "per_player": true,
 		"rarities": {"green": 80.0, "red": 20.0}, "params": {"guards": 3, "guards_per_player": 2, "elite": true},
 		"on_use": _awaken, "hint": _challenge_hint, "report": _challenge_report}))
 

@@ -2826,7 +2826,8 @@ player now, `{currency, price}`: prices grow with the difficulty.
 | `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
 | `trim` | Colour of the surfaces named `plate` (plinths, cornices) |
-| `paints` | Since API 1.19. Colours of surfaces with names of your own, e.g. `{"wood": Color(0.3, 0.2, 0.1)}` |
+| `lamp`, `lamp_reach` | Since API 1.23. A light of the glow's colour that burns in the object until it is spent: where, `Vector3` in metres before `scale` (default `Vector3.ZERO`: none), and how far it reaches, metres (default 1.5) |
+| `paints` | Since API 1.19. Colours of surfaces with names of your own, e.g. `{"wood": Color(0.3, 0.2, 0.1)}`. Since API 1.23 a colour with an alpha below 1 makes it still water: seen through, and gone once the object is spent |
 | surface `weeds` | Grass round the foot of the model: takes the colour of the ground it stands on. On open ground an object leans with the slope and stands 5 cm deep in worn earth, so let the model reach a little below y = 0 |
 | `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
 | node `emblem` | Since API 1.19. A mesh node of this name in the .glb is a sign over the object: it hovers, turns its front (-Y in Blender) to the camera and is gone once the object is spent. Make it big and simple: it is what is read from afar |

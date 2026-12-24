@@ -282,20 +282,22 @@ takes a copy of a card and gives another of the same rarity. Cards come in packs
 "Реквием" (souls, songs and the risen dead), "Бастион" (blows put out and given back), "Реликвии" (old things with a
 will of their own) and the vows (each gives one thing and takes another). A chest draws the pack first, each with the same chance, then a card inside it.
 
-What a player walks up to and deals with stands 2 to 3 metres tall and is told from the others across the map by its
-outline, its material, its colour (the same on the minimap) and the sign over it, which goes out once it is spent:
+What a player walks up to and deals with stands 2 to 3 metres tall, all of it old grey stone of the ancients. One is told
+from the others across the map by its outline and by the light that burns in it (its colour is the same on the minimap),
+which goes out once it is spent:
 
-| | Outline | Made of | Colour | Sign |
-| --- | --- | --- | --- | --- |
-| Altar of blood | a headless giant on its knees, blood in its hands | stone | dark red | none |
-| Altar of chance | a thin column with the reels of a machine | brass | gold | a die |
-| Altar of challenge | a broad gate with horns, swords left before it | forged iron | violet | crossed swords |
-| Terminal | a stall under a striped awning | wood and cloth | turquoise | a hand of cards |
-| Exchanger | two crossed rings over toothed wheels | green bronze | green | two arrows |
-| Stone of the ancients | a hooded statue bent over a book | plain stone | none: no light in it | none |
+| | What it is | Its light |
+| --- | --- | --- |
+| Altar of blood | a headless giant on its knees, blood in its hands | dark red |
+| Altar of chance | two broken spires under an arch, dead bells on chains between them | gold: one bell is still alight |
+| Altar of challenge | two hooded guards, brow to brow and palm to palm | violet, kept between them |
+| Terminal | a stump turned to stone, full of niches with doors and things wrapped in linen | turquoise candles |
+| Exchanger | a broken ring, half dark and half pale, still water standing in it | green; the water runs out with the last use |
+| Stone of the ancients | a seated hooded statue with one arm, a book in its lap | none |
 
-Their models are built by `tools/blender/build_structures.py`, but for the altar of blood: it was grown from a concept
-(`docs/images/structures/concepts.jpg`) by an image-to-3D model and made fit for the game by `tools/blender/fit_structure.py`.
+All six follow one drawing, `docs/images/structures/concepts.jpg`. Five are carved by formula
+(`tools/blender/build_structures.py`, its tools for stone are in `stone.py`); the altar of blood was grown from the drawing
+by an image-to-3D model and made fit for the game by `tools/blender/fit_structure.py`.
 They are modelled three times as large as they stand (`STRUCTURE_SCALE` in `mods/core/altars.gd`).
 `tools/blender/preview_level.py --put` stands them in a level.
 

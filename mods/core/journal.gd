@@ -25,9 +25,8 @@ func register() -> void:
 
 func _stone() -> void:
 	api.map_object({"id": "record_stone", "count": 1, "placement": _far_from_landing, "model": "models/record_stone.glb",
-		"body_size": Vector3(2.4, 7.0, 2.4), "scale": Altars.STRUCTURE_SCALE, "upright": true, "obstacle": true, "bot": false, "mark": "dot", "sound": "altar_use", "voice": "voice_stone",
-		"glow": Color(0.92, 0.95, 1.0), "color": Color(0.45, 0.445, 0.42),
-		"trim": Color(0.5, 0.49, 0.46),
+		"body_size": Vector3(4.7, 6.5, 3.1), "scale": Altars.STRUCTURE_SCALE, "upright": true, "obstacle": true, "bot": false, "mark": "dot", "sound": "altar_use", "voice": "voice_stone",
+		"glow": Color(0.92, 0.95, 1.0), "color": Color(0.45, 0.45, 0.43), "trim": Color(0.6, 0.56, 0.46),
 		"hint": _hint, "report": _report})
 
 
