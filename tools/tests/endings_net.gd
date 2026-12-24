@@ -6,6 +6,9 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/endings_net.gd
 ## PORT=n in the environment picks the server's port.
 
+## For run.gd: two servers and three joins, on a machine that may be busy with other tests.
+const TIME_LIMIT := 400.0
+
 var _failed := 0
 var _welcomed: Array = []
 var _main: Node
@@ -97,6 +100,13 @@ func _lost() -> void:
 	await _until(func() -> bool: return _world.hud.run_screen.visible, 12.0)
 	_check("it ends by itself and the results come", _world.hud.run_screen.visible, true)
 	_check("... with the sound as it was", _effects(), effects)
+	# The same news as the server gives one who was not there as the run ended.
+	var told := ending.summary.merged({"late": true})
+	ending.dismiss()
+	_world.hud.hide_run_summary()
+	_world._s_run_over(told)
+	_check("one who joins after the end gets the results, not the ending",
+		[_world.hud.run_screen.visible, _world.ending], [true, null])
 	_leave()
 	_stop()
 
@@ -121,13 +131,14 @@ func _press() -> void:
 	Input.parse_input_event(released)
 
 
+## Starts a server whose runs end as `end` says (--test-end-run) and joins it.
 func _join(end: String) -> bool:
-	_welcomed.clear()
-	_world = null
 	var args := PackedStringArray(["--path", ProjectSettings.globalize_path("res://"), "--headless", "--", "--server",
 		"--local", "--no-lobby", "--port=%d" % _port, "--test-end-run=%s" % end, "--max-enemies=8", "--seed=1",
-		"--invulnerable", "--quit-after-sec=80"])
+		"--invulnerable", "--quit-after-sec=200"])
 	_pid = OS.create_process(OS.get_executable_path(), args)
+	_welcomed.clear()
+	_world = null
 	for attempt in 60:
 		if Net.connect_to("127.0.0.1", _port) != OK:
 			continue
@@ -139,9 +150,10 @@ func _join(end: String) -> bool:
 			break
 		Net.disconnect_from_server()
 	_lobby.send_join("", "")
-	await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
-	_check("joined", _world != null and _world.local_player != null, true)
-	return _world != null
+	var there := func() -> bool: return _world != null and _world.hud != null and _world.local_player != null
+	await _until(there, 90.0)
+	_check("joined", there.call(), true)
+	return there.call()
 
 
 func _enter() -> void:

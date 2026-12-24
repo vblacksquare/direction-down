@@ -119,6 +119,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Messages between server and clients](#messages-between-server-and-clients)
 - [Console commands](#console-commands)
 - [The intro](#the-intro)
+- [The endings](#the-endings)
 - [Gamepad](#gamepad)
 - [Hints for a newcomer](#hints-for-a-newcomer)
 - [Settings of your own](#settings-of-your-own)
@@ -560,6 +561,7 @@ never checked. Private repositories are not supported.
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.intro({...})` | The opening before the first run, see [The intro](#the-intro) |
+| `api.ending({...})` | What is seen at the end of a run, before its results, see [The endings](#the-endings) |
 | `api.ambience({...})` | A layer of the sound of a place, see [The sound of a place](#the-sound-of-a-place) |
 | `api.ambient_life({...})` | Harmless creatures and small motion, see [Life and small motion](#life-and-small-motion) |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
@@ -619,12 +621,12 @@ again after a reload, with `ctx.reload`).
 Kinds: `stat, rarity, pack, item, enemy, effect, ability, character, projectile, sound, enemy attack, attack shape,
 alarm, camp, elite, music, ambience, ambient life, planet, weather, ground mark, mode, difficulty, modifier,
 achievement, kit, skin, record, place, command, hint, action, damage type, currency, threat stage, ping kind, phrase,
-level piece, effect look, look, animation, map object, entity`.
+level piece, effect look, look, animation, map object, entity, ending`.
 
 `api.remove` takes away: `pack` (its cards are no longer given), `item, enemy, elite, map object, planet, camp, alarm,
 character` (one always stays), `kit, skin, achievement, record, place, mode` (not `story` or `trial`), `difficulty,
 modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, look, animation, hint, phrase, command,
-threat stage, entity`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
+threat stage, entity, ending`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
 of the content goes along: camps lose removed guards (and go, if none is left), characters and elites lose removed
 items, a removed planet is skipped on the journey and its boss does not move elsewhere. Saved runs go on without what
 was removed. What your own code, or another mod's, names by id may be gone: ask `Content.items.has(id)`.
@@ -4857,6 +4859,57 @@ api.intro({"length": 12.0, "build": func(screen: IntroScreen) -> void:
 ```
 
 No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen.finish()` ends it.
+
+## The endings
+
+Since API 1.22. Between the end of a run and its table of results each player sees a short ending: a few lines over a
+picture, skipped by any key or button, for that player only. The game has two: `home` (a won journey: the party aboard
+the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall while the
+enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
+who joins after the end gets the results at once.
+
+An ending is data, like the intro. A client or both-side mod adds one, or replaces the game's by giving its id:
+
+```gdscript
+api.ending({"id": "home_alone", "won": true, "priority": 1,
+    "when": {"journey": true, "players_max": 1},
+    "picture": "ship",  # "ship", "world" or "" for none of the game's
+    "lines": [["MYMOD_END_1", 4.0], ["MYMOD_END_2", 4.0]]})
+```
+
+Of the endings for that outcome whose `when` holds, the one with the highest `priority` is shown, the later registered
+of two equals. None: the results come at once.
+
+`when` is a `func(facts) -> bool` or a table, all of which has to hold:
+
+| Key | Holds when |
+|---|---|
+| `journey`, `teams` | the run was a journey; it was teams against each other |
+| `mode`, `planet` | the id of the mode; of the planet the run ended on (`""`: the first) |
+| `burned` | that planet was burned on the way |
+| `planets_min`, `planets_max` | so many planets were cleared |
+| `lost_min`, `lost_max` | so many of the party did not come back |
+| `players_min`, `players_max` | so many set out |
+| `time_min`, `time_max` | the run took so many seconds |
+
+`lines` are `[translation key, seconds, when?]`. A group `[line, line, ...]` in their place says the first of its lines
+whose `when` holds, so that one ending speaks of many runs:
+
+```gdscript
+"lines": [
+    [["MYMOD_CITY", 4.0, {"burned": "native_city"}], ["MYMOD_ELSE", 4.0]],
+    ["MYMOD_NAMES", 4.0, {"lost_min": 1}],  # "{names} stayed."
+]
+```
+
+A line's words may hold `{names}` (who did not come back), `{planets}` and `{minutes}`.
+
+`build` is a `func(screen: EndingScreen)` that draws on the screen over the picture, or all of it with `"picture": ""`.
+`length` sets the seconds; no ending lasts longer than 30. `screen.facts` are the facts above, `screen.time` how far
+it is, `screen.finish()` ends it.
+
+The game's endings are changed and removed like other content:
+`api.patch("ending", "lost", func(def): def.lines = [["MYMOD_LOST", 3.0]])`, `api.remove("ending", "home")`.
 
 ## Gamepad
 

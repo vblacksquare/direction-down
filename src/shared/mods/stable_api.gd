@@ -336,6 +336,10 @@ const LIST := {
 	"IntroScreen": ["res://src/client/intro_screen.gd", "client; given to the `build` of `api.intro`", {
 		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now",
 	}],
+	"EndingScreen": ["res://src/client/ending_screen.gd", "client; given to the `build` of `api.ending`, since API 1.22", {
+		"time": "Seconds gone", "length": "Seconds it lasts", "finish": "Ends it now: the results come",
+		"facts": "What happened in the run, as the `when` of `api.ending` is asked about",
+	}],
 	"SurfaceWalk": ["res://src/shared/surface_walk.gd", "static, on both sides; for a body with the stat `surface_walk`", {
 		"normal": "Of the wall or ceiling it holds on to, or zero", "up": "Which way is up for the body",
 		"leap": "Flies it straight on and onto what it meets, for `AbilityDef.predict`", "leaping": "Whether it does",

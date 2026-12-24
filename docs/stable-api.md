@@ -650,6 +650,17 @@ Client; given to the `build` of `api.intro`.
 | `var length` | Seconds it lasts |
 | `func finish() -> void` | Ends it now |
 
+### EndingScreen
+
+Client; given to the `build` of `api.ending`, since API 1.22.
+
+| Member | |
+| --- | --- |
+| `var time` | Seconds gone |
+| `var length` | Seconds it lasts |
+| `func finish() -> void` | Ends it now: the results come |
+| `var facts: Dictionary` | What happened in the run, as the `when` of `api.ending` is asked about |
+
 ### SurfaceWalk
 
 Static, on both sides; for a body with the stat `surface_walk`.
