@@ -28,8 +28,12 @@ static func slab(size: Vector2, cut: Vector2 = Vector2.ZERO, rough: float = 3.0,
 	var key := [size, cut, rough, seed]
 	if _shapes.has(key):
 		return _shapes[key]
-	# Never so rough that opposite sides could meet: such a polygon can't be drawn.
-	rough = minf(rough, minf(size.x, size.y) * 0.2)
+	# Never so slanted nor so rough that opposite sides could meet: such a polygon can't be drawn (a stripe a few
+	# pixels wide, say).
+	cut = cut.clampf(-size.x * 0.4, size.x * 0.4)
+	var top := size.x - maxf(cut.x, 0.0) - maxf(-cut.y, 0.0)
+	var bottom := size.x - maxf(-cut.x, 0.0) - maxf(cut.y, 0.0)
+	rough = minf(rough, minf(minf(top, bottom), size.y) * 0.2)
 	var corners := PackedVector2Array([
 		Vector2(maxf(cut.x, 0.0), 0.0), Vector2(size.x - maxf(-cut.y, 0.0), 0.0),
 		Vector2(size.x - maxf(cut.y, 0.0), size.y), Vector2(maxf(-cut.x, 0.0), size.y)])
