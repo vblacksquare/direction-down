@@ -1680,7 +1680,7 @@ func _scan_bodies(i: int, def: EnemyDef, p: Vector3, np: Vector3, heading: Vecto
 		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
-				if j != i and carrier[j] != i and vel[j].y <= 0.01 and appearing[j] <= 0.0:
+				if j != i and alive[j] == 1 and carrier[j] != i and vel[j].y <= 0.01 and appearing[j] <= 0.0:
 					var jd := defs[etype[j]]
 					if jd.fly_height <= 0.0:
 						var q := pos[j]
@@ -2452,7 +2452,7 @@ func _separation(i: int, on: int, p: Vector3, radius: float, height: float, desi
 				var l2 := dx * dx + dz * dz
 				# Most are not touching: out before anything else is looked at.
 				if l2 >= min_d * min_d or j == i or q.y >= high or q.y + _height[j] <= low or _weight[j] < 0.0 \
-						or j == on or carrier[j] == i:
+						or j == on or carrier[j] == i or alive[j] == 0:
 					j = _next[j]
 					continue
 				var theirs := _weight[j]
