@@ -1768,6 +1768,7 @@ func send_level_state(peer: int) -> void:
 	evacuation.send_to(peer)
 	flight.send_to(peer)
 	objectives.send_to(peer)
+	send_weather(peer)
 	currencies.send_to(peer)
 	enemies.sides.send_to(peer)
 	_s_alarms.rpc_id(peer, director.alarms.raised)
@@ -1796,6 +1797,8 @@ func _reset_run(choose: bool = true) -> void:
 	difficulty_floor = 1.0
 	growth_ahead = 0.0
 	Dials.new_run()
+	if level and level.weather:
+		level.weather.called = {}
 	_clear_level()
 	if looks:
 		looks.clear()
@@ -2293,6 +2296,8 @@ func _s_new_run() -> void:
 	run_time = 0.0
 	if looks:
 		looks.clear()
+	if level and level.weather:
+		level.weather.called = {}
 	print("[client] new run")
 	for p: Player in players.values():
 		p.arrive()
@@ -2459,6 +2464,38 @@ func item_open(id: String) -> bool:
 ## The evacuation as this side knows it (Evacuation.state), stage "none" while there is none.
 func evacuation_state() -> Dictionary:
 	return evacuation.state() if is_server else evacuation_view.state
+
+
+## Server: brings the weather `id` (WeatherDef) over the level, turning into it over WeatherClock.CHANGE seconds, and
+## keeps it until another call, the next level or the next run. "" gives the level back its own weather. False: there is
+## no such weather, or nothing to let go.
+func set_weather(id: String) -> bool:
+	if not is_server or level == null or level.weather == null:
+		return false
+	if id != "" and not Content.weathers.has(id):
+		return false
+	if id == "" and str(level.weather.called.get("weather", "")) == "":
+		return false
+	if id != "" and str(level.weather.called.get("weather", "")) == id:
+		return true
+	var call := {"weather": id, "before": level.weather.at(run_time).weather, "since": run_time}
+	level.weather.called = call
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_weather.rpc_id(rp, call)
+	return true
+
+
+## A player who joins (or comes back) gets the weather as it was called.
+func send_weather(peer: int) -> void:
+	if level.weather and not level.weather.called.is_empty():
+		_s_weather.rpc_id(peer, level.weather.called)
+
+
+@rpc("authority", "reliable")
+func _s_weather(call: Dictionary) -> void:
+	if level.weather:
+		level.weather.called = call
 
 
 ## Server: the sea of a level with a tide goes to `height` (metres, the flat ground is 0) over `seconds` and stays

@@ -4014,6 +4014,16 @@ api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8
 | `lightning` | Seconds between two strokes on average; 0: none |
 | `sound`, `thunder_sound` | A loop heard everywhere; the thunder |
 
+**On command** (since API 1.21). `world.set_weather(id)` (server) brings a weather over the level whatever its clock
+says, turning into it as any other change does, and keeps it until another call, the next level or the next run; `""`
+gives the level its own weather back. Players who join later get it too.
+
+```gdscript
+api.on("boss.phase", func(ctx: Dictionary) -> void:
+	if ctx.phase == 2:
+		ctx.world.set_weather("snow"))
+```
+
 `weather.choose` may change every choice, and with `seconds` make the weather change more often; it runs on every computer, so the mod has to be `both` and go by what is in the
 context only. On clients `weather.changed` and `weather.strike` tell what goes on. A shader of a mod can include
 `res://src/client/weather_surface.gdshaderinc` (after `meadow.gdshaderinc`) to get wet and covered like the ground.

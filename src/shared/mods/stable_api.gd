@@ -82,6 +82,7 @@ const LIST := {
 		"alive_player_targets": "Server: `[peer, position]` of every living player",
 		"call_tide": "Server: calls the sea to a height over some seconds; false on a level without a tide",
 		"release_tide": "Server: gives a called sea back to its clock",
+		"set_weather": "Server, since API 1.21: brings a weather over the level and keeps it; \"\" gives the level its own back",
 		"current_at": "Metres a second the water and the attacks under way drag whoever stands there",
 		"item_open": "Server: whether a card may be given: not locked, or somebody in the match has earned it",
 		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home",

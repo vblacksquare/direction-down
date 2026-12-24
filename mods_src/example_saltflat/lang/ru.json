@@ -1,0 +1,16 @@
+{
+	"MODE_EXAMPLE_SALTFLAT": "Соляная пустошь",
+	"MODE_EXAMPLE_SALTFLAT_DESC": "Соберите соль, оплатите алтарь и разбейте Соляного идола.",
+	"PLANET_EXAMPLE_SALTFLAT": "Соляная пустошь",
+	"PLANET_EXAMPLE_SALTFLAT_DESC": "Дно моря, которого больше нет.",
+	"CURRENCY_EXAMPLE_SALTFLAT_SALT": "Соль",
+	"OBJECT_EXAMPLE_SALTFLAT_TRADER_NAME": "меняла соли",
+	"OBJECT_EXAMPLE_SALTFLAT_ALTAR_NAME": "соляной алтарь",
+	"ENEMY_EXAMPLE_SALTFLAT_IDOL": "Соляной идол",
+	"ITEM_EXAMPLE_SALTFLAT_CRUST_NAME": "Соляная корка",
+	"ITEM_EXAMPLE_SALTFLAT_BARED_HEART_NAME": "Голое сердце",
+	"EXAMPLE_SALTFLAT_TRADE": "Предмет за соль: чаще обычный (70%), реже необычный (30%)",
+	"EXAMPLE_SALTFLAT_OFFER": "Призвать идола: платит вся команда, каждый по своему запасу",
+	"EXAMPLE_SALTFLAT_GATHER": "Соль для алтаря: {0} из {1}",
+	"EXAMPLE_SALTFLAT_BREAK": "Разбейте Соляного идола"
+}

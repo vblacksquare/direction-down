@@ -1,0 +1,11 @@
+{
+	"id": "example_saltflat",
+	"name": "Example: The Salt Flats (a run of its own)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.21",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru"],
+	"description": "Пример: свой забег. Планета из своих кусков, соль вместо золота для главного, торговец, алтарь, мини-босс в две фазы, соляная буря и своя музыка."
+}
