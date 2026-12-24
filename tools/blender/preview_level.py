@@ -8,6 +8,8 @@ First dump a level with headless Godot, then render it here (from the project ro
         --eye -52,8 --look -40,0,5
 
 `--eye X,Z[,H]` is the camera (H metres above the ground, 2.4 by default), `--look X,Z[,H]` what it looks at.
+`--put "altar_blood:-10,4;chest_small:3,8"` stands map objects there, in the colours of their definitions (the dump has
+them); `--models DIR` takes their .glb from another folder, to compare. A sign over a structure is turned to the camera.
 Several shots of one level: `--shots "name:eye:look;name:eye:look"` with `--out` a folder. `--size 1280x720`.
 
 The materials imitate the game's shaders (terrain, relic, grass, sky, haze) with Blender nodes: it shows the
@@ -636,6 +638,53 @@ def add_props():
             bpy.context.scene.collection.objects.link(o)
 
 
+def object_material(kind, name, height):
+    """vessel.gdshader, and the glow of the neon parts."""
+    look = META["objects"][kind]
+    m, k = material("o_%s_%s" % (kind, name))
+    if name == "neon":
+        fog_and_out(k, principled(k, (0.05, 0.05, 0.05), 0.7, emit=tuple(srgb_linear(look["glow"]) * 1.8)))
+        return m
+    tone = {"body": look["color"], "plate": look["trim"], "iron": (0.035, 0.035, 0.05), "weeds": (0.27, 0.29, 0.185),
+            **look.get("paints", {})}[name]
+    where = k.xyz(k.new("ShaderNodeTexCoord").outputs["Object"])
+    worn = k.xyz(k.attr("Color")["Color"])
+    up = k.lerp(k.step(0.0, 0.8, k.m("DIVIDE", where[2], height)), 0.72, 1.12)
+    stain = k.lerp(k.noise(k.new("ShaderNodeNewGeometry").outputs["Position"], 2.0), 0.82, 1.14)
+    shade = k.m("MULTIPLY", k.m("MULTIPLY", up, stain), k.lerp(k.step(0.2, 0.85, worn[1]), 0.4, 1.0))
+    col = k.v("SCALE", tuple(srgb_linear(tone)), scale=shade)
+    if name != "weeds":
+        col = k.mix(k.m("SUBTRACT", 1.0, worn[0]), col, k.v("ADD", k.v("SCALE", col, scale=1.55), (0.025, 0.028, 0.032)))
+    fog_and_out(k, painted(k, col))
+    return m
+
+
+def add_objects():
+    """The map objects of --put. Returns their signs, which face whoever looks."""
+    signs = []
+    for entry in filter(None, opts.get("--put", "").split(";")):
+        kind, at = entry.split(":")
+        x, z = [float(v) for v in at.split(",")]
+        look = META["objects"][kind]
+        path = look["glb"]
+        if "--models" in opts:
+            path = os.path.join(opts["--models"], os.path.basename(path))
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        new = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+        height = max(o.dimensions.z for o in new)
+        for o in new:
+            for i, slot in enumerate(o.data.materials):
+                o.data.materials[i] = object_material(kind, slot.name.split(".")[0], height)
+            local = o.matrix_world.translation.copy() * look["scale"]
+            o.rotation_mode = "XYZ"
+            o.scale = (look["scale"],) * 3
+            o.location = (x + local.x, -z + local.y, ground(x, z) - 0.05 + local.z)
+            if o.name.startswith("emblem"):
+                signs.append(o)
+    return signs
+
+
 # --- Scatter ---------------------------------------------------------------------------------------------
 
 def lattice(p):
@@ -917,6 +966,7 @@ def main():
     add_far_ground()
     add_tide()
     add_props()
+    signs = add_objects()
     add_light(scene)
     cam = bpy.data.cameras.new("cam")
     cam.clip_end = 6000
@@ -934,6 +984,8 @@ def main():
             bpy.data.objects.remove(o, do_unlink=True)
         add_scatter((e[0], ey, e[1]))
         co.location = (e[0], -e[1], ey)
+        for o in signs:
+            o.rotation_euler = (0, 0, math.atan2(co.location.y - o.location.y, co.location.x - o.location.x) + math.pi / 2)
         co.rotation_euler = (Vector((l[0], -l[1], ly)) - co.location).to_track_quat("-Z", "Y").to_euler()
         path = os.path.join(opts["--out"], name + ".png") if name else opts["--out"]
         scene.render.filepath = os.path.abspath(path)

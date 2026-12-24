@@ -29,6 +29,8 @@ func _ready() -> void:
 	add_child(_world)
 	_world.setup_server(SEEDS[0])
 	_world.set_physics_process(false)
+	# Its enemy walks straight at the hero.
+	_world.set_rule("enemy_mood_time", 0.0, "test")
 
 
 func _physics_process(_delta: float) -> void:
@@ -314,6 +316,8 @@ func _run_enemy(p: Player, spot: Vector3, time: float) -> float:
 
 
 func _check_client() -> void:
+	# The bodies of the structures are part of the ground as well; a client puts them there with the objects.
+	_world.objects._clear()
 	var server := _world.level
 	var level := Level.new()
 	add_child(level)

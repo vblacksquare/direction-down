@@ -2589,11 +2589,15 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 | `breakable`, `hit_radius` | Also used by hitting it: any blow through `world.melee_targets`, or `world.objects.strike_ray(player, from, to)` |
 | `body_size` | The solid box players and shots run into, `Vector3` in metres before `scale` (default 1.2 x 0.7 x 0.8); `Vector3.ZERO` to walk through it |
 | `obstacle` | Since API 1.18. `true`: the body is part of the ground too, so enemies go round it (or over it, up to 0.7 m high) and projectiles stop on it. Without it they pass through |
+| `upright` | Since API 1.19. `true` for a structure: it stands straight on a slope (let the model reach a metre below y = 0) and is placed on fairly level open ground with room for its whole body, apart from the others |
+| `reach` | Since API 1.19. How far from its middle a player can use it, metres. By default 2.5, or 1.2 past the corner of a wider body |
 | `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
 | `trim` | Colour of the surfaces named `plate` (plinths, cornices) |
+| `paints` | Since API 1.19. Colours of surfaces with names of your own, e.g. `{"wood": Color(0.3, 0.2, 0.1)}` |
 | surface `weeds` | Grass round the foot of the model: takes the colour of the ground it stands on. On open ground an object leans with the slope and stands 5 cm deep in worn earth, so let the model reach a little below y = 0 |
 | `lid_turn`, `lid_move` | A mesh node named `lid` in the .glb opens: from where it stood it turns by `lid_turn` (degrees, `Vector3`, about its own origin: put that on the hinge; default `(112, 0, 0)`, back over the rear edge) and moves by `lid_move` (metres). Light and sparks come by themselves |
+| node `emblem` | Since API 1.19. A mesh node of this name in the .glb is a sign over the object: it hovers, turns its front (-Y in Blender) to the camera and is gone once the object is spent. Make it big and simple: it is what is read from afar |
 | `look` | `func(def) -> Node3D`, a look of your own (client) |
 | `update` | Since API 1.18. `func(node, object)`, client: called when the object appears (also for one who joins) and on every change of `tries`, `wins`, `state`, `used` or `moving`. `node` is the object's node, what `look` made is its child `"Look"` |
 | `mark` | On the minimap: `"chest"`, `"altar"` (a bigger diamond), `"dot"` (default) or `""` |

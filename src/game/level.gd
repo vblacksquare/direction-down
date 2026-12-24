@@ -19,6 +19,9 @@ const WALL_DEPTH := 12.0
 ## A prop's top this much above the ground counts as "on height", if it is at least HIGH_SIZE wide.
 const HIGH_MIN := 0.8
 const HIGH_SIZE := 1.4
+## Places tried for something that needs room (ground_point), and how far the ground there may rise or fall, metres.
+const ROOM_TRIES := 60
+const ROOM_STEP := 0.6
 ## Height map resolution, metres per cell.
 const HCELL := 0.5
 ## Terrain collision is built in chunks of this many metre squares per side.
@@ -302,7 +305,13 @@ func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3:
 	return ground_point(r)
 
 
-func ground_point(r: RandomNumberGenerator) -> Vector3:
+## `room`: metres round the point that must be free and close to level too, for something that big.
+func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3:
+	if room > 0.0:
+		for attempt in ROOM_TRIES:
+			var at := ground_point(r)
+			if _room_ok(at, room):
+				return at
 	var p := Vector3.ZERO
 	for attempt in 200:
 		var x := r.randf_range(-map_half + 5.0, map_half - 5.0)
@@ -534,6 +543,20 @@ func _chest_spot_ok(p: Vector3) -> bool:
 	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0) or (tide and tide.floods(p)):
 		return false
 	return absf(layout.terrain_at(p.x + 1.0, p.z) - p.y) < 0.7 and absf(layout.terrain_at(p.x, p.z + 1.0) - p.y) < 0.7
+
+
+## Whether everything within `room` metres of `p` is dry open ground, about as high as `p`.
+func _room_ok(p: Vector3, room: float) -> bool:
+	if target_rect.grow(3.0 + room).has_point(Vector2(p.x, p.z)):
+		return false
+	for ring: float in [0.5, 1.0, 1.4]:
+		for k in 8:
+			var at := p + Vector3(room * ring, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0)
+			var ground := layout.terrain_at(at.x, at.z)
+			if height_at(at.x, at.z) > ground + 0.05 or layout.is_water(at.x, at.z, 0.5) or (tide and tide.floods(at)) \
+					or absf(ground - p.y) > ROOM_STEP * maxf(ring, 1.0):
+				return false
+	return true
 
 
 # --- Collision and height map -------------------------------------------------

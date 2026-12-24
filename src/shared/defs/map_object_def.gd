@@ -6,6 +6,9 @@ extends RefCounted
 ## How many appear: with a `group` (see ModApi.map_object_group) the group has one count and its members
 ## are rolled by `weight`; without a group the object has its own `count`.
 
+## A player standing against the corner of a body still reaches the object: metres past the corner.
+const BESIDE := 1.2
+
 var id := ""
 var name_key := ""
 var group := ""
@@ -72,6 +75,10 @@ var remove_on_use := false
 ## The solid box players and shots run into, metres before `scale`, standing on the object's origin (used or not);
 ## Vector3.ZERO for something to walk through. The same on server and clients: it never comes from the model.
 var body_size := Vector3(1.2, 0.7, 0.8)
+## A structure: it stands straight whatever the slope, and is put on level ground with room for its whole body.
+var upright := false
+## How far from its middle (metres) a player can use it; 0: MapObjects.RANGE, or more round a body wider than that.
+var reach := 0.0
 # --- Looks and sound (clients) ----------------------------------------------
 ## A .glb with "body" and "neon" surfaces (relative to the mod's folder); without one, a box.
 var model := ""
@@ -79,6 +86,8 @@ var scale := 1.0
 var color := Color(0.16, 0.17, 0.2)
 ## Colour of the "plate" parts: plinths, cornices.
 var trim := Color(0.43, 0.435, 0.43)
+## Colours of surfaces with names of your own: name -> Color (wood, cloth...).
+var paints: Dictionary = {}
 ## How the node "lid" of the model lies once it is open, from where it was: turned by this (degrees) about its
 ## origin, and moved (metres).
 var lid_turn := Vector3(112.0, 0.0, 0.0)
@@ -142,6 +151,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	scale = float(d.get("scale", 1.0))
 	color = d.get("color", color)
 	trim = d.get("trim", trim)
+	paints = d.get("paints", {})
 	lid_turn = d.get("lid_turn", lid_turn)
 	lid_move = d.get("lid_move", lid_move)
 	rarity = str(d.get("rarity", ""))
@@ -149,7 +159,19 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	look = d.get("look", Callable())
 	update = d.get("update", Callable())
 	obstacle = bool(d.get("obstacle", false))
+	upright = bool(d.get("upright", false))
+	reach = float(d.get("reach", 0.0))
 	mark = str(d.get("mark", "dot"))
 	ping = str(d.get("ping", ""))
 	sound = str(d.get("sound", ""))
 	mod_id = p_mod_id
+
+
+## Metres from its middle to the farthest corner of its body.
+func footprint() -> float:
+	return Vector2(body_size.x, body_size.z).length() * 0.5 * scale
+
+
+## How far from its middle a player can use it, metres.
+func use_range() -> float:
+	return reach if reach > 0.0 else maxf(MapObjects.RANGE, footprint() + BESIDE)

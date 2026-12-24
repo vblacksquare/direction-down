@@ -12,6 +12,8 @@ const SPACING := 2.0
 const PLACE_ATTEMPTS := 8
 ## Clear ground kept round the start of the map, metres from its middle: players appear there.
 const START_CLEAR := 7.0
+## The item of a structure lands this far past the corner of its body, metres, or farther.
+const PAST_BODY := 0.6
 ## A shot that stopped this close to an object's body hit it.
 const SKIN := 0.1
 ## The most of its health a player can be asked for.
@@ -45,6 +47,12 @@ static func def_of(object: Dictionary) -> MapObjectDef:
 	return Content.map_objects.get(object.kind)
 
 
+## How far from its middle a player can use the object, metres.
+static func use_range(object: Dictionary) -> float:
+	var def := def_of(object)
+	return def.use_range() if def else RANGE
+
+
 func cost_of(object: Dictionary) -> int:
 	var def := def_of(object)
 	return price(def.cost * pow(def.cost_growth, int(object.get("tries", 0))), world.difficulty)
@@ -64,15 +72,18 @@ static func health_price(hp: float, share: float) -> float:
 	return pay if pay >= 1.0 and hp - pay >= 1.0 else 0.0
 
 
-## The nearest object still to be used within max_dist, or {}.
-func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary:
+## The nearest object still to be used within max_dist, or {}; by default within the reach of each.
+func nearest(pos: Vector3, max_dist: float = 0.0) -> Dictionary:
 	var best: Dictionary = {}
-	var best_d2 := max_dist * max_dist
+	var best_d2 := INF
 	for o: Dictionary in list.values():
 		if o.used:
 			continue
 		var d2 := pos.distance_squared_to(o.pos)
-		if d2 < best_d2:
+		if d2 >= best_d2:
+			continue
+		var far := max_dist if max_dist > 0.0 else use_range(o)
+		if d2 < far * far:
 			best_d2 = d2
 			best = o
 	return best
@@ -94,7 +105,7 @@ func _make_solid(object: Dictionary) -> void:
 	body.collision_layer = 1
 	body.collision_mask = 0
 	body.add_child(shape)
-	body.transform = _seat(object.pos)
+	body.transform = _seat(object.pos, def)
 	world.add_child(body)
 	object["body"] = body
 	if def.obstacle and not _moving.has(object.id):
@@ -275,7 +286,7 @@ func tick(delta: float) -> void:
 		o.pos = at
 		for part: String in ["body", "node"]:
 			if o.has(part):
-				o[part].transform = _seat(at)
+				o[part].transform = _seat(at, def_of(o))
 		if share >= 1.0:
 			o.erase("moving")
 			var def := def_of(o)
@@ -333,7 +344,7 @@ func _place(def: MapObjectDef) -> void:
 	var spot: Variant = null
 	for attempt in PLACE_ATTEMPTS:
 		spot = _spot(def)
-		if spot == null or _free(spot):
+		if spot == null or _free(spot, def):
 			break
 	if spot == null:
 		return
@@ -352,14 +363,17 @@ func _spot(def: MapObjectDef) -> Variant:
 			return level.chest_point(world.rng, 1.0)
 		"mixed":
 			return level.chest_point(world.rng, def.high_share)
-	return level.ground_point(world.rng)
+	return level.ground_point(world.rng, def.footprint() if def.upright else 0.0)
 
 
-func _free(pos: Vector3) -> bool:
-	if Vector2(pos.x, pos.z).length() < START_CLEAR:
+func _free(pos: Vector3, def: MapObjectDef) -> bool:
+	var room := def.footprint() if def.upright else 0.0
+	if Vector2(pos.x, pos.z).length() < START_CLEAR + room:
 		return false
 	for o: Dictionary in list.values():
-		if pos.distance_squared_to(o.pos) < SPACING * SPACING:
+		var other := def_of(o)
+		var apart := SPACING + room + (other.footprint() if other and other.upright else 0.0)
+		if pos.distance_squared_to(o.pos) < apart * apart:
 			return false
 	return true
 
@@ -463,7 +477,7 @@ func choose(p: Player, id: int, key: Variant) -> String:
 		return "HUD_TRADE_GONE"
 	var def := def_of(object)
 	# A little past the reach of the interact key: the player may have moved while the choice was on its way.
-	if not def.choose.is_valid() or p.position.distance_to(object.pos) > RANGE + TradePanel.LEASH:
+	if not def.choose.is_valid() or p.position.distance_to(object.pos) > use_range(object) + TradePanel.LEASH:
 		return "HUD_TRADE_GONE"
 	# The panel was opened past these, but a choice can be sent without it: asked again.
 	var refusal := "HUD_OBJECT_BUSY" if object.get("busy", false) else ""
@@ -585,7 +599,7 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 		if item == null or item.hidden:
 			world.give_item(taker, item_id)
 		else:
-			world.pickups.launch(item_id, object.pos, taker)
+			world.pickups.launch(item_id, object.pos, taker, def.footprint() + PAST_BODY if def.upright else 0.0)
 	return item_id
 
 
@@ -662,7 +676,7 @@ func strike_ray(p: Player, from: Vector3, to: Vector3) -> void:
 func _stopped_at(object: Dictionary, point: Vector3) -> bool:
 	var size := def_of(object).body_size * def_of(object).scale
 	var box := AABB(Vector3(-size.x * 0.5, 0.0, -size.z * 0.5), size).grow(SKIN)
-	return size != Vector3.ZERO and box.has_point(_seat(object.pos).affine_inverse() * point)
+	return size != Vector3.ZERO and box.has_point(_seat(object.pos, def_of(object)).affine_inverse() * point)
 
 
 func _breakable() -> Array:
@@ -697,7 +711,7 @@ func _take_in(e: Array, visuals: bool) -> void:
 	if visuals:
 		o["node"] = MapObjectView.make(def)
 		world.add_child(o.node)
-		o.node.transform = _seat(o.pos)
+		o.node.transform = _seat(o.pos, def)
 		if o.used:
 			MapObjectView.set_used(o.node, def)
 		elif def.health_cost > 0.0 or o.state.get("awake", false):
@@ -710,11 +724,14 @@ func _take_in(e: Array, visuals: bool) -> void:
 		_update(o)
 
 
-## Where an object stands: on open ground a little sunk and leaning with the slope, on a platform upright.
-func _seat(pos: Vector3) -> Transform3D:
+## Where an object stands: on open ground a little sunk and leaning with the slope, on a platform upright, as a structure
+## (MapObjectDef.upright) is everywhere.
+func _seat(pos: Vector3, def: MapObjectDef) -> Transform3D:
 	var layout := world.level.layout if world.level else null
 	if layout == null or absf(pos.y - layout.terrain_at(pos.x, pos.z)) > 0.3:
 		return Transform3D(Basis(), pos)
+	if def and def.upright:
+		return Transform3D(Basis(), Vector3(pos.x, layout.terrain_at(pos.x, pos.z) - SUNK, pos.z))
 	var d := 0.6
 	var up := Vector3(layout.terrain_at(pos.x - d, pos.z) - layout.terrain_at(pos.x + d, pos.z), 2.0 * d,
 			layout.terrain_at(pos.x, pos.z - d) - layout.terrain_at(pos.x, pos.z + d)).normalized()

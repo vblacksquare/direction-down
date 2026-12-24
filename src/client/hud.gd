@@ -549,10 +549,13 @@ func _update(delta: float) -> void:
 	_objectives.update()
 	_journey_label.update(world)
 	_options_label.update(world)
+	var eye := get_viewport().get_camera_3d()
 	for o: Dictionary in world.objects.list.values():
 		if o.has("node"):
 			var asked := world.objects.price_of(world.local_player, o)
 			MapObjectView.update_cost(o.node, asked.price, Content.currencies.get(asked.currency))
+			if eye:
+				MapObjectView.face_prices(o.node, eye.global_position)
 	_update_team()
 	enemy_bars.update(world, delta)
 	_elite_tag.update(world, enemy_bars)

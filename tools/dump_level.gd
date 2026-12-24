@@ -29,6 +29,14 @@ func _ready() -> void:
 		meta.air[key] = [v.r, v.g, v.b] if v is Color else v
 	if level.tide:
 		meta["tide"] = float(Net.arg("tide", str(level.tide.clock.rules.low)))
+	meta["objects"] = {}
+	for def: MapObjectDef in Content.map_objects.values():
+		if def.model != "":
+			meta.objects[def.id] = {"glb": ProjectSettings.globalize_path(def.model), "scale": def.scale,
+				"color": _rgb(def.color), "trim": _rgb(def.trim), "paints": {},
+				"glow": _rgb(Content.rarity_color(def.rarity) if def.rarity != "" else def.glow)}
+			for surface: String in def.paints:
+				meta.objects[def.id].paints[surface] = _rgb(def.paints[surface])
 	var by_id := {}
 	for p in Content.level_piece_list():
 		by_id[p.id] = p
@@ -58,6 +66,10 @@ func _ready() -> void:
 	_bytes("meta.json", JSON.stringify(meta).to_utf8_buffer(), "")
 	print("[dump] seed %d at (%.1f, %.1f) -> %s" % [run_seed, at.x, at.z, _out])
 	get_tree().quit()
+
+
+func _rgb(c: Color) -> Array:
+	return [c.r, c.g, c.b]
 
 
 func _place(level: Level, placements: Array) -> Vector3:

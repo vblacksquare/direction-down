@@ -115,11 +115,11 @@ func drop(p: Player, item_id: String) -> bool:
 
 
 ## A container standing at `from` throws an item out in a random direction, for whoever takes it first.
-func launch(item_id: String, from: Vector3, opener: Player) -> void:
+func launch(item_id: String, from: Vector3, opener: Player, clear: float = 0.0) -> void:
 	if not Content.items.has(item_id):
 		push_warning("[items] no item '%s' to throw: a mod may have removed it" % item_id)
 		return
-	var entry := {"id": _next_id, "item": item_id, "pos": _throw_spot(from, opener), "fresh": true,
+	var entry := {"id": _next_id, "item": item_id, "pos": _throw_spot(from, opener, clear), "fresh": true,
 		"lands_at": world.run_time + LAUNCH_DELAY + FLIGHT}
 	_next_id += 1
 	list[entry.id] = entry
@@ -218,12 +218,13 @@ func _landing(p: Player) -> Vector3:
 
 ## Where an item thrown out of a container lands: any side of it, in plain reach: no wall between, about as high
 ## as the container, dry, on the map, clear of other pickups. With no such spot, at the feet of the opener.
-func _throw_spot(from: Vector3, opener: Player) -> Vector3:
+func _throw_spot(from: Vector3, opener: Player, clear: float) -> Vector3:
 	var space := world.get_world_3d().direct_space_state
 	var above := from + Vector3(0.0, THROW_STEP, 0.0)
 	for i in THROW_TRIES:
 		var angle := world.rng.randf() * TAU
-		var to := above + Vector3(cos(angle), 0.0, sin(angle)) * lerpf(THROW_FAR, THROW_NEAR, float(i) / (THROW_TRIES - 1))
+		var to := above + Vector3(cos(angle), 0.0, sin(angle)) \
+			* maxf(lerpf(THROW_FAR, THROW_NEAR, float(i) / (THROW_TRIES - 1)), 0.0 if clear <= 0.0 else clear + i % 3 * 0.4)
 		if world.level.is_water(to.x, to.z) or world.level.distance_outside(to) > 0.0:
 			continue
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(above, to, 1)).is_empty():

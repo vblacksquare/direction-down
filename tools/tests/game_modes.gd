@@ -126,6 +126,8 @@ func _check_journey() -> void:
 	_check("what was planned for the old level does not come", late, [])
 
 	# What a client does with the message.
+	# The bodies of the structures are part of the ground as well; a client puts them there with the objects.
+	_world.objects._clear()
 	var copy := Level.new()
 	add_child(copy)
 	copy.build(_world.stages.info.seed, false, _world.stages.info)

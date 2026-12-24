@@ -694,8 +694,12 @@ func _way_to(to: Dictionary) -> Vector3:
 			arrive = 10.0
 		"friend":
 			arrive = 15.0
-		"object", "revive":
+		"revive":
 			arrive = 1.8
+		"object":
+			var object: Dictionary = world.objects.list.get(int(to.get("object", -1)), {})
+			# A structure is wider than that: beside it is as near as he gets.
+			arrive = 1.8 if object.is_empty() else maxf(1.8, MapObjects.use_range(object) - 0.6)
 		"pickup":
 			arrive = 0.8
 	if dist < arrive and absf(to.pos.y - here.y) < 2.5:

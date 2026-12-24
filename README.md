@@ -277,6 +277,20 @@ takes a copy of a card and gives another of the same rarity. Cards come in packs
 (what happens on a hit and on a kill), "На краю" (power for taking risks) and the vows (each gives one thing and
 takes another). A chest draws the pack first, each with the same chance, then a card inside it.
 
+What a player walks up to and deals with stands 6 to 10 metres tall and is told from the others across the map by its
+outline, its material, its colour (the same on the minimap) and the sign over it, which goes out once it is spent:
+
+| | Outline | Made of | Colour | Sign |
+| --- | --- | --- | --- | --- |
+| Altar of blood | a ribcage over a bowl of teeth | bone | red | a drop |
+| Altar of chance | a thin column with the reels of a machine | brass | gold | a die |
+| Altar of challenge | a broad gate with horns, swords left before it | forged iron | violet | crossed swords |
+| Terminal | a stall under a striped awning | wood and cloth | turquoise | a hand of cards |
+| Exchanger | two crossed rings over toothed wheels | green bronze | green | two arrows |
+| Stone of the ancients | a hooded statue bent over a book | plain stone | none: no light in it | none |
+
+Their models are built by `tools/blender/build_structures.py`; `tools/blender/preview_level.py --put` stands them in a level.
+
 ## How enemies find their way
 
 Ground enemies head straight for their player while the way is clear. When a wall, a drop they can't climb or a
@@ -381,7 +395,7 @@ is a blank line, and a whole page is walked with the keys or a gamepad.
 Records are found by what happens (a first landing, a planet cleared, a boss beaten, an altar used, a fall, a
 revival) and at the stone of the ancients: one stands on every level far from the landing, and each reading gives the
 next record. Content: `mods/core/journal.gd`, texts in `mods/core/lang/ru.json`, the stone's model is built by
-`tools/blender/build_journal.py`.
+`tools/blender/build_structures.py`.
 
 ## Spectating
 

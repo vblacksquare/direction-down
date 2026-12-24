@@ -176,7 +176,7 @@ func _over() -> bool:
 	var o := _object()
 	var p := world.local_player
 	return o.is_empty() or o.used or p == null or not p.alive or world.run_over or (world.hud != null and world.hud.menu_open) \
-		or p.position.distance_to(o.pos) > MapObjects.RANGE + LEASH
+		or p.position.distance_to(o.pos) > MapObjects.use_range(o) + LEASH
 
 
 ## Builds the cards anew when something on them has changed; the focus stays where it was.
