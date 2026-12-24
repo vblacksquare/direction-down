@@ -778,9 +778,9 @@ func _broadcast_snapshot() -> void:
 
 ## Bytes ENet really sent (protocol overhead included, UDP/IP headers not), per client.
 func _measure_wire() -> void:
-	if not Perf.enabled:
-		return
 	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not Perf.enabled or peer == null:  # a profile may have no network (tools/tests/perf/spikes.gd)
+		return
 	var sent := peer.host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
 	Perf.value("wire_kB_per_s_per_client", sent / 1000.0 / ready_peers.size() * 60.0 / NetConst.SNAPSHOT_EVERY)
 
