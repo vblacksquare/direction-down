@@ -29,6 +29,10 @@ var _game_menu: GameMenu
 ## Client: the connection's Lobby node, its screen while it is open, and what the server said on joining.
 var _lobby: Lobby
 var _lobby_screen: LobbyScreen
+## The lobby's layer a match was started from, out of the tree. Its stage's materials may still have pipelines being
+## built, and freeing them waits for that: half a second of a still picture with an empty shader cache. So it goes
+## with the match.
+var _closed_lobby: Node
 var _in_lobby := false
 var _info: Dictionary = {}
 ## Port of the server left by a crashed game that "Play" is trying to join; 0 when not trying.
@@ -87,6 +91,8 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		Net.stop_local_server()
+	elif what == NOTIFICATION_PREDELETE:
+		_free_closed_lobby()
 
 
 func _process(_delta: float) -> void:
@@ -454,13 +460,24 @@ func _open_lobby_screen() -> void:
 		_lobby_screen.chat_requested.connect(chat_view.open)
 
 
-func _close_lobby_screen() -> void:
+## `later`: it goes with the match (_closed_lobby).
+func _close_lobby_screen(later: bool = false) -> void:
 	_in_lobby = false
 	if _lobby_screen:
 		var layer := _lobby_screen.get_parent()
 		remove_child(layer)  # at once: its stage must not share the viewport with the match
-		layer.queue_free()
+		if later:
+			_free_closed_lobby()
+			_closed_lobby = layer
+		else:
+			layer.queue_free()
 		_lobby_screen = null
+
+
+func _free_closed_lobby() -> void:
+	if is_instance_valid(_closed_lobby):
+		_closed_lobby.free()
+	_closed_lobby = null
 
 
 func _remove_lobby() -> void:
@@ -478,6 +495,7 @@ func _remove_lobby() -> void:
 
 
 func _leave_world() -> void:
+	_free_closed_lobby()
 	if world == null:
 		return
 	_close_game_menu(false)
@@ -491,7 +509,7 @@ func _leave_world() -> void:
 func _enter_world() -> void:
 	if world:
 		return
-	_close_lobby_screen()
+	_close_lobby_screen(true)
 	if menu:
 		menu.get_parent().visible = false
 	if chat_view:
