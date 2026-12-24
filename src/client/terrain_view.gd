@@ -778,13 +778,16 @@ func splat_texture(bytes: PackedByteArray) -> ImageTexture:
 
 
 ## How thickly grass may grow (red) and the tone of the ground's form (green, see splat_b's alpha), one pixel per
-## sample.
-func grass_texture() -> ImageTexture:
+## sample. `rest`, if given, is awaited every few rows: then this has to be awaited too.
+func grass_texture(rest: Callable = Callable()) -> ImageTexture:
 	var bytes := PackedByteArray()
 	bytes.resize(_n * _n * 2)
-	for k in _n * _n:
-		bytes[k * 2] = roundi(grass[k] * 255.0)
-		bytes[k * 2 + 1] = splat_b[k * 4 + 3]
+	for j in _n:
+		for k in range(j * _n, (j + 1) * _n):
+			bytes[k * 2] = roundi(grass[k] * 255.0)
+			bytes[k * 2 + 1] = splat_b[k * 4 + 3]
+		if rest.is_valid() and j % 16 == 15:
+			await rest.call()
 	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_RG8, bytes))
 
 

@@ -68,14 +68,16 @@ var _reach := 1.0
 var _clumps := 0.0
 
 
-func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int) -> void:
+## `rest`, if given, is awaited between one mesh and the next and may let a frame be drawn: then this has to be
+## awaited too (a level loading behind the screen), and nothing else may be asked of the scatter before it answers.
+func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int, rest: Callable = Callable()) -> void:
 	_layout = layout
 	_view = view
 	_seed = run_seed & 0xFFFF
 	_half = layout.outer_half()
 	_cells_per_side = ceili(_half * 2.0 / CHUNK)
 	_read_settings()
-	_load_meshes()
+	await _load_meshes(rest)
 
 
 ## Takes the graphics settings; if they changed, drops everything, to be built again over the next frames.
@@ -552,18 +554,25 @@ func _scatter_debris(x0: float, z0: float, groups: Dictionary) -> void:
 
 ## Fills _meshes and _materials: the grass is made here, the other kinds come from the mods' models, or are
 ## procedural when there are none.
-func _load_meshes() -> void:
+func _load_meshes(rest: Callable = Callable()) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 424242
 	var tufts: Array = []
 	for v in PATCH_VARIANTS:
 		tufts.append(_tufts(rng))
+	if _density_map == null:
+		_density_map = await _view.grass_texture(rest)
+		_ground_map = _view.splat_texture(_view.splat_a)
 	for l in GRASS.size():
 		var list: Array = []
 		for v in PATCH_VARIANTS:
 			list.append(_patch_mesh(rng, GRASS[l], tufts[v]))
+			if rest.is_valid():
+				await rest.call()
 		_meshes["grass%d" % l] = list
 		_materials["grass%d" % l] = _grass_material(GRASS[l])
+		if rest.is_valid():
+			await rest.call()
 	for kind: String in KINDS:
 		var found: Array = []
 		for path: String in PlanetDef.dress("scatter").get(kind, []):
@@ -571,6 +580,8 @@ func _load_meshes() -> void:
 			if mesh:
 				found.append(mesh)
 		_meshes[kind] = _procedural(kind, rng) if found.is_empty() else found
+		if rest.is_valid():
+			await rest.call()
 	_materials["flower"] = _plant_material(0.12, 40.0 * _reach, 58.0 * _reach)
 	_materials["bush"] = _plant_material(0.03, 58.0 * _reach, 76.0 * _reach)
 	_materials["pebble"] = _plain_material()
@@ -678,9 +689,6 @@ func _mesh_from_model(path: String) -> Mesh:
 
 
 func _grass_material(layer: Dictionary) -> ShaderMaterial:
-	if _density_map == null:
-		_density_map = _view.grass_texture()
-		_ground_map = _view.splat_texture(_view.splat_a)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/client/grass.gdshader")
 	m.set_shader_parameter("density_tex", _density_map)
