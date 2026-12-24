@@ -168,6 +168,7 @@ func _check_screen() -> void:
 	await _stood(page)
 	_check("... and itself on the stage, moving", [page._stage.shown, page._stage.is_standing(), _moves(page._stage)],
 		["enemy:spider", true, true])
+	_check_turning(page)
 	_entry(page, "golem").pressed.emit()
 	_check("... nothing of the unmet", [_said(page, "Камень"), _said(page, Describe.t("JOURNAL_UNKNOWN"))],
 		[false, true])
@@ -189,6 +190,31 @@ func _check_screen() -> void:
 	var cards := page.open_cards()
 	_check("cards are the item browser", cards is ItemBrowser, true)
 	page.queue_free()
+
+
+## The right stick and the triggers, a drag and the wheel.
+func _check_turning(page: JournalScreen) -> void:
+	var stage := page._stage
+	var yaw := stage._yaw
+	page.pad_look(Vector2(1, 0), 0.0, 0.1)
+	_check("the right stick turns it", stage._yaw > yaw, true)
+	var near := stage._zoom
+	page.pad_look(Vector2.ZERO, 1.0, 0.1)
+	_check("... a trigger brings it closer", stage._zoom < near, true)
+	yaw = stage._yaw
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	stage._gui_input(press)
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(40, 0)
+	stage._gui_input(drag)
+	_check("a drag turns it", stage._yaw > yaw, true)
+	press.pressed = false
+	stage._gui_input(press)
+	yaw = stage._yaw
+	stage._gui_input(drag)
+	_check("... and lets go with the button", stage._yaw == yaw, true)
 
 
 ## The stage reads off the main thread: a few seconds at most.
