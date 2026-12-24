@@ -109,7 +109,7 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 				args.get("viewer"), args.get("middle", Vector3.INF), _or(color, GhostGrasp.COLOR))
 		"projectile_impact":
 			return ProjectileView.draw_impact(parent, at, _or(color, Color.WHITE), float(args.get("radius", 0.0)), size,
-				time, shine)
+				time, shine, args.get("normal", Vector3.UP))
 		"gain":
 			var paid := str(args.get("currency", ""))
 			var def_of_paid: CurrencyDef = Content.currencies.get(paid)
