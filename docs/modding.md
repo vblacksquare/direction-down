@@ -14,6 +14,8 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Build and install](#build-and-install)
 - [Patching methods](#patching-methods)
 - [In the mods menu](#in-the-mods-menu)
+- [Publish your mod so that players find it](#publish-your-mod-so-that-players-find-it)
+  - [Tags](#tags)
 - [Publish and share with a server](#publish-and-share-with-a-server)
 - [API (`api`)](#api-api)
   - [Changing and removing content](#changing-and-removing-content)
@@ -474,12 +476,16 @@ may change with an update of the game; a refused patch tells you.
 ```json
 "description": {"ru": "Что делает мод", "en": "What the mod does"},
 "picture": "picture.png",
+"tags": ["item", "burn"],
 "repo": "owner/repository"
 ```
 
 `description` is a text or a text per language, `picture` a `.png`, `.jpg`, `.webp` or `.svg` in the mod (shown also
 while the mod is off). `repo` is where its releases are, for a pack copied by hand; a downloaded one is remembered
-anyway.
+anyway. `tags` are the words it is found by, see [Publish your mod](#publish-your-mod-so-that-players-find-it).
+
+The list shows each mod's tags by name, and the search field above it finds by name, author, tag and the other words of
+a tag, in both languages.
 
 The menu shows for each mod its details: description, picture, version, what it requires (also what it works with and
 what it conflicts with) and what of that is missing, the game's files it replaces and, for a running one, the
@@ -499,6 +505,50 @@ name: Hard run
 ```
 
 `--mods-api=URL` points the downloads elsewhere than `https://api.github.com` (mirrors, tests).
+
+## Publish your mod so that players find it
+
+No server holds the mods: GitHub does. A scheduled job of the client's repository (`direction-down-client`) looks for
+the repositories with the topic `direction-down-mod` every 3 hours, reads their releases and writes one list, which
+the client downloads and searches on the player's machine. Nothing is sent in or approved by hand.
+
+1. **The repository** is public and made of [the template](../templates/mod-template/README.md), `mod.json` at its
+   root. An `id` belongs to the repository that had it first. `core` and ids that start with `example_` are taken.
+2. **The topic** `direction-down-mod` (the gear beside **About** on the repository's page). Add your tags as topics
+   too: GitHub's own search then works, `topic:direction-down-mod topic:grapple`.
+3. **Tags** in `mod.json`, 1 to 12 words a player looks for:
+
+```json
+"tags": ["item", "burn", "explosives"],
+"description": {"ru": "Что делает мод", "en": "What the mod does"}
+```
+
+4. **A release**: `tools/release.sh` in the mod's folder (`patch`, `minor`, `major` or a version), then the two pushes
+   it prints, the branch first and the tag on its own. The workflow checks that the tag is `v` and the `version` of
+   `mod.json` and that the tags are well formed, then makes the release: `<id>.pck` (one pack), `mod.json`,
+   `SHA256SUMS`, and as notes the section of `CHANGELOG.md` for the version, or else the commits since the last tag.
+   A version with a suffix, such as `1.2.0-beta`, is a pre-release and is not listed, nor is a draft.
+
+The list shows the name, author, description, tags and the version of the API from `mod.json`; the `picture` (a `.png`,
+`.jpg` or `.webp` of at most 2 MB, taken from the repository at the tag); the notes and date of each release; the
+stars and downloads GitHub counts. It also says what the pack holds, read from the text of its scripts without running
+them: how many items, enemies and so on it registers, which effects and hooks it names, whether it changes what the
+game has. A new mod or version is there within about 3 hours.
+
+To take a mod out of the list, remove the topic (or make the repository private): it is gone at the next renewal.
+Players who have installed it keep it.
+
+### Tags
+
+A tag is lowercase letters, digits and `-`, at most 35 of them. These are the game's: each has a button and a name in
+both languages, and is found by other words too (`fire` finds `burn`, «крюк» finds `grapple`):
+
+- What is in the box: `character`, `item`, `ability`, `enemy`, `boss`, `map`, `planet`, `mode`, `interface`, `look`, `sound`, `library`
+- What one does with it: `movement`, `grapple`, `flight`, `dash`, `summon`, `turret`, `currency`, `trade`, `teams`, `waves`, `boss-rush`, `defense`, `transform`, `camera`, `puzzle`, `weather`, `events`, `difficulty`, `progression`, `melee`, `ranged`, `explosives`, `building`
+- What it does to bodies: `burn`, `poison`, `bleed`, `slow`, `freeze`, `shock`, `stun`, `corrosion`, `armor-break`, `barrier`, `heal`, `lifesteal`, `crit`, `pull`, `knockback`, `invisibility`, `haste`, `mind-control`
+
+Any other tag works as well and is searched as it is, only without a button; `--check-mod` says when one looks like a
+misspelling of the game's, and which tags the scripts show that `mod.json` does not name.
 
 ## Publish and share with a server
 

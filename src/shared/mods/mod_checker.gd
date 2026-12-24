@@ -15,6 +15,7 @@ func _ready() -> void:
 		if _check_scripts(folder):
 			_load(folder, info)
 			_check_named_files(folder, info)
+			_check_found_tags(folder, info)
 	for note in _notes:
 		print("[check] note: " + note)
 	for problem in _problems:
@@ -53,11 +54,46 @@ func _check_json(folder: String) -> ModInfo:
 		_problems.append("mod.json: \"patches\" must be {\"res://script.gd\": \"patch.gd\"}")
 	if str(data.get("api", "")) == "":
 		_problems.append("mod.json: no \"api\" version (this game has %s)" % ModApi.VERSION)
+	if data.has("tags"):
+		_check_tags(data.tags)
 	var info := ModInfo.from_json(JSON.stringify(data), "res://mods".path_join(id).path_join("mod.json"))
 	if info and not FileAccess.file_exists(folder.path_join(info.entry)):
 		_problems.append("mod.json: \"entry\" names no file %s" % info.entry)
 		return null
 	return info
+
+
+## "tags": 1 to ModTags.MAX different words as a GitHub topic may be; one outside the vocabulary is only told.
+func _check_tags(raw: Variant) -> void:
+	if not raw is Array or (raw as Array).is_empty() or (raw as Array).size() > ModTags.MAX:
+		_problems.append("mod.json: \"tags\" is a list of 1 to %d words, such as [\"item\", \"burn\"]" % ModTags.MAX)
+		return
+	var seen: Array = []
+	for tag: Variant in raw:
+		if not tag is String or not ModTags.well_formed(tag):
+			_problems.append("mod.json: tag \"%s\" must be lowercase letters, digits and -, at most 35" % [tag])
+			continue
+		if tag in seen:
+			_problems.append("mod.json: tag \"%s\" is there twice" % tag)
+		elif not ModTags.known(tag):
+			var near := ModTags.nearest(tag)
+			_notes.append("mod.json: tag \"%s\" is not one of the game's: found by, but without a button%s"
+				% [tag, "" if near == "" else " (did you mean \"%s\"?)" % near])
+		seen.append(tag)
+
+
+## What the scripts show (ModContents) and "tags" leaves out: a hint, the author knows better what the mod is about.
+func _check_found_tags(folder: String, info: ModInfo) -> void:
+	var sources: Dictionary[String, String] = {}
+	for path in ModLint.scripts(folder):
+		sources[path.trim_prefix(folder + "/")] = FileAccess.get_file_as_string(path)
+	var missed: Array = (ModContents.scan(sources).tags as Array).filter(
+		func(tag: String) -> bool: return tag not in info.tags)
+	if missed.is_empty():
+		return
+	var named := ", ".join(missed.map(func(tag: String) -> String: return "\"%s\"" % tag))
+	_notes.append("mod.json: no \"tags\", players find a mod by them: its scripts show %s" % named if info.tags.is_empty()
+		else "mod.json: its scripts also show %s: add to \"tags\" what players should find it by" % named)
 
 
 ## Every listed language has its file, and the others lack none of the first one's keys.

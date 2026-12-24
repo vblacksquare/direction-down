@@ -75,7 +75,8 @@ func _run() -> void:
 	DirAccess.remove_absolute(folder.path_join("load_stubs.gd"))
 
 	out = _tool(["--check-mod=" + folder])
-	_check("--check-mod finds nothing in it", [out[0], "[check] fresh_mod: no problems" in out[1]], [0, true])
+	_check("--check-mod finds nothing in it", [out[0], "[check] fresh_mod: no problems" in out[1], "tags" in out[1]],
+		[0, true, false])
 	out = _tool(["--pack-mod=" + folder])
 	var pack := folder.path_join("build/fresh_mod.pck")
 	_check("--pack-mod packs it into build/", [out[0], FileAccess.file_exists(pack)], [0, true])
@@ -95,6 +96,18 @@ func _run() -> void:
 	_kit.write(wrong.path_join("p.gd"), "extends RefCounted\n\n\nfunc before_deal(_s, _a) -> void:\n\toops(\n")
 	out = _tool(["--check-mod=" + wrong])
 	_check("... and one that does not compile", [out[0], "p.gd does not compile" in out[1]], [1, true])
+
+	var tagged := _kit.source("tagged", {"languages": ["ru"], "tags": ["items", "frogs", "item", "item", "Bad"]}, {
+		"main.gd": "extends ModBase\n\n\nfunc _mod_init() -> void:\n\tapi.item({\"id\": \"tagged_plate\", \"pack\": \"base\",\n"
+			+ "\t\t\"rarity\": \"white\", \"stats\": {\"crit_chance\": 5.0}})\n",
+		"lang/ru.json": "{\"ITEM_TAGGED_PLATE_NAME\": \"a\", \"ITEM_TAGGED_PLATE_DESC\": \"b\"}"})
+	out = _tool(["--check-mod=" + tagged])
+	_check("--check-mod refuses a tag twice and one of the wrong shape", [out[0], "tag \"item\" is there twice" in out[1],
+		"tag \"Bad\" must be lowercase" in out[1], "[check] tagged: 2 problem(s)" in out[1]], [1, true, true, true])
+	_check("... only tells of an unknown one, with the nearest known", [
+		"tag \"items\" is not one of the game's: found by, but without a button (did you mean \"item\"?)" in out[1],
+		"tag \"frogs\" is not one of the game's" in out[1]], [true, true])
+	_check("... and of one the scripts show", "its scripts also show \"crit\"" in out[1], true)
 
 	var stubs := _kit.path("only_stubs")
 	out = _tool(["--make-stubs=" + stubs])

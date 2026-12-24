@@ -18,6 +18,8 @@ var profiles_open := false
 var busy := false
 ## What the last action said.
 var message := ""
+## What the search field holds: the list shows the mods that have every word of it.
+var query := ""
 var _repo := ""
 var _profile_name := ""
 var _chosen := ""
@@ -51,6 +53,45 @@ func add_tools() -> void:
 		menu.add_text(message, UiStyle.gold).name = "Message"
 	if profiles_open:
 		_profiles()
+
+
+## The search field, right above the list it narrows.
+func add_search() -> void:
+	var field := LineEdit.new()
+	field.name = "Search"
+	field.placeholder_text = menu.tr("MODS_SEARCH_HINT")
+	field.clear_button_enabled = true
+	field.text = query
+	field.text_changed.connect(func(text: String) -> void:
+		query = text
+		menu.filter())
+	menu.body.add_child(field)
+
+
+## Whether a mod is what the search asks for: every word of it in the name, the id, the author or a tag, where a tag is
+## found by its names and other words in both languages (ModTags), an ending more or less.
+func matches(info: ModInfo) -> bool:
+	var texts := PackedStringArray([info.name, info.id, info.author])
+	var stems := PackedStringArray()
+	for tag: String in info.tags:
+		stems.append_array(ModTags.words_of(tag))
+	var all := _plain(" \n ".join(texts + stems))
+	for word in _plain(query).split(" ", false):
+		if word not in all and not Array(stems).any(func(stem: String) -> bool:
+				return stem.length() >= 4 and word.length() <= stem.length() + 4 and word.begins_with(_plain(stem))):
+			return false
+	return true
+
+
+## A mod's tags by name, in the language of the game.
+func tag_names(info: ModInfo) -> String:
+	var language := TranslationServer.get_locale()
+	return " · ".join(info.tags.map(func(tag: String) -> String: return ModTags.name_of(tag, language)))
+
+
+## Lower case, with ё typed either way.
+static func _plain(text: String) -> String:
+	return text.to_lower().replace("ё", "е")
 
 
 ## Under a mod's row, if it is open.

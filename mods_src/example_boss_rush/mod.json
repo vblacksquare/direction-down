@@ -1,11 +1,12 @@
 {
 	"id": "example_boss_rush",
 	"name": "Example: Boss rush",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-boss-rush",
 	"api": "1.18",
 	"side": "both",
+	"tags": ["mode", "boss-rush"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"],
 	"description": {"ru": "Пример: два босса игры по очереди, потом оба сразу, с передышками между боями.",

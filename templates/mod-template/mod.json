@@ -6,6 +6,7 @@
 	"description": {"ru": "Что делает этот мод", "en": "What this mod does"},
 	"api": "1.0",
 	"side": "both",
+	"tags": ["item"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"]
 }

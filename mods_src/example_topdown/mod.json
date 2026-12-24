@@ -1,11 +1,14 @@
 {
 	"id": "example_topdown",
 	"name": "Example: From Above",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-topdown",
 	"api": "1.18",
 	"side": "both",
+	"tags": ["mode", "camera"],
 	"entry": "main.gd",
-	"languages": ["ru", "en"]
+	"languages": ["ru", "en"],
+	"description": {"ru": "Испытание с видом сверху: камера над героем, прицел по земле.",
+		"en": "A trial seen from above: the camera hangs over the hero, aiming at the ground."}
 }
