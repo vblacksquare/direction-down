@@ -13,6 +13,10 @@ const NARROW_SHOWN := 4
 ## Nobody of the near rows stands straight behind another: the second row looks between the own hero and the first,
 ## the middle of the third over their heads.
 const PLACES := [[0.68, 1], [-0.68, 1], [-0.14, 3], [0.36, 2], [-0.36, 2], [0.76, 3], [-0.76, 3]]
+## Four on the stage have places of their own, where all of them show whoever they are: the two at the sides a row up
+## and farther out, the third above them. The camera stands this far off.
+const FOUR_PLACES := [[0.8, 2], [-0.8, 2], [0.32, 3]]
+const FOUR_AWAY := 8.4
 ## A walker is wide and low: it takes the first of these that is free, at an edge.
 const WALKER_PLACES := [0, 1, 5, 6]
 ## Metres from one row to the next, away from the camera.
@@ -50,6 +54,8 @@ var aside := false
 
 var _own := 0
 var _members: Dictionary = {}  # peer -> {"name", "character", "skin", "ready", "place": int or -1 (own)}
+## The places were last dealt for four or fewer.
+var _few := true
 var _figures: Dictionary = {}  # peer -> LobbyFigure
 var _labels: Dictionary = {}  # peer -> Label
 var _wanted: Dictionary = {}  # path -> true: asked of the loader
@@ -127,12 +133,7 @@ func sync(rows: Array, own: int, skins: Dictionary) -> void:
 			if _labels.has(peer):
 				(_labels[peer] as Label).queue_free()
 				_labels.erase(peer)
-	# Places are kept; who is new, or had to wait in the list, takes one that is free.
-	for peer: int in _members:
-		if peer == own:
-			_members[peer].place = -1
-		elif int(_members[peer].place) < 0:
-			_members[peer].place = _free_place(_is_walker(_members[peer].character))
+	_seat()
 	stage.stance(_members.has(own) and _members[own].ready and not aside)
 	_match_figures()
 	_filled = true
@@ -146,6 +147,58 @@ func figure(peer: int) -> LobbyFigure:
 ## Whether every figure that has a place stands there (tests and pictures wait for it).
 func is_complete() -> bool:
 	return _members.keys().all(func(peer: int) -> bool: return not _has_figure(peer) or _figures.has(peer))
+
+
+## Gives everybody a place. In a full party places are kept, and who is new, or had to wait in the list, takes one that
+## is free. In a party of four or fewer the three first places are dealt again as people come and go: the walkers have
+## the sides, since behind them nobody else is seen.
+func _seat() -> void:
+	if _members.has(_own):
+		_members[_own].place = -1
+	var others := _members.keys().filter(func(peer: int) -> bool: return peer != _own)
+	# Walkers before the others, and of each those who stand at a side before those who do not.
+	others.sort_custom(func(a: int, b: int) -> bool: return _seat_order(a) < _seat_order(b))
+	if others.size() > FOUR_PLACES.size():
+		for peer: int in others:
+			# The places of four are not those of a full party: all are dealt anew as it outgrows them.
+			if _few:
+				_members[peer].place = -1
+		_few = false
+		for peer: int in others:
+			if int(_members[peer].place) < 0:
+				_members[peer].place = _free_place(_is_walker(_members[peer].character))
+		return
+	_few = true
+	var held: Array = others.map(func(peer: int) -> int: return int(_members[peer].place))
+	var left: Array = [0, 1, 2]
+	var waiting: Array = []
+	# Who can stay at a side stays, and a walker takes a side from whoever has it; the rest fill what is left.
+	for peer: int in others:
+		var now := int(_members[peer].place)
+		if now in [0, 1] and now in left:
+			left.erase(now)
+		elif _is_walker(_members[peer].character):
+			var empty := left.filter(func(at: int) -> bool: return at < 2 and not at in held)
+			_members[peer].place = left[0] if empty.is_empty() else empty[0]
+			left.erase(_members[peer].place)
+		else:
+			waiting.append(peer)
+	for peer: int in waiting:
+		_members[peer].place = left.pop_front()
+
+
+func _seat_order(peer: int) -> int:
+	return (0 if _is_walker(_members[peer].character) else 2) + (0 if int(_members[peer].place) in [0, 1] else 1)
+
+
+## The places of a party of this many.
+func _places() -> Array:
+	return FOUR_PLACES if _members.size() == FOUR_PLACES.size() + 1 else PLACES
+
+
+## How a figure at `place` is turned: a little towards the middle.
+func _turn(place: int) -> float:
+	return MenuStage.REST_YAW + 0.45 * (0.5 if float(_places()[place][0]) > 0.0 else 1.5)
 
 
 func _free_place(walker: bool) -> int:
@@ -239,8 +292,7 @@ func _build_next() -> void:
 		there.name = "Figure%d" % peer
 		add_child(there)
 		there.position = _spots[int(member.place)] if not _spots.is_empty() else Vector3.ZERO
-		# Turned a little towards the middle.
-		there.rotation.y = MenuStage.REST_YAW + 0.45 * (0.5 if float(PLACES[int(member.place)][0]) > 0.0 else 1.5)
+		there.rotation.y = _turn(int(member.place))
 		there.build(_filled and Settings.values.menu_motion)
 		there.set_ready_now(member.ready)
 		_figures[peer] = there
@@ -290,8 +342,10 @@ func _frame(delta: float, aspect: float) -> void:
 	for peer: int in _members:
 		if _has_figure(peer):
 			count += 1
-			rows = maxi(rows, int(PLACES[int(_members[peer].place)][1]))
+			rows = maxi(rows, int(_places()[int(_members[peer].place)][1]))
 	var distance := ALONE if count < 2 else lerpf(PAIR, FULL, (count - 2) / float(SHOWN - 2))
+	if _members.size() == FOUR_PLACES.size() + 1:
+		distance = FOUR_AWAY
 	var high := 0.0 if count < 2 else HIGH
 	var tan_half := tan(deg_to_rad(MenuStage.FOV * 0.5))
 	var middle := free.position.x + free.size.x * 0.5
@@ -323,7 +377,8 @@ func _place_rows(delta: float, rows: int, distance: float, eye: Vector3, basis: 
 	var ease_by := 1.0 - exp(-delta * 4.0) if Settings.values.menu_motion else 1.0
 	var middle := free.position.x + free.size.x * 0.5
 	_spots.clear()
-	for place: Array in PLACES:
+	var places := _places()
+	for place: Array in places:
 		var row: int = place[1]
 		var on_screen := Vector2(middle + float(place[0]) * free.size.x * 0.5,
 			floor_at - climb * minf(float(row) / deepest, 1.0))
@@ -335,8 +390,8 @@ func _place_rows(delta: float, rows: int, distance: float, eye: Vector3, basis: 
 		var used := row < rows
 		var top: float = MenuStage.PEDESTAL_HEIGHT * 0.5
 		if used:
-			for i in PLACES.size():
-				if int(PLACES[i][1]) == row + 1:
+			for i in places.size():
+				if int(places[i][1]) == row + 1:
 					top = (_spots[i] as Vector3).y
 					break
 		_tops[row] = lerpf(_tops[row], top, ease_by)
@@ -351,7 +406,9 @@ func _place_rows(delta: float, rows: int, distance: float, eye: Vector3, basis: 
 	for peer: int in _figures:
 		var there: LobbyFigure = _figures[peer]
 		if _members.has(peer):
-			there.position = there.position.lerp(_spots[int(_members[peer].place)], ease_by)
+			var place := int(_members[peer].place)
+			there.position = there.position.lerp(_spots[place], ease_by)
+			there.rotation.y = lerp_angle(there.rotation.y, _turn(place), ease_by)
 
 
 ## The last seconds: the light comes up, the rings flare on every second and a ring of light runs out over the floor.
@@ -427,4 +484,4 @@ func _write_names(view: Vector2) -> void:
 
 func _row(peer: int) -> int:
 	var place := int(_members[peer].place)
-	return 0 if place < 0 else int(PLACES[place][1])
+	return 0 if place < 0 else int(_places()[place][1])
