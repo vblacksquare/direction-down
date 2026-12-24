@@ -76,6 +76,8 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, buttons: in
 			_release(body, state, g, mate.velocity)
 			body.velocity += Vector3.UP * push * clampf(n.y + 0.5, 0.0, 1.0) + Vector3(n.x, 0.0, n.z) * push * PUSH
 			body.position += body.velocity * delta
+			# Moved by hand, past anything that would stop it: not into the ground.
+			SurfaceWalk._set_down(body, body.get_world_3d().direct_space_state, body.position + Vector3.UP * ride)
 			state["coyote_time"] = 0.0
 			return true
 	# Over the body where the keys lead: towards it is up, away from it down.
@@ -141,6 +143,8 @@ static func _put(body: CharacterBody3D, mate: Dictionary, at: Dictionary, ride: 
 	if not hit.is_empty():
 		c = (hit.position as Vector3) + (from - c).normalized() * minf(0.3 * ride / SurfaceWalk.RIDE, from.distance_to(hit.position))
 	body.position = c - Vector3.UP * ride
+	# Low on their side its feet would be under the ground, and from there a release may fall through it.
+	SurfaceWalk._set_down(body, body.get_world_3d().direct_space_state, c)
 	body.velocity = mate.velocity
 	g[SurfaceWalk.UP] = SurfaceWalk.turned(g[SurfaceWalk.UP], n, SurfaceWalk.UP_TURN * delta)
 	state["grounded"] = true
