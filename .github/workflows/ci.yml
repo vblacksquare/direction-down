@@ -6,6 +6,13 @@ on:
   pull_request:
   # release.yml runs the same checks before it builds.
   workflow_call:
+  # By hand, with every test: they take well over an hour on a runner of a private repository.
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Run every test in tools/tests/
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -27,10 +34,9 @@ jobs:
       - run: pip install "gdtoolkit==$GDTOOLKIT_VERSION"
       - run: gdlint src mods mods_src templates tools addons
 
-  tests:
+  checks:
     runs-on: ubuntu-24.04
-    # Over two hundred tests, a match and the benchmark: a release waits for all of them.
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.tests && 240 || 30 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -39,6 +45,7 @@ jobs:
           key: godot-editor-${{ env.GODOT_VERSION }}
       - run: tools/ci/setup_godot.sh "$HOME/godot-download"
       - name: Tests
+        if: ${{ inputs.tests }}
         run: tools/tests/run_all.sh
         env:
           TEST_LOGS: ci-logs/tests

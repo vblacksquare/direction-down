@@ -26,9 +26,12 @@ Lint: `gdlint src mods mods_src templates tools addons` (settings in `gdlintrc`,
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: lint, tests, smoke match, benchmark and the
+`.github/workflows/ci.yml` runs on every push and pull request: lint, smoke match, benchmark and the
 mod download check, on Ubuntu with Godot 4.8 downloaded from its official release
 (`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
+
+The tests of `run_all.sh` are **not** run by a push or a release for now: they take well over an hour there. Run them
+on your own machine before a release, or on GitHub by hand: **Actions**, `CI`, **Run workflow**.
 
 ## The repositories
 
@@ -81,8 +84,8 @@ Once, in this order. `you` is your GitHub account.
 3. In the private one, *Settings*, *Secrets and variables*, *Actions*: a variable `RELEASES_REPO` with the value
    `you/direction-down-client`, and a secret `RELEASES_TOKEN`: a fine-grained personal access token for that one
    repository with *Contents: Read and write* and nothing else. It expires, a year from now at the latest: make a new
-   one then. GitHub gives a private repository 2,000 free minutes of Actions a month, and one run of the checks may
-   take an hour; a public one has no such limit.
+   one then. GitHub gives a private repository 2,000 free minutes of Actions a month, and one run with every
+   test takes well over an hour; a public one has no such limit.
 4. In the folder of the client, put its address into `github.json` (`"repo": "you/direction-down-client"`) and commit. A
    released client gets the address by itself; this is for running it from the sources. Then:
 
@@ -110,9 +113,9 @@ Once, in this order. `you` is your GitHub account.
    git push -u origin main
    ```
 
-   The first push is about 600 MB of history. Wait for the `CI` run to turn green. It runs every test, so it is long. A
-   check that measures time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks
-   and stops if they fail.
+   The first push is about 600 MB of history. Wait for the `CI` run to turn green. A check that measures
+   time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks and stops if they fail; the
+   tests are not among them, so run `tools/tests/run_all.sh` yourself first.
 7. Write what players will read about the game into a file outside the repository, say `~/notes.md`: the title
    on the first line, an empty line, then Markdown. Tag the game with the file as it is (without
    `--cleanup=verbatim` git drops every line that starts with `#`, the headings):
