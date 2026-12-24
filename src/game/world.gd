@@ -818,8 +818,8 @@ func _broadcast_snapshot() -> void:
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
 		events.append_array(enemies.effect_changes())
 		events.append_array(enemies.health_events())
-	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
-	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
+	# Split so that no packet exceeds the MTU: a fragmented one is lost whole. Packed once, the same for every client.
+	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET).map(EventPack.pack)
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
@@ -2689,9 +2689,9 @@ func _s_enemies(snapshot_tick: int, packet: PackedByteArray) -> void:
 
 
 @rpc("authority", "unreliable")
-func _s_events(ev: Array) -> void:
+func _s_events(packed: PackedByteArray) -> void:
 	net_sim.send(func() -> void:
-		for e: Array in ev:
+		for e: Array in EventPack.unpack(packed):
 			_client_event(e))
 
 
