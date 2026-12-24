@@ -44,7 +44,7 @@ static func _coast(api: ModApi) -> void:
 			"fog_color": Color(0.22, 0.27, 0.35), "fog_end": 1400.0, "mist_color": Color(0.45, 0.5, 0.6),
 			"border_color": Color(0.27, 0.31, 0.4), "sky_zenith": Color(0.02, 0.035, 0.07), "sky_horizon": Color(0.27, 0.31, 0.4),
 			"sky_cloud": Color(0.09, 0.11, 0.17), "sky_sun": Color(0.5, 0.56, 0.7), "cloud_cover": 0.95,
-			"sky_glow": Color(0.8, 0.86, 0.93, 0.92), "sky_glow_height": 0.045, "sky_glow_toward": 0.85, "sky_front": 0.92,
+			"sky_glow": Color(0.8, 0.86, 0.93, 0.92), "sky_glow_height": 0.062, "sky_glow_toward": 0.85, "sky_front": 0.92,
 			"water_color": Color(0.03, 0.08, 0.11), "water_waves": 1.7, "water_foam": 1.5, "saturation": 0.86}})
 	# A still, pale day on which the ash comes down like snow.
 	api.planet_mood({"id": "coast_ash", "planet": COAST, "weather": {"ash": 1.0},
