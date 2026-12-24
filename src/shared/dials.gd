@@ -97,6 +97,7 @@ const RULES := {
 	# Evacuation (see Evacuation.defaults), read when the boss dies; evacuation_height is read as it goes.
 	"evacuation_charge": [3.0, 0.0, 60.0], "evacuation_radius": [9.0, 1.0, 100.0],
 	"evacuation_height": [12.0, 1.0, 200.0], "evacuation_time": [180.0, 1.0, 3600.0],
+	"evacuation_ready_time": [3.0, 0.0, 3600.0],
 	"evacuation_poison_time": [60.0, 0.0, 3600.0], "evacuation_poison_every": [10.0, 0.5, 600.0],
 	"evacuation_rush": [1.6, 0.1, 10.0], "evacuation_burn": [5.0, 0.0, 60.0],
 	# The flight between two planets (ShipFlight), read as it begins: whether there is one (1 yes, 0 no: the next planet
