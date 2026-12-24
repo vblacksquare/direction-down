@@ -18,7 +18,8 @@ static func _plains(api: ModApi) -> void:
 	# Before evening: the sun stands low and pale gold, everything throws a long shadow.
 	api.planet_mood({"id": "plains_low_sun", "planet": "", "weather": {"clear": 6.0, "rain": 2.0, "storm": 0.5},
 		"air": {"sun_pitch": -9.5, "sun_yaw": 64.0, "sun_color": Color(0.98, 0.87, 0.68), "sun_energy": 2.8,
-			"ambient_energy": 2.25, "fog_color": Color(0.43, 0.47, 0.59), "mist_color": Color(0.76, 0.74, 0.76),
+			# Long shadows, but none so deep that a hero or a beast is lost in one.
+			"ambient_energy": 3.1, "shadow_opacity": 0.72, "fog_color": Color(0.43, 0.47, 0.59), "mist_color": Color(0.76, 0.74, 0.76),
 			"sky_zenith": Color(0.15, 0.23, 0.41), "sky_horizon": Color(0.66, 0.62, 0.62), "sky_cloud": Color(0.47, 0.49, 0.62),
 			"sky_sun": Color(1.0, 0.77, 0.47), "cloud_cover": 0.45, "sky_glow": Color(0.93, 0.74, 0.5, 0.75),
 			"sky_glow_height": 0.09, "sky_glow_toward": 0.75, "cloud_depth": 0.45, "tint": Color(0.92, 0.97, 1.08),
