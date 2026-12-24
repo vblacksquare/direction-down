@@ -2,7 +2,7 @@
 // and cools to its colour. Instance: basis x its speed, y (gravity, drag, seconds of tail), z (width), custom (born,
 // life). VERTEX.x: -1 the tail, 0 the head.
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 
 uniform float now = 0.0;
 

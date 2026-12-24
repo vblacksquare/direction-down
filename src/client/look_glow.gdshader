@@ -1,7 +1,7 @@
 shader_type spatial;
 // The light along the edges of a body that wears a glowing look (LookDef.glow), drawn over it. With use_vat it follows
 // the vertex animation of an enemy (vat.gdshaderinc).
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 
 #include "res://src/client/vat.gdshaderinc"
 

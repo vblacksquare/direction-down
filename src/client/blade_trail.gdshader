@@ -1,7 +1,7 @@
 shader_type spatial;
 // The ribbon a striking blade leaves (see blade_trail.gd). UV.x: 1 where the blade is now, 0 where the ribbon
 // ends; UV.y: 0 at the blade's base, 1 at its point.
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform vec4 color : source_color = vec4(0.35, 0.75, 1.0, 1.0);
 uniform vec4 core : source_color = vec4(0.95, 0.99, 1.0, 1.0);

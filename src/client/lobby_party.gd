@@ -92,6 +92,7 @@ func _ready() -> void:
 	_wave_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_wave_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_wave_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_wave_glow.disable_fog = true
 	_wave = MeshInstance3D.new()
 	_wave.mesh = mesh
 	_wave.material_override = _wave_glow

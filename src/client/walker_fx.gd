@@ -31,7 +31,7 @@ const VENTS: Array = [[Vector3(0.11, 0.97, 0.66), Vector3(0.2, 1.0, 0.5)], [Vect
 const SHADERS := {
 	"core": """shader_type spatial;
 // The rail's line: a strip turned to the camera, blinding in the middle, thinning as it ages.
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 uniform vec4 color : source_color;
 uniform float width = 0.08;
 uniform float age = 0.0;
@@ -52,7 +52,7 @@ void fragment() {
 """,
 	"ion": """shader_type spatial;
 // The air the rail has split: two strands that wind round its line, widen, drift up and break apart.
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 uniform vec4 color : source_color;
 uniform float age = 0.0;
 
@@ -150,7 +150,7 @@ void fragment() {
 	"ring": """shader_type spatial;
 // A front of light running over the ground to the edge of an area, and the edge held faint for a moment after it: what
 // it shows is what it reaches. UV: -1 to 1 across the circle.
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 color : source_color;
 uniform float front = 0.0;
 uniform float fade = 1.0;
@@ -168,7 +168,7 @@ void fragment() {
 	"mark": """shader_type spatial;
 // Where the shell will come down: a thin ring exactly as wide as the burst, four ticks turning on it, and a second ring
 // that closes on the middle as the shell nears. UV: -1 to 1 across the circle.
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 color : source_color;
 uniform float left = 1.0;
 uniform float metres = 5.0;
@@ -1170,6 +1170,7 @@ class Charge extends MeshInstance3D:
 			_look = StandardMaterial3D.new()
 			_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			_look.disable_fog = true
 			_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_look.cull_mode = BaseMaterial3D.CULL_DISABLED
 			_look.vertex_color_use_as_albedo = true
