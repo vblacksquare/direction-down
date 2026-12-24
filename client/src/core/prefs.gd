@@ -10,8 +10,8 @@ const DEFAULTS := {
 	"calm": false,
 	# What the client does while the game runs: "minimize", "stay" or "quit".
 	"on_launch": "minimize",
-	# The newest version ever started: before an older one, the saves are copied aside.
-	"newest_played": "",
+	# The version started last: before an older one, the saves are copied aside.
+	"last_played": "",
 }
 
 static var values: Dictionary = DEFAULTS.duplicate()

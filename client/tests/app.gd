@@ -43,7 +43,7 @@ func run() -> void:
 	check("--mods-cfg=" + ClientConfig.mods_cfg() in started, "and their settings")
 	check("--log-file" in started and "--" in started, "a log of its own")
 	check(not DirAccess.dir_exists_absolute(ClientConfig.backups_dir()), "no copy needed yet")
-	eq(str(Prefs.values.newest_played), "0.2.0", "remembered")
+	eq(str(Prefs.values.last_played), "0.2.0", "remembered")
 
 	write_text(work.path_join("exit_code.txt"), "3")
 	eq(app.play("0.1.0"), "", "the older one starts")

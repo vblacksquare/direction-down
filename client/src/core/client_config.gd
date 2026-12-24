@@ -8,6 +8,8 @@ const FILE := "res://github.json"
 static var repo := ""
 static var web := ""
 static var api := ""
+## --mods-api=URL, the address the game's mod code asks (ModDownloader), "" for GitHub's.
+static var mods_api := ""
 ## The release that only carries the list of versions and the mod catalogue.
 static var index_tag := "index"
 static var data_dir := ""
@@ -20,6 +22,7 @@ static func load_all(args: Dictionary) -> void:
 	repo = str(args.get("repo", file.get("repo", "")))
 	web = str(args.get("github-web", file.get("web", "https://github.com"))).trim_suffix("/")
 	api = str(args.get("github-api", file.get("api", "https://api.github.com"))).trim_suffix("/")
+	mods_api = str(args.get("mods-api", "")).trim_suffix("/")
 	index_tag = str(file.get("index_tag", "index"))
 	data_dir = str(args.get("data-dir", "")).trim_suffix("/")
 	if data_dir == "":

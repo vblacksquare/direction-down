@@ -130,7 +130,7 @@ Tag and push; [building.md](building.md#release) says what the workflow does.
 * The game: a tag `v0.2.0`; `v0.2.0-test1` is a test version, shown to players who ask for them.
 * The client: raise `config/version` in `client/project.godot`, then a tag `client-v1.1.0`. A running client
   downloads it beside its data and starts it from the next launch on; if the new one fails to reach its first
-  screen twice, the old one stays.
+  screen twice, the client that offered it is started again.
 
 An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes.
 
@@ -148,10 +148,50 @@ repositories are installed from the client's "My mods" tab by `owner/repo`.
 `~/.local/share/DirectionDownClient` on Linux: `versions/`, `downloads/` (unfinished), `mods/` and `mods.cfg`
 (shared by all versions), `client/` (newer clients), `logs/`, `backups/`, `client.cfg`.
 
-Saves, profile and settings are the game's own and shared by all versions. Before a version older than the newest
-ever played is started, they are copied to `backups/` (the last eight are kept).
+Saves, profile and settings are the game's own and shared by all versions. When a version older than the one played
+last is started, they are copied to `backups/` first. Eight copies are kept; the latest one taken from the newest
+version is never rotated away.
 
 A mod that needs a newer mod API than the chosen version has is marked, and the game starts without it.
+
+## What is never done to a player's files
+
+* A version is put together beside the installed ones and takes a place only when every file of it is there and
+  adds up. A swap or a removal that a power cut stopped is ended at the next start.
+* While a game runs, also one started before the client was closed and opened again, no mod's pack is replaced or
+  removed: a downloaded one waits as `<id>.pck.new` and takes its place when the game closes. Its version is not
+  checked, repaired or removed either.
+* One client runs at a time (`client.lock`: the process id and the program's name, so a crash shuts nobody out).
+
+## What the hashes protect from, and what they do not
+
+Every file's SHA-256 is checked before it is used. **This protects from damage**: a download that was cut, mixed up
+or changed on the way, a failing disk.
+
+**It does not protect from somebody who can publish releases.** The hashes come from the same releases as the files:
+whoever takes over the repository, or an account that may publish there, can put out a client and a game that pass
+every check, and the client will start them on every player's computer. A mod installed by `owner/repo` has no hash
+at all, and is as trustworthy as its author: a mod is a program.
+
+The client asks only GitHub, over https (redirects too), besides an address it was pointed at itself
+(`github.json`, `--github-web`, `--github-api`, `--mods-api`); an address a list or a manifest names elsewhere is
+refused.
+
+What the owner can do about it:
+
+* Turn on two-factor sign-in (better a passkey or a hardware key) on every account with write access.
+* Give write access, and with it the right to publish releases, to as few as possible; protect the `v*` and
+  `client-v*` tags and the `index` release with a repository rule; review changes to `.github/workflows/`.
+* Never keep a token that can write releases outside GitHub Actions.
+
+A signature would be the next step (not built):
+
+1. The owner makes an RSA key pair once (the engine verifies RSA, not `minisign`'s Ed25519); the private key stays
+   off GitHub.
+2. The public key is part of the client (a file in its pack), so only a new client can change it.
+3. The release script signs `versions.json`, `mods.json` and every `manifest.json`, as `minisign` does: `<file>.sig`.
+4. The client checks the signature (`Crypto.verify`) before it reads a list or a manifest.
+5. Signing is then a step of the owner's by hand: a stolen GitHub account can publish, but not what a client takes.
 
 ## Not signed
 
