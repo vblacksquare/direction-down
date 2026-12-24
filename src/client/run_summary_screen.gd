@@ -33,6 +33,9 @@ var _ready_count := 0
 var _total := 0
 var _time_left := 0.0
 var _shown_for := 0.0
+## What show_summary was last given.
+var _summary: Dictionary = {}
+var _local_name := ""
 
 
 func _init() -> void:
@@ -106,10 +109,31 @@ func _ready() -> void:
 	menu_button = _button("RUN_MENU", menu_pressed.emit)
 	menu_button.name = "Menu"
 	footer.add_child(menu_button)
+	Relang.watch(self, _retext)
+
+
+## The language changed: the screen is written again, with the votes and the buttons as they were ("summary.shown").
+func _retext() -> void:
+	again_button.text = tr("RUN_AGAIN").to_upper()
+	lobby_button.text = tr("RUN_LOBBY").to_upper()
+	menu_button.text = tr("RUN_MENU").to_upper()
+	if not visible or _summary.is_empty():
+		return
+	var voted := [again_button.disabled, lobby_button.disabled, _total, _scroll.scroll_vertical, _shown_for]
+	show_summary(_summary, _local_name)
+	again_button.disabled = voted[0]
+	lobby_button.disabled = voted[1]
+	_total = voted[2]
+	_scroll.scroll_vertical = voted[3]
+	_shown_for = voted[4]
+	if _total > 0:
+		_show_status()
 
 
 ## `local_name` marks this player's own card.
 func show_summary(summary: Dictionary, local_name: String = "") -> void:
+	_summary = summary
+	_local_name = local_name
 	# A mode or a mod may say it otherwise ("run.summary").
 	var title := str(summary.get("title", ""))
 	_title.text = tr(title if title != "" else ("RUN_WON" if summary.won else "RUN_LOST")).to_upper()

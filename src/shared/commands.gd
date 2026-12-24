@@ -40,12 +40,17 @@ static func error(key: String, values: Array = []) -> Dictionary:
 	return {"error": [key] + values}
 
 
-## An answer as text in the player's language.
+## An answer as text in the player's language. A list of answers is a line each; a value {"tr": key} is translated
+## here, where the answer is read, not on the server that gave it.
 static func text_of(reply: Variant) -> String:
 	if not reply is Array or reply.is_empty():
 		return "" if reply == null else str(reply)
+	if reply[0] is Array:
+		return "\n".join(reply.map(text_of))
 	var text := String(TranslationServer.translate(str(reply[0])))
 	var values: Array = reply.slice(1).map(func(v: Variant) -> Variant:
+		if v is Dictionary and v.has("tr"):
+			return String(TranslationServer.translate(str(v.tr)))
 		return String(TranslationServer.translate("CONSOLE_ON" if v else "CONSOLE_OFF")) if v is bool else v)
 	return text % values if text.count("%s") == values.size() and not values.is_empty() else text
 

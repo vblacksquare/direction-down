@@ -77,11 +77,31 @@ func _ready() -> void:
 			intro.finish())
 	_sync_stage()
 	show_home()
+	Relang.watch(self, _retext)
 	Hooks.emit("menu.ready", {"menu": self, "box": box})
 	# A mod may have moved or removed what had the focus.
 	var focus := pad_focus()
 	if focus:
 		focus.grab_focus()
+
+
+## The language changed: the title and the column are written anew, what was typed stays, and mods add their
+## buttons again ("menu.ready").
+func _retext() -> void:
+	var typed := _player_name()
+	var address := _address.text if _there(_address) else ""
+	var joining := _there(_join_row) and _join_row.visible
+	var waiting := _there(_continue) and _continue.disabled
+	Modal.clear(_home)
+	var box := _build_home()
+	_name.text = typed
+	if address != "":
+		_address.text = address
+	_join_row.visible = joining
+	_continue.disabled = waiting
+	_status.text = ""
+	_show_save()
+	Hooks.emit("menu.ready", {"menu": self, "box": box})
 
 
 func show_home() -> void:

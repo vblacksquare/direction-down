@@ -63,6 +63,8 @@ func pad_back() -> void:
 
 
 func _ready() -> void:
+	# The cards are written once: on a change of language the panel closes, and opens again in the new one.
+	Relang.watch(self, close)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var def := MapObjects.def_of(_object())

@@ -98,7 +98,8 @@ func _ready() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(title)
 	var title_text := HudStyle.caption(21)
-	title_text.text = tr("SHEET_ITEMS").to_upper()
+	title_text.text = "SHEET_ITEMS"
+	title_text.uppercase = true
 	title_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(title_text)
 	_count = HudStyle.caption(21, UiStyle.text_dim)
@@ -458,7 +459,7 @@ func _gap(height: float) -> Control:
 
 func _note(parent: Control, key: String) -> Label:
 	var label := HudStyle.label(15, 400, UiStyle.text_dim)
-	label.text = tr(key) if key != "" else ""
+	label.text = key
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
 	return label

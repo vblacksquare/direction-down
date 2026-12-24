@@ -7,6 +7,11 @@ var _stage := -1
 var _cleared := -1
 
 
+## Writes the words again on the next update: the language changed.
+func forget() -> void:
+	_stage = -1
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_font_override("font", HudStyle.display())

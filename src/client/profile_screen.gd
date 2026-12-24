@@ -7,6 +7,13 @@ const SECTION_SIZE := 28
 
 
 func _ready() -> void:
+	Relang.watch(self, func() -> void:
+		Modal.clear(self)
+		_fill())
+	_fill()
+
+
+func _fill() -> void:
 	build("STATS_TITLE")
 	add_button("STATS_BACK", queue_free)
 	var data := Profile.snapshot()

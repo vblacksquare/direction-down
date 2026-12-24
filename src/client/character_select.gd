@@ -52,6 +52,7 @@ func _ready() -> void:
 	_build_bottom()
 	resized.connect(_arrange)
 	_arrange()
+	Relang.watch(self, _retext)
 	Hooks.emit("select.ready", {"screen": self, "box": _cards_box, "info": _info})
 	var def := Content.character(Net.arg("character"))
 	if def and not def.selectable:
@@ -60,6 +61,31 @@ func _ready() -> void:
 		pick(def.id)
 	else:
 		_lock.disabled = true
+
+
+## The language changed: the panels are built anew around the same hero, choice and lock ("select.ready",
+## "select.picked").
+func _retext() -> void:
+	var chosen := _chosen
+	var locked_now := is_locked
+	Modal.clear(self)
+	_cards.clear()
+	_chosen = null
+	_hint_revision = -1
+	is_locked = false
+	_build_view()
+	_build_list()
+	_build_info()
+	_build_bottom()
+	_arrange()
+	Hooks.emit("select.ready", {"screen": self, "box": _cards_box, "info": _info})
+	if chosen:
+		pick(chosen.id)
+	else:
+		_lock.disabled = true
+	is_locked = locked_now
+	if locked_now:
+		_refresh_lock()
 
 
 ## Shows a character and makes it the one to play: Net's "character" argument, which the server gets when

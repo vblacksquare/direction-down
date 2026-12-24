@@ -41,9 +41,8 @@ var _flight := -1.0
 func setup(world: World, def: ItemDef) -> void:
 	_world = world
 	var color := Content.rarity_color(def.rarity)
-	var name := Describe.label(def.name_key, def.id)
-	if Access.marks():
-		name += "\n" + Content.rarity_name(def.rarity).to_lower()
+	var name := _name_of(def)
+	var written := name
 	var shown := {"world": world, "item": def.id, "node": self, "color": color, "name": name, "body": true,
 		"glow": true, "light": true, "particles": true, "cancel": false}
 	if Hooks.has_handlers("pickup.show") and not has_meta("warmup"):
@@ -77,6 +76,18 @@ func setup(world: World, def: ItemDef) -> void:
 	_label.position.y = HEIGHT + 0.65
 	_label.visible = false
 	add_child(_label)
+	# A name a mod wrote instead stays; the game's own follows the language.
+	Relang.watch(self, func() -> void:
+		if _label.text == written:
+			written = _name_of(def)
+			_label.text = written)
+
+
+static func _name_of(def: ItemDef) -> String:
+	var out := Describe.label(def.name_key, def.id)
+	if Access.marks():
+		out += "\n" + Content.rarity_name(def.rarity).to_lower()
+	return out
 
 
 ## It flies out of the container standing at `from` to where the node stands now.

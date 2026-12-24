@@ -19,6 +19,9 @@ const ICON_SCALES: Array[float] = [1.7, 1.3, 1.0, 0.8, 0.65]
 var _view: SubViewport
 var _page: Control
 var _frames := 0
+## What show_player was last given.
+var _entry: Dictionary = {}
+var _own := false
 
 
 func _init() -> void:
@@ -41,10 +44,15 @@ func _init() -> void:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	screen.material_override = m
 	add_child(screen)
+	Relang.watch(self, func() -> void:
+		if _page:
+			show_player(_entry, _own))
 
 
 ## `entry`: one of RunStats.boards; `own`: this computer's player.
 func show_player(entry: Dictionary, own: bool) -> void:
+	_entry = entry
+	_own = own
 	if _page:
 		_page.queue_free()
 	_page = page(entry, own)

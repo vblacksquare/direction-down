@@ -118,6 +118,7 @@ var _stash: Control
 
 
 func _ready() -> void:
+	Relang.watch(self, _retext)
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
@@ -889,6 +890,18 @@ func _update_combat(p: Player, barrier: float, delta: float) -> void:
 ## Whether the HUD is in combat mode (for tests).
 func in_combat() -> bool:
 	return _combat_left > 0.0
+
+
+## The language changed: what is not written every frame is written again, and what only passes is taken away.
+func _retext() -> void:
+	for toast_label in _toasts.get_children():
+		toast_label.queue_free()
+	_pickup.visible = false
+	_captions.clear()
+	_journey_label.forget()
+	_objectives.forget()
+	if world:
+		refresh_items()
 
 
 func refresh_items() -> void:

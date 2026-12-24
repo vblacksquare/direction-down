@@ -63,7 +63,7 @@ func _ready() -> void:
 	Profile.earn_past()
 	# After the mods: theirs is the look it puts in.
 	UiTheme.install()
-	TranslationServer.set_locale(Mods.language(Settings.values.language))
+	Mods.apply_language()
 	InputSetup.apply_mods()
 	AbilityBinds.load_saved()
 	TextScale.ensure_added(self)

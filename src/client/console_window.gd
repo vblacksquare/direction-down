@@ -53,7 +53,7 @@ func _ready() -> void:
 	_hint.clip_text = true
 	box.add_child(_hint)
 	_line = LineEdit.new()
-	_line.placeholder_text = tr("CONSOLE_PLACEHOLDER")
+	_line.placeholder_text = "CONSOLE_PLACEHOLDER"
 	_line.max_length = Console.MAX_LINE
 	_line.keep_editing_on_text_submit = true
 	_line.caret_blink = true
@@ -64,6 +64,9 @@ func _ready() -> void:
 	box.add_child(_line)
 	console.answered.connect(show_answer)
 	_root.visible = false
+	Relang.watch(self, func() -> void:
+		if _root.visible:
+			_show_hint())
 
 
 func is_open() -> bool:
