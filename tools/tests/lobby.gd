@@ -6,6 +6,14 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/lobby.gd
 ## The same over the network: lobby_net.gd.
 
+## What of a hero must show (_hidden): the head's box as a share of the body's height, how much of it and of the body,
+## and how much each side of a nearer hero's box counts as empty.
+const HEAD := 0.17
+const HEAD_SEEN := 0.85
+const BODY_SEEN := 0.6
+const SLACK := 0.15
+## A hero no more than this much farther stands beside, and covers as a nearer one does, metres.
+const BESIDE := 0.4
 const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1280, 720), Vector2i(1280, 960),
 	Vector2i(1920, 1080), Vector2i(2560, 1080)]
 
@@ -495,8 +503,98 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 	screen._close_select(false)
 	await _frames(2)
 	_check("... and the party is back after", party.visible, true)
+	await _check_everyone_seen(screen, state)
 	screen.show_state(state, 1)
 	Settings.values.menu_motion = menu_motion
+
+
+## Two, three and four on the stage, whoever joined when: every hero's head and most of the body show, clear of the
+## others and of the panels. The canvas is the same at 1080p and 720p.
+func _check_everyone_seen(screen: LobbyScreen, state: Dictionary) -> void:
+	var party := screen.party
+	var heroes := ["spearman", "mage", "walker"]
+	var bad: PackedStringArray = []
+	for count in [2, 3, 4]:
+		for choice in int(pow(3, count)):
+			var order: Array = []
+			for i in count:
+				order.append(heroes[(choice / int(pow(3, i))) % 3])
+			var joined := state.duplicate(true)
+			joined.countdown = 0.0
+			joined.members = []
+			screen.show_state(joined, 1)
+			await _frames(1)
+			for i in count:
+				joined.members.append([i + 1, "P%d" % i, order[i], false, i == 0])
+				screen.show_state(joined, 1)
+				await _frames(1)
+			await _gathered(party)
+			await _frames(3)
+			var hidden := _hidden(screen, count)
+			if hidden != "":
+				bad.append("%s: %s" % [",".join(PackedStringArray(order)), hidden])
+	for line in bad:
+		print("  hidden  " + line)
+	_check("every hero of two, three and four is seen, in every order of joining", bad.size(), 0)
+
+
+## Who of the party cannot be seen, "" when everybody can: the head, and HALF of the body, inside the part of the screen
+## the panels leave and not behind another who stands as near or nearer.
+func _hidden(screen: LobbyScreen, count: int) -> String:
+	var party := screen.party
+	var camera := screen.stage.camera
+	var view := screen.get_viewport_rect().size
+	var seen := []  # [peer, distance, body, head]
+	for peer in range(1, count + 1):
+		var there: Node3D = screen.stage.hero if peer == 1 else party.figure(peer)
+		if there == null:
+			return "P%d has no figure" % (peer - 1)
+		var points := _points(there)
+		var body := Rect2(camera.unproject_position(points[0]), Vector2.ZERO)
+		var top: Vector3 = points[0]
+		for point: Vector3 in points:
+			body = body.expand(camera.unproject_position(point))
+			top = point if point.y > top.y else top
+		var high := body.size.y * HEAD
+		var head := Rect2(camera.unproject_position(top).x - high * 0.5, body.position.y, high, high)
+		seen.append([peer, camera.global_position.distance_to(there.global_position), body, head])
+	var free := Rect2(party.free.position * view, party.free.size * view)
+	var out: PackedStringArray = []
+	for hero: Array in seen:
+		var nearer: Array = seen.filter(func(other: Array) -> bool: return other[0] != hero[0] and other[1] < hero[1] + BESIDE)
+		var head := _share(hero[3], free, nearer)
+		var body := _share(hero[2], free, nearer)
+		if head < HEAD_SEEN or body < BODY_SEEN:
+			out.append("P%d head %d%% body %d%%" % [int(hero[0]) - 1, roundi(head * 100.0), roundi(body * 100.0)])
+	return ", ".join(out)
+
+
+## The share of `box` inside the free width that no nearer hero stands over. Their boxes are narrowed: a body does not
+## fill the box round it.
+func _share(box: Rect2, free: Rect2, nearer: Array) -> float:
+	var clear := 0
+	for x in 12:
+		for y in 12:
+			var at := box.position + box.size * Vector2((x + 0.5) / 12.0, (y + 0.5) / 12.0)
+			if at.x >= free.position.x and at.x <= free.end.x and not nearer.any(func(other: Array) -> bool:
+					var body: Rect2 = other[2]
+					return body.grow_individual(-body.size.x * SLACK, 0.0, -body.size.x * SLACK, 0.0).has_point(at)):
+				clear += 1
+	return clear / 144.0
+
+
+## Where a hero's body reaches: its bones, and the boxes of what is not skinned.
+func _points(there: Node3D) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for skeleton: Skeleton3D in there.find_children("*", "Skeleton3D", true, false):
+		for i in skeleton.get_bone_count():
+			out.append(skeleton.global_transform * skeleton.get_bone_global_pose(i).origin)
+	if out.is_empty():
+		for mesh: MeshInstance3D in there.find_children("*", "MeshInstance3D", true, false):
+			if mesh.is_visible_in_tree():
+				for i in 8:
+					out.append(mesh.global_transform * mesh.get_aabb().get_endpoint(i))
+	return out
 
 
 func _gathered(party: LobbyParty) -> void:
