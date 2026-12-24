@@ -1366,6 +1366,11 @@ func add_ending(screen: EndingScreen) -> void:
 	_root.move_child(screen, run_screen.get_index())
 
 
+## Whether a run's ending plays over the picture, before its results.
+func film_playing() -> bool:
+	return _ending and not run_screen.visible
+
+
 func end_ending() -> void:
 	_ending = false
 	_votes = []

@@ -227,8 +227,9 @@ func _on_answer(text: String, failed: bool) -> void:
 func _process(_delta: float) -> void:
 	var on := chat != null and enabled()
 	var world := ModMessages.world
-	# The sheet and a trader's panel are read where the lines would lie.
-	var covered := world != null and world.hud != null and (world.hud.sheet_shown() or world.hud.has_node("TradePanel"))
+	# The sheet and a trader's panel are read where the lines would lie, and the film of a run's end has them to itself.
+	var covered := world != null and world.hud != null \
+		and (world.hud.sheet_shown() or world.hud.has_node("TradePanel") or world.hud.film_playing())
 	_feed.visible = on and not is_open() and not covered
 	if not on:
 		close()
