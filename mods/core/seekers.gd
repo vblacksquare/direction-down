@@ -102,6 +102,24 @@ static func _whirl(parent: Node3D, args: Dictionary) -> Node:
 ## What both the effects and the things in flight use (an inner class does not see the script's own functions).
 class Tools:
 	static var _meshes: Dictionary = {}
+	static var _looks: Dictionary = {}
+
+	## One material for each kind and colour, kept: a built-in material's shader is freed with the last material of its
+	## settings, and building it anew for the next rocket costs milliseconds of the frame.
+	static func look_of(kind: String, color: Color) -> StandardMaterial3D:
+		var key := [kind, color]
+		if not _looks.has(key):
+			var look := StandardMaterial3D.new()
+			if kind in ["rocket", "charge"]:
+				look.albedo_color = Color(0.2, 0.2, 0.21)
+				look.roughness = 0.7
+				look.emission_enabled = kind == "charge"
+				look.emission = color
+			else:
+				look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				look.albedo_color = color.lightened(0.25)
+			_looks[key] = look
+		return _looks[key]
 
 	static func any_way() -> Vector3:
 		return Vector3(randf_range(-1.0, 1.0), randf_range(-0.4, 1.0), randf_range(-1.0, 1.0)).normalized()
@@ -184,16 +202,9 @@ class Seeker:
 		_body = MeshInstance3D.new()
 		_body.mesh = Tools.mesh_of(_kind)
 		_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var look := StandardMaterial3D.new()
-		if _kind in ["rocket", "charge"]:
-			look.albedo_color = Color(0.2, 0.2, 0.21)
-			look.roughness = 0.7
-			look.emission_enabled = _kind == "charge"
-			look.emission = _color
-		else:
-			look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			look.albedo_color = _color.lightened(0.25)
-		_body.material_override = look
+		var look := Tools.look_of(_kind, _color)
+		# A charge blinks by its own clock, so it has a material of its own over the same shader.
+		_body.material_override = look.duplicate() if _kind == "charge" else look
 		add_child(_body)
 		if _kind == "rocket" and not _silent:
 			Sfx.play_at("rocket_launch", _from)
