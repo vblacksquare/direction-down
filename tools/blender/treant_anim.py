@@ -1,6 +1,6 @@
-"""Animations of the Rotten Tree (treant.py), baked by vat.py.
+"""Animations of the Rotten Tree (treant.py), baked by vat.py as bones (vat.bake_bones).
 
-Poses are computed here and the vertices moved by them (no armature): the hips carry the chest, the chest the arms, the
+Poses are computed here and the vertices moved by them (no armature; the game gets the same as bones, see _Bones): the hips carry the chest, the chest the arms, the
 head and the two halves of its torn front; arms and legs are solved by two-segment IK from where the hands and feet should be; the bark bends at the
 joints, a vertex being held by two bones. What is heavy or loose follows late (FOLLOW), and what hangs hangs straight
 down and trails behind (the moss and the vines).
@@ -204,8 +204,11 @@ def _solve(out, root, rest, target, turn, names, swing=0.0):
     x = (a * a - b * b + length * length) / (2 * length)
     joint = root + along * x + pole * math.sqrt(max(a * a - x * x, 0.0))
     end_point = root + along * length
-    upper = _basis(joint - root, pole) @ _basis(r1 - r0, rest_pole).transposed()
-    lower = _basis(end_point - joint, pole) @ _basis(r2 - r1, rest_pole).transposed()
+    # Each part is turned by the plane the limb bends in, not by the pole itself: a joint bent past a right angle takes
+    # the lower part's axis through the pole, and there the part would spin half a turn between two frames.
+    bend, rest_bend = along.cross(pole), (r2 - r0).normalized().cross(rest_pole)
+    upper = _basis(joint - root, bend.cross(joint - root)) @ _basis(r1 - r0, rest_bend.cross(r1 - r0)).transposed()
+    lower = _basis(end_point - joint, bend.cross(end_point - joint)) @ _basis(r2 - r1, rest_bend.cross(r2 - r1)).transposed()
     out[names[0]] = _place(root, upper, r0)
     out[names[1]] = _place(joint, lower, r1)
     return end_point, lower, d.length - length
@@ -262,6 +265,28 @@ def _bones(pose, pivots):
         out["heel_" + side] = foot @ _rot(ankle, 0.45 * curl)
     out["short"] = short
     return out
+
+
+class _Bones:
+    """The tree for vat.bake_bones: its bones, then two for every strand (see Rig.skin)."""
+
+    def __init__(self, rig):
+        self.rig = rig
+        self.bones = list(g.BONES) + ["strand_%d_%s" % (i, end) for i in range(len(rig.anchors)) for end in "ab"]
+        self.first, self.second = rig.first.copy(), rig.second.copy()
+        self.share = rig.share[:, 0].copy()
+        ids = rig.hanging
+        self.first[ids] = len(g.BONES) + 2 * rig.strand
+        self.second[ids] = self.first[ids] + 1
+        self.share[ids] = np.minimum(rig.hang[ids] / 2.2, 1.0) ** 1.5
+        self.hangs = np.zeros(len(rig.rest))
+        self.hangs[ids] = 1.0
+        self.depth = np.zeros(len(rig.rest))
+        self.depth[ids] = rig.anchor[ids, 2] - rig.rest[ids, 2]
+
+    def matrices(self):
+        """As the last Rig.skin left them."""
+        return self.rig.posed
 
 
 class Rig:
@@ -348,11 +373,31 @@ class Rig:
         far = np.minimum(down / 2.2, 1.0)[:, None] ** 1.5
         breeze = np.column_stack((0.09 * np.sin(t * math.tau / 3.0 + i * 1.7), 0.07 * np.sin(t * math.tau / 2.0 + i), 0 * down))
         hung = anchor[i] + flat + (trail[i] + breeze) * far
+        # The same, as bones for the game: a strand's bone turns it about where it hangs from, and a second one beside
+        # it is that moved by the trail and the breeze; a vertex follows the second as far as it hangs.
+        strands = np.zeros((2 * len(self.anchors), 4, 4))
+        turn = np.zeros((len(self.anchors), 3, 3))
+        turn[:, 0, 0] = turn[:, 1, 1] = np.cos(yaw)
+        turn[:, 1, 0] = np.sin(yaw)
+        turn[:, 0, 1] = -turn[:, 1, 0]
+        turn[:, 2, 2] = 1.0
+        strands[:, :3, :3] = np.repeat(turn, 2, axis=0)
+        strands[:, :3, 3] = np.repeat(anchor - np.einsum("nij,nj->ni", turn, self.anchors), 2, axis=0)
+        phase = np.arange(len(self.anchors))
+        sway = np.column_stack((0.09 * np.sin(t * math.tau / 3.0 + phase * 1.7),
+                                0.07 * np.sin(t * math.tau / 2.0 + phase), 0 * phase))
+        strands[1::2, :3, 3] += trail + sway
+        strands[:, 3, 3] = 1.0
+        self.posed = np.concatenate((stack, strands))
         # On the ground it lies.
         floor = np.minimum(anchor[i][:, 2], 0.03)
         hung[:, 2] = np.maximum(hung[:, 2], floor)
         out[ids] = hung
         return out
+
+    def bones_of(self):
+        """This rig as vat.bake_bones asks for one."""
+        return _Bones(self)
 
     def write(self, positions):
         self.obj.data.vertices.foreach_set("co", positions.astype(np.float32).ravel())
@@ -884,7 +929,7 @@ def animate(obj, out_dir):
             point = {"swipe_left": hand("l"), "slam": hand("l", "r")}.get(name, hand("r"))
             sockets.append(vat.Socket(name, name, strike, point))
     _report(rig)
-    vat.bake_vat(obj, clips, out_dir, sockets=sockets, drop_bits=(2, 5))
+    vat.bake_bones(obj, rig.bones_of(), clips, out_dir, sockets=sockets)
     _alias(os.path.join(out_dir, obj.name + ".anim.json"), "attack", "swipe_right")
     rig.write(rig.rest)
 
