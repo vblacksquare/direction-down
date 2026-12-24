@@ -555,8 +555,19 @@ func _arrange_items(top: float, vitals: Control) -> float:
 	return top + high * _items_box.scale.y
 
 
-## Under the bars at the top centre: the messages.
+## Under the bars at the top centre: the messages. The way off and the flight keep to the room between the corners,
+## as the boss's health does, and take a second line rather than run under the clock.
 func _arrange_top() -> void:
+	var timer: Control = (_parts["timer"] as HudPart).control
+	var corner := _root.size.x - minf(_minimap.position.x, timer.position.x)
+	var room := clampf(_root.size.x - 2.0 * corner - 16.0, 260.0, EvacuationBar.WIDTH)
+	for bar: Control in [_evacuation_bar, _flight_bar]:
+		if bar.visible and bar.custom_minimum_size.x != room:
+			bar.custom_minimum_size.x = room
+			bar.offset_left = 0.0
+			bar.offset_right = 0.0
+		if bar.visible:
+			bar.offset_bottom = bar.offset_top  # as tall as its lines, however many they are now
 	var below := 96.0
 	for c: Control in [_boss_bar, _evacuation_bar, _flight_bar]:
 		if c.visible:
