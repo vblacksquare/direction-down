@@ -81,7 +81,13 @@ func _run() -> void:
 	_check("... partly there before the end", plan.shown > 0.3 and plan.shown < 1.0, true)
 	_screen.finish()
 	await _wait(LoadingScreen.CLOSING + 0.1)
-	_check("the plan completes itself", plan.pieces.all(func(p: Array) -> bool: return p[3] >= 0.0), true)
+	# (Its frames are counted, not its seconds: a busy machine draws few.)
+	var drawn := func(p: Array) -> bool: return p[3] >= 0.0
+	for i in 50:
+		if not is_instance_valid(plan) or plan.pieces.all(drawn):
+			break
+		await _wait(0.1)
+	_check("the plan completes itself", is_instance_valid(plan) and plan.pieces.all(drawn), true)
 	await _wait(LoadingScreen.FADE + 0.3)
 	_check("the screen goes", is_instance_valid(_screen), false)
 	level.free()

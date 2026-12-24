@@ -1595,9 +1595,21 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			_load_later(t)
 			continue
 		var data := figure.frames
+		var yaw := figure.yaw
 		if figure.cast.name != "":
 			var anim := _anims[t]
+			# (a boss's animation may still be unpacking when the fight's state names it)
+			if anim == null or not anim.clips.has(figure.cast.name):
+				continue
 			var pose := CastAnim.at(anim, figure.cast.name, figure.cast.windup, 0.0, figure.cast.time)
+			if figure.prelude != "":
+				var first: EnemyAnim.Clip = anim.clips[figure.prelude]
+				if figure.cast.time < first.duration():
+					pose = [first, figure.cast.time]
+				if not is_nan(figure.turn_from):
+					# It turns to whoever woke it once it is up off the ground.
+					yaw = lerp_angle(figure.turn_from, figure.yaw, smoothstep(first.duration() * 0.8,
+						first.duration() * 1.5, figure.cast.time))
 			if pose.is_empty():  # over: it holds its last pose
 				var clip: EnemyAnim.Clip = anim.clips[figure.cast.name]
 				pose = [clip, clip.duration()]
@@ -1606,7 +1618,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		var look := _look_of(figure.slot, figure.gen) if _worn else null
 		var size := _elite_scale(figure.elite) * figure.size * (look.scale if look else 1.0)
 		var shown := EnemyVeil.shown(_eye, _watched, _watched_size, figure.at, _defs[t].radius * size,
-			_defs[t].height * size) if _veil_reach > 0.0 and _giants[t] <= 0.0 else 1.0
+			_defs[t].height * size) if _veil_reach > 0.0 and _giants[t] <= 0.0 and not figure.dormant \
+			and figure.prelude == "" else 1.0
 		var burnt := figure.burnt()
 		var burns := burnt > 0.0 or shown < 1.0 or (_giants[t] > 0.0 and GiantClearing.near(_eye, _watched, figure.at,
 			_giants[t] * size))
@@ -1616,7 +1629,7 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		if n >= mm.instance_count:
 			mm.instance_count = mm.instance_count * 2
 		var at := figure.at
-		var upright := Basis(Vector3.UP, figure.yaw) * Basis(Vector3.RIGHT, figure.tilt)
+		var upright := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, figure.tilt)
 		if figure.corpse and _jolts.has(figure.slot) and _jolts[figure.slot][0] == figure.gen:
 			var jolt := _jolted(figure.slot, figure.gen, t, delta, figure.size)
 			at += jolt[0]
@@ -1907,17 +1920,46 @@ func _still(anim: EnemyAnim) -> Color:
 
 
 ## An enemy of type `def_id` is on its way to `at`, there in `windup` seconds: shows it coming, if its model
-## has a clip `anim_name` for that. land() hands the animation on to the enemy.
-func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: float) -> void:
+## has a clip `anim_name` for that. land() hands the animation on to the enemy. `prelude`: a clip it starts with,
+## getting up from where it slept (lie), facing `lay` until then; the figure that lay there is the one that gets up.
+func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: float, prelude: String = "",
+		lay: float = NAN) -> void:
 	for t in _anims.size():
 		if _defs[t].id == def_id and _anims[t] and _anims[t].clips.has(anim_name):
-			var figure := EnemyCasts.Figure.new()
+			var figure: EnemyCasts.Figure
+			for other in casts.figures:
+				if other.dormant and other.type == t and other.at.distance_to(at) < 2.0:
+					figure = other
+			if figure == null:
+				figure = EnemyCasts.Figure.new()
+				casts.figures.append(figure)
+			figure.dormant = false
 			figure.type = t
 			figure.at = at
 			figure.yaw = yaw
+			figure.turn_from = lay
+			figure.prelude = prelude if _anims[t].clips.has(prelude) else ""
 			figure.size = Dials.of("enemy_size")
 			figure.cast = EnemyCasts.make(anim_name, windup)
-			casts.figures.append(figure)
+
+
+## A boss asleep where it will arrive, holding the last frame of its clip `anim_name` (which plays again whenever the
+## figure's cast time is set back to 0). Returns the figure, for arrive() to wake; null without such a clip.
+func lie(def_id: String, anim_name: String, at: Vector3, yaw: float) -> EnemyCasts.Figure:
+	need(def_id)
+	for t in _defs.size():
+		if _defs[t].id != def_id or not _anims[t]:
+			continue
+		var figure := EnemyCasts.Figure.new()
+		figure.type = t
+		figure.at = at
+		figure.yaw = yaw
+		figure.size = Dials.of("enemy_size")
+		figure.dormant = true
+		figure.cast = EnemyCasts.make(anim_name, 1e9, 0.0, 1e6)
+		casts.figures.append(figure)
+		return figure
+	return null
 
 
 ## The arriving figure nearest to `at` (null: every one) is the enemy in `slot`.

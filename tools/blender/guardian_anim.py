@@ -39,6 +39,10 @@ GAZE, GAZE_LOOP, GAZE_END = 1.7, 2.0, 0.8
 CROWN, CROWN_LOOP, CROWN_END = 1.7, 2.0, 0.8
 ERUPT, ERUPT_END = 1.55, 0.8
 DEATH_TIME = 6.0
+# Asleep under the square (guardian_sleep.gd draws it so before the fight): how deep it lies, the seconds its bells
+# take to touch once, and how long the waking is before it goes on as the arrival does.
+SLEEP_LIFT = -5.4
+SLEEP, WAKE = 2.0, 3.2
 DOOR_SWING = math.radians(118.0)
 NEST_SWING = math.radians(74.0)
 HIDDEN = Matrix.Scale(0.0, 4)
@@ -383,6 +387,39 @@ def _walk(bearing):
 
 # ---------------------------------------------------------------- clips: the first phase, chained
 
+def _asleep():
+    """Under the square up to the paving on its back: the belfries crooked, the eye shut, no chain of its own to see."""
+    return _pose(lift=SLEEP_LIFT, chained=0.0, lid=1.0, head_p=-0.3, fall=0.07, sway_x=0.03)
+
+
+def _sleep(t):
+    """One touch of a bell without wind: it swings and settles; the clip begins and ends at rest."""
+    p = _asleep()
+    fade = max(0.0, 1.0 - t / SLEEP) ** 2
+    p["ring"] = 0.55 * math.sin(math.tau * t / 0.8) * fade
+    p["sway_y"] = 0.012 * math.sin(math.tau * t / 0.8 - 0.6) * fade
+    return p
+
+
+def _fists_out():
+    return _pose(lift=-4.6, hand_r=(0.5, -0.2, 8.6), hand_l=(-0.5, -0.2, 8.6), curl_r=1.4, curl_l=1.4, lid=0.5,
+                 head_p=-0.3, spread=-0.8)
+
+
+def _wake():
+    """The monument gets up: it shudders, its bells going wild, strains against the chains over it, heaves, and its
+    fists burst out of the paving, where the arrival takes over (the same pose at the same moment)."""
+    asleep = _asleep()
+    stir = _pose(asleep, sway_x=0.06, sway_y=0.1, ring=0.9)
+    strain = _pose(asleep, lift=-5.2, sway_y=-0.12, ring=-1.0, fall=0.05)
+    heave = _pose(asleep, lift=-4.75, sway_y=0.15, sway_x=-0.05, ring=1.0, fall=0.04, lid=0.4)
+    wait = _pose(asleep, lift=-4.95, sway_y=-0.05, ring=-0.7, fall=0.02, lid=0.6)
+    held = _pose(wait, lift=-4.85, ring=0.5, chained=0.0)
+    clip = _keys([(0.0, asleep, None), (0.5, stir, "out"), (1.25, strain, "smooth"), (2.0, heave, "out"),
+                  (2.55, wait, "smooth"), (2.75, _pose(held, chained=1.0), "line"), (WAKE, _fists_out(), "snap")])
+    return _shaken(clip, 0.15, 2.9, 0.085, 27.0)
+
+
 def _arrival():
     """The square swells and breaks: the towers come up first, as if a building rose; then both fists burst out, plant,
     and it hauls itself into the air and roars against its chains."""
@@ -390,7 +427,7 @@ def _arrival():
     towers = _pose(under, lift=-9.0, sway_y=0.16, ring=0.7)
     hump = _pose(towers, lift=-6.3, sway_y=-0.12, ring=-0.7, sway_x=0.08)
     wait = _pose(hump, lift=-6.0, sway_y=0.05, ring=0.4)
-    fists = _pose(wait, lift=-4.6, hand_r=(0.5, -0.2, 8.6), hand_l=(-0.5, -0.2, 8.6), curl_r=1.4, curl_l=1.4, lid=0.5)
+    fists = _fists_out()
     plant = _pose(lift=-3.6, hand_r=(0.3, 0.5, 3.6), hand_l=(-0.3, 0.5, 3.6), head_p=0.0, lid=0.0, pitch=0.2,
                   jaw=0.3, ring=-0.5, spread=-0.3)
     haul = _pose(lift=-1.2, hand_r=(0.3, 0.8, 1.2), hand_l=(-0.3, 0.8, 1.2), pitch=0.28, head_p=0.25, jaw=0.5,
@@ -675,6 +712,8 @@ def _clips():
         out.append(("walk" + at, WALK_TIME, _walk(bearing), True, speed, 7, None))
     out += [
         ("arrival", ARRIVAL + ARRIVAL_END, _arrival(), False, 0.0, 6, ARRIVAL),
+        ("sleep", SLEEP, _sleep, False, 0.0, 6, None),
+        ("wake", WAKE, _wake(), False, 0.0, 10, None),
         ("lash", LASH + LASH_END, _rung(_lash(), LASH), False, 0.0, 9, LASH),
         ("hammer", HAMMER + HAMMER_END, _rung(_hammer(1), HAMMER), False, 0.0, 8, HAMMER),
         ("fissure", FISSURE + FISSURE_END, _rung(_fissure(), FISSURE), False, 0.0, 7, FISSURE),

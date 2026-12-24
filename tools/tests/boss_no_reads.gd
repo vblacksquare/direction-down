@@ -1,7 +1,7 @@
 extends Node
 ## A boss comes without a byte read from disk on the main thread: a file read there is a frozen picture. A match with a
-## local server, headless: the planet's own boss is called, goes through its phases and dies, on both planets (the
-## second one reached by the way a journey takes, behind its loading screen), and on the first one the other planet's
+## local server, headless: the planet's own boss is called, goes through its phases and dies, on all three planets (each
+## later one reached by the way a journey takes, behind its loading screen), and on the first one the second planet's
 ## boss too, which the match has not loaded yet. Fails if anything is read on the main thread meanwhile
 ## (tools/tests/lib/load_spy.gd and Perf.read).
 ## Exits with code 1 if a check fails.
@@ -10,6 +10,8 @@ extends Node
 ## PORT=... in the environment picks the port of the server.
 
 const Spy := preload("res://tools/tests/lib/load_spy.gd")
+## Three planets, each with its loading screen: more than run.gd gives a test by itself.
+const TIME_LIMIT := 400.0
 
 var _main: Node
 var _failed := 0
@@ -47,13 +49,10 @@ func _run() -> void:
 	await _boss("planet 1, its own boss")
 	await _other_boss("planet 1, the other planet's boss", BossFight.bosses(second)[0])
 
-	_cmd("level %s" % second)
-	await _until(func() -> bool: return _main.world.loading_screen != null)
-	await _until(func() -> bool: return _main.world.loading_screen == null)
-	await _wait(1.0)
-	_cmd("director off")
-	_cmd("undying on")
+	await _go(second)
 	await _boss("planet 2, its own boss")
+	await _go(Journey.planet_at(2))
+	await _boss("planet 3, its own boss")
 
 	_main._leave_game()
 	Net.stop_local_server()
@@ -72,6 +71,16 @@ func _in_match() -> bool:
 	return world.get_node_or_null("EffectWarmup") == null
 
 
+## To a planet by the way a journey takes, behind its loading screen.
+func _go(planet: String) -> void:
+	_cmd("level %s" % planet)
+	await _until(func() -> bool: return _main.world.loading_screen != null)
+	await _until(func() -> bool: return _main.world.loading_screen == null)
+	await _wait(1.0)
+	_cmd("director off")
+	_cmd("undying on")
+
+
 ## The boss point's fight, from the call to the death.
 func _boss(what: String) -> void:
 	var view: BossView = _main.world.boss_view
@@ -82,7 +91,7 @@ func _boss(what: String) -> void:
 	await _until(func() -> bool: return view.state.stage == "fight")
 	_check("%s: the fight begins" % what, view.state.stage, "fight")
 	await _wait(3.0)
-	for share: float in [0.62, 0.3]:
+	for share: float in [0.62, 0.28]:
 		if view.state.stage != "fight":
 			break
 		_cmd("damage %f enemies pure" % (float(view.state.hp) - float(view.state.max_hp) * share))

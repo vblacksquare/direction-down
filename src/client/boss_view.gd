@@ -33,6 +33,9 @@ var fallen := 0
 ## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
 ## "beams": Node3D, "wave": GroundWave, "vines": GrabVines}
 var telegraphs: Dictionary = {}
+var _sleeper: EnemyCasts.Figure
+var _sleeper_lost := 0.0
+var _sleeper_beat := 0
 
 
 func setup(p_world: World) -> void:
@@ -493,6 +496,7 @@ func _process(delta: float) -> void:
 		return
 	if world.paused or world.run_over:
 		return
+	_keep_sleeper(delta)
 	for id: int in telegraphs:
 		var entry: Dictionary = telegraphs[id]
 		var before: float = entry.time
@@ -584,6 +588,41 @@ func _animate_attack(data: Dictionary) -> void:
 		_show_arrival(data)
 
 
+## A boss asleep where it will arrive (EnemyDef.boss "sleeps"): its figure lies on the point while a solid marked
+## `{"sleeper": <its id>}` stands there and no fight is on, and the arrival (_show_arrival) wakes that very figure.
+func _keep_sleeper(delta: float) -> void:
+	if _sleeper and not _sleeper.dormant:
+		_sleeper = null  # the arrival has it now
+	var id := ""
+	var at := Vector3.ZERO
+	for solid: Dictionary in world.solids.list.values():
+		var data: Dictionary = solid.data
+		if data.has("sleeper"):
+			id = str(data.sleeper)
+			# (The server's: the solid itself may be ground, and would raise what the point is measured from.)
+			at = data.get("at", Vector3.ZERO)
+	var view := world.enemy_view
+	if id == "" or state.stage != "idle":
+		# (The state and the solids come in either order: a moment to tell whether the arrival is on its way.)
+		_sleeper_lost += delta
+		if _sleeper and _sleeper_lost > 1.5:
+			view.casts.figures.erase(_sleeper)
+			_sleeper = null
+		return
+	_sleeper_lost = 0.0
+	var def: EnemyDef = Content.enemies.get(id)
+	if def == null:
+		return
+	var sleeps: Dictionary = def.boss.get("sleeps", {})
+	var beat := int(world.run_time / maxf(float(sleeps.get("every", 12.0)), 1.0))
+	if _sleeper == null or not view.casts.figures.has(_sleeper):
+		view.need(id)
+		_sleeper = view.lie(id, str(sleeps.get("clip", "")), at, BossFight.lair_yaw(at))
+	elif beat != _sleeper_beat:
+		_sleeper.cast.time = 0.0  # its clip plays once more
+	_sleeper_beat = beat
+
+
 ## The telegraph of a boss's arrival: it is seen coming down. The telegraph and the fight's state come in
 ## either order, so both call this.
 func _show_arrival(data: Dictionary) -> void:
@@ -598,7 +637,12 @@ func _show_arrival(data: Dictionary) -> void:
 		if Vector2(there.x - at.x, there.z - at.z).length() > 1.0:
 			continue
 		world.enemy_view.need(boss.id)
-		world.enemy_view.arrive(boss.id, def.anim, at, data.yaw, data.windup)
+		# The point's own boss may have lain under the point until now (EnemyDef.boss "sleeps").
+		var sleeps: Dictionary = boss.boss.get("sleeps", {})
+		var woken: bool = int(fight.get("id", 0)) == 0 and PlanetDef.current != null \
+			and str(sleeps.get("planet", "")) == PlanetDef.current.id
+		world.enemy_view.arrive(boss.id, def.anim, at, data.yaw, data.windup, str(sleeps.get("wake", "")) if woken else "",
+			BossFight.lair_yaw(at) if woken else NAN)
 		return
 
 

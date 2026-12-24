@@ -35,6 +35,10 @@ class Figure:
 	var burn_time := 1.0
 	var frames := Color()  # the pose it burns in when it plays no clip: EnemyView's instance data
 	var flight: BodyThrow  # a corpse thrown by the blow that killed it, null for one that just drops
+	# A boss that sleeps where it will arrive (EnemyView.lie) plays `cast` until the arrival wakes this same figure.
+	var dormant := false
+	var prelude := ""  # woken: the clip it gets up with, before the arrival's takes over at the same pose
+	var turn_from := NAN  # woken: the yaw it lay at, turned to `yaw` while it gets up
 
 	## How much of it has burnt, 0..1.
 	func burnt() -> float:
