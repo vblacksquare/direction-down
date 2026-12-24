@@ -4,9 +4,11 @@ extends RefCounted
 ## level's beginning, so everybody sees the same windows.
 ##
 ## A window is any surface of a model with the material "nc_window" (the pieces and the far scenery of
-## tools/blender/city_blocks.py, or a mod's).
+## tools/blender/city_blocks.py, or a mod's), and what it lights round itself any surface with "nc_glow" (soft
+## cards, vertex colour: red the same as its window's, green the brightness); both go out together.
 
 const MATERIAL := "nc_window"
+const GLOW := "nc_glow"
 ## The share dark when the ship lands, the share the city is left with, and the seconds from one to the other.
 const AT_LANDING := 0.16
 const AT_LAST := 0.88
@@ -33,8 +35,10 @@ class _Lights:
 	extends RefCounted
 	const Lights := preload("city_lights.gd")
 	const WindowShader := preload("city_window.gdshader")
+	const GlowShader := preload("city_glow.gdshader")
 	var planet := ""
 	var _glass: ShaderMaterial
+	var _glow: ShaderMaterial
 	var _level: Level
 	var _shown := -1.0
 	var _mourned := 0.0
@@ -46,6 +50,8 @@ class _Lights:
 		if _glass == null:
 			_glass = ShaderMaterial.new()
 			_glass.shader = WindowShader
+			_glow = ShaderMaterial.new()
+			_glow.shader = GlowShader
 		_level = level
 		_shown = -1.0
 		_mourned = 0.0
@@ -63,6 +69,9 @@ class _Lights:
 				var material := mesh.surface_get_material(i)
 				if material and material.resource_name == Lights.MATERIAL:
 					mesh.surface_set_material(i, _glass)
+				elif material and material.resource_name == Lights.GLOW:
+					mesh.surface_set_material(i, _glow)
+					(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	func tick(ctx: Dictionary) -> void:
 		if _glass == null or not is_instance_valid(_level):
@@ -77,3 +86,4 @@ class _Lights:
 		if absf(share - _shown) > 0.001:
 			_shown = share
 			_glass.set_shader_parameter("gone", share)
+			_glow.set_shader_parameter("gone", share)

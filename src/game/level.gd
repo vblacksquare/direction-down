@@ -101,6 +101,8 @@ var _view: TerrainView
 var _scatter: LevelScatter
 var _vista: LevelVista
 var _sun: DirectionalLight3D
+## The second light of an air that asks for one (fill_energy), null until then.
+var _fill: DirectionalLight3D
 var _sky_mat: ShaderMaterial
 ## The volumetric fog's volumes, once built.
 var _mist: Array[Node] = []
@@ -523,6 +525,8 @@ func _turn_air() -> void:
 	_env.ambient_light_color = haze.lerp(light, 0.25)
 	_env.ambient_light_sky_contribution = 1.0 - turned
 	_env.ambient_light_energy = air.ambient_energy * lerpf(1.0, 0.7, turned)
+	if _fill:
+		_fill.light_energy = air.fill_energy * lerpf(1.0, 0.55, turned)
 	var fog: Color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
 	_env.fog_light_color = fog.lerp(haze, turned)
 	_env.volumetric_fog_albedo = air.mist_color.lerp(haze, turned)
@@ -1016,6 +1020,23 @@ func _environment() -> void:
 	add_child(_sun)
 
 
+## Client: the light of the shaded side (LevelAtmosphere.fill_energy), from across the sun.
+func _show_fill() -> void:
+	if _fill == null:
+		if air.fill_energy <= 0.0:
+			return
+		_fill = DirectionalLight3D.new()
+		_fill.name = "Fill"
+		_fill.light_specular = 0.0
+		# The sky draws one sun.
+		_fill.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(_fill)
+	_fill.rotation = Vector3(deg_to_rad(air.fill_pitch), deg_to_rad(air.sun_yaw + 180.0), 0.0)
+	_fill.light_color = air.fill_color
+	_fill.light_energy = air.fill_energy
+	_fill.visible = air.fill_energy > 0.0
+
+
 ## Client: from now on the air is this (LevelAtmosphere fields; the weather changes it). The haze follows in
 ## update_outside. The sun stays where it is. `with_sky` false leaves the sky as it was: painting it lights the scene anew.
 func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
@@ -1024,6 +1045,8 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 		return
 	_sun.light_color = air.sun_color
 	_sun.light_energy = air.sun_energy
+	_sun.shadow_opacity = air.shadow_opacity
+	_show_fill()
 	_env.ambient_light_energy = air.ambient_energy
 	_env.tonemap_exposure = air.exposure
 	_env.adjustment_saturation = air.saturation

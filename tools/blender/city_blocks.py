@@ -30,6 +30,10 @@ import level_blocks as lb  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/native_city"
 WINDOW = "nc_window"
+# The light a window or a lamp throws on the wall and the ground round it: soft cards the game adds over the picture
+# (no real light) and puts out with their window. Vertex colour: red is the window's place in the queue, green how
+# bright (1 in the middle, 0 at the rim). They are the piece's `_decor` mesh: no collision.
+GLOW = "nc_glow"
 # How deep the canals are cut and how high a step of the terraces is: the same numbers as city_plan.gd.
 CANAL = 2.0
 TIER = 2.0
@@ -39,6 +43,7 @@ QUAY = 4.0
 TREAD = 0.7
 
 lb.MATERIALS[WINDOW] = ((0.95, 0.6, 0.24), 1.1, False)
+lb.MATERIALS[GLOW] = ((0.95, 0.6, 0.24), 0.2, True)
 
 # Pieces that stand on an edge of their block: the check that their border can be walked does not hold for them.
 EDGE = {"nc_wall_t1_a", "nc_wall_t1_b", "nc_wall_t2_a", "nc_stair_t1_a", "nc_stair_t2_a"}
@@ -49,7 +54,7 @@ EDGE = {"nc_wall_t1_a", "nc_wall_t1_b", "nc_wall_t2_a", "nc_stair_t1_a", "nc_sta
 # ---------------------------------------------------------------------------------------------------------
 
 def city_weather(m, ground, seed, moss=0.5):
-    if m.empty() or "reed" in m.mat:
+    if m.empty() or "reed" in m.mat or GLOW in m.mat:
         return
     keep = set()
     for face, mat in zip(m.f, m.mat):
@@ -100,11 +105,66 @@ def quad_on(m, cx, cz, hx, hz, side, u, y0, y1, width, inset, mat, col=(1.0, 1.0
     m.quad(lo[0], lo[1], lo[2], lo[3], mat, tint, centre)
 
 
-def window(p, cx, cz, hx, hz, side, u, y, inset, w=0.46, h=0.82, late=None, frame=True):
+def fan(p, centre, rim, at, strength=1.0):
+    """A soft patch of light: `strength` in the middle, nothing at the rim."""
+    m = p.decor
+    for k in range(len(rim)):
+        a, b = rim[k], rim[(k + 1) % len(rim)]
+        ids = [m.vert(centre, (at, strength, 0.0)), m.vert(a, (at, 0.0, 0.0)), m.vert(b, (at, 0.0, 0.0))]
+        m.tri(*ids, GLOW, 1.0, (centre[0], centre[1] - 1.0, centre[2]))
+
+
+def glow_floor(p, x, y, z, rx, rz, at, strength=1.0, sides=10):
+    rim = [(x + rx * math.cos(a), y, z + rz * math.sin(a)) for a in np.linspace(0, 2 * math.pi, sides, endpoint=False)]
+    fan(p, (x, y, z), rim, at, strength)
+
+
+def glow_round(p, x, y, z, r, at, strength=1.0):
+    """The air round a lamp: two upright discs across each other (the game hides the one seen edge on)."""
+    for ex, ez in ((1.0, 0.0), (0.0, 1.0)):
+        rim = [(x + ex * r * math.cos(a), y + r * math.sin(a), z + ez * r * math.cos(a))
+               for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
+        fan(p, (x, y, z), rim, at, strength)
+
+
+def glow_window(p, part, side, u, y, at, strength=1.0):
+    """The wall round a window of a mass, and the ground under it when it is near enough."""
+    cx, cz, hx, hz, y0, y1, plinth, cornice, batter = part
+    dx, dz = SIDES[side]
+    ex, ez = -dz, dx
+    reach = hz if dz else hx
+
+    def on_wall(a, b):
+        b = min(max(b, y0 + plinth + 0.1), y1 - cornice - 0.04)
+        out = reach - inset_at(part, b) + 0.09
+        return (cx + dx * out + ex * a, b, cz + dz * out + ez * a)
+
+    rim = [on_wall(u + 1.15 * math.cos(t), y + 1.25 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
+    fan(p, on_wall(u, y), rim, at, strength * 0.8)
+    if y - y0 > 2.2:
+        return
+    # The pool before the wall: from its foot outwards.
+    def floor(a, out):
+        return (cx + dx * out + ex * a, y0 + 0.045, cz + dz * out + ez * a)
+
+    centre = floor(u, reach + 0.75)
+    rim = [(floor(u + 2.0 * math.cos(t), reach + 0.1 + 2.4 * math.sin(t)), 0.0)
+           for t in np.linspace(0, math.pi, 7)]
+    rim.append((floor(u, reach), 0.75))  # the foot of the wall under the window is lit too
+    m = p.decor
+    for k in range(len(rim)):
+        (a, sa), (b, sb) = rim[k], rim[(k + 1) % len(rim)]
+        ids = [m.vert(centre, (at, strength, 0.0)), m.vert(a, (at, strength * sa, 0.0)), m.vert(b, (at, strength * sb, 0.0))]
+        m.tri(*ids, GLOW, 1.0, (centre[0], centre[1] - 1.0, centre[2]))
+
+
+def window(p, cx, cz, hx, hz, side, u, y, inset, w=0.46, h=0.82, late=None, frame=True, part=None):
     """A window: a warm pane with a pale sill and lintel. `late` (0..1): the later it goes dark the smaller."""
     own = lb.look_rng(cx, cz, side, u, y)
     at = float(own.uniform(0.0, 1.0)) if late is None else late
     quad_on(p.solid, cx, cz, hx, hz, side, u, y, y + h, w, inset - 0.035, WINDOW, (at, at, at))
+    if part is not None:
+        glow_window(p, part, side, u, y + h / 2, at)
     if frame:
         quad_on(p.solid, cx, cz, hx, hz, side, u, y - 0.12, y, w + 0.2, inset - 0.075, "native_stone",
                 tint=lb.TONE_EDGE, thick=0.1)
@@ -112,7 +172,7 @@ def window(p, cx, cz, hx, hz, side, u, y, inset, w=0.46, h=0.82, late=None, fram
                 tint=lb.TONE_MID, thick=0.09)
 
 
-def door(p, cx, cz, hx, hz, side, u, inset, lit=True, base=0.0):
+def door(p, cx, cz, hx, hz, side, u, inset, lit=True, base=0.0, part=None):
     quad_on(p.solid, cx, cz, hx, hz, side, u, base, base + 2.05, 1.15, inset - 0.03, "native_metal", tint=0.45)
     quad_on(p.solid, cx, cz, hx, hz, side, u, base + 2.05, base + 2.35, 1.55, inset - 0.12, "native_stone",
             tint=lb.TONE_EDGE, thick=0.14)
@@ -121,6 +181,8 @@ def door(p, cx, cz, hx, hz, side, u, inset, lit=True, base=0.0):
                 tint=lb.TONE_MID, thick=0.1)
     if lit:  # a small pane over the door: it stays lit the longest
         quad_on(p.solid, cx, cz, hx, hz, side, u, base + 2.45, base + 2.68, 0.5, inset - 0.04, WINDOW, (0.04, 0.04, 0.04))
+        if part is not None:
+            glow_window(p, part, side, u, base + 1.9, 0.04, 0.8)
 
 
 def mass(p, cx, cz, sx, sz, y1, y0=0.0, collide=True, batter=0.2, plinth=0.45, cornice=0.36, tone=lb.TONE_MID):
@@ -164,14 +226,14 @@ def fenestrate(p, part, seed, sides=(0, 1, 2, 3), doors=(), storey=2.0, spacing=
         door_u = None
         if side in doors:
             door_u = spots[int(rng.randint(n))]
-            door(p, cx, cz, hx, hz, side, door_u, inset_at(part, y0 + 1.0), base=y0)
+            door(p, cx, cz, hx, hz, side, door_u, inset_at(part, y0 + 1.0), base=y0, part=part)
         y = y0 + 1.15
         while y + 0.9 < y1 - cornice - 0.15:
             for u in spots:
                 if door_u is not None and y < y0 + 2.8 and abs(u - door_u) < 1.3:
                     continue
                 if rng.uniform() < density:
-                    window(p, cx, cz, hx, hz, side, u, y, inset_at(part, y + 0.8))
+                    window(p, cx, cz, hx, hz, side, u, y, inset_at(part, y + 0.8), part=part)
             y += storey
 
 
@@ -193,9 +255,12 @@ def horn_spire(p, x, z, base, height, half, seed):
               rot=math.pi / 4)
 
 
-def lantern_glass(p, x, z, y, r, h, at=0.05):
-    """A hanging lamp of glass in a metal cage; it goes dark late."""
+def lantern_glass(p, x, z, y, r, h, at=0.05, floor=None, pool=2.8):
+    """A hanging lamp of glass in a metal cage; it goes dark late. `floor`: the ground it lights, `pool` metres round."""
     m = p.aerial
+    glow_round(p, x, y + h * 0.5, z, r * 3.6, at, 0.9)
+    if floor is not None:
+        glow_floor(p, x, floor + 0.05, z, pool, pool, at)
     ring = lambda yy, rr: [(x + rr * math.cos(a), yy, z + rr * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
     ids0 = [m.vert(q, (at, at, at)) for q in ring(y, r * 0.6)]
     ids1 = [m.vert(q, (at, at, at)) for q in ring(y + h * 0.5, r)]
@@ -220,7 +285,7 @@ def roof_slab(p, x, y, z, sx, sy, sz, mat="native_stone", tint=1.05, bevel=0.1):
 
 def lamp_post(p, x, z, base=0.0, height=3.4, at=0.05):
     p.solid_box(x, z, 0.34, 0.34, base - 0.05, base + height, "native_metal")
-    lantern_glass(p, x, z, base + height + 0.1, 0.24, 0.42, at)
+    lantern_glass(p, x, z, base + height + 0.1, 0.24, 0.42, at, floor=base, pool=3.4)
 
 
 def dead_tree(p, x, z, seed, height=4.6):
@@ -287,7 +352,7 @@ def house_tall(seed):
         horn_spire(p, 0.0, 0.2, 5.6, 4.4, 1.35, seed + 3)
         for x, z in ((-3.4, -3.6), (3.4, -3.6)):
             p.solid_box(x, z, 0.7, 0.7, -0.05, 2.6, "native_stone", bevel=0.08)
-            lantern_glass(p, x, z, 2.75, 0.2, 0.36, 0.3)
+            lantern_glass(p, x, z, 2.75, 0.2, 0.36, 0.3, floor=0.0, pool=2.2)
     return built(make)
 
 
@@ -301,7 +366,7 @@ def house_split(seed):
         flight_up(p, 2.4, 3.9, 3.9, -1, 3.0)
         # the windows of the tall part that look down on the low roof
         for u in (-1.9, 0.0, 1.9):
-            window(p, -2.2, 0.0, 1.8, 3.9, 1, u, 4.2, inset_at(back, 5.0))
+            window(p, -2.2, 0.0, 1.8, 3.9, 1, u, 4.2, inset_at(back, 5.0), part=back)
         roof_block(p, 0.4, -3.0, 3.0, 0.8, 0.8, 0.55)
         horn_spire(p, -2.2, 1.8, 6.2, 2.6, 0.7, seed + 5)
         p.lookouts.append((1.0, -0.9, 3.0))
@@ -313,14 +378,14 @@ def house_arcade(seed):
     def make(p):
         part = mass(p, -0.2, 1.8, 7.6, 4.0, 4.0)
         fenestrate(p, part, seed, sides=(1, 2, 3), doors=(), density=0.7)
-        door(p, -0.2, 1.8, 3.8, 2.0, 0, 0.4, inset_at(part, 1.0))
+        door(p, -0.2, 1.8, 3.8, 2.0, 0, 0.4, inset_at(part, 1.0), part=part)
         for u in (-2.2, 2.4):
-            window(p, -0.2, 1.8, 3.8, 2.0, 0, u, 1.1, inset_at(part, 1.9))
+            window(p, -0.2, 1.8, 3.8, 2.0, 0, u, 1.1, inset_at(part, 1.9), part=part)
         # the porch: a slab overhead (a roof, not ground) on four posts
         roof_slab(p, -0.2, 3.02, -1.8, 7.6, 0.3, 3.2)
         for x in (-3.7, -1.3, 1.3, 3.3):
             p.solid_box(x, -3.15, 0.45, 0.45, -0.05, 2.9, "native_stone", bevel=0.05)
-        lantern_glass(p, -0.2, -1.8, 2.28, 0.2, 0.36, 0.1)
+        lantern_glass(p, -0.2, -1.8, 2.28, 0.2, 0.36, 0.1, floor=0.0, pool=3.0)
         pot(p, -3.1, -0.6, 0.0, 0.34, 0.7)
         pot(p, -2.55, -0.55, 0.0, 0.25, 0.5)
     return built(make)
@@ -371,7 +436,7 @@ def house_court(seed):
             fenestrate(p, part, seed + 7 + k, sides=(0, 2) + ((3,) if k == 0 else (1,)), doors=(0,) if k == 0 else (), density=0.7)
         # the lintel over the gate: overhead, the yard opens under it
         roof_slab(p, 0.0, top - 0.2, 6.6, 4.8, 0.4, 3.2, bevel=0.08)
-        lantern_glass(p, 0.0, 6.6, top - 1.0, 0.22, 0.4, 0.02)
+        lantern_glass(p, 0.0, 6.6, top - 1.0, 0.22, 0.4, 0.02, floor=0.0, pool=3.2)
         flight_up(p, -4.4, -2.8, 2.4, -1, top)
         flight_up(p, 2.8, 4.4, -2.0, 1, top)
         dead_tree(p, 1.0, -0.6, seed)
@@ -406,7 +471,7 @@ def hall(seed):
         lantern_glass(p, 0.0, 0.0, 15.0, 1.0, 1.7, 0.0)
         for x in (-6.4, 6.4):
             for z in (-6.4, 6.4):
-                lantern_glass(p, x, z, 6.0, 0.34, 0.6, 0.12)
+                lantern_glass(p, x, z, 6.0, 0.34, 0.6, 0.12, floor=1.5, pool=3.6)
         p.lookouts.append((6.0, 0.0, base))
     return built(make)
 
@@ -449,7 +514,7 @@ def yard_market(seed):
             p.solid_box(x, z + 0.5, w - 0.5, 0.8, -0.05, 0.9, "native_stone", bevel=0.06)
             for i in range(4):
                 pot(p, x - w / 2 + 0.6 + i * (w - 1.2) / 3, z + 0.5, 0.9, 0.16 + 0.03 * (i % 2), 0.36)
-            lantern_glass(p, x, z - 0.4, 2.05, 0.15, 0.28, 0.45 + 0.3 * k)
+            lantern_glass(p, x, z - 0.4, 2.05, 0.15, 0.28, 0.45 + 0.3 * k, floor=0.0, pool=2.4)
         for x, z, s in ((2.6, -2.9, 1.0), (3.3, -2.1, 0.7), (-3.0, 2.6, 1.1), (-2.0, 3.2, 0.7)):
             p.solid_box(x, z, s, s, -0.05, s * 0.8, "native_stone", bevel=0.08)
     return built(make)
@@ -463,7 +528,7 @@ def yard_shrine(seed):
         p.solid_box(0.0, 0.0, 1.5, 1.5, 0.95, 2.6, "native_stone", bevel=0.1)
         lb.shards(p.aerial, 0.0, 0.0, 2.5, 8.4, 0.75, 0.3, seed, count=4, glow=False, rot=math.pi / 4)
         for k, (x, z) in enumerate(((-1.85, -1.85), (1.85, -1.85), (-1.85, 1.85), (1.85, 1.85))):
-            lantern_glass(p, x, z, 0.6, 0.13, 0.24, 0.02 + 0.05 * k)
+            lantern_glass(p, x, z, 0.6, 0.13, 0.24, 0.02 + 0.05 * k, floor=0.0, pool=1.6)
         low_wall(p, -3.6, 0.0, 0.6, 4.0, 0.9)
         low_wall(p, 3.6, 0.0, 0.6, 4.0, 0.9)
     return built(make)
@@ -519,6 +584,7 @@ def square_pylon(seed):
         p.solid_box(0.0, 0.0, 1.6, 1.6, 2.35, 7.0, "native_stone", bevel=0.12)
         lb.shards(p.aerial, 0.0, 0.0, 6.9, 11.0, 1.1, 0.7, seed, count=4, glow=False)
         lantern_glass(p, 0.0, 0.0, 11.0, 0.95, 1.6, 0.0)
+        glow_floor(p, 0.0, 0.06, 0.0, 8.5, 8.5, 0.0, 0.9, 16)
         m = p.aerial
         for k in range(4):
             a = k * math.pi / 2
@@ -544,6 +610,7 @@ def retaining(seed, height, niches):
             at = float(rng.uniform(0.1, 0.9))
             quad_on(p.solid, 0.0, -4.5, 5.0, 0.5, 0, x, height * 0.28, height * 0.28 + 0.62, 0.42, -0.048, WINDOW,
                     (at, at, at), thick=0.05)
+            glow_floor(p, x, 0.05, -5.75, 1.6, 1.4, at, 0.8)
             quad_on(p.solid, 0.0, -4.5, 5.0, 0.5, 0, x, height * 0.28 + 0.62, height * 0.28 + 0.78, 0.66, -0.05,
                     "native_stone", tint=lb.TONE_DARK, thick=0.08)
     return built(make)
@@ -560,7 +627,7 @@ def stair_cut(seed, height):
         for side in (-1, 1):
             length = n * TREAD + 1.0
             p.solid_box(side * 2.5, -5.0 + length / 2, 1.0, length, -0.05, height, "native_stone", bevel=0.05)
-            lantern_glass(p, side * 2.5, -4.55, height + 0.32, 0.16, 0.3, 0.35)
+            lantern_glass(p, side * 2.5, -4.55, height + 0.32, 0.16, 0.3, 0.35, floor=0.0, pool=2.0)
         p.lookouts.append((0.0, head + 0.5, height))
     return built(make)
 
@@ -614,8 +681,8 @@ def bridge(seed):
         for x in (-3.6, 3.6):  # posts at the four ends
             for z in (-2.7, 2.7):
                 p.solid_box(x, z, 0.6, 0.6, -0.05, 1.2, "native_stone", bevel=0.09)
-        lantern_glass(p, -3.6, -2.7, 1.34, 0.18, 0.34, 0.15)
-        lantern_glass(p, 3.6, 2.7, 1.34, 0.18, 0.34, 0.6)
+        lantern_glass(p, -3.6, -2.7, 1.34, 0.18, 0.34, 0.15, floor=0.0, pool=2.4)
+        lantern_glass(p, 3.6, 2.7, 1.34, 0.18, 0.34, 0.6, floor=0.0, pool=2.4)
     return built(make)
 
 
