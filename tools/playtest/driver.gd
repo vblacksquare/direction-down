@@ -238,12 +238,13 @@ func _watch(delta: float) -> void:
 		_trace_wait = float(OS.get_environment("TRACE_EVERY")) if OS.get_environment("TRACE_EVERY") != "" else 10.0
 		for bot: Bot in bots:
 			var p: Player = bot.p
-			print("[bot] t=%.0f diff=%.2f %s hp=%.0f/%.0f mana=%.0f gold=%.0f at=(%.0f,%.0f,%.0f) over=%.1f goal=%s dist=%.0f target=%s enemies=%d kills=%d evac=%s" % [
+			print("[bot] t=%.0f diff=%.2f %s hp=%.0f/%.0f mana=%.0f gold=%.0f at=(%.0f,%.0f,%.0f) over=%.1f goal=%s dist=%.0f target=%s enemies=%d kills=%d evac=%s speed=%.1f of %.1f" % [
 				world.run_time, world.difficulty, p.character, p.hp, p.stats.max_health, p.mana, p.gold, p.position.x,
 				p.position.y, p.position.z, p.position.y - world.level.height_at(p.position.x, p.position.z),
 				bot.goal.get("key", "-"),
 				p.position.distance_to(bot.goal.get("pos", p.position)), bot.target.def.id if not bot.target.is_empty() else "-",
-				world.enemies.alive_count, world.counters.kills, world.evacuation.stage])
+				world.enemies.alive_count, world.counters.kills, world.evacuation.stage,
+				Vector2(p.velocity.x, p.velocity.z).length(), p.stats.move_speed])
 
 
 func _finish(outcome: String) -> void:
