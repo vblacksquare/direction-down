@@ -313,7 +313,22 @@ pipeline built by the renderer, no heap of nodes made in one frame. So it is mad
 server, with a shader cache that has seen nothing, through every first in turn, and a table of the longest frame of
 each, what was read on the main thread and how many pipelines were built (`--again` does things twice, so that what a
 thing costs anyway is told from what its first time costs; `--long-ticks=MS` makes the server name its long ticks).
-`tools/tests/boss_no_reads.gd` fails if a boss brings a read from disk on the main thread.
+`tools/tests/boss_no_reads.gd` fails if a boss brings a read from disk on the main thread, on any of the three
+planets.
+
+What it gave (M5 Max under other work, load 20 to 100; the longest frame, milliseconds):
+
+| First time | without the above | with it |
+|---|---:|---:|
+| the mage appears | 2248 | 17 |
+| the drowned keeper lands on his planet | 951 | 24 |
+| his blows at 30 % and 62 % of health | 766, 625 | 70, 38 |
+| aboard the ship after the escape | 562 | 44 |
+
+The third planet (`--only=city`: its watchtowers, its windows, the Guardian with every attack cast twice) builds no
+pipeline and reads nothing on the main thread. Frames of 33 to 90 ms turn up in it under such load, in a second cast as
+often as in a first. The server's ticks for the Guardian stay under 3 ms of work (each tick's best of several runs,
+so that a process put aside by the system is not counted).
 
 ## What the host uploads
 
@@ -342,6 +357,10 @@ a loaded machine).
 **Nothing is culled by distance** beyond what enemies already had (far ones are told of less often, within a fixed
 budget). The only events that could be dropped for a far client without anything popping in are damage numbers and hit
 flashes, 3-8 KB/s before compression, and only while the party is split. Projectiles fly into view from outside it.
+
+With 16 players and 500 enemies the events are about 45 KB/s a client before compression (effects 15, damage 13, kills
+5), nearly all from within 100 m, and the whole map is in view (the fog ends 1.5-1.7 km out). Culling by distance
+would change what players see, so it is not built: how far a player should see is the owner's call.
 
 ## A soak of hours
 

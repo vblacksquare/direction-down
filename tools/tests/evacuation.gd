@@ -276,6 +276,7 @@ func _check_end() -> void:
 	_ended.clear()
 	_ends.clear()
 	# In the story the ship flies on unless told otherwise (tools/tests/journey.gd): this crew goes home.
+	_evac.leaves_at -= Evacuation.SAME_WISH
 	_world.player_interact(_a)
 	_place(_a, Vector3(2.0, 0.0, 0.0))
 	_place(_b, Vector3(40.0, 0.0, 0.0))

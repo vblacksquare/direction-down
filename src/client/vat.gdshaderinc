@@ -1,9 +1,10 @@
-// Vertex animation texture sampling (format: tools/blender/ANIMATION.md), shared by the enemy shaders and
-// the outline. UV.x of a vertex is its id; INSTANCE_CUSTOM is (frame a, frame b, blend).
+// Animation texture sampling (formats: tools/blender/ANIMATION.md), shared by the enemy shaders and the outline.
+// UV.x of a vertex is its id; INSTANCE_CUSTOM is (frame a, frame b, blend). The texture holds either every vertex at
+// every frame, or (vat_rows_per_frame below 0) every bone at every frame under a table of the vertices.
 
 uniform sampler2D vat_texture : filter_nearest, repeat_disable;
 uniform int vat_ids_per_row = 1;
-uniform int vat_rows_per_frame = 1;
+uniform int vat_rows_per_frame = 1;  // of bones: minus the rows of the table of the vertices, above the frames
 
 vec3 vat_decode_normal(vec2 e) {
 	vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
@@ -17,8 +18,54 @@ ivec2 vat_texel(int id, float frame) {
 	return ivec2((id % vat_ids_per_row) * 2, int(frame + 0.5) * vat_rows_per_frame + id / vat_ids_per_row);
 }
 
+// A bone at the blend of two frames: its matrix, rest pose -> posed, with the rows for columns (the language has no
+// 3x4). One that is hidden in either frame (scaled to nothing) is not blended: it would fly in from the origin.
+mat4 vat_bone(int bone, int a, int b, float blend) {
+	ivec2 at = ivec2(bone * 3, a);
+	ivec2 to = ivec2(bone * 3, b);
+	vec4 first = texelFetch(vat_texture, at, 0);
+	vec4 then = texelFetch(vat_texture, to, 0);
+	if (dot(first.xyz, first.xyz) < 1e-6 || dot(then.xyz, then.xyz) < 1e-6) {
+		blend = step(0.5, blend);
+	}
+	return mat4(mix(first, then, blend),
+			mix(texelFetch(vat_texture, at + ivec2(1, 0), 0), texelFetch(vat_texture, to + ivec2(1, 0), 0), blend),
+			mix(texelFetch(vat_texture, at + ivec2(2, 0), 0), texelFetch(vat_texture, to + ivec2(2, 0), 0), blend),
+			vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+// The table: (rest position, first bone), (second bone, its share), (rest normal, outline normal, octahedral).
+void vat_sample_bones(int id, vec4 frames, out vec3 position, out vec3 normal, out vec3 outline_normal) {
+	ivec2 entry = ivec2((id % vat_ids_per_row) * 3, id / vat_ids_per_row);
+	vec4 rest = texelFetch(vat_texture, entry, 0);
+	vec4 second = texelFetch(vat_texture, entry + ivec2(1, 0), 0);
+	vec4 normals = texelFetch(vat_texture, entry + ivec2(2, 0), 0);
+	int a = int(frames.x + 0.5) - vat_rows_per_frame;
+	int b = int(frames.y + 0.5) - vat_rows_per_frame;
+	mat4 own = vat_bone(int(rest.w + 0.5), a, b, frames.z);
+	mat4 m = own;
+	if (second.y > 0.0) {
+		mat4 other = vat_bone(int(second.x + 0.5), a, b, frames.z);
+		m = mat4(mix(m[0], other[0], second.y), mix(m[1], other[1], second.y), mix(m[2], other[2], second.y), m[3]);
+	}
+	// (the point on the left: the columns of m are the rows of the bone's matrix)
+	position = (vec4(rest.xyz, 1.0) * m).xyz;
+	if (second.w > 0.0) {
+		// What hangs (the tree's moss) lies on the ground: no lower than 3 cm, or than where it hangs from, which is
+		// second.z above it at rest.
+		position.y = max(position.y, min(dot(vec4(rest.xyz, 1.0), own[1]) + second.z, 0.03));
+	}
+	// Bones turn, move and scale evenly, so a normal turns with them; the sliver keeps a hidden one a number.
+	normal = normalize((vec4(vat_decode_normal(normals.xy), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0));
+	outline_normal = normalize((vec4(vat_decode_normal(normals.zw), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0));
+}
+
 void vat_sample(float id_uv, vec4 frames, out vec3 position, out vec3 normal, out vec3 outline_normal) {
 	int id = int(id_uv + 0.5);
+	if (vat_rows_per_frame < 0) {
+		vat_sample_bones(id, frames, position, normal, outline_normal);
+		return;
+	}
 	ivec2 a = vat_texel(id, frames.x);
 	ivec2 b = vat_texel(id, frames.y);
 	position = mix(texelFetch(vat_texture, a, 0).xyz, texelFetch(vat_texture, b, 0).xyz, frames.z);

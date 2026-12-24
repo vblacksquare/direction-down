@@ -14,6 +14,9 @@ const MIN_DISTANCE := 2.6
 const MAX_DISTANCE := 6.4
 const FOV := 30.0
 const PEDESTAL_HEIGHT := 0.16
+## How far the camera looks down: by itself, and on a whole party.
+const TILT := 0.18
+const PARTY_TILT := 0.44
 ## How far the camera wanders by itself and after the mouse, metres.
 const BREATH := 0.035
 const LOOK_AFTER := 0.09
@@ -234,6 +237,16 @@ func face_camera(on: bool) -> void:
 		_target_distance = DISTANCE
 
 
+## Where the camera of the lobby's framing stands and how it is turned (from DISTANCE on, before the offset).
+static func view_eye(distance: float, high: float) -> Vector3:
+	var look := Vector3(0.0, 1.02 + PEDESTAL_HEIGHT * 0.5, 0.0)
+	return look + Vector3(0.0, lerpf(TILT, PARTY_TILT, high), 1.0).normalized() * distance
+
+
+static func view_basis(high: float) -> Basis:
+	return Basis.looking_at(-Vector3(0.0, lerpf(TILT, PARTY_TILT, high), 1.0))
+
+
 ## The lobby's framing: the camera so far off, the picture moved by `offset` metres (right and up are negative and
 ## positive), `high` 0..1 how much it looks down. All of it is eased; with motion in menus off it is there at once.
 func frame_party(distance: float, offset: Vector2, high: float) -> void:
@@ -398,8 +411,8 @@ func _place() -> void:
 	# From afar the whole figure is in the frame; up close the camera rises to the chest and the face.
 	var near := inverse_lerp(DISTANCE, MIN_DISTANCE, minf(_distance, DISTANCE))
 	var look := Vector3(0.0, lerpf(1.02, 1.42, near) + PEDESTAL_HEIGHT * 0.5, 0.0)
-	# A party is looked down on a little, so that its back row shows over the front one.
-	var tilt := lerpf(0.18, 0.44, _high)
+	# A party is looked down on a little, so that its back rows show over the front one.
+	var tilt := lerpf(TILT, PARTY_TILT, _high)
 	camera.position = look + Vector3(0.0, tilt, 1.0).normalized() * _distance + Vector3(_lean.x, _lean.y, 0.0)
 	camera.look_at(look)
 	# Shifts the picture without turning the camera; closer up the same share of the screen.

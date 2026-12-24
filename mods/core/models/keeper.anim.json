@@ -1,119 +1,120 @@
 {
-	"version": 1,
+	"version": 2,
 	"vertices": 12420,
-	"ids_per_row": 2048,
-	"rows_per_frame": 7,
-	"frames": 302,
+	"bones": 38,
+	"ids_per_row": 38,
+	"table_rows": 327,
+	"frames": 2032,
 	"data": "keeper.vat",
 	"bounds": {
 		"position": [
-			-7.2487,
+			-7.2477,
 			-10.5378,
-			-9.6375
+			-9.6374
 		],
 		"size": [
-			14.3885,
-			20.2565,
-			17.7823
+			14.4969,
+			20.2564,
+			17.8014
 		]
 	},
 	"height": 8.7469,
 	"clips": {
 		"idle": {
 			"start": 0,
-			"frames": 24,
-			"fps": 5.0,
+			"frames": 144,
+			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"walk": {
-			"start": 24,
-			"frames": 16,
-			"fps": 10.0,
+			"start": 144,
+			"frames": 48,
+			"fps": 30.0,
 			"loop": true,
 			"speed": 2.604
 		},
 		"claw": {
-			"start": 40,
-			"frames": 20,
-			"fps": 11.176470588235295,
+			"start": 192,
+			"frames": 103,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"anchor": {
-			"start": 60,
-			"frames": 23,
-			"fps": 10.0,
+			"start": 295,
+			"frames": 133,
+			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"spout": {
-			"start": 83,
-			"frames": 19,
-			"fps": 10.285714285714286,
+			"start": 428,
+			"frames": 106,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"surge": {
-			"start": 102,
-			"frames": 34,
-			"fps": 7.0212765957446805,
+			"start": 534,
+			"frames": 283,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"beacon": {
-			"start": 136,
-			"frames": 15,
-			"fps": 8.75,
+			"start": 817,
+			"frames": 49,
+			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"beacon_loop": {
-			"start": 151,
-			"frames": 22,
-			"fps": 6.111111111111111,
+			"start": 866,
+			"frames": 216,
+			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"beacon_end": {
-			"start": 173,
-			"frames": 7,
-			"fps": 8.571428571428571,
+			"start": 1082,
+			"frames": 22,
+			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"maelstrom": {
-			"start": 180,
-			"frames": 42,
-			"fps": 8.913043478260871,
+			"start": 1104,
+			"frames": 277,
+			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"arrival": {
-			"start": 222,
-			"frames": 33,
-			"fps": 6.9565217391304355,
+			"start": 1381,
+			"frames": 277,
+			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roar": {
-			"start": 255,
-			"frames": 17,
-			"fps": 8.0,
+			"start": 1658,
+			"frames": 121,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 272,
-			"frames": 30,
-			"fps": 6.904761904761904,
+			"start": 1779,
+			"frames": 253,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"attack": {
-			"start": 40,
-			"frames": 20,
-			"fps": 11.176470588235295,
+			"start": 192,
+			"frames": 103,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		}

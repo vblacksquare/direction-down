@@ -410,11 +410,9 @@ func _group_plays() -> Array[Callable]:
 		for amount: float in [123.0, 456.0, 7890.0]:
 			groups.append(func() -> void:
 				Fx.damage_number(_stage, Vector3.ZERO, amount, crits, false, "physical"))
-	# The mods' own drawings, two a frame.
-	var theirs := _mod_drawings()
-	for i in range(0, theirs.size(), 2):
-		var pair := theirs.slice(i, i + 2)
-		groups.append(func() -> void: _play_mods(pair, side))
+	# The mods' own drawings, one a frame: some of them alone take most of one.
+	for id: String in _mod_drawings():
+		groups.append(func() -> void: _play_mod(id, side))
 	return groups
 
 
@@ -430,11 +428,10 @@ static func _mod_drawings() -> Array[String]:
 
 ## args.warmup tells them apart from the real thing; there is no player. A change of colour or size alone brings
 ## nothing new to prepare.
-func _play_mods(ids: Array[String], side: Vector3) -> void:
-	for id: String in ids:
-		Fx.show(id, _stage, {"position": Vector3.ZERO, "from": -side, "to": side, "targets": [side],
-			"dir": Vector3.RIGHT, "power": 1.0, "radius": 1.0, "amount": 1.0, "color": Color.WHITE, "player": null,
-			"warmup": true})
+func _play_mod(id: String, side: Vector3) -> void:
+	Fx.show(id, _stage, {"position": Vector3.ZERO, "from": -side, "to": side, "targets": [side],
+		"dir": Vector3.RIGHT, "power": 1.0, "radius": 1.0, "amount": 1.0, "color": Color.WHITE, "player": null,
+		"warmup": true})
 
 
 ## What a container may throw out.

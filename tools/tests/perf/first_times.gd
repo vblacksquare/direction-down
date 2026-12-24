@@ -7,7 +7,8 @@ extends Node
 ##        --only=a,b       only these parts: screens, heroes, enemies, objects, packs, alarms, weather, foreign, boss,
 ##                         escape, planet2, summary (default: all; planet2 without escape goes by the "level" command),
 ##                         and, only when named: appear (the heroes come, without their abilities) and crab (nothing but
-##                         the second planet's boss, on its planet)
+##                         the second planet's boss, on its planet) and city (the third planet: its watchtowers and
+##                         windows, and the Guardian with every attack)
 ##        --again          does abilities, enemies and objects twice, so that what a thing costs anyway is told from
 ##                         what its first time costs
 ##        --out=file.md    where the table goes (default user://first_times.md)
@@ -356,7 +357,8 @@ func _run() -> void:
 	var planets := [Journey.planet_at(0), Journey.planet_at(1)]
 	var more := PackedStringArray(["--seed=%s" % Net.arg("seed", "21"), "--test-evacuation=9", "--long-ticks=%s" % Net.arg("long-ticks", "8"),
 		"--run-save=%s" % ProjectSettings.globalize_path("user://first_times_run.json")])
-	if not Net.launch_local_server(_port, more):
+	var started := _start_server(_port, more) if "city" in _only else Net.launch_local_server(_port, more)
+	if not started:
 		printerr("[first] the server does not start")
 		tree.quit(1)
 		return
@@ -414,6 +416,9 @@ func _run() -> void:
 	if "crab" in _only:
 		await _straight_to(planets[1])
 		await _boss("planet 2")
+	if "city" in _only:
+		await _straight_to(Journey.planet_at(2))
+		await _city()
 	if _wants("summary"):
 		await _summary()
 	_finish(0)
@@ -421,6 +426,112 @@ func _run() -> void:
 
 func _wants(part: String) -> bool:
 	return _only.is_empty() or part in _only
+
+
+## The server that also takes the city part's orders (first_times_server.gd): started the way
+## Net.launch_local_server starts one, but through run.gd, so that this player is still its host.
+func _start_server(port: int, more: PackedStringArray) -> bool:
+	var a := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script",
+		"res://tools/tests/run.gd", "--", "res://tools/tests/perf/first_times_server.gd", "--server", "--local",
+		"--port=%d" % port, "--invulnerable", "--no-lobby", "--no-announce"])
+	a.append_array(more)
+	Net._local_secret = Crypto.new().generate_random_bytes(16).hex_encode()
+	Net._local_server_port = port
+	OS.set_environment(Net.HOST_SECRET_ENV, Net._local_secret)
+	Net.local_server_pid = OS.create_process(OS.get_executable_path(), a)
+	OS.unset_environment(Net.HOST_SECRET_ENV)
+	if Net.local_server_pid <= 0:
+		return false
+	Net._record_local_server()
+	return true
+
+
+func _order(what: String) -> void:
+	var file := FileAccess.open("user://first_times_orders", FileAccess.WRITE)
+	file.store_string(what)
+	file.close()
+
+
+## The last city: a watchtower that sees the hero, what it calls, its lamp shot out, the windows at their darkest,
+## and the Guardian with every attack cast by name, twice, so that the first is told from the second.
+func _city() -> void:
+	await _first("city: idle", Callable(), 4.0, 2.0)
+	var watch: GDScript = load("res://mods/core/city_watch.gd")
+	var lamp: Dictionary = {}
+	var from := _hero().position
+	for e: Dictionary in _world().entities.list.values():
+		if e.def == watch.LAMP and (lamp.is_empty()
+				or from.distance_squared_to(e.position) < from.distance_squared_to(lamp.position)):
+			lamp = e
+	if lamp.is_empty():
+		print("[first] city: no watchtower")
+	else:
+		var stand := func(seconds: float) -> void:
+			for i in int(seconds / 0.2):
+				var at: Vector3 = watch.spot(lamp.state, _world().run_time)
+				_cmd("tp %f %f" % [at.x, at.z])
+				_look_at = (lamp.position as Vector3) if i % 10 < 5 else _ahead(8.0)
+				await _wait(0.2)
+		await _first("city: the tower sees a hero", stand.bind(4.0), 1.0, 0.5)
+		await _first("city: the tower calls again", stand.bind(10.0), 1.0, 0.0)
+		await _first("city: what it called", Callable(), 6.0, 0.0)
+		await _clear()
+		_look_at = lamp.position
+		await _first("city: a lamp is shot out", _order.bind("lamp %d" % lamp.id), 4.0)
+	_cmd("time 600")
+	await _first("city: the windows at their last", Callable(), 4.0, 0.0)
+	_still()
+	await _guardian()
+
+
+func _guardian() -> void:
+	await _clear()
+	_cmd("tp boss")
+	await _wait(1.5)
+	var view := _world().boss_view
+	_look_at = view.point() + Vector3(0.0, 6.0, 0.0)
+	await _first("city: boss called", _cmd.bind("boss start"), 2.0, 1.5)
+	await _first("city: boss lands", Callable(), 6.0, 0.0)
+	await _until(func() -> bool: return view.state.stage == "fight", 30.0)
+	_order("quiet q")
+	await _wait(3.0)
+	# [metres to stand off, attack], phase by phase; the shares of health that begin the next.
+	var phases := [
+		[[10.0, "guardian_lash"], [12.0, "guardian_hammer"], [18.0, "guardian_fissure"], [24.0, "guardian_leap"]],
+		[[16.0, "guardian_toll"], [20.0, "guardian_masonry"], [13.0, "guardian_flail"], [24.0, "guardian_vault"]],
+		[[24.0, "guardian_gaze"], [24.0, "guardian_crown"], [18.0, "guardian_quake"], [20.0, "guardian_erupt"]],
+	]
+	var shares := [0.62, 0.28]
+	for i in phases.size():
+		if i > 0:
+			await _first("city: to phase %d" % (i + 1), _hurt_boss.bind(shares[i - 1]), 6.0)
+			_order("quiet q")
+			await _clear_around()
+		for cast: Array in phases[i]:
+			for round: String in ["", " (again)"]:
+				await _stand_off(cast[0])
+				await _first("city: %s%s" % [cast[1].trim_prefix("guardian_"), round],
+					_order.bind("cast %s" % cast[1]), 6.0, 0.3)
+			await _clear_around()
+	await _first("city: boss dies", _cmd.bind("boss kill"), 9.0)
+
+
+func _stand_off(metres: float) -> void:
+	var view := _world().boss_view
+	var at: Variant = view.boss_position()
+	if at == null:
+		return
+	var away: Vector3 = (at as Vector3) + Vector3(0.0, 0.0, metres)
+	_cmd("tp %f %f" % [away.x, away.z])
+	await _wait(0.3)
+	_look_at = (at as Vector3) + Vector3(0.0, 5.0, 0.0)
+
+
+## Everything but the boss goes: what an attack or a tower brought would crowd the next one's picture.
+func _clear_around() -> void:
+	for kind: String in ["spider", "wisp", "army_bulwark", "army_mortar", "army_herald"]:
+		_cmd("despawn %s" % kind)
+	await _wait(0.3)
 
 
 ## To a planet by the "level" command and nothing else, for the second planet's boss alone.

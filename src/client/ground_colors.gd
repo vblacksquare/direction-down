@@ -6,7 +6,8 @@ extends RefCounted
 
 ## Shader parameter -> LevelAtmosphere field.
 const PARAMS := {"green_color": "meadow_green", "moss_color": "meadow_moss", "dry_color": "meadow_dry", "soil_color": "soil_color",
-	"slab_stone": "paving_stone", "slab_ground": "paving_dust", "slab_detail": "paving_joints"}
+	"slab_stone": "paving_stone", "slab_ground": "paving_dust", "slab_detail": "paving_joints",
+	"slab_grey": "paving_grey", "slab_reach": "paving_reach"}
 
 static var _colors: Dictionary = {}
 ## Share of the grass of the first planet that grows here.
@@ -38,6 +39,14 @@ static func shade() -> void:
 	var depth := cloud_depth * (1.0 - 0.7 * _rain)
 	RenderingServer.global_shader_parameter_set("cloud_shade", depth if Settings.values.cloud_shadows else 0.0)
 	RenderingServer.global_shader_parameter_set("ground_clumps", clumps())
+
+
+## The mist lying low, as the air of the moment has it (the weather darkens it with the rest).
+static func mist(air: Dictionary) -> void:
+	var color: Color = air.low_mist_color
+	color.a = air.low_mist
+	RenderingServer.global_shader_parameter_set("low_mist", color)
+	RenderingServer.global_shader_parameter_set("low_mist_top", float(air.low_mist_top))
 
 
 static func rain(amount: float) -> void:

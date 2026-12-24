@@ -130,8 +130,11 @@ def _solve(put, root, rest, target, turn, names):
     x = (a * a - b * b + length * length) / (2 * length)
     joint = root + along * x + pole * math.sqrt(max(a * a - x * x, 0.0))
     end = root + along * length
-    upper = _basis(joint - root, pole) @ _basis(r1 - r0, rest_pole).transposed()
-    lower = _basis(end - joint, pole) @ _basis(r2 - r1, rest_pole).transposed()
+    # Each part is turned by the plane the limb bends in, not by the pole itself: a joint bent past a right angle takes
+    # the lower part's axis through the pole, and there the part would spin half a turn between two frames.
+    bend, rest_bend = along.cross(pole), (r2 - r0).normalized().cross(rest_pole)
+    upper = _basis(joint - root, bend.cross(joint - root)) @ _basis(r1 - r0, rest_bend.cross(r1 - r0)).transposed()
+    lower = _basis(end - joint, bend.cross(end - joint)) @ _basis(r2 - r1, rest_bend.cross(r2 - r1)).transposed()
     put(names[0], _place(root, upper, r0))
     put(names[1], _place(joint, lower, r1))
     return end, lower
@@ -199,10 +202,20 @@ def _lay_chain(put, tip, ring, floor):
         p.z = max(p.z, floor + 0.08)
         return p
 
+    # Each link takes its side from the one before: the shortest turn from the rest pose would twirl a link that comes
+    # to lie the other way round.
+    rest_frame = _basis(rest_way, Vector((1.0, 0.0, 0.0)))
+    first = at(0.5 / k.CHAIN_LINKS + 0.04) - at(0.0)
+    across = rest_way.rotation_difference(first.normalized()) @ Vector((1.0, 0.0, 0.0))
     for i in range(k.CHAIN_LINKS):
         t = (i + 0.5) / k.CHAIN_LINKS
         along = at(min(t + 0.04, 1.0)) - at(max(t - 0.04, 0.0))
-        turned = rest_way.rotation_difference(along.normalized()).to_matrix().to_4x4() if along.length > 1e-4 else Matrix()
+        if along.length > 1e-4:
+            turned = _basis(along, across)
+            across = turned.col[0].copy()
+            turned = (turned @ rest_frame.transposed()).to_4x4()
+        else:
+            turned = Matrix()
         put("chain_%d" % i, Matrix.Translation(at(t)) @ turned @ Matrix.Scale(stretch, 4, rest_way)
             @ Matrix.Translation(-k.chain_rest(i)))
 
@@ -315,7 +328,7 @@ def _beacon():
 def _beacon_loop(t):
     w = math.tau * t / BEACON_LOOP
     pose = _lit()
-    pose["lamp"] = math.pi * t / BEACON_LOOP  # half a turn: the two lenses look the same at both ends
+    pose["lamp"] = math.pi * t / BEACON_LOOP  # half a turn a BEACON_LOOP; a part of one would be blended back
     pose["offset"] = pose["offset"] + Vector((0.0, 0.0, 0.06 * math.sin(2 * w)))
     pose["sway_x"] = 0.02 * math.sin(2 * w)
     pose["sway_y"] = 0.02 * math.sin(w)
@@ -342,13 +355,17 @@ def _maelstrom():
     crash = _pose(offset=(0.0, 0.3, -1.25), pitch=-0.11, claw=(-0.5, 0.6, 0.2), curl=0.32, grip=-k.GAPE, boom_p=-0.6,
                   boom_f=-0.25, throw=1.0, at=(-1.2, 6.6, 0.0), tip=1.2, spread=0.7, jaws=0.7, open=0.4)
 
+    # The lamp stops on the whole turn nearest to where the whirl leaves it: back to nought would spin it backwards.
+    turns = math.tau * round(_whirl(MAELSTROM)["lamp"] / math.tau)
+    crash["lamp"] = turns
+
     def clip(t):
         if t < MAELSTROM - 0.3:
             return _mix(_rest(), _whirl(t), _smooth(min(t / 0.8, 1.0)))
         if t < MAELSTROM:
             return _mix(_whirl(t), crash, ((t - MAELSTROM + 0.3) / 0.3) ** 3)
         k2 = _smooth(max(0.0, (t - MAELSTROM - 0.35) / (MAELSTROM_END - 0.35)))
-        return _mix(crash, _rest(), k2)
+        return _mix(crash, _pose(lamp=turns), k2)
 
     return clip
 
@@ -412,7 +429,7 @@ def _clips():
         ("spout", SPOUT + SPOUT_END, _spout(), False, 0.0, 10, SPOUT),
         ("surge", SURGE + SURGE_END, _surge(), False, 0.0, 7, SURGE),
         ("beacon", BEACON, _beacon(), False, 0.0, 9, BEACON),
-        ("beacon_loop", BEACON_LOOP, _beacon_loop, True, 0.0, 6, None),
+        ("beacon_loop", 2 * BEACON_LOOP, _beacon_loop, True, 0.0, 6, None),  # a whole turn of the lamp
         ("beacon_end", BEACON_END, _keys([(0.0, _lit(), None), (BEACON_END, _rest(), "smooth")]), False, 0.0, 8, None),
         ("maelstrom", MAELSTROM + MAELSTROM_END, _maelstrom(), False, 0.0, 9, MAELSTROM),
         ("arrival", ARRIVAL + ARRIVAL_END, _arrival(), False, 0.0, 7, ARRIVAL),
@@ -442,7 +459,7 @@ def animate(obj, out_dir):
         clips.append(vat.Clip(name, seconds, clip(pose), loop=loop, speed=speed, fps=fps))
         if strike is not None:
             sockets.append(vat.Socket(name, name, strike, lambda: Vector((0.0, 3.0, 2.0))))
-    vat.bake_vat(obj, clips, out_dir, sockets=sockets, drop_bits=(3, 6))
+    vat.bake_bones(obj, armature, clips, out_dir, sockets=sockets)
     _alias(os.path.join(out_dir, obj.name + ".anim.json"), "attack", "claw")
 
 

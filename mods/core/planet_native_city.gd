@@ -65,13 +65,15 @@ const AIR := {
 	"meadow_moss": Color(0.15, 0.175, 0.205),
 	"meadow_dry": Color(0.27, 0.27, 0.31),
 	"soil_color": Color(0.135, 0.135, 0.16),
-	"grass_amount": 0.07,
+	"grass_amount": 0.0,
 	# Ash and salt, or wet streets: no cloud shadows to read as frost, and the stone as dusty as the ground.
 	"cloud_depth": 0.0,
 	"clump_depth": 0.0,
 	"paving_stone": Color(1.08, 1.08, 1.08),
 	"paving_dust": 0.5,
 	"paving_joints": 0.38,
+	"paving_grey": 0.0,
+	"paving_reach": 0.0,
 }
 
 ## A few of their beasts, kept in the yards: the army does the rest.
@@ -85,7 +87,7 @@ const LIFE := ["duskmoth", "farwing", "city_motes", "ash"]
 static func register(api: ModApi) -> void:
 	_sounds(api)
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
-		"scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": CityPlan.generate, "generator_threaded": true,
+		"scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": CityPlan.generate, "generator_threaded": true, "merge_pieces": true,
 		"journey_order": 200, "picture": "pictures/last_city.webp",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "boss": BOSS,
 		"weather": {"clear": 3.0, "rain": 2.0}})

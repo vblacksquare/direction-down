@@ -24,6 +24,8 @@ static func status(p: Player) -> String:
 
 
 static func show_tag(label: Label3D, p: Player) -> void:
+	# A run that is over has nobody to tell apart.
+	label.transparency = 1.0 if p.world.run_over else 0.0
 	var text := "%s\n%s" % [p.player_name.to_upper(), status(p).to_upper()]
 	var color := Palette.PLAYER_NEON.lightened(0.4) if p.alive else DEAD_COLOR
 	var team := TeamLook.of(p.world, p.peer_id)

@@ -122,6 +122,11 @@ var ambient_life: AmbientLife
 ## Server: what players did this run, and who wants the next one.
 var stats: RunStats
 var restart_vote := RestartVote.new()
+## Server: the enemies walking off after a lost run.
+var _enemies_leaving: EnemyLeaving
+## Client: the ending shown before the results (RunEnding), null between runs.
+var ending: RunEnding
+var ending_ahead: Node3D  # the way home, built before the run ends (RunEnding.foresee)
 ## Server: players who watch instead of playing.
 var spectators: Spectators
 ## Client: what the fog past the border of the map says.
@@ -563,6 +568,8 @@ func _server_tick(delta: float) -> void:
 		for p: Player in players.values():
 			p.end_screen_tick(delta)
 		platforms.server_tick(delta)
+		if _enemies_leaving:
+			_enemies_leaving.step(delta)
 		if restart_vote.step(delta, ready_peers.keys()):
 			# Somebody wants the lobby, or nobody is left: then the next players find it.
 			if lobby and lobby.enabled and (restart_vote.wants_lobby() or ready_peers.is_empty()):
@@ -1666,6 +1673,9 @@ func _end_run(won: bool, won_by: Dictionary = {}) -> void:
 	run_summary = teams.sum_up(stats.summary(won), won_by)
 	restart_vote.begin(_restart_timeout)
 	print("[server] run over (won=%s) at %.0fs" % [won, run_time])
+	# Lost to nobody: the enemies turn away (with winners among the players the fight was theirs, not the enemies').
+	if not won and not won_by.has("peers"):
+		_enemies_leaving = EnemyLeaving.new(self)
 	_send_run_records(true, won)
 	for rp in ready_peers:
 		if _reachable(rp):
@@ -1856,6 +1866,7 @@ func _reset_run(choose: bool = true) -> void:
 	currencies.clear(true)
 	stats.clear()
 	run_summary = {}
+	_enemies_leaving = null
 	_record_wait = RECORD_EVERY
 	director.alarms.reset()
 	objects.spawn()
@@ -1980,7 +1991,8 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	Hooks.emit("player.joined", {"world": self, "player": {"kind": "player", "id": np.peer_id}, "name": pname,
 		"returning": returning})
 	if run_over:
-		_s_run_over.rpc_id(peer, _summary_for(peer))
+		# Who was not here as it ended gets the results at once.
+		_s_run_over.rpc_id(peer, _summary_for(peer).merged({"late": true}))
 		_send_restart_votes()
 	elif paused:
 		_send_pause([peer])
@@ -2281,13 +2293,15 @@ func _s_run_over(summary: Dictionary) -> void:
 		print("[client] summary %s: kills=%d damage=%d taken=%d deaths=%d items=%s best=%s killer=%s" % [entry.name,
 			entry.kills, entry.damage, entry.taken, entry.deaths, entry["items"], entry.best, entry.killer])
 	if hud:
-		hud.show_run_summary(summary)
+		RunEnding.present(self, summary)
 	if is_bot:
 		if Net.has_arg("bot-to-lobby"):
 			request_lobby()
 		else:
 			request_restart()
-	Sfx.play("run_won" if summary.won else "run_lost")
+	# With an ending the sound of the result comes with the results (RunEnding).
+	if ending == null:
+		Sfx.play("run_won" if summary.won else "run_lost")
 
 
 ## This player's own record of the run (RunStats.record_for).
@@ -2296,12 +2310,15 @@ func _s_run_record(record: Dictionary) -> void:
 	run_record = record
 	if record.get("over", false) or Profile.would_earn(record):
 		Profile.record_run(record)
-	if hud:
+	# A toast now would be spent under the ending that is about to start: RunEnding tells of it with the results.
+	if hud and not record.get("over", false):
 		Achievements.toast_fresh(hud)
 
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	if ending:
+		ending.dismiss()
 	InputCapture.clear()
 	LevelPrep.drop_all()
 	if ModMessages.world == self:
@@ -2345,6 +2362,8 @@ func _s_new_run() -> void:
 	if level and level.weather:
 		level.weather.called = {}
 	print("[client] new run")
+	if ending:
+		ending.dismiss()
 	for p: Player in players.values():
 		p.arrive()
 	if hud:
@@ -2504,6 +2523,7 @@ func _s_evacuation(state: Dictionary) -> void:
 	if state.get("stage", "") == "leaving" and Journey.on():
 		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
+	RunEnding.foresee(self, evacuation_view.state)
 
 
 ## The flight to the next planet (ShipFlight.state()); on join and on every change.

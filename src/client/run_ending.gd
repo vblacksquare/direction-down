@@ -1,0 +1,286 @@
+class_name RunEnding
+extends Node
+## Client: what happens between the end of a run and its table of results. It picks the EndingDef that fits, shows its
+## picture and lines (EndingScreen, EndingShip, EndingWorld), then brings the results up over that picture; dismissed by
+## the next run or on leaving. Nothing is written or decided here: the server has done that before it starts.
+
+## How much the results dim the picture behind them.
+const OVER_SHIP := 0.6
+const OVER_WORLD := 0.55
+## The fight's sound under a lost run: how far it sinks, dB, and in how many seconds.
+const SUNK_DB := -26.0
+const SINKS := 4.0
+const SINK_BUS := "SFX"
+## The wind that is left, and the hum aboard.
+const WIND := "amb_height"
+const HUM := "ship_hum"
+const COMES := 2.5
+
+var world: World
+var summary: Dictionary
+var screen: EndingScreen
+var picture: Node3D
+var time := 0.0
+var _def: EndingDef
+var _opened := false
+var _shown := false
+var _loop: AudioStreamPlayer
+var _loud := 1.0
+var _sink: AudioEffectAmplify
+
+
+## The run is over: the ending that fits, then the results; the results at once where there is none, and for who was not
+## there as it ended.
+static func present(p_world: World, p_summary: Dictionary) -> void:
+	if p_world.ending:
+		p_world.ending.dismiss()
+	var facts := facts_of(p_world, p_summary)
+	var def: EndingDef = null
+	if not p_summary.get("late", false) and not p_world.is_bot and not Net.has_arg("no-ending"):
+		def = EndingDef.choose(Content.endings.values(), facts)
+	if def == null:
+		_forget_ready(p_world)
+		p_world.hud.show_run_summary(p_summary)
+		Achievements.toast_fresh(p_world.hud)
+		return
+	var ending := RunEnding.new()
+	p_world.ending = ending
+	p_world.add_child(ending)
+	ending._begin(p_world, p_summary, def, facts)
+
+
+## The facts of the run that endings are chosen by (EndingDef), out of the summary.
+static func facts_of(p_world: World, p_summary: Dictionary) -> Dictionary:
+	var told: Dictionary = p_summary.get("ending", {})
+	return {"won": bool(p_summary.get("won", false)), "journey": Journey.on(),
+		"teams": str(p_summary.get("winner_team", "")) != "" or p_summary.has("winners"),
+		"mode": str(p_summary.get("mode", "")), "planet": str(told.get("planet", "")),
+		"burned": told.get("burned", []), "planets": int(p_summary.get("planets", 0)), "lost": told.get("lost", []),
+		"players": int(told.get("players", (p_summary.get("players", []) as Array).size())),
+		"last": str(told.get("last", "")), "time": float(p_summary.get("time", 0.0))}
+
+
+## Client: the ship has fired and is bound for home: the compartment is built ahead of the end, a part a frame.
+static func foresee(p_world: World, state: Dictionary) -> void:
+	if p_world.is_bot or p_world.ending or p_world.ending_ahead or state.get("stage") != "burning" \
+			or not Journey.on() or p_world.level == null \
+			or not Evacuation.goes_home(state.get("home", []), state.get("saved", [])):
+		return
+	var party := party_of(p_world, state.get("saved", []))
+	var ship := EndingShip.new(p_world.level, party, str(p_world.level_info().get("planet", "")))
+	ship.visible = false
+	p_world.add_child(ship)
+	p_world.ending_ahead = ship
+	_build(ship)
+
+
+## The compartment's model is read in a thread of its own, then the ship is put up a part a frame.
+static func _build(ship: EndingShip) -> void:
+	var path := str(ShipBayView.LOOK.model)
+	ResourceLoader.load_threaded_request(path)
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await Engine.get_main_loop().process_frame
+	var model := ResourceLoader.load_threaded_get(path)  # held until the ship has it
+	while model and is_instance_valid(ship) and ship.is_inside_tree() and not ship.build_step():
+		await Engine.get_main_loop().process_frame
+
+
+## Who sits in the ship: the living of the party, this computer's player first. `saved`: peer ids of those who got off
+## the planet; empty: all the living.
+static func party_of(p_world: World, saved: Array) -> Array:
+	var out: Array = []
+	var ids := p_world.players.keys()
+	ids.sort()
+	var own := p_world.local_player
+	if own and ids.has(own.peer_id):
+		ids.erase(own.peer_id)
+		ids.push_front(own.peer_id)
+	for id: int in ids:
+		var p: Player = p_world.players[id]
+		if p.waiting or not p.alive or (not saved.is_empty() and id not in saved):
+			continue
+		out.append({"peer": id, "character": p.character, "skin": Content.skins.get(str(Unlocks.skins.get(id, ""))),
+			"items": p.items})
+	return out
+
+
+static func _forget_ready(p_world: World) -> void:
+	if is_instance_valid(p_world.ending_ahead):
+		p_world.ending_ahead.queue_free()
+	p_world.ending_ahead = null
+
+
+func _begin(p_world: World, p_summary: Dictionary, def: EndingDef, facts: Dictionary) -> void:
+	world = p_world
+	summary = p_summary
+	_def = def
+	name = "RunEnding"
+	# After the players, who set the camera and what is seen through every frame.
+	process_priority = 1000
+	# The planet's name, if it still stands on the screen, is not part of this.
+	var title := world.get_node_or_null("PlanetTitle") as CanvasLayer
+	if title:
+		title.queue_free()
+	# Nor are the fight's last lines, or the marks of blows that will not fall.
+	var chat := world.get_tree().root.find_child("ChatView", true, false) as ChatView
+	if chat:
+		chat.let_fade()
+	if world.boss_view:
+		world.boss_view.end_telegraphs(world.boss_view.telegraphs.keys())
+	screen = EndingScreen.new(def, facts)
+	world.hud.add_ending(screen)
+	match def.picture:
+		"ship":
+			# The compartment of a flight is up already if a mod ends the run aboard.
+			if not world.in_flight() and world.level:
+				picture = _ship(facts)
+		"world":
+			var view := get_viewport().get_camera_3d()
+			if view and world.level:
+				picture = EndingWorld.new(world.level, view, _fallen(facts))
+				add_child(picture)
+	_forget_ready(world)
+	if picture:
+		picture.set("calm", not Settings.values.menu_motion)
+		# The old picture stays while the screen goes dark.
+		if def.picture != "ship":
+			_open()
+	screen.picture = picture
+	Music.thin = true
+	_start_sound()
+	screen.finished.connect(_results)
+	if def.build.is_valid():
+		def.build.call(screen)
+
+
+## Whether the party is shown aboard the ship: the planet is not heard there.
+func aboard() -> bool:
+	return picture is EndingShip and _opened
+
+
+func _ship(facts: Dictionary) -> EndingShip:
+	var party := party_of(world, [])
+	var ready := world.ending_ahead as EndingShip
+	if ready and ready.peers() == party.map(func(h: Dictionary) -> int: return h.peer):
+		world.ending_ahead = null
+		ready.reparent(self)
+	else:
+		# Not foreseen: it is put up while the screen goes dark.
+		ready = EndingShip.new(world.level, party, str(facts.planet))
+		ready.visible = false
+		add_child(ready)
+		_build(ready)
+	return ready
+
+
+## Where the one who fell last lies; this player's own body if that cannot be told.
+func _fallen(facts: Dictionary) -> Vector3:
+	for p: Player in world.players.values():
+		if p.player_name == facts.last and not p.waiting and p.visual:
+			return p.visual.global_position
+	var own := world.view_player()
+	return own.visual.global_position if own and own.visual else Vector3.ZERO
+
+
+func _open() -> void:
+	_opened = true
+	if picture is EndingShip:
+		(picture as EndingShip).open()
+		# The planet is left behind, with the fire that still runs over it.
+		world.level.visible = false
+		if world.evacuation_view:
+			world.evacuation_view.visible = false
+	else:
+		(picture as EndingWorld).open()
+
+
+func _process(delta: float) -> void:
+	# A long frame is not part of the show.
+	if world:
+		advance(minf(MatchClock.real_delta(delta), 0.1))
+
+
+## Moves everything on by `delta` seconds.
+func advance(delta: float) -> void:
+	time += delta
+	if screen and is_instance_valid(screen) and not _shown:
+		screen.advance(delta)
+	if picture:
+		if not _opened and time >= EndingScreen.DARKENS:
+			_open()
+		if _opened:
+			picture.call("advance", delta, time)
+	EnemyVeil.look_at(null, 1.0, 0.0)
+	if world.enemy_view:
+		world.enemy_view.watch(null)
+	if _sink:
+		_sink.volume_db = SUNK_DB * smoothstep(0.0, SINKS, time)
+	if _loop:
+		_loop.volume_linear = _loud * smoothstep(0.0, COMES, time)
+
+
+## The table of results comes up over the picture.
+func _results() -> void:
+	if _shown:
+		return
+	_shown = true
+	# Skipped before the old picture had gone: the new one is there at once.
+	if picture and not _opened:
+		_open()
+	_unsink()
+	var over := 0.0
+	if picture:
+		over = OVER_SHIP if picture is EndingShip else OVER_WORLD
+	world.hud.show_run_summary(summary, over)
+	Achievements.toast_fresh(world.hud)
+	Sfx.play("run_won" if summary.won else "run_lost")
+
+
+## Everything back as it was: the next run starts, or the match is left.
+func dismiss() -> void:
+	if world == null:
+		return
+	var w := world
+	world = null
+	w.ending = null
+	_unsink()
+	Music.thin = false
+	if screen and is_instance_valid(screen):
+		screen.queue_free()
+	if picture is EndingShip and is_instance_valid(w.level):
+		w.level.visible = true
+		if w.evacuation_view:
+			w.evacuation_view.visible = true
+	if _opened and is_instance_valid(w.local_player) and w.local_player.camera:
+		w.local_player.camera.make_current()
+	if w.hud:
+		w.hud.end_ending()
+	queue_free()
+
+
+func _start_sound() -> void:
+	var aboard_ship := picture is EndingShip
+	if picture == null:
+		return
+	_loop = Sfx.loop(HUM if aboard_ship else WIND, self, -6.0 if aboard_ship else -4.0) as AudioStreamPlayer
+	if _loop:
+		_loud = _loop.volume_linear
+		_loop.volume_linear = 0.0
+	var bus := AudioServer.get_bus_index(SINK_BUS)
+	# Aboard the hum is all there is; over the fallen the fight goes under.
+	if not aboard_ship and bus >= 0:
+		_sink = AudioEffectAmplify.new()
+		AudioServer.add_bus_effect(bus, _sink)
+
+
+func _unsink() -> void:
+	var bus := AudioServer.get_bus_index(SINK_BUS)
+	if _sink and bus >= 0:
+		for i in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+			if AudioServer.get_bus_effect(bus, i) == _sink:
+				AudioServer.remove_bus_effect(bus, i)
+	_sink = null
+
+
+func _exit_tree() -> void:
+	_unsink()

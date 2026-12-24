@@ -106,6 +106,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Achievements and unlocks](#achievements-and-unlocks)
 - [Journal](#journal)
 - [Weather](#weather)
+- [Planet moods](#planet-moods)
 - [Marks on the ground](#marks-on-the-ground)
 - [Pings](#pings)
 - [Chat](#chat)
@@ -119,6 +120,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Messages between server and clients](#messages-between-server-and-clients)
 - [Console commands](#console-commands)
 - [The intro](#the-intro)
+- [The endings](#the-endings)
 - [Gamepad](#gamepad)
 - [Hints for a newcomer](#hints-for-a-newcomer)
 - [Settings of your own](#settings-of-your-own)
@@ -560,11 +562,13 @@ never checked. Private repositories are not supported.
 | `api.sound({...})` | Sound, see below |
 | `api.music({...})` | A looping layer of a music track, see Music |
 | `api.intro({...})` | The opening before the first run, see [The intro](#the-intro) |
+| `api.ending({...})` | What is seen at the end of a run, before its results, see [The endings](#the-endings) |
 | `api.ambience({...})` | A layer of the sound of a place, see [The sound of a place](#the-sound-of-a-place) |
 | `api.ambient_life({...})` | Harmless creatures and small motion, see [Life and small motion](#life-and-small-motion) |
 | `api.planet({...})` | A planet for levels to lie on, see [Game modes and levels](#game-modes-and-levels) |
 | `api.ground_mark({...})` | A footprint, scorched earth, cracks, see [Marks on the ground](#marks-on-the-ground) |
 | `api.weather({...})` | A kind of weather, see [Weather](#weather) |
+| `api.planet_mood({...})` | One of the ways a planet may look in a run, see [Planet moods](#planet-moods) |
 | `api.dials({...})`, `api.dial({...})` | Turns time, sizes, damage and other multipliers of the game; adds one of your own, see [Dials](#dials) |
 | `api.mode({...})` | A game mode, see [Game modes and levels](#game-modes-and-levels) |
 | `api.threat({...})` | A stage of threat the HUD shows the difficulty by, see [Stages of threat](#stages-of-threat) |
@@ -619,12 +623,12 @@ again after a reload, with `ctx.reload`).
 Kinds: `stat, rarity, pack, item, enemy, effect, ability, character, projectile, sound, enemy attack, attack shape,
 alarm, camp, elite, music, ambience, ambient life, planet, weather, ground mark, mode, difficulty, modifier,
 achievement, kit, skin, record, place, command, hint, action, damage type, currency, threat stage, ping kind, phrase,
-level piece, effect look, look, animation, map object, entity`.
+level piece, effect look, look, animation, map object, entity, ending`.
 
 `api.remove` takes away: `pack` (its cards are no longer given), `item, enemy, elite, map object, planet, camp, alarm,
 character` (one always stays), `kit, skin, achievement, record, place, mode` (not `story` or `trial`), `difficulty,
 modifier, sound, music, ambience, ambient life, weather, ground mark, effect look, look, animation, hint, phrase, command,
-threat stage, entity`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
+threat stage, entity, ending`. Only a `both` mod may remove what matters to play; a `client` mod may remove looks and sounds. The rest
 of the content goes along: camps lose removed guards (and go, if none is left), characters and elites lose removed
 items, a removed planet is skipped on the journey and its boss does not move elsewhere. Saved runs go on without what
 was removed. What your own code, or another mod's, names by id may be gone: ask `Content.items.has(id)`.
@@ -1811,7 +1815,7 @@ and in a replay. Use it, not `world.run_time`, for a move that goes by the clock
 | `move.after` | `body, frame, stats, motor, delta`: the step is made; `motor.grounded` is this step's |
 | `ability.check` | `world, body` (the Player), `ability` (id), `stacks` and mutable `cancel, mana, cooldown`: a player is about to use an ability, before the charge and the mana are spent. The server and the predicting client both ask, any number of times (the HUD too), so only read what both have and register it in a `both` mod |
 | `dials.changed` | `world`: a dial or a rule has been changed (`Dials.of(id)`), on the server and then on every client |
-| `weather.choose` | `seed, stage, planet, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
+| `weather.choose` | `seed, stage, planet, mood, data, n` (how many came before it), `time` (of the run, when it sets in), `before`, `weather` (id, mutable), `seconds` (mutable; `INF`: it stays): which weather comes next; go only by what is in here, or the players will have different weather |
 | `interact.find` | `world, player` (a Player), `candidates` (mutable): the interact key and its hint ask what of a mod's is in reach; append `{position, reach` (metres, 2.5), `hint` (text or translation key), `key` (any value of yours), `use}`, with `use.call(world, player, candidate)` run by the server for the nearest one in reach |
 | `objective.changed` | `world, id, objective` (the Objectives entry, {} once removed): on the server and on every client |
 | `object.price` | `world, player, object, def_id` and mutable `currency` ("" gold), `price`: what an object costs this player; asked on both sides, so register it in a `both` mod |
@@ -2535,7 +2539,9 @@ A mod's `.glb` (`model` of an enemy, a map object, a hero) keeps its textures, a
 where it stands in it. A surface named `body…` still takes the body's colour of the definition and one named `neon…`
 glows; a textured surface keeps its picture and is tinted when the body flashes. A map object swings its node `lid` by
 itself. An enemy drawn from `model` alone stands in its file's pose: for motion give it a `view` (below), or bake the
-animation (`tools/blender/ANIMATION.md`; a baked model has no textures, its UVs hold the vertex ids).
+animation (`tools/blender/ANIMATION.md`; a baked model has no textures, its UVs hold the vertex ids). It is baked
+as every vertex at every frame, or, for a big model moved by one or two bones a vertex, as the bones alone (since API
+1.21), a tenth of the size.
 
 ### A node of your own: `view`
 
@@ -3881,7 +3887,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). `cloud_depth` (0 to 1) is how deep the shadows of passing clouds are, `clump_depth` (0 to 1) how much the near ground stands in clumps, and `paving_stone` (a `Color` the slabs' own colour is multiplied by), `paving_dust` (0 to 1, how far they take the ground's colour) and `paving_joints` draw the ancients' paving. For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). `cloud_depth` (0 to 1) is how deep the shadows of passing clouds are, `clump_depth` (0 to 1) how much the near ground stands in clumps, and `paving_stone` (a `Color` the slabs' own colour is multiplied by), `paving_dust` (0 to 1, how far they take the ground's colour), `paving_grey` (0 to 1, how far they are pulled toward grey), `paving_reach` (metres from the eye by which the paving has sunk into the grass, keeping to flat ground; 0: it shows everywhere) and `paving_joints` draw the ancients' paving. For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
@@ -3892,6 +3898,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 | `generator_threaded` | `true`: the generator touches nothing but its arguments, so it may run on the level's worker thread: the loading screen does not wait for it, and a journey makes the level ahead |
+| `merge_pieces` | `true`: clients join the meshes of the pieces that share a material, one mesh per 80 m square, so that a town of hundreds of pieces costs few draw calls. A shader of such a piece reads the place of its piece from `CUSTOM0.xyz` (zero when not merged), not from `MODEL_MATRIX` |
 | `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
 | `tide` | A sea that comes and goes: see below |
 | `boss` | The boss that waits on it, or an array of them: see [Bosses and finales](#bosses-and-finales) |
@@ -3953,9 +3960,10 @@ In the story (and every mode with `"journey": true`) the evacuation after a boss
 those in the landing zone on to the next planet. Items, gold and health stay with them, the fallen and those who only
 watched come back, the clock goes on, every stage is harder (rule `difficulty_per_stage`), and a raised
 [alarm](#factions-shields-auras-and-alarms) stays up. Everything else starts over with the level: enemies, shots, loot,
-camps, map objects, the sea, and what items counted or had cooling down. While the countdown runs,
-"interact" in the zone is a vote to go home instead; if more than half of those the ship takes have voted so, the run
-ends there, won. A boss with the finale `"victory"` still wins at once.
+camps, map objects, the sea, and what items counted or had cooling down. While the countdown runs, but for its first
+second (whoever presses together with the first one wants the same), "interact" in the zone is a vote to go home
+instead; if more than half of those the ship takes have voted so, the run ends there, won. A boss with the finale
+`"victory"` still wins at once.
 
 The route is data. By default it is the first planet (`""`) and then every `api.planet` by its `journey_order` (100;
 equal ones in the order of registration), round and round; `"journey_order": -1` keeps a planet out of it. A mod may
@@ -4172,7 +4180,8 @@ in a run. Hooks: `record.found` and `journal.page` on the client.
 
 ## Weather
 
-The base game has `clear`, `rain` and `storm` (`mods/core/weather.gd`). A level keeps the weather
+The base game has `clear`, `rain`, `storm` and `ash`, which only a mood of the Ashen Coast calls up
+(`mods/core/weather.gd`). A level keeps the weather
 it begins with; with a chance of 20 % it turns once into another (`weather_change` of the planet).
 Which one comes follows from the level's seed and the time of the run, so everybody sees the same and nothing is sent.
 It changes looks and sound only; a mod that wants more asks `world.level.weather.at(world.run_time)`, on the server too.
@@ -4209,6 +4218,38 @@ api.on("boss.phase", func(ctx: Dictionary) -> void:
 context only. On clients `weather.changed` and `weather.strike` tell what goes on. A shader of a mod can include
 `res://src/client/weather_surface.gdshaderinc` (after `meadow.gdshaderinc`) to get wet and covered like the ground.
 `--weather=rain` keeps one kind all the time, for a look at it.
+
+## Planet moods
+
+The same planet does not look the same in every run. The level's seed picks one of the planet's moods: its light, fog,
+sky, the tint of its ground and the odds of its weather. The server names it in the level's info (`mood`), so every
+player and a saved run have the same one. Only looks and weather change: the layout and what walks on it do not.
+The base game gives each planet three (`mods/core/planet_moods.gd`): `plains_cold_day`, `plains_low_sun`,
+`plains_mist`; `coast_overcast`, `coast_storm`, `coast_ash`; `city_moon`, `city_eclipse`, `city_fires`.
+
+```gdscript
+api.planet_mood({"id": "my_red_evening", "planet": "ashen_coast", "weight": 1.0, "weather": {"clear": 1.0},
+	"air": {"sun_pitch": -8.0, "sky_horizon": Color(0.6, 0.4, 0.45), "sky_glow": Color(0.9, 0.5, 0.4, 0.7)}})
+```
+
+| Field | Meaning |
+| --- | --- |
+| `planet` | A `PlanetDef` id, `""` (the default) is the first planet |
+| `weight` | Its chance against the planet's other moods; 0: only when named |
+| `air` | `LevelAtmosphere.DEFAULTS` key -> value, over the planet's own. The weather and `level.atmosphere` come on top |
+| `weather` | Weather id -> chance, in place of the planet's `weather`; left out: the planet's odds |
+
+A `level.choose` hook (or the choices given to `world.change_level`) may name one in `mood`; an id of another planet or
+of none leaves the choice to the seed. `--mood=ID` does the same from the command line, for a look at it. A mod that adds
+a mood or a key has to be `both`. Keep enemies, marks on the ground and things lying on it easy to see.
+
+Atmosphere keys made for moods (a planet may use them too): `sky_glow` (a `Color`, its alpha how strong) lights the
+horizon, `sky_glow_height` is how high, `sky_glow_toward` (0 to 1) gathers it on the side the sea is on (the sun's where
+there is no sea), `sky_glow_broken` (0 to 1) breaks it into far fires with smoke over them; `sky_front` (0 to 1) stands
+a dark cloud front on that side; `planet_ring` (a `Color`) draws a thin ring round the great planet, for an eclipse;
+`low_mist` (0 to 1), `low_mist_top` (metres) and `low_mist_color` lay a mist in the low ground that only what is tall
+stands out of (the land, the water and what is built sink into it; enemies and marks on the ground do not). A world
+shader of a mod gets it with `low_mist_at` of `res://src/client/meadow.gdshaderinc`.
 
 ## Marks on the ground
 
@@ -4427,7 +4468,7 @@ during a run unless a handler lowers it.
 | `lobby.changed` | `world, mode, difficulty, options` ("mod.id" -> value, the mode's `options`), `players` (`peer, name, character, ready, host, team`): in the lobby, whenever one of these has changed (since API 1.18) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ending` | `world, won, cancel`, `winners` (peers, or null) and `team` (the winning one, or ""): the run is about to end; cancel and it goes on |
-| `level.choose` | `world, reason, stage, seed, planet, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet` and `data` are mutable, the clients get them too |
+| `level.choose` | `world, reason, stage, seed, planet, mood, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet`, `mood` ("": the seed picks) and `data` are mutable, the clients get them too |
 | `run.migrate` | `world, mod, from, to, data, save`: a saved run made with an older version of `mod` is gone on with (its mod.json says `save_from`), before "run.load". `data` is what the mod kept in "run.save" under its id (mutable, plain values); `save` the whole save (mutable), to rename what its players hold |
 | `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `planet.cleared` | `world, planet` (id, "" the first one), `stage` (0 the first): the players have got the better of a planet, once per level |
@@ -4497,7 +4538,7 @@ mods.
 | `planet.title` | `world, planet` (id), `title, line, stage_line` (which stage of the journey, "" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |
 | `client.level_changed` | `world, stage, planet, data`: this client has built the next level (`world.level` is a new node): drop what you kept of the last one |
-| `level.atmosphere` | `level, air, seed, stage, planet, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
+| `level.atmosphere` | `level, air, seed, stage, planet, mood, data`: the air and light of the level being built (`air`, mutable: LevelAtmosphere.DEFAULTS) |
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
@@ -4890,6 +4931,57 @@ api.intro({"length": 12.0, "build": func(screen: IntroScreen) -> void:
 ```
 
 No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen.finish()` ends it.
+
+## The endings
+
+Since API 1.22. Between the end of a run and its table of results each player sees a short ending: a few lines over a
+picture, skipped by any key or button, for that player only. The game has two: `home` (a won journey: the party aboard
+the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall while the
+enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
+who joins after the end gets the results at once.
+
+An ending is data, like the intro. A client or both-side mod adds one, or replaces the game's by giving its id:
+
+```gdscript
+api.ending({"id": "home_alone", "won": true, "priority": 1,
+    "when": {"journey": true, "players_max": 1},
+    "picture": "ship",  # "ship", "world" or "" for none of the game's
+    "lines": [["MYMOD_END_1", 4.0], ["MYMOD_END_2", 4.0]]})
+```
+
+Of the endings for that outcome whose `when` holds, the one with the highest `priority` is shown, the later registered
+of two equals. None: the results come at once.
+
+`when` is a `func(facts) -> bool` or a table, all of which has to hold:
+
+| Key | Holds when |
+|---|---|
+| `journey`, `teams` | the run was a journey; it was teams against each other |
+| `mode`, `planet` | the id of the mode; of the planet the run ended on (`""`: the first) |
+| `burned` | that planet was burned on the way |
+| `planets_min`, `planets_max` | so many planets were cleared |
+| `lost_min`, `lost_max` | so many of the party did not come back |
+| `players_min`, `players_max` | so many set out |
+| `time_min`, `time_max` | the run took so many seconds |
+
+`lines` are `[translation key, seconds, when?]`. A group `[line, line, ...]` in their place says the first of its lines
+whose `when` holds, so that one ending speaks of many runs:
+
+```gdscript
+"lines": [
+    [["MYMOD_CITY", 4.0, {"burned": "native_city"}], ["MYMOD_ELSE", 4.0]],
+    ["MYMOD_NAMES", 4.0, {"lost_min": 1}],  # "{names} stayed."
+]
+```
+
+A line's words may hold `{names}` (who did not come back), `{planets}` and `{minutes}`.
+
+`build` is a `func(screen: EndingScreen)` that draws on the screen over the picture, or all of it with `"picture": ""`.
+`length` sets the seconds; no ending lasts longer than 30. `screen.facts` are the facts above, `screen.time` how far
+it is, `screen.finish()` ends it.
+
+The game's endings are changed and removed like other content:
+`api.patch("ending", "lost", func(def): def.lines = [["MYMOD_LOST", 3.0]])`, `api.remove("ending", "home")`.
 
 ## Gamepad
 

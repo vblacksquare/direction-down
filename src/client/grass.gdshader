@@ -38,6 +38,7 @@ uniform float tip_light = 1.4;
 
 varying vec3 blade_color;
 varying vec3 ground_normal;
+varying float mist;
 
 void vertex() {
 	vec3 root = vec3(UV.x, 0.0, UV.y);
@@ -87,6 +88,7 @@ void vertex() {
 	// Ash gathers on the tips.
 	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
 	blade_color *= (1.0 - 0.8 * burnt) * cloud_light(at, CAMERA_POSITION_WORLD, TIME);
+	mist = low_mist_at(at, CAMERA_POSITION_WORLD);
 	// The patch is sheared along the slope: its axes lie on the ground.
 	ground_normal = relief_normal(normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz)));
 }
@@ -99,4 +101,6 @@ void fragment() {
 	// Lit exactly as the ground it stands on, on both faces.
 	NORMAL = normalize((VIEW_MATRIX * vec4(ground_normal, 0.0)).xyz);
 	ROUGHNESS = 1.0;
+	ALBEDO *= 1.0 - mist;
+	EMISSION = low_mist.rgb * mist;
 }

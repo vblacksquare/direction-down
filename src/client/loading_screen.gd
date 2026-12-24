@@ -114,6 +114,8 @@ void fragment() {
 		var spawn := Rect2()
 		for pl in placements:
 			var cells := Rect2(pl.cell, pl.size)
+			if pl.get("overlay", false):  # paving and the like, laid over what is already there
+				continue
 			if pl.kind == "spawn":  # several blocks, one place
 				spawn = spawn.merge(cells) if spawn.has_area() else cells
 			else:
