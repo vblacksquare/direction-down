@@ -91,7 +91,7 @@ func tag_names(info: ModInfo) -> String:
 
 ## Lower case, with ё typed either way.
 static func _plain(text: String) -> String:
-	return text.to_lower().replace("ё", "е")
+	return text.to_lower().replace(char(0x451), char(0x435))
 
 
 ## Under a mod's row, if it is open.
