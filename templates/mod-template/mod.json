@@ -3,9 +3,9 @@
 	"name": "My Mod",
 	"version": "1.0.0",
 	"author": "you",
-	"description": "Что делает этот мод",
+	"description": {"ru": "Что делает этот мод", "en": "What this mod does"},
 	"api": "1.0",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"]
+	"languages": ["ru", "en"]
 }

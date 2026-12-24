@@ -233,7 +233,7 @@ scripts, so they are as new as the game that wrote them. They are never packed i
 my_mod/
   mod.json
   main.gd
-  lang/ru.json
+  lang/ru.json, lang/en.json
   icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png)
 ```
 
