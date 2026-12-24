@@ -66,13 +66,18 @@ func _ready() -> void:
 	line.add_theme_color_override("font_outline_color", Color(UiStyle.ink, 0.8))
 	line.add_theme_constant_override("outline_size", 8)
 	add_child(line)
-	_place(line, 0.12, 0.72, 0.88, 1.0 - BAR)
+	line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	line.anchor_top = 0.72
+	line.anchor_bottom = 1.0 - BAR
+	line.anchor_left = 0.12
+	line.anchor_right = 0.88
 	var hint := HudStyle.label(14, 400, Color(UiStyle.bone, 0.45))
 	hint.text = tr("INTRO_SKIP")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(hint)
-	_place(hint, 0.0, 1.0 - BAR, 1.0, 1.0)
+	hint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hint.anchor_top = 1.0 - BAR
 	hint.offset_right = -32.0
 	if _stage:
 		_stage.set_shift(0.0, true)
@@ -145,16 +150,7 @@ func _block(color: Color, top: float, bottom: float) -> ColorRect:
 	rect.color = color
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rect)
-	_place(rect, 0.0, top, 1.0, bottom)
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.anchor_top = top
+	rect.anchor_bottom = bottom
 	return rect
-
-
-## Lays `control` on a share of the screen. The offsets are zeroed last: a new control would otherwise keep its own
-## size of nothing, and a line of text would be written a letter a row.
-static func _place(control: Control, left: float, top: float, right: float, bottom: float) -> void:
-	control.anchor_left = left
-	control.anchor_top = top
-	control.anchor_right = right
-	control.anchor_bottom = bottom
-	for side: int in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		control.set_offset(side, 0.0)
