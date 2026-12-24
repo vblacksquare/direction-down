@@ -52,6 +52,8 @@ func enemy(d: Dictionary) -> EnemyDef:
 	_check_fields("enemy", def, d)
 	for text in EnemyTactics.problems(d.get("tactics")):
 		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
+	for text in SwarmMind.problems(d.get("flock")):
+		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
 	for text in EnemyAppear.problems(d.get("appear")):
 		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
 	if not def.model.is_empty() and not def.model.begins_with("res://"):

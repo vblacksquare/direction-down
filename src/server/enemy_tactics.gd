@@ -226,6 +226,41 @@ func climbing(i: int) -> void:
 	think_at[i] = _enemies._step_count + THINK
 
 
+## The role of enemy i in its wave as a number (ROLE_NAMES), 0 ("press") with no wave.
+func role_of_slot(i: int) -> int:
+	return role[i] if wave[i] >= 0 else 0
+
+
+## Whether a change of a swarm's plan has spread to `p`.
+func heard(plan: Dictionary, p: Vector3) -> bool:
+	var origin: Vector3 = plan.origin
+	return plan.was_wave < 0 \
+		or _enemies.clock() - plan.since >= Vector2(p.x - origin.x, p.z - origin.z).length() / RIPPLE
+
+
+## The bites of enemy i in a swarm with one mind (SwarmMind), by the plan of the waves round its player: its role in the
+## wave, how fast its attack comes round and from how near it goes straight in.
+func wave_bite(i: int, plan: Dictionary) -> void:
+	var reached := heard(plan, _enemies.pos[i])
+	var lull: bool = plan.lull if reached else plan.was_lull
+	_take_role(i, _setups[_enemies.etype[i]], plan.wave if reached else plan.was_wave)
+	var ranged := _enemies.defs[_enemies.etype[i]].projectile != ""
+	haste[i] = 1.0 if lull or ranged else WAVE_HASTE
+	if not ranged:
+		var reach := _enemies.attack_range_of(i)
+		lunge[i] = reach if lull else 0.0 if role[i] == 2 else reach * WAVE_LUNGE
+
+
+func _take_role(i: int, setup: Dictionary, number: int) -> void:
+	if wave[i] == number:
+		return
+	wave[i] = number
+	var roll := fposmod(_share(i, 0.618) + number * 0.381966, 1.0)
+	var roles: PackedFloat32Array = setup.roles
+	roll *= roles[2]
+	role[i] = 0 if roll < roles[0] else 1 if roll < roles[1] else 2
+
+
 ## The id of the mood enemy i is in, "" for none.
 func mood_of(i: int) -> String:
 	return moods[mood[i]].id if mood[i] >= 0 else ""
@@ -590,18 +625,11 @@ func _enter(i: int, k: int, seconds: float) -> void:
 func _swarm(i: int, def: EnemyDef, setup: Dictionary, plan: Dictionary, p: Vector3, target_pos: Vector3,
 		dist: float) -> void:
 	var e := _enemies
-	var origin: Vector3 = plan.origin
-	var reached: bool = plan.was_wave < 0 \
-		or e.clock() - plan.since >= Vector2(p.x - origin.x, p.z - origin.z).length() / RIPPLE
+	var reached := heard(plan, p)
 	var number: int = plan.wave if reached else plan.was_wave
 	var lull: bool = plan.lull if reached else plan.was_lull
 	var spin: float = plan.spin if reached else plan.was_spin
-	if wave[i] != number:
-		wave[i] = number
-		var roll := fposmod(_share(i, 0.618) + number * 0.381966, 1.0)
-		var roles: PackedFloat32Array = setup.roles
-		roll *= roles[2]
-		role[i] = 0 if roll < roles[0] else 1 if roll < roles[1] else 2
+	_take_role(i, setup, number)
 	var ranged := def.projectile != ""
 	var keep := 0.0
 	if ranged:

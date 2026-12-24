@@ -171,6 +171,9 @@ func _check_walls() -> void:
 
 ## A crowd that cannot get any closer settles and stands: no jitter.
 func _check_standing() -> void:
+	# About bodies only: a lull of a swarm's waves that happens to fall here has them walk off and back.
+	_world.set_rule("enemy_swarm_from", 0.0, "test")
+	_world.set_rule("enemy_mood_time", 0.0, "test")
 	_flatten()
 	var p := _player(Vector3(0.0, 0.0, 22.0))
 	var e := _world.enemies
@@ -199,6 +202,8 @@ func _check_standing() -> void:
 	_check("a crowd that cannot get closer hardly moves (%.4f m a tick)" % each, each < 0.03, true)
 	_check("... and does not shake (share of steps undone %.3f)" % shaking, shaking < 0.03, true)
 	_clear()
+	_world.reset_rule("enemy_swarm_from", "test")
+	_world.reset_rule("enemy_mood_time", "test")
 
 
 ## Held up by one that stands in a narrow way: a climber goes over it, a jumper leaps over it, one that hops hops over it.

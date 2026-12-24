@@ -69,6 +69,11 @@ const RULES := {
 	"enemy_mood_time": [1.0, 0.0, 10.0], "enemy_flee_chance": [0.12, 0.0, 1.0], "enemy_swarm_from": [8.0, 0.0, 1000.0],
 	"enemy_horde_from": [40.0, 0.0, 100000.0],
 	"enemy_wave_time": [6.0, 1.0, 60.0], "enemy_lull_time": [1.4, 0.0, 30.0],
+	# The swarm mind (SwarmMind): how many of a swarming kind near each other are one swarm (0: no swarms), how near
+	# (metres), how far a swarm opens to close in from two sides (0: straight), and the share of it lost at once that
+	# breaks it apart for a moment (0: never).
+	"enemy_flock_from": [8.0, 0.0, 1000.0], "enemy_flock_link": [3.5, 1.0, 10.0], "enemy_flock_wings": [1.0, 0.0, 2.0],
+	"enemy_flock_losses": [0.34, 0.0, 1.0],
 	# A climber goes round a spire that rises more than this over its prey (metres), where the way round is open.
 	"enemy_spire_over": [16.0, 0.0, 1000.0],
 	# 0: a body that runs on walls cannot hold on to a teammate (TeammateHold).
