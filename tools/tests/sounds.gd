@@ -227,6 +227,8 @@ func _check_body() -> void:
 	_check("the barrier breaks, a fire takes hold", _heard(body), ["barrier_break", "burn"])
 	_check("... once", _heard(body), [])
 	_check_cues(p, body)
+	_check_searchlight(p)
+	_check_lobby()
 	p.motor["slide_vel"] = Vector3(8.0, 0.0, 0.0)
 	p.hp = 1.0
 	_heard(body)
@@ -276,6 +278,43 @@ func _check_cues(p: Player, body: PlayerSounds) -> void:
 	p.items.clear()
 	p.hp = p.stats["max_health"]
 	_heard(body)
+
+
+## A watchtower says once that it lost the player it had held, and nothing about one it only brushed.
+func _check_searchlight(p: Player) -> void:
+	var warning: RefCounted = load("res://mods/core/city_watch_view.gd").Warning.new()
+	var hud := Control.new()
+	add_child(hud)
+	warning.attach(hud)
+	for held: bool in [false, true]:
+		warning._seen = 1.0 if held else 0.1
+		_check("in the light nothing is lost", _told(warning, p, true, 0.1), [])
+		_check("... nor for a step over its rim", _told(warning, p, false, 0.2), [])
+		_check("gone from it (held: %s)" % held, _told(warning, p, false, 0.3), ["watch_lose"] if held else [])
+		_check("... said once", _told(warning, p, false, 1.0), [])
+	hud.free()
+
+
+func _told(warning: RefCounted, p: Player, lit: bool, delta: float) -> Array:
+	Sfx._last.clear()
+	warning._hear(p, lit, delta)
+	return Sfx._last.keys()
+
+
+## The lobby tells of who comes, who says they are ready and who goes; not of those already there.
+func _check_lobby() -> void:
+	var screen := LobbyScreen.new()
+	var host := [1, "a", "", false]
+	for step: Array in [["the list as it was found", [host, [2, "b", "", true]], []],
+			["somebody comes", [host, [2, "b", "", true], [3, "c", "", false]], ["lobby_join"]],
+			["... and is ready", [host, [2, "b", "", true], [3, "c", "", true]], ["lobby_ready"]],
+			["one's own readiness is the button's click", [[1, "a", "", true], [2, "b", "", true], [3, "c", "", true]], []],
+			["somebody goes", [[1, "a", "", true], [3, "c", "", true]], ["lobby_leave"]]]:
+		Sfx._last.clear()
+		screen._tell_of(step[1], 1)
+		screen._listed = (step[1] as Array).map(func(row: Array) -> int: return row[0])
+		_check(step[0], Sfx._last.keys(), step[2])
+	screen.free()
 
 
 ## The sounds the next frame starts, sorted.
