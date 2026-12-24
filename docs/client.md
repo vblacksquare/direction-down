@@ -121,18 +121,21 @@ A version's release holds `manifest.json`, the game's files under flat names
 A chunk table cuts a `.pck`, also one inside the program, along its file table, and everything else into 1 MiB
 blocks. The client builds a new version from the chunks an installed one already has and asks only for the rest
 with `Range` requests; the whole file's SHA-256 is checked, and a file that does not add up is downloaded whole.
-Between neighbouring builds of the game this is 1.3–4 MB of 270. The download is resumed where it stopped.
+Between builds that differ only in code this is 1.3–4 MB of 270; new models, textures and music are downloaded
+as they are (69 MB of 408 MB installed, from the build of December 23 to the next one, which brought a boss). The download is resumed where it stopped.
 
 ## Releasing
 
-Tag and push; [building.md](building.md#release) says what the workflow does.
+The first time, follow the ten steps of [building.md](building.md#the-first-release). After that, tag and push;
+[building.md](building.md#release) says what the workflow does.
 
 * The game: a tag `v0.2.0`; `v0.2.0-test1` is a test version, shown to players who ask for them.
 * The client: raise `config/version` in `client/project.godot`, then a tag `client-v1.1.0`. A running client
   downloads it beside its data and starts it from the next launch on; if the new one fails to reach its first
   screen twice, the client that offered it is started again.
 
-An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes.
+An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes. Tag
+with `--cleanup=verbatim`, or git drops the headings (lines that start with `#`).
 
 ```bash
 git tag -a v0.2.0 -m "Ice caves" -m "- a new planet" && git push origin v0.2.0
