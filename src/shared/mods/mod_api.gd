@@ -410,6 +410,8 @@ func platform_drive(id: String, fn: Callable, predict: bool = true) -> void:
 func planet(d: Dictionary) -> PlanetDef:
 	var def := PlanetDef.new(d, mod.id)
 	_check_fields("planet", def, d, ["boss"])
+	if def.picture != "":
+		def.picture = _asset("planet %s: picture" % def.id, def.picture)
 	_check_values("planet %s: atmosphere" % def.id, def.atmosphere, LevelAtmosphere.DEFAULTS.keys())
 	for key: String in def.atmosphere:
 		if LevelAtmosphere.DEFAULTS.has(key) and not LevelAtmosphere.fits(key, def.atmosphere[key]):
@@ -554,6 +556,8 @@ func _check_values(what: String, d: Dictionary, known: Array) -> void:
 func mode(d: Dictionary) -> GameModeDef:
 	var def := GameModeDef.new(d, mod.id)
 	_check_fields("mode", def, d)
+	if def.picture != "":
+		def.picture = _asset("mode %s: picture" % def.id, def.picture)
 	_check_turned("mode " + def.id, def.dials, def.rules)
 	Content.register_mode(def)
 	for event: String in def.hooks:

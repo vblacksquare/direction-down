@@ -13,6 +13,9 @@ var id := ""
 ## Texts: its name and the line under it, shown as a level begins (PlanetTitle).
 var name_key := ""
 var desc_key := ""
+## A picture of it, a file of the mod (.png, .jpg, .webp), wider than high: on the lobby's cards of the modes that begin
+## here and bring none of their own.
+var picture := ""
 ## LevelAtmosphere.DEFAULTS key -> value: what differs from the first planet.
 var atmosphere: Dictionary = {}
 ## LevelGenerator.DEFAULT_RULES key -> value; "level.rules" may still change them.
@@ -59,6 +62,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	name_key = str(d.get("name_key", "PLANET_" + id.to_upper()))
 	desc_key = str(d.get("desc_key", name_key + "_DESC"))
+	picture = str(d.get("picture", ""))
 	atmosphere = d.get("atmosphere", {})
 	rules = d.get("rules", {})
 	blocks = str(d.get("blocks", ""))

@@ -36,6 +36,9 @@ var director := true
 var journey := false
 ## PlanetDef id its runs begin on, "" for the first planet.
 var planet := ""
+## The picture on its card in the lobby, a file of the mod (.png, .jpg, .webp), wider than high; "" for that of its
+## planet, see picture_path().
+var picture := ""
 ## Dial id -> value while this mode is played (Dials).
 var dials: Dictionary = {}
 ## Rule id -> value while this mode is played (Dials.RULES).
@@ -72,6 +75,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	director = bool(d.get("director", true))
 	journey = bool(d.get("journey", false))
 	planet = str(d.get("planet", ""))
+	picture = str(d.get("picture", ""))
 	dials = d.get("dials", {})
 	rules = d.get("rules", {})
 	hooks = d.get("hooks", {})
@@ -82,6 +86,17 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	keep_teams = bool(d.get("keep_teams", false))
 	for option: Variant in d.get("options", []):
 		options.append(str(option) if "." in str(option) else "%s.%s" % [p_mod_id, option])
+
+
+## The full path of the picture on its card: its own, else its planet's (the first planet's is the story's own), "" for none.
+func picture_path() -> String:
+	if picture != "":
+		return picture
+	if planet != "":
+		var place: PlanetDef = Content.planets.get(planet)
+		return place.picture if place else ""
+	var story: GameModeDef = Content.modes.get(STORY)
+	return story.picture if story and story.planet == "" else ""
 
 
 ## Makes `mode_id` the mode being played; an unknown one is the story.

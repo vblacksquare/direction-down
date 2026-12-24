@@ -360,6 +360,11 @@ func _check_layouts(at: String) -> void:
 		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story"}}, 1)
 	await _frames(3)
 	_fits(at, "lobby", lobby)
+	lobby.open_modes()
+	for tab: String in GameModeDef.TABS:
+		lobby.mode_picker.open_tab(tab)
+		await _frames(2)
+		_fits(at, "lobby's choice of modes, %s" % tab, lobby.mode_picker)
 	await _close()
 
 	var game: GameMenu = await _open(GameMenu.new())

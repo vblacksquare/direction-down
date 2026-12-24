@@ -317,6 +317,8 @@ func _check_screen() -> void:
 	screen.show_state(state, 2)
 	_check("the countdown shows", screen._status.text, "СТАРТ ЧЕРЕЗ 3")
 
+	await _check_modes(screen, state)
+
 	for size in SIZES:
 		get_window().size = size
 		get_window().content_scale_size = Vector2i.ZERO
@@ -324,11 +326,26 @@ func _check_screen() -> void:
 		await _frames(3)
 		_check_layout("lobby %s" % size, screen._page, screen.get_viewport_rect())
 		_check_cards("lobby %s" % size, screen)
+		screen.open_modes()
+		await _frames(4)
+		_check_picker("choice of modes %s" % size, screen.mode_picker)
+		screen.mode_picker.close()
+		await _frames(2)
 		screen.open_select()
 		await _frames(3)
 		_check_layout("lobby select %s" % size, screen.select, screen.get_viewport_rect())
 		screen._close_select(false)
 		await _frames(2)
+	# Every height round the one where the page begins to scroll: the picture and the bar must not chase each other.
+	screen.open_modes()
+	for high in range(690, 760, 3):
+		get_window().size = Vector2i(1280, high)
+		await _frames(2)
+		var wide: float = screen.mode_picker.mode_cards.story.size.x
+		await _frames(1)
+		_check("choice of modes at a height of %d stands still" % high, screen.mode_picker.mode_cards.story.size.x, wide)
+	screen.mode_picker.close()
+	await _frames(1)
 	var summary := RunSummaryScreen.new()
 	layer.add_child(summary)
 	summary.lobby_button.visible = true
@@ -341,6 +358,62 @@ func _check_screen() -> void:
 	summary.lobby_pressed.connect(func() -> void: asked.append(true))
 	summary.lobby_button.pressed.emit()
 	_check("asking for the lobby is one vote", [asked, summary.again_button.disabled], [[true], true])
+
+
+## The card of what is played, and the page it opens: two tabs, a card with a picture for every mode.
+func _check_modes(screen: LobbyScreen, state: Dictionary) -> void:
+	screen.show_state(state, 1)
+	var place := PlanetDef.title_of(null)
+	var small := screen.mode_button
+	_check("the lobby shows the place of the chosen chapter and offers another", [small._title.text, small._kicker.text,
+		small._picture.visible, small._corner.text],
+		[place.to_upper(), tr("MODE_STORY").to_upper(), true, tr("LOBBY_MODE_CHANGE").to_upper()])
+	small.pressed.emit()
+	await _frames(2)
+	var picker := screen.mode_picker
+	var shown := func() -> Array:
+		return picker.mode_cards.keys().filter(func(id: String) -> bool: return picker.mode_cards[id].visible)
+	_check("a press opens the page on the story's tab", [picker.tab, picker.tab_cards.keys(), shown.call()],
+		["story", ["story", "trial"], ["story"]])
+	var card: ModeCard = picker.mode_cards.story
+	_check("its card has a picture, the place and its line", [card._picture.texture != null, card._title.text,
+		card._line.text, card.chosen], [true, place.to_upper(), PlanetDef.line_of(null), true])
+	var sent: Array = []
+	var listen := func(v: Dictionary) -> void: sent.append(v)
+	screen.settings_changed.connect(listen)
+	(picker.tab_cards.trial as Button).pressed.emit()
+	_check("the other tab only shows its modes", [shown.call(), sent], [["trial"], []])
+	(picker.mode_cards.trial as Button).pressed.emit()
+	_check("a card chooses its mode and closes the page", [sent, screen.mode_picker], [[{"mode": "trial"}], null])
+	screen.open_modes()
+	screen.mode_picker.mode_cards.story.pressed.emit()
+	_check("the chosen one again only closes it", [sent.size(), screen.mode_picker], [1, null])
+	screen.settings_changed.disconnect(listen)
+	screen.show_state(state, 2)
+	screen.open_modes()
+	_check("a guest may look, not choose", [small._corner.text, screen.mode_picker.mode_cards.story.disabled,
+		screen.mode_picker.tab_cards.trial.disabled], [tr("LOBBY_MODE_LOOK").to_upper(), true, false])
+	screen.show_state(state, 1)
+	_check("... until the host is them", screen.mode_picker.mode_cards.story.disabled, false)
+	screen.mode_picker.close()
+	var bare := GameModeDef.new({"id": "bare"}, "t")
+	_check("a mode without a picture on the first planet has the story's", bare.picture_path(),
+		(Content.modes.story as GameModeDef).picture)
+	bare.planet = "ashen_coast"
+	_check("... and on a planet without one has none", bare.picture_path(), "")
+	await _frames(2)
+
+
+## Everything of the shown card lies within it, and it is no wider than the page.
+func _check_picker(at: String, picker: ModePicker) -> void:
+	var page := picker.get_viewport_rect().grow(1.0)
+	for card: ModeCard in picker.mode_cards.values():
+		if not card.visible:
+			continue
+		var own := card.get_global_rect()
+		_check("%s: the card holds its picture and words" % at, own.grow(1.0).encloses(card._box.get_global_rect()), true)
+		_check("%s: the card is on the page" % at, [own.position.x >= page.position.x, own.end.x <= page.end.x,
+			own.size.y > 200.0], [true, true, true])
 
 
 ## The buttons by the address keep clear of the players' card's edge, as far from it on the right as on the left;
