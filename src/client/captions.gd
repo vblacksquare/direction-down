@@ -10,6 +10,8 @@ const MOST := 4
 const FAR := 30.0
 
 var world: World
+## Lines at once: the HUD lowers it where there is no room for MOST.
+var most := MOST
 ## Lines on screen, oldest first: {key, label, left}.
 var _lines: Array = []
 
@@ -56,7 +58,7 @@ func _on_sounded(def: SoundDef, at: Variant) -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(label)
 	_lines.append({"key": key, "label": label, "left": STAYS})
-	while _lines.size() > MOST:
+	while _lines.size() > most:
 		_drop(0)
 
 

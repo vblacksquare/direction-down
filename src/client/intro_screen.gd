@@ -71,7 +71,7 @@ func _ready() -> void:
 	line.anchor_bottom = 1.0 - BAR
 	line.anchor_left = 0.12
 	line.anchor_right = 0.88
-	var hint := HudStyle.label(14, 400, Color(UiStyle.bone, 0.45))
+	var hint := HudStyle.label(18, 400, Color(UiStyle.bone, 0.75))
 	hint.text = tr("INTRO_SKIP")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

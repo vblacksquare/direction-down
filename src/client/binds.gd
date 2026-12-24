@@ -109,7 +109,11 @@ static func same(a: InputEvent, b: InputEvent) -> bool:
 ## What to show for an event: "Space", "ЛКМ", "Мышь 4"; "—" for none.
 static func text(e: InputEvent) -> String:
 	if e is InputEventKey:
-		return OS.get_keycode_string((e as InputEventKey).physical_keycode)
+		var code := (e as InputEventKey).physical_keycode
+		# A key that writes a sign is named by the sign ("`"), not by the engine's word for it ("QuoteLeft").
+		if code > KEY_SPACE and code < 127:
+			return String.chr(code)
+		return OS.get_keycode_string(code)
 	if e is InputEventMouseButton:
 		match (e as InputEventMouseButton).button_index:
 			MOUSE_BUTTON_LEFT:
