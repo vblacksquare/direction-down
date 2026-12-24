@@ -18,7 +18,7 @@ const float FULL = 70.0;
 const float UNEVEN = 36.0;
 // It thins out upward between these heights, metres.
 const float TOP_FROM = 0.0;
-const float TOP = 80.0;
+const float TOP = 48.0;
 // Beyond this many metres of fog nothing is seen anyway.
 const float REACH = 180.0;
 
