@@ -41,6 +41,8 @@ var bind := ""
 ## Default gamepad button, the same names as ActionDef.pad. "": by what it is (the primary attack RT, the
 ## secondary LT, a movement skill RB, the special Y), else a free one; without one it is on the ability wheel.
 var pad := ""
+## The primary attack, the one the stat "extra_rounds" is about (extra_round). By default what the left button does.
+var primary := false
 ## A movement skill (the dash): the HUD shows it on its own, apart from the weapons and other abilities.
 var movement := false
 ## The character's special: the HUD shows it last on the ability bar, after what works by itself.
@@ -108,6 +110,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	armed = bool(d.get("armed", attack))
 	bind = str(d.get("bind", bind))
 	pad = str(d.get("pad", pad))
+	primary = bool(d.get("primary", bind == "mouse_left"))
 	movement = bool(d.get("movement", movement))
 	special = bool(d.get("special", special))
 	effects = d.get("effects", effects)
@@ -158,8 +161,17 @@ func upgrade(name: String, level: int) -> float:
 	return ItemDef.value_at(upgrades.get(name, [0.0, 0.0, ""]), level)
 
 
-func max_charges(stacks: int) -> int:
-	var extra := charges_per_extra_copy * maxi(stacks - 1, 0)
+## What one of "extra_rounds" is for it: "round", one more to throw (a throwing weapon: its magazine is its pace);
+## "repeat", the attack goes off once more by itself (Abilities.repeats); "" for all but the primary attack.
+func extra_round() -> String:
+	if not primary or movement:
+		return ""
+	return "round" if weapon and weapon.kind == "throwing" else "repeat"
+
+
+## `rounds`: the owner's "extra_rounds".
+func max_charges(stacks: int, rounds: int = 0) -> int:
+	var extra := charges_per_extra_copy * maxi(stacks - 1, 0) + (rounds if extra_round() == "round" else 0)
 	return weapon.top(extra) if weapon else charges + extra
 
 

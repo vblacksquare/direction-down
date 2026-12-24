@@ -359,14 +359,15 @@ func _add_turret(ability: String, path: String) -> void:
 
 # --- What it is told -----------------------------------------------------------
 
-## Fires the turret of this ability, which takes the place of the one that is up. delay: seconds until the shot.
-func fire(ability: String, power: float = 1.0, delay: float = 0.0) -> void:
+## Fires the turret of this ability, which takes the place of the one that is up. delay: seconds until the shot. any: from
+## a barrel drawn by lot, not from the next one in turn.
+func fire(ability: String, power: float = 1.0, delay: float = 0.0, any: bool = false) -> void:
 	_since_shot = 0.0
 	if not _turrets.has(ability):
 		return
 	_show(ability)
 	var t: Turret = _turrets[ability]
-	_muzzle = (_muzzle + 1) % maxi(t.muzzles.size(), 1)
+	_muzzle = (randi() if any else _muzzle + 1) % maxi(t.muzzles.size(), 1)
 	if delay <= 0.0:
 		_recoil(power)
 	else:

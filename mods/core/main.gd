@@ -313,6 +313,8 @@ func _register_stats() -> void:
 	# No cap: above 100% the attack crits twice.
 	api.stat({"id": "cooldown_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
 	api.stat({"id": "mana_cost_pct", "group": "attack", "default": 0.0, "min": -100.0, "percent": true})
+	# One more spear to throw, or the primary attack goes off once more by itself (AbilityDef.extra_round).
+	api.stat({"id": "extra_rounds", "group": "attack", "default": 0.0, "min": 0.0})
 	api.stat({"id": "crit_chance", "group": "attack", "default": 0.0, "min": 0.0, "percent": true})
 	api.stat({"id": "crit_mult", "group": "attack", "default": 2.0, "min": 1.0})
 	# How many more times a chance of the attacker is tried (Combat.roll); a fraction counts in part.

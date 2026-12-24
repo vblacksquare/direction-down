@@ -79,6 +79,11 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 		return -1
 	if count >= MAX_COUNT:
 		return -1
+	# Of an attack that went off again by itself (Abilities.repeats); it flies as its owner's like any other.
+	if shooter.has("share"):
+		p_damage *= float(shooter.share)
+		p_data = p_data.merged({"proc": float(p_data.get("proc", 1.0)) * float(shooter.share)}, true)
+		shooter = {"kind": shooter.kind, "id": shooter.id}
 	var id := _next_id
 	_next_id = (_next_id + 1) % 65536
 	var def := defs[t]

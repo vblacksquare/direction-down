@@ -573,7 +573,7 @@ item copy (and what effects and `world.set_modifier` add, see [Builds](#builds))
 then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
-`spell_lifesteal` (from everything else), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
+`spell_lifesteal` (from everything else), `extra_rounds` (of the primary attack, see [Abilities](#abilities)), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
 `slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`, `size_pct` and `time_pct`
 (how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
 
@@ -1779,6 +1779,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `weapon` | Makes it a weapon of one of the classes, see [Weapon classes](#weapon-classes). `attack` and `hold` are then true by default, and `cooldown`, `use` and `play` come with the class |
 | `armed` | Refused while the player has a throwing weapon but none in the hand. Default: the same as `attack` |
 | `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
+| `primary` | The attack the stat `extra_rounds` is about. Default: the one bound to `mouse_left`. A throwing weapon holds that many more; any other goes off that many times more by itself, 0.1 s apart (sooner if its cooldown is shorter), free, with 40% of its damage and proc: `use` is called again with a `caster` that carries this `share`, which `Combat.deal` and projectiles count in, and `play` with `player.repeating` true |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `zone` | Radius in metres of the circle the player lays on the ground first, within `reach`: the key shows it, the left button uses the ability there, the right one or the key again cancels. In `use` the place is `world.zone_point(caster, reach)`. 0 = goes off at once |
 | `movement` | A movement skill (the strafe): on the HUD's ability bar it stands after the weapons, in a box of its own (`movement`, see [Changing the interface](#changing-the-interface)) |
