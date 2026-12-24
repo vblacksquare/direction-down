@@ -3,7 +3,7 @@ class_name Saves
 ## version may write them in a way an older one reads only in part, so before an older version than ever played is
 ## started, a copy is put aside.
 
-const FILES := ["settings.cfg", "profile.json", "run_save.json"]
+const FILES := ["settings.cfg", "profile.json", "run_save.json", "servers.cfg"]
 const KEEP := 8
 
 
