@@ -1,7 +1,7 @@
 // A flash of FxMotes: a hot middle with rays of uneven length, different for every seed, facing the camera. Instance:
 // basis y (size, seed), custom (born, life). VERTEX.xy: -0.5 to 0.5.
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 
 uniform float now = 0.0;
 // Metres towards the camera, so that the muzzle does not hide half of it.

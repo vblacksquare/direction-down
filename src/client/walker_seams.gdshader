@@ -1,7 +1,7 @@
 // The seams of the Walker's hull lit by overdrive (WalkerRig): a pass over its dark surface that adds light only where
 // that shows between the armour plates and in the slits of the pack on its back. The masks go by the model at rest.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 tint : source_color = vec4(0.55, 0.88, 1.0, 1.0);

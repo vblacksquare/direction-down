@@ -134,6 +134,7 @@ class Flare:
 		_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_material.disable_fog = true
 		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_beam = MeshInstance3D.new()
 		_beam.mesh = mesh
