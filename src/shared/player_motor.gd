@@ -403,6 +403,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# otherwise the first replayed step disagrees with the server and a jump right after it is lost.
 	body.floor_snap_length = FLOOR_SNAP if grounded else 0.0
 	var start_y := body.position.y
+	var was := SurfaceWalk.middle(body)
 	# It moves by the engine's own step: a body whose time runs faster or slower covers as much more or less ground.
 	var pace := float(state.get("time_rate", 1.0))
 	if pace != 1.0:
@@ -419,6 +420,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			body.move_and_collide(carried.get_remainder().slide(carried.get_normal()))
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
+	SurfaceWalk.after_step(body, was, stats, state)
 	# Off the floor: onto a back the feet came down on (or stay on, within the snap), or up one whose side they are at.
 	var on_back := false
 	if backs.is_valid() and not body.is_on_floor():

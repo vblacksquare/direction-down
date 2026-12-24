@@ -5,6 +5,15 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/surface_walk.gd
 
+
+class Body:
+	extends CharacterBody3D
+	var scaled := 1.0
+
+	func size_scale() -> float:
+		return scaled
+
+
 const DT := NetConst.PHYS_DT
 const FORWARD := Vector2(0.0, -1.0)
 ## A block in front (-Z) with a roof that sticks out of its top towards the start, and a tall free-standing pillar.
@@ -21,8 +30,12 @@ const BARREL := Vector3(-80.0, 0.0, 0.0)
 const PILLAR := Vector3(30.0, 0.0, 0.0)
 ## Ground of its own, a one-sided mesh as a level's terrain is, with a slab that leans out of it.
 const LEAN := Vector3(0.0, 0.0, -150.0)
+## A tower of the first planet with a chest on its ledge, nearer to the rock than the body is wide, and the gap between.
+const TOWER := Vector3(150.0, 0.0, 0.0)
+const TOWER_PIECE := "tower_alien_3x3_b"
+const CLEFT := TOWER + Vector3(4.85, 3.79, 3.78)
 
-var _body: CharacterBody3D
+var _body: Body
 var _state := {}
 var _stats := {}
 var _seq := 0
@@ -47,7 +60,10 @@ func _ready() -> void:
 	_ground(level, LEAN, 30.0)
 	_box(level, LEAN + Vector3(1.99, 1.43, 0.0), Vector3(4.6, 0.6, 6.0))
 	level.get_child(-1).set_meta("leans", true)
-	_body = CharacterBody3D.new()
+	_box(level, TOWER + Vector3(0.0, -0.5, 0.0), Vector3(60.0, 1.0, 60.0))
+	_tower(level)
+	_box(level, TOWER + Vector3(4.5, 4.0247, 4.5), Vector3(1.3, 1.05, 0.9))
+	_body = Body.new()
 	_body.collision_layer = 2
 	_body.collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -75,6 +91,7 @@ func _physics_process(_delta: float) -> void:
 	_check_leaning()
 	_check_set_down()
 	_check_undone_step()
+	_check_cleft()
 	_check_replay()
 	print("[test] surface_walk: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -329,6 +346,57 @@ func _check_undone_step() -> void:
 	var grip: Array = (_state.grip as Array).duplicate()
 	SurfaceWalk._stay_this_side(_body, _body.get_world_3d().direct_space_state, was, SurfaceWalk.RIDE, _state, grip)
 	_check("an undone step leaves its feet on the ground (%.2f)" % _body.position.y, _body.position.y > -0.001, true)
+
+
+## In the gap between a rock's edge and a chest, on the chest's side, a hero made small lets go of it at a run: its middle
+## never goes through the rock, which would not let it out again, and it gets away from there.
+func _check_cleft() -> void:
+	var space := _body.get_world_3d().direct_space_state
+	var capsule: CapsuleShape3D = (_body.get_child(0) as CollisionShape3D).shape
+	var through := 0
+	var held := 0
+	var runs := 0
+	for size: float in [0.595, 0.8, 1.0]:
+		_size(capsule, size)
+		for key: int in [NetConst.BTN_JUMP, NetConst.BTN_CROUCH]:
+			for turn in 16:
+				runs += 1
+				_reset(CLEFT)
+				_stats["move_speed"] = 10.4
+				_body.position = CLEFT + Vector3((turn % 4) * 0.03, 0.0, 0.0)
+				_body.velocity = Vector3(0.0, -10.4, 0.0)
+				_state.grounded = true
+				_state.grip = [Vector3.FORWARD, Vector3.FORWARD, 0.0, 0.0, 0.0, 0.0, Vector3.ZERO, false]
+				var way := FORWARD.rotated((turn - 8) * 0.12)
+				for n in 200:
+					var was := SurfaceWalk.middle(_body)
+					# The other way after a while: it is not caught there either.
+					_steps(1, way if n < 40 else -way, key if n == 3 else 0)
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(was, SurfaceWalk.middle(_body), 1)).is_empty():
+						through += 1
+						break
+				if _body.position.distance_to(CLEFT) < 1.0:
+					held += 1
+	_size(capsule, 1.0)
+	_check("letting go between a rock and a chest it never goes through the rock (of %d runs)" % runs, through, 0)
+	_check("... and gets away from there", held, 0)
+
+
+func _size(capsule: CapsuleShape3D, size: float) -> void:
+	_body.scaled = size
+	capsule.height = SurfaceWalk.BODY_HEIGHT * size
+	capsule.radius = 0.4 * size
+	(_body.get_child(0) as CollisionShape3D).position.y = SurfaceWalk.RIDE * size
+
+
+func _tower(parent: Node) -> void:
+	var piece: LevelPieceDef = Content.level_pieces[TOWER_PIECE]
+	var body := StaticBody3D.new()
+	body.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), TOWER)
+	var solid := CollisionShape3D.new()
+	solid.shape = PieceSolid.of(piece, load(piece.glb)).shape
+	body.add_child(solid)
+	parent.add_child(body)
 
 
 func _ground(parent: Node, center: Vector3, half: float) -> void:
