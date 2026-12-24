@@ -18,6 +18,14 @@ static func px(n: float) -> int:
 	return maxi(1, roundi(n * factor()))
 
 
+## Sets a size that changes after the control is made (a layout that fits itself to the canvas): `base` as if the text
+## were not scaled, so the scaling is never applied twice.
+static func set_size(control: Control, base: float, key: String = "font_size") -> void:
+	var size := px(roundf(base))
+	control.set_meta("_text_" + key, Vector2i(roundi(base), size))
+	control.add_theme_font_size_override(key, size)
+
+
 static func ensure_added(parent: Node) -> TextScale:
 	if instance == null or not is_instance_valid(instance):
 		instance = TextScale.new()

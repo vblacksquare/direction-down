@@ -17,6 +17,9 @@ const MARGIN := 40.0
 const LOCK_MIN := 170.0
 const INFO_MIN := 260.0
 const TIGHT := 860.0
+## The least height of the canvas with room for the line on how to turn the hero.
+const HINT_HEIGHT := 520.0
+const CHIP_WIDTH := 180.0
 
 var stage: MenuStage
 var is_locked := false
@@ -31,6 +34,8 @@ var _info_panel: PanelContainer
 var _hint: Label
 var _lock: Button
 var _back: Button
+var _list_slab: InkPanel
+var _list: VBoxContainer
 var _dragging := false
 ## The gamepad's stick is turning the hero.
 var _spinning := false
@@ -60,6 +65,17 @@ func _ready() -> void:
 		pick(def.id)
 	else:
 		_lock.disabled = true
+
+
+## The panels slide in from their sides.
+func enter() -> void:
+	UiMotion.appear(_list_slab, Vector2(-60, 0), 0.0, 0.2)
+	UiMotion.appear(_list, Vector2(-40, 0), 0.03, 0.2)
+	UiMotion.appear(_info_panel, Vector2(40, 0), 0.03, 0.2)
+	UiMotion.appear(_lock, Vector2(0, 24), 0.08)
+	UiMotion.appear(_back, Vector2(0, 24), 0.08)
+	UiMotion.appear(_hint, Vector2.ZERO, 0.12)
+	UiMotion.cascade(_cards_box, 0.06)
 
 
 ## Shows a character and makes it the one to play: Net's "character" argument, which the server gets when
@@ -158,6 +174,7 @@ func _process(_delta: float) -> void:
 		_hint_revision = Gamepad.revision
 		_hint.text = tr("PAD_SELECT_HINT") % [PadGlyphs.button(JOY_BUTTON_LEFT_SHOULDER),
 			PadGlyphs.button(JOY_BUTTON_RIGHT_SHOULDER)] if Gamepad.active else tr("SELECT_HINT")
+		_arrange()
 
 
 func _refresh_lock() -> void:
@@ -166,7 +183,7 @@ func _refresh_lock() -> void:
 	_back.disabled = is_locked
 	for card: Button in _cards.values():
 		card.disabled = is_locked
-	_hint.visible = not is_locked
+	_hint.visible = not is_locked and (size.y <= 0.0 or size.y >= HINT_HEIGHT)
 	_view.mouse_default_cursor_shape = Control.CURSOR_ARROW if is_locked else Control.CURSOR_DRAG
 
 
@@ -209,11 +226,13 @@ func _on_view_input(event: InputEvent) -> void:
 func _build_list() -> void:
 	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 90), 23, Vector4(40, 30, 0, 30))
 	slab.rough = 5.0
+	_list_slab = slab
 	add_child(slab)
 	slab.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	slab.offset_right = MARGIN + LIST_WIDTH + 70.0
 	var column := VBoxContainer.new()
 	column.name = "List"
+	_list = column
 	column.add_theme_constant_override("separation", 8)
 	add_child(column)
 	column.set_anchors_preset(Control.PRESET_LEFT_WIDE)
@@ -244,10 +263,23 @@ func _build_list() -> void:
 func _card(def: CharacterDef) -> Button:
 	var card := Button.new()
 	card.toggle_mode = true
-	card.custom_minimum_size = Vector2(0, 78)
+	card.custom_minimum_size = Vector2(0, 80)
 	card.clip_contents = true
 	card.pressed.connect(pick.bind(def.id))
 	UiTheme.card(card)
+	# The character's own colour, down the card's left side.
+	var stripe := Panel.new()
+	stripe.name = "Stripe"
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paint := InkBox.make(def.color, Vector2.ZERO, Vector2(3, 6), 11)
+	paint.rough = 1.5
+	stripe.add_theme_stylebox_override("panel", paint)
+	card.add_child(stripe)
+	stripe.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	stripe.offset_left = 6
+	stripe.offset_right = 13
+	stripe.offset_top = 10
+	stripe.offset_bottom = -10
 	var mark := InkRule.new()
 	mark.name = "Mark"
 	mark.color = UiStyle.spirit
@@ -262,7 +294,7 @@ func _card(def: CharacterDef) -> Button:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(box)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 18
+	box.offset_left = 24
 	box.offset_right = -10
 	var title := HudStyle.caption(25)
 	title.text = Describe.label(def.name_key, def.id).to_upper()
@@ -270,10 +302,13 @@ func _card(def: CharacterDef) -> Button:
 	box.add_child(title)
 	var icons := HBoxContainer.new()
 	icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icons.add_theme_constant_override("separation", 8)
+	icons.add_theme_constant_override("separation", 4)
 	box.add_child(icons)
-	for item: ItemDef in _shown_items(def.items):
-		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), 24.0, UiStyle.text_dim))
+	var shown := _shown_items(def.items)
+	# Many weapons stand closer and smaller, so none is cut off at the card's edge.
+	var wide := clampf((LIST_WIDTH - 40.0) / maxf(shown.size(), 1.0) - 4.0, 16.0, 26.0)
+	for item: ItemDef in shown:
+		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), wide, UiStyle.text_dim))
 	return card
 
 
@@ -317,11 +352,32 @@ func _arrange() -> void:
 	var centre := clampf(size.x * 0.5, left + 8.0 + wide * 0.5, maxf(left + 8.0 + wide * 0.5, right - 8.0 - wide * 0.5))
 	_lock.offset_left = centre - size.x * 0.5 - wide * 0.5
 	_lock.offset_right = centre - size.x * 0.5 + wide * 0.5
+	_arrange_hint(centre, left + 8.0, right - 8.0)
+	# A low canvas: the list takes the margins back and its cards are lower, so all of them are seen.
+	var low := size.y < HINT_HEIGHT
+	_list.offset_top = MARGIN * (0.4 if low else 1.0)
+	_list.offset_bottom = -92.0 if low else -120.0
+	for card: Button in _cards.values():
+		card.custom_minimum_size.y = 66.0 if low else 80.0
+	_hint.visible = not is_locked and not low
+
+
+## The line on how to turn the hero, on a tag as wide as it is, over the lock button.
+func _arrange_hint(centre: float, from: float, to: float) -> void:
+	var font_size := _hint.get_theme_font_size("font_size")
+	var text_width := _hint.get_theme_font("font").get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var wide := minf(text_width + 40.0, to - from)
+	var at := clampf(centre, from + wide * 0.5, maxf(from + wide * 0.5, to - wide * 0.5)) - size.x * 0.5
+	_hint.offset_left = at - wide * 0.5
+	_hint.offset_right = at + wide * 0.5
 
 
 func _fill_info() -> void:
 	Modal.clear(_info)
-	_info.add_child(UiTheme.heading(Describe.label(_chosen.name_key, _chosen.id), 38))
+	_info.add_child(UiTheme.heading(Describe.label(_chosen.name_key, _chosen.id), 40))
+	var own := UiTheme.rule()
+	own.color = _chosen.color
+	_info.add_child(own)
 	var desc := tr(_chosen.desc_key)
 	if desc != _chosen.desc_key:
 		_info.add_child(_text(desc, 16, UiStyle.text))
@@ -371,7 +427,7 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 		if ability.weapon == null:
 			facts.append(tr("SELECT_COOLDOWN") % Describe.amount(ability.cooldown, "UNIT_SECONDS"))
 		facts.append_array(Describe.ability_stats(ability, stacks))
-		column.add_child(_text(" · ".join(facts), 14, UiStyle.text_dim))
+		column.add_child(_chips(facts))
 	var desc := RichTextLabel.new()
 	desc.bbcode_enabled = true
 	desc.fit_content = true
@@ -394,19 +450,18 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 
 
 func _build_bottom() -> void:
-	_hint = HudStyle.label(15, 400, UiStyle.text_dim)
+	_hint = HudStyle.label(15, 600, UiStyle.text)
 	_hint.name = "Hint"
 	_hint.text = tr("SELECT_HINT")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.add_theme_stylebox_override("normal", InkBox.make(Color(UiStyle.ink, 0.8), Vector2(12, 2), Vector2(6, 6), 9))
 	add_child(_hint)
-	_hint.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_hint.offset_left = MARGIN + LIST_WIDTH
-	_hint.offset_right = -MARGIN - INFO_WIDTH
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	# Above the button, growing upwards where it takes two lines.
-	_hint.offset_top = -124.0
-	_hint.offset_bottom = -100.0
+	_hint.offset_top = -126.0
+	_hint.offset_bottom = -102.0
 	_lock = Button.new()
 	_lock.name = "Lock"
 	# A large text on a narrow canvas would push the button under the panels beside it.
@@ -459,6 +514,27 @@ func _icon(mod_id: String, id: String, title: String, size_px: float, tint: Colo
 	rect.custom_minimum_size = Vector2(size_px, size_px)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
+
+
+## Short facts side by side, each on a tag of its own.
+func _chips(facts: PackedStringArray) -> Control:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 5)
+	row.add_theme_constant_override("v_separation", 4)
+	for i in facts.size():
+		var chip := HudStyle.label(13, 600, UiStyle.text)
+		chip.text = facts[i]
+		# A fact too long for a narrow panel (large text) wraps inside its tag.
+		var long := chip.get_theme_font("font").get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			TextScale.px(13)).x + 16.0
+		if long > CHIP_WIDTH:
+			chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			chip.custom_minimum_size.x = CHIP_WIDTH
+		var tag := InkBox.make(UiStyle.raised, Vector2(8, 1), Vector2(3, 3), 30 + i)
+		tag.rough = 1.0
+		chip.add_theme_stylebox_override("normal", tag)
+		row.add_child(chip)
+	return row
 
 
 func _text(text: String, font_size: int, color: Color) -> Label:
