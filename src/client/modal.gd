@@ -84,6 +84,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func build(title_key: String, width: float = WIDTH, scrolls: bool = true, compact: bool = false) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UiMotion.ensure_added(self)
+	_foot = null  # a page may be built anew
 	var bg := UiTheme.backdrop(0.72 if compact else 0.84)
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -197,13 +198,16 @@ func sidebar(width: float) -> VBoxContainer:
 
 ## The screen under the page steps back, and the focus goes to the page and later back to what had it.
 func _cover() -> void:
+	_take_focus.call_deferred()
+	# A page built anew (rebuild) covers the screen already.
+	if tree_exiting.is_connected(_uncover):
+		return
 	Sfx.play("ui_open")
 	_opener = get_viewport().gui_get_focus_owner()
 	var under := get_parent()
 	if under and under.has_method("cover"):
 		under.cover(true)
 	tree_exiting.connect(_uncover)
-	_take_focus.call_deferred()
 
 
 func _uncover() -> void:
