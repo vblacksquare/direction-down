@@ -14,8 +14,9 @@ varying float turn;
 varying float tone;
 
 void vertex() {
-	turn = turn_of(COLOR.r, MODEL_MATRIX[3].xyz);
-	tone = fract(COLOR.r * 13.7 + hash(floor(MODEL_MATRIX[3].xz * 0.1)) * 3.1);
+	vec3 house = house_of(CUSTOM0, MODEL_MATRIX[3].xyz);
+	turn = turn_of(COLOR.r, house);
+	tone = fract(COLOR.r * 13.7 + hash(floor(house.xz * 0.1)) * 3.1);
 }
 
 void fragment() {

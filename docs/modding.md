@@ -3894,6 +3894,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 | `generator_threaded` | `true`: the generator touches nothing but its arguments, so it may run on the level's worker thread: the loading screen does not wait for it, and a journey makes the level ahead |
+| `merge_pieces` | `true`: clients join the meshes of the pieces that share a material, one mesh per 80 m square, so that a town of hundreds of pieces costs few draw calls. A shader of such a piece reads the place of its piece from `CUSTOM0.xyz` (zero when not merged), not from `MODEL_MATRIX` |
 | `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
 | `tide` | A sea that comes and goes: see below |
 | `boss` | The boss that waits on it, or an array of them: see [Bosses and finales](#bosses-and-finales) |

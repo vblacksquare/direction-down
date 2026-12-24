@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://m5qcns348ug6"
-path="res://.godot/imported/bell_tower.glb-fd27356979cdfddeb5683667574f7701.scn"
+uid="uid://c3kn5yywcjdux"
+path="res://.godot/imported/nc_aqueduct_1x1.glb-48ccdbfe1f64d321c2f5ff1a544302e1.scn"
 
 [deps]
 
-source_file="res://mods/core/level/native_city/vista/bell_tower.glb"
-dest_files=["res://.godot/imported/bell_tower.glb-fd27356979cdfddeb5683667574f7701.scn"]
+source_file="res://mods/core/level/native_city/nc_aqueduct_1x1.glb"
+dest_files=["res://.godot/imported/nc_aqueduct_1x1.glb-48ccdbfe1f64d321c2f5ff1a544302e1.scn"]
 
 [params]
 
