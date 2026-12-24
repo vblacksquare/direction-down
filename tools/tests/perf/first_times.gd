@@ -28,6 +28,8 @@ var _last := 0
 var _recording := false
 ## [usec, what] of what happened on the way, to say what the worst frame was doing.
 var _events: Array = []
+## The abilities whose keys were down in the last frame sent.
+var _down: Array = []
 ## Nodes added since the last frame, what of their looks has been seen so far, and [usec, look] of each new one.
 var _added: Array[Node] = []
 var _seen: Dictionary = {}
@@ -286,10 +288,12 @@ func _drive(p: Player) -> Array:
 		var d: Vector3 = (_look_at as Vector3) - from
 		yaw = PlayerMotor.yaw_to(from, _look_at)
 		pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	# As the keys say it (player.gd): a held ability every frame it is pressed, the others only as the key goes down.
 	var pressed: Array = []
 	for id: String in _press:
-		if p.ability_state.has(id):
+		if p.ability_state.has(id) and ((Content.abilities[id] as AbilityDef).hold or id not in _down):
 			pressed.append(Abilities.index_of(id))
+	_down = _press.duplicate()
 	var buttons := _buttons | _once
 	_once = 0
 	return [p.seq, _move.x, _move.y, yaw, pitch, buttons, pressed, p.world.enemy_view.view_tick(Time.get_ticks_msec() / 1000.0)]
@@ -383,6 +387,8 @@ func _run() -> void:
 		await _heroes(true)
 	elif "appear" in _only:
 		await _heroes(false)
+	if "grasp" in _only:
+		await _grasp()
 	if _wants("enemies"):
 		await _enemies(planets[0], "planet 1")
 	if _wants("objects"):
@@ -512,6 +518,33 @@ func _heroes(casting: bool) -> void:
 	_cmd("character spearman")
 	await _wait(2.0)
 	_take_hero()
+
+
+## The first hero's main ability, one use after another: on nobody, and on a knot of enemies.
+func _grasp() -> void:
+	_cmd("character spearman")
+	await _wait(2.0)
+	_take_hero()
+	for cheat: String in ["undying on", "infinitemana on", "nocooldowns on"]:
+		_cmd(cheat)
+	for i in 6:
+		await _aim_ground(9.0)
+		if i >= 2:
+			_cmd("spawn spider 12")
+			_cmd("spawn golem 4")
+			await _wait(1.6)
+		_look_at = _ahead(8.0) + Vector3(0.0, 1.0, 0.0)
+		await _first("grasp %d, on %s" % [i, "nobody" if i < 2 else "a knot"], func() -> void:
+			_press = ["ghost_grasp"]
+			await _wait(0.4)
+			Input.action_press(ZoneAim.CONFIRM)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			Input.action_release(ZoneAim.CONFIRM)
+			, 2.5)
+		_press = []
+		await _wait(1.0)
+		await _clear()
 
 
 func _enemies(planet: String, tag: String) -> void:
