@@ -7,6 +7,7 @@ extends Node
 
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none"}
+const TreantFx := preload("res://mods/core/treant_fx.gd")
 
 var _world: World
 var _a: Player
@@ -45,6 +46,7 @@ func _physics_process(_delta: float) -> void:
 	_check_nobody_near()
 	_check_toss()
 	_check_walk()
+	_check_late_roar()
 	print("[test] treant: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -283,6 +285,25 @@ func _check_walk() -> void:
 
 
 # --- Helpers -------------------------------------------------------------------
+
+## It bellows a moment after it is worn down. By then it may be dead and its aura gone: what was put off must not ask it.
+func _check_late_roar() -> void:
+	var aura := TreantFx.Aura.new()
+	aura.world = _world
+	aura._worse(_at, 1.0)
+	var later: Node = null
+	for node in _world.fx_root().get_children():
+		if node is TreantFx.Later:
+			later = node
+	_check("its roar is put off", later != null and later._left.size() == 1, true)
+	if later == null:
+		aura.free()
+		return
+	_check("... and does not hang on its aura", (later._left[0][1] as Callable).get_object() == aura, false)
+	aura.free()
+	later._process(1.0)
+	_check("... so it comes when that is gone", later._left.size(), 0)
+
 
 func _player(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, Vector3(0.0, 0.1, 0.0))
