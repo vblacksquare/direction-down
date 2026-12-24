@@ -73,11 +73,11 @@ def keys(clips):
     }
     # Fire, the blow: what she had gathered at her breast is thrown out and down; the whole body is a bow bent backwards.
     a["fire"] = {
-        **body((0.0, 0.05, 0.12), (-3, 4, -6), (17, -3, 3), (27, -4, 5), (-4, 1, 2), (-12, 3, 8), (0, -10, -14)),
-        **legs((64, 116, 24), (-30, 30, 36), (-8, 6)),
-        # Where the arms are thrown is given in the air round her, not on the arched chest: down and wide.
-        **hand(".R", (0.52, -0.06, 0.98), (0.3, -1, 0.3), (0.66, 0.10, -0.74), (-0.2, 0.8, -0.55), -20, 8),
-        **hand(".L", (-0.47, -0.12, 0.90), (-0.5, -1, 0.3), (-0.55, 0.0, -0.84), (0.3, 0.75, -0.55), -20, 14),
+        **body((0.05, 0.05, 0.12), (-4, 14, -8), (17, -12, 3), (27, -20, 6), (-4, 6, 2), (-12, 14, 8), (0, -10, -14)),
+        **legs((62, 108, 24), (-30, 24, 36), (-30, 10)),
+        # Where the arms are thrown is given in the air round her, not on the arched chest: one wide, one steeply down.
+        **hand(".R", (0.60, -0.04, 1.26), (0.3, -1, 0.3), (0.88, 0.10, -0.46), (-0.2, 0.8, -0.55), -20, 8),
+        **hand(".L", (-0.36, -0.12, 0.86), (-0.5, -1, 0.3), (-0.45, 0.0, -0.9), (0.3, 0.75, -0.55), -20, 14),
     }
     # The beam: an archer. One arm driven out to the palm, the other drawn back past her ear, the torso wound between them
     # and pushed back by what leaves it; the legs swing out ahead.
