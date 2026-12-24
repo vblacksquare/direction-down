@@ -18,6 +18,9 @@ func _mod_init() -> void:
 	api.entity({"id": "test_cart", "speed": 1.0})
 """
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
+
 var _failed := 0
 var _dir := OS.get_temp_dir().path_join("dd_entities_%d" % OS.get_process_id())
 var _welcomed: Array = []

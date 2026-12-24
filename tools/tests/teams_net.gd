@@ -192,10 +192,12 @@ func _check_return() -> void:
 
 func _check_win() -> void:
 	for score: int in [2, 3]:
-		await _until(func() -> bool: return _bot().alive, 15.0)
-		Net.send_to_mod(1, "helper", "kill", [false])
-		await _until(func() -> bool: return _world.objectives.list.example_arena_score.values[0] == score)
-	await _until(func() -> bool: return _world.run_over, 15.0)
+		# The score may be here before the death is: one who only looks alive cannot be killed again, so strike on.
+		await _until(func() -> bool:
+			if _bot().alive:
+				Net.send_to_mod(1, "helper", "kill", [false])
+			return _world.objectives.list.example_arena_score.values[0] >= score)
+	await _until(func() -> bool: return _world.run_over)
 	var summary: Dictionary = _world.run_summary
 	_check("the run ends with the winning team", [summary.get("winner_team"), summary.get("won")], [RED, true])
 	var screen := RunSummaryScreen.new()
