@@ -61,7 +61,8 @@ func build(title_key: String, width: float = WIDTH, scrolls: bool = true) -> voi
 	# A small canvas (a small window, a large interface) takes some of the width away. A method, not a lambda:
 	# the page may be freed before the deferred call.
 	_fitted = [column, slab, width]
-	resized.connect(_fit)
+	if not resized.is_connected(_fit):
+		resized.connect(_fit)
 	_fit.call_deferred()
 	column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_theme_constant_override("separation", 12)
@@ -111,6 +112,12 @@ func jump_section(step: int) -> void:
 		if body.is_ancestor_of(c) and c.global_position.y >= mark.global_position.y:
 			c.grab_focus()
 			return
+
+
+## The page's frame anew, for a change of language: what build() made goes, the body and the buttons come back empty.
+func rebuild(title_key: String, width: float = WIDTH, scrolls: bool = true) -> void:
+	clear(self)
+	build(title_key, width, scrolls)
 
 
 func add_text(text: String, color: Color = Color.WHITE) -> Label:

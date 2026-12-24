@@ -24,6 +24,25 @@ func pad_back() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build()
+	Relang.watch(self, _retext)
+
+
+## The language changed: the menu is built anew, under the pages that are open over it ("pause.ready").
+func _retext() -> void:
+	var pages: Array[Node] = []
+	for child in get_children():
+		if child is Modal:
+			pages.append(child)
+		else:
+			remove_child(child)
+			child.queue_free()
+	_build()
+	for page in pages:
+		move_child(page, -1)
+
+
+func _build() -> void:
 	# Darkens the game behind; also keeps clicks from reaching it, where a click would capture the mouse.
 	var shade := UiTheme.backdrop(0.45)
 	add_child(shade)

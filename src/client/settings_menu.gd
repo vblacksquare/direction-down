@@ -31,6 +31,25 @@ func _ready() -> void:
 	add_button("SETTINGS_DEFAULTS", _reset)
 	add_button("SETTINGS_BACK", close)
 	_refresh()
+	Relang.watch(self, _retext)
+
+
+## The whole page in the new language, where it was scrolled to and with the same control under the focus.
+func _retext() -> void:
+	var scroll := body.get_parent() as ScrollContainer
+	var at := scroll.scroll_vertical
+	var focus := get_viewport().gui_get_focus_owner()
+	var held := String(focus.name) if focus and is_ancestor_of(focus) else ""
+	_stop_listening()
+	rebuild("SETTINGS_TITLE")
+	add_button("SETTINGS_DEFAULTS", _reset)
+	add_button("SETTINGS_BACK", close)
+	_refresh()
+	var again := body.find_child(held, true, false) as Control if held != "" else null
+	if again:
+		again.grab_focus()
+	await get_tree().process_frame
+	(body.get_parent() as ScrollContainer).scroll_vertical = at
 
 
 func close() -> void:
@@ -65,7 +84,7 @@ func _refresh() -> void:
 			AccessOffer.preset_rows(body, _after_preset)
 		for name: String in Settings.SCHEMA:
 			if name == "language" and Mods.languages().size() < 2:
-				continue  # nothing to choose from: only mods bring other languages
+				continue  # nothing to choose from
 			if Settings.SCHEMA[name][0] == section:
 				body.add_child(_value_row(name))
 		if section == "graphics":
@@ -225,7 +244,8 @@ func _language_list() -> OptionButton:
 	var locales: Array = [""] + offered.keys()
 	for locale: String in offered:
 		list.add_item(offered[locale])
-	list.select(maxi(locales.find(Settings.values.language), 0))
+	list.name = "language"
+	list.select(maxi(locales.find(Mods.chosen_language()), 0))
 	list.item_selected.connect(func(i: int) -> void: _change("language", locales[i]))
 	return list
 

@@ -56,6 +56,23 @@ func _ready() -> void:
 	add_child(wheel)
 	if console:
 		console.answered.connect(_on_answer)
+	Relang.watch(self, _retext)
+
+
+## The language changed: notices and quick phrases are written again from what Chat keeps of them.
+func _retext() -> void:
+	if chat == null:
+		return
+	_log.clear()
+	for line in chat.lines:
+		_write(line)
+	var first := chat.lines.size() - _shown.size()
+	if first >= 0:
+		for i in _shown.size():
+			(_shown[i].label as Label).text = written(chat.lines[first + i])
+	if is_open():
+		_fill_phrases()
+		_fill_people()
 
 
 ## The chat of the server this computer is on, or null when it is on none.
@@ -171,11 +188,15 @@ static func written(line: Dictionary) -> String:
 	return "%s%s: %s" % [mark, line.name, words]
 
 
-func _on_line(line: Dictionary) -> void:
-	var colour := colour_of(line)
-	_log.push_color(colour)
+func _write(line: Dictionary) -> void:
+	_log.push_color(colour_of(line))
 	_log.add_text(written(line) + "\n")
 	_log.pop()
+
+
+func _on_line(line: Dictionary) -> void:
+	var colour := colour_of(line)
+	_write(line)
 	var label := Label.new()
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.text = written(line)

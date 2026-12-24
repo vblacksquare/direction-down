@@ -13,6 +13,10 @@ const CORE_ID := ModSet.CORE_ID
 ## The language the base game is written in; a text another language lacks is shown in it (project.godot,
 ## locale/fallback).
 const MAIN_LANGUAGE := "ru"
+## The game's other language: what a system speaking neither a language on offer nor one of RUSSIAN_FOR gets.
+const OTHER_LANGUAGE := "en"
+## Systems in these languages get the game in Russian.
+const RUSSIAN_FOR: Array[String] = ["ru", "uk", "be"]
 ## A language is offered to the player when somebody names it with this text.
 const LANGUAGE_NAME := "LANGUAGE_NAME"
 
@@ -290,10 +294,23 @@ func languages() -> Dictionary:
 	return out
 
 
-## The language to show the game in: the chosen one, or with none chosen ("") or gone the system's, or the main one.
-func language(chosen: String) -> String:
+## The language to show the game in: the chosen one, or with none chosen ("") or gone the system's (`system`, a
+## locale). A system whose language nobody brings gets Russian if it speaks RUSSIAN_FOR, English otherwise.
+func language(chosen: String, system: String = OS.get_locale()) -> String:
 	var offered := languages()
-	for locale in [chosen, OS.get_locale(), OS.get_locale_language()]:
+	var spoken := system.get_slice("_", 0)
+	for locale: String in [chosen, system, spoken]:
 		if offered.has(locale):
 			return locale
-	return MAIN_LANGUAGE
+	var usual := MAIN_LANGUAGE if spoken in RUSSIAN_FOR else OTHER_LANGUAGE
+	return usual if offered.has(usual) else MAIN_LANGUAGE
+
+
+## What the player asked for: the launch switch --lang=xx, else the setting ("" for the system's).
+func chosen_language() -> String:
+	return Net.arg("lang", Settings.values.language)
+
+
+## Shows the game in the language asked for; whatever is on screen rewrites itself (Relang).
+func apply_language() -> void:
+	TranslationServer.set_locale(language(chosen_language()))

@@ -30,6 +30,8 @@ func _initialize() -> void:
 	create_timer(TIMEOUT).timeout.connect(func() -> void:
 		printerr("[test] %s: timed out" % path.get_file().get_basename())
 		quit(3))
+	# Checks compare the game's Russian texts, whatever language the system speaks.
+	TranslationServer.set_locale("ru")
 	root.add_child.call_deferred(script.new())
 
 

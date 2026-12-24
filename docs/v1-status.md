@@ -154,7 +154,7 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Hints for a newcomer | done † | move, abilities, chests, boss point, sheet; keys or pad buttons; remembered in the profile, a setting; `first_hints.gd`, `t/first_hints` |
 | Gamepad | done † | every action and menu, rebinding, ability wheel, hints, rumble; `gamepad.gd`, `pad_nav.gd`, `t/gamepad`, `t/gamepad_menus`; only tried with simulated events |
 | Accessibility | done † | interface and text size (80–150%), shapes beside colour, three colour-blind palettes, danger colour, subtitles with direction, one switch for flashes and motion, hold or switch, mono, crosshair, outlines, presets at the first start; `access.gd`, `t/accessibility`; colours, sizes and subtitle choice not judged by eye |
-| Russian only, all text through translation keys; mods add languages | partly | mod translations load, but there is no language setting (a mod has to call `set_locale`) |
+| Russian only, all text through translation keys; mods add languages | done † | Russian and English, chosen in the settings and switched at once; `t/translations`, `t/languages` |
 
 ## 14. Multiplayer
 

@@ -16,6 +16,16 @@ var _details: VBoxContainer
 
 
 func _ready() -> void:
+	_fill()
+	Relang.watch(self, func() -> void:
+		var shown := tab
+		Modal.clear(self)
+		_tabs.clear()
+		_fill()
+		show_tab(shown))
+
+
+func _fill() -> void:
 	build("JOURNAL_TITLE", WIDTH_PAGE, false)
 	add_button("JOURNAL_BACK", queue_free)
 	var bar := HBoxContainer.new()

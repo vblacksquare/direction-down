@@ -82,6 +82,9 @@ var _slab: InkPanel
 var _column: VBoxContainer
 var _side: ScrollContainer
 var _bottom: VBoxContainer
+## The last state the server sent, and which row is this player's.
+var _state: Dictionary = {}
+var _own_peer := 0
 
 
 func _init() -> void:
@@ -117,6 +120,38 @@ func _ready() -> void:
 	resized.connect(_arrange)
 	_arrange()
 	Hooks.on("unlocks.changed", _on_unlocks_changed)
+	Relang.watch(self, _retext)
+	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
+
+
+## The language changed: both cards and the buttons are built anew and filled with the last state ("lobby.ready").
+## A picker that is open is closed: it opens again in the new language.
+func _retext() -> void:
+	for picker: Node in [mode_picker, modifier_picker, pack_picker]:
+		if picker:
+			remove_child(picker)
+			picker.queue_free()
+	mode_picker = null
+	modifier_picker = null
+	pack_picker = null
+	Modal.clear(_page)
+	option_rows.clear()
+	difficulty_cards.clear()
+	steppers.clear()
+	_options_for = ""
+	mode_button = null
+	modifiers_button = null
+	packs_button = null
+	_modifiers = null
+	_build_players()
+	_build_server()
+	_build_bottom()
+	_arrange()
+	if not _state.is_empty():
+		var countdown := _countdown
+		show_state(_state, _own_peer)
+		_countdown = countdown
+		_show_status()
 	Hooks.emit("lobby.ready", {"screen": self, "box": _mods.get_parent()})
 
 
@@ -140,6 +175,8 @@ static func friend_addresses(connected: String, local: PackedStringArray) -> Pac
 
 ## `state` as Lobby sends it, `own_peer` marks this player's row.
 func show_state(state: Dictionary, own_peer: int) -> void:
+	_state = state
+	_own_peer = own_peer
 	var host := false
 	var ready_count := 0
 	Modal.clear(_players)

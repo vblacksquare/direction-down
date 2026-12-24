@@ -75,7 +75,7 @@ static func make(def: MapObjectDef) -> Node3D:
 		var price := _price_label(top, def)
 		price.name = "Price"
 		price.modulate = Palette.DANGER
-		price.text = "-%d%% HP" % roundi(def.health_cost * 100.0)
+		price.text = Describe.t("OBJECT_HEALTH_PRICE") % roundi(def.health_cost * 100.0)
 		root.add_child(price)
 	return root
 
@@ -110,7 +110,7 @@ static func face_prices(node: Node3D, eye: Vector3) -> void:
 static func show_state(node: Node3D, def: MapObjectDef, object: Dictionary) -> void:
 	var price := node.get_node_or_null("Price") as Label3D
 	if price:
-		price.text = "-%d%% HP" % roundi(MapObjects.health_share(object) * 100.0)
+		price.text = Describe.t("OBJECT_HEALTH_PRICE") % roundi(MapObjects.health_share(object) * 100.0)
 	var awake: bool = object.get("state", {}).get("awake", false)
 	var glow := Palette.glow(Palette.DANGER, BURST_ENERGY * 0.6) if awake else Palette.glow(_glow_color(def), NEON_ENERGY)
 	for mi in _meshes(node):

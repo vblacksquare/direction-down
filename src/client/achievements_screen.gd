@@ -5,6 +5,13 @@ extends Modal
 
 
 func _ready() -> void:
+	Relang.watch(self, func() -> void:
+		Modal.clear(self)
+		_fill())
+	_fill()
+
+
+func _fill() -> void:
 	build("ACHIEVEMENTS_TITLE")
 	add_button("ACHIEVEMENTS_BACK", queue_free)
 	var data := Profile.snapshot()

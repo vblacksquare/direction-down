@@ -23,6 +23,25 @@ var _details_scroll: ScrollContainer
 
 
 func _ready() -> void:
+	_fill()
+	Relang.watch(self, _retext)
+
+
+## The language changed: the page is built anew on the same pack and card.
+func _retext() -> void:
+	var pack := _pack
+	var item := _item
+	Modal.clear(self)
+	_pack_cards.clear()
+	_item_cards.clear()
+	_fill()
+	if _pack_cards.has(pack):
+		show_pack(pack)
+		if _item_cards.has(item):
+			show_item(item)
+
+
+func _fill() -> void:
 	build("ITEMS_TITLE", PAGE_WIDTH, false)
 	add_button("ITEMS_BACK", queue_free)
 	var row := HBoxContainer.new()

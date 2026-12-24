@@ -18,6 +18,11 @@ func _init() -> void:
 	rows.custom_minimum_size = Vector2(300, 0)
 
 
+## Writes the list again on the next update: the language changed.
+func forget() -> void:
+	_shown = ""
+
+
 ## The full-screen layer of the marks; the list is `rows`.
 func update() -> void:
 	if world == null or world.objectives == null:
