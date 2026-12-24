@@ -49,6 +49,8 @@ const LOST := 6.0
 const MAX_NEIGHBORS := 8
 ## Nearer than this to a player (metres, squared) a jostled body looks for its neighbours every step.
 const CLOSE_SQ := 100.0
+## ... and a member of a swarm (SwarmMind) only when it is at its player.
+const MEMBER_CLOSE_SQ := 6.0
 ## Round giants neighbours are looked for this many grid cells away at most.
 const MAX_SPAN := 5
 ## A body wider than this may be touching one that does not see it in its one-cell search: it searches as far as it
@@ -868,7 +870,7 @@ func step(dt: float, share: int = -1) -> void:
 				if goal > 0:
 					goal_pos = sides.target_position
 			flat_sq = (goal_pos.x - p.x) * (goal_pos.x - p.x) + (goal_pos.z - p.z) * (goal_pos.z - p.z)
-			cheap = goal > 0 and flat_sq >= mind.front_sq and fx_mask[i] == 0 and has_barrier[i] == 0 and carrier[i] < 0 \
+			cheap = goal > 0 and flat_sq >= mind.front_sq and fx_stun[i] == 0 and carrier[i] < 0 \
 					and tossed[i] == 0 and hold_time[i] <= 0.0 and shoved[i] <= 0.0 and rooted[i] <= 0.0 and appearing[i] <= 0.0 \
 					and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 and not hunt.off_ground.has(goal)
 			if cheap and flat_sq >= mind.tail_sq:
@@ -887,17 +889,26 @@ func step(dt: float, share: int = -1) -> void:
 		if edt <= 0.0:
 			moved[i] = Vector3.ZERO
 			continue  # its time stands still
+		var aged := false  # its effects and barriers have had this step
 		if cheap:
+			aged = true
+			# What lies on it wears off on the way all the same.
+			if fx_mask[i] != 0:
+				_step_effects(i, edt)
+				if alive[i] == 0:
+					continue
+			if has_barrier[i] == 1:
+				_step_barriers(i, edt)
 			if _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos, swarm):
 				continue
 		elif every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos):
 			continue
 
-		if fx_mask[i] != 0:
+		if fx_mask[i] != 0 and not aged:
 			_step_effects(i, edt)
 			if alive[i] == 0:
 				continue
-		if has_barrier[i] == 1:
+		if has_barrier[i] == 1 and not aged:
 			_step_barriers(i, edt)
 		var stunned := fx_stun[i] == 1
 
@@ -1011,7 +1022,7 @@ func step(dt: float, share: int = -1) -> void:
 					desired = mind.lane(i, desired)
 				elif _tries[i] != 2 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]) \
 						and (dist > attack_range_of(i) * 1.2 or swarm.decision >= SwarmMind.CIRCLE):
-					desired = mind.steer(swarm, i, p, to, dist)
+					desired = mind.way_of(swarm, i, p, to, dist)
 					if SwarmMind.faces(swarm) and strike_wait[i] < 0.0:
 						facing = to
 					# Not getting closer because it was told to: that is not being lost (_stalled).
@@ -1088,7 +1099,8 @@ func step(dt: float, share: int = -1) -> void:
 		if not leaping and (_weight[i] < UNMOVABLE or _radius[i] > BIG_RADIUS):
 			# Away from every player it is every other step too, however it stands.
 			# One of a horde that steps only every few steps looks every time it does.
-			if every > 1 or (_calm[i] == 0 and best_d2 < CLOSE_SQ) or (i + _step_count) & 1 == 0:
+			if every > 1 or (_calm[i] == 0 and best_d2 < (CLOSE_SQ if swarm == null else MEMBER_CLOSE_SQ)) \
+					or (i + _step_count) & 1 == 0:
 				sep = _separation(i, c, ahead, _radius[i], _height[i], desired)
 				_calm[i] = 1 if absf(_shift_x) + absf(_shift_z) < SHUFFLE else 0
 				_sep[i] = sep
@@ -1234,7 +1246,7 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 				round_it = mind.lane(i, round_it)
 			way = Vector2(round_it.x, round_it.z)
 	elif swarm != null:
-		var own := mind.steer(swarm, i, p, Vector3(to.x, 0.0, to.y), dist)
+		var own := mind.way_of(swarm, i, p, Vector3(to.x, 0.0, to.y), dist)
 		way = Vector2(own.x, own.z)
 	var w := _grid_w
 	var cx := clampi(floori((p.x + _half) / CELL), 1, w - 2)
@@ -1247,7 +1259,7 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	var v := vel[i]
 	var blend := clampf(edt * 8.0, 0.0, 1.0)
 	var ground_pace := 1.0 if level.tide == null and def.water.is_empty() else pace_at(def, p)
-	var steer := (way + lean).limit_length(1.0) * speed[i] * ground_pace
+	var steer := (way + lean).limit_length(1.0) * speed[i] * fx_speed[i] * ground_pace
 	var hv := Vector2(v.x, v.z).lerp(steer, blend)
 	var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
 	var to_cell := clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
@@ -1305,7 +1317,7 @@ func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, targe
 	pos[i] = np
 	vel[i] = Vector3(hv.x, 0.0, hv.y)
 	moved[i] = np - p
-	attack_cd[i] -= edt * tactics.haste[i]
+	attack_cd[i] -= edt * fx_attack[i] * tactics.haste[i]
 	if regen[i] != 0.0:
 		if Hooks.has_handlers("heal.before"):
 			var me := {"kind": "enemy", "id": i}

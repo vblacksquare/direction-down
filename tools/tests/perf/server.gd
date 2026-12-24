@@ -1,5 +1,6 @@
 extends "res://tools/tests/perf/sim.gd"
-## Server profile: where the time of a tick goes. Prints milliseconds per enemy tick (30 a second) for each part,
+## Server profile: where the time of a tick goes. Prints milliseconds per enemy tick (30 a second) for each part, the
+## mean and the 99th percentile of the whole tick (--load=N: as an overloaded server runs it, LoadControl.LEVELS),
 ## then times the parts inside EnemyWorld.step on the last state, the bytes sent and a checksum of the state.
 ##
 ## Usage: tools/tests/perf.sh server [enemies] [ticks]
@@ -12,6 +13,9 @@ func _run() -> void:
 	var warmup := arg("warmup", 300)
 	var ticks := arg("ticks", 600)
 	_setup_match(enemies)
+	if arg("load", 0) > 0:
+		_world.load_control._set_level(arg("load", 0))
+	var long := PackedFloat32Array()  # each counted tick, milliseconds
 	var projectile := _player_projectile()
 	var state_hash := 0
 	var bytes := {"enemies": 0, "events": 0}
@@ -24,8 +28,11 @@ func _run() -> void:
 			memory = OS.get_static_memory_usage()
 		if _world.level.tide:
 			_world.level.tide.advance(_world.run_time)
+		var started := Time.get_ticks_usec()
 		_step_world(projectile)
 		var sent := _snapshot()
+		if _counted:
+			long.append((Time.get_ticks_usec() - started) / 1000.0)
 		var e := _world.enemies
 		state_hash = hash([state_hash, e.pos, e.vel, e.yaw, e.hp, e.gen, e.carrier, _world.projectiles.pos])
 		for peer: int in sent[0]:
@@ -48,6 +55,9 @@ func _run() -> void:
 		total += ms
 		print("  %-26s %7.3f ms/tick" % [section, ms])
 	print("  %-26s %7.3f ms/tick" % ["TOTAL", total])
+	long.sort()
+	print("  a tick: median %.3f ms, 99th percentile %.3f ms, longest %.3f ms" % [long[long.size() / 2],
+		long[long.size() * 99 / 100], long[long.size() - 1]])
 	print("  bytes per client per second: enemies %.0f, events %.0f" % [
 		bytes.enemies / float(ticks * PEERS.size()) * 30.0, bytes.events / float(ticks) * 30.0])
 	if arg("kinds", 0) > 0:

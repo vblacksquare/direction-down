@@ -35,12 +35,13 @@ const GATHER := 5
 ## Fields of EnemyDef.flock.
 const FIELDS: Array[String] = ["cohesion", "align", "wander", "wings"]
 ## How the mind coarsens with the load, by LoadControl's level of it: within "front" metres of its player a member takes
-## the full step every step, beyond "tail" metres only every "every"-th; groups of "fewer" less than "enemy_flock_from"
+## the full step every step, beyond "tail" metres only every "every"-th; a member thinks of its way every "think" steps;
+## groups of "fewer" less than "enemy_flock_from"
 ## are a swarm, "link" times as far apart; "all": plain melee kinds that are not swarming ones join too.
 const COARSE: Array[Dictionary] = [
-	{"front": 4.5, "tail": 11.0, "every": 2, "fewer": 0, "link": 1.0, "all": false},
-	{"front": 4.0, "tail": 8.0, "every": 2, "fewer": 2, "link": 1.3, "all": true},
-	{"front": 3.5, "tail": 6.0, "every": 3, "fewer": 2, "link": 1.5, "all": true},
+	{"front": 4.0, "tail": 9.0, "every": 2, "think": 6, "fewer": 0, "link": 1.0, "all": false},
+	{"front": 3.5, "tail": 7.0, "every": 2, "think": 9, "fewer": 2, "link": 1.3, "all": true},
+	{"front": 3.0, "tail": 5.0, "every": 3, "think": 12, "fewer": 2, "link": 1.5, "all": true},
 ]
 ## Half the swarm opens this far (radians) off the straight line while it is WING_FULL metres or more from its player,
 ## and closes in again nearer, not at all within WING_NONE.
@@ -110,6 +111,10 @@ class Swarm:
 ## Per slot, read by EnemyWorld.step: the swarm it is in (-1: none) and which half of it (-1 or 1).
 var of := PackedInt32Array()
 var side := PackedFloat32Array()
+## Per slot: a member's way as a turn off the line to its player (x towards, y aside), and the step to think of it anew.
+var _turn := PackedVector2Array()
+var _think := PackedInt32Array()
+var _think_every := 6
 ## id -> Swarm.
 var swarms: Dictionary = {}
 ## Load: an index into COARSE (LoadControl).
@@ -163,11 +168,14 @@ static func problems(value: Variant) -> Array[String]:
 func add_slot() -> void:
 	of.append(-1)
 	side.append(1.0)
+	_turn.append(Vector2.ZERO)
+	_think.append(0)
 
 
 func reset(i: int) -> void:
 	of[i] = -1
 	side[i] = 1.0 if i & 1 == 0 else -1.0
+	_think[i] = 0
 
 
 ## The swarm of enemy i, null for none.
@@ -188,7 +196,14 @@ func decide(s: Swarm, decision: String, seconds: float) -> bool:
 		return false
 	s.decision = k
 	s.until = _enemies.clock() + seconds
+	_rethink(s)
 	return true
+
+
+## Its members think of their way anew at their next step, not all at the same one.
+func _rethink(s: Swarm) -> void:
+	for i in s.members:
+		_think[i] = mini(_think[i], _enemies._step_count + i % 3)
 
 
 ## Once a step, before the enemies move: who is with whom, and what each swarm does.
@@ -203,6 +218,7 @@ func step(targets: Array) -> void:
 	front_sq = float(level.front) * float(level.front)
 	tail_sq = float(level.tail) * float(level.tail)
 	tail_every = level.every
+	_think_every = level.think
 	var now_step := _enemies._step_count
 	_wait -= 1
 	if _wait <= 0:
@@ -460,6 +476,7 @@ func _choose(s: Swarm, count: int, near: int) -> void:
 		s.spin = float(plan.get("spin", s.spin))
 	s.decision = want
 	s.until = now + seconds
+	_rethink(s)
 
 
 ## How its members bite, and in a swarm's waves (EnemyTactics) the role of each.
@@ -482,7 +499,20 @@ func _bites(s: Swarm) -> void:
 
 
 ## The way member i of swarm `s`, at `p`, goes about its player `to` away flat (`dist` long): flat, no longer than 1.
-func steer(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
+## Thought of a few times a second; in between it keeps the same turn off the line to its player.
+func way_of(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
+	var now := _enemies._step_count
+	var d := maxf(dist, 0.001)
+	if now < _think[i]:
+		var m := _turn[i]
+		return Vector3((to.x * m.x - to.z * m.y) / d, 0.0, (to.z * m.x + to.x * m.y) / d)
+	_think[i] = now + _think_every
+	var w := _steer(s, i, p, to, dist)
+	_turn[i] = Vector2((w.x * to.x + w.z * to.z) / d, (w.z * to.x - w.x * to.z) / d)
+	return w
+
+
+func _steer(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
 	var numbers: Variant = _kinds[_enemies.etype[i]]
 	if numbers == null:
 		numbers = _plain[_enemies.etype[i]]
