@@ -441,7 +441,11 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	evacuation_view = EvacuationView.new()
 	evacuation_view.name = "Evacuation"
 	add_child(evacuation_view)
-	evacuation_view.setup(self)
+	if is_bot:
+		evacuation_view.setup(self)
+	else:
+		await evacuation_view.setup(self, _between_views.bind(first_view))
+		await _between_views(first_view)
 	flight_view = FlightView.new()
 	flight_view.name = "Flight"
 	add_child(flight_view)
@@ -2384,6 +2388,7 @@ func _views_ready() -> void:
 ## Client: the level is there to be seen: the loading screen goes, and the planet is named.
 func _uncover() -> void:
 	if loading_screen and not loading_level:
+		Perf.step("client: uncover")
 		loading_screen.finish()
 		loading_screen = null
 		PlanetTitle.announce(self)

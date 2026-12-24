@@ -32,6 +32,13 @@ var _sync_at := 0
 ## After that: timers fired, and what was queued to be freed freed.
 var _timers_at := 0
 var _freed_at := 0
+## Physics ticks of this frame: how many, their time, and when the last one ended.
+var _ticks := 0
+## Taking in what arrived from the server.
+var _net_us := 0
+var _physics_us := 0
+var _physics_from := 0
+var _physics_at := 0
 var _pre_at := 0
 var _pipes := [0, 0, 0, 0, 0]
 var _screen_up := false
@@ -43,7 +50,13 @@ var _shots := 0
 func _ready() -> void:
 	Perf.tracing = true
 	var tree := get_tree()
-	tree.process_frame.connect(func() -> void: _process_at = Time.get_ticks_usec())
+	# What arrived from the server is taken in here instead of by the tree, just before, so that it can be timed.
+	tree.multiplayer_poll = false
+	tree.process_frame.connect(func() -> void:
+		var from := Time.get_ticks_usec()
+		multiplayer.poll()
+		_process_at = Time.get_ticks_usec()
+		_net_us = _process_at - from)
 	RenderingServer.frame_pre_draw.connect(func() -> void: _pre_at = Time.get_ticks_usec())
 	RenderingServer.frame_post_draw.connect(_drawn)
 	RenderingServer.viewport_set_measure_render_time(tree.root.get_viewport_rid(), true)
@@ -52,6 +65,13 @@ func _ready() -> void:
 		_nodes_at = Time.get_ticks_usec()
 		_flush.call_deferred())
 	add_child(last)
+	var first := First.new()
+	first.ran.connect(func() -> void: _physics_from = Time.get_ticks_usec())
+	last.physics_ran.connect(func() -> void:
+		_physics_at = Time.get_ticks_usec()
+		_physics_us += _physics_at - _physics_from
+		_ticks += 1)
+	add_child(first)
 	Engine.max_fps = int(Net.arg("fps", "60"))
 	Net.args["settings"] = "user://load_frames_settings.cfg"
 	Net.args["profile"] = "user://load_frames_profile.json"
@@ -65,12 +85,30 @@ func _ready() -> void:
 class Last:
 	extends Node
 	signal ran
+	signal physics_ran
 
 	func _init() -> void:
 		process_priority = 100000
+		process_physics_priority = 100000
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
 	func _process(_delta: float) -> void:
+		ran.emit()
+
+	func _physics_process(_delta: float) -> void:
+		physics_ran.emit()
+
+
+## Processed before every other node, in the physics ticks.
+class First:
+	extends Node
+	signal ran
+
+	func _init() -> void:
+		process_physics_priority = -100000
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _physics_process(_delta: float) -> void:
 		ran.emit()
 
 
@@ -110,7 +148,9 @@ func _drawn() -> void:
 	var screen: LoadingScreen = world.loading_screen if world else null
 	_frames.append([_process_at, _pre_at, now, RenderingServer.viewport_get_measured_render_time_gpu(rid),
 		RenderingServer.viewport_get_measured_render_time_cpu(rid), pipes,
-		screen.plan.shown if screen else -1.0, screen.plan.time if screen else -1.0, _nodes_at, _deferred_at, _sync_at, _timers_at, _freed_at])
+		screen.plan.shown if screen else -1.0, screen.plan.time if screen else -1.0, _nodes_at, _deferred_at, _sync_at, _timers_at, _freed_at, _ticks, _physics_us, _net_us])
+	_ticks = 0
+	_physics_us = 0
 	# Pictures of the loading, a few a second: looked at afterwards, not part of the numbers.
 	if Net.has_arg("shots") and screen and now - _shot_at > 250_000:
 		_shot_at = now
@@ -295,8 +335,8 @@ func _report(what: String, from: int) -> void:
 		var flush: float = maxf(frame[10] - frame[9], 0) / 1000.0
 		var timers: float = maxf(frame[11] - frame[10], 0) / 1000.0
 		var frees: float = maxf(frame[12] - maxi(frame[11], frame[10]), 0) / 1000.0
-		rows.append([ms, "pre %4.0f, nodes %4.0f, deferred %4.0f, flush %4.0f, timers %4.0f, frees %4.0f, draw %4.0f, gpu %3.0f | pipes %s | %s" % [
-			between, nodes, deferred, flush, timers, frees, draw, frame[3],
+		rows.append([ms, "at %5.2f s: physics %d x %4.0f, net %4.0f, pre %4.0f, nodes %4.0f, deferred %4.0f, flush %4.0f, timers %4.0f, frees %4.0f, draw %4.0f, gpu %3.0f | pipes %s | %s" % [
+			(start - begun) / 1000000.0, frame[13], frame[14] / 1000.0, frame[15] / 1000.0, between, nodes, deferred, flush, timers, frees, draw, frame[3],
 			"/".join(pipes.map(func(n: int) -> String: return str(n))), said]])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var sorted := gaps.duplicate()
