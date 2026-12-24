@@ -29,6 +29,7 @@ func _run() -> void:
 	menu.play_requested.connect(func(n: String) -> void: _plays.append(n))
 	menu.connect_requested.connect(func(_n: String, a: String) -> void: _joins.append(a))
 	await _frames(3)
+	_check_column()
 	_check("the menu has its stage", menu.stage != null and menu.stage.hero != null, true)
 	_check("the stage's camera is current", get_viewport().get_camera_3d() == menu.stage.camera, true)
 	_check("the remembered character stands on the stage", _on_stage(menu.stage), ["walker", true])
@@ -111,6 +112,19 @@ func _run() -> void:
 	await _check_vista(menu.stage)
 	print("[test] menu: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## A text that wraps and has not been laid out yet has no width: it must not claim a line for every letter.
+func _check_column() -> void:
+	var column := MenuColumn.new()
+	var text := Label.new()
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.text = "Прошлый забег: победа · Ruda · планет: 3 · 27:59"
+	column.add_child(text)
+	add_child(column)
+	text.size = Vector2.ZERO
+	_check("a line that was never laid out is measured as one line", column.measure(388.0) < 40.0, true)
+	column.free()
 
 
 ## The far pieces come once they are read, stand still with motion in menus off, and give way to a mod's own scene.

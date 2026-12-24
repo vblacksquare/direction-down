@@ -221,9 +221,6 @@ func _set_density(density: Dictionary) -> void:
 	for line: Label in _title.get_children():
 		TextScale.set_size(line, density.title)
 	_title.size = Vector2.ZERO
-	# A wrapped label is as high as its present width makes it: give it the column's before the column is measured.
-	if _there(_save_text):
-		_save_text.size.x = COLUMN
 	var corner: bool = density.has("corner")
 	# A line of large text has room of its own over the letters: the title starts that much higher.
 	var top := EDGE if corner else maxf(EDGE - density.title * 0.14, 0.0)
@@ -636,7 +633,6 @@ func _build_home() -> VBoxContainer:
 	_last_run.name = "LastRun"
 	_last_run.set_meta("foot", true)
 	_last_run.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_last_run.size.x = COLUMN
 	box.add_child(_last_run)
 	# What the player has gathered, then the game's own affairs.
 	_tile(box, "MENU_ITEMS", open_items)

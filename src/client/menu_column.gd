@@ -39,6 +39,11 @@ func _lay(place: bool, width: float = 0.0) -> float:
 			run.append(c)
 			continue
 		_flush(rows, run, width)
+		# A wrapped text is as high as its present width makes it: one that has not been laid out yet has no width at
+		# all, and would claim a line for every letter.
+		if not is_equal_approx(c.size.x, width):
+			c.size.x = width
+			c.update_minimum_size()
 		rows.append([c.get_combined_minimum_size().y, [c], false, 1])
 	_flush(rows, run, width)
 	# What follows each row: rows of tiles stand as close to one another as the tiles in them.
