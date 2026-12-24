@@ -18,7 +18,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 source "$root/tools/tests/lib/common.sh"
 name=${1:-}
 case ${1:-} in
-	server) count=ticks ;;
+	server | spikes) count=ticks ;;
 	client) count=frames ;;
 	horde) count=none ;;
 	horde_client) count=frames ;;
@@ -26,8 +26,7 @@ case ${1:-} in
 	levelhash) count=seeds ;;
 	render) count=none ;;
 	overload) count=added ;;
-	spikes) count=ticks ;;
-	*) echo "usage: perf.sh server|client|level|levelhash|overload|render|spikes|horde|horde_client [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
+	*) echo "usage: perf.sh server|client|level|levelhash|overload|render|horde|horde_client [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
 esac
 args=(--enemies="${2:-300}")
 [ "$name" = spikes ] && args=(--enemies="${2:-500}" --players=8)
