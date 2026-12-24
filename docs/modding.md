@@ -3345,11 +3345,11 @@ change `immune` and `attacks`, and clients hear `boss.changed` for their own bar
 
 **Which bosses a planet has.** A planet's `"boss": "frost_queen"` (or an array) names them; `"boss": []` leaves no
 boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.16). A boss may also
-name planets itself, `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own; it waits on no
+name planets itself (since API 1.21), `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own; it waits on no
 other planet. The console's `boss start <enemy id>` (and the launch flag `--test-boss=<enemy id>`) calls any boss to
 the point of the level one is on.
 
-**Cover against beams.** A telegraph of a `beams` attack may carry `cover`, boxes `[centre, size, yaw]`: a beam stops
+**Cover against beams.** Since API 1.21 a telegraph of a `beams` attack may carry `cover`, boxes `[centre, size, yaw]`: a beam stops
 at a box it would pass through, and whoever stands behind it is not hurt. A handler of `enemy.telegraph` fills it and
 usually raises a solid of the same size, as the third boss of the base game does with slabs of paving (`guardian`,
 `mods/core/guardian.gd`): it comes to the natives' city, changes its body in each of its three phases and, below 30 %,
