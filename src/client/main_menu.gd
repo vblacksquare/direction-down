@@ -27,8 +27,9 @@ const DENSITIES := [
 	{"title": 84, "lines": true, "play": [46, 34], "big": [33, 25], "tile": [22, 15, 12, 2], "gap": 3},
 	{"title": 68, "lines": true, "play": [40, 29], "big": [29, 22], "tile": [20, 14, 11, 1], "gap": 2},
 	{"title": 60, "lines": true, "play": [36, 26], "big": [27, 20], "tile": [16, 13, 10, 0], "gap": 0},
-	{"title": 46, "lines": false, "play": [38, 27], "big": [28, 21], "tile": [18, 14, 11, 1], "gap": 2},
-	{"title": 40, "lines": false, "play": [34, 24], "big": [25, 19], "tile": [16, 13, 10, 0], "gap": 0},
+	{"title": 52, "lines": false, "play": [36, 26], "big": [27, 20], "tile": [16, 13, 10, 0], "gap": 0},
+	{"title": 46, "lines": false, "corner": true, "play": [38, 27], "big": [28, 21], "tile": [18, 14, 11, 1], "gap": 2},
+	{"title": 40, "lines": false, "corner": true, "play": [34, 24], "big": [25, 19], "tile": [16, 13, 10, 0], "gap": 0},
 ]
 ## Where the hero stands, metres right of the screen's centre: beside the buttons, or between the panels.
 const SHIFT_HOME := 0.95
@@ -207,7 +208,7 @@ func _fit_home() -> void:
 	for density: Dictionary in DENSITIES:
 		_set_density(density)
 		var used := _box.measure(COLUMN) + EDGE * 2.0
-		if density.lines:
+		if not density.has("corner"):
 			used += _title.get_combined_minimum_size().y + 8.0
 		if used <= size.y:
 			break
@@ -223,24 +224,31 @@ func _set_density(density: Dictionary) -> void:
 	# A wrapped label is as high as its present width makes it: give it the column's before the column is measured.
 	if _there(_save_text):
 		_save_text.size.x = COLUMN
+	var corner: bool = density.has("corner")
 	# A line of large text has room of its own over the letters: the title starts that much higher.
-	var top := maxf(EDGE - density.title * 0.14, 0.0) if density.lines else EDGE
-	var tall := _title.get_combined_minimum_size().y + top - EDGE if density.lines else 0.0
+	var top := EDGE if corner else maxf(EDGE - density.title * 0.14, 0.0)
 	if not density.lines:
-		_shrink_title(size.x - LEFT - COLUMN - 40.0)
+		_shrink_title(size.x - LEFT - COLUMN - 40.0 if corner else COLUMN)
+	var tall := 0.0 if corner else _title.get_combined_minimum_size().y + top - EDGE
 	# No room over the column: the title stands over the stage, in the corner, and grows leftwards from there.
-	var side := 0.0 if density.lines else 1.0
+	var side := 1.0 if corner else 0.0
 	_title.anchor_left = side
 	_title.anchor_right = side
-	_title.grow_horizontal = Control.GROW_DIRECTION_END if density.lines else Control.GROW_DIRECTION_BEGIN
-	_title.offset_left = LEFT - 6.0 if density.lines else -24.0
+	_title.grow_horizontal = Control.GROW_DIRECTION_BEGIN if corner else Control.GROW_DIRECTION_END
+	_title.offset_left = -24.0 if corner else LEFT - 6.0
 	_title.offset_right = _title.offset_left
 	_title.offset_top = top
 	_title.offset_bottom = top
-	_stroke.visible = density.lines
-	_stroke.position = Vector2(6.0, density.title * 1.06)
+	# The stroke is part of the last word; with the words in one line it starts back under the first one.
+	var back := 0.0
+	if not density.lines:
+		for i in _title.get_child_count() - 1:
+			back += (_title.get_child(i) as Label).get_combined_minimum_size().x + 14.0
+	var drawn := (_title.get_child(0) as Label).get_theme_font_size("font_size") / TextScale.factor()
+	_stroke.visible = not corner
+	_stroke.position = Vector2(6.0 - back, drawn * (1.06 if density.lines else 1.2))
 	_stroke.size = Vector2(COLUMN * 0.8, 6.0)
-	_column.offset_top = EDGE + tall + (8.0 if density.lines else 0.0)
+	_column.offset_top = EDGE + tall + (0.0 if corner else 8.0)
 	for gap in _gaps:
 		gap.custom_minimum_size.y = density.gap
 	for button: Variant in [_play, _continue]:
