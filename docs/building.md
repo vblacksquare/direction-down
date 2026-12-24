@@ -178,13 +178,16 @@ The game reads some files itself, which an export does not include by default:
 
 ## Shader baker
 
-The macOS preset has `shader_baker/enabled=true`: the export compiles the shaders and ships them, so that the first
-start on a player's machine does less of it. It needs:
+The macOS and Linux presets have `shader_baker/enabled=true`: the export compiles the shaders and ships them, so that
+the first start on a player's machine does less of it. It needs a **renderer**. `--headless` exports have none: they
+succeed and bake nothing, in the release workflow too. Export from the editor, or give the command line a renderer
+(without `--headless`).
 
-- **A renderer.** `--headless` exports have none: they succeed and bake nothing, in the release workflow too. Export
-  from the editor, or give the command line a renderer (without `--headless`).
-- **macOS for the macOS preset.** With Xcode installed the shaders are compiled as far as Metal libraries; with the
-  command line tools alone only to SPIR-V, the rest still happens on the player's machine.
+| Preset | Baked when exported from |
+|---|---|
+| macOS (Metal) | a Mac. With Xcode installed as far as Metal libraries; with the command line tools alone only to SPIR-V, the rest still happens on the player's machine |
+| Linux (Vulkan) | a Mac (tried), and by rights any system with a Vulkan renderer (not tried) |
+| Windows (Direct3D 12) | **not from a Mac**: it succeeds and bakes nothing. From Windows not tried, so it is off |
 
 The log of a baking export says `baking_shaders`; some shaders warn that they will be compiled on the device.
 
