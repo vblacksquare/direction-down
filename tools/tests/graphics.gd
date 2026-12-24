@@ -101,8 +101,8 @@ func _check_file() -> void:
 	Settings.save()
 	cfg = ConfigFile.new()
 	cfg.load(_path)
-	_check("saved as version 2", [cfg.get_value("meta", "version"), cfg.get_value("graphics", "ssao"),
-		cfg.has_section_key("screen", "ssao")], [2, false, false])
+	_check("saved as today's version", [cfg.get_value("meta", "version"), cfg.get_value("graphics", "ssao"),
+		cfg.has_section_key("screen", "ssao")], [Settings.VERSION, false, false])
 	Settings.load_file(_path)
 	_check("... and read back the same", [Settings.values.ssao, Settings.values.far_scenery], [false, false])
 

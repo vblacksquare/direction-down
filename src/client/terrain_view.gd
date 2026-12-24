@@ -732,8 +732,6 @@ func _flow_field() -> void:
 			gone += length
 
 
-## The terrain material: the texture-blending shader when the mods bring textures, else plain lit vertex colours
-## (like the models' own materials).
 ## The "detail distance" setting: how far out the ground takes a second, turned sample of every set (it hides the
 ## repeat of the textures close up). At the whole distance it is the shader's own 55 m.
 func set_detail(reach: float) -> void:
@@ -742,6 +740,8 @@ func set_detail(reach: float) -> void:
 		material.set_shader_parameter("near_end", 55.0 * clampf((reach - 0.35) / 0.65, 0.02, 1.0))
 
 
+## The terrain material: the texture-blending shader when the mods bring textures, else plain lit vertex colours
+## (like the models' own materials).
 func _terrain_mat() -> Material:
 	if _terrain_material == null:
 		_terrain_material = _textured_material() if _textured else _plain_material()
