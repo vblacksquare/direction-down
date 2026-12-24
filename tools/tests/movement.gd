@@ -346,6 +346,17 @@ func _check_fog() -> void:
 	_steps(WALK_STEPS, -FORWARD)
 	_check("... but walks back", _hspeed(), 5.0 * PlayerMotor.FOG_RETURN, 0.05)
 
+	# Flung over the line by a blow (Player.knock) with no key held: the speed dies, the body does not coast on.
+	_reset(Vector3(0.0, 0.0, -(_map_half + 5.0)), base)
+	_body.velocity = Vector3(0.0, 8.0, -14.0)
+	_state["grounded"] = false
+	_state["carry"] = true
+	_steps(240, Vector2.ZERO)
+	_check("a blow past the border ends with a stop", _hspeed(), 0.0, 0.05)
+	var landed := -_body.position.z
+	_steps(240, Vector2.ZERO)
+	_check("... and no drifting after it", -_body.position.z, landed, 0.01)
+
 	# Two minutes of sprinting, jumping, sliding and dashing outward.
 	_reset(Vector3.ZERO, base)
 	var furthest := 0.0
