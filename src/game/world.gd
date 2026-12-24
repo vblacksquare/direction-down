@@ -380,6 +380,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 	await level.build(int(first.get("seed", run_seed)), not is_bot, first, not is_bot)
 	_say_loading("LOADING_ENEMIES")
 	await _views_ready()
+	if not is_bot:
+		# The enemies' shaders are made as their view is: not in the frame the level's last parts are first drawn in.
+		Perf.step()
+		await _next_frame()
 	# The views are made over a few frames (_between_views): from here on the world's children are those.
 	var first_view := get_child_count()
 	Perf.step("client: effect table")

@@ -241,6 +241,9 @@ func _count_out(at: Vector3) -> void:
 	if Hooks.has_handlers("ambient_life.update"):
 		Hooks.emit("ambient_life.update", ctx)
 	var under: bool = float(places.get("underwater", 0.0)) > 0.5
+	# A new herd is its model and everything its kind draws with: one a look, and the next look on the next frame while
+	# more are waiting, or the first one (as the hero comes) makes all of them in one frame.
+	var made := false
 	for id: String in Content.ambient_life:
 		var def: LifeDef = Content.ambient_life[id]
 		var amount := 0.0
@@ -255,6 +258,10 @@ func _count_out(at: Vector3) -> void:
 		if herd == null:
 			if want == 0 or _broken.has(def.model):
 				continue
+			if made:
+				_think = 0.0
+				continue
+			made = true
 			herd = _make(def)
 			if herd == null:
 				continue

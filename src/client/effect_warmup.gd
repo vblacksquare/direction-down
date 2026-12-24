@@ -35,6 +35,8 @@ var _bodies: Array[Node3D] = []
 var _stage: Node3D
 ## What is still to be put on the stage, in the order it is done.
 var _todo: Array[Callable] = []
+## A step has asked for the rest of the steps to wait for the next frame (_next_frame).
+var _frame_over := false
 ## The effects to play, a group a frame (_group_plays).
 var _groups: Array[Callable] = []
 var _frames := 0
@@ -88,6 +90,12 @@ func prepared() -> bool:
 	return _todo.is_empty()
 
 
+## A step that ends the frame. What a new kind of thing costs comes after the scripts of the frame (its shader and
+## pipelines, made as it is first drawn), where the budget cannot see it: so such pieces are kept apart.
+func _next_frame() -> void:
+	_frame_over = true
+
+
 ## Does all that is left of the preparation at once (tests).
 func prepare_now() -> void:
 	while not _todo.is_empty():
@@ -108,7 +116,8 @@ func _process(delta: float) -> void:
 		return
 	if not _todo.is_empty():
 		var done := 0
-		while not _todo.is_empty() and done < STEPS_A_FRAME and (done == 0 or not LoadBudget.spent()):
+		_frame_over = false
+		while not _todo.is_empty() and done < STEPS_A_FRAME and not _frame_over and (done == 0 or not LoadBudget.spent()):
 			Perf.step("warm-up: preparing")
 			_prepare_next()
 			done += 1
@@ -267,17 +276,21 @@ func _add_lasting() -> void:
 		_stage.add_child(_cut)
 		_trail = GhostTrail.new()
 		_stage.add_child(_trail))
+	_todo.append(_next_frame)
 	_todo.append(func() -> void:
 		var ward := SlideWard.new()
 		_stage.add_child(ward)
 		ward.advance(SlideWard.FADE * 0.5, true)
 		GhostGrasp.sample(_stage, PLACE))
+	_todo.append(_next_frame)
 	_todo.append(func() -> void:
 		ZoneAim.sample(_stage)
 		UnderwaterView.sample(_stage, PLACE)
 		BossView.sample(_stage))
 	_add_finale()
-	_todo.append(_add_ship)
+	_todo.append(_next_frame)
+	_add_ship()
+	_todo.append(_next_frame)
 	_todo.append(func() -> void:
 		_charge = ThrowCharge.new()
 		_stage.add_child(_charge)
@@ -333,11 +346,17 @@ func _add_finale() -> void:
 
 ## The ship's compartment of the flight between planets, small enough for the camera to see all of it.
 func _add_ship() -> void:
-	var bay := ShipBayView.new()
-	_stage.add_child(bay)
-	bay.sample()
-	bay.scale = Vector3.ONE * 0.2  # the whole room in view
-	bay.position = Vector3.ZERO
+	var made: Array[ShipBayView] = []
+	_todo.append(func() -> void:
+		var bay := ShipBayView.new()
+		_stage.add_child(bay)
+		bay.sample()
+		bay.scale = Vector3.ONE * 0.2  # the whole room in view
+		bay.position = Vector3.ZERO
+		made.append(bay))
+	# The chart table is a second roomful of new shaders.
+	_todo.append(_next_frame)
+	_todo.append(func() -> void: made[0].sample_chart())
 
 
 func _add_sight() -> void:
@@ -388,9 +407,8 @@ func _group_plays() -> Array[Callable]:
 			Fx.treasure(_stage, Vector3.ZERO, Color.WHITE),
 		func() -> void:
 			Fx.show("gain", _stage, {"position": Vector3.ZERO, "amount": 1234567890.0, "warmup": true}),
-		func() -> void:
-			for id: String in [EnemyAppear.RISE, EnemyAppear.CONDENSE]:
-				Fx.show(id, _stage, {"position": Vector3.ZERO, "radius": 0.5, "height": 1.0, "seconds": 1.0, "warmup": true}),
+		_play_appear.bind(EnemyAppear.RISE),
+		_play_appear.bind(EnemyAppear.CONDENSE),
 		func() -> void:
 			# A bolt a metre high, without its flash, which would light up the player's world too.
 			var tiny := Node3D.new()
@@ -427,6 +445,11 @@ static func _mod_drawings() -> Array[String]:
 		if def.warmup and def.play.is_valid() and id not in DRAWN:
 			out.append(id)
 	return out
+
+
+## One way an enemy comes, a group of its own: its motes and its veil are much to make at once.
+func _play_appear(id: String) -> void:
+	Fx.show(id, _stage, {"position": Vector3.ZERO, "radius": 0.5, "height": 1.0, "seconds": 1.0, "warmup": true})
 
 
 ## args.warmup tells them apart from the real thing; there is no player. A change of colour or size alone brings
