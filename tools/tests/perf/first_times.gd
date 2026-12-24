@@ -595,7 +595,7 @@ func _alarms() -> void:
 	await _clear()
 	_cmd("director on")
 	for def: AlarmDef in Content.alarms.values():
-		await _first("alarm %s" % def.id, _cmd.bind("eval world.alarms.raise(\"%s\")" % def.id), 6.0)
+		await _first("alarm %s" % def.id, _cmd.bind("eval world.director.alarms.raise(\"%s\")" % def.id), 6.0)
 		await _clear()
 	_cmd("difficulty 8")
 	await _first("director at difficulty 8", Callable(), 8.0, 0.0)

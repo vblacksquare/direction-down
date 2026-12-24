@@ -21,7 +21,7 @@ const SECONDS := 1.0
 ## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
 ## runs, so it is not drawn at all.
 const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
-	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense", "water_splash"]
+	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense", "water_splash", "projectile_impact"]
 
 ## The materials of everything drawn here, kept while the match lasts (until the next warm-up): the renderer lets a
 ## built-in material's shader and its pipelines go with the last material that uses them, and the next one of that kind,
@@ -340,6 +340,10 @@ func _group_plays() -> Array[Callable]:
 		func() -> void:
 			Fx.burst(_stage, Vector3.ZERO, "shock")
 			Fx.impact(_stage, Vector3.ZERO, Vector3.RIGHT, 1.0),
+		func() -> void:
+			# Where a shot ends: a ball, and the ring of one that bursts.
+			for radius: float in [0.0, 1.0]:
+				Fx.show("projectile_impact", _stage, {"position": Vector3.ZERO, "radius": radius, "warmup": true}),
 		func() -> void:
 			Fx.shockwave(_stage, Vector3.ZERO, 1.0)
 			Fx.ability(_stage, Vector3.ZERO, Color.WHITE)

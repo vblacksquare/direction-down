@@ -40,6 +40,9 @@ func for_match(info: Dictionary, character: String) -> void:
 	for def: MapObjectDef in Content.map_objects.values():
 		if def.model != "" and not def.look.is_valid():
 			_job([def.model], _map_object.bind(def.model))
+	# The small life round the players, which comes and goes with the weather.
+	for def: LifeDef in Content.ambient_life.values():
+		_want(def.model)
 	# The inside of the ship, put up as the flight begins.
 	for path: String in [ShipBayView.LOOK.model, ShipBayView.LOOK.window]:
 		_want(path)
