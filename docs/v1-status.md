@@ -205,6 +205,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | What | Proof |
 |---|---|
 | The Ashen Coast, a second planet: its own pieces, scatter, weather odds, a tide that comes and goes by the run's clock and slows who stands in it, its own sound and life | `planet_ashen_coast.gd`, `t/ashen_coast`, `t/planets` |
+| The last city, a third planet where the natives still live: terraces, stairs, canals and bridges, windows that go dark as the run goes on, watchtowers whose beams draw shells or a patrol, the army from the first minute | `planet_native_city.gd`, `city_plan.gd`, `city_watch.gd`, `city_lights.gd`, `t/native_city` |
 | The journey: the ship takes the party on to the next planet, or home with the run won if most of those aboard vote for it; items and gold stay, the fallen come back (not under "one life"), every stage is harder, a raised alarm stays up | `journey.gd`, `t/journey`, `t/journey_net` |
 | Four difficulties and seven run modifiers, chosen in the lobby, runs and wins by each counted in the profile | `run_options.gd`, `t/run_options` |
 | The natives' army: four units with shields, mortars, auras and dives, and the planet's alarm that wakes them | `army.gd`, `alarms.gd`, `t/native_army` |

@@ -3726,7 +3726,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
@@ -3770,7 +3770,9 @@ The words are `TIDE_WARNING`, `TIDE_WARNING_LINE` (`%d`: seconds), `TIDE_RISING`
 slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
 
 `mods_src/example_ice_planet` is a planet with all of this but `shape` and `tide`. The base game's second planet,
-`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too.
+`ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too. The third, `native_city`
+(`mods/core/planet_native_city.gd`), has a generator of its own (`city_plan.gd`), [windows that go out](level-blocks.md#the-last-city-the-third-planet)
+and watchtowers whose beams follow the run's clock (`city_watch.gd`): all of it through the same calls a mod has.
 
 `mods_src/example_journey` is a mode of three levels in a row.
 
