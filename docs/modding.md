@@ -320,6 +320,9 @@ as `{name}` from `values`, as in `DESC` (without a phrase and stats, the first l
 
 ### Other languages
 
+**A second language for your own mod:** put `lang/en.json` beside `lang/ru.json` with the same keys and write
+`"languages": ["ru", "en"]`; `description` in `mod.json` may then be `{"ru": "...", "en": "..."}`.
+
 `languages` lists the files of `lang/` your mod has. A text missing in the player's language is shown in Russian; a mod
 without Russian texts shows those of its first language. The mod lower in the order wins, so a mod can also reword
 the game or another mod.

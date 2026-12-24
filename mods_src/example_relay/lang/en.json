@@ -1,0 +1,8 @@
+{
+	"PLANET_EXAMPLE_RELAY": "The Relay",
+	"PLANET_EXAMPLE_RELAY_DESC": "Take three beacons and the ship will find you",
+	"OBJECT_EXAMPLE_BEACON_NAME": "Beacon",
+	"EXAMPLE_RELAY_POINT": "Beacon {0}",
+	"EXAMPLE_RELAY_SHIP": "Reach the ship",
+	"EXAMPLE_RELAY_STAND": "Stand close to take it"
+}

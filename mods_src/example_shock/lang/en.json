@@ -1,0 +1,6 @@
+{
+	"PACK_EXAMPLE_SHOCK": "Shock Pack",
+	"ITEM_EXAMPLE_SHOCK_TIP_NAME": "Shock Tip",
+	"ITEM_EXAMPLE_SHOCK_TIP_DESC": "20% chance on hit to shock: +40% of attack damage as magic damage per copy.",
+	"ITEM_EXAMPLE_SHOCK_TIP_LORE": "An example mod. If you are reading this, mods work."
+}

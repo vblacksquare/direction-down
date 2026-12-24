@@ -6,6 +6,7 @@
 	"api": "1.16",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"],
-	"description": "Пример: планета без босса, где держат три маяка."
+	"languages": ["ru", "en"],
+	"description": {"ru": "Пример: планета без босса, где держат три маяка.",
+		"en": "Example: a planet without a boss, where three beacons are held."}
 }
