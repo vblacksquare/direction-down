@@ -219,6 +219,7 @@ func _list_parts() -> void:
 		"structures": _hide.bind("structures", _structures),
 		"terrain": _hide.bind("terrain", _by_shader.bind("terrain.gdshader")),
 		"terrain_shader": _flatten.bind("terrain_shader", "terrain.gdshader"),
+		"terrain_second": _terrain_second,
 		"grass_shader": _flatten.bind("grass_shader", "grass.gdshader"),
 		"water": _hide.bind("water", _by_shader.bind("water.gdshader")),
 		"far_scenery": _hide.bind("far_scenery", _by_class),
@@ -363,6 +364,11 @@ func _soft_shadow(present: bool) -> void:
 		"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 		quality if present else RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
+
+
+## The second sample of the ground's textures, which the "detail distance" setting brings in.
+func _terrain_second(present: bool) -> void:
+	_level._view.set_detail(float(Settings.values.detail_distance) if present else 0.0)
 
 
 func _shadow_size(present: bool) -> void:
