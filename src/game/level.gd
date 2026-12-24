@@ -22,6 +22,8 @@ const HIGH_SIZE := 1.4
 ## Places tried for something that needs room (ground_point), and how far the ground there may rise or fall, metres.
 const ROOM_TRIES := 60
 const ROOM_STEP := 0.6
+## ... and no steeper than this, for something small: its foundation is as shallow.
+const ROOM_SLOPE := 0.2
 ## Height map resolution, metres per cell.
 const HCELL := 0.5
 ## Terrain collision is built in chunks of this many metre squares per side.
@@ -568,7 +570,7 @@ func _room_ok(p: Vector3, room: float) -> bool:
 			var at := p + Vector3(room * ring, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0)
 			var ground := layout.terrain_at(at.x, at.z)
 			if height_at(at.x, at.z) > ground + 0.05 or layout.is_water(at.x, at.z, 0.5) or (tide and tide.floods(at)) \
-					or absf(ground - p.y) > ROOM_STEP * maxf(ring, 1.0):
+					or absf(ground - p.y) > minf(ROOM_STEP, room * ROOM_SLOPE) * maxf(ring, 1.0):
 				return false
 	return true
 
