@@ -295,8 +295,7 @@ func _activate(info: ModInfo) -> bool:
 		report("%s: not started: it has no %s (\"entry\" of mod.json)" % [info.id, info.entry])
 		return false
 	loading = info
-	if Hooks.watch.is_valid():
-		Hooks.watch.call(info.id, "start")
+	Hooks.tell(info.id, "start")
 	var script := load(script_path) as GDScript
 	var broken := script == null or not script.can_instantiate()
 	var instance: Object = null if broken else script.new()
@@ -311,8 +310,7 @@ func _activate(info: ModInfo) -> bool:
 		report("%s: not started: %s %s" % [info.id, info.entry,
 			"does not compile (the error says where)" if broken else "must extend ModBase"])
 	loading = null
-	if Hooks.watch.is_valid():
-		Hooks.watch.call("", "")
+	Hooks.tell("", "")
 	return mod != null
 
 
