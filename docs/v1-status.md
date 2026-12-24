@@ -7,6 +7,10 @@ Updated on 2026-12-23 on `integration/night-december-23`: the branches of that n
 merged into it (not into `main`), with the rows below changed and [what goes beyond the spec](#beyond-the-spec) listed
 at the end. All of it was checked headless only.
 
+Updated on 2026-12-24, when `integration/night-december-24` was merged into `main`: the last rows of
+[what goes beyond the spec](#beyond-the-spec) and those marked with that night's names below. Frames of the running game
+were looked at without a window; nobody has played or heard it.
+
 Status: **done**, **partly**, **missing**, **changed** (differs on purpose: a later decision in the code).
 
 **†** after a status: added by the fifteen merged branches or by this audit and only checked headless, so
@@ -29,12 +33,12 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh`; there are two planets now |
+| One level with a finale: combat, enemies, items, difficulty over time, boss | done † | `t/boss`, `tools/tests/smoke.sh`; there are three planets now |
 | Death and revival | done † | death, spectating; a teammate revives by holding the interact key at the body (`src/server/revival.gd`, `t/revive`) |
 | Co-op: dedicated server plus clients | done | `smoke.sh`, `t/lobby_net` |
 | `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
 | One example mod adding an item | done | `mods_src/example_shock`, `tools/test_mod_download.sh` |
-| Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
+| Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds`, `t/sounds` |
 | 1 character with two attacks and a dash | changed | spearman (default) and the Walker, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
 | 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 15 cards of the base pack (9 more are archived), 106 more in seven others; each planet has a boss of its own |
@@ -124,7 +128,7 @@ are unverified for everything here.
 |---|---|---|
 | Adaptive layers (progressive rock with guitars) growing with difficulty and nearby enemies | done † | `src/autoload/music.gd`, `t/music`; composed by script, played on sampled instruments |
 | Separate boss track | done † | `music_boss`, `t/music` |
-| Pistol, knife, hit, crit, death, pickup per rarity, chest, hurt, boss warning | done † | `t/sounds`; placeholder files, never heard in the game |
+| Pistol, knife, hit, crit, death, pickup per rarity, chest, hurt, boss warning | done † | `t/sounds`; made from recordings and by script, levels checked by numbers, never heard in the game |
 | Voice limit and priorities | done † | `src/autoload/sfx.gd`, `t/sounds` |
 | No voice acting | done | |
 
@@ -145,11 +149,11 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Allies: names and health overhead and as a list | done † | `teammate_info.gd`, `t/spectator` |
 | Crosshair; hit marker, a separate one for crits | done † | `hud.gd`, `hit_marker.gd` (hit, crit, kill; a setting), `t/hit_marker` |
 | Menu: play, connect, mods, settings, quit | done † | `main_menu.gd`, `t/menu`; plus statistics |
-| Lobby: ready, character, host settings, server mods with missing ones marked | done † | `lobby_screen.gd`, `t/lobby`, `t/lobby_net` |
+| Lobby: ready, character, host settings, server mods with missing ones marked | done † | `lobby_screen.gd`, `t/lobby`, `t/lobby_net`; the whole party stands on the stage as the heroes they chose (`lobby_party.gd`) |
 | Mods menu: list, on/off, order, conflicts, open folder | done | `mods_menu.gd` |
 | Pickup: name and short phrase | done † | `Hud.pickup` |
 | Full description on hovering an icon (pause or Tab) | done | holding Tab frees the cursor: items, abilities, stats and effects tell everything on hover |
-| End screen: result, time, difficulty, per player stats, killer with items, again / menu | done † | `run_summary_screen.gd`, `t/run_summary` |
+| End screen: result, time, difficulty, per player stats, killer with items, again / menu | done † | `run_summary_screen.gd`, `t/run_summary`; before it a short ending that any key skips (`run_ending.gd`, `t/endings`, `t/endings_net`) |
 | Every key rebindable | done | `t/settings`; hints name the bound key (`t/screens`) |
 | Hints for a newcomer | done † | move, abilities, chests, boss point, sheet; keys or pad buttons; remembered in the profile, a setting; `first_hints.gd`, `t/first_hints` |
 | Gamepad | done † | every action and menu, rebinding, ability wheel, hints, rumble; `gamepad.gd`, `pad_nav.gd`, `t/gamepad`, `t/gamepad_menus`; only tried with simulated events |
@@ -228,6 +232,11 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Mods tried by three big ones and made calm to live with (mod API 1.21): a broken mod is named and the game goes on, a start that hung or crashed is followed by one without mods, F3 and `modcost` show what each mod costs, fuller API stubs, weather on command | `mods_src/example_defense`, `example_bellringer`, `example_saltflat`, `mod_start.gd`, `mod_profiler.gd`, `t/mod_broken`, `t/mod_cost` |
 | Enemies with a life of their own: they come into the world with an animation, keep out of each other, climb spires and hunt a player up a wall; a few have moods, a pack surrounds and comes in waves, and forty or more after one player are a horde that just runs, simulated coarsely enough for thousands; the Rotten Tree is a towering, erupting boss; players and the Walker stand on enemies, the Walker on teammates too | `enemy_appear.gd`, `enemy_hunt.gd`, `enemy_tactics.gd`, `enemy_world.gd`, `teammate_hold.gd`, `treant_fx.gd`, `docs/performance.md`, `t/enemy_appear`, `t/enemy_overlap`, `t/enemy_hunting`, `t/enemy_tactics`, `t/horde`, `t/stand_on_enemies`, `t/climb_teammates`, `t/treant` |
 | Cheaper journeys and networking: levels prepared off the main thread, compressed packets, other players sent less often, an overlay with the numbers | `docs/performance.md`, `level_prep.gd`, `player_feed.gd`, `t/level_prep`, `t/player_feed` |
+| The end of a run: the party aboard the ship watches the planet go out, or the camera rises from the last who fell while the enemies walk away; one line each, chosen by what happened in the run; mods add endings (`api.ending`) | `ending_def.gd`, `run_ending.gd`, `enemy_leaving.gd`, `t/endings`, `t/endings_net` |
+| Three moods for each planet, taken by the level's seed: its light, sky, fog, ground tint and weather odds; mods add their own (`api.planet_mood`) | `planet_moods.gd`, `planet_mood_def.gd`, `t/planet_moods` |
+| The Guardian sleeps under the great square as a hump with belfries and wakes as the same body | `guardian.gd`, `boss_view.gd`, `t/guardian_sleep` |
+| One client for the game: it gets versions and mods from GitHub releases, downloads only what changed between two builds, starts the game and says what went wrong; the repository's address is still empty | `client/`, `docs/client.md`, `tools/test_client.sh`, `tools/try_client.sh` |
+| Nothing is built or read on the main thread at its first sight: bosses, the mage, the ship and the loading screen keep their frames short | `match_prep.gd`, `effect_warmup.gd`, `docs/performance.md`, `tools/tests/first_times.sh`, `t/boss_no_reads` |
 | Bots that play a run to measure the balance, and what they found (nothing changed in the numbers yet) | `tools/playtest/`, `docs/balance.md`, `t/playtest_bot` |
 
 ### Known weak spots
