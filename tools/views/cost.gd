@@ -126,7 +126,8 @@ func _measure() -> Dictionary:
 	cpu.sort()
 	var info := func(type: int, what: int) -> int:
 		return RenderingServer.viewport_get_render_info(rid, type, what)
-	return {"gpu": gpu[gpu.size() / 2], "cpu": cpu[cpu.size() / 2],
+	# The lower quartile: whatever else the machine draws only ever adds time.
+	return {"gpu": gpu[gpu.size() / 4], "cpu": cpu[cpu.size() / 2],
 		"draws": info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
 			RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"tris": info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
