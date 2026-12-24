@@ -37,7 +37,6 @@ func _ready() -> void:
 	build("SETTINGS_TITLE", WIDTH_PAGE)
 	add_button("SETTINGS_DEFAULTS", _reset)
 	add_button("SETTINGS_BACK", close)
-	_build_index()
 	_refresh()
 
 
@@ -55,7 +54,8 @@ func _build_index() -> void:
 	scroll.add_child(_index)
 	(body.get_parent() as ScrollContainer).get_v_scroll_bar().value_changed.connect(func(_at: float) -> void: _light())
 	# A method, not a lambda: the page may be freed before the deferred call.
-	resized.connect(_show_index)
+	if not resized.is_connected(_show_index):
+		resized.connect(_show_index)
 	_show_index.call_deferred()
 
 
@@ -64,6 +64,9 @@ func _show_index() -> void:
 
 
 func _fill_index() -> void:
+	# The page's frame is new (on the first look, or built anew): the list of sections goes into it.
+	if _index == null or not is_ancestor_of(_index):
+		_build_index()
 	Modal.clear(_index)
 	_marks.clear()
 	for child in body.get_children():

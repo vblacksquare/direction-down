@@ -30,9 +30,21 @@ func _ready() -> void:
 	if scroll:
 		scroll.follow_focus = true
 	if first:
-		first.grab_focus.call_deferred()
+		_open_at_top.call_deferred(first, scroll)
 	Hooks.emit("achievements.page", {"screen": self, "box": body, "profile": data})
 	UiMotion.cascade(body)
+
+
+## The keys start at the first row. The rows find their height over the next frames, and a list that follows the
+## focus would be left scrolled past them.
+func _open_at_top(first: Button, scroll: ScrollContainer) -> void:
+	first.grab_focus()
+	for i in 3:
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if scroll:
+		scroll.scroll_vertical = 0
 
 
 ## One achievement. A button, so that the list is walked with the keys and a gamepad too: what it is on the left, how
