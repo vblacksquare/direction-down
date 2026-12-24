@@ -10,11 +10,14 @@ const SHOWN := 8
 ## beside, then the gaps of the row behind (which cost no width), and one farther out.
 const PLACES := [Vector3(-1.15, 0.0, -0.35), Vector3(1.15, 0.0, -0.35), Vector3(-0.56, 0.0, -2.4),
 	Vector3(0.56, 0.0, -2.4), Vector3(-1.68, 0.0, -2.5), Vector3(1.68, 0.0, -2.5), Vector3(-2.2, 0.0, -0.8)]
-## A party with a walker in it stands this much wider.
+## A party with a walker in it stands this much wider, and its outer legs need more room at the sides.
 const WALKERS_WIDER := 1.2
+const HALF_WALKER := 0.65
+## With less of the screen free than this share, only the two beside stand: larger figures, not a crowd.
+const NARROW := 0.3
 ## The camera: the least distance, and the farthest before figures are left to the list instead.
 const NEAR := 6.4
-const FAR := 17.0
+const FAR := 21.0
 ## Metres a figure and its name take from the floor, and half a figure's width.
 const TALL := 2.35
 const HALF := 0.45
@@ -179,7 +182,9 @@ func _build_next() -> void:
 	for path: String in _wanted.keys():
 		_loaded(path)
 	if not _steps.is_empty():
-		(_steps.pop_front() as Callable).call()
+		var more: Variant = _steps[0].call()
+		if not (more is bool and not more):  # false: it has more to do and is called again
+			_steps.pop_front()
 		return
 	for peer: int in _members:
 		if not _has_figure(peer) or _figures.has(peer):
@@ -235,7 +240,7 @@ func _across(count: int) -> float:
 	var reach := 0.0
 	for i in mini(count - 1, PLACES.size()):
 		reach = maxf(reach, absf((PLACES[i] as Vector3).x))
-	return (reach * _spread() + HALF) * 2.0
+	return (reach * _spread() + (HALF_WALKER if _spread() > 1.0 else HALF)) * 2.0
 
 
 ## How far the camera has to be for `count` figures to fit the free part of a screen this wide.
@@ -250,7 +255,8 @@ func _process(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var aspect := view.x / maxf(view.y, 1.0)
 	var room := 1
-	while room < mini(SHOWN, _members.size()) and _distance_for(room + 1, aspect) <= FAR:
+	var most := mini(3 if free.size.x < NARROW else SHOWN, _members.size())
+	while room < most and _distance_for(room + 1, aspect) <= FAR:
 		room += 1
 	if room != _room:
 		_room = room
@@ -261,6 +267,9 @@ func _process(delta: float) -> void:
 	if aside:
 		return
 	_build_next()
+	var own_ready: bool = _members.has(_own) and _members[_own].ready
+	if stage.stands_ready() != own_ready:  # the character selection had it at ease
+		stage.stance(own_ready)
 	var shown := 1
 	for peer: int in _figures:
 		shown = maxi(shown, int(_members[peer].place) + 2 if _members.has(peer) else 1)
@@ -279,7 +288,9 @@ func _frame(count: int, aspect: float) -> void:
 	var floor_at := free.end.y - 0.03
 	var offset := Vector2(-(middle - 0.5) * seen * distance * aspect, (floor_at - 0.5) * seen * distance - 1.1)
 	stage.frame_party(distance, offset, clampf((count - 1) / 4.0, 0.0, 1.0))
-	stage.pedestal_width(lerpf(stage.pedestal_share(), DRAWN_IN if count > 1 else 1.0, 0.12))
+	var drawn := DRAWN_IN if count > 1 else 1.0
+	var step := 1.0 - exp(-get_process_delta_time() * 6.0) if Settings.values.menu_motion else 1.0
+	stage.pedestal_width(lerpf(stage.pedestal_share(), drawn, step))
 
 
 ## The last seconds: the light comes up, the rings flare on every second and a ring of light runs out over the floor.

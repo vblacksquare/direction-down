@@ -67,7 +67,7 @@ func build(forming: bool) -> void:
 		if forming:
 			_rig.arrive()
 	elif _animator and forming:
-		_animator.appear.call_deferred()
+		_animator.appear.call_deferred(true)
 
 
 func set_ready_now(on: bool) -> void:

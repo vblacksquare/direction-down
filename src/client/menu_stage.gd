@@ -252,6 +252,11 @@ func stance(on: bool) -> void:
 	hold_stance(animator, _character, on)
 
 
+## Whether the hero was last told to stand ready.
+func stands_ready() -> bool:
+	return _ready_stance
+
+
 static func hold_stance(moves: PlayerAnimator, character: String, on: bool) -> void:
 	if moves == null:
 		return
