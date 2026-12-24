@@ -8,6 +8,8 @@ extends CanvasLayer
 const LAYER := 0
 ## Where the name stands, as a share of the screen's height.
 const TOP := 0.19
+## On a low canvas, higher: the captions of sounds and the newcomer's lines come up from below.
+const TOP_LOW := 0.12
 ## Seconds: when the name begins to come, when the line under it does, how long either takes, when all of it begins to
 ## go and how long that takes. The loading screen is gone after about 0.75.
 const NAME_AT := 0.7
@@ -107,7 +109,10 @@ func _fit() -> void:
 	if _size == 0:
 		_size = title.get_theme_font_size("font_size")
 	var wide := title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size).x
-	var room := title.get_viewport_rect().size.x - 2.0 * CORNER
+	var screen := title.get_viewport_rect().size
+	_box.anchor_top = TOP_LOW if screen.y < 560.0 else TOP
+	_box.anchor_bottom = _box.anchor_top
+	var room := screen.x - 2.0 * CORNER
 	var size := _size if wide <= room else maxi(SMALLEST, int(_size * room / wide))
 	if size != title.get_theme_font_size("font_size"):
 		title.add_theme_font_size_override("font_size", size)
