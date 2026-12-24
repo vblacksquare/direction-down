@@ -301,7 +301,7 @@ func _check_mods() -> void:
 func _check_page() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var items: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return not d.hidden)
+	var items: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return not d.hidden and not d.archived)
 	for filled: bool in [false, true]:
 		_fresh()
 		if filled:

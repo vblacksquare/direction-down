@@ -343,7 +343,7 @@ static func _give(ctx: Dictionary) -> Variant:
 
 ## One of every card that can be had in a run.
 static func _give_all(ctx: Dictionary) -> Array:
-	var ids: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack != "" and not d.hidden) \
+	var ids: Array = Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack != "" and not d.hidden and not d.archived) \
 		.map(func(d: ItemDef) -> String: return d.id)
 	for p: Player in ctx.args.player:
 		var before := p.items.duplicate()

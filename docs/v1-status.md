@@ -37,7 +37,7 @@ are unverified for everything here.
 | Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
 | 1 character with two attacks and a dash | changed | spearman (default) and the Walker, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
-| 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack, 105 more in seven others; each planet has a boss of its own |
+| 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 15 cards of the base pack (9 more are archived), 105 more in seven others; each planet has a boss of its own |
 | Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
 
 ## 5. World and story
@@ -81,7 +81,7 @@ are unverified for everything here.
 | Items only from chests; enemies drop only currency | done † | `t/loot` |
 | One currency, split between living players; prices grow with difficulty | done † | `World._share_gold`, `MapObjects.cost_of`, `t/loot` |
 | Opener gets the item; it can be dropped and taken by an ally | done † | `t/loot`, `t/screens` |
-| The first ten items | changed † | replaced by the base pack, 23 stat cards: `mods/core/base_pack.gd`, `t/base_pack` |
+| The first ten items | changed † | replaced by the base pack, 14 stat cards and 9 archived ones: `mods/core/base_pack.gd`, `t/base_pack` |
 | No yellow items in the first version | changed † | yellow items belong to elites and the boss |
 
 ## 9. Enemies and bosses

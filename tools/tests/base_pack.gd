@@ -32,7 +32,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_cards() -> void:
-	var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base")
+	var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base" and not d.archived)
 	var raised := {}
 	var per_rarity := {}
 	for def: ItemDef in cards:
@@ -71,12 +71,16 @@ func _check_cards() -> void:
 		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
-	_check("cards per rarity", per_rarity, {"white": 11, "green": 7, "red": 5})
+	_check("cards per rarity", per_rarity, {"white": 6, "green": 6, "red": 3})
+	var archived := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base" and d.archived)
+	_check("the archived cards are still there", archived.size(), 9)
+	_check("... nothing gives them", archived.filter(func(d: ItemDef) -> bool: return d.chest_allowed or d.enemy_allowed), [])
+	_check("... no list shows them", ItemBrowser.items_of("base").filter(func(d: ItemDef) -> bool: return d.archived), [])
+	_check("... and they work for whoever has one", StatBlock.compute({}, {"star_reactor": 1}).damage_pct, 40.0)
 	var loose := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack == "" and (d.chest_allowed or d.enemy_allowed)).map(func(d: ItemDef) -> String: return d.id)
 	_check("no item to be found is outside a pack", loose, [])
-	for stat: String in ["max_health", "health_regen", "max_mana", "mana_regen", "armor", "magic_resist", "evasion",
-			"damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "luck", "lifesteal", "move_speed_pct"]:
+	for stat: String in ["max_health", "armor", "damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "luck", "lifesteal", "move_speed_pct"]:
 		_check("a card raises %s" % stat, raised.has(stat), true)
 	_check("the pack has a name", Content.pack_name(cards[0]), "Базовый пак")
 
