@@ -166,16 +166,21 @@ func _all_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArray
 	var from := viewer.position
 	var forward := PlayerMotor.aim_dir(viewer.yaw, 0.0)
 	var queue := PackedInt64Array()
+	# Read only here: held in variables of their own, since this runs for every enemy and every client, and a member
+	# of another object is slower to reach.
+	var pos := e.pos
+	var gens := e.gen
+	var keys := _keys
 	for i in _live:
 		var gain := NEW_PRIORITY
-		if sent_gen[i] == e.gen[i]:
-			var d := e.pos[i] - from
+		if sent_gen[i] == gens[i]:
+			var d := pos[i] - from
 			var dist := d.length()
 			# Not a loop over a table: that cost more than the rest of this, for every enemy and client.
 			gain = NEAR_GAIN if dist <= NEAR else (MID_GAIN if dist <= MID else (FAR_GAIN if dist <= FAR else FAREST_GAIN))
 			if dist > BEHIND_DISTANCE and d.dot(forward) < 0.0:
 				gain *= BEHIND_WEIGHT
-			if sent_key[i] == _keys[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
+			if sent_key[i] == keys[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
 				gain *= UNCHANGED_WEIGHT
 		priority[i] += gain
 		if priority[i] >= 1.0:

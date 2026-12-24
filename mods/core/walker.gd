@@ -355,9 +355,9 @@ func _play_overrun(p: Player) -> void:
 		var up := SurfaceWalk.normal(p.motor)
 		if up == Vector3.ZERO:
 			up = Vector3.UP
-		var feet := p.visual.global_position + (Vector3.UP - up) * SurfaceWalk.RIDE * p.size_scale() + up * 0.1
 		var root := WalkerFx.root(p)
-		if root:
+		if root:  # first: a bot has no body drawn to measure from
+			var feet := p.visual.global_position + (Vector3.UP - up) * SurfaceWalk.RIDE * p.size_scale() + up * 0.1
 			# Its own circle, as wide as what it hurts: it is never left out.
 			Fx.show("walker_overrun", root, {"position": feet, "radius": SLAM_RADIUS, "up": up,
 				"dir": PlayerMotor.aim_dir(p.yaw, 0.0), "claws": p.rig.feet(true) if p.rig else []})

@@ -244,9 +244,12 @@ func _known_character(id: String) -> String:
 	return def.id if def else ""
 
 
-## False for a peer that is gone (and in tests without a network).
+## False for a peer that is gone (and in tests without a network). When several drop at once, ENet has let go of the
+## others before Godot has said so: sending to one of those is an engine error.
 func _connected(peer: int) -> bool:
-	return multiplayer.multiplayer_peer != null and peer in multiplayer.get_peers()
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	return enet != null and peer in multiplayer.get_peers() \
+		and enet.get_peer(peer).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
 func _broadcast() -> void:

@@ -22,7 +22,9 @@ been measured**: run `tools/fps.sh` for that.
 | `tools/tests/perf.sh levelhash [seeds]` | checksums of the worlds made of some seeds, to prove a change did not alter them |
 | `tools/tests/perf.sh render` | draw calls, triangles, materials and lights in front of a camera on both planets |
 | `tools/tests/perf.sh overload [enemies] [ms]` | what gives way when the server falls behind, and whether it returns |
-| `tools/tests/wire.sh [players]` | what the host uploads with that many players |
+| `tools/tests/perf.sh spikes [enemies] [players]` | the long ticks of a full match: 8 players with 60 cards each, a wave, a mass death, chests, cards, the boss ([long ticks](#long-ticks)) |
+| `tools/tests/wire.sh [players]` | what the host uploads with that many players (`CARDS=60` gives the bots full hands, `ENEMIES=500`) |
+| `python3 tools/playtest/soak.py OUT [--minutes 180]` | hours of real runs on a dedicated server with bots, its errors, memory and tick times ([a soak of hours](#a-soak-of-hours)) |
 | `tools/tests/run_all.sh loading_gaps` | the longest gaps between frames while the loading screen is up, and the step that made each ([the loading screen](#the-loading-screen)) |
 
 Timings move with what else the machine does (by 10-30%, with rare spikes of 50-180 ms under a heavy load): compare
@@ -58,6 +60,42 @@ two versions by several alternating runs.
 The enemies' own step is 1.7-2.0 ms of it at 300 and 3.7-3.9 ms at 600; the server has 33 ms between enemy ticks and
 starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tide and what items set off add about
 1 ms together at worst.
+
+## Long ticks
+
+A player feels the single long tick, not the average. `perf.sh spikes` ticks a full match by hand: 8 players with 60
+cards each and 500 enemies (a smaller match: `perf.sh spikes 300 4`), then a wave of 250, the death of everything near at
+once, chests, ten more cards each, and the arrival of the boss. The same seed does the same work, so
+`spikes_best.py` takes the fastest of several `--out` files tick by tick: what is above that is the machine.
+
+What made a tick long, and what was done (the same rules and hooks):
+
+- A burst of spawns on top of an enemy step: the director and the camps now run on the physics tick between two enemy
+  ticks, which had nothing to do. A spawn reaches the clients up to one snapshot later.
+- Each spawn and each chest asked every card whether it was locked, each time through every achievement. The locked ids
+  are gathered once per list: choosing the cards of a spawned enemy takes a fifth of what it did.
+- Smaller loops lost some overhead: the stats that follow the mana, summed every input frame (`Player._follow_mana`),
+  the nearest-enemy sort (`EnemyWorld.nearest`) and the per-client packet loop (`EnemyReplicator`).
+
+Server tick, ms, before (6e616333) and after, the fastest of 3 runs tick by tick, on the M5 Max while other work kept it
+at a load of 35-50 on 18 cores. A tick has 16.7 ms.
+
+| | 4 players, 300 enemies | | 8 players, 500 enemies | |
+|---|---|---|---|---|
+| | before | after | before | after |
+| Fight: mean | 5.0 | 3.7 | 8.8 | 7.5 |
+| Fight: 99th percentile | 15.2 | 9.5 | 27.2 | 17.9 |
+| Fight: worst | 36 | 11 | 45 | 29 |
+| Wave of 250 arrives: worst | 13 | 8 | 61 | 21 |
+| Chests opened: worst | 11 | 5 | 28 | 11 |
+| Ten more cards each: worst | 14 | 6 | 26 | 14 |
+| Boss arrives: worst | 8 | 6 | 15 | 14 |
+| Everything near dies in one tick: that tick | 65 | 64 | 126 | 124 |
+
+- The target of a 12 ms 99th percentile is met with 4 players and 300 enemies, not with 8 full hands and 500.
+- The last row is the harness killing several hundred enemies with one call, hooks and on-kill cards included (about
+  0.25 ms a kill). Nothing in the game does that in one tick; a large chain of blasts is spread by `World.after`.
+- A single run on a busy machine is far worse than the table: the fastest of three takes the preemption out.
 
 ## A horde of thousands
 
@@ -289,9 +327,33 @@ With 300 enemies, bots playing, UDP/IP headers added by hand (about 2 KB/s a cli
 
 The host's own client is reached over localhost, so a real upload is one client less than the row says.
 
+The rows above are with bots that hold few cards. **With full hands** (`CARDS=60 tools/tests/wire.sh`) the player records
+were the largest part, more than half; they now go as packed bytes (`PlayerFeed.pack_both`, protocol 17), every value as
+it was:
+
+| 60 cards each, KB/s to each client | before | after |
+|---|---|---|
+| 4 players, 300 enemies | 31 | 26 |
+| 8 players, 500 enemies | 58 | 45 |
+
+It costs the server about 0.4 ms a snapshot with 8 players, and a client about as much to unpack on average (measured on
+a loaded machine).
+
 **Nothing is culled by distance** beyond what enemies already had (far ones are told of less often, within a fixed
 budget). The only events that could be dropped for a far client without anything popping in are damage numbers and hit
 flashes, 3-8 KB/s before compression, and only while the party is split. Projectiles fly into view from outside it.
+
+## A soak of hours
+
+`tools/playtest/soak.py OUT --minutes 180` starts a dedicated server and up to eight bot clients over the network and
+keeps runs going one after another. The server has a director beside it (`soak_director.gd`) that hands the bots keys
+and pushes the run on when they are stuck: both planets, both bosses, the way off and the ship, all three heroes, the
+packs, difficulties and modifiers, 1, 4 and 8 players, players who join, leave and are lost mid-run, and once a
+restart of the server on a saved run. `OUT/summary.md` has the script errors, the director's findings (a run stuck on
+a stage), memory and object counts over time, and the tick's mean, 99th percentile and worst with what the worst did.
+The exit code is 1 on any script error or finding. Run it from a copy of the project if the sources may change under it.
+
+The bots are weak: the director kills what they cannot and moves them on, so it says nothing about balance.
 
 ## Overload
 

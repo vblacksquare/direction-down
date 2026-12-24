@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # What the host of a match uploads: a server with 300 enemies and N bots, and the bytes ENet puts on the wire to each.
 #
-# Usage: tools/tests/wire.sh [players]      4 by default; PORT (27132), DURATION (seconds of play, 45)
+# Usage: tools/tests/wire.sh [players]      4 by default; PORT (27132), DURATION (seconds of play, 45), ENEMIES (300),
+#                                           CARDS (0: how many cards each player joins with)
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 source "$root/tools/tests/lib/common.sh"
@@ -12,8 +13,13 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/ddwire.XXXXXX")
 trap 'stop_match; rm -rf "$work"' EXIT
 use_home "$work/home"
 import_project
-start_server "$port" "$work/server.log" --seed=1 --bench-enemies=300 --invulnerable --max-players="$players" --perf \
-	--quit-after-sec=$((duration + 30)) || { echo "wire: the server did not start"; exit 1; }
+hand=()
+if [ "${CARDS:-0}" -gt 0 ]; then
+	hand=(--test-items="$("$godot" --headless --path "$root" --script res://tools/tests/run.gd -- res://tools/tests/perf/hand.gd \
+		--cards="$CARDS" 2>/dev/null | sed -n 's/^\[hand\] //p')")
+fi
+start_server "$port" "$work/server.log" --seed=1 --bench-enemies="${ENEMIES:-300}" --invulnerable --max-players="$players" --perf \
+	--quit-after-sec=$((duration + 30)) ${hand[@]+"${hand[@]}"} || { echo "wire: the server did not start"; exit 1; }
 for k in $(seq 1 "$players"); do
 	start_bot "$port" "$duration" "Bot$k" "$work/bot$k.log"
 done
