@@ -192,9 +192,28 @@ func _check_lobby() -> void:
 	await _walk("lobby", screen)
 	var asked: Array = []
 	screen.settings_changed.connect(func(v: Dictionary) -> void: asked.append(v))
+	screen.mode_button.grab_focus()
+	TestPad.tap(JOY_BUTTON_A)
+	await _frames(3)
+	var modes := screen.mode_picker
+	_check("the choice of modes opens in the lobby, on the chosen one", [_pad.nav.top(), _focused()],
+		[modes, modes.mode_cards.story])
+	await _walk("lobby's choice of modes", modes)
 	TestPad.tap(JOY_BUTTON_RIGHT_SHOULDER)
 	await _frames(2)
-	_check("the bumpers go to the other tab", [asked, _focused()], [[{"mode": "trial"}], screen.tab_cards.trial])
+	_check("the bumpers go to the other tab, which only looks", [modes.tab, asked, _focused()],
+		["trial", [], modes.tab_cards.trial])
+	TestPad.tap(JOY_BUTTON_DPAD_DOWN)
+	await _frames(2)
+	TestPad.tap(JOY_BUTTON_A)
+	await _frames(3)
+	_check("A on a card chooses it and goes back", [asked, screen.mode_picker, _focused()],
+		[[{"mode": "trial"}], null, screen.mode_button])
+	TestPad.tap(JOY_BUTTON_A)
+	await _frames(3)
+	TestPad.tap(JOY_BUTTON_B)
+	await _frames(3)
+	_check("B closes the choice of modes", [screen.mode_picker, _focused(), asked.size()], [null, screen.mode_button, 1])
 	var left := [0]
 	screen.leave_requested.connect(func() -> void: left[0] += 1)
 	screen.ready_button.grab_focus()

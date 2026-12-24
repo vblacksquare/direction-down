@@ -1,7 +1,7 @@
 class_name ChoiceCard
 extends Button
 ## One of several choices as a card: its sign and name in its colour, a line under them, and a glow on the chosen one.
-## Used by the lobby for its tabs, the chapters of the story and the difficulties. A Button, so mouse, keyboard and
+## Used by the lobby for the difficulties and by ModePicker for its tabs. A Button, so mouse, keyboard and
 ## gamepad press it as any other; what is chosen is told to it (`chosen`), not kept by it.
 
 ## The signs drawn here; any other name is an icon of the mod that brought the card.

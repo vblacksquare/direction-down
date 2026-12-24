@@ -3554,8 +3554,8 @@ In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset`
 
 ## Game modes and levels
 
-A match is played by a mode. The lobby sorts the modes into two tabs, the story's chapters and the trials, and shows
-each as a card; the host chooses (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`). The
+A match is played by a mode. The lobby shows the chosen one as a card with a picture, which opens a page with two tabs,
+the story's chapters and the trials, and a card for every mode; the host chooses (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`). The
 game has one chapter, «Начало» (`story`, the default), and one trial (`trial`): the same journey, with run modifiers.
 A mod adds its own of either kind.
 
@@ -3575,6 +3575,7 @@ api.mode({"id": "chapter_two", "tab": "story", "order": 1, "planet": "ice", "jou
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
+| `picture` | The picture on its card, a file of the mod (`.png`, `.jpg`, `.webp`), best 1280x576. Without one it is the `picture` of its planet, on the first planet the story's |
 | `dials` | Dial -> value while this mode is played, see [Dials](#dials) |
 | `rules` | Rule -> value while this mode is played, see [Rules](#rules) |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |
@@ -3624,6 +3625,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
 | `fauna` | Enemy id -> its weight here: of the creatures only these live on the planet, see [Who lives where](#who-lives-where) |
+| `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
 | `journey_order` | Where it stands in [the journey](#the-journey) (100); negative: the story does not come here |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |

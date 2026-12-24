@@ -36,10 +36,10 @@ var ready_button: Button
 var character_button: Button
 var leave_button: Button
 var friendly_fire: CheckButton
-## Tab (GameModeDef.TABS) -> its card; empty unless both tabs have a mode.
-var tab_cards: Dictionary = {}
-## GameModeDef id -> its card; only those of the tab shown are visible.
-var mode_cards: Dictionary = {}
+## The chosen mode; opens the picker of modes.
+var mode_button: ModeCard
+## The picker, while it is open.
+var mode_picker: ModePicker
 ## "mod.setting" -> func(value) that shows it, of the rows of the chosen mode's options.
 var option_rows: Dictionary = {}
 ## DifficultyDef id -> its card; empty if there is only one.
@@ -57,12 +57,10 @@ var _mods: VBoxContainer
 var _host_note: Label
 var _status: Label
 var _settings: Dictionary = {}
-## Tab -> the mode last shown on it: going back to a tab goes back to it.
-var _last_mode: Dictionary = {}
 ## The modifiers' button and the names of those chosen, hidden in a mode that takes none.
 var _modifiers: VBoxContainer
 var _modifier_names: Label
-## The options of the chosen mode, under the mode cards; what they were built for, and the settings they show.
+## The options of the chosen mode, under its card; what they were built for, and the settings they show.
 var _options: VBoxContainer
 var _teams: VBoxContainer
 var _options_for := ""
@@ -86,17 +84,6 @@ func _init() -> void:
 
 func pad_focus() -> Control:
 	return ready_button
-
-
-## Gamepad LB and RB: the host's other tab.
-func pad_tab(step: int) -> void:
-	if select or not _edits or tab_cards.is_empty():
-		return
-	var tabs: Array = tab_cards.keys()
-	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
-	var next: String = tabs[posmod(tabs.find(mode.tab if mode else GameModeDef.STORY) + step, tabs.size())]
-	_open_tab(next)
-	(tab_cards[next] as Button).grab_focus()
 
 
 ## Gamepad B: to "Leave", and only from there out of the lobby.
@@ -341,6 +328,9 @@ func _build_server() -> void:
 	_side = ScrollContainer.new()
 	_side.name = "Server"
 	_side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Always room for the bar: the mode's picture is lower on a narrower card, so a bar that comes and goes would
+	# chase itself.
+	_side.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_side.follow_focus = true
 	_page.add_child(_side)
 	_side.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
@@ -402,57 +392,40 @@ func _card(cards: VBoxContainer, id: String, title: String, size_px: int) -> VBo
 	return box
 
 
-## The tabs "story" and "trials" and, under them, a card for every mode of the tab.
+## What is played, as a card with a picture; a press opens the page where the host picks another.
 func _build_modes(box: VBoxContainer) -> void:
-	var tabs: Array = Array(GameModeDef.TABS).filter(func(tab: String) -> bool: return not GameModeDef.of_tab(tab).is_empty())
-	if tabs.size() > 1:
-		var row := HBoxContainer.new()
-		row.name = "Tabs"
-		row.add_theme_constant_override("separation", 8)
-		box.add_child(row)
-		for tab: String in tabs:
-			var card := ChoiceCard.make(tr("LOBBY_TAB_" + tab.to_upper()), "", UiStyle.spirit, "", "", true)
-			card.name = "Tab_" + tab
-			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			card.disabled = true
-			card.pressed.connect(_open_tab.bind(tab))
-			row.add_child(card)
-			tab_cards[tab] = card
-	for tab: String in tabs:
-		for mode: GameModeDef in GameModeDef.of_tab(tab):
-			var desc := tr(mode.desc_key)
-			var card := ChoiceCard.make(Describe.label(mode.name_key, mode.id), desc if desc != mode.desc_key else "",
-				UiStyle.spirit)
-			card.name = "Mode_" + mode.id
-			card.disabled = true
-			card.visible = tab == GameModeDef.STORY
-			card.pressed.connect(func() -> void: settings_changed.emit({"mode": mode.id}))
-			box.add_child(card)
-			mode_cards[mode.id] = card
+	mode_button = ModeCard.make(true)
+	mode_button.name = "OpenModes"
+	mode_button.visible = false
+	mode_button.pressed.connect(open_modes)
+	box.add_child(mode_button)
 
 
-func _open_tab(tab: String) -> void:
-	var mode: GameModeDef = Content.modes.get(_settings.get("mode"))
-	if mode == null or mode.tab == tab:
+func open_modes() -> void:
+	if mode_picker or _settings.is_empty():
 		return
-	var last: String = _last_mode.get(tab, (GameModeDef.of_tab(tab)[0] as GameModeDef).id)
-	settings_changed.emit({"mode": last})
+	mode_picker = ModePicker.new()
+	mode_picker.name = "ModePicker"
+	add_child(mode_picker)
+	mode_picker.mode_chosen.connect(func(id: String) -> void: settings_changed.emit({"mode": id}))
+	mode_picker.closed.connect(_on_modes_closed)
+	mode_picker.show_settings(_settings.get("mode", GameModeDef.STORY), _edits)
+	mode_picker.focus_first()
+
+
+func _on_modes_closed() -> void:
+	mode_picker = null
+	mode_button.grab_focus()
 
 
 func _show_modes(host: bool) -> void:
 	var id: String = _settings.get("mode", GameModeDef.STORY)
 	var mode: GameModeDef = Content.modes.get(id)
-	var tab := mode.tab if mode else GameModeDef.STORY
-	_last_mode[tab] = id
-	for other: String in tab_cards:
-		var card: ChoiceCard = tab_cards[other]
-		card.chosen = other == tab
-		card.disabled = not host
-	for other: String in mode_cards:
-		var card: ChoiceCard = mode_cards[other]
-		card.visible = (Content.modes[other] as GameModeDef).tab == tab
-		card.chosen = other == id
-		card.disabled = not host
+	mode_button.visible = true
+	mode_button.show_mode(mode, id)
+	mode_button.corner = tr("LOBBY_MODE_CHANGE" if host else "LOBBY_MODE_LOOK")
+	if mode_picker:
+		mode_picker.show_settings(id, host)
 	if _modifiers:
 		_modifiers.visible = mode == null or mode.run_modifiers
 
