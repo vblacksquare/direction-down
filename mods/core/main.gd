@@ -244,6 +244,9 @@ func _register_sounds() -> void:
 	s.call("orbital_strike", "evacuation", 1, 0.0, {"priority": 1, "max_distance": 400.0, "subtitle": "CAPTION_ORBITAL_STRIKE"})
 	s.call("evacuation_alarm", "evacuation", 1, -4.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_EVACUATION_ALARM"})
 	s.call("void_fog", "evacuation", 0, -7.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	# Aboard the ship (FlightView).
+	s.call("ship_hum", "evacuation", 0, -13.0, {"pitch_random": 0.0, "volume_random_db": 0.0})
+	s.call("hatch_open", "evacuation", 1, -2.5, {"pitch_random": 0.0, "priority": 1, "max_distance": 120.0, "subtitle": "CAPTION_HATCH_OPEN"})
 	# Menus: every button and slider (Sfx).
 	s.call("ui_hover", "ui", 1, -12.5, {"pitch_random": 0.0, "min_interval": 0.05, "priority": 1})
 	s.call("ui_click", "ui", 2, -6.5, {"pitch_random": 0.02, "priority": 1})

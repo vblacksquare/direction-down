@@ -84,6 +84,7 @@ func _check_saving_and_going_on() -> void:
 	_world.run_time = 500.0
 	_bad_mod = true
 	_world.journey.depart(false)
+	_fly()
 	_tick()
 	await _frames(3)
 	_bad_mod = false
@@ -163,6 +164,7 @@ func _check_saving_and_going_on() -> void:
 	_check("... one who only watches does not", [egor.waiting, _saved().players.has("Egor")], [true, false])
 
 	_world.journey.depart(false)
+	_fly()
 	_tick()
 	await _frames(3)
 	var third := _saved()
@@ -195,6 +197,7 @@ func _check_saving_and_going_on() -> void:
 	other.run_id = "0123456789abcdef"
 	RunSave.write(_path, other)
 	_world.journey.depart(false)
+	_fly()
 	_tick()
 	await _frames(3)
 	_check("a file that a newer run has taken is left alone", _saved().run_id, other.run_id)
@@ -207,6 +210,7 @@ func _check_saving_and_going_on() -> void:
 		RunSave.run_of(_path + ".old")], [true, other.run_id])
 	RunSave.remove(_path)
 	_world.journey.depart(false)
+	_fly()
 	_tick()
 	await _frames(3)
 	_check("a save that was removed is not brought back", RunSave.exists(_path), false)
@@ -468,6 +472,13 @@ func _put(save: Dictionary, keys: Array, value: Variant) -> void:
 	for i in keys.size() - 1:
 		at = at[keys[i]]
 	at[keys.back()] = value
+
+
+## Aboard the ship: the hatch opens and everybody jumps, in no time (tools/tests/ship_flight.gd has the flight itself).
+func _fly() -> void:
+	_world.flight.jump()
+	_world.flight.jumps_at = _world.run_time
+	_world.flight.step()
 
 
 func _frames(n: int) -> void:

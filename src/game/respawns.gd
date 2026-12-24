@@ -88,12 +88,13 @@ func send_to(peer: int) -> void:
 		_tell(peer, maxf(pending[p.player_name].left, 0.01))
 
 
-## Server: a player appears: "start" (a run begins), "respawn", "level" (a level of the run) or "joined" (into a run
-## under way). "player.place" may move the spot and turn the player.
-func place(p: Player, reason: String, position: Vector3) -> void:
+## Server: a player appears: "start" (a run begins), "respawn", "level" (a level of the run), "flight" (aboard the ship
+## between two planets) or "joined" (into a run under way), turned to `facing` if one is given. "player.place" may move
+## the spot and turn the player.
+func place(p: Player, reason: String, position: Vector3, facing: float = NAN) -> void:
 	if reason == "respawn" and _at != null:
 		position = _at
-	var yaw := p.yaw
+	var yaw := p.yaw if is_nan(facing) else facing
 	if Hooks.has_handlers("player.place"):
 		var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "reason": reason,
 			"position": position, "yaw": yaw}

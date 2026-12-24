@@ -13,7 +13,12 @@ const LOOKS := {
 	"rock": ["rock", Color(0.93, 0.94, 0.95), 0.0, 0.8, 0.0, 0.3],
 	"rock_brown": ["rock", Color(0.95, 0.86, 0.77), 0.0, 0.8, 0.0, 0.3],
 	"bone": ["bone", Color(1.0, 1.0, 1.0), 0.0, 0.45, 0.0, 0.4],
+	# The inside of the ship (ShipBayView): the same stone and metal, clean.
+	"ship_stone": ["hull", Color(1.1, 1.18, 1.32), 0.0, 0.0, 0.0, 0.14],
+	"ship_metal": ["alloy", Color(1.1, 1.18, 1.3), 0.75, 0.0, 0.0, 0.16],
 }
+## What no weather reaches.
+const INDOORS: PackedStringArray = ["ship_stone", "ship_metal"]
 ## The dying light of the ancients, for the engraving and the seams.
 const GLOW := Color(1.0, 0.42, 0.1)
 const GLOW_ENERGY := 2.4
@@ -42,6 +47,8 @@ static func reset() -> void:
 static func _material(name: String) -> Material:
 	if not _made.has(name):
 		_made[name] = _seam() if name == "native_glow" else _textured(LOOKS[name]) if LOOKS.has(name) else null
+		if name in INDOORS:
+			(_made[name] as ShaderMaterial).set_shader_parameter("indoors", 1.0)
 	return _made[name]
 
 

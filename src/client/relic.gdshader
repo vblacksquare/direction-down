@@ -21,6 +21,8 @@ uniform float metallic = 0.0;
 uniform float moss = 0.5;
 uniform vec3 glow_color : source_color = vec3(1.0, 0.42, 0.1);
 uniform float glow_energy = 0.0;
+// 1: neither rain nor ash gets here.
+uniform float indoors = 0.0;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
@@ -90,10 +92,11 @@ void fragment() {
 
 	col = meet_ground(col, world_pos, 0.38, 1.0);
 
-	ALBEDO = weathered(col, world_pos, nrm.y);
-	ROUGHNESS = mix(mix(0.8, 0.6, metallic), 0.45, weather_wet);
+	float wet = weather_wet * (1.0 - indoors);
+	ALBEDO = mix(weathered(col, world_pos, nrm.y), col, indoors);
+	ROUGHNESS = mix(mix(0.8, 0.6, metallic), 0.45, wet);
 	METALLIC = 0.0;
-	SPECULAR = max(0.25 * metallic, 0.3 * weather_wet) * (1.0 - lie);
+	SPECULAR = max(0.25 * metallic, 0.3 * wet) * (1.0 - lie);
 	AO = mix(1.0, orm.r, 0.6);
 	AO_LIGHT_AFFECT = 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);

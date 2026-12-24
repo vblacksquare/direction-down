@@ -18,6 +18,9 @@ class FakeWorld extends Node:
 	var local_player := Node3D.new()
 	var enemy_view := FakeEnemies.new()
 
+	func in_flight() -> bool:
+		return false
+
 	func _init() -> void:
 		add_child(local_player)
 

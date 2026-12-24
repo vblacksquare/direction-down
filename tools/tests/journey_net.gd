@@ -18,6 +18,8 @@ var _pids: Array[int] = []
 ## What was left on the client as each new level was built, and its handlers then.
 var _arrivals: Array = []
 var _server_stage := 0
+## Times this client was aboard the ship between two planets.
+var _flights := 0
 
 
 func _ready() -> void:
@@ -27,6 +29,7 @@ func _ready() -> void:
 	InputSetup.apply()
 	Mods.load_all("client")
 	Hooks.on("client.level_changed", _on_arrival)
+	Hooks.on("flight.look", func(_ctx: Dictionary) -> void: _flights += 1)
 	_main = Node.new()
 	_main.name = "Main"
 	get_tree().root.add_child.call_deferred(_main)
@@ -46,19 +49,20 @@ func _run() -> void:
 	# Long enough for every bot to get aboard, through the Keeper's flood too: this client's own press in the zone is a
 	# vote to fly home, and left alone aboard it would end the run.
 	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--test-boss=0.02", "--test-evacuation=7",
-		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--seed=1", "--quit-after-sec=110"])
+		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--seed=1", "--quit-after-sec=150"])
 	_check("connected", await _connect(), true)
 	for i in BOTS:
-		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=105"])
+		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=145"])
 	_lobby.send_join("", "")
 	await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 	_check("in the first planet", _world.level_info().get("stage"), 0)
-	await _until(func() -> bool: return _arrivals.size() >= STAGES, 85.0)
+	await _until(func() -> bool: return _arrivals.size() >= STAGES, 125.0)
 	_check("three planets on", _arrivals.size(), STAGES)
+	_check("... each by way of the ship", _flights >= STAGES, true)
 	for i in _arrivals.size():
 		var at: Dictionary = _arrivals[i]
 		_check("planet %d: nothing flies, casts or stands over from the last" % (i + 2), at.left,
-			{"enemies": 0, "shots": 0, "thrown": 0, "beams": 0, "old boss": false, "way off": "none"})
+			{"enemies": 0, "shots": 0, "thrown": 0, "beams": 0, "old boss": false, "way off": "none", "aboard": false})
 		_check("... the stage and the planets cleared come with it", [at.stage, at.cleared], [i + 1, i + 1])
 	if _arrivals.size() == STAGES:
 		_check("handlers do not pile up", _arrivals[STAGES - 1].hooks, _arrivals[0].hooks)
@@ -88,7 +92,7 @@ func _on_arrival(ctx: Dictionary) -> void:
 			"thrown": world.thrown_view._weapons.size(), "beams": world.beam_view._beams.size(),
 			# The test boss of the new planet may be on its way already; the last one is neither dead nor fighting here.
 			"old boss": world.boss_view.state.stage in ["dead", "fight"],
-			"way off": world.evacuation_view.state.stage}})
+			"way off": world.evacuation_view.state.stage, "aboard": world.in_flight()}})
 
 
 func _spawn(args: Array) -> void:

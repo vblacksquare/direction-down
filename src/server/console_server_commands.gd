@@ -63,6 +63,7 @@ static func list() -> Array[CommandDef]:
 		["object", "object:object count:int=1", _object],
 		["refill", "", _refill],
 		["level", "planet?:planet seed?:int stage?:int", _level],
+		["flight", "", _flight],
 		# The run
 		["status", "", _status],
 		["time", "seconds:amount", _time],
@@ -548,6 +549,18 @@ static func _level(ctx: Dictionary) -> Variant:
 		wanted.stage = maxi(wanted.stage, 0)
 	ctx.world.change_level(wanted)
 	return ["CONSOLE_LEVEL"]
+
+
+## Aboard the ship to the next planet; there, the jump.
+static func _flight(ctx: Dictionary) -> Variant:
+	var world: World = ctx.world
+	if world.run_over:
+		return Commands.error("CONSOLE_RUN_OVER")
+	if world.flight.on():
+		world.flight.jump()
+		return ["CONSOLE_FLIGHT_JUMP"]
+	world.journey.go_on()
+	return ["CONSOLE_FLIGHT"]
 
 
 # --- The run -----------------------------------------------------------------------------

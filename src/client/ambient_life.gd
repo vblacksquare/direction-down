@@ -106,7 +106,7 @@ func step(delta: float) -> void:
 		clear()  # a new run
 	_run_time = world.run_time
 	var player: Node3D = world.view_player()
-	if not enabled() or _level == null or player == null or world.loading_level:
+	if not enabled() or _level == null or player == null or world.loading_level or world.in_flight():
 		if not herds.is_empty() or PlantBend.count() > 0:
 			clear()
 		return

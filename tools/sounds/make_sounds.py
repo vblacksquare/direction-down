@@ -277,6 +277,28 @@ def void_fog(rng, i):
     return blend((wind, 1.0), (hollow, 0.4), (drone, 0.35), (sparks, 0.3))
 
 
+
+@sound("evacuation", loop=True)
+def ship_hum(rng, i):
+    # Aboard the ship: a deep engine far below the floor, the air in the vents, a slow beat between two low notes.
+    s = 8.0
+    engine = loop_sine(E2, s) + 0.5 * loop_sine(E2 * 1.006, s) + 0.35 * loop_sine(B2, s) * loop_drift(rng, s, 0.2, 1.0, 3)
+    vents = loop_noise(rng, s, bump(260, 0.9)) * loop_drift(rng, s, 0.7, 1.0, 5)
+    far = loop_noise(rng, s, bump(1100, 0.4)) * loop_drift(rng, s, 0.0, 0.6, 4)
+    return blend((engine, 1.0), (vents, 0.6), (far, 0.12))
+
+
+@sound("evacuation")
+def hatch_open(rng, i):
+    # The hatch lets go: a heavy latch, two leaves of stone and metal sliding apart, the air rushing out under them.
+    s = 1.5
+    slide_ = moving(noise(rng, s, -3.0), glide(s, (0, 160), (0.35, 620), (s, 240)), 1.4) * points(s, (0, 0), (0.08, 1), (0.42, 0.7), (0.6, 0), (s, 0))
+    rush = moving(noise(rng, s), glide(s, (0, 300), (0.5, 1500), (s, 420)), 1.2) * swell(s, 0.55, 1.6, 2.0)
+    latch = band(noise(rng, 0.04), 500, 2200) * decay(0.04, 0.007, 0.0005)
+    return finish(room(rng, layers((latch, 0.6), (thump(0.5, 130, 48, 0.04, 0.12), 1.0, 0.02), (slide_, 0.8, 0.05), (rush, 0.7, 0.12),
+        (thump(0.6, 95, 38, 0.05, 0.16), 0.9, 0.44)), 1.0, 0.3), 1.8, 35.0, presence=0.0)
+
+
 # --- The planet's alarm ------------------------------------------------------
 
 @sound("world")

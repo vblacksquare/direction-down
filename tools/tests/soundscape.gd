@@ -24,6 +24,9 @@ class FakeWorld extends Node:
 	var boss_view := FakeState.new("idle")
 	var evacuation_view := FakeState.new("none")
 
+	func in_flight() -> bool:
+		return false
+
 	func _init() -> void:
 		add_child(player)
 

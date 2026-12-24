@@ -161,6 +161,7 @@ func _check_run() -> void:
 	await _play(30)
 	_world.on_killed({"kind": "none", "id": 0}, {"kind": "player", "id": boris.peer_id}, {})
 	_world.journey.depart(false)
+	_fly()
 	await _play(5)
 	_check("the story goes on to a planet that is there", [_world.stages.info.stage, _world.stages.info.planet], [1, ""])
 	await _play(120)
@@ -169,6 +170,13 @@ func _check_run() -> void:
 	remove_child(_world)
 	_world.free()
 	_world = null
+
+
+## Aboard the ship: the hatch opens and everybody jumps, in no time (tools/tests/ship_flight.gd has the flight itself).
+func _fly() -> void:
+	_world.flight.jump()
+	_world.flight.jumps_at = _world.run_time
+	_world.flight.step()
 
 
 func _check_saves() -> void:

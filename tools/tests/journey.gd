@@ -133,6 +133,8 @@ func _check_travel() -> void:
 		_world.run_time = _world.evacuation.ends_at - 0.01
 		_skip(Evacuation.LIFT + float(_world.evacuation.rules.burn) + 0.3)
 		_check("... the run goes on", [_world.run_over, _ended], [false, []])
+		_check("... aboard the ship first", [_world.flight.stage, _world.level == before, a.hp], ["flying", true, 37.0])
+		_fly()
 		_world._server_tick(NetConst.PHYS_DT)
 		await _frames(3)
 		_check("... on the next planet", [_world.level != before, _world.stages.info.stage, _world.journey.cleared,
@@ -205,6 +207,7 @@ func _check_home() -> void:
 	_world.evacuation.try_leave(crew[1])
 	_world.run_time = _world.evacuation.ends_at - 0.01
 	_skip(Evacuation.LIFT + float(_world.evacuation.rules.burn) + 0.3)
+	_fly()
 	_world._server_tick(NetConst.PHYS_DT)
 	await _frames(3)
 	_check("half the crew does not turn the ship", [_world.run_over, _world.stages.info.stage], [false, 1])
@@ -239,6 +242,7 @@ func _check_alone() -> void:
 	_world.player_interact(a)
 	_world.run_time = _world.evacuation.ends_at - 0.01
 	_skip(Evacuation.LIFT + float(_world.evacuation.rules.burn) + 0.3)
+	_fly()
 	_world._server_tick(NetConst.PHYS_DT)
 	await _frames(3)
 	_check("alone and only the departure pressed: on", [_world.run_over, _world.stages.info.stage, a.alive], [false, 1, true])
@@ -295,6 +299,13 @@ func _skip(seconds: float) -> void:
 	for i in roundi(seconds / DT):
 		_world.run_time += DT
 		_world.evacuation.step(DT)
+
+
+## Aboard the ship: the hatch opens and everybody jumps (tools/tests/ship_flight.gd has the flight itself).
+func _fly() -> void:
+	_world.flight.jump()
+	_world.run_time += ShipFlight.FALL + 0.01
+	_world.flight.step()
 
 
 func _frames(n: int) -> void:

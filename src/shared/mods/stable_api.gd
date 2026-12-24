@@ -47,6 +47,8 @@ const LIST := {
 		"boss_fight": "Server: BossFight",
 		"enemy_attacks": "Server: EnemyAttacks",
 		"evacuation": "Server: Evacuation",
+		"flight": "Server: ShipFlight, the time aboard the ship between two planets (since 1.19)",
+		"in_flight": "Whether the players are aboard the ship between two planets (since 1.19)",
 		"stages": "Server: Stages",
 		"hud": "Client: the HUD, or null",
 		"set_dial": "Server: turns a dial (Dials) for one source until the run ends; 1 takes it back",

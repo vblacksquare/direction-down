@@ -23,6 +23,9 @@ class FakeWorld extends Node:
 	var boss_view = null
 	var soundscape = null
 
+	func in_flight() -> bool:
+		return false
+
 	func _init() -> void:
 		add_child(player)
 		players[1] = player

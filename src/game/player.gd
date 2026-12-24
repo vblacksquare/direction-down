@@ -1091,7 +1091,13 @@ func _bot_input(delta: float) -> Array:
 	var target: Variant = world.bot_find_enemy(position)
 	var pressed: Array = []
 	var fallen := world.bot_find_fallen(self)
-	if fallen:
+	if world.in_flight():
+		# Aboard the ship: to the hatch.
+		var hatch := ShipBay.ORIGIN + ShipBay.HATCH
+		b_yaw = PlayerMotor.yaw_to(position, hatch)
+		if Vector2(hatch.x - position.x, hatch.z - position.z).length() > ShipBay.HATCH_HALF * 0.5:
+			mv = Vector2(0.0, -1.0)
+	elif fallen:
 		b_yaw = PlayerMotor.yaw_to(position, fallen.position)
 		if Revival.in_reach(self, fallen):
 			buttons |= NetConst.BTN_INTERACT_HELD

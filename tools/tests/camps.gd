@@ -279,6 +279,8 @@ func _check_fire() -> void:
 	Hooks.on("camp.cleared", count)
 	var evacuation := _world.evacuation
 	var zone := _world.boss_fight.point()
+	# Straight on without the flight: this looks at the old level as the fire has left it.
+	_world.set_rule("flight_allowed", 0.0, "test")
 	evacuation.start(zone)
 	_world.run_time = evacuation.opens_at
 	evacuation.step(DT)

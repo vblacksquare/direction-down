@@ -369,6 +369,7 @@ func _check_world() -> void:
 	_check("nobody can revive the fallen", Revival.nearest(_world, a), null)
 	_world.journey.depart(false)
 	_world.journey.arrived()
+	a.teleport(b.position)
 	_check("... nor does the next planet", b.alive, false)
 	RunOptions.select({})
 	_check("an ordinary run can", Revival.nearest(_world, a), b)

@@ -99,6 +99,9 @@ const RULES := {
 	"evacuation_height": [12.0, 1.0, 200.0], "evacuation_time": [180.0, 1.0, 3600.0],
 	"evacuation_poison_time": [60.0, 0.0, 3600.0], "evacuation_poison_every": [10.0, 0.5, 600.0],
 	"evacuation_rush": [1.6, 0.1, 10.0], "evacuation_burn": [5.0, 0.0, 60.0],
+	# The flight between two planets (ShipFlight), read as it begins: whether there is one (1 yes, 0 no: the next planet
+	# follows at once), seconds from the first player on the hatch to the jump, and from the moment all of them are.
+	"flight_allowed": [1.0, 0.0, 1.0], "flight_jump_time": [30.0, 0.0, 600.0], "flight_ready_time": [3.0, 0.0, 60.0],
 }
 ## The sources that outlive a run; the others are gone with it.
 const LASTING: Array[String] = ["console", "mode", "options"]

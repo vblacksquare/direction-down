@@ -1383,8 +1383,8 @@ reach, jumps, skip)` is `chain_targets` through hostile players too.
 **Kills of players.** `player.killed` (`world, player, attacker, tags, effects`) comes when another player, or their
 ally, brought somebody down. Items' kill triggers count it between teams, and everybody reads who did it.
 
-**Where players appear, and coming back.** `player.place` (`world, player, reason`: `"start"`, `"respawn"`, `"level"`
-or `"joined"`; mutable `position, yaw`) moves them. `world.respawn(player, {"delay", "position", "health"})` brings a
+**Where players appear, and coming back.** `player.place` (`world, player, reason`: `"start"`, `"respawn"`, `"level"`,
+`"flight"` or `"joined"`; mutable `position, yaw`) moves them. `world.respawn(player, {"delay", "position", "health"})` brings a
 dead player back after a countdown on their screen; the run is not lost while somebody is on the way.
 
 ```gdscript
@@ -1995,6 +1995,7 @@ again replaces that sound everywhere:
 | `countdown_tick` | Every second before a pause ends |
 | `toast` | A player joins or leaves |
 | `sight_part`, `orbital_charge`, `orbital_strike`, `evacuation_alarm`, `void_fog` | The way off the planet: the sight, the shot that burns the sector, the fog (`void_fog` loops) |
+| `ship_hum`, `hatch_open` | Aboard the ship between two planets: its engine (loops), the hatch at the jump |
 | `amb_pillar` | An ambience loop for a glowing crystal |
 | `ui_hover`, `ui_click`, `ui_slider` | Every button and slider in menus and the HUD |
 | `ui_back`, `ui_error` | Back, close and cancel buttons; a failed mod download |
@@ -3539,6 +3540,9 @@ console's stay. A value outside the limits is kept within them.
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
 | `evacuation_burn` | 5 | 0-60 | Seconds the sector burns after the ship's shot |
+| `flight_allowed` | 1 | 0-1 | 0: no [flight](#the-flight) between two planets, the next one follows at once |
+| `flight_jump_time` | 30 | 0-600 | Seconds from the first player on the hatch to the jump |
+| `flight_ready_time` | 3 | 0-60 | ... once every living player is on it |
 
 Read a rule with `Dials.of(id)`. A text of an item may name one: `{barrier_pulse_period}`. The hook `dials.changed`
 comes after every change.
@@ -3686,6 +3690,32 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 
 A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
 `evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+
+#### The flight
+
+Since API 1.19. Between two planets the players are aboard the ship (`ShipFlight`), in one compartment: a big window with
+the planet they have left burning in it, a board on the wall for each of them (damage and its share of the team's, kills,
+damage taken, deaths, items), and a hatch in the floor. The fallen are back as soon as they are aboard, nothing spawns and
+the difficulty stands still, however long they stay. The first player to step on the hatch starts a countdown (rule
+`flight_jump_time`), which is short once all the living are on it (`flight_ready_time`) and stops when they all step off.
+Then the hatch opens and the next planet follows, for everybody.
+
+It happens in the old level, high over the ground: `world.in_flight()` says on both sides whether it is on,
+`world.flight.stage` on the server is `none`, `flying` or `jumping`, and `player.place` puts players into it with the
+reason `"flight"`. `world.flight.jump()` opens the hatch now. The console has `flight`, which takes the players aboard
+from anywhere on a planet, and aboard opens the hatch.
+
+```gdscript
+api.on("flight.start", func(ctx):                       # server: where to, how long, or not at all
+	ctx.wanted.planet = "ice"                           # as for world.change_level
+	ctx.rules.jump_time = 60.0)                         # ctx.cancel = true: straight to the next planet
+api.on("flight.boards", func(ctx):                      # server: more lines on the walls
+	for entry in ctx.players:
+		entry.lines.append(["MY_MOD_COMBO", best_combo(entry.peer_id)]))
+api.on("flight.look", func(ctx):                        # client: ShipBayView.LOOK
+	ctx.look.light_color = Color(0.5, 1.0, 0.7)
+	ctx.look.model = "res://mods/my_mod/bay.glb")       # to the measures of ShipBay; see tools/blender/ship_bay.py
+```
 
 ### Options on the lobby's card
 
@@ -4033,7 +4063,7 @@ during a run unless a handler lowers it.
 | `player.died` | `world, player, attacker` |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.killed` | `world, player, attacker` (the other player who brought them down, or whose ally did), `tags` (of the blow; `ally`: the slot), `effects` (id -> stacks they died with): after `player.died` (since API 1.18) |
-| `player.place` | `world, player, reason` ("start": a run begins, "respawn", "level": the next level, "joined": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18) |
+| `player.place` | `world, player, reason` ("start": a run begins, "respawn", "level": the next level, "flight": aboard the ship between two planets, "joined": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18) |
 | `player.spectating` | `world, player, reason` ("died", "joined": too late into the run, "rejoined": came back dead): the player starts to watch; not emitted when the death ends the run |
 | `server.announce` | `world`, mutable `info` (`name`, `mode`, `difficulty` and the rest of the answer): a server is asked who it is, by somebody looking for servers |
 | `chat.message` | `world` (null on a server without a match), `peer, name` and mutable `text, cancel`, `team` ("" to everybody, else heard by that team alone): a player says something; `phrase` is its id when it is a quick phrase (PhraseDef), else "" |
@@ -4077,6 +4107,9 @@ during a run unless a handler lowers it.
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
 | `evacuation.vote` | `world, player, home`: on a journey, a player in the zone gave their vote to fly home (`home` true) or took it back |
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
+| `flight.start` | `world, planet` (the one that burns) and mutable `wanted` (the next level, as for `world.change_level`), `rules` (`jump_time`, `ready_time`: the rules `flight_*`), `cancel` (no flight: the next level follows at once): the ship has the players aboard (since API 1.19) |
+| `flight.boards` | `world, players` (`name, peer_id`, mutable `lines`): what the walls of the ship say of each player; a line is one of `run.summary`'s (since API 1.19) |
+| `flight.jump` | `world`, mutable `wanted`: the hatch of the ship opens, the next level is about to follow (since API 1.19) |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |
 | `enemy.aura` | `world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura) |
@@ -4156,7 +4189,7 @@ mods.
 | `caption.show` | `world, id, text, cancel`: a subtitle for a sound (SoundDef.subtitle) is about to show; change its `text` or cancel it |
 | `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (always true: the browser hides no item), `box`: the item browser shows an item; add your own Controls to `box` |
-| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn (in a horde of more than 600, `slots` of a bar are of the nearest, the elites, the allies and those just struck only; `count` of a crowd is of all around it). Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of ordinary ones of any types), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
+| `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of ordinary ones of any types), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
 | `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data, work_ms`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan`. `work_ms` (mutable, 6): milliseconds of each frame the loading may work; more loads sooner and moves the screen less smoothly |
 | `planet.title` | `world, planet` (id), `title, line, stage_line` (which stage of the journey, "" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
@@ -4166,7 +4199,7 @@ mods.
 | `weather.changed` | `world, weather, before` (WeatherDef ids), `seconds` (until the next one): another weather sets in |
 | `weather.strike` | `world, position, seed, cancel`: lightning strikes (looks only; it is the same on every client, and the server can ask `world.level.weather.strikes(after, until)`) |
 | `ground.mark` | `world, mark` (GroundMarkDef id), `position, size` (metres, zero: the mark's own), `yaw`, all mutable, `source` (`step`, `projectile`, `burst`, `attack`, `effect`, `beam`, `remains` or a mod's own), `cancel`: something leaves a mark on the ground; looks only |
-| `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `see_through` (since 1.19: enemies in the way of the hero are drawn see-through), `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
+| `camera.update` | `world, player` (the one the camera follows), `camera, distance, fov, delta`: every frame; `distance` (metres behind the shoulder, reached smoothly) and `fov` are mutable. Since API 1.18 also mutable `transform` (Transform3D or null: where the camera stands and looks, applied last), `hide_hero`, `aim` (Vector3 point or null), `aim_dir` (Vector3 or null), `aim_cursor` (aim at the ground under the cursor, or where a gamepad's right stick points), `aim_height` (metres above that ground), `move_yaw` (float or null: which way the movement keys call forward), and read-only `at` (the followed hero as drawn), `eye` (where it aims from), `yaw`, `pitch`, `pad`, `stick`, `placing` |
 | `platform.draw` | `world, platform` (the Platforms entry), `node` (at the middle of the platform, moves with it), `cancel`: a moving platform appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.draw` | `world, solid` (the Solids entry), `node` (at the middle of the box, turned), `cancel`: a runtime solid appears; add your own meshes to `node` and set `cancel` to leave out the box or model |
 | `solid.changed` | `world, solid, node, open, cancel`: a door has opened or closed; `cancel` leaves out the sinking or rising |
@@ -4175,6 +4208,7 @@ mods.
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
+| `flight.look` | `look` (mutable): the looks of the ship's compartment and of the planet in its window (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19) |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -4295,7 +4329,7 @@ mods that change different ones work together; of two that replace the same one 
 | `gold`, `items` | money and the item strip |
 | `timer` | the block top right; inside it `difficulty` and `time` |
 | `minimap`, `team` | the map; the other players |
-| `boss_bar`, `evacuation_bar`, `elite_tag`, `enemy_bars` | the boss's health; the way off the planet; the aimed elite's name; bars over enemies |
+| `boss_bar`, `evacuation_bar`, `flight_bar`, `elite_tag`, `enemy_bars` | the boss's health; the way off the planet; the flight to the next one; the aimed elite's name; bars over enemies |
 | `crosshair`, `charge`, `hit_marker`, `damage_indicator` | the crosshair's lines, the charge round it, the mark of a hit, the side a hit came from |
 | `pickup`, `toasts`, `hint`, `center` | the picked up item's band; messages on top; the interact prompt; big messages |
 | `spectator` | the panel of a dead player |

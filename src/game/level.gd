@@ -410,6 +410,11 @@ func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
 		_scatter.follow(p)
 
 
+## Client: the environment the level is seen in, null without a picture.
+func surroundings() -> Environment:
+	return _env
+
+
 ## Share of its speed kept by whoever has its feet at `p`: the sea holds those who stand in it (Level.tide).
 func ground_mult(p: Vector3) -> float:
 	return tide.share_at(p) if tide else 1.0
