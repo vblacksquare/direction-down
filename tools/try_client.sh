@@ -8,7 +8,8 @@
 #
 # Usage: tools/try_client.sh [VERSION=BUILD ...] [--fresh] [--prepare|--check]
 #   With no VERSION=BUILD every export in build/try is taken, named by its version: build/try/0.1.0.zip and
-#   build/try/0.2.0.zip (macOS), or folders build/try/0.1.0/ (Windows, Linux). See docs/client.md.
+#   build/try/0.2.0.zip (macOS), or folders build/try/0.1.0/ (Windows, Linux); build/try/0.2.0.md is what the client
+#   shows as new in 0.2.0. See docs/client.md.
 #   --fresh     forget what was installed in an earlier try
 #   --prepare   only make the releases and say what an update downloads
 #   --check     no window: install, update, add a mod and start the game headless, then say whether all worked
@@ -42,7 +43,7 @@ if [ ${#builds[@]} -eq 0 ] && [ -d "$try" ]; then
 		else
 			echo "try_client: $try/$name is not named by a version, left out" >&2
 		fi
-	done < <(ls "$try" | sort -V)
+	done < <(ls "$try" | grep -v '\.md$' | sort -V)
 fi
 if [ ${#builds[@]} -eq 0 ]; then
 	echo "try_client: no exported game in $try" >&2

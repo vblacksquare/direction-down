@@ -33,6 +33,9 @@ godot --headless --path . --export-release "macOS" build/try/0.2.0.zip
 
 Other builds can be named instead: `tools/try_client.sh 0.1.0=path 0.2.0=path`.
 
+A text beside a build with the ending `.md` (`build/try/0.2.0.md`) is what the client shows as new in it: the title on
+the first line, an empty line, then Markdown (headings, lists, bold), as in the message of a release's tag.
+
 ```bash
 tools/try_client.sh --prepare
 ```
