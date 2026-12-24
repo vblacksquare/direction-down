@@ -73,6 +73,8 @@ func _stage_set() -> void:
 	_port.anisotropic_filtering_level = Viewport.ANISOTROPY_8X
 	add_child(_port)
 	Graphics.apply_global()
+	# A smaller 3D picture is brought up by the game's own upscaler, as in a match.
+	Graphics.apply_scale(_port)
 	_camera = Camera3D.new()
 	_camera.fov = 80.0
 	_camera.far = Level.CAMERA_FAR
