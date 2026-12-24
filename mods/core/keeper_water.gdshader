@@ -39,13 +39,13 @@ void vertex() {
 	if (UV2.x < 1.5) {
 		vec2 way = vec2(cos(UV.x * TAU), sin(UV.x * TAU));
 		float y = UV.y;
-		float rise = 1.0 - pow(1.0 - min(life / 0.2, 1.0), 3.0);
+		float rise = 1.0 - pow(1.0 - clamp(life / 0.2, 0.0, 1.0), 3.0);
 		float fall = smoothstep(0.25, 1.0, life);
 		// Every side of it is thrown to its own height; the outer sheet stays lower and leans out further.
 		float inner = UV2.x;
 		float tongue = mix(0.5, 1.0, noise(vec3(way * 1.5 + 5.0, seed + inner * 7.0)));
 		float tall = height * tongue * mix(0.62, 1.0, inner) * rise * (1.0 - 0.6 * fall * fall);
-		float out_to = mix(0.42, 0.2, inner) + mix(0.36, 0.16, inner) * pow(1.0 - y, 3.0)
+		float out_to = mix(0.42, 0.2, inner) + mix(0.36, 0.16, inner) * pow(max(1.0 - y, 0.0), 3.0)
 				+ mix(0.12 + 0.75 * life, 0.04 + 0.4 * life, inner) * y * y;
 		out_to += 0.22 * (noise(vec3(way * 2.4, y * 2.6 - life * 4.0 + seed)) - 0.5) * (0.3 + y);
 		VERTEX = vec3(way.x * out_to * radius, y * tall, way.y * out_to * radius) + lean * y * y * tall;
