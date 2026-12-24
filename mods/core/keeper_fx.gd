@@ -266,10 +266,12 @@ static func swirl(telegraph: Dictionary, node: Node3D) -> void:
 ## EnemyDef.death_view: the sea closes over it, in bursts, as its own death clip lets it down.
 static func sinking(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
-	var tree := world.get_tree()
 	for i in 9:
-		tree.create_timer(0.35 * i + 0.4, false).timeout.connect(func() -> void:
-			if not is_instance_valid(world) or world.fx_root() == null:
+		# The world's own tween: it goes with the match, where a timer of the tree would outlive it.
+		var wait := world.create_tween()
+		wait.tween_interval(0.35 * i + 0.4)
+		wait.tween_callback(func() -> void:
+			if world.fx_root() == null:
 				return
 			var a := TAU * i * 0.382
 			spout(world, at + Vector3(sin(a), 0.0, cos(a)) * (1.5 + 0.3 * i), 2.2 + 0.25 * i, 3.0 + 0.35 * i))
