@@ -27,6 +27,7 @@ class Entry:
 	var left := 0.0  # of a clip that plays once
 	var effects := PackedByteArray()
 	var rate := 1.0
+	var shown := 1.0
 	var frame := 0
 	var lost := 0.0  # seconds it has been out of the snapshots
 
@@ -128,6 +129,16 @@ func draw(world: Node, slot: int, c: Array, at: Transform3D, size: float, elite:
 		ViewNodes.tell(holder, &"on_effect", [named])
 	_animate(e, slot, c, def, casts, 0.0 if frozen else delta)
 	return true
+
+
+## How much of the enemy in `slot` shows (EnemyVeil), 1 all of it.
+func fade(slot: int, shown: float) -> void:
+	var e: Entry = _entries.get(slot)
+	if e == null or is_equal_approx(e.shown, shown):
+		return
+	e.shown = shown
+	for part: GeometryInstance3D in e.holder.find_children("*", "GeometryInstance3D", true, false):
+		part.transparency = 1.0 - shown
 
 
 ## An enemy out of sight keeps its node, hidden and still.

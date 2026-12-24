@@ -1,7 +1,8 @@
 class_name EnemyBurn
 ## Client: how a dead enemy goes unless it has a death of its own (EnemyDef.death): it burns away in pieces like
 ## paper. EnemyView draws the burning bodies of a type with one MultiMesh of their own, whose materials copy the
-## living enemy's into a shader that can burn (enemy_burn.gdshader).
+## living enemy's into a shader that can burn (enemy_burn.gdshader). A body on that layer that is not burnt at all looks
+## as on its own: so are the living drawn that hide the hero (EnemyVeil).
 
 const SHADER := preload("res://src/client/enemy_burn.gdshader")
 const OUTLINE := preload("res://src/client/outline_burn.gdshader")
@@ -68,11 +69,14 @@ static func material(from: Material, height: float) -> ShaderMaterial:
 		if albedo is float:  # EnemyView's own: shares of the instance's colour
 			values = {"albedo": Color.WHITE, "albedo_strength": albedo, "use_color": true, "emission": Color.WHITE,
 				"emission_energy": source.get_shader_parameter("glow"), "emission_use_color": true}
+			values.elite_colors = source.get_shader_parameter("elite_colors")
+			values.elite_edges = values.elite_colors != null
 		elif albedo is Color:  # toon.gdshader and toon_vat.gdshader
 			values = {"albedo": albedo}
 			for name: String in ["emission", "emission_energy"]:
 				values[name] = source.get_shader_parameter(name)
 			values.use_color = source.get_shader_parameter("use_vertex_color")
+			values.charged = source.get_shader_parameter("charged")
 		for name: String in ["use_vat", "vat_texture", "vat_ids_per_row", "vat_rows_per_frame", "rim_light",
 				"rim_strength", "half_band"]:
 			values[name] = source.get_shader_parameter(name)

@@ -110,6 +110,7 @@ func _run() -> void:
 		var at := hero.position
 		camera.position = at + Vector3(0.0, 4.0, 7.0)
 		camera.look_at(at + Vector3(0.0, 1.0, 0.0))
+		view.watch(hero.middle())
 		t = Time.get_ticks_usec()
 		view._process(delta)
 		_time("enemy_view._process", t)

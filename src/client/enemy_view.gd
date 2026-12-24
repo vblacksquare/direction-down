@@ -186,6 +186,11 @@ var _run_clips: Array = []
 ## The size and time dials the horde was last drawn with.
 var _dials := Vector2.ZERO
 var _eye := Vector3.ZERO  # the camera's place last frame
+## The hero the camera looks at (watch()): his middle, null for none, and how many times an ordinary one he is.
+var _watched: Variant = null
+var _watched_size := 1.0
+## Metres from the camera: an enemy further than this and its own size does not hide him.
+var _veil_reach := 0.0
 ## The enemies coming into the world now (EnemyAppear), and how their bodies are drawn meanwhile.
 var appearances := EnemyAppearView.new()
 ## What bodies wear (World.set_look), null outside a World.
@@ -202,6 +207,13 @@ const ALLY_TINT := 0.45
 
 ## Settings.graphics_revision the layers were last dressed for.
 var _graphics_revision := -1
+
+
+## Whom the camera looks at from now on: enemies between it and him are drawn see-through (EnemyVeil). middle: a
+## Vector3, or null to draw every enemy whole.
+func watch(middle: Variant, size := 1.0) -> void:
+	_watched = middle
+	_watched_size = size
 
 
 ## Not one enemy of the last level is left: the packets to come tell of those of the new one.
@@ -1087,8 +1099,11 @@ func _process(delta: float) -> void:
 	if _worn:
 		_worn.begin()
 	_eye = eye
+	_veil_reach = eye.distance_to(_watched) + EnemyVeil.REACH if camera and _watched != null else 0.0
 	if _horde:
 		_horde.eye = eye
+	var burnt_counts: Array[int] = []
+	burnt_counts.resize(_layers.size())
 	# Who is drawn here: everyone, or of a horde those with something going on. Not where the ground moves (_level.movers):
 	# the horde's instances would not ride with it.
 	var horde := _crowded and _level.movers == null
@@ -1100,13 +1115,20 @@ func _process(delta: float) -> void:
 		for busy: Dictionary in [casts.casts, worn, appearances.active]:
 			for slot: int in busy:
 				wake(slot)
+		if horde and _veil_reach > 0.0:
+			var way := (_watched as Vector3) - eye
+			for slot: int in _cells.near(eye + way * 0.5, way.length() * 0.5 + EnemyVeil.REACH, EnemyVeil.REACH):
+				if _horde.has(slot) and _shown(cur[slot], now, size_dial) < 1.0:
+					wake(slot)
 		here = _busy.keys()
 	for slot: int in here:
 		var c: Array = cur[slot]
 		var t: int = c[1]
 		if t >= _layers.size() or _dead.get(slot, -1) == c[0]:
 			continue
-		if horde and not _paused and _steadies[t] and _settle(slot, c, t, worn, now, size_dial, time_dial):
+		var shown := _shown(c, now, size_dial) if _veil_reach > 0.0 else 1.0
+		if horde and not _paused and _steadies[t] and shown >= 1.0 \
+				and _settle(slot, c, t, worn, now, size_dial, time_dial):
 			continue
 		var body := (float(c[13]) if c.size() > 13 else 1.0) * size_dial  # _size(c)
 		var a := _progress(c, now)
@@ -1148,11 +1170,14 @@ func _process(delta: float) -> void:
 			p += moved_off[0]
 			basis = basis * (moved_off[1] as Basis)
 			shape = moved_off[2]
-			if born.forming() and appearances.layers.has(t):
-				mm = (appearances.layers[t] as MultiMeshInstance3D).multimesh
-				n = forming_counts.get(t, 0)
-				if n >= mm.instance_count:
-					mm.instance_count = mm.instance_count * 2
+		var forms: bool = born != null and born.forming() and appearances.layers.has(t)
+		# On a layer that can leave out pixels.
+		var holed := forms or shown < 1.0
+		if holed:
+			mm = (appearances.layers[t] as MultiMeshInstance3D if forms else _burn_layers[t]).multimesh
+			n = forming_counts.get(t, 0) if forms else burnt_counts[t]
+			if n >= mm.instance_count:
+				mm.instance_count = mm.instance_count * 2
 		var upright := basis  # before scaling
 		var color := _base_colors[t]
 		# An ally wears some of the players' neon (its bar says so in words and with a sign).
@@ -1168,7 +1193,7 @@ func _process(delta: float) -> void:
 		if fx != null and fx[0] == c[0]:
 			# Brighter than the body so the tint reads through the glow, with a slow pulse.
 			color = effect_defs[fx[1]].color * (1.8 + 0.6 * sin(pulse_time + slot))
-			if fx[2]:
+			if fx[2] and shown > 0.5:
 				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
 					_flame_color(fx[1])])
 		if _own and _own.takes(t) and _own.draw(get_parent(), slot, c, Transform3D(upright, p), size,
@@ -1178,6 +1203,7 @@ func _process(delta: float) -> void:
 			if look or _own.node_of(slot).has_meta("look"):
 				LookView.dress(_own.node_of(slot), look, get_parent(), {"slot": slot, "enemy": _defs[t].id},
 					_defs[t].height)
+			_own.fade(slot, shown)
 			continue
 		var placed := Transform3D(basis.scaled_local(shape * (_scales[t] * size)), p + Vector3(0.0, _lifts[t] * size, 0.0))
 		mm.set_instance_transform(n, placed)
@@ -1195,22 +1221,24 @@ func _process(delta: float) -> void:
 				(_poses[slot] as Pose).data = data
 		if not _defs[t].charge.is_empty():
 			color.a = _charge(t, _bearing_of(t, c[4]), casts.casts.get(slot), _poses.get(slot), slot)
+		if holed:
+			color.a = EnemyVeil.alpha(shown, color.a)
 		mm.set_instance_color(n, color)
 		data.a = c[12]
-		if born and born.forming() and appearances.layers.has(t):
+		if forms:
 			data.a = EnemyBurn.data(c[12], EnemyAppearView.missing(born))
 			forming_counts[t] = n + 1
+		elif holed:
+			burnt_counts[t] = n + 1
 		else:
 			counts[t] = n + 1
 		mm.set_instance_custom_data(n, data)
 		if look:
-			if not (born and born.forming()):
+			if not (born and born.forming()) and shown > 0.5:
 				_worn.glow(t, look, _layers[t], placed, data)
 			_worn.hang(get_parent(), slot, c[0], look, Transform3D(upright, p), size, _defs[t])
 	casts.step(0.0 if _paused else delta, func(slot: int) -> float:
 		return _time_rate(cur[slot]) if cur.has(slot) else Dials.of("enemy_time"))
-	var burnt_counts: Array[int] = []
-	burnt_counts.resize(_layers.size())
 	_draw_figures(counts, burnt_counts, delta)
 	for t in _layers.size():
 		_layers[t].multimesh.visible_instance_count = counts[t]
@@ -1224,6 +1252,19 @@ func _process(delta: float) -> void:
 	if _horde and not _paused:
 		_horde.flush(now)
 	Perf.end("enemy_render", t0)
+
+
+## How much of a living enemy shows, 1 but for one that hides the hero (EnemyVeil). c: its entry in cur.
+func _shown(c: Array, now: float, size_dial: float) -> float:
+	var t: int = c[1]
+	var size := (float(c[13]) if c.size() > 13 else 1.0) * size_dial * _elite_scale(c[12])  # _drawn_scale(c)
+	var reach := _veil_reach + _reaches[t] * size
+	if _eye.distance_squared_to(c[2]) > reach * reach:
+		return 1.0
+	var at := _along(c, _progress(c, now))
+	if _level.movers:
+		at = _level.movers.shown(at)
+	return EnemyVeil.shown(_eye, _watched, _watched_size, at, _defs[t].radius * size, _defs[t].height * size)
 
 
 func _set_crowded(on: bool) -> void:
@@ -1481,8 +1522,12 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 				pose = [clip, clip.duration()]
 			var f: Vector3 = (pose[0] as EnemyAnim.Clip).frames_at(pose[1])
 			data = Color(f.x, f.y, f.z)
+		var look := _look_of(figure.slot, figure.gen) if _worn else null
+		var size := _elite_scale(figure.elite) * figure.size * (look.scale if look else 1.0)
+		var shown := EnemyVeil.shown(_eye, _watched, _watched_size, figure.at, _defs[t].radius * size,
+			_defs[t].height * size) if _veil_reach > 0.0 else 1.0
 		var burnt := figure.burnt()
-		var burns := burnt > 0.0
+		var burns := burnt > 0.0 or shown < 1.0
 		data.a = EnemyBurn.data(figure.elite, burnt) if burns else float(figure.elite)
 		var mm := (_burn_layers if burns else _layers)[t].multimesh
 		var n := burnt_counts[t] if burns else counts[t]
@@ -1494,8 +1539,6 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			var jolt := _jolted(figure.slot, figure.gen, t, delta, figure.size)
 			at += jolt[0]
 			upright = (jolt[1] as Basis) * upright
-		var look := _look_of(figure.slot, figure.gen) if _worn else null
-		var size := _elite_scale(figure.elite) * figure.size * (look.scale if look else 1.0)
 		var middle := at + Vector3(0.0, _lifts[t] * size, 0.0)
 		if figure.flight:
 			# Flung: turned about its middle.
@@ -1510,6 +1553,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		color = Color(4.0, 4.0, 4.0) if figure.corpse and _flash.has(figure.slot) else color
 		if not _defs[t].charge.is_empty():
 			color.a = _charge_of_figure(figure)
+		if burns:
+			color.a = EnemyVeil.alpha(shown, color.a)
 		mm.set_instance_color(n, color)
 		mm.set_instance_custom_data(n, data)
 		if look and not burns:

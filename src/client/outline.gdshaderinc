@@ -18,9 +18,11 @@ uniform bool use_vat = false;
 uniform bool use_elite = false;
 uniform float elite_width = 2.0;  // times the ordinary width
 #include "res://src/client/elite_glow.gdshaderinc"
-// Defined by outline_burn.gdshader: the line burns away with the dead body it goes round.
+// Defined by outline_burn.gdshader: the line burns away with the dead body it goes round, and is as see-through as a
+// living one that hides the hero.
 #ifdef BURNS
 #include "res://src/client/paper_burn.gdshaderinc"
+#include "res://src/client/veil.gdshaderinc"
 #endif
 
 void vertex() {
@@ -52,6 +54,7 @@ void vertex() {
 	clip.xy += dir * px * 2.0 / VIEWPORT_SIZE * clip.w;
 	POSITION = clip;
 #ifdef BURNS
+	veil_shown = veil_share(COLOR.a);
 	burnt = burn_share(INSTANCE_CUSTOM.a);
 	burn_kind = burn_seed(MODEL_MATRIX);
 	burn_at = burn_place(position, MODEL_MATRIX);
@@ -60,7 +63,7 @@ void vertex() {
 
 void fragment() {
 #ifdef BURNS
-	if (burn_left(burn_at, burnt, burn_kind) < 0.0) {
+	if ((burnt > 0.0 && burn_left(burn_at, burnt, burn_kind) < 0.0) || veiled(FRAGCOORD.xy, IN_SHADOW_PASS)) {
 		discard;
 	}
 #endif

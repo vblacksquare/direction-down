@@ -163,10 +163,10 @@ At 10,000 the drawing and animating went from 15.7 to 2.2 ms, the health bars fr
 Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 
 - an enemy with nothing going on is drawn by `EnemyHordeView`: the graphics card moves it between two words of the
-  server and plays its stride, by the same sum as the script path, so it looks the same. Whatever happens to it (a hit,
-  a shove, an attack, an effect close by, an appearance, a mod's look) brings it back to the script path for as long as
-  it shows. Elites, flyers, chargers, types drawn by a mod's scene and allies stay there, as do all of them while the
-  ground moves under them (a level with movers);
+  server and plays its stride, by the same sum as the script path, so it looks the same. Whatever happens to it (a
+  hit, a shove, an attack, an effect close by, an appearance, a mod's look, a place between the camera and the hero)
+  brings it back to the script path for as long as it shows. Elites, flyers, chargers, types drawn by a mod's scene
+  and allies stay there, as do all of them while the ground moves under them (a level with movers);
 - what asks for the enemies near a point goes by a grid (`EnemyCells`);
 - only those within 30 m of the camera cast shadows: all of them in every shadow cascade cost the graphics card several
   times what drawing them does;

@@ -1,8 +1,8 @@
 class_name ViewControl
 ## Client: what a mod's "camera.update" may take over besides distance and field of view: the camera's whole transform,
-## hiding the followed hero, and aiming that suits such a camera. The aim is still the yaw and pitch of the input frame,
-## so the server learns it the way it always does. Applied last, over the camera's arm, the spectator camera and the
-## evacuation's. A cutscene's camera (Scenes) goes over the mod's.
+## hiding the followed hero, enemies in the way of him, and aiming that suits such a camera. The aim is still the yaw
+## and pitch of the input frame, so the server learns it the way it always does. Applied last, over the camera's arm,
+## the spectator camera and the evacuation's. A cutscene's camera (Scenes) goes over the mod's.
 
 ## Metres above the ground under the cursor that shots fly at, unless "aim_height" says otherwise.
 const CURSOR_HEIGHT := 1.0
@@ -19,8 +19,8 @@ static func offer(ctx: Dictionary, local: Player, followed: Player) -> Dictionar
 	if followed != local:
 		yaw = local.camera_rig.global_rotation.y
 		pitch = local.camera_rig.global_rotation.x
-	ctx.merge({"transform": null, "hide_hero": false, "aim": null, "aim_dir": null, "aim_cursor": false,
-		"aim_height": CURSOR_HEIGHT, "move_yaw": null, "at": at, "eye": followed.eye(at, yaw), "yaw": yaw,
+	ctx.merge({"transform": null, "hide_hero": false, "see_through": true, "aim": null, "aim_dir": null,
+		"aim_cursor": false, "aim_height": CURSOR_HEIGHT, "move_yaw": null, "at": at, "eye": followed.eye(at, yaw), "yaw": yaw,
 		"pitch": pitch, "pad": Gamepad.active, "stick": Gamepad.shape(Gamepad.stick(true),
 			float(Settings.values.pad_deadzone_right), 1.0) if Gamepad.active else Vector2.ZERO,
 		"placing": local.zone_aim != null and local.zone_aim.active()})
@@ -42,6 +42,10 @@ static func apply(local: Player, followed: Player, ctx: Dictionary) -> void:
 		var wanted: Transform3D = transform
 		camera.global_transform = Transform3D(wanted.basis.orthonormalized(), wanted.origin)
 	local.hide_for_camera(followed if hide else null)
+	if local.world.enemy_view:
+		var clears := not hide and scene.is_empty() and bool(ctx.get("see_through", true))
+		var at := followed.visual.global_position if followed.visual else followed.position
+		local.world.enemy_view.watch(at + followed.middle() - followed.position if clears else null, followed.size_scale())
 	var point: Variant = null
 	local.move_yaw = NAN
 	if followed == local and local.alive and not local.world.paused and scene.is_empty():
