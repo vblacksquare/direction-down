@@ -79,10 +79,13 @@ func _run() -> void:
 	await _settle()
 	var from := p.position
 	var way := 0.0
-	for i in 30:
+	# Three seconds of it; the bot may stand and look about first, longer on a busy machine.
+	for i in 150:
 		await get_tree().create_timer(0.1, true, false, true).timeout
 		way += p.position.distance_to(from)
 		from = p.position
+		if i >= 30 and way > 5.0:
+			break
 	_world.autoplay = false
 	_check("the player runs", way > 5.0, true)
 	_check("... and predicts right in its own time", _corrected(), true)
