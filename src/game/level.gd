@@ -158,10 +158,11 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	var told := false
 	if prep == null:
 		prep = LevelPrep.new(run_seed, str(info.get("planet", "")), rules)
-		var own := own_layout(planet, run_seed, pieces, rules)
+		var threaded := planet != null and planet.generator_threaded
+		var own: LevelGenerator.Layout = null if threaded else own_layout(planet, run_seed, pieces, rules)
 		var shape := planet.shape if planet else Callable()
 		if _spread:
-			told = own == null
+			told = own == null and not threaded
 			var total := int(rules.map_blocks) + 2 * int(rules.ring_blocks)
 			var ring := int(rules.ring_blocks)
 			prep.start(pieces, shape, true, func(placements: Array[Dictionary]) -> void:
