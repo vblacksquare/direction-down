@@ -416,6 +416,30 @@ func _check_menu() -> void:
 	var player := stage.animator.player
 	_check("ready, she breathes on instead of freezing", [str(player.current_animation), player.speed_scale], ["ready", 1.0])
 	stage.free()
+	_check_way_home()
+
+
+## Aboard at the end of a run the second of her kind hangs clear of the deck, her hands still clasped behind her.
+func _check_way_home() -> void:
+	var deck := Node3D.new()
+	add_child(deck)
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Color.WHITE), Models.path_of("mage"))
+	deck.add_child(model)
+	var rest := HeroRest.new(model, {}, 1)
+	rest.advance(0.0, STEP)
+	var sk: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	sk.force_update_all_bone_transforms()
+	var at := func(bone: String) -> Vector3:
+		return deck.to_local(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin)
+	var chest: Vector3 = at.call("chest")
+	for side: String in [".L", ".R"]:
+		var hand: Vector3 = at.call("hand" + side)
+		var elbow: Vector3 = at.call("forearm" + side)
+		_check("on the way home her %s hand is behind her, low" % side, hand.z > chest.z + 0.08 and hand.y < chest.y - 0.1,
+				true, [hand, chest])
+		_check("... and its elbow under the shoulder", elbow.y < at.call("upper_arm" + side).y - 0.08, true, elbow)
+		_check("... and that foot clear of the deck", at.call("foot" + side).y > 0.15, true, at.call("foot" + side))
+	deck.free()
 
 
 func _finish() -> void:

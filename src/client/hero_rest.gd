@@ -50,20 +50,18 @@ const MAGE_KNEEL := {"height": 0.72, "bones": {
 	"upper_arm.L": Vector3(-0.2, -0.96, -0.2), "forearm.L": Vector3(0.3, -0.62, -0.72), "hand.L": Vector3(0.4, -0.5, -0.77),
 	"upper_arm.R": Vector3(0.2, -0.96, -0.2), "forearm.R": Vector3(-0.3, -0.66, -0.69), "hand.R": Vector3(-0.4, -0.55, -0.73)},
 	"float": 0.03}
-## ... or she hangs upright and looks down.
-const MAGE_HANG := {"height": 1.12, "bones": {
-	"spine": Vector3(0.0, 0.99, -0.1), "chest": Vector3(0.0, 0.96, -0.28), "neck": Vector3(0.0, 0.83, -0.56),
-	"head": Vector3(0.06, 0.74, -0.67),
-	"thigh.L": Vector3(-0.04, -0.98, -0.2), "shin.L": Vector3(0.0, -0.9, 0.43), "foot.L": Vector3(0.0, -0.95, 0.3),
-	"thigh.R": Vector3(0.05, -1.0, -0.04), "shin.R": Vector3(0.0, -0.98, 0.18), "foot.R": Vector3(0.0, -0.95, 0.3),
-	"upper_arm.L": Vector3(-0.26, -0.96, -0.02), "forearm.L": Vector3(-0.14, -0.98, -0.12), "hand.L": Vector3(-0.05, -1.0, -0.1),
-	"upper_arm.R": Vector3(0.26, -0.96, -0.02), "forearm.R": Vector3(0.14, -0.98, -0.12), "hand.R": Vector3(0.05, -1.0, -0.1)},
+## ... or she hangs upright clear of the deck and looks down, one knee drawn a little forward. Her back and arms are
+## not named: they stay as her hover clip has them, the hands clasped behind her. A slumped back would tip them up.
+const MAGE_HANG := {"height": 1.22, "clip": "hover", "bones": {
+	"neck": Vector3(0.0, 0.83, -0.56), "head": Vector3(0.06, 0.74, -0.67),
+	"thigh.L": Vector3(-0.03, -0.99, -0.12), "shin.L": Vector3(0.0, -0.96, 0.28), "foot.L": Vector3(0.0, -0.93, 0.37),
+	"thigh.R": Vector3(0.03, -0.93, -0.36), "shin.R": Vector3(0.0, -0.85, 0.53), "foot.R": Vector3(0.0, -0.9, 0.44)},
 	"float": 0.035}
 
 ## The bones' poses of the biped, one after another for heroes of one party so that no two sit alike.
 const BIPED: Array[Dictionary] = [SIT, LEAN, STAND]
 const MAGE: Array[Dictionary] = [MAGE_KNEEL, MAGE_HANG]
-## Seconds into the idle clip the rest of the body is taken at (the mage's cloak).
+## Seconds into the clip (idle, or the pose's own) the rest of the body is taken at.
 const CLIP_AT := 0.4
 ## Breathing: radians the chest moves by, and seconds of a breath.
 const BREATH := 0.012
@@ -94,17 +92,18 @@ func _init(p_model: Node3D, rig: Dictionary, turn: int) -> void:
 			return {}
 		return
 	var found := model.find_children("*", "Skeleton3D", true, false)
+	if not found.is_empty():
+		_skeleton = found[0]
+		if ALONG.keys().all(func(bone: String) -> bool: return _skeleton.find_bone(bone) >= 0):
+			var choices := MAGE if _skeleton.find_bone("cloak_in_0.L") >= 0 else BIPED
+			_pose = choices[turn % choices.size()]
 	_player = Models.animation_player(model)
 	if _player:
-		_player.play(AnimStates.IDLE)
+		var clip := str(_pose.get("clip", ""))  # the parts the pose does not name stay as this clip has them
+		_player.play(clip if clip != "" and _player.has_animation(clip) else AnimStates.IDLE)
 		_player.seek(CLIP_AT, true)
 		_player.pause()
-	if found.is_empty():
-		return
-	_skeleton = found[0]
-	if ALONG.keys().all(func(bone: String) -> bool: return _skeleton.find_bone(bone) >= 0):
-		var choices := MAGE if _skeleton.find_bone("cloak_in_0.L") >= 0 else BIPED
-		_pose = choices[turn % choices.size()]
+	if not _pose.is_empty():
 		_bend(_pose)
 		_chest = _skeleton.find_bone("chest")
 		_chest_rest = _skeleton.get_bone_pose_rotation(_chest)
