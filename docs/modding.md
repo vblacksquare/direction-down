@@ -993,7 +993,7 @@ its lights and environment), `hero` to false to leave the hero out, and `camera`
 elsewhere. It runs each time the menu comes back, so build a new node every time.
 
 `menu.ready` may move and remove the game's own parts of `box`. They are its children by name: `NameRow`, `Gap`,
-`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
+`Continue`, `SaveText`, `Play`, `Connect`, `JoinRow`, `Servers`, `LastRun`, `Items`, `Stats`, `Achievements`, `Journal`, `Mods`,
 `Settings`, `Intro`, `Quit` (some are there only when the game has what they show: ask with `box.has_node`).
 
 ```gdscript

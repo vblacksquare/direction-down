@@ -41,12 +41,12 @@ func _totals(data: Dictionary) -> void:
 	var rows: Array = []
 	for key: String in ["runs", "wins", "planets", "deaths", "kills", "damage"]:
 		rows.append(["STATS_" + key.to_upper(), str(t[key])])
-	rows.append(["STATS_PLAY_TIME", _time(t.play_time)])
+	rows.append(["STATS_PLAY_TIME", time_text(t.play_time)])
 	columns.add_child(_column("STATS_TOTALS", rows))
 	columns.add_child(_column("STATS_BEST", [
-		["STATS_LONGEST_RUN", _time(best.longest_run) if best.longest_run > 0.0 else "—"],
+		["STATS_LONGEST_RUN", time_text(best.longest_run) if best.longest_run > 0.0 else "—"],
 		["STATS_HIGHEST_DIFFICULTY", "%.1f" % best.highest_difficulty if best.highest_difficulty > 0.0 else "—"],
-		["STATS_FASTEST_WIN", _time(best.fastest_win) if best.fastest_win > 0.0 else "—"],
+		["STATS_FASTEST_WIN", time_text(best.fastest_win) if best.fastest_win > 0.0 else "—"],
 		["STATS_MOST_PLANETS", "%d" % best.most_planets if best.most_planets > 0.0 else "—"]]))
 
 
@@ -164,7 +164,7 @@ func _row(grid: GridContainer, key: String, value: String) -> Label:
 
 
 ## 75 -> "01:15", 3700 -> "1:01:40".
-static func _time(seconds: float) -> String:
+static func time_text(seconds: float) -> String:
 	var s := int(seconds)
 	if s < 3600:
 		return "%02d:%02d" % [s / 60, s % 60]
