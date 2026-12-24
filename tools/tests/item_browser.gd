@@ -55,8 +55,8 @@ func _check_pack() -> void:
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
 	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
 	_check("chests never draw the pack", ItemBrowser.chance("innate"), 0.0)
-	_check("the other packs have the same chance", ["base", "harvest", "brink", "vows"].map(
-		func(id: String) -> float: return ItemBrowser.chance(id)), [25.0, 25.0, 25.0, 25.0])
+	_check("the other packs have the same chance", ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"].map(
+		func(id: String) -> float: return ItemBrowser.chance(id)), [12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5])
 	_check("every pack has a picture", Content.packs.values().filter(func(d: PackDef) -> bool:
 		return HudStyle.icon(d.mod_id, "pack_" + d.id) == null).map(func(d: PackDef) -> String: return d.id), [])
 	_check("every card to be found has one", Content.items.values().filter(func(d: ItemDef) -> bool:
@@ -93,7 +93,7 @@ func _check_browser() -> void:
 	Hooks.on("items.page", note)
 	var page := menu.open_items()
 	await _frames(2)
-	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink", "vows"])
+	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"])
 	_check("... whose name stays clear of the picture", page._pack_cards.values().filter(func(c: Control) -> bool:
 		var title: Label = c.find_children("*", "Label", true, false)[0]
 		return title.get_global_rect().position.y < (c.get_node("Picture") as Control).get_global_rect().end.y - 4.0).map(
@@ -138,7 +138,7 @@ func _check_mod_pack() -> void:
 	var page := ItemBrowser.new()
 	add_child(page)
 	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(),
-		["base", "innate", "harvest", "brink", "vows", "test_pack"])
+		["base", "innate", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "test_pack"])
 	_check("... a hand of its cards in place of a picture", page._pack_cards.test_pack.has_node("Picture"), false)
 	page.show_pack("test_pack")
 	await _frames(3)

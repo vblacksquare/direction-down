@@ -59,6 +59,11 @@ const CoastFauna := preload("coast_fauna.gd")
 const BasePack := preload("base_pack.gd")
 const HarvestPack := preload("harvest_pack.gd")
 const BrinkPack := preload("brink_pack.gd")
+const ArsenalPack := preload("arsenal_pack.gd")
+const RequiemPack := preload("requiem_pack.gd")
+const BastionPack := preload("bastion_pack.gd")
+const RelicsPack := preload("relics_pack.gd")
+const Seekers := preload("seekers.gd")
 const InnatePack := preload("innate_pack.gd")
 const Walker := preload("walker.gd")
 const Weather := preload("weather.gd")
@@ -179,6 +184,10 @@ func _register_sounds() -> void:
 	s.call("walker_step", "walker", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
 	s.call("slide", "weapons", 0, -13.0)
+	# What the cards send (seekers.gd). The lyre's pitch is its note.
+	s.call("rocket_launch", "weapons", 3, -9.0, {"max_voices": 4, "min_interval": 0.05})
+	s.call("rocket_blast", "weapons", 3, -5.0, {"max_voices": 4, "min_interval": 0.05, "max_distance": 60.0})
+	s.call("lyre", "weapons", 1, -6.0, {"max_voices": 5, "min_interval": 0.04, "pitch_random": 0.0})
 	# Played by the game: the local player's hits and what happens to the players. The notes in hit_crit, kill
 	# and the pickups are in the music's key, so their pitch stays put.
 	s.call("hit", "hits", 6, -5.5, {"max_voices": 3, "min_interval": 0.05, "pitch_random": 0.1})
@@ -448,6 +457,11 @@ func _register_items() -> void:
 	Threats.register(api)
 	HarvestPack.register(api)
 	BrinkPack.register(api)
+	Seekers.register(api)
+	ArsenalPack.register(api)
+	RequiemPack.register(api)
+	BastionPack.register(api)
+	RelicsPack.register(api)
 	UnlockContent.new(api).register()
 
 

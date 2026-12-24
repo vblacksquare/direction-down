@@ -471,7 +471,7 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
-| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
+| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `droppable` (see Passing items), `ability` (id of the ability it grants), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
@@ -630,7 +630,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
-`mods/core/harvest_pack.gd` and `mods/core/brink_pack.gd` are thirty examples.
+`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd` and `relics_pack.gd` are the
+examples.
 
 ```gdscript
 api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,
@@ -647,11 +648,14 @@ api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"he
 | `land` | Came down after at least 0.4 s off the ground | players |
 | `tick` | Every 0.25 s | all |
 | `dying` | `func(t) -> bool`: about to die; true keeps them alive with `t.hp` | players |
+| `hurt` | Somebody's blow (`t.target`, `t.amount`) has hurt the owner, who lives; not damage over time or items (since API 1.20) | all |
+| `guard` | `func(t) -> float`: such a blow is about to land: the share of it to take off, 1 for all of it; the strongest item counts (since API 1.20) | all |
+| `loot` | Got an item out of a chest or an altar (`t.loot` is what `object.used` was told; since API 1.20) | players |
 
 Give a card with only player triggers `enemy_allowed: false`, or enemies are dealt cards that do nothing for them.
 
 `t` (`ItemTriggers.Trigger`) carries `world`, `owner`, `stacks`, `item` and what the trigger is about: `target`,
-`amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite` (kill);
+`amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite`, `victim` (kill: the enemy's id, since API 1.20);
 `ability`; `air_time` (land); `chain`. Its calls:
 
 | Call | What it does |
@@ -665,6 +669,9 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 | `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
 | `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
 | `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn |
+| `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20) |
+| `notes()` | A dictionary the item keeps for this owner until the next level (since API 1.20) |
+| `still_for()` | Seconds the owner has stood on one spot (since API 1.20) |
 | `is_player()`, `health_share()`, `health_share_of(body)`, `sliding()`, `airborne()`, `moving_fast()` | About the owner. The last three still hold for 0.6 s after |
 
 `t.triggers.ready(t, seconds)` is a cooldown of the item's for this owner, `t.triggers.count(t)` a number it keeps
