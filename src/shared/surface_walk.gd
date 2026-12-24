@@ -525,6 +525,8 @@ static func _wall_ahead(space: PhysicsDirectSpaceState3D, c: Vector3, ride: floa
 	var far := ride + GRAB * ride / RIDE + maxf(v.dot(way), 0.0) * delta
 	for low: float in [0.0, 0.6]:
 		var from := c - Vector3.UP * ride * low
+		if low > 0.0 and not _ray(space, c, from - Vector3.UP * ride * 0.15).is_empty():
+			continue  # in what it stands on, or right at it: from there it would take hold of the underside of a thin roof
 		var hit := _ray(space, from, from + way * far)
 		if not hit.is_empty() and (hit.normal as Vector3).y < STEEP and (hit.normal as Vector3).dot(way) < -HEAD_ON:
 			return hit
