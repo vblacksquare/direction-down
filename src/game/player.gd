@@ -204,6 +204,8 @@ var _camera_hides: Player
 ## Owning client: what "camera.update" left this frame.
 var _view: Dictionary = {}
 var _sounds: PlayerSounds
+## Client: his splashes as he falls into water.
+var water_entry := WaterEntry.new()
 
 var _bot_timer := 0.0
 var _bot_move := Vector2.ZERO
@@ -1231,6 +1233,7 @@ func _process(delta: float) -> void:
 		visual.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
 		_follow_mount()
 		_pose()
+		_meet_water(p, delta)
 		_sounds.advance(p, delta)
 		if camera_rig:
 			var real_delta := MatchClock.real_delta(delta)
@@ -1253,9 +1256,17 @@ func _process(delta: float) -> void:
 		zone_aim.follow(world, peer_id, p - position)
 	else:
 		_interpolate_remote()
+		_meet_water(visual.global_position, delta)
 		_follow_mount()
 		_pose()
 	_lie(delta)
+
+
+func _meet_water(feet: Vector3, delta: float) -> void:
+	if _arriving or waiting or (not is_local and snaps.is_empty()):
+		water_entry.forget()
+	else:
+		water_entry.follow(self, feet, delta)
 
 
 ## Client: he enters the world, or a new run begins: he comes into being out of a cloud (PlayerAnimator.appear) as soon

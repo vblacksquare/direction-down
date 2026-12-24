@@ -69,6 +69,9 @@ Every file is about equally loud; `volume_db` puts it in its place. The place is
 `Settings._mix` adds three effects: a compressor on `SFX` (a horde presses itself down instead of piling
 up), one on `Music` that listens to `SFX` (the music steps back under loud blows) and a limiter on `Master`.
 
+Under water `WaterMuffle` puts a light low pass (2 kHz) before that limiter, over everything: while the eye is under the
+surface, and for just under a second as the local player plunges in (the water seldom closes over his head).
+
 ## Weapons and abilities
 
 `AbilityDef.sound`: the owner hears it at once (prediction), the others from the `ability` client event.
@@ -114,6 +117,7 @@ The Walker is steel and hydraulics (all from recordings):
 | `barrier_gain`, `barrier_hit`, `barrier_break` | the barrier grows, shrinks, is gone | glass and energy | 1, 3, 1 |
 | `player_died`, `player_revived` | the player dies; anybody comes back, or the player appears as a run begins | a fall and a power-down; a rising chord | 1 each |
 | `step`, `jump`, `jump_double`, `land` | movement | boots on gravel; a thruster for the air jump | 8, 3, 2, 4 |
+| `water_splash` | any player falls into water (`WaterEntry`), quieter from a low drop; it covers `land` | a slap on the surface, water raining back, bubbles closing | 4 |
 
 ## Status effects and procs
 

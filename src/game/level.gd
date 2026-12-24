@@ -356,6 +356,15 @@ func is_water(x: float, z: float, margin: float = 0.0) -> bool:
 	return layout.is_water(x, z, margin)
 
 
+## The height of the water at (x, z), a pond's, the river's or the tide's; LevelGenerator.WATER_NONE where there is
+## none. The ground may still stand higher (is_water).
+func water_surface(x: float, z: float) -> float:
+	var surface := layout.water_at(x, z)
+	if tide and height_at(x, z) < tide.height:
+		surface = maxf(surface, tide.height)
+	return surface
+
+
 ## How thickly grass grows at (x, z), 0 to 1; 0 on a level built without a picture.
 func grass_at(x: float, z: float) -> float:
 	var n := layout.samples()

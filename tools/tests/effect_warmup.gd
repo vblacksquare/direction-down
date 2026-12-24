@@ -10,7 +10,7 @@ const SHADERS := ["pickup_glow", "toon", "ghost_lightning", "blade_trail", "blad
 	"flames", "area_particles", "enemy_burn", "outline_burn", "ghost_splash", "ghost_trail",
 	"precipitation", "rain_splash", "lightning", "hellfire", "hellfire_flames",
 	"hellfire_soft", "hellfire_embers", "ground_mark", "underwater_dim", "underwater_haze",
-	"orbital_sight", "orbital_light", "void_fog"]
+	"orbital_sight", "orbital_light", "void_fog", "water_splash"]
 
 var _failed := 0
 

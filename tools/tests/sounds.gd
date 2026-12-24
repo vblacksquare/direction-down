@@ -8,8 +8,8 @@ extends Node
 
 ## Ids the engine plays by itself (src/), not named by any definition.
 const GAME_SOUNDS := ["hit", "hit_crit", "hurt", "player_died", "ally_died", "player_revived", "hud_message",
-	"chain_arc", "ghost_grasp", "chest_open", "run_won", "run_lost", "pause", "step", "land", "amb_planet", "amb_pillar",
-	"ui_hover", "ui_click", "ui_slider", "ui_back", "ui_error", "kill", "ability_denied", "countdown_tick", "gold",
+	"chain_arc", "ghost_grasp", "chest_open", "run_won", "run_lost", "pause", "step", "land", "water_splash", "amb_planet",
+	"amb_pillar", "ui_hover", "ui_click", "ui_slider", "ui_back", "ui_error", "kill", "ability_denied", "countdown_tick", "gold",
 	"jump", "jump_double", "slide", "low_health", "barrier_gain", "barrier_hit", "barrier_break",
 	"sight_part", "orbital_charge", "orbital_strike", "evacuation_alarm", "void_fog", "tide_horn", "toast",
 	"ping_claim", "chat_line", "enemy_rise", "enemy_condense"]
@@ -152,6 +152,12 @@ func _check_body() -> void:
 	p.velocity.y = 0.0
 	p.motor["grounded"] = true
 	_check("a landing", _heard(body), ["land"])
+	p.motor["grounded"] = false
+	_heard(body, 0.5)
+	p.motor["grounded"] = true
+	p.water_entry.since = 0.1
+	_check("under a splash it is not heard", _heard(body), [])
+	p.water_entry.since = INF
 	p.gold += 5.0
 	p.barrier[0] = 20.0
 	_check("gold and a barrier", _heard(body), ["barrier_gain", "gold"])

@@ -409,6 +409,9 @@ The colour and the clarity are `water_color` and `water_clarity` of `LevelAtmosp
 `water_color` too, and `water_waves`, `water_foam` and `water_flow` say how much it moves, how much foam it throws and how
 fast a river is seen to run: a planet, a weather or a mod's `level.atmosphere` can change them.
 
+A player who falls into water, not one who wades in, throws up a splash (`WaterEntry`, the effect and the sound
+`water_splash`), and `WaterMuffle` dulls the whole mix a little under the surface (docs/sounds.md, Mix).
+
 #### Structures (`relic.gdshader`, `RelicMaterials`)
 
 `RelicMaterials.dress` swaps the flat materials of the piece models, by name, for the textured ones: stone (`hull`),

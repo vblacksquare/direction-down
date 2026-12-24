@@ -21,7 +21,7 @@ const SECONDS := 1.0
 ## The effects _play() draws itself; a mod's change to one of them is drawn by that. "dash_trail" needs a hero who
 ## runs, so it is not drawn at all.
 const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
-	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense"]
+	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense", "water_splash"]
 
 var _world: World
 var _hero: Node3D
@@ -293,6 +293,7 @@ func _group_plays() -> Array[Callable]:
 			_stage.add_child(tiny)
 			LightningStroke.strike(tiny, Vector3.ZERO, Vector3(0.0, 0.0, 200.0), 1, 0.0),
 		func() -> void: Fx.show("ghost_lightning", _stage, {"from": PLACE - side, "to": PLACE + side}),
+		func() -> void: Fx.show("water_splash", _stage, {"position": PLACE}),
 		func() -> void:
 			if _world.projectile_view:
 				_world.projectile_view.stop(-1, PLACE, 0.0)

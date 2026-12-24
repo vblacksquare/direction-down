@@ -8,6 +8,8 @@ extends Node
 const STEP_LENGTH := 1.7
 ## A fall shorter than this many seconds lands without a sound.
 const LAND_AIR_TIME := 0.35
+## So soon after a splash the feet meet the bed under water: that is not heard, seconds.
+const SPLASH_COVERS := 0.5
 ## The heartbeat starts under this share of the health.
 const LOW_HEALTH := 0.25
 ## An upward speed gained in one frame that is at least this share of a jump's is a jump.
@@ -72,7 +74,8 @@ func _jumps(running: bool) -> void:
 func _footsteps(pos: Vector3, delta: float, running: bool) -> void:
 	if running and bool(_player.motor["grounded"]):
 		if _air_time > LAND_AIR_TIME:
-			Sfx.play("land")
+			if _player.water_entry.since > SPLASH_COVERS:
+				Sfx.play("land")
 			_step_left = STEP_LENGTH * 0.5
 		var way := pos - _last_pos
 		var moved := way.length() if SurfaceWalk.normal(_player.motor) != Vector3.ZERO else Vector2(way.x, way.z).length()

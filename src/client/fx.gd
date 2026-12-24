@@ -6,7 +6,7 @@ class_name Fx
 ## The effects of the game a mod may draw over or recolour.
 const BUILTIN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
 	"ghost_lightning", "ghost_splash", "ghost_grasp", "projectile_impact", "dash_trail", "slide_ward", "slide_slick",
-	"slide_cut", "blade_trail", "gain", "enemy_rise", "enemy_condense"]
+	"slide_cut", "blade_trail", "gain", "enemy_rise", "enemy_condense", "water_splash"]
 
 const MAX_NUMBERS := 60
 
@@ -102,6 +102,8 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 			if color != null:
 				splash.tint(color)
 			return splash
+		"water_splash":
+			return WaterSplash.burst(parent, at, float(args.get("power", 1.0)) * size, _or(color, WaterSplash.COLOR), time)
 		"ghost_grasp":
 			return GhostGrasp.fall(parent, at, float(args.get("radius", 1.0)), float(args.get("seconds", 1.0)),
 				args.get("viewer"), args.get("middle", Vector3.INF), _or(color, GhostGrasp.COLOR))

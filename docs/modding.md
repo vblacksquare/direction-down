@@ -1988,6 +1988,7 @@ again replaces that sound everywhere:
 | `run_won`, `run_lost`, `pause` | End of the run; the match pauses or resumes |
 | `kill` | The local player's kill, over the enemy's own death sound |
 | `step`, `jump`, `jump_double`, `land`, `slide` | The local player's movement (`slide` loops) |
+| `water_splash` | A player falls into water |
 | `low_health` | Loops while the local player's health is under 25% |
 | `barrier_gain`, `barrier_hit`, `barrier_break` | The local player's barrier grows, shrinks, is gone |
 | `gold` | The local player's gold grows |
@@ -2490,6 +2491,7 @@ same lookup, so a change reaches every use of them:
 | `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
 | `ghost_lightning` | The bolt of the ghost hand and its chain | `from, to, hand, skin, power` |
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
+| `water_splash` | A player falls into water, on its surface | `power` (1: a jump from the bank), `player` |
 | `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
 | `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0) |
 | `dash_trail` | What a dash leaves behind (`play` gets the player as `args.player`) | `player` |

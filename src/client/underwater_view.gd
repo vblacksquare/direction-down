@@ -11,6 +11,8 @@ const SWAY_DEPTH := 0.3
 
 ## How far the eye is under the surface, metres; 0 above it or where there is no water.
 var depth := 0.0
+## What it does to the sound.
+var muffle := WaterMuffle.new(self)
 var _dim := _material(preload("res://src/client/underwater_dim.gdshader"), 126)
 var _haze := _material(preload("res://src/client/underwater_haze.gdshader"), 127)
 var _lens := ShaderMaterial.new()
@@ -27,15 +29,14 @@ func _init() -> void:
 	_picture.visible = false
 	_picture.add_child(_lens_rect(_lens))
 	add_child(_picture)
+	add_child(muffle)
 
 
 ## Every frame, once the camera stands. level: may be null.
 func update(level: Level, camera: Camera3D) -> void:
 	# The eye is off the camera by the shake.
 	var eye := camera.global_transform * Vector3(camera.h_offset, camera.v_offset, 0.0)
-	var surface := level.layout.water_at(eye.x, eye.z) if level and level.layout else LevelGenerator.WATER_NONE
-	if level and level.layout and level.tide and level.height_at(eye.x, eye.z) < level.tide.height:
-		surface = maxf(surface, level.tide.height)
+	var surface := level.water_surface(eye.x, eye.z) if level and level.layout else LevelGenerator.WATER_NONE
 	depth = maxf(surface - eye.y, 0.0)
 	visible = surface > LevelGenerator.WATER_NONE and eye.y < surface + LENS
 	_picture.visible = depth > 0.0
