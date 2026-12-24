@@ -66,7 +66,7 @@ func _ready() -> void:
 	line.add_theme_color_override("font_outline_color", Color(UiStyle.ink, 0.8))
 	line.add_theme_constant_override("outline_size", 8)
 	add_child(line)
-	line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	line.anchor_top = 0.72
 	line.anchor_bottom = 1.0 - BAR
 	line.anchor_left = 0.12
@@ -76,7 +76,7 @@ func _ready() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(hint)
-	hint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hint.anchor_top = 1.0 - BAR
 	hint.offset_right = -32.0
 	if _stage:
@@ -145,12 +145,13 @@ func _input(event: InputEvent) -> void:
 		finish()
 
 
+## The anchors alone place what follows: without its offsets reset a Control keeps the empty rect it was added with.
 func _block(color: Color, top: float, bottom: float) -> ColorRect:
 	var rect := ColorRect.new()
 	rect.color = color
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rect)
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.anchor_top = top
 	rect.anchor_bottom = bottom
 	return rect
