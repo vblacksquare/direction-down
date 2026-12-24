@@ -84,7 +84,8 @@ func _check_level() -> void:
 	var tested := 0
 	var off := 0
 	for pl: Dictionary in _world.level.layout.placements:
-		if pl.kind != "piece" or not pl.props or by_id[pl.id].boxes.is_empty():
+		# Bare ground is the generator's own piece where a planet has none.
+		if pl.kind != "piece" or not pl.props or not by_id.has(pl.id) or by_id[pl.id].boxes.is_empty():
 			continue
 		for b: Array in by_id[pl.id].rotated_boxes(pl.rot):
 			var x: float = (floorf((pl.center.x + b[0]) / Level.HCELL) + 0.5) * Level.HCELL
