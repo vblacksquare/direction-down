@@ -34,8 +34,12 @@ printf '[display]\nwindow/size/viewport_width=%s\nwindow/size/viewport_height=%s
 # A script error then stops the game at the debugger and it sits there: run the same script headless to see it.
 python3 "$root/tools/showcase/sink.py" "$((port + 2))" &
 pids+=($!)
-sleep 0.3
-for _ in $(seq "$busy"); do
+# The engine gives up at once if nothing listens yet, and a loaded machine takes its time to start Python.
+for _ in $(seq 200); do
+	python3 -c "import socket; socket.create_connection(('127.0.0.1', $((port + 2))), 1)" 2>/dev/null && break
+	sleep 0.1
+done
+for ((i = 0; i < busy; i++)); do  # not seq: the macOS one counts "seq 0" as 1 0
 	python3 -c 'while True: pass' &
 	pids+=($!)
 done

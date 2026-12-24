@@ -61,7 +61,7 @@ func for_match(info: Dictionary, character: String) -> void:
 	# step a frame.
 	var path := Models.path_of(character)
 	for step: Callable in Models.player_steps(path):
-		_job([Models.PLAYER], step)
+		_job([path], step)
 	_job([Models.PLAYER, path], _hero.bind(path))
 
 
