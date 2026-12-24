@@ -72,6 +72,8 @@ static func run(subscriptions: Array) -> Array[String]:
 		for stat: String in def.stats:
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, "character " + def.id, "stat", stat, Content.stats.keys()))
+	for def: CharacterDef in Content.characters.values():
+		out.append_array(_shared_keys(def))
 	for def: EliteDef in Content.elites.values():
 		for item_id: String in def.items:
 			if not Content.items.has(item_id):
@@ -231,6 +233,29 @@ static func hint(wrong: String, names: Array) -> String:
 			best = str(n)
 			best_score = score
 	return " (did you mean \"%s\"?)" % best if best != "" else ""
+
+
+## Two abilities a character starts with on one key: pressing it fires both, and the HUD names the key twice. Only
+## what a mod brought is told of: the game's own characters share a key where they mean to.
+static func _shared_keys(who: CharacterDef) -> Array[String]:
+	var out: Array[String] = []
+	var taken: Dictionary = {}  # bind -> [ability id, mod of the item that grants it]
+	var starting: Dictionary = Content.innate_items(who.id)
+	starting.merge(who.items)
+	for item_id: String in starting:
+		var item: ItemDef = Content.items.get(item_id)
+		var ability: AbilityDef = Content.abilities.get(item.ability) if item else null
+		if ability == null or ability.bind == "":
+			continue
+		var other: Array = taken.get(ability.bind, [])
+		if other.is_empty():
+			taken[ability.bind] = [ability.id, item.mod_id]
+			continue
+		var mod_id := item.mod_id if item.mod_id != "core" else str(other[1])
+		if mod_id != "core" and ability.id != other[0]:
+			out.append("%s: character %s starts with two abilities on the key %s: %s and %s (the game's own: Q dash)"
+				% [mod_id, who.id, ability.bind, other[0], ability.id])
+	return out
 
 
 ## Effects a definition names by slot: {"tracer": id}.

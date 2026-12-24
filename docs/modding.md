@@ -157,6 +157,20 @@ of `mod.json` and fields of definitions, unknown hooks, handlers that take the w
 twice, names without texts, files that are not there, and scripts that don't compile. Give it the folders of the mods
 yours requires after its own. The game runs the same checks as it loads mods and writes them to the log.
 
+**Trying it with bots.** A match needs no window: start a server, then clients that play by themselves. `--bot` draws
+nothing and is the cheap one; `--autoplay` plays the same way in a client that draws, to look at your mod while it
+plays. Each prints a `[report]` when it leaves, and script errors go to its output:
+
+```bash
+godot --headless --path . -- --server --mod-dev=mods_src/my_mod --mode=my_mode --seed=1 --invulnerable
+godot --headless --path . -- --connect=127.0.0.1 --bot --name=A --mod-dev=mods_src/my_mod --quit-after-sec=60
+godot --path . -- --connect=127.0.0.1 --autoplay --character=my_hero --mod-dev=mods_src/my_mod
+```
+
+With the sources, `tools/tests/mods_net.sh <folder of mods_src> <seconds>` runs the server and two bots and fails on a
+script error, and `tools/tests/example_saltflat.gd` shows a test of a mod on a server world, run with
+`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/example_saltflat.gd`.
+
 An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
 
 ## Tools
@@ -180,7 +194,7 @@ do the same.
 
 **API stubs.** `--new-mod` also puts `addons/dd_api/` and a `project.godot` into the folder: open it as a project in
 Godot 4.8 and the editor completes and documents `ModApi`, `ModBase`, the definitions and the
-[stable members](stable-api.md) of `World` and the rest. They are declarations only, written from the game's own
+[stable members](stable-api.md) of `World` and the rest, their constants, and the singletons (`Content`, `Sfx`...). They are declarations only, written from the game's own
 scripts, so they are as new as the game that wrote them. They are never packed into the mod.
 
 ## Files
@@ -770,6 +784,9 @@ bursts out of it and flies to them (the effect `gain`, see [Effects](#effects));
 `object.used`, `camp.cleared` or an object's `choose`, and for `world.currencies.add(player, id, amount, reason, position)`
 with a place of your own.
 
+Gold is `player.gold`, on the server: take from it yourself after checking there is enough
+(`if player.gold >= price: player.gold -= price`), and the clients follow.
+
 `keep` false leaves it behind with each planet; `always` true shows it even at zero. Everything is cleared when a run
 starts over.
 
@@ -838,6 +855,15 @@ A panel that wants clicks or keys takes them itself: `world.capture_input("quest
 mods find it with `world.hud.part(name)`. For a HUD drawn all by a mod, `hud.update` gives every frame what the game's
 own shows (vitals with currencies, abilities with keys and cooldowns, items, effects, the boss, the hint in the middle),
 so nothing has to be dug out of the game's classes; hide the game's parts with `world.hud.part(name).hide()`.
+
+What `hud.update` holds (`mods_src/example_bellringer` draws cooldowns by it):
+
+| Key | What |
+| --- | --- |
+| `vitals` | `{hp, max_hp, barrier, mana, max_mana, gold, currencies, alive}` |
+| `abilities` | In the HUD's order, each `{id, name, key` (as written on the key)`, charges, max_charges, recharge` (seconds left)`, cooldown` (of a whole charge)`, mana_cost}` |
+| `items` | item id -> copies |
+| `effects` | `[{id, time, stacks}]` |
 
 ## Camera, aim and input
 
@@ -1742,6 +1768,28 @@ and in a replay. Use it, not `world.run_time`, for a move that goes by the clock
 | `scene.ended` | `world, scene, name, skipped, players` (peers who watched it): a scene is over, run through, skipped or stopped (since API 1.18) |
 <!-- move-hooks:end -->
 
+**The game's keys.** A movement hook reads them from its frame with `PlayerMotor.down(ctx.frame, key)` (since API
+1.21): `"jump"`, `"sprint"`, `"crouch"`, `"reload"`, `"interact"` while held, `"jump_pressed"` and
+`"interact_pressed"` in the one frame of the press. `ctx.frame` is otherwise the game's own and may change.
+
+**Doing something from a move.** A movement hook may only move the body and change `motor`: the owning client runs it
+again whenever the server corrects it, so a blow struck there would be struck many times, and on one side only. Count
+what happened in a field of `api.motor_state`, and act on the count on the server
+(`mods_src/example_bellringer`):
+
+```gdscript
+func _land(ctx: Dictionary) -> void:          # move.after: both sides
+	if ctx.motor.get("falling", false) and ctx.motor.get("grounded", false):
+		ctx.motor.falling = false
+		ctx.motor.slams += 1
+
+func _on_tick(ctx: Dictionary) -> void:       # run.tick: the server
+	for p: Player in ctx.world.players.values():
+		if p.motor.get("slams", 0) > _answered.get(p.peer_id, 0):
+			_quake(ctx.world, p)
+		_answered[p.peer_id] = p.motor.get("slams", 0)
+```
+
 **Keys.** `api.action` adds a key to the settings page: `id`, `bind` (default key, as for abilities; if something has
 it, the player has to choose one), `hold`. A `both` mod's key travels with the player's input: `ActionDef.pressed(frame, id)` in the
 hooks above, and `action.pressed` on the server for one without `hold`. A `client` mod reads its own with
@@ -1791,7 +1839,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `swing` | A blow made with the whole body: refused during a dash or slide |
 | `weapon` | Makes it a weapon of one of the classes, see [Weapon classes](#weapon-classes). `attack` and `hold` are then true by default, and `cooldown`, `use` and `play` come with the class |
 | `armed` | Refused while the player has a throwing weapon but none in the hand. Default: the same as `attack` |
-| `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`) |
+| `bind` | Default key: `"mouse_left"`, `"mouse_right"`, `"mouse_middle"` or a key name (`"Q"`). Every hero's dash is on `Q`, the game's own heroes keep their special power on `F` and `mouse_right`, and `E`, `R`, Space, Shift and Ctrl are the game's: the checker tells of two starting abilities on one key |
 | `primary` | The attack the stat `extra_rounds` is about. Default: the one bound to `mouse_left`. A throwing weapon holds that many more; any other goes off that many times more by itself, 0.1 s apart (sooner if its cooldown is shorter), free, with 40% of its damage and proc: `use` is called again with a `caster` that carries this `share`, which `Combat.deal` and projectiles count in, and `play` with `player.repeating` true |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `zone` | Radius in metres of the circle the player lays on the ground first, within `reach`: the key shows it, the left button uses the ability there, the right one or the key again cancels. In `use` the place is `world.zone_point(caster, reach)`. 0 = goes off at once |
@@ -2676,6 +2724,11 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 	"model": "models/my_chest.glb", "placement": "high", "mark": "chest", "rarities": {"red": 100.0}})
 ```
 
+The `object` your functions and hooks are given is a dictionary: `id`, `kind` (the id of its `api.map_object`), `pos`
+(`Vector3`), `used`, `tries`, `wins`, `state` (your own plain values). `world.objects.list` holds them all by id,
+`world.objects.add` returns the id of a new one, and `world.objects.price_of(player, object)` is what it costs that
+player now, `{currency, price}`: prices grow with the difficulty.
+
 | Field | Meaning |
 | --- | --- |
 | `count` | How many on the map. Members of a group use the group's count instead |
@@ -3474,6 +3527,12 @@ api.enemy({"id": "brute", "health": 900.0, "cost": 40.0, "weight": 0.2, "min_dif
 Like every boss it is never elite, pushed about or won over. Its kills are counted under its own id (`boss:brute` in
 achievements), not among the bosses beaten.
 
+**Enemies of your own placing.** `world.enemies.spawn(def_id, position, items, hp_mult)` (server) returns the slot of
+the new enemy, or -1; `items` and `hp_mult` may be left out (since API 1.21). `world.enemies.def_of(slot)` is the
+definition of who stands in a slot, `hp`, `max_hp` and `pos` hold the rest, and `alive[slot]` is 1 while it lives.
+To send enemies against a thing of your own rather than the players, give them a target in `enemy.target`
+(`mods_src/example_defense` marches them on a lamp).
+
 ## Enemy movement
 
 An enemy's definition decides how it gets to players; nothing else needs setting:
@@ -3713,6 +3772,12 @@ Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
 
 - `world.level` is a new node after a change: do not keep the old one.
 
+**Where the ground is.** `world.level.height_at(x, z)` is the height of the land there, on the server and the clients
+alike, for what you put down yourself (`world.objects.add`, `world.enemies.spawn`, `world.entities.spawn`);
+`world.level.ground_point(rng, room)` picks a free place on the map. In a generator of your own,
+`LevelGenerator.blank(map_blocks, ring_blocks)` is an empty flat layout: a square of `map_blocks` blocks of 10 m a side
+to play on and `ring_blocks` more on every side beyond the border (`mods_src/example_defense`).
+
 **Planets.** A level lies on a planet: `api.planet` describes one, and the server names it for each level: the mode's
 `planet` (where its runs begin), `world.change_level({"planet": "ice"})`, or `ctx.planet` in `level.choose`. The next
 level stays on the same planet unless told otherwise. Without a name it is the first planet, the game's own.
@@ -3773,6 +3838,21 @@ slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
 `ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too.
 
 `mods_src/example_journey` is a mode of three levels in a row.
+
+**The keys of `atmosphere`.** What is left out keeps the value of the first planet; the values themselves are
+`LevelAtmosphere.DEFAULTS` in the API stubs.
+
+| Group | Keys |
+| --- | --- |
+| Haze | `fog_color, fog_begin, fog_end, fog_curve, fog_max, fog_color_lost` (past the border) |
+| Ground mist | `mist_color, mist_density, mist_height, mist_falloff, mist_edge_fade, mist_air, mist_air_lost` |
+| The border | `border_color, border_density` |
+| Sun and light | `sun_pitch, sun_yaw` (degrees), `sun_color, sun_energy, ambient_energy` |
+| The picture | `exposure, saturation, contrast, tint` |
+| Sky | `sky_zenith, sky_horizon, sky_ground, sky_cloud, sky_sun, cloud_cover` |
+| The planet in the sky | `planet_radius` (0: none), `planet_dark, planet_light, planet_land, planet_air` |
+| Water | `water_color, water_clarity, water_waves, water_foam, water_flow` |
+| Ground | `meadow_green, meadow_moss, meadow_dry, soil_color, grass_amount` (0 to 1), `rock_color, structure_color` |
 
 ### The journey
 

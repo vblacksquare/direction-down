@@ -116,6 +116,7 @@ What `api.after` returns.
 | `func alive_player_targets() -> Array` | Server: `[peer, position]` of every living player |
 | `func call_tide(height: float, seconds: float = 6.0) -> bool` | Server: calls the sea to a height over some seconds; false on a level without a tide |
 | `func release_tide(seconds: float = 8.0) -> bool` | Server: gives a called sea back to its clock |
+| `func set_weather(id: String) -> bool` | Server, since API 1.21: brings a weather over the level and keeps it; "" gives the level its own back |
 | `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func item_open(id: String) -> bool` | Server: whether a card may be given: not locked, or somebody in the match has earned it |
 | `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home |
@@ -232,7 +233,7 @@ Client: visual effects by id, see `api.vfx`.
 | `var max_hp` |  |
 | `var items: Array[Dictionary]` | Item id -> count |
 | `var stats: Array[Dictionary]` |  |
-| `func spawn(def_id: String, at: Vector3, item_stacks: Dictionary, hp_mult: float, elite_id: String = "") -> int` | Places one; returns its slot, -1 if there is no such enemy |
+| `func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: float = 1.0, elite_id: String = "") -> int` | Places one; returns its slot, -1 if there is no such enemy |
 | `func kill(i: int) -> void` | Removes one: no reward and no `enemy.killed` |
 | `func add_items(i: int, extra: Dictionary) -> void` |  |
 | `func elite_of(i: int) -> EliteDef` | Its EliteDef, or null |
@@ -692,6 +693,7 @@ Static, on both sides.
 | `static func next_blow(state: Dictionary, blows: int) -> void` | The next blow of a combo |
 | `static func carried(state: Dictionary) -> bool` | Whether speed of a slide or jump carries the body |
 | `static func move_direction(frame: Array) -> Vector3` | Where the keys of a frame lead |
+| `static func down(frame: Array, key: String) -> bool` | Since API 1.21: whether a key of the game's ("jump", "crouch", "sprint"...) is down in a frame |
 | `static func aim_origin(pos: Vector3, yaw: float, size: float = 1.0) -> Vector3` | The eye of the crosshair |
 | `static func aim_dir(yaw: float, pitch: float) -> Vector3` | Its direction |
 

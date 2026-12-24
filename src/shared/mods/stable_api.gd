@@ -350,7 +350,8 @@ const LIST := {
 	"PlayerMotor": ["res://src/shared/player_motor.gd", "static, on both sides", {
 		"tuned": "One of `TUNING` for these stats", "burst": "A dash", "limit_speed": "Holds the speed down for a time",
 		"next_blow": "The next blow of a combo", "carried": "Whether speed of a slide or jump carries the body",
-		"move_direction": "Where the keys of a frame lead", "aim_origin": "The eye of the crosshair", "aim_dir": "Its direction",
+		"move_direction": "Where the keys of a frame lead",
+		"down": "Since API 1.21: whether a key of the game's (\"jump\", \"crouch\", \"sprint\"...) is down in a frame", "aim_origin": "The eye of the crosshair", "aim_dir": "Its direction",
 	}],
 }
 

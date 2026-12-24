@@ -23,6 +23,7 @@ func _physics_process(_delta: float) -> void:
 	_check_example()
 	_check_typos()
 	_check_hooks()
+	_check_keys()
 	print("[test] modding: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -72,6 +73,17 @@ func _check_hooks() -> void:
 	api.off("other_mod.charged", _count)
 	Hooks.emit("other_mod.charged", {})
 	_check("api.off removes the handler", _calls, 1)
+
+
+## A hero of a mod whose own ability sits on the key of the dash every hero has.
+func _check_keys() -> void:
+	var api := _activate(_info("key_mod"))
+	api.ability({"id": "key_shout", "bind": "Q"})
+	api.item({"id": "key_horn", "ability": "key_shout", "chest_allowed": false, "enemy_allowed": false})
+	api.character({"id": "key_hero", "items": {"key_horn": 1}})
+	var told := Mods.check().filter(func(p: String) -> bool: return "two abilities on the key" in p)
+	_check("two starting abilities on one key are told of", told,
+		["key_mod: character key_hero starts with two abilities on the key Q: dash and key_shout (the game's own: Q dash)"])
 
 
 # --- Helpers -------------------------------------------------------------------
