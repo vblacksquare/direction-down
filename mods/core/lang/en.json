@@ -198,6 +198,8 @@
 	"SETTING_FULLSCREEN": "Fullscreen",
 	"SETTING_VSYNC": "Vertical sync",
 	"SETTING_SSAO": "Ambient occlusion (SSAO)",
+	"SETTING_CLOUD_SHADOWS": "Cloud shadows",
+	"SETTING_GROUND_CLUMPS": "Ground variety",
 	"SETTING_VOLUMETRIC_FOG": "Volumetric fog",
 	"SETTING_FAR_SCENERY": "Far scenery (planet, horizon)",
 	"SETTING_MAX_FPS": "Frame rate limit",

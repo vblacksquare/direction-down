@@ -198,6 +198,8 @@
 	"SETTING_FULLSCREEN": "Полный экран",
 	"SETTING_VSYNC": "Вертикальная синхронизация",
 	"SETTING_SSAO": "Затенение углов (SSAO)",
+	"SETTING_CLOUD_SHADOWS": "Тени облаков",
+	"SETTING_GROUND_CLUMPS": "Разнообразие земли",
 	"SETTING_VOLUMETRIC_FOG": "Объёмный туман",
 	"SETTING_FAR_SCENERY": "Дальние виды (планета, горизонт)",
 	"SETTING_MAX_FPS": "Ограничение кадров в секунду",
