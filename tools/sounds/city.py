@@ -13,11 +13,11 @@ def toll(rng, seconds, freq, tau):
     return layers((ring, 1.0), (ghost(rng, [freq * 0.5], seconds, 0.6), 0.08), (thump(0.3, 140, 80, 0.02, 0.08), 0.4))
 
 
-@sound("ambience", variants=2, ogg=True)
+@sound("ambience", variants=3, ogg=True)
 def call_city_bell(rng, i):
     # The one bell tower, far off: two or three slow strokes, the upper voices lost on the way.
     strokes = layers(*[(toll(rng, 6.0, E3 * (1.0 if k < 2 else 0.891), 1.9), 0.9 - 0.12 * k, 2.4 * k)
-                       for k in range(2 + i)])
+                       for k in range(1 + i)])
     return finish(room(rng, lowpass(strokes, 1100), 3.2, 0.75, 120.0, 2500.0, early=False), 1.0, 90.0)
 
 

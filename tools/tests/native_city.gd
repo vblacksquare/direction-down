@@ -133,6 +133,7 @@ func _check_watch() -> void:
 		if _world.enemies.alive[i] and _world.enemies.defs[_world.enemies.etype[i]].id.begins_with("army_"):
 			army += 1
 	_check("the army is there from the start", army >= 6, true)
+	_check("... and its alarm is up", _world.director.alarms.raised.has("natives"), true)
 	if lamps.is_empty():
 		return
 
@@ -206,6 +207,7 @@ func _check_client() -> void:
 	_check("a client builds the same ground", [level.heights == server.heights, level.layout.boxes == server.layout.boxes],
 		[true, true])
 	var windows := 0
+	var lights := 0
 	for node: MeshInstance3D in level.find_children("*", "MeshInstance3D", true, false):
 		if node.mesh == null:
 			continue
@@ -213,7 +215,11 @@ func _check_client() -> void:
 			var material := node.mesh.surface_get_material(i) as ShaderMaterial
 			if material and material.shader.resource_path.ends_with("city_window.gdshader"):
 				windows += 1
+			elif material and material.shader.resource_path.ends_with("city_glow.gdshader"):
+				lights += 1
 	_check("its windows are its own to put out", windows > 200, true)
+	_check("... and what they light goes with them", lights > 200, true)
+	_check("its shade is not black", [level.air.fill_energy > 0.0, level.air.shadow_opacity < 0.7], [true, true])
 	_check("... and they go dark as the run goes on", [Lights.gone(0.0) < 0.25, Lights.gone(300.0) > Lights.gone(100.0),
 		Lights.gone(10000.0) < Lights.MOURNING], [true, true, true])
 	_check("it has a far bell tower", level.find_children("*", "", true, false).size() > 0

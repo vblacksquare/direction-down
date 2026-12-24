@@ -57,7 +57,9 @@ static func register(api: ModApi, planet: String) -> void:
 		"view": func(_def: EntityDef, entity: Dictionary) -> Node3D: return view.lamp(entity)})
 	api.entity({"id": DARK, "health": 0.0, "radius": 1.1, "height": HALF * 2.0, "mark": "",
 		"view": func(_def: EntityDef, entity: Dictionary) -> Node3D: return view.dark(entity)})
-	api.on("run.started", func(ctx: Dictionary) -> void: _light_up(ctx.world, planet))
+	api.on("run.started", func(ctx: Dictionary) -> void:
+		if is_instance_valid(ctx.world):
+			_light_up(ctx.world, planet))
 	api.on("level.changed", func(ctx: Dictionary) -> void: _light_up(ctx.world, planet))
 	# Nobody is left to work them once the city's keeper has fallen.
 	api.on("boss.killed", func(ctx: Dictionary) -> void: _all_out(ctx.world, planet))

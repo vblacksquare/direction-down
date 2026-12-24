@@ -12,9 +12,9 @@ const ID := "native_city"
 const DIR := "level/native_city"
 ## Who waits on the great square. One line to change once feature/planet-guardian is merged: "guardian".
 const BOSS := "rotten_treant"
-## The natives' army is here from the first minute: the alarm that brings its squad (army.gd).
+## The natives' army is here from the first minute: its alarm is up (army.gd), and guards are already posted on the
+## square's side of the city when the ship comes down, that far from the landing.
 const ALARM := "natives"
-## Guards already posted on the square's side of the city when the ship comes down, and how far from the landing.
 const GARRISON: Array[String] = ["army_bulwark", "army_bulwark", "army_mortar", "army_herald", "army_bulwark", "army_mortar"]
 const GARRISON_RADIUS := Vector2(55.0, 110.0)
 
@@ -37,17 +37,22 @@ const AIR := {
 	"sun_pitch": -19.0,
 	"sun_yaw": -52.0,
 	"sun_color": Color(0.7, 0.76, 1.0),
-	"sun_energy": 2.1,
-	"ambient_energy": 2.2,
+	"sun_energy": 1.7,
+	"ambient_energy": 6.5,
+	# The night is deep but nothing in it is black: stone, edges and a dark enemy read in the shade of the low sun.
+	"shadow_opacity": 0.57,
+	"fill_energy": 1.3,
+	"fill_color": Color(0.46, 0.55, 0.92),
+	"fill_pitch": -52.0,
 	"exposure": 1.04,
 	"saturation": 0.95,
-	"contrast": 1.08,
+	"contrast": 1.0,
 	"tint": Color(0.95, 0.97, 1.05),
 	"sky_zenith": Color(0.045, 0.06, 0.15),
 	"sky_horizon": Color(0.38, 0.37, 0.52),
-	"sky_ground": Color(0.12, 0.13, 0.19),
+	"sky_ground": Color(0.22, 0.25, 0.4),
 	"sky_cloud": Color(0.19, 0.2, 0.33),
-	"sky_sun": Color(0.72, 0.74, 1.0),
+	"sky_sun": Color(0.42, 0.44, 0.64),
 	"cloud_cover": 0.5,
 	"planet_radius": 0.21,
 	"planet_dark": Color(0.04, 0.045, 0.09),
@@ -80,9 +85,10 @@ static func register(api: ModApi) -> void:
 	_surroundings(api)
 	CityWatch.register(api, ID)
 	CityLights.register(api, ID)
-	# The garrison: the army's squad and a few posted guards, as soon as the ship is down.
+	# The garrison: posted as soon as the ship is down.
 	api.on("run.started", func(ctx: Dictionary) -> void:
-		if not ctx.resumed:
+		# (A mod may announce a run of its own, without all of the game's fields.)
+		if not ctx.get("resumed", false) and is_instance_valid(ctx.world):
 			_arrive(api, ctx.world))
 	api.on("level.changed", func(ctx: Dictionary) -> void: _arrive(api, ctx.world))
 
@@ -91,7 +97,7 @@ static func _sounds(api: ModApi) -> void:
 	api.sound({"id": "amb_city", "files": ["sounds/ambience/amb_city_loop.ogg"], "volume_db": -15.0, "loop": true,
 		"bus": "Ambience", "pitch_random": 0.0, "volume_random_db": 0.0})
 	api.sound({"id": "call_city_bell", "files": ["sounds/ambience/call_city_bell_01.ogg",
-		"sounds/ambience/call_city_bell_02.ogg"], "volume_db": -7.0, "bus": "Ambience", "pitch_random": 0.01,
+		"sounds/ambience/call_city_bell_02.ogg", "sounds/ambience/call_city_bell_03.ogg"], "volume_db": -7.0, "bus": "Ambience", "pitch_random": 0.01,
 		"volume_random_db": 1.0, "max_voices": 1})
 
 
@@ -114,8 +120,8 @@ static func _surroundings(api: ModApi) -> void:
 static func _arrive(api: ModApi, world: World) -> void:
 	if str(world.level_info().get("planet", "")) != ID:
 		return
-	if world.director.alarms.has_method("raise"):
-		world.director.alarms.raise(ALARM)
+	# The city is awake already: the army is let in without the horn and the signal flares.
+	world.director.alarms.raise(ALARM, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world.run_seed ^ 0x47415252
 	var toward: Vector2 = world.level.target_rect.get_center()
