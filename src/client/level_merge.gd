@@ -43,6 +43,8 @@ static func merge(level: Node3D, roots: Array[Node3D], rest: Callable = Callable
 					sources[from] = _unindexed(mi.mesh, i)
 				groups[key].append([sources[from], place, root.position])
 			spent.append(mi)
+		if rest.is_valid():  # the loading screen goes on while the models are read
+			await rest.call()
 	for key: Array in groups:
 		level.add_child(_joined(groups[key], drawn[key[1]]))
 		if rest.is_valid():
