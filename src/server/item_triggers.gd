@@ -11,6 +11,11 @@ extends RefCounted
 ## - "land" func(t): the owner (a player) has come down after at least AIR_LAND seconds off the ground.
 ## - "tick" func(t): every TICK seconds while the owner lives.
 ## - "dying" func(t) -> bool: the owner (a player) is about to die; true keeps them alive (t.hp is what they keep).
+## - "hurt" func(t): somebody's blow has hurt the owner and he lives (t.target is who, t.amount how much). Not damage over
+##   time, nor what another body's items deal.
+## - "guard" func(t) -> float: such a blow is about to land, armor already counted: the share of it to take off, 1 for all
+##   of it. The strongest of the items counts.
+## - "loot" func(t): the owner (a player) has got an item out of a chest or an altar (t.loot is "object.used").
 ##
 ## `t` is a Trigger. Endless loops are ruled out here, not in the items: whatever an item deals has proc 0, so it sets
 ## off no "hit", and damage that began with a kill carries how many kills led to it (`chain`); each of them weakens it
@@ -37,6 +42,15 @@ const GRACE := 0.6
 const AIR_AFTER := 0.15
 ## Faster than walking by this factor counts as moving fast.
 const FAST := 1.3
+## Things an item has sent on their way (Trigger.seek) at once, all owners together; past it they are not launched.
+const MAX_SEEKING := 160
+## The enemies are sorted into squares of this side (metres) once a tick for the items that look round a point. A look
+## wider than INDEX_REACH goes through them all, which is cheaper by then.
+const INDEX_CELL := 4.0
+const INDEX_ROW := 8192
+const INDEX_REACH := 12.0
+## How far one may have been moved since they were sorted, metres.
+const INDEX_SLACK := 1.0
 
 
 ## What one trigger call is about. Fields that a trigger does not fill in keep their zeros.
@@ -60,6 +74,10 @@ class Trigger:
 	var victim_health := 0.0
 	var victim_effects: Dictionary = {}
 	var elite := ""
+	## "kill": the EnemyDef id of the dead, "" for a player.
+	var victim := ""
+	## "loot": the context of "object.used".
+	var loot: Dictionary = {}
 	## How many kills led here (see MAX_CHAIN), and whether this call is about a kill.
 	var chain := 0
 	var after_kill := false
@@ -104,6 +122,29 @@ class Trigger:
 				hp_now = world.enemies.hp[body.id]
 		return clampf(hp_now / maxf(world.ref_max_health(body), 1.0), 0.0, 1.0)
 
+	## The health a body has left, in points.
+	func health_left(body: Dictionary) -> float:
+		return health_share_of(body) * world.ref_max_health(body) if world.ref_alive(body) else 0.0
+
+	## The living players of the owner's side within `radius` of a point, the owner among them.
+	func friends(at: Vector3, radius: float) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		var team := world.teams.of_body(owner)
+		for p: Player in world.players.values():
+			if p.alive and p.position.distance_to(at) <= radius and not Teams.apart(team, world.teams.team_of(p.peer_id)):
+				out.append({"kind": "player", "id": p.peer_id})
+		return out
+
+	## Gives the owner (a player) gold, as much as `gold` was worth when the run began: it grows with the prices. `from`:
+	## where it is seen to come from, if it is to be seen.
+	func pay(gold: float, from: Vector3 = Vector3.INF) -> void:
+		if not is_player():
+			return
+		var sum := MapObjects.price(gold, world.difficulty)
+		(world.players[owner.id] as Player).gold += sum
+		if from.is_finite():
+			world.announce_gain("", from, sum, [owner.id])
+
 	func sliding() -> bool:
 		return is_player() and triggers.recent(owner.id, "slid")
 
@@ -112,6 +153,45 @@ class Trigger:
 
 	func moving_fast() -> bool:
 		return is_player() and triggers.recent(owner.id, "fast")
+
+	## Seconds the owner has stood on one spot.
+	func still_for() -> float:
+		if not is_player():
+			return 0.0
+		return world.run_time - float((triggers._moves.get(owner.id, {}) as Dictionary).get("moved", world.run_time))
+
+	## What the item keeps for this owner between calls, yours to fill; empty again on the next level.
+	func notes() -> Dictionary:
+		return triggers._notes.get_or_add([world.encode_ref(owner), item.id], {})
+
+	## Sends something on its way to a body and calls `landed.call(at: Vector3, body: Dictionary)` when it is there, after
+	## `seconds`: where the body is by then, or where it was last, with `body` {"kind": "none"}, if it is gone. Only the
+	## launch is sent: each client flies `vfx` (an effect of Fx; "" for nothing to see) after the body by itself, with
+	## `look` and "to", "enemy" (the slot, -1 for none) and "seconds" in its arguments. False: too many are under way.
+	func seek(vfx: String, from: Vector3, body: Dictionary, seconds: float, landed: Callable, look: Dictionary = {}) -> bool:
+		if triggers._seeking >= MAX_SEEKING:
+			return false
+		var there := world.ref_alive(body)
+		var at := world.ref_pos(body) if there else from
+		var code := world.encode_ref(body) if there else 0
+		if vfx != "" and triggers.take_visual():
+			var args := {"to": at, "enemy": body.id if there and body.kind == "enemy" else -1, "seconds": seconds}
+			args.merge(look)
+			world.push_event(["vfx", vfx, from, args])
+		triggers._seeking += 1
+		var begun := triggers._round
+		world.after(seconds, func() -> void:
+			if triggers._round != begun:
+				return
+			triggers._seeking -= 1
+			if not world.ref_alive(owner):
+				return
+			var now := world.decode_ref(code)
+			if world.ref_alive(now):
+				landed.call(world.ref_pos(now), now)
+			else:
+				landed.call(at, {"kind": "none", "id": 0}))
+		return true
 
 	## Damage of the item's own: it crits and sets off nothing, and counts for the item on the end screen.
 	func deal(body: Dictionary, p_amount: float, dtype: String = "magical") -> Dictionary:
@@ -143,7 +223,7 @@ class Trigger:
 			var r2 := radius * radius
 			var team := world.teams.of_body(owner)
 			var peer: int = owner.id if is_player() else 0
-			for i in e.size:
+			for i: int in world.item_triggers.slots_near(at, radius):
 				if e.alive[i] == 1 and e.hp[i] > 0.0 and e.pos[i].distance_squared_to(at) <= r2:
 					var theirs := e.sides.team_id(i)
 					if theirs == team if team != "" and theirs != "" else e.sides.spared(i, peer):
@@ -235,6 +315,14 @@ var _moves: Dictionary = {}
 var _ready_at: Dictionary = {}
 ## Peer id and item id -> a number an item keeps between calls (a kill count).
 var _memory: Dictionary = {}
+## The same -> what an item keeps for itself (Trigger.notes).
+var _notes: Dictionary = {}
+## How many are on their way (Trigger.seek), and which count they belong to: clear() begins another.
+var _seeking := 0
+## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
+var _near: Dictionary = {}
+var _indexed := -1
+var _round := 0
 ## Enemy slot -> [generation, chain] of the enemies a kill has put something on: their own deaths go on the chain.
 var _marked: Dictionary = {}
 var _tick_left := 0.0
@@ -247,6 +335,9 @@ func _init(p_world: World) -> void:
 	# Before other mods' handlers of the same hooks: they see the damage with the items' share in it.
 	Hooks.on("damage.before", _on_damage_before, -100)
 	Hooks.on("damage.after", _on_damage_after)
+	# After other mods' handlers: what they leave of the blow is what is warded off.
+	Hooks.on("damage.apply", _on_damage_apply, 100)
+	Hooks.on("object.used", _on_loot)
 	Hooks.on("enemy.killed", _on_kill)
 	Hooks.on("player.killed", _on_player_killed)
 	Hooks.on("ability.used", _on_ability)
@@ -262,6 +353,30 @@ func clear() -> void:
 	_ready_at.clear()
 	_memory.clear()
 	_marked.clear()
+	_indexed = -1
+	_notes.clear()
+	_seeking = 0
+	_round += 1
+
+
+## The slots of the enemies that may be within `radius` of a point, some farther ones among them.
+func slots_near(at: Vector3, radius: float) -> Array:
+	var e := world.enemies
+	if radius > INDEX_REACH:
+		return range(e.size)
+	if _indexed != e.born:
+		_indexed = e.born
+		_near.clear()
+		for i in e.size:
+			if e.alive[i] == 1:
+				var q := e.pos[i]
+				(_near.get_or_add(floori(q.z / INDEX_CELL) * INDEX_ROW + floori(q.x / INDEX_CELL), []) as Array).append(i)
+	var out: Array = []
+	var far := radius + INDEX_SLACK
+	for cz in range(floori((at.z - far) / INDEX_CELL), floori((at.z + far) / INDEX_CELL) + 1):
+		for cx in range(floori((at.x - far) / INDEX_CELL), floori((at.x + far) / INDEX_CELL) + 1):
+			out.append_array(_near.get(cz * INDEX_ROW + cx, []))
+	return out
 
 
 func mark(body: Dictionary, chain: int) -> void:
@@ -370,7 +485,44 @@ func _on_damage_before(ctx: Dictionary) -> void:
 	ctx["credit"] = credit
 
 
+## Whether a hit is somebody's blow at another: what the owner's items answer to and ward off.
+static func _is_blow(ctx: Dictionary) -> bool:
+	return ctx.attacker.kind != "none" and ctx.attacker != ctx.target and float(ctx.amount) > 0.0 \
+		and not ctx.tags.get("dot", false) and int(ctx.tags.get("chain_depth", 0)) == 0
+
+
+func _on_damage_apply(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.cancel or not _is_blow(ctx):
+		return
+	# In a dictionary: a lambda keeps its own copy of a number.
+	var best := {"share": 0.0}
+	_each(ctx.target, "guard", _fill_blow.bind(ctx), func(handler: Callable, t: Trigger) -> void:
+		if best.share < 1.0:
+			best.share = maxf(best.share, float(handler.call(t))))
+	if best.share >= 1.0:
+		ctx.cancel = true
+	elif best.share > 0.0:
+		ctx.amount *= 1.0 - best.share
+
+
+func _fill_blow(t: Trigger, ctx: Dictionary) -> void:
+	t.target = ctx.attacker
+	t.amount = float(ctx.amount)
+	t.type = str(ctx.type)
+	t.crits = int(ctx.crits)
+
+
+func _on_loot(ctx: Dictionary) -> void:
+	if ctx.world != world or str(ctx.get("item", "")) == "" or not ctx.get("won", true):
+		return
+	_each(ctx.player, "loot", func(t: Trigger) -> void:
+		t.loot = ctx
+		t.position = ctx.position)
+
+
 func _on_damage_after(ctx: Dictionary) -> void:
+	if ctx.world == world and not ctx.killed and not ctx.evaded and _is_blow(ctx):
+		_each(ctx.target, "hurt", _fill_blow.bind(ctx))
 	if ctx.world != world or float(ctx.proc) <= 0.0 or ctx.evaded or float(ctx.amount) <= 0.0 \
 			or ctx.attacker.kind == "none" or ctx.attacker == ctx.target:
 		return
@@ -399,7 +551,7 @@ func _on_kill(ctx: Dictionary) -> void:
 		if n > 0:
 			effects[def.id] = n
 	_kills.append([chain, ctx.attacker.id, ctx.position,
-		world.enemies.max_hp[slot], effects, str(ctx.elite)])
+		world.enemies.max_hp[slot], effects, str(ctx.elite), str(ctx.def_id)])
 
 
 ## A player brought down counts for the kill triggers only where the teams are enemies.
@@ -409,7 +561,7 @@ func _on_player_killed(ctx: Dictionary) -> void:
 		return
 	var victim: Player = world.players[ctx.player.id]
 	_kills.append([int((ctx.tags as Dictionary).get("chain_depth", 0)), ctx.attacker.id, victim.middle(),
-		float(victim.stats["max_health"]), ctx.effects, ""])
+		float(victim.stats["max_health"]), ctx.effects, "", ""])
 
 
 func _on_ability(ctx: Dictionary) -> void:
@@ -432,6 +584,7 @@ func _on_tick(ctx: Dictionary) -> void:
 		return
 	_visuals = 0
 	_numbers = 0
+	_indexed = -1
 	var delta: float = ctx.delta
 	for p: Player in world.players.values():
 		if p.alive:
@@ -454,7 +607,8 @@ func _on_tick(ctx: Dictionary) -> void:
 			t.position = kill[2]
 			t.victim_health = kill[3]
 			t.victim_effects = kill[4]
-			t.elite = kill[5])
+			t.elite = kill[5]
+			t.victim = kill[6])
 
 
 ## Keeps what the items ask about a player's movement, and tells of a landing.
@@ -468,6 +622,8 @@ func _watch(p: Player, delta: float) -> void:
 		m["flew"] = world.run_time
 	var walk := float(p.stats.get("move_speed", 5.0)) * (1.0 + float(p.stats.get("move_speed_pct", 0.0)) / 100.0) \
 		* Dials.of("player_speed")
+	if not m.has("moved") or p.velocity.length() > 0.5:
+		m["moved"] = world.run_time
 	if Vector2(p.velocity.x, p.velocity.z).length() > walk * FAST:
 		m["fast"] = world.run_time
 	var landed := float(m.get("air", 0.0))

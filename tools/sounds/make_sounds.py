@@ -78,6 +78,33 @@ def spear_charged(rng, i):
         (bell(rng, B5, 0.6, 0.12), 0.45, 0.045), (ghost(rng, [E4, B4, E5], 0.8, 0.12), 0.12)), 1.2, 90.0)
 
 
+@sound("weapons", 3)
+def rocket_launch(rng, i):
+    # A small motor catching: a dull kick and a hiss that runs away upwards.
+    s = 0.55
+    hiss = lowpass(highpass(noise(rng, s), 500), 3800) * points(s, (0, 0), (0.015, 1), (0.12, 0.5), (s, 0))
+    x = layers((thump(0.16, 210, 80, 0.02, 0.04), 0.9), (hiss, 0.7, 0.01), (ghost(rng, [E4, B4], s, 0.08), 0.12, 0.03))
+    return finish(room(rng, x, 0.35, 0.2), 1.3, 70.0)
+
+
+@sound("weapons", 3)
+def rocket_blast(rng, i):
+    # Not a cannon: a short dry clap with stones coming down after it.
+    s = 0.7
+    clap = lowpass(noise(rng, s), 1500) * points(s, (0, 0), (0.004, 1), (0.07, 0.35), (0.3, 0.06), (s, 0))
+    x = layers((thump(0.6, 130 * spread(rng, 0.08), 38, 0.04, 0.13), 1.0), (drive(clap, 1.8), 0.8),
+        (grains(rng, 0.6, 60, 500, 2600, 0.008), 0.3, 0.08))
+    return finish(room(rng, x, 0.6, 0.28, 150.0, 3500.0), 1.4, 45.0)
+
+
+@sound("weapons")
+def lyre(rng, i):
+    # A gut string over a hollow body, plucked near the bridge, with a voice behind it that comes too late.
+    x = layers((bell(rng, E4, 1.4, 0.28, 0.5), 0.6), (bell(rng, E4 * 1.004, 1.4, 0.34, 0.4), 0.5, 0.004), (click(rng, 0.012, 1800), 0.35),
+        (ghost(rng, [E4, B4], 1.3, 0.3), 0.28, 0.06))
+    return finish(room(rng, x, 1.2, 0.35, 250.0, 5000.0), 1.1, 120.0)
+
+
 @sound("weapons")
 def ghost_grasp(rng, i):
     # A giant hand out of the sky: air torn on the way down, a blow at 0.55 s (GhostGrasp.FALL), then the fist

@@ -42,10 +42,13 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_cards() -> void:
-	for pack: String in ["harvest", "brink"]:
+	for pack: PackDef in Content.packs.values():
+		if pack.weight > 0.0:
+			_check("%s: at least 15 cards in the chests" % pack.id, Content.items.values().filter(func(d: ItemDef) -> bool:
+				return d.pack == pack.id and d.chest_allowed).size() >= 15, true)
+	for pack: String in ["harvest", "brink", "arsenal", "requiem", "bastion", "relics"]:
 		var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == pack)
 		var rarities := {}
-		_check("%s: 12 to 15 cards" % pack, cards.size() >= 12 and cards.size() <= 15, true)
 		for def: ItemDef in cards:
 			rarities[def.rarity] = true
 			var wrong: Array = []

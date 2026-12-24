@@ -477,7 +477,10 @@ func _arrange() -> void:
 			floor_y = minf(floor_y, _first_hints.position.y)
 		var room := maxf(floor_y - top - 10.0, cell)
 		var across := 4
-		while ceilf(float(count) / across) * cell > room and across < 8:
+		# As wide as it likes short of the boss's health at the top; what does not fit then is drawn smaller.
+		var beside := canvas.x * 0.5 - _boss_bar.get_combined_minimum_size().x * 0.5 - _items_box.position.x
+		var most := clampi(floori(beside / cell), 4, 8)
+		while ceilf(float(count) / across) * cell > room and across < most:
 			across += 1
 		var wide := across * cell - 5.0
 		if _items_box.custom_minimum_size.x != wide:
