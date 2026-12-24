@@ -6,9 +6,10 @@ extends Node
 ## Usage: tools/tests/perf.sh first_times [out.md] [switches]   (it starts the client with --embedded and a dummy debugger)
 ##        --only=a,b       only these parts: screens, heroes, enemies, objects, packs, alarms, weather, foreign, boss,
 ##                         escape, planet2, summary (default: all; planet2 without escape goes by the "level" command),
-##                         and, only when named: appear (the heroes come, without their abilities) and crab (nothing but
-##                         the second planet's boss, on its planet) and city (the third planet: its watchtowers and
-##                         windows, and the Guardian with every attack)
+##                         and, only when named: appear (the heroes come, without their abilities), crab (nothing but
+##                         the second planet's boss, on its planet), city (the third planet: its watchtowers and
+##                         windows, and the Guardian with every attack) and grasp (the first hero's main ability,
+##                         one use after another)
 ##        --again          does abilities, enemies and objects twice, so that what a thing costs anyway is told from
 ##                         what its first time costs
 ##        --out=file.md    where the table goes (default user://first_times.md)
