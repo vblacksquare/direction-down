@@ -11,7 +11,7 @@ extends RefCounted
 ##
 ## In a mode with a journey (the story) the ship takes them on to the next planet instead (Journey), unless most of those
 ## it takes voted to go home: "interact" in the zone during the countdown gives that vote or takes it back. A vote in the
-## short countdown starts its seconds again, so that the others can answer.
+## short countdown starts its seconds again, so that the others can answer. (Not in the first second, SAME_WISH.)
 ##
 ## The numbers are the rules "evacuation_*" (Dials), changed by the boss (EnemyDef.boss "evacuation") and by the hook
 ## "evacuation.start".
@@ -30,6 +30,9 @@ const SPREAD := 0.6
 ## Seconds somebody has to be out of the zone before the short countdown is given up, and everybody in it again before
 ## it is cut anew: a step on the rim changes nothing.
 const SETTLE := 0.5
+## Seconds after somebody asked to leave in which another press means the same and is no vote: the screens of the others
+## still offered to leave, and a key is struck twice. Two such votes would take a party of three home against its will.
+const SAME_WISH := 1.0
 
 var world: World
 ## "none", "charge" (the ship aims), "open" (it has locked on, the zone waits), "leaving" (the countdown), "burning" (those
@@ -132,7 +135,7 @@ func step(dt: float) -> void:
 ## A player pressed "interact": the countdown starts if they stand in the open zone, and while it runs it is their vote.
 func try_leave(p: Player) -> bool:
 	if stage == "leaving" and Journey.on():
-		return _vote(p)
+		return world.run_time - leaves_at < SAME_WISH or _vote(p)
 	if not can_leave(state(), p) or world.run_over:
 		return false
 	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "time": rules.time, "cancel": false}

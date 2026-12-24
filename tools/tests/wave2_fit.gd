@@ -85,6 +85,7 @@ func _check_zone() -> void:
 	_check("no zone, no mark for it", find.call(_world, _p, from, Vector3.FORWARD, 80.0), {})
 	zone.center = _p.position
 	zone.stage = "leaving"
+	zone.leaves_at = _world.run_time - Evacuation.SAME_WISH
 	var found: Dictionary = find.call(_world, _p, from, Vector3.FORWARD, 80.0)
 	_check("the landing zone can be marked", found.get("ref"), "zone")
 	var label: Callable = Content.ping_kinds.evacuation.label
