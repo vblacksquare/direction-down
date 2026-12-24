@@ -782,6 +782,8 @@ static func _bind_of(mi: MeshInstance3D, bone_name: String) -> int:
 ## Hides or shows again what of the hero's skinned model hangs on the "polearm" bone, for a weapon drawn in its place.
 ## hero is what player() returned, or a parent of it.
 static func hide_polearm(hero: Node, hidden: bool) -> void:
+	while hidden and not unarmed_step(hero):
+		pass
 	for mi in _drawn_under(hero):
 		if mi.skin == null or hidden == mi.has_meta("whole"):
 			continue
@@ -791,8 +793,6 @@ static func hide_polearm(hero: Node, hidden: bool) -> void:
 		var next: Mesh
 		if hidden:
 			var whole := mi.mesh
-			if not whole.has_meta("unarmed"):
-				whole.set_meta("unarmed", _without(whole as ArrayMesh, bind))
 			next = whole.get_meta("unarmed")
 			mi.set_meta("whole", whole)
 		else:
@@ -806,40 +806,64 @@ static func hide_polearm(hero: Node, hidden: bool) -> void:
 			mi.set_surface_override_material(i, overrides[i])
 
 
-## A copy of a skinned mesh whose triangles on one bind are shrunk to nothing, so that every surface keeps its place.
-static func _without(m: ArrayMesh, bind: int) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for s in m.get_surface_count():
-		var arrays := m.surface_get_arrays(s)
-		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
-		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-		var per := bones.size() / count
-		var on := PackedByteArray()
-		on.resize(count)
-		for v in count:
-			for j in range(v * per, (v + 1) * per):
-				if bones[j] == bind and weights[j] > 0.5:
-					on[v] = 1
-					break
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		for t in range(0, index.size(), 3):
-			if on[index[t]] and on[index[t + 1]] and on[index[t + 2]]:
-				index[t + 1] = index[t]
-				index[t + 2] = index[t]
-		arrays[Mesh.ARRAY_INDEX] = index
-		var format := m.surface_get_format(s)
-		var flags := 0
-		for i in 4:
-			flags |= format & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
-		flags |= format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-		out.surface_set_material(s, m.surface_get_material(s))
-		out.surface_set_name(s, m.surface_get_name(s))
-	for key: StringName in m.get_meta_list():
-		if key in [&"hero", &"toon"]:
-			out.set_meta(key, m.get_meta(key))
-	return out
+## Makes the hero's mesh as it is while a weapon is drawn in its polearm's place (hide_polearm), one surface a call (a
+## loading screen takes them over several frames): true when there is no more to make. Each surface is read back from
+## the graphics card: all of them at once are a long frame.
+static func unarmed_step(hero: Node) -> bool:
+	for mi in _drawn_under(hero):
+		if mi.skin == null:
+			continue
+		var bind := _bind_of(mi, "polearm")
+		if bind < 0:
+			continue
+		var whole := mi.get_meta("whole", mi.mesh) as ArrayMesh
+		if whole.has_meta("unarmed"):
+			continue
+		var work: Array = whole.get_meta("unarmed_building") if whole.has_meta("unarmed_building") else [ArrayMesh.new(), 0]
+		whole.set_meta("unarmed_building", work)
+		if work[1] < whole.get_surface_count():
+			_shrunk_surface(work[0], whole, bind, work[1])
+			work[1] += 1
+		if work[1] < whole.get_surface_count():
+			return false
+		var out: ArrayMesh = work[0]
+		for key: StringName in whole.get_meta_list():
+			if key in [&"hero", &"toon"]:
+				out.set_meta(key, whole.get_meta(key))
+		whole.set_meta("unarmed", out)
+		whole.remove_meta("unarmed_building")
+	return true
+
+
+## One surface of a skinned mesh into `out`, its triangles on one bind shrunk to nothing, so that every surface of
+## the copy keeps its place.
+static func _shrunk_surface(out: ArrayMesh, m: ArrayMesh, bind: int, s: int) -> void:
+	var arrays := m.surface_get_arrays(s)
+	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var per := bones.size() / count
+	var on := PackedByteArray()
+	on.resize(count)
+	for v in count:
+		for j in range(v * per, (v + 1) * per):
+			if bones[j] == bind and weights[j] > 0.5:
+				on[v] = 1
+				break
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for t in range(0, index.size(), 3):
+		if on[index[t]] and on[index[t + 1]] and on[index[t + 2]]:
+			index[t + 1] = index[t]
+			index[t + 2] = index[t]
+	arrays[Mesh.ARRAY_INDEX] = index
+	var format := m.surface_get_format(s)
+	var flags := 0
+	for i in 4:
+		flags |= format & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + i * Mesh.ARRAY_FORMAT_CUSTOM_BITS))
+	flags |= format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+	out.surface_set_material(s, m.surface_get_material(s))
+	out.surface_set_name(s, m.surface_get_name(s))
 
 
 ## The triangles of a skinned mesh that go with one bind of its skin, unskinned, with the materials shown now. The

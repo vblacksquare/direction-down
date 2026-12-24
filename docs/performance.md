@@ -303,7 +303,8 @@ pipeline built by the renderer, no heap of nodes made in one frame. So it is mad
 
 - `MatchPrep` reads, while the loading screen is up, the icons of everything a player may meet (abilities, effects,
   packs, items), what a character's rig puts on the body (the walker's turrets) and the ship's compartment.
-- `EffectWarmup` also draws every hero's body with its turrets, the pieces a telegraph is made of
+- `EffectWarmup` also draws every hero's body with its turrets and its dash trail (`DashTrail.sample`; the first
+  dash of a match cost half a second without it), the pieces a telegraph is made of
   (`BossView.sample`), the ship's compartment (`ShipBayView.sample`) and each mod effect, and keeps their materials for
   the match: a built-in material's shader and pipelines go with the last material that uses them.
 - The animation of an enemy that comes up mid-match (another planet's boss) is unpacked on a worker thread
@@ -327,8 +328,22 @@ What it gave (M5 Max under other work, load 20 to 100; the longest frame, millis
 
 The third planet (`--only=city`: its watchtowers, its windows, the Guardian with every attack cast twice) builds no
 pipeline and reads nothing on the main thread. Frames of 33 to 90 ms turn up in it under such load, in a second cast as
-often as in a first. The server's ticks for the Guardian stay under 3 ms of work (each tick's best of several runs,
+often as in a first.
+
+- A built-in material's shader is written as the material is assigned, not only as it is drawn: an emitter that makes
+  its `ParticleProcessMaterial` anew each time pays some milliseconds unless one of the same settings is held
+  (`GhostGas`). The server's ticks for the Guardian stay under 3 ms of work (each tick's best of several runs,
 so that a process put aside by the system is not counted).
+
+## What a fight makes
+
+A node, a material or a mesh made anew for every hit adds up in chaos, and the counts of them do not depend on how
+busy the machine is. `tools/tests/fight_churn.gd` fails if a fight with every card in hand makes more per second than
+it did when this was written; `tools/tests/perf/card_churn.gd` lists what each pack and each card (`--cards`) makes.
+
+Per second of the run with every card, three stacks of each: about 170 nodes (half of them coins), 50 materials and
+20 meshes (62 before the splashes, drops, coins and gas took their meshes from one place). Each bolt and splash still
+makes its own node and material: 0.03 to 0.12 ms apiece, so they are not pooled.
 
 ## What the host uploads
 

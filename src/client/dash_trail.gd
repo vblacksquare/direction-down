@@ -76,6 +76,24 @@ func setup(sk: Skeleton3D, world: Node) -> void:
 	active = false
 
 
+## For the warm-up: everything a dash draws, standing where `body` (a hero's model under `stage`) does, or the first
+## dash of a match has it all compiled.
+static func sample(stage: Node3D, body: Node3D) -> void:
+	var skeletons := body.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return
+	var trail := DashTrail.new()
+	(skeletons[0] as Skeleton3D).add_child(trail)
+	trail.setup(skeletons[0], stage)
+	trail._push(Vector3.BACK)
+	for i in IMAGES:
+		trail._leave_image()
+	for line in trail._lines:
+		for i in 3:
+			(line.points as Array).append([body.global_position + Vector3(0.1 * i, 1.0, 0.0), 0.0])
+	trail.advance(0.0, false, Vector3.BACK, false)
+
+
 ## The next push leaves a trail of this colour; size widens its streaks, duration makes it stay longer.
 func arm(color: Color, size: float = 1.0, duration: float = 1.0) -> void:
 	_armed = ARMED_FOR
