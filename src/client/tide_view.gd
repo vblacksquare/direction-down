@@ -81,6 +81,18 @@ func words() -> String:
 	return _title.text if _box.visible else ""
 
 
+## Keeps the words, while there are any, no higher than `top` (screen units) and says where what comes after them in
+## the column at the top of the screen may begin: the HUD's bars stand above them, its messages under them.
+func under(top: float) -> float:
+	if not _box.visible:
+		return top
+	var usual := _box.anchor_top * _box.get_viewport_rect().size.y
+	var down := maxf(top - usual, 0.0)
+	_box.offset_top = down
+	_box.offset_bottom = down
+	return usual + down + _box.get_combined_minimum_size().y + 6.0
+
+
 func _announce(phase: String) -> void:
 	_since = 0.0
 	_box.modulate.a = 1.0

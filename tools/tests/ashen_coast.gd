@@ -335,6 +335,7 @@ func _check_client() -> void:
 		level.update_local(Vector3.ZERO, 0.5, t)
 	_check("the tide is announced before it comes", view.words(), tr("TIDE_WARNING"))
 	_check("... while the sea is still out", level.tide.height, float(_planet.tide.low))
+	_check("... its words go under what stands above them, and the messages under them", view.under(300.0) > 340.0, true)
 	while level.tide.phase != TideClock.HIGH and t < 300.0:
 		t += 0.5
 		level.update_local(Vector3.ZERO, 0.5, t)
