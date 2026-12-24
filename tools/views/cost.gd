@@ -22,6 +22,9 @@ var _reps := 3
 var _parts: Dictionary = {}
 var _saved: Dictionary = {}
 var _fighting := false
+## The game's classes, asked at run time only: the same tool measures an older copy of the game, which may not have
+## what is asked for (cost_ab.sh).
+var _graphics: Variant = Graphics
 
 
 func _run() -> void:
@@ -36,7 +39,7 @@ func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(_port.get_viewport_rid(), true)
 	_label.visible = false
 	# A preset asked for by --preset is brought up by the game's own upscaler, as in a match.
-	Graphics.apply_scale(_port)
+	_upscale()
 	print("[cost] %s, %dx%d, %s, preset %s%s, %s" % [mode, _size.x, _size.y, weather, Net.arg("preset", "high"),
 		", fight" if Net.has_arg("fight") else "", RenderingServer.get_video_adapter_name()])
 	for planet: String in planets:
@@ -142,7 +145,8 @@ func _measure() -> Dictionary:
 ## after a step against the frames of the same scale once it has settled, by the clock.
 func _measure_steps(planet: String, entry: Array) -> void:
 	var ladder: Array = [1.0]
-	ladder.append_array(DynamicResolution.STEPS)
+	var resolution: Variant = load("res://src/client/dynamic_resolution.gd")
+	ladder.append_array(resolution.STEPS)
 	var way := ladder.slice(1)
 	var back := ladder.slice(0, -1)
 	back.reverse()
@@ -153,8 +157,8 @@ func _measure_steps(planet: String, entry: Array) -> void:
 	await _measure()
 	for rep in _reps:
 		for scale: float in way:
-			Graphics.held_scale = scale
-			Graphics.apply_scale(_port)
+			_graphics.held_scale = scale
+			_graphics.apply_scale(_port)
 			var longest := 0.0
 			var last := Time.get_ticks_usec()
 			for i in 8:
@@ -180,8 +184,8 @@ func _measure_steps(planet: String, entry: Array) -> void:
 
 
 func _report_scan(planet: String, view: String, m: Dictionary) -> void:
-	print("[cost] view %s %s gpu %.2f cpu %.2f draws %d+%d tris %.2f+%.2f M" % [planet, view, m.gpu, m.cpu,
-		m.draws, m.shadow_draws, m.tris / 1e6, m.shadow_tris / 1e6])
+	print("[cost] view %s %s gpu %.2f cpu %.2f draws %d+%d tris %.2f+%.2f M nodes %d" % [planet, view, m.gpu, m.cpu,
+		m.draws, m.shadow_draws, m.tris / 1e6, m.shadow_tris / 1e6, get_tree().get_node_count()])
 
 
 static func _middle(values: Array) -> float:
@@ -214,9 +218,18 @@ func _measure_presets(planet: String, entry: Array, weather: String) -> void:
 func _wear(id: String) -> void:
 	Settings.set_preset(id)
 	_port.msaa_3d = Graphics.MSAA[int(Settings.values.antialiasing)]
-	Graphics.apply_scale(_port)
+	_upscale()
 	_level.apply_graphics()
 	await get_tree().process_frame
+
+
+## Brings the 3D picture up to size as the game being measured does it.
+func _upscale() -> void:
+	var script: Script = _graphics
+	if script.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "apply_scale"):
+		_graphics.apply_scale(_port)
+	else:
+		_port.scaling_3d_scale = float(Settings.values.render_scale)
 
 
 func _measure_parts(planet: String, entry: Array) -> void:
@@ -415,7 +428,9 @@ func _soft_shadow(present: bool) -> void:
 
 ## The second sample of the ground's textures, which the "detail distance" setting brings in.
 func _terrain_second(present: bool) -> void:
-	_level._view.set_detail(float(Settings.values.detail_distance) if present else 0.0)
+	var view: Variant = _level.get("_view")
+	if view and view.has_method("set_detail"):
+		view.set_detail(float(Settings.values.detail_distance) if present else 0.0)
 
 
 func _shadow_size(present: bool) -> void:
