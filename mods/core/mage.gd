@@ -75,8 +75,10 @@ const PYRE := 12
 ## Fire runs outward: it gets to the bodies in so many steps, on time with the front that is seen (MageFx.wave).
 const FRONT_STEPS := 7
 
-## How she is carried in the air (CharacterDef.lean) and how her cloak hangs (CharacterDef.swings).
-const LEAN := {"forward": 44.0, "back": 20.0, "side": 27.0, "bank": 20.0, "climb": 12.0, "speed": 6.0, "ground": 0.45, "look": 0.5}
+## How she is carried in the air (CharacterDef.lean), how her body answers going, stopping and turning with the "sway_"
+## clips of her model (CharacterDef.sway) and how her cloak hangs (CharacterDef.swings).
+const LEAN := {"forward": 32.0, "back": 20.0, "side": 27.0, "bank": 20.0, "climb": 12.0, "speed": 6.0, "ground": 0.45, "look": 0.5}
+const SWAY := {"speed": 6.0, "climb": 5.0, "turn": 3.5, "ground": 0.45}
 ## Her metal and her cloak in the game's cel shading (CharacterDef.surfaces): dark steel with a hard glint and blood that
 ## beats through its tubes and runes, cloth whose torn hem smoulders.
 const LOOK := {
@@ -129,7 +131,8 @@ func register() -> void:
 	_register_items()
 	api.character({"id": "mage", "color": FIRE, "model": "models/mage.glb", "stats": BODY,
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
-		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "swings": [CLOAK],
+		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "sway": SWAY,
+		"swings": [CLOAK],
 		"surfaces": LOOK, "aura": "mage_wake", "stance": {"clip": "call", "at": 0.5, "then": "ready"},
 		"items": {"mage_fire": 1, "mage_beam": 1, "mage_levitation": 1, "mage_defilement": 1, "mage_hoard": 1, "mage_sea": 1}})
 	api.on("damage.after", _on_damage_after)

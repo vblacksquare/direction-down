@@ -2421,6 +2421,32 @@ child. The clips still pose it: the springs pull it back to that pose.
 `FlightLean.DEFAULTS`. It needs the bone `hips` and takes `chest`, `neck`, `head`, `thigh.L` and `thigh.R` where there are
 any; a model on the hero's skeleton does not lean.
 
+`sway` (since API 1.23) is how such a body answers what moves it: it goes into a pose for the way it flies, is thrown the
+other way as it starts and stops, leads a turn with its shoulders and is yanked by a blow.
+
+```gdscript
+"sway": {"speed": 6.0, "climb": 5.0, "turn": 3.5, "ground": 0.45}
+```
+
+The poses are clips of the model. One of up to 0.2 s is a pose held; a longer one is a loop, played round for as long as
+she has any of it, so that a long flight keeps moving. Only those the model has are used:
+
+| Clip | When she is all the way in it |
+| --- | --- |
+| `sway_ahead`, `sway_back`, `sway_right`, `sway_left` | Going that way at `speed` metres a second |
+| `sway_up`, `sway_down` | Rising or sinking at `climb` metres a second |
+| `sway_swung_ahead`, `sway_swung_back`, `sway_swung_right`, `sway_swung_left`, `sway_swung_up`, `sway_swung_down` | Her limbs went on that way: she has just stopped going ahead (`swung_ahead`), or just started to (`swung_back`), and so on |
+| `sway_turn_right`, `sway_turn_left` | Turning that way at `turn` radians a second |
+| `sway_struck` | A blow taken. Only the arms and legs take it, the torso is the `hurt` animation's |
+
+The poses are laid over whatever clip plays, and every part follows on a spring of its own: hips, chest, head, upper arms,
+hands with their fingers, thighs, shins, the left side a little behind the right. `ground` is the share left while the body
+stands on something, `amount` how much of it there is at all, `clips` names other clips for poses, `{"ahead": "lunge"}`.
+The bones are found by name (`hips`, `spine`, `chest`, `shoulder.R`, `upper_arm.R`, `hand.R`, `thigh.R`...); the defaults
+are `SwayLayer.DEFAULTS`. Nothing of it moves a body that is dead or stunned or that a clip has all of, and a model on the
+hero's skeleton does not sway. With `sway`, the sideways movement of an upper-body clip's root (a recoil) also shows while
+the body is on the move.
+
 `stance` (since API 1.21) is how the character stands in the lobby once its player is ready, `{"clip": "call", "at": 0.5}`:
 a clip of the model and, with `at`, the second it is held at (without it the clip goes on by its own loop). Without
 `stance` it takes the crouch, if the model has one; a walker (`rig`) braces low over its legs whatever it says.

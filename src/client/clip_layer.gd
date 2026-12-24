@@ -29,6 +29,8 @@ const ROUND_FROM := Vector2(0.4, 1.2)
 var aim := 0.0
 ## How fast he goes, m/s. Set every frame.
 var going := 0.0
+## Whether a clip that moves the whole body aside pushes him there while he goes, too (a body that floats).
+var pushes := false
 var _sk: Skeleton3D
 var _hips := -1
 var _spine := -1
@@ -159,6 +161,9 @@ func _process_modification() -> void:
 		if _heights[_anim] >= 0:
 			var stands := _anim.position_track_interpolate(_heights[_anim], fmod(_time, _anim.length))
 			_sk.set_bone_pose_position(above, _sk.get_bone_pose_position(above).lerp(stands, _stays * weight))
+	if pushes and _heights[_anim] >= 0:
+		var aside := _anim.position_track_interpolate(_heights[_anim], fmod(_time, _anim.length)) - _sk.get_bone_rest(above).origin
+		_sk.set_bone_pose_position(above, _sk.get_bone_pose_position(above) + Vector3(aside.x, 0.0, aside.z) * (1.0 - _stays) * weight)
 	var carried := _sk.get_bone_global_pose(_hips).basis.get_rotation_quaternion()
 	_turn(_spine, carried.inverse() * torso, weight)
 	for bone in _upper:
