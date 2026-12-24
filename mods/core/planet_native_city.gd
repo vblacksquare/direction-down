@@ -10,8 +10,8 @@ const CityLights := preload("city_lights.gd")
 
 const ID := "native_city"
 const DIR := "level/native_city"
-## Who waits on the great square. One line to change once feature/planet-guardian is merged: "guardian".
-const BOSS := "rotten_treant"
+## Who waits under the great square.
+const BOSS := "guardian"
 ## The natives' army is here from the first minute: its alarm is up (army.gd), and guards are already posted on the
 ## square's side of the city when the ship comes down, that far from the landing.
 const ALARM := "natives"

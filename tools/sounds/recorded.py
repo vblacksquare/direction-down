@@ -1302,3 +1302,171 @@ def thunder(rng, i):
     t = np.arange(len(x)) / SR
     x = x / np.max(np.abs(x)) * np.minimum(t / 0.05, 1.0) * np.minimum((t[-1] - t) / (0.45 * length), 1.0)
     return finish(room(rng, x, 2.5, 0.25, 60.0, 1200.0), 1.5, 30.0, bass=0.0, presence=0.0)
+
+
+# --- The third boss: the Guardian of the planet --------------------------------
+
+def great_bell(rng, note, seconds, tau):
+    """A bronze bell of the city's belfries: a bell's partials (hum, prime, the minor third that makes it mournful)
+    struck twice as hard as a chime, with the clapper's knock."""
+    ring = struck(rng, seconds, body(note, [0.5, 1.0, 1.19, 1.5, 2.0, 2.51, 2.66, 3.01, 4.17]), tau, 0.45, 0.0025)
+    return layers((ring, 1.0), (click(rng, 0.05, 700.0, 0.004), 0.25), (thump(0.3, 190, 90, 0.02, 0.05), 0.35))
+
+
+@sound("guardian", 2)
+def guardian_roar(rng, i):
+    j = take(i, 0.0, -1.5)
+    return mix(rng, 2.2, *even(
+        (part(ROAR, 0.0, 3.4, j - 11, 0.06), 1.0),
+        (part(CREATURE, 0.1, 2.8, j - 17, 0.1), 0.75, 0.1),
+        (part(SCREECH, 0.4, 2.2, j - 14, 0.3, lp=2400), 0.35, 0.2),
+        (cut(BOOM, 0.05, 2.2, j - 5, 0.8), 0.5),
+        (cut(BELL, 0.05, 3.0, j - 14, 1.2), 0.25, 0.3)), size=2.2, wet=0.22)
+
+
+@sound("guardian")
+def guardian_call(rng, i):
+    # Called up from under the square (the arrival's windup, 5.2 s): three strokes of a buried bell, stone grinding,
+    # chains dragged, a growl that rises until the paving gives.
+    s = 6.0
+    drone = lowpass(drive(saw(glide(s, (0, 41.2), (5.2, 49), (s, 41)), s) + saw(glide(s, (0, 43.6), (5.2, 52), (s, 43.5)), s),
+        1.4), 230)
+    return deep(rng, 1.5, *even(
+        (great_bell(rng, 82.4, 3.6, 1.3), 0.7),
+        (great_bell(rng, 82.4, 3.6, 1.3), 0.6, 1.6),
+        (great_bell(rng, 98.0, 3.0, 1.1), 0.6, 3.2),
+        (rising(drone, 5.2, 1.6, 1.2), 0.7),
+        (rising(part(QUAKE, 0.5, s, -5, 1.2, lp=900), 4.9, 1.8, 1.4), 0.9),
+        (rising(part(GROAN, 1.6, 3.4, -8, 0.6, lp=900), 2.4), 0.55, 1.4),
+        (rising(part(CREATURE, 0.1, 2.4, -19, 0.6, lp=800), 1.8), 0.6, 2.9),
+        (cut(SCRAP, 0.0, 0.8, -12, 0.3, lp=2200), 0.4, 2.2),
+        (cut(CHAIN_HIT, 0.0, 0.6, -13, 0.3, lp=2400), 0.45, 4.1)), size=1.6, wet=0.26)
+
+
+@sound("guardian", 3)
+def guardian_warn_blow(rng, i):
+    # A fist drawn back: chain hauled taut and a low groan of the body under it.
+    j = rng.uniform(-0.8, 0.8)
+    return mix(rng, 1.6, *even(
+        (cut(SCRAP, 0.0, 0.8, j - 12, 0.25, lp=2400), 0.8),
+        (cut(CHAIN_HIT, 0.0, 0.5, j - 14, 0.14, lp=2200), 0.8, take(i, 0.14, 0.2, 0.26)),
+        (rising(part(CREATURE, take(i, 0.1, 0.6, 1.1), 0.8, j - 15, 0.1, lp=1100), 0.5), 0.9),
+        (thump(0.4, 100, 45, 0.06, 0.13), 0.5, 0.05)), size=0.8, wet=0.16)
+
+
+@sound("guardian", 2)
+def guardian_warn_crack(rng, i):
+    # The ground about to open: stone splitting in short cracks that come faster, over a rumble.
+    s = 1.4
+    snaps = grains(rng, s, points(s, (0, 8), (1.2, 140), (s, 20)), 260, 2400, 0.006) * swell(s, 1.15, 1.6, 1.4)
+    return mix(rng, 1.7, *even(
+        (snaps, 0.9),
+        (cut(STONE_B, take(i, 0.11, 0.11), 0.5, -6, 0.12), 0.7),
+        (rising(part(QUAKE, take(i, 1.0, 3.0), s, -3, 0.2, lp=700), 1.1), 0.8),
+        (cut(STONE, 0.31, 0.5, -9, 0.15), 0.6, 0.7)), size=0.8, wet=0.14)
+
+
+@sound("guardian", 2)
+def guardian_warn_fall(rng, i):
+    # Stone thrown high: a heave, then the air round what comes down, sagging.
+    j = take(i, 0.0, -1.0)
+    s = 1.6
+    shell = falling_air(rng, s, 620, 190, 3.0) * points(s, (0, 0), (0.5, 0.2), (1.45, 1.0), (s, 0))
+    return mix(rng, 1.6, *even(
+        (cut(STONE_HAMMER, 0.0, 0.5, j - 7, 0.15), 0.9),
+        (thump(0.4, 140, 50, 0.04, 0.12), 0.6),
+        (shell, 0.55),
+        (part(ROCK, 0.05, 1.0, j - 5, 0.3, lp=1600), 0.35, 0.3)), size=0.9, wet=0.16)
+
+
+@sound("guardian")
+def guardian_warn_fire(rng, i):
+    # The furnace draws breath: air sucked in, a grate ringing, the roar of it building.
+    s = 1.9
+    draw = moving(noise(rng, s, -3.0), glide(s, (0, 180), (1.6, 900), (s, 300)), 1.6) * swell(s, 1.6, 2.0, 1.2)
+    return mix(rng, 1.7, *even(
+        (draw, 1.0),
+        (rising(part(FIRE, 4.0, s, -10, 0.3, lp=1400), 1.6), 0.8),
+        (cut(LEVER, 0.25, 0.5, -11, 0.15, lp=2200), 0.7),
+        (cut(IRON, 1.81, 0.9, -12, 0.3), 0.45, 0.1)), size=1.0, wet=0.18)
+
+
+@sound("guardian", 3)
+def guardian_bell(rng, i):
+    return mix(rng, 1.3, *even(
+        (great_bell(rng, take(i, 164.8, 123.5, 196.0), 3.4, 1.25), 1.0),
+        (cut(BELL, 0.05, 3.2, take(i, -9, -14, -6), 1.3), 0.35)), size=2.4, wet=0.3)
+
+
+@sound("guardian", 3)
+def guardian_slam(rng, i):
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 2.3, *even(
+        (cut(BOOM, 0.05, 2.0, j - 4, 0.6), 0.8),
+        (cut(STONE_HAMMER, 0.0, 1.0, j - 9, 0.3), 1.0),
+        (cut(STONE, 0.31, 0.9, j - 8, 0.25), 0.8, 0.03),
+        (part(COLLAPSE, 0.15, 1.8, j - 3, 0.02, 0.5), 0.6, 0.05),
+        (thump(0.7, 110, 28, 0.07, 0.24), 1.0)), size=1.3, wet=0.18)
+
+
+@sound("guardian", 3)
+def guardian_chain(rng, i):
+    # Links as thick as a leg dragged over stone.
+    j = rng.uniform(-1.0, 1.0)
+    clank = lambda at, semi: cut(IRON, at, 0.5, j + semi, 0.14, hp=90, lp=3400)
+    return mix(rng, 1.7, *even(
+        (cut(SCRAP, 0.0, 0.8, j - 9, 0.3), 0.9),
+        (clank(1.81, -9), 0.8, 0.02), (clank(3.6, -12), 0.6, 0.15), (clank(5.36, -7), 0.55, 0.29),
+        (cut(CHAIN_HIT, 0.0, 0.7, j - 10, 0.2), 0.8, 0.22),
+        (cut(SCRAP, 0.0, 0.8, j - 13, 0.3), 0.6, 0.34)), size=1.0, wet=0.16)
+
+
+@sound("guardian")
+def guardian_snap(rng, i):
+    # The chains give.
+    return mix(rng, 2.2, *even(
+        (cut(SNAP, 0.0, 0.6, -12, 0.2), 0.9),
+        (cut(IRON, 1.81, 1.6, -13, 0.6), 1.0),
+        (cut(CHAIN_HIT, 0.0, 1.0, -9, 0.4), 0.8, 0.06),
+        (cut(CRASH, 0.0, 1.4, -8, 0.5), 0.45, 0.08),
+        (great_bell(rng, 123.5, 3.0, 1.2), 0.5, 0.1),
+        (thump(0.8, 100, 26, 0.08, 0.3), 0.9)), size=2.0, wet=0.22)
+
+
+@sound("guardian", 3)
+def guardian_burst(rng, i):
+    # The paving thrown up.
+    j = rng.uniform(-1.2, 1.2)
+    return mix(rng, 2.0, *even(
+        (cut(BLAST, 0.01, 0.9, j - 6, 0.2, lp=2600), 0.8),
+        (cut(ROCK, 0.05, 1.2, j - 3, 0.4), 0.7, 0.06),
+        (cut(STONE_B, 0.11, 0.8, j - 6, 0.2), 0.8),
+        (thump(0.5, 130, 34, 0.05, 0.17), 0.8)), size=0.9, wet=0.16)
+
+
+@sound("guardian")
+def guardian_fire(rng, i):
+    # The furnace lets go: a blast of flame that holds and roars.
+    s = 2.6
+    roar = lowpass(noise(rng, s, -3.0), 1300) * points(s, (0, 0), (0.06, 1.0), (1.4, 0.6), (s, 0))
+    return mix(rng, 2.0, *even(
+        (cut(FLARE, 0.0, 1.6, -9, 0.6), 0.8),
+        (roar, 0.7),
+        (part(FIRE, 2.0, s, -7, 0.05), 0.8),
+        (cut(BOOM, 0.05, 2.0, -7, 0.7), 0.7)), size=1.4, wet=0.18)
+
+
+@sound("guardian")
+def guardian_death(rng, i):
+    # The fire goes out, the body comes down in three weights (3.1, 3.9 and 5.1 s), the bells ring as the towers go.
+    return mix(rng, 2.0, *even(
+        (part(ROAR, 0.0, 3.6, -14, 0.08), 1.0),
+        (part(CREATURE, 0.1, 3.0, -20, 0.2), 0.7, 0.5),
+        (rising(part(STEAM, 0.0, 2.4, -12, 0.3, lp=1600), 0.8), 0.4, 0.4),
+        (great_bell(rng, 123.5, 3.4, 1.4), 0.5, 1.4),
+        (great_bell(rng, 98.0, 3.4, 1.4), 0.5, 2.6),
+        (cut(STONE_HAMMER, 0.0, 1.4, -11, 0.5), 0.9, 3.15),
+        (cut(BOOM, 0.05, 2.6, -6, 1.0), 1.0, 3.9),
+        (part(COLLAPSE, 0.15, 3.0, -4, 0.05, 1.2), 0.9, 3.9),
+        (cut(CRASH, 0.0, 2.0, -12, 0.7), 0.6, 4.95),
+        (great_bell(rng, 82.4, 4.0, 1.8), 0.8, 5.1)), size=2.4, wet=0.24)

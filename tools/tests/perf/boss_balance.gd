@@ -1,12 +1,12 @@
 extends Node
 ## One boss fight, played by simple bots on a server World ticked by hand: how long the boss lasts, what it does to
-## them and what its server tick costs. Both of the game's bosses are played by the same bots with the same things, so
+## them and what its server tick costs. The game's bosses are all played by the same bots with the same things, so
 ## their numbers can be compared. The bots keep their distance, use every attack in reach and get out of telegraphs
 ## after a reaction time, missing some of them: they measure one boss against another, not what a person would feel.
 ## They cannot die: their health is made whole every tick, and everything taken is counted.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/perf/boss_balance.gd
-##     --boss=rotten_treant|drowned_keeper --players=N --seed=S [--minute=10] [--reaction=0.45] [--missed=0.2]
+##     --boss=rotten_treant|drowned_keeper|guardian --players=N --seed=S [--minute=10] [--reaction=0.45] [--missed=0.2]
 ##     [--range=10]
 ## Prints one line: [balance] boss=... players=... seed=... ttk=... taken=... per_player_minute=... hits=... by=...
 

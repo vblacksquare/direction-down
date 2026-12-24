@@ -544,7 +544,7 @@ Static.
 | --- | --- |
 | `var stage: String` | The main fight: `idle`, `arriving`, `fight` or `dead` |
 | `func point() -> Vector3` | Where its boss arrives |
-| `func activate(by: Dictionary) -> bool` | Calls the boss of the boss point |
+| `func activate(by: Dictionary, who: String = "") -> bool` | Calls the boss of the boss point |
 | `func rearm() -> bool` | Makes the boss point usable again once its fight is over |
 | `func call_boss(p_def_id: String, at: Vector3, options: Dictionary = {}) -> int` | Starts one more fight anywhere; its id, or -1 |
 | `func fights() -> Array[int]` | The ids of the fights that are on |

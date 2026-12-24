@@ -80,6 +80,7 @@ const AshenCoast := preload("planet_ashen_coast.gd")
 const NativeCity := preload("planet_native_city.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
+const GuardianContent := preload("guardian.gd")
 const UnlockContent := preload("unlocks.gd")
 const JournalContent := preload("journal.gd")
 const PingKinds := preload("pings.gd")
@@ -87,6 +88,7 @@ const Phrases := preload("phrases.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _keeper_content: KeeperContent
+var _guardian_content: GuardianContent
 var _run_options_content: RunOptionsContent
 var _army_content: ArmyContent
 var _camp_content: CampContent
@@ -124,6 +126,8 @@ func _mod_init() -> void:
 	BossContent.new(api).register()
 	_keeper_content = KeeperContent.new(api)
 	_keeper_content.register()
+	_guardian_content = GuardianContent.new(api)
+	_guardian_content.register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()
