@@ -168,6 +168,7 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 	var ride := RIDE * size
 	var space := body.get_world_3d().direct_space_state
 	var c := body.position + Vector3.UP * ride
+	var was := c
 	var alive: bool = body.get("alive") != false
 	var bursting := float(state["burst_time"]) > 0.0
 	if float(state["stun_time"]) > 0.0 or not alive or bursting:
@@ -178,6 +179,7 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 	if float(g[LEAP_TIME]) > 0.0:
 		state["on_back"] = false
 		_fly(body, space, c, ride, state, g, delta)
+		_stay_this_side(body, space, was, ride, state, g)
 		return true
 	var n: Vector3 = g[NORMAL]
 	if n != Vector3.ZERO and free:
@@ -205,12 +207,28 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 		g[UP] = turned(g[UP], Vector3.UP, UP_TURN * delta)
 		if alive and not bursting \
 				and _glide(body, space, c, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked, backs):
+			_stay_this_side(body, space, was, ride, state, g)
 			return true
 		g[CARRIED] = false
 		return false
 	state["on_back"] = false
 	_walk(body, space, c, n, ride, frame, wish, speed, buttons, stats, state, g, delta, hooked)
+	_stay_this_side(body, space, was, ride, state, g)
 	return true
+
+
+## Where a thing and the ground make a wedge (the underside of a rock half sunk in a slope), keeping clear of the one
+## puts the middle of the body into the other, and from the far side nothing stops a fall through the whole world. Such a
+## step is undone, and the body lets go.
+static func _stay_this_side(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, was: Vector3, ride: float,
+		state: Dictionary, g: Array) -> void:
+	if _ray(space, was, body.position + Vector3.UP * ride).is_empty():
+		return
+	body.position = was - Vector3.UP * ride
+	body.velocity = Vector3.ZERO
+	g[LEAP_TIME] = 0.0
+	g[CARRIED] = false
+	_leave(state, g)
 
 
 ## One step over the ground on its legs. False: it is in the air, or jumps, and the ordinary step is to be made.
