@@ -7,6 +7,7 @@ signal join_requested(address: String)
 
 var finder := ServerFinder.new()
 var _lists: Dictionary = {}
+var _headings: Dictionary = {}
 ## [{"section", "address", "title": Label, "state": Label}]
 var _rows: Array[Dictionary] = []
 var _address: LineEdit
@@ -22,6 +23,7 @@ func _ready() -> void:
 		var heading := UiTheme.heading(tr("SERVERS_" + section.to_upper()), 24)
 		heading.set_meta("section", true)
 		body.add_child(heading)
+		_headings[section] = heading
 		var list := VBoxContainer.new()
 		list.name = section.to_pascal_case()
 		list.add_theme_constant_override("separation", 6)
@@ -134,9 +136,14 @@ func _rebuild() -> void:
 	for entry: Dictionary in ServerBook.recent:
 		if not ServerBook.is_favourite(entry.address):
 			_row("recent", entry.address, entry.name)
+	# A section with nothing in it is not shown; with nothing kept at all, one line says what to do.
+	var nothing: bool = _lists.favourites.get_child_count() == 0 and _lists.recent.get_child_count() == 0
+	if nothing:
+		_empty("favourites", "SERVERS_NONE")
 	for section: String in ["favourites", "recent"]:
-		if _lists[section].get_child_count() == 0:
-			_empty(section, "SERVERS_NONE")
+		var shown: bool = _lists[section].get_child_count() > 0
+		_headings[section].visible = shown
+		_lists[section].visible = shown
 
 
 func _show_states() -> void:
@@ -176,6 +183,7 @@ func _empty(section: String, key: String) -> void:
 	var label := Label.new()
 	label.text = tr(key)
 	label.add_theme_color_override("font_color", UiStyle.text_dim)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lists[section].add_child(label)
 
 

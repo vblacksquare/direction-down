@@ -245,7 +245,8 @@ static func _give_back(to: Variant) -> void:
 ## before or after, and its first control.
 func jump_section(step: int) -> void:
 	var scroll := body.get_parent() as ScrollContainer
-	var marks: Array = body.get_children().filter(func(c: Node) -> bool: return c.has_meta("section"))
+	var marks: Array = body.get_children().filter(func(c: Node) -> bool:
+		return c.has_meta("section") and (c as Control).visible)
 	if scroll == null or marks.is_empty():
 		return
 	var focused := get_viewport().gui_get_focus_owner()
