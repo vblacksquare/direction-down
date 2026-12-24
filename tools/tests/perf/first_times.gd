@@ -354,7 +354,7 @@ func _run() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await _first("the match begins", func() -> void:
 		_main._connect("127.0.0.1:%d" % _port)
-		await _until(func() -> bool: return _hero() != null and _world().loading_screen == null)
+		await _until(func() -> bool: return _hero() != null and _world().loading_screen == null, 240.0)
 		, 3.0, 0.0, true)
 	if _hero() == null:
 		printerr("[first] never got into the match")

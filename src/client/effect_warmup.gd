@@ -246,7 +246,7 @@ func _add_lasting() -> void:
 	_todo.append(func() -> void:
 		ZoneAim.sample(_stage)
 		UnderwaterView.sample(_stage, PLACE)
-		_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3)))
+		BossView.sample(_stage))
 	_add_finale()
 	_todo.append(_add_ship)
 	_todo.append(func() -> void:

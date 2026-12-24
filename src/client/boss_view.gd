@@ -460,7 +460,7 @@ func _edge(polygon: PackedVector2Array, alpha: float) -> MeshInstance3D:
 	return _flat(corners, alpha)
 
 
-func _flat(corners: PackedVector3Array, alpha: float) -> MeshInstance3D:
+static func _flat(corners: PackedVector3Array, alpha: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if corners.is_empty():
@@ -632,6 +632,33 @@ func _announce(before: Dictionary, now: Dictionary) -> void:
 
 
 ## A flat ring sector round the node, facing -Z, `half` radians to either side (PI: a whole circle).
+## One of each piece a telegraph is drawn of, for EffectWarmup: the materials differ in what meshes they are on, and
+## the first red of a fight must not wait for the renderer to build them.
+static func sample(parent: Node3D) -> void:
+	var circles := PackedVector3Array()
+	circles.resize(24)
+	var corners := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.FORWARD])
+	for cut: bool in [false, true]:
+		var beam := MeshInstance3D.new()
+		beam.mesh = BoxMesh.new()
+		beam.material_override = _glass(0.5)
+		for mi: MeshInstance3D in [sector(0.0, 1.0, PI, 0.3), _flat(corners, 0.3), beam]:
+			if cut:
+				# A blow with dry circles in it (_cut_safe).
+				var safe := ShaderMaterial.new()
+				safe.shader = SAFE_SHADER
+				safe.set_shader_parameter("safe", circles)
+				mi.material_override = safe
+			parent.add_child(mi)
+	var wave := MeshInstance3D.new()
+	wave.mesh = GroundWave.sample()
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(wave)
+	var vines := MeshInstance3D.new()
+	vines.mesh = GrabVines.sample()
+	parent.add_child(vines)
+
+
 static func sector(inner: float, outer: float, half: float, alpha: float) -> MeshInstance3D:
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _glass(alpha))
