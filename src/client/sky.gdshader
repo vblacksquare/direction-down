@@ -3,8 +3,7 @@ shader_type sky;
 // hanging over the horizon (hazy, half lit). No TIME: the sky is static, so Godot renders it once (it also
 // lights the scene as ambient light) instead of every frame.
 // Debanding dithers the slow gradients, which otherwise step in bands on a dark sky.
-// It is soft all over and costs many octaves of noise a pixel, so it is painted at half the resolution (sky()).
-render_mode use_debanding, use_half_res_pass;
+render_mode use_debanding;
 
 uniform vec3 zenith_color : source_color = vec3(0.26, 0.38, 0.55);
 uniform vec3 horizon_color : source_color = vec3(0.56, 0.63, 0.7);
@@ -60,8 +59,8 @@ float fbm(vec2 p) {
 	return clamp(s * 1.16, 0.0, 1.0);
 }
 
-vec3 painted(vec3 eyedir) {
-	vec3 d = normalize(eyedir);
+void sky() {
+	vec3 d = normalize(EYEDIR);
 	float h = d.y;
 	vec3 col = mix(horizon_color, zenith_color, pow(clamp(h, 0.0, 1.0), 0.5));
 	col = mix(col, ground_color, smoothstep(0.0, -0.25, h));
@@ -123,13 +122,5 @@ vec3 painted(vec3 eyedir) {
 		col = mix(col, mix(cloud_color, zenith_color, 0.6), bank * band * strata);
 		col = mix(col, mix(cloud_color, horizon_color, 0.5) * 1.12, rim * band * strata * 0.3);
 	}
-	return col;
-}
-
-void sky() {
-	if (AT_HALF_RES_PASS) {
-		COLOR = painted(EYEDIR);
-	} else {
-		COLOR = HALF_RES_COLOR.rgb;
-	}
+	COLOR = col;
 }
