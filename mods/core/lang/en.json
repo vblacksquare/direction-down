@@ -1690,7 +1690,7 @@
 	"ITEM_KEEPER_LAMP_DESC": "An enemy with it sweeps beams across the arena and drags everyone into a whirlpool.",
 	"ITEM_KEEPER_LAMP_LORE": "A light no one ever saw.",
 	"ITEM_KEEPER_CHAIN_NAME": "Keeper's Chain",
-	"ITEM_KEEPER_CHAIN_SHORT": "{chance} chance: a hit drags enemies within {radius} to the target and deals them {damage} damage.",
+	"ITEM_KEEPER_CHAIN_SHORT": "{chance} chance: a hit drags enemies within {radius} into the target for {damage} damage.",
 	"ITEM_KEEPER_CHAIN_DESC": "{chance} chance: a hit drags enemies within {radius} to the target and deals them and it {damage} damage.",
 	"ITEM_KEEPER_CHAIN_LORE": "He wanted to let no one leave the shore.",
 
