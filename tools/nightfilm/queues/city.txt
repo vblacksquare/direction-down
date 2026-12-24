@@ -1,0 +1,6 @@
+1 city_street
+2 city_market
+3 city_hump
+4 city_wake
+5 city_fight
+6 quit
