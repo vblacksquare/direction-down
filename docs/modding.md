@@ -2901,7 +2901,7 @@ cards, all of them buttons for mouse, keyboard or pad. Two fields make it:
 
 | Field | Meaning |
 | --- | --- |
-| `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String}` |
+| `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String, "gives": bool}` (`gives`, since API 1.22: the player gives this item away, so its numbers are those of now) |
 | `choose` | `func(world, player, object, key) -> Dictionary`, server: the player picked a row. `{"error": text key}` refuses; else it counts against `uses`, and `item` and `cost` in the result reach `report` and `object.used`. It takes the price itself. `key` comes from the client: check it |
 
 ```gdscript
@@ -3977,7 +3977,8 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 ```
 
 A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
-`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted. A run that stands on another
+planet of the route than its stage has, saved before the route changed or sent there by a hook, goes on from that planet.
 
 #### The flight
 
@@ -4213,6 +4214,11 @@ api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8
 | `wind` | How hard the grass is blown about, 1 is usual |
 | `lightning` | Seconds between two strokes on average; 0: none |
 | `sound`, `thunder_sound` | A loop heard everywhere; the thunder |
+
+Neither is heard once the party has left the planet (aboard the ship, until the next planet stands): the loop dies
+away in a second, the thunder with it, and no stroke is made (`weather.strike` is not called). The same goes for the
+place's own layers (`api.ambience`) and the tide's horn. A mod that plays a sound of the planet of its own can ask
+`world.planet_left()` (client).
 
 **On command** (since API 1.21). `world.set_weather(id)` (server) brings a weather over the level whatever its clock
 says, turning into it as any other change does, and keeps it until another call, the next level or the next run; `""`

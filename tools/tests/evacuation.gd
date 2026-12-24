@@ -47,6 +47,7 @@ func _physics_process(_delta: float) -> void:
 	_check_ready()
 	_check_end()
 	_check_nobody()
+	_check_back()
 	_check_view()
 	print("[test] evacuation: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -313,6 +314,32 @@ func _check_nobody() -> void:
 	_skip(Evacuation.LIFT + float(_evac.rules.burn))
 	_check("... and it is lost", _ended, [false])
 	_world._reset_run()
+
+
+## A connection that drops while the ship leaves: whoever is back under a new peer id is who they were.
+func _check_back() -> void:
+	_leave()
+	_evac.leaves_at -= Evacuation.SAME_WISH
+	_world.player_interact(_a)
+	_place(_a, Vector3.ZERO)
+	_place(_b, Vector3(40.0, 0.0, 0.0))
+	_world.run_time = _evac.ends_at - 0.01
+	_skip(0.1)
+	_a = _rejoin(1, 3)
+	_b = _rejoin(2, 4)
+	_check("who has left is still safe", [_world.ref_invulnerable({"kind": "player", "id": 3}), _evac.saved], [true, [3]])
+	_skip(Evacuation.LIFT + float(_evac.rules.burn))
+	_check("... and who stayed behind still burns", [_a.alive, _b.alive], [true, false])
+	_check("... and the ending does not call the first one lost", _world.stats._ending_facts().lost, ["T2"])
+	_world._reset_run()
+	_a = _rejoin(3, 1)
+	_b = _rejoin(4, 2)
+
+
+func _rejoin(was: int, now: int) -> Player:
+	var pname := "T%d" % was
+	_world._on_peer_left(was, pname)
+	return _world._join_player(now, pname, "")
 
 
 ## The client's side, driven by hand.

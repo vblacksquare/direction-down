@@ -65,6 +65,14 @@ func _check_route() -> void:
 	_check("registered planets join it, by their order", Journey.route(), ["", "early", "ashen_coast", "native_city"])
 	_check("it goes round", [Journey.planet_at(0), Journey.planet_at(1), Journey.planet_at(2), Journey.planet_at(3),
 		Journey.planet_at(4)], ["", "early", "ashen_coast", "native_city", ""])
+	_check("the next planet is that of the next stage", [Journey.planet_after({"stage": 0, "planet": ""}),
+		Journey.planet_after({"stage": 3, "planet": "native_city"})], ["early", ""])
+	# Saved when the route was the first planet and the coast by turns: its third stage is the first planet once more.
+	_check("a run saved on another route goes on from the planet it stands on, not back to it", [
+		Journey.planet_after({"stage": 4, "planet": "ashen_coast"}), Stages.after({"stage": 7, "planet": "early"}).planet],
+		["native_city", "ashen_coast"])
+	_check("... and from a planet off the route by its stage", Journey.planet_after({"stage": 1, "planet": "own_mode_only"}),
+		"ashen_coast")
 	var api := ModApi.new(ModInfo.from_file("res://mods_src/example_journey/mod.json"))
 	api.journey(["ashen_coast", "nowhere", ""])
 	_check("a mod sets the whole route, unknown planets left out", Journey.route(), ["ashen_coast", ""])

@@ -47,16 +47,20 @@ func over(level: Level) -> void:
 
 func _ready() -> void:
 	if _heard and def.sound != "":
-		_sound = Sfx.loop(def.sound, self) as AudioStreamPlayer
+		# Under a plain Node it is heard from all round; under this Node3D it would sound from the middle of the map.
+		var everywhere := Node.new()
+		add_child(everywhere)
+		_sound = Sfx.loop(def.sound, everywhere) as AudioStreamPlayer
 		if _sound:
 			_loud = _sound.volume_linear
 			_sound.volume_linear = 0.0
 
 
-## share 0 to 1: how much of it there is, while one weather turns into another.
-func show_share(share: float) -> void:
+## share 0 to 1: how much of it there is, while one weather turns into another; heard 0 to 1: how much of its sound
+## (less once the planet is left).
+func show_share(share: float, heard: float = 1.0) -> void:
 	if _sound:
-		_sound.volume_linear = _loud * share
+		_sound.volume_linear = _loud * share * heard
 	if _layers.is_empty():
 		return
 	var much := share * float(Settings.values.particle_amount) * lerpf(0.5, 1.0, EffectLoad.level)

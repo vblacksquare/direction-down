@@ -6,13 +6,22 @@ extends Control
 ## player's items say now, and closes on Esc, the interact key, walking away or the object being spent.
 ## The server decides every choice (MapObjects.choose).
 
-const CARD := Vector2(230, 250)
-const ICON := 56.0
+const CARD := Vector2(272, 216)
+const PAD := 14
+const ICON := 64.0
 const GAP := 12
-const MARGIN := 24
+## Cards in a row at most, and the least width of what is written over them.
+const ACROSS := 5
+const WIDTH := 620.0
+## The slab's margins, and what of the screen's height is left for its title, its foot and the room round it.
+const MARGINS := Vector4(56, 26, 56, 22)
+const CHROME := 260.0
+const SCROLL_BAR := 14.0
 const WATCH_EVERY := 0.2
 ## Metres past the reach of the interact key at which the panel gives up.
 const LEASH := 1.0
+## What the player cannot pay.
+const SHORT := Color(1.0, 0.45, 0.4)
 
 var world: World
 var object_id := 0
@@ -23,6 +32,8 @@ var close_button: Button
 
 var _gold: Label
 var _empty: Label
+var _scroll: ScrollContainer
+var _column: VBoxContainer
 var _wait := 0.0
 var _shown := ""
 ## Closed by the interact key and waiting for it to be let go: the player would read the same press once the mouse is
@@ -68,53 +79,75 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var def := MapObjects.def_of(_object())
+	UiMotion.ensure_added(self)
 	var shade := UiTheme.backdrop(0.6)
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var margin := MarginContainer.new()
-	for side in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, MARGIN)
-	add_child(margin)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	margin.add_child(column)
+	var centre := CenterContainer.new()
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(centre)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var slab := InkPanel.make(MARGINS, Vector2(0, 40), 33)
+	slab.rough = 5.0
+	centre.add_child(slab)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override("separation", 10)
+	slab.add_child(_column)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 24)
+	_column.add_child(head)
 	var title := UiTheme.heading(Describe.label(def.name_key, def.id), 38)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	_gold = HudStyle.caption(22)
+	_gold.size_flags_vertical = Control.SIZE_SHRINK_END
+	head.add_child(_gold)
+	_column.add_child(UiTheme.rule())
 	var about := "OBJECT_%s_DESC" % def.id.to_upper()
 	if Describe.t(about) != about:
-		var line := HudStyle.caption(18, UiStyle.dim)
+		var line := HudStyle.label(17, 400, UiStyle.text_dim)
 		line.text = Describe.t(about)
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(line)
-	_gold = HudStyle.caption(22)
-	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_gold)
+		_column.add_child(line)
 
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_column.add_child(_scroll)
 	cards = HFlowContainer.new()
 	cards.alignment = FlowContainer.ALIGNMENT_CENTER
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cards.add_theme_constant_override("h_separation", GAP)
 	cards.add_theme_constant_override("v_separation", GAP)
-	scroll.add_child(cards)
-	_empty = HudStyle.caption(22, UiStyle.dim)
+	cards.minimum_size_changed.connect(_fit)
+	_scroll.add_child(cards)
+	_empty = HudStyle.label(18, 400, UiStyle.text_dim)
 	_empty.text = Describe.t("TRADE_NOTHING")
-	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(_empty)
+	_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_column.add_child(_empty)
 
 	close_button = Button.new()
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close_button.pressed.connect(close)
-	column.add_child(close_button)
+	_column.add_child(close_button)
+	resized.connect(_fit)
+	UiMotion.appear(shade, Vector2.ZERO, 0.0, 0.12)
+	UiMotion.appear(centre, Vector2(0, 24))
+	Sfx.play("ui_open")
 	refresh()
 	_focus(0)
+
+
+## The slab is as wide as its cards need, as high as they are while the screen has room, and scrolls past that.
+func _fit() -> void:
+	if _scroll == null or size.x <= 0.0:
+		return
+	var room := size.x - MARGINS.x - MARGINS.z - 48.0
+	var across := clampi(int((room - SCROLL_BAR + GAP) / (CARD.x + GAP)), 1, ACROSS)
+	var wide := mini(maxi(rows.size(), 1), across) * (CARD.x + GAP) - GAP
+	_column.custom_minimum_size.x = minf(maxf(wide + SCROLL_BAR, WIDTH), room)
+	_scroll.visible = not rows.is_empty()
+	_scroll.custom_minimum_size.y = minf(cards.get_combined_minimum_size().y, maxf(size.y - CHROME, CARD.y))
 
 
 func _process(delta: float) -> void:
@@ -208,6 +241,7 @@ func refresh() -> void:
 	for i in rows.size():
 		cards.add_child(_card(i, rows[i]))
 	_empty.visible = rows.is_empty()
+	_fit()
 	if focused >= 0:
 		_focus(focused)
 
@@ -229,39 +263,68 @@ func _card(index: int, row: Dictionary) -> Button:
 	button.pressed.connect(choose.bind(index))
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 8)
 	button.add_child(box)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, PAD)
+	# A button does not grow with what is in it: the card asks for the height its words need.
+	box.minimum_size_changed.connect(func() -> void:
+		button.custom_minimum_size.y = maxf(CARD.y, box.get_combined_minimum_size().y + PAD * 2.0))
+	var inside := CARD.x - PAD * 2.0
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
 	var icon := HudWidgets.ItemIcon.new(def, 1, ICON)
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(icon)
-	var name_line := _line(box, Describe.label(def.name_key, def.id) if def else str(row.item), 20,
-		Content.rarity_color(def.rarity) if def else UiStyle.bone)
-	name_line.name = "Name"
+	icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	head.add_child(icon)
+	var names := VBoxContainer.new()
+	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_theme_constant_override("separation", 0)
+	head.add_child(names)
+	var beside := inside - ICON - 12.0
+	_line(names, Describe.label(def.name_key, def.id) if def else str(row.item), HudStyle.caption(21,
+		Content.rarity_color(def.rarity) if def else UiStyle.bone), beside).name = "Name"
+	var owned := int(world.local_player.items.get(row.item, 0))
+	if owned > 0:
+		_line(names, Describe.t("TRADE_OWNED") % owned, HudStyle.label(14, 500, UiStyle.text_dim), beside).name = "Owned"
 	if def:
-		var owned := int(world.local_player.items.get(def.id, 0))
-		var text := _line(box, Describe.short(def, owned + 1), 15, UiStyle.text)
+		# What it will do with one more, or what a copy to be given away does now.
+		var count := maxi(owned, 1) if bool(row.get("gives", false)) else owned + 1
+		var text := _line(box, Describe.short(def, count), HudStyle.label(16, 400, UiStyle.text), inside)
 		text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		text.clip_text = false
-		button.tooltip_text = Describe.item(def, owned + 1)
+		button.tooltip_text = Describe.item(def, count)
 	var price := int(row.get("cost", 0))
 	var note := str(row.get("note", ""))
 	if note != "":
-		_line(box, note, 16, UiStyle.dim).name = "Note"
+		_line(box, note, HudStyle.label(15, 500, UiStyle.text_dim), inside).name = "Note"
 	if price > 0:
-		var short_of: bool = price > world.local_player.gold
-		_line(box, Describe.t("TRADE_PRICE") % price, 20, Color(1.0, 0.45, 0.4) if short_of else UiStyle.bone).name = "Price"
+		var lacking := ceili(price - world.local_player.gold)
+		var foot := HBoxContainer.new()
+		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(foot)
+		var sum := HudStyle.caption(22, SHORT if lacking > 0 else UiStyle.bone)
+		sum.name = "Price"
+		sum.text = Describe.t("TRADE_PRICE") % price
+		sum.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		foot.add_child(sum)
+		if lacking > 0 and note == "":
+			var short_by := HudStyle.label(15, 500, SHORT)
+			short_by.name = "Lacking"
+			short_by.text = Describe.t("TRADE_LACKING") % lacking
+			short_by.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			foot.add_child(short_by)
 	if not bool(row.get("enabled", true)):
-		box.modulate.a = 0.55
+		box.modulate.a = 0.6
 	return button
 
 
-func _line(box: VBoxContainer, text: String, size: int, color: Color) -> Label:
-	var l := HudStyle.caption(size, color)
+func _line(box: VBoxContainer, text: String, l: Label, width: float) -> Label:
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.custom_minimum_size = Vector2(CARD.x - 24, 0)
+	l.custom_minimum_size.x = width
+	# Else its height is first reckoned for no width at all, a letter to a line.
+	l.size.x = width
 	box.add_child(l)
 	return l

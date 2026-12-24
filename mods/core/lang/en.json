@@ -1618,6 +1618,8 @@
 	"TRADE_GOLD": "Your gold: %d",
 	"TRADE_PRICE": "%d gold",
 	"TRADE_SOLD": "Sold: %s",
+	"TRADE_OWNED": "you have: %d",
+	"TRADE_LACKING": "%d short",
 	"TRADE_NOTHING": "Nothing to give: only cards from packs will do, not inborn ones.",
 	"TRADE_CLOSE": "Close",
 	"TRADE_BOUGHT": "Bought: %s for %d gold",

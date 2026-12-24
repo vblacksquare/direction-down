@@ -17,8 +17,10 @@ var _order := 0
 var declared: Dictionary = {}
 ## event name -> "server", "client" or "both": where the game emits it.
 var sides: Dictionary = {}
-## While mods start: told who is about to run (mod id, event) and then that it is done ("", ""), see ModStart.
+## While mods start: told who is about to run (mod id, event) and then who runs again, see ModStart.
 var watch := Callable()
+## Who the watch was told of last: a hook may set off another, and the outer one goes on after it.
+var _running: Array = ["", ""]
 
 
 func _ready() -> void:
@@ -58,8 +60,9 @@ func emit(event: String, ctx: Dictionary = {}) -> Dictionary:
 		var handler: Callable = entry[2]
 		if not handler.is_valid():
 			continue
+		var outer := _running
 		if watch.is_valid() and entry[3] != "":
-			watch.call(entry[3], event)
+			tell(entry[3], event)
 		var from := Time.get_ticks_usec() if timed else 0
 		handler.call(ctx)
 		if timed and entry[3] != "":
@@ -68,10 +71,17 @@ func emit(event: String, ctx: Dictionary = {}) -> Dictionary:
 			ModProfiler.add(entry[3], event, spent)
 		entry[5] += 1
 		if watch.is_valid():
-			watch.call("", "")
+			tell(outer[0], outer[1])
 		if ctx.get("cancel", false):
 			break
 	return ctx
+
+
+## Tells the watch who runs now: `mod_id` "" for nobody in particular.
+func tell(mod_id: String, during: String) -> void:
+	_running = [mod_id, during]
+	if watch.is_valid():
+		watch.call(mod_id, during)
 
 
 func clear() -> void:

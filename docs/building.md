@@ -175,3 +175,27 @@ The game reads some files itself, which an export does not include by default:
 - The same plugin adds `templates/mod-template`, which `--new-mod` copies and Godot otherwise ignores.
 
 `tools/` and `addons/` stay out of the builds; `mods_src/`, `templates/` and `build/` are ignored by Godot.
+
+## Shader baker
+
+The macOS and Linux presets have `shader_baker/enabled=true`: the export compiles the shaders and ships them, so that
+the first start on a player's machine does less of it. It needs a **renderer**. `--headless` exports have none: they
+succeed and bake nothing, in the release workflow too. Export from the editor, or give the command line a renderer
+(without `--headless`).
+
+| Preset | Baked when exported from |
+|---|---|
+| macOS (Metal) | a Mac. With Xcode installed as far as Metal libraries; with the command line tools alone only to SPIR-V, the rest still happens on the player's machine |
+| Linux (Vulkan) | a Mac (tried), and by rights any system with a Vulkan renderer (not tried) |
+| Windows (Direct3D 12) | **not from a Mac**: it succeeds and bakes nothing. From Windows not tried, so it is off |
+
+The log of a baking export says `baking_shaders`; some shaders warn that they will be compiled on the device.
+
+What it gave on an Apple M5 Max, the exported package started with an empty home and shader cache (a debug export, run
+by a copy of the editor without a window; two pairs, load 24 to 47):
+
+| | without | with |
+|---|---:|---:|
+| until the menu is drawn, s | 21.8, 15.9 | 18.6, 10.8 |
+| longest frame of the first loading, ms | 5395, 3207 | 3972, 2695 |
+| package (zip), MB | 237 | 244 |

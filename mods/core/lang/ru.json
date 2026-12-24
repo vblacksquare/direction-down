@@ -1618,6 +1618,8 @@
 	"TRADE_GOLD": "Ваше золото: %d",
 	"TRADE_PRICE": "%d золота",
 	"TRADE_SOLD": "Продано: %s",
+	"TRADE_OWNED": "у вас уже есть: %d",
+	"TRADE_LACKING": "не хватает %d",
 	"TRADE_NOTHING": "Отдавать нечего: годятся только карты из наборов, не врождённые.",
 	"TRADE_CLOSE": "Закрыть",
 	"TRADE_BOUGHT": "Куплено: %s за %d золота",

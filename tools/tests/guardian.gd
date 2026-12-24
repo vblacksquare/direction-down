@@ -46,8 +46,43 @@ func _physics_process(_delta: float) -> void:
 	_check_crowd()
 	_check_drop_effect()
 	_check_death()
+	_check_wave_stones()
 	print("[test] guardian: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The client's side of the longest wave: its stones jump up all the way, and a heap that has sunk and gone does not set
+## the wave off from the middle again.
+func _check_wave_stones() -> void:
+	var fx: GDScript = load("res://mods/core/guardian_fx.gd")
+	var def: EnemyAttackDef = Content.enemy_attacks.guardian_quake
+	var middle := Vector3(0.0, _world.level.height_at(0.0, 0.0), 0.0)
+	var data := {"points": [middle], "from": def.radius, "length": def.length, "width": def.width, "height": def.height,
+		"active": def.duration}
+	_world._fx_root = Node3D.new()
+	_world.add_child(_world._fx_root)
+	var wave: GroundWave = fx.paving(_world, data)
+	add_child(wave)
+	wave.setup(_world.level, data)
+	wave.run(def.duration * 0.5)
+	wave.run(def.duration)
+	var heaps := _heaps()
+	var far := 0.0
+	for heap: Node in heaps:
+		for s: Array in heap.get("_slabs"):
+			far = maxf(far, _flat((s[1] as Transform3D).origin - middle))
+	_check("the paving jumps as far as the wave runs", far > def.length - 2.0, true)
+	for heap: Node in heaps:
+		heap.free()
+	wave.run(def.duration)
+	_check("... and not again once it has sunk", _heaps().size(), 0)
+	wave.free()
+	_world._fx_root.free()
+	_world._fx_root = null
+
+
+func _heaps() -> Array:
+	return _world._fx_root.get_children().filter(func(n: Node) -> bool: return n.get("_slabs") != null)
 
 
 func _check_data() -> void:

@@ -150,7 +150,7 @@ static func _exchange_choices(world: World, p: Player, object: Dictionary) -> Ar
 	for item_id: String in p.items:
 		if _tradable(p, item_id):
 			rows.append({"key": item_id, "item": item_id, "cost": price, "enabled": p.gold >= price,
-				"note": "×%d" % p.items[item_id]})
+				"gives": true})
 	return rows
 
 

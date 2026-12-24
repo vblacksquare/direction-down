@@ -124,6 +124,8 @@ var _ending := false
 var _votes: Array = []
 ## The in-game menu is open (set by the entry point): the mouse stays free for it.
 var menu_open := false
+## A trader's panel is open: what is said about the trader need not be said under it.
+var _trading := false
 ## Where the crosshair's holder stood before a mod's camera moved it (place_crosshair), null while it has not.
 var _crosshair_home: Variant = null
 ## The console is open: the keys and the mouse are its.
@@ -789,7 +791,7 @@ func _update(delta: float) -> void:
 	for c in _own:
 		c.visible = p.alive
 	var use_text := InteractHint.text(world, p)
-	_hint.visible = use_text != "" and p.alive and not world.run_over
+	_hint.visible = use_text != "" and p.alive and not world.run_over and not _trading
 	if _hint.visible:
 		_hint_label.text = use_text.to_upper()
 	var fallen := Revival.nearest(world, p)
@@ -1339,10 +1341,10 @@ func _update_under_title() -> void:
 	var title := world.get_node_or_null("PlanetTitle") as PlanetTitle
 	enemy_bars.keep_clear = title.area() if title else Rect2()
 	# A trader's panel stands where the bars of the top and the strip of items are.
-	var trading := has_node("TradePanel")
+	_trading = has_node("TradePanel")
 	for bar: Control in [_boss_bar, _evacuation_bar, _flight_bar, _items_box]:
-		bar.modulate.a = 0.0 if trading else 1.0
-	var wait := title != null or _sheet.visible or trading
+		bar.modulate.a = 0.0 if _trading else 1.0
+	var wait := title != null or _sheet.visible or _trading
 	_toasts.modulate.a = 0.0 if wait else 1.0
 	for c: Node in _toasts.get_children():
 		var tw: Tween = c.get_meta("tween", null)
