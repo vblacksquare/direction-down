@@ -2,7 +2,7 @@
 # The frames of a journey on an older game and on this checkout, side by side: the first two planets, which both have,
 # and the third and the way home on this one. Each run holds the machine's shared lock by itself, five minutes or so.
 #
-# Usage: tools/tests/journey_compare.sh out.md [old commit, default 6e616333]
+# Usage: tools/tests/journey_compare.sh out.md [old commit, default 6e616333]     (not under lockf: it takes it itself)
 # PORT= as in first_times.sh. The full tables of every run stay next to out.md, in <out>.runs/.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)

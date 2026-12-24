@@ -5,4 +5,7 @@
 # Usage: tools/tests/journey_frames.sh [out.md] [switches of journey.gd]
 # About ten minutes for all of it; --planet=1 (2, 3) plays one planet, three or four minutes. PORT= as in first_times.sh.
 export PROFILE=res://tools/tests/perf/journey.gd
-exec "$(dirname "$0")/first_times.sh" "$@"
+# A script error leaves the game running: one planet is given up on in time to free a lock it may hold.
+limit=1500
+case " $* " in *" --planet="*) limit=560 ;; esac
+exec "$(dirname "$0")/first_times.sh" "$@" --timeout=$limit
