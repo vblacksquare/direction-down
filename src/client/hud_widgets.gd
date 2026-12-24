@@ -728,30 +728,24 @@ class HitIndicator:
 ## The edges of the screen, in blood while the health is low: a glance anywhere tells it. Hidden, and drawn by
 ## nothing, while the health is fine. The effects slider weakens it, the flashes setting takes away its beat.
 class DangerVignette:
-	extends TextureRect
+	extends ColorRect
 
 	## How strong the edge of a single hit is, of the whole.
-	const STRIKE := 0.3
+	const STRIKE := 0.4
+	## Frames it is drawn in with nothing to show, under the loading screen: the first draw of a shader takes a while.
+	const FIRST_FRAMES := 4
 	var _level := 0.0
 	var _struck := 0.0
 	var _time := 0.0
+	var _drawn := 0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		stretch_mode = TextureRect.STRETCH_SCALE
-		var ramp := Gradient.new()
-		ramp.offsets = PackedFloat32Array([0.0, 0.55, 0.8, 1.0])
-		ramp.colors = PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.35), Color(1, 1, 1, 1.0)])
-		var round_edge := GradientTexture2D.new()
-		round_edge.gradient = ramp
-		round_edge.width = 128
-		round_edge.height = 128
-		round_edge.fill = GradientTexture2D.FILL_RADIAL
-		round_edge.fill_from = Vector2(0.5, 0.5)
-		round_edge.fill_to = Vector2(1.16, 0.5)
-		texture = round_edge
-		visible = false
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://src/client/danger_edge.gdshader")
+		m.set_shader_parameter("blood", UiStyle.blood)
+		material = m
+		resized.connect(func() -> void: m.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0)))
 
 	## A hit that took a real piece of the health.
 	func strike() -> void:
@@ -771,9 +765,10 @@ class DangerVignette:
 			alpha *= 0.84 + 0.16 * sin(_time * 4.4)
 		var much := float(Settings.values.effects_intensity)
 		alpha = maxf(alpha * lerpf(0.65, 1.0, much), _struck * STRIKE * much)
-		visible = alpha > 0.005
+		_drawn = mini(_drawn + 1, FIRST_FRAMES)
+		visible = alpha > 0.005 or _drawn < FIRST_FRAMES
 		if visible:
-			self_modulate = Color(UiStyle.blood, alpha)
+			(material as ShaderMaterial).set_shader_parameter("amount", alpha)
 
 
 ## Behind the slab of a picked up card: its rarity as a torn lip of colour, wider the rarer the card.
