@@ -3977,7 +3977,8 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 ```
 
 A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
-`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted. A run that stands on another
+planet of the route than its stage has, saved before the route changed or sent there by a hook, goes on from that planet.
 
 #### The flight
 

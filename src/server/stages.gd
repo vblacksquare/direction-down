@@ -59,7 +59,7 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 ## choose something else: then the work is thrown away.
 static func after(p_info: Dictionary) -> Dictionary:
 	var stage := int(p_info.get("stage", 0)) + 1
-	return {"planet": Journey.planet_at(stage), "seed": hash([int(p_info.get("seed", 0)), stage])}
+	return {"planet": Journey.planet_after(p_info), "seed": hash([int(p_info.get("seed", 0)), stage])}
 
 
 func is_current(other: Dictionary) -> bool:
