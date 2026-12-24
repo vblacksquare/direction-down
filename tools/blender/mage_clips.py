@@ -255,8 +255,9 @@ def folded(rise=0.0, late=0.0):
     """Both hands behind her at the small of the back, the left one round the right wrist: that is how she is carried through
     the air. rise and late: her breath, and the same later: the arms go with it, barely."""
     return {**pair("shoulder", 0, -1.5 + 1.2 * rise, -13),
-            **hand(".L", (-0.070, -0.200 - 0.003 * rise, 1.082 + 0.006 * late), (-0.42, -1, 0.05), (1, -0.10, -0.20), (-0.05, 1, -0.05),
-                   26 + 3 * late, 16, held=True),
+            # The fingers go out behind the wrist they hold, not down: curled, they sank into her as she leant.
+            **hand(".L", (-0.070, -0.212 - 0.003 * rise, 1.082 + 0.006 * late), (-0.42, -1, 0.05), (1, -0.30, -0.20), (-0.05, 1, -0.05),
+                   12 + 3 * late, 16, held=True),
             **hand(".R", (0.028, -0.160 - 0.003 * rise, 1.078 + 0.006 * late), (0.42, -1, 0.05), (-0.42, -0.04, -0.91), (0.2, -1, -0.05),
                    18 + 3 * late, -20, held=True)}
 
@@ -476,8 +477,12 @@ PRESSES_ON = {**PRESSES, "root": (0, 0, 0.24), **both((0.49, 0.20, 1.09), (0.5, 
 burst = shaken(act(hover, (0.0, OUT_TWO), (0.25, CUPPED), (0.37, BOWED), (BURST_AT + 0.02, OPEN), (0.72, OPEN_ON), (1.02, PRESSES), (1.28, PRESSES_ON),
                    (1.52, HOME_TWO), (1.70, {}), lead=0.6), 0.50, 0.45, 1.2, 10.0)
 
-JOLT = {"hips": (2, 0, -3), "spine": (4, 0, -5), "chest": (8, 2, -9), "neck": (-5, 0, 3), "head": (-14, -4, 9), **pair("shoulder", 0, -6)}
-hurt = act(hover, (0.0, {}), (0.07, JOLT), (0.19, {"spine": (-2, 0, 1.5), "chest": (-4, 0, 3), "head": (3, 0, -2)}), (0.40, {}), lead=0.3)
+# A blow: the right shoulder gives, back and down, and she turns her face from it; only her torso and head move, the game
+# keeps her hands where they are. It has to read from behind, so it twists and tilts more than it bows.
+JOLT = {"hips": (2, 0, -3), "spine": (5, -9, -11), "chest": (10, -16, -21), "neck": (-4, 3, 13), "head": (-10, 6, 28),
+        "shoulder.R": (0, 18, -22), "shoulder.L": (0, -4, -6)}
+hurt = act(hover, (0.0, {}), (0.06, JOLT), (0.11, {**JOLT, "head": (-12, 7, 32)}), (0.22, {"chest": (-2, 3, 3), "head": (1, -1, -3)}),
+           (0.34, {}), lead=0.3)
 
 takeoff = act(fly_up, (0.0, idle(0.0)), (0.12, {**twist(0, -12), "head": (-6, 0, 0), "root": (0, 0, -0.06), "thigh.R": (40, 0.8, 0), "shin.R": (-72, 0, 0),
                                                 "thigh.L": (28, -0.8, 0), "shin.L": (-54, 0, 0), **pair("foot", -28)}),
@@ -535,11 +540,24 @@ UNFOLDS = {**twist(0, 14), "neck": (4, 0, 0), "head": (8, 0, 0), "root": (0, 0, 
 appear = act(idle, (0.0, WRAPPED), (0.45, {**WRAPPED, "root": (0, 0, 0.18)}), (0.92, UNFOLDS), (1.24, {**OUT_TWO, "root": (0, 0, 0.06)}), (1.42, HOME_TWO),
              (1.60, {}), lead=0.8)
 
+def ready(t):
+    """Ready for the run: she has called her fire and holds it, hanging there and breathing, her face turning a little."""
+    def w(part, period=4.0, ahead=0.0):
+        return wave(t, period, part, ahead)
+
+    out, late = w("hips", 8.0), w("hand")
+    return {**hover(0.0), **PRESS, **twist(1.5 * out, -7 + 1.8 * w("chest")),
+            "head": (-6 - 1.2 * w("head"), 1.5 * out, 4 * w("head", 8.0)), "root": (0.010 * out, 0, 0.13 + 0.022 * w("hips")),
+            **both((0.48, 0.12, 1.01 + 0.016 * late), (0.7, -1, 0.2), (0.82, 0.32, 0.18), (0, -0.1, -1), -10 + 4 * w("fingers"), -12),
+            "thigh.L": (34 + 1.5 * w("thigh"), -1, 0), "shin.L": (-72 - 2.5 * w("shin"), 0, 0), "shin.R": (-6 - 1.5 * w("shin"), 0, 0),
+            **pair("foot", -36 - 2 * w("foot")), **cloak(t, 4.0, 9, 5.0)}
+
+
 # name -> (seconds, pose at t); the looping ones end where they begin.
 CLIPS = {
     "idle": (8.0, idle), "weak_idle": (4.0, weak_idle), "walk": (4.8, lambda t: along(t, 4.8, 0.35)), "run": (4.0, lambda t: along(t, 4.0, 0.65)),
     "hover": (8.0, hover), "fly": (3.6, lambda t: along(t, 3.6, 1.0)), "fly_up": (3.2, fly_up), "fly_down": (3.2, fly_down),
-    "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "hurt": (0.40, hurt), "death": (2.0, death),
+    "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "ready": (8.0, ready), "hurt": (0.34, hurt), "death": (2.0, death),
     "revive": (1.55, revive), "appear": (1.60, appear),
     "cast": (0.90, cast), "cast_2": (0.90, cast_2), "channel": (3 * BEAT, channel), "call": (1.20, call), "call_2": (1.20, call_2), "burst": (1.70, burst),
 }

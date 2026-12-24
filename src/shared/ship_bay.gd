@@ -12,6 +12,9 @@ const ORIGIN := Vector3(0.0, 900.0, 0.0)
 ## Half of the room between its walls, and its height.
 const HALF := Vector2(8.0, 7.5)
 const HEIGHT := 6.5
+## How high one can get: the ceiling is solid under its beams, not at its plates, or a flying head goes in among them
+## and the camera after it.
+const CEILING := HEIGHT - 0.7
 ## The hatch: a square in the floor, its middle and half its side, and how far the shaft goes down under it.
 const HATCH := Vector3(0.0, 0.0, -1.0)
 const HATCH_HALF := 2.2
@@ -67,7 +70,7 @@ static func body() -> StaticBody3D:
 	_box(room, Vector3(HALF.x, 0.0, -z), Vector3(x, HEIGHT, z))
 	_box(room, Vector3(-x, 0.0, -z), Vector3(x, HEIGHT, -HALF.y))
 	_box(room, Vector3(-x, 0.0, HALF.y), Vector3(x, HEIGHT, z))
-	_box(room, Vector3(-x, HEIGHT, -z), Vector3(x, HEIGHT + WALL, z))
+	_box(room, Vector3(-x, CEILING, -z), Vector3(x, HEIGHT + WALL, z))
 	# The shaft keeps those who fall in it from drifting out of the picture.
 	for side: float in [-1.0, 1.0]:
 		var a := side * h
