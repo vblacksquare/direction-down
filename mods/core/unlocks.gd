@@ -89,9 +89,11 @@ func _achievements() -> void:
 	_achievement("five_planets", "planets", 5, [])
 	_achievement("stage_four", "stage", 4, [], {"per_run": true})
 	_achievement("win_spearman", "win:spearman", 1, [["kit", "spearman_hollow"], ["skin", "deep"]])
-	_achievement("win_cyborg", "win:cyborg", 1, [["kit", "cyborg_salvaged"], ["skin", "bone"]])
-	_achievement("win_archer", "win:archer", 1, [["kit", "archer_cold"], ["skin", "dusk"]])
-	_achievement("win_all", "characters_won", 3, [["modifier", "haste"]])
+	_achievement("win_cyborg", "win:cyborg", 1, [["kit", "cyborg_salvaged"], ["skin", "bone"]],
+		{"needs": {"characters": ["cyborg"]}})
+	_achievement("win_archer", "win:archer", 1, [["kit", "archer_cold"], ["skin", "dusk"]],
+		{"needs": {"characters": ["archer"]}})
+	_achievement("win_all", "characters_won", 2, [["modifier", "haste"]])
 	_achievement("win_hard", "win_difficulty:hard", 1, [])
 	_achievement("win_merciless", "win_difficulty:merciless", 1, [["skin", "ash"]])
 	_achievement("win_twisted", "win_modifiers", 2, [["modifier", "swarm"]], {"per_run": true})

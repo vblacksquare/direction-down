@@ -55,10 +55,10 @@ func register(dash_distance: float) -> void:
 		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
 	_passive({"id": "ghostliness", "values": {"resist": [GHOSTLY_RESIST, 0.0, "%"], "stacks": GHOSTLY_STACKS,
 		"time": [GHOSTLY_TIME, 0.0, "UNIT_SECONDS"]}})
-	_weapon("shotgun", "shotgun_blast")
-	_weapon("bow", "bow_shot")
-	_weapon("heat_ray", "heat_beam")
-	# No character starts with these two yet, so the player is not told about them.
+	# No character that can be picked starts with these, so the player is not told about them.
+	_weapon("shotgun", "shotgun_blast", "")
+	_weapon("bow", "bow_shot", "")
+	_weapon("heat_ray", "heat_beam", "")
 	_weapon("pistol", "pistol_shot", "")
 	_weapon("arm_knives", "knife_combo", "")
 

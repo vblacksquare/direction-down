@@ -35,7 +35,7 @@ are unverified for everything here.
 | `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
 | One example mod adding an item | done | `mods_src/example_shock`, `tools/test_mod_download.sh` |
 | Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds` (placeholders), `t/sounds` |
-| 1 character with two attacks and a dash | changed | spearman (default) and cyborg, `mods/core/main.gd` |
+| 1 character with two attacks and a dash | changed | spearman (default) and the Walker, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
 | 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 23 cards of the base pack, 30 more in two others; each planet has a boss of its own |
 | Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
@@ -54,7 +54,7 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts; the cyborg (now shotgun and heat ray), the archer and the Walker (a six-legged machine) are the other choices |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts, the Walker (a six-legged machine) is the other choice; the cyborg (now shotgun and heat ray) and the archer are in the code but not offered (`"selectable": false`) |
 | Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
 | Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps); walking turns into a run by itself after 0.7 s |
 

@@ -209,7 +209,8 @@ func _check_screens() -> void:
 	var select := CharacterSelect.new()
 	add_child(select)
 	_check("the character selection", [seen["select.ready"].box.get_child_count(), seen["select.picked"].box],
-		[Content.characters.size(), seen["select.ready"].info])
+		[Content.characters.values().filter(func(d: CharacterDef) -> bool: return d.selectable).size(),
+			seen["select.ready"].info])
 	select.free()
 
 	var settings := SettingsMenu.new()

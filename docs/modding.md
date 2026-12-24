@@ -3811,8 +3811,8 @@ the game's hero: `skin`, `jeans`, `tank`, `shoe`, `sole`, `grip`, `steel`, `belt
 
 `"check": func(profile: Dictionary) -> float` gives the progress in place of `fact`. `"secret": true` lists it only
 once earned; `"order"` places it. `"needs": {"planets": ["my_planet"], "camps": ["outpost"]}` names content it is
-about (a registry of `Content` and ids): while that is missing, the achievement is not listed, never counted and closes
-nothing. Names are `ACHIEVEMENT_<ID>_NAME` and `_DESC` (say what to do), `KIT_<ID>_NAME` and `_DESC`,
+about (a registry of `Content` and ids): while that is missing (or is a character nobody can pick), the achievement is
+not listed, never counted and closes nothing. Names are `ACHIEVEMENT_<ID>_NAME` and `_DESC` (say what to do), `KIT_<ID>_NAME` and `_DESC`,
 `SKIN_<ID>_NAME`.
 
 **In a match** unlocks belong to each player's profile. The client tells the server what it has open and chosen; the
