@@ -28,6 +28,13 @@ var _throws := false
 var _spear: Node3D  # on its way back
 var _return: GhostReturn
 var hero: Node3D
+var _base: MeshInstance3D
+var _offset := Vector2.ZERO
+var _target_offset := Vector2.ZERO
+var _high := 0.0
+var _target_high := 0.0
+var _ready_stance := false
+var _brace := 0.0
 ## The colours the hero wears.
 var skin: SkinDef
 var _model_path := ""
@@ -124,26 +131,38 @@ func show_model(path: String, p_rig: Dictionary = {}, character: String = "", p_
 		hero.queue_free()
 	animator = null
 	rig = null
-	hero = Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(skin), path)
-	if hero == null:
+	var made := make_hero(path, p_rig, character, _size, skin)
+	if made.is_empty():
+		hero = null
 		return
-	Skins.paint(hero, skin)
+	hero = made.node
+	animator = made.animator
+	rig = made.rig
 	_pivot.add_child(hero)
 	Models.set_ghost_presence(hero, 1.0)
-	if Accessories.showing_all():
-		var skeletons := hero.find_children("*", "Skeleton3D", true, false)
-		if not skeletons.is_empty():
-			Accessories.attach(skeletons[0], path)
-	var anim := Models.animation_player(hero)
-	if anim:
-		animator = PlayerAnimator.new(anim, character)
-	rig = WalkerRig.make(hero, p_rig)
-	if rig == null:  # a rig draws itself as big as it is
-		hero.scale *= _size
 	if rig:
 		rig.idles = true
 		rig.probe = _pedestal_under
 		rig.arrive()
+
+
+## A hero's body dressed as a stage shows it, not yet in the tree: {"node", "animator": PlayerAnimator or null,
+## "rig": WalkerRig or null}, {} without a model.
+static func make_hero(path: String, p_rig: Dictionary, character: String, p_size: float, wear: SkinDef) -> Dictionary:
+	var node := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(wear), path)
+	if node == null:
+		return {}
+	Skins.paint(node, wear)
+	if Accessories.showing_all():
+		var skeletons := node.find_children("*", "Skeleton3D", true, false)
+		if not skeletons.is_empty():
+			Accessories.attach(skeletons[0], path)
+	var anim := Models.animation_player(node)
+	var moves := PlayerAnimator.new(anim, character) if anim else null
+	var walks := WalkerRig.make(node, p_rig)
+	if walks == null:  # a rig draws itself as big as it is
+		node.scale *= p_size
+	return {"node": node, "animator": moves, "rig": walks}
 
 
 func _process(delta: float) -> void:
@@ -162,12 +181,17 @@ func _process(delta: float) -> void:
 		_spin = 0.0
 	_distance = lerpf(_distance, _target_distance, ease_by)
 	_shift = lerpf(_shift, _target_shift, ease_by)
+	var party_ease := 1.0 - exp(-delta * 3.0) if Settings.values.menu_motion else 1.0
+	_offset = _offset.lerp(_target_offset, party_ease)
+	_high = lerpf(_high, _target_high, party_ease)
+	_brace = lerpf(_brace, 1.0 if _ready_stance else 0.0, ease_by)
 	_breathe(delta)
 	_place()
 	if animator:
 		animator.update(delta, _pivot.global_position, -_pivot.global_basis.z, true)
 	if rig:
 		var up := _pivot.global_basis.y
+		rig.braced = _brace
 		rig.update(delta, _pivot.global_position + up * SurfaceWalk.RIDE * _size, up, -_pivot.global_basis.z, true, _size)
 	if is_instance_valid(_return) and not _return.is_queued_for_deletion() and _return.advance(delta):
 		_return.queue_free()
@@ -208,6 +232,66 @@ func face_camera(on: bool) -> void:
 	_spin = 0.0
 	if on:
 		_target_distance = DISTANCE
+
+
+## The lobby's framing: the camera so far off, the picture moved by `offset` metres (right and up are negative and
+## positive), `high` 0..1 how much it looks down. All of it is eased; with motion in menus off it is there at once.
+func frame_party(distance: float, offset: Vector2, high: float) -> void:
+	_target_distance = distance
+	_target_offset = offset
+	_target_high = high
+
+
+func unframe() -> void:
+	frame_party(DISTANCE, Vector2.ZERO, 0.0)
+
+
+## Ready for the run: the hero takes its fighting stance (CharacterDef.stance), a walker braces low.
+func stance(on: bool) -> void:
+	_ready_stance = on
+	hold_stance(animator, _character, on)
+
+
+## Whether the hero was last told to stand ready.
+func stands_ready() -> bool:
+	return _ready_stance
+
+
+static func hold_stance(moves: PlayerAnimator, character: String, on: bool) -> void:
+	if moves == null:
+		return
+	var def: CharacterDef = Content.characters.get(character)
+	var how: Dictionary = def.stance if def else {}
+	moves.hold_pose(str(how.get("clip", "crouch")) if on else "", float(how.get("at", -1.0)))
+
+
+## The pedestal's ring: 0 barely there, 1 lit as usual, more for a flare.
+func light_ring(lit: float) -> void:
+	var glow := _ring.material_override as ShaderMaterial
+	if glow:
+		light_glow(glow, _accent_light.light_color, lit)
+
+
+## A ring of this colour lit this much: below 1 it goes dark, not only dull.
+static func light_glow(glow: ShaderMaterial, color: Color, lit: float) -> void:
+	glow.set_shader_parameter("albedo", color.darkened(0.8 * (1.0 - clampf(lit, 0.0, 1.0))))
+	glow.set_shader_parameter("emission_energy", 2.5 * lit)
+
+
+## The pedestal as broad as it is alone (1), or drawn in to make room beside it.
+func pedestal_width(share: float) -> void:
+	_ring.scale = Vector3(share, 1.0, share)
+	_base.scale = Vector3(share, 1.0, share)
+
+
+func pedestal_share() -> float:
+	return _ring.scale.x
+
+
+## Over the head of the hero that stands there, in global space.
+func hero_top() -> Vector3:
+	var tall := 1.45 if rig else 1.9
+	return global_position + Vector3.UP * (PEDESTAL_HEIGHT + tall * _size)
 
 
 func yaw() -> float:
@@ -302,7 +386,7 @@ func _drop_spear() -> void:
 
 ## The pedestal's ring and the light behind the hero take the character's colour.
 func set_accent(color: Color) -> void:
-	_ring.material_override = Palette.glow(color, 2.5)
+	_ring.material_override = Palette.glow(color, 2.5).duplicate()
 	_accent_light.light_color = color
 
 
@@ -314,10 +398,13 @@ func _place() -> void:
 	# From afar the whole figure is in the frame; up close the camera rises to the chest and the face.
 	var near := inverse_lerp(DISTANCE, MIN_DISTANCE, minf(_distance, DISTANCE))
 	var look := Vector3(0.0, lerpf(1.02, 1.42, near) + PEDESTAL_HEIGHT * 0.5, 0.0)
-	camera.position = look + Vector3(0.0, 0.18, 1.0).normalized() * _distance + Vector3(_lean.x, _lean.y, 0.0)
+	# A party is looked down on a little, so that its back row shows over the front one.
+	var tilt := lerpf(0.18, 0.44, _high)
+	camera.position = look + Vector3(0.0, tilt, 1.0).normalized() * _distance + Vector3(_lean.x, _lean.y, 0.0)
 	camera.look_at(look)
-	# Shifts the picture sideways without turning the camera; closer up the same share of the screen.
-	camera.h_offset = -_shift * _distance / DISTANCE
+	# Shifts the picture without turning the camera; closer up the same share of the screen.
+	camera.h_offset = -_shift * _distance / DISTANCE + _offset.x
+	camera.v_offset = _offset.y
 
 
 func _build_world() -> void:
@@ -506,7 +593,7 @@ func _build_pedestal() -> void:
 	base.bottom_radius = 1.08
 	base.height = PEDESTAL_HEIGHT
 	base.radial_segments = 64
-	_mesh(base, Palette.level(Color(0.13, 0.15, 0.21)), PEDESTAL_HEIGHT * 0.5)
+	_base = _mesh(base, Palette.level(Color(0.13, 0.15, 0.21)), PEDESTAL_HEIGHT * 0.5)
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.9
 	ring.outer_radius = 0.93

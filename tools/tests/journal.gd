@@ -194,6 +194,7 @@ func _check_screen() -> void:
 
 ## The right stick and the triggers, a drag and the wheel.
 func _check_turning(page: JournalScreen) -> void:
+	await _check_landscapes(page._stage)
 	var stage := page._stage
 	var yaw := stage._yaw
 	page.pad_look(Vector2(1, 0), 0.0, 0.1)
@@ -225,6 +226,25 @@ func _stood(page: JournalScreen) -> void:
 
 
 ## The baked animation plays: the frames the shown creature is drawn at change.
+## Every planet of the game is a landscape on the stage, not a globe; one without a picture still has its globe.
+func _check_landscapes(stage: JournalStage) -> void:
+	var drawn: Array = []
+	for id: String in ["first", "ashen_coast", "native_city"]:
+		stage.show_planet(Content.planets.get(id), id, true)
+		drawn.append(stage.is_standing() and stage._picture.visible)
+	_check("each planet of the game is its landscape", drawn, [true, true, true])
+	var bare := PlanetDef.new({"id": "bare"}, "test")
+	stage.show_planet(bare, "bare", true)
+	await _stands(stage)
+	_check("one without a picture is a globe", [stage.is_standing(), stage._picture.visible], [true, false])
+
+
+func _stands(stage: JournalStage) -> void:
+	var until := Time.get_ticks_msec() + 20000
+	while not stage.is_standing() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
 func _moves(stage: JournalStage) -> bool:
 	var made: Dictionary = stage._made.get(stage.shown, {})
 	var anim: EnemyAnim = made.get("anim")

@@ -149,6 +149,9 @@ func _check_watch() -> void:
 			army += 1
 	_check("the army is there from the start", army >= 6, true)
 	_check("... and its alarm is up", _world.director.alarms.raised.has("natives"), true)
+	var before_return := _world.enemies.alive_count
+	Hooks.emit("run.started", {"world": _world, "seed": _world.run_seed, "resumed": true})
+	_check("... and waits for a run gone on with", _world.enemies.alive_count - before_return, 6)
 	if lamps.is_empty():
 		return
 

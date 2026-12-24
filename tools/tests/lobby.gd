@@ -97,6 +97,7 @@ func _check_ready() -> void:
 	_lobby.leave(3)
 	Net.accepted_peers.erase(3)
 	_check("... and leaving starts it again", _lobby.countdown, Lobby.COUNTDOWN)
+	_check_skins()
 	_lobby.set_character(2, "nobody")
 	var row: Array = _lobby.current_state().members[1]
 	_check("the state lists name, character, ready, host", row, [2, "T2", Content.character("").id, true, false])
@@ -317,6 +318,7 @@ func _check_screen() -> void:
 	screen.show_state(state, 2)
 	_check("the countdown shows", screen._status.text, "СТАРТ ЧЕРЕЗ 3")
 
+	await _check_party(screen, state)
 	await _check_modes(screen, state)
 
 	for size in SIZES:
@@ -399,8 +401,10 @@ func _check_modes(screen: LobbyScreen, state: Dictionary) -> void:
 	var bare := GameModeDef.new({"id": "bare"}, "t")
 	_check("a mode without a picture on the first planet has the story's", bare.picture_path(),
 		(Content.modes.story as GameModeDef).picture)
-	bare.planet = "ashen_coast"
+	Content.planets["bare"] = PlanetDef.new({"id": "bare"}, "t")
+	bare.planet = "bare"
 	_check("... and on a planet without one has none", bare.picture_path(), "")
+	Content.planets.erase("bare")
 	await _frames(2)
 
 
@@ -436,6 +440,72 @@ func _check_cards(at: String, screen: LobbyScreen) -> void:
 
 ## The hero in the middle of the lobby is the one this player will play: the choice it came with, then what the server's
 ## list says, and the selection's choice.
+## Who wears a skin of their own is named in the state; nobody else is.
+func _check_skins() -> void:
+	_lobby.set_character(2, "mage")
+	_check("nobody's skin is named at first", _lobby.current_state().has("skins"), false)
+	_world.unlocks.set_claim(2, {"open": {"skin": ["mage_coldfire"]}, "loadout": {"mage": {"skin": "mage_coldfire"}}})
+	_check("... a skin of one's own is", _lobby.current_state().get("skins", {}), {2: "mage_coldfire"})
+	_world.unlocks.set_claim(2, {})
+
+
+## The party on the stage: a figure for every teammate, ready and waiting, coming and going, no more than fit.
+func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
+	get_window().size = SIZES[0]
+	get_window().content_scale_size = Vector2i.ZERO
+	var menu_motion: bool = Settings.values.menu_motion
+	Settings.values.menu_motion = false
+	var party := screen.party
+	var three := state.duplicate(true)
+	three.countdown = 0.0
+	three.members = [[1, "A", "spearman", false, true], [2, "B", "mage", false, false], [3, "C", "walker", true, false]]
+	three.skins = {2: "mage_coldfire"}
+	screen.show_state(three, 1)
+	await _gathered(party)
+	_check("the own hero is the stage's, the others have figures", [party.figure(1) == null,
+		party.figure(2) != null, party.figure(3) != null], [true, true, true])
+	_check("a teammate wears their skin", party.figure(2).skin_id, "mage_coldfire")
+	_check("readiness shows on the figure", [party.figure(2).ready_now, party.figure(3).ready_now,
+		screen.stage.stands_ready()], [false, true, false])
+	three.members[0][3] = true
+	screen.show_state(three, 1)
+	await _frames(2)
+	_check("... and on the own hero", screen.stage.stands_ready(), true)
+	var was := party.figure(2)
+	three.members[1][2] = "walker"
+	screen.show_state(three, 1)
+	await _gathered(party)
+	_check("another hero, another figure", [party.figure(2) != was, party.figure(2).character], [true, "walker"])
+	three.members.remove_at(2)
+	screen.show_state(three, 1)
+	await _frames(2)
+	_check("who leaves is gone", party.figure(3), null)
+	var ten := three.duplicate(true)
+	ten.members = []
+	for i in 10:
+		ten.members.append([i + 1, "P%d" % i, "mage", false, i == 0])
+	screen.show_state(ten, 1)
+	await _gathered(party)
+	var standing := range(2, 11).filter(func(peer: int) -> bool: return party.figure(peer) != null)
+	_check("no more than eight stand, the list has all", [standing.size() <= LobbyParty.SHOWN - 1,
+		standing.size() >= 2, screen._players.get_child_count()], [true, true, 10])
+	screen.open_select()
+	await _frames(2)
+	_check("choosing a hero, only the own one stands", [party.visible, screen.stage.stands_ready()], [false, false])
+	screen._close_select(false)
+	await _frames(2)
+	_check("... and the party is back after", party.visible, true)
+	screen.show_state(state, 1)
+	Settings.values.menu_motion = menu_motion
+
+
+func _gathered(party: LobbyParty) -> void:
+	for i in 900:
+		await get_tree().process_frame
+		if i > 2 and party.is_complete():
+			return
+
+
 func _check_hero(layer: CanvasLayer) -> void:
 	var screen := LobbyScreen.new()
 	layer.add_child(screen)

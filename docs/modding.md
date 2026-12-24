@@ -2366,6 +2366,10 @@ child. The clips still pose it: the springs pull it back to that pose.
 `FlightLean.DEFAULTS`. It needs the bone `hips` and takes `chest`, `neck`, `head`, `thigh.L` and `thigh.R` where there are
 any; a model on the hero's skeleton does not lean.
 
+`stance` (since API 1.21) is how the character stands in the lobby once its player is ready, `{"clip": "call", "at": 0.5}`:
+a clip of the model and, with `at`, the second it is held at (without it the clip goes on by its own loop). Without
+`stance` it takes the crouch, if the model has one; a walker (`rig`) braces low over its legs whatever it says.
+
 ### Textured models
 
 A surface with a texture keeps the material it came with, lit like in any other game, so it stands out among the flat bands of
@@ -3819,7 +3823,7 @@ api.mode({"id": "chapter_two", "tab": "story", "order": 1, "planet": "ice", "jou
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
-| `picture` | The picture on its card, a file of the mod (`.png`, `.jpg`, `.webp`), best 1280x576. Without one it is the `picture` of its planet, on the first planet the story's |
+| `picture` | The picture on its card, a file of the mod (`.png`, `.jpg`, `.webp`), best 1280x576. Without one it is the `picture` of its planet, on the first planet the story's. The journal shows a planet's picture too (a globe without one) |
 | `dials` | Dial -> value while this mode is played, see [Dials](#dials) |
 | `rules` | Rule -> value while this mode is played, see [Rules](#rules) |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |

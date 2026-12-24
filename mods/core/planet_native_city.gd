@@ -86,10 +86,9 @@ static func register(api: ModApi) -> void:
 	_surroundings(api)
 	CityWatch.register(api, ID)
 	CityLights.register(api, ID)
-	# The garrison: posted as soon as the ship is down.
+	# The garrison: posted as soon as the ship is down, in a run gone on with as well (a save holds no enemies).
 	api.on("run.started", func(ctx: Dictionary) -> void:
-		# (A mod may announce a run of its own, without all of the game's fields.)
-		if not ctx.get("resumed", false) and is_instance_valid(ctx.world):
+		if is_instance_valid(ctx.world):
 			_arrive(api, ctx.world))
 	api.on("level.changed", func(ctx: Dictionary) -> void: _arrive(api, ctx.world))
 

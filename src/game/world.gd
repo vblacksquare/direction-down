@@ -1967,6 +1967,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	currencies.send_to(peer)
 	looks.send_to(peer)
 	respawns.send_to(peer)
+	send_weather(peer)
 	entered.emit()
 	print("[server] %s entered the world (%d players)" % [pname, players.size()])
 	# Test switch (--test-items=id:count,id): starting items.
