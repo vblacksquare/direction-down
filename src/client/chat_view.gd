@@ -88,6 +88,12 @@ func set_chat(p_chat: Chat) -> void:
 		chat.people_changed.connect(_fill_people)
 
 
+## The lines lying over the game fade from now on (the end of a run begins); they are still in the window.
+func let_fade() -> void:
+	for row in _shown:
+		row.at = mini(int(row.at), Time.get_ticks_msec() - int(STAYS * 1000.0))
+
+
 func set_lobby(on: bool) -> void:
 	if in_lobby != on:
 		in_lobby = on

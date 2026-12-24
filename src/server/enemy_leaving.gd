@@ -26,11 +26,6 @@ func _init(p_world: World) -> void:
 	world = p_world
 
 
-func reset() -> void:
-	_time = 0.0
-	_from = Vector3.INF
-
-
 ## Every tick after a lost run.
 func step(delta: float) -> void:
 	_time += delta

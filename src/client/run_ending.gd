@@ -121,6 +121,12 @@ func _begin(p_world: World, p_summary: Dictionary, def: EndingDef, facts: Dictio
 	var title := world.get_node_or_null("PlanetTitle") as CanvasLayer
 	if title:
 		title.queue_free()
+	# Nor are the fight's last lines, or the marks of blows that will not fall.
+	var chat := world.get_tree().root.find_child("ChatView", true, false) as ChatView
+	if chat:
+		chat.let_fade()
+	if world.boss_view:
+		world.boss_view.end_telegraphs(world.boss_view.telegraphs.keys())
 	screen = EndingScreen.new(def, facts)
 	world.hud.add_ending(screen)
 	match def.picture:
@@ -159,10 +165,11 @@ func _ship(facts: Dictionary) -> EndingShip:
 		world.ending_ahead = null
 		ready.reparent(self)
 	else:
-		# Not foreseen: it is put up a part a frame while the screen goes dark.
+		# Not foreseen: it is put up while the screen goes dark.
 		ready = EndingShip.new(world.level, party, str(facts.planet))
 		ready.visible = false
 		add_child(ready)
+		_build(ready)
 	return ready
 
 
@@ -199,8 +206,6 @@ func advance(delta: float) -> void:
 	if screen and is_instance_valid(screen) and not _shown:
 		screen.advance(delta)
 	if picture:
-		if not _opened and picture is EndingShip:
-			(picture as EndingShip).build_step()
 		if not _opened and time >= EndingScreen.DARKENS:
 			_open()
 		if _opened:
