@@ -8,7 +8,6 @@ func _run() -> void:
 	planets.append_array(Content.planets.keys())
 	var total := 0
 	for id: String in planets:
-		var planet: PlanetDef = Content.planets.get(id)
 		for s in arg("seeds", 4):
 			var info := _world.stages.choose("next", {"planet": id, "seed": 1000 + s * 7919, "stage": 1})
 			var level := Level.new()

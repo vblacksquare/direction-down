@@ -4,6 +4,9 @@ extends RefCounted
 ## wave_view); every effect is a VfxDef of its own, so a mod can redraw or recolour one (docs/modding.md). Looks only,
 ## and nothing here is the danger colour but the thin line that runs before its wave.
 
+## This script, so the inner classes reach its constants and static functions.
+const Me := preload("treant_fx.gd")
+
 ## The light inside it, what it breaks out of the ground and what falls off it.
 const LIGHT := Color(0.3, 1.0, 0.76)
 ## Pale enough to show against dark grass and an overcast sky.
@@ -570,7 +573,7 @@ class Aura extends Node3D:
 	var _time := 0.0
 
 	func _ready() -> void:
-		_light.light_color = preload("treant_fx.gd").LIGHT
+		_light.light_color = Me.LIGHT
 		_light.light_energy = 0.0
 		_light.omni_range = 13.0
 		add_child(_light)
@@ -583,7 +586,6 @@ class Aura extends Node3D:
 			_light.light_energy = 0.0
 			return
 		_time += delta
-		var Me := preload("treant_fx.gd")
 		var def: EnemyDef = Content.enemies[c.def_id]
 		var size: float = c.size
 		var at: Vector3 = c.position
@@ -626,7 +628,6 @@ class Aura extends Node3D:
 			Sfx.play_at("treant_creak", chest, -4.0)
 
 	func _footfall(at: Vector3) -> void:
-		var Me := preload("treant_fx.gd")
 		var p: Vector3 = Me._floor(world, at)
 		var motes := FxMotes.of(world.fx_root())
 		for i in FxMotes.some(9.0, p):
@@ -644,7 +645,6 @@ class Aura extends Node3D:
 
 	## Worn down a step: it bellows, pieces come off it, the air goes out from it.
 	func _worse(at: Vector3, size: float) -> void:
-		var Me := preload("treant_fx.gd")
 		Sfx.play_at("treant_roar_wounded", at + Vector3(0.0, 7.0, 0.0), 1.0)
 		Sfx.play("treant_roar_wounded", -10.0)
 		Me._play(world, "treant_fall", {"position": at, "height": 9.0 * size, "radius": 3.5 * size, "count": 70.0})
@@ -688,7 +688,7 @@ class Spikes extends MultiMeshInstance3D:
 	func _init() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = preload("treant_fx.gd")._spike()
+		mm.mesh = Me._spike()
 		mm.instance_count = 64
 		mm.visible_instance_count = 0
 		multimesh = mm
@@ -750,7 +750,7 @@ class Clods extends MultiMeshInstance3D:
 		var found := parent.get_node_or_null(NAME)
 		if found and not found.is_queued_for_deletion():
 			return found
-		var out := preload("treant_fx.gd").Clods.new()
+		var out := Me.Clods.new()
 		out.name = NAME
 		parent.add_child(out)
 		return out
@@ -760,11 +760,11 @@ class Clods extends MultiMeshInstance3D:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.use_custom_data = true
-		mm.mesh = preload("treant_fx.gd")._clod()
+		mm.mesh = Me._clod()
 		mm.instance_count = ROOM
 		mm.visible_instance_count = 0
 		multimesh = mm
-		material_override = preload("treant_fx.gd")._material("clods")
+		material_override = Me._material("clods")
 		custom_aabb = FxMotes.ANYWHERE
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		visible = false
@@ -816,7 +816,7 @@ class Shafts extends MultiMeshInstance3D:
 		for i in count:
 			# (spread round the circle, so that they do not clump)
 			var a := TAU * (i + randf() * 0.7) / count
-			var p: Vector3 = preload("treant_fx.gd")._floor(args.get("world"),
+			var p: Vector3 = Me._floor(args.get("world"),
 				at + Vector3(sin(a), 0.0, cos(a)) * radius * sqrt(randf_range(0.12, 1.0)))
 			var size := Vector3(randf_range(0.9, 2.6), height * randf_range(0.5, 1.0), 1.0)
 			mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), p))
@@ -826,9 +826,9 @@ class Shafts extends MultiMeshInstance3D:
 		multimesh = mm
 		custom_aabb = AABB(at - Vector3(radius + 2.0, 4.0, radius + 2.0), Vector3(radius * 2.0 + 4.0, height + 8.0, radius * 2.0 + 4.0))
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_look = preload("treant_fx.gd")._material("shafts")
+		_look = Me._material("shafts")
 		# (greyer than the light itself: in the open air it is mostly the damp it shines on)
-		var glow: Color = args.get("color", preload("treant_fx.gd").LIGHT)
+		var glow: Color = args.get("color", Me.LIGHT)
 		_look.set_shader_parameter("light", glow.lerp(Color(0.55, 0.72, 0.8), 0.45))
 		material_override = _look
 
@@ -864,10 +864,10 @@ class Cracks extends MeshInstance3D:
 		# (the grass lies down round them, or it would hide them; not in the loading's warm-up, which has no world)
 		if world is World:
 			GroundMarks.press(at, radius * 0.9)
-		_look = preload("treant_fx.gd")._material("cracks")
+		_look = Me._material("cracks")
 		# drawn before the other see-through things on the ground: a red warning lies over them, never under
 		_look.render_priority = -1
-		_look.set_shader_parameter("light", args.get("color", preload("treant_fx.gd").LIGHT))
+		_look.set_shader_parameter("light", args.get("color", Me.LIGHT))
 		material_override = _look
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -883,7 +883,7 @@ class Cracks extends MeshInstance3D:
 			var w := width * (1.0 - 0.85 * i / steps)
 			var row: Array = []
 			for edge: float in [-1.0, 1.0]:
-				var v: Vector3 = preload("treant_fx.gd")._floor(world, p + side * w * edge)
+				var v: Vector3 = Me._floor(world, p + side * w * edge)
 				row.append([v + Vector3(0.0, 0.22, 0.0), Vector2(d / radius, edge)])
 			if not before.is_empty():
 				for corner: Array in [before[0], before[1], row[1], before[0], row[1], row[0]]:
@@ -924,9 +924,9 @@ class Pressure extends Node3D:
 		for i in FxMotes.some(ring * delta * 14.0, at):
 			var a := randf() * TAU
 			var out := Vector3(sin(a), 0.0, cos(a))
-			var p: Vector3 = preload("treant_fx.gd")._floor(world, at + out * lerpf(before, _r, randf()))
+			var p: Vector3 = Me._floor(world, at + out * lerpf(before, _r, randf()))
 			motes.puff(p + Vector3(0.0, 0.4, 0.0), out * SPEED * 0.45 * far + Vector3(0.0, randf_range(0.2, 1.0), 0.0),
-				Color(preload("treant_fx.gd").PALE_DUST, 0.34 * far + 0.08), randf_range(0.5, 1.0), 0.6, 2.2, 3.0, 0.1)
+				Color(Me.PALE_DUST, 0.34 * far + 0.08), randf_range(0.5, 1.0), 0.6, 2.2, 3.0, 0.1)
 		if int(before / 2.5) != int(_r / 2.5) and world is World:
 			for i in int(TAU * _r / 3.0):
 				var a := TAU * i / int(TAU * _r / 3.0)
@@ -946,12 +946,12 @@ class Flock extends MultiMeshInstance3D:
 		for i in count:
 			var a := randf() * TAU
 			var out := Vector3(sin(a), 0.0, cos(a))
-			var p: Vector3 = preload("treant_fx.gd")._floor(world, at + out * randf_range(3.0, 16.0))
+			var p: Vector3 = Me._floor(world, at + out * randf_range(3.0, 16.0))
 			_birds.append([p + Vector3(0.0, 0.4, 0.0), out * randf_range(4.0, 10.0) + Vector3(0.0, randf_range(4.0, 9.0), 0.0),
 				randf() * TAU])
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = preload("treant_fx.gd")._bird()
+		mm.mesh = Me._bird()
 		mm.instance_count = count
 		multimesh = mm
 		custom_aabb = AABB(at - Vector3(90.0, 10.0, 90.0), Vector3(180.0, 90.0, 180.0))
@@ -1019,19 +1019,18 @@ class Buildup extends Node3D:
 	func setup(p_world: World, p_data: Dictionary) -> void:
 		world = p_world
 		data = p_data
-		_light.light_color = preload("treant_fx.gd").LIGHT
+		_light.light_color = Me.LIGHT
 		_light.light_energy = 0.0
 		_light.omni_range = 15.0
 		_light.omni_attenuation = 1.2
 		add_child(_light)
-		var caster: Array = preload("treant_fx.gd")._caster(world, data)
+		var caster: Array = Me._caster(world, data)
 		Sfx.play_at("treant_creak", (caster[0] as Vector3) + Vector3(0.0, 6.0, 0.0))
 
 	func _process(delta: float) -> void:
 		if world.paused:
 			return
 		_time += delta
-		var Me := preload("treant_fx.gd")
 		var k := clampf(_time / maxf(float(data.windup), 0.01), 0.0, 1.0)
 		var caster: Array = Me._caster(world, data)
 		var at: Vector3 = caster[0]
@@ -1073,7 +1072,6 @@ class Emergence extends Node3D:
 	func setup(p_world: World, p_data: Dictionary) -> void:
 		world = p_world
 		data = p_data
-		var Me := preload("treant_fx.gd")
 		var at: Vector3 = data.points[0]
 		var yaw: float = data.yaw
 		var windup: float = data.windup
@@ -1111,13 +1109,12 @@ class Emergence extends Node3D:
 		_steps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 
 	func _dim() -> void:
-		var dim := preload("treant_fx.gd").Dim.new()
+		var dim := Me.Dim.new()
 		dim.seconds = float(data.windup) + 1.2
 		world.fx_root().add_child(dim)
 
 	## A ring of roots bursting out, leaning away from where it will stand.
 	func _roots() -> void:
-		var Me := preload("treant_fx.gd")
 		var at: Vector3 = data.points[0]
 		var spikes := Me.Spikes.new()
 		world.fx_root().add_child(spikes)
@@ -1134,7 +1131,6 @@ class Emergence extends Node3D:
 		if world.paused:
 			return
 		_time += delta
-		var Me := preload("treant_fx.gd")
 		var at: Vector3 = data.points[0]
 		var k := clampf(_time / maxf(float(data.windup), 0.01), 0.0, 1.0)
 		while not _steps.is_empty() and _time >= _steps[0][0]:
@@ -1177,7 +1173,6 @@ class Ridge extends GroundWave:
 	var _sounded := false
 
 	func run(seconds: float) -> void:
-		var Me := preload("treant_fx.gd")
 		var r := EnemyAttacks.wave_radius(_data, seconds)
 		var half := float(_data.width) * 0.5
 		var tall: float = _data.height if float(_data.height) > 0.0 else 1.0

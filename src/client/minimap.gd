@@ -452,10 +452,10 @@ func _draw_chest(at: Vector2) -> void:
 
 ## A small diamond.
 func _draw_mark(at: Vector2, color: Color, half: float) -> void:
-	for pass_: Array in [[half + 1.5, MARK_EDGE], [half, color]]:
-		var r: float = pass_[0]
+	for layer: Array in [[half + 1.5, MARK_EDGE], [half, color]]:
+		var r: float = layer[0]
 		_icons.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r),
-			at + Vector2(-r, 0)]), pass_[1])
+			at + Vector2(-r, 0)]), layer[1])
 
 
 func _draw_boss(at: Vector2) -> void:

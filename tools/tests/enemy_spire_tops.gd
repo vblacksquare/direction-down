@@ -36,17 +36,17 @@ func _run() -> void:
 
 
 ## Every spot of the level as it stands, alone and in a crowd.
-func _try(planet: String, seed_: int) -> void:
+func _try(planet: String, seed_value: int) -> void:
 	for spot: Dictionary in _find():
 		_spots += 1
 		for crowd: bool in [false, true]:
 			var took := _reach(spot, CROWD if crowd else 1)
 			if Net.has_arg("all") or took < 0.0:
-				print("  %s seed %d %-22s %5.1f m up at %s (grid %.1f): %s %s" % [planet, seed_, spot.id, spot.up,
+				print("  %s seed %d %-22s %5.1f m up at %s (grid %.1f): %s %s" % [planet, seed_value, spot.id, spot.up,
 					spot.at.snapped(Vector3.ONE * 0.1), _world.level.height_at(spot.at.x, spot.at.z), "crowd" if crowd else "alone",
 					"never" if took < 0.0 else "%.0f s" % took])
 			if took < 0.0:
-				_missed[crowd].append("%s:%d:%s" % [planet, seed_, spot.id])
+				_missed[crowd].append("%s:%d:%s" % [planet, seed_value, spot.id])
 
 
 func _verdict(name: String) -> void:
@@ -55,18 +55,18 @@ func _verdict(name: String) -> void:
 	_finish(name)
 
 
-func _level(planet: String, seed_: int) -> void:
+func _level(planet: String, seed_value: int) -> void:
 	if _world.level.layout != null:
 		_clear()
 		_world.queue_free()
 		await get_tree().process_frame
 		_world = World.new()
 		add_child(_world)
-		_world.setup_server(seed_)
+		_world.setup_server(seed_value)
 		_world.set_physics_process(false)
 	if planet != "":
 		_world.stages.info = _world.stages.choose("next", {"planet": planet, "stage": 1})
-		_world.stages.info.seed = seed_
+		_world.stages.info.seed = seed_value
 		_world.enter_level(_world.stages.info)
 		_world.set_physics_process(false)
 	# Whether they can get there, not how many of a pack choose to.

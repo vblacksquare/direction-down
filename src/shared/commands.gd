@@ -146,7 +146,7 @@ static func _value(kind: String, text: String, world: World, me: Player) -> Vari
 		"target":
 			return _targets(text, world, me)
 	var names := options(kind, world)
-	return _pick(kind, text, names)
+	return _pick(kind, text, names)  # gdlint: ignore=max-returns
 
 
 static func _number(text: String) -> bool:

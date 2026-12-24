@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines, max-public-methods
 class_name EnemyView
 extends Node3D
 ## Client side of EnemyWorld: decodes snapshots and draws every enemy of a type

@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines, max-public-methods
 class_name EnemyWorld
 extends RefCounted
 ## Server-side enemy simulation. Enemies are rows in packed arrays, not scene nodes:

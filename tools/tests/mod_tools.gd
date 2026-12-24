@@ -41,7 +41,7 @@ class Answers:
 	var texts: PackedStringArray = []
 
 	func _init() -> void:
-		answered.connect(func(text: String, _failed_: bool) -> void: texts.append(text))
+		answered.connect(func(text: String, _failed: bool) -> void: texts.append(text))
 
 
 func _ready() -> void:

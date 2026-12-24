@@ -121,7 +121,7 @@ func plan(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: fl
 	wall = prey[1]
 	if prey[0] == Prey.ON_WALL and dist <= ALONG and hunts(i) and _at_the_wall(p, at, dist):
 		return Way.CLING
-	return Way.GO
+	return Way.GO  # gdlint: ignore=max-returns
 
 
 ## Whether it goes by the wall from here: at its foot under the prey, or up on it already.

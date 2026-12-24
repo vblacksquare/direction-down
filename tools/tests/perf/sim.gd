@@ -12,7 +12,7 @@ var _starts: Array[Vector3] = []
 var _times: Dictionary = {}  # section -> microseconds
 var _counted := false
 ## The players' peer ids: --players=N (2 by default).
-var PEERS: Array = range(1, arg("players", 2) + 1)
+var peers: Array = range(1, arg("players", 2) + 1)
 
 
 func _ready() -> void:
@@ -49,7 +49,7 @@ static func arg(name: String, fallback: int) -> int:
 
 func _setup_match(enemies: int) -> void:
 	seed(12345)
-	for peer: int in PEERS:
+	for peer: int in peers:
 		var p := _world._join_player(peer, "P%d" % peer, "")
 		p.set_process(false)
 		p.set_physics_process(false)
@@ -64,10 +64,10 @@ func _setup_match(enemies: int) -> void:
 		_world.stages.info = _world.stages.choose("next", {"planet": "ashen_coast", "stage": 1})
 		_world.enter_level(_world.stages.info)
 		_starts.clear()
-		for peer: int in PEERS:
+		for peer: int in peers:
 			_starts.append((_world.players[peer] as Player).position)
 	if arg("items", 0) > 0:
-		for peer: int in PEERS:
+		for peer: int in peers:
 			for id: String in Content.items:
 				_world.give_item(_world.players[peer], id, arg("items", 0))
 
@@ -78,8 +78,8 @@ func _time(section: String, started: int) -> void:
 
 
 func _move_players() -> void:
-	for k in PEERS.size():
-		var p: Player = _world.players[PEERS[k]]
+	for k in peers.size():
+		var p: Player = _world.players[peers[k]]
 		var a := _tick * DT * 0.45 + k * PI
 		var at := _starts[k] + Vector3(cos(a), 0.0, sin(a)) * (9.0 + 3.0 * k)
 		at.y = _world.level.height_at(at.x, at.z)
@@ -93,20 +93,20 @@ func _fight(projectile: String) -> void:
 	var e := _world.enemies
 	if e.size == 0:
 		return
-	for k in PEERS.size():
+	for k in peers.size():
 		if (_tick + k * 2) % 4 == 0:
-			var p: Player = _world.players[PEERS[k]]
+			var p: Player = _world.players[peers[k]]
 			var from := p.position + Vector3(0.0, 1.4, 0.0)
 			var at := (_tick * 7 + k * 131) % e.size
 			if e.alive[at] == 1:
-				_world.projectiles.spawn(projectile, {"kind": "player", "id": PEERS[k]}, from,
+				_world.projectiles.spawn(projectile, {"kind": "player", "id": peers[k]}, from,
 					(e.center_of(at) - from).normalized() * 30.0, 25.0)
 	var effects := Effects.defs()
 	# About a quarter of 300 under some effect at a time.
 	var i := (_tick * 13) % e.size
 	if e.alive[i] == 1:
 		e.add_effect(i, _tick % effects.size(), 2.5, 1, 3.0,
-			_world.encode_ref({"kind": "player", "id": PEERS[_tick % PEERS.size()]}))
+			_world.encode_ref({"kind": "player", "id": peers[_tick % peers.size()]}))
 
 
 func _player_projectile() -> String:
@@ -167,7 +167,7 @@ func _snapshot() -> Array:
 		_time("health_events", t)
 	var packets := {}
 	t = Time.get_ticks_usec()
-	for peer: int in PEERS:
+	for peer: int in peers:
 		packets[peer] = _world.replicator.packets_for(peer, _world.players[peer], _world.tick)
 	_time("replicator.packets_for", t)
 	t = Time.get_ticks_usec()

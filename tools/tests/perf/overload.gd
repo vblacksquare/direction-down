@@ -20,7 +20,7 @@ func _run() -> void:
 		var until := Time.get_ticks_usec() + _extra_usec
 		while Time.get_ticks_usec() < until:
 			pass)
-	for peer: int in PEERS:
+	for peer: int in peers:
 		(_world.players[peer] as Player).process_mode = Node.PROCESS_MODE_INHERIT
 	_world.set_physics_process(true)
 	var began := Time.get_ticks_msec()
@@ -32,7 +32,7 @@ func _run() -> void:
 		var now := Time.get_ticks_msec()
 		var at := (now - began) / 1000.0
 		_extra_usec = added if at > CALM and at <= CALM + LOADED else 0
-		for peer: int in PEERS:
+		for peer: int in peers:
 			(_world.players[peer] as Player).hp = 100.0
 		if now - mark >= 1000:
 			print("  t=%4.1f s  +%2d ms  game time x%.2f  ticks/s %3.0f  load level %d  enemies %d" % [at, _extra_usec / 1000,

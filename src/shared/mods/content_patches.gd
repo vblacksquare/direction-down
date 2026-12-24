@@ -422,4 +422,4 @@ static func _same(a: Variant, b: Variant) -> bool:
 		return true
 	if a is Nested:
 		return (a as Nested).object == (b as Nested).object and _same((a as Nested).fields, (b as Nested).fields)
-	return a == b
+	return a == b  # gdlint: ignore=max-returns

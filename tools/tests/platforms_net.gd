@@ -85,7 +85,8 @@ func _run() -> void:
 	await _say("eval world.platforms.remove(3)")
 	await _wait(2.0)
 
-	await _say("eval world.platforms.add({\"size\": Vector3(8.0, 0.4, 8.0), \"loop\": \"pingpong\", \"time\": 5.0, \"ease\": \"smooth\", \"path\": [Vector3(0.0, %f, 0.0), {\"center\": Vector3(0.0, %f, -14.0), \"yaw\": PI}]})" % [floor_y + 0.2, floor_y + 0.2])
+	await _say(("eval world.platforms.add({\"size\": Vector3(8.0, 0.4, 8.0), \"loop\": \"pingpong\", \"time\": 5.0, \"ease\": \"smooth\", "
+		+ "\"path\": [Vector3(0.0, %f, 0.0), {\"center\": Vector3(0.0, %f, -14.0), \"yaw\": PI}]})") % [floor_y + 0.2, floor_y + 0.2])
 	await _until(func() -> bool: return _world.platforms.list.size() == 1)
 	await _ride(4)
 	_check("... on the ferry", me.motor.ride.size() == 3 and int(me.motor.ride[0]) == 4, true)

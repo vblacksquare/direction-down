@@ -15,6 +15,8 @@ const THROUGH := 0.35
 ## A place this much higher than the terrain is on top of something, metres.
 const ON_TOP := 0.4
 
+const CIRCLE_SHADER: Shader = preload("res://src/client/zone_circle.gdshader")
+
 static var _circle: ArrayMesh
 static var _through: Shader
 
@@ -90,17 +92,16 @@ static func sample(parent: Node3D) -> void:
 
 ## Drawn twice: as it lies there, and faintly through whatever hides it. After the fog, which would swallow it.
 static func _make() -> MeshInstance3D:
-	var shader: Shader = preload("res://src/client/zone_circle.gdshader")
 	if _through == null:
 		_through = Shader.new()
-		_through.code = shader.code.replace("depth_draw_never", "depth_draw_never, depth_test_disabled")
+		_through.code = CIRCLE_SHADER.code.replace("depth_draw_never", "depth_draw_never, depth_test_disabled")
 	var mark := MeshInstance3D.new()
 	mark.mesh = _mesh()
 	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The shader moves its corners: never culled by where they were.
 	mark.custom_aabb = AABB(Vector3(-60.0, -60.0, -60.0), Vector3(120.0, 120.0, 120.0))
 	var seen := ShaderMaterial.new()
-	seen.shader = shader
+	seen.shader = CIRCLE_SHADER
 	var hidden := ShaderMaterial.new()
 	hidden.shader = _through
 	hidden.set_shader_parameter("strength", THROUGH)
