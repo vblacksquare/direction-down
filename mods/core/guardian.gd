@@ -117,7 +117,7 @@ func _attacks() -> void:
 		"knock_up": 6.0, "hit_sound": "guardian_chain", "warn_view": GuardianFx.gather,
 		"strike_view": GuardianFx.lash})
 	attack.call({"id": "guardian_hammer", "anim": "hammer", "shape": "wave", "radius": 5.5, "reach": 7.0,
-		"length": HAMMER_REACH, "width": 1.8, "duration": 1.7, "height": 1.0, "damage": 36.0, "wave_damage": 22.0,
+		"length": HAMMER_REACH, "width": 1.8, "duration": 1.7, "height": 1.0, "damage": 32.0, "wave_damage": 18.0,
 		"windup": 1.65, "recover": 0.9, "cooldown": 8.0, "max_range": 22.0, "knock": 7.0, "knock_up": 10.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.slam, "wave_view": GuardianFx.paving})
 	attack.call({"id": "guardian_fissure", "anim": "fissure", "shape": "guardian_cracks", "damage": 28.0,
@@ -142,7 +142,7 @@ func _attacks() -> void:
 		"values": {"radius": BLOCK_RADIUS}, "warn_sound": "guardian_warn_fall", "hit_sound": "guardian_burst",
 		"shove": false, "warn_view": GuardianFx.falling, "strike_view": GuardianFx.fallen})
 	attack.call({"id": "guardian_flail", "anim": "flail", "shape": "wave", "radius": 9.5, "reach": 0.0,
-		"length": 30.0, "width": 2.0, "duration": 1.7, "height": 1.1, "damage": 34.0, "wave_damage": 22.0,
+		"length": 30.0, "width": 2.0, "duration": 1.7, "height": 1.1, "damage": 30.0, "wave_damage": 18.0,
 		"windup": 1.45, "recover": 0.8, "cooldown": 7.5, "max_range": 14.0, "knock": 15.0, "knock_up": 7.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.flail, "wave_view": GuardianFx.paving})
 	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 8.0, "damage": 38.0,
@@ -156,7 +156,7 @@ func _attacks() -> void:
 
 	# --- The furnace --------------------------------------------------------------------------------------------------
 	attack.call({"id": "guardian_gaze", "anim": "gaze", "shape": "beams", "count": 3, "length": 48.0, "width": 1.5,
-		"spin": 24.0, "duration": 6.0, "beam_height": 1.1, "damage": 26.0, "damage_type": "magical", "windup": 1.7,
+		"spin": 24.0, "duration": 6.0, "beam_height": 1.1, "damage": 19.0, "damage_type": "magical", "windup": 1.7,
 		"recover": 0.8, "cooldown": 17.0, "max_range": 90.0, "warn_sound": "guardian_warn_fire",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.furnace_beams})
 	attack.call({"id": "guardian_crown", "anim": "crown", "shape": "beams", "count": 4, "length": 48.0, "width": 2.2,
@@ -164,7 +164,7 @@ func _attacks() -> void:
 		"recover": 0.8, "cooldown": 9.0, "max_range": 90.0, "warn_sound": "guardian_bell",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.bell_beams})
 	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "wave", "radius": 6.5, "reach": 6.0,
-		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 40.0, "wave_damage": 26.0,
+		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 36.0, "wave_damage": 22.0,
 		"windup": 1.65, "recover": 0.8, "cooldown": 7.0, "max_range": 26.0, "knock": 9.0, "knock_up": 11.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.slam, "wave_view": GuardianFx.paving})
 	attack.call({"id": "guardian_erupt", "anim": "erupt", "shape": "guardian_bursts", "damage": 32.0,
@@ -193,7 +193,7 @@ func _items() -> void:
 func _guardian() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4600.0,
+		"health": 4300.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 7.0,
