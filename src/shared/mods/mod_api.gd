@@ -736,9 +736,9 @@ func ending(d: Dictionary) -> EndingDef:
 	var problems := def.problems()
 	for text in problems:
 		Mods.report("%s: ending %s: %s" % [mod.id, def.id, text])
+	# Kept without its broken condition it would fit every run, and be shown instead of the game's.
 	if not problems.is_empty():
-		def.lines = []
-		def.when = {}
+		return def
 	Content.register_ending(def)
 	return def
 
