@@ -23,8 +23,15 @@ const SECONDS := 1.0
 const DRAWN := ["damage_number", "tracer", "burst", "arcs", "impact", "shockwave", "ability", "treasure",
 	"ghost_lightning", "dash_trail", "gain", "enemy_rise", "enemy_condense", "water_splash"]
 
+## The materials of everything drawn here, kept while the match lasts (until the next warm-up): the renderer lets a
+## built-in material's shader and its pipelines go with the last material that uses them, and the next one of that kind,
+## a blow's red area for one, would have it all built again in the middle of the fight.
+static var _kept: Dictionary = {}
+
 var _world: World
 var _hero: Node3D
+## Every hero's body as a teammate shows it, drawn half there and then whole.
+var _bodies: Array[Node3D] = []
 var _stage: Node3D
 ## What is still to be put on the stage, in the order it is done.
 var _todo: Array[Callable] = []
@@ -59,6 +66,7 @@ func setup(world: World, hero: Node3D = null) -> void:
 	_stage.add_child(camera)
 	camera.make_current()
 	_todo.clear()
+	_kept = {}
 	# A few sounds at a time: with a loading that read them aside (MatchPrep) this is quick.
 	var sounds := _sounds()
 	for i in range(0, sounds.size(), 8):
@@ -101,17 +109,44 @@ func _process(delta: float) -> void:
 		if _frames > i and _frames <= i + PLAYS:
 			_groups[i].call()
 	var shown := _groups.size() + PLAYS
-	if _frames == shown and _hero and _stage.is_ancestor_of(_hero):
-		Models.set_formed(_hero, 1.0)
+	if _frames == shown:
+		if _hero and _stage.is_ancestor_of(_hero):
+			Models.set_formed(_hero, 1.0)
+		for body in _bodies:
+			Models.set_formed(body, 1.0)
 	var at := PLACE + Vector3(0.0, 0.0, -0.1 * _frames)
 	_slick.advance(delta, true, at, Vector3.FORWARD)
 	_cut.advance(delta, true, at, Vector3.FORWARD, at)
 	_trail.follow(Transform3D(Basis.IDENTITY, at), 1.0)
 	_trail.advance(delta)
 	_charge.advance(delta, Transform3D(Basis.IDENTITY, PLACE), 1.0, true)
+	_keep_materials()
 	if _frames > maxi(FRAMES, shown) and _time > SECONDS:
 		queue_free()
 	Perf.step()
+
+
+func _keep_materials() -> void:
+	for node: GeometryInstance3D in _stage.find_children("*", "GeometryInstance3D", true, false):
+		var materials: Array = [node.material_override, node.material_overlay]
+		var mesh: Mesh = null
+		if node is MeshInstance3D:
+			mesh = (node as MeshInstance3D).mesh
+			for i in node.get_surface_override_material_count():
+				materials.append((node as MeshInstance3D).get_surface_override_material(i))
+		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh:
+			mesh = (node as MultiMeshInstance3D).multimesh.mesh
+		elif node is CPUParticles3D:
+			mesh = (node as CPUParticles3D).mesh
+		elif node is GPUParticles3D:
+			mesh = (node as GPUParticles3D).draw_pass_1
+			materials.append((node as GPUParticles3D).process_material)
+		if mesh:
+			for i in mesh.get_surface_count():
+				materials.append(mesh.surface_get_material(i))
+		for material: Variant in materials:
+			if material:
+				_kept[material] = true
 
 
 ## Pipelines belong to a format of the picture: it has to be that of the window.
@@ -195,6 +230,7 @@ func _add_lasting() -> void:
 			_stage.add_child(_hero)
 			Models.set_ghost_presence(_hero, 0.5)
 			Models.set_formed(_hero, 0.5))
+	_add_heroes()
 	_todo.append(func() -> void:
 		_slick = GhostSlick.new()
 		_stage.add_child(_slick)
@@ -212,12 +248,35 @@ func _add_lasting() -> void:
 		UnderwaterView.sample(_stage, PLACE)
 		_stage.add_child(BossView.sector(0.0, 1.0, PI, 0.3)))
 	_add_finale()
+	_todo.append(_add_ship)
 	_todo.append(func() -> void:
 		_charge = ThrowCharge.new()
 		_stage.add_child(_charge)
 		var weapon := Models.polearm(_hero) if _hero else null
 		if weapon:
 			_stage.add_child(weapon))
+
+
+## A teammate may be any of the heroes, and anyone may choose another mid-match: each body is drawn, with all of its
+## rig's turrets, coming into being and then whole.
+func _add_heroes() -> void:
+	for def: CharacterDef in Content.characters.values():
+		if not def.selectable:
+			continue
+		var path := Models.path_of(def.id)
+		for step: Callable in Models.player_steps(path):
+			_todo.append(step)
+		_todo.append(func() -> void:
+			var body := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
+			if body == null:
+				return
+			_stage.add_child(body)
+			WalkerRig.make(body, def.rig)
+			var mount := body.find_child("TurretMount", true, false)
+			for turret: Node3D in mount.get_children() if mount else []:
+				turret.show()  # hidden until its ability is taken
+			Models.set_formed(body, 0.5)
+			_bodies.append(body))
 
 
 ## The sight, the shot and the landing zone, a hundredth of their size, and the void fog and the fire, which cover
@@ -232,6 +291,15 @@ func _add_finale() -> void:
 		var fire := Hellfire.new()
 		_stage.add_child(fire)
 		fire.warm())
+
+
+## The ship's compartment of the flight between planets, small enough for the camera to see all of it.
+func _add_ship() -> void:
+	var bay := ShipBayView.new()
+	_stage.add_child(bay)
+	bay.sample()
+	bay.scale = Vector3.ONE * 0.2  # the whole room in view
+	bay.position = Vector3.ZERO
 
 
 func _add_sight() -> void:

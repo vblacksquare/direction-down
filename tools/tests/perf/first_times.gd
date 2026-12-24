@@ -4,11 +4,14 @@ extends Node
 ## and how many pipelines the renderer built. The table is sorted by the worst.
 ##
 ## Usage: tools/tests/perf.sh first_times [out.md] [switches]   (it starts the client with --embedded and a dummy debugger)
-##        --only=a,b       only these parts: screens, heroes, enemies, objects, packs, alarms, weather, boss, escape,
-##                         planet2, summary (default: all; planet2 without escape goes by the "level" command)
+##        --only=a,b       only these parts: screens, heroes, enemies, objects, packs, alarms, weather, foreign, boss,
+##                         escape, planet2, summary (default: all; planet2 without escape goes by the "level" command)
+##        --again          does abilities, enemies and objects twice, so that what a thing costs anyway is told from
+##                         what its first time costs
 ##        --out=file.md    where the table goes (default user://first_times.md)
 ##        --fps=N          paces the frames (default 0: as fast as they come, so that nothing hides in a waiting frame)
 ##        --seed=N         the seed of the match
+##        --long-ticks=MS  the server says which of its ticks ran that long over (default 8)
 ## PORT=... picks the server's port.
 
 const Spy := preload("res://tools/tests/lib/load_spy.gd")
@@ -23,6 +26,10 @@ var _last := 0
 var _recording := false
 ## [usec, what] of what happened on the way, to say what the worst frame was doing.
 var _events: Array = []
+## Nodes added since the last frame, what of their looks has been seen so far, and [usec, look] of each new one.
+var _added: Array[Node] = []
+var _seen: Dictionary = {}
+var _new: Array = []
 var _telegraphs: Dictionary = {}
 var _boss_stage := ""
 var _pipelines: Array = []
@@ -43,6 +50,9 @@ func _ready() -> void:
 	var tree := get_tree()
 	process_priority = -1000
 	tree.process_frame.connect(_frame)
+	tree.node_added.connect(func(node: Node) -> void:
+		if node is GeometryInstance3D or node is CanvasItem:
+			_added.append(node))
 	Sfx.enabled = true
 	Net.args["settings"] = "user://first_times_settings.cfg"
 	Net.args["profile"] = "user://first_times_profile.json"
@@ -63,6 +73,53 @@ func _frame() -> void:
 				+ RenderingServer.get_frame_setup_time_cpu()})
 	_last = now
 	_watch()
+	_look_over()
+
+
+## The kinds of material the renderer has not met before among what has just come: a new one is what makes it build.
+func _look_over() -> void:
+	var now := Time.get_ticks_usec()
+	for node in _added:
+		if not is_instance_valid(node) or not node.is_inside_tree():
+			continue
+		for look: String in _looks_of(node):
+			if not _seen.has(look):
+				_seen[look] = true
+				_new.append([now, "%s (%s)" % [look, node.get_class()]])
+	_added = []
+
+
+static func _looks_of(node: Node) -> Array[String]:
+	var materials: Array = []
+	var mesh: Mesh = null
+	if node is MeshInstance3D:
+		mesh = node.mesh
+	elif node is MultiMeshInstance3D:
+		mesh = node.multimesh.mesh if node.multimesh else null
+	elif node is CPUParticles3D or node is GPUParticles3D:
+		mesh = node.draw_pass_1 if node is GPUParticles3D else node.mesh
+		if node is GPUParticles3D:
+			materials.append(node.process_material)
+	if node is GeometryInstance3D:
+		materials.append(node.material_override)
+		materials.append(node.material_overlay)
+		if mesh:
+			for i in mesh.get_surface_count():
+				materials.append(node.get_surface_override_material(i) if node is MeshInstance3D
+					and node.get_surface_override_material(i) else mesh.surface_get_material(i))
+	elif node is CanvasItem:
+		materials.append(node.material)
+	var out: Array[String] = []
+	for material: Variant in materials:
+		if material is ShaderMaterial and material.shader:
+			var shader: Shader = material.shader
+			out.append(shader.resource_path if shader.resource_path != "" else "code %d" % hash(shader.code))
+		elif material is BaseMaterial3D:
+			var m := material as BaseMaterial3D
+			out.append("standard t%d s%d c%d b%d%s%s%s%s" % [m.transparency, m.shading_mode, m.cull_mode, m.blend_mode,
+				" emit" if m.emission_enabled else "", " tex" if m.albedo_texture else "",
+				" billboard" if m.billboard_mode else "", " nodepth" if m.no_depth_test else ""])
+	return out
 
 
 ## What the server's news bring, so that the worst frame can be named.
@@ -138,6 +195,7 @@ func _first(name: String, act: Callable, seconds := 1.5, settle := 0.5, loading 
 	var pipes := _pipes()
 	Perf.take_reads()
 	_events = []
+	_new = []
 	var from := Time.get_ticks_usec()
 	_last = from
 	if act.is_valid():
@@ -158,6 +216,9 @@ func _first(name: String, act: Callable, seconds := 1.5, settle := 0.5, loading 
 	for event: Array in _events:
 		if event[0] < worst.at:
 			about = "%s %.1f s before" % [event[1], (worst.at - event[0]) / 1e6]
+	# What came in the worst frame or just before it.
+	var new_then: Array = _new.filter(func(e: Array) -> bool: return e[0] >= worst.at - worst.ms * 1000.0 - 100000.0
+		and e[0] <= worst.at).map(func(e: Array) -> String: return (e[1] as String).replace("res://", ""))
 	var on_main := {}
 	var off_main := 0
 	for read: Array in reads:
@@ -173,13 +234,15 @@ func _first(name: String, act: Callable, seconds := 1.5, settle := 0.5, loading 
 		if frame.ms - maxf(usual, during) > 8.0:
 			long += 1
 	var row := {"name": name, "worst": worst.ms, "usual": maxf(usual, during), "over": over, "cpu": worst.cpu,
-		"long": long, "reads": on_main.keys(), "off": off_main, "built": built, "about": about, "loading": loading}
+		"long": long, "reads": on_main.keys(), "off": off_main, "built": built, "about": about, "loading": loading, "new": new_then}
 	_rows.append(row)
 	print("[first] %-46s worst %6.1f  over %6.1f  render cpu %6.1f  long %2d  built %s  main reads %d  %s" % [name,
 		worst.ms, over, worst.cpu, long, _built(built), on_main.size(), about])
 	if not loading:
 		for path: String in on_main:
 			print("[first]       read on the main thread: %s" % path)
+		for look: String in new_then if over > 8.0 else []:
+			print("[first]       new in that frame: %s" % look)
 
 
 static func _built(built: Array) -> String:
@@ -268,7 +331,7 @@ func _run() -> void:
 	await _wait(1.0)
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
 	var planets := [Journey.planet_at(0), Journey.planet_at(1)]
-	var more := PackedStringArray(["--seed=%s" % Net.arg("seed", "21"), "--test-evacuation=9",
+	var more := PackedStringArray(["--seed=%s" % Net.arg("seed", "21"), "--test-evacuation=9", "--long-ticks=%s" % Net.arg("long-ticks", "8"),
 		"--run-save=%s" % ProjectSettings.globalize_path("user://first_times_run.json")])
 	if not Net.launch_local_server(_port, more):
 		printerr("[first] the server does not start")
@@ -308,6 +371,8 @@ func _run() -> void:
 		await _alarms()
 	if _wants("weather"):
 		await _weathers("planet 1")
+	if _wants("foreign"):
+		await _foreign_boss(planets[1])
 	if _wants("boss"):
 		await _boss("planet 1")
 		if _wants("escape"):
@@ -325,6 +390,24 @@ func _run() -> void:
 
 func _wants(part: String) -> bool:
 	return _only.is_empty() or part in _only
+
+
+func _rounds() -> Array[String]:
+	return ["", " (again)"] if Net.has_arg("again") else [""]
+
+
+## The boss of another planet, which the match has not loaded yet: called by the console here, by a mod in a game.
+func _foreign_boss(planet: String) -> void:
+	_still()
+	await _clear()
+	for id: String in BossFight.bosses(planet):
+		await _aim_ground(14.0)
+		_cmd("tp boss")
+		await _wait(1.0)
+		_look_at = _world().boss_view.point() + Vector3(0.0, 4.0, 0.0)
+		await _first("another planet's boss %s is called" % id,
+			_cmd.bind("eval world.boss_fight.call_boss(\"%s\", world.boss_fight.point())" % id), 6.0)
+		await _clear()
 
 
 func _screens() -> void:
@@ -368,24 +451,25 @@ func _heroes() -> void:
 		await _wait(1.0)
 		for id: String in _hero().ability_state.keys():
 			var def: AbilityDef = Content.abilities[id]
-			await _aim_ground(7.0)
-			_cmd("spawn golem 2 fiery 20")
-			await _wait(1.6)
-			_look_at = _ahead(6.0) + Vector3(0.0, 1.0, 0.0)
-			await _first("%s: %s" % [character.id, id], func() -> void:
-				if def.zone > 0.0:
-					_press = [id]
-					await _wait(0.4)
-					Input.action_press(ZoneAim.CONFIRM)
-					await get_tree().process_frame
-					await get_tree().process_frame
-					Input.action_release(ZoneAim.CONFIRM)
-				else:
-					_press = [id]
-				, 2.0)
-			_press = []
-			await _wait(0.3)
-			await _clear()
+			for again: String in _rounds():
+				await _aim_ground(7.0)
+				_cmd("spawn golem 2 fiery 20")
+				await _wait(1.6)
+				_look_at = _ahead(6.0) + Vector3(0.0, 1.0, 0.0)
+				await _first("%s: %s%s" % [character.id, id, again], func() -> void:
+					if def.zone > 0.0:
+						_press = [id]
+						await _wait(0.4)
+						Input.action_press(ZoneAim.CONFIRM)
+						await get_tree().process_frame
+						await get_tree().process_frame
+						Input.action_release(ZoneAim.CONFIRM)
+					else:
+						_press = [id]
+					, 2.0)
+				_press = []
+				await _wait(0.3)
+				await _clear()
 		_cmd("nocooldowns off")
 	_cmd("character spearman")
 	await _wait(2.0)
@@ -399,15 +483,17 @@ func _enemies(planet: String, tag: String) -> void:
 	for def: EnemyDef in Content.enemies.values():
 		if not def.boss.is_empty() or def.id in bosses:
 			continue
-		await _aim_ground(8.0)
-		await _first("%s: enemy %s" % [tag, def.id], _cmd.bind("spawn %s 3" % def.id), 3.2)
-		await _first("%s: enemy %s dies" % [tag, def.id], _cmd.bind("killall"), 1.2, 0.0)
-		await _clear()
+		for again: String in _rounds():
+			await _aim_ground(8.0)
+			await _first("%s: enemy %s%s" % [tag, def.id, again], _cmd.bind("spawn %s 3" % def.id), 3.2)
+			await _first("%s: enemy %s dies%s" % [tag, def.id, again], _cmd.bind("killall"), 1.2, 0.0)
+			await _clear()
 	for elite: EliteDef in Content.elites.values():
-		await _aim_ground(8.0)
-		await _first("%s: elite %s" % [tag, elite.id], _cmd.bind("spawn spider 3 %s" % elite.id), 3.0)
-		await _first("%s: elite %s dies" % [tag, elite.id], _cmd.bind("killall"), 1.2, 0.0)
-		await _clear()
+		for again: String in _rounds():
+			await _aim_ground(8.0)
+			await _first("%s: elite %s%s" % [tag, elite.id, again], _cmd.bind("spawn spider 3 %s" % elite.id), 3.0)
+			await _first("%s: elite %s dies%s" % [tag, elite.id, again], _cmd.bind("killall"), 1.2, 0.0)
+			await _clear()
 	await _first("%s: 120 enemies at once" % tag, func() -> void:
 		_cmd("spawn spider 90")
 		_cmd("spawn wisp 30"), 3.0)
@@ -419,24 +505,25 @@ func _objects() -> void:
 	await _clear()
 	_cmd("gold 100000")
 	for def: MapObjectDef in Content.map_objects.values():
-		await _aim_ground(3.2)
-		await _first("object %s placed" % def.id, _cmd.bind("object %s" % def.id), 1.2)
-		var at := _ahead(3.2)
-		_look_at = at + Vector3(0.0, 0.8, 0.0)
-		await _wait(0.4)
-		await _first("object %s used" % def.id, func() -> void:
-			_once = NetConst.BTN_INTERACT
-			await _wait(0.7)
-			_once = NetConst.BTN_INTERACT, 2.0)
-		var trade := _world().hud.get_node_or_null("TradePanel") if _world().hud else null
-		if trade:
-			trade.close()
-		await _clear()
-		_look_at = null
-		_move = Vector2(0.0, -1.0)
-		await _wait(0.6)
-		_move = Vector2.ZERO
-		_yaw = wrapf(_yaw + 0.5, -PI, PI)
+		for again: String in _rounds():
+			await _aim_ground(3.2)
+			await _first("object %s placed%s" % [def.id, again], _cmd.bind("object %s" % def.id), 1.2)
+			var at := _ahead(3.2)
+			_look_at = at + Vector3(0.0, 0.8, 0.0)
+			await _wait(0.4)
+			await _first("object %s used%s" % [def.id, again], func() -> void:
+				_once = NetConst.BTN_INTERACT
+				await _wait(0.7)
+				_once = NetConst.BTN_INTERACT, 2.0)
+			var trade := _world().hud.get_node_or_null("TradePanel") if _world().hud else null
+			if trade:
+				trade.close()
+			await _clear()
+			_look_at = null
+			_move = Vector2(0.0, -1.0)
+			await _wait(0.6)
+			_move = Vector2.ZERO
+			_yaw = wrapf(_yaw + 0.5, -PI, PI)
 
 
 ## The cards of each pack, in a crowd that is being fought.
@@ -624,19 +711,28 @@ func _summary() -> void:
 
 func _finish(code: int) -> void:
 	_recording = false
-	var rows := _rows.duplicate()
+	var again: Dictionary = {}
+	for r: Dictionary in _rows:
+		if r.name.ends_with(" (again)"):
+			again[r.name.trim_suffix(" (again)")] = r
+	var rows := _rows.filter(func(r: Dictionary) -> bool: return not r.name.ends_with(" (again)"))
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.over > b.over if a.loading == b.loading else b.loading)
-	var out := PackedStringArray(["| First time | Worst frame, ms | Over the usual, ms | Frames 8 ms over | Render CPU of it, ms | Pipelines built (canvas, mesh, surface, draw, special) | Read on the main thread | When |",
-		"|---|---:|---:|---:|---:|---|---|---|"])
+	var head := "| First time | Worst frame, ms | Over the usual, ms | Second time, over | Frames 8 ms over |" \
+		+ " Render CPU of it, ms | Pipelines built (canvas, mesh, surface, draw, special) | Read on the main thread | When |"
+	var out := PackedStringArray([head, "|---|---:|---:|---:|---:|---:|---|---|---|"])
 	var over := 0
 	for r: Dictionary in rows:
-		over += int(r.over > 8.0 and not r.loading)
+		# With a second time, what counts is how much more the first one costs than that.
+		var more: float = r.over - maxf(again[r.name].over, 0.0) if again.has(r.name) else r.over
+		over += int(more > 8.0 and not r.loading)
 		var reads: Array = r.reads.map(func(p: String) -> String: return p.get_file())
 		if reads.size() > 4:
 			reads = reads.slice(0, 4) + ["+%d" % (reads.size() - 4)]
-		out.append("| %s | %.1f | %.1f | %d | %.1f | %d %d %d %d %d | %s | %s |" % ([r.name + (" (loading screen)" if r.loading else ""), r.worst, r.over, r.long,
-			r.cpu] + r.built + [", ".join(reads), r.about]))
+		var second: String = "%.1f" % again[r.name].over if again.has(r.name) else ""
+		out.append("| %s | %.1f | %.1f | %s | %d | %.1f | %d %d %d %d %d | %s | %s |" % ([
+			r.name + (" (loading screen)" if r.loading else ""), r.worst, r.over, second, r.long, r.cpu] + r.built
+			+ [", ".join(reads), r.about]))
 	out.append("")
 	out.append("%d steps, %d over 8 ms; console errors: %d" % [rows.size(), over, _errors.size()])
 	var path := Net.arg("out", "user://first_times.md")

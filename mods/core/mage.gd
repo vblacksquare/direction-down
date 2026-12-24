@@ -112,7 +112,7 @@ func register() -> void:
 	api.vfx({"id": "mage_wave", "play": MageFx.wave})
 	api.vfx({"id": "mage_beam", "play": MageBeam.play})
 	api.vfx({"id": "mage_sea", "play": MageSea.play})
-	api.vfx({"id": "mage_wake", "play": MageWake.play, "warmup": false})
+	api.vfx({"id": "mage_wake", "play": MageWake.play})
 	api.vfx({"id": "mage_lift", "play": MageWake.lift})
 	api.vfx({"id": "mage_hoard", "play": MageHoard.play})
 	api.vfx({"id": "mage_hoarded", "play": _tell_hoarded, "warmup": false})

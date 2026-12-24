@@ -170,6 +170,8 @@ var _jolts: Dictionary = {}  # slot -> [gen, seconds since the blow, direction, 
 ## boss, and most matches never see them; until then their materials hold _no_frames.
 var _unloaded: Dictionary = {}
 var _no_frames: ImageTexture
+## Of those, the ones being unpacked on a worker thread, type -> {"task", "out": [Image]}.
+var _loading: Dictionary = {}
 var _holds: Dictionary = {}  # slot -> seconds its animation still stands (hit stop)
 ## A horde (HORDE_FROM): who draws those with nothing going on (null without visuals), whether there is one, the slots
 ## drawn here all the same, where everyone is, and a bit per slot with an entry in cur.
@@ -259,16 +261,40 @@ func waiting_for(planet: PlanetDef) -> Array[EnemyAnim]:
 	return out
 
 
-## Loads at once the animation of an enemy the level did not expect: a boss called from another planet.
+## Loads the animation of an enemy the level did not expect: a boss called from another planet. It is unpacked on a
+## worker thread and put to use a moment later (_process); till then that enemy is not drawn. Its arrival takes longer.
 func need(def_id: String) -> void:
 	for type: int in _unloaded.keys():
 		if _defs[type].id == def_id:
+			_load_later(type)
+
+
+func _load_later(type: int) -> void:
+	if _loading.has(type):
+		return
+	var anim: EnemyAnim = _unloaded[type]
+	var out: Array = [null]
+	_loading[type] = {"out": out, "task": WorkerThreadPool.add_task(func() -> void: out[0] = Models.vat_image(anim),
+		false, "boss animation")}
+
+
+## What the worker threads have unpacked, made a texture of and put into the materials.
+func _take_loaded() -> void:
+	for type: int in _loading.keys():
+		if WorkerThreadPool.is_task_completed(_loading[type].task):
 			_load_animation(type)
 
 
+## Now, waiting for the thread if one is at it: behind a loading screen.
 func _load_animation(type: int) -> void:
 	var anim: EnemyAnim = _unloaded[type]
 	_unloaded.erase(type)
+	if _loading.has(type):
+		var work: Dictionary = _loading[type]
+		_loading.erase(type)
+		WorkerThreadPool.wait_for_task_completion(work.task)
+		if work.out[0]:
+			Models.prepared_vat[anim.data_path] = ImageTexture.create_from_image(work.out[0])
 	var texture := Models.vat_texture(anim)
 	if texture == null:
 		return
@@ -279,6 +305,13 @@ func _load_animation(type: int) -> void:
 		for material: Variant in materials:
 			if material is ShaderMaterial and (material as ShaderMaterial).get_shader_parameter("vat_texture") == _no_frames:
 				(material as ShaderMaterial).set_shader_parameter("vat_texture", texture)
+
+
+## Left while at work: the threads are waited for.
+func _exit_tree() -> void:
+	for work: Dictionary in _loading.values():
+		WorkerThreadPool.wait_for_task_completion(work.task)
+	_loading.clear()
 
 
 func setup(with_visuals: bool, level: Level) -> void:
@@ -1067,6 +1100,8 @@ func _process(delta: float) -> void:
 		apply_graphics()
 	if not _visuals:
 		return
+	if not _loading.is_empty():
+		_take_loaded()
 	var t0 := Perf.begin()
 	burning.clear()
 	coiled.clear()
@@ -1148,7 +1183,8 @@ func _process(delta: float) -> void:
 			continue
 		var y := lerp_angle(c[6], c[3], a)
 		if _unloaded.has(t):  # a mod brought it where it does not wait
-			_load_animation(t)
+			_load_later(t)
+			continue
 		var mm := _layers[t].multimesh
 		var n := counts[t]
 		if n >= mm.instance_count:
@@ -1520,7 +1556,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			continue
 		var t := figure.type
 		if _unloaded.has(t):
-			_load_animation(t)
+			_load_later(t)
+			continue
 		var data := figure.frames
 		if figure.cast.name != "":
 			var anim := _anims[t]

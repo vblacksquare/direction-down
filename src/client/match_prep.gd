@@ -40,13 +40,17 @@ func for_match(info: Dictionary, character: String) -> void:
 	for def: MapObjectDef in Content.map_objects.values():
 		if def.model != "" and not def.look.is_valid():
 			_job([def.model], _map_object.bind(def.model))
+	# The inside of the ship, put up as the flight begins.
+	for path: String in [ShipBayView.LOOK.model, ShipBayView.LOOK.window]:
+		_want(path)
 	_on_thread("soil", MapObjectView.soil_image, MapObjectView.soil_texture)
-	for def: ItemDef in Content.items.values():
-		if not def.hidden:
-			_job([], HudStyle.icon.bind(def.mod_id, def.id))
+	_icons()
 	for def: CharacterDef in Content.characters.values():
 		if def.model != "":
 			_want(def.model)
+		# What a rig puts on the body when its hero comes, such as the walker's turrets.
+		for path: String in _models_of(def.rig):
+			_want(path)
 	# Once, so that what a hero's model needs made of its mesh is there when the hero is (Models.player, polearm): a
 	# step a frame.
 	var path := Models.path_of(character)
@@ -77,6 +81,32 @@ func _level_files(planet: PlanetDef) -> void:
 			_want(path)
 	for entry: Dictionary in dress.get("vista", Content.level_vista):
 		_want(str(entry.path))
+
+
+## Every icon the HUD may show in a match: of items and abilities, of effects ("effect_<id>") and of packs
+## ("pack_<id>"). Each is read and drawn here, not at the frame that first shows it.
+func _icons() -> void:
+	var wanted: Array[Array] = []
+	for def: ItemDef in Content.items.values():
+		wanted.append([def.mod_id, def.id])
+	for def: AbilityDef in Content.abilities.values():
+		wanted.append([def.mod_id, def.id])
+	for def: EffectDef in Content.effects.values():
+		wanted.append([def.mod_id, "effect_" + def.id])
+	for def: PackDef in Content.packs.values():
+		wanted.append([def.mod_id, "pack_" + def.id])
+	for icon: Array in wanted:
+		_job([], HudStyle.icon.bind(icon[0], icon[1]))
+
+
+static func _models_of(value: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if value is String and ((value as String).ends_with(".glb") or (value as String).ends_with(".gltf")):
+		out.append(value)
+	elif value is Dictionary or value is Array:
+		for part: Variant in (value.values() if value is Dictionary else value):
+			out.append_array(_models_of(part))
+	return out
 
 
 func _sounds() -> void:
