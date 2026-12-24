@@ -249,6 +249,11 @@ func _check_surge() -> void:
 		_step()
 		circled = circled or _said.any(func(s: Array) -> bool: return s[2] == "circle")
 	_check("in a lull of the swarm's waves it circles", circled, true)
+	# In a wave their bites come round sooner, but not as soon as a single enemy's.
+	e = _fresh()
+	pack = _pack("spider", 20, 20.0)
+	_step(31)
+	_check("in a wave a member bites sooner by enemy_flock_bite", e.tactics.haste[pack[0]], Dials.of("enemy_flock_bite"), 0.001)
 
 
 func _check_scatter() -> void:

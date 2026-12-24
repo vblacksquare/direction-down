@@ -134,6 +134,9 @@ var _wait := 0
 var _from := 8.0
 var _wings := 1.0
 var _losses := 0.34
+## Haste of a member's bites while its swarm's wave comes on: less than a single enemy's (EnemyTactics.WAVE_HASTE), for
+## a flock keeps up with whoever runs from it and more of its bites land.
+var _bite := 1.3
 
 
 func _init(world: World, enemies: EnemyWorld) -> void:
@@ -214,6 +217,7 @@ func step(targets: Array) -> void:
 		return
 	_wings = Dials.of("enemy_flock_wings")
 	_losses = Dials.of("enemy_flock_losses")
+	_bite = Dials.of("enemy_flock_bite")
 	var level: Dictionary = COARSE[clampi(coarse, 0, COARSE.size() - 1)]
 	front_sq = float(level.front) * float(level.front)
 	tail_sq = float(level.tail) * float(level.tail)
@@ -491,6 +495,8 @@ func _bites(s: Swarm) -> void:
 		tactics.quiet[i] = 0.0
 		if planned:
 			tactics.wave_bite(i, plan)
+			if tactics.haste[i] > 1.0:
+				tactics.haste[i] = _bite
 		else:
 			tactics.wave[i] = -1
 			tactics.haste[i] = 1.0
@@ -596,6 +602,13 @@ func _steer(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
 	if long < 0.001:
 		return Vector3.ZERO
 	return Vector3(x / long * pace, 0.0, z / long * pace)
+
+
+## Where a member whose bite is not ready yet goes, up against its player: half as hard forward, and to the side.
+func bide(s: Swarm, to: Vector3, dist: float) -> Vector3:
+	var x := to.x / maxf(dist, 0.001)
+	var z := to.z / maxf(dist, 0.001)
+	return Vector3(x * 0.5 + z * s.spin * 0.4, 0.0, z * 0.5 - x * s.spin * 0.4)
 
 
 ## A way round something, from the path field, taken a little to one side of it so that not all go in one line.

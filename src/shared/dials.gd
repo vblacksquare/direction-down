@@ -73,7 +73,7 @@ const RULES := {
 	# (metres), how far a swarm opens to close in from two sides (0: straight), and the share of it lost at once that
 	# breaks it apart for a moment (0: never).
 	"enemy_flock_from": [8.0, 0.0, 1000.0], "enemy_flock_link": [3.5, 1.0, 10.0], "enemy_flock_wings": [1.0, 0.0, 2.0],
-	"enemy_flock_losses": [0.34, 0.0, 1.0],
+	"enemy_flock_losses": [0.34, 0.0, 1.0], "enemy_flock_bite": [1.3, 0.5, 3.0],
 	# A climber goes round a spire that rises more than this over its prey (metres), where the way round is open.
 	"enemy_spire_over": [16.0, 0.0, 1000.0],
 	# 0: a body that runs on walls cannot hold on to a teammate (TeammateHold).

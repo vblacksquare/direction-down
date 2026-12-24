@@ -28,7 +28,8 @@ extends RefCounted
 ## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
 ## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
 ## bounded (horde_full, horde_near, horde_deep), and with no more than horde_live enemies in all everyone takes the full
-## step every step, so a crowd of thousands costs little more than one of hundreds. Whatever
+## step every step, so a crowd of thousands costs little more than one of hundreds. (A member of a swarm with one mind,
+## SwarmMind, takes the cheap step too beyond a few metres of its player, however few there are.) Whatever
 ## happens to one (hit, pushed, set on fire, held) wakes it at once, and it takes the full step from then on.
 
 ## Neighbour grid cell, metres.
@@ -1020,6 +1021,9 @@ func step(dt: float, share: int = -1) -> void:
 			if swarm != null and not own:
 				if follow[i] == 1:
 					desired = mind.lane(i, desired)
+				elif swarm.decision < SwarmMind.CIRCLE and attack_cd[i] > 0.0 and dist <= attack_range_of(i) * 1.3:
+					# Between bites it gives way and sidles, as one that presses on its own does (EnemyTactics).
+					desired = mind.bide(swarm, to, dist)
 				elif _tries[i] != 2 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]) \
 						and (dist > attack_range_of(i) * 1.2 or swarm.decision >= SwarmMind.CIRCLE):
 					desired = mind.way_of(swarm, i, p, to, dist)

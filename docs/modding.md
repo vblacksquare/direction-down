@@ -1297,8 +1297,8 @@ comes at its player from two sides. A swarm has at most 40; a bigger crowd is se
 | `gather` | after that: it draws together, then comes again |
 | `rush` | in a horde: straight at the player, with no tactics, as above |
 
-A member costs the server less than a single enemy: beyond a few metres of its player it takes a cheap step, further off
-only every other one. While the server is loaded (`server.load`, `ctx.flock`) the mind takes more of them: any plain
+A member costs the server less than a single enemy: beyond a few metres of its player it takes the cheap step of a horde,
+further off only every other one, and it thinks of its way five times a second rather than at every step. While the server is loaded (`server.load`, `ctx.flock`) the mind takes more of them: any plain
 melee kind, smaller groups, members that think less often; fewer spawn only after that. Elites, bosses, enemies with a
 `behavior` (the natives' army), guards of camps, those on another [side](#sides-and-allies) and those with `tactics`
 "none" never join. Nothing more goes over the network.
@@ -1324,7 +1324,7 @@ api.on("enemy.flock", func(ctx: Dictionary) -> void:
 
 `world.enemies.mind` tells and changes: `decision_of(slot)`, `swarm_of(slot)` (`members`, `centre`, `peer`),
 `decide(swarm, decision, seconds)`, `swarms` (id -> swarm). The rules `enemy_flock_from` (0: no swarm minds),
-`enemy_flock_link`, `enemy_flock_wings` and `enemy_flock_losses` set the common numbers.
+`enemy_flock_link`, `enemy_flock_wings`, `enemy_flock_losses` and `enemy_flock_bite` set the common numbers.
 
 ### Enemy deaths
 
@@ -3830,6 +3830,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_flock_link` | 3.5 | 1-10 | How near they are for that, metres |
 | `enemy_flock_wings` | 1 | 0-2 | How far a swarm opens to close in from two sides; 0: straight |
 | `enemy_flock_losses` | 0.34 | 0-1 | The share of a swarm lost at once that breaks it for a moment; 0: never |
+| `enemy_flock_bite` | 1.3 | 0.5-3 | How much sooner a member's bite comes round while its swarm comes on in a wave (a single enemy's: 1.75) |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
