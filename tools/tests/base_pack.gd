@@ -71,7 +71,7 @@ func _check_cards() -> void:
 		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
-	_check("cards per rarity", per_rarity, {"white": 6, "green": 5, "red": 3})
+	_check("cards per rarity", per_rarity, {"white": 6, "green": 6, "red": 3})
 	var archived := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base" and d.archived)
 	_check("the archived cards are still there", archived.size(), 9)
 	_check("... nothing gives them", archived.filter(func(d: ItemDef) -> bool: return d.chest_allowed or d.enemy_allowed), [])

@@ -40,6 +40,8 @@ func _white() -> void:
 
 func _green() -> void:
 	_card("combat_stimulant", "green", {"attack_speed_pct": 20.0, "move_speed_pct": 10.0})
+	# One's own clock runs faster: steps, swings and rests alike.
+	_card("quick_pulse", "green", {"time_pct": 10.0}, false)
 	# The bit of crit chance keeps the first copy from being a dead card.
 	_card("weakness_scanner", "green", {"crit_chance": 5.0, "crit_mult": 0.3})
 	_card("leech_filter", "green", {"lifesteal": 4.0, "spell_lifesteal": 4.0})
