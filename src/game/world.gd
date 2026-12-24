@@ -2304,6 +2304,7 @@ func _s_run_record(record: Dictionary) -> void:
 func _exit_tree() -> void:
 	InputCapture.clear()
 	LevelPrep.drop_all()
+	LevelTextures.finish_ahead()
 	if ModMessages.world == self:
 		ModMessages.world = null
 		Dials.restore()
