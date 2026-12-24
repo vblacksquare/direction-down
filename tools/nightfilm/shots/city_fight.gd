@@ -14,8 +14,10 @@ func _init() -> void:
 func begin(w: World) -> void:
 	var c := w.boss_fight.point()
 	w.director.enabled = false
+	# The film wants them where the lens finds them: no blow of this fight throws a hero out of the frame.
+	Dials.set_value("knockback", 0.0, "film")
 	w.boss_fight.activate({"kind": "none", "id": 0}, "guardian")
-	place(w, NAVIJ, Vector2(c.x - 6.5, c.z + 13.0))
+	place(w, NAVIJ, Vector2(c.x - 10.4, c.z + 11.2))
 	place(w, HEX, Vector2(c.x + 4.0, c.z + 9.0))
 	place(w, RUDA, Vector2(c.x + 7.0, c.z + 11.0))
 	place(w, SPARE, Vector2(c.x - 9.0, c.z + 8.0))

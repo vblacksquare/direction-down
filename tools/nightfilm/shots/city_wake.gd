@@ -17,10 +17,11 @@ var _called := false
 func begin(w: World) -> void:
 	var c := w.boss_fight.point()
 	w.director.enabled = false
-	place(w, NAVIJ, Vector2(c.x + 2.0, c.z + 19.0))
-	place(w, HEX, Vector2(c.x - 5.0, c.z + 20.0))
-	place(w, RUDA, Vector2(c.x + 7.0, c.z + 21.0))
-	place(w, SPARE, Vector2(c.x - 9.0, c.z + 23.0))
+	# Ten metres and more ahead of the lens, spread across the frame: nobody stands in front of it.
+	place(w, NAVIJ, Vector2(c.x - 8.7, c.z + 15.8))
+	place(w, HEX, Vector2(c.x - 2.3, c.z + 17.2))
+	place(w, RUDA, Vector2(c.x + 3.4, c.z + 16.2))
+	place(w, SPARE, Vector2(c.x - 11.8, c.z + 11.4))
 
 
 func direct(w: World, t: float) -> void:
