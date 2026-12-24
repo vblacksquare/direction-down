@@ -15,6 +15,9 @@ signal menu_pressed
 const CARD_WIDTH := 268
 const CARD_PADDING := 12
 const GAP := 10
+## Between two cards of one row: four of them and the scroll bar fit the smallest canvas, or the fourth would drop into
+## a row of its own the moment the cards grow too long.
+const CARDS_APART := 8
 const MARGIN := 20
 ## The buttons under the card, and how wide they are on a screen narrower than NARROW: the votes keep their room.
 const BUTTON_WIDE := 190.0
@@ -134,7 +137,7 @@ func _ready() -> void:
 	_scroll.add_child(body)
 	cards = HFlowContainer.new()
 	cards.alignment = FlowContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("h_separation", GAP)
+	cards.add_theme_constant_override("h_separation", CARDS_APART)
 	cards.add_theme_constant_override("v_separation", GAP)
 	body.add_child(cards)
 	_team_lines = VBoxContainer.new()
@@ -517,7 +520,7 @@ func _fit_cards() -> void:
 		return
 	var count := cards.get_child_count()
 	var page := (size.x if size.x > 0.0 else get_viewport_rect().size.x) - MARGIN * 2 - SCROLL_ROOM
-	var wide := floorf(minf((page - GAP * (count - 1)) / maxi(count, 1), ONE_WIDE if count == 1 else TWO_WIDE))
+	var wide := floorf(minf((page - CARDS_APART * (count - 1)) / maxi(count, 1), ONE_WIDE if count == 1 else TWO_WIDE))
 	# Too narrow for the numbers and the damage side by side (large text, a small window): one card under the other.
 	if count == 2 and wide < ABOUT_WIDE + DAMAGE_WIDE + GAP * 2 + CARD_PADDING * 2:
 		wide = floorf(minf(page, ONE_WIDE))
@@ -596,16 +599,20 @@ func _add_end_of(box: VBoxContainer, entry: Dictionary, width: float) -> void:
 	var killer: Array = entry.killer
 	if not killer.is_empty():
 		var enemy: EnemyDef = Content.enemies.get(killer[0])
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		# The name goes under its caption when they do not fit side by side.
+		var row := HFlowContainer.new()
+		row.name = "Killer"
+		row.add_theme_constant_override("h_separation", 8)
+		row.add_theme_constant_override("v_separation", -4)
 		box.add_child(row)
 		row.add_child(_section("RUN_KILLER"))
 		var who := HudStyle.caption(19, UiStyle.blood)
 		var elite: EliteDef = Content.elites.get(killer[2]) if killer.size() > 2 else null
 		who.text = (Describe.enemy_name(enemy, elite) if enemy else str(killer[0])).to_upper()
-		who.clip_text = true
-		who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(who)
+		if who.get_combined_minimum_size().x > width:
+			who.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			who.custom_minimum_size.x = width
 		if not killer[1].is_empty():
 			box.add_child(_icons(killer[1], 0))
 		if elite:

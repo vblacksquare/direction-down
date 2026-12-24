@@ -317,12 +317,21 @@ func _check_screen(what: String, screen: RunSummaryScreen, count: int) -> void:
 			widest = RunSummaryScreen.ONE_WIDE if count == 1 else RunSummaryScreen.TWO_WIDE
 		if r.size.x > widest + 0.5:
 			bad.append("card %d widened to %d" % [i, r.size.x])
+		var killer := cards[i].find_child("Killer", true, false) as Control
+		if killer:
+			for c: Control in killer.get_children():
+				if not r.encloses(c.get_global_rect()) or (c is Label and (c as Label).clip_text):
+					bad.append("the killer of card %d is cut" % i)
 		for j in range(i + 1, cards.size()):
 			if r.grow(-0.5).intersects(cards[j].get_global_rect()):
 				bad.append("card %d over %d" % [i, j])
 	_check("%s fits" % what, ", ".join(bad), "")
 	var content := scroll.get_child(0) as Control
 	if count <= 4:
+		_check("... in one row", cards.all(func(c: Control) -> bool: return c.position.y == cards[0].position.y), true)
+	if count == 4 and view.size.y < 700.0:  # the longest cards there are: the smallest canvas scrolls a little
+		_check("... with the last lines a turn of the wheel away", content.size.y < scroll.size.y + 60.0, true)
+	elif count <= 4:
 		_check("... without scrolling (%d of %d px)" % [content.size.y, scroll.size.y],
 			content.size.y <= scroll.size.y + 0.5, true)
 	elif view.size.y <= 720.0:  # a taller window has room for both rows
@@ -339,7 +348,7 @@ func _fake_summary(count: int, won: bool) -> Dictionary:
 	for i in count:
 		players.append({"name": "Игрок с длинным именем %d" % i, "kills": 1234, "damage": 9876543, "taken": 54321,
 			"deaths": 3, "picked": 99, "items": items, "more_items": 7, "best": ["star_reactor", 8765432],
-			"killer": ["wisp", [["overload_coil", 2], ["armor_plate", 1]]],
+			"killer": ["wisp", [["overload_coil", 2], ["armor_plate", 1]]] + (["fiery"] if i % 2 == 0 else []),
 			"lines": ["Строка из мода, длинная настолько, что переносится на вторую"]})
 		if count <= RunStats.FEW_PLAYERS:
 			players[i].merge({"more_items": 0, "character": "spearman", "sources": [["spear", 5000000], ["star_reactor", 900]]},
