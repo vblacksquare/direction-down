@@ -73,12 +73,11 @@ func _frame() -> void:
 				+ RenderingServer.get_frame_setup_time_cpu()})
 	_last = now
 	_watch()
-	_look_over()
+	_look_over(now)
 
 
 ## The kinds of material the renderer has not met before among what has just come: a new one is what makes it build.
-func _look_over() -> void:
-	var now := Time.get_ticks_usec()
+func _look_over(now: int) -> void:
 	for node in _added:
 		if not is_instance_valid(node) or not node.is_inside_tree():
 			continue
@@ -116,9 +115,16 @@ static func _looks_of(node: Node) -> Array[String]:
 			out.append(shader.resource_path if shader.resource_path != "" else "code %d" % hash(shader.code))
 		elif material is BaseMaterial3D:
 			var m := material as BaseMaterial3D
-			out.append("standard t%d s%d c%d b%d%s%s%s%s" % [m.transparency, m.shading_mode, m.cull_mode, m.blend_mode,
+			out.append("standard t%d s%d c%d b%d%s%s%s%s%s%s" % [m.transparency, m.shading_mode, m.cull_mode, m.blend_mode,
 				" emit" if m.emission_enabled else "", " tex" if m.albedo_texture else "",
-				" billboard" if m.billboard_mode else "", " nodepth" if m.no_depth_test else ""])
+				" billboard" if m.billboard_mode else "", " nodepth" if m.no_depth_test else "",
+				" vertexcolor" if m.vertex_color_use_as_albedo else "", " metal" if m.metallic > 0.0 else ""])
+	# The shape of the vertices and how they are drawn count too.
+	var drawn := mesh.get_class() if mesh else node.get_class()
+	if node is MultiMeshInstance3D or node is CPUParticles3D:
+		drawn = "instanced " + drawn
+	for i in out.size():
+		out[i] = "%s on %s" % [out[i], drawn]
 	return out
 
 
@@ -217,8 +223,11 @@ func _first(name: String, act: Callable, seconds := 1.5, settle := 0.5, loading 
 		if event[0] < worst.at:
 			about = "%s %.1f s before" % [event[1], (worst.at - event[0]) / 1e6]
 	# What came in the worst frame or just before it.
-	var new_then: Array = _new.filter(func(e: Array) -> bool: return e[0] >= worst.at - worst.ms * 1000.0 - 100000.0
-		and e[0] <= worst.at).map(func(e: Array) -> String: return (e[1] as String).replace("res://", ""))
+	var new_then: Array = []
+	var began: float = worst.at - worst.ms * 1000.0 - 100000.0
+	for e: Array in _new:
+		if e[0] >= began and e[0] <= worst.at:
+			new_then.append((e[1] as String).replace("res://", ""))
 	var on_main := {}
 	var off_main := 0
 	for read: Array in reads:

@@ -35,7 +35,8 @@ func _run() -> void:
 	var port := int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
 	var second := Journey.planet_at(1)
 	var save := ProjectSettings.globalize_path("user://boss_no_reads_run.json")
-	_check("the local server starts", Net.launch_local_server(port, ["--seed=21", "--run-save=%s" % save]), true)
+	_check("the local server starts", Net.launch_local_server(port, ["--seed=21", "--run-save=%s" % save,
+		"--long-ticks=%s" % Net.arg("long-ticks", "0")]), true)
 	await _wait(1.0)
 	_main._connect("127.0.0.1:%d" % port)
 	await _until(_in_match)
