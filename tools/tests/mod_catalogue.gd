@@ -27,7 +27,8 @@ func _ready() -> void:
 	Net.args["mods-cfg"] = _dir.path_join("mods.cfg")
 	Net.args["mods-api"] = _api
 	# Two mods installed by hand that replace one file of the game, and one that needs a mod that is not there.
-	_pack(_mods, "alpha", "1.0.0", {"description": {"ru": "Первый", "en": "First"}, "picture": "icon.png"},
+	_pack(_mods, "alpha", "1.0.0", {"description": {"ru": "Первый", "en": "First"}, "picture": "icon.png",
+		"author": "Алёна", "tags": ["grapple", "freeze", "my-own"]},
 		{"res://src/shared/nothing.gd": "# alpha"})
 	_pack(_mods, "beta", "1.0.0", {"requires": {"gamma": "2.0"}}, {"res://src/shared/nothing.gd": "# beta"})
 	Mods.load_all("client")
@@ -214,6 +215,28 @@ func _check_page() -> void:
 	var named := func(node: String) -> Node: return menu.body.find_child(node, true, false)
 	_check("the page offers to install, check and keep profiles",
 		["Repo", "Install", "Check", "Profiles"].all(func(n: String) -> bool: return named.call(n) != null), true)
+	_check("a mod's tags are shown by name", [(named.call("Tags_alpha") as Label).text, named.call("Tags_beta") == null],
+		["крюк · заморозка · my-own", true])
+	var search: LineEdit = named.call("Search")
+	var found := func(query: String) -> Array:
+		search.text = query
+		search.text_changed.emit(query)
+		return ["alpha", "beta"].filter(func(id: String) -> bool:
+			return (named.call("More_" + id) as Control).is_visible_in_tree())
+	_check("search by name, author and tag", ["Alph", "алена", "my-own", "beta"].map(found),
+		[["alpha"], ["alpha"], ["alpha"], ["beta"]])
+	_check("... by a tag's words in both languages, an ending more", ["крюк", "Hook", "заморозку", "лёд"].map(found),
+		[["alpha"], ["alpha"], ["alpha"], ["alpha"]])
+	_check("... by every word of it at once", ["alpha крюк", "beta крюк"].map(found), [["alpha"], []])
+	_check("... and it says when there is none", [(named.call("NoneFound") as Control).visible, found.call(""),
+		(named.call("NoneFound") as Control).visible], [true, ["alpha", "beta"], false])
+	found.call("alpha")
+	menu.refresh_later()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("what was searched stays when the page is built again", [(named.call("Search") as LineEdit).text,
+		(named.call("More_beta") as Control).is_visible_in_tree()], ["alpha", false])
+	(named.call("Search") as LineEdit).text_changed.emit("")
 	var seen: Array = []
 	Hooks.on("mods.details", func(data: Dictionary) -> void: seen.append(data.info.id))
 	named.call("More_alpha").pressed.emit()
