@@ -62,6 +62,10 @@ func _check_menu(menu: MainMenu) -> void:
 	var intro := menu.intro
 	menu.play_intro()
 	_check("a second one does not start", menu.intro == intro, true)
+	await _frames(2)
+	var screen: Vector2 = intro.get_viewport_rect().size
+	_check("its words have room, its bars and shade are there", [intro.line.size.x > screen.x * 0.5,
+		intro.get_children().filter(func(c: Node) -> bool: return c is ColorRect and c.size.x >= screen.x).size()], [true, 3])
 	menu.intro.advance(100.0)
 	await _frames(2)
 	_check("after it the menu is back", [menu.intro, menu._home.visible], [null, true])
