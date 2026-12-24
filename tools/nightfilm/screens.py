@@ -78,6 +78,7 @@ try:
             start(name, [*headless, "--max-fps", "60", "--", "--bot", f"--name={name}", f"--character={character}", *connect, *same])
             wait_for(lambda: f"joined as {name}" in (logs / "lobby.server.log").read_text(errors="replace"), 60)
             time.sleep(1.0)
-    print(f"{a.what}: exit {film.wait(900)}")
+    # A driver that never quits must not hold the shared lock: ten minutes at most.
+    print(f"{a.what}: exit {film.wait(float(os.environ.get('PLAY_TIMEOUT', 590)))}")
 finally:
     stop()
