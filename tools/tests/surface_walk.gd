@@ -5,6 +5,15 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/surface_walk.gd
 
+
+class Body:
+	extends CharacterBody3D
+	var scaled := 1.0
+
+	func size_scale() -> float:
+		return scaled
+
+
 const DT := NetConst.PHYS_DT
 const FORWARD := Vector2(0.0, -1.0)
 ## A block in front (-Z) with a roof that sticks out of its top towards the start, and a tall free-standing pillar.
@@ -19,8 +28,14 @@ const LEDGES_X := -30.0
 const CHEST := Vector3(-60.0, 0.0, 0.0)
 const BARREL := Vector3(-80.0, 0.0, 0.0)
 const PILLAR := Vector3(30.0, 0.0, 0.0)
+## Ground of its own, a one-sided mesh as a level's terrain is, with a slab that leans out of it.
+const LEAN := Vector3(0.0, 0.0, -150.0)
+## A tower of the first planet with a chest on its ledge, nearer to the rock than the body is wide, and the gap between.
+const TOWER := Vector3(150.0, 0.0, 0.0)
+const TOWER_PIECE := "tower_alien_3x3_b"
+const CLEFT := TOWER + Vector3(4.85, 3.79, 3.78)
 
-var _body: CharacterBody3D
+var _body: Body
 var _state := {}
 var _stats := {}
 var _seq := 0
@@ -42,7 +57,13 @@ func _ready() -> void:
 		_box(level, Vector3(LEDGES_X, LEDGES[i] * 0.5, -5.0 - i * 4.6), Vector3(8.0, LEDGES[i], 1.4))
 	_box(level, CHEST + Vector3(0.0, 1.1, 0.0), Vector3(2.7, 2.2, 1.9))
 	_box(level, BARREL + Vector3(0.0, 0.9, 0.0), Vector3(1.3, 1.8, 1.3))
-	_body = CharacterBody3D.new()
+	_ground(level, LEAN, 30.0)
+	_box(level, LEAN + Vector3(1.99, 1.43, 0.0), Vector3(4.6, 0.6, 6.0))
+	level.get_child(-1).set_meta("leans", true)
+	_box(level, TOWER + Vector3(0.0, -0.5, 0.0), Vector3(60.0, 1.0, 60.0))
+	_tower(level)
+	_box(level, TOWER + Vector3(4.5, 4.0247, 4.5), Vector3(1.3, 1.05, 0.9))
+	_body = Body.new()
 	_body.collision_layer = 2
 	_body.collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -67,6 +88,10 @@ func _physics_process(_delta: float) -> void:
 	_check_pillar()
 	_check_letting_go()
 	_check_leap()
+	_check_leaning()
+	_check_set_down()
+	_check_undone_step()
+	_check_cleft()
 	_check_replay()
 	print("[test] surface_walk: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -259,6 +284,135 @@ func _check_leap() -> void:
 	_steps(90, Vector2.ZERO)
 	_check("one that meets nothing comes down", [_state.grounded, _body.position.y < 0.05, _body.position.x < -50.0],
 		[true, true, true])
+
+
+## A thing that leans out of the ground makes a wedge under it: nothing the body does there takes it through the
+## ground. Each seed is a slab's tilt and a run of leaps and turns that once ended in the void.
+func _check_leaning() -> void:
+	var slab: StaticBody3D = null
+	for n in get_child(0).get_children():
+		if n.has_meta("leans"):
+			slab = n
+	var rng := RandomNumberGenerator.new()
+	for trial: int in [449, 605, 647]:
+		rng.seed = trial
+		var tilt := rng.randf_range(0.15, 1.3)
+		slab.rotation = Vector3(0.0, 0.0, -tilt)
+		# Its underside goes down into the ground at x = 3.8.
+		var down := Vector3(cos(tilt), -sin(tilt), 0.0)
+		var over := Vector3(sin(tilt), cos(tilt), 0.0)
+		slab.position = LEAN + Vector3(3.8, 0.0, 0.0) - down * 2.0 + over * 0.3
+		PhysicsServer3D.body_set_state(slab.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, slab.global_transform)
+		var from := rng.randf_range(-3.0, 3.6)
+		_reset(LEAN + Vector3(from, 0.0, rng.randf_range(-1.0, 1.0)), rng.randf_range(-PI, PI))
+		var move := Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+		var lowest := INF
+		for i in 180:
+			if i % 25 == 0:
+				_yaw = rng.randf_range(-PI, PI)
+				move = FORWARD if rng.randf() < 0.8 else Vector2.ZERO
+				if rng.randf() < 0.5:
+					SurfaceWalk.leap(_state, PlayerMotor.aim_dir(_yaw, rng.randf_range(-0.8, 1.4)), 32.0, 0.45)
+			_steps(1, move, NetConst.BTN_JUMP if rng.randf() < 0.01 else 0)
+			# Off the edge of this piece of ground there is nothing to stand on anyway.
+			if maxf(absf(_body.position.x), absf(_body.position.z - LEAN.z)) > 29.0:
+				break
+			lowest = minf(lowest, _body.position.y)
+		_check("in a wedge under a leaning slab it stays over the ground (run %d, lowest %.2f)" % [trial, lowest],
+			lowest > -0.7, true)
+
+
+## A blow that takes it off its legs while its feet ride a little in the ground: it starts again from on top of it.
+func _check_set_down() -> void:
+	_reset(LEAN + Vector3(-10.0, 0.0, 10.0))
+	_steps(10, FORWARD)
+	_body.position.y = -0.3
+	var grip: Array = (_state.grip as Array).duplicate()
+	grip[SurfaceWalk.CARRIED] = true
+	_state.grip = grip
+	_state.grounded = false
+	var took := SurfaceWalk.step(_body, [0, Vector2.ZERO, 0, 0.0, 0.0], Vector3.ZERO, 6.0, 0, {"surface_walk": 1.0},
+		_state, 1.0 / 60.0, false)
+	_check("a blow hands it to the ordinary step", took, false)
+	_check("... with its feet on the ground (%.2f)" % _body.position.y, _body.position.y > -0.001, true)
+
+
+## A step through the ground is undone from where its feet rode a little under it: the ordinary step that follows must
+## not start from there.
+func _check_undone_step() -> void:
+	_reset(LEAN + Vector3(-10.0, 0.0, 10.0))
+	var was := _body.position + Vector3.UP * (SurfaceWalk.RIDE - 0.3)
+	_body.position.y = -2.0
+	var grip: Array = (_state.grip as Array).duplicate()
+	SurfaceWalk._stay_this_side(_body, _body.get_world_3d().direct_space_state, was, SurfaceWalk.RIDE, _state, grip)
+	_check("an undone step leaves its feet on the ground (%.2f)" % _body.position.y, _body.position.y > -0.001, true)
+
+
+## In the gap between a rock's edge and a chest, on the chest's side, a hero made small lets go of it at a run: its middle
+## never goes through the rock, which would not let it out again, and it gets away from there.
+func _check_cleft() -> void:
+	var space := _body.get_world_3d().direct_space_state
+	var capsule: CapsuleShape3D = (_body.get_child(0) as CollisionShape3D).shape
+	var through := 0
+	var held := 0
+	var runs := 0
+	for size: float in [0.595, 0.8, 1.0]:
+		_size(capsule, size)
+		for key: int in [NetConst.BTN_JUMP, NetConst.BTN_CROUCH]:
+			for turn in 16:
+				runs += 1
+				_reset(CLEFT)
+				_stats["move_speed"] = 10.4
+				_body.position = CLEFT + Vector3((turn % 4) * 0.03, 0.0, 0.0)
+				_body.velocity = Vector3(0.0, -10.4, 0.0)
+				_state.grounded = true
+				_state.grip = [Vector3.FORWARD, Vector3.FORWARD, 0.0, 0.0, 0.0, 0.0, Vector3.ZERO, false]
+				var way := FORWARD.rotated((turn - 8) * 0.12)
+				for n in 200:
+					var was := SurfaceWalk.middle(_body)
+					# The other way after a while: it is not caught there either.
+					_steps(1, way if n < 40 else -way, key if n == 3 else 0)
+					if not space.intersect_ray(PhysicsRayQueryParameters3D.create(was, SurfaceWalk.middle(_body), 1)).is_empty():
+						through += 1
+						break
+				if _body.position.distance_to(CLEFT) < 1.0:
+					held += 1
+	_size(capsule, 1.0)
+	_check("letting go between a rock and a chest it never goes through the rock (of %d runs)" % runs, through, 0)
+	_check("... and gets away from there", held, 0)
+
+
+func _size(capsule: CapsuleShape3D, size: float) -> void:
+	_body.scaled = size
+	capsule.height = SurfaceWalk.BODY_HEIGHT * size
+	capsule.radius = 0.4 * size
+	(_body.get_child(0) as CollisionShape3D).position.y = SurfaceWalk.RIDE * size
+
+
+func _tower(parent: Node) -> void:
+	var piece: LevelPieceDef = Content.level_pieces[TOWER_PIECE]
+	var body := StaticBody3D.new()
+	body.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), TOWER)
+	var solid := CollisionShape3D.new()
+	solid.shape = PieceSolid.of(piece, load(piece.glb)).shape
+	body.add_child(solid)
+	parent.add_child(body)
+
+
+func _ground(parent: Node, center: Vector3, half: float) -> void:
+	var body := StaticBody3D.new()
+	body.position = center
+	body.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var mesh := ConcavePolygonShape3D.new()
+	var a := Vector3(-half, 0.0, -half)
+	var b := Vector3(half, 0.0, -half)
+	var c := Vector3(half, 0.0, half)
+	var d := Vector3(-half, 0.0, half)
+	mesh.set_faces(PackedVector3Array([a, b, c, a, c, d]))
+	shape.shape = mesh
+	body.add_child(shape)
+	parent.add_child(body)
 
 
 ## The same frames from a state that went through the network give the same way, wherever the client starts over.

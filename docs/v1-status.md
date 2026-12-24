@@ -95,7 +95,7 @@ are unverified for everything here.
 | Crawler, spitter, guard drone | changed | spider, golem, wisp |
 | Enemies use the same items as players, mod items included; more over time | done † | `director.gd` `_roll_items`, `t/elites` |
 | Elites: modifiers that are items | done † | fiery, shielded, fast; `mods/core/elites.gd`, `t/elites` |
-| Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | partly † | shared paths per player group (`t/swarm_paths`), separation only (no flocking), far enemies think less, `LoadControl`; **no merging into swarms** |
+| Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | done † | swarming kinds near each other have one mind: one aim, one path question, one decision, boids and a cheap step (`swarm_mind.gd`, `t/swarm_mind`); shared path fields (`t/swarm_paths`), far enemies think less, `LoadControl` puts more under one mind before it cuts spawns; bodies are not merged into one tougher body ([why](performance.md#swarm-minds)) |
 | 300+ enemies on mid hardware, limit in server settings | partly † | default 300, `--max-enemies`; `tools/tests/bench.sh` times the server only |
 | Director: points over time, spawns out of sight | done † | `director.gd`; spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
 | Boss with 3 phases: melee and areas, waves, beams below 30% | done † | `mods/core/boss.gd`, `t/boss`, `t/boss_model` |
@@ -198,7 +198,7 @@ that part round bodies; client only, off in the low preset): `src/client/ambient
 | Prediction, lag compensation, interpolation; playable at 200 ms | done † | `t/prediction`, `t/lag_compensation`; feel at latency untested by hand |
 | Tick rate 30, configurable on a dedicated server | changed | physics 60 Hz, enemies and snapshots 30 Hz, fixed (`net_const.gd`) |
 | Profile and settings as versioned readable files; server config file | done † | `t/profile`, `t/settings`, `server.cfg` |
-| Monorepo, CI on push: lint, tests, headless server with 2 bots | partly † | `.github/workflows/ci.yml`; own test runner, lint does not block, **never run on GitHub** |
+| Monorepo, CI on push: lint, tests, headless server with 2 bots | partly † | `.github/workflows/ci.yml`; own test runner, on GitHub only by hand for now; lint does not block |
 | Tag: client builds for 3 platforms and a Linux server in Releases | partly † | `release.yml`, never run |
 | CI benchmark with 300 enemies, failing on FPS or tick time | partly † | `bench.sh` checks the server tick; no FPS |
 
@@ -241,8 +241,10 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 
 ### Known weak spots
 
-- What a whole run over several planets feels like is unknown: nobody has played one. Bots are too weak to kill a boss,
-  so the long runs used one with 2% of its health.
+- Nobody has played a whole run over several planets by hand, so how it feels is unknown. Bots have now played them with
+  bosses at full health ([balance.md](balance.md), "Whole journeys"): a run is decided in its first ten minutes, groups
+  of four die early and weak groups mostly on the first planet, past the third planet a hero is hardly hurt, bosses last
+  seconds and gold piles up with nothing to buy. No balance number was changed: the proposals wait for the owner.
 - From about 6 players the guards of all nests and outposts add up to more than the third of the enemy limit they may
   take, and every camp gets the same share of them: with 16 players a camp is about as strong as with 7. With a very
   low enemy limit some camps still wait until others are cleared, and guards who come late may appear next to players.

@@ -27,7 +27,7 @@ Under `--mod-dev`, open the console with `` ` `` and type `reload` after a chang
 
 ## 2. Say what is in it
 
-`mod.json`. `side` is `both`: the server and every player run the mod. `patches` is for step 6.
+`mod.json`. `side` is `both`: the server and every player run the mod. `patches` is for step 6, `tags` for step 10.
 
 <!-- file: mod.json -->
 ```json
@@ -39,6 +39,7 @@ Under `--mod-dev`, open the console with `` ` `` and type `reload` after a chang
 	"description": {"ru": "Призраки и пиявка", "en": "Wisps and a leech"},
 	"api": "1.18",
 	"side": "both",
+	"tags": ["item", "enemy", "heal"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"],
 	"patches": {"res://src/server/combat.gd": "patches/combat.gd"}
@@ -176,8 +177,26 @@ money, boss and weather (`example_saltflat`).
 Copy `my_mod.pck` into the `mods/` folder beside the game (on macOS `Direction Down.app/Contents/MacOS/mods/`), start
 the game and see it in the "Моды" menu. A server needs the same file in its own `mods/`.
 
+## 10. Publish it
+
+Players find a mod on GitHub: no server, no approval. Make a public repository out of the folder, then give it the
+topic `direction-down-mod` (the gear beside **About**) and, as more topics, the `tags` of `mod.json`: here `item`,
+`enemy`, `heal`.
+
+```bash
+cd my_mod
+git init -b main && git add . && git commit -m "My Mod"
+git remote add origin https://github.com/<you>/my_mod.git && git push -u origin main
+tools/release.sh 1.0.0                       # commits, tags v1.0.0 and says what to push
+```
+
+Run the two pushes it prints, the branch first and the tag on its own: the workflow packs the mod and makes the
+release. Within about 3 hours the mod is on the list, found by its name, your name and its tags. For the next version
+change the mod, commit, and `tools/release.sh` again. What the list reads and how to take a mod off it:
+[Publish your mod](modding.md#publish-your-mod-so-that-players-find-it).
+
 ## Next
 
 - Pictures: put `icons/my_mod_leech.png` (256×256) in the folder ([Files](modding.md#files)).
 - Sounds, models and scenes load with `load()` and `preload()` ([Build and install](modding.md#build-and-install)).
-- Let others install it from your GitHub repository ([Publish and share](modding.md#publish-and-share-with-a-server)).
+- Put it in a server's modpack ([Publish and share](modding.md#publish-and-share-with-a-server)).

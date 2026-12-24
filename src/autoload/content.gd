@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends Node
 ## Registry of all game content. Base content (mod "core") and user mods register here the same way.
 ## Ids are plain Strings; a later registration with the same id replaces the earlier one,

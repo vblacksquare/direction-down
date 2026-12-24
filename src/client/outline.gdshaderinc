@@ -16,7 +16,12 @@ uniform bool use_vat = false;
 #include "res://src/client/vat.gdshaderinc"
 // Only enemies can be elite (EnemyView): a wider line in the modifier's colour.
 uniform bool use_elite = false;
-uniform float elite_width = 2.0;  // times the ordinary width
+uniform float elite_width = 1.6;  // times the ordinary width
+// An elite's hull stands this far behind the model (model units), so that its colour goes round the whole body and
+// not over its own parts: a body of loose stones would otherwise be banded all over.
+uniform float elite_back = 0.0;
+// Up to this height over its feet the push grows from little to whole, so that the ground keeps none of the line.
+uniform float elite_rise = 0.5;
 #include "res://src/client/elite_glow.gdshaderinc"
 // Defined by outline_burn.gdshader: the line burns away with the dead body it goes round, and is as see-through as a
 // living one that hides the hero.
@@ -44,13 +49,20 @@ void vertex() {
 			n = horde_turn(n, back, MODEL_MATRIX);
 		}
 	}
-	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(position, 1.0));
+	elite_kind = use_elite ? int(INSTANCE_CUSTOM.a + 0.5) : 0;
+	vec3 seen = (MODELVIEW_MATRIX * vec4(position, 1.0)).xyz;
+	if (elite_kind > 0) {
+		// Along the line of sight: it stays where it was on the screen.
+		float behind = elite_back * length(MODEL_MATRIX[0].xyz)
+			* mix(0.2, 1.0, clamp(position.y / max(elite_rise, 0.01), 0.0, 1.0));
+		seen *= 1.0 + behind / max(length(seen), 0.1);
+	}
+	vec4 clip = PROJECTION_MATRIX * vec4(seen, 1.0);
 	vec3 view_normal = normalize(mat3(MODELVIEW_MATRIX) * n);
 	vec2 dir = (PROJECTION_MATRIX * vec4(view_normal, 0.0)).xy;
 	float len = length(dir);
 	dir = len > 1e-5 ? dir / len : vec2(0.0);
 	float px = mix(width, far_width, smoothstep(4.0, far_distance, clip.w));
-	elite_kind = use_elite ? int(INSTANCE_CUSTOM.a + 0.5) : 0;
 	if (elite_kind > 0) {
 		px *= elite_width;
 	}

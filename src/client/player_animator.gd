@@ -30,6 +30,8 @@ const GLOW_OUT := 1.6
 ## Below this the hero stands; above RUN_FROM it runs.
 const MOVE_FROM := 0.3
 const RUN_FROM := 2.0
+## How hard a floating body is jolted as a held cast ends (SwayLayer.strike).
+const RELEASE_JOLT := 0.6
 ## Rising faster than this in the air plays the jump, otherwise the fall.
 const RISE_FROM := 0.5
 ## How far below a body in the air the floor of what hangs on it is put, metres: out of its way.
@@ -129,6 +131,8 @@ var _stirred := Vector2.ZERO  # what flare_up() asks for: how far, seconds left 
 var _flare := 0.0
 var _glow_left := 1.0
 var _drift: FlightLean  # how a floating body leans (CharacterDef.lean)
+var _sway: SwayLayer  # how it answers what moves it (CharacterDef.sway)
+var _held_cast := false  # a held clip is playing over the movement
 var _floors: Dictionary = {}  # the ground under what hangs on the model (CharacterDef.swings) -> its height
 var _trails: Dictionary = {}  # what the chains that do not feel all of a fall are simulated round -> the fall they feel, m/s
 var _trailed_from := Vector3.INF  # where the body was when they were last taken along
@@ -498,6 +502,8 @@ func cast(which: int = -1) -> bool:
 ## A hit. The hero's torso is jolted, whatever he is doing (FlinchLayer); strength: how hard, 1 for a heavy one.
 ## On another model its hurt clip plays over the whole body, if it has one, but not in a dash, a slide or an attack.
 func hurt(strength: float = 1.0) -> void:
+	if _sway and not _dead:
+		_sway.strike(strength)
 	if _flinch and (not _own.has("hurt") or (_defs[_own.hurt] as AnimationDef).upper):
 		if not _dead:
 			_flinch.start(strength)
@@ -725,6 +731,9 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_over.aim = look
 		_over.going = _velocity.length()
 		_over.advance(delta)
+		if _sway and _held_cast and not _over.holds() and not _dead:
+			_sway.strike(RELEASE_JOLT)  # what she was holding goes out of her hands
+		_held_cast = _over.holds()
 	if _painted:
 		_burn(delta)
 	if _drift:
@@ -735,6 +744,12 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_drift.look = look if not _dead and stance != "stunned" else 0.0
 		_drift.grounded = grounded
 		_drift.advance(delta)
+	if _sway:
+		_sway.speed = Basis.looking_at(forward).inverse() * _velocity
+		_sway.facing = atan2(-forward.x, -forward.z)
+		_sway.grounded = grounded
+		_sway.free = not _dead and stance != "stunned" and _attack == ""
+		_sway.advance(delta)
 	for ground: Node3D in _floors:
 		ground.position.y = _floors[ground] if grounded or _dead else NO_FLOOR
 	_air_jump_left = 0.0 if grounded else maxf(_air_jump_left - delta, 0.0)
@@ -1034,11 +1049,15 @@ func _add_character_layers(character: String) -> void:
 	var own: CharacterDef = Content.characters.get(character)
 	_painted = own != null and not own.surfaces.is_empty()
 	var layers: Array[SkeletonModifier3D] = []
+	if own and not own.sway.is_empty() and SwayLayer.fits(sk, player, own.sway):
+		_sway = SwayLayer.new()
+		layers.append(_sway)
 	if own and not own.lean.is_empty() and FlightLean.fits(sk):
 		_drift = FlightLean.new()
 		layers.append(_drift)
 	if ClipLayer.fits(sk) and Content.animations.values().any(func(def: AnimationDef) -> bool: return def.upper):
 		_over = ClipLayer.new()
+		_over.pushes = _sway != null
 		layers.append(_over)
 	if _own.has("hurt") and (_defs[_own.hurt] as AnimationDef).upper:
 		_flinch = FlinchLayer.new()
@@ -1046,6 +1065,8 @@ func _add_character_layers(character: String) -> void:
 	for i in layers.size():
 		sk.add_child(layers[i])
 		sk.move_child(layers[i], i)  # before whatever swings from the pose they make
+	if _sway:
+		_sway.setup(sk, player, own.sway)
 	if _drift:
 		_drift.setup(sk, own.lean)
 	if _over:

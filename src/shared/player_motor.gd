@@ -308,6 +308,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	speed *= float(state.get("ground_mult", 1.0))
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
+	var unfogged := speed
 	speed *= fog_share(body.position, aim, map_half, fog_depth)
 	# The walking part of it, slowed down alike.
 	walk = minf(walk * float(state["slow_mult"] if float(state["slow_time"]) > 0.0 else 1.0) \
@@ -338,7 +339,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		push = maxf(push - tuned(stats, "slide_accel") * delta, 0.0)
 		if push <= 0.0 and horizontal.length() <= speed:
 			slide = Vector3.ZERO  # down to the crouching walk
-	elif state["carry"] and horizontal.length() > speed:
+	elif state["carry"] and horizontal.length() > unfogged:
+		# Above what the legs do without the fog: the fog's share only falls with every metre, so a speed measured
+		# against it would stay "carried" for ever and drift a body with no keys held out to the end of the fog.
 		# The keys steer the carried speed; the air takes it away slowly, the ground faster.
 		var fast := horizontal.length()
 		var goal := aim * fast if aim.length_squared() > 0.0001 else horizontal
@@ -400,6 +403,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# otherwise the first replayed step disagrees with the server and a jump right after it is lost.
 	body.floor_snap_length = FLOOR_SNAP if grounded else 0.0
 	var start_y := body.position.y
+	var was := SurfaceWalk.middle(body)
 	# It moves by the engine's own step: a body whose time runs faster or slower covers as much more or less ground.
 	var pace := float(state.get("time_rate", 1.0))
 	if pace != 1.0:
@@ -416,6 +420,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 			body.move_and_collide(carried.get_remainder().slide(carried.get_normal()))
 	if grounded and body.velocity.y <= 0.0 and not body.is_on_floor():
 		body.apply_floor_snap()
+	SurfaceWalk.after_step(body, was, stats, state)
 	# Off the floor: onto a back the feet came down on (or stay on, within the snap), or up one whose side they are at.
 	var on_back := false
 	if backs.is_valid() and not body.is_on_floor():

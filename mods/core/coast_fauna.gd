@@ -96,6 +96,8 @@ func _register_enemies() -> void:
 		"color": FOAM,
 		"model": "models/coast_hopper.glb",
 		"jump_height": 1.6,
+		# A loose, restless swarm: it weaves more than a pack and opens less.
+		"flock": {"wander": 1.6, "wings": 0.8},
 		"water": {"speed": 1.4, "dry": 0.7, "effect": "sea_fed"},
 		"attack_sound": "hopper_attack",
 		"death_sound": "hopper_death",

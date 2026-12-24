@@ -44,7 +44,7 @@ const GLIDE_RATE := 3.0
 const TRACK_ALPHA := 0.72
 const MIXED := -1
 ## The teammates' neon (TeammateInfo).
-static var ALLY_COLOR := Palette.PLAYER_NEON.lightened(0.4)
+static var ALLY_COLOR := Palette.PLAYER_NEON.lightened(0.4)  # gdlint: ignore=class-variable-name
 
 var world: World
 ## A part of the screen something else is written in (the planet's name): bars there say nothing for that long.

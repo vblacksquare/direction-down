@@ -60,12 +60,12 @@ static func code(profile: Dictionary, flags: int = 0) -> int:
 	return int(profile.force) | flags | (int(profile.ability) + 1) << ABILITY_SHIFT
 
 
-static func force_of(code_: int) -> int:
-	return code_ & 3
+static func force_of(packed: int) -> int:
+	return packed & 3
 
 
 ## The ability of a code, null for none.
-static func ability_of(code_: int) -> AbilityDef:
-	var index := (code_ >> ABILITY_SHIFT) - 1
+static func ability_of(packed: int) -> AbilityDef:
+	var index := (packed >> ABILITY_SHIFT) - 1
 	var table := Abilities.table()
 	return table[index] if index >= 0 and index < table.size() else null

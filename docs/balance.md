@@ -16,17 +16,33 @@ HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://
 |---|---|---|
 | `--seed=N` | 1 | The level, the director and the bots' own choices |
 | `--team=a,b,...` | spearman | One bot per character named |
-| `--skill=weak\|middling\|good` | middling | Reaction, aim, dodging (`SKILLS` in `bot.gd`) |
+| `--skill=weak\|middling\|good` or `0`..`1` | middling | Reaction, aim, dodging (`SKILLS` in `bot.gd`); a number is between them: 0 weak, 0.5 middling, 1 good |
+| `--reaction=S`, `--aim=DEG` | by skill | The reaction time and the aim error alone |
 | `--difficulty=ID` | normal | calm, normal, hard, merciless, or a mod's |
 | `--modifiers=a,b` | none | Run modifiers |
 | `--planets=N`, `--minutes=M` | 5, 60 | Where the run is cut off: a journey has no end of its own |
+| `--planet-minutes=M` | 25 | One planet longer than this breaks the run off as `stuck` |
 | `--give=card:n,...` | none | Cards every hero starts with |
 | `--rules=id:value,...`, `--dials=id:value,...` | none | Try other numbers without touching the game |
 | `--more=group:count` | none | Another number of a map object group's members (`chest:72`) |
 | `--trace` | off | Says every 10 s what each bot goes for and shoots at |
 
-A run ends as `dead` (all fell), `home` (they flew home), `cap` or `time` (cut off), or `stuck` (nothing moved or
-died for four minutes: a fault of the bot or the map, worth a `--trace`).
+A run ends as `dead` (all fell), `home` (they flew home), `cap` or `time` (cut off), `stuck` (nothing moved or died
+for four minutes, one planet took too long, or the flight did not end) or `broken` (a bot is under the ground or past
+the fog). The last two are a fault of the game, the bot or the map: the record says why, the log shows where the bots
+were in the seconds before.
+
+## Whole journeys
+
+```bash
+python3 tools/playtest/journeys.py /tmp/journeys --players 1 2 4 --skills middling good --seeds 1-12 --jobs 2
+```
+
+One command for a batch of journeys and one report of it (`report.md` in the folder). The heroes go round with the
+seed. A run that prints nothing for two minutes or runs longer than twenty is killed and listed as hung, script errors
+are counted, and the exit code is 1 if anything hung, got stuck or erred. Records already there are kept;
+`--report` only writes the report again. Arguments after `--` go to every run, so an A/B is the same command into
+another folder with `--rules`, `--dials`, `--more` or `--mod-dev=a test mod's folder`.
 
 ## Many runs
 
@@ -96,7 +112,9 @@ It only knows what a player sees: enemies as they stood its reaction time ago, a
 the announced attacks and shots it has had time to notice; the chests it has been near; its own HUD. It keeps its
 range by weapon, strafes, jumps and dashes out of danger, breaks away when badly hurt, uses its abilities, takes
 cards, buys from chests, terminals, exchangers and altars, clears camps, revives, climbs from the tide, calls the
-boss after some minutes on a planet, evacuates and flies on.
+boss after some minutes on a planet, evacuates and flies on. A flying hero holds a height and comes down for what
+lies on the ground, the Walker leaps out of a tight spot, and in the ship between two planets a bot walks onto the
+hatch.
 
 It is not a person:
 
@@ -137,7 +155,8 @@ The bot goes by definitions, so a mod's content is played without changes: weapo
 their group, price and choices, difficulties and modifiers by id. A new kind of weapon needs a row in `DISTANCE` and,
 if it is not "press when on target", a branch in `_fight`.
 
-The test is `tools/tests/playtest_bot.gd`.
+The test is `tools/tests/playtest_bot.gd`. The simple bot of the client (`--bot`, `--autoplay` in `player.gd`) is
+another thing: tests and benchmarks use it, and it was left as it was.
 
 ## First pass, December 2026
 
@@ -172,3 +191,68 @@ Tried with dials and rules, 16 runs of each group size (`--dials`, `--rules`, `-
 |---|---|---|
 | `director_rate_per_player` 0.25, `difficulty_per_player` 0.15 | 50% / 37% | 87% / 31% |
 | The same two at 0.3 and 0.15, a kill's gold +50% per further player, chests +25% per further player | 68% / 56% | 93% / 81% |
+
+## Whole journeys, December 2026
+
+`journeys.py`, on `feature/bots-finish-a-run`: 72 journeys, 12 of each group (1, 2 and 4 heroes, `weak` and
+`middling`), seeds 1–12, heroes going round with the seed, cut off after 6 planets or 60 minutes, normal difficulty.
+None hung and none printed a script error. The faults found on the way (the Walker falling through the ground twice
+over, bots that could not leave the ship or walked into the fog) are fixed on that branch.
+
+The faster clock does not change a run: `prove.py` played five minutes of three heroes twice sped up and once by the
+clock, and the records are the same.
+
+| Group | Planet 1 passed | 3 planets passed | Planets, mean | Minutes, q1 / median / q3 | Deaths a run |
+|---|---|---|---|---|---|
+| Solo, middling | 83% | 50% | 3.3 | 16 / 34 / 47 | 1.0 |
+| Solo, weak | 66% | 41% | 2.5 | 6 / 24 / 58 | 1.0 |
+| 2, middling | 83% | 41% | 2.8 | 12 / 15 / 47 | 2.5 |
+| 2, weak | 25% | 16% | 0.6 | 4 / 5 / 13 | 2.0 |
+| 4, middling | 58% | 16% | 1.2 | 7 / 10 / 17 | 5.0 |
+| 4, weak | 0% | 0% | 0.0 | 3 / 4 / 5 | 5.0 |
+
+| Solo, middling, per planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Difficulty at the start | 1.0 | 2.1 | 4.1 | 6.2 | 8.8 |
+| Minutes, if passed | 7.7 | 7.3 | 7.5 | 7.4 | 7.7 |
+| Boss fight, s | 45 | 16 | 32 | 13 | 7 |
+| Damage taken a minute | 14 | 5 | 16 | 1 | 0 |
+
+What the runs say:
+
+- The bots kill bosses: solo, 70 of 73 called fights. The old "bots cannot kill a boss" was the simple bot of the
+  client.
+- A run is decided in its first ten minutes. Past the third planet a hero who lived is hardly hurt, and a boss lasts
+  seconds.
+- Groups die on the first planet, four weak players in about four minutes. Elites and enemy cards follow the
+  difficulty, which grows faster with every player, so wisps and burning come at about the second minute. Burning and
+  wisps' fireballs are 44% and 30% of what four weak players take.
+- Fire kills most: burning is a quarter of the deaths or more for every group of four and for weak pairs (67% for weak
+  fours). Ordinary wisps set 29% of the burning on middling pairs and 59% of it on middling fours.
+- Gold piles up: a middling hero holds about 1,600 at minute 10, 9,000 at minute 20 and 38,000 at minute 30, more than
+  all they ever spent. The chests of a level run out long before the gold does.
+- One card can carry a hero: Hungry Moons dealt 17–49% of the spearman's damage in the groups that lived long enough
+  to find it, Salvo Rack 30–34% of the Walker's in some.
+
+### Proposals
+
+Nothing below is changed in the game. Each was tried on the same seeds as the journeys above, through `--rules` or a
+scratch mod. Runs differ a lot from seed to seed and drift apart after any change, so with a dozen runs a difference of
+one or two passes means nothing.
+
+| # | Number | Now | Proposed | What the bots did |
+|---|---|---|---|---|
+| 1 | `director_rate_per_player` (rule) | 0.5 | 0.25 | 12 pairs of middling runs per size. Two: planet 1 passed 10 → 11, three planets 5 → 8, planets 2.8 → 4.2, median run 15 → 47 min. Four: planet 1 7 → 9, three planets 2 → 0 |
+| 2 | `difficulty_per_player` (rule), with 1 | 0.3 | 0.15 | Four middling, 12 pairs, both rules at once: planet 1 7 → 11, three planets 2 → 5, planets 1.2 → 2.2, median run 10 → 24 min. Four weak: planet 1 0 → 1. Alone (8 pairs a size) it moved little: four 5 → 6, two 6 → 5 |
+| 3 | A wisp's fireball sets alight (`effect` of the projectile `fireball`) | burn, 1 stack | nothing | Four heroes, 12 pairs a skill. Weak: planet 1 0 → 3, median run 3.9 → 7.6 min. Middling: planet 1 7 → 8, planets 1.2 → 1.5 |
+| 4 | A boss's `health_per_difficulty` (all three) | 0.5 | 1.5 | Solo middling, 10 pairs. Boss fights by planet, median s: 45/16/44/11/5/13 → 59/52/57/23/14/23. Planets passed the same (8 of 10, three planets 4 of 10), deaths a run 0.8 → 0.6: longer, not deadlier |
+
+The first three are for groups. All three were not tried at once.
+
+Tried and not proposed:
+
+- Burning on heroes at 2 damage a second a stack instead of 4 (12 weak pairs a size): solo planet 1 8 → 10 but three
+  planets 5 → 4; four still 0 → 0. Taking the fire off the wisp's fireball (proposal 3) moved a weak group; halving all
+  burning did not.
+- `kill_gold_exponent` 0.7 instead of 1 (10 solo pairs): gold held at minute 30 goes from 37,000 to 25,000. The pile is
+  still more than a hero ever spends. It needs something to buy late, not a smaller income.

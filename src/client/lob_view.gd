@@ -15,6 +15,7 @@ var _seconds := 1.0
 var _time := 0.0
 var _rise := ARC_MIN
 var _tumbles := false
+var _glows := false
 var _balls: Array[MeshInstance3D] = []
 
 
@@ -24,11 +25,13 @@ func setup(from: Vector3, to: Vector3, seconds: float, projectile: ProjectileDef
 	_seconds = maxf(seconds, 0.1)
 	_rise = maxf(ARC_MIN, Vector2(to.x - from.x, to.z - from.z).length() * ARC_PER_METRE)
 	_tumbles = projectile.shape == "rock"
+	_glows = projectile.glow > 0.0 and not _tumbles
 	# A glowing shot leaves smaller ones of itself behind; a solid one flies alone.
 	for k in TRAIL if projectile.glow > 0.0 else 1:
 		var ball := MeshInstance3D.new()
-		ball.mesh = ProjectileLook.mesh(projectile, projectile.radius * (1.0 - 0.2 * k))
-		ProjectileLook.dress(ball, projectile)
+		var radius := projectile.radius * (1.0 - 0.2 * k)
+		ball.mesh = ProjectileLook.mesh(projectile, radius)
+		ProjectileLook.dress(ball, projectile, radius)
 		add_child(ball)
 		_balls.append(ball)
 	_place()
@@ -46,5 +49,9 @@ func _place() -> void:
 	for k in _balls.size():
 		var share := clampf((_time - TRAIL_GAP * k) / _seconds, 0.0, 1.0)
 		_balls[k].position = _from.lerp(_to, share) + Vector3(0.0, sin(share * PI) * _rise, 0.0)
-		if _tumbles:
+		# A glowing one trails its tail behind it along the arc.
+		var way := _to - _from + Vector3(0.0, cos(share * PI) * PI * _rise, 0.0)
+		if _glows and way.length_squared() > 0.01:
+			_balls[k].basis = ShotNodes.along(way)
+		elif _tumbles:
 			_balls[k].basis = ProjectileLook.tumble(Vector3(1.0, 0.3, 0.2).normalized(), 0.0, _time)

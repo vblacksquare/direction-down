@@ -391,6 +391,13 @@ func _add_lob(data: Dictionary, node: Node3D) -> void:
 	lob.setup(data.muzzle, data.points[0], data.windup, shot)
 
 
+## The lobbed shell has arrived: it goes off, where _add_lob aimed it.
+func _burst_lob(def: EnemyAttackDef, data: Dictionary) -> void:
+	var shot: ProjectileDef = Content.projectiles.get(def.lob)
+	if shot and not world.is_bot and data.has("muzzle") and world.projectile_view:
+		world.projectile_view.shell_burst(shot, data.points[0], data.radius)
+
+
 ## A blow of the boss on its way to the local player is felt on the gamepad before it lands.
 func _warn_hands(data: Dictionary) -> void:
 	var p: Player = world.local_player
@@ -506,6 +513,7 @@ func _process(delta: float) -> void:
 			if def:
 				world.tracks.blow(def, entry.data)
 				_jolt(def, entry.data)
+				_burst_lob(def, entry.data)
 				if def.strike_view.is_valid():
 					def.strike_view.call(world, entry.data)
 		if entry.node == null:

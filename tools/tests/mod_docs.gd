@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	_check_contents()
+	_check_tag_list()
 	_check_tutorial()
 	_failed += _kit.failed
 	_kit.clean()
@@ -41,6 +42,14 @@ func _check_contents() -> void:
 			if link.get_string(2) not in anchors:
 				bad.append("%s: %s" % [path.get_file(), link.get_string()])
 	_check("every link to a heading leads to one", bad, [])
+
+
+## The tags modding.md lists are the vocabulary, group by group (ModTags).
+func _check_tag_list() -> void:
+	var doc := FileAccess.get_file_as_string(Toc.DOC)
+	var missing: Array = ModTags.groups().filter(func(group: Dictionary) -> bool:
+		return ": %s\n" % ", ".join((group.tags as Array).map(func(t: Dictionary) -> String: return "`%s`" % t.id)) not in doc)
+	_check("modding.md lists the tags of each group", missing.map(func(g: Dictionary) -> String: return g.id), [])
 
 
 func _check_tutorial() -> void:

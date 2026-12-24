@@ -10,6 +10,7 @@ tools/tests/run_all.sh
 | --- | --- |
 | `tools/tests/run_all.sh [-j N] [name...]` | Every test in `tools/tests/`, `N` processes at a time (default 4, or `JOBS`). Names run a subset. |
 | `tools/tests/smoke.sh` | A headless server and two bots play for a minute: no script errors, both bots join, all `[report]` lines. |
+| `tools/tests/join_threads.sh [threads ...]` | macOS: a client that draws joins a match with 1, 2, 3 and 4 worker threads, as a computer of few cores does, and must not hang. Before a release. |
 | `tools/tests/bench.sh` | 300 enemies and two bots: the median server tick must stay under `MAX_TICK_MS`. |
 | `tools/test_mod_download.sh` | The modpack download and join, against a local mock of GitHub. |
 
@@ -26,15 +27,18 @@ Lint: `gdlint src mods mods_src templates tools addons` (settings in `gdlintrc`,
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: lint, tests, smoke match, benchmark and the
+`.github/workflows/ci.yml` runs on every push and pull request: lint, smoke match, benchmark and the
 mod download check, on Ubuntu with Godot 4.8 downloaded from its official release
 (`tools/ci/setup_godot.sh`). The lint job does not block yet. Logs of a failed run are kept as an artifact.
+
+The tests of `run_all.sh` are **not** run by a push or a release for now: they take well over an hour there. Run them
+on your own machine before a release, or on GitHub by hand: **Actions**, `CI`, **Run workflow**.
 
 ## The repositories
 
 The work goes on in a private repository, `direction-down-dev`: the history, all the sounds, the checks and the
-releases. `direction-down` is its public copy, without the history and the workflows, and with silence in the
-place of the sounds cut from recordings. This brings a folder with the copy up to date; look at it, commit and push there:
+releases. `direction-down` is its public copy, without the history and the workflows. This brings a folder with the copy up
+to date; look at it, commit and push there:
 
 ```bash
 tools/public_copy.py ../direction-down-public
@@ -71,18 +75,18 @@ Once, in this order. `you` is your GitHub account.
    players' computers (the client's README, "What the hashes protect from").
 2. Create three repositories, all left empty: no README, licence or `.gitignore`.
 
-   * `you/direction-down-dev`, **private**: this one, with the history. Public it must not be: the sound files made
-     from the Sonniss recordings may be used in a game but not passed on as sounds
-     ([LICENSES.md](../mods/core/sounds/LICENSES.md)), and every commit carries its author's name and address.
-   * `you/direction-down`, **public**: a copy of the sources with silence for those sounds and without the history, made by
-     `tools/public_copy.py`. Nothing is built from it.
+   * `you/direction-down-dev`, **private**: this one, with the history. Public it must not be: its older commits
+     hold sounds whose licence does not let them be passed on as files, and every commit carries its author's name and
+     address.
+   * `you/direction-down`, **public**: a copy of the sources without the history, made by `tools/public_copy.py`. Nothing is
+     built from it.
    * `you/direction-down-client`, **public**: the client's sources and the releases of both, the client and the game.
      Players download without signing in.
 3. In the private one, *Settings*, *Secrets and variables*, *Actions*: a variable `RELEASES_REPO` with the value
    `you/direction-down-client`, and a secret `RELEASES_TOKEN`: a fine-grained personal access token for that one
    repository with *Contents: Read and write* and nothing else. It expires, a year from now at the latest: make a new
-   one then. GitHub gives a private repository 2,000 free minutes of Actions a month, and one run of the checks may
-   take an hour; a public one has no such limit.
+   one then. GitHub gives a private repository 2,000 free minutes of Actions a month, and one run with every
+   test takes well over an hour; a public one has no such limit.
 4. In the folder of the client, put its address into `github.json` (`"repo": "you/direction-down-client"`) and commit. A
    released client gets the address by itself; this is for running it from the sources. Then:
 
@@ -110,9 +114,9 @@ Once, in this order. `you` is your GitHub account.
    git push -u origin main
    ```
 
-   The first push is about 600 MB of history. Wait for the `CI` run to turn green. It runs every test, so it is long. A
-   check that measures time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks
-   and stops if they fail.
+   The first push is about 600 MB of history. Wait for the `CI` run to turn green. A check that measures
+   time can fail on a slow runner: **Re-run failed jobs**. A release runs the same checks and stops if they fail; the
+   tests are not among them, so run `tools/tests/run_all.sh` yourself first.
 7. Write what players will read about the game into a file outside the repository, say `~/notes.md`: the title
    on the first line, an empty line, then Markdown. Tag the game with the file as it is (without
    `--cleanup=verbatim` git drops every line that starts with `#`, the headings):
@@ -123,8 +127,8 @@ Once, in this order. `you` is your GitHub account.
    ```
 
    Push one tag at a time, and the next one only when its `Release` run has ended. When it has, the client's
-   repository has a release *v0.1.0* with the game for Windows, Linux, macOS and the Linux server, and the version and
-   the mod catalogue in *Versions and mods*.
+   repository has a release *v0.1.0* with the game for Windows, Linux, macOS and the Linux server, and the version in
+   *Versions and mods*.
 8. As a player would: download the client of your system from *Client 1.0.0* and unpack it. On macOS run
    `xattr -dr com.apple.quarantine "Direction Down Client.app"`; on Windows, SmartScreen: **More info**, **Run
    anyway**.
@@ -154,12 +158,13 @@ with:
 | `…-linux-server.tar.gz` | Linux x86_64 dedicated server |
 | `manifest.json`, `…--<file>`, `…chunks.json` | The same game file by file, for the [client](#the-client) |
 
-It then adds the version to `versions.json` and the example mods (`mods_src/`) to `mods.json` in the release
-tagged `index` there. To put a mod into the catalogue, add it to `mods_src/` and describe it in
-`mods_src/catalogue.json` (tags, description by language, optionally a picture beside that file). These files are made
-by the client's own tools, from the client released as `CLIENT_TAG` in the workflow: raise it when the client changes
-what it reads. One release workflow runs at a time: push tags one by one, as GitHub drops all but the newest of those
-waiting.
+It then adds the version to `versions.json` in the release tagged `index` there. These files are made by the
+client's own tools, from the client released as `CLIENT_TAG` in the workflow: raise it when the client changes what it
+reads. One release workflow runs at a time: push tags one by one, as GitHub drops all but the newest of those waiting.
+
+The list of mods, `mods.json` in the same release, is not the game's: the client's repository writes it from the public
+repositories of mods ([modding.md](modding.md#publish-your-mod-so-that-players-find-it)). The example mods are among
+them: `tools/mod_repos.py` makes their repositories from `mods_src/`, and each is released by a tag of its own.
 
 Every archive also holds `docs/` with `modding.md`, `modding-tutorial.md` and `stable-api.md`: a mod author needs
 nothing but the game (`--new-mod`, `--check-mod`, `--pack-mod`, [modding.md](modding.md#tools)).
@@ -176,6 +181,27 @@ The server is the same game, started with:
 
 External mods (`<id>.pck`) go into a `mods/` folder next to the executable (on macOS:
 `Direction Down.app/Contents/MacOS/mods/`), `server.cfg` next to the server.
+
+### From your own computer
+
+The same release without a workflow, and so without `RELEASES_TOKEN`: the game is exported here and uploaded with the
+account `gh` is signed in with. It needs the export templates and the client's sources beside the game
+(`CLIENT=folder` names another place).
+
+```bash
+NOTES=~/notes.md tools/release.sh make 0.1.0
+```
+
+```bash
+GH_REPO=you/direction-down-client tools/release.sh publish 0.1.0
+```
+
+`make` exports what is committed, not what lies in the folder, and leaves the release in `build/release-0.1.0`: nothing
+is uploaded yet. Run `tools/tests/run_all.sh` and `tools/tests/join_threads.sh` before it. `publish` uploads everything
+(1.7 GB) into a draft, shows it to the world when the last file is there, and only then names the version in
+`versions.json`, which clients read. If it breaks off, delete the draft on the *Releases* page and publish again. Tag the
+commit afterwards (`build/release-0.1.0/commit` says which one), but do not push the tag to a repository whose
+workflow would release it a second time.
 
 ## Exporting locally
 

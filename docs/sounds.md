@@ -10,8 +10,8 @@ Effects are made by `tools/sounds/make_sounds.py`, the same files on every run, 
 - **Synthesized** (`tools/sounds/make_sounds.py`): everything with a note in it (pickups, HUD, menus), the
   loops and the ambience.
 
-`hit`, `hit_crit`, `kill`, `spear_swing`, `bolt_cast` and `spider_death` were chosen by ear out of three
-versions each; keep them. The others follow them but were only measured: judge them by ear.
+All of them were only measured, nobody has judged them by ear yet. On 2026-12-24 every recording was exchanged for one that
+is in the public domain; the recipes stayed, and each sound was fitted to the loudness, length and tone of the one before.
 
 ## No squeals
 
@@ -27,12 +27,17 @@ a file can shift.
 
 ## The recordings
 
-They come from the Sonniss GDC 2024 bundle (https://sonniss.com/gameaudiogdc, about 28 GB unpacked) and are
-**not in the repository**: the licence allows edited sounds inside a game, but not passing them on as sounds.
-For the same reason the public copy of the sources has silence in the place of the sounds made from them
-(`tools/public_copy.py`). To rebuild a recorded sound, unpack the bundle into
-folders named `Sonniss…` in `~/Downloads`, or set `DD_SOUND_LIBRARY` to the folder that holds them; ffmpeg is
-needed too. Without them `make_sounds.py` makes only the synthesized sounds and leaves the rest alone.
+They are in the public domain (CC0), from two libraries named in
+[LICENSES.md](../mods/core/sounds/LICENSES.md), so that the sounds may lie in a public repository, and mods may take and
+change them. A new recording has to be CC0 too: a licence that only allows use inside a game does not let its sounds lie
+here as files.
+
+- `tools/sounds/recordings.tsv` lists them: name, place in the library, address, SHA-256.
+- `tools/sounds/recordings.py` names the takes the recipes use: `(recording, second, semitones)`.
+- `python3 tools/sounds/fetch.py` downloads what is missing, about 220 MB, into `~/Downloads/direction-down-cc0` or the
+  folder `DD_SOUND_LIBRARY` names.
+
+Without them `make_sounds.py` makes only the synthesized sounds and leaves the rest alone.
 
 ## Changing a sound
 
@@ -41,7 +46,8 @@ needed too. Without them `make_sounds.py` makes only the synthesized sounds and 
    in `city.py`; the structures, the lift-off, the towers, the lobby and the other later cues in `cues.py`.
 2. `uv run tools/sounds/make_sounds.py hit` makes only that sound again.
 3. `uv run tools/sounds/measure.py` shows its loudness and balance and fails on clipping or a clicking loop.
-4. If the loudness moved, correct its `volume_db` in `mods/core/main.gd` (see Mix).
+4. A sound in `tools/sounds/levels.json` is brought to the loudness it has there, so the mix stays; for another one correct
+   its `volume_db` in `mods/core/main.gd` if the loudness moved (see Mix).
 
 A finished file works as well: put it in its place and note its source in
 `mods/core/sounds/LICENSES.md`, but take the recipe out, or the next run overwrites the file.

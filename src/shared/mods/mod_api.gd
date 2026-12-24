@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name ModApi
 extends RefCounted
 ## What a mod uses to plug into the game. Thin and stable on purpose:
@@ -51,6 +52,8 @@ func enemy(d: Dictionary) -> EnemyDef:
 	var def := EnemyDef.new(d, mod.id)
 	_check_fields("enemy", def, d)
 	for text in EnemyTactics.problems(d.get("tactics")):
+		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
+	for text in SwarmMind.problems(d.get("flock")):
 		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])
 	for text in EnemyAppear.problems(d.get("appear")):
 		Mods.report("%s: enemy %s: %s" % [mod.id, def.id, text])

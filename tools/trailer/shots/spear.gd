@@ -67,5 +67,4 @@ func film(w: World, t: float, delta: float) -> void:
 	var off := (-_dir * cos(turn_by) + _dir.cross(Vector3.UP) * sin(turn_by)) * back + Vector3.UP * (0.75 + gone * 1.1)
 	var want := s.pos + off
 	_last = _last.lerp(want, 1.0 - exp(-delta * 60.0)) if delta > 0.0 else want
-	var c: Camera3D = stage.cam
 	aim(_last, s.pos + _dir * lerpf(3.0, 0.0, clampf(gone * 4.0, 0.0, 1.0)), 66.0, 0.06)

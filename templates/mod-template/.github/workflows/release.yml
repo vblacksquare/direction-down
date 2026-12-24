@@ -1,11 +1,14 @@
+# Releases the mod when a tag v<version> is pushed (tools/release.sh makes one). The tag has to be "version" of
+# mod.json. The release holds <id>.pck, mod.json and SHA256SUMS; its notes are the section of CHANGELOG.md for the
+# version, or else the commits since the tag before. A version with a suffix (1.2.0-beta) is a pre-release, which
+# players are not offered.
 name: Release
 
 on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 env:
   GODOT_VERSION: 4.8-stable
@@ -13,20 +16,45 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Check that the tag matches mod.json
+      # Everything read from the repository is checked before it is used, and reaches the shell as data only.
+      - name: Check mod.json against the tag
         run: |
-          version=$(jq -r .version mod.json)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match version $version in mod.json"
-            exit 1
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          jq -e 'type == "object"' mod.json >/dev/null || fail "mod.json is not a JSON object"
+          id=$(jq -r '.id | if type == "string" then . else "" end' mod.json)
+          version=$(jq -r '.version | if type == "string" then . else "" end' mod.json)
+          [[ $id =~ ^[a-z][a-z0-9_]*$ ]] \
+            || fail '"id" of mod.json must be lowercase letters, digits and _, starting with a letter'
+          [[ $version =~ ^[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?$ ]] \
+            || fail '"version" of mod.json must be like 1.2.0 or 1.2.0-beta'
+          [ "$GITHUB_REF_NAME" = "v$version" ] \
+            || fail "the tag is $GITHUB_REF_NAME, but \"version\" of mod.json is $version"
+          if jq -e 'has("tags")' mod.json >/dev/null; then
+            jq -e '.tags | type == "array" and length >= 1 and length <= 12
+              and all(.[]; type == "string" and test("\\A[a-z0-9][a-z0-9-]{0,34}\\z"))
+              and length == (unique | length)' mod.json >/dev/null \
+              || fail '"tags" of mod.json are 1 to 12 different words of lowercase letters, digits and -'
+          else
+            echo '::warning::mod.json has no "tags": players find a mod by them'
           fi
-          echo "MOD_ID=$(jq -r .id mod.json)" >> "$GITHUB_ENV"
+          {
+            echo "MOD_ID=$id"
+            echo "VERSION=$version"
+          } >> "$GITHUB_ENV"
 
       - name: Download Godot
         run: |
+          set -euo pipefail
           name="Godot_v${GODOT_VERSION}_linux.x86_64"
           curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/${name}.zip"
@@ -35,10 +63,43 @@ jobs:
 
       - name: Build the pack
         run: |
+          set -euo pipefail
           "$GODOT" --headless --script tools/pack_mod.gd -- "$PWD" "$RUNNER_TEMP/dist"
           test -f "$RUNNER_TEMP/dist/$MOD_ID.pck"
+          cp mod.json "$RUNNER_TEMP/dist/mod.json"
+          cd "$RUNNER_TEMP/dist"
+          sha256sum "$MOD_ID.pck" mod.json > SHA256SUMS
+
+      - name: Write the notes
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/notes.md"
+          : > "$notes"
+          # The section "## 1.2.0" (also "## v1.2.0", "## [1.2.0] - date") of CHANGELOG.md, up to the next one.
+          if [ -f CHANGELOG.md ]; then
+            awk -v want="$VERSION" '
+              { sub(/\r$/, "") }
+              /^##? / {
+                if (on) exit
+                head = $2
+                sub(/^\[/, "", head); sub(/\]$/, "", head); sub(/^v/, "", head)
+                if ($1 == "##" && head == want) { on = 1; next }
+              }
+              on' CHANGELOG.md > "$notes"
+          fi
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            before=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+            git log --no-merges --max-count=50 --format='- %s' "${before:+$before..}$GITHUB_REF_NAME" -- > "$notes"
+          fi
+          grep -q '[^[:space:]]' "$notes" || echo "Version $VERSION" > "$notes"
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/dist/$MOD_ID.pck" --verify-tag --generate-notes
+        run: |
+          set -euo pipefail
+          kind=()
+          case "$VERSION" in *-*) kind+=(--prerelease) ;; esac
+          cd "$RUNNER_TEMP/dist"
+          gh release create "$GITHUB_REF_NAME" "$MOD_ID.pck" mod.json SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" ${kind[@]+"${kind[@]}"}

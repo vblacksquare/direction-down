@@ -5,6 +5,9 @@ extends Modal
 
 var catalogue := ModsCatalogue.new(self)
 var _refresh_pending := false
+## [ModInfo, the controls of the list that are about it]: what the search field shows and hides.
+var _listed: Array = []
+var _none_found: Label
 
 
 func _ready() -> void:
@@ -22,8 +25,12 @@ func _refresh() -> void:
 	if Net.has_arg(ModStart.SKIP_ARG):
 		add_text(tr("MODS_SKIPPED"), UiStyle.gold)
 	catalogue.add_tools()
+	if Mods.discovered.any(func(info: ModInfo) -> bool: return info.id != Mods.CORE_ID):
+		catalogue.add_search()
 	var problems := Mods.requirement_problems()
+	_listed.clear()
 	for i in Mods.discovered.size():
+		var from := body.get_child_count()
 		body.add_child(_row(i))
 		catalogue.add_details(Mods.discovered[i])
 		if catalogue.waiting.has(Mods.discovered[i].id):
@@ -34,6 +41,10 @@ func _refresh() -> void:
 		# What went wrong in it, the checker's words: file and line are for its author.
 		for line: String in Mods.problems_of(Mods.discovered[i].id).slice(0, 3):
 			add_text(tr("MODS_PROBLEM") % line, UiStyle.gold)
+		_listed.append([Mods.discovered[i], body.get_children().slice(from)])
+	_none_found = add_text(tr("MODS_SEARCH_NONE"), UiStyle.text_dim)
+	_none_found.name = "NoneFound"
+	filter()
 	if Mods.discovered.all(func(info: ModInfo) -> bool: return info.id == Mods.CORE_ID):
 		add_text(tr("MODS_NONE_YET"), UiStyle.text_dim).name = "NoMods"
 	var conflicts := Mods.file_conflicts()
@@ -42,6 +53,17 @@ func _refresh() -> void:
 	for clash: Array in Mods.definition_conflicts():
 		add_text(tr("MODS_BOTH_CHANGE") % [", ".join(PackedStringArray(clash[2])), clash[0], clash[1]], UiStyle.gold)
 	Hooks.emit("mods.page", {"screen": self, "box": body, "buttons": buttons})
+
+
+## Shows the mods the search field asks for, without building the page again: the field keeps its focus and caret.
+func filter() -> void:
+	var found := false
+	for entry: Array in _listed:
+		var shown := catalogue.matches(entry[0])
+		found = found or shown
+		for control: Control in entry[1]:
+			control.visible = shown
+	_none_found.visible = not found
 
 
 func _row(i: int) -> Control:
@@ -61,10 +83,26 @@ func _row(i: int) -> Control:
 	var label := Label.new()
 	label.text = tr("MODS_ROW") % [info.name, info.version,
 		info.author if info.author != "" else tr("MODS_NO_AUTHOR"), tr("MODS_SIDE_" + info.side.to_upper())]
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(label)
+	var about := VBoxContainer.new()
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	about.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	about.add_theme_constant_override("separation", -2)
+	about.add_child(label)
+	if not info.tags.is_empty():
+		var tags := Label.new()
+		tags.name = "Tags_" + info.id
+		tags.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		tags.text = catalogue.tag_names(info)
+		tags.add_theme_font_size_override("font_size", 13)
+		tags.add_theme_color_override("font_color", UiStyle.spirit)
+		tags.clip_text = true
+		tags.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tags.tooltip_text = tags.text
+		tags.mouse_filter = Control.MOUSE_FILTER_PASS
+		about.add_child(tags)
+	row.add_child(about)
 
 	var more := Button.new()
 	more.name = "More_" + info.id
@@ -92,7 +130,7 @@ func _row(i: int) -> Control:
 	row.add_child(stripe)
 	row.move_child(stripe, 0)
 	slab.add_child(row)
-	label.modulate.a = 1.0 if info.enabled else 0.6
+	about.modulate.a = 1.0 if info.enabled else 0.6
 	return slab
 
 

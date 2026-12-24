@@ -13,14 +13,14 @@ const FLARE_WIDTH := 0.7
 const FLARE_NEAR := 30.0
 const FLARE_FAR := 90.0
 
-const VIGNETTE := "shader_type canvas_item;
+const VIGNETTE := """shader_type canvas_item;
 uniform vec3 tint : source_color;
 uniform float strength = 0.0;
 void fragment() {
 	vec2 p = (UV - 0.5) * 2.0;
 	float edge = smoothstep(0.55, 1.35, length(p));
 	COLOR = vec4(tint, edge * strength);
-}"
+}"""
 
 var world: World
 var _layer: CanvasLayer
@@ -134,6 +134,7 @@ class Flare:
 		_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_material.disable_fog = true
 		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_beam = MeshInstance3D.new()
 		_beam.mesh = mesh

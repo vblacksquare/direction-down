@@ -151,7 +151,7 @@ static func _rerun(id: String) -> Array:
 	for problem: String in Mods.problems:
 		if problem.begins_with(id + ":"):
 			lines.append(["MODDEV_PROBLEM", problem])
-	return lines
+	return lines  # gdlint: ignore=max-returns
 
 
 ## The folder `reload` reads the mod from: its --mod-dev one, or a built-in mod's own when the game runs from source.

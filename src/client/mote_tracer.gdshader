@@ -2,7 +2,7 @@
 // whole way, y (speed, length of the tail, width), custom (born, life, 1: fades as it lies). VERTEX.x: 0 the back end,
 // 1 the front.
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform, fog_disabled;
 
 uniform float now = 0.0;
 

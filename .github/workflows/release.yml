@@ -106,22 +106,16 @@ jobs:
           client="$PWD/build/client"
           "$client/tools/ci/release_notes.sh"
           "$GODOT" --headless --path "$client" --import
-          "$client/tools/ci/release_index.sh" fetch build/index versions.json mods.json
+          "$client/tools/ci/release_index.sh" fetch build/index versions.json
           tool() { "$GODOT" --headless --path "$client" --script "res://tools/$1.gd" -- "${@:2}"; }
           tool make_release --version="${GITHUB_REF_NAME#v}" --tag="$GITHUB_REF_NAME" --out="$PWD/build/release" \
             --index="$PWD/build/index" --notes="$PWD/build/notes.md" \
             --title="$(cat build/title.txt)" \
             --windows="$PWD/build/export/windows" --linux="$PWD/build/export/linux" \
             --macos="$PWD/build/export/macos/direction-down.zip"
-          # The example mods, as the catalogue of the client's mod page.
-          for mod in mods_src/*/; do
-            "$GODOT" --headless --path . --script res://tools/pack_mod.gd -- "${mod%/}" "$PWD/build/packs"
-          done
-          tool make_catalogue --packs="$PWD/build/packs" --out="$PWD/build/index" --meta="$PWD/mods_src/catalogue.json"
           # A script that fails in Godot can still exit with 0.
           test -s build/release/manifest.json
           test -s build/index/versions.json
-          test -s build/index/mods.json
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

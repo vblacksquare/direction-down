@@ -4,7 +4,11 @@ extends RefCounted
 
 var world: World
 var data: Dictionary = {"stages": [], "minutes": [], "deaths": [], "objects": {}, "camps": {}, "revives": 0,
-	"dealt": {}, "taken": {}, "ttk": {}}
+	"dealt": {}, "taken": {}, "ttk": {}, "odd": [], "from": {}}
+var _odd_seen: Dictionary = {}
+## Peer id -> source -> damage that hero has dealt, and the damage it has taken.
+var _dealt_by: Dictionary = {}
+var _taken_by: Dictionary = {}
 var _minute: Dictionary = {}
 var _samples := 0
 var _sample_wait := 0.0
@@ -64,6 +68,7 @@ func _damage(ctx: Dictionary) -> void:
 		var source := str(tags.get("source", tags.get("effect", "?")))
 		_add(_minute.dealt, source, done)
 		_add(data.dealt, source, done)
+		_add(_dealt_by.get_or_add(int(ctx.attacker.id), {}), source, done)
 		_stage().dealt += done
 		var first: Array = _first_hit.get(slot, [])
 		if first.is_empty() or int(first[0]) != world.enemies.gen[slot]:
@@ -81,8 +86,19 @@ func _damage(ctx: Dictionary) -> void:
 		key = "%s:%s" % [who if who != "" else "-", how]
 	_add(_minute.taken, key, amount)
 	_add(data.taken, key, amount)
+	if tags.has("effect"):
+		_add(data.from, "%s from %s" % [tags.effect, _setter(attacker)], amount)
+	_add(_taken_by, str(ctx.target.id), amount)
 	_stage().taken += amount
 	_last_hurt[ctx.target.id] = key
+
+
+## Who set an effect on a hero: a kind of enemy and whether it carries the ember heart of a fiery elite.
+func _setter(attacker: Dictionary) -> String:
+	if attacker.kind != "enemy" or world.enemies.alive[attacker.id] == 0:
+		return str(attacker.kind)
+	var elite := " (fiery elite)" if world.ref_stacks(attacker, "ember_heart") > 0 else ""
+	return (world.enemies.defs[world.enemies.etype[attacker.id]] as EnemyDef).id + elite
 
 
 func _killed(ctx: Dictionary) -> void:
@@ -111,6 +127,16 @@ func _died(ctx: Dictionary) -> void:
 func _used(ctx: Dictionary) -> void:
 	_add(data.objects, str(ctx.def_id), 1.0)
 	_minute.spent += float(ctx.get("cost", 0))
+
+
+## Something that should not be: kept once for each `key`, at most 40 of them.
+func odd(entry: Dictionary, key: String) -> void:
+	if _odd_seen.has(key) or data.odd.size() >= 40:
+		return
+	_odd_seen[key] = true
+	entry["time"] = world.run_time
+	entry["stage"] = int(world.stages.info.stage)
+	data.odd.append(entry)
 
 
 ## Every tick of the run.
@@ -166,7 +192,8 @@ func finish(outcome: String) -> Dictionary:
 			if def and not def.innate and def.ability == "":
 				cards[id] = [int(p.items[id]), def.pack, def.rarity]
 		heroes.append({"character": p.character, "alive": p.alive, "cards": cards,
-			"max_health": float(p.stats.max_health)})
+			"max_health": float(p.stats.max_health), "peer": p.peer_id, "dealt": _dealt_by.get(p.peer_id, {}),
+			"taken": float(_taken_by.get(str(p.peer_id), 0.0))})
 	data.merge({"outcome": outcome, "time": world.run_time, "difficulty_end": world.difficulty,
 		"cleared": world.journey.cleared, "heroes": heroes, "abilities": world.counters.abilities}, true)
 	return data

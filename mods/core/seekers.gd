@@ -4,6 +4,8 @@ extends RefCounted
 ## FxMotes, so a sky full of rockets costs a node and a few motes each.
 
 const EMBER := Color(1.0, 0.62, 0.25)
+## Souls and moons are drawn as the glowing shots are (shot_glow.gdshader).
+const GLOW: Shader = preload("res://src/client/shot_glow.gdshader")
 const SMOKE := Color(0.16, 0.15, 0.15, 0.5)
 ## Semitones of the lyre's notes over its first, a slow minor arpeggio.
 const NOTES := [0, 3, 7, 10, 12, 15]
@@ -106,8 +108,17 @@ class Tools:
 
 	## One material for each kind and colour, kept: a built-in material's shader is freed with the last material of its
 	## settings, and building it anew for the next rocket costs milliseconds of the frame.
-	static func look_of(kind: String, color: Color) -> StandardMaterial3D:
+	static func look_of(kind: String, color: Color) -> Material:
 		var key := [kind, color]
+		if not _looks.has(key) and kind in ["soul", "moon"]:
+			var glow := ShaderMaterial.new()
+			glow.shader = GLOW
+			glow.set_shader_parameter("color", color)
+			glow.set_shader_parameter("bright", 0.85)
+			glow.set_shader_parameter("torn", 0.45)
+			glow.set_shader_parameter("core", 0.8)
+			glow.set_shader_parameter("radius", (mesh_of(kind) as SphereMesh).radius)
+			_looks[key] = glow
 		if not _looks.has(key):
 			var look := StandardMaterial3D.new()
 			if kind in ["rocket", "charge"]:
@@ -139,10 +150,11 @@ class Tools:
 					mesh.size = Vector3(0.12, 0.6, 0.04)
 				_:
 					mesh = SphereMesh.new()
-					mesh.radius = {"charge": 0.13, "soul": 0.12, "moon": 0.17}[kind]
+					mesh.radius = {"charge": 0.13, "soul": 0.16, "moon": 0.2}[kind]
 					mesh.height = mesh.radius * 2.0
-					mesh.radial_segments = 8
-					mesh.rings = 5
+					# The glow tears its own edge: it needs points to move.
+					mesh.radial_segments = 8 if kind == "charge" else 12
+					mesh.rings = 5 if kind == "charge" else 8
 			_meshes[kind] = mesh
 		return _meshes[kind]
 
@@ -232,11 +244,19 @@ class Seeker:
 		var middle := _from.lerp(_to, 0.4) + _bend
 		position = _from.lerp(middle, u).lerp(middle.lerp(_to, u), u)
 		var way := position - was
-		if way.length_squared() > 0.00001:
-			var up := way.normalized()
-			var right := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-			_body.basis = Basis(right, up, right.cross(up))
+		_face(way)
 		_trail(delta, way / maxf(delta, 0.001))
+
+	## A rocket and a knife lie along their way; a glow drags its tail behind it (the mesh's +z).
+	func _face(way: Vector3) -> void:
+		if way.length_squared() <= 0.00001:
+			return
+		var up := way.normalized()
+		var right := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+		if _kind in ["soul", "moon"]:
+			_body.basis = Basis(right, right.cross(up), -up)
+		else:
+			_body.basis = Basis(right, up, right.cross(up))
 
 	func _follow() -> void:
 		if _enemy < 0 or _world == null:
@@ -257,6 +277,7 @@ class Seeker:
 		if p:
 			_from = p.position + Vector3.UP * 1.5
 		var a := _age * 5.0 + _turn * TAU / 5.0
+		_face(Vector3(-sin(a), 0.0, cos(a)))
 		position = _from + Vector3(cos(a), sin(_age * 3.0) * 0.15, sin(a)) * 1.3
 		if _age + 0.05 >= _hold:
 			_from = position

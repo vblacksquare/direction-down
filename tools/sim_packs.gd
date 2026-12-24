@@ -118,9 +118,9 @@ func _average(character: String, minute: int, items: Dictionary) -> Dictionary:
 
 
 ## `count` cards out of chests: a rarity by its weight, then a pack by its, then any card of it.
-func _draw(packs: Array, count: int, seed_: int) -> Dictionary:
+func _draw(packs: Array, count: int, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_ * 1000 + count
+	rng.seed = seed_value * 1000 + count
 	var out := {}
 	var weights := Content.pack_weights()
 	for i in count:
@@ -144,7 +144,7 @@ func _draw(packs: Array, count: int, seed_: int) -> Dictionary:
 	return out
 
 
-func _fight(character: String, minute: int, items: Dictionary, seed_: int) -> Dictionary:
+func _fight(character: String, minute: int, items: Dictionary, seed_value: int) -> Dictionary:
 	var p: Player = _world.players.get(1)
 	if p == null:
 		p = _world._create_player(1, "T1", false, Vector3.ZERO)
@@ -153,7 +153,7 @@ func _fight(character: String, minute: int, items: Dictionary, seed_: int) -> Di
 	_world.item_triggers.clear()
 	_world._delayed.clear()
 	_world.events.clear()
-	_world.rng.seed = seed_
+	_world.rng.seed = seed_value
 	p.alive = true
 	p.effects.clear()
 	p.clear_barriers()
@@ -168,7 +168,7 @@ func _fight(character: String, minute: int, items: Dictionary, seed_: int) -> Di
 	p.motor["slide_vel"] = Vector3.ZERO
 	var ref := {"kind": "player", "id": 1}
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_
+	rng.seed = seed_value
 	var difficulty := 1.0 + minute * 0.15
 	var hp_mult := 1.0 + (difficulty - 1.0) * 0.4
 	var crowd := 8 + minute / 2

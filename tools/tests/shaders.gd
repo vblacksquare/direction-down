@@ -4,6 +4,9 @@ extends Node
 ## limits say, nor how anything looks. A uniform added to the end of each is listed only if the whole
 ## shader compiled (the error itself is printed above the failed check). Exits with code 1 if a check fails.
 ##
+## An additive shader must leave the fog out (fog_disabled): fog is added over every pixel of it, black ones too,
+## and the whole square of a flash shows in a mist.
+##
 ## Also read for pow() of a number that may be below zero: with Direct3D that is NaN (Metal gives a number, so a Mac
 ## does not show it), and the glow spreads a single NaN pixel into a white blot. Antialiasing reads UV a little
 ## outside a mesh, so "1.0 - UV.y" may be below zero too. A base passes if it is plainly not negative: clamp(x, 0.0,
@@ -26,6 +29,7 @@ func _ready() -> void:
 	for path in _find("res://src", "gdshader") + _find("res://mods", "gdshader"):
 		var shader: Shader = load(path)
 		_compile(path, shader)
+		_check_fog(path, FileAccess.get_file_as_string(path))
 	var inline := RegEx.create_from_string("(?s)\"\"\"\\s*(shader_type .*?)\"\"\"")
 	var found := 0
 	for path in _find("res://src", "gd") + _find("res://mods", "gd"):
@@ -34,6 +38,7 @@ func _ready() -> void:
 			shader.code = m.get_string(1)
 			_compile("%s (inline)" % path, shader)
 			_check_pow("%s (inline)" % path, shader.code)
+			_check_fog("%s (inline)" % path, shader.code)
 			found += 1
 	_check("the enemy view's inline shader is among them", found > 0)
 	for extension in ["gdshader", "gdshaderinc"]:
@@ -51,6 +56,12 @@ func _compile(what: String, shader: Shader) -> void:
 		shader.code += "\nuniform float %s;\n" % SENTINEL
 	_check("%s compiles" % what, shader != null and shader.get_shader_uniform_list().any(
 		func(u: Dictionary) -> bool: return u.name == SENTINEL))
+
+
+func _check_fog(what: String, code: String) -> void:
+	var mode := RegEx.create_from_string("(?m)^render_mode[^;]*\\bblend_add\\b[^;]*;").search(code)
+	if mode and not mode.get_string().contains("fog_disabled"):
+		_check("%s: additive without fog_disabled, so fog shows its whole square" % what, false)
 
 
 func _check_pow(what: String, code: String) -> void:
@@ -181,7 +192,7 @@ static func _not_negative(expr: String, before: String, depth: int) -> bool:
 	var changed := RegEx.create_from_string("\\b%s\\s*[-+*/]?=[^=]" % expr)
 	if changed.search(before, last.get_end()):
 		return false
-	return _not_negative(last.get_string(1).strip_edges(), before.substr(0, last.get_start()), depth + 1)
+	return _not_negative(last.get_string(1).strip_edges(), before.substr(0, last.get_start()), depth + 1)  # gdlint: ignore=max-returns
 
 
 static func _within_one(expr: String) -> bool:

@@ -13,5 +13,9 @@ extends SceneTree
 
 
 func _initialize() -> void:
-	var driver: Node = load("res://tools/playtest/driver.gd").new()
-	root.add_child.call_deferred(driver)
+	var script: GDScript = load("res://tools/playtest/driver.gd")
+	if not script.can_instantiate():
+		# Without it nothing would ever end this process.
+		quit(1)
+		return
+	root.add_child.call_deferred(script.new())

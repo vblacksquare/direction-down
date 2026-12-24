@@ -119,6 +119,11 @@ var aura: Dictionary = {}
 ## "swarm": share of its kind that goes by a swarm's plan, "roles": {"press", "flank", "hold"} shares of those, "bend": how
 ## crooked its paths are (1 as usual, 0 straight).
 var tactics: Variant = {}
+## A swarming kind (SwarmMind): near others of such kinds after the same player it comes under one mind with them, and
+## they move as a flock. false (the game's way for the rest), true, or how it flocks: {"cohesion": how strongly it keeps
+## to its half of the swarm, "align": how much it goes the way the others go, "wander": its own weaving, "wings": how far
+## the swarm opens to both sides as it closes in}, each 1 as usual.
+var flock: Variant = false
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
@@ -181,6 +186,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
 	tactics = d.get("tactics", tactics)
+	flock = d.get("flock", flock)
 	faction = str(d.get("faction", faction))
 	side = str(d.get("side", side))
 	water = d.get("water", water)

@@ -215,14 +215,14 @@ func _process(_delta: float) -> void:
 	Perf.step("match prep: files")
 	while not _to_ask.is_empty():
 		var path: String = _to_ask.pop_back()
-		ResourceLoader.load_threaded_request(path)
+		FileLoads.ask(path)
 		_asked.append(path)
 		if LoadBudget.spent():
 			break
 	for i in range(_asked.size() - 1, -1, -1):
 		var path := _asked[i]
-		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			var got := ResourceLoader.load_threaded_get(path)
+		if not FileLoads.busy(path):
+			var got := FileLoads.take(path)
 			_files[path] = got if got else false
 			_asked.remove_at(i)
 	var at := 0
@@ -256,6 +256,9 @@ func _exit_tree() -> void:
 	for work: Dictionary in _unpacking.values():
 		WorkerThreadPool.wait_for_task_completion(work.task)
 	_unpacking.clear()
+	for path in _asked:
+		FileLoads.drop(path)
+	_asked.clear()
 	if _spare:
 		_spare.free()
 		_spare = null

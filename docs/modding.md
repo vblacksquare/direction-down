@@ -14,6 +14,8 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Build and install](#build-and-install)
 - [Patching methods](#patching-methods)
 - [In the mods menu](#in-the-mods-menu)
+- [Publish your mod so that players find it](#publish-your-mod-so-that-players-find-it)
+  - [Tags](#tags)
 - [Publish and share with a server](#publish-and-share-with-a-server)
 - [API (`api`)](#api-api)
   - [Changing and removing content](#changing-and-removing-content)
@@ -36,6 +38,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Coming into the world](#coming-into-the-world)
   - [Enemy behaviour](#enemy-behaviour)
   - [Moods and swarms](#moods-and-swarms)
+  - [Swarm minds](#swarm-minds)
   - [Enemy deaths](#enemy-deaths)
   - [Who lives where](#who-lives-where)
   - [Factions, shields, auras and alarms](#factions-shields-auras-and-alarms)
@@ -474,12 +477,16 @@ may change with an update of the game; a refused patch tells you.
 ```json
 "description": {"ru": "Что делает мод", "en": "What the mod does"},
 "picture": "picture.png",
+"tags": ["item", "burn"],
 "repo": "owner/repository"
 ```
 
 `description` is a text or a text per language, `picture` a `.png`, `.jpg`, `.webp` or `.svg` in the mod (shown also
 while the mod is off). `repo` is where its releases are, for a pack copied by hand; a downloaded one is remembered
-anyway.
+anyway. `tags` are the words it is found by, see [Publish your mod](#publish-your-mod-so-that-players-find-it).
+
+The list shows each mod's tags by name, and the search field above it finds by name, author, tag and the other words of
+a tag, in both languages.
 
 The menu shows for each mod its details: description, picture, version, what it requires (also what it works with and
 what it conflicts with) and what of that is missing, the game's files it replaces and, for a running one, the
@@ -499,6 +506,50 @@ name: Hard run
 ```
 
 `--mods-api=URL` points the downloads elsewhere than `https://api.github.com` (mirrors, tests).
+
+## Publish your mod so that players find it
+
+No server holds the mods: GitHub does. A scheduled job of the client's repository (`direction-down-client`) looks for
+the repositories with the topic `direction-down-mod` every 3 hours, reads their releases and writes one list, which
+the client downloads and searches on the player's machine. Nothing is sent in or approved by hand.
+
+1. **The repository** is public and made of [the template](../templates/mod-template/README.md), `mod.json` at its
+   root. An `id` belongs to the repository that had it first. `core` and ids that start with `example_` are taken.
+2. **The topic** `direction-down-mod` (the gear beside **About** on the repository's page). Add your tags as topics
+   too: GitHub's own search then works, `topic:direction-down-mod topic:grapple`.
+3. **Tags** in `mod.json`, 1 to 12 words a player looks for:
+
+```json
+"tags": ["item", "burn", "explosives"],
+"description": {"ru": "Что делает мод", "en": "What the mod does"}
+```
+
+4. **A release**: `tools/release.sh` in the mod's folder (`patch`, `minor`, `major` or a version), then the two pushes
+   it prints, the branch first and the tag on its own. The workflow checks that the tag is `v` and the `version` of
+   `mod.json` and that the tags are well formed, then makes the release: `<id>.pck` (one pack), `mod.json`,
+   `SHA256SUMS`, and as notes the section of `CHANGELOG.md` for the version, or else the commits since the last tag.
+   A version with a suffix, such as `1.2.0-beta`, is a pre-release and is not listed, nor is a draft.
+
+The list shows the name, author, description, tags and the version of the API from `mod.json`; the `picture` (a `.png`,
+`.jpg` or `.webp` of at most 2 MB, taken from the repository at the tag); the notes and date of each release; the
+stars and downloads GitHub counts. It also says what the pack holds, read from the text of its scripts without running
+them: how many items, enemies and so on it registers, which effects and hooks it names, whether it changes what the
+game has. A new mod or version is there within about 3 hours.
+
+To take a mod out of the list, remove the topic (or make the repository private): it is gone at the next renewal.
+Players who have installed it keep it.
+
+### Tags
+
+A tag is lowercase letters, digits and `-`, at most 35 of them. These are the game's: each has a button and a name in
+both languages, and is found by other words too (`fire` finds `burn`, «крюк» finds `grapple`):
+
+- What is in the box: `character`, `item`, `ability`, `enemy`, `boss`, `map`, `planet`, `mode`, `interface`, `look`, `sound`, `library`
+- What one does with it: `movement`, `grapple`, `flight`, `dash`, `summon`, `turret`, `currency`, `trade`, `teams`, `waves`, `boss-rush`, `defense`, `transform`, `camera`, `puzzle`, `weather`, `events`, `difficulty`, `progression`, `melee`, `ranged`, `explosives`, `building`
+- What it does to bodies: `burn`, `poison`, `bleed`, `slow`, `freeze`, `shock`, `stun`, `corrosion`, `armor-break`, `barrier`, `heal`, `lifesteal`, `crit`, `pull`, `knockback`, `invisibility`, `haste`, `mind-control`
+
+Any other tag works as well and is searched as it is, only without a button; `--check-mod` says when one looks like a
+misspelling of the game's, and which tags the scripts show that `mod.json` does not name.
 
 ## Publish and share with a server
 
@@ -545,7 +596,7 @@ never checked. Private repositories are not supported.
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: the host cannot leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
@@ -1278,6 +1329,55 @@ strikes, a melee enemy whose bite is ready goes straight in from within 2.5 time
 wave and lull. The rules `enemy_mood_time`, `enemy_flee_chance`, `enemy_swarm_from`, `enemy_horde_from`,
 `enemy_wave_time` and `enemy_lull_time` set the common numbers (see [Dials](#dials)).
 
+### Swarm minds
+
+Since API 1.23. Enemies of a **swarming kind** that are near each other and after the same player are one swarm with one mind: one look
+for what is in the way and one decision for all of them, taken a few times a second. The pack animals of the first planet
+(`spider`) and the coast's swarm (`coast_hopper`) are such kinds. From `enemy_flock_from` (8) of them, no further apart
+than `enemy_flock_link` (3.5 m), they move as a flock: each keeps apart from the others, keeps to its half of the swarm
+and goes the way that half goes, and weaves a little on its own; the swarm opens to both sides as it closes in, so it
+comes at its player from two sides. A swarm has at most 40; a bigger crowd is several. It decides:
+
+| Decision | When |
+|---|---|
+| `come` | closing in, opened out to both sides |
+| `surge` | enough of it is near: all go in |
+| `circle` | in a lull of the swarm's waves (above), whose roles and bites stay in force |
+| `scatter` | it lost a third of itself at once (`enemy_flock_losses`): it flies apart |
+| `gather` | after that: it draws together, then comes again |
+| `rush` | in a horde: straight at the player, with no tactics, as above |
+
+Up against its player a member gives way and sidles while its bite is not ready. It costs the server less than a single
+enemy: beyond a few metres of its player it takes the cheap step of a horde, further off only every other one, and it
+thinks of its way five times a second rather than at every step. While the server is loaded (`server.load`,
+`ctx.flock`) the mind takes more of them: any plain melee kind, smaller groups, members that think less often; fewer
+spawn only after that. Elites, bosses, enemies with a
+`behavior` (the natives' army), guards of camps, those on another [side](#sides-and-allies) and those with `tactics`
+"none" never join. Nothing more goes over the network.
+
+```gdscript
+api.enemy({"id": "gnat", "flock": true})  # a swarming kind of your own
+api.enemy({"id": "rat", "flock": {
+	"cohesion": 1.5,  # how strongly it keeps to its half of the swarm
+	"align": 0.5,     # how much it goes the way the others go
+	"wander": 2.0,    # its own weaving
+	"wings": 0.0,     # how far the swarm opens to both sides (0: straight in)
+}})
+Content.enemies["spider"].flock = false  # an enemy of the game
+```
+
+The hook `enemy.flock` sees each change of a swarm's decision and may change `decision` and `seconds`:
+
+```gdscript
+api.on("enemy.flock", func(ctx: Dictionary) -> void:
+	if ctx.decision == "scatter":
+		ctx.decision = "surge")  # a swarm that never breaks
+```
+
+`world.enemies.mind` tells and changes: `decision_of(slot)`, `swarm_of(slot)` (`members`, `centre`, `peer`),
+`decide(swarm, decision, seconds)`, `swarms` (id -> swarm). The rules `enemy_flock_from` (0: no swarm minds),
+`enemy_flock_link`, `enemy_flock_wings`, `enemy_flock_losses` and `enemy_flock_bite` set the common numbers.
+
 ### Enemy deaths
 
 Without a word about it, a dead enemy burns away in pieces, like paper (`src/client/enemy_burn.gd`). An animated model
@@ -1582,7 +1682,8 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 `comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
 How it looks in flight: `shape` is `"ball"` (the default) or `"rock"`, an irregular faceted stone that tumbles;
-`glow` is how bright it shines (8 by default, for shots of light and fire, whose ball is stretched into a streak).
+`glow` is how bright it shines (8 by default, for shots of light and fire: a ball of flame of `color` with a hot heart
+and a torn tail behind it, drawn out along its flight).
 `"glow": 0.0` makes a solid thing of `color`, lit like the world, with an ink outline and a shadow. The two are free of
 each other: a glowing rock is a lump of lava, a ball that does not glow an iron shot.
 
@@ -2371,6 +2472,32 @@ child. The clips still pose it: the springs pull it back to that pose.
 `FlightLean.DEFAULTS`. It needs the bone `hips` and takes `chest`, `neck`, `head`, `thigh.L` and `thigh.R` where there are
 any; a model on the hero's skeleton does not lean.
 
+`sway` (since API 1.23) is how such a body answers what moves it: it goes into a pose for the way it flies, is thrown the
+other way as it starts and stops, leads a turn with its shoulders and is yanked by a blow.
+
+```gdscript
+"sway": {"speed": 6.0, "climb": 5.0, "turn": 3.5, "ground": 0.45}
+```
+
+The poses are clips of the model. One of up to 0.2 s is a pose held; a longer one is a loop, played round for as long as
+she has any of it, so that a long flight keeps moving. Only those the model has are used:
+
+| Clip | When she is all the way in it |
+| --- | --- |
+| `sway_ahead`, `sway_back`, `sway_right`, `sway_left` | Going that way at `speed` metres a second |
+| `sway_up`, `sway_down` | Rising or sinking at `climb` metres a second |
+| `sway_swung_ahead`, `sway_swung_back`, `sway_swung_right`, `sway_swung_left`, `sway_swung_up`, `sway_swung_down` | Her limbs went on that way: she has just stopped going ahead (`swung_ahead`), or just started to (`swung_back`), and so on |
+| `sway_turn_right`, `sway_turn_left` | Turning that way at `turn` radians a second |
+| `sway_struck` | A blow taken. Only the arms and legs take it, the torso is the `hurt` animation's |
+
+The poses are laid over whatever clip plays, and every part follows on a spring of its own: hips, chest, head, upper arms,
+hands with their fingers, thighs, shins, the left side a little behind the right. `ground` is the share left while the body
+stands on something, `amount` how much of it there is at all, `clips` names other clips for poses, `{"ahead": "lunge"}`.
+The bones are found by name (`hips`, `spine`, `chest`, `shoulder.R`, `upper_arm.R`, `hand.R`, `thigh.R`...); the defaults
+are `SwayLayer.DEFAULTS`. Nothing of it moves a body that is dead or stunned or that a clip has all of, and a model on the
+hero's skeleton does not sway. With `sway`, the sideways movement of an upper-body clip's root (a recoil) also shows while
+the body is on the move.
+
 `stance` (since API 1.21) is how the character stands in the lobby once its player is ready, `{"clip": "call", "at": 0.5}`:
 a clip of the model and, with `at`, the second it is held at (without it the clip goes on by its own loop). Without
 `stance` it takes the crouch, if the model has one; a walker (`rig`) braces low over its legs whatever it says.
@@ -2692,8 +2819,8 @@ same lookup, so a change reaches every use of them:
 | `burst` | A flash (`fx` events); `burst_<kind>` changes one kind only | `kind` |
 | `arcs` | Lightning from one point to others | `from, targets` |
 | `impact` | A blade meeting a body | `dir, power, sparks` |
-| `shockwave` | The ring of a stamp on the ground | `radius` |
-| `ability` | The ring where an ability was used | |
+| `shockwave` | A torn wave of dust running over the ground out to `radius` (a stamp, a blast) | `radius` |
+| `ability` | A thin torn front of light running over the ground where an ability was used (`position`: about the user's waist) | |
 | `treasure` | A container falling open | |
 | `enemy_rise`, `enemy_condense` | An enemy coming into the world, a walker or a flyer (see [Coming into the world](#coming-into-the-world)); `color` is that of its cold light | `radius, height, seconds, flat` |
 | `gain` | Money just paid: coins burst out of what paid and fly to the player, "+$25" over the spot (payments close by add up) | `amount, currency` ("" gold), `player` |
@@ -2701,7 +2828,7 @@ same lookup, so a change reaches every use of them:
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
 | `water_splash` | A player falls into water, on its surface | `power` (1: a jump from the bank), `player` |
 | `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
-| `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0) |
+| `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0), `normal` (the way the ground there faces; up for a shot without an area) |
 | `dash_trail` | What a dash leaves behind (`play` gets the player as `args.player`) | `player` |
 | `slide_ward`, `slide_slick`, `slide_cut`, `blade_trail` | What stays on the hero in a slide or a blow: `color` only | |
 
@@ -3401,7 +3528,8 @@ A telegraph lying where the tide covers the ground is drawn on the sea above it,
 judged from the ground.
 
 **A lobbed shell.** `"lob": "<projectile id>"` shows that projectile arcing from the caster into the first circle over
-the windup. It is only a picture: the circle is what hits.
+the windup, and bursting there as the blow lands (its `impact_vfx`, else `projectile_impact`, with `radius` of the
+circle). It is only a picture: the circle is what hits.
 
 **Knockback.** `knock` and `knock_up` (m/s, along the ground and up) fling the players an attack of any shape hits. With
 `"shove": true` it flings the other enemies in it too, without hurting them; wide ones and those with `control_resist` fly
@@ -3651,7 +3779,8 @@ one hanging under a ceiling or an overhang they leap at, one above them they cli
 drops onto a player below. Not the whole pack goes: the `enemy_climb_share` rule says how many, the rest wait at
 the foot.
 
-On the way there and round their target, enemies go by their [moods and swarm](#moods-and-swarms).
+On the way there and round their target, enemies go by their [moods and swarm](#moods-and-swarms), and the swarming
+kinds by their [swarm mind](#swarm-minds).
 
 Every living enemy, flyers and bosses too, is floor for heroes: they land and stand on it, are carried along and
 jump off again; one that walks on its legs (`surface_walk`) goes over small ones and climbs big ones. It takes no
@@ -3778,6 +3907,11 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_horde_from` | 40 | 0-100000 | So many enemies after one player are a horde with no tactics at all; 0: never |
 | `enemy_wave_time` | 6 | 1-60 | Seconds of a swarm's wave of attack |
 | `enemy_lull_time` | 1.4 | 0-30 | Seconds of the lull between two waves; 0: none |
+| `enemy_flock_from` | 8 | 0-1000 | So many of a swarming kind near each other have one mind, see [Swarm minds](#swarm-minds); 0: never |
+| `enemy_flock_link` | 3.5 | 1-10 | How near they are for that, metres |
+| `enemy_flock_wings` | 1 | 0-2 | How far a swarm opens to close in from two sides; 0: straight |
+| `enemy_flock_losses` | 0.34 | 0-1 | The share of a swarm lost at once that breaks it for a moment; 0: never |
+| `enemy_flock_bite` | 1.3 | 0.5-3 | How much sooner a member's bite comes round while its swarm comes on in a wave after a player on the move (standing, and a single enemy: 1.75) |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
@@ -4415,6 +4549,7 @@ during a run unless a handler lowers it.
 | `enemy.spawned` | `world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one) |
 | `enemy.mood` | `world, enemy` (slot), `was` (mood id, empty for none), `mood` (mutable id), `seconds` (mutable): a lone enemy takes up a mood (EnemyTactics) |
 | `enemy.swarm` | `world, peer, count, lull` (mutable), `seconds` (mutable): the swarm round a player changes its mind: a wave of attack or a lull (also when it forms) |
+| `enemy.flock` | `world, swarm` (id), `peer, count, horde` and mutable `decision` ("rush", "come", "surge", "circle", "scatter", "gather"), `seconds`: a swarm with one mind changes what it does (SwarmMind) |
 | `enemy.killed` | `world, attacker, enemy, def_id, tags, position, elite` (id or empty) |
 | `enemy.target` | `world, enemy (slot)` and mutable `target` (body reference, kind "none" for nobody): an enemy picks whom to go for, about five times a second, only while somebody listens |
 | `ally.died` | `world, attacker, enemy (slot), def_id, position, owner` (body reference): an ally of the players fell; no gold, no kill, no `enemy.killed` |
@@ -4434,7 +4569,7 @@ during a run unless a handler lowers it.
 | `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
-| `server.load` | `level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
+| `server.load` | `level, spawn_scale, far, lod_every, flock` (all but `level` mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
 | `chest.roll` | `world, tier, player` (whom it is for; kind "none" when not known), `packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |

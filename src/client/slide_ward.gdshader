@@ -1,7 +1,7 @@
 shader_type spatial;
 // The shell over a hero who cannot be hurt (slide_ward.gd): only its rim shows, with cel streaks of the slide's
 // ghostly liquid running back along it, so the hero stays in plain sight.
-render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform vec4 color : source_color = vec4(0.3, 0.85, 1.0, 1.0);
 uniform float strength : hint_range(0.0, 1.0) = 1.0;

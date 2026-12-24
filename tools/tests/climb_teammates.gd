@@ -1,7 +1,8 @@
 extends Node
 ## A body that runs on walls holding on to a teammate (TeammateHold): taken hold of by a jump or a landing, never by
 ## running past; carried along; pushing off and letting go; the carrier dying, being moved and leaving; two such bodies;
-## the client's prediction against the server under latency. Exits with code 1 if a check fails.
+## the client's prediction against the server under latency; feet that stay over the ground, held and let go. Exits
+## with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/climb_teammates.gd
 
@@ -31,7 +32,7 @@ func _physics_process(_delta: float) -> void:
 	for check: Callable in [_check_running_past, _check_jump_and_carried, _check_landing, _check_leap,
 			_check_spawn,
 			_check_leaving, _check_losing,
-			_check_two, _check_friendly_fire, _check_rule, _check_drawn]:
+			_check_two, _check_friendly_fire, _check_rule, _check_drawn, _check_over_ground]:
 		check.call()
 		_clear()
 	_check_prediction()
@@ -297,6 +298,78 @@ func _check_prediction() -> void:
 	_check("yet both put it at the same place for every frame (m)", gap, 0.0, 0.12)
 	_check("and both pushed off", [TeammateHold.holding(server.motor), TeammateHold.holding(copy.motor)], [false, false])
 	client.queue_free()
+
+
+## Low on a teammate's side the feet would reach under the ground, and one let go there in the wedge under a thing that
+## leans out of it fell through the world. On a flat ground of its own, high over the level.
+func _check_over_ground() -> void:
+	var base := Vector3(10.0, 200.0, 10.0)
+	var flat := ConcavePolygonShape3D.new()
+	var h := 40.0
+	flat.set_faces(PackedVector3Array([Vector3(-h, 0.0, -h), Vector3(h, 0.0, -h), Vector3(h, 0.0, h),
+		Vector3(-h, 0.0, -h), Vector3(h, 0.0, h), Vector3(-h, 0.0, h)]))
+	_solid(flat, Transform3D(Basis(), base))
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(4.6, 0.6, 6.0)
+	var rock := _solid(slab, Transform3D(Basis(), base + Vector3(0.0, 50.0, 0.0)))
+	var lowest := 0.0
+	for k in 8:
+		var mate := _player("walker", base + Vector3(0.0, 0.05, 0.0))
+		var walker := _player("walker", base + Vector3(0.0, 0.05, 1.6))
+		_hold(walker, mate, Vector3(cos(TAU * k / 8.0), -0.25, sin(TAU * k / 8.0)))
+		_step(walker)
+		lowest = minf(lowest, walker.position.y - base.y)
+		_clear()
+	_check("held low on a teammate its feet stay on the ground (m under)", lowest, 0.0, 0.01)
+	# Each number is a slab's tilt and place, a hold and a way of letting go that once ended in the void.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5232
+	var tilt := rng.randf_range(0.15, 1.4) * (1.0 if rng.randf() < 0.5 else -1.0)
+	var turn := Basis.from_euler(Vector3(0.0, rng.randf_range(-PI, PI), tilt))
+	var at := base + Vector3(rng.randf_range(-3.0, 3.0), rng.randf_range(-0.4, 1.4), rng.randf_range(-3.0, 3.0))
+	rock.global_transform = Transform3D(turn, at)
+	PhysicsServer3D.body_set_state(rock.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, rock.global_transform)
+	rng.randi()
+	var mate := _player("walker", base + Vector3(0.0, 0.05, 0.0))
+	var walker := _player("walker", base + Vector3(0.0, 0.05, 8.0))
+	walker.teleport(mate.position + Vector3(0.0, 0.1, 1.6))
+	walker.motor = PlayerMotor.new_state()
+	var a := rng.randf_range(-PI, PI)
+	_hold(walker, mate, Vector3(cos(a), rng.randf_range(-0.3, 0.3), sin(a)))
+	var yaw := rng.randf_range(-PI, PI)
+	var move := Vector2.ZERO
+	for i in rng.randi_range(1, 40):
+		_world.tick += 1
+		_step(mate)
+		if i % 8 == 0:
+			move = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+			yaw = rng.randf_range(-PI, PI)
+		_step(walker, move, yaw)
+	mate.alive = false
+	for i in 90:
+		_world.tick += 1
+		_step(walker, move, yaw)
+	_check("let go in a wedge under a leaning slab it stays over the ground", walker.position.y > base.y - 1.0, true)
+
+
+func _solid(shape: Shape3D, place: Transform3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	var node := CollisionShape3D.new()
+	node.shape = shape
+	body.add_child(node)
+	_world.add_child(body)
+	body.global_transform = place
+	PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, place)
+	return body
+
+
+## Puts `p` on `mate`, the way out of their middle given.
+func _hold(p: Player, mate: Player, way: Vector3) -> void:
+	var grip := SurfaceWalk.fresh()
+	grip.append([mate.peer_id, way.normalized()])
+	p.motor.grip = grip
+	p.motor.grounded = true
 
 
 ## How see-through the meshes of a drawn body are, the most of them.

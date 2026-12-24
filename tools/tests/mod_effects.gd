@@ -53,27 +53,24 @@ func _last_child() -> Node:
 	return _stage.get_child(_stage.get_child_count() - 1)
 
 
+## The radius and the colour of the wave on the ground drawn last.
 func _ring() -> Array:
 	var mi := _last_child() as MeshInstance3D
-	var ring := mi.mesh as TorusMesh
-	var mat := mi.material_override
-	return [ring.outer_radius, mat]
+	return [(mi.mesh as PlaneMesh).size.x * 0.5, (mi.material_override as ShaderMaterial).get_shader_parameter("color")]
 
 
 func _check_builtins() -> void:
 	Fx.ability(_stage, Vector3.ZERO, Color.GREEN)
-	_check("the game's ring", snappedf(_ring()[0], 0.01), 0.7)
+	_check("the game's ring", snappedf(_ring()[0], 0.01), Fx.FRONT_RADIUS)
 	Fx.shockwave(_stage, Vector3.ZERO, 2.0)
-	var mat := _ring()[1] as StandardMaterial3D
-	_check("... and its shockwave", mat.albedo_color, Color(0.7, 0.92, 1.0, 0.5))
+	_check("... and its shockwave", _ring(), [2.0, Color(0.7, 0.92, 1.0, 1.0)])
 
 	_api.vfx({"id": "shockwave", "color": Color.RED})
 	Fx.shockwave(_stage, Vector3.ZERO, 2.0)
-	_check("a mod recolours a built-in effect, also for existing Fx calls",
-		(_ring()[1] as StandardMaterial3D).albedo_color, Color(1.0, 0.0, 0.0, 0.5))
+	_check("a mod recolours a built-in effect, also for existing Fx calls", _ring()[1], Color(1.0, 0.0, 0.0, 1.0))
 	_api.vfx({"id": "ability", "size": 2.0})
 	Fx.ability(_stage, Vector3.ZERO, Color.GREEN)
-	_check("... or resizes one", snappedf(_ring()[0], 0.01), 1.4)
+	_check("... or resizes one", snappedf(_ring()[0], 0.01), Fx.FRONT_RADIUS * 2.0)
 	_api.vfx({"id": "ability", "duration": 3.0})
 	_check("... a later change keeps the earlier", [Content.vfx.ability.size, Content.vfx.ability.duration], [2.0, 3.0])
 
@@ -123,8 +120,8 @@ func _check_own() -> void:
 	EffectLoad.reset()
 	_api.vfx({"id": "t_fire", "base": "shockwave", "color": Color.ORANGE, "size": 2.0})
 	var fire := Fx.play("t_fire", _stage, {"radius": 3.0}) as MeshInstance3D
-	_check("a new one made of a built-in", (fire.material_override as StandardMaterial3D).albedo_color,
-		Color(Color.ORANGE, 0.5))
+	_check("a new one made of a built-in", (fire.material_override as ShaderMaterial).get_shader_parameter("color"),
+		Color(Color.ORANGE, 1.0))
 	_check("an unknown id draws nothing", Fx.play("t_nothing", _stage), null)
 	_api.vfx({"id": "burst_frost", "play": _record("burst_frost")})
 	_drawn.clear()

@@ -3,6 +3,8 @@ class_name HookList
 ##   godot --headless --path . --script res://tools/gen_hook_docs.gd
 
 
+# One literal a hook, however long: tools/gen_hook_docs.gd reads the declarations from this file as text.
+# gdlint: disable=max-line-length
 static func declare_all() -> void:
 	# On each client, for the visuals, sounds and interface of client and both mods.
 	Hooks.declare("menu.ready", "`menu, box` (the main menu's column of buttons: add your own, move or remove the game's, which are its children by name)", "client")
@@ -109,6 +111,7 @@ static func declare_all() -> void:
 	Hooks.declare("enemy.spawned", "`world, enemy (slot), def_id, items, elite` (id, empty for an ordinary one)")
 	Hooks.declare("enemy.mood", "`world, enemy` (slot), `was` (mood id, empty for none), `mood` (mutable id), `seconds` (mutable): a lone enemy takes up a mood (EnemyTactics)")
 	Hooks.declare("enemy.swarm", "`world, peer, count, lull` (mutable), `seconds` (mutable): the swarm round a player changes its mind: a wave of attack or a lull (also when it forms)")
+	Hooks.declare("enemy.flock", "`world, swarm` (id), `peer, count, horde` and mutable `decision` (\"rush\", \"come\", \"surge\", \"circle\", \"scatter\", \"gather\"), `seconds`: a swarm with one mind changes what it does (SwarmMind)")
 	Hooks.declare("enemy.killed", "`world, attacker, enemy, def_id, tags, position, elite` (id or empty)")
 	Hooks.declare("enemy.target", "`world, enemy (slot)` and mutable `target` (body reference, kind \"none\" for nobody): an enemy picks whom to go for, about five times a second, only while somebody listens")
 	Hooks.declare("ally.died", "`world, attacker, enemy (slot), def_id, position, owner` (body reference): an ally of the players fell; no gold, no kill, no `enemy.killed`")
@@ -129,7 +132,7 @@ static func declare_all() -> void:
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`, `enemy` (false for a player), `body` (its reference, {} if unknown), `world` (null if unknown); `stats` already holds what effects and `world.set_modifier` add", "both")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")
 	Hooks.declare("director.rate", "`world, rate`")
-	Hooks.declare("server.load", "`level, spawn_scale, far, lod_every` (the last three mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS)")
+	Hooks.declare("server.load", "`level, spawn_scale, far, lod_every, flock` (all but `level` mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS)")
 	Hooks.declare("director.spawn", "`world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult`")
 	Hooks.declare("level.fauna", "`world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`)")
 	Hooks.declare("chest.roll", "`world, tier, player` (whom it is for; kind \"none\" when not known), `packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force)")

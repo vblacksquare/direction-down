@@ -6,7 +6,7 @@
 """Makes every sound effect of the base game.
 
 Blows, shots, creatures and footsteps are cut from recordings: recorded.py. Everything with a note in it, the
-loops and the menus are synthesized here from layers. Without the recordings only these are made.
+loops and the menus are synthesized here from layers. Without the recordings (fetch.py downloads them) only these are made.
 
     uv run tools/sounds/make_sounds.py              # all of them into mods/core/sounds
     uv run tools/sounds/make_sounds.py hit step     # only these
@@ -18,6 +18,7 @@ and changing one recipe leaves the others alone. Notes are in E minor, the key o
 Check the result with tools/sounds/measure.py. Needs uv (or Python with numpy and scipy).
 """
 import argparse
+import json
 import multiprocessing
 import os
 import wave
@@ -35,6 +36,10 @@ from kit import *  # noqa: F403: the vocabulary of this file
 from kit import RECIPES, bell, ghost, sound, spread
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "core", "sounds")
+# How loud a sound's files are, as measure.py measures: the volumes in the game (volume_db) were set for this. A recipe
+# may change what it is made of without moving the mix.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "levels.json"), encoding="utf-8") as _levels:
+    LEVELS = json.load(_levels)
 
 
 # --- Weapons and abilities ---------------------------------------------------
@@ -640,8 +645,20 @@ def make(name, out):
     # One volume_db serves all variants, so none may stick out: the loud ones come down to the quietest.
     heard = [loudness(x.reshape(len(x), -1), SR) for x in made]
     for i, x in enumerate(made):
-        write(os.path.join(out, path + ("_loop" if loop else "_%02d" % (i + 1)) + ext), x * db(min(heard) - heard[i]))
+        x = at_level(x, LEVELS[name]) if name in LEVELS else x * db(min(heard) - heard[i])
+        write(os.path.join(out, path + ("_loop" if loop else "_%02d" % (i + 1)) + ext), x)
     return variants
+
+
+def at_level(x, level):
+    """As loud as `level`; peaks that would stand out above -1 dB are rounded off."""
+    gain, top, knee = 1.0, db(-1.0), db(-5.0)
+    for _ in range(4):
+        y = x * gain
+        over = np.maximum(np.abs(y) - knee, 0.0)
+        y = np.where(over > 0.0, np.sign(y) * (knee + (top - knee) * np.tanh(over / (top - knee))), y)
+        gain *= db(level - loudness(y.reshape(len(y), -1), SR))
+    return y
 
 
 def recordings_of(name):
@@ -662,7 +679,7 @@ def main():
     if not recorded.available():
         needed = [n for n in names if recordings_of(n)]
         if args.names and needed:
-            raise SystemExit("%s: made from recordings, which are not under %s (set DD_SOUND_LIBRARY)"
+            raise SystemExit("%s: made from recordings, which are not under %s (run fetch.py)"
                 % (", ".join(needed), recorded.library()))
         names = [n for n in names if n not in needed]
         print("skipping %d sounds: no recordings under %s" % (len(needed), recorded.library()))

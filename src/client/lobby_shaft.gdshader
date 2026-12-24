@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled, fog_disabled;
 // The light a teammate comes out of on the lobby's stage (LobbyFigure): brightest at the floor, gone before the top
 // and thinned to nothing at its sides, so that it hides nobody beside it.
 

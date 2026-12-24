@@ -12,6 +12,9 @@ const PRIORITY := VoidFog.PRIORITY + 3
 const SHAPES_PRIORITY := PRIORITY + 1
 ## The soft smoke of the shot is drawn over its beam (OrbitalSight draws it at PRIORITY + 2).
 const SOFT_PRIORITY := PRIORITY + 3
+const FLAMES_SHADER := preload("res://src/client/hellfire_flames.gdshader")
+const OUTLINE_SHADER := preload("res://src/client/hellfire_outline.gdshader")
+const SOFT_SHADER := preload("res://src/client/hellfire_soft.gdshader")
 ## Clumps of flame in each row of the wall at the front, the usual way and with the volumetric fog switched off in the
 ## settings; the second number of every pair below is for that too.
 const WALL := [340, 190]
@@ -106,15 +109,12 @@ func _init() -> void:
 	if Hooks.has_handlers("finale.look"):
 		_look = Hooks.emit("finale.look", {"part": "fire", "look": _look}).look
 	_ground = _material(preload("res://src/client/hellfire.gdshader"), PRIORITY)
-	var flames := preload("res://src/client/hellfire_flames.gdshader")
-	var outline := preload("res://src/client/hellfire_outline.gdshader")
-	_wall_material = _material(flames, SHAPES_PRIORITY, {"moving": true}, _material(outline, SHAPES_PRIORITY, {"moving": true}))
-	_fires_material = _material(flames, SHAPES_PRIORITY, {}, _material(outline, SHAPES_PRIORITY))
-	_far_material = _material(flames, SHAPES_PRIORITY)
-	var soft := preload("res://src/client/hellfire_soft.gdshader")
-	_smoke_material = _material(soft, SHAPES_PRIORITY, {"kind": 2})
-	_wave_material = _material(soft, SOFT_PRIORITY, {"kind": 1})
-	_foot_material = _material(soft, SOFT_PRIORITY, {"kind": 0})
+	_wall_material = _material(FLAMES_SHADER, SHAPES_PRIORITY, {"moving": true}, _material(OUTLINE_SHADER, SHAPES_PRIORITY, {"moving": true}))
+	_fires_material = _material(FLAMES_SHADER, SHAPES_PRIORITY, {}, _material(OUTLINE_SHADER, SHAPES_PRIORITY))
+	_far_material = _material(FLAMES_SHADER, SHAPES_PRIORITY)
+	_smoke_material = _material(SOFT_SHADER, SHAPES_PRIORITY, {"kind": 2})
+	_wave_material = _material(SOFT_SHADER, SOFT_PRIORITY, {"kind": 1})
+	_foot_material = _material(SOFT_SHADER, SOFT_PRIORITY, {"kind": 0})
 	_air = _material(preload("res://src/client/hellfire_embers.gdshader"), SHAPES_PRIORITY)
 
 	var quad := QuadMesh.new()

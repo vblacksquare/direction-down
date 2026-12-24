@@ -1,11 +1,14 @@
 {
 	"id": "example_journey",
 	"name": "Example: Journey",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-journey",
 	"api": "1.11",
 	"side": "both",
+	"tags": ["mode", "progression"],
 	"entry": "main.gd",
-	"languages": ["ru", "en"]
+	"languages": ["ru", "en"],
+	"description": {"ru": "Несколько планет подряд: смерть босса ведёт дальше и возвращает павших.",
+		"en": "Several planets in a row: a boss's death leads on and brings the fallen back."}
 }

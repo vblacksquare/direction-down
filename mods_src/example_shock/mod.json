@@ -1,11 +1,14 @@
 {
 	"id": "example_shock",
 	"name": "Example: Shock Tip",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-shock",
 	"api": "1.0",
 	"side": "both",
+	"tags": ["item", "shock"],
 	"entry": "main.gd",
-	"languages": ["ru", "en"]
+	"languages": ["ru", "en"],
+	"description": {"ru": "Один новый предмет с эффектом при попадании. Достаётся и игрокам, и врагам.",
+		"en": "One new item with an on-hit effect, for players and for enemies the director arms."}
 }

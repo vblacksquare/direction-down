@@ -36,5 +36,6 @@ func film(w: World, t: float, delta: float) -> void:
 	var way := Vector3(WAY.x, 0.0, WAY.y)
 	var side := way.cross(Vector3.UP)
 	var a: float = curve([[0.0, 0.35], [2.2, 0.8], [length, 1.5]], t)
-	aim(p + (way * cos(a) + side * sin(a)) * 4.3 + Vector3.UP * float(curve([[0.0, 1.0], [1.8, 0.7], [length, 1.4]], t)), p + Vector3.UP * float(curve([[0.0, 1.0], [1.0, 1.1], [1.6, 1.5], [2.2, 0.9], [length, 1.0]], t)), 60.0)
+	aim(p + (way * cos(a) + side * sin(a)) * 4.3 + Vector3.UP * float(curve([[0.0, 1.0], [1.8, 0.7], [length, 1.4]], t)),
+		p + Vector3.UP * float(curve([[0.0, 1.0], [1.0, 1.1], [1.6, 1.5], [2.2, 0.9], [length, 1.0]], t)), 60.0)
 	sway(t, 0.006)

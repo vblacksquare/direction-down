@@ -64,12 +64,12 @@ func _run() -> void:
 	_finish("enemy_tactics")
 
 
-## A new, empty enemy world (slots, generations and clock from the start) with the rng at `seed_`, the player standing.
-func _fresh(seed_: int, tactics: bool = true) -> EnemyWorld:
+## A new, empty enemy world (slots, generations and clock from the start) with the rng at `seed_value`, the player standing.
+func _fresh(seed_value: int, tactics: bool = true) -> EnemyWorld:
 	for k in 90:  # let what is in the air come down
 		_world.projectiles.step(DT)
 	_world.enemies = EnemyWorld.new(_world)
-	_world.rng.seed = seed_
+	_world.rng.seed = seed_value
 	if tactics:
 		_world.reset_rule("enemy_mood_time", "test")
 		_world.reset_rule("enemy_swarm_from", "test")
@@ -175,8 +175,8 @@ func _check_ranged() -> void:
 		var travelled := 0.0
 		var moods := {}
 		for with: int in [0, 1]:
-			for seed_: int in [4, 5, 6]:
-				var e := _fresh(seed_, with == 1)
+			for seed_value: int in [4, 5, 6]:
+				var e := _fresh(seed_value, with == 1)
 				var i := _crowd([id], 1)[0]
 				var count := e.attack_count[i]
 				for n in 1800:
@@ -342,8 +342,8 @@ func _check_damage() -> void:
 			["spider", 35], ["golem", 8], ["coast_hopper", 10]]:
 		var dealt := [0.0, 0.0]
 		for with: int in [0, 1]:
-			for seed_: int in ([11, 12, 13, 14] if case[1] < 30 else [11, 12]):
-				_fresh(seed_, with == 1)
+			for seed_value: int in ([11, 12, 13, 14] if case[1] < 30 else [11, 12]):
+				_fresh(seed_value, with == 1)
 				_crowd([case[0]], case[1])
 				for n in 1800:
 					_step()
@@ -355,8 +355,8 @@ func _check_damage() -> void:
 
 func _check_same() -> void:
 	var runs: Array = []
-	for seed_: int in [21, 21, 22]:
-		var e := _fresh(seed_)
+	for seed_value: int in [21, 21, 22]:
+		var e := _fresh(seed_value)
 		var mixed := _crowd(["spider", "spider", "wisp", "golem"], 14)
 		var seen := 0
 		for n in 600:

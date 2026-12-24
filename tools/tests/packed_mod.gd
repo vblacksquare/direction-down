@@ -73,6 +73,8 @@ func _check_sounds() -> void:
 	if hum:
 		_check("... at its volume", hum.volume_db, -3.0)
 	_check("a packed .mp3 plays", Sfx.play("packed_click") != null, true)
+	# The same file twice on purpose: the second call must give the object of the first.
+	# gdlint: ignore=comparison-with-itself
 	_check("a file is read once", ModFiles.audio(DIR + "sounds/beep.wav") == ModFiles.audio(DIR + "sounds/beep.wav"), true)
 	var replaced := ModFiles.audio("res://mods/core/" + Fixture.REPLACED)
 	_check("the pack's file replaces the game's", snappedf(replaced.get_length(), 0.01), Fixture.WAV_LENGTH)

@@ -79,6 +79,8 @@ var _spread := false
 var _rested_at := 0
 ## What is being made on a thread for this level, null when nothing is.
 var _prep: LevelPrep
+## Files being read for this level (_fetch).
+var _fetching: Array[String] = []
 var _high: Array[Vector3] = []
 var _high_known := false
 ## Top surface height per HCELL x HCELL cell (terrain and box props; no overhangs). Ground enemies use it
@@ -238,12 +240,14 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 func _fetch(paths: PackedStringArray) -> Array[Resource]:
 	var out: Array[Resource] = []
 	for path in paths:
-		ResourceLoader.load_threaded_request(path)
+		FileLoads.ask(path)
+		_fetching.append(path)
 	for path in paths:
-		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		while FileLoads.busy(path):
 			Perf.step()
 			await _next_frame()
-		var got := ResourceLoader.load_threaded_get(path)
+		var got := FileLoads.take(path)
+		_fetching.erase(path)
 		if got:
 			out.append(got)
 	_rested_at = Time.get_ticks_msec()
@@ -288,8 +292,10 @@ func _next_frame() -> void:
 		await tree.process_frame
 
 
-## Left while it was being built: the thread is waited for.
+## Left while it was being built: the threads are waited for.
 func _exit_tree() -> void:
+	_fetching.map(FileLoads.drop)
+	_fetching.clear()
 	if _prep:
 		LevelPrep.give_up(_prep)
 		_prep.finish()

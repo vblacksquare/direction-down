@@ -8,13 +8,15 @@ extends Node3D
 const LENS := 0.15
 ## The picture sways in full this deep under the surface, metres.
 const SWAY_DEPTH := 0.3
+const DIM_SHADER := preload("res://src/client/underwater_dim.gdshader")
+const HAZE_SHADER := preload("res://src/client/underwater_haze.gdshader")
 
 ## How far the eye is under the surface, metres; 0 above it or where there is no water.
 var depth := 0.0
 ## What it does to the sound.
 var muffle := WaterMuffle.new(self)
-var _dim := _material(preload("res://src/client/underwater_dim.gdshader"), 126)
-var _haze := _material(preload("res://src/client/underwater_haze.gdshader"), 127)
+var _dim := _material(DIM_SHADER, 126)
+var _haze := _material(HAZE_SHADER, 127)
 var _lens := ShaderMaterial.new()
 var _picture: CanvasLayer
 
@@ -53,7 +55,7 @@ func update(level: Level, camera: Camera3D) -> void:
 ## For EffectWarmup: all of it as it is drawn under water, for a camera at `at` far under the map. A camera over the
 ## map draws nothing of it.
 static func sample(parent: Node, at: Vector3) -> void:
-	for shader: Shader in [preload("res://src/client/underwater_dim.gdshader"), preload("res://src/client/underwater_haze.gdshader")]:
+	for shader: Shader in [DIM_SHADER, HAZE_SHADER]:
 		var m := _material(shader, 126)
 		m.set_shader_parameter("surface", at.y + 50.0)
 		var quad := _screen(m)

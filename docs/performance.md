@@ -184,6 +184,8 @@ with nothing happening to them) are simulated by their rank in distance:
 The order comes from positions and counts only, so the same seed gives the same horde. Whatever happens to one (a
 hit, a push, fire, a hold, a toss) wakes it at once and it takes the full step while that lasts.
 
+Below `horde_live` the same cheap step is taken by the members of a swarm with one mind, see [Swarm minds](#swarm-minds).
+
 Snapshots, above 1,500 enemies:
 
 - a record is encoded only when it is sent; only those near a player are looked at every snapshot, the rest in turns;
@@ -239,6 +241,50 @@ Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
   the same scene about 25 ms against 21.
 - **A real network** was not measured: the figures are bytes before compression.
 
+## Swarm minds
+
+Eight or more of a swarming kind near each other have one mind (`SwarmMind`, [modding](modding.md#swarm-minds)): one
+prey, one question of the path field and one decision for all of them. A member beyond 4 m of its player takes the cheap
+step of a horde instead of the full one (no body physics against its neighbours, one step in two beyond 9 m) and thinks
+of its way five times a second. `LoadControl`'s first level now only widens this: plain melee kinds join, the cheap step
+starts nearer and comes less often; spawns are cut from the second level on, as before.
+
+Before and after (`perf.sh server`, 2 players, 1800 ticks, three alternating runs each, medians, M-series Mac with other
+work running). The tick in ms: mean / median / 99th percentile.
+
+| Enemies | Before | After |
+|---|---|---|
+| 300, the usual mix | 3.74 / 3.72 / 4.69 | 3.83 / 3.82 / 4.47 |
+| 500, the usual mix | 6.50 / 6.52 / 7.57 | 6.33 / 6.31 / 7.52 |
+| 500, the first cut of spawns under load | 7.33 / 7.27 / 9.17 | 6.88 / 6.85 / 8.36 |
+| 500, the hardest level of load | 7.19 / 7.20 / 8.83 | 6.68 / 6.64 / 8.47 |
+| 300, spiders only (the same code, `enemy_flock_from` 0 and 8, 900 ticks) | 4.72 / 4.75 / 6.02 | 3.89 / 3.89 / 5.60 |
+
+The live server with two bots (`bench.sh`, median of the sampled ticks, `ENEMIES=300` six alternating runs, 500 three):
+300: 4.32 ms before, 4.13 after (single runs 2.9-4.9, no difference to speak of); 500: 5.75 before, 4.49 after.
+
+A horde (`RUNS=3 perf.sh horde 2000 1`) is as before or a little cheaper: 2.95 and 2.55 ms at 500 spiders, 8.09 and 7.96
+at 2,000. Above `horde_live` alive the horde's own ranks are in charge and no swarm minds are made of its members.
+
+- At 300 of the usual mix there is nothing to gain (0.1 ms dearer): only the pack animals swarm, and most of the mix is
+  not them. The gain is where they are many.
+- The rows under load and of spiders only were taken on a busier machine, before the last two changes to how members
+  steer and bite; compare them within the row.
+- To each client: snapshots 26,850 B/s either way; events 17,991 and 18,357 B/s at 300, 25,432 and 25,343 at 500. Nothing
+  new is sent.
+
+In the bot's runs (`tools/playtest`, one spearman, one planet of 8 minutes, the same 80 seeds before and after) a swarm
+is no harder than a crowd of singles: blows taken 45.4 and 44.3 a minute (standard error of the difference 2.5), spider
+strikes 11.9 and 13.8 (1.5), seconds to kill an enemy 6.8 and 6.8, kills 26.4 and 26.3 a minute, runs ended by death
+68% and 55% (8). A flock keeps up with whoever runs from it, so members give way between bites, and bite less often in
+a wave after a player on the move (`enemy_flock_bite`) than an enemy on its own; without both, spider strikes were up by
+40%. Against one who stands they bite as singles do.
+
+**Bodies are not merged** (one tougher body in place of several) even under the heaviest load. A far member already
+costs little more than half of what a single enemy costs (6.6 against 11 µs a step); what merging would save besides is
+paid for by enemies vanishing and others growing tougher before the player's eyes, and by drops and kill counts that no
+longer match what was seen. Cutting spawns stays the last resort.
+
 ## What was done
 
 - **Changes of level** are prepared on threads and put together over frames on both sides; the next level is made
@@ -261,6 +307,10 @@ textures, the models, sounds and icons, and the effect warm-up all ask the same 
 files on Godot's loader threads, picture and animation data on worker threads. What the level does not decide is made
 while the first level loads (`MatchPrep`).
 
+- **One worker thread stays free.** A file read on a loader thread brings materials, and that thread stands still
+  until other worker threads have compiled their shaders. With a file on every thread nobody is left to do it: the
+  game hung while joining, every time on two threads and every second time on four. Files are asked for through
+  `FileLoads`, never of `ResourceLoader` directly; `tools/tests/join_threads.sh` joins with few threads.
 - **Cores.** A client and its local server build the same level at once. Each takes `LoadBudget.workers()` threads,
   half the cores but one (a dedicated server takes all). GDScript on many threads mostly waits for its own locks, so
   half as many are no slower.

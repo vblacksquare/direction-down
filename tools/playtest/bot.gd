@@ -8,7 +8,7 @@ extends RefCounted
 const Nav := preload("res://tools/playtest/nav.gd")
 const Senses := preload("res://tools/playtest/senses.gd")
 
-## What tells a weak player from a good one. reaction: seconds; aim: standard deviation of the aim, radians; turn:
+## What tells a weak player from a good one (0, 0.5 and 1 of a skill; skill_of mixes what lies between). reaction: seconds; aim: standard deviation of the aim, radians; turn:
 ## radians a second; miss: the chance an announced attack goes unnoticed; dodge: the chance an enemy's shot is
 ## sidestepped; dash, jump, slide: how readily; charged: the chance a spear is held for a full throw; focus: picks
 ## targets by what they are rather than by how near; boss: minutes on a planet before it goes for the boss.
@@ -29,6 +29,10 @@ const MAP_RANGE := 70.0
 ## Half the width of the camera's view, radians, and how near an enemy is noticed all round.
 const VIEW_HALF := 0.95
 const HEARD := 9.0
+## Skills by name, as numbers from 0 to 1.
+const LEVELS := {"weak": 0.0, "middling": 0.5, "good": 1.0}
+## Metres over the ground a flying hero fights at, a weak player and a good one.
+const HOVER := Vector2(3.0, 9.0)
 const DT := 1.0 / 60.0
 const VALUE := {"white": 1.0, "green": 3.0, "red": 9.0, "yellow": 9.0}
 
@@ -37,7 +41,8 @@ var p: Player
 var senses: Senses
 var nav: Nav
 var skill: Dictionary
-var skill_name := ""
+## The skill as a number, 0 (weak) to 1 (good).
+var level := 0.5
 var rng := RandomNumberGenerator.new()
 ## Shared by the bots of a run: {"boss_after": seconds on the planet, "level_start": run time, "seen": object ids,
 ## "visited": cells, "claims": object id -> [peer, run time it lapses]}.
@@ -83,17 +88,45 @@ var _stuck_wait := 2.0
 var _detour := 0.0
 var _detour_way := Vector3.ZERO
 var _explore := Vector3.INF
+## Seconds left in which it looks where it goes rather than at its target: a leap goes where one looks.
+var _look_ahead := 0.0
 
 
-func _init(p_world: World, player: Player, p_senses: Senses, p_skill: String, p_team: Dictionary, p_seed: int) -> void:
+## `p_skill`: a name of SKILLS or a number from 0 to 1. `reaction` (seconds) and `aim` (radians) say otherwise if >= 0.
+func _init(p_world: World, player: Player, p_senses: Senses, p_skill: String, p_team: Dictionary, p_seed: int,
+		reaction := -1.0, aim := -1.0) -> void:
 	world = p_world
 	p = player
 	senses = p_senses
-	skill_name = p_skill
-	skill = SKILLS[p_skill]
+	level = level_of(p_skill)
+	skill = skill_of(level)
+	if reaction >= 0.0:
+		skill.reaction = reaction
+	if aim >= 0.0:
+		skill.aim = aim
 	team = p_team
 	rng.seed = p_seed
 	yaw = rng.randf_range(-PI, PI)
+
+
+static func level_of(name_or_number: String) -> float:
+	if LEVELS.has(name_or_number):
+		return LEVELS[name_or_number]
+	return clampf(float(name_or_number), 0.0, 1.0) if name_or_number.is_valid_float() else 0.5
+
+
+## The skill at `at` (0 to 1): between the two named ones around it.
+static func skill_of(at: float) -> Dictionary:
+	var low: Dictionary = SKILLS["weak" if at < 0.5 else "middling"]
+	var high: Dictionary = SKILLS["middling" if at < 0.5 else "good"]
+	var t := at * 2.0 if at < 0.5 else at * 2.0 - 1.0
+	var out := {}
+	for key: String in low:
+		if low[key] is bool:
+			out[key] = high[key] if t >= 0.5 else low[key]
+		else:
+			out[key] = lerp(low[key], high[key], t)
+	return out
 
 
 ## A new level: nothing of the old one is known.
@@ -129,9 +162,8 @@ func frame() -> Array:
 	_aim()
 	_fight(pressed)
 	buttons |= _hands()
-	if _dash:
-		_dash = false
-		_press_ability("dash", pressed)
+	_burst(pressed)
+	buttons |= _wings()
 	var local := Basis(Vector3.UP, yaw).inverse() * _move
 	var move := Vector2(local.x, local.z).limit_length(1.0)
 	if _sprint:
@@ -151,6 +183,7 @@ func _timers() -> void:
 	_grasp_wait -= DT
 	_slide -= DT
 	_detour -= DT
+	_look_ahead -= DT
 	_path_age += DT
 	_strafe_wait -= DT
 	if _strafe_wait <= 0.0:
@@ -242,7 +275,8 @@ func _pick_target() -> void:
 
 func _choose_goal() -> void:
 	_remember()
-	var next := _wanted_goal()
+	# Aboard the ship there is one thing to do: stand on the hatch, and the rest follows.
+	var next := _goal("hatch", ShipBay.ORIGIN + ShipBay.HATCH, "hatch") if world.flight.on() else _wanted_goal()
 	if next.is_empty():
 		goal = {}
 		return
@@ -337,7 +371,7 @@ func _wanted_goal() -> Dictionary:
 			return _goal("boss", boss.point(), "boss")
 	# A camp once there is nothing to spend on close by.
 	var strong := _cards() >= 8 and health > 0.65
-	if strong and on_planet > 150.0 and skill_name != "weak" and (loot.is_empty() or _flat(here, loot.pos) > 45.0):
+	if strong and on_planet > 150.0 and level >= 0.25 and (loot.is_empty() or _flat(here, loot.pos) > 45.0):
 		var camp := _camp()
 		if not camp.is_empty():
 			return camp
@@ -346,7 +380,7 @@ func _wanted_goal() -> Dictionary:
 		return loot
 	if leader and leader != p:
 		return _goal("friend", leader.position, "friend%d" % leader.peer_id)
-	return _wander()
+	return _wander()  # gdlint: ignore=max-returns
 
 
 func _cards() -> int:
@@ -446,7 +480,7 @@ func _loot(around: Vector3, reach: float) -> Dictionary:
 			if p.gold < cost * 2.5:
 				continue
 		elif def.id == "altar_blood":
-			if health < 0.95 or skill_name == "weak" or _cards() < 6 \
+			if health < 0.95 or level < 0.25 or _cards() < 6 \
 					or not threats.is_empty() and threats[0].dist < 25.0:
 				continue
 			score += 15.0
@@ -559,9 +593,12 @@ func _steer() -> void:
 	var dangers := _dangers()
 	var keep := _keep()
 	var near: Array[Dictionary] = []
+	var high := _height() > 2.5
 	for t: Dictionary in threats:
 		if t.gap > keep.y + 4.0 or near.size() >= 24:
 			break
+		if high and not t.boss and t.def.projectile == "":
+			continue
 		near.append(t)
 	var want := Vector3.ZERO
 	var walking := false
@@ -583,6 +620,8 @@ func _steer() -> void:
 	_crowded = crowded
 	if crowded:
 		_sprint = true
+	if goal.get("kind", "") == "hatch":
+		fighting = false
 	if fighting and not target.is_empty():
 		var to: Vector3 = target.at - here
 		to.y = 0.0
@@ -629,12 +668,18 @@ func _steer() -> void:
 			var rise := world.level.height_at(step.x, step.z) - here.y
 			if rise > nav.climb and not (walking and way.dot(want) > 0.9):
 				score -= 8.0
-			if world.level.distance_outside(at) > 0.0:
-				score -= 20.0
+		# Not past the border; once there, the further back the better.
+		var outside := world.level.distance_outside(at)
+		if outside > 0.0:
+			var now := world.level.distance_outside(here)
+			score -= (outside - now) * 4.0 + (20.0 if now <= 0.0 else 0.0)
 		if score > best_score:
 			best_score = score
 			best = way
 	_move = best
+	if goal.get("kind", "") == "hatch":
+		# The room is its own place: straight across its floor.
+		_move = want
 	_reflexes(dangers, pressing, walking)
 
 
@@ -656,7 +701,7 @@ func _reflexes(dangers: Array, pressing: int, walking: bool) -> void:
 		elif _dash_wait <= 0.0 and danger.left < 0.5 and _move != Vector3.ZERO and rng.randf() < skill.dash:
 			_dash = true
 			_dash_wait = 0.8
-	if pressing > 0 and threats[0].gap < 2.2:
+	if pressing > 0 and not threats.is_empty() and threats[0].gap < 2.2:
 		if _dash_wait <= 0.0 and (health < 0.5 or pressing >= 5) and rng.randf() < skill.dash * 0.4:
 			_dash = true
 			_dash_wait = 1.0
@@ -685,6 +730,13 @@ func _way_to(to: Dictionary) -> Vector3:
 	var here := p.position
 	var dist := _flat(here, to.pos)
 	var arrive := 1.4
+	if to.kind == "hatch":
+		var way: Vector3 = to.pos - here
+		way.y = 0.0
+		# A fast hero needs metres to stop: let go of the keys in time, or it runs over the hatch and back for ever.
+		var speed := maxf(Vector2(p.velocity.x, p.velocity.z).dot(Vector2(way.x, way.z).normalized()), 0.0)
+		var brakes := speed * speed / (2.0 * PlayerMotor.tuned(p.stats, "ground_accel"))
+		return way.normalized() if way.length() - brakes > ShipBay.HATCH_HALF * 0.6 else Vector3.ZERO
 	match str(to.kind):
 		"zone":
 			arrive = float(world.evacuation.rules.radius) * 0.6
@@ -726,6 +778,9 @@ func _keep() -> Vector2:
 		elif def.hold and def.reach > 0.0:
 			kind = "guns"  # fired by an ability of its own, as the Walker's twin guns are
 	var keep: Vector2 = DISTANCE.get(kind, DISTANCE[""])
+	# What bursts round the caster has to get near: a flying hero does it from above.
+	if PlayerMotor.flies(p.stats):
+		keep = Vector2(3.0, 9.0)
 	if not target.is_empty() and target.boss:
 		keep = Vector2(maxf(keep.x, 8.0), maxf(keep.y, 14.0))
 	return keep
@@ -810,7 +865,7 @@ func _aim() -> void:
 		point = _grasp.at
 		weapon_speed = 0.0
 		drop = 0.0
-	elif not target.is_empty():
+	elif not target.is_empty() and _look_ahead <= 0.0:
 		point = target.at
 	if point == Vector3.INF:
 		# Looks where it goes.
@@ -889,7 +944,14 @@ func _fight(pressed: Array) -> void:
 							and float(s[WeaponDef.GAUGE]) < skill.heat and (reach > 9.0 or not primary_ready) and _on_target(0.8):
 						_press_ability(id, pressed)
 			continue
-		if int(s[0]) < 1 or p.mana < def.mana_cost or target.is_empty():
+		if int(s[0]) < 1 or p.mana < def.mana_cost:
+			continue
+		var around := _burst_radius(def)
+		if around > 0.0:
+			if _worth_bursting(around, def.special):
+				_press_ability(id, pressed)
+			continue
+		if target.is_empty():
 			continue
 		if def.zone > 0.0:
 			_throw_grasp(id, def, pressed)
@@ -902,6 +964,85 @@ func _fight(pressed: Array) -> void:
 				_press_ability(id, pressed)
 		elif rng.randf() < 0.01:
 			_press_ability(id, pressed)
+
+
+## The radius of an ability that goes off round its caster (it names a radius and no range), 0 for any other.
+func _burst_radius(def: AbilityDef) -> float:
+	if def.zone > 0.0:
+		return 0.0
+	var radius := 0.0
+	for fact: Dictionary in def.facts:
+		if fact.name == "range":
+			return 0.0
+		if fact.name == "radius":
+			radius = float(fact.value)
+	return radius
+
+
+## Whether enough stands within that radius: any one for an everyday ability, a crowd or the boss for an ultimate.
+func _worth_bursting(radius: float, special: bool) -> bool:
+	var n := 0
+	for t: Dictionary in threats:
+		if Vector2(t.at.x - p.position.x, t.at.z - p.position.z).length() < radius * 0.9:
+			if t.boss:
+				return true
+			n += 1
+	return n >= (5 if special else 1)
+
+
+## The way out of a tight spot: the dash, or what moves this hero instead. A leap goes where one looks, so it first
+## turns that way.
+func _burst(pressed: Array) -> void:
+	if p.ability_state.has("dash"):
+		if _dash:
+			_press_ability("dash", pressed)
+		_dash = false
+		return
+	var leap := ""
+	for id: String in p.ability_state:
+		if (Content.abilities[id] as AbilityDef).movement:
+			leap = id
+	if leap == "" or int(p.ability_state[leap][0]) < 1 or p.mana < (Content.abilities[leap] as AbilityDef).mana_cost \
+			or _move == Vector3.ZERO:
+		_dash = false
+		return
+	if _dash:
+		_dash = false
+		_look_ahead = 0.5
+	if _look_ahead > 0.0 and PlayerMotor.aim_dir(yaw, 0.0).dot(_move) > 0.7:
+		_press_ability(leap, pressed)
+		_look_ahead = 0.0
+
+
+## The height a flying hero wants over the ground: up where nothing that only bites reaches, down for whatever lies
+## on the ground. 0 for one that does not fly.
+func _height() -> float:
+	if not PlayerMotor.flies(p.stats) or world.flight.on():
+		return 0.0
+	var kind := str(goal.get("kind", ""))
+	var dist := _flat(p.position, goal.get("pos", p.position))
+	if kind in ["object", "pickup", "revive"] and dist < 9.0 or kind == "boss" and goal.key == "boss" and dist < 10.0 \
+			or kind == "zone" and dist < float(world.evacuation.rules.radius):
+		return 0.0
+	var fight: bool = world.boss_fight.stage in ["arriving", "fight"] or not threats.is_empty() and threats[0].gap < 25.0
+	return lerpf(HOVER.x, HOVER.y, level) if fight else 1.5
+
+
+## The jump and crouch keys that hold a flying hero at that height, or take one off a wall it has to leave.
+func _wings() -> int:
+	if not PlayerMotor.flies(p.stats):
+		# Up on a wall or a ceiling with what it came for below: crouch lets go. The ship's hatch counts no one up there.
+		var up: float = p.position.y - float(goal.get("pos", p.position).y)
+		return NetConst.BTN_CROUCH if SurfaceWalk.normal(p.motor) != Vector3.ZERO and up > ShipBay.HATCH_REACH else 0
+	var want := _height()
+	var here := p.position
+	var floor_at := ShipBay.ORIGIN.y if world.flight.on() else world.level.height_at(here.x, here.z)
+	var height := here.y - floor_at
+	if height < want - 0.7:
+		return NetConst.BTN_JUMP_HELD | (NetConst.BTN_JUMP if bool(p.motor["grounded"]) else 0)
+	if height > want + 0.7 and not bool(p.motor["grounded"]):
+		return NetConst.BTN_CROUCH
+	return 0
 
 
 ## A zone on the ground where they stand thickest.
