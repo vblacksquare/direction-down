@@ -147,8 +147,8 @@ on whatever the menu says, and stands for a packed one of the same id. In the co
   `menu.ready` is rebuilt with the next match or menu. What the mod held is let go: its timers, its pause holds and
   input captures and the scenes on screen. What it put into the world (solids, enemies, looks, modifiers) and the
   values of its synced tables stay.
-- `mods` lists for every mod its errors (each place once), the problems found in it and the time its hook handlers
-  took, here and on the server.
+- `mods` lists for every mod its errors (each place once) and the problems found in it, here and on the server, and
+  `modcost` what each one costs (see below).
 
 The server answers these two for its host only (or anybody on a `--cheats` server).
 
@@ -190,6 +190,16 @@ loop later, in a match, freezes the game like any program.
 
 Two mods that change the same definition of the game are listed on the "Моды" page: the one lower in the list
 wins where they meet.
+
+**What a mod costs.** F3 shows, while it is open, the milliseconds of an average frame and tick that each mod's code
+takes on your computer, and what of it takes the most. The console's `modcost` starts the same measuring, says on the
+next call what was spent since, here and on the server, and `modcost off` stops it. With `--mod-cost` it runs from the
+start and the `[report]` lines of a bot or a server end with it. While nobody asks, nothing is timed.
+
+Counted: hook handlers, `api.after` and `api.every`, messages, `before_` and `after_` method patches, and the
+functions you put into definitions (an ability's `use` and `tick`, an entity's `tick`, a map object's `on_use`...).
+Not counted: your own nodes (`_process`, `_draw`), `around_` patches and the drawing of what you made. A hook run from
+inside another counts in both.
 
 ## Tools
 

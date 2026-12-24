@@ -50,6 +50,7 @@ func external_dir() -> String:
 func load_all(p_side: String) -> void:
 	side = p_side
 	ModErrors.install()
+	ModProfiler.clear()
 	discovered.clear()
 	packs.clear()
 	problems.clear()
@@ -104,6 +105,7 @@ func load_all(p_side: String) -> void:
 			report("%s: mod.json: unknown field \"%s\"%s" % [info.id, key, ModCheck.hint(str(key), ModInfo.KEYS)])
 	check()
 	_settling = SETTLED_FRAMES
+	ModProfiler.want("flag", Net.args.has("mod-cost"))
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 	if not problems.is_empty():
 		print("[mods] %d problem(s) in mods, see the warnings" % problems.size())

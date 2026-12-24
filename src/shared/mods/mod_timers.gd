@@ -99,5 +99,8 @@ static func advance(step: float) -> void:
 			timer.left = timer.left + timer.seconds if timer.left + timer.seconds > 0.0 else timer.seconds
 		else:
 			timer.cancelled = true
+		var from := Time.get_ticks_usec() if ModProfiler.on else 0
 		timer.call_back.call()
+		if from > 0:
+			ModProfiler.add(timer.mod_id, "api.every" if timer.repeats else "api.after", Time.get_ticks_usec() - from)
 	_list.assign(_list.filter(func(t: ModTimer) -> bool: return not t.cancelled))

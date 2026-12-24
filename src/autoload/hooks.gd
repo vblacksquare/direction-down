@@ -8,7 +8,8 @@ extends Node
 ## - "<thing>.after" handlers react to the final result.
 ## - Lower priority runs first; equal priorities run in subscription (= mod load) order.
 
-## event name -> Array of [priority, order, Callable, mod id or "", microseconds spent, calls], kept sorted.
+## event name -> Array of [priority, order, Callable, mod id or "", microseconds spent (while measured), calls], kept
+## sorted.
 var _handlers: Dictionary = {}
 var _order := 0
 ## event name -> description of the context; docs/modding.md is generated from the declare() calls
@@ -52,15 +53,19 @@ func has_handlers(event: String) -> bool:
 ## Runs every handler of the event with the same context; returns the context.
 func emit(event: String, ctx: Dictionary = {}) -> Dictionary:
 	var list: Array = _handlers.get(event, [])
+	var timed := ModProfiler.on
 	for entry in list:
 		var handler: Callable = entry[2]
 		if not handler.is_valid():
 			continue
 		if watch.is_valid() and entry[3] != "":
 			watch.call(entry[3], event)
-		var from := Time.get_ticks_usec()
+		var from := Time.get_ticks_usec() if timed else 0
 		handler.call(ctx)
-		entry[4] += Time.get_ticks_usec() - from
+		if timed and entry[3] != "":
+			var spent := Time.get_ticks_usec() - from
+			entry[4] += spent
+			ModProfiler.add(entry[3], event, spent)
 		entry[5] += 1
 		if watch.is_valid():
 			watch.call("", "")
@@ -82,8 +87,8 @@ func drop(mod_id: String) -> void:
 				list.remove_at(i)
 
 
-## Mod id -> {"usec", "calls", "events": {event: microseconds}}: what its handlers took since it was subscribed.
-## A hook emitted inside a handler counts into both.
+## Mod id -> {"usec", "calls", "events": {event: microseconds}}: how often its handlers ran since it was subscribed,
+## and what they took while ModProfiler was on. A hook emitted inside a handler counts into both.
 func costs() -> Dictionary:
 	var out: Dictionary = {}
 	for event: String in _handlers:

@@ -730,5 +730,8 @@ func _quit_with_report() -> void:
 			p.player_name, p.mana, p.ability_state, p.corrections, p.max_correction])
 	else:
 		print("[report] no world")
+	for row: Dictionary in ModProfiler.report():
+		print("[report] mod cost %s: %.3f ms a frame, %.3f ms a tick, most in %s (%.3f ms), %d calls" % [row.mod,
+			row.frame_ms, row.tick_ms, row.top, row.top_ms, row.calls])
 	Net.stop_local_server()
 	get_tree().quit()
