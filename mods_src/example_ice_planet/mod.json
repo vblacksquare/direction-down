@@ -3,6 +3,7 @@
 	"name": "Example: Ice Planet",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-ice-planet",
 	"api": "1.4",
 	"side": "both",
 	"entry": "main.gd",

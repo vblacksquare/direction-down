@@ -3,6 +3,7 @@
 	"name": "Example: Lift, ferry and sled (moving platforms)",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-lift",
 	"api": "1.18",
 	"side": "both",
 	"entry": "main.gd",

@@ -3,6 +3,7 @@
 	"name": "Example: Journey",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-journey",
 	"api": "1.11",
 	"side": "both",
 	"entry": "main.gd",

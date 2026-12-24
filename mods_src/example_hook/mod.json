@@ -3,6 +3,7 @@
 	"name": "Example: Grappling Hook",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-hook",
 	"api": "1.1",
 	"side": "both",
 	"entry": "main.gd",
