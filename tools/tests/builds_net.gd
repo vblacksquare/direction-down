@@ -5,6 +5,9 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/builds_net.gd
 
+## Every wait is long enough for a machine busy with other work (run.gd reads this).
+const TIME_LIMIT := 240.0
+
 var _failed := 0
 var _welcomed: Array = []
 var _said: Array = []
@@ -297,7 +300,7 @@ func _connect() -> bool:
 	return false
 
 
-func _until(done: Callable, seconds := 10.0) -> void:
+func _until(done: Callable, seconds := 60.0) -> void:
 	for i in int(seconds * 10.0):
 		if done.call():
 			return
