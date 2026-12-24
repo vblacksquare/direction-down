@@ -474,6 +474,11 @@ func _on_join() -> void:
 
 ## Title, name and the column of buttons on the left. Returns the column, which mods add buttons to.
 func _build_home() -> VBoxContainer:
+	# The column may be built anew: what was measured and dressed before is gone.
+	_gaps.clear()
+	for list: Array in _sized.values():
+		list.clear()
+	_play_leads = true
 	# A slab of ink under the text leaves the stage clear on the right; the title's end sticks out of it.
 	var slab := InkPanel.make(Vector4.ZERO, Vector2(0, 160), 20, Vector4(40, 30, 0, 30))
 	slab.name = "Slab"
