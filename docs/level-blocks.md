@@ -227,6 +227,15 @@ by id first.
    cells is covered. Each size gets an equal share of the budget and passes on what it does not use.
 6. Every cell left gets a 1x1 piece. No piece is put next to one with the same id (8 re-picks, then the first
    1x1 piece that fits). Every placement is turned by a random multiple of 90 degrees. Weighted by `weight`.
+7. Scenes (tag `scene`, one block): compositions that fill the middle distance (standing stones, a fallen column, an
+   outcrop, a dead tree; `tools/blender/scene_blocks.py` builds the base game's into `level/<planet>/scenes`). They
+   never take part in the steps above. Afterwards they replace low, empty 1x1 pieces, with a random stream of their
+   own, so the rest of the world is the same with or without them: at most `scene_count` (140) in the whole world,
+   `scene_spacing` (28 m) apart, `scene_clear` (20 m) from the middle of ponds, structures, megastructures and giants,
+   and `scene_welcome` (5) of them first within `scene_welcome_reach` (55 m) of the arrival. Every variant is used
+   once before any comes again; `weight` only says whether it is used at all (0: never). A mod adds scenes of its
+   own by registering 1x1 pieces with the tag, or changes the numbers in `level.rules`. As with other small pieces,
+   a river or a crater that reaches a scene takes its props.
 
 The rules (`LevelGenerator.DEFAULT_RULES`) can be changed by a `both` mod in the `level.rules` hook before the
 level is built. A rotation by `k` quarter turns is a turn about Y by `k * 90` degrees, the way the model node is

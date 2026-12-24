@@ -24,6 +24,9 @@ const TAG_STRUCTURE := "structure"
 ## A megastructure: colossal (tens to hundreds of metres), placed by its own rules (few, far apart).
 const TAG_MEGA := "mega"
 const TAG_ROCKS := "rocks"
+## A scene: a composition of one block that fills the middle distance (standing stones, a fallen column). Never a
+## filler: the generator puts them in the place of plain ground after everything else (`scene_count`).
+const TAG_SCENE := "scene"
 ## The bottom of a pond is at most this far below its surface.
 const MAX_WADE := 1.5
 

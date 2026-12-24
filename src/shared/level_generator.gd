@@ -64,6 +64,16 @@ const DEFAULT_RULES := {
 	"giant_min": 2,
 	"giant_max": 3,
 	"giant_spacing": 90.0,
+	## Scenes (tag "scene", one block): how many the whole world has at most and how far apart, metres. They take the
+	## place of plain ground once everything else stands, so the rest of the world is the same without them. How far
+	## they keep from the middle of ponds, structures and giants, metres.
+	"scene_count": 140,
+	"scene_spacing": 28.0,
+	"scene_clear": 20.0,
+	## This many of them stand round the arrival, this far from the middle of the world at most, metres: the first
+	## thing seen is not an empty field.
+	"scene_welcome": 5,
+	"scene_welcome_reach": 55.0,
 	## Relief that is continuous over the whole world: peak height (m) and wavelength (m) of the first layer.
 	"macro_amplitude": 4.0,
 	"macro_wavelength": 150.0,
@@ -330,6 +340,7 @@ class _Run:
 	var structures: Array = []
 	var megas: Array = []
 	var giants_list: Array = []
+	var scenes: Array = []
 	## Placement index covering each cell, -1 when free.
 	var occupant := PackedInt32Array()
 	var total := 0
@@ -364,6 +375,7 @@ class _Run:
 			float(rules.structure_spacing))
 		_place_large()
 		_fill_small()
+		_place_scenes(run_seed)
 		if planned.is_valid():
 			planned.call(layout.placements.duplicate(true))
 		layout.macro_seed = (run_seed * 7 + 13) & 0x7FFFFFFF
@@ -391,7 +403,9 @@ class _Run:
 			pieces_by_id[p.id] = p
 			if p.weight <= 0.0:
 				continue
-			if p.has_water() or p.has_tag(LevelPieceDef.TAG_WATER):
+			if p.has_tag(LevelPieceDef.TAG_SCENE) and p.area() == 1:
+				scenes.append(p)
+			elif p.has_water() or p.has_tag(LevelPieceDef.TAG_WATER):
 				waters.append(p)
 			elif p.is_mega():
 				megas.append(p)
@@ -627,6 +641,66 @@ class _Run:
 							piece = candidate
 							break
 				_add(piece, x, z, rng.randi() % 4, "piece")
+
+	## Scenes replace plain filler blocks, with a random stream of their own, so that nothing else in the world moves
+	## for them. Every scene is used once before any comes again.
+	func _place_scenes(run_seed: int) -> void:
+		if scenes.is_empty() or int(rules.scene_count) <= 0:
+			return
+		var own := RandomNumberGenerator.new()
+		own.seed = run_seed ^ 0x5343454E
+		var order := range(layout.placements.size()).filter(_plain_ground)
+		_shuffle(order, own)
+		var deck: Array = []
+		var placed: Array[Vector2] = []
+		var spacing := float(rules.scene_spacing)
+		var clear := float(rules.scene_clear)
+		# Round the arrival first, then everywhere (the second time round the same plot is looked at again).
+		var welcome := float(rules.scene_welcome_reach)
+		var near := order.filter(func(k: int) -> bool:
+			var c: Vector3 = layout.placements[k].center
+			return Vector2(c.x, c.z).length() <= welcome)
+		var first := mini(int(rules.scene_welcome), int(rules.scene_count))
+		var all := near + order
+		for at in all.size():
+			if placed.size() >= int(rules.scene_count):
+				break
+			if at < near.size() and placed.size() >= first:
+				continue
+			var pl: Dictionary = layout.placements[all[at]]
+			var c := Vector2(pl.center.x, pl.center.z)
+			if placed.any(func(o: Vector2) -> bool: return o.distance_to(c) < spacing):
+				continue
+			if _centers.keys().any(func(kind: String) -> bool: return _too_close(c, kind, clear)):
+				continue
+			if _near_reserved(pl.cell.x, pl.cell.y, 1, 1, 0):
+				continue
+			if deck.is_empty():
+				deck = scenes.duplicate()
+				_shuffle(deck, own)
+			pl.id = (deck.pop_back() as LevelPieceDef).id
+			pl.rot = own.randi() % 4
+			placed.append(c)
+
+	## True for a placement of one block of low ground with nothing on it.
+	func _plain_ground(k: int) -> bool:
+		var pl: Dictionary = layout.placements[k]
+		if pl.kind != "piece" or pl.size != Vector2i.ONE:
+			return false
+		var piece: LevelPieceDef = pieces_by_id[pl.id]
+		if not piece.boxes.is_empty() or piece.has_water() or piece.is_structure():
+			return false
+		for h in piece.heights:
+			if absf(h) > 0.5:
+				return false
+		return true
+
+	static func _shuffle(list: Array, own: RandomNumberGenerator) -> void:
+		for i in range(list.size() - 1, 0, -1):
+			var j := own.randi() % (i + 1)
+			var held: Variant = list[i]
+			list[i] = list[j]
+			list[j] = held
 
 	func _fits_small(piece: LevelPieceDef, x: int, z: int) -> bool:
 		if piece.needs_flat_offset() and _near_reserved(x, z, 1, 1, 2):
