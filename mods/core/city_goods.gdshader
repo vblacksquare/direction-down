@@ -47,7 +47,7 @@ void vertex() {
 void fragment() {
 	// What the camera is about to pass through at its own height thins away: washing is never a wall before the eyes.
 	if (!IN_SHADOW_PASS && world_pos.y > CAMERA_POSITION_WORLD.y - 1.6) {
-		float keep = smoothstep(2.5, 4.5, length(VERTEX));
+		float keep = smoothstep(3.6, 4.6, length(VERTEX));
 		if (keep < fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453)) {
 			discard;
 		}
