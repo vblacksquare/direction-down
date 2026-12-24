@@ -1022,10 +1022,12 @@ func _height() -> float:
 	return lerpf(HOVER.x, HOVER.y, level) if fight else 1.5
 
 
-## The jump and crouch keys that hold a flying hero at that height.
+## The jump and crouch keys that hold a flying hero at that height, or take one off a wall it has to leave.
 func _wings() -> int:
 	if not PlayerMotor.flies(p.stats):
-		return 0
+		# Up on a wall or a ceiling with what it came for below: crouch lets go. The ship's hatch counts no one up there.
+		var up: float = p.position.y - float(goal.get("pos", p.position).y)
+		return NetConst.BTN_CROUCH if SurfaceWalk.normal(p.motor) != Vector3.ZERO and up > ShipBay.HATCH_REACH else 0
 	var want := _height()
 	var here := p.position
 	var floor_at := ShipBay.ORIGIN.y if world.flight.on() else world.level.height_at(here.x, here.z)
