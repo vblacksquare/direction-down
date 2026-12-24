@@ -159,7 +159,7 @@ func _check_console() -> void:
 	_check("the console sets a rule", Dials.of("revive_time"), 2.0)
 	run.call("rule revive_time 0")
 	_check("... within the limits", Dials.of("revive_time"), 0.1)
-	_check("... and lists them", "revive_time 0.1" in str(run.call("rules")), true)
+	_check("... and lists them", "revive_time 0.1" in Commands.text_of(run.call("rules")), true)
 	run.call("rule revive_time reset")
 	_check("... and takes it back", Dials.of("revive_time"), 4.0)
 	run.call("rule revive_time 9")
