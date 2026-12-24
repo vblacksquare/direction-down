@@ -202,7 +202,7 @@ func _follow() -> void:
 		if w == null or w.local_player == null or w.players.size() < _count or not w.local_player.alive:
 			if _waited == 0:
 				_waited = int(Time.get_unix_time_from_system())
-			if Time.get_unix_time_from_system() - _waited > 90.0:
+			if Time.get_unix_time_from_system() - _waited > 600.0:
 				printerr("[trailer] %s never got into the match" % role)
 				get_tree().quit(1)
 			return

@@ -1,0 +1,4 @@
+1 coast_storm
+2 crab_arrival
+3 crab_fight
+4 quit

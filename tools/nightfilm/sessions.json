@@ -1,0 +1,12 @@
+{
+	"sun": {"seed": 15, "same": ["--lang=ru"], "server": ["--mood=plains_low_sun"],
+		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+	"mist": {"seed": 7, "same": ["--lang=ru"], "server": ["--mood=plains_mist"],
+		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+	"fight": {"seed": 15, "same": ["--lang=ru"], "server": [],
+		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+	"coast": {"seed": 15, "same": ["--lang=ru"], "server": ["--test-planet=ashen_coast", "--mood=coast_storm"],
+		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+	"city": {"seed": 11, "same": ["--lang=ru"], "server": ["--test-planet=native_city"],
+		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]}
+}
