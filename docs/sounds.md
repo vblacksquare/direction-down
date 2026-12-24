@@ -206,6 +206,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `toast` | a player joins or leaves (and for mods) | 1 |
 | `ui_hover`, `ui_click`, `ui_slider` | every button and slider | 1, 2, 1 |
 | `ui_back`, `ui_error` | back, close and cancel buttons; a failed mod download | 1 each |
+| `ui_start`, `ui_tick`, `ui_open` | a lock in, "ready" or "continue"; a second of the lobby's countdown; a page coming in | 1 each |
 | `amb_pillar` | near a glowing crystal | loop |
 | `amb_rain`, `amb_storm` | the weather (`WeatherDef.sound`), over `amb_planet`: rain on leaves, a downpour with howling wind (stereo, from recordings) | loop |
 | `thunder` | after a stroke of lightning, later and fainter the further it is (`WeatherDef.thunder_sound`) | 4 |

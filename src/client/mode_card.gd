@@ -6,9 +6,10 @@ extends Button
 ## press it as any other; what is chosen is told to it (`chosen`), not kept by it.
 
 const PAD := 10.0
-## The picture's height as a share of its width, large and small.
+## The picture's height as a share of its width.
 const RATIO := 0.45
-const RATIO_SMALL := 0.4
+## A small card has its picture beside the words: the picture's size, the least its height.
+const THUMB := Vector2(84, 70)
 
 var chosen := false:
 	set(value):
@@ -23,7 +24,9 @@ var corner := "":
 		_corner.visible = value != ""
 
 var _small := false
-var _box: VBoxContainer
+var _box: BoxContainer
+## The words, under the picture or beside it.
+var _text: VBoxContainer
 var _picture: TextureRect
 var _kicker: Label
 var _title: Label
@@ -71,9 +74,10 @@ func _build(small: bool) -> void:
 	# The card draws itself: no boxes of the theme.
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	_box = VBoxContainer.new()
+	_box = BoxContainer.new()
+	_box.vertical = not small
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_theme_constant_override("separation", 0)
+	_box.add_theme_constant_override("separation", 10 if small else 0)
 	add_child(_box)
 	_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_box.offset_left = PAD
@@ -86,13 +90,22 @@ func _build(small: bool) -> void:
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_box.add_child(_picture)
-	var gap := Control.new()
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gap.custom_minimum_size.y = 4 if small else 8
-	_box.add_child(gap)
+	_text = VBoxContainer.new()
+	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_text.alignment = BoxContainer.ALIGNMENT_CENTER
+	_text.add_theme_constant_override("separation", 0)
+	_box.add_child(_text)
+	if small:
+		_picture.custom_minimum_size = THUMB
+	else:
+		var gap := Control.new()
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gap.custom_minimum_size.y = 8
+		_text.add_child(gap)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.add_child(head)
+	_text.add_child(head)
 	_kicker = HudStyle.caption(14 if small else 18, UiStyle.spirit)
 	_kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_kicker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -114,14 +127,15 @@ func _build(small: bool) -> void:
 
 func _words(label: Label) -> Label:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_box.add_child(label)
+	_text.add_child(label)
 	return label
 
 
 func _fit() -> void:
-	var high := roundf(maxf(size.x - PAD * 2.0, 0.0) * (RATIO_SMALL if _small else RATIO))
-	if not is_equal_approx(_picture.custom_minimum_size.y, high):
-		_picture.custom_minimum_size.y = high
+	if not _small:
+		var high := roundf(maxf(size.x - PAD * 2.0, 0.0) * RATIO)
+		if not is_equal_approx(_picture.custom_minimum_size.y, high):
+			_picture.custom_minimum_size.y = high
 	var tall := _box.get_combined_minimum_size().y + PAD * 2.0
 	if not is_equal_approx(custom_minimum_size.y, tall):
 		custom_minimum_size.y = tall

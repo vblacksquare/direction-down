@@ -195,6 +195,7 @@ func sidebar(width: float) -> VBoxContainer:
 
 ## The screen under the page steps back, and the focus goes to the page and later back to what had it.
 func _cover() -> void:
+	Sfx.play("ui_open")
 	_opener = get_viewport().gui_get_focus_owner()
 	var under := get_parent()
 	if under and under.has_method("cover"):

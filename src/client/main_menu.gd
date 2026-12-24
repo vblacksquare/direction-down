@@ -542,6 +542,7 @@ func _build_home() -> VBoxContainer:
 	_continue = _button("MENU_CONTINUE", _on_continue)
 	UiTheme.unentry(_continue)
 	UiTheme.primary(_continue)
+	_continue.set_meta(Sfx.CLICK_META, "ui_start")
 	box.add_child(_continue)
 	_save_text = HudStyle.label(14, 400, UiStyle.text_dim)
 	_save_text.name = "SaveText"

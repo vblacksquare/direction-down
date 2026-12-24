@@ -464,6 +464,7 @@ func _build_bottom() -> void:
 	_hint.offset_bottom = -102.0
 	_lock = Button.new()
 	_lock.name = "Lock"
+	_lock.set_meta(Sfx.CLICK_META, "ui_start")
 	# A large text on a narrow canvas would push the button under the panels beside it.
 	_lock.add_theme_font_size_override("font_size", 26 if get_viewport_rect().size.x < TIGHT else 36)
 	UiTheme.primary(_lock)
