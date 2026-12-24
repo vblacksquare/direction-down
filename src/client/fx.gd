@@ -80,7 +80,7 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 			var kind := str(args.get("kind", ""))
 			var normal := Color(0.5, 0.7, 1.0) if kind == "shock" else \
 				Color(0.25, 0.55, 1.0) if kind == "shield" else Palette.PLAYER_NEON
-			return _burst(parent, at, _or(color, normal), size, time, shine)
+			return _burst(parent, at, _or(color, normal), size, time, shine, kind == "shield")
 		"arcs":
 			return _arcs(parent, args.get("from", at), args.get("targets", []), _or(color, Color(0.65, 0.8, 1.0)), size,
 				time, shine)
@@ -240,19 +240,23 @@ static func _tracer(parent: Node3D, from: Vector3, to: Vector3, color: Color, ti
 	return mi
 
 
-static func _burst(parent: Node3D, pos: Vector3, color: Color, size: float, time: float, shine: float) -> Node:
-	var mi := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.35 * size
-	sphere.height = 0.7 * size
-	mi.mesh = sphere
-	mi.material_override = Palette.glow(color, 4.0 * shine)
-	parent.add_child(mi)
-	mi.position = pos
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3.ONE * 2.0, 0.15 * time)
-	tw.tween_callback(mi.queue_free)
-	return mi
+## A flash and sparks flung from a point; a shield's go out level, in a ring. All in FxMotes: many go off at once.
+static func _burst(parent: Node3D, pos: Vector3, color: Color, size: float, time: float, shine: float,
+		ring: bool) -> Node:
+	var motes := FxMotes.of(parent)
+	motes.star(pos, Color(color, 0.8 * shine * Access.flash()), 1.45 * size, 0.14 * time)
+	var count := FxMotes.some(16.0 if ring else 11.0, pos)
+	var turn := randf() * TAU
+	for i in count:
+		var way: Vector3
+		if ring:
+			way = Vector3(cos(turn + TAU * i / count), 0.0, sin(turn + TAU * i / count)) * 8.0
+		else:
+			way = Vector3(randf_range(-1.0, 1.0), randf_range(-0.6, 1.0), randf_range(-1.0, 1.0)).normalized() \
+				* randf_range(3.0, 7.0)
+		motes.spark(pos + way * 0.04 * size, way * size, Color(color, shine), 0.3 * time,
+			(0.05 if ring else 0.028) * size, 0.075 if ring else 0.04, 0.0 if ring else 8.0, 5.0)
+	return motes
 
 
 static func _arcs(parent: Node3D, from: Vector3, targets: Array, color: Color, size: float, time: float,
