@@ -21,6 +21,10 @@ const HATCH_HALF := 2.2
 const SHAFT := 26.0
 ## How high over the hatch a player still counts as on it: a jump, a hover.
 const HATCH_REACH := 3.0
+## The chart table, to the right of the hatch: the middle of its foot, half its side and the height of its rim.
+const TABLE := Vector3(5.1, 0.0, -2.7)
+const TABLE_HALF := 1.45
+const TABLE_TOP := 1.04
 const WALL := 1.0
 ## Where players appear: rows behind the hatch, facing the window.
 const SPOT := Vector3(0.0, 0.05, 3.0)
@@ -71,6 +75,7 @@ static func body() -> StaticBody3D:
 	_box(room, Vector3(-x, 0.0, -z), Vector3(x, HEIGHT, -HALF.y))
 	_box(room, Vector3(-x, 0.0, HALF.y), Vector3(x, HEIGHT, z))
 	_box(room, Vector3(-x, CEILING, -z), Vector3(x, HEIGHT + WALL, z))
+	_box(room, TABLE - Vector3(TABLE_HALF, 0.0, TABLE_HALF), TABLE + Vector3(TABLE_HALF, TABLE_TOP, TABLE_HALF))
 	# The shaft keeps those who fall in it from drifting out of the picture.
 	for side: float in [-1.0, 1.0]:
 		var a := side * h

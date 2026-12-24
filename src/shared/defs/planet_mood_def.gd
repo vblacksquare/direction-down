@@ -6,6 +6,10 @@ extends RefCounted
 ## about the layout or about what walks on it changes.
 
 var id := ""
+## Texts: its name and a line about it, read on the chart table of the ship (ChartTable). Without a translation the
+## mood goes unnamed there and the planet's own line stands.
+var name_key := ""
+var line_key := ""
 ## The planet it belongs to: a PlanetDef id, "" the first planet.
 var planet := ""
 ## Its chance against the other moods of the planet; 0 takes it out of the draw (it can still be named).
@@ -20,6 +24,8 @@ var mod_id := ""
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
 	planet = str(d.get("planet", ""))
+	name_key = str(d.get("name_key", "MOOD_" + id.to_upper()))
+	line_key = str(d.get("line_key", name_key + "_LINE"))
 	weight = maxf(float(d.get("weight", weight)), 0.0)
 	air = d.get("air", {})
 	weather = d.get("weather", {})
