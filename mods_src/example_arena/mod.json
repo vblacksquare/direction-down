@@ -3,6 +3,7 @@
 	"name": "Example: Arena",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-arena",
 	"api": "1.18",
 	"side": "both",
 	"entry": "main.gd",

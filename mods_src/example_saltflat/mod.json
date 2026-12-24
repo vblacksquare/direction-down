@@ -3,6 +3,7 @@
 	"name": "Example: The Salt Flats (a run of its own)",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-saltflat",
 	"api": "1.21",
 	"side": "both",
 	"entry": "main.gd",

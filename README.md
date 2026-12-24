@@ -53,7 +53,8 @@ Tests: `tools/tests/run_all.sh` runs every headless check in `tools/tests/` in p
 `tools/tests/bench.sh` times the server with 300 enemies, and `tools/test_mod_download.sh` checks the modpack
 download and join, against a local mock of GitHub. All of them run the game in a temporary `HOME`, so none reads or
 writes your settings and profile. CI, releases and exports: [docs/building.md](docs/building.md).
-The client that installs versions and mods from GitHub: [docs/client.md](docs/client.md).
+The client that installs versions and mods from GitHub is a repository of its own:
+[docs/building.md](docs/building.md#the-client).
 
 What of the first version's spec is in, and what nobody has seen yet: [docs/v1-status.md](docs/v1-status.md).
 

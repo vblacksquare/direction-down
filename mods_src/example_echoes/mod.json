@@ -3,6 +3,7 @@
 	"name": "Example: Echoes (a second currency)",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-example-echoes",
 	"api": "1.16",
 	"side": "both",
 	"entry": "main.gd",

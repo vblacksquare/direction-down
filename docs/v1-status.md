@@ -235,7 +235,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | The end of a run: the party aboard the ship watches the planet go out, or the camera rises from the last who fell while the enemies walk away; one line each, chosen by what happened in the run; mods add endings (`api.ending`) | `ending_def.gd`, `run_ending.gd`, `enemy_leaving.gd`, `t/endings`, `t/endings_net` |
 | Three moods for each planet, taken by the level's seed: its light, sky, fog, ground tint and weather odds; mods add their own (`api.planet_mood`) | `planet_moods.gd`, `planet_mood_def.gd`, `t/planet_moods` |
 | The Guardian sleeps under the great square as a hump with belfries and wakes as the same body | `guardian.gd`, `boss_view.gd`, `t/guardian_sleep` |
-| One client for the game: it gets versions and mods from GitHub releases, downloads only what changed between two builds, starts the game and says what went wrong; the repository's address is still empty | `client/`, `docs/client.md`, `tools/test_client.sh`, `tools/try_client.sh` |
+| One client for the game: it gets versions and mods from GitHub releases, downloads only what changed between two builds, starts the game and says what went wrong; the repository's address is still empty | the repository `direction-down-client`, [building.md](building.md#the-client) |
 | Nothing is built or read on the main thread at its first sight: bosses, the mage, the ship and the loading screen keep their frames short | `match_prep.gd`, `effect_warmup.gd`, `docs/performance.md`, `tools/tests/first_times.sh`, `t/boss_no_reads` |
 | Bots that play a run to measure the balance, and what they found (nothing changed in the numbers yet) | `tools/playtest/`, `docs/balance.md`, `t/playtest_bot` |
 

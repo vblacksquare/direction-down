@@ -10,8 +10,8 @@ class_name ModRequirements
 ## (ModSet), and naming ModApi would load them.
 const API_VERSION := "1.22"
 
-## The API the mods are judged against: this game's own. The client (client/), which judges them for a game it has not
-## started, sets that version's.
+## The API the mods are judged against: this game's own. The client (a repository of its own, which has a copy of this
+## script), which judges them for a game it has not started, sets that version's.
 static var game_api := API_VERSION
 
 
