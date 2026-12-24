@@ -570,18 +570,26 @@ func _arrange_bottom(vitals: Control) -> void:
 	var canvas := _root.size
 	var pick_top := 0.0
 	if not (_parts["pickup"] as HudPart).moved():
-		# Out of the fight: between the corners if it fits, else over them.
+		# A small canvas has no room for the whole band: only the name and the rarity, over the abilities.
+		var cramped := canvas.y < SMALL_CANVAS
+		var telling := not cramped and _pickup_text.text != ""
+		if _pickup_text.visible != telling:
+			_pickup_text.visible = telling
+			_pickup.reset_size()
 		var gap := _bottom_gap(vitals)
 		var wide := _pickup.get_combined_minimum_size().x
-		var fits := wide <= gap.y - gap.x
-		var low := -20.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 16.0)
-		# A small canvas has no room to stack them: the hint waits the few seconds the band is up.
-		var cramped := canvas.y < SMALL_CANVAS
-		_first_hints.modulate.a = 0.0 if cramped and _pickup.visible else 1.0
-		if _first_hints.visible and not cramped:
-			low = minf(low, _first_hints.position.y - canvas.y - 16.0)
-		_lift(_pickup, low)
-		_slide(_pickup, _into(gap, wide) if fits else 0.0)
+		if cramped:
+			# Beside the health, under the crosshair.
+			_lift(_pickup, -(_abilities.size.y + 18.0))
+			_slide(_pickup, roundf(gap.x + wide * 0.5 - canvas.x * 0.5))
+		else:
+			# Out of the fight: between the corners if it fits, else over them.
+			var fits := wide <= gap.y - gap.x
+			var low := -20.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 16.0)
+			if _first_hints.visible:
+				low = minf(low, _first_hints.position.y - canvas.y - 16.0)
+			_lift(_pickup, low)
+			_slide(_pickup, _into(gap, wide) if fits else 0.0)
 		if _pickup.visible:
 			pick_top = _pickup.position.y - canvas.y - 8.0
 	if not (_parts["captions"] as HudPart).moved():
@@ -1088,7 +1096,7 @@ func pickup(def: ItemDef) -> void:
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
 	_pickup_text.text = Describe.short(def, stacks)
-	_pickup_text.visible = _pickup_text.text != ""
+	_pickup_text.visible = _pickup_text.text != ""  # _arrange hides it where there is no room
 	var long := _pickup_text.get_theme_font("font").get_string_size(_pickup_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
 	_pickup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
