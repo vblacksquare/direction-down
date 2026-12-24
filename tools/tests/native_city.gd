@@ -42,9 +42,22 @@ func _physics_process(_delta: float) -> void:
 		_check_seed(s)
 	_check_made_ahead()
 	_check_watch()
+	_check_quiet_alarm()
 	_check_client()
 	print("[test] native_city: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The city's alarm goes up with no horn: nothing but that one message says so, so it is not left among a tick's
+## events, which may be lost.
+func _check_quiet_alarm() -> void:
+	_world.ready_peers[99] = true
+	_world.director.alarms.raised.erase("natives")
+	_world.events.clear()
+	_world.director.alarms.raise("natives", true)
+	_check("a quiet alarm is not left to the events that may be lost",
+		_world.events.filter(func(e: Array) -> bool: return e[0] == "alarm"), [])
+	_world.ready_peers.erase(99)
 
 
 func _check_registry() -> void:
@@ -213,9 +226,15 @@ func _check_watch() -> void:
 	view._process(DT)
 	view.free()
 
+	var lit := _lamps(Watch.LAMP).size()
+	Hooks.emit("boss.killed", {"world": _world, "enemy": 0, "def_id": "a_mini_boss", "fight": 1})
+	_check("a mini-boss or a called boss leaves the lamps lit", _lamps(Watch.LAMP).size(), lit)
+
 	_world.entities.hurt(e.id, 10000.0)
 	_check("a lamp can be shot out", [_world.entities.info(e.id), _lamps(Watch.DARK).size()], [{}, 1])
 	_world.enemies_frozen = false
+	Hooks.emit("boss.killed", {"world": _world, "enemy": 0, "def_id": "guardian", "fight": 0})
+	_check("... and they all go out as the city's keeper falls", _lamps(Watch.LAMP).size(), 0)
 
 
 func _lamps(def: String) -> Array:

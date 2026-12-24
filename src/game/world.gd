@@ -818,8 +818,8 @@ func _broadcast_snapshot() -> void:
 	if tick % (NetConst.SNAPSHOT_EVERY * 3) == 0:
 		events.append_array(enemies.effect_changes())
 		events.append_array(enemies.health_events())
-	# Split so that no packet exceeds the MTU: a fragmented one is lost whole.
-	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET)
+	# Split so that no packet exceeds the MTU: a fragmented one is lost whole. Packed once, the same for every client.
+	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET).map(EventPack.pack)
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
@@ -2068,6 +2068,12 @@ func in_flight() -> bool:
 	return flight.on() if is_server else flight_view != null and flight_view.on()
 
 
+## Client: the planet is not to be heard: the party is aboard the ship, between planets or on the way home, or the
+## next planet does not stand yet. A mod that plays a sound of the planet of its own can ask this.
+func planet_left() -> bool:
+	return in_flight() or loading_level or (ending != null and ending.aboard())
+
+
 ## Server: what was on the body a player left with, or belonged to it, is theirs again under the new peer id.
 func _came_back(np: Player) -> void:
 	var left: Dictionary = saved_players[np.player_name]
@@ -2075,6 +2081,7 @@ func _came_back(np: Player) -> void:
 		set_look({"kind": "player", "id": np.peer_id}, look_id)
 	if left.has("peer"):
 		enemies.sides.owner_returned(int(left.peer), np.peer_id)
+		evacuation.came_back(int(left.peer), np.peer_id)
 
 
 @rpc("any_peer", "reliable")
@@ -2223,6 +2230,13 @@ func _s_objects(list: Array) -> void:
 func _s_camps(entries: Array) -> void:
 	if camp_view:
 		camp_view.set_all(entries)
+
+
+## Server: everybody is told which alarms are up.
+func tell_alarms() -> void:
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_alarms.rpc_id(rp, director.alarms.raised)
 
 
 ## The alarms up already, for one who joins or comes to a new level.
@@ -2689,9 +2703,9 @@ func _s_enemies(snapshot_tick: int, packet: PackedByteArray) -> void:
 
 
 @rpc("authority", "unreliable")
-func _s_events(ev: Array) -> void:
+func _s_events(packed: PackedByteArray) -> void:
 	net_sim.send(func() -> void:
-		for e: Array in ev:
+		for e: Array in EventPack.unpack(packed):
 			_client_event(e))
 
 
@@ -2949,14 +2963,14 @@ func _process(delta: float) -> void:
 	# The fog thickens as the local player gets further past the border of the map.
 	if not is_server and local_player and not _building:
 		_uncover()
-		level.update_local(view_player().position, delta, run_time)
+		level.update_local(view_player().position, delta, run_time, planet_left())
 		if not is_bot:
 			if border_words == null:
 				border_words = BorderWords.new(self)
 				add_child(border_words)
 			border_words.follow(level.distance_outside(view_player().position), delta)
 	elif _entrance and not _building:
-		level.update_local(_entrance.place(), delta, run_time)
+		level.update_local(_entrance.place(), delta, run_time, planet_left())
 	if not is_server and not is_bot:
 		EffectLoad.follow(self, delta)
 	if not is_server and Hooks.has_handlers("client.tick"):

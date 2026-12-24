@@ -35,7 +35,8 @@ var rig: Dictionary = {}
 ## the command line do not offer it; a new run gives a player in it back the character they picked.
 var selectable := true
 ## How it stands in the lobby once ready: {"clip": a clip of its model, "at": the second it is held at; without it the
-## clip plays on}. Empty: the crouch, if the model has one. A walker braces low instead.
+## clip plays on, over and over. "then": with "at", the clip that takes over at that second and plays on instead of the
+## held frame}. Empty: the crouch, if the model has one. A walker braces low instead.
 var stance: Dictionary = {}
 ## Chains of bones of its model that hang and swing by themselves, a cloak or a braid: [{"chains": the first bone of each,
 ## "stiffness", "drag", "gravity", "radius": half the thickness in metres, "tip": length of the last bone, "centre": a bone

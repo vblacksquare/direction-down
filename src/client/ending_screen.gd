@@ -37,6 +37,8 @@ var line: Label
 var picture: Node3D
 ## [[words, seconds]].
 var said: Array = []
+## The lines the facts choose, as translation keys, to be worded again in another language: [[key, seconds]].
+var _keys: Array = []
 ## func() -> bool: the presses are somebody else's (a menu or the console is open over it).
 var held := Callable()
 var _curtain: ColorRect
@@ -51,9 +53,10 @@ func _init(p_def: EndingDef = null, p_facts: Dictionary = {}) -> void:
 	name = "Ending"
 	add_to_group(PadNav.GROUP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_keys = def.said(facts)
+	_word()
 	var total := 0.0
-	for entry: Array in def.said(facts):
-		said.append([EndingDef.worded(tr(str(entry[0])), facts), float(entry[1])])
+	for entry: Array in _keys:
 		total += float(entry[1])
 	length = def.length
 	if length <= 0.0:
@@ -80,7 +83,7 @@ func _ready() -> void:
 	line.anchor_bottom = 1.0 - BAR
 	line.anchor_left = 0.1
 	line.anchor_right = 0.9
-	_hint = HudStyle.label(14, 400, Color(UiStyle.bone, 0.4))
+	_hint = HudStyle.label(18, 400, Color(UiStyle.bone, 0.75))  # as the intro's
 	_hint.text = tr("INTRO_SKIP")
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -88,6 +91,19 @@ func _ready() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hint.anchor_top = 1.0 - BAR
 	_hint.offset_right = -32.0
+	Relang.watch(self, _retext)
+	advance(0.0)
+
+
+## Words the lines in the language of the moment.
+func _word() -> void:
+	said = _keys.map(func(entry: Array) -> Array:
+		return [EndingDef.worded(tr(str(entry[0])), facts), float(entry[1])])
+
+
+func _retext() -> void:
+	_word()
+	_hint.text = tr("INTRO_SKIP")
 	advance(0.0)
 
 

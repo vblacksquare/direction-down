@@ -153,9 +153,10 @@ func _begin(p_world: World, p_summary: Dictionary, def: EndingDef, facts: Dictio
 		def.build.call(screen)
 
 
-## Whether the party is shown aboard the ship: the planet is not heard there.
+## Whether the ending is told aboard the ship: the planet is not heard there, from the moment the screen starts to
+## darken over it.
 func aboard() -> bool:
-	return picture is EndingShip and _opened
+	return picture is EndingShip
 
 
 func _ship(facts: Dictionary) -> EndingShip:

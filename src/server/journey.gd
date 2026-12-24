@@ -61,6 +61,18 @@ static func planet_at(stage: int) -> String:
 	return ids[(from + stage) % ids.size()]
 
 
+## The planet after the level `info` (Stages.info). A run saved before the route changed (a newer version of the game, a
+## mod) stands on another planet than its stage has now: the route goes on from that planet, not back to it.
+static func planet_after(info: Dictionary) -> String:
+	var stage := int(info.get("stage", 0))
+	var here := str(info.get("planet", ""))
+	var ids := route()
+	var at := ids.find(here)
+	if at < 0 or planet_at(stage) == here:
+		return planet_at(stage + 1)
+	return ids[(at + 1) % ids.size()]
+
+
 func reset() -> void:
 	cleared = 0
 	burned.clear()
@@ -100,7 +112,7 @@ func go_on() -> void:
 	_flying = true
 	var stage := int(world.stages.info.stage) + 1
 	print("[server] the journey goes on: stage %d, %d cleared" % [stage + 1, cleared])
-	var wanted := {"stage": stage, "planet": planet_at(stage)}
+	var wanted := {"stage": stage, "planet": planet_after(world.stages.info)}
 	if not world.flight.start(wanted):
 		world.change_level(world.flight.wanted)
 

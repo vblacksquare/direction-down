@@ -21,6 +21,8 @@ const LIFT := 26
 ## m/s: from the first on the ribbons show, at the second they are whole.
 const SLOW := 3.0
 const FAST := 6.0
+## ... and they go out as she drops, at this m/s whole and at that gone: behind a falling body they stand up past her head.
+const SINKS := Vector2(2.0, 6.0)
 ## She takes off when she climbs this fast, m/s, after so many seconds on the ground or this close to it, metres; and
 ## seconds until that is shown again.
 const CLIMBS := 2.0
@@ -139,6 +141,7 @@ func spark(at: Vector3, speed: Vector3) -> void:
 ## The ribbons run through where the tips of the cloak have been.
 func _draw_ribbons(delta: float, here: bool) -> void:
 	var goal := smoothstep(SLOW, FAST, _speed.length()) if here and not bool(_player.motor["grounded"]) else 0.0
+	goal *= 1.0 - smoothstep(SINKS.x, SINKS.y, -_speed.y)
 	_shows = move_toward(_shows, goal, delta * (4.0 if goal > _shows else 2.5))
 	_ribbons.visible = _shows > 0.01
 	var points := PackedVector3Array()

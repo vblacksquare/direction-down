@@ -13,11 +13,15 @@ const SKY_STEPS := 40
 ## Thunder: metres a second, and how much fainter the furthest is.
 const SOUND_SPEED := 340.0
 const THUNDER_FAR_DB := -13.0
+## Seconds the weather takes to die away as the planet is left, and to come back.
+const LEAVE_TIME := 1.0
 
 var clock: WeatherClock
 var wet := 0.0
 var cover := 0.0
 var rain := 0.0
+## How much of the weather is heard: 1 on the planet, 0 once it is left.
+var heard := 1.0
 
 var _level: Level
 var _planet_air: Dictionary
@@ -28,6 +32,8 @@ var _shown := ""
 var _blend := -1.0
 var _airs: Dictionary = {}  # weather id -> the planet's air in it
 var _thunder: Array[Dictionary] = []
+## Thunder that is sounding: {"player": AudioStreamPlayer, "loud": linear volume at full}.
+var _claps: Array[Dictionary] = []
 
 
 func setup(level: Level, planet_air: Dictionary) -> void:
@@ -41,11 +47,15 @@ func _exit_tree() -> void:
 	_tell(0.0, 1.0)
 
 
-## Every frame. time: of the run; eye: the player the camera follows.
-func advance(time: float, delta: float, eye: Vector3) -> void:
+## Every frame. time: of the run; eye: the player the camera follows; away: the planet is left (World.planet_left),
+## so its weather dies away and no thunder is started.
+func advance(time: float, delta: float, eye: Vector3, away: bool = false) -> void:
 	var now := clock.at(time)
 	# The first frame, a new run, or a client far behind: no strikes to catch up on, and the ground as it has become.
 	var jumped := _time < 0.0 or time < _time or time - _time > 5.0
+	heard = move_toward(heard, 0.0 if away else 1.0, MatchClock.real_delta(delta) / LEAVE_TIME)
+	if away and _time < 0.0:
+		heard = 0.0  # never heard: nothing to die away
 	if now.weather != _shown:
 		var before := _shown
 		_shown = now.weather
@@ -60,7 +70,7 @@ func advance(time: float, delta: float, eye: Vector3) -> void:
 		if def == null:
 			continue
 		var share: float = now.blend if def == here else 1.0 - now.blend
-		_fall(def).show_share(share)
+		_fall(def).show_share(share, heard)
 		if def.wet > 0.0:
 			rain += share
 	for id: String in _falls.keys():
@@ -70,16 +80,33 @@ func advance(time: float, delta: float, eye: Vector3) -> void:
 	wind = lerpf(last.wind if last else 1.0, here.wind if here else 1.0, now.blend)
 	_ground(here, delta, jumped)
 	_tell(rain, wind)
-	if not jumped:
+	if not jumped and not away:
 		for s in clock.strikes(_time, time):
 			_strike(s, here, eye)
 	for i in range(_thunder.size() - 1, -1, -1):
-		if time >= _thunder[i].time:
-			Sfx.play(_thunder[i].sound, _thunder[i].volume)
+		if not away and time >= _thunder[i].time:
+			_clap(_thunder[i].sound, _thunder[i].volume)
 			_thunder.remove_at(i)
-	if jumped:
+	if jumped or away:
 		_thunder.clear()
+	_fade_claps()
 	_time = time
+
+
+func _clap(sound: String, volume_db: float) -> void:
+	var player := Sfx.play(sound, volume_db)
+	if player:
+		_claps.append({"player": player, "loud": player.volume_linear})
+
+
+## Thunder still rolling dies away with the rest of the weather.
+func _fade_claps() -> void:
+	for i in range(_claps.size() - 1, -1, -1):
+		var player: Variant = _claps[i].player
+		if not is_instance_valid(player) or player.is_queued_for_deletion():
+			_claps.remove_at(i)
+		else:
+			player.volume_linear = _claps[i].loud * heard
 
 
 func _def(id: String) -> WeatherDef:

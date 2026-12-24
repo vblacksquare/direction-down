@@ -259,7 +259,8 @@ while the first level loads (`MatchPrep`).
   half the cores but one (a dedicated server takes all). GDScript on many threads mostly waits for its own locks, so
   half as many are no slower.
 - **One call that is too long** is cut where the data is cut: the hero's mesh goes a surface at a time (`MatchPrep`
-  calls a job again that returns `false`), the enemy view a type at a time.
+  calls a job again that returns `false`), the enemy view a type at a time, the scatter a mesh at a time and its
+  grass map some rows at a time.
 - **The plan** is drawn once, in bands of 48 pieces, and only while pieces arrive; the ripple over it is a shader.
   Drawn whole every frame it cost 3 to 5 ms.
 - **Pipelines** of the first level come while it is built: a camera turns over it behind the screen
@@ -271,8 +272,8 @@ while the first level loads (`MatchPrep`).
   drawn, and the lobby's screen goes with the match, not as it starts (with an empty shader cache: 500 ms).
 - **An empty shader cache** (the first start, a new Godot, a changed shader) makes some single frames of 0.5 to 1.5 s:
   the renderer turns a shader into a Metal library in the call that first needs it, and nothing in a script can cut
-  that. The cache is kept in `user://shader_cache`, so it is paid once. Not tried: Godot's shader baker
-  (`shader_baker/enabled` in `export_presets.cfg`) puts compiled shaders into the exported game.
+  that. The cache is kept in `user://shader_cache`, so it is paid once. Godot's shader baker takes a part of it
+  away in an exported game ([building.md](building.md#shader-baker)).
 
 A new piece of loading work belongs behind the budget, with a `Perf.step("name")` before it: the measurements then
 name it.
@@ -294,7 +295,20 @@ frame is told apart: physics, taking in what the server sent, scripts, deferred 
 90 ms in a frame. It sees nothing of the renderer. A step that asks the graphics card for something back
 (`surface_get_arrays` of a mesh that is already uploaded) costs next to nothing headless and milliseconds for real.
 
-@@NUMBERS@@
+What the work of 24 December gave (M5 Max under other work, load 28 to 44, two busy loops beside it; drawn, 1920x1080;
+the longest frame, milliseconds):
+
+| Loading | before | after |
+|---|---:|---:|
+| the first start, empty shader cache | 635 | 516 |
+| the first start | 646 | 151 |
+| the next planet | 263 | 99 |
+| through the ship | 260 | 172 |
+| back to the run | 236 | 65 |
+| a saved run continued | 326 | 49 |
+
+The aim of 33 ms a frame (60 ms on a full machine) is not reached: single long frames stay.
+
 **Pipelines.** The renderer builds one at the first frame that draws a new kind of thing, so `EffectWarmup` draws every
 effect behind the loading screen, at most three new pieces a frame and one group of effects after the other. Forward+
 and Mobile also precompile pipelines as meshes load and nodes are added (ubershaders, Godot 4.4 and later);
@@ -372,6 +386,10 @@ it was:
 
 It costs the server about 0.4 ms a snapshot with 8 players, and a client about as much to unpack on average (measured on
 a loaded machine).
+
+**Events** (hits, kills, effects) go as packed bytes too (`EventPack`, protocol 18): every value and type comes out as
+it went in, so `client.event` hears no difference. In a recorded fight of 8 players with full hands and 500 enemies they
+take 20.5 → 16.9 KB/s to each client on the wire (41.9 → 26.7 before compression).
 
 **Nothing is culled by distance** beyond what enemies already had (far ones are told of less often, within a fixed
 budget). The only events that could be dropped for a far client without anything popping in are damage numbers and hit

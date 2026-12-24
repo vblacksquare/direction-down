@@ -211,6 +211,9 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 			textures = await _fetch(LevelTextures.files())
 			Perf.step("level: terrain textures")
 			await LevelTextures.build_ahead(_rest)
+			# Taken while the fetched files are held: a planet with no water asks for them only when its level is
+			# dressed, and would read them a second time, all in one frame.
+			LevelTextures.water()
 		await _build_visuals(pieces, run_seed)
 		textures.clear()
 		await _begin_step(1.0)
@@ -430,15 +433,16 @@ func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3:
 
 ## Client: follows the local player: thickens the fog the further it is past the border, and streams the
 ## grass and the other scatter in round it. time: of the run, for the weather.
-func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
+## away: the planet is not to be heard (World.planet_left).
+func update_local(p: Vector3, delta: float, time: float = 0.0, away: bool = false) -> void:
 	if _graphics_revision != Settings.graphics_revision:
 		apply_graphics()
 	if _weather_view:
-		_weather_view.advance(time, delta, p)
+		_weather_view.advance(time, delta, p, away)
 	if tide:
 		tide.advance(time)
 		if _tide_view:
-			_tide_view.advance(delta)
+			_tide_view.advance(delta, away)
 	update_outside(distance_outside(p), delta)
 	if _scatter:
 		_scatter.follow(p)
@@ -924,10 +928,11 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	for d: Array in layout.drawn_boxes:
 		_draw_box(Vector3(d[0], d[1], d[2]), Vector3(d[3], d[4], d[5]), d[6])
 	Perf.step("level: scatter setup")
-	_scatter = LevelScatter.new()
-	_scatter.name = "Scatter"
-	add_child(_scatter)
-	_scatter.setup(layout, _view, run_seed)
+	var scatter := LevelScatter.new()
+	scatter.name = "Scatter"
+	add_child(scatter)
+	await scatter.setup(layout, _view, run_seed, _rest if _spread else Callable())
+	_scatter = scatter  # not before: it cannot be asked anything while its meshes are being made
 
 
 ## Where the structures stand, for the paving round them: Vector3(x, z, radius in metres).

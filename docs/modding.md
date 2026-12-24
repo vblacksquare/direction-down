@@ -2363,6 +2363,7 @@ child. The clips still pose it: the springs pull it back to that pose.
 | `off` | `{bone: radius}`: it stays that far from the bone, all along it |
 | `behind` | `{bone: metres}`: it stays behind the bone, that far back, so no wind blows it through the body |
 | `floor` | How high over the ground it lies down on it, metres; 0: it does not |
+| `fall` | How much it feels of the speed the body drops with, m/s (0: all of it): the cloak of a flyer streams up behind the shoulders in a dive and does not fly over the head. Nothing of a teleport is felt with it set. Not with `centre` |
 
 `lean` tilts a body that floats into the way it goes; its legs follow like a pendulum and its head stays level. In degrees:
 `forward`, `back`, `side` at `speed` metres a second, `bank` more in a turn, `climb` more in a dive and as much less in a climb.
@@ -2768,7 +2769,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 - `"upper": true` (since API 1.20) plays it from the waist up, over whatever the body is doing: the legs run or fly on, and
   the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
   with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
-  skeleton; of a `hurt` only the jolt is laid over the pose. A hand that is behind the back as such a clip comes or goes
+  skeleton; of a `hurt` only the jolt of the spine, chest, neck, head and shoulders is laid over the pose, and the
+  hands stay where they were. A hand that is behind the back as such a clip comes or goes
   swings round the hip, not through it (bones `upper_arm.R`, `forearm.R`, `hand.R` and `.L`).
 - `"legs": 1.0` with `upper` (since API 1.20) lets the hips, the legs and the height of the body follow the clip too, that far,
   while he stays where he is; the faster he goes the less of it is left, and at 3 m/s the legs do only what they did.
@@ -3975,7 +3977,8 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 ```
 
 A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
-`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted.
+`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted. A run that stands on another
+planet of the route than its stage has, saved before the route changed or sent there by a hook, goes on from that planet.
 
 #### The flight
 
@@ -3985,6 +3988,11 @@ damage taken, deaths, items), and a hatch in the floor. The fallen are back as s
 the difficulty stands still, however long they stay. The first player to step on the hatch starts a countdown (rule
 `flight_jump_time`), which is short once all the living are on it (`flight_ready_time`) and stops when they all step off.
 Then the hatch opens and the next planet follows, for everybody.
+
+To the right of the hatch stands the chart table (`ShipBay.TABLE`, solid): while the ship flies, the land of the next
+planet rises out of it, made of the heights of the level being prepared, with its water, its great structures and the
+landing place, under the planet's `name_key`, the mood's name and its line (or the planet's `desc_key`). A mod's planet
+shows by itself; one whose `generator` is not `generator_threaded` is not made ahead, so its table stays flat.
 
 It happens in the old level, high over the ground: `world.in_flight()` says on both sides whether it is on,
 `world.flight.stage` on the server is `none`, `flying` or `jumping`, and `player.place` puts players into it with the
@@ -4002,6 +4010,9 @@ api.on("flight.look", func(ctx):                        # client: ShipBayView.LO
 	ctx.look.light_color = Color(0.5, 1.0, 0.7)
 	ctx.look.model = "res://mods/my_mod/bay.glb")       # to the measures of ShipBay; see tools/blender/ship_bay.py
 ```
+
+The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`, `chart_high`, `chart_water`,
+`chart_landing` (colours) and `chart_rise` (how many times higher than usual the land stands).
 
 ### Options on the lobby's card
 
@@ -4204,6 +4215,11 @@ api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8
 | `lightning` | Seconds between two strokes on average; 0: none |
 | `sound`, `thunder_sound` | A loop heard everywhere; the thunder |
 
+Neither is heard once the party has left the planet (aboard the ship, until the next planet stands): the loop dies
+away in a second, the thunder with it, and no stroke is made (`weather.strike` is not called). The same goes for the
+place's own layers (`api.ambience`) and the tide's horn. A mod that plays a sound of the planet of its own can ask
+`world.planet_left()` (client).
+
 **On command** (since API 1.21). `world.set_weather(id)` (server) brings a weather over the level whatever its clock
 says, turning into it as any other change does, and keeps it until another call, the next level or the next run; `""`
 gives the level its own weather back. Players who join later get it too.
@@ -4238,6 +4254,7 @@ api.planet_mood({"id": "my_red_evening", "planet": "ashen_coast", "weight": 1.0,
 | `weight` | Its chance against the planet's other moods; 0: only when named |
 | `air` | `LevelAtmosphere.DEFAULTS` key -> value, over the planet's own. The weather and `level.atmosphere` come on top |
 | `weather` | Weather id -> chance, in place of the planet's `weather`; left out: the planet's odds |
+| `name_key`, `line_key` | Its name and a line about it, shown on the chart table of the ship: `MOOD_<ID>` and `<name_key>_LINE` by default. Without the texts the mood goes unnamed and the planet's line stands |
 
 A `level.choose` hook (or the choices given to `world.change_level`) may name one in `mood`; an id of another planet or
 of none leaves the choice to the seed. `--mood=ID` does the same from the command line, for a look at it. A mod that adds
