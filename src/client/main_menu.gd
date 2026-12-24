@@ -128,9 +128,12 @@ func show_home() -> void:
 ## The menu steps back while a page is over it (Modal), and comes in again after.
 func cover(on: bool) -> void:
 	_covers = maxi(_covers + (1 if on else -1), 0)
+	# The parts of the home page may still be coming in, each by itself.
+	for part: Control in [_home, _slab, _title, select] + _box.get_children():
+		if part is Control:
+			UiMotion.stop(part)
 	for part: Control in [_home, select]:
 		part.modulate.a = 0.0 if _covers > 0 else 1.0
-		part.remove_meta("_alpha")
 	if _covers == 0:
 		UiMotion.appear(_home, Vector2.ZERO)
 		UiMotion.appear(select, Vector2.ZERO)
@@ -284,7 +287,7 @@ func _on_new_run() -> void:
 		return
 	var page := Modal.new()
 	add_child(page)
-	page.build("MENU_NEW_RUN_TITLE", 520.0)
+	page.build("MENU_NEW_RUN_TITLE", 520.0, true, true)
 	page.add_text(tr("MENU_NEW_RUN_TEXT"))
 	if _there(_save_text):
 		page.add_text(_save_text.text, UiStyle.text_dim)
@@ -293,9 +296,9 @@ func _on_new_run() -> void:
 		if _there(_play):
 			_play.grab_focus()
 	page.add_button("MENU_NEW_RUN_CANCEL", close).grab_focus()
-	page.add_button("MENU_NEW_RUN_OK", func() -> void:
+	UiTheme.primary(page.add_button("MENU_NEW_RUN_OK", func() -> void:
 		page.queue_free()
-		show_select())
+		show_select()))
 
 
 ## The opening over the stage, instead of the buttons until it ends or is skipped.

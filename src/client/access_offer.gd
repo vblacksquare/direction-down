@@ -29,8 +29,8 @@ static func preset_rows(box: VBoxContainer, changed: Callable) -> void:
 
 func _ready() -> void:
 	name = "AccessOffer"
-	build("ACCESS_TITLE", 620.0)
-	add_button("ACCESS_DONE", close)
+	build("ACCESS_TITLE", 620.0, true, true)
+	UiTheme.primary(add_button("ACCESS_DONE", close))
 	_fill()
 
 

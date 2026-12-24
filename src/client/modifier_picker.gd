@@ -13,17 +13,21 @@ var checks: Dictionary = {}
 var _notes: Dictionary = {}
 var _count: Label
 var _guest: Label
+var _cards: GridContainer
 var _chosen: Array = []
 var _close: Button
 
 
 func _ready() -> void:
-	build("LOBBY_MODIFIERS", 620.0)
+	build("LOBBY_MODIFIERS", 940.0)
 	_guest = add_text(tr("LOBBY_HOST_ONLY"), UiStyle.text_dim)
 	_count = HudStyle.caption(22, UiStyle.spirit)
 	body.add_child(_count)
+	_cards = ToggleCard.grid()
+	body.add_child(_cards)
 	for def: ModifierDef in Content.modifiers.values():
-		body.add_child(_row(def))
+		_cards.add_child(_row(def))
+	resized.connect(func() -> void: ToggleCard.arrange(_cards, size.x))
 	_close = add_button("MODIFIERS_CLOSE", close)
 	_close.set_meta(Sfx.CLICK_META, "ui_back")
 
@@ -53,6 +57,7 @@ func show_settings(chosen: Array, host: bool) -> void:
 		var locked := not givers.is_empty() and not Unlocks.team_modifiers.has(id)
 		check.set_pressed_no_signal(on)
 		check.disabled = not host or (locked and not on)
+		(check.get_parent().get_parent() as ToggleCard).restyle()
 		var note: Label = _notes[id]
 		note.visible = locked
 		note.text = tr("LOBBY_LOCKED") % Describe.label(givers[0].desc_key, givers[0].id) if locked else ""
@@ -73,12 +78,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _row(def: ModifierDef) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
 	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 0)
-	row.add_child(column)
 	var title := HudStyle.caption(22)
 	title.text = Describe.label(def.name_key, def.id).to_upper()
 	column.add_child(title)
@@ -90,11 +91,9 @@ func _row(def: ModifierDef) -> Control:
 	_notes[def.id] = note
 	var check := CheckButton.new()
 	check.name = "Modifier_" + def.id
-	check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	check.toggled.connect(_toggle.bind(def.id))
-	row.add_child(check)
 	checks[def.id] = check
-	return row
+	return ToggleCard.make(column, check)
 
 
 func _toggle(on: bool, id: String) -> void:

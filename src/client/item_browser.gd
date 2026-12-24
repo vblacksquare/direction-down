@@ -246,12 +246,11 @@ class PackCard:
 		box.offset_left = 18.0
 		box.offset_right = -12.0
 		box.offset_bottom = -12.0
-		var title := HudStyle.caption(23, pack.color)
+		var title := HudStyle.caption(19, pack.color)
 		title.text = Describe.label(pack.name_key, pack.id).to_upper()
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.max_lines_visible = 2
-		title.add_theme_constant_override("line_spacing", -8)
-		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# No closer lines and no ellipsis: either leaves a two word name with its second word cut off.
+		title.add_theme_constant_override("line_spacing", 0)
 		box.add_child(title)
 		var count := HudStyle.label(14, 400, UiStyle.dim)
 		count.text = Describe.t("ITEMS_COUNT").format([items.size()])

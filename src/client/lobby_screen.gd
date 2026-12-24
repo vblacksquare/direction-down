@@ -149,8 +149,8 @@ func cover(on: bool) -> void:
 	_covers = maxi(_covers + (1 if on else -1), 0)
 	for part: Control in [_page, select]:
 		if part:
+			UiMotion.stop(part)
 			part.modulate.a = 0.0 if _covers > 0 else 1.0
-			part.remove_meta("_alpha")
 	if _covers == 0:
 		UiMotion.appear(_page)
 		if select:

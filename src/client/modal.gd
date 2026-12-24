@@ -11,6 +11,8 @@ const WIDTH := 760.0
 const LOW := 560.0
 ## What the column takes besides the list: margins, title, rules and buttons.
 const CHROME := 230.0
+## The least height of a compact page's list: a list lower than this does not read as one.
+const LEAST_LIST := 96.0
 
 var body: VBoxContainer
 var buttons: HBoxContainer
@@ -51,7 +53,7 @@ func _fit_body() -> void:
 	var scroll := body.get_parent() as ScrollContainer
 	if scroll.size_flags_vertical & Control.SIZE_EXPAND:
 		return
-	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, maxf(size.y - CHROME, 90.0))
+	scroll.custom_minimum_size.y = clampf(body.get_combined_minimum_size().y, LEAST_LIST, maxf(size.y - CHROME, LEAST_LIST))
 
 
 ## Gamepad B: the page's own button that leaves it, if it has one now.

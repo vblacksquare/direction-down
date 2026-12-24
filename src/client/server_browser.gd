@@ -15,7 +15,7 @@ var _note: Label
 
 
 func _ready() -> void:
-	build("SERVERS_TITLE")
+	build("SERVERS_TITLE", 880.0)
 	add_child(finder)
 	finder.changed.connect(_show_states)
 	for section: String in ["favourites", "recent", "lan"]:
@@ -27,10 +27,10 @@ func _ready() -> void:
 		list.add_theme_constant_override("separation", 6)
 		body.add_child(list)
 		_lists[section] = list
-	body.add_child(UiTheme.rule())
+	# The line for an address typed by hand, and what was wrong with it, stay under the list while it scrolls.
 	var add := HBoxContainer.new()
 	add.add_theme_constant_override("separation", 8)
-	body.add_child(add)
+	footer().add_child(add)
 	_address = LineEdit.new()
 	_address.name = "Address"
 	_address.placeholder_text = tr("MENU_ADDRESS")
@@ -46,8 +46,11 @@ func _ready() -> void:
 	var keep := _small("SERVERS_ADD", add_typed)
 	keep.name = "Add"
 	add.add_child(keep)
-	_note = add_text("", UiStyle.blood)
+	_note = Label.new()
+	_note.add_theme_color_override("font_color", UiStyle.blood)
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.visible = false
+	footer().add_child(_note)
 	add_button("SERVERS_REFRESH", refresh).name = "Refresh"
 	add_button("SERVERS_CLOSE", queue_free).name = "Close"
 	refresh()
@@ -161,6 +164,12 @@ func _show_states() -> void:
 			continue
 		row.title.text = title_of(row.given, known.info, row.address)
 		row.state.text = "%s · %s" % [row.address, describe(known.state, known.info, known.ping)]
+		var tint := UiStyle.text_dim
+		if known.state == "answered":
+			tint = UiStyle.spirit if trouble_of(known.info) == "" else UiStyle.gold
+		elif known.state != "asking":
+			tint = UiStyle.blood
+		_tint(row.stripe, tint)
 
 
 func _empty(section: String, key: String) -> void:
@@ -171,9 +180,20 @@ func _empty(section: String, key: String) -> void:
 
 
 func _row(section: String, address: String, given: String) -> void:
+	var slab := PanelContainer.new()
+	var back := InkBox.make(UiStyle.raised, Vector2(10, 5), Vector2.ZERO, 35)
+	back.rough = 1.5
+	slab.add_theme_stylebox_override("panel", back)
+	_lists[section].add_child(slab)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	_lists[section].add_child(row)
+	slab.add_child(row)
+	# What the server is like, at a glance.
+	var stripe := Panel.new()
+	stripe.name = "State"
+	stripe.custom_minimum_size.x = 5.0
+	_tint(stripe, UiStyle.text_dim)
+	row.add_child(stripe)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_theme_constant_override("separation", 0)
@@ -182,6 +202,8 @@ func _row(section: String, address: String, given: String) -> void:
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.text = title_of(given, {}, address)
 	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.add_theme_font_override("font", HudStyle.font(600))
 	words.add_child(title)
 	var state := Label.new()
 	state.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -194,6 +216,7 @@ func _row(section: String, address: String, given: String) -> void:
 		join_requested.emit(address)
 		queue_free())
 	join.name = "Join"
+	UiTheme.primary(join)
 	row.add_child(join)
 	if section == "favourites":
 		var drop := _small("SERVERS_REMOVE", func() -> void:
@@ -215,12 +238,21 @@ func _row(section: String, address: String, given: String) -> void:
 			refresh())
 		forget.name = "Forget"
 		row.add_child(forget)
-	_rows.append({"section": section, "address": address, "given": given, "title": title, "state": state})
+	_rows.append({"section": section, "address": address, "given": given, "title": title, "state": state,
+		"stripe": stripe})
+
+
+func _tint(stripe: Panel, color: Color) -> void:
+	var paint := InkBox.make(color, Vector2.ZERO, Vector2(2, 4), 36)
+	paint.rough = 1.0
+	stripe.add_theme_stylebox_override("panel", paint)
 
 
 func _small(key: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = tr(key)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size.y = 34.0
+	b.add_theme_font_size_override("font_size", 15)
 	b.pressed.connect(action)
 	return b

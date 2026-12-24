@@ -10,6 +10,10 @@ extends Modal
 signal closed
 
 const SECTIONS: Array[String] = ["access", "controls", "keys", "gamepad", "screen", "graphics", "sound", "effects"]
+const WIDTH_PAGE := 960.0
+const SIDE_WIDTH := 210.0
+## A canvas narrower than this has no room for the list of sections beside the settings.
+const SIDE_FROM := 920.0
 
 ## The action waiting for its new key, or "".
 var _listening := ""
@@ -24,13 +28,78 @@ var _pad_buttons: Dictionary = {}
 ## The graphics preset, and the note that the chosen renderer waits for a restart.
 var _preset: OptionButton
 var _restart_note: Label
+## The list of sections beside the settings, and the heading each of its buttons goes to.
+var _index: VBoxContainer
+var _marks: Array = []  # [[Button, heading]]
 
 
 func _ready() -> void:
-	build("SETTINGS_TITLE")
+	build("SETTINGS_TITLE", WIDTH_PAGE)
 	add_button("SETTINGS_DEFAULTS", _reset)
 	add_button("SETTINGS_BACK", close)
+	_build_index()
 	_refresh()
+
+
+## The sections, to the left of the list: a press goes to one, and the one in view is lit.
+func _build_index() -> void:
+	var side := sidebar(SIDE_WIDTH)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	side.add_child(scroll)
+	_index = VBoxContainer.new()
+	_index.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_index.add_theme_constant_override("separation", 2)
+	scroll.add_child(_index)
+	(body.get_parent() as ScrollContainer).get_v_scroll_bar().value_changed.connect(func(_at: float) -> void: _light())
+	# A method, not a lambda: the page may be freed before the deferred call.
+	resized.connect(_show_index)
+	_show_index.call_deferred()
+
+
+func _show_index() -> void:
+	(_index.get_parent().get_parent() as Control).visible = size.x >= SIDE_FROM
+
+
+func _fill_index() -> void:
+	Modal.clear(_index)
+	_marks.clear()
+	for child in body.get_children():
+		if not child.has_meta("section"):
+			continue
+		var heading := child as Label
+		var sub := bool(child.get_meta("sub", false))
+		var b := Button.new()
+		b.text = heading.text if sub else heading.text.to_upper()
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		UiTheme.entry(b, 17 if sub else 21)
+		b.pressed.connect(func() -> void:
+			(body.get_parent() as ScrollContainer).scroll_vertical = int(heading.position.y))
+		_index.add_child(b)
+		_marks.append([b, heading])
+	_light.call_deferred()
+
+
+func _light() -> void:
+	var scroll := body.get_parent() as ScrollContainer
+	var at := float(scroll.scroll_vertical) + 40.0
+	var current := 0
+	for i in _marks.size():
+		if (_marks[i][1] as Control).position.y <= at:
+			current = i
+	# The last sections are short of the top: at the end of the list the last one is it.
+	var bar := scroll.get_v_scroll_bar()
+	if scroll.scroll_vertical > 0 and bar.value + bar.page >= bar.max_value - 1.0:
+		current = _marks.size() - 1
+	for i in _marks.size():
+		var b: Button = _marks[i][0]
+		if i == current:
+			b.add_theme_color_override("font_color", UiStyle.spirit)
+		else:
+			b.remove_theme_color_override("font_color")
 
 
 func close() -> void:
@@ -73,6 +142,7 @@ func _refresh() -> void:
 			_restart_note.visible = Graphics.renderer_pending()
 	ModSettingsRows.add_to(self)
 	Hooks.emit("settings.page", {"screen": self, "box": body, "buttons": buttons})
+	_fill_index()
 
 
 ## Choosing a preset sets all its settings; "custom" is only shown, when they match none.
@@ -374,11 +444,33 @@ func _header_text(text: String, size: int = 27) -> void:
 	body.add_child(gap)
 	var heading := UiTheme.heading(text, size)
 	heading.set_meta("section", true)
+	heading.set_meta("sub", size < 27)
 	body.add_child(heading)
+
+
+## The row under the mouse or with the focus is lit, so its name and its control are read as one.
+func _glow(row: HBoxContainer) -> void:
+	var lit := [false]
+	row.mouse_entered.connect(func() -> void:
+		lit[0] = true
+		row.queue_redraw())
+	row.mouse_exited.connect(func() -> void:
+		lit[0] = false
+		row.queue_redraw())
+	for control in row.get_children():
+		if control is Control and (control as Control).focus_mode != Control.FOCUS_NONE:
+			(control as Control).focus_entered.connect(row.queue_redraw)
+			(control as Control).focus_exited.connect(row.queue_redraw)
+	row.draw.connect(func() -> void:
+		var focused := row.get_viewport().gui_get_focus_owner()
+		if lit[0] or (focused != null and row.is_ancestor_of(focused)):
+			Ink.paint_slab(row.get_canvas_item(), Rect2(0, -2, row.size.x, row.size.y + 4), Color(UiStyle.bone, 0.08),
+				Vector2.ZERO, 1.5, 55))
 
 
 ## Room for the scroll bar at the end of a row.
 func _end(row: HBoxContainer) -> void:
+	_glow(row)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(14, 0)
 	row.add_child(gap)
@@ -393,5 +485,8 @@ func _row(text: String) -> HBoxContainer:
 	# A narrow page (large interface or texts) takes the name onto a second line.
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(150, 0)
+	var indent := StyleBoxEmpty.new()
+	indent.content_margin_left = 8.0
+	label.add_theme_stylebox_override("normal", indent)
 	row.add_child(label)
 	return row

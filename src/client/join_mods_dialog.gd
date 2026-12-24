@@ -12,7 +12,7 @@ var plan: Dictionary
 
 
 func _ready() -> void:
-	build("JOIN_MODS_TITLE")
+	build("JOIN_MODS_TITLE", 660.0, true, true)
 	if not plan.missing.is_empty():
 		add_text(tr("JOIN_MODS_MISSING") % ", ".join(plan.missing), UiStyle.blood)
 		add_button("JOIN_FAILED_RETRY", func() -> void:
@@ -30,9 +30,9 @@ func _ready() -> void:
 	if not plan.disable.is_empty():
 		add_text(tr("JOIN_MODS_DISABLE") % ", ".join(plan.disable))
 	add_text(tr("JOIN_MODS_RESTART_NOTE"))
-	add_button("JOIN_MODS_RESTART" if plan.download.is_empty() else "JOIN_MODS_CONFIRM", func() -> void:
+	UiTheme.primary(add_button("JOIN_MODS_RESTART" if plan.download.is_empty() else "JOIN_MODS_CONFIRM", func() -> void:
 		Modal.clear(buttons)
-		confirmed.emit())
+		confirmed.emit()))
 	add_button("JOIN_MODS_CANCEL", queue_free)
 
 

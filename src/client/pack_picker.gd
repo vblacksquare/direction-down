@@ -7,13 +7,14 @@ extends Modal
 signal changed(packs_off: Array)
 signal closed
 
-const PICTURE := 72.0
+const PICTURE := 64.0
 const DIMMED := 0.45
 
 ## PackDef id -> its CheckButton.
 var checks: Dictionary = {}
 ## PackDef id -> what is dimmed when it is off.
 var _looks: Dictionary = {}
+var _cards: GridContainer
 var _count: Label
 var _guest: Label
 var _off: Array = []
@@ -31,13 +32,16 @@ static func cards_of(pack: String) -> Array:
 
 
 func _ready() -> void:
-	build("LOBBY_PACKS", 680.0)
+	build("LOBBY_PACKS", 940.0)
 	_guest = add_text(tr("LOBBY_HOST_ONLY"), UiStyle.text_dim)
 	add_text(tr("LOBBY_PACKS_ABOUT"), UiStyle.text_dim)
 	_count = HudStyle.caption(22, UiStyle.spirit)
 	body.add_child(_count)
+	_cards = ToggleCard.grid()
+	body.add_child(_cards)
 	for def: PackDef in shown():
-		body.add_child(_row(def))
+		_cards.add_child(_row(def))
+	resized.connect(func() -> void: ToggleCard.arrange(_cards, size.x))
 	_close = add_button("MODIFIERS_CLOSE", close)
 	_close.set_meta(Sfx.CLICK_META, "ui_back")
 
@@ -64,6 +68,7 @@ func show_settings(off: Array, host: bool) -> void:
 		var check: CheckButton = checks[id]
 		check.set_pressed_no_signal(on)
 		check.disabled = not host or not (Content.packs[id] as PackDef).optional()
+		(check.get_parent().get_parent() as ToggleCard).restyle()
 		(_looks[id] as Control).modulate.a = 1.0 if on else DIMMED
 		if on:
 			on_count += 1
@@ -82,12 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _row(def: PackDef) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
 	var look := HBoxContainer.new()
-	look.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	look.add_theme_constant_override("separation", 16)
-	row.add_child(look)
+	look.add_theme_constant_override("separation", 12)
 	_looks[def.id] = look
 	look.add_child(_picture(def))
 	var column := VBoxContainer.new()
@@ -105,11 +106,9 @@ func _row(def: PackDef) -> Control:
 	column.add_child(_line(facts if def.optional() else facts + " · " + tr("LOBBY_PACK_ALWAYS"), UiStyle.dim))
 	var check := CheckButton.new()
 	check.name = "Pack_" + def.id
-	check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	check.toggled.connect(_toggle.bind(def.id))
-	row.add_child(check)
 	checks[def.id] = check
-	return row
+	return ToggleCard.make(look, check)
 
 
 func _picture(def: PackDef) -> Control:

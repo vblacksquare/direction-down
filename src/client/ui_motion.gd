@@ -73,6 +73,21 @@ static func appear(node: Control, from: Vector2 = Vector2.ZERO, delay: float = 0
 	node.set_meta("_tween", tween)
 
 
+## Ends whatever brings `node` in, leaving it where it belongs: for a part that is being hidden.
+static func stop(node: Control) -> void:
+	if node.has_meta("_tween"):
+		(node.get_meta("_tween") as Tween).kill()
+		node.remove_meta("_tween")
+	if node.has_meta("_offsets"):
+		var left: Vector4 = node.get_meta("_offsets")
+		node.offset_left = left.x
+		node.offset_top = left.y
+		node.offset_right = left.z
+		node.offset_bottom = left.w
+		node.remove_meta("_offsets")
+	node.remove_meta("_alpha")
+
+
 ## The children of a list come in one after another.
 static func cascade(list: Node, delay: float = 0.0, step: float = 0.018) -> void:
 	if not enabled():

@@ -11,6 +11,11 @@ const RATIO := 0.45
 ## A small card has its picture beside the words: the picture's size, the least its height.
 const THUMB := Vector2(84, 70)
 
+## The most height a large card's picture takes, 0: by its width alone.
+var picture_cap := 0.0:
+	set(value):
+		picture_cap = value
+		_fit()
 var chosen := false:
 	set(value):
 		if value != chosen:
@@ -134,6 +139,8 @@ func _words(label: Label) -> Label:
 func _fit() -> void:
 	if not _small:
 		var high := roundf(maxf(size.x - PAD * 2.0, 0.0) * RATIO)
+		if picture_cap > 0.0:
+			high = minf(high, picture_cap)
 		if not is_equal_approx(_picture.custom_minimum_size.y, high):
 			_picture.custom_minimum_size.y = high
 	var tall := _box.get_combined_minimum_size().y + PAD * 2.0
