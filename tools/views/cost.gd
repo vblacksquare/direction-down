@@ -35,6 +35,8 @@ func _run() -> void:
 	WeatherClock.fixed = weather
 	RenderingServer.viewport_set_measure_render_time(_port.get_viewport_rid(), true)
 	_label.visible = false
+	# A preset asked for by --preset is brought up by the game's own upscaler, as in a match.
+	Graphics.apply_scale(_port)
 	print("[cost] %s, %dx%d, %s, preset %s%s, %s" % [mode, _size.x, _size.y, weather, Net.arg("preset", "high"),
 		", fight" if Net.has_arg("fight") else "", RenderingServer.get_video_adapter_name()])
 	for planet: String in planets:
@@ -211,7 +213,7 @@ func _measure_presets(planet: String, entry: Array, weather: String) -> void:
 func _wear(id: String) -> void:
 	Settings.set_preset(id)
 	_port.msaa_3d = Graphics.MSAA[int(Settings.values.antialiasing)]
-	_port.scaling_3d_scale = float(Settings.values.render_scale)
+	Graphics.apply_scale(_port)
 	_level.apply_graphics()
 	await get_tree().process_frame
 
