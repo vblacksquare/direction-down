@@ -227,7 +227,10 @@ func _process(_delta: float) -> void:
 		close()
 		return
 	# In a match the lines leave the middle of a small screen to the game.
-	var wide := WIDTH if in_lobby else minf(WIDTH, _feed.get_viewport_rect().size.x * 0.4)
+	var screen := _feed.get_viewport_rect().size.x
+	var wide := WIDTH if in_lobby else minf(WIDTH, screen * 0.4)
+	if world != null and world.run_over:
+		wide = minf(wide, maxf(screen * 0.5 - 170.0, 160.0))  # beside the card of the run's end, not across it
 	if not in_lobby:
 		_feed.offset_right = _feed.offset_left + wide
 	var now := Time.get_ticks_msec()
