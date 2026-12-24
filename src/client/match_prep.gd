@@ -118,13 +118,17 @@ func _hero(path: String) -> void:
 		_job([], _weapon)
 
 
-## The weapon on its own, as the warm-up and a throw take it: then the hero that was built for this goes.
-func _weapon() -> void:
+## The weapon on its own, as the warm-up and a throw take it: then the hero that was built for this goes. Cut out of
+## the hero a surface a call: false while there is more.
+func _weapon() -> bool:
+	if not Models.polearm_step(_spare):
+		return false
 	var weapon := Models.polearm(_spare)
 	if weapon:
 		weapon.free()
 	_spare.free()
 	_spare = null
+	return true
 
 
 ## Unpacked and made a texture of on a worker thread (Models.prepared_vat): the upload of one of these takes more
@@ -200,7 +204,9 @@ func _process(_delta: float) -> void:
 			continue
 		_jobs.remove_at(at)
 		Perf.step("match prep: %s" % (job[2] as Callable).get_method())
-		(job[2] as Callable).call()
+		var got: Variant = (job[2] as Callable).call()
+		if got is bool and not got:  # it has more to do: again, in this frame if there is time left
+			_jobs.insert(at, job)
 		ran = true
 	_held = 0 if ran else _held + 1
 	Perf.step()
