@@ -18,25 +18,57 @@ static func start() -> void:
 	ModMessages.receive("client", CHANNEL, "lines", _from_server)
 
 
-## The command `what` ("reload" or "mods") with its argument, typed into `console`: the lines of this computer. The
+## The console's `modcost`: starts measuring what the mods cost, says what they took since, or with "off" stops.
+static func cost(what: String) -> Array:
+	if what == "off":
+		ModProfiler.want("console", false)
+		return [["MODCOST_OFF"]]
+	if not ModProfiler.on or what == "on":
+		ModProfiler.want("console", false)
+		ModProfiler.want("console", true)
+		return [["MODCOST_STARTED"]]
+	ModProfiler.want("console", true)
+	var lines := ModProfiler.lines()
+	return lines if not lines.is_empty() else [["MODCOST_NOTHING"]]
+
+
+## The command `what` ("reload", "mods" or "modcost") with its argument, typed into `console`: the lines of this computer. The
 ## server's come later.
 static func command(console: Node, what: String, id: String) -> Array:
-	var lines := rerun(id) if what == "reload" else report()
+	var lines := _answer(what, id)
 	if ModMessages.client_connected():
 		_console = console
 		Net.send_to_mod(1, CHANNEL, "run", [what, id])
 	return lines
 
 
+static func _answer(what: String, argument: String) -> Array:
+	match what:
+		"reload":
+			return rerun(argument)
+		"modcost":
+			return cost(argument)
+	return report()
+
+
 ## The console's `reload`: runs the mod `id` again, or with "" every mod run from a source folder. Lines are [text key, values...].
 static func rerun(id: String = "") -> Array:
+	# The checks look at the functions a mod gave, not at the timers round them.
+	ModProfiler.untime_all()
+	var lines := _rerun(id)
+	if ModProfiler.on:
+		ModProfiler.time_all()
+	return lines
+
+
+static func _rerun(id: String) -> Array:
 	if id == "":
 		var from_folders := Mods.loaded.filter(func(m: ModInfo) -> bool: return m.source != "")
 		if from_folders.is_empty():
 			return [["MODDEV_NONE"]]
 		var all: Array = []
 		for info: ModInfo in from_folders:
-			all.append_array(rerun(info.id))
+			all.append_array(_rerun(info.id))
 		return all
 	var found := Mods.loaded.filter(func(m: ModInfo) -> bool: return m.id == id)
 	if found.is_empty():
@@ -137,17 +169,20 @@ static func report() -> Array:
 		var cost: Dictionary = costs.get(info.id, {"usec": 0, "calls": 0, "events": {}})
 		var errors: Dictionary = ModErrors.instance.by_mod.get(info.id, {"count": 0, "places": {}}) \
 			if ModErrors.instance else {"count": 0, "places": {}}
-		lines.append(["MODDEV_MOD", info.id, info.version, errors.count, "%.1f" % (cost.usec / 1000.0), cost.calls])
-		var events: Array = cost.events.keys()
-		events.sort_custom(func(a: String, b: String) -> bool: return cost.events[a] > cost.events[b])
-		for event: String in events.slice(0, 3):
-			if cost.events[event] >= 1000:
-				lines.append(["MODDEV_HOOK", event, "%.1f" % (cost.events[event] / 1000.0)])
+		lines.append(["MODDEV_MOD", info.id, info.version, errors.count, cost.calls])
 		for place: String in errors.places.keys().slice(0, 5):
 			lines.append(["MODDEV_ERROR", place, errors.places[place]])
 		for problem: String in Mods.problems:
 			if problem.begins_with(info.id + ":") and " error at " not in problem:
 				lines.append(["MODDEV_PROBLEM", problem])
+	# The ones that did not start are not in `loaded`.
+	for info: ModInfo in Mods.discovered:
+		if not info.refused.is_empty():
+			for problem: String in Mods.problems:
+				if problem.begins_with(info.id + ":"):
+					lines.append(["MODDEV_PROBLEM", problem])
+	for clash: Array in Mods.definition_conflicts():
+		lines.append(["MODDEV_BOTH_CHANGE", ", ".join(PackedStringArray(clash[2])), clash[0], clash[1]])
 	return lines
 
 
@@ -177,7 +212,7 @@ static func _from_client(ctx: Dictionary) -> void:
 	if not host and not Net.has_arg("cheats"):
 		Net.send_to_mod(peer, CHANNEL, "lines", [["MODDEV_NOT_HOST"]])
 		return
-	var lines: Array = rerun(data[1]) if data[0] == "reload" else report()
+	var lines := _answer(data[0], data[1])
 	Net.send_to_mod(peer, CHANNEL, "lines", lines.slice(0, 60))
 
 

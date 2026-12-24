@@ -90,7 +90,9 @@ func _notification(what: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	if _deadline > 0 and Time.get_ticks_msec() > _deadline and _rejoin_port == 0:
+	var died := _deadline > 0 and Net.local_server_pid > 0 and not OS.is_process_running(Net.local_server_pid) \
+		and not ModStart.of_local_server(Net.local_server_pid).is_empty()
+	if _deadline > 0 and (died or Time.get_ticks_msec() > _deadline) and _rejoin_port == 0:
 		Net.disconnect_from_server()
 		_join_failed(tr("JOIN_FAILED_NO_ANSWER") % _address)
 	if Perf.enabled and world and not world.is_server and world.enemy_view:
@@ -268,7 +270,12 @@ func _show_menu() -> void:
 			Net.player_name = pname
 			_address = ""  # a new try, with all its attempts
 			_connect(address))
-		if Net.arg("menu") == "mods":
+		if not ModStart.stopped.is_empty():
+			# Before all else: the player has to know why there are no mods.
+			var stopped := ModStartDialog.new()
+			stopped.note = ModStart.stopped
+			menu.add_child(stopped)
+		elif Net.arg("menu") == "mods":
 			menu.open_mods()
 		elif Net.arg("menu") == "settings":
 			menu.open_settings()
@@ -378,9 +385,29 @@ func _join_failed(text: String, retry: bool = true) -> void:
 		get_tree().quit(1)
 		return
 	_show_menu()
+	if _server_stopped_in_mods(address):
+		return
 	menu.set_failure(text)
 	if retry:
 		menu.open_join_failed(text).retry_requested.connect(_connect.bind(address))
+
+
+## Whether the server this game started never got through starting its mods; if so, says so and offers the way out.
+func _server_stopped_in_mods(address: String) -> bool:
+	var pid := Net.local_server_pid
+	if pid <= 0 or not address.begins_with("127.0.0.1:"):
+		return false
+	var note := ModStart.of_local_server(pid)
+	if note.is_empty():
+		return false
+	Net.stop_local_server()
+	ModStart.forget_local_server(pid)
+	menu.set_failure(tr("MODS_STOPPED_TITLE"))
+	var stopped := ModStartDialog.new()
+	stopped.note = note
+	stopped.without_mods = false
+	menu.add_child(stopped)
+	return true
 
 
 func _on_welcomed(info: Dictionary) -> void:
@@ -703,5 +730,8 @@ func _quit_with_report() -> void:
 			p.player_name, p.mana, p.ability_state, p.corrections, p.max_correction])
 	else:
 		print("[report] no world")
+	for row: Dictionary in ModProfiler.report():
+		print("[report] mod cost %s: %.3f ms a frame, %.3f ms a tick, most in %s (%.3f ms), %d calls" % [row.mod,
+			row.frame_ms, row.tick_ms, row.top, row.top_ms, row.calls])
 	Net.stop_local_server()
 	get_tree().quit()

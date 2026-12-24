@@ -6,6 +6,7 @@
 	"api": "1.18",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"],
-	"description": "Пример: колокол поднимает убитого врага служить вам, нить на десять секунд переманивает живого."
+	"languages": ["ru", "en"],
+	"description": {"ru": "Пример: колокол поднимает убитого врага служить вам, нить на десять секунд переманивает живого.",
+		"en": "Example: a bell raises a slain enemy to serve you, a thread turns a living one to your side for ten seconds."}
 }

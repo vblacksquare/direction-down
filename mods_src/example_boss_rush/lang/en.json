@@ -1,0 +1,6 @@
+{
+	"MODE_BOSS_RUSH": "Boss rush",
+	"MODE_BOSS_RUSH_DESC": "Two bosses one after the other, then both at once. No boss point: they come on their own",
+	"BOSS_RUSH_REST": "Respite: the next fight in {0} s",
+	"BOSS_RUSH_FIGHT": "Fight {0} of {1}"
+}

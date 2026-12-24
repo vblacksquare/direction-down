@@ -19,6 +19,8 @@ const OTHER_LANGUAGE := "en"
 const RUSSIAN_FOR: Array[String] = ["ru", "uk", "be"]
 ## A language is offered to the player when somebody names it with this text.
 const LANGUAGE_NAME := "LANGUAGE_NAME"
+## Frames after the mods have started before the start counts as finished: the menu or the world stands by then.
+const SETTLED_FRAMES := 30
 
 ## Every discovered mod, in load order.
 var discovered: Array[ModInfo] = []
@@ -33,6 +35,11 @@ var problems: Array[String] = []
 ## [mod id, event] of every api.on(), checked once all mods are loaded.
 var subscriptions: Array = []
 var side := ""
+## The mod that is being started, whose script is not yet in `loaded` (ModErrors).
+var loading: ModInfo
+var _settling := 0
+## What a note of ModStart says beside the mod: its kind and the mods that run.
+var _note_kind := ""
 var _instances: Array[ModBase] = []
 ## locale -> Translation, with the texts of every mod: the one lower in the order wins.
 var _texts: Dictionary = {}
@@ -47,6 +54,7 @@ func external_dir() -> String:
 func load_all(p_side: String) -> void:
 	side = p_side
 	ModErrors.install()
+	ModProfiler.clear()
 	discovered.clear()
 	packs.clear()
 	problems.clear()
@@ -60,6 +68,9 @@ func load_all(p_side: String) -> void:
 		TranslationServer.remove_translation(t)
 	_texts.clear()
 	var found: ModSet = Boot.take(side)
+	var booted := found != null
+	if not ModStart.stopped.is_empty():
+		Net.args[ModStart.SKIP_ARG] = "true"  # its own server goes without them too
 	if found == null:
 		# Mount every pack before activating any mod: a pack may replace files of a mod above it.
 		found = ModSet.find(Net.args, side)
@@ -74,10 +85,20 @@ func load_all(p_side: String) -> void:
 		elif info.api == "":
 			report("%s: mod.json names no \"api\" version (this game has %s)" % [info.id, ModApi.VERSION])
 	running = found.running
-	for text in ModPatches.problems:
+	for text: String in found.bad + ModPatches.problems:
 		report(text)
-	for info: ModInfo in found.running:
-		_activate(info)
+	if booted:
+		_watch_start()
+	var failed: Array = []
+	for info: ModInfo in found.running.duplicate():
+		var missing: Array = info.requires.keys().filter(func(id: String) -> bool: return id in failed)
+		if not missing.is_empty():
+			report("%s: not started: it needs %s, which did not start" % [info.id, ", ".join(missing)])
+		elif _activate(info):
+			continue
+		failed.append(info.id)
+		info.refused = ["MODS_FAILED"]
+		running.erase(info)
 	ModPatchRun.bind_all()
 	_fill_main_language()
 	ModSettings.start(Net.args, Modpack.config_path() if p_side == "server" else "")
@@ -87,9 +108,38 @@ func load_all(p_side: String) -> void:
 		for key: Variant in info.unknown:
 			report("%s: mod.json: unknown field \"%s\"%s" % [info.id, key, ModCheck.hint(str(key), ModInfo.KEYS)])
 	check()
+	_settling = SETTLED_FRAMES
+	ModProfiler.want("flag", Net.args.has("mod-cost"))
 	print("[mods] side=%s loaded: %s" % [side, ", ".join(loaded.map(func(m: ModInfo) -> String: return m.signature()))])
 	if not problems.is_empty():
 		print("[mods] %d problem(s) in mods, see the warnings" % problems.size())
+
+
+## From here to a few frames into the game a note on disk says which mod runs, so that the next start can tell what
+## hung or crashed this one. Only when there is a mod to blame.
+func _watch_start() -> void:
+	if running.all(func(m: ModInfo) -> bool: return m.id == CORE_ID) or Net.args.has("bot") or Net.args.has("autoplay"):
+		return
+	_note_kind = "client" if side == "client" else ("local" if Net.args.has("local") else "server")
+	Hooks.watch = _note
+
+
+func _note(mod_id: String, during: String) -> void:
+	ModStart.note(_note_kind, "" if mod_id == CORE_ID else mod_id, during,
+		running.map(func(m: ModInfo) -> String: return m.id).filter(func(id: String) -> bool: return id != CORE_ID))
+
+
+func _process(_delta: float) -> void:
+	if _settling > 0:
+		_settling -= 1
+		if _settling == 0:
+			Hooks.watch = Callable()
+			ModStart.done()
+
+
+## A game that is quit on purpose did not hang.
+func _exit_tree() -> void:
+	ModStart.done()
 
 
 ## Every mod has registered: their patches and removals are applied, and "content.ready" says the content is whole.
@@ -127,6 +177,32 @@ func add_installed(info: ModInfo, pack: PckReader) -> void:
 	discovered.append(info)
 	packs[info.id] = pack
 	sort_requirements()
+
+
+## The problems of one mod, without the id each line starts with.
+func problems_of(id: String) -> Array:
+	return problems.filter(func(p: String) -> bool: return p.begins_with(id + ":")).map(
+		func(p: String) -> String: return p.substr(id.length() + 1).strip_edges())
+
+
+## Definitions that two or more mods replaced, patched or removed, none of them their owner: the one lower in the
+## load order has the last word. [[kind, id, [mod ids]], ...].
+func definition_conflicts() -> Array:
+	var owners: Dictionary = {}
+	var changers: Dictionary = {}
+	var seen: Array = Content.replaced.duplicate()
+	seen.append_array(ContentPatches.changes.map(func(c: Array) -> Array: return [c[0], c[1], c[2], c[3]]))
+	for change: Array in seen:
+		var key := [change[0], change[1]]
+		var owner: String = owners.get_or_add(key, change[2])
+		var list: Array = changers.get_or_add(key, [])
+		if change[3] != owner and change[3] not in list:
+			list.append(change[3])
+	var out: Array = []
+	for key: Array in changers:
+		if changers[key].size() > 1:
+			out.append([key[0], key[1], changers[key]])
+	return out
 
 
 func find(id: String) -> ModInfo:
@@ -211,23 +287,33 @@ func network_signature() -> Array:
 	return out
 
 
-func _activate(info: ModInfo) -> void:
+## Runs the mod's entry script; false if there is none that can run, and then the game goes on without the mod.
+func _activate(info: ModInfo) -> bool:
 	_load_translations(info)
 	var script_path := info.dir.path_join(info.entry)
-	var script: Script = load(script_path)
-	if script == null:
-		push_error("[mods] %s: cannot load %s" % [info.id, script_path])
-		return
-	var instance: Object = script.new()
-	if not instance is ModBase:
-		push_error("[mods] %s: %s must extend ModBase" % [info.id, script_path])
-		return
-	var mod: ModBase = instance
-	mod.info = info
-	mod.api = ModApi.new(info)
-	_instances.append(mod)
-	loaded.append(info)
-	mod._mod_init()
+	if not ResourceLoader.exists(script_path):
+		report("%s: not started: it has no %s (\"entry\" of mod.json)" % [info.id, info.entry])
+		return false
+	loading = info
+	if Hooks.watch.is_valid():
+		Hooks.watch.call(info.id, "start")
+	var script := load(script_path) as GDScript
+	var broken := script == null or not script.can_instantiate()
+	var instance: Object = null if broken else script.new()
+	var mod := instance as ModBase
+	if mod:
+		mod.info = info
+		mod.api = ModApi.new(info)
+		_instances.append(mod)
+		loaded.append(info)
+		mod._mod_init()
+	else:
+		report("%s: not started: %s %s" % [info.id, info.entry,
+			"does not compile (the error says where)" if broken else "must extend ModBase"])
+	loading = null
+	if Hooks.watch.is_valid():
+		Hooks.watch.call("", "")
+	return mod != null
 
 
 ## ModDev: `instance` now stands for the mod `id` and runs; the one before is returned, to be kept.

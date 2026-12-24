@@ -20,6 +20,9 @@ static var fixed := NONE
 var _seed := 0
 var _info: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+## The weather the server has called over the clock's own (World.set_weather): {"weather" ("" let go), "before", "since"},
+## empty when nobody has.
+var called: Dictionary = {}
 ## The spell of weather the clock stands in, and the one before it: {"n", "weather", "from", "to"}.
 var _now: Dictionary = {}
 var _before: Dictionary = {}
@@ -45,6 +48,14 @@ func at(time: float) -> Dictionary:
 		_now = _next(_now, _now.to)
 	if Content.weathers.has(fixed):
 		return {"weather": fixed, "before": fixed, "blend": 1.0, "from": _now.from, "to": _now.to, "n": _now.n}
+	if not called.is_empty():
+		var share := smoothstep(0.0, CHANGE, time - float(called.since))
+		if Content.weathers.has(called.weather):
+			return {"weather": called.weather, "before": called.before, "blend": share, "from": called.since, "to": INF,
+				"n": _now.n}
+		if share < 1.0 and Content.weathers.has(called.before):
+			return {"weather": _now.weather, "before": called.before, "blend": share, "from": _now.from, "to": _now.to,
+				"n": _now.n}
 	var first := _before.is_empty()
 	return {"weather": _now.weather, "before": _now.weather if first else _before.weather,
 		"blend": 1.0 if first else smoothstep(0.0, CHANGE, time - _now.from), "from": _now.from, "to": _now.to, "n": _now.n}

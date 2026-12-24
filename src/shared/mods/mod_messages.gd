@@ -73,7 +73,10 @@ static func clear() -> void:
 static func _deliver(on_side: String, mod_id: String, name: String, ctx: Dictionary) -> void:
 	var handler: Callable = _handlers[on_side].get(_key(mod_id, name), Callable())
 	if handler.is_valid():
+		var from := Time.get_ticks_usec() if ModProfiler.on else 0
 		handler.call(ctx)
+		if from > 0:
+			ModProfiler.add(mod_id, "message " + name, Time.get_ticks_usec() - from)
 	else:
 		_warn_once(_key(mod_id, name).left(100), "nobody receives the message %s on the %s" % [_key(mod_id, name).left(100), on_side])
 

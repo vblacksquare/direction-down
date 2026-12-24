@@ -1,0 +1,13 @@
+{
+	"CHARACTER_EXAMPLE_BELLRINGER_NAME": "Звонарь",
+	"CHARACTER_EXAMPLE_BELLRINGER_DESC": "Носит колокол за спиной. Бьёт звоном, падает весом колокола и меняет правила боя.",
+	"ITEM_EXAMPLE_BELLRINGER_TUNING_ROD_NAME": "Камертон",
+	"ITEM_EXAMPLE_BELLRINGER_CLAPPER_NAME": "Язык колокола",
+	"ABILITY_EXAMPLE_BELLRINGER_ROD_NAME": "Звон камертона",
+	"ABILITY_EXAMPLE_BELLRINGER_ROD_DESC": "Держите, чтобы набрать звон. Волна проходит сквозь врагов.",
+	"ABILITY_EXAMPLE_BELLRINGER_TOLL_NAME": "Большой звон",
+	"ABILITY_EXAMPLE_BELLRINGER_TOLL_DESC": "Враги вдвое медленнее, тяжесть меньше, павших поднимают за секунду, а вся команда получает барьер 60.",
+	"STAT_EXAMPLE_BELLRINGER_WEIGHT": "Вес колокола",
+	"ACTION_EXAMPLE_BELLRINGER_SLAM": "Упасть колоколом",
+	"EXAMPLE_BELLRINGER_RINGS": "%s бьёт в колокол · %d с"
+}

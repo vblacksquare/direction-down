@@ -26,6 +26,9 @@ class Chain:
 
 
 static var chains: Array[Chain] = []
+## Set while ModProfiler is on: told of every before_ and after_ patch and when it began (usec). This script is
+## loaded before the game's own, so it may name none of them.
+static var measure := Callable()
 ## Patch script path -> its one instance, so that its variables are shared by all its methods.
 static var _instances: Dictionary = {}
 
@@ -55,10 +58,16 @@ static func run(index: int, me: Variant, original: Callable, args: Array) -> Var
 	if me == null:
 		me = chain.owner_script
 	for patch in chain.before:
+		var from := Time.get_ticks_usec() if measure.is_valid() else 0
 		patch.call(me, args)
+		if from > 0:
+			measure.call(patch, from)
 	var result: Variant = _around(args, chain, 0, me, original)
 	for patch in chain.after:
+		var from := Time.get_ticks_usec() if measure.is_valid() else 0
 		var changed: Variant = patch.call(me, args, result)
+		if from > 0:
+			measure.call(patch, from)
 		if changed != null:
 			result = changed
 	return result

@@ -1,0 +1,12 @@
+{
+	"id": "example_defense",
+	"name": "Example: Hold the Lamp (defence)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.20",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru", "en"],
+	"description": {"ru": "Пример: волны идут на фонарь, между волнами покупают и ставят башни, своё поле, свой экран и своя победа.",
+		"en": "Example: waves march on a lamp, towers are bought and built between them; its own field, its own screen and its own way to win."}
+}

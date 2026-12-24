@@ -6,20 +6,37 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_tooling.gd
 
 const Kit := preload("res://tools/tests/lib/mod_kit.gd")
-## Run in the stubs' project: every stub compiles, and the API is declared.
+## Run in the stubs' project: every stub compiles, the API is declared, and a mod's script that names the singletons,
+## the constants and an inner class compiles. A first frame, not _init: the singletons stand by then.
 const LOAD_STUBS := '''extends SceneTree
 
+const AUTHORS := """extends ModBase
 
-func _init() -> void:
+func _mod_init() -> void:
+	var layout: LevelGenerator.Layout = LevelGenerator.blank(4, 1)
+	layout.add_box(Vector3.ZERO, Vector3.ONE)
+	var frame: Array = [0, 0.0, 0.0, 0.0, 0.0, NetConst.BTN_JUMP, [], 0]
+	Sfx.play("ui_click")
+	print(Content.items.size(), PlayerMotor.down(frame, "jump"), ModApi.VERSION, LevelAtmosphere.DEFAULTS.size())
+"""
+
+
+func _process(_delta: float) -> bool:
 	var bad: Array = []
-	for file in DirAccess.get_files_at("res://addons/dd_api"):
-		var script := load("res://addons/dd_api/" + file) as GDScript if file.get_extension() == "gd" else null
-		if file.get_extension() == "gd" and (script == null or not script.can_instantiate()):
-			bad.append(file)
+	for folder: String in ["res://addons/dd_api/", "res://addons/dd_api/singletons/"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.get_extension() == "gd":
+				var script := load(folder + file) as GDScript
+				if script == null or not script.can_instantiate():
+					bad.append(file)
+	var mine := GDScript.new()
+	mine.source_code = AUTHORS
+	if mine.reload() != OK:
+		bad.append("an author's script")
 	var methods := (load("res://addons/dd_api/mod_api.gd") as GDScript).get_script_method_list().map(
 		func(m: Dictionary) -> String: return m.name)
 	print("[stubs] bad=%s item=%s on=%s" % [bad, "item" in methods, "on" in methods])
-	quit()
+	return true
 '''
 
 var _failed := 0

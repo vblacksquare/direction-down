@@ -1,0 +1,12 @@
+{
+	"id": "example_bellringer",
+	"name": "Example: The Bellringer (a new hero)",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.20",
+	"side": "both",
+	"entry": "main.gd",
+	"languages": ["ru", "en"],
+	"description": {"ru": "Пример: новый герой со своим движением, оружием, отсчётом перезарядки и умением, которое меняет правила боя для всей команды.",
+		"en": "Example: a new hero with their own movement, weapon, cooldown chimes and an ability that changes the rules of the fight for the whole team."}
+}

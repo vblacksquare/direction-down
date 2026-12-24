@@ -6,6 +6,7 @@
 	"api": "1.18",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"],
-	"description": "Пример: два босса игры по очереди, потом оба сразу, с передышками между боями."
+	"languages": ["ru", "en"],
+	"description": {"ru": "Пример: два босса игры по очереди, потом оба сразу, с передышками между боями.",
+		"en": "Example: the game's two bosses one after the other, then both at once, with respites between the fights."}
 }

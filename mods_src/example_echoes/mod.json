@@ -6,6 +6,7 @@
 	"api": "1.16",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"],
-	"description": "Пример: вторая валюта «Эхо», колодец и сундуки за неё."
+	"languages": ["ru", "en"],
+	"description": {"ru": "Пример: вторая валюта «Эхо», колодец и сундуки за неё.",
+		"en": "Example: a second currency, Echo, with a well and chests that take it."}
 }

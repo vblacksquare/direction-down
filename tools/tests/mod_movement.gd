@@ -46,6 +46,10 @@ func _check_keys() -> void:
 		ActionDef.bit("nothing")], [256, 512, 1024, 0])
 	_check("... above the game's", 255 & NetConst.EDGE_BITS, NetConst.EDGE_BITS)
 	_check("only a press counts once", [ActionDef.edge_bits() & 256 != 0, ActionDef.edge_bits() & 512 != 0], [true, false])
+	var keys := _frame(1, NetConst.BTN_CROUCH | NetConst.BTN_JUMP)
+	_check("a move reads the game's keys by name", [PlayerMotor.down(keys, "crouch"),
+		PlayerMotor.down(keys, "jump_pressed"), PlayerMotor.down(keys, "jump"), PlayerMotor.down(keys, "sprint")],
+		[true, true, false, false])
 	InputSetup.apply()
 	InputSetup.apply_mods()
 	_check("they are on the settings page", ["mod_hook", "mod_blink"].all(func(a: String) -> bool:

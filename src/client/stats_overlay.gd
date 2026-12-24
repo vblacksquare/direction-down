@@ -25,6 +25,9 @@ var _settled := 0.0
 var _measured := 0.0
 var _frames := PackedFloat32Array()
 var _sums := {"draw_calls": 0.0, "primitives": 0.0, "enemies": 0.0}
+## ModProfiler.mark() of the last time the label was written, while it is shown.
+var _cost_mark: Dictionary = {}
+var _looking := false
 
 
 func _init(world_of: Callable) -> void:
@@ -60,6 +63,12 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var ms := (now - _last_usec) / 1000.0 if _last_usec > 0 else 0.0
 	_last_usec = now
+	# The mods' time is measured only while somebody looks, and not for a measure of the frame rate.
+	var looking := visible and _report_for <= 0.0
+	if looking != _looking:
+		_looking = looking
+		ModProfiler.want("overlay", looking)
+		_cost_mark = ModProfiler.mark()
 	if not visible or ms <= 0.0:
 		return
 	_recent.append(ms)
@@ -90,6 +99,13 @@ func lines(world: World) -> Array:
 		tr("STATS_SCENE") % [enemies, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6,
 			Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1e6]]
+	if ModProfiler.on:
+		var rows := ModProfiler.report(_cost_mark)
+		_cost_mark = ModProfiler.mark()
+		if not rows.is_empty():
+			out.append(tr("STATS_MODS"))
+			for row: Dictionary in rows.slice(0, 6):
+				out.append(tr("STATS_MOD") % [row.mod, row.frame_ms, row.tick_ms, row.top, row.top_ms])
 	if world and Hooks.has_handlers("client.stats"):
 		Hooks.emit("client.stats", {"world": world, "lines": out})
 	return out
