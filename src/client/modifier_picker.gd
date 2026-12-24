@@ -84,7 +84,7 @@ func _row(def: ModifierDef) -> Control:
 	title.text = Describe.label(def.name_key, def.id).to_upper()
 	column.add_child(title)
 	var desc := tr(def.desc_key)
-	column.add_child(_line(desc if desc != def.desc_key else "", UiStyle.text_dim))
+	column.add_child(_line(desc if desc != def.desc_key else "", UiStyle.text))
 	var note := _line("", UiStyle.gold)
 	note.visible = false
 	column.add_child(note)
@@ -107,6 +107,7 @@ func _toggle(on: bool, id: String) -> void:
 
 func _line(text: String, color: Color) -> Label:
 	var label := HudStyle.label(14, 400, color)
+	label.add_theme_constant_override("shadow_outline_size", 0)  # small words on a card, not over the world
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label

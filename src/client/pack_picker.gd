@@ -101,9 +101,9 @@ func _row(def: PackDef) -> Control:
 	column.add_child(title)
 	var desc := tr(def.desc_key)
 	if desc != def.desc_key:
-		column.add_child(_line(desc, UiStyle.text_dim))
+		column.add_child(_line(desc, UiStyle.text))
 	var facts := Describe.t("ITEMS_COUNT").format([cards_of(def.id).size()])
-	column.add_child(_line(facts if def.optional() else facts + " · " + tr("LOBBY_PACK_ALWAYS"), UiStyle.dim))
+	column.add_child(_line(facts if def.optional() else facts + " · " + tr("LOBBY_PACK_ALWAYS"), UiStyle.text_dim))
 	var check := CheckButton.new()
 	check.name = "Pack_" + def.id
 	check.toggled.connect(_toggle.bind(def.id))
@@ -134,6 +134,7 @@ func _toggle(on: bool, id: String) -> void:
 
 func _line(text: String, color: Color) -> Label:
 	var label := HudStyle.label(14, 400, color)
+	label.add_theme_constant_override("shadow_outline_size", 0)  # small words on a card, not over the world
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label

@@ -122,7 +122,9 @@ func _build(small: bool) -> void:
 	head.add_child(_corner)
 	_title = _words(HudStyle.caption(22 if small else 34))
 	_line = _words(HudStyle.label(13 if small else 17, 400, UiStyle.text))
-	_about = _words(HudStyle.label(14, 400, UiStyle.text_dim))
+	_about = _words(HudStyle.label(14, 400, Color(UiStyle.text, 0.72)))
+	for words: Label in [_line, _about]:
+		words.add_theme_constant_override("shadow_outline_size", 0)  # small words on a card, not over the world
 	# A button does not grow with what is in it: the card asks for the height its picture and words need at its width.
 	_box.minimum_size_changed.connect(_fit)
 	resized.connect(_fit)
