@@ -15,7 +15,7 @@ const MAX_DISTANCE := 6.4
 const FOV := 30.0
 const PEDESTAL_HEIGHT := 0.16
 ## How far the camera looks down: by itself, and on a whole party.
-const TILT := 0.18
+const TILT := 0.13
 const PARTY_TILT := 0.44
 ## How far the camera wanders by itself and after the mouse, metres.
 const BREATH := 0.035
@@ -25,6 +25,15 @@ const LOOK_AFTER := 0.09
 const THROW_AWAY := 0.4
 ## Seconds a ghost hand takes to bring it back.
 const BRING_BACK := 1.1
+
+## The dusk behind the stage: the haze the ground and the far pieces end in, the sky above it and the pale light low in
+## it (MenuVista's shader has the same), and where the planet hangs, half sunk in the haze.
+const SKY_HORIZON := Color(0.13, 0.17, 0.3)
+const HAZE := Color(0.1, 0.13, 0.24)
+const HAZE_GLOW := Color(0.2, 0.27, 0.45)
+const GLOW_HEIGHT := 0.036
+const PLANET_AT := Vector3(0.05, 0.05, -1.0)
+const PLANET_RADIUS := 0.072
 
 var _thrown: Tween
 var _throws := false
@@ -69,6 +78,7 @@ var _shift := 0.0
 var _target_shift := 0.0
 ## What is only scenery, far behind and in the air: a mod's own scene takes its place.
 var _decor: Node3D
+var _vista: MenuVista
 var _clock := 0.0
 var _lean := Vector2.ZERO
 
@@ -437,12 +447,15 @@ func _build_world() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = preload("res://src/client/sky.gdshader")
 	sky_mat.set_shader_parameter("zenith_color", Color(0.035, 0.05, 0.12))
-	sky_mat.set_shader_parameter("horizon_color", Color(0.13, 0.17, 0.3))
+	sky_mat.set_shader_parameter("horizon_color", SKY_HORIZON)
+	sky_mat.set_shader_parameter("haze_color", HAZE)
+	sky_mat.set_shader_parameter("glow_color", HAZE_GLOW)
+	sky_mat.set_shader_parameter("glow_height", GLOW_HEIGHT)
 	sky_mat.set_shader_parameter("ground_color", Color(0.03, 0.04, 0.08))
 	sky_mat.set_shader_parameter("cloud_color", Color(0.12, 0.15, 0.26))
 	sky_mat.set_shader_parameter("sun_dir", Vector3(0.85, 0.35, -0.25).normalized())
-	sky_mat.set_shader_parameter("planet_dir", Vector3(0.12, 0.13, -1.0).normalized())
-	sky_mat.set_shader_parameter("planet_radius", 0.2)
+	sky_mat.set_shader_parameter("planet_dir", PLANET_AT.normalized())
+	sky_mat.set_shader_parameter("planet_radius", PLANET_RADIUS)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -458,7 +471,7 @@ func _build_world() -> void:
 	env.glow_hdr_threshold = 1.1
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = Color(0.1, 0.13, 0.24)
+	env.fog_light_color = HAZE
 	env.fog_density = 1.0
 	env.fog_depth_begin = 9.0
 	env.fog_depth_end = 60.0
@@ -504,43 +517,14 @@ func _breathe(delta: float) -> void:
 		motes.speed_scale = 1.0 if Settings.values.menu_motion else 0.0
 
 
-## Far ruins standing in the haze, and pale motes drifting up past the pedestal.
+## The ancients standing far off in the haze (MenuVista), and pale motes drifting up past the pedestal.
 func _build_decor() -> void:
 	_decor = Node3D.new()
 	_decor.name = "Decor"
 	add_child(_decor)
-	var stone := Palette.level(Color(0.028, 0.036, 0.07))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2512
-	# A broken ring, half sunk, off behind the hero's shoulder.
-	var ring := TorusMesh.new()
-	ring.inner_radius = 6.2
-	ring.outer_radius = 7.0
-	ring.rings = 48
-	ring.ring_segments = 8
-	var arch := _scenery(ring, stone, Vector3(9.0, -1.2, -34.0))
-	arch.rotation = Vector3(deg_to_rad(90.0), deg_to_rad(-24.0), deg_to_rad(9.0))
-	# Leaning stones at several depths, none behind the hero itself.
-	for i in 26:
-		var side := 1.0 if i % 2 == 0 else -1.0
-		var far := rng.randf_range(22.0, 50.0)
-		var height := rng.randf_range(0.6, 2.6) * (1.7 if i % 9 == 0 and far > 34.0 else 1.0)
-		var block := BoxMesh.new()
-		block.size = Vector3(rng.randf_range(0.35, 1.1), height, rng.randf_range(0.3, 0.9))
-		var at := Vector3(side * rng.randf_range(3.5, 5.0 + far * 0.55), height * 0.38, -far)
-		var rock := _scenery(block, stone, at)
-		rock.rotation = Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(0.0, TAU), rng.randf_range(-0.28, 0.28))
+	_vista = MenuVista.new(view_eye(DISTANCE, 0.0))
+	_decor.add_child(_vista)
 	_decor.add_child(_motes())
-
-
-func _scenery(mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = material
-	mi.position = at
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_decor.add_child(mi)
-	return mi
 
 
 func _motes() -> CPUParticles3D:
@@ -591,6 +575,7 @@ func _motes() -> CPUParticles3D:
 
 func _apply_graphics() -> void:
 	_graphics_revision = Settings.graphics_revision
+	_vista.apply_graphics()
 	if _env == null:
 		return
 	_env.glow_enabled = bool(Settings.values.bloom)
