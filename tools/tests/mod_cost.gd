@@ -17,11 +17,11 @@ func _mod_init() -> void:
 
 
 func _slow(_ctx: Dictionary) -> void:
-	OS.delay_usec(3000)
+	OS.delay_usec(1000)
 
 
 func _nap(_world: Node, _caster: Dictionary, _stacks: int) -> void:
-	OS.delay_usec(5000)
+	OS.delay_usec(20000)
 	used += 1
 """
 
