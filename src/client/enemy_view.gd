@@ -194,6 +194,7 @@ var _run_clips: Array = []
 ## The size and time dials the horde was last drawn with.
 var _dials := Vector2.ZERO
 var _eye := Vector3.ZERO  # the camera's place last frame
+var _seeing := false  # there was a camera
 ## The hero the camera looks at (watch()): his middle, null for none, and how many times an ordinary one he is.
 var _watched: Variant = null
 var _watched_size := 1.0
@@ -1167,6 +1168,7 @@ func _process(delta: float) -> void:
 	if _worn:
 		_worn.begin()
 	_eye = eye
+	_seeing = camera != null
 	_veil_reach = eye.distance_to(_watched) + EnemyVeil.REACH if camera and _watched != null else 0.0
 	if _horde:
 		_horde.eye = eye
@@ -1329,7 +1331,8 @@ func _process(delta: float) -> void:
 
 ## Whether the giant of type `t` standing at `at`, `size` times as big, is drawn open (GiantClearing).
 func _opens(t: int, at: Vector3, size: float) -> bool:
-	return GiantClearing.near(_eye, _watched, _level.movers.shown(at) if _level.movers else at, _giants[t] * size)
+	return _seeing and GiantClearing.near(_eye, _watched, _level.movers.shown(at) if _level.movers else at,
+		_giants[t] * size)
 
 
 ## How much of a living enemy shows, 1 but for one that hides the hero (EnemyVeil). c: its entry in cur.
@@ -1621,8 +1624,7 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 			_defs[t].height * size) if _veil_reach > 0.0 and _giants[t] <= 0.0 and not figure.dormant \
 			and figure.prelude == "" else 1.0
 		var burnt := figure.burnt()
-		var burns := burnt > 0.0 or shown < 1.0 or (_giants[t] > 0.0 and GiantClearing.near(_eye, _watched, figure.at,
-			_giants[t] * size))
+		var burns := burnt > 0.0 or shown < 1.0 or (_giants[t] > 0.0 and _opens(t, figure.at, size))
 		data.a = EnemyBurn.data(figure.elite, burnt) if burns else float(figure.elite)
 		var mm := (_burn_layers if burns else _layers)[t].multimesh
 		var n := burnt_counts[t] if burns else counts[t]
