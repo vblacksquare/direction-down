@@ -1039,7 +1039,7 @@ func _add_character_layers(character: String) -> void:
 	if _over:
 		_over.setup(sk)
 	if _flinch:
-		_flinch.setup(sk, [player.get_animation(_own.hurt)])
+		_flinch.setup(sk, [player.get_animation(_own.hurt)], true)
 
 
 ## The chains of CharacterDef.swings with a "fall" feel only that much of the speed the body drops with, and nothing of a

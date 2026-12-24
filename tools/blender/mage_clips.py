@@ -477,8 +477,12 @@ PRESSES_ON = {**PRESSES, "root": (0, 0, 0.24), **both((0.49, 0.20, 1.09), (0.5, 
 burst = shaken(act(hover, (0.0, OUT_TWO), (0.25, CUPPED), (0.37, BOWED), (BURST_AT + 0.02, OPEN), (0.72, OPEN_ON), (1.02, PRESSES), (1.28, PRESSES_ON),
                    (1.52, HOME_TWO), (1.70, {}), lead=0.6), 0.50, 0.45, 1.2, 10.0)
 
-JOLT = {"hips": (2, 0, -3), "spine": (4, 0, -5), "chest": (8, 2, -9), "neck": (-5, 0, 3), "head": (-14, -4, 9), **pair("shoulder", 0, -6)}
-hurt = act(hover, (0.0, {}), (0.07, JOLT), (0.19, {"spine": (-2, 0, 1.5), "chest": (-4, 0, 3), "head": (3, 0, -2)}), (0.40, {}), lead=0.3)
+# A blow: the right shoulder gives, back and down, and she turns her face from it; only her torso and head move, the game
+# keeps her hands where they are. It has to read from behind, so it twists and tilts more than it bows.
+JOLT = {"hips": (2, 0, -3), "spine": (5, -9, -11), "chest": (10, -16, -21), "neck": (-4, 3, 13), "head": (-10, 6, 28),
+        "shoulder.R": (0, 18, -22), "shoulder.L": (0, -4, -6)}
+hurt = act(hover, (0.0, {}), (0.06, JOLT), (0.11, {**JOLT, "head": (-12, 7, 32)}), (0.22, {"chest": (-2, 3, 3), "head": (1, -1, -3)}),
+           (0.34, {}), lead=0.3)
 
 takeoff = act(fly_up, (0.0, idle(0.0)), (0.12, {**twist(0, -12), "head": (-6, 0, 0), "root": (0, 0, -0.06), "thigh.R": (40, 0.8, 0), "shin.R": (-72, 0, 0),
                                                 "thigh.L": (28, -0.8, 0), "shin.L": (-54, 0, 0), **pair("foot", -28)}),
@@ -540,7 +544,7 @@ appear = act(idle, (0.0, WRAPPED), (0.45, {**WRAPPED, "root": (0, 0, 0.18)}), (0
 CLIPS = {
     "idle": (8.0, idle), "weak_idle": (4.0, weak_idle), "walk": (4.8, lambda t: along(t, 4.8, 0.35)), "run": (4.0, lambda t: along(t, 4.0, 0.65)),
     "hover": (8.0, hover), "fly": (3.6, lambda t: along(t, 3.6, 1.0)), "fly_up": (3.2, fly_up), "fly_down": (3.2, fly_down),
-    "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "hurt": (0.40, hurt), "death": (2.0, death),
+    "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "hurt": (0.34, hurt), "death": (2.0, death),
     "revive": (1.55, revive), "appear": (1.60, appear),
     "cast": (0.90, cast), "cast_2": (0.90, cast_2), "channel": (3 * BEAT, channel), "call": (1.20, call), "call_2": (1.20, call_2), "burst": (1.70, burst),
 }

@@ -228,6 +228,25 @@ func _check_cloak() -> void:
 	_check("the cloak stays out of the ground", lowest > -0.02, true, lowest)
 
 
+## A blow turns her face and her shoulders from it, briefly, and her hands stay where they are.
+func _check_flinch() -> void:
+	var from := _first(_index("hurt")) - 1
+	var turned := 0.0
+	var moved := 0.0
+	for i in range(from + 1, from + 22):
+		turned = maxf(turned, rad_to_deg(_turn_of(i, "head").angle_to(_turn_of(from, "head"))))
+		for side: String in [".R", ".L"]:
+			moved = maxf(moved, _at(i, "hand" + side).distance_to(_at(from, "hand" + side)))
+	_check("a blow turns her head", turned > 25.0, true, turned)
+	_check("... and leaves her hands where they are", moved < 0.04, true, moved)
+	var after := rad_to_deg(_turn_of(from + 30, "head").angle_to(_turn_of(from, "head")))
+	_check("... and is over in a third of a second", after < 6.0, true, after)
+
+
+func _turn_of(i: int, bone_name: String) -> Quaternion:
+	return (_frames[i][1][_sk.find_bone(bone_name)] as Transform3D).basis.get_rotation_quaternion()
+
+
 ## However fast she drops, the cloak stays behind her shoulders, never over the hood; a teleport does not fling it.
 func _check_drop() -> void:
 	var tips := ["cloak_in_3.R", "cloak_in_3.L", "cloak_out_3.R", "cloak_out_3.L"]
@@ -398,6 +417,7 @@ func _finish() -> void:
 	_check_spells()
 	_check_cloak()
 	_check_drop()
+	_check_flinch()
 	_check_body()
 	_check_tracks()
 	_check_light()
