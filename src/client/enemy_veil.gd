@@ -9,8 +9,8 @@ class_name EnemyVeil
 const LEAST := 0.05
 ## Metres from a body's side to the line from the camera to the hero: a body this near is as see-through as it gets,
 ## and one further than CLEAR whole.
-const TOUCHES := 0.55
-const CLEAR := 1.1
+const TOUCHES := 0.77
+const CLEAR := 1.43
 ## How much nearer to the camera than the hero a body has to be, in parts of the way between two that touch: whole up to
 ## BESIDE (it stands at his side), as see-through as it gets from BEFORE on.
 const BESIDE := 0.0
@@ -18,7 +18,7 @@ const BEFORE := 0.35
 ## Metres round a hero of the ordinary size (his own radius, and some air).
 const HERO := 0.5
 ## Metres: an enemy further from the line than this and its own size is not asked about.
-const REACH := 1.6
+const REACH := 1.8
 
 
 ## How much shows (LEAST..1) of a body that stands at `feet`, `radius` wide and `height` tall, seen from `eye` by who
