@@ -87,6 +87,7 @@ static func _same_as(material: Material) -> Variant:
 
 ## One surface without its index, so that many can be joined by appending: [vertices, normals, colours].
 static func _unindexed(mesh: Mesh, surface: int) -> Array:
+	Perf.read_back("level merge")
 	var arrays := mesh.surface_get_arrays(surface)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]

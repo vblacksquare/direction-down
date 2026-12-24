@@ -210,6 +210,7 @@ static func with_outline_normals(m: Mesh) -> ArrayMesh:
 	var surfaces: Array[Array] = []
 	var sums: Dictionary = {}  # snapped position -> summed normal
 	for i in m.get_surface_count():
+		Perf.read_back("outline normals")
 		var arrays := m.surface_get_arrays(i)
 		surfaces.append(arrays)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -254,6 +255,7 @@ static func _rest_positions_step(m: Mesh) -> bool:
 	m.set_meta("rest_building", out)
 	var i := out.get_surface_count()
 	if i < m.get_surface_count():
+		Perf.read_back("rest positions")
 		var arrays := m.surface_get_arrays(i)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		arrays[Mesh.ARRAY_CUSTOM0] = verts.to_byte_array().to_float32_array()
@@ -838,6 +840,7 @@ static func unarmed_step(hero: Node) -> bool:
 ## One surface of a skinned mesh into `out`, its triangles on one bind shrunk to nothing, so that every surface of
 ## the copy keeps its place.
 static func _shrunk_surface(out: ArrayMesh, m: ArrayMesh, bind: int, s: int) -> void:
+	Perf.read_back("unarmed hero")
 	var arrays := m.surface_get_arrays(s)
 	var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
@@ -870,6 +873,7 @@ static func _shrunk_surface(out: ArrayMesh, m: ArrayMesh, bind: int, s: int) -> 
 ## ghost hand that rides the polearm is left out.
 static func _part_surface(out: ArrayMesh, mi: MeshInstance3D, mesh_of: Mesh, bind: int, s: int) -> void:
 	var mat := mi.get_active_material(s)
+	Perf.read_back("polearm")
 	var arrays := mesh_of.surface_get_arrays(s)
 	if arrays.is_empty() or arrays[Mesh.ARRAY_BONES] == null or (mat and mat.resource_name == "ghost_hand"):
 		return
@@ -972,6 +976,7 @@ static func _toon_surfaces(m: Mesh, keep_textured: bool = false) -> void:
 ## The middle of a surface's bounds.
 static func _middle(m: Mesh, surface: int) -> Vector3:
 	var box := AABB()
+	Perf.read_back("surface middle")
 	var verts: PackedVector3Array = m.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 	for v in verts.size():
 		box = AABB(verts[v], Vector3.ZERO) if v == 0 else box.expand(verts[v])

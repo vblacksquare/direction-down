@@ -304,6 +304,7 @@ func _toes(foot: Node3D, ankle: Vector3) -> Vector3:
 	var low := INF
 	if foot is MeshInstance3D and (foot as MeshInstance3D).mesh:
 		var points: Array[Vector3] = []
+		Perf.read_back("walker foot")
 		for v in (foot as MeshInstance3D).mesh.get_faces():
 			points.append(place * v)
 			low = minf(low, points[-1].y)
