@@ -233,11 +233,16 @@ func _update_detail(p: Vector3) -> void:
 
 ## Whether an entry of _chunks, of a chunk whose middle is `far` from the player at `p`, has anything in range.
 func _shown(entry: Array, far: float, p: Vector3) -> bool:
+	var reach := float(entry[1])
 	if entry.size() < 3:
-		return far - CHUNK * 0.7 < float(entry[1])
+		return far - CHUNK * 0.7 < reach
+	reach += CAMERA_SLACK
+	# No tile of a chunk this far can be in range (half its diagonal is under 0.71 of its side).
+	if far - CHUNK * 0.71 >= reach:
+		return false
 	var tile: Rect2 = entry[2]
-	var off := (Vector2(p.x, p.z) - tile.get_center()).abs() - tile.size * 0.5
-	return off.max(Vector2.ZERO).length() < float(entry[1]) + CAMERA_SLACK
+	var at := Vector2(p.x, p.z)
+	return at.distance_squared_to(at.clamp(tile.position, tile.end)) < reach * reach
 
 
 # --- Streaming ---------------------------------------------------------------
