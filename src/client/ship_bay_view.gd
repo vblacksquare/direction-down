@@ -72,8 +72,23 @@ func setup(level: Level, state: Dictionary, own: String) -> void:
 	_put_lights()
 	_entries = state.boards
 	_own = own
-	_hang_boards()
+	_hang_boards(true)
 	advance(0.0, -1.0, 0.0)
+
+
+## For EffectWarmup, in place of setup(): the room with its window and lamps and one empty board, so that the flight
+## does not begin by building them.
+func sample() -> void:
+	_look = LOOK.duplicate()
+	if Hooks.has_handlers("flight.look"):
+		_look = Hooks.emit("flight.look", {"look": _look}).look
+	_put_up(str(_look.model))
+	_put_window(0)
+	_put_lights()
+	_entries = [{}]
+	_hang_boards(false)
+	if _frame:
+		_frame.show()  # hidden in the room, where only its copies hang
 
 
 ## The hatch slides open.
@@ -195,7 +210,7 @@ func _put_lights() -> void:
 	_fire.basis = Basis.looking_at(Vector3(-0.18, -0.32, 1.0))
 
 
-func _hang_boards() -> void:
+func _hang_boards(filled: bool) -> void:
 	for i in mini(_entries.size(), PLACES.size()):
 		var board := FlightBoard.new()
 		board.position = Vector3(PLACES[i].x, BOARD_HEIGHT, PLACES[i].y)
@@ -208,7 +223,8 @@ func _hang_boards() -> void:
 			for k in _frame.get_surface_override_material_count():
 				frame.set_surface_override_material(k, _frame.get_surface_override_material(k))
 			board.add_child(frame)
-	_fill_boards()
+	if filled:
+		_fill_boards()
 
 
 ## Shows the page of players it is time for.

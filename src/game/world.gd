@@ -164,6 +164,9 @@ var last_gain: Array = []
 var replicator: EnemyReplicator
 ## Server: eases off while ticks run over budget.
 var load_control: LoadControl
+## Server: --long-ticks=MS, 0 for none, and when the last tick began (_report_long_tick).
+var _long_tick_ms := 0.0
+var _last_tick_at := 0
 ## Client: test latency and loss (--sim-lag, --sim-loss).
 var net_sim: NetSim
 var ready_peers: Dictionary = {}
@@ -302,6 +305,7 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	ModMessages.world = self
 	looks = Looks.attach(self)
 	invulnerable = Net.has_arg("invulnerable")
+	_long_tick_ms = float(Net.arg("long-ticks", "0"))
 	if Net.has_arg("test-barrier"):
 		Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void:
 			_give_test_barrier({"kind": "enemy", "id": ctx.enemy}))
@@ -504,6 +508,8 @@ func _physics_process(delta: float) -> void:
 		var started := Time.get_ticks_usec()
 		_server_tick(delta)
 		load_control.record(Time.get_ticks_usec() - started)
+		if _long_tick_ms > 0.0:
+			_report_long_tick(started)
 	else:
 		net_sim.pump()
 		if not paused:
@@ -522,6 +528,18 @@ func _physics_process(delta: float) -> void:
 
 
 # === Server ================================================================
+
+## A profile (tools/tests/perf/first_times.gd, --long-ticks=MS) asks which ticks ran long: in their own work, or
+## because something else held the server up since the one before.
+func _report_long_tick(started: int) -> void:
+	var now := Time.get_ticks_usec()
+	var work := (now - started) / 1000.0
+	var gap := (started - _last_tick_at) / 1000.0 if _last_tick_at > 0 else 0.0
+	var due := 1000.0 / Engine.physics_ticks_per_second
+	_last_tick_at = started
+	if work > _long_tick_ms or gap > due + _long_tick_ms:
+		print("[server] long tick %d: %.1f ms of work, %.1f ms after the one before, %d enemies, boss %s %d" % [tick,
+			work, gap, enemies.alive_count, boss_fight.stage, boss_fight.phase])
 
 func _server_tick(delta: float) -> void:
 	_send_dials()

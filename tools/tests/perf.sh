@@ -8,6 +8,8 @@
 #        tools/tests/perf.sh level [enemies] [stages]    a change of level: what stops, and the first ticks
 #        tools/tests/perf.sh loading [busy processes] [options]   how long the picture stands still while a level loads,
 #                                                          on a client that draws with no window (tools/tests/perf/loading.sh)
+#        tools/tests/perf.sh first_times [out.md] [--only=text]   the longest frame at every first sight of a match
+#                                                          (draws without a window, needs a Mac and Python)
 #        tools/tests/perf.sh horde [last size] [players]   the server's tick with a growing pack of spiders after running
 #                                                          players, the best of RUNS=3 runs, as CSV
 #        tools/tests/perf.sh horde_client [enemies] [frames]   the client's scripts a frame with such a pack
@@ -28,6 +30,7 @@ case ${1:-} in
 	levelhash) count=seeds ;;
 	render) count=none ;;
 	overload) count=added ;;
+	first_times) count=none ;;
 	*) echo "usage: perf.sh server|client|loading|level|levelhash|overload|render|horde|horde_client [enemies] [ticks|frames|stages] [players]" >&2; exit 2 ;;
 esac
 args=(--enemies="${2:-300}")
@@ -42,6 +45,9 @@ extra=("${@:4}")
 [[ ${4:-} =~ ^[0-9]+$ ]] && extra=(--players="$4" "${@:5}")
 [ "$name" = horde ] || args+=(${extra[@]+"${extra[@]}"})
 [ "$name" = levelhash ] && { args=(--seeds="${2:-4}"); name=level_hash; }
+if [ "$name" = first_times ]; then
+	exec "$root/tools/tests/first_times.sh" "${@:2}"
+fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/ddperf.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 use_home "$work/home"

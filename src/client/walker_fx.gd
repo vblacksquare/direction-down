@@ -269,6 +269,7 @@ func register(api: ModApi) -> void:
 	api.vfx({"id": "walker_overrun", "color": light, "play": _draw_overrun})
 	api.vfx({"id": "walker_overrun_burst", "color": light, "play": _draw_overrun_burst})
 	api.vfx({"id": "walker_vent", "color": STEAM, "play": _draw_vent})
+	api.vfx({"id": "walker_warm", "play": _draw_unmet})
 
 
 ## CharacterDef.rig "attach": what the machine shows by itself, in a child of its rig.
@@ -411,6 +412,12 @@ static func _hole(parent: Node3D, at: Vector3, normal: Vector3, size: float, sec
 	x = x.normalized() if x.length_squared() > 0.01 else _round(normal, randf() * TAU)
 	node.transform = Transform3D(Basis(x, normal.cross(x), normal), at + normal * 0.015)
 	return node
+
+
+## For the warm-up of a match alone: what the others draw only where a shot or a blow meets a surface.
+func _draw_unmet(parent: Node3D, args: Dictionary) -> Node:
+	_hole(parent, args.position, Vector3.UP, 1.0, 1.0)
+	return _ring(parent, args.position, Vector3.UP, 1.0, 1.0, args.color)
 
 
 # --- The guns ------------------------------------------------------------------

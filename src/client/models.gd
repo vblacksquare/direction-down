@@ -191,6 +191,7 @@ static func vat_image(anim: EnemyAnim) -> Image:
 	var width := anim.ids_per_row * 2
 	var height := anim.frames * anim.rows_per_frame
 	var size := width * height * 8  # RGBA half floats
+	Perf.read(anim.data_path)
 	var packed := FileAccess.get_file_as_bytes(anim.data_path)
 	var data := packed.decompress(size, FileAccess.COMPRESSION_GZIP) if not packed.is_empty() else packed
 	if data.size() != size:

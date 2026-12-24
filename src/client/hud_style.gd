@@ -114,6 +114,7 @@ static func icon(mod_id: String, id: String) -> Texture2D:
 	if FileAccess.file_exists(svg):
 		# Rasterised here at twice the drawn size, so it stays sharp.
 		var img := Image.new()
+		Perf.read(svg)
 		if img.load_svg_from_string(FileAccess.get_file_as_string(svg), 2.5) == OK:
 			tex = ImageTexture.create_from_image(img)
 	if tex == null:

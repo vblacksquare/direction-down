@@ -196,6 +196,8 @@ var _clicked: Dictionary = {}
 var _held := HeldInput.new()
 ## Owning client: the place being chosen for an ability with a zone.
 var zone_aim: ZoneAim
+## A test drives this hero (tools/tests/perf/first_times.gd): returns the frame of input in place of the devices.
+var scripted_input := Callable()
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
 var orbit := Vector2.ZERO
 ## Owning client: the way the movement keys call forward while a mod's camera has it its own way (ViewControl), else NAN.
@@ -974,6 +976,8 @@ func _sample_input(delta: float) -> Array:
 		_held.drop()
 		zone_aim.stop()
 		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
+	if scripted_input.is_valid():
+		return scripted_input.call()
 	if world.is_bot or world.autoplay:
 		return _bot_input(delta)
 	var mv := Vector2.ZERO
