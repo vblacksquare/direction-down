@@ -6,7 +6,8 @@ extends Node3D
 ## window are LOOK, which a mod changes with the hook "flight.look". FlightView says when.
 
 const LOOK := {
-	## Mesh nodes "bay", "door_l" and "door_r" (the halves of the hatch, which slide apart) and "frame" (behind a board).
+	## Mesh nodes "bay", "door_l" and "door_r" (the halves of the hatch, which slide apart), "frame" (behind a board) and
+	## "table" (the chart table, at ShipBay.TABLE).
 	## Surfaces named "ship_stone" and "ship_metal" are painted by the game, "ship_glow" and "hatch_glow" are light.
 	"model": "res://mods/core/models/ship_bay.glb",
 	"window": "res://src/client/ship_window.gdshader",
@@ -15,6 +16,10 @@ const LOOK := {
 	"hatch_color": Color(1.0, 0.5, 0.1),
 	"fire_color": Color(1.0, 0.4, 0.14),
 	"ambient_color": Color(0.42, 0.54, 0.74),
+	## The chart table's land of the next planet (ChartTable): low and high ground, water, the landing place, and how many
+	## times higher than usual it stands. "chart" false leaves the table bare.
+	"chart": true, "chart_land": Color(0.15, 0.175, 0.21), "chart_high": Color(0.36, 0.4, 0.46),
+	"chart_water": Color(0.025, 0.07, 0.12), "chart_landing": Color(1.0, 0.72, 0.36), "chart_rise": 1.0,
 	## The planet in the window, from the air of the one that was left (LevelAtmosphere) unless a mod says otherwise.
 	"planet_land": Color.BLACK, "planet_sea": Color.BLACK, "planet_air": Color.BLACK, "planet_cloud": Color.BLACK,
 }
@@ -59,8 +64,9 @@ var _page := 0
 var _time := 0.0
 
 
-## `level`: the one that burns; `state`: ShipFlight.state(); `own`: the name of this computer's player.
-func setup(level: Level, state: Dictionary, own: String) -> void:
+## `level`: the one that burns; `state`: ShipFlight.state(); `own`: the name of this computer's player; `next`:
+## ChartTable.next_level(), without which (the way home) there is no chart table.
+func setup(level: Level, state: Dictionary, own: String, next: Dictionary = {}) -> void:
 	name = "ShipBayView"
 	position = ShipBay.ORIGIN
 	_look = LOOK.duplicate()
@@ -74,6 +80,13 @@ func setup(level: Level, state: Dictionary, own: String) -> void:
 	_entries = state.boards
 	_own = own
 	_hang_boards(true)
+	var table := find_child("table", true, false) as Node3D
+	if table:
+		table.visible = not next.is_empty()
+	if not next.is_empty() and bool(_look.get("chart", false)):
+		var chart := ChartTable.new()
+		add_child(chart)
+		chart.setup(_look, next)
 	advance(0.0, -1.0, 0.0)
 
 
@@ -88,6 +101,10 @@ func sample() -> void:
 	_put_lights()
 	_entries = [{}]
 	_hang_boards(false)
+	if bool(_look.get("chart", false)):
+		var chart := ChartTable.new()
+		add_child(chart)
+		chart.sample(_look)
 	if _frame:
 		_frame.show()  # hidden in the room, where only its copies hang
 

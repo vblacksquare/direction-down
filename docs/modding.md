@@ -3986,6 +3986,11 @@ the difficulty stands still, however long they stay. The first player to step on
 `flight_jump_time`), which is short once all the living are on it (`flight_ready_time`) and stops when they all step off.
 Then the hatch opens and the next planet follows, for everybody.
 
+To the right of the hatch stands the chart table (`ShipBay.TABLE`, solid): while the ship flies, the land of the next
+planet rises out of it, made of the heights of the level being prepared, with its water, its great structures and the
+landing place, under the planet's `name_key`, the mood's name and its line (or the planet's `desc_key`). A mod's planet
+shows by itself; one whose `generator` is not `generator_threaded` is not made ahead, so its table stays flat.
+
 It happens in the old level, high over the ground: `world.in_flight()` says on both sides whether it is on,
 `world.flight.stage` on the server is `none`, `flying` or `jumping`, and `player.place` puts players into it with the
 reason `"flight"`. `world.flight.jump()` opens the hatch now. The console has `flight`, which takes the players aboard
@@ -4002,6 +4007,9 @@ api.on("flight.look", func(ctx):                        # client: ShipBayView.LO
 	ctx.look.light_color = Color(0.5, 1.0, 0.7)
 	ctx.look.model = "res://mods/my_mod/bay.glb")       # to the measures of ShipBay; see tools/blender/ship_bay.py
 ```
+
+The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`, `chart_high`, `chart_water`,
+`chart_landing` (colours) and `chart_rise` (how many times higher than usual the land stands).
 
 ### Options on the lobby's card
 
@@ -4238,6 +4246,7 @@ api.planet_mood({"id": "my_red_evening", "planet": "ashen_coast", "weight": 1.0,
 | `weight` | Its chance against the planet's other moods; 0: only when named |
 | `air` | `LevelAtmosphere.DEFAULTS` key -> value, over the planet's own. The weather and `level.atmosphere` come on top |
 | `weather` | Weather id -> chance, in place of the planet's `weather`; left out: the planet's odds |
+| `name_key`, `line_key` | Its name and a line about it, shown on the chart table of the ship: `MOOD_<ID>` and `<name_key>_LINE` by default. Without the texts the mood goes unnamed and the planet's line stands |
 
 A `level.choose` hook (or the choices given to `world.change_level`) may name one in `mood`; an id of another planet or
 of none leaves the choice to the seed. `--mood=ID` does the same from the command line, for a look at it. A mod that adds

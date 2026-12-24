@@ -108,6 +108,14 @@ static func taken(p_seed: int, p_planet: String, p_rules: Dictionary) -> LevelPr
 	return null
 
 
+## The layout of what is being made ahead for this level, once it is made; null until then, or if something else is
+## made ahead. It stays there to be taken (the chart table of the ship, ChartTable).
+static func expected_layout(p_seed: int, p_planet: String) -> LevelGenerator.Layout:
+	if _expected == null or _expected.run_seed != p_seed or _expected.planet_id != p_planet or not _expected.done():
+		return null
+	return _expected.layout
+
+
 func fits(p_seed: int, p_planet: String, p_rules: Dictionary) -> bool:
 	return run_seed == p_seed and planet_id == p_planet and rules == p_rules
 

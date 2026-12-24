@@ -86,7 +86,8 @@ func _enter() -> void:
 		return
 	bay = ShipBayView.new()
 	add_child(bay)
-	bay.setup(world.level, state, world.local_player.player_name if world.local_player else "")
+	bay.setup(world.level, state, world.local_player.player_name if world.local_player else "",
+		ChartTable.next_level(world.level_info(), str(state.to)))
 	world.level.visible = false
 	var screen := CanvasLayer.new()
 	screen.layer = CURTAIN_LAYER
