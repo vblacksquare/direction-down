@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "gdtoolkit==$GDTOOLKIT_VERSION"
-      - run: gdlint src mods mods_src templates tools addons
+      - run: gdlint src mods mods_src templates tools addons client/src client/tests client/tools
 
   tests:
     runs-on: ubuntu-24.04
@@ -53,6 +53,11 @@ jobs:
         run: tools/tests/bench.sh
         env:
           TEST_LOGS: ci-logs/bench
+      - name: Client
+        if: ${{ !cancelled() }}
+        run: tools/test_client.sh
+        env:
+          TEST_LOGS: ci-logs/client
       - name: Mod download
         if: ${{ !cancelled() }}
         run: tools/test_mod_download.sh

@@ -1,0 +1,142 @@
+{
+	"example_arena": {
+		"tags": [
+			"modes"
+		],
+		"description": {
+			"ru": "Две команды друг против друга на разных концах карты. Счёт до победы выбирают в лобби.",
+			"en": "Two teams against each other from opposite ends of the map. The score to win is picked in the lobby."
+		}
+	},
+	"example_boss_rush": {
+		"tags": [
+			"modes",
+			"bosses"
+		],
+		"description": {
+			"ru": "Два босса игры по очереди, потом оба сразу, с передышками на сундуки.",
+			"en": "The game's two bosses one after the other, then both at once, with rests to open chests."
+		}
+	},
+	"example_dungeon": {
+		"tags": [
+			"maps"
+		],
+		"description": {
+			"ru": "Подземелье с сокровищами, рычаг у двери, подъёмный мост и торговец рядом.",
+			"en": "A vault full of treasure, a lever for its door, a drawbridge and a merchant in front."
+		}
+	},
+	"example_echoes": {
+		"tags": [
+			"items"
+		],
+		"description": {
+			"ru": "Вторая валюта «Эхо»: колодец продаёт за неё карты, ею же можно платить за сундуки.",
+			"en": "A second currency, echoes: a well sells cards for them, and they pay for chests."
+		}
+	},
+	"example_hook": {
+		"tags": [
+			"items"
+		],
+		"description": {
+			"ru": "Крюк-кошка: зацепиться за то, на что смотришь, и долететь. Действует, пока клавиша зажата.",
+			"en": "A grappling hook: bite into what you look at and get pulled there while the key is held."
+		}
+	},
+	"example_ice_planet": {
+		"tags": [
+			"maps",
+			"modes"
+		],
+		"description": {
+			"ru": "Своя планета: замёрзшие дюны с ледяными столбами под низким красным солнцем.",
+			"en": "A planet of its own: frozen dunes and pillars of ice under a low red sun."
+		}
+	},
+	"example_journey": {
+		"tags": [
+			"modes"
+		],
+		"description": {
+			"ru": "Несколько планет подряд: смерть босса ведёт дальше и возвращает павших.",
+			"en": "Several planets in a row: a boss's death leads on and brings the fallen back."
+		}
+	},
+	"example_lift": {
+		"tags": [
+			"maps"
+		],
+		"description": {
+			"ru": "Движущиеся платформы: лифт, поворачивающийся паром и ховер-сани с рулём.",
+			"en": "Moving platforms: a lift, a turning ferry and a hover sled you can steer."
+		}
+	},
+	"example_looks": {
+		"tags": [
+			"looks"
+		],
+		"description": {
+			"ru": "Свой облик: другое небо, новый вид врага и позолоченные враги.",
+			"en": "A look of its own: another sky, a new enemy model and gilded enemies."
+		}
+	},
+	"example_necromancer": {
+		"tags": [
+			"characters",
+			"items"
+		],
+		"description": {
+			"ru": "Колокол поднимает убитого врага служить вам, нить ненадолго переманивает живого.",
+			"en": "A bell raises a slain enemy to serve you, a thread wins a living one over for a while."
+		}
+	},
+	"example_relay": {
+		"tags": [
+			"modes",
+			"maps"
+		],
+		"description": {
+			"ru": "Планета без босса: удержите три маяка, и за вами придёт корабль.",
+			"en": "A planet without a boss: hold three beacons and the ship comes."
+		}
+	},
+	"example_shapeshifter": {
+		"tags": [
+			"characters"
+		],
+		"description": {
+			"ru": "Герой с двумя обликами: набрав эссенцию, превращается в шагающую машину.",
+			"en": "A hero with two forms: with enough essence they turn into a walking machine."
+		}
+	},
+	"example_shock": {
+		"tags": [
+			"items"
+		],
+		"description": {
+			"ru": "Один новый предмет с эффектом при попадании. Достаётся и игрокам, и врагам.",
+			"en": "One new item with an on-hit effect, for players and for enemies the director arms."
+		}
+	},
+	"example_topdown": {
+		"tags": [
+			"modes"
+		],
+		"description": {
+			"ru": "Испытание с видом сверху: камера над героем, прицел по земле.",
+			"en": "A trial seen from above: the camera hangs over the hero, aiming at the ground."
+		}
+	},
+	"example_turret": {
+		"tags": [
+			"items",
+			"modes"
+		],
+		"description": {
+			"ru": "Разворачиваемая турель, которую бьют враги, и телега, которую надо довести.",
+			"en": "A turret you set down, which enemies attack, and a cart to bring home."
+		}
+	}
+}

@@ -10,6 +10,10 @@ class_name ModRequirements
 ## (ModSet), and naming ModApi would load them.
 const API_VERSION := "1.20"
 
+## The API the mods are judged against: this game's own. The client (client/), which judges them for a game it has not
+## started, sets that version's.
+static var game_api := API_VERSION
+
 
 ## `ids` with every mod after the ones it requires or loads after, otherwise in the same order.
 ## by_id: mod id -> ModInfo. Mods that need each other stay as they are.
@@ -73,11 +77,11 @@ static func api_problem(info: ModInfo) -> Array:
 	if info.api == "":
 		return []
 	var wanted := numbers(info.api)
-	var ours := numbers(API_VERSION)
+	var ours := numbers(game_api)
 	if wanted[0] < ours[0]:
-		return ["MODS_API_OLD", info.api, API_VERSION]
-	if compare(info.api, API_VERSION) > 0:
-		return ["MODS_API_NEW", info.api, API_VERSION]
+		return ["MODS_API_OLD", info.api, game_api]
+	if compare(info.api, game_api) > 0:
+		return ["MODS_API_NEW", info.api, game_api]
 	return []
 
 

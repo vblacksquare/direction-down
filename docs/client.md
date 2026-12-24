@@ -1,0 +1,118 @@
+# The client
+
+One program that installs versions of the game from GitHub, keeps several side by side, installs mods and starts
+the chosen version. It needs no server of ours: everything is read from GitHub releases. Its sources are a Godot
+project of its own in [`client/`](../client/), which the game's exports leave out.
+
+The server list and joining a server stay in the game.
+
+## Run and test
+
+```bash
+client/sync.sh
+```
+
+```bash
+godot --path client
+```
+
+`client/sync.sh` copies into `client/` what the client shares with the game (the look of the menus, the mod
+classes, fonts, sounds). The copies are ignored by git and never edited: change the originals and run it again.
+
+```bash
+tools/test_client.sh
+```
+
+runs `client/tests/*.gd`, each against a local stand-in for GitHub (`client/tests/mock_github.py`, needs
+python3): install from nothing, update by parts, a cut and resumed download, a corrupt file, the API's rate
+limit, no network, a full disk, a client update, mods, and every screen and state. Two more ways to run it:
+
+```bash
+SHOTS=/tmp/client-shots SIZE=1280x720 tools/test_client.sh screens
+```
+
+draws every screen without a window and saves it (macOS).
+
+```bash
+REAL_BUILD=build/export/macos/direction-down.zip tools/test_client.sh real
+```
+
+publishes a real export of the game for this system, installs it through the client with a mod and starts it
+headless.
+
+## Trying releases without GitHub
+
+`tools/release_local.sh` turns exports of the game into releases laid out as GitHub serves them, says how much
+updating from each to the next downloads, and serves them:
+
+```bash
+tools/release_local.sh build/try 0.1.0=build/export/windows-old 0.2.0=build/export/windows --serve
+```
+
+It prints the command that starts the client against that folder.
+
+## Where the address is
+
+[`client/github.json`](../client/github.json) is the one place: `repo` (`owner/name`) and, for a mirror or a
+test, `web` and `api`. A client built by the release workflow gets the repository that built it. The command line
+overrides it: `--repo=`, `--github-web=`, `--github-api=`.
+
+## What the client reads
+
+The release tagged `index` holds two lists, so that the client needs no API call (60 an hour without a token):
+
+| File | Contents |
+| --- | --- |
+| `versions.json` | Every version: tag, date, channel (`stable` or `test`), title, notes, mod API, sizes, the address of its `manifest.json`; and the newest client. |
+| `mods.json` | The mod catalogue: name, author, tags, description by language, picture, and every version with its mod API, requirements, conflicts, size and SHA-256. |
+
+Without `index` the client falls back to the releases API and takes every release that has a `manifest.json`;
+there is no catalogue then. What was read last is kept, so without a network the installed versions still start.
+
+A version's release holds `manifest.json`, the game's files under flat names
+(`direction-down-0.2.0-windows--direction-down.exe`) and, for every file of 1 MB or more, a table of its chunks
+(`….chunks.json`). The manifest lists per platform every file with its size and SHA-256 and which one is run.
+
+## Updates by parts
+
+A chunk table cuts a `.pck`, also one inside the program, along its file table, and everything else into 1 MiB
+blocks. The client builds a new version from the chunks an installed one already has and asks only for the rest
+with `Range` requests; the whole file's SHA-256 is checked, and a file that does not add up is downloaded whole.
+Between neighbouring builds of the game this is 1.3–4 MB of 270. The download is resumed where it stopped.
+
+## Releasing
+
+Tag and push; [building.md](building.md#release) says what the workflow does.
+
+* The game: a tag `v0.2.0`; `v0.2.0-test1` is a test version, shown to players who ask for them.
+* The client: raise `config/version` in `client/project.godot`, then a tag `client-v1.1.0`. A running client
+  downloads it beside its data and starts it from the next launch on; if the new one fails to reach its first
+  screen twice, the old one stays.
+
+An annotated tag's message is what players read: the first line is the title, the rest (Markdown) the notes.
+
+```bash
+git tag -a v0.2.0 -m "Ice caves" -m "- a new planet" && git push origin v0.2.0
+```
+
+To put a mod into the catalogue, add it to `mods_src/` and describe it in `mods_src/catalogue.json` (tags,
+description by language, optionally a picture beside that file). Mods published by others in their own GitHub
+repositories are installed from the client's "My mods" tab by `owner/repo`.
+
+## The player's folders
+
+`%APPDATA%\DirectionDownClient` on Windows, `~/Library/Application Support/DirectionDownClient` on macOS,
+`~/.local/share/DirectionDownClient` on Linux: `versions/`, `downloads/` (unfinished), `mods/` and `mods.cfg`
+(shared by all versions), `client/` (newer clients), `logs/`, `backups/`, `client.cfg`.
+
+Saves, profile and settings are the game's own and shared by all versions. Before a version older than the newest
+ever played is started, they are copied to `backups/` (the last eight are kept).
+
+A mod that needs a newer mod API than the chosen version has is marked, and the game starts without it.
+
+## Not signed
+
+No build is signed with a developer certificate. Windows SmartScreen warns about the client the first time, and
+on macOS the downloaded app has to be released from quarantine
+(`xattr -dr com.apple.quarantine "Direction Down Client.app"`). The versions the client downloads itself are not
+quarantined.
