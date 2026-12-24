@@ -101,12 +101,16 @@ func sample() -> void:
 	_put_lights()
 	_entries = [{}]
 	_hang_boards(false)
+	if _frame:
+		_frame.show()  # hidden in the room, where only its copies hang
+
+
+## The chart table of the sample, after sample(): much new to draw, so the warm-up gives it a frame of its own.
+func sample_chart() -> void:
 	if bool(_look.get("chart", false)):
 		var chart := ChartTable.new()
 		add_child(chart)
 		chart.sample(_look)
-	if _frame:
-		_frame.show()  # hidden in the room, where only its copies hang
 
 
 ## The hatch slides open.

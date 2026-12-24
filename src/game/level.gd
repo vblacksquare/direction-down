@@ -259,6 +259,16 @@ func _begin_step(share: float) -> void:
 		_rested_at = Time.get_ticks_msec()
 
 
+## Lets a frame be drawn here, however little this one has worked: what is new to draw costs after the scripts.
+func _new_frame() -> void:
+	if _spread:
+		var doing: String = Perf.steps[-1][1] if Perf.tracing and not Perf.steps.is_empty() else ""
+		Perf.step()
+		await _next_frame()
+		Perf.step(doing)
+		_rested_at = Time.get_ticks_msec()
+
+
 ## Called between small pieces of work: lets a frame be drawn when this one has worked long enough.
 func _rest() -> void:
 	if _spread and (LoadBudget.spent() if _visuals else Time.get_ticks_msec() - _rested_at >= FRAME_WORK_MS):
@@ -903,6 +913,7 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	var land := FarGround.new()
 	land.build(layout)
 	add_child(land)
+	await _new_frame()  # the ground's shaders are made as it is first drawn: not in one frame with the pieces'
 	Perf.step("level: piece visuals")
 	var stood: Array[Node3D] = []
 	for pl: Dictionary in layout.placements:

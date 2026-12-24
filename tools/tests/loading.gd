@@ -136,11 +136,46 @@ func _run() -> void:
 		_check("gone before the frame's work, after %.1f s" % wait, is_instance_valid(_leaving), false)
 	get_tree().process_frame.disconnect(_take_off)
 
+	_first_start()
+
 	Engine.time_scale = 1.0
 	if Net.has_arg("dump"):
 		FileAccess.open(Net.arg("dump"), FileAccess.WRITE).store_string(JSON.stringify(_dump))
 	print("[test] loading: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The line that says this is the first start: until one loading has been seen through, and never headless.
+func _first_start() -> void:
+	LoadingScreen.starts_path = "user://loading_test_starts.txt"
+	DirAccess.remove_absolute(LoadingScreen.starts_path)
+	_check("headless: never a first start", LoadingScreen.first_start(), false)
+	_check("... a tip on the screen", _tip_of_a_screen(true) != tr("LOADING_FIRST"), true)
+	_check("... and nothing written", FileAccess.file_exists(LoadingScreen.starts_path), false)
+	LoadingScreen.display = "macos"
+	_check("nothing remembered: a first start", _tip_of_a_screen(false), tr("LOADING_FIRST"))
+	_check("... still one if that loading was left halfway", LoadingScreen.first_start(), true)
+	_check("... said by the next screen too", _tip_of_a_screen(true), tr("LOADING_FIRST"))
+	_check("seen through: not a first start any more", LoadingScreen.first_start(), false)
+	_check("... a tip again", _tip_of_a_screen(true) != tr("LOADING_FIRST"), true)
+	var file := FileAccess.open(LoadingScreen.starts_path, FileAccess.WRITE)
+	file.store_line("0.0.1|an older engine|forward_plus|metal|another card")
+	file.close()
+	_check("remembered for another version or card: a first start", LoadingScreen.first_start(), true)
+	DirAccess.remove_absolute(LoadingScreen.starts_path)
+	LoadingScreen.display = ""
+	LoadingScreen.starts_path = LoadingScreen.STARTS
+
+
+## The line under the caption of a new loading screen, which is then seen through or taken off.
+func _tip_of_a_screen(seen_through: bool) -> String:
+	var screen := LoadingScreen.new()
+	add_child(screen)
+	var said := screen.tip.text
+	if seen_through:
+		screen.finish()
+	screen.free()
+	return said
 
 
 func _take_off() -> void:

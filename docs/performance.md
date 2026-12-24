@@ -279,7 +279,9 @@ while the first level loads (`MatchPrep`).
 - **An empty shader cache** (the first start, a new Godot, a changed shader) makes some single frames of 0.5 to 1.5 s:
   the renderer turns a shader into a Metal library in the call that first needs it, and nothing in a script can cut
   that. The cache is kept in `user://shader_cache`, so it is paid once. Godot's shader baker takes a part of it
-  away in an exported game ([building.md](building.md#shader-baker)).
+  away in an exported game ([building.md](building.md#shader-baker)). What is left is said, not hidden: until a
+  loading has been seen through by this version with this renderer and card (`user://first_loadings.txt`), the line
+  under the plan says that this is the first start.
 
 A new piece of loading work belongs behind the budget, with a `Perf.step("name")` before it: the measurements then
 name it.

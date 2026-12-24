@@ -15,6 +15,9 @@ const CLOSING := 0.35
 const MAX_STEP := 0.05
 ## The tips, one a loading in turn: translation keys LOADING_TIP_1 to this many.
 const TIPS := 7
+## Where it is kept which starts have been seen through: a line for every version of the game, engine, renderer and
+## card that a loading has ended with. Not a setting: nobody chooses it.
+const STARTS := "user://first_loadings.txt"
 
 var caption: Label
 var tip: Label
@@ -26,6 +29,11 @@ var _at := 0
 var _said := ""
 ## Which tip comes next, from a random one on.
 static var _next_tip := -1
+## Test switches: the file instead of STARTS, and the display server this is taken to run on.
+static var starts_path := STARTS
+static var display := ""
+## Whether this loading is a first one, whose shaders are still to be made: said instead of the tip.
+var _first := false
 
 
 ## The level seen from above, drawn with a few marks: an outline for a large piece, a dot for a small one, a slab for
@@ -293,10 +301,38 @@ func _line(label: Label, top: float, bottom: float) -> void:
 
 func _ready() -> void:
 	say("LOADING_MAP")
+	_first = first_start()
+	if _first:
+		tip.text = tr("LOADING_FIRST")
+		return
 	if _next_tip < 0:
 		_next_tip = randi() % TIPS
 	tip.text = tr("LOADING_TIP_%d" % (_next_tip + 1))
 	_next_tip = (_next_tip + 1) % TIPS
+
+
+## True while no loading has been seen through by this version of the game with this renderer and card: the shader
+## cache is empty then, and the loading long and uneven. Never without a screen (a server, a test run).
+static func first_start() -> bool:
+	var on := display if display != "" else DisplayServer.get_name()
+	return on != "headless" and not FileAccess.get_file_as_string(starts_path).split("\n").has(_start_line())
+
+
+static func _start_line() -> String:
+	return "|".join(PackedStringArray([str(ProjectSettings.get_setting("application/config/version", "")),
+		str(Engine.get_version_info().hash), RenderingServer.get_current_rendering_method(),
+		RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_name()]))
+
+
+## Writes down that this start has been seen through; what is there of other versions and cards stays.
+static func _remember_start() -> void:
+	var lines := FileAccess.get_file_as_string(starts_path).split("\n", false)
+	lines.append(_start_line())
+	var file := FileAccess.open(starts_path, FileAccess.WRITE)
+	if file == null:
+		push_warning("[loading] cannot write %s: the next start will be called the first one again" % starts_path)
+		return
+	file.store_string("\n".join(lines) + "\n")
 
 
 ## The line under the plan: what is being done now (a translation key).
@@ -328,8 +364,11 @@ func follow(level: Level) -> void:
 
 ## The level is there: the plan completes itself, the picture fades in, and this goes.
 func finish() -> void:
-	if _closing < 0.0:
-		_closing = 0.0
+	if _closing >= 0.0:
+		return
+	_closing = 0.0
+	if _first:
+		_remember_start()
 
 
 func _process(_delta: float) -> void:

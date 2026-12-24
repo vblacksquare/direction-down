@@ -518,6 +518,7 @@
 	"LOADING_ENEMIES": "Waking those who live here…",
 	"LOADING_LAST": "Nearly there…",
 	"LOADING_WAIT": "Waiting for the others…",
+	"LOADING_FIRST": "First start: the shaders for your graphics card are being made. It takes longer than usual and may stutter, but only this once.",
 	"LOADING_TIP_1": "The longer you stay on a planet, the more enemies there are, and the harder they die.",
 	"LOADING_TIP_2": "The boss fight starts when you start it: its spot is marked on the minimap.",
 	"LOADING_TIP_3": "Chests open for money, and money falls from the enemies you kill.",
