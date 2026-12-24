@@ -1,11 +1,12 @@
 {
 	"id": "example_bellringer",
 	"name": "Example: The Bellringer (a new hero)",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-bellringer",
 	"api": "1.20",
 	"side": "both",
+	"tags": ["character", "ability", "movement", "barrier"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"],
 	"description": {"ru": "Пример: новый герой со своим движением, оружием, отсчётом перезарядки и умением, которое меняет правила боя для всей команды.",

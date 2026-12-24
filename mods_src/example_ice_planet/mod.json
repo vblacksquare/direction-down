@@ -1,11 +1,14 @@
 {
 	"id": "example_ice_planet",
 	"name": "Example: Ice Planet",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-ice-planet",
 	"api": "1.4",
 	"side": "both",
+	"tags": ["planet", "mode"],
 	"entry": "main.gd",
-	"languages": ["ru", "en"]
+	"languages": ["ru", "en"],
+	"description": {"ru": "Своя планета: замёрзшие дюны с ледяными столбами под низким красным солнцем.",
+		"en": "A planet of its own: frozen dunes and pillars of ice under a low red sun."}
 }

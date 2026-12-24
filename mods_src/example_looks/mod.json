@@ -1,11 +1,14 @@
 {
 	"id": "example_looks",
 	"name": "Example: Looks",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-example-looks",
 	"api": "1.18",
 	"side": "both",
+	"tags": ["look", "enemy"],
 	"entry": "main.gd",
-	"languages": ["ru", "en"]
+	"languages": ["ru", "en"],
+	"description": {"ru": "Свой облик: другое небо, новый вид врага и позолоченные враги.",
+		"en": "A look of its own: another sky, a new enemy model and gilded enemies."}
 }
