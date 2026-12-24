@@ -7,6 +7,10 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/run_save_net.gd
 
 const BOTS := 2
+## For run.gd: longer than the servers and bots are given, twice.
+const TIME_LIMIT := 420.0
+## Seconds to get from one planet to the next. The boss, the way off and the flight take about 31 on a quiet machine.
+const ARRIVE := 90.0
 
 var _failed := 0
 var _welcomed: Array = []
@@ -43,7 +47,7 @@ func _run() -> void:
 
 	# --- The run, up to the second planet. ---
 	await _start_match(["--seed=1", "--difficulty=hard", "--test-items=skill_sprint:2"])
-	await _until(func() -> bool: return _stage() >= 1, 45.0)
+	await _until(func() -> bool: return _stage() >= 1, ARRIVE)
 	var save: Dictionary = RunSave.load_file(_path).save
 	if save.is_empty():
 		_check("the run is saved on the second planet", false, true)
@@ -71,7 +75,7 @@ func _run() -> void:
 			func(id: String) -> bool: return state["items"].has(id)).size(), state["items"].size())
 		_check("... and the character", _player(pname).character if _player(pname) else "", state.character)
 	_check("nothing was written anew meanwhile", RunSave.load_file(_path).save.saved_at, save.saved_at)
-	await _until(func() -> bool: return _stage() >= 2, 45.0)
+	await _until(func() -> bool: return _stage() >= 2, ARRIVE)
 	var next: Dictionary = RunSave.load_file(_path).save
 	_check("it plays on: saved on the third planet, as the same run", [next.level.stage, next.level.cleared,
 		next.run_id == save.run_id, next.players.size()], [2, 2, true, BOTS + 1])
@@ -136,7 +140,7 @@ func _finish() -> void:
 func _start_match(more: Array) -> void:
 	_port = Net.find_free_port()
 	var args: Array = ["--server", "--no-lobby", "--port=%d" % _port, "--test-boss=0.02", "--test-evacuation=3",
-		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--run-save=%s" % _path, "--quit-after-sec=100"]
+		"--invulnerable", "--max-enemies=15", "--tick-budget=0", "--run-save=%s" % _path, "--quit-after-sec=200"]
 	_spawn(args + more, "server")
 	_lobby = Lobby.new()
 	_main.add_child(_lobby)
@@ -145,7 +149,7 @@ func _start_match(more: Array) -> void:
 	await _connect(func() -> bool: return not _welcomed.is_empty())
 	_check("connected", _welcomed.is_empty(), false)
 	for i in BOTS:
-		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=95"], "bot%d" % i)
+		_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot%d" % (i + 1), "--quit-after-sec=195"], "bot%d" % i)
 	_lobby.send_join("", "")
 	await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 
