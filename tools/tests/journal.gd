@@ -165,19 +165,44 @@ func _check_screen() -> void:
 	_entry(page, "spider").pressed.emit()
 	_check("... with its lines and what it carries", [_said(page, "рыхлил"), _said(page, "Бронепластина")],
 		[true, true])
+	await _stood(page)
+	_check("... and itself on the stage, moving", [page._stage.shown, page._stage.is_standing(), _moves(page._stage)],
+		["enemy:spider", true, true])
 	_entry(page, "golem").pressed.emit()
 	_check("... nothing of the unmet", [_said(page, "Камень"), _said(page, Describe.t("JOURNAL_UNKNOWN"))],
 		[false, true])
+	await _stood(page)
+	_check("... but its dark shape", [page._stage.shown, page._stage.is_standing(), page._stage._known],
+		["enemy:golem", true, false])
 	page.show_tab("records")
 	_entry(page, "briefing").pressed.emit()
 	_check("records are read", _said(page, "Объект не разумен"), true)
+	_check("... with no stage", page._stage.visible, false)
 	_check("... an unfound one is blank", _entry(page, "return").text, JournalScreen.BLANK)
 	page.show_tab("places")
 	_check("places: planets by themselves", [_entry(page, "planet_first").text, _entry(page, "altar_blood").text],
 		["Тихие Равнины", JournalScreen.BLANK])
+	_entry(page, "altar_blood").pressed.emit()
+	await _stood(page)
+	_check("a place raises its structure", [page._stage.shown, page._stage.is_standing()],
+		["object:altar_blood", true])
 	var cards := page.open_cards()
 	_check("cards are the item browser", cards is ItemBrowser, true)
 	page.queue_free()
+
+
+## The stage reads off the main thread: a few seconds at most.
+func _stood(page: JournalScreen) -> void:
+	var until := Time.get_ticks_msec() + 5000
+	while not page._stage.is_standing() and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
+## The baked animation plays: the frames the shown creature is drawn at change.
+func _moves(stage: JournalStage) -> bool:
+	var made: Dictionary = stage._made.get(stage.shown, {})
+	var anim: EnemyAnim = made.get("anim")
+	return anim != null and anim.idle.frames_at(0.0) != anim.idle.frames_at(0.5)
 
 
 func _entry(page: JournalScreen, id: String) -> Button:
