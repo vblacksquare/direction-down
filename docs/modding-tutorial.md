@@ -125,7 +125,7 @@ func before_deal(_self, args: Array) -> void:
 		args[3] *= 0.5
 ```
 
-## 7. Check, try, pack
+## 7. Check and try
 
 ```bash
 <game> --headless -- --check-mod=my_mod
@@ -134,6 +134,28 @@ func before_deal(_self, args: Array) -> void:
 
 In a match of your own, type in the console: `give my_mod_leech`, then `spawn my_mod_wisp 3`, and kill them. A patch
 changes only after the game is restarted; everything else after `reload`.
+
+No need to play every change yourself. A server and a client that plays by itself need no window, and script errors go
+to their output; run each in a terminal of its own:
+
+```bash
+<game> --headless -- --server --mod-dev=my_mod --no-lobby --invulnerable
+<game> --headless -- --connect=127.0.0.1 --bot --name=A --mod-dev=my_mod --quit-after-sec=60
+```
+
+## 8. When it breaks, and what it costs
+
+- A script that does not compile: the game starts without your mod and names the file and line, in the log and under
+  the mod on the "Моды" page.
+- An error while it runs: reported once, with your file and line; `mods` in the console counts them.
+- An endless loop or a crash while the game starts: the next start comes up without mods and names yours.
+- Too slow? F3 shows what your code takes of each frame and tick; `modcost` in the console says it for the server too.
+
+More in [Making a mod](modding.md#making-a-mod). Bigger mods to read, each with its own README: a new hero
+(`mods_src/example_bellringer`), a mode with towers to defend (`example_defense`), and a run with its own planet,
+money, boss and weather (`example_saltflat`).
+
+## 9. Pack it
 
 ```bash
 <game> --headless -- --pack-mod=my_mod       # makes my_mod/build/my_mod.pck
