@@ -6,6 +6,45 @@ project of its own in [`client/`](../client/), which the game's exports leave ou
 
 The server list and joining a server stay in the game.
 
+## Try it, with no GitHub
+
+```bash
+tools/try_client.sh
+```
+
+serves the exports of the game found in `build/try` as releases on this machine and opens the client against them:
+install the older version, update to the newer one (only the changed parts are downloaded), switch between them,
+install a mod of the catalogue (the examples of `mods_src/`), press Play. Ctrl+C stops everything. The client and
+the game it starts get a home folder of their own, `build/try/.home`: your settings, profile and saves are not
+touched. It is kept from run to run and started afresh when the builds change, or with `--fresh`.
+
+**What it expects in `build/try`:** one export per version, named by the version, the older one the lower number:
+
+| System | In `build/try` |
+| --- | --- |
+| macOS | `0.1.0.zip` and `0.2.0.zip`, as `--export-release "macOS"` writes them |
+| Windows, Linux | folders `0.1.0/` and `0.2.0/`, each with the exported program in it |
+
+Each is exported from the commit it stands for:
+
+```bash
+godot --headless --path . --export-release "macOS" build/try/0.2.0.zip
+```
+
+Other builds can be named instead: `tools/try_client.sh 0.1.0=path 0.2.0=path`.
+
+```bash
+tools/try_client.sh --prepare
+```
+
+only makes the releases and prints what the update downloads.
+
+```bash
+tools/try_client.sh --check
+```
+
+does the same walk without a window, the game started headless, and says whether all of it worked.
+
 ## Run and test
 
 ```bash
@@ -54,8 +93,12 @@ It prints the command that starts the client against that folder.
 ## Where the address is
 
 [`client/github.json`](../client/github.json) is the one place: `repo` (`owner/name`) and, for a mirror or a
-test, `web` and `api`. A client built by the release workflow gets the repository that built it. The command line
-overrides it: `--repo=`, `--github-web=`, `--github-api=`.
+test, `web` and `api`. The command line overrides it: `-- --repo=owner/name`, `--github-web=`, `--github-api=`.
+
+`repo` is committed **empty**, and must stay so until the repository exists: a made-up name could be registered by
+anybody, and the client would run what they publish. With no address the client says so on Play, Versions and
+Mods, makes no request and still starts what is installed. A client built by the release workflow gets the
+repository that built it. A client run from the sources takes it from the file or the command line.
 
 ## What the client reads
 
