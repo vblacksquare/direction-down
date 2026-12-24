@@ -5,6 +5,7 @@ extends "res://tools/views/views.gd"
 ##   --mode=scan     the frame of every view: GPU and CPU ms, draw calls, triangles
 ##   --mode=parts    what each part costs: the frame with it and without it by turns, --reps times
 ##   --mode=presets  the frame with each graphics preset, by turns
+##   --mode=steps    whether a step of the dynamic resolution is a hitch: the frames after each change of the scale
 ## --views=name,name  --planet=ID  --size=WxH  --preset=ID  --weather=clear|rain|storm  --frames=N  --reps=N
 ## --fight stands 300 enemies and three more heroes before the hero of every view.  --parts=name,name
 ##
@@ -51,6 +52,8 @@ func _run() -> void:
 					await _measure_parts(planet, entry)
 				"presets":
 					await _measure_presets(planet, entry, weather)
+				"steps":
+					await _measure_steps(planet, entry)
 		_level.queue_free()
 		_hero = null
 		_foes = null
@@ -130,6 +133,47 @@ func _measure() -> Dictionary:
 			RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		"shadow_tris": info.call(RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,
 			RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)}
+
+
+## Steps down the whole ladder of the dynamic resolution and back up, --reps times, and tells the longest of the frames
+## after a step against the frames of the same scale once it has settled, by the clock.
+func _measure_steps(planet: String, entry: Array) -> void:
+	var ladder: Array = [1.0]
+	ladder.append_array(DynamicResolution.STEPS)
+	var way := ladder.slice(1)
+	var back := ladder.slice(0, -1)
+	back.reverse()
+	way.append_array(back)
+	var after := PackedFloat32Array()
+	var settled := PackedFloat32Array()
+	var worst := 0.0
+	await _measure()
+	for rep in _reps:
+		for scale: float in way:
+			Graphics.held_scale = scale
+			Graphics.apply_scale(_port)
+			var longest := 0.0
+			var last := Time.get_ticks_usec()
+			for i in 8:
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				longest = maxf(longest, (now - last) / 1000.0)
+				last = now
+			after.append(longest)
+			worst = maxf(worst, longest)
+			var still := PackedFloat32Array()
+			for i in _frames:
+				await get_tree().process_frame
+				var now := Time.get_ticks_usec()
+				still.append((now - last) / 1000.0)
+				last = now
+			still.sort()
+			settled.append(still[still.size() - 1])
+	after.sort()
+	settled.sort()
+	print("[cost] steps %s %s upscaler %d: longest frame after a step %.2f ms (middle of %d steps %.2f), " % [planet,
+		entry[0], _port.scaling_3d_mode, worst, after.size(), after[after.size() / 2]]
+		+ "longest frame while still %.2f ms (middle %.2f)" % [settled[settled.size() - 1], settled[settled.size() / 2]])
 
 
 func _report_scan(planet: String, view: String, m: Dictionary) -> void:
