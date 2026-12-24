@@ -8,7 +8,8 @@ called as that repository: the mod's files, what a mod's repository needs (templ
 workflow that releases <id>.pck on a tag v<version>) and a README made of the mod's own words. A folder that is there
 already is brought up to date: its .git stays, and every other file that does not belong there any more goes.
 
-It writes files only. Look at `git diff` in each, commit, push, and push the tag v<version> for a new version.
+It writes files only. Look at `git diff` in each, commit, push, and push the tag v<version> for a new version: the
+branch first, the tag on its own. tools/mod_topics.py gives the repositories the topics the mods are found by.
 """
 
 import json
@@ -33,6 +34,13 @@ One of the example mods of the game Direction Down: play it, take it apart, star
 
 In the game's client (**Mods**, **My mods**) or in the game's mods menu, install `{repo}`.
 
+## Find it
+
+Tags: {tags}.
+
+The list of mods finds it by its name, its author and these words. The repository has the tags as GitHub topics too,
+beside `direction-down-mod`, which is what puts a mod on the list.
+
 ## Change it
 
 The installed game runs the mod straight from this folder (on macOS the program is inside the `.app`):
@@ -45,7 +53,8 @@ The installed game runs the mod straight from this folder (on macOS the program 
 `build/{id}.pck`. The mod API is described in `docs/modding.md` and `docs/modding-tutorial.md`, which come with the game.
 For a mod of your own change `id`, `name`, `author` and `repo` in `mod.json`, and the folder's texts in `lang/`.
 
-A tag `v` and the `version` of `mod.json` releases the mod: the workflow packs it and attaches the pack.
+`tools/release.sh` releases the next version: it writes `version` into `mod.json`, commits, tags `v<version>` and says
+what to push. On the tag the workflow packs the mod and attaches the pack. What changed is in `CHANGELOG.md`.
 
 ## Where it comes from
 
@@ -106,7 +115,8 @@ def make(mod, info, out):
         os.makedirs(os.path.dirname(os.path.join(target, rel)), exist_ok=True)
         shutil.copy(path, os.path.join(target, rel))
     with open(os.path.join(target, "README.md"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(README.format(name=info["name"], about=words_of(source), repo=info["repo"], id=info["id"]))
+        tags = ", ".join("`%s`" % t for t in info.get("tags", [])) or "none"
+        f.write(README.format(name=info["name"], about=words_of(source), repo=info["repo"], id=info["id"], tags=tags))
     return target
 
 
