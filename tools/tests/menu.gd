@@ -74,6 +74,7 @@ func _run() -> void:
 	for what: String in ["attack", "throw", "cast"]:
 		menu.stage.preview(what)
 		await _frames(10)
+	await _check_throw(menu.stage, first)
 
 	select.lock_in()
 	select.lock_in()
@@ -109,6 +110,28 @@ func _run() -> void:
 	_check("... with the chosen character on it", _on_stage(menu.stage), ["walker", true])
 	print("[test] menu: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The throw shown off runs on two clocks: its own and that of the hand bringing the spear back. After a long frame the
+## first is ahead and takes the spear while the hand is still coming.
+func _check_throw(stage: MenuStage, character: String) -> void:
+	stage.show_model(Models.PLAYER)
+	stage.show_character(character)
+	await _frames(2)
+	stage.preview("throw")
+	stage._thrown.custom_step(ThrowLayer.RELEASE + MenuStage.THROW_AWAY + MenuStage.BRING_BACK + 0.01)
+	var back := stage._return
+	_check("the spear is taken while a hand still brings it", [is_instance_valid(back),
+		is_instance_valid(back) and not back.stowed()], [true, true])
+	await _frames(3)
+	var errors := 0
+	if is_instance_valid(back):
+		var at := back.hand.global_transform
+		await get_tree().create_timer(0.3).timeout
+		errors = int(is_instance_valid(back) and back.hand.global_transform == at)
+	_check("... and the hand goes on without it", errors, 0)
+	await get_tree().create_timer(MenuStage.BRING_BACK + GhostReturn.FADE).timeout
+	_check("... and is gone when done", is_instance_valid(back), false)
 
 
 ## [the character whose model stands there, whether it walks on a rig].
