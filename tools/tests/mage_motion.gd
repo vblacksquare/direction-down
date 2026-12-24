@@ -174,15 +174,15 @@ func _check_spells() -> void:
 			ways.append("over" if maxf(_at(i, "hand.L").y, _at(i, "hand.R").y) - _at(i, "neck").y > 0.15 else "wide")
 	ways.sort()
 	_check("... by turns with a hand over her head and without", ways, ["over", "wide"])
-	# The sea: both arms dragged up, held, and thrown down and wide with all of her as it opens.
+	# The sea: both arms dragged up, held, and dropped with all of her as it opens, one arm trailing above the fall.
 	var burst := _first(_index("mage_burst"))
 	var up := burst + roundi((MageDef.BURST_AT - 0.06) * 60.0)
 	var high := minf(_at(up, "hand.L").y, _at(up, "hand.R").y) - _at(up, "neck").y
 	_check("both arms are up before the sea opens", high > 0.0, true, high)
 	var open := burst + roundi((MageDef.BURST_AT + 0.08) * 60.0)
-	var down := maxf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
+	var down := minf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
 	var apart := _at(open, "hand.L").distance_to(_at(open, "hand.R"))
-	_check("... and thrown down and wide as it does", down < -0.2 and apart > 0.85, true, Vector2(down, apart))
+	_check("... and one is thrown down and wide as it does", down < -0.2 and apart > 0.85, true, Vector2(down, apart))
 	var held := _index("mage_channel")
 	var drift := 0.0
 	for i in range(_first(held) + 20, _last(held)):

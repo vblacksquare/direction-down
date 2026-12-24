@@ -37,6 +37,9 @@ const SWUNG_DAMPING := 0.42
 const FORGETS := Vector2(0.5, 0.28)
 const BLOW_FORGOTTEN := 0.25
 const SWUNG_MORE := 1.7
+## How much of being thrown along the ground gives way to flying there: after a reversal she is under way again while her
+## limbs are still thrown that way, and the two together would lay her flat on her back.
+const UNDER_WAY := 0.55
 const BLOW_MORE := 3.0
 const BLOW_LATE := 0.8
 const TURN_SHARE := 1.0
@@ -180,6 +183,8 @@ func _weigh(spring: Dictionary, into: PackedFloat32Array) -> void:
 	var going: Vector3 = spring["going"] * much
 	# The pose of a thrown body shows what it has not yet followed: against what was gained, with what was lost.
 	var swung: Vector3 = spring["swung"] * -SWUNG_MORE * much
+	for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		swung[axis] = clampf(swung[axis], -1.0, 1.0) * (1.0 - UNDER_WAY * clampf(-going[axis] * signf(swung[axis]), 0.0, 1.0))
 	var turning := float(spring["turning"]) * TURN_SHARE * much
 	into[0] = maxf(going.z, 0.0)
 	into[1] = maxf(-going.z, 0.0)
