@@ -427,7 +427,7 @@ func _build_server() -> void:
 	gap.add_theme_constant_override("margin_left", 4)
 	_side.add_child(gap)
 	var cards := VBoxContainer.new()
-	cards.add_theme_constant_override("separation", 10)
+	cards.add_theme_constant_override("separation", 6)
 	gap.add_child(cards)
 	var box := _card(cards, "Settings", "LOBBY_SETTINGS", 24)
 	_host_note = _text("", 14, UiStyle.text_dim)
@@ -469,10 +469,10 @@ func _build_server() -> void:
 func _card(cards: VBoxContainer, id: String, title: String, size_px: int) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.name = id
-	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.ink, Vector2(16, 10), Vector2.ZERO, 4))
+	panel.add_theme_stylebox_override("panel", InkBox.make(UiStyle.ink, Vector2(16, 8), Vector2.ZERO, 4))
 	cards.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
+	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
 	var heading := UiTheme.heading(tr(title), size_px)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -868,6 +868,7 @@ func _mod_row(mod: Dictionary) -> Control:
 	label.text = "%s %s" % [mod.name, mod.version]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(label)
 	var info := Mods.find(mod.id)
 	var have: bool = info != null and Mods.is_loaded(mod.id) and info.version == mod.version
