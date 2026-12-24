@@ -449,7 +449,7 @@
 	"LOADING_MAP": "Загружаем карту…",
 	"BORDER_WORDS": "Это место тебя не помнит",
 	"PLANET_FIRST": "Тихие Равнины",
-	"PLANET_FIRST_DESC": "Тишина здесь не от покоя.",
+	"PLANET_FIRST_DESC": "Тишина не от покоя.",
 	"HUD_PAUSED_BY": "Пауза: %s",
 	"HUD_PAUSED_DISCONNECT": "Пауза: %s отключился",
 	"HUD_PAUSED": "Пауза",
