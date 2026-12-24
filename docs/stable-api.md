@@ -630,12 +630,13 @@ Static, on both sides; the server turns them.
 
 ### RunOptions
 
-Static, on both sides; the difficulty and modifiers of the run.
+Static, on both sides; the difficulty, modifiers and packs of the run.
 
 | Member | |
 | --- | --- |
 | `static func has(modifier: String) -> bool` | Whether a modifier is on |
-| `static func state() -> Dictionary` | `{difficulty, modifiers}`: what was chosen |
+| `static func state() -> Dictionary` | `{difficulty, modifiers, packs_off}`: what was chosen |
+| `static func has_pack(pack: String) -> bool` | Whether the cards of a pack can be found in this run (since 1.20) |
 
 ### IntroScreen
 

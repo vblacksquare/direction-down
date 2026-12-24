@@ -79,7 +79,7 @@ func _check_story() -> void:
 		GameModeDef.takes_modifiers("nothing")], [false, true, false])
 	var from_args := MatchSettings.new()
 	from_args.load_from("res://nothing.cfg", {"difficulty": "hard", "modifiers": "hunted"})
-	_check("--modifiers in the story play nothing", from_args.run_options(), {"difficulty": "hard", "modifiers": []})
+	_check("--modifiers in the story play nothing", from_args.run_options(), {"difficulty": "hard", "modifiers": [], "packs_off": []})
 	from_args = MatchSettings.new()
 	from_args.load_from("res://nothing.cfg", {"mode": "trial", "modifiers": "hunted"})
 	_check("... and in a trial they play", from_args.run_options().modifiers, ["hunted"])
@@ -281,7 +281,8 @@ func _check_world() -> void:
 	var built := _world.level
 	_world.apply_settings(settings)
 	var next := _world.stages.choose("run")
-	_check("the level says what the run is played with", next.options, {"difficulty": "hard", "modifiers": MODIFIERS})
+	_check("the level says what the run is played with", next.options, {"difficulty": "hard", "modifiers": MODIFIERS,
+		"packs_off": []})
 	_check("... so it is built anew when that changes", _world.stages.is_current(next), false)
 	_world.stages.begin(next)
 	await _frames(3)
@@ -385,7 +386,7 @@ func _check_world() -> void:
 	await _frames(3)
 	_check("leaving the match leaves them behind", [RunOptions.state(), Dials.of("enemy_damage"),
 		StatBlock.compute({}, {"skill_jump": 1}).jump_height],
-		[{"difficulty": "normal", "modifiers": []}, 1.0, PlayerMotor.DEFAULT_JUMP_HEIGHT])
+		[{"difficulty": "normal", "modifiers": [], "packs_off": []}, 1.0, PlayerMotor.DEFAULT_JUMP_HEIGHT])
 	GameModeDef.select("story")
 
 

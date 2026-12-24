@@ -251,4 +251,5 @@ func run_settings() -> Dictionary:
 	if _loaded.is_empty():
 		return {}
 	return {"mode": _loaded.level.mode, "difficulty": _loaded.level.options.difficulty,
-		"modifiers": _loaded.level.options.modifiers, "friendly_fire": _loaded.settings.friendly_fire}
+		"modifiers": _loaded.level.options.modifiers, "packs_off": _loaded.level.options.packs_off,
+		"friendly_fire": _loaded.settings.friendly_fire}

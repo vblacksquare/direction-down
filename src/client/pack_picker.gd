@@ -1,0 +1,140 @@
+class_name PackPicker
+extends Modal
+## The packs of cards of a run, over the lobby: each with its picture, what it is about and how many cards it has. A pack
+## switched off is found nowhere in the run; one that is always there (PackDef.always) cannot be. Everybody sees the
+## host's choice; only the host switches. It shows what show_settings() is told and asks for a change with `changed`.
+
+signal changed(packs_off: Array)
+signal closed
+
+const PICTURE := 72.0
+const DIMMED := 0.45
+
+## PackDef id -> its CheckButton.
+var checks: Dictionary = {}
+## PackDef id -> what is dimmed when it is off.
+var _looks: Dictionary = {}
+var _count: Label
+var _guest: Label
+var _off: Array = []
+var _close: Button
+
+
+## The packs shown to the player: those chests give cards of, in the order they were registered.
+static func shown() -> Array:
+	return Content.packs.values().filter(func(p: PackDef) -> bool:
+		return p.weight > 0.0 and not cards_of(p.id).is_empty())
+
+
+static func cards_of(pack: String) -> Array:
+	return Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == pack and d.chest_allowed)
+
+
+func _ready() -> void:
+	build("LOBBY_PACKS", 680.0)
+	_guest = add_text(tr("LOBBY_HOST_ONLY"), UiStyle.text_dim)
+	add_text(tr("LOBBY_PACKS_ABOUT"), UiStyle.text_dim)
+	_count = HudStyle.caption(22, UiStyle.spirit)
+	body.add_child(_count)
+	for def: PackDef in shown():
+		body.add_child(_row(def))
+	_close = add_button("MODIFIERS_CLOSE", close)
+	_close.set_meta(Sfx.CLICK_META, "ui_back")
+
+
+func pad_focus() -> Control:
+	for check: CheckButton in checks.values():
+		if not check.disabled:
+			return check
+	return _close
+
+
+## Where keyboard focus starts, too.
+func focus_first() -> void:
+	pad_focus().grab_focus()
+
+
+## `off`: the packs that are left out; `host`: whether this player may switch them.
+func show_settings(off: Array, host: bool) -> void:
+	_off = off
+	_guest.visible = not host
+	var on_count := 0
+	for id: String in checks:
+		var on := id not in off
+		var check: CheckButton = checks[id]
+		check.set_pressed_no_signal(on)
+		check.disabled = not host or not (Content.packs[id] as PackDef).optional()
+		(_looks[id] as Control).modulate.a = 1.0 if on else DIMMED
+		if on:
+			on_count += 1
+	_count.text = (tr("LOBBY_PACKS_ON") % [on_count, checks.size()]).to_upper()
+
+
+func close() -> void:
+	closed.emit()
+	queue_free()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func _row(def: PackDef) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var look := HBoxContainer.new()
+	look.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	look.add_theme_constant_override("separation", 16)
+	row.add_child(look)
+	_looks[def.id] = look
+	look.add_child(_picture(def))
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	column.add_theme_constant_override("separation", 0)
+	look.add_child(column)
+	var title := HudStyle.caption(22, def.color)
+	title.text = Describe.label(def.name_key, def.id).to_upper()
+	column.add_child(title)
+	var desc := tr(def.desc_key)
+	if desc != def.desc_key:
+		column.add_child(_line(desc, UiStyle.text_dim))
+	var facts := Describe.t("ITEMS_COUNT").format([cards_of(def.id).size()])
+	column.add_child(_line(facts if def.optional() else facts + " · " + tr("LOBBY_PACK_ALWAYS"), UiStyle.dim))
+	var check := CheckButton.new()
+	check.name = "Pack_" + def.id
+	check.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	check.toggled.connect(_toggle.bind(def.id))
+	row.add_child(check)
+	checks[def.id] = check
+	return row
+
+
+func _picture(def: PackDef) -> Control:
+	var picture := TextureRect.new()
+	picture.custom_minimum_size = Vector2(PICTURE, PICTURE)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.texture = HudStyle.icon(def.mod_id, "pack_" + def.id)
+	if picture.texture and not HudStyle.is_picture(picture.texture):
+		picture.modulate = def.color
+	return picture
+
+
+func _toggle(on: bool, id: String) -> void:
+	var now: Array = _off.duplicate()
+	now.erase(id)
+	if not on:
+		now.append(id)
+	_off = now
+	changed.emit(now)
+
+
+func _line(text: String, color: Color) -> Label:
+	var label := HudStyle.label(14, 400, color)
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label

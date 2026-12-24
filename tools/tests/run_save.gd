@@ -248,6 +248,10 @@ func _check_files() -> void:
 	_check("a story saved with modifiers, from before the trials, goes on as a trial",
 		[_load(old).save.level.mode, _load(old).save.level.options.modifiers], ["trial", ["last_life"]])
 	old.level.options.modifiers = []
+	old.level.options.erase("packs_off")
+	_check("a save from before packs could be left out has every pack", _load(old).save.level.options.packs_off, [])
+	old.level.options.packs_off = ["vows"]
+	_check("... and those left out are kept", _load(old).save.level.options.packs_off, ["vows"])
 	_check("... one without stays the story", _load(old).save.level.mode, "story")
 	var deep: Variant = 1
 	for i in RunSave.MAX_DEPTH + 2:

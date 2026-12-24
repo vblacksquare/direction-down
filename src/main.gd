@@ -179,7 +179,8 @@ func _saved_run(settings: MatchSettings) -> Dictionary:
 		# What is the run's own wins; how many may join is the server's, except where its host chose it.
 		var saved: Dictionary = found.save
 		settings.merge({"mode": saved.level.mode, "difficulty": saved.level.options.difficulty,
-			"modifiers": saved.level.options.modifiers, "friendly_fire": saved.settings.friendly_fire})
+			"modifiers": saved.level.options.modifiers, "packs_off": saved.level.options.packs_off,
+			"friendly_fire": saved.settings.friendly_fire})
 		if Net.has_arg("local"):
 			settings.merge({"max_players": saved.settings.max_players, "max_enemies": saved.settings.max_enemies})
 		return {"save": saved, "refuse": ""}

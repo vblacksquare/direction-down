@@ -223,7 +223,7 @@ func _check_saves() -> void:
 	_check("the save reads", read.error, "")
 	_check("it fits, though it names what is gone", RunKeeper.unfit(read.save), "")
 	_check("... the level first", [read.save.level.planet, read.save.level.options, read.save.alarms],
-		["", {"difficulty": "normal", "modifiers": []}, []])
+		["", {"difficulty": "normal", "modifiers": [], "packs_off": []}, []])
 	GameModeDef.select("trial")
 	_world = World.new()
 	add_child(_world)
