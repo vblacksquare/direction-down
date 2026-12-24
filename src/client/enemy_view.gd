@@ -212,6 +212,9 @@ var _worn: EnemyLooks
 static var _shader: Shader
 ## How far an ally's colour goes towards the players' neon.
 const ALLY_TINT := 0.45
+## How far behind an elite its contour stands, of the model's width, and up to what share of its height less.
+const ELITE_BACK := 0.38
+const ELITE_RISE := 0.35
 
 
 ## Settings.graphics_revision the layers were last dressed for.
@@ -363,7 +366,7 @@ void fragment() {
 	if (elite_kind > 0) {
 		// An elite glows in its colour, most along the edges.
 		float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-		EMISSION += elite_colors[elite_kind].rgb * (0.08 + 1.4 * edge * edge);
+		EMISSION += elite_colors[elite_kind].rgb * (0.17 + 1.4 * edge * edge);
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
@@ -423,7 +426,7 @@ func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> voi
 			if anim:
 				var outline := Palette.animated_outline()
 				Models.set_vat(outline, anim, texture)
-				_set_elite(outline)
+				_set_elite(outline, model.get_aabb())
 				mmi.material_overlay = outline
 				var own_body := _material(0.06, 0.03)
 				var own_neon := _material(0.3, 1.0)
@@ -434,14 +437,14 @@ func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> voi
 				mm.mesh = Models.animated(model, anim, texture, own_body, own_neon)
 			else:
 				mm.mesh = Models.with_materials(Models.with_outline_normals(model), body, neon)
-				mmi.material_overlay = _set_elite(Palette.outline(true).duplicate())
+				mmi.material_overlay = _set_elite(Palette.outline(true).duplicate(), model.get_aabb())
 			_scales.append(def.height / maxf(model.get_aabb().end.y, 0.01))
 			_lifts.append(0.0)
 			_base_colors.append(Color.WHITE if Models.has_own_colors(model) else def.color)
 		else:
 			mm.mesh = _mesh_for(def)
 			mmi.material_override = plain
-			mmi.material_overlay = _set_elite(Palette.outline(false).duplicate())
+			mmi.material_overlay = _set_elite(Palette.outline(false).duplicate(), mm.mesh.get_aabb())
 			_scales.append(1.0)
 			_lifts.append(def.height * 0.5)
 			_base_colors.append(def.color)
@@ -506,8 +509,11 @@ func _material(albedo: float, glow: float) -> ShaderMaterial:
 	return mat
 
 
-func _set_elite(mat: ShaderMaterial) -> ShaderMaterial:
+## `box`: of the model the outline goes round.
+func _set_elite(mat: ShaderMaterial, box: AABB) -> ShaderMaterial:
 	mat.set_shader_parameter("use_elite", true)
+	mat.set_shader_parameter("elite_back", maxf(box.size.x, box.size.z) * ELITE_BACK)
+	mat.set_shader_parameter("elite_rise", box.size.y * ELITE_RISE)
 	_set_elite_colors(mat)
 	return mat
 
