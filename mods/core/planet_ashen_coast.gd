@@ -115,6 +115,7 @@ static func register(api: ModApi) -> void:
 	api.sound({"id": "tide_horn", "subtitle": "CAPTION_TIDE_HORN", "files": ["sounds/world/tide_horn_01.wav"], "volume_db": -6.5, "priority": 1,
 		"pitch_random": 0.0, "volume_random_db": 0.0})
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+		"picture": "pictures/ashen_coast.webp",
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"boss": "drowned_keeper",

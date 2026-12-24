@@ -401,8 +401,10 @@ func _check_modes(screen: LobbyScreen, state: Dictionary) -> void:
 	var bare := GameModeDef.new({"id": "bare"}, "t")
 	_check("a mode without a picture on the first planet has the story's", bare.picture_path(),
 		(Content.modes.story as GameModeDef).picture)
-	bare.planet = "ashen_coast"
+	Content.planets["bare"] = PlanetDef.new({"id": "bare"}, "t")
+	bare.planet = "bare"
 	_check("... and on a planet without one has none", bare.picture_path(), "")
+	Content.planets.erase("bare")
 	await _frames(2)
 
 
