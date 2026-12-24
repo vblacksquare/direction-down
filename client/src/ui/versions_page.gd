@@ -302,7 +302,8 @@ func _fill_actions() -> void:
 		var files := HFlowContainer.new()
 		files.add_theme_constant_override("h_separation", 4)
 		var verify := Kit.quiet(Kit.word("CL_VERIFY"), func() -> void: app.install(version, true), 18)
-		verify.disabled = str(entry.manifest) == "" or app.busy()
+		verify.disabled = str(entry.manifest) == "" or app.busy() \
+			or (app.launcher.is_running() and app.launcher.version == version)
 		verify.tooltip_text = Kit.word("CL_VERIFY_HINT")
 		files.add_child(key(verify, "verify"))
 		files.add_child(key(Kit.quiet(Kit.word("CL_FOLDER"), func() -> void:

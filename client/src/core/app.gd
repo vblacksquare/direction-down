@@ -42,6 +42,9 @@ func _ready() -> void:
 	catalogue = ModStore.cached()
 	Mods.dir = ClientConfig.mods_dir()
 	Mods.cfg_path = ClientConfig.mods_cfg()
+	Library.recover()
+	Mods.game_runs = launcher.is_running
+	_was_running = launcher.adopt()
 	rescan()
 
 
@@ -171,6 +174,10 @@ func install(version: String, repair: bool = false) -> void:
 	if busy():
 		notice.emit("NOTE_BUSY", [], "info")
 		return
+	# Its files are not moved from under a running game.
+	if launcher.is_running() and launcher.version == version:
+		notice.emit("ERR_IN_USE", [], "bad")
+		return
 	_preparing = version
 	_prepare_stop = false
 	failures.erase(version)
@@ -298,6 +305,9 @@ func remove_version(version: String) -> void:
 # --- The game ------------------------------------------------------------------
 
 func play(version: String) -> String:
+	if downloading(version):
+		notice.emit("ERR_IN_USE", [], "bad")
+		return "ERR_IN_USE"
 	var record := Library.get_version(version)
 	if record.is_empty():
 		return "ERR_NOT_FOUND"
@@ -330,8 +340,12 @@ func _process(_delta: float) -> void:
 		if code != 0:
 			var lines := launcher.errors_in_log()
 			notice.emit("ERR_GAME_CRASHED", [code, "\n".join(lines)], "bad")
-		# The game has its own menu of mods: it may have changed them.
+		# The game has its own menu of mods: it may have changed them. What waited for it to close is put in place.
+		var held := ModStore.waiting()
 		rescan()
+		var placed: Array = held.filter(func(id: String) -> bool: return id not in ModStore.waiting())
+		if not placed.is_empty():
+			notice.emit("NOTE_MOD_INSTALLED", [_mod_names(placed)], "good")
 		game_state.emit(false)
 		changed.emit()
 
@@ -367,10 +381,10 @@ func install_mod(id: String) -> void:
 		return
 	mod_busy = id
 	changed.emit()
-	var running := launcher.is_running()
 	var error: String = await Worker.run(get_tree(), func() -> String:
-		return ModStore.install(plan.items, running))
+		return ModStore.install(plan.items))
 	mod_busy = ""
+	# Puts what was downloaded in place, unless a game runs by now.
 	rescan()
 	if error != "":
 		var parts := error.split("|")
@@ -378,7 +392,13 @@ func install_mod(id: String) -> void:
 	else:
 		Mods.save_config()
 		var names: Array = plan.items.map(func(item: Array) -> String: return item[0].name)
-		notice.emit("NOTE_MOD_INSTALLED", [", ".join(names)], "good")
+		var held := ModStore.waiting()
+		if not plan.items.any(func(item: Array) -> bool: return item[0].id in held):
+			notice.emit("NOTE_MOD_INSTALLED", [", ".join(names)], "good")
+		elif launcher.is_running():
+			notice.emit("NOTE_MOD_WAITS", [", ".join(names)], "info")
+		else:
+			notice.emit("ERR_IN_USE", [], "bad")
 	changed.emit()
 
 
@@ -396,7 +416,7 @@ func install_repo(text: String) -> bool:
 		return false
 	mod_busy = repo
 	changed.emit()
-	var downloader := ModDownloader.new()
+	var downloader := ClientModDownloader.new()
 	add_child(downloader)
 	var result: Dictionary = await downloader.install(repo)
 	downloader.queue_free()
@@ -407,12 +427,19 @@ func install_repo(text: String) -> bool:
 		notice.emit("NOTE_TEXT", [line], "bad")
 	if not result.installed.is_empty():
 		var names: Array = result.installed.map(func(m: ModInfo) -> String: return m.name)
-		notice.emit("NOTE_MOD_INSTALLED", [", ".join(names)], "good")
+		var held := ModStore.waiting()
+		var waits: bool = result.installed.any(func(m: ModInfo) -> bool: return m.id in held)
+		notice.emit("NOTE_MOD_WAITS" if waits else "NOTE_MOD_INSTALLED", [", ".join(names)],
+			"info" if waits else "good")
 	changed.emit()
 	return result.errors.is_empty()
 
 
 func remove_mod(id: String) -> void:
+	# A running game may have it loaded.
+	if launcher.is_running():
+		notice.emit("ERR_IN_USE", [], "bad")
+		return
 	var error := ModStore.remove(id)
 	if error != "":
 		notice.emit(error, [], "bad")
@@ -443,6 +470,13 @@ func move_mod(id: String, step: int) -> void:
 	Mods.sort_requirements()
 	Mods.save_config()
 	changed.emit()
+
+
+## The names of mods by their ids, for a note.
+func _mod_names(ids: Array) -> String:
+	return ", ".join(ids.map(func(id: String) -> String:
+		var info := Mods.find(id)
+		return info.name if info else id))
 
 
 ## Why mods that are switched on would not start in the chosen version: id -> [translation key, values...].

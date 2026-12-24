@@ -204,5 +204,13 @@
 	"CL_NO_ADDRESS_HEAD": "Nowhere to get the game from",
 	"CL_NO_ADDRESS": "Put a GitHub repository (owner/name) into repo in client/github.json, or start the client with “-- --repo=owner/name”. Installed versions start without it.",
 	"CL_NOT_SET": "no repository set",
-	"ERR_NO_ADDRESS": "No repository set: repo in client/github.json, or --repo="
+	"ERR_NO_ADDRESS": "No repository set: repo in client/github.json, or --repo=",
+	"CL_ALREADY_HEAD": "The client is already open",
+	"CL_ALREADY": "A second one does not start, so that two clients never change the same files. Find the open window, or close it and start the client again.",
+	"ERR_STAGING": "The downloaded file %s was gone or changed before it was put in place. Try again.",
+	"ERR_ADDRESS": "The link leads outside GitHub: the client does not go there.",
+	"NOTE_MOD_WAITS": "%s: downloaded, takes its place when the game closes",
+	"CL_WAITS_SHORT": "waits for the game",
+	"CL_WAITS": "Downloaded: it takes its place when the game closes.",
+	"CL_WAITING": "Waiting for the game to close: %s"
 }

@@ -21,7 +21,7 @@ static func pending(restart: bool = false) -> Dictionary:
 		return {}
 	var current := JsonFile.read(ClientConfig.client_dir().path_join(CURRENT))
 	var version := str(current.get("version", ""))
-	if version == "" or not VersionOrder.newer(version, own_version()):
+	if not ReleaseIndex.is_version(version) or not VersionOrder.newer(version, own_version()):
 		return {}
 	var record := Library.read(installed_folder(version))
 	if record.is_empty() or Library.missing_file(record) != "" or int(current.get("tries", 0)) >= MOST_TRIES:
@@ -44,7 +44,12 @@ static func redirect(restart: bool = false) -> bool:
 	for key: String in Net.args:
 		if key not in ["data-dir", "client-version", "from-client"]:
 			args.append("--%s=%s" % [key, Net.args[key]])
-	return OS.create_process(Library.executable(record), args) > 0
+	# The new one takes the folder of data over.
+	ClientLock.release()
+	if OS.create_process(Library.executable(record), args) > 0:
+		return true
+	ClientLock.take()
+	return false
 
 
 ## This client came up: it may be started again.

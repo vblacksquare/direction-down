@@ -105,8 +105,11 @@ static func best(entry: Dictionary) -> Dictionary:
 	return {}
 
 
-## "installed", "update" (a newer version the game can run), "available" or "incompatible".
+## "waiting" (downloaded, for the game to close), "installed", "update" (a newer version the game can run),
+## "available" or "incompatible".
 static func state(entry: Dictionary) -> String:
+	if entry.id in waiting():
+		return "waiting"
 	var installed := Mods.find(entry.id)
 	var newest := best(entry)
 	if installed == null:
@@ -114,6 +117,17 @@ static func state(entry: Dictionary) -> String:
 	if not newest.is_empty() and VersionOrder.newer(str(newest.version), installed.version):
 		return "update"
 	return "installed"
+
+
+## The ids of the mods whose new pack waits beside for the game to close.
+static func waiting() -> Array:
+	var out: Array = []
+	var dir := DirAccess.open(Mods.external_dir())
+	if dir:
+		for file in dir.get_files():
+			if file.ends_with(".pck.new"):
+				out.append(file.trim_suffix(".pck.new"))
+	return out
 
 
 ## The mod and those it needs that are not there: {"items": [[entry, version]], "error": "ERR_...|values"}, the ones
@@ -154,10 +168,11 @@ static func _need(mods: Array, id: String, wanted: String, items: Array, seen: D
 	return ""
 
 
-## Downloads and checks every pack of a plan, then puts them in place: nothing is installed unless all are good.
-## Blocking. `game_running`: a pack that is there waits as .pck.new for the game's next start.
-## Returns "" or "ERR_...|values".
-static func install(items: Array, game_running: bool = false, progress: Callable = Callable(),
+## Downloads and checks every pack of a plan: nothing is installed unless all are good. Each is left as
+## <id>.pck.new, and takes its place when the mods folder is read next with no game running (Mods.scan), which the
+## caller does on the main thread: a game may have been started while this ran.
+## Blocking. Returns "" or "ERR_...|values".
+static func install(items: Array, progress: Callable = Callable(),
 		cancelled: Callable = Callable()) -> String:
 	var dir := Mods.external_dir()
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -179,10 +194,7 @@ static func install(items: Array, game_running: bool = false, progress: Callable
 	if error == "":
 		for i in items.size():
 			var entry: Dictionary = items[i][0]
-			var target := dir.path_join(entry.id + ".pck")
-			if game_running and FileAccess.file_exists(target):
-				target += ".new"
-			if DirAccess.rename_absolute(parts[i], target) != OK:
+			if DirAccess.rename_absolute(parts[i], dir.path_join(entry.id + ".pck.new")) != OK:
 				error = "ERR_IN_USE"
 				break
 			var source := str(entry.repo)

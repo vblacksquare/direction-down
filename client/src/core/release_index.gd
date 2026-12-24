@@ -33,7 +33,7 @@ static func cached() -> Dictionary:
 	var data := JsonFile.read(ClientConfig.cache_dir().path_join(CACHE))
 	if not ClientConfig.has_repo() or not data.get("versions") is Array or data.get("repo") != ClientConfig.repo:
 		return {"versions": [], "client": {}, "source": "none", "error": "", "fetched": 0}
-	return {"versions": _clean(data.versions, ""), "client": data.get("client", {}), "source": "cache",
+	return {"versions": _clean(data.versions, ""), "client": _client(data.get("client"), ""), "source": "cache",
 		"error": "", "fetched": int(data.get("fetched", 0))}
 
 
@@ -46,13 +46,8 @@ static func _from_index(http: Http) -> Dictionary:
 	if not data is Dictionary or int(data.get("format", 0)) != 1 or not data.get("versions") is Array:
 		return {"versions": [], "client": {}, "source": "none", "error": "ERR_MANIFEST"}
 	var base := ClientConfig.releases_url()
-	var client: Variant = data.get("client")
-	if client is Dictionary and client.has("manifest"):
-		client = client.duplicate()
-		client.manifest = ClientConfig.resolve(str(client.manifest), base)
-	else:
-		client = {}
-	return {"versions": _clean(data.versions, base), "client": client, "source": "index", "error": "",
+	return {"versions": _clean(data.versions, base), "client": _client(data.get("client"), base), "source": "index",
+		"error": "",
 		"fetched": int(Time.get_unix_time_from_system())}
 
 
@@ -80,6 +75,8 @@ static func _from_api(http: Http) -> Dictionary:
 			"channel": "test" if release.get("prerelease", false) else "stable",
 			"date": str(release.get("published_at", "")).left(10), "title": str(release.get("name", "")),
 			"notes": str(release.get("body", "")), "mod_api": "", "sizes": {}}
+		if not is_version(entry.version):
+			continue
 		if not tag.begins_with("client-"):
 			found.append(entry)
 		elif client.is_empty() or VersionOrder.newer(entry.version, client.version):
@@ -88,17 +85,29 @@ static func _from_api(http: Http) -> Dictionary:
 		"fetched": int(Time.get_unix_time_from_system())}
 
 
+## Whether `version` may be the name of a folder of the client's data: the game's versions and the client's own.
+## ".old" and ".gone" are what a swap and a removal leave (Library), and Windows drops a dot at the end.
+static func is_version(version: String) -> bool:
+	return RegEx.create_from_string("^[0-9A-Za-z][0-9A-Za-z._+-]{0,40}$").search(version) != null \
+		and not version.ends_with(".") and not version.ends_with(".old") and not version.ends_with(".gone")
+
+
+## The entry of the newer client, {} if there is none that will do.
+static func _client(raw: Variant, base: String) -> Dictionary:
+	var out := _clean([raw], base)
+	return {} if out.is_empty() else out[0]
+
+
 static func _clean(list: Array, base: String) -> Array:
 	var out: Array = []
 	var seen: Dictionary = {}
-	var safe := RegEx.create_from_string("^[0-9A-Za-z][0-9A-Za-z._+-]{0,40}$")
 	for raw: Variant in list:
-		# The version becomes a folder's name.
-		if not raw is Dictionary or safe.search(str(raw.get("version", ""))) == null or seen.has(raw.version) \
+		if not raw is Dictionary or not is_version(str(raw.get("version", ""))) or seen.has(str(raw.version)) \
 				or str(raw.get("manifest", "")) == "":
 			continue
-		seen[raw.version] = true
+		seen[str(raw.version)] = true
 		var entry: Dictionary = raw.duplicate()
+		entry["version"] = str(entry.version)
 		if base != "":
 			entry.manifest = ClientConfig.resolve(str(entry.manifest), base)
 		entry["channel"] = "test" if str(entry.get("channel", "stable")) != "stable" else "stable"
@@ -121,6 +130,8 @@ static func error_of(answer: Dictionary) -> String:
 		return "ERR_OFFLINE"
 	if answer.error == "interrupted":
 		return "ERR_INTERRUPTED"
+	if answer.error == "refused":
+		return "ERR_ADDRESS"
 	var status := int(answer.status)
 	if status == 429 or (status == 403 and str(answer.headers.get("x-ratelimit-remaining", "")) == "0"):
 		var reset := int(str(answer.headers.get("x-ratelimit-reset", "0")))

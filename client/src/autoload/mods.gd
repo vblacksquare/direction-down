@@ -12,6 +12,8 @@ var packs: Dictionary = {}
 ## Where the packs and mods.cfg are; set by the client before the first scan (ClientPaths).
 var dir := ""
 var cfg_path := ""
+## Says whether a game the client watches runs: its packs are not touched then (set by App).
+var game_runs := Callable()
 
 
 func external_dir() -> String:
@@ -24,7 +26,12 @@ func config_path() -> String:
 
 ## Reads the folder again.
 func scan() -> void:
-	var found := ModSet.find({"mods-dir": dir, "mods-cfg": cfg_path}, "client")
+	var args := {"mods-dir": dir, "mods-cfg": cfg_path}
+	# ModSet puts the packs that wait (<id>.pck.new) in place as it reads, unless told it is a server a client
+	# started ("local"): the same holds under a running game.
+	if is_loaded(""):
+		args["local"] = "true"
+	var found := ModSet.find(args, "client")
 	discovered = found.discovered
 	packs = found.packs
 
@@ -49,9 +56,9 @@ func add_installed(info: ModInfo, pack: PckReader) -> void:
 	sort_requirements()
 
 
-## The client loads no mod, so a new pack takes its place at once.
+## The client loads no mod, the game it has started may have any: while it runs, a new pack waits.
 func is_loaded(_id: String) -> bool:
-	return false
+	return game_runs.is_valid() and game_runs.call()
 
 
 func sort_requirements() -> void:
