@@ -2,6 +2,10 @@ class_name PlayerFeed
 ## What each client is told of the players (Player.snapshot). Its own it gets whole, every time: prediction needs all of
 ## it. Of the others it gets where they are every time, and their motor and abilities, which only their drawing and a
 ## spectator's screen read, every FULL_EVERY'th snapshot. With eight players this is half of what everybody would cost.
+##
+## On the wire a list is bytes (join, unpack): a record is some eighty values, most of them zero or false, and sent as
+## Arrays each cost eight to sixteen bytes. Packed, the same values take under two thirds of that after the transport's
+## compression, and every one comes out as it went in.
 
 const FULL_EVERY := 3
 ## Places in Player.snapshot() of what another's screen never reads: velocity, the input acknowledged, teleports ...
@@ -31,3 +35,154 @@ static func for_peer(snapshots: Array, others: Array, peer: int) -> Array:
 		if snapshots[k][0] == peer:
 			out[k] = snapshots[k]
 	return out
+
+
+# What a value is packed as: the first byte. From SMALL_INT up it is the int itself, 0 to 127.
+const _NIL := 0
+const _FALSE := 1
+const _TRUE := 2
+const _INT := 3
+const _ZERO := 4
+const _FLOAT := 5
+const _NO_VECTOR := 6
+const _VECTOR := 7
+const _ARRAY := 8
+const _OTHER := 9
+const _DOUBLE := 10
+const _SMALL_INT := 128
+
+
+## One record as bytes. Packed once a snapshot, whoever it goes to.
+static func pack(record: Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	_put(record, out)
+	return out
+
+
+## Packed records as one list.
+static func join(records: Array) -> PackedByteArray:
+	var out := PackedByteArray([records.size()])
+	for record: PackedByteArray in records:
+		out.append_array(record)
+	return out
+
+
+## The records of a list that join() made; empty, or short of the last ones, if the bytes are not that.
+static func unpack(b: PackedByteArray) -> Array:
+	var out: Array = []
+	if b.is_empty():
+		return out
+	var at: Array[int] = [1]
+	for i in b[0]:
+		if at[0] >= b.size():
+			break
+		var record: Variant = _take(b, at)
+		if record is Array:
+			out.append(record)
+	return out
+
+
+static func _put(v: Variant, out: PackedByteArray) -> void:
+	match typeof(v):
+		TYPE_NIL:
+			out.append(_NIL)
+		TYPE_BOOL:
+			out.append(_TRUE if v else _FALSE)
+		TYPE_INT:
+			if v >= 0 and v < 128:
+				out.append(_SMALL_INT + v)
+			elif v >= -0x80000000 and v < 0x80000000:
+				var n := out.size()
+				out.resize(n + 5)
+				out[n] = _INT
+				out.encode_s32(n + 1, v)
+			else:
+				_put_other(v, out)
+		TYPE_FLOAT:
+			if v == 0.0:
+				out.append(_ZERO)
+				return
+			var n := out.size()
+			out.resize(n + 5)
+			out[n] = _FLOAT
+			out.encode_float(n + 1, v)
+			if out.decode_float(n + 1) != v:  # not a number a float32 holds: whole
+				out.resize(n + 9)
+				out[n] = _DOUBLE
+				out.encode_double(n + 1, v)
+		TYPE_VECTOR3:
+			if v == Vector3.ZERO:
+				out.append(_NO_VECTOR)
+				return
+			var n := out.size()
+			out.resize(n + 13)
+			out[n] = _VECTOR
+			out.encode_float(n + 1, v.x)
+			out.encode_float(n + 5, v.y)
+			out.encode_float(n + 9, v.z)
+		TYPE_ARRAY:
+			var list: Array = v
+			if list.is_typed() or list.size() > 255:
+				_put_other(v, out)
+				return
+			out.append(_ARRAY)
+			out.append(list.size())
+			for x: Variant in list:
+				_put(x, out)
+		_:
+			_put_other(v, out)
+
+
+## Anything else (a mod's text or dictionary in the motor's state), as Godot writes it.
+static func _put_other(v: Variant, out: PackedByteArray) -> void:
+	var raw := var_to_bytes(v)
+	var n := out.size()
+	out.resize(n + 5)
+	out[n] = _OTHER
+	out.encode_u32(n + 1, raw.size())
+	out.append_array(raw)
+
+
+## The value at at[0], which is moved past it.
+# gdlint: disable=max-returns
+static func _take(b: PackedByteArray, at: Array[int]) -> Variant:
+	var o := at[0]
+	if o >= b.size():
+		return null
+	var tag := b[o]
+	at[0] = o + 1
+	if tag >= _SMALL_INT:
+		return tag - _SMALL_INT
+	match tag:
+		_FALSE:
+			return false
+		_TRUE:
+			return true
+		_INT:
+			at[0] = o + 5
+			return b.decode_s32(o + 1)
+		_ZERO:
+			return 0.0
+		_FLOAT:
+			at[0] = o + 5
+			return b.decode_float(o + 1)
+		_DOUBLE:
+			at[0] = o + 9
+			return b.decode_double(o + 1)
+		_NO_VECTOR:
+			return Vector3.ZERO
+		_VECTOR:
+			at[0] = o + 13
+			return Vector3(b.decode_float(o + 1), b.decode_float(o + 5), b.decode_float(o + 9))
+		_ARRAY:
+			var list: Array = []
+			var n := b[o + 1]
+			at[0] = o + 2
+			for i in n:
+				list.append(_take(b, at))
+			return list
+		_OTHER:
+			var size := b.decode_u32(o + 1)
+			at[0] = o + 5 + size
+			return bytes_to_var(b.slice(o + 5, o + 5 + size))
+	return null

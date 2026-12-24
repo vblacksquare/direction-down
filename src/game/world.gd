@@ -754,7 +754,9 @@ func _broadcast_snapshot() -> void:
 	var pl: Array = []
 	for p: Player in players.values():
 		pl.append(p.snapshot())
-	var seen := PlayerFeed.of_others(pl, tick)
+	# Packed once each, whole for its own client and as the others are told it, then put together per client.
+	var whole := pl.map(PlayerFeed.pack)
+	var seen := PlayerFeed.of_others(pl, tick).map(PlayerFeed.pack)
 	replicator.prepare()
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.
@@ -766,8 +768,12 @@ func _broadcast_snapshot() -> void:
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		for part in PacketSplit.by_size(PlayerFeed.for_peer(pl, seen, peer), PLAYERS_PER_PACKET):
-			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, part)
+		var records := seen.duplicate()
+		for k in pl.size():
+			if pl[k][0] == peer:
+				records[k] = whole[k]
+		for part in PacketSplit.by_size(records, PLAYERS_PER_PACKET):
+			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, PlayerFeed.join(part))
 		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
@@ -2548,8 +2554,8 @@ func _set_stopped(stopped: bool) -> void:
 
 
 @rpc("authority", "unreliable_ordered")
-func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: Array) -> void:
-	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, pl))
+func _s_snapshot(_tick: int, p_run_time: float, p_difficulty: float, pl: PackedByteArray) -> void:
+	net_sim.send(_apply_snapshot.bind(p_run_time, p_difficulty, PlayerFeed.unpack(pl)))
 
 
 ## Unordered: EnemyView sorts out late packets itself, slot by slot.
