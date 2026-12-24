@@ -10,6 +10,7 @@ tools/tests/run_all.sh
 | --- | --- |
 | `tools/tests/run_all.sh [-j N] [name...]` | Every test in `tools/tests/`, `N` processes at a time (default 4, or `JOBS`). Names run a subset. |
 | `tools/tests/smoke.sh` | A headless server and two bots play for a minute: no script errors, both bots join, all `[report]` lines. |
+| `tools/tests/join_threads.sh [threads ...]` | macOS: a client that draws joins a match with 1, 2, 3 and 4 worker threads, as a computer of few cores does, and must not hang. Before a release. |
 | `tools/tests/bench.sh` | 300 enemies and two bots: the median server tick must stay under `MAX_TICK_MS`. |
 | `tools/test_mod_download.sh` | The modpack download and join, against a local mock of GitHub. |
 

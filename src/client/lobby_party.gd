@@ -246,14 +246,14 @@ func _match_figures() -> void:
 
 ## Asks the loader threads for a scene, unless it is asked for or held already.
 func _want(path: String) -> void:
-	if not _wanted.has(path) and not _held.has(path) and ResourceLoader.exists(path) \
-			and ResourceLoader.load_threaded_request(path) == OK:
+	if not _wanted.has(path) and not _held.has(path) and ResourceLoader.exists(path):
+		FileLoads.ask(path)
 		_wanted[path] = true
 
 
 func _exit_tree() -> void:
-	for path: String in _wanted:  # what was asked for has to be taken
-		ResourceLoader.load_threaded_get(path)
+	for path: String in _wanted:
+		FileLoads.drop(path)
 	_wanted.clear()
 
 
@@ -304,12 +304,11 @@ func _build_next() -> void:
 func _loaded(path: String) -> bool:
 	if not _wanted.has(path):
 		return true
-	var status := ResourceLoader.load_threaded_get_status(path)
-	if status == ResourceLoader.THREAD_LOAD_LOADED:
-		_held[path] = ResourceLoader.load_threaded_get(path)
-		_wanted.erase(path)
-		return true
-	return status != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	if FileLoads.busy(path):
+		return false
+	_held[path] = FileLoads.take(path)
+	_wanted.erase(path)
+	return true
 
 
 func _process(delta: float) -> void:

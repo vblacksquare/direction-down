@@ -247,7 +247,8 @@ func _want(key: String, known: bool, paths: Array, anim: EnemyAnim, build: Calla
 	var job := {"paths": [], "task": -1, "image": [], "build": build}
 	for path: String in paths:
 		# What the game has imported is read on Godot's loader threads; a mod's pack is read as it is, when built.
-		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+		if ResourceLoader.exists(path):
+			FileLoads.ask(path)
 			job.paths.append(path)
 	if anim:
 		var out: Array = job.image
@@ -259,7 +260,7 @@ func _ready_to_build(job: Dictionary) -> bool:
 	if job.task >= 0 and not WorkerThreadPool.is_task_completed(job.task):
 		return false
 	return job.paths.all(func(path: String) -> bool:
-		return ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
+		return not FileLoads.busy(path))
 
 
 ## Takes what the threads read, so that nothing is left waiting for.
@@ -267,7 +268,7 @@ func _collect(job: Dictionary) -> Array:
 	if job.task >= 0:
 		WorkerThreadPool.wait_for_task_completion(job.task)
 	# Held until the model is made of them.
-	return job.paths.map(func(path: String) -> Resource: return ResourceLoader.load_threaded_get(path))
+	return job.paths.map(func(path: String) -> Resource: return FileLoads.take(path))
 
 
 func _finish_jobs() -> void:
@@ -493,5 +494,7 @@ func turn_by_stick(amount: float, delta: float) -> void:
 
 func _exit_tree() -> void:
 	for job: Dictionary in _jobs.values():
-		_collect(job)
+		if job.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(job.task)
+		job.paths.map(FileLoads.drop)
 	_jobs.clear()

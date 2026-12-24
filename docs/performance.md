@@ -307,6 +307,10 @@ textures, the models, sounds and icons, and the effect warm-up all ask the same 
 files on Godot's loader threads, picture and animation data on worker threads. What the level does not decide is made
 while the first level loads (`MatchPrep`).
 
+- **One worker thread stays free.** A file read on a loader thread brings materials, and that thread stands still
+  until other worker threads have compiled their shaders. With a file on every thread nobody is left to do it: the
+  game hung while joining, every time on two threads and every second time on four. Files are asked for through
+  `FileLoads`, never of `ResourceLoader` directly; `tools/tests/join_threads.sh` joins with few threads.
 - **Cores.** A client and its local server build the same level at once. Each takes `LoadBudget.workers()` threads,
   half the cores but one (a dedicated server takes all). GDScript on many threads mostly waits for its own locks, so
   half as many are no slower.

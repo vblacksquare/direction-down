@@ -77,10 +77,10 @@ static func foresee(p_world: World, state: Dictionary) -> void:
 ## The compartment's model is read in a thread of its own, then the ship is put up a part a frame.
 static func _build(ship: EndingShip) -> void:
 	var path := str(ShipBayView.LOOK.model)
-	ResourceLoader.load_threaded_request(path)
-	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	FileLoads.ask(path)
+	while FileLoads.busy(path):
 		await Engine.get_main_loop().process_frame
-	var model := ResourceLoader.load_threaded_get(path)  # held until the ship has it
+	var model := FileLoads.take(path)  # held until the ship has it
 	while model and is_instance_valid(ship) and ship.is_inside_tree() and not ship.build_step():
 		await Engine.get_main_loop().process_frame
 
