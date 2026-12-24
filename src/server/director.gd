@@ -210,8 +210,9 @@ func _roll_items() -> Dictionary:
 		return out
 	var pool := _burst_pool
 	if pool.is_empty():
+		var shut := world.unlocks.shut("item")
 		pool = Content.items.values().filter(func(d: ItemDef) -> bool:
-			return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and world.unlocks.allows_item(d.id))
+			return d.enemy_allowed and d.pack != "" and RunOptions.has_pack(d.pack) and not shut.has(d.id))
 		if _in_burst:
 			_burst_pool = pool
 	if pool.is_empty():

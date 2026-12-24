@@ -270,6 +270,8 @@ func _check_server() -> void:
 	_check("one player's open card is in the match", [_world.unlocks.allows_item("vow_glass"),
 		_world.unlocks.allows_item("vow_luck"), vows.call() > 0], [true, false, true])
 	_check("... and their modifier", _world.unlocks.filter_settings({"modifiers": ["giants"]}, []).modifiers, ["giants"])
+	_check("asked for all at once, the answers are the same", Content.items.keys().filter(func(id: String) -> bool:
+		return _world.unlocks.shut("item").has(id) == _world.unlocks.allows_item(id)), [])
 	_world.unlocks.set_claim(2, {})
 
 	_world.set_character(p, "cyborg")
