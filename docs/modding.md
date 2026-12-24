@@ -3963,8 +3963,12 @@ All of it belongs in a both-side mod: the server has to know what is closed.
 
 **Rewards** are `[kind, id]`, the kind one of `item` (a card, from chests and on enemies), `modifier` (a run modifier),
 `kit` (`api.kit`: the items a character starts with instead of its own, the inborn moves staying) and `skin`
-(`api.skin`: `colors` by the name of a surface of the character's model, `neon` for the glowing parts). The surfaces of
-the game's hero: `skin`, `jeans`, `tank`, `shoe`, `sole`, `grip`, `steel`, `belt`, `hair`, `gold`, `blade`.
+(`api.skin`: `colors` by the name of a surface of the character's model, `neon` for the glowing parts, and `surfaces` —
+`{surface name: {shader parameter: value}}` — for what one colour cannot say: the `albedo` and `emission` of a glowing
+surface, or `tone`, `brightness`, `shine`, `glow_low`/`glow_mid`/`glow_high` and the rest of a textured one
+(`CharacterDef.surfaces`). The turrets on a `WalkerRig` model's back are painted with it.
+The surfaces of the game's heroes: Navij — `skin`, `jeans`, `tank`, `shoe`, `sole`, `grip`, `steel`, `belt`, `hair`,
+`gold`, `blade`; Hex — `robot_plate`, `robot_frame`, `robot_glow`; Ruda — `mage_cloth`, `mage_steel`.
 
 **What is counted** (`fact`, against `goal`):
 

@@ -30,7 +30,8 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_character, _check_flight, _check_ceiling, _check_fire, _check_beam, _check_beam_grows,
-			_check_defilement, _check_hoard, _check_sea, _check_look]:
+			_check_defilement, _check_hoard, _check_sea, _check_pyre,
+			_check_thirst, _check_look]:
 		check.call()
 		_world.enemies.clear()
 		_world.projectiles.clear()
@@ -212,6 +213,7 @@ func _check_hoard() -> void:
 	_check("it burns to death", _world.enemies.alive[slot], 0)
 	_run(p, Mage.HOARD_EVERY + 0.1)
 	_check("and that counts too", int(p.items.get("mage_hoarded", 0)), 3)
+	_check("... and is counted for the achievement of the run", _fact(p, "core:mage_hoard"), 3)
 
 
 func _check_sea() -> void:
@@ -250,6 +252,46 @@ func _check_sea() -> void:
 	light.call(bodies[1])
 	_run(p, runs)
 	_check("it drains away", _stacks(bodies[2], "burn"), 0)
+
+
+## The deed of the sea: one fire that lights a dozen at once. Eleven are one short of it.
+func _check_pyre() -> void:
+	for crowd: int in [Mage.PYRE - 1, Mage.PYRE]:
+		_world.enemies.clear()
+		var p := _grounded(3.0)
+		var bodies: Array[int] = []
+		for i in crowd:
+			var slot := _enemy(p, 3.0 + i)
+			_world.enemies.pos[slot].y = _world.level.height_at(p.position.x, p.position.z)
+			bodies.append(slot)
+		_tick(p, ["blood_sea"])
+		_run(p, Mage.BURST_AT + 0.05)
+		Effects.apply(_world, _ref(p), {"kind": "enemy", "id": bodies[0]}, "burn", -1.0, 1.0, 1, "test")
+		_run(p, MageFx.front_time(Mage.SEA_RADIUS) + 0.1)
+		_check("%d burn" % crowd, bodies.filter(func(i: int) -> bool: return _stacks(i, "burn") > 0).size(), crowd)
+		_check("... a deed from %d on" % Mage.PYRE,
+			_fact(p, "core:mage_pyre") > 0, crowd >= Mage.PYRE)
+		_run(p, Mage.SEA_TIME)
+
+
+## Her second starting kit (unlocks.gd): no mana from the dead, her fire feeds her health.
+func _check_thirst() -> void:
+	var p := _grounded(3.0)
+	_world.unlocks.set_claim(p.peer_id, {"open": {"kit": ["mage_thirst"]},
+		"loadout": {"mage": {"kit": "mage_thirst"}}})
+	_world.set_character(p, "mage")
+	p.stats["crit_chance"] = 0.0
+	# What a second and a bit gives back by itself, to tell it from what the fire does.
+	p.hp = 40.0
+	_run(p, Mage.FIRE_AT + 1.0)
+	var rest := p.hp - 40.0
+	p.hp = 40.0
+	var near := _enemy(p, 4.0)
+	_world.enemies.pos[near].y = _world.level.height_at(p.position.x, p.position.z)
+	_tick(p, ["ignition"])
+	_run(p, Mage.FIRE_AT + 1.0)
+	_check("the fire burns (%.0f)" % _lost(near), _lost(near) >= 15.0, true)
+	_check("... and gives her health back (%.1f over %.1f)" % [p.hp - 40.0, rest], p.hp - 40.0 > rest + 1.0, true)
 
 
 ## On a client: her own model and clips, in the air she flies, and every ability's play runs.
@@ -339,6 +381,12 @@ func _clean(slot: int) -> void:
 
 func _stacks(slot: int, effect: String) -> int:
 	return Effects.stacks(_world, {"kind": "enemy", "id": slot}, effect)
+
+
+## What the run has counted for the player's profile.
+func _fact(p: Player, id: String) -> int:
+	_world.stats.tick(DT)  # it has played
+	return int(_world.stats.record_for(p.peer_id, false, false).facts.get(id, 0))
 
 
 func _ref(p: Player) -> Dictionary:

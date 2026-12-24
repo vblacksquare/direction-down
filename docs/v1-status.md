@@ -242,5 +242,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - The mage's numbers are first guesses, some of them set by the owner after a first try. Staying 36 m up costs nothing,
   which may be too safe against enemies that only bite, but from up there her beam, 30 m long, no longer reaches the ground.
   Her looks and spells have been filmed in the running game, not judged in a long fight.
-- The Walker has no achievement, kit or skin of its own, and nobody has played it together with the rest: how it
-  moves for another player (its wall is sent 10 times a second) is only checked by a headless test.
+- Nobody has played the Walker together with the rest: how it moves for another player (its wall is sent 10 times a
+  second) is only checked by a headless test.
+- The second kits of the Walker and the mage and what their deeds ask (75 kills from a wall, 4 on one rail, 12 lit in
+  the sea, 40 mana in a run) are first guesses that nobody has played by hand.

@@ -44,6 +44,7 @@ func _run() -> void:
 	_check_earning()
 	_check_server()
 	_check_facts()
+	_check_heroes()
 	await _check_screens()
 	_check_console()
 	_check("the real profile was not touched", _real_state(), real)
@@ -116,14 +117,22 @@ func _check_content() -> void:
 			def.items.keys().filter(func(id: String) -> bool: return not Content.items.has(id)),
 			Describe.t(def.name_key) != def.name_key, Describe.t(def.desc_key) != def.desc_key], [true, [], true, true])
 	var surfaces := {}
-	var hero := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(null))
-	for mi: MeshInstance3D in hero.find_children("*", "MeshInstance3D", true, false):
-		for i in mi.mesh.get_surface_count():
-			surfaces[mi.mesh.surface_get_material(i).resource_name] = true
+	for id: String in ["spearman", "walker", "mage"]:
+		surfaces[id] = _surfaces_of(id)
 	for def: SkinDef in Content.skins.values():
+		var named: Array = def.colors.keys() + def.surfaces.keys()
+		var on: Array = surfaces.keys() if def.character == "" else [def.character]
+		if def.character in ["cyborg", "archer"]:
+			on = ["spearman"]  # the hero's model, as theirs was
+		var has := {}
+		for id: String in on:
+			has.merge(surfaces[id])
 		_check("skin %s paints surfaces the hero has" % def.id,
-			def.colors.keys().filter(func(s: String) -> bool: return not surfaces.has(s)), [])
+			named.filter(func(s: String) -> bool: return not has.has(s)), [])
+		_check("... on every hero it is for", on.filter(func(id: String) -> bool:
+			return not named.any(func(s: String) -> bool: return surfaces[id].has(s))), [])
 		_check("... and has a name", Describe.t(def.name_key) != def.name_key, true)
+	var hero := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(null))
 	Skins.paint(hero, Content.skins.ash)
 	_check("a skin recolours the model", _colour_of(hero, "tank"), Content.skins.ash.colors.tank)
 	var other := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(null))
@@ -153,6 +162,109 @@ func _close_cards() -> void:
 			others.append(["item", def.id])
 	api.achievement({"id": "test_far", "fact": "planets", "goal": 1000,
 		"rewards": others})
+
+
+## The surfaces a skin of `character` can paint: its model's and those of the turrets on its back.
+func _surfaces_of(character: String) -> Dictionary:
+	var nodes: Array = [_model(character, null)]
+	for path: String in (Content.characters[character] as CharacterDef).rig.get("turrets", {}).values():
+		var turret := ModFiles.scene(path).instantiate()
+		Models.dress(turret)
+		nodes.append(turret)
+	var out := {}
+	for node: Node in nodes:
+		for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			for i in mi.mesh.get_surface_count():
+				out[mi.mesh.surface_get_material(i).resource_name] = true
+		node.free()
+	return out
+
+
+func _model(character: String, skin: SkinDef) -> Node3D:
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Skins.neon(skin), Models.path_of(character))
+	Skins.paint(model, skin)
+	return model
+
+
+## What every surface of this name under `model` has for a shader parameter, each value once.
+func _worn(model: Node, surface: String, param: String) -> Array:
+	var out: Array = []
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_material(i).resource_name != surface:
+				continue
+			var value: Variant = (mi.get_active_material(i) as ShaderMaterial).get_shader_parameter(param)
+			if value not in out:
+				out.append(value)
+	return out
+
+
+## The six-legged machine and the mage: a second kit, two skins and deeds for each, opened by what only they do.
+func _check_heroes() -> void:
+	for hero: Array in [["walker", "walker_trapper", ["walker_bleached", "walker_lichen"], ["walker_heights", "walker_line"]],
+			["mage", "mage_thirst", ["mage_shroud", "mage_coldfire"], ["mage_pyre", "mage_harvest"]]]:
+		var id: String = hero[0]
+		var win: AchievementDef = Content.achievements["win_" + id]
+		_check("a win as %s opens its kit and a skin" % id, [win.fact, win.rewards],
+			["win:" + id, [["kit", hero[1]], ["skin", hero[2][0]]]])
+		_check("... the other skin is a deed's", Unlocks.givers("skin", hero[2][1]).map(
+			func(d: AchievementDef) -> bool: return d.id in hero[3]), [true])
+		_check("... and its deeds are its own", hero[3].map(
+			func(a: String) -> Array: return Content.achievements[a].needs.characters), [[id], [id]])
+		for deed: String in hero[3]:
+			var def: AchievementDef = Content.achievements[deed]
+			var counted := {def.fact: int(def.goal)}
+			var profile := Profile.empty()
+			profile["facts_best" if def.per_run else "facts"] = counted
+			_check("%s is earned by %s %d" % [deed, def.fact, int(def.goal)], Achievements.earn(profile).has(deed), true)
+	var all: AchievementDef = Content.achievements.win_all
+	var won := Profile.empty()
+	won.characters = {"spearman": {"wins": 1}, "walker": {"wins": 1}, "cyborg": {"wins": 1}}
+	_check("three heroes to have won with", [all.goal, Achievements.progress(all, won) < 3.0], [3.0, false])
+	for def: CharacterDef in [Content.characters.cyborg, Content.characters.archer]:
+		def.selectable = false
+	_check("... one nobody can pick does not count", Achievements.progress(all, won), 2.0)
+	for def: CharacterDef in [Content.characters.cyborg, Content.characters.archer]:
+		def.selectable = true
+
+	var p: Player = _world.players[1]
+	for hero: Array in [["walker", "walker_trapper", "walker_lichen"], ["mage", "mage_thirst", "mage_coldfire"]]:
+		_world.unlocks.set_claim(1, {})
+		_world.set_character(p, hero[0])
+		var usual := p.ability_state.keys()
+		var health: float = p.stats.max_health
+		_world.unlocks.set_claim(1, {"open": {"kit": [hero[1]], "skin": [hero[2]]},
+			"loadout": {hero[0]: {"kit": hero[1], "skin": hero[2]}}})
+		_world.set_character(p, hero[0])
+		_check("%s starts with its second kit and skin" % hero[0], [p.items.has("tripwire") or p.items.has("vow_blood"),
+			_world.unlocks.skin_of(p)], [true, hero[2]])
+		if hero[0] == "walker":
+			_check("... no mortar, a second leap", [p.ability_state.keys() == usual.filter(
+				func(a: String) -> bool: return a != "mortar_shot"), int(p.items.walker_leap)], [true, 2])
+		else:
+			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("mage_hoard"),
+				health - float(p.stats.max_health)], [usual, false, 30.0])
+	_world.unlocks.set_claim(1, {})
+	_world.set_character(p, "spearman")
+
+	var cold: SkinDef = Content.skins.mage_coldfire
+	var her := _model("mage", cold)
+	var plain := _model("mage", null)
+	_check("a skin sets what a textured surface is painted by", [_worn(her, "mage_cloth", "glow_mid"),
+		_worn(her, "mage_steel", "shine")], [[cold.surfaces.mage_cloth.glow_mid], [cold.surfaces.mage_steel.shine]])
+	_check("... on that model only", _worn(plain, "mage_steel", "shine") != [cold.surfaces.mage_steel.shine], true)
+	her.free()
+	plain.free()
+	var lichen: SkinDef = Content.skins.walker_lichen
+	var machine := _model("walker", lichen)
+	add_child(machine)
+	var bare := _worn(machine, "robot_plate", "albedo").size()
+	var meshes := machine.find_children("*", "MeshInstance3D", true, false).size()
+	WalkerRig.make(machine, (Content.characters.walker as CharacterDef).rig)
+	_check("the turrets on its back wear it too", [machine.find_children("*", "MeshInstance3D", true, false).size() > meshes,
+		bare, _worn(machine, "robot_plate", "albedo"), _worn(machine, "robot_glow", "emission")],
+		[true, 1, [lichen.colors.robot_plate], [lichen.surfaces.robot_glow.emission]])
+	machine.free()
 
 
 func _colour_of(model: Node, surface: String) -> Color:
@@ -244,7 +356,7 @@ func _check_earning() -> void:
 	_check("open ids are", [claim.open.modifier, claim.open.item.has("vow_blood")], [["thin_air"], true])
 	Achievements.override = "open"
 	_check("the console opens everything", [Achievements.claim().loadout.cyborg, Achievements.claim().open.kit.size()],
-		[{"kit": "cyborg_salvaged", "skin": "bone"}, 3])
+		[{"kit": "cyborg_salvaged", "skin": "bone"}, 5])
 	Achievements.override = "closed"
 	_check("... or closes it, the profile untouched", [Achievements.is_open("modifier", "thin_air"),
 		Achievements.is_open("modifier", "no_jump"), Profile.data.unlocks.has("revive")], [false, true, true])
