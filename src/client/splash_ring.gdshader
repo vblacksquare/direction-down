@@ -30,7 +30,7 @@ void fragment() {
 	float r = length(place) / radius;
 	// Round the circle the noise is read by direction, so that it has no seam.
 	vec2 way = place / max(length(place), 0.001);
-	float front = 1.0 - pow(1.0 - min(age / 0.45, 1.0), 2.6);
+	float front = 1.0 - pow(max(1.0 - age / 0.45, 0.0), 2.6);
 	float torn = noise(way * 3.5 + seed);
 	float fine = noise(way * 13.0 - seed);
 	// The wave's edge is torn inwards, never out over the radius.
