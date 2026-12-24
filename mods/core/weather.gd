@@ -21,8 +21,8 @@ static func register(api: ModApi) -> void:
 		"fall": {"count": 8000, "length": 0.95, "speed": 21.0, "wind": 7.5, "splashes": 750,
 			"color": Color(0.62, 0.72, 0.84, 0.42)}})
 	# Ash coming down like snow on a windless day. It comes only where a planet or a mood of one names it.
-	api.weather({"id": "ash", "weight": 0.0, "min_time": 200.0, "max_time": 320.0, "wind": 0.35, "cover": 0.66,
-		"cover_color": Color(0.27, 0.27, 0.3),
+	api.weather({"id": "ash", "weight": 0.0, "min_time": 200.0, "max_time": 320.0, "wind": 0.35, "cover": 0.62,
+		"cover_color": Color(0.15, 0.15, 0.175),
 		"air": {"sun_energy": 0.92, "fog_end": 0.85},
 		"fall": {"count": 6500, "color": Color(0.8, 0.8, 0.83, 0.75), "vary": 0.3, "width": 0.032, "length": 0.032,
 			"speed": 1.1, "wind": 0.35, "sway": 0.7}})
