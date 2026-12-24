@@ -236,7 +236,8 @@ class Warning:
 	func _hear(p: Player, held: bool, delta: float) -> void:
 		var alive := p != null and p.alive
 		_away = 0.0 if held else _away + delta
-		_held = alive and (_held or _seen >= HEARD)
+		# Set only in the light: what is left of the bar fading out is not being held again.
+		_held = alive and (_held or (held and _seen >= HEARD))
 		if _held and _away >= LOST_AFTER:
 			_held = false
 			Sfx.play("watch_lose")
