@@ -285,7 +285,7 @@ func impact_count() -> int:
 	return get_child_count() - _layers.size() - (1 if has_node(FxMotes.NAME) else 0) - (1 if _own else 0)
 
 
-## A flash where it hit; for area shots a wave of dust as wide as the splash.
+## A flash and sparks where it hit; for area shots a wave of dust as wide as the splash.
 func _impact(at: Vector3, color: Color, splash: float) -> void:
 	# The wave of an area shot shows where it hurt: it is never left out.
 	if splash <= 0.0 and not EffectLoad.roll([at]):
@@ -305,35 +305,28 @@ func _lie_of(at: Vector3, reach: float) -> Vector3:
 	return Vector3(x, 2.0 * reach, z).normalized()
 
 
-## The game's own look of it (Fx "projectile_impact"). radius 0: a ball, above: a wave of dust of that size on ground that
-## faces `normal`.
+## The game's own look of it (Fx "projectile_impact"). radius 0: a flash, sparks and a wisp of smoke, above: a wave of
+## dust of that size on ground that faces `normal`.
 static func draw_impact(parent: Node3D, at: Vector3, color: Color, radius: float, size: float, time: float,
 		shine: float, normal: Vector3 = Vector3.UP) -> Node:
 	if radius > 0.0:
 		return _draw_splash(parent, at, color, radius, size, time, normal)
-	var mi := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.3 * size
-	ball.height = 0.6 * size
-	mi.mesh = ball
-	# Its own material, since it fades out (the shared glow materials are cel-shaded and opaque).
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 3.0 * shine
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	mi.position = at
-	var tw := mi.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3.ONE * 1.8, IMPACT_TIME * time)
-	tw.tween_property(mat, "albedo_color:a", 0.0, IMPACT_TIME * time)
-	tw.chain().tween_callback(mi.queue_free)
-	return mi
+	# All in FxMotes: a volley costs no node or material of its own.
+	var motes := FxMotes.of(parent)
+	motes.star(at, Color(color, 0.75 * shine * Access.flash()), 1.15 * size, IMPACT_TIME * 0.55 * time)
+	for i in FxMotes.some(9.0, at):
+		motes.spark(at, _any_way() * randf_range(3.0, 8.0) * size, Color(color, shine),
+			IMPACT_TIME * randf_range(0.7, 1.6) * time, 0.022 * size)
+	for i in FxMotes.some(4.0, at):
+		var way := _any_way()
+		motes.puff(at + way * 0.12 * size, way * randf_range(0.6, 1.5) + Vector3.UP * 0.5, Color(color * 0.6, 0.45),
+			IMPACT_TIME * randf_range(1.4, 2.4) * time, 0.16 * size, randf_range(0.45, 0.7) * size, 4.0, 0.4, 0.5)
+	return motes
+
+
+## A direction off a hit, more often up than down.
+static func _any_way() -> Vector3:
+	return Vector3(randf_range(-1.0, 1.0), randf_range(-0.4, 1.0), randf_range(-1.0, 1.0)).normalized()
 
 
 static func _draw_splash(parent: Node3D, at: Vector3, color: Color, radius: float, size: float, time: float,
