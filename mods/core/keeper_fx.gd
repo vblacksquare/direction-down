@@ -4,23 +4,18 @@ extends RefCounted
 ## here is the danger colour: the telegraphs alone are.
 
 const FOAM := Color(0.62, 0.74, 0.82)
-const DEEP := Color(0.2, 0.33, 0.42)
 const IRON := Color(0.14, 0.16, 0.19)
+const MIST := Color(0.5, 0.6, 0.68, 0.3)
+
+const WATER := preload("keeper_water.gdshader")
+## Seconds a burst of water lasts, more the higher it is thrown.
+const SPOUT_TIME := 0.85
+const SPOUT_TIME_PER_METRE := 0.05
+## Pieces round and up of its outer and its inner sheet.
+const SHEETS: Array[Vector2i] = [Vector2i(22, 7), Vector2i(12, 7)]
+const DROPS := 16
 
 const SHADERS := {
-	"column": """shader_type spatial;
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
-uniform vec4 foam : source_color;
-uniform vec4 deep : source_color;
-uniform float fade = 1.0;
-void fragment() {
-	// Streaks running up, thinner towards the top and the edges.
-	float streak = 0.5 + 0.5 * sin(UV.x * 31.0 + sin(UV.y * 9.0 - TIME * 17.0) * 1.7);
-	float up = 1.0 - UV.y;
-	ALBEDO = mix(deep.rgb, foam.rgb, clamp(streak * 0.7 + up * 0.5, 0.0, 1.0));
-	ALPHA = clamp((0.35 + 0.55 * streak) * smoothstep(0.0, 0.3, 1.0 - up * 0.9), 0.0, 1.0) * fade;
-}
-""",
 	"swirl": """shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 foam : source_color;
@@ -43,6 +38,7 @@ void fragment() {
 static var _shaders: Dictionary = {}
 ## One of each for all the match: a look that is let go has to be built again at its next use.
 static var _drop: SphereMesh
+static var _burst: ArrayMesh
 static var _link: TorusMesh
 
 
@@ -54,7 +50,6 @@ static func _material(name: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shaders[name]
 	m.set_shader_parameter("foam", FOAM)
-	m.set_shader_parameter("deep", DEEP)
 	return m
 
 
@@ -65,51 +60,76 @@ static func _surface(world: World, at: Vector3) -> Vector3:
 	return at
 
 
-## Water thrown up at `at`, `radius` wide and `height` high, falling back.
-static func spout(world: World, at: Vector3, radius: float, height: float) -> void:
+## Water thrown up at `at`, `radius` wide and `height` high, falling back. lean: which way it is thrown besides up,
+## metres for each metre of height.
+static func spout(world: World, at: Vector3, radius: float, height: float, lean: Vector3 = Vector3.ZERO) -> void:
 	var root := world.fx_root()
 	at = _surface(world, at)
-	var column := _column(radius)
-	var material := column.material_override as ShaderMaterial
-	root.add_child(column)
-	column.position = at
-	column.scale = Vector3(0.6, 0.1, 0.6)
-	var tween := column.create_tween().set_parallel()
-	tween.tween_property(column, "scale", Vector3(1.0, height, 1.0), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
-	tween.tween_property(column, "position:y", at.y + height * 0.5, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
-	tween.chain().tween_property(column, "scale", Vector3(1.5, height * 0.15, 1.5), 0.65).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_property(column, "position:y", at.y + height * 0.08, 0.65).set_ease(Tween.EASE_IN)
-	tween.parallel().tween_method(func(v: float) -> void: material.set_shader_parameter("fade", v), 1.0, 0.0, 0.65)
-	tween.chain().tween_callback(column.queue_free)
-	_drops(root, at, radius, height)
-	Fx.shockwave(root, at, radius * 1.4, EffectLoad.shine([at]))
+	var water := _water(radius, height)
+	var look := water.material_override as ShaderMaterial
+	look.set_shader_parameter("lean", lean)
+	root.add_child(water)
+	# Clear of the waves, for the froth that lies on them.
+	water.position = at + Vector3(0.0, 0.05, 0.0)
+	var tween := water.create_tween()
+	tween.tween_method(func(v: float) -> void: look.set_shader_parameter("life", v), 0.0, 1.0,
+		SPOUT_TIME + SPOUT_TIME_PER_METRE * height)
+	tween.tween_callback(water.queue_free)
+	_drops(root, at, radius, height, lean)
+	_mist(root, at, radius, height)
 
 
-static func _column(radius: float) -> MeshInstance3D:
-	var column := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius * 0.22
-	mesh.bottom_radius = radius * 0.62
-	mesh.height = 1.0
-	mesh.radial_segments = 12
-	mesh.cap_top = false
-	mesh.cap_bottom = false
-	column.mesh = mesh
-	column.material_override = _material("column")
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return column
+static func _water(radius: float, height: float) -> MeshInstance3D:
+	var look := ShaderMaterial.new()
+	look.shader = WATER
+	look.set_shader_parameter("radius", radius)
+	look.set_shader_parameter("height", height)
+	look.set_shader_parameter("seed", randf() * 20.0)
+	var water := MeshInstance3D.new()
+	water.mesh = _burst_mesh()
+	water.material_override = look
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader gives the mesh its size.
+	var wide := 1.8 * radius + 0.4 * height
+	water.custom_aabb = AABB(Vector3(-wide, -0.1, -wide), Vector3(2.0 * wide, height + 0.2, 2.0 * wide))
+	return water
 
 
+## The two sheets and the froth under them, for every burst (keeper_water.gdshader says what is in the UVs).
+static func _burst_mesh() -> ArrayMesh:
+	if _burst != null:
+		return _burst
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add := func(uv: Vector2, part: int) -> void:
+		st.set_uv(uv)
+		st.set_uv2(Vector2(part, 0.0))
+		st.add_vertex(Vector3(uv.x, 0.0, uv.y))
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		add.call(corner, 2)
+	for part in SHEETS.size():
+		var pieces := SHEETS[part]
+		for i in pieces.x:
+			for j in pieces.y:
+				for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+					add.call(Vector2((i + step.x) / pieces.x, (j + step.y) / pieces.y), part)
+	_burst = st.commit()
+	return _burst
+
+
+## A drop drawn out along its flight.
 static func _drop_mesh() -> SphereMesh:
 	if _drop == null:
 		_drop = SphereMesh.new()
-		_drop.radius = 0.09
-		_drop.height = 0.18
-		_drop.radial_segments = 4
-		_drop.rings = 2
+		_drop.radius = 0.028
+		_drop.height = 0.2
+		_drop.radial_segments = 5
+		_drop.rings = 3
 		var look := StandardMaterial3D.new()
-		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		look.albedo_color = FOAM
+		look.roughness = 0.4
+		look.emission_enabled = true
+		look.emission = FOAM * 0.12
 		_drop.material = look
 	return _drop
 
@@ -135,7 +155,7 @@ static func warm(parent: Node3D, args: Dictionary) -> Node:
 	var root := Node3D.new()
 	root.position = args.position
 	parent.add_child(root)
-	root.add_child(_column(1.0))
+	root.add_child(_water(1.0, 1.0))
 	var link := MeshInstance3D.new()
 	link.mesh = _link_mesh()
 	link.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -149,21 +169,22 @@ static func warm(parent: Node3D, args: Dictionary) -> Node:
 	return root
 
 
-static func _drops(root: Node3D, at: Vector3, radius: float, height: float) -> void:
+static func _drops(root: Node3D, at: Vector3, radius: float, height: float, lean: Vector3 = Vector3.ZERO) -> void:
 	var p := CPUParticles3D.new()
 	p.mesh = _drop_mesh()
 	p.one_shot = true
 	p.emitting = false
 	p.explosiveness = 0.9
-	p.amount = 26
+	p.amount = DROPS
 	p.lifetime = 1.1
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = radius * 0.4
-	p.direction = Vector3.UP
-	p.spread = 34.0
+	p.direction = (Vector3.UP + lean).normalized()
+	p.spread = 30.0
 	p.initial_velocity_min = sqrt(height) * 2.4
 	p.initial_velocity_max = sqrt(height) * 4.2
 	p.gravity = Vector3(0.0, -16.0, 0.0)
+	p.particle_flag_align_y = true
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -173,11 +194,20 @@ static func _drops(root: Node3D, at: Vector3, radius: float, height: float) -> v
 	p.emitting = true
 
 
+## The fine spray that hangs where a high burst was.
+static func _mist(root: Node3D, at: Vector3, radius: float, height: float) -> void:
+	for i in FxMotes.some(height / 3.0, at):
+		var away := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * radius * randf_range(0.1, 0.5)
+		FxMotes.of(root).puff(at + away + Vector3.UP * height * randf_range(0.1, 0.45), away + Vector3.UP * randf_range(1.0, 2.5),
+			MIST, randf_range(0.9, 1.5), radius * 0.6, radius * 1.7, 2.0, -0.6, 0.0, 0.08)
+
+
 ## The water round a place thrown up in a ring of spouts.
 static func _ring(world: World, at: Vector3, away: float, count: int, height: float) -> void:
 	for i in count:
-		var a := TAU * i / count
-		spout(world, at + Vector3(sin(a), 0.0, cos(a)) * away, 1.6, height)
+		var a := TAU * (i + randf_range(-0.2, 0.2)) / count
+		var out := Vector3(sin(a), 0.0, cos(a))
+		spout(world, at + out * away, randf_range(1.3, 1.9), height * randf_range(0.75, 1.3), out * randf_range(0.15, 0.4))
 
 
 ## Strike views (EnemyAttackDef.strike_view): func(world, telegraph).
