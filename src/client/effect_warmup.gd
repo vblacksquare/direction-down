@@ -39,6 +39,8 @@ var _todo: Array[Callable] = []
 var _groups: Array[Callable] = []
 var _frames := 0
 var _time := 0.0
+## All has been drawn: the stage is being taken down, a few things a frame.
+var _leaving := false
 ## What a hero leaves behind him in a slide: advanced every frame, as he would.
 var _slick: GhostSlick
 var _cut: BladeCut
@@ -101,6 +103,9 @@ func _prepare_next() -> void:
 
 
 func _process(delta: float) -> void:
+	if _leaving:
+		_take_down()
+		return
 	if not _todo.is_empty():
 		var done := 0
 		while not _todo.is_empty() and done < STEPS_A_FRAME and (done == 0 or not LoadBudget.spent()):
@@ -117,11 +122,14 @@ func _process(delta: float) -> void:
 		if _frames > i and _frames <= i + PLAYS:
 			_groups[i].call()
 	var shown := _groups.size() + PLAYS
-	if _frames == shown:
-		if _hero and _stage.is_ancestor_of(_hero):
-			Models.set_formed(_hero, 1.0)
-		for body in _bodies:
-			Models.set_formed(body, 1.0)
+	# The heroes, drawn half there since they were put up, become whole one a frame: what a whole body is drawn with is
+	# much to build at once.
+	var whole: Array[Node3D] = []
+	if _hero and _stage.is_ancestor_of(_hero):
+		whole.append(_hero)
+	whole.append_array(_bodies)
+	if _frames <= whole.size():
+		Models.set_formed(whole[_frames - 1], 1.0)
 	var at := PLACE + Vector3(0.0, 0.0, -0.1 * _frames)
 	_slick.advance(delta, true, at, Vector3.FORWARD)
 	_cut.advance(delta, true, at, Vector3.FORWARD, at)
@@ -129,8 +137,21 @@ func _process(delta: float) -> void:
 	_trail.advance(delta)
 	_charge.advance(delta, Transform3D(Basis.IDENTITY, PLACE), 1.0, true)
 	_keep_materials()
-	if _frames > maxi(FRAMES, shown) and _time > SECONDS:
-		queue_free()
+	_leaving = _frames > maxi(FRAMES, maxi(shown, whole.size())) and _time > SECONDS
+	Perf.step()
+
+
+## Freeing all of it in one frame takes several frames' worth of time: a few things a frame, then itself.
+func _take_down() -> void:
+	Perf.step("warm-up: taking down")
+	for node: Node in _stage.get_children():
+		if node is Camera3D:
+			continue
+		node.free()
+		if LoadBudget.spent():
+			Perf.step()
+			return
+	queue_free()
 	Perf.step()
 
 
@@ -274,11 +295,17 @@ func _add_heroes() -> void:
 		var path := Models.path_of(def.id)
 		for step: Callable in Models.player_steps(path):
 			_todo.append(step)
+		# The body in one step, what its rig puts on it in the next.
+		var made: Array[Node3D] = []
 		_todo.append(func() -> void:
 			var body := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), path)
-			if body == null:
+			if body:
+				_stage.add_child(body)
+				made.append(body))
+		_todo.append(func() -> void:
+			if made.is_empty():
 				return
-			_stage.add_child(body)
+			var body := made[0]
 			WalkerRig.make(body, def.rig)
 			var mount := body.find_child("TurretMount", true, false)
 			for turret: Node3D in mount.get_children() if mount else []:
@@ -361,11 +388,6 @@ func _group_plays() -> Array[Callable]:
 		func() -> void:
 			for id: String in [EnemyAppear.RISE, EnemyAppear.CONDENSE]:
 				Fx.show(id, _stage, {"position": Vector3.ZERO, "radius": 0.5, "height": 1.0, "seconds": 1.0, "warmup": true}),
-		func() -> void: _play_mods(side),
-		func() -> void:
-			# Every digit in both sizes, an ordinary hit's and a critical one's.
-			for crits: int in [0, 2]:
-				Fx.damage_number(_stage, Vector3.ZERO, 1234567890.0, crits, false, "physical"),
 		func() -> void:
 			# A bolt a metre high, without its flash, which would light up the player's world too.
 			var tiny := Node3D.new()
@@ -382,18 +404,37 @@ func _group_plays() -> Array[Callable]:
 			for i in 3:
 				trail.push(PLACE + Vector3(0.2 * i, 0.0, 0.0), PLACE + Vector3(0.2 * i, 1.0, 0.0), 0.1 * i),
 	]
+	# Every digit in both sizes, an ordinary hit's and a critical one's: a few letters a frame, the font draws each the
+	# first time it is asked for.
+	for crits: int in [0, 2]:
+		for amount: float in [123.0, 456.0, 7890.0]:
+			groups.append(func() -> void:
+				Fx.damage_number(_stage, Vector3.ZERO, amount, crits, false, "physical"))
+	# The mods' own drawings, two a frame.
+	var theirs := _mod_drawings()
+	for i in range(0, theirs.size(), 2):
+		var pair := theirs.slice(i, i + 2)
+		groups.append(func() -> void: _play_mods(pair, side))
 	return groups
 
 
-## The mods' own drawings (VfxDef.play) that are not reached above. args.warmup tells them apart from the real
-## thing; there is no player. A change of colour or size alone brings nothing new to prepare.
-func _play_mods(side: Vector3) -> void:
+## The mods' own drawings (VfxDef.play) that are not reached above.
+static func _mod_drawings() -> Array[String]:
+	var out: Array[String] = []
 	for id: String in Content.vfx:
 		var def: VfxDef = Content.vfx[id]
 		if def.warmup and def.play.is_valid() and id not in DRAWN:
-			Fx.show(id, _stage, {"position": Vector3.ZERO, "from": -side, "to": side, "targets": [side],
-				"dir": Vector3.RIGHT, "power": 1.0, "radius": 1.0, "amount": 1.0, "color": Color.WHITE, "player": null,
-				"warmup": true})
+			out.append(id)
+	return out
+
+
+## args.warmup tells them apart from the real thing; there is no player. A change of colour or size alone brings
+## nothing new to prepare.
+func _play_mods(ids: Array[String], side: Vector3) -> void:
+	for id: String in ids:
+		Fx.show(id, _stage, {"position": Vector3.ZERO, "from": -side, "to": side, "targets": [side],
+			"dir": Vector3.RIGHT, "power": 1.0, "radius": 1.0, "amount": 1.0, "color": Color.WHITE, "player": null,
+			"warmup": true})
 
 
 ## What a container may throw out.
