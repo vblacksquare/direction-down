@@ -207,6 +207,23 @@ Needs the 4.8 export templates (editor: Editor → Manage Export Templates).
 godot --headless --path . --export-release "Linux" build/export/linux/direction-down.x86_64
 ```
 
+For macOS a template of the game's own is made from Godot's first; without it the export says that the custom template is
+not found:
+
+```bash
+python3 tools/ci/macos_template.py
+```
+
+```bash
+godot --headless --path . --export-release "macOS" build/export/macos/direction-down.zip
+```
+
+It gives the program a build UUID of its own. All programs exported with one Godot share the template's, and macOS then
+mixes up which of them the player let into the local network
+([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)): the game could
+not join a server over Wi-Fi. Test that with the exported program opened as a player opens it (`open`), and against another
+computer: a program started from a terminal is let through, and so is one that joins its own computer.
+
 What goes into a build can be checked without templates:
 
 ```bash

@@ -45,6 +45,32 @@ func _check_addresses() -> void:
 		PackedStringArray(["127.0.0.1", "255.255.255.255", "192.168.1.255"]))
 	_check("which addresses are local", ["10.1.2.3", "172.20.0.1", "172.40.0.1", "93.184.216.34"].map(ServerFinder.is_local),
 		[true, true, false, false])
+	_check_refused()
+
+
+## A system that lets nothing into the local network is told from a server that is off.
+func _check_refused() -> void:
+	var asked: Array = []
+	var answer := func(ok_for: Array) -> Callable:
+		return func(ip: String) -> Error:
+			asked.append(ip)
+			return OK if ip in ok_for else FAILED
+	var mine := PackedStringArray(["127.0.0.1", "192.168.1.20", "10.118.50.60", "fe80::1"])
+	_check("nothing gets out: refused", LocalNetwork.refused(mine, answer.call([])), true)
+	_check("... every network was tried, this computer was not", asked, ["192.168.1.255", "10.118.50.255"])
+	_check("one network takes it: not refused", LocalNetwork.refused(mine, answer.call(["10.118.50.255"])), false)
+	_check("no network at all: not the system's doing", LocalNetwork.refused(PackedStringArray(["127.0.0.1"]),
+		answer.call([])), false)
+	var dialog := JoinFailedDialog.new()
+	dialog.reason = "why"
+	dialog.refused = true
+	add_child(dialog)
+	_check("the way to the settings is offered", dialog.find_child("Settings", true, false) != null, true)
+	dialog.free()
+	dialog = JoinFailedDialog.new()
+	add_child(dialog)
+	_check("... only then", dialog.find_child("Settings", true, false) == null, true)
+	dialog.free()
 
 
 func _info(extra: Dictionary = {}) -> Dictionary:

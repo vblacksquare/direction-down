@@ -412,9 +412,10 @@ func open_servers() -> ServerBrowser:
 	return page
 
 
-func open_join_failed(reason: String) -> JoinFailedDialog:
+func open_join_failed(reason: String, refused: bool = false) -> JoinFailedDialog:
 	var dialog := JoinFailedDialog.new()
 	dialog.reason = reason
+	dialog.refused = refused
 	add_child(dialog)
 	return dialog
 

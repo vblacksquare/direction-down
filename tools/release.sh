@@ -49,6 +49,8 @@ make_it() {
 	}
 	export_preset "Windows" "$exports/windows/direction-down.exe"
 	export_preset "Linux" "$exports/linux/direction-down.x86_64"
+	# (A commit from before the script has a preset that does without it.)
+	[ ! -f "$source/tools/ci/macos_template.py" ] || python3 "$source/tools/ci/macos_template.py"
 	export_preset "macOS" "$exports/macos/direction-down.zip"
 	export_preset "Linux Server" "$exports/server/direction-down-server.x86_64"
 	# What a mod author needs beside the game.

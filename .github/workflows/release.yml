@@ -78,6 +78,7 @@ jobs:
           }
           export_preset "Windows" build/export/windows/direction-down.exe
           export_preset "Linux" build/export/linux/direction-down.x86_64
+          python3 tools/ci/macos_template.py
           export_preset "macOS" build/export/macos/direction-down.zip
           export_preset "Linux Server" build/export/server/direction-down-server.x86_64
       - name: Pack
