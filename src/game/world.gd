@@ -1557,9 +1557,12 @@ func _run_delayed(delta: float) -> void:
 			due.push_front(_delayed[i])
 			_delayed.remove_at(i)
 	for entry in due:
+		var fn: Callable = entry[1]
+		if not fn.is_valid():
+			continue  # whose it was is gone: an ability about to go off again, its player left
 		# A blow that lands later is still checked against what its player sees by then.
 		lag_comp.shooter = entry[2]
-		(entry[1] as Callable).call()
+		fn.call()
 	lag_comp.shooter = 0
 
 
