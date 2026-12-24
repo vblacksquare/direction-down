@@ -10,16 +10,18 @@ const REDRAWS := 12
 static func register(api: ModApi) -> void:
 	api.sound({"id": "trade_use", "files": ["sounds/world/altar_use_01.wav", "sounds/world/altar_use_02.wav"],
 		"volume_db": -8.0, "max_distance": 50.0})
-	var stone := {"mark": "altar", "sound": "trade_use", "bot": false, "glow": Color(0.45, 0.72, 1.0),
-		"color": Color(0.2, 0.22, 0.27), "trim": Color(0.4, 0.42, 0.45)}
+	var stone := {"mark": "altar", "sound": "trade_use", "bot": false, "upright": true, "obstacle": true}
 	api.map_object(_with(stone, {"id": "terminal", "count": 2, "model": "models/terminal.glb",
-		"body_size": Vector3(1.6, 1.9, 0.8), "uses": 3, "roll_tier": "terminal",
+		"body_size": Vector3(4.4, 4.5, 2.4), "glow": Color(0.06, 0.9, 0.72), "color": Color(0.33, 0.24, 0.17),
+		"trim": Color(0.13, 0.42, 0.4),
+		"paints": {"wood": Color(0.23, 0.155, 0.11), "cloth": Color(0.66, 0.62, 0.52)}, "uses": 3, "roll_tier": "terminal",
 		"params": {"offers": 3, "rarities": {"white": 70.0, "green": 25.0, "red": 5.0},
 			"prices": {"white": 30.0, "green": 65.0, "red": 150.0}},
 		"on_use": _stock, "choices": _terminal_choices, "choose": _buy, "hint": _terminal_hint,
 		"report": _terminal_report}))
 	api.map_object(_with(stone, {"id": "exchanger", "count": 1, "model": "models/exchanger.glb",
-		"body_size": Vector3(1.5, 1.2, 1.1), "uses": 4, "cost": 12.0, "cost_growth": 1.5, "roll_tier": "exchanger",
+		"body_size": Vector3(2.7, 1.6, 2.7), "glow": Color(0.45, 1.0, 0.16), "color": Color(0.2, 0.4, 0.33),
+		"trim": Color(0.5, 0.36, 0.2), "uses": 4, "cost": 12.0, "cost_growth": 1.5, "roll_tier": "exchanger",
 		"choices": _exchange_choices, "choose": _exchange, "hint": _exchange_hint, "report": _exchange_report}))
 
 

@@ -9,6 +9,12 @@ const SOIL := Color(0.18, 0.17, 0.15)
 const WINDUP := 0.18
 const SWING := 0.75
 const FADE := 1.1
+## Something higher than this (metres) has its price at the height of the eyes, on the side of the viewer.
+const TALL := 3.0
+const PRICE_HEIGHT := 2.1
+## The sign over a structure (the node "emblem" of its model): how it hovers, metres and radians a second.
+const EMBLEM_SWAY := 0.12
+const EMBLEM_PACE := 1.3
 
 static var _soil_texture: ImageTexture
 
@@ -33,7 +39,15 @@ static func make(def: MapObjectDef) -> Node3D:
 			var lid := Models.part(def.model, "lid")
 			if not lid.is_empty():
 				top = maxf(top, lid.origin.y + (lid.mesh as Mesh).get_aabb().end.y)
+			var sign := Models.part(def.model, "emblem")
 			_dress(model, mesh, def, neon, top)
+			if not sign.is_empty():
+				var emblem := Emblem.new()
+				emblem.name = "Emblem"
+				emblem.rest = sign.origin
+				emblem.position = sign.origin
+				model.add_child(emblem)
+				_dress(emblem, sign.mesh, def, neon, top)
 			if not lid.is_empty():
 				var mi := MeshInstance3D.new()
 				mi.name = "Lid"
@@ -53,12 +67,12 @@ static func make(def: MapObjectDef) -> Node3D:
 			top = 0.7 * def.scale
 	root.add_child(_soil(def.scale))
 	if def.cost > 0.0:
-		var label := _price_label(top)
+		var label := _price_label(top, def)
 		label.name = "Cost"
 		label.modulate = HudStyle.GOLD
 		root.add_child(label)
 	if def.health_cost > 0.0:
-		var price := _price_label(top)
+		var price := _price_label(top, def)
 		price.name = "Price"
 		price.modulate = Palette.DANGER
 		price.text = "-%d%% HP" % roundi(def.health_cost * 100.0)
@@ -66,7 +80,7 @@ static func make(def: MapObjectDef) -> Node3D:
 	return root
 
 
-static func _price_label(top: float) -> Label3D:
+static func _price_label(top: float, def: MapObjectDef) -> Label3D:
 	var label := Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.006
@@ -75,7 +89,21 @@ static func _price_label(top: float) -> Label3D:
 	label.outline_size = 7
 	label.outline_modulate = Color(Ink.INK, 0.9)
 	label.position.y = top + 0.5
+	if top > TALL:
+		label.position.y = PRICE_HEIGHT
+		label.set_meta("out", def.footprint() + 0.4)
 	return label
+
+
+## Prices on something tall go round it with the viewer: over it they would be out of sight for whoever stands there.
+static func face_prices(node: Node3D, eye: Vector3) -> void:
+	for path: String in ["Cost", "Price"]:
+		var label := node.get_node_or_null(path) as Label3D
+		if label and label.visible and label.has_meta("out"):
+			var way := eye - node.global_position
+			way.y = 0.0
+			label.global_position = node.global_position + way.normalized() * float(label.get_meta("out")) \
+				+ Vector3.UP * PRICE_HEIGHT
 
 
 ## An object that is still in use: its health price as it stands, and its light while it is awake.
@@ -100,7 +128,7 @@ static func pulse(node: Node3D, def: MapObjectDef) -> void:
 		shudder.tween_property(model, "scale", full * Vector3(1.025, 0.965, 1.025), WINDUP / 6.0)
 		shudder.tween_property(model, "scale", full, WINDUP / 6.0)
 	shudder.tween_callback(func() -> void:
-		Fx.treasure(node, Vector3(0.0, def.body_size.y * 0.7, 0.0), _glow_color(def), EffectLoad.shine([node.global_position])))
+		Fx.treasure(node, _burst_at(node, Vector3(0.0, def.body_size.y * 0.7, 0.0)), _glow_color(def), EffectLoad.shine([node.global_position])))
 
 
 ## Used some time ago (a player who joins late): open, dark, no price; or gone.
@@ -116,6 +144,9 @@ static func set_used(node: Node3D, def: MapObjectDef) -> void:
 	var dark := _spent(def)
 	for mi in _meshes(node):
 		_set_neon(mi, dark)
+	var emblem := node.get_node_or_null("Model/Emblem") as Node3D
+	if emblem:
+		emblem.visible = false
 	var lid := node.get_node_or_null("Model/Lid") as Node3D
 	if lid:
 		lid.position += def.lid_move
@@ -152,10 +183,17 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 			var hop := sin(clampf(t, 0.0, 1.0) * PI) * 0.12 if def.lid_move != Vector3.ZERO else 0.0
 			lid.position = from + def.lid_move * t + Vector3(0.0, hop, 0.0),
 			0.0, 1.0, SWING).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
+	var emblem := model.get_node_or_null("Emblem") as Node3D
+	if emblem:
+		var gone := emblem.create_tween()
+		gone.tween_interval(WINDUP)
+		gone.tween_property(emblem, "scale", Vector3.ONE * 1.25, 0.15)
+		gone.tween_property(emblem, "scale", Vector3.ONE * 0.01, FADE).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_CUBIC)
+		gone.tween_callback(emblem.hide)
 	var fade := node.create_tween()
 	fade.tween_interval(WINDUP)
 	fade.tween_callback(func() -> void:
-		Fx.treasure(node, Vector3(0.0, 0.55 * def.scale, 0.0), color, EffectLoad.shine([node.global_position])))
+		Fx.treasure(node, _burst_at(node, Vector3(0.0, 0.55 * def.scale, 0.0)), color, EffectLoad.shine([node.global_position])))
 	fade.tween_method(func(e: float) -> void: neon.set_shader_parameter("emission_energy", e), NEON_ENERGY, BURST_ENERGY, 0.15)
 	fade.tween_method(func(t: float) -> void:
 		neon.set_shader_parameter("emission_energy", BURST_ENERGY * (1.0 - t))
@@ -163,6 +201,12 @@ static func open(node: Node3D, def: MapObjectDef) -> void:
 	fade.tween_callback(func() -> void:
 		for mi in _meshes(node):
 			_set_neon(mi, _spent(def)))
+
+
+## Where the light bursts out: from the sign over it, where that is seen from afar too.
+static func _burst_at(node: Node3D, otherwise: Vector3) -> Vector3:
+	var emblem := node.get_node_or_null("Model/Emblem") as Node3D
+	return emblem.position * (node.get_node("Model") as Node3D).scale if emblem else otherwise
 
 
 static func update_cost(node: Node3D, cost: int, currency: CurrencyDef = null) -> void:
@@ -224,8 +268,8 @@ static func _turned(def: MapObjectDef, t: float) -> Quaternion:
 ## to those who walk in it.
 static func _dress(mi: MeshInstance3D, mesh: Mesh, def: MapObjectDef, neon: Material, height: float) -> void:
 	mi.mesh = mesh
-	# The lid is up in the air once open: nothing grows on it.
-	var moss := 0.0 if mi.name == "Lid" else 1.0
+	# The lid is up in the air once open, the sign always: nothing grows on them.
+	var moss := 0.0 if mi.name in ["Lid", "Emblem"] else 1.0
 	for i in mi.mesh.get_surface_count():
 		match _surface(mi, i):
 			"body":
@@ -238,6 +282,8 @@ static func _dress(mi: MeshInstance3D, mesh: Mesh, def: MapObjectDef, neon: Mate
 				mi.set_surface_override_material(i, neon)
 			"weeds":
 				mi.set_surface_override_material(i, Palette.weeds())
+			var other when def.paints.has(other):
+				mi.set_surface_override_material(i, Palette.vessel(def.paints[other], height, moss))
 
 
 static func _surface(mi: MeshInstance3D, i: int) -> String:
@@ -253,7 +299,7 @@ static func _set_neon(mi: MeshInstance3D, material: Material) -> void:
 
 static func _meshes(node: Node3D) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
-	for path: String in ["Model", "Model/Lid"]:
+	for path: String in ["Model", "Model/Lid", "Model/Emblem"]:
 		var mi := node.get_node_or_null(path) as MeshInstance3D
 		if mi:
 			out.append(mi)
@@ -267,3 +313,18 @@ static func _box(size: Vector3, material: Material) -> MeshInstance3D:
 	mi.mesh = mesh
 	mi.material_override = material
 	return mi
+
+
+## The sign over a structure: hovers, and is always turned to the camera, so that its shape is read from any side.
+class Emblem extends MeshInstance3D:
+	var rest := Vector3.ZERO
+	var _time := 0.0
+
+	func _process(delta: float) -> void:
+		_time += delta
+		position.y = rest.y + sin(_time * EMBLEM_PACE) * EMBLEM_SWAY
+		var camera := get_viewport().get_camera_3d()
+		if camera:
+			var way := camera.global_position - global_position
+			if Vector2(way.x, way.z).length_squared() > 0.01:
+				global_rotation = Vector3(0.0, atan2(way.x, way.z), 0.0)

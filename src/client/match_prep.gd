@@ -109,6 +109,7 @@ func _outline(model: Mesh) -> void:
 func _map_object(path: String) -> void:
 	Models.mesh(path)
 	Models.part(path, "lid")
+	Models.part(path, "emblem")
 
 
 func _hero(path: String) -> void:

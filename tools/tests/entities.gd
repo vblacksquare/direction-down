@@ -37,6 +37,8 @@ func _ready() -> void:
 	add_child(_world)
 	_world.setup_server(1)
 	_world.set_physics_process(false)
+	# Its enemies go straight for whom they pick.
+	_world.set_rule("enemy_mood_time", 0.0, "test")
 
 
 func _register() -> void:

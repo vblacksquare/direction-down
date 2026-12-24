@@ -81,6 +81,8 @@ func _check_level_node() -> void:
 	var level2 := Level.new()
 	add_child(level2)
 	level2.build(1, false)
+	# The bodies of the structures are in the first one's.
+	_world.objects._clear()
 	_check("a second build of the same seed gives the same height map", level2.heights == level.heights, true)
 	level2.queue_free()
 

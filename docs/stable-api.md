@@ -298,7 +298,7 @@ Client: visual effects by id, see `api.vfx`.
 | `func target_center() -> Vector3` |  |
 | `func height_at(x: float, z: float) -> float` | The top of the ground and of what stands on it |
 | `func is_water(x: float, z: float, margin: float = 0.0) -> bool` |  |
-| `func ground_point(r: RandomNumberGenerator) -> Vector3` | A dry free spot |
+| `func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3` | A dry free spot; `room` (since 1.19): with as many metres of fairly level open ground round it |
 | `func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3` | ... or, for a share of the calls, up on something |
 | `func high_points() -> Array[Vector3]` | Tops that can be reached by jumping |
 | `func player_spawn_point(r: RandomNumberGenerator) -> Vector3` |  |
@@ -358,7 +358,7 @@ Client: visual effects by id, see `api.vfx`.
 | --- | --- |
 | `var list: Dictionary` | Id -> {id, pos, kind, used} |
 | `func add(kind: String, pos: Vector3) -> int` | Server: places one, at any time |
-| `func nearest(pos: Vector3, max_dist: float = RANGE) -> Dictionary` | The nearest unused one, or {} |
+| `func nearest(pos: Vector3, max_dist: float = 0.0) -> Dictionary` | The nearest unused one, or {} |
 | `func cost_of(object: Dictionary) -> int` |  |
 | `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
 | `static func health_share(object: Dictionary) -> float` | The share of current health the next try asks |
@@ -411,7 +411,7 @@ Client: visual effects by id, see `api.vfx`.
 | --- | --- |
 | `var list: Dictionary` | Id -> {id, item, pos} |
 | `func nearest(pos: Vector3, max_dist: float = MapObjects.RANGE) -> Dictionary` |  |
-| `func launch(item_id: String, from: Vector3, opener: Player) -> void` | Server: throws an item out of something for `opener` |
+| `func launch(item_id: String, from: Vector3, opener: Player, clear: float = 0.0) -> void` | Server: throws an item out of something for `opener` |
 | `static func can_drop(character_id: String, item_id: String) -> bool` | Whether an item may be dropped or handed over |
 | `func place(item_id: String, at: Vector3) -> int` | Server: puts an item on the ground, without a player; returns its id, -1 if there is no such item |
 | `func remove(id: int) -> void` | Server: takes one away |

@@ -61,6 +61,8 @@ func _check_world() -> void:
 
 
 func _check_client() -> void:
+	# The bodies of the structures are part of the ground as well; a client puts them there with the objects.
+	_world.objects._clear()
 	var seen := {}
 	var redden := func(ctx: Dictionary) -> void:
 		seen.merge(ctx)

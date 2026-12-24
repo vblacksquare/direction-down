@@ -190,7 +190,7 @@ const LIST := {
 		"map_half": "Half the side of the playable map, metres", "outer_half": "... and of the whole world",
 		"spawn_rect": "Where players appear (x, z)", "target_rect": "The boss's site (x, z)",
 		"target_center": "", "height_at": "The top of the ground and of what stands on it",
-		"is_water": "", "ground_point": "A dry free spot", "chest_point": "... or, for a share of the calls, up on something",
+		"is_water": "", "ground_point": "A dry free spot; `room` (since 1.19): with as many metres of fairly level open ground round it", "chest_point": "... or, for a share of the calls, up on something",
 		"high_points": "Tops that can be reached by jumping", "player_spawn_point": "",
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"weather": "WeatherClock",
