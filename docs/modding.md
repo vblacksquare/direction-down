@@ -3832,7 +3832,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_flock_link` | 3.5 | 1-10 | How near they are for that, metres |
 | `enemy_flock_wings` | 1 | 0-2 | How far a swarm opens to close in from two sides; 0: straight |
 | `enemy_flock_losses` | 0.34 | 0-1 | The share of a swarm lost at once that breaks it for a moment; 0: never |
-| `enemy_flock_bite` | 1.3 | 0.5-3 | How much sooner a member's bite comes round while its swarm comes on in a wave (a single enemy's: 1.75) |
+| `enemy_flock_bite` | 1.3 | 0.5-3 | How much sooner a member's bite comes round while its swarm comes on in a wave after a player on the move (standing, and a single enemy: 1.75) |
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |

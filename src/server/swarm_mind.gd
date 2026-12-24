@@ -63,6 +63,8 @@ const ROOM := 1.5
 const ROOM_EACH := 0.35
 ## How far ahead of its way a member feels for a wall while its swarm has one in the way, metres.
 const FEEL := 2.5
+## A player faster than this, metres a second, is on the move.
+const RUNNING := 2.0
 ## In a lull a swarm circles this far beyond a member's reach, metres.
 const CIRCLE_OUT := 2.8
 ## It surges once this share of it is within SURGE_NEAR metres, and goes on till fewer than SURGE_HOLD of it are.
@@ -95,6 +97,9 @@ class Swarm:
 	var centre := Vector3.ZERO
 	## Where its player was at the last decision, and where it draws together.
 	var prey := Vector3.ZERO
+	## Whether its player was on the move then, and the step it was (-1: never looked).
+	var running := false
+	var seen := -1
 	var rally := Vector3.ZERO
 	## Per half (0: one side, 1: the other): its middle and the way it goes.
 	var mid := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
@@ -136,8 +141,8 @@ var _wait := 0
 var _from := 8.0
 var _wings := 1.0
 var _losses := 0.34
-## Haste of a member's bites while its swarm's wave comes on: less than a single enemy's (EnemyTactics.WAVE_HASTE), for
-## a flock keeps up with whoever runs from it and more of its bites land.
+## Haste of a member's bites while its swarm's wave comes on against a player on the move: less than a single enemy's
+## (EnemyTactics.WAVE_HASTE), for a flock keeps up with whoever runs from it and more of its bites land.
 var _bite := 1.3
 
 
@@ -386,6 +391,10 @@ func _decide(s: Swarm, targets: Array) -> void:
 		centre += e.pos[i]
 	centre /= count
 	s.centre = centre
+	if s.seen >= 0 and e._step_count > s.seen:
+		var went := Vector2(prey.x - s.prey.x, prey.z - s.prey.z).length()
+		s.running = went > RUNNING * (e._step_count - s.seen) / 30.0
+	s.seen = e._step_count
 	s.prey = prey
 	var line := Vector2(prey.x - centre.x, prey.z - centre.z)
 	var aside := Vector2(-line.y, line.x).normalized()
@@ -497,7 +506,7 @@ func _bites(s: Swarm) -> void:
 		tactics.quiet[i] = 0.0
 		if planned:
 			tactics.wave_bite(i, plan)
-			if tactics.haste[i] > 1.0:
+			if s.running and tactics.haste[i] > 1.0:
 				tactics.haste[i] = _bite
 		else:
 			tactics.wave[i] = -1
