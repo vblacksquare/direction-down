@@ -1,0 +1,121 @@
+extends "res://tools/showcase/boss_film.gd"
+## The third boss on film (FILM=guardian_film boss_film.sh out.mp4): its whole fight, or with --film-mode=lineup one
+## frame of it beside the two other bosses. --film-out=DIR: where stills are saved (the "shot" steps).
+
+const FIGHT := [
+	[0.0, "near", 30.0],
+	[1.0, "call", 0],
+	[3.4, "shot", "arrival_breaking"],
+	[6.4, "shot", "arrival_down"],
+	[9.0, "near", 12.0],
+	[9.1, "cast", "guardian_lash"],
+	[10.3, "shot", "lash"],
+	[12.0, "cast", "guardian_hammer"],
+	[14.4, "shot", "hammer"],
+	[16.0, "near", 20.0],
+	[16.1, "cast", "guardian_fissure"],
+	[18.6, "shot", "fissure"],
+	[20.5, "near", 24.0],
+	[20.6, "cast", "guardian_leap"],
+	[23.5, "near", 18.0],
+	[24.0, "health", 0.62],
+	[27.0, "shot", "alarm"],
+	[29.0, "cast", "guardian_toll"],
+	[32.5, "cast", "guardian_masonry"],
+	[34.3, "shot", "masonry"],
+	[36.0, "clear", 0],
+	[36.5, "near", 13.0],
+	[36.6, "cast", "guardian_flail"],
+	[39.5, "near", 24.0],
+	[40.0, "health", 0.28],
+	[43.0, "shot", "furnace"],
+	[44.5, "cast", "guardian_gaze"],
+	[48.0, "shot", "gaze"],
+	[53.5, "near", 16.0],
+	[54.0, "cast", "guardian_erupt"],
+	[55.9, "shot", "erupt"],
+	[57.0, "cast", "guardian_quake"],
+	[59.0, "shot", "quake"],
+	[61.0, "near", 30.0],
+	[62.0, "clear", 0],
+	[62.5, "kill", 0],
+	[66.0, "shot", "death"],
+	[71.0, "end", 0],
+]
+## One frame: the Guardian, the Rotten Tree to its right hand, the Keeper to its left, and the hero before them.
+const LINEUP := [
+	[0.0, "near", 34.0],
+	[0.5, "call", 0],
+	[8.0, "lineup", 0],
+	[10.5, "shot", "lineup"],
+	[11.0, "near", 21.0],
+	[13.5, "shot", "lineup_near"],
+	[14.0, "end", 0],
+]
+
+var _shot := 0
+var _mine := 0
+
+
+func _ready() -> void:
+	super()
+	if _role != "":
+		_steps = LINEUP if Net.arg("film-mode", "") == "lineup" else FIGHT
+
+
+func _direct() -> void:
+	var w := world()
+	if w and tick >= PREROLL:
+		while _next < _steps.size() and seconds() >= float(_steps[_next][0]) and str(_steps[_next][1]) in ["call", "lineup"]:
+			if _steps[_next][1] == "call":
+				w.boss_fight.activate({"kind": "none", "id": 0}, "guardian")
+			else:
+				_line_up(w)
+			_next += 1
+	super()
+
+
+func _line_up(w: World) -> void:
+	var fight := w.boss_fight
+	if fight.stage != "fight":
+		return
+	w.enemy_attacks.end_casts()
+	w.enemies_frozen = true
+	# In front of the boss point, so that what stands on it is behind them.
+	var point := fight.point() + Vector3(0.0, 0.0, 10.0)
+	point.y = w.level.height_at(point.x, point.z)
+	w.enemies.pos[fight.slot] = point
+	w.enemies.yaw[fight.slot] = PI
+	for spec: Array in [["rotten_treant", Vector3(-15.0, 0.0, 2.0)], ["drowned_keeper", Vector3(15.5, 0.0, 3.0)]]:
+		var at: Vector3 = point + spec[1]
+		at.y = w.level.height_at(at.x, at.z)
+		var slot := w.enemies.spawn(spec[0], at, {}, 1.0)
+		w.enemies.settle(slot)
+		w.enemies.yaw[slot] = PI
+	# The first three enemies, in front of them.
+	for spec: Array in [["spider", Vector3(-6.0, 0.0, 9.0)], ["golem", Vector3(6.5, 0.0, 8.0)],
+			["wisp", Vector3(-9.5, 0.0, 8.0)]]:
+		var at: Vector3 = point + spec[1]
+		at.y = w.level.height_at(at.x, at.z) + float(Content.enemies[spec[0]].fly_height)
+		var slot := w.enemies.spawn(spec[0], at, {}, 1.0)
+		w.enemies.settle(slot)
+		w.enemies.yaw[slot] = PI
+
+
+func _follow() -> void:
+	super()
+	if tick < PREROLL:
+		return
+	var shots: Array = _steps.filter(func(s: Array) -> bool: return s[1] == "shot")
+	while _shot < shots.size() and seconds() >= float(shots[_shot][0]):
+		_still(str(shots[_shot][2]))
+		_shot += 1
+
+
+func _still(name: String) -> void:
+	var folder := Net.arg("film-out", "")
+	if folder == "":
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [folder, name])
+	print("[film] still %s" % name)

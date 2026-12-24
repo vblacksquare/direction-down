@@ -5,6 +5,7 @@
 #     --film-mode=away     a player far off who looks elsewhere while it arrives
 #     --film-crowd=N       N spiders round the fight
 #     --film-measure       no movie: the client logs how long its frames took
+#   FILM (boss_film): another director in this folder that extends boss_film.gd (guardian_film).
 #   WORK (where the copy of the game and the logs go), PORT (two ports from it), FPS (30), WIDTH, HEIGHT,
 #   LIMIT (seconds the client may run, 900), STALL (seconds the movie may stop growing, 90).
 # The windowless client now and then deadlocks inside the engine while it loads: both limits end such a run
@@ -18,6 +19,7 @@ work="${WORK:-$(mktemp -d)}"
 port="${PORT:-28900}"
 fps="${FPS:-30}"
 godot="${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}"
+film="${FILM:-boss_film}"
 copy="$work/game"
 logs="$work/logs"
 mkdir -p "$logs"
@@ -33,7 +35,7 @@ done
 sed -i '' "s/\* 1000\.0 \/ 60\.0)/* 1000.0 \/ $fps.0)/" "$copy/tools/showcase/show_clock.gd"
 sed -i '' -E 's/^(const PEER_TIMEOUT_M(IN|AX)_MS := ).*/\190000/' "$copy/src/game/world.gd"
 sed -i '' 's#^Sfx="\*res://src/autoload/sfx.gd"#&\
-BossFilm="*res://tools/showcase/boss_film.gd"#' "$copy/project.godot"
+BossFilm="*res://tools/showcase/'"$film"'.gd"#' "$copy/project.godot"
 grep -q '^BossFilm=' "$copy/project.godot"
 # --resolution does nothing without a window.
 sed -i '' "s#^window/stretch/mode=#window/size/viewport_width=${WIDTH:-1280}\\
