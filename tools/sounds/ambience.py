@@ -8,39 +8,15 @@ import numpy as np
 import recorded
 from kit import *  # noqa: F403: the shared vocabulary
 from kit import RECIPES, sound
-
-FIELD = "Field Wheat Dry Sizzle"
-ASPEN = "Wind - Aspen - Gusts - Close"
-BROOK = "Babbling Brook, Snow Melt"
-LAPPING = "Lake Small Sandy Beach Loop"
-BUBBLES = "Evolving Underwater Bubbles"
-HOWL = "WIND_Wind, Soft Wind Howling"
-KITE = "Red Kite Call"
-CREAK_A = "Haunted Metal Vol 2_67"
-CREAK_B = "Haunted Metal Vol 3_14"
-CREAK_C = "Haunted Metal Vol 2_08"
-RUB = "Screeching Metal Rub-11"
-COLLAPSE = "rock_collapse_earthquake_rumble_large_005"
-TREEFALL = "Large Tree Heavy Fall"
-STONE = "stone_impact_015"
-STONE_B = "stone_impact_041"
+from recorded import endless
+from recordings import (ASPEN, BROOK, BUBBLES, CREAK_A, FIELD, GROAN, HAUNTED_METAL, HOWL, KITE, LAPPING, QUAKE,
+    SCREECH, STONE, TREE_FALL)
 
 
 def from_recordings(fn):
     """Marks a recipe that needs the recordings (make_sounds leaves it alone without them)."""
     fn.recordings = True
     return fn
-
-
-def endless(key, at, length, low_cut, fade=3.0):
-    """A stereo stretch of a recording whose end is laid over its start, so that it loops, levelled to one loudness."""
-    x = recorded.stretch(key, at, length + fade + 0.5)
-    x = np.stack([highpass(x[:, c], low_cut) for c in range(2)], axis=1)[samples(0.4):]
-    n, f = samples(length), samples(fade)
-    out = x[:n].copy()
-    t = np.linspace(0.0, 1.0, f)[:, None]
-    out[:f] = out[:f] * np.sqrt(t) + x[n:n + f] * np.sqrt(1.0 - t)
-    return out / (np.std(out) + 1e-9) * 0.15
 
 
 def stereo(make):
@@ -62,17 +38,18 @@ def loop_lowpass(x, freq):
 @from_recordings
 @sound("ambience", loop=True, ogg=True)
 def amb_field(rng, i):
-    # Open ground: dry grass that whispers, a little low air under it.
+    # Open ground: wind over dry grass that whispers, a little low air under it.
     s = 20.0
     low = stereo(lambda: level(loop_noise(rng, s, bump(220, 1.0)) * loop_drift(rng, s, 0.3, 1.0, 5)))
-    return endless(FIELD, 61.0, s, 300.0) + 0.45 * low
+    grass = stereo(lambda: level(loop_noise(rng, s, bump(4600, 0.9)) * loop_drift(rng, s, 0.25, 1.0, 9)))
+    return 0.6 * endless(FIELD, 0, s, 300.0) + 0.8 * grass + 0.4 * low
 
 
 @from_recordings
 @sound("ambience", loop=True, ogg=True)
 def amb_growth(rng, i):
     # Tall growth: gusts through leaves, close.
-    return endless(ASPEN, 66.0, 20.0, 180.0)
+    return endless(ASPEN, 0, 20.0, 180.0)
 
 
 @from_recordings
@@ -80,7 +57,7 @@ def amb_growth(rng, i):
 def amb_water(rng, i):
     # By the water: a slow brook under the lapping of a shore.
     s = 20.0
-    return 0.55 * endless(BROOK, 121.0, s, 150.0) + endless(LAPPING, 33.0, s, 120.0)
+    return 0.55 * endless(BROOK, 0, s, 150.0) + endless(LAPPING, 0, s, 120.0)
 
 
 @sound("ambience", loop=True, ogg=True)
@@ -108,7 +85,7 @@ def amb_height(rng, i):
         body_ = level(loop_noise(rng, s, bump(420, 1.1)) * gust)
         whistle = level(loop_noise(rng, s, bump(1150, 0.12))) * gust ** 3
         return body_ + 0.35 * whistle
-    return stereo(side) + 0.6 * endless(HOWL, 18.0, s, 150.0)
+    return stereo(side) + 0.6 * endless(HOWL, 0, s, 150.0)
 
 
 @sound("ambience", loop=True, ogg=True)
@@ -130,7 +107,7 @@ def amb_underwater(rng, i):
     # Under water: the weight of it, and bubbles going up.
     s = 18.0
     weight = stereo(lambda: level(loop_noise(rng, s, bump(110, 1.0)) * loop_drift(rng, s, 0.6, 1.0, 4)))
-    bubbles_ = endless(BUBBLES, 27.0, s, 90.0)
+    bubbles_ = endless(BUBBLES, 0, s, 90.0)
     bubbles_ = np.stack([loop_lowpass(bubbles_[:, c], 1400) for c in range(2)], axis=1)
     return weight + 0.7 * bubbles_
 
@@ -187,8 +164,7 @@ def call_beast(rng, i):
 def call_bird(rng, i):
     # One short cry from very high up: a bird of prey, far more than an octave down and dulled until it is nobody's,
     # with the rush of air round it.
-    at = [0.2, 5.45, 12.85][i]
-    x = recorded.part(KITE, at, 1.3, semi=-18.0 - i, attack=0.12, tau=0.45, hp=250.0, lp=1100.0)
+    x = recorded.part(KITE, i, 1.3, semi=-18.0 - i, attack=0.12, tau=0.45, hp=250.0, lp=1100.0)
     x = x / (np.max(np.abs(x)) + 1e-9)
     air = band(noise(rng, 1.3), 350, 900) * swell(1.3, 0.35, 1.0, 1.5)
     return far(rng, layers((x, 0.55), (air, 0.55)), 2.6, 1.1, 1200.0, 200.0)
@@ -208,9 +184,9 @@ def call_water(rng, i):
 @sound("ambience", 3, ogg=True)
 def call_stone(rng, i):
     # Stone under its own weight: a slow grinding groan and one crack.
-    groan = recorded.part(RUB, 0.1, 2.3, semi=-17.0 - 2 * i, attack=0.3, hp=60.0)
+    groan = recorded.part(SCREECH, 0, 2.3, semi=-17.0 - 2 * i, attack=0.3, hp=60.0)
     groan = groan / (np.max(np.abs(groan)) + 1e-9) * swell(len(groan) / SR, 1.0, 1.0, 1.5)[:len(groan)]
-    crack = recorded.cut([STONE, STONE_B, STONE][i], 0.05, 0.6, semi=-9.0 - 2 * i, tau=0.18)
+    crack = recorded.cut(STONE, i % 2, 0.6, semi=-9.0 - 2 * i, tau=0.18)
     x = layers((groan, 0.8), (crack / (np.max(np.abs(crack)) + 1e-9), 0.7, [1.4, 0.2, 1.9][i]))
     return far(rng, x, 2.8, 0.8, 1400.0, 55.0)
 
@@ -220,9 +196,9 @@ def call_stone(rng, i):
 def call_collapse(rng, i):
     # Far off, something that stood for ages gives way.
     if i == 2:
-        x = recorded.part(TREEFALL, 4.0, 4.6, semi=-10.0, hp=30.0)
+        x = recorded.part(TREE_FALL, 2, 4.6, semi=-10.0, hp=30.0)
     else:
-        x = recorded.part(COLLAPSE, 0.15, 4.6, semi=[-4.0, -8.0][i], hp=30.0)
+        x = recorded.part(QUAKE, 0, 4.6, semi=[-4.0, -8.0][i], hp=30.0)
     return far(rng, x, 3.5, 0.9, 520.0, 35.0)
 
 
@@ -230,8 +206,8 @@ def call_collapse(rng, i):
 @sound("ambience", 3, ogg=True)
 def call_metal(rng, i):
     # The ancients' metal still carries a load, and complains about it.
-    key, at, long = [(CREAK_A, 4.6, 4.4), (CREAK_B, 4.65, 4.2), (CREAK_C, 2.15, 3.2)][i]
-    x = recorded.part(key, at, long, semi=-4.0, attack=0.15, hp=70.0)
+    takes, n, long = [(CREAK_A, 0, 4.4), (HAUNTED_METAL, 1, 4.2), (GROAN, 1, 3.2)][i]
+    x = recorded.part(takes, n, long, semi=-4.0, attack=0.15, hp=110.0)
     return far(rng, x, 3.0, 0.8, 2100.0, 80.0)
 
 

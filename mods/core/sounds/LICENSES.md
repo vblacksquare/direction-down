@@ -1,21 +1,16 @@
 # Sound licences
 
-- **From recordings**: the files of the sounds in `tools/sounds/recorded.py` (weapons, the Walker, hits, enemies,
-  both bosses with their calls and warnings, the tide's horn, most effects, steps, jumps, landings, splashes, chests, barrels,
-  crates, weather and thunder). Edited and layered from the Sonniss "Game Audio GDC
-  Bundle 2024", https://sonniss.com/gameaudiogdc, licence https://sonniss.com/gdc-bundle-license: royalty-free,
-  commercial use allowed, no credit required. **Not CC0**: they may be used in the game, but not passed on or
-  sold as sounds, and not used to train AI. Which recording is in which sound: the names at the top of
-  `recorded.py`.
-- **From recordings, the sound of the place** (`ambience/*.ogg`, `tools/sounds/ambience.py`), same bundle and
-  licence: `amb_field` (Field Wheat Dry Sizzle), `amb_growth` (Wind - Aspen - Gusts), `amb_water` (Babbling Brook,
-  Snow Melt; Lake Small Sandy Beach Loop), `amb_underwater` (Evolving Underwater Bubbles, with synthesis),
-  `amb_height` (Soft Wind Howling, with synthesis), `call_bird` (Red Kite Call), `call_stone` (Screeching Metal Rub,
-  stone impacts), `call_collapse` (rock_collapse_earthquake, Large Tree Heavy Fall), `call_metal` (Haunted Metal
-  Vol 2 and 3).
-- **From recordings, the later cues** (`tools/sounds/cues.py`), same bundle and licence: `voice_terminal`,
-  `voice_exchanger`, `voice_stone`, `ship_strike`, `ship_liftoff`, `watch_hold`, `watch_lose`, `call_window`,
-  `mine_lay`, `blood_debt`. Which recording is in which: the names at the top of `cues.py`.
+- **From recordings, CC0**: the files of the sounds in `tools/sounds/recorded.py` (weapons, the Walker, hits, enemies, the
+  bosses with their calls and warnings, the tide's horn, most effects, steps, jumps, landings, splashes, chests, barrels,
+  crates, weather and thunder), of the later cues in `tools/sounds/cues.py` marked `from_recordings`, and of the sound of
+  the place in `tools/sounds/ambience.py` marked the same. Cut, edited and layered from two libraries, both given to
+  the public domain (CC0 1.0): use, change and pass on, no credit required. Thanks all the same:
+  - the optical effects library of the USC School of Cinematic Arts, "Red, Gold and Sunset Editorial", restored and
+    published by Craig Smith, https://archive.org/details/sound-effect-libraries-red-gold-sunset-editorial;
+  - the CC0 packs of rubberduck, https://opengameart.org/content/cc0-audio-uploader-rubberduck.
+
+  Every recording with its address and SHA-256 is in `tools/sounds/recordings.tsv`, and which one is in which sound in
+  `tools/sounds/recordings.py`.
 - **Own work, CC0** (public domain, no credit required): `amb_ruins`, `amb_border`, `amb_insects`, `call_beast`,
   `call_water`, `call_howl`, and all other effects, synthesized by
   `tools/sounds/make_sounds.py`.

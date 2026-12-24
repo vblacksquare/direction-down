@@ -2,7 +2,7 @@
 the watchtowers of the last city, its windows going dark, a charge laid, blood coming back, the cards and the lobby,
 an ability ready again. Registered by make_sounds.py.
 
-Those marked from_recordings cut the Sonniss recordings (see recorded.py); the rest are synthesized.
+Those marked from_recordings cut recordings (see recorded.py); the rest are synthesized.
 """
 import numpy as np
 
@@ -10,22 +10,15 @@ from ambience import from_recordings, level
 from kit import *  # noqa: F403: the vocabulary of this file
 from kit import B3, B4, B5, E3, E4, E5, G4, bell, ghost, sound, spread
 from recorded import cut, even, mix, part
+from recordings import (BARREL, GEAR, GEARS, HEAVY, KNOCK, LEVER_B, QUAKE, SIZZLE, SLIME, SPINNING, STEAM, STOVE,
+    SWITCH)
 
-GEAR = "tiny_gears_small_mechanism_click_003"
-GEARS = "tiny_gears_small_mechanism_click_complex_011"
-SPINNING = "tiny_gears_small_mechanism_sequence_spinning_008"
-SWITCH = "industrial_lever_switch_small_003"
-LEVER = "industrial_lever_switch_039"
-HEAVY = "steampunk_machine_mechanical_texture_heavy_impact_011"
-MACHINE = "steampunk_machine_mechanical_sequence_start_stop_025"
-BARREL = "Oil Barrel - HIT - Hammer"
-STEAM = "Steam Release Short 03"
-RUMBLE = "rock_collapse_earthquake_rumble_large_005"
-SIZZLE = "electricity_texture_sizzling_crackling_006"
-SLIME = "texture_organic_liquid_005"
-DOOR = "Wooden Door, Door Slams, Impacts, 3"
-STOVE = "Woodstove, Door, Iron"
-WALLA = "INT WALLA_03"
+# The throat's shape in four vowels: (frequency, width, gain) of its formants.
+VOWELS = [
+    [(700, 130, 1.0), (1150, 150, 0.6), (2500, 250, 0.2)],
+    [(450, 90, 1.0), (1900, 200, 0.45), (2550, 250, 0.2)],
+    [(500, 100, 1.0), (900, 120, 0.7), (2400, 250, 0.15)],
+    [(330, 80, 1.0), (2200, 200, 0.35), (2900, 250, 0.2)]]
 
 
 def wrapped(rng, seconds, events, tail, wet, low=250.0, high=5000.0):
@@ -55,6 +48,17 @@ def fade_ends(x, rise=0.005, fall=0.03):
     x[:a] *= np.linspace(0.0, 1.0, a)
     x[len(x) - b:] *= np.linspace(1.0, 0.0, b) ** 2
     return x
+
+
+def murmur(rng, seconds, people=7):
+    """People talking low in another room: voices with their vowels and their pauses, and not one word."""
+    out = 0.0
+    for _ in range(people):
+        pitch = rng.choice([1.0, 1.7]) * rng.uniform(95.0, 130.0) * wander(rng, seconds, 2.5, 0.88, 1.15)
+        speech = sum(voice(rng, pitch, seconds, VOWELS[k], 0.1, 0.25) * np.clip(wander(rng, seconds, 5.0, -0.5, 1.0), 0.0, 1.0)
+            for k in rng.permutation(len(VOWELS))[:3])
+        out = out + speech * np.clip(wander(rng, seconds, 9.0, -0.5, 1.0), 0.0, 1.0) * rng.uniform(0.5, 1.0)
+    return out / (np.max(np.abs(out)) + 1e-9)
 
 
 # --- The HUD -------------------------------------------------------------------------------------------------------
@@ -125,9 +129,9 @@ def voice_terminal(rng, i):
     hum = sum(loop_sine(f, s, k * 0.31) * g for k, (f, g) in enumerate(((100, 0.6), (150, 0.35), (200, 0.5),
         (300, 0.25), (400, 0.12))))
     hum = hum * (0.8 + 0.2 * loop_sine(7.0, s))
-    events = [(cut(GEAR, 0.0, 0.08), g, at) for g, at in ((0.9, 0.4), (0.5, 0.52), (0.8, 1.7), (0.6, 3.05),
+    events = [(cut(GEAR, 0, 0.08), g, at) for g, at in ((0.9, 0.4), (0.5, 0.52), (0.8, 1.7), (0.6, 3.05),
         (0.4, 3.13), (0.7, 3.21), (0.9, 4.6))]
-    events += [(cut(GEARS, 0.0, 0.25), 0.55, 2.3), (cut(GEARS, 0.0, 0.25, -3), 0.4, 5.2)]
+    events += [(cut(GEARS, 0, 0.25), 0.55, 2.3), (cut(GEARS, 0, 0.25, -3), 0.4, 5.2)]
     relays = wrapped(rng, s, events, 0.35, 0.2, 400.0, 5000.0)
     return looped(0.3 * hum / np.max(np.abs(hum)) + 0.85 * relays / np.max(np.abs(relays)), 80.0)
 
@@ -142,8 +146,8 @@ def voice_exchanger(rng, i):
     grit = grains(rng, s, 70.0 * turn ** 2, 500, 2200, 0.008, loop=True)
     events = []
     for k in range(3):
-        events.append((cut(SWITCH, 0.0, 0.3, -5), 0.9, 1.15 + 2.0 * k))
-        events.append((part(SPINNING, 0.3, 0.7, -9, 0.1, lp=2500), 0.45, 0.45 + 2.0 * k))
+        events.append((cut(SWITCH, 0, 0.3, -5), 0.9, 1.15 + 2.0 * k))
+        events.append((part(SPINNING, 0, 0.7, -9, 0.1, lp=2500), 0.45, 0.45 + 2.0 * k))
     works = wrapped(rng, s, events, 0.6, 0.25, 200.0, 4000.0)
     return looped(0.3 * grind / np.max(np.abs(grind)) + 0.3 * grit / np.max(np.abs(grit))
         + works / np.max(np.abs(works)), 100.0)
@@ -154,7 +158,7 @@ def voice_exchanger(rng, i):
 def voice_stone(rng, i):
     # The stone of the ancients: voices under their breath, backwards, so that no word is ever caught, and one note.
     s = 8.0
-    crowd = [part(WALLA, at, 2.6, semi, 0.7, hp=500, lp=2600)[::-1] for at, semi in ((12.0, -3), (31.0, -5), (22.0, -2))]
+    crowd = [lowpass(highpass(murmur(rng, 2.6), 500), 2600) * swell(2.6, 1.5, 1.0, 1.0) for _ in range(3)]
     events = [(crowd[0], 1.0, 0.2), (crowd[1], 0.8, 2.7), (crowd[2], 0.9, 5.4)]
     voices = wrapped(rng, s, events, 1.8, 0.6, 350.0, 3000.0)
     note = (loop_sine(E4, s) + 0.7 * loop_sine(E4 * 1.004, s, 0.4) + 0.4 * loop_sine(B4, s, 0.2))
@@ -171,10 +175,10 @@ def ship_strike(rng, i):
     j = rng.uniform(-0.6, 0.6)
     return mix(rng, 1.8, *even(
         (thump(0.6, 130, 48, 0.05, 0.16, 2.5), 0.45),
-        (cut(HEAVY, 0.0, 0.65, j - 4, 0.2), 1.0),
-        (cut(BARREL, 0.0, 0.6, j - 4, 0.18), 0.85),
-        (cut(LEVER, 0.0, 0.3, j - 5), 0.7),
-        (part(STEAM, 0.05, 0.45, -4, 0.01, 0.12, hp=600), 0.35, 0.12)), size=0.9, wet=0.22, bass=-7.0)
+        (cut(HEAVY, 0, 0.65, j - 4, 0.2), 1.0),
+        (cut(BARREL, 0, 0.6, j - 4, 0.18), 0.85),
+        (cut(LEVER_B, 0, 0.3, j - 5), 0.7),
+        (part(STEAM, 3, 0.45, -4, 0.01, 0.12, hp=600), 0.35, 0.12)), size=0.9, wet=0.22, bass=-7.0)
 
 
 @from_recordings
@@ -189,11 +193,11 @@ def ship_liftoff(rng, i):
         1.8), 420) * points(s, (0, 0), (0.25, 1.0), (1.2, 0.7), (s, 0.0))
     return mix(rng, 1.8, *even(
         (thump(1.0, 110, 34, 0.08, 0.3, 3.0), 0.9),
-        (cut(HEAVY, 0.0, 0.6, -9, 0.2), 0.7),
+        (cut(HEAVY, 0, 0.6, -9, 0.2), 0.7),
         (roar, 0.85),
         (motor, 0.5),
-        (part(RUMBLE, 3.0, 2.8, -2, 0.1, lp=2000), 0.45),
-        (part(STEAM, 0.0, 0.6, -6, 0.02, 0.2, hp=500), 0.55)), size=1.6, wet=0.2, bass=-5.0)
+        (part(QUAKE, 11, 2.8, -2, 0.1, lp=2000), 0.2),
+        (part(STEAM, 0, 0.6, -6, 0.02, 0.2, hp=500), 0.55)), size=1.6, wet=0.2, bass=-5.0)
 
 
 # --- The watchtowers of the last city ------------------------------------------------------------------------------
@@ -207,7 +211,7 @@ def watch_hold(rng, i):
     buzz = lowpass(np.concatenate([buzz, buzz]), 700.0)[len(buzz):]
     buzz = buzz * (0.55 + 0.45 * loop_sine(6.0, s))
     spits = [(band(part(SIZZLE, at, 0.45, 0, 0.02), 700, 3500), g, start) for at, g, start in
-        ((0.2, 1.0, 0.1), (1.1, 0.6, 0.85), (1.7, 0.9, 1.6), (0.6, 0.7, 2.5))]
+        ((1, 1.0, 0.1), (5, 0.6, 0.85), (7, 0.9, 1.6), (3, 0.7, 2.5))]
     spit = wrapped(rng, s, spits, 0.3, 0.2, 500.0, 4000.0)
     return looped(buzz / np.max(np.abs(buzz)) + 0.45 * spit / np.max(np.abs(spit)), 90.0)
 
@@ -219,9 +223,10 @@ def watch_lose(rng, i):
     s = 0.7
     out = moving(noise(rng, s, -3.0), glide(s, (0, 950), (s, 280)), 1.2) * points(s, (0, 0), (0.08, 1.0), (s, 0.0))
     return mix(rng, 1.4, *even(
-        (cut(LEVER, 0.0, 0.3, -4), 0.8),
+        (cut(LEVER_B, 0, 0.3, -4), 0.52),
         (thump(0.2, 190, 80, 0.02, 0.05), 0.5),
-        (out, 0.55, 0.05)), size=0.5, wet=0.18)
+        (out, 0.55, 0.05),
+        (thump(0.5, 130, 42, 0.04, 0.16), 0.3)), size=0.5, wet=0.18)
 
 
 # --- A window of the last city goes dark ---------------------------------------------------------------------------
@@ -231,15 +236,15 @@ def watch_lose(rng, i):
 def call_window(rng, i):
     # Somebody near puts out a light: a shutter drawn to; a latch let fall; a voice that stops short.
     if i == 0:
-        x = layers((cut(DOOR, 0.0, 0.5, -2, 0.14), 1.0), (cut(SWITCH, 0.0, 0.2, -6), 0.4, 0.34))
+        x = layers((cut(KNOCK, 0, 0.5, -2, 0.14), 1.0), (cut(SWITCH, 0, 0.2, -6), 0.4, 0.34))
     elif i == 1:
-        x = layers((cut(LEVER, 0.0, 0.25, 3, 0.08), 0.6), (cut(STOVE, 0.0, 0.5, -4, 0.09, lp=2200), 0.8, 0.18),
+        x = layers((cut(LEVER_B, 0, 0.25, 3, 0.08), 0.6), (cut(STOVE, 0, 0.5, -4, 0.09, lp=2200), 0.8, 0.18),
             (thump(0.15, 220, 90, 0.015, 0.04), 0.5, 0.2))
     else:
-        murmur = part(WALLA, 24.0, 0.9, -1, 0.25, hp=250, lp=1800)
-        murmur[-samples(0.02):] *= np.linspace(1.0, 0.0, samples(0.02))
-        murmur[:-samples(0.02)] *= np.minimum(1.0, np.linspace(1.6, 0.9, len(murmur) - samples(0.02)))
-        x = layers((fade_ends(murmur, 0.1, 0.02), 0.7), (cut(DOOR, 0.0, 0.3, -5, 0.07), 0.55, 1.05))
+        talk = lowpass(highpass(murmur(rng, 0.9, 3), 250), 1800)
+        talk[-samples(0.02):] *= np.linspace(1.0, 0.0, samples(0.02))
+        talk[:-samples(0.02)] *= np.minimum(1.0, np.linspace(1.6, 0.9, len(talk) - samples(0.02)))
+        x = layers((fade_ends(talk, 0.1, 0.02), 0.7), (cut(KNOCK, 0, 0.3, -5, 0.07), 0.55, 1.05))
     return finish(room(rng, lowpass(x, 2600), 1.1, 0.35, 150.0, 2500.0), 1.1, 110.0)
 
 
@@ -250,9 +255,9 @@ def call_window(rng, i):
 def mine_lay(rng, i):
     # Set down and wound: a catch thrown, then three ticks, quicker each time. Its blast is another sound.
     j = rng.uniform(-0.6, 0.6)
-    tick = lambda g, at: (cut(GEAR, 0.0, 0.07, j + 2), g, at)
+    tick = lambda g, at: (cut(GEAR, 0, 0.07, j + 2), g, at)
     return mix(rng, 1.5, *even(
-        (cut(GEARS, 0.0, 0.25, j - 4), 1.0),
+        (cut(GEARS, 0, 0.25, j - 4), 0.45),
         (thump(0.2, 190, 70, 0.02, 0.05), 0.35),
         tick(0.55, 0.27), tick(0.7, 0.45), tick(0.9, 0.58)), size=0.25, wet=0.08)
 
@@ -264,7 +269,7 @@ def mine_lay(rng, i):
 def blood_debt(rng, i):
     # Blood Debt paid: something wet drawn back in, and one low breath with it.
     s = 0.55
-    draw = part(SLIME, [0.3, 1.1][i], 0.42, -3, 0.01, lp=3500)[::-1].copy()
+    draw = part(SLIME, [0, 2][i], 0.42, -3, 0.01, lp=3500)[::-1].copy()
     pull = moving(noise(rng, s, -3.0), glide(s, (0, 260), (0.4, 850 + 90 * i), (s, 500)), 2.0) * swell(s, 0.4, 2.0, 1.5)
     x = layers((fade_ends(draw, 0.08, 0.04), 0.8), (pull, 0.5), (ghost(rng, [E3, B3], s, 0.35), 0.16),
         (thump(0.12, 150, 75, 0.015, 0.035), 0.45, 0.38))
