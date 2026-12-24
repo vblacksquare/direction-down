@@ -47,6 +47,9 @@ var swings: Array = []
 ## How a body that floats leans into the way it goes, in degrees: {"forward": 35.0, "back": 15.0, "side": 20.0, "bank": 14.0}
 ## and more (FlightLean.DEFAULTS). Empty: it does not lean. Not on the hero's skeleton.
 var lean: Dictionary = {}
+## How a body that floats answers what moves it, with poses its model brings as clips: {"speed": 6.0, "climb": 5.0} and
+## more (SwayLayer.DEFAULTS). Empty: it does not. Not on the hero's skeleton.
+var sway: Dictionary = {}
 ## Its textured surfaces in the game's cel shading instead of the material they came with, by the material's name:
 ## {"steel": {"shine": 1.0, "glow": 4.0, "pulse": 1.0}, "cloak": {"embers": 1.0}}. The keys are SURFACE_KEYS, uniforms of
 ## toon_textured.gdshader.
@@ -77,6 +80,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	stance = d.get("stance", stance)
 	swings = d.get("swings", swings)
 	lean = d.get("lean", lean)
+	sway = d.get("sway", sway)
 	surfaces = d.get("surfaces", surfaces)
 	aura = str(d.get("aura", aura))
 	mod_id = p_mod_id

@@ -51,7 +51,7 @@ const MAGE_KNEEL := {"height": 0.72, "bones": {
 	"upper_arm.R": Vector3(0.2, -0.96, -0.2), "forearm.R": Vector3(-0.3, -0.66, -0.69), "hand.R": Vector3(-0.4, -0.55, -0.73)},
 	"float": 0.03}
 ## ... or she hangs upright clear of the deck and looks down, one knee drawn a little forward. Her back and arms are
-## not named: they stay as her hover clip has them, the hands clasped behind her. A slumped back would tip them up.
+## not named: they stay as her hover clip has them, one hand low and one raised. A slumped back would tip them up.
 const MAGE_HANG := {"height": 1.22, "clip": "hover", "bones": {
 	"neck": Vector3(0.0, 0.83, -0.56), "head": Vector3(0.06, 0.74, -0.67),
 	"thigh.L": Vector3(-0.03, -0.99, -0.12), "shin.L": Vector3(0.0, -0.96, 0.28), "foot.L": Vector3(0.0, -0.93, 0.37),
