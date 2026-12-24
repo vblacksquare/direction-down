@@ -16,6 +16,8 @@ const RUN_OVER_LEVEL := 0.4
 ## A call already sounding dies away in this long once a fight begins.
 const CALL_FADE := 1.5
 const CALL_HUSH_AT := 0.5
+## Seconds the place takes to die away as the planet is left.
+const LEAVE_TIME := 1.0
 ## The bus's low pass, Hz: open, and with the listener under water.
 const OPEN_HZ := 20000.0
 const UNDERWATER_HZ := 700.0
@@ -61,13 +63,11 @@ func step(delta: float) -> void:
 	if float(world.run_time) < _run_time - 2.0:
 		_forget()  # a new run
 	_run_time = world.run_time
-	var player: Node3D = world.view_player()
-	if player == null or world.loading_level:
+	if world.planet_left():
+		_leave(delta)
 		return
-	if world.in_flight() or (world.get("ending") != null and (world.get("ending") as RunEnding).aboard()):
-		# The planet is not heard aboard the ship.
-		if not _loops.is_empty() or not _ctx.is_empty():
-			_forget()
+	var player: Node3D = world.view_player()
+	if player == null:
 		return
 	_think -= delta
 	if _think <= 0.0:
@@ -119,6 +119,30 @@ func _follow_level() -> void:
 	_level = level
 	_places = AmbiencePlaces.new(level) if level is Level and level.layout else null
 	_forget()
+
+
+## The planet is not heard aboard the ship: what was sounding of it dies away, the calls too (they are heard from any
+## distance), and then all of it is forgotten.
+func _leave(delta: float) -> void:
+	if _loops.is_empty() and _calls.is_empty() and _ctx.is_empty():
+		return
+	var sounding := false
+	for id: String in _loops:
+		var entry: Dictionary = _loops[id]
+		entry.player.volume_linear = move_toward(entry.player.volume_linear, 0.0, entry.loud * delta / LEAVE_TIME)
+		sounding = sounding or entry.player.volume_linear > 0.0
+	for i in range(_calls.size() - 1, -1, -1):
+		var call := _calls[i]
+		if is_instance_valid(call) and not call.is_queued_for_deletion():
+			call.volume_db -= 60.0 * delta / LEAVE_TIME
+			if call.volume_db > -60.0:
+				sounding = true
+				continue
+			call.stop()
+			call.finished.emit()
+		_calls.remove_at(i)
+	if not sounding:
+		_forget()
 
 
 func _forget() -> void:

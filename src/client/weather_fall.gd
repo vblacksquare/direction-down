@@ -53,10 +53,11 @@ func _ready() -> void:
 			_sound.volume_linear = 0.0
 
 
-## share 0 to 1: how much of it there is, while one weather turns into another.
-func show_share(share: float) -> void:
+## share 0 to 1: how much of it there is, while one weather turns into another; heard 0 to 1: how much of its sound
+## (less once the planet is left).
+func show_share(share: float, heard: float = 1.0) -> void:
 	if _sound:
-		_sound.volume_linear = _loud * share
+		_sound.volume_linear = _loud * share * heard
 	if _layers.is_empty():
 		return
 	var much := share * float(Settings.values.particle_amount) * lerpf(0.5, 1.0, EffectLoad.level)

@@ -430,15 +430,16 @@ func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3:
 
 ## Client: follows the local player: thickens the fog the further it is past the border, and streams the
 ## grass and the other scatter in round it. time: of the run, for the weather.
-func update_local(p: Vector3, delta: float, time: float = 0.0) -> void:
+## away: the planet is not to be heard (World.planet_left).
+func update_local(p: Vector3, delta: float, time: float = 0.0, away: bool = false) -> void:
 	if _graphics_revision != Settings.graphics_revision:
 		apply_graphics()
 	if _weather_view:
-		_weather_view.advance(time, delta, p)
+		_weather_view.advance(time, delta, p, away)
 	if tide:
 		tide.advance(time)
 		if _tide_view:
-			_tide_view.advance(delta)
+			_tide_view.advance(delta, away)
 	update_outside(distance_outside(p), delta)
 	if _scatter:
 		_scatter.follow(p)

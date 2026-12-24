@@ -4214,6 +4214,11 @@ api.weather({"id": "snow", "weight": 2.0, "cover": 0.9, "cover_color": Color(0.8
 | `lightning` | Seconds between two strokes on average; 0: none |
 | `sound`, `thunder_sound` | A loop heard everywhere; the thunder |
 
+Neither is heard once the party has left the planet (aboard the ship, until the next planet stands): the loop dies
+away in a second, the thunder with it, and no stroke is made (`weather.strike` is not called). The same goes for the
+place's own layers (`api.ambience`) and the tide's horn. A mod that plays a sound of the planet of its own can ask
+`world.planet_left()` (client).
+
 **On command** (since API 1.21). `world.set_weather(id)` (server) brings a weather over the level whatever its clock
 says, turning into it as any other change does, and keeps it until another call, the next level or the next run; `""`
 gives the level its own weather back. Players who join later get it too.
