@@ -34,6 +34,9 @@ var rig: Dictionary = {}
 ## False: a form that is not picked, only turned into (World.set_character). The character selection, the lobby and
 ## the command line do not offer it; a new run gives a player in it back the character they picked.
 var selectable := true
+## How it stands in the lobby once ready: {"clip": a clip of its model, "at": the second it is held at; without it the
+## clip plays on}. Empty: the crouch, if the model has one. A walker braces low instead.
+var stance: Dictionary = {}
 ## Chains of bones of its model that hang and swing by themselves, a cloak or a braid: [{"chains": the first bone of each,
 ## "stiffness", "drag", "gravity", "radius": half the thickness in metres, "tip": length of the last bone, "centre": a bone
 ## whose own motion does not count, "off": {a bone they stay outside of: its radius}, "behind": {a bone they stay behind of:
@@ -70,6 +73,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	without = d.get("without", without)
 	rig = (d.get("rig", rig) as Dictionary).duplicate(true)
 	selectable = bool(d.get("selectable", true))
+	stance = d.get("stance", stance)
 	swings = d.get("swings", swings)
 	lean = d.get("lean", lean)
 	surfaces = d.get("surfaces", surfaces)

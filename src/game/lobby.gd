@@ -197,6 +197,12 @@ func reopen() -> void:
 	_broadcast()
 
 
+## Tells everybody the state again: something in it changed past the lobby (what somebody wears).
+func refresh() -> void:
+	if open:
+		_broadcast()
+
+
 ## Starts or cancels the countdown as readiness demands, and tells everybody.
 func _evaluate() -> void:
 	var all_ready := not members.is_empty() and members.values().all(func(m: Dictionary) -> bool: return m.ready)
@@ -221,8 +227,18 @@ func current_state() -> Dictionary:
 		list.append(row)
 	var shown := settings.to_dict()
 	shown.modifiers = settings.run_options().modifiers
-	return {"open": open, "countdown": countdown, "settings": shown,
+	var out := {"open": open, "countdown": countdown, "settings": shown,
 		"host_known": host_secret != "", "members": list, "resumed": _resumed()}
+	# Only those who wear something of their own: everybody else is in the usual colours.
+	var skins := {}
+	if world.unlocks != null:
+		for peer: int in members:
+			var skin := world.unlocks.skin_for(peer, members[peer].character)
+			if skin != "":
+				skins[peer] = skin
+	if not skins.is_empty():
+		out.skins = skins
+	return out
 
 
 ## A saved run waits in the lobby or is being played: its settings are not to be changed.

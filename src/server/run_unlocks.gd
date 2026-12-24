@@ -29,6 +29,9 @@ func set_claim(peer: int, raw: Variant) -> void:
 		return
 	_claims[peer] = claim
 	_send_team()
+	# The lobby shows everybody in what they wear.
+	if world.lobby and world.lobby.open:
+		world.lobby.refresh()
 
 
 func _on_left(peer: int, _player_name: String = "") -> void:
@@ -65,7 +68,12 @@ func start_items(p: Player, def: CharacterDef) -> Dictionary:
 
 
 func skin_of(p: Player) -> String:
-	return str(_loadout(p.peer_id, p.character).get("skin", ""))
+	return skin_for(p.peer_id, p.character)
+
+
+## What `peer` wears as `character`, "" for the usual colours.
+func skin_for(peer: int, character: String) -> String:
+	return str(_loadout(peer, character).get("skin", ""))
 
 
 func _loadout(peer: int, character: String) -> Dictionary:

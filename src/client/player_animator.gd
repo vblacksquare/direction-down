@@ -114,6 +114,8 @@ var _flinch: FlinchLayer
 var _throw: ThrowLayer  # the throw, the empty hands, the next one drawn
 var _over: ClipLayer  # a clip from the waist up, over the movement (AnimationDef.upper)
 var _takes: Dictionary = {}  # action -> which of its clips it played last
+var _pose := ""  # a clip stood in (hold_pose)
+var _pose_at := -1.0
 var _painted := false  # the body has a light of its own (CharacterDef.surfaces)
 var _flaring: AnimationDef  # the clip it flares up for (AnimationDef.flare)
 var _flare_for := 0.0  # seconds left of it
@@ -616,6 +618,22 @@ func _stop_getting_up() -> void:
 		_attack = ""
 
 
+## Stands in this clip until told "": the lobby's ready stance. `at` >= 0: the clip is held at that second.
+func hold_pose(clip: String, at: float = -1.0) -> void:
+	_pose = _clip(clip) if clip != "" else ""
+	_pose_at = at
+	if _pose == "":
+		player.speed_scale = 1.0
+
+
+func _stand_in_pose() -> void:
+	if player.assigned_animation != _pose:
+		player.speed_scale = 1.0
+		_play(_pose)
+	elif _pose_at >= 0.0 and player.current_animation_position >= _pose_at:
+		player.speed_scale = 0.0
+
+
 ## A jump off nothing, in the air.
 func air_jump() -> void:
 	if _dead or _bursting or _stunned or _attack != "":
@@ -731,6 +749,9 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 			and (_raw_speed >= MOVE_FROM or not grounded or _crouching):
 		_stop_getting_up()
 	if _attack != "":
+		return
+	if _pose != "":
+		_stand_in_pose()
 		return
 	if not grounded:
 		var state := "jump" if _velocity.y > RISE_FROM else "fall"
