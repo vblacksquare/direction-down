@@ -10,11 +10,11 @@ const Treant := preload("treant_fx.gd")
 ## The natives' warm light; values under 1, or the air turns it cream.
 const GLOW := Color(0.95, 0.5, 0.1)
 const EMBER := Color(1.0, 0.42, 0.06)
-const DUST := Color(0.4, 0.35, 0.3, 0.62)
-const PALE_DUST := Color(0.55, 0.5, 0.44, 0.46)
+const DUST := Color(0.19, 0.17, 0.155, 0.46)
+const PALE_DUST := Color(0.27, 0.245, 0.22, 0.32)
 const SMOKE := Color(0.075, 0.07, 0.072, 0.58)
-const STONE := Color(0.25, 0.23, 0.2)
-const PAVING := Color(0.17, 0.16, 0.155)
+const STONE := Color(0.105, 0.098, 0.09)
+const PAVING := Color(0.07, 0.068, 0.07)
 const IRON := Color(0.12, 0.13, 0.15)
 ## How far away its coming is still felt by the camera, metres.
 const FELT := 130.0
@@ -24,6 +24,9 @@ const SCALE := 1.29
 const CHIMNEYS: Array[Vector3] = [Vector3(-0.4, 7.9, 2.6) * SCALE, Vector3(0.65, 7.45, 2.0) * SCALE]
 const FURNACE := Vector3(0.0, 2.7, -3.2) * SCALE
 const BELLS: Array[Vector3] = [Vector3(-1.15, 8.7, 1.2) * SCALE, Vector3(1.45, 7.75, 0.55) * SCALE]
+## Where it burns in its last phase: the back, both shoulders, both forearms.
+const FIRES: Array[Vector3] = [Vector3(0.0, 7.4, 0.6) * SCALE, Vector3(-3.0, 6.6, -0.4) * SCALE,
+	Vector3(3.0, 6.6, -0.4) * SCALE, Vector3(-3.7, 2.9, -1.9) * SCALE, Vector3(3.7, 2.9, -1.9) * SCALE]
 
 const SHADERS := {
 	"ring": """shader_type spatial;
@@ -37,11 +40,24 @@ void fragment() {
 	ALPHA = across * across * fade * 0.55;
 }
 """,
+	"beam": """shader_type spatial;
+// A beam of the furnace: bright down its middle, soft at its sides, with light running along it.
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 light : source_color;
+uniform float strength = 0.6;
+void fragment() {
+	float middle = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 2.0);
+	float run = 0.8 + 0.2 * sin(UV.y * 60.0 - TIME * 24.0);
+	ALBEDO = light.rgb;
+	ALPHA = middle * run * strength * smoothstep(1.0, 0.85, UV.y);
+}
+""",
 }
 
 static var _shaders: Dictionary = {}
 static var _slab_mesh: ArrayMesh
 static var _ring_mesh: ArrayMesh
+static var _shaft_mesh: ArrayMesh
 
 
 static func register(api: ModApi) -> void:
@@ -77,8 +93,13 @@ static func _warm(parent: Node3D, _args: Dictionary) -> Node:
 	root.add_child(ring)
 	var fall := MeshInstance3D.new()
 	fall.mesh = _slab()
-	fall.material_override = Palette.toon(Color(0.27, 0.245, 0.215), true)
+	fall.material_override = Palette.toon(Color(0.13, 0.12, 0.11), true)
 	root.add_child(fall)
+	var beam := MeshInstance3D.new()
+	beam.mesh = _shaft()
+	beam.material_override = _material("beam")
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(beam)
 	var cracks := Treant.Cracks.new()
 	root.add_child(cracks)
 	cracks.setup({"position": Vector3.ZERO, "radius": 2.0, "grow": 0.1, "hold": 0.1, "color": GLOW})
@@ -87,6 +108,25 @@ static func _warm(parent: Node3D, _args: Dictionary) -> Node:
 
 
 # --- Tools --------------------------------------------------------------------------------------------------------------
+
+## A round bar a metre long and two across that runs to -Z from its root, for the beams.
+static func _shaft() -> ArrayMesh:
+	if _shaft_mesh:
+		return _shaft_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 10
+	for i in sides:
+		var a := TAU * i / sides
+		var b := TAU * (i + 1) / sides
+		for corner: Array in [[a, 0.0], [b, 0.0], [b, 1.0], [a, 0.0], [b, 1.0], [a, 1.0]]:
+			var out := Vector3(cos(corner[0]), sin(corner[0]), 0.0)
+			st.set_normal(out)
+			st.set_uv(Vector2(0.0, corner[1]))
+			st.add_vertex(out - Vector3(0.0, 0.0, float(corner[1])))
+	_shaft_mesh = st.commit()
+	return _shaft_mesh
+
 
 ## A dressed stone of paving a metre across: bevelled, every face its own shade. Stretched, it is a slab or a block.
 static func _slab() -> ArrayMesh:
@@ -194,7 +234,7 @@ static func _eruption(parent: Node3D, args: Dictionary) -> Node:
 		var out := Vector3(sin(a), 0.0, cos(a))
 		var p := _floor(world, at + out * radius * randf_range(0.1, 0.95))
 		motes.puff(p + Vector3(0.0, 0.5, 0.0), out * randf_range(2.0, 7.0) * force + Vector3(0.0, randf_range(0.6, 4.5), 0.0),
-			DUST if i % 3 else PALE_DUST, randf_range(1.6, 3.4), 1.4, randf_range(3.6, 6.4) * force, 1.9, 0.5)
+			DUST if i % 3 else PALE_DUST, randf_range(1.6, 3.4), 1.4, randf_range(2.6, 4.6) * force, 1.9, 0.5)
 	for i in FxMotes.some(40.0 * force, at):
 		var a := randf() * TAU
 		var out := Vector3(sin(a), 0.0, cos(a))
@@ -268,7 +308,7 @@ static func _draw_slab(ctx: Dictionary) -> void:
 			rng.randf_range(-0.05, 0.05))).scaled_local(Vector3(size.x * rng.randf_range(0.94, 1.04), h * 1.18,
 			size.z * rng.randf_range(0.95, 1.15)))
 		stone.position = Vector3(rng.randf_range(-0.14, 0.14), -size.y * 0.5 + h * (j + 0.5), 0.0)
-		stone.material_override = Palette.toon(Color(0.24, 0.22, 0.2) * (1.0 - 0.08 * j), true)
+		stone.material_override = Palette.toon(Color(0.13, 0.12, 0.11) * (1.0 - 0.08 * j), true)
 		rising.add_child(stone)
 	rising.position.y = -size.y - 0.4
 	var tween := rising.create_tween()
@@ -598,6 +638,7 @@ static func furnace_beams(world: World, data: Dictionary, node: Node3D) -> void:
 	glow.data = data
 	glow.parts = [FURNACE]
 	node.add_child(glow)
+	_beams(world, data, node)
 	_knell(world, data, node)
 
 
@@ -608,8 +649,16 @@ static func bell_beams(world: World, data: Dictionary, node: Node3D) -> void:
 	glow.data = data
 	glow.parts = BELLS
 	node.add_child(glow)
+	_beams(world, data, node)
 	var caster := _caster(world, data)
 	Sfx.play_at("guardian_bell", _part(caster, BELLS[0]), 2.0)
+
+
+static func _beams(world: World, data: Dictionary, node: Node3D) -> void:
+	var beams := Beams.new()
+	beams.world = world
+	beams.data = data
+	node.add_child(beams)
 
 
 ## The wave of its blows: the paving jumps up in a ring that runs out.
@@ -693,13 +742,16 @@ class Aura extends Node3D:
 	var _side := 1.0
 	var _smoke := 0.0
 	var _embers := 0.0
+	var _flames := 0.0
 	var _time := 0.0
+	var _back := OmniLight3D.new()
 
 	func _ready() -> void:
-		_light.light_color = preload("guardian_fx.gd").EMBER
-		_light.light_energy = 0.0
-		_light.omni_range = 16.0
-		add_child(_light)
+		for light: OmniLight3D in [_light, _back]:
+			light.light_color = preload("guardian_fx.gd").EMBER
+			light.light_energy = 0.0
+			light.omni_range = 16.0
+			add_child(light)
 
 	func _process(delta: float) -> void:
 		if world.paused:
@@ -735,12 +787,27 @@ class Aura extends Node3D:
 			motes.puff(from, Vector3(randf_range(-0.4, 0.4), randf_range(1.6, 3.4), randf_range(-0.4, 0.4)), Me.SMOKE,
 				randf_range(2.0, 3.4), 0.6, randf_range(2.2, 3.6), 1.0, 0.5)
 		if bearing >= 3:
+			_burn(motes, caster, delta)
 			_embers += delta * 26.0
 			while _embers >= 1.0:
 				_embers -= 1.0
 				var from: Vector3 = Me._part(caster, Me.FURNACE + Vector3(randf_range(-0.8, 0.8), randf_range(-0.5, 0.5), 0.0))
 				motes.spark(from, Me._way(caster[1]) * randf_range(1.0, 4.0) + Vector3(randf_range(-1.0, 1.0),
 					randf_range(1.0, 4.0), randf_range(-1.0, 1.0)), Me.EMBER, randf_range(0.7, 1.6), 0.06, 0.12, -0.6)
+
+	## The furnace has taken it: flames stand on its back and arms, so that the last phase is seen from anywhere.
+	func _burn(motes: FxMotes, caster: Array, delta: float) -> void:
+		var Me := preload("guardian_fx.gd")
+		_flames += delta * 60.0
+		while _flames >= 1.0:
+			_flames -= 1.0
+			var at: Vector3 = Me.FIRES[randi() % Me.FIRES.size()]
+			var from: Vector3 = Me._part(caster, at + Vector3(randf_range(-0.7, 0.7), randf_range(-0.3, 0.3),
+				randf_range(-0.7, 0.7)))
+			motes.puff(from, Vector3(randf_range(-0.5, 0.5), randf_range(2.0, 4.5), randf_range(-0.5, 0.5)),
+				Color(Me.EMBER, 0.7), randf_range(0.45, 0.9), randf_range(0.8, 1.4), 0.15, 1.0, 0.6, 1.0)
+		_back.global_position = Me._part(caster, Me.FIRES[0])
+		_back.light_energy = (3.0 + 0.8 * sin(_time * 11.0)) * Access.flash()
 
 	func _footfall(at: Vector3) -> void:
 		var Me := preload("guardian_fx.gd")
@@ -891,6 +958,68 @@ class Glow extends Node3D:
 			motes.spark(from, (at - from) * 2.4, Me.EMBER, 0.4, 0.07, 0.08, 0.0, 0.0)
 
 
+## The beams themselves, from the windup's end: light that turns as the server turns them and ends where cover stops
+## it, throwing sparks and smoke off what it meets.
+class Beams extends Node3D:
+	var world: World
+	var data: Dictionary
+	var _shafts: Array = []  # [core, glow] per beam
+	var _time := 0.0
+	var _owed := 0.0
+
+	func _ready() -> void:
+		var Me := preload("guardian_fx.gd")
+		var thick: float = float(data.width) * 0.5
+		for i in int(data.count):
+			var pair: Array = []
+			for layer: Array in [[0.3, Color(0.98, 0.72, 0.3), 0.95], [0.85, Me.EMBER, 0.42]]:
+				var mesh := MeshInstance3D.new()
+				mesh.mesh = Me._shaft()
+				var look := Me._material("beam")
+				look.set_shader_parameter("light", layer[1])
+				look.set_shader_parameter("strength", layer[2])
+				mesh.material_override = look
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mesh.visible = false
+				mesh.set_meta("thick", thick * float(layer[0]))
+				add_child(mesh)
+				pair.append(mesh)
+			_shafts.append(pair)
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		var on := _time - float(data.windup)
+		var live := on >= 0.0 and on <= float(data.active)
+		var origin: Vector3 = data.points[0] + Vector3(0.0, float(data.beam_height), 0.0)
+		_owed += delta * 30.0
+		var spit := int(_owed)
+		_owed -= spit
+		var motes := FxMotes.of(world.fx_root())
+		for i in _shafts.size():
+			var a := float(data.yaw) + float(data.spin) * maxf(on, 0.0) + TAU * i / _shafts.size()
+			var dir := Vector2(-sin(a), -cos(a))
+			var reach := EnemyAttacks.beam_reach(data.get("cover", []), data.points[0], dir, float(data.length),
+				origin.y)
+			var way := Vector3(dir.x, 0.0, dir.y)
+			for mesh: MeshInstance3D in _shafts[i]:
+				mesh.visible = live
+				if live:
+					var thick: float = mesh.get_meta("thick") * (1.0 + 0.12 * sin(_time * 31.0 + i))
+					var turned := Basis.looking_at(way, Vector3.UP).scaled_local(Vector3(thick, thick, reach))
+					mesh.global_transform = Transform3D(turned, origin)
+			if not live:
+				continue
+			var end := origin + way * reach
+			for k in spit:
+				motes.spark(end, -way * randf_range(2.0, 8.0) + Vector3(randf_range(-4.0, 4.0), randf_range(0.0, 6.0),
+					randf_range(-4.0, 4.0)), preload("guardian_fx.gd").EMBER, randf_range(0.25, 0.6), 0.07, 0.09)
+				var along := origin + way * randf_range(4.0, maxf(reach, 4.5))
+				motes.puff(along, Vector3(0.0, randf_range(0.4, 1.4), 0.0), preload("guardian_fx.gd").SMOKE,
+					randf_range(0.7, 1.4), 0.4, 1.5, 1.0, 0.5)
+
+
 ## A block of the city out of the sky: it falls into its circle as the blow lands, turning.
 class Block extends Node3D:
 	const HIGH := 34.0
@@ -908,7 +1037,7 @@ class Block extends Node3D:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = index * 977 + int(to.x * 31.0)
 		_stone.mesh = preload("guardian_fx.gd")._slab()
-		_stone.material_override = Palette.toon(Color(0.27, 0.245, 0.215), true)
+		_stone.material_override = Palette.toon(Color(0.13, 0.12, 0.11), true)
 		_stone.scale = Vector3(rng.randf_range(0.65, 0.85), rng.randf_range(0.5, 0.7), rng.randf_range(0.6, 0.8)) * radius
 		_spin = Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
 		add_child(_stone)
@@ -963,7 +1092,7 @@ class Heave extends MultiMeshInstance3D:
 			sink])
 		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), at))
 		var shade := randf_range(0.8, 1.1)
-		multimesh.set_instance_color(i, Color(0.2 * shade, 0.185 * shade, 0.17 * shade))
+		multimesh.set_instance_color(i, Color(0.095 * shade, 0.088 * shade, 0.082 * shade))
 		multimesh.visible_instance_count = i + 1
 		var box := AABB(at - Vector3.ONE * 6.0, Vector3.ONE * 12.0)
 		custom_aabb = box if i == 0 else custom_aabb.merge(box)
