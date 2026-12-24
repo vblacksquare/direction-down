@@ -10,6 +10,9 @@ const CUTS := 6
 const CUT_DEPTH := Vector2(0.68, 0.82)
 ## The shades of its facets, darkest and lightest, times the projectile's colour.
 const SHADE := Vector2(0.74, 1.0)
+const GLOW: Shader = preload("res://src/client/shot_glow.gdshader")
+## ProjectileDef.glow at which a shot is as bright as it is drawn.
+const USUAL_GLOW := 8.0
 
 ## radius -> ArrayMesh
 static var _rocks: Dictionary = {}
@@ -21,21 +24,32 @@ static func mesh(def: ProjectileDef, radius: float) -> Mesh:
 	var sphere := SphereMesh.new()
 	sphere.radius = radius
 	sphere.height = radius * 2.0
-	sphere.radial_segments = 8
-	sphere.rings = 4
+	# A glowing one needs corners for its tail to tear at.
+	sphere.radial_segments = 12 if def.glow > 0.0 else 8
+	sphere.rings = 8 if def.glow > 0.0 else 4
 	return sphere
 
 
 ## The material, outline and shadow of a def's mesh. Again after the graphics settings change.
-static func dress(node: GeometryInstance3D, def: ProjectileDef) -> void:
+static func dress(node: GeometryInstance3D, def: ProjectileDef, radius: float = -1.0) -> void:
 	if def.glow > 0.0:
-		node.material_override = Palette.glow(def.color, def.glow)
+		node.material_override = glowing(def, def.radius if radius < 0.0 else radius)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 	# Only the rock has colours of its own, the shades of its facets.
 	node.material_override = Palette.toon(def.color, def.shape == "rock")
 	node.material_overlay = Palette.outline(def.shape == "rock") if Settings.values.outlines else null
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+## The material of a glowing shot whose mesh has this radius (see shot_glow.gdshader).
+static func glowing(def: ProjectileDef, radius: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = GLOW
+	m.set_shader_parameter("color", def.color)
+	m.set_shader_parameter("bright", clampf(def.glow / USUAL_GLOW, 0.35, 1.6))
+	m.set_shader_parameter("radius", maxf(radius, 0.001))
+	return m
 
 
 ## How a rock is turned `age` seconds after it was thrown, about `axis`, from `turned` radians.

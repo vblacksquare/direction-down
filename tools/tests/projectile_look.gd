@@ -68,7 +68,9 @@ func _check_view() -> void:
 	_check("... does not shine", _emission(rock), 0.0)
 	_check("... has its ink outline, as the settings say", rock.material_overlay != null, bool(Settings.values.outlines))
 	var fire: MultiMeshInstance3D = view._layers[ids.find("fireball")]
-	_check("a fireball shines as before", _emission(fire), 8.0)
+	var flames := fire.material_override as ShaderMaterial
+	_check("a fireball shines, at the brightness of its glow",
+		[flames.shader == ProjectileLook.GLOW, flames.get_shader_parameter("bright")], [true, 1.0])
 	_check("... with no shadow and no outline", fire.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		and fire.material_overlay == null, true)
 

@@ -409,6 +409,7 @@ func _group_plays() -> Array[Callable]:
 			# Where a shot ends: a ball, and the ring of one that bursts.
 			for radius: float in [0.0, 1.0]:
 				Fx.show("projectile_impact", _stage, {"position": Vector3.ZERO, "radius": radius, "warmup": true}),
+		_play_shot,
 		func() -> void:
 			Fx.shockwave(_stage, Vector3.ZERO, 1.0)
 			Fx.ability(_stage, Vector3.ZERO, Color.WHITE)
@@ -453,6 +454,22 @@ static func _mod_drawings() -> Array[String]:
 		if def.warmup and def.play.is_valid() and id not in DRAWN:
 			out.append(id)
 	return out
+
+
+## A shot of light in flight, a node of its own (a lobbed one) and as one of a MultiMesh.
+func _play_shot() -> void:
+	var def := ProjectileDef.new()
+	var ball := MeshInstance3D.new()
+	ball.mesh = ProjectileLook.mesh(def, def.radius)
+	ProjectileLook.dress(ball, def)
+	_stage.add_child(ball)
+	var many := MultiMeshInstance3D.new()
+	many.multimesh = MultiMesh.new()
+	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	many.multimesh.mesh = ball.mesh
+	many.multimesh.instance_count = 1
+	ProjectileLook.dress(many, def)
+	_stage.add_child(many)
 
 
 ## One way an enemy comes, a group of its own: its motes and its veil are much to make at once.

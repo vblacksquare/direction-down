@@ -1582,7 +1582,8 @@ Fields: `speed` (m/s), `gravity` (0 = straight; above 0 the shooter lobs it), `r
 `comes_back` (turns back to its shooter at the end instead of vanishing) and `return_speed`.
 
 How it looks in flight: `shape` is `"ball"` (the default) or `"rock"`, an irregular faceted stone that tumbles;
-`glow` is how bright it shines (8 by default, for shots of light and fire, whose ball is stretched into a streak).
+`glow` is how bright it shines (8 by default, for shots of light and fire: a ball of flame of `color` with a hot heart
+and a torn tail behind it, drawn out along its flight).
 `"glow": 0.0` makes a solid thing of `color`, lit like the world, with an ink outline and a shadow. The two are free of
 each other: a glowing rock is a lump of lava, a ball that does not glow an iron shot.
 
