@@ -219,6 +219,20 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 	return true
 
 
+## The same for the ordinary step, `was` being the middle of the body before it (middle()). It holds on nearer to things
+## than its body is wide, so the step after it lets go may start with the body in the edge of a rock, and be pushed on
+## through it: a small hero at a run covers the rest in one step. A rock is solid from inside too and never lets it out.
+static func after_step(body: CharacterBody3D, was: Vector3, stats: Dictionary, state: Dictionary) -> void:
+	if not can(stats) or body.collision_mask & 1 == 0 or (state["grip"] as Array).is_empty():
+		return
+	_stay_this_side(body, body.get_world_3d().direct_space_state, was, middle(body).y - body.position.y, state, state["grip"])
+
+
+## The middle of such a body.
+static func middle(body: CharacterBody3D) -> Vector3:
+	return body.position + Vector3.UP * RIDE * (body.size_scale() if body.has_method("size_scale") else 1.0)
+
+
 ## Where a thing and the ground make a wedge (the underside of a rock half sunk in a slope), keeping clear of the one
 ## puts the middle of the body into the other, and from the far side nothing stops a fall through the whole world. Such a
 ## step is undone, and the body lets go.
