@@ -49,7 +49,7 @@ func _ready() -> void:
 		if not ModFiles.exists(path):
 			continue
 		if ModFiles.is_imported(path):
-			ResourceLoader.load_threaded_request(path)
+			FileLoads.ask(path)
 		_waiting[piece[0]] = path
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(110.0, 56.0)
@@ -89,13 +89,13 @@ func _process(delta: float) -> void:
 ## Stands the pieces up once every one of them has been read, so that they come out of the haze together.
 func _take_loaded() -> void:
 	for path: String in _waiting.values():
-		if ModFiles.is_imported(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		if ModFiles.is_imported(path) and FileLoads.busy(path):
 			return
 	for piece: Array in PIECES:
 		if not _waiting.has(piece[0]):
 			continue
 		var path: String = _waiting[piece[0]]
-		var scene := (ResourceLoader.load_threaded_get(path) if ModFiles.is_imported(path) else ModFiles.scene(path)) as PackedScene
+		var scene := (FileLoads.take(path) if ModFiles.is_imported(path) else ModFiles.scene(path)) as PackedScene
 		if scene:
 			_stand(scene, piece)
 	_waiting.clear()
@@ -190,5 +190,5 @@ static func _within(mesh: Node3D, root: Node3D) -> Transform3D:
 func _exit_tree() -> void:
 	for path: String in _waiting.values():
 		if ModFiles.is_imported(path):
-			ResourceLoader.load_threaded_get(path)
+			FileLoads.drop(path)
 	_waiting.clear()
