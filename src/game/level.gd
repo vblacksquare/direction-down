@@ -480,6 +480,8 @@ func apply_graphics() -> void:
 		_vista.build(_run_seed, outer_half)
 	if _vista:
 		_vista.visible = _far_scenery()
+	if _view:
+		_view.set_detail(float(Settings.values.detail_distance))
 	Perf.step("level: scatter configure")
 	_scatter.configure()
 
