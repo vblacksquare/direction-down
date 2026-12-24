@@ -11,6 +11,8 @@ mkdir -p "$S/raw" "$S/logs"
 parts=("$@")
 [ ${#parts[@]} -eq 0 ] && parts=(menu lobby plains mist fight coast city escape ending)
 locked() { lockf -k /private/tmp/dd-heavy.lock "$@"; }
+# The lock is held for ten minutes at most.
+export PLAY_TIMEOUT=590
 
 # A queue of shots in one match: <part> <session> <queue> <port>.
 match() {

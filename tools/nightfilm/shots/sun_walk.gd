@@ -13,6 +13,7 @@ func _init() -> void:
 
 func begin(w: World) -> void:
 	var side := WAY.orthogonal()
+	var from := AT - WAY * 9.0 + side * 6.0
 	place(w, NAVIJ, from)
 	place(w, HEX, from + side * 3.2 - WAY * 1.4)
 	place(w, RUDA, from - side * 2.6 - WAY * 0.6)

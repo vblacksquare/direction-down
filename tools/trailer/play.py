@@ -88,6 +88,14 @@ try:
         time.sleep(0.1)
     for name, character in cast[1:]:
         start(name, [*headless, "--", "--bot", f"--name={name}", f"--character={character}", *client])
-    print(f"{a.session}: exit {film.wait()}")
+    # A shot that does not compile leaves everybody waiting: stop then, and whatever happens after PLAY_TIMEOUT seconds
+    # (the shared lock of heavy work is held no longer than that).
+    deadline = time.time() + float(os.environ.get("PLAY_TIMEOUT", "1800"))
+    while film.poll() is None and time.time() < deadline:
+        said = "".join(p.read_text(errors="replace") for p in logs.glob("*.log"))
+        if "does not compile" in said or "never got into the match" in said:
+            break
+        time.sleep(2)
+    print(f"{a.session}: exit {film.poll()}")
 finally:
     stop()
