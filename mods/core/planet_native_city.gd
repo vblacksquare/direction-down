@@ -6,6 +6,7 @@ extends RefCounted
 
 const CityPlan := preload("city_plan.gd")
 const CityWatch := preload("city_watch.gd")
+const CityLights := preload("city_lights.gd")
 
 const ID := "native_city"
 const DIR := "level/native_city"
@@ -78,6 +79,7 @@ static func register(api: ModApi) -> void:
 		"weather": {"clear": 3.0, "rain": 2.0}})
 	_surroundings(api)
 	CityWatch.register(api, ID)
+	CityLights.register(api, ID)
 	# The garrison: the army's squad and a few posted guards, as soon as the ship is down.
 	api.on("run.started", func(ctx: Dictionary) -> void:
 		if not ctx.resumed:

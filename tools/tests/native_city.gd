@@ -9,6 +9,7 @@ const ID := "native_city"
 const CityPlan := preload("res://mods/core/city_plan.gd")
 const Watch := preload("res://mods/core/city_watch.gd")
 const View := preload("res://mods/core/city_watch_view.gd")
+const Lights := preload("res://mods/core/city_lights.gd")
 const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 131]
 const SPOTS := 300
@@ -40,6 +41,7 @@ func _physics_process(_delta: float) -> void:
 	for s: int in SEEDS:
 		_check_seed(s)
 	_check_watch()
+	_check_client()
 	print("[test] native_city: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -193,6 +195,30 @@ func _stand_in(p: Player, e: Dictionary, tick: Callable, after: float) -> float:
 		if float(e.state.get("lock_at", -1.0)) != lock_at:
 			return (k + 1) * DT
 	return -1.0
+
+
+func _check_client() -> void:
+	_world.objects._clear()
+	var server := _world.level
+	var level := Level.new()
+	add_child(level)
+	level.build(SEEDS[0], true, {"planet": ID})
+	_check("a client builds the same ground", [level.heights == server.heights, level.layout.boxes == server.layout.boxes],
+		[true, true])
+	var windows := 0
+	for node: MeshInstance3D in level.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh == null:
+			continue
+		for i in node.mesh.get_surface_count():
+			var material := node.mesh.surface_get_material(i) as ShaderMaterial
+			if material and material.shader.resource_path.ends_with("city_window.gdshader"):
+				windows += 1
+	_check("its windows are its own to put out", windows > 200, true)
+	_check("... and they go dark as the run goes on", [Lights.gone(0.0) < 0.25, Lights.gone(300.0) > Lights.gone(100.0),
+		Lights.gone(10000.0) < Lights.MOURNING], [true, true, true])
+	_check("it has a far bell tower", level.find_children("*", "", true, false).size() > 0
+		and PlanetDef.dress("vista").any(func(v: Dictionary) -> bool: return str(v.path).contains("bell_tower")), true)
+	level.free()
 
 
 func _target(level: Level) -> Vector3:
