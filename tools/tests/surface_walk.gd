@@ -74,6 +74,7 @@ func _physics_process(_delta: float) -> void:
 	_check_leap()
 	_check_leaning()
 	_check_set_down()
+	_check_undone_step()
 	_check_replay()
 	print("[test] surface_walk: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -317,6 +318,17 @@ func _check_set_down() -> void:
 		_state, 1.0 / 60.0, false)
 	_check("a blow hands it to the ordinary step", took, false)
 	_check("... with its feet on the ground (%.2f)" % _body.position.y, _body.position.y > -0.001, true)
+
+
+## A step through the ground is undone from where its feet rode a little under it: the ordinary step that follows must
+## not start from there.
+func _check_undone_step() -> void:
+	_reset(LEAN + Vector3(-10.0, 0.0, 10.0))
+	var was := _body.position + Vector3.UP * (SurfaceWalk.RIDE - 0.3)
+	_body.position.y = -2.0
+	var grip: Array = (_state.grip as Array).duplicate()
+	SurfaceWalk._stay_this_side(_body, _body.get_world_3d().direct_space_state, was, SurfaceWalk.RIDE, _state, grip)
+	_check("an undone step leaves its feet on the ground (%.2f)" % _body.position.y, _body.position.y > -0.001, true)
 
 
 func _ground(parent: Node, center: Vector3, half: float) -> void:
