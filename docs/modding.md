@@ -2751,7 +2751,7 @@ same lookup, so a change reaches every use of them:
 | `ghost_splash` | Ghostly liquid splashing off a body | `dir, power` |
 | `water_splash` | A player falls into water, on its surface | `power` (1: a jump from the bank), `player` |
 | `ghost_grasp` | The giant hand (`size` and `duration` do nothing: its times are the server's) | `radius, seconds, viewer, middle` |
-| `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0) |
+| `projectile_impact` | Where a projectile ends | `radius` (of an area shot, else 0), `normal` (the way the ground there faces; up for a shot without an area) |
 | `dash_trail` | What a dash leaves behind (`play` gets the player as `args.player`) | `player` |
 | `slide_ward`, `slide_slick`, `slide_cut`, `blade_trail` | What stays on the hero in a slide or a blow: `color` only | |
 
