@@ -76,6 +76,8 @@ FILM = [
 ]
 # The last shot is held on its last frame where its footage ends, and the name comes over it: seconds before the end.
 NAME = 3.7
+# Cards that would lie over a hero in their usual corner go that many pixels up.
+RAISE = {"sky": 690, "guardian": 230}
 
 # By way of RGB: from one YUV to another ffmpeg keeps the old matrix, and the cold blue turns green.
 COLOR = ("scale=in_color_matrix=bt601:in_range=full,format=gbrp,scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,"
@@ -139,7 +141,8 @@ def clip(i):
         go = min(go, length - 0.1)
         run(*source, "-loop", 1, "-framerate", FPS, "-i", cut / f"cards/{picture}.png", "-filter_complex",
             f"{base}[b];[1:v]fade=in:st={come}:d=0.35:alpha=1,fade=out:st={go - 0.4}:d=0.4:alpha=1[c];"
-            f"[b][c]overlay=x='-34*pow(max(0,1-(t-{come})/0.5),3)':format=auto:eval=frame[v]", "-map", "[v]", *tail)
+            f"[b][c]overlay=x='-34*pow(max(0,1-(t-{come})/0.5),3)':y={-RAISE.get(picture, 0)}:format=auto:eval=frame[v]",
+            "-map", "[v]", *tail)
     return target
 
 
