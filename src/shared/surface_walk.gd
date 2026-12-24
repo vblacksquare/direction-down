@@ -227,6 +227,8 @@ static func _stay_this_side(body: CharacterBody3D, space: PhysicsDirectSpaceStat
 	if _ray(space, was, body.position + Vector3.UP * ride).is_empty():
 		return
 	body.position = was - Vector3.UP * ride
+	# Where it was, its legs may have carried it with the feet a little in the ground.
+	_set_down(body, space, was)
 	body.velocity = Vector3.ZERO
 	g[LEAP_TIME] = 0.0
 	g[CARRIED] = false
