@@ -604,10 +604,15 @@ func _server_tick(delta: float) -> void:
 		respawns.step(delta)
 		_run_delayed(delta)
 		Perf.end("players", t)
-		if tick % NetConst.ENEMY_TICK_EVERY == 0:
+		var share := tick % NetConst.ENEMY_TICK_EVERY
+		if share != 0:
+			t = Perf.begin()
+			enemies.step(delta * NetConst.ENEMY_TICK_EVERY, share)
+			Perf.end("enemies", t)
+		else:
 			var dt := delta * NetConst.ENEMY_TICK_EVERY
 			t = Perf.begin()
-			enemies.step(dt)
+			enemies.step(dt, 0)
 			if flight.on():
 				flight.step()
 			else:
@@ -625,8 +630,8 @@ func _server_tick(delta: float) -> void:
 			projectiles.step(dt)
 			thrown.step(dt)
 			Perf.end("projectiles", t)
-		# The director and the camps have the tick between two enemy ticks, which has nothing else to do: a burst of
-		# spawns on top of an enemy step and its snapshot is what a long tick was made of.
+		# The director and the camps have a tick without a snapshot and attacks: a burst of spawns on top of those is what
+		# a long tick was made of.
 		if tick % NetConst.ENEMY_TICK_EVERY == NetConst.ENEMY_TICK_EVERY - 1 and not flight.on():
 			var t_spawn := Perf.begin()
 			director.step(delta * NetConst.ENEMY_TICK_EVERY)

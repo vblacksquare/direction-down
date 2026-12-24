@@ -338,6 +338,8 @@ var _give := 0.0
 ## ... and how that one moves: it may be followed as fast as it leaves.
 var _flee := Vector3.ZERO
 var _held_by := -1
+## Whether this round's enemies pick whom to go for (EnemySides.begin_step).
+var _picking := false
 var _step_count := 0
 ## Radius of the widest body grown past its type's, 0 for none: neighbours are looked for as far as it reaches.
 var _widest := 0.0
@@ -770,28 +772,39 @@ func clear() -> void:
 			kill(i)
 
 
-func step(dt: float) -> void:
-	_step_count += 1
-	_clock += dt
+## One step of the enemies: `dt` seconds for each. share: -1 all of them; else one of NetConst.ENEMY_TICK_EVERY shares
+## (by slot), which the world takes a tick apart so that no tick steps them all. Every enemy still has one step of `dt`
+## a round; what is done once a round goes with the first share, the path fields with the last.
+func step(dt: float, share: int = -1) -> void:
+	var first := share <= 0
+	var shares := NetConst.ENEMY_TICK_EVERY
+	if first:
+		_step_count += 1
+		_clock += dt
+	_backs_step = -1  # some move now: the floor of their backs is built anew
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
-	_coarse = alive_count > horde_live
-	_rebuild_grid()
-	if _coarse:
-		_shape_horde()
+	if first:
+		_coarse = alive_count > horde_live
+		_rebuild_grid()
+		if _coarse:
+			_shape_horde()
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
-	nav.step(targets)
-	hunt.look(targets)
+	if share < 0 or share == shares - 1:
+		nav.step(targets)
 	var regen_heard := Hooks.has_handlers("heal.before")
-	# Sides, hidden players or a hook: each one asks whom to go for, else it is the nearest player.
-	var picking := sides.begin_step(targets, dt)
-	tactics.step(targets, dt)
+	if first:
+		hunt.look(targets)
+		# Sides, hidden players or a hook: each one asks whom to go for, else it is the nearest player.
+		_picking = sides.begin_step(targets, dt)
+		tactics.step(targets, dt)
+	var picking := _picking
 	var level := world.level
 	# With no tide nothing slows an enemy that water does not matter to: not worth two calls for each of them.
 	var dry := level.tide == null
 	var far2 := far * far
-	for i in size:
+	for i: int in range(maxi(share, 0), size, 1 if share < 0 else shares):
 		if alive[i] == 0:
 			continue
 		if _step_count < _next_step[i]:  # deep in a horde: not its turn
@@ -1667,7 +1680,7 @@ func _scan_bodies(i: int, def: EnemyDef, p: Vector3, np: Vector3, heading: Vecto
 		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
-				if j != i and carrier[j] != i and vel[j].y <= 0.01 and appearing[j] <= 0.0:
+				if j != i and alive[j] == 1 and carrier[j] != i and vel[j].y <= 0.01 and appearing[j] <= 0.0:
 					var jd := defs[etype[j]]
 					if jd.fly_height <= 0.0:
 						var q := pos[j]
@@ -2439,7 +2452,7 @@ func _separation(i: int, on: int, p: Vector3, radius: float, height: float, desi
 				var l2 := dx * dx + dz * dz
 				# Most are not touching: out before anything else is looked at.
 				if l2 >= min_d * min_d or j == i or q.y >= high or q.y + _height[j] <= low or _weight[j] < 0.0 \
-						or j == on or carrier[j] == i:
+						or j == on or carrier[j] == i or alive[j] == 0:
 					j = _next[j]
 					continue
 				var theirs := _weight[j]

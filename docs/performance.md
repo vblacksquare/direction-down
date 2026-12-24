@@ -80,6 +80,10 @@ What made a tick long, and what was done (the same rules and hooks):
   are gathered once per list: choosing the cards of a spawned enemy takes a fifth of what it did.
 - Smaller loops lost some overhead: the stats that follow the mana, summed every input frame (`Player._follow_mana`),
   the nearest-enemy sort (`EnemyWorld.nearest`) and the per-client packet loop (`EnemyReplicator`).
+- The enemy step, the bulk of a server's tick, took one physics tick in two, with the players' packets on top. The
+  enemies now step in two shares by slot, a tick apart (`EnemyWorld.step(dt, share)`): each still gets its 30 steps a
+  second of the same length, and no tick steps them all. **The table below does not have this**: the machine was too
+  loaded to time it (`perf.sh spikes` on a quiet one will).
 
 Server tick, ms, before (6e616333) and after, the fastest of 3 runs tick by tick, on the M5 Max while other work kept it
 at a load of 35-50 on 18 cores. A tick has 16.7 ms.
@@ -98,7 +102,9 @@ at a load of 35-50 on 18 cores. A tick has 16.7 ms.
 
 - The target of a 12 ms 99th percentile is met with 4 players and 300 enemies, not with 8 full hands and 500.
 - The last row is the harness killing several hundred enemies with one call, hooks and on-kill cards included (about
-  0.25 ms a kill). Nothing in the game does that in one tick; a large chain of blasts is spread by `World.after`.
+  0.25 ms a kill); a mod or a wide enough blow can do the same. Most of such a tick is the items' hooks on each hit and
+  kill (hits that set off more hits, such as shrapnel, the most): they decide who else dies, so they are not put off.
+  What a kill sets off already waits its turn (12 kills a tick, `ItemTriggers.KILLS_PER_TICK`).
 - A single run on a busy machine is far worse than the table: the fastest of three takes the preemption out.
 
 ## A horde of thousands
