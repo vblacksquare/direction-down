@@ -3,6 +3,8 @@ extends RefCounted
 ## great blow, glass that breaks, a rust that never stops, and hungry moons that eat the rest of the bag. Every number is
 ## per copy or said to be fixed, and grows linearly.
 
+const BrinkPack := preload("brink_pack.gd")
+
 const PACK := "relics"
 const COLOR := Color(0.85, 0.68, 0.35)
 
@@ -14,6 +16,7 @@ const NOBODY := {"kind": "none", "id": 0}
 
 const KEY := "rusted_key"
 const CACHE := "key_cache"
+const PAGE := "torn_page"
 ## The most chests one level hides for all the keys together.
 const MOST_CACHES := 12
 ## The rings count what one enemy has taken from the owner within so many seconds.
@@ -29,6 +32,13 @@ static func register(api: ModApi) -> void:
 	_card(api, "ash_pouch", "white", {"kill": _pouch}, {"chance": [6.0, 6.0, "%"]})
 	_card(api, "glass_charm", "white", {"damage_bonus": _glass, "hurt": _crack},
 		{"bonus": [20.0, 20.0, "%"], "below": [25.0, 0.0, "%"]})
+	_card(api, "grave_coin", "white", {"kill": _coin}, {"chance": [15.0, 0.0, "%"], "gold": [4.0, 4.0]})
+	_card(api, "crooked_die", "white", {"tick": _die},
+		{"power": [20.0, 20.0, "%"], "time": [10.0, 0.0, "UNIT_SECONDS"], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "treasure_compass", "white", {"loot": _found, "damage_bonus": _compass},
+		{"bonus": [3.0, 3.0, "%"], "most": [10.0, 0.0]})
+	_card(api, "sand_clock", "white", {"hit": _sand},
+		{"time": [0.75, 0.75, "UNIT_SECONDS"], "wait": [8.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
 	_card(api, "ember_ring", "green", {"hit": _ember},
 		{"need": [120.0, 0.0], "damage": [45.0, 45.0], "waves": [3.0, 0.0], "radius": [5.0, 0.0, "UNIT_METRES"],
@@ -37,7 +47,12 @@ static func register(api: ModApi) -> void:
 		{"need": [120.0, 0.0], "damage": [120.0, 120.0], "time": [1.5, 0.0, "UNIT_SECONDS"], "radius": [4.0, 0.0, "UNIT_METRES"],
 			"wait": [10.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "false_bottom", "green", {"loot": _bottom}, {"chance": [15.0, 15.0, "%"]})
+	_card(api, "twin_idol", "green", {"tick": _twins, "damage_bonus": _twinned},
+		{"bonus": [3.0, 3.0, "%"], "most": [12.0, 0.0]})
+	_card(api, "beggars_crown", "green", {"hit": _alms, "hurt": _spill},
+		{"chance": [20.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [8.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
+	_card(api, PAGE, "red", {}, {"copies": [1.0, 1.0]})
 	_card(api, "rust_mite", "red", {"hit": _rust}, {"armor": [2.0, 2.0], "cap": [60.0, 0.0]})
 	_card(api, "hungry_moons", "red", {"tick": _moons},
 		{"moons": [1.0, 1.0], "damage": [80.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [25.0, 0.0, "UNIT_METRES"],
@@ -48,6 +63,7 @@ static func register(api: ModApi) -> void:
 		"rarities": {"white": 55.0, "green": 38.0, "red": 7.0}, "can_use": _can_open})
 	api.on("level.changed", _hide_caches)
 	api.on("run.started", _hide_caches)
+	api.on("level.changed", _copy_cards)
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary) -> void:
@@ -187,15 +203,83 @@ static func _moons(t: ItemTriggers.Trigger) -> void:
 			{"color": MOON, "radius": t.value("radius"), "hold": 0.9 + 0.1 * k, "turn": k, "peer": t.owner.id})
 
 
+## The cards a player has found, those of the start aside.
+static func _found_cards(p: Player, but: String) -> Array:
+	return p.items.keys().filter(func(id: String) -> bool:
+		var def: ItemDef = Content.items.get(id)
+		return id != but and def != null and not def.hidden and def.chest_allowed and Pickups.can_drop(p.character, id))
+
+
 ## Another card of the owner's, any that was found, becomes one more moon.
 static func _eat(t: ItemTriggers.Trigger) -> void:
 	var p: Player = t.world.players[t.owner.id]
-	var bag: Array = p.items.keys().filter(func(id: String) -> bool:
-		var def: ItemDef = Content.items.get(id)
-		return id != t.item.id and def != null and not def.hidden and def.chest_allowed and Pickups.can_drop(p.character, id))
+	var bag := _found_cards(p, t.item.id)
 	if bag.is_empty():
 		return
 	var id: String = bag[t.world.rng.randi() % bag.size()]
 	if t.world.take_item(p, id):
 		t.world.give_item(p, t.item.id)
 		t.world.push_event(["msg", p.peer_id, "HUD_HUNGRY_MOONS_ATE"])
+
+
+static func _coin(t: ItemTriggers.Trigger) -> void:
+	if t.times(t.value("chance") / 100.0) > 0:
+		t.pay(t.value("gold"), t.position)
+
+
+## One of three gifts for a while: strength, quick hands or quick feet. The latter two come in steps (BrinkPack.STEP).
+static func _die(t: ItemTriggers.Trigger) -> void:
+	if not t.is_player() or not t.triggers.ready(t, t.value("wait")):
+		return
+	var gift: Array = [["grief", 1.0], ["fervor", BrinkPack.STEP], ["haste", BrinkPack.STEP]][t.world.rng.randi() % 3]
+	t.buff(gift[0], roundi(t.value("power") / gift[1]), t.value("time"))
+
+
+static func _found(t: ItemTriggers.Trigger) -> void:
+	t.notes()["found"] = int(t.notes().get("found", 0)) + 1
+
+
+static func _compass(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 * mini(int(t.notes().get("found", 0)), int(t.value("most")))
+
+
+static func _sand(t: ItemTriggers.Trigger) -> void:
+	if not t.killed and t.triggers.ready(t, t.value("wait")):
+		Effects.apply(t.world, t.owner, t.target, "freeze", t.value("time"), 1.0, 1, t.item.id)
+
+
+static func _twins(t: ItemTriggers.Trigger) -> void:
+	if t.is_player():
+		var p: Player = t.world.players[t.owner.id]
+		t.notes()["pairs"] = _found_cards(p, "").filter(func(id: String) -> bool: return int(p.items[id]) >= 2).size()
+
+
+static func _twinned(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 * mini(int(t.notes().get("pairs", 0)), int(t.value("most")))
+
+
+static func _alms(t: ItemTriggers.Trigger) -> void:
+	if t.is_player() and t.times(t.value("chance") / 100.0 * t.coef) > 0:
+		t.pay(t.value("gold"))
+
+
+static func _spill(t: ItemTriggers.Trigger) -> void:
+	if t.is_player() and t.triggers.ready(t, t.value("wait")):
+		var p: Player = t.world.players[t.owner.id]
+		p.gold -= floorf(p.gold * t.value("loss") / 100.0)
+
+
+## Every new planet writes some of the owner's cards out once more.
+static func _copy_cards(ctx: Dictionary) -> void:
+	if not is_instance_valid(ctx.world):
+		return
+	var world: World = ctx.world
+	for p: Player in world.players.values():
+		if int(p.items.get(PAGE, 0)) <= 0:
+			continue
+		for k in int((Content.items[PAGE] as ItemDef).value("copies", int(p.items[PAGE]))):
+			var bag := _found_cards(p, PAGE)
+			if bag.is_empty():
+				break
+			world.give_item(p, bag[world.rng.randi() % bag.size()])
+			world.push_event(["msg", p.peer_id, "HUD_TORN_PAGE_COPIED"])

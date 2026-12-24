@@ -1,10 +1,7 @@
 extends RefCounted
 ## What the base game lets a player earn, and what that opens: other starting kits, colours for the heroes and twists
-## of a run. The characters, their usual kits and every card, the trade-off cards registered here too, are open from
+## of a run. The characters, their usual kits and every card are open from
 ## the start, and nothing here is stronger than what is: each thing opened is another way to play.
-
-## The pack of cards that each take something for what they give.
-const PACK := "vows"
 
 var api: ModApi
 
@@ -14,25 +11,10 @@ func _init(p_api: ModApi) -> void:
 
 
 func register() -> void:
-	_cards()
 	_kits()
 	_skins()
 	_modifiers()
 	_achievements()
-
-
-func _cards() -> void:
-	api.pack({"id": PACK, "color": Color("#b08a6a")})
-	_card("vow_weight", "white", {"armor": 10.0, "move_speed_pct": -10.0})
-	_card("vow_fever", "white", {"attack_speed_pct": 30.0, "max_health": -20.0})
-	_card("vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
-	_card("vow_blood", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0, "max_health": -30.0})
-	_card("vow_luck", "red", {"luck": 1.0, "damage_pct": -15.0})
-
-
-## Not for enemies: what a card takes was weighed against a hero.
-func _card(id: String, rarity: String, stats: Dictionary) -> void:
-	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "enemy_allowed": false})
 
 
 func _kits() -> void:

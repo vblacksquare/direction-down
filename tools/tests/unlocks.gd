@@ -90,8 +90,10 @@ func _check_content() -> void:
 		if def.pack != "vows":
 			continue
 		var gives := def.stats.values().filter(func(v: float) -> bool: return v > 0.0).size()
-		_check("%s gives and takes, and says both" % def.id, [gives > 0,
-			gives < def.stats.size(), "-" in Describe.short(def, 1), Describe.t(def.name_key) != def.name_key,
+		# It may give by what it does and ask a price of its own.
+		_check("%s gives and takes, and says both" % def.id, [gives > 0 or def.triggers.has("damage_bonus")
+			or def.triggers.has("kill") or def.triggers.has("ability"),
+			gives < def.stats.size() or def.values.has("price"), "-" in Describe.short(def, 1) or "{price}" in Describe.t(def.short_key), Describe.t(def.name_key) != def.name_key,
 			Describe.t(def.lore_key) != def.lore_key], [true, true, true, true, true])
 	for def: KitDef in Content.kits.values():
 		_check("kit %s" % def.id, [Content.characters.has(def.character),
@@ -129,8 +131,12 @@ func _close_cards() -> void:
 	api.mod.id = "test"
 	api.achievement({"id": "test_hard", "fact": "win_difficulty:hard", "rewards": [["item", "vow_glass"]]})
 	api.achievement({"id": "test_stage", "fact": "stage", "goal": 4, "per_run": true, "rewards": [["item", "vow_blood"]]})
+	var others: Array = []
+	for def: ItemDef in Content.items.values():
+		if def.pack == "vows" and def.id not in ["vow_glass", "vow_blood"]:
+			others.append(["item", def.id])
 	api.achievement({"id": "test_far", "fact": "planets", "goal": 1000,
-		"rewards": [["item", "vow_weight"], ["item", "vow_fever"], ["item", "vow_luck"]]})
+		"rewards": others})
 
 
 func _colour_of(model: Node, surface: String) -> Color:

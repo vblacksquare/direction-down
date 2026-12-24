@@ -25,6 +25,13 @@ static func register(api: ModApi) -> void:
 		{"bonus": [30.0, 30.0, "%"], "above": [90.0, 0.0, "%"]})
 	_card(api, "tripwire", "white", {"ability": _tripwire},
 		{"damage": [35.0, 35.0], "radius": [3.5, 0.0, "UNIT_METRES"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
+	_card(api, "hot_shell", "white", {"hit": _hot_shell},
+		{"damage": [35.0, 35.0], "radius": [3.5, 0.0, "UNIT_METRES"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "dead_drop", "white", {"hurt": _dead_drop},
+		{"damage": [45.0, 45.0], "radius": [4.0, 0.0, "UNIT_METRES"], "fuse": [0.6, 0.0, "UNIT_SECONDS"],
+			"wait": [3.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "bounty_fuse", "white", {"kill": _bounty},
+		{"rockets": [8.0, 8.0], "damage": [40.0, 0.0], "reach": [30.0, 0.0, "UNIT_METRES"]})
 	# --- Green ---
 	_card(api, "shoulder_launcher", "green", {"hit": _launcher},
 		{"chance": [10.0, 0.0, "%"], "share": [200.0, 200.0, "%"], "radius": [3.0, 0.0, "UNIT_METRES"]})
@@ -32,9 +39,16 @@ static func register(api: ModApi) -> void:
 		{"rockets": [2.0, 2.0], "damage": [25.0, 0.0], "reach": [25.0, 0.0, "UNIT_METRES"]})
 	_card(api, "shrapnel_jacket", "green", {"hit": _shrapnel},
 		{"chance": [20.0, 0.0, "%"], "share": [40.0, 40.0, "%"], "shards": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
+	_card(api, "cluster_charge", "green", {"hit": _cluster},
+		{"charges": [3.0, 0.0], "share": [25.0, 25.0, "%"], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
+	_card(api, "sky_battery", "green", {"hit": _sky_battery},
+		{"damage": [50.0, 50.0], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
 	_card(api, "behemoth_barrel", "red", {"hit": _behemoth},
 		{"share": [40.0, 40.0, "%"], "radius": [3.5, 0.0, "UNIT_METRES"]})
+	_card(api, "doomsday_clock", "red", {"tick": _doomsday},
+		{"damage": [200.0, 200.0], "radius": [6.0, 0.0, "UNIT_METRES"], "reach": [30.0, 0.0, "UNIT_METRES"],
+			"fuse": [2.0, 0.0, "UNIT_SECONDS"], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "swarm_command", "red", {"hit": _swarm},
 		{"rockets": [5.0, 0.0], "damage": [30.0, 30.0], "reach": [25.0, 0.0, "UNIT_METRES"], "wait": [3.0, 0.0, "UNIT_SECONDS"]})
 
@@ -136,3 +150,66 @@ static func _behemoth(t: ItemTriggers.Trigger) -> void:
 static func _swarm(t: ItemTriggers.Trigger) -> void:
 	if t.triggers.ready(t, t.value("wait")):
 		_volley(t, int(t.value("rockets")))
+
+
+static func _hot_shell(t: ItemTriggers.Trigger) -> void:
+	if not t.triggers.ready(t, t.value("wait")):
+		return
+	var at := t.world.ref_pos(t.target)
+	t.show("blast", at, {"radius": t.value("radius"), "color": FIRE})
+	t.area(at, t.value("radius"), t.value("damage"), "physical")
+
+
+## A charge that lies where it was put and goes off by itself.
+static func _lay(t: ItemTriggers.Trigger, at: Vector3, fuse: float, blow: Callable) -> void:
+	t.seek("seeker_charge", at, {"kind": "none", "id": 0}, fuse, func(_at: Vector3, _body: Dictionary) -> void:
+		blow.call(), {"radius": t.value("radius"), "color": FIRE})
+
+
+static func _dead_drop(t: ItemTriggers.Trigger) -> void:
+	if not t.triggers.ready(t, t.value("wait")):
+		return
+	var at := t.world.ref_pos(t.owner)
+	_lay(t, at, t.value("fuse"), func() -> void: t.area(at, t.value("radius"), t.value("damage"), "physical"))
+
+
+static func _bounty(t: ItemTriggers.Trigger) -> void:
+	if t.elite != "" and t.chain == 0:
+		_volley(t, int(t.value("rockets")))
+
+
+## A crit scatters charges about its target; the crits of a quick weak attack as seldom as its proc says.
+static func _cluster(t: ItemTriggers.Trigger) -> void:
+	if t.crits == 0 or (t.coef < 1.0 and t.world.rng.randf() >= t.coef):
+		return
+	var at := t.world.ref_pos(t.target)
+	var turn := t.world.rng.randf() * TAU
+	for k in int(t.value("charges")):
+		var a := turn + TAU * k / t.value("charges")
+		var spot := at + Vector3(cos(a), 0.0, sin(a)) * 1.6
+		_lay(t, spot, t.value("wait"), func() -> void: _blast_share(t, spot, t.value("share") / 100.0 / clampf(t.coef, 0.05, 1.0)))
+
+
+static func _sky_battery(t: ItemTriggers.Trigger) -> void:
+	if t.killed or not t.airborne() or not t.triggers.ready(t, t.value("wait")):
+		return
+	_rocket(t, t.target, t.value("radius"), func(at: Vector3, _body: Dictionary) -> void:
+		t.area(at, t.value("radius"), t.value("damage"), "physical"))
+
+
+## It strikes for whoever about has the most health left, after a warning that everybody sees.
+static func _doomsday(t: ItemTriggers.Trigger) -> void:
+	if t.world.run_time < float(t.notes().get("rest", 0.0)):
+		return
+	var best := {}
+	var most := 0.0
+	for body in t.foes(t.world.ref_pos(t.owner), t.value("reach"), 64):
+		var left := t.health_left(body)
+		if left > most:
+			most = left
+			best = body
+	if best.is_empty():
+		return
+	t.notes()["rest"] = t.world.run_time + t.value("wait")
+	t.seek("seeker_charge", t.world.ref_pos(best), best, t.value("fuse"), func(at: Vector3, _body: Dictionary) -> void:
+		t.area(at, t.value("radius"), t.value("damage"), "physical", 24), {"radius": t.value("radius"), "color": FIRE})

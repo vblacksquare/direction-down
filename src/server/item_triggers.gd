@@ -122,6 +122,29 @@ class Trigger:
 				hp_now = world.enemies.hp[body.id]
 		return clampf(hp_now / maxf(world.ref_max_health(body), 1.0), 0.0, 1.0)
 
+	## The health a body has left, in points.
+	func health_left(body: Dictionary) -> float:
+		return health_share_of(body) * world.ref_max_health(body) if world.ref_alive(body) else 0.0
+
+	## The living players of the owner's side within `radius` of a point, the owner among them.
+	func friends(at: Vector3, radius: float) -> Array[Dictionary]:
+		var out: Array[Dictionary] = []
+		var team := world.teams.of_body(owner)
+		for p: Player in world.players.values():
+			if p.alive and p.position.distance_to(at) <= radius and not Teams.apart(team, world.teams.team_of(p.peer_id)):
+				out.append({"kind": "player", "id": p.peer_id})
+		return out
+
+	## Gives the owner (a player) gold, as much as `gold` was worth when the run began: it grows with the prices. `from`:
+	## where it is seen to come from, if it is to be seen.
+	func pay(gold: float, from: Vector3 = Vector3.INF) -> void:
+		if not is_player():
+			return
+		var sum := MapObjects.price(gold, world.difficulty)
+		(world.players[owner.id] as Player).gold += sum
+		if from.is_finite():
+			world.announce_gain("", from, sum, [owner.id])
+
 	func sliding() -> bool:
 		return is_player() and triggers.recent(owner.id, "slid")
 

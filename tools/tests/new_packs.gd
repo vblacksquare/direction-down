@@ -8,7 +8,7 @@ extends Node
 const DT := NetConst.PHYS_DT
 ## A proc that makes every chance certain.
 const SURE := 40.0
-## Two of every card, some hundred and fifty, are not in one bag before enemies have grown to about this health.
+## Bags so full take hours; enemies have grown to about this health by then.
 const CROWD_HEALTH := 12.0
 
 var _world: World
@@ -25,6 +25,13 @@ func _ready() -> void:
 	_world.setup_server(1)
 	_world.set_physics_process(false)
 	_world.ready_peers[1] = true  # nobody listening, but events are kept
+	_checks()
+	print("[test] %s: %s" % [get_script().resource_path.get_file().get_basename(), "ok" if _failed == 0 else "%d failed" % _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## pack_cards.gd has others on the same world.
+func _checks() -> void:
 	_check_arsenal()
 	_check_requiem()
 	_check_bastion()
@@ -32,8 +39,6 @@ func _ready() -> void:
 	_check_looks()
 	_world.ready_peers.clear()
 	_check_crowd()
-	print("[test] new_packs: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
-	get_tree().quit(1 if _failed > 0 else 0)
 
 
 func _check_arsenal() -> void:
@@ -376,7 +381,7 @@ func _check_looks() -> void:
 
 func _check_crowd() -> void:
 	var plain := _crowd(["base"])
-	var full := _crowd(["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics"])
+	var full := _crowd(["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"])
 	for row: Array in [["stat cards only", plain], ["every card", full]]:
 		print("  300 enemies, 4 players, %s: %.1f ms a tick on average, %.1f at worst, %d kills" % [
 			row[0], row[1].average, row[1].worst, row[1].kills])
@@ -386,13 +391,16 @@ func _check_crowd() -> void:
 
 
 func _crowd(packs: Array) -> Dictionary:
-	var all := {}
+	# Every card is in play, and each player has half of them: four share out what they find.
+	var bags: Array[Dictionary] = [{}, {}]
+	var n := 0
 	for def: ItemDef in Content.items.values():
 		if def.pack in packs:
-			all[def.id] = 2
+			bags[n % 2][def.id] = 2
+			n += 1
 	var players: Array[Player] = []
 	for k in 4:
-		players.append(_player(k + 1, all, Vector3(k * 2.0, 0.0, 0.0)))
+		players.append(_player(k + 1, bags[k % 2], Vector3(k * 2.0, 0.0, 0.0)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var spent := 0

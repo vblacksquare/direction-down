@@ -33,6 +33,14 @@ static func register(api: ModApi) -> void:
 		{"time": [1.0, 1.0, "UNIT_SECONDS"], "radius": [4.5, 0.0, "UNIT_METRES"]})
 	_card(api, "black_ribbon", "white", {"kill": _ribbon},
 		{"bonus": [4.0, 4.0, "%"], "cap": [20.0, 20.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "bone_whistle", "white", {"kill": _whistle, "damage_bonus": _whistled, "hit": _whistle_out},
+		{"bonus": [50.0, 50.0, "%"]})
+	_card(api, "ill_inheritance", "white", {"kill": _inherit},
+		{"heirs": [1.0, 1.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
+	_card(api, "long_vigil", "white", {"kill": _vigil_broken, "damage_bonus": _vigil},
+		{"bonus": [20.0, 20.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "restless_spirit", "white", {"tick": _spirit},
+		{"damage": [35.0, 35.0], "reach": [12.0, 0.0, "UNIT_METRES"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
 	_card(api, "mourners_lyre", "green", {"hit": _lyre},
 		{"chance": [25.0, 0.0, "%"], "share": [25.0, 25.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
@@ -42,7 +50,13 @@ static func register(api: ModApi) -> void:
 		{"hit_effects": {"slow": 1, "bleed": 1, "poison": 1}})
 	_card(api, "second_toll", "green", {"hit": _toll},
 		{"chance": [20.0, 0.0, "%"], "share": [60.0, 60.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
+	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [6.0, 6.0, "%"], "cap": [30.0, 0.0, "%"]})
+	_card(api, "dirge", "green", {"damage_bonus": _dirge, "hit": _dirge_on},
+		{"step": [4.0, 4.0, "%"], "cap": [40.0, 40.0, "%"]})
 	# --- Red ---
+	_card(api, "open_grave", "red", {"kill": _grave},
+		{"damage": [10.0, 10.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
+			"wait": [5.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "three_knives", "red", {"kill": _knives},
 		{"knives": [3.0, 0.0], "damage": [45.0, 45.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
 	_card(api, "death_mask", "red", {"kill": _mask},
@@ -174,3 +188,85 @@ static func _mask(t: ItemTriggers.Trigger) -> void:
 		var now := world.decode_ref(code)
 		if world.ref_alive(now) and world.enemies.sides.is_ally(now.id):
 			world.enemies.sides.ally_died(NOBODY, now.id))
+
+
+static func _whistle(t: ItemTriggers.Trigger) -> void:
+	t.notes()["called"] = true
+
+
+## Only for an attack: what items deal would use it up unseen.
+static func _whistled(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.coef > 0.0 and t.notes().get("called", false) else 0.0
+
+
+static func _whistle_out(t: ItemTriggers.Trigger) -> void:
+	t.notes().erase("called")
+
+
+## What ailed the dead goes to the nearest of the living.
+static func _inherit(t: ItemTriggers.Trigger) -> void:
+	var ills: Array = ["burn", "poison", "bleed", "slow"].filter(func(id: String) -> bool: return t.victim_effects.has(id))
+	if ills.is_empty() or t.chain >= ItemTriggers.MAX_CHAIN:
+		return
+	for body in t.foes(t.position, t.value("reach"), int(t.value("heirs"))):
+		for id: String in ills:
+			t.apply(body, id, 1.0, int(t.victim_effects[id]))
+
+
+static func _vigil_broken(t: ItemTriggers.Trigger) -> void:
+	t.notes()["killed"] = t.world.run_time
+
+
+static func _vigil(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.world.run_time - float(t.notes().get("killed", -INF)) >= t.value("calm") else 0.0
+
+
+static func _spirit(t: ItemTriggers.Trigger) -> void:
+	if t.world.run_time < float(t.notes().get("rest", 0.0)):
+		return
+	t.position = t.world.ref_pos(t.owner)
+	var bodies := t.foes(t.position, t.value("reach"), 1)
+	if not bodies.is_empty():
+		t.notes()["rest"] = t.world.run_time + t.value("wait")
+		_souls(t, "seeker_soul", bodies, t.value("damage"))
+
+
+## Nobody is left to linger, bosses aside.
+static func _spade(t: ItemTriggers.Trigger) -> void:
+	if t.killed or t.target.kind != "enemy":
+		return
+	var e := t.world.enemies
+	if not e.defs[e.etype[t.target.id]].boss.is_empty():
+		return
+	if t.health_share_of(t.target) <= minf(t.value("below"), t.value("cap")) / 100.0:
+		t.show("burst", t.world.ref_pos(t.target), {"color": BONE})
+		t.deal(t.target, e.hp[t.target.id] * 2.0 + 1.0, "pure")
+
+
+static func _dirge(t: ItemTriggers.Trigger) -> float:
+	var notes := t.notes()
+	return minf(float(notes.get("heat", 0.0)) * t.value("step"), t.value("cap")) / 100.0 if notes.get("whom") == t.target else 0.0
+
+
+## Louder with every hit on the same one, by the attack's proc, so that quick and slow weapons sing alike.
+static func _dirge_on(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	if notes.get("whom") != t.target:
+		notes["whom"] = t.target
+		notes["heat"] = 0.0
+	notes["heat"] += t.coef
+
+
+static func _grave(t: ItemTriggers.Trigger) -> void:
+	if t.chain > 0 or not t.triggers.ready(t, t.value("wait")):
+		return
+	var at := t.position
+	for k in roundi(t.value("time") * 2.0):
+		t.world.after(0.5 * k, func() -> void:
+			if not t.world.ref_alive(t.owner):
+				return
+			if k % 2 == 0:
+				t.show("shockwave", at, {"radius": t.value("radius"), "color": SOUL, "duration": 1.2})
+			for body in t.area(at, t.value("radius"), t.value("damage"), "magical", 24):
+				if t.world.ref_alive(body):
+					Effects.apply(t.world, t.owner, body, "slow", 0.8, 1.0, 1, t.item.id))

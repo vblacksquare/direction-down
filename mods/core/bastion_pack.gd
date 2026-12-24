@@ -13,6 +13,7 @@ const LIFE := Color(0.4, 0.95, 0.6)
 
 static func register(api: ModApi) -> void:
 	api.pack({"id": PACK, "color": COLOR})
+	api.effect({"id": "stoneskin", "color": IRON, "priority": 1, "duration": 4.0, "max_stacks": 200, "armor": 1.0, "buff": true})
 	# --- White ---
 	_card(api, "thorn_plate", "white", {"hurt": _thorns},
 		{"damage": [20.0, 20.0], "most": [4.0, 0.0], "radius": [6.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
@@ -22,6 +23,11 @@ static func register(api: ModApi) -> void:
 		{"heal": [2.0, 2.0], "radius": [5.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "quiet_wall", "white", {"hurt": _wall_hurt, "tick": _wall},
 		{"barrier": [15.0, 15.0], "calm": [5.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "stubborn_stone", "white", {"hurt": _stone}, {"armor": [8.0, 8.0], "time": [4.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "rally_drum", "white", {"tick": _drum, "damage_bonus": _drummed},
+		{"bonus": [4.0, 4.0, "%"], "most": [5.0, 0.0], "radius": [8.0, 0.0, "UNIT_METRES"]})
+	_card(api, "iron_rations", "white", {"loot": _rations},
+		{"heal": [40.0, 40.0], "barrier": [20.0, 20.0], "time": [10.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
 	_card(api, "safe_shell", "green", {"guard": _shell}, {"blows": [1.0, 1.0], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "grudge_ledger", "green", {"hurt": _grudge, "hit": _repay},
@@ -29,7 +35,13 @@ static func register(api: ModApi) -> void:
 	_card(api, "cold_welcome", "green", {"hurt": _welcome},
 		{"damage": [30.0, 30.0], "time": [2.0, 0.0, "UNIT_SECONDS"], "radius": [6.0, 0.0, "UNIT_METRES"],
 			"wait": [6.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "proud_shield", "green", {"damage_bonus": _proud}, {"bonus": [25.0, 25.0, "%"]})
+	_card(api, "heavy_stance", "green", {"guard": _stance},
+		{"share": [20.0, 20.0, "%"], "cap": [60.0, 0.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
+	_card(api, "citadel", "red", {"tick": _citadel},
+		{"barrier": [60.0, 60.0], "below": [50.0, 0.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"],
+			"stun": [1.5, 0.0, "UNIT_SECONDS"], "time": [8.0, 0.0, "UNIT_SECONDS"], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "storm_ring", "red", {"tick": _ring},
 		{"damage": [12.0, 12.0], "most": [3.0, 0.0], "radius": [9.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
 	_card(api, "last_bastion", "red", {"guard": _bastion}, {"share": [25.0, 0.0, "%"]}, {"stats": {"max_health": 60.0}})
@@ -62,9 +74,8 @@ static func _roots(t: ItemTriggers.Trigger) -> void:
 	if t.still_for() < t.value("still"):
 		return
 	var at: Vector3 = t.world.players[t.owner.id].position
-	for p: Player in t.world.players.values():
-		if p.alive and p.position.distance_to(at) <= t.value("radius"):
-			t.world.ref_heal({"kind": "player", "id": p.peer_id}, t.value("heal") * ItemTriggers.TICK, t.owner)
+	for friend in t.friends(at, t.value("radius")):
+		t.world.ref_heal(friend, t.value("heal") * ItemTriggers.TICK, t.owner)
 	if t.triggers.ready(t, 1.5):
 		t.show("shockwave", at, {"radius": t.value("radius"), "color": LIFE, "duration": 3.0})
 
@@ -130,3 +141,41 @@ static func _bastion(t: ItemTriggers.Trigger) -> float:
 	var p: Player = t.world.players[t.owner.id]
 	var most: float = p.stats.max_health * t.value("share") / 100.0
 	return 1.0 - most / t.amount if t.amount > most else 0.0
+
+
+static func _stone(t: ItemTriggers.Trigger) -> void:
+	t.buff("stoneskin", roundi(t.value("armor")), t.value("time"))
+
+
+## Counted now and then, not with every hit.
+static func _drum(t: ItemTriggers.Trigger) -> void:
+	t.notes()["near"] = t.foes(t.world.ref_pos(t.owner), t.value("radius"), int(t.value("most"))).size()
+
+
+static func _drummed(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 * int(t.notes().get("near", 0))
+
+
+static func _rations(t: ItemTriggers.Trigger) -> void:
+	t.heal(t.value("heal"))
+	t.barrier(t.value("barrier"), t.value("time"), t.value("barrier"))
+
+
+static func _proud(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if Barriers.amount(t.world, t.owner) > 0.0 else 0.0
+
+
+static func _stance(t: ItemTriggers.Trigger) -> float:
+	return minf(t.value("share"), t.value("cap")) / 100.0 if t.still_for() >= t.value("still") else 0.0
+
+
+## Walls for everybody of one's own about, and those outside are struck dumb.
+static func _citadel(t: ItemTriggers.Trigger) -> void:
+	if not t.is_player() or t.health_share() >= t.value("below") / 100.0 or not t.triggers.ready(t, t.value("wait")):
+		return
+	var at: Vector3 = t.world.players[t.owner.id].position
+	t.show("shockwave", at, {"radius": t.value("radius"), "color": WARD, "duration": 2.5})
+	for friend in t.friends(at, t.value("radius")):
+		Barriers.add(t.world, friend, t.value("barrier"), "any", t.value("time"))
+	for body in t.foes(at, t.value("radius"), 24):
+		Effects.apply(t.world, t.owner, body, "stun", t.value("stun"), 1.0, 1, t.item.id)
