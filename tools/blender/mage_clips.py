@@ -130,6 +130,11 @@ def solved(shape):
 
 # ---------------------------------------------------------------- the cloak
 
+# How far off the line of the model's own back the top of a half stands, degrees; less than nothing: in towards her.
+# Never nought: a bone that rests in a clip loses its track on import, and keeps what the clip before left in it.
+TUCK = -1.5
+
+
 def cloak(t, period, back, flutter=4.0, spread=2.0, beats=1):
     """Each half hangs on two chains, `back` degrees away from her legs; a wave runs down it `beats` times in a period."""
     out = {}
@@ -138,13 +143,13 @@ def cloak(t, period, back, flutter=4.0, spread=2.0, beats=1):
             for k in range(4):
                 at = 0.17 * k + late + (0.09 if m < 0 else 0.0)
                 w = math.sin(2 * math.pi * (beats * t / period - at)) + 0.35 * math.sin(2 * math.pi * (2 * beats * t / period - 1.7 * at))
-                bend = back * (0.62 if k == 0 else 0.13) + flutter * w * (0.25 + 0.3 * k)
-                out["%s_%d%s" % (name, k, side)] = (-bend, -m * (spread * (0.6 if k == 0 else 0.15) + flutter * 0.35 * w), 0)
+                # The top of a half is pinned to her back, under her arms: what swings and streams begins below it.
+                bend = TUCK if k == 0 else back * (0.75 if k == 1 else 0.13) + flutter * w * (0.25 + 0.3 * k)
+                aside = spread * (0.6 if k == 1 else 0.15) + flutter * 0.35 * w if k else 0.0
+                out["%s_%d%s" % (name, k, side)] = (-bend, -m * aside, 0)
     return out
 
 
-# It turns with her shoulders, but of their leaning it takes only what is left of this.
-FREE = 0.85
 # How far over the ground its bones lie, metres: the cloth is folded round them.
 FOLDS = 0.07
 # How far apart the chains spread on the ground, degrees.
@@ -152,16 +157,13 @@ FAN = {"cloak_in.L": 9, "cloak_out.L": 23, "cloak_in.R": -10, "cloak_out.R": -22
 
 
 def drape(shape, height):
-    """Lets the cloak hang from her shoulders straight down, and lie on the ground where it reaches it. height: the root's."""
+    """Lets the cloak lie on the ground where it reaches it. height: the root's."""
     chest_at, below = chain(shape, TORSO)
     chest = below @ shape["chest"]
-    yaw = Quaternion((chest.w, 0, 0, chest.z)).normalized()
-    hanging = yaw @ Quaternion().slerp(yaw.inverted() @ chest, 1 - FREE)
     lies, heading = shape.get("lies", (0.0, 90.0))
     for side in (".R", ".L"):
         for name in CHAINS:
             bones = ["%s_%d%s" % (name, k, side) for k in range(4)]
-            shape[bones[0]] = chest.inverted() @ hanging @ shape[bones[0]]
             if lies <= 0:
                 continue
             angle, carried = math.radians(heading + FAN[name + side]), chest

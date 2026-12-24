@@ -241,6 +241,25 @@ func _check_body() -> void:
 	_check("she is up again", _at(_end("revive"), "head").y > 1.4, true, _at(_end("revive"), "head"))
 
 
+## The top of her cloak is no spring's: every clip says where it is. A bone that rests all through a clip loses its
+## track on import, and keeps what the clip before left in it.
+func _check_tracks() -> void:
+	var clips := Models.animation_player(_model)
+	var lost: Array[String] = []
+	for clip in clips.get_animation_library("").get_animation_list():
+		if clip == &"RESET":
+			continue
+		var held: Array[String] = []
+		var animation := clips.get_animation_library("").get_animation(clip)
+		for t in animation.get_track_count():
+			if animation.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+				held.append(animation.track_get_path(t).get_concatenated_subnames())
+		for bone: String in ["cloak_in_0.R", "cloak_out_0.R", "cloak_in_0.L", "cloak_out_0.L"]:
+			if bone not in held:
+				lost.append("%s in %s" % [bone, clip])
+	_check("every clip places the top of her cloak", lost.is_empty(), true, lost.slice(0, 6))
+
+
 ## Where a bone is in the model, in frame i.
 func _at(i: int, bone_name: String) -> Vector3:
 	return (_frames[i][1][_sk.find_bone(bone_name)] as Transform3D).origin
@@ -356,6 +375,7 @@ func _finish() -> void:
 	_check_spells()
 	_check_cloak()
 	_check_body()
+	_check_tracks()
 	_check_light()
 	_check_menu()
 	for a in OS.get_cmdline_user_args():

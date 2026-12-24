@@ -2669,7 +2669,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 - `"upper": true` (since API 1.20) plays it from the waist up, over whatever the body is doing: the legs run or fly on, and
   the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
   with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
-  skeleton; of a `hurt` only the jolt is laid over the pose.
+  skeleton; of a `hurt` only the jolt is laid over the pose. A hand that is behind the back as such a clip comes or goes
+  swings round the hip, not through it (bones `upper_arm.R`, `forearm.R`, `hand.R` and `.L`).
 - `"legs": 1.0` with `upper` (since API 1.20) lets the hips, the legs and the height of the body follow the clip too, that far,
   while he stays where he is; the faster he goes the less of it is left, and at 3 m/s the legs do only what they did.
 - `"held": 0.35` with `upper` (since API 1.20) repeats the clip, and playing it again only prolongs it: it goes on for that many

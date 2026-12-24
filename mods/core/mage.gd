@@ -82,7 +82,7 @@ const LOOK := {
 		"pulse": 1.0},
 	"mage_cloth": {"tone": Color(0.248, 0.233, 0.276, 0.3), "brightness": 1.16, "relief": 0.5, "embers": 1.25},
 }
-const CLOAK := {"chains": ["cloak_in_0.R", "cloak_out_0.R", "cloak_in_0.L", "cloak_out_0.L"], "stiffness": 1.4, "drag": 0.22,
+const CLOAK := {"chains": ["cloak_in_1.R", "cloak_out_1.R", "cloak_in_1.L", "cloak_out_1.L"], "stiffness": 1.4, "drag": 0.22,
 	"gravity": 0.9, "radius": 0.02, "tip": 0.16, "floor": 0.07, "behind": {"hips": 0.03},
 	"off": {"hips": 0.11, "thigh.R": 0.085, "thigh.L": 0.085, "shin.R": 0.06, "shin.L": 0.06}}
 
