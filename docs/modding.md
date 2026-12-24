@@ -436,6 +436,7 @@ Combat.deal(world, attacker, target, 20.0, "frost", 0.5)
 | Field | Meaning |
 | --- | --- |
 | `color` | Of its damage numbers |
+| `flash` | What an enemy hit by it flashes with; its own colours are multiplied by it, white by default |
 | `defence` | `"magic"` (default): magic resistance counts; `"armor"`: armor; `"none"`: neither |
 | `resist_stat` | A stat that takes that percent off, on players and enemies (give it to an enemy in its `stats`) |
 | `evadable` | Evasion works against it, as against physical attacks |
@@ -867,7 +868,9 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 | `sound` | Sound id played where the effect takes hold of a body |
 | `color`, `priority` | Tint of an affected enemy; the highest priority wins |
 | `mark` | What an affected body leaves on the ground as it goes, see [Marks on the ground](#marks-on-the-ground) |
+| `tint` | How far the tint takes over from the enemy's own colours, 0 to 1 (1 by default) |
 | `flames` | Little flames in `color` play on an affected enemy or player, whatever tints it |
+| `coils` | Threads of liquid in `color` wind round an affected enemy or player, one for every stack, and drip |
 | `buff` | Whether the character sheet counts it as good. By default only what does not hurt, slow, stun or take armor or resistance away. The harmful ones show over enemies, see below |
 
 The bar over an enemy shows its harmful effects as signs in `color`: `icons/effect_<id>.svg` (white, like other icons) in your
@@ -942,8 +945,8 @@ something, and there it holds on.
 **Flight** (since API 1.16). `flight` (> 0) lets a body hang in the air instead of falling: the jump key held takes it up,
 crouch down, without them it keeps its height, and it moves in the air as fast as on the ground. It neither crouches nor
 slides, and a stun drops it. It climbs no higher than `flight_ceiling` metres above what is under it; `flight_climb`,
-`flight_sink` and `flight_accel` are the other numbers, all in `PlayerMotor.TUNING`. Any item can give it:
-`"stats": {"flight": 1.0}`. `PlayerMotor.flies(player.stats)` tells who has it, and the model plays its flying clips by
+`flight_sink` and `flight_accel` are the other numbers, all in `PlayerMotor.TUNING`; the first three are stats too, so a
+character or an item can have its own. Any item can give it: `"stats": {"flight": 1.0}`. `PlayerMotor.flies(player.stats)` tells who has it, and the model plays its flying clips by
 itself. `mods/core/mage.gd` is a character built on it.
 
 **Moves of your own** (a grappling hook, a wall run) take part in the step itself. The server and the owning
@@ -1489,6 +1492,11 @@ api.animation({"id": "witch_cast", "clip": "cast", "upper": true, "flare": 1.0})
 `flare` of an animation, 0 to 1, is how far all that light blazes up while it plays. In death the light goes out by itself.
 `Models.set_flare(player.visual, flare, left)` sets it from code. A surface drawn this way is one-sided.
 
+`"aura": "my_effect"` (an id of `api.vfx`, since API 1.16) is an effect that stays with the character's figure in a match: its
+`play` runs once as the figure is built, with the figure's node as the parent and the player in `args.player`, and goes with
+it. `mods/core/mage_wake.gd`, the embers and ribbons behind the mage in flight, is an example. Give it `"warmup": false` if it
+can do nothing without a player.
+
 ### Weapon classes
 
 A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the
@@ -1506,7 +1514,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 | `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them); a throw that can be held back: `charge_time` (press to full charge, more than `throw_time`), `charge_speed` (how many times its speed at full charge, 2 by default), `charge_move` (share of the walking speed meanwhile), `charged_sound` |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
-| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.16) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end (`mods/core/mage_fx.gd`, `beam`) |
+| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.16) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` (its `args`: `color`, `player`, `reach`) returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end. If the node has a property `sunk`, it is told every frame how many metres of the beam are inside the body it ends in; if it has a method `let_go()`, that is called when the beam ends and the node goes by itself (`mods/core/mage_beam.gd`) |
 
 All of them: `damage`, `scaling` (stat id → damage added per point of it the wielder has: `{"max_mana": 0.02}`; since API 1.16), `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
 [Items that act](#items-that-act); give what hits many times a second less, what hits seldom more),
@@ -1636,7 +1644,7 @@ same lookup, so a change reaches every use of them:
 
 | id | What | What `args` holds besides `position` |
 | --- | --- | --- |
-| `damage_number` | The number over a hit | `amount, crits, on_player, type` |
+| `damage_number` | The number over a hit | `amount, crits, on_player, type`, or `text` to float words of your own |
 | `tracer` | A shot's line (no `size`) | `from, to` |
 | `burst` | A flash (`fx` events); `burst_<kind>` changes one kind only | `kind` |
 | `arcs` | Lightning from one point to others | `from, targets` |
@@ -1691,6 +1699,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
   the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
   with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
   skeleton; of a `hurt` only the jolt is laid over the pose.
+- `"legs": 1.0` with `upper` (since API 1.16) lets the hips, the legs and the height of the body follow the clip too, that far,
+  while he stays where he is; the faster he goes the less of it is left, and at 3 m/s the legs do only what they did.
 - `"held": 0.35` with `upper` (since API 1.16) repeats the clip, and playing it again only prolongs it: it goes on for that many
   seconds after the last time. For what is held, like a beam, which plays its `animation` with every pulse.
 - The clips are made for the skeleton they are exported with: `player.glb`'s for the hero, your own for a model of

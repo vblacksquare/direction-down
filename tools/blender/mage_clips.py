@@ -233,15 +233,20 @@ def weak_idle(t):
 
 
 def hover(t):
-    """High up: the arms spread for balance, one knee drawn up."""
+    """High up: one foot drawn up behind the other knee, the left hand held up beside her as if it carried an ember, the
+    right one trailing. Never the same on both sides: she is seen from behind most of the time."""
     def b(part):
         return wave(t, 3.0, part)
 
+    s = wave(t, 6.0, "hand")
     return {**hang(t, 6.0, 2, 0.0, 1.4, 1.5),
-            "upper_arm.R": (-8 + 2.5 * b("upper_arm"), -25 - 5 * b("upper_arm"), 0), "forearm.R": (30 + 5 * b("forearm"), 0, 0),
-            "hand.R": (2 + 7 * b("hand"), 13 + 4 * b("hand"), 0), "upper_arm.L": (-11 + 2.5 * b("upper_arm"), 23 + 5 * b("upper_arm"), 0),
-            "forearm.L": (34 + 5 * b("forearm"), 0, 0), "hand.L": (4 + 7 * b("hand"), -13 - 4 * b("hand"), 0),
-            **fingers(".R", 8 + 7 * b("fingers"), 6), **fingers(".L", 10 + 7 * b("fingers"), 6), **cloak(t, 3.0, 12, 8.0, 6)}
+            "thigh.R": (31 + 3 * b("thigh"), 3, -13), "shin.R": (-78 - 5 * b("shin"), 0, 0), "foot.R": (-26 - 4 * b("foot"), 0, 0),
+            "thigh.L": (-4 - 2 * b("thigh"), 2, 4), "shin.L": (-9 + 3 * b("shin"), 0, 0), "foot.L": (-22 + 4 * b("foot"), 0, 0),
+            **hand(".R", (0.33 + 0.012 * s, -0.10 + 0.015 * b("hand"), 0.955 + 0.016 * b("forearm")), (0.5, -1, 0), (0.45, -0.35, -0.85 + 0.12 * b("hand")),
+                   (-0.35, 0.15, -1), 15 + 6 * b("fingers"), 4),
+            **hand(".L", (-0.445 + 0.014 * s, 0.10 + 0.012 * b("hand"), 1.245 + 0.022 * b("forearm")), (-0.35, -0.6, -1), (-0.55, 0.35, 0.65 + 0.1 * s),
+                   (0.35 + 0.1 * s, 0.05, 0.9), 16 + 8 * b("fingers"), 4),
+            **cloak(t, 3.0, 12, 8.0, 6)}
 
 
 def along(t, period, sweep):
@@ -253,12 +258,13 @@ def along(t, period, sweep):
         "root": (0.008 * wave(t, period, "hips", 0.25), 0, 0.012 * w("hips")),
         "hips": (1.6 * w("hips"), 2 + 1.5 * w("hips", 0.25), -3 + 1.8 * w("hips")), "spine": (2 + 1.2 * w("spine"), -1.5, 1 - 1.2 * w("spine")),
         "chest": (4 + 1.8 * w("chest"), -1, 2 - 2.0 * w("chest")), "neck": (1 - w("neck"), 0, 0), "head": (2 - 1.5 * w("head"), 0, 0.8 * w("head")),
-        "thigh.R": (9 * sweep + 3 * w("thigh"), 0.5, 0), "shin.R": (-26 * sweep - 5 * w("shin"), 0, 0), "foot.R": (-24 - 4 * w("foot"), 0, 0),
-        "thigh.L": (-5 * sweep - 3 * w("thigh", 0.15), 2, 0), "shin.L": (-9 * sweep + 4 * w("shin", 0.15), 0, 0), "foot.L": (-24 + 4 * w("foot"), 0, 0),
-        "upper_arm.R": (-27 * sweep + 3 * w("upper_arm"), -15 - 2.5 * w("upper_arm", 0.2), 0), "forearm.R": (15 + 4 * w("forearm"), 0, 0),
-        "hand.R": (-12 + 7 * w("hand"), 6, 0), "upper_arm.L": (-24 * sweep + 3 * w("upper_arm", 0.12), 16 + 2.5 * w("upper_arm", 0.3), 0),
-        "forearm.L": (18 + 4 * w("forearm", 0.12), 0, 0), "hand.L": (-12 + 7 * w("hand", 0.12), -6, 0),
-        **fingers(".R", 9 + 5 * w("fingers"), 4), **fingers(".L", 11 + 5 * w("fingers", 0.12), 4),
+        "thigh.R": (24 * sweep + 3 * w("thigh"), 1.5, -6 * sweep), "shin.R": (-62 * sweep - 5 * w("shin"), 0, 0), "foot.R": (-26 - 4 * w("foot"), 0, 0),
+        "thigh.L": (-7 * sweep - 3 * w("thigh", 0.15), 1.5, 0), "shin.L": (-7 * sweep + 4 * w("shin", 0.15), 0, 0), "foot.L": (-30 + 4 * w("foot"), 0, 0),
+        # The arms are swept back, the hands lie on the air; the left one is a little behind the right one in all it does.
+        **hand(".R", (0.31 + 0.04 * sweep + 0.012 * w("hand"), 0.02 - 0.30 * sweep, 0.99 + 0.02 * w("forearm")), (0.6, -1, 0.1),
+               (0.55, -0.55 * sweep + 0.1, -0.35 + 0.22 * w("hand")), (0.1, 0.15, -1), 9 + 6 * w("fingers"), 5, held=True),
+        **hand(".L", (-0.36 - 0.03 * sweep - 0.012 * w("hand", 0.12), 0.08 - 0.26 * sweep, 1.05 + 0.02 * w("forearm", 0.12)), (-0.6, -1, 0.1),
+               (-0.6, -0.4 * sweep + 0.1, -0.15 + 0.22 * w("hand", 0.12)), (-0.1, 0.15, -1), 11 + 6 * w("fingers", 0.12), 5, held=True),
         **cloak(t, period, 14 * sweep, 4 + 13 * sweep, 4, round((0.9 + 1.1 * sweep) * period)),  # the wind: the springs take half of it
     }
 
@@ -267,8 +273,8 @@ def fly_up(t):
     w = wave(t, 1.6)
     return {**along(t, 1.6, 0.5), "root": (0, 0, 0.0), "chest": (9 + 1.5 * w, 0, 0), "neck": (3, 0, 0), "head": (8, 0, 0),
             "thigh.R": (5 + 2 * w, -1, 0), "shin.R": (-13 - 3 * w, 0, 0), "thigh.L": (-3, 1.5, 0), "shin.L": (-5, 0, 0), **pair("foot", -30),
-            "upper_arm.R": (-14 + 2 * w, -13, 0), "upper_arm.L": (-16 - 2 * w, 13, 0), **pair("forearm", 9), **pair("hand", 18, 8),
-            **fingers(".R", -4), **fingers(".L", -4), **cloak(t, 1.6, 4, 13.0, 0, 3)}
+            **hand(".R", (0.27 + 0.01 * w, -0.13, 0.95), (0.5, -1, 0), (0.35, 0.25, -0.9), (0, -0.25, -1), -4, held=True),
+            **hand(".L", (-0.29 - 0.01 * w, -0.10, 0.96), (-0.5, -1, 0), (-0.35, 0.25, -0.9), (0, -0.25, -1), -4, held=True), **cloak(t, 1.6, 4, 13.0, 0, 3)}
 
 
 def fly_down(t):
@@ -374,8 +380,8 @@ SWEPT = {**twist(-34, 4), **hand(".R", (0.53, 0.20, 1.52), (0.3, -0.7, -0.7), (0
          **hand(".L", (-0.20, 0.26, 1.14), (-1, -0.4, -0.2), (0.4, 0.8, -0.2), (0.5, -0.1, -0.8), 16)}
 cast_2 = act(hover, (0.0, {}), (0.09, SWEEP_BACK), (RELEASE, SWEEP), (0.28, SWEPT), (0.66, {}))
 
-# Blood is driven out of her own arm for as long as she holds it: the left hand wrings the right forearm, the right palm is
-# thrust ahead. Each beat of the heart kicks through both (its two knocks as in mods/core/mage_beam.gdshader).
+# Blood is driven out of her for as long as she holds it: the right palm is thrust ahead, the left hand is drawn back like an
+# archer's. Each beat of the heart throws her back and closes that hand (its two knocks as in mods/core/mage_beam.gdshader).
 BEAT = 1.0 / 1.5
 
 
@@ -386,39 +392,71 @@ def knock(t):
 
 def channel(t):
     k, s, f = knock(t), wave(t, 3 * BEAT), wave(t, 1.5 * BEAT, "fingers")
-    back = 0.035 * k
-    return {**hover(0.0), **twist(27 - 5 * k + 1.5 * s, -9 + 6 * k), "shoulder.R": (0, -2 * k, 7), "shoulder.L": (0, 3, 9),
-            **hand(".R", (0.09 + 0.006 * s, 0.575 - back, 1.43 + 0.3 * back), (0.6, 0, -1), (0.05, 0.42 - 0.1 * k, 0.9), (0, 0.9, -0.4), -10 - 6 * k + 3 * f, -10),
-            **hand(".L", (0.02 + 0.006 * s, 0.31 - 0.8 * back, 1.36), (-1, 0.1, -0.7), (1, 0.3, 0.12), (0, 0.12, 1), 34 + 8 * k)}
+    back = 0.055 * k
+    return {**hover(0.0), **twist(43 - 9 * k + 1.5 * s, -12 + 10 * k, 2 * s), "root": (0, -0.02 * k, 0.03 + 0.012 * s),
+            "shoulder.R": (0, -5 * k, 9 - 4 * k), "shoulder.L": (0, 4, -8 + 3 * k),
+            **hand(".R", (0.13 + 0.006 * s, 0.585 - back, 1.45 + 0.35 * back), (0.7, 0, -1), (0.05, 0.42 - 0.16 * k, 0.9), (0, 0.9, -0.4), -12 - 8 * k + 3 * f, -10),
+            **hand(".L", (-0.50 - 0.02 * k, -0.20 - 0.05 * k + 0.01 * s, 1.52 + 0.03 * k), (-0.3, -0.5, -1), (-0.5, -0.1, 0.85), (0.55, 0.75, 0.1), 26 + 24 * k + 4 * f, 6),
+            # Braced in the air: one leg ahead, the other thrown back.
+            "thigh.L": (34 - 3 * k, 2, 0), "shin.L": (-62 + 4 * k, 0, 0), "foot.L": (-20, 0, 0),
+            "thigh.R": (-17 - 4 * k, 4, 0), "shin.R": (-20 - 6 * k, 0, 0), "foot.R": (-32, 0, 0)}
 
 
-# She reaches down, takes hold of the fire under the ground and tears it up; at CALL_AT the hand is on high, runes round it.
+# She plunges a hand to the ground beside her, takes hold of the fire under it and tears it up in a wide arc; at CALL_AT the
+# hand is on high, runes round it, and she is bent back by it.
 CALL_AT = 0.45
-WING = hand(".L", (-0.46, -0.16, 1.20), (-0.4, -1, 0), (-0.7, -0.3, -0.6), (0, -0.6, -0.8), 6)
-REACH = {**twist(16, -46), "root": (0, 0, -0.05), "shoulder.R": (0, 8, 6), **hand(".R", (0.20, 0.46, 0.86), (0.8, -0.6, 0), (0, 0.6, -0.7), (0, -0.7, -0.6), -4, -10),
-         **WING, "thigh.R": (36, 0, 0), "shin.R": (-66, 0, 0)}
-GRIP = {**REACH, **twist(12, -50), **hand(".R", (0.20, 0.42, 0.90), (0.8, -0.6, 0), (0, 0.45, -0.85), (0, -0.85, -0.45), 64, 18)}
-RAISE = {**twist(-10, 18), "shoulder.R": (0, -10, 0), **hand(".R", (0.37, 0.20, 1.62), (0.35, -0.1, -1), (0.35, 0.12, 0.95), (-0.75, 0.25, 0.55), 6, -10),
-         **hand(".L", (-0.44, -0.08, 1.07), (-0.5, -1, 0), (-0.35, 0, -1), (0.9, -0.2, -0.2), 14), "thigh.R": (12, 0, 0), "shin.R": (-24, 0, 0)}
-RAISE_ON = {**RAISE, **twist(-13, 24), **hand(".R", (0.385, 0.18, 1.67), (0.35, -0.1, -1), (0.35, 0.05, 1), (-0.75, 0.25, 0.5), -4, -12)}
-HELD = {**RAISE, **twist(-8, 13), **hand(".R", (0.36, 0.22, 1.59), (0.35, -0.1, -1), (0.35, 0.2, 0.9), (-0.7, 0.2, 0.65), 14, -4)}
-call = act(hover, (0.0, {}), (0.18, REACH), (0.29, GRIP), (CALL_AT, RAISE), (0.52, RAISE_ON), (0.72, HELD), (1.10, {}), lead=1.4)
+WING = hand(".L", (-0.50, -0.26, 1.50), (-0.3, -0.7, -0.8), (-0.8, -0.35, 0.35), (0.1, 0.4, -0.9), -2)
+PLUNGE = {**twist(-20, -36, 20), "root": (0.02, 0, -0.10), "shoulder.R": (0, 8, 6), **WING,
+          **hand(".R", (0.40, 0.24, 0.80), (0.9, -0.6, 0.3), (0.2, 0.45, -0.85), (-0.1, -0.7, -0.5), -8, -10),
+          "thigh.R": (62, 0, -6), "shin.R": (-108, 0, 0), "thigh.L": (14, 3, 0), "shin.L": (-58, 0, 0), **pair("foot", -28)}
+GRIP = {**PLUNGE, **twist(-25, -41, 23), "root": (0.03, 0, -0.14), **hand(".R", (0.41, 0.20, 0.78), (0.9, -0.6, 0.3), (0.2, 0.3, -0.95), (-0.1, -0.85, -0.3), 64, 18)}
+RAISE = {**twist(17, 27, -9), "root": (0, 0, 0.13), "shoulder.R": (0, -14, 0), **hand(".R", (0.33, 0.10, 1.83), (0.6, -0.5, -0.5), (0.2, -0.05, 1), (-0.7, 0.6, 0.2), -10, -12),
+         **hand(".L", (-0.42, -0.24, 1.02), (-0.5, -1, 0), (-0.55, -0.3, -0.7), (0.3, 0.2, -1), -6),
+         "thigh.R": (-6, 2, 0), "shin.R": (-16, 0, 0), "thigh.L": (-14, -1, 0), "shin.L": (-30, 0, 0), **pair("foot", -34)}
+RAISE_ON = {**RAISE, **twist(22, 34, -11), "root": (0, 0, 0.18), **hand(".R", (0.32, 0.03, 1.86), (0.6, -0.5, -0.5), (0.15, -0.2, 1), (-0.6, 0.75, 0.2), -14, -14)}
+HELD = {**RAISE, **twist(6, 11, -3), "root": (0, 0, 0.08), **hand(".R", (0.41, 0.17, 1.60), (0.5, -0.3, -1), (0.3, 0.2, 0.9), (-0.7, 0.3, 0.6), 30, 4),
+        "thigh.R": (12, 2, -6), "shin.R": (-46, 0, 0), "thigh.L": (-6, 1, 0), "shin.L": (-16, 0, 0)}
+call = shaken(act(hover, (0.0, {}), (0.19, PLUNGE), (0.30, GRIP), (CALL_AT, RAISE), (0.54, RAISE_ON), (0.80, HELD), (1.20, {}), lead=1.4), 0.46, 0.34, 2.2, 13.0)
 
-# She closes over the blood in her and is thrown open by it at BURST_AT. The whole body does it.
-BURST_AT = 0.30
+# The same fire driven out by a blow: both fists go up over her head and come down on the ground.
+LOFT = {**twist(0, 27), "root": (0, 0, 0.12), "neck": (4, 0, 0), "head": (4, 0, 0), **pair("shoulder", 0, -14, 0),
+        **both((0.15, -0.04, 1.84), (1, 0.1, -0.2), (-0.15, -0.3, 1), (-0.8, 0.5, 0), 30, 8),
+        "thigh.R": (6, 2, 0), "shin.R": (-58, 0, 0), "thigh.L": (-4, 2, 0), "shin.L": (-44, 0, 0), **pair("foot", -34)}
+LOFT_ON = {**LOFT, **twist(0, 37), "root": (0, 0, 0.17), **both((0.14, -0.13, 1.81), (1, 0.1, -0.1), (-0.15, -0.6, 0.8), (-0.8, 0.3, 0.3), 52, 14),
+           "shin.R": (-78, 0, 0), "shin.L": (-66, 0, 0)}
+SLAM = {**twist(0, -44), "root": (0, 0, -0.10), "neck": (6, 0, 0), "head": (4, 0, 0), **pair("shoulder", 0, 6, 6),
+        **both((0.27, 0.40, 0.84), (1, -0.5, 0.4), (0.3, 0.75, -0.5), (0.05, 0.25, -1), -12, -10),
+        "thigh.R": (58, 2, -5), "shin.R": (-96, 0, 0), "thigh.L": (34, -2, 0), "shin.L": (-88, 0, 0), **pair("foot", -26)}
+SLAM_ON = {**SLAM, **twist(0, -53), "root": (0, 0, -0.16), **both((0.36, 0.34, 0.79), (1, -0.5, 0.4), (0.55, 0.6, -0.45), (0.1, 0.2, -1), -16, -12)}
+LIFTS = {**twist(0, -8), "root": (0, 0, 0.04), **both((0.44, 0.20, 1.12), (0.6, -1, 0), (0.6, 0.6, 0.1), (0, 0.3, -1), 4),
+         "thigh.R": (26, 2, -8), "shin.R": (-66, 0, 0), "thigh.L": (4, 1, 0), "shin.L": (-28, 0, 0)}
+call_2 = shaken(act(hover, (0.0, {}), (0.18, LOFT), (0.30, LOFT_ON), (CALL_AT, SLAM), (0.52, SLAM_ON), (0.82, LIFTS), (1.20, {}), lead=1.2), 0.45, 0.32, 2.6, 13.0)
+
+# She gathers the blood from all round with both arms, closes over it, rising, and is thrown open by it at BURST_AT; then she
+# holds the sea down under her palms. The whole body does it.
+BURST_AT = 0.50
+GATHERS = {**twist(0, 20), "root": (0, 0, 0.05), "neck": (-6, 0, 0), "head": (-10, 0, 0), **pair("shoulder", 0, -4, -6),
+           **both((0.56, 0.10, 1.12), (0.4, -1, 0), (0.85, 0.35, -0.15), (-0.1, 0.35, 0.95), 4), "thigh.R": (10, -3, 0), "shin.R": (-40, 0, 0),
+           "thigh.L": (-4, 3, 0), "shin.L": (-24, 0, 0), **pair("foot", -32)}
 HUG = {**hand(".R", (-0.075, 0.135, 1.30), (0.7, 0.5, -0.9), (-0.7, 0.05, 0.75), (-0.1, -1, 0), 30, held=True),
        **hand(".L", (0.075, 0.17, 1.27), (-0.7, 0.5, -0.9), (0.7, 0.05, 0.75), (0.1, -1, 0), 30, held=True), **pair("shoulder", 0, 4, 10)}
-CURL = {**twist(0, -62), "root": (0, 0, -0.03), "hips": (-18, 0, 0), "neck": (-8, 0, 0), "head": (-16, 0, 0), **HUG,
-        "thigh.R": (62, 0, 0), "shin.R": (-104, 0, 0), "thigh.L": (48, 0, 0), "shin.L": (-92, 0, 0)}
-COIL = {**CURL, **twist(0, -70), "root": (0, 0, -0.07), "hips": (-20, 0, 0), "neck": (-9, 0, 0), "head": (-19, 0, 0), "thigh.R": (68, 0, 0), "thigh.L": (56, 0, 0)}
-OPEN = {**twist(0, 36), "root": (0, 0, 0.10), "neck": (8, 0, 0), "head": (15, 0, 0), **pair("shoulder", 0, -10, -8),
-        **hand(".R", (0.56, 0.00, 1.74), (0.3, -0.7, -0.7), (0.75, 0.05, 0.65), (-0.1, 0.9, 0.4), -14, -12),
-        **hand(".L", (-0.58, 0.02, 1.68), (-0.3, -0.7, -0.7), (-0.8, 0.05, 0.6), (0.1, 0.9, 0.4), -14, -12),
-        "thigh.R": (2, -7, 0), "shin.R": (-22, 0, 0), "thigh.L": (-9, 7, 0), "shin.L": (-10, 0, 0), **pair("foot", -30)}
-OPEN_ON = {**OPEN, **twist(0, 44), "root": (0, 0, 0.12), "neck": (8, 0, 0), "head": (17, 0, 0)}
-EBB = {**OPEN, **twist(0, 20), "root": (0, 0, 0.07), "neck": (4, 0, 0), "head": (6, 0, 0),
-       **hand(".R", (0.56, 0.10, 1.43), (0.3, -0.7, -0.7), (0.85, 0.2, 0.1), (0, 0.6, -0.8), 2), **hand(".L", (-0.56, 0.12, 1.38), (-0.3, -0.7, -0.7), (-0.85, 0.2, 0.05), (0, 0.6, -0.8), 4)}
-burst = shaken(act(hover, (0.0, {}), (0.14, CURL), (0.22, COIL), (BURST_AT, OPEN), (0.36, OPEN_ON), (0.62, EBB), (1.10, {}), lead=0.6), 0.30, 0.45, 3.0)
+CURL = {**twist(14, -62), "root": (0, 0, 0.30), "hips": (-20, 0, 6), "neck": (-8, 0, 0), "head": (-16, 0, 0), **HUG,
+        "thigh.R": (74, 0, 0), "shin.R": (-116, 0, 0), "thigh.L": (62, 0, 0), "shin.L": (-108, 0, 0), **pair("foot", -30)}
+COIL = {**CURL, **twist(20, -74), "root": (0, 0, 0.35), "hips": (-24, 0, 8), "neck": (-9, 0, 0), "head": (-19, 0, 0), "thigh.R": (82, 0, 0), "shin.R": (-124, 0, 0),
+        "thigh.L": (72, 0, 0), "shin.L": (-116, 0, 0)}
+OPEN = {**twist(0, 38), "root": (0, 0, 0.52), "neck": (8, 0, 0), "head": (15, 0, 0), **pair("shoulder", 0, -12, -8),
+        **hand(".R", (0.60, -0.06, 1.72), (0.3, -0.7, -0.7), (0.85, -0.1, 0.5), (-0.1, 0.9, 0.4), -16, -14),
+        **hand(".L", (-0.62, -0.04, 1.66), (-0.3, -0.7, -0.7), (-0.9, -0.1, 0.45), (0.1, 0.9, 0.4), -16, -14),
+        "thigh.R": (4, -15, 0), "shin.R": (-34, 0, 0), "thigh.L": (-16, 9, 0), "shin.L": (-12, 0, 0), **pair("foot", -36)}
+OPEN_ON = {**OPEN, **twist(0, 50), "root": (0, 0, 0.60), "neck": (8, 0, 0), "head": (18, 0, 0), "thigh.R": (-2, -17, 0), "shin.R": (-42, 0, 0), "thigh.L": (-22, 10, 0)}
+PRESSES = {**OPEN, **twist(0, 14), "root": (0, 0, 0.50), "neck": (0, 0, 0), "head": (0, 0, 0), **pair("shoulder", 0, 2, 4),
+           **hand(".R", (0.53, 0.20, 1.30), (0.6, -0.7, 0.3), (0.75, 0.55, 0.15), (0, 0.2, -1), -10, -8),
+           **hand(".L", (-0.54, 0.22, 1.26), (-0.6, -0.7, 0.3), (-0.75, 0.55, 0.15), (0, 0.2, -1), -10, -8),
+           "thigh.R": (22, 0, -8), "shin.R": (-60, 0, 0), "thigh.L": (-6, 3, 0), "shin.L": (-14, 0, 0)}
+PRESSES_ON = {**PRESSES, **twist(0, 6), "root": (0, 0, 0.36), **hand(".R", (0.50, 0.23, 1.16), (0.6, -0.7, 0.3), (0.75, 0.55, 0.1), (0, 0.15, -1), -6, -6),
+              **hand(".L", (-0.51, 0.25, 1.13), (-0.6, -0.7, 0.3), (-0.75, 0.55, 0.1), (0, 0.15, -1), -6, -6)}
+burst = shaken(act(hover, (0.0, {}), (0.17, GATHERS), (0.36, CURL), (0.44, COIL), (BURST_AT, OPEN), (0.60, OPEN_ON), (0.92, PRESSES), (1.22, PRESSES_ON), (1.70, {}), lead=0.6),
+               0.50, 0.55, 3.4, 12.0)
 
 JOLT = {"hips": (6, 0, -4), "spine": (9, 0, -7), "chest": (17, 3, -13), "neck": (-6, 0, 4), "head": (-20, -6, 12), **pair("shoulder", 0, -8),
         **pair("upper_arm", 20, -28), **pair("forearm", 44)}
@@ -481,7 +519,7 @@ CLIPS = {
     "hover": (6.0, hover), "fly": (2.0, lambda t: along(t, 2.0, 1.0)), "fly_up": (1.6, fly_up), "fly_down": (2.4, fly_down),
     "takeoff": (0.50, takeoff), "land": (0.80, land), "stunned": (4.0, stunned), "hurt": (0.40, hurt), "death": (2.0, death),
     "revive": (1.55, revive), "appear": (1.60, appear),
-    "cast": (0.66, cast), "cast_2": (0.66, cast_2), "channel": (3 * BEAT, channel), "call": (1.10, call), "burst": (1.10, burst),
+    "cast": (0.66, cast), "cast_2": (0.66, cast_2), "channel": (3 * BEAT, channel), "call": (1.20, call), "call_2": (1.20, call_2), "burst": (1.70, burst),
 }
 
 # When she is on the ground, 0 to 1 at the seconds between: her lowest point is laid on it.

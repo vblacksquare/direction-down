@@ -78,7 +78,7 @@ up), one on `Music` that listens to `SFX` (the music steps back under loud blows
 | `mage_fire` | the mage's fire (leaves the ground 0.28 s in) | a rising hum, a thump and a roar all round | 3 |
 | `mage_spread` | fire running over her sea of blood | a wide soft whoosh, wet crackle under it | 2 |
 | `mage_beam` | while her beam of blood is held (`WeaponDef.loop_sound`) | a wet jet that swells with the two knocks of a heart | loop |
-| `mage_sea` | her ultimate (0.3 s in) | a breath in, a deep thick gulp, slow bubbles and a low ring | 1 |
+| `mage_sea` | her ultimate (0.5 s in) | a long breath in, a wet crack and a deep thick gulp, slow bubbles and a low ring | 1 |
 | `ability_denied` | a press with no mana or no charge | two dry low blips | 1 |
 
 ## Hits and the player's body

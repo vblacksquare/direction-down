@@ -61,14 +61,17 @@ static func burnt_texture() -> ImageTexture:
 	return _burnt_texture
 
 
-## The grass within `radius` of `at` burns down to stubble.
-static func burn(at: Vector3, radius: float) -> void:
+## The grass within `radius` of `at` burns down to stubble. spread: seconds until the last of it does: the fire goes outward
+## from the middle, fast at first.
+static func burn(at: Vector3, radius: float, spread: float = 0.0) -> void:
 	burnt_texture()
-	var stamp := Color(now(), 0.0, 0.0)
+	var began := now()
 	for z in range(floori((at.z - radius) / BURN_CELL), floori((at.z + radius) / BURN_CELL) + 1):
 		for x in range(floori((at.x - radius) / BURN_CELL), floori((at.x + radius) / BURN_CELL) + 1):
-			if Vector2((x + 0.5) * BURN_CELL - at.x, (z + 0.5) * BURN_CELL - at.z).length() <= maxf(radius, BURN_CELL * 0.71):
-				_burnt.set_pixel(posmod(x, BURN_SIZE), posmod(z, BURN_SIZE), stamp)
+			var far := Vector2((x + 0.5) * BURN_CELL - at.x, (z + 0.5) * BURN_CELL - at.z).length()
+			if far <= maxf(radius, BURN_CELL * 0.71):
+				var wait := spread * (1.0 - sqrt(maxf(1.0 - far / radius, 0.0))) if spread > 0.0 else 0.0
+				_burnt.set_pixel(posmod(x, BURN_SIZE), posmod(z, BURN_SIZE), Color(began + wait, 0.0, 0.0))
 	_burnt_dirty = true
 
 

@@ -9,6 +9,8 @@ extends Node3D
 const LINGER := 0.12
 const RADIUS := 0.035
 const FOLLOW := 20.0  # 1/s
+## Where the skin of a body is, a share of its radius from the middle.
+const SKIN := 0.8
 
 var world: World
 ## Peer id -> Beam.
@@ -58,7 +60,10 @@ func _process(delta: float) -> void:
 		var b: Beam = _beams[peer]
 		b.left -= delta
 		if b.left <= 0.0 or not is_instance_valid(b.player) or not b.player.alive:
-			b.node.queue_free()
+			if b.node.has_method("let_go"):
+				b.node.let_go()
+			else:
+				b.node.queue_free()
 			_beams.erase(peer)
 			continue
 		if b.player.is_local:
@@ -70,11 +75,14 @@ func _process(delta: float) -> void:
 			world.tracks.beam(peer, b.mark, b.end)
 
 
-## A metre of beam along Y round the origin: _place stretches it from the hand to the end.
+## A metre of beam along Y round the origin: _place stretches it from the hand to the end. What an ability draws in its place
+## may have two members. A property `sunk`: metres of the beam that are inside the body it ends in (it ends in the middle of
+## one), 0 on the ground and in the air, set every frame. A method `let_go()`: called when the beam ends; the node goes by
+## itself then.
 func _draw(p: Player, def: AbilityDef) -> Node3D:
 	var own := p.vfx_id("beam", def)
 	if Content.vfx.has(own):
-		var drawn := Fx.show(own, self, {"color": def.color, "player": p}) as Node3D
+		var drawn := Fx.show(own, self, {"color": def.color, "player": p, "reach": def.weapon.reach}) as Node3D
 		if drawn:
 			return drawn
 	var shaft := MeshInstance3D.new()
@@ -96,5 +104,15 @@ func _place(b: Beam) -> void:
 	var way := b.end - from
 	b.node.visible = way.length() > 0.05
 	if b.node.visible:
+		if "sunk" in b.node:
+			b.node.set("sunk", _sunk(b))
 		var turn := ThrownView.facing(way)
 		b.node.global_transform = Transform3D(Basis(turn.x, turn.y * way.length(), turn.z), from + way * 0.5)
+
+
+func _sunk(b: Beam) -> float:
+	if world.enemy_view == null:
+		return 0.0
+	var eye := b.player.eye()
+	var slot: int = world.enemy_view.ray_hit(eye, b.end + eye.direction_to(b.end) * 0.1)[1]
+	return world.enemy_view.radius_of(slot) * SKIN if slot >= 0 else 0.0

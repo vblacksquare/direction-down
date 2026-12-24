@@ -8,6 +8,7 @@ extends Node
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const Mage := preload("res://mods/core/mage.gd")
+const MageFx := preload("res://mods/core/mage_fx.gd")
 
 var _world: World
 var _frames := 0
@@ -66,10 +67,10 @@ func _check_flight() -> void:
 	_check_near("she hangs where she is", p.position.y - at, 0.0, 0.02)
 	_steps(p, 1.0, NetConst.BTN_JUMP_HELD)
 	var risen := p.position.y - at
-	_check("the jump key takes her up (%.1f m)" % risen, risen > 4.5 and risen < 6.5, true)
+	_check("the jump key takes her up (%.1f m)" % risen, risen > 5.4 and risen < 7.4, true)
 	_steps(p, 6.0, NetConst.BTN_JUMP_HELD)
 	var top := p.position.y - floor_at
-	_check_near("to the ceiling and no higher", top, PlayerMotor.FLIGHT_CEILING, 0.6)
+	_check_near("to the ceiling and no higher", top, float(Mage.BODY.flight_ceiling), 0.6)
 	var from := p.position
 	_steps(p, 1.0, 0, 1.0)
 	var pace := Vector2(p.position.x - from.x, p.position.z - from.z).length()
@@ -77,7 +78,7 @@ func _check_flight() -> void:
 	p.position = Vector3(from.x, p.position.y, from.z)
 	_steps(p, 1.0, NetConst.BTN_CROUCH)
 	_check("crouch takes her down", from.y - p.position.y > 6.0, true)
-	_steps(p, 2.0, NetConst.BTN_CROUCH)
+	_steps(p, 4.0, NetConst.BTN_CROUCH)
 	_check("onto the ground, and not crouched there", [bool(p.motor.grounded), bool(p.motor.crouching)], [true, false])
 	_steps(p, 1.0, NetConst.BTN_JUMP | NetConst.BTN_JUMP_HELD)
 	_check("and off it again", p.position.y - floor_at > 3.0, true)
@@ -104,14 +105,16 @@ func _check_fire() -> void:
 	var mana := p.mana
 	_tick(p, ["ignition"])
 	_check("the fire takes a moment, and no mana", [_lost(bodies[0]), p.mana >= mana], [0.0, true])
-	_run(p, Mage.FIRE_AT + 0.05)
+	_run(p, Mage.FIRE_AT + 0.2)
+	_check("it runs outward: first those who are near", bodies.map(func(i: int) -> bool: return _lost(i) > 5.0), [true, false, false])
+	_run(p, MageFx.front_time(Mage.FIRE_RADIUS) - 0.1)
 	_check("from the air it reaches all round her, no farther", bodies.map(func(i: int) -> bool: return _lost(i) > 5.0),
 		[true, true, false])
 	_check("little damage (%.1f)" % _lost(bodies[0]), _lost(bodies[0]) < 25.0, true)
 	_check("they burn", bodies.map(func(i: int) -> int: return _stacks(i, "burn")), [Mage.FIRE_BURN, Mage.FIRE_BURN, 0])
 	_run(p, 1.0, ["ignition"])
 	_check("held, it waits for its cooldown", _stacks(bodies[0], "burn"), Mage.FIRE_BURN)
-	_run(p, 2.0, ["ignition"])
+	_run(p, Mage.FIRE_COOLDOWN - 0.5, ["ignition"])
 	_check("and comes again", _stacks(bodies[0], "burn"), Mage.FIRE_BURN * 2)
 
 
@@ -194,6 +197,8 @@ func _check_hoard() -> void:
 		_check("%s kills" % how[1], _world.enemies.alive[slot], 0)
 	_run(p, Mage.HOARD_EVERY + 0.1)
 	_check("two of the four were defiled and killed by fire", [int(p.items.get("mage_hoarded", 0)), p.stats.max_mana - before], [2, 2.0])
+	_check("it is seen flying to her", _drawn("mage_hoard").size(), 2)
+	_check("and she is told how much", _drawn("mage_hoarded").map(func(e: Array) -> float: return e[3].mana), [2.0])
 	_check("her icon counts them", Content.items["mage_hoard"].counts, "mage_hoarded")
 	# Burning itself, not only the tags of it.
 	var slot := _enemy(p, 8.0)
@@ -222,25 +227,28 @@ func _check_sea() -> void:
 	_check("on dry ground a fire is one fire", burning.call(), [1, 0, 0, 0])
 	_tick(p, ["blood_sea"])
 	_run(p, Mage.BURST_AT + 0.05)
-	_check("the sea is seen", _events("vfx").any(func(e: Array) -> bool: return e[1] == "mage_sea"), true)
+	_check("the sea is seen", _drawn("mage_sea").size(), 1)
 	_check("it hurts nobody by itself", bodies.map(_lost), [0.0, 0.0, 0.0, 0.0])
 	light.call(bodies[0])
-	_run(p, 0.1)
-	_check("in blood it runs to all the others", burning.call(), [2, 1, 1, 0])
+	_run(p, 0.2)
+	_check("in blood it runs on, not all at once", burning.call(), [2, 0, 0, 0])
+	var runs := MageFx.front_time(Mage.SEA_RADIUS) + 0.05
+	_run(p, runs)
+	_check("to all the others", burning.call(), [2, 1, 1, 0])
 	light.call(bodies[3])
-	_run(p, 0.1)
+	_run(p, runs)
 	_check("a fire outside of it does not", burning.call(), [2, 1, 1, 1])
 	_run(p, Mage.SEA_WAVE)
 	_tick(p, ["ignition"])
-	_run(p, Mage.FIRE_AT + 0.1)
+	_run(p, Mage.FIRE_AT + runs + 0.3)
 	# Two of them stand in the circle of fire... of 10 m: one; the others get what runs over the blood.
 	_check("her own fire lights them all, once", burning.call(), [4, 2, 2, 1])
-	_check("a wave of fire is seen", _events("vfx").any(func(e: Array) -> bool: return e[1] == "mage_wave"), true)
+	_check("a wave of fire is seen", _drawn("mage_wave").is_empty(), false)
 	_run(p, Mage.SEA_TIME)
 	for i in bodies:
 		_clean(i)
 	light.call(bodies[1])
-	_run(p, 0.1)
+	_run(p, runs)
 	_check("it drains away", _stacks(bodies[2], "burn"), 0)
 
 
@@ -269,7 +277,7 @@ func _check_look() -> void:
 
 	var parent := Node3D.new()
 	add_child(parent)
-	for id: String in ["mage_wave", "mage_sea", "mage_beam", "mage_ring"]:
+	for id: String in ["mage_gather", "mage_wave", "mage_sea", "mage_beam", "mage_wake", "mage_lift", "mage_hoard"]:
 		var drawn: Node = Fx.play(id, parent, {"position": p.position, "radius": 10.0, "duration": 4.0, "player": p, "color": Color.RED})
 		_check("%s is drawn" % id, drawn != null, true)
 	parent.free()
@@ -317,6 +325,11 @@ func _grounded(height: float) -> Player:
 ## The beam held, aimed level.
 func _hold(p: Player, seconds: float) -> void:
 	_run(p, seconds, ["artery"])
+
+
+## The effects of this name the server has told the clients to draw.
+func _drawn(id: String) -> Array:
+	return _events("vfx").filter(func(e: Array) -> bool: return e[1] == id)
 
 
 func _clean(slot: int) -> void:

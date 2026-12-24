@@ -41,6 +41,8 @@ var lean: Dictionary = {}
 ## {"steel": {"shine": 1.0, "glow": 4.0, "pulse": 1.0}, "cloak": {"embers": 1.0}}. The keys are SURFACE_KEYS, uniforms of
 ## toon_textured.gdshader.
 var surfaces: Dictionary = {}
+## An effect (VfxDef) that stays with its figure in a match: played once as that is built, with the player as args.player.
+var aura := ""
 var mod_id := ""
 
 const SURFACE_KEYS := ["albedo", "tone", "brightness", "occlusion", "relief", "shine", "glow", "pulse", "glow_from", "glow_low",
@@ -63,4 +65,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	swings = d.get("swings", swings)
 	lean = d.get("lean", lean)
 	surfaces = d.get("surfaces", surfaces)
+	aura = str(d.get("aura", aura))
 	mod_id = p_mod_id

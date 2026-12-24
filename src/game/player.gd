@@ -1388,11 +1388,7 @@ func _show_mana_on_ghost() -> void:
 
 ## Where the right palm is on the model now, or `fallback` without the model.
 func hand_position(fallback: Vector3) -> Vector3:
-	var bone := _skeleton.find_bone("hand.R") if _skeleton else -1
-	if bone < 0:
-		return fallback
-	var hand := _skeleton.get_bone_global_pose(bone)
-	return _skeleton.global_transform * (hand.origin + hand.basis.y.normalized() * CastLayer.PALM)
+	return CastLayer.palm_of(_skeleton, fallback)
 
 
 func _interpolate_remote() -> void:
@@ -1436,6 +1432,7 @@ func _build_visual() -> void:
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
+			CastLayer.watch_palm(_skeleton)
 			accessories = Accessories.attach(_skeleton, path)
 			accessories.show_items(items)
 			_dash_trail = DashTrail.new()
@@ -1449,6 +1446,8 @@ func _build_visual() -> void:
 		rig = WalkerRig.make(model, def.rig) if def else null
 		if rig:
 			rig.stepped.connect(_on_stepped)
+		if def and def.aura != "":
+			Fx.show(def.aura, visual, {"player": self})
 	else:
 		_build_plain_body()
 	_ward = SlideWard.new()

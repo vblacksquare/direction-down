@@ -70,7 +70,7 @@ static func draw_builtin(id: String, parent: Node3D, args: Dictionary) -> Node:
 	match id:
 		"damage_number":
 			return _damage_number(parent, at, float(args.get("amount", 0.0)), int(args.get("crits", 0)),
-				bool(args.get("on_player", false)), str(args.get("type", "physical")), color, size, time)
+				bool(args.get("on_player", false)), str(args.get("type", "physical")), color, size, time, str(args.get("text", "")))
 		"tracer":
 			return _tracer(parent, args.get("from", at), args.get("to", at), _or(color, Palette.PLAYER_NEON), time, shine)
 		"burst":
@@ -168,12 +168,12 @@ static func treasure(parent: Node3D, pos: Vector3, color: Color, shine: float = 
 
 
 static func _damage_number(parent: Node3D, pos: Vector3, amount: float, crits: int, on_player: bool, dtype: String,
-		color: Variant, size: float, time: float) -> Node:
-	if _numbers >= MAX_NUMBERS or amount < 0.5:
+		color: Variant, size: float, time: float, text: String = "") -> Node:
+	if _numbers >= MAX_NUMBERS or amount < 0.5 and text == "":
 		return null
 	_numbers += 1
 	var label := Label3D.new()
-	label.text = str(roundi(amount)) + ("!" if crits > 1 else "")
+	label.text = text if text != "" else str(roundi(amount)) + ("!" if crits > 1 else "")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.fixed_size = true

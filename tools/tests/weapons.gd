@@ -8,6 +8,17 @@ extends Node
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 
+
+## A beam as an ability of a mod draws it.
+class OwnBeam extends Node3D:
+	var sunk := -1.0
+	var reach := 0.0
+	var over := 0
+
+	func let_go() -> void:
+		over += 1
+
+
 var _world: World
 var _frames := 0
 var _failed := 0
@@ -237,7 +248,44 @@ func _check_beam_view() -> void:
 	for i in 30:
 		view._process(DT)
 	_check("and goes out", view.shown(p.peer_id), false)
+	_check_own_beam(p, view)
 	view.queue_free()
+
+
+## What an ability draws in place of the shaft hears how much of it is inside the body it ends in, and when it is over.
+func _check_own_beam(p: Player, view: BeamView) -> void:
+	var own := OwnBeam.new()
+	Content.vfx["t_beam"] = VfxDef.new({"id": "t_beam", "play": func(parent: Node3D, args: Dictionary) -> Node:
+		own.reach = args.get("reach", 0.0)
+		parent.add_child(own)
+		return own})
+	var def: AbilityDef = Content.abilities["heat_beam"]
+	var before := def.vfx
+	def.vfx = {"beam": "t_beam"}
+	var foe := _enemy(p, 10.0)
+	_world.enemy_view = EnemyView.new()
+	add_child(_world.enemy_view)
+	_world.enemy_view.set_process(false)
+	_world.enemy_view.setup(false, _world.level)
+	_world.replicator.prepare()
+	for packet in _world.replicator.packets_for(p.peer_id, p, 10):
+		_world.enemy_view.push(packet, 10, 0.0)
+	var middle := _world.enemies.center_of(foe)
+	view.pulse(p, def, middle)
+	_check("it is told how far a beam can reach", own.reach, def.weapon.reach)
+	_check_near("... and how deep it ends in a body", own.sunk, _world.enemies.radius_of(foe) * BeamView.SKIN, 0.01)
+	view.pulse(p, def, middle + Vector3(6.0, 0.0, 0.0))
+	view._beams[p.peer_id].end = middle + Vector3(6.0, 0.0, 0.0)
+	view._place(view._beams[p.peer_id])
+	_check("beside the body it is in nobody", own.sunk, 0.0)
+	for i in 30:
+		view._process(DT)
+	_check("it is told that it is over, and stays until it goes itself", [view.shown(p.peer_id), own.over, own.is_queued_for_deletion()],
+		[false, 1, false])
+	def.vfx = before
+	Content.vfx.erase("t_beam")
+	_world.enemy_view.queue_free()
+	_world.enemy_view = null
 
 
 func _check_mod_errors() -> void:

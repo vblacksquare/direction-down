@@ -193,13 +193,15 @@ def mage_beam(rng, i):
 
 @sound("mage")
 def mage_sea(rng, i):
-    # Breath in; at 0.3 s (Mage.BURST_AT) the ground gives way: a deep heavy gulp, thick slow bubbles, a low ring.
-    pull = moving(noise(rng, 0.3), glide(0.3, (0, 2000), (0.3, 260)), 1.6) * swell(0.3, 0.26, 2.0, 1.0)
+    # A long breath in; at 0.5 s (Mage.BURST_AT) the blood bursts out of her and the ground gives way: a wet crack, a deep
+    # heavy gulp, thick slow bubbles, a low ring.
+    pull = moving(noise(rng, 0.5), glide(0.5, (0, 2200), (0.5, 240)), 1.6) * swell(0.5, 0.45, 2.2, 1.0)
+    splash = moving(noise(rng, 0.6), glide(0.6, (0, 2800), (0.12, 1100), (0.6, 420)), 1.1) * decay(0.6, 0.13, 0.004)
     gulp = moving(noise(rng, 1.6), glide(1.6, (0, 900), (0.5, 240), (1.6, 120)), 1.4) * decay(1.6, 0.45, 0.03)
     slow = bubbles(rng, 2.2, 16, 90, 380, 0.09) * swell(2.2, 0.5, 1.0, 1.5)
     ring = struck(rng, 2.4, body(61.7, [1.0, 1.5, 2.76, 4.1]), 0.7, 0.35, 0.002)
-    return finish(layers((pull, 0.6), (thump(1.6, 95, 27, 0.09, 0.5), 1.5, 0.3), (gulp, 1.0, 0.3), (slow, 0.6, 0.4),
-        (ring, 0.3, 0.3)), 1.6, 28.0)
+    return finish(layers((pull, 0.6), (thump(1.6, 95, 27, 0.09, 0.5), 1.5, 0.5), (splash, 0.7, 0.5), (gulp, 1.0, 0.5), (slow, 0.6, 0.6),
+        (ring, 0.3, 0.5)), 1.6, 28.0)
 
 
 @sound("weapons", loop=True)

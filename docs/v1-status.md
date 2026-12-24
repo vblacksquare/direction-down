@@ -235,8 +235,8 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - Marks, chat and the server list have only been exercised headless: how they look and how a pad reaches the chat
   line (only from the lobby) is for a player to judge.
 - With its three new buttons the main menu scrolls on a window 648 pixels high.
-- The mage's numbers are first guesses: nobody has played her. Staying 12 m up costs nothing, which may be too safe
-  against enemies that only bite. Her looks have only been seen in Blender and her
-  spells' shaders in a browser, not in the game's own window.
+- The mage's numbers are first guesses, some of them set by the owner after a first try. Staying 36 m up costs nothing,
+  which may be too safe against enemies that only bite, but from up there her beam, 30 m long, no longer reaches the ground.
+  Her looks and spells have been filmed in the running game, not judged in a long fight.
 - The Walker has no achievement, kit or skin of its own, and nobody has played it together with the rest: how it
   moves for another player (its wall is sent 10 times a second) is only checked by a headless test.

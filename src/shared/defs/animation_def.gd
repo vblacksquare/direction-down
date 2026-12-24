@@ -29,6 +29,9 @@ var loop: Variant = null
 var upper := false
 ## With `upper`: the torso and the arms follow the look up and down.
 var aim := false
+## With `upper`: how far, 0 to 1, the hips, the legs and the height of the body follow the clip too while he stays where he
+## is; the faster he goes the less of it is left.
+var legs := 0.0
 ## With `upper`: above 0 the clip repeats, and playing it again only prolongs it: it goes on for this many seconds after
 ## the last time. For what is held, like a beam that plays it with every pulse. Another clip interrupts it.
 var held := 0.0
@@ -48,6 +51,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	loop = d.get("loop", loop)
 	upper = bool(d.get("upper", upper))
 	aim = bool(d.get("aim", aim))
+	legs = clampf(float(d.get("legs", legs)), 0.0, 1.0)
 	held = maxf(float(d.get("held", held)), 0.0)
 	flare = clampf(float(d.get("flare", flare)), 0.0, 1.0)
 	if file != "" and clip == "":

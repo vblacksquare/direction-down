@@ -347,6 +347,10 @@ func setup_client(info: Dictionary, p_bot: bool) -> void:
 		flames.name = "Flames"
 		flames.world = self
 		add_child(flames)
+		var coils := Coils.new()
+		coils.name = "Coils"
+		coils.world = self
+		add_child(coils)
 	net_sim = NetSim.new()
 	spectator = Spectator.new(self)
 	spectator.target_changed.connect(func(id: int) -> void: _c_watch.rpc_id(1, id))
@@ -2062,7 +2066,8 @@ func _client_event(e: Array) -> void:
 			# Damage over time keeps the effect tint instead of flashing.
 			if e[5] >= 0 and e[6] != "dot":
 				if Settings.values.hit_flash:
-					enemy_view.flash(e[5])
+					var type: DamageTypeDef = Content.damage_types.get(e[6])
+					enemy_view.flash(e[5], type.flash if type else DamageTypeDef.FLASH)
 				enemy_view.hurt(e[5])
 				if feel:
 					feel.hurt(e)

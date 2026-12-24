@@ -27,9 +27,10 @@ const FLIGHT := [
 	[1.3, Vector3(0, 0, -6), 0.0, "bank", 2.2],
 	[0.6, Vector3.ZERO, 2.4, "turn_back"],
 	[0.8, Vector3.ZERO, 2.4, "hurt"],
-	[1.1, Vector3.ZERO, 2.4, "mage_burst"],
+	[1.8, Vector3.ZERO, 2.4, "mage_burst"],
 	[0.8, Vector3(0, -8, 0), 2.4, "down"],
 	[1.0, Vector3.ZERO, 2.4, "land"],
+	[1.0, Vector3.ZERO, 2.4, "mage_call"],
 	[1.0, Vector3(0, 0, -5), 2.4, "glide"],
 	[0.7, Vector3.ZERO, 2.4, "rest"],
 	[2.4, Vector3.ZERO, 2.4, "death"],
@@ -152,9 +153,15 @@ func _check_spells() -> void:
 			var i := _first(part) + roundi(float(before[what]) * 60.0)
 			var ahead := maxf(-(_at(i, "hand.L") - _at(i, "chest")).z, -(_at(i, "hand.R") - _at(i, "chest")).z)
 			_check("%s (%d): a hand is thrown forward as the spell leaves" % [what, part], ahead > 0.3, true, ahead)
-	var call := _first(_index("mage_call")) + roundi(MageDef.FIRE_AT * 60.0)
-	var raised := maxf(_at(call, "hand.L").y, _at(call, "hand.R").y) - _at(call, "neck").y
-	_check("the hand is up as the fire rises", raised > 0.15, true, raised)
+	# She has two ways to call the fire, by turns: a hand tears it up out of the ground, or both come down on it.
+	var ways: Array[String] = []
+	for part in _parts.size():
+		if _parts[part][0] == "mage_call":
+			var i := _first(part) + roundi(MageDef.FIRE_AT * 60.0)
+			var high := maxf(_at(i, "hand.L").y, _at(i, "hand.R").y) - _at(i, "neck").y
+			ways.append("up" if high > 0.15 else "down" if high < -0.3 else "%.2f" % high)
+	ways.sort()
+	_check("a hand is up as the fire rises, or both are down", ways, ["down", "up"])
 	var open := _first(_index("mage_burst")) + roundi(MageDef.BURST_AT * 60.0) + 3
 	var least := minf(_at(open, "hand.L").y, _at(open, "hand.R").y) - _at(open, "neck").y
 	_check("both arms are thrown open in the burst", least > 0.1, true, least)
@@ -163,9 +170,12 @@ func _check_spells() -> void:
 	for i in range(_first(held) + 20, _last(held)):
 		drift = maxf(drift, (_at(i, "hand.R") - _at(i, "chest")).distance_to(_at(i - 1, "hand.R") - _at(i - 1, "chest")))
 	_check("held, the beam's hand stays out and does not start over", drift < 0.05, true, drift)
-	_check("the left hand wrings the right arm", _at(_end("mage_channel"), "hand.L").distance_to(
-			Geometry3D.get_closest_point_to_segment(_at(_end("mage_channel"), "hand.L"), _at(_end("mage_channel"), "forearm.R"),
-			_at(_end("mage_channel"), "hand.R"))) < 0.2, true)
+	var drawn := (_at(_end("mage_channel"), "hand.L") - _at(_end("mage_channel"), "chest")).z
+	_check("the left hand is drawn back from the beam", drawn > 0.1, true, drawn)
+	var most_drawn := 0.0
+	for i in range(_first(_index("mage_call", _end("land"))), _last(_index("mage_call", _end("land")))):
+		most_drawn = maxf(most_drawn, absf(_knee(i, "L") - _knee(_end("land"), "L")))
+	_check("where she stays, her legs join in", most_drawn > 30.0, true, most_drawn)
 	var stretched := _knee(_end("fly"))
 	for part in [_index("fly") + 1, _index("mage_call")]:  # the casts in the middle of the flight
 		var least_back := INF
@@ -248,13 +258,14 @@ func _legs_back(i: int) -> float:
 	return rad_to_deg(atan2(down.z, -down.y))
 
 
-## How far the right knee is bent in frame i, degrees.
-func _knee(i: int) -> float:
-	return rad_to_deg((_at(i, "shin.R") - _at(i, "thigh.R")).angle_to(_at(i, "foot.R") - _at(i, "shin.R")))
+## How far a knee is bent in frame i, degrees.
+func _knee(i: int, side: String = "R") -> float:
+	return rad_to_deg((_at(i, "shin." + side) - _at(i, "thigh." + side)).angle_to(_at(i, "foot." + side) - _at(i, "shin." + side)))
 
 
-func _index(part: String) -> int:
-	return _parts.find_custom(func(p: Array) -> bool: return p[0] == part)
+## The first part of that name, or the first one after the frame `after`.
+func _index(part: String, after: int = -1) -> int:
+	return _parts.find_custom(func(p: Array) -> bool: return p[0] == part and int(p[1]) > after)
 
 
 func _first(part: int) -> int:

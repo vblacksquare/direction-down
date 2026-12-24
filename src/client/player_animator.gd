@@ -117,6 +117,7 @@ var _takes: Dictionary = {}  # action -> which of its clips it played last
 var _painted := false  # the body has a light of its own (CharacterDef.surfaces)
 var _flaring: AnimationDef  # the clip it flares up for (AnimationDef.flare)
 var _flare_for := 0.0  # seconds left of it
+var _stirred := Vector2.ZERO  # what flare_up() asks for: how far, seconds left of it
 var _flare := 0.0
 var _glow_left := 1.0
 var _drift: FlightLean  # how a floating body leans (CharacterDef.lean)
@@ -210,7 +211,8 @@ func _perform(def: AnimationDef, clip: String, speed: float = 1.0) -> void:
 	_flare_for = def.held if def.held > 0.0 else player.get_animation(clip).length / (def.speed * speed) - FLARE_DOWN
 	if def.upper and _over:
 		_stop_getting_up()
-		_over.start(player.get_animation(clip), def.speed * speed, def.blend if def.blend >= 0.0 else BLEND, def.aim, def.held)
+		_over.start(player.get_animation(clip), def.speed * speed, def.blend if def.blend >= 0.0 else BLEND, def.aim, def.held,
+				def.legs)
 	else:
 		_take_body(clip, speed)
 
@@ -679,6 +681,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_flinch.advance(delta)
 	if _over:
 		_over.aim = look
+		_over.going = _velocity.length()
 		_over.advance(delta)
 	if _painted:
 		_burn(delta)
@@ -835,11 +838,11 @@ func _set_spirit(left: float) -> void:
 ## The middle of the right palm, in global space, for a cast played by a mod's clip. A model without a hand: its shoulder.
 func _palm() -> Vector3:
 	var root := player.get_node_or_null(player.root_node)
+	var shoulder := _last_pos + Vector3.UP * STANDING_SHOULDERS
 	for sk: Skeleton3D in root.find_children("*", "Skeleton3D", true, false) if root else []:
 		if sk.find_bone("hand.R") >= 0:
-			var hand := sk.get_bone_global_pose(sk.find_bone("hand.R"))
-			return sk.global_transform * (hand.origin + hand.basis.y.normalized() * CastLayer.PALM)
-	return _last_pos + Vector3.UP * STANDING_SHOULDERS
+			return CastLayer.palm_of(sk, shoulder)
+	return shoulder
 
 
 func _chest() -> Variant:
@@ -947,10 +950,20 @@ func _add_skeleton_layers() -> void:
 	_add_flinch_layer(sk)
 
 
+## The light on the body flares up so far (0 to 1) for so many seconds, whatever is played.
+func flare_up(amount: float, seconds: float) -> void:
+	_stirred = Vector2(amount, seconds)
+
+
 ## The light on the body flares up for a spell and goes out with the life.
 func _burn(delta: float) -> void:
 	_flare_for -= delta
-	var goal := _flaring.flare if _flaring and _flare_for > 0.0 and not _dead else 0.0
+	_stirred.y -= delta
+	var goal := _flaring.flare if _flaring and _flare_for > 0.0 else 0.0
+	if _stirred.y > 0.0:
+		goal = maxf(goal, _stirred.x)
+	if _dead:
+		goal = 0.0
 	var flare := move_toward(_flare, goal, delta / (FLARE_UP if goal > _flare else FLARE_DOWN))
 	var left := move_toward(_glow_left, 0.0 if _dead else 1.0, delta / GLOW_OUT)
 	if flare == _flare and left == _glow_left:
