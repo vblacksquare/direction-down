@@ -24,8 +24,8 @@ signal landed(hard: float)
 
 # The gait: two sets of three legs in turn. How far the body goes in one round of all legs, metres, standing start and at
 # FULL_SPEED, and the share of the round a foot stays down.
-const STRIDE_SLOW := 0.75
-const STRIDE_FAST := 2.3
+const STRIDE_SLOW := 0.95
+const STRIDE_FAST := 2.9
 const FULL_SPEED := 7.0
 const DUTY_SLOW := 0.68
 const DUTY_FAST := 0.56
@@ -50,10 +50,10 @@ const TIDY := 0.1
 ## The body stands: it goes slower than this, metres a second.
 const STILL := 0.1
 ## A foot never lands farther from its place than this, metres.
-const LEAD_MOST := 0.8
+const LEAD_MOST := 1.0
 ## How far over and under a foot's place its ground is looked for, metres.
-const FEEL_UP := 0.75
-const FEEL_DOWN := 0.75
+const FEEL_UP := 1.0
+const FEEL_DOWN := 1.0
 
 # Springs: how fast (radians a second) and how damped (1: not a swing).
 const BODY_SPRING := Vector2(14.0, 0.55)

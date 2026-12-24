@@ -6,7 +6,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/walker_size.gd
 
 const DT := 1.0 / 60.0
-const SIZE := 0.7
+const SIZE := 0.595
 
 var _world: World
 var _player: Player
@@ -38,7 +38,7 @@ func _run() -> void:
 	_check("an ordinary hero is not", [hero.size, hero.capsule], [1.0, [0.4, 1.8]])
 	var walker := _as("walker")
 	_check("its size", [walker.size, walker.growth], [SIZE, 1.0])
-	_check("... what it collides with", walker.capsule, [0.28, 0.7], 0.001)
+	_check("... what it collides with", walker.capsule, [0.4 * SIZE, SIZE], 0.001)
 	_check("... where it aims from", walker.eye, 1.6 * SIZE, 0.001)
 	_check("... how big it is to what hits it", _world.size_of_player(1), SIZE, 0.0001)
 	_check("... its camera a little closer", walker.camera, 3.5 * lerpf(1.0, SIZE, 0.5), 0.01)

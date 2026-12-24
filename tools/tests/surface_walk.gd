@@ -15,6 +15,9 @@ const ROOF_Y := 4.0
 ## A row of ledges to run over: how high each is.
 const LEDGES := [0.15, 0.3, 0.45, 0.6, 0.9]
 const LEDGES_X := -30.0
+## Things to run over from every side, as big next to the body here as a chest and a barrel are next to the Walker.
+const CHEST := Vector3(-60.0, 0.0, 0.0)
+const BARREL := Vector3(-80.0, 0.0, 0.0)
 const PILLAR := Vector3(30.0, 0.0, 0.0)
 
 var _body: CharacterBody3D
@@ -37,6 +40,8 @@ func _ready() -> void:
 	_box(level, PILLAR + Vector3(0.0, 5.0, 0.0), Vector3(2.0, 10.0, 2.0))
 	for i in LEDGES.size():
 		_box(level, Vector3(LEDGES_X, LEDGES[i] * 0.5, -5.0 - i * 4.6), Vector3(8.0, LEDGES[i], 1.4))
+	_box(level, CHEST + Vector3(0.0, 1.1, 0.0), Vector3(2.7, 2.2, 1.9))
+	_box(level, BARREL + Vector3(0.0, 0.9, 0.0), Vector3(1.3, 1.8, 1.3))
 	_body = CharacterBody3D.new()
 	_body.collision_layer = 2
 	_body.collision_mask = 1
@@ -57,6 +62,8 @@ func _physics_process(_delta: float) -> void:
 	_check_wall()
 	_check_ceiling()
 	_check_ledges()
+	_check_things()
+	_check_off_a_roof()
 	_check_pillar()
 	_check_letting_go()
 	_check_leap()
@@ -155,6 +162,48 @@ func _check_ledges() -> void:
 	_check("it goes over them, not through (%.2f m)" % lowest, lowest > -0.3, true)
 	_check("in an arc (its rise changes by %.1f m/s at most in a step)" % hardest, hardest < 3.0, true)
 	_check("and is back on the ground", absf(_body.position.y) < 0.08, true)
+
+
+## Over a chest or a barrel it goes on along its line, whichever side it comes from: not led round it, nor held up.
+func _check_things() -> void:
+	for at: Vector3 in [CHEST, BARREL]:
+		var aside := 0.0
+		var longest := 0
+		for k in 12:
+			var yaw := k * TAU / 12.0 + 0.2
+			var way := Basis(Vector3.UP, yaw) * Vector3.FORWARD
+			var across := way.cross(Vector3.UP)
+			for off: float in [-0.7, 0.0, 0.7]:
+				_reset(at - way * 5.0 + across * off, yaw)
+				var steps := 0
+				while (_body.position - at).dot(way) < 5.0 and steps < 300:
+					_steps(1, FORWARD)
+					steps += 1
+				longest = maxi(longest, steps)
+				aside = maxf(aside, absf((_body.position - at).dot(across) - off))
+		_check("over a thing it keeps to its line (farthest aside, m: %.2f)" % aside, aside < 0.7, true)
+		_check("... and is past it in time (steps: %d)" % longest, longest < 170, true)
+
+
+## Off a roof with enemies at its foot: it falls like anything else, whatever stands down there.
+func _check_off_a_roof() -> void:
+	var crowd := BackField.new()
+	for x in range(-6, 7):
+		for z in range(-16, -10):
+			crowd.add(Vector3(x, 0.0, z), 0.6, 1.5)
+	var ways: Array = []
+	for field: BackField in [null, crowd]:
+		_reset(Vector3(0.0, WALL_TOP, WALL_Z - 2.0))
+		_backs = field
+		var way: Array = []
+		for i in 80:
+			_steps(1, FORWARD)
+			if _body.position.y < 2.5:
+				break
+			way.append(_body.position)
+		ways.append(way)
+	_backs = null
+	_check("off a roof it falls, enemies at its foot or none", ways[1] == ways[0] and ways[0].size() > 40, true)
 
 
 func _check_pillar() -> void:
@@ -258,6 +307,7 @@ func _hang() -> void:
 
 
 var _yaw := 0.0
+var _backs: BackField
 
 
 func _reset(at: Vector3, yaw: float = 0.0) -> void:
@@ -273,7 +323,8 @@ func _reset(at: Vector3, yaw: float = 0.0) -> void:
 func _steps(count: int, move: Vector2, buttons: int = 0) -> void:
 	for i in count:
 		_seq += 1
-		PlayerMotor.step(_body, [_seq, move.x, move.y, _yaw, 0.0, buttons, [], 0], _stats, _state, DT)
+		PlayerMotor.step(_body, [_seq, move.x, move.y, _yaw, 0.0, buttons, [], 0], _stats, _state, DT,
+			func() -> BackField: return _backs)
 
 
 func _box(parent: Node, center: Vector3, size: Vector3) -> void:

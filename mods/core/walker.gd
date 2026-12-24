@@ -4,7 +4,7 @@ extends RefCounted
 
 const MODEL := "models/spider_robot"
 ## Its body next to an ordinary one (CharacterDef.size); its strength is that of anyone.
-const SIZE := 0.7
+const SIZE := 0.595
 const WalkerFx := preload("res://src/client/walker_fx.gd")
 
 ## Faster than others walk, slower than they sprint: it has no sprint and no slide.

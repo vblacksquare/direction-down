@@ -24,7 +24,7 @@ const HEAD_ON := 0.35
 const BLOCKED := 1.0
 ## How much farther than RIDE the wall ahead may be, and how far a surface may fall away before the body loses it, metres.
 const GRAB := 0.15
-const REACH := 0.35
+const REACH := 0.45
 ## Seconds after letting go in which it takes hold of nothing.
 const REST := 0.25
 ## How fast the direction the camera's shoulder goes by follows the surface, radians a second.
@@ -40,18 +40,22 @@ const SHOULDER_SIDE := 0.6
 const LEAP_LEFT := 0.45
 
 ## What the legs step over on the ground: this much higher than where they stand, and this much lower, metres.
-const STEP_UP := 1.0
-const STEP_DOWN := 0.8
+const STEP_UP := 1.35
+const STEP_DOWN := 1.1
 ## The ground is felt along the way at these distances, metres, and beside it at SIDES. A bump counts for less the farther
 ## it is: by BEND times the square of the distance, so the body goes over an edge in an arc.
-const FEELERS := [-0.9, -0.6, -0.3, 0.0, 0.3, 0.6, 0.9, 1.2]
-const SIDES := [-0.45, 0.45]
+const FEELERS := [-1.05, -0.7, -0.35, 0.0, 0.35, 0.7, 1.05, 1.4]
+const SIDES := [-0.55, 0.55]
 const BEND := 0.6
-## An enemy too big to step over is climbed once it is this near ahead (m), rising at ENEMY_CLIMB_SPEED m/s and going on
-## at ENEMY_CLIMB_PACE of its speed meanwhile.
+## An enemy too big to step over is climbed once it is this near ahead (m), rising at CLIMB_SPEED m/s and going on at
+## CLIMB_PACE of its speed meanwhile.
 const ENEMY_AHEAD := 0.7
-const ENEMY_CLIMB_SPEED := 6.0
-const ENEMY_CLIMB_PACE := 0.35
+const CLIMB_SPEED := 6.0
+const CLIMB_PACE := 0.35
+## So is a thing of the level no higher than this (a chest, a crate, a low wall), once it is this near: straight up and
+## over, where the keys lead. What is higher is a wall, and is run up.
+const CLIMB_OVER := 2.4
+const THING_AHEAD := 0.95
 ## How fast the body follows the height it should have, radians a second (a spring without a swing).
 const RISE := 17.0
 ## It never comes closer to what is under it or beside it than this, metres.
@@ -182,7 +186,13 @@ static func step(body: CharacterBody3D, frame: Array, wish: Vector3, speed: floa
 		n = Vector3.ZERO
 	if n == Vector3.ZERO and not free and float(g[RESTING]) <= 0.0:
 		var hit := _wall_ahead(space, c, ride, wish, body.velocity, delta)
-		if not hit.is_empty() and not (state["grounded"] and _steps_over(space, c, ride, hit)):
+		var over: bool = not hit.is_empty() and (hit.normal as Vector3).y > -0.4 and buttons & NetConst.BTN_JUMP == 0 \
+			and _climbs_over(space, c, ride, hit, wish)
+		if over and not state["grounded"] and body.velocity.y < CLIMB_SPEED and _top_ahead(space, c, wish, ride) > -INF:
+			# Out of the air as well it pulls itself up over it, and is not led round its sides.
+			state["grounded"] = true
+			g[CARRIED] = true
+		if not hit.is_empty() and not over and not (state["grounded"] and _steps_over(space, c, ride, hit)):
 			g[CARRIED] = false
 			n = hit.normal
 			c += n * (ride - (c - hit.position).dot(n))
@@ -231,8 +241,12 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 		var ahead := c + wish.normalized() * ENEMY_AHEAD * size
 		var feet := c.y - ride
 		var top := field.top_at(ahead.x, ahead.z, INF, feet + STEP_UP * size)
-		if top > feet + STEP_UP * size:
+		# On its way up it climbs on until the rest is a small step, or it would cut through the top of a narrow one.
+		if top > feet + STEP_UP * size * (0.5 if g[CARRIED] and rise > CLIMB_SPEED * 0.9 else 1.0):
 			climb = top
+	var thing := climb == -INF
+	if thing:
+		climb = _top_ahead(space, c, wish, ride)
 	var under := _carrying(space, c, c, ride, field)
 	if not g[CARRIED] and climb == -INF and (is_nan(under) or c.y - under > ride + TOUCH * size):
 		return false
@@ -240,8 +254,11 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 	var way := v.normalized() if v.length_squared() > 0.04 else Vector3.ZERO
 	var from := c
 	if climb > -INF:
-		rise = minf(ENEMY_CLIMB_SPEED, (climb + ride - c.y) / delta)
-		c += v * ENEMY_CLIMB_PACE * delta
+		rise = minf(CLIMB_SPEED, (climb + ride - c.y) / delta)
+		var on := c + v * CLIMB_PACE * delta
+		# Up along the side of a thing, not pushed off along it.
+		if not thing or _nearest(space, on, CLEAR * size).is_empty():
+			c = on
 	else:
 		var goal := _height(space, c, v * (2.0 / RISE), way, ride, field)
 		if is_nan(goal):
@@ -274,30 +291,33 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 		var feet := c.y - ride
 		var back := field.top_at(c.x, c.z, feet + STEP_UP * size, feet + STEP_UP * size)
 		var floor_y := _ground(space, c, c, ride)
-		on_back = climb > -INF or back > -INF and back >= feet - STEP_DOWN * size and (is_nan(floor_y) or back > floor_y + 0.05)
+		on_back = climb > -INF and not thing or back > -INF and back >= feet - STEP_DOWN * size and (is_nan(floor_y) or back > floor_y + 0.05)
 	if on_back or state["on_back"]:
 		PlayerMotor.step_off_or_on(body, backs, state, on_back)
 	return true
 
 
-## The ground at `at` or the back of an enemy there, whichever is higher, as far as the legs of a body at `c` reach.
+## The ground at `at` or the back of an enemy there, whichever is higher, as far as the legs of a body at `c` reach up and
+## down: an enemy at the foot of the roof it steps off is not what it stands on.
 static func _carrying(space: PhysicsDirectSpaceState3D, c: Vector3, at: Vector3, ride: float, field: BackField) -> float:
 	var ground := _ground(space, c, at, ride)
 	if field == null:
 		return ground
 	var reach := c.y + (STEP_UP - RIDE) * ride / RIDE
 	var back := field.top_at(at.x, at.z, reach, reach)
-	return back if back > -INF and (is_nan(ground) or back > ground) else ground
+	var lowest := c.y - ride - STEP_DOWN * ride / RIDE
+	return back if back >= lowest and (is_nan(ground) or back > ground) else ground
 
 
 ## How high the ground is that carries a body at `c` once it has gone `lead` farther: no lower than any bump round it, less
-## how far away that is. NAN: nothing carries it.
+## how far away that is. NAN: nothing carries it. way: where it goes, zero if it stands.
 static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3, way: Vector3, ride: float,
 		field: BackField = null) -> float:
 	var size := ride / RIDE
 	var best := NAN
 	var before := false
 	var behind := false
+	var moves := way != Vector3.ZERO
 	var at := lead.dot(way)
 	var points: Array[Vector2] = []
 	if way == Vector3.ZERO:
@@ -322,15 +342,22 @@ static func _height(space: PhysicsDirectSpaceState3D, c: Vector3, lead: Vector3,
 			before = true
 		else:
 			behind = true
-	return best if before and behind else NAN
+	# On its way up over an edge there is nothing under it or behind it yet.
+	return best if before and (behind or moves) else NAN
 
 
 ## The top of the ground at `at`, as far as the legs of a body at `c` reach up and down; NAN if there is none, or a wall
 ## is in between.
 static func _ground(space: PhysicsDirectSpaceState3D, c: Vector3, at: Vector3, ride: float) -> float:
 	var size := ride / RIDE
-	var over := Vector3(at.x, c.y + (STEP_UP - RIDE + 0.1) * size, at.z)
-	if not over.is_equal_approx(c) and not _ray(space, c + Vector3.UP * (STEP_UP - RIDE) * size, over).is_empty():
+	# Under a low ceiling the legs reach no higher than that.
+	var up := (STEP_UP - RIDE + 0.1) * size
+	var roof := _ray(space, c, c + Vector3.UP * up)
+	if not roof.is_empty():
+		up = maxf((roof.position as Vector3).y - c.y - 0.05 * size, 0.0)
+	var over := Vector3(at.x, c.y + up, at.z)
+	var from := c + Vector3.UP * up
+	if not over.is_equal_approx(from) and not _ray(space, from, over).is_empty():
 		return NAN
 	var hit := _ray(space, over, Vector3(at.x, c.y - ride - STEP_DOWN * size, at.z))
 	return (hit.position as Vector3).y if not hit.is_empty() and (hit.normal as Vector3).y > 0.05 else NAN
@@ -346,6 +373,34 @@ static func _steps_over(space: PhysicsDirectSpaceState3D, c: Vector3, ride: floa
 		if is_nan(_ground(space, c, hit.position + into * far * ride / RIDE, ride)):
 			return false
 	return true
+
+
+## Whether what the body runs into is climbed over, not run up as a wall: where the keys lead or, brushed by a shoulder,
+## straight at it.
+static func _climbs_over(space: PhysicsDirectSpaceState3D, c: Vector3, ride: float, hit: Dictionary, wish: Vector3) -> bool:
+	return _top_ahead(space, c, wish, ride) > -INF \
+		or _top_ahead(space, c, (hit.normal as Vector3) * Vector3(-1.0, 0.0, -1.0), ride) > -INF
+
+
+## The top of a thing ahead where the keys lead that is too high to step over but low enough to climb over (CLIMB_OVER),
+## with room over it for the body; -INF if there is none.
+static func _top_ahead(space: PhysicsDirectSpaceState3D, c: Vector3, wish: Vector3, ride: float) -> float:
+	if wish.length_squared() < 0.01:
+		return -INF
+	var size := ride / RIDE
+	var way := wish.normalized()
+	var step := c + Vector3.UP * (STEP_UP - RIDE) * size
+	var ahead := way * THING_AHEAD * size
+	if _ray(space, step - Vector3.UP * CLEAR * size, step - Vector3.UP * CLEAR * size + ahead).is_empty() \
+			and _ray(space, c, c + ahead).is_empty():
+		return -INF  # nothing in its way: the usual case, and all it costs
+	var over := c + Vector3.UP * (CLIMB_OVER - RIDE + CLEAR) * size
+	if not _ray(space, c, over).is_empty() or not _ray(space, over, over + ahead).is_empty():
+		return -INF
+	var hit := _ray(space, over + ahead, step + ahead)
+	if hit.is_empty() or (hit.normal as Vector3).y < STEEP or (hit.position as Vector3).y > c.y + (CLIMB_OVER - RIDE) * size:
+		return -INF
+	return (hit.position as Vector3).y
 
 
 ## One step along the surface with the normal `n`.
@@ -477,6 +532,8 @@ static func _wall_ahead(space: PhysicsDirectSpaceState3D, c: Vector3, ride: floa
 	var far := ride + GRAB * ride / RIDE + maxf(v.dot(way), 0.0) * delta
 	for low: float in [0.0, 0.6]:
 		var from := c - Vector3.UP * ride * low
+		if low > 0.0 and not _ray(space, c, from - Vector3.UP * ride * 0.15).is_empty():
+			continue  # in what it stands on, or right at it: from there it would take hold of the underside of a thin roof
 		var hit := _ray(space, from, from + way * far)
 		if not hit.is_empty() and (hit.normal as Vector3).y < STEEP and (hit.normal as Vector3).dot(way) < -HEAD_ON:
 			return hit
