@@ -25,6 +25,8 @@ const FADE := 0.3
 const COUNT_TIME := 1.1
 ## The stats of which the most among the players is marked.
 const RACED: Array[String] = ["kills", "damage", "picked"]
+## More players than one row of cards holds get smaller numbers, so that the next row shows more of itself.
+const ROOMY_CARDS := 4
 
 var again_button: Button
 var menu_button: Button
@@ -46,6 +48,7 @@ var _counting: Array = []
 var _revealing := false
 ## Stat -> the most any player has of it; empty with one player.
 var _most: Dictionary = {}
+var _crowded := false
 
 
 func _init() -> void:
@@ -152,6 +155,7 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	Modal.clear(cards)
 	_counting.clear()
 	_most.clear()
+	_crowded = (summary.players as Array).size() > ROOMY_CARDS
 	if (summary.players as Array).size() > 1:
 		for stat: String in RACED:
 			_most[stat] = (summary.players as Array).map(func(e: Dictionary) -> int: return int(e[stat])).max()
@@ -260,7 +264,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("v_separation", -6)
+	grid.add_theme_constant_override("v_separation", -5 if _crowded else -6)
 	box.add_child(grid)
 	for row: Array in [["RUN_KILLS", "kills"], ["RUN_DAMAGE", "damage"], ["RUN_TAKEN", "taken"],
 			["RUN_DEATHS", "deaths"], ["RUN_PICKED", "picked"]]:
@@ -269,7 +273,7 @@ func _card(entry: Dictionary, own: bool) -> Control:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(key)
 		var best_of_all: bool = row[1] in _most and int(entry[row[1]]) == _most[row[1]] and _most[row[1]] > 0
-		var value := HudStyle.caption(23, UiStyle.gold if best_of_all else UiStyle.bone)
+		var value := HudStyle.caption(18 if _crowded else 23, UiStyle.gold if best_of_all else UiStyle.bone)
 		value.text = str(entry[row[1]])
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(value)
