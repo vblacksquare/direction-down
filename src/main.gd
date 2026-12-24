@@ -226,6 +226,7 @@ func _load_modpack() -> Dictionary:
 		elif info.side != entry.side:
 			result.error = "modpack mod '%s': side is '%s' in server.cfg but '%s' in mod.json" % [
 				entry.id, entry.side, info.side]
+	result.mods = Modpack.with_sources(result.mods, Mods.loaded)
 	var listed: Array = result.mods.map(func(e: Dictionary) -> String: return e.id)
 	for info in Mods.loaded:
 		if info.side == "both" and not info.builtin and info.id not in listed:

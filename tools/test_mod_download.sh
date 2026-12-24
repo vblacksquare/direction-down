@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The server's modpack names a mod the client lacks: the client downloads it from a local mock of
-# GitHub Releases, restarts and joins. Also checks the failure case. Run from anywhere.
+# GitHub Releases, restarts and joins. Also checks the failure case, and a host without a server.cfg, whose game
+# only remembers where the mod came from. Run from anywhere.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 source "$root/tools/tests/lib/common.sh"
@@ -34,8 +35,14 @@ pids+=($!)
 pids+=($!)
 sleep 2
 
-client() { # client <mods dir> <api url> <log>
-	"$godot" --headless --path "$root" -- --connect=127.0.0.1:$port --bot --name=Tester \
+# The one a player starts with "Play": it knows the mod's release from its own mods.cfg.
+printf '[sources]\n\nexample_shock="test/shock@v1.0.0"\n' > "$work/host_mods.cfg"
+"$godot" --headless --path "$root" -- --server --local --no-lobby --port=$((port + 1)) --mods-dir="$work/server_mods" \
+	--mods-cfg="$work/host_mods.cfg" >"$work/host.log" 2>&1 &
+pids+=($!)
+
+client() { # client <mods dir> <api url> <log> [port]
+	"$godot" --headless --path "$root" -- --connect=127.0.0.1:${4:-$port} --bot --name=Tester \
 		--mods-dir="$1" --mods-cfg="$work/client_mods.cfg" --mods-api="$2" --accept-mods \
 		--quit-after-sec=15 >"$3" 2>&1
 }
@@ -63,5 +70,16 @@ grep -q 'example_shock="test/shock@v1.0.0"' "$work/client_mods.cfg" || fail "whe
 grep -q "restarting with mods: example_shock" "$work/client.log" || fail "no restart"
 grep -q "joined as Tester" "$work/server.log" || fail "server did not accept the client"
 grep -q "\[report\] client Tester" "$work/client.log" || fail "client did not play"
+
+# The host's mod, by the release the host has it from.
+rm -f "$work/client_mods.cfg"
+client "$work/friend_mods" "http://127.0.0.1:$http" "$work/friend.log" $((port + 1)) || true
+for _ in $(seq 20); do
+	grep -q "\[report\] client" "$work/friend.log" && break
+	sleep 1
+done
+grep -q "is not in the modpack" "$work/host.log" && fail "the host does not offer its mod"
+[ -f "$work/friend_mods/example_shock.pck" ] || fail "the host's mod is not downloaded"
+grep -q "joined as Tester" "$work/host.log" || fail "the host did not accept the friend"
 grep -h "SCRIPT ERROR" "$work"/*.log && fail "script errors"
 echo "PASS"

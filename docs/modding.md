@@ -578,6 +578,10 @@ Weapons of your own should hit what `world.melee_bodies(player, reach, half_angl
 other players. `melee_targets` and `aim_ray` see enemies only. `aim_ray` and `shot_ray` take `wide` last: metres beside an enemy that
 still count as a hit. `world.chain_targets(from, reach, jumps, skip)` picks the enemies for a chain of lightning.
 
+A mod that `server.cfg` does not name is offered too if its release is known: the mods menu and the client write down where
+they got a mod (`[sources]` in `mods.cfg`), and for the rest the `repo` of `mod.json` counts, with the tag `v<version>`. So
+friends of a player who pressed Play can get that player's mods. An entry of `server.cfg` goes first.
+
 The server does not download anything itself: put the same packs into its `mods/` folder. It refuses to
 start if a listed `server` or `both` mod is not loaded.
 
