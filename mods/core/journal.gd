@@ -76,6 +76,7 @@ func _records() -> void:
 	_record("letter", "cleared:3")
 	_record("stone_tree", stone)
 	_record("biologist", "boss:rotten_treant")
+	_record("chain_order", "boss:guardian", {"needs": {"planets": ["native_city"]}})
 	_record("stone_stayed", stone)
 	_record("stone_left", stone)
 	_record("return", "won")
