@@ -650,15 +650,17 @@ class Aura extends Node3D:
 		Me._play(world, "treant_fall", {"position": at, "height": 9.0 * size, "radius": 3.5 * size, "count": 70.0})
 		var later := Me.Later.new()
 		world.fx_root().add_child(later)
-		# as its roar clip throws it open
+		# as its roar clip throws it open. It may be dead by then and this node gone, so `world` is not asked for there.
+		var here := world
 		later.after(0.7, func() -> void:
-			Me._play(world, "treant_roar", {"position": at, "radius": 26.0})
-			Me._play(world, "treant_shafts", {"position": at, "radius": 5.5 * size, "count": 14, "height": 7.0 * size,
+			Me._play(here, "treant_roar", {"position": at, "radius": 26.0})
+			Me._play(here, "treant_shafts", {"position": at, "radius": 5.5 * size, "count": 14, "height": 7.0 * size,
 				"seconds": 1.8})
-			Me._shake(world, at, 1.0, 70.0))
+			Me._shake(here, at, 1.0, 70.0))
 
 
-## Calls what it was given after a while, unless the world is paused; goes when nothing is left.
+## Calls what it was given after a while, unless the world is paused; goes when nothing is left. A lambda that uses a
+## member of a node reads freed memory once that node is gone (is_valid does not tell), so give it local variables only.
 class Later extends Node3D:
 	var _left: Array = []  # [seconds, Callable]
 
