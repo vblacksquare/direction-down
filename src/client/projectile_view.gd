@@ -182,7 +182,8 @@ func shell_burst(def: ProjectileDef, at: Vector3, radius: float) -> void:
 	# A shell of fire flashes and throws sparks over the dust; a rock only breaks.
 	if def.glow > 0.0:
 		var motes := FxMotes.of(self)
-		var above := at + Vector3(0.0, 0.5, 0.0)
+		# High enough that the ground does not cut the flash off in a straight line.
+		var above := at + Vector3(0.0, maxf(0.5, radius * 0.36), 0.0)
 		motes.star(above, Color(def.color, 0.8 * Access.flash()), radius * 0.8, 0.13)
 		for n in FxMotes.some(16.0, at):
 			var way := Vector3(randf_range(-1.0, 1.0), randf_range(0.15, 1.0), randf_range(-1.0, 1.0)).normalized()
