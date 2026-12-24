@@ -36,13 +36,14 @@ on your own machine before a release, or on GitHub by hand: **Actions**, `CI`, *
 
 ## The repositories
 
-The work goes on in a private repository, `direction-down-dev`: the history, all the sounds, the checks and the
-releases. `direction-down` is its public copy, without the history and the workflows. This brings a folder with the copy up
-to date; look at it, commit and push there:
+This one, `direction-down`, is public with its whole history: whatever is pushed here can be read and copied by anyone,
+for good. So every sound needs a known origin; the checks stop at one without a recipe:
 
 ```bash
-tools/public_copy.py ../direction-down-public
+python3 tools/ci/check_sounds.py
 ```
+
+Commit with the address GitHub hides your own behind (*Settings*, *Emails*): a commit shows it to everyone.
 
 The example mods have public repositories too, one each, made from `mods_src/` by `tools/mod_repos.py`.
 
@@ -73,20 +74,15 @@ Once, in this order. `you` is your GitHub account.
 
 1. Turn on two-factor sign-in for your GitHub account: whoever can publish there can run programs on your
    players' computers (the client's README, "What the hashes protect from").
-2. Create three repositories, all left empty: no README, licence or `.gitignore`.
+2. Create two repositories, both left empty: no README, licence or `.gitignore`.
 
-   * `you/direction-down-dev`, **private**: this one, with the history. Public it must not be: its older commits
-     hold sounds whose licence does not let them be passed on as files, and every commit carries its author's name and
-     address.
-   * `you/direction-down`, **public**: a copy of the sources without the history, made by `tools/public_copy.py`. Nothing is
-     built from it.
+   * `you/direction-down`, **public**: this one.
    * `you/direction-down-client`, **public**: the client's sources and the releases of both, the client and the game.
      Players download without signing in.
-3. In the private one, *Settings*, *Secrets and variables*, *Actions*: a variable `RELEASES_REPO` with the value
+3. In the first one, *Settings*, *Secrets and variables*, *Actions*: a variable `RELEASES_REPO` with the value
    `you/direction-down-client`, and a secret `RELEASES_TOKEN`: a fine-grained personal access token for that one
    repository with *Contents: Read and write* and nothing else. It expires, a year from now at the latest: make a new
-   one then. GitHub gives a private repository 2,000 free minutes of Actions a month, and one run with every
-   test takes well over an hour; a public one has no such limit.
+   one then. Without the token a release is made on your own computer, with `tools/release.sh`.
 4. In the folder of the client, put its address into `github.json` (`"repo": "you/direction-down-client"`) and commit. A
    released client gets the address by itself; this is for running it from the sources. Then:
 
@@ -110,7 +106,7 @@ Once, in this order. `you` is your GitHub account.
 6. In the folder of the game, push `main` only (every pushed branch runs the checks):
 
    ```bash
-   git remote add origin git@github.com:you/direction-down-dev.git
+   git remote add origin git@github.com:you/direction-down.git
    git push -u origin main
    ```
 

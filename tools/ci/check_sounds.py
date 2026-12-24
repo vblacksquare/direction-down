@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Stops at a sound nobody knows the origin of. The repository is public, so every sound in it is handed on as a file.
+
+    python3 tools/ci/check_sounds.py        (exits with 1 and names them)
+
+A sound has to come from a recipe in tools/sounds/ (its recordings are in the public domain, tools/sounds/recordings.tsv)
+or from the music, which is our own. Example mods keep theirs in mods_src/.
+"""
+
+import ast
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+AUDIO = (".wav", ".ogg", ".mp3", ".flac")
+SOUNDS = "mods/core/sounds/"
+OWN = (SOUNDS + "music/", "mods_src/")
+
+
+def recipes():
+    """The names of the sounds that have a recipe."""
+    out = set()
+    folder = os.path.join(ROOT, "tools/sounds")
+    for file in sorted(os.listdir(folder)):
+        if not file.endswith(".py"):
+            continue
+        with open(os.path.join(folder, file), encoding="utf-8") as f:
+            body = ast.parse(f.read()).body
+        for node in body:
+            if isinstance(node, ast.FunctionDef) and any(
+                    getattr(d.func if isinstance(d, ast.Call) else d, "id", "") == "sound" for d in node.decorator_list):
+                out.add(node.name)
+    return out
+
+
+def main():
+    files = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], check=True, capture_output=True, text=True).stdout
+    known, unknown, count = recipes(), [], 0
+    for path in files.split("\0"):
+        if not path.lower().endswith(AUDIO):
+            continue
+        count += 1
+        if path.startswith(OWN):
+            continue
+        name = os.path.splitext(os.path.basename(path))[0]
+        if not path.startswith(SOUNDS) or not {name, re.sub(r"_loop$", "", name), re.sub(r"_\d+$", "", name)} & known:
+            unknown.append(path)
+    if unknown:
+        sys.exit("check_sounds: no recipe says where these come from:\n  " + "\n  ".join(sorted(unknown)))
+    print("check_sounds: %d sounds, the origin of each is known" % count)
+
+
+main()

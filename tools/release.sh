@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes a release of the game that the client can download, and publishes it. The workflow of the private repository
+# Makes a release of the game that the client can download, and publishes it. The workflow release.yml
 # does it for a tag; on your own computer the same commands do it without one.
 #
 #   tools/release.sh make VERSION [COMMIT]   exports COMMIT (HEAD) for every system and makes the files of the release
