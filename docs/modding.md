@@ -282,10 +282,33 @@ as `{name}` from `values`, as in `DESC` (without a phrase and stats, the first l
 without Russian texts shows those of its first language. The mod lower in the order wins, so a mod can also reword
 the game or another mod.
 
-To translate the game, make a `client` mod with `"languages": ["en"]` and a `lang/en.json` that has the keys of
-`mods/core/lang/ru.json`, and `LANGUAGE_NAME`, the language's own name for itself ("English"). That key puts the
-language on the settings page (it appears there once there are two); a mod that only translates its own items leaves it
-out. The game starts in the system's language if somebody brings it, and a change applies on restart.
+The game itself speaks Russian and English. On the settings page the player picks one of these, a language a mod
+brought, or "as the system": a language of the system's that somebody brings, otherwise Russian for a Russian,
+Ukrainian or Belarusian system and English for the rest. `--lang=xx` after `--` overrides the setting for a run. A
+change applies at once.
+
+**Add a language to the game.** Make a mod with `"side": "client"`, `"languages": ["de"]` and `lang/de.json`, a
+`{"KEY": "text"}` file with the keys of `mods/core/lang/en.json`. It must have `LANGUAGE_NAME`, the language's own name
+for itself ("Deutsch"): that key puts the language on the settings page. Keys you leave out are shown in Russian.
+
+**Translate another mod.** The same, with the keys of that mod's `lang/` files; add `"optional": ["that_mod"]` so yours
+loads after it. Leave `LANGUAGE_NAME` out if the game already speaks the language: a `client` mod with `lang/en.json`
+translates a Russian mod into English. A mod that only translates its own content leaves it out too.
+
+What a translation has to keep:
+
+- the values a text takes: `{name}`, `{0}`, `%s`, `%d` (the `%` ones in the same order, a percent sign as `%%`), tags
+  and line breaks;
+- the leading and trailing spaces of a text, where it has them;
+- an elite's name may be `"m|f|n"` forms, chosen by the enemy's `ENEMY_<ID>_GENDER` (`m`, `f` or `n`); a language
+  without grammatical gender gives one form.
+
+[glossary-en.md](glossary-en.md) has the terms and the voice of the English. `tools/tests/translations.gd` checks the
+game's own two dictionaries and names every key that lacks a text in one of them.
+
+**Text your code writes.** A `Control` whose text is a bare key follows a change of language by itself. What you compose
+(`tr()` with values) you have to write again on `NOTIFICATION_TRANSLATION_CHANGED`. The game's screens are built anew
+on a change, so their hooks (`menu.ready`, `lobby.ready`, `settings.page` and the others) fire again with new boxes.
 
 ## Build and install
 
