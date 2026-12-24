@@ -3460,6 +3460,11 @@ boss point at all (the planet is won some other way, see [Objectives](#objective
 name planets itself (since API 1.21), `boss: {"planets": ["ashen_coast"]}`, and waits there beside the planet's own; it waits on no
 other planet. The console's `boss start <enemy id>` (and the launch flag `--test-boss=<enemy id>`) calls any boss to
 the point of the level one is on.
+A boss that lies hidden under its point before the fight says so with `boss: {"sleeps": {"planet": "my_planet",
+"wake": "wake"}}` (since API 1.21): at that planet's point its arrival begins with the model's clip `wake`, which should
+end in the pose the arrival's own clip has at that moment, and the figure turns from facing the middle of the map to
+whoever called it. What is seen there before is the mod's to draw; the base game's Guardian does it in
+`mods/core/guardian_sleep.gd`.
 
 **Cover against beams.** Since API 1.21 a telegraph of a `beams` attack may carry `cover`, boxes `[centre, size, yaw]`: a beam stops
 at a box it would pass through, and whoever stands behind it is not hurt. A handler of `enemy.telegraph` fills it and

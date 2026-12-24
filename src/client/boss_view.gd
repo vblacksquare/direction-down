@@ -598,7 +598,12 @@ func _show_arrival(data: Dictionary) -> void:
 		if Vector2(there.x - at.x, there.z - at.z).length() > 1.0:
 			continue
 		world.enemy_view.need(boss.id)
-		world.enemy_view.arrive(boss.id, def.anim, at, data.yaw, data.windup)
+		# The point's own boss may have lain under the point until now (EnemyDef.boss "sleeps").
+		var sleeps: Dictionary = boss.boss.get("sleeps", {})
+		var woken: bool = int(fight.get("id", 0)) == 0 and PlanetDef.current != null \
+			and str(sleeps.get("planet", "")) == PlanetDef.current.id
+		world.enemy_view.arrive(boss.id, def.anim, at, data.yaw, data.windup, str(sleeps.get("wake", "")) if woken else "",
+			BossFight.lair_yaw(at) if woken else NAN)
 		return
 
 

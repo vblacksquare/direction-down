@@ -53,6 +53,34 @@ const LINEUP := [
 	[14.0, "end", 0],
 ]
 
+## The city's square before the fight, from 100, 40 and 10 metres, and the waking (--film-mode=sleep with
+## --test-planet=native_city). "stand": the player is put so many metres from the point, towards the landing.
+const SLEEP := [
+	[0.0, "stand", 100.0],
+	[3.0, "shot", "sleep_100"],
+	[3.5, "stand", 40.0],
+	[6.5, "shot", "sleep_40"],
+	[7.0, "stand", 11.0],
+	[8.5, "shot", "sleep_10a"],
+	[9.5, "shot", "sleep_10b"],
+	[10.5, "shot", "sleep_10c"],
+	[11.0, "stand", 24.0],
+	[13.0, "call", 0],
+	[13.3, "shot", "wake_00"],
+	[14.1, "shot", "wake_01"],
+	[14.6, "shot", "wake_02"],
+	[15.1, "shot", "wake_03"],
+	[15.6, "shot", "wake_04"],
+	[16.1, "shot", "wake_05"],
+	[16.6, "shot", "wake_06"],
+	[17.2, "shot", "wake_07"],
+	[17.9, "shot", "wake_08"],
+	[18.4, "shot", "wake_09"],
+	[19.5, "shot", "wake_10"],
+	[21.0, "shot", "wake_11"],
+	[24.0, "end", 0],
+]
+
 var _shot := 0
 var _mine := 0
 
@@ -60,19 +88,30 @@ var _mine := 0
 func _ready() -> void:
 	super()
 	if _role != "":
-		_steps = LINEUP if Net.arg("film-mode", "") == "lineup" else FIGHT
+		_steps = {"lineup": LINEUP, "sleep": SLEEP}.get(Net.arg("film-mode", ""), FIGHT)
 
 
 func _direct() -> void:
 	var w := world()
 	if w and tick >= PREROLL:
-		while _next < _steps.size() and seconds() >= float(_steps[_next][0]) and str(_steps[_next][1]) in ["call", "lineup"]:
+		while _next < _steps.size() and seconds() >= float(_steps[_next][0]) \
+				and str(_steps[_next][1]) in ["call", "lineup", "stand"]:
 			if _steps[_next][1] == "call":
 				w.boss_fight.activate({"kind": "none", "id": 0}, "guardian")
+			elif _steps[_next][1] == "stand":
+				_stand(w, float(_steps[_next][2]))
 			else:
 				_line_up(w)
 			_next += 1
 	super()
+
+
+func _stand(w: World, metres: float) -> void:
+	var from := w.boss_fight.point()
+	var at := from - Vector3(from.x, 0.0, from.z).normalized() * metres
+	at.y = w.level.height_at(at.x, at.z) + 0.05
+	for player: Player in w.players.values():
+		player.teleport(at)
 
 
 func _line_up(w: World) -> void:

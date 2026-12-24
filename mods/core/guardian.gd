@@ -11,6 +11,7 @@ extends RefCounted
 ## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the other bosses.
 
 const GuardianFx := preload("guardian_fx.gd")
+const GuardianSleep := preload("guardian_sleep.gd")
 
 const ID := "guardian"
 ## The yellow item every living player gets when it falls.
@@ -52,6 +53,7 @@ func _init(p_api: ModApi) -> void:
 func register() -> void:
 	_sounds()
 	GuardianFx.register(api)
+	GuardianSleep.register(api, ID, PLANET)
 	_shapes()
 	_attacks()
 	_items()
@@ -212,6 +214,8 @@ func _guardian() -> void:
 		"death_view": GuardianFx.dies,
 		"boss": {
 			"planets": [PLANET],
+			# It lies under the point before it is called (guardian_sleep.gd).
+			"sleeps": {"planet": PLANET, "wake": "wake"},
 			"phases": [
 				{"below": 1.0, "items": {"guardian_fetters": 1}, "name_key": "PHASE_GUARDIAN_CHAINED",
 					"attacks": ["guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap"]},
