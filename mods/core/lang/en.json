@@ -2133,6 +2133,8 @@
 	"SERVERS_FULL": "full",
 	"JOIN_FAILED_TITLE": "Could not join",
 	"JOIN_FAILED_NO_ANSWER": "Server %s does not answer. Check the address and that the server is running.",
+	"JOIN_FAILED_REFUSED": "macOS does not let the game into the local network, so %s is out of reach. Open the settings, find Local Network there, turn on Direction Down and Direction Down Client and try again.",
+	"JOIN_FAILED_SETTINGS": "Open the settings",
 	"JOIN_FAILED_RETRY": "Retry",
 	"JOIN_FAILED_CLOSE": "Close",
 	"HUD_OPEN_OBJECT_CURRENCY": "[%s] Open: %s for %d (%s)",

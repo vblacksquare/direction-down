@@ -182,7 +182,9 @@ on the first free UDP port of 26990–26999: its name (`"server_name"` in `"sett
 many play, the mode, level, difficulty, version and mods. `"announce": false` or `--no-announce` turns that off; a
 server on the internet needs these ports open as well for those who saved it to see its state (joining needs only
 the game port). The client asks the local network by broadcast, and beyond it only the servers the player saved.
-When joining fails the game says why and offers to try again.
+When joining fails the game says why and offers to try again. On a Mac that may be the system: it asks once whether the
+program may use the local network, a VPN among them, and drops what the game sends until the player allows it
+(`src/client/local_network.gd`).
 
 The local server listens on every network interface, so friends in the same network connect to the address the
 lobby shows (the system firewall may ask once). A host who leaves a run alone stops it at once; with others still

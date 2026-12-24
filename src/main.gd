@@ -106,7 +106,7 @@ func _process(_delta: float) -> void:
 		and not ModStart.of_local_server(Net.local_server_pid).is_empty()
 	if _deadline > 0 and (died or Time.get_ticks_msec() > _deadline) and _rejoin_port == 0:
 		Net.disconnect_from_server()
-		_join_failed(tr("JOIN_FAILED_NO_ANSWER") % _address)
+		_not_answered()
 	if Perf.enabled and world and not world.is_server and world.enemy_view:
 		Perf.value("fps", Performance.get_monitor(Performance.TIME_FPS))
 		Perf.maybe_report("client", "enemies=%d process=%.2fms draw_calls=%d | " % [
@@ -384,15 +384,21 @@ func _on_connection_failed() -> void:
 		if address == _address:
 			_connect(address)
 		return
-	_join_failed(tr("JOIN_FAILED_NO_ANSWER") % _address)
+	_not_answered()
+
+
+func _not_answered() -> void:
+	var refused := ServerFinder.is_local(_address) and not _address.begins_with("127.") and LocalNetwork.refused()
+	_join_failed(tr("JOIN_FAILED_REFUSED" if refused else "JOIN_FAILED_NO_ANSWER") % _address, true, refused)
 
 
 ## Says why joining did not work and, unless it is no use, offers to try the same server again.
-func _join_failed(text: String, retry: bool = true) -> void:
+## refused: the system does not let the game into the local network, its settings do.
+func _join_failed(text: String, retry: bool = true, refused: bool = false) -> void:
 	var address := _address
 	_deadline = 0
 	_address = ""
-	print("[client] cannot connect to %s" % address)
+	print("[client] cannot connect to %s%s" % [address, ": the system does not let the game into the network" if refused else ""])
 	if Net.has_arg("bot"):
 		get_tree().quit(1)
 		return
@@ -401,7 +407,7 @@ func _join_failed(text: String, retry: bool = true) -> void:
 		return
 	menu.set_failure(text)
 	if retry:
-		menu.open_join_failed(text).retry_requested.connect(_connect.bind(address))
+		menu.open_join_failed(text, refused).retry_requested.connect(_connect.bind(address))
 
 
 ## Whether the server this game started never got through starting its mods; if so, says so and offers the way out.

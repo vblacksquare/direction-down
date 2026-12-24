@@ -2133,6 +2133,8 @@
 	"SERVERS_FULL": "мест нет",
 	"JOIN_FAILED_TITLE": "Не получилось войти",
 	"JOIN_FAILED_NO_ANSWER": "Сервер %s не отвечает. Проверьте адрес и что сервер запущен.",
+	"JOIN_FAILED_REFUSED": "macOS не пускает игру в локальную сеть, поэтому до %s не дойти. Откройте настройки, найдите там «Локальная сеть», включите Direction Down и Direction Down Client и попробуйте снова.",
+	"JOIN_FAILED_SETTINGS": "Открыть настройки",
 	"JOIN_FAILED_RETRY": "Повторить",
 	"JOIN_FAILED_CLOSE": "Закрыть",
 	"HUD_OPEN_OBJECT_CURRENCY": "[%s] Открыть: %s — %d (%s)",
