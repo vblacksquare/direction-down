@@ -6,8 +6,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 
 #include "city_turn.gdshaderinc"
 
-uniform vec3 smoke : source_color = vec3(0.3, 0.31, 0.4);
-uniform float strength = 0.34;
+uniform vec3 smoke : source_color = vec3(0.56, 0.58, 0.72);
+uniform float strength = 0.46;
 
 varying float lit;
 varying float rise;
@@ -44,5 +44,6 @@ void fragment() {
 	float facing = smoothstep(0.05, 0.35, abs(dot(face, normalize(VIEW))));
 	ALBEDO = smoke;
 	ALPHA = strength * lit * facing * pow(max(side, 0.0), 1.4) * smoothstep(0.0, 0.12, rise) * (1.0 - smoothstep(0.45, 1.0, rise))
-			* smoothstep(0.2, 0.75, curl);
+			* smoothstep(0.1, 0.6, curl)
+			* smoothstep(3.0, 18.0, -VERTEX.z);
 }
