@@ -20,7 +20,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "mods_src")
 TEMPLATE = os.path.join(ROOT, "templates", "mod-template")
-FROM_TEMPLATE = [".gitignore", ".github/workflows/release.yml", "tools/pack_mod.gd"]
+FROM_TEMPLATE = [".gitignore", ".github/workflows/release.yml", "tools/pack_mod.gd", "tools/release.sh"]
 KEEP = {".git", ".godot", "build"}
 
 README = """# {name}

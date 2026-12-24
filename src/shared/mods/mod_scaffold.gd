@@ -31,6 +31,10 @@ static func make(id: String, folder: String) -> String:
 		if out == null:
 			return "cannot write %s" % to
 		out.store_buffer(data)
+		out.close()
+		if file.get_extension() == "sh":
+			# 755; a system without such permissions leaves the file as it is.
+			FileAccess.set_unix_permissions(to, 493)
 	return "" if ModStubs.write(folder) > 0 else "cannot write the API stubs into %s" % folder
 
 
