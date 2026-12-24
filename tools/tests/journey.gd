@@ -294,7 +294,13 @@ func _kill_boss() -> void:
 	var fight := _world.boss_fight
 	fight.activate(NOBODY)
 	fight.step(60.0)
-	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": fight.slot}, 1.0e7, "pure", 0.0)
+	# A boss whose phases have a gate stops at the edge of each, and for a moment nothing hurts it.
+	for i in 4:
+		if fight.stage != "fight":
+			break
+		Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": fight.slot}, 1.0e7, "pure", 0.0)
+		for tick in 10:
+			fight.step(1.0)
 	_world.enemies.clear()
 
 

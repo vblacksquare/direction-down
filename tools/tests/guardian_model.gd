@@ -91,6 +91,10 @@ func _setup_view() -> void:
 	_world.add_child(_view)
 	_view.set_process(false)  # stepped by hand
 	_view.setup(true, _world.level)
+	# This planet does not expect it, and its animation would come from a thread a moment later: all here is one frame.
+	for type: int in _view._unloaded.keys():
+		if _view._defs[type].id == _def.id:
+			_view._load_animation(type)
 	_world.enemy_view = _view
 	_boss_view = BossView.new()
 	_world.add_child(_boss_view)
