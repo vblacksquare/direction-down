@@ -182,6 +182,27 @@ The server is the same game, started with:
 External mods (`<id>.pck`) go into a `mods/` folder next to the executable (on macOS:
 `Direction Down.app/Contents/MacOS/mods/`), `server.cfg` next to the server.
 
+### From your own computer
+
+The same release without a workflow, and so without `RELEASES_TOKEN`: the game is exported here and uploaded with the
+account `gh` is signed in with. It needs the export templates and the client's sources beside the game
+(`CLIENT=folder` names another place).
+
+```bash
+NOTES=~/notes.md tools/release.sh make 0.1.0
+```
+
+```bash
+GH_REPO=you/direction-down-client tools/release.sh publish 0.1.0
+```
+
+`make` exports what is committed, not what lies in the folder, and leaves the release in `build/release-0.1.0`: nothing
+is uploaded yet. Run `tools/tests/run_all.sh` and `tools/tests/join_threads.sh` before it. `publish` uploads everything
+(1.7 GB) into a draft, shows it to the world when the last file is there, and only then names the version in
+`versions.json`, which clients read. If it breaks off, delete the draft on the *Releases* page and publish again. Tag the
+commit afterwards (`build/release-0.1.0/commit` says which one), but do not push the tag to a repository whose
+workflow would release it a second time.
+
 ## Exporting locally
 
 Needs the 4.8 export templates (editor: Editor → Manage Export Templates).
