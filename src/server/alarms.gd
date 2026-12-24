@@ -44,7 +44,11 @@ func raise(id: String, quiet: bool = false) -> bool:
 		_retry = RETRY
 		return false
 	raised.append(id)
-	world.push_event(["alarm", id, quiet])
+	# A quiet one is told by its mark alone, so not among the events of the tick: those may be lost.
+	if quiet:
+		world.tell_alarms()
+	else:
+		world.push_event(["alarm", id, false])
 	var players := maxi(world.alive_player_count(), 1)
 	for enemy_id: String in ctx.squad:
 		var enemy: EnemyDef = Content.enemies.get(enemy_id)

@@ -2226,6 +2226,13 @@ func _s_camps(entries: Array) -> void:
 		camp_view.set_all(entries)
 
 
+## Server: everybody is told which alarms are up.
+func tell_alarms() -> void:
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_alarms.rpc_id(rp, director.alarms.raised)
+
+
 ## The alarms up already, for one who joins or comes to a new level.
 @rpc("authority", "reliable")
 func _s_alarms(ids: Array) -> void:
