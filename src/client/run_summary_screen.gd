@@ -414,15 +414,11 @@ func _wide_card(entry: Dictionary, own: bool) -> Control:
 		held.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		held.size_flags_stretch_ratio = 1.5
 		parts.add_child(held)
-		var copies := 0
-		for item: Array in items:
-			copies += int(item[1])
-		var title := _section("SHEET_ITEMS")
-		title.text += " · %d" % copies
-		held.add_child(title)
+		held.add_child(_section("SHEET_ITEMS"))
 		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", ICON_GAP)
-		flow.add_theme_constant_override("v_separation", ICON_GAP)
+		# A pixel closer than elsewhere: two cards at 1152 wide then hold 13 to a row, and nothing scrolls.
+		flow.add_theme_constant_override("h_separation", ICON_GAP - 1)
+		flow.add_theme_constant_override("v_separation", ICON_GAP - 1)
 		held.add_child(flow)
 		var side := HudWidgets.ItemIcon.SIDE if _summary.players.size() == 1 else HudWidgets.ItemIcon.SMALL
 		for item: Array in _by_rarity(items):

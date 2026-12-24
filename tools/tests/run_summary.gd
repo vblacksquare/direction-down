@@ -124,7 +124,12 @@ func _check_summary() -> void:
 	var first: Dictionary = s.players[0]
 	_check("kills and damage", [first.kills, first.damage], [1, 60])
 	_check("the most useful item, weapons aside", first.best, ["overload_coil", 4])
-	_check("items are cut to size", [first["items"].size(), first.more_items > 0], [RunStats.MAX_ITEMS, true])
+	_check("two players are told every item they held", [first["items"].size() > RunStats.MAX_ITEMS, first.more_items],
+		[true, 0])
+	_check("... their hero", [first.has("character"), s.players[1].has("character")], [true, true])
+	_check("... and what did the damage, the most first, the hidden too",
+		first.sources.map(func(e: Array) -> String: return e[0]).slice(0, 2), ["spear", "ghost_hand"])
+	_check("... a few of them", first.sources.size() <= RunStats.MAX_SOURCES, true)
 	_check("hidden items are left out", first["items"].any(func(i: Array) -> bool: return i[0].begins_with("skill_")), false)
 	_check("the killer and its items", s.players[1].killer, ["golem", [["armor_plate", 2]]])
 	_check("mods' team lines are bounded", [s.lines.size(), s.lines[0].length()],
@@ -188,6 +193,9 @@ func _check_full_server() -> void:
 	var s := _world.stats.summary(false)
 	Hooks.off("run.summary", handler)
 	_check("all %d players are in the summary" % most, s.players.size(), most)
+	var full: Array = s.players.filter(func(e: Dictionary) -> bool: return e.name.begins_with("Игрок"))
+	_check("... each with no more than a card holds, and no more said of them",
+		[full[0]["items"].size(), full[0].more_items > 0, full[0].has("sources")], [RunStats.MAX_ITEMS, true, false])
 	var size := var_to_bytes(s).size()
 	print("  (summary of %d players, every list full: %d bytes)" % [most, size])
 	_check("... still bounded per player", size < most * 2048, true)
@@ -234,11 +242,38 @@ func _check_layout() -> void:
 			screen.set_votes(0, count, 60.0)
 			await _frames(4)
 			_check_screen("%d players %s" % [count, size], screen, count)
+	await _check_few(screen)
 	await _check_crowd(screen)
 	screen.again_button.pressed.emit()
 	_check("\"Ещё раз\" asks once", [pressed.size(), screen.again_button.disabled], [1, true])
 	screen.show_summary(_fake_summary(1, true))
 	_check("the next end of a run can ask again", screen.again_button.disabled, false)
+
+
+## The wide cards of one or two players: every item with its tip, the damage as bars, records marked.
+func _check_few(screen: RunSummaryScreen) -> void:
+	get_window().size = SIZES[0]
+	for count in [1, 2]:
+		screen.records.assign([])
+		screen.show_summary(_fake_summary(count, false), "Игрок с длинным именем 0")
+		screen.set_votes(0, count, 60.0)
+		await _frames(4)
+		var card := screen.cards.get_child(0) as Control
+		var icons := screen._icons_to_point.filter(func(i: Control) -> bool: return card.is_ancestor_of(i))
+		_check("%d: an icon with a tip for every item and source" % count, icons.size(), 12)
+		_check("... the card takes the room there is",
+			card.size.x > (RunSummaryScreen.TWO_WIDE - 100.0 if count == 2 else RunSummaryScreen.ONE_WIDE - 20.0), true)
+		_check("... the sources are bars", screen._bars.size(), 2 * count)
+		var tip: Dictionary = (icons[0].get_meta(PadNav.TIP) as Callable).call()
+		_check("... the first source is told by name", str(tip.get("title", "")) != "", true)
+		_check("... no record, a plain line of facts", [screen._facts.visible, screen._marked.visible], [true, false])
+		screen.records.assign(["highest_difficulty", "best_run"])
+		screen.show_summary(_fake_summary(count, false), "Игрок с длинным именем 0")
+		await _frames(4)
+		var words := screen._marked.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+		_check("... records are marked", [screen._marked.visible, screen._facts.visible, words.count(tr("RUN_RECORD")),
+			words.has(tr("RUN_BEST_RUN"))], [true, false, 1, true])
+	screen.records.assign([])
 
 
 ## A full server's cards: the page scrolls, by the mouse wheel over a card too, down to the last one.
@@ -275,7 +310,10 @@ func _check_screen(what: String, screen: RunSummaryScreen, count: int) -> void:
 		var r: Rect2 = cards[i].get_global_rect()
 		if r.position.x < view.position.x - 0.5 or r.end.x > view.end.x + 0.5:
 			bad.append("card %d sticks out sideways %s" % [i, r])
-		if r.size.x > RunSummaryScreen.CARD_WIDTH + 0.5:
+		var widest := float(RunSummaryScreen.CARD_WIDTH)
+		if count <= RunStats.FEW_PLAYERS:
+			widest = RunSummaryScreen.ONE_WIDE if count == 1 else RunSummaryScreen.TWO_WIDE
+		if r.size.x > widest + 0.5:
 			bad.append("card %d widened to %d" % [i, r.size.x])
 		for j in range(i + 1, cards.size()):
 			if r.grow(-0.5).intersects(cards[j].get_global_rect()):
@@ -301,6 +339,9 @@ func _fake_summary(count: int, won: bool) -> Dictionary:
 			"deaths": 3, "picked": 99, "items": items, "more_items": 7, "best": ["star_reactor", 8765432],
 			"killer": ["wisp", [["overload_coil", 2], ["armor_plate", 1]]],
 			"lines": ["Строка из мода, длинная настолько, что переносится на вторую"]})
+		if count <= RunStats.FEW_PLAYERS:
+			players[i].merge({"more_items": 0, "character": "spearman", "sources": [["spear", 5000000], ["star_reactor", 900]]},
+				true)
 	return {"won": won, "time": 3671.0, "difficulty": 12.34, "players": players, "lines": ["Мод: строка для всей команды"]}
 
 
