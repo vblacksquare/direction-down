@@ -28,12 +28,13 @@ static func of_others(snapshots: Array, tick: int) -> Array:
 		return out)
 
 
-## The list for `peer`: `others` with its own record whole in its place.
-static func for_peer(snapshots: Array, others: Array, peer: int) -> Array:
+## The list for `peer`: `others` with its own record whole in its place. `ids` says whose each place is; `whole` and
+## `others` are records, or their bytes.
+static func for_peer(ids: Array, whole: Array, others: Array, peer: int) -> Array:
 	var out := others.duplicate()
-	for k in snapshots.size():
-		if snapshots[k][0] == peer:
-			out[k] = snapshots[k]
+	for k in ids.size():
+		if ids[k] == peer:
+			out[k] = whole[k]
 	return out
 
 

@@ -756,6 +756,7 @@ func _broadcast_snapshot() -> void:
 		pl.append(p.snapshot())
 	# Packed once each, whole for its own client and as the others are told it, then put together per client.
 	var slim := PlayerFeed.of_others(pl, tick)
+	var ids := pl.map(func(s: Array) -> int: return s[0])
 	var whole: Array = []
 	var seen: Array = []
 	for k in pl.size():
@@ -773,11 +774,7 @@ func _broadcast_snapshot() -> void:
 	for peer in ready_peers:
 		if not _reachable(peer):
 			continue
-		var records := seen.duplicate()
-		for k in pl.size():
-			if pl[k][0] == peer:
-				records[k] = whole[k]
-		for part in PacketSplit.by_size(records, PLAYERS_PER_PACKET):
+		for part in PacketSplit.by_size(PlayerFeed.for_peer(ids, whole, seen, peer), PLAYERS_PER_PACKET):
 			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, PlayerFeed.join(part))
 		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
 			_s_enemies.rpc_id(peer, tick, packet)

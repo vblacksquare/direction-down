@@ -22,8 +22,9 @@ func _ready() -> void:
 	var all := [own.snapshot(), other.snapshot()]
 
 	var full_tick := PlayerFeed.FULL_EVERY * NetConst.SNAPSHOT_EVERY
-	var whole := PlayerFeed.for_peer(all, PlayerFeed.of_others(all, full_tick), 1)
-	var slim := PlayerFeed.for_peer(all, PlayerFeed.of_others(all, full_tick + NetConst.SNAPSHOT_EVERY), 1)
+	var whole := PlayerFeed.for_peer([1, 2], all, PlayerFeed.of_others(all, full_tick), 1)
+	var slim := PlayerFeed.for_peer([1, 2], all,
+		PlayerFeed.of_others(all, full_tick + NetConst.SNAPSHOT_EVERY), 1)
 	_check("its own record is whole, every time", [whole[0], slim[0]], [all[0], all[0]])
 	_check("another's motor and abilities come now and then", [whole[1][5] != null, whole[1][6] != null, slim[1][5],
 		slim[1][6]], [true, true, null, null])
