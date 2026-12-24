@@ -2075,6 +2075,7 @@ func _came_back(np: Player) -> void:
 		set_look({"kind": "player", "id": np.peer_id}, look_id)
 	if left.has("peer"):
 		enemies.sides.owner_returned(int(left.peer), np.peer_id)
+		evacuation.came_back(int(left.peer), np.peer_id)
 
 
 @rpc("any_peer", "reliable")
@@ -2223,6 +2224,13 @@ func _s_objects(list: Array) -> void:
 func _s_camps(entries: Array) -> void:
 	if camp_view:
 		camp_view.set_all(entries)
+
+
+## Server: everybody is told which alarms are up.
+func tell_alarms() -> void:
+	for rp: int in ready_peers:
+		if _reachable(rp):
+			_s_alarms.rpc_id(rp, director.alarms.raised)
 
 
 ## The alarms up already, for one who joins or comes to a new level.

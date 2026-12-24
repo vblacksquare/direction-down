@@ -46,6 +46,7 @@ func _check_notes() -> void:
 	_check("... and is told once", ModStart.take(["client"]), {})
 	OS.kill(young.pid)
 	_check_stopped_server()
+	_check_nested()
 
 
 ## The game quit, or a join given up, while the server it started was still starting: no start that hung.
@@ -57,6 +58,26 @@ func _check_stopped_server() -> void:
 	Net.stop_local_server()
 	_check("a server the game stops itself leaves no note", ModStart.of_local_server(server), {})
 	_check_restart()
+
+
+## Who a start says is running: still the outer one after a hook its handler set off.
+func _check_nested() -> void:
+	var said: Array = []
+	var was := Hooks.watch
+	Hooks.watch = func(mod: String, during: String) -> void: said.append([mod, during])
+	var inner := func(_ctx: Dictionary) -> void: pass
+	var after := {}
+	var outer := func(_ctx: Dictionary) -> void:
+		Hooks.emit("test.inner")
+		after.said = said[-1]
+	Hooks.on("test.outer", outer, 0, "a")
+	Hooks.on("test.inner", inner, 0, "b")
+	Hooks.emit("test.outer")
+	_check("after a hook inside a hook the outer mod is still the one named", after.get("said"), ["a", "test.outer"])
+	_check("... and nobody once both are done", said[-1], ["", ""])
+	Hooks.off("test.outer", outer)
+	Hooks.off("test.inner", inner)
+	Hooks.watch = was
 
 
 ## A game that goes without mods after a start that hung, restarted to join a server with mods.

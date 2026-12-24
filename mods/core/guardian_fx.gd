@@ -1187,7 +1187,9 @@ class Paving extends GroundWave:
 	const ROW := 1.3
 	const APART := 1.5
 	var world: World
+	## The heap the latest rows went into and how many slabs it has: a full one takes no more.
 	var _heave: Node3D
+	var _taken := 0
 	var _next := -1.0
 
 	func run(seconds: float) -> void:
@@ -1200,9 +1202,7 @@ class Paving extends GroundWave:
 		_band(r - half, r + half * 0.7, 0.06, 0.06, 0.0, 0.12)
 		_band(r + half * 0.7, r + half, 0.09, 0.09, 0.9, 0.65)
 		_end()
-		if _heave == null:
-			_heave = Me.Heave.new()
-			world.fx_root().add_child(_heave)
+		if _next < 0.0:
 			_next = maxf(float(_data.from) - half, 1.5)
 			Sfx.play_at("guardian_burst", _data.points[0])
 		var reach: float = maxf(_data.length, _data.from)
@@ -1210,6 +1210,12 @@ class Paving extends GroundWave:
 		while _next <= minf(r + half * 0.4, reach):
 			var ring := int(TAU * _next / APART)
 			var shift := randf() * TAU
+			# A heap that has sunk whole is gone by itself (Heave).
+			if not is_instance_valid(_heave) or _taken + ring > Me.Heave.ROOM:
+				_heave = Me.Heave.new()
+				world.fx_root().add_child(_heave)
+				_taken = 0
+			_taken += ring
 			for i in ring:
 				var a := shift + TAU * i / ring + randf_range(-0.2, 0.2) / _next
 				var out := Vector3(sin(a), 0.0, cos(a))

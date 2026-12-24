@@ -249,6 +249,15 @@ func state() -> Dictionary:
 		"burn": float(rules.burn), "saved": saved, "home": homeward.keys()}
 
 
+## A player is back under a new peer id: still gone with the ship if it had left, still to burn if not.
+func came_back(was: int, now: int) -> void:
+	if was in _lost:
+		_lost[_lost.find(was)] = now
+	if was in saved:
+		saved[saved.find(was)] = now
+		_send(world.ready_peers.keys())
+
+
 func send_to(peer: int) -> void:
 	_send([peer])
 
