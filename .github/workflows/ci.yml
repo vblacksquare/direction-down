@@ -6,7 +6,7 @@ on:
   pull_request:
   # release.yml runs the same checks before it builds.
   workflow_call:
-  # By hand, with every test: they take well over an hour on a runner of a private repository.
+  # By hand, with every test: they take well over an hour on GitHub's machines.
   workflow_dispatch:
     inputs:
       tests:
@@ -43,6 +43,8 @@ jobs:
         with:
           path: ~/godot-download/*.zip
           key: godot-editor-${{ env.GODOT_VERSION }}
+      - name: Origin of the sounds
+        run: python3 tools/ci/check_sounds.py
       - run: tools/ci/setup_godot.sh "$HOME/godot-download"
       - name: Tests
         if: ${{ inputs.tests }}
