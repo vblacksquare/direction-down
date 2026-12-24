@@ -61,6 +61,8 @@ const WANDER := 0.35
 ## A half of a swarm is this wide (m) round its middle before it pulls its members in, and per square root of its number.
 const ROOM := 1.5
 const ROOM_EACH := 0.35
+## How far ahead of its way a member feels for a wall while its swarm has one in the way, metres.
+const FEEL := 2.5
 ## In a lull a swarm circles this far beyond a member's reach, metres.
 const CIRCLE_OUT := 2.8
 ## It surges once this share of it is within SURGE_NEAR metres, and goes on till fewer than SURGE_HOLD of it are.
@@ -601,7 +603,14 @@ func _steer(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
 	var pace := 0.86 + 0.14 * fposmod(i * 0.5698, 1.0)
 	if long < 0.001:
 		return Vector3.ZERO
-	return Vector3(x / long * pace, 0.0, z / long * pace)
+	x /= long
+	z /= long
+	# Among rocks: the flock does not push one of its own into what stands beside its way.
+	if s.blocked and _enemies.nav.blocked(_enemies.defs[_enemies.etype[i]], p,
+			Vector3(p.x + x * FEEL, p.y, p.z + z * FEEL)):
+		x = tx
+		z = tz
+	return Vector3(x * pace, 0.0, z * pace)
 
 
 ## Where a member whose bite is not ready yet goes, up against its player: half as hard forward, and to the side.
