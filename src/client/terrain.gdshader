@@ -28,7 +28,9 @@ uniform float flip_green = -1.0;
 uniform float normal_strength = 0.4;
 // The share of the drawing of the textures that shows over their mean colour; more on the slabs, whose joints matter.
 uniform float detail = 0.28;
-uniform float slab_detail = 0.5;
+uniform float slab_detail = 0.38;
+// How far the slabs take the colour of the land round them: old stone under dust, not a dark floor.
+uniform float slab_ground = 0.5;
 uniform vec3 soil_color : source_color = vec3(0.2, 0.19, 0.175);
 uniform float near_end = 55.0;
 uniform float normal_fade_start = 40.0;
@@ -89,7 +91,8 @@ void add_flat(int idx, float w, vec2 xz, vec2 gx, vec2 gy, float second, float m
 		orm = mix(orm, orm2, m);
 	}
 	vec3 mean = textureLod(albedo_tex, vec3(uv, l), 10.0).rgb;
-	alb.rgb = calm(alb.rgb, mean, idx < 3 ? meadow : mean, idx == 7 ? slab_detail : detail);
+	vec3 base = idx < 3 ? meadow : (idx == 7 ? mix(mean, meadow, slab_ground) * 1.08 : mean);
+	alb.rgb = calm(alb.rgb, mean, base, idx == 7 ? slab_detail : detail);
 	w *= on_top(alb.a);
 	total += w;
 	col += alb.rgb * w;

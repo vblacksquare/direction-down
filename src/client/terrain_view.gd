@@ -47,6 +47,8 @@ const FORM_FAR_GAIN := 0.22
 ## The broad fields of a lighter and a darker tone over the land, metres across, and how strong they are.
 const FIELD_SIZE := 72.0
 const FIELD_GAIN := 0.65
+## How much lighter the ground stands along the ancients' ways.
+const WAY_LIGHT := 0.6
 
 ## The ancients paved the ground round their structures and joined them by causeways; what is left of it shows
 ## through the soil. Causeways join structures up to this far apart, and are this wide (half, metres).
@@ -326,11 +328,12 @@ func _colour_row(j: int) -> void:
 		var mud := LevelNoise.smooth(0.04, 0.22, hollow) * 0.7
 		var sand := 0.0
 		var sh := shore[k]
+		var wet_shore := LevelNoise.smooth(0.0, 0.45, sh)
 		if sh > 0.0:
 			var w := water[k]
 			var under := w > LevelGenerator.WATER_NONE and h < w
 			var beach := LevelNoise.smooth(-0.9, 0.0, h - w + (fine - 0.5) * 0.3) if under else 1.0
-			var wet := LevelNoise.smooth(0.0, 0.45, sh)
+			var wet := wet_shore
 			c = c.lerp(MUD.lerp(SAND, beach), wet)
 			moss *= 1.0 - wet
 			straw *= 1.0 - wet
@@ -350,13 +353,24 @@ func _colour_row(j: int) -> void:
 		# The old paving: broken up by noise, buried in the wet, bare slabs here and there far from any structure.
 		var worn := LevelNoise.fbm(x + 11.0, z - 37.0, 8.0, 3, SEED_RELIC)
 		var relic := LevelNoise.smooth(0.42, 0.7, paving[k] * (0.45 + 1.1 * worn))
-		relic = maxf(relic, LevelNoise.smooth(0.69, 0.78, LevelNoise.fbm(x, z, 27.0, 2, SEED_RELIC + 3)))
+		relic = maxf(relic, LevelNoise.smooth(0.74, 0.82, LevelNoise.fbm(x, z, 27.0, 2, SEED_RELIC + 3)))
+		# Earth has crept back over it in tongues a few metres wide, more the further from what was paved: no clean
+		# disc, and the eye follows what is left of the way.
+		var crept := LevelNoise.smooth(0.52, 0.64, LevelNoise.fbm(x - 40.0, z + 25.0, 11.0, 2, SEED_RELIC + 7))
+		relic *= 1.0 - crept * (1.0 - 0.75 * LevelNoise.smooth(0.45, 0.75, paving[k]))
 		relic *= (1.0 - LevelNoise.smooth(0.0, 0.5, sh)) * (1.0 - rock)
 		if relic > 0.0:
 			moss *= 1.0 - 0.8 * relic
 			straw *= 1.0 - 0.9 * relic
 			mud *= 1.0 - 0.8 * relic
 			density *= 1.0 - 0.85 * relic
+		# The ancients' ways are trodden pale: a lighter line that leads from one of their places to the next.
+		var way := LevelNoise.smooth(0.15, 0.6, paving[k]) * (1.0 - 0.7 * LevelNoise.smooth(0.85, 1.0, paving[k])) * (1.0 - wet_shore) * (1.0 - rock)
+		if way > 0.0:
+			straw = maxf(straw, way * 0.9)
+			moss *= 1.0 - way
+			relic *= 1.0 - way * LevelNoise.smooth(0.3, 0.6, worn)
+			density *= 1.0 - 0.5 * way
 		# Earth heaped against whatever stands here, darker, and grass that nobody treads on.
 		var near := foot[k]
 		if near > 0.0:
@@ -380,7 +394,8 @@ func _colour_row(j: int) -> void:
 			density = 0.0
 		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash - relic, 0.0, 1.0)
 		var o := i * 4
-		out_b[o + 3] = roundi((_relief_tone(i, j, x, z, near) * 0.5 + 0.5) * 255.0)
+		var lift := clampf(_relief_tone(i, j, x, z, near) + WAY_LIGHT * way, -1.0, 1.0)
+		out_b[o + 3] = roundi((lift * 0.5 + 0.5) * 255.0)
 		out_a[o] = roundi(grass_w * 255.0)
 		out_a[o + 1] = roundi(moss * 255.0)
 		out_a[o + 2] = roundi(straw * 255.0)
