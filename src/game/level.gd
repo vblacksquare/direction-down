@@ -886,12 +886,18 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	land.build(layout)
 	add_child(land)
 	Perf.step("level: piece visuals")
+	var stood: Array[Node3D] = []
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece":
 			continue
 		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
-		_piece_visual(piece, pl)
+		var node := _piece_visual(piece, pl)
+		if node:
+			stood.append(node)
 		await _rest()
+	if PlanetDef.current and PlanetDef.current.merge_pieces:
+		Perf.step("level: merge pieces")
+		await LevelMerge.merge(self, stood, _rest if _spread else Callable())
 	Perf.step("level: layout models and boxes")
 	for m: Dictionary in layout.models:
 		var scene := ModFiles.scene(str(m.path))
@@ -922,7 +928,7 @@ func _structure_sites(by_id: Dictionary) -> Array[Vector3]:
 ## What stands on a piece: its model, turned and lifted onto the relief (a `terrain` node in it is ignored);
 ## without a model, its props drawn as plain boxes. When the river or a crater took the piece's props
 ## (`props` false, and its boxes are gone) its props model is left out, so what is seen is what collides.
-func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
+func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> Node3D:
 	var center: Vector3 = pl.center
 	var lift := Vector3(0.0, pl.lift, 0.0)
 	var scene := _scene_of(piece)
@@ -939,12 +945,13 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
 			for child in node.get_children():
 				if not String(child.name).ends_with("_decor"):
 					child.free()
-		return
+		return node
 	if not pl.props:
-		return
+		return null
 	var color: Color = air.structure_color if piece.has_tag(LevelPieceDef.TAG_STRUCTURE) else air.rock_color
 	for b: Array in piece.rotated_boxes(pl.rot):
 		_draw_box(center + lift + Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), color)
+	return null
 
 
 func _draw_box(at: Vector3, size: Vector3, color: Color) -> void:
