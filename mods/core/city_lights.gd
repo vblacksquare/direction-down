@@ -80,8 +80,8 @@ class _Lights:
 				var name := material.resource_name if material else ""
 				if _own.has(name):
 					mesh.surface_set_material(i, _own[name])
-					if name != Lights.GOODS:
-						(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					# Nothing small casts a shadow: each cascade of the sun would draw it all over again.
+					(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	func tick(ctx: Dictionary) -> void:
 		if _own.is_empty() or not is_instance_valid(_level):

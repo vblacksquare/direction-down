@@ -2105,6 +2105,22 @@ def catalogue():
 # Building a piece and checking it against the contract
 # ---------------------------------------------------------------------------------------------------------
 
+def split_near(m):
+    """(what is drawn from anywhere, what is small) of a mesh; the faces named in its `near` are the small ones."""
+    small = getattr(m, "near", set())
+    if not small:
+        return m, Mesh()
+    parts = (Mesh(), Mesh())
+    moved = ({}, {})
+    for i, face in enumerate(m.f):
+        k = 1 if i in small else 0
+        for v in face:
+            if v not in moved[k]:
+                moved[k][v] = parts[k].vert(m.v[v], m.col[v])
+        parts[k].tri(moved[k][face[0]], moved[k][face[1]], moved[k][face[2]], m.mat[i], m.tint[i])
+    return parts
+
+
 def build_piece(spec):
     f = Field(*spec["size"])
     pid = spec["id"]
@@ -2912,8 +2928,11 @@ def main():
             objects = []
             if not (props.solid.empty() and props.aerial.empty()):
                 objects.append(mesh_object(spec["id"] + "_props", merged(props.solid, props.aerial), materials))
-            if not props.decor.empty():
-                objects.append(mesh_object(spec["id"] + "_decor", props.decor, materials))
+            decor, near = split_near(props.decor)
+            if not decor.empty():
+                objects.append(mesh_object(spec["id"] + "_decor", decor, materials))
+            if not near.empty():
+                objects.append(mesh_object(spec["id"] + "_near_decor", near, materials))
             path = os.path.join(out_dir, spec["id"] + ".glb")
             export_objects(path, objects)
             if verify:

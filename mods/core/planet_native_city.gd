@@ -65,7 +65,7 @@ const AIR := {
 	"meadow_moss": Color(0.15, 0.175, 0.205),
 	"meadow_dry": Color(0.27, 0.27, 0.31),
 	"soil_color": Color(0.135, 0.135, 0.16),
-	"grass_amount": 0.07,
+	"grass_amount": 0.0,
 }
 
 ## A few of their beasts, kept in the yards: the army does the rest.

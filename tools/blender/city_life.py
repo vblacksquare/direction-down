@@ -30,6 +30,18 @@ def paint(colour, shade=0.5, sway=0.0):
     return ((colour + 0.5) / 16.0, shade, sway)
 
 
+def near(fn):
+    """What `fn` adds is small: the game draws it only near the camera (the piece's `_near_decor` mesh)."""
+    def marked(m, *args, **kwargs):
+        start = len(m.f)
+        fn(m, *args, **kwargs)
+        if not hasattr(m, "near"):
+            m.near = set()
+        m.near.update(range(start, len(m.f)))
+    marked.__doc__ = fn.__doc__
+    return marked
+
+
 def turned(x, z, a):
     """A point of a thing's own plane, turned by `a`."""
     return (x * math.cos(a) + z * math.sin(a), -x * math.sin(a) + z * math.cos(a))
@@ -50,6 +62,7 @@ def block(m, x, y, z, sx, sy, sz, colour, shade=0.5, rot=0.0, mat=GOODS, col=Non
     m.quad(*lo, mat, tint, centre)
 
 
+@near
 def turn_shape(m, x, z, rings, colour, sides=6, shade=0.5, rot=0.0):
     """A turned thing: rings of (height, radius) from the foot up, closed on top. Few sides: hundreds of them stand in
     a city whose meshes are joined and have no coarser copies for the distance."""
@@ -66,6 +79,7 @@ def turn_shape(m, x, z, rings, colour, sides=6, shade=0.5, rot=0.0):
         m.tri(ids[-1][k], ids[-1][(k + 1) % sides], top, GOODS, 1.0, (x, rings[-1][0] - 1.0, z))
 
 
+@near
 def jug(m, x, z, base, s=1.0, colour=CLAY, rng=None):
     """A water jug: a wide belly, a narrow neck, a lip and a handle."""
     shade = 0.5 if rng is None else float(rng.uniform(0.38, 0.62))
@@ -76,10 +90,12 @@ def jug(m, x, z, base, s=1.0, colour=CLAY, rng=None):
              [0.035 * s] * 3, 3, GOODS, col_fn=lambda *a: paint(colour, shade))
 
 
+@near
 def bowl(m, x, z, base, r=0.2, colour=PALE):
     turn_shape(m, x, z, [(base, r * 0.5), (base + r * 0.6, r), (base + r * 0.62, r * 0.82)], colour, 6)
 
 
+@near
 def basket(m, x, z, base, r=0.3, fill=None, rng=None):
     """A woven basket, empty or heaped."""
     turn_shape(m, x, z, [(base, r * 0.7), (base + r * 0.8, r), (base + r * 0.95, r * 1.04)], STRAW, 6, 0.45)
@@ -93,11 +109,13 @@ def basket(m, x, z, base, r=0.3, fill=None, rng=None):
                    float(rng.uniform(0.4, 0.62)))
 
 
+@near
 def sack(m, x, z, base, s=1.0, colour=SACK):
     turn_shape(m, x, z, [(base, 0.24 * s), (base + 0.18 * s, 0.33 * s), (base + 0.46 * s, 0.24 * s),
                          (base + 0.56 * s, 0.08 * s), (base + 0.66 * s, 0.12 * s)], colour, 6, 0.45)
 
 
+@near
 def log(m, x, y, z, length, r, along, rng):
     """A split log lying: `along` is the turn of its axis."""
     ax, az = turned(length / 2, 0.0, along)
@@ -131,6 +149,7 @@ def firewood(m, x, z, base, rot, length=1.8, rows=4, rng=None):
         block(m, x + dx, base, z + dz, 0.1, rows * 0.17 + 0.12, 0.1, WOOD, 0.4, rot)
 
 
+@near
 def wheel(m, x, y, z, r, rot, lie=False):
     """A cart wheel: a rim and spokes, upright along `rot` (or fallen flat)."""
     def point(t, out):
@@ -146,6 +165,7 @@ def wheel(m, x, y, z, r, rot, lie=False):
         lb.sweep(m, [point(t, r), point(t + math.pi, r)], [0.03, 0.03], 3, GOODS, col_fn=lambda *a: paint(WOOD, 0.55))
 
 
+@near
 def handcart(m, x, z, base, rot, load="sacks", rng=None):
     """A two-wheeled handcart left where somebody stopped."""
     rng = rng or np.random.RandomState(5)
@@ -179,6 +199,7 @@ def handcart(m, x, z, base, rot, load="sacks", rng=None):
         firewood(m, x, z, base + 0.6, rot, 1.2, 2, rng)
 
 
+@near
 def bench(m, x, z, base, rot, rng=None, set_table=True):
     """A bench with a bowl on it, and a cup: somebody was eating."""
     block(m, x, base + 0.4, z, 1.5, 0.09, 0.42, WOOD, 0.55, rot)
@@ -192,6 +213,7 @@ def bench(m, x, z, base, rot, rng=None, set_table=True):
         turn_shape(m, x + dx, z + dz, [(base + 0.49, 0.05), (base + 0.64, 0.07)], CLAY, 6)
 
 
+@near
 def toys(m, x, z, base, kind, rot=0.0):
     """What a child left: a wooden beast on wheels, a hoop and its stick, or a ball and a little boat."""
     if kind % 3 == 0:
@@ -213,6 +235,7 @@ def toys(m, x, z, base, kind, rot=0.0):
         block(m, x + 0.45, base + 0.11, z + 0.2, 0.03, 0.22, 0.03, CUT, 0.5, rot)
 
 
+@near
 def stool(m, x, z, base, rot=0.0):
     block(m, x, base + 0.34, z, 0.4, 0.07, 0.4, WOOD, 0.55, rot)
     for u in (-0.13, 0.13):
@@ -289,6 +312,7 @@ def awning(m, x, z, base, dx, dz, rng, width=2.2, reach=1.25, high=2.95, colour=
         post(m, x + ex * u + dx * reach, z + ez * u + dz * reach, high - 0.44, base=base, width=0.08)
 
 
+@near
 def rug(m, x, z, y, dx, dz, rng, width=1.3, drop=1.1):
     """A rug hung out over a sill or a wall to air."""
     ex, ez = -dz, dx
@@ -315,6 +339,7 @@ def smoke(m, x, y, z, at, height=7.0):
                 m.quad(low[i], low[i + 1], high[i + 1], high[i], SMOKE)
 
 
+@near
 def doorstep(m, x, z, base, dx, dz, rng):
     """A worn step before a door, and a mat on it."""
     wide = abs(dz)
@@ -368,6 +393,7 @@ def by_a_door(m, x, z, base, dx, dz, rng):
 # The street underfoot
 # ---------------------------------------------------------------------------------------------------------
 
+@near
 def flag(m, x, z, sx, sz, rng, tint=None):
     """A big flagstone, a finger proud of the ground."""
     tone = float(rng.uniform(0.62, 1.0)) if tint is None else tint
@@ -390,6 +416,7 @@ def worn_path(m, rng, half=1.35, z=0.0, x0=-5.0, x1=5.0):
         x += w
 
 
+@near
 def drain(m, z, rng, x0=-5.0, x1=5.0):
     """A stone gutter along x with a dark channel and an iron grate in it."""
     for side in (-0.3, 0.3):
@@ -431,6 +458,7 @@ def puddle(m, x, z, r, at, rng, warm=1.0, y=0.033):
         m.tri(rim[k], rim[(k + 1) % sides], centre, PUDDLE, 1.0, (x, -1.0, z))
 
 
+@near
 def inlay(m, a, b, width=0.11, shade=0.6, colour=IRON):
     """A groove carved into the street from a to b (x, z): dark, as a shadow in stone."""
     ax, az = a

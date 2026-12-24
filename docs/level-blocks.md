@@ -207,6 +207,12 @@ and 80 m square (`src/client/level_merge.gd`), which holds the draw calls down. 
 house a vertex came from reads the piece's origin from `CUSTOM0` (`house_of` in `city_turn.gdshaderinc`). Joined
 meshes have no coarser copies for the distance, so keep the small things low-poly.
 
+A piece's `<id>_near_decor` mesh holds its small things (litter, jugs, flat stones, seams, carts): it is joined in
+20 m squares of its own, casts no shadow and is not drawn beyond 35 m and the square's own radius, so nothing of it
+nearer than 35 m is ever hidden. In `city_life.py` a function marked `@near` puts what it builds there.
+
+The city asks for no grass (`grass_amount` 0): the carpet is drawn blade by blade whether a blade grows or not.
+
 ## Walkability
 
 The hero can jump; the generator relies on every piece being crossable on foot:
