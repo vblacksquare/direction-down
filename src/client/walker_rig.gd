@@ -149,6 +149,8 @@ class Turret:
 ## func(from: Vector3, to: Vector3) -> {"position", "normal"} or {}: what the feet feel. The level, by default.
 var probe := Callable()
 ## What the owner sees of the player's health and trouble.
+## 0..1: crouched over its legs, ready to spring (the lobby).
+var braced := 0.0
 var weak := false
 var stunned := false
 var alive := true
@@ -690,6 +692,7 @@ func _body_place(delta: float) -> Transform3D:
 		height += -0.09 + sin(_clock * 23.0) * 0.006
 	if stunned:
 		height -= 0.16
+	height -= 0.24 * braced
 	if alive and _fold > 0.0:  # up past the mark, then down to it
 		height += sin(rise * PI) * 0.16 * smoothstep(0.4, 1.0, rise)
 	height -= 0.6 * (1.0 - rise)
