@@ -102,6 +102,18 @@ func _line_up(w: World) -> void:
 		w.enemies.yaw[slot] = PI
 
 
+var _last_us := 0
+
+
+## --film-measure: a frame that stalls says when it did.
+func _process(delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	if Net.has_arg("film-measure") and _role == "client" and tick > PREROLL and _last_us > 0 and now - _last_us > 90000:
+		print("[measure] stall %.0f ms at %.2f s" % [(now - _last_us) / 1000.0, seconds()])
+	_last_us = now
+	super(delta)
+
+
 func _follow() -> void:
 	super()
 	if tick < PREROLL:
