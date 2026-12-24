@@ -373,6 +373,10 @@ it was:
 It costs the server about 0.4 ms a snapshot with 8 players, and a client about as much to unpack on average (measured on
 a loaded machine).
 
+**Events** (hits, kills, effects) go as packed bytes too (`EventPack`, protocol 18): every value and type comes out as
+it went in, so `client.event` hears no difference. In a recorded fight of 8 players with full hands and 500 enemies they
+take 20.5 → 16.9 KB/s to each client on the wire (41.9 → 26.7 before compression).
+
 **Nothing is culled by distance** beyond what enemies already had (far ones are told of less often, within a fixed
 budget). The only events that could be dropped for a far client without anything popping in are damage numbers and hit
 flashes, 3-8 KB/s before compression, and only while the party is split. Projectiles fly into view from outside it.

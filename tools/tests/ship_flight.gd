@@ -91,6 +91,13 @@ func _check_room() -> void:
 	_check("the floor is where they stand", floor_hit.get("position", Vector3.ZERO).y, ShipBay.ORIGIN.y, 0.001)
 	_check("the hatch is a floor", _ray(IN_HATCH + Vector3.UP, Vector3.DOWN * 5.0).get("position", Vector3.ZERO).y,
 		ShipBay.ORIGIN.y, 0.001)
+	# A flyer hard up under the ceiling: the eye is then as far below it as the camera's ball is wide.
+	var arm := CameraArm.new(Camera3D.new(), Player.CAMERA_DISTANCE, [])
+	_world.add_child(arm)
+	arm.global_position = ShipBay.ORIGIN + Vector3(0.0, ShipBay.CEILING - CameraArm.RADIUS, 0.0)
+	arm.update(null)
+	_check("under the ceiling the camera stays behind them", arm.camera.position.z, Player.CAMERA_DISTANCE, 0.001)
+	arm.free()
 	_a.position = ShipBay.ORIGIN + Vector3(40.0, 1.0, 0.0)
 	_step()
 	_check("who gets through a wall is put back", ShipBay.inside(_a.position), true)

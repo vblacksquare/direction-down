@@ -2363,6 +2363,7 @@ child. The clips still pose it: the springs pull it back to that pose.
 | `off` | `{bone: radius}`: it stays that far from the bone, all along it |
 | `behind` | `{bone: metres}`: it stays behind the bone, that far back, so no wind blows it through the body |
 | `floor` | How high over the ground it lies down on it, metres; 0: it does not |
+| `fall` | How much it feels of the speed the body drops with, m/s (0: all of it): the cloak of a flyer streams up behind the shoulders in a dive and does not fly over the head. Nothing of a teleport is felt with it set. Not with `centre` |
 
 `lean` tilts a body that floats into the way it goes; its legs follow like a pendulum and its head stays level. In degrees:
 `forward`, `back`, `side` at `speed` metres a second, `bank` more in a turn, `climb` more in a dive and as much less in a climb.
@@ -2768,7 +2769,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 - `"upper": true` (since API 1.20) plays it from the waist up, over whatever the body is doing: the legs run or fly on, and
   the blow goes where the clip has it however far the body leans. `"aim": true` turns the torso and the arms up and down
   with the look on top. For models of your own with the bones `hips` and `spine` (`hips` its parent), not for the hero's
-  skeleton; of a `hurt` only the jolt is laid over the pose. A hand that is behind the back as such a clip comes or goes
+  skeleton; of a `hurt` only the jolt of the spine, chest, neck, head and shoulders is laid over the pose, and the
+  hands stay where they were. A hand that is behind the back as such a clip comes or goes
   swings round the hip, not through it (bones `upper_arm.R`, `forearm.R`, `hand.R` and `.L`).
 - `"legs": 1.0` with `upper` (since API 1.20) lets the hips, the legs and the height of the body follow the clip too, that far,
   while he stays where he is; the faster he goes the less of it is left, and at 3 m/s the legs do only what they did.
