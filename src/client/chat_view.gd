@@ -220,15 +220,22 @@ func _on_answer(text: String, failed: bool) -> void:
 
 func _process(_delta: float) -> void:
 	var on := chat != null and enabled()
-	_feed.visible = on and not is_open()
+	var world := ModMessages.world
+	var sheet := world != null and world.hud != null and world.hud.sheet_shown()
+	_feed.visible = on and not is_open() and not sheet  # the sheet is read where the lines would lie
 	if not on:
 		close()
 		return
+	# In a match the lines leave the middle of a small screen to the game.
+	var wide := WIDTH if in_lobby else minf(WIDTH, _feed.get_viewport_rect().size.x * 0.4)
+	if not in_lobby:
+		_feed.offset_right = _feed.offset_left + wide
 	var now := Time.get_ticks_msec()
 	for row in _shown:
 		var age := (now - int(row.at)) / 1000.0
 		row.label.modulate.a = clampf((STAYS + FADES - age) / FADES, 0.0, 1.0)
 		row.label.visible = age < STAYS + FADES
+		row.label.custom_minimum_size.x = wide
 	if not is_open():
 		return
 	# A run that begins meanwhile takes the mouse, and with it the keys.
