@@ -114,12 +114,26 @@ func _check_player() -> void:
 	var stream: AudioStreamRandomizer = (hum as AudioStreamPlayer3D).stream
 	_check("... and its file loops", (stream.get_stream(0) as AudioStreamWAV).loop_mode, AudioStreamWAV.LOOP_FORWARD)
 	hum.get_parent().free()
+	_check_turn()
 	for p in Sfx.get_children():
 		p.free()
 	Sfx._voices.clear()
 	Sfx._count = 0
 	Sfx.reset()
 	Sfx.enabled = false
+
+
+## Where a looping WAV comes round, the game plays the file's beginning, not what lies past its end. The decoder gives
+## every sample 2 frames late; a turn may pass over the first one.
+func _check_turn() -> void:
+	var stream := Sfx._looping(load("res://mods/core/sounds/evacuation/ship_hum_loop.wav"))
+	var count := roundi(stream.get_length() * AudioServer.get_mix_rate())
+	var playback := stream.instantiate_playback()
+	playback.start()
+	var frames := playback.mix_audio(1.0, count + 16)
+	var after := frames[count + 2]
+	_check("a loop comes round without a click", minf(after.distance_to(frames[2]), after.distance_to(frames[3])) < 0.02,
+		true)
 
 
 ## A player whose state changes by hand, frame by frame.
