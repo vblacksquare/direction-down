@@ -41,7 +41,7 @@ func _scan(dir: String, out: Array[String]) -> void:
 		if file.get_extension() != "gd":
 			continue
 		var text := FileAccess.get_file_as_string(dir.path_join(file))
-		for m in RegEx.create_from_string("\\bworld\\.([a-z_]+)").search_all(text):
+		for m in RegEx.create_from_string("\\bworld\\.([a-z0-9_]+)").search_all(text):
 			if not StableApi.LIST.World[2].has(m.get_string(1)) and not ClassDB.class_has_method("Node3D", m.get_string(1)):
 				out.append("%s: world.%s" % [file, m.get_string(1)])
 		for m in RegEx.create_from_string("\\b(Combat|Effects|Barriers|PlayerMotor)\\.([a-z_]+)").search_all(text):

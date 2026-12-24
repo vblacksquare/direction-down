@@ -83,6 +83,7 @@ What `api.after` returns.
 | `var flight` | Server: ShipFlight, the time aboard the ship between two planets (since 1.19) |
 | `func in_flight() -> bool` | Whether the players are aboard the ship between two planets (since 1.19) |
 | `var stages: Stages` | Server: Stages |
+| `func level_info() -> Dictionary` | Since 1.21: the level being played, on both sides: `{"planet", "stage", "cleared", "seed", "time", "mode", ...}`, `time` being the second of the run at which it began |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |
 | `func set_rule(id: String, value: float, source: String = "mod") -> bool` | Server: sets a rule (Dials) for one source until the run ends |
@@ -264,7 +265,7 @@ Client: visual effects by id, see `api.vfx`.
 | Member | |
 | --- | --- |
 | `var raised: Array[String]` | Ids of the alarms that are up |
-| `func raise(id: String) -> bool` | Raises an alarm now, whatever the difficulty |
+| `func raise(id: String, quiet: bool = false) -> bool` | Raises an alarm now, whatever the difficulty |
 | `func allows(def: EnemyDef) -> bool` | Whether the director may buy an enemy |
 
 ### EnemyRoles

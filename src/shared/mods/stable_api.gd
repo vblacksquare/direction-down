@@ -50,6 +50,7 @@ const LIST := {
 		"flight": "Server: ShipFlight, the time aboard the ship between two planets (since 1.19)",
 		"in_flight": "Whether the players are aboard the ship between two planets (since 1.19)",
 		"stages": "Server: Stages",
+		"level_info": "Since 1.21: the level being played, on both sides: `{\"planet\", \"stage\", \"cleared\", \"seed\", \"time\", \"mode\", ...}`, `time` being the second of the run at which it began",
 		"hud": "Client: the HUD, or null",
 		"set_dial": "Server: turns a dial (Dials) for one source until the run ends; 1 takes it back",
 		"set_rule": "Server: sets a rule (Dials) for one source until the run ends",
