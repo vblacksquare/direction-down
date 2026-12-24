@@ -3,6 +3,7 @@ extends RefCounted
 ## and gives another of the same rarity. Both are map objects whose use opens a panel of choices (MapObjectDef.choices
 ## and choose), made with the same calls a mod has (docs/modding.md, Trade). Prices are those at difficulty 1.
 
+const Altars := preload("altars.gd")
 ## A terminal draws again when it has drawn a card it already shows, at most this often.
 const REDRAWS := 12
 
@@ -10,7 +11,8 @@ const REDRAWS := 12
 static func register(api: ModApi) -> void:
 	api.sound({"id": "trade_use", "files": ["sounds/world/altar_use_01.wav", "sounds/world/altar_use_02.wav"],
 		"volume_db": -8.0, "max_distance": 50.0})
-	var stone := {"mark": "altar", "sound": "trade_use", "bot": false, "upright": true, "obstacle": true}
+	var stone := {"mark": "altar", "sound": "trade_use", "bot": false, "upright": true, "obstacle": true,
+		"scale": Altars.STRUCTURE_SCALE}
 	api.map_object(_with(stone, {"id": "terminal", "count": 2, "model": "models/terminal.glb",
 		"body_size": Vector3(4.4, 4.5, 2.4), "glow": Color(0.06, 0.9, 0.72), "color": Color(0.33, 0.24, 0.17),
 		"trim": Color(0.13, 0.42, 0.4),

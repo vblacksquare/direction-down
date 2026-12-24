@@ -7,9 +7,11 @@ extends Node
 const KINDS := ["altar_blood", "altar_chance", "altar_challenge", "terminal", "exchanger", "record_stone"]
 ## Plain stone: no light, no sign.
 const STATUE := "record_stone"
+## Known by their shape alone: no sign over them.
+const FIGURES := ["record_stone", "altar_blood"]
 const SEEDS := [1, 7, 23]
-## Metres: the least height with the sign, and what the ground may differ under a corner (the foundation is 1 m deep).
-const TALL := 5.0
+## Metres: the least height with the sign, and what the ground may differ under a corner (the foundation is 1 m deep before `scale`).
+const TALL := 1.9
 const FOUNDATION := 0.95
 ## The least distance between two colours of light on the wheel.
 const HUE_STEP := 0.06
@@ -35,12 +37,12 @@ func _check_looks() -> void:
 	for id: String in KINDS:
 		var def: MapObjectDef = Content.map_objects[id]
 		var sign := Models.part(def.model, "emblem")
-		_check(id + ": has a sign, but for the statue", sign.is_empty(), id == STATUE)
+		_check(id + ": has a sign, but for the figures", sign.is_empty(), id in FIGURES)
 		var box := Models.mesh(def.model).get_aabb()
 		var top := box.end.y
 		if not sign.is_empty():
 			top = maxf(top, sign.origin.y + (sign.mesh as Mesh).get_aabb().end.y)
-		_check("%s: seen from afar (%.1f m)" % [id, top], top >= TALL, true)
+		_check("%s: seen from afar (%.1f m)" % [id, top * def.scale], top * def.scale >= TALL, true)
 		_check(id + ": founded deep enough for a slope", box.position.y <= -FOUNDATION, true)
 		_check(id + ": the body fits the model", def.body_size.x <= box.size.x and def.body_size.z <= box.size.z
 			and def.body_size.y <= box.end.y, true)
@@ -58,17 +60,17 @@ func _check_looks() -> void:
 			elif id == STATUE and MapObjectView._surface(node.get_node("Model"), surface) == "neon":
 				bare.append("light in a stone")
 		_check(id + ": every surface has its colour", bare, [] as Array[String])
-		if id == STATUE:
+		if id in FIGURES:
 			node.free()
 			continue
 		var emblem := node.get_node("Model/Emblem") as Node3D
 		emblem._process(0.1)
-		_check(id + ": the sign faces the camera", emblem.global_basis.z.dot(Vector3.RIGHT) > 0.99, true)
+		_check(id + ": the sign faces the camera", emblem.global_basis.z.normalized().dot(Vector3.RIGHT) > 0.99, true)
 		MapObjectView.face_prices(node, eye.global_position)
 		for path: String in ["Cost", "Price"]:
 			if node.has_node(path):
 				var at := (node.get_node(path) as Node3D).position
-				_check(id + ": the price is before the viewer's eyes", [at.y < 2.5, at.x > def.body_size.x * 0.5], [true, true])
+				_check(id + ": the price is before the viewer's eyes", [at.y < 2.5, at.x > def.body_size.x * def.scale * 0.5], [true, true])
 		MapObjectView.set_used(node, def)
 		_check(id + ": spent, the sign is gone", emblem.visible, false)
 		node.free()
@@ -94,12 +96,12 @@ func _check_places(run_seed: int) -> void:
 			continue
 		seen[o.kind] = true
 		var here: Vector3 = o.pos
-		var half := Vector2(def.body_size.x, def.body_size.z) * 0.5
+		var half := Vector2(def.body_size.x, def.body_size.z) * 0.5 * def.scale
 		if not (o.body as Node3D).transform.basis.is_equal_approx(Basis()):
 			bad.append("%s leans" % o.kind)
 		for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			var at := here + Vector3(half.x * corner.x, 0.0, half.y * corner.y)
-			if absf(level.layout.terrain_at(at.x, at.z) - here.y) > FOUNDATION:
+			if absf(level.layout.terrain_at(at.x, at.z) - here.y) > FOUNDATION * def.scale:
 				bad.append("%s hangs over a slope" % o.kind)
 		for other: Dictionary in world.objects.list.values():
 			if other.id != o.id and absf(other.pos.x - here.x) < half.x + 0.5 and absf(other.pos.z - here.z) < half.y + 0.5:

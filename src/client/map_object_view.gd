@@ -9,7 +9,7 @@ const SOIL := Color(0.18, 0.17, 0.15)
 const WINDUP := 0.18
 const SWING := 0.75
 const FADE := 1.1
-## Something higher than this (metres) has its price at the height of the eyes, on the side of the viewer.
+## A structure, or anything higher than this (metres), has its price at the height of the eyes, on the side of the viewer.
 const TALL := 3.0
 const PRICE_HEIGHT := 2.1
 ## The sign over a structure (the node "emblem" of its model): how it hovers, metres and radians a second.
@@ -89,7 +89,7 @@ static func _price_label(top: float, def: MapObjectDef) -> Label3D:
 	label.outline_size = 7
 	label.outline_modulate = Color(Ink.INK, 0.9)
 	label.position.y = top + 0.5
-	if top > TALL:
+	if top > TALL or def.upright:
 		label.position.y = PRICE_HEIGHT
 		label.set_meta("out", def.footprint() + 0.4)
 	return label
