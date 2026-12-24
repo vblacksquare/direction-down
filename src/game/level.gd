@@ -196,9 +196,11 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	if _visuals:
 		await _begin_step(0.9)
 		_run_seed = run_seed
-		air = LevelAtmosphere.complete(planet.atmosphere if planet else {})
+		var mood := str(info.get("mood", ""))
+		air = LevelAtmosphere.complete(PlanetMoodDef.air_of(planet, mood))
 		air = LevelAtmosphere.complete(Hooks.emit("level.atmosphere", {"level": self, "air": air, "seed": run_seed,
-			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "data": info.get("data", {})}).air)
+			"stage": info.get("stage", 0), "planet": planet.id if planet else "", "mood": mood,
+			"data": info.get("data", {})}).air)
 		Perf.step("level: air and ground colours")
 		LevelTextures.follow_planet()
 		GroundColors.use(air)
@@ -483,7 +485,8 @@ func apply_graphics() -> void:
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	if _sky_mat:  # null: a mod's sky is not a shader
-		_sky_mat.set_shader_parameter("planet_radius", air.planet_radius if _far_scenery() else 0.0)
+		_sky_mat.set_shader_parameter("planet_radius",
+			air.planet_radius if _far_scenery() or air.planet_ring.a > 0.0 else 0.0)
 	if _far_scenery() and _vista == null:
 		Perf.step("level: vista")
 		_vista = LevelVista.new()
@@ -895,12 +898,18 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	land.build(layout)
 	add_child(land)
 	Perf.step("level: piece visuals")
+	var stood: Array[Node3D] = []
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece":
 			continue
 		var piece: LevelPieceDef = by_id.get(pl.id, LevelBuiltinPieces.flat())
-		_piece_visual(piece, pl)
+		var node := _piece_visual(piece, pl)
+		if node:
+			stood.append(node)
 		await _rest()
+	if PlanetDef.current and PlanetDef.current.merge_pieces:
+		Perf.step("level: merge pieces")
+		await LevelMerge.merge(self, stood, _rest if _spread else Callable())
 	Perf.step("level: layout models and boxes")
 	for m: Dictionary in layout.models:
 		var scene := ModFiles.scene(str(m.path))
@@ -931,7 +940,7 @@ func _structure_sites(by_id: Dictionary) -> Array[Vector3]:
 ## What stands on a piece: its model, turned and lifted onto the relief (a `terrain` node in it is ignored);
 ## without a model, its props drawn as plain boxes. When the river or a crater took the piece's props
 ## (`props` false, and its boxes are gone) its props model is left out, so what is seen is what collides.
-func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
+func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> Node3D:
 	var center: Vector3 = pl.center
 	var lift := Vector3(0.0, pl.lift, 0.0)
 	var scene := _scene_of(piece)
@@ -948,12 +957,13 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> void:
 			for child in node.get_children():
 				if not String(child.name).ends_with("_decor"):
 					child.free()
-		return
+		return node
 	if not pl.props:
-		return
+		return null
 	var color: Color = air.structure_color if piece.has_tag(LevelPieceDef.TAG_STRUCTURE) else air.rock_color
 	for b: Array in piece.rotated_boxes(pl.rot):
 		_draw_box(center + lift + Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), color)
+	return null
 
 
 func _draw_box(at: Vector3, size: Vector3, color: Color) -> void:
@@ -990,6 +1000,9 @@ func _environment() -> void:
 	# The world in the sky stands opposite the sun's azimuth, a good way up, half lit.
 	var planet_dir := Vector3(-to_sun.z, 0.0, to_sun.x).normalized() * 0.86 + Vector3(0.0, 0.5, 0.0)
 	_sky_mat.set_shader_parameter("planet_dir", planet_dir.normalized())
+	# Where a storm comes from and a strip of light lies: the side of the sea, else the sun's.
+	var side := Vector3(layout.sea.x, 0.0, layout.sea.y) if layout.sea != Vector2.ZERO else Vector3(to_sun.x, 0.0, to_sun.z)
+	_sky_mat.set_shader_parameter("side", side.normalized())
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
@@ -1076,6 +1089,7 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	if with_sky and _sky_mat:
 		for p: String in LevelAtmosphere.SKY:
 			_sky_mat.set_shader_parameter(p, air[LevelAtmosphere.SKY[p]])
+	GroundColors.mist(air)
 	_turn_air()
 
 

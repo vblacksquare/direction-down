@@ -39,6 +39,9 @@ var _team_lines: VBoxContainer
 var _footer: HBoxContainer
 var _status: Label
 var _scroll: ScrollContainer
+var _shade: ColorRect
+## How much the backdrop dims what is behind the screen, 0 to 1.
+const SHADE := 0.92
 var _ready_count := 0
 var _total := 0
 var _time_left := 0.0
@@ -62,9 +65,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := UiTheme.backdrop(0.92)
-	add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shade = UiTheme.backdrop(SHADE)
+	add_child(_shade)
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
 	margin.name = "Page"
 	for side in ["left", "top", "right", "bottom"]:
@@ -147,6 +150,15 @@ func _retext() -> void:
 	_shown_for = voted[4]
 	if _total > 0:
 		_show_status()
+
+
+## Over the picture of an ending (RunEnding) the screen dims less and the picture stays behind it; 0: the usual.
+func over_picture(alpha: float) -> void:
+	_shade.color.a = alpha if alpha > 0.0 else SHADE
+	_shade.modulate.a = 1.0
+	if alpha > 0.0 and Settings.values.menu_motion:
+		_shade.modulate.a = 0.0
+		create_tween().tween_property(_shade, "modulate:a", 1.0, 0.8)
 
 
 ## `local_name` marks this player's own card.

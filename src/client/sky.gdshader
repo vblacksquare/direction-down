@@ -13,6 +13,14 @@ uniform vec3 sun_dir = vec3(0.4, 0.3, 0.8);
 // The haze the far land melts into (LevelAtmosphere fog_color). The sky takes it on where the two meet, or the rim of
 // the land draws a ruled line across the horizon; alpha 0 leaves the sky as it is.
 uniform vec4 haze_color : source_color = vec4(0.0);
+// LevelAtmosphere sky_glow*, sky_front, planet_ring: see there. side: the way of the sea (of the sun where there is none).
+uniform vec4 glow_color : source_color = vec4(0.0);
+uniform float glow_height = 0.06;
+uniform float glow_toward = 0.0;
+uniform float glow_broken = 0.0;
+uniform float front = 0.0;
+uniform vec4 ring_color : source_color = vec4(0.0);
+uniform vec3 side = vec3(0.0, 0.0, 1.0);
 uniform vec3 sun_color : source_color = vec3(0.85, 0.92, 1.0);
 uniform vec3 planet_dir = vec3(-0.6, 0.45, -0.66);
 uniform float planet_radius = 0.34;
@@ -126,5 +134,48 @@ void sky() {
 		col = mix(col, mix(cloud_color, horizon_color, 0.5) * 1.12, rim * band * strata * 0.3);
 	}
 	col = mix(col, haze_color.rgb, (1.0 - smoothstep(0.0, 0.045, h)) * haze_color.a * 0.55);
+
+	vec2 way = d.xz / max(length(d.xz), 0.0001);
+	float toward = smoothstep(-0.3, 0.95, dot(way, side.xz));
+	// A wall of dark cloud standing over that side, its top ragged.
+	if (front > 0.0 && h > 0.0) {
+		float top = 0.22 + 0.3 * gnoise(way * 4.0 + vec2(17.0, 2.0));
+		float body = smoothstep(glow_height * 0.7, glow_height * 1.6, h) * (1.0 - smoothstep(top * 0.6, top, h));
+		col = mix(col, zenith_color * 0.45, body * toward * front);
+	}
+	if (glow_color.a > 0.0 && h > -0.05) {
+		float here = mix(1.0, toward, glow_toward);
+		float tall = glow_height;
+		float low = glow_height;
+		if (glow_broken > 0.0) {
+			// Fires: some ways burn and others do not, the glow over them a soft dome, and smoke stands over those,
+			// lit from below.
+			vec2 lean = way + vec2(h * 0.7, -h * 0.5);
+			float n = gnoise(lean * 3.3 + vec2(5.0, 29.0)) * 0.68 + gnoise(lean * 9.0 + vec2(11.0, 3.0)) * 0.32;
+			float fire = smoothstep(0.4, 0.82, n);
+			here *= mix(1.0, fire * 1.35, glow_broken);
+			tall *= mix(1.0, 0.35 + fire, glow_broken);
+			low = mix(low, 0.0, glow_broken);
+			float curl = gnoise(vec2(dot(way, vec2(31.0, 19.0)) + h * 14.0, h * 17.0 + 7.0)) * 0.65
+					+ gnoise(vec2(dot(way, vec2(-23.0, 37.0)), h * 41.0)) * 0.35;
+			float smoke = smoothstep(0.25, 0.7, n) * smoothstep(0.38, 0.68, curl) * smoothstep(0.0, 0.04, h)
+					* (1.0 - smoothstep(0.14, 0.45, h));
+			vec3 lit = mix(zenith_color * 0.55, glow_color.rgb * 0.6, 1.0 - smoothstep(0.02, 0.22, h));
+			col = mix(col, lit, smoke * glow_broken * 0.95);
+		}
+		// Below the eye it fades too, so that the rim of the land cuts no block out of it.
+		float band = exp(-pow((h - low) / tall, 2.0));
+		// A strip's lower edge sinks into the haze over a few degrees: from on high the land ends at the horizon, and
+		// the bright of the strip against it would draw a ruled line. Fires stand behind the roofs as they are.
+		float sunk = (1.0 - smoothstep(0.0, 0.075, h)) * (1.0 - glow_broken);
+		col = mix(col, haze_color.rgb, sunk * glow_color.a * here);
+		col = mix(col, glow_color.rgb, clamp(glow_color.a * band * here * (1.0 - sunk), 0.0, 1.0));
+	}
+	// The thin ring of an eclipse, over the haze.
+	if (ring_color.a > 0.0 && planet_radius > 0.0) {
+		float off = (ang - planet_radius * 1.012) / planet_radius;
+		float ring = exp(-pow(off / 0.022, 2.0)) + exp(-pow(max(off, 0.0) / 0.16, 2.0)) * 0.28 * step(0.0, off);
+		col = mix(col, ring_color.rgb, clamp(ring * ring_color.a, 0.0, 1.0) * smoothstep(-0.02, 0.08, h));
+	}
 	COLOR = col;
 }

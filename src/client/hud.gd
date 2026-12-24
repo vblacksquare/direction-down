@@ -118,6 +118,10 @@ var spectator_panel: SpectatorPanel
 var _own: Array[Control] = []
 ## The end of the run, over everything else of the HUD.
 var run_screen: RunSummaryScreen
+## The end of a run is playing (RunEnding): the HUD is out of sight. The votes told meanwhile: [ready, total, seconds
+## left, when].
+var _ending := false
+var _votes: Array = []
 ## The in-game menu is open (set by the entry point): the mouse stays free for it.
 var menu_open := false
 ## Where the crosshair's holder stood before a mod's camera moved it (place_crosshair), null while it has not.
@@ -713,7 +717,7 @@ func part_names() -> PackedStringArray:
 
 
 func _process(delta: float) -> void:
-	if world == null:
+	if world == null or _ending:
 		return
 	_update(delta)
 	for p: HudPart in _parts.values():
@@ -1340,17 +1344,48 @@ func _update_under_title() -> void:
 				tw.play()
 
 
-func show_run_summary(summary: Dictionary) -> void:
+## The end of a run begins: all of the HUD but the captions goes, and `screen` comes under the results.
+func add_ending(screen: EndingScreen) -> void:
+	_ending = true
+	_votes = []
+	for c: Control in _root.get_children():
+		if c != run_screen and c != _captions:
+			c.modulate.a = 0.0
+	for c: Node in _toasts.get_children():
+		var tw: Tween = c.get_meta("tween", null)
+		if tw and tw.is_valid():
+			tw.pause()
+	screen.held = func() -> bool: return menu_open or console_open
+	_root.add_child(screen)
+	_root.move_child(screen, run_screen.get_index())
+
+
+func end_ending() -> void:
+	_ending = false
+	_votes = []
+	for c: Control in _root.get_children():
+		c.modulate.a = 1.0
+
+
+## `over`: how much the results dim what is behind them, 0 for the usual way.
+func show_run_summary(summary: Dictionary, over: float = 0.0) -> void:
 	_center.text = ""
 	_center_band.visible = false
 	_pickup.visible = false
 	run_screen.lobby_button.visible = world.lobby_available
+	run_screen.over_picture(over)
 	run_screen.show_summary(summary, world.local_player.player_name if world.local_player else "")
+	if not _votes.is_empty():
+		var since := (Time.get_ticks_msec() - int(_votes[3])) / 1000.0
+		run_screen.set_votes(_votes[0], _votes[1], maxf(float(_votes[2]) - since, 0.0))
+		_votes = []
 	if not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func set_restart_votes(ready_count: int, total: int, time_left: float) -> void:
+	if _ending and not run_screen.visible:
+		_votes = [ready_count, total, time_left, Time.get_ticks_msec()]
 	run_screen.set_votes(ready_count, total, time_left)
 
 

@@ -47,7 +47,11 @@ INK = (0.0016, 0.0009, 0.0016)
 
 meta = json.load(open(MODEL + ".anim.json"))
 raw = gzip.decompress(open(os.path.join(os.path.dirname(MODEL), meta["data"]), "rb").read())
-DATA = np.frombuffer(raw, dtype="<f2").reshape(meta["frames"] * meta["rows_per_frame"], meta["ids_per_row"] * 2, 4)
+BONES = meta.get("version", 1) == 2  # a table of the vertices, then a row of bone matrices a frame
+if BONES:
+    DATA = np.frombuffer(raw, dtype="<f4").reshape(meta["table_rows"] + meta["frames"], meta["ids_per_row"] * 3, 4)
+else:
+    DATA = np.frombuffer(raw, dtype="<f2").reshape(meta["frames"] * meta["rows_per_frame"], meta["ids_per_row"] * 2, 4)
 
 
 def decode(oct_xy):
@@ -58,6 +62,21 @@ def decode(oct_xy):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-8)
 
 
+def posed(ids, frame):
+    """Positions and normals of the vertex ids at a frame of a texture of bones, as vat.gdshaderinc poses them."""
+    row, col = ids // meta["ids_per_row"], (ids % meta["ids_per_row"]) * 3
+    rest, second, normals = (DATA[row, col + k].astype(np.float64) for k in range(3))
+    bones = DATA[meta["table_rows"] + frame, :meta["bones"] * 3].astype(np.float64).reshape(meta["bones"], 3, 4)
+    first = bones[(rest[:, 3] + 0.5).astype(int)]
+    m = first + (bones[(second[:, 0] + 0.5).astype(int)] - first) * second[:, 1, None, None]
+    at = np.column_stack((rest[:, :3], np.ones(len(ids))))
+    position = np.einsum("nij,nj->ni", m, at)
+    down = np.minimum(np.einsum("nj,nj->n", first[:, 1], at) + second[:, 2], 0.03)
+    position[:, 1] = np.where(second[:, 3] > 0, np.maximum(position[:, 1], down), position[:, 1])
+    normal = np.einsum("nij,nj->ni", m[:, :, :3], decode(normals[:, :2]))
+    return position, normal / np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-8)
+
+
 def sample(ids, clip, t):
     """Positions and normals of the vertex ids at t seconds of a clip, in Blender's space."""
     c = meta["clips"][clip]
@@ -66,6 +85,9 @@ def sample(ids, clip, t):
     b = (a + 1) % c["frames"] if c["loop"] else min(a + 1, c["frames"] - 1)
     out = []
     for f in (c["start"] + a, c["start"] + b):
+        if BONES:
+            out.append(posed(ids, f))
+            continue
         row = f * meta["rows_per_frame"] + ids // meta["ids_per_row"]
         col = (ids % meta["ids_per_row"]) * 2
         out.append((DATA[row, col, :3].astype(np.float64), decode(DATA[row, col + 1, :2].astype(np.float64))))

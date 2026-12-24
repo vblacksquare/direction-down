@@ -33,6 +33,11 @@ uniform float slab_detail = 0.75;
 // may dust it with the colour of its ground instead (LevelAtmosphere paving_stone, paving_dust, paving_joints).
 uniform vec3 slab_stone = vec3(0.71, 0.77, 0.87);
 uniform float slab_ground = 0.0;
+// How far the stone is pulled toward grey (LevelAtmosphere paving_grey), and by how many metres from the eye it has
+// sunk into the grass (paving_reach; 0: never). With a reach it keeps to flat ground too: on a slope or from afar a
+// dark field of slabs lies on the land like spilled ink.
+uniform float slab_grey = 0.0;
+uniform float slab_reach = 0.0;
 // The line a tide leaves on the shore.
 uniform vec3 wrack_color : source_color = vec3(0.5, 0.5, 0.52);
 uniform vec3 soil_color : source_color = vec3(0.2, 0.19, 0.175);
@@ -48,12 +53,14 @@ uniform float normal_fade_end = 120.0;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying vec3 cloud_tint;
+varying float mist;
 varying vec3 clump;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	cloud_tint = cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME);
+	mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD);
 	clump = meadow_clumps(world_pos.xz, CAMERA_POSITION_WORLD);
 }
 
@@ -186,6 +193,13 @@ void fragment() {
 	w[5] = 0.0;
 	w[6] = b.g * (0.7 + 0.6 * vnoise(xz * 2.3 + 67.0));
 	w[7] = b.b * (0.7 + 0.6 * vnoise(xz * 0.9 + 83.0));
+	if (slab_reach > 0.0) {
+		float far = dist * (0.75 + 0.5 * vnoise(xz * 0.21 + 71.0));
+		float kept = (1.0 - smoothstep(slab_reach * 0.4, slab_reach, far)) * smoothstep(0.955, 0.99, nrm.y);
+		// What the stone gives up the grass takes.
+		w[0] += w[7] * (1.0 - kept);
+		w[7] *= kept;
+	}
 	float sum = 0.0001;
 	for (int i = 0; i < 8; i++) {
 		sum += w[i];
@@ -251,8 +265,14 @@ void fragment() {
 	damp = max(damp, soaked);
 	float ash = settled(pos, nrm.y);
 	ALBEDO = weathered(col * COLOR.rgb * 1.5 * (1.0 - 0.2 * damp) * (1.0 - 0.24 * soaked), pos, nrm.y) * (1.0 - 0.55 * puddle) * cloud_tint;
+	float stone = w[7] * k * slab_grey;
+	ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.55, 0.15))) * vec3(1.24, 1.04, 0.86), stone) * (1.0 + 0.65 * stone);
 	ROUGHNESS = mix(mix(1.0, 0.6, damp), 0.06, puddle);
 	SPECULAR = mix(0.25 * damp * (1.0 - ash), 0.7, puddle);
 	AO = mix(1.0, clamp(occl, 0.0, 1.0), 0.5);
 	AO_LIGHT_AFFECT = 0.3;
+	// The mist lying low takes the ground, and the light with it.
+	ALBEDO *= 1.0 - mist;
+	EMISSION = low_mist.rgb * mist;
+	SPECULAR *= 1.0 - mist;
 }

@@ -1929,7 +1929,8 @@ func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: 
 ## figure's cast time is set back to 0). Returns the figure, for arrive() to wake; null without such a clip.
 func lie(def_id: String, anim_name: String, at: Vector3, yaw: float) -> EnemyCasts.Figure:
 	need(def_id)
-	for t in _defs.size():
+	# (_anims is filled a type a frame while a match loads: it is asked again on the next one.)
+	for t in _anims.size():
 		if _defs[t].id != def_id or not _anims[t]:
 			continue
 		var figure := EnemyCasts.Figure.new()

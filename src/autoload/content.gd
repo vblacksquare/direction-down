@@ -22,6 +22,7 @@ var elites: Dictionary = {}    # id -> EliteDef
 var looks: Dictionary = {}     # id -> LookDef, what the server puts on a body (World.set_look)
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var intro: IntroDef            # the opening, null for none
+var endings: Dictionary = {}    # how runs end, id -> EndingDef
 var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
 var ambient_life: Dictionary = {} # id -> LifeDef, the harmless life round the players
 var planets: Dictionary = {}   # id -> PlanetDef
@@ -29,6 +30,7 @@ var fauna: Dictionary = {}     # planet id ("" the first) -> {enemy id: weight} 
 var journey_route: Array[String] = []  # planet ids, "" the first; empty: by PlanetDef.journey_order
 ## Planet id -> what only it is dressed with: "textures", "scatter", "vista", as below (PlanetDef.dress).
 var planet_dress: Dictionary = {}
+var planet_moods: Dictionary = {}  # id -> PlanetMoodDef
 var weathers: Dictionary = {}  # id -> WeatherDef
 var ground_marks: Dictionary = {}  # id -> GroundMarkDef
 var modes: Dictionary = {}     # id -> GameModeDef
@@ -241,6 +243,11 @@ func register_planet(def: PlanetDef) -> void:
 	planets[def.id] = def
 
 
+func register_planet_mood(def: PlanetMoodDef) -> void:
+	_note_replaced("planet mood", planet_moods.get(def.id), def)
+	planet_moods[def.id] = def
+
+
 func register_damage_type(def: DamageTypeDef) -> void:
 	_note_replaced("damage type", damage_types.get(def.id), def)
 	damage_types[def.id] = def
@@ -325,6 +332,11 @@ func register_place(def: PlaceDef) -> void:
 func register_intro(def: IntroDef) -> void:
 	_note_replaced("intro", intro, def)
 	intro = def
+
+
+func register_ending(def: EndingDef) -> void:
+	_note_replaced("ending", endings.get(def.id), def)
+	endings[def.id] = def
 
 
 func register_action(def: ActionDef) -> void:
@@ -487,6 +499,7 @@ func clear() -> void:
 	actions.clear()
 	commands.clear()
 	intro = null
+	endings.clear()
 	hints.clear()
 	ping_kinds.clear()
 	phrases.clear()
@@ -508,6 +521,7 @@ func clear() -> void:
 	vfx.clear()
 	animations.clear()
 	planet_dress.clear()
+	planet_moods.clear()
 	shared_actions.clear()
 	movement.clear()
 	dials.clear()

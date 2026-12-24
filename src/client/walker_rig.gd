@@ -158,6 +158,8 @@ var alive := true
 var spin_for := 0.0
 ## Stands about on a pedestal: it looks round now and then.
 var idles := false
+## Lies down to rest, its legs folded this far (0 to 1), its turret hanging; its lights stay on.
+var rest := 0.0
 ## Sound of a foot coming down (ModApi.sound).
 var step_sound := "step"
 ## Running over its usual pace (overdrive): its lights burn harder and the seams of its hull glow.
@@ -639,7 +641,7 @@ func _step_state(delta: float) -> void:
 	# Death: it goes down under its own weight; getting up it pushes itself over the mark and settles.
 	if alive:
 		_fold_speed = 0.0
-		_fold = move_toward(_fold, 0.0, delta / UNFOLD_TIME)
+		_fold = move_toward(_fold, rest, delta / UNFOLD_TIME)
 	else:
 		_fold_speed += delta * 2.4 / FOLD_TIME
 		_fold = minf(_fold + _fold_speed * delta / FOLD_TIME * 1.6, 1.0)
@@ -1087,7 +1089,7 @@ func _turn_turret(delta: float) -> void:
 	if _mount == null:
 		return
 	var aim := _mount.global_basis.orthonormalized().inverse() * _aim
-	var droop := _fold if not alive else 0.0
+	var droop := _fold if not alive else rest
 	var turn := _turn
 	if Vector2(aim.x, aim.z).length() > 0.12:  # straight up or down it stays as it is turned
 		turn = atan2(-aim.x, -aim.z)

@@ -11,6 +11,12 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
+// Where the piece of this vertex stands: joined with its neighbours (PlanetDef.merge_pieces) it carries that in
+// CUSTOM0, by itself the model says it.
+vec3 house_of(vec4 kept, vec3 model) {
+	return dot(kept.xyz, kept.xyz) > 0.0 ? kept.xyz : model;
+}
+
 float turn_of(float at, vec3 house) {
 	float own = hash(floor(house.xz * 0.1));
 	return at <= held ? at : held + fract(at * 7.31 + own) * (1.0 - held);

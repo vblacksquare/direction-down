@@ -175,6 +175,10 @@ func _fill_status() -> void:
 		parts.append(Kit.word("CL_CHECKING"))
 	elif app.catalogue.error != "":
 		parts.append(Kit.error_text(app.catalogue.error))
+	var held := ModStore.waiting()
+	if not held.is_empty():
+		parts.append(Kit.word("CL_WAITING") % ", ".join(held.map(func(id: String) -> String:
+			return str(ModStore.find(app.catalogue.mods, id).get("name", id)))))
 	var warn: bool = not ClientConfig.has_repo() or (app.catalogue.error != "" and not app.fetching_mods)
 	Kit.restrip(_status, "  ·  ".join(parts), UiStyle.gold if warn else Color(UiStyle.bone, 0.9))
 
@@ -282,6 +286,7 @@ func _state_tag(entry: Dictionary) -> Control:
 	if app.mod_busy == entry.id:
 		return Kit.tag(Kit.word("CL_PHASE_DOWNLOADING"), UiStyle.spirit, UiStyle.ink)
 	match ModStore.state(entry):
+		"waiting": return Kit.tag(Kit.word("CL_WAITS_SHORT"), UiStyle.spirit, UiStyle.ink)
 		"installed": return Kit.tag(Kit.word("CL_INSTALLED"), Color(UiStyle.bone, 0.85), UiStyle.ink)
 		"update": return Kit.tag(Kit.word("CL_HAS_UPDATE"), UiStyle.gold, UiStyle.ink)
 		"incompatible": return Kit.tag(Kit.word("CL_INCOMPATIBLE"), Color(UiStyle.blood, 0.9))
@@ -486,7 +491,9 @@ func _fill_catalogue_detail() -> void:
 	if installed:
 		buttons.add_child(key(Kit.button(Kit.word("CL_DELETE"), _ask_remove.bind(entry.id), 22), "remove"))
 
-	if state == "incompatible" or (installed and newest.is_empty()):
+	if state == "waiting":
+		_detail.add_child(Kit.wrapped(Kit.word("CL_WAITS"), 16, UiStyle.spirit))
+	elif state == "incompatible" or (installed and newest.is_empty()):
 		var reason := ModRequirements.api_problem(ModStore.info_of(entry, entry.versions[0]))
 		_detail.add_child(Kit.wrapped(_trouble(reason) if not reason.is_empty()
 			else Kit.word("CL_INCOMPATIBLE"), 16, UiStyle.blood.lightened(0.3)))
@@ -559,6 +566,8 @@ func _fill_installed_detail() -> void:
 			buttons.add_child(key(update, "main"))
 		buttons.add_child(key(Kit.button(Kit.word("CL_DELETE"), _ask_remove.bind(info.id), 20), "remove"))
 		_detail.add_child(buttons)
+		if info.id in ModStore.waiting():
+			_detail.add_child(Kit.wrapped(Kit.word("CL_WAITS"), 16, UiStyle.spirit))
 		var text := ModLibrary.description(info)
 		if text != "":
 			_detail.add_child(Kit.wrapped(text, 15, Color(UiStyle.bone, 0.85)))

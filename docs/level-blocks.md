@@ -183,13 +183,35 @@ too.
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/city_blocks.py -- --out mods/core/level/native_city
 ```
 
-Two material names mean something here (`mods/core/city_lights.gd`), in pieces and in the far scenery alike:
+Five material names mean something here (`mods/core/city_lights.gd`), in pieces and in the far scenery alike:
 
 - `nc_window`: a pane or a lamp's glass. The red of its vertex colour is its place in the queue to go dark: the city's
   windows go out one after another as the run goes on. At 0.35 and under it is one of the last.
 - `nc_glow`: a soft card of the light a window or a lamp throws on the wall, the ground and the air round it, added
   over the picture (no real light). Red as its window's, so both go out together; green is its brightness, 1 in the
   middle and 0 at the rim. It goes into the piece's `_decor` mesh, without collision.
+- `nc_goods`: everything somebody left behind (washing, jugs, baskets, carts, market goods), all with one material.
+  Red of the vertex colour picks a colour of the shader's palette (index / 16), green shades it, blue is how much it
+  sways. It thins away just in front of the camera, so a washing line is never a wall before the eyes.
+- `nc_smoke`: cards of smoke over a roof; the smoke ends as the windows go dark.
+- `nc_puddle`: a wet patch on the paving holding the sky and, green of its vertex colour, a window's light.
+
+The small things are modelled in `tools/blender/city_life.py`, the tall landmarks in `city_marks.py`; none of the
+small things collide. A landmark is one of a kind (`city_belfry`, `city_temple`, `city_granary`, `city_gate`, one per
+quarter) and `city_aqueduct` crosses the map along one street. Street pieces carry `city_line` (washing across),
+`city_kerb` (things along a side), `city_paving`, `city_way` (the carved lines to the great square) and
+`city_landing`.
+
+The planet asks for `merge_pieces`: after the pieces are placed, the client joins their meshes into one per material
+and 80 m square (`src/client/level_merge.gd`), which holds the draw calls down. A shader that needs to know which
+house a vertex came from reads the piece's origin from `CUSTOM0` (`house_of` in `city_turn.gdshaderinc`). Joined
+meshes have no coarser copies for the distance, so keep the small things low-poly.
+
+A piece's `<id>_near_decor` mesh holds its small things (litter, jugs, flat stones, seams, carts): it is joined in
+20 m squares of its own, casts no shadow and is not drawn beyond 35 m and the square's own radius, so nothing of it
+nearer than 35 m is ever hidden. In `city_life.py` a function marked `@near` puts what it builds there.
+
+The city asks for no grass (`grass_amount` 0): the carpet is drawn blade by blade whether a blade grows or not.
 
 ## Walkability
 

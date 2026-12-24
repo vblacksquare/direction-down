@@ -6,6 +6,12 @@ var pid := -1
 var version := ""
 var log_path := ""
 var started := 0
+## The game was started by a client that has closed since: only the system says whether it still runs.
+var adopted := false
+
+var _program := ""
+var _asked := 0
+var _alive := false
 
 
 ## "" or "ERR_...|values".
@@ -22,8 +28,29 @@ func launch(record: Dictionary) -> String:
 	log_path = ClientConfig.logs_dir().path_join("game-%s.log" % version)
 	Saves.before_launch(version)
 	pid = OS.create_process(program, arguments(record))
+	adopted = false
 	started = Time.get_ticks_msec()
-	return "" if pid > 0 else "ERR_LAUNCH"
+	if pid <= 0:
+		return "ERR_LAUNCH"
+	# For a client opened while this game runs.
+	JsonFile.write(_note(), {"pid": pid, "program": program.get_file(), "version": version})
+	return ""
+
+
+## Takes up the game an earlier client started, if it still runs.
+func adopt() -> bool:
+	var note := JsonFile.read(_note())
+	var found := int(note.get("pid", 0))
+	if not Procs.runs(found, str(note.get("program", ""))):
+		return false
+	pid = found
+	version = str(note.get("version", ""))
+	log_path = ClientConfig.logs_dir().path_join("game-%s.log" % version)
+	_program = str(note.program)
+	adopted = true
+	_alive = true
+	_asked = Time.get_ticks_msec()
+	return true
 
 
 ## The command line of the game: its log, then after "--" the shared mods.
@@ -37,12 +64,20 @@ func arguments(_record: Dictionary) -> PackedStringArray:
 
 
 func is_running() -> bool:
-	return pid > 0 and OS.is_process_running(pid)
+	if pid <= 0:
+		return false
+	if not adopted:
+		return OS.is_process_running(pid)
+	# Asking the system starts a process: not at every frame.
+	if Time.get_ticks_msec() - _asked >= 2000:
+		_asked = Time.get_ticks_msec()
+		_alive = Procs.runs(pid, _program)
+	return _alive
 
 
 ## The exit code of a game that has ended.
 func exit_code() -> int:
-	return OS.get_process_exit_code(pid) if pid > 0 else 0
+	return OS.get_process_exit_code(pid) if pid > 0 and not adopted else 0
 
 
 ## The last lines of the game's log that say what went wrong.
@@ -52,6 +87,10 @@ func errors_in_log(most: int = 4) -> PackedStringArray:
 		if line.begins_with("ERROR") or line.begins_with("SCRIPT ERROR") or "[mods]" in line and "failed" in line:
 			out.append(line.strip_edges().left(160))
 	return out.slice(maxi(out.size() - most, 0))
+
+
+func _note() -> String:
+	return ClientConfig.data_dir.path_join("game.json")
 
 
 func stop() -> void:
