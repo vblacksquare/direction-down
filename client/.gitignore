@@ -1,0 +1,8 @@
+.godot/
+# Copied from the game by sync.sh.
+shared/
+assets/
+mods/
+icon.svg
+icon.svg.import
+build/
