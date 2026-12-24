@@ -6,7 +6,7 @@ a furnace behind doors in the chest, wheels in the flanks, lidded nests on the s
 Three things change as the fight goes on, and guardian_anim.py poses them: the chains (taut to their stakes, then torn),
 the nests (shut, then open) and the furnace doors (shut, then torn open).
 
-Modelled in metres at its size in the game (the top of the taller belfry is the 11.4 of its definition). Every part is
+Modelled in metres at its size in the game (the top of the taller belfry is the 12.7 of its definition). Every part is
 rigid or bends between two bones; every vertex stores them for guardian_anim.py. Materials named "charge*" glow with
 EnemyDef.charge. No red: that is the colour of danger. Blender space: front +Y, up +Z, the creature's right is +X.
 """
@@ -16,29 +16,33 @@ import random
 
 from mathutils import Matrix, Vector, noise
 
-HEIGHT = 11.4
+HEIGHT = 12.7
 
-# Materials: (linear RGB, emission). Used in the game as they are (not the recoloured "body" and "neon").
+# Materials: (linear RGB, emission). Used in the game as they are (not the recoloured "body" and "neon"). Dark and
+# cold, wet basalt and old slate: the only warm things on it are its lights, the furnace and the lamps in its towers.
 MATERIALS = {
-    "guard_hide": ((0.14, 0.074, 0.046), 0.0),  # warm: under the planet's cold light anything less reads as slate
-    "guard_hide_dark": ((0.066, 0.034, 0.023), 0.0),
-    "guard_hide_pale": ((0.27, 0.165, 0.105), 0.0),
-    "guard_stone": ((0.27, 0.245, 0.21), 0.0),
-    "guard_stone_dark": ((0.125, 0.116, 0.108), 0.0),
-    "guard_slab": ((0.18, 0.17, 0.16), 0.0),
-    "guard_roof": ((0.05, 0.13, 0.12), 0.0),
-    "guard_moss": ((0.058, 0.082, 0.032), 0.0),
-    "guard_brass": ((0.34, 0.21, 0.065), 0.0),
-    "guard_brass_dark": ((0.15, 0.092, 0.035), 0.0),
-    "guard_iron": ((0.072, 0.074, 0.086), 0.0),
-    "guard_bone": ((0.5, 0.41, 0.27), 0.0),
-    "guard_bone_dark": ((0.25, 0.19, 0.12), 0.0),
-    "guard_hollow": ((0.006, 0.004, 0.004), 0.0),
-    "guard_eye": ((0.85, 0.5, 0.05), 0.7),  # the living one
+    "guard_hide": ((0.038, 0.037, 0.043), 0.0),
+    "guard_hide_dark": ((0.015, 0.015, 0.02), 0.0),
+    "guard_hide_pale": ((0.072, 0.07, 0.076), 0.0),
+    "guard_stone": ((0.135, 0.136, 0.145), 0.0),
+    "guard_stone_dark": ((0.055, 0.056, 0.064), 0.0),
+    "guard_slab": ((0.092, 0.094, 0.103), 0.0),
+    "guard_roof": ((0.02, 0.023, 0.031), 0.0),  # blackened slate
+    "guard_verdigris": ((0.032, 0.075, 0.064), 0.0),  # what is left of the roofs' old green
+    "guard_moss": ((0.026, 0.038, 0.022), 0.0),
+    "guard_brass": ((0.155, 0.1, 0.04), 0.0),  # tarnished
+    "guard_brass_dark": ((0.066, 0.045, 0.024), 0.0),
+    "guard_bell": ((0.085, 0.056, 0.026), 0.0),
+    "guard_iron": ((0.032, 0.033, 0.042), 0.0),
+    "guard_bone": ((0.245, 0.215, 0.165), 0.0),  # old, dirty
+    "guard_bone_dark": ((0.115, 0.096, 0.07), 0.0),
+    "guard_hollow": ((0.002, 0.0015, 0.0022), 0.0),
     # the natives' warm light: dim at rest, the game raises it (toon_vat.gdshader)
-    "charge_furnace": ((0.62, 0.23, 0.025), 1.0),
-    "charge_lens": ((0.75, 0.42, 0.08), 1.0),
-    "charge_seam": ((0.42, 0.17, 0.03), 1.0),
+    "charge_eye": ((0.9, 0.27, 0.02), 1.0),
+    "charge_furnace": ((0.66, 0.2, 0.02), 1.0),
+    "charge_maw": ((0.5, 0.11, 0.01), 1.0),
+    "charge_lamp": ((0.62, 0.28, 0.04), 1.0),
+    "charge_seam": ((0.42, 0.15, 0.025), 1.0),
 }
 
 BONE_LAYER, SECOND_LAYER, SHARE_LAYER = "bone", "bone_second", "bone_share"
@@ -54,17 +58,26 @@ KNEE = Vector((2.55, -1.55, 1.95))
 ANKLE = Vector((2.3, -2.85, 0.6))
 NECK = Vector((0.0, 2.05, 4.55))
 JAW = Vector((0.0, 3.05, 3.75))
-HEAD_GROWN = 1.2  # the head is drawn about NECK and then grown this much
+HEAD_GROWN = 1.22  # the head is drawn about NECK, grown this much, then hung: tipped nose down, forward and low
+HEAD_TIPPED = math.radians(9.0)
+HEAD_DROP = Vector((0.0, 0.5, -0.85))
+
+
+def hung(point):
+    """Where the head's hanging takes a point already grown."""
+    p = Vector(point) - NECK
+    c, s = math.cos(HEAD_TIPPED), math.sin(HEAD_TIPPED)
+    return NECK + HEAD_DROP + Vector((p.x, p.y * c + p.z * s, p.z * c - p.y * s))
 
 
 def grown(point):
     """Where a point drawn on the head ends up."""
-    return NECK + (Vector(point) - NECK) * HEAD_GROWN
+    return hung(NECK + (Vector(point) - NECK) * HEAD_GROWN)
 
 
-EYE_LIVING = Vector((-0.66, 4.35, 4.66))  # as drawn; see grown()
-EYE_MADE = Vector((0.68, 4.38, 4.66))
-FURNACE = Vector((0.0, 2.95, 2.85))
+EYE_LIVING = Vector((-0.66, 4.4, 4.66))  # as drawn; see grown()
+EYE_DEAD = Vector((0.68, 4.4, 4.66))
+FURNACE = Vector((0.0, 2.95, 2.7))
 DOOR_HINGE = 1.02  # each door of the furnace swings on its outer edge, this far from the middle
 NEST = Vector((2.3, 0.45, 6.55))
 NEST_HINGE = Vector((2.3, -0.3, 6.95))
@@ -78,7 +91,7 @@ WRIST_LINKS, BACK_LINKS, COLLAR_LINKS = 5, 5, 4
 WRIST_STAKE = Vector((5.9, -0.6, 0.0))
 BACK_HOOK = Vector((1.9, -2.55, 6.0))
 BACK_STAKE = Vector((4.6, -5.0, 0.0))
-COLLAR_AT = Vector((0.0, 3.2, 2.9))  # where the collar's own chain hangs from, under the chin
+COLLAR_AT = Vector((0.0, 3.75, 2.2))  # where the collar's own chain hangs from, under the chin
 
 BONES = ["body", "head", "jaw", "lid", "door_r", "door_l", "tower_big", "tower_small", "bell_big", "bell_small",
          "tail_0", "tail_1", "tail_2"] \
@@ -217,85 +230,162 @@ def _tail(m, g):
 
 def _head(m, g):
     drawn = set(m.bm.verts)
-    # A thick neck, the skull low and forward of the shoulders.
-    g.tube([(0, 1.7, 4.7), (0, 2.55, 4.55), (0, 3.15, 4.45)], [1.6, 1.3, 1.1], [("body", "head", 0.25),
-           ("body", "head", 0.7), "head"], "guard_hide", segments=11, flat=0.92, lumps=0.1, seed=2)
-    m.blob((1.28, 1.15, 1.05), (0, 3.45, 4.5), mat="guard_hide", detail=2)
-    m.rounded_box((1.5, 1.05, 0.82), (0, 4.3, 3.98), 0.3, rot=(-7, 0, 0), mat="guard_hide_pale", segments=2)
-    for s in (-1, 1):  # flared nostrils
-        m.blob((0.17, 0.12, 0.15), (s * 0.34, 4.84, 4.08), mat="guard_hollow", detail=1)
-        m.limb((s * 0.34, 4.74, 4.27), (s * 0.58, 4.66, 3.96), 0.14, 0.11, mat="guard_hide_dark", segments=5)
+    # A thick neck bowed under the city, the skull thrust out low in front of the shoulders.
+    g.tube([(0, 1.7, 4.7), (0, 2.55, 4.55), (0, 3.15, 4.45)], [1.7, 1.38, 1.14], [("body", "head", 0.25),
+           ("body", "head", 0.7), "head"], "guard_hide", segments=11, flat=0.92, lumps=0.13, seed=2)
+    for y, z, r in ((2.0, 6.05, 0.3), (2.6, 5.75, 0.34)):  # knuckles of its spine standing out of the nape
+        g.stone((0.0, y, z), (r, r * 1.2, r * 1.1), "head", "guard_hide_dark", seed=int(y * 9), rough=0.12, cuts=6)
+    m.blob((1.3, 1.15, 1.02), (0, 3.45, 4.48), mat="guard_hide", detail=2)
+    m.rounded_box((1.62, 1.2, 0.8), (0, 4.34, 4.02), 0.28, rot=(-6, 0, 0), mat="guard_hide", segments=2)  # muzzle
+    for s in (-1, 1):  # slit nostrils in a flat, split nose
+        m.blob((0.13, 0.12, 0.19), (s * 0.3, 4.93, 4.12), rot=(0, s * 24, 0), mat="guard_hollow", detail=1)
+        g.tube([(s * 0.14, 4.8, 4.42), (s * 0.55, 4.86, 4.2), (s * 0.7, 4.7, 3.86)], [0.14, 0.17, 0.09], "head",
+               "guard_hide_dark", segments=5)
+    g.tube([(0, 4.1, 5.1), (0, 4.75, 4.68), (0, 4.96, 4.34)], [0.24, 0.2, 0.13], "head", "guard_hide_dark",
+           segments=6)  # the ridge of the nose, between the hollows
     g.give("head")
-    # A brow like a lintel, and the crown of the skull armoured with paving.
-    for s in (-1, 1):  # two slabs low over the nose and high at the temples: it scowls
-        g.stone((s * 0.7, 4.16, 5.1), (0.82, 0.52, 0.3), "head", "guard_stone_dark", seed=3 + s, normal=(-s * 0.34, 0.35, 1),
-                rough=0.06)
-    g.stone((-0.55, 4.34, 5.0), (0.66, 0.36, 0.24), "head", "guard_hide_dark", seed=8, normal=(-0.28, 0.45, 1))
-    g.stone((0.55, 4.36, 5.02), (0.66, 0.36, 0.24), "head", "guard_brass_dark", seed=9, normal=(0.28, 0.45, 1), cuts=3)
-    g.stone((0.0, 3.35, 5.48), (0.86, 0.9, 0.3), "head", seed=12, normal=(0, 0.1, 1), moss=0.75)
-    g.stone((0.05, 2.5, 5.62), (0.8, 0.66, 0.3), "head", seed=13, normal=(0, -0.2, 1), moss=0.75)
-    # Cheeks.
+    # The brow: one heavy lintel of broken paving hanging far over both hollows, lowest over the nose.
     for s in (-1, 1):
-        g.stone((s * 1.02, 3.72, 4.12), (0.34, 0.66, 0.55), "head", "guard_hide_dark", seed=20 + int(s), rough=0.08)
-    # Ram's horns: out, back, down and forward again to a point, with a brass band on each.
+        g.stone((s * 0.68, 4.42, 5.14), (0.86, 0.66, 0.33), "head", "guard_stone_dark", seed=3 + s,
+                normal=(-s * 0.3, 0.5, 1), rough=0.09, cuts=6)
+        g.stone((s * 1.34, 4.02, 5.02), (0.5, 0.6, 0.34), "head", "guard_hide_dark", seed=8 + s,
+                normal=(s * 0.55, 0.45, 0.8), rough=0.1, cuts=6)
+    g.stone((0.0, 4.5, 4.98), (0.36, 0.42, 0.3), "head", "guard_hide_dark", seed=11, normal=(0, 0.75, 0.66),
+            rough=0.1)
+    g.stone((0.0, 3.35, 5.45), (0.9, 0.92, 0.3), "head", "guard_slab", seed=12, normal=(0, 0.1, 1), moss=0.8)
+    g.stone((0.05, 2.55, 5.58), (0.84, 0.68, 0.3), "head", "guard_stone_dark", seed=13, normal=(0, -0.2, 1), moss=0.8)
+    # Sharp cheekbones under the hollows and the hinge of the jaw behind them.
     for s in (-1, 1):
-        horn = [(s * 0.95, 3.45, 5.2), (s * 1.75, 2.95, 5.65), (s * 2.42, 2.55, 5.2), (s * 2.72, 2.75, 4.35),
-                (s * 2.66, 3.45, 3.75), (s * 2.55, 4.15, 3.92), (s * 2.64, 4.62, 4.4)]
-        g.tube(horn, [0.5, 0.48, 0.43, 0.35, 0.26, 0.16, 0.02], "head", "guard_bone", segments=8)
-        for i, r in ((1, 0.55), (3, 0.42)):
-            way = (Vector(horn[i + 1]) - Vector(horn[i - 1])).normalized()
-            g.tube([Vector(horn[i]) - way * 0.14, Vector(horn[i]) + way * 0.14], [r, r], "head", "guard_brass",
-                   segments=8)
+        g.tube([(s * 0.28, 4.7, 4.34), (s * 0.86, 4.5, 4.3), (s * 1.24, 3.95, 4.5)], [0.1, 0.2, 0.14], "head",
+               "guard_hide_pale", segments=6)
+        g.stone((s * 1.08, 3.55, 3.95), (0.36, 0.62, 0.55), "head", "guard_hide_dark", seed=20 + int(s), rough=0.12,
+                cuts=6)
+    _horns(m, g)
     _eyes(m, g)
+    _upper_teeth(m, g)
     _jaw(m, g)
     for v in m.bm.verts:
-        if v not in drawn:
-            v.co = grown(v.co)
+        if v in drawn:
+            continue
+        at = NECK + (v.co - NECK) * HEAD_GROWN
+        # what the neck shares with the body hangs only as far as it follows the head
+        first, second = BONES[v[g.bone] - 1], BONES[v[g.second] - 1]
+        follows = 1.0 if first != "body" else (v[g.share] if second != "body" else 0.0)
+        v.co = at.lerp(hung(at), follows)
+
+
+def _horns(m, g):
+    """Ram's horns: out, back, down and forward again to a point, a brass band on each. The right one is broken off."""
+    for s in (-1, 1):
+        horn = [(s * 0.95, 3.45, 5.2), (s * 1.78, 2.95, 5.68), (s * 2.5, 2.55, 5.22), (s * 2.82, 2.75, 4.3),
+                (s * 2.74, 3.55, 3.66), (s * 2.62, 4.35, 3.86), (s * 2.78, 4.95, 4.55)]
+        radii = [0.54, 0.52, 0.46, 0.38, 0.29, 0.18, 0.02]
+        kept = 3 if s > 0 else len(horn)
+        g.tube(horn[:kept], radii[:kept], "head", "guard_bone_dark" if s > 0 else "guard_bone", segments=8, lumps=0.08,
+               seed=9)
+        for i, r in ((1, 0.6), (3, 0.46)):
+            if i >= kept:
+                continue
+            way = (Vector(horn[i + 1]) - Vector(horn[i - 1])).normalized()
+            g.tube([Vector(horn[i]) - way * 0.15, Vector(horn[i]) + way * 0.15], [r, r], "head", "guard_brass_dark",
+                   segments=8)
+        if s > 0:  # the stump: a raw break in splinters
+            end = Vector(horn[2])
+            way = (Vector(horn[2]) - Vector(horn[1])).normalized()
+            for off, length, r in (((0.2, 0.05, 0.14), 0.62, 0.2), ((-0.16, -0.1, 0.1), 0.36, 0.22),
+                                   ((0.02, 0.16, -0.18), 0.24, 0.24)):
+                base = end + Vector(off) * 0.8
+                m.limb(base - way * 0.1, base + way * length + Vector(off) * 0.4, r, 0.0, mat="guard_bone",
+                       segments=4)
+            g.give("head")
 
 
 def _eyes(m, g):
-    # The living eye: deep, amber, under a heavy lid that moves.
+    """Two deep hollows under the brow. In one of them a small ember; the other is dead, with a cracked brass plate
+    nailed over it."""
+    for e in (EYE_LIVING, EYE_DEAD):
+        m.blob((0.45, 0.3, 0.34), e + Vector((0, 0.02, -0.02)), mat="guard_hollow", detail=2)
+        # the rim of the socket, so it is a hole and not a patch
+        side = 1.0 if e.x > 0 else -1.0
+        g.tube([e + Vector((-side * 0.42, 0.16, 0.1)), e + Vector((-side * 0.3, 0.22, -0.28)),
+                e + Vector((side * 0.16, 0.22, -0.36)), e + Vector((side * 0.46, 0.12, -0.1)),
+                e + Vector((side * 0.44, 0.02, 0.24))], [0.1, 0.12, 0.13, 0.12, 0.1], "head", "guard_hide_dark",
+               segments=5)
+    g.give("head")
     e = EYE_LIVING
-    m.blob((0.4, 0.26, 0.33), e + Vector((0, -0.06, 0)), mat="guard_hollow", detail=2)
-    m.blob((0.23, 0.14, 0.2), e + Vector((0, 0.14, -0.02)), mat="guard_eye", detail=2)
-    m.blob((0.045, 0.05, 0.17), e + Vector((0.0, 0.275, -0.02)), mat="guard_hollow", detail=1)
+    m.blob((0.085, 0.07, 0.085), e + Vector((0.02, 0.31, -0.05)), mat="charge_eye", detail=2)
     g.give("head")
-    g.tube([e + Vector((-0.4, 0.1, 0.14)), e + Vector((0.0, 0.26, 0.22)), e + Vector((0.4, 0.12, 0.12))],
-           [0.1, 0.15, 0.1], "lid", "guard_hide_dark", segments=6)
-    m.limb(e + Vector((-0.36, 0.1, -0.24)), e + Vector((0.34, 0.14, -0.3)), 0.09, 0.07, mat="guard_hide_dark",
-           segments=5)
+    # its lid: a fold of hide that falls over the ember when it blinks and dies
+    g.tube([e + Vector((-0.42, 0.14, 0.2)), e + Vector((0.0, 0.34, 0.26)), e + Vector((0.42, 0.14, 0.18))],
+           [0.1, 0.17, 0.1], "lid", "guard_hide_dark", segments=6)
+    # The dead one: a plate of dark brass, askew, cracked through, held by iron nails.
+    e = EYE_DEAD + Vector((0.04, 0.36, -0.02))
+    plate = [(-0.44, 0.34), (0.1, 0.46), (0.52, 0.22), (0.46, -0.36), (-0.06, -0.48), (-0.5, -0.14)]
+    index = m._index("guard_brass_dark", "guard_brass_dark")
+    front = [m.bm.verts.new(e + Vector((x, 0.07 - 0.1 * abs(x), z))) for x, z in plate]
+    back = [m.bm.verts.new(e + Vector((x * 1.04, -0.05 - 0.1 * abs(x), z * 1.04))) for x, z in plate]
+    faces = [m.bm.faces.new(list(reversed(front)))]
+    faces += [m.bm.faces.new((front[i], front[(i + 1) % 6], back[(i + 1) % 6], back[i])) for i in range(6)]
+    for f in faces:
+        f.material_index = index
+    crack = [(0.12, 0.47), (-0.03, 0.2), (0.11, 0.02), (-0.08, -0.17), (0.0, -0.49)]
+    for a, b in zip(crack, crack[1:]):
+        m.limb(e + Vector((a[0], 0.1 - 0.1 * abs(a[0]), a[1])), e + Vector((b[0], 0.1 - 0.1 * abs(b[0]), b[1])), 0.045,
+               0.028, mat="guard_hollow", segments=4)
+    for x, z in ((-0.36, 0.27), (0.4, 0.18), (0.36, -0.27), (-0.38, -0.12)):
+        at = e + Vector((x, 0.06 - 0.1 * abs(x), z))
+        m.limb(at, at + Vector((x * 0.1, 0.17, z * 0.1)), 0.055, 0.04, mat="guard_iron", segments=5)
+        m.blob((0.1, 0.055, 0.1), at + Vector((x * 0.1, 0.19, z * 0.1)), mat="guard_iron", detail=1)
     g.give("head")
-    # The made one: a brass plate riveted over half the face, a ring, and a lens that is never shut.
-    e = EYE_MADE
-    g.stone(e + Vector((0.16, -0.14, -0.04)), (0.66, 0.72, 0.2), "head", "guard_brass_dark", seed=25,
-            normal=(0.25, 1.0, 0.05), cuts=4, rough=0.03)
-    ring = 8
-    for i in range(ring):
-        a0, a1 = math.tau * i / ring, math.tau * (i + 1) / ring
-        m.limb(e + Vector((math.cos(a0) * 0.42, 0.14, math.sin(a0) * 0.42)),
-               e + Vector((math.cos(a1) * 0.42, 0.14, math.sin(a1) * 0.42)), 0.11, 0.11, mat="guard_brass", segments=5)
-    m.cone(0.33, 0.28, 0.3, e + Vector((0, 0.18, 0)), rot=(-90, 0, 0), mat="guard_iron", segments=10)
-    m.blob((0.22, 0.13, 0.22), e + Vector((0, 0.32, 0)), mat="charge_lens", detail=2)
-    for at in ((0.56, 0.02, 0.38), (0.6, 0.02, -0.34), (0.12, 0.06, -0.55)):
-        m.blob((0.075, 0.075, 0.075), e + Vector(at), mat="guard_brass", detail=1)
-    m.limb(e + Vector((0.42, 0.05, 0.1)), e + Vector((0.86, -0.4, 0.45)), 0.08, 0.08, mat="guard_brass", segments=5)
+
+
+def _fang(m, at, to, radius, mat="guard_bone"):
+    """A tooth: thick at the gum, bent once on its way to the point."""
+    a, b = Vector(at), Vector(to)
+    mid = a.lerp(b, 0.55) + Vector((0.0, 0.06, 0.0))
+    m.limb(a, mid, radius, radius * 0.6, mat=mat, segments=5)
+    m.limb(mid, b, radius * 0.6, 0.0, mat=mat, segments=5)
+
+
+def _upper_teeth(m, g):
+    """Hung from the muzzle: uneven, gapped, two of them long."""
+    for x, y, long, thick, mat in ((-0.72, 4.74, 0.34, 0.11, "guard_bone_dark"), (-0.52, 4.9, 0.86, 0.17, "guard_bone"),
+                                   (-0.22, 4.96, 0.26, 0.09, "guard_bone_dark"), (0.04, 4.98, 0.4, 0.1, "guard_bone"),
+                                   (0.5, 4.91, 0.64, 0.15, "guard_bone"), (0.74, 4.72, 0.24, 0.1, "guard_bone_dark")):
+        _fang(m, (x, y, 3.72), (x * 1.06, y + 0.05, 3.72 - long), thick, mat)
+    for s in (-1, 1):  # and along the sides
+        for y, long in ((4.5, 0.3), (4.2, 0.46), (3.9, 0.24)):
+            _fang(m, (s * 0.82, y, 3.68), (s * 0.86, y + 0.04, 3.68 - long), 0.09, "guard_bone_dark")
+    # the roof of its mouth, and the fire far down its throat: seen when the jaw drops
+    m.rounded_box((1.55, 1.35, 0.16), (0, 4.2, 3.62), 0.05, mat="guard_hollow", segments=1)
+    m.blob((0.6, 0.3, 0.3), (0, 3.45, 3.45), mat="charge_maw", detail=2)
     g.give("head")
 
 
 def _jaw(m, g):
-    m.rounded_box((1.62, 1.55, 0.5), (0, 3.98, 3.3), 0.2, rot=(4, 0, 0), mat="guard_hide_dark", segments=2)
-    m.rounded_box((1.2, 1.1, 0.2), (0, 3.95, 3.57), 0.08, mat="guard_hollow", segments=1)
-    for i in range(-2, 3):
-        x = i * 0.26
-        m.limb((x, 4.62 - abs(i) * 0.05, 3.52), (x * 1.05, 4.7 - abs(i) * 0.05, 3.95 - 0.05 * (i % 2)), 0.11, 0.0,
-               mat="guard_bone_dark", segments=5)
+    """Wide, deep and heavy, hinged far back."""
+    m.rounded_box((2.02, 1.5, 0.66), (0, 4.04, 3.02), 0.25, rot=(5, 0, 0), mat="guard_hide_dark", segments=2)
+    m.rounded_box((1.5, 0.9, 0.34), (0, 4.36, 2.66), 0.15, rot=(12, 0, 0), mat="guard_hide", segments=2)
+    m.rounded_box((1.6, 1.25, 0.18), (0, 4.08, 3.33), 0.06, rot=(5, 0, 0), mat="guard_hollow", segments=1)
+    for s in (-1, 1):  # the hinge of it, a knot of muscle
+        m.blob((0.36, 0.55, 0.5), (s * 1.02, 3.35, 3.2), mat="guard_hide", detail=1)
+    for x, y, long, thick, lean in ((-0.9, 4.55, 0.5, 0.13, -0.08), (-0.66, 4.76, 0.92, 0.2, -0.12),
+                                    (-0.3, 4.83, 0.36, 0.11, 0.02), (-0.02, 4.86, 0.52, 0.12, 0.05),
+                                    (0.36, 4.81, 0.26, 0.11, 0.0), (0.68, 4.74, 0.7, 0.18, 0.1),
+                                    (0.92, 4.52, 0.4, 0.12, 0.06)):
+        _fang(m, (x, y, 3.3), (x + lean, y + 0.07, 3.3 + long), thick,
+              "guard_bone" if long > 0.45 else "guard_bone_dark")
+    for s in (-1, 1):
+        for y, long in ((4.35, 0.3), (4.0, 0.42)):
+            _fang(m, (s * 0.94, y, 3.3), (s * 0.98, y + 0.05, 3.3 + long), 0.1, "guard_bone_dark")
     g.give("jaw")
-    for s in (-1, 1):  # two tusks up past the muzzle
-        g.tube([(s * 0.76, 4.35, 3.3), (s * 1.08, 4.9, 3.55), (s * 1.16, 5.12, 4.2), (s * 1.02, 5.05, 4.82)],
-               [0.27, 0.22, 0.13, 0.01], "jaw", "guard_bone", segments=7)
-    for i in range(-2, 3):  # a beard of stone teeth under the chin
-        m.limb((i * 0.3, 4.4 - abs(i) * 0.18, 3.1), (i * 0.36, 4.55 - abs(i) * 0.2, 2.62 + abs(i) * 0.1), 0.15, 0.02,
-               mat="guard_stone_dark", segments=5)
+    for s in (-1, 1):  # two tusks up past the muzzle; the right one snapped
+        tusk = [(s * 0.96, 4.2, 3.0), (s * 1.3, 4.86, 3.3), (s * 1.4, 5.16, 4.0), (s * 1.2, 5.14, 4.72)]
+        kept = 3 if s > 0 else 4
+        g.tube(tusk[:kept], [0.31, 0.25, 0.15, 0.01][:kept - 1] + [0.13 if s > 0 else 0.01], "jaw",
+               "guard_bone", segments=7)
+    for x, y, long in ((-0.72, 4.3, 0.42), (-0.36, 4.62, 0.62), (-0.04, 4.7, 0.36), (0.3, 4.6, 0.56), (0.66, 4.36, 0.3)):
+        _fang(m, (x, y, 2.56), (x * 1.1, y + 0.1, 2.56 - long), 0.15, "guard_stone_dark")  # a beard of broken stone
     g.give("jaw")
 
 
@@ -349,7 +439,7 @@ def _bell(m, at, size, bone, g):
     """A bronze bell hanging mouth down, its crown at `at`."""
     before = set(m.bm.verts)
     m.lathe([(0.86 * size, -1.12 * size), (0.78 * size, -0.98 * size), (0.55 * size, -0.62 * size),
-             (0.46 * size, -0.22 * size), (0.26 * size, -0.02 * size)], segments=10, mat="guard_brass")
+             (0.46 * size, -0.22 * size), (0.26 * size, -0.02 * size)], segments=10, mat="guard_bell")
     m.lathe([(0.94 * size, -1.2 * size), (0.9 * size, -1.1 * size)], segments=10, mat="guard_brass_dark")
     for v in m.bm.verts:
         if v not in before:
@@ -358,6 +448,24 @@ def _bell(m, at, size, bone, g):
            0.1 * size, mat="guard_iron", segments=5)
     m.blob((0.17 * size, 0.17 * size, 0.17 * size), Vector(at) + Vector((0, 0, -1.4 * size)), mat="guard_iron", detail=1)
     g.give(bone)
+
+
+def _torn_roof(m, at, half, height):
+    """What is left of a pyramid roof: two sides of it, ragged, and bare rafters where the rest was."""
+    x, y, z = at
+    index = m._index("guard_roof", "guard_roof")
+    apex = Vector((x + 0.08, y - 0.05, z + height))
+    back_left, back_right = Vector((x - half, y - half, z)), Vector((x + half, y - half, z))
+    front_left, front_right = Vector((x - half, y + half, z)), Vector((x + half, y + half, z))
+    ragged = [front_left.lerp(back_left, 0.18), apex.lerp(front_left, 0.62), apex.lerp(front_left, 0.3)]
+    for corners in ((back_right, back_left, apex), (back_left, ragged[0], ragged[1], ragged[2], apex),
+                    (front_right.lerp(back_right, 0.55), back_right, apex, apex.lerp(front_right, 0.2))):
+        verts = [m.bm.verts.new(c) for c in corners]
+        under = [m.bm.verts.new(c.lerp(Vector((x, y, z)), 0.07)) for c in corners]
+        for face in (m.bm.faces.new(verts), m.bm.faces.new(list(reversed(under)))):
+            face.material_index = index
+    for foot, reach in ((front_left, 0.9), (front_right, 0.72), (front_left.lerp(front_right, 0.55), 0.5)):
+        m.limb(foot.lerp(apex, 0.02), foot.lerp(apex, reach), 0.09, 0.06, mat="guard_iron", segments=4)
 
 
 def _belfry(m, g, base, width, stem, open_height, bone, bell_at, bell_bone, bell_size, broken=False):
@@ -388,10 +496,9 @@ def _belfry(m, g, base, width, stem, open_height, bone, bell_at, bell_bone, bell
         for s in (-1, 1):
             m.limb(Vector((x, y, head - 0.4)) + out * (half - post * 0.55) + along * (s * (half - post)),
                    Vector((x, y, head)) + out * (half - post * 0.55), 0.17, 0.2, mat="guard_stone", segments=4)
-    if broken:  # half its cornice and roof are gone
-        m.box((width * 1.2, width * 0.52, 0.28), (x, y - half * 0.62, head + 0.14), mat="guard_stone_dark")
-        m.cone(half * 1.05, 0.0, width * 0.85, (x, y - half * 0.42, head + 0.28 + width * 0.42), rot=(14, 0, 45),
-               mat="guard_roof", segments=4)
+    if broken:  # half of its roof is torn off: the rafters stick out over the bell
+        m.box((width * 1.2, width * 0.55, 0.28), (x, y - half * 0.66, head + 0.14), mat="guard_stone_dark")
+        _torn_roof(m, (x, y, head + 0.28), half * 1.3, width * 1.05)
     else:
         m.block([(width * 1.2, width * 1.2, head), (width * 1.24, width * 1.24, head + 0.3)], 0.14,
                 mat="guard_stone_dark", centre=(x, y))
@@ -399,9 +506,16 @@ def _belfry(m, g, base, width, stem, open_height, bone, bell_at, bell_bone, bell
                segments=4)
         m.cone(half * 0.78, 0.0, width * 0.72, (x, y, head + 0.3 + width * 0.6 + width * 0.34), rot=(0, 0, 45),
                mat="guard_roof", segments=4)
+        for k, (dx, dy, dz) in enumerate(((0.74, 0.3, 0.3), (-0.25, 0.8, 0.22), (-0.7, -0.45, 0.42))):
+            m.box((0.34, 0.34, 0.09), (x + half * dx, y + half * dy, head + 0.3 + width * dz), rot=(dy * 38, -dx * 38, 20 * k),
+                  mat="guard_verdigris")
         m.limb((x, y, head + 0.2 + width * 1.28), (x, y, head + 0.75 + width * 1.28), 0.07, 0.03, mat="guard_brass",
                segments=5)
         m.blob((0.15, 0.15, 0.15), (x, y, head + 0.45 + width * 1.28), mat="guard_brass", detail=1)
+    # the lamp that burns behind the bell: the city is still lit up there
+    m.blob((half * 0.34, half * 0.34, open_height * 0.24), (x, y - half * 0.28, sill + open_height * 0.3),
+           mat="charge_lamp", detail=1)
+    m.box((half * 0.9, half * 0.9, 0.1), (x, y, sill + 0.05), mat="guard_stone_dark")
     m.limb((x - half * 0.8, y, head - 0.06), (x + half * 0.8, y, head - 0.06), 0.11, 0.11, mat="guard_iron", segments=5)
     g.give(bone)
     _bell(m, bell_at, bell_size, bell_bone, g)
@@ -605,11 +719,11 @@ def _chains(m, g):
         a0, a1 = math.tau * i / ring, math.tau * (i + 1) / ring
 
         def point(a):
-            return Vector((math.cos(a) * 1.55, 2.45 + math.sin(a) * 0.3, 4.5 + math.sin(a) * 1.42))
+            return hung((math.cos(a) * 1.66, 2.45 + math.sin(a) * 0.3, 4.5 + math.sin(a) * 1.5))
 
         m.limb(point(a0), point(a1), 0.22, 0.22, mat="guard_iron", segments=5)
         if i % 2 == 0:
-            m.blob((0.15, 0.15, 0.15), point(a0) + Vector((0, 0.24, 0)), mat="guard_brass", detail=1)
+            m.blob((0.15, 0.15, 0.15), point(a0) + Vector((0, 0.24, 0)), mat="guard_brass_dark", detail=1)
     g.give("head")
     for i in range(COLLAR_LINKS):
         _link(m, COLLAR_AT + Vector((0, 0, -0.42 * i)), (0, 0, 1), (1, 0, 0) if i % 2 else (0, 1, 0), 0.6, 0.38, 0.085)

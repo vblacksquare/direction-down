@@ -26,18 +26,18 @@ WALK_STRIDE = 2.9  # 2.3 m/s at that duty: the speed of its definition
 
 # The windups of the attacks in mods/core/guardian.gd, and their recoveries.
 ARRIVAL, ARRIVAL_END = 5.2, 1.4
-LASH, LASH_END = 1.25, 0.8
-HAMMER, HAMMER_END = 1.35, 0.9
-FISSURE, FISSURE_END = 1.6, 0.9
-LEAP, LEAP_END = 1.3, 0.9
+LASH, LASH_END = 1.45, 0.8
+HAMMER, HAMMER_END = 1.65, 0.9
+FISSURE, FISSURE_END = 1.85, 0.9
+LEAP, LEAP_END = 1.55, 0.9
 UNCHAIN, UNCHAIN_END = 2.4, 1.2
-TOLL, TOLL_END = 1.6, 0.9
-HEAVE, HEAVE_END = 1.3, 0.8
-FLAIL, FLAIL_END = 1.2, 0.8
+TOLL, TOLL_END = 1.8, 0.9
+HEAVE, HEAVE_END = 1.55, 0.8
+FLAIL, FLAIL_END = 1.45, 0.8
 IGNITE, IGNITE_END = 2.2, 1.0
 GAZE, GAZE_LOOP, GAZE_END = 1.7, 2.0, 0.8
 CROWN, CROWN_LOOP, CROWN_END = 1.7, 2.0, 0.8
-ERUPT, ERUPT_END = 1.3, 0.8
+ERUPT, ERUPT_END = 1.55, 0.8
 DEATH_TIME = 6.0
 DOOR_SWING = math.radians(118.0)
 NEST_SWING = math.radians(74.0)
@@ -358,7 +358,7 @@ def _walk(bearing):
         phase = (t / WALK_TIME) % 1.0
         w = math.tau * phase
         p = STATES[bearing]()
-        p["offset"] = p["offset"] + Vector((0.2 * math.sin(w), 0.0, -0.12 + 0.2 * abs(math.sin(w))))
+        p["offset"] = p["offset"] + Vector((0.2 * math.sin(w), 0.0, -0.22 + 0.36 * abs(math.sin(w))))
         p["roll"] += 0.055 * math.sin(w)
         p["yaw"] += 0.06 * math.cos(w)
         p["pitch"] += -0.02 + 0.025 * math.sin(2 * w)
@@ -397,14 +397,14 @@ def _arrival():
                  ring=0.6, offset=(0.0, -0.3, 0.2))
     # It bursts up into the air...
     air = _pose(lift=1.5, pitch=0.62, offset=(0.0, -0.9, 0.8), hand_r=(0.3, -0.3, 6.2), hand_l=(-0.3, -0.3, 6.2),
-                curl_r=1.2, curl_l=1.2, head_p=0.3, jaw=0.85, ring=-0.9, sway_x=0.14, tail_up=0.4)
+                curl_r=1.2, curl_l=1.2, head_p=0.3, jaw=1.1, ring=-0.9, sway_x=0.14, tail_up=0.4)
     # ...and comes down on its fists: the strike.
     slam = _pose(offset=(0.0, 0.45, -1.0), pitch=-0.14, hand_r=(0.5, 0.9, 0.0), hand_l=(-0.5, 0.9, 0.0), head_p=-0.1,
                  jaw=0.2, ring=0.9, sway_x=-0.14, spread=0.5)
     roar = _pose(offset=(0.0, -0.5, 0.35), pitch=0.17, hand_r=(0.45, 0.4, 0.0), hand_l=(-0.45, 0.4, 0.0), head_p=0.34,
-                 jaw=1.0, ring=-0.6, sway_x=0.06, spread=0.3)
+                 jaw=1.45, ring=-0.6, sway_x=0.06, spread=0.3)
     clip = _keys([(0.0, under, None), (1.1, towers, "out"), (2.0, hump, "smooth"), (2.7, wait, "smooth"),
-                  (3.2, fists, "snap"), (3.75, plant, "in"), (4.35, haul, "smooth"), (ARRIVAL - 0.3, air, "out"),
+                  (3.2, fists, "snap"), (3.75, plant, "in"), (4.35, haul, "smooth"), (ARRIVAL - 0.18, air, "out"),
                   (ARRIVAL, slam, "snap"), (ARRIVAL + 0.55, roar, "smooth"), (ARRIVAL + 1.0, _pose(roar, head_y=0.1), "line"),
                   (ARRIVAL + ARRIVAL_END, _rest(), "smooth")])
     return _shaken(_shaken(clip, 1.1, 2.6, 0.09, 26.0), ARRIVAL + 0.55, ARRIVAL + 1.05, 0.08)
@@ -433,7 +433,7 @@ def _hammer(bearing):
         higher = _pose(up, pitch=0.6, hand_r=(-1.0, -1.2, 8.2), hand_l=(1.0, -1.2, 8.2), jaw=0.85)
         down = _pose(state, pitch=-0.2, offset=(0.0, 0.95, -1.25), hand_r=(-1.1, 2.2, 0.0), hand_l=(1.1, 2.2, 0.0),
                      head_p=-0.1, jaw=0.25, sway_x=-0.17, ring=-1.0, spread=0.65)
-        clip = _keys([(0.0, state, None), (0.62, up, "smooth"), (HAMMER - 0.24, higher, "smooth"),
+        clip = _keys([(0.0, state, None), (0.62, up, "smooth"), (HAMMER - 0.15, higher, "smooth"),
                       (HAMMER, down, "snap"), (HAMMER + 0.35, _pose(down, offset=(0.0, 0.85, -1.05), sway_x=0.08), "out"),
                       (HAMMER + HAMMER_END, state, "smooth")])
         return _shaken(clip, 0.65, HAMMER - 0.2, 0.05)
@@ -450,7 +450,7 @@ def _fissure():
     down = _pose(state, yaw=0.16, pitch=-0.19, roll=0.08, offset=(0.1, 0.7, -1.15), hand_r=(-1.5, 2.1, 0.0),
                  curl_r=-0.2, head_p=-0.05, jaw=0.55, sway_y=0.12, ring=-0.9, spread=0.6)
     ground = _pose(down, offset=(0.1, 0.7, -1.0), jaw=0.3)
-    clip = _keys([(0.0, state, None), (0.75, up, "smooth"), (FISSURE - 0.22, higher, "smooth"), (FISSURE, down, "snap"),
+    clip = _keys([(0.0, state, None), (0.75, up, "smooth"), (FISSURE - 0.14, higher, "smooth"), (FISSURE, down, "snap"),
                   (FISSURE + 0.45, ground, "out"), (FISSURE + FISSURE_END, state, "smooth")])
     return _shaken(clip, FISSURE, FISSURE + 0.5, 0.07, 46.0)
 
@@ -466,7 +466,7 @@ def _leap(bearing):
     high = _pose(spring, lift=10.0, pitch=0.08, hand_r=(0.5, 1.6, 2.6), hand_l=(-0.5, 1.6, 2.6))
     land = _pose(state, offset=(0.0, 0.5, -1.45), pitch=-0.13, hand_r=(0.9, 1.5, 0.0), hand_l=(-0.9, 1.5, 0.0),
                  jaw=0.6, sway_x=-0.18, ring=1.1, spread=0.9)
-    return _keys([(0.0, state, None), (0.62, crouch, "smooth"), (LEAP - 0.32, crouch, "line"), (LEAP - 0.12, spring, "in"),
+    return _keys([(0.0, state, None), (0.62, crouch, "smooth"), (LEAP - 0.3, crouch, "line"), (LEAP - 0.12, spring, "in"),
                   (LEAP - 0.02, high, "out"), (LEAP + 0.11, land, "snap"), (LEAP + 0.45, _pose(land, sway_x=0.08), "out"),
                   (LEAP + LEAP_END, state, "smooth")])
 
@@ -484,7 +484,7 @@ def _unchain():
     taut = _pose(strain, offset=(0.0, -0.4, 0.7), pitch=0.46, hand_r=(0.9, -0.2, 3.4), hand_l=(-0.9, -0.2, 3.4),
                  curl_r=0.9, curl_l=0.9, head_p=0.3, jaw=0.7)
     torn = _pose(taut, chained=0.0, burst=0.02, offset=(0.0, -0.2, 0.95), pitch=0.55, hand_r=(2.2, 0.2, 5.6),
-                 hand_l=(-2.2, 0.2, 5.6), curl_r=1.3, curl_l=1.3, jaw=1.0, nests=1.0, ring=-1.2, sway_x=0.15, tail_up=0.5)
+                 hand_l=(-2.2, 0.2, 5.6), curl_r=1.3, curl_l=1.3, jaw=1.4, nests=1.0, ring=-1.2, sway_x=0.15, tail_up=0.5)
     wide = _pose(torn, burst=0.55, head_y=0.2, ring=1.1)
     gone = _pose(wide, burst=1.0, head_y=-0.2, ring=-1.0)
     slam = _pose(_loose(), burst=1.0, offset=(0.0, 0.5, -1.1), pitch=-0.16, hand_r=(0.9, 1.4, 0.0),
@@ -553,7 +553,7 @@ def _ignite():
                  curl_r=1.5, curl_l=1.5, jaw=0.4, spread=0.3)
     grip = _pose(rear, hand_r=(-2.9, 1.2, 2.5), hand_l=(2.9, 1.2, 2.5), jaw=0.25)
     torn = _pose(_fury(), doors=1.0, pitch=0.5, offset=(0.0, -0.6, 0.9), hand_r=(1.8, 0.6, 4.6), hand_l=(-1.8, 0.6, 4.6),
-                 curl_r=0.9, curl_l=0.9, head_p=0.5, jaw=1.0, nests=1.0, ring=1.1)
+                 curl_r=0.9, curl_l=0.9, head_p=0.5, jaw=1.45, nests=1.0, ring=1.1)
     slam = _pose(_fury(), offset=(0.0, 0.6, -1.2), pitch=-0.17, hand_r=(1.0, 1.6, 0.0), hand_l=(-1.0, 1.6, 0.0),
                  jaw=0.8, ring=-1.0, spread=0.7)
     clip = _keys([(0.0, state, None), (0.5, bow, "smooth"), (1.15, rear, "smooth"), (1.65, grip, "smooth"),
@@ -565,7 +565,7 @@ def _ignite():
 def _braced():
     """The stance of the low beams: down on its fists, the chest thrown forward, the doors gaping."""
     return _pose(_fury(), offset=(0.0, 0.3, -1.25), pitch=0.04, hand_r=(1.1, 0.9, 0.0), hand_l=(-1.1, 0.9, 0.0),
-                 head_p=0.34, jaw=0.9, spread=0.9, nests=1.0, doors=1.12)
+                 head_p=0.34, jaw=1.3, spread=0.9, nests=1.0, doors=1.12)
 
 
 def _gaze():
@@ -589,7 +589,7 @@ def _gaze_loop(t):
 def _crowned():
     """The stance of the high beams: reared, the towers upright over it, the bells screaming light."""
     return _pose(_fury(), pitch=0.3, offset=(0.0, -0.4, 0.3), sway_x=-0.3, hand_r=(1.5, 0.4, 0.0), hand_l=(-1.5, 0.4, 0.0),
-                 head_p=0.52, jaw=1.0, spread=0.7, nests=1.0)
+                 head_p=0.52, jaw=1.4, spread=0.7, nests=1.0)
 
 
 def _crown():
@@ -624,7 +624,7 @@ def _erupt():
     slam = _pose(state, pitch=-0.18, offset=(0.0, 0.8, -1.3), hand_r=(-0.8, 1.9, 0.0), hand_l=(0.8, 1.9, 0.0),
                  jaw=0.5, ring=-1.1, spread=0.7)
     return _keys([(0.0, state, None), (0.2, right, "out"), (0.36, r_down, "snap"), (0.56, left, "smooth"),
-                  (0.72, l_down, "snap"), (ERUPT - 0.18, both, "smooth"), (ERUPT, slam, "snap"),
+                  (0.72, l_down, "snap"), (ERUPT - 0.12, both, "smooth"), (ERUPT, slam, "snap"),
                   (ERUPT + 0.3, _pose(slam, sway_x=0.1), "out"), (ERUPT + ERUPT_END, state, "smooth")])
 
 
@@ -634,7 +634,7 @@ def _death():
     state = _fury()
     reel = _pose(state, pitch=0.2, offset=(0.3, -0.5, 0.2), roll=0.1, head_p=0.1, jaw=0.8, sway_y=0.16, ring=0.9)
     back = _pose(state, pitch=0.6, offset=(0.0, -0.9, 0.9), hand_r=(0.8, -0.4, 5.4), hand_l=(-0.4, 0.2, 3.0),
-                 curl_r=1.2, curl_l=0.8, head_p=0.55, jaw=1.0, ring=-1.0, sway_x=0.12, doors=1.0)
+                 curl_r=1.2, curl_l=0.8, head_p=0.55, jaw=1.4, ring=-1.0, sway_x=0.12, doors=1.0)
     held = _pose(back, offset=(-0.2, -0.9, 0.8), head_y=0.25, ring=0.8)
     knees = _pose(state, pitch=0.12, roll=-0.14, offset=(-0.3, -0.4, -1.5), hand_r=(0.3, 0.2, 0.0),
                   hand_l=(-1.2, 0.6, 0.0), head_p=-0.15, jaw=0.4, lid=0.45, sway_y=-0.2, ring=-0.7, doors=0.7,
@@ -651,6 +651,20 @@ def _death():
     return _shaken(_shaken(clip, 0.1, 1.2, 0.09, 30.0), 1.5, 2.5, 0.06, 44.0)
 
 
+def _rung(clip, windup, hard=0.7):
+    """The bells ring by themselves before a blow: the towers shiver and the bells swing wider as it comes."""
+    def pose(t):
+        p = dict(clip(t))
+        if 0.1 < t < windup + 0.5:
+            fade = min((t - 0.1) / 0.5, (windup + 0.5 - t) / 0.4, 1.0)
+            swing = math.sin(math.tau * t / 0.52)
+            p["ring"] += hard * swing * fade
+            p["sway_y"] += 0.035 * hard * swing * fade
+        return p
+
+    return pose
+
+
 def _clips():
     """(name, seconds, pose(t), loop, speed, fps, strike time or None)"""
     speed = round(WALK_STRIDE / (WALK_DUTY * WALK_TIME), 3)
@@ -661,15 +675,15 @@ def _clips():
         out.append(("walk" + at, WALK_TIME, _walk(bearing), True, speed, 7, None))
     out += [
         ("arrival", ARRIVAL + ARRIVAL_END, _arrival(), False, 0.0, 6, ARRIVAL),
-        ("lash", LASH + LASH_END, _lash(), False, 0.0, 9, LASH),
-        ("hammer", HAMMER + HAMMER_END, _hammer(1), False, 0.0, 8, HAMMER),
-        ("fissure", FISSURE + FISSURE_END, _fissure(), False, 0.0, 7, FISSURE),
-        ("leap", LEAP + LEAP_END, _leap(1), False, 0.0, 9, LEAP),
+        ("lash", LASH + LASH_END, _rung(_lash(), LASH), False, 0.0, 9, LASH),
+        ("hammer", HAMMER + HAMMER_END, _rung(_hammer(1), HAMMER), False, 0.0, 8, HAMMER),
+        ("fissure", FISSURE + FISSURE_END, _rung(_fissure(), FISSURE), False, 0.0, 7, FISSURE),
+        ("leap", LEAP + LEAP_END, _rung(_leap(1), LEAP), False, 0.0, 9, LEAP),
         ("unchain", UNCHAIN + UNCHAIN_END, _unchain(), False, 0.0, 8, UNCHAIN),
         ("toll", TOLL + TOLL_END, _toll(), False, 0.0, 7, TOLL),
-        ("heave", HEAVE + HEAVE_END, _heave(), False, 0.0, 8, HEAVE),
-        ("flail", FLAIL + FLAIL_END, _flail(), False, 0.0, 9, FLAIL),
-        ("vault", LEAP + LEAP_END, _leap(2), False, 0.0, 9, LEAP),
+        ("heave", HEAVE + HEAVE_END, _rung(_heave(), HEAVE), False, 0.0, 8, HEAVE),
+        ("flail", FLAIL + FLAIL_END, _rung(_flail(), FLAIL), False, 0.0, 9, FLAIL),
+        ("vault", LEAP + LEAP_END, _rung(_leap(2), LEAP), False, 0.0, 9, LEAP),
         ("ignite", IGNITE + IGNITE_END, _ignite(), False, 0.0, 8, IGNITE),
         ("gaze", GAZE, _gaze(), False, 0.0, 7, GAZE),
         ("gaze_loop", GAZE_LOOP, _gaze_loop, True, 0.0, 6, None),
@@ -677,8 +691,8 @@ def _clips():
         ("crown", CROWN, _crown(), False, 0.0, 7, CROWN),
         ("crown_loop", CROWN_LOOP, _crown_loop, True, 0.0, 6, None),
         ("crown_end", CROWN_END, _keys([(0.0, _crowned(), None), (CROWN_END, _fury(), "smooth")]), False, 0.0, 5, None),
-        ("quake", HAMMER + HAMMER_END, _hammer(3), False, 0.0, 8, HAMMER),
-        ("erupt", ERUPT + ERUPT_END, _erupt(), False, 0.0, 9, ERUPT),
+        ("quake", HAMMER + HAMMER_END, _rung(_hammer(3), HAMMER), False, 0.0, 8, HAMMER),
+        ("erupt", ERUPT + ERUPT_END, _rung(_erupt(), ERUPT), False, 0.0, 9, ERUPT),
         ("death", DEATH_TIME, _death(), False, 0.0, 6, None),
     ]
     return out
