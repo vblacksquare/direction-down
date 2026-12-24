@@ -3811,7 +3811,7 @@ api.mode({"id": "chapter_two", "tab": "story", "order": 1, "planet": "ice", "jou
 | `boss` | `true`: the boss point stands on the target site |
 | `director` | `true`: enemies are spawned over time |
 | `planet` | Where its runs begin, see below |
-| `picture` | The picture on its card, a file of the mod (`.png`, `.jpg`, `.webp`), best 1280x576. Without one it is the `picture` of its planet, on the first planet the story's |
+| `picture` | The picture on its card, a file of the mod (`.png`, `.jpg`, `.webp`), best 1280x576. Without one it is the `picture` of its planet, on the first planet the story's. The journal shows a planet's picture too (a globe without one) |
 | `dials` | Dial -> value while this mode is played, see [Dials](#dials) |
 | `rules` | Rule -> value while this mode is played, see [Rules](#rules) |
 | `hooks` | Hook -> handler, like `api.on`, but they run only while this mode is played |

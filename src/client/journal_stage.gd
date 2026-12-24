@@ -1,7 +1,8 @@
 class_name JournalStage
 extends Control
-## The journal's small lit stage: the creature itself in its idle, the structure of a place, the globe of a planet,
-## each a dark shape while it has not been met. It turns slowly by itself and by hand (the mouse, the right stick).
+## The journal's small lit stage: the creature itself in its idle, the structure of a place, the landscape of a planet
+## (PlanetDef.picture in a torn frame, drifting; a globe in the colours of its haze for one without), each dark while
+## it has not been met. A model turns slowly by itself and by hand (the mouse, the right stick).
 ## Models and their baked animations (tens of megabytes) are read off the main thread, so the page is there at once;
 ## what was made goes with the stage.
 
@@ -15,6 +16,11 @@ const REST_YAW := PI - 0.5
 const STICK_SPEED := 3.0
 ## Made models kept while the page is open, so that walking up and down the list does not read them again.
 const KEEP := 4
+## The landscape: the least width of its frame against its height, how much of it is past the frame, and how fast it
+## drifts, radians a second.
+const ART_SHAPE := 1.45
+const ART_ROOM := 1.12
+const DRIFT := 0.11
 ## Frames the page is drawn without a model first: making the first one may hold a frame up (a shader compiled).
 const SETTLE := 2
 const SHADE_SHADER := """
@@ -36,6 +42,8 @@ void fragment() {
 ## Key of what should stand on the stage, "" for nothing.
 var shown := ""
 
+var _art: Texture2D
+var _picture: Control
 var _viewport: SubViewport
 var _shade: ShaderMaterial
 var _camera: Camera3D
@@ -75,6 +83,14 @@ func _ready() -> void:
 	_viewport.gui_disable_input = true
 	view.add_child(_viewport)
 	_build_world()
+	_picture = Control.new()
+	_picture.name = "Picture"
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_picture.visible = false
+	_picture.draw.connect(_draw_art)
+	add_child(_picture)
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(_frame)
 
 
@@ -124,7 +140,7 @@ static func _mesh(mesh: Mesh, material: Material, at: Vector3 = Vector3.ZERO) ->
 
 func _draw() -> void:
 	Ink.paint_slab(get_canvas_item(), Rect2(Vector2.ZERO, size), Color(UiStyle.raised, 0.55), Vector2(12, 12), 4.0, 11)
-	if _known or shown == "":
+	if _known or shown == "" or _art != null:
 		return
 	# Something for a dark shape to stand against.
 	var reach := minf(size.x, size.y) * 0.46
@@ -136,6 +152,8 @@ func _draw() -> void:
 
 func clear() -> void:
 	shown = ""
+	_art = null
+	_picture.visible = false
 	for key: String in _made:
 		(_made[key].node as Node3D).visible = false
 	_pedestal.visible = false
@@ -156,11 +174,60 @@ func show_object(def: MapObjectDef, known: bool) -> void:
 	_want("object:" + def.id, known, paths, null, _object.bind(def))
 
 
-## The globe of a planet, in the colours of its haze.
+## The landscape of a planet, or its globe without one.
 func show_planet(planet: PlanetDef, id: String, known: bool) -> void:
+	var path := _picture_of(planet)
+	var art := ModFiles.texture(path) if path != "" else null
+	if art != null:
+		clear()
+		shown = "planet:" + id
+		_known = known
+		_art = art
+		_time = 0.0
+		_zoom = 1.0
+		_picture.visible = true
+		_picture.queue_redraw()
+		queue_redraw()
+		return
 	var haze: Color = planet.atmosphere.get("fog_color", LevelAtmosphere.DEFAULTS.fog_color) if planet \
 		else LevelAtmosphere.DEFAULTS.fog_color
 	_want("planet:" + id, known, [], null, _globe.bind(haze, hash(id)))
+
+
+## The first planet (null) has none of its own: the story mode, which begins there, brings it.
+static func _picture_of(planet: PlanetDef) -> String:
+	if planet != null:
+		return planet.picture
+	var story: GameModeDef = Content.modes.get(GameModeDef.STORY)
+	return story.picture_path() if story and story.planet == "" else ""
+
+
+## The picture in a torn frame, a little larger than the frame and moving slowly behind it.
+func _draw_art() -> void:
+	if _art == null:
+		return
+	var room := size - Vector2(36, 36)
+	if room.x < 8.0 or room.y < 8.0:
+		return
+	var own := float(_art.get_width()) / maxf(_art.get_height(), 1.0)
+	var width := minf(room.x, room.y * own)
+	var area := Vector2(width, minf(room.y, width / minf(ART_SHAPE, own)))
+	var at := ((size - area) * 0.5).round()
+	var item := _picture.get_canvas_item()
+	Ink.paint_slab(item, Rect2(at, area).grow(7.0), UiStyle.ink, Vector2.ZERO, 5.0, 23)
+	# The part of the texture the frame shows: all its height or width, whichever covers, less the room to drift in.
+	var share := Vector2(minf(area.x / area.y / own, 1.0), minf(own * area.y / area.x, 1.0)) / (ART_ROOM * (2.0 - _zoom))
+	share = share.clamp(Vector2(0.2, 0.2), Vector2.ONE)
+	var drift := Vector2(sin(_time * DRIFT), sin(_time * DRIFT * 0.71 + 1.9) * 0.6)
+	var from := (Vector2.ONE - share) * 0.5 * (Vector2.ONE + drift)
+	var shape := Ink.slab(area, Vector2.ZERO, 3.0, 29)
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for point in shape:
+		points.append(at + point)
+		uvs.append(from + (point / area).clamp(Vector2.ZERO, Vector2.ONE) * share)
+	var tone := Color.WHITE if _known else Color(0.2, 0.25, 0.37)
+	_picture.draw_polygon(points, PackedColorArray([tone]), uvs, _art)
 
 
 func _want(key: String, known: bool, paths: Array, anim: EnemyAnim, build: Callable) -> void:
@@ -234,6 +301,8 @@ func _stand(key: String) -> void:
 
 ## Whether what is wanted stands there (tests and pictures wait for it).
 func is_standing() -> bool:
+	if _art != null:
+		return true
 	return _made.has(shown) and (_made[shown].node as Node3D).visible
 
 
@@ -352,6 +421,9 @@ static func _bounds(root: Node3D) -> AABB:
 
 ## Puts the camera where the whole of it is seen however it is turned.
 func _frame() -> void:
+	if _art != null:
+		_picture.queue_redraw()
+		return
 	if not is_standing() or size.x < 2.0 or size.y < 2.0:
 		return
 	var made: Dictionary = _made[shown]
@@ -376,6 +448,11 @@ func _process(delta: float) -> void:
 	_age += 1
 	if _age > SETTLE:
 		_finish_jobs()
+	if _art != null:
+		if Settings.values.menu_motion:
+			_time += delta
+			_picture.queue_redraw()
+		return
 	if not is_standing():
 		return
 	_time += delta
