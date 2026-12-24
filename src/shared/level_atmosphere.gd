@@ -89,7 +89,7 @@ const DEFAULTS := {
 const SKY := {
 	"zenith_color": "sky_zenith", "horizon_color": "sky_horizon", "ground_color": "sky_ground", "cloud_color": "sky_cloud",
 	"sun_color": "sky_sun", "cloud_cover": "cloud_cover", "planet_dark": "planet_dark", "planet_light": "planet_light",
-	"planet_land": "planet_land", "atmosphere_color": "planet_air",
+	"planet_land": "planet_land", "atmosphere_color": "planet_air", "haze_color": "fog_color",
 }
 
 

@@ -10,6 +10,9 @@ uniform vec3 horizon_color : source_color = vec3(0.56, 0.63, 0.7);
 uniform vec3 ground_color : source_color = vec3(0.3, 0.34, 0.38);
 uniform vec3 cloud_color : source_color = vec3(0.62, 0.67, 0.72);
 uniform vec3 sun_dir = vec3(0.4, 0.3, 0.8);
+// The haze the far land melts into (LevelAtmosphere fog_color). The sky takes it on where the two meet, or the rim of
+// the land draws a ruled line across the horizon; alpha 0 leaves the sky as it is.
+uniform vec4 haze_color : source_color = vec4(0.0);
 uniform vec3 sun_color : source_color = vec3(0.85, 0.92, 1.0);
 uniform vec3 planet_dir = vec3(-0.6, 0.45, -0.66);
 uniform float planet_radius = 0.34;
@@ -122,5 +125,6 @@ void sky() {
 		col = mix(col, mix(cloud_color, zenith_color, 0.6), bank * band * strata);
 		col = mix(col, mix(cloud_color, horizon_color, 0.5) * 1.12, rim * band * strata * 0.3);
 	}
+	col = mix(col, haze_color.rgb, (1.0 - smoothstep(0.0, 0.045, h)) * haze_color.a * 0.55);
 	COLOR = col;
 }

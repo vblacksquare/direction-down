@@ -15,6 +15,8 @@ static var grass_amount := 1.0
 static var cloud_depth := 1.0
 ## How much the near ground of the level shown stands in clumps.
 static var clump_depth := 1.0
+## How hard it rains (0 to 1): a closed sky throws no passing shadows.
+static var _rain := 0.0
 
 
 ## The level about to be dressed has this air.
@@ -33,8 +35,15 @@ static func use(air: Dictionary) -> void:
 
 ## The cloud shadows of the world shaders: as deep as the land has them, or none with the setting off.
 static func shade() -> void:
-	RenderingServer.global_shader_parameter_set("cloud_shade", cloud_depth if Settings.values.cloud_shadows else 0.0)
+	var depth := cloud_depth * (1.0 - 0.7 * _rain)
+	RenderingServer.global_shader_parameter_set("cloud_shade", depth if Settings.values.cloud_shadows else 0.0)
 	RenderingServer.global_shader_parameter_set("ground_clumps", clumps())
+
+
+static func rain(amount: float) -> void:
+	if amount != _rain:
+		_rain = amount
+		shade()
 
 
 ## The depth of the clumps of the near ground, 0 with the setting off.
