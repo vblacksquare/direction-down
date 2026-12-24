@@ -30,6 +30,8 @@ const THROW_RADIUS := 6.2
 const THROW := 11.0
 ## How deep it lies under its arrival's own pose, metres (guardian_anim.SLEEP_LIFT at the game's size).
 const SUNK := -5.4 * GuardianFx.SCALE
+## Seconds between two times a bell touches itself; the figure's sleeping clip plays on the same beat (BossView).
+const BELL_EVERY := 13.0
 
 static var _id := ""
 static var _planet := ""
@@ -44,10 +46,16 @@ static func register(api: ModApi, id: String, planet: String) -> void:
 	api.on("run.tick", func(ctx: Dictionary) -> void:
 		if is_instance_valid(ctx.world):
 			_keep(ctx.world))
+	api.on("boss.activate", func(ctx: Dictionary) -> void:
+		if is_instance_valid(ctx.world) and not ctx.cancel:
+			_rise(ctx.world, str(ctx.def_id)))
 	api.on("solid.draw", func(ctx: Dictionary) -> void:
 		if (ctx.solid.data as Dictionary).has(KEY):
 			ctx.cancel = true
-			Monument.of(ctx.world, id).sleep())
+			Monument.of(ctx.world, ctx.solid.data.at).sleep())
+	api.on("boss.changed", func(ctx: Dictionary) -> void:
+		if ctx.stage == "arriving" and ctx.def_id == id and int(ctx.fight) == 0:
+			Monument.wake(ctx.world))
 
 
 # --- Server ------------------------------------------------------------------
@@ -61,20 +69,35 @@ static func _waits(world: World) -> bool:
 static func _keep(world: World) -> void:
 	if not world.is_server or world.boss_fight == null or world.solids == null:
 		return
-	var there: Array[int] = []
-	for solid: Dictionary in world.solids.list.values():
-		if (solid.data as Dictionary).has(KEY):
-			there.append(solid.id)
+	var there := _body(world)
 	var waits := _waits(world)
 	if waits == (not there.is_empty()):
 		return
 	if waits:
 		_lay(world)
 		return
-	if world.boss_fight.stage == "arriving" and world.boss_fight.def_id == _id:
-		_throw(world)
 	for solid in there:
 		world.solids.remove(solid)
+
+
+static func _body(world: World) -> Array[int]:
+	var out: Array[int] = []
+	for solid: Dictionary in world.solids.list.values():
+		if (solid.data as Dictionary).has(KEY):
+			out.append(solid.id)
+	return out
+
+
+## The point is called, and the arrival is about to be measured: the body goes at once, so that the boss comes down on
+## the paving and not on its own back (walkable solids are ground).
+static func _rise(world: World, who: String) -> void:
+	if not world.is_server or world.solids == null:
+		return
+	var there := _body(world)
+	for solid in there:
+		world.solids.remove(solid)
+	if not there.is_empty() and who == _id:
+		_throw(world)
 
 
 static func _lay(world: World) -> void:
@@ -83,7 +106,7 @@ static func _lay(world: World) -> void:
 	for part: Array in SOLIDS:
 		var size: Vector3 = part[1]
 		var centre: Vector3 = at + ((part[0] as Vector3) + Vector3(0.0, size.y * 0.5, 0.0)).rotated(Vector3.UP, yaw)
-		world.solids.add({"center": centre, "size": size, "yaw": yaw, "walkable": part[2], "data": {KEY: true}})
+		world.solids.add({"center": centre, "size": size, "yaw": yaw, "walkable": part[2], "data": {KEY: true, "sleeper": _id, "at": at}})
 
 
 ## It moves under their feet: up and away, unhurt.
@@ -116,30 +139,34 @@ class Monument extends Node3D:
 	const BREATH := Color(1.0, 0.5, 0.08)
 
 	var world: World
-	var sleeper := ""  # the enemy that lies here
+	var where := Vector3.ZERO  # the boss point it lies on
 	var woken := -1.0  # seconds since it woke, -1 while it sleeps
-	var _figure: EnemyCasts.Figure
 	var _built: Node3D
 	var _chains: Array = []  # {"mesh": MultiMesh, "links": [{at, basis, velocity, loose, hump}], "snapped"}
 	var _slabs: Array = []  # {"node", "leaves", "velocity", "spin", "floor"}
 	var _lights: Array[OmniLight3D] = []
 	var _seams: StandardMaterial3D
 	var _breath := 1.0
-	var _touch := 6.0
+	var _beat := 0
 	var _glow := 9.0
 	var _lost := 0.0
 	var _rng := RandomNumberGenerator.new()
 
-	static func of(p_world: World, p_sleeper: String) -> Monument:
+	static func of(p_world: World, p_where: Vector3) -> Monument:
 		var found := p_world.level.get_node_or_null(NAME) as Monument
 		if found and not found.is_queued_for_deletion():
 			return found
 		var made := Monument.new()
 		made.name = NAME
 		made.world = p_world
-		made.sleeper = p_sleeper
+		made.where = p_where
 		p_world.level.add_child(made)
 		return made
+
+	static func wake(p_world: World) -> void:
+		var found := p_world.level.get_node_or_null(NAME) as Monument
+		if found and found.woken < 0.0:
+			found.woken = 0.0
 
 	## The point waits for it: everything as it has lain for centuries.
 	func sleep() -> void:
@@ -149,11 +176,12 @@ class Monument extends Node3D:
 			_built.queue_free()
 		woken = -1.0
 		_lost = 0.0
+		_beat = int(world.run_time / BELL_EVERY)
 		_chains.clear()
 		_slabs.clear()
 		_built = Node3D.new()
 		add_child(_built)
-		global_position = world.boss_view.point()
+		global_position = where
 		rotation.y = BossFight.lair_yaw(global_position)
 		_rng.seed = int(global_position.x * 7.0) ^ int(global_position.z * 13.0)
 		_skirt()
@@ -329,32 +357,19 @@ class Monument extends Node3D:
 			_get_up(delta)
 
 	func _asleep(delta: float) -> void:
-		var view := world.enemy_view
-		if view == null:
-			return
-		if _figure and not _figure.dormant:
-			woken = 0.0
-			return
 		var there := world.solids.list.values().any(func(s: Dictionary) -> bool: return (s.data as Dictionary).has(KEY))
 		if not there:
 			# Something else has come to the point, or the arrival is on its way here: a moment to tell which.
 			_lost += delta
 			if _lost > 1.5:
-				if _figure:
-					view.casts.figures.erase(_figure)
 				queue_free()
 				return
 		else:
 			_lost = 0.0
-		if _figure == null or not view.casts.figures.has(_figure):
-			_figure = view.lie(sleeper, "sleep", global_position, rotation.y)
-			if _figure == null:
-				return
 		_breathe(delta)
-		_touch -= delta
-		if _touch <= 0.0:
-			_touch = _rng.randf_range(9.0, 17.0)
-			_figure.cast.time = 0.0  # its bells swing once
+		var beat := int(world.run_time / BELL_EVERY)
+		if beat != _beat:
+			_beat = beat  # the figure's clip swings its bells on the same beat (BossView)
 			Sfx.play_at("guardian_touch", to_global(GuardianFx.BELLS[_rng.randi() % 2] + Vector3(0.0, SUNK, 0.0)))
 
 	## Every few seconds: a faint glow in the cracks round it, and warm air out of them.

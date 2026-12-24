@@ -215,7 +215,7 @@ func _guardian() -> void:
 		"boss": {
 			"planets": [PLANET],
 			# It lies under the point before it is called (guardian_sleep.gd).
-			"sleeps": {"planet": PLANET, "wake": "wake"},
+			"sleeps": {"planet": PLANET, "clip": "sleep", "wake": "wake", "every": GuardianSleep.BELL_EVERY},
 			"phases": [
 				{"below": 1.0, "items": {"guardian_fetters": 1}, "name_key": "PHASE_GUARDIAN_CHAINED",
 					"attacks": ["guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap"]},

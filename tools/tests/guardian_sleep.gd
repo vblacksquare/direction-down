@@ -59,9 +59,11 @@ func _physics_process(_delta: float) -> void:
 	var out := Vector2(_a.velocity.x, _a.velocity.z)
 	_check("... and out", out.length() > 6.0, true)
 	_check("... unhurt", _a.hp, _a.stats.max_health)
+	_check("the paving is ground again", is_equal_approx(_world.level.height_at(at.x, at.z), at.y), true)
 	_place(at + Vector3(30.0, 0.0, 0.0))
 	_tick_for(6.0)
 	_check("it has arrived", [fight.stage, fight.def_id], ["fight", "guardian"])
+	_check("... on the paving, not on its own back", absf(_world.enemies.pos[fight.slot].y - at.y) < 0.2, true)
 	_check("nobody who joins now is told of a mound", _body().size(), 0)
 
 	_check("the fight ends", fight.end_fight(0), true)

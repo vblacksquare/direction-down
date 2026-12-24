@@ -215,6 +215,7 @@ func _stand_in(p: Player, e: Dictionary, tick: Callable, after: float) -> float:
 
 func _check_client() -> void:
 	_world.objects._clear()
+	_world.solids.clear()  # (walkable solids are ground: the sleeping Guardian's, on the server's level only)
 	var server := _world.level
 	var level := Level.new()
 	add_child(level)

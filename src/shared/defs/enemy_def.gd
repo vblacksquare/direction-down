@@ -89,8 +89,8 @@ var pounce := 0.0
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
 ## Evacuation.defaults, "line_key": the line shown as it arrives, "arrival_tide" and a phase's "tide": where it calls
 ## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies},
-## "mini": true for a mini-boss, "sleeps": {"planet", "wake"}: at that planet's point the arrival begins with the clip
-## "wake", getting up from where it lay, and turns from facing the map's middle (BossFight.lair_yaw)}
+## "mini": true for a mini-boss, "sleeps": {"planet", "clip", "wake", "every"}: at that planet's point, while a solid
+## marked {"sleeper": id, "at": point} stands, its figure lies there (BossView), and the arrival begins with the clip "wake"}
 ## A mini-boss is bought by the director and guards camps like any enemy; wherever it appears it begins a fight of its
 ## own (BossFight) with its phases and a small bar, without boss point, announcement, music or finale.
 var boss: Dictionary = {}
