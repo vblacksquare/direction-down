@@ -18,6 +18,8 @@ const PARTS: Array[float] = [0.1, 0.32, 0.55, 0.78, 0.98]
 const SIGHT_FADE := 0.4
 const ZONE_TIME := 1.6
 const FOG_TIME := 3.0
+## How fast the fog makes up for a countdown that changed: all but a twentieth of the way in 3 / EBB_RATE seconds.
+const EBB_RATE := 3.0
 ## The last seconds before the shot: the sight flares, and the gun is heard winding up (as long as its sound).
 const ALARM_TIME := 10.0
 const WINDUP := 3.0
@@ -37,8 +39,9 @@ const FOG_COLOR := Color(0.62, 0.38, 1.0)
 
 var world: World
 ## As Evacuation.state().
-var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "ends_at": 0.0, "time": 1.0,
-	"poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "burn": 1.0, "saved": []}
+var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "leaves_at": 0.0, "ends_at": 0.0,
+	"time": 1.0, "ready_time": 0.0, "hurried": false, "poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "fog_start": 0.0,
+	"burn": 1.0, "saved": []}
 var sight: OrbitalSight
 var fog: VoidFog
 var fire: Hellfire
@@ -47,6 +50,8 @@ var deploy := 0.0
 ## World.run_time, running on evenly between the snapshots.
 var clock := 0.0
 var _killing := false
+## Metres the fog is still short of where the server has it, after the countdown changed under it.
+var _ebb := 0.0
 ## Seconds since the run ended: the run's clock stands, the fire goes on.
 var _after := 0.0
 ## Seconds since the departure in the last frame.
@@ -87,7 +92,15 @@ func level_changed() -> void:
 func apply(p_state: Dictionary) -> void:
 	var before: String = state.stage
 	var voters: Array = state.get("home", [])
+	var front := fog_radius()
+	var turned: bool = before == "leaving" and p_state.stage == "leaving" \
+		and bool(state.get("hurried", false)) != bool(p_state.get("hurried", false))
 	state = p_state
+	# The fog draws back, or in, as a movement and not as a jump.
+	if turned:
+		_ebb = front - Evacuation.fog_radius(state, clock)
+	elif state.stage != "leaving":
+		_ebb = 0.0
 	if state.get("home", []).size() > voters.size():
 		_toast("HUD_EVACUATION_VOTED", Palette.PLAYER_NEON)
 	if state.stage == before:
@@ -124,8 +137,11 @@ func prompt(p: Player) -> String:
 			else "HUD_EVACUATION_VOTE_HOME") % key
 	if not Evacuation.can_leave(state, p):
 		return ""
-	return Describe.t("HUD_EVACUATION_LEAVE_NEXT" if Journey.on() else "HUD_EVACUATION_LEAVE") % [key,
-		time_text(state.time)]
+	# With everybody here the countdown is cut short as it starts.
+	var time := float(state.time)
+	if Evacuation.all_in_zone(state, world.players.values()):
+		time = minf(time, state.ready_time)
+	return Describe.t("HUD_EVACUATION_LEAVE_NEXT" if Journey.on() else "HUD_EVACUATION_LEAVE") % [key, time_text(time)]
 
 
 ## Where the ship is bound, as the HUD words it ("" without a journey or before the countdown): the vote of those in
@@ -166,7 +182,7 @@ func camera_from(own: Transform3D, followed: Player) -> Transform3D:
 
 ## The void fog is everywhere further than this from the zone's centre; INF without fog.
 func fog_radius() -> float:
-	return Evacuation.fog_radius(state, clock)
+	return Evacuation.fog_radius(state, clock) + _ebb
 
 
 func time_left() -> float:
@@ -191,6 +207,7 @@ func _process(delta: float) -> void:
 		_after += delta
 	else:
 		_after = 0.0
+	_ebb *= exp(-EBB_RATE * delta)
 	if world.is_bot:
 		return
 	sight.advance(delta)
@@ -288,13 +305,14 @@ func _show_fog() -> void:
 		_toast("HUD_EVACUATION_POISON", Palette.DANGER)
 		Sfx.play("evacuation_alarm")
 	_killing = kills
-	var up := smoothstep(0.0, FOG_TIME, state.time - left)
+	var up := smoothstep(0.0, FOG_TIME, clock - float(state.leaves_at))
 	var p := world.view_player()
 	if _wind and p:
 		var off := front - Vector2(p.position.x - state.center.x, p.position.z - state.center.z).length()
 		_wind.volume_linear = _wind_loud * up * (1.0 - smoothstep(0.0, WIND_REACH, off))
-	fog.show_fog(state.center, front, up, 1.0 - smoothstep(state.poison_time, state.poison_time + 3.0, left),
-		world.level.air.border_color)
+	# A fog that does no harm never looks as if it did.
+	var rage := 1.0 - smoothstep(state.poison_time, state.poison_time + 3.0, left) if state.poison_time > 0.0 else 0.0
+	fog.show_fog(state.center, front, up, rage, world.level.air.border_color)
 
 
 ## The shot lands.

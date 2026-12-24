@@ -3386,8 +3386,9 @@ func _mod_init() -> void:
 
 **Finales.** When the boss dies, `finale.start` runs with the boss's `finale`. `victory` wins the run at once.
 `evacuation` is the Rotten Tree's: the ship in orbit locks its gun on the boss point through the sight that unfolded there during
-the fight and holds it, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. Whoever
-is in the zone at the end is saved; then the ship fires and burns the whole sector with every enemy and player left in it.
+the fight and holds it, a landing zone opens, and once a player in it asks to leave, the void fog closes in on it. As soon
+as every living player is in the zone the countdown is cut to its last seconds; if somebody steps out before those run
+out, the whole countdown comes back, less the time gone. Whoever is in the zone at the end is saved; then the ship fires and burns the whole sector with every enemy and player left in it.
 The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, changed by the boss's
 `evacuation` or the hook `evacuation.start`):
 
@@ -3396,6 +3397,7 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 | `charge` | 3 | Seconds from the boss's death until the gun is locked on and the zone opens |
 | `radius` | 9 | The landing zone, metres |
 | `time` | 180 | Seconds from the first wish to leave to the departure |
+| `ready_time` | 3 | How many are left of them once every living player is in the zone; the fog rushes in from where it stood, and on a journey a vote starts these seconds again (since API 1.20) |
 | `poison_time` | 60 | How many of the last seconds the fog poisons |
 | `poison`, `poison_every` | `void_poison`, 10 | The effect, and the seconds between its stacks |
 | `rush` | 1.6 | 1: the fog comes evenly; more: fast at first, slower near the zone |
@@ -3639,6 +3641,7 @@ console's stay. A value outside the limits is kept within them.
 | `evacuation_radius` | 9 | 1-100 | Metres of the landing zone |
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
 | `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
+| `evacuation_ready_time` | 3 | 0-3600 | ... how many are left once every living player is in the zone; as many as `evacuation_time` or more: never cut short (since API 1.20) |
 | `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |

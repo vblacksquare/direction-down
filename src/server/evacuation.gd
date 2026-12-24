@@ -4,11 +4,14 @@ extends RefCounted
 ## point through the sight that unfolded there during the fight, and holds it; a landing zone opens under it. The players may stay on the planet as
 ## long as they like; once one of them, standing in the zone, asks to leave, the countdown runs. Meanwhile the void fog
 ## closes in from the edges of the map and reaches the zone in the last second. In the last minute it poisons whoever is
-## in it. At the end those in the zone leave the planet, and only then the ship fires: hellfire runs from the zone over the
+## in it. Once every living player is in the zone there is nobody to wait for: only a few seconds are left of the
+## countdown, and the fog rushes in from where it stood. If somebody steps out before those run out, the whole countdown
+## comes back, less the time gone. At the end those in the zone leave the planet, and only then the ship fires: hellfire runs from the zone over the
 ## whole sector and burns every enemy and every player who stayed behind. The run is won if anybody left.
 ##
 ## In a mode with a journey (the story) the ship takes them on to the next planet instead (Journey), unless most of those
-## it takes voted to go home: "interact" in the zone during the countdown gives that vote or takes it back.
+## it takes voted to go home: "interact" in the zone during the countdown gives that vote or takes it back. A vote in the
+## short countdown starts its seconds again, so that the others can answer.
 ##
 ## The numbers are the rules "evacuation_*" (Dials), changed by the boss (EnemyDef.boss "evacuation") and by the hook
 ## "evacuation.start".
@@ -24,6 +27,9 @@ const NOBODY := {"kind": "none", "id": 0}
 const LIFT := 2.0
 ## The share of the burning in which the fire gets everywhere.
 const SPREAD := 0.6
+## Seconds somebody has to be out of the zone before the short countdown is given up, and everybody in it again before
+## it is cut anew: a step on the rim changes nothing.
+const SETTLE := 0.5
 
 var world: World
 ## "none", "charge" (the ship aims), "open" (it has locked on, the zone waits), "leaving" (the countdown), "burning" (those
@@ -34,8 +40,18 @@ var center := Vector3.ZERO
 ## World.run_time when the zone opens, and of the end of the countdown.
 var opens_at := 0.0
 var ends_at := 0.0
-## How far from the zone's centre the fog starts, metres.
+## World.run_time of the wish to leave.
+var leaves_at := 0.0
+## Everybody is in the zone: the countdown is cut short.
+var hurried := false
+## While it is: the whole countdown as it was, {"ends_at", "time", "poison_time"}.
+var _whole: Dictionary = {}
+## Seconds somebody has been out of a countdown cut short, or is still to be waited before it is cut again.
+var _settle := 0.0
+## The furthest corner of the map from the zone's centre, metres; and where the fog starts: there, or where it stood when
+## the countdown was cut short.
 var fog_from := 0.0
+var fog_start := 0.0
 ## Peer id -> seconds until the fog may poison it again.
 var _waits: Dictionary = {}
 ## Peer ids of those who left the planet: nothing hurts them any more; and of those still to burn.
@@ -62,6 +78,8 @@ static func defaults() -> Dictionary:
 		"radius": Dials.of("evacuation_radius"),
 		# Seconds from the first wish to leave to the end, and how many of the last ones the fog poisons.
 		"time": Dials.of("evacuation_time"),
+		# ... and how many are left of them once every living player is in the zone.
+		"ready_time": Dials.of("evacuation_ready_time"),
 		"poison_time": Dials.of("evacuation_poison_time"),
 		# Every so many seconds in the fog a player gets one more stack of this effect.
 		"poison_every": Dials.of("evacuation_poison_every"),
@@ -82,6 +100,9 @@ func start(at: Vector3, changes: Dictionary = {}) -> void:
 	Hooks.emit("evacuation.start", {"world": world, "position": at, "rules": rules})
 	center = at
 	fog_from = _farthest_corner()
+	fog_start = fog_from
+	hurried = false
+	_settle = 0.0
 	opens_at = world.run_time + float(rules.charge)
 	saved = []
 	homeward.clear()
@@ -101,6 +122,7 @@ func step(dt: float) -> void:
 		_burn()
 	if stage != "leaving":
 		return
+	_watch_crew(dt)
 	_poison(dt)
 	# The poison may have killed the last one.
 	if world.run_time >= ends_at and not world.run_over:
@@ -118,9 +140,12 @@ func try_leave(p: Player) -> bool:
 	if ctx.cancel:
 		return false
 	rules.time = maxf(float(ctx.time), 1.0)
+	leaves_at = world.run_time
 	ends_at = world.run_time + float(rules.time)
 	stage = "leaving"
 	_waits.clear()
+	_whole = {}
+	_settle = 0.0
 	# The next planet is made ready while the zone is held (only when somebody is there to be kept waiting).
 	if Journey.on() and not world.ready_peers.is_empty():
 		LevelPrep.expect(Stages.after(world.stages.info))
@@ -129,12 +154,65 @@ func try_leave(p: Player) -> bool:
 	return true
 
 
+## Cuts the countdown short once nobody is left to wait for, and gives the whole of it back to who steps out in time.
+func _watch_crew(dt: float) -> void:
+	var s := state()
+	# Whoever is on the way back to life is somebody to wait for as well.
+	var waiting := world.respawns.waiting()
+	var all_in := not waiting and all_in_zone(s, world.players.values())
+	var left := time_left(s, world.run_time)
+	if hurried:
+		# Nobody left alive is nobody to wait for.
+		var away := not all_in and (waiting or world.alive_player_count() > 0)
+		_settle = _settle + dt if away else 0.0
+		# Who would be left behind by the departure does not have to be out for long.
+		if away and (_settle >= SETTLE or left <= SETTLE):
+			_wait_again()
+		return
+	if not all_in:
+		_settle = SETTLE if not _whole.is_empty() else 0.0
+		return
+	_settle = maxf(_settle - dt, 0.0)
+	if _settle > 0.0 or left <= maxf(float(rules.ready_time), 0.0):
+		return
+	_whole = {"ends_at": ends_at, "time": rules.time, "poison_time": rules.poison_time}
+	hurried = true
+	# A fog that does no harm yet does none in these seconds either.
+	var harmless := not fog_kills(s, world.run_time)
+	_cut()
+	if harmless:
+		rules.poison_time = 0.0
+	print("[server] evacuation: everybody is in the zone, %.0fs left" % rules.time)
+	_send(world.ready_peers.keys())
+
+
+## The last seconds from now on, the fog coming from where it stands.
+func _cut() -> void:
+	fog_start = fog_radius(state(), world.run_time)
+	ends_at = minf(world.run_time + maxf(float(rules.ready_time), 0.0), _whole.ends_at)
+	rules.time = ends_at - world.run_time
+
+
+## Somebody is not there after all: the countdown and the fog are as if it had never been cut.
+func _wait_again() -> void:
+	hurried = false
+	_settle = SETTLE
+	ends_at = _whole.ends_at
+	rules.time = _whole.time
+	rules.poison_time = _whole.poison_time
+	fog_start = fog_from
+	print("[server] evacuation: somebody is out of the zone, %.0fs left" % time_left(state(), world.run_time))
+	_send(world.ready_peers.keys())
+
+
 func _vote(p: Player) -> bool:
 	if world.run_over or not p.alive or not in_zone(state(), p.position) or not _votes.allow(p.peer_id):
 		return false
 	if not homeward.erase(p.peer_id):
 		homeward[p.peer_id] = true
 	print("[server] evacuation: %s votes to fly %s" % [p.player_name, "home" if homeward.has(p.peer_id) else "on"])
+	if hurried:
+		_cut()
 	Hooks.emit("evacuation.vote", {"world": world, "player": {"kind": "player", "id": p.peer_id},
 		"home": homeward.has(p.peer_id)})
 	_send(world.ready_peers.keys())
@@ -151,6 +229,9 @@ func reset() -> void:
 	saved = []
 	_lost = []
 	homeward.clear()
+	hurried = false
+	_whole = {}
+	_settle = 0.0
 	if stage == "none":
 		return
 	stage = "none"
@@ -160,7 +241,8 @@ func reset() -> void:
 ## What the clients know of it; the static functions below take it on both sides.
 func state() -> Dictionary:
 	return {"stage": stage, "center": center, "radius": float(rules.radius), "opens_at": opens_at, "ends_at": ends_at,
-		"time": float(rules.time), "poison_time": float(rules.poison_time), "rush": float(rules.rush), "fog_from": fog_from,
+		"leaves_at": leaves_at, "time": float(rules.time), "ready_time": float(rules.ready_time), "hurried": hurried,
+		"poison_time": float(rules.poison_time), "rush": float(rules.rush), "fog_from": fog_from, "fog_start": fog_start,
 		"burn": float(rules.burn), "saved": saved, "home": homeward.keys()}
 
 
@@ -177,6 +259,12 @@ static func in_zone(s: Dictionary, at: Vector3) -> bool:
 		and Vector2(at.x - s.center.x, at.z - s.center.z).length() <= s.radius
 
 
+## Whether every living player is in the zone, and there is one.
+static func all_in_zone(s: Dictionary, players: Array) -> bool:
+	var living := players.filter(func(p: Player) -> bool: return p.alive)
+	return not living.is_empty() and living.all(func(p: Player) -> bool: return in_zone(s, p.position))
+
+
 ## Seconds until the end of the countdown.
 static func time_left(s: Dictionary, run_time: float) -> float:
 	return clampf(s.ends_at - run_time, 0.0, s.time)
@@ -186,7 +274,7 @@ static func time_left(s: Dictionary, run_time: float) -> float:
 static func fog_radius(s: Dictionary, run_time: float) -> float:
 	if s.stage != "leaving":
 		return INF
-	return s.radius + (s.fog_from - s.radius) * pow(time_left(s, run_time) / s.time, s.rush)
+	return s.radius + (s.fog_start - s.radius) * pow(time_left(s, run_time) / maxf(s.time, 0.01), s.rush)
 
 
 ## Everything nearer than this to the zone's centre burns, metres; INF once that is the whole sector.
@@ -206,7 +294,7 @@ static func in_fog(s: Dictionary, at: Vector3, run_time: float) -> bool:
 
 
 static func fog_kills(s: Dictionary, run_time: float) -> bool:
-	return s.stage == "leaving" and time_left(s, run_time) <= s.poison_time
+	return s.stage == "leaving" and s.poison_time > 0.0 and time_left(s, run_time) <= s.poison_time
 
 
 func _poison(dt: float) -> void:
