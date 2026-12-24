@@ -22,6 +22,7 @@ var elites: Dictionary = {}    # id -> EliteDef
 var looks: Dictionary = {}     # id -> LookDef, what the server puts on a body (World.set_look)
 var music: Dictionary = {}     # id -> MusicDef, a layer of a track
 var intro: IntroDef            # the opening, null for none
+var endings: Dictionary = {}    # how runs end, id -> EndingDef
 var ambiences: Dictionary = {} # id -> AmbienceDef, the sound of the place
 var ambient_life: Dictionary = {} # id -> LifeDef, the harmless life round the players
 var planets: Dictionary = {}   # id -> PlanetDef
@@ -327,6 +328,11 @@ func register_intro(def: IntroDef) -> void:
 	intro = def
 
 
+func register_ending(def: EndingDef) -> void:
+	_note_replaced("ending", endings.get(def.id), def)
+	endings[def.id] = def
+
+
 func register_action(def: ActionDef) -> void:
 	_note_replaced("action", actions.get(def.id), def)
 	actions[def.id] = def
@@ -487,6 +493,7 @@ func clear() -> void:
 	actions.clear()
 	commands.clear()
 	intro = null
+	endings.clear()
 	hints.clear()
 	ping_kinds.clear()
 	phrases.clear()
