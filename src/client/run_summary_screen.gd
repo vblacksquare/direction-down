@@ -14,6 +14,13 @@ const CARD_WIDTH := 268
 const CARD_PADDING := 12
 const GAP := 10
 const MARGIN := 20
+## The buttons under the card, and how wide they are on a screen narrower than NARROW: the votes keep their room.
+const BUTTON_WIDE := 190.0
+const BUTTON_NARROW := 150.0
+const NARROW := 900.0
+## The votes' line, and smaller when it takes two: then both stand within the buttons' height.
+const STATUS_SIZE := 22
+const STATUS_TWO_SIZE := 17
 const ICON_GAP := 5
 ## Seconds before a gamepad can press a button here: the hero died with a thumb on A.
 const PAD_ARM := 1.0
@@ -109,10 +116,11 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
 	column.add_child(footer)
-	_status = HudStyle.caption(22)
+	_status = HudStyle.caption(STATUS_SIZE)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_status.clip_text = true
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.add_theme_constant_override("line_spacing", -4)
 	footer.add_child(_status)
 	_footer = footer
 	again_button = _button("RUN_AGAIN", func() -> void:
@@ -131,6 +139,8 @@ func _ready() -> void:
 	menu_button = _button("RUN_MENU", menu_pressed.emit)
 	menu_button.name = "Menu"
 	footer.add_child(menu_button)
+	resized.connect(_fit_buttons)
+	_fit_buttons()
 	Relang.watch(self, _retext)
 
 
@@ -264,13 +274,23 @@ func _disable_votes() -> void:
 
 
 func _show_status() -> void:
-	_status.text = (tr("RUN_VOTES") % [_ready_count, _total, ceili(_time_left)]).to_upper()
+	var text := (tr("RUN_VOTES") % [_ready_count, _total, ceili(_time_left)]).to_upper()
+	# Too long for one line: the count on the first, the time until the next run on the second.
+	var font := _status.get_theme_font("font")
+	var two := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE).x > _status.size.x
+	_status.add_theme_font_size_override("font_size", STATUS_TWO_SIZE if two else STATUS_SIZE)
+	_status.text = text.replace(" · ", "\n") if two else text
+
+
+func _fit_buttons() -> void:
+	for b: Button in [again_button, lobby_button, menu_button]:
+		b.custom_minimum_size.x = BUTTON_NARROW if size.x < NARROW else BUTTON_WIDE
 
 
 func _button(key: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = tr(key).to_upper()
-	b.custom_minimum_size = Vector2(190, 44)
+	b.custom_minimum_size = Vector2(BUTTON_WIDE, 44)
 	# A player who dies holding jump must not press a button with it.
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(action)
