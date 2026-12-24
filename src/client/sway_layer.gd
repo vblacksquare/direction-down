@@ -40,8 +40,10 @@ const SWUNG_MORE := 1.7
 const BLOW_MORE := 3.0
 const BLOW_LATE := 0.8
 const TURN_SHARE := 1.0
-## Faster than this she was put somewhere else, m/s.
+## Faster than this she was put somewhere else, m/s; and for so many seconds after it the speed she is told is not
+## believed: it is still coming down from the jump.
 const TELEPORT := 40.0
+const BLIND := 0.35
 const STEP := 1.0 / 120.0
 
 ## Set every frame: how fast she goes, +X to her right, +Y up, -Z ahead; which way she faces (radians); whether she
@@ -60,6 +62,7 @@ var _swung := Vector3.ZERO  # what was lately gained (+) or lost of it
 var _turning := 0.0
 var _blow := 0.0
 var _faced := INF
+var _blind := 0.0
 var _gate := 1.0
 var _floor := 0.0
 var _left := 0.0  # time not stepped yet
@@ -130,7 +133,9 @@ func advance(delta: float) -> void:
 		return
 	if speed.length() > TELEPORT:
 		_faced = INF
+		_blind = BLIND
 		return
+	_blind = maxf(_blind - delta, 0.0)
 	_left = minf(_left + delta, 0.1)
 	var turned := wrapf(facing - _faced, -PI, PI) / delta if _faced != INF else 0.0
 	_faced = facing
@@ -143,7 +148,7 @@ func advance(delta: float) -> void:
 
 func _step(turned: float) -> void:
 	var full := Vector3(float(_set["speed"]), float(_set["climb"]), float(_set["speed"]))
-	var felt := Vector3(speed.x, speed.y, -speed.z) / full
+	var felt := Vector3(speed.x, speed.y, -speed.z) / full if _blind == 0.0 else Vector3.ZERO
 	var before := _going
 	_going = _going.lerp(felt.limit_length(1.6), 1.0 - exp(-STEP / 0.08))
 	_swung = ((_swung + _going - before) * exp(-STEP / lerpf(FORGETS.x, FORGETS.y, minf(_going.length(), 1.0)))).limit_length(1.4)
