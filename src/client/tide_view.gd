@@ -92,7 +92,8 @@ func words() -> String:
 ## Keeps the words, while there are any, no higher than `top` (screen units) and says where what comes after them in
 ## the column at the top of the screen may begin: the HUD's bars stand above them, its messages under them.
 func under(top: float) -> float:
-	if not _box.visible or _away:
+	# (Out of the tree while the next planet is built, and the HUD still asks.)
+	if not _box.visible or _away or not _box.is_inside_tree():
 		return top
 	var usual := _box.anchor_top * _box.get_viewport_rect().size.y
 	var down := maxf(top - usual, 0.0)
