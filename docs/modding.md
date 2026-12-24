@@ -233,7 +233,7 @@ scripts, so they are as new as the game that wrote them. They are never packed i
 my_mod/
   mod.json
   main.gd
-  lang/ru.json
+  lang/ru.json, lang/en.json
   icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png)
 ```
 
@@ -3960,9 +3960,10 @@ In the story (and every mode with `"journey": true`) the evacuation after a boss
 those in the landing zone on to the next planet. Items, gold and health stay with them, the fallen and those who only
 watched come back, the clock goes on, every stage is harder (rule `difficulty_per_stage`), and a raised
 [alarm](#factions-shields-auras-and-alarms) stays up. Everything else starts over with the level: enemies, shots, loot,
-camps, map objects, the sea, and what items counted or had cooling down. While the countdown runs,
-"interact" in the zone is a vote to go home instead; if more than half of those the ship takes have voted so, the run
-ends there, won. A boss with the finale `"victory"` still wins at once.
+camps, map objects, the sea, and what items counted or had cooling down. While the countdown runs, but for its first
+second (whoever presses together with the first one wants the same), "interact" in the zone is a vote to go home
+instead; if more than half of those the ship takes have voted so, the run ends there, won. A boss with the finale
+`"victory"` still wins at once.
 
 The route is data. By default it is the first planet (`""`) and then every `api.planet` by its `journey_order` (100;
 equal ones in the order of registration), round and round; `"journey_order": -1` keeps a planet out of it. A mod may

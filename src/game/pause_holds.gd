@@ -12,6 +12,9 @@ var world: World
 var holds: Dictionary = {}
 ## Server: a player (or a lost connection) has paused, whatever the mods hold.
 var player_paused := false
+## Server: who was cut off and is waited for, name -> true. Their return ends the pause their leaving set; one
+## somebody asked for has nobody here and stays.
+var awaited: Dictionary = {}
 
 
 func _init() -> void:
@@ -69,7 +72,20 @@ func release_all() -> void:
 ## A new run, or the lobby: forgets everything without a word to the clients (the caller tells them).
 func forget() -> void:
 	holds.clear()
+	awaited.clear()
 	player_paused = false
+
+
+## Server: `pname` of the run is gone, and the match is about to pause for them.
+func cut(pname: String) -> void:
+	var asked := world.paused and player_paused and world.resume_in <= 0.0 and awaited.is_empty()
+	if not asked:
+		awaited[pname] = true
+
+
+## Server: `pname` is back. True: nobody else is waited for, so the pause their leaving set may end.
+func came_back(pname: String) -> bool:
+	return awaited.erase(pname) and awaited.is_empty()
 
 
 ## Server: what `peers` are to know of the holds. World sends it with every word about the pause.

@@ -9,6 +9,10 @@ render_mode cull_disabled;
 #include "res://src/client/paper_burn.gdshaderinc"
 #include "res://src/client/veil.gdshaderinc"
 #include "res://src/client/elite_glow.gdshaderinc"
+// Defined for a giant (GiantClearing): the body opens where it would cover the hero or the camera stands in it.
+#ifdef CLEARS
+#include "res://src/client/giant_clearing.gdshaderinc"
+#endif
 
 uniform bool use_vat = false;
 uniform vec4 albedo : source_color = vec4(1.0);
@@ -42,6 +46,11 @@ void vertex() {
 	burnt = burn_share(INSTANCE_CUSTOM.a);
 	burn_kind = burn_seed(MODEL_MATRIX);
 	burn_at = burn_place(VERTEX, MODEL_MATRIX);
+#ifdef CLEARS
+	vec2 giant = giant_stands(MODEL_MATRIX, CAMERA_POSITION_WORLD);
+	giant_outside = giant.x;
+	giant_before = giant.y;
+#endif
 }
 
 void fragment() {
@@ -49,6 +58,12 @@ void fragment() {
 	if (left < 0.0 || veiled(FRAGCOORD.xy, IN_SHADOW_PASS)) {
 		discard;
 	}
+#ifdef CLEARS
+	// From inside, a living body is not there, as when it is whole; a burning one shows its inside through its holes.
+	if ((!IN_SHADOW_PASS && !FRONT_FACING && burnt <= 0.0) || in_clearing(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, IN_SHADOW_PASS)) {
+		discard;
+	}
+#endif
 	vec3 c = albedo.rgb * albedo_strength * texture(albedo_texture, UV).rgb;
 	vec3 e = emission.rgb * emission_energy;
 	if (use_color) {

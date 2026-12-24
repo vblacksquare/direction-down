@@ -164,7 +164,8 @@ void sky() {
 			col = mix(col, lit, smoke * glow_broken * 0.95);
 		}
 		// Below the eye it fades too, so that the rim of the land cuts no block out of it.
-		float band = exp(-pow((h - low) / tall, 2.0));
+		float from_low = (h - low) / tall;
+		float band = exp(-from_low * from_low);
 		// A strip's lower edge sinks into the haze over a few degrees: from on high the land ends at the horizon, and
 		// the bright of the strip against it would draw a ruled line. Fires stand behind the roofs as they are.
 		float sunk = (1.0 - smoothstep(0.0, 0.075, h)) * (1.0 - glow_broken);
@@ -174,7 +175,8 @@ void sky() {
 	// The thin ring of an eclipse, over the haze.
 	if (ring_color.a > 0.0 && planet_radius > 0.0) {
 		float off = (ang - planet_radius * 1.012) / planet_radius;
-		float ring = exp(-pow(off / 0.022, 2.0)) + exp(-pow(max(off, 0.0) / 0.16, 2.0)) * 0.28 * step(0.0, off);
+		float thin = off / 0.022;
+		float ring = exp(-thin * thin) + exp(-pow(max(off, 0.0) / 0.16, 2.0)) * 0.28 * step(0.0, off);
 		col = mix(col, ring_color.rgb, clamp(ring * ring_color.a, 0.0, 1.0) * smoothstep(-0.02, 0.08, h));
 	}
 	COLOR = col;

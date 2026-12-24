@@ -4,8 +4,11 @@ extends "res://tests/lib/case.gd"
 
 
 func run() -> void:
-	var shipped := JsonFile.read(ClientConfig.FILE)
-	eq(shipped.get("repo"), "", "github.json names no repository")
+	# What is committed: nothing until the owner has a repository, then its full name. A release runs these tests
+	# first, so the owner's address must not fail them.
+	var shipped := str(JsonFile.read(ClientConfig.FILE).get("repo", "?"))
+	ClientConfig.load_all({"repo": shipped, "data-dir": ClientConfig.data_dir, "platform": "linux"})
+	check(shipped == "" or ClientConfig.has_repo(), "github.json names no repository or a whole one: '%s'" % shipped)
 	for bad: String in ["", "owner", "https://github.com/owner/repo", "owner/repo/more"]:
 		ClientConfig.load_all({"repo": bad, "data-dir": ClientConfig.data_dir, "platform": "linux"})
 		check(not ClientConfig.has_repo(), "not an address: '%s'" % bad)

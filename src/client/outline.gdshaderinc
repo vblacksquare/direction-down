@@ -24,6 +24,9 @@ uniform float elite_width = 2.0;  // times the ordinary width
 #include "res://src/client/paper_burn.gdshaderinc"
 #include "res://src/client/veil.gdshaderinc"
 #endif
+#ifdef CLEARS
+#include "res://src/client/giant_clearing.gdshaderinc"
+#endif
 
 void vertex() {
 	vec3 position = VERTEX;
@@ -59,11 +62,21 @@ void vertex() {
 	burn_kind = burn_seed(MODEL_MATRIX);
 	burn_at = burn_place(position, MODEL_MATRIX);
 #endif
+#ifdef CLEARS
+	vec2 giant = giant_stands(MODEL_MATRIX, CAMERA_POSITION_WORLD);
+	giant_outside = giant.x;
+	giant_before = giant.y;
+#endif
 }
 
 void fragment() {
 #ifdef BURNS
 	if ((burnt > 0.0 && burn_left(burn_at, burnt, burn_kind) < 0.0) || veiled(FRAGCOORD.xy, IN_SHADOW_PASS)) {
+		discard;
+	}
+#endif
+#ifdef CLEARS
+	if (giant_ink_cut(VERTEX, FRAGCOORD.xy, VIEW_MATRIX)) {
 		discard;
 	}
 #endif

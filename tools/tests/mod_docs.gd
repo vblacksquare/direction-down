@@ -54,7 +54,8 @@ func _check_tutorial() -> void:
 	for found in files.search_all(FileAccess.get_file_as_string(TUTORIAL)):
 		_kit.write(folder.path_join(found.get_string(1)), found.get_string(2))
 		written.append(found.get_string(1))
-	_check("the tutorial's files", written, ["mod.json", "main.gd", "lang/ru.json", "patches/combat.gd"])
+	_check("the tutorial's files", written, ["mod.json", "main.gd", "lang/ru.json", "lang/en.json",
+		"patches/combat.gd"])
 	out = _tool(["--check-mod=" + folder])
 	_check("step 7: the finished mod checks clean", [out[0], "[check] my_mod: no problems" in out[1]], [0, true])
 	out = _tool(["--pack-mod=" + folder])

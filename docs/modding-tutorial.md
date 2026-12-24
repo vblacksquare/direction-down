@@ -13,7 +13,7 @@ API 1.18) and a text editor; Godot 4.8 is optional and gives completion. The ful
 <game> --headless -- --new-mod=my_mod --out=my_mod
 ```
 
-`my_mod/` now holds `mod.json`, `main.gd`, `lang/ru.json`, a `README.md`, a release workflow for GitHub and the API
+`my_mod/` now holds `mod.json`, `main.gd`, the texts in `lang/`, a `README.md`, a release workflow for GitHub and the API
 stubs. Open the folder as a project in Godot 4.8 if you like: the editor completes `api.` and shows the docs.
 
 Check it and play it as it is:
@@ -36,11 +36,11 @@ Under `--mod-dev`, open the console with `` ` `` and type `reload` after a chang
 	"name": "My Mod",
 	"version": "1.0.0",
 	"author": "you",
-	"description": "Призраки и пиявка",
+	"description": {"ru": "Призраки и пиявка", "en": "Wisps and a leech"},
 	"api": "1.18",
 	"side": "both",
 	"entry": "main.gd",
-	"languages": ["ru"],
+	"languages": ["ru", "en"],
 	"patches": {"res://src/server/combat.gd": "patches/combat.gd"}
 }
 ```
@@ -81,8 +81,9 @@ func _on_enemy_killed(ctx: Dictionary) -> void:
 	world.ref_heal(ctx.attacker, api.setting_value("wisp_heal"))
 ```
 
-The texts, in `lang/ru.json`. The name is shown to players; `{heal}` is the item's number for the copies they have. The
-game shows Russian when the player's language has no text.
+The texts, in a file for each of the game's languages. The name is shown to players; `{heal}` is the item's number for
+the copies they have. The game shows Russian when the player's language has no text, so one file is enough to begin with
+(name only that one in `languages` then).
 
 <!-- file: lang/ru.json -->
 ```json
@@ -95,7 +96,18 @@ game shows Russian when the player's language has no text.
 }
 ```
 
-The template's `my_mod_plating` item is gone with its `main.gd`: keep its texts in `lang/ru.json` only if you keep it.
+<!-- file: lang/en.json -->
+```json
+{
+	"ITEM_MY_MOD_LEECH_NAME": "Leech",
+	"ITEM_MY_MOD_LEECH_DESC": "A kill gives back {heal} health.",
+	"ITEM_MY_MOD_LEECH_LORE": "It wants to live as well.",
+	"ENEMY_MY_MOD_WISP": "Will-o'-the-wisp",
+	"SETTING_MY_MOD_WISP_HEAL": "Health for a will-o'-the-wisp"
+}
+```
+
+The template's `my_mod_plating` item is gone with its `main.gd`: keep its texts in `lang/` only if you keep it.
 
 ## 4. The hook
 

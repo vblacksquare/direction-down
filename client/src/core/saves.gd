@@ -17,6 +17,16 @@ static func game_dir() -> String:
 	return OS.get_data_dir().path_join(godot).path_join("app_userdata/Direction Down")
 
 
+## The language the player has the game in, "" if that is the system's choice or there is no game yet. (Settings of
+## before version 3 are those of a game that spoke Russian only.)
+static func game_language() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(game_dir().path_join("settings.cfg")) != OK:
+		return ""
+	var chosen := str(cfg.get_value("screen", "language", ""))
+	return Lang.MAIN if chosen == "" and int(cfg.get_value("meta", "version", 1)) < 3 else chosen
+
+
 ## Call before starting `version`. Returns the folder of the copy, "" if none was made.
 static func before_launch(version: String) -> String:
 	failed = false

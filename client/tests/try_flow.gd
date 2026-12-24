@@ -1,7 +1,7 @@
 extends "res://tests/lib/case.gd"
 ## What a player does in the try-out, with the real exports tools/try_client.sh serves, and no window: install the
-## oldest version, update to the newest, switch, add a mod of the catalogue, press Play. Run by
-## tools/try_client.sh --check; otherwise it passes without checking anything.
+## oldest version, add a mod of the catalogue and press Play, update to the newest and play it, go back to the oldest.
+## Run by tools/try_client.sh --check; otherwise it passes without checking anything.
 
 var app: App
 var notices: Array = []
@@ -23,30 +23,42 @@ func run() -> void:
 		return
 	var newest: String = all[0].version
 	var oldest: String = all[-1].version
-	await _install(oldest)
-	if newest != oldest:
-		await _install(newest)
-		eq(app.records.size(), 2, "both versions side by side")
-		app.select(oldest)
-		eq(app.selected(), oldest, "switched back")
-		app.select(newest)
-
-	await app.install_mod("example_hook")
-	check(root.get_node("Mods").find("example_hook") != null, "a mod of the catalogue is installed (%s)" % [notices])
-
 	net.args["game-engine-args"] = "--headless"
 	net.args["game-args"] = "--quit-after-sec=8"
-	for version: String in [oldest, newest] if oldest != newest else [newest]:
-		app.select(version)
-		eq(app.play(version), "", "%s starts" % version)
-		await until(func() -> bool: return not app.launcher.is_running(), 180.0, "the game ends by itself")
-		app.launcher.stop()
-		var log_text := FileAccess.get_file_as_string(app.launcher.log_path)
-		eq(app.launcher.exit_code(), 0, "%s: exit code" % version)
-		check("example_hook" in log_text.get_slice("[mods] side=client loaded:", 1).get_slice("\n", 0),
-			"%s runs with the mod" % version)
-		check(not "SCRIPT ERROR" in log_text, "%s: no script errors" % version)
-		print("try: %s started and closed" % version)
+	await _install(oldest)
+	await app.install_mod("example_hook")
+	check(root.get_node("Mods").find("example_hook") != null, "a mod of the catalogue is installed (%s)" % [notices])
+	app.select(oldest)
+	await _play(oldest)
+	if newest == oldest:
+		return
+	eq(app.update_available(), newest, "the newer one is offered")
+	await _install(newest)
+	eq(app.records.size(), 2, "both versions side by side")
+	app.select(newest)
+	await _play(newest)
+	# Back to the older one: the saves of the newer are copied aside first.
+	app.select(oldest)
+	eq(app.selected(), oldest, "switched back")
+	await _play(oldest)
+
+
+func _play(version: String) -> void:
+	eq(app.play(version), "", "%s starts" % version)
+	await until(func() -> bool: return not app.launcher.is_running(), 180.0, "the game ends by itself")
+	app.launcher.stop()
+	var log_text := FileAccess.get_file_as_string(app.launcher.log_path)
+	eq(app.launcher.exit_code(), 0, "%s: exit code" % version)
+	check("example_hook" in log_text.get_slice("[mods] side=client loaded:", 1).get_slice("\n", 0),
+		"%s runs with the mod" % version)
+	check(not "SCRIPT ERROR" in log_text, "%s: no script errors" % version)
+	var errors := 0
+	for line in log_text.split("\n"):
+		if line.begins_with("ERROR"):
+			errors += 1
+			if errors <= 5:
+				print("try: %s says: %s" % [version, line])
+	print("try: %s started and closed, %d engine errors" % [version, errors])
 
 
 func _install(version: String) -> void:
