@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The client's tests (client/tests/*.gd), each against its own local stand-in for GitHub. Needs python3.
 # Usage: tools/test_client.sh [test name...]     PORT: the first port used (28200). TEST_LOGS=dir keeps the logs.
+# SHOTS=dir tools/test_client.sh screens draws the client without a window and saves a picture of every screen
+# there (SIZE=1280x720 for another size; macOS).
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 source "$root/tools/tests/lib/common.sh"
@@ -8,7 +10,8 @@ client="$root/client"
 work=$(mktemp -d "${TMPDIR:-/tmp}/ddclient.XXXXXX")
 work=$(cd "$work" && pwd -P)
 server=
-trap '[ -n "$server" ] && kill "$server" 2>/dev/null; rm -rf "$work"' EXIT
+sink=
+trap '[ -n "$server" ] && kill "$server" 2>/dev/null; [ -n "$sink" ] && kill "$sink" 2>/dev/null; rm -rf "$work"' EXIT
 owner_home=$HOME
 use_home "$work/home"
 logs=${TEST_LOGS:-$work/logs}
@@ -35,11 +38,23 @@ for name in "${names[@]}"; do
 		grep -q "mock GitHub on" "$logs/$name.mock.log" 2>/dev/null && break
 		sleep 0.1
 	done
-	"$godot" --headless --path "$client" --script res://tests/run.gd -- \
-		--test="$name" --mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
+	draw=(--headless)
+	if [ -n "${SHOTS:-}" ] && [ "$name" = screens ]; then
+		# Godot's embedded mode draws with no window of its own; it insists on a debugger, which sink.py plays.
+		mkdir -p "$SHOTS"
+		port=$((port + 1))
+		HOME="$owner_home" python3 "$root/tools/showcase/sink.py" "$port" >"$logs/$name.sink.log" 2>&1 &
+		sink=$!
+		draw=(--embedded --wid 1 --editor-pid $$ --remote-debug "tcp://127.0.0.1:$port" --fixed-fps 60)
+		port=$((port - 1))
+	fi
+	"$godot" "${draw[@]}" --path "$client" --script res://tests/run.gd -- \
+		${SHOTS:+--shots="$SHOTS" --size="${SIZE:-1920x1080}"} --test="$name" --mock-root="$mock" --work="$work/$name/tmp" --data-dir="$work/$name/data" --platform=linux \
 		--repo=owner/repo --github-web="http://127.0.0.1:$port" --github-api="http://127.0.0.1:$port" \
 		--mods-api="http://127.0.0.1:$port" --game-user-dir="$work/$name/game-user" >"$logs/$name.log" 2>&1
 	code=$?
+	[ -n "$sink" ] && kill "$sink" 2>/dev/null && wait "$sink" 2>/dev/null
+	sink=
 	kill "$server" 2>/dev/null
 	wait "$server" 2>/dev/null
 	server=

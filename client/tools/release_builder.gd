@@ -36,47 +36,15 @@ func _make() -> String:
 	if RegEx.create_from_string("^[0-9][0-9A-Za-z._+-]{0,40}$").search(version) == null:
 		return "bad version %s (1.2.3 or 1.2.3-test1, no leading v)" % version
 	DirAccess.make_dir_recursive_absolute(out)
-	var client := _args.has("client")
-	var name := "direction-down-client" if client else "direction-down"
 	var platforms: Dictionary = {}
 	var sizes: Dictionary = {}
 	for platform: String in PLATFORMS:
 		var from := str(_args.get(platform, ""))
 		if from == "":
 			continue
-		if from.ends_with(".zip"):
-			from = _unzip(from, out.path_join(".unzipped-" + platform))
-			if from == "":
-				return "cannot unpack " + str(_args[platform])
-		var list := _walk(from, "")
-		if list.is_empty():
-			return "nothing in " + from
-		var run := _program(platform, list)
-		if run == "":
-			return "no program of %s in %s" % [platform, from]
-		var files: Array = []
-		var total := 0
-		for path: String in list:
-			var file := from.path_join(path)
-			# Flat names, one release holds the files of every system.
-			var asset := "%s-%s-%s--%s" % [name, version, platform, path.replace("/", "--").replace(" ", "_")]
-			var table := Chunks.table(file)
-			if table.is_empty():
-				return "cannot read " + file
-			if DirAccess.copy_absolute(file, out.path_join(asset)) != OK:
-				return "cannot write " + asset
-			var entry := {"path": path, "asset": asset, "size": table.size, "sha256": table.sha256}
-			if path == run:
-				entry["exec"] = true
-			if int(table.size) >= LARGE:
-				entry["chunks"] = asset + ".chunks.json"
-				if not _write(out.path_join(entry.chunks), JSON.stringify(table)):
-					return "cannot write " + entry.chunks
-			files.append(entry)
-			total += int(table.size)
-		platforms[platform] = {"run": run, "files": files}
-		sizes[platform] = total
-		Files.remove(out.path_join(".unzipped-" + platform))
+		var error := _platform(platform, from, out, platforms, sizes)
+		if error != "":
+			return error
 	if platforms.is_empty():
 		return "name at least one of --windows, --linux, --macos"
 	var manifest := {"format": 1, "version": version,
@@ -85,8 +53,48 @@ func _make() -> String:
 		"platforms": platforms}
 	if not _write(out.path_join("manifest.json"), JSON.stringify(manifest, "\t")):
 		return "cannot write manifest.json"
-	print("make_release: %s %s -> %s (%s)" % [name, version, out, ", ".join(platforms.keys())])
+	print("make_release: %s %s -> %s (%s)" % ["client" if _args.has("client") else "game", version, out, ", ".join(platforms.keys())])
 	return _add_to_index(manifest, sizes) if _args.has("index") else ""
+
+
+## The files of one platform: copied into `out` under their flat names, and listed. "" or what went wrong.
+func _platform(platform: String, from: String, out: String, platforms: Dictionary, sizes: Dictionary) -> String:
+	var version := str(_args.version)
+	var name := "direction-down-client" if _args.has("client") else "direction-down"
+	if from.ends_with(".zip"):
+		from = _unzip(from, out.path_join(".unzipped-" + platform))
+		if from == "":
+			return "cannot unpack " + str(_args[platform])
+	var list := _walk(from, "")
+	if list.is_empty():
+		return "nothing in " + from
+	var run := _program(platform, list)
+	if run == "":
+		return "no program of %s in %s" % [platform, from]
+	var files: Array = []
+	var total := 0
+	for path: String in list:
+		var file := from.path_join(path)
+		# Flat names, one release holds the files of every system.
+		var asset := "%s-%s-%s--%s" % [name, version, platform, path.replace("/", "--").replace(" ", "_")]
+		var table := Chunks.table(file)
+		if table.is_empty():
+			return "cannot read " + file
+		if DirAccess.copy_absolute(file, out.path_join(asset)) != OK:
+			return "cannot write " + asset
+		var entry := {"path": path, "asset": asset, "size": table.size, "sha256": table.sha256}
+		if path == run:
+			entry["exec"] = true
+		if int(table.size) >= LARGE:
+			entry["chunks"] = asset + ".chunks.json"
+			if not _write(out.path_join(entry.chunks), JSON.stringify(table)):
+				return "cannot write " + entry.chunks
+		files.append(entry)
+		total += int(table.size)
+	platforms[platform] = {"run": run, "files": files}
+	sizes[platform] = total
+	Files.remove(out.path_join(".unzipped-" + platform))
+	return ""
 
 
 func _add_to_index(manifest: Dictionary, sizes: Dictionary) -> String:

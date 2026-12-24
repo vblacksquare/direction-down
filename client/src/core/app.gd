@@ -37,6 +37,7 @@ var _speed_bytes := 0
 
 
 func _ready() -> void:
+	Lang.load_all()
 	index = ReleaseIndex.cached()
 	catalogue = ModStore.cached()
 	Mods.dir = ClientConfig.mods_dir()
@@ -243,6 +244,7 @@ func progress() -> Dictionary:
 
 func _finish_job() -> void:
 	var state := job.state()
+	var repair := job.repair
 	job.finish()
 	var version := job_version
 	var kind := job_kind
@@ -257,7 +259,8 @@ func _finish_job() -> void:
 				notice.emit("NOTE_CLIENT_READY", [version], "good")
 			else:
 				rescan()
-				if str(Prefs.values.selected) == "":
+				# What was just installed is what "Play" starts; a repaired one changes nothing.
+				if not repair or str(Prefs.values.selected) == "":
 					Prefs.set_value("selected", version)
 					apply_target()
 				notice.emit("NOTE_INSTALLED", [version], "good")

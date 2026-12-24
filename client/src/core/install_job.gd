@@ -85,18 +85,25 @@ func run() -> Dictionary:
 	return state()
 
 
-func _install() -> String:
-	var section: Variant = manifest.get("platforms", {}).get(platform)
+## "" if this platform's part of the manifest can be installed.
+func _check(section: Variant) -> String:
 	if not section is Dictionary or not section.get("files") is Array or section.files.is_empty():
 		return "ERR_NO_PLATFORM"
-	var files: Array = section.files
-	var total := 0
-	for file: Variant in files:
+	for file: Variant in section.files:
 		if not _is_file_entry(file):
 			return "ERR_MANIFEST"
+	return "" if Files.is_safe_relative(str(section.get("run", ""))) else "ERR_MANIFEST"
+
+
+func _install() -> String:
+	var section: Variant = manifest.get("platforms", {}).get(platform)
+	var refused := _check(section)
+	if refused != "":
+		return refused
+	var files: Array = section.files
+	var total := 0
+	for file: Dictionary in files:
 		total += int(file.size)
-	if not Files.is_safe_relative(str(section.get("run", ""))):
-		return "ERR_MANIFEST"
 	_put({"total": total})
 	if DirAccess.make_dir_recursive_absolute(staging.path_join(TABLES)) != OK:
 		return "ERR_WRITE|" + staging

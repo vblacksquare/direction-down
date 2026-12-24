@@ -16,8 +16,8 @@ static func installed_folder(version: String) -> String:
 
 
 ## The record of the newer client to start instead of this one, {} to go on.
-static func pending() -> Dictionary:
-	if Net.has_arg("from-client") or Net.has_arg("no-redirect"):
+static func pending(restart: bool = false) -> Dictionary:
+	if Net.has_arg("no-redirect") or (Net.has_arg("from-client") and not restart):
 		return {}
 	var current := JsonFile.read(ClientConfig.client_dir().path_join(CURRENT))
 	var version := str(current.get("version", ""))
@@ -30,8 +30,8 @@ static func pending() -> Dictionary:
 
 
 ## Starts the pending client. True if this one should quit.
-static func redirect() -> bool:
-	var record := pending()
+static func redirect(restart: bool = false) -> bool:
+	var record := pending(restart)
 	if record.is_empty():
 		return false
 	var path := ClientConfig.client_dir().path_join(CURRENT)
