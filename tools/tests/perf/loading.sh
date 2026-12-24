@@ -39,7 +39,7 @@ for _ in $(seq 200); do
 	python3 -c "import socket; socket.create_connection(('127.0.0.1', $((port + 2))), 1)" 2>/dev/null && break
 	sleep 0.1
 done
-for _ in $(seq "$busy"); do
+for ((i = 0; i < busy; i++)); do  # not seq: the macOS one counts "seq 0" as 1 0
 	python3 -c 'while True: pass' &
 	pids+=($!)
 done
