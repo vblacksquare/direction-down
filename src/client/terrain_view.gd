@@ -36,6 +36,17 @@ const SEED_MEADOW := 3301
 const SEED_DRY := 4409
 const SEED_PATCH := 5501
 const SEED_RELIC := 6607
+const SEED_FIELD := 7709
+
+## The forms of the ground painted into it (_relief_tone): how far round a sample is compared with its surroundings,
+## metres (a knoll or a hollow, then a whole hill), and how much each counts for a metre of difference.
+const FORM_NEAR := 5
+const FORM_FAR := 17
+const FORM_NEAR_GAIN := 0.75
+const FORM_FAR_GAIN := 0.22
+## The broad fields of a lighter and a darker tone over the land, metres across, and how strong they are.
+const FIELD_SIZE := 72.0
+const FIELD_GAIN := 0.65
 
 ## The ancients paved the ground round their structures and joined them by causeways; what is left of it shows
 ## through the soil. Causeways join structures up to this far apart, and are this wide (half, metres).
@@ -58,7 +69,7 @@ var shore := PackedFloat32Array()
 var paving := PackedFloat32Array()
 
 ## Splat map of the terrain textures, one pixel per sample: (grass, moss, straw, mud) and (sand, ash,
-## relic), 8 bit.
+## relic, the tone of the form: see _relief_tone), 8 bit.
 var splat_a := PackedByteArray()
 var splat_b := PackedByteArray()
 ## Flow of the water per sample (x, z), a unit vector along a river towards its mouth, zero on still water; shorter
@@ -369,6 +380,7 @@ func _colour_row(j: int) -> void:
 			density = 0.0
 		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash - relic, 0.0, 1.0)
 		var o := i * 4
+		out_b[o + 3] = roundi((_relief_tone(i, j, x, z, near) * 0.5 + 0.5) * 255.0)
 		out_a[o] = roundi(grass_w * 255.0)
 		out_a[o + 1] = roundi(moss * 255.0)
 		out_a[o + 2] = roundi(straw * 255.0)
@@ -386,6 +398,33 @@ func _colour_row(j: int) -> void:
 		out_g[i] = clampf(density, 0.0, 1.0) * GroundColors.grass_amount
 		out_n[i] = Vector3(-gx, 1.0, -gz).normalized()
 	_rows[j] = [out_c, out_g, out_n, out_a, out_b]
+
+
+## How light or dark the ground stands at a sample for its form (-1..1): crests and the tops of hills are lighter and
+## drier, hollows and the feet of hills and of props darker and greener, and over all of it lie a few broad fields of
+## one tone, so that the land reads as large calm shapes and not as one flat sheet. Worker thread.
+func _relief_tone(i: int, j: int, x: float, z: float, near: float) -> float:
+	var h := _layout.terrain[j * _n + i]
+	var form := (h - _mean_round(i, j, FORM_NEAR)) * FORM_NEAR_GAIN + (h - _mean_round(i, j, FORM_FAR)) * FORM_FAR_GAIN
+	var f := LevelNoise.fbm(x - 510.0, z + 270.0, FIELD_SIZE, 2, SEED_FIELD)
+	var field := LevelNoise.smooth(0.52, 0.57, f) - LevelNoise.smooth(0.46, 0.41, f)
+	# A little above nothing on the whole: the hollows must not make the land darker than it was.
+	return clampf(form + field * FIELD_GAIN + 0.1 - 0.7 * near, -1.0, 1.0)
+
+
+## The mean height of eight samples on a ring `r` metres round sample (i, j).
+func _mean_round(i: int, j: int, r: int) -> float:
+	var t := _layout.terrain
+	var d := roundi(r * 0.707)
+	var w := maxi(i - r, 0)
+	var e := mini(i + r, _n - 1)
+	var row := j * _n
+	var sum := t[row + w] + t[row + e] + t[maxi(j - r, 0) * _n + i] + t[mini(j + r, _n - 1) * _n + i]
+	var up := maxi(j - d, 0) * _n
+	var down := mini(j + d, _n - 1) * _n
+	var dw := maxi(i - d, 0)
+	var de := mini(i + d, _n - 1)
+	return (sum + t[up + dw] + t[up + de] + t[down + dw] + t[down + de]) * 0.125
 
 
 ## Props are solid: no grass inside their footprint.
@@ -719,13 +758,15 @@ func splat_texture(bytes: PackedByteArray) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_RGBA8, bytes))
 
 
-## How thickly grass may grow, one pixel per sample.
+## How thickly grass may grow (red) and the tone of the ground's form (green, see splat_b's alpha), one pixel per
+## sample.
 func grass_texture() -> ImageTexture:
 	var bytes := PackedByteArray()
-	bytes.resize(_n * _n)
-	for k in bytes.size():
-		bytes[k] = roundi(grass[k] * 255.0)
-	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_R8, bytes))
+	bytes.resize(_n * _n * 2)
+	for k in _n * _n:
+		bytes[k * 2] = roundi(grass[k] * 255.0)
+		bytes[k * 2 + 1] = splat_b[k * 4 + 3]
+	return ImageTexture.create_from_image(Image.create_from_data(_n, _n, false, Image.FORMAT_RG8, bytes))
 
 
 ## The water of this level, for what draws more of it (TideView).

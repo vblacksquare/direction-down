@@ -43,7 +43,9 @@ void vertex() {
 	vec3 root = vec3(UV.x, 0.0, UV.y);
 	vec3 at = (MODEL_MATRIX * vec4(root, 1.0)).xyz;
 	vec2 map = (at.xz + vec2(splat_origin)) / splat_size;
-	float density = textureLod(density_tex, map, 0.0).r * meadow_islands(at.xz);
+	vec2 cell = textureLod(density_tex, map, 0.0).rg;
+	float density = cell.r * meadow_islands(at.xz);
+	float lift = cell.g * 2.0 - 1.0;
 	vec4 ground = textureLod(splat_a, map, 0.0);
 	float rank = UV2.x;
 	float t = UV2.y;
@@ -78,12 +80,12 @@ void vertex() {
 	}
 	VERTEX = v;
 
-	blade_color = meadow_color(at.xz, ground.g, ground.b) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
+	blade_color = meadow_relief(meadow_color(at.xz, ground.g, ground.b), lift) * mix(root_light, tip_light + 0.25 * (COLOR.r - 0.5), t);
 	// Ash gathers on the tips.
 	blade_color = mix(weathered(blade_color, at, 0.0), weather_cover_color.rgb, settled(at, 1.0) * (0.25 + 0.5 * t));
 	blade_color *= 1.0 - 0.8 * burnt;
 	// The patch is sheared along the slope: its axes lie on the ground.
-	ground_normal = normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz));
+	ground_normal = relief_normal(normalize(cross(MODEL_MATRIX[2].xyz, MODEL_MATRIX[0].xyz)));
 }
 
 void fragment() {

@@ -21,9 +21,25 @@ float vnoise(vec2 p) {
 // The colour of the meadow at world (x, z) on ground with this much moss and straw (0..1): withered, in broad calm
 // patches of a darker and a lighter tone with painted edges.
 vec3 meadow_color(vec2 xz, float mossy, float straw) {
-	float dry = clamp(straw + 0.6 * smoothstep(0.52, 0.62, vnoise(xz * 0.05 + 71.0) * 0.85 + vnoise(xz * 0.4) * 0.15), 0.0, 1.0);
-	float patches = smoothstep(0.46, 0.56, vnoise(xz * 0.085 + 23.0) * 0.8 + vnoise(xz * 0.6 + 9.0) * 0.2);
+	float dry = clamp(straw + 0.6 * smoothstep(0.52, 0.62, vnoise(xz * 0.032 + 71.0) * 0.85 + vnoise(xz * 0.3) * 0.15), 0.0, 1.0);
+	float patches = smoothstep(0.46, 0.56, vnoise(xz * 0.055 + 23.0) * 0.82 + vnoise(xz * 0.45 + 9.0) * 0.18);
 	return mix(mix(green_color, moss_color, mossy), dry_color, dry) * mix(0.84, 1.08, patches);
+}
+
+// The colour of the meadow `c` on ground of this form (-1..1, TerrainView._relief_tone): a crest is lighter and
+// drier, a hollow darker and greener.
+vec3 meadow_relief(vec3 c, float form) {
+	float up = max(form, 0.0);
+	float down = max(-form, 0.0);
+	c = mix(mix(c, dry_color * 1.12, up * 0.8), moss_color, down * 0.55);
+	return c * (1.0 + 0.34 * up - 0.16 * down);
+}
+
+// The normal the land is lit by: gentle slopes are told more steeply than they are, so that the low sun finds the
+// shape of every hill. Cliffs and rocks keep theirs.
+vec3 relief_normal(vec3 n) {
+	float k = mix(1.0, 1.5, smoothstep(0.72, 0.94, n.y));
+	return normalize(vec3(n.x * k, n.y, n.z * k));
 }
 
 // Where grass stands (0..1): dense islands with ragged edges, and open glades between them.

@@ -24,7 +24,7 @@ vec3 meet_ground(vec3 col, vec3 pos, float climb, float grime) {
 	vec4 a = texture(ground_a, uv);
 	vec4 b = texture(ground_b, uv);
 	climb *= 1.0 - 0.65 * b.b;  // little earth gathers on slabs
-	vec3 ground = mix(meadow_color(pos.xz, a.g, a.b), ground_soil, clamp(a.a + b.b * 0.6, 0.0, 1.0));
+	vec3 ground = mix(meadow_relief(meadow_color(pos.xz, a.g, a.b), b.a * 2.0 - 1.0), ground_soil, clamp(a.a + b.b * 0.6, 0.0, 1.0));
 	ground = mix(mix(ground, ground_sand, b.r), ground_ash, b.g);
 	float run = pos.x + pos.z * 1.31;
 	float ragged = vnoise(vec2(run * 1.1, pos.y * 0.7 + 5.0)) * 0.5 + vnoise(vec2(run * 4.3, pos.y * 3.0)) * 0.3

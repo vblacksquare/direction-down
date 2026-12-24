@@ -190,7 +190,8 @@ void fragment() {
 	vec3 pert = vec3(0.0);
 	float occl = 0.0;
 	float total = 0.0001;
-	vec3 meadow = meadow_color(xz, a.g, a.b);
+	float lift = b.a * 2.0 - 1.0;
+	vec3 meadow = meadow_relief(meadow_color(xz, a.g, a.b), lift);
 	for (int i = 0; i < 8; i++) {
 		// The slabs are laid once: a second, turned layer of them would be nonsense.
 		add_flat(i, w[i] * k, xz, gx, gy, i == 7 ? 0.0 : second, mask, meadow, col, pert, occl, total);
@@ -202,6 +203,9 @@ void fragment() {
 
 	// How much of what is seen here is bare ground.
 	float bare = clamp(rock + (w[3] + w[4] + w[6] + w[7]) * k, 0.0, 1.0);
+
+	// Slabs, sand and rock take the tone of their form too.
+	col *= 1.0 + 0.16 * lift * bare;
 
 	// Bare spots in the meadow, a few painted strokes of soil.
 	float spot = smoothstep(0.71, 0.78, vnoise(xz * vec2(0.42, 0.55) + 61.0) * 0.8 + vnoise(xz * 2.1) * 0.2);
@@ -216,7 +220,7 @@ void fragment() {
 	float puddle = puddles(xz, nrm.y) * (0.35 + 0.65 * bare);
 	vec2 rings = puddle > 0.01 && dist < 30.0 ? rain_rings(xz) * 0.22 : vec2(0.0);
 	n = normalize(mix(n, vec3(rings.x, 1.0, rings.y), puddle));
-	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(relief_normal(n), 0.0)).xyz);
 	damp = max(damp, weather_wet * (0.25 + 0.6 * bare));
 	// The strip the water has just left, darker and glossier than the damp of the land.
 	float soaked = shore_wetness(pos);
