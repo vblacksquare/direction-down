@@ -148,6 +148,14 @@ static func report() -> Array:
 		for problem: String in Mods.problems:
 			if problem.begins_with(info.id + ":") and " error at " not in problem:
 				lines.append(["MODDEV_PROBLEM", problem])
+	# The ones that did not start are not in `loaded`.
+	for info: ModInfo in Mods.discovered:
+		if not info.refused.is_empty():
+			for problem: String in Mods.problems:
+				if problem.begins_with(info.id + ":"):
+					lines.append(["MODDEV_PROBLEM", problem])
+	for clash: Array in Mods.definition_conflicts():
+		lines.append(["MODDEV_BOTH_CHANGE", ", ".join(PackedStringArray(clash[2])), clash[0], clash[1]])
 	return lines
 
 

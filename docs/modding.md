@@ -173,6 +173,24 @@ script error, and `tools/tests/example_saltflat.gd` shows a test of a mod on a s
 
 An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
 
+**When a mod is broken.** The game names the mod, and the file and line where there is one, in the log, on the
+"Моды" page under the mod and in `mods` in the console, and goes on:
+
+| What | What happens |
+| --- | --- |
+| `mod.json` or a pack that cannot be read | The mod is not there |
+| The entry script is missing, does not compile or does not extend `ModBase` | The mod is not started, nor one that `requires` it |
+| An error in `_mod_init` or in a hook | It is reported once; what the failing function had left to do is not done |
+| A hang or a crash while the mods start | The next start of the game comes up without mods, says which one it was in and offers to switch it off |
+| The game's own server never gets that far | The player is told the same, with "without mods" to go on |
+
+The note of a start that did not finish is kept until a start gets a few frames into the game. A dedicated server
+only says so and starts with its mods; `--no-mods` starts a server or a client with the base game alone. An endless
+loop later, in a match, freezes the game like any program.
+
+Two mods that change the same definition of the game are listed on the "Моды" page: the one lower in the list
+wins where they meet.
+
 ## Tools
 
 You need neither the sources of the game nor Godot to make a mod: the installed game is the tool (since API 1.18).

@@ -16,6 +16,8 @@ var _order := 0
 var declared: Dictionary = {}
 ## event name -> "server", "client" or "both": where the game emits it.
 var sides: Dictionary = {}
+## While mods start: told who is about to run (mod id, event) and then that it is done ("", ""), see ModStart.
+var watch := Callable()
 
 
 func _ready() -> void:
@@ -54,10 +56,14 @@ func emit(event: String, ctx: Dictionary = {}) -> Dictionary:
 		var handler: Callable = entry[2]
 		if not handler.is_valid():
 			continue
+		if watch.is_valid() and entry[3] != "":
+			watch.call(entry[3], event)
 		var from := Time.get_ticks_usec()
 		handler.call(ctx)
 		entry[4] += Time.get_ticks_usec() - from
 		entry[5] += 1
+		if watch.is_valid():
+			watch.call("", "")
 		if ctx.get("cancel", false):
 			break
 	return ctx
