@@ -51,14 +51,14 @@ func _run() -> void:
 		menu._join_row.visible = false
 		menu.show_select()
 		await _frames(3)
-		for id: String in Content.characters:
+		for id: String in menu.select._ids:
 			menu.select.pick(id)
 			await _frames(3)
 			_check_layout("select %s %s" % [id, size], menu.select, menu.get_viewport_rect())
 
 	var select := menu.select
-	var first: String = Content.characters.keys()[0]
-	var second: String = Content.characters.keys()[1]
+	var first: String = select._ids[0]
+	var second: String = select._ids[1]
 	(select._cards[second] as Button).pressed.emit()
 	_check("a card picks its character", Net.arg("character"), second)
 	(select._cards[first] as Button).pressed.emit()

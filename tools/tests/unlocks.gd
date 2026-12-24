@@ -36,6 +36,7 @@ func _run() -> void:
 	var real := _real_state()
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_check("the mods load without complaints", [Mods.problems, Mods.check()], [[], []])
+	_check_unpickable()
 	_check_content()
 	_close_cards()
 	_check_claim()
@@ -52,6 +53,21 @@ func _run() -> void:
 	DirAccess.remove_absolute(_dir)
 	print("[test] unlocks: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## What belongs to a character nobody can pick is not offered. The checks after this one use their kits and skins, so
+## they can be picked from here on.
+func _check_unpickable() -> void:
+	var hidden: Array = Content.characters.values().filter(func(d: CharacterDef) -> bool: return not d.selectable)
+	_check("the cyborg and the archer cannot be picked", hidden.map(func(d: CharacterDef) -> String: return d.id),
+		["cyborg", "archer"])
+	_check("... nor can what only they do be earned", ["win_cyborg", "win_archer", "win_spearman"].map(
+		func(id: String) -> bool: return Content.achievements[id] in Achievements.all()), [false, false, true])
+	_check("... nor is their skin promised", Achievements.rewards_text(Content.achievements.win_together), "")
+	for def: CharacterDef in hidden:
+		def.selectable = true
+	_check("they come back whole", [Content.achievements.win_cyborg in Achievements.all(),
+		Achievements.rewards_text(Content.achievements.win_together) != ""], [true, true])
 
 
 func _real_state() -> Array:

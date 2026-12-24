@@ -185,7 +185,7 @@ static func toast_fresh(hud: Hud) -> void:
 	fresh.clear()
 
 
-## "Открывает: ..." for what a definition gives, "" when it gives nothing.
+## "Открывает: ..." for what a definition gives, "" when it gives nothing (for a character that can be picked).
 static func rewards_text(def: AchievementDef) -> String:
 	var names: PackedStringArray = []
 	for reward: Variant in def.rewards:
@@ -197,6 +197,8 @@ static func rewards_text(def: AchievementDef) -> String:
 		var line := Describe.t("REWARD_" + str(reward[0]).to_upper()) % Describe.label(content.name_key, reward[1])
 		var whose := str(content.get("character")) if reward[0] in ["kit", "skin"] else ""
 		if Content.characters.has(whose):
+			if not (Content.characters[whose] as CharacterDef).selectable:
+				continue
 			line += " (%s)" % Describe.label((Content.characters[whose] as CharacterDef).name_key, whose)
 		names.append(line)
 	return "" if names.is_empty() else Describe.t("ACHIEVEMENT_OPENS") % ", ".join(names)

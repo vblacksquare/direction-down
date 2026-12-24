@@ -140,7 +140,7 @@ static func sources(def: ItemDef) -> PackedStringArray:
 	else:
 		var names: PackedStringArray = []
 		for c: CharacterDef in Content.characters.values():
-			if c.items.has(def.id):
+			if c.selectable and c.items.has(def.id):
 				names.append(Describe.label(c.name_key, c.id))
 		if not names.is_empty():
 			out.append(Describe.t("ITEMS_FROM_CHARACTERS").format([", ".join(names)]))

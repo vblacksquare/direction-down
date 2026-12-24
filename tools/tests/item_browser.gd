@@ -6,7 +6,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/item_browser.gd
 
 const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector2i(1152, 864)]
-const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness", "shotgun", "bow", "heat_ray",
+const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness",
 	"walker_guns", "walker_rail", "walker_mortar", "walker_leap", "surface_grip", "hot_swap", "walker_overrun"]
 
 var _failed := 0
@@ -50,6 +50,8 @@ func _check_pack() -> void:
 			wrong.append("sources")
 		_check(def.id, wrong, [])
 	for id: String in Content.characters:
+		if not (Content.characters[id] as CharacterDef).selectable:
+			continue
 		for item_id: String in Content.characters[id].items:
 			_check("%s's %s is in the pack" % [id, item_id], Content.items[item_id].pack, "innate")
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
@@ -61,7 +63,8 @@ func _check_pack() -> void:
 		return HudStyle.icon(d.mod_id, "pack_" + d.id) == null).map(func(d: PackDef) -> String: return d.id), [])
 	_check("every card to be found has one", Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack != "" and HudStyle.icon(d.mod_id, d.id) == null).map(func(d: ItemDef) -> String: return d.id), [])
-	_check("who has the bow", ItemBrowser.sources(Content.items.bow), PackedStringArray(["С начала забега есть у персонажей: Лучник."]))
+	_check("who has the spear", ItemBrowser.sources(Content.items.spear), PackedStringArray(["С начала забега есть у персонажей: Navij."]))
+	_check("a character nobody can pick is not named", ItemBrowser.sources(Content.items.bow), PackedStringArray())
 	_check("every rarity has a name", Content.rarities.keys().filter(
 		func(id: String) -> bool: return Content.rarity_name(id) == id), [])
 

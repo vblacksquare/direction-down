@@ -24,8 +24,8 @@ func _ready() -> void:
 	Mods.load_all("client")
 	DirAccess.make_dir_recursive_absolute(_dir)
 	Profile.load_file(_dir + "/profile.json")
-	Profile.data.unlocks = {"win_cyborg": 1, "revive": 1}
-	Profile.data.loadout = {"cyborg": {"kit": "cyborg_salvaged", "skin": "bone"}}
+	Profile.data.unlocks = {"win_spearman": 1, "revive": 1}
+	Profile.data.loadout = {"spearman": {"kit": "spearman_hollow", "skin": "deep"}}
 	Profile.save()
 	Profile.load_file(_dir + "/profile.json")
 	_main = Node.new()
@@ -42,7 +42,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	Net.welcomed.connect(func(info: Dictionary) -> void: _welcomed.append(info))
 	_lobby.start_requested.connect(_enter)
-	Net.args["character"] = "cyborg"
+	Net.args["character"] = "spearman"
 	_port = Net.find_free_port()
 	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--seed=1", "--quit-after-sec=60"])
 	var connected: bool = await _connect()
@@ -50,15 +50,15 @@ func _run() -> void:
 	if connected:
 		Achievements.send_claim()
 		Journal.listen()
-		_lobby.send_join("cyborg", "")
+		_lobby.send_join("spearman", "")
 		await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 		var p: Player = _world.local_player if _world else null
 		_check("in the match", p != null, true)
 		if p:
-			_check("with the kit that was earned", [p.items.has("pistol"), p.items.has("arm_knives"),
-				p.items.has("shotgun")], [true, true, false])
+			_check("with the kit that was earned", [p.items.has("spear"), p.items.has("vow_glass"),
+				p.items.has("ghost_grasp")], [true, true, false])
 			await _until(func() -> bool: return Unlocks.skins.has(p.peer_id), 10.0)
-			_check("wearing the skin", Unlocks.skins.get(p.peer_id), "bone")
+			_check("wearing the skin", Unlocks.skins.get(p.peer_id), "deep")
 			await _until(func() -> bool: return Unlocks.team_modifiers.has("thin_air"), 10.0)
 			_check("the open modifier is known, no other", Unlocks.team_modifiers.keys(), ["thin_air"])
 			await _until(func() -> bool: return Journal.has_record("briefing"), 10.0)

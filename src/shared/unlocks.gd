@@ -26,14 +26,14 @@ static func active(def: AchievementDef) -> bool:
 	return met(def.needs)
 
 
-## Whether the content a definition needs is there: registry of Content -> ids.
+## Whether the content a definition needs is there: registry of Content -> ids. A character nobody can pick is not.
 static func met(needs: Dictionary) -> bool:
 	for registry: String in needs:
 		var content: Variant = Content.get(registry)
 		if not content is Dictionary:
 			return false
 		for id: Variant in needs[registry]:
-			if not content.has(id):
+			if not content.has(id) or (content[id] is CharacterDef and not (content[id] as CharacterDef).selectable):
 				return false
 	return true
 

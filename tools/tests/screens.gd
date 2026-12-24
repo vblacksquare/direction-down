@@ -481,7 +481,8 @@ func _check_settings_saved() -> void:
 
 ## The lobby's run can start while its character selection is open: only a locked-in choice counts.
 func _check_looked_at_character() -> void:
-	var ids: Array = Content.characters.keys()
+	var ids: Array = Content.characters.keys().filter(
+		func(id: String) -> bool: return (Content.characters[id] as CharacterDef).selectable)
 	for locked: bool in [false, true]:
 		Net.args["character"] = ids[0]
 		var screen := LobbyScreen.new()
