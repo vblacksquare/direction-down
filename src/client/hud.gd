@@ -561,7 +561,7 @@ func _arrange_items(top: float, vitals: Control) -> float:
 func _arrange_top() -> void:
 	var timer: Control = (_parts["timer"] as HudPart).control
 	var corner := _root.size.x - minf(_minimap.position.x, timer.position.x)
-	var room := clampf(_root.size.x - 2.0 * corner - 16.0, 260.0, EvacuationBar.WIDTH)
+	var room := clampf(_root.size.x - 2.0 * corner - 16.0, 200.0, EvacuationBar.WIDTH)
 	for bar: Control in [_evacuation_bar, _flight_bar]:
 		if bar.visible and bar.custom_minimum_size.x != room:
 			bar.custom_minimum_size.x = room
@@ -623,7 +623,8 @@ func _arrange_bottom(vitals: Control) -> void:
 		# Over the picked up card's band; on a small canvas over the hint, clear of the crosshair.
 		var low := -132.0  # under the hero's feet, not across their body
 		if canvas.y < SMALL_CANVAS:
-			low = -(maxf(vitals.size.y, _abilities.size.y) + 30.0)
+			# The key prompt stands under the crosshair: with one up the captions lie low, clear of it.
+			low = -(maxf(vitals.size.y, _abilities.size.y) + (4.0 if _hint.visible else 30.0))
 			if lesson:
 				low = _first_hints.position.y - canvas.y - 4.0
 		_lift(_captions, minf(low, pick_top))
