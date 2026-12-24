@@ -336,6 +336,11 @@ func _check_client() -> void:
 	_check("the tide is announced before it comes", view.words(), tr("TIDE_WARNING"))
 	_check("... while the sea is still out", level.tide.height, float(_planet.tide.low))
 	_check("... its words go under what stands above them, and the messages under them", view.under(300.0) > 340.0, true)
+	# While the next planet is built the old level is out of the tree, and the HUD still asks its sea.
+	var holder := level.get_parent()
+	holder.remove_child(level)
+	_check("... and out of the tree they take no room", view.under(300.0), 300.0)
+	holder.add_child(level)
 	while level.tide.phase != TideClock.HIGH and t < 300.0:
 		t += 0.5
 		level.update_local(Vector3.ZERO, 0.5, t)
