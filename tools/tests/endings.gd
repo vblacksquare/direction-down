@@ -187,8 +187,9 @@ func _check_mods() -> void:
 	ContentPatches.apply(["test"])
 	_check("... or takes it away", Content.endings.has("home"), false)
 	api.ending({"id": "bad", "won": true, "lines": [["only a key"]], "when": {"weather": "rain"}})
-	var bad: EndingDef = Content.endings.bad
-	_check("a line and a condition of the wrong form are refused", [bad.lines, bad.when], [[], {}])
+	# Kept without its broken condition it would be said after every won run, instead of the game's own.
+	_check("an ending with a line or a condition of the wrong form is refused, not said after every run",
+		[Content.endings.has("bad"), EndingDef.choose(Content.endings.values(), _facts())], [false, null])
 
 
 # --- Helpers -------------------------------------------------------------------

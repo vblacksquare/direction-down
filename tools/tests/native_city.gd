@@ -213,9 +213,15 @@ func _check_watch() -> void:
 	view._process(DT)
 	view.free()
 
+	var lit := _lamps(Watch.LAMP).size()
+	Hooks.emit("boss.killed", {"world": _world, "enemy": 0, "def_id": "a_mini_boss", "fight": 1})
+	_check("a mini-boss or a called boss leaves the lamps lit", _lamps(Watch.LAMP).size(), lit)
+
 	_world.entities.hurt(e.id, 10000.0)
 	_check("a lamp can be shot out", [_world.entities.info(e.id), _lamps(Watch.DARK).size()], [{}, 1])
 	_world.enemies_frozen = false
+	Hooks.emit("boss.killed", {"world": _world, "enemy": 0, "def_id": "guardian", "fight": 0})
+	_check("... and they all go out as the city's keeper falls", _lamps(Watch.LAMP).size(), 0)
 
 
 func _lamps(def: String) -> Array:

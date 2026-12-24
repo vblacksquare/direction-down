@@ -45,6 +45,29 @@ func _check_notes() -> void:
 	_check("... one that has been at it for ages hangs", ModStart.take(["client"]).get("mod"), "a")
 	_check("... and is told once", ModStart.take(["client"]), {})
 	OS.kill(young.pid)
+	_check_stopped_server()
+
+
+## The game quit, or a join given up, while the server it started was still starting: no start that hung.
+func _check_stopped_server() -> void:
+	var server := _other_process()
+	_kit.write(ProjectSettings.globalize_path("%s/local-%d.note" % [ModStart.FOLDER, server]),
+		JSON.stringify({"mod": "a", "during": "start", "pid": server, "time": Time.get_unix_time_from_system()}))
+	Net.local_server_pid = server
+	Net.stop_local_server()
+	_check("a server the game stops itself leaves no note", ModStart.of_local_server(server), {})
+	_check_restart()
+
+
+## A game that goes without mods after a start that hung, restarted to join a server with mods.
+func _check_restart() -> void:
+	var was := Net.args.duplicate()
+	Net.args[ModStart.SKIP_ARG] = "true"
+	var off := "--%s=true" % ModStart.SKIP_ARG
+	_check("restarting into a server's mods, the game runs them",
+		off in Net.restart_args({"mod-set": "some_mod", "connect": "127.0.0.1"}), false)
+	_check("... and any other restart still goes without", off in Net.restart_args({}), true)
+	Net.args = was
 
 
 func _other_process() -> int:
