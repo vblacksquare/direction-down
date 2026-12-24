@@ -117,12 +117,20 @@ func show_tab(id: String) -> void:
 	UiMotion.cascade(_list)
 
 
-## The page is not half empty before the player picks a line: the first one already met is shown.
+## The page is not half empty before the player picks a line: the first one already met is shown, or else the first
+## one, dark, which says that it has not been met.
 func _show_first() -> void:
+	var first: Button = null
 	for child in _list.get_children():
-		if child is Button and (child as Button).text != BLANK:
+		if not child is Button:
+			continue
+		if (child as Button).text != BLANK:
 			(child as Button).pressed.emit()
 			return
+		if first == null:
+			first = child
+	if first:
+		first.pressed.emit()
 
 
 ## The line whose pages are on the right is lit.
