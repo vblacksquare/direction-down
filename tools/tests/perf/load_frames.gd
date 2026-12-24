@@ -163,6 +163,9 @@ func _run() -> void:
 	_main = load("res://src/main.tscn").instantiate()
 	_main.name = "Main"
 	tree.root.add_child(_main)
+	await RenderingServer.frame_post_draw
+	# From the start of the program to the first picture of the menu.
+	print("[load] menu drawn %d ms after the start" % Time.get_ticks_msec())
 	var only: PackedStringArray = Net.arg("only", "first,planet,ship,rejoin,continue").split(",")
 	var first: String = Net.arg("planet", Journey.planet_at(0))
 	var other := Journey.planet_at(1) if first == Journey.planet_at(0) else Journey.planet_at(0)
