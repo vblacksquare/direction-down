@@ -12,6 +12,8 @@ extends RefCounted
 var world: World
 ## Planets cleared in this run.
 var cleared := 0
+## The planets cleared, in order, as far as this server saw them: a saved run gone on with starts without the earlier ones.
+var burned: Array[String] = []
 ## Stages.info.n of the level counted last: a planet counts once.
 var _counted := -1
 ## The ship is on its way: the dead come back when the next level is there.
@@ -61,6 +63,7 @@ static func planet_at(stage: int) -> String:
 
 func reset() -> void:
 	cleared = 0
+	burned.clear()
 	_counted = -1
 	_flying = false
 
@@ -70,8 +73,17 @@ func clear_planet() -> void:
 		return
 	_counted = int(world.stages.info.n)
 	cleared += 1
+	burned.append(str(world.stages.info.get("planet", "")))
 	Hooks.emit("planet.cleared", {"world": world, "planet": str(world.stages.info.get("planet", "")),
 		"stage": int(world.stages.info.stage)})
+
+
+## Every planet burned in this run; those from before a saved run are taken from the route.
+func all_burned() -> Array[String]:
+	var out := burned.duplicate()
+	for stage in range(cleared - burned.size() - 1, -1, -1):
+		out.push_front(planet_at(stage))
+	return out
 
 
 ## The ship has left and the sector has burned: on to the next planet, or home with the run won.

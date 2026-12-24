@@ -84,6 +84,7 @@ const UnlockContent := preload("unlocks.gd")
 const JournalContent := preload("journal.gd")
 const PingKinds := preload("pings.gd")
 const Phrases := preload("phrases.gd")
+const Endings := preload("endings.gd")
 ## Kept: its hook handlers live only as long as it does.
 var _elite_content: EliteContent
 var _keeper_content: KeeperContent
@@ -97,6 +98,7 @@ var _mage: Mage
 
 func _mod_init() -> void:
 	api.intro({"lines": [["INTRO_LINE_ALIVE", 4.0], ["INTRO_LINE_ORDERS", 4.5], ["INTRO_LINE_DOWN", 3.5]]})
+	Endings.register(api)
 	_register_sounds()
 	_register_music()
 	_register_stats()

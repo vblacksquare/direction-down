@@ -46,6 +46,7 @@ var boards: Array[FlightBoard] = []
 var _look: Dictionary
 var _pane: ShaderMaterial
 var _hatch_glow: StandardMaterial3D
+var _seams: StandardMaterial3D
 var _doors: Array[Node3D] = []
 ## What a board hangs in; each has its own copy.
 var _frame: MeshInstance3D
@@ -105,6 +106,20 @@ func advance(age: float, left: float, delta: float) -> void:
 		_fill_boards()
 
 
+## On the way home (EndingShip): the burned planet goes out and falls behind, and its light in the room with it.
+## `gone`: 0 burning, 1 dark; `away`: 0 as near as in a flight, 1 far behind. Call after advance().
+func die_out(gone: float, away: float) -> void:
+	_pane.set_shader_parameter("burnt", lerpf(0.55, 1.0, smoothstep(0.0, 0.7, gone)))
+	_pane.set_shader_parameter("dying", gone)
+	_pane.set_shader_parameter("planet_dir", Vector3(0.15, 0.085, -1.0))
+	_pane.set_shader_parameter("planet_radius", lerpf(0.165, 0.092, away))
+	_fire.light_energy *= lerpf(1.0, 0.05, gone)
+	# The lamps in the seams burn low: nobody has asked for more light.
+	for glow: StandardMaterial3D in [_seams, _hatch_glow]:
+		if glow:
+			glow.emission_energy_multiplier = lerpf(0.35, 0.07, gone)
+
+
 ## The colours of the planet from space, out of the air it had from the ground.
 static func _planet_colors(air: Dictionary) -> Dictionary:
 	var land: Color = air.meadow_moss
@@ -136,14 +151,14 @@ func _put_up(path: String) -> void:
 	var model := scene.instantiate()
 	add_child(model)
 	RelicMaterials.dress(model)
-	var seams := _glow(_look.light_color, 1.6)
+	_seams = _glow(_look.light_color, 1.6)
 	_hatch_glow = _glow(_look.light_color, 1.6)
 	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var src := mi.mesh.surface_get_material(i)
 			match src.resource_name if src else "":
 				"ship_glow":
-					mi.set_surface_override_material(i, seams)
+					mi.set_surface_override_material(i, _seams)
 				"hatch_glow":
 					mi.set_surface_override_material(i, _hatch_glow)
 	for id: String in ["door_l", "door_r"]:

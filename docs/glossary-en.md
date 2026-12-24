@@ -55,6 +55,7 @@ Spelling: "armor", "honor" (US); "colour", "harbour", "favourite" (UK) — as th
 | карта, предмет | card, item |
 | сундук, алтарь крови / случая / испытания | chest, blood altar / altar of chance / altar of trial |
 | уровень (планеты по счёту) | stage |
+| концовка (конец забега до таблицы итогов) | ending |
 | точка высадки, отлёт | drop zone, departure |
 | пустотный туман | void fog |
 | тайник, кладка | cache, clutch |

@@ -711,6 +711,24 @@ func intro(d: Dictionary) -> IntroDef:
 	return def
 
 
+## How a run ends before the table of results (EndingDef): "id", "won", "lines", "when", "priority", "picture",
+## "build", "length". One of the game's ids ("home", "lost") replaces the game's. A client's matter.
+func ending(d: Dictionary) -> EndingDef:
+	var def := EndingDef.new(d, mod.id)
+	_check_values("ending %s" % def.id, d, ["id", "won", "lines", "when", "priority", "picture", "build", "length"])
+	if def.id == "":
+		Mods.report("%s: ending: no id" % mod.id)
+		return def
+	var problems := def.problems()
+	for text in problems:
+		Mods.report("%s: ending %s: %s" % [mod.id, def.id, text])
+	if not problems.is_empty():
+		def.lines = []
+		def.when = {}
+	Content.register_ending(def)
+	return def
+
+
 ## A key of the mod's own (ActionDef): "id", "bind", "hold". Its name is ACTION_<ID>.
 func action(d: Dictionary) -> ActionDef:
 	var def := ActionDef.new(d, mod.id)

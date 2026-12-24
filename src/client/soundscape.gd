@@ -64,7 +64,7 @@ func step(delta: float) -> void:
 	var player: Node3D = world.view_player()
 	if player == null or world.loading_level:
 		return
-	if world.in_flight():
+	if world.in_flight() or (world.ending and world.ending.aboard()):
 		# The planet is not heard aboard the ship.
 		if not _loops.is_empty() or not _ctx.is_empty():
 			_forget()
