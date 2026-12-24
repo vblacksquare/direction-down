@@ -25,8 +25,8 @@ const CHIMNEYS: Array[Vector3] = [Vector3(-0.4, 7.9, 2.6) * SCALE, Vector3(0.65,
 const FURNACE := Vector3(0.0, 2.7, -3.2) * SCALE
 const BELLS: Array[Vector3] = [Vector3(-1.15, 8.7, 1.2) * SCALE, Vector3(1.45, 7.75, 0.55) * SCALE]
 ## Where it burns in its last phase: the back, both shoulders, both forearms.
-const FIRES: Array[Vector3] = [Vector3(0.0, 7.4, 0.6) * SCALE, Vector3(-3.0, 6.6, -0.4) * SCALE,
-	Vector3(3.0, 6.6, -0.4) * SCALE, Vector3(-3.7, 2.9, -1.9) * SCALE, Vector3(3.7, 2.9, -1.9) * SCALE]
+const FIRES: Array[Vector3] = [Vector3(0.0, 8.0, -1.0) * SCALE, Vector3(-2.7, 7.3, -2.0) * SCALE,
+	Vector3(2.7, 7.3, -2.0) * SCALE, Vector3(-4.2, 3.6, -3.0) * SCALE, Vector3(4.2, 3.6, -3.0) * SCALE]
 
 const SHADERS := {
 	"ring": """shader_type spatial;
@@ -771,7 +771,10 @@ class Aura extends Node3D:
 		if _gone >= STRIDE:
 			_gone = 0.0
 			_side = -_side
-			_footfall(Me._part(caster, Vector3(3.8 * _side, 0.0, -2.6) * Me.SCALE))
+			var foot := Me._part(caster, Vector3(3.8 * _side, 0.0, -2.6) * Me.SCALE)
+			_footfall(foot)
+			if float(c.health) < float(def.bearings[-1]):  # it leaves the square glowing where it treads
+				Me._play(world, "guardian_cracks", {"position": foot, "radius": 4.0, "grow": 0.2, "hold": 2.0})
 		var bearing := 1
 		for below: float in def.bearings:
 			if float(c.health) < below:
@@ -798,14 +801,14 @@ class Aura extends Node3D:
 	## The furnace has taken it: flames stand on its back and arms, so that the last phase is seen from anywhere.
 	func _burn(motes: FxMotes, caster: Array, delta: float) -> void:
 		var Me := preload("guardian_fx.gd")
-		_flames += delta * 60.0
+		_flames += delta * 100.0
 		while _flames >= 1.0:
 			_flames -= 1.0
 			var at: Vector3 = Me.FIRES[randi() % Me.FIRES.size()]
 			var from: Vector3 = Me._part(caster, at + Vector3(randf_range(-0.7, 0.7), randf_range(-0.3, 0.3),
 				randf_range(-0.7, 0.7)))
 			motes.puff(from, Vector3(randf_range(-0.5, 0.5), randf_range(2.0, 4.5), randf_range(-0.5, 0.5)),
-				Color(Me.EMBER, 0.7), randf_range(0.45, 0.9), randf_range(0.8, 1.4), 0.15, 1.0, 0.6, 1.0)
+				Color(Me.EMBER, 0.7), randf_range(0.6, 1.2), randf_range(1.5, 2.4), 0.2, 1.0, 0.6, 1.0)
 		_back.global_position = Me._part(caster, Me.FIRES[0])
 		_back.light_energy = (3.0 + 0.8 * sin(_time * 11.0)) * Access.flash()
 

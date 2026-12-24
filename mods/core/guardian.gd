@@ -207,7 +207,7 @@ func _guardian() -> void:
 		"model": "models/guardian.glb",
 		"tracks": "treant_track",
 		"bearings": [SECOND, THIRD],
-		"charge": {"rest": [0.45, 0.9, 2.2], "peak": 3.2},
+		"charge": {"rest": [0.5, 1.2, 3.6], "peak": 4.5},
 		"death_sound": "guardian_death",
 		"death_view": GuardianFx.dies,
 		"boss": {
