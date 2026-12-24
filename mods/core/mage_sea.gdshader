@@ -93,7 +93,7 @@ void fragment() {
 	c = mix(c, vec3(0.045, 0.0, 0.004), marks.g * 0.75 * clamp(bright, 0.0, 1.0));  // dark round it, or it is lost in the folds
 	c = mix(c, vec3(0.62, 0.002, 0.018) * (0.8 + 0.9 * knock), cut(0.42, marks.r) * clamp(bright, 0.0, 1.0));
 	// The sky: streaks along the folds that lean away from the eye, and a hard glint here and there.
-	float grazing = pow(1.0 - max(dot(n, eye), 0.0), 3.0) - pow(1.0 - max(eye.y, 0.0), 3.0);
+	float grazing = pow(max(1.0 - max(dot(n, eye), 0.0), 0.0), 3.0) - pow(max(1.0 - max(eye.y, 0.0), 0.0), 3.0);
 	float sheen = grazing * 2.6 + (texture(noise, p * vec2(0.07, 0.07) + n.xz * 0.2).r - 0.5) * 0.22;
 	c = mix(c, c * 0.55 + vec3(0.026, 0.013, 0.026), cut(0.24, sheen));
 	c = mix(c, vec3(0.095, 0.050, 0.074), cut(0.50, sheen) * 0.85);

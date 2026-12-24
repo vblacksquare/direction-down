@@ -102,7 +102,7 @@ void fragment() {
 		float y = p.y;
 		float body = min(1.0, 2.0 / max(form, 0.1));  // how much of its length the drop itself takes
 		float down = (1.0 - y) / body;
-		float round_part = down < 1.0 ? sqrt(max(1.0 - pow(1.0 - down * 1.35, 2.0), 0.0)) : 0.0;
+		float round_part = down < 1.0 ? sqrt(max(1.0 - pow(abs(1.0 - down * 1.35), 2.0), 0.0)) : 0.0;
 		float tail = 0.22 * smoothstep(0.0, 0.5, y) + 0.05;
 		float half_wide = max(down < 0.74 ? round_part : 0.0, tail * step(0.6, down) + step(down, 0.6) * round_part);
 		float r = abs(p.x) / max(half_wide, 0.01);

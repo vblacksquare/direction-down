@@ -41,7 +41,7 @@ void vertex() {
 	vec3 side = cross(way, look);
 	side = length(side) > 0.00001 ? normalize(side) : vec3(0.0);
 	// Never thick before the eye.
-	float w = wide * strength * pow(along, 0.75) * sqrt(max(1.0 - pow(along, 16.0), 0.0)) * smoothstep(0.6, 4.0, length(look));
+	float w = wide * strength * pow(max(along, 0.0), 0.75) * sqrt(max(1.0 - pow(max(along, 0.0), 16.0), 0.0)) * smoothstep(0.6, 4.0, length(look));
 	VERTEX = (VIEW_MATRIX * vec4(on + side * VERTEX.x * w, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }

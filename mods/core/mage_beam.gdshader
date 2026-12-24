@@ -70,7 +70,7 @@ void vertex() {
 		float a = k + along * mix(1.5, 0.75, smoothstep(6.0, 20.0, length_m)) - time * 7.5 + sin(along * 0.7 + part * 2.0) * 0.5;
 		float gone = along / max(length_m, 0.1);
 		float cage = mix(0.26, 0.52, fract(part * 0.618)) * smoothstep(1.5, 9.0, length_m);
-		float wide = mix(0.36, 0.10, smoothstep(0.0, 1.0, gone)) + cage * sin(PI * pow(gone, 0.55));
+		float wide = mix(0.36, 0.10, smoothstep(0.0, 1.0, gone)) + cage * sin(PI * pow(max(gone, 0.0), 0.55));
 		wide = mix(wide, 0.03, smoothstep(1.2, 0.0, end));
 		wide *= 1.0 + 0.28 * swell;
 		mid += vec3(cos(a), 0.0, sin(a)) * wide;
@@ -99,7 +99,7 @@ void fragment() {
 	float fine = texture(noise, vec2(UV.x * 2.0 + part * 0.4, slide * 0.31)).a;
 	float lit = 0.40 + 0.30 * dot(n, normalize(up + vec3(-0.35, 0.0, 0.25))) + (ripple - 0.5) * 0.55 + 0.20 * swell;
 	// Thin at the edges, light comes through.
-	lit += 0.28 * pow(1.0 - abs(n.z), 2.5);
+	lit += 0.28 * pow(max(1.0 - abs(n.z), 0.0), 2.5);
 	lit = min(lit, 0.9);
 	// A wet glint on the crests, and on every drop.
 	float wet = smoothstep(0.55, 0.95, dot(n, normalize(up + vec3(-0.4, 0.0, 0.5)))) * max(step(0.62, fine) * step(0.42, ripple), smoothstep(0.1, 0.3, loss));

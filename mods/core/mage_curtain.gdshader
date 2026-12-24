@@ -34,7 +34,7 @@ void fragment() {
 		line = textureLod(sigil, q * 0.5 + 0.5, clamp(log2(far / 11.0), 0.0, 3.0)).r;
 	}
 	float rays = texture(noise, vec2(UV.x * 7.0, UV.y * 0.12 - time * 0.06)).a;
-	float light = pow(1.0 - UV.y, 2.4) * mix(0.25, 1.0, rays);
+	float light = pow(max(1.0 - UV.y, 0.0), 2.4) * mix(0.25, 1.0, rays);
 	float own = texture(noise, vec2(UV.x * 3.0, time * 0.11)).r;  // some runes burn brighter, others are nearly out
 	vec3 c = vec3(0.42, 0.0, 0.010) * light + vec3(1.05, 0.012, 0.03) * line * mix(0.25, 1.0, own) * (1.0 - 0.6 * UV.y);
 	// Gone where it would stand in the eye.

@@ -60,6 +60,8 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Music](#music)
 - [Characters](#characters)
   - [Machines with legs](#machines-with-legs)
+  - [Cloaks, tails and bodies that float](#cloaks-tails-and-bodies-that-float)
+  - [Textured models](#textured-models)
   - [Weapon classes](#weapon-classes)
 - [Accessories](#accessories)
 - [Looks of your own](#looks-of-your-own)

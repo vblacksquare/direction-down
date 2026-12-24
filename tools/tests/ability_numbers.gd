@@ -7,6 +7,8 @@ extends Node
 
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
+## Abilities without a zone that work on the ground under whoever uses them.
+const ON_GROUND := ["ignition", "blood_sea"]
 
 var _world: World
 var _frames := 0
@@ -14,6 +16,8 @@ var _failed := 0
 var _peers := 1
 ## What the player under test has dealt: the amounts before the target's defences.
 var _dealt: Array[float] = []
+## The stats of the last player that used an ability.
+var _stats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -81,8 +85,8 @@ func _check_ability(item: ItemDef) -> void:
 		return
 	var wrong: Array = []
 	if def.weapon and def.weapon.kind == "beam":
-		# It grows the longer it stays on one body: the first pulse is the number.
-		if not is_equal_approx(_dealt.min(), def.weapon.damage):
+		# It grows the longer it stays on one body: the first pulse is the number, with what the wielder's stats add.
+		if not is_equal_approx(_dealt.min(), def.weapon.damage_of(_stats)):
 			wrong.append(_dealt.min())
 		listed = [def.weapon.damage / def.weapon.interval]
 	else:
@@ -106,13 +110,14 @@ func _use(item: ItemDef, def: AbilityDef, seconds: float) -> void:
 	_world.projectiles.clear()
 	_peers += 1
 	var at := SKY + Vector3(_peers % 5 * 60.0, 0.0, 0.0)
-	if def.zone > 0.0:
+	if def.zone > 0.0 or def.id in ON_GROUND:
 		at = Vector3(0.0, _world.level.height_at(0.0, 0.0), 0.0)
 	var p := _world._create_player(_peers, "T%d" % _peers, false, at)
 	p.items = {item.id: 1}
 	p.recompute_stats()
 	p.stats["crit_chance"] = 0.0
 	p.mana = float(p.stats.max_mana)
+	_stats = p.stats.duplicate()
 	var where := p.eye() + Vector3(0.0, -0.35, -2.2)
 	if def.zone > 0.0:
 		p.pitch = -0.25

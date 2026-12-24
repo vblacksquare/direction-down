@@ -11,8 +11,8 @@ float cut(float edge, float v) {
 vec3 flame_color(vec3 c, float heat) {
 	c = max(c, vec3(0.0));
 	vec3 tone = mix(c * c * c * 0.2, c * c * c * 0.6, cut(0.16, heat));
-	tone = mix(tone, pow(c, vec3(2.2)) * 0.95, cut(0.36, heat));
-	tone = mix(tone, pow(c, vec3(1.6)) * 1.35, cut(0.62, heat));
+	tone = mix(tone, pow(c, vec3(2.2)) * 0.95, cut(0.36, heat));  // pow-checked: c is made positive above
+	tone = mix(tone, pow(c, vec3(1.6)) * 1.35, cut(0.62, heat));  // pow-checked: the same
 	return mix(tone, c * 2.3, cut(0.90, heat));
 }
 

@@ -65,7 +65,7 @@ void vertex() {
 		t -= 0.16 + 0.25 * own.z;
 		life = mix(0.9, 1.7, own.w);
 		age = clamp(t / life, 0.0, 1.0);
-		float grown = mix(0.7, 1.7, 1.0 - pow(1.0 - age, 2.0)) * mix(0.8, 1.5, own.x) * size;
+		float grown = mix(0.7, 1.7, 1.0 - pow(max(1.0 - age, 0.0), 2.0)) * mix(0.8, 1.5, own.x) * size;
 		wide = grown;
 		tall = grown * 1.9;
 		at += blown * (0.6 + t * 0.5) + vec3(0.0, 0.2 + (1.0 - exp(-t * 1.6)) * mix(1.2, 2.6, own.y), 0.0);

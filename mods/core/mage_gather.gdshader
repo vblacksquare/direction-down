@@ -39,7 +39,7 @@ void vertex() {
 	vec3 look = normalize(at - INV_VIEW_MATRIX[3].xyz);
 	vec3 side = cross(ahead, look);
 	side = length(side) > 0.0001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
-	float wide = mix(0.014, 0.040, own.y * own.w) * mix(1.0, 1.5, blood) * pow(along, 1.2) * sqrt(max(1.0 - pow(along, 9.0), 0.0)) * smoothstep(0.0, 0.12, k);
+	float wide = mix(0.014, 0.040, own.y * own.w) * mix(1.0, 1.5, blood) * pow(max(along, 0.0), 1.2) * sqrt(max(1.0 - pow(max(along, 0.0), 9.0), 0.0)) * smoothstep(0.0, 0.12, k);
 	if (k <= 0.0 || k >= 0.998 || UV2.y > share) {
 		wide = 0.0;
 	}

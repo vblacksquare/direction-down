@@ -83,7 +83,7 @@ void fragment() {
 	if (embers > 0.0) {
 		float low = 1.0 - smoothstep(embers_top * 0.32, embers_top, rest.y);
 		float tongues = turmoil(rest * vec3(17.0, 6.5, 17.0) - vec3(0.0, TIME * 0.95, 0.0));
-		float fire = pow(lit, 0.62) * (0.35 + 1.5 * smoothstep(0.25, 0.78, tongues)) * (1.0 + 0.6 * flare);
+		float fire = pow(max(lit, 0.0), 0.62) * (0.35 + 1.5 * smoothstep(0.25, 0.78, tongues)) * (1.0 + 0.6 * flare);
 		light = smoothstep(0.1, 0.14, fire) * glow_low.rgb * 0.7 + smoothstep(0.3, 0.34, fire) * glow_mid.rgb
 				+ smoothstep(0.66, 0.71, fire) * glow_high.rgb * 0.8;
 		// What is painted in warm colours there, runes woven into the hem, lights up in a flare.

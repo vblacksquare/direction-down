@@ -36,7 +36,7 @@ void vertex() {
 		at = thread(INSTANCE_CUSTOM, own, a);
 		on = thread(INSTANCE_CUSTOM, own, a + way * 0.05) - at;
 		float lump = 0.75 + 0.45 * sin(along * 17.0 - clock * 6.0 + own * 20.0) * sin(along * 7.3 + own * 31.0);
-		wide = 0.036 * heavy * sqrt(along) * sqrt(max(1.0 - pow(along, 14.0), 0.0)) * lump;
+		wide = 0.036 * heavy * sqrt(along) * sqrt(max(1.0 - pow(max(along, 0.0), 14.0), 0.0)) * lump;
 		if (n >= INSTANCE_CUSTOM.z) {
 			wide = 0.0;  // not shown: a ribbon with no area is never drawn
 		}
