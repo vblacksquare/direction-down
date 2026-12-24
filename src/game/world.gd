@@ -586,11 +586,13 @@ func _server_tick(delta: float) -> void:
 			projectiles.step(dt)
 			thrown.step(dt)
 			Perf.end("projectiles", t)
-			t = Perf.begin()
-			if not flight.on():
-				director.step(dt)
-				camps.step(dt)
-			Perf.end("director", t)
+		# The director and the camps have the tick between two enemy ticks, which has nothing else to do: a burst of
+		# spawns on top of an enemy step and its snapshot is what a long tick was made of.
+		if tick % NetConst.ENEMY_TICK_EVERY == NetConst.ENEMY_TICK_EVERY - 1 and not flight.on():
+			var t_spawn := Perf.begin()
+			director.step(delta * NetConst.ENEMY_TICK_EVERY)
+			camps.step(delta * NetConst.ENEMY_TICK_EVERY)
+			Perf.end("director", t_spawn)
 		entities.step(delta)
 		stats.tick(delta)
 		_record_wait -= delta

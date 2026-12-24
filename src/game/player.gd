@@ -99,6 +99,9 @@ var barrier_time: Array[float] = [0.0, 0.0, 0.0]
 var _dot_timer := 0.0
 ## The stats that follow the mana (ItemDef.mana_stats) as they are without its part: stat id -> value.
 var _mana_free: Dictionary = {}
+## The items that have such stats, in the order of `items`: [id, ItemDef]. Kept by recompute_stats, because
+## _follow_mana runs for every input frame and a full hand is sixty items.
+var _mana_items: Array = []
 
 # Server side.
 var input_queue: Array = []
@@ -268,9 +271,11 @@ func recompute_stats() -> void:
 		hp = clampf(hp + stats["max_health"] - old_max, 1.0, stats["max_health"])
 	mana = minf(mana, stats["max_mana"])
 	_mana_free.clear()
+	_mana_items.clear()
 	for id: String in items:
 		var def: ItemDef = Content.items.get(id)
-		if def:
+		if def and not def.mana_stats.is_empty():
+			_mana_items.append([id, def])
 			for stat_id: String in def.mana_stats:
 				_mana_free[stat_id] = float(stats.get(stat_id, 0.0))
 	_follow_mana()
@@ -347,10 +352,10 @@ func _follow_mana() -> void:
 	var full := mana / maxf(float(stats["max_mana"]), 0.001)
 	for stat_id: String in _mana_free:
 		var v: float = _mana_free[stat_id]
-		for id: String in items:
-			var def: ItemDef = Content.items.get(id)
-			if def and def.mana_stats.has(stat_id):
-				v += float(def.mana_stats[stat_id]) * int(items[id]) * def.mana_share(full)
+		for entry: Array in _mana_items:
+			var def: ItemDef = entry[1]
+			if def.mana_stats.has(stat_id):
+				v += float(def.mana_stats[stat_id]) * int(items.get(entry[0], 0)) * def.mana_share(full)
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 

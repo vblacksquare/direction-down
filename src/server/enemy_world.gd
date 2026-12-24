@@ -2329,7 +2329,7 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_al
 		var d2 := pos[i].distance_squared_to(p)
 		if d2 <= radius * radius:
 			found.append([d2, i])
-	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	found.sort()  # by distance, then by slot: no script call for every pair, which a horde paid for
 	var out: Array[int] = []
 	for k in mini(count, found.size()):
 		out.append(found[k][1])
