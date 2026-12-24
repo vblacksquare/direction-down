@@ -280,14 +280,16 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 	return true
 
 
-## The ground at `at` or the back of an enemy there, whichever is higher, as far as the legs of a body at `c` reach.
+## The ground at `at` or the back of an enemy there, whichever is higher, as far as the legs of a body at `c` reach up and
+## down: an enemy at the foot of the roof it steps off is not what it stands on.
 static func _carrying(space: PhysicsDirectSpaceState3D, c: Vector3, at: Vector3, ride: float, field: BackField) -> float:
 	var ground := _ground(space, c, at, ride)
 	if field == null:
 		return ground
 	var reach := c.y + (STEP_UP - RIDE) * ride / RIDE
 	var back := field.top_at(at.x, at.z, reach, reach)
-	return back if back > -INF and (is_nan(ground) or back > ground) else ground
+	var lowest := c.y - ride - STEP_DOWN * ride / RIDE
+	return back if back >= lowest and (is_nan(ground) or back > ground) else ground
 
 
 ## How high the ground is that carries a body at `c` once it has gone `lead` farther: no lower than any bump round it, less

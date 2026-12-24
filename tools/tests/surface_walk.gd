@@ -57,6 +57,7 @@ func _physics_process(_delta: float) -> void:
 	_check_wall()
 	_check_ceiling()
 	_check_ledges()
+	_check_off_a_roof()
 	_check_pillar()
 	_check_letting_go()
 	_check_leap()
@@ -155,6 +156,27 @@ func _check_ledges() -> void:
 	_check("it goes over them, not through (%.2f m)" % lowest, lowest > -0.3, true)
 	_check("in an arc (its rise changes by %.1f m/s at most in a step)" % hardest, hardest < 3.0, true)
 	_check("and is back on the ground", absf(_body.position.y) < 0.08, true)
+
+
+## Off a roof with enemies at its foot: it falls like anything else, whatever stands down there.
+func _check_off_a_roof() -> void:
+	var crowd := BackField.new()
+	for x in range(-6, 7):
+		for z in range(-16, -10):
+			crowd.add(Vector3(x, 0.0, z), 0.6, 1.5)
+	var ways: Array = []
+	for field: BackField in [null, crowd]:
+		_reset(Vector3(0.0, WALL_TOP, WALL_Z - 2.0))
+		_backs = field
+		var way: Array = []
+		for i in 80:
+			_steps(1, FORWARD)
+			if _body.position.y < 2.5:
+				break
+			way.append(_body.position)
+		ways.append(way)
+	_backs = null
+	_check("off a roof it falls, enemies at its foot or none", ways[1] == ways[0] and ways[0].size() > 40, true)
 
 
 func _check_pillar() -> void:
@@ -258,6 +280,7 @@ func _hang() -> void:
 
 
 var _yaw := 0.0
+var _backs: BackField
 
 
 func _reset(at: Vector3, yaw: float = 0.0) -> void:
@@ -273,7 +296,8 @@ func _reset(at: Vector3, yaw: float = 0.0) -> void:
 func _steps(count: int, move: Vector2, buttons: int = 0) -> void:
 	for i in count:
 		_seq += 1
-		PlayerMotor.step(_body, [_seq, move.x, move.y, _yaw, 0.0, buttons, [], 0], _stats, _state, DT)
+		PlayerMotor.step(_body, [_seq, move.x, move.y, _yaw, 0.0, buttons, [], 0], _stats, _state, DT,
+			func() -> BackField: return _backs)
 
 
 func _box(parent: Node, center: Vector3, size: Vector3) -> void:
