@@ -5,7 +5,8 @@ extends Node
 ##
 ## Usage: tools/tests/perf.sh first_times [out.md] [switches]   (it starts the client with --embedded and a dummy debugger)
 ##        --only=a,b       only these parts: screens, heroes, enemies, objects, packs, alarms, weather, foreign, boss,
-##                         escape, planet2, summary (default: all; planet2 without escape goes by the "level" command)
+##                         escape, planet2, summary (default: all; planet2 without escape goes by the "level" command),
+##                         and crab: nothing but the second planet's boss, on its planet (only when named)
 ##        --again          does abilities, enemies and objects twice, so that what a thing costs anyway is told from
 ##                         what its first time costs
 ##        --out=file.md    where the table goes (default user://first_times.md)
@@ -401,6 +402,9 @@ func _run() -> void:
 			await _boss("planet 2")
 			if _wants("escape"):
 				await _escape("planet 2")
+	if "crab" in _only:
+		await _straight_to(planets[1])
+		await _boss("planet 2")
 	if _wants("summary"):
 		await _summary()
 	_finish(0)
@@ -408,6 +412,17 @@ func _run() -> void:
 
 func _wants(part: String) -> bool:
 	return _only.is_empty() or part in _only
+
+
+## To a planet by the "level" command and nothing else, for the second planet's boss alone.
+func _straight_to(planet: String) -> void:
+	_cmd("level %s" % planet)
+	await _until(func() -> bool: return _world().loading_screen != null, 10.0)
+	await _until(func() -> bool: return _world().loading_screen == null, 240.0)
+	await _wait(5.0)
+	_take_hero()
+	_cmd("director off")
+	_cmd("undying on")
 
 
 func _rounds() -> Array[String]:
