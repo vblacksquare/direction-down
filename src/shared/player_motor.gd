@@ -308,6 +308,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	speed *= float(state.get("ground_mult", 1.0))
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
+	var unfogged := speed
 	speed *= fog_share(body.position, aim, map_half, fog_depth)
 	# The walking part of it, slowed down alike.
 	walk = minf(walk * float(state["slow_mult"] if float(state["slow_time"]) > 0.0 else 1.0) \
@@ -338,7 +339,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		push = maxf(push - tuned(stats, "slide_accel") * delta, 0.0)
 		if push <= 0.0 and horizontal.length() <= speed:
 			slide = Vector3.ZERO  # down to the crouching walk
-	elif state["carry"] and horizontal.length() > speed:
+	elif state["carry"] and horizontal.length() > unfogged:
+		# Above what the legs do without the fog: the fog's share only falls with every metre, so a speed measured
+		# against it would stay "carried" for ever and drift a body with no keys held out to the end of the fog.
 		# The keys steer the carried speed; the air takes it away slowly, the ground faster.
 		var fast := horizontal.length()
 		var goal := aim * fast if aim.length_squared() > 0.0001 else horizontal
