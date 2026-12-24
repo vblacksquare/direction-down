@@ -161,6 +161,9 @@ func downloading(version: String) -> bool:
 
 ## Installs a version, goes on with a stopped download, or repairs an installed one.
 func install(version: String, repair: bool = false) -> void:
+	if not ClientConfig.has_repo():
+		_fail(version, "ERR_NO_ADDRESS")
+		return
 	var entry := entry_of(version)
 	if entry.is_empty() or str(entry.get("manifest", "")) == "":
 		_fail(version, "ERR_NOT_FOUND")
@@ -381,6 +384,9 @@ func install_mod(id: String) -> void:
 
 ## "owner/repo" or its address, the way the game's own menu of mods installs one (ModDownloader).
 func install_repo(text: String) -> bool:
+	if not ClientConfig.has_repo():
+		notice.emit("ERR_NO_ADDRESS", [], "bad")
+		return false
 	var repo := ModDownloader.repo_of(text)
 	if repo == "":
 		notice.emit("MODS_ERROR_REPO", [], "bad")

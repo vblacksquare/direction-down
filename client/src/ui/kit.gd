@@ -131,6 +131,30 @@ static func slab(content: Control, margins: Vector4 = Vector4(22, 16, 22, 16), a
 	return p
 
 
+## Words that would lie straight on the background picture: on a strip of ink as wide as they are, at most `most`.
+static func strip(value: String, size: int = 15, color: Color = Color(UiStyle.bone, 0.9),
+		most: float = 760.0) -> InkPanel:
+	var label := wrapped("", size, color)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var holder := slab(label, Vector4(12, 3, 16, 3), 0.82, 5)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	holder.set_meta("most", most)
+	restrip(holder, value, color)
+	return holder
+
+
+## New words for a strip; with none it is not there.
+static func restrip(holder: InkPanel, value: String, color: Color) -> void:
+	var label: Label = holder.get_child(0)
+	label.text = value
+	label.add_theme_color_override("font_color", color)
+	var wide := label.get_theme_font("font").get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		label.get_theme_font_size("font_size")).x
+	label.custom_minimum_size.x = minf(ceilf(wide) + 4.0, float(holder.get_meta("most")))
+	holder.visible = value != ""
+
+
 static func scroll(content: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

@@ -214,6 +214,25 @@ func run() -> void:
 	await settle(0.3)
 	eq(shell.current, "home", "B goes back")
 
+	# As shipped, with no repository set: first with what is installed, then as a first run.
+	ClientConfig.repo = ""
+	app.index = ReleaseIndex.cached()
+	app.catalogue = ModStore.cached()
+	shell.rebuild("home")
+	await settle(0.6)
+	await shot("28_no_address_home")
+	shell.open("versions")
+	await settle(0.5)
+	await shot("29_no_address_versions")
+	shell.open("mods")
+	await settle(0.5)
+	await shot("30_no_address_mods")
+	for record: Dictionary in app.records.duplicate():
+		app.remove_version(record.version)
+	shell.open("home")
+	await settle(0.5)
+	await shot("31_no_address_first_run")
+
 
 func _press(button: JoyButton) -> void:
 	for pressed: bool in [true, false]:

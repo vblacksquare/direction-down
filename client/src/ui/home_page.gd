@@ -9,7 +9,7 @@ var _news_slab: Control
 var _scroll: ScrollContainer
 var _play: Button
 var _bar: InkBar
-var _progress: Label
+var _progress_strip: InkPanel
 var _client_bar: InkBar
 var _news_of := "-"
 
@@ -70,8 +70,8 @@ func tick(_delta: float) -> void:
 	var bar := _client_bar if app.job_kind == "client" else _bar
 	if bar and is_instance_valid(bar):
 		bar.value = float(state.done) / maxf(float(state.total), 1.0)
-	if _progress and is_instance_valid(_progress) and app.job_kind != "client":
-		_progress.text = progress_line(state)
+	if _progress_strip and is_instance_valid(_progress_strip) and app.job_kind != "client":
+		Kit.restrip(_progress_strip, progress_line(state), UiStyle.spirit)
 
 
 ## "Скачивание · 45 % · 80 из 176 МБ · 12 МБ/с · ещё 0:08".
@@ -89,6 +89,11 @@ static func progress_line(state: Dictionary) -> String:
 
 func _fill_banner() -> void:
 	_client_bar = null
+	# With nothing installed the middle of the page says it instead.
+	if not ClientConfig.has_repo() and app.selected() != "":
+		var words := Kit.wrapped(Kit.word("CL_NO_ADDRESS"), 16, UiStyle.gold)
+		words.custom_minimum_size = Vector2(360, 0)
+		_banner.add_child(Kit.slab(words, Vector4(18, 10, 18, 12), 0.94, 8))
 	var client: Dictionary = app.index.client
 	if app.client_ready != "":
 		_banner.add_child(_note(Kit.word("CL_CLIENT_READY") % app.client_ready, Kit.word("CL_RESTART"),
@@ -125,7 +130,7 @@ func _note(words: String, action: String, act: Callable) -> Control:
 func _fill_cluster() -> void:
 	_play = null
 	_bar = null
-	_progress = null
+	_progress_strip = null
 	var version := app.selected()
 	if version == "":
 		_fill_nothing()
@@ -144,7 +149,7 @@ func _fill_cluster() -> void:
 	if entry.date != "":
 		facts.append(Kit.date(entry.date))
 	if not facts.is_empty():
-		_cluster.add_child(Kit.text("  ·  ".join(facts), 17, Color(UiStyle.bone, 0.75)))
+		_cluster.add_child(Kit.strip("  ·  ".join(facts), 17))
 
 	if installed:
 		_mod_warning()
@@ -157,7 +162,7 @@ func _fill_cluster() -> void:
 	if app.downloading(version):
 		action = Kit.word("CL_PAUSE")
 		act = app.pause
-		_progress = Kit.text(progress_line(app.progress()), 16, UiStyle.spirit)
+		_progress_strip = Kit.strip(progress_line(app.progress()), 16, UiStyle.spirit)
 		_bar = InkBar.new()
 		_bar.custom_minimum_size = Vector2(0, 16)
 	elif app.failures.has(version):
@@ -180,11 +185,9 @@ func _fill_cluster() -> void:
 			under = Kit.word("CL_SIZE_PARTS" if not app.records.is_empty() else "CL_SIZE") % Kit.bytes(size_bytes)
 
 	if under != "":
-		var line := Kit.wrapped(under, 16, UiStyle.blood.lightened(0.25) if bad else UiStyle.text_dim)
-		line.custom_minimum_size = Vector2(300, 0)
-		_cluster.add_child(line)
+		_cluster.add_child(Kit.strip(under, 16, UiStyle.blood.lightened(0.25) if bad else Color(UiStyle.bone, 0.9), 620.0))
 	if _bar:
-		_cluster.add_child(_progress)
+		_cluster.add_child(_progress_strip)
 		_cluster.add_child(_bar)
 
 	_cluster.add_child(Kit.gap(6))
@@ -200,12 +203,14 @@ func _fill_cluster() -> void:
 
 
 func _fill_nothing() -> void:
+	if not ClientConfig.has_repo():
+		_cluster.add_child(Kit.caption(Kit.word("CL_NO_ADDRESS_HEAD"), 40))
+		_cluster.add_child(Kit.strip(Kit.word("CL_NO_ADDRESS"), 17, UiStyle.gold, 560.0))
+		return
 	var head := Kit.caption(Kit.word("CL_CHECKING" if app.refreshing else "CL_NO_VERSIONS"), 40)
 	_cluster.add_child(head)
 	if app.index.error != "":
-		var line := Kit.wrapped(Kit.error_text(app.index.error), 17, UiStyle.gold)
-		line.custom_minimum_size = Vector2(320, 0)
-		_cluster.add_child(line)
+		_cluster.add_child(Kit.strip(Kit.error_text(app.index.error), 17, UiStyle.gold, 560.0))
 	_cluster.add_child(Kit.gap(6))
 	_play = Kit.primary(Kit.word("CL_RETRY"), app.refresh, 44)
 	_play.custom_minimum_size = Vector2(320, 80)

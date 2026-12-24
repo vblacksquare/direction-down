@@ -13,7 +13,7 @@ var _grid_width := 0.0
 var _head: HBoxContainer
 var _filters: HFlowContainer
 var _search: LineEdit
-var _status: Label
+var _status: InkPanel
 var _fitting: HBoxContainer
 var _grid: Container
 var _grid_scroll: ScrollContainer
@@ -53,8 +53,8 @@ func build() -> void:
 	column.add_child(line)
 	_fitting = Kit.row(0)
 	line.add_child(_fitting)
-	_status = Kit.text("", 15, UiStyle.text_dim)
-	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status = Kit.strip("", 15, Color(UiStyle.bone, 0.9), 700.0)
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(_status)
 
 	var body := Kit.row(18)
@@ -126,7 +126,7 @@ func _fill_head() -> void:
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_head.add_child(key(chip, "tab_" + id))
 	var reload := Kit.button(Kit.word("CL_CHECK"), app.refresh_mods, 20)
-	reload.disabled = app.fetching_mods
+	reload.disabled = app.fetching_mods or not ClientConfig.has_repo()
 	reload.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_head.add_child(key(reload, "reload"))
 
@@ -169,13 +169,14 @@ func _fill_status() -> void:
 	var parts := PackedStringArray()
 	if app.selected() != "":
 		parts.append(Kit.word("CL_JUDGED") % app.selected())
-	if app.fetching_mods:
+	if not ClientConfig.has_repo():
+		parts.append(Kit.word("CL_NO_ADDRESS"))
+	elif app.fetching_mods:
 		parts.append(Kit.word("CL_CHECKING"))
 	elif app.catalogue.error != "":
 		parts.append(Kit.error_text(app.catalogue.error))
-	_status.text = "  ·  ".join(parts)
-	_status.add_theme_color_override("font_color",
-		UiStyle.gold if app.catalogue.error != "" and not app.fetching_mods else UiStyle.text_dim)
+	var warn: bool = not ClientConfig.has_repo() or (app.catalogue.error != "" and not app.fetching_mods)
+	Kit.restrip(_status, "  ·  ".join(parts), UiStyle.gold if warn else Color(UiStyle.bone, 0.9))
 
 
 func _fill_list() -> void:
@@ -221,7 +222,7 @@ func _fill_grid(found: Array) -> void:
 	if found.is_empty():
 		var words := "CL_NOTHING_FOUND" if not app.catalogue.mods.is_empty() else \
 			"CL_CHECKING" if app.fetching_mods else "CL_NO_CATALOGUE"
-		_grid.add_child(Kit.wrapped(Kit.word(words), 18, UiStyle.text_dim))
+		_grid.add_child(Kit.strip(Kit.word(words), 18, Color(UiStyle.bone, 0.9), 420.0))
 		return
 	_grid_width = _grid_scroll.size.x
 	# What the list has for itself: less the margin and the bar of its scroll.
