@@ -79,8 +79,8 @@ static func register(api: ModApi) -> void:
 		{"chance": [5.0, 0.0, "%"], "per": [10.0, 0.0], "cap": [40.0, 0.0, "%"], "share": [250.0, 250.0, "%"],
 			"radius": [3.5, 0.0, "UNIT_METRES"], "fuse": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "loyal_drone", "red", {"hit": _drone_told, "tick": _drone},
-		{"damage": [12.0, 12.0], "every": [0.5, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"], "shots": [8.0, 0.0],
-			"rocket": [45.0, 45.0], "radius": [3.0, 0.0, "UNIT_METRES"]})
+		{"damage": [8.0, 8.0], "every": [0.5, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"], "shots": [8.0, 0.0],
+			"rocket": [35.0, 35.0], "radius": [3.0, 0.0, "UNIT_METRES"]})
 	_card(api, "slow_star", "red", {"ability": _slow_star},
 		{"damage": [12.0, 12.0], "blast": [160.0, 160.0], "most": [6.0, 0.0], "radius": [7.0, 0.0, "UNIT_METRES"],
 			"time": [4.0, 0.0, "UNIT_SECONDS"], "wait": [14.0, 0.0, "UNIT_SECONDS"]})
@@ -400,6 +400,9 @@ static func _slow_star(t: ItemTriggers.Trigger) -> void:
 			t.area(at, t.value("radius"), t.value("blast"), "magical", 32)
 			return
 		var bodies := t.foes(at, t.value("radius"), int(t.value("most")))
-		t.arcs(at, bodies)
+		# Two of the strokes are drawn, others each time: a whole bush of lightning four times a second is a lot to make.
+		if not bodies.is_empty():
+			var first := k * 2 % bodies.size()
+			t.arcs(at, (bodies + bodies).slice(first, first + mini(bodies.size(), 2)))
 		for body in bodies:
 			t.deal(body, t.value("damage")))

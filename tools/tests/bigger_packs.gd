@@ -302,7 +302,7 @@ func _check_arsenal() -> void:
 	_check("field_sentry: not for a throw", _sent("sentry"), 0)
 	_use("ghost_grasp")
 	_wait(13.0)
-	_check("... a spell sets it up for 23 shots of 14", [_sent("sentry"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 23.0 * 14.0])
+	_check("... a spell sets it up for 23 shots", [_sent("sentry"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 23.0 * _number("field_sentry", "damage")])
 
 	_give(_p, {"magma_lobber": 1})
 	var crowd: Array = range(6).map(func(k: int) -> Dictionary: return _enemy(_world.ref_pos(foe) + Vector3(cos(k), 0.0, sin(k)) * 2.2))
@@ -353,7 +353,7 @@ func _check_arsenal() -> void:
 	before = _hp(foe) + _hp(near)
 	_wait(5.0)
 	_check("loyal_drone: ten beats in five seconds, one of them a rocket", [_sent("sentry_shot"), _sent("seeker_rocket")], [9, 1])
-	_check("... and it hurts", before - _hp(foe) - _hp(near) > 9.0 * 16.0 * _through(foe), true)
+	_check("... and it hurts", before - _hp(foe) - _hp(near) > 9.0 * _number("loyal_drone", "damage") * _through(foe), true)
 
 	_give(_p, {"slow_star": 1})
 	_world.events.clear()

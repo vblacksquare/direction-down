@@ -123,6 +123,7 @@ static func _star_fall(parent: Node3D, args: Dictionary) -> Node:
 
 class Parts:
 	static var _looks: Dictionary = {}
+	static var _meshes: Dictionary = {}
 
 	static func matte(color: Color) -> StandardMaterial3D:
 		if not _looks.has(color):
@@ -154,30 +155,68 @@ class Parts:
 		parent.add_child(part)
 		return part
 
+	## Meshes are kept, too: things of a fight that come and go all the time make nothing anew.
 	static func box(size: Vector3) -> BoxMesh:
-		var mesh := BoxMesh.new()
-		mesh.size = size
-		return mesh
+		var key := ["box", size]
+		if not _meshes.has(key):
+			var mesh := BoxMesh.new()
+			mesh.size = size
+			_meshes[key] = mesh
+		return _meshes[key]
 
 	static func rod(radius: float, height: float, top := -1.0) -> CylinderMesh:
-		var mesh := CylinderMesh.new()
-		mesh.bottom_radius = radius
-		mesh.top_radius = radius if top < 0.0 else top
-		mesh.height = height
-		mesh.radial_segments = 6
-		mesh.rings = 1
-		return mesh
+		var key := ["rod", radius, height, top]
+		if not _meshes.has(key):
+			var mesh := CylinderMesh.new()
+			mesh.bottom_radius = radius
+			mesh.top_radius = radius if top < 0.0 else top
+			mesh.height = height
+			mesh.radial_segments = 6
+			mesh.rings = 1
+			_meshes[key] = mesh
+		return _meshes[key]
 
 	static func ball(radius: float, segments := 10) -> SphereMesh:
-		var mesh := SphereMesh.new()
-		mesh.radius = radius
-		mesh.height = radius * 2.0
-		mesh.radial_segments = segments
-		mesh.rings = segments / 2
-		return mesh
+		var key := ["ball", radius, segments]
+		if not _meshes.has(key):
+			var mesh := SphereMesh.new()
+			mesh.radius = radius
+			mesh.height = radius * 2.0
+			mesh.radial_segments = segments
+			mesh.rings = segments / 2
+			_meshes[key] = mesh
+		return _meshes[key]
+
+	static func splinter() -> PrismMesh:
+		if not _meshes.has("splinter"):
+			var mesh := PrismMesh.new()
+			mesh.size = Vector3(0.14, 0.75, 0.1)
+			_meshes["splinter"] = mesh
+		return _meshes["splinter"]
+
+	static func ring() -> TorusMesh:
+		if not _meshes.has("ring"):
+			var mesh := TorusMesh.new()
+			mesh.inner_radius = 0.95
+			mesh.outer_radius = 1.12
+			mesh.rings = 32
+			mesh.ring_segments = 6
+			_meshes["ring"] = mesh
+		return _meshes["ring"]
+
+	## What gives no light back.
+	static func black() -> StandardMaterial3D:
+		if not _looks.has("black"):
+			var look := StandardMaterial3D.new()
+			look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			look.albedo_color = Color.BLACK
+			_looks["black"] = look
+		return _looks["black"]
 
 	## The moon as a blade: flat, its edge outwards.
 	static func crescent() -> ArrayMesh:
+		if _meshes.has("crescent"):
+			return _meshes["crescent"]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for k in 14:
@@ -190,7 +229,8 @@ class Parts:
 				for corner: Vector3 in corners:
 					st.set_normal(Vector3.UP * face)
 					st.add_vertex(corner)
-		return st.commit()
+		_meshes["crescent"] = st.commit()
+		return _meshes["crescent"]
 
 	static func _horn(u: float) -> Array[Vector3]:
 		var turn := lerpf(-2.2, 2.2, u)
@@ -457,8 +497,7 @@ class Frost:
 		lay_circle(0.55, 0.25)
 		_wheel = Node3D.new()
 		add_child(_wheel)
-		var mesh := PrismMesh.new()
-		mesh.size = Vector3(0.14, 0.75, 0.1)
+		var mesh := Parts.splinter()
 		for k in SPLINTERS:
 			Parts.add(_wheel, mesh, Parts.glowing(color, 0.7), Vector3.ZERO, Vector3(randf_range(-0.5, 0.5), randf() * TAU, randf_range(-0.7, 0.7)),
 				Vector3.ONE * randf_range(0.6, 1.2))
@@ -576,16 +615,8 @@ class Hole:
 	var _rim: MeshInstance3D
 
 	func made(_args: Dictionary) -> void:
-		var black := StandardMaterial3D.new()
-		black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		black.albedo_color = Color.BLACK
-		_core = Parts.add(self, Parts.ball(0.8, 16), black)
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.95
-		ring.outer_radius = 1.12
-		ring.rings = 32
-		ring.ring_segments = 6
-		_rim = Parts.add(self, ring, Parts.glowing(color, 3.0), Vector3.ZERO, Vector3(0.35, 0.0, 0.2))
+		_core = Parts.add(self, Parts.ball(0.8, 16), Parts.black())
+		_rim = Parts.add(self, Parts.ring(), Parts.glowing(color, 3.0), Vector3.ZERO, Vector3(0.35, 0.0, 0.2))
 		say("bolt_cast", position, 0.45)
 
 	func moved(delta: float) -> void:

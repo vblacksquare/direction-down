@@ -63,7 +63,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "overflowing_chalice", "red", {"heal": _chalice},
 		{"cap": [80.0, 80.0], "time": [8.0, 0.0, "UNIT_SECONDS"]}, {"stats": {"lifesteal": 5.0, "spell_lifesteal": 5.0}})
 	_card(api, "point_defense", "red", {"tick": _point_defense},
-		{"shots": [1.0, 1.0], "damage": [18.0, 18.0], "reach": [14.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
+		{"shots": [1.0, 1.0], "damage": [15.0, 15.0], "reach": [14.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
 	_card(api, "stone_guard", "red", {"hurt": _guard_called},
 		{"time": [20.0, 0.0, "UNIT_SECONDS"], "guards": [1.0, 1.0], "health": [300.0, 0.0, "%"], "pull": [4.0, 0.0],
 			"wait": [40.0, 0.0, "UNIT_SECONDS"]})
