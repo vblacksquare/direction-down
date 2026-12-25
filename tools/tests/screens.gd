@@ -209,7 +209,7 @@ func _check_sheet_numbers(sheet: StatSheet, me: Player) -> void:
 	var health := "%s %s" % [Describe.number(me.stats["max_health"]), Describe.t("STAT_MAX_HEALTH_SHORT")]
 	_check("the main stats stand out", _texts(sheet._headlines).size() >= 8 and health in " ".join(_texts(sheet._headlines)), true)
 	var rows := _texts(sheet._stats)
-	_check("under them what has changed", [Describe.t("STAT_ARMOR") in rows, Describe.t("STAT_CONTROL_RESIST") in rows,
+	_check("under them what has changed", [Describe.t("STAT_ARMOR") in rows, Describe.t("STAT_SLIDE_DURATION_PCT") in rows,
 		Describe.t("STAT_MAX_HEALTH") in rows, sheet._unchanged.visible], [true, false, false, true])
 	_check("an item says what all its copies give", [(sheet._cells.find_key("armor_plate") as StatSheet.ItemCell).gain,
 		(sheet._cells.find_key("nanobots") as StatSheet.ItemCell).gain], ["+8", "+1/с"])

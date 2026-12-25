@@ -113,6 +113,8 @@ func _check_match() -> void:
 	_check("... the main one still waits", world.boss_view.state.stage, "idle")
 	_check("... who they are", [fights[one].def_id, fights[two].def_id, fights[brute].mini], ["rotten_treant",
 		"drowned_keeper", true])
+	# What is drawn comes by a way that may lose a packet, so not always with the word of the fight.
+	await _until(func() -> bool: return world.enemy_view.cur.has(fights[one].slot))
 	_check("... and draws them", world.enemy_view.cur.has(fights[one].slot), true)
 	var bars := world.boss_view.bars(fights[one].position)
 	_check("... one bar for the pair", bars.filter(func(b: Dictionary) -> bool: return b.key == "g:pair").map(

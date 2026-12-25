@@ -16,6 +16,11 @@ extends RefCounted
 ## - "guard" func(t) -> float: such a blow is about to land, armor already counted: the share of it to take off, 1 for all
 ##   of it. The strongest of the items counts.
 ## - "loot" func(t): the owner (a player) has got an item out of a chest or an altar (t.loot is "object.used").
+## - "heal_bonus" func(t) -> float: more healing for the owner, as a share, or less below 0. The shares of all items add
+##   up. Neither this nor "heal" hears of the health that comes back by itself (the stat "health_regen").
+## - "heal" func(t): the owner is healed (t.amount), and t.over of it found no room.
+## - "afflict" func(t) -> bool: another body is about to put a harmful status effect on the owner (t.effect, t.target is
+##   who); true keeps it off.
 ##
 ## `t` is a Trigger. Endless loops are ruled out here, not in the items: whatever an item deals has proc 0, so it sets
 ## off no "hit", and damage that began with a kill carries how many kills led to it (`chain`); each of them weakens it
@@ -24,6 +29,9 @@ extends RefCounted
 ## Hook "item.trigger" (`world, owner, item, trigger, stacks, cancel`) lets a mod see or stop any of them.
 
 const TICK := 0.25
+## The ticks come a frame early or late: what is due by then is due, or a thing of every half a second would often wait
+## for the tick after.
+const EARLY := 0.02
 ## Kills handled a tick: a horde dying at once is worked through over the next ticks.
 const KILLS_PER_TICK := 12
 const MAX_KILLS_QUEUED := 256
@@ -69,6 +77,13 @@ class Trigger:
 	var crits := 0
 	var coef := 1.0
 	var killed := false
+	## "damage_bonus": whether it is damage over time.
+	var dot := false
+	## "heal": what of t.amount was over the owner's full health; what it was ("heal", "lifesteal", a mod's own).
+	var over := 0.0
+	var reason := ""
+	## "afflict": the EffectDef id.
+	var effect := ""
 	## "kill": where the enemy died, its full health, the stacks of the effects on it (id -> stacks), its elite id.
 	var position := Vector3.ZERO
 	var victim_health := 0.0
@@ -167,7 +182,8 @@ class Trigger:
 	## Sends something on its way to a body and calls `landed.call(at: Vector3, body: Dictionary)` when it is there, after
 	## `seconds`: where the body is by then, or where it was last, with `body` {"kind": "none"}, if it is gone. Only the
 	## launch is sent: each client flies `vfx` (an effect of Fx; "" for nothing to see) after the body by itself, with
-	## `look` and "to", "enemy" (the slot, -1 for none) and "seconds" in its arguments. False: too many are under way.
+	## `look` and "to", "enemy" (the slot, -1 for none) and "seconds" in its arguments; with nobody to follow `look` may
+	## say "to" itself. False: too many are under way.
 	func seek(vfx: String, from: Vector3, body: Dictionary, seconds: float, landed: Callable, look: Dictionary = {}) -> bool:
 		if triggers._seeking >= MAX_SEEKING:
 			return false
@@ -176,7 +192,7 @@ class Trigger:
 		var code := world.encode_ref(body) if there else 0
 		if vfx != "" and triggers.take_visual():
 			var args := {"to": at, "enemy": body.id if there and body.kind == "enemy" else -1, "seconds": seconds}
-			args.merge(look)
+			args.merge(look, true)
 			world.push_event(["vfx", vfx, from, args])
 		triggers._seeking += 1
 		var begun := triggers._round
@@ -295,9 +311,10 @@ class Trigger:
 		if world.ref_alive(owner):
 			world.ref_heal(owner, p_amount, owner)
 
-	## Draws an effect of the game on every client (Fx.play: thinned in a busy fight), a few a tick.
+	## Draws an effect of the game on every client (Fx.play: thinned in a busy fight), a few a tick. With `important` in
+	## its arguments always: for what stands there for a while or tells where it is dangerous.
 	func show(vfx: String, at: Vector3, args: Dictionary = {}) -> void:
-		if triggers.take_visual():
+		if args.get("important", false) or triggers.take_visual():
 			world.push_event(["vfx", vfx, at, args])
 
 	## Lightning from a point to other bodies.
@@ -319,6 +336,9 @@ var _memory: Dictionary = {}
 var _notes: Dictionary = {}
 ## How many are on their way (Trigger.seek), and which count they belong to: clear() begins another.
 var _seeking := 0
+## Trigger -> item id -> its definition (_with), and how many items there were when it was made.
+var _by_trigger: Dictionary = {}
+var _known := -1
 ## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
 var _near: Dictionary = {}
 var _indexed := -1
@@ -337,6 +357,7 @@ func _init(p_world: World) -> void:
 	Hooks.on("damage.after", _on_damage_after)
 	# After other mods' handlers: what they leave of the blow is what is warded off.
 	Hooks.on("damage.apply", _on_damage_apply, 100)
+	Hooks.on("effect.apply", _on_effect, 100)
 	Hooks.on("object.used", _on_loot)
 	Hooks.on("enemy.killed", _on_kill)
 	Hooks.on("player.killed", _on_player_killed)
@@ -406,7 +427,7 @@ func recent(peer: int, what: String) -> bool:
 ## Whether `seconds` have passed since this last said yes for the owner and item: a cooldown.
 func ready(t: Trigger, seconds: float) -> bool:
 	var key := [world.encode_ref(t.owner), t.item.id]
-	if world.run_time < float(_ready_at.get(key, 0.0)):
+	if world.run_time + EARLY < float(_ready_at.get(key, 0.0)):
 		return false
 	_ready_at[key] = world.run_time + seconds
 	return true
@@ -428,14 +449,28 @@ func _items_of(owner: Dictionary) -> Dictionary:
 	return {}
 
 
+## Item id -> its definition, of those that have the trigger: a full bag is looked through many times a tick.
+func _with(trigger: String) -> Dictionary:
+	if _known != Content.items.size():
+		_known = Content.items.size()
+		_by_trigger.clear()
+	if not _by_trigger.has(trigger):
+		_by_trigger[trigger] = {}
+		for def: ItemDef in Content.items.values():
+			if def.triggers.has(trigger):
+				_by_trigger[trigger][def.id] = def
+	return _by_trigger[trigger]
+
+
 ## Calls `fn(t)` for every item of the owner with the trigger. `fill` fills in the rest of t.
 func _each(owner: Dictionary, trigger: String, fill: Callable, fn: Callable = Callable()) -> void:
 	var items := _items_of(owner)
 	if items.is_empty():
 		return
+	var with := _with(trigger)
 	for item_id: String in items:
-		var def: ItemDef = Content.items.get(item_id)
-		if def == null or not def.triggers.has(trigger) or int(items[item_id]) <= 0:
+		var def: ItemDef = with.get(item_id)
+		if def == null or int(items[item_id]) <= 0:
 			continue
 		var t := Trigger.new()
 		t.world = world
@@ -461,6 +496,7 @@ func _fill_hit(t: Trigger, ctx: Dictionary) -> void:
 	t.type = str(ctx.type)
 	t.crits = int(ctx.crits)
 	t.coef = float(ctx.proc) * float(ctx.tags.get("effect_power", 1.0))
+	t.dot = ctx.tags.get("dot", false)
 	t.chain = int(ctx.tags.get("chain_depth", 0))
 
 
@@ -510,6 +546,45 @@ func _fill_blow(t: Trigger, ctx: Dictionary) -> void:
 	t.amount = float(ctx.amount)
 	t.type = str(ctx.type)
 	t.crits = int(ctx.crits)
+
+
+## World.ref_heal's: what the items of whoever is healed make of it. Returns the health to give.
+func healed(body: Dictionary, source: Dictionary, reason: String, amount: float) -> float:
+	if amount <= 0.0 or not world.ref_alive(body) or _items_of(body).is_empty():
+		return amount
+	# In a dictionary: a lambda keeps its own copy of a number.
+	var sum := {"share": 1.0}
+	var fill := func(t: Trigger) -> void:
+		t.target = source if not source.is_empty() else t.target
+		t.reason = reason
+		t.amount = amount
+	_each(body, "heal_bonus", fill, func(handler: Callable, t: Trigger) -> void: sum.share += float(handler.call(t)))
+	amount *= maxf(sum.share, 0.0)
+	if amount > 0.0:
+		var room := world.ref_max_health(body) * (1.0 - _health_share(body))
+		_each(body, "heal", func(t: Trigger) -> void:
+			fill.call(t)
+			t.amount = amount
+			t.over = maxf(amount - room, 0.0))
+	return amount
+
+
+func _health_share(body: Dictionary) -> float:
+	var t := Trigger.new()
+	t.world = world
+	return t.health_share_of(body)
+
+
+func _on_effect(ctx: Dictionary) -> void:
+	if ctx.world != world or ctx.cancel or ctx.source.get("kind", "none") == "none" or ctx.source == ctx.target \
+			or _items_of(ctx.target).is_empty() or Effects.defs()[Effects.index_of(ctx.effect)].buff:
+		return
+	var fill := func(t: Trigger) -> void:
+		t.target = ctx.source
+		t.effect = ctx.effect
+	_each(ctx.target, "afflict", fill, func(handler: Callable, t: Trigger) -> void:
+		if not ctx.cancel and handler.call(t):
+			ctx.cancel = true)
 
 
 func _on_loot(ctx: Dictionary) -> void:

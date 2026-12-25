@@ -103,7 +103,7 @@ func _check_browser() -> void:
 		return title.get_global_rect().position.y < (c.get_node("Picture") as Control).get_global_rect().end.y - 4.0).map(
 			func(c: Control) -> String: return c.pack.id), [])
 	_check("... with its picture", page._pack_cards.values().filter(func(c: Node) -> bool: return not c.has_node("Picture")), [])
-	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 15])
+	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
 	var first: String = page._item_cards.keys()[0]
 	_check("... on its first item", page._item, first)
 	_check("mods hear of it", seen, [[first, true]])

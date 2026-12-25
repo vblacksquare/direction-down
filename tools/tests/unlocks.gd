@@ -6,6 +6,9 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/unlocks.gd
 
+## Stats of which less is more.
+const BETTER_LOWER: Array[String] = ["cooldown_pct", "mana_cost_pct"]
+
 ## Per process, so that parallel runs do not share it.
 var _dir := "user://test_unlocks_%d" % OS.get_process_id()
 var _path := _dir + "/profile.json"
@@ -106,11 +109,13 @@ func _check_content() -> void:
 	for def: ItemDef in Content.items.values():
 		if def.pack != "vows":
 			continue
-		var gives := def.stats.values().filter(func(v: float) -> bool: return v > 0.0).size()
-		# It may give by what it does and ask a price of its own.
-		_check("%s gives and takes, and says both" % def.id, [gives > 0 or def.triggers.has("damage_bonus")
-			or def.triggers.has("kill") or def.triggers.has("ability"),
-			gives < def.stats.size() or def.values.has("price"), "-" in Describe.short(def, 1) or "{price}" in Describe.t(def.short_key), Describe.t(def.name_key) != def.name_key,
+		var gives := def.stats.keys().filter(func(id: String) -> bool:
+			return float(def.stats[id]) < 0.0 if id in BETTER_LOWER else float(def.stats[id]) > 0.0).size()
+		# It may give by what it does and ask a price of its own: a "price", or the "foes" it calls.
+		var price := ["price", "foes"].filter(func(n: String) -> bool: return def.values.has(n))
+		var said := price.any(func(n: String) -> bool: return "{%s}" % n in Describe.t(def.short_key))
+		_check("%s gives and takes, and says both" % def.id, [gives > 0 or not def.triggers.is_empty(),
+			gives < def.stats.size() or not price.is_empty(), "-" in Describe.short(def, 1) or said, Describe.t(def.name_key) != def.name_key,
 			Describe.t(def.lore_key) != def.lore_key], [true, true, true, true, true])
 	for def: KitDef in Content.kits.values():
 		_check("kit %s" % def.id, [Content.characters.has(def.character),

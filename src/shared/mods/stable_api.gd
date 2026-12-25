@@ -101,6 +101,7 @@ const LIST := {
 		"ref_alive": "Of a body reference: whether it lives",
 		"ref_invulnerable": "... whether nothing can hurt it now (since API 1.25)",
 		"ref_stats": "... its stats",
+		"ref_max_health": "... its full health (since 1.27)",
 		"ref_stacks": "... how many of an item it has",
 		"ref_pos": "... where its middle is",
 		"ref_aim": "... from where and in what direction it aims",
@@ -297,6 +298,8 @@ const LIST := {
 	}],
 	"ProjectileWorld": ["res://src/server/projectile_world.gd", "`world.projectiles`", {
 		"spawn": "Fires one", "explode": "Damage to all in a radius",
+		"hostile_near": "Since API 1.27: the ids of the shots in the air that could hurt a body, the nearest first",
+		"shoot_down": "Since API 1.27: takes one out of the air; where it was",
 	}],
 	"ThrownWeapons": ["res://src/server/thrown_weapons.gd", "`world.thrown`", {
 		"launch": "Throws a weapon that has to be fetched back", "out": "Whether something of a player's is out there",
@@ -318,7 +321,11 @@ const LIST := {
 	"Combat": ["res://src/server/combat.gd", "static, on the server", {
 		"deal": "Damage with everything that belongs to it", "roll": "Whether a chance comes true, with the body's luck",
 	}],
-	"Effects": ["res://src/server/effects.gd", "static, on the server", {"apply": "", "stacks": ""}],
+	"Effects": ["res://src/server/effects.gd", "static, on the server", {
+		"apply": "", "stacks": "",
+		"prolong": "Since API 1.27: lets the stacks an effect already has on a body last longer",
+		"index_of": "Since API 1.27: the number an effect goes by in `Player.effects`",
+	}],
 	"Barriers": ["res://src/server/barriers.gd", "static, on the server", {"add": "", "amount": ""}],
 	"EnemyAttacks": ["res://src/server/enemy_attacks.gd", "`world.enemy_attacks`", {
 		"cast": "A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's",
@@ -326,6 +333,7 @@ const LIST := {
 	"Director": ["res://src/server/director.gd", "`world.director`", {
 		"max_enemies": "The most enemies alive at once", "credits": "What it has to spend",
 		"alarms": "Its Alarms",
+		"call_one": "Since API 1.27: spawns one of those it could buy now, for free; its slot, or -1",
 	}],
 	"Dials": ["res://src/shared/dials.gd", "static, on both sides; the server turns them", {
 		"of": "What a dial stands at: the product of all who turn it, 1 by default",

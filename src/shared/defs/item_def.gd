@@ -6,7 +6,8 @@ extends RefCounted
 
 ## No limit on the copies a player takes (room).
 const NO_LIMIT := 1 << 30
-const TRIGGERS: Array[String] = ["damage_bonus", "hit", "kill", "ability", "land", "tick", "dying", "hurt", "guard", "loot"]
+const TRIGGERS: Array[String] = ["damage_bonus", "hit", "kill", "ability", "land", "tick", "dying", "hurt", "guard", "loot",
+	"heal_bonus", "heal", "afflict"]
 
 var id := ""
 var name_key := ""

@@ -1229,6 +1229,9 @@ func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "
 		return
 	if Hooks.has_handlers("heal.before"):
 		amount = builds.gain("heal.before", r, source, reason, amount)
+	# Not what comes back by itself every tick: the items have nothing to say to it.
+	if reason != "regen" and item_triggers:
+		amount = item_triggers.healed(r, source, reason, amount)
 	if r.kind == "player":
 		var p: Player = players[r.id]
 		p.hp = minf(p.hp + amount, p.stats["max_health"])

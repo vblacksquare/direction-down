@@ -12,8 +12,9 @@ const Churn := preload("res://tools/tests/lib/churn.gd")
 const Fight := preload("res://tools/tests/lib/fight.gd")
 const TIME_LIMIT := 300.0
 const SECONDS := 10.0
-## Per second of the run.
-const LIMITS := {"nodes": 320.0, "materials": 90.0, "meshes": 40.0}
+## Per second of the run. Most of it is the hero's own: with three of all 185 cards he strikes half as often again as he
+## did with three of the 121 there were until December 2026 (then 320 nodes and 90 materials), and runs over more grass.
+const LIMITS := {"nodes": 400.0, "materials": 110.0, "meshes": 40.0}
 
 var _failed := 0
 

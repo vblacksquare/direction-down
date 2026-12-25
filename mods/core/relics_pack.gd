@@ -4,6 +4,8 @@ extends RefCounted
 ## per copy or said to be fixed, and grows linearly.
 
 const BrinkPack := preload("brink_pack.gd")
+const CardKit := preload("card_kit.gd")
+const HarvestPack := preload("harvest_pack.gd")
 
 const PACK := "relics"
 const COLOR := Color(0.85, 0.68, 0.35)
@@ -17,10 +19,17 @@ const NOBODY := {"kind": "none", "id": 0}
 const KEY := "rusted_key"
 const CACHE := "key_cache"
 const PAGE := "torn_page"
+const PARCEL := "lost_parcel"
+const BLOOM := "deep_bloom"
 ## The most chests one level hides for all the keys together.
 const MOST_CACHES := 12
 ## The rings count what one enemy has taken from the owner within so many seconds.
 const RING_WINDOW := 1.0
+## What the parcel holds, by the rarity's weight, and what a card opens into in the bloom.
+const PARCEL_ODDS := {"white": 60.0, "green": 35.0, "red": 5.0}
+const BLOOMS := {"white": "green", "green": "red"}
+## Seconds the hollow ring stays open.
+const HOLE := 0.7
 
 
 static func register(api: ModApi) -> void:
@@ -39,6 +48,8 @@ static func register(api: ModApi) -> void:
 		{"bonus": [3.0, 3.0, "%"], "most": [10.0, 0.0]})
 	_card(api, "sand_clock", "white", {"hit": _sand},
 		{"time": [0.75, 0.75, "UNIT_SECONDS"], "wait": [8.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "milestone", "white", {"damage_bonus": _milestone}, {"bonus": [5.0, 5.0, "%"], "most": [6.0, 0.0]})
+	_card(api, "seventh_bead", "white", {"damage_bonus": _bead, "hit": _bead_told}, {"bonus": [100.0, 100.0, "%"], "every": [7.0, 0.0]})
 	# --- Green ---
 	_card(api, "ember_ring", "green", {"hit": _ember},
 		{"need": [120.0, 0.0], "damage": [45.0, 45.0], "waves": [3.0, 0.0], "radius": [5.0, 0.0, "UNIT_METRES"],
@@ -51,12 +62,21 @@ static func register(api: ModApi) -> void:
 		{"bonus": [3.0, 3.0, "%"], "most": [12.0, 0.0]})
 	_card(api, "beggars_crown", "green", {"hit": _alms, "hurt": _spill},
 		{"chance": [20.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [8.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, PARCEL, "green", {}, {"cards": [1.0, 1.0]})
+	_card(api, "hollow_ring", "green", {"hit": _hollow},
+		{"need": [120.0, 0.0], "damage": [90.0, 90.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [10.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
 	_card(api, PAGE, "red", {}, {"copies": [1.0, 1.0]})
 	_card(api, "rust_mite", "red", {"hit": _rust}, {"armor": [2.0, 2.0], "cap": [60.0, 0.0]})
 	_card(api, "hungry_moons", "red", {"tick": _moons},
 		{"moons": [1.0, 1.0], "damage": [80.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [25.0, 0.0, "UNIT_METRES"],
 			"wait": [3.0, 0.0, "UNIT_SECONDS"], "meal": [60.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "traitors_ring", "red", {"hit": _betray},
+		{"chance": [6.0, 6.0, "%"], "time": [15.0, 0.0, "UNIT_SECONDS"], "bonus": [200.0, 0.0, "%"], "most": [3.0, 0.0]})
+	_card(api, "mad_censer", "red", {"ability": _censer}, {"damage": [60.0, 60.0], "gifts": [5.0, 0.0], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, BLOOM, "red", {}, {"cards": [2.0, 2.0]})
+	_card(api, "coin_storm", "red", {"hit": _coins, "kill": _coin_back},
+		{"share": [60.0, 60.0, "%"], "cost": [1.0, 0.0], "keep": [25.0, 0.0], "gold": [2.0, 0.0]})
 	api.map_object({"id": CACHE, "count": 0, "placement": "ground", "model": "models/chest.glb", "mark": "chest",
 		"sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.3, 0.2, 0.12),
 		"trim": Color(0.75, 0.58, 0.25), "roll_tier": "key", "rarity": "green",
@@ -64,6 +84,8 @@ static func register(api: ModApi) -> void:
 	api.on("level.changed", _hide_caches)
 	api.on("run.started", _hide_caches)
 	api.on("level.changed", _copy_cards)
+	api.on("level.changed", _deliver)
+	api.on("level.changed", _open_blooms)
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary) -> void:
@@ -283,3 +305,170 @@ static func _copy_cards(ctx: Dictionary) -> void:
 				break
 			world.give_item(p, bag[world.rng.randi() % bag.size()])
 			world.push_event(["msg", p.peer_id, "HUD_TORN_PAGE_COPIED"])
+
+
+# --- The later cards ---------------------------------------------------------
+
+## The planets reached, this one among them.
+static func _milestone(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 * mini(int(t.world.stages.info.get("stage", 0)) + 1, int(t.value("most")))
+
+
+## Hits are told by their proc, so that a beam's pulses are beads as rarely as they are weak, and then strike as hard.
+static func _bead(t: ItemTriggers.Trigger) -> float:
+	if t.coef <= 0.0 or float(t.notes().get("told", 0.0)) < t.value("every") - 1.0:
+		return 0.0
+	return t.value("bonus") / 100.0 / clampf(t.coef, 0.05, 1.0)
+
+
+static func _bead_told(t: ItemTriggers.Trigger) -> void:
+	var told := float(t.notes().get("told", 0.0))
+	if told >= t.value("every") - 1.0:
+		t.notes()["told"] = 0.0
+		t.show("burst", t.world.ref_pos(t.target), {"color": COLOR})
+	else:
+		t.notes()["told"] = told + t.coef
+
+
+## A ring that opens into nothing: everybody near falls to the middle, and there it closes.
+static func _hollow(t: ItemTriggers.Trigger) -> void:
+	if not _great_blow(t):
+		return
+	var at := t.world.ref_pos(t.target)
+	t.show("black_hole", at, {"important": true, "radius": t.value("radius"), "seconds": HOLE, "color": MOON})
+	CardKit.gather(t, t.foes(at, t.value("radius"), 16), at, HOLE)
+	t.world.after(HOLE, func() -> void:
+		if t.world.ref_alive(t.owner):
+			t.show("blast", at, {"radius": 3.5, "color": MOON})
+			t.area(at, 3.5, t.value("damage"), "magical", 24))
+
+
+## Who hears the ring turns on his own, hard and not for long.
+static func _betray(t: ItemTriggers.Trigger) -> void:
+	if t.killed or t.target.kind != "enemy" or not t.is_player() or t.times(t.value("chance") / 100.0 * t.coef) == 0:
+		return
+	var world := t.world
+	var e := world.enemies
+	var slot: int = t.target.id
+	var mine: Array = (t.notes().get("turned", []) as Array).filter(func(code: int) -> bool:
+		return world.ref_alive(world.decode_ref(code)))
+	if mine.size() >= int(t.value("most")) or not e.movable(slot) or not e.sides.side_of(slot) == "" \
+			or not e.set_side(slot, "players", t.owner):
+		return
+	var code := world.encode_ref(t.target)
+	mine.append(code)
+	t.notes()["turned"] = mine
+	Effects.apply(world, t.owner, t.target, "risen", t.value("time") + 1.0, 1.0, 1, t.item.id)
+	t.show("shockwave", e.pos[slot], {"radius": 2.5, "color": COLOR, "duration": 1.6})
+	world.after(t.value("time"), func() -> void:
+		var now := world.decode_ref(code)
+		if world.ref_alive(now) and e.sides.is_ally(now.id):
+			e.sides.ally_died(NOBODY, now.id))
+
+
+## A spell shakes something else out of the censer, never the same twice running.
+static func _censer(t: ItemTriggers.Trigger) -> void:
+	if not CardKit.is_spell(t) or not CardKit.rested(t, "rest", t.value("wait")):
+		return
+	var gifts := [_censer_souls, _censer_rime, _censer_fire, _censer_storm, _censer_balm]
+	var last := int(t.notes().get("last", -1))
+	var k := t.world.rng.randi() % gifts.size()
+	if k == last:
+		k = (k + 1) % gifts.size()
+	t.notes()["last"] = k
+	(gifts[k] as Callable).call(t, t.world.ref_pos(t.owner), t.value("damage"))
+
+
+static func _censer_souls(t: ItemTriggers.Trigger, at: Vector3, damage: float) -> void:
+	var foes := CardKit.nearest(t, at, 22.0, 4)
+	for k in (4 if not foes.is_empty() else 0):
+		var body: Dictionary = foes[k % foes.size()]
+		t.seek("seeker_soul", at, body, 0.5 + 0.08 * k + at.distance_to(t.world.ref_pos(body)) / 16.0,
+			func(_at: Vector3, hit: Dictionary) -> void:
+				if hit.kind != "none":
+					t.deal(hit, damage), {"color": RIME, "turn": k})
+
+
+static func _censer_rime(t: ItemTriggers.Trigger, at: Vector3, damage: float) -> void:
+	t.show("shockwave", at, {"radius": 8.0, "color": RIME, "duration": 2.0})
+	for body in t.area(at, 8.0, damage * 0.5, "magical", 24):
+		if t.world.ref_alive(body):
+			Effects.apply(t.world, t.owner, body, "freeze", 1.0, 1.0, 1, t.item.id)
+
+
+static func _censer_fire(t: ItemTriggers.Trigger, at: Vector3, damage: float) -> void:
+	var foes := CardKit.nearest(t, at, 18.0, 1)
+	var there := t.world.ref_pos(foes[0]) if not foes.is_empty() else at
+	t.show("fire_whirl", there, {"radius": 5.0, "color": EMBER})
+	for body in t.area(there, 5.0, damage, "magical", 24):
+		if t.world.ref_alive(body):
+			t.apply(body, "burn", damage / 10.0 / HarvestPack.BURN)
+
+
+static func _censer_storm(t: ItemTriggers.Trigger, at: Vector3, damage: float) -> void:
+	var foes := CardKit.nearest(t, at, 14.0, 5)
+	t.arcs(at, foes)
+	for body in foes:
+		t.deal(body, damage)
+
+
+## In the place of a blow: a tenth of a full life for everybody near.
+static func _censer_balm(t: ItemTriggers.Trigger, at: Vector3, _damage: float) -> void:
+	t.show("shockwave", at, {"radius": 8.0, "color": Color(0.4, 0.95, 0.6), "duration": 2.0})
+	for friend in t.friends(at, 8.0):
+		t.world.ref_heal(friend, t.world.ref_max_health(friend) * 0.1, t.owner)
+
+
+## Gold flies with the blow, but never the last of it: a chest can still be paid for.
+static func _coins(t: ItemTriggers.Trigger) -> void:
+	var p := CardKit.player(t)
+	if p == null or t.killed or (t.coef < 1.0 and t.world.rng.randf() >= t.coef):
+		return
+	var cost := MapObjects.price(t.value("cost"), t.world.difficulty)
+	if p.gold < MapObjects.price(t.value("keep"), t.world.difficulty) + cost:
+		return
+	p.gold -= cost
+	t.show("shards", t.world.ref_pos(t.target), {"targets": [], "color": COLOR})
+	t.deal_share(t.target, t.value("share") / 100.0 / clampf(t.coef, 0.05, 1.0))
+
+
+static func _coin_back(t: ItemTriggers.Trigger) -> void:
+	t.pay(t.value("gold"))
+
+
+## A parcel waits on every new planet.
+static func _deliver(ctx: Dictionary) -> void:
+	if not is_instance_valid(ctx.world):
+		return
+	var world: World = ctx.world
+	for p: Player in world.players.values():
+		if int(p.items.get(PARCEL, 0)) <= 0:
+			continue
+		for k in int((Content.items[PARCEL] as ItemDef).value("cards", int(p.items[PARCEL]))):
+			var id := world.objects.roll_item("", PARCEL_ODDS, [PARCEL], p)
+			if id != "":
+				world.give_item(p, id)
+		world.push_event(["msg", p.peer_id, "HUD_LOST_PARCEL_CAME"])
+
+
+## Every new planet opens some of the owner's cards into rarer ones of his packs.
+static func _open_blooms(ctx: Dictionary) -> void:
+	if not is_instance_valid(ctx.world):
+		return
+	var world: World = ctx.world
+	for p: Player in world.players.values():
+		if int(p.items.get(BLOOM, 0)) <= 0:
+			continue
+		var opened := false
+		for k in int((Content.items[BLOOM] as ItemDef).value("cards", int(p.items[BLOOM]))):
+			var bag := _found_cards(p, BLOOM).filter(func(id: String) -> bool:
+				return BLOOMS.has((Content.items[id] as ItemDef).rarity))
+			if bag.is_empty():
+				break
+			var id: String = bag[world.rng.randi() % bag.size()]
+			var better := world.objects.roll_item("", {BLOOMS[(Content.items[id] as ItemDef).rarity]: 1.0}, [BLOOM], p)
+			if better != "" and world.take_item(p, id):
+				world.give_item(p, better)
+				opened = true
+		if opened:
+			world.push_event(["msg", p.peer_id, "HUD_DEEP_BLOOM_OPENED"])

@@ -131,6 +131,31 @@ func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float
 	return victims
 
 
+## The ids of the shots in the air within `radius` of a point that could hurt `body`, the nearest first, at most `most`.
+func hostile_near(body: Dictionary, at: Vector3, radius: float, most: int = 1) -> Array[int]:
+	var side := world.enemies.sides.team_of(body)
+	var found: Array[int] = []
+	var far := {}
+	for i in count:
+		var gap := pos[i].distance_squared_to(at)
+		if team[i] != side and returning[i] == 0 and gap <= radius * radius:
+			found.append(pid[i])
+			far[pid[i]] = gap
+	found.sort_custom(func(a: int, b: int) -> bool: return far[a] < far[b])
+	return found.slice(0, most)
+
+
+## Takes a shot out of the air: it hurts nobody. Returns where it was; Vector3.INF if there is no such shot.
+func shoot_down(id: int) -> Vector3:
+	var i := pid.find(id)
+	if i < 0:
+		return Vector3.INF
+	var at := pos[i]
+	returning[i] = 1  # so that no hook turns it back
+	_finish(i, "stopped")
+	return at
+
+
 func clear() -> void:
 	_resize(0)
 
