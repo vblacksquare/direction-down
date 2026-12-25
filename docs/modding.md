@@ -4508,7 +4508,8 @@ api.projectile({"id": "ice_ball", "mark": "frost"})
 
 Who leaves one: `mark` of a projectile (as wide as its splash), of an enemy attack (as wide as the blow), of an effect (a
 trail behind the body) and of a beam weapon; `tracks` (steps) and `remains` (where the body burns away) of an enemy.
-Explosions leave `scorch`. A client mod calls `world.tracks.leave("frost", position)`, and `ground.mark` sees, changes or
+Explosions leave `scorch`. Projectiles and explosions that hit one place again and again leave one mark there, which
+glows anew, not a pile. A client mod calls `world.tracks.leave("frost", position)`, and `ground.mark` sees, changes or
 cancels every one.
 
 | Field | Meaning |
@@ -4779,7 +4780,7 @@ mods.
 | `sheet.tip` | `player, tip`: the character sheet (Tab) or the HUD (Alt) tells about what the cursor is on. Change `tip`: `title`, `color`, `level`, `icon` (a texture), `badge` (a text in the level's place), `kind` (the line under the title), `time` (`[seconds left, of how many]`), `about` (BBCode), `stats` (lines of numbers), `effects` (what it puts on enemies: `{title, color, icon, text}` each), `upgrades` (lines), `cost` (mana), `cooldown` (seconds), `lore`, `foot` |
 | `items.page` | `screen, item` (its ItemDef), `known` (always true: the browser hides no item), `box`: the item browser shows an item; add your own Controls to `box` |
 | `enemy.bars` | `world, bars`: every frame, before the health bars over enemies are drawn. Change, add or remove entries of `bars`: `key` (tells one bar from the others), `slots` (one enemy, or a crowd of ordinary ones of any types), `count, name, color, share` (0..1), `text` (on the bar), `effects` ([effect index, number] each), `position` (above the head), `wide` |
-| `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only; to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
+| `projectile.draw` | `world` (the client's), `projectile` (its type), `thrown, owner, data, returning, age, dt, position, velocity` (the last two mutable): every frame of a drawn flight, looks only (while anybody listens every shot is moved by script, so a crowd's cost more; leave at once for types that are not yours); to show what `projectile.fly` does on the server, register the same handler for both in a `both` mod |
 | `client.loading` | `world, screen, stage, planet, data, work_ms`: a level starts to load behind `screen` (LoadingScreen, a CanvasLayer): add your own Controls, or change its `caption` or `plan`. `work_ms` (mutable, 6): milliseconds of each frame the loading may work; more loads sooner and moves the screen less smoothly |
 | `planet.title` | `world, planet` (id), `title, line, stage_line` (which stage of the journey, "" without one), `cancel`: a level begins and the name of its planet is about to show, with a line under it; change them, or cancel to show your own |
 | `border.words` | `world, planet` (id), `text, cancel`: the player is lost in the fog past the border of the map and words are about to show; change them, or cancel to show none |

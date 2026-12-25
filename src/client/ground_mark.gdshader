@@ -122,14 +122,21 @@ void fragment() {
 		// Soot thrown outwards: a ragged blot with tongues, blackest in the middle.
 		float turn = atan(UV.y, UV.x);
 		float tongues = vnoise(vec2(cos(turn), sin(turn)) * 3.2 + seed * 50.0);
-		float grain = vnoise(world_pos.xz * 5.0) * 0.6 + vnoise(world_pos.xz * 17.0) * 0.4;
 		float rim = 0.5 + 0.5 * tongues;
-		a = (1.0 - smoothstep(rim * 0.45, rim, r)) * (0.72 + 0.5 * grain);
-		col = mix(color.rgb, color.rgb * 2.6 + 0.02, smoothstep(0.45, 0.85, grain) * smoothstep(0.1, 0.5, r));
-		float veins = 1.0 - smoothstep(0.02, 0.16, cell_edge(world_pos.xz * 8.0 + 0.9 * vnoise(world_pos.xz * 6.0)));
-		veins *= smoothstep(0.35, 0.7, vnoise(world_pos.xz * 3.3 + seed * 20.0));
-		float core = 1.0 - smoothstep(0.1, 0.62, r / rim);
-		hot = glow * (veins * core * (0.6 + 0.4 * sin(TIME * 5.0 + grain * 20.0)) * 2.6 + core * heat * 0.12) * heat * heat;
+		a = 1.0 - smoothstep(rim * 0.45, rim, r);
+		if (a > 0.0) {
+			float grain = vnoise(world_pos.xz * 5.0) * 0.6 + vnoise(world_pos.xz * 17.0) * 0.4;
+			a *= 0.72 + 0.5 * grain;
+			col = mix(color.rgb, color.rgb * 2.6 + 0.02, smoothstep(0.45, 0.85, grain) * smoothstep(0.1, 0.5, r));
+			float core = 1.0 - smoothstep(0.1, 0.62, r / rim);
+			// The embers in its cracks are the dearest part of it: only while there are any.
+			if (heat * core > 0.0) {
+				float veins = 1.0 - smoothstep(0.02, 0.16, cell_edge(world_pos.xz * 8.0 + 0.9 * vnoise(world_pos.xz * 6.0)));
+				veins *= smoothstep(0.35, 0.7, vnoise(world_pos.xz * 3.3 + seed * 20.0));
+				hot = glow * (veins * core * (0.6 + 0.4 * sin(TIME * 5.0 + grain * 20.0)) * 2.6 + core * heat * 0.12)
+						* heat * heat;
+			}
+		}
 	} else if (shape == 2) {
 		// The ground broken by a blow: cracks running out from a crushed middle.
 		vec2 bent = UV * (2.8 + 1.6 * (1.0 - r)) + seed * 30.0;
@@ -153,6 +160,10 @@ void fragment() {
 	a *= color.a * strength * mix(dry_share, 1.0, soft);
 	a *= smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(life * (1.0 - fade), life, age));
 	a *= 1.0 - smoothstep(view_end * 0.6, view_end, length(VERTEX));
+	// Nothing of it here: half of the patch and more. Left out before it is lit, which costs more than all of the above.
+	if (a < 0.004) {
+		discard;
+	}
 	ALBEDO = col;
 	NORMAL = normalize(ground_up);  // not turned round on a mirrored print
 	EMISSION = hot;

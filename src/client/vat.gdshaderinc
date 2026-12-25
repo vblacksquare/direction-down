@@ -78,19 +78,22 @@ void vat_sample(float id_uv, vec4 frames, out vec3 position, out vec3 normal, ou
 }
 
 // A horde (EnemyHordeView): an instance stands where it was last heard to go and says which slot it is (x of its custom
-// data); how it gets there is here, two texels a slot: (way back to where it comes from, turn back), (when it set out,
-// for how long, clip * 8 + rate, phase). The same movement as EnemyView's on the CPU.
+// data); how it gets there is here, three texels a slot: (way back to where it comes from, turn back), (when it set out,
+// for how long, clip * 8 + rate, phase), (when it last attacked, how fast: 0 not at all). The same movement and the same
+// fades as EnemyView's on the CPU.
 uniform bool horde = false;
 uniform sampler2D horde_data : filter_nearest, repeat_disable;
 uniform float horde_now = 0.0;
 uniform vec3 horde_clips[3];  // idle, walk, run: first frame, frames, frames a second
+uniform vec3 horde_attack = vec3(0.0, 1.0, 30.0);  // the same of its attack, which plays once
+uniform float horde_fade = 0.15;  // EnemyView.FADE_TIME
 // EnemyView: SPARSE_STEP, MAX_OVERSHOOT, SPARSE_OVERSHOOT, MAX_STEP_TIME
 uniform vec4 horde_overshoot = vec4(0.12, 1.25, 2.0, 0.25);
 
 // frames: for vat_sample. back: how far this instance still is from where it is placed, metres and radians.
 void horde_sample(vec4 own, out vec4 frames, out vec4 back) {
 	int slot = int(own.x + 0.5);
-	ivec2 at = ivec2((slot % 256) * 2, slot / 256);
+	ivec2 at = ivec2((slot % 256) * 3, slot / 256);
 	vec4 way = texelFetch(horde_data, at, 0);
 	vec4 clock = texelFetch(horde_data, at + ivec2(1, 0), 0);
 	bool sparse = clock.y >= horde_overshoot.x && clock.y <= horde_overshoot.w + 0.001;
@@ -104,6 +107,23 @@ void horde_sample(vec4 own, out vec4 frames, out vec4 back) {
 	float x = mod((horde_now * rate + clock.w) * c.z, c.y);
 	float a = floor(x);
 	frames = vec4(c.x + a, c.x + mod(a + 1.0, c.y), x - a, 0.0);
+	vec4 blow = texelFetch(horde_data, at + ivec2(2, 0), 0);
+	float into = (horde_now - blow.x) * blow.y;
+	float whole = (horde_attack.y - 1.0) / horde_attack.z;
+	if (blow.y > 0.0 && into >= 0.0 && into < whole + horde_fade) {
+		float stride = frames.z > 0.5 ? frames.y : frames.x;
+		float last = horde_attack.x + horde_attack.y - 1.0;
+		float t = min(into * horde_attack.z, horde_attack.y - 1.0);
+		float first = horde_attack.x + floor(t);
+		float then = min(first + 1.0, last);
+		if (into > whole) {
+			frames = vec4(last, stride, (into - whole) / horde_fade, 0.0);
+		} else if (into < horde_fade) {
+			frames = vec4(stride, fract(t) > 0.5 ? then : first, into / horde_fade, 0.0);
+		} else {
+			frames = vec4(first, then, fract(t), 0.0);
+		}
+	}
 }
 
 vec3 horde_yaw(vec3 v, float angle) {

@@ -36,6 +36,9 @@ const PICKUP_TEXT := 300.0
 ## Toasts on screen at once: the older ones make way.
 const TOASTS_MOST := 3
 const TOASTS_WIDE := 600.0
+## Metres within which the prices over things are looked at every frame; the others once in so many frames.
+const PRICES_WITHIN := 40.0
+const PRICE_TURNS := 16
 
 var world: World
 var _gold_label: Label
@@ -93,6 +96,7 @@ var _first_hints: FirstHints
 var _captions: Captions
 var _crosshair: Control
 var _crosshair_look: Array = []
+var _price_turn := 0
 var _hint_label: Label
 ## Under the hint: how far the teammate at the player's feet is revived.
 var _hint_bar: HudWidgets.ThinBar
@@ -727,6 +731,25 @@ func _process(delta: float) -> void:
 		p.sync()
 
 
+## The prices over the objects of the map: a hundred and more of them, so those too far to be read take turns.
+func _update_prices() -> void:
+	var eye := get_viewport().get_camera_3d()
+	_price_turn += 1
+	var turn := _price_turn
+	for o: Dictionary in world.objects.list.values():
+		var node: Node3D = o.get("node")
+		if node == null:
+			continue
+		turn += 1
+		if eye and turn % PRICE_TURNS != 0 \
+				and node.global_position.distance_squared_to(eye.global_position) > PRICES_WITHIN * PRICES_WITHIN:
+			continue
+		var asked := world.objects.price_of(world.local_player, o)
+		MapObjectView.update_cost(node, asked.price, Content.currencies.get(asked.currency))
+		if eye:
+			MapObjectView.face_prices(node, eye.global_position)
+
+
 func _update(delta: float) -> void:
 	_minimap.world = world
 	_captions.world = world
@@ -743,13 +766,7 @@ func _update(delta: float) -> void:
 	_objectives.update()
 	_journey_label.update(world)
 	_options_label.update(world)
-	var eye := get_viewport().get_camera_3d()
-	for o: Dictionary in world.objects.list.values():
-		if o.has("node"):
-			var asked := world.objects.price_of(world.local_player, o)
-			MapObjectView.update_cost(o.node, asked.price, Content.currencies.get(asked.currency))
-			if eye:
-				MapObjectView.face_prices(o.node, eye.global_position)
+	_update_prices()
 	_update_team()
 	enemy_bars.update(world, delta)
 	_elite_tag.update(world, enemy_bars)

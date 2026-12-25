@@ -43,6 +43,7 @@ static var override_path := DEFAULT_OVERRIDE
 static var force_renderer := false
 ## The most of the window's resolution the 3D picture is drawn at now (DynamicResolution); 1: as the setting says.
 static var held_scale := 1.0
+static var _refresh_rate := -1.0  # below 0: not asked yet
 
 
 static func preset_values(id: String) -> Dictionary:
@@ -95,6 +96,19 @@ static func apply_scale(viewport: Viewport) -> void:
 	var scale := minf(float(Settings.values.render_scale), held_scale)
 	viewport.scaling_3d_mode = upscaler(scale)
 	viewport.scaling_3d_scale = scale
+
+
+## How many pictures a second the screen shows, 0 when it does not tell. Asked of the system once and kept: on macOS
+## the question goes to another process, and in a busy frame the answer took one to forty milliseconds.
+static func refresh_rate() -> float:
+	if _refresh_rate < 0.0:
+		_refresh_rate = maxf(DisplayServer.screen_get_refresh_rate(), 0.0) if DisplayServer.get_name() != "headless" else 0.0
+	return _refresh_rate
+
+
+## The window may be on another screen now, or the screen in another mode: it is asked again.
+static func forget_screen() -> void:
+	_refresh_rate = -1.0
 
 
 ## What brings a smaller 3D picture up to the window's size: the sharpest upscaler that costs little, MetalFX where the

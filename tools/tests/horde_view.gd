@@ -45,6 +45,7 @@ func _physics_process(_delta: float) -> void:
 	_check_who_draws_them()
 	_check_placed_where_drawn()
 	_check_woken()
+	_check_flyers()
 	_check_shadows()
 	_check_heights()
 	_check_questions()
@@ -142,9 +143,41 @@ func _check_woken() -> void:
 	_check("one that dies leaves it for good", horde.has(killed), false)
 	# An attack: the server's counter goes up, the next word of it tells.
 	var attacking := _nearest_member()
+	_check("one that has not attacked is not said to", _into_attack(attacking), -1.0)
 	_world.enemies.attack_count[attacking] = (_world.enemies.attack_count[attacking] + 1) & 0xFF
 	_run(2, false)
-	_check("one that attacks is animated here", horde.has(attacking), false)
+	_check("one that attacks stays with the horde's view", horde.has(attacking), true)
+	_check("... which plays the attack", _into_attack(attacking) >= 0.0, true)
+	OS.delay_msec(200)
+	var into := _into_attack(attacking)
+	_view.flash(attacking)
+	var p: EnemyView.Pose = _view._poses[attacking]
+	_check("one that is hit in the middle of it goes on with it here (%.2f s in, %.2f)" % [p.time, into],
+		[p.clip == _view._anims[_type()].attack, absf(p.time - into) < 0.05, p.fade], [true, true, 1.0])
+	for n in 120:
+		_view._process(1.0 / 60.0)
+	_check("... and is back after, done with it", [horde.has(attacking), _into_attack(attacking)], [true, -1.0])
+
+
+func _into_attack(slot: int) -> float:
+	return _view._horde.into_attack(slot, Time.get_ticks_msec() / 1000.0 - _view._horde.base)
+
+
+## Flyers are drawn by the horde's view as well, hovering or on their way.
+func _check_flyers() -> void:
+	var wisp := _view.types().find(Content.enemies.wisp)
+	var e := _world.enemies
+	var some: Array = []
+	for k in 12:
+		some.append(e.spawn("wisp", Vector3(3.0 + k, 3.5, -12.0), {}, 1.0))
+	_run(4, false)
+	for n in 60:
+		_view._process(1.0 / 60.0)
+	_check("flyers are drawn by the horde's view", some.all(func(slot: int) -> bool:
+		return _view._horde.has(slot) and _view.cur[slot][1] == wisp), true)
+	for slot: int in some:
+		e.kill(slot)
+	_run(2, false)
 
 
 ## Past where one was heard to go it goes on over the ground, never up or down.

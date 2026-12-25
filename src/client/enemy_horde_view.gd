@@ -1,11 +1,12 @@
 class_name EnemyHordeView
 extends Node3D
 ## Draws the enemies of a horde that have nothing going on (EnemyView): the graphics card moves each from where it was
-## to where it was last heard of and plays its stride (crowd vertex code in vat.gdshaderinc), so that one costs script
-## time only when a snapshot tells of it. One MultiMesh per type and square of ground, which the engine culls whole.
+## to where it was last heard of and plays its stride and its attacks (crowd vertex code in vat.gdshaderinc), so that one
+## costs script time only when a snapshot tells of it. One MultiMesh per type and square of ground, which the engine culls whole.
 ## Only those near the camera cast shadows (they are in squares' MultiMeshes of their own): every body of a horde in
 ## every shadow cascade costs the graphics card more than drawing it. An instance holds where it goes to and its slot; the rest of its motion is in a texture, by slot:
-## (way back to where it comes from, turn back), (when it set out, for how long, clip * 8 + rate, phase).
+## (way back to where it comes from, turn back), (when it set out, for how long, clip * 8 + rate, phase), (when it last
+## attacked, how fast).
 
 ## Metres a side of a square of ground with its own MultiMeshes.
 const CHUNK := 16.0
@@ -16,7 +17,8 @@ const SHADOW_WITHIN := 30.0
 const SHADOW_SLACK := 6.0
 const LOOK_TIME := 0.25
 const SLOTS_A_ROW := 256
-const FLOATS := 8  # a slot: two texels
+const FLOATS := 12  # a slot: three texels
+const TEXELS := FLOATS / 4
 const FIRST_INSTANCES := 64
 
 
@@ -90,6 +92,8 @@ func _dress(mat: ShaderMaterial, anim: EnemyAnim) -> void:
 		clips.append(Vector3(clip.start, clip.frames, clip.fps))
 	mat.set_shader_parameter("horde", true)
 	mat.set_shader_parameter("horde_clips", clips)
+	mat.set_shader_parameter("horde_attack", Vector3(anim.attack.start, anim.attack.frames, anim.attack.fps))
+	mat.set_shader_parameter("horde_fade", EnemyView.FADE_TIME)
 	mat.set_shader_parameter("horde_data", _texture)
 	mat.set_shader_parameter("horde_overshoot", Vector4(EnemyView.SPARSE_STEP, EnemyView.MAX_OVERSHOOT,
 		EnemyView.SPARSE_OVERSHOOT, EnemyView.MAX_STEP_TIME))
@@ -122,6 +126,21 @@ func stride_of(slot: int) -> Array:
 	return [clip, _data[k + 6] - clip * 8.0, _data[k + 7]]
 
 
+## It attacks from `at` on (seconds of the shader's clock), `rate` times as fast as the clip; then it strides on.
+func strike(slot: int, at: float, rate: float) -> void:
+	var k := slot * FLOATS
+	_data[k + 8] = at
+	_data[k + 9] = rate
+	_dirty = true
+
+
+## How far into the clip of its last attack it is `now` (seconds of the shader's clock), below 0 if it has not attacked
+## here.
+func into_attack(slot: int, now: float) -> float:
+	var k := slot * FLOATS
+	return (now - _data[k + 8]) * _data[k + 9] if _data[k + 9] > 0.0 else -1.0
+
+
 ## Enemy `slot` of `type` goes to `placed` (basis and origin of its instance), coming from `back` metres off it and
 ## `turn` radians round, since `since` (seconds of the shader's clock) over `spread` seconds; it plays clip `clip`
 ## (0 idle, 1 walk, 2 run) `rate` times as fast, `phase` seconds into it at the clock's zero.
@@ -141,6 +160,8 @@ func put(slot: int, type: int, placed: Transform3D, color: Color, back: Vector3,
 	_data[k + 7] = phase
 	_dirty = true
 	var chunk: Chunk = _chunk_of.get(slot)
+	if chunk == null:
+		_data[k + 9] = 0.0
 	var away := _flat_sq(placed.origin)
 	var within := SHADOW_WITHIN + (SHADOW_SLACK if chunk and chunk.near else 0.0)
 	_settle(slot, type, placed, color, away < within * within)
@@ -271,7 +292,7 @@ func _chunk(type: int, key: int, square: Vector2i, near: bool) -> Chunk:
 func _grow(rows: int) -> void:
 	_rows = maxi(rows, _rows * 2)
 	_data.resize(_rows * SLOTS_A_ROW * FLOATS)
-	_image = Image.create_from_data(SLOTS_A_ROW * 2, _rows, false, Image.FORMAT_RGBAF, _data.to_byte_array())
+	_image = Image.create_from_data(SLOTS_A_ROW * TEXELS, _rows, false, Image.FORMAT_RGBAF, _data.to_byte_array())
 	_texture = ImageTexture.create_from_image(_image)
 	for kind: Kind in _kinds.values():
 		for mat in kind.materials:
@@ -288,7 +309,7 @@ func flush(now: float) -> void:
 		_look()
 	if _dirty:
 		_dirty = false
-		_image.set_data(SLOTS_A_ROW * 2, _rows, false, Image.FORMAT_RGBAF, _data.to_byte_array())
+		_image.set_data(SLOTS_A_ROW * TEXELS, _rows, false, Image.FORMAT_RGBAF, _data.to_byte_array())
 		_texture.update(_image)
 	for kind: Kind in _kinds.values():
 		for mat in kind.materials:

@@ -3,56 +3,16 @@
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
 
-uniform vec3 color : source_color = vec3(1.0, 0.45, 0.08);
-// ProjectileDef.glow over its usual value.
-uniform float bright = 1.0;
-uniform float radius = 0.25;
-// How far it boils and tears: 1 a shot in flight, less for what hangs about (a moon, a soul).
-uniform float torn = 1.0;
-// A pale heart that stays whatever boils round it, 0 none.
-uniform float core = 0.0;
-
-varying vec3 unit;
-varying float seed;
-
-float hash(vec3 p) {
-	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
-}
-
-float noise(vec3 p) {
-	vec3 i = floor(p);
-	vec3 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x),
-			mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x),
-			mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-}
+#include "res://src/client/shot_glow.gdshaderinc"
 
 void vertex() {
 	unit = VERTEX / radius;
 	seed = float(INSTANCE_ID) * 17.13;
-	float lick = noise(unit * 2.3 + vec3(seed, 0.0, -TIME * 9.0));
-	float back = smoothstep(-0.2, 1.0, unit.z);
-	VERTEX *= 1.0 + (lick - 0.5) * (0.2 + 0.7 * back) * torn;
-	VERTEX.xy *= 1.0 - 0.5 * back * back * torn;
-	VERTEX.z += radius * back * back * back * (0.2 + 3.0 * lick * lick) * torn;
+	VERTEX = boiled(VERTEX, unit, seed, TIME);
 }
 
 void fragment() {
-	float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-	float flow = noise(unit * 3.0 + vec3(seed, 0.0, -TIME * 12.0)) * 0.65
-		+ noise(unit * 6.5 + vec3(0.0, seed, -TIME * 17.0)) * 0.35;
-	// Two octaves lie close to the middle: spread them.
-	flow = clamp((flow - 0.5) * 1.8 + 0.5, 0.0, 1.0);
-	float back = smoothstep(-0.2, 1.0, unit.z);
-	// Thin and torn at the edge and behind: fire has no skin to shine on.
-	float body = facing + (flow - 0.5) * (0.9 + 0.6 * back) * mix(0.4, 1.0, torn) - back * 0.2;
-	// (Softer and with no dark folds where a heart stays: seen close and from the side, those read as stone.)
-	ALPHA = smoothstep(0.0, 0.55 + 0.35 * core, body) * (1.0 - 0.45 * back * back);
-	// Its colour deepens outward; the heart alone is pale, and bright enough for the glow round it.
-	float heart = pow(facing, 6.0) * (1.0 - back) * smoothstep(0.15, 0.75, flow);
-	heart = max(heart, core * pow(facing, 4.0) * (1.0 - back));
-	vec3 c = mix(color * mix(0.5, 1.0, core), color * 1.45, smoothstep(0.3, 0.95, body + (flow - 0.5) * 0.6));
-	ALBEDO = (c + (color * 1.2 + vec3(0.7, 0.5, 0.25)) * heart) * bright;
+	vec4 fire = burning(dot(normalize(NORMAL), normalize(VIEW)), TIME);
+	ALBEDO = fire.rgb;
+	ALPHA = fire.a;
 }
