@@ -29,7 +29,7 @@ func _kits() -> void:
 	api.kit({"id": "walker_trapper", "character": "walker", "items": {"walker_guns": 1, "walker_rail": 1, "walker_leap": 2,
 		"surface_grip": 1, "hot_swap": 1, "walker_overrun": 1, "tripwire": 1}})
 	# No mana gathered from the burnt; her blood and fire feed her health instead, of which she has less.
-	api.kit({"id": "mage_thirst", "character": "mage", "items": {"mage_fire": 1, "mage_beam": 1, "mage_levitation": 1,
+	api.kit({"id": "mage_thirst", "character": "mage", "items": {"mage_beam": 1, "mage_fire": 1, "mage_levitation": 1,
 		"mage_defilement": 1, "mage_sea": 1, "vow_blood": 1}})
 
 

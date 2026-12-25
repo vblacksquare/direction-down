@@ -30,7 +30,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_character, _check_flight, _check_ceiling, _check_fire, _check_beam, _check_beam_grows,
-			_check_defilement, _check_hoard, _check_sea, _check_pyre,
+			_check_beam_repeats, _check_defilement, _check_hoard, _check_sea, _check_pyre,
 			_check_thirst, _check_look]:
 		check.call()
 		_world.enemies.clear()
@@ -45,7 +45,9 @@ func _check_character() -> void:
 	var p := _player()
 	_check("no sprint, no slide, no strafe", [p.stats.sprint, p.stats.slide, p.ability_state.has("dash")], [0.0, 0.0, false])
 	_check("she flies", PlayerMotor.flies(p.stats), true)
-	_check("three abilities", p.ability_state.keys(), ["ignition", "artery", "blood_sea"])
+	_check("three abilities", p.ability_state.keys(), ["artery", "ignition", "blood_sea"])
+	_check("the beam on the left button, the fire on the right", [Content.abilities.artery.bind, Content.abilities.ignition.bind],
+		["mouse_left", "mouse_right"])
 	for id: String in p.ability_state:
 		_check("%s has an icon and a text" % id, [ResourceLoader.exists("res://mods/core/icons/%s.png" % id),
 			tr("ABILITY_%s_NAME" % id.to_upper()).begins_with("ABILITY_")], [true, false])
@@ -152,6 +154,28 @@ func _check_beam_grows() -> void:
 	_world.give_item(p, "mage_hoarded", 100)
 	_check_near("a hundred mana more is 20 a second more", (w.damage_of(p.stats) - before) / w.interval, 20.0, 0.01)
 	_check("the text says both", " ".join(Describe.weapon_parts(Content.abilities["artery"], 1)).contains("30 + 20%"), true)
+
+
+## The card "spare_round" is about the left button's attack, now her beam: a second, weaker pulse after each, free.
+func _check_beam_repeats() -> void:
+	var dealt: Array[float] = []
+	var spent: Array[float] = []
+	for cards in [0, 1]:
+		var p := _player()
+		if cards > 0:
+			_world.give_item(p, "spare_round", cards)
+		p.stats["mana_regen"] = 0.0
+		var slot := _enemy(p, 12.0)
+		_world.enemies.hp[slot] = 100000.0
+		var mana := p.mana
+		_hold(p, 1.5)
+		_run(p, 0.2)
+		dealt.append(100000.0 - _world.enemies.hp[slot])
+		spent.append(mana - p.mana)
+		_check("... defiles no faster", _stacks(slot, "defiled"), 1)
+		_world.enemies.clear()
+	_check_near("a spare round adds 40%% to the beam (%.0f to %.0f)" % dealt, dealt[1] / dealt[0], 1.0 + Abilities.REPEAT_SHARE, 0.05)
+	_check_near("... for the same mana", spent[1], spent[0], 0.01)
 
 
 func _check_defilement() -> void:

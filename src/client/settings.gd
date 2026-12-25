@@ -6,7 +6,7 @@ class_name Settings
 ## Test switch: --settings=PATH reads and writes another file. Bots and --write-movie recordings
 ## without it use the defaults and save nothing, so tests don't depend on the user's settings.
 
-const VERSION := 3
+const VERSION := 4
 const DEFAULT_PATH := "user://settings.cfg"
 ## name -> [section, default, min, max, step]; min, max and step only for numbers.
 ## The order is the order of the settings menu. The "graphics" ones are what Graphics presets set (the
@@ -135,6 +135,10 @@ const CHOICES := {
 const RESTART: Array[String] = ["renderer"]
 ## Where version 1 kept settings that have moved since: name -> its section then.
 const MOVED_FROM_V1 := {"ssao": "screen", "volumetric_fog": "screen", "far_scenery": "screen"}
+## Abilities that have changed places since a version: [version, one, its key then, its gamepad button, the other, ...]. An
+## ability's key is saved as soon as it is met (AbilityBinds.ensure), so the new defaults alone would reach nobody who has
+## played the hero.
+const SWAPPED := [[4, "ability_ignition", "mouse:1", "axis:5:1", "ability_artery", "mouse:2", "axis:4:1"]]
 ## Sound buses the volumes control; sounds should play on "Music" or "SFX".
 const BUSES := {"master_volume": "Master", "music_volume": "Music", "sfx_volume": "SFX",
 	"ambience_volume": "Ambience"}
@@ -202,8 +206,19 @@ static func load_file(p: String = "") -> void:
 	# Before version 3 the game spoke Russian only: whoever has played it so is not switched to the system's language.
 	if version < 3 and values.language == "":
 		values.language = Mods.MAIN_LANGUAGE
+	for swap: Array in SWAPPED:
+		if version < int(swap[0]):
+			_swap(bindings, swap[1], swap[2], swap[4], swap[5])
+			_swap(pad_bindings, swap[1], swap[3], swap[4], swap[6])
 	offered = bool(cfg.get_value("meta", "access_offered", false))
 	_apply_calm()
+
+
+## Two actions trade their saved keys, if both still have the ones the game gave them: a player's own choice stays.
+static func _swap(saved: Dictionary, one: String, one_had: String, other: String, other_had: String) -> void:
+	if saved.get(one) == one_had and saved.get(other) == other_had:
+		saved[one] = other_had
+		saved[other] = one_had
 
 
 ## With no settings saved yet the graphics start with the preset that suits the machine (MachinePreset). Nothing a
