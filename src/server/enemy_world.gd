@@ -786,12 +786,12 @@ func step(dt: float, share: int = -1) -> void:
 		_clock += dt
 	_backs_step = -1  # some move now: the floor of their backs is built anew
 	orders.fit(size)
+	kinds.read(defs)
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
 	if first:
 		_coarse = alive_count > horde_live
-		kinds.read(defs)
 		_rebuild_grid()
 		if _coarse:
 			_shape_horde()
@@ -1071,8 +1071,7 @@ func step(dt: float, share: int = -1) -> void:
 
 		# The rest is done for all at once (EnemyMover).
 		var o := orders
-		o.slots.append(i)
-		o.marked[i] = 1
+		o.add(i)
 		o.gen[i] = gen[i]
 		o.flags[i] = (EnemyMover.STUNNED if stunned else 0) | (EnemyMover.STILL if stunned or still else 0) \
 			| (EnemyMover.DROP if drop else 0) \
@@ -1091,29 +1090,36 @@ func step(dt: float, share: int = -1) -> void:
 	_move()
 
 
-## Moves all that were told where to go in this step (orders), on as many cores as the server has taken.
+## Moves all that were told where to go in this step (orders), on as many cores as the server has taken. They go in TURNS
+## groups: those of a group all at once, by where the others were before, the next group by where that one got to. In a
+## single group, everybody would step into the same gap.
 func _move() -> void:
-	var count := orders.slots.size()
-	if count == 0:
-		return
-	# Everybody goes by where the others were before. The first write makes a copy of its own of each.
-	var was := [pos.duplicate(), vel.duplicate(), carrier.duplicate(), moved.duplicate(), _stuck.duplicate()]
-	for of: Variant in was:
-		of[0] = of[0]
 	var hands := world.cores.hands()
 	while _movers.size() < hands:
 		_movers.append(EnemyMover.new())
 	for k in hands:
-		_movers[k].take(self, was)
-	world.cores.split(count, func(from: int, to: int, hand: int) -> void: _movers[hand].run(from, to))
-	for k in hands:
-		for due: Array in _movers[k].dues:
-			var j: int = due[0]
-			_due_by[j] = due[1]
-			_due_x[j] -= due[2]
-			_due_z[j] -= due[3]
-		for ask: Array in _movers[k].asked:
-			nav.ask(ask[0], ask[1])
+		_movers[k].take(self)
+	for turn in orders.turns.size():
+		var slots := orders.turns[turn]
+		if slots.is_empty():
+			continue
+		# The first write makes a copy of its own of each.
+		var was := [pos.duplicate(), vel.duplicate(), carrier.duplicate(), moved.duplicate(), _stuck.duplicate(),
+			pos.duplicate()]
+		for of: Variant in was:
+			of[0] = of[0]
+		for k in hands:
+			_movers[k].take_turn(slots, turn + 1, was)
+		world.cores.split(slots.size(), func(from: int, to: int, hand: int) -> void: _movers[hand].look_ahead(from, to))
+		world.cores.split(slots.size(), func(from: int, to: int, hand: int) -> void: _movers[hand].run(from, to))
+		for k in hands:
+			for due: Array in _movers[k].dues:
+				var j: int = due[0]
+				_due_by[j] = due[1]
+				_due_x[j] -= due[2]
+				_due_z[j] -= due[3]
+			for ask: Array in _movers[k].asked:
+				nav.ask(ask[0], ask[1])
 	orders.done()
 
 

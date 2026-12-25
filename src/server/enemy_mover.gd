@@ -22,6 +22,10 @@ const CLOSE := 8
 ## It goes along the wall its prey hangs on.
 const CLING := 16
 
+## In how many turns the enemies of a share move. With a single one a crowd sinks into itself half as much again as when
+## they go one by one, with four hardly more.
+const TURNS := 4
+
 ## By type, read anew each step (a mod may change an EnemyDef).
 class Kinds:
 	extends RefCounted
@@ -47,12 +51,13 @@ class Kinds:
 			bites[t] = 1 if def.projectile == "" else 0
 
 
-## Where each enemy wants to go in this step, by slot; `slots` are those that move, and marked[i] is 1 for them.
+## Where each enemy wants to go in this step, by slot.
 class Orders:
 	extends RefCounted
 
-	var slots := PackedInt32Array()
-	var marked := PackedByteArray()
+	## By the turn they move in; marked[i] is the turn of enemy i from 1 on, 0 for one that does not move.
+	var turns: Array[PackedInt32Array] = []
+	var marked := PackedInt32Array()
 	var gen := PackedByteArray()
 	var flags := PackedByteArray()
 	var every := PackedByteArray()
@@ -71,11 +76,19 @@ class Orders:
 	func fit(size: int) -> void:
 		for of: Variant in [marked, gen, flags, every, peer, dt, desired, facing, at, max_top, pace, wall]:
 			of.resize(size)
+		while turns.size() < TURNS * NetConst.ENEMY_TICK_EVERY:
+			turns.append(PackedInt32Array())
+
+	func add(i: int) -> void:
+		var turn := i % turns.size()
+		turns[turn].append(i)
+		marked[i] = turn + 1
 
 	func done() -> void:
-		for i in slots:
-			marked[i] = 0
-		slots.clear()
+		for turn in turns.size():
+			for i in turns[turn]:
+				marked[i] = 0
+			turns[turn] = PackedInt32Array()
 
 
 ## For EnemyWorld, after all have moved: what a wide body leaves the narrower ones it sinks into to do ([slot, by, x, z]
@@ -85,7 +98,8 @@ var asked: Array = []
 
 ## Of the orders and the kinds.
 var _slots: PackedInt32Array
-var _marked: PackedByteArray
+var _marked: PackedInt32Array
+var _turn := 0
 var _order_gen: PackedByteArray
 var _flags: PackedByteArray
 var _every: PackedByteArray
@@ -111,6 +125,8 @@ var _side_cells := 0
 var _pos_was: PackedVector3Array
 var _vel_was: PackedVector3Array
 var _carrier_was: PackedInt32Array
+## ... and where those that move now are going by themselves (look_ahead); the others stay.
+var _ahead: PackedVector3Array
 var _moved_was: PackedVector3Array
 var _stuck_was: PackedByteArray
 ## EnemyWorld's own arrays, by slot: of the first ones only what is the enemy's own is written, the rest is only read.
@@ -171,13 +187,9 @@ var _foot := -1
 var _block := -1
 
 
-## Takes hold of the match as it is before anyone moves. was: copies of pos, vel, carrier, moved and _stuck, which every
-## mover reads and none writes.
-func take(e: EnemyWorld, was: Array) -> void:
-	dues.clear()
-	asked.clear()
+## Takes hold of the match before a step's first turn.
+func take(e: EnemyWorld) -> void:
 	var o := e.orders
-	_slots = o.slots
 	_marked = o.marked
 	_order_gen = o.gen
 	_flags = o.flags
@@ -200,11 +212,6 @@ func take(e: EnemyWorld, was: Array) -> void:
 	_level = e.world.level
 	_heights = _level.heights
 	_side_cells = _level._hsize
-	_pos_was = was[0]
-	_vel_was = was[1]
-	_carrier_was = was[2]
-	_moved_was = was[3]
-	_stuck_was = was[4]
 	_pos = e.pos
 	_vel = e.vel
 	_yaw = e.yaw
@@ -249,7 +256,53 @@ func take(e: EnemyWorld, was: Array) -> void:
 	_step_count = e._step_count
 
 
-## Moves the enemies orders.slots[from .. to - 1]. On any thread.
+## Those that move now, their turn from 1 on, and the match as it is before they do: copies of pos, vel, carrier, moved and
+## _stuck, which every mover reads and none writes, and one more of pos for look_ahead().
+func take_turn(slots: PackedInt32Array, turn: int, was: Array) -> void:
+	dues.clear()
+	asked.clear()
+	_slots = slots
+	_turn = turn
+	_pos_was = was[0]
+	_vel_was = was[1]
+	_carrier_was = was[2]
+	_moved_was = was[3]
+	_stuck_was = was[4]
+	_ahead = was[5]
+
+
+## Where the enemies _slots[from .. to - 1] are going by themselves, for all to see before any is moved (run). On any
+## thread.
+func look_ahead(from: int, to: int) -> void:
+	for k in range(from, to):
+		var i := _slots[k]
+		if _alive[i] == 1 and _gen[i] == _order_gen[i] and _tossed[i] == 0 and _hold_time[i] <= 0.0:
+			var p := _carried(i)
+			if _flags[i] & STILL == 0:
+				var edt := _dt[i]
+				var blend := clampf(edt * 8.0, 0.0, 1.0)
+				var pace := _speed[i] * _fx_speed[i]
+				var v := _vel_was[i]
+				var to_go := _want[i]
+				p.x += (v.x + (to_go.x * pace - v.x) * blend) * edt
+				p.z += (v.z + (to_go.z * pace - v.z) * blend) * edt
+			_ahead[i] = p
+
+
+## Where enemy i starts from: one on another moves with it, by as much as that one went in its last step.
+func _carried(i: int) -> Vector3:
+	var p := _pos_was[i]
+	var c := _carrier_was[i]
+	if c >= 0 and _alive[c] == 1:
+		var by := _moved_was[c]
+		var low := p.y
+		p += by
+		if by.y < 0.0:  # carried down, but not into the ground
+			p.y = maxf(p.y, minf(low, _level.height_at(p.x, p.z)))
+	return p
+
+
+## Moves the enemies _slots[from .. to - 1]. On any thread.
 func run(from: int, to: int) -> void:
 	for k in range(from, to):
 		var i := _slots[k]
@@ -268,7 +321,7 @@ func _move(i: int) -> void:
 	var at := _at[i]
 	var ground_pace := _ground_pace[i]
 	var start := _pos_was[i]
-	var p := start
+	var p := _carried(i)
 	var v := _vel_was[i]
 	var still := flags & STILL != 0
 	var flies := _fly_height[t] > 0.0
@@ -276,15 +329,8 @@ func _move(i: int) -> void:
 	var jumps := _jump_height[t] > 0.0
 	var hops := _hop[t] > 0.0
 
-	# Riders move with the enemy they are on, by as much as it went in its last step.
 	var c := _carrier_was[i]
 	_carrier[i] = -1
-	if c >= 0 and _alive[c] == 1:
-		var carried := _moved_was[c]
-		p += carried
-		if carried.y < 0.0:  # carried down, but not into the ground
-			p.y = maxf(p.y, minf(start.y, _level.height_at(p.x, p.z)))
-
 	if _peer[i] < 0:
 		at = p
 
@@ -293,11 +339,9 @@ func _move(i: int) -> void:
 	# Who is in the way is looked for where its own movement is taking it, so that it is set back out of them there.
 	var blend := clampf(edt * 8.0, 0.0, 1.0)
 	var pace := _speed[i] * _fx_speed[i]
-	var ahead := Vector3(p.x + (v.x + (desired.x * pace - v.x) * blend) * edt, p.y,
-		p.z + (v.z + (desired.z * pace - v.z) * blend) * edt)
+	var ahead := _ahead[i]
 	if still:
 		v = Vector3(0.0, v.y, 0.0)
-		ahead = p
 	_shift_x = 0.0
 	_shift_z = 0.0
 	_give = 0.0
@@ -407,7 +451,7 @@ func _move(i: int) -> void:
 ## _held_by: the nearest one in the way it wants to go (`desired`) that is slower than it wants to be. on: the enemy
 ## whose back it stands on.
 func _separation(i: int, on: int, p: Vector3, desired: Vector3) -> Vector3:
-	var pos := _pos_was
+	var pos := _ahead
 	var vel := _vel_was
 	var radii := _radius
 	var heights := _height
@@ -483,7 +527,7 @@ func _separation(i: int, on: int, p: Vector3, desired: Vector3) -> Vector3:
 					# at once do a share each. A wider one that this one may not find in its own search hands it its share
 					# itself.
 					if other <= EnemyWorld.BIG_RADIUS or other <= radius:
-						var mine := share if _marked[j] == 1 else minf(share * EnemyWorld.OVERSHOOT, 1.0)
+						var mine := share if _marked[j] == _turn else minf(share * EnemyWorld.OVERSHOOT, 1.0)
 						if not shoves_it:
 							_give = maxf(_give, minf(share * 2.0, 1.0))
 							if deep > deepest:
@@ -592,7 +636,7 @@ func _scan_bodies(i: int, p: Vector3, np: Vector3, heading: Vector3, ground: flo
 						var fl := sqrt(fx * fx + fz * fz)
 						# Of two that go at each other in one step only the first climbs.
 						if d2 < touch * touch and fl > 0.001 and (fx * heading.x + fz * heading.z) / fl >= EnemyWorld.AHEAD_COS \
-								and not (j < i and _marked[j] == 1 and _want[j].x * heading.x + _want[j].z * heading.z < 0.0):
+								and not (j < i and _marked[j] == _turn and _want[j].x * heading.x + _want[j].z * heading.z < 0.0):
 							block_top = top
 							_block = j
 					checked += 1

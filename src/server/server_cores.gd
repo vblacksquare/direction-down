@@ -36,7 +36,7 @@ const SETTLE := 3
 const SHARED := {
 	"res://src/server/enemy_replicator.gd": ["_all_for", "_crowd_for", "_record", "_add_mask", "_moves_packet",
 		"_new_packet"],
-	"res://src/server/enemy_mover.gd": ["take", "run", "_move", "_separation", "_set_back", "_holds_up", "_round", "_scan_bodies",
+	"res://src/server/enemy_mover.gd": ["take", "look_ahead", "_carried", "run", "_move", "_separation", "_set_back", "_holds_up", "_round", "_scan_bodies",
 		"_top", "_walk", "_leap", "_climb", "_way_past", "_along_face", "_wall_dir", "_fly", "_cling", "_walk_under"],
 	"res://src/server/swarm_nav.gd": ["direction_now"],
 	"res://src/server/projectile_ahead.gd": ["_look"],
