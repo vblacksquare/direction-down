@@ -58,12 +58,31 @@ func _check_refused() -> void:
 		return func(ip: String) -> Error:
 			asked.append(ip)
 			return OK if ip in ok_for else FAILED
-	var mine := PackedStringArray(["127.0.0.1", "192.168.1.20", "10.118.50.60", "fe80::1"])
-	_check("nothing gets out: refused", LocalNetwork.refused(mine, answer.call([])), true)
-	_check("... every network was tried, this computer was not", asked, ["192.168.1.255", "10.118.50.255"])
-	_check("one network takes it: not refused", LocalNetwork.refused(mine, answer.call(["10.118.50.255"])), false)
-	_check("no network at all: not the system's doing", LocalNetwork.refused(PackedStringArray(["127.0.0.1"]),
+	var mine := PackedStringArray(["127.0.0.1", "192.168.1.1", "10.118.50.60", "fe80::1"])
+	_check("nothing gets out: refused", LocalNetwork.refused("", mine, answer.call([])), true)
+	_check("... neighbours of every network were tried, not this computer nor a network's broadcast address", asked,
+		["192.168.1.2", "10.118.50.1", "10.118.50.2", "255.255.255.255"])
+	_check("a network's broadcast alone gets out, as macOS has it: refused",
+		LocalNetwork.refused("", mine, answer.call(["192.168.1.255", "10.118.50.255"])), true)
+	_check("one neighbour can be sent to: not refused", LocalNetwork.refused("", mine, answer.call(["10.118.50.2"])), false)
+	_check("no network at all: not the system's doing", LocalNetwork.refused("", PackedStringArray(["127.0.0.1"]),
 		answer.call([])), false)
+	asked.clear()
+	_check("one server, nothing gets out: refused", LocalNetwork.refused("10.118.50.28", mine, answer.call([])), true)
+	_check("... only its network was tried", asked, ["10.118.50.1", "10.118.50.2", "10.118.50.28", "255.255.255.255"])
+	_check("a server that is off in an open network: not refused",
+		LocalNetwork.refused("10.118.50.28", mine, answer.call(["10.118.50.1", "255.255.255.255"])), false)
+	_check("this computer is always open", LocalNetwork.refused("127.0.0.1", mine, answer.call([])), false)
+	_check("the internet is not guarded", LocalNetwork.refused("93.184.216.34", mine, answer.call([])), false)
+	var shut := [true]
+	var note := NetworkNote.new("SERVERS_REFUSED")
+	note.ask = func() -> bool: return shut[0]
+	add_child(note)
+	_check("the list of servers says so", note.visible, true)
+	shut[0] = false
+	note.look()
+	_check("... until the player allows it", note.visible, false)
+	note.free()
 	var dialog := JoinFailedDialog.new()
 	dialog.reason = "why"
 	dialog.refused = true
