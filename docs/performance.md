@@ -101,7 +101,8 @@ in a mixed crowd pressing on a player so many are too deep in each other (over t
 | 120 | 31.4% | 32.1% | 37.6% |
 
 They attack as often. A horde of 2,000 spiders is as before (contact, heap, sunk), one of 10,000 has about a tenth more of
-them within 8 m of its player. It is done in this way on one core as well, or the match would depend on how many there are.
+them within 8 m of its player. It is done in this way on one core as well, or the match would depend on how many
+there are.
 
 A server tick, ms (`perf.sh server`, the median tick, the best of two or three runs by turns, M5 Max, 25 December 2026).
 "Before" is the version that moved the enemies one by one, on one core:
