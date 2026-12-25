@@ -5,6 +5,8 @@ extends RefCounted
 const MODEL := "models/spider_robot"
 ## Its body next to an ordinary one (CharacterDef.size); its strength is that of anyone.
 const SIZE := 0.595
+## How far behind it the camera hangs, metres: low and wide, it hides more of the way than a hero on two legs.
+const CAMERA := 4.6
 const HexFx := preload("res://src/client/hex_fx.gd")
 
 ## Faster than others walk, slower than they sprint: it has no sprint and no slide.
@@ -94,7 +96,7 @@ func register() -> void:
 	looks.register(api)
 	_register_abilities()
 	_register_items()
-	api.character({"id": "hex", "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "without": ["skill_sprint", "skill_slide", "skill_dash"],
+	api.character({"id": "hex", "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "camera": CAMERA, "without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"hex_guns": 1, "hex_rail": 1, "hex_mortar": 1, "hex_leap": 1, "surface_grip": 1, "hot_swap": 1,
 			"hex_overrun": 1},
 		"vfx": {"tracer": "hex_tracer"},
