@@ -1,18 +1,23 @@
 class_name ChartTable
 extends Node3D
-## Client, looks only: what lies on the chart table of the ship's compartment (ShipBayView; the stone table itself is
-## the "table" of its model). The land of the planet flown to rises out of its top from the heights of the level being
-## made ready (LevelPrep), with its water, the great structures as small stones and the landing place; over it stand the
-## planet's name, its mood and a line. Until the heights are there the top lies flat. A planet whose generator cannot run
-## on a thread is never made ahead, so its table stays flat. The colours are the keys "chart*" of ShipBayView.LOOK, so
+## Client, looks only: the picture of light over the chart table of the ship's hall (ShipBayView; the projector itself is
+## the "table" of its model). The land of the planet flown to rises in it from the heights of the level being made ready
+## (LevelPrep), with its water, the great structures as small stones and the landing place; over it stand the planet's
+## name, its mood and a line. Until the heights are there it lies flat. A planet whose generator cannot run on a thread is
+## never made ahead, so its picture stays flat. The colours are the keys "chart*" of ShipBayView.LOOK, so
 ## the hook "flight.look" may change them.
 
 const SHADER := preload("res://src/client/chart.gdshader")
 ## Cells of the relief's grid to a side, and metres of it on the table.
 const CELLS := 96
-const SIDE := 2.5
-## Height of the relief's ground over the floor: just over the table's top, inside its rim.
-const TOP := 0.945
+const SIDE := 3.0
+## It is cut round, to this radius: the projector's bed.
+const REACH := 1.6
+## Height of the relief's ground over the floor: the picture hangs just over the projector's rim.
+const TOP := 1.12
+## The light that stands round it: how high, and how much of it there is at its foot.
+const VEIL := 0.6
+const VEIL_SHARE := 0.06
 ## How much of the border's ring is shown round the map, how much steeper than it is the land stands and how high at
 ## the most, metres.
 const MARGIN := 1.14
@@ -167,7 +172,8 @@ func _show_land() -> void:
 	var spawn := _layout.spawn_rect.get_center()
 	_ground.set_shader_parameter("landing", (spawn + Vector2(half, half)) / (half * 2.0))
 	var planet: PlanetDef = Content.planets.get(_info.planet)
-	_put_stones(stones_of(_layout, PlanetDef.pieces_of(planet), _values, high))
+	_put_stones(stones_of(_layout, PlanetDef.pieces_of(planet), _values, high).filter(
+		func(stone: Array) -> bool: return Vector2(stone[0].x, stone[0].z).length() < REACH * 0.9))
 
 
 ## The great structures of `layout` as stones on the table: [where each stands, its size]. `values`: of level_values,
@@ -186,11 +192,11 @@ static func stones_of(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef
 		if not great.has(placement.id) or out.size() >= STONES or absf(at.x) > half or absf(at.z) > half:
 			continue
 		var wide := Vector2(placement.size) * LevelPieceDef.BLOCK * scale_to * 0.6
-		var tall := clampf(maxf(wide.x, wide.y) * 1.3, 0.05, 0.17)
+		var tall := clampf(maxf(wide.x, wide.y) * 1.3, 0.05, 0.15)
 		var i := clampi(roundi((at.x + half) / (half * 2.0) * CELLS), 0, CELLS)
 		var j := clampi(roundi((at.z + half) / (half * 2.0) * CELLS), 0, CELLS)
 		out.append([Vector3(at.x * scale_to, values[(j * (CELLS + 1) + i) * 2] * high, at.z * scale_to),
-			Vector3(clampf(wide.x, 0.035, 0.16), tall, clampf(wide.y, 0.035, 0.16))])
+			Vector3(clampf(wide.x, 0.03, 0.11), tall, clampf(wide.y, 0.03, 0.11))])
 	return out
 
 
@@ -198,6 +204,7 @@ func _put_relief() -> void:
 	_ground = ShaderMaterial.new()
 	_ground.shader = SHADER
 	_ground.set_shader_parameter("side", SIDE)
+	_ground.set_shader_parameter("reach", REACH)
 	for key: String in ["land", "high", "water", "landing"]:
 		_ground.set_shader_parameter(key + "_color", _look["chart_" + key])
 	_ground.set_shader_parameter("light_color", _look.light_color)
@@ -210,14 +217,44 @@ func _put_relief() -> void:
 	add_child(land)
 
 
-## A low light from the window's side, so that the shape of the land reads.
+## What the picture throws on the hall, and the thin light that stands up from the projector's rim round it.
 func _put_light() -> void:
 	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(-1.3, TOP + 0.8, -1.1)
+	lamp.position = Vector3(0.0, TOP + 0.9, 0.0)
 	lamp.light_color = _look.light_color
-	lamp.light_energy = 1.6
-	lamp.omni_range = 4.0
+	lamp.light_energy = 1.4
+	lamp.omni_range = 4.5
 	add_child(lamp)
+	var veil := MeshInstance3D.new()
+	veil.name = "Veil"
+	veil.mesh = _veil()
+	var light := StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	light.cull_mode = BaseMaterial3D.CULL_DISABLED
+	light.vertex_color_use_as_albedo = true
+	light.albedo_color = _look.light_color
+	light.disable_receive_shadows = true
+	veil.material_override = light
+	veil.position.y = TOP - 0.06
+	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(veil)
+
+
+## A round wall without thickness whose colour runs out upwards.
+static func _veil() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 48
+	for i in sides:
+		var a := Vector3(sin(TAU * i / sides), 0.0, cos(TAU * i / sides)) * (REACH + 0.04)
+		var b := Vector3(sin(TAU * (i + 1) / sides), 0.0, cos(TAU * (i + 1) / sides)) * (REACH + 0.04)
+		var up := Vector3.UP * VEIL
+		for corner: Vector3 in [a, b, b + up, a, b + up, a + up]:
+			var share := VEIL_SHARE if corner.y <= 0.0 else 0.0
+			st.set_color(Color(share, share, share))
+			st.add_vertex(corner)
+	return st.commit()
 
 
 ## The flat grid the land is made of: the same for every planet, built once.
@@ -273,9 +310,10 @@ static func stone_mesh() -> ArrayMesh:
 
 func _put_stones(stones: Array) -> void:
 	var block := stone_mesh()
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = (_look.chart_high as Color).lightened(0.06)
-	stone.roughness = 0.9
+	var stone := ShaderMaterial.new()
+	stone.shader = RouteChart.SHADER
+	stone.set_shader_parameter("color", _look.chart_high)
+	stone.set_shader_parameter("energy", 0.9)
 	block.surface_set_material(0, stone)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -305,10 +343,10 @@ func _raise_stones(rise: float) -> void:
 
 func _put_words() -> void:
 	var found := words(_info)
-	var rows := [["Next", Describe.t("FLIGHT_CHART_NEXT"), 42, UiStyle.dim, 2.45],
-		["Planet", found[0], 120, UiStyle.bone, 2.21],
-		["Mood", found[1], 72, UiStyle.spirit, 1.94],
-		["Line", found[2], 50, UiStyle.dim, 1.72]]
+	var rows := [["Next", Describe.t("FLIGHT_CHART_NEXT"), 42, UiStyle.dim, 2.55],
+		["Planet", found[0], 120, UiStyle.bone, 2.31],
+		["Mood", found[1], 72, UiStyle.spirit, 2.04],
+		["Line", found[2], 50, UiStyle.dim, 1.82]]
 	for row: Array in rows:
 		var label := get_node_or_null(NodePath(str(row[0]))) as Label3D
 		if label == null:

@@ -103,7 +103,7 @@ func _player(peer: int) -> Player:
 	var p: Player = _world.players.get(peer)
 	if p == null:
 		p = _world._create_player(peer, "T%d" % peer, false, Vector3.ZERO)
-		_world.set_character(p, "spearman")
+		_world.set_character(p, "navij")
 		p.hp = p.stats.max_health
 		p.mana = p.stats.max_mana
 	return p
@@ -247,8 +247,8 @@ func _check_items() -> void:
 	_world.objects.roll_item("common", {"white": 1.0}, [], p)
 	_world.objects.roll_item("common", {"white": 1.0})
 	_check("chest.roll is told for whom", _rolled_for, [_me(p), {"kind": "none", "id": 0}])
-	_check("max_copies and characters are in the room left", [(Content.items.t_crown as ItemDef).room("spearman", 1),
-		(Content.items.t_bow_charm as ItemDef).room("spearman", 0), (Content.items.armor_plate as ItemDef).room("x", 9) > 1000],
+	_check("max_copies and characters are in the room left", [(Content.items.t_crown as ItemDef).room("navij", 1),
+		(Content.items.t_bow_charm as ItemDef).room("navij", 0), (Content.items.armor_plate as ItemDef).room("x", 9) > 1000],
 		[1, 0, true])
 
 
@@ -324,7 +324,7 @@ func _check_forms() -> void:
 		_world.builds.joining("shapeshifter", p.save_state()), _world.builds.next_run_character(p)],
 		["", "shifted_machine", "shapeshifter"])
 	_press_ability(p, "shift_back")
-	_check("back again", [p.character, p.items.armor_plate, p.items.has("walker_guns")], ["shapeshifter", 2, false])
+	_check("back again", [p.character, p.items.armor_plate, p.items.has("hex_guns")], ["shapeshifter", 2, false])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

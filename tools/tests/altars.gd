@@ -375,7 +375,7 @@ func _note() -> Array:
 
 func _player(peer: int, pos: Vector3) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, pos)
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 	p.hp = p.stats.max_health
 	return p
 

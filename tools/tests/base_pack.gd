@@ -6,6 +6,9 @@ extends Node
 
 const ROLLS := 20000
 
+## Stats a card betters by lowering them.
+const LESS_IS_MORE := ["cooldown_pct", "mana_cost_pct"]
+
 var _world: World
 var _frames := 0
 var _failed := 0
@@ -43,13 +46,14 @@ func _check_cards() -> void:
 				wrong.append(key)
 		if HudStyle.icon(def.mod_id, def.id) == null:
 			wrong.append("icon")
-		if def.stats.is_empty() or not def.values.is_empty() or def.ability != "":
+		# Those with numbers of their own make one stat out of another (BasePack._link): bigger_packs has them.
+		if def.stats.is_empty() and def.values.is_empty() or def.ability != "" or not def.triggers.is_empty():
 			wrong.append("not a plain stat card")
 		if not def.chest_allowed:
 			wrong.append("not in chests")
 		for stat: String in def.stats:
 			raised[stat] = true
-			if not Content.stats.has(stat) or float(def.stats[stat]) <= 0.0:
+			if not Content.stats.has(stat) or float(def.stats[stat]) * (-1.0 if stat in LESS_IS_MORE else 1.0) <= 0.0:
 				wrong.append(stat)
 		var text := Describe.item(def, 3)
 		for stat_id: String in def.stats:
@@ -59,7 +63,7 @@ func _check_cards() -> void:
 					wrong.append("the text lacks %s %s" % [stat_id, amount])
 		for stacks: int in [1, 3]:
 			var short := Describe.short(def, stacks)
-			if not short.begins_with(Describe.t(def.short_key)):
+			if def.values.is_empty() and not short.begins_with(Describe.t(def.short_key)) or "{" in short:
 				wrong.append("no short phrase")
 			for stat_id: String in def.stats:
 				var stat: StatDef = Content.stats[stat_id]
@@ -71,7 +75,7 @@ func _check_cards() -> void:
 		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
-	_check("cards per rarity", per_rarity, {"white": 6, "green": 6, "red": 3})
+	_check("cards per rarity", per_rarity, {"white": 8, "green": 8, "red": 7})
 	var archived := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base" and d.archived)
 	_check("the archived cards are still there", archived.size(), 9)
 	_check("... nothing gives them", archived.filter(func(d: ItemDef) -> bool: return d.chest_allowed or d.enemy_allowed), [])

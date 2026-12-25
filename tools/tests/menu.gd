@@ -23,7 +23,7 @@ func _ready() -> void:
 func _run() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	Net.args["character"] = "walker"  # as remembered from the last game
+	Net.args["character"] = "hex"  # as remembered from the last game
 	var menu := MainMenu.new()
 	layer.add_child(menu)
 	menu.play_requested.connect(func(n: String) -> void: _plays.append(n))
@@ -32,15 +32,15 @@ func _run() -> void:
 	_check_column()
 	_check("the menu has its stage", menu.stage != null and menu.stage.hero != null, true)
 	_check("the stage's camera is current", get_viewport().get_camera_3d() == menu.stage.camera, true)
-	_check("the remembered character stands on the stage", _on_stage(menu.stage), ["walker", true])
+	_check("the remembered character stands on the stage", _on_stage(menu.stage), ["hex", true])
 	menu.show_select()
-	_check("... and in the selection", _on_stage(menu.stage), ["walker", true])
+	_check("... and in the selection", _on_stage(menu.stage), ["hex", true])
 	# Chosen elsewhere meanwhile (the lobby): the selection follows.
 	menu.show_home()
-	Net.args["character"] = "spearman"
+	Net.args["character"] = "navij"
 	menu.show_select()
 	_check("the selection shows the latest choice", [_on_stage(menu.stage), menu.select._chosen.id],
-		[["spearman", false], "spearman"])
+		[["navij", false], "navij"])
 
 	for size in SIZES:
 		get_window().size = size
@@ -103,12 +103,12 @@ func _run() -> void:
 
 	layer.visible = false
 	_check("a hidden menu has no stage", menu.stage == null and get_viewport().get_camera_3d() == null, true)
-	Net.args["character"] = "walker"
+	Net.args["character"] = "hex"
 	layer.visible = true
 	menu.show_home()
 	await _frames(2)
 	_check("the stage is back with the menu", menu.stage != null and menu.select.stage == menu.stage, true)
-	_check("... with the chosen character on it", _on_stage(menu.stage), ["walker", true])
+	_check("... with the chosen character on it", _on_stage(menu.stage), ["hex", true])
 	await _check_vista(menu.stage)
 	print("[test] menu: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)

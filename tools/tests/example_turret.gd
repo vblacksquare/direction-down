@@ -40,7 +40,7 @@ func _run() -> void:
 	_flatten()
 	var home := Vector3(0.0, 0.0, 20.0)
 	_p = _world._create_player(1, "T1", false, home)
-	_world.set_character(_p, "spearman")
+	_world.set_character(_p, "navij")
 	_check_turret()
 	_check_cart()
 	print("[test] example_turret: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))

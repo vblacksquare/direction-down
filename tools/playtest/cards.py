@@ -2,7 +2,7 @@
 """Weighs every card against the others: the same seeds are played with three copies of it in hand from the start,
 and without it. A short run on one planet, so that the card is most of what differs.
 
-    python3 tools/playtest/cards.py OUT --from RECORDS [--team spearman] [--copies 3] [--seeds 8] [--jobs 4]
+    python3 tools/playtest/cards.py OUT --from RECORDS [--team navij] [--copies 3] [--seeds 8] [--jobs 4]
     python3 tools/playtest/cards.py OUT --table
 
 The enemies the hero meets are what limits the damage of an ordinary run; for a bench of damage make them
@@ -35,7 +35,8 @@ def cards_of(folder: Path) -> dict:
     return out
 
 
-def measures(record: dict) -> dict:
+def measures(record: dict, name: str = "") -> dict:
+    """`name`: the card given, or a pair of them "a+b"; "own" is what the end screen would credit to it."""
     ttk_n = sum(n for n, _ in record["ttk"].values())
     ttk_s = sum(s for _, s in record["ttk"].values())
     minutes = max(record["time"] / 60.0, 0.1)
@@ -44,6 +45,7 @@ def measures(record: dict) -> dict:
         "kills": sum(s["kills"] for s in record["stages"]) / minutes,
         "ttk": ttk_s / max(ttk_n, 1),
         "taken": sum(record["taken"].values()) / minutes,
+        "own": sum(hero["dealt"].get(card, 0.0) for hero in record["heroes"] for card in name.split("+")) / record["time"],
         "died": 1.0 if record["outcome"] == "dead" else 0.0,
     }
 
@@ -52,7 +54,7 @@ def show(out: Path) -> None:
     runs = {}
     for path in out.glob("*.jsonl"):
         name, seed = path.stem.rsplit("_", 1)
-        runs.setdefault(name, {})[int(seed)] = measures(json.loads(path.read_text()))
+        runs.setdefault(name, {})[int(seed)] = measures(json.loads(path.read_text()), name)
     base = runs.pop("base", None)
     if not base:
         print("no baseline")
@@ -67,11 +69,13 @@ def show(out: Path) -> None:
         for key in ["dps", "kills", "ttk", "taken"]:
             ratio[key] = (sum(seeds[s][key] for s in common) + 1e-9) / (sum(base[s][key] for s in common) + 1e-9)
         died = sum(seeds[s]["died"] for s in common) - sum(base[s]["died"] for s in common)
+        own = sum(seeds[s]["own"] for s in common) / len(common)
         pack, rarity = info.get(card, ["-", "-"])
         rows.append([card, pack, rarity, len(common), "%.2f" % ratio["dps"], "%.2f" % ratio["kills"],
-                     "%.2f" % ratio["ttk"], "%.2f" % ratio["taken"], "%+d" % died])
+                     "%.2f" % ratio["ttk"], "%.2f" % ratio["taken"], "%+d" % died, "%.1f" % own])
     rows.sort(key=lambda r: (r[2], -float(r[4])))
-    table(["card", "pack", "rarity", "seeds", "damage", "kills", "time to kill", "damage taken", "deaths"], rows)
+    table(["card", "pack", "rarity", "seeds", "damage", "kills", "time to kill", "damage taken", "deaths",
+           "its own damage a second"], rows)
 
 
 def main() -> int:
@@ -79,7 +83,7 @@ def main() -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--from", dest="source", type=Path)
     parser.add_argument("--cards")
-    parser.add_argument("--team", default="spearman")
+    parser.add_argument("--team", default="navij")
     parser.add_argument("--copies", type=int, default=3)
     parser.add_argument("--seeds", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=7.0)

@@ -110,7 +110,7 @@ void fragment() {
 		float metal = (0.35 + 0.65 * orm.b) * orm.r * shine;
 		// Painted on, not mirrored: it takes the colour of whatever light there is and is gone in the dark.
 		c += glint(n, VIEW) * metal;
-		light += glow_mid.rgb * (1.0 - smoothstep(-0.46, -0.42, reflect(-VIEW, n).y)) * metal * 0.03;
+		light += glow_mid.rgb * (1.0 - smoothstep(-0.46, -0.42, reflect(-VIEW, n).y)) * metal * 0.015;
 	}
 	ALBEDO = c;
 	EMISSION = light * glow_left;

@@ -13,6 +13,7 @@ func _init(p_world: World) -> void:
 
 ## Server: see World.set_character.
 func set_character(p: Player, character_id: String, keep_items: bool) -> void:
+	character_id = FormerIds.hero(character_id)
 	var def := Content.character(character_id)
 	if character_id != "" and not Content.characters.has(character_id):
 		push_warning("[characters] no character '%s': %s gets the default one" % [character_id, p.player_name])

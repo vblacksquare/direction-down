@@ -135,6 +135,7 @@ What `api.after` returns.
 | `func ref_alive(r: Dictionary) -> bool` | Of a body reference: whether it lives |
 | `func ref_invulnerable(r: Dictionary) -> bool` | ... whether nothing can hurt it now (since API 1.25) |
 | `func ref_stats(r: Dictionary) -> Dictionary` | ... its stats |
+| `func ref_max_health(r: Dictionary) -> float` | ... its full health (since 1.27) |
 | `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
@@ -530,6 +531,8 @@ Static.
 | --- | --- |
 | `func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float, p_data: Dictionary = {}) -> int` | Fires one |
 | `func explode(shooter: Dictionary, hits_enemies: bool, at: Vector3, radius: float, p_damage: float, damage_type: String = "physical", proc: float = 0.0, color: Color = Color(1.0, 0.5, 0.15), look: String = "") -> Array[Dictionary]` | Damage to all in a radius |
+| `func hostile_near(body: Dictionary, at: Vector3, radius: float, most: int = 1) -> Array[int]` | Since API 1.27: the ids of the shots in the air that could hurt a body, the nearest first |
+| `func shoot_down(id: int) -> Vector3` | Since API 1.27: takes one out of the air; where it was |
 
 ### ThrownWeapons
 
@@ -593,6 +596,8 @@ Static, on the server.
 | --- | --- |
 | `static func apply(world: World, source: Dictionary, target: Dictionary, id: String, duration: float = -1.0, power: float = 1.0, stacks: int = 1, item: String = "") -> bool` |  |
 | `static func stacks(world: World, body: Dictionary, id: String) -> int` |  |
+| `static func prolong(world: World, target: Dictionary, id: String, duration: float) -> void` | Since API 1.27: lets the stacks an effect already has on a body last longer |
+| `static func index_of(id: String) -> int` | Since API 1.27: the number an effect goes by in `Player.effects` |
 
 ### Barriers
 
@@ -620,6 +625,7 @@ Static, on the server.
 | `var max_enemies` | The most enemies alive at once |
 | `var credits` | What it has to spend |
 | `var alarms: Alarms` | Its Alarms |
+| `func call_one(at: Vector3, elite: bool = false) -> int` | Since API 1.27: spawns one of those it could buy now, for free; its slot, or -1 |
 
 ### Dials
 

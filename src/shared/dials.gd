@@ -39,8 +39,14 @@ const RULES := {
 	"difficulty_per_stage": [0.2, 0.0, 5.0],
 	# The director's income a second: base + per difficulty, times 1 + per player after the first; and how many
 	# enemies it may buy in one tick.
-	"director_rate_base": [1.5, 0.0, 100.0], "director_rate_per_difficulty": [1.5, 0.0, 100.0],
-	"director_rate_per_player": [0.5, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	"director_rate_base": [1.25, 0.0, 100.0], "director_rate_per_difficulty": [1.25, 0.0, 100.0],
+	"director_rate_per_player": [0.35, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	# The pace of a level (SpawnWaves): the seconds of calm it begins with and the share of the income that comes in
+	# them; then the seconds from wave to wave (0: an even stream), the share of the income that comes in waves, how long
+	# one takes to arrive, how much larger than the first each further one is, and at most.
+	"calm_time": [60.0, 0.0, 3600.0], "calm_rate": [0.25, 0.0, 10.0],
+	"spawn_wave_every": [35.0, 0.0, 3600.0], "spawn_wave_share": [0.7, 0.0, 1.0], "spawn_wave_time": [6.0, 0.0, 600.0],
+	"spawn_wave_growth": [0.1, 0.0, 10.0], "spawn_wave_growth_max": [1.0, 0.0, 100.0],
 	# Where enemies appear: metres from a player, tries to find a place out of sight, and half the view cone
 	# (degrees) that counts as sight.
 	"enemy_spawn_near": [25.0, 0.0, 200.0], "enemy_spawn_far": [40.0, 1.0, 200.0],

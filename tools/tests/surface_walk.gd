@@ -24,7 +24,7 @@ const ROOF_Y := 4.0
 ## A row of ledges to run over: how high each is.
 const LEDGES := [0.15, 0.3, 0.45, 0.6, 0.9]
 const LEDGES_X := -30.0
-## Things to run over from every side, as big next to the body here as a chest and a barrel are next to the Walker.
+## Things to run over from every side, as big next to the body here as a chest and a barrel are next to Hex.
 const CHEST := Vector3(-60.0, 0.0, 0.0)
 const BARREL := Vector3(-80.0, 0.0, 0.0)
 const PILLAR := Vector3(30.0, 0.0, 0.0)
@@ -469,7 +469,7 @@ func _reset(at: Vector3, yaw: float = 0.0) -> void:
 	_body.position = at
 	_body.velocity = Vector3.ZERO
 	_state = PlayerMotor.new_state()
-	_stats = StatBlock.compute({}, Content.innate_items("walker"))  # no sprint: one pace
+	_stats = StatBlock.compute({}, Content.innate_items("hex"))  # no sprint: one pace
 	_stats["surface_walk"] = 1.0
 	_steps(3, Vector2.ZERO)
 

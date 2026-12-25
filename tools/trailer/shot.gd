@@ -96,7 +96,7 @@ func fight(p: Player, t: float, delta: float, post := Vector2.INF, least := 0.0)
 		var off := sight(p, foe)
 		if absf(angle_difference(see.x, off.x)) < 0.15:
 			var beat := fmod(t + p.peer_id % 7 * 0.21, 3.0)
-			if p.character == "walker":
+			if p.character == "hex":
 				pressed.append(ability("rail_shot" if beat < 0.1 else "twin_guns"))
 			elif beat < 0.5:
 				pressed.append(ability("spear_throw"))
@@ -108,7 +108,7 @@ func fight(p: Player, t: float, delta: float, post := Vector2.INF, least := 0.0)
 		if home.length() > 1.2:
 			var way := Basis(Vector3.UP, -see.x) * Vector3(home.x, 0.0, home.y).normalized()
 			move = Vector2(way.x, way.z)
-	var buttons := NetConst.BTN_RELOAD if p.character != "walker" and fmod(t + p.peer_id % 5 * 0.3, 1.5) < 0.05 else 0
+	var buttons := NetConst.BTN_RELOAD if p.character != "hex" and fmod(t + p.peer_id % 5 * 0.3, 1.5) < 0.05 else 0
 	return frame(p, move, see.x, see.y, buttons, pressed)
 
 

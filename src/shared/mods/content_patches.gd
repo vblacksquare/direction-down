@@ -86,6 +86,8 @@ static func queue(info: ModInfo, op: String, kind: String, target: Variant, fn: 
 	if not (target is String or target is Callable):
 		Mods.report("%s: %s: takes an id, \"*\" or func(def) -> bool" % [info.id, what])
 		return
+	if target is String:
+		target = FormerIds.hero(target) if known == "character" else FormerIds.today(target)
 	if target is Callable and not ModLint.takes(target, 1):
 		Mods.report("%s: %s: the filter takes one argument, the definition" % [info.id, what])
 		return

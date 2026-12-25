@@ -99,24 +99,24 @@ surface, and for just under a second as the local player plunges in (the water s
 | `bolt_cast` | the ghost hand | a laser and a zap, a breath of glass and voices | 4 |
 | `dash` | the strafe | a push, and a take-off 0.12 s in | 3 |
 | `slide` | while sliding on the ground (`PlayerSounds`) | a wet ghostly rush | loop |
-| `mage_fire` | the mage's fire (leaves the ground 0.28 s in) | a rising hum, a thump and a roar all round | 3 |
-| `mage_spread` | fire running over her sea of blood | a wide soft whoosh, wet crackle under it | 2 |
-| `mage_beam` | while her beam of blood is held (`WeaponDef.loop_sound`) | a wet jet that swells with the two knocks of a heart | loop |
-| `mage_sea` | her ultimate (0.5 s in) | a long breath in, a wet crack and a deep thick gulp, slow bubbles and a low ring | 1 |
+| `ruda_fire` | the mage's fire (leaves the ground 0.28 s in) | a rising hum, a thump and a roar all round | 3 |
+| `ruda_spread` | fire running over her sea of blood | a wide soft whoosh, wet crackle under it | 2 |
+| `ruda_beam` | while her beam of blood is held (`WeaponDef.loop_sound`) | a wet jet that swells with the two knocks of a heart | loop |
+| `ruda_sea` | her ultimate (0.5 s in) | a long breath in, a wet crack and a deep thick gulp, slow bubbles and a low ring | 1 |
 | `ability_denied` | a press with no mana or no charge | two dry low blips | 1 |
 | `ability_ready` | an ability with a cooldown of 4 s or more has a charge again, after at least 1.5 s with none; not a primary attack or a weapon; several at once are one (`PlayerSounds`) | one small glass note over a soft knock | 1 |
 | `mine_lay` | a card's charge is set on the ground (Hex's Tripwire after a leap, `seekers.gd`); `rocket_blast` is its end | a catch thrown, then three ticks, quicker each time | 2 |
 
-The Walker is steel and hydraulics (all from recordings):
+Hex is steel and hydraulics (all from recordings):
 
 | Id | When | Sounds like | Files |
 |---|---|---|---|
-| `walker_shot` | its twin guns | a short heavy shot, the barrel's iron, the recoil taken up | 4 |
-| `walker_rail` | the rail shot | the turret rising on a ram, then a dull electric discharge and a heavy blow | 2 |
-| `walker_mortar` | the mortar | a ram, then a hollow barrel thumping the shell out | 2 |
-| `walker_leap` | the leap | rams letting go and a push of air | 2 |
-| `walker_overrun` | the ultimate | straining rams, a blow at 0.38 s, the barrels beginning to turn | 1 |
-| `walker_step` | each foot (`rig.step_sound`) | three dull steel toes and the weight on them | 6 |
+| `hex_shot` | its twin guns | a short heavy shot, the barrel's iron, the recoil taken up | 4 |
+| `hex_rail` | the rail shot | the turret rising on a ram, then a dull electric discharge and a heavy blow | 2 |
+| `hex_mortar` | the mortar | a ram, then a hollow barrel thumping the shell out | 2 |
+| `hex_leap` | the leap | rams letting go and a push of air | 2 |
+| `hex_overrun` | the ultimate | straining rams, a blow at 0.38 s, the barrels beginning to turn | 1 |
+| `hex_step` | each foot (`rig.step_sound`) | three dull steel toes and the weight on them | 6 |
 
 ## Hits and the player's body
 

@@ -2,12 +2,23 @@ extends RefCounted
 ## The vows pack: each card gives one thing and takes another. The price is a stat below zero, or said in the text (the
 ## value "price"). Every number is per copy or said to be fixed, and grows linearly.
 
+const CardKit := preload("card_kit.gd")
+
 const PACK := "vows"
 const COLOR := Color("#b08a6a")
+const RAPTURE := Color(1.0, 0.45, 0.75)
+const WARD := Color(0.35, 0.7, 1.0)
+const DUST := Color(0.9, 0.6, 0.35)
 
 
 static func register(api: ModApi) -> void:
 	api.pack({"id": PACK, "color": COLOR})
+	# One stack a percent; the pay comes after.
+	api.effect({"id": "ecstasy", "color": RAPTURE, "priority": 4, "duration": 6.0, "max_stacks": 250,
+		"stats": {"damage_pct": 1.0, "move_speed_pct": 0.5}, "buff": true})
+	api.effect({"id": "hangover", "color": Color(0.45, 0.42, 0.5), "priority": 4, "duration": 4.0,
+		"stats": {"damage_pct": -30.0, "move_speed_pct": -20.0}, "buff": false})
+	api.effect({"id": "arena", "color": DUST, "priority": 1, "duration": 1.0, "max_stacks": 250, "stats": {"damage_pct": 1.0}, "buff": true})
 	# --- White ---
 	_card(api, "vow_weight", "white", {"armor": 10.0, "move_speed_pct": -10.0})
 	_card(api, "vow_fever", "white", {"attack_speed_pct": 30.0, "max_health": -20.0})
@@ -19,6 +30,8 @@ static func register(api: ModApi) -> void:
 		{"bonus": [40.0, 40.0, "%"], "from": [14.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_closeness", "white", {"damage_pct": -10.0}, {"damage_bonus": _near},
 		{"bonus": [40.0, 40.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
+	_card(api, "vow_fasting", "white", {"damage_pct": 22.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
+	_card(api, "vow_precision", "white", {"crit_chance": 14.0, "crit_mult": 0.25, "damage_pct": -8.0})
 	# --- Green ---
 	_card(api, "vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
 	_card(api, "vow_blood", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0, "max_health": -30.0})
@@ -26,11 +39,23 @@ static func register(api: ModApi) -> void:
 		{"bonus": [60.0, 60.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_open_wound", "green", {"crit_chance": 25.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})
 	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [40.0, 40.0, "%"], "price": [40.0, 0.0]})
+	_card(api, "vow_prayer", "green", {"cooldown_pct": -30.0, "attack_speed_pct": -20.0})
+	_card(api, "vow_mountain", "green", {"max_health": 90.0, "size_pct": 15.0, "move_speed_pct": -12.0})
 	# --- Red ---
 	_card(api, "vow_luck", "red", {"luck": 1.0, "damage_pct": -15.0})
 	_card(api, "vow_last_day", "red", {"damage_pct": 90.0, "max_health": -45.0})
 	_card(api, "vow_storm", "red", {"armor": -8.0}, {"ability": _storm},
 		{"damage": [80.0, 80.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
+	_card(api, "vow_hollow", "red", {"max_health": -50.0}, {"tick": _hollow, "hurt": _hollow_hurt},
+		{"barrier": [130.0, 130.0], "calm": [3.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "vow_challenge", "red", {}, {"loot": _challenge, "tick": _challenge_won},
+		{"foes": [3.0, 0.0], "cards": [1.0, 1.0], "wait": [40.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "vow_ecstasy", "red", {}, {"ability": _rapture, "tick": _sobered},
+		{"bonus": [80.0, 80.0, "%"], "speed": [40.0, 40.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"], "price": [30.0, 0.0, "%"],
+			"after": [4.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "vow_arena", "red", {}, {"tick": _arena},
+		{"bonus": [70.0, 70.0, "%"], "price": [35.0, 0.0, "%"], "radius": [9.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+			"wait": [20.0, 0.0, "UNIT_SECONDS"]})
 
 
 ## Not for enemies: what a card takes was weighed against a hero.
@@ -96,3 +121,92 @@ static func _storm(t: ItemTriggers.Trigger) -> void:
 	t.arcs(at, bodies)
 	for body in bodies:
 		t.deal(body, t.value("damage"))
+
+
+# --- The later cards ---------------------------------------------------------
+
+static func _fasting(t: ItemTriggers.Trigger) -> float:
+	return -t.value("price") / 100.0
+
+
+static func _hollow_hurt(t: ItemTriggers.Trigger) -> void:
+	t.notes()["hurt"] = t.world.run_time
+
+
+## The shell in the place of the flesh: whole again after a short calm, and kept so.
+static func _hollow(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	if t.world.run_time - float(notes.get("hurt", -INF)) < t.value("calm") or not CardKit.rested(t, "beat", 1.0):
+		return
+	if Barriers.amount(t.world, t.owner, "any") < t.value("barrier") * 0.5:
+		t.show("burst", t.world.ref_pos(t.owner), {"kind": "shield", "color": WARD})
+	t.barrier(t.value("barrier"), 20.0, t.value("barrier"))
+
+
+## The chest calls its guards, one of them an elite; when all have fallen it gives once more.
+static func _challenge(t: ItemTriggers.Trigger) -> void:
+	var def: MapObjectDef = Content.map_objects.get(t.loot.get("def_id", ""))
+	var rarities: Dictionary = t.loot.get("rarities", {})
+	if def == null or rarities.is_empty() or not CardKit.rested(t, "rest", t.value("wait")):
+		return
+	var codes: Array = []
+	var turn := t.world.rng.randf() * TAU
+	for k in int(t.value("foes")):
+		var a := turn + TAU * k / t.value("foes")
+		var spot := t.position + Vector3(cos(a), 0.0, sin(a)) * 6.0
+		spot.y = t.world.level.height_at(spot.x, spot.z)
+		var slot := t.world.director.call_one(spot, k == 0)
+		if slot >= 0:
+			codes.append(t.world.encode_ref({"kind": "enemy", "id": slot}))
+	if codes.is_empty():
+		return
+	t.show("shockwave", t.position, {"radius": 7.0, "color": DUST, "duration": 2.5})
+	t.world.push_event(["msg", t.owner.id, "HUD_VOW_CHALLENGE"])
+	(t.notes().get_or_add("called", []) as Array).append({"codes": codes, "at": t.position, "tier": def.roll_tier, "rarities": rarities})
+
+
+static func _challenge_won(t: ItemTriggers.Trigger) -> void:
+	var called: Array = t.notes().get("called", [])
+	for one: Dictionary in called.duplicate():
+		if one.codes.any(func(code: int) -> bool: return t.world.ref_alive(t.world.decode_ref(code))):
+			continue
+		called.erase(one)
+		var p := CardKit.player(t)
+		for k in mini(int(t.value("cards")), 5):
+			var id := t.world.objects.roll_item(one.tier, one.rarities, [], p)
+			if id != "":
+				t.world.pickups.launch(id, one.at, p)
+
+
+static func _rapture(t: ItemTriggers.Trigger) -> void:
+	if not CardKit.is_spell(t) or not CardKit.rested(t, "rest", t.value("time") + t.value("after")):
+		return
+	t.notes()["until"] = t.world.run_time + t.value("time")
+	t.buff("ecstasy", roundi(t.value("bonus")), t.value("time"))
+	t.show("shockwave", t.world.ref_pos(t.owner), {"radius": 3.5, "color": RAPTURE, "duration": 1.6})
+
+
+static func _sobered(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	if notes.has("until") and t.world.run_time >= float(notes.until):
+		notes.erase("until")
+		Effects.apply(t.world, t.owner, t.owner, "hangover", t.value("after"), 1.0, 1, t.item.id)
+
+
+## A ring for a fair fight: everybody inside strikes harder, whoever he is.
+static func _arena(t: ItemTriggers.Trigger) -> void:
+	if not t.is_player():
+		return
+	var notes := t.notes()
+	var now := t.world.run_time
+	if now >= float(notes.get("until", 0.0)):
+		var here := t.world.ref_pos(t.owner)
+		if t.foes(here, t.value("radius") * 1.5, 1).is_empty() or not CardKit.rested(t, "rest", t.value("wait")):
+			return
+		notes["until"] = now + t.value("time")
+		notes["at"] = CardKit.player(t).position
+		t.show("arena", notes.at, {"important": true, "radius": t.value("radius"), "seconds": t.value("time"), "color": DUST})
+	for friend in t.friends(notes.at, t.value("radius")):
+		CardKit.keep(t, friend, "arena", roundi(t.value("bonus")), 0.6)
+	for body in t.foes(notes.at, t.value("radius"), 32):
+		CardKit.keep(t, body, "arena", roundi(t.value("price")), 0.6)

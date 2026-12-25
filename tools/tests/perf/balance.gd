@@ -10,7 +10,7 @@ extends Node
 
 ## character -> [distance it keeps, {ability id: seconds it holds the button before letting go (0: held all the time)}]
 const HEROES := {
-	"spearman": [8.0, {"spear_throw": 0.7, "hand_bolt": 0.0}],
+	"navij": [8.0, {"spear_throw": 0.7, "hand_bolt": 0.0}],
 	"cyborg": [6.0, {"shotgun_blast": 0.0, "heat_beam": 0.0}],
 	"archer": [11.0, {"bow_shot": 1.0, "hand_bolt": 0.0}],
 }

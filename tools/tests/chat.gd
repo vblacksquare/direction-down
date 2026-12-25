@@ -96,7 +96,7 @@ func _check_notices() -> void:
 	var me := _world._create_player(1, "Me", false, start)
 	var mate := _world._create_player(2, "Mate", false, start + Vector3(1.5, 0.0, 0.0))
 	for p: Player in [me, mate]:
-		_world.set_character(p, "spearman")
+		_world.set_character(p, "navij")
 		p.hp = p.stats["max_health"]
 	var ref := {"kind": "player", "id": 2}
 	_world.on_killed({"kind": "none"}, ref, {})

@@ -70,8 +70,34 @@ func _check_file() -> void:
 	Settings.save()
 	Settings.load_file(_path)
 	_check("... later ones may leave it to the system", Settings.values.language, "")
+	_check_swapped(cfg)
 	# As the next check expects it.
 	cfg.save(_path)
+
+
+## Before version 4 the mage had her fire on the left button and her beam on the right one.
+func _check_swapped(cfg: ConfigFile) -> void:
+	var old := ConfigFile.new()
+	old.parse(cfg.encode_to_text())
+	old.set_value("meta", "version", 3)
+	var load_with := func(fire: String, beam: String) -> Array:
+		old.set_value("keys", "ability_ignition", fire)
+		old.set_value("keys", "ability_artery", beam)
+		old.save(_path)
+		Settings.load_file(_path)
+		return [Settings.bindings.ability_ignition, Settings.bindings.ability_artery]
+	old.set_value("pad_keys", "ability_ignition", "axis:5:1")
+	old.set_value("pad_keys", "ability_artery", "axis:4:1")
+	_check("the mage's fire and beam trade the buttons the game gave them", load_with.call("mouse:1", "mouse:2"), ["mouse:2", "mouse:1"])
+	_check("... on the gamepad too", [Settings.pad_bindings.ability_ignition, Settings.pad_bindings.ability_artery],
+		["axis:4:1", "axis:5:1"])
+	_check("... but not the ones a player chose", load_with.call("key:G", "mouse:2"), ["key:G", "mouse:2"])
+	Settings.load_file(_path)
+	Settings.save()
+	Settings.load_file(_path)
+	_check("... and only once", [Settings.bindings.ability_ignition, Settings.bindings.ability_artery], ["key:G", "mouse:2"])
+	old.set_value("meta", "version", Settings.VERSION)
+	_check("... whoever has put them back keeps them", load_with.call("mouse:1", "mouse:2"), ["mouse:1", "mouse:2"])
 
 
 func _check_rebinding() -> void:

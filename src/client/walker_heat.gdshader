@@ -1,4 +1,4 @@
-// Barrels of the Walker grown hot (WalkerRig): dull red from their tips down, orange where they are hottest, laid over
+// Barrels of Hex grown hot (WalkerRig): dull red from their tips down, orange where they are hottest, laid over
 // their own material. tip and root: the ends of the barrel along its mesh's z.
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;

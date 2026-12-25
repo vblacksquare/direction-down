@@ -42,7 +42,7 @@ func _build() -> void:
 	_world.set_process(false)
 	_world.set_physics_process(false)
 	add_child(_world)
-	_world._s_spawn_player(7, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "spearman")
+	_world._s_spawn_player(7, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "navij")
 	_p = _world.players[7]
 	_p.set_process(false)
 	_p.animator.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

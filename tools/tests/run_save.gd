@@ -61,7 +61,7 @@ func _check_saving_and_going_on() -> void:
 	await _frames(3)
 	var anna := _join(1, "Anna", "cyborg")
 	var boris := _join(2, "Boris", "archer")
-	var clara := _join(3, "Clara", "spearman")
+	var clara := _join(3, "Clara", "navij")
 	_check("nothing is saved before the run has begun", RunSave.exists(_path), false)
 	_tick()
 	var first := _saved()
@@ -259,6 +259,20 @@ func _check_files() -> void:
 		var save := good.duplicate(true)
 		_put(save, bad[1], bad[2])
 		_check("%s is broken" % bad[0], _load(save).error, "broken")
+	# From before API 1.26: a mage's items and what they did, some of it written under today's names too.
+	var mage := good.duplicate(true)
+	_put(mage, ["players", "Anna", "character"], "mage")
+	_put(mage, ["players", "Anna", "items"], {"mage_fire": 1, "mage_hoarded": 6, "ruda_hoarded": 2, "armor_plate": 3})
+	_put(mage, ["stats", "Anna", "sources"], {"mage_beam": 40.0, "ruda_beam": 2.0})
+	_put(mage, ["stats", "Anna", "dot_items"], {"burn": "mage_sea"})
+	_put(mage, ["stats", "Anna", "found"], {"mage_fire": true})
+	_put(mage, ["facts", "Anna"], {"core:mage_pyre": 1})
+	var read := _load(mage)
+	_check("a save with the heroes' former ids is taken", [read.error, RunKeeper.unfit(read.save)], ["", ""])
+	_check("... and says today's", [read.save.players.Anna.character, read.save.players.Anna.items,
+		read.save.stats.Anna.sources, read.save.stats.Anna.dot_items, read.save.stats.Anna.found, read.save.facts.Anna],
+		["ruda", {"ruda_fire": 1, "ruda_hoarded": 8, "armor_plate": 3}, {"ruda_beam": 42.0}, {"burn": "ruda_sea"},
+		{"ruda_fire": true}, {"core:ruda_pyre": 1}])
 	var old := good.duplicate(true)
 	old.level.mode = "story"
 	old.level.options.modifiers = ["last_life"]

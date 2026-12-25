@@ -92,7 +92,7 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 godot --path . -- --connect=127.0.0.1:27015 --perf
 ```
 
-Heroes: Navij the spearman (`spearman`), Hex (`walker`, the Walker in the code and docs), a six-legged machine that runs on walls and ceilings (it walks into a wall to take hold of it, Space pushes off, Ctrl lets go; it has no sprint, slide or dash and leaps instead), and the mage of fire and blood (`mage`), who floats (hold Space to rise, Ctrl to sink; no sprint, slide or dash) and has spells instead of a basic attack.
+Heroes: Navij the spearman (`navij`), Hex (`hex`), a six-legged machine that runs on walls and ceilings (it walks into a wall to take hold of it, Space pushes off, Ctrl lets go; it has no sprint, slide or dash and leaps instead), and Ruda, the mage of fire and blood (`ruda`), who floats (hold Space to rise, Ctrl to sink; no sprint, slide or dash) and has spells instead of a basic attack.
 
 Controls: WASD, mouse, Space jump, walking turns into a run by itself after a moment (Shift: at once), Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab opens and closes the character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
@@ -275,6 +275,9 @@ pressing interact in the zone votes to fly home instead; if more than half of th
 won. Items and gold stay, the dead come back (unless the run has the "one life" modifier), those who joined too late
 to play come in, the clock goes on and every planet is harder than the last.
 
+Every planet begins with about a minute of calm, in which few enemies come. Then they come in waves, one about every
+35 seconds, each larger than the one before.
+
 There are two planets, taken in turn: the Quiet Plains and the Ashen Coast, a drowned harbour coast where the sea comes
 back on a timer, announced first, and slows whoever stands in it, heroes and enemies alike. Terminals, chests, altars
 and camps stand above the high water.
@@ -290,9 +293,11 @@ Somewhere on each planet stand two terminals of the ancients, each with three ca
 takes a copy of a card and gives another of the same rarity. Cards come in packs: stat cards, "Жатва"
 (what happens on a hit and on a kill), "На краю" (power for taking risks), "Арсенал" (rockets, mines and shards),
 "Реквием" (souls, songs and the risen dead), "Бастион" (blows put out and given back), "Реликвии" (old things with a
-will of their own) and the vows (each gives one thing and takes another). A chest draws the pack first, each with the same chance, then a card inside it.
+will of their own) and the vows (each gives one thing and takes another). Each has 23 or 24 cards, seven of them
+legendary: those change how one plays rather than add to a number. A chest draws the pack first, each with the same chance, then a card inside it.
 In the lobby every player switches packs off for themself: what they open gives no card of those, while enemies and the
-terminals carry the packs that at least one player has on.
+terminals carry the packs that at least one player has on. That page (`src/client/pack_picker.gd`) says how each pack
+plays, how many cards of each rarity it has and which are its legendary ones, and opens the pack's cards in full.
 
 What a player walks up to and deals with stands 2 to 3 metres tall, all of it old grey stone of the ancients. One is told
 from the others across the map by its outline and by the light that burns in it (its colour is the same on the minimap),

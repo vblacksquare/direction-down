@@ -102,6 +102,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Dials](#dials)
 - [Rules](#rules)
 - [Game modes and levels](#game-modes-and-levels)
+  - [The pace of a level](#the-pace-of-a-level)
   - [The journey](#the-journey)
   - [Options on the lobby's card](#options-on-the-lobbys-card)
 - [Difficulty and run modifiers](#difficulty-and-run-modifiers)
@@ -762,8 +763,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
-`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd` and `relics_pack.gd` are the
-examples.
+`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd` and
+`vows_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` what they leave standing in the world.
 
 ```gdscript
 api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,
@@ -783,12 +784,18 @@ api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"he
 | `hurt` | Somebody's blow (`t.target`, `t.amount`) has hurt the owner, who lives; not damage over time or items (since API 1.20) | all |
 | `guard` | `func(t) -> float`: such a blow is about to land: the share of it to take off, 1 for all of it; the strongest item counts (since API 1.20) | all |
 | `loot` | Got an item out of a chest or an altar (`t.loot` is what `object.used` was told; since API 1.20) | players |
+| `heal_bonus` | `func(t) -> float`: more healing for the owner, as a share, or less below 0; the shares of all items add up (since API 1.27) | all |
+| `heal` | The owner is healed: `t.amount`, of which `t.over` found no room (since API 1.27) | all |
+| `afflict` | `func(t) -> bool`: `t.target` is about to put the harmful effect `t.effect` on the owner; true keeps it off (since API 1.27) | all |
+
+The two of healing hear nothing of the health that comes back by itself (`health_regen`).
 
 Give a card with only player triggers `enemy_allowed: false`, or enemies are dealt cards that do nothing for them.
 
 `t` (`ItemTriggers.Trigger`) carries `world`, `owner`, `stacks`, `item` and what the trigger is about: `target`,
 `amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite`, `victim` (kill: the enemy's id, since API 1.20);
-`ability`; `air_time` (land); `chain`. Its calls:
+`ability`; `air_time` (land); `chain`; since API 1.27 also `dot` (damage_bonus: this is damage over time), `over` and
+`reason` (healing: `heal`, `lifesteal` or a mod's own) and `effect` (afflict). Its calls:
 
 | Call | What it does |
 | --- | --- |
@@ -800,8 +807,8 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 | `apply(body, effect, power, stacks, duration)` | A status effect of the item's, credited to it. `power` multiplies damage over time |
 | `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
 | `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
-| `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn |
-| `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20) |
+| `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn. `"important": true` in `args` always is (since API 1.27): for what stands there for a while or marks a dangerous place |
+| `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20). With `{}` for a body `look` may name the place in `to` (since API 1.27) |
 | `notes()` | A dictionary the item keeps for this owner until the next level (since API 1.20) |
 | `still_for()` | Seconds the owner has stood on one spot (since API 1.20) |
 | `health_left(body)`, `friends(at, radius)` | The health a body has left, in points; the living players of the owner's side round a point, the owner among them (since API 1.20) |
@@ -824,6 +831,16 @@ Rules the game keeps for every such card:
 - **Load.** Kills are handled 12 a tick, at most 8 effects and 6 damage numbers of items are shown a tick.
 
 The hook `item.trigger` (`world, owner, item, trigger, stacks, cancel`) comes before each of them: watch or stop one.
+
+For cards that touch more than bodies, on the server (since API 1.27):
+
+- `world.projectiles.hostile_near(body, at, radius, most)` gives the ids of the shots in the air that could hurt the body, the
+  nearest first; `world.projectiles.shoot_down(id)` takes one out of the air and returns where it was.
+- `world.director.call_one(at, elite)` spawns, for free, one of the enemies the director could buy now and returns its slot;
+  -1 when the map is full or nobody lives there.
+
+On the client `ZoneAim.circle(color, radius, strength, curtain)` is a circle on the ground, bent over the terrain, for a
+place that does something; `ZoneAim.dress(mark, color, radius, strength)` changes it as it grows or fades (`card_looks.gd`).
 
 ## Damage and barriers
 
@@ -1876,7 +1893,7 @@ crouch down, without them it keeps its height, and it moves in the air as fast a
 slides, and a stun drops it. It climbs no higher than `flight_ceiling` metres above what is under it; `flight_climb`,
 `flight_sink` and `flight_accel` are the other numbers, all in `PlayerMotor.TUNING`; the first three are stats too, so a
 character or an item can have its own. Any item can give it: `"stats": {"flight": 1.0}`. `PlayerMotor.flies(player.stats)` tells who has it, and the model plays its flying clips by
-itself. `mods/core/mage.gd` is a character built on it.
+itself. `mods/core/ruda.gd` is a character built on it.
 
 **Moves of your own** (a grappling hook, a wall run) take part in the step itself. The server and the owning
 client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
@@ -2389,7 +2406,7 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
-`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; the Walker is 0.595):
+`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; Hex is 0.595):
 it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
@@ -2415,7 +2432,7 @@ back from under his foot: `DashTrail`), let go when the windup is over, instead 
 
 ### Machines with legs
 
-A model without clips can be moved by code (since API 1.16): give the character a `rig` (`WalkerRig`; `mods/core/walker.gd` is the full
+A model without clips can be moved by code (since API 1.16): give the character a `rig` (`WalkerRig`; `mods/core/hex.gd` is the full
 example). Every foot stays where it was put down until its turn to step and finds the floor, a wall or an edge by itself,
 the body hangs between the feet on springs, and the turret on top points where the player aims.
 
@@ -2448,7 +2465,7 @@ it hangs now) and `rig.up()`.
 
 ### Cloaks, tails and bodies that float
 
-A character's model can hang and lean by itself (since API 1.20; `mods/core/mage.gd` is the full example):
+A character's model can hang and lean by itself (since API 1.20; `mods/core/ruda.gd` is the full example):
 
 ```gdscript
 api.character({"id": "witch", "model": "models/witch.glb", "items": {"broom": 1},
@@ -2513,7 +2530,7 @@ a clip of the model and, with `at`, the second it is held at (without it the cli
 
 A surface with a texture keeps the material it came with, lit like in any other game, so it stands out among the flat bands of
 light here. `surfaces` (since API 1.20) puts it into the game's cel shading with its own pictures: colour, normals,
-occlusion and metal (the glTF material's), glow. The names are the materials'; `mods/core/mage.gd` is the full example:
+occlusion and metal (the glTF material's), glow. The names are the materials'; `mods/core/ruda.gd` is the full example:
 
 ```gdscript
 api.character({"id": "witch", "model": "models/witch.glb", "items": {"broom": 1},
@@ -2539,7 +2556,7 @@ api.animation({"id": "witch_cast", "clip": "cast", "upper": true, "flare": 1.0})
 
 `"aura": "my_effect"` (an id of `api.vfx`, since API 1.20) is an effect that stays with the character's figure in a match: its
 `play` runs once as the figure is built, with the figure's node as the parent and the player in `args.player`, and goes with
-it. `mods/core/mage_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
+it. `mods/core/ruda_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
 (`args.warmup`) there is no player: show what the effect is made of and stand still.
 
 ### Weapon classes
@@ -2559,7 +2576,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 | `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them); a throw that can be held back: `charge_time` (press to full charge, more than `throw_time`), `charge_speed` (how many times its speed at full charge, 2 by default), `charge_move` (share of the walking speed meanwhile), `charged_sound` |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
-| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.20) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` (its `args`: `color`, `player`, `reach`) returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end. If the node has a property `sunk`, it is told every frame how many metres of the beam are inside the body it ends in; if it has a method `let_go()`, that is called when the beam ends and the node goes by itself (`mods/core/mage_beam.gd`) |
+| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.20) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` (its `args`: `color`, `player`, `reach`) returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end. If the node has a property `sunk`, it is told every frame how many metres of the beam are inside the body it ends in; if it has a method `let_go()`, that is called when the beam ends and the node goes by itself (`mods/core/ruda_beam.gd`) |
 
 All of them: `damage`, `scaling` (stat id → damage added per point of it the wielder has: `{"max_mana": 0.02}`; since API 1.20), `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
 [Items that act](#items-that-act); give what hits many times a second less, what hits seldom more),
@@ -2607,8 +2624,22 @@ their colour, and the ones named `body` and `neon` take the game's.
 - *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws, casts and the bundle at the waist.
 - Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
 
-To dress a character of the game: `Content.characters["spearman"].model = "res://mods/my_mod/models/knight.glb"`,
+To dress a character of the game: `Content.characters["navij"].model = "res://mods/my_mod/models/knight.glb"`,
 also from a `client` mod: then only that player sees it.
+
+The game's heroes go by their names: `navij`, `hex` and `ruda`. Before API 1.26 they were `spearman`, `walker` and `mage`.
+What a mod *gives* the game may still say those: the `character` of a kit or a skin, the `characters` of an item or of an
+achievement's `needs`, `api.patch("character", …)`, `Content.character(id)`, `world.set_character`. What it *reads* has the new
+ones: write `Content.characters["hex"]` and `player.character == "hex"`.
+
+Everything that was called after them went the same way in API 1.26: `mage_fire` is `ruda_fire`, `walker_guns` is
+`hex_guns`, the kit `spearman_hollow` is `navij_hollow`, the achievement `win_mage` is `win_ruda`, the fact
+`core:mage_hoard` is `core:ruda_hoard`; so are the sounds, effects, animations and the surfaces of Ruda's model. The whole
+list is in `src/shared/former_ids.gd`. Again a mod may still *give* the former id: in the definition of an item, sound,
+effect, animation, kit, skin or achievement (it then replaces the one of today), in the `items` of a kit or a character, in
+`api.patch` and `api.remove`, in `api.count`, `Sfx.play` and `Fx.play`. What it *reads* has today's: `Content.items["ruda_fire"]`,
+`player.items.get("hex_guns", 0)`, `ctx.tags.source == "ruda_fire"`. The keys of the texts are of today too
+(`ITEM_RUDA_FIRE_NAME`), as are the files of `mods/core` (`models/ruda.glb`). Profiles and saved runs are read either way.
 
 ## Accessories
 
@@ -2862,19 +2893,19 @@ what it names.
   `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is
   used; without a `play` it replaces the ring) and, for a shotgun, `"tracer"` (seen by its owner).
 
-The Walker's effects are effects of the mod `core` (`src/client/walker_fx.gd`), so registering one of these ids again
+Hex's effects are effects of the mod `core` (`src/client/hex_fx.gd`), so registering one of these ids again
 recolours, resizes or redraws it:
 
 | id | What | What `args` holds besides `position` |
 | --- | --- | --- |
-| `walker_tracer`, `walker_round` | A round of the twin guns, of the rotary: flash, casing, line and hit | `from, to` |
-| `walker_rail_charge` | Light gathering on the rails before the shot | `rig, seconds` |
+| `hex_tracer`, `hex_round` | A round of the twin guns, of the rotary: flash, casing, line and hit | `from, to` |
+| `hex_rail_charge` | Light gathering on the rails before the shot | `rig, seconds` |
 | `rail_beam` | The rail's line, its wake, the hole and the bursts out of bodies | `from, to` |
-| `walker_mortar_fire` | The shot of the mortar | `dir, ground` |
-| `walker_shell_trail`, `walker_mortar_mark`, `walker_mortar_blast` | The shell's trail; where it will land (its shooter only); the explosion | `dir`; `radius, seconds`; `radius` |
-| `walker_push_off`, `walker_landing`, `walker_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
-| `walker_overrun`, `walker_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
-| `walker_vent` | Steam from a vent, smoke off hot barrels | `dir` |
+| `hex_mortar_fire` | The shot of the mortar | `dir, ground` |
+| `hex_shell_trail`, `hex_mortar_mark`, `hex_mortar_blast` | The shell's trail; where it will land (its shooter only); the explosion | `dir`; `radius, seconds`; `radius` |
+| `hex_push_off`, `hex_landing`, `hex_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
+| `hex_overrun`, `hex_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
+| `hex_vent` | Steam from a vent, smoke off hot barrels | `dir` |
 
 The blows that show an area (`radius`) are drawn as wide as the area: keep it so in a redraw.
 
@@ -3786,7 +3817,7 @@ A melee enemy that gets no closer to its target for `enemy_stall_time` seconds (
 the other of straight and by the path, then sidelong. A climber on a wall keeps the way that took it there until
 it is off it.
 
-Melee climbers go after a player up high: one hanging by a wall (as the Walker does) they climb to and bite there,
+Melee climbers go after a player up high: one hanging by a wall (as Hex does) they climb to and bite there,
 one hanging under a ceiling or an overhang they leap at, one above them they climb up to. With `pounce` one also
 drops onto a player below. Not the whole pack goes: the `enemy_climb_share` rule says how many, the rest wait at
 the foot.
@@ -3891,10 +3922,17 @@ console's stay. A value outside the limits is kept within them.
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
-| `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
-| `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
-| `director_rate_per_player` | 0.5 | 0-10 | See above |
+| `director_rate_base` | 1.25 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
+| `director_rate_per_difficulty` | 1.25 | 0-100 | See above |
+| `director_rate_per_player` | 0.35 | 0-10 | See above |
 | `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
+| `calm_time` | 60 | 0-3600 | Seconds of calm a level begins with, see [The pace of a level](#the-pace-of-a-level) (this and the next six since API 1.26) |
+| `calm_rate` | 0.25 | 0-10 | The share of the director's income that comes during the calm |
+| `spawn_wave_every` | 35 | 0-3600 | Seconds from one wave of enemies to the next; 0: an even stream without waves |
+| `spawn_wave_share` | 0.7 | 0-1 | The share of the income that comes in waves; the rest is a stream between them |
+| `spawn_wave_time` | 6 | 0-600 | Seconds one wave takes to arrive |
+| `spawn_wave_growth` | 0.1 | 0-10 | How much larger each further wave of a level is, as a share of the first |
+| `spawn_wave_growth_max` | 1 | 0-100 | ... at most |
 | `enemy_spawn_near` | 25 | 0-200 | Metres from a player: the nearest place an enemy appears |
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
@@ -3957,7 +3995,7 @@ comes after every change.
 **Your own.** `api.dial` with a `default` adds a rule: `api.dial({"id": "meteor_every", "default": 30.0, "min": 5.0,
 "max": 600.0})`; it is set and read like the game's. Its description is `DIAL_<ID>` unless `desc_key` says otherwise.
 
-**Where a number is not enough**, use a hook: `difficulty.compute`, `director.rate`, `director.spawn` (elite, items,
+**Where a number is not enough**, use a hook: `difficulty.compute`, `director.rate`, `director.wave`, `director.spawn` (elite, items,
 health), `revive.compute` (time and health by who revives whom), `gold.share`, `evacuation.start`, `object.use`.
 
 The evacuation's rules are read when the boss dies; what the boss says (`EnemyDef.boss` "evacuation") counts over them.
@@ -4103,6 +4141,26 @@ and watchtowers whose beams follow the run's clock (`city_watch.gd`): all of it 
 | Water | `water_color, water_clarity, water_waves, water_foam, water_flow` |
 | Ground | `meadow_green, meadow_moss, meadow_dry, soil_color, grass_amount` (0 to 1), `rock_color, structure_color` |
 
+### The pace of a level
+
+Every level begins with a calm: for `calm_time` seconds the director gets only `calm_rate` of its income, so a few
+enemies come and there is time to look round and open the first chests. Then they come in waves, one every
+`spawn_wave_every` seconds, each `spawn_wave_growth` larger than the first one was, up to `spawn_wave_growth_max`; the
+rest of the income is a thin stream between them. The next planet begins calm again, while the difficulty stays what it
+is. Guards of camps, bosses and what a mod spawns itself do not ask the pace.
+
+These are [rules](#dials), so a difficulty, a mode or a mod can set them; `calm_time` 0 with `spawn_wave_every` 0 is the
+even stream the game had before API 1.26. The hook `director.wave` tells of each wave and may change what it is worth:
+
+```gdscript
+# Every third wave is twice as large.
+api.on("director.wave", func(ctx: Dictionary) -> void:
+	if ctx.wave % 3 == 0:
+		ctx.credits *= 2.0)
+```
+
+On the server `world.director.waves` knows `wave` (how many have come on this level), `time` and `calm()`.
+
 ### The journey
 
 In the story (and every mode with `"journey": true`) the evacuation after a boss does not end the run: the ship takes
@@ -4129,15 +4187,19 @@ planet of the route than its stage has, saved before the route changed or sent t
 
 #### The flight
 
-Since API 1.19. Between two planets the players are aboard the ship (`ShipFlight`), in one compartment: a big window with
-the planet they have left burning in it, a board on the wall for each of them (damage and its share of the team's, kills,
-damage taken, deaths, items), and a hatch in the floor. The fallen are back as soon as they are aboard, nothing spawns and
+Since API 1.19. Between two planets the players are aboard the ship (`ShipFlight`), in its navigation core: a round hall
+under a glass dome with the planet they have left burning in it, a board on the wall for each of them (damage and its
+share of the team's, kills, damage taken, deaths, items), and an iris hatch in the lowest floor. The fallen are back as soon as they are aboard, nothing spawns and
 the difficulty stands still, however long they stay. The first player to step on the hatch starts a countdown (rule
 `flight_jump_time`), which is short once all the living are on it (`flight_ready_time`) and stops when they all step off.
 Then the hatch opens and the next planet follows, for everybody.
 
+In the dome hangs a gyroscope with the way of the run in it as light (`RouteChart`): the planets burned, the one that
+burns, the next one and those after it (`ShipFlight.route`, sent to the clients). Its rings spin up as the hatch is about
+to open.
+
 To the right of the hatch stands the chart table (`ShipBay.TABLE`, solid): while the ship flies, the land of the next
-planet rises out of it, made of the heights of the level being prepared, with its water, its great structures and the
+planet rises over it as a picture of light, made of the heights of the level being prepared, with its water, its great structures and the
 landing place, under the planet's `name_key`, the mood's name and its line (or the planet's `desc_key`). A mod's planet
 shows by itself; one whose `generator` is not `generator_threaded` is not made ahead, so its table stays flat.
 
@@ -4157,6 +4219,13 @@ api.on("flight.look", func(ctx):                        # client: ShipBayView.LO
 	ctx.look.light_color = Color(0.5, 1.0, 0.7)
 	ctx.look.model = "res://mods/my_mod/bay.glb")       # to the measures of ShipBay; see tools/blender/ship_bay.py
 ```
+
+A model of your own needs the mesh nodes named in `ShipBayView.LOOK`; one that is missing is left out. Since API 1.26 the
+hall is round and larger (`ShipBay.RADIUS`, `TERRACE`; `ShipBay.floor_at(position)` is the height of its floor), its hatch
+is made of `blade_0`, `blade_1`.. instead of two doors, and the surface `ship_window` of the model itself shows space: a
+room built to the measures before that has to be built anew.
+
+The route's keys are `route` (`false` leaves the gyroscope empty), `route_color`, `route_burning` and `route_burned`.
 
 The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`, `chart_high`, `chart_water`,
 `chart_landing` (colours) and `chart_rise` (how many times higher than usual the land stands).
@@ -4234,7 +4303,7 @@ The lobby shows each difficulty as a card. `color` is its colour, `symbol` its s
 default), `"chevrons"`, `"skull"`, or the name of a picture in the mod's `icons` folder. The line on the card is made of
 the numbers themselves, «урон врагов +50% · рост угрозы +70%»: a dial's words are the text `TIER_<ID>` with `%s` for the
 change, a rule's `TIER_RULE_<ID>` with `%s` for the value (one between 0 and 1 is written as a percentage). The game has
-words for `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
+words for `spawn_rate`, `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
 rules has none, its card shows the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
@@ -4272,8 +4341,8 @@ from the start.
 ```gdscript
 func _mod_init() -> void:
     # A way to play to open: another starting set for a character, and colours for one.
-    api.kit({"id": "my_mod_thrower", "character": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
-    api.skin({"id": "my_mod_red", "character": "spearman", "colors": {"tank": Color(0.3, 0.05, 0.05)},
+    api.kit({"id": "my_mod_thrower", "character": "navij", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
+    api.skin({"id": "my_mod_red", "character": "navij", "colors": {"tank": Color(0.3, 0.05, 0.05)},
         "neon": Color(1.0, 0.3, 0.2)})
     api.achievement({"id": "my_mod_slayer", "fact": "kill:golem", "goal": 10, "rewards": [["kit", "my_mod_thrower"],
         ["skin", "my_mod_red"]]})
@@ -4291,7 +4360,7 @@ All of it belongs in a both-side mod: the server has to know what is closed.
 surface, or `tone`, `brightness`, `shine`, `glow_low`/`glow_mid`/`glow_high` and the rest of a textured one
 (`CharacterDef.surfaces`). The turrets on a `WalkerRig` model's back are painted with it.
 The surfaces of the game's heroes: Navij — `skin`, `jeans`, `tank`, `shoe`, `sole`, `grip`, `steel`, `belt`, `hair`,
-`gold`, `blade`; Hex — `robot_plate`, `robot_frame`, `robot_glow`; Ruda — `mage_cloth`, `mage_steel`.
+`gold`, `blade`; Hex — `robot_plate`, `robot_frame`, `robot_glow`; Ruda — `ruda_cloth`, `ruda_steel`.
 
 **What is counted** (`fact`, against `goal`):
 
@@ -4592,6 +4661,7 @@ during a run unless a handler lowers it.
 | `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
+| `director.wave` | `world, wave` (1: the first of this level), `credits` (mutable; 0: no wave): a wave of enemies begins, the director is about to get what it buys it with (SpawnWaves) |
 | `server.load` | `level, spawn_scale, far, lod_every, flock` (all but `level` mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
@@ -4727,7 +4797,7 @@ mods.
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
-| `flight.look` | `look` (mutable): the looks of the ship's compartment and of the planet in its window (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19) |
+| `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26) |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

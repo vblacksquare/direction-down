@@ -1,50 +1,60 @@
 class_name ShipBayView
 extends Node3D
-## Client, looks only: the ship's compartment between two planets (ShipBay): dark stone and metal of the ancients' make,
-## cold light in the seams, a big window with the burning planet in it (ship_window.gdshader), the hatch and the boards
-## of the players on the walls (FlightBoard). The model is tools/blender/ship_bay.py; it, the colours and the
-## window are LOOK, which a mod changes with the hook "flight.look". FlightView says when.
+## Client, looks only: the hall of the ship between two planets (ShipBay), its navigation core: a round room of dark
+## gunmetal under a dome of glass, half of it behind armour shutters; in the glass space and the burning planet
+## (ship_window.gdshader), whose light falls in between the ribs; in the dome a gyroscope with the way of the run in it
+## (RouteChart); in the floor the hatch, an iris; on the walls the boards of the players (FlightBoard). The model is
+## tools/blender/ship_bay.py; it, the colours and the window are LOOK, which a mod changes with the hook "flight.look".
+## FlightView says when.
 
 const LOOK := {
-	## Mesh nodes "bay", "door_l" and "door_r" (the halves of the hatch, which slide apart), "frame" (behind a board) and
-	## "table" (the chart table, at ShipBay.TABLE).
-	## Surfaces named "ship_stone" and "ship_metal" are painted by the game, "ship_glow" and "hatch_glow" are light.
+	## Mesh nodes "bay", "glass" (the panes), "blade_0", "blade_1".. (the blades of the hatch, which slide apart) and
+	## "core" (the light in the middle of it), "gyro_a", "gyro_b", "gyro_c" (the rings of the gyroscope, from the outermost
+	## in), "frame" (round a board) and "table" (the chart table, at ShipBay.TABLE).
+	## Surfaces named "ship_stone" and "ship_metal" are painted by the game, "ship_glow" and "hatch_glow" are light, and
+	## through "ship_window" one sees space.
 	"model": "res://mods/core/models/ship_bay.glb",
 	"window": "res://src/client/ship_window.gdshader",
-	## The seams and the lamps, the frame of the hatch while it counts down, what comes in from the fire.
-	"light_color": Color(0.36, 0.62, 1.0),
+	## The small lights and the lamps, the hatch while it counts down, what comes in from the fire.
+	"light_color": Color(0.6, 0.84, 0.96),
 	"hatch_color": Color(1.0, 0.5, 0.1),
-	"fire_color": Color(1.0, 0.4, 0.14),
-	"ambient_color": Color(0.42, 0.54, 0.74),
-	## The chart table's land of the next planet (ChartTable): low and high ground, water, the landing place, and how many
-	## times higher than usual it stands. "chart" false leaves the table bare.
-	"chart": true, "chart_land": Color(0.1, 0.125, 0.16), "chart_high": Color(0.46, 0.52, 0.6),
-	"chart_water": Color(0.03, 0.16, 0.3), "chart_landing": Color(1.0, 0.72, 0.36), "chart_rise": 1.0,
+	"fire_color": Color(1.0, 0.63, 0.34),
+	"ambient_color": Color(0.56, 0.62, 0.7),
+	## The way of the run in the gyroscope (RouteChart): the planet flown to and those after it, the one that burns, those
+	## burned before. "route" false leaves the gyroscope empty.
+	"route": true, "route_color": Color(0.5, 0.86, 1.0), "route_burning": Color(1.0, 0.4, 0.1),
+	"route_burned": Color(0.62, 0.2, 0.08),
+	## The chart table's land of the next planet (ChartTable), a thing of light: low and high ground, water, the landing
+	## place, and how many times higher than usual it stands. "chart" false leaves the table bare.
+	"chart": true, "chart_land": Color(0.05, 0.16, 0.22), "chart_high": Color(0.5, 0.86, 0.98),
+	"chart_water": Color(0.015, 0.06, 0.12), "chart_landing": Color(1.0, 0.72, 0.36), "chart_rise": 1.0,
 	## The planet in the window, from the air of the one that was left (LevelAtmosphere) unless a mod says otherwise.
 	"planet_land": Color.BLACK, "planet_sea": Color.BLACK, "planet_air": Color.BLACK, "planet_cloud": Color.BLACK,
 }
-## The pane of the window: its middle and size.
-const PANE := Vector3(0.0, 3.1, -8.35)
-const PANE_SIZE := Vector2(12.4, 5.2)
+## Where the planet hangs in the glass, seen from the back of the hall: to the right of the gyroscope, low over the walls;
+## its radius, radians; and the side its fire's light comes from, a little higher, so that it reaches the floor.
+const PLANET_DIR := Vector3(0.56, 0.31, -0.8)
+const PLANET_RADIUS := 0.25
+const FIRE_DIR := Vector3(0.56, 0.47, -0.74)
+const FIRE_AWAY := 34.0
 ## How much of the planet burns as the flight begins, how much it comes to, and seconds for about two thirds of the way:
 ## the front goes on being seen for minutes.
 const BURNS_FROM := 0.12
 const BURNS_TO := 0.6
 const BURN_TIME := 100.0
-## Where boards hang [x, z, turn], the first ones by the window: nobody has to turn round for their own.
-const BOARD_HEIGHT := 2.75
-const PLACES: Array[Vector3] = [
-	Vector3(-7.82, -5.3, PI * 0.5), Vector3(7.82, -5.3, -PI * 0.5),
-	Vector3(-7.82, -1.8, PI * 0.5), Vector3(7.82, -1.8, -PI * 0.5),
-	Vector3(-7.82, 1.8, PI * 0.5), Vector3(7.82, 1.8, -PI * 0.5),
-	Vector3(-7.82, 5.3, PI * 0.5), Vector3(7.82, 5.3, -PI * 0.5),
-	Vector3(-5.1, 7.32, PI), Vector3(5.1, 7.32, PI),
-]
 ## With more players than places the boards turn over this often, seconds.
 const PAGE_TIME := 8.0
-const DOOR_TIME := 0.4
-const LAMP_ENERGY := 5.0
-const FIRE_ENERGY := 13.0
+const DOOR_TIME := 0.55
+## How far a blade slides: the whole hatch is free then.
+const DOOR_SLIDE := ShipBay.HATCH_HALF + 0.25
+## How the gyroscope's three rings stand, radians: open towards the back of the hall, so that what is in them is seen; how
+## far and how fast (radians a second) they sway about it, and how many turns a second they make as the hatch opens.
+const GYRO_REST := Vector3(0.3, 1.02, 0.86)
+const GYRO_SWAY := Vector3(0.3, 0.26, 0.4)
+const GYRO_PACE := Vector3(0.11, 0.17, 0.23)
+const GYRO_SPIN := Vector3(0.3, 0.45, 0.7)
+const LAMP_ENERGY := 4.2
+const FIRE_ENERGY := 5.6
 
 var environment: Environment
 var boards: Array[FlightBoard] = []
@@ -53,11 +63,17 @@ var _pane: ShaderMaterial
 var _hatch_glow: StandardMaterial3D
 var _seams: StandardMaterial3D
 var _doors: Array[Node3D] = []
+var _core: Node3D
+var _rings: Array[Node3D] = []
+var _spun := Vector3.ZERO
+var _haste := 0.0
+var _route: RouteChart
 ## What a board hangs in; each has its own copy.
 var _frame: MeshInstance3D
 var _opening := false
 var _open := 0.0
 var _fire: SpotLight3D
+var _core_light: OmniLight3D
 var _entries: Array = []
 var _own := ""
 var _page := 0
@@ -74,9 +90,10 @@ func setup(level: Level, state: Dictionary, own: String, next: Dictionary = {}) 
 	if Hooks.has_handlers("flight.look"):
 		_look = Hooks.emit("flight.look", {"look": _look}).look
 	environment = _surroundings(level.surroundings())
-	_put_up(str(_look.model))
 	_put_window(hash(str(state.from)))
+	_put_up(str(_look.model))
 	_put_lights()
+	_put_route(state.get("route", {}))
 	_entries = state.boards
 	_own = own
 	_hang_boards(true)
@@ -96,9 +113,10 @@ func sample() -> void:
 	_look = LOOK.duplicate()
 	if Hooks.has_handlers("flight.look"):
 		_look = Hooks.emit("flight.look", {"look": _look}).look
-	_put_up(str(_look.model))
 	_put_window(0)
+	_put_up(str(_look.model))
 	_put_lights()
+	_put_route({"done": ["", ""], "ahead": ["", ""]})
 	_entries = [{}]
 	_hang_boards(false)
 	if _frame:
@@ -133,11 +151,15 @@ func advance(age: float, left: float, delta: float) -> void:
 	if _hatch_glow:
 		_hatch_glow.emission = glow
 		_hatch_glow.emission_energy_multiplier = energy
+	if _core_light:
+		_core_light.light_color = glow
 	if _opening:
 		_open = move_toward(_open, 1.0, delta / DOOR_TIME)
-		for i in _doors.size():
-			_doors[i].position.x = (-1.0 if i == 0 else 1.0) * smoothstep(0.0, 1.0, _open) * (ShipBay.HATCH_HALF + 0.15)
-	if _entries.size() > PLACES.size() and int(_time / PAGE_TIME) != _page:
+		_slide_doors(smoothstep(0.0, 1.0, _open))
+	_turn_gyro(left, delta)
+	if _route:
+		_route.advance(age, _time)
+	if _entries.size() > ShipBay.BOARDS.size() and int(_time / PAGE_TIME) != _page:
 		_page = int(_time / PAGE_TIME)
 		_fill_boards()
 
@@ -147,8 +169,8 @@ func advance(age: float, left: float, delta: float) -> void:
 func die_out(gone: float, away: float) -> void:
 	_pane.set_shader_parameter("burnt", lerpf(0.55, 1.0, smoothstep(0.0, 0.7, gone)))
 	_pane.set_shader_parameter("dying", gone)
-	_pane.set_shader_parameter("planet_dir", Vector3(0.15, 0.085, -1.0))
-	_pane.set_shader_parameter("planet_radius", lerpf(0.165, 0.092, away))
+	_pane.set_shader_parameter("planet_dir", Vector3(0.43, 0.25, -1.0))
+	_pane.set_shader_parameter("planet_radius", lerpf(0.17, 0.095, away))
 	_fire.light_energy *= lerpf(1.0, 0.05, gone)
 	# The lamps in the seams burn low: nobody has asked for more light.
 	for glow: StandardMaterial3D in [_seams, _hatch_glow]:
@@ -171,7 +193,7 @@ func _surroundings(of_level: Environment) -> Environment:
 	env.background_color = Color(0.004, 0.006, 0.012)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = _look.ambient_color
-	env.ambient_light_energy = 1.7
+	env.ambient_light_energy = 1.35
 	env.ambient_light_sky_contribution = 0.0
 	env.fog_enabled = false
 	env.volumetric_fog_enabled = false
@@ -182,7 +204,7 @@ func _surroundings(of_level: Environment) -> Environment:
 func _put_up(path: String) -> void:
 	var scene := load(path) as PackedScene
 	if scene == null:
-		push_warning("[client] no model of the ship's compartment: %s" % path)
+		push_warning("[client] no model of the ship's hall: %s" % path)
 		return
 	var model := scene.instantiate()
 	add_child(model)
@@ -197,15 +219,25 @@ func _put_up(path: String) -> void:
 					mi.set_surface_override_material(i, _seams)
 				"hatch_glow":
 					mi.set_surface_override_material(i, _hatch_glow)
-	for id: String in ["door_l", "door_r"]:
-		var door := model.find_child(id, true, false) as Node3D
-		if door:
-			_doors.append(door)
+				"ship_window":
+					mi.set_surface_override_material(i, _pane)
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	while true:
+		var blade := model.find_child("blade_%d" % _doors.size(), true, false) as Node3D
+		if blade == null:
+			break
+		_doors.append(blade)
+	_core = model.find_child("core", true, false) as Node3D
+	for id: String in ["gyro_a", "gyro_b", "gyro_c"]:
+		var ring := model.find_child(id, true, false) as Node3D
+		if ring:
+			_rings.append(ring)
 	_frame = model.find_child("frame", true, false) as MeshInstance3D
 	if _frame:
 		_frame.visible = false
 
 
+## The glass: whatever has the surface "ship_window" shows space.
 func _put_window(planet_seed: int) -> void:
 	_pane = ShaderMaterial.new()
 	_pane.shader = load(str(_look.window))
@@ -214,43 +246,79 @@ func _put_window(planet_seed: int) -> void:
 	_pane.set_shader_parameter("air_color", _look.planet_air)
 	_pane.set_shader_parameter("cloud_color", _look.planet_cloud)
 	_pane.set_shader_parameter("shape", float(posmod(planet_seed, 97)))
-	var pane := MeshInstance3D.new()
-	pane.name = "Window"
-	var quad := QuadMesh.new()
-	quad.size = PANE_SIZE
-	pane.mesh = quad
-	pane.material_override = _pane
-	pane.position = PANE
-	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(pane)
+	_pane.set_shader_parameter("planet_dir", PLANET_DIR)
+	_pane.set_shader_parameter("planet_radius", PLANET_RADIUS)
 
 
 func _put_lights() -> void:
-	# Two cold lamps under the ceiling and the fire through the window.
-	for side: float in [-1.0, 1.0]:
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(3.6 * side, ShipBay.HEIGHT - 1.1, 1.6)
-		lamp.light_color = _look.light_color
-		lamp.light_energy = LAMP_ENERGY
-		lamp.omni_range = 13.0
-		lamp.omni_attenuation = 0.8
-		add_child(lamp)
+	# Cold lamps under the edge of the dome, one over the pit, and the fire through the glass, cut up by the ribs.
+	for degrees: float in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]:
+		_lamp(_on_wall(degrees, 9.3, 5.0), LAMP_ENERGY, 9.5)
+	_core_light = _lamp(ShipBay.HATCH + Vector3(0.0, 1.3, 0.0), 1.1, 6.5)
 	_fire = SpotLight3D.new()
-	_fire.position = PANE + Vector3(1.5, 0.8, -6.0)
 	_fire.light_color = _look.fire_color
-	_fire.spot_range = 26.0
-	_fire.spot_angle = 52.0
-	_fire.spot_attenuation = 0.5
+	_fire.spot_range = FIRE_AWAY * 2.0
+	_fire.spot_angle = 24.0
+	_fire.spot_attenuation = 0.0
 	_fire.shadow_enabled = Graphics.full_renderer()
 	add_child(_fire)
-	_fire.basis = Basis.looking_at(Vector3(-0.18, -0.32, 1.0))
+	_fire.position = Vector3(0.0, 2.0, 0.0) + FIRE_DIR.normalized() * FIRE_AWAY
+	_fire.basis = Basis.looking_at(-FIRE_DIR)
+
+
+func _lamp(at: Vector3, energy: float, reach: float) -> OmniLight3D:
+	var lamp := OmniLight3D.new()
+	lamp.position = at
+	lamp.light_color = _look.light_color
+	lamp.light_energy = energy
+	lamp.omni_range = reach
+	lamp.omni_attenuation = 0.9
+	add_child(lamp)
+	return lamp
+
+
+## A point `away` from the axis, `degrees` clockwise from straight ahead.
+static func _on_wall(degrees: float, away: float, height: float) -> Vector3:
+	return Vector3(sin(deg_to_rad(degrees)) * away, height, -cos(deg_to_rad(degrees)) * away)
+
+
+func _put_route(route: Dictionary) -> void:
+	if not bool(_look.get("route", false)) or _rings.is_empty():
+		return
+	_route = RouteChart.new()
+	add_child(_route)
+	_route.position = ShipBay.GYRO
+	_route.setup(_look, route)
+	_lamp(ShipBay.GYRO, 4.5, 5.0)
+
+
+## Each blade goes out along the edge it shares with the one before it, as tools/blender/ship_bay.py cuts them.
+func _slide_doors(share: float) -> void:
+	for i in _doors.size():
+		var a := TAU * i / _doors.size()
+		_doors[i].position = Vector3(-sin(a), 0.0, -cos(a)) * share * DOOR_SLIDE
+	if _core:
+		_core.visible = share <= 0.0
+
+
+## The rings turn in one another as the hatch is about to open; if nobody jumps they come to rest where they were.
+func _turn_gyro(left: float, delta: float) -> void:
+	var hurry := 1.0 if _opening else clampf(1.0 - left / 5.0, 0.0, 1.0) if left >= 0.0 else 0.0
+	_haste = lerpf(_haste, hurry, 1.0 - exp(-1.5 * delta))
+	_spun += GYRO_SPIN * TAU * delta * _haste
+	if hurry <= 0.0:
+		_spun = _spun.lerp((_spun / TAU).round() * TAU, 1.0 - exp(-1.2 * delta))
+	var turn := Basis.IDENTITY
+	for i in _rings.size():
+		var angle := GYRO_REST[i] + GYRO_SWAY[i] * sin(_time * GYRO_PACE[i] + i) + _spun[i]
+		turn = turn * Basis([Vector3.UP, Vector3.RIGHT, Vector3.BACK][i], angle)
+		_rings[i].basis = turn
 
 
 func _hang_boards(filled: bool) -> void:
-	for i in mini(_entries.size(), PLACES.size()):
+	for i in mini(_entries.size(), ShipBay.BOARDS.size()):
 		var board := FlightBoard.new()
-		board.position = Vector3(PLACES[i].x, BOARD_HEIGHT, PLACES[i].y)
-		board.rotation.y = PLACES[i].z
+		board.transform = ShipBay.board(i)
 		add_child(board)
 		boards.append(board)
 		if _frame:
@@ -265,8 +333,8 @@ func _hang_boards(filled: bool) -> void:
 
 ## Shows the page of players it is time for.
 func _fill_boards() -> void:
-	var pages := ceili(_entries.size() / float(PLACES.size()))
-	var first := (_page % maxi(pages, 1)) * PLACES.size()
+	var pages := ceili(_entries.size() / float(ShipBay.BOARDS.size()))
+	var first := (_page % maxi(pages, 1)) * ShipBay.BOARDS.size()
 	for i in boards.size():
 		var n := first + i
 		boards[i].visible = n < _entries.size()

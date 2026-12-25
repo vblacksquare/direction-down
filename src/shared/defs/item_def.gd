@@ -6,7 +6,8 @@ extends RefCounted
 
 ## No limit on the copies a player takes (room).
 const NO_LIMIT := 1 << 30
-const TRIGGERS: Array[String] = ["damage_bonus", "hit", "kill", "ability", "land", "tick", "dying", "hurt", "guard", "loot"]
+const TRIGGERS: Array[String] = ["damage_bonus", "hit", "kill", "ability", "land", "tick", "dying", "hurt", "guard", "loot",
+	"heal_bonus", "heal", "afflict"]
 
 var id := ""
 var name_key := ""
@@ -75,7 +76,7 @@ var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.today(str(d.get("id", "")))
 	var key := "ITEM_" + id.to_upper()
 	name_key = str(d.get("name_key", key + "_NAME"))
 	short_key = str(d.get("short_key", key + "_SHORT"))
@@ -101,7 +102,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	counts = str(d.get("counts", ""))
 	ability = str(d.get("ability", ""))
 	max_copies = maxi(int(d.get("max_copies", 0)), 0)
-	characters = d.get("characters", [])
+	characters = (d.get("characters", []) as Array).map(func(c: Variant) -> String: return FormerIds.hero(str(c)))
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])
 	particle_color = d.get("particle_color", particle_color)

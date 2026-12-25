@@ -43,6 +43,8 @@ static func show(id: String, parent: Node3D, args: Dictionary = {}) -> Node:
 			return null
 		id = ctx.id
 		args = ctx.args
+	if not Content.vfx.has(id):
+		id = FormerIds.today(id)
 	var def: VfxDef = Content.vfx.get(id)
 	var drawn := id
 	var a := args.duplicate()

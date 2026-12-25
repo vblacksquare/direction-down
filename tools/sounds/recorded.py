@@ -1103,7 +1103,7 @@ def tide_horn(rng, i):
         (rising(part(ROCKS_SURF, 4, 3.6, -6, 0.8, lp=500), 2.2), 0.25)), size=3.0, wet=0.4, air=-4.0)
 
 
-# --- The Walker: steel and hydraulics -------------------------------------------
+# --- Hex: steel and hydraulics -------------------------------------------
 
 def hydraulic(at, length, semi, attack=0.02, tau=None, lp=2200):
     """A ram moving: the hiss of its valve, with the sharp top off."""
@@ -1117,8 +1117,8 @@ def motor(seconds, low, high):
     return lowpass(x, 420) * swell(seconds, seconds * 0.6, 0.8, 1.6)
 
 
-@sound("walker", variants=4)
-def walker_shot(rng, i):
+@sound("hex", variants=4)
+def hex_shot(rng, i):
     # A short heavy gun: the charge, the barrel's iron and the recoil taken up.
     j = rng.uniform(-0.8, 0.8)
     return mix(rng, 1.9, *even(
@@ -1128,8 +1128,8 @@ def walker_shot(rng, i):
         (hydraulic(take(i, 2, 6, 9, 11), 0.13, j - 4, 0.01, 0.04, 2400), 0.25, 0.03)), size=0.25, wet=0.08, bass=-5.0)
 
 
-@sound("walker", variants=2)
-def walker_rail(rng, i):
+@sound("hex", variants=2)
+def hex_rail(rng, i):
     # The turret comes up for 0.2 s (WalkerRig.SWAP_TIME), then a dull discharge that shakes the frame.
     j = rng.uniform(-0.5, 0.5)
     return mix(rng, 1.8, *even(
@@ -1142,8 +1142,8 @@ def walker_rail(rng, i):
         (thump(0.3, 170, 48, 0.03, 0.08), 0.3)), size=0.8, wet=0.15, bass=-6.0)
 
 
-@sound("walker", variants=2)
-def walker_mortar(rng, i):
+@sound("hex", variants=2)
+def hex_mortar(rng, i):
     # Rams set the tube, then it thumps the shell out, hollow as a barrel.
     j = rng.uniform(-0.6, 0.6)
     return mix(rng, 1.6, *even(
@@ -1154,8 +1154,8 @@ def walker_mortar(rng, i):
         (part(SMOKE, 0, 0.5, j - 5, 0.01, 0.14, lp=2600), 0.4, 0.22)), size=0.6, wet=0.14, bass=-5.0)
 
 
-@sound("walker", variants=2)
-def walker_leap(rng, i):
+@sound("hex", variants=2)
+def hex_leap(rng, i):
     # Six rams let go at once and the weight of it leaves the ground.
     j = rng.uniform(-0.6, 0.6)
     return mix(rng, 1.5, *even(
@@ -1165,8 +1165,8 @@ def walker_leap(rng, i):
         (whoosh(GUST, 0.5, 0.14, j - 2, 80, 0.12), 0.7, 0.03)), size=0.5, wet=0.12)
 
 
-@sound("walker")
-def walker_overrun(rng, i):
+@sound("hex")
+def hex_overrun(rng, i):
     # Up on its hind legs on straining rams, the blow at 0.38 s (WalkerRig.SLAM_AT), then the barrels start to turn.
     spin = motor(1.1, 48.0, 92.0)
     rattle = cut(SCRAP, 0, 0.7, -5, 0.3, lp=2400)
@@ -1182,8 +1182,8 @@ def walker_overrun(rng, i):
         (rattle, 0.11, 0.9)), size=0.9, wet=0.16, bass=-5.0)
 
 
-@sound("walker", variants=6)
-def walker_step(rng, i):
+@sound("hex", variants=6)
+def hex_step(rng, i):
     # Three steel toes a few milliseconds apart, dull on the ground.
     j = rng.uniform(-1.5, 1.5)
     toe = lambda n: cut(IRON, take(i + n, 1, 3, 5, 7, 8, 9), 0.09, j - 7 - n, 0.012, lp=2200)

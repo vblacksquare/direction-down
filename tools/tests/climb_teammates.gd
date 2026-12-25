@@ -42,7 +42,7 @@ func _physics_process(_delta: float) -> void:
 
 func _check_running_past() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 13.0))
+	var walker := _player("hex", _ground(10.0, 13.0))
 	var stood := mate.position
 	_run(walker, 1.0, Vector2(0.0, -1.0))
 	_check("running into a teammate passes through", [TeammateHold.carrier(walker.motor), walker.position.z < 9.0],
@@ -52,7 +52,7 @@ func _check_running_past() -> void:
 
 func _check_jump_and_carried() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 12.0))
+	var walker := _player("hex", _ground(10.0, 12.0))
 	_jump_at(walker, mate)
 	_check("a jump into a teammate takes hold", TeammateHold.carrier(walker.motor), mate.peer_id)
 	_run(walker, 0.5)
@@ -88,7 +88,7 @@ func _check_jump_and_carried() -> void:
 
 func _check_landing() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 10.0) + Vector3(0.0, 5.0, 0.0))
+	var walker := _player("hex", _ground(10.0, 10.0) + Vector3(0.0, 5.0, 0.0))
 	_run(walker, 1.5)
 	_check("coming down on a teammate takes hold", TeammateHold.carrier(walker.motor), mate.peer_id)
 	_check("... on top of them", walker.position.y > mate.position.y + 1.2, true)
@@ -97,7 +97,7 @@ func _check_landing() -> void:
 ## The leap ends on a teammate in its way as it would on a wall.
 func _check_leap() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 16.0))
+	var walker := _player("hex", _ground(10.0, 16.0))
 	var way := walker.position.direction_to(mate.position + Vector3.UP)
 	SurfaceWalk.leap(walker.motor, way, 20.0, 0.6)
 	_run(walker, 0.6)
@@ -110,7 +110,7 @@ func _check_leap() -> void:
 ## Put down on the same spot (a spawn, a revival at the reviver's feet), it takes hold of nobody.
 func _check_spawn() -> void:
 	_player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 20.0))
+	var walker := _player("hex", _ground(10.0, 20.0))
 	walker.teleport(_ground(10.0, 10.0) + Vector3(0.0, 0.05, 0.0))
 	walker.motor = PlayerMotor.new_state()
 	_run(walker, 1.0)
@@ -119,7 +119,7 @@ func _check_spawn() -> void:
 
 func _check_leaving() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 12.0))
+	var walker := _player("hex", _ground(10.0, 12.0))
 	_jump_at(walker, mate)
 	_run(walker, 0.3)
 	var high := walker.position.y
@@ -138,7 +138,7 @@ func _check_leaving() -> void:
 func _check_losing() -> void:
 	for how: String in ["dies", "is moved", "leaves"]:
 		var mate := _player("archer", _ground(10.0, 10.0))
-		var walker := _player("walker", _ground(10.0, 12.0))
+		var walker := _player("hex", _ground(10.0, 12.0))
 		_jump_at(walker, mate)
 		_check("holding before the carrier %s" % how, TeammateHold.carrier(walker.motor), mate.peer_id)
 		var at := walker.position
@@ -156,7 +156,7 @@ func _check_losing() -> void:
 		_clear()
 	# Its own death: the body does not hang in the air.
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 12.0))
+	var walker := _player("hex", _ground(10.0, 12.0))
 	_jump_at(walker, mate)
 	walker.alive = false
 	for i in 120:
@@ -166,8 +166,8 @@ func _check_losing() -> void:
 
 
 func _check_two() -> void:
-	var a := _player("walker", _ground(10.0, 10.0))
-	var b := _player("walker", _ground(10.0, 10.0) + Vector3(0.0, 3.0, 0.0))
+	var a := _player("hex", _ground(10.0, 10.0))
+	var b := _player("hex", _ground(10.0, 10.0) + Vector3(0.0, 3.0, 0.0))
 	_run(b, 1.0)
 	_check("one Walker holds another it came down on", TeammateHold.carrier(b.motor), a.peer_id)
 	# The one below jumps with the other right on it: it cannot take hold back.
@@ -178,7 +178,7 @@ func _check_two() -> void:
 		caught = maxi(caught, TeammateHold.carrier(a.motor))
 	_check("... who cannot hold it back", [caught, TeammateHold.carrier(b.motor)], [0, a.peer_id])
 	# A third on top of them: a chain that keeps together as the bottom one goes.
-	var c := _player("walker", b.position + Vector3(0.0, 3.0, 0.0))
+	var c := _player("hex", b.position + Vector3(0.0, 3.0, 0.0))
 	_run(c, 1.5)
 	_check("a third holds one of them", TeammateHold.carrier(c.motor) != 0, true)
 	for i in 90:
@@ -191,7 +191,7 @@ func _check_two() -> void:
 
 func _check_friendly_fire() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 12.0))
+	var walker := _player("hex", _ground(10.0, 12.0))
 	var other := _player("archer", _ground(10.0, 7.0))
 	_world.friendly_fire = true
 	_jump_at(walker, mate)
@@ -206,7 +206,7 @@ func _check_friendly_fire() -> void:
 
 func _check_rule() -> void:
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var walker := _player("walker", _ground(10.0, 12.0))
+	var walker := _player("hex", _ground(10.0, 12.0))
 	_world.set_rule("climb_teammates", 0.0, "test")
 	_jump_at(walker, mate)
 	_check("with the rule off nobody is held", TeammateHold.carrier(walker.motor), 0)
@@ -220,7 +220,7 @@ func _check_rule() -> void:
 func _check_drawn() -> void:
 	var client := _client_world()
 	var mate := client._create_player(2, "Mate", false, _ground(10.0, 10.0), "archer")
-	var walker := client._create_player(3, "Rider", false, _ground(20.0, 20.0), "walker")
+	var walker := client._create_player(3, "Rider", false, _ground(20.0, 20.0), "hex")
 	var now := Time.get_ticks_msec() / 1000.0
 	mate.snaps = [[now - 1.0, _ground(10.0, 10.0), 0.0, 0.0], [now + 1.0, _ground(10.0, 10.0), 0.0, 0.0]]
 	walker.snaps = [[now - 1.0, _ground(20.0, 20.0), 0.0, 0.0], [now + 1.0, _ground(20.0, 20.0), 0.0, 0.0]]
@@ -255,8 +255,8 @@ func _check_drawn() -> void:
 func _check_prediction() -> void:
 	var client := _client_world()
 	var mate := _player("archer", _ground(10.0, 10.0))
-	var server := _player("walker", _ground(10.0, 12.0))
-	var copy := client._create_player(server.peer_id, "Copy", true, server.position, "walker")
+	var server := _player("hex", _ground(10.0, 12.0))
+	var copy := client._create_player(server.peer_id, "Copy", true, server.position, "hex")
 	var drawn := client._create_player(mate.peer_id, "Mate", false, mate.position, "archer")
 	copy.items = server.items.duplicate()
 	copy.recompute_stats()
@@ -314,8 +314,8 @@ func _check_over_ground() -> void:
 	var rock := _solid(slab, Transform3D(Basis(), base + Vector3(0.0, 50.0, 0.0)))
 	var lowest := 0.0
 	for k in 8:
-		var mate := _player("walker", base + Vector3(0.0, 0.05, 0.0))
-		var walker := _player("walker", base + Vector3(0.0, 0.05, 1.6))
+		var mate := _player("hex", base + Vector3(0.0, 0.05, 0.0))
+		var walker := _player("hex", base + Vector3(0.0, 0.05, 1.6))
 		_hold(walker, mate, Vector3(cos(TAU * k / 8.0), -0.25, sin(TAU * k / 8.0)))
 		_step(walker)
 		lowest = minf(lowest, walker.position.y - base.y)
@@ -330,8 +330,8 @@ func _check_over_ground() -> void:
 	rock.global_transform = Transform3D(turn, at)
 	PhysicsServer3D.body_set_state(rock.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, rock.global_transform)
 	rng.randi()
-	var mate := _player("walker", base + Vector3(0.0, 0.05, 0.0))
-	var walker := _player("walker", base + Vector3(0.0, 0.05, 8.0))
+	var mate := _player("hex", base + Vector3(0.0, 0.05, 0.0))
+	var walker := _player("hex", base + Vector3(0.0, 0.05, 8.0))
 	walker.teleport(mate.position + Vector3(0.0, 0.1, 1.6))
 	walker.motor = PlayerMotor.new_state()
 	var a := rng.randf_range(-PI, PI)

@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 GODOT = os.environ.get("GODOT", "/Applications/Godot.app/Contents/MacOS/Godot")
-CHARACTERS = ["spearman", "cyborg", "archer"]
+CHARACTERS = ["navij", "cyborg", "archer"]
 MODIFIERS = ["no_jump", "volatile", "bloodthirst", "ambush", "melting_gold", "hunted", "last_life"]
 # Seconds of the machine's time after which a run is given up.
 WALL = 1800
@@ -33,9 +33,9 @@ def experiments():
             out["skill_%s_%s" % (skill, who)] = (["--team=%s" % who, "--skill=%s" % skill], 8)
         for difficulty in ["calm", "hard", "merciless"]:
             out["diff_%s_%s" % (difficulty, who)] = (["--team=%s" % who, "--difficulty=%s" % difficulty], 8)
-    out["group_2"] = (["--team=spearman,cyborg"], 8)
-    out["group_2b"] = (["--team=archer,spearman"], 8)
-    out["group_4"] = (["--team=spearman,cyborg,archer,spearman"], 8)
+    out["group_2"] = (["--team=navij,cyborg"], 8)
+    out["group_2b"] = (["--team=archer,navij"], 8)
+    out["group_4"] = (["--team=navij,cyborg,archer,navij"], 8)
     out["group_4b"] = (["--team=cyborg,archer,cyborg,archer"], 8)
     for modifier in MODIFIERS:
         for who in CHARACTERS:

@@ -6,15 +6,17 @@ extends RefCounted
 ##
 ## As difficulty grows some of them are elites (EliteDef), which cost more.
 ##
+## When its income comes is the pace of the level: a calm at first, then waves (SpawnWaves).
 ## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES). Who lives on the planet of
 ## the level the planet and the mods say (Fauna); which factions it may buy, and how often, the alarms of the run say
 ## (Alarms).
 ##
-## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.elite, ctx.position, ctx.items,
-## ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
+## Hooks: "director.rate" (ctx.rate), "director.wave" (ctx.wave, ctx.credits), "director.spawn" (ctx.enemy, ctx.elite,
+## ctx.position, ctx.items, ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
 
 var world: World
 var alarms: Alarms
+var waves: SpawnWaves
 var credits := 0.0
 var max_enemies := 300
 ## False: it buys nothing (the console's "director").
@@ -42,6 +44,7 @@ var _in_burst := false
 func _init(p_world: World) -> void:
 	world = p_world
 	alarms = Alarms.new(p_world)
+	waves = SpawnWaves.new(p_world)
 	max_enemies = int(Net.arg("max-enemies", "300"))
 	forced_item = Net.arg("test-enemy-item", "")
 	bench_enemies = int(Net.arg("bench-enemies", "0"))
@@ -68,7 +71,7 @@ func step(dt: float) -> void:
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale \
 		* Dials.of("spawn_rate")
 	Hooks.emit("director.rate", ctx)
-	credits += dt * float(ctx.rate)
+	credits += waves.step(dt, float(ctx.rate))
 	if bench_enemies > 0:
 		credits = INF if world.enemies.hostile_count() < bench_enemies else 0.0
 	_in_burst = true  # one search of the cards an enemy may carry serves the whole burst
@@ -98,6 +101,12 @@ func step(dt: float) -> void:
 	_burst_pool = []
 
 
+## Another level: nothing saved up, and it begins calm.
+func level_cleared() -> void:
+	credits = 0.0
+	waves.reset()
+
+
 ## Buys one enemy at once, whatever it has saved: the credits go below zero and are earned back.
 func buy(def: EnemyDef) -> void:
 	if world.enemies.hostile_count() >= max_enemies:
@@ -114,6 +123,15 @@ func put(id: String, at: Vector3) -> int:
 	if world.enemies.hostile_count() >= max_enemies or not Content.enemies.has(id):
 		return -1
 	return _spawn(Content.enemies[id], null, at)
+
+
+## Spawns one of those it could buy now, for free, at a place of the caller's choice (what a card calls); `elite`: with
+## one of the present elites' powers, if there are any yet. Returns its slot, -1 if the map is full or nobody lives here.
+func call_one(at: Vector3, elite: bool = false) -> int:
+	var def := _pick()
+	if def == null or world.enemies.hostile_count() >= max_enemies:
+		return -1
+	return _spawn(def, _any_elite() if elite else null, at)
 
 
 ## Brings an enemy that has waited on the map up to the present difficulty: its health and its items.
@@ -184,14 +202,25 @@ func _pick_elite() -> EliteDef:
 		return Content.elites[forced_elite]
 	var chance := clampf((world.difficulty - 1.0) * Dials.of("elite_chance_per_difficulty"), 0.0,
 		Dials.of("elite_chance_max"))
-	var options: Array[EliteDef] = []
-	var total := 0.0
-	for def: EliteDef in world.enemies.elite_defs:
-		if def.min_difficulty <= world.difficulty and def.weight > 0.0:
-			options.append(def)
-			total += def.weight
-	if options.is_empty() or world.rng.randf() >= chance:
+	if _elites_now().is_empty() or world.rng.randf() >= chance:
 		return null
+	return _any_elite()
+
+
+## Those the present difficulty allows.
+func _elites_now() -> Array[EliteDef]:
+	return world.enemies.elite_defs.filter(func(def: EliteDef) -> bool:
+		return def.min_difficulty <= world.difficulty and def.weight > 0.0)
+
+
+## One of them by weight, null with none.
+func _any_elite() -> EliteDef:
+	var options := _elites_now()
+	if options.is_empty():
+		return null
+	var total := 0.0
+	for def in options:
+		total += def.weight
 	var roll := world.rng.randf() * total
 	for def in options:
 		roll -= def.weight

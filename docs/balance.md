@@ -9,13 +9,13 @@ Everything here runs without a window. Give every Godot process a `HOME` of its 
 ## One run
 
 ```bash
-HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --seed=1 --team=spearman --out=/tmp/run.jsonl
+HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --seed=1 --team=navij --out=/tmp/run.jsonl
 ```
 
 | Argument | Default | What it does |
 |---|---|---|
 | `--seed=N` | 1 | The level, the director and the bots' own choices |
-| `--team=a,b,...` | spearman | One bot per character named |
+| `--team=a,b,...` | navij | One bot per character named |
 | `--skill=weak\|middling\|good` or `0`..`1` | middling | Reaction, aim, dodging (`SKILLS` in `bot.gd`); a number is between them: 0 weak, 0.5 middling, 1 good |
 | `--reaction=S`, `--aim=DEG` | by skill | The reaction time and the aim error alone |
 | `--difficulty=ID` | normal | calm, normal, hard, merciless, or a mod's |
@@ -88,7 +88,9 @@ python3 tools/playtest/cards.py /tmp/cards --table
 
 Each card that turns up in the records is played with three copies from the start, on the same seeds as a run
 without it: seven minutes of the first planet. The table says how many times the damage, kills, time to kill and
-damage taken are of the run without it. `--cards a,b+c` names cards (or pairs) instead, `--pairs a+b,c+d` adds pairs
+damage taken are of the run without it, and how much damage a second was the card's own, as the end screen credits it.
+The ratios wander by a third between two runs of one seed with a card that does nothing (the fight goes another way
+from the first shot), so they need many seeds; the card's own damage settles after two. `--cards a,b+c` names cards (or pairs) instead, `--pairs a+b,c+d` adds pairs
 to the cards of the records.
 
 In an ordinary run the enemies that come are what limits the damage, so a strong card shows little in it. For a bench
@@ -113,7 +115,7 @@ the announced attacks and shots it has had time to notice; the chests it has bee
 range by weapon, strafes, jumps and dashes out of danger, breaks away when badly hurt, uses its abilities, takes
 cards, buys from chests, terminals, exchangers and altars, clears camps, revives, climbs from the tide, calls the
 boss after some minutes on a planet, evacuates and flies on. A flying hero holds a height and comes down for what
-lies on the ground, the Walker leaps out of a tight spot, and in the ship between two planets a bot walks onto the
+lies on the ground, Hex leaps out of a tight spot, and in the ship between two planets a bot walks onto the
 hatch.
 
 It is not a person:
@@ -192,11 +194,48 @@ Tried with dials and rules, 16 runs of each group size (`--dials`, `--rules`, `-
 | `director_rate_per_player` 0.25, `difficulty_per_player` 0.15 | 50% / 37% | 87% / 31% |
 | The same two at 0.3 and 0.15, a kill's gold +50% per further player, chests +25% per further player | 68% / 56% | 93% / 81% |
 
+## Eight more cards in every pack, December 2026
+
+`cards.py` on `feature/bigger-packs`, the spearman, one copy, four minutes, two seeds, the enemies hitting at 0.3. Tough:
+`enemy_health:4`; ordinary: their own health. The hero without a card deals 24 to 77 a second on the tough bench and 21
+to 25 on the ordinary one. In brackets: before it was changed.
+
+| Legendary, new | Tough | Ordinary | Legendary, older | Tough | Ordinary |
+|---|---|---|---|---|---|
+| Loyal Drone | 45 (60) | 18 (21) | Hungry Moons | 79 | 19 |
+| Mother of Rockets | 40 (70) | 13 | Behemoth Barrel | 41 | |
+| Slow Star | 38 | 13 | Open Grave | 39 | |
+| Point Defense | 22 (36) | 14 | Storm Ring | 33 | |
+| Mad Censer | 21 | | Doomsday Clock | 32 | 7 |
+| Ferryman's Chain | 20 (8) | 10 | Catalyst | 31 | |
+| Orbital Lens | 19 | 3 | Swarm | 29 | |
+| Coin Storm | 14 | | Three Knives | 15 | |
+| Shared Agony | 13 | 3 | Funeral Bell | 3 | 4 |
+| Heart of Winter | 12 (41) | 15 | Storm Heart | 3 | 7 |
+| Falling Star | 11 | 3 | | | |
+| Afterburner | 7, before +33% | 3 | | | |
+| Moon Sickle | 4 | 5 | | | |
+| Hungry Skulls | 3 (2) | 7 | | | |
+
+- The last five live by kills, landings, dashes or healing: a bot does little of the last three, and the tough bench has
+  few kills. A person will get more out of them.
+- The field sentry (green) came down from 14 to 12 damage and the static soles from 60 to 35: with three copies the
+  soles alone dealt twice what the hero did.
+- Cards with no damage of their own (stats, barriers, vows, the bought traitors) and damage over time do not show here;
+  they were set by their numbers next to the older cards of the same rarity.
+- `cooldown_pct` stops at -75 now, not -90: Mirror Nerves turns attack speed into recharging, and four times as often is
+  plenty.
+- A server tick with 300 enemies and four players who hold every card takes 12 to 16 ms where it took 9 to 10 (the same
+  machine at the same moment), for half as many cards again.
+- Whole journeys (`journeys.py --players 1 2 --skills middling --seeds 1-6 --planets 3 --minutes 25`), 12 on `main` and 12
+  with the new cards: 21 planets cleared against 22, six deaths against three, too few runs to call it easier. No script
+  error, 60 of the 64 cards turned up, and no new one dealt more than 3% of all the damage.
+
 ## Whole journeys, December 2026
 
 `journeys.py`, on `feature/bots-finish-a-run`: 72 journeys, 12 of each group (1, 2 and 4 heroes, `weak` and
 `middling`), seeds 1–12, heroes going round with the seed, cut off after 6 planets or 60 minutes, normal difficulty.
-None hung and none printed a script error. The faults found on the way (the Walker falling through the ground twice
+None hung and none printed a script error. The faults found on the way (Hex falling through the ground twice
 over, bots that could not leave the ship or walked into the fog) are fixed on that branch.
 
 The faster clock does not change a run: `prove.py` played five minutes of three heroes twice sped up and once by the
@@ -232,7 +271,7 @@ What the runs say:
 - Gold piles up: a middling hero holds about 1,600 at minute 10, 9,000 at minute 20 and 38,000 at minute 30, more than
   all they ever spent. The chests of a level run out long before the gold does.
 - One card can carry a hero: Hungry Moons dealt 17–49% of the spearman's damage in the groups that lived long enough
-  to find it, Salvo Rack 30–34% of the Walker's in some.
+  to find it, Salvo Rack 30–34% of Hex's in some.
 
 ### Proposals
 
@@ -256,3 +295,35 @@ Tried and not proposed:
   burning did not.
 - `kill_gold_exponent` 0.7 instead of 1 (10 solo pairs): gold held at minute 30 goes from 37,000 to 25,000. The pile is
   still more than a hero ever spends. It needs something to buy late, not a smaller income.
+
+## Waves and four difficulties, 25 December 2026
+
+Every planet now begins with a calm minute and goes on in growing waves (`SpawnWaves`, [the pace of a
+level](modding.md#the-pace-of-a-level)), and the chosen difficulty also says how many enemies come. The base income of
+the director went from 1.5 + 1.5 to 1.25 + 1.25 (the waves grow to twice the first one, so a planet brings about as many
+as before), and `director_rate_per_player` from 0.5 to 0.35 (a wave comes at once, and a group was swamped by it).
+
+| Difficulty | Enemies | Their damage | Their health | Growth of the threat |
+|---|---|---|---|---|
+| calm | 0.7 | 0.7 | 1 | 0.7 |
+| normal | 1 | 1 | 1 | 1 |
+| hard | 1.4 (was 1) | 1.4 (was 1.2) | 1.15 | 1.35 |
+| merciless | 2 (was 1) | 2 (was 1.5) | 1.3 | 1.7 |
+
+`journeys.py`, seeds 1–9 (groups of four 1–8), cut off after two planets or 20 minutes; planet 1 passed:
+
+| Runs | Before | After |
+|---|---|---|
+| Solo, normal, middling | 6 of 9 | 6 of 9 |
+| Solo, hard, middling | 4 of 9 | 3 of 9 |
+| Solo, merciless, middling | 3 of 9 | 0 of 9 |
+| Solo, merciless, good | 5 of 9 | 1 of 9 |
+| Four, normal, middling | 6 of 8 | 4 of 8 |
+
+"After" is the final numbers but for merciless with middling bots, which was played with the old base income. With so few
+runs a difference of one or two means nothing; that merciless is much harder than it was is clear. In the first minute a
+solo hero on normal kills 4 enemies instead of 21; in the third there are up to 62 alive on merciless
+instead of 42 (good bots).
+
+`matrix.py` still names two heroes that are gone (`cyborg`, `archer`): the spearman is played instead of them. Use
+`journeys.py`.

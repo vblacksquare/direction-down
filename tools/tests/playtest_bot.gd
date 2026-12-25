@@ -17,7 +17,7 @@ var _failed := 0
 
 func _ready() -> void:
 	_driver = Driver.new()
-	_driver.options.merge({"seed": 4, "team": ["spearman", "cyborg"], "minutes": 30.0}, true)
+	_driver.options.merge({"seed": 4, "team": ["navij", "cyborg"], "minutes": 30.0}, true)
 	add_child(_driver)
 	_driver.set_physics_process(false)
 	_driver.world.set_physics_process(false)
@@ -87,11 +87,15 @@ func _check_flyer() -> void:
 	var world: World = _driver.world
 	# Past the grace a newcomer would join dead.
 	Dials.set_rule("late_join_grace", 3600.0, "console")
-	var player := world._join_player(9, "Flyer", "mage")
+	var player := world._join_player(9, "Flyer", "ruda")
 	_check("the flyer is in", player.alive, true)
 	var bot := Bot.new(world, player, _driver._senses, "middling", _driver._team, 5)
 	bot.new_level(_driver.bots[0].nav)
 	_driver.bots.append(bot)
+	# What it rises from: the revival before this left no enemy alive, and the director off.
+	var near := player.position + Vector3(10.0, 0.0, 0.0)
+	near.y = world.level.height_at(near.x, near.z)
+	world.enemies.spawn("spider", near, {}, 20.0)
 	# It comes down for what lies on the ground, so: the highest it gets in a while.
 	var highest := [0.0]
 	_play(20.0, func() -> bool:

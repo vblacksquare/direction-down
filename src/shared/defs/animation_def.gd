@@ -41,7 +41,7 @@ var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.today(str(d.get("id", "")))
 	state = str(d.get("state", state))
 	clip = str(d.get("clip", clip))
 	file = str(d.get("file", file))

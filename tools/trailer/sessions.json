@@ -1,5 +1,5 @@
 {
-	"spearman": {"seed": 15, "cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "spearman"], ["MIRA", "walker"]]},
-	"walker": {"seed": 15, "cast": [["KORA", "walker"], ["ASH", "spearman"], ["VOLT", "spearman"], ["MIRA", "walker"]]},
-	"squad": {"seed": 15, "cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "spearman"], ["MIRA", "walker"]]}
+	"spearman": {"seed": 15, "cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "navij"], ["MIRA", "hex"]]},
+	"walker": {"seed": 15, "cast": [["KORA", "hex"], ["ASH", "navij"], ["VOLT", "navij"], ["MIRA", "hex"]]},
+	"squad": {"seed": 15, "cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "navij"], ["MIRA", "hex"]]}
 }

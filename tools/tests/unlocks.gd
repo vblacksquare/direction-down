@@ -6,6 +6,9 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/unlocks.gd
 
+## Stats of which less is more.
+const BETTER_LOWER: Array[String] = ["cooldown_pct", "mana_cost_pct"]
+
 ## Per process, so that parallel runs do not share it.
 var _dir := "user://test_unlocks_%d" % OS.get_process_id()
 var _path := _dir + "/profile.json"
@@ -62,7 +65,7 @@ func _check_unpickable() -> void:
 	var hidden: Array = Content.characters.values().filter(func(d: CharacterDef) -> bool: return not d.selectable)
 	_check("the cyborg and the archer cannot be picked", hidden.map(func(d: CharacterDef) -> String: return d.id),
 		["cyborg", "archer"])
-	_check("... nor can what only they do be earned", ["win_cyborg", "win_archer", "win_spearman"].map(
+	_check("... nor can what only they do be earned", ["win_cyborg", "win_archer", "win_navij"].map(
 		func(id: String) -> bool: return Content.achievements[id] in Achievements.all()), [false, false, true])
 	_check("... nor is their skin promised", Achievements.rewards_text(Content.achievements.win_together), "")
 	for def: CharacterDef in hidden:
@@ -106,24 +109,26 @@ func _check_content() -> void:
 	for def: ItemDef in Content.items.values():
 		if def.pack != "vows":
 			continue
-		var gives := def.stats.values().filter(func(v: float) -> bool: return v > 0.0).size()
-		# It may give by what it does and ask a price of its own.
-		_check("%s gives and takes, and says both" % def.id, [gives > 0 or def.triggers.has("damage_bonus")
-			or def.triggers.has("kill") or def.triggers.has("ability"),
-			gives < def.stats.size() or def.values.has("price"), "-" in Describe.short(def, 1) or "{price}" in Describe.t(def.short_key), Describe.t(def.name_key) != def.name_key,
+		var gives := def.stats.keys().filter(func(id: String) -> bool:
+			return float(def.stats[id]) < 0.0 if id in BETTER_LOWER else float(def.stats[id]) > 0.0).size()
+		# It may give by what it does and ask a price of its own: a "price", or the "foes" it calls.
+		var price := ["price", "foes"].filter(func(n: String) -> bool: return def.values.has(n))
+		var said := price.any(func(n: String) -> bool: return "{%s}" % n in Describe.t(def.short_key))
+		_check("%s gives and takes, and says both" % def.id, [gives > 0 or not def.triggers.is_empty(),
+			gives < def.stats.size() or not price.is_empty(), "-" in Describe.short(def, 1) or said, Describe.t(def.name_key) != def.name_key,
 			Describe.t(def.lore_key) != def.lore_key], [true, true, true, true, true])
 	for def: KitDef in Content.kits.values():
 		_check("kit %s" % def.id, [Content.characters.has(def.character),
 			def.items.keys().filter(func(id: String) -> bool: return not Content.items.has(id)),
 			Describe.t(def.name_key) != def.name_key, Describe.t(def.desc_key) != def.desc_key], [true, [], true, true])
 	var surfaces := {}
-	for id: String in ["spearman", "walker", "mage"]:
+	for id: String in ["navij", "hex", "ruda"]:
 		surfaces[id] = _surfaces_of(id)
 	for def: SkinDef in Content.skins.values():
 		var named: Array = def.colors.keys() + def.surfaces.keys()
 		var on: Array = surfaces.keys() if def.character == "" else [def.character]
 		if def.character in ["cyborg", "archer"]:
-			on = ["spearman"]  # the hero's model, as theirs was
+			on = ["navij"]  # the hero's model, as theirs was
 		var has := {}
 		for id: String in on:
 			has.merge(surfaces[id])
@@ -201,10 +206,10 @@ func _worn(model: Node, surface: String, param: String) -> Array:
 
 ## The six-legged machine and the mage: a second kit, two skins and deeds for each, opened by what only they do.
 func _check_heroes() -> void:
-	for hero: Array in [["walker", "walker_trapper", ["walker_bleached", "walker_lichen"], ["walker_heights", "walker_line"]],
-			["mage", "mage_thirst", ["mage_shroud", "mage_coldfire"], ["mage_pyre", "mage_harvest"]]]:
+	for hero: Array in [["hex", "hex_trapper", ["hex_bleached", "hex_lichen"], ["hex_heights", "hex_line"]],
+			["ruda", "ruda_thirst", ["ruda_shroud", "ruda_coldfire"], ["ruda_pyre", "ruda_harvest"]]]:
 		var id: String = hero[0]
-		var win: AchievementDef = Content.achievements["win_" + id]
+		var win: AchievementDef = Content.achievements["win_" + str(hero[1]).get_slice("_", 0)]
 		_check("a win as %s opens its kit and a skin" % id, [win.fact, win.rewards],
 			["win:" + id, [["kit", hero[1]], ["skin", hero[2][0]]]])
 		_check("... the other skin is a deed's", Unlocks.givers("skin", hero[2][1]).map(
@@ -217,9 +222,14 @@ func _check_heroes() -> void:
 			var profile := Profile.empty()
 			profile["facts_best" if def.per_run else "facts"] = counted
 			_check("%s is earned by %s %d" % [deed, def.fact, int(def.goal)], Achievements.earn(profile).has(deed), true)
+	# What a mod from before API 1.26 calls them is still understood.
+	_check("the heroes' former ids", [KitDef.new({"character": "walker"}).character, SkinDef.new({"character": "mage"}).character,
+		ItemDef.new({"id": "t", "characters": ["spearman", "cyborg"]}).characters, CharacterDef.new({"id": "mage"}).id,
+		Content.character("walker").id, Unlocks.met({"characters": ["walker", "mage"]}), Content.characters.has("walker")],
+		["hex", "ruda", ["navij", "cyborg"], "ruda", "hex", true, false])
 	var all: AchievementDef = Content.achievements.win_all
 	var won := Profile.empty()
-	won.characters = {"spearman": {"wins": 1}, "walker": {"wins": 1}, "cyborg": {"wins": 1}}
+	won.characters = {"navij": {"wins": 1}, "hex": {"wins": 1}, "cyborg": {"wins": 1}}
 	_check("three heroes to have won with", [all.goal, Achievements.progress(all, won) < 3.0], [3.0, false])
 	for def: CharacterDef in [Content.characters.cyborg, Content.characters.archer]:
 		def.selectable = false
@@ -228,7 +238,7 @@ func _check_heroes() -> void:
 		def.selectable = true
 
 	var p: Player = _world.players[1]
-	for hero: Array in [["walker", "walker_trapper", "walker_lichen"], ["mage", "mage_thirst", "mage_coldfire"]]:
+	for hero: Array in [["hex", "hex_trapper", "hex_lichen"], ["ruda", "ruda_thirst", "ruda_coldfire"]]:
 		_world.unlocks.set_claim(1, {})
 		_world.set_character(p, hero[0])
 		var usual := p.ability_state.keys()
@@ -238,29 +248,29 @@ func _check_heroes() -> void:
 		_world.set_character(p, hero[0])
 		_check("%s starts with its second kit and skin" % hero[0], [p.items.has("tripwire") or p.items.has("vow_blood"),
 			_world.unlocks.skin_of(p)], [true, hero[2]])
-		if hero[0] == "walker":
+		if hero[0] == "hex":
 			_check("... no mortar, a second leap", [p.ability_state.keys() == usual.filter(
-				func(a: String) -> bool: return a != "mortar_shot"), int(p.items.walker_leap)], [true, 2])
+				func(a: String) -> bool: return a != "mortar_shot"), int(p.items.hex_leap)], [true, 2])
 		else:
-			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("mage_hoard"),
+			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("ruda_hoard"),
 				health - float(p.stats.max_health)], [usual, false, 30.0])
 	_world.unlocks.set_claim(1, {})
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 
-	var cold: SkinDef = Content.skins.mage_coldfire
-	var her := _model("mage", cold)
-	var plain := _model("mage", null)
-	_check("a skin sets what a textured surface is painted by", [_worn(her, "mage_cloth", "glow_mid"),
-		_worn(her, "mage_steel", "shine")], [[cold.surfaces.mage_cloth.glow_mid], [cold.surfaces.mage_steel.shine]])
-	_check("... on that model only", _worn(plain, "mage_steel", "shine") != [cold.surfaces.mage_steel.shine], true)
+	var cold: SkinDef = Content.skins.ruda_coldfire
+	var her := _model("ruda", cold)
+	var plain := _model("ruda", null)
+	_check("a skin sets what a textured surface is painted by", [_worn(her, "ruda_cloth", "glow_mid"),
+		_worn(her, "ruda_steel", "shine")], [[cold.surfaces.ruda_cloth.glow_mid], [cold.surfaces.ruda_steel.shine]])
+	_check("... on that model only", _worn(plain, "ruda_steel", "shine") != [cold.surfaces.ruda_steel.shine], true)
 	her.free()
 	plain.free()
-	var lichen: SkinDef = Content.skins.walker_lichen
-	var machine := _model("walker", lichen)
+	var lichen: SkinDef = Content.skins.hex_lichen
+	var machine := _model("hex", lichen)
 	add_child(machine)
 	var bare := _worn(machine, "robot_plate", "albedo").size()
 	var meshes := machine.find_children("*", "MeshInstance3D", true, false).size()
-	WalkerRig.make(machine, (Content.characters.walker as CharacterDef).rig)
+	WalkerRig.make(machine, (Content.characters.hex as CharacterDef).rig)
 	_check("the turrets on its back wear it too", [machine.find_children("*", "MeshInstance3D", true, false).size() > meshes,
 		bare, _worn(machine, "robot_plate", "albedo"), _worn(machine, "robot_glow", "emission")],
 		[true, 1, [lichen.colors.robot_plate], [lichen.surfaces.robot_glow.emission]])
@@ -287,12 +297,12 @@ func _check_claim() -> void:
 	_check("junk is an empty claim", [empty.open.item, empty.loadout], [{}, {}])
 	var claim := Unlocks.clean_claim({"open": {"item": ["vow_glass", "armor_plate", "no_such", 7, null],
 		"modifier": "giants", "kit": ["cyborg_salvaged"], "skin": ["ash"]},
-		"loadout": {"cyborg": {"kit": "cyborg_salvaged", "skin": "ash"}, "spearman": {"kit": "cyborg_salvaged",
+		"loadout": {"cyborg": {"kit": "cyborg_salvaged", "skin": "ash"}, "navij": {"kit": "cyborg_salvaged",
 		"skin": "ash"}, "archer": {"kit": "archer_cold"}, "nobody": {"skin": "ash"}, 5: {}, "x": 3}, "extra": true})
 	_check("only locked ids that exist", claim.open.item.keys(), ["vow_glass"])
 	_check("a list that is not one is nothing", claim.open.modifier, {})
 	_check("a kit of another character, a skin that does not fit and a kit that is not open are dropped",
-		claim.loadout, {"cyborg": {"kit": "cyborg_salvaged"}, "spearman": {"skin": "ash"}})
+		claim.loadout, {"cyborg": {"kit": "cyborg_salvaged"}, "navij": {"skin": "ash"}})
 	var many: Array = []
 	many.resize(10000)
 	many.fill("vow_glass")
@@ -302,23 +312,23 @@ func _check_claim() -> void:
 
 func _check_migration() -> void:
 	_write(_path, JSON.stringify({"version": 1, "name": "Old", "totals": {"runs": 9, "wins": 2, "kills": 300,
-		"planets": 6, "deaths": 4}, "characters": {"spearman": {"runs": 9, "wins": 2}},
+		"planets": 6, "deaths": 4}, "characters": {"navij": {"runs": 9, "wins": 2}},
 		"items_found": ["spear"], "difficulty_wins": {"merciless": 1}, "unlocks": {"mod:thing": true}, "extra": 1,
 		"facts": {"revives": "lots", "elites": 3}, "facts_best": [1],
-		"loadout": {"spearman": {"skin": "ash", "kit": 5}, "cyborg": "x"}}))
+		"loadout": {"navij": {"skin": "ash", "kit": 5}, "cyborg": "x"}}))
 	Profile.load_file(_path)
 	_check("an old profile keeps what it has", [Profile.data.version, Profile.data.totals.runs,
 		Profile.data.items_found, Profile.data.extra, Profile.data.unlocks], [2, 9, ["spear"], 1.0, {"mod:thing": true}])
 	_check("a wrong value costs only itself", [Profile.data.facts, Profile.data.facts_best, Profile.data.loadout],
-		[{"revives": 0, "elites": 3}, {}, {"spearman": {"skin": "ash"}}])
+		[{"revives": 0, "elites": 3}, {}, {"navij": {"skin": "ash"}}])
 	_check("closed until the past is counted", Achievements.is_open("item", "vow_glass"), false)
 	Profile.earn_past()
-	var earned: Array = ["first_blood", "first_planet", "five_planets", "win_spearman", "win_hard", "win_merciless"]
+	var earned: Array = ["first_blood", "first_planet", "five_planets", "win_navij", "win_hard", "win_merciless"]
 	_check("the past earns what it has", earned.filter(func(id: String) -> bool: return not Achievements.earned(id)), [])
 	_check("... and no more", [Achievements.earned("win_cyborg"), Achievements.earned("win_all")], [false, false])
 	_check("... and it is open", [Achievements.is_open("item", "vow_glass"), Achievements.is_open("skin", "deep"),
 		Achievements.is_open("kit", "cyborg_salvaged"), Achievements.fresh], [true, true, false, []])
-	_check("... and saved", _json(_path).unlocks.has("win_spearman"), true)
+	_check("... and saved", _json(_path).unlocks.has("win_navij"), true)
 	_write(_path, "{broken")
 	Profile.load_file(_path)
 	_check("a broken file falls back to the backup", [Profile.data.totals.runs, Profile.data.items_found], [9, ["spear"]])
@@ -396,7 +406,7 @@ func _check_server() -> void:
 	_check("the skin goes with the character", _world.unlocks.skin_of(p), "rust")
 	_check("a kit's weapons stay with their owner", [Pickups.can_drop("cyborg", "pistol"),
 		Pickups.can_drop("cyborg", "shotgun"), Pickups.can_drop("cyborg", "armor_plate")], [false, false, true])
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 	_check("... and is the character's own", [_world.unlocks.skin_of(p), p.items.has("spear")], ["", true])
 
 

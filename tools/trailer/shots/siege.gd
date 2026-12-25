@@ -27,7 +27,7 @@ func place_top(w: World, name: String, off: float) -> void:
 
 
 func input(p: Player, t: float, delta: float) -> Array:
-	if p.character != "walker":
+	if p.character != "hex":
 		return frame(p)
 	if t < -4.0:
 		return frame(p, Vector2(0.0, -1.0), yaw_of(Vector2(-1.0, 0.0)), 0.0)

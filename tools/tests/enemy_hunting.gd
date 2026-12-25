@@ -1,5 +1,5 @@
 extends "res://tools/tests/lib/enemy_ground.gd"
-## Climbers after a player up high: on a wall (as the Walker hangs), in the air under a ceiling, under an overhang and on
+## Climbers after a player up high: on a wall (as Hex hangs), in the air under a ceiling, under an overhang and on
 ## a perch, they get to it and bite, some of them; the rest wait below. One above a player drops onto it.
 ##
 ## Usage: tools/tests/run_all.sh enemy_hunting
@@ -60,7 +60,7 @@ func _on_a_spire() -> void:
 
 func _on_a_wall() -> void:
 	_block(8.0)
-	# Half a metre off the face, as the Walker clings.
+	# Half a metre off the face, as Hex clings.
 	var at := Vector3(0.0, 4.0, 21.5)
 	var got := _chase(at)
 	_check("a player hanging on a wall gets bitten (bites in 12 s: %d, first after %.1f s)" % [got[0], got[3]], got[0] >= 3, true)

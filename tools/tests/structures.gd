@@ -139,7 +139,7 @@ func _check_places(run_seed: int) -> void:
 	await get_tree().physics_frame
 	var level := world.level
 	var player := world._create_player(1, "T", false, Vector3.ZERO)
-	world.set_character(player, "spearman")
+	world.set_character(player, "navij")
 	var bad: Array[String] = []
 	var seen := {}
 	for o: Dictionary in world.objects.list.values():

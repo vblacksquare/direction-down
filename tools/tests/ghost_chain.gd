@@ -27,8 +27,8 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_hero = _world._create_player(1, "T1", false, AT)
-	_world.set_character(_hero, "spearman")
-	_hero.items = (Content.characters["spearman"] as CharacterDef).items.duplicate()
+	_world.set_character(_hero, "navij")
+	_hero.items = (Content.characters["navij"] as CharacterDef).items.duplicate()
 	_hero.recompute_stats()
 	_hero.stats.crit_chance = 0.0
 	_check_wide()

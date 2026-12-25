@@ -39,7 +39,7 @@ are unverified for everything here.
 | `mods/`, hooks, load order, base game as a built-in mod | done | `src/autoload/mods.gd`, `t/modding` |
 | One example mod adding an item | done | `mods_src/example_shock`, `tools/test_mod_download.sh` |
 | Simple or free graphics, minimal sound | done † | `mods/core/models`, `mods/core/sounds`, `t/sounds` |
-| 1 character with two attacks and a dash | changed | spearman (default) and the Walker, `mods/core/main.gd` |
+| 1 character with two attacks and a dash | changed | spearman (default) and Hex, `mods/core/main.gd` |
 | 3 enemy types: melee, ranged, flying | done | spider, golem, wisp; `t/enemies` |
 | 1 boss, 10 stacking items, 1 map with a finale | done † | the Rotten Tree, then the way off the planet (`src/server/evacuation.gd`, `t/evacuation`); the 15 cards of the base pack (9 more are archived), 106 more in seven others; each planet has a boss of its own |
 | Not doing: PvP, consoles, payments, open world, HTML5, crafting | done | export presets: Windows, Linux, macOS, Linux server |
@@ -58,9 +58,9 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Cyborg with pistol and knives as the starting character | changed | the spearman starts, the Walker (a six-legged machine) and the mage (she flies) are the other choices; the cyborg (now shotgun and heat ray) and the archer are in the code but not offered (`"selectable": false`) |
+| Cyborg with pistol and knives as the starting character | changed | the spearman starts, Hex (a six-legged machine) and the mage (she flies) are the other choices; the cyborg (now shotgun and heat ray) and the archer are in the code but not offered (`"selectable": false`) |
 | Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
-| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; the Walker has neither sprint, slide nor dash, it leaps; the mage has none of them either, she flies); walking turns into a run by itself after 0.7 s |
+| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; Hex has neither sprint, slide nor dash, it leaps; the mage has none of them either, she flies); walking turns into a run by itself after 0.7 s |
 
 ## 7. Combat and movement
 
@@ -97,7 +97,7 @@ are unverified for everything here.
 | Elites: modifiers that are items | done † | fiery, shielded, fast; `mods/core/elites.gd`, `t/elites` |
 | Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | done † | swarming kinds near each other have one mind: one aim, one path question, one decision, boids and a cheap step (`swarm_mind.gd`, `t/swarm_mind`); shared path fields (`t/swarm_paths`), far enemies think less, `LoadControl` puts more under one mind before it cuts spawns; bodies are not merged into one tougher body ([why](performance.md#swarm-minds)) |
 | 300+ enemies on mid hardware, limit in server settings | partly † | default 300, `--max-enemies`; `tools/tests/bench.sh` times the server only |
-| Director: points over time, spawns out of sight | done † | `director.gd`; spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
+| Director: points over time, spawns out of sight | done † | `director.gd`; a calm minute on every planet, then growing waves (`spawn_waves.gd`, `t/spawn_waves`); spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
 | Boss with 3 phases: melee and areas, waves, beams below 30% | done † | `mods/core/boss.gd`, `t/boss`, `t/boss_model` |
 
 ## 10. Levels
@@ -224,13 +224,14 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 | Two card packs, harvest and brink (15 and 16 cards), and triggers items act by | `harvest_pack.gd`, `brink_pack.gd`, `item_triggers.gd`, `t/effect_packs` |
 | Four more card packs, 60 cards: arsenal, requiem, bastion, relics; what they send flies after its target on the client from one event | `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd`, `seekers.gd`, `t/new_packs`, `t/pack_cards` |
 | Every pack that chests give has at least 15 cards, the vows too | `vows_pack.gd`, `t/effect_packs` |
+| Every pack has 23 or 24 cards, seven of them legendary, and the lobby's pack page says how each plays, what it holds and which its legendary ones are; the icons of the 64 new cards are plain signs until painted ones are made | `card_kit.gd`, `card_looks.gd`, `pack_picker.gd`, `t/bigger_packs`, `t/pack_choice` |
 | Saving a run on each arrival and going on with it: "Продолжить" in the menu, `--continue` for a dedicated server, one save that goes when the run ends | `run_save.gd`, `run_keeper.gd`, `t/run_save`, `t/run_save_net` |
-| The Walker, a playable six-legged machine that runs on walls and ceilings, with legs moved by code and four weapons of its own | `walker.gd`, `surface_walk.gd`, `walker_rig.gd`, `t/surface_walk`, `t/walker_kit`, `t/walker_rig` |
-| The mage of fire and blood, a playable character who flies and has spells instead of a basic attack: fire round her, a held beam of blood paid for with mana, defilement, and a sea of blood where one fire lights all; flight is a stat any item can give | `mage.gd`, `mage_fx.gd`, `player_motor.gd`, `t/mage_kit`, `t/prediction` |
+| Hex, a playable six-legged machine that runs on walls and ceilings, with legs moved by code and four weapons of its own | `hex.gd`, `surface_walk.gd`, `walker_rig.gd`, `t/surface_walk`, `t/hex_kit`, `t/walker_rig` |
+| The mage of fire and blood, a playable character who flies and has spells instead of a basic attack: fire round her, a held beam of blood paid for with mana, defilement, and a sea of blood where one fire lights all; flight is a stat any item can give | `ruda.gd`, `ruda_fx.gd`, `player_motor.gd`, `t/ruda_kit`, `t/prediction` |
 | Deeper mods: currencies, goals, screens, damage types, settings and held keys of a mod's own, a catalogue of published mods, a new-mod script, a checker and hot reload | `docs/modding.md`, `t/mod_gaps`, `t/mod_tools`, `t/mod_catalogue` |
 | Mods without closed doors (mod API 1.18): sides of combatants with minions, charm and factions, entities of a mod's own, walls, doors and roofs during a run, moving platforms and vehicles, several boss fights, teams, stats from effects, ability and item gates, looks and models of anything, the camera, cutscenes, the lobby's options, patches of definitions and of the game's methods, data kept on the server, tools and a tutorial for authors without the sources | `docs/modding.md`, `docs/modding-tutorial.md`, `mods_src/example_*`, `t/sides`, `t/entities`, `t/runtime_solids`, `t/platforms`, `t/boss_fights`, `t/mod_builds`, `t/mod_looks`, `t/mod_camera`, `t/mod_scenes`, `t/mod_patches`, `t/method_patches`, `t/mod_assets`, `t/mod_tooling` |
 | Mods tried by three big ones and made calm to live with (mod API 1.21): a broken mod is named and the game goes on, a start that hung or crashed is followed by one without mods, F3 and `modcost` show what each mod costs, fuller API stubs, weather on command | `mods_src/example_defense`, `example_bellringer`, `example_saltflat`, `mod_start.gd`, `mod_profiler.gd`, `t/mod_broken`, `t/mod_cost` |
-| Enemies with a life of their own: they come into the world with an animation, keep out of each other, climb spires and hunt a player up a wall; a few have moods, a pack surrounds and comes in waves, and forty or more after one player are a horde that just runs, simulated coarsely enough for thousands; the Rotten Tree is a towering, erupting boss; players and the Walker stand on enemies, the Walker on teammates too | `enemy_appear.gd`, `enemy_hunt.gd`, `enemy_tactics.gd`, `enemy_world.gd`, `teammate_hold.gd`, `treant_fx.gd`, `docs/performance.md`, `t/enemy_appear`, `t/enemy_overlap`, `t/enemy_hunting`, `t/enemy_tactics`, `t/horde`, `t/stand_on_enemies`, `t/climb_teammates`, `t/treant` |
+| Enemies with a life of their own: they come into the world with an animation, keep out of each other, climb spires and hunt a player up a wall; a few have moods, a pack surrounds and comes in waves, and forty or more after one player are a horde that just runs, simulated coarsely enough for thousands; the Rotten Tree is a towering, erupting boss; players and Hex stand on enemies, Hex on teammates too | `enemy_appear.gd`, `enemy_hunt.gd`, `enemy_tactics.gd`, `enemy_world.gd`, `teammate_hold.gd`, `treant_fx.gd`, `docs/performance.md`, `t/enemy_appear`, `t/enemy_overlap`, `t/enemy_hunting`, `t/enemy_tactics`, `t/horde`, `t/stand_on_enemies`, `t/climb_teammates`, `t/treant` |
 | Cheaper journeys and networking: levels prepared off the main thread, compressed packets, other players sent less often, an overlay with the numbers | `docs/performance.md`, `level_prep.gd`, `player_feed.gd`, `t/level_prep`, `t/player_feed` |
 | The end of a run: the party aboard the ship watches the planet go out, or the camera rises from the last who fell while the enemies walk away; one line each, chosen by what happened in the run; mods add endings (`api.ending`) | `ending_def.gd`, `run_ending.gd`, `enemy_leaving.gd`, `t/endings`, `t/endings_net` |
 | Three moods for each planet, taken by the level's seed: its light, sky, fog, ground tint and weather odds; mods add their own (`api.planet_mood`) | `planet_moods.gd`, `planet_mood_def.gd`, `t/planet_moods` |
@@ -256,7 +257,7 @@ Merged on 2026-12-23. All † (headless only), and no balance of any of it has b
 - The mage's numbers are first guesses, some of them set by the owner after a first try. Staying 36 m up costs nothing,
   which may be too safe against enemies that only bite, but from up there her beam, 30 m long, no longer reaches the ground.
   Her looks and spells have been filmed in the running game, not judged in a long fight.
-- Nobody has played the Walker together with the rest: how it moves for another player (its wall is sent 10 times a
+- Nobody has played Hex together with the rest: how it moves for another player (its wall is sent 10 times a
   second) is only checked by a headless test.
-- The second kits of the Walker and the mage and what their deeds ask (75 kills from a wall, 4 on one rail, 12 lit in
+- The second kits of Hex and the mage and what their deeds ask (75 kills from a wall, 4 on one rail, 12 lit in
   the sea, 40 mana in a run) are first guesses that nobody has played by hand.

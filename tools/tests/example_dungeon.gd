@@ -44,7 +44,7 @@ func _run() -> void:
 	_check("... and a roof over it", _world.level.in_roof(Vector3(inside.x, door_at.y + _roof_over_door(), inside.z)), true)
 
 	var player := _world._create_player(1, "T1", false, door_at)
-	_world.set_character(player, "spearman")
+	_world.set_character(player, "navij")
 	player.hp = player.stats.max_health
 	var outside := door_at + Vector3(0.0, 0.0, 6.0)
 	outside.y = _world.level.height_at(outside.x, outside.z) + 0.05

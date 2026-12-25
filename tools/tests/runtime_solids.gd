@@ -187,7 +187,7 @@ func _check_roof() -> void:
 
 func _check_player() -> void:
 	var player := _player(1, Vector3(0.0, 0.05, 3.0))
-	_world.set_character(player, "spearman")
+	_world.set_character(player, "navij")
 	var wall := _world.solids.add({"center": Vector3(0.0, 2.0, -2.0), "size": Vector3(6.0, 4.0, 1.0)})
 	await _settle()
 	_check("a wall stops the hero", _walk(player) > -1.5, true)
@@ -331,7 +331,7 @@ func _check_interact() -> void:
 	_world.objects._clear()
 	_world.pickups.clear()
 	var player := _player(1, Vector3(3.0, 0.0, 0.0))
-	_world.set_character(player, "spearman")
+	_world.set_character(player, "navij")
 	var find := func(ctx: Dictionary) -> void:
 		ctx.candidates.append({"position": Vector3(4.0, 0.0, 0.0), "reach": 2.0, "hint": "Pull the lever", "key": "lever",
 			"use": func(_w: World, p: Player, c: Dictionary) -> void: _used.append([p.peer_id, c.key])})
