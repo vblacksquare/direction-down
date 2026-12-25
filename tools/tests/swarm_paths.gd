@@ -227,9 +227,9 @@ func _chase(id: String, from: Vector3, to: Vector3, seconds: float) -> Dictionar
 		out.widest = maxf(out.widest, absf(at.x))
 		var flat := Vector2(at.x - to.x, at.z - to.z).length()
 		if def.projectile != "":
-			out.reached = flat <= def.attack_range and enemies._line_clear(enemies.center_of(i), to + Vector3.UP)
+			out.reached = flat <= enemies.attack_range_of(i) and enemies._line_clear(enemies.center_of(i), to + Vector3.UP)
 		else:
-			out.reached = flat <= def.attack_range and absf(at.y - to.y) < EnemyWorld.MELEE_REACH_Y \
+			out.reached = flat <= enemies.attack_range_of(i) and absf(at.y - to.y) < EnemyWorld.MELEE_REACH_Y \
 				and enemies.follow[i] == 0
 		if out.reached:
 			break

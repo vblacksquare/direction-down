@@ -242,7 +242,7 @@ func aim_at(slot: int, feet: Vector3) -> Vector3:
 	for fight: Dictionary in all_states():
 		if fight.stage == "fight" and fight.slot == slot:
 			var def: EnemyDef = Content.enemies.get(fight.def_id)
-			return feet + Vector3(0.0, def.height * 0.35 * Dials.of("enemy_size"), 0.0) if def else feet
+			return feet + Vector3(0.0, def.height * 0.35 * def.size_scale(), 0.0) if def else feet
 	return feet
 
 

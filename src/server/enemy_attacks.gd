@@ -231,8 +231,9 @@ func _rate(slot: int) -> float:
 
 
 ## Starts an attack of enemy `slot` (-1: nobody's) standing at `from`: shows the telegraph now and strikes
-## after the windup. Returns false if a hook cancelled it.
-func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
+## after the windup. Returns false if a hook cancelled it. `size`: how big the one is that nobody's attack stands for (a boss
+## on its way); an enemy's own is that of its body.
+func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> bool:
 	var sides := world.enemies.sides
 	var targets := sides.aimed(slot, world.alive_player_targets())
 	var nearest := from + Vector3.FORWARD
@@ -240,12 +241,12 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 		nearest = targets[0][1] if sides.active else _nearest(from, targets)
 	var to := nearest - from
 	var yaw := atan2(-to.x, -to.z) if Vector2(to.x, to.z).length_squared() > 0.0001 else 0.0
-	var big := world.enemies.scale_of(slot) if slot >= 0 else 1.0
+	var big := world.enemies.scale_of(slot) if slot >= 0 else size
 	_next_id += 1
 	var t := {"id": _next_id, "attack": def.id, "enemy": slot, "shape": def.shape, "points": [_on_ground(from)],
 		"yaw": yaw, "radius": def.radius * big, "reach": def.reach * big, "angle": def.angle, "count": def.count,
 		"length": def.length * big, "width": def.width * big, "spin": deg_to_rad(def.spin), "beam_height": def.beam_height, "values": def.values.duplicate(true),
-		"windup": def.windup, "active": 0.0, "sound": def.warn_sound}
+		"windup": def.windup, "active": 0.0, "sound": def.warn_sound, "size": big}
 	# An ally's attack hurts no player: clients show it as theirs.
 	if slot >= 0 and sides.is_ally(slot):
 		t.friendly = true

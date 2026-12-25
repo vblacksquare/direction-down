@@ -24,7 +24,8 @@ const PLANET := "native_city"
 const SECOND := 0.65
 const THIRD := 0.3
 
-## The cracks of the fissure, metres long and wide, and where they start from the Guardian's middle.
+## The cracks of the fissure, metres long and wide, and where they start from the Guardian's middle, for one of its
+## ordinary size.
 const CRACK_LENGTH := 34.0
 const CRACK_WIDTH := 3.2
 const CRACK_FROM := 3.0
@@ -140,7 +141,9 @@ func _attacks() -> void:
 		"windup": 1.85, "recover": 0.9, "cooldown": 9.0, "min_range": 3.0, "max_range": 45.0, "knock": 2.0,
 		"knock_up": 13.0, "warn_sound": "guardian_warn_crack", "hit_sound": "guardian_burst", "shove": false,
 		"warn_view": GuardianFx.cracking, "strike_view": GuardianFx.fissure})
-	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 7.5, "damage": 38.0,
+	# Its two leaps come down on a player, who has only the windup to run out of the circle: 7.5 and 8 m, which is what
+	# these grow to with its body.
+	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 38.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 12.0, "min_range": 13.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 9.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# For whoever is up in the air or far off: a block of its own back, hurled ahead of one who moves.
@@ -166,7 +169,7 @@ func _attacks() -> void:
 		"length": 30.0, "width": 2.0, "duration": 1.7, "height": 1.1, "damage": 30.0, "wave_damage": 18.0,
 		"windup": 1.45, "recover": 0.8, "cooldown": 7.5, "max_range": 14.0, "knock": 15.0, "knock_up": 7.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.flail, "wave_view": GuardianFx.paving})
-	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 8.0, "damage": 38.0,
+	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 5.3, "damage": 38.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 9.0, "min_range": 11.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 10.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# It tears open the furnace in its chest.
@@ -225,7 +228,8 @@ func _guardian() -> void:
 		"behavior": _walk,
 		"attack_range": 7.0,
 		"radius": 4.2,
-		"height": 16.4,  # as modelled (guardian.anim.json)
+		"height": 16.4,  # GuardianFx.SCALE times as modelled (guardian.anim.json)
+		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 320.0,
@@ -345,12 +349,13 @@ static func _disc(telegraph: Dictionary) -> PackedVector2Array:
 
 ## A strip per angle of `values.angles` (radians off the way it faces), from under it outwards, widening.
 static func _cracks(telegraph: Dictionary) -> Array:
+	var size := float(telegraph.size)
 	var out: Array = []
 	for angle: float in telegraph.values.get("angles", [0.0]):
 		var polygon := PackedVector2Array()
 		for p: Vector2 in [Vector2(-CRACK_WIDTH * 0.3, CRACK_FROM), Vector2(CRACK_WIDTH * 0.3, CRACK_FROM),
 				Vector2(CRACK_WIDTH * 0.5, CRACK_LENGTH), Vector2(-CRACK_WIDTH * 0.5, CRACK_LENGTH)]:
-			polygon.append(Vector2(p.x * cos(angle) + p.y * sin(angle), -p.x * sin(angle) + p.y * cos(angle)))
+			polygon.append(Vector2(p.x * cos(angle) + p.y * sin(angle), -p.x * sin(angle) + p.y * cos(angle)) * size)
 		out.append(polygon)
 	return out
 
@@ -389,7 +394,8 @@ static func _aim_blocks(world: World, t: Dictionary) -> void:
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 3 + targets.size() / 2:
-		var p := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) * world.rng.randf_range(6.0, 20.0)
+		var p := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) \
+			* world.rng.randf_range(6.0 * float(t.size), 20.0)
 		points.append(_ground(world, world.level.clamp_inside(p)))
 	t.points = points
 
@@ -403,7 +409,7 @@ static func _aim_bursts(world: World, t: Dictionary) -> void:
 		points.append(_ground(world, target[1]))
 	for i in 5:
 		var a := TAU * i / 5.0 + world.rng.randf_range(-0.3, 0.3)
-		var p := from + Vector3(sin(a), 0.0, cos(a)) * world.rng.randf_range(7.5, 9.5)
+		var p := from + Vector3(sin(a), 0.0, cos(a)) * world.rng.randf_range(7.5, 9.5) * float(t.size)
 		points.append(_ground(world, world.level.clamp_inside(p)))
 	t.points = points
 

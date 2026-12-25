@@ -99,8 +99,11 @@ func _check_shots_at_big_enemies() -> void:
 	p.items.erase("ghost_tide")  # no crits: the damage is compared
 	p.recompute_stats()
 	var at := _world.boss_fight.point() + Vector3(10.0, 0.0, 0.0)
+	var treant: EnemyDef = Content.enemies.rotten_treant
+	var brow := treant.height * treant.size_scale()
 	_check("a shot at the boss's chest hits it", _shoot_at("rotten_treant", "fireball", 4.0, at) > 0.0, true)
-	_check("... one over its head does not", _shoot_at("rotten_treant", "fireball", 11.0, at), 0.0)
+	_check("... one at its brow too", _shoot_at("rotten_treant", "fireball", brow - 0.6, at) > 0.0, true)
+	_check("... one over its head does not", _shoot_at("rotten_treant", "fireball", brow + 0.5, at), 0.0)
 	_check("a splash shot that hits it hurts it", _shoot_at("rotten_treant", "boulder", 1.8, at), 50.0)
 	_check("... a golem too", _shoot_at("golem", "boulder", 2.0, at), 50.0)
 	_check("... a spider once, not twice", _shoot_at("spider", "boulder", 0.35, at), 50.0)

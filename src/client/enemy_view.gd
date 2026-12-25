@@ -1985,7 +1985,7 @@ func arrive(def_id: String, anim_name: String, at: Vector3, yaw: float, windup: 
 			figure.yaw = yaw
 			figure.turn_from = lay
 			figure.prelude = prelude if _anims[t].clips.has(prelude) else ""
-			figure.size = Dials.of("enemy_size")
+			figure.size = _defs[t].size_scale()
 			figure.cast = EnemyCasts.make(anim_name, windup)
 
 
@@ -2001,7 +2001,7 @@ func lie(def_id: String, anim_name: String, at: Vector3, yaw: float) -> EnemyCas
 		figure.type = t
 		figure.at = at
 		figure.yaw = yaw
-		figure.size = Dials.of("enemy_size")
+		figure.size = _defs[t].size_scale()
 		figure.dormant = true
 		figure.cast = EnemyCasts.make(anim_name, 1e9, 0.0, 1e6)
 		casts.figures.append(figure)
