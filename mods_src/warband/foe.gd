@@ -1,0 +1,167 @@
+extends RefCounted
+## One living hero as the warband sees them: where they stand, where they are going, how well that can be trusted, what
+## they can still answer with, and where they aim.
+
+const Lessons := preload("lessons.gd")
+
+## Seconds between two notes of the hero's way, and how many of them make up the stretch it is judged by.
+const NOTE_EVERY := 0.1
+const NOTES := 6
+## Of a hero slower than this, m/s, nothing is learnt.
+const LEARNS_FROM := 2.0
+## Farther ahead than this nobody guesses, seconds.
+const FARTHEST := 1.6
+## A jump of this many m/s is no run: the hero was moved (a new level, a revival).
+const MOVED := 70.0
+## Feet higher than this over the ground: in the air, and out of reach of what strikes the ground.
+const OFF := 0.6
+const ALOFT := 3.0
+## A ledge this much higher ahead stops the hero.
+const LEDGE := 2.0
+const GRAVITY := 24.0
+## An ability that is back within this many seconds counts as ready.
+const NEARLY := 0.35
+## The aim is on a body when it points no farther beside it than this, metres.
+const AIM_WIDE := 1.3
+
+var world: World
+var player: Player
+var peer := 0
+## What was learnt of this player in this run; the mind keeps it when they die.
+var lessons: Lessons
+## Heroes, with what was learnt.
+var profile: Dictionary:
+	get:
+		return lessons.profile
+var at := Vector3.ZERO
+## Smoothed over about a tenth of a second.
+var velocity := Vector3.ZERO
+## Feet over the ground below, metres; less than 0 under an arch.
+var height := 0.0
+## Whether it flies, or hangs on a wall, and goes on as it goes.
+var weightless := false
+## Out of reach of what strikes the ground.
+var aloft := false
+## 0 to 1.1: how much of the way they seem to go they do go. Whoever dances from side to side ends near 0, a runner at 1.
+var steady := 1.0
+## Share of health left.
+var health := 1.0
+var eye := Vector3.ZERO
+var aim := Vector3.FORWARD
+var firing := false
+## Nothing left to answer a rush with (Heroes "answers", "mana").
+var open := false
+## Metres round them that are deadly now (Heroes "novas").
+var nova := 0.0
+## Bringing somebody back: they stand still and look elsewhere.
+var kneeling := false
+
+var _notes: Array[Array] = []
+var _note_in := 0.0
+
+
+func _init(p: Player, p_lessons: Lessons) -> void:
+	player = p
+	lessons = p_lessons
+	peer = p.peer_id
+	world = p.world
+	at = p.position
+
+
+## Looks at the hero again, `dt` seconds after the last time.
+func look(dt: float) -> void:
+	var was := at
+	at = player.position
+	var moved := (at - was) / maxf(dt, 0.0001)
+	if moved.length_squared() > MOVED * MOVED:
+		velocity = Vector3.ZERO
+		_notes.clear()
+	else:
+		velocity = velocity.lerp(moved, minf(dt * 12.0, 1.0))
+	height = at.y - world.level.height_at(at.x, at.z)
+	weightless = float(player.stats.get("flight", 0.0)) > 0.0 and height > OFF \
+		or SurfaceWalk.normal(player.motor) != Vector3.ZERO
+	aloft = height > ALOFT
+	health = clampf(player.hp / maxf(float(player.stats.get("max_health", 100.0)), 1.0), 0.0, 1.0)
+	eye = player.eye()
+	aim = PlayerMotor.aim_dir(player.yaw, player.pitch)
+	firing = profile.trigger != "" and Abilities.held(player.last_frame, profile.trigger)
+	_judge()
+	_note(dt)
+
+
+## Where they will be in so many seconds, as far as they can be trusted to go on. Feet.
+func ahead(seconds: float) -> Vector3:
+	var t := clampf(seconds, 0.0, FARTHEST)
+	# What they do in the next instant is sure; what they do in a second is a habit.
+	var trust := lerpf(1.0, steady, clampf(t / (NOTE_EVERY * NOTES), 0.0, 1.0))
+	var way := velocity * t * trust
+	var p := world.level.clamp_inside(at + Vector3(way.x, 0.0, way.z))
+	var ground := world.level.height_at(p.x, p.z)
+	if height < -OFF:  # under an arch, which the height map knows only the top of
+		return Vector3(p.x, at.y, p.z)
+	if weightless:
+		return Vector3(p.x, maxf(at.y + way.y, ground), p.z)
+	if ground > at.y + LEDGE:
+		p = at.lerp(p, 0.3)
+		ground = minf(world.level.height_at(p.x, p.z), at.y)
+	if height <= OFF:
+		return Vector3(p.x, ground, p.z)
+	return Vector3(p.x, maxf(at.y + velocity.y * t - 0.5 * GRAVITY * t * t, ground), p.z)
+
+
+## Where they were going lately, flat; zero for one who stands.
+func course() -> Vector3:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	return flat.normalized() if flat.length_squared() > 1.0 else Vector3.ZERO
+
+
+## Which way they look, flat.
+func gaze() -> Vector3:
+	return PlayerMotor.aim_dir(player.yaw, 0.0)
+
+
+## Whether they point at a body whose middle is at `p`.
+func aims_at(p: Vector3) -> bool:
+	var to := p - eye
+	var along := to.dot(aim)
+	return along > 0.5 and (to - aim * along).length_squared() < AIM_WIDE * AIM_WIDE
+
+
+## Seconds until an ability can be used, 0 if it can, INF for one they do not have.
+func ready_in(id: String) -> float:
+	var state: Array = player.ability_state.get(id, [])
+	if state.is_empty():
+		return INF
+	return 0.0 if int(state[0]) > 0 else maxf(float(state[1]), 0.01)
+
+
+func _judge() -> void:
+	var mana := player.mana / maxf(float(player.stats.get("max_mana", 1.0)), 1.0)
+	open = float(profile.mana) > 0.0 and mana < float(profile.mana)
+	if not open and not (profile.answers as Array).is_empty():
+		open = (profile.answers as Array).all(func(id: String) -> bool: return ready_in(id) > NEARLY)
+	nova = 0.0
+	for id: String in profile.novas:
+		if ready_in(id) <= NEARLY:
+			nova = maxf(nova, float(profile.novas[id]))
+	kneeling = world.players.values().any(func(p: Player) -> bool:
+		return not p.alive and p.revive_progress > 0.0 and p.position.distance_squared_to(at) < 9.0)
+
+
+func _note(dt: float) -> void:
+	_note_in -= dt
+	if _note_in > 0.0:
+		return
+	_note_in += NOTE_EVERY
+	_notes.append([at, velocity])
+	if _notes.size() <= NOTES:
+		return
+	_notes.pop_front()
+	var from: Vector3 = _notes[0][0]
+	var going: Vector3 = _notes[0][1]
+	going.y = 0.0
+	if going.length_squared() < LEARNS_FROM * LEARNS_FROM:
+		return
+	var went := (at - from).dot(going) / (going.length_squared() * NOTE_EVERY * (NOTES - 1))
+	steady = lerpf(steady, clampf(went, 0.0, 1.1), 0.12)
