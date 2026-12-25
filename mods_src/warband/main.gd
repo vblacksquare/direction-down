@@ -186,10 +186,11 @@ func _cast(ctx: Dictionary) -> void:
 	if mind == null or ctx.caster.kind != "player":
 		return
 	var foe: Variant = mind.foes.get(ctx.caster.id)
-	if foe == null or not foe.profile.fields.has(ctx.ability):
+	if foe == null:
 		return
-	var field: Array = foe.profile.fields[ctx.ability]
-	mind.threats.spoil(foe.at, field[0], field[1])
+	var field: Array = foe.field_of(ctx.ability)
+	if not field.is_empty():
+		mind.threats.spoil(foe.at, field[0], field[1])
 
 
 func _hurt(ctx: Dictionary) -> void:

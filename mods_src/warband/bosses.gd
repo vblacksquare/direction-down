@@ -13,7 +13,7 @@ const Shots := preload("shots.gd")
 
 const HURL := "warband_hurl"
 
-## extra: attacks it has only here. stance: metres at which it likes to stand. chains: attack -> what goes well right
+## extra: attacks it has only here. stance: metres at which one of ordinary size likes to stand. chains: attack -> what goes well right
 ## after it. against: hero -> attack -> how much more (or less) it is worth against them.
 const NATURES := {
 	# Slow, long arms, and the forest obeys it: it drives the hero together with roots and slams.
@@ -46,11 +46,14 @@ const NATURES := {
 			"ruda": {"guardian_crown": 1.5, "guardian_masonry": 1.5, "warband_fire": 1.3, "guardian_gaze": 0.5}}},
 }
 
-## Attacks that reach somebody high up; those whose beams hang this high do too.
-const REACH_HIGH := ["guardian_masonry"]
+## Beams that hang this high reach somebody high up; so do the attacks that say so themselves (EnemyAttackDef.air).
 const HIGH_BEAM := 3.5
 ## Farther than this over the ground no blow on it reaches, metres.
 const OUT_OF_REACH := 3.0
+## Farther than this from a boss of ordinary size a hero keeps off, metres.
+const KEEPS_OFF := 7.0
+## What an attack is worth that never hits, and how much more one is that always does.
+const LEARNS := Vector2(0.4, 1.2)
 ## Shares of the game's pause between two attacks: between two that do not follow from each other, between the links of
 ## a chain, and after a chain, when it is out of breath and can be hit.
 const PAUSE := 0.6
@@ -163,6 +166,8 @@ func telegraphed(ctx: Dictionary) -> void:
 	var goal := shots.spot(world, foe, windup)
 	match str(ctx.attack):
 		"warband_roots":
+			# They come up under the hero, who has to get out between them: no wider for the size of the boss.
+			t.radius = (Content.enemy_attacks.warband_roots as EnemyAttackDef).radius
 			t.points = _roots(world, foe, goal)
 		"warband_cage":
 			t.points = _cage(world, goal, from)
@@ -222,8 +227,10 @@ func _choose(turn: EnemyTurn, head: Dictionary, nature: Dictionary, foe: Foe) ->
 ## How well an attack suits where the hero will be when it lands: 0 if it cannot reach them.
 func _fit(turn: EnemyTurn, def: EnemyAttackDef, foe: Foe) -> float:
 	var world := turn.world
-	var big := world.enemies.scale_of(turn.enemy) if def.at == "self" and def.shape not in ["leap", "dive", "vines", "summon"] else 1.0
-	if turn.distance < def.min_range * big or turn.distance > def.max_range * big:
+	var big := world.enemies.scale_of(turn.enemy) if def.at == "self" and def.shape not in ["leap", "dive", "vines", "summon", "volley"] else 1.0
+	# Whoever hangs right over it is far from it all the same, for what reaches up there.
+	var away := maxf(turn.distance, foe.at.y - turn.position.y) if def.air else turn.distance
+	if away < def.min_range * big or turn.distance > def.max_range * big:
 		return 0.0
 	var there := foe.ahead(def.windup * Shots.GROUND_SHARE)
 	var far := Vector2(there.x - turn.position.x, there.z - turn.position.z).length()
@@ -232,8 +239,11 @@ func _fit(turn: EnemyTurn, def: EnemyAttackDef, foe: Foe) -> float:
 	if def.shape == HURL:
 		# Only for who cannot be got at otherwise.
 		return 1.3 if high else (0.7 if fleeing and far > 22.0 else 0.0)
+	if def.shape == "volley":
+		# For the same, but also for one who only keeps out of the reach of its arms.
+		return 1.3 if high else (1.15 if far > KEEPS_OFF * world.enemies.scale_of(turn.enemy) else 0.7)
 	if high:
-		if def.id in REACH_HIGH or (def.shape == "beams" and def.beam_height >= HIGH_BEAM):
+		if def.air or (def.shape == "beams" and def.beam_height >= HIGH_BEAM):
 			return 1.2
 		return 0.6 if def.shape == "summon" else 0.0
 	match def.shape:
@@ -257,7 +267,7 @@ func _fit(turn: EnemyTurn, def: EnemyAttackDef, foe: Foe) -> float:
 ## Attacks this boss has hit with are worth more, those that were dodged less.
 func _learnt(head: Dictionary, id: String) -> float:
 	var tally: Array = head.tally.get(id, [0, 0])
-	return 0.6 + 0.8 * (float(tally[1]) + 1.0) / (float(tally[0]) + 2.0)
+	return LEARNS.x + LEARNS.y * (float(tally[1]) + 1.0) / (float(tally[0]) + 2.0)
 
 
 func _begun(head: Dictionary, nature: Dictionary, id: String) -> void:
@@ -301,7 +311,7 @@ func _prey(turn: EnemyTurn, head: Dictionary) -> Foe:
 ## Up to its hero, by the way that cuts off one who runs. While they have nothing to answer with it presses.
 func _walk(turn: EnemyTurn, nature: Dictionary, foe: Foe) -> void:
 	turn.facing = turn.to_target()
-	var stance := float(nature.stance) * (0.6 if foe.open else 1.0)
+	var stance := float(nature.stance) * turn.world.enemies.scale_of(turn.enemy) * (0.6 if foe.open else 1.0)
 	if turn.distance <= maxf(stance, 2.0):
 		return
 	turn.direction = turn.way()
@@ -383,7 +393,7 @@ func _roots(world: World, foe: Foe, goal: Vector3) -> Array:
 	if course == Vector3.ZERO:
 		course = foe.gaze()
 	var side := Vector3(-course.z, 0.0, course.x)
-	var gap := 6.4
+	var gap := 7.8
 	var out: Array = [goal]
 	for way: Vector3 in [course, side, -side, course * 0.7 + side * 0.7]:
 		out.append(Shots.ground(world, goal + way * gap))

@@ -85,7 +85,8 @@ func look(dt: float) -> void:
 	health = clampf(player.hp / maxf(float(player.stats.get("max_health", 100.0)), 1.0), 0.0, 1.0)
 	eye = player.eye()
 	aim = PlayerMotor.aim_dir(player.yaw, player.pitch)
-	firing = profile.trigger != "" and Abilities.held(player.last_frame, profile.trigger)
+	var trigger := carried(profile.trigger) if profile.trigger != "" else ""
+	firing = trigger != "" and Abilities.held(player.last_frame, trigger)
 	_judge()
 	_note(dt)
 
@@ -128,9 +129,42 @@ func aims_at(p: Vector3) -> bool:
 	return along > 0.5 and (to - aim * along).length_squared() < AIM_WIDE * AIM_WIDE
 
 
+## The ability the player has for the one a profile names: itself, or what a shard of a dead star has made of it. "" for none.
+func carried(id: String) -> String:
+	if player.ability_state.has(id):
+		return id
+	var root := _root(id)
+	for other: String in player.ability_state:
+		if _root(other) == root:
+			return other
+	return ""
+
+
+## A number of an ability at the level the player has it, `known` if it has no such number.
+func number(id: String, name: String, known: float) -> float:
+	var def: AbilityDef = Content.abilities.get(id)
+	return def.upgrade(name, player.level_of(id)) if def and def.upgrades.has(name) else known
+
+
+## The ground an ability spoils (Heroes "fields") as [radius, seconds], [] for none. One that a shard has changed spoils as
+## much as its own numbers say.
+func field_of(id: String) -> Array:
+	var root := _root(id)
+	if not profile.fields.has(root):
+		return []
+	var known: Array = profile.fields[root] if id == root else [0.0, 0.0]
+	var out := [number(id, "radius", known[0]), number(id, "time", known[1])]
+	return out if out[0] > 0.0 and out[1] > 0.0 else []
+
+
+static func _root(id: String) -> String:
+	var def: AbilityDef = Content.abilities.get(id)
+	return def.root() if def else id
+
+
 ## Seconds until an ability can be used, 0 if it can, INF for one they do not have.
 func ready_in(id: String) -> float:
-	var state: Array = player.ability_state.get(id, [])
+	var state: Array = player.ability_state.get(carried(id), [])
 	if state.is_empty():
 		return INF
 	return 0.0 if int(state[0]) > 0 else maxf(float(state[1]), 0.01)
@@ -144,7 +178,9 @@ func _judge() -> void:
 	nova = 0.0
 	for id: String in profile.novas:
 		if ready_in(id) <= NEARLY:
-			nova = maxf(nova, float(profile.novas[id]))
+			var now := carried(id)
+			# One that a shard has changed is deadly round them only if it has a radius.
+			nova = maxf(nova, number(now, "radius", float(profile.novas[id]) if now == id else 0.0))
 	kneeling = world.players.values().any(func(p: Player) -> bool:
 		return not p.alive and p.revive_progress > 0.0 and p.position.distance_squared_to(at) < 9.0)
 

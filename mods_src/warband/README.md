@@ -39,7 +39,7 @@ is out of breath. They go for whoever hurts them most or is weakest, and every o
 
 A boss of another mod gets the same head, without new attacks.
 
-Needs the game 0.3.1 or newer (mod API 1.28). Switch the modifier on in the lobby of a trial; the story takes none.
+Needs the game 0.4.0 or newer (mod API 1.29). Switch the modifier on in the lobby of a trial; the story takes none.
 
 ## Play it
 

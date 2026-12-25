@@ -21,7 +21,7 @@ func _init(p_api: ModApi) -> void:
 func register() -> void:
 	api.attack_shape({"id": Bosses.HURL, "outline": _nowhere, "strike": _hurl})
 	# --- The Rotting Tree
-	_like("treant_slam", {"id": "warband_roots", "shape": "circle", "at": "players", "count": 1, "radius": 2.6, "damage": 24.0,
+	_like("treant_slam", {"id": "warband_roots", "shape": "circle", "at": "players", "count": 1, "radius": 3.2, "damage": 24.0,
 		"windup": 1.35, "cooldown": 7.0, "min_range": 7.0, "max_range": 45.0, "knock": 3.0, "knock_up": 11.0, "shove": false,
 		"height": 0.0, "duration": 0.0, "wave_view": Callable(), "strike_view": _roots_burst})
 	_like("treant_slam", {"id": "warband_boulders", "shape": Bosses.HURL, "damage": 0.0, "cooldown": 5.0, "min_range": 0.0,

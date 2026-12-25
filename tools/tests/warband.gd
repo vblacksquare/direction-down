@@ -69,6 +69,7 @@ func _run() -> void:
 	_check_lead()
 	_check_volley()
 	_check_aloft()
+	_check_variations()
 	_check_boss_choice()
 	_check_boss_places()
 	_check_boss_chain()
@@ -191,6 +192,36 @@ func _check_heroes() -> void:
 		var judged := Heroes.judged(_p)
 		_check("%s judged by the abilities alone still makes sense (%s)" % [hero, judged],
 			judged.ring >= 8.0 and judged.keep > judged.ring and judged.room <= Heroes.WIDEST_ROOM, true)
+
+
+## What a shard of a dead star makes of an ability is known by what it was.
+func _check_variations() -> void:
+	for hero: String in ["navij", "hex", "ruda"]:
+		for id: String in Heroes.KNOWN[hero].answers:
+			_fresh(hero)
+			_ticks(2)
+			var item := ""
+			for owned: String in _p.items:
+				if (Content.items[owned] as ItemDef).ability == id:
+					item = owned
+			for other: String in Content.variations(item):
+				_fresh(hero)
+				_world.variations.vary(_p, item, other)
+				_ticks(3)
+				var now: String = (Content.items[other] as ItemDef).ability
+				_check("%s with %s has it, and is not open while it is ready" % [hero, other],
+					[_foe().carried(id), _foe().ready_in(id) <= 0.35, _foe().open], [now, true, false])
+				_p.ability_state[now][0] = 0
+				_p.ability_state[now][1] = 9.0
+				_ticks(1)
+				_check("... and is open while it is away", _foe().open, true)
+	_fresh("ruda")
+	_ticks(2)
+	var small: float = _foe().nova
+	_p.items.ruda_fire = 5
+	_p.recompute_stats()
+	_ticks(2)
+	_check("her fire of a higher level is kept farther from (%.1f, %.1f m)" % [small, _foe().nova], _foe().nova > small, true)
 
 
 func _check_foresight() -> void:
@@ -439,14 +470,17 @@ func _check_aloft() -> void:
 func _check_boss_choice() -> void:
 	for id: String in Bosses.NATURES:
 		var nature: Dictionary = Bosses.NATURES[id]
-		var near := _fight(id, "navij", 6.0, 30.0)
+		var near := _fight(id, "navij", 9.0, 30.0)
 		_check("%s uses several attacks up close (%s)" % [id, near], near.size() >= 3, true)
 		var high := _fight(id, "ruda", 10.0, 15.0, 12.0)
 		var ground := high.keys().filter(func(a: String) -> bool:
 			var def: EnemyAttackDef = Content.enemy_attacks[a]
-			return def.shape != Bosses.HURL and a not in Bosses.REACH_HIGH and def.shape not in ["summon", "beams"])
+			return def.shape != Bosses.HURL and not def.air and def.shape not in ["summon", "beams"])
 		_check("... wastes no blow on the ground on one overhead (%s)" % high, ground, [])
 		_check("... but gets at her", high.has(nature.extra[1]), true)
+		var over := _fight(id, "ruda", 2.0, 20.0, 14.0)
+		_check("... with the volley the game gave it as well, also right overhead (%s)" % over, over.keys().any(func(a: String) -> bool:
+			return (Content.enemy_attacks[a] as EnemyAttackDef).shape == "volley"), true)
 
 
 func _check_boss_places() -> void:

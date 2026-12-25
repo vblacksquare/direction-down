@@ -12,6 +12,7 @@ extends RefCounted
 ## behind: 0 to 1, how much the flankers prefer the hero's back.
 ## novas: ability id -> metres round the hero that are deadly while it is ready.
 ## fields: ability id -> [radius, seconds] of the ground it spoils.
+## (Both are for an ability without numbers of its own that grow with its level; an ability stands here for its variations.)
 ## instant: the main weapon hits where it points at once, so a shot is not dodged, only the aim.
 ## trigger: the ability whose key held down means the hero is firing; "" if nothing tells.
 ##
