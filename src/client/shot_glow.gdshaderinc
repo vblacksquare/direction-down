@@ -38,8 +38,9 @@ vec3 boiled(vec3 at, vec3 unit_at, float mark, float time) {
 	return at;
 }
 
-// Its colour and, in w, how much of it there is where it turns `facing` to the eye.
-vec4 burning(float facing, float time) {
+// Its colour and, in w, how much of it there is where its face is `turned` to the eye (1 straight, 0 aside).
+vec4 burning(float turned, float time) {
+	float facing = clamp(turned, 0.0, 1.0);
 	float flow = noise(unit * 3.0 + vec3(seed, 0.0, -time * 12.0)) * 0.65
 		+ noise(unit * 6.5 + vec3(0.0, seed, -time * 17.0)) * 0.35;
 	// Two octaves lie close to the middle: spread them.

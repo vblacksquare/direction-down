@@ -43,7 +43,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 fire = burning(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), TIME);
+	vec4 fire = burning(dot(normalize(NORMAL), normalize(VIEW)), TIME);
 	ALBEDO = fire.rgb;
 	ALPHA = fire.a * there;
 }
