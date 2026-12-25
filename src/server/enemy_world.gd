@@ -423,6 +423,8 @@ func level_changed() -> void:
 func _on_heights_changed(area: Rect2) -> void:
 	nav.invalidate(area)
 	look_at.fill(0)
+	if world.projectiles:
+		world.projectiles.ahead.drop()
 
 
 ## Enemy types in a stable order, identical wherever the same mods are loaded.

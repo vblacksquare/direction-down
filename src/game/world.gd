@@ -170,6 +170,8 @@ var last_gain: Array = []
 var replicator: EnemyReplicator
 ## Server: eases off while ticks run over budget.
 var load_control: LoadControl
+## Server: the cores the tick shares its work among.
+var cores := ServerCores.new()
 ## Server: --long-ticks=MS, 0 for none, and when the last tick began (_report_long_tick).
 var _long_tick_ms := 0.0
 var _last_tick_at := 0
@@ -517,7 +519,9 @@ func _physics_process(delta: float) -> void:
 	if is_server:
 		var started := Time.get_ticks_usec()
 		_server_tick(delta)
-		load_control.record(Time.get_ticks_usec() - started)
+		var usec := Time.get_ticks_usec() - started
+		cores.record(usec)
+		load_control.record(usec)
 		if _long_tick_ms > 0.0:
 			_report_long_tick(started)
 	else:
@@ -816,12 +820,17 @@ func _broadcast_snapshot() -> void:
 	# Packed once each, whole for its own client and as the others are told it, then put together per client.
 	var slim := PlayerFeed.of_others(pl, tick)
 	var ids := pl.map(func(s: Array) -> int: return s[0])
-	var whole: Array = []
-	var seen: Array = []
-	for k in pl.size():
-		var both := PlayerFeed.pack_both(pl[k], slim[k])
-		whole.append(both[0])
-		seen.append(both[1])
+	var both: Array = []
+	both.resize(pl.size())
+	var pack := func(from: int, to: int, _hand: int) -> void:
+		for k in range(from, to):
+			both[k] = PlayerFeed.pack_both(pl[k], slim[k])
+	if cores.on():
+		cores.split(pl.size(), pack)
+	else:
+		pack.call(0, pl.size(), 0)
+	var whole := both.map(func(b: Array) -> PackedByteArray: return b[0])
+	var seen := both.map(func(b: Array) -> PackedByteArray: return b[1])
 	replicator.prepare()
 	var bytes := 0
 	# The effects and the full health of enemies travel as events, 10 times a second.
@@ -830,12 +839,14 @@ func _broadcast_snapshot() -> void:
 		events.append_array(enemies.health_events())
 	# Split so that no packet exceeds the MTU: a fragmented one is lost whole. Packed once, the same for every client.
 	var event_parts := PacketSplit.by_size(events, EVENTS_PER_PACKET).map(EventPack.pack)
-	for peer in ready_peers:
-		if not _reachable(peer):
-			continue
+	var peers := ready_peers.keys().filter(_reachable)
+	var viewers := peers.map(func(peer: int) -> Player: return spectators.viewpoint(players[peer]))
+	var packets := replicator.packets_for_all(peers, viewers, tick)
+	for n in peers.size():
+		var peer: int = peers[n]
 		for part in PacketSplit.by_size(PlayerFeed.for_peer(ids, whole, seen, peer), PLAYERS_PER_PACKET):
 			_s_snapshot.rpc_id(peer, tick, run_time, difficulty, PlayerFeed.join(part))
-		for packet in replicator.packets_for(peer, spectators.viewpoint(players[peer]), tick):
+		for packet: PackedByteArray in packets[n]:
 			_s_enemies.rpc_id(peer, tick, packet)
 			bytes += packet.size()
 		for part in event_parts:
@@ -2393,6 +2404,7 @@ func _s_run_record(record: Dictionary) -> void:
 
 ## Left before the end, or the server is gone: what is known of the run still counts.
 func _exit_tree() -> void:
+	cores.stop()
 	if ending:
 		ending.dismiss()
 	InputCapture.clear()

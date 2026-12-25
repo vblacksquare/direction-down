@@ -2,7 +2,8 @@ class_name LoadControl
 extends RefCounted
 ## Server: eases off while its ticks run over budget. First the swarm mind takes more enemies and its members think less
 ## often (SwarmMind.COARSE); then the director spawns less often and far enemies think less often, a level at a time;
-## all of it comes back once there is room again. The budget is the server setting
+## all of it comes back once there is room again. More cores for the tick come before any of it (ServerCores): while they
+## are being tried nothing is taken from the match. The budget is the server setting
 ## "tick_budget_ms" (server.cfg, or --tick-budget=MS; 0 turns this off).
 ##
 ## Hook "server.load" (ctx.level, spawn_scale, far, lod_every) on every change of level: mods may change
@@ -51,7 +52,8 @@ func record(usec: int) -> void:
 	_count = 0
 	if average > budget_ms:
 		_calm = 0
-		_set_level(level + 1)
+		if not world.cores.hopeful():
+			_set_level(level + 1)
 	elif average < budget_ms * CALM_SHARE:
 		_calm += 1
 		if _calm >= CALM_WINDOWS:
