@@ -3,8 +3,8 @@ extends RefCounted
 ## Server: more cores of the processor for a tick that has grown long, given back once it is short again.
 ##
 ## The tick itself stays on one thread: its rules, hooks and dice come in one order. What it hands out (split) is
-## arithmetic that reads the match, and writes only what is the enemy's own: what the enemies' step has to know of each
-## (EnemyScout), how each gets to where it decided to go (EnemyMover), the enemies' packets for every client
+## arithmetic that reads the match, and writes only what is the enemy's own: what each makes up its mind to
+## (EnemyThinker), how each gets to where it decided to go (EnemyMover), the enemies' packets for every client
 ## (EnemyReplicator), the players' records, the ways of the projectiles (ProjectileAhead). Each gives the same bytes on
 ## any number of cores.
 ##
@@ -38,18 +38,30 @@ const SETTLE := 3
 const SHARED := {
 	"res://src/server/enemy_replicator.gd": ["_all_for", "_crowd_for", "_record", "_add_mask", "_moves_packet",
 		"_new_packet"],
-	"res://src/server/enemy_scout.gd": ["take", "run", "_blocked", "_probe", "take_ageing", "age"],
+	"res://src/server/enemy_placer.gd": ["take", "run"],
+	"res://src/server/enemy_thinker.gd": ["take", "run", "think", "_at_ease", "_leave", "_until_fx", "_wear", "live", "_decide",
+		"_pursue", "_ask", "turn_way", "turn_attack", "turn_wish", "_looks_round", "_has_shot", "_field_way", "_swarm_way",
+		"_probe_way", "_blocked", "_probe", "take_turn", "creep", "_creep"],
+	"res://src/server/enemy_turn.gd": ["way", "to_target", "attack", "cast", "use_ability"],
 	"res://src/server/enemy_mover.gd": ["take", "take_turn", "look_ahead", "_carried", "run", "_move", "_separation",
 		"_set_back", "_holds_up", "_round", "_scan_bodies", "_top", "_walk", "_leap", "_climb", "_way_past", "_along_face",
 		"_wall_dir", "_fly", "_cling", "_walk_under"],
 	"res://src/server/swarm_nav.gd": ["direction_now", "blocked", "_probe", "rise_of", "widen_of"],
 	"res://src/server/projectile_ahead.gd": ["_look"],
 	"res://src/server/projectile_world.gd": ["_body_at", "index_enemies"],
-	"res://src/server/enemy_world.gd": ["near_slots", "radius_of", "height_of", "_step_effects"],
+	"res://src/server/enemy_world.gd": ["near_slots", "radius_of", "height_of", "center_of", "attack_range_of", "_step_effects",
+		"_step_barriers", "_look", "_in_the_way", "_stalled", "_shot", "_line_clear", "_on_a_back", "pace_at", "wet_at", "ready_for",
+		"way_to", "try_attack"],
+	"res://src/server/enemy_roles.gd": ["guard_near"],
+	"res://src/server/enemy_hunt.gd": ["weigh", "hunts", "stays", "wall_by", "_at_the_wall"],
+	"res://src/server/enemy_sides.gd": ["is_hidden", "slot_of", "width_of", "extra_reach", "size_of", "_valid", "_position"],
+	"res://src/server/swarm_mind.gd": ["way_of", "_steer", "bide", "lane", "faces"],
+	"res://src/server/enemy_tactics.gd": ["role_of_slot"],
 	"res://src/game/level.gd": ["height_at", "outer_wall_height", "in_roof", "_cell_of", "hover_at", "stacked_at", "over_roof",
-		"ceiling"],
+		"ceiling", "ground_mult", "is_water"],
+	"res://src/game/level_tide.gd": ["depth_at", "share_at"],
 	"res://src/shared/enemy_codec.gd": ["quantize", "encode_record", "encode_slots", "write_move"],
-	"res://src/shared/projectile_motion.gd": ["advance", "blocked"],
+	"res://src/shared/projectile_motion.gd": ["advance", "blocked", "aim"],
 	"res://src/shared/enemy_body.gd": ["core"],
 	"res://src/shared/player_feed.gd": ["pack_both", "_put", "_put_other"],
 	"res://src/shared/player_motor.gd": ["aim_dir"],

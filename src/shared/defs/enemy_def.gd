@@ -127,11 +127,22 @@ var flock: Variant = false
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
+## Whether `behavior` keeps to itself, so that a busy server may ask it on several processor cores at once: it only reads the
+## match, writes nothing but the turn and its memory, throws no dice, calls no hooks and touches no nodes. What it does it
+## does by the turn's attack(), cast() and use_ability(), which then answer whether it is ready, and it happens right after.
+## One that breaks this can crash the server. Said of the `behavior` of that moment: another one put in its place later has
+## promised nothing.
+var behavior_apart := false:
+	set(value):
+		behavior_apart = value
+		_apart = behavior
 ## How it comes into the world (EnemyAppear): {} for the game's way, {"time": seconds (0: simply there), "effect":
 ## effect id, "sound": sound id; "" for none}; "none" and false are read as {"time": 0}. A model with a one-shot clip
 ## "appear" plays it, and its length is the time unless one is given here. Bosses never appear this way.
 var appear: Dictionary = {}
 var mod_id := ""
+## The behaviour that behavior_apart was said of.
+var _apart := Callable()
 
 
 ## Whether it is a mini-boss (`boss` "mini").
@@ -185,6 +196,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	pounce = maxf(float(d.get("pounce", pounce)), 0.0)
 	boss = d.get("boss", boss)
 	behavior = d.get("behavior", behavior)
+	behavior_apart = bool(d.get("behavior_apart", behavior_apart))
 	tactics = d.get("tactics", tactics)
 	flock = d.get("flock", flock)
 	faction = str(d.get("faction", faction))
@@ -194,3 +206,12 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	aura = d.get("aura", aura)
 	appear = EnemyAppear.read(d.get("appear", appear))
 	mod_id = p_mod_id
+
+
+## Whether its behaviour may be asked on any thread. A method that some mod patches may not: the patch has promised nothing.
+func thinks_apart() -> bool:
+	if not behavior_apart or not behavior.is_valid() or behavior != _apart:
+		return false
+	var owner := behavior.get_object()
+	var script: Script = owner if owner is Script else (owner.get_script() if owner else null)
+	return script == null or not ModPatches.applied.has(script.resource_path)

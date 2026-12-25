@@ -18,8 +18,9 @@ extends RefCounted
 ## projectile leaves from (EnemyAnim.attack_socket).
 ## Living bodies on one level do not sink into each other past the "enemy_overlap" rule: whoever moves is set back out of
 ## those it would end up in, its share by weight (a heavy one shoves the small aside, a boss and what is rooted give no
-## way). Where an enemy wants to go is decided first, for one after another; how its body gets there and past others is
-## apart from it (EnemyMover), and done for many at once on as many cores as the server has taken (ServerCores).
+## way). A step has three parts: all make up their minds, many at once on as many cores as the server has taken
+## (EnemyThinker, ServerCores); what they decided to do to others is done, one after another (_act); and their bodies get
+## where they want to and past each other, many at once again (EnemyMover).
 ## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while;
 ## enemies of a swarming kind near each other are steered by one mind instead (SwarmMind).
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
@@ -27,7 +28,7 @@ extends RefCounted
 ##
 ## A horde: with very many enemies after one player (EnemyTactics.horde, the rule "enemy_horde_from"), the plain ones
 ## among them (an ordinary melee walker or climber with nothing happening to it) have no tactics, and the further back in the crowd one is, the less it is simulated: by its
-## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
+## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (EnemyThinker.creep) that
 ## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
 ## bounded (horde_full, horde_near, horde_deep), and with no more than horde_live enemies in all everyone takes the full
 ## step every step, so a crowd of thousands costs little more than one of hundreds. (A member of a swarm with one mind,
@@ -42,6 +43,8 @@ const GRAVITY := 20.0
 ## Beyond this distance from the nearest player an enemy updates every LOD_EVERY ticks.
 const FAR := 45.0
 const LOD_EVERY := 3
+## Seconds in which a behaviour that is asked apart is told that an attack is not ready, after it could not be started.
+const REFUSED := 0.5
 ## Enemy steps between looks at whether the straight way to the target is still blocked.
 const LOOK_EVERY := 9
 ## A melee enemy that has not got HEADWAY metres closer to its target for the "enemy_stall_time" rule tries another
@@ -308,6 +311,9 @@ var _half := 0.0
 ## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
 var _head := PackedInt32Array()
 var _next := PackedInt32Array()
+## The square of each, as its placer found it.
+var _cells := PackedInt32Array()
+var _placers: Array[EnemyPlacer] = []
 ## Per slot, read by the neighbour search and refreshed with the grid: radius, height, how hard it is to move
 ## (UNMOVABLE: not at all) and whether it stands in others' way at all (not flung or held in the air).
 var _radius := PackedFloat64Array()
@@ -341,10 +347,14 @@ var _spire_over := 16.0
 var orders := EnemyMover.Orders.new()
 var kinds := EnemyMover.Kinds.new()
 var _movers: Array[EnemyMover] = []
-## What is found out about all of them before that, and by whom.
-var findings := EnemyScout.Findings.new()
-var _scouts: Array[EnemyScout] = []
-var _aims := PackedVector3Array()
+## What they have in mind before that, and who thinks for them.
+var thoughts := EnemyThinker.Thoughts.new()
+var _thinkers: Array[EnemyThinker] = []
+## The slots the main thread has something to do for, and those about to take the cheap step, by turn.
+var _acts := PackedInt32Array()
+var _creepers: Array[PackedInt32Array] = []
+## Slot -> what its behaviour wants done (EnemyThinker.wishes).
+var _wishes := {}
 ## Whether this round's enemies pick whom to go for (EnemySides.begin_step).
 var _picking := false
 var _step_count := 0
@@ -792,7 +802,7 @@ func step(dt: float, share: int = -1) -> void:
 	_backs_step = -1  # some move now: the floor of their backs is built anew
 	orders.fit(size)
 	if first or kinds.rise.size() != defs.size():
-		kinds.read(defs)
+		kinds.read(defs, world.projectiles.type_of, world.cores.changed)
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
@@ -804,353 +814,149 @@ func step(dt: float, share: int = -1) -> void:
 	var targets := [] if world.enemies_frozen else world.alive_player_targets()
 	if share < 0 or share == shares - 1:
 		nav.step(targets)
-	var regen_heard := Hooks.has_handlers("heal.before")
 	if first:
 		hunt.look(targets)
 		# Sides, hidden players or a hook: each one asks whom to go for, else it is the nearest player.
 		_picking = sides.begin_step(targets, dt)
 		tactics.step(targets, dt)
 		mind.step(targets)
-	var picking := _picking
-	var level := world.level
-	# With no tide nothing slows an enemy that water does not matter to: not worth two calls for each of them.
-	var dry := level.tide == null
-	var far2 := far * far
-	_scout(maxi(share, 0), 1 if share < 0 else shares, targets)
-	var known := findings.known
-	var near_target := findings.target
-	var near_sq := findings.far_sq
-	# Those whose effects do nothing but grow older are left to the scouts too.
-	var quiet := findings.quiet
-	var older := findings.older
-	var ageing := PackedInt32Array()
-	var by_call := world.cores.changed
-	# What is written for each of them, held here: through `orders` every write would be a call.
-	var o := orders
-	var o_gen := o.gen
-	var o_flags := o.flags
-	var o_every := o.every
-	var o_peer := o.peer
-	var o_dt := o.dt
-	var o_desired := o.desired
-	var o_facing := o.facing
-	var o_at := o.at
-	var o_max_top := o.max_top
-	var o_pace := o.pace
-	for i: int in range(maxi(share, 0), size, 1 if share < 0 else shares):
-		if alive[i] == 0:
-			continue
-		if _step_count < _next_step[i]:  # deep in a horde: not its turn
-			lod_dt[i] += dt
-			moved[i] = Vector3.ZERO
-			continue
-		var p := pos[i]
-
-		var best_peer := 0
-		var best_d2 := INF
-		var target_pos := Vector3.ZERO
-		var scouted := known[i] == gen[i] + 1
-		if scouted:
-			var nearest_one := near_target[i]
-			if nearest_one >= 0:
-				best_d2 = near_sq[i]
-				best_peer = targets[nearest_one][0]
-				target_pos = targets[nearest_one][1]
-		else:  # it has come, or been woken, since
-			findings.way[i] = 0
-			for t: Array in targets:
-				var d2 := p.distance_squared_to(t[1])
-				if d2 < best_d2:
-					best_d2 = d2
-					best_peer = t[0]
-					target_pos = t[1]
-
-		# A plain member of a horde goes by its rank in the crowd (_shape_horde). Whom it is after is the nearest
-		# player, unless enemies pick their targets (EnemySides): only one that picked a player is of its horde.
-		var goal := best_peer
-		var goal_pos := target_pos
-		var flat_sq := INF
-		var member := false
-		var every := 1
-		if _coarse:
-			if picking and not tactics.horde.is_empty() and not posts.has(i):
-				goal = sides.target_of(i) if sides.side[i] == EnemySides.HOSTILE else 0
-				if goal > 0:
-					goal_pos = sides.target_position
-			if goal > 0:
-				flat_sq = Vector2(goal_pos.x - p.x, goal_pos.z - p.z).length_squared()
-				member = tactics.horde.has(goal) and _plain[etype[i]] == 1 and sides.owner[i] == 0 and fx_mask[i] == 0 and elite[i] == 0 \
-						and has_barrier[i] == 0 and tossed[i] == 0 and hold_time[i] <= 0.0 and shoved[i] <= 0.0 \
-						and rooted[i] <= 0.0 and appearing[i] <= 0.0 and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 \
-						and (posts.is_empty() or not posts.has(i)) and not world.enemy_attacks.carriers.has(i) \
-						and not world.enemy_roles.auras.has(i)
-			var metres := mini(int(sqrt(flat_sq)), 63) if member else 255
-			if metres != _rank[i]:
-				_rerank(i, metres)
-			if member and flat_sq >= _front_sq and flat_sq >= 4.0 * attack_range_of(i) * attack_range_of(i):
-				every = _near_every if flat_sq < _near_sq else _deep_every
-				if every > 1:
-					_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + i), every)  # each its own phase
-		# One of a swarm with one mind (SwarmMind): beyond arm's reach of its player, the cheap step while nothing is
-		# happening to it, and further off not every time.
-		var swarm: SwarmMind.Swarm = null
-		var cheap := false
-		if not member and mind.of[i] >= 0:
-			swarm = mind.swarms.get(mind.of[i])
-		if swarm != null:
-			if picking:
-				goal = sides.target_of(i)
-				if goal > 0:
-					goal_pos = sides.target_position
-			flat_sq = (goal_pos.x - p.x) * (goal_pos.x - p.x) + (goal_pos.z - p.z) * (goal_pos.z - p.z)
-			cheap = goal > 0 and flat_sq >= mind.front_sq and fx_stun[i] == 0 and carrier[i] < 0 \
-					and tossed[i] == 0 and hold_time[i] <= 0.0 and shoved[i] <= 0.0 and rooted[i] <= 0.0 and appearing[i] <= 0.0 \
-					and strike_wait[i] < 0.0 and hunt.flight[i] <= 0.0 and not hunt.off_ground.has(goal)
-			if cheap and flat_sq >= mind.tail_sq:
-				every = mind.tail_every
-				# By pairs of slots: the two shares of a step (odd and even slots) both thin out evenly.
-				_next_step[i] = _step_count + 1 + posmod(-(_step_count + 1 + (i >> 1)), every)
-		# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
-		# (riders every tick, so they keep up with what carries them).
-		if not member and not cheap and best_d2 > far2 and carrier[i] < 0 and tossed[i] == 0 and (i + _step_count) % lod_every != 0:
-			lod_dt[i] += dt
-			moved[i] = Vector3.ZERO
-			continue
-		var start := p
-		var edt := (dt + lod_dt[i]) * body_time[i]
-		lod_dt[i] = 0.0
-		if edt <= 0.0:
-			moved[i] = Vector3.ZERO
-			continue  # its time stands still
-		var aged := false  # its effects and barriers have had this step
-		if cheap:
-			aged = true
-			# What lies on it wears off on the way all the same.
-			if fx_mask[i] != 0:
-				if scouted and quiet[i] > edt and not by_call:
-					ageing.append(i)
-					older[i] = edt
-				else:
-					_step_effects(i, edt)
-					if alive[i] == 0:
-						continue
-			if has_barrier[i] == 1:
-				_step_barriers(i, edt)
-			if _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos, swarm):
-				continue
-		elif every > 1 and flat_sq >= _near_sq and _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos):
-			continue
-
-		if fx_mask[i] != 0 and not aged:
-			if scouted and quiet[i] > edt and not by_call:
-				ageing.append(i)
-				older[i] = edt
-			else:
-				_step_effects(i, edt)
-				if alive[i] == 0:
-					continue
-		if has_barrier[i] == 1 and not aged:
-			_step_barriers(i, edt)
-		var stunned := fx_stun[i] == 1
-
-		var def := defs[etype[i]]
-		if regen[i] != 0.0:
-			if regen_heard:
-				var me := {"kind": "enemy", "id": i}
-				world.ref_heal(me, regen[i] * edt, me, "regen")
-			else:
-				hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
-		if appearing[i] > 0.0 and _emerge(i, edt, best_peer, target_pos):
-			continue
-
-		if hold_time[i] > 0.0:
-			_hang(i, edt)
-			moved[i] = Vector3.ZERO  # nobody rides along
-			continue
-		if tossed[i] != 0:
-			if tossed[i] == BLOWN:
-				attack_cd[i] -= edt * fx_attack[i]  # it may strike as soon as it is up again
-			_sail(i, def, edt)
-			moved[i] = Vector3.ZERO
-			continue
-		var still := rooted[i] > 0.0
-		if still:
-			rooted[i] -= edt
-		var desired := Vector3.ZERO
-		var facing := Vector3.ZERO
-		# Highest back a melee enemy near its target may climb (still in reach of it), and whether it is
-		# right over its target out of reach: then it lets go of the pile and drops onto it.
-		var max_top := INF
-		var drop := false
-		var way_up := EnemyHunt.Way.GO  # a climber after one up high: clinging beside it, or waiting below
-		attack_cd[i] -= edt * fx_attack[i] * (1.0 if member else tactics.haste[i])
-		# The attack under way strikes when its animation does; a stun interrupts it.
-		if strike_wait[i] >= 0.0:
-			if stunned:
-				strike_wait[i] = -1.0
-			else:
-				strike_wait[i] -= edt
-				if strike_wait[i] < 0.0:
-					_strike(i, def, targets)
-					if alive[i] == 0:
-						continue
-		var post: Variant = posts.get(i) if not posts.is_empty() else null
-		if picking and post == null:
-			best_peer = sides.target_of(i)
-			if best_peer != 0:
-				target_pos = sides.target_position
-			elif not stunned and not still and sides.side[i] == EnemySides.PLAYERS:
-				desired = sides.follow(i, def, p)
-		if post != null:
-			best_peer = 0
-			if not stunned and not still:
-				var home: Vector3 = post - p
-				home.y = 0.0
-				if home.length_squared() > 1.0:
-					desired = home.normalized()
-
-		if best_peer != 0 and not stunned and not still:
-			var to := target_pos - p
-			to.y = 0.0
-			var dist := to.length()
-			# An enemy as the target is reached at its skin, not at a player's width from its middle.
-			if best_peer < 0:
-				var short := maxf(dist - sides.extra_reach(best_peer), 0.0)
-				to *= short / maxf(dist, 0.001)
-				dist = short
-			var own := false
-			if def.behavior.is_valid():
-				var life := gen[i]
-				own = _behave(i, def, edt, best_peer, target_pos, dist, targets)
-				if alive[i] == 0 or gen[i] != life:
-					continue  # it did away with itself; its slot may be another's by now
-			if own:
-				if rooted[i] <= 0.0:
-					desired = Vector3(_turn.direction.x, 0.0, _turn.direction.z).limit_length(1.0)
-					facing = Vector3(_turn.facing.x, 0.0, _turn.facing.z)
-			elif def.projectile != "":
-				desired = _ranged(i, def, to, dist, best_peer, target_pos)
-				facing = to
-			else:
-				var reach := attack_range_of(i)
-				var reach_y := _reach_y(i)
-				# Closing in also while out of reach above or below (on a pile): it walks off the edge.
-				if dist > reach * 0.7 or absf(target_pos.y - p.y) >= reach_y:
-					desired = to / maxf(dist, 0.001)
-				if dist <= reach * 2.0:
-					max_top = target_pos.y + reach_y
-					drop = dist <= reach and p.y - target_pos.y >= reach_y
-				if dist <= reach and absf(target_pos.y - p.y) < reach_y and attack_cd[i] <= 0.0 \
-						and strike_wait[i] < 0.0 and (member or tactics.quiet[i] <= _clock):
-					attack_cd[i] = def.attack_cooldown
-					_begin_attack(i, def, best_peer, target_pos, targets)
-					facing = to
-			if alive[i] == 0:
-				continue
-			# Something in the way: round it with the swarm (flyers just close in and rise over it).
-			# (_look, not called in the steps between two looks)
-			if not own and (follow[i] == 1 if _step_count < look_at[i] else _look(i, def, p, target_pos, best_peer)):
-				var way := to / maxf(dist, 0.001)
-				if def.fly_height <= 0.0:
-					way = nav.direction(etype[i], p, best_peer)
-				if way != Vector3.ZERO:
-					desired = way
-					if strike_wait[i] < 0.0:
-						facing = Vector3.ZERO
-			# One of a swarm goes as its mind says; its bite, once ready and near enough, is its own.
-			if swarm != null and not own:
-				if follow[i] == 1:
-					desired = mind.lane(i, desired)
-				elif swarm.decision < SwarmMind.CIRCLE and attack_cd[i] > 0.0 and dist <= attack_range_of(i) * 1.3:
-					# Between bites it gives way and sidles, as one that presses on its own does (EnemyTactics).
-					desired = mind.bide(swarm, to, dist)
-				elif _tries[i] != 2 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]) \
-						and (dist > attack_range_of(i) * 1.2 or swarm.decision >= SwarmMind.CIRCLE):
-					desired = mind.way_of(swarm, i, p, to, dist)
-					if SwarmMind.faces(swarm) and strike_wait[i] < 0.0:
-						facing = to
-					# Not getting closer because it was told to: that is not being lost (_stalled).
-					if desired.dot(to) < 0.7 * dist:
-						_since[i] = _clock
-			# How it comes at them (EnemyTactics), unless it is finding its way round something.
-			elif not own and not member and tactics.on[i] == 1 and follow[i] == 0 and _tries[i] != 2:
-				if _step_count >= tactics.think_at[i]:
-					var life := gen[i]
-					tactics.think(i, def, p, best_peer, target_pos, dist, desired)
-					if alive[i] == 0 or gen[i] != life:
-						continue
-				# With its bite ready and its prey this near, it goes straight in, whatever it was doing.
-				if tactics.use[i] != 0 and (attack_cd[i] > 0.0 or dist >= tactics.lunge[i]):
-					var m := tactics.mix[i]
-					if m.x > 0.0 and dist < tactics.near[i]:
-						m.x = 0.0
-					var d := maxf(dist, 0.001)
-					desired = Vector3((to.x * m.x - to.z * m.y) / d, 0.0, (to.z * m.x + to.x * m.y) / d)
-					if tactics.use[i] == 2 and strike_wait[i] < 0.0:
-						facing = to
-			if not own and _tries[i] == 2 and desired != Vector3.ZERO:
-				var aside := 1.0 if (i & 1) == 0 else -1.0
-				desired = Vector3(-desired.z * aside, 0.0, desired.x * aside)
-			# A climber after one it cannot walk to (EnemyHunt).
-			if not own and def.climbs and def.projectile == "" \
-					and (hunt.off_ground.has(best_peer) or p.y - target_pos.y >= MELEE_REACH_Y):
-				way_up = hunt.plan(i, def, p, best_peer, target_pos, _reach_y(i))
-				if way_up == EnemyHunt.Way.STRAIGHT:
-					desired = to / maxf(dist, 0.001)
-				elif way_up == EnemyHunt.Way.WAIT:
-					_since[i] = _clock  # not lost: waiting
-					max_top = -INF  # nor over the others
-					if hunt.stays(p, desired, dist):
-						desired = Vector3.ZERO
-			# It does not walk after one that stands on its own back.
-			if not own and target_pos.y > p.y + BACK_UNDER and dist < radius_of(i) + BackField.MERGE \
-					and absf(target_pos.y - p.y - height_of(i)) < BACK_UNDER and _on_a_back(best_peer):
-				desired = Vector3.ZERO
-
-		if hunt.flight[i] > 0.0:  # in the air on its own way
-			carrier[i] = -1
-			hunt.fly(i, p, edt)
-			moved[i] = pos[i] - start
-			continue
-
-		# The rest is done for all at once (EnemyMover).
-		o.add(i)
-		o_gen[i] = gen[i]
-		o_flags[i] = (EnemyMover.STUNNED if stunned else 0) | (EnemyMover.STILL if stunned or still else 0) \
-			| (EnemyMover.DROP if drop else 0) \
-			| (EnemyMover.CLOSE if best_d2 < (CLOSE_SQ if swarm == null else MEMBER_CLOSE_SQ) else 0) \
-			| (EnemyMover.CLING if way_up == EnemyHunt.Way.CLING else 0)
-		o_every[i] = every
-		o_peer[i] = best_peer
-		o_dt[i] = edt
-		o_desired[i] = desired
-		o_facing[i] = facing
-		o_at[i] = target_pos
-		o_max_top[i] = max_top
-		o_pace[i] = 1.0 if dry and def.water.is_empty() else pace_at(def, p)
-		if way_up == EnemyHunt.Way.CLING:
-			o.wall[i] = hunt.wall
-	if not ageing.is_empty():
-		ServerCores.detach(EnemyScout.written(self))
-		for k in world.cores.hands():
-			_scouts[k].take_ageing(ageing)
-		world.cores.split(ageing.size(), func(from: int, to: int, hand: int) -> void: _scouts[hand].age(from, to))
+	mind.tell()
+	_think(dt, maxi(share, 0), 1 if share < 0 else shares, targets)
 	_move()
 
 
-## Looks at the slots first, first + stride and so on before the step decides for them (findings).
-func _scout(first: int, stride: int, targets: Array) -> void:
-	findings.fit(size)
-	_aims.clear()
+## The slots first, first + stride and so on make up their minds: first all of them at once, each for itself, on as many
+## cores as there are (EnemyThinker); then, one after another, what they do to others is done (_act). Those deep in a
+## horde or on their way in a swarm then take the cheap step, by turns.
+func _think(dt: float, first: int, stride: int, targets: Array) -> void:
+	thoughts.fit(size)
+	var peers := PackedInt32Array()
+	var places := PackedVector3Array()
 	for t: Array in targets:
-		_aims.append(t[1])
+		peers.append(t[0])
+		places.append(t[1])
 	var hands := world.cores.hands()
-	while _scouts.size() < hands:
-		_scouts.append(EnemyScout.new())
+	while _thinkers.size() < hands:
+		_thinkers.append(EnemyThinker.new())
 	for k in hands:
-		_scouts[k].take(self, first, stride, _aims)
+		_thinkers[k].take(self, dt, first, stride, peers, places)
+	ServerCores.detach(EnemyThinker.written(self))
 	world.cores.split(ceili((size - first) / float(stride)),
-		func(from: int, to: int, hand: int) -> void: _scouts[hand].run(from, to))
+		func(from: int, to: int, hand: int) -> void: _thinkers[hand].run(from, to))
+	_gather(hands)
+	_act(targets)
+	for turn in _creepers.size():
+		var slots := _creepers[turn]
+		if slots.is_empty():
+			continue
+		_creepers[turn] = PackedInt32Array()
+		var was := pos.duplicate()
+		ServerCores.detach(EnemyThinker.written(self) + [was])
+		for k in hands:
+			_thinkers[k].take_turn(slots, was)
+		world.cores.split(slots.size(), func(from: int, to: int, hand: int) -> void: _thinkers[hand].creep(from, to))
+		_gather(hands)
+	_act(targets)
+
+
+## Takes over what the thinkers have to say, in the order they would have said it one after another.
+func _gather(hands: int) -> void:
+	while _creepers.size() < orders.turns.size():
+		_creepers.append(PackedInt32Array())
+	for k in hands:
+		var one := _thinkers[k]
+		_acts.append_array(one.acts)
+		one.acts.clear()
+		for turn in orders.turns.size():
+			if not one.going[turn].is_empty():
+				orders.turns[turn].append_array(one.going[turn])
+				one.going[turn].clear()
+			if not one.creepers[turn].is_empty():
+				_creepers[turn].append_array(one.creepers[turn])
+				one.creepers[turn].clear()
+		for ask: Vector2i in one.asked:
+			nav.ask(ask.x, ask.y)
+		one.asked.clear()
+		if _coarse:
+			for metres in _ranks.size():
+				_ranks[metres] += one.ranked[metres]
+			one.ranked.fill(0)
+		for n in range(0, one.crossed.size(), 2):
+			_crowd[one.crossed[n]] -= 1
+			_crowd[one.crossed[n + 1]] += 1
+		one.crossed.clear()
+		_wishes.merge(one.wishes)
+		one.wishes.clear()
+
+
+## Does what the enemies have made up their minds to, in the order of the slots: all that others feel, that a mod decides or
+## hears of, or that is left to chance.
+func _act(targets: Array) -> void:
+	if _acts.is_empty():
+		return
+	_acts.sort()
+	var slots := _acts
+	_acts = PackedInt32Array()
+	var mine := _thinkers[0]
+	var o := orders
+	for i in slots:
+		var life := thoughts.gen[i]
+		if alive[i] == 0 or gen[i] != life:
+			continue
+		var todo := thoughts.todo[i]
+		if todo & (EnemyThinker.CHOOSE | EnemyThinker.LIVE) != 0:
+			if todo & EnemyThinker.CHOOSE != 0:
+				mine.think(i, true)
+			else:
+				mine.live(i, true)
+			if alive[i] == 0 or gen[i] != life:
+				continue
+			todo = thoughts.todo[i]
+		if todo == 0:
+			continue
+		var def := defs[etype[i]]
+		var peer := o.peer[i]
+		var at := o.at[i]
+		if todo & EnemyThinker.STRIKE != 0 and strike_wait[i] >= 0.0:  # (not interrupted since)
+			strike_wait[i] = -1.0
+			_strike(i, def, targets)
+			if alive[i] == 0 or gen[i] != life:
+				continue
+		if todo & EnemyThinker.BEHAVE != 0:
+			var own := _behave(i, def, o.dt[i], peer, at, thoughts.dist[i], targets)
+			if alive[i] == 0 or gen[i] != life:
+				continue  # it did away with itself; its slot may be another's by now
+			todo |= mine.after_behaving(i, own, _turn)
+		if todo & EnemyThinker.WISH != 0:
+			_take_turn(i, o.dt[i], peer, at, thoughts.dist[i], targets)
+			var wish: Array = mine.wishes[i] if mine.wishes.has(i) else _wishes[i]
+			var begun := _turn.use_ability(wish[1]) if wish[0] else _turn.cast(wish[1])
+			if alive[i] == 0 or gen[i] != life:
+				continue
+			if not begun and not wish[0]:
+				# A mod's hook forbids it, or there is nobody to call. It thought it was casting: it does something else a while.
+				_ready_at[i][wish[1]] = _clock + REFUSED
+			if rooted[i] > 0.0:
+				o.desired[i] = Vector3.ZERO
+				o.facing[i] = Vector3.ZERO
+		if todo & EnemyThinker.ATTACK != 0:
+			_begin_attack(i, def, peer, at, targets)
+			if alive[i] == 0 or gen[i] != life:
+				continue
+		if todo & EnemyThinker.PONDER != 0:
+			tactics.think(i, def, pos[i], peer, at, thoughts.dist[i], thoughts.way[i])
+			if alive[i] == 0 or gen[i] != life:
+				continue
+		if todo & EnemyThinker.LEAP != 0:
+			hunt.leap(i, def, pos[i], peer, at)
+		if hunt.flight[i] > 0.0 and todo & (EnemyThinker.LEAP | EnemyThinker.FLY) != 0:  # in the air on its own way
+			o.gen[i] = life + 1  # (it was told to walk before its behaviour left it to the game)
+			var from := pos[i]
+			carrier[i] = -1
+			hunt.fly(i, from, o.dt[i])
+			moved[i] = pos[i] - from
+	_wishes.clear()
+	_gather(1)
 
 
 ## Moves all that were told where to go in this step (orders), on as many cores as the server has taken. They go in TURNS
@@ -1213,113 +1019,6 @@ func _shape_horde() -> void:
 	_deep_every = clampi(ceili((total - in_front - between) / float(deep)), 1, HORDE_DEEP_EVERY)
 
 
-## The step of one deep in a horde: it presses straight on, or along the path field while the straight way is blocked,
-## leans towards the freer side of the crowd and waits rather than walk into a full square metre. No bodies are looked at
-## one by one. False, with nothing changed, where the ground under or ahead of it is not plain (a wall, a step, a box, or
-## it is up on something): then it takes the full step.
-func _horde_step(i: int, def: EnemyDef, p: Vector3, edt: float, peer: int, target_pos: Vector3,
-		swarm: SwarmMind.Swarm = null) -> bool:
-	var level := world.level
-	if carrier[i] >= 0 or absf(p.y - level.height_at(p.x, p.z)) > 0.05:
-		return false
-	var to := Vector2(target_pos.x - p.x, target_pos.z - p.z)
-	var dist := maxf(to.length(), 0.001)
-	var way := to / dist
-	if _step_count >= look_at[i]:
-		look_at[i] = _step_count + (LOOK_EVERY if swarm != null and swarm.blocked else LOOK_EVERY * 3)
-		follow[i] = 1 if nav.blocked(def, p, target_pos) else 0
-	if follow[i] == 1:
-		var round_it := nav.direction(etype[i], p, peer)
-		if round_it != Vector3.ZERO:
-			if swarm != null:
-				round_it = mind.lane(i, round_it)
-			way = Vector2(round_it.x, round_it.z)
-	elif swarm != null:
-		var own := mind.way_of(swarm, i, p, Vector3(to.x, 0.0, to.y), dist)
-		way = Vector2(own.x, own.z)
-	var w := _grid_w
-	var cx := clampi(floori((p.x + _half) / CELL), 1, w - 2)
-	var cz := clampi(floori((p.z + _half) / CELL), 1, w - 2)
-	var c := cz * w + cx
-	var here := _crowd[c]
-	var lean := Vector2(_crowd[c - 1] - _crowd[c + 1], _crowd[c - w] - _crowd[c + w]) * HORDE_SPREAD
-	if here > HORDE_CELL_CAP + 1:
-		lean += Vector2.from_angle(i * 2.4)  # packed in: each its own way out
-	var v := vel[i]
-	var blend := clampf(edt * 8.0, 0.0, 1.0)
-	var ground_pace := 1.0 if level.tide == null and def.water.is_empty() else pace_at(def, p)
-	var steer := (way + lean).limit_length(1.0) * speed[i] * fx_speed[i] * ground_pace
-	var hv := Vector2(v.x, v.z).lerp(steer, blend)
-	var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
-	var to_cell := clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
-	if to_cell != c and _crowd[to_cell] >= 1 + (to_cell & 1) and _crowd[to_cell] >= here - 1:
-		# Full ahead: along the one axis that is not, else it waits its turn.
-		var cell_x := c + (to_cell % w - cx)
-		var cell_z := c + (to_cell / w - cz) * w
-		if cell_x != c and _crowd[cell_x] < 1 + (cell_x & 1):
-			np.z = p.z
-			hv.y = 0.0
-			to_cell = cell_x
-		elif cell_z != c and _crowd[cell_z] < 1 + (cell_z & 1):
-			np.x = p.x
-			hv.x = 0.0
-			to_cell = cell_z
-		else:
-			np = p
-			hv = Vector2.ZERO
-			to_cell = c
-	# Out of the bodies it would sink into: not all of them are looked at, only the first two of the square it goes to (four
-	# where that one is packed) and the first of the two beside it that it is nearest.
-	var fx := np.x + _half
-	var fz := np.z + _half
-	var beside_x := to_cell + (1 if fx - floorf(fx) > 0.5 else -1)
-	var beside_z := to_cell + (w if fz - floorf(fz) > 0.5 else -w)
-	for square in 3:
-		var j := _head[to_cell if square == 0 else (beside_x if square == 1 else beside_z)]
-		var looks := 1 if square > 0 else (4 if _crowd[to_cell] > HORDE_CELL_CAP else 2)
-		while j >= 0 and looks > 0:
-			if j != i:
-				looks -= 1
-				var q := pos[j]
-				var dx := np.x - q.x
-				var dz := np.z - q.z
-				var min_d := (_radius[i] + _radius[j]) * (1.0 - _overlap)
-				var l2 := dx * dx + dz * dz
-				if l2 < min_d * min_d:
-					if l2 < 0.0001:  # on the very same spot: each its own way out
-						dx = cos(i * 2.4) * 0.01
-						dz = sin(i * 2.4) * 0.01
-						l2 = 0.0001
-					var l := sqrt(l2)
-					var deep := minf((min_d - l) * 0.5, SET_BACK) / l
-					np.x += dx * deep
-					np.z += dz * deep
-			j = _next[j]
-	to_cell = clampi(floori((np.z + _half) / CELL), 1, w - 2) * w + clampi(floori((np.x + _half) / CELL), 1, w - 2)
-	var h := level.height_at(np.x, np.z)
-	if absf(h - p.y) > HORDE_FLAT or absf(level.height_at((p.x + np.x) * 0.5, (p.z + np.z) * 0.5) - p.y) > HORDE_FLAT:
-		return false
-	if to_cell != c:
-		_crowd[c] -= 1
-		_crowd[to_cell] += 1
-	np.y = h
-	pos[i] = np
-	vel[i] = Vector3(hv.x, 0.0, hv.y)
-	moved[i] = np - p
-	attack_cd[i] -= edt * fx_attack[i] * tactics.haste[i]
-	if regen[i] != 0.0:
-		if Hooks.has_handlers("heal.before"):
-			var me := {"kind": "enemy", "id": i}
-			world.ref_heal(me, regen[i] * edt, me, "regen")
-		else:
-			hp[i] = minf(hp[i] + regen[i] * edt, max_hp[i])
-	if swarm != null and SwarmMind.faces(swarm):
-		yaw[i] = atan2(-to.x, -to.y)
-	elif hv.length_squared() > 0.01:
-		yaw[i] = atan2(-hv.x, -hv.y)
-	return true
-
-
 ## Whether the player stands on an enemy's back, not on a ledge that happens to be as high.
 func _on_a_back(peer: int) -> bool:
 	var rider: Player = world.players.get(peer)
@@ -1343,6 +1042,12 @@ func pace_at(def: EnemyDef, p: Vector3) -> float:
 
 ## The mod's behaviour takes its turn (_turn holds what it decided). False: the game's own acts.
 func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, dist: float, targets: Array) -> bool:
+	_take_turn(i, edt, peer, target_pos, dist, targets)
+	var decided: Variant = def.behavior.call(_turn)
+	return decided is bool and decided
+
+
+func _take_turn(i: int, edt: float, peer: int, target_pos: Vector3, dist: float, targets: Array) -> void:
 	_turn.world = world
 	_turn.enemy = i
 	_turn.delta = edt
@@ -1350,11 +1055,13 @@ func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, 
 	_turn.target_position = target_pos
 	_turn.distance = dist
 	_turn.memory = memories[i]
+	_turn.position = pos[i]
+	_turn.yaw = yaw[i]
+	_turn.reach = attack_range_of(i)
+	_turn.pace = fx_speed[i]
 	_turn.direction = Vector3.ZERO
 	_turn.facing = Vector3.ZERO
 	_turn._targets = targets
-	var decided: Variant = def.behavior.call(_turn)
-	return decided is bool and decided
 
 
 ## The way for enemy i to a player: straight, or round what is in the way (flyers rise over it).
@@ -1436,39 +1143,9 @@ func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: i
 		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * sides.size_of(peer), 0.0))
 	if def.fly_height > 0.0:
 		return false
-	# A scout has looked already, at the way to the nearest player.
-	var found := findings.way[i] if i < findings.way.size() and not world.cores.changed else 0
-	if found != 0 and _aims[findings.target[i]] == target_pos:
-		return found == 2
-	return nav.blocked(def, p, target_pos)
-
-
-## Ranged AI: keeps its distance, circles the target and starts an attack when it has a shot; the
-## projectile leaves when the attack strikes (_strike). Returns the wanted move direction (length up to ~1).
-func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_pos: Vector3) -> Vector3:
-	var keep := def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7
-	var dir := to / maxf(dist, 0.001)
-	var desired := Vector3.ZERO
-	if dist > keep + RANGE_SLACK:
-		desired = dir
-	elif dist < keep - RANGE_SLACK:
-		desired = -dir
-	# Circle the target; each enemy switches direction every few seconds.
-	var side := 1.0 if (i + _step_count / STRAFE_SWITCH_TICKS) % 2 == 0 else -1.0
-	desired += Vector3(-dir.z, 0.0, dir.x) * side * STRAFE
-	if attack_cd[i] > 0.0 or dist > def.attack_range or strike_wait[i] >= 0.0 or tactics.quiet[i] > _clock:
-		return desired
-	var t: int = world.projectiles.type_of.get(def.projectile, -1)
-	if t < 0:
-		return desired
-	# Checked from the centre: where the shot will leave from is only known once the enemy faces the target.
-	if _shot(center_of(i), target_pos, world.projectiles.defs[t], sides.size_of(peer)) == Vector3.ZERO:
-		# No shot from here: look again soon and close in.
-		attack_cd[i] = NO_SHOT_RETRY
-		return dir + desired * 0.5
-	attack_cd[i] = def.attack_cooldown
-	_begin_attack(i, def, peer, target_pos, [])
-	return desired
+	# Whoever thinks for it has looked already.
+	var found := thoughts.straight[i] if i < thoughts.straight.size() else 0
+	return found == 2 if found != 0 else nav.blocked(def, p, target_pos)
 
 
 ## Launch velocity of a shot from `from` at a body standing at `target_pos`, Vector3.ZERO if there is none.
@@ -2121,26 +1798,27 @@ func _rebuild_grid() -> void:
 		_leaps[t] = 1 if def.jump_height > 0.0 or def.hop > 0.0 else 0
 		_plain[t] = 1 if def.projectile == "" and def.fly_height <= 0.0 and def.boss.is_empty() and not def.behavior.is_valid() \
 				else 0
-	var side := _grid_w
+	_cells.resize(size)
+	var hands := world.cores.hands()
+	while _placers.size() < hands:
+		_placers.append(EnemyPlacer.new())
+	for k in hands:
+		_placers[k].take(self, _cells)
+	ServerCores.detach([_weight])
+	world.cores.split(size, func(from: int, to: int, hand: int) -> void: _placers[hand].run(from, to))
+	for k in hands:
+		max_radius = maxf(max_radius, _placers[k].max_radius)
+		_widest = maxf(_widest, _placers[k].widest)
+		_giants.append_array(_placers[k].giants)
 	for i in size:
-		if alive[i] == 0:
-			continue
-		var radius := _radius[i]
-		if tossed[i] != 0 or hold_time[i] > 0.0 or hunt.flight[i] > 0.0 or (_leaps[etype[i]] == 1 and vel[i].y != 0.0):
-			_weight[i] = -1.0  # in the air on its own way: in nobody's
-		else:
-			_weight[i] = UNMOVABLE if rooted[i] > 0.0 or appearing[i] > 0.0 else _mass[i]
-		max_radius = maxf(max_radius, radius)
-		if radius > BACK_WIDE:
-			_giants.append(i)
-		if body_scale[i] > 1.0:
-			_widest = maxf(_widest, radius)
-		var p := pos[i]  # _cell, written out: a call for every enemy every step adds up
-		var c := clampi(floori((p.z + _half) / CELL), 0, side - 1) * side + clampi(floori((p.x + _half) / CELL), 0, side - 1)
-		_next[i] = _head[c]
-		_head[c] = i
-		if crowds and _weight[i] >= 0.0:
-			_crowd[c] += 1
+		var c := _cells[i]
+		if c >= 0:
+			_next[i] = _head[c]
+			_head[c] = i
+	if crowds:
+		for i in size:
+			if _cells[i] >= 0 and _weight[i] >= 0.0:
+				_crowd[_cells[i]] += 1
 
 
 func _cell(p: Vector3) -> int:

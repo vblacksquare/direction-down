@@ -176,7 +176,15 @@ func _check_steps() -> void:
 			e.look_at[i] = 0
 			e._next_step[i] = 0
 			e.pos[i] = _ground(Vector3(rng.randf_range(-70.0, 70.0), 0.0, rng.randf_range(-70.0, 70.0)))
-		e._scout(0, 1, targets)
+		e.thoughts.fit(e.size)
+		var thinker := EnemyThinker.new()
+		e._thinkers[0] = thinker
+		var peers := PackedInt32Array()
+		var places := PackedVector3Array()
+		for t: Array in targets:
+			peers.append(t[0])
+			places.append(t[1])
+		thinker.take(e, DT, 0, 1, peers, places)
 		for i in e.size:
 			if e.alive[i] == 0:
 				continue
@@ -184,13 +192,11 @@ func _check_steps() -> void:
 			for t: Array in targets:
 				if e.pos[i].distance_squared_to(t[1]) < e.pos[i].distance_squared_to(nearest[1]):
 					nearest = t
-			wrong += int(targets[e.findings.target[i]] != nearest)
-			var way := e.findings.way[i]
-			if way != 0:
-				looked[way - 1] += 1
-				wrong += int((way == 2) != e.nav.blocked(e.defs[e.etype[i]], e.pos[i], nearest[1]))
-	_check("scouts look down many ways, open and not (%d and %d)" % looked, looked.min() >= 10, true)
-	_check("... and find what the path field would say, and the nearest player", wrong, 0)
+			var blocked := thinker._blocked(e.etype[i], e.pos[i], nearest[1])
+			looked[int(blocked)] += 1
+			wrong += int(blocked != e.nav.blocked(e.defs[e.etype[i]], e.pos[i], nearest[1]))
+	_check("thinkers look down many ways, open and not (%d and %d)" % looked, looked.min() >= 10, true)
+	_check("... and find what the path field would say", wrong, 0)
 	e.clear()
 
 
@@ -225,7 +231,7 @@ func _march(cores: int, by_call: bool) -> Array:
 			for i in range(0, e.size, 9):
 				e.knock(i, Vector3(4.0, 3.0, -2.0))
 		# As a mod may that remembers where everybody was: the next write to an array makes it a new one.
-		_kept = EnemyMover.written(e) + EnemyScout.written(e)
+		_kept = EnemyMover.written(e) + EnemyThinker.written(e)
 		for k in _kept.size():
 			_kept[k] = _kept[k].duplicate()
 		for share in NetConst.ENEMY_TICK_EVERY:

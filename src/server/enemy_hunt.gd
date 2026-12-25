@@ -1,7 +1,7 @@
 class_name EnemyHunt
 extends RefCounted
 ## How a melee climber gets at a player that cannot be walked to: hanging on a wall (as Hex does), in the air,
-## under an overhang, or perched high. Where it wants to go is decided here (plan); its body is moved as any climber's by
+## under an overhang, or perched high. Where it wants to go is decided here (weigh); its body is moved as any climber's by
 ## EnemyWorld, except while it clings beside its prey (cling) or leaps at it (fly).
 ##
 ## Not all of a pack goes up: the "enemy_climb_share" rule says how many of them do, the rest wait at the foot. One above
@@ -11,8 +11,8 @@ extends RefCounted
 ## an overhang, which the height map knows only the top of.
 enum Prey { STANDING, ON_WALL, IN_AIR, PERCHED, UNDER }
 ## What the enemy does about it: its own way; straight at it, whatever the path says; stays at the foot; clings to the
-## wall by its prey.
-enum Way { GO, STRAIGHT, WAIT, CLING }
+## wall by its prey (wall_by); leaps at it (leap).
+enum Way { GO, STRAIGHT, WAIT, CLING, LEAP }
 
 ## A player whose feet are this far over the ground below does not stand on it, metres.
 const HANG := 1.2
@@ -46,8 +46,6 @@ var _leap_at := PackedFloat64Array()
 ## The players (peer -> true) that are not simply walked to, found once a step (look). A climber with any other has
 ## nothing to plan unless it is high above it, so a level fight costs nothing here.
 var off_ground := {}
-## What plan() found: the way to its prey, and the direction of the wall it clings to.
-var wall := Vector2.ZERO
 
 var _world: World
 var _enemies: EnemyWorld
@@ -88,44 +86,45 @@ func hunts(i: int) -> bool:
 	return fposmod((i + 1) * 0.618034 + _enemies.gen[i] * 0.381966, 1.0) < Dials.of("enemy_climb_share")
 
 
-## What enemy i, at `p`, does about a player `peer` at `at`. `reach_y`: how far up and down it bites. It may start a
-## leap (then flight[i] is above 0).
-func plan(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: float) -> Way:
+## What enemy i, at `p`, does about a player `peer` at `at`. `reach_y`: how far up and down it bites. can_bite: its attack is
+## ready. It only looks, so on any thread.
+func weigh(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: float, can_bite: bool) -> Way:
 	var prey: Array = _prey.get(peer, [])
 	if prey.is_empty():
 		return Way.GO
 	var up := at.y - p.y
 	var dist := Vector2(at.x - p.x, at.z - p.z).length()
-	var ready := def.pounce > 0.0 and dist <= def.pounce and _enemies._clock >= _leap_at[i] \
-			and _enemies.attack_cd[i] <= 0.0 and _enemies.strike_wait[i] < 0.0
+	var ready := can_bite and def.pounce > 0.0 and dist <= def.pounce and _enemies._clock >= _leap_at[i]
 	if prey[0] == Prey.UNDER:
 		# Got at only from below what is over it, by leaping in under it; over the top there is no way down to it.
 		if def.pounce <= 0.0 or up > def.pounce or p.y > _world.level.height_at(at.x, at.z) - 0.5:
 			return Way.GO
 		# All go in after one that could be walked to; after one hanging there, those that hunt.
 		if ready and (up < reach_y or hunts(i)) and (under[i] == 0 or up >= reach_y * 0.5):
-			_leap(i, def, p, peer, at)
-			return Way.GO
+			return Way.LEAP
 		if under[i] == 0 and dist <= def.pounce:
 			return Way.WAIT
 		return Way.STRAIGHT if dist <= HEAD_IN else Way.GO
 	# Down onto one below it, or at one that hangs within its leap.
 	if ready and (-up >= reach_y
 			or (prey[0] == Prey.IN_AIR and up >= reach_y * 0.5 and up <= def.pounce and hunts(i))):
-		_leap(i, def, p, peer, at)
-		return Way.GO
+		return Way.LEAP
 	if prey[0] == Prey.STANDING:
 		return Way.GO
 	if up > reach_y and not hunts(i):
 		return Way.WAIT
-	wall = prey[1]
-	if prey[0] == Prey.ON_WALL and dist <= ALONG and hunts(i) and _at_the_wall(p, at, dist):
+	if prey[0] == Prey.ON_WALL and dist <= ALONG and hunts(i) and _at_the_wall(p, at, dist, prey[1]):
 		return Way.CLING
 	return Way.GO  # gdlint: ignore=max-returns
 
 
+## The direction of the wall a player hangs by, ZERO for none.
+func wall_by(peer: int) -> Vector2:
+	return _prey[peer][1] if _prey.has(peer) else Vector2.ZERO
+
+
 ## Whether it goes by the wall from here: at its foot under the prey, or up on it already.
-func _at_the_wall(p: Vector3, at: Vector3, dist: float) -> bool:
+func _at_the_wall(p: Vector3, at: Vector3, dist: float, wall: Vector2) -> bool:
 	var level := _world.level
 	if dist <= NEAR and level.height_at(p.x + wall.x, p.z + wall.y) > at.y - EnemyWorld.STEP_UP:
 		return true
@@ -167,7 +166,7 @@ func _look_at(at: Vector3) -> Array:
 
 
 ## The leap at a player: a throw that arrives where it is now, biting on the way in.
-func _leap(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3) -> void:
+func leap(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3) -> void:
 	var to := at - p
 	var t := clampf(to.length() / LEAP_SPEED, LEAP_MIN, LEAP_MAX)
 	var pull := EnemyWorld.GRAVITY * Dials.of("gravity")

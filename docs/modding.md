@@ -466,10 +466,12 @@ func after_deal(_self, _args: Array, _result: Dictionary) -> void:
   whole (that script's), with the reason and the closest name, in the log, the console's `mods` and `--check-mod`; the
   mod runs without it. A patch that does not compile works like a replaced script that does not: a server stops, a
   client starts without the mod.
-- Your code always runs on the server's main thread. A busy server shares some sums among several cores
+- Your code runs on the server's main thread. A busy server shares some sums among several cores
   (`ServerCores`); with one of the methods in `ServerCores.SHARED` patched, or its script replaced, it stays on one core
-  and says so in its log. How an enemy's body moves (`_walk`, `_climb`, `_fly`, `_separation`...) is among them, and since
-  this is shared it is in `EnemyMover`, no longer in `EnemyWorld`. A behaviour, a hook or a rule costs nothing of this.
+  and says so in its log. How an enemy's body moves (`_walk`, `_climb`, `_fly`, `_separation`...) is among them, in
+  `EnemyMover`, and so is what a plain enemy decides, in `EnemyThinker`; neither is in `EnemyWorld` any longer. A
+  behaviour, a hook or a rule costs nothing of this. The one exception to the main thread is a
+  [behaviour that asks for it](#enemy-behaviour) (`behavior_apart`).
 - `ModPatches.of("res://src/server/combat.gd", "deal")` lists the mods that patch a method.
 
 The methods in [stable-api.md](stable-api.md) keep their names and arguments, so patches of them last. Any other method
@@ -1268,6 +1270,21 @@ leaves the update to the game. The game still does the walking: walls, ledges, t
 enemy's own dictionary. An enemy far from everyone is updated less often, so count time with `turn.delta`. It runs for
 every such enemy, up to hundreds, 30 times a second: keep it short. An enemy of the game takes one too:
 `Content.enemies["spider"].behavior = _stalk`.
+
+Since API 1.28 the turn also has at hand where the enemy stands and looks (`position`, `yaw`), how far its basic attack
+goes (`reach`), and how fast it is next to usual (`pace`, below 1 while slowed). With `"behavior_apart": true` a busy
+server asks the behaviour on several processor cores at once ([performance.md](performance.md#more-cores)). Say so only
+of one that keeps to itself: it reads the match, but
+
+- writes nothing except the turn and its `memory`: no other enemy, no member of your script;
+- throws no dice (`world.rng`, `randf()`), emits no hooks and touches no nodes (`Player.position` is one:
+  `turn.target_position` is not);
+- acts only by `attack()`, `cast()` and `use_ability()`. They then return whether it is ready, and it happens right after
+  every enemy has been asked; at most one `cast()` or `use_ability()` a turn. An attack that then does not start after
+  all (the hook `enemy.telegraph` cancels it) counts as not ready for half a second.
+
+One that breaks this may crash the server, and nothing can check it for you. `_stalk` above keeps to it. Without the
+field all is as before: the behaviour is asked on the main thread, one enemy after another, and may do anything.
 
 **Abilities.** `"enemy_range": 15.0` on an ability lets any enemy that carries its item use it, on its cooldown, at the
 nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as the caster: `world.ref_aim(caster)`

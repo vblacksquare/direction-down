@@ -520,7 +520,10 @@ func think(i: int, def: EnemyDef, p: Vector3, peer: int, target_pos: Vector3, di
 	_turn.facing = Vector3.ZERO
 	_turn.side = side[i]
 	_turn.lift = 0.0
+	_turn.position = p
+	_turn.yaw = e.yaw[i]
 	_turn.reach = e.attack_range_of(i)
+	_turn.pace = e.fx_speed[i]
 	_turn.keep = 0.0 if def.projectile == "" else (def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7)
 	_turn.mood_time = now - mood_from[i]
 	_turn._targets = [[peer, target_pos]]

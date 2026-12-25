@@ -121,7 +121,7 @@ func _register_enemies() -> void:
 		"color": FOAM,
 		"model": "models/coast_grabber.glb",
 		"water": {"speed": 1.8, "dry": 0.7, "effect": "sea_fed"},
-		"behavior": _grabber,
+		"behavior": _grabber, "behavior_apart": true,
 		"attack_sound": "grabber_snap",
 		"death_sound": "grabber_death",
 		"remains": "ashes",
@@ -158,7 +158,7 @@ func _register_enemies() -> void:
 ## since none of its guards live here.
 func _register_camp() -> void:
 	api.enemy({"id": "coast_roe", "faction": Fauna.FACTION, "health": 420.0, "speed": 0.0, "damage": 0.0,
-		"attack_range": 0.0, "weight": 0.0, "control_resist": 100.0, "behavior": _still, "radius": 1.2, "height": 1.6,
+		"attack_range": 0.0, "weight": 0.0, "control_resist": 100.0, "behavior": _still, "behavior_apart": true, "radius": 1.2, "height": 1.6,
 		"cost": 40.0, "gold": 25.0, "color": FOAM, "model": "models/coast_roe.glb", "death_sound": "grabber_death"})
 	api.camp({"id": "coast_nest", "planets": ["ashen_coast"], "count": 2, "min_from_start": 45.0, "spacing": 60.0,
 		"radius": 6.0, "wake": 20.0, "leash": 32.0, "core": "coast_roe",
@@ -184,11 +184,11 @@ func _grabber(turn: EnemyTurn) -> bool:
 		return true
 	var memory := turn.memory
 	var hurt := e.hp[i] < e.max_hp[i]
-	if not hurt and turn.distance > GRAB_REACH and turn.distance < LURK_FAR and _buries(turn.world.level, e.pos[i]) \
+	if not hurt and turn.distance > GRAB_REACH and turn.distance < LURK_FAR and _buries(turn.world.level, turn.position) \
 			and float(memory.get("waited", 0.0)) < PATIENCE:
 		memory.waited = float(memory.get("waited", 0.0)) + turn.delta
 		return true
-	if turn.distance > e.attack_range_of(i) * 0.7:
+	if turn.distance > turn.reach * 0.7:
 		turn.direction = turn.way()
 		turn.facing = Vector3.ZERO
 	return true

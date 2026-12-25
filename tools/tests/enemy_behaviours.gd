@@ -53,6 +53,7 @@ func _physics_process(_delta: float) -> void:
 	_check_attacks()
 	_check_gone()
 	_check_abilities()
+	_check_apart()
 	_check_shape()
 	_check_hold()
 	_check_drawing()
@@ -67,6 +68,8 @@ func _register() -> void:
 		"behavior": func(turn: EnemyTurn) -> bool:
 			_turns += 1
 			return _mind.call(turn)})
+	_api.enemy({"id": "t_apart", "speed": 5.0, "damage": 5.0, "attack_range": 2.0, "attack_cooldown": 1.0,
+		"behavior": func(turn: EnemyTurn) -> bool: return _mind.call(turn), "behavior_apart": true})
 	_api.enemy({"id": "t_plain", "speed": 5.0, "damage": 5.0, "attack_range": 2.0})
 	_api.ability({"id": "t_zap", "cooldown": 2.0, "enemy_range": 12.0, "use": _zap})
 	_api.ability({"id": "t_players_only", "cooldown": 1.0, "use": _zap})
@@ -192,6 +195,90 @@ func _check_abilities() -> void:
 	_check("... not from too far", _used.size(), 0)
 	_spawn("t_plain", 6.0, {"t_staff": 1})
 	_check("an ability for players only makes no caster", _world.enemy_attacks.carriers.size(), 0)
+
+
+## One that keeps to itself (EnemyDef.behavior_apart) is asked with the sums of all, on any core, and does the same.
+func _check_apart() -> void:
+	var def: EnemyDef = Content.enemies["t_apart"]
+	_check("a behaviour that says so is asked apart, others are not",
+		[def.thinks_apart(), Content.enemies["t_mind"].thinks_apart()], [true, false])
+	for what: Array in [
+		["walks and strikes", func(turn: EnemyTurn) -> bool:
+			turn.memory.hits = int(turn.memory.get("hits", 0)) + int(turn.attack())
+			turn.memory.at = [turn.position, turn.yaw, turn.reach, turn.pace]
+			turn.direction = turn.way()
+			turn.facing = -turn.to_target()
+			return true],
+		["casts", func(turn: EnemyTurn) -> bool:
+			turn.memory.casts = int(turn.memory.get("casts", 0)) + int(turn.cast("t_slam"))
+			turn.direction = turn.to_target()
+			return true],
+		["uses abilities", func(turn: EnemyTurn) -> bool:
+			turn.memory.used = int(turn.memory.get("used", 0)) + int(turn.use_ability("t_zap"))
+			return true],
+		["leaves it to the game", func(turn: EnemyTurn) -> bool:
+			turn.memory.turns = int(turn.memory.get("turns", 0)) + 1
+			return false],
+		["asks for what there is not", func(turn: EnemyTurn) -> bool:
+			turn.memory.got = [turn.cast("t_none"), turn.use_ability("t_none")]
+			return true],
+	]:
+		_mind = what[1]
+		var seen := []
+		for id: String in ["t_mind", "t_apart"]:
+			_world.rng.seed = 5
+			_used.clear()
+			_hurt.clear()
+			var i := _spawn(id, 5.0)
+			_world.enemies.attack_cd[i] = 0.0
+			_steps(4.0)
+			seen.append([_world.enemies.pos[i], _world.enemies.yaw[i], _world.enemies.memories[i].duplicate(), _hurt.duplicate(),
+				_used.size()])
+		_check("apart it %s all the same" % what[0], seen[1], seen[0])
+	# An attack that a mod forbids does not leave it standing there and wishing for it.
+	_mind = func(turn: EnemyTurn) -> bool:
+		if not turn.cast("t_slam"):
+			turn.direction = turn.to_target()
+		return true
+	var forbid := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("enemy.telegraph", forbid)
+	var kept := _spawn("t_apart", 9.0)
+	_steps(1.0)
+	_check("forbidden to cast, it goes on", _away(kept) < 5.5, true)
+	Hooks.off("enemy.telegraph", forbid)
+	_steps(1.0)
+	_check("... and casts once it may", float(_world.enemies._ready_at[kept].t_slam) - _world.enemies._clock > 1.0, true)
+	var last := []
+	for count: int in [1, 4]:
+		_world.cores.most = count
+		_world.cores.take(count)
+		_world.enemies = EnemyWorld.new(_world)
+		_world.rng.seed = 5
+		_mind = func(turn: EnemyTurn) -> bool:
+			turn.memory.threads = OS.get_thread_caller_id() != OS.get_main_thread_id() or turn.memory.get("threads", false)
+			turn.direction = turn.way()
+			if not turn.attack():
+				turn.cast("t_slam")
+			return true
+		_spawn("t_apart", 3.0)
+		for k in 60:
+			_world.enemies.spawn("t_apart", HOME + Vector3(k % 10 - 5.0, 0.0, 4.0 + k / 10), {}, 1.0)
+		_hurt.clear()
+		_steps(3.0)
+		var elsewhere := 0
+		for i in 61:
+			elsewhere += int(_world.enemies.memories[i].threads)
+		_check("on %d cores, asked on other threads" % count, elsewhere > 0, count > 1)
+		last.append(hash([_world.enemies.pos, _world.enemies.yaw, _world.enemies.attack_cd, _hurt]))
+	_check("... with the same outcome", last[1], last[0])
+	_world.cores.stop()
+	_world.cores.changed = true  # as with a patch of EnemyWorld.try_attack, which it would pass by
+	_spawn("t_apart", 5.0)
+	_steps(0.1)
+	_check("with a mod's patch in the way it is asked like any other", _world.enemies.kinds.behaves[_world.enemies.type_of["t_apart"]], 1)
+	_world.cores.changed = false
+	def.behavior = func(_turn: EnemyTurn) -> bool: return true
+	_check("one put in its place has promised nothing", def.thinks_apart(), false)
 
 
 func _check_shape() -> void:
