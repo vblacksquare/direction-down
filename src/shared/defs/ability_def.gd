@@ -165,6 +165,12 @@ func upgrade(name: String, level: int) -> float:
 	return ItemDef.value_at(upgrades.get(name, [0.0, 0.0, ""]), level)
 
 
+## Whether the level after this one makes any number of it better: `upgrades` have an end, charges do not.
+func grows_at(level: int) -> bool:
+	return charges_per_extra_copy > 0 or upgrades.keys().any(func(name: String) -> bool:
+		return not is_equal_approx(upgrade(name, level), upgrade(name, level + 1)))
+
+
 ## The same for a number the ability has anyway: `own` when its level does not change it.
 func at(name: String, level: int, own: float) -> float:
 	return upgrade(name, level) if upgrades.has(name) else own

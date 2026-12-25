@@ -135,23 +135,22 @@ func _register_abilities() -> void:
 
 
 func _register_items() -> void:
-	_item("hex_guns", "white", {"ability": "twin_guns", "values": {"damage": GUN_LEVELS.damage, "mana": GUN_MANA}})
-	_item("hex_rail", "white", {"ability": "rail_shot", "values": {"damage": RAIL_LEVELS.damage}})
-	_item("hex_mortar", "green", {"ability": "mortar_shot", "values": {"damage": MORTAR_LEVELS.damage,
+	_item("hex_guns", {"ability": "twin_guns", "values": {"damage": GUN_LEVELS.damage, "mana": GUN_MANA}})
+	_item("hex_rail", {"ability": "rail_shot", "values": {"damage": RAIL_LEVELS.damage}})
+	_item("hex_mortar", {"ability": "mortar_shot", "values": {"damage": MORTAR_LEVELS.damage,
 		"radius": MORTAR_LEVELS.radius, "slow": [20.0 * MORTAR_SLOW, 0.0, "%"]}})
-	_item("hex_leap", "white", {"ability": "wall_leap", "values": {"distance": LEAP_LEVELS.distance}})
-	_item("surface_grip", "white", {"stats": {"surface_walk": 1.0, "move_speed_pct": PACE},
+	_item("hex_leap", {"ability": "wall_leap", "values": {"distance": LEAP_LEVELS.distance}})
+	_item("surface_grip", {"stats": {"surface_walk": 1.0, "move_speed_pct": PACE},
 		"growth": {"surface_walk": 0.0, "move_speed_pct": PACE_STEP}, "max_copies": MOST_GRIPS,
 		"values": {"speed": [PACE, PACE_STEP, "%"], "damage": HIGH_GROUND_LEVELS}})
-	_item("hot_swap", "green", {"values": {"speed": [OVERDRIVE, 0.0, "%"], "time": OVERDRIVE_LEVELS}})
-	_item("hex_overrun", "red", {"ability": "overrun", "values": {"damage": SLAM_LEVELS.damage, "radius": SLAM_LEVELS.radius,
+	_item("hot_swap", {"values": {"speed": [OVERDRIVE, 0.0, "%"], "time": OVERDRIVE_LEVELS}})
+	_item("hex_overrun", {"ability": "overrun", "values": {"damage": SLAM_LEVELS.damage, "radius": SLAM_LEVELS.radius,
 		"stun": SLAM_LEVELS.stun_time, "time": SLAM_LEVELS.time,
 		"rounds": ROTARY_ROUNDS, "round": SLAM_LEVELS.round_damage}})
 
 
-## `duplicates`: the rarity its further copies are drawn by.
-func _item(id: String, duplicates: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "duplicates": duplicates})
+func _item(id: String, d: Dictionary) -> void:
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true})
 	api.item(d)
 
 

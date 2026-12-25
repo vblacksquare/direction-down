@@ -1,8 +1,8 @@
 extends RefCounted
 ## The pack of inborn abilities: what a character starts a run with. Movement skills are given to everyone, weapons
-## to the characters that name them (CharacterDef.items). Enemies never have them, and a chest gives only further copies,
-## to whoever has the first (ItemDef.duplicates): each is a level, and a level only makes numbers better. Attacks and
-## movement come as white ones, passives and heavy abilities as green ones, the special as a red one.
+## to the characters that name them (CharacterDef.items). No chest or enemy gives them: the pack has no weight and
+## its cards are hidden, so they are kept apart from the items a player finds. A further copy is a level, chosen as the
+## hero gains one (ItemDef.levels, Experience), and a level only makes numbers better.
 ## A growing number is [at level 1, each further level, unit, where it stops]; the ability and its card share it.
 
 const PACK := "innate"
@@ -46,7 +46,7 @@ func _init(p_api: ModApi) -> void:
 
 ## `dash_distance`: how far the strafe carries, metres, by its level.
 func register(dash_distance: Array) -> void:
-	api.pack({"id": PACK, "always": true, "weight": 100.0, "color": COLOR})
+	api.pack({"id": PACK, "weight": 0.0, "color": COLOR})
 	_skill({"id": "skill_sprint", "stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0},
 		"values": {"speed": [(PlayerMotor.SPRINT_MULT - 1.0) * 100.0, 0.0, "%"],
 		"delay": [PlayerMotor.AUTO_RUN_DELAY, 0.0, "UNIT_SECONDS"]}})
@@ -55,11 +55,11 @@ func register(dash_distance: Array) -> void:
 		"min_speed": [PlayerMotor.SLIDE_MIN_SPEED, 0.0, "UNIT_METRES_PER_SECOND"],
 		"max_speed": [PlayerMotor.SLIDE_MAX_SPEED, 0.0, "UNIT_METRES_PER_SECOND"]}})
 	_skill({"id": "skill_dash", "ability": "dash", "values": {"distance": dash_distance}})
-	_weapon("spear", "spear_throw", PACK, {}, "white")
+	_weapon("spear", "spear_throw", PACK, {}, true)
 	_weapon("ghost_hand", "hand_bolt", PACK, {"jumps": CHAIN_JUMPS, "reach": CHAIN_REACH_LEVELS,
-		"share": [CHAIN_DAMAGE * 100.0, 0.0, "%"], "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]}, "white")
+		"share": [CHAIN_DAMAGE * 100.0, 0.0, "%"], "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]}, true)
 	_weapon("ghost_grasp", "ghost_grasp", PACK, {"radius": GRASP_RADIUS_LEVELS,
-		"time": GRASP_TIME_LEVELS, "stacks": GHOSTLY_STACKS}, "red")
+		"time": GRASP_TIME_LEVELS, "stacks": GHOSTLY_STACKS}, true)
 	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL, "hit_effects": {"ghostly": 1},
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
 		"growth": {"move_speed_pct": 4.0, "attack_speed_pct": 5.0, "crit_chance": 6.0},
@@ -75,17 +75,16 @@ func register(dash_distance: Array) -> void:
 
 
 func _skill(d: Dictionary) -> void:
-	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true, "duplicates": "white", "max_copies": MOST_MOVEMENT})
+	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true, "levels": true, "max_copies": MOST_MOVEMENT})
 	api.item(d)
 
 
 ## Works by itself, for the characters that name it.
 func _passive(d: Dictionary) -> void:
-	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "duplicates": "green"})
+	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "levels": true})
 	api.item(d)
 
 
-## `duplicates`: the rarity its further copies are drawn by, "" for a weapon that does not grow.
-func _weapon(id: String, ability: String, pack := PACK, values := {}, duplicates := "") -> void:
+func _weapon(id: String, ability: String, pack := PACK, values := {}, levels := false) -> void:
 	api.item({"id": id, "ability": ability, "pack": pack, "rarity": RARITY, "hidden": true, "values": values,
-		"duplicates": duplicates})
+		"levels": levels})

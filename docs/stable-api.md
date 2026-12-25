@@ -76,6 +76,7 @@ What `api.after` returns.
 | `var platforms: Platforms` | Platforms: moving platforms and vehicles |
 | `var entities: Entities` | Entities: turrets, payloads, totems and the like of mods |
 | `var pickups: Pickups` | Pickups |
+| `var experience: Experience` | The heroes' levels: `gain`, `needed`, `choose` (since 1.29) |
 | `var pings: Pings` | Pings: the marks of the group |
 | `var chat: Chat` | Chat, or null in a world without one |
 | `var boss_fight: BossFight` | Server: BossFight |

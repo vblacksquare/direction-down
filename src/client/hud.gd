@@ -84,6 +84,11 @@ var _bar_entries: Array[Control] = []
 ## What of the HUD can be pointed at -> func() -> Dictionary, its tip (HoverTip).
 var _tips: Dictionary = {}
 var _toasts: VBoxContainer
+## The choice of a new level, and how far the next one is.
+var _level_cards: LevelCards
+var _xp_bar: HudWidgets.ThinBar
+var _xp_label: Label
+var _xp_flare := 0.0
 var _pickup: InkPanel
 var _pickup_icon: Control
 var _pickup_name: Label
@@ -287,6 +292,16 @@ func _ready() -> void:
 	mana_row.add_child(_mana_bar)
 	_mana_label = _edged(21, UiStyle.mana)
 	mana_row.add_child(_mana_label)
+	var xp_row := HBoxContainer.new()
+	xp_row.add_theme_constant_override("separation", 10)
+	xp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vitals.add_child(xp_row)
+	_xp_bar = HudWidgets.ThinBar.new(UiStyle.gold, 5)
+	_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	xp_row.add_child(_xp_bar)
+	_xp_label = _edged(17, UiStyle.gold)
+	xp_row.add_child(_xp_label)
 
 	# Bottom right: abilities, seven to a row, further rows above (a mod may add any number).
 	_abilities = HFlowContainer.new()
@@ -304,6 +319,11 @@ func _ready() -> void:
 	_movement.add_theme_constant_override("separation", SLOT_GAP)
 	_movement.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_abilities.add_child(_movement)
+
+	# Over it: what a new level lets the hero choose from.
+	_level_cards = LevelCards.new()
+	_pin(_level_cards, Control.PRESET_BOTTOM_RIGHT, Vector2(-26, -96), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+	root.add_child(_level_cards)
 
 	# Bottom centre, above: the item just picked up.
 	_pickup = InkPanel.make(Vector4(24, 2, 30, 6), Vector2(14, 14), 4)
@@ -448,8 +468,10 @@ func _ready() -> void:
 	_part("effects", _effects, "vitals")
 	_part("health_bar", _hp_bar, "vitals")
 	_part("mana", mana_row, "vitals")
+	_part("experience", xp_row, "vitals")
 	_part("abilities", _abilities)
 	_part("movement", _movement, "abilities")
+	_part("level_cards", _level_cards)
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
 	_part("first_hints", _first_hints)
@@ -514,9 +536,11 @@ func _arrange() -> void:
 		var room := gap.y - gap.x - 44.0
 		var narrow := room < HINT_NARROWEST
 		var between := canvas.x - 2.0 * (canvas.x - _minimap.position.x) - 60.0
+		if _level_cards.visible:
+			between = minf(between, _clear_of_cards().y - _clear_of_cards().x)
 		_first_hints.set_width(clampf(between, 260.0, FirstHints.WIDTH) if narrow else minf(room, FirstHints.WIDTH))
 		_lift(_first_hints, -(maxf(vitals.size.y, _abilities.size.y) + 30.0) if narrow else -16.0)
-		_slide(_first_hints, 0.0 if narrow else _into(gap, _first_hints.size.x))
+		_slide(_first_hints, _into(_clear_of_cards() if narrow else gap, _first_hints.size.x))
 	var strip_bottom := 0.0
 	if not (_parts["items"] as HudPart).moved():
 		var top := maxf(66.0, gold.position.y + gold.size.y + 2.0)
@@ -528,6 +552,7 @@ func _arrange() -> void:
 		var at := maxf(canvas.y * 0.5 - 104.0, strip_bottom + 10.0)
 		_drop_to(_team_box, floorf(maxf(minf(at, vitals.position.y - high - 6.0), 66.0)))
 	_arrange_top()
+	_arrange_level()
 	_arrange_bottom(vitals)
 
 
@@ -596,6 +621,21 @@ func _arrange_top() -> void:
 		_toasts.offset_right = wide * 0.5
 
 
+## The choice of a new level stands on the ability bar; the objectives, in the middle of the same edge, make way.
+func _arrange_level() -> void:
+	if not (_parts["level_cards"] as HudPart).moved():
+		_lift(_level_cards, -(_abilities.size.y + 22.0))
+	if not (_parts["objectives"] as HudPart).moved():
+		var rows := _objectives.rows
+		var up := 0.0
+		if _level_cards.visible and rows.get_child_count() > 0:
+			up = minf(_level_cards.position.y - 10.0 - (_root.size.y + rows.size.y) * 0.5, 0.0)
+		if rows.offset_top + rows.offset_bottom != up * 2.0:
+			var high := rows.offset_bottom - rows.offset_top
+			rows.offset_top = up - high * 0.5
+			rows.offset_bottom = up + high * 0.5
+
+
 ## Over the bottom middle, from below: the newcomer's hint, the picked up card, the captions of sounds.
 func _arrange_bottom(vitals: Control) -> void:
 	var canvas := _root.size
@@ -626,7 +666,7 @@ func _arrange_bottom(vitals: Control) -> void:
 			if lesson:
 				low = minf(low, _first_hints.position.y - canvas.y - 16.0)
 			_lift(_pickup, low)
-			_slide(_pickup, _into(gap, wide) if fits else 0.0)
+			_slide(_pickup, _into(gap if fits else _clear_of_cards(), wide))
 		if _pickup.visible:
 			pick_top = _pickup.position.y - canvas.y - 8.0
 	if not (_parts["captions"] as HudPart).moved():
@@ -639,6 +679,7 @@ func _arrange_bottom(vitals: Control) -> void:
 			if lesson:
 				low = _first_hints.position.y - canvas.y - 4.0
 		_lift(_captions, minf(low, pick_top))
+		_slide(_captions, _into(_clear_of_cards(), _captions.size.x))
 
 
 ## The bar is as wide as what is on it, up to seven slots, where it wraps: what is left of the bottom is free.
@@ -656,6 +697,11 @@ func _fit_abilities() -> void:
 ## The room at the bottom between the health and the abilities: x from, y to.
 func _bottom_gap(vitals: Control) -> Vector2:
 	return Vector2(vitals.position.x + vitals.size.x + 8.0, _abilities.position.x - 8.0)
+
+
+## The room over the bottom corners: x from, y to. All of it but where the cards of a new level stand.
+func _clear_of_cards() -> Vector2:
+	return Vector2(8.0, _level_cards.position.x - 8.0 if _level_cards.visible else _root.size.x - 8.0)
 
 
 ## How far off the middle a thing `wide` must stand to be in the gap: no further than it has to.
@@ -786,6 +832,7 @@ func _update(delta: float) -> void:
 	_barrier_label.text = "+%d" % roundi(barrier)
 	_mana_bar.set_values(p.mana, p.stats["max_mana"], delta)
 	_mana_label.text = str(floori(p.mana))
+	_update_level(p, delta)
 	(_purses[""] as PurseCount).update(int(p.gold), delta)
 	for id: String in _currency_labels:
 		var amount := int(world.currencies.of(p, id))
@@ -834,6 +881,20 @@ func _update(delta: float) -> void:
 	_center_band.visible = _center.text != ""
 	if Hooks.has_handlers("hud.update"):
 		_emit_update(p)
+
+
+func _update_level(p: Player, delta: float) -> void:
+	_xp_bar.set_ratio(p.xp / Experience.needed(p.hero_level))
+	_xp_flare = maxf(_xp_flare - delta, 0.0)
+	_xp_bar.set_color(UiStyle.gold.lerp(UiStyle.bone, minf(_xp_flare, 1.0)))
+	_xp_label.text = tr("HUD_LEVEL") % p.hero_level
+	_level_cards.world = world
+	_level_cards.update(p, _sheet.visible or menu_open or world.run_over, _root.size.y < SMALL_CANVAS, delta)
+
+
+## The hero has reached this level: the bar flares up. What there is to choose comes with the offer.
+func level_up(_level: int) -> void:
+	_xp_flare = 1.5
 
 
 ## A hit jolts the health's number; one that took a real piece of it, and a low health, show on the screen's edge.
@@ -1153,12 +1214,12 @@ func pickup(def: ItemDef) -> void:
 		c.queue_free()
 	var icon := HudWidgets.ItemIcon.new(def, 1, HudWidgets.PickupLook.ICON)
 	_pickup_icon.add_child(icon)
-	var tier := HudWidgets.PickupLook.tier_of(def.drawn_as())
+	var tier := HudWidgets.PickupLook.tier_of(def.rarity)
 	_pickup_rarity.text = Content.rarity_name(def.rarity).to_upper()
 	_pickup_rarity.visible = tier > 0
 	_pickup_rarity.add_theme_color_override("font_color", Color(color, 0.85))
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
-	if def.duplicates != "":
+	if def.levels:
 		_pickup_name.text += " · " + Describe.level(stacks).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
 	_pickup_text.text = Describe.short(def, stacks, p.stats if p else {})

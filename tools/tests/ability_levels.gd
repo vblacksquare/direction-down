@@ -1,8 +1,7 @@
 extends Node
 ## The levels of the inborn abilities on a real server-side World: what a further copy raises for every hero, where a number
-## stops, that server and client read the same ones, that nothing but numbers grows, and how copies are found: chests give
-## them only to who has the first, nobody else can take them, and the HUD says what has risen. Exits with code 1 if a check
-## fails.
+## stops, that server and client read the same ones, that nothing but numbers grows, which of them a new level may raise, and
+## what the HUD says of it. How levels are earned and chosen is experience.gd's. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/ability_levels.gd
 
@@ -10,7 +9,7 @@ const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const HEROES := ["navij", "ruda", "hex"]
 const DRAWS := 4000
-## Copies no player will ever find: every number with an end has to have reached it.
+## Copies no player will ever have: every number with an end has to have reached it.
 const FAR := 200
 
 var _world: World
@@ -37,7 +36,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_numbers, _check_definitions, _check_growth, _check_spear, _check_bolt, _check_grasp, _check_dash,
-			_check_passives, _check_ruda, _check_hoard, _check_hex, _check_enemy, _check_draws, _check_terminal, _check_taking,
+			_check_passives, _check_ruda, _check_hoard, _check_hex, _check_enemy, _check_offered,
 			_check_words, _check_saved]:
 		check.call()
 		_world.enemies.clear()
@@ -73,7 +72,7 @@ func _check_definitions() -> void:
 		inborn.merge((Content.characters[hero] as CharacterDef).items)
 		for id: String in inborn:
 			var def: ItemDef = Content.items[id]
-			_check("%s: %s can be found again" % [hero, id], float(Content.rarities[def.duplicates].weight) > 0.0 if def.duplicates != "" else false, true)
+			_check("%s: %s grows with levels" % [hero, id], def.levels, true)
 			_check("... enemies and mere chests never give it", [def.chest_allowed, def.enemy_allowed], [false, false])
 			var ability: AbilityDef = Content.abilities.get(def.ability)
 			var lines := Describe.ability_upgrades(ability, {id: 1}) if ability else Describe.skill_upgrades(def, 1)
@@ -371,94 +370,29 @@ func _check_enemy() -> void:
 		_world.ref_level({"kind": "enemy", "id": id}, "dash"), _world.ref_level({"kind": "none", "id": 0}, "dash")], [3, 1, 1])
 
 
-# --- Finding them ------------------------------------------------------------------
+# --- Which of them grow ------------------------------------------------------------
 
-func _check_draws() -> void:
-	var white := {"white": 1.0}
+## A level is only offered where it makes something better (Builds.grows).
+func _check_offered() -> void:
 	for hero: String in HEROES:
 		var p := _player(hero)
-		var got := {}
-		for i in DRAWS:
-			var id := _world.objects.roll_item("small", {"white": 80.0, "green": 18.0, "red": 2.0}, [], p)
-			if (Content.items[id] as ItemDef).pack == "innate":
-				got[id] = int(got.get(id, 0)) + 1
-		var strange := got.keys().filter(func(id: String) -> bool: return not p.items.has(id))
-		_check("%s: only what he has comes again" % hero, strange, [])
-		var share := 0.0
-		for n: int in got.values():
-			share += 100.0 * n / DRAWS
-		_check("... as often as a card of any other pack (%.1f%%)" % share, absf(share - 100.0 / _packs()) < 3.0, true)
-		var reds := {}
-		for i in 400:
-			var id := _world.objects.roll_item("rare", {"red": 1.0}, [], p)
-			if (Content.items[id] as ItemDef).pack == "innate":
-				reds[id] = true
-		var special: Array = p.items.keys().filter(func(id: String) -> bool:
-			var ability: AbilityDef = Content.abilities.get((Content.items[id] as ItemDef).ability)
-			return ability != null and ability.special)
-		_check("... from a red chest the special alone", reds.keys(), special)
-	var ruda := _player("ruda")
-	var full := _player("navij", {"skill_jump": 11, "skill_sprint": 11, "skill_slide": 11, "skill_dash": 11})
-	var seen := {}
+		var open := func() -> Array: return Content.items.keys().filter(func(id: String) -> bool: return _world.builds.grows(p, Content.items[id]))
+		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return id != "skill_jump" or hero != "ruda")
+		var got: Array = open.call()
+		got.sort()
+		mine.sort()
+		_check("%s: everything he has, and nothing else" % hero, got, mine)
+	var full := _player("navij", {"skill_jump": 11, "skill_sprint": 11, "skill_slide": 11, "skill_dash": 11, "ghost_grasp": FAR, "spear": FAR})
+	_check("what has reached its last copy or its last number is left out", ["skill_jump", "skill_sprint", "skill_slide", "skill_dash",
+		"ghost_grasp", "spear"].map(func(id: String) -> bool: return _world.builds.grows(full, Content.items[id])),
+		[false, false, false, false, false, true])
+	_check("chests know nothing of them", _world.pickups.place("spear", full.position), -1)
 	for i in DRAWS:
-		seen["ruda " + _world.objects.roll_item("", white, [], ruda)] = true
-		seen["full " + _world.objects.roll_item("", white, [], full)] = true
-	_check("the jump of one that flies is not worth a copy", seen.has("ruda skill_jump"), false)
-	_check("what has reached its last copy stays away", ["skill_jump", "skill_sprint", "skill_slide", "skill_dash"].filter(
-		func(id: String) -> bool: return seen.has("full " + id)), [])
-	_check("... the rest still comes", seen.has("full spear") and seen.has("full ghost_hand"), true)
-
-
-## Without a player (the terminal) whatever anybody here has may come, for the price of the rarity it is drawn by.
-func _check_terminal() -> void:
-	for p: Player in _world.players.values():
-		p.items.clear()
-	var draw := func() -> Dictionary:
-		var got := {}
-		for i in DRAWS:
-			var id := _world.objects.roll_item("", {"white": 1.0}, [])
-			if (Content.items[id] as ItemDef).pack == "innate":
-				got[id] = true
-		return got
-	_check("nobody has any: none", (draw.call() as Dictionary).size(), 0)
-	_player("ruda")
-	_player("hex")
-	var got: Dictionary = draw.call()
-	_check("what the two have, and not the spear", [got.has("ruda_beam"), got.has("hex_guns"), got.has("spear")], [true, true, false])
-	_check("drawn and paid for as", ["spear", "ghost_tide", "ruda_sea", "armor_plate"].map(
-		func(id: String) -> String: return (Content.items[id] as ItemDef).drawn_as()), ["white", "green", "red", Content.items.armor_plate.rarity])
-
-
-func _check_taking() -> void:
-	var navij := _player("navij")
-	var ruda := _player("ruda")
-	_check("it may lie on the ground", _world.pickups.place("spear", navij.position) >= 0, true)
-	_check("... what is given at once may not", _world.pickups.place("ruda_hoarded", navij.position), -1)
-	var entry: Dictionary = _world.pickups.list.values()[-1]
-	_world.events.clear()
-	_check("another hero cannot take it", [_world.pickups.take(ruda, entry), ruda.items.has("spear")], [false, false])
-	_check("... and is told why", _events("msg").map(func(e: Array) -> Array: return [e[0], e[1]]), [[ruda.peer_id, "HUD_ITEM_CHARACTER"]])
-	_check("its owner can", [_world.pickups.take(navij, entry), navij.items.spear, navij.level_of("spear_throw")], [true, 2, 2])
-	_check("... once", _world.pickups.list.has(entry.id), false)
-	_check("he cannot drop it again", Pickups.can_drop("navij", "spear"), false)
-	_check("nor pass it on", _world.pass_item(navij, ruda, "spear"), false)
-	_check("the shop refuses it to others too", [_world.take_refusal(ruda, "spear"), _world.take_refusal(navij, "spear")], ["HUD_ITEM_CHARACTER", ""])
-	_check("a mod may give anything", [_world.give_item(ruda, "spear"), ruda.ability_state.has("spear_throw")], [1, true])
-	var jump := _player("navij", {"skill_jump": 11})
-	_check("no more than the most", [_world.give_item(jump, "skill_jump"), _world.take_refusal(jump, "skill_jump")], [0, "HUD_ITEM_MAX"])
-	# A chest throws it out like any other card.
-	var chest: Dictionary = {}
-	for o: Dictionary in _world.objects.list.values():
-		if MapObjects.def_of(o).group == "chest" and not o.used:
-			chest = o
-	var without := Content.items.values().filter(func(d: ItemDef) -> bool: return d.id != "ghost_grasp").map(func(d: ItemDef) -> String: return d.id)
-	_check("the only thing left to draw", _world.objects.roll_item("", {"red": 1.0}, without, navij), "ghost_grasp")
-	var lying := _world.pickups.list.size()
-	var only := func(ctx: Dictionary) -> void: ctx.item = "ghost_grasp"
-	Hooks.on("chest.roll", only)
-	_world.objects._reward_item(MapObjects.def_of(chest), {"red": 1.0}, chest, navij)
-	Hooks.off("chest.roll", only)
-	_check("it flies out of the chest, not into the pocket", [_world.pickups.list.size() - lying, navij.items.ghost_grasp], [1, 1])
+		var id := _world.objects.roll_item("", {"white": 1.0, "green": 1.0, "red": 1.0}, [], full)
+		if (Content.items[id] as ItemDef).pack == "innate":
+			_check("... and never draw one", id, "")
+			return
+	_check("... and never draw one", true, true)
 
 
 # --- What the player reads -----------------------------------------------------------
@@ -492,7 +426,7 @@ func _check_saved() -> void:
 	var state := p.save_state()
 	var back := _player("navij")
 	back.restore_state(state)
-	_check("a saved player has his levels", [back.level_of("rail_shot"), back.items.hot_swap], [4, 2])
+	_check("a saved player has his abilities' levels", [back.level_of("rail_shot"), back.items.hot_swap], [4, 2])
 
 
 # --- Helpers ---------------------------------------------------------------------------
@@ -579,11 +513,6 @@ func _step(p: Player, abilities: Array = [], move := Vector2.ZERO) -> void:
 func _run(p: Player, seconds: float, abilities: Array = []) -> void:
 	for i in roundi(seconds / DT):
 		_tick(p, abilities)
-
-
-## Packs a chest draws from.
-func _packs() -> int:
-	return Content.pack_weights([]).values().filter(func(w: float) -> bool: return w > 0.0).size()
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

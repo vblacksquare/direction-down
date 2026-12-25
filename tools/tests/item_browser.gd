@@ -47,7 +47,7 @@ func _check_pack() -> void:
 		var text := Describe.item(def, 1)
 		if "{" in text:
 			wrong.append("a number is missing: " + text)
-		if ItemBrowser.sources(def).size() != 2:
+		if ItemBrowser.sources(def).size() != 1:
 			wrong.append("sources")
 		_check(def.id, wrong, [])
 	for id: String in Content.characters:
@@ -57,14 +57,14 @@ func _check_pack() -> void:
 			_check("%s's %s is in the pack" % [id, item_id], Content.items[item_id].pack, "innate")
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
 	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
-	_check("chests draw every pack with the same chance", ["innate", "base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"].map(
-		func(id: String) -> float: return snappedf(ItemBrowser.chance(id), 0.01)), [11.11, 11.11, 11.11, 11.11, 11.11, 11.11, 11.11, 11.11, 11.11])
+	_check("chests never draw the pack", ItemBrowser.chance("innate"), 0.0)
+	_check("the other packs have the same chance", ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"].map(
+		func(id: String) -> float: return ItemBrowser.chance(id)), [12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5])
 	_check("every pack has a picture", Content.packs.values().filter(func(d: PackDef) -> bool:
 		return HudStyle.icon(d.mod_id, "pack_" + d.id) == null).map(func(d: PackDef) -> String: return d.id), [])
 	_check("every card to be found has one", Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack != "" and HudStyle.icon(d.mod_id, d.id) == null).map(func(d: ItemDef) -> String: return d.id), [])
-	_check("who has the spear", ItemBrowser.sources(Content.items.spear), PackedStringArray(["С начала забега есть у персонажей: Navij.",
-		"Дубликаты выпадают из сундуков тем, у кого это уже есть. Редкость: Обычная."]))
+	_check("who has the spear", ItemBrowser.sources(Content.items.spear), PackedStringArray(["С начала забега есть у персонажей: Navij."]))
 	_check("a character nobody can pick is not named", ItemBrowser.sources(Content.items.bow), PackedStringArray())
 	_check("every rarity has a name", Content.rarities.keys().filter(
 		func(id: String) -> bool: return Content.rarity_name(id) == id), [])

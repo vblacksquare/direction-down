@@ -34,6 +34,8 @@ const LEVELS := {"weak": 0.0, "middling": 0.5, "good": 1.0}
 ## Metres over the ground a flying hero fights at, a weak player and a good one.
 const HOVER := Vector2(3.0, 9.0)
 const DT := 1.0 / 60.0
+## Seconds a person takes to read three cards in a fight.
+const CHOICE_TIME := 3.0
 const VALUE := {"white": 1.0, "green": 3.0, "red": 9.0, "yellow": 9.0}
 
 var world: World
@@ -44,6 +46,8 @@ var skill: Dictionary
 ## The skill as a number, 0 (weak) to 1 (good).
 var level := 0.5
 var rng := RandomNumberGenerator.new()
+## Seconds it still thinks about what to raise with a new level.
+var _choice_wait := CHOICE_TIME
 ## Shared by the bots of a run: {"boss_after": seconds on the planet, "level_start": run time, "seen": object ids,
 ## "visited": cells, "claims": object id -> [peer, run time it lapses]}.
 var team: Dictionary
@@ -176,7 +180,19 @@ func frame() -> Array:
 	return [seq, move.x, move.y, wrapf(yaw, -PI, PI), pitch, buttons, pressed, 0]
 
 
+## Raises one of what a new level offers, whichever: which ability is worth more is not for it to know.
+func _choose_level() -> void:
+	if p.offer.is_empty():
+		_choice_wait = CHOICE_TIME
+		return
+	_choice_wait -= DT
+	if _choice_wait <= 0.0:
+		_choice_wait = CHOICE_TIME
+		world.experience.choose(p, p.offer_number, rng.randi_range(0, p.offer.size() - 1))
+
+
 func _timers() -> void:
+	_choose_level()
 	_jump_wait -= DT
 	_dash_wait -= DT
 	_interact_wait -= DT
@@ -434,10 +450,6 @@ func _pickup(around: Vector3, reach: float) -> Dictionary:
 	var best_d := reach
 	for entry: Dictionary in world.pickups.list.values():
 		var d := _flat(around, entry.pos)
-		var item: ItemDef = Content.items.get(entry.item)
-		# A further copy of what only another hero has.
-		if item and not item.chest_allowed and item.duplicates != "" and not world.builds.grows(p, item):
-			continue
 		if d < best_d and _allowed("pickup%d" % entry.id):
 			best_d = d
 			best = _goal("pickup", entry.pos, "pickup%d" % entry.id)

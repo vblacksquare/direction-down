@@ -280,11 +280,10 @@ static func _tidy() -> void:
 ## The cards of a pack that is gone stay defined, so that whoever starts with one still has it, but are no longer given.
 static func _tidy_packs() -> void:
 	for def: ItemDef in Content.items.values():
-		if is_gone("pack", def.pack) and (def.chest_allowed or def.enemy_allowed or def.duplicates != ""):
+		if is_gone("pack", def.pack) and (def.chest_allowed or def.enemy_allowed):
 			_edit(removed.pack[def.pack], "item", def, func() -> void:
 				def.chest_allowed = false
-				def.enemy_allowed = false
-				def.duplicates = "")
+				def.enemy_allowed = false)
 
 
 ## The boss of a planet that is gone stays that planet's: it must not come to another one as nobody's (BossFight.bosses).

@@ -27,6 +27,7 @@ static func list() -> Array[CommandDef]:
 		["hp", "amount:amount player:player=me", _hp],
 		["mana", "amount:amount player:player=me", _mana],
 		["gold", "amount:amount player:player=me", _gold],
+		["xp", "amount:amount player:player=me", _xp],
 		["stat", "stat:stat value?:word player:player=me", _stat],
 		["character", "character:character player:player=me", _character],
 		["kill", "player:player=me", _kill],
@@ -227,6 +228,13 @@ static func _gold(ctx: Dictionary) -> Array:
 	for p: Player in ctx.args.player:
 		p.gold = maxf(Commands.amount(ctx.args.amount, p.gold), 0.0)
 	return _value("gold, " + _names(ctx.args.player), ctx.args.amount)
+
+
+## Experience as if it had been earned: the levels it makes are to be chosen for.
+static func _xp(ctx: Dictionary) -> Array:
+	for p: Player in ctx.args.player:
+		ctx.world.experience.gain(p, Commands.amount(ctx.args.amount, 0.0))
+	return _value("xp, " + _names(ctx.args.player), ctx.args.amount)
 
 
 ## Without a value: what it is. "reset": what the items make of it.

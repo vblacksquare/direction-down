@@ -43,6 +43,7 @@ const LIST := {
 		"platforms": "Platforms: moving platforms and vehicles",
 		"entities": "Entities: turrets, payloads, totems and the like of mods",
 		"pickups": "Pickups",
+		"experience": "The heroes' levels: `gain`, `needed`, `choose` (since 1.29)",
 		"pings": "Pings: the marks of the group",
 		"chat": "Chat, or null in a world without one",
 		"boss_fight": "Server: BossFight",

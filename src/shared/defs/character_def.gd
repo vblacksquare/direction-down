@@ -27,8 +27,8 @@ var animations: Dictionary = {}
 var vfx: Dictionary = {}
 ## Innate items (ItemDef.innate) it does not get: ["skill_slide"].
 var without: Array = []
-## Inborn items it is no use to raise for it, like the jump of one that flies: chests give it no further copies of them
-## (ItemDef.duplicates).
+## Inborn items it is no use to raise for it, like the jump of one that flies: a new level never offers them
+## (ItemDef.levels).
 var no_growth: Array = []
 ## Moves a model without clips by its parts (WalkerRig): legs that find the ground by themselves and a turret on top.
 ## {"turrets": {ability id: .glb of the turret it fires, relative to the mod's folder}, "first": the ability whose turret is

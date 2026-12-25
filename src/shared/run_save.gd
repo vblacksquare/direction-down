@@ -326,6 +326,10 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	for id: Variant in r.list(from.get("packs_off", [])):
 		packs_off.append(r.text(id))
 	out["packs_off"] = packs_off
+	# Nor has one from before heroes had levels.
+	out["hero_level"] = r.whole(from.get("hero_level", 1), 1, 100000)
+	out["xp"] = r.number(from.get("xp", 0.0))
+	out["choices"] = r.whole(from.get("choices", 0), 0, 100000)
 	return out
 
 

@@ -63,6 +63,14 @@ var stats: Dictionary = {}
 var hp := 100.0
 var mana := 50.0
 var gold := 0.0
+## The hero's own level in this run and the experience towards the next one (Experience).
+var hero_level := 1
+var xp := 0.0
+## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
+## number.
+var choices := 0
+var offer: Array = []
+var offer_number := 0
 var alive := true
 ## Server: nothing hurts it (the console's "god").
 var god := false
@@ -415,6 +423,7 @@ func save_state() -> Dictionary:
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
+		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
@@ -426,6 +435,10 @@ func restore_state(state: Dictionary) -> void:
 	packs_off = state.get("packs_off", packs_off).duplicate()
 	recompute_stats()
 	gold = state.gold
+	hero_level = state.get("hero_level", 1)
+	xp = state.get("xp", 0.0)
+	choices = state.get("choices", 0)
+	offer = state.get("offer", []).duplicate()
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])
@@ -728,7 +741,8 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress, own_size, own_time]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress, own_size, own_time,
+		hero_level, xp]
 
 
 ## Server: a blow flings the hero (m/s): he leaves the ground and flies on with that speed, whatever he was doing; a dash
@@ -890,6 +904,8 @@ func on_snapshot(s: Array, now: float) -> void:
 	if s.size() > 18:
 		own_size = s[17]
 		own_time = s[18]
+		hero_level = s[19]
+		xp = s[20]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]

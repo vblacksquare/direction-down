@@ -66,7 +66,7 @@ static func _stock(world: World, _p: Player, object: Dictionary) -> void:
 		if item_id == "":
 			continue
 		taken.append(item_id)
-		offers.append([item_id, float(def.params.prices.get((Content.items[item_id] as ItemDef).drawn_as(), 50.0)), ""])
+		offers.append([item_id, float(def.params.prices.get((Content.items[item_id] as ItemDef).rarity, 50.0)), ""])
 	var ctx := {"world": world, "id": object.id, "def_id": def.id, "offers": offers}
 	Hooks.emit("trade.offers", ctx)
 	object.state = {"offers": ctx.offers}

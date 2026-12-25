@@ -56,9 +56,9 @@ var enemy_allowed := true
 var archived := false
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
 var chest_allowed := true
-## Id of the rarity by which chests and terminals give further copies of it to a player who has it already, whatever
-## `chest_allowed` says: how the inborn abilities grow. "" for never. Its own `rarity` is still what it looks like.
-var duplicates := ""
+## Its copies are levels: it is among what a hero chooses from when he gains a level (Experience), if he has it. How the
+## inborn abilities grow; a further copy makes their numbers better (`growth`, `values`, AbilityDef.upgrades).
+var levels := false
 ## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
 ## For what the game gives by itself, like the movement skills, weapons and the elites' own items. Off by default in chests and on enemies.
 ## One that is in a pack is still shown in the item browser, and in the character sheet apart from the items
@@ -105,12 +105,12 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	droppable = bool(d.get("droppable", true))
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
-	duplicates = str(d.get("duplicates", ""))
+	levels = bool(d.get("levels", false))
 	archived = bool(d.get("archived", false))
 	if archived:
 		enemy_allowed = false
 		chest_allowed = false
-		duplicates = ""
+		levels = false
 	hit_effects = d.get("hit_effects", {})
 	triggers = d.get("triggers", {})
 	counts = str(d.get("counts", ""))
@@ -133,14 +133,12 @@ func room(character: String, have: int) -> int:
 	return maxi(max_copies - have, 0) if max_copies > 0 else NO_LIMIT
 
 
-## Whether a chest may give it to a player who holds `have` copies.
-func found_with(have: int) -> bool:
-	return chest_allowed or (duplicates != "" and have > 0)
-
-
-## The rarity it is drawn and paid for by: `duplicates` of what only comes as a further copy, else its own.
-func drawn_as() -> String:
-	return duplicates if duplicates != "" and not chest_allowed else rarity
+## Whether one more copy after `have` makes any number of the item better: a stat or one of its `values` that has not
+## reached its end. What its ability gains is the ability's (AbilityDef.grows_at).
+func grows_at(have: int) -> bool:
+	return plain_stats().any(func(id: String) -> bool: return not is_equal_approx(gain(id, have), gain(id, have + 1))) \
+		or mana_stats.keys().any(func(id: String) -> bool: return not is_equal_approx(mana_gain(id, have), mana_gain(id, have + 1))) \
+		or values.keys().any(func(id: String) -> bool: return not is_equal_approx(value(id, have), value(id, have + 1)))
 
 
 ## What this many copies add to a stat all the time (`stats` and `growth`).

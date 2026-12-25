@@ -24,7 +24,7 @@ const GAME := {
 	# Movement.
 	"player_speed": [0.0, 5.0], "enemy_speed": [0.0, 5.0], "gravity": [0.05, 5.0],
 	# The run.
-	"spawn_rate": [0.0, 20.0], "gold": [0.0, 100.0], "difficulty_growth": [0.0, 20.0],
+	"spawn_rate": [0.0, 20.0], "gold": [0.0, 100.0], "xp": [0.0, 100.0], "difficulty_growth": [0.0, 20.0],
 }
 ## The game's own rules: id -> [default, least, most]. Each has a description, RULE_<ID>. Mods add theirs with
 ## ModApi.dial and a "default".
@@ -89,6 +89,9 @@ const RULES := {
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
 	# Gold for a kill is the enemy's gold times difficulty to this power.
 	"kill_gold_exponent": [1.0, 0.0, 3.0],
+	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by
+	# which a kill's worth is divided for every living hero after the first (0: each gets the whole, 1: it is shared out).
+	"xp_first": [80.0, 1.0, 1000000.0], "xp_growth": [0.35, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
 	"armor_strength": [0.06, 0.0, 1.0],
 	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],

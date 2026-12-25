@@ -380,8 +380,9 @@ watched player are never reduced. It multiplies with "effects intensity".
 Main menu (or Esc in a match) → Предметы: every pack with its cards by rarity, and the chosen card in full with where
 it comes from (`src/client/item_browser.gd`). Every item is shown in full from the start. What characters
 start with, movement skills and weapons, is the pack "Врождённые способности" with a rarity of its own
-(`mods/core/innate_pack.gd`). Chests give further copies of it to who has it: each raises the ability a level, which
-makes its numbers better (damage, radius, time, cooldown) and nothing else.
+(`mods/core/innate_pack.gd`). No chest gives it. Kills give experience, and each
+new level of the hero lets the player raise one of three of these in the middle of the fight (keys 1, 2, 3): its numbers
+get better (damage, radius, time, cooldown) and nothing else.
 
 ## Profile and statistics
 

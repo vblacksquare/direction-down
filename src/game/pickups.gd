@@ -132,11 +132,10 @@ func launch(item_id: String, from: Vector3, opener: Player, clear: float = 0.0) 
 
 
 ## Server: puts an item at `at` for whoever takes it, new to them (no player or container behind it). Returns its id,
-## -1 if there is no such item, or it is hidden (hidden items are given straight to a player: world.give_item) and has no
-## `duplicates` to lie about.
+## -1 if there is no such item, or it is hidden (hidden items are given straight to a player: world.give_item).
 func place(item_id: String, at: Vector3) -> int:
 	var def: ItemDef = Content.items.get(item_id)
-	if not world.is_server or def == null or def.hidden and def.duplicates == "" or not at.is_finite():
+	if not world.is_server or def == null or def.hidden or not at.is_finite():
 		return -1
 	var entry := {"id": _next_id, "item": item_id, "pos": at, "fresh": true}
 	_next_id += 1

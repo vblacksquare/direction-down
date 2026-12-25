@@ -265,6 +265,9 @@ func _register_sounds() -> void:
 	s.call("pickup_green", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_red", "world", 1, -4.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_yellow", "world", 1, -2.5, {"pitch_random": 0.0, "priority": 1})
+	# A new level of the hero, and the ability chosen for it.
+	s.call("level_up", "world/pickup_yellow", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
+	s.call("level_chosen", "world/pickup_green", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
 	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_ALLY_DIED"})
 	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
@@ -514,8 +517,7 @@ func _register_rarities() -> void:
 		"mark": "diamond", "blind_colors": {"protan": Color("#ff8c1a"), "deutan": Color("#ff8c1a")}, "announce": true})
 	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow",
 		"mark": "star", "blind_colors": {"protan": Color("#fff27a"), "deutan": Color("#fff27a"), "tritan": Color("#ff9ad5")}})
-	# What a character has from the start. Never rolled itself, so no weight: a further copy is drawn by another rarity
-	# (ItemDef.duplicates) and only looks like this one.
+	# What a character has from the start: never rolled, so no weight and no pickup sound.
 	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0, "mark": "hexagon"})
 
 

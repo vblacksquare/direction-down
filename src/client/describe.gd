@@ -180,7 +180,7 @@ static func item_lore(def: ItemDef) -> String:
 ## hero: the stats of who took it (ability_upgrades).
 static func short(def: ItemDef, stacks: int, hero: Dictionary = {}) -> String:
 	var lines: PackedStringArray = []
-	if def.duplicates != "" and stacks > 1:
+	if def.levels and stacks > 1:
 		return risen(def, stacks, hero)
 	var text := t(def.short_key)
 	if text != def.short_key:
@@ -220,7 +220,7 @@ static func _numbers(def: ItemDef, stacks: int) -> Dictionary:
 static func value_text(def: ItemDef, name: String, stacks: int) -> String:
 	var v: Array = def.values[name]
 	var text := amount(def.value(name, stacks), v[2])
-	if v[1] != 0.0 and def.duplicates == "":
+	if v[1] != 0.0 and not def.levels:
 		text += " " + t("DESC_PER_COPY") % amount(v[1], v[2], true)
 	return text
 

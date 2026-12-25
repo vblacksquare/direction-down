@@ -177,26 +177,25 @@ func _register_abilities() -> void:
 
 
 func _register_items() -> void:
-	_item("ruda_fire", "white", {"ability": "ignition", "values": {"damage": FIRE_LEVELS.damage, "radius": FIRE_LEVELS.radius,
+	_item("ruda_fire", {"ability": "ignition", "values": {"damage": FIRE_LEVELS.damage, "radius": FIRE_LEVELS.radius,
 		"burn": FIRE_BURN}})
-	_item("ruda_beam", "white", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, 8.0], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
+	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, 8.0], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
 		"every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
-	_item("ruda_levitation", "white", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
+	_item("ruda_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
 		"max_copies": MOST_FLIGHT,
 		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "mana": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
-	_item("ruda_defilement", "green", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": DEFILED_MAGIC_LEVELS,
+	_item("ruda_defilement", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": DEFILED_MAGIC_LEVELS,
 		"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS}})
-	_item("ruda_hoard", "green", {"counts": "ruda_hoarded", "values": {"mana": HOARD_LEVELS}})
-	_item("ruda_sea", "red", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
+	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": {"mana": HOARD_LEVELS}})
+	_item("ruda_sea", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
 		"time": SEA_LEVELS.time, "burn": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
 	# pack: nobody is told of it, the hoard's icon shows how many there are.
 	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": HOARD}})
 
 
-## `duplicates`: the rarity its further copies are drawn by.
-func _item(id: String, duplicates: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "duplicates": duplicates})
+func _item(id: String, d: Dictionary) -> void:
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true})
 	api.item(d)
 
 

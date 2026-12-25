@@ -95,6 +95,7 @@ var objects: MapObjects
 var pickups: Pickups
 ## Characters of the players and what mods change of them.
 var builds: Builds
+var experience: Experience
 ## Walls, doors, roofs and bridges put into the level during the run.
 var solids: Solids
 ## Moving platforms and vehicles, on server and clients.
@@ -294,6 +295,8 @@ func _ready() -> void:
 	add_child(pings)
 	builds = Builds.new(self)
 	add_child(builds)
+	experience = Experience.new(self)
+	add_child(experience)
 	scenes = Scenes.new()
 	add_child(scenes)
 	pause_holds = PauseHolds.new()
@@ -1294,6 +1297,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 			counters.kills += 1
 			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0),
 				Vector3.INF, teams.of_body(killer))
+			experience.killed(def, elite, teams.of_body(killer))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
 			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
@@ -1948,6 +1952,7 @@ func _reset_run(choose: bool = true) -> void:
 		if lobby and lobby.members.has(p.peer_id):
 			p.packs_off = lobby.packs_of(p.peer_id).duplicate()
 		respawns.place(p, "start", level.player_spawn_point(rng))
+	experience.new_run()
 	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
@@ -2039,6 +2044,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 				np.character)
 	_send_packs(np)
 	builds.entered(peer, np)
+	experience.entered(np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	looks.send_to(peer)
@@ -2885,10 +2891,12 @@ func _client_event(e: Array) -> void:
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
-				if def and (not def.hidden or def.duplicates != ""):
+				if def and (not def.hidden or def.levels):
 					hud.pickup(def)
-					var rarity: RarityDef = Content.rarities.get(def.drawn_as())
-					if rarity and rarity.pickup_sound != "":
+					var rarity: RarityDef = Content.rarities.get(def.rarity)
+					if def.levels:
+						Sfx.play("level_chosen")
+					elif rarity and rarity.pickup_sound != "":
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
@@ -2904,6 +2912,10 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr("HUD_PLAYER_DIED") % e[1] if e.size() < 3
 					else tr("HUD_PLAYER_KILLED") % [e[2], e[1]], Palette.DANGER)
 			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
+		"level_up":
+			if e[1] == me and hud:
+				hud.level_up(e[2])
+				Sfx.play("level_up")
 		"revived":
 			if hud:
 				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)

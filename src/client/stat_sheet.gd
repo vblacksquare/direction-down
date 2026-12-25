@@ -13,7 +13,7 @@ const RIGHT_WIDTH := 302.0
 const GAP := 5
 const TOP := 12.0
 ## Left free under the panels: the health on the left, the abilities on the right.
-const BOTTOM := 128.0
+const BOTTOM := 146.0
 const EFFECTS_WIDTH := 340.0
 ## How far the inner side of a panel leans in, and what is left between it and the text where it is nearest.
 const LEAN := 14.0
