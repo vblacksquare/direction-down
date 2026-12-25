@@ -103,6 +103,14 @@ func playing() -> bool:
 	return _time >= 0.0
 
 
+## How far the body follows the cast now, 0 to 1.
+func share() -> float:
+	if not playing() or _anim == null:
+		return 0.0
+	var t := minf(_time, _anim.length)
+	return smoothstep(0.0, FADE_IN, t) * (1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, t))
+
+
 ## Starts a cast. False while the last one has not let its bolt go yet. which: one of CASTS, -1 for any but the last.
 func start(which: int = -1) -> bool:
 	if _anim == null or (playing() and _time < RELEASE):
@@ -135,7 +143,7 @@ func _process_modification() -> void:
 	if sk == null or not playing():
 		return
 	var t := minf(_time, _anim.length)
-	var weight := smoothstep(0.0, FADE_IN, t) * (1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, t))
+	var weight := share()
 	var spine := sk.find_bone("spine")
 	var left := sk.find_bone("shoulder.L")
 	var left_was := sk.get_bone_global_pose(left).basis.get_rotation_quaternion()

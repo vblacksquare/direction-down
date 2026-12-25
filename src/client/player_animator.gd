@@ -712,6 +712,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 		_swing.plant(grounded and burst == "" and not _crouching and _raw_speed < MOVE_FROM)
 		_swing.advance(delta)
 	if _throw:
+		_throw.give_way(_cast.share() if _cast else 0.0)
 		_throw.advance(delta)
 	if _strike_in >= 0.0:
 		_strike_in -= delta

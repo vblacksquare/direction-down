@@ -475,7 +475,8 @@ func _register_abilities() -> void:
 		"weapon": {"class": "beam", "damage": 4.0, "damage_type": "magical", "proc": 0.25, "reach": 28.0,
 			"interval": 0.1, "ramp_time": 2.0, "ramp_damage": 3.0, "heat_time": 4.0, "cool_time": 2.0,
 			"loop_sound": "beam", "mark": "singe"}})
-	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
+	# The other hand's: it needs no spear and only waits for the throw itself.
+	api.ability({"id": "hand_bolt", "hold": true, "can_use": _can_bolt, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
 		"upgrades": {"damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS, "chain_reach": InnatePack.CHAIN_REACH_LEVELS,
@@ -868,6 +869,10 @@ func _play_knives(p: Player) -> void:
 func _play_pistol(p: Player) -> void:
 	if p.is_local:  # the others draw the server's "shot"
 		p.world.fx_shot(p, PISTOL_RANGE)
+
+
+func _can_bolt(p: Player, _stacks: int) -> bool:
+	return not Abilities.throwing(p.ability_state)
 
 
 func _play_bolt(p: Player) -> void:

@@ -158,6 +158,7 @@ var _which := -1  # of THROWS, the last one
 var _time := 0.0
 var _speed := 1.0  # of the throw: WeaponDef.throw_time and attack speed
 var _held := false  # wound up, not let go yet
+var _cast := 0.0  # give_way()
 var _strain := 0.0  # how far the charge of it has grown, 0 to 1
 var _cancel := 0.0
 var _fired := false
@@ -220,6 +221,12 @@ func wind_up(release: float, strain: float) -> void:
 		_speed = RELEASE / maxf(release, 0.01)
 		_held = true
 	_strain = strain
+
+
+## How far a cast has the right arm and the torso (CastLayer.share), 0 to 1: with nothing in the left hand, or while that
+## one takes the next polearm, the other may cast. Call it every frame.
+func give_way(to_cast: float) -> void:
+	_cast = to_cast
 
 
 ## The arm comes back down without a throw.
@@ -405,8 +412,9 @@ func _go_empty(sk: Skeleton3D, weight: float) -> void:
 		var out := -1.0 if side == "L" else 1.0
 		var swing := deg_to_rad(g[0] + g[3] * step)
 		var bend := deg_to_rad(g[2] + g[4] * step)
+		var share := weight * (1.0 - _cast if side == "R" else 1.0)
 		_set_arm(sk, side, turn * _hanging(swing, deg_to_rad(g[1]) * out),
-			turn * _hanging(swing + bend, deg_to_rad(g[1]) * 0.3 * out), Transform3D(), Vector3.UP, 0.0, weight)
+			turn * _hanging(swing + bend, deg_to_rad(g[1]) * 0.3 * out), Transform3D(), Vector3.UP, 0.0, share)
 	for bone in _fingers:
 		var fist := sk.get_bone_pose_rotation(bone)
 		sk.set_bone_pose_rotation(bone, fist.slerp(sk.get_bone_rest(bone).basis.get_rotation_quaternion(), OPEN * weight))
@@ -434,10 +442,11 @@ func _act(sk: Skeleton3D, weight: float) -> void:
 		var tremble := STRAIN_TREMBLE * _strain * _strain * sin(Time.get_ticks_msec() * 0.055)
 		twist += deg_to_rad(STRAIN_TWIST * far + tremble)
 		lean += deg_to_rad(STRAIN_LEAN * far + tremble * 0.5)
+	var torso := weight * (1.0 - _cast)
 	var held := sk.get_bone_pose(_pole)  # in the hand's space, before the arm moves
 	for part: Array in [[_spine, 0.5, 0.5], [_chest, 1.0, 1.0], [_neck, 0.5, 0.3], [_head, 0.1, 0.0]]:
 		_turn(sk, part[0], Basis(Vector3.UP, twist * part[1]) * Basis(Vector3.RIGHT, -lean * part[2])
-			* sk.get_bone_global_rest(part[0]).basis, weight)
+			* sk.get_bone_global_rest(part[0]).basis, torso)
 	var turn := _chest_turn(sk)
 	var turned := lerpf(a.get("grip", 0.0), b.get("grip", 0.0), k)
 	var grip := (_grip["carry"] as Transform3D).interpolate_with(_grip["guard"], turned)
@@ -451,7 +460,8 @@ func _act(sk: Skeleton3D, weight: float) -> void:
 		var up := (from[0] as Vector3).slerp(to[0], k).normalized()
 		var fore := (from[1] as Vector3).slerp(to[1], k).normalized()
 		_shown[side] = [up, fore]
-		_set_arm(sk, side, turn * up, turn * fore, grip, pole, holds if side == "L" else 0.0, weight)
+		_set_arm(sk, side, turn * up, turn * fore, grip, pole, holds if side == "L" else 0.0,
+			weight if side == "L" else torso)
 	if empty():
 		return
 	# Turned over in the hand on the way up, not cut through the body.
