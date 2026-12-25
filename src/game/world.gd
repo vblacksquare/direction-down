@@ -981,10 +981,17 @@ func pick_enemy_spawn_point() -> Variant:
 	var fallback: Variant = null
 	var near := Dials.of("enemy_spawn_near")
 	var far := maxf(Dials.of("enemy_spawn_far"), near)
-	for attempt in int(Dials.of("enemy_spawn_tries")):
+	var tries := int(Dials.of("enemy_spawn_tries"))
+	# Under a vault most spots are rock: more tries, and only open ones count.
+	var vaulted := not level.vault.is_empty()
+	if vaulted:
+		tries *= 4
+	for attempt in tries:
 		var angle := rng.randf() * TAU
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
+		if vaulted and level.room(p.x, p.z) < Level.HEADROOM:
+			continue
 		p.y = level.height_at(p.x, p.z) + 2.0
 		p = level.under_roof(p, 2.0)
 		# Ground enemies must not appear in the water: another spot.
@@ -995,6 +1002,9 @@ func pick_enemy_spawn_point() -> Variant:
 			return p
 		if fallback == null:
 			fallback = p
+	# With nothing open found round them under a vault, none this time.
+	if vaulted:
+		return fallback
 	return p if fallback == null else fallback
 
 

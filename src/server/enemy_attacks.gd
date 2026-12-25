@@ -892,6 +892,7 @@ func _summoned_health() -> float:
 
 
 func _on_ground(p: Vector3) -> Vector3:
+	p = world.level.into_open(p, 2.0)
 	return Vector3(p.x, world.level.height_at(p.x, p.z), p.z)
 
 

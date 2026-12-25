@@ -3320,6 +3320,27 @@ layout.add_box(Vector3(0, 4.2, 0), Vector3(10, 0.4, 10), Color(0.3, 0.3, 0.35), 
 
 A [level piece](level-blocks.md) says it with a seventh element of a box: `[cx, cy, cz, sx, sy, sz, false]`.
 
+### A vault
+
+Since API 1.31. A level may lie under a vault: a second height field over the ground, the height of the underside of
+what is overhead, on the same grid of one metre. Where it is `INF` the sky is open. Everything at and above it is rock,
+so caves are halls and passages left between the two: a wall is the ground rising steeply until it meets the vault. A
+generator or a planet's `shape` fills it; the base game's cave, the Hollow (`mods/core/hollow_plan.gd`), does.
+
+```gdscript
+# In a generator or a planet's `shape`: a long hall 9 m high, rock all round.
+layout.shape(func(x: float, z: float) -> float: return 0.0 if absf(x) < 8.0 else 14.0)
+layout.roof(func(x: float, z: float) -> float: return 9.0)
+```
+
+`layout.vault_at(x, z)` reads it, `layout.has_vault()` asks whether there is one. It is drawn with the material of the
+ground and collides like it; players, hitscan shots, projectiles and thrown bodies stop at it, flyers go round its rock
+by the same paths as walkers, climbers do not climb into it, and no enemy, chest or object is put inside it. A cell with
+less than 2 m between ground and vault is closed to enemies, so make passages at least 8 m wide and 6 m high. The keys
+of the ground's own look apply to it too. A level under a vault has no shadows of the sun, no far ground and no horizon
+pieces (`vista`); the chests and objects are put only where the spawn can be walked from (`world.level.open_spots()`), so
+keep every hall joined to it. A level without a vault behaves as before and pays nothing for it.
+
 ### Things to use with the interact key
 
 A lever, a person to talk to, a vehicle to get into: the hook `interact.find` offers them to the interact key and to
@@ -4180,7 +4201,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). `cloud_depth` (0 to 1) is how deep the shadows of passing clouds are, `clump_depth` (0 to 1) how much the near ground stands in clumps, and `paving_stone` (a `Color` the slabs' own colour is multiplied by), `paving_dust` (0 to 1, how far they take the ground's colour), `paving_grey` (0 to 1, how far they are pulled toward grey), `paving_reach` (metres from the eye by which the paving has sunk into the grass, keeping to flat ground; 0: it shows everywhere) and `paving_joints` draw the ancients' paving. For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). `cloud_depth` (0 to 1) is how deep the shadows of passing clouds are, `clump_depth` (0 to 1) how much the near ground stands in clumps, and `paving_stone` (a `Color` the slabs' own colour is multiplied by), `paving_dust` (0 to 1, how far they take the ground's colour), `paving_grey` (0 to 1, how far they are pulled toward grey), `paving_reach` (metres from the eye by which the paving has sunk into the grass, keeping to flat ground; 0: it shows everywhere) and `paving_joints` draw the ancients' paving. For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. `ambient_color` (since API 1.31) with an alpha above 0 lights the shade with that one colour in place of the sky, for a place without one. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |

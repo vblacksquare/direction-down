@@ -137,6 +137,8 @@ var _swarm_of: PackedInt32Array
 var _steer_at: PackedInt32Array
 var _steered: PackedVector2Array
 ## The level's heights.
+var _vault := PackedFloat32Array()
+var _vaulted := false
 var _heights: PackedFloat32Array
 var _side_cells := 0
 var _half := 0.0
@@ -312,6 +314,8 @@ func take(e: EnemyWorld, dt: float, first: int, stride: int, peers: PackedInt32A
 	_steer_at = _mind._think
 	_steered = _mind._turn
 	_heights = _level.heights
+	_vault = _level.vault
+	_vaulted = not _vault.is_empty()
 	_side_cells = _level._hsize
 	_half = _level.outer_half
 	var kinds := e.kinds
@@ -706,7 +710,7 @@ func turn_way() -> Vector3:
 	var t := _etype[i]
 	var p := _pos[i]
 	var at := _turn.target_position
-	if _fly_height[t] <= 0.0 and _looks_round(i, t, p, at, _turn.target):
+	if (_fly_height[t] <= 0.0 or _vaulted) and _looks_round(i, t, p, at, _turn.target):
 		var round_it := _field_way(t, p, _turn.target)
 		if round_it != Vector3.ZERO:
 			return round_it
@@ -817,7 +821,7 @@ func _pursue(i: int, t: int, p: Vector3, peer: int, at: Vector3, to: Vector3, di
 	# Something in the way: round it with the swarm (flyers just close in and rise over it).
 	var round_it := _looks_round(i, t, p, at, peer)
 	if round_it:
-		var way := _field_way(t, p, peer) if _fly_height[t] <= 0.0 else to / d
+		var way := _field_way(t, p, peer) if _fly_height[t] <= 0.0 or _vaulted else to / d
 		if way != Vector3.ZERO:
 			_go = way
 			if not striking:
@@ -949,8 +953,9 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 		z += dz
 		if x < 0.0 or z < 0.0 or x >= side or z >= side:
 			return true
-		var h := _heights[int(z) * side + int(x)]
-		if h - y > rise:
+		var c := int(z) * side + int(x)
+		var h := _heights[c]
+		if h - y > rise or (_vaulted and _vault[c] - h < Level.PASSAGE):
 			return true
 		y = h
 	return false

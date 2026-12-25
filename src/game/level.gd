@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name Level
 extends Node3D
 ## The level of a run, built from the run seed identically on the server and on clients (docs/level-blocks.md).
@@ -30,6 +31,12 @@ const HCELL := 0.5
 const LOW := 1.2
 ## Terrain collision is built in chunks of this many metre squares per side.
 const CHUNK := 20
+## Under a vault: a triangle all of whose corners are this far inside the rock is never seen nor touched.
+const BURIED := 1.0
+## Under a vault: the least height between floor and vault that counts as a place (for what is put on the level).
+const HEADROOM := 3.0
+## Under a vault: with less than this between floor and vault a cell is rock to whoever looks for a way.
+const PASSAGE := 2.0
 
 ## What marks the cannon target site (OrbitalSight draws it).
 const TARGET_COLOR := Color(1.0, 0.72, 0.15)
@@ -94,6 +101,11 @@ var _hsize := 0
 ## Overhead solids (boxes that are not walkable): cell of `heights` -> Vector2(bottom, top). Projectiles and enemies'
 ## shots stop in them, flying enemies stay under them; the ground below is what it was. One storey only.
 var roofs: Dictionary = {}
+## The vault (Layout.vault) per cell of `heights`: the height of its underside, INF under open sky; empty on a level
+## with none. All above it is rock. The questions about roofs (in_roof, ceiling, under_roof) answer for it too.
+var vault := PackedFloat32Array()
+## The places to stand under the vault (open_spots), made when first asked for.
+var _spots := PackedVector3Array()
 ## The moving platforms while there are any: projectiles stop on them, drawn things are moved with them.
 var movers: Platforms
 ## What has been put on the level during play.
@@ -195,6 +207,9 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	await _build_collision(prep.chunks)
 	_hsize = int(outer_half * 2.0 / HCELL)
 	heights = prep.heights
+	vault = prep.vault
+	_spots.clear()
+	await _build_vault(prep.vault_chunks)
 	Perf.step("level: props")
 	await _build_props(pieces)
 	if _visuals:
@@ -327,7 +342,11 @@ func player_spawn_point(r: RandomNumberGenerator) -> Vector3:
 	if Net.has_arg("test-spawn"):
 		var at := Net.arg("test-spawn").split(",")
 		return Vector3(float(at[0]), height_at(float(at[0]), float(at[1])) + 0.1, float(at[1]))
-	return Vector3(r.randf_range(-4.0, 4.0), 0.1, r.randf_range(-4.0, 4.0))
+	# On the ground of the spawn area: the middle of the map, unless the layout lays it elsewhere.
+	var at := spawn_rect.get_center()
+	var x := at.x + r.randf_range(-4.0, 4.0)
+	var z := at.y + r.randf_range(-4.0, 4.0)
+	return Vector3(x, (layout.terrain_at(x, z) if layout else 0.0) + 0.1, z)
 
 
 ## Ground, or for `high_share` of the calls a platform top the default jump can reach ("secrets on
@@ -350,6 +369,14 @@ func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3:
 			if _room_ok(at, room):
 				return at
 	var p := Vector3.ZERO
+	# Under a vault most of the map is rock: the places are drawn from those there are.
+	var spots := open_spots()
+	if not spots.is_empty():
+		for attempt in 200:
+			p = spots[r.randi() % spots.size()]
+			if _chest_spot_ok(p):
+				break
+		return p
 	for attempt in 200:
 		var x := r.randf_range(-map_half + 5.0, map_half - 5.0)
 		var z := r.randf_range(-map_half + 5.0, map_half - 5.0)
@@ -376,6 +403,8 @@ func high_points() -> Array[Vector3]:
 		top.y = minf(top.y, height_at(top.x, top.z))
 		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
 				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)) or (tide and tide.floods(top)):
+			continue
+		if room(top.x, top.z) < HEADROOM:
 			continue
 		if Reachability.from_ground(self, top):
 			_high.append(top)
@@ -516,6 +545,9 @@ func apply_graphics() -> void:
 		_border_mat.set_shader_parameter("steps", BORDER_STEPS if mist else BORDER_STEPS_LOW)
 	_env.glow_enabled = bool(Settings.values.bloom)
 	Graphics.apply_sun(_sun, SUN_SHADOW_DISTANCE, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
+	# Under a vault the sun is a light without a sky: its shadows would be the whole vault's.
+	if layout.has_vault():
+		_sun.shadow_enabled = false
 	if _sky_mat:  # null: a mod's sky is not a shader
 		_sky_mat.set_shader_parameter("planet_radius",
 			air.planet_radius if _far_scenery() or air.planet_ring.a > 0.0 else 0.0)
@@ -609,6 +641,8 @@ func _chest_spot_ok(p: Vector3) -> bool:
 		return false
 	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0) or (tide and tide.floods(p)):
 		return false
+	if not vault.is_empty() and room(p.x, p.z) < HEADROOM:
+		return false
 	return absf(layout.terrain_at(p.x + 1.0, p.z) - p.y) < 0.7 and absf(layout.terrain_at(p.x, p.z + 1.0) - p.y) < 0.7
 
 
@@ -621,6 +655,7 @@ func _room_ok(p: Vector3, room: float) -> bool:
 			var at := p + Vector3(room * ring, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0)
 			var ground := layout.terrain_at(at.x, at.z)
 			if height_at(at.x, at.z) > ground + 0.05 or layout.is_water(at.x, at.z, 0.5) or (tide and tide.floods(at)) \
+					or (not vault.is_empty() and room(at.x, at.z) < HEADROOM) \
 					or absf(ground - p.y) > minf(ROOM_STEP, room * ROOM_SLOPE) * maxf(ring, 1.0):
 				return false
 	return true
@@ -639,7 +674,19 @@ func _build_collision(chunks: Array) -> void:
 		_static_box(Vector3(side_sign * (outer_half + 1.0), wall_mid, 0.0), Vector3(2.0, wall_h, side + 4.0))
 		_static_box(Vector3(0.0, wall_mid, side_sign * (outer_half + 1.0)), Vector3(side + 4.0, wall_h, 2.0))
 	for chunk: Array in chunks:
+		if (chunk[2] as PackedVector3Array).is_empty():
+			continue
 		add_child(_terrain_body(chunk[0], chunk[1], chunk[2]))
+		await _rest()
+
+
+func _build_vault(chunks: Array) -> void:
+	for chunk: Array in chunks:
+		if (chunk[2] as PackedVector3Array).is_empty():
+			continue
+		var body := _terrain_body(chunk[0], chunk[1], chunk[2])
+		body.name = "Vault%d_%d" % [chunk[0], chunk[1]]
+		add_child(body)
 		await _rest()
 
 
@@ -728,6 +775,7 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 	var quads := n - 1
 	var across := ceili(float(quads) / CHUNK)
 	var t := p_layout.terrain
+	var v := p_layout.vault
 	var out: Array = []
 	out.resize(across * across)
 	LevelTerrain.each(out.size(), func(index: int) -> void:
@@ -750,7 +798,79 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 				faces[f + 4] = e
 				faces[f + 5] = Vector3(i, t[k + n], j + 1)
 				f += 6
+				# Ground deep in the rock of the vault is left out.
+				if not v.is_empty():
+					var first := LevelTerrain.buried(t, v, k, k + 1, k + n + 1)
+					var second := LevelTerrain.buried(t, v, k, k + n + 1, k + n)
+					if first and not second:
+						for c in 3:
+							faces[f - 6 + c] = faces[f - 3 + c]
+					f -= 3 * (int(first) + int(second))
+		faces.resize(f)
 		out[index] = [gx0, gz0, faces], parallel)
+	return out
+
+
+## The vault's collision, chunk by chunk as the ground's, its triangles turned to face down.
+static func vault_collision(p_layout: LevelGenerator.Layout, parallel: bool) -> Array:
+	var n := p_layout.samples()
+	var quads := n - 1
+	var across := ceili(float(quads) / CHUNK)
+	var t := p_layout.terrain
+	var v := p_layout.vault
+	var out: Array = []
+	out.resize(across * across)
+	LevelTerrain.each(out.size(), func(index: int) -> void:
+		var gx0 := index % across * CHUNK
+		var gz0 := index / across * CHUNK
+		var faces := PackedVector3Array()
+		for j in mini(CHUNK, quads - gz0):
+			for i in mini(CHUNK, quads - gx0):
+				var k := (gz0 + j) * n + gx0 + i
+				var a := Vector3(i, v[k], j)
+				var b := Vector3(i + 1, v[k + 1], j)
+				var e := Vector3(i + 1, v[k + n + 1], j + 1)
+				var c := Vector3(i, v[k + n], j + 1)
+				if a.y + b.y + e.y < INF and not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+					faces.append(a)
+					faces.append(e)
+					faces.append(b)
+				if a.y + e.y + c.y < INF and not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
+					faces.append(a)
+					faces.append(c)
+					faces.append(e)
+		out[index] = [gx0, gz0, faces], parallel)
+	return out
+
+
+## The vault per cell of the height map, read as its triangles; INF where a corner of the square is under open sky.
+static func vault_heights(p_layout: LevelGenerator.Layout, parallel: bool) -> PackedFloat32Array:
+	var v := p_layout.vault
+	var n := p_layout.samples()
+	var per := int(1.0 / HCELL)
+	var hsize := int(p_layout.outer_half() * 2.0 / HCELL)
+	var strips: Array = []
+	strips.resize(n - 1)
+	LevelTerrain.each(n - 1, func(j: int) -> void:
+		var strip := PackedFloat32Array()
+		strip.resize(hsize * per)
+		for i in n - 1:
+			var k := j * n + i
+			var h00 := v[k]
+			var h10 := v[k + 1]
+			var h01 := v[k + n]
+			var h11 := v[k + n + 1]
+			var open := h00 + h10 + h01 + h11 == INF
+			for dz in per:
+				var fz := (dz + 0.5) / per
+				var row := dz * hsize + i * per
+				for dx in per:
+					strip[row + dx] = INF if open else LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
+		strips[j] = strip, parallel)
+	var out := PackedFloat32Array()
+	for strip: PackedFloat32Array in strips:
+		out.append_array(strip)
+	out.resize(hsize * hsize)
 	return out
 
 
@@ -832,29 +952,39 @@ func take_box(key: String) -> void:
 		stamps.take(key)
 
 
-## Whether `p` is inside something overhead.
+## Whether anything at all is overhead anywhere: roofs, or a vault.
+func has_roofs() -> bool:
+	return not roofs.is_empty() or not vault.is_empty()
+
+
+## Whether `p` is inside something overhead: a roof, or the rock of the vault.
 func in_roof(p: Vector3) -> bool:
-	if roofs.is_empty():
-		return false
 	var k := _cell_of(p.x, p.z)
 	if k < 0:
+		return false
+	if not vault.is_empty() and p.y >= vault[k]:
+		return true
+	if roofs.is_empty():
 		return false
 	var r: Variant = roofs.get(k)
 	return r != null and p.y >= (r as Vector2).x and p.y <= (r as Vector2).y
 
 
-## Where the roof over (x, z) begins, for a body `tall` metres high to stay under; INF with no roof there, or with no
-## room under it (a roof resting on a wall).
+## Where the roof or the vault over (x, z) begins, for a body `tall` metres high to stay under; INF with nothing there.
+## A roof with no room under it (one resting on a wall) does not count; the vault always does: in its rock there is no
+## room at all.
 func ceiling(x: float, z: float, tall: float) -> float:
-	if roofs.is_empty():
+	if vault.is_empty() and roofs.is_empty():
 		return INF
-	var r: Variant = roofs.get(_cell_of(x, z))
+	var k := _cell_of(x, z)
+	var over := vault[k] if k >= 0 and not vault.is_empty() else INF
+	var r: Variant = roofs.get(k)
 	if r == null or (r as Vector2).x - height_at(x, z) < tall + 0.3:
-		return INF
-	return (r as Vector2).x
+		return over
+	return minf(over, (r as Vector2).x)
 
 
-## Whether `p` is on top of (or above) a roof.
+## Whether `p` is on top of (or above) a roof. Nothing is over the vault.
 func over_roof(p: Vector3) -> bool:
 	var r: Variant = roofs.get(_cell_of(p.x, p.z))
 	return r != null and p.y >= (r as Vector2).y
@@ -866,6 +996,77 @@ func under_roof(p: Vector3, tall: float) -> Vector3:
 	if p.y + tall > roof:
 		p.y = roof - tall - 0.1
 	return p
+
+
+## Whether there is a vault over any of the level.
+func has_vault() -> bool:
+	return not vault.is_empty()
+
+
+## Under a vault: whether a body `tall` metres high may not step from `from` to (x, z): it does not fit there and has
+## less room there than where it is (so that nothing is held fast by rock it already touches).
+func no_room(from: Vector3, x: float, z: float, tall: float) -> bool:
+	var there := room(x, z)
+	return there < tall and there < room(from.x, from.z)
+
+
+## The height between the ground and the vault over (x, z), metres: INF under open sky and on a level without one,
+## nothing or less in solid rock.
+func room(x: float, z: float) -> float:
+	if vault.is_empty():
+		return INF
+	var k := _cell_of(x, z)
+	return 0.0 if k < 0 else vault[k] - heights[k]
+
+
+## `p`, or the nearest place about it with room for a body `tall` metres high under the vault (p itself if none is
+## found near). On a level without a vault, p.
+func into_open(p: Vector3, tall: float) -> Vector3:
+	if vault.is_empty() or room(p.x, p.z) >= tall + 0.3:
+		return p
+	for ring in range(1, 41):
+		var around := maxi(8, ring * 3)
+		for k in around:
+			var at := p + Vector3(ring, 0.0, 0.0).rotated(Vector3.UP, TAU * k / around)
+			if room(at.x, at.z) >= tall + 0.3:
+				return Vector3(at.x, height_at(at.x, at.z), at.z)
+	return p
+
+
+## Under a vault: every place in the map a player on foot can get to from the spawn with the default jump, one for every
+## 2 x 2 metres, on the ground with HEADROOM over it. Empty on a level without a vault.
+func open_spots() -> PackedVector3Array:
+	if vault.is_empty() or not _spots.is_empty():
+		return _spots
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var t := layout.terrain
+	var v := layout.vault
+	var seen := PackedByteArray()
+	seen.resize(n * n)
+	var from := spawn_rect.get_center()
+	var first := int(from.y + half) * n + int(from.x + half)
+	var queue := PackedInt32Array([first])
+	seen[first] = 1
+	var head := 0
+	var climb := PlayerMotor.DEFAULT_JUMP_HEIGHT
+	var around: Array[int] = [1, -1, n, -n]
+	while head < queue.size():
+		var k := queue[head]
+		head += 1
+		var i := k % n
+		var j := k / n
+		var x := i - half
+		var z := j - half
+		if i % 2 == 0 and j % 2 == 0 and absf(x) < map_half - 5.0 and absf(z) < map_half - 5.0:
+			_spots.append(Vector3(x, t[k], z))
+		for d in around:
+			var o := k + d
+			if o < 0 or o >= n * n or seen[o] != 0 or t[o] - t[k] > climb or v[o] - maxf(t[o], t[k]) < HEADROOM:
+				continue
+			seen[o] = 1
+			queue.append(o)
+	return _spots
 
 
 func _cell_of(x: float, z: float) -> int:
@@ -927,10 +1128,12 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	await _begin_step(0.97)
 	Perf.step("level: ground blend")
 	GroundBlend.use(layout, _view)
-	Perf.step("level: far ground")
-	var land := FarGround.new()
-	land.build(layout)
-	add_child(land)
+	# Under a vault there is no far off to see.
+	if not layout.has_vault():
+		Perf.step("level: far ground")
+		var land := FarGround.new()
+		land.build(layout)
+		add_child(land)
 	await _new_frame()  # the ground's shaders are made as it is first drawn: not in one frame with the pieces'
 	Perf.step("level: piece visuals")
 	var stood: Array[Node3D] = []
@@ -1109,6 +1312,12 @@ func show_air(p_air: Dictionary, with_sky: bool = true) -> void:
 	_sun.shadow_opacity = air.shadow_opacity
 	_show_fill()
 	_env.ambient_light_energy = air.ambient_energy
+	# A colour of its own for the shade, where the sky is not what lights it (under a vault).
+	var own: bool = air.ambient_color.a > 0.0
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if own else Environment.AMBIENT_SOURCE_SKY
+	if own:
+		_env.ambient_light_color = air.ambient_color
+		_env.ambient_light_sky_contribution = 0.0
 	_env.tonemap_exposure = air.exposure
 	_env.adjustment_saturation = air.saturation
 	_env.adjustment_contrast = air.contrast
@@ -1192,4 +1401,4 @@ func _cool_tint() -> GradientTexture1D:
 
 
 func _far_scenery() -> bool:
-	return bool(Settings.values.get("far_scenery", true))
+	return bool(Settings.values.get("far_scenery", true)) and not layout.has_vault()

@@ -145,6 +145,8 @@ var _climbs: PackedByteArray
 var _bites: PackedByteArray
 var _nav: SwarmNav
 var _level: Level
+## Whether the level lies under a vault (Level.vault): nobody steps into its rock.
+var _vaulted := false
 ## As they were before anyone moved.
 var _pos_was: PackedVector3Array
 var _vel_was: PackedVector3Array
@@ -240,6 +242,7 @@ func take(e: EnemyWorld) -> void:
 	_bites = e.kinds.bites
 	_nav = e.nav
 	_level = e.world.level
+	_vaulted = _level.has_vault()
 	_pos = e.pos
 	_vel = e.vel
 	_yaw = e.yaw
@@ -707,6 +710,11 @@ func _walk(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, edt
 			np.z = p.z
 			hv = Vector2.ZERO
 			h = _level.height_at(p.x, p.z)
+	if _vaulted and _level.no_room(p, np.x, np.z, _height[i]):
+		np.x = p.x
+		np.z = p.z
+		hv = Vector2.ZERO
+		h = _level.height_at(p.x, p.z)
 
 	# Ground (for a jumper also the backs of enemies): step up instantly, fall with gravity.
 	var on_back := _foot >= 0 and _top(_foot) > h
@@ -809,6 +817,14 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, pace: floa
 			var face_top := _level.height_at(x, z)
 			if face_top <= prey.y + EnemyWorld.STEP_UP or _level.stacked_at(x, z):
 				ahead = maxf(ahead, face_top)
+	# The wall of a cave runs up into its vault: it is not climbed, the way leads round it.
+	if _vaulted and (_level.no_room(p, np.x, np.z, _height[i])
+			or (ahead > p.y + EnemyWorld.STEP_UP and _level.ceiling(np.x, np.z, _height[i]) - ahead < _height[i])):
+		np.x = p.x
+		np.z = p.z
+		hv = Vector2.ZERO
+		ahead = here
+		_follow[i] = 1
 	var floor_y := ahead if _foot < 0 else maxf(ahead, _top(_foot))
 	var face := Vector2.ZERO  # where the enemy looks while on a wall
 	var vy := NAN  # set while it drops; otherwise the vertical speed is what it climbed
@@ -896,7 +912,17 @@ func _fly(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> vo
 	var ground := _level.hover_at(np.x, np.z)
 	if hv.length_squared() > 0.01:
 		var ahead := Vector2(np.x, np.z) + hv.normalized() * EnemyWorld.FLY_LOOKAHEAD
-		ground = maxf(ground, _level.hover_at(ahead.x, ahead.y))
+		var there := _level.hover_at(ahead.x, ahead.y)
+		# The rock of a vault ahead is no wall to climb over.
+		if not _vaulted or _level.ceiling(ahead.x, ahead.y, _height[i]) - there >= _height[i]:
+			ground = maxf(ground, there)
+	# Rock, under a vault: no way on there.
+	if _vaulted and _level.ceiling(np.x, np.z, _height[i]) - _level.hover_at(np.x, np.z) < _height[i] \
+			and _level.no_room(p, np.x, np.z, _height[i]):
+		np.x = p.x
+		np.z = p.z
+		hv = Vector2.ZERO
+		ground = _level.hover_at(p.x, p.z)
 	# A wall higher than the flyer blocks it until it has climbed.
 	if _level.hover_at(np.x, np.z) > p.y - EnemyWorld.FLY_CLEARANCE:
 		np.x = p.x
@@ -905,7 +931,7 @@ func _fly(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> vo
 	# A flyer's mood may take it lower or higher (not while it finds its way round).
 	var aim := ground + _fly_height[t] + (_lift[i] if _follow[i] == 0 else 0.0)
 	# A flyer ducks under a roof at its edge; one already on top of it stays there.
-	if not _level.roofs.is_empty() and not _level.over_roof(p):
+	if _level.has_roofs() and not _level.over_roof(p):
 		var tall := _height[i]
 		var roof := _level.ceiling(np.x, np.z, tall)
 		if roof < INF:
@@ -942,6 +968,8 @@ func _cling(i: int, p: Vector3, at: Vector3, wall: Vector2, pace: float, dt: flo
 			z = nz
 			face = _level.height_at(x + wall.x * Level.HCELL, z + wall.y * Level.HCELL)
 	var want := maxf(minf(at.y - EnemyHunt.CLING_BELOW, face), _level.height_at(x, z))
+	if _vaulted:
+		want = minf(want, _level.ceiling(x, z, _height[i]) - _height[i])
 	var np := _along_face(Vector3(x, p.y, z), move_toward(p.y, want, pace * dt), wall)
 	_pos[i] = np
 	_vel[i] = (np - p) / maxf(dt, 0.001)

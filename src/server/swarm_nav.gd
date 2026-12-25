@@ -156,6 +156,8 @@ class Field:
 			return
 		var row := fz * side
 		var heights := _level.heights
+		var vault := _level.vault
+		var vaulted := not vault.is_empty()
 		for x in SwarmNav.SIZE:
 			var fx := (_ox + x) * SwarmNav.FINE
 			if fx < 0 or fx + 1 >= side:
@@ -163,6 +165,10 @@ class Field:
 				continue
 			var k := row + fx
 			_height[out + x] = maxf(maxf(heights[k], heights[k + 1]), maxf(heights[k + side], heights[k + side + 1]))
+			# Where the ground meets the vault nobody goes, however high they climb.
+			if vaulted and minf(minf(vault[k] - heights[k], vault[k + 1] - heights[k + 1]),
+					minf(vault[k + side] - heights[k + side], vault[k + side + 1] - heights[k + side + 1])) < Level.PASSAGE:
+				_height[out + x] = Level.WALL_HEIGHT * 8.0
 
 	## A wide body takes a cell for as high as its highest neighbour, so it keeps off walls.
 	func _widen_row() -> void:
@@ -369,10 +375,11 @@ var _turn := 0
 func _init(p_level: Level, defs: Array[EnemyDef]) -> void:
 	level = p_level
 	for def in defs:
-		if def.fly_height > 0.0:
+		# Flyers need no field, but under a vault: there they go round the rock as walkers do.
+		if def.fly_height > 0.0 and not level.has_vault():
 			class_of.append(-1)
 			continue
-		var entry := [rise_of(def), widen_of(def)]
+		var entry := [EnemyWorld.STEP_UP, 0] if def.fly_height > 0.0 else [rise_of(def), widen_of(def)]
 		var c := _classes.find(entry)
 		if c < 0:
 			c = _classes.size()
@@ -388,6 +395,20 @@ static func widen_of(def: EnemyDef) -> int:
 	if def.climbs or def.radius < LARGE_RADIUS:
 		return 0
 	return 1 if def.radius < HUGE_RADIUS else 2
+
+
+## Under a vault: true if rock lies between p and `to`, for a flyer (no matter how the ground steps under it).
+func walled(p: Vector3, to: Vector3) -> bool:
+	var flat := Vector2(to.x - p.x, to.z - p.z)
+	var dist := flat.length()
+	if dist < 1.0 or dist > RANGE:
+		return false
+	var n := ceili(dist / PROBE)
+	for i in range(1, n):
+		var t := float(i) / n
+		if level.room(p.x + flat.x * t, p.z + flat.y * t) < Level.PASSAGE:
+			return true
+	return false
 
 
 ## True if a ground body cannot walk (or climb) straight from p to a player at `to`: a wall is in the way, or
@@ -414,6 +435,8 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 	var dz := flat.y / n / Level.HCELL
 	# Reads the height map itself: this runs over every enemy, many cells each.
 	var heights := level.heights
+	var vault := level.vault
+	var vaulted := not vault.is_empty()
 	var side := level._hsize
 	var x := (p.x + level.outer_half) / Level.HCELL
 	var z := (p.z + level.outer_half) / Level.HCELL
@@ -423,8 +446,10 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 		z += dz
 		if x < 0.0 or z < 0.0 or x >= side or z >= side:
 			return true
-		var h := heights[int(z) * side + int(x)]
-		if h - y > rise:
+		var k2 := int(z) * side + int(x)
+		var h := heights[k2]
+		# The rock of a vault is a wall however high the body climbs.
+		if h - y > rise or (vaulted and vault[k2] - h < Level.PASSAGE):
 			return true
 		y = h
 	return false

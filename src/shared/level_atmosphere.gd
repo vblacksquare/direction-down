@@ -33,6 +33,8 @@ const DEFAULTS := {
 	"sun_color": Color(0.78, 0.86, 1.0),
 	"sun_energy": 1.6,
 	"ambient_energy": 1.8,
+	# With any alpha this colour lights the shade instead of the sky: for a level under a vault (Layout.vault).
+	"ambient_color": Color(0.0, 0.0, 0.0, 0.0),
 	# Shade that is never black, for a night or a narrow street. shadow_opacity below 1 lets some of the sun into its own
 	# shadows (the cel light of the world shows none of them under 0.3); fill_energy above 0 adds a second light from the
 	# other side of the sky, without shadows.

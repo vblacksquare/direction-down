@@ -539,6 +539,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 	alive[i] = 1
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
+	# Nobody appears in the rock of a vault.
+	at = world.level.into_open(at, def.height * def.size_scale())
 	at.y = world.level.height_at(at.x, at.z) + def.fly_height
 	at = world.level.under_roof(at, def.height * def.size_scale())
 	pos[i] = at
@@ -1067,7 +1069,7 @@ func _take_turn(i: int, edt: float, peer: int, target_pos: Vector3, dist: float,
 ## The way for enemy i to a player: straight, or round what is in the way (flyers rise over it).
 func way_to(i: int, peer: int, target_pos: Vector3) -> Vector3:
 	var def := defs[etype[i]]
-	if def.fly_height <= 0.0 and _look(i, def, pos[i], target_pos, peer):
+	if (def.fly_height <= 0.0 or world.level.has_vault()) and _look(i, def, pos[i], target_pos, peer):
 		var round_it := nav.direction(etype[i], pos[i], peer)
 		if round_it != Vector3.ZERO:
 			return round_it
@@ -1142,7 +1144,8 @@ func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: i
 	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
 		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * sides.size_of(peer), 0.0))
 	if def.fly_height > 0.0:
-		return false
+		# Under a vault the rock is in a flyer's way as well.
+		return world.level.has_vault() and nav.walled(p, target_pos)
 	# Whoever thinks for it has looked already.
 	var found := thoughts.straight[i] if i < thoughts.straight.size() else 0
 	return found == 2 if found != 0 else nav.blocked(def, p, target_pos)
@@ -1218,7 +1221,7 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 	var level := world.level
 	for k in range(1, n):
 		var q := a.lerp(b, float(k) / n)
-		if level.height_at(q.x, q.z) > q.y or (not level.roofs.is_empty() and level.in_roof(q)):
+		if level.height_at(q.x, q.z) > q.y or (level.has_roofs() and level.in_roof(q)):
 			return false
 	return true
 
@@ -1711,6 +1714,12 @@ func _sail(i: int, def: EnemyDef, dt: float) -> void:
 			np = hold_at[i]
 	elif landed:
 		np.y = ground + def.fly_height
+	# Thrown up under a vault, it does not go into the rock.
+	if level.has_vault():
+		var under := level.ceiling(np.x, np.z, height_of(i)) - height_of(i)
+		if np.y > under and under >= level.height_at(np.x, np.z):
+			np.y = under
+			v.y = minf(v.y, 0.0)
 	var blown := tossed[i] == BLOWN
 	if landed:
 		v = Vector3(v.x, 0.0, v.z) * TOSS_SLIDE
