@@ -347,6 +347,8 @@ var _thinkers: Array[EnemyThinker] = []
 ## The slots the main thread has something to do for, and those about to take the cheap step, by turn.
 var _acts := PackedInt32Array()
 var _creepers: Array[PackedInt32Array] = []
+## Slot -> what its behaviour wants done (EnemyThinker.wishes).
+var _wishes := {}
 ## Whether this round's enemies pick whom to go for (EnemySides.begin_step).
 var _picking := false
 var _step_count := 0
@@ -877,6 +879,8 @@ func _gather(hands: int) -> void:
 			_crowd[one.crossed[n]] -= 1
 			_crowd[one.crossed[n + 1]] += 1
 		one.crossed.clear()
+		_wishes.merge(one.wishes)
+		one.wishes.clear()
 
 
 ## Does what the enemies have made up their minds to, in the order of the slots: all that others feel, that a mod decides or
@@ -917,6 +921,18 @@ func _act(targets: Array) -> void:
 			if alive[i] == 0 or gen[i] != life:
 				continue  # it did away with itself; its slot may be another's by now
 			todo |= mine.after_behaving(i, own, _turn)
+		if todo & EnemyThinker.WISH != 0:
+			_take_turn(i, o.dt[i], peer, at, thoughts.dist[i], targets)
+			var wish: Array = mine.wishes[i] if mine.wishes.has(i) else _wishes[i]
+			if wish[0]:
+				_turn.use_ability(wish[1])
+			else:
+				_turn.cast(wish[1])
+			if alive[i] == 0 or gen[i] != life:
+				continue
+			if rooted[i] > 0.0:
+				o.desired[i] = Vector3.ZERO
+				o.facing[i] = Vector3.ZERO
 		if todo & EnemyThinker.ATTACK != 0:
 			_begin_attack(i, def, peer, at, targets)
 			if alive[i] == 0 or gen[i] != life:
@@ -933,6 +949,7 @@ func _act(targets: Array) -> void:
 			carrier[i] = -1
 			hunt.fly(i, from, o.dt[i])
 			moved[i] = pos[i] - from
+	_wishes.clear()
 	_gather(1)
 
 
@@ -1019,6 +1036,12 @@ func pace_at(def: EnemyDef, p: Vector3) -> float:
 
 ## The mod's behaviour takes its turn (_turn holds what it decided). False: the game's own acts.
 func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, dist: float, targets: Array) -> bool:
+	_take_turn(i, edt, peer, target_pos, dist, targets)
+	var decided: Variant = def.behavior.call(_turn)
+	return decided is bool and decided
+
+
+func _take_turn(i: int, edt: float, peer: int, target_pos: Vector3, dist: float, targets: Array) -> void:
 	_turn.world = world
 	_turn.enemy = i
 	_turn.delta = edt
@@ -1029,8 +1052,6 @@ func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, 
 	_turn.direction = Vector3.ZERO
 	_turn.facing = Vector3.ZERO
 	_turn._targets = targets
-	var decided: Variant = def.behavior.call(_turn)
-	return decided is bool and decided
 
 
 ## The way for enemy i to a player: straight, or round what is in the way (flyers rise over it).

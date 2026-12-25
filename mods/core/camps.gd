@@ -18,7 +18,7 @@ func register() -> void:
 ## What stands in the middle of a camp: an enemy that neither walks nor strikes, never bought by the director.
 func _register_cores() -> void:
 	var still := {"speed": 0.0, "damage": 0.0, "attack_range": 0.0, "weight": 0.0, "control_resist": 100.0,
-		"behavior": _still}
+		"behavior": _still, "behavior_apart": true}
 	api.enemy(_with(still, {"id": "nest_heart", "faction": "fauna", "health": 420.0, "radius": 1.3, "height": 2.2,
 		"cost": 40.0, "gold": 25.0, "model": "models/nest_heart.glb", "death_sound": "spider_death"}))
 	api.enemy(_with(still, {"id": "army_beacon", "faction": "army", "health": 620.0, "radius": 0.9, "height": 5.0,

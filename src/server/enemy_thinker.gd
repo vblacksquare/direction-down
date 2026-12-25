@@ -27,6 +27,8 @@ const ATTACK := 16
 const LEAP := 32
 const PONDER := 64
 const FLY := 128
+## Its behaviour, asked apart, wants a telegraphed attack or an ability of its own (wishes).
+const WISH := 256
 
 ## Thoughts.crew, besides the place of its swarm in SwarmMind.chosen: in none, or a plain member of a horde.
 const NOBODY := -1
@@ -37,7 +39,7 @@ const HORDE := -2
 class Thoughts:
 	extends RefCounted
 
-	var todo := PackedByteArray()
+	var todo := PackedInt32Array()
 	## Whose it is: the slot may be another's by the time it is read.
 	var gen := PackedByteArray()
 	## How far the nearest player is, squared.
@@ -63,6 +65,8 @@ var creepers: Array[PackedInt32Array] = []
 var asked := {}
 var ranked := PackedInt32Array()
 var crossed := PackedInt32Array()
+## What behaviours asked apart want done: slot -> [whether it is an ability, its id].
+var wishes := {}
 
 ## What _pursue found: the way to go and to look, the highest back it may climb, flags for the mover, and the wall.
 var _go := Vector3.ZERO
@@ -70,6 +74,11 @@ var _face := Vector3.ZERO
 var _top := INF
 var _marks := 0
 var _by_wall := Vector2.ZERO
+var _striking := false
+
+## What a behaviour asked apart is given, of whom, and what it has asked for.
+var _turn := EnemyTurn.new()
+var _wants := 0
 
 var _enemies: EnemyWorld
 var _nav: SwarmNav
@@ -145,6 +154,7 @@ var _keep: PackedFloat64Array
 var _cooldown: PackedFloat64Array
 var _shot_type: PackedInt32Array
 var _any_ground: PackedByteArray
+var _memories: Array[Dictionary]
 var _plain: PackedByteArray
 var _delay: PackedFloat32Array
 ## By slot, only read.
@@ -202,7 +212,7 @@ var _tries: PackedByteArray
 var _fx_time: PackedFloat32Array
 var _fx_dot_timer: PackedFloat32Array
 ## The thoughts and the orders.
-var _todo: PackedByteArray
+var _todo: PackedInt32Array
 var _whose: PackedByteArray
 var _near: PackedFloat64Array
 var _crew: PackedInt32Array
@@ -309,6 +319,7 @@ func take(e: EnemyWorld, dt: float, first: int, stride: int, peers: PackedInt32A
 	_cooldown = kinds.cooldown
 	_shot_type = kinds.shot
 	_any_ground = kinds.any_ground
+	_memories = e.memories
 	_plain = e._plain
 	_delay = e._strike_delay
 	_alive = e.alive
@@ -488,6 +499,7 @@ func think(i: int, main: bool) -> void:
 	_dt[i] = edt
 	_every[i] = every
 	if (_fx_mask[i] != 0 and _until_fx(i) <= edt) or _tossed[i] != 0 or _hold_time[i] > 0.0 \
+			or _appearing[i] > 0.0 \
 			or (_regen_heard and _regen[i] != 0.0) \
 			or (_picking and peer == 0 and not posted and _side_of[i] == EnemySides.PLAYERS):
 		if main:
@@ -621,13 +633,19 @@ func _decide(i: int, main: bool) -> void:
 			var short := maxf(dist - _sides.extra_reach(peer), 0.0)
 			to *= short / maxf(dist, 0.001)
 			dist = short
+		_dist[i] = dist
+		_striking = striking
+		_wants = 0
 		if _behaves[t] == 1:
 			todo |= BEHAVE
-			_dist[i] = dist
 			if _step_count >= _look_at[i]:
 				_probe_way(i, t, p, at)
+		elif _behaves[t] == 2 and _ask(i, t, edt, peer, at, dist):
+			_go = Vector3(_turn.direction.x, 0.0, _turn.direction.z).limit_length(1.0)
+			_face = Vector3(_turn.facing.x, 0.0, _turn.facing.z)
 		else:
-			todo |= _pursue(i, t, p, peer, at, to, dist, crew, striking)
+			todo |= _pursue(i, t, p, peer, at, to, dist, crew, _striking)
+		todo |= _wants
 	if _flight[i] > 0.0:
 		todo |= FLY
 	if todo & (FLY | LEAP) == 0:
@@ -647,6 +665,64 @@ func _decide(i: int, main: bool) -> void:
 		_todo[i] = todo
 		if not main:
 			acts.append(i)
+
+
+## Asks the behaviour of enemy i, one that keeps to itself (EnemyDef.behavior_apart). Whether it says itself where to go.
+func _ask(i: int, t: int, edt: float, peer: int, at: Vector3, dist: float) -> bool:
+	_turn.world = _enemies.world
+	_turn.enemy = i
+	_turn.delta = edt
+	_turn.target = peer
+	_turn.target_position = at
+	_turn.distance = dist
+	_turn.memory = _memories[i]
+	_turn.direction = Vector3.ZERO
+	_turn.facing = Vector3.ZERO
+	_turn._thinker = self
+	var decided: Variant = _defs[t].behavior.call(_turn)
+	_turn._thinker = null
+	return decided is bool and decided
+
+
+## EnemyTurn.way() for one that is asked apart (EnemyWorld.way_to).
+func turn_way() -> Vector3:
+	var i := _turn.enemy
+	var t := _etype[i]
+	var p := _pos[i]
+	var at := _turn.target_position
+	if _fly_height[t] <= 0.0 and _looks_round(i, t, p, at, _turn.target):
+		var round_it := _field_way(t, p, _turn.target)
+		if round_it != Vector3.ZERO:
+			return round_it
+	return Vector3(at.x - p.x, 0.0, at.z - p.z).normalized()
+
+
+## EnemyTurn.attack(), the same way (EnemyWorld.try_attack).
+func turn_attack() -> bool:
+	var i := _turn.enemy
+	var t := _etype[i]
+	var at := _turn.target_position
+	var reach := _reach[t] * _body_scale[i] if _bites[t] == 1 else _reach[t]
+	if _attack_cd[i] > 0.0 or _striking or _rooted[i] > 0.0 or _turn.distance > reach:
+		return false
+	if _bites[t] == 1:
+		if absf(at.y - _pos[i].y) >= EnemyWorld.MELEE_REACH_Y * maxf(_body_scale[i], 1.0):
+			return false
+	elif not _has_shot(i, t, _turn.target, at):
+		return false
+	_attack_cd[i] = _cooldown[t]
+	_striking = _delay[t] > 0.0
+	_wants |= ATTACK
+	return true
+
+
+## EnemyTurn.cast() and use_ability(), once it is known to be ready: one in a turn.
+func turn_wish(ability: bool, id: String) -> bool:
+	if _wants & WISH != 0:
+		return false
+	wishes[_turn.enemy] = [ability, id]
+	_wants |= WISH
+	return true
 
 
 ## Its behaviour has been asked. own: it says itself where to go; if not, enemy i goes as any other, and what that leaves to
@@ -713,24 +789,16 @@ func _pursue(i: int, t: int, p: Vector3, peer: int, at: Vector3, to: Vector3, di
 		_go.z += dir.x * aside
 		_face = to
 		if _attack_cd[i] <= 0.0 and dist <= reach and not striking and _quiet[i] <= _clock and _shot_type[t] >= 0:
-			# Checked from the centre: where the shot will leave from is only known once the enemy faces the target.
-			if _enemies._shot(_enemies.center_of(i), at, _shots[_shot_type[t]], _sides.size_of(peer)) == Vector3.ZERO:
-				# No shot from here: look again soon and close in.
-				_attack_cd[i] = EnemyWorld.NO_SHOT_RETRY
-				_go = dir + _go * 0.5
-			else:
+			if _has_shot(i, t, peer, at):
 				todo = ATTACK
+			else:  # it closes in
+				_go = dir + _go * 0.5
 	if todo == ATTACK:
 		_attack_cd[i] = _cooldown[t]
 		striking = _delay[t] > 0.0
 
 	# Something in the way: round it with the swarm (flyers just close in and rise over it).
-	var round_it := _follow[i] == 1
-	if _step_count >= _look_at[i]:
-		if _straight[i] == 0:
-			_probe_way(i, t, p, at)
-		round_it = _enemies._look(i, _defs[t], p, at, peer)
-		_straight[i] = 0
+	var round_it := _looks_round(i, t, p, at, peer)
 	if round_it:
 		var way := _field_way(t, p, peer) if _fly_height[t] <= 0.0 else to / d
 		if way != Vector3.ZERO:
@@ -757,7 +825,6 @@ func _pursue(i: int, t: int, p: Vector3, peer: int, at: Vector3, to: Vector3, di
 	elif crew == NOBODY and _tactic[i] == 1 and not round_it and _tries[i] != 2:
 		if _step_count >= _think_at[i]:
 			todo |= PONDER
-			_dist[i] = dist
 			_way[i] = _go
 		# With its bite ready and its prey this near, it goes straight in, whatever it was doing.
 		if _use[i] != 0 and (_attack_cd[i] > 0.0 or dist >= _lunge[i]):
@@ -790,6 +857,28 @@ func _pursue(i: int, t: int, p: Vector3, peer: int, at: Vector3, to: Vector3, di
 			and absf(at.y - p.y - _enemies.height_of(i)) < EnemyWorld.BACK_UNDER and _enemies._on_a_back(peer):
 		_go = Vector3.ZERO
 	return todo
+
+
+## Whether something is in the way of enemy i to `at`, looked at anew every LOOK_EVERY steps (EnemyWorld._look).
+func _looks_round(i: int, t: int, p: Vector3, at: Vector3, peer: int) -> bool:
+	if _step_count < _look_at[i]:
+		return _follow[i] == 1
+	if _straight[i] == 0:
+		_probe_way(i, t, p, at)
+	var round_it := _enemies._look(i, _defs[t], p, at, peer)
+	_straight[i] = 0
+	return round_it
+
+
+## Whether what enemy i shoots gets to `at`. If not it looks again soon. Checked from its centre: where the shot will leave
+## from is only known once it faces its target.
+func _has_shot(i: int, t: int, peer: int, at: Vector3) -> bool:
+	if _shot_type[t] < 0:
+		return false
+	if _enemies._shot(_enemies.center_of(i), at, _shots[_shot_type[t]], _sides.size_of(peer)) != Vector3.ZERO:
+		return true
+	_attack_cd[i] = EnemyWorld.NO_SHOT_RETRY
+	return false
 
 
 ## The way on from the path field, ZERO if there is none (yet).

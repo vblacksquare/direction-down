@@ -32,6 +32,8 @@ var direction := Vector3.ZERO
 var facing := Vector3.ZERO
 
 var _targets: Array = []
+## Who asks, where a behaviour is asked apart (EnemyDef.behavior_apart): what it wants done is only written down there.
+var _thinker: EnemyThinker
 
 
 ## The target as a body: {"kind": "player" or "enemy", "id"}.
@@ -41,7 +43,7 @@ func target_body() -> Dictionary:
 
 ## The way to the target: straight, or round what is in the way.
 func way() -> Vector3:
-	return world.enemies.way_to(enemy, target, target_position)
+	return _thinker.turn_way() if _thinker else world.enemies.way_to(enemy, target, target_position)
 
 
 func to_target() -> Vector3:
@@ -51,7 +53,8 @@ func to_target() -> Vector3:
 
 ## Starts the enemy's basic attack (melee or its projectile) if it is ready and the target in reach.
 func attack() -> bool:
-	return world.enemies.try_attack(enemy, target, target_position, distance, _targets)
+	return _thinker.turn_attack() if _thinker \
+		else world.enemies.try_attack(enemy, target, target_position, distance, _targets)
 
 
 ## Starts a telegraphed attack (EnemyAttackDef), whether or not an item gives it, unless it is still on its cooldown.
@@ -60,6 +63,8 @@ func cast(attack_id: String) -> bool:
 	var def: EnemyAttackDef = Content.enemy_attacks.get(attack_id)
 	if def == null or not world.enemies.ready_for(enemy, attack_id):
 		return false
+	if _thinker:
+		return _thinker.turn_wish(false, attack_id)
 	if not world.enemy_attacks.cast(def, enemy, world.enemies.pos[enemy]):
 		return false
 	world.enemies.cool_down(enemy, attack_id, def.cooldown)
@@ -71,6 +76,8 @@ func use_ability(ability_id: String) -> bool:
 	var def: AbilityDef = Content.abilities.get(ability_id)
 	if def == null or not def.use.is_valid() or not world.enemies.ready_for(enemy, "ability " + ability_id):
 		return false
+	if _thinker:
+		return _thinker.turn_wish(true, ability_id)
 	world.enemies.cool_down(enemy, "ability " + ability_id, def.cooldown)
 	world.enemy_attacks.use_ability(def, enemy, target_position, world.enemies.sides.size_of(target))
 	return true
