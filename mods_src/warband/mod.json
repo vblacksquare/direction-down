@@ -1,7 +1,7 @@
 {
 	"id": "warband",
 	"name": "Warband",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-warband",
 	"api": "1.29",
@@ -9,6 +9,6 @@
 	"tags": ["enemy", "boss", "difficulty"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"],
-	"description": {"ru": "Модификатор забега «Боевой отряд»: врагов не больше 100, но они думают. Держат строй, окружают и бьют волнами, уклоняются, стреляют на опережение, против каждого героя дерутся по-своему и учатся на его приёмах. Боссы сами выбирают удар под героя, связывают удары и учатся на промахах.",
-		"en": "The run modifier “Warband”: no more than 100 enemies, but they think. They keep formation, surround and strike in waves, dodge, lead their shots, fight each hero in a different way and learn from how they are beaten. Bosses choose their blows to suit the hero, chain them and learn from their misses."}
+	"description": {"ru": "Модификатор забега «Боевой отряд»: враги думают. Держат строй, окружают и бьют волнами, уклоняются, стреляют на опережение, против каждого героя дерутся по-своему и учатся на его приёмах. Боссы сами выбирают удар под героя, связывают удары и учатся на промахах.",
+		"en": "The run modifier “Warband”: the enemies think. They keep formation, surround and strike in waves, dodge, lead their shots, fight each hero in a different way and learn from how they are beaten. Bosses choose their blows to suit the hero, chain them and learn from their misses."}
 }

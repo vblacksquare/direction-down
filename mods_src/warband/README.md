@@ -1,8 +1,8 @@
 # Warband
 
-A run modifier. With it there are never more than 100 enemies at once, and all of them think: they fight in squads, each
+A run modifier. With it all enemies think: they fight in squads, each
 hero in a different way, and learn from how they are beaten. Nobody gets any more health or damage than without it, only
-a better head.
+a better head. There are as many of them as in any other match: the limit is the one set in the lobby.
 
 | What they do | What it means for you |
 | --- | --- |

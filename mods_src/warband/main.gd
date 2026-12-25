@@ -1,5 +1,5 @@
 extends ModBase
-## The run modifier "warband": no more than MOST enemies at once, and all of them think. They fight in squads with a plan
+## The run modifier "warband": as many enemies as ever, and all of them think. They fight in squads with a plan
 ## (squad.gd), each by what its body is good for (kind.gd, mobs.gd), know the heroes they are up against (heroes.gd,
 ## foe.gd) and learn from how they fall (lessons.gd), get out of the way of what is fired at them (threats.gd) and aim where the hero will be (shots.gd). Bosses
 ## choose their attacks themselves (bosses.gd) and have a few of their own (attacks.gd).
@@ -17,10 +17,8 @@ const Mobs := preload("mobs.gd")
 const Shots := preload("shots.gd")
 
 const ID := "warband"
-## The most enemies alive at once.
-const MOST := 100
-## The director saves up no more than this while the map is full: what it could not spend does not come all at once.
-const SAVINGS := 90.0
+## The limit the Warband had of its own before 1.2.0: runs saved with it still hold it.
+const OLD_LIMIT := 100
 ## After every other handler of a hook.
 const LAST := 900
 
@@ -31,8 +29,6 @@ var bosses: Bosses
 var mobs: Mobs
 ## Enemy id -> Kind, for every definition whose behaviour is ours now.
 var _taught: Dictionary = {}
-## What the server allowed before; -1 while the limit is not ours.
-var _most_before := -1
 ## The weights the director buys by on this level, its own dictionary, and what they were before the warband had a say.
 var _fauna: Dictionary = {}
 var _fauna_before: Dictionary = {}
@@ -54,7 +50,6 @@ func _mod_init() -> void:
 		"enemy.killed": _killed,
 		"ability.used": _cast,
 		"damage.after": _hurt,
-		"run.save": _save,
 		"run.load": _load,
 	}})
 	# These come after the game's own and other mods': they get the last word on where a blow goes.
@@ -63,7 +58,6 @@ func _mod_init() -> void:
 	# A run without the modifier has to undo the last one, so these always run.
 	api.on("run.started", _begin, -LAST)
 	api.on("level.changed", _arrive)
-	api.on("server.settings", _settle)
 	api.on("level.fauna", _live, LAST)
 
 
@@ -86,11 +80,6 @@ func _arrive(_ctx: Dictionary) -> void:
 		mind.forget()
 
 
-## The host's settings are put into effect anew, the limit among them: there is nothing of ours to undo there.
-func _settle(_ctx: Dictionary) -> void:
-	_most_before = -1
-
-
 func _teach(world: World) -> void:
 	var kinds: Array[Kind] = []
 	for def: EnemyDef in world.enemies.defs:
@@ -106,8 +95,6 @@ func _teach(world: World) -> void:
 		kind.def.behavior = bosses.act if kind.role == Kind.Role.BOSS else mobs.act
 		# They share one mind and throw dice: on the main thread only.
 		kind.def.behavior_apart = false
-	_most_before = world.director.max_enemies
-	world.director.max_enemies = mini(_most_before, MOST)
 
 
 func _forget_all(world: World) -> void:
@@ -121,9 +108,6 @@ func _forget_all(world: World) -> void:
 		world.enemies.kinds.rise.clear()
 	_taught.clear()
 	_fauna.merge(_fauna_before, true)
-	if _most_before >= 0 and world.director.max_enemies == mini(_most_before, MOST):
-		world.director.max_enemies = _most_before
-	_most_before = -1
 	mind = null
 	shots = null
 	bosses = null
@@ -135,13 +119,9 @@ func _tick(ctx: Dictionary) -> void:
 		mind.step(ctx.delta)
 
 
-func _rate(ctx: Dictionary) -> void:
+func _rate(_ctx: Dictionary) -> void:
 	if mind != null:
 		_choose_sorts()
-	var director: Director = ctx.world.director
-	if ctx.world.enemies.hostile_count() >= director.max_enemies:
-		ctx.rate = 0.0
-	director.credits = minf(director.credits, SAVINGS)
 
 
 ## Who lives on a new level. The dictionary is kept: the heroes may change while it is played.
@@ -214,17 +194,13 @@ func _telegraph(ctx: Dictionary) -> void:
 		bosses.telegraphed(ctx)
 
 
-## A saved run keeps the server's limit of the moment; what it was without the modifier has to be kept beside it.
-func _save(ctx: Dictionary) -> void:
-	if _most_before >= 0:
-		ctx.data[ID] = {"most": _most_before}
-
-
+## A run saved before 1.2.0 holds the limit the Warband had then, and beside it the server's own ("most").
 func _load(ctx: Dictionary) -> void:
 	var kept: Variant = ctx.data.get(ID)
-	if kept is not Dictionary or _most_before < 0:
+	if kept is not Dictionary:
 		return
+	var director: Director = ctx.world.director
+	var most := int(kept.get("most", director.max_enemies))
 	# Only where the limit found is the one this run was saved with: a server's own may have been set anew since.
-	var most := int(kept.get("most", _most_before))
-	if _most_before == mini(most, MOST):
-		_most_before = most
+	if director.max_enemies == mini(most, OLD_LIMIT):
+		director.max_enemies = most

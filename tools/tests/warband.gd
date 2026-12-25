@@ -1,5 +1,5 @@
 extends "res://tools/tests/lib/enemy_ground.gd"
-## The mod mods_src/warband on a real server-side World: that its modifier limits the enemies to 100 and gives everything
+## The mod mods_src/warband on a real server-side World: that its modifier leaves the limit of enemies alone and gives everything
 ## back when it is off, that squads close a ring before they strike and strike at once at a hero with nothing to answer
 ## with, that shots are led and dodged, that every hero is fought differently, and that bosses choose, chain and place
 ## their attacks by the hero. Exits with code 1 if a check fails.
@@ -85,7 +85,7 @@ func _check_data() -> void:
 	for locale: String in ["ru", "en"]:
 		TranslationServer.set_locale(locale)
 		_check("... named and told in %s" % locale, [tr("MODIFIER_WARBAND") != "MODIFIER_WARBAND",
-			"100" in tr("MODIFIER_WARBAND_DESC")], [true, true])
+			tr("MODIFIER_WARBAND_DESC") != "MODIFIER_WARBAND_DESC"], [true, true])
 	TranslationServer.set_locale("ru")
 	for id: String in Bosses.NATURES:
 		_check("%s is a boss of the game" % id, Content.enemies.has(id) and not Content.enemies[id].boss.is_empty(), true)
@@ -122,49 +122,40 @@ func _check_off_and_on() -> void:
 	_check("without the modifier nobody is taught anything", [_taught().size(), _world.director.max_enemies], [0, 300])
 	_begin(true)
 	var still := _world.enemies.defs.filter(func(d: EnemyDef) -> bool: return Kind.new(d).role == Kind.Role.STILL)
-	_check("with it everybody is, and there may be 100", [_taught().size(), _world.director.max_enemies],
-		[_world.enemies.defs.size() - still.size(), 100])
+	_check("with it everybody is, and as many are allowed as before", [_taught().size(), _world.director.max_enemies],
+		[_world.enemies.defs.size() - still.size(), 300])
 	_check("... on the main thread", _taught().filter(func(d: EnemyDef) -> bool: return d.behavior_apart), [])
 	_begin(true)
 	_check("a second run with it changes nothing", [_taught().size(), _world.director.max_enemies],
-		[_world.enemies.defs.size() - still.size(), 100])
-	var ctx := {"world": _world, "data": {}}
-	Hooks.emit("run.save", ctx)
-	_check("a save keeps the server's own limit", ctx.data, {"warband": {"most": 300}})
+		[_world.enemies.defs.size() - still.size(), 300])
 	_begin(false)
 	_check("the next run without it has all as it was", [_taught().size(), _world.director.max_enemies], [0, 300])
-	# A run gone on with: the limit was saved as 100.
-	_world.director.max_enemies = 100
-	_begin(true)
-	Hooks.emit("run.load", {"world": _world, "data": ctx.data})
-	_begin(false)
-	_check("... after a saved run as well", _world.director.max_enemies, 300)
-	_begin(true)
-	Hooks.emit("server.settings", {"max_players": 8, "friendly_fire": false, "max_enemies": 100})
-	_world.director.max_enemies = 100
-	_begin(false)
-	_check("... and a host's own 100 stays", _world.director.max_enemies, 100)
-	_world.director.max_enemies = 20
-	_begin(true)
-	_check("a server that allows fewer keeps to it", _world.director.max_enemies, 20)
+	# Runs saved while the Warband had a limit of its own, 100: the server's is kept beside it.
+	for one: Array in [["a run saved with the old limit gets the server's back", 100, 300, 300],
+			["... a limit set anew since then stays", 250, 300, 250], ["... and so does one below the old", 20, 20, 20]]:
+		_world.director.max_enemies = one[1]
+		_begin(true)
+		Hooks.emit("run.load", {"world": _world, "data": {"warband": {"most": one[2]}}})
+		_check(one[0], _world.director.max_enemies, one[3])
 	_begin(false)
 	_world.director.max_enemies = 300
 
 
+## The match's own limit is the only one, whatever it is.
 func _check_limit() -> void:
-	_fresh("navij")
-	_world.invulnerable = true
-	_director = true
-	_world.director.enabled = true
-	var most := 0
-	for n in 1200:
-		_world.director.credits = maxf(_world.director.credits, 40.0)
-		_world._server_tick(DT)
-		most = maxi(most, _world.enemies.hostile_count())
-	_check("the director fills the map to 100 and no farther", most, 100)
-	_world.director.credits = 5000.0
-	_world._server_tick(DT)
-	_check("... and saves up nothing for later", _world.director.credits <= 91.0, true)
+	for limit: int in [150, 40]:
+		_fresh("navij")
+		_world.invulnerable = true
+		_director = true
+		_world.director.enabled = true
+		_world.director.max_enemies = limit
+		var most := 0
+		for n in 1500:
+			_world.director.credits = maxf(_world.director.credits, 40.0)
+			_world._server_tick(DT)
+			most = maxi(most, _world.enemies.hostile_count())
+		_check("the director fills the map to the match's limit of %d" % limit, most, limit)
+	_world.director.max_enemies = 300
 	_director = false
 	_world.director.enabled = false
 

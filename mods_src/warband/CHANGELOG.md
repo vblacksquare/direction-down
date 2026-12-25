@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+For the game 0.4.0 and newer (mod API 1.29).
+
+- No limit of 100 enemies any more: there are as many as the match allows, as without the modifier.
+
 ## 1.1.0
 
 For the game 0.4.0 and newer (mod API 1.29).
