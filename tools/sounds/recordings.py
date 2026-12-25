@@ -57,6 +57,18 @@ RIP = [
     ("100-CC0-SFX_0/paper_02", 0.229, 6),
     ("80-CC0-RPG-SFX_0/book_04", 0.023, 2)]
 
+PAPER = [
+    ("100-CC0-SFX_0/paper_02", 0.08, 0),
+    ("100-CC0-SFX_0/paper_03", 0.06, 0),
+    ("100-CC0-SFX_0/paper_04", 0.10, 0),
+    ("100-CC0-SFX_0/paper_01", 0.05, 0),
+    ("80-CC0-RPG-SFX_0/book_03", 0.05, 0),
+    ("80-CC0-RPG-SFX_0/book_03", 0.52, 0)]
+
+LEDGER = [
+    ("80-CC0-RPG-SFX_0/book_02", 0.393, 0),
+    ("80-CC0-RPG-SFX_0/book_01", 0.40, 0)]
+
 # --- Metal -----------------------------------------------------------------------------------------------------------
 
 IRON = [
@@ -93,6 +105,15 @@ BARREL = [
     ("sfx_breaking_and_falling/bfh1_metal_hit_05", 0.006, 0),
     ("METLImpt_Man falling on car hood; foley", 20.871, 0),
     ("100-CC0-wood-metal-SFX/metal_slam_01", 0.058, 0)]
+
+COINS = [
+    ("80-CC0-RPG-SFX_0/item_coins_01", 0.02, 0),
+    ("80-CC0-RPG-SFX_0/item_coins_02", 0.01, 0)]
+
+KEYS = [
+    ("80-CC0-RPG-SFX_0/chain_01", 0.02, 6),
+    ("80-CC0-RPG-SFX_0/chain_02", 0.01, 6),
+    ("80-CC0-RPG-SFX_0/chain_03", 0.03, 6)]
 
 CHAIN_HIT = [("sfx_100_v2/sfx100v2_metal_hit_01", 0.024, 0)]
 

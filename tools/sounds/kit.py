@@ -14,7 +14,8 @@ E2, B2, E3, G3, B3, D4, E4, FS4, G4, A4, B4, D5, E5, FS5, G5, B5, D6, E6, G6, B6
 
 
 def sound(folder, variants=1, loop=False, seed=None, ogg=False):
-    """Registers a recipe under its function's name. It gets a random generator and the variant's number.
+    """Registers a recipe under its function's name. It gets a random generator and the variant's number. `folder` lies in
+    mods/core/sounds, or is the whole path of one of mods_src/.
 
     `seed` names the random numbers: give it to keep a chosen take when a recipe is renamed. `ogg`: written as
     Ogg Vorbis (long or many files) instead of WAV.

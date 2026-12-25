@@ -31,11 +31,13 @@ from measure import loudness
 import ambience  # noqa: F401: registers its recipes
 import city  # noqa: F401: registers its recipes
 import cues  # noqa: F401: registers its recipes
+import pawnbroker  # noqa: F401: registers its recipes
 import recorded
 from kit import *  # noqa: F403: the vocabulary of this file
 from kit import RECIPES, bell, ghost, sound, spread
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods", "core", "sounds")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+OUT = os.path.join(ROOT, "mods", "core", "sounds")
 # How loud a sound's files are, as measure.py measures: the volumes in the game (volume_db) were set for this. A recipe
 # may change what it is made of without moving the mix.
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "levels.json"), encoding="utf-8") as _levels:
@@ -646,7 +648,7 @@ def make(name, out):
     heard = [loudness(x.reshape(len(x), -1), SR) for x in made]
     for i, x in enumerate(made):
         x = at_level(x, LEVELS[name]) if name in LEVELS else x * db(min(heard) - heard[i])
-        write(os.path.join(out, path + ("_loop" if loop else "_%02d" % (i + 1)) + ext), x)
+        write(os.path.join(ROOT if path.startswith("mods_src/") and out == OUT else out, path + ("_loop" if loop else "_%02d" % (i + 1)) + ext), x)
     return variants
 
 
