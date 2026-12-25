@@ -272,6 +272,11 @@ func _check_apart() -> void:
 		last.append(hash([_world.enemies.pos, _world.enemies.yaw, _world.enemies.attack_cd, _hurt]))
 	_check("... with the same outcome", last[1], last[0])
 	_world.cores.stop()
+	_world.cores.changed = true  # as with a patch of EnemyWorld.try_attack, which it would pass by
+	_spawn("t_apart", 5.0)
+	_steps(0.1)
+	_check("with a mod's patch in the way it is asked like any other", _world.enemies.kinds.behaves[_world.enemies.type_of["t_apart"]], 1)
+	_world.cores.changed = false
 	def.behavior = func(_turn: EnemyTurn) -> bool: return true
 	_check("one put in its place has promised nothing", def.thinks_apart(), false)
 

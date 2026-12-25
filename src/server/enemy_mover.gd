@@ -53,7 +53,8 @@ class Kinds:
 	var shot := PackedInt32Array()
 	var any_ground := PackedByteArray()
 
-	func read(defs: Array[EnemyDef], shots: Dictionary) -> void:
+	## by_call: a mod changes what is shared (ServerCores.changed), so that every behaviour is asked on the main thread.
+	func read(defs: Array[EnemyDef], shots: Dictionary, by_call: bool = false) -> void:
 		for of: Variant in [fly_height, jump_height, hop, reach, climbs, bites, walks, rise, wide, behaves, keep, cooldown, shot,
 				any_ground, behaviors]:
 			of.resize(defs.size())
@@ -69,7 +70,7 @@ class Kinds:
 			rise[t] = SwarmNav.CLIMB_STRAIGHT if def.climbs else SwarmNav.rise_of(def)
 			wide[t] = def.radius * 0.7 if SwarmNav.widen_of(def) != 0 else 0.0
 			behaviors[t] = def.behavior
-			behaves[t] = 0 if not def.behavior.is_valid() else (2 if def.thinks_apart() else 1)
+			behaves[t] = 0 if not def.behavior.is_valid() else (2 if not by_call and def.thinks_apart() else 1)
 			keep[t] = def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7
 			cooldown[t] = def.attack_cooldown
 			shot[t] = shots.get(def.projectile, -1)

@@ -802,7 +802,7 @@ func step(dt: float, share: int = -1) -> void:
 	_backs_step = -1  # some move now: the floor of their backs is built anew
 	orders.fit(size)
 	if first or kinds.rise.size() != defs.size():
-		kinds.read(defs, world.projectiles.type_of)
+		kinds.read(defs, world.projectiles.type_of, world.cores.changed)
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
