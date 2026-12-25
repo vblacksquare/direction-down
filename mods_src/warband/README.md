@@ -21,7 +21,7 @@ a better head.
 | What they fear | One spear that goes on through whatever it kills | Guns that never miss, and the mortar | The beam, and the fire round her |
 | How they stand | The light behind the broad ones, in whom the spear sticks | Far off and wide apart, shields first, round to the back | Shooters on every side, but fewer volleys; nobody under her |
 | When they strike | At once when the spear is thrown | After less than 3 s, or when the mortar is spent | When her mana or her fire is |
-| Whom the director sends more of | Shields ×1.8, heavy ones ×1.6, shooters ×1.3 | Shields ×2, shooters ×1.7 | Those who only bite ×0.6, so more of the rest |
+| Whom the director sends more of | Shields ×1.8, heavy ones ×1.6, shooters ×1.3 | Shields ×2, shooters ×1.7 | Shooters, by holding back the rest: light ones, heavy ones and shields ×0.6 |
 
 A hero of another mod is judged by their abilities.
 
