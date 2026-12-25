@@ -275,7 +275,20 @@ Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 
 ### A crowd that shoots
 
-A thousand wisps launch and land about 450 fireballs a second, all at one player. TABLE_HERE
+A thousand wisps launch and land about 450 fireballs a second, all at one player. `perf.sh shots 1000`, 25 December
+2026, M5 Max, 3456x2160, 380 of them in the picture, the server on the same machine; three runs of each version by
+turns while other work went on, so the two pairs that ran under a like load are given:
+
+| ms, middle of the frames | Before | After | Before, busier | After, busier |
+|---|---:|---:|---:|---:|
+| Frame | 16.9 | 12.2 | 24.9 | 16.7 |
+| Graphics card | 16.6 | 12.0 | 13.7 | 12.2 |
+| Enemy view | 3.9 | 0.8 | 7.2 | 1.4 |
+| Projectile view | 0.88 | 0.07 | 1.69 | 0.15 |
+| Interface | 1.4 | 1.3 | 2.6 | 2.2 |
+
+Single long frames still come on a busy machine (48 and 141 ms at worst in two of the three runs, 18 in the third). What
+was done, besides letting the horde's view draw flyers and attacks:
 
 - `ShotFlights`: a shot of light (a ball that glows, with no trail and no view of its own) is written once, when it is
   launched, and flown by the graphics card by the same sum as the server's (`shot_flight.gdshader`). The script looks at
