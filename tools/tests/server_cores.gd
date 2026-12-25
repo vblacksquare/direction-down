@@ -10,6 +10,7 @@ const PEERS := [1, 2, 3, 4, 5]
 
 var _world: World
 var _failed := 0
+var _kept: Array = []
 
 
 ## Many shares, one after another from the last to the first.
@@ -223,6 +224,10 @@ func _march(cores: int, by_call: bool) -> Array:
 		if n % 20 == 10:
 			for i in range(0, e.size, 9):
 				e.knock(i, Vector3(4.0, 3.0, -2.0))
+		# As a mod may that remembers where everybody was: the next write to an array makes it a new one.
+		_kept = EnemyMover.written(e) + EnemyScout.written(e)
+		for k in _kept.size():
+			_kept[k] = _kept[k].duplicate()
 		for share in NetConst.ENEMY_TICK_EVERY:
 			e.step(DT, share)
 		out.append(hash([e.alive, e.pos, e.vel, e.yaw, e.hp, e.carrier, e.follow, e.fx_mask, e.fx_time, e.fx_dot_timer]))

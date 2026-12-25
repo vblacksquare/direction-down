@@ -56,6 +56,11 @@ var _side_cells := 0
 var _half := 0.0
 
 
+## What scouts write to in EnemyWorld.
+static func written(e: EnemyWorld) -> Array:
+	return [e.fx_time, e.fx_dot_timer]
+
+
 ## Takes hold of the match. The enemies are the slots first, first + stride and so on; at: where the targets are.
 func take(e: EnemyWorld, first: int, stride: int, at: PackedVector3Array) -> void:
 	var found := e.findings

@@ -3,8 +3,10 @@ extends RefCounted
 ## Server: more cores of the processor for a tick that has grown long, given back once it is short again.
 ##
 ## The tick itself stays on one thread: its rules, hooks and dice come in one order. What it hands out (split) is
-## arithmetic that only reads the match: the enemies' packets for every client (EnemyReplicator), the players' records,
-## the ways of the projectiles (ProjectileAhead). Each gives the same bytes on any number of cores.
+## arithmetic that reads the match, and writes only what is the enemy's own: what the enemies' step has to know of each
+## (EnemyScout), how each gets to where it decided to go (EnemyMover), the enemies' packets for every client
+## (EnemyReplicator), the players' records, the ways of the projectiles (ProjectileAhead). Each gives the same bytes on
+## any number of cores.
 ##
 ## Threads of its own, not the engine's pool: the next level is made on that one during a match, and a tick must not
 ## queue behind it. Not processes either: each would be the whole game in memory once more, for the same gain.
@@ -170,6 +172,14 @@ func split(count: int, work: Callable) -> void:
 	for k in range(1, shares):
 		_hands[k - 1].work = Callable()
 	_spent += Time.get_ticks_usec() - started
+
+
+## Before several threads write to arrays, each to its own places: whoever has made a copy of one shares it until the next
+## write, which makes it a new one, and two threads must not both do that.
+static func detach(arrays: Array) -> void:
+	for of: Variant in arrays:
+		if of.size() > 0:
+			of[0] = of[0]
 
 
 ## At most this many shares are made of a piece of work.

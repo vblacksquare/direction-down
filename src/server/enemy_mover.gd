@@ -1,12 +1,12 @@
 class_name EnemyMover
 extends RefCounted
 ## Server: the way of the enemies' bodies in one step: out of each other, round what holds them up, over walls and backs,
-## through the air. EnemyWorld decides one after another where each wants to go (orders); then all of them move at
-## once, shared out among the server's cores (ServerCores), a mover to each.
+## through the air. EnemyWorld decides one after another where each wants to go (orders); then they move, many at once
+## (TURNS), shared out among the server's cores (ServerCores), a mover to each.
 ##
-## So that nothing depends on how many share the work, an enemy sees the others where they were before any of them moved
-## (pos_was and the like), and writes only what is its own. A mover calls no hooks, throws no dice and touches no nodes. What it
-## has to say about others (dues, asked) it hands back, and EnemyWorld sees to it in the order of the slots.
+## So that nothing depends on how many share the work, an enemy sees those who move with it where they were before (_pos_was
+## and the like), and writes only what is its own. A mover calls no hooks, throws no dice and touches no nodes. What it has
+## to say about others (dues, asked) it hands back, and EnemyWorld sees to it in the order of the slots.
 ##
 ## Threads that reach for the same array through another object, or put it into a variable of their own, wait for each
 ## other, so every array is held here (take()) and used straight from here, and what an EnemyDef says is read from tables
@@ -26,6 +26,7 @@ const CLING := 16
 ## In how many turns the enemies of a share move. With a single one a crowd sinks into itself half as much again as when
 ## they go one by one, with four hardly more.
 const TURNS := 4
+
 
 ## By type, read anew each step (a mod may change an EnemyDef).
 class Kinds:
@@ -128,8 +129,6 @@ var _climbs: PackedByteArray
 var _bites: PackedByteArray
 var _nav: SwarmNav
 var _level: Level
-var _heights: PackedFloat32Array
-var _side_cells := 0
 ## As they were before anyone moved.
 var _pos_was: PackedVector3Array
 var _vel_was: PackedVector3Array
@@ -196,6 +195,12 @@ var _foot := -1
 var _block := -1
 
 
+## What movers write to in EnemyWorld.
+static func written(e: EnemyWorld) -> Array:
+	return [e.pos, e.vel, e.yaw, e.carrier, e.moved, e.follow, e.jump_cd, e.shoved, e._stuck, e._side, e._calm, e._sep,
+		e._held, e._due_by, e._due_x, e._due_z, e.hunt.under, e.tactics.use, e.tactics.think_at]
+
+
 ## Takes hold of the match before a step's first turn.
 func take(e: EnemyWorld) -> void:
 	var o := e.orders
@@ -219,8 +224,6 @@ func take(e: EnemyWorld) -> void:
 	_bites = e.kinds.bites
 	_nav = e.nav
 	_level = e.world.level
-	_heights = _level.heights
-	_side_cells = _level._hsize
 	_pos = e.pos
 	_vel = e.vel
 	_yaw = e.yaw

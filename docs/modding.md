@@ -468,7 +468,8 @@ func after_deal(_self, _args: Array, _result: Dictionary) -> void:
   client starts without the mod.
 - Your code always runs on the server's main thread. A busy server shares some sums among several cores
   (`ServerCores`); with one of the methods in `ServerCores.SHARED` patched, or its script replaced, it stays on one core
-  and says so in its log.
+  and says so in its log. How an enemy's body moves (`_walk`, `_climb`, `_fly`, `_separation`...) is among them, and since
+  this is shared it is in `EnemyMover`, no longer in `EnemyWorld`. A behaviour, a hook or a rule costs nothing of this.
 - `ModPatches.of("res://src/server/combat.gd", "deal")` lists the mods that patch a method.
 
 The methods in [stable-api.md](stable-api.md) keep their names and arguments, so patches of them last. Any other method

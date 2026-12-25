@@ -18,7 +18,8 @@ extends RefCounted
 ## projectile leaves from (EnemyAnim.attack_socket).
 ## Living bodies on one level do not sink into each other past the "enemy_overlap" rule: whoever moves is set back out of
 ## those it would end up in, its share by weight (a heavy one shoves the small aside, a boss and what is rooted give no
-## way). Where an enemy wants to go is decided first; how its body gets there and past others is apart from it.
+## way). Where an enemy wants to go is decided first, for one after another; how its body gets there and past others is
+## apart from it (EnemyMover), and done for many at once on as many cores as the server has taken (ServerCores).
 ## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while;
 ## enemies of a swarming kind near each other are steered by one mind instead (SwarmMind).
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field
@@ -1130,6 +1131,7 @@ func step(dt: float, share: int = -1) -> void:
 		if way_up == EnemyHunt.Way.CLING:
 			o.wall[i] = hunt.wall
 	if not ageing.is_empty():
+		ServerCores.detach(EnemyScout.written(self))
 		for k in world.cores.hands():
 			_scouts[k].take_ageing(ageing)
 		world.cores.split(ageing.size(), func(from: int, to: int, hand: int) -> void: _scouts[hand].age(from, to))
@@ -1158,17 +1160,16 @@ func _move() -> void:
 	var hands := world.cores.hands()
 	while _movers.size() < hands:
 		_movers.append(EnemyMover.new())
+	ServerCores.detach(EnemyMover.written(self))
 	for k in hands:
 		_movers[k].take(self)
 	for turn in orders.turns.size():
 		var slots := orders.turns[turn]
 		if slots.is_empty():
 			continue
-		# The first write makes a copy of its own of each.
 		var was := [pos.duplicate(), vel.duplicate(), carrier.duplicate(), moved.duplicate(), _stuck.duplicate(),
 			pos.duplicate()]
-		for of: Variant in was:
-			of[0] = of[0]
+		ServerCores.detach(was)
 		for k in hands:
 			_movers[k].take_turn(slots, turn + 1, was)
 		world.cores.split(slots.size(), func(from: int, to: int, hand: int) -> void: _movers[hand].look_ahead(from, to))
