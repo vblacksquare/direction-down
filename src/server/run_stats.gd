@@ -247,8 +247,10 @@ func _on_item(ctx: Dictionary) -> void:
 		return
 	var rec := _record(ctx.player.id)
 	var def: ItemDef = Content.items.get(ctx.item)
-	if not rec.is_empty() and def and not def.hidden:
-		rec.picked += int(ctx.count)
+	if rec.is_empty() or def == null or def.hidden and def.duplicates == "":
+		return
+	rec.picked += int(ctx.count)
+	if not def.hidden:
 		rec.found[ctx.item] = true
 
 

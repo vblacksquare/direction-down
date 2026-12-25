@@ -76,6 +76,20 @@ const PYRE := 12
 ## Fire runs outward: it gets to the bodies in so many steps, on time with the front that is seen (RudaFx.wave).
 const FRONT_STEPS := 7
 
+## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
+## ability and its card share them. "burn": how strong the burning is that the fire leaves, percent.
+const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, 8.0 * BEAM_PULSE], "reach": [BEAM_REACH, 2.0, "UNIT_METRES", 50.0]}
+const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 3.0], "burn": [100.0, 20.0, "%"], "radius": [FIRE_RADIUS, 0.8, "UNIT_METRES", 18.0],
+	"cooldown": [FIRE_COOLDOWN, -0.2, "UNIT_SECONDS", 2.15]}
+const SEA_LEVELS := {"radius": [SEA_RADIUS, 1.5, "UNIT_METRES", 30.0], "burn": [100.0, 25.0, "%"],
+	"time": [SEA_TIME, 1.5, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -3.0, "UNIT_SECONDS", 27.0]}
+const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 1.5, "%", 17.5]
+const DEFILED_TIME_LEVELS := [DEFILED_TIME, 1.0, "UNIT_SECONDS", 16.0]
+const HOARD_LEVELS := [HOARD, 0.25]
+## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
+const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.25, "flight_climb": 0.4}
+const MOST_FLIGHT := 11
+
 ## How she is carried in the air (CharacterDef.lean), how her body answers going, stopping and turning with the "sway_"
 ## clips of her model (CharacterDef.sway) and how her cloak hangs (CharacterDef.swings).
 const LEAN := {"forward": 32.0, "back": 20.0, "side": 27.0, "bank": 20.0, "climb": 12.0, "speed": 6.0, "ground": 0.45, "look": 0.5}
@@ -95,7 +109,9 @@ var api: ModApi
 var _defiles_at: Dictionary = {}
 ## Peer id -> mana won and not handed out yet.
 var _won: Dictionary = {}
-## The ground sunk in blood: {"world", "at", "until": run time, "lit": encoded body -> true: set on fire this tick,
+## The same keys -> the part of a point of mana that is not handed out yet.
+var _left: Dictionary = {}
+## The ground sunk in blood: {"world", "at", "radius", "until": run time, "burn": how strong its fire is, "lit": encoded body -> true: set on fire this tick,
 ## "drawn": run time of its last wave of fire}.
 var _seas: Array[Dictionary] = []
 ## A front of fire gets to a body now: what it lights sets no blood on fire, its spell has seen to that.
@@ -130,7 +146,7 @@ func register() -> void:
 	_register_abilities()
 	_register_items()
 	api.character({"id": "ruda", "color": FIRE, "model": "models/ruda.glb", "stats": BODY,
-		"without": ["skill_sprint", "skill_slide", "skill_dash"],
+		"without": ["skill_sprint", "skill_slide", "skill_dash"], "no_growth": ["skill_jump"],
 		"animations": {"hurt": "ruda_hurt", "cast": "ruda_cast", "attack_heavy": "ruda_burst"}, "lean": LEAN, "sway": SWAY,
 		"swings": [CLOAK],
 		"surfaces": LOOK, "aura": "ruda_wake", "stance": {"clip": "call", "at": 0.5, "then": "ready"},
@@ -144,6 +160,7 @@ func register() -> void:
 
 func _register_abilities() -> void:
 	api.ability({"id": "artery", "bind": "mouse_left", "armed": false, "mana_cost": BEAM_MANA * BEAM_PULSE, "reach": BEAM_REACH,
+		"upgrades": BEAM_LEVELS,
 		"color": BLOOD, "effects": {"defiled": 1}, "vfx": {"beam": "ruda_beam"}, "animation": "ruda_channel", "preview": "cast",
 		"impact": {"force": "light", "stop": 0.0},  # a stream: it never stops anything
 		"weapon": {"class": "beam", "damage": BEAM_DAMAGE * BEAM_PULSE, "scaling": {"max_mana": BEAM_SHARE / 100.0 * BEAM_PULSE},
@@ -151,32 +168,35 @@ func _register_abilities() -> void:
 			"loop_sound": "ruda_beam", "mark": "blood"}})
 	api.ability({"id": "ignition", "bind": "mouse_right", "hold": true, "cooldown": FIRE_COOLDOWN, "reach": FIRE_RADIUS, "color": FIRE,
 		"effects": {"burn": FIRE_BURN}, "use": _use_fire, "play": _play_fire, "animation": "ruda_call", "preview": "cast",
-		"sound": "ruda_fire",
+		"sound": "ruda_fire", "upgrades": FIRE_LEVELS,
 		"facts": [{"name": "damage", "value": FIRE_DAMAGE}, {"name": "radius", "value": FIRE_RADIUS, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "blood_sea", "special": true, "bind": "F", "cooldown": SEA_COOLDOWN, "reach": SEA_RADIUS, "color": VEIN,
 		"use": _use_sea, "play": _play_sea, "animation": "ruda_burst", "preview": "heavy", "sound": "ruda_sea",
+		"upgrades": SEA_LEVELS,
 		"facts": [{"name": "radius", "value": SEA_RADIUS, "unit": "UNIT_METRES"}, {"name": "time", "value": SEA_TIME, "unit": "UNIT_SECONDS"}]})
 
 
 func _register_items() -> void:
-	_item("ruda_fire", {"ability": "ignition", "values": {"damage": FIRE_DAMAGE, "radius": [FIRE_RADIUS, 0.0, "UNIT_METRES"],
+	_item("ruda_fire", "white", {"ability": "ignition", "values": {"damage": FIRE_LEVELS.damage, "radius": FIRE_LEVELS.radius,
 		"burn": FIRE_BURN}})
-	_item("ruda_beam", {"ability": "artery", "values": {"damage": BEAM_DAMAGE, "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
+	_item("ruda_beam", "white", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, 8.0], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
 		"every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
-	_item("ruda_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN},
-		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "mana": MANA_REGEN}})
-	_item("ruda_defilement", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": [DEFILED_MAGIC, 0.0, "%"],
-		"stacks": DEFILED_STACKS, "time": [DEFILED_TIME, 0.0, "UNIT_SECONDS"]}})
-	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": {"mana": HOARD}})
-	_item("ruda_sea", {"ability": "blood_sea", "values": {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"],
-		"time": [SEA_TIME, 0.0, "UNIT_SECONDS"], "burn": SEA_BURN}})
+	_item("ruda_levitation", "white", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
+		"max_copies": MOST_FLIGHT,
+		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "mana": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
+	_item("ruda_defilement", "green", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": DEFILED_MAGIC_LEVELS,
+		"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS}})
+	_item("ruda_hoard", "green", {"counts": "ruda_hoarded", "values": {"mana": HOARD_LEVELS}})
+	_item("ruda_sea", "red", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
+		"time": SEA_LEVELS.time, "burn": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
 	# pack: nobody is told of it, the hoard's icon shows how many there are.
 	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": HOARD}})
 
 
-func _item(id: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true})
+## `duplicates`: the rarity its further copies are drawn by.
+func _item(id: String, duplicates: String, d: Dictionary) -> void:
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "duplicates": duplicates})
 	api.item(d)
 
 
@@ -189,6 +209,7 @@ func _forget(ctx: Dictionary) -> void:
 func _on_run(ctx: Dictionary) -> void:
 	_forget(ctx)
 	_won.clear()
+	_left.clear()
 
 
 ## Server: runs fn(player) after `seconds`, if the caster is still alive then.
@@ -229,12 +250,14 @@ func _within(world: World, i: int, at: Vector3, radius: float) -> bool:
 
 # --- Fire --------------------------------------------------------------------
 
-func _use_fire(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_fire(world: World, caster: Dictionary, level: int) -> void:
+	var fire: AbilityDef = Content.abilities.ignition
+	var radius := fire.upgrade("radius", level)
 	_cast(world, caster, FIRE_AT, func(p: Player) -> void:
 		var at := _under(p)
 		for sea in _seas_of(world):
 			# The blood under them catches fire once, from the nearest of them, however many are lit.
-			var lit := _around(world, at, FIRE_RADIUS).filter(func(body: Dictionary) -> bool: return _within(world, body.id, sea.at, SEA_RADIUS))
+			var lit := _around(world, at, radius).filter(func(body: Dictionary) -> bool: return _within(world, body.id, sea.at, sea.radius))
 			if lit.is_empty():
 				continue
 			var far := func(body: Dictionary) -> float: return _flat(world.enemies.pos[body.id] - at)
@@ -243,10 +266,10 @@ func _use_fire(world: World, caster: Dictionary, _stacks: int) -> void:
 			for body: Dictionary in lit:
 				bodies[body.id] = true
 			var from := world.enemies.pos[first.id]
-			world.after(RudaFx.front_at(far.call(first), FIRE_RADIUS), func() -> void: _run_fire(world, sea, caster, bodies, from))
-		_spread(world, at, FIRE_RADIUS, at, func(body: Dictionary) -> void:
-			Combat.deal(world, caster, body, FIRE_DAMAGE, "magical", FIRE_PROC, {"source": "ruda_fire", "explosion": true})
-			Effects.apply(world, caster, body, "burn", -1.0, 1.0, FIRE_BURN, "ruda_fire")))
+			world.after(RudaFx.front_at(far.call(first), radius), func() -> void: _run_fire(world, sea, caster, bodies, from))
+		_spread(world, at, radius, at, func(body: Dictionary) -> void:
+			Combat.deal(world, caster, body, fire.upgrade("damage", level), "magical", FIRE_PROC, {"source": "ruda_fire", "explosion": true})
+			Effects.apply(world, caster, body, "burn", -1.0, fire.upgrade("burn", level) / 100.0, FIRE_BURN, "ruda_fire")))
 
 
 ## A front of fire runs over the circle from the point `from` in it: fn(body) for every enemy as it gets there, each once.
@@ -273,7 +296,8 @@ func _play_fire(p: Player) -> void:
 		return
 	Fx.play("ruda_gather", p.world.fx_root(), {"position": p.position, "player": p, "seconds": FIRE_AT, "important": p.is_local})
 	_later(p, FIRE_AT, func() -> void:
-		Fx.play("ruda_wave", p.world.fx_root(), {"position": _under(p), "radius": FIRE_RADIUS, "important": p.is_local})
+		Fx.play("ruda_wave", p.world.fx_root(), {"position": _under(p),
+			"radius": (Content.abilities.ignition as AbilityDef).upgrade("radius", p.level_of("ignition")), "important": p.is_local})
 		p.kick_camera(Vector3(-14.0, 0.0, randf_range(-4.0, 4.0))))
 
 
@@ -290,7 +314,9 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	# A clean body may be another one in the same slot.
 	if Effects.stacks(world, ctx.target, "defiled") > 0 and world.run_time < float(_defiles_at.get(key, 0.0)):
 		return
-	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", -1.0, 1.0, 1, "ruda_defilement"):
+	var def: ItemDef = Content.items.ruda_defilement
+	var level := world.ref_stacks(ctx.attacker, def.id)
+	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", def.value("time", level), def.value("magic", level) / DEFILED_MAGIC, 1, def.id):
 		_defiles_at[key] = world.run_time + DEFILED_EVERY
 
 
@@ -313,10 +339,16 @@ func _on_kill(ctx: Dictionary) -> void:
 			var won := int(_won.get(key, 0))
 			_won.erase(key)
 			var p: Player = world.players.get(peer)
-			if p and won > 0 and int(p.items.get("ruda_hoard", 0)) > 0:
-				world.give_item(p, "ruda_hoarded", won)
-				api.count(peer, "core:ruda_hoard", won)
-				world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": won * HOARD, "important": true}]))
+			var level := int(p.items.get("ruda_hoard", 0)) if p else 0
+			if won <= 0 or level <= 0:
+				return
+			# In whole points of mana: what is left of one goes into the next.
+			var mana := won * (Content.items.ruda_hoard as ItemDef).value("mana", level) + float(_left.get(key, 0.0))
+			var whole := floori(mana + 0.001)
+			_left[key] = mana - whole
+			world.give_item(p, "ruda_hoarded", whole)
+			api.count(peer, "core:ruda_hoard", whole)
+			world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": whole * HOARD, "important": true}]))
 
 
 ## How much more mana she has now, for her alone.
@@ -331,11 +363,15 @@ static func _tell_hoarded(parent: Node3D, args: Dictionary) -> Node:
 
 # --- The sea of blood --------------------------------------------------------
 
-func _use_sea(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_sea(world: World, caster: Dictionary, level: int) -> void:
+	var def: AbilityDef = Content.abilities.blood_sea
+	var radius := def.upgrade("radius", level)
+	var time := def.upgrade("time", level)
 	_cast(world, caster, BURST_AT, func(p: Player) -> void:
 		var at := _under(p)
-		_seas.append({"world": world, "at": at, "until": world.run_time + SEA_TIME, "lit": {}, "drawn": -INF})
-		world.push_event(["vfx", "ruda_sea", at, {"radius": SEA_RADIUS, "duration": SEA_TIME, "important": true}]))
+		_seas.append({"world": world, "at": at, "radius": radius, "until": world.run_time + time,
+			"burn": def.upgrade("burn", level) / 100.0, "lit": {}, "drawn": -INF})
+		world.push_event(["vfx", "ruda_sea", at, {"radius": radius, "duration": time, "important": true}]))
 
 
 func _play_sea(p: Player) -> void:
@@ -353,7 +389,7 @@ func _on_effect(ctx: Dictionary) -> void:
 		return
 	var world: World = ctx.world
 	for sea in _seas_of(world):
-		if not _within(world, ctx.target.id, sea.at, SEA_RADIUS):
+		if not _within(world, ctx.target.id, sea.at, sea.radius):
 			continue
 		sea.lit[ctx.target.id] = true
 		if sea.lit.size() == 1:
@@ -376,14 +412,14 @@ func _seas_of(world: World) -> Array[Dictionary]:
 ## it was one body that caught fire. lit: those who did, by their index.
 func _run_fire(world: World, sea: Dictionary, source: Dictionary, lit: Dictionary, from: Vector3) -> void:
 	var gets := func(body: Dictionary) -> bool: return lit.size() > 1 or not lit.has(body.id)
-	var around := _around(world, sea.at, SEA_RADIUS)
+	var around := _around(world, sea.at, sea.radius)
 	if not around.any(gets):
 		return
 	if around.size() >= PYRE:  # all who stand in the blood burn by it, the one that set it off too
 		api.count(source.id, "core:ruda_pyre")
-	_spread(world, sea.at, SEA_RADIUS, from, func(body: Dictionary) -> void:
+	_spread(world, sea.at, sea.radius, from, func(body: Dictionary) -> void:
 		if gets.call(body):
-			Effects.apply(world, source, body, "burn", -1.0, 1.0, SEA_BURN, "ruda_sea"))
+			Effects.apply(world, source, body, "burn", -1.0, sea.burn, SEA_BURN, "ruda_sea"))
 	if world.run_time - float(sea.drawn) >= SEA_WAVE:
 		sea.drawn = world.run_time
-		world.push_event(["vfx", "ruda_wave", sea.at, {"radius": SEA_RADIUS, "from": from, "lift": RudaSea.LEVEL + 0.08, "sound": "ruda_spread"}])
+		world.push_event(["vfx", "ruda_wave", sea.at, {"radius": sea.radius, "from": from, "lift": RudaSea.LEVEL + 0.08, "sound": "ruda_spread"}])

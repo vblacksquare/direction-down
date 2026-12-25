@@ -20,6 +20,8 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("server")
+	# One more spear in the bundle and nothing else, as an item may give it (ItemDef.charges).
+	Content.register_item(ItemDef.new({"id": "test_spear", "charges": {"spear_throw": 1}}, "test"))
 	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
 	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	_world = World.new()
@@ -58,9 +60,9 @@ func _check_content() -> void:
 	alone.items = items.duplicate()
 	alone.recompute_stats()
 	_check("he starts with one spear", alone.ability_state["spear_throw"][WeaponDef.TOP], 1)
-	alone.items["spear"] = 4
+	alone.items["test_spear"] = 3
 	alone.recompute_stats()
-	_check("each more copy is one more", alone.ability_state["spear_throw"][WeaponDef.ROUNDS], 4)
+	_check("each one more is one more", alone.ability_state["spear_throw"][WeaponDef.ROUNDS], 4)
 	for id: String in granted:
 		var def: AbilityDef = Content.abilities[id]
 		_check("%s is no melee blow" % id, def.reach > 5.0, true)
@@ -286,7 +288,7 @@ func _check_lost() -> void:
 ## The drawn spear: from the hand to where it stuck and back into the hand.
 func _check_view() -> void:
 	var p := _world._create_player(9, "T9", false, SKY)
-	p.items = {"spear": 3}
+	p.items = {"spear": 1, "test_spear": 2}
 	p.recompute_stats()
 	p._build_visual()
 	if p.animator == null:
@@ -357,12 +359,12 @@ func _check_view() -> void:
 	_check("one after the other, then one is in the hand", stocks, [0, 1, 2])
 	_check_near("in time for the hand to take one out", away_at, _spear().stowed_at(), 3.0 * DT)
 	_check("nothing is left outside", [view.out(9), Abilities.hand_empty(p.ability_state)], [0, false])
-	p.items = {"spear": 8}
+	p.items = {"spear": 1, "test_spear": 7}
 	p.recompute_stats()
 	p.animator.set_stock(view.stock(p))
 	p.animator.update(DT, SKY, Vector3.FORWARD, true)
 	_check("of seven in store five are drawn", [view.stock(p), p.animator._throw._bundle.count()], [7, 5])
-	p.items = {"spear": 3}
+	p.items = {"spear": 1, "test_spear": 2}
 	p.recompute_stats()
 	state[WeaponDef.ROUNDS] = 2
 	view.launch(p, def, SKY, Vector3(0.0, 0.0, -38.0))
@@ -590,7 +592,7 @@ func _spear() -> WeaponDef:
 
 func _player(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, SKY + Vector3(peer * 50.0, 0.0, 0.0))
-	p.items = {"spear": 3, "ghost_hand": 1, "skill_dash": 1, "skill_sprint": 1}
+	p.items = {"spear": 1, "test_spear": 2, "ghost_hand": 1, "skill_dash": 1, "skill_sprint": 1}
 	p.recompute_stats()
 	p.mana = p.stats["max_mana"]
 	return p

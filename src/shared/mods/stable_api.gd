@@ -103,6 +103,7 @@ const LIST := {
 		"ref_stats": "... its stats",
 		"ref_max_health": "... its full health (since 1.27)",
 		"ref_stacks": "... how many of an item it has",
+		"ref_level": "... the level of an ability it has (since 1.29)",
 		"ref_pos": "... where its middle is",
 		"ref_aim": "... from where and in what direction it aims",
 		"ref_heal": "... heals it (\"heal.before\"; `source` and `reason` since API 1.18)",

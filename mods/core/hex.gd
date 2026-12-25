@@ -52,6 +52,22 @@ const ROTARY_DAMAGE := 7.0
 const ULT_MANA := 20.0
 const ULT_COOLDOWN := 30.0
 
+## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
+## ability and its card share them.
+const GUN_LEVELS := {"damage": [GUN_DAMAGE, 1.8]}
+const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 14.0], "cooldown": [RAIL_COOLDOWN, -0.08, "UNIT_SECONDS", 0.8]}
+const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 12.0], "radius": [MORTAR_RADIUS, 0.5, "UNIT_METRES", 10.0],
+	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 6.0], "cooldown": [MORTAR_COOLDOWN, -0.4, "UNIT_SECONDS", 3.2]}
+const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 1.2, "UNIT_METRES", 26.4], "cooldown": [LEAP_COOLDOWN, -0.25, "UNIT_SECONDS", 2.0]}
+const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 12.0], "radius": [SLAM_RADIUS, 0.7, "UNIT_METRES", 14.0],
+	"stun_time": [SLAM_STUN, 0.15, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 1.0, "UNIT_SECONDS", 14.0],
+	"round_damage": [ROTARY_DAMAGE, 1.4], "cooldown": [ULT_COOLDOWN, -2.0, "UNIT_SECONDS", 18.0]}
+const HIGH_GROUND_LEVELS := [HIGH_GROUND, 5.0, "%"]
+const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.5, "UNIT_SECONDS", 8.0]
+## Percent of speed each further copy of the grip adds, and the most copies there may be.
+const PACE_STEP := 4.0
+const MOST_GRIPS := 11
+
 const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)
 ## radius -> _shell()
@@ -89,25 +105,28 @@ func register() -> void:
 
 func _register_abilities() -> void:
 	api.ability({"id": "twin_guns", "attack": true, "hold": true, "bind": "mouse_left", "cooldown": GUN_COOLDOWN,
+		"upgrades": GUN_LEVELS,
 		"reach": GUN_REACH, "color": STEEL, "use": _use_guns, "play": _play_guns, "preview": "attack", "sound": "hex_shot",
 		"facts": [{"name": "damage", "value": GUN_DAMAGE}, {"name": "range", "value": GUN_REACH, "unit": "UNIT_METRES"},
 			{"name": "mana_hit", "value": GUN_MANA}]})
 	api.ability({"id": "rail_shot", "bind": "mouse_right", "mana_cost": RAIL_MANA, "cooldown": RAIL_COOLDOWN,
+		"upgrades": RAIL_LEVELS,
 		"reach": RAIL_REACH, "color": LIGHT, "use": _use_rail, "play": _play_rail, "preview": "cast", "sound": "hex_rail",
 		"facts": [{"name": "damage", "value": RAIL_DAMAGE}, {"name": "range", "value": RAIL_REACH, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "mortar_shot", "bind": "C", "mana_cost": MORTAR_MANA, "cooldown": MORTAR_COOLDOWN,
 		"reach": MORTAR_REACH, "zone": MORTAR_RADIUS, "color": LIGHT, "effects": {"slow": MORTAR_SLOW},
+		"upgrades": MORTAR_LEVELS,
 		"use": _use_mortar, "play": _play_mortar, "preview": "cast", "sound": "hex_mortar",
 		"facts": [{"name": "damage", "value": MORTAR_DAMAGE},
 			{"name": "radius", "value": MORTAR_RADIUS, "unit": "UNIT_METRES"},
 			{"name": "range", "value": MORTAR_REACH, "unit": "UNIT_METRES"},
 			{"name": "slow_time", "value": MORTAR_SLOW_TIME, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "wall_leap", "movement": true, "bind": "Q", "mana_cost": LEAP_MANA, "cooldown": LEAP_COOLDOWN,
-		"charges_per_extra_copy": 1, "color": STEEL, "predict": _predict_leap, "play": _play_leap, "sound": "hex_leap",
+		"upgrades": LEAP_LEVELS, "color": STEEL, "predict": _predict_leap, "play": _play_leap, "sound": "hex_leap",
 		"facts": [{"name": "distance", "value": LEAP_SPEED * LEAP_TIME, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "overrun", "special": true, "bind": "F", "mana_cost": ULT_MANA, "cooldown": ULT_COOLDOWN,
 		"reach": SLAM_RADIUS, "color": LIGHT, "effects": {"stun": 1}, "use": _use_overrun, "play": _play_overrun,
-		"preview": "heavy", "sound": "hex_overrun",
+		"preview": "heavy", "sound": "hex_overrun", "upgrades": SLAM_LEVELS,
 		"facts": [{"name": "damage", "value": SLAM_DAMAGE},
 			{"name": "radius", "value": SLAM_RADIUS, "unit": "UNIT_METRES"},
 			{"name": "stun_time", "value": SLAM_STUN, "unit": "UNIT_SECONDS"},
@@ -116,21 +135,23 @@ func _register_abilities() -> void:
 
 
 func _register_items() -> void:
-	_item("hex_guns", {"ability": "twin_guns", "values": {"damage": GUN_DAMAGE, "mana": GUN_MANA}})
-	_item("hex_rail", {"ability": "rail_shot", "values": {"damage": RAIL_DAMAGE}})
-	_item("hex_mortar", {"ability": "mortar_shot", "values": {"damage": MORTAR_DAMAGE,
-		"radius": [MORTAR_RADIUS, 0.0, "UNIT_METRES"], "slow": [20.0 * MORTAR_SLOW, 0.0, "%"]}})
-	_item("hex_leap", {"ability": "wall_leap", "values": {"distance": [LEAP_SPEED * LEAP_TIME, 0.0, "UNIT_METRES"]}})
-	_item("surface_grip", {"stats": {"surface_walk": 1.0, "move_speed_pct": PACE},
-		"values": {"speed": [PACE, 0.0, "%"], "damage": [HIGH_GROUND, 0.0, "%"]}})
-	_item("hot_swap", {"values": {"speed": [OVERDRIVE, 0.0, "%"], "time": [OVERDRIVE_TIME, 0.0, "UNIT_SECONDS"]}})
-	_item("hex_overrun", {"ability": "overrun", "values": {"damage": SLAM_DAMAGE, "radius": [SLAM_RADIUS, 0.0, "UNIT_METRES"],
-		"stun": [SLAM_STUN, 0.0, "UNIT_SECONDS"], "time": [ROTARY_TIME, 0.0, "UNIT_SECONDS"],
-		"rounds": ROTARY_ROUNDS, "round": ROTARY_DAMAGE}})
+	_item("hex_guns", "white", {"ability": "twin_guns", "values": {"damage": GUN_LEVELS.damage, "mana": GUN_MANA}})
+	_item("hex_rail", "white", {"ability": "rail_shot", "values": {"damage": RAIL_LEVELS.damage}})
+	_item("hex_mortar", "green", {"ability": "mortar_shot", "values": {"damage": MORTAR_LEVELS.damage,
+		"radius": MORTAR_LEVELS.radius, "slow": [20.0 * MORTAR_SLOW, 0.0, "%"]}})
+	_item("hex_leap", "white", {"ability": "wall_leap", "values": {"distance": LEAP_LEVELS.distance}})
+	_item("surface_grip", "white", {"stats": {"surface_walk": 1.0, "move_speed_pct": PACE},
+		"growth": {"surface_walk": 0.0, "move_speed_pct": PACE_STEP}, "max_copies": MOST_GRIPS,
+		"values": {"speed": [PACE, PACE_STEP, "%"], "damage": HIGH_GROUND_LEVELS}})
+	_item("hot_swap", "green", {"values": {"speed": [OVERDRIVE, 0.0, "%"], "time": OVERDRIVE_LEVELS}})
+	_item("hex_overrun", "red", {"ability": "overrun", "values": {"damage": SLAM_LEVELS.damage, "radius": SLAM_LEVELS.radius,
+		"stun": SLAM_LEVELS.stun_time, "time": SLAM_LEVELS.time,
+		"rounds": ROTARY_ROUNDS, "round": SLAM_LEVELS.round_damage}})
 
 
-func _item(id: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true})
+## `duplicates`: the rarity its further copies are drawn by.
+func _item(id: String, duplicates: String, d: Dictionary) -> void:
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "duplicates": duplicates})
 	api.item(d)
 
 
@@ -138,7 +159,7 @@ func _item(id: String, d: Dictionary) -> void:
 
 func _on_damage_before(ctx: Dictionary) -> void:
 	if _hanging(ctx.world, ctx.attacker):
-		ctx.amount *= 1.0 + HIGH_GROUND / 100.0
+		ctx.amount *= 1.0 + (Content.items.surface_grip as ItemDef).value("damage", ctx.world.ref_stacks(ctx.attacker, "surface_grip")) / 100.0
 
 
 ## Server: whether it is the machine, on a wall or a ceiling.
@@ -157,8 +178,9 @@ func _on_kill(ctx: Dictionary) -> void:
 
 ## A heavy turret has fired: the guns come back faster.
 func _swapped(world: World, caster: Dictionary) -> void:
-	if world.ref_stacks(caster, "hot_swap") > 0:
-		Effects.apply(world, caster, caster, "overdrive", -1.0, 1.0, 1, "hot_swap")
+	var level := world.ref_stacks(caster, "hot_swap")
+	if level > 0:
+		Effects.apply(world, caster, caster, "overdrive", (Content.items.hot_swap as ItemDef).value("time", level), 1.0, 1, "hot_swap")
 
 
 func _rotary_up(p: Player) -> bool:
@@ -167,12 +189,18 @@ func _rotary_up(p: Player) -> bool:
 
 # --- Guns --------------------------------------------------------------------
 
-func _use_guns(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_guns(world: World, caster: Dictionary, level: int) -> void:
 	if Effects.stacks(world, caster, "rotary") == 0:
-		_shoot(world, caster, GUN_DAMAGE, false)
+		_shoot(world, caster, _number("twin_guns", "damage", level), false)
 		return
+	var damage := _number("overrun", "round_damage", world.ref_level(caster, "overrun"))
 	for i in ROTARY_ROUNDS:
-		world.after(GUN_COOLDOWN * i / ROTARY_ROUNDS, _shoot.bind(world, caster, ROTARY_DAMAGE, true))
+		world.after(GUN_COOLDOWN * i / ROTARY_ROUNDS, _shoot.bind(world, caster, damage, true))
+
+
+## What a number of an ability is at this level.
+static func _number(ability: String, what: String, level: int) -> float:
+	return (Content.abilities[ability] as AbilityDef).upgrade(what, level)
 
 
 func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool) -> void:
@@ -217,7 +245,7 @@ func _play_guns(p: Player) -> void:
 
 # --- The rail ----------------------------------------------------------------
 
-func _use_rail(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_rail(world: World, caster: Dictionary, level: int) -> void:
 	world.after(SWAP, func() -> void:
 		if not world.ref_alive(caster):
 			return
@@ -255,7 +283,7 @@ func _use_rail(world: World, caster: Dictionary, _stacks: int) -> void:
 		if hits.size() >= LINE:
 			api.count(caster.id, "core:hex_rail_line")
 		for body in hits:
-			Combat.deal(world, caster, body, RAIL_DAMAGE, "physical", 1.0, {"source": "hex_rail"})
+			Combat.deal(world, caster, body, _number("rail_shot", "damage", level), "physical", 1.0, {"source": "hex_rail"})
 		_swapped(world, caster))
 
 
@@ -284,7 +312,7 @@ func _later(p: Player, seconds: float, fn: Callable) -> void:
 
 # --- The mortar --------------------------------------------------------------
 
-func _use_mortar(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_mortar(world: World, caster: Dictionary, level: int) -> void:
 	var at := world.zone_point(caster, MORTAR_REACH)
 	world.after(SWAP, func() -> void:
 		var p: Player = world.players.get(caster.id)
@@ -294,7 +322,9 @@ func _use_mortar(world: World, caster: Dictionary, _stacks: int) -> void:
 		var way := at - from
 		var time := _shell_time(p, way)
 		var velocity := way / time + Vector3.UP * MORTAR_GRAVITY * Dials.of("gravity") * time * 0.5
-		world.projectiles.spawn("mortar_shell", caster, from, velocity, MORTAR_DAMAGE, {"tags": {"source": "hex_mortar"}})
+		world.projectiles.spawn("mortar_shell", caster, from, velocity, _number("mortar_shot", "damage", level),
+			{"tags": {"source": "hex_mortar"}, "splash": _number("mortar_shot", "radius", level),
+				"effect_time": _number("mortar_shot", "slow_time", level)})
 		_swapped(world, caster))
 
 
@@ -372,7 +402,7 @@ func _play_mortar(p: Player) -> void:
 	if p.is_local:  # where it will come down, for the one who fires it
 		var at := p.world.zone_point({"kind": "player", "id": p.peer_id}, MORTAR_REACH)
 		var way := at - (p.middle() + SurfaceWalk.up(p.motor) * 0.7 * p.size_scale())
-		Fx.show("hex_mortar_mark", root, {"position": at, "radius": MORTAR_RADIUS,
+		Fx.show("hex_mortar_mark", root, {"position": at, "radius": _number("mortar_shot", "radius", p.level_of("mortar_shot")),
 			"seconds": SWAP + _shell_time(p, way) / maxf(Dials.of("projectile_time"), 0.05)})
 	_later(p, SWAP, func() -> void:
 		var up := SurfaceWalk.up(p.motor)
@@ -386,8 +416,10 @@ func _play_mortar(p: Player) -> void:
 
 # --- The leap and the ultimate -----------------------------------------------
 
-func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
-	SurfaceWalk.leap(motor, PlayerMotor.aim_dir(float(frame[3]), float(frame[4])), LEAP_SPEED, LEAP_TIME)
+## A level makes it longer, not faster: it has to meet every wall on its way.
+func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
+	SurfaceWalk.leap(motor, PlayerMotor.aim_dir(float(frame[3]), float(frame[4])), LEAP_SPEED,
+		_number("wall_leap", "distance", level) / LEAP_SPEED)
 
 
 ## The legs press down as it goes; the dust, sparks and smear are the rig's to see (src/client/hex_fx.gd).
@@ -397,21 +429,22 @@ func _play_leap(p: Player) -> void:
 
 
 ## It rears up, brings its front legs down on everyone round it, and the rotary turret is up.
-func _use_overrun(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_overrun(world: World, caster: Dictionary, level: int) -> void:
 	world.after(WalkerRig.SLAM_AT, func() -> void:
 		var p: Player = world.players.get(caster.id)
 		if p == null or not p.alive:
 			return
-		for body in world.projectiles.explode(caster, true, p.middle(), SLAM_RADIUS, SLAM_DAMAGE, "physical", 0.0, LIGHT,
-				"hex_overrun_burst"):
-			Effects.apply(world, caster, body, "stun", SLAM_STUN, 1.0, 1, "hex_overrun")
-		Effects.apply(world, caster, caster, "rotary", ROTARY_TIME, 1.0, 1, "hex_overrun"))
+		for body in world.projectiles.explode(caster, true, p.middle(), _number("overrun", "radius", level),
+				_number("overrun", "damage", level), "physical", 0.0, LIGHT, "hex_overrun_burst"):
+			Effects.apply(world, caster, body, "stun", _number("overrun", "stun_time", level), 1.0, 1, "hex_overrun")
+		Effects.apply(world, caster, caster, "rotary", _number("overrun", "time", level), 1.0, 1, "hex_overrun"))
 
 
 func _play_overrun(p: Player) -> void:
+	var level := p.level_of("overrun")
 	if p.rig:
 		p.rig.slam("overrun")
-		p.rig.spin_for = ROTARY_TIME + WalkerRig.SLAM_AT
+		p.rig.spin_for = _number("overrun", "time", level) + WalkerRig.SLAM_AT
 	_later(p, WalkerRig.SLAM_AT, func() -> void:
 		var up := SurfaceWalk.normal(p.motor)
 		if up == Vector3.ZERO:
@@ -420,6 +453,6 @@ func _play_overrun(p: Player) -> void:
 		if root:  # first: a bot has no body drawn to measure from
 			var feet := p.visual.global_position + (Vector3.UP - up) * SurfaceWalk.RIDE * p.size_scale() + up * 0.1
 			# Its own circle, as wide as what it hurts: it is never left out.
-			Fx.show("hex_overrun", root, {"position": feet, "radius": SLAM_RADIUS, "up": up,
+			Fx.show("hex_overrun", root, {"position": feet, "radius": _number("overrun", "radius", level), "up": up,
 				"dir": PlayerMotor.aim_dir(p.yaw, 0.0), "claws": p.rig.feet(true) if p.rig else []})
 		p.kick_camera(Vector3(-45.0, 0.0, 12.0)))

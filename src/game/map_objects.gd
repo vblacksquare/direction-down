@@ -596,8 +596,8 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 		if item_id == "":
 			continue
 		var item: ItemDef = Content.items.get(item_id)
-		# A hidden item is never seen as a pickup: the player gets it at once.
-		if item == null or item.hidden:
+		# A hidden item is never seen as a pickup: the player gets it at once. A further copy of an inborn one is.
+		if item == null or item.hidden and item.duplicates == "":
 			world.give_item(taker, item_id)
 		else:
 			world.pickups.launch(item_id, object.pos, taker, def.footprint() + PAST_BODY if def.upright else 0.0)
@@ -609,7 +609,8 @@ func _reward_item(def: MapObjectDef, rarities: Dictionary, object: Dictionary, p
 ## items in no pack never come out.
 ## player: whom it is for, where there is one; "chest.roll" is told. The packs are that player's, or, without one,
 ## those at least one player of the run has on (World.shared_packs_off). An item nobody here may take any more of is not
-## drawn.
+## drawn. What only comes as a further copy (ItemDef.duplicates) is drawn by the rarity named there, and only if that
+## player, or without one anybody here, has it already.
 func roll_item(tier: String, weights: Dictionary, without: Array = [], player: Player = null) -> String:
 	var whom := {"kind": "player", "id": player.peer_id} if player else {"kind": "none", "id": 0}
 	var left_out: Array = player.packs_off if player else world.shared_packs_off()
@@ -621,10 +622,13 @@ func roll_item(tier: String, weights: Dictionary, without: Array = [], player: P
 	var cards := {}  # pack -> rarity -> [ItemDef]
 	var shut := world.unlocks.shut("item")
 	for def: ItemDef in Content.items.values():
-		if def.chest_allowed and def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 \
-				and float(ctx.rarities.get(def.rarity, 0.0)) > 0.0 and not shut.has(def.id) and _wanted(def):
+		if not def.chest_allowed and def.duplicates == "":
+			continue
+		var rarity := def.drawn_as()
+		if def.id not in without and float(ctx.packs.get(def.pack, 0.0)) > 0.0 and float(ctx.rarities.get(rarity, 0.0)) > 0.0 \
+				and not shut.has(def.id) and (_wanted(def) if def.chest_allowed else _grows(def, player)):
 			var of_pack: Dictionary = cards.get_or_add(def.pack, {})
-			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
+			(of_pack.get_or_add(rarity, []) as Array).append(def)
 	if cards.is_empty():
 		return ""
 	var inside: Dictionary = cards[_draw(cards.keys(), ctx.packs)]
@@ -637,6 +641,12 @@ func _wanted(def: ItemDef) -> bool:
 	if def.max_copies == 0 and def.characters.is_empty() or world.players.is_empty():
 		return true
 	return world.players.values().any(func(p: Player) -> bool: return def.room(p.character, int(p.items.get(def.id, 0))) > 0)
+
+
+## Whether a further copy of an inborn item is something for this player, or without one for anybody in the run.
+func _grows(def: ItemDef, player: Player) -> bool:
+	var whom: Array = [player] if player else world.players.values()
+	return whom.any(func(p: Player) -> bool: return world.builds.grows(p, def))
 
 
 ## One of `ids`, by its weight in `weights`.

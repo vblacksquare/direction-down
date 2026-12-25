@@ -26,8 +26,13 @@ var stats: Dictionary = {}
 var mana_stats: Dictionary = {}
 ## The share of max mana (0 to 1) at which `mana_stats` give nothing.
 var mana_neutral := 0.0
-## Numbers of the item's behaviour: name -> [first copy, each further copy, unit]. The mod's code reads
-## them with value() and the description shows them through {name} in its text, so both always agree.
+## Stat id -> what each copy after the first adds, for the stats where that is not the same as the first copy's number
+## in `stats` or `mana_stats` (gain, mana_gain): {"jump_height": 0.25} of an item that gives a jump of 1.5 metres. A
+## stat named only here starts to grow with the second copy.
+var growth: Dictionary = {}
+## Numbers of the item's behaviour: name -> [first copy, each further copy, unit, the number it stops at]; the last one
+## may be left out, then it has no end. The mod's code reads them with value() and the description shows them through
+## {name} in its text, so both always agree.
 var values: Dictionary = {}
 ## Status effects the owner's damage leaves on enemies: effect id -> stacks. Only described, in the tips of this item
 ## and of the owner's abilities that reach enemies (AbilityDef.reach); the mod's code applies them.
@@ -39,6 +44,9 @@ var triggers: Dictionary = {}
 var counts := ""
 ## Id of the active ability this item grants, or "".
 var ability := ""
+## Ability id -> how many more charges of it each copy gives an owner who has that ability, without raising its level:
+## {"dash": 1} for a second dash in a row.
+var charges: Dictionary = {}
 ## Ids of the telegraphed attacks (EnemyAttackDef) an enemy carrying this item uses; players get nothing from it.
 var enemy_attacks: Array = []
 ## Whether the director may give this item to enemies.
@@ -48,6 +56,9 @@ var enemy_allowed := true
 var archived := false
 ## Whether chests may give it. Off for a character's own weapons (CharacterDef.items).
 var chest_allowed := true
+## Id of the rarity by which chests and terminals give further copies of it to a player who has it already, whatever
+## `chest_allowed` says: how the inborn abilities grow. "" for never. Its own `rarity` is still what it looks like.
+var duplicates := ""
 ## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
 ## For what the game gives by itself, like the movement skills, weapons and the elites' own items. Off by default in chests and on enemies.
 ## One that is in a pack is still shown in the item browser, and in the character sheet apart from the items
@@ -87,20 +98,24 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	stats = d.get("stats", {})
 	mana_stats = d.get("mana_stats", {})
 	mana_neutral = clampf(float(d.get("mana_neutral", mana_neutral)), 0.0, 0.99)
+	growth = d.get("growth", {})
 	values = read_values(d.get("values", {}))
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))
 	droppable = bool(d.get("droppable", true))
 	enemy_allowed = bool(d.get("enemy_allowed", not hidden))
 	chest_allowed = bool(d.get("chest_allowed", not hidden))
+	duplicates = str(d.get("duplicates", ""))
 	archived = bool(d.get("archived", false))
 	if archived:
 		enemy_allowed = false
 		chest_allowed = false
+		duplicates = ""
 	hit_effects = d.get("hit_effects", {})
 	triggers = d.get("triggers", {})
 	counts = str(d.get("counts", ""))
 	ability = str(d.get("ability", ""))
+	charges = d.get("charges", charges)
 	max_copies = maxi(int(d.get("max_copies", 0)), 0)
 	characters = (d.get("characters", []) as Array).map(func(c: Variant) -> String: return FormerIds.hero(str(c)))
 	mounts = d.get("mounts", [])
@@ -118,27 +133,67 @@ func room(character: String, have: int) -> int:
 	return maxi(max_copies - have, 0) if max_copies > 0 else NO_LIMIT
 
 
+## Whether a chest may give it to a player who holds `have` copies.
+func found_with(have: int) -> bool:
+	return chest_allowed or (duplicates != "" and have > 0)
+
+
+## The rarity it is drawn and paid for by: `duplicates` of what only comes as a further copy, else its own.
+func drawn_as() -> String:
+	return duplicates if duplicates != "" and not chest_allowed else rarity
+
+
+## What this many copies add to a stat all the time (`stats` and `growth`).
+func gain(stat_id: String, copies: int) -> float:
+	return _grown(stats, stat_id, copies, growth.has(stat_id) and not mana_stats.has(stat_id))
+
+
+## What this many copies add to a stat while the owner's mana is full (`mana_stats` and `growth`).
+func mana_gain(stat_id: String, copies: int) -> float:
+	return _grown(mana_stats, stat_id, copies, growth.has(stat_id))
+
+
+func _grown(from: Dictionary, stat_id: String, copies: int, apart: bool) -> float:
+	if copies <= 0:
+		return 0.0
+	var one := float(from.get(stat_id, 0.0))
+	return one + float(growth[stat_id]) * (copies - 1) if apart else one * copies
+
+
+## The stats gain() is about: those of `stats`, then those that only `growth` names.
+func plain_stats() -> Array:
+	if growth.is_empty():
+		return stats.keys()
+	return stats.keys() + growth.keys().filter(func(id: String) -> bool: return not stats.has(id) and not mana_stats.has(id))
+
+
 ## What part of `mana_stats` the owner gets with this share of his mana left: 1 when full, below 0 under `mana_neutral`.
 func mana_share(full: float) -> float:
 	return (clampf(full, 0.0, 1.0) - mana_neutral) / (1.0 - mana_neutral)
 
 
-## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step).
+## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step, up to its end).
 func value(name: String, stacks: int) -> float:
 	return value_at(values.get(name, [0.0, 0.0, ""]), stacks)
 
 
-## A mod's {name: [first, each further, unit]} (or just a number) with every part filled in.
+## A mod's {name: [first, each further, unit, end]} (or just a number) with every part filled in; the end only where
+## there is one.
 static func read_values(raw: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for name: String in raw:
 		var v: Variant = raw[name]
 		if v is Array and not v.is_empty():
 			out[name] = [float(v[0]), float(v[1]) if v.size() > 1 else 0.0, str(v[2]) if v.size() > 2 else ""]
+			if v.size() > 3:
+				out[name].append(float(v[3]))
 		else:
 			out[name] = [float(v), 0.0, ""]
 	return out
 
 
 static func value_at(v: Array, stacks: int) -> float:
-	return v[0] + v[1] * maxi(stacks - 1, 0)
+	var out: float = v[0] + v[1] * maxi(stacks - 1, 0)
+	if v.size() < 4 or v[1] == 0.0:
+		return out
+	return minf(out, v[3]) if v[1] > 0.0 else maxf(out, v[3])

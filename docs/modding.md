@@ -605,8 +605,8 @@ never checked. Private repositories are not supported.
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
-| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with and find further copies of (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `growth`, `duplicates` and `charges` (since API 1.29, see [Levels](#levels)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
@@ -744,7 +744,8 @@ its tip and those of the owner's abilities with a `reach` describe them (your co
 - `DESC` explains behaviour, with `{name}` for each entry of `values`;
 - `LORE` follows in italics.
 
-`values` maps a name to `[first copy, each further copy, unit]`. The item's code reads the same numbers,
+`values` maps a name to `[first copy, each further copy, unit, limit]`; the last two may be left out, and the limit
+(since API 1.29) is where the number stops growing. The item's code reads the same numbers,
 so the text and the behaviour cannot drift apart:
 
 ```gdscript
@@ -1864,10 +1865,10 @@ api.item({"id": "skill_jump", "hidden": true, "innate": true, "stats": {"jump_he
 
 | Field | Meaning |
 | --- | --- |
-| `hidden` | Not shown as an item: not on the HUD's item strip, among the items of the character sheet or as a pickup. One that is in a pack still shows in the item browser and under "Врождённые способности" in the sheet, and on the ability bar if it grants no ability: put what your characters start with into the pack `innate`, with the rarity `innate`. Chests and enemies don't get it unless `chest_allowed` / `enemy_allowed` say so |
+| `hidden` | Not shown as an item: not on the HUD's item strip, among the items of the character sheet or as a pickup. One that is in a pack still shows in the item browser and under "Врождённые способности" in the sheet, and on the ability bar if it grants no ability: put what your characters start with into the pack `innate`, with the rarity `innate`. Chests and enemies don't get it unless `chest_allowed` / `enemy_allowed` say so; with `duplicates` chests give further copies to who has it (see [Levels](#levels)) |
 | `innate` | Every character starts every run with one copy, besides its own starting items |
 
-`"without": ["skill_slide"]` on a character keeps it from getting one of them. To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
+`sprint_pct` (since API 1.29) makes the sprint alone faster. `"without": ["skill_slide"]` on a character keeps it from getting one of them. To take a skill away from everyone, replace its item with one without the stat; to change it, edit the
 item's `stats` (`Content.items["skill_jump"].stats["jump_height"] = 2.0`).
 
 A body with the `sprint` stat that has been on the move for `AUTO_RUN_DELAY` seconds runs by itself; the sprint
@@ -2028,7 +2029,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | Field | Meaning |
 | --- | --- |
 | `mana_cost`, `cooldown` | Cooldown restores one charge |
-| `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first |
+| `charges`, `charges_per_extra_copy` | Base charges and extra ones per item copy after the first; an item can add some too, see [Levels](#levels) |
 | `upgrades` | What its level improves, see [Levels](#levels) |
 | `facts` | The numbers its tip and the character selection tell, see [Numbers in the tip](#numbers-in-the-tip) |
 | `predict` | `func(motor, frame, stats, stacks)`. Runs on both sides, so it may only read its arguments and change `motor` |
@@ -2089,21 +2090,54 @@ An ability's level is the number of copies of the items that grant it, the `stac
 top: `world.give_item(player, "spear")` raises the level of the spear. The HUD shows the level on the ability. With
 the character sheet open (Tab) the cursor is free, and over an ability it shows what the next level improves:
 
-- each entry of `upgrades`, `name: [at level 1, each further level, unit]`, like an item's `values`;
+- each entry of `upgrades`, `name: [at level 1, each further level, unit, limit]`, like an item's `values`. One that has
+  reached its limit is left out;
 - charges, if `charges_per_extra_copy` is set;
-- the `stats` of the hidden item that grants it. Innate skills without an ability (sprint, jump, slide) have only these.
+- the `stats` and `growth` of the hidden item that grants it. Innate skills without an ability (sprint, jump, slide) and
+  passives have only these, and the `values` that have a name (`ITEM_<ID>_UP_<NAME>`, else `UPGRADE_<NAME>`).
 
 ```gdscript
 api.ability({"id": "leap", "upgrades": {"damage": [40.0, 8.0], "stun": [1.0, 0.1, "UNIT_SECONDS"]}, "use": _use_leap})
-# lang/ru.json: "ABILITY_LEAP_STUN": "Оглушение"   ->   "Оглушение: 1 с → 1.1 с (+0.1 с за уровень)"
+# lang/ru.json: "ABILITY_LEAP_UP_STUN": "Оглушение"   ->   "Оглушение: 1 с → 1.1 с (+0.1 с за уровень)"
 
 func _use_leap(world: World, caster: Dictionary, level: int) -> void:
 	var def: AbilityDef = Content.abilities["leap"]
 	var damage := def.upgrade("damage", level)  # the same number the tip shows
 ```
 
-`upgrades` only describes: the ability's code has to read the numbers. A name is translated by `ABILITY_<ID>_<NAME>`,
-else by `UPGRADE_<NAME>` (the game has `DAMAGE`, `COOLDOWN`, `MANA_COST`, `REACH`).
+A name is translated by `ABILITY_<ID>_UP_<NAME>`, else by `UPGRADE_<NAME>` (the game has `DAMAGE`, `COOLDOWN`,
+`MANA_COST`, `REACH`, `RADIUS`, `TIME`, `RELOAD`, `DISTANCE`, `BURN`, `CHAIN_DAMAGE`, `CHAIN_REACH`, `SLOW_TIME`,
+`STUN_TIME`). Most of `upgrades` only describes: the ability's code has to read the numbers. Since API 1.29 the game itself
+reads these, on the server and in the owner's prediction alike, so they need no code:
+
+| Name | What it is at each level |
+| --- | --- |
+| `cooldown` | Seconds a charge takes to come back; the stat `cooldown_pct` is applied to it. Not for a weapon |
+| `radius` | Of the circle an ability with a `zone` is aimed with |
+| `damage`, `reach`, `reload` | Of a `weapon`: its damage, how far it goes, its `reload_time` |
+
+`def.at("radius", level, own)` is the number of a level, or `own` if `upgrades` does not name it. A number of `facts` that
+`upgrades` names too is shown at the level the player has.
+
+**Copies found in a run.** An inborn item comes with the character and no chest gives it. `duplicates`, the id of a rarity,
+lets chests and terminals give further ones, drawn by that rarity, to a player who has the item already:
+
+```gdscript
+api.item({"id": "my_leap", "pack": "innate", "rarity": "innate", "hidden": true, "droppable": false,
+	"ability": "leap", "duplicates": "white", "max_copies": 11})
+api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true, "droppable": false,
+	"stats": {"armor": 10.0, "surface_walk": 1.0}, "growth": {"armor": 3.0, "surface_walk": 0.0}, "duplicates": "green"})
+```
+
+- Nobody can take a copy of what he does not have: it stays on the ground, and he is told why. `world.give_item` gives
+  it all the same.
+- `growth` is what each further copy adds to a stat, in place of what the first one gives in `stats` or `mana_stats`. A
+  stat that is only in `growth` begins with the second copy.
+- `max_copies` ends it: no chest gives one more than that.
+- `"no_growth": ["skill_jump"]` on a character keeps copies of an item from it that would be of no use to it.
+- Core's come from the pack `innate`: attacks and movement white, passives and heavy abilities green, specials red.
+- `charges`, `{ability id: number}`, is for an item that gives more charges of an ability without raising its level:
+  `{"dash": 1}` lets who can dash do it twice in a row.
 
 ### Aiming
 
@@ -2612,7 +2646,7 @@ the bow: its arrow is a projectile, use `projectile.hit`).
   throw, from 0) and `hit.position`, so a full charge can do more: the spear's lightning is `_on_spear_hit` in
   `mods/core/main.gd`. The damage is tagged with `charge`.
 - The damage is tagged with `source` (the ability) and `weapon` (the class).
-- Bring your own `use` or `play` to change a part and call `Weapons.use(world, caster, def)` or
+- Bring your own `use` or `play` to change a part and call `Weapons.use(world, caster, def, level)` or
   `WeaponFx.play(player, def)` for the rest.
 - `p.play_throw()` throws the hero's polearm in one of five ways at random (`ThrowLayer.THROWS`; `p.play_cast()` has
   five too, `CastLayer.CASTS`).
@@ -2620,7 +2654,7 @@ the bow: its arrow is a projectile, use `projectile.hit`).
   a roped bundle at the left side of the waist (`WeaponBundle`, at most 5 are drawn; an empty one is a rope hanging down), `draw_time` is the hand taking the
   next one out of it (`ThrowLayer.draw`), and in a reload a ghost hand comes out of nothing above the shoulders for each
   thrown one, catches it and puts it away (`GhostReturn`). The return takes 1.2 s before the last `draw_time` of the
-  reload, less if the reload is shorter. More copies of the item add to the bundle with `charges_per_extra_copy`.
+  reload, less if the reload is shorter. More charges add to the bundle: `charges_per_extra_copy`, or the `charges` of another item.
 
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
@@ -3029,7 +3063,8 @@ the others. `world.objects.add(id, position)` places one by hand.
 
 The item does not go to the player who opened the object: it is thrown out to a random side, lands within 3 m, and
 lies there turning and glowing in its rarity's colour (as the mod's `icons/<id>.png` or `.svg`; without an icon, a shard)
-until anybody takes it with the interact key. That fires `item.picked`. A `hidden` item goes to the opener at once.
+until anybody takes it with the interact key. That fires `item.picked`. A `hidden` item goes to the opener at once,
+unless it has `duplicates`: a copy of an inborn one flies out like the rest.
 
 ### Altars
 

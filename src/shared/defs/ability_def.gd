@@ -13,9 +13,11 @@ var mana_cost := 0.0
 var cooldown := 1.0
 var charges := 1
 var charges_per_extra_copy := 0
-## What its level improves: name -> [at level 1, each further level, unit]. The level is the number of copies of the
-## items that grant it (Abilities.owned, `stacks` below) and has no top. The mod's code reads the numbers with
-## upgrade() and the HUD's tip shows them, so both always agree.
+## What its level improves: name -> [at level 1, each further level, unit, the number it stops at]; the last one may be
+## left out. The level is the number of copies of the items that grant it (Abilities.owned, `stacks` below) and has no
+## top. The mod's code reads the numbers with upgrade() and the HUD's tip shows them, so both always agree. A fact
+## (`facts`) of the same name is shown as it is at the player's level. The game itself reads some of them (at): "cooldown"
+## of what is not a weapon, "damage" and "reload" of a `weapon`, "reach" of one that hits at once, "radius" of a `zone`.
 var upgrades: Dictionary = {}
 ## The numbers its tip and the character selection tell, in this order, after those of its weapon:
 ## {"name": String, "value": float, "unit": String = "", "count": int = 1, "damage": bool = name == "damage"}.
@@ -141,7 +143,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 		# By id: a function that holds the definition itself would keep it alive for ever.
 		var own := id
 		if not use.is_valid():
-			use = func(world: World, caster: Dictionary, _stacks: int) -> void: Weapons.use(world, caster, Content.abilities[own])
+			use = func(world: World, caster: Dictionary, stacks: int) -> void: Weapons.use(world, caster, Content.abilities[own], stacks)
 		if not play.is_valid():
 			play = func(p: Player) -> void: WeaponFx.play(p, Content.abilities[own])
 
@@ -163,6 +165,29 @@ func upgrade(name: String, level: int) -> float:
 	return ItemDef.value_at(upgrades.get(name, [0.0, 0.0, ""]), level)
 
 
+## The same for a number the ability has anyway: `own` when its level does not change it.
+func at(name: String, level: int, own: float) -> float:
+	return upgrade(name, level) if upgrades.has(name) else own
+
+
+## Radius of its circle on the ground (`zone`) at this level.
+func zone_at(level: int) -> float:
+	return at("radius", level, zone)
+
+
+## Its weapon's seconds of reload, its reach, and what one hit deals in the hands of a body with these stats.
+func reload_at(level: int) -> float:
+	return maxf(at("reload", level, weapon.reload_time), 0.05)
+
+
+func weapon_reach(level: int) -> float:
+	return at("reach", level, weapon.reach)
+
+
+func weapon_damage(level: int, stats: Dictionary) -> float:
+	return weapon.damage_of(stats, at("damage", level, weapon.damage))
+
+
 ## What one of "extra_rounds" is for it: "round", one more to throw (a throwing weapon: its magazine is its pace);
 ## "repeat", the attack goes off once more by itself (Abilities.repeats); "" for all but the primary attack.
 func extra_round() -> String:
@@ -171,9 +196,9 @@ func extra_round() -> String:
 	return "round" if weapon and weapon.kind == "throwing" else "repeat"
 
 
-## `rounds`: the owner's "extra_rounds".
-func max_charges(stacks: int, rounds: int = 0) -> int:
-	var extra := charges_per_extra_copy * maxi(stacks - 1, 0) + (rounds if extra_round() == "round" else 0)
+## `rounds`: the owner's "extra_rounds". `more`: what other items add (Abilities.more_charges).
+func max_charges(stacks: int, rounds: int = 0, more: int = 0) -> int:
+	var extra := charges_per_extra_copy * maxi(stacks - 1, 0) + (rounds if extra_round() == "round" else 0) + more
 	return weapon.top(extra) if weapon else charges + extra
 
 

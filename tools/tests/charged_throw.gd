@@ -18,6 +18,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("server")
+	Content.register_item(ItemDef.new({"id": "test_spear", "charges": {"spear_throw": 1}}, "test"))
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
@@ -304,7 +305,7 @@ func _spear() -> WeaponDef:
 func _player() -> Player:
 	_peer += 1
 	var p := _world._create_player(_peer + 100, "T%d" % _peer, false, SKY)
-	p.items = {"spear": 3, "ghost_hand": 1, "ghost_grasp": 1, "skill_dash": 1}
+	p.items = {"spear": 1, "test_spear": 2, "ghost_hand": 1, "ghost_grasp": 1, "skill_dash": 1}
 	p.recompute_stats()
 	p.mana = p.stats["max_mana"]
 	return p

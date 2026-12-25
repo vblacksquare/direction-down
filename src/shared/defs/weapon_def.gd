@@ -146,9 +146,10 @@ func top(extra: int) -> int:
 	return magazine + extra if magazine > 0 else 1
 
 
-## What one hit deals in the hands of a body with these stats.
-func damage_of(stats: Dictionary) -> float:
-	var out := damage
+## What one hit deals in the hands of a body with these stats. own: its damage at the ability's level
+## (AbilityDef.weapon_damage).
+func damage_of(stats: Dictionary, own: float = damage) -> float:
+	var out := own
 	for stat: String in scaling:
 		out += float(scaling[stat]) * float(stats.get(stat, 0.0))
 	return out
@@ -208,15 +209,16 @@ func spend(s: Array, gauge: float = 0.0) -> void:
 			s[RELOAD] = cool_time
 
 
-## The player asks for a reload before the magazine is empty.
-func start_reload(s: Array) -> void:
+## The player asks for a reload before the magazine is empty. reload: its seconds at the ability's level
+## (AbilityDef.reload_at), here and below.
+func start_reload(s: Array, reload: float = reload_time) -> void:
 	if magazine > 0 and int(s[ROUNDS]) < int(s[TOP]) and float(s[RELOAD]) <= 0.0 and float(s[WAIT]) <= 0.0 \
 			and not winding(s):
-		s[RELOAD] = reload_time
+		s[RELOAD] = reload
 
 
 ## `time`: seconds passed, times the attack speed.
-func recharge(s: Array, time: float) -> void:
+func recharge(s: Array, time: float, reload: float = reload_time) -> void:
 	# What is on its way out of the hand or the barrel first: nothing cools or reloads meanwhile.
 	var idle := float(s[WAIT]) <= 0.0
 	s[WAIT] = maxf(float(s[WAIT]) - time, 0.0)
@@ -235,22 +237,22 @@ func recharge(s: Array, time: float) -> void:
 			s[RELOAD] = float(s[RELOAD]) - time
 			if s[RELOAD] <= 0.0:
 				s[ROUNDS] = int(s[ROUNDS]) + 1 if reload_single else int(s[TOP])
-				s[RELOAD] = reload_time if int(s[ROUNDS]) < int(s[TOP]) else 0.0
+				s[RELOAD] = reload if int(s[ROUNDS]) < int(s[TOP]) else 0.0
 		elif int(s[ROUNDS]) < 1 and float(s[WAIT]) <= (draw_time if kind == "throwing" else 0.0):
 			# The last one has left the hand: there is nothing to take, so the reload begins.
 			s[WAIT] = 0.0
-			s[RELOAD] = reload_time
+			s[RELOAD] = reload
 
 
 ## Throwing: seconds before the end of the reload when everything is back in the bundle: the rest of it the hand
 ## takes the first one out again.
-func stowed_at() -> float:
-	return minf(draw_time, reload_time * 0.5)
+func stowed_at(reload: float = reload_time) -> float:
+	return minf(draw_time, reload * 0.5)
 
 
 ## Throwing: seconds before the end of the reload when what was thrown sets off back.
-func recall_at() -> float:
-	return minf(stowed_at() + RETURN_TIME, reload_time)
+func recall_at(reload: float = reload_time) -> float:
+	return minf(stowed_at(reload) + RETURN_TIME, reload)
 
 
 ## Throwing: whether one is in the hand, ready or on its way out of it.

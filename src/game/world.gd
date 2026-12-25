@@ -1210,6 +1210,15 @@ func ref_stacks(r: Dictionary, item_id: String) -> int:
 	return int(enemies.items[r.id].get(item_id, 0)) if r.id < enemies.size else 0
 
 
+## The level of an ability in the hands of this body: the copies of the items that grant it, at least 1. What an
+## ability's `use` is told as its stacks, for code that has only the body.
+func ref_level(r: Dictionary, ability: String) -> int:
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p.level_of(ability) if p else 1
+	return maxi(int(Abilities.owned(enemies.items[r.id]).get(ability, 1)), 1) if r.kind == "enemy" and r.id < enemies.size else 1
+
+
 ## Returns true if this damage killed the target.
 func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 	if r.kind == "player":
@@ -2876,9 +2885,9 @@ func _client_event(e: Array) -> void:
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
-				if def and not def.hidden:
+				if def and (not def.hidden or def.duplicates != ""):
 					hud.pickup(def)
-					var rarity: RarityDef = Content.rarities.get(def.rarity)
+					var rarity: RarityDef = Content.rarities.get(def.drawn_as())
 					if rarity and rarity.pickup_sound != "":
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
@@ -3085,7 +3094,7 @@ func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 		return
 	var origin := p.eye()
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
-		var end := _level_ray_end(origin, dir, w.reach)
+		var end := _level_ray_end(origin, dir, def.weapon_reach(p.level_of(def.id)) if def else w.reach)
 		if feel:
 			feel.shot(origin, end, Impact.NORMAL)
 		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),

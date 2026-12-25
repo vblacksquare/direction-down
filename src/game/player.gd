@@ -273,6 +273,11 @@ func owned_abilities() -> Dictionary:
 	return _owned
 
 
+## The level of an ability it has: the copies of what grants it.
+func level_of(ability: String) -> int:
+	return maxi(int(owned_abilities().get(ability, 1)), 1)
+
+
 func recompute_stats() -> void:
 	var old_max := float(stats.get("max_health", 0.0))
 	var hero: CharacterDef = Content.characters.get(character)
@@ -374,7 +379,7 @@ func _follow_mana() -> void:
 		for entry: Array in _mana_items:
 			var def: ItemDef = entry[1]
 			if def.mana_stats.has(stat_id):
-				v += float(def.mana_stats[stat_id]) * int(items.get(entry[0], 0)) * def.mana_share(full)
+				v += def.mana_gain(stat_id, int(items.get(entry[0], 0))) * def.mana_share(full)
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
@@ -634,10 +639,10 @@ func _apply_frame(frame: Array, delta: float) -> void:
 	for id in used:
 		var def: AbilityDef = Content.abilities[id]
 		var me := {"kind": "player", "id": peer_id}
-		var stacks := int(Abilities.owned(items).get(id, 1))
+		var stacks := level_of(id)
 		if def.use.is_valid():
 			def.use.call(world, me, stacks)
-			for wait in Abilities.repeats(def, stats, attack_speed()):
+			for wait in Abilities.repeats(def, stats, attack_speed(), stacks):
 				world.after(wait, _use_again.bind(def, stacks))
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
@@ -675,7 +680,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	_fit_body()
 	motor["time_rate"] = time_rate()
 	delta *= float(motor["time_rate"])
-	Abilities.recharge(ability_state, delta, attack_speed())
+	Abilities.recharge(ability_state, delta, attack_speed(), owned_abilities())
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
@@ -1063,7 +1068,7 @@ func _sample_input(delta: float) -> Array:
 			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
 				# A weapon that a mod holds back says so; one that only lacks mana stays silent.
-				if Abilities.check(self, def, int(Abilities.owned(items).get(id, 1))).cancel:
+				if Abilities.check(self, def, level_of(id)).cancel:
 					Sfx.play("ability_denied")
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
@@ -1107,7 +1112,7 @@ func _choose_zone(def: AbilityDef, placed: bool) -> bool:
 func _refused(def: AbilityDef) -> bool:
 	if not def.hold and int(ability_state[def.id][0]) < 1:
 		return true
-	var terms := Abilities.check(self, def, int(Abilities.owned(items).get(def.id, 1)))
+	var terms := Abilities.check(self, def, level_of(def.id))
 	return terms.cancel or (mana < terms.mana and not Abilities.infinite_mana)
 
 
@@ -1548,7 +1553,7 @@ func show_ability(def: AbilityDef) -> void:
 		kick_camera(def.impact.kick)
 	if def.play.is_valid():
 		def.play.call(self)
-		for wait in Abilities.repeats(def, stats, attack_speed()):
+		for wait in Abilities.repeats(def, stats, attack_speed(), level_of(def.id)):
 			_show_again(def, wait)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
 			var at := position + Vector3(0.0, 0.9 * size_scale(), 0.0)

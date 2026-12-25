@@ -84,7 +84,7 @@ func _check_own_packs() -> void:
 	var anna := _enter(1, "Anna", ["brink", "vows"])
 	var boris := _enter(2, "Boris", ["harvest", "vows"])
 	var all: Array = _optional()
-	all.append("base")
+	all.append_array(["base", "innate"])  # of the inborn ones: further copies of what they have
 	all.sort()
 	for p: Player in [anna, boris]:
 		var found: Array = _drawn(p).keys()

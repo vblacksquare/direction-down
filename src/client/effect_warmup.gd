@@ -489,7 +489,7 @@ func _play_mod(id: String, side: Vector3) -> void:
 static func _items() -> Array[ItemDef]:
 	var out: Array[ItemDef] = []
 	for def: ItemDef in Content.items.values():
-		if def.chest_allowed and def.pack != "" and not def.hidden:
+		if def.pack != "" and (def.chest_allowed and not def.hidden or def.duplicates != ""):
 			out.append(def)
 	return out
 

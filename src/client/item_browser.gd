@@ -161,6 +161,11 @@ func show_item(id: String) -> void:
 	if ability:
 		_details.add_child(_text(Describe.ability(ability, 1), UiStyle.text_dim))
 	_details.add_child(_rich(Describe.item(def, 1)))
+	if def.duplicates != "":
+		var grows := Describe.ability_upgrades(ability, {def.id: 1}) if ability else Describe.skill_upgrades(def, 1)
+		if not grows.is_empty():
+			_details.add_child(_text(tr("ITEMS_GROWS"), UiStyle.spirit))
+			_details.add_child(_rich("\n".join(grows)))
 	for line in sources(def, _left_out()):
 		_details.add_child(_text(line, UiStyle.text_dim))
 	Hooks.emit("items.page", {"screen": self, "item": def, "known": true, "box": _details})
@@ -180,6 +185,8 @@ static func sources(def: ItemDef, without: Array = []) -> PackedStringArray:
 			out.append(Describe.t("ITEMS_FROM_CHARACTERS").format([", ".join(names)]))
 	if def.chest_allowed and Achievements.is_open("item", def.id) and chance(def.pack, without) > 0.0:
 		out.append(Describe.t("ITEMS_FROM_CHESTS"))
+	elif def.duplicates != "" and chance(def.pack, without) > 0.0:
+		out.append(Describe.t("ITEMS_FROM_DUPLICATES").format([Content.rarity_name(def.duplicates)]))
 	for giver: AchievementDef in Unlocks.givers("item", def.id):
 		if not Achievements.earned(giver.id):
 			out.append(Describe.t("ITEMS_FROM_ACHIEVEMENT") % Describe.label(giver.desc_key, giver.id))

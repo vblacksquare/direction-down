@@ -68,6 +68,7 @@ func _starting(p: Player, character_id: String) -> Dictionary:
 
 ## Server: how many copies of an item a player may be given now, and why none ({"count": int, "why": translation key}):
 ## ItemDef.max_copies and characters, then the hook "item.before_take". reason: "give", "pickup", "pass" or "check".
+## What only comes as a further copy (ItemDef.duplicates) is nothing for who has none of it, unless it is given.
 func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary:
 	var def: ItemDef = Content.items.get(item_id)
 	var have := int(p.items.get(item_id, 0))
@@ -75,6 +76,9 @@ func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary
 	var n := mini(count, room)
 	var why := "HUD_ITEM_MAX" if def == null or def.characters.is_empty() or p.character in def.characters \
 		else "HUD_ITEM_CHARACTER"
+	if def and reason != "give" and not def.chest_allowed and def.duplicates != "" and n > 0 and not grows(p, def):
+		n = 0
+		why = "HUD_ITEM_CHARACTER"
 	if n > 0 and Hooks.has_handlers("item.before_take"):
 		var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "item": item_id, "count": n,
 			"reason": reason, "why": "HUD_ITEM_REFUSED", "cancel": false}
@@ -82,6 +86,16 @@ func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary
 		n = 0 if ctx.cancel else mini(int(ctx.count), room)
 		why = str(ctx.why)
 	return {"count": maxi(n, 0), "why": why if n <= 0 else ""}
+
+
+## Whether a further copy of an inborn item (ItemDef.duplicates) raises what this player has: he has it, may have more of
+## it, and it is of use to his character (CharacterDef.no_growth).
+func grows(p: Player, def: ItemDef) -> bool:
+	var have := int(p.items.get(def.id, 0))
+	if def.duplicates == "" or have < 1 or def.room(p.character, have) < 1:
+		return false
+	var hero: CharacterDef = Content.characters.get(p.character)
+	return hero == null or def.id not in hero.no_growth
 
 
 ## Server: a short line on the screen of the player: why it did not take something.

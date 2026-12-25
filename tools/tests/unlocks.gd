@@ -250,7 +250,7 @@ func _check_heroes() -> void:
 			_world.unlocks.skin_of(p)], [true, hero[2]])
 		if hero[0] == "hex":
 			_check("... no mortar, a second leap", [p.ability_state.keys() == usual.filter(
-				func(a: String) -> bool: return a != "mortar_shot"), int(p.items.hex_leap)], [true, 2])
+				func(a: String) -> bool: return a != "mortar_shot"), int(p.ability_state.wall_leap[2])], [true, 2])
 		else:
 			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("ruda_hoard"),
 				health - float(p.stats.max_health)], [usual, false, 30.0])

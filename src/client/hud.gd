@@ -886,7 +886,7 @@ func _emit_update(p: Player) -> void:
 		var def: AbilityDef = Content.abilities[id]
 		var s: Array = p.ability_state[id]
 		abilities.append({"id": id, "name": tr(def.name_key), "key": AbilityBinds.tag_text(id), "charges": int(s[0]),
-			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats),
+			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats, p.level_of(id)),
 			"mana_cost": Abilities.cost_of(def, p.stats)})
 	var effects: Array = []
 	for e: int in p.effects:
@@ -1153,13 +1153,15 @@ func pickup(def: ItemDef) -> void:
 		c.queue_free()
 	var icon := HudWidgets.ItemIcon.new(def, 1, HudWidgets.PickupLook.ICON)
 	_pickup_icon.add_child(icon)
-	var tier := HudWidgets.PickupLook.tier_of(def.rarity)
+	var tier := HudWidgets.PickupLook.tier_of(def.drawn_as())
 	_pickup_rarity.text = Content.rarity_name(def.rarity).to_upper()
 	_pickup_rarity.visible = tier > 0
 	_pickup_rarity.add_theme_color_override("font_color", Color(color, 0.85))
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
+	if def.duplicates != "":
+		_pickup_name.text += " · " + Describe.level(stacks).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
-	_pickup_text.text = Describe.short(def, stacks)
+	_pickup_text.text = Describe.short(def, stacks, p.stats if p else {})
 	_pickup_text.visible = _pickup_text.text != ""  # _arrange hides it where there is no room
 	var long := _pickup_text.get_theme_font("font").get_string_size(_pickup_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT

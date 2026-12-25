@@ -45,7 +45,7 @@ func pulse(p: Player, def: AbilityDef, end: Vector3) -> void:
 		if def.weapon.loop_sound != "":
 			Sfx.loop(def.weapon.loop_sound, b.node)
 		_beams[p.peer_id] = b
-	b.reach = def.weapon.reach
+	b.reach = def.weapon_reach(p.level_of(def.id))
 	b.mark = def.weapon.mark
 	b.goal = end
 	b.left = def.weapon.interval / p.attack_speed() + LINGER
@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 func _draw(p: Player, def: AbilityDef) -> Node3D:
 	var own := p.vfx_id("beam", def)
 	if Content.vfx.has(own):
-		var drawn := Fx.show(own, self, {"color": def.color, "player": p, "reach": def.weapon.reach}) as Node3D
+		var drawn := Fx.show(own, self, {"color": def.color, "player": p, "reach": def.weapon_reach(p.level_of(def.id))}) as Node3D
 		if drawn:
 			return drawn
 	var shaft := MeshInstance3D.new()

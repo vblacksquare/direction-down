@@ -434,6 +434,10 @@ func _pickup(around: Vector3, reach: float) -> Dictionary:
 	var best_d := reach
 	for entry: Dictionary in world.pickups.list.values():
 		var d := _flat(around, entry.pos)
+		var item: ItemDef = Content.items.get(entry.item)
+		# A further copy of what only another hero has.
+		if item and not item.chest_allowed and item.duplicates != "" and not world.builds.grows(p, item):
+			continue
 		if d < best_d and _allowed("pickup%d" % entry.id):
 			best_d = d
 			best = _goal("pickup", entry.pos, "pickup%d" % entry.id)
@@ -1067,7 +1071,7 @@ func _throw_grasp(id: String, def: AbilityDef, pressed: Array) -> void:
 			continue
 		var n := 0
 		for other: Dictionary in threats:
-			if Vector2(other.at.x - t.at.x, other.at.z - t.at.z).length() < def.zone:
+			if Vector2(other.at.x - t.at.x, other.at.z - t.at.z).length() < def.zone_at(p.level_of(id)):
 				n += 1
 		if t.boss or t.elite:
 			n += 3
