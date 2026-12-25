@@ -1,0 +1,67 @@
+{
+  "models": [
+    {
+      "file": "backbone_a.glb",
+      "min_distance": 700,
+      "max_distance": 1800,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "backbone_b.glb",
+      "min_distance": 1600,
+      "max_distance": 3400,
+      "count": [
+        0,
+        1
+      ]
+    },
+    {
+      "file": "waist.glb",
+      "min_distance": 1300,
+      "max_distance": 2900,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "needles_a.glb",
+      "min_distance": 700,
+      "max_distance": 2200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "needles_b.glb",
+      "min_distance": 1400,
+      "max_distance": 3600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "shore_a.glb",
+      "min_distance": 2400,
+      "max_distance": 3900,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "shore_b.glb",
+      "min_distance": 2000,
+      "max_distance": 3600,
+      "count": [
+        1,
+        2
+      ]
+    }
+  ]
+}

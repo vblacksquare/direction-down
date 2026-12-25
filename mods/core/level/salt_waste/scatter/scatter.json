@@ -1,0 +1,18 @@
+{
+  "flower": [
+    "salt_bloom_a.glb",
+    "salt_bloom_b.glb"
+  ],
+  "bush": [
+    "salt_tuft_a.glb",
+    "salt_tuft_b.glb"
+  ],
+  "pebble": [
+    "salt_shards_a.glb",
+    "salt_shards_b.glb"
+  ],
+  "debris": [
+    "salt_bones.glb",
+    "salt_bone_one.glb"
+  ]
+}
