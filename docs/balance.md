@@ -372,6 +372,6 @@ Why level 20: most journeys end by minute 45, and that is about when a solo hero
 met in a long run and not only on paper. With 15 the levels of the second planet came three times as slow already; with
 30 nobody would have seen five.
 
-What a level gives is left as it was. A level of damage adds 20% of the first level's damage to nearly every ability,
+What a level gives is left as it was. A level of damage adds 20% of the first level's damage to nearly every ability (27% to Ruda's beam),
 and the other numbers of one level (radius, time, cooldown) come with it, so one choice is worth as much as before;
 there are only fewer of them.
