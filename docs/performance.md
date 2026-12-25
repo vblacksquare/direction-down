@@ -19,6 +19,7 @@ about.
 | `tools/tests/perf.sh client [enemies] [frames]` | CPU time of the client's scripts per frame |
 | `tools/tests/perf.sh horde [last size] [players]` | the server's tick with a growing pack of spiders (to 10,000) after running players: a CSV row per size, the best of `RUNS=3` runs; `--picture=PATH` draws the pack from above, `--load=3` runs it as an overloaded server does |
 | `tools/tests/perf.sh horde_client [enemies] [frames]` | CPU time of the client's scripts per frame with such a pack |
+| `tools/tests/perf.sh shots [enemies] [options]` | a fight with a crowd that shoots (1,000 wisps), on a client that draws with no window and its own server: the frame, the graphics card, each view's own time, each part of the picture taken out by turns; `WIDTH`, `HEIGHT`, `PROJECT=dir` for an older copy ([a crowd that shoots](#a-crowd-that-shoots)) |
 | `tools/tests/perf.sh level [enemies] [stages]` | a change of level: how long each part takes and the longest frame |
 | `tools/tests/perf.sh levelhash [seeds]` | checksums of the worlds made of some seeds, to prove a change did not alter them |
 | `tools/tests/perf.sh render` | draw calls, triangles, materials and lights in front of a camera on both planets |
@@ -213,10 +214,10 @@ At 10,000 the drawing and animating went from 15.7 to 2.2 ms, the health bars fr
 Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 
 - an enemy with nothing going on is drawn by `EnemyHordeView`: the graphics card moves it between two words of the
-  server and plays its stride, by the same sum as the script path, so it looks the same. Whatever happens to it (a
-  hit, a shove, an attack, an effect close by, an appearance, a mod's look, a place between the camera and the hero)
-  brings it back to the script path for as long as it shows. Elites, flyers, chargers, types drawn by a mod's scene
-  and allies stay there, as do all of them while the ground moves under them (a level with movers);
+  server and plays its stride and its plain attacks, by the same sum as the script path, so it looks the same. Whatever
+  else happens to it (a hit, a shove, a telegraphed attack, an effect close by, an appearance, a mod's look, a place
+  between the camera and the hero) brings it back to the script path for as long as it shows, in the middle of an
+  attack too. Elites, chargers, types drawn by a mod's scene and allies stay there, as do all of them while the ground moves under them (a level with movers);
 - what asks for the enemies near a point goes by a grid (`EnemyCells`);
 - only those within 30 m of the camera cast shadows: all of them in every shadow cascade cost the graphics card several
   times what drawing them does;
@@ -226,6 +227,25 @@ Above 600 enemies (until fewer than 450, `EnemyView.HORDE_FROM`):
 - the minimap counts a square of 4 m with a dozen or more as one point;
 - a far enemy heard of seldom is carried on along its last way till the next word of it, so the crowd flows; one that
   turned meanwhile swings over to where it is.
+
+### A crowd that shoots
+
+A thousand wisps launch and land about 450 fireballs a second, all at one player. TABLE_HERE
+
+- `ShotFlights`: a shot of light (a ball that glows, with no trail and no view of its own) is written once, when it is
+  launched, and flown by the graphics card by the same sum as the server's (`shot_flight.gdshader`). The script looks at
+  each about ten times a second: whether it ran into something or is over. Solid shots, those on their way back and
+  those with a trail or a view are moved by hand every frame, and so are all of them while a mod handles
+  `projectile.draw`.
+- A shot fades within 3 m of the camera and is gone at 1.2 m. Those that come from behind the player fly through it, and
+  each covered the whole screen with a layer to blend.
+- Hits and bursts in one place leave one mark on the ground, which glows anew (`GroundTracks.SPOT`). They lay in a pile
+  before, up to 192 over each other under the player's feet: the dearest thing on the screen after the ground itself.
+- Of the hits on the player himself ten at once and 24 a second are drawn (`EffectLoad.roll_hit`, only while "reduce
+  effects in chaos" is on). The rest could not be told apart, and hid him.
+- The screen's refresh rate is asked once and again when the window moves (`Graphics.refresh_rate`), not twice a frame:
+  on macOS the system answers from another process, mostly in 40 us and now and then in 40 ms.
+- The prices over the objects of the map are looked at every frame within 40 m, further off by turns.
 
 ### What is given up, and what is not done
 
