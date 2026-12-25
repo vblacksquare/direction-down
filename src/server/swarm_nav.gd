@@ -486,16 +486,30 @@ func invalidate(area: Rect2) -> void:
 
 ## The way on for an enemy of type `t` at p after the player `peer`, or ZERO if there is none (yet).
 func direction(t: int, p: Vector3, peer: int) -> Vector3:
+	ask(t, peer)
+	return direction_now(t, p, peer)
+
+
+## direction() of a field that is there already, on any thread. ask() has to follow on the main one, or it is dropped.
+func direction_now(t: int, p: Vector3, peer: int) -> Vector3:
 	var c := class_of[t]
 	if c < 0 or not _leader.has(peer):
 		return Vector3.ZERO
+	var field: Field = _fields.get(_leader[peer] * 16 + c)
+	return field.direction(p, _classes[c][0] == CLIMB_RISE) if field else Vector3.ZERO
+
+
+## Sees to it that there is a field for bodies of type t after `peer`, and that it is kept.
+func ask(t: int, peer: int) -> void:
+	var c := class_of[t]
+	if c < 0 or not _leader.has(peer):
+		return
 	var key: int = _leader[peer] * 16 + c
 	var field: Field = _fields.get(key)
 	if field == null:
 		field = Field.new(level, _classes[c][0], _classes[c][1])
 		_fields[key] = field
 	field.used = _step
-	return field.direction(p, _classes[c][0] == CLIMB_RISE)
 
 
 ## Fields being kept, and how many of them are still being built.

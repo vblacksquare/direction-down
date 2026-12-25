@@ -3,8 +3,10 @@ extends RefCounted
 ## Server: more cores of the processor for a tick that has grown long, given back once it is short again.
 ##
 ## The tick itself stays on one thread: its rules, hooks and dice come in one order. What it hands out (split) is
-## arithmetic that only reads the match: the enemies' packets for every client (EnemyReplicator), the players' records,
-## the ways of the projectiles (ProjectileAhead). Each gives the same bytes on any number of cores.
+## arithmetic that reads the match, and writes only what is the enemy's own: what the enemies' step has to know of each
+## (EnemyScout), how each gets to where it decided to go (EnemyMover), the enemies' packets for every client
+## (EnemyReplicator), the players' records, the ways of the projectiles (ProjectileAhead). Each gives the same bytes on
+## any number of cores.
 ##
 ## Threads of its own, not the engine's pool: the next level is made on that one during a match, and a tick must not
 ## queue behind it. Not processes either: each would be the whole game in memory once more, for the same gain.
@@ -36,10 +38,16 @@ const SETTLE := 3
 const SHARED := {
 	"res://src/server/enemy_replicator.gd": ["_all_for", "_crowd_for", "_record", "_add_mask", "_moves_packet",
 		"_new_packet"],
+	"res://src/server/enemy_scout.gd": ["take", "run", "_blocked", "_probe", "take_ageing", "age"],
+	"res://src/server/enemy_mover.gd": ["take", "take_turn", "look_ahead", "_carried", "run", "_move", "_separation",
+		"_set_back", "_holds_up", "_round", "_scan_bodies", "_top", "_walk", "_leap", "_climb", "_way_past", "_along_face",
+		"_wall_dir", "_fly", "_cling", "_walk_under"],
+	"res://src/server/swarm_nav.gd": ["direction_now", "blocked", "_probe", "rise_of", "widen_of"],
 	"res://src/server/projectile_ahead.gd": ["_look"],
 	"res://src/server/projectile_world.gd": ["_body_at", "index_enemies"],
-	"res://src/server/enemy_world.gd": ["near_slots", "radius_of", "height_of"],
-	"res://src/game/level.gd": ["height_at", "outer_wall_height", "in_roof", "_cell_of"],
+	"res://src/server/enemy_world.gd": ["near_slots", "radius_of", "height_of", "_step_effects"],
+	"res://src/game/level.gd": ["height_at", "outer_wall_height", "in_roof", "_cell_of", "hover_at", "stacked_at", "over_roof",
+		"ceiling"],
 	"res://src/shared/enemy_codec.gd": ["quantize", "encode_record", "encode_slots", "write_move"],
 	"res://src/shared/projectile_motion.gd": ["advance", "blocked"],
 	"res://src/shared/enemy_body.gd": ["core"],
@@ -164,6 +172,14 @@ func split(count: int, work: Callable) -> void:
 	for k in range(1, shares):
 		_hands[k - 1].work = Callable()
 	_spent += Time.get_ticks_usec() - started
+
+
+## Before several threads write to arrays, each to its own places: whoever has made a copy of one shares it until the next
+## write, which makes it a new one, and two threads must not both do that.
+static func detach(arrays: Array) -> void:
+	for of: Variant in arrays:
+		if of.size() > 0:
+			of[0] = of[0]
 
 
 ## At most this many shares are made of a piece of work.

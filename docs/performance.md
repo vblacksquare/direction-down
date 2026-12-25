@@ -76,26 +76,46 @@ ticks are short again. `"cores"` in `server.cfg` or `--cores=N` limits that, 1 k
 They are threads of the same process. A process more would be the whole game in memory once more (some 360 MB) and would
 need the match sent to it every tick.
 
-Shared among them is work that only reads the match and does sums:
+Shared among them is work that reads the match and does sums:
 
+- the enemies' movement (`EnemyMover`), the greater part of their step: out of each other, along walls and up them, over
+  backs, through the air;
+- what the step has to know of every enemy before it decides (`EnemyScout`): the nearest player, whether the straight way
+  there is open, whether an effect is about to do something;
 - the enemies' records and the packets of every client (`EnemyReplicator`), and the players' records;
 - the ways of the projectiles (`ProjectileAhead`): most of them meet nothing in a tick. Those that may meet something fly
   the usual way, one after another.
 
-**The enemies' own step stays on one core**, and it is the greater part of a tick: each enemy goes by where those before
-it have just moved to, mods' hooks run in the middle of it, and the dice are thrown in one order. So more cores make the
-tick of a big match shorter by a fifth to a quarter, not several times.
+**What the enemies decide stays on one core**, one enemy after another: attacks, behaviours, effects that do something,
+moods and swarms. Mods' hooks run in the middle of it, and the dice are thrown in one order. The cheap step of a horde
+stays there too.
 
-A server tick, ms (`perf.sh server`, the median tick, the better of two runs by turns, M5 Max, 25 December 2026):
+Enemies that move at the same time cannot go by where the others have just got to, as they did when they moved one by one.
+All at once, a crowd sinks into itself: two step into the same gap. So a share moves in four turns (`EnemyMover.TURNS`),
+each by where the turns before got to, and within a turn each goes by where the others are heading. Of the touching pairs
+in a mixed crowd pressing on a player so many are too deep in each other (over twice the "enemy_overlap" rule):
 
-| Enemies | Players | 1 core | 4 cores | Packets to the clients | Projectiles |
-|---:|---:|---:|---:|---:|---:|
-| 300 | 2 | 4.2 | 3.7 | 0.15 → 0.10 | 0.5 → 0.3 |
-| 600 | 8 | 8.1 | 6.3 | 0.95 → 0.27 | 1.5 → 0.7 |
-| 1,000 | 16 | 16.3 | 11.6 | 2.8 → 0.8 | 3.7 → 1.5 |
-| 2,500 | 10 | 43.3 | 34.4 | 5.7 → 2.0 | 6.6 → 2.6 |
+| Enemies | One by one, before | Four turns | All at once |
+|---:|---:|---:|---:|
+| 36 | 5.4% | 6.6% | 9.1% |
+| 120 | 31.4% | 32.1% | 37.6% |
 
-8 cores were no quicker than 4 here. At 300 enemies and 2 players the gain is within what two runs differ by.
+They attack as often. A horde of 2,000 spiders is as before (contact, heap, sunk), one of 10,000 has about a tenth more of
+them within 8 m of its player. It is done in this way on one core as well, or the match would depend on how many
+there are.
+
+A server tick, ms (`perf.sh server`, the median tick, the best of two or three runs by turns, M5 Max, 25 December 2026).
+"Before" is the version that moved the enemies one by one, on one core:
+
+| Enemies | Players | Before | 1 core | 4 cores | 8 cores | The enemies' step, before → 4 cores |
+|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 2 | 3.7 | 3.9 | 3.1 | | 2.6 → 2.4 |
+| 600 | 8 | 8.1 | 8.2 | 5.5 | | 4.9 → 3.6 |
+| 1,000 | 16 | 16.8 | 16.5 | 8.9 | 9.2 | 8.5 → 5.2 |
+| 2,500 | 10 | 45.0 | 42.0 | 23.3 | 21.8 | 30.7 → 16.4 |
+
+So a big match takes a little over half the time on four cores; 8 are hardly quicker than 4. What is left is what the
+enemies decide.
 
 The state of the match and every packet are the same bytes on any number of cores (the profile's checksum,
 `tools/tests/server_cores.gd`).
@@ -106,8 +126,12 @@ The state of the match and every packet are the same bytes on any number of core
   and it is tried again after 30 seconds. A live server with four bots and 900 enemies went to 8 cores, found 4 as good
   and stayed there. `LoadControl` takes nothing from the match while a trial runs.
 - **GDScript threads wait for each other** at every call of the same function and every array read through another object
-  (`e.pos[i]`). The shared loops copy the arrays to variables of their own first and are written out without calls;
-  before that, four cores were hardly quicker than one.
+  (`e.pos[i]`), and at every array put into a variable. The shared code keeps the arrays in members of an object that each
+  thread has for itself, and the hottest loops are written out without calls; before that, four cores were hardly quicker
+  than one.
+- **A copy of an array is made at the next write** (`duplicate()` only shares it), so two threads that write first to an
+  array of which somebody keeps a copy lose each other's writes, or crash. `ServerCores.detach` makes that write before
+  they start.
 - A mod's code never runs on these threads: with one of the shared methods patched (`ServerCores.SHARED`) the server stays
   on one core.
 

@@ -89,10 +89,6 @@ func _parts() -> void:
 			var best := INF
 			for t: Array in targets:
 				best = minf(best, p.distance_squared_to(t[1])))
-	_part("separation", func() -> void:
-		for i in live:
-			var def := e.defs[e.etype[i]]
-			e._separation(i, -1, e.pos[i], def.radius * e.body_scale[i], def.height * e.body_scale[i], Vector3.ZERO))
 	_part("straight way check (/9)", func() -> void:
 		for i in live:
 			e._in_the_way(i, e.defs[e.etype[i]], e.pos[i], targets[0][1], targets[0][0])
@@ -103,29 +99,6 @@ func _parts() -> void:
 	_part("backs (a jump in the air)", func() -> void:
 		e._backs_step = -1
 		e.backs().top_at(targets[0][1].x, targets[0][1].z))
-	var pos := e.pos.duplicate()
-	var vel := e.vel.duplicate()
-	var yaw := e.yaw.duplicate()
-	var carrier := e.carrier.duplicate()
-	_part("movement (walk/climb/fly)", func() -> void:
-		for i in live:
-			var def := e.defs[e.etype[i]]
-			var p := pos[i]
-			var v := vel[i]
-			var hv := Vector2(v.x, v.z)
-			var np := Vector3(p.x + hv.x * DT, p.y, p.z + hv.y * DT)
-			e._foot = -1
-			e._block = -1
-			if def.fly_height > 0.0:
-				e._fly(i, def, p, np, hv, DT)
-			elif def.climbs:
-				e._climb(i, p, np, hv, e.speed[i], DT, Vector3.ZERO, p, 0)
-			else:
-				e._walk(i, def, p, np, hv, v, DT, Vector3.ZERO, false))
-	e.pos = pos
-	e.vel = vel
-	e.yaw = yaw
-	e.carrier = carrier
 
 
 func _part(name: String, work: Callable, share := 1.0) -> void:

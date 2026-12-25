@@ -204,6 +204,11 @@ func _check_client() -> void:
 	var bytes := 0
 	var moves := 0
 	var dead: Array[int] = []
+	var near := 0
+	var near_off := 0
+	var around := 0
+	var around_off := 0
+	var unknown := 0
 	for n in 150:
 		tick += NetConst.SNAPSHOT_EVERY
 		_world.tick = tick
@@ -220,27 +225,26 @@ func _check_client() -> void:
 				bytes += b.size()
 				moves += EnemyCodec.decode(_world.level, b).moves.size()
 			view.push(b, tick, tick / 60.0)
-	# How far behind the client's newest word of each is from where it is.
-	var near := 0
-	var near_off := 0
-	var around := 0
-	var around_off := 0
-	var unknown := 0
-	for i in e.size:
-		if e.alive[i] == 0:
+		if n < 105 or n % 5 != 4:
 			continue
-		var c: Array = view.cur.get(i, [])
-		if c.is_empty():
-			unknown += 1
-			continue
-		var d := _flat_distance(i, p.position)
-		var off: float = (c[2] as Vector3).distance_to(e.pos[i])
-		if d < 8.0:
-			near += 1
-			near_off += int(off > 0.8)
-		elif d < 15.0 and (e.pos[i] - p.position).dot(PlayerMotor.aim_dir(p.yaw, 0.0)) >= 0.0:
-			around += 1
-			around_off += int(off > 1.5)
+		# How far behind the client's newest word of each is from where it is, in nine moments: only a few are ever off, so in
+		# a single one chance decides.
+		unknown = 0
+		for i in e.size:
+			if e.alive[i] == 0:
+				continue
+			var c: Array = view.cur.get(i, [])
+			if c.is_empty():
+				unknown += 1
+				continue
+			var d := _flat_distance(i, p.position)
+			var off: float = (c[2] as Vector3).distance_to(e.pos[i])
+			if d < 8.0:
+				near += 1
+				near_off += int(off > 0.8)
+			elif d < 15.0 and (e.pos[i] - p.position).dot(PlayerMotor.aim_dir(p.yaw, 0.0)) >= 0.0:
+				around += 1
+				around_off += int(off > 1.5)
 	print("[measure] 10000: %d within 8 m (%d off), %d ahead within 15 m (%d off), %d unknown, %.1f KB/s, %d moves a snapshot"
 		% [near, near_off, around, around_off, unknown, bytes / 60.0 * 30.0 / 1024.0, moves / 60])
 	_check("a client of 10000 knows nearly all of them", unknown < 100, true)
