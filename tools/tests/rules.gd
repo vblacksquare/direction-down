@@ -220,6 +220,8 @@ func _check_game() -> void:
 	_world.set_rule("director_rate_base", 10.0)
 	_world.set_rule("director_rate_per_difficulty", 0.0)
 	_world.set_rule("director_rate_per_player", 0.0)
+	_world.set_rule("calm_time", 0.0)
+	_world.set_rule("spawn_wave_every", 0.0)
 	_world.director.step(1.0)
 	_check("income by the rules", _world.director.credits, 10.0, 0.001)
 	# Difficulty: what is changed counts from now on.

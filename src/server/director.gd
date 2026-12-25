@@ -6,15 +6,17 @@ extends RefCounted
 ##
 ## As difficulty grows some of them are elites (EliteDef), which cost more.
 ##
+## When its income comes is the pace of the level: a calm at first, then waves (SpawnWaves).
 ## How much it earns, how hard enemies get and how many are elites are rules (Dials.RULES). Who lives on the planet of
 ## the level the planet and the mods say (Fauna); which factions it may buy, and how often, the alarms of the run say
 ## (Alarms).
 ##
-## Hooks: "director.rate" (ctx.rate), "director.spawn" (ctx.enemy, ctx.elite, ctx.position, ctx.items,
-## ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
+## Hooks: "director.rate" (ctx.rate), "director.wave" (ctx.wave, ctx.credits), "director.spawn" (ctx.enemy, ctx.elite,
+## ctx.position, ctx.items, ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
 
 var world: World
 var alarms: Alarms
+var waves: SpawnWaves
 var credits := 0.0
 var max_enemies := 300
 ## False: it buys nothing (the console's "director").
@@ -42,6 +44,7 @@ var _in_burst := false
 func _init(p_world: World) -> void:
 	world = p_world
 	alarms = Alarms.new(p_world)
+	waves = SpawnWaves.new(p_world)
 	max_enemies = int(Net.arg("max-enemies", "300"))
 	forced_item = Net.arg("test-enemy-item", "")
 	bench_enemies = int(Net.arg("bench-enemies", "0"))
@@ -68,7 +71,7 @@ func step(dt: float) -> void:
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale \
 		* Dials.of("spawn_rate")
 	Hooks.emit("director.rate", ctx)
-	credits += dt * float(ctx.rate)
+	credits += waves.step(dt, float(ctx.rate))
 	if bench_enemies > 0:
 		credits = INF if world.enemies.hostile_count() < bench_enemies else 0.0
 	_in_burst = true  # one search of the cards an enemy may carry serves the whole burst
@@ -96,6 +99,12 @@ func step(dt: float) -> void:
 		_spawn(def, mod, spawn_pos)
 	_in_burst = false
 	_burst_pool = []
+
+
+## Another level: nothing saved up, and it begins calm.
+func level_cleared() -> void:
+	credits = 0.0
+	waves.reset()
 
 
 ## Buys one enemy at once, whatever it has saved: the credits go below zero and are earned back.

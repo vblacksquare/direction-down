@@ -269,6 +269,9 @@ pressing interact in the zone votes to fly home instead; if more than half of th
 won. Items and gold stay, the dead come back (unless the run has the "one life" modifier), those who joined too late
 to play come in, the clock goes on and every planet is harder than the last.
 
+Every planet begins with about a minute of calm, in which few enemies come. Then they come in waves, one about every
+35 seconds, each larger than the one before.
+
 There are two planets, taken in turn: the Quiet Plains and the Ashen Coast, a drowned harbour coast where the sea comes
 back on a timer, announced first, and slows whoever stands in it, heroes and enemies alike. Terminals, chests, altars
 and camps stand above the high water.

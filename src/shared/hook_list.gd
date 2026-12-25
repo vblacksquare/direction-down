@@ -132,6 +132,7 @@ static func declare_all() -> void:
 	Hooks.declare("stats.compute", "`stats` (mutable), `base`, `items`, `enemy` (false for a player), `body` (its reference, {} if unknown), `world` (null if unknown); `stats` already holds what effects and `world.set_modifier` add", "both")
 	Hooks.declare("difficulty.compute", "`world, time, players, value`")
 	Hooks.declare("director.rate", "`world, rate`")
+	Hooks.declare("director.wave", "`world, wave` (1: the first of this level), `credits` (mutable; 0: no wave): a wave of enemies begins, the director is about to get what it buys it with (SpawnWaves)")
 	Hooks.declare("server.load", "`level, spawn_scale, far, lod_every, flock` (all but `level` mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS)")
 	Hooks.declare("director.spawn", "`world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult`")
 	Hooks.declare("level.fauna", "`world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`)")

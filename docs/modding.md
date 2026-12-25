@@ -102,6 +102,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Dials](#dials)
 - [Rules](#rules)
 - [Game modes and levels](#game-modes-and-levels)
+  - [The pace of a level](#the-pace-of-a-level)
   - [The journey](#the-journey)
   - [Options on the lobby's card](#options-on-the-lobbys-card)
 - [Difficulty and run modifiers](#difficulty-and-run-modifiers)
@@ -3888,10 +3889,17 @@ console's stay. A value outside the limits is kept within them.
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
-| `director_rate_base` | 1.5 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
-| `director_rate_per_difficulty` | 1.5 | 0-100 | See above |
-| `director_rate_per_player` | 0.5 | 0-10 | See above |
+| `director_rate_base` | 1.25 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
+| `director_rate_per_difficulty` | 1.25 | 0-100 | See above |
+| `director_rate_per_player` | 0.35 | 0-10 | See above |
 | `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
+| `calm_time` | 60 | 0-3600 | Seconds of calm a level begins with, see [The pace of a level](#the-pace-of-a-level) (this and the next six since API 1.26) |
+| `calm_rate` | 0.25 | 0-10 | The share of the director's income that comes during the calm |
+| `spawn_wave_every` | 35 | 0-3600 | Seconds from one wave of enemies to the next; 0: an even stream without waves |
+| `spawn_wave_share` | 0.7 | 0-1 | The share of the income that comes in waves; the rest is a stream between them |
+| `spawn_wave_time` | 6 | 0-600 | Seconds one wave takes to arrive |
+| `spawn_wave_growth` | 0.1 | 0-10 | How much larger each further wave of a level is, as a share of the first |
+| `spawn_wave_growth_max` | 1 | 0-100 | ... at most |
 | `enemy_spawn_near` | 25 | 0-200 | Metres from a player: the nearest place an enemy appears |
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
@@ -3954,7 +3962,7 @@ comes after every change.
 **Your own.** `api.dial` with a `default` adds a rule: `api.dial({"id": "meteor_every", "default": 30.0, "min": 5.0,
 "max": 600.0})`; it is set and read like the game's. Its description is `DIAL_<ID>` unless `desc_key` says otherwise.
 
-**Where a number is not enough**, use a hook: `difficulty.compute`, `director.rate`, `director.spawn` (elite, items,
+**Where a number is not enough**, use a hook: `difficulty.compute`, `director.rate`, `director.wave`, `director.spawn` (elite, items,
 health), `revive.compute` (time and health by who revives whom), `gold.share`, `evacuation.start`, `object.use`.
 
 The evacuation's rules are read when the boss dies; what the boss says (`EnemyDef.boss` "evacuation") counts over them.
@@ -4100,6 +4108,26 @@ and watchtowers whose beams follow the run's clock (`city_watch.gd`): all of it 
 | Water | `water_color, water_clarity, water_waves, water_foam, water_flow` |
 | Ground | `meadow_green, meadow_moss, meadow_dry, soil_color, grass_amount` (0 to 1), `rock_color, structure_color` |
 
+### The pace of a level
+
+Every level begins with a calm: for `calm_time` seconds the director gets only `calm_rate` of its income, so a few
+enemies come and there is time to look round and open the first chests. Then they come in waves, one every
+`spawn_wave_every` seconds, each `spawn_wave_growth` larger than the first one was, up to `spawn_wave_growth_max`; the
+rest of the income is a thin stream between them. The next planet begins calm again, while the difficulty stays what it
+is. Guards of camps, bosses and what a mod spawns itself do not ask the pace.
+
+These are [rules](#dials), so a difficulty, a mode or a mod can set them; `calm_time` 0 with `spawn_wave_every` 0 is the
+even stream the game had before API 1.26. The hook `director.wave` tells of each wave and may change what it is worth:
+
+```gdscript
+# Every third wave is twice as large.
+api.on("director.wave", func(ctx: Dictionary) -> void:
+	if ctx.wave % 3 == 0:
+		ctx.credits *= 2.0)
+```
+
+On the server `world.director.waves` knows `wave` (how many have come on this level), `time` and `calm()`.
+
 ### The journey
 
 In the story (and every mode with `"journey": true`) the evacuation after a boss does not end the run: the ship takes
@@ -4231,7 +4259,7 @@ The lobby shows each difficulty as a card. `color` is its colour, `symbol` its s
 default), `"chevrons"`, `"skull"`, or the name of a picture in the mod's `icons` folder. The line on the card is made of
 the numbers themselves, «урон врагов +50% · рост угрозы +70%»: a dial's words are the text `TIER_<ID>` with `%s` for the
 change, a rule's `TIER_RULE_<ID>` with `%s` for the value (one between 0 and 1 is written as a percentage). The game has
-words for `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
+words for `spawn_rate`, `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
 rules has none, its card shows the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
@@ -4589,6 +4617,7 @@ during a run unless a handler lowers it.
 | `action.pressed` | `world, player, action` (id): a player pressed a key of a `both` mod (`api.action`, not a `hold` one) |
 | `difficulty.compute` | `world, time, players, value` |
 | `director.rate` | `world, rate` |
+| `director.wave` | `world, wave` (1: the first of this level), `credits` (mutable; 0: no wave): a wave of enemies begins, the director is about to get what it buys it with (SpawnWaves) |
 | `server.load` | `level, spawn_scale, far, lod_every, flock` (all but `level` mutable): the server's ticks run over budget (or no longer do) and it changes how much it eases off (see LoadControl.LEVELS) |
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |

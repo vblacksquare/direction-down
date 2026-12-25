@@ -97,7 +97,7 @@ are unverified for everything here.
 | Elites: modifiers that are items | done † | fiery, shielded, fast; `mods/core/elites.gd`, `t/elites` |
 | Adaptive limit: swarms with one path and boids, AI level of detail, load shedding | done † | swarming kinds near each other have one mind: one aim, one path question, one decision, boids and a cheap step (`swarm_mind.gd`, `t/swarm_mind`); shared path fields (`t/swarm_paths`), far enemies think less, `LoadControl` puts more under one mind before it cuts spawns; bodies are not merged into one tougher body ([why](performance.md#swarm-minds)) |
 | 300+ enemies on mid hardware, limit in server settings | partly † | default 300, `--max-enemies`; `tools/tests/bench.sh` times the server only |
-| Director: points over time, spawns out of sight | done † | `director.gd`; spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
+| Director: points over time, spawns out of sight | done † | `director.gd`; a calm minute on every planet, then growing waves (`spawn_waves.gd`, `t/spawn_waves`); spawns 25-40 m from a player, preferring points outside every view cone or behind cover (`spawn_sight.gd`, `t/spawn_sight`); when 12 tries find none it spawns in sight |
 | Boss with 3 phases: melee and areas, waves, beams below 30% | done † | `mods/core/boss.gd`, `t/boss`, `t/boss_model` |
 
 ## 10. Levels
