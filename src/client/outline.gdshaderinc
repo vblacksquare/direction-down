@@ -23,6 +23,9 @@ uniform float elite_back = 0.0;
 // Up to this height over its feet the push grows from little to whole, so that the ground keeps none of the line.
 uniform float elite_rise = 0.5;
 #include "res://src/client/elite_glow.gdshaderinc"
+// Where a model has less ink (vat.py, bake_bones) the hull also stands up to this far behind it (model units): the backs of
+// eyelids, lips and petals would show through otherwise.
+const float BARE_BACK = 0.15;
 // Defined by outline_burn.gdshader: the line burns away with the dead body it goes round, and is as see-through as a
 // living one that hides the hero.
 #ifdef BURNS
@@ -36,6 +39,7 @@ uniform float elite_rise = 0.5;
 void vertex() {
 	vec3 position = VERTEX;
 	vec3 n = use_custom_normals ? CUSTOM0.xyz : NORMAL;
+	float ink = 1.0;
 	if (use_vat) {
 		vec3 surface_normal;
 		vec4 frames = INSTANCE_CUSTOM;
@@ -44,6 +48,8 @@ void vertex() {
 			horde_sample(INSTANCE_CUSTOM, frames, back);
 		}
 		vat_sample(UV.x, frames, position, surface_normal, n);
+		ink = min(length(n), 1.0);
+		n = ink > 1e-3 ? n / ink : surface_normal;
 		if (horde) {
 			position = horde_place(position, back, MODEL_MATRIX);
 			n = horde_turn(n, back, MODEL_MATRIX);
@@ -57,12 +63,13 @@ void vertex() {
 			* mix(0.2, 1.0, clamp(position.y / max(elite_rise, 0.01), 0.0, 1.0));
 		seen *= 1.0 + behind / max(length(seen), 0.1);
 	}
+	seen *= 1.0 + (1.0 - ink) * BARE_BACK * length(MODEL_MATRIX[0].xyz) / max(length(seen), 0.1);
 	vec4 clip = PROJECTION_MATRIX * vec4(seen, 1.0);
 	vec3 view_normal = normalize(mat3(MODELVIEW_MATRIX) * n);
 	vec2 dir = (PROJECTION_MATRIX * vec4(view_normal, 0.0)).xy;
 	float len = length(dir);
 	dir = len > 1e-5 ? dir / len : vec2(0.0);
-	float px = mix(width, far_width, smoothstep(4.0, far_distance, clip.w));
+	float px = mix(width, far_width, smoothstep(4.0, far_distance, clip.w)) * ink;
 	if (elite_kind > 0) {
 		px *= elite_width;
 	}

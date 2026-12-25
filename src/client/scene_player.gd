@@ -1,7 +1,7 @@
 class_name ScenePlayer
 extends CanvasLayer
 ## A cutscene or a dialogue on screen (Scenes): the letterbox, the slab with the speaker's name and the line, the
-## choices, "Next" and "Skip", and where the camera is between the steps. It takes the hero's input while it is up.
+## choices with the time left for them, "Next" and "Skip", and where the camera is between the steps. It takes the hero's input while it is up.
 ## With motion in menus off (calm), the camera cuts instead of gliding and the bars are simply there. Its text grows
 ## with the text size like the rest of the interface.
 
@@ -17,6 +17,8 @@ const MOVE := 1.5
 const BAR := 0.11
 const BAR_TIME := 0.5
 const WIDTH := 880.0
+## This many seconds before a choice is taken away its clock turns red.
+const HURRY := 5.0
 
 var world: World
 var scene_id := 0
@@ -32,6 +34,8 @@ var _slab: Control
 var _speaker: Label
 var _text: Label
 var _choices: VBoxContainer
+## The time left for a choice that does not wait for ever, a stroke that runs dry.
+var _clock: HudWidgets.ThinBar
 var _next: Button
 var _skip: Button
 var _hid_hud := false
@@ -141,6 +145,8 @@ func _process(_delta: float) -> void:
 	_bars[1].position.y = _bars[1].get_parent_area_size().y - _bars[1].size.y
 	if _left > 0.0:
 		_left -= passed
+		if _clock.visible:
+			_show_clock()
 		if _left <= 0.0:
 			_go(index + 1)
 
@@ -190,10 +196,19 @@ func _go(to: int) -> void:
 		button.custom_minimum_size = Vector2(0, 40)
 		button.pressed.connect(choose.bind(str(choice.id)))
 		_choices.add_child(button)
+	_clock.visible = time > 0.0 and not choices.is_empty()
+	if _clock.visible:
+		_show_clock()
 	_next.visible = choices.is_empty() and said != ""
 	var focus := pad_focus()
 	if focus.is_visible_in_tree():
 		focus.grab_focus()
+
+
+## Red for the last seconds.
+func _show_clock() -> void:
+	_clock.set_color(Palette.DANGER if _left <= HURRY else UiStyle.spirit)
+	_clock.set_ratio(_left / float(steps[index].time))
 
 
 func _build() -> void:
@@ -238,6 +253,10 @@ func _build() -> void:
 	_text.name = "Text"
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_text)
+	_clock = HudWidgets.ThinBar.new(UiStyle.spirit, 6)
+	_clock.name = "Clock"
+	_clock.visible = false
+	column.add_child(_clock)
 	_choices = VBoxContainer.new()
 	_choices.name = "Choices"
 	_choices.add_theme_constant_override("separation", 4)

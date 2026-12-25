@@ -26,6 +26,8 @@ const ROOM_STEP := 0.6
 const ROOM_SLOPE := 0.2
 ## Height map resolution, metres per cell.
 const HCELL := 0.5
+## What stands no higher than this over the ground is part of it for a line that runs along (ground_along), metres.
+const LOW := 1.2
 ## Terrain collision is built in chunks of this many metre squares per side.
 const CHUNK := 20
 
@@ -387,6 +389,16 @@ func height_at(x: float, z: float) -> float:
 	if cx < 0 or cz < 0 or cx >= _hsize or cz >= _hsize:
 		return outer_wall_height()
 	return heights[cz * _hsize + cx]
+
+
+## The height of the ground at (x, z) for a line that runs over it from `from`: what stands on the ground counts only while
+## it is low enough to step on, or when `from` itself is up on something.
+func ground_along(from: Vector3, x: float, z: float) -> float:
+	var top := height_at(x, z)
+	var bare := layout.terrain_at(x, z)
+	if top - bare <= LOW or height_at(from.x, from.z) - layout.terrain_at(from.x, from.z) > LOW:
+		return top
+	return bare
 
 
 ## The height the edge of the world stands at for enemies and projectiles: WALL_HEIGHT over the highest ground.

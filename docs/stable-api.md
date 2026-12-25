@@ -133,6 +133,7 @@ What `api.after` returns.
 | `func encode_ref(r: Dictionary) -> int` | A body reference as one number, for an event |
 | `func decode_ref(code: int) -> Dictionary` | ... and back |
 | `func ref_alive(r: Dictionary) -> bool` | Of a body reference: whether it lives |
+| `func ref_invulnerable(r: Dictionary) -> bool` | ... whether nothing can hurt it now (since API 1.25) |
 | `func ref_stats(r: Dictionary) -> Dictionary` | ... its stats |
 | `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
@@ -303,6 +304,7 @@ Client: visual effects by id, see `api.vfx`.
 | `var target_rect` | The boss's site (x, z) |
 | `func target_center() -> Vector3` |  |
 | `func height_at(x: float, z: float) -> float` | The top of the ground and of what stands on it |
+| `func ground_along(from: Vector3, x: float, z: float) -> float` | Since 1.25: the ground at (x, z) for a line that runs over it from a place: what is too high to step on does not count |
 | `func is_water(x: float, z: float, margin: float = 0.0) -> bool` |  |
 | `func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3` | A dry free spot; `room` (since 1.19): with as many metres of fairly level open ground round it |
 | `func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3` | ... or, for a share of the calls, up on something |

@@ -1075,6 +1075,7 @@ func decode_ref(code: int) -> Dictionary:
 	return {"kind": "none", "id": 0}
 
 
+## Nothing can hurt it now: a dash, a scene, the way off the planet; an entity without health.
 func ref_invulnerable(r: Dictionary) -> bool:
 	if r.kind == "entity":
 		return float(entities.info(r.id).get("max_health", 0.0)) <= 0.0

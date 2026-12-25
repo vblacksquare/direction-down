@@ -17,9 +17,16 @@ var aim := Callable()
 ## func(world: World, telegraph: Dictionary, enemy: int) -> void. Server, when it lands, after the players in it were
 ## hit; enemy is a slot, -1 for nobody's.
 var strike := Callable()
+## func(world: World, telegraph: Dictionary, enemy: int, dt: float) -> bool. Server: with it the attack goes on after the
+## blow, for the attack's `duration` seconds at most, every tick of them, until this returns false. The caster stands
+## meanwhile and plays its <anim>_loop, then <anim>_end. Not called any more once the caster is dead.
+var hold := Callable()
 ## func(telegraph: Dictionary, node: Node3D) -> void. Clients, looks only: adds to what is drawn of the outline. The
 ## node stands at the world's origin and goes when the telegraph does.
 var draw := Callable()
+## For a long shape: what is drawn of the outline follows the ground up and down, and fills from the caster outwards rather
+## than growing as a whole. It strikes whoever stands on that ground, however high it is there.
+var drape := false
 var mod_id := ""
 
 
@@ -28,7 +35,9 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	outline = d.get("outline", outline)
 	aim = d.get("aim", aim)
 	strike = d.get("strike", strike)
+	hold = d.get("hold", hold)
 	draw = d.get("draw", draw)
+	drape = bool(d.get("drape", drape))
 	mod_id = p_mod_id
 
 

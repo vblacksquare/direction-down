@@ -82,6 +82,10 @@ above, to check the reach of a swing) and `--times`. The options are at the top 
 
 ## Baking by bones
 
+Godot may compress a small surface of the model on import and then its vertex numbers (the UV) are off by one, which hangs
+vertices on the wrong bones: set `meshes/force_disable_compression=true` in the `.glb.import` of a model `t/boss_bones`
+complains about.
+
 `bake_bones` takes the armature of `rig` (or one like it: unparented bones, vertex groups of the same names). A model
 that poses itself passes a skin instead (the fields are in `bake_bones`'s own comment): the Rotten Tree does
 (`treant_anim.py`), with two bones for every strand of moss, one turning it about where it hangs from and one beside it
@@ -224,7 +228,8 @@ The same three files. **`<model>.glb`** as above. **`<model>.vat`** is gzip of r
 - the first `table_rows` rows, the table of the vertices: id `i` has three texels at `x = (i % ids_per_row) * 3`,
   `y = i / ids_per_row`: (rest position, first bone), (second bone, its share, depth, hangs), (normal and outline
   normal of the rest pose, octahedral). A vertex that hangs (`hangs` 1) lies on the ground: the shader keeps it no lower
-  than 3 cm, or than where it hangs from, `depth` above it at rest;
+  than 3 cm, or than where it hangs from, `depth` above it at rest. `hangs` below 0 is what the vertex lacks of the ink
+  outline (`ink` of `bake_bones`): a face and fine parts take little of it, or the line fills them with black from afar;
 - every row after them, a frame: bone `b` has three texels at `x = b * 3`, the rows of the matrix that takes its
   vertices from the rest pose to the posed one, in Godot mesh space. A bone scaled to nothing is hidden.
 

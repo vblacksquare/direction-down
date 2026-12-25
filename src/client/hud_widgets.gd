@@ -178,7 +178,9 @@ class EffectRow:
 				draw_string(font, at + Vector2(23.0, 16.0), "×%d" % stacks, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, color)
 			Ink.paint_stroke(get_canvas_item(), Rect2(at + Vector2(2.0, CHIP.y - 4.0), Vector2(CHIP.x - 6.0, 4.0)), color,
 				0.0, clampf(left / maxf(def.duration, 0.01), 0.0, 1.0), false, e)
-			HudWidgets.outlined(self, at + Vector2(CHIP.x + 3.0, 17.0), HudWidgets.seconds(left), 17, UiStyle.bone)
+			# One that lasts is not counted down: something else ends it.
+			if def.duration < EffectDef.LASTING:
+				HudWidgets.outlined(self, at + Vector2(CHIP.x + 3.0, 17.0), HudWidgets.seconds(left), 17, UiStyle.bone)
 
 
 ## A thin stroke that runs dry to the right.
