@@ -2139,7 +2139,11 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
   stat that is only in `growth` begins with the second copy.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
-  The rules `xp_first`, `xp_growth` and `xp_split` and the dial `xp` set the pace (see [Rules](#rules)).
+  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level` and `xp_split` and the dial `xp` set the pace
+  (see [Rules](#rules)).
+- A level takes `xp_first × (1 + xp_growth × (level − 1))`, made dearer by a factor that rises smoothly from 1 at the
+  first level to `xp_slowdown` at level `xp_slowdown_level` and stays there, so levels come about as fast as ever at the
+  start and more and more slowly after.
 - Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too.
 - `charges`, `{ability id: number}`, is for an item that gives more charges of an ability without raising its level:
   `{"dash": 1}` lets who can dash do it twice in a row.
@@ -4115,6 +4119,8 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
 | `xp_first` | 80 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
 | `xp_growth` | 0.35 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
+| `xp_slowdown` | 5 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
+| `xp_slowdown_level` | 20 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |

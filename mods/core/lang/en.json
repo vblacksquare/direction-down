@@ -1406,6 +1406,8 @@
 	"RULE_ENEMY_BEAM_REHIT": "after how many seconds an enemy beam hurts the same player again",
 	"RULE_XP_FIRST": "experience to the hero's second level",
 	"RULE_XP_GROWTH": "how much dearer each further level is, as a share of the first",
+	"RULE_XP_SLOWDOWN": "how many times as dear a hero's level becomes in the end (1: no dearer than usual)",
+	"RULE_XP_SLOWDOWN_LEVEL": "the level from which it is that dear",
 	"RULE_XP_SPLIT": "how a kill's experience is divided in a group (0 whole to each, 1 evenly)",
 	"RULE_KILL_GOLD_EXPONENT": "the power to which difficulty multiplies kill gold",
 	"RULE_ARMOR_STRENGTH": "how much one point of armor weighs",

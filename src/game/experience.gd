@@ -5,8 +5,8 @@ extends Node
 ## chosen yet waits, further levels queue behind it. A child of the World at the same path on both sides: the server counts,
 ## offers and takes the choice, the client is told its own offer.
 ##
-## Rules (Dials): "xp_first", "xp_growth", "xp_split"; the dial "xp" multiplies all of it. Hooks: "xp.gain",
-## "level.gained", "level.offer".
+## Rules (Dials): "xp_first", "xp_growth", "xp_slowdown", "xp_slowdown_level", "xp_split"; the dial "xp" multiplies what
+## is gained. Hooks: "xp.gain", "level.gained", "level.offer".
 
 ## Client: another offer, or none, stands to be chosen from.
 signal offered
@@ -33,7 +33,14 @@ func _init(p_world: World) -> void:
 
 ## The experience it takes to get from this level to the next.
 static func needed(level: int) -> float:
-	return Dials.of("xp_first") * (1.0 + Dials.of("xp_growth") * maxi(level - 1, 0))
+	return Dials.of("xp_first") * (1.0 + Dials.of("xp_growth") * maxi(level - 1, 0)) * slowdown(level)
+
+
+## How many times as dear this level is made so that levels come slower and slower: 1 at the first one, smoothly up to
+## the rule "xp_slowdown" at the level "xp_slowdown_level", and no further.
+static func slowdown(level: int) -> float:
+	var share := clampf((level - 1.0) / maxf(Dials.of("xp_slowdown_level") - 1.0, 1.0), 0.0, 1.0)
+	return lerpf(1.0, Dials.of("xp_slowdown"), smoothstep(0.0, 1.0, share))
 
 
 # --- Server --------------------------------------------------------------------------
