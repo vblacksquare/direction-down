@@ -65,7 +65,8 @@ func start(p_wanted: Dictionary) -> bool:
 	started_at = world.run_time
 	jumps_at = 0.0
 	stage = "flying"
-	_room = ShipBay.body()
+	boards = world.stats.boards()
+	_room = ShipBay.body(boards.size())
 	world.add_child(_room)
 	for p: Player in world.players.values():
 		p.reset_status()
@@ -74,7 +75,6 @@ func start(p_wanted: Dictionary) -> bool:
 			board(p, "flight")
 	world.journey.bring_back()
 	world.entities.carry()
-	boards = world.stats.boards()
 	route = _way()
 	print("[server] flight: %d aboard" % world.alive_player_count())
 	_send(world.ready_peers.keys())

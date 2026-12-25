@@ -42,13 +42,6 @@ const FIRE_AWAY := 34.0
 const BURNS_FROM := 0.12
 const BURNS_TO := 0.6
 const BURN_TIME := 100.0
-## Where boards hang: the bays of the wall, degrees clockwise from straight ahead, the ones in sight of who has just come
-## aboard first; how far out, how high, how far they lean over, radians, and how large they are.
-const PLACES: Array[float] = [300.0, 60.0, 330.0, 30.0, 270.0, 240.0, 120.0, 210.0, 150.0, 90.0]
-const BOARD_AWAY := 11.75
-const BOARD_HEIGHT := 4.05
-const BOARD_LEAN := 0.14
-const BOARD_SIZE := 1.2
 ## With more players than places the boards turn over this often, seconds.
 const PAGE_TIME := 8.0
 const DOOR_TIME := 0.55
@@ -166,7 +159,7 @@ func advance(age: float, left: float, delta: float) -> void:
 	_turn_gyro(left, delta)
 	if _route:
 		_route.advance(age, _time)
-	if _entries.size() > PLACES.size() and int(_time / PAGE_TIME) != _page:
+	if _entries.size() > ShipBay.BOARDS.size() and int(_time / PAGE_TIME) != _page:
 		_page = int(_time / PAGE_TIME)
 		_fill_boards()
 
@@ -323,10 +316,9 @@ func _turn_gyro(left: float, delta: float) -> void:
 
 
 func _hang_boards(filled: bool) -> void:
-	for i in mini(_entries.size(), PLACES.size()):
+	for i in mini(_entries.size(), ShipBay.BOARDS.size()):
 		var board := FlightBoard.new()
-		board.position = _on_wall(PLACES[i], BOARD_AWAY, BOARD_HEIGHT)
-		board.basis = Basis.from_euler(Vector3(BOARD_LEAN, -deg_to_rad(PLACES[i]), 0.0)).scaled(Vector3.ONE * BOARD_SIZE)
+		board.transform = ShipBay.board(i)
 		add_child(board)
 		boards.append(board)
 		if _frame:
@@ -341,8 +333,8 @@ func _hang_boards(filled: bool) -> void:
 
 ## Shows the page of players it is time for.
 func _fill_boards() -> void:
-	var pages := ceili(_entries.size() / float(PLACES.size()))
-	var first := (_page % maxi(pages, 1)) * PLACES.size()
+	var pages := ceili(_entries.size() / float(ShipBay.BOARDS.size()))
+	var first := (_page % maxi(pages, 1)) * ShipBay.BOARDS.size()
 	for i in boards.size():
 		var n := first + i
 		boards[i].visible = n < _entries.size()

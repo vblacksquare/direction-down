@@ -39,6 +39,19 @@ const TABLE := Vector3(9.3, TERRACE, 0.9)
 const TABLE_HALF := 1.9
 const TABLE_TOP := 1.04
 const WALL := 1.0
+## The pillars between the bays: how far they stand into the room from its corners, half their width in front and at the
+## wall.
+const PILLAR := 0.48
+const PILLAR_HALF := Vector2(0.44, 0.62)
+## Where the players' boards hang (FlightBoard): the bays of the wall, degrees clockwise from straight ahead, the ones in
+## sight of who has just come aboard first; how far out, how high, how far they lean over, radians, how large they are.
+const BOARDS: Array[float] = [300.0, 60.0, 330.0, 30.0, 270.0, 240.0, 120.0, 210.0, 150.0, 90.0]
+const BOARD_AWAY := 11.75
+const BOARD_HEIGHT := 4.05
+const BOARD_LEAN := 0.14
+const BOARD_SIZE := 1.2
+## A board in its frame before BOARD_SIZE: half its width and height, and how far the frame stands out before the face.
+const BOARD_HALF := Vector3(1.7, 1.31, 0.08)
 ## Where players appear: arcs on the terrace behind the hatch, everybody looking across it.
 const SPOT_RADIUS := 8.5
 const SPOT_STEP := Vector2(1.55, 1.2)
@@ -76,8 +89,16 @@ static func inside(at: Vector3) -> bool:
 		and off.y <= HEIGHT + OUTSIDE
 
 
-## The solid room; the hatch is a body of its own named "Hatch", so that it can be opened (open_hatch).
-static func body() -> StaticBody3D:
+## Where the board number `n` hangs, in the room's space; its face looks along z.
+static func board(n: int) -> Transform3D:
+	var turn := deg_to_rad(BOARDS[n])
+	return Transform3D(Basis.from_euler(Vector3(BOARD_LEAN, -turn, 0.0)).scaled(Vector3.ONE * BOARD_SIZE),
+		_at(turn, BOARD_AWAY, BOARD_HEIGHT))
+
+
+## The solid room with the boards of that many players; the hatch is a body of its own named "Hatch", so that it can be
+## opened (open_hatch).
+static func body(boards: int = 0) -> StaticBody3D:
 	var room := StaticBody3D.new()
 	room.name = "ShipBay"
 	room.position = ORIGIN
@@ -102,6 +123,9 @@ static func body() -> StaticBody3D:
 			var low := DOME[k]
 			var high := DOME[k + 1]
 			_block(room, a, b, [low, low + Vector2(WALL, 0.0), high + Vector2(WALL, WALL), high], true)
+		_pillar(room, b)
+	for n in mini(boards, BOARDS.size()):
+		_board(room, n)
 	var top := DOME[DOME.size() - 1].x + WALL
 	_box(room, Vector3(-top, CEILING, -top), Vector3(top, CEILING + WALL, top))
 	var table := CylinderShape3D.new()
@@ -139,6 +163,33 @@ static func _block(to: StaticBody3D, a: float, b: float, outline: Array[Vector2]
 	for corner in outline:
 		for turn: float in [a, b]:
 			points.append(_at(turn, corner.x * grow, corner.y))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	_add(to, shape, Vector3.ZERO)
+
+
+static func _pillar(to: StaticBody3D, turn: float) -> void:
+	var corner := RADIUS / cos(PI / BAYS)
+	var aside := _at(turn + PI * 0.5, 1.0, 0.0)
+	var points := PackedVector3Array()
+	for y: float in [TERRACE, DOME[0].y]:
+		for side: float in [-1.0, 1.0]:
+			points.append(_at(turn, corner - PILLAR, y) + aside * side * PILLAR_HALF.x)
+			points.append(_at(turn, corner, y) + aside * side * PILLAR_HALF.y)
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	_add(to, shape, Vector3.ZERO)
+
+
+## A board is solid back to the wall: nobody gets in behind it.
+static func _board(to: StaticBody3D, n: int) -> void:
+	var out := _at(deg_to_rad(BOARDS[n]), 1.0, 0.0)
+	var points := PackedVector3Array()
+	for x: float in [-BOARD_HALF.x, BOARD_HALF.x]:
+		for y: float in [-BOARD_HALF.y, BOARD_HALF.y]:
+			var front := board(n) * Vector3(x, y, BOARD_HALF.z)
+			points.append(front)
+			points.append(front + out * (RADIUS - front.dot(out)))
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = points
 	_add(to, shape, Vector3.ZERO)

@@ -7,6 +7,8 @@ extends Node
 
 const DT := NetConst.PHYS_DT * NetConst.ENEMY_TICK_EVERY
 const NOBODY := {"kind": "none", "id": 0}
+## A hero's body, radius and height.
+const BODY := Vector2(0.4, 1.8)
 const IN_HATCH := ShipBay.ORIGIN + ShipBay.HATCH + Vector3(0.0, 0.05, 0.0)
 
 var _world: World
@@ -99,6 +101,20 @@ func _check_room() -> void:
 					- ShipBay.ORIGIN.y - ShipBay.floor_at(over)) > 0.05:
 				uneven.append([over - ShipBay.ORIGIN, hit.get("position", Vector3.ZERO).y - ShipBay.ORIGIN.y])
 	_check("the floor is as high as it says, from the hatch to the walls", uneven, [])
+	# Nobody walks through what stands out from the walls: the boards that hang there and the pillars.
+	var hung := _flight.boards.size()
+	_check("somebody's board hangs there", hung > 0, true)
+	var through: Array = []
+	var free := ShipBay.RADIUS - BODY.x
+	for n in ShipBay.BOARDS.size():
+		var reach := _walk_out(ShipBay.BOARDS[n])
+		# The chart table stands before the wall at 90 degrees.
+		if reach > free - 0.5 if n < hung else absf(reach - free) > 0.06 and ShipBay.BOARDS[n] != 90.0:
+			through.append([ShipBay.BOARDS[n], reach])
+	_check("a board stops who walks into it, a bare wall only at the wall", through, [])
+	var corner := ShipBay.RADIUS / cos(PI / ShipBay.BAYS) - ShipBay.PILLAR - BODY.x
+	_check("... and so does a pillar (one is behind the table)", range(ShipBay.BAYS).filter(func(i: int) -> bool:
+		return absf(_walk_out((i + 0.5) * 360.0 / ShipBay.BAYS) - corner) > 0.06), [3])
 	_check("the hatch is a floor", _ray(IN_HATCH + Vector3.UP, Vector3.DOWN * 5.0).get("position", Vector3.ZERO).y,
 		ShipBay.ORIGIN.y, 0.001)
 	# A flyer hard up under the ceiling: the eye is then as far below it as the camera's ball is wide.
@@ -277,7 +293,7 @@ func _check_client() -> void:
 	for i in 13:
 		many.append((state.boards[0] as Dictionary).merged({"name": "N%d" % i, "peer_id": 100 + i}, true))
 	view.apply(state.merged({"boards": many}, true))
-	_check("thirteen players: every place is taken", view.bay.boards.size(), ShipBayView.PLACES.size())
+	_check("thirteen players: every place is taken", view.bay.boards.size(), ShipBay.BOARDS.size())
 	view.bay._time = ShipBayView.PAGE_TIME
 	view.bay.advance(1.0, -1.0, 0.01)
 	_check("... and the others follow", view.bay.boards.filter(func(b: FlightBoard) -> bool: return b.visible).size(), 3)
@@ -297,6 +313,20 @@ func _box_of(root: Node3D) -> AABB:
 
 func _ray(from: Vector3, by: Vector3) -> Dictionary:
 	return _world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + by, 1))
+
+
+## How far from the axis a hero's body gets that walks from the terrace straight at the wall there, degrees clockwise.
+func _walk_out(degrees: float) -> float:
+	var out := Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(degrees))
+	var query := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = BODY.x
+	body.height = BODY.y
+	query.shape = body
+	query.collision_mask = 1
+	query.transform.origin = ShipBay.ORIGIN + out * 8.0 + Vector3.UP * (ShipBay.TERRACE + BODY.y * 0.5 + 0.05)
+	query.motion = out * 6.0
+	return 8.0 + 6.0 * _world.get_world_3d().direct_space_state.cast_motion(query)[0]
 
 
 func _step() -> void:

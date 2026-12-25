@@ -80,7 +80,7 @@ func on_hatch() -> Array[int]:
 
 func _enter() -> void:
 	clock = world.run_time
-	_room = ShipBay.body()
+	_room = ShipBay.body(state.boards.size())
 	add_child(_room)
 	if world.is_bot:
 		return

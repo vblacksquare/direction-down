@@ -64,7 +64,7 @@ func _run() -> void:
 
 
 func _shoot_flight(only: PackedStringArray) -> void:
-	var room := ShipBay.body()
+	var room := ShipBay.body(ShipBay.BOARDS.size())
 	_port.add_child(room)
 	_bay = ShipBayView.new()
 	_port.add_child(_bay)
