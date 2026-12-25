@@ -1254,8 +1254,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif button == MOUSE_BUTTON_RIGHT:
 			world.spectator.cycle(-1)
 	# Esc (the in-game menu) is handled by main.gd.
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED \
-			and not world.run_over and not sheet_open and not InputCapture.holds("cursor"):
+	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and InputCapture.catches(event, world):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

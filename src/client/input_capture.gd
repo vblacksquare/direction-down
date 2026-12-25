@@ -10,6 +10,10 @@ const MOVES: PackedStringArray = ["move_forward", "move_back", "move_left", "mov
 ## Never taken: the player can always pause, leave, talk and reach the console.
 const KEPT: PackedStringArray = ["pause", "toggle_mouse", "console", "chat", "show_cursor"]
 
+## The wheel's turns come as presses too, and unlike them pass through the menus to the match (Control's
+## mouse_force_pass_scroll_events).
+const WHEEL: Array[MouseButton] = [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]
+
 ## Id -> what it takes (the keys of KEYS that are true).
 static var _taken: Dictionary = {}
 ## Key -> whether anybody takes it, kept for the reads of every frame.
@@ -77,6 +81,13 @@ static func apply_mouse(world: World) -> void:
 	_freed = false
 	if not world.run_over and not menu_over(world) and not OS.has_feature("movie"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Whether this press on the match gives it the free mouse back: a click, and nothing open that needs the cursor.
+static func catches(event: InputEvent, world: World) -> bool:
+	var click := event as InputEventMouseButton
+	return click != null and click.pressed and click.button_index not in WHEEL and not world.run_over and not menu_over(world) \
+		and not _held.has("cursor") and not (world.local_player and world.local_player.sheet_open)
 
 
 ## Whether a menu, a page or the console is over the match.
