@@ -27,6 +27,10 @@ func _ready() -> void:
 	_world.set_physics_process(false)
 	_world.set_process(false)
 	_world.invulnerable = true
+	# --cores=N: on so many from the start (ServerCores), where a server would come to them by itself.
+	if arg("cores", 1) > 1:
+		_world.cores.set_wish(arg("cores", 1))
+		_world.cores.take(arg("cores", 1))
 
 
 func _physics_process(_delta: float) -> void:
@@ -167,8 +171,9 @@ func _snapshot() -> Array:
 		_time("health_events", t)
 	var packets := {}
 	t = Time.get_ticks_usec()
-	for peer: int in peers:
-		packets[peer] = _world.replicator.packets_for(peer, _world.players[peer], _world.tick)
+	var sent := _world.replicator.packets_for_all(peers, peers.map(func(peer: int) -> Player: return _world.players[peer]), _world.tick)
+	for k in peers.size():
+		packets[peers[k]] = sent[k]
 	_time("replicator.packets_for", t)
 	t = Time.get_ticks_usec()
 	var events := PacketSplit.by_size(_world.events, World.EVENTS_PER_PACKET)

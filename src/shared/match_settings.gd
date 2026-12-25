@@ -25,6 +25,8 @@ var packs_off: Array[String] = []
 ## Milliseconds a server tick may take before the server eases off (LoadControl); 0: never. Fixed at the start:
 ## the lobby does not show or change it.
 var tick_budget_ms := LoadControl.DEFAULT_BUDGET_MS
+## The most cores a tick may be shared among (ServerCores); 0: as many as help. Fixed at the start like the budget.
+var cores := 0
 ## What the server calls itself to those who look for one ("server_name", --server-name=NAME); "": by its host's name.
 var server_name := ""
 ## Whether it answers them at all ("announce": false, --no-announce). Both only at the start.
@@ -83,6 +85,9 @@ func load_from(config_path: String, args: Dictionary) -> void:
 			var budget: Variant = data.settings.get("tick_budget_ms")
 			if budget is int or budget is float:
 				tick_budget_ms = maxf(float(budget), 0.0)
+			var most: Variant = data.settings.get("cores")
+			if most is int or most is float:
+				cores = maxi(int(most), 0)
 			if data.settings.get("server_name") is String:
 				server_name = Chat.clean(data.settings.server_name).left(Discovery.MAX_NAME)
 			if data.settings.get("announce") is bool:
@@ -97,6 +102,8 @@ func load_from(config_path: String, args: Dictionary) -> void:
 		continue_run = str(args.continue) not in ["false", "0", "off"]
 	if args.has("tick-budget"):
 		tick_budget_ms = maxf(float(args["tick-budget"]), 0.0)
+	if args.has("cores"):
+		cores = maxi(int(args.cores), 0)
 	var values := {}
 	for key: String in ["max_players", "max_enemies"]:
 		var option := key.replace("_", "-")
