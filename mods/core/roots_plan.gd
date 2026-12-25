@@ -563,12 +563,18 @@ class _Plan:
 		var heart: Vector2 = out.heart
 		var facing: Vector2 = out.facing
 		var front := facing.angle()
-		# The great roots: out of the mother root every way but the one her door looks.
-		var count := 11
+		# The great roots: out of the mother root every way but the one her door looks, each making for its own side of
+		# the map, so that they cross the whole of it.
+		var count := 12
+		var first := rng.randf() * TAU
 		for k in count:
-			var angle := front + 0.62 + (TAU - 1.24) * (k + rng.randf_range(0.2, 0.8)) / count
-			var path := _wander(heart + _polar(angle, 7.0), angle, rng.randf_range(210.0, 340.0), 0.2)
-			var r0 := rng.randf_range(5.2, 7.4)
+			var goal := _polar(first + TAU * (k + rng.randf_range(-0.25, 0.25)) / count, rng.randf_range(235.0, 290.0))
+			var angle := front + clampf(wrapf((goal - heart).angle() - front, -PI, PI), -PI, PI)
+			var off := wrapf(angle - front, -PI, PI)
+			if absf(off) < 0.6:
+				angle = front + (0.6 if off >= 0.0 else -0.6)
+			var path := _wander(heart + _polar(angle, 7.0), angle, 520.0, 0.3, goal)
+			var r0 := rng.randf_range(5.2, 7.2)
 			var root := _add_root(path, r0, rng.randf_range(3.0, 4.2), 9.0, 27.0, k)
 			if root.is_empty():
 				continue
@@ -581,39 +587,63 @@ class _Plan:
 				var branch := _wander(pts[at], along + side * rng.randf_range(0.7, 1.25), rng.randf_range(36.0, 84.0), 0.34)
 				_add_root(branch, float(root.r[at]) * rng.randf_range(0.52, 0.7), 0.9, 3.0, 20.0, 100 + at)
 				at += rng.randi_range(11, 18)
+		# Roots that come in from the forest on the side the mother root is not, so that no part of the map is bare.
+		for k in 5:
+			var side := front + lerpf(-1.5, 1.5, k / 4.0) + rng.randf_range(-0.15, 0.15)
+			var from := _polar(side, rng.randf_range(270.0, 285.0))
+			var goal := heart + _polar(rng.randf() * TAU, 30.0)
+			var path := _wander(from, (goal - from).angle() + rng.randf_range(-0.7, 0.7), rng.randf_range(160.0, 280.0), 0.3, goal)
+			var r0 := rng.randf_range(3.8, 5.4)
+			_add_root(path, r0, rng.randf_range(2.2, 3.0), 12.0, 24.0, 500 + k)
 		# Walls that curl round clearings.
 		for i in range(1, nodes.size()):
-			if i == 2 or rng.randf() < 0.2:
+			if i == 2 or rng.randf() < 0.15:
 				continue
 			var c: Vector2 = nodes[i][0]
-			var far: float = float(nodes[i][1]) + 5.5 if i != 1 else BOSS_CLEAR + 5.0
-			if i >= 3 and i < 3 + KNOTS:
-				far = 19.0
+			var thick := rng.randf_range(2.8, 4.2)
+			var far: float = float(nodes[i][1]) + thick + 4.0 if i != 1 else BOSS_CLEAR + 6.0
 			var from := rng.randf() * TAU
-			var sweep := rng.randf_range(2.6, 4.6)
+			var sweep := rng.randf_range(3.0, 4.9)
 			var arc := PackedVector2Array()
 			var steps := ceili(far * sweep / STEP)
 			for s in steps + 1:
 				var a := from + sweep * s / steps
-				var wobble := (LevelNoise.value(s * 0.31, i * 7.3, seed + 8) - 0.5) * 6.0
+				var wobble := (LevelNoise.value(s * 0.31, i * 7.3, seed + 8) - 0.5) * 5.0
 				arc.append(c + _polar(a, far + wobble))
-			_add_root(arc, rng.randf_range(2.6, 4.2), 1.8, 18.0, 20.0, 200 + i, true)
+			_add_root(arc, thick, 2.0, 16.0, 18.0, 200 + i, true)
+		# Walls along the lanes, now on one side, now on the other.
+		for k in (out.lanes as Array).size():
+			var lane: PackedVector2Array = out.lanes[k]
+			var turn := 1.0 if rng.randf() < 0.5 else -1.0
+			for side: float in [turn, -turn]:
+				if rng.randf() < (0.2 if side == turn else 0.55) or lane.size() < 14:
+					continue
+				var thick := rng.randf_range(2.2, 3.6)
+				var from := rng.randi_range(2, lane.size() / 3)
+				var to := rng.randi_range(lane.size() * 2 / 3, lane.size() - 3)
+				var path := PackedVector2Array()
+				for i in range(from, to + 1):
+					var along := (lane[mini(i + 1, lane.size() - 1)] - lane[maxi(i - 1, 0)]).normalized()
+					var off := LANE_HALF + thick + 3.4 + LevelNoise.value(i * 0.4, k * 3.3 + side, seed + 11) * 3.0
+					path.append(lane[i] + along.orthogonal() * side * off)
+				_add_root(_evenly(path), thick, 1.6, 15.0, 15.0, 400 + k, true)
 		# And the young ones that fill the ground between.
 		var tries := 0
 		var made := 0
-		while made < 46 and tries < 900:
+		while made < 70 and tries < 1400:
 			tries += 1
 			var at := Vector2(rng.randf_range(-236.0, 236.0), rng.randf_range(-236.0, 236.0))
 			if grid.at(at) < 9.0 or at.distance_to(heart) < HEART_RADIUS + 14.0:
 				continue
-			var path := _wander(at, (at - heart).angle() + rng.randf_range(-1.1, 1.1), rng.randf_range(24.0, 66.0), 0.42)
-			if not _add_root(path, rng.randf_range(1.6, 3.4), 0.7, 14.0, 18.0, 300 + made).is_empty():
+			var path := _wander(at, (at - heart).angle() + rng.randf_range(-1.1, 1.1), rng.randf_range(30.0, 78.0), 0.42)
+			if not _add_root(path, rng.randf_range(2.0, 4.0), 0.8, 14.0, 18.0, 300 + made).is_empty():
 				made += 1
 		_pillars()
 
 	## A path of points STEP apart from `from`, heading `angle`, `long` metres, turning as it goes and keeping off what
 	## is to be kept clear.
-	func _wander(from: Vector2, angle: float, long: float, turn: float) -> PackedVector2Array:
+	func _wander(from: Vector2, angle: float, long: float, turn: float,
+			goal: Vector2 = Vector2.INF) -> PackedVector2Array:
 		var path := PackedVector2Array([from])
 		var at := from
 		var heading := angle
@@ -623,6 +653,10 @@ class _Plan:
 		for i in ceili(long / STEP):
 			heading += (LevelNoise.value(i * 0.21, phase, seed + 6) - 0.5) * turn * 1.6 \
 				+ (LevelNoise.value(i * 0.57, phase + 9.0, seed + 7) - 0.5) * turn * 0.7
+			if goal != Vector2.INF and i > 4:
+				heading = rotate_toward(heading, (goal - at).angle(), 0.075)
+				if at.distance_to(goal) < 24.0:
+					break
 			for c: Array in keep:
 				var away: Vector2 = at - (c[0] as Vector2)
 				var near := (away.length() - float(c[1])) / 30.0
@@ -637,6 +671,19 @@ class _Plan:
 				break
 			path.append(at)
 		return path
+
+	## The points of `way` STEP apart.
+	func _evenly(way: PackedVector2Array) -> PackedVector2Array:
+		var out_pts := PackedVector2Array()
+		if way.is_empty():
+			return out_pts
+		out_pts.append(way[0])
+		for i in range(1, way.size()):
+			var last := out_pts[out_pts.size() - 1]
+			while last.distance_to(way[i]) >= STEP:
+				last = last.move_toward(way[i], STEP)
+				out_pts.append(last)
+		return out_pts
 
 	## A root along `path`, `r0` thick at its start and `r1` at its far end, which thins to nothing over `tail` metres
 	## (and its start over `head`): {} if too little of it is left. It rises over every lane and clearing.
@@ -660,9 +707,9 @@ class _Plan:
 				run = i + 1
 		first = longest.x
 		last = longest.y
-		while first <= last and not from_heart and grid.at(path[first]) < 5.0:
+		while first <= last and not from_heart and grid.at(path[first]) < 3.0:
 			first += 1
-		while last >= first and grid.at(path[last]) < 5.0:
+		while last >= first and grid.at(path[last]) < 3.0:
 			last -= 1
 		if last - first < 5:
 			return {}
@@ -684,7 +731,7 @@ class _Plan:
 		lift.resize(n)
 		for i in n:
 			var d := grid.at(pts[i])
-			lift[i] = 1.0 - LevelNoise.smooth(rs[i] + 1.0, rs[i] + 7.0, d)
+			lift[i] = 1.0 - LevelNoise.smooth(rs[i] + 0.6, rs[i] + 4.0, d)
 		for pass_i in 2:
 			var wide := lift.duplicate()
 			for i in n:
