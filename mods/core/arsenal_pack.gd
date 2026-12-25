@@ -167,8 +167,7 @@ static func _launcher(t: ItemTriggers.Trigger) -> void:
 
 ## A spell, not a swing and not a dash: the rack fires along with it.
 static func _salvo(t: ItemTriggers.Trigger) -> void:
-	var def: AbilityDef = Content.abilities.get(t.ability)
-	if def and not def.movement and not def.weapon:
+	if CardKit.is_spell(t):
 		_volley(t, int(t.value("rockets")))
 
 

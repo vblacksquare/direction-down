@@ -249,6 +249,9 @@ func _check_vows() -> void:
 	_check("vow_silence: stronger while silent", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
 	_use("spear_throw")
 	_check("... a throw is no word", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+	for attack: String in BASIC_ATTACKS:
+		_use(attack)
+		_check("... nor is %s" % attack, _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
 	_use("ghost_grasp")
 	_check("... a spell is", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 
@@ -285,6 +288,10 @@ func _check_vows() -> void:
 	var before := _hp(foe)
 	_use("spear_throw")
 	_check("vow_storm: nothing for a throw", _hp(foe), before)
+	for attack: String in BASIC_ATTACKS:
+		_use(attack)
+		_check("... nothing for %s" % attack, _hp(foe), before)
+	before = _hp(foe)
 	_use("ghost_grasp")
 	_check("... lightning for a spell", before - _hp(foe), 80.0 * _resisted(foe), 0.5)
 	_check("the last day leaves a hero 55 health", StatBlock.compute({}, {"vow_last_day": 1}).max_health, 55.0)
