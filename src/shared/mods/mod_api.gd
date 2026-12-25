@@ -495,8 +495,8 @@ func fauna(planet_id: String, weights: Dictionary) -> void:
 	into.merge(weights, true)
 
 
-## The planets of the story in order, instead of their own "journey_order": PlanetDef ids, "" for the first planet. The
-## ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
+## The planets of the story in a fixed order, instead of the game's draw among all of them: PlanetDef ids, "" for the
+## first planet. The ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
 func journey(planet_ids: Array) -> void:
 	var route: Array[String] = []
 	for id: Variant in planet_ids:

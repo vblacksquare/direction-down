@@ -4,8 +4,9 @@ extends RefCounted
 ## player has built the new level (or has gone, or took too long). With players to keep, the server does not stop for
 ## its own build: the ground is made on a thread (LevelPrep) and the level is put together over many frames.
 ##
-## `info` is all a client needs to build the same level: {"n": counts the levels of this match, "seed", "stage": 0 for the
-## first of a run, "cleared": planets cleared before it, "planet": PlanetDef id, "mood": PlanetMoodDef id or "", "data": a mod's own, "mode": GameModeDef id,
+## `info` is all a client needs to build the same level: {"n": counts the levels of this match, "seed", "run": the seed of
+## the run, which its planets are drawn from (Journey), "stage": 0 for the first of a run, "cleared": planets cleared
+## before it, "planet": PlanetDef id, "mood": PlanetMoodDef id or "", "data": a mod's own, "mode": GameModeDef id,
 ## "time": seconds of the run at which it begins, "options": the difficulty and modifiers (RunOptions.state())}.
 
 var world: World
@@ -30,7 +31,7 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	var ctx := {"world": world, "reason": reason, "stage": 0, "seed": world.run_seed, "planet": GameModeDef.now().planet, "data": {},
 		"mood": "", "mode": GameModeDef.now().id}
 	if reason == "run" and Journey.on():
-		ctx.planet = Journey.planet_at(0)
+		ctx.planet = Journey.planet_at(0, world.run_seed)
 	if reason == "next":
 		ctx.stage = int(info.stage) + 1
 		ctx.seed = hash([info.seed, ctx.stage])
@@ -52,7 +53,7 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	# Test switch (--relief=flat|raised|SHAPE): every level takes that kind of relief (LevelRelief).
 	if Net.has_arg("relief"):
 		ctx.data = ctx.data.merged({"relief": Net.arg("relief")}, true)
-	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "mood": str(ctx.mood), "data": ctx.data,
+	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "run": world.run_seed, "stage": int(ctx.stage), "planet": str(ctx.planet), "mood": str(ctx.mood), "data": ctx.data,
 		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
 		"options": RunOptions.state()}
 

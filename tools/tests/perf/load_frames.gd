@@ -167,8 +167,8 @@ func _run() -> void:
 	# From the start of the program to the first picture of the menu.
 	print("[load] menu drawn %d ms after the start" % Time.get_ticks_msec())
 	var only: PackedStringArray = Net.arg("only", "first,planet,ship,rejoin,continue").split(",")
-	var first: String = Net.arg("planet", Journey.planet_at(0))
-	var other := Journey.planet_at(1) if first == Journey.planet_at(0) else Journey.planet_at(0)
+	var first: String = Net.arg("planet", Journey.route()[0])
+	var other := Journey.route()[1] if first == Journey.route()[0] else Journey.route()[0]
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else 28300
 	print("[load] drawing %s, %s, %s" % [tree.root.size, DisplayServer.get_name(), RenderingServer.get_video_adapter_name()])
 	await _wait(2.0)

@@ -71,7 +71,7 @@ func _check_boarding() -> void:
 	_check("the fallen and those who watched are back", [_b.alive, _b.waiting, _c.alive], [true, false, true])
 	_check("nothing of the planet came along", _world.enemies.alive_count, 0)
 	_check("the evacuation is over", [_world.evacuation.stage, _world.evacuation.saved], ["none", []])
-	_check("it knows where from and where to", [_flight.from, _flight.to], ["", "ashen_coast"])
+	_check("it knows where from and where to", [_flight.from, _flight.to], ["", _planet(1)])
 	var spots: Array = range(ShipBay.SPOTS_IN_ROW * ShipBay.SPOT_ROWS).map(func(n: int) -> Vector3: return ShipBay.spot(n))
 	_check("every place is in the room and off the hatch", spots.all(func(at: Vector3) -> bool:
 		return absf(at.x) < ShipBay.HALF.x - 0.5 and absf(at.z) < ShipBay.HALF.y - 0.5 and not ShipBay.in_hatch(at)), true)
@@ -188,7 +188,7 @@ func _check_jump() -> void:
 	_world._server_tick(NetConst.PHYS_DT)
 	await _frames(3)
 	_check("then the next planet", [_world.level != before, _world.stages.info.stage, _world.stages.info.planet],
-		[true, 1, "ashen_coast"])
+		[true, 1, _planet(1)])
 	_check("... with everybody, also from beside the hatch, on its ground", _world.players.values().all(func(p: Player) -> bool:
 		return p.alive and absf(p.position.y - _world.level.height_at(p.position.x, p.position.z)) < 3.0), true)
 	_check("the flight is over, the room gone", [_flight.on(), _world.get_node_or_null("ShipBay") == null], [false, true])
@@ -246,6 +246,11 @@ func _check_changed() -> void:
 	_check("a new run ends it", [_flight.on(), ShipBay.inside(_a.position), _world.stages.info.stage], [false, false, 0])
 
 
+## The planet this run has drawn for `stage`.
+func _planet(stage: int) -> String:
+	return Journey.planet_at(stage, _world.run_seed)
+
+
 ## The client's side, on the same world: it only needs the level, the players and the state.
 func _check_client() -> void:
 	var view := FlightView.new()
@@ -259,7 +264,7 @@ func _check_client() -> void:
 		_world.players.size())
 	_check("... the blades of the hatch, the rings of the gyroscope", [view.bay._doors.size(), view.bay._rings.size()], [8, 3])
 	_check("... and the way of the run in them", [state.route, view.bay._route != null], [{"done": [""],
-		"ahead": ["ashen_coast", "native_city", ""]}, true])
+		"ahead": [_planet(1), _planet(2), _planet(3)]}, true])
 	var box := _box_of(view.bay)
 	_check("the model has the measures of the solid room (%s)" % box, box.position.x < -ShipBay.HALF.x
 		and box.end.x > ShipBay.HALF.x and box.end.y > ShipBay.HEIGHT and box.position.y < -ShipBay.SHAFT + 0.5
@@ -268,7 +273,8 @@ func _check_client() -> void:
 	var bar := FlightBar.new()
 	add_child(bar)
 	bar.update(view, _a)
-	_check("the HUD says where it goes", [bar.visible, bar._title.text, bar._time.visible], [true, "КУРС: ПЕПЕЛЬНОЕ ВЗМОРЬЕ", false])
+	_check("the HUD says where it goes", [bar.visible, bar._title.text, bar._time.visible],
+		[true, "КУРС: " + PlanetDef.title_of(Content.planets.get(_planet(1))).to_upper(), false])
 	_a.teleport(IN_HATCH)
 	_step()
 	view.apply(_flight.state())

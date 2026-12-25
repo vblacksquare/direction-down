@@ -47,8 +47,8 @@ func _run() -> void:
 	_main = load("res://src/main.tscn").instantiate()
 	_main.name = "Main"
 	tree.root.add_child(_main)
-	var planet: String = Net.arg("planet", Journey.planet_at(0))
-	var other := Journey.planet_at(1) if planet == Journey.planet_at(0) else Journey.planet_at(0)
+	var planet: String = Net.arg("planet", Journey.route()[0])
+	var other := Journey.route()[1] if planet == Journey.route()[0] else Journey.route()[0]
 	# As long as somebody looks at the menu before pressing "Play".
 	await _wait(2.0)
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()

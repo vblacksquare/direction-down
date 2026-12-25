@@ -27,8 +27,8 @@ func _physics_process(_delta: float) -> void:
 		if arg.begins_with("--child="):
 			_leave_mid_way(arg.trim_prefix("--child="), "--building" in OS.get_cmdline_user_args())
 			return
-	for stage in Journey.route().size():
-		_check_planet(Journey.planet_at(stage), false)
+	for id in Journey.route():
+		_check_planet(id, false)
 	_check_planet("native_city", true)
 	print("[test] quit_in_prep: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
