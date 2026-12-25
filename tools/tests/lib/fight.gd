@@ -19,7 +19,7 @@ func begin(name: String) -> bool:
 	Net.args["profile"] = "user://%s_profile.json" % name
 	Net.args["no-announce"] = "true"
 	Net.args["no-lobby"] = "true"
-	Net.args["character"] = "spearman"
+	Net.args["character"] = "navij"
 	_main = load("res://src/main.tscn").instantiate()
 	_main.name = "Main"
 	get_tree().root.add_child(_main)

@@ -147,7 +147,7 @@ func _check_auto_run() -> void:
 ## The spearman gathers speed: 0.3 s to the walk, as long again to the run, about a second in all.
 func _check_speed_up() -> void:
 	var run := 5.0 * PlayerMotor.SPRINT_MULT
-	var spearman: CharacterDef = Content.characters["spearman"]
+	var spearman: CharacterDef = Content.characters["navij"]
 	var stats := StatBlock.compute(spearman.stats, Content.innate_items())
 	_check("the spearman's time to speed up", float(stats["speed_up_time"]), 0.3, 0.001)
 	_reset(Vector3.ZERO, stats)

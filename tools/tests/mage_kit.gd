@@ -278,8 +278,8 @@ func _check_pyre() -> void:
 func _check_thirst() -> void:
 	var p := _grounded(3.0)
 	_world.unlocks.set_claim(p.peer_id, {"open": {"kit": ["mage_thirst"]},
-		"loadout": {"mage": {"kit": "mage_thirst"}}})
-	_world.set_character(p, "mage")
+		"loadout": {"ruda": {"kit": "mage_thirst"}}})
+	_world.set_character(p, "ruda")
 	p.stats["crit_chance"] = 0.0
 	# What a second and a bit gives back by itself, to tell it from what the fire does.
 	p.hp = 40.0
@@ -350,7 +350,7 @@ func _floor(p: Player, height: float) -> StaticBody3D:
 func _player() -> Player:
 	_peers += 1
 	var p := _world._create_player(_peers, "T%d" % _peers, false, SKY + Vector3(_peers % 5 * 40.0, 0.0, 0.0))
-	_world.set_character(p, "mage")
+	_world.set_character(p, "ruda")
 	p.recompute_stats()
 	p.stats["crit_chance"] = 0.0
 	p.mana = float(p.stats.max_mana)

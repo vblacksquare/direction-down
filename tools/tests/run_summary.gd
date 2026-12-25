@@ -351,7 +351,7 @@ func _fake_summary(count: int, won: bool) -> Dictionary:
 			"killer": ["wisp", [["overload_coil", 2], ["armor_plate", 1]]] + (["fiery"] if i % 2 == 0 else []),
 			"lines": ["Строка из мода, длинная настолько, что переносится на вторую"]})
 		if count <= RunStats.FEW_PLAYERS:
-			players[i].merge({"more_items": 0, "character": "spearman", "sources": [["spear", 5000000], ["star_reactor", 900]]},
+			players[i].merge({"more_items": 0, "character": "navij", "sources": [["spear", 5000000], ["star_reactor", 900]]},
 				true)
 	return {"won": won, "time": 3671.0, "difficulty": 12.34, "players": players, "lines": ["Мод: строка для всей команды"]}
 

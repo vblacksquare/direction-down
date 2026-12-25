@@ -2604,8 +2604,13 @@ their colour, and the ones named `body` and `neon` take the game's.
 - *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws, casts and the bundle at the waist.
 - Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
 
-To dress a character of the game: `Content.characters["spearman"].model = "res://mods/my_mod/models/knight.glb"`,
+To dress a character of the game: `Content.characters["navij"].model = "res://mods/my_mod/models/knight.glb"`,
 also from a `client` mod: then only that player sees it.
+
+The game's heroes go by their names: `navij`, `hex` and `ruda`. Before API 1.26 they were `spearman`, `walker` and `mage`.
+What a mod *gives* the game may still say those: the `character` of a kit or a skin, the `characters` of an item or of an
+achievement's `needs`, `api.patch("character", …)`, `Content.character(id)`, `world.set_character`. What it *reads* has the new
+ones: write `Content.characters["hex"]` and `player.character == "hex"`. Their items, sounds and achievements keep their ids.
 
 ## Accessories
 
@@ -4269,8 +4274,8 @@ from the start.
 ```gdscript
 func _mod_init() -> void:
     # A way to play to open: another starting set for a character, and colours for one.
-    api.kit({"id": "my_mod_thrower", "character": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
-    api.skin({"id": "my_mod_red", "character": "spearman", "colors": {"tank": Color(0.3, 0.05, 0.05)},
+    api.kit({"id": "my_mod_thrower", "character": "navij", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
+    api.skin({"id": "my_mod_red", "character": "navij", "colors": {"tank": Color(0.3, 0.05, 0.05)},
         "neon": Color(1.0, 0.3, 0.2)})
     api.achievement({"id": "my_mod_slayer", "fact": "kill:golem", "goal": 10, "rewards": [["kit", "my_mod_thrower"],
         ["skin", "my_mod_red"]]})

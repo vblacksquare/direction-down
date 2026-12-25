@@ -10,7 +10,7 @@ const DT := 1.0 / 60.0
 const HEALTH := 100000.0
 ## Seconds of steady fire that the gain is measured over.
 const FIGHT := 40.0
-const PRIMARY := {"spearman": "spear_throw", "cyborg": "shotgun_blast", "archer": "bow_shot", "walker": "twin_guns"}
+const PRIMARY := {"navij": "spear_throw", "cyborg": "shotgun_blast", "archer": "bow_shot", "hex": "twin_guns"}
 
 var _world: World
 var _frames := 0
@@ -42,7 +42,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_spear() -> void:
-	var p := _player("spearman")
+	var p := _player("navij")
 	_check("the spearman has one spear", p.ability_state["spear_throw"].slice(0, 3), [1, 0.0, 1])
 	_give(p, 2)
 	_check("two cards are two more, ready", p.ability_state["spear_throw"].slice(0, 3), [3, 0.0, 3])
@@ -54,7 +54,7 @@ func _check_spear() -> void:
 
 
 func _check_repeat() -> void:
-	var p := _player("walker")
+	var p := _player("hex")
 	_give(p, 1)
 	var target := _enemy(p, 10.0)
 	_tick(p, ["twin_guns"])
@@ -85,7 +85,7 @@ func _check_repeat() -> void:
 
 ## What a spell throws (the mage's orb is one) carries the share with it.
 func _check_projectile() -> void:
-	var p := _player("walker")
+	var p := _player("hex")
 	var ref := _ref(p).merged({"share": 0.5})
 	_world.projectiles.spawn("fireball", ref, p.eye(), Vector3.FORWARD, 40.0, {"proc": 0.8})
 	var last: int = _world.projectiles.count - 1
@@ -116,7 +116,7 @@ func _check_texts() -> void:
 
 ## A client draws the shot that follows too, and tells its look apart.
 func _check_look() -> void:
-	var p := _player("walker")
+	var p := _player("hex")
 	_give(p, 2)
 	var guns: AbilityDef = Content.abilities.twin_guns
 	var usual := guns.play

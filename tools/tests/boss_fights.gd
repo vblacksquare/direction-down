@@ -380,7 +380,7 @@ func _check_client() -> void:
 
 func _player(id: int) -> Player:
 	var p := _world._create_player(id, "T%d" % id, false, _world.level.player_spawn_point(_world.rng))
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 	p.hp = p.stats.max_health
 	return p
 

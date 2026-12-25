@@ -27,7 +27,7 @@ func _ready() -> void:
 	_player.setup(_world, 1, "P1", false, false)
 	_world.add_child(_player)
 	_world.players[1] = _player
-	_world.set_character(_player, "spearman")
+	_world.set_character(_player, "navij")
 	_run()
 
 

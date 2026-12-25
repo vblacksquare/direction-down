@@ -301,7 +301,7 @@ static func check(raw: Dictionary) -> Dictionary:
 
 
 static func _player(r: Reader, from: Dictionary) -> Dictionary:
-	var out := {"character": r.text(from.get("character")), "items": r.counts(from.get("items"), 0),
+	var out := {"character": CharacterDef.today(r.text(from.get("character"))), "items": r.counts(from.get("items"), 0),
 		"gold": r.number(from.get("gold")), "hp": r.number(from.get("hp")), "mana": r.number(from.get("mana")),
 		"alive": r.flag(from.get("alive")), "waiting": r.flag(from.get("waiting")),
 		"own_size": r.number(from.get("own_size"), 0.0, 100.0), "own_time": r.number(from.get("own_time"), 0.0, 100.0)}

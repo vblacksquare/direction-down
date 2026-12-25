@@ -44,7 +44,7 @@ func _register() -> void:
 	api.character({"id": "t_painted", "surfaces": {"steel": {"shine": 1.0, "shin": 1.0}}})
 	_check("a key of a surface nobody knows is reported", (Mods.problems[-1] as String).begins_with(
 		"test: character t_painted: surface steel: unknown field \"shin\""), true)
-	_check("whose model", [Models.path_of("t_figure"), Models.path_of("t_lost"), Models.path_of("spearman"), Models.path_of("?")],
+	_check("whose model", [Models.path_of("t_figure"), Models.path_of("t_lost"), Models.path_of("navij"), Models.path_of("?")],
 		[_dir.path_join("figure.glb"), Models.PLAYER, Models.PLAYER, Models.PLAYER])
 
 
@@ -97,7 +97,7 @@ func _check_match() -> void:
 	var world := World.new()
 	add_child(world)
 	world._s_spawn_player(5, "Figure", {}, Vector3.ZERO, 0.0, 0.0, "t_figure")
-	world._s_spawn_player(6, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "spearman")
+	world._s_spawn_player(6, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "navij")
 	var figure: Player = world.players[5]
 	_check("each player has the model of their character", [Models.is_hero(figure._skeleton),
 		Models.is_hero((world.players[6] as Player)._skeleton)], [false, true])

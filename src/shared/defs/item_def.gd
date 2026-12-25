@@ -101,7 +101,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	counts = str(d.get("counts", ""))
 	ability = str(d.get("ability", ""))
 	max_copies = maxi(int(d.get("max_copies", 0)), 0)
-	characters = d.get("characters", [])
+	characters = (d.get("characters", []) as Array).map(func(c: Variant) -> String: return CharacterDef.today(str(c)))
 	mounts = d.get("mounts", [])
 	particles = d.get("particles", [])
 	particle_color = d.get("particle_color", particle_color)

@@ -33,7 +33,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_mana() -> void:
-	var p := _player(1, "spearman")
+	var p := _player(1, "navij")
 	_check("full mana: the whole bonus", _bonus(p, 1.0), [25.0, 25.0, 30.0])
 	_check("65%: half of it", _bonus(p, 0.65), [12.5, 12.5, 15.0])
 	_check("30%: none", _bonus(p, 0.3), [0.0, 0.0, 0.0])
@@ -50,7 +50,7 @@ func _check_mana() -> void:
 
 
 func _check_stacks() -> void:
-	var p := _player(3, "spearman")
+	var p := _player(3, "navij")
 	var me := {"kind": "player", "id": 3}
 	var e := _enemy()
 	Combat.deal(_world, me, e, 1.0, "pure", 0.0)

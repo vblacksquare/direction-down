@@ -129,7 +129,7 @@ func register() -> void:
 	api.animation({"id": "mage_hurt", "clip": "hurt", "upper": true})
 	_register_abilities()
 	_register_items()
-	api.character({"id": "mage", "color": FIRE, "model": "models/mage.glb", "stats": BODY,
+	api.character({"id": "ruda", "color": FIRE, "model": "models/mage.glb", "stats": BODY,
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"animations": {"hurt": "mage_hurt", "cast": "mage_cast", "attack_heavy": "mage_burst"}, "lean": LEAN, "sway": SWAY,
 		"swings": [CLOAK],

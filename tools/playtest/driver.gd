@@ -17,7 +17,7 @@ const UNDER := 4.0
 var world: World
 var bots: Array = []
 var recorder: Recorder
-var options := {"seed": 1, "team": ["spearman"], "skill": "middling", "difficulty": "normal", "modifiers": [],
+var options := {"seed": 1, "team": ["navij"], "skill": "middling", "difficulty": "normal", "modifiers": [],
 	"planets": 5, "minutes": 60.0, "give": [], "rules": [], "dials": [], "more": [], "out": "", "trace": false,
 	"reaction": -1.0, "aim": -1.0, "planet-minutes": 25.0}
 var _senses: Senses

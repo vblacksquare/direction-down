@@ -28,7 +28,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	Profile.load_file(_dir + "/profile.json")
 	Profile.data.unlocks = {"win_spearman": 1, "revive": 1}
-	Profile.data.loadout = {"spearman": {"kit": "spearman_hollow", "skin": "deep"}}
+	Profile.data.loadout = {"navij": {"kit": "spearman_hollow", "skin": "deep"}}
 	Profile.save()
 	Profile.load_file(_dir + "/profile.json")
 	_main = Node.new()
@@ -45,7 +45,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	Net.welcomed.connect(func(info: Dictionary) -> void: _welcomed.append(info))
 	_lobby.start_requested.connect(_enter)
-	Net.args["character"] = "spearman"
+	Net.args["character"] = "navij"
 	_port = Net.find_free_port()
 	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--seed=1", "--quit-after-sec=60"])
 	var connected: bool = await _connect()
@@ -53,7 +53,7 @@ func _run() -> void:
 	if connected:
 		Achievements.send_claim()
 		Journal.listen()
-		_lobby.send_join("spearman", "")
+		_lobby.send_join("navij", "")
 		await _until(func() -> bool: return _world != null and _world.local_player != null, 30.0)
 		var p: Player = _world.local_player if _world else null
 		_check("in the match", p != null, true)

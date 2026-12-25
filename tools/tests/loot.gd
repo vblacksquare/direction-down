@@ -272,7 +272,7 @@ func _check_drop() -> void:
 	_world.objects.list.clear()
 	_world.run_time = 0.0
 	var a := _player(1, Vector3(0.0, 0.1, 0.0))
-	_world.set_character(a, "spearman")
+	_world.set_character(a, "navij")
 	a.items["armor_plate"] = 2
 	a.recompute_stats()
 	for id: String in ["spear", "ghost_hand", "skill_jump", "skill_dash", "nothing", "leg_servos"]:
@@ -493,7 +493,7 @@ func _until(done: Callable) -> void:
 
 func _player(peer: int, pos: Vector3) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, pos)
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 	p.hp = p.stats.max_health
 	for i in 30:
 		p.server_tick(NetConst.PHYS_DT)

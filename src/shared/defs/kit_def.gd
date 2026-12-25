@@ -14,7 +14,7 @@ var mod_id := ""
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	id = str(d.get("id", ""))
-	character = str(d.get("character", ""))
+	character = CharacterDef.today(str(d.get("character", "")))
 	var key := "KIT_" + id.to_upper()
 	name_key = str(d.get("name_key", key + "_NAME"))
 	desc_key = str(d.get("desc_key", key + "_DESC"))

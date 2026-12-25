@@ -79,7 +79,7 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for size: float in [(Content.characters["walker"] as CharacterDef).size, 1.0]:
+	for size: float in [(Content.characters["hex"] as CharacterDef).size, 1.0]:
 		_resize(size)
 		print("[test] walker_stand: at size %.2f" % size)
 		await _check_all()

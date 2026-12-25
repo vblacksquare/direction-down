@@ -83,6 +83,8 @@ func _ready() -> void:
 	Net.player_name = Net.arg("name", Profile.data.name if Profile.data.name != "" else "Player%d" % (randi() % 1000))
 	if not Net.has_arg("character") and Profile.data.character != "":
 		Net.args["character"] = Profile.data.character
+	elif Net.has_arg("character"):
+		Net.args["character"] = CharacterDef.today(Net.arg("character"))
 	if Net.has_arg("connect"):
 		_connect(Net.arg("connect"))
 	else:

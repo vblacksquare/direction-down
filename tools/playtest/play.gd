@@ -3,7 +3,7 @@ extends SceneTree
 ## one line of JSON. See docs/balance.md.
 ##
 ## Usage: godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --out=run.jsonl
-##   --seed=1 --team=spearman[,cyborg,...] --skill=weak|middling|good --difficulty=normal --modifiers=a,b
+##   --seed=1 --team=navij[,cyborg,...] --skill=weak|middling|good --difficulty=normal --modifiers=a,b
 ##   --planets=5 (stop after so many) --minutes=60 (stop after so long) --trace (say what the bots go for)
 ##   --give=card:count,... (every hero starts with these: for comparing cards)
 ##   --rules=id:value,... --dials=id:value,... --more=group:count,... (try other rules, dials, or numbers of chests)

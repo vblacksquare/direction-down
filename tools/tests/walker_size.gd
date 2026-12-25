@@ -33,20 +33,20 @@ func _physics_process(_delta: float) -> void:
 
 
 func _run() -> void:
-	_check("the Walker is built smaller", (Content.characters["walker"] as CharacterDef).size, SIZE)
+	_check("the Walker is built smaller", (Content.characters["hex"] as CharacterDef).size, SIZE)
 	var hero := _as("")
 	_check("an ordinary hero is not", [hero.size, hero.capsule], [1.0, [0.4, 1.8]])
-	var walker := _as("walker")
+	var walker := _as("hex")
 	_check("its size", [walker.size, walker.growth], [SIZE, 1.0])
 	_check("... what it collides with", walker.capsule, [0.4 * SIZE, SIZE], 0.001)
 	_check("... where it aims from", walker.eye, 1.6 * SIZE, 0.001)
 	_check("... how big it is to what hits it", _world.size_of_player(1), SIZE, 0.0001)
 	_check("... its camera a little closer", walker.camera, 3.5 * lerpf(1.0, SIZE, 0.5), 0.01)
 	_check("its blows reach as far as anyone's", walker.reach, hero.reach)
-	_check("... and it hits as hard, as fast and as far", walker.stats, _plain_stats("walker"))
+	_check("... and it hits as hard, as fast and as far", walker.stats, _plain_stats("hex"))
 
 	_player.stat_overrides = {"size_pct": 50.0}
-	var grown := _as("walker")
+	var grown := _as("hex")
 	_check("what makes it grow goes on top", [grown.size, grown.growth], [SIZE * 1.5, 1.5], 0.01)
 	_check("... and its reach with it", [walker.reach, grown.reach], [[true, false], [true, true]])
 	_check("... and its camera follows that in full", grown.camera, walker.camera * 1.5, 0.05)
@@ -87,7 +87,7 @@ func _plain_stats(character: String) -> Dictionary:
 
 ## The model in a match and on the pedestal.
 func _check_drawn() -> void:
-	_world.set_character(_player, "walker")
+	_world.set_character(_player, "hex")
 	_player.recompute_stats()
 	_player._build_visual()
 	_player.visual.global_position = _player.position
@@ -102,7 +102,7 @@ func _check_drawn() -> void:
 	_check("... its name just over it", _player._tag.position.y, Player.TAG_HEIGHT * SIZE, 0.01)
 	var stage := MenuStage.new()
 	add_child(stage)
-	stage.show_character("walker")
+	stage.show_character("hex")
 	for i in 90:
 		stage._process(DT)
 	_check("on the pedestal too", _scale_of(stage.hero, "Body"), SIZE, 0.001)

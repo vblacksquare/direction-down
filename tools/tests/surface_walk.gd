@@ -469,7 +469,7 @@ func _reset(at: Vector3, yaw: float = 0.0) -> void:
 	_body.position = at
 	_body.velocity = Vector3.ZERO
 	_state = PlayerMotor.new_state()
-	_stats = StatBlock.compute({}, Content.innate_items("walker"))  # no sprint: one pace
+	_stats = StatBlock.compute({}, Content.innate_items("hex"))  # no sprint: one pace
 	_stats["surface_walk"] = 1.0
 	_steps(3, Vector2.ZERO)
 

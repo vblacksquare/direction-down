@@ -79,7 +79,7 @@ def main() -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--from", dest="source", type=Path)
     parser.add_argument("--cards")
-    parser.add_argument("--team", default="spearman")
+    parser.add_argument("--team", default="navij")
     parser.add_argument("--copies", type=int, default=3)
     parser.add_argument("--seeds", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=7.0)

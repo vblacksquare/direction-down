@@ -34,7 +34,7 @@ func direct(w: World, t: float) -> void:
 
 func input(p: Player, t: float, delta: float) -> Array:
 	var foe := prey(p)
-	if p.character == "mage":
+	if p.character == "ruda":
 		if foe == Vector3.INF:
 			return frame(p)
 		var up := t > -0.9 and t < -0.5

@@ -64,7 +64,7 @@ func _ready() -> void:
 	Net.args["profile"] = "user://first_times_profile.json"
 	Net.args["no-announce"] = "true"
 	Net.args["no-lobby"] = "true"
-	Net.args["character"] = "spearman"
+	Net.args["character"] = "navij"
 	Net.args["name"] = "Probe"
 	_only = Net.arg("only", "").split(",", false)
 	_run.call_deferred()
@@ -627,14 +627,14 @@ func _heroes(casting: bool) -> void:
 				await _wait(0.3)
 				await _clear()
 		_cmd("nocooldowns off")
-	_cmd("character spearman")
+	_cmd("character navij")
 	await _wait(2.0)
 	_take_hero()
 
 
 ## The first hero's main ability, one use after another: on nobody, and on a knot of enemies.
 func _grasp() -> void:
-	_cmd("character spearman")
+	_cmd("character navij")
 	await _wait(2.0)
 	_take_hero()
 	for cheat: String in ["undying on", "infinitemana on", "nocooldowns on"]:

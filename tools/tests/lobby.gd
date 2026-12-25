@@ -268,12 +268,14 @@ func _check_start_deserted() -> void:
 func _check_saved_character() -> void:
 	Net.accepted_peers[2] = "T2"
 	_lobby.join(2, "")
-	_world.saved_players["T2"] = {"character": "walker"}
-	_lobby.set_character(2, "spearman")
-	_check("a player of the saved run is listed as who they were", _lobby.members[2].character, "walker")
+	_world.saved_players["T2"] = {"character": "hex"}
+	_lobby.set_character(2, "navij")
+	_check("a player of the saved run is listed as who they were", _lobby.members[2].character, "hex")
 	_world.saved_players.erase("T2")
-	_lobby.set_character(2, "spearman")
-	_check("... and anybody else as who they picked", _lobby.members[2].character, "spearman")
+	_lobby.set_character(2, "navij")
+	_check("... and anybody else as who they picked", _lobby.members[2].character, "navij")
+	_lobby.set_character(2, "mage")
+	_check("... by the id of before API 1.26 too", _lobby.members[2].character, "ruda")
 	_lobby.leave(2)
 	Net.accepted_peers.erase(2)
 
@@ -298,7 +300,7 @@ func _check_screen() -> void:
 	var members: Array = []
 	for i in 8:
 		members.append([i + 1, "Player%d_with_a_long_name" % i, "", i % 2 == 0, i == 0])
-	Net.args["character"] = "walker"
+	Net.args["character"] = "hex"
 	await _check_hero(layer)
 	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": members,
 		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story",
@@ -450,9 +452,9 @@ func _check_cards(at: String, screen: LobbyScreen) -> void:
 ## list says, and the selection's choice.
 ## Who wears a skin of their own is named in the state; nobody else is.
 func _check_skins() -> void:
-	_lobby.set_character(2, "mage")
+	_lobby.set_character(2, "ruda")
 	_check("nobody's skin is named at first", _lobby.current_state().has("skins"), false)
-	_world.unlocks.set_claim(2, {"open": {"skin": ["mage_coldfire"]}, "loadout": {"mage": {"skin": "mage_coldfire"}}})
+	_world.unlocks.set_claim(2, {"open": {"skin": ["mage_coldfire"]}, "loadout": {"ruda": {"skin": "mage_coldfire"}}})
 	_check("... a skin of one's own is", _lobby.current_state().get("skins", {}), {2: "mage_coldfire"})
 	_world.unlocks.set_claim(2, {})
 
@@ -466,7 +468,7 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 	var party := screen.party
 	var three := state.duplicate(true)
 	three.countdown = 0.0
-	three.members = [[1, "A", "spearman", false, true], [2, "B", "mage", false, false], [3, "C", "walker", true, false]]
+	three.members = [[1, "A", "navij", false, true], [2, "B", "ruda", false, false], [3, "C", "hex", true, false]]
 	three.skins = {2: "mage_coldfire"}
 	screen.show_state(three, 1)
 	await _gathered(party)
@@ -480,10 +482,10 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 	await _frames(2)
 	_check("... and on the own hero", screen.stage.stands_ready(), true)
 	var was := party.figure(2)
-	three.members[1][2] = "walker"
+	three.members[1][2] = "hex"
 	screen.show_state(three, 1)
 	await _gathered(party)
-	_check("another hero, another figure", [party.figure(2) != was, party.figure(2).character], [true, "walker"])
+	_check("another hero, another figure", [party.figure(2) != was, party.figure(2).character], [true, "hex"])
 	three.members.remove_at(2)
 	screen.show_state(three, 1)
 	await _frames(2)
@@ -491,7 +493,7 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 	var ten := three.duplicate(true)
 	ten.members = []
 	for i in 10:
-		ten.members.append([i + 1, "P%d" % i, "mage", false, i == 0])
+		ten.members.append([i + 1, "P%d" % i, "ruda", false, i == 0])
 	screen.show_state(ten, 1)
 	await _gathered(party)
 	var standing := range(2, 11).filter(func(peer: int) -> bool: return party.figure(peer) != null)
@@ -512,7 +514,7 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 ## others and of the panels. The canvas is the same at 1080p and 720p.
 func _check_everyone_seen(screen: LobbyScreen, state: Dictionary) -> void:
 	var party := screen.party
-	var heroes := ["spearman", "mage", "walker"]
+	var heroes := ["navij", "ruda", "hex"]
 	var bad: PackedStringArray = []
 	for count in [2, 3, 4]:
 		for choice in int(pow(3, count)):
@@ -607,22 +609,22 @@ func _gathered(party: LobbyParty) -> void:
 func _check_hero(layer: CanvasLayer) -> void:
 	var screen := LobbyScreen.new()
 	layer.add_child(screen)
-	_check("the lobby shows the chosen character", _hero(screen), [Models.path_of("walker"), true])
-	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": [[1, "Me", "walker", false, true]],
+	_check("the lobby shows the chosen character", _hero(screen), [Models.path_of("hex"), true])
+	var state := {"open": true, "countdown": 0.0, "host_known": true, "members": [[1, "Me", "hex", false, true]],
 		"settings": {"max_players": 8, "friendly_fire": false, "max_enemies": 300, "mode": "story",
 			"difficulty": "normal", "modifiers": [], "packs_off": []}}
 	screen.show_state(state, 1)
-	_check("... and still does with the server's list", _hero(screen), [Models.path_of("walker"), true])
-	state.members[0][2] = "spearman"
+	_check("... and still does with the server's list", _hero(screen), [Models.path_of("hex"), true])
+	state.members[0][2] = "navij"
 	screen.show_state(state, 1)
-	_check("... whose word counts", _hero(screen), [Models.path_of("spearman"), false])
+	_check("... whose word counts", _hero(screen), [Models.path_of("navij"), false])
 	screen.open_select()
 	await _frames(2)
-	screen.select.pick("walker")
+	screen.select.pick("hex")
 	screen.show_state(state, 1)
-	_check("an open selection keeps its pick on the stage", _hero(screen), [Models.path_of("walker"), true])
+	_check("an open selection keeps its pick on the stage", _hero(screen), [Models.path_of("hex"), true])
 	screen._close_select(false)
-	_check("... and left without a lock, the list's one is back", _hero(screen), [Models.path_of("spearman"), false])
+	_check("... and left without a lock, the list's one is back", _hero(screen), [Models.path_of("navij"), false])
 	layer.remove_child(screen)
 	screen.queue_free()
 	await _frames(1)

@@ -61,7 +61,7 @@ func _check_saving_and_going_on() -> void:
 	await _frames(3)
 	var anna := _join(1, "Anna", "cyborg")
 	var boris := _join(2, "Boris", "archer")
-	var clara := _join(3, "Clara", "spearman")
+	var clara := _join(3, "Clara", "navij")
 	_check("nothing is saved before the run has begun", RunSave.exists(_path), false)
 	_tick()
 	var first := _saved()

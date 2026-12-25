@@ -521,7 +521,7 @@ func _register_items() -> void:
 
 ## The first one is the default.
 func _register_characters() -> void:
-	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
+	api.character({"id": "navij", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
 		"ghost_tide": 1, "ghostliness": 1}, "stats": {"speed_up_time": SPEARMAN_SPEED_UP}})
 	# Not offered for now. To bring them back drop "selectable" here and the empty pack of their weapons (InnatePack).
 	api.character({"id": "cyborg", "selectable": false, "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})

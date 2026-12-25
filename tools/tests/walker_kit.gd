@@ -180,8 +180,8 @@ func _check_deeds() -> void:
 func _check_trapper() -> void:
 	var p := _player()
 	_world.unlocks.set_claim(p.peer_id, {"open": {"kit": ["walker_trapper"]},
-		"loadout": {"walker": {"kit": "walker_trapper"}}})
-	_world.set_character(p, "walker")
+		"loadout": {"hex": {"kit": "walker_trapper"}}})
+	_world.set_character(p, "hex")
 	p.stats["crit_chance"] = 0.0
 	var near := _enemy(p, 2.0)
 	_step(p, ["wall_leap"])
@@ -221,7 +221,7 @@ func _check_look() -> void:
 func _check_menu() -> void:
 	var stage := MenuStage.new()
 	add_child(stage)
-	stage.show_model(Models.path_of("walker"), (Content.characters["walker"] as CharacterDef).rig)
+	stage.show_model(Models.path_of("hex"), (Content.characters["hex"] as CharacterDef).rig)
 	_check("it stands on the pedestal", stage.rig != null, true)
 	for i in 120:
 		stage._process(DT)
@@ -247,7 +247,7 @@ func _draw(p: Player) -> void:
 func _player() -> Player:
 	_peers += 1
 	var p := _world._create_player(_peers, "T%d" % _peers, false, SKY + Vector3(_peers % 5 * 40.0, 0.0, 0.0))
-	_world.set_character(p, "walker")
+	_world.set_character(p, "hex")
 	p.recompute_stats()
 	p.stats["crit_chance"] = 0.0
 	p.mana = float(p.stats.max_mana)

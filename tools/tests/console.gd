@@ -140,7 +140,9 @@ func _check_players(a: Player) -> void:
 	_ok("undying off")
 	_ok("character archer")
 	_check("character", [a.character, a.items.has("bow")], ["archer", true])
-	_ok("character spearman")
+	_ok("character navij")
+	_check("the heroes are called by their names", ["navij", "hex", "ruda"].all(func(id: String) -> bool:
+		return id in Commands.options("character", _world)), true)
 	for line in ["players", "pos", "kick me"]:
 		_ok(line)
 

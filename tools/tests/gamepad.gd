@@ -40,7 +40,7 @@ func _physics_process(_delta: float) -> void:
 func _run() -> void:
 	Net.accepted_peers[1] = "Me"
 	_me = _world._create_player(1, "Me", true, _world.level.player_spawn_point(_world.rng))
-	_world.set_character(_me, "spearman")
+	_world.set_character(_me, "navij")
 	_world.local_player = _me
 	_me.hp = _me.stats["max_health"]
 	await _check_walk()

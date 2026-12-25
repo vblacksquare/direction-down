@@ -38,7 +38,7 @@ func _physics_process(_delta: float) -> void:
 
 func _walker(peer: int) -> Player:
 	var p := _world._create_player(peer, "W%d" % peer, false, Vector3(0.0, 0.1, 0.0))
-	_world.set_character(p, "walker")
+	_world.set_character(p, "hex")
 	p.hp = p.stats.max_health
 	return p
 

@@ -71,13 +71,13 @@ var _flinching: Array[bool] = []
 func _ready() -> void:
 	Engine.max_fps = 0
 	Mods.load_all("client")
-	_model = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), Models.path_of("mage"))
+	_model = Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Palette.PLAYER_NEON, 2.5), Models.path_of("ruda"))
 	add_child(_model)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--clips="):
 			_take_clips(a.trim_prefix("--clips="))
 	_sk = _model.find_children("*", "Skeleton3D", true, false)[0]
-	_animator = PlayerAnimator.new(Models.animation_player(_model), "mage")
+	_animator = PlayerAnimator.new(Models.animation_player(_model), "ruda")
 	# Every frame is a step of the same length, however fast the computer draws them.
 	_animator.player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
@@ -445,7 +445,7 @@ func _check_light() -> void:
 func _check_menu() -> void:
 	var stage := MenuStage.new()
 	add_child(stage)
-	stage.show_model(Models.path_of("mage"), {}, "mage")
+	stage.show_model(Models.path_of("ruda"), {}, "ruda")
 	for ability: String in ["ignition", "artery"]:
 		stage.preview("cast", ability)
 		_check("the menu shows her " + ability, stage.animator._over.playing(), true)
@@ -458,11 +458,11 @@ func _check_menu() -> void:
 	_check("... and leaves her hand", from.size() == 1 and from[0].y > 0.5, true, from)
 	stage.preview("heavy", "blood_sea")
 	_check("the menu shows her burst", stage.animator.player.current_animation, "mod/mage_burst")
-	stage.show_model(Models.path_of("mage"), {}, "mage")
+	stage.show_model(Models.path_of("ruda"), {}, "ruda")
 	stage.preview("heavy")
 	_check("she takes the choice with a burst", stage.animator.player.current_animation, "mod/mage_burst")
 	stage.show_model(Models.PLAYER)
-	stage.show_model(Models.path_of("mage"), {}, "mage")
+	stage.show_model(Models.path_of("ruda"), {}, "ruda")
 	stage.stance(true)
 	for i in 90:
 		stage.animator.update(STEP, Vector3.ZERO, Vector3.FORWARD, true)
@@ -478,7 +478,7 @@ func _check_menu() -> void:
 func _check_way_home() -> void:
 	var deck := Node3D.new()
 	add_child(deck)
-	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Color.WHITE), Models.path_of("mage"))
+	var model := Models.player(Palette.solid(Palette.PLAYER_BODY), Palette.glow(Color.WHITE), Models.path_of("ruda"))
 	deck.add_child(model)
 	var rest := HeroRest.new(model, {}, 1)
 	rest.advance(0.0, STEP)

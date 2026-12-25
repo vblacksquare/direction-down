@@ -116,9 +116,9 @@ func _check_character() -> void:
 	await _until(func() -> bool: return int(p.items.get("armor_plate", 0)) == 2)
 	_world.autoplay = true
 	await _say("eval world.set_character(world.players.values()[0], \"walker\", true)")
-	await _until(func() -> bool: return p.character == "walker")
-	var walker: CharacterDef = Content.characters["walker"]
-	_check("a new character comes to its client", p.character, "walker")
+	await _until(func() -> bool: return p.character == "hex")
+	var walker: CharacterDef = Content.characters["hex"]
+	_check("a new character comes to its client", p.character, "hex")
 	_check("... with its items, and what was collected stays", [p.items.has(walker.items.keys()[0]),
 		p.items.get("armor_plate"), p.items.has("bone_spear")], [true, 2, false])
 	await _say_value("eval world.players.values()[0].stats.max_health", str(p.stats["max_health"]))
@@ -127,17 +127,17 @@ func _check_character() -> void:
 	await get_tree().create_timer(3.0, true, false, true).timeout
 	_check("... and the client predicts it", _corrected(), true)
 	await _say("eval world.set_character(world.players.values()[0], \"spearman\")")
-	await _until(func() -> bool: return p.character == "spearman")
-	_check("without keep_items the collected go", [p.character, p.items.has("armor_plate")], ["spearman", false])
+	await _until(func() -> bool: return p.character == "navij")
+	_check("without keep_items the collected go", [p.character, p.items.has("armor_plate")], ["navij", false])
 	await _say("eval world.set_character(world.players.values()[0], \"walker\", true)")
-	await _until(func() -> bool: return p.character == "walker")
+	await _until(func() -> bool: return p.character == "hex")
 	_world.autoplay = false
 	# A player who joins now is told the character it has.
 	_leave()
 	await get_tree().create_timer(0.5).timeout
 	await _join()
 	p = _world.local_player
-	_check("whoever joins gets the character", [p.character, p.items.has(walker.items.keys()[0])], ["walker", true])
+	_check("whoever joins gets the character", [p.character, p.items.has(walker.items.keys()[0])], ["hex", true])
 	await _say("resume")
 
 

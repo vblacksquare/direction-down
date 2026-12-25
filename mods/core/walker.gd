@@ -76,7 +76,7 @@ func register() -> void:
 	looks.register(api)
 	_register_abilities()
 	_register_items()
-	api.character({"id": "walker", "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "without": ["skill_sprint", "skill_slide", "skill_dash"],
+	api.character({"id": "hex", "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"walker_guns": 1, "walker_rail": 1, "walker_mortar": 1, "walker_leap": 1, "surface_grip": 1, "hot_swap": 1,
 			"walker_overrun": 1},
 		"vfx": {"tracer": "walker_tracer"},

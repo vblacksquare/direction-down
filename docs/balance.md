@@ -9,13 +9,13 @@ Everything here runs without a window. Give every Godot process a `HOME` of its 
 ## One run
 
 ```bash
-HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --seed=1 --team=spearman --out=/tmp/run.jsonl
+HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --seed=1 --team=navij --out=/tmp/run.jsonl
 ```
 
 | Argument | Default | What it does |
 |---|---|---|
 | `--seed=N` | 1 | The level, the director and the bots' own choices |
-| `--team=a,b,...` | spearman | One bot per character named |
+| `--team=a,b,...` | navij | One bot per character named |
 | `--skill=weak\|middling\|good` or `0`..`1` | middling | Reaction, aim, dodging (`SKILLS` in `bot.gd`); a number is between them: 0 weak, 0.5 middling, 1 good |
 | `--reaction=S`, `--aim=DEG` | by skill | The reaction time and the aim error alone |
 | `--difficulty=ID` | normal | calm, normal, hard, merciless, or a mod's |

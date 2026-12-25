@@ -55,7 +55,7 @@ func _physics_process(_delta: float) -> void:
 	if _phase < 3:
 		return
 	if _phase == 3:
-		for hero in ["spearman", "walker"]:
+		for hero in ["navij", "hex"]:
 			_on_each_type(hero)
 		_crowd()
 		_walker_way()
@@ -191,7 +191,7 @@ func _crowd() -> void:
 		var i := e.spawn("spider" if k % 3 else "golem", Vector3.ZERO, {}, 1.0)
 		e.pos[i] = Vector3((k % 5) * 1.1 - 2.2, FLOOR, -(k / 5) * 1.1)
 	e._rebuild_grid()
-	var p := _hero("spearman", Vector3(0.0, FLOOR + 3.5, 0.0))
+	var p := _hero("navij", Vector3(0.0, FLOOR + 3.5, 0.0))
 	_settle(p, 40)
 	var lowest := INF
 	for n in 70:
@@ -212,7 +212,7 @@ func _walker_way() -> void:
 			continue
 		var top := e.height_of(i)
 		var rad := e.radius_of(i)
-		var p := _hero("walker", Vector3(0.0, FLOOR + 0.01, rad + 3.0))
+		var p := _hero("hex", Vector3(0.0, FLOOR + 0.01, rad + 3.0))
 		_settle(p, 20)
 		var highest := 0.0
 		for n in 300:
@@ -231,8 +231,8 @@ func _walker_way() -> void:
 # --- A predicting client, a fifth of a second behind (round trip) ---
 
 const CLIENT_CASES := [
-	["spearman", "golem", 2.2], ["spearman", "spider", 3.0], ["spearman", "coast_grabber", 2.8],
-	["walker", "golem", 2.2], ["walker", "spider", 3.0],
+	["navij", "golem", 2.2], ["navij", "spider", 3.0], ["navij", "coast_grabber", 2.8],
+	["hex", "golem", 2.2], ["hex", "spider", 3.0],
 ]
 var _case := -1
 var _enemy_slot := -1
@@ -299,7 +299,7 @@ func _step_client() -> void:
 	var run := _ticks > 40 and _rode == 0
 	# Steered at it like a player: forward or back as it lies, a jump once near.
 	var steer := 0.0 if not run or absf(gap) < 0.3 else -signf(gap)
-	var jump: bool = run and c[0] == "spearman" and absf(gap) < 2.5 and bool(client.motor["grounded"])
+	var jump: bool = run and c[0] == "navij" and absf(gap) < 2.5 and bool(client.motor["grounded"])
 	if not client.pending_state.is_empty():
 		var before := client.corrections
 		client._reconcile(client.pending_state)

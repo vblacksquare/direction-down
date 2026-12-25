@@ -27,7 +27,7 @@ from pathlib import Path
 import report
 from matrix import GODOT, ROOT
 
-HEROES = ["spearman", "walker", "mage"]
+HEROES = ["navij", "hex", "ruda"]
 
 
 def team(players: int, seed: int) -> list:
