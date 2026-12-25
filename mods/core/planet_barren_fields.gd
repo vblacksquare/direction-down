@@ -30,7 +30,7 @@ const AIR := {
 	"sun_yaw": 34.0,
 	"sun_color": Color(1.0, 0.92, 0.79),
 	"sun_energy": 1.5,
-	"ambient_energy": 2.9,
+	"ambient_energy": 3.3,
 	"shadow_opacity": 0.62,
 	"fill_energy": 0.5,
 	"fill_color": Color(0.66, 0.68, 0.74),
@@ -52,12 +52,13 @@ const AIR := {
 	"planet_air": Color(0.45, 0.42, 0.4),
 	"rock_color": Color(0.21, 0.19, 0.17),
 	"structure_color": Color(0.2, 0.18, 0.16),
-	"meadow_green": Color(0.16, 0.12, 0.092),
-	"meadow_moss": Color(0.085, 0.064, 0.05),
-	"meadow_dry": Color(0.285, 0.225, 0.165),
+	"meadow_green": Color(0.19, 0.142, 0.106),
+	"meadow_moss": Color(0.082, 0.062, 0.05),
+	"meadow_dry": Color(0.37, 0.295, 0.215),
 	"soil_color": Color(0.095, 0.07, 0.052),
-	"grass_amount": 0.0,
-	"cloud_depth": 0.4,
+	# No grass: the dead stubble of the sowings, thin and low.
+	"grass_amount": 0.3,
+	"cloud_depth": 0.22,
 	"clump_depth": 0.5,
 	"paving_stone": Color(0.95, 0.9, 0.82),
 	"paving_dust": 0.85,
@@ -73,7 +74,7 @@ const FAUNA := {"spider": 1.0, "golem": 0.35, "wisp": 0.3}
 static func register(api: ModApi) -> void:
 	# Out of the journey until the first story chapter is put together.
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
-		"scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate, "generator_threaded": true,
+		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate, "generator_threaded": true,
 		"merge_pieces": true, "journey_order": -1, "fauna": FAUNA,
 		"weather": {"clear": 4.0, "ash": 3.0, "storm": 1.5}})
 	Look.register(api, ID)
