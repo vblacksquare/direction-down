@@ -58,7 +58,7 @@ static func register(api: ModApi) -> void:
 	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
 		"stats": {"extra_rounds": 1.0}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
 	_card(api, "static_soles", "green", {"tick": _soles, "hit": _discharge},
-		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [60.0, 60.0], "most": [4.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
+		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [35.0, 35.0], "most": [4.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	_card(api, "undertow", "green", {"tick": _undertow},
 		{"damage": [35.0, 35.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
@@ -73,7 +73,7 @@ static func register(api: ModApi) -> void:
 		{"kills": [8.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [5.0, 5.0, "UNIT_SECONDS"], "speed": [30.0, 0.0, "%"],
 			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [20.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "afterburner", "red", {"ability": _afterburner},
-		{"dashes": [2.0, 0.0], "damage": [60.0, 60.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
+		{"dashes": [2.0, 0.0], "damage": [80.0, 80.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "falling_star", "red", {"land": _star_fell},
 		{"damage": [100.0, 100.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [6.0, 0.0, "UNIT_METRES"]},

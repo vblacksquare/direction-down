@@ -59,7 +59,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "sky_battery", "green", {"hit": _sky_battery},
 		{"damage": [50.0, 50.0], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "field_sentry", "green", {"ability": _sentry},
-		{"damage": [14.0, 14.0], "reach": [18.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+		{"damage": [12.0, 12.0], "reach": [18.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
 			"every": [0.5, 0.0, "UNIT_SECONDS"], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "magma_lobber", "green", {"hit": _magma},
 		{"chance": [10.0, 0.0, "%"], "lumps": [3.0, 0.0], "share": [70.0, 70.0, "%"], "dps": [6.0, 6.0],
@@ -73,14 +73,14 @@ static func register(api: ModApi) -> void:
 	_card(api, "swarm_command", "red", {"hit": _swarm},
 		{"rockets": [5.0, 0.0], "damage": [30.0, 30.0], "reach": [25.0, 0.0, "UNIT_METRES"], "wait": [3.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, MOTHER, "red", {"tick": _mother},
-		{"extra": [1.0, 1.0], "damage": [40.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [28.0, 0.0, "UNIT_METRES"],
-			"wait": [3.0, 0.0, "UNIT_SECONDS"]})
+		{"extra": [1.0, 1.0], "damage": [30.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [28.0, 0.0, "UNIT_METRES"],
+			"wait": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "orbital_lens", "red", {"hit": _orbital},
 		{"chance": [5.0, 0.0, "%"], "per": [10.0, 0.0], "cap": [40.0, 0.0, "%"], "share": [250.0, 250.0, "%"],
 			"radius": [3.5, 0.0, "UNIT_METRES"], "fuse": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "loyal_drone", "red", {"hit": _drone_told, "tick": _drone},
-		{"damage": [16.0, 16.0], "every": [0.5, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"], "shots": [8.0, 0.0],
-			"rocket": [60.0, 60.0], "radius": [3.0, 0.0, "UNIT_METRES"]})
+		{"damage": [12.0, 12.0], "every": [0.5, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"], "shots": [8.0, 0.0],
+			"rocket": [45.0, 45.0], "radius": [3.0, 0.0, "UNIT_METRES"]})
 	_card(api, "slow_star", "red", {"ability": _slow_star},
 		{"damage": [12.0, 12.0], "blast": [160.0, 160.0], "most": [6.0, 0.0], "radius": [7.0, 0.0, "UNIT_METRES"],
 			"time": [4.0, 0.0, "UNIT_SECONDS"], "wait": [14.0, 0.0, "UNIT_SECONDS"]})

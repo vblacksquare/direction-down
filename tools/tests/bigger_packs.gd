@@ -186,7 +186,7 @@ func _check_brink() -> void:
 	_p.velocity = Vector3.ZERO
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 10.0, 1.0)
-	_check("... after twenty metres it goes off", before - _hp(foe), dealt + 60.0 * _resisted(foe), 1.0)
+	_check("... after twenty metres it goes off", before - _hp(foe), dealt + _number("static_soles", "damage") * _resisted(foe), 1.0)
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 10.0, 1.0)
 	_check("... once", before - _hp(foe), dealt, 0.1)
@@ -229,7 +229,7 @@ func _check_brink() -> void:
 	_p.ability_state["dash"] = dash
 	before = _hp(foe)
 	_use("dash")
-	_check("afterburner: the charge comes back and the place goes off", [dash[0], snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 60.0])
+	_check("afterburner: the charge comes back and the place goes off", [dash[0], snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, _number("afterburner", "damage")])
 	_use("dash")
 	dash[0] = 0
 	_use("dash")
@@ -421,7 +421,7 @@ func _check_requiem() -> void:
 	_check("hungry_skulls: ten points are too few", _sent("seeker_skull"), 0)
 	_world.ref_heal(_ref(_p), 10.0)
 	_wait(1.5)
-	_check("... fifteen send one, needed or not", [_sent("seeker_skull"), snappedf((before - _hp(foe)) / _resisted(foe), 1.0)], [1, 50.0])
+	_check("... fifteen send one, needed or not", [_sent("seeker_skull"), snappedf((before - _hp(foe)) / _resisted(foe), 1.0)], [1, _number("hungry_skulls", "damage")])
 
 	_give(_p, {"reprieve": 1})
 	_p.hp = 5.0
@@ -453,7 +453,8 @@ func _check_requiem() -> void:
 	_give(_p, {"ferrymans_chain": 1})
 	before = _hp(near)
 	var dealt := _hit(_p, foe, 100.0, SURE)
-	_check("ferrymans_chain: 60% to who is dragged", (before - _hp(near)) / dealt, 0.6 * _resisted(near), 0.05)
+	_check("ferrymans_chain: its share of the blow to who is dragged", (before - _hp(near)) / dealt,
+		_number("ferrymans_chain", "share") / 100.0 * _resisted(near), 0.05)
 	_step(0.8)
 	_check("... to the one who was struck", _world.ref_pos(near).distance_to(_world.ref_pos(foe)) < 3.5, true)
 
@@ -509,7 +510,7 @@ func _check_bastion() -> void:
 	_tick(16)
 	_check("point_defense: the shot goes first", [_world.projectiles.hostile_near(_ref(_p), _p.position, 30.0, 9).size(), _hp(foe)], [0, before])
 	_wait(0.6)
-	_check("... then who might fire", before - _hp(foe) > 20.0 * _resisted(foe), true)
+	_check("... then who might fire", before - _hp(foe) > _number("point_defense", "damage") * 0.8 * _resisted(foe), true)
 
 	_give(_p, {"stone_guard": 1})
 	_struck(_p, foe, 1.0)
@@ -741,6 +742,11 @@ func _fall(seconds: float) -> void:
 	_wait(seconds)
 	_p.motor["grounded"] = true
 	_tick()
+
+
+## What one copy of a card says in its table: the checks follow the balance.
+func _number(card: String, what: String) -> float:
+	return (Content.items[card] as ItemDef).value(what, 1)
 
 
 ## The whole server's clock, for what moves and what wears off.

@@ -84,11 +84,11 @@ static func register(api: ModApi) -> void:
 	_card(api, "borrowed_face", "red", {"kill": _face, "hit": _face_burns},
 		{"time": [10.0, 10.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [12.0, 0.0]})
 	_card(api, "hungry_skulls", "red", {"kill": _skulls_fed, "heal": _skulls},
-		{"need": [15.0, 0.0], "damage": [50.0, 50.0], "heal": [3.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [3.0, 0.0]})
+		{"need": [15.0, 0.0], "damage": [60.0, 60.0], "heal": [5.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [3.0, 0.0]})
 	_card(api, "reprieve", "red", {"dying": _reprieve, "kill": _reprieve_paid, "tick": _reprieve_over},
 		{"time": [10.0, 10.0, "UNIT_SECONDS"], "kills": [5.0, 0.0], "wait": [120.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "ferrymans_chain", "red", {"hit": _chain},
-		{"chance": [15.0, 0.0, "%"], "share": [60.0, 60.0, "%"], "bodies": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
+		{"chance": [20.0, 0.0, "%"], "share": [80.0, 80.0, "%"], "bodies": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
 			"wait": [1.5, 0.0, "UNIT_SECONDS"]})
 
 

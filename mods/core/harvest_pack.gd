@@ -79,7 +79,7 @@ static func register(api: ModApi) -> void:
 		{"every": [10.0, 0.0], "damage": [100.0, 100.0], "radius": [9.0, 0.0, "UNIT_METRES"],
 			"time": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "winter_heart", "red", {"kill": _winter_fed, "tick": _winter},
-		{"damage": [12.0, 12.0], "step": [1.5, 0.0, "UNIT_METRES"], "most": [10.0, 0.0, "UNIT_METRES"],
+		{"damage": [9.0, 9.0], "step": [1.5, 0.0, "UNIT_METRES"], "most": [10.0, 0.0, "UNIT_METRES"],
 			"hold": [4.0, 0.0, "UNIT_SECONDS"], "wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "moon_sickle", "red", {"kill": _sickle},
 		{"kills": [4.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [90.0, 90.0], "reach": [22.0, 0.0, "UNIT_METRES"],
