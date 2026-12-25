@@ -4,7 +4,7 @@
 	"bones": 53,
 	"ids_per_row": 53,
 	"table_rows": 774,
-	"frames": 1707,
+	"frames": 1780,
 	"data": "pawnbroker.vat",
 	"bounds": {
 		"position": [
@@ -76,43 +76,64 @@
 			"loop": false,
 			"speed": 0.0
 		},
-		"audit": {
+		"coins": {
 			"start": 1096,
+			"frames": 34,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"coins_loop": {
+			"start": 1130,
+			"frames": 14,
+			"fps": 31.11111111111111,
+			"loop": true,
+			"speed": 0.0
+		},
+		"coins_end": {
+			"start": 1144,
+			"frames": 25,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"audit": {
+			"start": 1169,
 			"frames": 121,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"audit_loop": {
-			"start": 1217,
+			"start": 1290,
 			"frames": 120,
 			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"audit_end": {
-			"start": 1337,
+			"start": 1410,
 			"frames": 31,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roar": {
-			"start": 1368,
+			"start": 1441,
 			"frames": 145,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"stagger": {
-			"start": 1513,
+			"start": 1586,
 			"frames": 31,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1544,
+			"start": 1617,
 			"frames": 163,
 			"fps": 29.999999999999996,
 			"loop": false,
@@ -157,6 +178,15 @@
 		"graph_back": {
 			"clip": "graph_back",
 			"time": 0.55,
+			"position": [
+				0.0,
+				2.0,
+				-3.0
+			]
+		},
+		"coins": {
+			"clip": "coins",
+			"time": 1.1,
 			"position": [
 				0.0,
 				2.0,

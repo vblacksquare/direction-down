@@ -71,11 +71,15 @@ func _check_data() -> void:
 	var def: EnemyDef = Content.enemies[Pawnbroker.ID]
 	_check("her name and line", [tr(def.name_key), tr(def.boss.line_key) != def.boss.line_key], ["Процентщица", true])
 	var anim := EnemyAnim.of(def.model)
-	for id: String in ["pawn_arrival", "pawn_lunge", "pawn_sine", "pawn_cosine", Pawnbroker.AUDIT]:
+	for id: String in ["pawn_arrival", "pawn_lunge", "pawn_sine", "pawn_cosine", "pawn_coins", Pawnbroker.AUDIT]:
 		var attack: EnemyAttackDef = Content.enemy_attacks[id]
 		_check("%s has a clip" % id, anim.has_own(attack.anim), true)
 		_check("... that strikes when the attack does", anim.socket_of(attack.anim).time, attack.windup, 0.05)
 	_check("the audit has its loop and its end", [anim.has_own("audit_loop"), anim.has_own("audit_end")], [true, true])
+	var coins: EnemyAttackDef = Content.enemy_attacks.pawn_coins
+	_check("the coins too, a rap of the axe for each salvo", (anim.clips["coins_loop"] as EnemyAnim.Clip).duration(),
+		coins.duration / (coins.salvos.size() - 1), 0.01)
+	_check("... and the end of the last fills its recovery", (anim.clips["coins_end"] as EnemyAnim.Clip).duration(), coins.recover, 0.05)
 	_check("she bellows, staggers and dies", [anim.has_own("roar"), anim.has_own("stagger"), anim.has_own("death")], [true, true, true])
 	for phase: Dictionary in def.boss.phases:
 		_check("phase %s is named" % phase.name_key, tr(phase.name_key) != phase.name_key, true)
