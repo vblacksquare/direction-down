@@ -319,6 +319,16 @@ func _check_row(picker: PackPicker) -> void:
 				poor.append(def.id)
 	_check("each pack tells how it plays", mute, [])
 	_check("... how many cards of each rarity it has, and names the legendary ones", poor, [])
+	var passed: Array = []
+	for side: Side in [SIDE_BOTTOM, SIDE_TOP]:
+		for start: String in PackPicker.shown().slice(0, 2).map(func(p: PackDef) -> String: return p.id):
+			var at: Control = picker.checks[start] if side == SIDE_BOTTOM else picker._close
+			while at and (at != picker._close or side == SIDE_TOP) and passed.size() < 100:
+				if at in picker.checks.values():
+					passed.append(picker.checks.find_key(at))
+				at = at.find_valid_focus_neighbor(side) if not at.get_focus_neighbor(side).is_empty() else null
+	_check("... a gamepad passes none of them by", PackPicker.shown().filter(func(p: PackDef) -> bool:
+		return p.id not in passed), [])
 	(picker.browse.vows as Button).pressed.emit()
 	var page := picker.get_child(-1) as ItemBrowser
 	_check("... and shows all its cards", page != null and page.is_visible_in_tree()

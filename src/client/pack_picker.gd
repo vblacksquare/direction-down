@@ -66,9 +66,41 @@ func _ready() -> void:
 	body.add_child(_cards)
 	for def: PackDef in shown():
 		_cards.add_child(_row(def))
-	resized.connect(func() -> void: ToggleCard.arrange(_cards, size.x))
 	_close = add_button("MODIFIERS_CLOSE", close)
 	_close.set_meta(Sfx.CLICK_META, "ui_back")
+	resized.connect(_arrange)
+	_arrange()
+
+
+func _arrange() -> void:
+	ToggleCard.arrange(_cards, size.x)
+	_link()
+
+
+## The way of a gamepad and the arrow keys: down a column from a pack's switch to its cards to the next pack, and
+## across the rows. Left to itself the engine jumps over packs, as the two stand at different ends of a card.
+func _link() -> void:
+	var ids := checks.keys()
+	var columns := _cards.columns
+	for i in ids.size():
+		var check: Control = checks[ids[i]]
+		var all: Control = browse[ids[i]]
+		_join(check, SIDE_BOTTOM, all, SIDE_TOP)
+		check.focus_neighbor_left = check.get_path_to(all)
+		all.focus_neighbor_right = all.get_path_to(check)
+		if i + columns < ids.size():
+			_join(all, SIDE_BOTTOM, checks[ids[i + columns]], SIDE_TOP)
+		else:
+			all.focus_neighbor_bottom = all.get_path_to(_close)
+		var next: Control = browse[ids[i + 1]] if columns > 1 and i % columns == 0 and i + 1 < ids.size() else null
+		if next:
+			_join(check, SIDE_RIGHT, next, SIDE_LEFT)
+	_close.focus_neighbor_top = _close.get_path_to(browse[ids[-1]])
+
+
+func _join(from: Control, side: Side, to: Control, back: Side) -> void:
+	from.set_focus_neighbor(side, from.get_path_to(to))
+	to.set_focus_neighbor(back, to.get_path_to(from))
 
 
 func pad_focus() -> Control:
