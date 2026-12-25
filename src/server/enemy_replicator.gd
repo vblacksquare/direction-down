@@ -116,10 +116,11 @@ func prepare() -> void:
 func _encode_all() -> void:
 	var e := world.enemies
 	var level := world.level
+	var by_call := world.cores.changed
 	var parts: Array = []
 	parts.resize(world.cores.hands())
 	world.cores.split((e.size + 7) >> 3, func(from: int, to: int, hand: int) -> void:
-		parts[hand] = EnemyCodec.encode_slots(e, level, from * 8, mini(to * 8, e.size)))
+		parts[hand] = EnemyCodec.encode_slots(e, level, from * 8, mini(to * 8, e.size), by_call))
 	_records.clear()
 	_keys.clear()
 	for part: Variant in parts:
@@ -292,7 +293,18 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 	var e := world.enemies
 	var forward := PlayerMotor.aim_dir(yaw, 0.0)
 	var queue := PackedInt64Array()
-	var live := _live.size()
+	# As in _all_for, and threads that reach for members of the same object wait for each other.
+	var alive_slots := _live
+	var pos := e.pos
+	var gens := e.gen
+	var yaws := e.yaw
+	var hp := e.hp
+	var attacks := e.attack_count
+	var elites := e.elite
+	var sizes := e.size_code
+	var times := e.time_code
+	var appearing := e.appearing
+	var live := alive_slots.size()
 	# The near ones are gathered first, every snapshot, and the rest in turns.
 	var stride := clampi(ceili(live / float(SLICE_FROM)), 2, SLICE_MOST)
 	var near := e.near_slots(from, CLOSE)
@@ -301,19 +313,19 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 	var looked := near.size() + (live - turn + stride - 1) / stride
 	for k in looked:
 		var far_turn := k >= near.size()
-		var i := _live[turn + (k - near.size()) * stride] if far_turn else near[k]
-		if far_turn and e.pos[i].distance_squared_to(from) <= CLOSE * CLOSE:
+		var i := alive_slots[turn + (k - near.size()) * stride] if far_turn else near[k]
+		if far_turn and pos[i].distance_squared_to(from) <= CLOSE * CLOSE:
 			continue  # gathered already
 		var gain := NEW_PRIORITY
-		if sent_gen[i] == e.gen[i]:
-			var d := e.pos[i] - from
+		if sent_gen[i] == gens[i]:
+			var d := pos[i] - from
 			var dist := d.length()
 			# Not a loop over a table: that cost more than the rest of this, for every enemy and client.
 			gain = NEAR_GAIN if dist <= CLOSE else (AROUND_GAIN if dist <= AROUND else (OUT_GAIN if dist <= OUT else BEYOND_GAIN))
 			if dist > BEHIND_DISTANCE and d.dot(forward) < 0.0:
 				gain *= BEHIND_WEIGHT
-			if sent_pos[i] == e.pos[i] and sent_yaw[i] == e.yaw[i] and sent_hp[i] == e.hp[i] \
-					and sent_attacks[i] == e.attack_count[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
+			if sent_pos[i] == pos[i] and sent_yaw[i] == yaws[i] and sent_hp[i] == hp[i] \
+					and sent_attacks[i] == attacks[i] and tick - sent_tick[i] < UNCHANGED_REFRESH_TICKS:
 				gain *= UNCHANGED_WEIGHT
 			if far_turn:
 				gain *= stride
@@ -345,10 +357,10 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 		var dx := 0
 		var dz := 0
 		var y := NAN  # of one off the level
-		if sent_gen[i] == e.gen[i] and sent_hp[i] == e.hp[i] and sent_attacks[i] == e.attack_count[i] \
-				and tick - sent_full[i] < FULL_TICKS and e.elite[i] == 0 and e.appearing[i] <= 0.0 \
-				and e.size_code[i] == EnemyCodec.CODE_ONE and e.time_code[i] == EnemyCodec.CODE_ONE:
-			var p := e.pos[i]
+		if sent_gen[i] == gens[i] and sent_hp[i] == hp[i] and sent_attacks[i] == attacks[i] \
+				and tick - sent_full[i] < FULL_TICKS and elites[i] == 0 and appearing[i] <= 0.0 \
+				and sizes[i] == EnemyCodec.CODE_ONE and times[i] == EnemyCodec.CODE_ONE:
+			var p := pos[i]
 			var qx := EnemyCodec.quantize(p.x)
 			var qz := EnemyCodec.quantize(p.z)
 			dx = qx - origin_x
@@ -369,7 +381,7 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 				moves.append(_moves_packet(buffer, at, buffered, origin_x, origin_z))
 				at = 0
 				buffered = 0
-			EnemyCodec.write_move(buffer, at, i, dx, dz, e.yaw[i], e.gen[i], y)
+			EnemyCodec.write_move(buffer, at, i, dx, dz, yaws[i], gens[i], y)
 			at += size
 			buffered += 1
 			used += cost
@@ -391,12 +403,12 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 		priority[i] = 0.0
 		# The same bounds as the time EnemyView spreads a step over.
 		interval[i] = clampi(tick - sent_tick[i], NetConst.SNAPSHOT_EVERY, LagCompensation.MAX_REWIND_TICKS) \
-			if sent_gen[i] == e.gen[i] else NetConst.SNAPSHOT_EVERY
-		sent_gen[i] = e.gen[i]
-		sent_pos[i] = e.pos[i]
-		sent_yaw[i] = e.yaw[i]
-		sent_hp[i] = e.hp[i]
-		sent_attacks[i] = e.attack_count[i]
+			if sent_gen[i] == gens[i] else NetConst.SNAPSHOT_EVERY
+		sent_gen[i] = gens[i]
+		sent_pos[i] = pos[i]
+		sent_yaw[i] = yaws[i]
+		sent_hp[i] = hp[i]
+		sent_attacks[i] = attacks[i]
 		sent_tick[i] = tick
 	packet.encode_u16(1, count)
 	packets.append(packet)

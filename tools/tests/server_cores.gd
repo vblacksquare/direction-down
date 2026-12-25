@@ -85,34 +85,43 @@ func _check_trials() -> void:
 	var free := func(n: int) -> float: return 8000.0 / n
 	var busy := func(_n: int) -> float: return 8000.0
 	var four := func(n: int) -> float: return 8000.0 / mini(n, 4)
+	# A container that shows eight cores and is stopped once it has used the time of two.
+	var two := func(n: int) -> float: return 8000.0 / n if n <= 2 else 16000.0
+	var patience := ServerCores.PATIENCE + 5
 	var cores := ServerCores.new()
 	cores.most = 8
 	_play(cores, 3.0, free, 5)
 	_check("a short tick stays on one core", cores.cores, 1)
 	_play(cores, 6.0, free, 1)
 	_check("a long one tries more", [cores.cores, cores.hopeful()], [1, true])
-	_play(cores, 6.0, free, 6)
-	_check("... and takes all that help", cores.cores, 8)
+	_play(cores, 6.0, free, 1)
+	_check("... and takes all when all help", [cores.cores, cores.hopeful()], [8, false])
+	_play(cores, 6.0, free, patience)
+	_check("... for as long as they do", cores.cores, 8)
+	_play(cores, 6.0, four, patience)
+	_check("no more are kept than help", cores.cores, 4)
 	_play(cores, 1.0, free, 20)
-	_check("room again gives them back", cores.cores, 1)
-	_play(cores, 20.0, free, 2)
-	_check("far too long a tick takes them at once", cores.cores, 8)
-	_play(cores, 6.0, busy, ServerCores.PATIENCE * 5)
+	_check("room again gives them back", [cores.cores, cores._hands.size()], [1, 0])
+	_play(cores, 6.0, free, 2)
+	_check("the next load takes them at once", cores.cores, 8)
+	_play(cores, 6.0, busy, patience)
 	_check("when others need the processor they are given back", cores.cores, 1)
+	_play(cores, 6.0, free, patience)
+	_check("... and taken again when it is free", cores.cores, 8)
 	cores.stop()
 
 	cores = ServerCores.new()
 	cores.most = 8
-	_play(cores, 20.0, busy, 3)
+	_play(cores, 20.0, busy, 5)
 	_check("where more cores do not help it stays on one", [cores.cores, cores.hopeful()], [1, false])
-	_play(cores, 20.0, four, ServerCores.PATIENCE * 3)
-	_check("no more are kept than help", cores.cores, 4)
+	_play(cores, 20.0, two, patience)
+	_check("where two help and eight do not it takes two", cores.cores, 2)
 	cores.stop()
 
 	# While more are being tried the match keeps what it has; after that it eases off as before.
 	var load_control := LoadControl.new(_world)
 	_world.cores.most = 4
-	for n in ServerCores.WINDOW * 2:
+	for n in ServerCores.WINDOW * 3:
 		_world.cores._spent = 8000
 		_world.cores.record(20000)
 		load_control.record(20000)
@@ -249,7 +258,13 @@ func _check_mods() -> void:
 	_world.cores.take(4)
 	_world.cores.set_wish(4)
 	_check("with a patch of it the server stays on one core", [_world.cores.most, _world.cores.cores], [1, 1])
+	_world.cores.set_wish(1)
+	_check("... and calls it for every record", _world.cores.changed, true)
 	ModPatches.applied.erase(path)
+	_world.cores.set_wish(1)
+	var e := _world.enemies
+	_check("the records are the same by calls", EnemyCodec.encode_slots(e, _world.level, 0, e.size, true),
+		EnemyCodec.encode_slots(e, _world.level, 0, e.size, _world.cores.changed))
 
 
 func _living(n: int) -> int:

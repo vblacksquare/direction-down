@@ -99,7 +99,8 @@ static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vecto
 ## encode_record() of the living enemies in the slots from .. to - 1 (`from` a multiple of 8): [records, a hash of each,
 ## the living slots, the alive mask], the first two empty and 0 for the dead. What is ordinary about an enemy is written
 ## here without a call: that is quicker, and threads that call the same functions all the time wait for each other.
-static func encode_slots(e: EnemyWorld, level: Level, from: int, to: int) -> Array:
+## by_call: not so, for a mod that changes encode_record().
+static func encode_slots(e: EnemyWorld, level: Level, from: int, to: int, by_call: bool = false) -> Array:
 	var alive := e.alive
 	var gens := e.gen
 	var types := e.etype
@@ -134,7 +135,7 @@ static func encode_slots(e: EnemyWorld, level: Level, from: int, to: int) -> Arr
 		var cx := floori((qx / SCALE + half) / Level.HCELL)
 		var cz := floori((qz / SCALE + half) / Level.HCELL)
 		var b: PackedByteArray
-		if elite[i] > 0 or sizes[i] != CODE_ONE or times[i] != CODE_ONE or appearing[i] > 0.0 \
+		if by_call or elite[i] > 0 or sizes[i] != CODE_ONE or times[i] != CODE_ONE or appearing[i] > 0.0 \
 				or cx < 0 or cz < 0 or cx >= side or cz >= side:
 			b = encode_record(level, i, gens[i], types[i], p, yaw[i], hp[i] / maxf(max_hp[i], 0.001), attacks[i], elite[i],
 				sizes[i], times[i], appearing[i] > 0.0)

@@ -10,9 +10,10 @@ extends RefCounted
 ## queue behind it. Not processes either: each would be the whole game in memory once more, for the same gain.
 ##
 ## Whether the machine has a core to spare is not asked but tried. A tick over BUSY_MS starts a trial of a second: with
-## and without the additional cores by turns, on the same match. They stay if the work gets done quicker by GAIN; where
-## others use the processor, or a container is allowed less of it than it sees, they do not, and it is tried again after
-## PATIENCE seconds. As often it is tried whether half of them would do. LoadControl eases the match off only after that.
+## and without the additional cores by turns, on the same match, first with all it may take, then with half of them.
+## They stay if the work gets done quicker by GAIN; where others use the processor, or a container is allowed less of it
+## than it sees, they do not, and it is tried again after PATIENCE seconds. As often it is tried whether half of them
+## would do. LoadControl eases the match off only after that.
 ##
 ## The server setting "cores" (server.cfg, or --cores=N) is the most it takes: 0 leaves it to the server, 1 keeps it on one.
 
@@ -27,15 +28,21 @@ const CALM_WINDOWS := 3
 ## What more cores have to save of the time of the work they share.
 const GAIN := 0.1
 const PATIENCE := 30
-## What runs on the other threads. A mod's code there would meet nodes and hooks that only the main thread may touch, so
-## with one of these patched, or its script replaced, everything stays on one core.
+## Seconds from one change of the number to the next trial of half of it.
+const SETTLE := 3
+## What runs on the other threads, or is written out there without a call. A mod's code there would meet nodes and hooks
+## that only the main thread may touch, or not run at all, so with one of these patched, or its script replaced,
+## everything stays on one core.
 const SHARED := {
 	"res://src/server/enemy_replicator.gd": ["_all_for", "_crowd_for", "_record", "_add_mask", "_moves_packet",
 		"_new_packet"],
 	"res://src/server/projectile_ahead.gd": ["_look"],
-	"res://src/server/enemy_world.gd": ["near_slots"],
+	"res://src/server/projectile_world.gd": ["_body_at", "index_enemies"],
+	"res://src/server/enemy_world.gd": ["near_slots", "radius_of", "height_of"],
 	"res://src/game/level.gd": ["height_at", "outer_wall_height", "in_roof", "_cell_of"],
 	"res://src/shared/enemy_codec.gd": ["quantize", "encode_record", "encode_slots", "write_move"],
+	"res://src/shared/projectile_motion.gd": ["advance", "blocked"],
+	"res://src/shared/enemy_body.gd": ["core"],
 	"res://src/shared/player_feed.gd": ["pack_both", "_put", "_put_other"],
 	"res://src/shared/player_motor.gd": ["aim_dir"],
 }
@@ -77,6 +84,8 @@ class Hand:
 var cores := 1
 ## The most it may come to.
 var most := 1
+## Whether a mod changes any of SHARED: then it is called wherever it was written out, on the one core that is left.
+var changed := false
 var _hands: Array[Hand] = []
 var _done := Semaphore.new()
 ## How many share it in this very tick: `cores`, or in every other pair of ticks of a trial `_trial` (0: no trial).
@@ -117,10 +126,11 @@ static func changed_by_mod() -> String:
 
 func set_wish(wish: int) -> void:
 	most = allowed(wish, Net.has_arg("local"), OS.get_processor_count())
-	var changed := changed_by_mod() if most > 1 else ""
-	if changed != "":
+	var by_mod := changed_by_mod()
+	changed = by_mod != ""
+	if changed and most > 1:
 		most = 1
-		print("[server] one core only: a mod changes %s, which would run on several" % changed)
+		print("[server] one core only: a mod changes %s, which would run on several" % by_mod)
 	if cores > most:
 		take(most)
 
@@ -184,12 +194,13 @@ func record(usec: int) -> void:
 	_calm = _calm + 1 if average < CALM_MS else 0
 	if _calm >= CALM_WINDOWS:
 		_calm = 0
+		_wait_more = 0
 		take(cores / 2)
+	elif _trial > 0:
+		return
 	elif average > BUSY_MS and cores < most and _wait_more == 0:
-		# Too much for the whole match already: everything there is at once.
-		_try(most if average > LoadControl.DEFAULT_BUDGET_MS else mini(cores * 2, most))
+		_try(most)
 	elif cores > 1 and _wait_fewer == 0:
-		_wait_fewer = PATIENCE
 		_try(cores / 2)
 
 
@@ -221,13 +232,19 @@ func _try(count: int) -> void:
 	_now = cores
 
 
-## The end of a trial: the greater number has to be worth it.
+## The end of a trial: the greater number has to be worth it. If it is not, half of it may be: a container that shows
+## 16 cores and allows the time of 2 is slower on 8 and quicker on 2.
 func _judge() -> void:
-	var more := _tried if _trial > cores else _as_is
-	var fewer := _as_is if _trial > cores else _tried
+	var up := _trial > cores
+	var more := _tried if up else _as_is
+	var fewer := _as_is if up else _tried
 	var worth := _median(more) < _median(fewer) * (1.0 - GAIN)
-	if _trial > cores and not worth:
-		_wait_more = PATIENCE
+	if up and not worth and _trial / 2 > cores:
+		_try(_trial / 2)
+		return
+	_wait_more = PATIENCE
+	# Settled, or on the way down to the fewest that do as well.
+	_wait_fewer = PATIENCE if worth != up else SETTLE
 	take(maxi(cores, _trial) if worth else mini(cores, _trial))
 
 
