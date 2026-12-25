@@ -77,6 +77,7 @@ What `api.after` returns.
 | `var entities: Entities` | Entities: turrets, payloads, totems and the like of mods |
 | `var pickups: Pickups` | Pickups |
 | `var experience: Experience` | The heroes' levels: `gain`, `needed`, `choose` (since 1.29) |
+| `var variations: Variations` | What shards of dead stars make of the inborn abilities: `vary`, `change`, `open_to` (since 1.29) |
 | `var pings: Pings` | Pings: the marks of the group |
 | `var chat: Chat` | Chat, or null in a world without one |
 | `var boss_fight: BossFight` | Server: BossFight |
@@ -138,7 +139,9 @@ What `api.after` returns.
 | `func ref_stats(r: Dictionary) -> Dictionary` | ... its stats |
 | `func ref_max_health(r: Dictionary) -> float` | ... its full health (since 1.27) |
 | `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
+| `func ref_variation(r: Dictionary, root: String) -> String` | ... which of an inborn item and its variations it has, "" for none (since 1.29) |
 | `func ref_level(r: Dictionary, ability: String) -> int` | ... the level of an ability it has (since 1.29) |
+| `func ref_trigger(r: Dictionary, item_id: String, level: int = 0) -> ItemTriggers.Trigger` | ... an item of its as a trigger gets it, for what an ability does (since 1.29) |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |
 | `func ref_heal(r: Dictionary, amount: float, source: Dictionary = {}, reason := "heal") -> void` | ... heals it ("heal.before"; `source` and `reason` since API 1.18) |

@@ -124,6 +124,8 @@ func _init() -> void:
 static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}) -> Dictionary:
 	var level := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
 	var desc := Describe.t(def.desc_key)
+	if def.variant_of != "" and desc != def.desc_key and Content.items.has(def.id):
+		desc = Describe.item_text(Content.items[def.id], level)  # its text is the item's, with the numbers in it
 	var inflicted := def.effects.duplicate()
 	if def.reach > 0.0:
 		for item_id: String in items:

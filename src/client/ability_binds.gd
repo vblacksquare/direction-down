@@ -18,7 +18,13 @@ static var order: Array[String] = []
 
 
 static func action(id: String) -> String:
-	return Binds.ABILITY_PREFIX + id
+	return Binds.ABILITY_PREFIX + _root(id)
+
+
+## A variation (AbilityDef.variant_of) goes by the key of the ability it stands for.
+static func _root(id: String) -> String:
+	var def: AbilityDef = Content.abilities.get(id)
+	return def.root() if def else id
 
 
 ## Input actions of the abilities met so far.
@@ -40,6 +46,7 @@ static func load_saved() -> void:
 
 
 static func ensure(id: String) -> void:
+	id = _root(id)
 	if id in order:
 		return
 	order.append(id)
@@ -104,9 +111,9 @@ static func _pad_free(e: InputEvent, shares: bool) -> bool:
 			return false
 	if shares:
 		return true
-	var mine: Player = Gamepad.player if is_instance_valid(Gamepad.player) else null
+	var mine: Array = (Gamepad.player as Player).ability_state.keys().map(_root) if is_instance_valid(Gamepad.player) else order
 	for other: String in order:
-		if (mine == null or mine.ability_state.has(other)) and Binds.same(Binds.pad_of(action(other)), e):
+		if other in mine and Binds.same(Binds.pad_of(action(other)), e):
 			return false
 	return true
 
@@ -114,6 +121,7 @@ static func _pad_free(e: InputEvent, shares: bool) -> bool:
 ## Two abilities the hero carries at once must not share a gamepad button: the one met later moves to a free one,
 ## or onto the wheel. The triggers are shared like the mouse buttons.
 static func settle(carried: Array) -> void:
+	carried = carried.map(_root)
 	var used: Array[String] = []
 	for id in order:
 		if id not in carried:

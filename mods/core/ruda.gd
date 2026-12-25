@@ -58,6 +58,8 @@ const DEFILED_MAGIC := 10.0
 const DEFILED_STACKS := 5
 const DEFILED_TIME := 8.0
 const DEFILED_EVERY := 2.0
+## How much of a stack's own is left in a variation of it (star_ruda.gd).
+const STAR_FAINT := 0.4
 
 ## Full mana for every defiled enemy her fire kills. Handed out together this often, seconds: a horde dies at once; of so
 ## many of them the blood is seen flying to her.
@@ -105,6 +107,8 @@ const CLOAK := {"chains": ["cloak_in_1.R", "cloak_out_1.R", "cloak_in_1.L", "clo
 	"off": {"hips": 0.11, "thigh.R": 0.085, "thigh.L": 0.085, "shin.R": 0.06, "shin.L": 0.06}}
 
 var api: ModApi
+## What a dead star makes of her abilities: star_ruda.gd, set by dead_star.gd.
+var star: Object
 ## [player, body] (World.encode_ref) -> run time from which her blood adds the next stack.
 var _defiles_at: Dictionary = {}
 ## Peer id -> mana won and not handed out yet.
@@ -307,16 +311,22 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	if ctx.type != "blood" or ctx.killed or ctx.evaded or ctx.amount <= 0.0:
 		return
 	var world: World = ctx.world
-	if world.ref_stacks(ctx.attacker, "ruda_defilement") == 0:
+	var own := world.ref_variation(ctx.attacker, "ruda_defilement")
+	if own == "":
 		return
 	var key := [world.encode_ref(ctx.attacker), world.encode_ref(ctx.target)]
 	# A clean body may be another one in the same slot.
 	if Effects.stacks(world, ctx.target, "defiled") > 0 and world.run_time < float(_defiles_at.get(key, 0.0)):
 		return
 	var def: ItemDef = Content.items.ruda_defilement
-	var level := world.ref_stacks(ctx.attacker, def.id)
-	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", def.value("time", level), def.value("magic", level) / DEFILED_MAGIC, 1, def.id):
+	var level := world.ref_stacks(ctx.attacker, own)
+	# What a dead star has made of it is weaker of itself, and does more (star_ruda.gd).
+	var changed := own != def.id
+	var power := def.value("magic", level) / DEFILED_MAGIC * (STAR_FAINT if changed else 1.0)
+	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", def.value("time", level), power, 1, own):
 		_defiles_at[key] = world.run_time + DEFILED_EVERY
+		if changed:
+			star.defiled(world, ctx.attacker, ctx.target, Effects.stacks(world, ctx.target, "defiled"), own)
 
 
 ## A defiled enemy killed by her fire, by its touch or by the burning, leaves her mana.

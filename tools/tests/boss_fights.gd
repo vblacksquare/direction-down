@@ -115,6 +115,8 @@ func _check_called() -> void:
 		return c.def.id), ["treant_slam"])
 	_check("... its reward is thrown", _world.pickups.list.values().filter(
 		func(p: Dictionary) -> bool: return p.item == "keeper_chain").size(), 2)
+	_check("... and a shard of a dead star for each player", _world.pickups.list.values().filter(
+		func(p: Dictionary) -> bool: return p.item == "dead_star_shard").map(func(p: Dictionary) -> int: return int(p.get("owner", 0))).size(), 2)
 
 
 func _check_main_beside() -> void:

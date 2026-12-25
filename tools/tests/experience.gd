@@ -279,9 +279,54 @@ func _check_cards() -> void:
 	cards._guard = LevelCards.GUARD
 	_check("a press meant for the last cards takes nothing", cards.take(0), false)
 	_check("the keys are his to bind", LevelCards.ACTIONS.all(func(a: String) -> bool: return a in InputSetup.rebindable()), true)
+	await _check_shard(hud, me)
 	hud.queue_free()
 	_world.local_player = null
 	get_window().size = window
+
+
+## What he holds a shard of a dead star for: the list of his abilities, in the place of the cards.
+func _check_shard(hud: Hud, me: Player) -> void:
+	var cards: LevelCards = hud._level_cards
+	var frames := func(offer: Array) -> void:
+		_world.experience.offer = offer
+		for i in 3:
+			hud._process(0.016)
+			await get_tree().process_frame
+	_world.give_item(me, "dead_star_shard", 1)
+	await frames.call(["spear", "ghost_grasp", "ghost_tide"])
+	_check("a level comes before a shard", [cards.visible, cards._rows.size()], [true, 3])
+	await frames.call([])
+	_check("then every ability he has, the passives and the ultimate too", [cards.visible, cards._rows.size()], [true, 9])
+	_check("... under its words", cards._head.text, "ОСКОЛОК МЁРТВОЙ ЗВЕЗДЫ: ЧТО ИЗМЕНИТЬ?")
+	_check("... each with its digit", cards._keys.map(func(l: Label) -> String: return l.text), range(1, 10).map(func(i: int) -> String: return str(i)))
+	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
+		get_window().size = canvas
+		get_window().content_scale_size = canvas
+		await frames.call([])
+		var mine := cards.get_global_rect()
+		_check("%s: the list is over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
+			mine.position.y >= hud._minimap.get_global_rect().end.y, mine.end.x <= hud._root.size.x], [true, true, true])
+		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 40.0, true)
+		# The plate of the shard just picked up stands beside its list, not on the digits.
+		hud.pickup(Content.items["dead_star_shard"])
+		await frames.call([])
+		_check("... the plate of the pickup leaves it free", [hud._pickup.visible, Rect2(hud._pickup.position, hud._pickup.size).intersects(mine)], [true, false])
+	get_window().size = Vector2i(1152, 648)
+	get_window().content_scale_size = Vector2i(1152, 648)
+	cards._guard = LevelCards.STAR_GUARD
+	_check("a press meant for something else takes nothing", cards.give(0), false)
+	var was := cards._open.duplicate()
+	var became := _world.variations.change(me, was[1])
+	await frames.call([])
+	_check("used up, the list goes", [cards.visible, cards._open], [false, [] as Array[String]])
+	_world.give_item(me, "dead_star_shard", 1)
+	await frames.call([])
+	_check("the next one shows what he has now, in the same place", cards._open[1], became)
+	_check("... by its name", _words(cards._rows[1]).back(), Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
+	_check("the shard has a picture", HudStyle.icon("core", "dead_star_shard") != null, true)
+	var icon := HudStyle.icon("core", became)
+	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was[1])], [true, true])
 
 
 # --- Helpers ---------------------------------------------------------------------------

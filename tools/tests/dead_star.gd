@@ -1,0 +1,974 @@
+extends Node
+## The shard of a dead star (Variations, mods/core/dead_star.gd) on a real server-side World: it turns an inborn ability
+## into another working of it, with its level, its key and its place; and every one of those workings, five for each
+## ability of every hero, does something to the enemies or to its owner, deals what its text says and grows. That a boss
+## leaves the shards is boss_fights.gd's. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/dead_star.gd
+##   [--hero=navij|ruda|hex] [--only=id,id]
+
+const SKY := Vector3(0.0, 300.0, 0.0)
+const DT := 1.0 / 60.0
+const HEROES := ["navij", "ruda", "hex"]
+const EACH := 5
+## Copies no player will ever have: every number with an end has to have reached it.
+const FAR := 200
+const HP := 100000.0
+## What enemies stand round the hero while an ability is tried: metres ahead and to the side.
+const CROWD: Array[Vector2] = [Vector2(2.6, 0.6), Vector2(4.0, 0.0), Vector2(7.0, 1.5), Vector2(10.0, 0.0), Vector2(14.0, -1.0), Vector2(6.0, -4.0),
+	Vector2(-4.0, 2.0)]
+
+var _world: World
+var _frames := 0
+var _failed := 0
+var _checked := 0
+var _peers := 1
+var _only: PackedStringArray = []
+var _hero := ""
+## Whether there is a wall to hang on (_hanging_run), and how he goes along it.
+var _wall := false
+var _along := Vector3.ZERO
+## What the hero under test has dealt with each item or ability: id -> the amounts before the target's defences.
+var _dealt: Dictionary = {}
+var _stage: Node3D
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Net.args["settings"] = "user://dead_star.cfg"
+	Settings.load_file()
+	Mods.load_all("server")
+	_only = str(Net.args.get("only", "")).split(",", false)
+	_hero = str(Net.args.get("hero", ""))
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+	_stage = Node3D.new()
+	_world.add_child(_stage)
+	_world.ready_peers[1] = true  # events are only kept for someone
+	Hooks.on("damage.before", func(ctx: Dictionary) -> void:
+		if ctx.attacker.kind == "player" and ctx.attacker.id == _peers and ctx.amount < HP:
+			(_dealt.get_or_add(str(ctx.tags.get("source", "")), []) as Array).append(ctx.amount), -100)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	for check: Callable in [_check_definitions, _check_words, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
+			_check_movement]:
+		check.call()
+		_world.enemies.clear()
+		_world.projectiles.clear()
+		_world.events.clear()
+	print("[test] dead_star: %d checked, %s" % [_checked, "ok" if _failed == 0 else "%d failed" % _failed])
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The inborn items of the heroes that a shard can change.
+func _roots() -> Array[String]:
+	var out: Array[String] = []
+	for hero: String in HEROES:
+		var inborn := Content.innate_items(hero)
+		inborn.merge((Content.characters[hero] as CharacterDef).items)
+		for id: String in inborn:
+			if id not in out:
+				out.append(id)
+	return out
+
+
+static func _hero_of(root: String) -> String:
+	return "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root in ["surface_grip", "hot_swap"] else "navij")
+
+
+# --- What there is ---------------------------------------------------------------
+
+func _check_definitions() -> void:
+	_check("the base game has no problems", Mods.problems, [])
+	var roots := _roots()
+	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
+	_check("... 22 of them", roots.size(), 22)
+	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
+	for root in roots:
+		var own: ItemDef = Content.items[root]
+		var key: AbilityDef = Content.abilities.get(own.ability)
+		for id in Content.variations(root):
+			var def: ItemDef = Content.items[id]
+			var ability: AbilityDef = Content.abilities.get(def.ability)
+			_quiet("%s: is an ability like the one it was" % id, [def.levels, def.rarity, def.pack, def.hidden, def.chest_allowed, def.enemy_allowed, ability != null],
+				[true, own.rarity, own.pack, true, false, false, key != null])
+			if ability:
+				_quiet("%s: on the same key, in the same place" % id, [ability.bind, ability.pad, ability.movement, ability.special, ability.primary, ability.root()],
+					[key.bind, key.pad, key.movement, key.special, key.primary, key.id])
+				_quiet("%s: it can be used and seen" % id, [ability.use.is_valid(), ability.play.is_valid() or ability.animation != ""], [true, true])
+				_quiet("%s: its circle is its radius" % id, ability.zone, float(def.values.radius[0]) if ability.zone > 0.0 and def.values.has("radius") else ability.zone)
+			var better := 0
+			for name: String in def.values:
+				var one := def.value(name, 1)
+				var some := def.value(name, 9)
+				better += int(not is_equal_approx(one, some))
+				if name in ["cooldown", "reload", "delay"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
+				else:
+					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)
+				if name in ["count", "jumps"]:
+					_quiet("%s: %s is a whole one" % [id, name], some, floorf(some))
+				if name in ["radius", "range", "cooldown", "reload", "stun_time", "time", "distance"]:
+					_quiet("%s: %s stops" % [id, name], def.value(name, FAR), def.value(name, FAR + 1))
+			_quiet("%s: a level raises something" % id, better > 0 or not def.growth.is_empty(), true)
+
+
+func _check_words() -> void:
+	for locale: String in ["ru", "en"]:
+		TranslationServer.set_locale(locale)
+		for root in _roots():
+			for id in Content.variations(root):
+				var def: ItemDef = Content.items[id]
+				var name := Describe.t(def.name_key)
+				var text := Describe.item_text(def, 3)
+				_quiet("%s %s: has a name and a text" % [locale, id], name == def.name_key or text.contains("ITEM_") or text.contains("UNIT_"), false)
+				_quiet("%s %s: every number of it is filled in: %s" % [locale, id, text], text.contains("{") or text.contains("}"), false)
+				var ability: AbilityDef = Content.abilities.get(def.ability)
+				var lines := Describe.ability_upgrades(ability, {id: 1}) if ability else Describe.skill_upgrades(def, 1)
+				var said := " | ".join(lines)
+				_quiet("%s %s: a level says what it raises: %s" % [locale, id, said], lines.size() > 0 and not said.contains("UPGRADE_") and not said.contains("STAT_") \
+					and not said.contains("UNIT_") and not said.contains("inf") and not said.contains("#"), true)
+				if ability:
+					_quiet("%s %s: its facts are words" % [locale, id], " | ".join(Describe.fact_parts(ability)).contains("FACT_"), false)
+	TranslationServer.set_locale("ru")
+
+
+# --- What a shard does -------------------------------------------------------------
+
+func _check_change() -> void:
+	var p := _player("navij", {"spear": 4})
+	_check("without a shard nothing changes", [_world.variations.change(p, "spear"), p.items.has("spear")], ["", true])
+	_world.give_item(p, "dead_star_shard", 2)
+	_check("a shard opens every ability he has, the passives and the ultimate too", Variations.open_to(p).size(), 9)
+	_check("... but nothing he has not", _world.variations.change(p, "ruda_fire"), "")
+	var order := p.ability_state.keys()
+	var became := _world.variations.change(p, "spear")
+	_check("the spear is another one now: %s" % became, [became != "" and became != "spear", Content.root_of(became), p.items.has("spear")], [true, "spear", false])
+	_check("... of the same level", p.items.get(became), 4)
+	_check("... in the same place", p.ability_state.keys().find(became), order.find("spear_throw"))
+	_check("... for one shard", p.items.get("dead_star_shard"), 1)
+	_check("... and he knows whose it is", p.variation_of("spear"), became)
+	_check("the clients are told", _events("varied").back(), [p.peer_id, became])
+	var again := _world.variations.change(p, became)
+	_check("a second shard makes yet another", again not in ["", became], true)
+	_check("... and is gone", p.items.has("dead_star_shard"), false)
+	# All of them come up, and never the one he has.
+	var seen := {}
+	for i in 120:
+		var now := _world.variations.vary(p, p.variation_of("spear"))
+		seen[now] = true
+	_check("no variation is out of reach", seen.size(), EACH)
+	_check("... and the ability he was born with does not come back", seen.has("spear"), false)
+	var veto := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("ability.vary", veto)
+	_check("a mod can hold it back", _world.variations.vary(p, "ghost_hand"), "")
+	Hooks.off("ability.vary", veto)
+	_check("... and one can be asked for by name", _world.variations.vary(p, "ghost_hand", "hand_mine"), "hand_mine")
+	var ruda := _player("ruda")
+	_check("Ruda has no use for another jump", "skill_jump" in Variations.open_to(ruda), false)
+
+
+## The items keep their order, so the HUD and the keys do.
+func _check_order() -> void:
+	var p := _player("hex")
+	var before := p.items.keys()
+	_world.variations.vary(p, "hex_rail", "rail_nail")
+	var after := p.items.keys()
+	_check("the bag keeps its order", after.map(func(id: String) -> String: return Content.root_of(id)), before)
+	_check("... and the bar", p.ability_state.keys().map(func(id: String) -> String: return (Content.abilities[id] as AbilityDef).root()),
+		["twin_guns", "rail_shot", "mortar_shot", "wall_leap", "overrun"])
+	_world.set_character(p, "navij", true)
+	_check("another hero does not take it along", p.items.has("rail_nail"), false)
+	_world.set_character(p, "hex", true)
+	_check("... and it is there when he is back", p.items.has("rail_nail"), true)
+
+
+func _check_reserve() -> void:
+	var p := _player("hex")
+	_world.variations.vary(p, "surface_grip", "grip_heavy")
+	_check("it walks on walls still", SurfaceWalk.can(p.stats), true)
+	_check("... and is armored", p.stats.armor >= 18.0, true)
+	_world.variations.vary(p, "grip_heavy", "surface_grip")
+	_check("... until it is the old one again", p.stats.armor < 18.0, true)
+
+
+## Every blow of an item is one of the numbers its text tells, or so many of them at once.
+func _check_told(id: String) -> void:
+	var def: ItemDef = Content.items[id]
+	var told := {}
+	for name: String in ["damage", "blast", "shot"]:
+		if def.values.has(name):
+			told[name] = def.value(name, 2)
+	if told.is_empty() and def.values.has("share"):
+		return  # a share of a blow of another
+	var wrong: Array = []
+	for amount: float in _dealt.get(id, []) + (_dealt.get(def.ability, []) if def.ability not in ["", id] else []):
+		var known: bool = told.values().any(func(v: float) -> bool:
+			var times := amount / v
+			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, float(SHARES.get(id, 1.0))))
+		if not known and amount not in wrong:
+			wrong.append(amount)
+	_quiet("%s: every blow is among %s" % [id, told], wrong, [])
+
+
+## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
+const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
+const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.44, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.45}
+
+
+## Draws what the server told the clients of: a wrong argument is an error in the log, which fails the run.
+func _draw(id: String) -> void:
+	var drawn := {}
+	for v: Array in _events("vfx"):
+		var kind := "%s %s" % [v[0], (v[2] as Dictionary).get("kind", "")]
+		if drawn.has(kind):
+			continue
+		drawn[kind] = true
+		_quiet("%s: %s is an effect there is" % [id, v[0]], Content.vfx.has(v[0]) or Fx.BUILTIN.has(v[0]), true)
+		Fx.show(v[0], _stage, (v[2] as Dictionary).merged({"position": v[1]}))
+	for node in _stage.get_children():
+		if node.has_method("moved"):
+			for i in 3:
+				node.call("_process", 0.1)
+		if not node is FxMotes:
+			node.free()
+
+
+# --- What each of them does ----------------------------------------------------------
+
+func _wanted(id: String) -> bool:
+	return (_only.is_empty() or id in _only) and _hero in ["", _hero_of(Content.root_of(id))]
+
+
+## Every active one, with enemies all round: it has to hurt, hold or turn them, or do its owner good.
+func _check_abilities() -> void:
+	for root in _roots():
+		if (Content.items[root] as ItemDef).ability == "":
+			continue
+		for id in Content.variations(root) + ([root] as Array[String] if _only.is_empty() else [] as Array[String]):
+			if _wanted(id):
+				_try(root, id)
+
+
+func _try(root: String, id: String) -> void:
+	var p := _player(_hero_of(root), {root: 0, "ghost_tide": 0, "ghostliness": 0}.merged({id: 2}, true) if _hero_of(root) == "navij" else {root: 0}.merged({id: 2}, true))
+	_ground(p)
+	p.pitch = -0.2
+	var crowd: Array[int] = []
+	for at in CROWD:
+		crowd.append(_enemy(p, at.x, at.y))
+	# One where he aims, whatever the ground is like.
+	crowd.append(_enemy(p, 5.0))
+	_world.enemies.pos[crowd.back()] = p.eye() + PlayerMotor.aim_dir(p.yaw, p.pitch) * 5.0 + Vector3.DOWN * 0.4
+	_world.events.clear()
+	_dealt.clear()
+	var ability: AbilityDef = Content.abilities[(Content.items[id] as ItemDef).ability]
+	var used := 0
+	var best := {"lost": 0.0, "control": 0, "turned": 0, "shielded": 0.0, "unseen": false}
+	var long := 12.0 if ability.special else 5.0
+	var held: Array = [ability.id]
+	for i in roundi(long / DT):
+		p.mana = p.stats.max_mana
+		p.hp = p.stats.max_health
+		# A dash needs its key pressed anew, a cast is held down.
+		var before := float(p.ability_state[ability.id][0]) if ability.weapon == null else 0.0
+		var draws: bool = ability.weapon != null and ability.weapon.charge_time > 0.0  # lets go now and then
+		_tick(p, held if (i % 80 < 70 if draws else i % 20 < 10 or ability.hold) else [], Vector2(0.0, -1.0) if ability.movement else Vector2.ZERO, ability.movement and i < 120)
+		if ability.weapon == null and float(p.ability_state[ability.id][0]) < before:
+			used += 1
+		best.shielded = maxf(best.shielded, Barriers.amount(_world, _ref(p), "any"))
+		best.unseen = best.unseen or _hidden(p)
+		for k in crowd.size():
+			var e := crowd[k]
+			best.lost = maxf(best.lost, _lost(e))
+			best.control = maxi(best.control, Effects.stacks(_world, {"kind": "enemy", "id": e}, "stun") + Effects.stacks(_world, {"kind": "enemy", "id": e}, "freeze"))
+			best.turned = maxi(best.turned, int(_world.enemies.sides.is_ally(e)))
+	var allies := 0
+	for i in _world.enemies.size:
+		allies += int(_world.enemies.alive[i] == 1 and _world.enemies.sides.is_ally(i))
+	var seen := _world.events.size()
+	var all: float = crowd.reduce(func(sum: float, e: int) -> float: return sum + _lost(e), 0.0)
+	if id != root:  # the dash he was born with carries him and no more
+		_quiet("%s: does something" % id, best.lost > 0.0 or best.turned > 0 or allies > 0 or best.shielded > 0.0 or best.unseen, true)
+		_quiet("%s: is seen" % id, seen > 0, true)
+		_check_told(id)
+		_draw(id)
+	print("       %-18s hurt %6.0f, all %6.0f  control %d  allies %d  barrier %3.0f  unseen %s  events %d" % [id, best.lost, all, best.control,
+		maxi(allies, best.turned), best.shielded, best.unseen, seen])
+	if _hero_of(root) == "ruda" and root == "ruda_beam":
+		_quiet("%s: her blood still defiles" % id, crowd.any(func(e: int) -> bool: return Effects.stacks(_world, {"kind": "enemy", "id": e}, "defiled") > 0), true)
+	if root == "ruda_fire":
+		_quiet("%s: her fire still burns" % id, crowd.any(func(e: int) -> bool: return Effects.stacks(_world, {"kind": "enemy", "id": e}, "burn") > 0), true)
+	_away()
+
+
+## The passives, each brought to what it is about.
+func _check_passives() -> void:
+	for id: String in PASSIVES:
+		if not _wanted(id):
+			continue
+		var root := Content.root_of(id)
+		var p := _player(_hero_of(root), {root: 0, id: 2})
+		_ground(p)
+		_dealt.clear()
+		var good: Variant = call("_try_" + id, p)
+		_check_told(id)
+		_draw(id)
+		_quiet("%s: does what it says (%s)" % [id, good], good is bool and good, true)
+		_away()
+	for root in _roots():
+		if (Content.items[root] as ItemDef).ability == "":
+			for id in Content.variations(root):
+				_quiet("%s: is tried here" % id, id in PASSIVES, true)
+
+
+const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_still", "tide_undertow", "ghost_doom", "ghost_leak", "ghost_weight",
+	"ghost_plague", "ghost_army", "sprint_rush", "sprint_fire", "sprint_ghost", "sprint_ram", "sprint_battery", "jump_double", "jump_slam",
+	"jump_glide", "jump_rocket", "jump_ghost", "slide_ice", "slide_blades", "slide_shield", "slide_reload", "slide_magnet", "lev_comet",
+	"lev_storm", "lev_ground", "lev_wings", "lev_anchor", "def_brittle", "def_link", "def_boil", "def_rage", "def_pull", "hoard_life",
+	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
+	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse"]
+
+
+func _strike(p: Player, e: int, amount := 20.0, type := "pure", tags: Dictionary = {}, proc := 1.0) -> Dictionary:
+	return Combat.deal(_world, _ref(p), {"kind": "enemy", "id": e}, amount, type, proc, tags)
+
+
+func _hurt_by(e: int, blow: Callable) -> float:
+	var had := _world.enemies.hp[e]
+	blow.call()
+	return had - _world.enemies.hp[e]
+
+
+func _marks(e: int, effect := "star_mark") -> int:
+	return Effects.stacks(_world, {"kind": "enemy", "id": e}, effect)
+
+
+func _try_tide_ebb(p: Player) -> bool:
+	p.mana = 0.0
+	for i in 30:
+		p.mana = 0.0
+		_tick(p)
+	var empty := float(p.stats.attack_speed_pct)
+	for i in 30:
+		p.mana = p.stats.max_mana
+		_tick(p)
+	return empty > 40.0 and float(p.stats.attack_speed_pct) < 10.0
+
+
+func _try_tide_blood(p: Player) -> bool:
+	p.hp = 100.0
+	p.mana = p.stats.max_mana
+	_tick(p, ["hand_bolt"])
+	return p.hp < 99.0 and float(p.stats.damage_pct) > 7.0
+
+
+func _try_tide_storm(p: Player) -> bool:
+	var e := _enemy(p, 4.0, 5.0)
+	for i in 6:
+		p.mana = p.stats.max_mana
+		_tick(p, ["hand_bolt"])
+		_run(p, 0.6)
+	return _events("vfx").any(func(v: Array) -> bool: return v[0] == "shockwave") and _lost(e) > 0.0
+
+
+func _try_tide_still(p: Player) -> bool:
+	_run(p, 2.5)
+	return float(p.stats.damage_pct) > 45.0
+
+
+func _try_tide_undertow(p: Player) -> bool:
+	var e := _enemy(p, 6.0, 2.0)
+	p.mana = p.stats.max_mana
+	_tick(p, ["hand_bolt"])
+	return _world.enemies.vel[e].length() > 1.0 and _marks(e, "slow") > 0
+
+
+func _try_ghost_doom(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	for i in 3:
+		_strike(p, e)
+	var before := _lost(e)
+	_run(p, 0.8)
+	return _lost(e) - before > 90.0 and _marks(e, "ghostly") == 0
+
+
+func _try_ghost_leak(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	p.hp = 50.0
+	p.mana = 5.0
+	_strike(p, e)
+	_run(p, 0.2)
+	var hp := p.hp
+	var mana := p.mana
+	_strike(p, e)
+	return p.hp > hp + 1.0 and p.mana > mana + 1.0
+
+
+func _try_ghost_weight(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	for i in 3:
+		_strike(p, e)
+	_run(p, 0.1)
+	return _marks(e, "slow") > 0 and _marks(e, "stun") > 0
+
+
+func _try_ghost_plague(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	var other := _enemy(p, 8.0, 4.0)
+	_strike(p, e)
+	_strike(p, e, HP * 2.0)
+	_run(p, 0.2)
+	return _lost(other) > 30.0 and _marks(other) >= 3
+
+
+func _try_ghost_army(p: Player) -> bool:
+	for i in 30:
+		var e := _enemy(p, 8.0)
+		_strike(p, e)
+		_strike(p, e, HP * 2.0)
+		_run(p, 0.1)
+	return _allies() > 0 and _allies() <= 3
+
+
+func _allies() -> int:
+	var n := 0
+	for i in _world.enemies.size:
+		n += int(_world.enemies.alive[i] == 1 and _world.enemies.sides.is_ally(i))
+	return n
+
+
+## Runs straight on over the ground.
+func _sprint(p: Player, seconds: float, per_step := Callable()) -> void:
+	for i in roundi(seconds / DT):
+		_step(p, [], Vector2(0.0, -1.0), NetConst.BTN_SPRINT)
+		if per_step.is_valid():
+			per_step.call()
+
+
+func _pace(p: Player) -> float:
+	return Vector2(p.velocity.x, p.velocity.z).length()
+
+
+func _try_sprint_rush(p: Player) -> bool:
+	_sprint(p, 1.0)
+	var first := _pace(p)
+	_sprint(p, 6.0)
+	return _pace(p) > first * 1.3
+
+
+func _try_sprint_fire(p: Player) -> bool:
+	_sprint(p, 1.5)
+	var zones := _events("vfx").filter(func(v: Array) -> bool: return v[0] == "star_zone")
+	if zones.is_empty():
+		return false
+	var e := _enemy(p, 5.0)
+	_world.enemies.pos[e] = zones.back()[1]
+	for i in 60:
+		_tick(p)
+	return _lost(e) > 0.0
+
+
+func _hidden(p: Player) -> bool:
+	return _world.enemies.sides.is_hidden(_world.encode_ref(_ref(p)))
+
+
+func _try_sprint_ghost(p: Player) -> bool:
+	_sprint(p, 0.6)
+	var early := _hidden(p)
+	_sprint(p, 1.6)
+	var late := _hidden(p)
+	var e := _enemy(p, 8.0)
+	var first := _hurt_by(e, func() -> void: _strike(p, e))
+	var second := _hurt_by(e, func() -> void: _strike(p, e))
+	return not early and late and first > second * 1.8 and not _hidden(p)
+
+
+func _try_sprint_ram(p: Player) -> bool:
+	_sprint(p, 0.8)
+	var e := _enemy(p, 2.0)
+	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
+	_sprint(p, 0.4)
+	return _lost(e) > 30.0
+
+
+func _try_sprint_battery(p: Player) -> bool:
+	_sprint(p, 5.0)
+	var e := _enemy(p, 5.0)
+	var first := _hurt_by(e, func() -> void: _strike(p, e))
+	return first > 60.0 and _hurt_by(e, func() -> void: _strike(p, e)) < 25.0
+
+
+func _try_jump_double(p: Player) -> bool:
+	return int(p.stats.extra_jumps) == 2
+
+
+## Jumps and comes down again; the highest point.
+func _hop(p: Player, held := false, most := 4.0) -> float:
+	var from := p.position.y
+	var top := 0.0
+	_step(p, [], Vector2.ZERO, NetConst.BTN_JUMP | NetConst.BTN_JUMP_HELD)
+	for i in roundi(most / DT):
+		_step(p, [], Vector2.ZERO, NetConst.BTN_JUMP_HELD if held else 0)
+		top = maxf(top, p.position.y - from)
+		if p.motor.grounded:
+			break
+	return top
+
+
+func _try_jump_slam(p: Player) -> bool:
+	var e := _enemy(p, 3.0)
+	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
+	_hop(p)
+	_run(p, 0.1)
+	return _lost(e) > 25.0 and _marks(e, "stun") > 0
+
+
+func _try_jump_glide(p: Player) -> bool:
+	var t0 := _world.run_time
+	_hop(p)
+	var plain := _world.run_time - t0
+	t0 = _world.run_time
+	_hop(p, true)
+	return _world.run_time - t0 > plain * 1.2
+
+
+func _try_jump_rocket(p: Player) -> bool:
+	var e := _enemy(p, 2.0)
+	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
+	var top := _hop(p)
+	return _lost(e) > 25.0 and top > 4.0
+
+
+func _try_jump_ghost(p: Player) -> bool:
+	_step(p, [], Vector2.ZERO, NetConst.BTN_JUMP | NetConst.BTN_JUMP_HELD)
+	for i in 26:
+		_step(p)
+	var unseen := _hidden(p)
+	for i in 120:
+		_step(p)
+	return unseen and not _hidden(p) and Barriers.amount(_world, _ref(p), "any") > 0.0
+
+
+## Off a height and into a slide.
+func _skid(p: Player, per_step := Callable()) -> void:
+	p.position.y += 3.0
+	p.velocity = Vector3(0.0, 0.0, -6.0)
+	for i in 90:
+		_step(p, [], Vector2(0.0, -1.0), NetConst.BTN_CROUCH)
+		if per_step.is_valid():
+			per_step.call()
+
+
+func _try_slide_ice(p: Player) -> bool:
+	_skid(p)
+	var zones := _events("vfx").filter(func(v: Array) -> bool: return v[0] == "star_zone")
+	if zones.is_empty():
+		return false
+	var e := _enemy(p, 5.0)
+	_world.enemies.pos[e] = zones.back()[1]
+	for i in 100:
+		_tick(p)
+	return _marks(e, "slow") > 0
+
+
+## An enemy that is always so far ahead of a player.
+func _beside(p: Player, e: int, off: Vector3) -> Callable:
+	return func() -> void: _world.enemies.pos[e] = p.position + off
+
+
+func _try_slide_blades(p: Player) -> bool:
+	var e := _enemy(p, 2.0)
+	_skid(p, _beside(p, e, Vector3(1.5, 0.0, 0.0)))
+	return _lost(e) > 50.0 and _marks(e, "bleed") > 0
+
+
+func _try_slide_shield(p: Player) -> bool:
+	_skid(p)
+	return Barriers.amount(_world, _ref(p), "any") > 20.0
+
+
+func _try_slide_reload(p: Player) -> bool:
+	p.mana = p.stats.max_mana
+	_step(p, ["ghost_grasp"])
+	var spent := int(p.ability_state.ghost_grasp[0])
+	_skid(p)
+	return spent == 0 and int(p.ability_state.ghost_grasp[0]) == 1
+
+
+func _try_slide_magnet(p: Player) -> bool:
+	var e := _enemy(p, 5.0)
+	var pulled := {"by": 0.0}
+	_skid(p, func() -> void:
+		pulled.by = maxf(pulled.by, _world.enemies.vel[e].length())
+		_world.enemies.pos[e] = p.position + Vector3(4.0, 0.0, 0.0)
+		_world.enemies.vel[e] = Vector3.ZERO)
+	return pulled.by > 2.0
+
+
+func _try_lev_comet(p: Player) -> bool:
+	p.position.y += 25.0
+	var e := _enemy(p, 1.0)
+	_world.enemies.pos[e] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
+	for i in 180:
+		_step(p, [], Vector2.ZERO, NetConst.BTN_CROUCH)
+	return _lost(e) > 60.0
+
+
+func _try_lev_storm(p: Player) -> bool:
+	var e := _enemy(p, 3.0)
+	_world.enemies.pos[e] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
+	_run(p, 1.0)
+	var low := _lost(e)
+	p.position.y += 10.0
+	_run(p, 1.2)
+	return low == 0.0 and _lost(e) > 40.0
+
+
+func _try_lev_ground(p: Player) -> bool:
+	return is_equal_approx(p.stats.flight_ceiling, 2.0) and float(p.stats.damage_pct) >= 25.0 and float(p.stats.move_speed_pct) >= 45.0
+
+
+func _try_lev_wings(p: Player) -> bool:
+	p.position.y += 12.0
+	for i in 60:
+		_step(p, [], Vector2(0.0, -1.0))
+	var first := _pace(p)
+	var e := _enemy(p, 3.0)
+	for i in 300:
+		_step(p, [], Vector2(0.0, -1.0))
+		_world.enemies.pos[e] = p.position + Vector3(1.5, 0.0, 0.0)
+	return _pace(p) > first * 1.2 and _lost(e) > 20.0
+
+
+func _try_lev_anchor(p: Player) -> bool:
+	_run(p, 3.0)
+	return float(p.stats.damage_pct) > 35.0 and Barriers.amount(_world, _ref(p), "any") > 4.0
+
+
+## Defiles a body with so many blows, far enough apart to count.
+func _defile(p: Player, e: int, times: int) -> void:
+	for i in times:
+		_strike(p, e, 5.0, "blood", {}, 0.0)
+		_run(p, 2.1)
+
+
+func _try_def_brittle(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	_defile(p, e, 5)
+	return _lost(e) > 120.0
+
+
+func _try_def_link(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	var other := _enemy(p, 8.0, 4.0)
+	for i: int in [e, other]:
+		_strike(p, i, 5.0, "blood", {}, 0.0)
+	var before := _lost(other)
+	_strike(p, e, 100.0)
+	return _lost(other) - before > 30.0
+
+
+func _try_def_boil(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	_strike(p, e, 5.0, "blood", {}, 0.0)
+	var before := _lost(e)
+	Effects.apply(_world, _ref(p), {"kind": "enemy", "id": e}, "burn")
+	_run(p, 0.1)
+	return _lost(e) - before > 28.0
+
+
+func _try_def_rage(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	_defile(p, e, 4)
+	return _world.enemies.sides.is_ally(e)
+
+
+func _try_def_pull(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	var other := _enemy(p, 8.0, 5.0)
+	_strike(p, other, 5.0, "blood", {}, 0.0)
+	var before := _lost(other)
+	_strike(p, e, 5.0, "blood", {}, 0.0)
+	_run(p, 0.1)
+	return _lost(other) - before > 8.0
+
+
+## Kills defiled enemies one by one.
+func _reap(p: Player, times: int) -> void:
+	for i in times:
+		var e := _enemy(p, 8.0)
+		_strike(p, e, 5.0, "blood", {}, 0.0)
+		_strike(p, e, HP * 2.0)
+		_run(p, 0.3)
+
+
+func _try_hoard_life(p: Player) -> bool:
+	var before := float(p.stats.max_health)
+	_reap(p, 10)
+	return float(p.stats.max_health) >= before + 8.0
+
+
+func _try_hoard_spend(p: Player) -> bool:
+	_reap(p, 5)
+	var e := _enemy(p, 5.0)
+	var plain := _hurt_by(e, func() -> void: _strike(p, e))
+	_tick(p, ["ignition"])
+	return _hurt_by(e, func() -> void: _strike(p, e)) > plain * 1.5
+
+
+func _try_hoard_shard(p: Player) -> bool:
+	var other := _enemy(p, 8.0, 5.0)
+	_reap(p, 1)
+	_run(p, 0.6)
+	return _lost(other) > 30.0
+
+
+func _try_hoard_servants(p: Player) -> bool:
+	_reap(p, 25)
+	return _allies() > 0 and _allies() <= 4
+
+
+func _try_hoard_gold(p: Player) -> bool:
+	var before := p.gold
+	_reap(p, 5)
+	var paid := p.gold - before
+	return paid > 0
+
+
+## Holds on to a wall that is not there.
+func _hang(p: Player) -> void:
+	var g := SurfaceWalk.fresh()
+	g[SurfaceWalk.NORMAL] = Vector3.RIGHT
+	p.motor.grip = g
+
+
+func _hanging_run(p: Player, seconds: float, v := Vector3.ZERO) -> void:
+	_wall = true
+	_along = v
+	_run(p, seconds)
+	_wall = false
+
+
+func _try_grip_ambush(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	var plain := _hurt_by(e, func() -> void: _strike(p, e))
+	_hanging_run(p, 2.0)
+	var unseen := _hidden(p)
+	return unseen and _hurt_by(e, func() -> void: _strike(p, e)) > plain * 2.0 and not _hidden(p)
+
+
+func _try_grip_web(p: Player) -> bool:
+	var e := _enemy(p, 5.0)
+	_world.enemies.pos[e] = _on_ground(p.position + Vector3(3.0, 0.0, 0.0))
+	p.position.y += 8.0
+	_hanging_run(p, 1.5)
+	return _lost(e) > 20.0 and _marks(e, "slow") > 0
+
+
+func _try_grip_heavy(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	var plain := _hurt_by(e, func() -> void: _strike(p, e))
+	_hang(p)
+	return _hurt_by(e, func() -> void: _strike(p, e)) > plain * 1.5
+
+
+func _try_grip_sprinter(p: Player) -> bool:
+	_hanging_run(p, 5.0, Vector3(0.0, 0.0, -6.0))
+	return float(p.stats.attack_speed_pct) > 60.0
+
+
+func _try_grip_magnet(p: Player) -> bool:
+	var e := _enemy(p, 8.0)
+	p.position.y += 6.0
+	_hang(p)
+	_world.projectiles.spawn("fireball", {"kind": "enemy", "id": e}, p.middle() + Vector3(5.0, 0.0, 0.0), Vector3.UP * 0.01, 10.0)
+	var before := _world.projectiles.count
+	_hanging_run(p, 0.6)
+	return before == 1 and _world.projectiles.count == 0 and Barriers.amount(_world, _ref(p), "any") > 0.0
+
+
+## What one shot of the rail does to one enemy.
+func _rail(p: Player, e: int, wait := 1.0) -> float:
+	p.mana = p.stats.max_mana
+	return _hurt_by(e, func() -> void:
+		_tick(p, ["rail_shot"])
+		_run(p, wait))
+
+
+func _try_swap_double(p: Player) -> bool:
+	return _rail(p, _enemy(p, 10.0)) > 70.0 * 1.4
+
+
+func _try_swap_cooling(p: Player) -> bool:
+	p.mana = p.stats.max_mana
+	_tick(p, ["overrun"])
+	var left := float(p.ability_state.overrun[1])
+	_rail(p, _enemy(p, 10.0), 0.5)
+	return left - float(p.ability_state.overrun[1]) > 1.5
+
+
+func _try_swap_shield(p: Player) -> bool:
+	_rail(p, _enemy(p, 10.0), 0.4)
+	return Barriers.amount(_world, _ref(p), "any") > 10.0
+
+
+func _try_swap_rain(p: Player) -> bool:
+	return _rail(p, _enemy(p, 10.0), 1.5) > 70.0 + 18.0 * 3.0
+
+
+func _try_swap_inverse(p: Player) -> bool:
+	var e := _enemy(p, 10.0)
+	var plain := _rail(p, e)
+	_run(p, 1.0)
+	for i in 20:
+		_strike(p, e, 1.0, "pure", {"source": "hex_guns"})
+	var loaded := _rail(p, e)
+	_run(p, 1.0)
+	return loaded > plain * 2.0 and is_equal_approx(_rail(p, e), plain)
+
+
+# --- The dashes --------------------------------------------------------------------
+
+## How far the five strafes and leaps carry, and that they end.
+func _check_movement() -> void:
+	for id in Content.variations("skill_dash") + Content.variations("hex_leap"):
+		var def: ItemDef = Content.items[id]
+		var ability: AbilityDef = Content.abilities[def.ability]
+		if not _wanted(id):
+			continue
+		var p := _player("navij" if Content.root_of(id) == "skill_dash" else "hex", {Content.root_of(id): 0, id: 1})
+		p.position.y += 40.0  # nothing in the way
+		p.pitch = 0.0
+		p.mana = p.stats.max_mana
+		var from := p.position
+		_step(p, [ability.id], Vector2(0.0, -1.0))
+		var gone := 0.0
+		for i in 60:
+			_step(p)
+			if float(p.motor.burst_time) > 0.0 or SurfaceWalk.leaping(p.motor) or gone == 0.0:
+				gone = Vector2(p.position.x - from.x, p.position.z - from.z).length()
+		_quiet("%s: carries about as far as it says (%.1f of %.1f)" % [id, gone, ability.upgrade("distance", 1)],
+			absf(gone - ability.upgrade("distance", 1)) < 0.3 * ability.upgrade("distance", 1) + 0.8, true)
+		_away()
+
+
+# --- Helpers -----------------------------------------------------------------------
+
+func _away() -> void:
+	_world._delayed.clear()
+	_world.enemies.clear()
+	_world.projectiles.clear()
+	_world.thrown.clear()
+	_world.item_triggers.clear()
+	_world.events.clear()
+	_world.enemies.sides.clear_targeting()
+	for peer: int in _world.players.keys():
+		if peer != 1:
+			_world.players[peer].free()
+			_world.players.erase(peer)
+
+
+## `more`: item id -> copies in place of what the hero has; 0 takes it away.
+func _player(hero: String, more: Dictionary = {}) -> Player:
+	_peers += 1
+	var p := _world._create_player(_peers, "Nobody", false, SKY)
+	_world.set_character(p, hero)
+	for id: String in more:
+		var have := int(p.items.get(id, 0))
+		if int(more[id]) > have:
+			_world.give_item(p, id, int(more[id]) - have)
+		elif int(more[id]) < have:
+			_world.take_item(p, id, have - int(more[id]))
+	p.hp = p.stats.max_health
+	return p
+
+
+func _ref(p: Player) -> Dictionary:
+	return {"kind": "player", "id": p.peer_id}
+
+
+func _on_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, _world.level.height_at(at.x, at.z), at.z)
+
+
+func _ground(p: Player) -> void:
+	p.position = _on_ground(_world.level.spawn_points[0] if "spawn_points" in _world.level and not _world.level.spawn_points.is_empty() else Vector3.ZERO)
+	p.velocity = Vector3.ZERO
+	for i in 20:
+		_step(p)
+
+
+## An enemy, `ahead` metres before him and `aside` to the right.
+func _enemy(p: Player, ahead: float, aside := 0.0) -> int:
+	var id := _world.enemies.spawn("spider", p.position)
+	var turn := Basis(Vector3.UP, p.yaw)
+	_world.enemies.pos[id] = p.position + turn * Vector3(aside, 0.0, -ahead)
+	_world.enemies.vel[id] = Vector3.ZERO
+	_world.enemies.appearing[id] = 0.0
+	_world.enemies.hp[id] = HP
+	_world.enemies.max_hp[id] = HP
+	_world.enemies.stats[id].armor = 0.0
+	return id
+
+
+func _lost(id: int) -> float:
+	return HP - _world.enemies.hp[id]
+
+
+func _events(kind: String) -> Array:
+	return _world.events.filter(func(e: Array) -> bool: return e[0] == kind).map(func(e: Array) -> Array: return e.slice(1))
+
+
+## A tick of the server with these abilities held; the player stays where he is, unless `goes`.
+func _tick(p: Player, abilities: Array = [], move := Vector2.ZERO, goes := false) -> void:
+	var at := p.position
+	_step(p, abilities, move)
+	if not goes:
+		p.position = at
+		p.velocity = Vector3.ZERO
+
+
+func _step(p: Player, abilities: Array = [], move := Vector2.ZERO, buttons := 0) -> void:
+	p.last_received_seq += 1
+	p.input_queue.append([p.last_received_seq, move.x, move.y, p.yaw, p.pitch, buttons,
+		abilities.map(func(id: String) -> int: return Abilities.index_of(id)), 0])
+	p.server_tick(DT)
+	if _wall:
+		_hang(p)
+		p.velocity = _along
+	p.stats["crit_chance"] = 0.0
+	_world._run_delayed(DT)
+	_world.run_time += DT
+	_world.tick += 1
+	Hooks.emit("run.tick", {"world": _world, "delta": DT})
+	if _world.tick % 2 == 0:
+		_world.projectiles.step(DT * 2.0)
+		_world.thrown.step(DT * 2.0)
+
+
+func _run(p: Player, seconds: float, abilities: Array = []) -> void:
+	for i in roundi(seconds / DT):
+		_tick(p, abilities)
+
+
+## A check that is only told of when it fails: there are thousands.
+func _quiet(what: String, got: Variant, want: Variant) -> void:
+	_checked += 1
+	if got != want:
+		print("FAILED %s (got %s, want %s)" % [what, got, want])
+		_failed += 1
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	_checked += 1
+	var ok: bool = got == want
+	print("%s %s%s" % ["  ok  " if ok else "FAILED", what, "" if ok else " (got %s, want %s)" % [got, want]])
+	if not ok:
+		_failed += 1

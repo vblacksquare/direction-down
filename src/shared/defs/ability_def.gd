@@ -91,6 +91,11 @@ var preview := ""
 var vfx: Dictionary = {}
 ## AnimationDef id the hero plays when it is used; "" for none.
 var animation := ""
+## Id of the ability it is another working of (ModApi.variation), "" for none: it has that one's key and gamepad button, and
+## what gives that one more charges (ItemDef.charges) gives them to it.
+var variant_of := ""
+## What it was described with: a variation says only what is different (ModApi.variation).
+var raw: Dictionary = {}
 ## What its blows do besides damage and how they are felt: push, lift, force, stop, kick (see Impact).
 var impact: Dictionary = {}
 var mod_id := ""
@@ -138,6 +143,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	vfx = d.get("vfx", vfx)
 	animation = FormerIds.today(str(d.get("animation", animation)))
 	impact = d.get("impact", impact)
+	variant_of = str(d.get("variant_of", ""))
+	raw = d
 	mod_id = p_mod_id
 	if weapon:
 		# By id: a function that holds the definition itself would keep it alive for ever.
@@ -158,6 +165,11 @@ func damages() -> Array[float]:
 		if bool(fact.get("damage", fact.name == "damage")):
 			out.append(float(fact.value))
 	return out
+
+
+## The ability its key and its charges belong to: itself, or the one it is a variation of.
+func root() -> String:
+	return variant_of if variant_of != "" else id
 
 
 ## A number of `upgrades` at this level.

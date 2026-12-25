@@ -77,6 +77,7 @@ const CardLooks := preload("card_looks.gd")
 const InnatePack := preload("innate_pack.gd")
 const Hex := preload("hex.gd")
 const Ruda := preload("ruda.gd")
+const DeadStar := preload("dead_star.gd")
 const Weather := preload("weather.gd")
 const Ambience := preload("ambience.gd")
 const Life := preload("life.gd")
@@ -106,6 +107,7 @@ var _camp_content: CampContent
 var _coast_fauna: CoastFauna
 var _hex: Hex
 var _ruda: Ruda
+var _dead_star: DeadStar
 
 
 func _mod_init() -> void:
@@ -123,6 +125,7 @@ func _mod_init() -> void:
 	_hex.register()
 	_ruda = Ruda.new(api)
 	_ruda.register()
+	_dead_star = DeadStar.new(api, self, _ruda, _hex)
 	_register_map_objects()
 	Altars.register(api)
 	Trade.register(api)
@@ -267,6 +270,7 @@ func _register_sounds() -> void:
 	s.call("pickup_yellow", "world", 1, -2.5, {"pitch_random": 0.0, "priority": 1})
 	# A new level of the hero, and the ability chosen for it.
 	s.call("level_up", "world/pickup_yellow", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
+	s.call("dead_star", "world/altar_use", 2, -5.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("level_chosen", "world/pickup_green", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
 	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_ALLY_DIED"})
@@ -695,12 +699,16 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	if ctx.killed or ctx.amount <= GHOSTLY_MIN_DAMAGE or ctx.target.kind != "enemy":
 		return
 	var world: World = ctx.world
-	if world.ref_stacks(ctx.attacker, "ghost_tide") > 0 and world.ref_stacks(ctx.attacker, "ghostliness") > 0:
-		_haunt(world, ctx.attacker, ctx.target, 1, float(ctx.tags.get("effect_power", 1.0)))
+	if world.ref_variation(ctx.attacker, "ghost_tide") != "" and world.ref_variation(ctx.attacker, "ghostliness") != "":
+		haunt(world, ctx.attacker, ctx.target, 1, float(ctx.tags.get("effect_power", 1.0)))
 
 
-## Stacks of ghostliness, as strong and as long as the passive's level makes them.
-func _haunt(world: World, source: Dictionary, target: Dictionary, stacks: int, share := 1.0) -> void:
+## Stacks of ghostliness, as strong and as long as the passive's level makes them; or what a dead star has made of them.
+func haunt(world: World, source: Dictionary, target: Dictionary, stacks: int, share := 1.0) -> void:
+	var own := world.ref_variation(source, "ghostliness")
+	if own not in ["", "ghostliness"]:
+		_dead_star.navij.marked(world, source, target, stacks, own)
+		return
 	var def: ItemDef = Content.items.ghostliness
 	var level := maxi(world.ref_stacks(source, def.id), 1)
 	Effects.apply(world, source, target, "ghostly", def.value("time", level),
@@ -824,7 +832,7 @@ func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, second
 		var way := enemies.core_at(i, at.y) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
 		if Vector2(way.x, way.z).length() > radius or absf(way.y) > GRASP_REACH_Y:
 			continue
-		_haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_STACKS)
+		haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_STACKS)
 		if enemies.movable(i):
 			caught.append(i)
 	var time := GhostGrasp.CLOSE + seconds

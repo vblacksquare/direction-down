@@ -657,10 +657,15 @@ func _arrange_bottom(vitals: Control) -> void:
 			var low := -(_abilities.size.y + 18.0)
 			if lesson:
 				low = minf(low, _first_hints.position.y - canvas.y - 4.0)
+			var beside := roundf(gap.x + wide * 0.5 - canvas.x * 0.5)
+			if _level_cards.visible and gap.x + wide > _clear_of_cards().y:
+				low = minf(low, -(vitals.size.y + 24.0))
+				beside = _into(_clear_of_cards(), wide)
 			_lift(_pickup, low)
-			_slide(_pickup, roundf(gap.x + wide * 0.5 - canvas.x * 0.5))
+			_slide(_pickup, beside)
 		else:
-			# Out of the fight: between the corners if it fits, else over them.
+			# Out of the fight: between the corners if it fits, else over them. Beside the cards of a level either way.
+			gap.y = minf(gap.y, _clear_of_cards().y)
 			var fits := wide <= gap.y - gap.x
 			var low := -20.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 16.0)
 			if lesson:
@@ -1204,7 +1209,8 @@ func refresh_items() -> void:
 
 
 ## The band at the bottom: the item's icon, name in its rarity colour, its short phrase and what it raised by how much.
-func pickup(def: ItemDef) -> void:
+## text: said in place of what it raised, and for how long, seconds.
+func pickup(def: ItemDef, text: String = "", seconds: float = 3.0) -> void:
 	if Hooks.emit("hud.pickup", {"world": world, "hud": self, "item": def, "cancel": false}).get("cancel", false):
 		return
 	var p := world.local_player if world else null
@@ -1222,7 +1228,7 @@ func pickup(def: ItemDef) -> void:
 	if def.levels:
 		_pickup_name.text += " · " + Describe.level(stacks).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
-	_pickup_text.text = Describe.short(def, stacks, p.stats if p else {})
+	_pickup_text.text = text if text != "" else Describe.short(def, stacks, p.stats if p else {})
 	_pickup_text.visible = _pickup_text.text != ""  # _arrange hides it where there is no room
 	var long := _pickup_text.get_theme_font("font").get_string_size(_pickup_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
@@ -1238,9 +1244,15 @@ func pickup(def: ItemDef) -> void:
 	if _pickup_tween:
 		_pickup_tween.kill()
 	_pickup_tween = _pickup.create_tween()
-	_pickup_tween.tween_interval(3.0)
+	_pickup_tween.tween_interval(seconds)
 	_pickup_tween.tween_property(_pickup, "modulate:a", 0.0, 0.6)
 	_pickup_tween.tween_callback(func() -> void: _pickup.visible = false)
+
+
+## A shard of a dead star has made this of an ability: what it does now, long enough to be read.
+func varied(def: ItemDef) -> void:
+	var p := world.local_player if world else null
+	pickup(def, Describe.plain(Describe.item_text(def, int(p.items.get(def.id, 1)) if p else 1)), 8.0)
 
 
 ## The bar in order: weapons and other abilities, movement skills, what works by itself, the special.

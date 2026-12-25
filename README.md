@@ -384,6 +384,10 @@ start with, movement skills and weapons, is the pack "Врождённые сп�
 new level of the hero lets the player raise one of three of these in the middle of the fight (keys 1, 2, 3): its numbers
 get better (damage, radius, time, cooldown) and nothing else.
 
+A boss leaves each living player a shard of a dead star (`mods/core/dead_star.gd`, `src/game/variations.gd`). It turns an
+inborn ability of the player's choice (keys 1 to 9), passive or ultimate alike, into one of its five variations, nobody
+knows which: a spear that flies slowly and shoots, an ultimate that raises the dead. Level and key stay.
+
 ## Profile and statistics
 
 Main menu → Статистика shows the player's local profile: totals (runs, wins, deaths, kills, damage, time

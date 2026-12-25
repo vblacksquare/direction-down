@@ -101,7 +101,7 @@ func _left_out() -> Array:
 static func items_of(pack_id: String) -> Array:
 	var out: Array = []
 	for rarity: String in Content.rarities:
-		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id and not d.archived))
+		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id and not d.archived and d.variant_of == ""))
 	return out
 
 

@@ -28,6 +28,7 @@ static func list() -> Array[CommandDef]:
 		["mana", "amount:amount player:player=me", _mana],
 		["gold", "amount:amount player:player=me", _gold],
 		["xp", "amount:amount player:player=me", _xp],
+		["vary", "item:item player:player=me", _vary],
 		["stat", "stat:stat value?:word player:player=me", _stat],
 		["character", "character:character player:player=me", _character],
 		["kill", "player:player=me", _kill],
@@ -228,6 +229,18 @@ static func _gold(ctx: Dictionary) -> Array:
 	for p: Player in ctx.args.player:
 		p.gold = maxf(Commands.amount(ctx.args.amount, p.gold), 0.0)
 	return _value("gold, " + _names(ctx.args.player), ctx.args.amount)
+
+
+## What a shard of a dead star does: an inborn ability becomes one of its variations, the one named or any.
+static func _vary(ctx: Dictionary) -> Array:
+	var root := Content.root_of(ctx.args.item)
+	var names: PackedStringArray = []
+	for p: Player in ctx.args.player:
+		var has: String = ctx.world.ref_variation({"kind": "player", "id": p.peer_id}, root)
+		var became: String = ctx.world.variations.vary(p, has, "" if ctx.args.item == root else str(ctx.args.item))
+		if became != "":
+			names.append(became)
+	return _value("vary, " + _names(ctx.args.player), ", ".join(names))
 
 
 ## Experience as if it had been earned: the levels it makes are to be chosen for.

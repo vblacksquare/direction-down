@@ -74,6 +74,8 @@ const LIGHT := Color(0.55, 0.88, 1.0)
 static var _shell_parts: Dictionary = {}
 
 var api: ModApi
+## What a dead star makes of its abilities: star_hex.gd, set by dead_star.gd.
+var star: Object
 ## Everything it looks like: hex_fx.gd.
 var looks := HexFx.new()
 
@@ -157,8 +159,9 @@ func _item(id: String, d: Dictionary) -> void:
 # --- Passives ----------------------------------------------------------------
 
 func _on_damage_before(ctx: Dictionary) -> void:
-	if _hanging(ctx.world, ctx.attacker):
-		ctx.amount *= 1.0 + (Content.items.surface_grip as ItemDef).value("damage", ctx.world.ref_stacks(ctx.attacker, "surface_grip")) / 100.0
+	var level: int = ctx.world.ref_stacks(ctx.attacker, "surface_grip") if _hanging(ctx.world, ctx.attacker) else 0
+	if level > 0:
+		ctx.amount *= 1.0 + (Content.items.surface_grip as ItemDef).value("damage", level) / 100.0
 
 
 ## Server: whether it is the machine, on a wall or a ceiling.
@@ -166,7 +169,7 @@ func _hanging(world: World, ref: Dictionary) -> bool:
 	if ref.get("kind") != "player":
 		return false
 	var p: Player = world.players.get(ref.id)
-	return p != null and SurfaceWalk.normal(p.motor) != Vector3.ZERO and world.ref_stacks(ref, "surface_grip") > 0
+	return p != null and SurfaceWalk.normal(p.motor) != Vector3.ZERO and world.ref_variation(ref, "surface_grip") != ""
 
 
 ## What it kills from up there counts for the achievement "hex_heights".
@@ -175,8 +178,12 @@ func _on_kill(ctx: Dictionary) -> void:
 		api.count(ctx.attacker.id, "core:hex_high_kills")
 
 
-## A heavy turret has fired: the guns come back faster.
-func _swapped(world: World, caster: Dictionary) -> void:
+## A heavy turret, the one of the item `shot`, fires: the guns come back faster. Told before it strikes.
+func _swapped(world: World, caster: Dictionary, shot: String) -> void:
+	var own := world.ref_variation(caster, "hot_swap")
+	if own not in ["", "hot_swap"]:
+		star.swapped(world, caster, own, shot)
+		return
 	var level := world.ref_stacks(caster, "hot_swap")
 	if level > 0:
 		Effects.apply(world, caster, caster, "overdrive", (Content.items.hot_swap as ItemDef).value("time", level), 1.0, 1, "hot_swap")
@@ -281,9 +288,9 @@ func _use_rail(world: World, caster: Dictionary, level: int) -> void:
 					hits.append(body)
 		if hits.size() >= LINE:
 			api.count(caster.id, "core:hex_rail_line")
+		_swapped(world, caster, "hex_rail")
 		for body in hits:
-			Combat.deal(world, caster, body, _number("rail_shot", "damage", level), "physical", 1.0, {"source": "hex_rail"})
-		_swapped(world, caster))
+			Combat.deal(world, caster, body, _number("rail_shot", "damage", level), "physical", 1.0, {"source": "hex_rail"}))
 
 
 func _play_rail(p: Player) -> void:
@@ -324,7 +331,7 @@ func _use_mortar(world: World, caster: Dictionary, level: int) -> void:
 		world.projectiles.spawn("mortar_shell", caster, from, velocity, _number("mortar_shot", "damage", level),
 			{"tags": {"source": "hex_mortar"}, "splash": _number("mortar_shot", "radius", level),
 				"effect_time": _number("mortar_shot", "slow_time", level)})
-		_swapped(world, caster))
+		_swapped(world, caster, "hex_mortar"))
 
 
 ## Seconds the shell is in the air: high from the ground; from under a ceiling nearly straight.

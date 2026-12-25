@@ -66,6 +66,11 @@ var gold := 0.0
 ## The hero's own level in this run and the experience towards the next one (Experience).
 var hero_level := 1
 var xp := 0.0
+## Server: levels and variations of the inborn items of a character the player is not just now (Builds.set_character):
+## item id -> copies.
+var put_aside: Dictionary = {}
+## The inborn items that are another variation now: root id -> the id he has. Kept by recompute_stats.
+var _varied: Dictionary = {}
 ## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
 ## number.
 var choices := 0
@@ -286,7 +291,17 @@ func level_of(ability: String) -> int:
 	return maxi(int(owned_abilities().get(ability, 1)), 1)
 
 
+## Which of an inborn item and its variations (ItemDef.variant_of) the player has: its id, "" for none of them.
+func variation_of(root: String) -> String:
+	return root if items.has(root) else str(_varied.get(root, ""))
+
+
 func recompute_stats() -> void:
+	_varied.clear()
+	for id: String in items:
+		var root := Content.root_of(id)
+		if root != id:
+			_varied[root] = id
 	var old_max := float(stats.get("max_health", 0.0))
 	var hero: CharacterDef = Content.characters.get(character)
 	var extra := {}
@@ -423,7 +438,7 @@ func save_state() -> Dictionary:
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
-		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(),
+		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
@@ -439,6 +454,7 @@ func restore_state(state: Dictionary) -> void:
 	xp = state.get("xp", 0.0)
 	choices = state.get("choices", 0)
 	offer = state.get("offer", []).duplicate()
+	put_aside = state.get("put_aside", {}).duplicate()
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])

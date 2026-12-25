@@ -60,7 +60,7 @@ are unverified for everything here.
 |---|---|---|
 | Cyborg with pistol and knives as the starting character | changed | the spearman starts, Hex (a six-legged machine) and the mage (she flies) are the other choices; the cyborg (now shotgun and heat ray) and the archer are in the code but not offered (`"selectable": false`) |
 | Knife kills restore mana | done | `_on_enemy_killed`, `KNIFE_KILL_MANA`; no character starts with the knives any more |
-| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; Hex has neither sprint, slide nor dash, it leaps; the mage has none of them either, she flies); levels, earned by kills, raise their numbers; walking turns into a run by itself after 0.7 s |
+| Sprint, dash, slide and extra jumps only from items | changed | sprint, slide, dash and jump are innate (`skill_*` items; Hex has neither sprint, slide nor dash, it leaps; the mage has none of them either, she flies); levels, earned by kills, raise their numbers; a shard of a dead star from a boss turns one of them into another of its five variations; walking turns into a run by itself after 0.7 s |
 
 ## 7. Combat and movement
 

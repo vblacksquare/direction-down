@@ -96,6 +96,7 @@ var pickups: Pickups
 ## Characters of the players and what mods change of them.
 var builds: Builds
 var experience: Experience
+var variations: Variations
 ## Walls, doors, roofs and bridges put into the level during the run.
 var solids: Solids
 ## Moving platforms and vehicles, on server and clients.
@@ -297,6 +298,8 @@ func _ready() -> void:
 	add_child(builds)
 	experience = Experience.new(self)
 	add_child(experience)
+	variations = Variations.new(self)
+	add_child(variations)
 	scenes = Scenes.new()
 	add_child(scenes)
 	pause_holds = PauseHolds.new()
@@ -1211,6 +1214,30 @@ func ref_stacks(r: Dictionary, item_id: String) -> int:
 		var p: Player = players.get(r.id)
 		return int(p.items.get(item_id, 0)) if p else 0
 	return int(enemies.items[r.id].get(item_id, 0)) if r.id < enemies.size else 0
+
+
+## Server: an item in the hands of a body as its own triggers get it (ItemTriggers.Trigger), made for an ability that
+## wants to deal, heal, show, look round and keep notes the way they do. level: 0 for as many copies as the body has.
+func ref_trigger(r: Dictionary, item_id: String, level: int = 0) -> ItemTriggers.Trigger:
+	var t := ItemTriggers.Trigger.new()
+	t.world = self
+	t.triggers = item_triggers
+	t.owner = r
+	t.item = Content.items[item_id]
+	t.stacks = maxi(level if level > 0 else ref_stacks(r, item_id), 1)
+	t.position = ref_pos(r)
+	return t
+
+
+## Which of an inborn item and its variations (ItemDef.variant_of) a body has: its id, "" for none of them. For code that
+## asks for the ability whatever a shard of a dead star has made of it.
+func ref_variation(r: Dictionary, root: String) -> String:
+	if r.is_empty() or r.kind == "none" or r.kind == "entity":
+		return ""
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p.variation_of(root) if p else ""
+	return root if r.id < enemies.size and enemies.items[r.id].has(root) else ""
 
 
 ## The level of an ability in the hands of this body: the copies of the items that grant it, at least 1. What an
@@ -2900,6 +2927,8 @@ func _client_event(e: Array) -> void:
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
+				if local_player:
+					variations.bot_got(local_player)
 		"gain":
 			if not is_bot and local_player and me in e[4]:
 				Fx.show("gain", _fx_root, {"currency": e[1], "position": e[2], "amount": e[3], "player": local_player})
@@ -2912,6 +2941,12 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr("HUD_PLAYER_DIED") % e[1] if e.size() < 3
 					else tr("HUD_PLAYER_KILLED") % [e[2], e[1]], Palette.DANGER)
 			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
+		"varied":
+			if not is_bot and players.has(e[1]):
+				Fx.show("dead_star", _fx_root, {"position": (players[e[1]] as Player).middle(), "player": players[e[1]]})
+				Sfx.play_at("dead_star", (players[e[1]] as Player).position)
+			if e[1] == me and hud and Content.items.has(e[2]):
+				hud.varied(Content.items[e[2]])
 		"level_up":
 			if e[1] == me and hud:
 				hud.level_up(e[2])

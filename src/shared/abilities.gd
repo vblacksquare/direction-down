@@ -44,10 +44,12 @@ static func owned(items: Dictionary) -> Dictionary:
 ## The charges these items add to an ability apart from its level (ItemDef.charges).
 static func more_charges(items: Dictionary, ability_id: String) -> int:
 	var n := 0
+	var ability: AbilityDef = Content.abilities.get(ability_id)
+	var root := ability.root() if ability else ability_id
 	for item_id in items:
 		var def: ItemDef = Content.items.get(item_id)
 		if def and not def.charges.is_empty():
-			n += int(def.charges.get(ability_id, 0)) * int(items[item_id])
+			n += int(def.charges.get(ability_id, def.charges.get(root, 0))) * int(items[item_id])
 	return n
 
 
@@ -103,6 +105,12 @@ static func sync(state: Dictionary, items: Dictionary, rounds: int = 0) -> void:
 		var s: Array = state[id]
 		s[0] = clampi(int(s[0]) + top - int(s[2]), 0, top)
 		s[2] = top
+	# In the order of the items: a variation stands where the ability was that it took the place of.
+	if state.keys() != have.keys():
+		var was := state.duplicate()
+		state.clear()
+		for id in have:
+			state[id] = was[id]
 
 
 ## Seconds after each use of the ability at which it goes off again by itself, for a body with these stats: once for every

@@ -189,8 +189,13 @@ static func short(def: ItemDef, stacks: int, hero: Dictionary = {}) -> String:
 	if gains != "":
 		lines.append(gains)
 	if lines.is_empty():
-		return RegEx.create_from_string("\\[[^\\]]*\\]").sub(item(def, stacks).split("\n")[0], "", true)
+		return plain(item(def, stacks).split("\n")[0])
 	return "\n".join(lines)
+
+
+## A text without its BBCode.
+static func plain(text: String) -> String:
+	return RegEx.create_from_string("\\[[^\\]]*\\]").sub(text, "", true)
 
 
 ## "Бонус урона +10% (всего +30%)" for each stat one more copy raises, on one line.
