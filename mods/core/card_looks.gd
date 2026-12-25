@@ -6,6 +6,7 @@ extends RefCounted
 const Seekers := preload("seekers.gd")
 
 const DARK := Color(0.09, 0.1, 0.12)
+const STEEL := Color(0.3, 0.32, 0.36)
 const WOOD := Color(0.23, 0.19, 0.17)
 const SMOKE := Color(0.1, 0.11, 0.15, 0.55)
 
@@ -39,36 +40,31 @@ static func _stand(parent: Node3D, args: Dictionary, kind: String) -> Node:
 
 ## A creeper from one body to another that sags under its own weight, and what it drinks running back along it.
 static func _vine(parent: Node3D, args: Dictionary) -> Node:
-	var motes := FxMotes.of(parent)
 	var from: Vector3 = args.position
 	var to: Vector3 = args.get("to", from)
-	var color: Color = args.color
-	var last := from
-	for k in 6:
-		var u := (k + 1) / 6.0
-		var at := from.lerp(to, u) + Vector3.DOWN * sin(u * PI) * 0.45 + Seekers.Tools.any_way() * 0.08 * float(k < 5)
-		motes.tracer(last, at, Color(color.darkened(0.45), 0.95), 0.035, 400.0, 40.0, 0.42)
-		last = at
+	var motes := FxMotes.of(parent)
 	for i in FxMotes.some(5.0, to):
-		motes.spark(to.lerp(from, randf() * 0.4), (from - to) * 1.8, color, 0.4, 0.03, 0.04, 0.0, 0.5)
-	return motes
+		motes.spark(to.lerp(from, randf() * 0.4), (from - to) * 1.8, args.color, 0.4, 0.03, 0.04, 0.0, 0.5)
+	return _tie(parent, args, [to], true, 0.45)
 
 
-## Chains from one body to each of the others: links, whole at once, that fall apart.
+## Chains from one body to each of the others: there at once, drawn tight, then gone.
 static func _chains(parent: Node3D, args: Dictionary) -> Node:
 	var motes := FxMotes.of(parent)
-	var from: Vector3 = args.position
-	var color: Color = args.color
-	motes.star(from, color, 0.8, 0.16)
+	motes.star(args.position, args.color, 0.8, 0.16)
 	for to: Vector3 in args.get("targets", []):
-		var links := clampi(int(from.distance_to(to) / 0.5), 2, 24)
-		for k in links:
-			var a := from.lerp(to, float(k) / links)
-			var b := from.lerp(to, (k + 0.7) / links)
-			motes.tracer(a, b, Color(color.lightened(0.15), 0.95), 0.05 if k % 2 == 0 else 0.025, 400.0, 40.0, 0.5 + 0.01 * k)
 		for i in FxMotes.some(4.0, to):
-			motes.spark(to, Seekers.Tools.any_way() * randf_range(2.0, 5.0), color, 0.35)
-	return motes
+			motes.spark(to, Seekers.Tools.any_way() * randf_range(2.0, 5.0), args.color, 0.35)
+	return _tie(parent, args, args.get("targets", []), false, 0.8)
+
+
+static func _tie(parent: Node3D, args: Dictionary, ends: Array, vine: bool, seconds: float) -> Node:
+	var it := Links.new()
+	it.ends = ends
+	it.vine = vine
+	it.setup(parent, args.merged({"seconds": seconds}, true))
+	parent.add_child(it)
+	return it
 
 
 ## A shot of a sentry or a drone, or of what guards by itself: the line, the flash, and the gun turned that way.
@@ -285,6 +281,60 @@ class Standing:
 		moved(delta)
 
 
+## What ties one body to others: links of a chain, or the pieces of a creeper with thorns on it.
+class Links:
+	extends Standing
+
+	const MOST := 160
+	const PIECE := 0.34
+
+	var ends: Array = []
+	var vine := false
+	var _pieces: MultiMeshInstance3D
+
+	func made(_args: Dictionary) -> void:
+		var mesh: Mesh = Parts.box(Vector3(0.13, 0.05, 1.0))
+		if vine:
+			mesh = Parts.rod(0.045, 1.0, 0.03)
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = mesh
+		var places: Array[Transform3D] = []
+		for to: Vector3 in ends:
+			_lay(to - position, places)
+		many.instance_count = places.size()
+		for k in places.size():
+			many.set_instance_transform(k, places[k])
+		_pieces = MultiMeshInstance3D.new()
+		_pieces.multimesh = many
+		_pieces.material_override = Parts.glowing(color.darkened(0.35), 0.5) if vine else Parts.glowing(color, 0.8)
+		_pieces.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_pieces)
+
+	func _lay(to: Vector3, places: Array[Transform3D]) -> void:
+		var n := clampi(int(to.length() / PIECE), 1, 40)
+		var last := Vector3.ZERO
+		for k in n:
+			var u := (k + 1.0) / n
+			var at := to * u
+			if vine:
+				at += Vector3.DOWN * sin(u * PI) * 0.5 + Seekers.Tools.any_way() * 0.07
+			var way := at - last
+			if places.size() < MOST and way.length() > 0.01:
+				var up := Vector3.UP if absf(way.normalized().y) < 0.95 else Vector3.RIGHT
+				var turn := Basis.looking_at(way, up)
+				if vine:
+					turn = turn * Basis(Vector3.RIGHT, -PI / 2.0) * Basis.from_scale(Vector3(1.0, way.length() * 1.1, 1.0))
+				else:
+					turn = turn * Basis(Vector3.BACK, PI / 2.0 * (k % 2)) * Basis.from_scale(Vector3(1.0, 1.0, way.length() * 0.95))
+				places.append(Transform3D(turn, (last + at) * 0.5))
+			last = at
+
+	func moved(_delta: float) -> void:
+		# It is there at once, and thins away.
+		_pieces.transparency = clampf(1.0 - (seconds - age) / (seconds * 0.6), 0.0, 1.0)
+
+
 class Banner:
 	extends Standing
 
@@ -368,13 +418,14 @@ class Sentry:
 		add_to_group(GROUP)
 		for k in 3:
 			var a := TAU * k / 3.0
-			Parts.add(self, Parts.rod(0.035, 1.0), Parts.matte(DARK), Vector3(sin(a) * 0.24, 0.45, cos(a) * 0.24), Vector3(-cos(a) * 0.5, 0.0, sin(a) * 0.5))
+			Parts.add(self, Parts.rod(0.09, 1.05, 0.06), Parts.matte(STEEL), Vector3(sin(a) * 0.27, 0.45, cos(a) * 0.27), Vector3(-cos(a) * 0.5, 0.0, sin(a) * 0.5))
 		_head = Node3D.new()
 		_head.position = Vector3.UP * 1.1
 		add_child(_head)
-		Parts.add(_head, Parts.box(Vector3(0.32, 0.26, 0.5)), Parts.matte(Color(0.27, 0.28, 0.3)))
-		Parts.add(_head, Parts.rod(0.05, 0.6), Parts.matte(DARK), Vector3(0.0, 0.02, -0.5), Vector3(PI / 2.0, 0.0, 0.0))
-		Parts.add(_head, Parts.box(Vector3(0.12, 0.05, 0.06)), Parts.glowing(color, 2.6), Vector3(0.0, 0.12, -0.23))
+		Parts.add(_head, Parts.box(Vector3(0.5, 0.4, 0.7)), Parts.matte(Color(0.42, 0.4, 0.36)))
+		Parts.add(_head, Parts.box(Vector3(0.62, 0.16, 0.4)), Parts.matte(STEEL), Vector3(0.0, -0.06, 0.05))
+		Parts.add(_head, Parts.rod(0.09, 0.7, 0.11), Parts.matte(DARK), Vector3(0.0, 0.02, -0.62), Vector3(-PI / 2.0, 0.0, 0.0))
+		Parts.add(_head, Parts.box(Vector3(0.2, 0.08, 0.06)), Parts.glowing(color, 1.6), Vector3(0.0, 0.13, -0.35))
 		say("mine_lay", position)
 
 	func turn_to(at: Vector3) -> void:
@@ -564,10 +615,10 @@ class Drone:
 		seconds = STAY
 		_body = Node3D.new()
 		add_child(_body)
-		Parts.add(_body, Parts.ball(0.17, 8), Parts.matte(Color(0.3, 0.31, 0.34)), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.75, 1.25))
-		Parts.add(_body, Parts.ball(0.06, 6), Parts.glowing(color, 3.0), Vector3(0.0, 0.0, -0.19))
-		Parts.add(_body, Parts.rod(0.025, 0.32), Parts.matte(DARK), Vector3(0.0, -0.1, -0.2), Vector3(PI / 2.0, 0.0, 0.0))
-		_blades = Parts.add(_body, Parts.box(Vector3(0.75, 0.012, 0.05)), Parts.matte(DARK), Vector3.UP * 0.19)
+		Parts.add(_body, Parts.ball(0.25, 8), Parts.matte(Color(0.45, 0.46, 0.48)), Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.75, 1.25))
+		Parts.add(_body, Parts.ball(0.09, 6), Parts.glowing(color, 1.8), Vector3(0.0, 0.02, -0.28))
+		Parts.add(_body, Parts.rod(0.045, 0.45), Parts.matte(DARK), Vector3(0.0, -0.16, -0.25), Vector3(PI / 2.0, 0.0, 0.0))
+		_blades = Parts.add(_body, Parts.box(Vector3(1.0, 0.02, 0.09)), Parts.matte(DARK), Vector3.UP * 0.26)
 
 	## Returns where the shot leaves it.
 	func fire(at: Vector3) -> Vector3:

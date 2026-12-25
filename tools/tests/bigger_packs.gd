@@ -684,7 +684,8 @@ func _check_looks() -> void:
 	_check("the drone is", Fx.show("sentry_shot", stage, {"position": Vector3.ZERO, "to": Vector3(5.0, 0.0, 0.0), "drone": true, "peer": 1,
 		"color": Color.WHITE}) != null, true)
 	var stands := stage.get_children().filter(func(n: Node) -> bool: return n is CardLooks.Standing)
-	_check("what stands is there", stands.size(), CardLooks.LOOKS.size() + 1)
+	# The drone, the vine and the chain are no kinds of their own.
+	_check("what stands is there", stands.size(), CardLooks.LOOKS.size() + 3)
 	for i in 480:
 		for child in stage.get_children():
 			if (child is CardLooks.Standing or child.has_method("setup")) and not child.is_queued_for_deletion():

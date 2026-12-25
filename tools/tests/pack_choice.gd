@@ -277,6 +277,7 @@ func _check_screen() -> void:
 	lobby.show_state(state, 1)
 	_check("the host has their own too", [picker.checks.brink.button_pressed, picker.checks.brink.disabled,
 		picker.checks.vows.button_pressed], [false, false, true])
+	_check_row(picker)
 	state.held_packs = [1]
 	lobby.show_state(state, 1)
 	_check("in a saved run the packs one had are kept", [picker.checks.brink.disabled, picker.checks.vows.disabled,
@@ -300,6 +301,35 @@ func _check_screen() -> void:
 	_check("the item browser counts the chances with the player's own packs",
 		[odds, ItemBrowser.sources(vow, ["vows"]).has(tr("ITEMS_FROM_CHESTS"))], [[0.0, true], false])
 	page.queue_free()
+
+
+## What a pack says of itself before it is chosen: how it plays, its cards by rarity, its legendary ones; and all of them.
+func _check_row(picker: PackPicker) -> void:
+	var mute: Array = []
+	var poor: Array = []
+	for pack: PackDef in PackPicker.shown():
+		if tr(pack.desc_key) == pack.desc_key or not _reads(picker._looks[pack.id], tr(pack.desc_key)):
+			mute.append(pack.id)
+		var cards := PackPicker.by_rarity(pack.id)
+		for rarity: String in cards:
+			if not _reads(picker._looks[pack.id], "%s · %d" % [Content.rarity_name(rarity), cards[rarity].size()]):
+				poor.append([pack.id, rarity])
+		for def: ItemDef in cards.get("red", []):
+			if not _reads(picker._looks[pack.id], tr(def.name_key)):
+				poor.append(def.id)
+	_check("each pack tells how it plays", mute, [])
+	_check("... how many cards of each rarity it has, and names the legendary ones", poor, [])
+	(picker.browse.vows as Button).pressed.emit()
+	var page := picker.get_child(-1) as ItemBrowser
+	_check("... and shows all its cards", page != null and page.is_visible_in_tree()
+		and _reads(page, tr((PackPicker.by_rarity("vows").red[0] as ItemDef).name_key)), true)
+	if page:
+		page.free()
+
+
+## Whether a label somewhere under it says so.
+func _reads(root: Node, text: String) -> bool:
+	return root.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == text)
 
 
 func _optional() -> Array:

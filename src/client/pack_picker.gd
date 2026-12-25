@@ -120,6 +120,8 @@ func open_cards(id: String) -> ItemBrowser:
 	page.left_out = _off
 	add_child(page)
 	page.show_pack(id)
+	# On the pack asked for, not on the first of the list.
+	(page.pad_focus() as Control).grab_focus.call_deferred()
 	return page
 
 

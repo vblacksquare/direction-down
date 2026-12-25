@@ -759,8 +759,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
-`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd` and `relics_pack.gd` are the
-examples.
+`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd` and
+`vows_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` what they leave standing in the world.
 
 ```gdscript
 api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,
@@ -780,12 +780,18 @@ api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"he
 | `hurt` | Somebody's blow (`t.target`, `t.amount`) has hurt the owner, who lives; not damage over time or items (since API 1.20) | all |
 | `guard` | `func(t) -> float`: such a blow is about to land: the share of it to take off, 1 for all of it; the strongest item counts (since API 1.20) | all |
 | `loot` | Got an item out of a chest or an altar (`t.loot` is what `object.used` was told; since API 1.20) | players |
+| `heal_bonus` | `func(t) -> float`: more healing for the owner, as a share, or less below 0; the shares of all items add up (since API 1.27) | all |
+| `heal` | The owner is healed: `t.amount`, of which `t.over` found no room (since API 1.27) | all |
+| `afflict` | `func(t) -> bool`: `t.target` is about to put the harmful effect `t.effect` on the owner; true keeps it off (since API 1.27) | all |
+
+The two of healing hear nothing of the health that comes back by itself (`health_regen`).
 
 Give a card with only player triggers `enemy_allowed: false`, or enemies are dealt cards that do nothing for them.
 
 `t` (`ItemTriggers.Trigger`) carries `world`, `owner`, `stacks`, `item` and what the trigger is about: `target`,
 `amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite`, `victim` (kill: the enemy's id, since API 1.20);
-`ability`; `air_time` (land); `chain`. Its calls:
+`ability`; `air_time` (land); `chain`; since API 1.27 also `dot` (damage_bonus: this is damage over time), `over` and
+`reason` (healing: `heal`, `lifesteal` or a mod's own) and `effect` (afflict). Its calls:
 
 | Call | What it does |
 | --- | --- |
@@ -797,8 +803,8 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 | `apply(body, effect, power, stacks, duration)` | A status effect of the item's, credited to it. `power` multiplies damage over time |
 | `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
 | `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
-| `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn |
-| `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20) |
+| `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn. `"important": true` in `args` always is (since API 1.27): for what stands there for a while or marks a dangerous place |
+| `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20). With `{}` for a body `look` may name the place in `to` (since API 1.27) |
 | `notes()` | A dictionary the item keeps for this owner until the next level (since API 1.20) |
 | `still_for()` | Seconds the owner has stood on one spot (since API 1.20) |
 | `health_left(body)`, `friends(at, radius)` | The health a body has left, in points; the living players of the owner's side round a point, the owner among them (since API 1.20) |
@@ -821,6 +827,16 @@ Rules the game keeps for every such card:
 - **Load.** Kills are handled 12 a tick, at most 8 effects and 6 damage numbers of items are shown a tick.
 
 The hook `item.trigger` (`world, owner, item, trigger, stacks, cancel`) comes before each of them: watch or stop one.
+
+For cards that touch more than bodies, on the server (since API 1.27):
+
+- `world.projectiles.hostile_near(body, at, radius, most)` gives the ids of the shots in the air that could hurt the body, the
+  nearest first; `world.projectiles.shoot_down(id)` takes one out of the air and returns where it was.
+- `world.director.call_one(at, elite)` spawns, for free, one of the enemies the director could buy now and returns its slot;
+  -1 when the map is full or nobody lives there.
+
+On the client `ZoneAim.circle(color, radius, strength, curtain)` is a circle on the ground, bent over the terrain, for a
+place that does something; `ZoneAim.dress(mark, color, radius, strength)` changes it as it grows or fades (`card_looks.gd`).
 
 ## Damage and barriers
 
