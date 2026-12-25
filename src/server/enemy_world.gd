@@ -18,8 +18,9 @@ extends RefCounted
 ## projectile leaves from (EnemyAnim.attack_socket).
 ## Living bodies on one level do not sink into each other past the "enemy_overlap" rule: whoever moves is set back out of
 ## those it would end up in, its share by weight (a heavy one shoves the small aside, a boss and what is rooted give no
-## way). Where an enemy wants to go is decided first, for one after another; how its body gets there and past others is
-## apart from it (EnemyMover), and done for many at once on as many cores as the server has taken (ServerCores).
+## way). A step has three parts: all make up their minds, many at once on as many cores as the server has taken
+## (EnemyThinker, ServerCores); what they decided to do to others is done, one after another (_act); and their bodies get
+## where they want to and past each other, many at once again (EnemyMover).
 ## Before that, moods and swarms (EnemyTactics) may turn it off the straight way, or hold its attack back for a while;
 ## enemies of a swarming kind near each other are steered by one mind instead (SwarmMind).
 ## While the straight way to its target is blocked, a ground enemy follows the swarm's shared path field

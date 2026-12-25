@@ -80,15 +80,24 @@ Shared among them is work that reads the match and does sums:
 
 - the enemies' movement (`EnemyMover`), the greater part of their step: out of each other, along walls and up them, over
   backs, through the air;
-- what the step has to know of every enemy before it decides (`EnemyScout`): the nearest player, whether the straight way
-  there is open, whether an effect is about to do something;
+- what the enemies decide (`EnemyThinker`): whom to go for, which way, whether the straight way there is open, whether to
+  strike or shoot, what the swarm's mind says, and the cheap step of a horde;
+- which square of the neighbour grid each stands in (`EnemyPlacer`);
 - the enemies' records and the packets of every client (`EnemyReplicator`), and the players' records;
 - the ways of the projectiles (`ProjectileAhead`): most of them meet nothing in a tick. Those that may meet something fly
   the usual way, one after another.
 
-**What the enemies decide stays on one core**, one enemy after another: attacks, behaviours, effects that do something,
-moods and swarms. Mods' hooks run in the middle of it, and the dice are thrown in one order. The cheap step of a horde
-stays there too.
+**The enemies think first and act after that.** A step has two passes. In the first all think at once, each on what the
+match was when the step began: an enemy reads the others and writes only what is its own, and notes what it wants to do to
+others (`EnemyThinker.Thoughts.todo`). In the second the server's main thread goes through those notes in the order of the
+enemies and does what they say (`EnemyWorld._act`): blows and shots, telegraphed attacks and abilities, effects that do
+damage or run out, behaviours that may do anything, new moods and targets. Every hook runs there and every die is thrown
+there, in one order, so nothing of it depends on the number of cores. An enemy that another has killed in the meantime
+does nothing any more; whatever else others do in a step it takes into account in the next, 1/30 s later.
+
+What stays on one core is that second pass and the behaviours that do not keep to themselves: those of bosses, of the
+stronghold's guardians, and of mods that do not say `behavior_apart` ([modding.md](modding.md#enemy-behaviour)). The
+behaviours of the natives' army and of the coast's fauna are asked in the first pass, but for the one that throws dice.
 
 Enemies that move at the same time cannot go by where the others have just got to, as they did when they moved one by one.
 All at once, a crowd sinks into itself: two step into the same gap. So a share moves in four turns (`EnemyMover.TURNS`),
@@ -105,17 +114,26 @@ them within 8 m of its player. It is done in this way on one core as well, or th
 there are.
 
 A server tick, ms (`perf.sh server`, the median tick, the best of two or three runs by turns, M5 Max, 25 December 2026).
-"Before" is the version that moved the enemies one by one, on one core:
+"Before" is the version that did everything for one enemy after another, on one core; "movement only" shared out how they
+move, not what they decide, on four:
 
-| Enemies | Players | Before | 1 core | 4 cores | 8 cores | The enemies' step, before → 4 cores |
-|---:|---:|---:|---:|---:|---:|---:|
-| 300 | 2 | 3.7 | 3.9 | 3.1 | | 2.6 → 2.4 |
-| 600 | 8 | 8.1 | 8.2 | 5.5 | | 4.9 → 3.6 |
-| 1,000 | 16 | 16.8 | 16.5 | 8.9 | 9.2 | 8.5 → 5.2 |
-| 2,500 | 10 | 45.0 | 42.0 | 23.3 | 21.8 | 30.7 → 16.4 |
+| Enemies | Players | Before | Movement only, 4 cores | Now, 1 core | Now, 4 cores | Now, 8 cores | The enemies' step, before → 4 cores |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 300 | 2 | 3.7 | 3.2 | 3.9 | 2.8 | | 2.6 → 2.0 |
+| 600 | 8 | 8.1 | 5.6 | 7.9 | 4.6 | | 4.9 → 2.8 |
+| 1,000 | 16 | 16.8 | 9.2 | 15.7 | 7.7 | 7.9 | 8.5 → 4.1 |
+| 2,500 | 10 | 45.0 | 20.5 | 38.6 | 15.8 | 15.7 | 30.7 → 9.7 |
 
-So a big match takes a little over half the time on four cores; 8 are hardly quicker than 4. What is left is what the
-enemies decide.
+A horde after one player, the same way (`perf.sh horde`, one run each):
+
+| Enemies | Movement only, 4 cores | Now, 1 core | Now, 4 cores |
+|---:|---:|---:|---:|
+| 2,000 | 5.1 | 5.4 | 3.9 |
+| 5,000 | 9.1 | 11.6 | 6.0 |
+| 10,000 | 18.5 | 25.4 | 11.8 |
+
+So a big match takes well under half the time on four cores, and 8 are no quicker than 4: the threads wait for each other
+(below), and the second pass, the path fields and sending take as long as ever.
 
 The state of the match and every packet are the same bytes on any number of cores (the profile's checksum,
 `tools/tests/server_cores.gd`).
@@ -132,8 +150,8 @@ The state of the match and every packet are the same bytes on any number of core
 - **A copy of an array is made at the next write** (`duplicate()` only shares it), so two threads that write first to an
   array of which somebody keeps a copy lose each other's writes, or crash. `ServerCores.detach` makes that write before
   they start.
-- A mod's code never runs on these threads: with one of the shared methods patched (`ServerCores.SHARED`) the server stays
-  on one core.
+- A mod's code runs on these threads only where it asks for that (`behavior_apart`). With one of the shared methods
+  patched (`ServerCores.SHARED`) the server stays on one core.
 
 ## Long ticks
 
