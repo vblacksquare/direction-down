@@ -37,9 +37,14 @@ class Kinds:
 	var climbs := PackedByteArray()
 	## Whether its reach grows with its body: not that of one that shoots.
 	var bites := PackedByteArray()
+	## For SwarmNav.blocked: whether it goes on foot (and is no archer, who asks for a clear shot), how high a step of the
+	## ground it takes, and how much room it needs on both sides (0: none).
+	var walks := PackedByteArray()
+	var rise := PackedFloat64Array()
+	var wide := PackedFloat64Array()
 
 	func read(defs: Array[EnemyDef]) -> void:
-		for of: Variant in [fly_height, jump_height, hop, reach, climbs, bites]:
+		for of: Variant in [fly_height, jump_height, hop, reach, climbs, bites, walks, rise, wide]:
 			of.resize(defs.size())
 		for t in defs.size():
 			var def := defs[t]
@@ -49,6 +54,9 @@ class Kinds:
 			reach[t] = def.attack_range
 			climbs[t] = 1 if def.climbs else 0
 			bites[t] = 1 if def.projectile == "" else 0
+			walks[t] = 1 if def.projectile == "" and def.fly_height <= 0.0 else 0
+			rise[t] = SwarmNav.CLIMB_STRAIGHT if def.climbs else SwarmNav.rise_of(def)
+			wide[t] = def.radius * 0.7 if SwarmNav.widen_of(def) != 0 else 0.0
 
 
 ## Where each enemy wants to go in this step, by slot.

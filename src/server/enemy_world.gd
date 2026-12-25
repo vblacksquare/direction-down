@@ -340,6 +340,10 @@ var _spire_over := 16.0
 var orders := EnemyMover.Orders.new()
 var kinds := EnemyMover.Kinds.new()
 var _movers: Array[EnemyMover] = []
+## What is found out about all of them before that, and by whom.
+var findings := EnemyScout.Findings.new()
+var _scouts: Array[EnemyScout] = []
+var _aims := PackedVector3Array()
 ## Whether this round's enemies pick whom to go for (EnemySides.begin_step).
 var _picking := false
 var _step_count := 0
@@ -786,7 +790,8 @@ func step(dt: float, share: int = -1) -> void:
 		_clock += dt
 	_backs_step = -1  # some move now: the floor of their backs is built anew
 	orders.fit(size)
-	kinds.read(defs)
+	if first or kinds.rise.size() != defs.size():
+		kinds.read(defs)
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
@@ -810,6 +815,27 @@ func step(dt: float, share: int = -1) -> void:
 	# With no tide nothing slows an enemy that water does not matter to: not worth two calls for each of them.
 	var dry := level.tide == null
 	var far2 := far * far
+	_scout(maxi(share, 0), 1 if share < 0 else shares, targets)
+	var known := findings.known
+	var near_target := findings.target
+	var near_sq := findings.far_sq
+	# Those whose effects do nothing but grow older are left to the scouts too.
+	var quiet := findings.quiet
+	var older := findings.older
+	var ageing := PackedInt32Array()
+	var by_call := world.cores.changed
+	# What is written for each of them, held here: through `orders` every write would be a call.
+	var o := orders
+	var o_gen := o.gen
+	var o_flags := o.flags
+	var o_every := o.every
+	var o_peer := o.peer
+	var o_dt := o.dt
+	var o_desired := o.desired
+	var o_facing := o.facing
+	var o_at := o.at
+	var o_max_top := o.max_top
+	var o_pace := o.pace
 	for i: int in range(maxi(share, 0), size, 1 if share < 0 else shares):
 		if alive[i] == 0:
 			continue
@@ -822,12 +848,21 @@ func step(dt: float, share: int = -1) -> void:
 		var best_peer := 0
 		var best_d2 := INF
 		var target_pos := Vector3.ZERO
-		for t: Array in targets:
-			var d2 := p.distance_squared_to(t[1])
-			if d2 < best_d2:
-				best_d2 = d2
-				best_peer = t[0]
-				target_pos = t[1]
+		var scouted := known[i] == gen[i] + 1
+		if scouted:
+			var nearest_one := near_target[i]
+			if nearest_one >= 0:
+				best_d2 = near_sq[i]
+				best_peer = targets[nearest_one][0]
+				target_pos = targets[nearest_one][1]
+		else:  # it has come, or been woken, since
+			findings.way[i] = 0
+			for t: Array in targets:
+				var d2 := p.distance_squared_to(t[1])
+				if d2 < best_d2:
+					best_d2 = d2
+					best_peer = t[0]
+					target_pos = t[1]
 
 		# A plain member of a horde goes by its rank in the crowd (_shape_horde). Whom it is after is the nearest
 		# player, unless enemies pick their targets (EnemySides): only one that picked a player is of its horde.
@@ -891,9 +926,13 @@ func step(dt: float, share: int = -1) -> void:
 			aged = true
 			# What lies on it wears off on the way all the same.
 			if fx_mask[i] != 0:
-				_step_effects(i, edt)
-				if alive[i] == 0:
-					continue
+				if scouted and quiet[i] > edt and not by_call:
+					ageing.append(i)
+					older[i] = edt
+				else:
+					_step_effects(i, edt)
+					if alive[i] == 0:
+						continue
 			if has_barrier[i] == 1:
 				_step_barriers(i, edt)
 			if _horde_step(i, defs[etype[i]], p, edt, goal, goal_pos, swarm):
@@ -902,9 +941,13 @@ func step(dt: float, share: int = -1) -> void:
 			continue
 
 		if fx_mask[i] != 0 and not aged:
-			_step_effects(i, edt)
-			if alive[i] == 0:
-				continue
+			if scouted and quiet[i] > edt and not by_call:
+				ageing.append(i)
+				older[i] = edt
+			else:
+				_step_effects(i, edt)
+				if alive[i] == 0:
+					continue
 		if has_barrier[i] == 1 and not aged:
 			_step_barriers(i, edt)
 		var stunned := fx_stun[i] == 1
@@ -1070,24 +1113,42 @@ func step(dt: float, share: int = -1) -> void:
 			continue
 
 		# The rest is done for all at once (EnemyMover).
-		var o := orders
 		o.add(i)
-		o.gen[i] = gen[i]
-		o.flags[i] = (EnemyMover.STUNNED if stunned else 0) | (EnemyMover.STILL if stunned or still else 0) \
+		o_gen[i] = gen[i]
+		o_flags[i] = (EnemyMover.STUNNED if stunned else 0) | (EnemyMover.STILL if stunned or still else 0) \
 			| (EnemyMover.DROP if drop else 0) \
 			| (EnemyMover.CLOSE if best_d2 < (CLOSE_SQ if swarm == null else MEMBER_CLOSE_SQ) else 0) \
 			| (EnemyMover.CLING if way_up == EnemyHunt.Way.CLING else 0)
-		o.every[i] = every
-		o.peer[i] = best_peer
-		o.dt[i] = edt
-		o.desired[i] = desired
-		o.facing[i] = facing
-		o.at[i] = target_pos
-		o.max_top[i] = max_top
-		o.pace[i] = 1.0 if dry and def.water.is_empty() else pace_at(def, p)
+		o_every[i] = every
+		o_peer[i] = best_peer
+		o_dt[i] = edt
+		o_desired[i] = desired
+		o_facing[i] = facing
+		o_at[i] = target_pos
+		o_max_top[i] = max_top
+		o_pace[i] = 1.0 if dry and def.water.is_empty() else pace_at(def, p)
 		if way_up == EnemyHunt.Way.CLING:
 			o.wall[i] = hunt.wall
+	if not ageing.is_empty():
+		for k in world.cores.hands():
+			_scouts[k].take_ageing(ageing)
+		world.cores.split(ageing.size(), func(from: int, to: int, hand: int) -> void: _scouts[hand].age(from, to))
 	_move()
+
+
+## Looks at the slots first, first + stride and so on before the step decides for them (findings).
+func _scout(first: int, stride: int, targets: Array) -> void:
+	findings.fit(size)
+	_aims.clear()
+	for t: Array in targets:
+		_aims.append(t[1])
+	var hands := world.cores.hands()
+	while _scouts.size() < hands:
+		_scouts.append(EnemyScout.new())
+	for k in hands:
+		_scouts[k].take(self, first, stride, _aims)
+	world.cores.split(ceili((size - first) / float(stride)),
+		func(from: int, to: int, hand: int) -> void: _scouts[hand].run(from, to))
 
 
 ## Moves all that were told where to go in this step (orders), on as many cores as the server has taken. They go in TURNS
@@ -1372,7 +1433,13 @@ func _stalled(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
 func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) -> bool:
 	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
 		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * sides.size_of(peer), 0.0))
-	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
+	if def.fly_height > 0.0:
+		return false
+	# A scout has looked already, at the way to the nearest player.
+	var found := findings.way[i] if i < findings.way.size() and not world.cores.changed else 0
+	if found != 0 and _aims[findings.target[i]] == target_pos:
+		return found == 2
+	return nav.blocked(def, p, target_pos)
 
 
 ## Ranged AI: keeps its distance, circles the target and starts an attack when it has a shot; the
