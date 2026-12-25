@@ -15,7 +15,7 @@ about.
 | `tools/fps.sh [enemies] [seconds]` | the real frame rate: a game window that plays by itself in a crowd (300, 60 s), on your settings and screen; written to `user://fps_report.txt` |
 | F3 in a match, or `--stats` | FPS, frame, physics tick, ping, traffic, enemies, draw calls, triangles, video memory (mods add lines: `client.stats`) |
 | `tools/tests/bench.sh` | the server's tick with 300 enemies and two bots; fails over its limit (CI) |
-| `tools/tests/perf.sh server [enemies] [ticks] [players]` | where an enemy tick goes, bytes to each client, a checksum of the state (`--coast=1`, `--items=N`, `--kinds=1` when run by hand) |
+| `tools/tests/perf.sh server [enemies] [ticks] [players]` | where an enemy tick goes, bytes to each client, a checksum of the state (`--coast=1`, `--items=N`, `--kinds=1` when run by hand; `--cores=N` after the players: on so many cores) |
 | `tools/tests/perf.sh client [enemies] [frames]` | CPU time of the client's scripts per frame |
 | `tools/tests/perf.sh horde [last size] [players]` | the server's tick with a growing pack of spiders (to 10,000) after running players: a CSV row per size, the best of `RUNS=3` runs; `--picture=PATH` draws the pack from above, `--load=3` runs it as an overloaded server does |
 | `tools/tests/perf.sh horde_client [enemies] [frames]` | CPU time of the client's scripts per frame with such a pack |
@@ -64,6 +64,51 @@ two versions by several alternating runs.
 The enemies' own step is 1.7-2.0 ms of it at 300 and 3.7-3.9 ms at 600; the server has 33 ms between enemy ticks and
 starts to ease off at an average of 12 ms (`LoadControl`). Camps, auras, the tide and what items set off add about
 1 ms together at worst.
+
+## More cores
+
+The server plays a match on one core. Once its ticks grow longer than 4 ms on average it takes more by itself
+(`ServerCores`), as many as help on that machine, up to 8 and all but one of what there is; it gives them back when the
+ticks are short again. `"cores"` in `server.cfg` or `--cores=N` limits that, 1 keeps it on one. Its log says each change:
+`[server] the tick's work is on 4 of 18 cores`.
+
+They are threads of the same process. A process more would be the whole game in memory once more (some 360 MB) and would
+need the match sent to it every tick.
+
+Shared among them is work that only reads the match and does sums:
+
+- the enemies' records and the packets of every client (`EnemyReplicator`), and the players' records;
+- the ways of the projectiles (`ProjectileAhead`): most of them meet nothing in a tick. Those that may meet something fly
+  the usual way, one after another.
+
+**The enemies' own step stays on one core**, and it is the greater part of a tick: each enemy goes by where those before
+it have just moved to, mods' hooks run in the middle of it, and the dice are thrown in one order. So more cores make the
+tick of a big match shorter by a fifth to a quarter, not several times.
+
+A server tick, ms (`perf.sh server`, the median tick, the better of two runs by turns, M5 Max, 25 December 2026):
+
+| Enemies | Players | 1 core | 4 cores | Packets to the clients | Projectiles |
+|---:|---:|---:|---:|---:|---:|
+| 300 | 2 | 4.2 | 3.7 | 0.15 → 0.10 | 0.5 → 0.3 |
+| 600 | 8 | 8.1 | 6.3 | 0.95 → 0.27 | 1.5 → 0.7 |
+| 1,000 | 16 | 16.3 | 11.6 | 2.8 → 0.8 | 3.7 → 1.5 |
+| 2,500 | 10 | 43.3 | 34.4 | 5.7 → 2.0 | 6.6 → 2.6 |
+
+8 cores were no quicker than 4 here. At 300 enemies and 2 players the gain is within what two runs differ by.
+
+The state of the match and every packet are the same bytes on any number of cores (the profile's checksum,
+`tools/tests/server_cores.gd`).
+
+- **Whether more cores help is tried, not assumed**: for a second, ticks with and without them take turns on the running
+  match, and they stay if the shared work gets done at least 10% quicker. First all it may take, then half of them, and so
+  on. A machine busy with something else, or a container that shows 16 cores and allows the time of one, so stays on one,
+  and it is tried again after 30 seconds. A live server with four bots and 900 enemies went to 8 cores, found 4 as good
+  and stayed there. `LoadControl` takes nothing from the match while a trial runs.
+- **GDScript threads wait for each other** at every call of the same function and every array read through another object
+  (`e.pos[i]`). The shared loops copy the arrays to variables of their own first and are written out without calls;
+  before that, four cores were hardly quicker than one.
+- A mod's code never runs on these threads: with one of the shared methods patched (`ServerCores.SHARED`) the server stays
+  on one core.
 
 ## Long ticks
 
