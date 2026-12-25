@@ -116,6 +116,15 @@ func put(id: String, at: Vector3) -> int:
 	return _spawn(Content.enemies[id], null, at)
 
 
+## Spawns one of those it could buy now, for free, at a place of the caller's choice (what a card calls); `elite`: with
+## one of the present elites' powers, if there are any yet. Returns its slot, -1 if the map is full or nobody lives here.
+func call_one(at: Vector3, elite: bool = false) -> int:
+	var def := _pick()
+	if def == null or world.enemies.hostile_count() >= max_enemies:
+		return -1
+	return _spawn(def, _any_elite() if elite else null, at)
+
+
 ## Brings an enemy that has waited on the map up to the present difficulty: its health and its items.
 func catch_up(i: int) -> void:
 	var e := world.enemies
@@ -184,14 +193,25 @@ func _pick_elite() -> EliteDef:
 		return Content.elites[forced_elite]
 	var chance := clampf((world.difficulty - 1.0) * Dials.of("elite_chance_per_difficulty"), 0.0,
 		Dials.of("elite_chance_max"))
-	var options: Array[EliteDef] = []
-	var total := 0.0
-	for def: EliteDef in world.enemies.elite_defs:
-		if def.min_difficulty <= world.difficulty and def.weight > 0.0:
-			options.append(def)
-			total += def.weight
-	if options.is_empty() or world.rng.randf() >= chance:
+	if _elites_now().is_empty() or world.rng.randf() >= chance:
 		return null
+	return _any_elite()
+
+
+## Those the present difficulty allows.
+func _elites_now() -> Array[EliteDef]:
+	return world.enemies.elite_defs.filter(func(def: EliteDef) -> bool:
+		return def.min_difficulty <= world.difficulty and def.weight > 0.0)
+
+
+## One of them by weight, null with none.
+func _any_elite() -> EliteDef:
+	var options := _elites_now()
+	if options.is_empty():
+		return null
+	var total := 0.0
+	for def in options:
+		total += def.weight
 	var roll := world.rng.randf() * total
 	for def in options:
 		roll -= def.weight

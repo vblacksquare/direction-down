@@ -65,6 +65,7 @@ const BastionPack := preload("bastion_pack.gd")
 const RelicsPack := preload("relics_pack.gd")
 const VowsPack := preload("vows_pack.gd")
 const Seekers := preload("seekers.gd")
+const CardLooks := preload("card_looks.gd")
 const InnatePack := preload("innate_pack.gd")
 const Walker := preload("walker.gd")
 const Mage := preload("mage.gd")
@@ -350,7 +351,8 @@ func _register_stats() -> void:
 	api.stat({"id": "damage_pct", "group": "attack", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
 	api.stat({"id": "attack_speed_pct", "group": "attack", "headline": true, "default": 0.0, "min": -90.0, "percent": true})
 	# No cap: above 100% the attack crits twice.
-	api.stat({"id": "cooldown_pct", "group": "attack", "default": 0.0, "min": -90.0, "percent": true})
+	# At most four times as often: several cards bring it down, and each percent is worth more than the last.
+	api.stat({"id": "cooldown_pct", "group": "attack", "default": 0.0, "min": -75.0, "percent": true})
 	api.stat({"id": "mana_cost_pct", "group": "attack", "default": 0.0, "min": -100.0, "percent": true})
 	# One more spear to throw, or the primary attack goes off once more by itself (AbilityDef.extra_round).
 	api.stat({"id": "extra_rounds", "group": "attack", "default": 0.0, "min": 0.0})
@@ -511,6 +513,7 @@ func _register_items() -> void:
 	HarvestPack.register(api)
 	BrinkPack.register(api)
 	Seekers.register(api)
+	CardLooks.register(api)
 	ArsenalPack.register(api)
 	RequiemPack.register(api)
 	BastionPack.register(api)

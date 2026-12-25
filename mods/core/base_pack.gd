@@ -2,9 +2,17 @@ extends RefCounted
 ## The base pack: cards that only raise the standard stats. Balanced after Risk of Rain 2, per copy and
 ## stacking linearly: a white card is about +10-25% of one thing, a green one is worth about two whites,
 ## a red one about four or something no white card gives. Weights of the rarities are the usual ones.
+## The red ones of the second row tie one stat to another (LINKS): still only stats, but each asks for a build of its own.
 ## Cards nobody notices having, and those that are only another card's stat with a bigger number, are in the archive.
 
 const PACK := "base"
+
+## The cards that make one stat out of another. Their numbers are ItemDef.values; _link() applies them on the server and
+## on every client, to enemies as well.
+const FACES := "hundred_faces"
+const BLOOD := "heavy_blood"
+const NERVES := "mirror_nerves"
+const KINETIC := "kinetic_heart"
 
 var api: ModApi
 
@@ -19,6 +27,8 @@ func register() -> void:
 	_green()
 	_red()
 	_archive()
+	# After other mods' handlers: what they make of the stats counts for the links too.
+	api.on("stats.compute", _link, 100)
 
 
 func _card(id: String, rarity: String, stats: Dictionary, enemy_allowed := true, archived := false) -> void:
@@ -36,6 +46,8 @@ func _white() -> void:
 	_card("vitality_gel", "white", {"max_health": 25.0}, false)
 	# About +24% effective health for the first copy.
 	_card("armor_plate", "white", {"armor": 4.0})
+	_card("heat_sink", "white", {"cooldown_pct": -8.0}, false)
+	_card("tall_boots", "white", {"jump_height": 0.6, "move_speed_pct": 7.0}, false)
 
 
 func _green() -> void:
@@ -47,12 +59,52 @@ func _green() -> void:
 	_card("leech_filter", "green", {"lifesteal": 4.0, "spell_lifesteal": 4.0})
 	_card("jump_implant", "green", {"extra_jumps": 1.0}, false)
 	_card("lucky_chip", "green", {"luck": 0.3}, false)
+	_card("clear_head", "green", {"cooldown_pct": -12.0, "mana_cost_pct": -15.0}, false)
+	_card("reaper_optics", "green", {"crit_chance": 8.0, "lifesteal": 3.0, "spell_lifesteal": 3.0})
 
 
 func _red() -> void:
 	_card("executioner_eye", "red", {"crit_chance": 10.0, "crit_mult": 1.0})
 	_card("blood_circuit", "red", {"lifesteal": 10.0, "spell_lifesteal": 10.0})
 	_card("fate_core", "red", {"luck": 1.0}, false)
+	_linked(KINETIC, {"move_speed_pct": 20.0}, {"per": [0.8, 0.8, "%"]}, true)
+	_linked(BLOOD, {"max_health": 100.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.0, 2.0, "%"]})
+	_linked(NERVES, {"attack_speed_pct": 20.0}, {"per": [0.6, 0.6, "%"]})
+	_linked(FACES, {}, {"per": [1.0, 1.0, "%"], "most": [40.0, 0.0]})
+
+
+func _linked(id: String, stats: Dictionary, values: Dictionary, enemy_allowed := false) -> void:
+	api.item({"id": id, "pack": PACK, "rarity": "red", "stats": stats, "values": values, "enemy_allowed": enemy_allowed})
+
+
+static func _link(ctx: Dictionary) -> void:
+	var items: Dictionary = ctx.items
+	var stats: Dictionary = ctx.stats
+	if items.has(FACES):
+		var share := _per(FACES, items) * mini(_kinds(items), int((Content.items[FACES] as ItemDef).value("most", 1)))
+		StatBlock.add(stats, {"damage_pct": share, "attack_speed_pct": share, "move_speed_pct": share})
+	if items.has(BLOOD):
+		var def: ItemDef = Content.items[BLOOD]
+		var over := maxf(float(stats.max_health) - def.value("over", 1), 0.0)
+		StatBlock.add(stats, {"damage_pct": floorf(over / def.value("step", 1)) * _per(BLOOD, items)})
+	if items.has(KINETIC):
+		StatBlock.add(stats, {"damage_pct": maxf(float(stats.move_speed_pct), 0.0) * _per(KINETIC, items)})
+	if items.has(NERVES):
+		var quicker := 1.0 + maxf(float(stats.attack_speed_pct), 0.0) * _per(NERVES, items) / 100.0
+		stats["cooldown_pct"] = (100.0 + float(stats.cooldown_pct)) / quicker - 100.0
+
+
+static func _per(id: String, items: Dictionary) -> float:
+	return (Content.items[id] as ItemDef).value("per", int(items[id]))
+
+
+## The different cards among the items, whatever pack they are of; what everybody has from the start is none.
+static func _kinds(items: Dictionary) -> int:
+	var n := 0
+	for id: String in items:
+		var def: ItemDef = Content.items.get(id)
+		n += 1 if def and def.pack != "" and def.chest_allowed and not def.hidden else 0
+	return n
 
 
 ## Out of the game but not deleted (ItemDef.archived): to bring one back, move its line up without the last argument.

@@ -90,6 +90,27 @@ static func sample(parent: Node3D) -> void:
 	parent.add_child(_make())
 
 
+## The same circle for something else that takes up a place on the ground, bent over the terrain: hand it to dress() to
+## change it. curtain: how high the light on its rim stands, metres.
+static func circle(color: Color, radius: float, strength := 1.0, curtain := 1.6) -> MeshInstance3D:
+	var mark := _make()
+	var m := mark.material_override as ShaderMaterial
+	while m:
+		GroundBlend.register(m)
+		m.set_shader_parameter("curtain", curtain)
+		m = m.next_pass as ShaderMaterial
+	dress(mark, color, radius, strength)
+	return mark
+
+
+## strength: how bright it is, 0 for not at all.
+static func dress(mark: MeshInstance3D, color: Color, radius: float, strength: float) -> void:
+	_dress(mark, color, radius, 0.0)
+	var m := mark.material_override as ShaderMaterial
+	m.set_shader_parameter("strength", strength)
+	(m.next_pass as ShaderMaterial).set_shader_parameter("strength", strength * THROUGH)
+
+
 ## Drawn twice: as it lies there, and faintly through whatever hides it. After the fog, which would swallow it.
 static func _make() -> MeshInstance3D:
 	if _through == null:

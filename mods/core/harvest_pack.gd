@@ -4,6 +4,8 @@ extends RefCounted
 ## multiplied by the attack's proc (ItemTriggers.Trigger.coef), so a slow spear and a quick beam set them off as often
 ## in a second. Made with the same calls a mod has (docs/modding.md, "Items that do things").
 
+const CardKit := preload("card_kit.gd")
+
 const PACK := "harvest"
 const COLOR := Color(1.0, 0.55, 0.25)
 
@@ -15,6 +17,15 @@ const BLEED := 3.0
 const FIRE := Color(1.0, 0.42, 0.05)
 const COLD := Color(0.5, 0.85, 1.0)
 const BONE := Color(0.85, 0.8, 0.68)
+const BLOOD := Color(0.8, 0.06, 0.16)
+const LEAF := Color(0.45, 0.85, 0.4)
+
+## The stat in which the crimson tally is kept: how many of the dead it has counted for its owner.
+const TALLY_ITEM := "crimson_tally"
+const TALLY := "blood_tally"
+## Seconds the sickle flies one way, and between two looks at whom it meets.
+const SICKLE_LEG := 0.7
+const SICKLE_STEP := 0.05
 
 ## What counts for the catalyst: the harmful effects of the base game.
 const AILMENTS: Array[String] = ["burn", "poison", "bleed", "slow", "freeze", "armor_break", "ghostly"]
@@ -36,6 +47,10 @@ static func register(api: ModApi) -> void:
 	_card(api, "marrow_tap", "white", {"kill": _marrow}, {"heal": [3.0, 3.0]}, {"enemy_allowed": false})
 	_card(api, "carrion_sense", "white", {"damage_bonus": _carrion},
 		{"bonus": [12.0, 12.0, "%"], "below": [40.0, 0.0, "%"]})
+	_card(api, TALLY_ITEM, "white", {"kill": _tally}, {"health": [1.0, 0.0], "cap": [25.0, 25.0]}, {"enemy_allowed": false})
+	_card(api, "oil_flask", "white", {"hit": _oil, "damage_bonus": _oiled},
+		{"chance": [10.0, 0.0, "%"], "dps": [6.0, 6.0], "bonus": [25.0, 25.0, "%"]},
+		{"enemy_allowed": false, "hit_effects": {"burn": 1}})
 	# --- Green ---
 	_card(api, "arc_coil", "green", {"hit": _arc},
 		{"chance": [20.0, 0.0, "%"], "share": [50.0, 50.0, "%"], "jumps": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
@@ -48,6 +63,12 @@ static func register(api: ModApi) -> void:
 		{"hit_effects": {"bleed": 1}})
 	_card(api, "concussion_charge", "green", {"hit": _concussion},
 		{"chance": [10.0, 0.0, "%"], "time": [0.5, 0.5, "UNIT_SECONDS"]}, {"enemy_allowed": false, "hit_effects": {"stun": 1}})
+	_card(api, "red_harvest", "green", {"hit": _serrated, "kill": _red_harvest},
+		{"chance": [15.0, 0.0, "%"], "dps": [5.0, 5.0], "share": [12.0, 12.0, "%"], "radius": [4.0, 0.0, "UNIT_METRES"]},
+		{"enemy_allowed": false, "hit_effects": {"bleed": 1}})
+	_card(api, "leech_vines", "green", {"tick": _vines},
+		{"vines": [1.0, 1.0], "damage": [8.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
+			"wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "catalyst", "red", {"hit": _catalyst},
 		{"chance": [35.0, 0.0, "%"], "damage": [60.0, 60.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [0.6, 0.0, "UNIT_SECONDS"]}, {"hit_effects": {"burn": 1, "poison": 1, "bleed": 1}})
@@ -57,6 +78,20 @@ static func register(api: ModApi) -> void:
 	_card(api, "funeral_bell", "red", {"kill": _bell},
 		{"every": [10.0, 0.0], "damage": [100.0, 100.0], "radius": [9.0, 0.0, "UNIT_METRES"],
 			"time": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "winter_heart", "red", {"kill": _winter_fed, "tick": _winter},
+		{"damage": [12.0, 12.0], "step": [1.5, 0.0, "UNIT_METRES"], "most": [10.0, 0.0, "UNIT_METRES"],
+			"hold": [4.0, 0.0, "UNIT_SECONDS"], "wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "moon_sickle", "red", {"kill": _sickle},
+		{"kills": [4.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [90.0, 90.0], "reach": [22.0, 0.0, "UNIT_METRES"],
+			"wait": [2.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "corpse_flower", "red", {"kill": _flower},
+		{"heal": [3.0, 3.0, "%"], "dps": [8.0, 8.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+			"wait": [5.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "shared_agony", "red", {"hit": _agony, "tick": _agony_paid},
+		{"share": [35.0, 35.0, "%"], "bound": [4.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+			"wait": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	api.stat({"id": TALLY, "group": "body", "default": 0.0, "min": 0.0})
+	api.on("stats.compute", _count_tally)
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
@@ -191,3 +226,145 @@ static func _bell(t: ItemTriggers.Trigger) -> void:
 	t.show("shockwave", at, {"radius": t.value("radius"), "color": BONE, "duration": 2.0})
 	for body in t.area(at, t.value("radius"), t.value("damage"), "magical", 32):
 		Effects.apply(t.world, t.owner, body, "stun", t.value("time"), 1.0, 1, t.item.id)
+
+
+# --- The later cards ---------------------------------------------------------
+
+## The dead are counted for the run in a stat of their own, so the count is saved, sent and gone with the run like any
+## modifier, and the card gives no more than its copies allow, or nothing once it is given away.
+static func _tally(t: ItemTriggers.Trigger) -> void:
+	var p := CardKit.player(t)
+	var have := float((p.modifiers.get(TALLY_ITEM, {}) as Dictionary).get(TALLY, 0.0)) if p else INF
+	if have < t.value("cap"):
+		t.world.set_modifier(t.owner, TALLY_ITEM, {TALLY: have + 1.0})
+
+
+static func _count_tally(ctx: Dictionary) -> void:
+	var copies := int((ctx.items as Dictionary).get(TALLY_ITEM, 0))
+	if copies > 0 and float(ctx.stats.get(TALLY, 0.0)) > 0.0:
+		var def: ItemDef = Content.items[TALLY_ITEM]
+		ctx.stats.max_health += minf(float(ctx.stats[TALLY]), def.value("cap", copies)) * def.value("health", copies)
+
+
+static func _oil(t: ItemTriggers.Trigger) -> void:
+	_ember(t)
+
+
+static func _oiled(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.dot else 0.0
+
+
+## Who dies bleeding bursts, the more there was of him the worse.
+static func _red_harvest(t: ItemTriggers.Trigger) -> void:
+	if not t.victim_effects.has("bleed") or t.chain >= ItemTriggers.MAX_CHAIN:
+		return
+	t.show("blast", t.position, {"radius": t.value("radius"), "color": BLOOD})
+	t.area(t.position, t.value("radius"), t.victim_health * t.value("share") / 100.0, "physical")
+
+
+static func _vines(t: ItemTriggers.Trigger) -> void:
+	if not t.triggers.ready(t, t.value("wait")):
+		return
+	var at := t.world.ref_pos(t.owner)
+	for body in CardKit.nearest(t, at, t.value("reach"), int(t.value("vines"))):
+		t.show("vine", at, {"to": t.world.ref_pos(body), "color": BLOOD})
+		var done := t.deal(body, t.value("damage"))
+		t.heal(float(done.get("amount", 0.0)) * t.value("drain") / 100.0)
+
+
+## Every kill widens the ring and keeps it; left alone it melts by a metre every tick.
+static func _winter_fed(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	notes["reach"] = minf(maxf(float(notes.get("reach", 0.0)), 1.5) + t.value("step"), t.value("most"))
+	notes["until"] = t.world.run_time + t.value("hold")
+
+
+static func _winter(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	var reach := float(notes.get("reach", 0.0))
+	if reach <= 0.0:
+		return
+	if t.world.run_time > float(notes.until):
+		reach = maxf(reach - 1.0, 0.0)
+		notes["reach"] = reach
+	if reach < 1.5 or not t.triggers.ready(t, t.value("wait")):
+		return
+	var at := t.world.ref_pos(t.owner)
+	t.show("frost_ring", at, {"important": true, "radius": reach, "peer": t.owner.id, "seconds": t.value("wait") + 0.15, "color": COLD})
+	for body in t.area(at, reach, t.value("damage"), "magical", 24):
+		if t.world.ref_alive(body):
+			Effects.apply(t.world, t.owner, body, "slow", 0.8, 1.0, 1, t.item.id)
+
+
+## Enough kills in a row throw the sickle where the owner looks: out through everybody and back to the hand.
+static func _sickle(t: ItemTriggers.Trigger) -> void:
+	if CardKit.tally(t, t.value("within"), int(t.value("kills"))) < int(t.value("kills")) or not CardKit.rested(t, "rest", t.value("wait")):
+		return
+	t.notes().erase("tally")
+	var aim := t.world.ref_aim(t.owner)
+	var from := t.world.ref_pos(t.owner)
+	var way: Vector3 = aim.dir
+	way = Vector3(way.x, clampf(way.y, -0.35, 0.35), way.z).normalized()
+	# The sickle is thrown by the kills, not one of their chain.
+	var free := CardKit.unchained(t)
+	var end := CardKit.flight_end(t.world, from, way, t.value("reach"))
+	free.show("sickle", from, {"important": true, "to": end, "seconds": 2.0 * SICKLE_LEG, "peer": t.owner.id, "color": COLD})
+	var met := {"out": [], "back": []}
+	CardKit.beat(free, SICKLE_STEP, int(2.0 * SICKLE_LEG / SICKLE_STEP) + 1, func(k: int) -> void:
+		var u := k * SICKLE_STEP / SICKLE_LEG
+		var leg: Array = met.out if u <= 1.0 else met.back
+		var home := t.world.ref_pos(t.owner)
+		var at := from.lerp(end, sin(u * PI / 2.0)) if u <= 1.0 else home.lerp(end, sin((2.0 - u) * PI / 2.0))
+		leg.append_array(free.area(at, 2.2, t.value("damage"), "physical", 16, leg)))
+
+
+## A flower on the grave: health for one's own who stand by it, venom for the rest.
+static func _flower(t: ItemTriggers.Trigger) -> void:
+	if not CardKit.rested(t, "rest", t.value("wait")):
+		return
+	var free := CardKit.unchained(t)
+	var at := t.position
+	var radius := t.value("radius")
+	free.show("corpse_flower", at, {"important": true, "radius": radius, "seconds": t.value("time"), "color": LEAF})
+	CardKit.beat(free, 0.5, int(t.value("time") * 2.0), func(k: int) -> void:
+		for friend in free.friends(at, radius):
+			t.world.ref_heal(friend, t.world.ref_max_health(friend) * t.value("heal") / 200.0, t.owner)
+		if k % 2 == 0:
+			for body in free.foes(at, radius, 16):
+				free.apply(body, "poison", t.value("dps") / POISON))
+
+
+## Those bound together take a share of whatever the owner's attacks do to any of them.
+static func _agony(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	var now := t.world.run_time
+	var code := t.world.encode_ref(t.target)
+	if now >= float(notes.get("until", 0.0)) or not _any_bound(t, notes):
+		if t.killed:
+			return
+		var at := t.world.ref_pos(t.target)
+		var others := CardKit.nearest(t, at, t.value("reach"), int(t.value("bound")) - 1, [t.target])
+		notes.merge({"until": now + t.value("time"), "pool": 0.0, "bound": [code]}, true)
+		for body in others:
+			notes.bound.append(t.world.encode_ref(body))
+		t.show("agony_chain", at, {"targets": others.map(func(b: Dictionary) -> Vector3: return t.world.ref_pos(b)), "color": BLOOD})
+	if code in notes.bound:
+		notes["pool"] += t.amount
+
+
+static func _any_bound(t: ItemTriggers.Trigger, notes: Dictionary) -> bool:
+	return (notes.get("bound", []) as Array).any(func(code: int) -> bool: return t.world.ref_alive(t.world.decode_ref(code)))
+
+
+static func _agony_paid(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	if float(notes.get("pool", 0.0)) <= 0.0 or not CardKit.rested(t, "beat", t.value("wait")):
+		return
+	t.amount = notes.pool
+	t.type = "magical"
+	notes["pool"] = 0.0
+	for code: int in notes.bound:
+		var body := t.world.decode_ref(code)
+		if t.world.ref_alive(body):
+			t.show("burst", t.world.ref_pos(body), {"color": BLOOD})
+			t.deal_share(body, t.value("share") / 100.0)

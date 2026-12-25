@@ -3,6 +3,8 @@ extends RefCounted
 ## given back; a spell that goes off again; a price paid for strength. Every number is per copy or said to be fixed,
 ## and grows linearly. Made with the same calls a mod has (docs/modding.md, "Items that do things").
 
+const CardKit := preload("card_kit.gd")
+
 const PACK := "brink"
 const COLOR := Color(0.72, 0.48, 1.0)
 
@@ -11,6 +13,8 @@ const STEP := 5.0
 
 const BLOOD := Color(0.8, 0.06, 0.16)
 const WARD := Color(0.35, 0.7, 1.0)
+const VOLT := Color(0.6, 0.75, 1.0)
+const FIRE := Color(1.0, 0.5, 0.15)
 
 
 static func register(api: ModApi) -> void:
@@ -19,6 +23,8 @@ static func register(api: ModApi) -> void:
 		"attack_speed_pct": STEP})
 	api.effect({"id": "haste", "color": Color(0.55, 1.0, 0.85), "priority": 1, "duration": 3.0, "max_stacks": 200,
 		"move_speed_pct": STEP})
+	api.effect({"id": "open_throttle", "color": COLOR, "priority": 3, "duration": 5.0, "stats": {"attack_speed_pct": 30.0},
+		"buff": true})
 	# --- White ---
 	_card(api, "last_breath", "white", {"damage_bonus": _last_breath},
 		{"bonus": [20.0, 20.0, "%"], "health": [50.0, 0.0, "%"]})
@@ -32,6 +38,10 @@ static func register(api: ModApi) -> void:
 	_card(api, "dash_ward", "white", {"ability": _dash_ward},
 		{"barrier": [15.0, 15.0], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "mana_siphon", "white", {"kill": _siphon}, {"mana": [2.0, 2.0]}, {"enemy_allowed": false})
+	_card(api, "emergency_flask", "white", {"hurt": _flask},
+		{"below": [35.0, 0.0, "%"], "heal": [30.0, 30.0], "wait": [45.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "high_ground", "white", {"damage_bonus": _high}, {"bonus": [20.0, 20.0, "%"], "above": [2.5, 0.0, "UNIT_METRES"]},
+		{"enemy_allowed": false})
 	# --- Green ---
 	_card(api, "return_spring", "green", {"kill": _spring}, {"cut": [0.4, 0.4, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
@@ -47,6 +57,11 @@ static func register(api: ModApi) -> void:
 	# The same card for every primary attack: a spear more to throw, or a weaker shot that follows by itself.
 	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
 		"stats": {"extra_rounds": 1.0}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
+	_card(api, "static_soles", "green", {"tick": _soles, "hit": _discharge},
+		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [60.0, 60.0], "most": [4.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
+		{"enemy_allowed": false})
+	_card(api, "undertow", "green", {"tick": _undertow},
+		{"damage": [35.0, 35.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "echo_coil", "red", {"ability": _echo},
 		{"chance": [30.0, 30.0, "%"], "most": [3.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
@@ -54,6 +69,17 @@ static func register(api: ModApi) -> void:
 	_card(api, "last_stand", "red", {"dying": _last_stand},
 		{"health": [25.0, 25.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [60.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
+	_card(api, "open_throttle", "red", {"kill": _throttle, "tick": _throttled},
+		{"kills": [8.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [5.0, 5.0, "UNIT_SECONDS"], "speed": [30.0, 0.0, "%"],
+			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [20.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "afterburner", "red", {"ability": _afterburner},
+		{"dashes": [2.0, 0.0], "damage": [60.0, 60.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
+		{"enemy_allowed": false})
+	_card(api, "falling_star", "red", {"land": _star_fell},
+		{"damage": [100.0, 100.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [6.0, 0.0, "UNIT_METRES"]},
+		{"enemy_allowed": false, "stats": {"jump_height": 1.5}})
+	_card(api, "stopped_heart", "red", {"guard": _heart_waits, "hurt": _heart_owes, "tick": _heart_pays, "kill": _heart_forgives},
+		{"share": [50.0, 0.0, "%"], "time": [5.0, 0.0, "UNIT_SECONDS"], "forgiven": [15.0, 15.0]}, {"enemy_allowed": false})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
@@ -175,3 +201,135 @@ static func _last_stand(t: ItemTriggers.Trigger) -> bool:
 	p.motor["invuln_time"] = maxf(float(p.motor["invuln_time"]), t.value("safe"))
 	t.show("shockwave", p.position, {"radius": 4.0, "color": BLOOD, "duration": 2.0})
 	return true
+
+
+# --- The later cards ---------------------------------------------------------
+
+static func _flask(t: ItemTriggers.Trigger) -> void:
+	if t.health_share() < t.value("below") / 100.0 and t.triggers.ready(t, t.value("wait")):
+		t.heal(t.value("heal"))
+		t.show("burst", t.world.ref_pos(t.owner), {"color": BLOOD})
+
+
+static func _high(t: ItemTriggers.Trigger) -> float:
+	return t.value("bonus") / 100.0 if t.world.ref_pos(t.owner).y - t.world.ref_pos(t.target).y >= t.value("above") else 0.0
+
+
+## The way run is kept in the soles, up to one full charge.
+static func _soles(t: ItemTriggers.Trigger) -> void:
+	var p := CardKit.player(t)
+	var notes := t.notes()
+	var had := float(notes.get("way", 0.0))
+	notes["way"] = minf(had + Vector2(p.velocity.x, p.velocity.z).length() * ItemTriggers.TICK, t.value("way"))
+	if notes.way >= t.value("way") and had < t.value("way"):
+		t.show("burst", p.position + Vector3.UP * 0.2, {"kind": "shock", "color": VOLT})
+
+
+static func _discharge(t: ItemTriggers.Trigger) -> void:
+	if float(t.notes().get("way", 0.0)) < t.value("way"):
+		return
+	t.notes()["way"] = 0.0
+	var at := t.world.ref_pos(t.target)
+	var bodies := CardKit.nearest(t, at, t.value("reach"), int(t.value("most")))
+	t.arcs(t.world.ref_pos(t.owner), bodies)
+	for body in bodies:
+		t.deal(body, t.value("damage"))
+
+
+## Whoever the owner rushes past is swept off his feet, each now and then.
+static func _undertow(t: ItemTriggers.Trigger) -> void:
+	if not t.sliding() and not t.moving_fast():
+		return
+	var p := CardKit.player(t)
+	var swept: Dictionary = t.notes().get_or_add("swept", {})
+	for body in t.foes(t.world.ref_pos(t.owner), t.value("reach"), 8):
+		var code := t.world.encode_ref(body)
+		if t.world.run_time < float(swept.get(code, 0.0)):
+			continue
+		swept[code] = t.world.run_time + t.value("wait")
+		t.show("impact", t.world.ref_pos(body), {"color": COLOR, "dir": p.velocity.normalized()})
+		t.deal(body, t.value("damage"), "physical")
+		if body.kind == "enemy" and t.world.ref_alive(body):
+			var way := Vector3(p.velocity.x, 0.0, p.velocity.z).normalized()
+			t.world.enemies.toss(body.id, way * 4.0 + Vector3.UP * 6.0)
+
+
+## A great one dead, or enough of the small: for a while nothing has to be waited for.
+static func _throttle(t: ItemTriggers.Trigger) -> void:
+	var most := int(t.value("kills"))
+	if CardKit.tally(t, t.value("within"), most) < most and t.elite == "" or not CardKit.rested(t, "rest", t.value("wait")):
+		return
+	t.notes().erase("tally")
+	t.notes()["until"] = t.world.run_time + t.value("time")
+	t.buff("open_throttle", 1, t.value("time"))
+	t.show("shockwave", t.world.ref_pos(t.owner), {"radius": 4.0, "color": COLOR, "duration": 1.6})
+
+
+static func _throttled(t: ItemTriggers.Trigger) -> void:
+	if t.world.run_time >= float(t.notes().get("until", 0.0)) or not CardKit.rested(t, "beat", t.value("every")):
+		return
+	var p := CardKit.player(t)
+	CardKit.give_back(p)
+	t.world.restore_mana(t.owner, float(p.stats["max_mana"]))
+
+
+## The first dashes of a series cost no charge, and each goes off where it began.
+static func _afterburner(t: ItemTriggers.Trigger) -> void:
+	if not CardKit.is_dash(t):
+		return
+	var notes := t.notes()
+	var now := t.world.run_time
+	var used: Array = (notes.get("used", []) as Array).filter(func(at: float) -> bool: return now - at < t.value("wait"))
+	notes["used"] = used
+	if used.size() >= int(t.value("dashes")):
+		return
+	used.append(now)
+	var p := CardKit.player(t)
+	var s: Array = p.ability_state.get(t.ability, [])
+	if not s.is_empty() and int(s[0]) < int(s[2]):
+		s[0] = int(s[0]) + 1
+		if int(s[0]) >= int(s[2]):
+			s[1] = 0.0
+	var at := t.world.ref_pos(t.owner)
+	t.show("blast", at, {"radius": t.value("radius"), "color": FIRE})
+	t.area(at, t.value("radius"), t.value("damage"), "physical")
+
+
+## The longer the flight, the harder the fall.
+static func _star_fell(t: ItemTriggers.Trigger) -> void:
+	var p := CardKit.player(t)
+	var seconds := minf(t.air_time, t.value("most"))
+	var radius := t.value("radius") * (0.6 + 0.4 * seconds / t.value("most"))
+	t.show("star_fall", p.position, {"radius": radius, "power": seconds / t.value("most"), "color": COLOR})
+	for body in t.area(p.position, radius, t.value("damage") * seconds, "physical", 24):
+		if body.kind == "enemy" and t.world.ref_alive(body):
+			t.world.enemies.knock(body.id, (t.world.ref_pos(body) - p.position).normalized() * 12.0)
+
+
+## Half of the blow is put off; what was put off is owed only once the blow has landed (another card may ward it off).
+static func _heart_waits(t: ItemTriggers.Trigger) -> float:
+	t.notes()["put_off"] = t.amount * t.value("share") / 100.0
+	return t.value("share") / 100.0
+
+
+static func _heart_owes(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	notes["owed"] = float(notes.get("owed", 0.0)) + float(notes.get("put_off", 0.0))
+	notes["put_off"] = 0.0
+	notes["pace"] = notes.owed / (t.value("time") / ItemTriggers.TICK)
+
+
+static func _heart_pays(t: ItemTriggers.Trigger) -> void:
+	var notes := t.notes()
+	var owed := float(notes.get("owed", 0.0))
+	if owed <= 0.0:
+		return
+	var now := minf(owed, float(notes.pace))
+	notes["owed"] = owed - now if owed - now > 0.01 else 0.0
+	# The dial of the enemies' damage is in it already.
+	Combat.deal(t.world, CardKit.NOBODY, t.owner, now / maxf(Dials.of("enemy_damage"), 0.001), "pure", 0.0,
+		{"source": t.item.id, "dot": true})
+
+
+static func _heart_forgives(t: ItemTriggers.Trigger) -> void:
+	t.notes()["owed"] = maxf(float(t.notes().get("owed", 0.0)) - t.value("forgiven"), 0.0)

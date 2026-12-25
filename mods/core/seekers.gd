@@ -14,7 +14,7 @@ const LOST := 6.0
 
 
 static func register(api: ModApi) -> void:
-	for kind: String in ["rocket", "charge", "soul", "knife", "moon"]:
+	for kind: String in ["rocket", "charge", "soul", "knife", "moon", "star", "magma", "skull"]:
 		api.vfx({"id": "seeker_" + kind, "play": _launch.bind(kind)})
 	api.vfx({"id": "blast", "play": _blast})
 	api.vfx({"id": "shards", "play": _shards})
@@ -110,7 +110,7 @@ class Tools:
 	## settings, and building it anew for the next rocket costs milliseconds of the frame.
 	static func look_of(kind: String, color: Color) -> Material:
 		var key := [kind, color]
-		if not _looks.has(key) and kind in ["soul", "moon"]:
+		if not _looks.has(key) and kind in ["soul", "moon", "magma"]:
 			var glow := ShaderMaterial.new()
 			glow.shader = GLOW
 			glow.set_shader_parameter("color", color)
@@ -121,8 +121,8 @@ class Tools:
 			_looks[key] = glow
 		if not _looks.has(key):
 			var look := StandardMaterial3D.new()
-			if kind in ["rocket", "charge"]:
-				look.albedo_color = Color(0.2, 0.2, 0.21)
+			if kind in ["rocket", "charge", "star"]:
+				look.albedo_color = Color(0.2, 0.2, 0.21) if kind != "star" else color.darkened(0.35)
 				look.roughness = 0.7
 				look.emission_enabled = kind == "charge"
 				look.emission = color
@@ -148,15 +148,42 @@ class Tools:
 				"knife":
 					mesh = PrismMesh.new()
 					mesh.size = Vector3(0.12, 0.6, 0.04)
+				"star", "skull":
+					_meshes[kind] = star_mesh() if kind == "star" else skull_mesh()
+					return _meshes[kind]
 				_:
 					mesh = SphereMesh.new()
-					mesh.radius = {"charge": 0.13, "soul": 0.16, "moon": 0.2}[kind]
+					mesh.radius = {"charge": 0.13, "soul": 0.16, "moon": 0.2, "magma": 0.2}[kind]
 					mesh.height = mesh.radius * 2.0
 					# The glow tears its own edge: it needs points to move.
 					mesh.radial_segments = 8 if kind == "charge" else 12
 					mesh.rings = 5 if kind == "charge" else 8
 			_meshes[kind] = mesh
 		return _meshes[kind]
+
+	## Four blades about a hub, lying flat.
+	static func star_mesh() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		for k in 4:
+			var blade := PrismMesh.new()
+			blade.size = Vector3(0.13, 0.3, 0.03)
+			st.append_from(blade, 0, Transform3D(Basis(Vector3.UP, TAU * k / 4.0) * Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO)
+				* Transform3D(Basis(), Vector3.UP * 0.13))
+		return st.commit()
+
+	## Seen from afar for a second: a round head, a jaw, two holes to look out of. Its face is +Y, the way it flies.
+	static func skull_mesh() -> ArrayMesh:
+		var st := SurfaceTool.new()
+		var head := SphereMesh.new()
+		head.radius = 0.2
+		head.height = 0.4
+		head.radial_segments = 10
+		head.rings = 6
+		st.append_from(head, 0, Transform3D())
+		var jaw := BoxMesh.new()
+		jaw.size = Vector3(0.2, 0.16, 0.16)
+		st.append_from(jaw, 0, Transform3D(Basis(), Vector3(0.0, 0.1, -0.17)))
+		return st.commit()
 
 
 ## One thing on its way. It is where the clock says between its start and its body, on a bent path, so it always lands
@@ -208,6 +235,12 @@ class Seeker:
 				_bend = Vector3.UP * randf_range(1.8, 3.0) + side * 1.4
 			"moon":
 				_bend = side * 1.5 + Vector3.UP
+			"skull":
+				_bend = Vector3.UP * randf_range(1.2, 2.2) + side
+			"star":
+				_bend = Vector3.UP * 0.1
+			"magma":
+				_bend = Vector3.UP * randf_range(3.5, 5.0)
 		position = _from
 
 	func _ready() -> void:
@@ -253,7 +286,9 @@ class Seeker:
 			return
 		var up := way.normalized()
 		var right := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-		if _kind in ["soul", "moon"]:
+		if _kind == "star":
+			_body.rotation.y = _age * 30.0
+		elif _kind in ["soul", "moon", "magma"]:
 			_body.basis = Basis(right, right.cross(up), -up)
 		else:
 			_body.basis = Basis(right, up, right.cross(up))
@@ -298,6 +333,11 @@ class Seeker:
 		if _kind == "rocket":
 			motes.puff(position, velocity * -0.08, SMOKE, 0.55, 0.07, 0.34, 3.0, 0.3, 0.8)
 			motes.spark(position, velocity * -0.25, EMBER, 0.14, 0.03)
+		elif _kind == "star":
+			motes.tracer(position - velocity * 0.02, position, Color(_color, 0.6), 0.02, 400.0, 40.0, 0.12)
+		elif _kind == "magma":
+			motes.spark(position, velocity * 0.2, _color, 0.45, 0.04)
+			motes.puff(position, velocity * 0.05, SMOKE, 0.6, 0.12, 0.4, 3.0, 0.4, 0.9)
 		else:
 			motes.puff(position, velocity * 0.05, Color(_color, 0.3), 0.45, 0.16, 0.05, 3.0, 0.2, 1.0)
 

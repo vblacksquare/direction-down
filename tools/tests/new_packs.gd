@@ -9,7 +9,7 @@ const DT := NetConst.PHYS_DT
 ## A proc that makes every chance certain.
 const SURE := 40.0
 ## Bags so full take hours; enemies have grown to about this health by then.
-const CROWD_HEALTH := 12.0
+const CROWD_HEALTH := 20.0
 
 var _world: World
 var _failed := 0
