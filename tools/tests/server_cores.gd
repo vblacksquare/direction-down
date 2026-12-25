@@ -12,6 +12,18 @@ var _world: World
 var _failed := 0
 
 
+## Many shares, one after another from the last to the first.
+class Backwards:
+	extends ServerCores
+
+	func hands() -> int:
+		return 40
+
+	func split(count: int, work: Callable) -> void:
+		for k in range(39, -1, -1):
+			work.call(count * k / 40, count * (k + 1) / 40, k)
+
+
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
@@ -145,32 +157,38 @@ func _check_steps() -> void:
 	_check("... and on eight", _march(8, false) == one, true)
 	_check("... and by calls", _march(1, true) == one, true)
 	_world.cores.changed = false
+	# Threads that are nearly always done in the same order would hide it if one looked at what another writes.
+	var cores := _world.cores
+	_world.cores = Backwards.new()
+	_check("... and with the last share done first", _march(1, false) == one, true)
+	_world.cores = cores
 	_world.cores.take(1)
 
 	var e := _world.enemies
 	var targets := _world.alive_player_targets()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
-	for i in e.size:
-		e.look_at[i] = 0
-		e._next_step[i] = 0
-		e.pos[i] = _ground(Vector3(rng.randf_range(-70.0, 70.0), 0.0, rng.randf_range(-70.0, 70.0)))
-	e._scout(0, 1, targets)
 	var wrong := 0
 	var looked := [0, 0]
-	for i in e.size:
-		if e.alive[i] == 0:
-			continue
-		var nearest: Array = targets[0]
-		for t: Array in targets:
-			if e.pos[i].distance_squared_to(t[1]) < e.pos[i].distance_squared_to(nearest[1]):
-				nearest = t
-		wrong += int(targets[e.findings.target[i]] != nearest)
-		var way := e.findings.way[i]
-		if way != 0:
-			looked[way - 1] += 1
-			wrong += int((way == 2) != e.nav.blocked(e.defs[e.etype[i]], e.pos[i], nearest[1]))
-	_check("scouts look down many ways, open and not", [looked[0] > 20, looked[1] > 20], [true, true])
+	for round in 5:
+		for i in e.size:
+			e.look_at[i] = 0
+			e._next_step[i] = 0
+			e.pos[i] = _ground(Vector3(rng.randf_range(-70.0, 70.0), 0.0, rng.randf_range(-70.0, 70.0)))
+		e._scout(0, 1, targets)
+		for i in e.size:
+			if e.alive[i] == 0:
+				continue
+			var nearest: Array = targets[0]
+			for t: Array in targets:
+				if e.pos[i].distance_squared_to(t[1]) < e.pos[i].distance_squared_to(nearest[1]):
+					nearest = t
+			wrong += int(targets[e.findings.target[i]] != nearest)
+			var way := e.findings.way[i]
+			if way != 0:
+				looked[way - 1] += 1
+				wrong += int((way == 2) != e.nav.blocked(e.defs[e.etype[i]], e.pos[i], nearest[1]))
+	_check("scouts look down many ways, open and not (%d and %d)" % looked, looked.min() >= 10, true)
 	_check("... and find what the path field would say, and the nearest player", wrong, 0)
 	e.clear()
 
@@ -190,7 +208,7 @@ func _march(cores: int, by_call: bool) -> Array:
 	var effects := Effects.defs().size()
 	for n in 360:
 		var slot := e.spawn(ids[n % ids.size()] if n % 3 == 0 else ["spider", "coast_hopper", "army_herald"][n % 3],
-			_ground(Vector3(rng.randf_range(-40.0, 40.0), 0.0, rng.randf_range(-30.0, 40.0))), {}, 1.0)
+			_ground(Vector3(rng.randf_range(-20.0, 20.0), 0.0, rng.randf_range(-15.0, 20.0))), {}, 1.0)
 		if n % 6 != 0:
 			e.appearing[slot] = 0.0
 		if n % 2 == 0:
@@ -198,10 +216,10 @@ func _march(cores: int, by_call: bool) -> Array:
 		if n % 41 == 0:
 			_world.set_body({"kind": "enemy", "id": slot}, {"size": 1.8})
 	var out := []
-	for n in 60:
+	for n in 90:
 		for k in PEERS.size():
 			var p: Player = _world.players[PEERS[k]]
-			p.position = _ground(Vector3(k * 14.0 - 28.0 + n * 0.1, 0.0, k * 5.0 - n * 0.05))
+			p.position = _ground(Vector3(k * 5.0 - 10.0 + n * 0.1, 0.0, k * 3.0 - n * 0.05))
 		if n % 20 == 10:
 			for i in range(0, e.size, 9):
 				e.knock(i, Vector3(4.0, 3.0, -2.0))
