@@ -1,11 +1,10 @@
 class_name SpectatorPanel
 extends InkPanel
-## HUD while the local player is not alive: why, who is watched and their health, and how to switch.
+## HUD while the local player is not alive: why, who is watched, and how to switch. The rest of the HUD is the watched
+## player's meanwhile (Hud.seen_player): their health, purse, cards and abilities.
 
 var _title: Label
 var _watched: Label
-var _health: Label
-var _bar: HudWidgets.ThinBar
 var _hint: Label
 var _box: VBoxContainer
 ## Who was last announced to the mods: [shown, the watched player or null].
@@ -28,11 +27,6 @@ func _init() -> void:
 	_box = box
 	_title = _line(box, HudStyle.caption(18, UiStyle.dim))
 	_watched = _line(box, HudStyle.caption(26))
-	_bar = HudWidgets.ThinBar.new(UiStyle.hp, 9)
-	_bar.custom_minimum_size.x = 300
-	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(_bar)
-	_health = _line(box, HudStyle.caption(20))
 	_hint = _line(box, HudStyle.caption(14, UiStyle.dim))
 	visible = false
 
@@ -55,15 +49,11 @@ func update(world: World) -> void:
 	if _told != [true, p]:
 		_told = [true, p]
 		Hooks.emit("spectator.changed", {"world": world, "panel": self, "box": _box, "player": p})
-	for c: Control in [_watched, _bar, _health, _hint]:
+	for c: Control in [_watched, _hint]:
 		c.visible = p != null
 	if p == null:
 		return
-	var share: float = p.hp / maxf(p.stats.get("max_health", 100.0), 1.0)
 	_watched.text = (tr("HUD_WATCHING") % p.player_name).to_upper()
-	_bar.set_ratio(share)
-	_bar.set_color(UiStyle.blood if share < HudStyle.LOW_HP else UiStyle.hp)
-	_health.text = TeammateInfo.status(p)
 	var hint := tr("HUD_SPECTATE_HINT") if not Gamepad.active else tr("PAD_SPECTATE_HINT") % [
 		PadGlyphs.button(JOY_BUTTON_LEFT_SHOULDER), PadGlyphs.button(JOY_BUTTON_RIGHT_SHOULDER)]
 	_hint.text = hint.to_upper()

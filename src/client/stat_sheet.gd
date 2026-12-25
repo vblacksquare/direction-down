@@ -143,7 +143,7 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or not event.is_action_pressed("drop_item"):
 		return
 	var item_id := hovered_item()
-	if item_id != "" and _player.alive and Pickups.can_drop(_player.character, item_id):
+	if item_id != "" and _player.is_local and _player.alive and Pickups.can_drop(_player.character, item_id):
 		drop_requested.emit(item_id)
 	get_viewport().set_input_as_handled()
 
@@ -382,7 +382,7 @@ func _list_items(p: Player) -> void:
 	_shown.append_array(shown.keys().filter(func(id: String) -> bool: return id not in _shown))
 	_no_items.visible = _shown.is_empty()
 	_items.visible = not _shown.is_empty()
-	_drop_hint.visible = not _shown.is_empty() and p.alive
+	_drop_hint.visible = not _shown.is_empty() and p.is_local and p.alive
 	_drop_hint.text = tr("SHEET_DROP_HINT") % Binds.hint("drop_item")
 	var copies := 0
 	for item_id: String in _shown:
@@ -397,7 +397,7 @@ func _list_items(p: Player) -> void:
 
 
 func _drop_text(item_id: String) -> String:
-	if not _player.alive:
+	if not _player.is_local or not _player.alive:
 		return ""
 	return tr("SHEET_DROP") % Binds.hint("drop_item") if Pickups.can_drop(_player.character, item_id) \
 		else tr("SHEET_KEPT")

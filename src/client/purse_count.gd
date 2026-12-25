@@ -44,6 +44,13 @@ func busy() -> bool:
 	return _left > 0.0
 
 
+## Another player's purse from now on: what differs is no payment.
+func forget() -> void:
+	_have = -1
+	_left = 0.0
+	_jump = 0.0
+
+
 ## `amount`: what the player has now; `shown`: whether this purse is on screen at all.
 func update(amount: int, delta: float, shown: bool = true) -> void:
 	_left = maxf(_left - delta, 0.0)

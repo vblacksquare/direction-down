@@ -4762,7 +4762,8 @@ is over, and emits `player.revived`. The run ends when the last living player di
 handlers, so one of them can still revive.
 
 `player.spectating` tells when a player starts to watch. Someone who joins a run late spectates the same way
-(no body, `Player.waiting` is true) and `revive_player` brings them in too. Spectators are not counted as
+(no body, `Player.waiting` is true) and `revive_player` brings them in too. Meanwhile the HUD is the watched player's:
+health, purse, items, effects and abilities (`world.hud.seen_player()`), while `hud.update` still tells of the local one. Spectators are not counted as
 players by the director. The `players` of `difficulty.compute`, and boss health and summons, count everyone
 taking part in the run, dead ones included, but not late joiners who only watch; its `value` never falls
 during a run unless a handler lowers it.
