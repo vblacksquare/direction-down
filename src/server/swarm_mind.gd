@@ -131,6 +131,13 @@ var front_sq := 0.0
 var tail_sq := 0.0
 var tail_every := 2
 
+## The swarms as EnemyThinker reads them, by id less `least`: the decision plus 1 (0: there is none), which way round it
+## goes, and whether something stands in the way of some of it (Swarm.blocked).
+var least := 0
+var chosen := PackedByteArray()
+var spins := PackedFloat32Array()
+var among_rocks := PackedByteArray()
+
 var _world: World
 var _enemies: EnemyWorld
 ## Per enemy type: null, or [cohesion, align, wander, wings]; and whether it is a plain melee kind.
@@ -238,6 +245,23 @@ func step(targets: Array) -> void:
 	for id: int in swarms:
 		if (id + now_step) % DECIDE_EVERY == 0:
 			_decide(swarms[id], targets)
+
+
+## Writes down what the swarms are doing, for their members to go by in this step.
+func tell() -> void:
+	least = 0
+	var last := -1
+	for id: int in swarms:
+		least = id if last < 0 else mini(least, id)
+		last = maxi(last, id)
+	for of: Variant in [chosen, spins, among_rocks]:
+		of.resize(last - least + 1 if last >= 0 else 0)
+	chosen.fill(0)
+	for id: int in swarms:
+		var s: Swarm = swarms[id]
+		chosen[id - least] = s.decision + 1
+		spins[id - least] = s.spin
+		among_rocks[id - least] = 1 if s.blocked else 0
 
 
 func _disband() -> void:
@@ -623,18 +647,18 @@ func _steer(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
 
 
 ## Where a member whose bite is not ready yet goes, up against its player: half as hard forward, and to the side.
-func bide(s: Swarm, to: Vector3, dist: float) -> Vector3:
+static func bide(spin: float, to: Vector3, dist: float) -> Vector3:
 	var x := to.x / maxf(dist, 0.001)
 	var z := to.z / maxf(dist, 0.001)
-	return Vector3(x * 0.5 + z * s.spin * 0.4, 0.0, z * 0.5 - x * s.spin * 0.4)
+	return Vector3(x * 0.5 + z * spin * 0.4, 0.0, z * 0.5 - x * spin * 0.4)
 
 
 ## A way round something, from the path field, taken a little to one side of it so that not all go in one line.
-func lane(i: int, way: Vector3) -> Vector3:
-	var weave := sin(_enemies.clock() * 1.3 + i * 2.4) * 0.45
+static func lane(i: int, way: Vector3, clock: float) -> Vector3:
+	var weave := sin(clock * 1.3 + i * 2.4) * 0.45
 	return Vector3(way.x - way.z * weave, 0.0, way.z + way.x * weave).limit_length(1.0)
 
 
-## Whether its members look at their player as they go.
-static func faces(s: Swarm) -> bool:
-	return s.decision == CIRCLE or s.decision == GATHER
+## Whether the members of a swarm that has decided so look at their player as they go.
+static func faces(decision: int) -> bool:
+	return decision == CIRCLE or decision == GATHER
