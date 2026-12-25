@@ -10,6 +10,8 @@ const DT := NetConst.PHYS_DT
 const SURE := 40.0
 ## Bags so full take hours; enemies have grown to about this health by then.
 const CROWD_HEALTH := 20.0
+## Basic attacks that are abilities with no weapon: to cards they are no more a spell than a thrown spear is.
+const BASIC_ATTACKS: Array[String] = ["pistol_shot", "knife_combo", "twin_guns"]
 
 var _world: World
 var _failed := 0
@@ -108,6 +110,11 @@ func _check_arsenal() -> void:
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "spear_throw", "stacks": 1})
 	_wait(1.5)
 	_check("salvo_rack: two for a spell, none for a throw", _sent("seeker_rocket"), 2)
+	_world.events.clear()
+	for attack: String in BASIC_ATTACKS:
+		Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": attack, "stacks": 1})
+	_wait(1.5)
+	_check("... none for a basic attack", _sent("seeker_rocket"), 0)
 
 	_give(p, {"tripwire": 1})
 	var close := _enemy(Vector3(1.5, 0.0, 0.0))
