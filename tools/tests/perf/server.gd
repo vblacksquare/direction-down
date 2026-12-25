@@ -48,7 +48,7 @@ func _run() -> void:
 			state_hash = hash([state_hash, var_to_bytes(part)])
 			if _counted:
 				bytes.events += var_to_bytes(part).size()
-	print("[profile server] enemies=%d alive=%d ticks=%d players=%d" % [enemies, _world.enemies.alive_count, ticks, PEERS.size()])
+	print("[profile server] enemies=%d alive=%d ticks=%d players=%d" % [enemies, _world.enemies.alive_count, ticks, peers.size()])
 	var total := 0.0
 	for section: String in _times:
 		var ms: float = _times[section] / 1000.0 / ticks
@@ -59,7 +59,7 @@ func _run() -> void:
 	print("  a tick: median %.3f ms, 99th percentile %.3f ms, longest %.3f ms" % [long[long.size() / 2],
 		long[long.size() * 99 / 100], long[long.size() - 1]])
 	print("  bytes per client per second: enemies %.0f, events %.0f" % [
-		bytes.enemies / float(ticks * PEERS.size()) * 30.0, bytes.events / float(ticks) * 30.0])
+		bytes.enemies / float(ticks * peers.size()) * 30.0, bytes.events / float(ticks) * 30.0])
 	if arg("kinds", 0) > 0:
 		var names := kinds.keys()
 		names.sort_custom(func(a: Variant, b: Variant) -> bool: return kinds[a] > kinds[b])

@@ -38,7 +38,7 @@ func _run() -> void:
 	pool.sort_custom(func(a: ItemDef, b: ItemDef) -> bool: return a.id < b.id)
 	var deal := RandomNumberGenerator.new()
 	deal.seed = 7
-	for peer: int in PEERS:
+	for peer: int in peers:
 		for n in cards:
 			_world.give_item(_world.players[peer], (pool[deal.randi() % pool.size()] as ItemDef).id)
 	Engine.print_error_messages = true
@@ -52,7 +52,7 @@ func _run() -> void:
 	await _part("chests", 90, _chests)
 	await _part("10 cards each", 90, _cards.bind(pool, deal, 10))
 	await _part("the boss arrives", 900, _boss)
-	print("[profile spikes] enemies=%d players=%d cards=%d" % [enemies, PEERS.size(), cards])
+	print("[profile spikes] enemies=%d players=%d cards=%d" % [enemies, peers.size(), cards])
 	print("  %-24s %6s %8s %8s %8s %11s   worst tick went to" % ["part", "ticks", "mean", "p99", "worst", "checksum"])
 	for row: Array in _rows:
 		print("  %-24s %6d %8.2f %8.2f %8.2f %11d   %s" % row)
@@ -75,12 +75,12 @@ func _part(name: String, ticks: int, push := Callable()) -> void:
 			push.call()
 			Engine.print_error_messages = true
 		var pushed := (Time.get_ticks_usec() - t) / 1000.0
-		for peer: int in PEERS:
+		for peer: int in peers:
 			(_world.players[peer] as Player).receive_input([inputs[peer]])
 		_world._server_tick(PHYS)
 		if _world.tick % NetConst.SNAPSHOT_EVERY == 0:
 			var s := Perf.begin()
-			for peer: int in PEERS:
+			for peer: int in peers:
 				for packet in _world.replicator.packets_for(peer, _world.players[peer], _world.tick):
 					_hash = hash([_hash, packet])
 			Perf.end("packets", s)
@@ -123,8 +123,8 @@ func _part(name: String, ticks: int, push := Callable()) -> void:
 func _inputs() -> Dictionary:
 	_seq += 1
 	var out := {}
-	for k in PEERS.size():
-		var p: Player = _world.players[PEERS[k]]
+	for k in peers.size():
+		var p: Player = _world.players[peers[k]]
 		var yaw := _seq * PHYS * 0.45 + k
 		var pitch := 0.0
 		var near := _world.enemies.nearest(p.position, 60.0, 1)
@@ -137,7 +137,7 @@ func _inputs() -> Dictionary:
 			if (Content.abilities[id] as AbilityDef).reach > 0.0 or (_seq + k * 37) % 120 == 0:
 				pressed.append(Abilities.index_of(id))
 		var move := Vector2(1.0, -0.4).normalized()
-		out[PEERS[k]] = [_seq, move.x, move.y, yaw, pitch, NetConst.BTN_SPRINT,
+		out[peers[k]] = [_seq, move.x, move.y, yaw, pitch, NetConst.BTN_SPRINT,
 			pressed.slice(0, Abilities.MAX_PER_FRAME), 0]
 	return out
 
@@ -145,7 +145,7 @@ func _inputs() -> Dictionary:
 func _wave(count: int) -> void:
 	for i in count:
 		var def: EnemyDef = _world.director._pick()
-		var p: Player = _world.players[PEERS[i % PEERS.size()]]
+		var p: Player = _world.players[peers[i % peers.size()]]
 		var at := _world.level.clamp_inside(p.position + Vector3(12.0 + i % 20, 0.0, 0.0).rotated(Vector3.UP, i * 2.4))
 		at.y = _world.level.height_at(at.x, at.z)
 		if def:
@@ -153,7 +153,7 @@ func _wave(count: int) -> void:
 
 
 func _massacre() -> void:
-	var by := {"kind": "player", "id": PEERS[0]}
+	var by := {"kind": "player", "id": peers[0]}
 	var e := _world.enemies
 	for i in e.size:
 		if e.alive[i] == 1:
@@ -162,7 +162,7 @@ func _massacre() -> void:
 
 func _chests() -> void:
 	var taken := {}
-	for peer: int in PEERS:
+	for peer: int in peers:
 		var p: Player = _world.players[peer]
 		for o: Dictionary in _world.objects.list.values():
 			if o.used or taken.has(o.id) or MapObjects.def_of(o).cost <= 0.0:
@@ -175,16 +175,16 @@ func _chests() -> void:
 
 
 func _cards(pool: Array, deal: RandomNumberGenerator, count: int) -> void:
-	for peer: int in PEERS:
+	for peer: int in peers:
 		for n in count:
 			_world.give_item(_world.players[peer], (pool[deal.randi() % pool.size()] as ItemDef).id)
 
 
 func _boss() -> void:
 	var at := _world.boss_fight.point()
-	for k in PEERS.size():
-		var p: Player = _world.players[PEERS[k]]
+	for k in peers.size():
+		var p: Player = _world.players[peers[k]]
 		var near := at + Vector3(6.0, 0.0, 0.0).rotated(Vector3.UP, k)
 		near.y = _world.level.height_at(near.x, near.z) + 0.3
 		p.teleport(near)
-	_world.boss_fight.activate({"kind": "player", "id": PEERS[0]})
+	_world.boss_fight.activate({"kind": "player", "id": peers[0]})
