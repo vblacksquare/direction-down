@@ -38,6 +38,7 @@ const SETTLE := 3
 const SHARED := {
 	"res://src/server/enemy_replicator.gd": ["_all_for", "_crowd_for", "_record", "_add_mask", "_moves_packet",
 		"_new_packet"],
+	"res://src/server/enemy_placer.gd": ["take", "run"],
 	"res://src/server/enemy_thinker.gd": ["take", "run", "think", "_at_ease", "_leave", "_until_fx", "_wear", "live", "_decide",
 		"_pursue", "_ask", "turn_way", "turn_attack", "turn_wish", "_looks_round", "_has_shot", "_field_way", "_swarm_way",
 		"_probe_way", "_blocked", "_probe", "take_turn", "creep", "_creep"],

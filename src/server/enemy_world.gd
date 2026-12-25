@@ -308,6 +308,9 @@ var _half := 0.0
 ## Neighbour grid as linked lists: _head[cell] -> first enemy, _next[enemy] -> next in that cell.
 var _head := PackedInt32Array()
 var _next := PackedInt32Array()
+## The square of each, as its placer found it.
+var _cells := PackedInt32Array()
+var _placers: Array[EnemyPlacer] = []
 ## Per slot, read by the neighbour search and refreshed with the grid: radius, height, how hard it is to move
 ## (UNMOVABLE: not at all) and whether it stands in others' way at all (not flung or held in the air).
 var _radius := PackedFloat64Array()
@@ -1792,26 +1795,27 @@ func _rebuild_grid() -> void:
 		_leaps[t] = 1 if def.jump_height > 0.0 or def.hop > 0.0 else 0
 		_plain[t] = 1 if def.projectile == "" and def.fly_height <= 0.0 and def.boss.is_empty() and not def.behavior.is_valid() \
 				else 0
-	var side := _grid_w
+	_cells.resize(size)
+	var hands := world.cores.hands()
+	while _placers.size() < hands:
+		_placers.append(EnemyPlacer.new())
+	for k in hands:
+		_placers[k].take(self, _cells)
+	ServerCores.detach([_weight])
+	world.cores.split(size, func(from: int, to: int, hand: int) -> void: _placers[hand].run(from, to))
+	for k in hands:
+		max_radius = maxf(max_radius, _placers[k].max_radius)
+		_widest = maxf(_widest, _placers[k].widest)
+		_giants.append_array(_placers[k].giants)
 	for i in size:
-		if alive[i] == 0:
-			continue
-		var radius := _radius[i]
-		if tossed[i] != 0 or hold_time[i] > 0.0 or hunt.flight[i] > 0.0 or (_leaps[etype[i]] == 1 and vel[i].y != 0.0):
-			_weight[i] = -1.0  # in the air on its own way: in nobody's
-		else:
-			_weight[i] = UNMOVABLE if rooted[i] > 0.0 or appearing[i] > 0.0 else _mass[i]
-		max_radius = maxf(max_radius, radius)
-		if radius > BACK_WIDE:
-			_giants.append(i)
-		if body_scale[i] > 1.0:
-			_widest = maxf(_widest, radius)
-		var p := pos[i]  # _cell, written out: a call for every enemy every step adds up
-		var c := clampi(floori((p.z + _half) / CELL), 0, side - 1) * side + clampi(floori((p.x + _half) / CELL), 0, side - 1)
-		_next[i] = _head[c]
-		_head[c] = i
-		if crowds and _weight[i] >= 0.0:
-			_crowd[c] += 1
+		var c := _cells[i]
+		if c >= 0:
+			_next[i] = _head[c]
+			_head[c] = i
+	if crowds:
+		for i in size:
+			if _cells[i] >= 0 and _weight[i] >= 0.0:
+				_crowd[_cells[i]] += 1
 
 
 func _cell(p: Vector3) -> int:
