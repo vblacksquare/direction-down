@@ -1,0 +1,21 @@
+{
+  "flower": [
+    "stubble_a.glb",
+    "stubble_b.glb",
+    "straw_down.glb"
+  ],
+  "bush": [
+    "thorn_a.glb",
+    "thorn_b.glb"
+  ],
+  "pebble": [
+    "clods_a.glb",
+    "clods_b.glb",
+    "stones_a.glb"
+  ],
+  "debris": [
+    "planks.glb",
+    "crock.glb",
+    "straw_heap.glb"
+  ]
+}

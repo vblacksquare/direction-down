@@ -1,0 +1,82 @@
+shader_type spatial;
+// Everything the settlers of the Barren Fields made (tools/blender/barren_fields_blocks.py, material "bf_thing"):
+// planks, sheet metal, cloth, tools, clay, all one material so that a farmstead costs one draw call. Vertex colour:
+// red picks the colour below (sixteen places), green is its shade, blue how far it swings in the wind.
+render_mode cull_disabled;
+
+#include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/weather_surface.gdshaderinc"
+#include "res://src/client/painted_light.gdshaderinc"
+
+const vec3 PALETTE[16] = {
+	vec3(0.17, 0.135, 0.105),  // 0 weathered planks
+	vec3(0.085, 0.066, 0.052),  // 1 dark beams
+	vec3(0.26, 0.19, 0.115),  // 2 cut wood
+	vec3(0.23, 0.095, 0.045),  // 3 rusted sheet
+	vec3(0.21, 0.22, 0.225),  // 4 zinc sheet
+	vec3(0.27, 0.225, 0.17),  // 5 daub
+	vec3(0.5, 0.045, 0.028),  // 6 red cloth
+	vec3(0.46, 0.41, 0.32),  // 7 undyed linen
+	vec3(0.062, 0.062, 0.066),  // 8 iron
+	vec3(0.31, 0.14, 0.075),  // 9 clay
+	vec3(0.38, 0.28, 0.12),  // 10 straw, seed
+	vec3(0.008, 0.006, 0.005),  // 11 a hollow one cannot see into
+	vec3(0.12, 0.098, 0.082),  // 12 dead bark
+	vec3(0.07, 0.046, 0.032),  // 13 soil
+	vec3(0.23, 0.1, 0.065),  // 14 brick
+	vec3(0.085, 0.14, 0.19)  // 15 faded blue paint
+};
+
+varying vec3 colour;
+varying vec3 world_pos;
+varying vec3 world_nrm;
+varying float swaying;
+varying flat int kind;
+
+float grain(float n) {
+	return fract(sin(n * 91.17) * 43758.5453);
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	swaying = COLOR.b;
+	if (COLOR.b > 0.0) {
+		float phase = world_pos.x * 0.9 + world_pos.z * 0.7;
+		float swing = sin(TIME * 1.1 + phase) + 0.4 * sin(TIME * 2.7 + phase * 2.3);
+		vec3 push = vec3(0.1, 0.015, 0.08) * swing * COLOR.b;
+		VERTEX += (inverse(MODEL_MATRIX) * vec4(push, 0.0)).xyz;
+		world_pos += push;
+	}
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	kind = int(clamp(floor(COLOR.r * 16.0), 0.0, 15.0));
+	colour = PALETTE[kind] * (0.5 + COLOR.g);
+}
+
+void fragment() {
+	// Cloth the camera is about to pass through thins away: washing is never a wall before the eyes.
+	if (!IN_SHADOW_PASS && swaying > 0.0) {
+		float keep = smoothstep(2.6, 3.6, length(VERTEX));
+		if (keep < fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453)) {
+			discard;
+		}
+	}
+	vec3 nrm = normalize(world_nrm);
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+	vec3 c = colour;
+	// Along a wall: one plank is not the next, a sheet is ribbed and rusts in patches.
+	float along = (abs(nrm.x) > abs(nrm.z) ? world_pos.z : world_pos.x);
+	float near = clamp(1.0 - fwidth(along) * 9.0, 0.0, 1.0);
+	if (kind <= 2 && abs(nrm.y) < 0.6) {
+		c *= mix(1.0, 0.74 + 0.44 * grain(floor(along * 4.2)), near);
+		c *= mix(1.0, 0.45, step(0.93, fract(along * 4.2)) * near);
+	} else if (kind == 3 || kind == 4) {
+		c *= 1.0 + 0.2 * sin(along * 34.0) * near;
+		float patches = vnoise(world_pos.xz * 1.3 + world_pos.y * 1.9);
+		c = mix(c, PALETTE[3] * 0.85, smoothstep(0.55, 0.75, patches) * 0.75);
+	} else if (kind == 5) {
+		c *= 0.82 + 0.34 * vnoise(world_pos.xz * 3.1 + world_pos.y * 2.3);
+	}
+	ALBEDO = weathered(c, world_pos, nrm.y);
+	ROUGHNESS = mix(0.86, 0.5, weather_wet);
+	SPECULAR = 0.2 * weather_wet;
+}
