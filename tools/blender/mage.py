@@ -4,10 +4,12 @@
         --python tools/blender/mage.py -- --out mods/core/models
 
 Unlike the hero she is not modelled by code. Her body was grown from the approved concept (docs/images/mage/turnaround.png)
-by an image-to-3D generator, then cut into parts, fitted to the drawing, painted from it and skinned. So
-mods/core/models/mage.glb is its own source: this script reads it, throws its clips away, authors them anew
-(mage_clips.py) and writes the file again. The mesh, the weights and the textures pass through unchanged. To change her
-body, open the glb in Blender, edit it there and export it with write().
+by an image-to-3D generator, then cut into parts, fitted to the drawing, painted from it and skinned. Later her metal was
+calmed to the game's flat tones, her mask painted anew and her hood drawn closer to her head (mage_surface.py and
+mage_mask.py, run once over the older model). So mods/core/models/mage.glb is its own source: this script reads it,
+throws its clips away, authors them anew (mage_clips.py) and writes the file again. The mesh, the weights and the
+textures pass through unchanged. To change her body, open the glb in Blender, edit it there and export it with
+write().
 
 The skeleton: root, hips, spine, chest, neck, head; per side shoulder, upper_arm, forearm, hand, fingers, fingertips,
 thumb, thigh, shin, foot; eight cloak_* bones per side in two chains; and the helpers elbow, wrist, knee, ankle and

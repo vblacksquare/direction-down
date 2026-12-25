@@ -82,8 +82,7 @@ const SWAY := {"speed": 6.0, "climb": 5.0, "turn": 3.5, "ground": 0.45}
 ## Her metal and her cloak in the game's cel shading (CharacterDef.surfaces): dark steel with a hard glint and blood that
 ## beats through its tubes and runes, cloth whose torn hem smoulders.
 const LOOK := {
-	"mage_steel": {"tone": Color(0.293, 0.301, 0.328, 0.25), "brightness": 0.52, "occlusion": 0.6, "shine": 0.6, "glow": 4.1,
-		"pulse": 1.0},
+	"mage_steel": {"brightness": 0.82, "occlusion": 0.55, "relief": 0.2, "shine": 0.4, "glow": 4.1, "pulse": 1.0},
 	"mage_cloth": {"tone": Color(0.248, 0.233, 0.276, 0.3), "brightness": 1.16, "relief": 0.5, "embers": 1.25},
 }
 const CLOAK := {"chains": ["cloak_in_1.R", "cloak_out_1.R", "cloak_in_1.L", "cloak_out_1.L"], "stiffness": 1.4, "drag": 0.22,
