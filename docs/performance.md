@@ -91,12 +91,17 @@ moods and swarms. Mods' hooks run in the middle of it, and the dice are thrown i
 stays there too.
 
 Enemies that move at the same time cannot go by where the others have just got to, as they did when they moved one by one.
-All at once, a crowd sank into itself half as much again: two step into the same gap. So a share moves in four turns
-(`EnemyMover.TURNS`), each by where the turns before got to, and within a turn each goes by where the others are heading.
-In a mixed crowd pressing on a player that leaves 7.8% of the touching pairs too deep in each other instead of 5.4-8.4%
-between runs of the old step, 32% instead of 31% with 120 in one heap; a horde of 2,000 spiders is as before (contact,
-heap, sunk), one of 10,000 stands about a tenth closer round its player. It is done in this way on one core as well, or the
-match would depend on how many there are.
+All at once, a crowd sinks into itself: two step into the same gap. So a share moves in four turns (`EnemyMover.TURNS`),
+each by where the turns before got to, and within a turn each goes by where the others are heading. Of the touching pairs
+in a mixed crowd pressing on a player so many are too deep in each other (over twice the "enemy_overlap" rule):
+
+| Enemies | One by one, before | Four turns | All at once |
+|---:|---:|---:|---:|
+| 36 | 5.4% | 6.6% | 9.1% |
+| 120 | 31.4% | 32.1% | 37.6% |
+
+They attack as often. A horde of 2,000 spiders is as before (contact, heap, sunk), one of 10,000 has about a tenth more of
+them within 8 m of its player. It is done in this way on one core as well, or the match would depend on how many there are.
 
 A server tick, ms (`perf.sh server`, the median tick, the best of two or three runs by turns, M5 Max, 25 December 2026).
 "Before" is the version that moved the enemies one by one, on one core:

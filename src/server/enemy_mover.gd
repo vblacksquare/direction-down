@@ -23,8 +23,8 @@ const CLOSE := 8
 ## It goes along the wall its prey hangs on.
 const CLING := 16
 
-## In how many turns the enemies of a share move. With a single one a crowd sinks into itself half as much again as when
-## they go one by one, with four hardly more.
+## In how many turns the enemies of a share move. In a single one two step into the same gap, and a crowd sinks into itself;
+## in four it is hardly deeper than when they go one by one (docs/performance.md).
 const TURNS := 4
 
 
