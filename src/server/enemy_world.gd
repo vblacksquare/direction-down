@@ -336,15 +336,10 @@ var _overlap := 0.1
 ## Seconds without getting closer before another way is tried ("enemy_stall_time"), read with it; 0: never.
 var _stall_time := 2.0
 var _spire_over := 16.0
-## What _separation found for the enemy being moved besides the push: how far to set it back out of the bodies it sinks
-## into, and the body ahead of it that holds it up (-1: none).
-var _shift_x := 0.0
-var _shift_z := 0.0
-## ... and how far it gives way to the one it sinks deepest into the way it presses: 1 it stops pressing on, 0 not at all.
-var _give := 0.0
-## ... and how that one moves: it may be followed as fast as it leaves.
-var _flee := Vector3.ZERO
-var _held_by := -1
+## Where each wants to go in this step, what their types say about how they move, and who moves them there.
+var orders := EnemyMover.Orders.new()
+var kinds := EnemyMover.Kinds.new()
+var _movers: Array[EnemyMover] = []
 ## Whether this round's enemies pick whom to go for (EnemySides.begin_step).
 var _picking := false
 var _step_count := 0
@@ -359,10 +354,6 @@ var born := 0
 ## (scaled; facing -Z), or a NAN x for none: then a projectile leaves from the enemy's centre.
 var _strike_delay := PackedFloat32Array()
 var _strike_offset := PackedVector3Array()
-## Set by _scan_bodies for the enemy being moved: the highest back under where it steps (its top no more
-## than BODY_STEP above its feet) and the enemy in its way it could climb or leap onto; -1 for none.
-var _foot := -1
-var _block := -1
 ## Backs as a floor for players, rebuilt at most once a step, when first asked for (backs()).
 var _backs := BackField.new()
 ## The same round one player (backs_near), and the enemies too wide to be found in the grid near him.
@@ -794,11 +785,13 @@ func step(dt: float, share: int = -1) -> void:
 		_step_count += 1
 		_clock += dt
 	_backs_step = -1  # some move now: the floor of their backs is built anew
+	orders.fit(size)
 	_overlap = Dials.of("enemy_overlap")
 	_stall_time = Dials.of("enemy_stall_time")
 	_spire_over = Dials.of("enemy_spire_over")
 	if first:
 		_coarse = alive_count > horde_live
+		kinds.read(defs)
 		_rebuild_grid()
 		if _coarse:
 			_shape_horde()
@@ -1076,131 +1069,52 @@ func step(dt: float, share: int = -1) -> void:
 			moved[i] = pos[i] - start
 			continue
 
-		# Riders move with the enemy they are on: it moved earlier this tick or at the end of the last one.
-		var c := carrier[i]
-		carrier[i] = -1
-		if c >= 0 and alive[c] == 1:
-			p += moved[c]
-			if moved[c].y < 0.0:  # carried down, but not into the ground
-				p.y = maxf(p.y, minf(start.y, level.height_at(p.x, p.z)))
+		# The rest is done for all at once (EnemyMover).
+		var o := orders
+		o.slots.append(i)
+		o.marked[i] = 1
+		o.gen[i] = gen[i]
+		o.flags[i] = (EnemyMover.STUNNED if stunned else 0) | (EnemyMover.STILL if stunned or still else 0) \
+			| (EnemyMover.DROP if drop else 0) \
+			| (EnemyMover.CLOSE if best_d2 < (CLOSE_SQ if swarm == null else MEMBER_CLOSE_SQ) else 0) \
+			| (EnemyMover.CLING if way_up == EnemyHunt.Way.CLING else 0)
+		o.every[i] = every
+		o.peer[i] = best_peer
+		o.dt[i] = edt
+		o.desired[i] = desired
+		o.facing[i] = facing
+		o.at[i] = target_pos
+		o.max_top[i] = max_top
+		o.pace[i] = 1.0 if dry and def.water.is_empty() else pace_at(def, p)
+		if way_up == EnemyHunt.Way.CLING:
+			o.wall[i] = hunt.wall
+	_move()
 
-		var steer := Vector3.ZERO
-		var sep := Vector3.ZERO
-		var v := vel[i]
-		var flies := def.fly_height > 0.0
-		# Who is in the way is looked for where its own movement is taking it, so that it is set back out of them there.
-		var blend := clampf(edt * 8.0, 0.0, 1.0)
-		var pace := speed[i] * fx_speed[i]
-		var ahead := Vector3(p.x + (v.x + (desired.x * pace - v.x) * blend) * edt, p.y,
-			p.z + (v.z + (desired.z * pace - v.z) * blend) * edt)
-		if stunned or still:
-			v = Vector3(0.0, v.y, 0.0)
-			ahead = p
-		_shift_x = 0.0
-		_shift_z = 0.0
-		_give = 0.0
-		_flee = Vector3.ZERO
-		_held_by = -1
-		# Not for one that gives way to nobody and has no smaller to hand a share to, nor for a jumper on its way over.
-		var leaping := _leaps[etype[i]] == 1 and v.y != 0.0
-		if not leaping and (_weight[i] < UNMOVABLE or _radius[i] > BIG_RADIUS):
-			# Away from every player it is every other step too, however it stands.
-			# One of a horde that steps only every few steps looks every time it does.
-			if every > 1 or (_calm[i] == 0 and best_d2 < (CLOSE_SQ if swarm == null else MEMBER_CLOSE_SQ)) \
-					or (i + _step_count) & 1 == 0:
-				sep = _separation(i, c, ahead, _radius[i], _height[i], desired)
-				_calm[i] = 1 if absf(_shift_x) + absf(_shift_z) < SHUFFLE else 0
-				_sep[i] = sep
-				_held[i] = _held_by
-			else:
-				sep = _sep[i]
-				var held := _held[i]
-				if held >= 0 and alive[held] == 1:
-					_held_by = held
-		var by := _due_by[i]
-		if by >= 0:
-			# What a wider one handed it: not to one that has leapt off since.
-			if not leaping and _weight[i] < UNMOVABLE:
-				_shift_x += _due_x[i]
-				_shift_z += _due_z[i]
-				_give = 1.0
-				# The wider one may be in its way, too far off for its own search to have seen.
-				if _held_by < 0 and alive[by] == 1 and _holds_up(by, p, desired, speed[i]):
-					_held_by = by
-			_due_by[i] = -1
-			_due_x[i] = 0.0
-			_due_z[i] = 0.0
-		if not stunned and not still:
-			if _held_by >= 0 and not flies and not def.climbs and def.jump_height <= 0.0 and def.hop <= 0.0:
-				desired = _round(i, p, desired, _held_by, target_pos if best_peer >= 0 else p)
-			_stuck[i] = 1 if _held_by >= 0 else 0
-			var ground_pace := 1.0 if dry and def.water.is_empty() else pace_at(def, p)
-			steer = (desired + sep * 1.5).limit_length(1.0) * speed[i] * fx_speed[i] * ground_pace
-		var hv := Vector2(v.x, v.z).lerp(Vector2(steer.x, steer.z), blend)
-		# A jumper in the air keeps the line of its leap.
-		if (def.jump_height > 0.0 or def.hop > 0.0) and v.y != 0.0 and not flies:
-			hv = Vector2(v.x, v.z)
-		var np := Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
-		if _shift_x != 0.0 or _shift_z != 0.0:
-			# No deeper than _separation found it may be where it looked, however it got to stepping since.
-			var out := Vector2(_shift_x, _shift_z)
-			var far_out := out.length()
-			out /= far_out
-			var short := out.dot(Vector2(ahead.x - np.x, ahead.z - np.z)) + minf(far_out, SET_BACK * every)
-			if short > 0.0:
-				np = _set_back(def, p, np, out * short)
-				# What it is set back from it does not go on pressing into: a jammed crowd would be squeezed together.
-				# Relative to the other: one walking off is followed at its own pace, not stopped behind.
-				hv -= out * minf(hv.dot(out) - minf(_flee.x * out.x + _flee.z * out.y, 0.0), 0.0) * _give
-				# Jammed, it stands rather than shifting about by a finger's breadth.
-				if (np.x - p.x) * (np.x - p.x) + (np.z - p.z) * (np.z - p.z) < SHUFFLE * SHUFFLE:
-					np.x = p.x
-					np.z = p.z
-		_foot = -1
-		_block = -1
-		# One that only hops looks for bodies when one holds it up or it is on one.
-		if def.climbs or def.jump_height > 0.0 or (def.hop > 0.0 and (_held_by >= 0 or c >= 0 or v.y != 0.0)):
-			# Bodies matter while one holds it up or the crowd presses it back, and while it is up on something.
-			var pressed := _held_by >= 0 or (desired != Vector3.ZERO and sep.dot(desired) < -PRESSED)
-			var ground := level.height_at(p.x, p.z)
-			if not drop and (pressed or c >= 0 or p.y > ground + 0.05):
-				var heading := Vector3(desired.x, 0.0, desired.z).normalized()
-				_scan_bodies(i, def, p, np, heading, ground, c, max_top)
-		var faced := yaw[i]
-		# Several steps' worth of time is walked in short stretches, so that no wall is stepped over.
-		var parts := 1
-		if every > 1:
-			parts = clampi(ceili(hv.length() * edt / HORDE_STRIDE), 1, HORDE_DEEP_EVERY)
-			if parts > 1:
-				edt /= parts
-				np = Vector3(p.x + (np.x - p.x) / parts, p.y, p.z + (np.z - p.z) / parts)
-		for part in parts:
-			if part > 0:
-				p = pos[i]
-				v = vel[i]
-				hv = Vector2(v.x, v.z)
-				np = Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
-				_foot = -1
-				_block = -1
-				_shift_x = 0.0
-				_shift_z = 0.0
-			if def.fly_height > 0.0:
-				_fly(i, def, p, np, hv, edt)
-				if facing != Vector3.ZERO:
-					yaw[i] = atan2(-facing.x, -facing.z)
-			elif way_up == EnemyHunt.Way.CLING:
-				hunt.cling(i, p, target_pos, speed[i] * fx_speed[i], edt)
-			elif def.climbs:
-				if not hunt.walk_under(i, p, np, hv):
-					_climb(i, p, np, hv, speed[i] * fx_speed[i] * (1.0 if dry and def.water.is_empty() else pace_at(def, p)) * (0.0 if stunned else 1.0), edt, facing,
-						target_pos if best_peer >= 0 else p, best_peer)
-			else:
-				_walk(i, def, p, np, hv, v, edt, facing, stunned)
-		if shoved[i] > 0.0:
-			shoved[i] -= edt
-			if facing == Vector3.ZERO:
-				yaw[i] = faced
-		moved[i] = pos[i] - start
+
+## Moves all that were told where to go in this step (orders), on as many cores as the server has taken.
+func _move() -> void:
+	var count := orders.slots.size()
+	if count == 0:
+		return
+	# Everybody goes by where the others were before. The first write makes a copy of its own of each.
+	var was := [pos.duplicate(), vel.duplicate(), carrier.duplicate(), moved.duplicate(), _stuck.duplicate()]
+	for of: Variant in was:
+		of[0] = of[0]
+	var hands := world.cores.hands()
+	while _movers.size() < hands:
+		_movers.append(EnemyMover.new())
+	for k in hands:
+		_movers[k].take(self, was)
+	world.cores.split(count, func(from: int, to: int, hand: int) -> void: _movers[hand].run(from, to))
+	for k in hands:
+		for due: Array in _movers[k].dues:
+			var j: int = due[0]
+			_due_by[j] = due[1]
+			_due_x[j] -= due[2]
+			_due_z[j] -= due[3]
+		for ask: Array in _movers[k].asked:
+			nav.ask(ask[0], ask[1])
+	orders.done()
 
 
 ## The shape of the hordes this step, from how far their members stood from their targets: the nearest horde_full take
@@ -1455,68 +1369,6 @@ func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: i
 	return def.fly_height <= 0.0 and nav.blocked(def, p, target_pos)
 
 
-## Ground movement: a step higher than STEP_UP is a wall, water is waded through, and what is above
-## the ground falls. A jumper (EnemyDef.jump_height) also stands on enemies' backs, and leaps onto a ledge or
-## a back in its way that is within its jump height.
-func _walk(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, edt: float, facing: Vector3,
-		stunned: bool) -> void:
-	var level := world.level
-	var vy := v.y
-	var leap_hv := hv  # what a jumper in the air keeps of its leap while a wall holds it back
-	if def.jump_height > 0.0 or (def.hop > 0.0 and (_block >= 0 or vy != 0.0 or jump_cd[i] > 0.0)):
-		jump_cd[i] -= edt
-		if vy == 0.0 and jump_cd[i] <= 0.0 and not stunned:
-			var leap := _leap(i, def, p, hv)
-			if leap != Vector3.ZERO:
-				jump_cd[i] = JUMP_COOLDOWN
-				hv = Vector2(leap.x, leap.z)
-				vy = leap.y
-				leap_hv = hv
-				np = Vector3(p.x + hv.x * edt, p.y, p.z + hv.y * edt)
-
-	# Walls: a step higher than STEP_UP blocks; try sliding along one axis.
-	var h := level.height_at(np.x, np.z)
-	if h - p.y > STEP_UP:
-		var hx := level.height_at(np.x, p.z)
-		var hz := level.height_at(p.x, np.z)
-		if hx - p.y <= STEP_UP:
-			np.z = p.z
-			hv.y = 0.0
-			h = hx
-		elif hz - p.y <= STEP_UP:
-			np.x = p.x
-			hv.x = 0.0
-			h = hz
-		else:
-			np.x = p.x
-			np.z = p.z
-			hv = Vector2.ZERO
-			h = level.height_at(p.x, p.z)
-
-	# Ground (for a jumper also the backs of enemies): step up instantly, fall with gravity.
-	var on_back := _foot >= 0 and _top(_foot) > h
-	if on_back:
-		h = _top(_foot)
-	if np.y > h + 0.01 or vy > 0.0:
-		vy -= GRAVITY * Dials.of("gravity") * edt
-		np.y = maxf(np.y + vy * edt, h)
-		if np.y <= h:
-			vy = 0.0
-	else:
-		np.y = h
-		vy = 0.0
-	if on_back and vy == 0.0:
-		carrier[i] = _foot
-	if vy != 0.0 and (def.jump_height > 0.0 or def.hop > 0.0):
-		hv = leap_hv
-	pos[i] = np
-	vel[i] = Vector3(hv.x, vy, hv.y)
-	if facing != Vector3.ZERO:
-		yaw[i] = atan2(-facing.x, -facing.z)
-	elif hv.length_squared() > 0.01:
-		yaw[i] = atan2(-hv.x, -hv.y)
-
-
 ## Ranged AI: keeps its distance, circles the target and starts an attack when it has a shot; the
 ## projectile leaves when the attack strikes (_strike). Returns the wanted move direction (length up to ~1).
 func _ranged(i: int, def: EnemyDef, to: Vector3, dist: float, peer: int, target_pos: Vector3) -> Vector3:
@@ -1618,252 +1470,6 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 		if level.height_at(q.x, q.z) > q.y or (not level.roofs.is_empty() and level.in_roof(q)):
 			return false
 	return true
-
-
-## Climbing movement: a wall of any height is walked up, a drop of any depth walked down, at walking pace
-## and without falling; on a wall the enemy faces it going up and faces away from it going down
-## (EnemyView turns it onto the wall). The outer walls of the level still block.
-## Another enemy in the way (_scan_bodies) is a wall that moves: it is climbed facing it, carries the climber
-## along, and its back is ground. Off a back with no wall beside, the climber drops.
-func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, pace: float, dt: float, facing: Vector3, prey: Vector3,
-		peer: int) -> void:
-	var level := world.level
-	if absf(np.x) > _half - 0.5 or absf(np.z) > _half - 0.5:
-		np.x = p.x
-		np.z = p.z
-		hv = Vector2.ZERO
-	var here := level.height_at(p.x, p.z)
-	# On a face right over its prey it climbs down to it, rather than going after the few centimetres between them up
-	# the face and back down for ever.
-	if prey.y < p.y - MELEE_REACH_Y and p.y > here + STEP_UP and Vector2(prey.x - p.x, prey.z - p.z).length_squared() < OVER_IT:
-		var into := _wall_dir(p, p.y - STEP_UP)
-		if into != Vector2.ZERO:
-			hv = -into * pace
-			np.x = p.x + hv.x * dt
-			np.z = p.z + hv.y * dt
-	var ahead := level.height_at(np.x, np.z)
-	# A spire far taller than where its prey is, and not the one it hangs on, is walked round, not gone over, wherever the
-	# path field has a clear way on from here.
-	if ahead > p.y + STEP_UP and p.y <= here + STEP_UP and ahead > prey.y + _spire_over and level.stacked_at(np.x, np.z) \
-			and Vector2(prey.x - np.x, prey.z - np.z).length_squared() > SPIRE_HANG * SPIRE_HANG \
-			and _way_past(i, p, peer):
-		follow[i] = 1
-		# This step goes on along the side, where it only clips a corner.
-		if level.height_at(np.x, p.z) <= p.y + STEP_UP:
-			np.z = p.z
-			hv.y = 0.0
-		elif level.height_at(p.x, np.z) <= p.y + STEP_UP:
-			np.x = p.x
-			hv.x = 0.0
-		else:
-			np.x = p.x
-			np.z = p.z
-			hv = Vector2.ZERO
-		ahead = level.height_at(np.x, np.z)
-	elif p.y > here + STEP_UP:
-		# On a face and still making for it: a short step at a slant does not reach into it, yet it is not to let go.
-		# Not for one that goes on far over the prey, unless it is a spire: that is a roof over it.
-		var into := _wall_dir(p, p.y)
-		if into != Vector2.ZERO and hv.dot(into) > 0.0:
-			var x := p.x + into.x * Level.HCELL
-			var z := p.z + into.y * Level.HCELL
-			var face_top := level.height_at(x, z)
-			if face_top <= prey.y + STEP_UP or level.stacked_at(x, z):
-				ahead = maxf(ahead, face_top)
-	var floor_y := ahead if _foot < 0 else maxf(ahead, _top(_foot))
-	var face := Vector2.ZERO  # where the enemy looks while on a wall
-	var vy := NAN  # set while it drops; otherwise the vertical speed is what it climbed
-	if ahead > p.y + STEP_UP:
-		# A wall: up it, staying where it met it.
-		face = _wall_dir(p, p.y)
-		np = _along_face(p, minf(p.y + pace * dt, ahead), face)
-		tactics.climbing(i)
-	elif _block >= 0:
-		# An enemy in the way: up its side, staying where it met it and moving with it.
-		var b := pos[_block]
-		face = Vector2(b.x - p.x, b.z - p.z)
-		np = _along_face(p, minf(p.y + pace * dt, _top(_block)), face.normalized())
-		carrier[i] = _block
-	elif floor_y >= p.y - STEP_UP:
-		# Ground within a step, also the top of a wall it has climbed or the back of an enemy.
-		np.y = floor_y
-		if floor_y > ahead:
-			carrier[i] = _foot
-	elif p.y > here + STEP_UP and _wall_dir(p, p.y - STEP_UP) != Vector2.ZERO:
-		# On a wall, going down it.
-		face = -_wall_dir(p, p.y - STEP_UP)
-		np = _along_face(p, maxf(p.y - pace * dt, here), -face)
-	elif p.y <= here + STEP_UP:
-		# Over an edge: onto the wall below, at the height it was.
-		np.y = p.y
-	else:
-		# Off an enemy's back, nothing to cling to: it drops onto what is below.
-		vy = minf(vel[i].y, 0.0) - GRAVITY * Dials.of("gravity") * dt
-		np.y = maxf(p.y + vy * dt, floor_y)
-		if np.y <= floor_y:
-			vy = 0.0
-	pos[i] = np
-	vel[i] = Vector3(hv.x, (np.y - p.y) / maxf(dt, 0.001) if is_nan(vy) else vy, hv.y)
-	if face != Vector2.ZERO:
-		yaw[i] = atan2(-face.x, -face.y)
-	elif facing != Vector3.ZERO:
-		yaw[i] = atan2(-facing.x, -facing.z)
-	elif hv.length_squared() > 0.01:
-		yaw[i] = atan2(-hv.x, -hv.y)
-
-
-## Whether the path field leads on from p to the player by a step that is not itself into a wall.
-func _way_past(i: int, p: Vector3, peer: int) -> bool:
-	var way := nav.direction(etype[i], p, peer)
-	return way != Vector3.ZERO and world.level.height_at(p.x + way.x * Level.HCELL, p.z + way.z * Level.HCELL) <= p.y + STEP_UP
-
-
-## A climber on a face towards `face` (flat, unit length) stays where it met it, at height `y`, but still makes way for
-## others along it (_shift), never away from it.
-func _along_face(p: Vector3, y: float, face: Vector2) -> Vector3:
-	var shift := Vector2(_shift_x, _shift_z).limit_length(SET_BACK)
-	shift -= face * shift.dot(face)
-	if shift == Vector2.ZERO or world.level.height_at(p.x + shift.x, p.z + shift.y) > y + STEP_UP:
-		return Vector3(p.x, y, p.z)
-	return Vector3(p.x + shift.x, y, p.z + shift.y)
-
-
-## Looks at the enemies round one that climbs or jumps, about to step from `p` to `np` heading along
-## `heading` (flat, or zero), and sets _foot (the highest back under np it can stand on) and _block (the
-## highest enemy touching it ahead whose back is above its feet: one to climb or leap onto). Flyers are not
-## ground, nor is anything riding on this enemy or on its way up (climbing a side, leaping: whatever rode
-## on it would go up with it); a body that keeps ahead of it is no obstacle, and a pile above PILE_MAX
-## over `ground` is not climbed, nor one whose back is above `max_top`.
-## A back is stood on with the feet over its middle, but the one it was already on or climbing (`held`)
-## holds it as long as the two touch: it gets from the side onto the back, and walks off its rim.
-func _scan_bodies(i: int, def: EnemyDef, p: Vector3, np: Vector3, heading: Vector3, ground: float,
-		held: int, max_top: float) -> void:
-	var foot_top := -INF
-	var block_top := -INF
-	var cx := clampi(floori((np.x + _half) / CELL), 0, _grid_w - 1)
-	var cz := clampi(floori((np.z + _half) / CELL), 0, _grid_w - 1)
-	var checked := 0
-	var hold := speed[i] * fx_speed[i] * HOLDING_UP
-	var radius := def.radius * body_scale[i]
-	var span := _span(radius, BODY_CELLS)
-	for z in range(maxi(cz - span, 0), mini(cz + span + 1, _grid_w)):
-		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
-			var j := _head[z * _grid_w + x]
-			while j >= 0:
-				if j != i and alive[j] == 1 and carrier[j] != i and vel[j].y <= 0.01 and appearing[j] <= 0.0:
-					var jd := defs[etype[j]]
-					if jd.fly_height <= 0.0:
-						var q := pos[j]
-						var top := q.y + jd.height * body_scale[j]
-						var wide := jd.radius * body_scale[j]
-						var dx := q.x - np.x
-						var dz := q.z - np.z
-						var d2 := dx * dx + dz * dz
-						var stand := wide + radius * (1.0 if j == held else 0.5)
-						if top <= p.y + BODY_STEP:
-							if d2 < stand * stand and top > foot_top:
-								foot_top = top
-								_foot = j
-						elif heading != Vector3.ZERO and top > block_top and q.y <= p.y + STEP_UP \
-								and top - ground <= PILE_MAX and top <= max_top and vel[j].x * heading.x + vel[j].z * heading.z < hold:
-							var touch := wide + radius
-							var fx := q.x - p.x
-							var fz := q.z - p.z
-							var fl := sqrt(fx * fx + fz * fz)
-							if d2 < touch * touch and fl > 0.001 \
-									and (fx * heading.x + fz * heading.z) / fl >= AHEAD_COS:
-								block_top = top
-								_block = j
-					checked += 1
-					if checked >= BODY_NEIGHBORS:
-						return
-				j = _next[j]
-
-
-## Height of the back of enemy j.
-func _top(j: int) -> float:
-	return pos[j].y + height_of(j)
-
-
-## A jumper's leap (or the hop of one that only hops over bodies, EnemyDef.hop), as a launch velocity (or ZERO
-## for none): onto the back of the enemy in its way (_block), else, for a jumper, up onto a ledge ahead too high to
-## step on, if either is within its jump height (or hop). It clears the top by JUMP_CLEAR and lands in the middle of the back, or just past the ledge's edge.
-func _leap(i: int, def: EnemyDef, p: Vector3, hv: Vector2) -> Vector3:
-	var top := -INF
-	var land := Vector2.ZERO
-	if _block >= 0:
-		top = _top(_block)
-		land = Vector2(pos[_block].x - p.x, pos[_block].z - p.z)
-	elif hv.length_squared() > 0.01 and def.jump_height > 0.0:
-		var dir := hv.normalized()
-		var reach := radius_of(i) + 0.8
-		var level := world.level
-		var h := level.height_at(p.x + dir.x * reach, p.z + dir.y * reach)
-		if h - p.y > STEP_UP:
-			top = h
-			land = dir * reach
-	var rise := top - p.y
-	if rise <= 0.0 or rise > maxf(def.jump_height, def.hop):
-		return Vector3.ZERO
-	var pull := GRAVITY * Dials.of("gravity")
-	var up := sqrt(2.0 * pull * (rise + JUMP_CLEAR))
-	var air := up / pull + sqrt(2.0 * JUMP_CLEAR / pull)
-	var flat := (land / air).limit_length(speed[i] * fx_speed[i] * JUMP_SPEED)
-	return Vector3(flat.x, up, flat.y)
-
-
-## Direction (unit, flat) to the highest neighbouring height cell that rises above `above`, or ZERO if none does: along
-## x or z (walls are box sides), and at a corner, where neither has one, across it.
-func _wall_dir(p: Vector3, above: float) -> Vector2:
-	var level := world.level
-	var best := Vector2.ZERO
-	var top := above
-	for d: Vector2 in [Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.0, -1.0)]:
-		var h := level.height_at(p.x + d.x * Level.HCELL, p.z + d.y * Level.HCELL)
-		if h > top:
-			top = h
-			best = d
-	if best != Vector2.ZERO:
-		return best
-	# At a corner the wall is only across it.
-	for d: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(1.0, -1.0), Vector2(-1.0, -1.0)]:
-		var h := level.height_at(p.x + d.x * Level.HCELL, p.z + d.y * Level.HCELL)
-		if h > top:
-			top = h
-			best = d.normalized()
-	return best
-
-
-## Flying movement: holds fly_height above the ground ahead, rises over walls, never falls.
-func _fly(i: int, def: EnemyDef, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> void:
-	var level := world.level
-	var ground := level.hover_at(np.x, np.z)
-	if hv.length_squared() > 0.01:
-		var ahead := Vector2(np.x, np.z) + hv.normalized() * FLY_LOOKAHEAD
-		ground = maxf(ground, level.hover_at(ahead.x, ahead.y))
-	# A wall higher than the flyer blocks it until it has climbed.
-	if level.hover_at(np.x, np.z) > p.y - FLY_CLEARANCE:
-		np.x = p.x
-		np.z = p.z
-		hv = Vector2.ZERO
-	# A flyer's mood may take it lower or higher (not while it finds its way round).
-	var aim := ground + def.fly_height + (tactics.lift[i] if follow[i] == 0 else 0.0)
-	# A flyer ducks under a roof at its edge; one already on top of it stays there.
-	if not level.roofs.is_empty() and not level.over_roof(p):
-		var tall := def.height * body_scale[i]
-		var roof := level.ceiling(np.x, np.z, tall)
-		if roof < INF:
-			aim = minf(aim, roof - tall - 0.2)
-			if p.y + tall > roof:
-				np.x = p.x
-				np.z = p.z
-				hv = Vector2.ZERO
-	var vy := clampf((aim - p.y) * FLY_CLIMB_RATE, -FLY_MAX_SINK, FLY_MAX_CLIMB)
-	np.y = p.y + vy * dt
-	pos[i] = np
-	vel[i] = Vector3(hv.x, vy, hv.y)
-	if hv.length_squared() > 0.01:
-		yaw[i] = atan2(-hv.x, -hv.y)
 
 
 func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: int) -> void:
@@ -2469,143 +2075,3 @@ func _cell(p: Vector3) -> int:
 	return cz * _grid_w + cx
 
 
-## How many grid cells round a body of this radius to look for others that touch it: `least`, or more among giants.
-func _span(radius: float, least: int) -> int:
-	return least if _widest == 0.0 else clampi(ceili((radius + _widest) / CELL), least, MAX_SPAN)
-
-
-## Push away from the neighbours it touches, for the steering. Bodies one above the other (a rider on a back, a flyer
-## over the crowd) do not push each other. Also sets _shift_x/_shift_z (how far enemy i, about to be at `p`, is to be set
-## back out of those it sinks into past the tolerance: its share by weight, the rest is theirs when they move) and
-## _held_by: the nearest one in the way it wants to go (`desired`) that is slower than it wants to be. on: the enemy
-## whose back it stands on.
-func _separation(i: int, on: int, p: Vector3, radius: float, height: float, desired: Vector3) -> Vector3:
-	var push_x := 0.0
-	var push_z := 0.0
-	var weight := _weight[i]
-	# Set back a little further than the tolerance: they go on pressing while they are being moved apart.
-	var keep := 1.0 - _overlap * AIM
-	var big := radius > BIG_RADIUS
-	var most := MAX_NEIGHBORS * 4 if big else MAX_NEIGHBORS
-	var heading := Vector2(desired.x, desired.z)
-	var wants := heading != Vector2.ZERO
-	if wants:
-		heading = heading.normalized()
-	var hold := speed[i] * HOLDING_UP
-	var nearest := INF
-	var low := p.y + 0.05
-	var high := p.y + height - 0.05
-	var cx := floori((p.x + _half) / CELL)
-	var cz := floori((p.z + _half) / CELL)
-	var x0 := cx - 1
-	var x1 := cx + 2
-	var z0 := cz - 1
-	var z1 := cz + 2
-	if big or _widest != 0.0:
-		# Among wide ones only the cells within reach: a wider span all round would be twice as many.
-		var reach := (radius + minf(radius, BIG_REACH)) * keep
-		if _widest != 0.0:
-			reach = maxf(reach, radius + _widest)
-		reach = minf(reach, MAX_SPAN * CELL)
-		x0 = floori((p.x - reach + _half) / CELL)
-		x1 = floori((p.x + reach + _half) / CELL) + 1
-		z0 = floori((p.z - reach + _half) / CELL)
-		z1 = floori((p.z + reach + _half) / CELL) + 1
-	var checked := 0
-	var deepest := 0.0
-	for z in range(maxi(z0, 0), mini(z1, _grid_w)):
-		for x in range(maxi(x0, 0), mini(x1, _grid_w)):
-			var j := _head[z * _grid_w + x]
-			while j >= 0:
-				var q := pos[j]
-				var dx := p.x - q.x
-				var dz := p.z - q.z
-				var min_d := radius + _radius[j]
-				var l2 := dx * dx + dz * dz
-				# Most are not touching: out before anything else is looked at.
-				if l2 >= min_d * min_d or j == i or q.y >= high or q.y + _height[j] <= low or _weight[j] < 0.0 \
-						or j == on or carrier[j] == i or alive[j] == 0:
-					j = _next[j]
-					continue
-				var theirs := _weight[j]
-				var other := _radius[j]
-				if l2 < 0.0001:  # on the very same spot: each its own way out
-					dx = cos(i * 2.4) * 0.01
-					dz = sin(i * 2.4) * 0.01
-					l2 = 0.0001
-				var l := sqrt(l2)
-				# By the squares of the weights: a heavy one hardly gives way to a light one.
-				var share := theirs * theirs / (weight * weight + theirs * theirs) if weight < UNMOVABLE else 0.0
-				# One much heavier than another does not steer out of its way: it shoves it aside.
-				var shoves_it := weight > theirs * SHOVES
-				if not shoves_it:
-					var soft := (min_d - l) / min_d / l * share * 2.0
-					push_x += dx * soft
-					push_z += dz * soft
-				var deep := (min_d * keep - l) / l
-				if deep > 0.0:
-					# More than its share: the other moves after it (or has before) and leaves some of its own undone.
-					# A wider one that this one may not find in its own search hands it its share itself.
-					if other <= BIG_RADIUS or other <= radius:
-						var mine := minf(share * OVERSHOOT, 1.0)
-						if not shoves_it:
-							_give = maxf(_give, minf(share * 2.0, 1.0))
-							if deep > deepest:
-								deepest = deep
-								_flee = vel[j]
-						_shift_x += dx * deep * mine
-						_shift_z += dz * deep * mine
-					if big and other < radius and theirs < UNMOVABLE:
-						var part := 1.0 - share if weight < UNMOVABLE else 1.0
-						_due_x[j] -= dx * deep * part
-						_due_z[j] -= dz * deep * part
-						_due_by[j] = i
-				if wants and l < nearest and -(dx * heading.x + dz * heading.y) > l * AHEAD_COS \
-						and vel[j].x * heading.x + vel[j].z * heading.y < hold:
-					nearest = l
-					_held_by = j
-				checked += 1
-				if checked >= most:
-					return Vector3(push_x, 0.0, push_z)
-				j = _next[j]
-	return Vector3(push_x, 0.0, push_z)
-
-
-## Whether enemy j is in the way of one at `p` that wants to go `desired` at `pace` m/s: ahead of it and slower.
-func _holds_up(j: int, p: Vector3, desired: Vector3, pace: float) -> bool:
-	var heading := Vector2(desired.x, desired.z).normalized()
-	var off := Vector2(pos[j].x - p.x, pos[j].z - p.z)
-	return heading != Vector2.ZERO and off.dot(heading) > off.length() * AHEAD_COS \
-		and vel[j].x * heading.x + vel[j].z * heading.y < pace * HOLDING_UP
-
-
-## Where one at `p` about to step to `np` ends up once set back out of others by `shift`: not into a wall or off the map.
-func _set_back(def: EnemyDef, p: Vector3, np: Vector3, shift: Vector2) -> Vector3:
-	var x := np.x + shift.x
-	var z := np.z + shift.y
-	if def.fly_height > 0.0:
-		return Vector3(x, np.y, z)
-	var level := world.level
-	if level.height_at(x, z) - p.y > STEP_UP:
-		if level.height_at(x, np.z) - p.y <= STEP_UP:
-			return Vector3(x, np.y, np.z)
-		if level.height_at(np.x, z) - p.y <= STEP_UP:
-			return Vector3(np.x, np.y, z)
-		return np
-	return Vector3(x, np.y, z)
-
-
-## The way enemy i goes while `held` is in its way and it can neither climb nor leap it: past its side, always the same
-## side once it has chosen. It walks on into one much lighter (which gives way), and behind one that is itself held up, or
-## has got to the target it is after (`at`), it waits its turn.
-func _round(i: int, p: Vector3, desired: Vector3, held: int, at: Vector3) -> Vector3:
-	if _mass[i] > _mass[held] * SHOVES:
-		return desired
-	var near := attack_range_of(held) + NEARLY
-	if _stuck[held] == 1 or (at != p and Vector2(at.x - pos[held].x, at.z - pos[held].z).length_squared() < near * near):
-		return desired
-	var side := Vector3(-desired.z, 0.0, desired.x)
-	if _side[i] == 0:
-		var off := (p - pos[held]).dot(side)
-		_side[i] = (1 if off > 0.0 else 2) if absf(off) > 0.05 else 1 + i % 2
-	return (desired * 0.3 + side * (1.0 if _side[i] == 1 else -1.0)).limit_length(maxf(desired.length(), 0.001))
