@@ -31,6 +31,9 @@ GRAPH = 0.75  # the first line of a graph, and the second that follows it
 GRAPH_END = 0.6
 GRAPH_BACK = 0.55
 GRAPH_BACK_END = 0.7
+COINS = 1.1
+COINS_LOOP = 0.45  # from one rap of the axe to the next: the time between two salvos
+COINS_END = 0.8
 AUDIT = 2.0
 AUDIT_LOOP = 4.0  # she taps the axe once a second: the time to answer is running
 AUDIT_END = 1.0
@@ -456,6 +459,32 @@ def _audit_end():
     return _keys([(0.0, _counting(), None), (0.45, reckoned, "smooth"), (AUDIT_END, _rest(), "smooth")])
 
 
+def _raps():
+    """The axe lifted for a rap on the ground, and the rap."""
+    raised = _pose(None, bend=-0.14, nod=-0.14, turn=-0.12, tilt=0.12, axe_at=(1.80, 0.85, 5.35), axe_dir=(0.10, 0.05, -1.0),
+                   elbow_r=0.6, flare=0.12, offset=(0.0, -0.05, 0.05), **AWAY)
+    struck = _pose(raised, bend=0.16, nod=-0.16, axe_at=(1.80, 0.95, 3.75), offset=(0.0, 0.05, -0.26), flare=0.45, hem=0.45)
+    return raised, struck
+
+
+def _coins():
+    """What she is owed she knocks up out of the ground: the first rap, after a long look up at whoever owes it."""
+    raised, struck = _raps()
+    lifted = _pose(raised, axe_at=(1.80, 0.80, 4.70))
+    return _keys([(0.0, _rest(), None), (0.45, lifted, "smooth"), (COINS - 0.16, raised, "smooth"), (COINS, struck, "snap")])
+
+
+def _coins_loop():
+    raised, struck = _raps()
+    again = _pose(raised, axe_at=(1.80, 0.88, 4.85), bend=-0.04, flare=0.05)
+    return _keys([(0.0, struck, None), (0.27, again, "smooth"), (COINS_LOOP, struck, "snap")])
+
+
+def _coins_end():
+    _, struck = _raps()
+    return _keys([(0.0, struck, None), (0.22, _pose(struck, flare=0.05, hem=0.0), "out"), (COINS_END, _rest(), "smooth")])
+
+
 def _arrival():
     """Out of the sky, axe first, the bouquet held up out of harm's way. Then she looks up, and smiles."""
     falling = _pose(None, lift=46.0, pitch=0.10, bend=-0.05, turn=-0.2, axe_at=(1.0, 0.45, 6.70), axe_dir=(0.05, -0.15, 1.0),
@@ -538,6 +567,9 @@ def _clips():
         ("lunge", LUNGE + LUNGE_END, _lunge(), False, 0.0, 30, LUNGE),
         ("graph", GRAPH + GRAPH_END, _graph(), False, 0.0, 30, GRAPH),
         ("graph_back", GRAPH_BACK + GRAPH_BACK_END, _graph_back(), False, 0.0, 30, GRAPH_BACK),
+        ("coins", COINS, _coins(), False, 0.0, 30, COINS),
+        ("coins_loop", COINS_LOOP, _coins_loop(), True, 0.0, 20, None),
+        ("coins_end", COINS_END, _coins_end(), False, 0.0, 15, None),
         ("audit", AUDIT, _audit(), False, 0.0, 24, AUDIT),
         ("audit_loop", AUDIT_LOOP, _audit_loop, True, 0.0, 24, None),
         ("audit_end", AUDIT_END, _audit_end(), False, 0.0, 15, None),

@@ -6,6 +6,9 @@ extends RefCounted
 
 const TreantFx := preload("treant_fx.gd")
 
+## Its maw as it spits, metres from its feet (the socket "spit" of its model).
+const SPIT_FROM := Vector3(0.0, 4.9, -3.9)
+
 var api: ModApi
 
 
@@ -15,6 +18,7 @@ func _init(p_api: ModApi) -> void:
 
 func register() -> void:
 	_sounds()
+	_projectiles()
 	_attacks()
 	_items()
 	_treant()
@@ -37,6 +41,12 @@ func _sounds() -> void:
 	api.sound({"id": "treant_warn_vines", "subtitle": "CAPTION_TREANT_VINES", "files": ["sounds/boss/treant_warn_vines_01.wav",
 		"sounds/boss/treant_warn_vines_02.wav"], "volume_db": 0.0, "pitch_random": 0.03, "max_voices": 2, "min_interval": 0.1,
 		"priority": 1, "max_distance": 90.0})
+	api.sound({"id": "treant_warn_spit", "subtitle": "CAPTION_TREANT_SPIT", "files": ["sounds/boss/treant_warn_spit_01.wav",
+		"sounds/boss/treant_warn_spit_02.wav"], "volume_db": 1.0, "pitch_random": 0.03, "max_voices": 2, "min_interval": 0.1,
+		"priority": 1, "max_distance": 110.0})
+	api.sound({"id": "treant_spit", "files": ["sounds/boss/treant_spit_01.wav", "sounds/boss/treant_spit_02.wav",
+		"sounds/boss/treant_spit_03.wav"], "volume_db": 0.0, "pitch_random": 0.05, "max_voices": 2, "min_interval": 0.1,
+		"priority": 1, "max_distance": 110.0})
 	api.sound({"id": "boss_roar", "subtitle": "CAPTION_BOSS_ROAR", "files": roars, "volume_db": -1.0, "pitch_random": 0.05, "priority": 1})
 	api.sound({"id": "boss_slam", "subtitle": "CAPTION_BOSS_SLAM", "files": slams, "volume_db": 1.0, "max_voices": 3,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
@@ -60,6 +70,12 @@ func _sounds() -> void:
 		if own[2] != "":
 			sound.subtitle = own[2]
 		api.sound(sound)
+
+
+## Rotten wood and wet earth out of its trunk: a lump of it bursts where it hits.
+func _projectiles() -> void:
+	api.projectile({"id": "treant_clod", "speed": 27.0, "gravity": 7.0, "radius": 0.55, "life": 6.0, "splash_radius": 1.6,
+		"color": Color(0.3, 0.27, 0.2), "shape": "rock", "glow": 0.0, "hit_sound": "boulder_impact", "mark": "crater"})
 
 
 ## Windups and recoveries are those of its clips (tools/blender/treant_anim.py).
@@ -87,6 +103,12 @@ func _attacks() -> void:
 		"summon": {"spider": 3}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
 		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.rooting})
+	# For whoever its arms do not reach, up in the air or far off: three lumps side by side out of its maw, thrown ahead of
+	# one who moves.
+	attack.call({"id": "treant_spit", "anim": "spit", "shape": "volley", "projectile": "treant_clod", "salvos": [3],
+		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 16.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
+		"max_range": 70.0, "knock": 11.0, "knock_up": 5.0, "hit_sound": "treant_spit", "mark": "", "shove": false,
+		"warn_sound": "treant_warn_spit", "warn_view": TreantFx.gather})
 	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 26.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 
@@ -96,7 +118,7 @@ func _items() -> void:
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)
-	item.call({"id": "treant_limbs", "enemy_attacks": ["treant_swipe_right", "treant_swipe_left", "treant_slam"]})
+	item.call({"id": "treant_limbs", "enemy_attacks": ["treant_swipe_right", "treant_swipe_left", "treant_slam", "treant_spit"]})
 	item.call({"id": "treant_vines", "enemy_attacks": ["treant_vines"]})
 
 

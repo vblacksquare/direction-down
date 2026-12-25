@@ -2,15 +2,15 @@
 and an axe. Registered by make_sounds.py. All of them cut recordings (see recorded.py).
 
 What warns of her is told apart by what it is made of: steel drawn over stone is the leap, chalk on a slate a
-graph, a rush of paper the audit.
+graph, coins poured into a hand the coins, a rush of paper the audit.
 """
 import numpy as np
 
 from ambience import from_recordings
 from kit import *  # noqa: F403: the vocabulary of this file
 from kit import B3, B4, E3, E4, G3, bell, ghost, sound
-from recorded import cut, even, held, mix, part, rising, take
-from recordings import (AXE, BELL, BOOM, BOX, CHAIN_HIT, COINS, COLLAPSE, FIELD, HEAVY, IRON, KEYS, LEDGER, PAPER, PUNCH,
+from recorded import cut, even, held, mix, part, rising, take, whoosh
+from recordings import (AXE, BELL, BOOM, BOX, CHAIN_HIT, COINS, COLLAPSE, FAST, FIELD, HEAVY, IRON, KEYS, LEDGER, PAPER, PUNCH,
     SCRAP, SCREECH, SPLAT, STONE, STONE_B)
 
 
@@ -96,6 +96,44 @@ def pawn_graph(rng, i):
         (cut(AXE, take(i, 1, 3, 4), 0.5, j - 5, 0.14), 0.7),
         (part(COLLAPSE, take(i, 2, 5, 0), 1.1, j - 1, 0.03, 0.35), 0.4, 0.06),
         (thump(0.5, 120, 38, 0.05, 0.15), 0.9), *beads), size=0.9, wet=0.16)
+
+
+@sound(FOLDER, 2)
+@from_recordings
+def pawn_warn_coins(rng, i):
+    # A purse is shaken: coins one by one, then more and more of them, as she lifts the axe.
+    j = take(i, 0.0, -1.0)
+    pours = [(cut(COINS, int(rng.integers(len(COINS))), 0.4, j - 5 + rng.uniform(-1.5, 1.5), 0.09, hp=250, lp=6000),
+              0.35 + 0.5 * at, at) for at in (0.0, 0.3, 0.52, 0.68, 0.8, 0.9)]
+    return mix(rng, 1.6, *even(
+        *pours,
+        (part(KEYS, take(i, 0, 2), 0.9, j - 5, 0.1), 0.35, 0.1),
+        (rising(part(LEDGER, 0, 0.8, -7, 0.05, lp=2400), 0.5), 0.4),
+        (thump(0.4, 120, 50, 0.05, 0.12), 0.15)), size=0.7, wet=0.16)
+
+
+@sound(FOLDER, 3)
+@from_recordings
+def pawn_coins(rng, i):
+    # The axe raps on the ground, and what lay in it flies up ringing.
+    j = rng.uniform(-0.8, 0.8)
+    return mix(rng, 1.7, *even(
+        (cut(AXE, take(i, 1, 3, 4), 0.4, j - 6, 0.11), 0.8),
+        (cut(STONE_B, take(i, 0, 1, 3), 0.5, j - 4, 0.13), 0.7),
+        (cut(COINS, take(i, 0, 1, 0), 0.6, j - 4, 0.16, hp=250, lp=6500), 0.9, 0.03),
+        (whoosh(FAST, 0.4, 0.1, j - 5, 140, 0.1), 0.4, 0.02),
+        (thump(0.35, 140, 48, 0.04, 0.1), 0.7)), size=0.7, wet=0.15)
+
+
+@sound(FOLDER, 3)
+@from_recordings
+def pawn_coin(rng, i):
+    # One of them hits: a heavy round of metal, and its short ring.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.6, *even(
+        (cut(IRON, take(i, 0, 1, 2), 0.4, j - 2, 0.08, hp=160, lp=5000), 1.0),
+        (cut(COINS, take(i, 1, 0, 1), 0.35, j - 3, 0.08, hp=400, lp=6500), 0.7, 0.01),
+        (thump(0.25, 170, 60, 0.03, 0.07), 0.2)), size=0.4, wet=0.12)
 
 
 @sound(FOLDER)

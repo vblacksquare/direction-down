@@ -35,7 +35,7 @@ var fights: Dictionary = {}
 ## How often the last great fight besides the main one has ended with its boss dead (Soundscape falls silent).
 var fallen := 0
 ## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
-## "beams": Node3D, "wave": GroundWave, "vines": GrabVines}
+## "beams": Node3D, "wave": GroundWave, "vines": GrabVines, "volley": VolleyView}
 var telegraphs: Dictionary = {}
 var _sleeper: EnemyCasts.Figure
 var _sleeper_lost := 0.0
@@ -250,7 +250,8 @@ func add_telegraph(data: Dictionary) -> void:
 	var id: int = data.id
 	if telegraphs.has(id):
 		return
-	var entry := {"data": data, "time": 0.0, "node": null, "fill": null, "beams": null, "wave": null, "vines": null}
+	var entry := {"data": data, "time": 0.0, "node": null, "fill": null, "beams": null, "wave": null, "vines": null,
+		"volley": null}
 	telegraphs[id] = entry
 	if world.is_bot:
 		return
@@ -291,6 +292,10 @@ func add_telegraph(data: Dictionary) -> void:
 				beams.add_child(beam)
 			beams.rotation.y = data.yaw
 			entry.beams = beams
+		"volley":
+			entry.volley = VolleyView.new()
+			node.add_child(entry.volley)
+			(entry.volley as VolleyView).setup(world, data)
 		"vines":
 			entry.vines = GrabVines.new()
 			node.add_child(entry.vines)
@@ -406,6 +411,9 @@ func _burst_lob(def: EnemyAttackDef, data: Dictionary) -> void:
 func _warn_hands(data: Dictionary) -> void:
 	var p: Player = world.local_player
 	if p == null or not p.alive or int(data.enemy) not in bar_slots():
+		return
+	if data.shape == "volley":  # it goes for everybody
+		Rumble.play("warning")
 		return
 	var reach := float(data.reach if data.shape == "cone" else data.radius) + 3.0
 	if (data.points as Array).any(func(at: Vector3) -> bool: return p.position.distance_to(at) <= reach):
@@ -592,6 +600,8 @@ func _process(delta: float) -> void:
 			(entry.node as Node3D).position.y = maxf(world.level.tide.height - (data.points[0] as Vector3).y, 0.0)
 		if entry.vines:
 			(entry.vines as GrabVines).draw(entry.time)
+		if entry.volley:
+			(entry.volley as VolleyView).draw(entry.time)
 		if entry.wave and entry.time >= data.windup:
 			(entry.fill as Node3D).visible = false
 			(entry.wave as GroundWave).run(entry.time - float(data.windup))

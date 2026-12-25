@@ -174,13 +174,17 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `boss_warning` | a blow is coming (the Tree's sweep; what a mod's boss attack names) | a dry knock of wood and a short creak | 3 |
 | `treant_warn_wave` | the Tree raises both fists: jump | two hollow knocks, then the ground rumbles | 2 |
 | `treant_warn_vines` | vines are about to seize | a dry rustle and ticking of roots, growing, with no knock | 2 |
+| `treant_warn_spit`, `treant_spit` | the Tree is about to spit at those up in the air or far off; it does | a wet gurgle climbing a straining trunk; a cough as wide as a barrel and wet lumps | 2, 3 |
 | `keeper_call` | the Keeper is called | a buoy bell struck far down, the sea drawing back, iron groaning, over a growing drone | 1 |
 | `guardian_call` | the Guardian is called | three strokes of a buried bell, stone grinding, chains, a growl that rises until the paving gives, 6 s | 1 |
 | `guardian_warn_blow`, `_crack`, `_fall`, `_fire` | its blows are shown | chain hauled taut and a groan; stone splitting faster; a heave and the air round a thrown block; the furnace drawing breath | 3, 2, 2, 1 |
+| `guardian_warn_hurl`, `guardian_hurl` | it tears a block off its back; the block leaves its hand | stone grinding on stone in jerks until it gives; heavy air and a chain dragged after the arm | 2, 3 |
+| `guardian_warn_coals`, `guardian_coals` | coals are about to fly out of the furnace; each handful | three strokes of a bellows, each harder, over shifting coals; a dull gulp of flame | 2, 3 |
 | `keeper_warn_blow` | its claw or anchor | a chain drawn taut and a dull clank | 3 |
 | `keeper_warn_spout` | the sea will burst under the players | a gulp of water and bubbles welling up | 2 |
 | `keeper_warn_wave` | the ninth wave or the maelstrom | one short low blast of the harbour's horn and shingle dragged back | 2 |
 | `keeper_warn_lamp` | its beams | a heavy switch, a mains hum swelling and crackling | 1 |
+| `keeper_warn_flare`, `keeper_flare` | its lamp takes aim; each flare leaves | three quick strokes of a buoy bell over a burning fuse; a short cough of powder and a hiss | 2, 3 |
 | `tide_horn` | the sea is coming back (the coast) | two long low horn calls, very far off | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
 | `treant_swing`, `treant_vines` | the boss's arm sweeps past; its vines have seized their enemies | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |

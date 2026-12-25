@@ -137,6 +137,8 @@ static func run(subscriptions: Array) -> Array[String]:
 			elif thrown.shape != "circle":
 				out.append("%s: enemy attack %s: throws %s, which is not a circle" % [def.mod_id, def.id, def.throws])
 	for def: EnemyAttackDef in Content.enemy_attacks.values():
+		if def.shape == "volley" and not Content.projectiles.has(def.projectile):
+			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "projectile", def.projectile, Content.projectiles.keys()))
 		if def.effect != "" and not Content.effects.has(def.effect):
 			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "effect", def.effect, Content.effects.keys()))
 	for def: EnemyDef in Content.enemies.values():

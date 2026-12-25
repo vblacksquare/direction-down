@@ -61,7 +61,9 @@ func _check_data() -> void:
 		for id: String in (Content.items[item] as ItemDef).enemy_attacks:
 			var attack: EnemyAttackDef = Content.enemy_attacks[id]
 			var flings: EnemyAttackDef = Content.enemy_attacks[attack.throws] if attack.shape == "vines" else attack
-			_check("%s flings players and enemies" % id, flings.knock >= 10.0 and flings.knock_up > 0.0 and flings.shove, true)
+			_check("%s flings players" % id, flings.knock >= 10.0 and flings.knock_up > 0.0, true)
+			if attack.shape != "volley":  # its shots fly past everybody but players
+				_check("... and enemies", flings.shove, true)
 	_check("the mods are in order", ModCheck.run([]).filter(func(s: String) -> bool: return "treant" in s), [])
 
 
@@ -280,7 +282,8 @@ func _check_walk() -> void:
 	Hooks.off("enemy.telegraph", note)
 	var ids := used.keys()
 	ids.sort()
-	_check("alone it uses all it has", ids, ["treant_slam", "treant_swipe_left", "treant_swipe_right", "treant_throw", "treant_vines"])
+	_check("alone it uses all it has", ids, ["treant_slam", "treant_spit", "treant_swipe_left", "treant_swipe_right", "treant_throw",
+		"treant_vines"])
 	_world.invulnerable = false
 
 

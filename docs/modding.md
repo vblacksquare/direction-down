@@ -1749,7 +1749,8 @@ Items and mods can fire their own from the server; a projectile fired by a playe
 ```gdscript
 world.projectiles.spawn("acid", {"kind": "player", "id": peer_id}, from, velocity, damage)
 # A last argument {"pierce": 2, "tags": {"source": "my_item"}} lets it through two bodies and adds tags for Combat.deal;
-# "proc" is what its hit counts for in Combat.deal (1 by default, 0: no attack).
+# "proc" is what its hit counts for in Combat.deal (1 by default, 0: no attack); "knock": Vector2(8.0, 3.0) flings the
+# players it hits, m/s on along its flight and up (since API 1.29).
 # ProjectileMotion.aim(from, to, speed, gravity) gives the launch velocity, Vector3.ZERO if out of reach.
 ```
 
@@ -3563,7 +3564,8 @@ slow it.
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
 server decides who is still inside. Each kind of attack of the base bosses has a warning of its own, so that a player
 learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_wave` (jump), `treant_warn_vines`,
-`keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`. A mod names any of them
+`treant_warn_spit`, `keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`,
+`keeper_warn_flare`. A mod names any of them
 or brings its own; registering an id again (`api.sound`) replaces that warning. `shape`:
 
 | Shape | What it does | Keys besides `damage`, `damage_type`, `windup`, `cooldown`, `recover`, `min_range`, `max_range` |
@@ -3576,6 +3578,27 @@ or brings its own; registering an id again (`api.sound`) replaces that warning. 
 | `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
 | `wave` | A blow on the ground ahead, then a ring running out from it over the ground (not up cliffs), to be jumped over | `reach` (how far ahead), `radius` (of the blow), `length`, `width`, `duration` (of the ring), `height`, `wave_damage` (of the ring; left out: `damage`) |
 | `vines` | Seizes the nearest enemies, holds them up and throws them at the players in turn; bosses are never taken | `radius` (how far it reaches), `count`, `per_player`, `duration` (of all `count` throws), `summon` (whom it pulls out of the ground when too few are near), `throws` (id of the `circle` attack a thrown enemy comes down as) |
+| `volley` | Shots at every player in reach, up in the air too (since API 1.29) | `projectile`, `salvos`, `duration`, `spread`, `lead`, `muzzle`, `pickup`, see below |
+
+**Shots, and those who fly** (since API 1.29). A blow on the ground reaches 3 m up, so whoever flies higher is safe from all the
+shapes above. A `volley` fires a [projectile](#projectiles) at each of them, wherever they are:
+
+```gdscript
+api.projectile({"id": "my_clod", "speed": 27.0, "gravity": 7.0, "radius": 0.55, "shape": "rock", "glow": 0.0, "splash_radius": 1.6})
+api.enemy_attack({"id": "my_spit", "anim": "spit", "shape": "volley", "projectile": "my_clod", "salvos": [1, 3],
+	"duration": 0.6, "spread": 7.0, "muzzle": Vector3(0.0, 4.9, -3.9), "damage": 16.0, "knock": 11.0, "knock_up": 5.0,
+	"windup": 1.2, "recover": 0.9, "cooldown": 6.0, "min_range": 9.0, "max_range": 70.0})
+```
+
+- `salvos`: how many shots side by side in each, `spread` degrees apart. The first leaves as the windup ends, the last
+  `duration` seconds later (0, all at once, if left out). `damage` is that of one shot; its type, splash and effect are the projectile's.
+- `lead`: 1 aims where a moving target will be, 0 where it is. Its shots fly on by themselves, so a turn in time dodges them.
+- `muzzle`: where they leave, metres from the enemy's feet (x to its right, y up, z behind it). What is about to fly is
+  seen growing there over the windup, or, with `pickup`, is brought there from that place (a block off its back).
+- `hit_sound` sounds as each salvo leaves; what is heard where a shot hits is the projectile's.
+
+`"air": true` says that an attack of another shape reaches who flies too (the Guardian's falling blocks); a volley always
+does. While the nearest target is up in the air, an enemy with several attacks ready picks among those.
 
 **An effect on the hit.** `"effect": "<effect id>"` is left on every player the attack hits and does not dodge, for
 `effect_time` seconds (without it, the effect's own `duration`; since API 1.16). The grabber's `grabbed` slows the legs
@@ -3637,7 +3660,7 @@ way), and `outline` and `aim` get the telegraph the clients get, so whatever is 
 `mods/core/keeper.gd` has four such shapes.
 
 **Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
-recovery, a socket marking the strike), for beams, waves and vines also `slam_loop` and `slam_end`. It works for any enemy
+recovery, a socket marking the strike), for beams, waves, vines and volleys also `slam_loop` and `slam_end`. It works for any enemy
 whose model is animated; a model without them plays its `attack` clip. The boss's `arrival` attack is seen
 during its telegraph the same way, and a boss model with `roar` and `death` clips bellows on a new phase and
 stays lying for a while when killed. See `tools/blender/ANIMATION.md`.

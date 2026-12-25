@@ -4,12 +4,13 @@ extends RefCounted
 ## them, the enemy itself and the curse she leaves. Her model is made by tools/blender/pawnbroker.py of the game's
 ## repository, her visuals are fx.gd, the sums she sets sums.gd.
 ##
-## Near by she has one blow, a leap at whoever is nearest, axe first. From afar she plots two graphs over the ground,
-## y = sin x and y = cos x (graph.gd). And she calls the debts in: every player, wherever they
-## are, is seized by her promissory notes and set a sum of their own (a scene, World.play_scene). Whoever answers right is
-## free at once, while she still stands and waits for the others. A wrong answer or none is a stack of "pawn_debt", which
-## lowers damage and the health that comes back until the planet is left behind, through death too. Her fall frees
-## whoever is still held.
+## Near by she has one blow, a leap at whoever is nearest, axe first. From afar she plots two graphs over the ground, y
+## = sin x and y = cos x (graph.gd). At those who are up in the air she knocks coins out of the ground with her axe:
+## one, then two, then four, the interest on it. And she calls the debts in: every player, wherever they are, is seized
+## by her promissory notes and set a sum of their own (a scene, World.play_scene). Whoever answers right is free at
+## once, while she still stands and waits for the others. A wrong answer or none is a stack of "pawn_debt", which lowers
+## damage and the health that comes back until the planet is left behind, through death too. Her fall frees whoever is
+## still held.
 ## Under half her health she is out of patience: faster, with harder sums.
 ## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the other bosses.
 ##
@@ -24,6 +25,9 @@ const AUDIT := "pawn_audit"
 const DEBT := "pawn_debt"
 ## Share of her health where she loses patience; the model's bearing too.
 const SECOND := 0.5
+## Metres from her feet: where the coins come out of the ground, and where she sends them off.
+const COINS_LIE := Vector3(1.7, 0.2, -3.4)
+const COINS_LEAVE := Vector3(1.5, 3.6, -3.4)
 const MOST_DEBT := 5
 ## The name of her scenes, for the hooks.
 const SCENE := "pawnbroker"
@@ -94,6 +98,7 @@ func _sounds() -> void:
 	# [id, files, subtitle, volume, voices, how far it carries]
 	for own: Array in [["call", 1, "CAPTION_PAWN_CALL", 0.0, 1, 200.0], ["warn_lunge", 3, "CAPTION_PAWN_WARN_LUNGE", 0.0, 2, 90.0],
 			["warn_graph", 3, "CAPTION_PAWN_WARN_GRAPH", 0.0, 2, 110.0], ["graph", 3, "CAPTION_PAWN_GRAPH", 0.5, 3, 110.0],
+			["warn_coins", 2, "CAPTION_PAWN_WARN_COINS", 2.0, 2, 112.0], ["coins", 3, "", -1.0, 3, 110.0], ["coin", 3, "", -4.0, 4, 70.0],
 			["warn_audit", 1, "CAPTION_PAWN_WARN_AUDIT", 0.5, 1, 200.0], ["land", 3, "CAPTION_PAWN_LAND", 0.5, 3, 110.0],
 			["stamp", 2, "CAPTION_PAWN_STAMP", 0.0, 2, 120.0], ["tap", 3, "", -5.0, 2, 70.0], ["notes", 3, "", -4.0, 3, 60.0],
 			["paid", 1, "CAPTION_PAWN_PAID", -2.0, 2, 60.0], ["debt", 1, "CAPTION_PAWN_DEBT", 0.0, 2, 60.0],
@@ -127,6 +132,13 @@ func _attacks() -> void:
 		"min_range": 9.0, "max_range": 50.0, "values": {"fn": "sin", "amplitude": 5.0, "then": "pawn_cosine"}}))
 	api.enemy_attack(plot.merged({"id": "pawn_cosine", "anim": "graph_back", "windup": 0.55, "recover": 0.7,
 		"values": {"fn": "cos", "amplitude": 5.0}}))
+	# At whoever is up in the air, or far off: what is owed, and the interest growing on it. Thrown ahead of one who moves.
+	api.projectile({"id": "pawn_coin", "speed": 29.0, "gravity": 4.0, "radius": 0.42, "life": 6.0, "color": PawnbrokerFx.GOLD,
+		"glow": 0.0, "hit_sound": "pawn_coin", "view": PawnbrokerFx.coin})
+	api.enemy_attack({"id": "pawn_coins", "anim": "coins", "shape": "volley", "projectile": "pawn_coin", "salvos": [1, 2, 4],
+		"duration": 0.9, "spread": 6.0, "pickup": COINS_LIE, "muzzle": COINS_LEAVE, "damage": 11.0, "windup": 1.1, "recover": 0.8,
+		"cooldown": 6.0, "min_range": 9.0, "max_range": 70.0, "knock": 3.0, "knock_up": 2.0, "warn_sound": "pawn_warn_coins",
+		"hit_sound": "pawn_coins"})
 	# The debts are called in. `values.time`: seconds to answer the easiest sums, `values.less`: how many fewer for each
 	# step harder. `duration`: the longest she waits.
 	api.enemy_attack({"id": AUDIT, "anim": "audit", "shape": "pawn_audit", "damage": 0.0, "windup": 2.0, "recover": 1.0,
@@ -141,6 +153,7 @@ func _items() -> void:
 		api.item(d)
 	item.call({"id": "pawn_axe", "enemy_attacks": ["pawn_lunge"]})
 	item.call({"id": "pawn_compasses", "enemy_attacks": ["pawn_sine"]})
+	item.call({"id": "pawn_purse", "enemy_attacks": ["pawn_coins"]})
 	item.call({"id": "pawn_ledger", "enemy_attacks": [AUDIT]})
 	item.call({"id": "pawn_interest", "stats": {"attack_speed_pct": 35.0, "move_speed_pct": 25.0}})
 
@@ -170,7 +183,8 @@ func _pawnbroker() -> void:
 		"boss": {
 			# On the first planet either she comes or the Rotten Tree.
 			"phases": [
-				{"below": 1.0, "items": {"pawn_axe": 1, "pawn_compasses": 1, "pawn_ledger": 1}, "name_key": "PHASE_PAWN_LOAN"},
+				{"below": 1.0, "items": {"pawn_axe": 1, "pawn_compasses": 1, "pawn_purse": 1, "pawn_ledger": 1},
+					"name_key": "PHASE_PAWN_LOAN"},
 				{"below": SECOND, "items": {"pawn_interest": 1}, "name_key": "PHASE_PAWN_OVERDUE"},
 			],
 			"health_per_player": 0.8,

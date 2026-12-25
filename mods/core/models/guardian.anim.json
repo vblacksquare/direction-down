@@ -4,7 +4,7 @@
 	"bones": 57,
 	"ids_per_row": 57,
 	"table_rows": 209,
-	"frames": 4031,
+	"frames": 4173,
 	"data": "guardian.vat",
 	"bounds": {
 		"position": [
@@ -111,106 +111,113 @@
 			"loop": false,
 			"speed": 0.0
 		},
-		"unchain": {
+		"hurl": {
 			"start": 1915,
+			"frames": 142,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"unchain": {
+			"start": 2057,
 			"frames": 217,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"toll": {
-			"start": 2132,
+			"start": 2274,
 			"frames": 163,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"heave": {
-			"start": 2295,
+			"start": 2437,
 			"frames": 142,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"flail": {
-			"start": 2437,
+			"start": 2579,
 			"frames": 136,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"vault": {
-			"start": 2573,
+			"start": 2715,
 			"frames": 148,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"ignite": {
-			"start": 2721,
+			"start": 2863,
 			"frames": 193,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"gaze": {
-			"start": 2914,
+			"start": 3056,
 			"frames": 103,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"gaze_loop": {
-			"start": 3017,
+			"start": 3159,
 			"frames": 60,
 			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"gaze_end": {
-			"start": 3077,
+			"start": 3219,
 			"frames": 25,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"crown": {
-			"start": 3102,
+			"start": 3244,
 			"frames": 103,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"crown_loop": {
-			"start": 3205,
+			"start": 3347,
 			"frames": 120,
 			"fps": 60.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"crown_end": {
-			"start": 3325,
+			"start": 3467,
 			"frames": 49,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"quake": {
-			"start": 3374,
+			"start": 3516,
 			"frames": 154,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"erupt": {
-			"start": 3528,
+			"start": 3670,
 			"frames": 142,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 3670,
+			"start": 3812,
 			"frames": 361,
 			"fps": 60.0,
 			"loop": false,
@@ -263,6 +270,15 @@
 		},
 		"leap": {
 			"clip": "leap",
+			"time": 1.55,
+			"position": [
+				0.0,
+				3.0,
+				-3.5
+			]
+		},
+		"hurl": {
+			"clip": "hurl",
 			"time": 1.55,
 			"position": [
 				0.0,

@@ -556,9 +556,9 @@ def _toll():
     return ringing
 
 
-def _heave():
+def _heave(bearing):
     """It tears a block off its own back and flings it high."""
-    state = _loose()
+    state = STATES[bearing]()
     reach = _pose(state, yaw=-0.24, pitch=0.3, offset=(0.2, -0.5, 0.4), hand_r=(-0.9, -3.6, 6.4), curl_r=1.7,
                   head_y=-0.35, jaw=0.3, sway_y=-0.1, ring=0.6)
     wrench = _pose(reach, pitch=0.36, hand_r=(-1.2, -3.2, 6.9), sway_y=-0.16, jaw=0.6)
@@ -721,9 +721,10 @@ def _clips():
         ("hammer", HAMMER + HAMMER_END, _rung(_hammer(1), HAMMER), False, 0.0, 8, HAMMER),
         ("fissure", FISSURE + FISSURE_END, _rung(_fissure(), FISSURE), False, 0.0, 7, FISSURE),
         ("leap", LEAP + LEAP_END, _rung(_leap(1), LEAP), False, 0.0, 9, LEAP),
+        ("hurl", HEAVE + HEAVE_END, _rung(_heave(1), HEAVE), False, 0.0, 8, HEAVE),
         ("unchain", UNCHAIN + UNCHAIN_END, _unchain(), False, 0.0, 8, UNCHAIN),
         ("toll", TOLL + TOLL_END, _toll(), False, 0.0, 7, TOLL),
-        ("heave", HEAVE + HEAVE_END, _rung(_heave(), HEAVE), False, 0.0, 8, HEAVE),
+        ("heave", HEAVE + HEAVE_END, _rung(_heave(2), HEAVE), False, 0.0, 8, HEAVE),
         ("flail", FLAIL + FLAIL_END, _rung(_flail(), FLAIL), False, 0.0, 9, FLAIL),
         ("vault", LEAP + LEAP_END, _rung(_leap(2), LEAP), False, 0.0, 9, LEAP),
         ("ignite", IGNITE + IGNITE_END, _ignite(), False, 0.0, 8, IGNITE),

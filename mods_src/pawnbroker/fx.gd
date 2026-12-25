@@ -19,6 +19,7 @@ const EARTH := Color(0.13, 0.088, 0.054)
 const STONE := Color(0.24, 0.22, 0.195)
 const DUST := Color(0.42, 0.37, 0.31, 0.55)
 const CHALK := Color(0.80, 0.82, 0.80)
+const GOLD := Color(0.66, 0.47, 0.15)
 const PALE_DUST := Color(0.57, 0.53, 0.47, 0.42)
 
 ## How far away her coming is still felt by the camera, metres.
@@ -73,6 +74,11 @@ static func lunge(world: World, data: Dictionary) -> void:
 	_play(world, "pawn_notes", {"position": at + Vector3(0.0, 1.5, 0.0), "count": 22.0, "radius": 2.0, "force": 1.0})
 	_play(world, "pawn_petals", {"position": at + Vector3(0.0, 5.0, 0.0), "count": 18.0, "radius": 1.5, "force": 0.9})
 	_shake(world, at, 1.0, 36.0)
+
+
+## One of her coins in flight (ProjectileDef.view), as big as a plate and turning over.
+static func coin(_world: World, info: Dictionary) -> Node3D:
+	return Coin.new(float(info.radius))
 
 
 ## She begins to plot: axes in chalk, and which function it is going to be.
@@ -1257,3 +1263,30 @@ class Seal extends MeshInstance3D:
 	func melt() -> void:
 		if _going <= 0.0:
 			_going = 0.001
+
+
+class Coin extends Node3D:
+	## Radians a second it turns over.
+	const TURNS := 13.0
+	## Its thickness, of its radius.
+	const THICK := 0.22
+	static var _discs: Dictionary = {}
+	var _disc := MeshInstance3D.new()
+
+	func _init(radius: float) -> void:
+		if not _discs.has(radius):
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = radius * ProjectileView.DRAW_SCALE
+			mesh.bottom_radius = mesh.top_radius
+			mesh.height = mesh.top_radius * THICK
+			mesh.radial_segments = 14
+			mesh.rings = 1
+			_discs[radius] = mesh
+		_disc.mesh = _discs[radius]
+		_disc.material_override = Palette.toon(Me.GOLD, false)
+		_disc.material_overlay = Palette.outline(false) if Settings.values.outlines else null
+		_disc.rotation.x = randf() * TAU
+		add_child(_disc)
+
+	func _process(delta: float) -> void:
+		_disc.rotate_x(TURNS * delta)

@@ -74,8 +74,9 @@ func _init(p_world: World) -> void:
 
 ## Returns the projectile's network id, or -1 if the type is unknown, the cap is reached or a hook cancelled it.
 ## `data` is the projectile's own notes for hooks: a "projectile.launch" handler that fires more shots marks them there.
-## The game reads three of them: `pierce`, bodies it goes through, `tags`, more tags for Combat.deal ("source"), and
-## `proc` (1 by default), Combat.deal's: how surely its hits set off items.
+## The game reads four of them: `pierce`, bodies it goes through, `tags`, more tags for Combat.deal ("source"),
+## `proc` (1 by default), Combat.deal's: how surely its hits set off items, and `knock`, how fast it flings a player it
+## hits, m/s: Vector2(on along its flight, up).
 func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3, p_damage: float,
 		p_data: Dictionary = {}) -> int:
 	var t: int = type_of.get(def_id, -1)
@@ -461,8 +462,14 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 	world.counters.projectile_hits += victims.size()
 	var tags := {"projectile": def.id}
 	tags.merge(data[i].get("tags", {}))
+	var knock: Vector2 = data[i].get("knock", Vector2.ZERO)
+	if knock != Vector2.ZERO:
+		var along := Vector3(vel[i].x, 0.0, vel[i].z)
+		tags.knock = along.normalized() * knock.x + Vector3(0.0, knock.y, 0.0)
 	for v in victims:
 		var res := Combat.deal(world, shooter, v, float(ctx.damage), def.damage_type, float(data[i].get("proc", 1.0)), tags)
+		if tags.has("knock") and v.kind == "player" and not res.is_empty() and not res.cancel and not res.evaded and not res.killed:
+			(world.players[v.id] as Player).knock(res.tags.get("knock", Vector3.ZERO))
 		if def.effect != "" and not res.is_empty() and not res.evaded and not res.killed:
 			Effects.apply(world, shooter, v, def.effect, def.effect_duration, 1.0, def.effect_stacks)
 	return ctx
