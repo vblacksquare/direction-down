@@ -157,9 +157,7 @@ func _put_hero(i: int) -> void:
 	place.add_child(model)
 	Models.set_ghost_presence(model, 1.0)
 	Models.set_ghost_hand(model, 0.0)
-	var skeletons := model.find_children("*", "Skeleton3D", true, false)
-	if not skeletons.is_empty():
-		Accessories.attach(skeletons[0], path).show_items(who.get("items", {}))
+	Accessories.dress(model, path).show_items(who.get("items", {}))
 	heroes.append(model)
 	var def: CharacterDef = Content.characters.get(id)
 	var alike := 0

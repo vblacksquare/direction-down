@@ -46,6 +46,13 @@ func for_match(info: Dictionary, character: String) -> void:
 	# The small life round the players, which comes and goes with the weather.
 	for def: LifeDef in Content.ambient_life.values():
 		_want(def.model)
+	# What heroes wear of their cards: the files are taken apart here, not at the first card.
+	var worn := {}
+	for def: ItemDef in Content.items.values():
+		for path: String in def.worn_files:
+			worn[path] = true
+	for path: String in worn:
+		_job([path], Models.parts.bind(path))
 	# The inside of the ship, put up as the flight begins.
 	for path: String in [ShipBayView.LOOK.model, ShipBayView.LOOK.window]:
 		_want(path)

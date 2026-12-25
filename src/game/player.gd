@@ -1814,12 +1814,12 @@ func _build_visual() -> void:
 		_skeleton = skeletons[0] as Skeleton3D if not skeletons.is_empty() else null
 		if _skeleton:
 			CastLayer.watch_palm(_skeleton)
-			accessories = Accessories.attach(_skeleton, path)
-			accessories.world = world
-			accessories.show_items(items)
 			_dash_trail = DashTrail.new()
 			_skeleton.add_child(_dash_trail)
 			_dash_trail.setup(_skeleton, self)
+		accessories = Accessories.dress(model, path)
+		accessories.world = world
+		accessories.show_items(items)
 		var anim := Models.animation_player(model)
 		if anim:
 			animator = PlayerAnimator.new(anim, character)

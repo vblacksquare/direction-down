@@ -97,19 +97,26 @@ static func _placed(node: Node3D, root: Node) -> Transform3D:
 
 ## The mesh node called `part` of a model made of several (the lid of a chest): {"mesh", "origin"}, or {}.
 static func part(path: String, part_name: String) -> Dictionary:
-	var key := path + "#" + part_name
-	if not _parts.has(key):
+	var found: Dictionary = parts(path).get(part_name, {})
+	if not found.is_empty():
+		_toon_surfaces(found.mesh)  # one shaded before is left as it is
+	return found
+
+
+## Every mesh node of a file by its name, as `part` gives them but not shaded yet: the file is taken apart once, however
+## many things it holds (the library of what heroes wear has two hundred).
+static func parts(path: String) -> Dictionary:
+	if not _parts.has(path):
 		var found := {}
 		var scene := ModFiles.scene(path)
 		if scene:
 			var root := scene.instantiate()
-			var mi := root.find_child(part_name, true, false) as MeshInstance3D
-			if mi:
-				_toon_surfaces(mi.mesh)
-				found = {"mesh": mi.mesh, "origin": mi.position}
+			for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+				if not found.has(String(mi.name)):
+					found[String(mi.name)] = {"mesh": mi.mesh, "origin": mi.position}
 			root.free()
-		_parts[key] = found
-	return _parts[key]
+		_parts[path] = found
+	return _parts[path]
 
 
 ## A node with the model, its surfaces using the given materials. Null when the model can't be loaded.

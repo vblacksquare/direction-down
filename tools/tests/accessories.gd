@@ -3,7 +3,9 @@ extends Node
 ## place and keeps it, and what hangs on the polearm flies with it.
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/accessories.gd
 
-## The base game shows none of its items, so the test brings its own.
+const Worn := preload("res://mods/core/worn.gd")
+const HEROES: Array[String] = ["navij", "ruda", "hex"]
+## The items the test brings, which have no look of their own.
 const SHOWN := {
 	"t_band": {"mounts": ["bracer.L", "forearm_ring.L"]},
 	"t_plate": {"mounts": ["cuirass", "chest"]},
@@ -18,8 +20,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("client")
-	_check("no item of the base game is shown", Content.items.values().filter(Accessories.wearable).map(
-		func(d: ItemDef) -> String: return d.id), [])
+	_check_worn()
 	for id: String in SHOWN:
 		Content.items[id] = ItemDef.new({"id": id}.merged(SHOWN[id]))
 	var hero := Models.player(Palette.solid(Color.RED), Palette.solid(Color.CYAN))
@@ -34,6 +35,74 @@ func _ready() -> void:
 	_check_player()
 	print("[test] accessories: %d failed" % _failed)
 	get_tree().quit(1 if _failed else 0)
+
+
+## The cards of the base game that are worn: each has its model and a place on every hero.
+func _check_worn() -> void:
+	var shown := Content.items.values().filter(Accessories.wearable).map(func(d: ItemDef) -> String: return d.id)
+	shown.sort()
+	var looks := Worn.LOOKS.keys()
+	looks.sort()
+	_check("the cards shown are those with a look", shown, looks)
+	var parts := Models.parts(Worn.MODELS)
+	var known := func(part: String) -> bool:
+		return looks.any(func(id: String) -> bool:
+			return part == id or part.begins_with(id) and part.trim_prefix(id) in ["_hang", "_flap", "_flame", "_spin"])
+	_check("every part in the library belongs to a card", parts.keys().filter(
+		func(part: String) -> bool: return not known.call(part)), [])
+	_check("every card has its model", looks.filter(func(id: String) -> bool:
+		return not parts.keys().any(func(part: String) -> bool: return part.begins_with(id))), [])
+	_check("... and names its file, to be read ahead", looks.filter(func(id: String) -> bool:
+		return Worn.MODELS not in (Content.items[id] as ItemDef).worn_files), [])
+	for hero in HEROES:
+		_check_hero(hero, looks)
+
+
+func _check_hero(hero: String, looks: Array) -> void:
+	var path := Models.path_of(hero)
+	var points := MountPoints.of(path)
+	_check(hero + ": a place for every card", looks.filter(func(id: String) -> bool:
+		return points.assign([id]).is_empty()), [])
+	var model: Node3D = MenuStage.make_hero(path, {}, hero, 1.0, null).node
+	add_child(model)
+	var lost := points.points.values().filter(func(p: MountPoints.Point) -> bool:
+		return p.kind != MountPoints.SHELL and not _has_bone(model, p.bone))
+	_check(hero + ": every point is on something of the model", lost.map(
+		func(p: MountPoints.Point) -> String: return p.id), [])
+	var worn := Accessories.dress(model, path)
+	var bare: Array = []
+	for id: String in looks:
+		worn.show_items({id: 1})
+		var meshes := (worn.get("_nodes")[id] as Array).map(func(n: Node) -> int:
+			return n.find_children("*", "MeshInstance3D", true, false).size())
+		if meshes.any(func(n: int) -> bool: return n == 0):
+			bare.append(id)
+	_check(hero + ": each is worn as its own model", bare, [])
+	var all := {}
+	for id: String in looks:
+		all[id] = 1
+	worn.show_items(all)
+	var taken := {}
+	for at: Array in worn.placed.values():
+		for p: MountPoints.Point in at:
+			taken[p.id] = int(taken.get(p.id, 0)) + 1
+	_check(hero + ": no two in one place", taken.values().max(), 1)
+	print("[test] accessories: %s wears %d of %d at once" % [hero, worn.placed.size(), looks.size()])
+	worn.show_items({"hungry_moons": 3})
+	var moons := func() -> int:
+		return (worn.get("_nodes")["hungry_moons"][0] as Node).find_children("*", "MeshInstance3D", true, false).filter(
+			func(m: MeshInstance3D) -> bool: return m.is_visible_in_tree()).size()
+	_check(hero + ": a moon for each copy", moons.call(), 3)
+	worn.show_items({"hungry_moons": 1})
+	_check(hero + ": ... and one fewer when it goes", moons.call(), 1)
+	model.free()
+
+
+func _has_bone(model: Node3D, bone: String) -> bool:
+	var skeletons := model.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return model.find_child(bone, true, false) != null
+	return (skeletons[0] as Skeleton3D).find_bone(bone) >= 0
 
 
 func _check_points(points: MountPoints, sk: Skeleton3D) -> void:
@@ -97,6 +166,17 @@ func _check_view(sk: Skeleton3D) -> void:
 		c.free()
 	worn.show_items({"t_band": 1})
 	_check("a lost item is gone", worn.placed.keys(), ["t_band"])
+	# Its look on the hero is not its look on the ground.
+	var asked: Array = []
+	var look := func(_world: World, info: Dictionary) -> Node3D:
+		asked.append([info.kind, info.at, info.point])
+		return Node3D.new()
+	Content.items["t_look"] = ItemDef.new({"id": "t_look", "mounts": ["wrist.R"], "worn_view": look})
+	worn.show_items({"t_band": 1, "t_look": 1})
+	_check("a look for the hero alone is worn", asked, [["worn", MountPoints.RING, "wrist.R"]])
+	_check("... and not where the item lies", (Content.items["t_look"] as ItemDef).view.is_valid(), false)
+	Content.items.erase("t_look")
+	worn.show_items({"t_band": 1})
 	_check("... from the polearm too", worn.weapon_copies().size(), 0)
 
 

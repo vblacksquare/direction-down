@@ -318,6 +318,17 @@ by an image-to-3D model and made fit for the game by `tools/blender/fit_structur
 They are modelled three times as large as they stand (`STRUCTURE_SCALE` in `mods/core/altars.gd`).
 `tools/blender/preview_level.py --put` stands them in a level.
 
+## What heroes wear
+
+Seventy cards show on the hero who carries them: the ones that are a thing one can wear (a crown, a mask, a banner, rings, a
+bell on the belt, boots) or that would follow him (moons, skulls, a spirit). Each has a list of places, best first
+(`LOOKS` in `mods/core/worn.gd`); a card that finds all of its places taken is not shown, so a hero never turns into a heap. What
+hangs swings as he runs, cloth streams, candles and censers burn, and farther than 28 m from the camera it all stands still.
+
+The models are one library, `mods/core/models/worn.glb`, carved after the cards' icons by `tools/blender/worn_items.py`. The
+places are measured on the models of Navij, Ruda and Hex by `tools/gen_mounts.gd`: run it again after changing one of them.
+For mods see "Accessories" in [docs/modding.md](docs/modding.md#accessories).
+
 ## How enemies find their way
 
 Ground enemies head straight for their player while the way is clear. When a wall, a drop they can't climb or a

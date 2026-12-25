@@ -67,6 +67,8 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Textured models](#textured-models)
   - [Weapon classes](#weapon-classes)
 - [Accessories](#accessories)
+  - [What a hero wears: `worn_view`](#what-a-hero-wears-worn_view)
+  - [Places](#places)
 - [Looks of your own](#looks-of-your-own)
   - [Models](#models)
   - [A node of your own: `view`](#a-node-of-your-own-view)
@@ -606,7 +608,7 @@ never checked. Private repositories are not supported.
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
@@ -2661,9 +2663,9 @@ effect, animation, kit, skin or achievement (it then replaces the one of today),
 
 ## Accessories
 
-An item shows on the hero only if it asks to, with `mounts` or `particles`; none of the base game's do. It is a
-placeholder in the colour of its rarity: a band round a limb, a plate on the body or the polearm, or a piece of
-armour over the body. `mounts` lists where it may go;
+An item shows on the hero only if it asks to, with `mounts` or `particles`. With a look of its own (`worn_view`, or
+`view`) it is that; without one it is a placeholder in the colour of its rarity: a band round a limb, a plate on the
+body or the polearm, or a piece of armour over the body. `mounts` lists where it may go;
 the first free place is taken, and a name without its side takes both (`"knee_pad"` is `knee_pad.L` and
 `knee_pad.R`). `particles` lists the areas sparks rise from while it is carried:
 
@@ -2674,7 +2676,41 @@ api.item({"id": "my_fire", "rarity": "red", "mounts": ["guard"], "particles": ["
 	"particle_color": Color(1.0, 0.4, 0.1)})  # without a colour: the rarity's
 ```
 
-An item whose places are all taken is not shown, nor are hidden items. Copies share one placeholder.
+An item whose places are all taken is not shown, nor are hidden items. Copies share one place.
+
+Seventy cards of the base game are worn: `mods/core/worn.gd` has a table of them, each with its places, and
+`tools/blender/worn_items.py` carves their models. A mod moves one to another place, or takes it off the heroes (`[]`):
+`api.patch("item", "oath_banner", func(def: ItemDef) -> void: def.mounts = ["lower_back"])`.
+
+### What a hero wears: `worn_view`
+
+Since API 1.30. `worn_view` of an item is a [node of your own](#a-node-of-your-own-view) for the hero alone: where the item
+lies it keeps its picture (`view` is for both). `worn_files` lists the models it needs, to be read as the match loads
+instead of as the item is picked up:
+
+```gdscript
+api.item({"id": "my_lantern", "rarity": "green", "mounts": ["belt_hang", "hip.L"], "worn_files": ["res://mods/my_mod/lantern.glb"],
+	"worn_view": func(_world: World, _info: Dictionary) -> Node3D:
+		var out := Node3D.new()
+		var lantern: Node3D = load("res://mods/my_mod/lantern.glb").instantiate()
+		lantern.basis = Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)  # upright, its +Z out of the body
+		out.add_child(lantern)
+		return out})
+```
+
+`info` has `point` (the id of the place), `at` (its kind), `size`, `scale`, `color` and `def_id`. How the axes lie depends
+on the kind:
+
+| `at` | Axes | `size` |
+| --- | --- | --- |
+| `surface` | Y out of the body, Z up it (on the weapon: toward the blade) | the room there is: width, thickness, height |
+| `ring` | Y along the limb, Z away from the body (on the head, the trunk and the waist: ahead); the origin in the middle of the limb | X and Z: half the width of the limb, Y: the height of the band |
+| `free` | Y up, Z ahead; beside the body, for what floats | - |
+
+The node is drawn `scale` times as big as on Navij: 0.85 on the slender Ruda, 1.5 on Hex. The game tells it how many copies
+there are by `on_copies(n)`, if it has that method, at once and whenever the number changes. In a menu `world` is null.
+
+### Places
 
 Armour slots (`*`: also `.L` and `.R`): `helmet`, `mask`, `gorget`, `cuirass`, `cloak`, `belt`, `trousers`, `pauldron`*,
 `rerebrace`*, `elbow_pad`*, `bracer`*, `glove`*, `thigh_guard`*, `knee_pad`*, `greave`*, `boot`*.
@@ -2682,21 +2718,24 @@ Armour slots (`*`: also `.L` and `.R`): `helmet`, `mask`, `gorget`, `cuirass`, `
 | Part | Points |
 | --- | --- |
 | Head | `crown`, `horn`*, `forehead`, `face`, `eye`*, `cheek`*, `chin`, `temple`*, `ear`*, `back_of_head`, `back_of_head_low` |
-| Neck | `neck`, `neck_low`, `nape`, `throat`, `neck_side`* |
+| Head, since API 1.30 | `crown_band` (a crown sits on it), `brow_band` |
+| Neck | `neck`, `neck_low`, `nape`, `throat`, `neck_side`*, `pendant` (what hangs from the neck lies there; since API 1.30) |
 | Chest and belly | `chest`, `chest_band`, `collar`, `collarbone`*, `pec`*, `ribs`*, `solar_plexus`, `belly`, `belly_low`, `flank`* |
-| Back | `upper_back`, `mid_back`, `lower_back`, `shoulder_blade`*, `lat`*, `kidney`*, `tailbone` |
+| Back | `upper_back`, `mid_back`, `lower_back`, `shoulder_blade`*, `lat`*, `kidney`*, `tailbone`, `back_slant`* (across the back, up to that shoulder, for long things; since API 1.30) |
 | Hips | `waist`, `waist_high`, `belt_front`, `belt_side`*, `belt_back`*, `pocket`*, `buttock`*, `hip`* |
 | Arms | `trapezius`*, `shoulder`*, `shoulder_front`*, `shoulder_back`*, `arm_top`*, `biceps`*, `biceps_low`*, `biceps_front`*, `biceps_outer`*, `triceps`*, `elbow`*, `elbow_inner`*, `forearm`*, `forearm_low`*, `forearm_outer`*, `forearm_inner`*, `wrist`*, `wrist_top`* |
 | Hands | `hand`*, `hand_back`*, `palm`*; for `index`, `middle`, `ring`, `pinky`: `finger_index`*, `finger_index_mid`*, `finger_index_tip`*, `knuckle_index`*, `nail_index`*; `finger_thumb`*, `finger_thumb_tip`*, `nail_thumb`* |
 | Legs | `thigh`*, `thigh_top`*, `thigh_band_low`*, `thigh_front`*, `thigh_outer`*, `thigh_back`*, `thigh_low`*, `knee`*, `knee_side`*, `knee_back`*, `shin`*, `shin_top`*, `shin_band`*, `shin_outer`*, `calf`* |
 | Feet | `ankle`*, `ankle_outer`*, `ankle_inner`*, `foot`*, `foot_band`*, `foot_outer`*, `toes`*, `heel`*, `sole`* |
 | Blade | `blade_tip`, `blade_edge`, `blade_back`, `blade_flat`* (each also `_low` and `_high`: `blade_flat_low.L`), `blade_base`, `blade_band`, `blade_band_high` |
+| Beside him, since API 1.30 | `orbit_01`, `orbit_02`, `orbit_03` |
 | Shaft | `guard`, `guard_front`, `guard_side`*, `socket`, `socket_side`*, `pennant`, `pennant_low`, `shaft_top`, `shaft_upper`, `shaft_mid`, `shaft_lower`, `shaft_bottom`, `shaft_side`*, `butt`, `butt_side`*, `butt_band` |
 
 Rows of thin rings, side by side: name the row and the item takes its first free ring (`"thigh_ring.L"`; without a
 side, one on each leg), or name one (`"thigh_ring_07.L"`). `thigh_ring`* (15), `shin_ring`* (15), `upper_arm_ring`* (10),
 `forearm_ring`* (12), `belly_ring` (8), `chest_ring` (5), `neck_ring` (5), `shaft_ring` (20), `shaft_low_ring` (8),
-`blade_ring` (15).
+`blade_ring` (15). Since API 1.30 the same goes for the places on the belt things hang from, `belt_hang` (8), and for those beside the
+hero, `orbit` (3).
 
 | Areas | |
 | --- | --- |
@@ -2707,8 +2746,13 @@ side, one on each leg), or name one (`"thigh_ring_07.L"`). `thigh_ring`* (15), `
 A mod can also light an area by itself: `AreaParticles.attach(skeleton, MountPoints.of(Models.PLAYER), ["leg.L"], color)`;
 free what it returns to put it out.
 
-Everything is in `mods/core/models/player.mounts.json` and `player.armor.res`, written by `tools/gen_mounts.gd` from
-the model: run it again after rebuilding `player.glb`. Characters without a model of their own share it, so they share the places.
+Every place is measured on the model by `tools/gen_mounts.gd`, which writes it beside the model: Navij's are in
+`mods/core/models/player.mounts.json` and `player.armor.res`; run it again after rebuilding a hero's `.glb` (`-- --only=ruda` for
+one of them). Characters without a model of their own share Navij's, places and all. Since API 1.30 Ruda
+(`ruda.mounts.json`) and Hex (`spider_robot.mounts.json`) have places too, by the same names, but fewer: neither armour nor
+areas, and no weapon to hang things on; Hex has no fingers, ribs or ears. An item with no place there on its list is not shown on them, so
+end the list with a common one (`shoulder.L`, `thigh.R`, `chest`, `mid_back`, `belt_hang`). The model of a hero from a mod gets its places the
+same way, from a `<model>.mounts.json` beside the `.glb`.
 Client switches show them in the menu and in a match: `--show-mounts` every point, `--show-armor` every piece of
 armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not show their items.
 
@@ -2738,7 +2782,7 @@ it, and draws nothing of its own in its place. Your node's own transform stays y
 | `api.enemy` `view` | `kind: "enemy", def_id, slot, elite, height, radius, color` | origin at the feet, facing -Z |
 | `api.projectile` `view` | `kind: "projectile", def_id, radius, color` | -Z along the flight |
 | `api.item` `view` | `kind: "pickup", def_id, rarity, color, height` | the middle of what floats; it turns and bobs |
-| `api.item` `view` on a hero | `kind: "worn", def_id, point, size, color` | at the mount point, on its bone |
+| `api.item` `worn_view`, else `view`, on a hero | `kind: "worn", def_id, point, at, size, scale, color` | at the mount point, on its bone, see [What a hero wears](#what-a-hero-wears-worn_view) |
 | `weapon` `view` | `kind: "held", def_id, player` | the grip at the origin, +Y along the shaft |
 | thrown (`view` of the projectile, else of the weapon) | `kind: "thrown", def_id, player, color` | as in the hand; the point is 1.54 m up |
 | `weapon` `beam_view` | `kind: "beam", def_id, player, color` | at the hand, -Z to the end |
@@ -2755,6 +2799,7 @@ The node is told what happens to it, by whichever of these methods it has:
 | `on_death(info) -> float` | it died or ended: return the seconds to keep the node (0 or nothing: gone at once) |
 | `on_effect(effects)` | an enemy's status effects changed: `{effect id: stacks}` |
 | `on_rate(rate)` | an enemy's pace of time changed |
+| `on_copies(n)` | how many copies of a worn item the hero has (since API 1.30) |
 | `on_beam(from, to)` | a beam moved; without it the node is scaled along -Z by the length, so make it 1 m long |
 | `clip_length(clip) -> float` | how long the node shows an `attack` |
 
