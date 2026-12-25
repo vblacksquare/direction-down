@@ -27,7 +27,7 @@ extends RefCounted
 ##
 ## A horde: with very many enemies after one player (EnemyTactics.horde, the rule "enemy_horde_from"), the plain ones
 ## among them (an ordinary melee walker or climber with nothing happening to it) have no tactics, and the further back in the crowd one is, the less it is simulated: by its
-## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (_horde_step) that
+## rank in distance it takes the full step every step, the full step every few steps, or a cheap one (EnemyThinker.creep) that
 ## follows the path field over plain ground and keeps off cells that are full. How many steps of each kind a tick takes is
 ## bounded (horde_full, horde_near, horde_deep), and with no more than horde_live enemies in all everyone takes the full
 ## step every step, so a crowd of thousands costs little more than one of hundreds. (A member of a swarm with one mind,

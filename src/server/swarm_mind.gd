@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## A member costs less than a single enemy: it makes no decisions of its own, looks for what is in its way a third as
 ## often while nobody of its swarm has found anything, and beyond arm's reach of its player takes the cheap step of a
-## horde (EnemyWorld._horde_step), further off every other step. Under load (LoadControl) the mind takes more: any plain
+## horde (EnemyThinker.creep), further off every other step. Under load (LoadControl) the mind takes more: any plain
 ## melee kind, smaller groups, wider apart, and members think less often still.
 ##
 ## Not for bosses, elites, enemies with a behaviour (the natives' army), guards of camps, those of another side, or what

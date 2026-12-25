@@ -237,11 +237,15 @@ var _pace: PackedFloat32Array
 var _wall: PackedVector2Array
 
 
-## What thinkers write to besides the thoughts and the orders.
+## What thinkers write to in EnemyWorld.
 static func written(e: EnemyWorld) -> Array:
+	var t := e.thoughts
+	var o := e.orders
 	return [e.pos, e.vel, e.yaw, e.moved, e.hp, e.lod_dt, e._next_step, e._rank, e.rooted, e.attack_cd, e.strike_wait,
 		e.follow, e.look_at, e._best, e._since, e._tries, e.fx_time, e.fx_dot_timer, e.barrier, e.barrier_time,
-		e.has_barrier, e.appearing, e.carrier, e.hold_time, e.hold_pull, e.mind._think, e.mind._turn]
+		e.has_barrier, e.mind._think, e.mind._turn,
+		t.todo, t.gen, t.near_sq, t.crew, t.dist, t.way, t.straight,
+		o.marked, o.gen, o.flags, o.every, o.peer, o.dt, o.desired, o.facing, o.at, o.max_top, o.pace, o.wall]
 
 
 func _init() -> void:

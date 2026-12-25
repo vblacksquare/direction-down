@@ -247,7 +247,7 @@ with nothing happening to them) are simulated by their rank in distance:
 
 - the nearest `horde_full` (600, always those within 4 m) take the full step every step;
 - those behind them, out to 15 m at most, take the full step every second or third step;
-- the rest take a cheap step every up to sixth step (`EnemyWorld._horde_step`): straight on or along the path field,
+- the rest take a cheap step every up to sixth step (`EnemyThinker.creep`): straight on or along the path field,
   over plain ground only, kept off cells that are full (one or two bodies a square metre), pushed out of the few
   neighbours it looks at. No climbing, no search for bodies. At a wall, a step or a box it takes the full step instead.
 
