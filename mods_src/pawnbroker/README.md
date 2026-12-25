@@ -12,17 +12,20 @@ percent sign cut through it, and a bouquet she never puts down.
 
 Under half her health she is out of patience: faster, with harder sums and less time for them.
 
+Needs the game 0.2.1 or newer (mod API 1.25).
+
 ## Play it
 
 ```bash
 godot --path . -- --mod-dev=mods_src/pawnbroker --test-boss=pawnbroker
 ```
 
-`--test-boss` has her wait on the first level whatever the draw. Without it she comes as often as any other boss there.
+The game's launch flag `--test-boss=pawnbroker` has her wait on the first level whatever the draw. Without it she comes as
+often as any other boss there.
 
 ## For other mods
 
-The hook `pawnbroker.ask` changes what she asks, one player at a time:
+The hook `pawnbroker.ask` of this mod changes what she asks, one player at a time, for other mods to use:
 
 ```gdscript
 api.on("pawnbroker.ask", func(ctx: Dictionary) -> void:

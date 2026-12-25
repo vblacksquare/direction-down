@@ -3,6 +3,7 @@
 	"name": "The Pawnbroker",
 	"version": "1.0.0",
 	"author": "Direction Down",
+	"repo": "vblacksquare/direction-down-pawnbroker",
 	"api": "1.25",
 	"side": "both",
 	"tags": ["boss", "sound"],
