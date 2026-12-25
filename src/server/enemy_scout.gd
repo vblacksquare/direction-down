@@ -143,7 +143,6 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 	var n := ceili(dist / SwarmNav.PROBE)
 	var dx := flat.x / n / Level.HCELL
 	var dz := flat.y / n / Level.HCELL
-	var heights := _heights
 	var side := _side_cells
 	var x := (p.x + _half) / Level.HCELL
 	var z := (p.z + _half) / Level.HCELL
@@ -153,7 +152,7 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 		z += dz
 		if x < 0.0 or z < 0.0 or x >= side or z >= side:
 			return true
-		var h := heights[int(z) * side + int(x)]
+		var h := _heights[int(z) * side + int(x)]
 		if h - y > rise:
 			return true
 		y = h

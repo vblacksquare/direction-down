@@ -8,8 +8,9 @@ extends RefCounted
 ## (pos_was and the like), and writes only what is its own. A mover calls no hooks, throws no dice and touches no nodes. What it
 ## has to say about others (dues, asked) it hands back, and EnemyWorld sees to it in the order of the slots.
 ##
-## Threads that reach for a member of the same object wait for each other, so every array is held here (take()), and what
-## an EnemyDef says is read from tables by type.
+## Threads that reach for the same array through another object, or put it into a variable of their own, wait for each
+## other, so every array is held here (take()) and used straight from here, and what an EnemyDef says is read from tables
+## by type.
 
 ## Written into orders.flags.
 const STUNNED := 1
@@ -459,17 +460,10 @@ func _move(i: int) -> void:
 ## _held_by: the nearest one in the way it wants to go (`desired`) that is slower than it wants to be. on: the enemy
 ## whose back it stands on.
 func _separation(i: int, on: int, p: Vector3, desired: Vector3) -> Vector3:
-	var pos := _ahead
-	var vel := _vel_was
-	var radii := _radius
-	var heights := _height
-	var weights := _weight
-	var alive := _alive
-	var next := _next
-	var radius := radii[i]
+	var radius := _radius[i]
 	var push_x := 0.0
 	var push_z := 0.0
-	var weight := weights[i]
+	var weight := _weight[i]
 	# Set back a little further than the tolerance: they go on pressing while they are being moved apart.
 	var keep := 1.0 - _overlap * EnemyWorld.AIM
 	var big := radius > EnemyWorld.BIG_RADIUS
@@ -481,7 +475,7 @@ func _separation(i: int, on: int, p: Vector3, desired: Vector3) -> Vector3:
 	var hold := _speed[i] * EnemyWorld.HOLDING_UP
 	var nearest := INF
 	var low := p.y + 0.05
-	var high := p.y + heights[i] - 0.05
+	var high := p.y + _height[i] - 0.05
 	var cx := floori((p.x + _half) / EnemyWorld.CELL)
 	var cz := floori((p.z + _half) / EnemyWorld.CELL)
 	var x0 := cx - 1
@@ -504,18 +498,18 @@ func _separation(i: int, on: int, p: Vector3, desired: Vector3) -> Vector3:
 		for x in range(maxi(x0, 0), mini(x1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
-				var q := pos[j]
+				var q := _ahead[j]
 				var dx := p.x - q.x
 				var dz := p.z - q.z
-				var min_d := radius + radii[j]
+				var min_d := radius + _radius[j]
 				var l2 := dx * dx + dz * dz
 				# Most are not touching: out before anything else is looked at.
-				if l2 >= min_d * min_d or j == i or q.y >= high or q.y + heights[j] <= low or weights[j] < 0.0 \
-						or j == on or _carrier_was[j] == i or alive[j] == 0:
-					j = next[j]
+				if l2 >= min_d * min_d or j == i or q.y >= high or q.y + _height[j] <= low or _weight[j] < 0.0 \
+						or j == on or _carrier_was[j] == i or _alive[j] == 0:
+					j = _next[j]
 					continue
-				var theirs := weights[j]
-				var other := radii[j]
+				var theirs := _weight[j]
+				var other := _radius[j]
 				if l2 < 0.0001:  # on the very same spot: each its own way out
 					dx = cos(i * 2.4) * 0.01
 					dz = sin(i * 2.4) * 0.01
@@ -540,20 +534,20 @@ func _separation(i: int, on: int, p: Vector3, desired: Vector3) -> Vector3:
 							_give = maxf(_give, minf(share * 2.0, 1.0))
 							if deep > deepest:
 								deepest = deep
-								_flee = vel[j]
+								_flee = _vel_was[j]
 						_shift_x += dx * deep * mine
 						_shift_z += dz * deep * mine
 					if big and other < radius and theirs < EnemyWorld.UNMOVABLE:
 						var part := 1.0 - share if weight < EnemyWorld.UNMOVABLE else 1.0
 						dues.append([j, i, dx * deep * part, dz * deep * part])
 				if wants and l < nearest and -(dx * heading.x + dz * heading.y) > l * EnemyWorld.AHEAD_COS \
-						and vel[j].x * heading.x + vel[j].z * heading.y < hold:
+						and _vel_was[j].x * heading.x + _vel_was[j].z * heading.y < hold:
 					nearest = l
 					_held_by = j
 				checked += 1
 				if checked >= most:
 					return Vector3(push_x, 0.0, push_z)
-				j = next[j]
+				j = _next[j]
 	return Vector3(push_x, 0.0, push_z)
 
 
@@ -607,8 +601,6 @@ func _round(i: int, p: Vector3, desired: Vector3, held: int, at: Vector3) -> Vec
 ## A back is stood on with the feet over its middle, but the one it was already on or climbing (`held`)
 ## holds it as long as the two touch: it gets from the side onto the back, and walks off its rim.
 func _scan_bodies(i: int, p: Vector3, np: Vector3, heading: Vector3, ground: float, held: int, max_top: float) -> void:
-	var pos := _pos_was
-	var vel := _vel_was
 	var foot_top := -INF
 	var block_top := -INF
 	var cx := clampi(floori((np.x + _half) / EnemyWorld.CELL), 0, _grid_w - 1)
@@ -623,8 +615,8 @@ func _scan_bodies(i: int, p: Vector3, np: Vector3, heading: Vector3, ground: flo
 		for x in range(maxi(cx - span, 0), mini(cx + span + 1, _grid_w)):
 			var j := _head[z * _grid_w + x]
 			while j >= 0:
-				if j != i and _alive[j] == 1 and _carrier_was[j] != i and vel[j].y <= 0.01 and _appearing[j] <= 0.0:
-					var q := pos[j]
+				if j != i and _alive[j] == 1 and _carrier_was[j] != i and _vel_was[j].y <= 0.01 and _appearing[j] <= 0.0:
+					var q := _pos_was[j]
 					var top := q.y + _height[j]
 					var wide := _radius[j]
 					var dx := q.x - np.x
@@ -637,7 +629,7 @@ func _scan_bodies(i: int, p: Vector3, np: Vector3, heading: Vector3, ground: flo
 							_foot = j
 					elif heading != Vector3.ZERO and top > block_top and q.y <= p.y + EnemyWorld.STEP_UP \
 							and top - ground <= EnemyWorld.PILE_MAX and top <= max_top \
-							and vel[j].x * heading.x + vel[j].z * heading.z < hold:
+							and _vel_was[j].x * heading.x + _vel_was[j].z * heading.z < hold:
 						var touch := wide + radius
 						var fx := q.x - p.x
 						var fz := q.z - p.z
