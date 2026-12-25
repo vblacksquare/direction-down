@@ -715,6 +715,31 @@ def treant_warn_vines(rng, i):
         (rising(move, 0.6), 0.6, 0.25)), size=0.7, wet=0.16)
 
 
+@sound("boss", 2)
+def treant_warn_spit(rng, i):
+    # Something comes up its trunk: wood strains, a thick wet gurgle climbs. Out of its line, or on the move.
+    j = rng.uniform(-0.8, 0.8)
+    s = 1.35
+    gurgle = part(BUBBLES, 0, s, j - 8, 0.2, hp=70, lp=1500) * (0.55 + 0.45 * np.maximum(sine(np.full(samples(s), 9.0 + i), s, 0.0), 0.0))
+    return mix(rng, 1.7, *even(
+        (rising(gurgle, 1.1, 1.8, 1.2), 1.0),
+        (rising(part(SLIME, take(i, 0, 1), 0.9, j - 9, 0.1, lp=1800), 0.7), 0.7, 0.3),
+        (rising(part(GROAN, take(i, 0, 1), s, j - 6, 0.2, lp=1600), 1.0, 1.4, 1.4), 0.6),
+        (rising(part(WOOD_MOVE, take(i, 1, 0), 1.0, j - 9, 0.1, hp=120, lp=2000), 0.7), 0.4, 0.1)), size=0.8, wet=0.17)
+
+
+@sound("boss", 3)
+def treant_spit(rng, i):
+    # Out it comes: a cough as wide as a barrel, and wet lumps after it.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.9, *even(
+        (cut(SPLAT, take(i, 0, 1, 2), 0.7, j - 8, 0.16, lp=2600), 1.0),
+        (part(ROAR, take(i, 0, 1, 0), 0.7, j - 9, 0.03, 0.2, lp=1800), 0.7),
+        (whoosh(GUST, 0.6, 0.1, j - 5, 90, 0.16), 0.6),
+        (cut(TREE, take(i, 0, 1, 2), 0.6, j - 6, 0.14, lp=2600), 0.4, 0.02),
+        (thump(0.5, 130, 42, 0.05, 0.15), 0.8)), size=0.8, wet=0.16)
+
+
 # --- The first boss: the Rotten Tree itself ------------------------------------
 
 def held(x, seconds, fade=0.02):
@@ -1093,6 +1118,30 @@ def keeper_warn_lamp(rng, i):
         (rising(part(ARC, 2, 1.1, -10, 0.1, lp=1800), 0.85), 0.45, 0.3)), size=0.7, wet=0.16)
 
 
+@sound("keeper", 2)
+def keeper_warn_flare(rng, i):
+    # It takes aim with its lamp: three quick strokes of a buoy's bell over a fuse that has caught.
+    j = take(i, 0.0, -1.0)
+    s = 1.5
+    stroke = lambda at, gain: (cut(BELL, 0, 0.7, j - 1, 0.2, hp=200, lp=4200), gain, at)
+    return mix(rng, 1.6, *even(
+        (cut(LEVER, 1, 0.4, -7, 0.1, lp=2800), 1.0),
+        stroke(0.12, 0.55), stroke(0.42, 0.65), stroke(0.72, 0.8),
+        (rising(part(SIZZLE, take(i, 0, 6), s, -5, 0.2, hp=300, lp=4200), 1.35, 1.8, 1.2), 0.7),
+        (rising(part(HUM, 0, s, 1, 0.1, lp=800), 1.3), 0.4)), size=0.9, wet=0.18)
+
+
+@sound("keeper", 3)
+def keeper_flare(rng, i):
+    # A flare pistol the size of a barrel: a short cough of powder, and the flare hissing off.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.7, *even(
+        (cut(FLARE, 0, 0.6, j - 4, 0.12, lp=3600), 1.0),
+        (cut(CANNON, 0, 0.4, j - 1, 0.07, lp=2200), 0.45),
+        (rising(part(SIZZLE, take(i, 1, 5, 7), 0.6, j - 3, 0.02, hp=400, lp=5000), 0.08, 0.6, 2.0), 0.4, 0.03),
+        (thump(0.3, 170, 55, 0.03, 0.08), 0.5)), size=0.6, wet=0.14)
+
+
 @sound("world")
 def tide_horn(rng, i):
     # The harbour's horn, very far off: two long low calls. The sea is coming back.
@@ -1358,6 +1407,56 @@ def guardian_warn_fall(rng, i):
         (thump(0.4, 140, 50, 0.04, 0.12), 0.6),
         (shell, 0.55),
         (part(ROCK, 1, 1.0, j - 5, 0.3, lp=1600), 0.16, 0.3)), size=0.9, wet=0.16)
+
+
+@sound("guardian", 2)
+def guardian_warn_hurl(rng, i):
+    # A block is being torn out of the wall on its back: stone grinds on stone in jerks, mortar gives, and it comes free.
+    j = take(i, 0.0, -1.2)
+    s = 1.55
+    grind = slips(rng, s, points(s, (0, 9), (1.1, 34), (s, 20)), (92, 141, 233, 388), 0.02)
+    return mix(rng, 1.7, *even(
+        (rising(grind[:samples(s)], 1.15, 1.2, 1.6), 0.6),
+        (rising(part(COLLAPSE, take(i, 1, 4), s, j - 6, 0.2, lp=2200), 1.2, 1.5, 1.4), 0.8),
+        (cut(STONE_HAMMER, 0, 0.6, j - 8, 0.16), 0.9),
+        (cut(STONE, 1, 0.7, j - 7, 0.2), 1.0, 1.12),
+        (thump(0.5, 120, 42, 0.05, 0.15), 0.7, 1.12)), size=1.0, wet=0.17)
+
+
+@sound("guardian", 3)
+def guardian_hurl(rng, i):
+    # A block as big as a cart leaves its hand: the air it pushes, and the chain dragged after the arm.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.8, *even(
+        (whoosh(FAST, 0.8, 0.16, j - 12, 60, 0.24), 1.0),
+        (whoosh(GUST, 0.7, 0.14, j - 9, 60, 0.2), 0.7),
+        (cut(CHAIN_HIT, 0, 0.6, j - 8, 0.16, lp=3000), 0.45, 0.08),
+        (part(ROCK, 1, 0.6, j - 6, 0.02, 0.2, lp=2200), 0.3, 0.05),
+        (thump(0.5, 110, 36, 0.06, 0.18), 0.8, 0.04)), size=1.0, wet=0.17)
+
+
+@sound("guardian", 2)
+def guardian_warn_coals(rng, i):
+    # Three strokes of a bellows, each harder, and coals shifting on the grate: three rounds are coming.
+    j = take(i, 0.0, -1.0)
+    stroke = lambda at, gain: (rising(moving(noise(rng, 0.5, -3.0), glide(0.5, (0, 240), (0.3, 760), (0.5, 300)), 1.4), 0.3, 1.4, 1.4), gain, at)
+    return mix(rng, 1.7, *even(
+        stroke(0.0, 0.6), stroke(0.5, 0.8), stroke(1.0, 1.0),
+        (part(ROCK, take(i, 0, 1), 1.4, j - 3, 0.2, hp=200, lp=2600), 0.4, 0.1),
+        (cut(LEVER, 1, 0.4, j - 10, 0.12, lp=2200), 0.9),
+        (rising(part(FIRE, 5, 1.6, -9, 0.3, lp=1500), 1.4), 0.4)), size=1.0, wet=0.17)
+
+
+@sound("guardian", 3)
+def guardian_coals(rng, i):
+    # The furnace blows out a handful of coals: a dull gulp of flame and iron ringing.
+    j = rng.uniform(-1.0, 1.0)
+    return mix(rng, 1.8, *even(
+        (cut(BLAST, 0, 0.6, j - 1, 0.13, lp=2600), 0.9),
+        (cut(FLARE, 1, 0.5, j - 7, 0.12, lp=2600), 0.9),
+        (whoosh(GUST, 0.6, 0.08, j - 6, 80, 0.16), 0.6),
+        (cut(IRON, take(i, 0, 1, 2), 0.6, j - 11, 0.16, lp=2800), 0.35),
+        (thump(0.45, 130, 42, 0.05, 0.14), 0.8)), size=0.9, wet=0.16)
 
 
 @sound("guardian")

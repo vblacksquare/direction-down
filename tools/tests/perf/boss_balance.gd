@@ -177,7 +177,7 @@ func _think(i: int, delta: float) -> void:
 					var away := Vector2(feet.x - c.telegraph.points[0].x, feet.z - c.telegraph.points[0].z).length()
 					if away - radius > 0.0 and away - radius < 2.0:
 						jump = true
-			"vines", "summon":
+			"vines", "summon", "volley":
 				pass
 			_:
 				if c.time > 0.0:

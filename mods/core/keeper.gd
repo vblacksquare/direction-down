@@ -5,9 +5,10 @@ extends RefCounted
 ## Registered like any mod's content; its visuals are keeper_fx.gd.
 ##
 ## Three phases by health, built on the planet's tide. "Ebb": it drives the sea out; claws, the anchor that drags whoever
-## stands in its lane towards it, and water bursting up under the players. "Flood": it calls the sea in over its arena,
-## which slows all but it, and lets the ninth wave loose, which leaves only small dry circles. "Dead water": the sea
-## rises higher, the lamp's beams sweep the arena and a maelstrom drags everybody to the middle.
+## stands in its lane towards it, water bursting up under the players, and flares out of its lamp for those up in the air
+## or far off. "Flood": it calls the sea in over its arena, which slows all but it, and lets the ninth wave loose, which
+## leaves only small dry circles. "Dead water": the sea rises higher, the lamp's beams sweep the arena and a maelstrom
+## drags everybody to the middle.
 ## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the Rotten Tree.
 
 const KeeperFx := preload("keeper_fx.gd")
@@ -26,6 +27,8 @@ const ISLAND := 3.2
 ## The sea over the ground at the boss point in the second and third phase, metres: waded at 60 % of the speed.
 const FLOOD := 0.45
 const DEAD_WATER := 0.65
+## Its lamp, metres from its feet.
+const LAMP := Vector3(0.0, 7.9, -0.9)
 
 var api: ModApi
 
@@ -61,6 +64,10 @@ func _sounds() -> void:
 	for id: String in warnings:
 		api.sound({"id": id, "subtitle": warnings[id][2], "files": take.call(id, warnings[id][0]), "volume_db": warnings[id][1],
 			"pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
+	api.sound({"id": "keeper_warn_flare", "subtitle": "CAPTION_KEEPER_WARN_FLARE", "files": take.call("keeper_warn_flare", 2),
+		"volume_db": -1.0, "pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 110.0})
+	api.sound({"id": "keeper_flare", "files": take.call("keeper_flare", 3), "volume_db": -2.0, "pitch_random": 0.05,
+		"max_voices": 4, "min_interval": 0.08, "priority": 1, "max_distance": 110.0})
 	api.sound({"id": "keeper_swing", "subtitle": "CAPTION_KEEPER_SWING", "files": take.call("keeper_swing", 3), "volume_db": 0.0, "pitch_random": 0.05,
 		"max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
 	api.sound({"id": "keeper_chain", "subtitle": "CAPTION_KEEPER_CHAIN", "files": take.call("keeper_chain", 3), "volume_db": -1.0, "pitch_random": 0.06,
@@ -87,6 +94,9 @@ func _shapes() -> void:
 
 
 func _attacks() -> void:
+	# A signal flare, the warm yellow of its lamp.
+	api.projectile({"id": "keeper_flare", "speed": 29.0, "radius": 0.4, "life": 3.6, "damage_type": "magical",
+		"color": Color(1.0, 0.62, 0.22), "hit_sound": "fireball_impact", "mark": "scorch"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "keeper_warn_blow", "hit_sound": "boss_slam", "mark": "", "shove": true})
 		api.enemy_attack(d)
@@ -103,6 +113,12 @@ func _attacks() -> void:
 		"recover": 0.8, "cooldown": 7.5, "min_range": 5.0, "max_range": 40.0, "knock": -17.0, "knock_up": 5.0,
 		"hit_sound": "keeper_chain", "values": {"length": LANE_LENGTH, "width": LANE_WIDTH}, "shove": false,
 		"strike_view": KeeperFx.dragged})
+	# For whoever is up in the air or far off: signal flares out of its lamp, one after another, each ahead of one who
+	# moves, so that nobody hangs in one place.
+	attack.call({"id": "keeper_flares", "anim": "beacon", "shape": "volley", "projectile": "keeper_flare",
+		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": LAMP, "damage": 12.0, "windup": 1.6, "recover": 0.6,
+		"cooldown": 7.5, "min_range": 8.0, "max_range": 75.0, "knock": 3.0, "knock_up": 2.0, "hit_sound": "keeper_flare",
+		"shove": false, "warn_sound": "keeper_warn_flare"})
 	# The sea bursts up under everybody's feet.
 	attack.call({"id": "keeper_spout", "anim": "spout", "shape": "keeper_spouts", "radius": 2.8, "damage": 26.0,
 		"windup": 1.25, "cooldown": 6.5, "max_range": 60.0, "knock": 3.0, "knock_up": 12.0, "hit_sound": "keeper_spout",
@@ -129,7 +145,7 @@ func _items() -> void:
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)
-	item.call({"id": "keeper_claws", "enemy_attacks": ["keeper_claw", "keeper_anchor"]})
+	item.call({"id": "keeper_claws", "enemy_attacks": ["keeper_claw", "keeper_anchor", "keeper_flares"]})
 	item.call({"id": "keeper_bilge", "enemy_attacks": ["keeper_spout"]})
 	item.call({"id": "keeper_horn", "enemy_attacks": ["keeper_surge"], "stats": {"attack_speed_pct": 10.0}})
 	item.call({"id": "keeper_lamp", "enemy_attacks": ["keeper_beacon", "keeper_maelstrom"],
