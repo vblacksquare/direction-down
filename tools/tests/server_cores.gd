@@ -1,6 +1,6 @@
 extends Node
-## The server's additional cores (ServerCores): work is shared out whole, the clients get the same bytes and the shots
-## fly the same ways on one core and on several, and more are only kept where they help. Exits with code 1 if a check
+## The server's additional cores (ServerCores): work is shared out whole, the enemies step, the clients get the same bytes
+## and the shots fly the same ways on one core and on several, and more are only kept where they help. Exits with code 1 if a check
 ## fails.
 ##
 ## Usage: tools/tests/run_all.sh server_cores
@@ -32,6 +32,7 @@ func _run() -> void:
 		p.set_physics_process(false)
 		p.position = _ground(Vector3(k * 14.0 - 28.0, 0.0, k * 5.0))
 		p.yaw = k * 1.3
+	_check_steps()
 	_check_packets("an ordinary match", 400)
 	_check_shots()
 	_check_packets("a big crowd", EnemyReplicator.SLICE_FROM + 300)
@@ -132,6 +133,82 @@ func _check_trials() -> void:
 		load_control.record(20000)
 	_check("... and it eases off once they did not help", [_world.cores.cores, load_control.level > 0], [1, true])
 	load_control.set_budget(0.0)
+
+
+## A crowd of every kind, with effects on many, after players who walk about: step by step the same on any number of
+## cores, and by the calls that a mod may change (ServerCores.changed).
+func _check_steps() -> void:
+	_world.cores.most = 8
+	var one := _march(1, false)
+	_check("a crowd steps the same each time", _march(1, false) == one, true)
+	_check("... on four cores", _march(4, false) == one, true)
+	_check("... and on eight", _march(8, false) == one, true)
+	_check("... and by calls", _march(1, true) == one, true)
+	_world.cores.changed = false
+	_world.cores.take(1)
+
+	var e := _world.enemies
+	var targets := _world.alive_player_targets()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for i in e.size:
+		e.look_at[i] = 0
+		e._next_step[i] = 0
+		e.pos[i] = _ground(Vector3(rng.randf_range(-70.0, 70.0), 0.0, rng.randf_range(-70.0, 70.0)))
+	e._scout(0, 1, targets)
+	var wrong := 0
+	var looked := [0, 0]
+	for i in e.size:
+		if e.alive[i] == 0:
+			continue
+		var nearest: Array = targets[0]
+		for t: Array in targets:
+			if e.pos[i].distance_squared_to(t[1]) < e.pos[i].distance_squared_to(nearest[1]):
+				nearest = t
+		wrong += int(targets[e.findings.target[i]] != nearest)
+		var way := e.findings.way[i]
+		if way != 0:
+			looked[way - 1] += 1
+			wrong += int((way == 2) != e.nav.blocked(e.defs[e.etype[i]], e.pos[i], nearest[1]))
+	_check("scouts look down many ways, open and not", [looked[0] > 20, looked[1] > 20], [true, true])
+	_check("... and find what the path field would say, and the nearest player", wrong, 0)
+	e.clear()
+
+
+## What each step of the same crowd left behind.
+func _march(cores: int, by_call: bool) -> Array:
+	_world.projectiles.clear()
+	_world.enemies = EnemyWorld.new(_world)
+	_world.rng.seed = 5
+	_world.cores.changed = by_call
+	_world.cores.take(cores)
+	var e := _world.enemies
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var ids := Content.enemies.keys()
+	ids.sort()
+	var effects := Effects.defs().size()
+	for n in 360:
+		var slot := e.spawn(ids[n % ids.size()] if n % 3 == 0 else ["spider", "coast_hopper", "army_herald"][n % 3],
+			_ground(Vector3(rng.randf_range(-40.0, 40.0), 0.0, rng.randf_range(-30.0, 40.0))), {}, 1.0)
+		if n % 6 != 0:
+			e.appearing[slot] = 0.0
+		if n % 2 == 0:
+			e.add_effect(slot, n / 2 % effects, rng.randf_range(0.1, 3.0), 1, 1.0, 0)
+		if n % 41 == 0:
+			_world.set_body({"kind": "enemy", "id": slot}, {"size": 1.8})
+	var out := []
+	for n in 60:
+		for k in PEERS.size():
+			var p: Player = _world.players[PEERS[k]]
+			p.position = _ground(Vector3(k * 14.0 - 28.0 + n * 0.1, 0.0, k * 5.0 - n * 0.05))
+		if n % 20 == 10:
+			for i in range(0, e.size, 9):
+				e.knock(i, Vector3(4.0, 3.0, -2.0))
+		for share in NetConst.ENEMY_TICK_EVERY:
+			e.step(DT, share)
+		out.append(hash([e.alive, e.pos, e.vel, e.yaw, e.hp, e.carrier, e.follow, e.fx_mask, e.fx_time, e.fx_dot_timer]))
+	return out
 
 
 ## Snapshots of a moving crowd, each made on one core and on four from the same state.
