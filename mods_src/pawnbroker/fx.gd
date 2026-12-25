@@ -721,7 +721,10 @@ class Axes extends Node3D:
 		var first := PI if cosine else PI * 0.5
 		var ahead := (first + TAU * maxf(roundf((READ * k - first) / TAU), 0.0)) / k
 		var x := Graph.across(data, ahead)
-		_label(spot(world, data, x + signf(x) * 1.6, ahead) + Vector3(0.0, 1.5, 0.0), "y = cos x" if cosine else "y = sin x", 0.02)
+		var by := spot(world, data, x + signf(x) * 1.6, ahead)
+		# No lower than she stands: beyond the brow of a hill nobody could read it.
+		by.y = maxf(by.y, (data.points[0] as Vector3).y) + 1.7
+		_label(by, "y = cos x" if cosine else "y = sin x", 0.02)
 		var at: Vector3 = Me._caster(world, data)[0]
 		for i in FxMotes.some(12.0, at):
 			var from := spot(world, data, randf_range(-1.0, 1.0), Graph.START + randf_range(-0.6, 1.2))
