@@ -27,6 +27,7 @@ func _physics_process(_delta: float) -> void:
 	_check_placed()
 	_check_terminal()
 	_check_exchanger()
+	_check_safety()
 	_check_panel()
 	await _check_pad()
 	await _check_fit()
@@ -142,6 +143,72 @@ func _check_exchanger() -> void:
 	_check("four exchanges and it is spent", [object.used, p.items.armor_plate], [true, 2])
 
 
+## Nothing hurts a player in the panel for a while, and for a shorter one after it, at the first visit only.
+func _check_safety() -> void:
+	var a := _player(1)
+	var b := _player(2)
+	var first := _place("terminal", Vector3(0, 0, 60))
+	var second := _place("exchanger", Vector3(0, 0, 70))
+	for p: Player in [a, b]:
+		p.hp = p.stats["max_health"]
+		p.motor["invuln_time"] = 0.0
+	_check("before the visit a blow hurts", _hurts(a), true)
+	_world.objects.use(a, first)
+	_check("the first visit is safe for 10 s", [a.motor["invuln_time"], _hurts(a)], [10.0, false])
+	_check("... for the visitor alone", [b.motor["invuln_time"], _hurts(b)], [0.0, true])
+	_world.objects.leave(a, second.id)
+	_check("the closing of another panel is not its own", a.motor["invuln_time"], 10.0)
+	_wait(a, 2.0)
+	_world.objects.leave(a, first.id)
+	_check("closed early, 3 s are left", [a.motor["invuln_time"], _hurts(a)], [3.0, false])
+	_wait(a, 1.0)
+	_world.objects.leave(a, first.id)
+	_check("told of the closing twice, it gives nothing more", a.motor["invuln_time"], 2.0)
+	_wait(a, 2.0)
+	_check("then a blow hurts again", _hurts(a), true)
+	_world.objects.use(a, first)
+	_check("the second visit is not safe", [a.motor["invuln_time"], _hurts(a)], [0.0, true])
+	_world.objects.leave(a, first.id)
+	_check("... nor is what follows it", a.motor["invuln_time"], 0.0)
+	_world.objects.use(b, first)
+	_check("another player's first visit is", b.motor["invuln_time"], 10.0)
+
+	_world.objects.use(a, second)
+	_check("so is the first to another structure", a.motor["invuln_time"], 10.0)
+	_wait(a, 12.0)
+	_check("the safety inside runs out", _hurts(a), true)
+	_world.objects.leave(a, second.id)
+	_check("... and leaving still gives its 3 s", a.motor["invuln_time"], 3.0)
+
+	_world.objects.use(b, second)
+	_wait(b, 1.0)
+	var third := _place("terminal", Vector3(0, 0, 80))
+	_world.objects.use(b, third)
+	_world.objects.leave(b, second.id)
+	_check("a panel opened over another: the late word of the old one takes nothing", b.motor["invuln_time"], 10.0)
+	_world.objects.leave(b, third.id)
+
+	a.motor["invuln_time"] = 20.0
+	var fourth := _place("terminal", Vector3(0, 0, 90))
+	_world.objects.use(a, fourth)
+	_wait(a, 5.0)
+	_world.objects.leave(a, fourth.id)
+	_check("a longer safety of another source stays", a.motor["invuln_time"], 15.0)
+	a.motor["invuln_time"] = 0.0
+
+	var def: MapObjectDef = Content.map_objects.terminal
+	def.safe_inside = 0.0
+	def.safe_after = 0.0
+	var fifth := _place("terminal", Vector3(0, 0, 100))
+	_world.objects.use(a, fifth)
+	var inside: float = a.motor["invuln_time"]
+	_world.objects.leave(a, fifth.id)
+	_check("a mod can switch it off", [inside, a.motor["invuln_time"]], [0.0, 0.0])
+	def.safe_inside = 10.0
+	def.safe_after = 3.0
+	b.motor["invuln_time"] = 0.0
+
+
 func _check_panel() -> void:
 	var p := _player(1)
 	var object := _place("terminal", Vector3(0, 0, 40))
@@ -253,6 +320,21 @@ func _check_fit() -> void:
 
 
 # --- Helpers -----------------------------------------------------------------
+
+## Whether a blow takes health from the player, who gets it back.
+func _hurts(p: Player) -> bool:
+	var before := p.hp
+	Combat.deal(_world, {"kind": "none", "id": 0}, {"kind": "player", "id": p.peer_id}, 1.0, "pure", 0.0)
+	var hurt := p.hp < before
+	p.hp = before
+	return hurt
+
+
+## The match and the player's own timers go on.
+func _wait(p: Player, seconds: float) -> void:
+	_world.run_time += seconds
+	p.motor["invuln_time"] = maxf(float(p.motor["invuln_time"]) - seconds, 0.0)
+
 
 func _player(peer: int) -> Player:
 	var p: Player = _world.players.get(peer)

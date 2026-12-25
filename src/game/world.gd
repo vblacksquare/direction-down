@@ -881,6 +881,7 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	stages.forget(peer_id)
 	replicator.forget(peer_id)
 	scenes.peer_left(peer_id)
+	objects.forget_peer(peer_id)
 	enemies.sides.forget_peer(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
@@ -2177,6 +2178,18 @@ func _c_object_choose(id: int, key: Variant) -> void:
 		objects.choose(players.get(multiplayer.get_remote_sender_id()), id, key)
 
 
+## The panel of an object has been closed (TradePanel).
+func tell_panel_closed(id: int) -> void:
+	if multiplayer.has_multiplayer_peer() and not is_server:
+		_c_object_leave.rpc_id(1, id)
+
+
+@rpc("any_peer", "reliable")
+func _c_object_leave(id: int) -> void:
+	if is_server:
+		objects.leave(players.get(multiplayer.get_remote_sender_id()), id)
+
+
 @rpc("any_peer", "reliable")
 func _c_drop(item_id: String) -> void:
 	if is_server:
@@ -2309,7 +2322,9 @@ func _s_alarms(ids: Array) -> void:
 
 @rpc("authority", "reliable")
 func _s_object_panel(id: int) -> void:
-	TradePanel.open(self, id)
+	# Nothing to show it on (a bot): whoever is not behind a panel is not safe there either.
+	if TradePanel.open(self, id) == null:
+		tell_panel_closed(id)
 
 
 @rpc("authority", "reliable")

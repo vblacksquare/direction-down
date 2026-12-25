@@ -65,6 +65,10 @@ var choices: Callable
 ## anything else is a use: it counts against `uses` and reaches `report` and "object.used" (with "item" and "cost").
 ## It takes the price itself. `key` comes from the client: check it.
 var choose: Callable
+## Seconds nothing hurts the player from the opening of the panel, and from its closing on. Only the first visit of each
+## player to each object is safe, or its door would be a shield; 0 for none.
+var safe_inside := 10.0
+var safe_after := 3.0
 ## Test bots use it.
 var bot := true
 ## Also opened by hitting it (weapons), within hit_radius metres of its centre.
@@ -149,6 +153,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	report = d.get("report", Callable())
 	choices = d.get("choices", Callable())
 	choose = d.get("choose", Callable())
+	safe_inside = maxf(float(d.get("safe_inside", safe_inside)), 0.0)
+	safe_after = maxf(float(d.get("safe_after", safe_after)), 0.0)
 	bot = bool(d.get("bot", true))
 	breakable = bool(d.get("breakable", false))
 	hit_radius = float(d.get("hit_radius", 0.6))

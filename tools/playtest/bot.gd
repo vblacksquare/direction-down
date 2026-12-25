@@ -1145,6 +1145,8 @@ func _use(object: Dictionary) -> int:
 		world.objects.choose(p, object.id, row.key)
 		if def.id == "exchanger":
 			_blacklist["object%d" % object.id] = world.run_time + 60.0
+	# It has no panel to close: the visit ends with the choice.
+	world.objects.leave(p, object.id)
 	return 0
 
 

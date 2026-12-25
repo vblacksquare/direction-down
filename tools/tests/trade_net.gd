@@ -53,6 +53,8 @@ func _run() -> void:
 	_check("an interact opens the panel on the client", _panel() != null, true)
 	if _panel() != null:
 		var panel := _panel()
+		await _until(func() -> bool: return _safe_for() > 0.0)
+		_check("... and nothing hurts the player for longer than after it", _safe_for() > 3.0, true)
 		_check("... with three cards", panel.rows.size(), 3)
 		var item: String = panel.rows[0].item
 		var gold := _world.local_player.gold
@@ -62,6 +64,9 @@ func _run() -> void:
 		_check("... shown as sold", str(panel.rows[0].note).begins_with("Продано"), true)
 		_check("... and paid for", _world.local_player.gold < gold, true)
 		panel.close()
+		await _until(func() -> bool: return _safe_for() <= 3.0)
+		_check("closing it leaves the player safe for a moment", _safe_for() > 0.0, true)
+		await _until(func() -> bool: return _safe_for() <= 0.0)
 	_check("the terminal stays for the rest", terminal.get("used", true), false)
 
 	await _say("eval world.give_item(world.players.values()[0], \"armor_plate\", 1)")
@@ -102,6 +107,11 @@ func _open(kind: String) -> Dictionary:
 	await _until(func() -> bool: return _world.local_player.position.distance_to(object.pos) < 2.4)
 	await _say("eval world.objects.use(world.players.values()[0], world.objects.list[%d])" % object.id)
 	return _world.objects.list[object.id]
+
+
+## Seconds of invulnerability left to the player, as the server told the client.
+func _safe_for() -> float:
+	return float(_world.local_player.motor["invuln_time"])
 
 
 func _panel() -> TradePanel:

@@ -182,6 +182,7 @@ func close() -> void:
 	if _closing or is_queued_for_deletion():
 		return
 	name = "TradePanelClosing"
+	world.tell_panel_closed(object_id)
 	if Input.is_action_pressed("interact"):
 		_closing = true
 		visible = false
