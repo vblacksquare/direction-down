@@ -156,6 +156,7 @@ func _run_server() -> void:
 	world.keeper.path = "" if going_on.refuse != "" else RunSave.server_path(Net.args)
 	world.entered.connect(console.player_entered)
 	world.load_control.set_budget(settings.tick_budget_ms)
+	world.cores.set_wish(settings.cores)
 	# Only the game's own local server has a host: the game handed it the secret.
 	var secret := OS.get_environment(Net.HOST_SECRET_ENV) if Net.has_arg("local") else ""
 	OS.unset_environment(Net.HOST_SECRET_ENV)

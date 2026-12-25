@@ -96,6 +96,66 @@ static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vecto
 	return b
 
 
+## encode_record() of the living enemies in the slots from .. to - 1 (`from` a multiple of 8): [records, a hash of each,
+## the living slots, the alive mask], the first two empty and 0 for the dead. What is ordinary about an enemy is written
+## here without a call: that is quicker, and threads that call the same functions all the time wait for each other.
+static func encode_slots(e: EnemyWorld, level: Level, from: int, to: int) -> Array:
+	var alive := e.alive
+	var gens := e.gen
+	var types := e.etype
+	var pos := e.pos
+	var yaw := e.yaw
+	var hp := e.hp
+	var max_hp := e.max_hp
+	var attacks := e.attack_count
+	var elite := e.elite
+	var sizes := e.size_code
+	var times := e.time_code
+	var appearing := e.appearing
+	var heights := level.heights
+	var side := level._hsize
+	var half := level.outer_half
+	var records: Array[PackedByteArray] = []
+	var keys := PackedInt64Array()
+	var live: Array[int] = []
+	var mask := PackedByteArray()
+	records.resize(to - from)
+	keys.resize(to - from)
+	mask.resize((to - from + 7) >> 3)
+	for i in range(from, to):
+		if alive[i] == 0:
+			continue
+		var at := i - from
+		live.append(i)
+		mask[at >> 3] |= 1 << (at & 7)
+		var p := pos[i]
+		var qx := clampi(roundi(p.x * SCALE), -32768, 32767)
+		var qz := clampi(roundi(p.z * SCALE), -32768, 32767)
+		var cx := floori((qx / SCALE + half) / Level.HCELL)
+		var cz := floori((qz / SCALE + half) / Level.HCELL)
+		var b: PackedByteArray
+		if elite[i] > 0 or sizes[i] != CODE_ONE or times[i] != CODE_ONE or appearing[i] > 0.0 \
+				or cx < 0 or cz < 0 or cx >= side or cz >= side:
+			b = encode_record(level, i, gens[i], types[i], p, yaw[i], hp[i] / maxf(max_hp[i], 0.001), attacks[i], elite[i],
+				sizes[i], times[i], appearing[i] > 0.0)
+		else:
+			var has_y := absf(heights[cz * side + cx] - p.y) > Y_TOLERANCE
+			b = PackedByteArray()
+			b.resize(RECORD_SIZE_WITH_Y if has_y else RECORD_SIZE)
+			b.encode_u16(0, i | (HAS_Y if has_y else 0))
+			b[2] = gens[i]
+			b[3] = types[i]
+			b.encode_s16(4, qx)
+			b.encode_s16(6, qz)
+			b[8] = int(fposmod(yaw[i], TAU) / TAU * 256.0) % 256
+			b[9] = (attacks[i] & 3) << ATTACK_SHIFT | roundi(clampf(hp[i] / maxf(max_hp[i], 0.001), 0.0, 1.0) * HEALTH_MAX)
+			if has_y:
+				b.encode_s16(10, clampi(roundi(p.y * SCALE), -32768, 32767))
+		records[at] = b
+		keys[at] = hash(b)
+	return [records, keys, live, mask]
+
+
 ## Writes a move (MOVE_SIZE bytes, MOVE_SIZE_WITH_Y with `y`) at `o`. dx, dz: from the packet's origin, in steps of
 ## 1 / SCALE. y: NAN for one on the level.
 static func write_move(b: PackedByteArray, o: int, slot: int, dx: int, dz: int, yaw: float, gen: int, y: float) -> void:

@@ -3,7 +3,7 @@ extends "res://tools/tests/perf/sim.gd"
 ## mean and the 99th percentile of the whole tick (--load=N: as an overloaded server runs it, LoadControl.LEVELS),
 ## then times the parts inside EnemyWorld.step on the last state, the bytes sent and a checksum of the state.
 ##
-## Usage: tools/tests/perf.sh server [enemies] [ticks]
+## Usage: tools/tests/perf.sh server [enemies] [ticks] [players] [--cores=N]
 
 const REPEAT := 30
 

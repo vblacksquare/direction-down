@@ -17,6 +17,9 @@ extends RefCounted
 ## Up to SLICE_FROM every record is encoded once a snapshot and shared, every enemy is looked at for every client, and
 ## one has changed when its record has (_all_for). The above is _crowd_for, a path of its own so that a small match pays
 ## nothing for it.
+##
+## Both the encoding and the clients are shared out among the server's cores when it has taken more than one (ServerCores):
+## nothing here depends on what is written for another client.
 
 ## Bytes of enemy data per client per snapshot (30 snapshots per second).
 const DEFAULT_BUDGET := 900
@@ -94,37 +97,87 @@ func prepare() -> void:
 	var e := world.enemies
 	_snapshot += 1
 	_small = e.alive_count <= SLICE_FROM
-	_records.resize(e.size)
 	_encoded.resize(e.size)
-	_keys.resize(e.size)
 	_live.clear()
 	_mask = PackedByteArray()
+	if _small:
+		_encode_all()
+		return
+	_records.resize(e.size)
 	_mask.resize((e.size + 7) >> 3)
 	for i in e.size:
-		if e.alive[i] == 0:
-			continue
-		_live.append(i)
-		_mask[i >> 3] |= 1 << (i & 7)
-		if _small:  # written out, not _record: a call for every enemy adds up
-			var r := EnemyCodec.encode_record(world.level, i, e.gen[i], e.etype[i], e.pos[i], e.yaw[i],
-				e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i],
-				e.appearing[i] > 0.0)
-			_records[i] = r
-			_keys[i] = hash(r)
+		if e.alive[i] == 1:
+			_live.append(i)
+			_mask[i >> 3] |= 1 << (i & 7)
 
 
-func _record(i: int) -> PackedByteArray:
-	if _encoded[i] != _snapshot:
-		var e := world.enemies
-		_records[i] = EnemyCodec.encode_record(world.level, i, e.gen[i], e.etype[i], e.pos[i], e.yaw[i],
-			e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i],
-			e.appearing[i] > 0.0)
+## Every record at once. On several cores each encodes a stretch of the slots, eight at a time so that no two share a byte
+## of the mask.
+func _encode_all() -> void:
+	var e := world.enemies
+	var level := world.level
+	var parts: Array = []
+	parts.resize(world.cores.hands())
+	world.cores.split((e.size + 7) >> 3, func(from: int, to: int, hand: int) -> void:
+		parts[hand] = EnemyCodec.encode_slots(e, level, from * 8, mini(to * 8, e.size)))
+	_records.clear()
+	_keys.clear()
+	for part: Variant in parts:
+		if part != null:
+			_records.append_array(part[0])
+			_keys.append_array(part[1])
+			_live.append_array(part[2])
+			_mask.append_array(part[3])
+
+
+## The packets of all `peers` for this snapshot, in their order: packets_for() of each. `viewers`: whose eyes each sees by.
+func packets_for_all(peers: Array, viewers: Array, tick: int) -> Array:
+	var out: Array = []
+	out.resize(peers.size())
+	if not world.cores.on() or peers.size() < 2:
+		for k in peers.size():
+			out[k] = packets_for(peers[k], viewers[k], tick)
+		return out
+	# What touches nodes, or what the clients share, is done before.
+	var clients: Array = []
+	var from := PackedVector3Array()
+	var yaw := PackedFloat64Array()
+	for k in peers.size():
+		clients.append(_client(peers[k]))
+		from.append((viewers[k] as Player).position)
+		yaw.append((viewers[k] as Player).yaw)
+	world.cores.split(peers.size(), func(first: int, end: int, _hand: int) -> void:
+		for k in range(first, end):
+			out[k] = _all_for(clients[k], from[k], yaw[k], tick) if _small \
+				else _crowd_for(clients[k], from[k], yaw[k], tick, false))
+	return out
+
+
+## The record of the enemy in slot `i`, encoded once a snapshot. keep: false on several threads, where none may write what
+## all read.
+func _record(i: int, keep: bool) -> PackedByteArray:
+	if keep and _encoded[i] == _snapshot:
+		return _records[i]
+	var e := world.enemies
+	var r := EnemyCodec.encode_record(world.level, i, e.gen[i], e.etype[i], e.pos[i], e.yaw[i],
+		e.hp[i] / maxf(e.max_hp[i], 0.001), e.attack_count[i], e.elite[i], e.size_code[i], e.time_code[i],
+		e.appearing[i] > 0.0)
+	if keep:
+		_records[i] = r
 		_encoded[i] = _snapshot
-	return _records[i]
+	return r
 
 
 ## Packets for one client. The first carries the alive mask, unless it is so big that it has packets of its own.
 func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]:
+	var c := _client(peer)
+	if _small:
+		return _all_for(c, viewer.position, viewer.yaw, tick)
+	return _crowd_for(c, viewer.position, viewer.yaw, tick)
+
+
+## What `peer` has been sent so far, with room for every enemy, ready for the path this snapshot takes.
+func _client(peer: int) -> Dictionary:
 	var c: Dictionary = _clients.get_or_add(peer, {
 		"priority": PackedFloat32Array(), "gen": PackedInt32Array(), "key": PackedInt64Array(), "pos": PackedVector3Array(),
 		"yaw": PackedFloat32Array(), "hp": PackedFloat32Array(), "attacks": PackedByteArray(), "tick": PackedInt32Array(),
@@ -145,32 +198,31 @@ func packets_for(peer: int, viewer: Player, tick: int) -> Array[PackedByteArray]
 	if _small:
 		c.small = true
 		c.floor = 1.0
-		return _all_for(c, viewer, tick)
-	if c.small:
+	elif c.small:
 		# What a move is told against was not kept: everyone in full once.
 		c.small = false
 		var full: PackedInt32Array = c.full
 		full.fill(-FULL_TICKS)
 		c.full = full
-	return _crowd_for(c, viewer, tick)
+	return c
 
 
 ## Every enemy, every snapshot. _crowd_for says the same with more to it.
-func _all_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArray]:
+func _all_for(c: Dictionary, from: Vector3, yaw: float, tick: int) -> Array[PackedByteArray]:
 	var priority: PackedFloat32Array = c.priority
 	var sent_gen: PackedInt32Array = c.gen
 	var sent_key: PackedInt64Array = c.key
 	var sent_tick: PackedInt32Array = c.tick
 	var interval: PackedByteArray = c.interval
 	var e := world.enemies
-	var from := viewer.position
-	var forward := PlayerMotor.aim_dir(viewer.yaw, 0.0)
+	var forward := PlayerMotor.aim_dir(yaw, 0.0)
 	var queue := PackedInt64Array()
 	# Read only here: held in variables of their own, since this runs for every enemy and every client, and a member
 	# of another object is slower to reach.
 	var pos := e.pos
 	var gens := e.gen
 	var keys := _keys
+	var records := _records
 	for i in _live:
 		var gain := NEW_PRIORITY
 		if sent_gen[i] == gens[i]:
@@ -194,7 +246,7 @@ func _all_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArray
 	var used := packet.size()
 	for k in range(queue.size() - 1, -1, -1):
 		var i := queue[k] & ((1 << _SLOT_BITS) - 1)
-		var r := _records[i]
+		var r := records[i]
 		if used + r.size() > budget:
 			break
 		if packet.size() + r.size() > MAX_PACKET:
@@ -209,9 +261,9 @@ func _all_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArray
 		priority[i] = 0.0
 		# The same bounds as the time EnemyView spreads a step over.
 		interval[i] = clampi(tick - sent_tick[i], NetConst.SNAPSHOT_EVERY, LagCompensation.MAX_REWIND_TICKS) \
-			if sent_gen[i] == e.gen[i] else NetConst.SNAPSHOT_EVERY
-		sent_gen[i] = e.gen[i]
-		sent_key[i] = _keys[i]
+			if sent_gen[i] == gens[i] else NetConst.SNAPSHOT_EVERY
+		sent_gen[i] = gens[i]
+		sent_key[i] = keys[i]
 		sent_tick[i] = tick
 	packet.encode_u16(1, count)
 	packets.append(packet)
@@ -227,7 +279,7 @@ func _all_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArray
 
 
 ## The same in a big crowd (SLICE_FROM and up): the far ones in turns, moves, and more room.
-func _crowd_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArray]:
+func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool = true) -> Array[PackedByteArray]:
 	var priority: PackedFloat32Array = c.priority
 	var sent_gen: PackedInt32Array = c.gen
 	var sent_pos: PackedVector3Array = c.pos
@@ -238,8 +290,7 @@ func _crowd_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArr
 	var sent_full: PackedInt32Array = c.full
 	var interval: PackedByteArray = c.interval
 	var e := world.enemies
-	var from := viewer.position
-	var forward := PlayerMotor.aim_dir(viewer.yaw, 0.0)
+	var forward := PlayerMotor.aim_dir(yaw, 0.0)
 	var queue := PackedInt64Array()
 	var live := _live.size()
 	# The near ones are gathered first, every snapshot, and the rest in turns.
@@ -323,7 +374,7 @@ func _crowd_for(c: Dictionary, viewer: Player, tick: int) -> Array[PackedByteArr
 			buffered += 1
 			used += cost
 		else:
-			var r := _record(i)
+			var r := _record(i, keep)
 			if used + r.size() > room:
 				cut = priority[i]
 				break

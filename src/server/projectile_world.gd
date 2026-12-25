@@ -54,14 +54,19 @@ var returning := PackedByteArray()
 var data: Array[Dictionary] = []
 ## World.encode_ref of the bodies each has hit: it goes through them if it flies on.
 var met: Array[Dictionary] = []
+## The index each had when `ahead` looked at them, -1 for one fired since.
+var place := PackedInt32Array()
+## On more than one core: which of them meet nothing this tick.
+var ahead: ProjectileAhead
 var _next_id := 0
 ## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
-var _near: Dictionary = {}
+var near: Dictionary = {}
 var _indexed := -1
 
 
 func _init(p_world: World) -> void:
 	world = p_world
+	ahead = ProjectileAhead.new(self)
 	defs = ProjectileMotion.type_table()
 	for i in defs.size():
 		type_of[defs[i].id] = i
@@ -111,6 +116,7 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 	returning.append(0)
 	data.append(ctx.data)
 	met.append({})
+	place.append(-1)
 	count += 1
 	world.counters.projectiles += 1
 	world.push_event(["proj", id, t, ctx.position, ctx.velocity, ctx.gravity, ctx.life, owner[count - 1],
@@ -142,6 +148,10 @@ func step(dt: float) -> void:
 	var targets := world.alive_player_targets()
 	var steered := Hooks.has_handlers("projectile.fly")
 	_indexed = -1
+	if steered:
+		ahead.drop()
+	else:
+		ahead.look(dt, targets)
 	var i := 0
 	while i < count:
 		if _fly(i, dt, targets, steered):
@@ -174,7 +184,11 @@ func _fly(i: int, dt: float, targets: Array, steered: bool) -> bool:
 		if stopped:
 			return _finish(i, "stopped")
 	var steps := maxi(1, ceili(vel[i].length() * dt / SUBSTEP))
-	var sdt := dt / steps
+	if ahead.flies_on(i):
+		pos[i] = ahead.at
+		vel[i] = ahead.velocity
+		steps = 0
+	var sdt := dt / maxi(steps, 1)
 	for s in steps:
 		var from := pos[i]
 		var m := ProjectileMotion.advance(from, vel[i], gravity[i], sdt)
@@ -304,11 +318,10 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 				best = e
 				best_gap = gap
 	else:
-		if _indexed != enemies.born:
-			_index()
+		index_enemies()
 		for cz in range(floori((p.z - far) / INDEX_CELL), floori((p.z + far) / INDEX_CELL) + 1):
 			for cx in range(floori((p.x - far) / INDEX_CELL), floori((p.x + far) / INDEX_CELL) + 1):
-				for e: int in _near.get(cz * INDEX_ROW + cx, []):
+				for e: int in near.get(cz * INDEX_ROW + cx, []):
 					if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 						continue
 					var q := enemies.pos[e]
@@ -357,18 +370,21 @@ func _side_body(i: int, p: Vector3, r: float) -> Dictionary:
 	return {}
 
 
-func _index() -> void:
+## Sorts the living enemies into squares, unless that has been done this tick and nobody came since.
+func index_enemies() -> void:
 	var enemies := world.enemies
+	if _indexed == enemies.born:
+		return
 	_indexed = enemies.born
-	_near.clear()
+	near.clear()
 	for e in enemies.size:
 		if enemies.alive[e] == 0:
 			continue
 		var q := enemies.pos[e]
 		var key := floori(q.z / INDEX_CELL) * INDEX_ROW + floori(q.x / INDEX_CELL)
-		var list: Variant = _near.get(key)
+		var list: Variant = near.get(key)
 		if list == null:
-			_near[key] = [e]
+			near[key] = [e]
 		else:
 			(list as Array).append(e)
 
@@ -470,4 +486,4 @@ func _resize(size: int) -> void:
 
 ## Every per-projectile array (packed arrays are references inside a Variant: changing these changes the members).
 func _columns() -> Array:
-	return [ptype, pid, pos, vel, age, damage, gravity, life, scale, owner, by_player, team, returning, data, met]
+	return [ptype, pid, pos, vel, age, damage, gravity, life, scale, owner, by_player, team, returning, data, met, place]
