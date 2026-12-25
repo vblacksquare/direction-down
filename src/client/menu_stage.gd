@@ -172,9 +172,7 @@ static func make_hero(path: String, p_rig: Dictionary, character: String, p_size
 		return {}
 	Skins.paint(node, wear)
 	if Accessories.showing_all():
-		var skeletons := node.find_children("*", "Skeleton3D", true, false)
-		if not skeletons.is_empty():
-			Accessories.attach(skeletons[0], path)
+		Accessories.dress(node, path)
 	var anim := Models.animation_player(node)
 	var moves := PlayerAnimator.new(anim, character) if anim else null
 	var walks := WalkerRig.make(node, p_rig)

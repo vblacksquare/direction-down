@@ -72,6 +72,7 @@ const RequiemPack := preload("requiem_pack.gd")
 const BastionPack := preload("bastion_pack.gd")
 const RelicsPack := preload("relics_pack.gd")
 const VowsPack := preload("vows_pack.gd")
+const Worn := preload("worn.gd")
 const Seekers := preload("seekers.gd")
 const CardLooks := preload("card_looks.gd")
 const InnatePack := preload("innate_pack.gd")
@@ -541,6 +542,7 @@ func _register_items() -> void:
 	BastionPack.register(api)
 	RelicsPack.register(api)
 	VowsPack.register(api)
+	Worn.register()
 	UnlockContent.new(api).register()
 
 

@@ -1,18 +1,22 @@
 class_name MountPoints
 extends RefCounted
 ## The places on a model where accessories go (the wrist, the nape, the blade's flat...), read from
-## <model>.mounts.json next to the .glb, the slots armour takes and the areas particles rise from. For the hero tools/gen_mounts.gd writes that file. Nothing here knows
-## about heroes: any model with a skeleton can have one.
+## <model>.mounts.json next to the .glb, the slots armour takes and the areas particles rise from. For the heroes
+## tools/gen_mounts.gd writes those files. Nothing here knows about heroes: any model can have one, and the same names
+## stand for the same places on each, as far as it has them.
 
 const BODY := "body"
 const WEAPON := "weapon"
 const ARMOR := "armor"
 ## An accessory lies on the surface: the point's Y looks out of it, its Z up the body (or toward the blade).
 const SURFACE := "surface"
-## An accessory goes round a limb: the point's Y runs along the limb.
+## An accessory goes round a limb: the point's Y runs along the limb, its Z looks away from the body (on the head and the
+## waist: ahead).
 const RING := "ring"
 ## A piece of armour: a mesh over the body, bending with it (armor_mesh).
 const SHELL := "shell"
+## Nothing is there: a place beside the body for what floats round it. The point's Y looks up, its Z ahead.
+const FREE := "free"
 
 
 class Point:
@@ -20,14 +24,17 @@ class Point:
 	var id := ""
 	## BODY, WEAPON or ARMOR.
 	var part := BODY
-	## SURFACE, RING or SHELL (which has no bone, transform or size).
+	## SURFACE, RING, FREE or SHELL (which has no bone, transform or size).
 	var kind := SURFACE
+	## A bone of the skeleton, or a node of a model that has none.
 	var bone := ""
 	## In the bone's space.
 	var transform := Transform3D()
 	## Metres. SURFACE: the room there is, width, thickness, height. RING: half the limb's width,
 	## the band's height (0: as it looks best), half the limb's depth.
 	var size := Vector3.ONE
+	## How big things made for a human body are drawn here (ItemDef.worn_view and .view).
+	var scale := 1.0
 
 
 ## A part of the surface: samples of it, evenly spread.
@@ -150,6 +157,7 @@ func _read(path: String) -> void:
 		var q: Array = d.rotation
 		p.transform = Transform3D(Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()), _vector(d.position))
 		p.size = _vector(d.size)
+		p.scale = float(d.get("scale", 1.0))
 	_armor_path = path.trim_suffix(".mounts.json") + ".armor.res"
 	for d: Dictionary in data.get("areas", []):
 		if d.has("of"):

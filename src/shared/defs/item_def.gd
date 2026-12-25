@@ -93,6 +93,12 @@ var particle_color := Color(0, 0, 0, 0)
 ## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: drawn as this node where it lies and where it
 ## is worn (`mounts`), in place of the picture and the placeholders (docs/modding.md, "A node of your own").
 var view := Callable()
+## func(world: World, info: Dictionary) -> Node3D. Clients, looks only: what a hero wears at the item's place (`mounts`),
+## before `view`; where the item lies it keeps its picture (docs/modding.md, "Accessories").
+var worn_view := Callable()
+## The models `worn_view` takes its look from ("res://….glb"), read while a match loads instead of as the first one is
+## picked up.
+var worn_files: Array = []
 var mod_id := ""
 
 
@@ -135,6 +141,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	particles = d.get("particles", [])
 	particle_color = d.get("particle_color", particle_color)
 	view = d.get("view", view)
+	worn_view = d.get("worn_view", worn_view)
+	worn_files = d.get("worn_files", worn_files)
 	enemy_attacks = d.get("enemy_attacks", [])
 	mod_id = p_mod_id
 
