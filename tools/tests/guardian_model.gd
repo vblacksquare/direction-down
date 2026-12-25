@@ -12,7 +12,7 @@ const DT := 1.0 / 30.0
 ## Every attack of the Guardian; the beams last, so their clips loop and end.
 const ATTACKS := ["guardian_arrival", "guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap",
 	"guardian_unchain", "guardian_toll", "guardian_masonry", "guardian_flail", "guardian_vault", "guardian_ignite",
-	"guardian_quake", "guardian_erupt", "guardian_gaze", "guardian_crown"]
+	"guardian_quake", "guardian_erupt", "guardian_gaze", "guardian_crown", "guardian_hurl", "guardian_coals"]
 
 var _world: World
 var _player: Player
@@ -77,7 +77,7 @@ func _check_timings() -> void:
 			continue
 		_check("... which strikes with the telegraph", _anim.socket_of(attack.anim).get("time", -1.0),
 			attack.windup, 0.001)
-		if attack.shape == "beams":
+		if attack.shape == "beams" or attack.duration > 0.0 and attack.shape == "volley":
 			var loop: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_loop")
 			var end: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_end")
 			_check("... loops while active", loop != null and loop.loop, true)
@@ -187,7 +187,7 @@ func _check_views() -> void:
 		_run(float(t.windup))
 		if attack.strike_view.is_valid():
 			_check("... its strike is seen", _world.fx_root().get_child_count() > effects, true)
-		if attack.shape == "beams":
+		if attack.shape == "beams" or attack.duration > 0.0 and attack.shape == "volley":
 			_check("... and it loops while it lasts", _clip(slot), _anim.clips[attack.anim + "_loop"])
 		_boss_view.end_telegraphs([t.id])
 		_world.enemy_attacks.end_casts()

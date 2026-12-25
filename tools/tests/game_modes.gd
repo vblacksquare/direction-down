@@ -1,6 +1,6 @@
 extends Node
 ## Game modes of mods (ModApi.mode) and going from level to level in a run (World.change_level), on a real World with
-## mods_src/example_journey: what a mode switches off, that its handlers rest while another is played, what stays and what
+## tools/tests/mods/example_journey: what a mode switches off, that its handlers rest while another is played, what stays and what
 ## goes when the level changes, and that a client builds the very same one. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/game_modes.gd
@@ -16,7 +16,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("server")
-	Mods._activate(ModInfo.from_file("res://mods_src/example_journey/mod.json"))
+	Mods._activate(ModInfo.from_file("res://tools/tests/mods/example_journey/mod.json"))
 	_api = Mods._instances.back().api
 	# Small levels: this test builds several.
 	_api.on("level.rules", func(ctx: Dictionary) -> void: ctx.rules.merge({"map_blocks": 15, "ring_blocks": 2, "target_min_distance": 40.0}, true))

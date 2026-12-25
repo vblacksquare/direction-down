@@ -6,8 +6,8 @@ class_name ModStubs
 const ALWAYS := ["ModApi", "ModBase", "ModInfo"]
 ## Classes mods lean on besides the promised ones: declared so that an author's editor knows them. Being here promises
 ## nothing (StableApi does).
-const ALSO := ["EnemyTurn", "LevelAtmosphere", "LevelGenerator", "ModFiles", "ModelView", "NetConst", "Palette",
-	"ProjectileMotion", "ShipBay", "ShipBayView", "UiStyle"]
+const ALSO := ["EnemyTurn", "ItemTriggers", "LevelAtmosphere", "LevelGenerator", "ModFiles", "ModelView", "NetConst",
+	"Palette", "ProjectileMotion", "ShipBay", "ShipBayView", "UiStyle"]
 ## The game's singletons a mod's code names: declared, and listed in the project, so that an editor knows them.
 const SINGLETONS := {"Content": "res://src/autoload/content.gd", "Hooks": "res://src/autoload/hooks.gd",
 	"Mods": "res://src/autoload/mods.gd", "Music": "res://src/autoload/music.gd", "Net": "res://src/autoload/net.gd",

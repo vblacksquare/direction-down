@@ -160,7 +160,7 @@ static func _boss_changed(ctx: Dictionary) -> void:
 static func dies(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
 	var yaw: float = death.yaw
-	var size := Dials.of("enemy_size")
+	var size := float(death.get("scale", Dials.of("enemy_size")))
 	var later := Later.new()
 	world.fx_root().add_child(later)
 	var at_side := func(side: float, ahead: float) -> Vector3:
@@ -179,7 +179,7 @@ static func dies(world: World, death: Dictionary) -> bool:
 		var p: Vector3 = at_side.call(0.0, 2.0)
 		_play(world, "treant_eruption", {"position": p, "radius": 5.5 * size, "force": 1.1})
 		Sfx.play_at("treant_erupt", p, 1.0)
-		GroundMarks.press(p, 7.0)
+		GroundMarks.press(p, 7.0 * size)
 		_play(world, "treant_shafts", {"position": p, "radius": 4.0 * size, "count": 9, "height": 8.0 * size, "seconds": 2.4})
 		world.leave_mark("crater", _floor(world, p), Vector2.ONE * 10.0 * size, yaw)
 		_shake(world, p, 1.0, 70.0))
@@ -232,7 +232,8 @@ static func slam(world: World, data: Dictionary) -> void:
 	var radius: float = data.radius
 	_play(world, "treant_eruption", {"position": at, "radius": radius, "force": 1.0})
 	_play(world, "treant_cracks", {"position": at, "radius": radius + 2.5, "grow": 0.18, "hold": 1.6})
-	_play(world, "treant_shafts", {"position": at, "radius": radius, "count": 12, "height": 5.0, "seconds": 1.1})
+	_play(world, "treant_shafts", {"position": at, "radius": radius, "count": 12, "height": 5.0 * float(data.get("size", 1.0)),
+		"seconds": 1.1})
 	for i in 6:
 		var a := TAU * i / 6.0 + randf() * 0.6
 		world.leave_mark("crater", _floor(world, at + _way(a) * radius * 0.6), Vector2.ONE * radius * 0.9, a)
@@ -251,7 +252,7 @@ static func rooting(world: World, data: Dictionary) -> void:
 		var p := _floor(world, at + (_way(yaw) * 2.6 + _way(yaw - PI / 2.0) * 4.9 * side) * size)
 		_play(world, "treant_eruption", {"position": p, "radius": 2.0 * size, "force": 0.5})
 		_play(world, "treant_cracks", {"position": p, "radius": 4.0 * size, "grow": 0.3, "hold": 2.2})
-		GroundMarks.press(p, 2.5)
+		GroundMarks.press(p, 2.5 * size)
 	Sfx.play_at("treant_erupt", at, -3.0)
 	_shake(world, at, 0.7, 30.0)
 
@@ -261,7 +262,8 @@ static func arrival(world: World, data: Dictionary) -> void:
 	var at: Vector3 = data.points[0]
 	var radius: float = data.radius
 	_play(world, "treant_eruption", {"position": at, "radius": radius, "force": 1.3})
-	_play(world, "treant_shafts", {"position": at, "radius": radius + 2.0, "count": 16, "height": 11.0, "seconds": 1.6})
+	_play(world, "treant_shafts", {"position": at, "radius": radius + 2.0, "count": 16,
+		"height": 11.0 * float(data.get("size", 1.0)), "seconds": 1.6})
 	Sfx.play_at("treant_erupt", at)
 	_shake(world, at, 1.0, FELT)
 	var later := Later.new()
@@ -348,7 +350,7 @@ static func _caster(world: World, data: Dictionary) -> Array:
 	var slot := int(data.get("enemy", -1))
 	var c := world.drawn_enemy(slot)
 	if c.is_empty():
-		return [data.points[0], float(data.get("yaw", 0.0)), Dials.of("enemy_size")]
+		return [data.points[0], float(data.get("yaw", 0.0)), float(data.get("size", Dials.of("enemy_size")))]
 	return [c.position, float(c.yaw), float(c.size)]
 
 
@@ -590,6 +592,7 @@ class Aura extends Node3D:
 		var size: float = c.size
 		var at: Vector3 = c.position
 		var yaw: float = c.yaw
+		_light.omni_range = 13.0 * size
 		if _last != Vector3.INF:
 			_gone += Vector2(at.x - _last.x, at.z - _last.z).length()
 		_last = at
@@ -1025,6 +1028,7 @@ class Buildup extends Node3D:
 		_light.omni_attenuation = 1.2
 		add_child(_light)
 		var caster: Array = Me._caster(world, data)
+		_light.omni_range = 15.0 * float(caster[2])
 		Sfx.play_at("treant_creak", (caster[0] as Vector3) + Vector3(0.0, 6.0, 0.0))
 
 	func _process(delta: float) -> void:
@@ -1052,7 +1056,7 @@ class Buildup extends Node3D:
 		while _sparks >= 1.0:
 			_sparks -= 1.0
 			var from := heart + Vector3(randf_range(-1.0, 1.0), randf_range(-0.8, 0.8), randf_range(-1.0, 1.0)).normalized() \
-				* randf_range(2.5, 4.5)
+				* randf_range(2.5, 4.5) * size
 			motes.spark(from, (heart - from) * 2.6, Me.LIGHT, 0.34, 0.07, 0.07, 0.0, 0.0)
 		Me._shake(world, at, 0.2 + 0.35 * k, 24.0)
 
@@ -1068,21 +1072,23 @@ class Emergence extends Node3D:
 	var _pressed := 0.0
 	var _steps: Array = []  # [at what second, Callable], in order
 	var _light := OmniLight3D.new()
+	var _size := 1.0
 
 	func setup(p_world: World, p_data: Dictionary) -> void:
 		world = p_world
 		data = p_data
+		_size = Me._caster(world, data)[2]
 		var at: Vector3 = data.points[0]
 		var yaw: float = data.yaw
 		var windup: float = data.windup
 		_light.light_color = Me.LIGHT
 		_light.light_energy = 0.0
-		_light.omni_range = 18.0
+		_light.omni_range = 18.0 * _size
 		add_child(_light)
-		_light.position = at + Vector3(0.0, 2.0, 0.0)
+		_light.position = at + Vector3(0.0, 2.0, 0.0) * _size
 		Sfx.play_at("treant_rumble", at, 2.0)
 		Sfx.play("treant_rumble", -10.0)  # felt wherever one stands
-		Me._play(world, "treant_cracks", {"position": at, "radius": 13.0, "grow": windup * 0.75, "hold": 5.0})
+		Me._play(world, "treant_cracks", {"position": at, "radius": 13.0 * _size, "grow": windup * 0.75, "hold": 5.0})
 		# roughly where its hands break out (the arrival clip, tools/blender/treant_anim.py): right, ahead, seconds
 		var hands: Array = [[3.6, 2.4, 1.3], [4.6, 3.7, 2.0], [-3.8, 2.6, 2.2], [-4.2, 3.4, 2.46]]
 		_steps = [[0.35, func() -> void: Me._play(world, "treant_flock", {"position": at, "count": 40})],
@@ -1091,19 +1097,20 @@ class Emergence extends Node3D:
 		for rise: Array in [[0.15, 7, 4.0, 3.5], [1.0, 14, 11.0, 6.0], [2.1, 14, 7.5, 9.0]]:
 			var from := float(rise[0]) * windup / 3.6
 			_steps.append([from, func() -> void:
-				Me._play(world, "treant_shafts", {"position": at, "radius": rise[2], "count": rise[1], "height": rise[3],
-					"seconds": windup - from + 0.3})])
+				Me._play(world, "treant_shafts", {"position": at, "radius": rise[2] * _size, "count": rise[1],
+					"height": rise[3] * _size, "seconds": windup - from + 0.3})])
 		for hand: Array in hands:
-			var p: Vector3 = Me._floor(world, at + Me._way(yaw) * float(hand[1]) + Me._way(yaw - PI / 2.0) * float(hand[0]))
+			var p: Vector3 = Me._floor(world, at + (Me._way(yaw) * float(hand[1])
+				+ Me._way(yaw - PI / 2.0) * float(hand[0])) * _size)
 			_steps.append([float(hand[2]) * windup / 3.6, func() -> void:
-				Me._play(world, "treant_eruption", {"position": p, "radius": 2.2, "force": 0.55})
-				GroundMarks.press(p, 3.0)
-				world.leave_mark("crater", p, Vector2.ONE * 4.0, randf() * TAU)
+				Me._play(world, "treant_eruption", {"position": p, "radius": 2.2 * _size, "force": 0.55})
+				GroundMarks.press(p, 3.0 * _size)
+				world.leave_mark("crater", p, Vector2.ONE * 4.0 * _size, randf() * TAU)
 				Sfx.play_at("treant_erupt", p, -4.0)
 				Me._shake(world, p, 0.75, Me.FELT)])
 		_steps.append([1.15 * windup / 3.6, _roots])
 		_steps.append([2.7 * windup / 3.6, func() -> void:
-			Me._play(world, "treant_eruption", {"position": at, "radius": 4.0, "force": 0.9})
+			Me._play(world, "treant_eruption", {"position": at, "radius": 4.0 * _size, "force": 0.9})
 			Sfx.play_at("treant_erupt", at, -2.0)
 			Me._shake(world, at, 0.85, Me.FELT)])
 		_steps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -1121,11 +1128,11 @@ class Emergence extends Node3D:
 		for i in 26:
 			var a := TAU * i / 26.0 + randf() * 0.2
 			var out := Vector3(sin(a), 0.0, cos(a))
-			var p: Vector3 = Me._floor(world, at + out * randf_range(6.2, 8.2))
-			spikes.add(p, out, randf_range(0.25, 0.6), randf_range(1.6, 4.6), randf_range(1.4, 2.6), randf() * 0.5, 0.22,
-				randf_range(4.5, 6.0), 1.4)
+			var p: Vector3 = Me._floor(world, at + out * randf_range(6.2, 8.2) * _size)
+			spikes.add(p, out, randf_range(0.25, 0.6), randf_range(1.6, 4.6) * _size, randf_range(1.4, 2.6) * _size,
+				randf() * 0.5, 0.22, randf_range(4.5, 6.0), 1.4)
 			if i % 3 == 0:
-				Me._play(world, "treant_eruption", {"position": p, "radius": 1.0, "force": 0.3})
+				Me._play(world, "treant_eruption", {"position": p, "radius": _size, "force": 0.3})
 
 	func _process(delta: float) -> void:
 		if world.paused:
@@ -1142,21 +1149,22 @@ class Emergence extends Node3D:
 		_pressed -= delta
 		if _pressed <= 0.0:
 			_pressed = 0.7
-			GroundMarks.press(at, 11.0)
+			GroundMarks.press(at, 11.0 * _size)
 		var motes := FxMotes.of(world.fx_root())
 		_wisps += delta * 90.0 * k * FxMotes.share(at)
 		while _wisps >= 1.0:
 			_wisps -= 1.0
 			var a := randf() * TAU
-			var from: Vector3 = Me._floor(world, at + Vector3(sin(a), 0.0, cos(a)) * randf_range(0.5, 11.0 * k))
+			var from: Vector3 = Me._floor(world, at + Vector3(sin(a), 0.0, cos(a)) * randf_range(0.5, 11.0 * k) * _size)
 			motes.spark(from, Vector3(randf_range(-0.3, 0.3), randf_range(3.0, 11.0), randf_range(-0.3, 0.3)), Me.LIGHT,
 				randf_range(0.5, 1.2), 0.12, 0.09, -1.0, 0.8)
 		_owed += delta * (10.0 + 30.0 * k)
 		while _owed >= 1.0:
 			_owed -= 1.0
-			Me._play(world, "treant_tremor", {"position": at, "radius": 10.0, "count": 1.0})
+			Me._play(world, "treant_tremor", {"position": at, "radius": 10.0 * _size, "count": 1.0})
 			if randf() < 0.3 * k:
-				Me._play(world, "treant_fall", {"position": at, "height": 8.0 * k, "radius": 4.0, "count": 3.0})
+				Me._play(world, "treant_fall", {"position": at, "height": 8.0 * k * _size, "radius": 4.0 * _size,
+					"count": 3.0})
 		Me._shake(world, at, 0.35 + 0.35 * k, Me.FELT)
 
 

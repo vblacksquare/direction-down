@@ -213,8 +213,9 @@ static func _ring(world: World, at: Vector3, away: float, count: int, height: fl
 ## Strike views (EnemyAttackDef.strike_view): func(world, telegraph).
 static func surfacing(world: World, telegraph: Dictionary) -> void:
 	var at: Vector3 = telegraph.points[0]
-	spout(world, at, 4.5, 9.0)
-	_ring(world, at, 6.0, 9, 4.0)
+	var size: float = telegraph.size
+	spout(world, at, 4.5 * size, 9.0 * size)
+	_ring(world, at, 6.0 * size, 9, 4.0 * size)
 
 
 static func spouts(world: World, telegraph: Dictionary) -> void:
@@ -236,30 +237,32 @@ static func surge(world: World, telegraph: Dictionary) -> void:
 
 static func maelstrom_break(world: World, telegraph: Dictionary) -> void:
 	var at: Vector3 = telegraph.points[0]
-	spout(world, at, 6.0, 11.0)
-	_ring(world, at, 5.5, 7, 5.0)
+	var size: float = telegraph.size
+	spout(world, at, 6.0 * size, 11.0 * size)
+	_ring(world, at, 5.5 * size, 7, 5.0 * size)
 
 
 ## The anchor's chain down its lanes, drawn tight and let go.
 static func dragged(world: World, telegraph: Dictionary) -> void:
 	var from: Vector3 = telegraph.points[0]
+	var size: float = telegraph.size
 	for angle: float in telegraph.values.get("angles", []):
 		var ahead := Basis(Vector3.UP, float(telegraph.yaw)) * Vector3(sin(angle), 0.0, -cos(angle))
 		var end := from + ahead * float(telegraph.values.length)
 		end.y = world.level.height_at(end.x, end.z)
-		_chain(world, _surface(world, from) + Vector3(0.0, 2.2, 0.0), _surface(world, end) + Vector3(0.0, 0.3, 0.0))
+		_chain(world, _surface(world, from) + Vector3(0.0, 2.2, 0.0) * size, _surface(world, end) + Vector3(0.0, 0.3, 0.0), size)
 		for k in 5:
 			var p := from.lerp(end, (k + 1.0) / 5.5)
 			p.y = world.level.height_at(p.x, p.z)
-			spout(world, p, 0.9, 1.8)
+			spout(world, p, 0.9 * size, 1.8 * size)
 
 
-static func _chain(world: World, from: Vector3, to: Vector3) -> void:
+static func _chain(world: World, from: Vector3, to: Vector3, size: float) -> void:
 	var chain := Node3D.new()
 	world.fx_root().add_child(chain)
 	var link := _link_mesh()
 	var way := to - from
-	var count := int(way.length() / 0.42)
+	var count := int(way.length() / (0.42 * size))
 	var along := way.normalized()
 	var basis := Basis.looking_at(along, Vector3.UP)
 	for i in count:
@@ -269,9 +272,9 @@ static func _chain(world: World, from: Vector3, to: Vector3) -> void:
 		chain.add_child(mi)
 		# Every other link is turned on its side, and the chain sags in the middle.
 		var k := float(i) / maxi(count - 1, 1)
-		mi.position = from + way * k + Vector3(0.0, -sin(PI * k) * 1.2, 0.0)
+		mi.position = from + way * k + Vector3(0.0, -sin(PI * k) * 1.2 * size, 0.0)
 		mi.basis = basis * Basis(Vector3.FORWARD, PI * 0.5 * (i % 2))
-		mi.basis = mi.basis * Basis(Vector3.RIGHT, PI * 0.5)
+		mi.basis = (mi.basis * Basis(Vector3.RIGHT, PI * 0.5)).scaled_local(Vector3.ONE * size)
 	# It holds for a moment, then the links go one by one.
 	var tween := chain.create_tween().set_parallel()
 	for mi: MeshInstance3D in chain.get_children():
@@ -296,6 +299,7 @@ static func swirl(telegraph: Dictionary, node: Node3D) -> void:
 ## EnemyDef.death_view: the sea closes over it, in bursts, as its own death clip lets it down.
 static func sinking(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
+	var size := float(death.get("scale", Dials.of("enemy_size")))
 	for i in 9:
 		# The world's own tween: it goes with the match, where a timer of the tree would outlive it.
 		var wait := world.create_tween()
@@ -304,5 +308,6 @@ static func sinking(world: World, death: Dictionary) -> bool:
 			if world.fx_root() == null:
 				return
 			var a := TAU * i * 0.382
-			spout(world, at + Vector3(sin(a), 0.0, cos(a)) * (1.5 + 0.3 * i), 2.2 + 0.25 * i, 3.0 + 0.35 * i))
+			spout(world, at + Vector3(sin(a), 0.0, cos(a)) * (1.5 + 0.3 * i) * size, (2.2 + 0.25 * i) * size,
+				(3.0 + 0.35 * i) * size))
 	return false

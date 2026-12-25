@@ -181,6 +181,43 @@ func ability(d: Dictionary) -> AbilityDef:
 	return def
 
 
+## Another working of an inborn ability or passive (ItemDef.levels), one of those a shard of a dead star may turn it into
+## (Variations). `of`: the id of the inborn item; `d`: an item as in item(), and "ability": what is different in the ability
+## that `of` grants, all the rest being as it is there (a "weapon" is laid over that one's too; null for none). Both have the
+## id and the texts of the item. Without `values` the numbers for its text are those of the ability (`facts`, `upgrades`).
+func variation(of: String, d: Dictionary) -> ItemDef:
+	of = FormerIds.today(of)
+	var root: ItemDef = Content.items.get(of)
+	if root == null:
+		Mods.report("%s: variation %s: unknown item \"%s\"%s" % [mod.id, d.get("id", ""), of,
+			ModCheck.hint(of, Content.items.keys())])
+		return null
+	var own := d.duplicate()
+	own.erase("ability")
+	own.merge({"variant_of": of, "lore_key": root.lore_key, "rarity": root.rarity, "pack": root.pack, "hidden": true, "levels": true,
+		"max_copies": root.max_copies})
+	var id := str(own.get("id", ""))
+	var base: AbilityDef = Content.abilities.get(root.ability)
+	if base and d.get("ability") is Dictionary:
+		var changed: Dictionary = (d.ability as Dictionary).duplicate()
+		if changed.get("weapon") is Dictionary and base.raw.get("weapon") is Dictionary:
+			changed.weapon = (changed.weapon as Dictionary).merged(base.raw.weapon)
+		changed.merge(base.raw)
+		if changed.get("weapon") == null:
+			changed.erase("weapon")
+		changed.merge({"id": id, "variant_of": base.id, "name_key": "ITEM_%s_NAME" % id.to_upper(),
+			"desc_key": "ITEM_%s_DESC" % id.to_upper()}, true)
+		var made := ability(changed)
+		own["ability"] = id
+		if not own.has("values"):
+			var told := {}
+			for fact in made.facts:
+				told[fact.name] = [fact.value, 0.0, fact.get("unit", "")]
+			told.merge(made.upgrades, true)
+			own["values"] = told
+	return item(own)
+
+
 func character(d: Dictionary) -> CharacterDef:
 	var def := CharacterDef.new(d, mod.id)
 	_check_fields("character", def, d)

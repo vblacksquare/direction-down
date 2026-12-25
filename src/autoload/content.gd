@@ -447,6 +447,21 @@ func inborn_items(owned: Dictionary) -> Dictionary:
 	return out
 
 
+## The inborn item this one is a variation of (ItemDef.variant_of), or itself.
+func root_of(item_id: String) -> String:
+	var def: ItemDef = items.get(item_id)
+	return def.variant_of if def and def.variant_of != "" else item_id
+
+
+## The ids of the variations of an inborn item, in the order they were registered.
+func variations(root: String) -> Array[String]:
+	var out: Array[String] = []
+	for def: ItemDef in items.values():
+		if def.variant_of == root and not def.archived:
+			out.append(def.id)
+	return out
+
+
 ## The owned items that are inborn skills working by themselves (sprint, a passive): nothing to press.
 func inborn_passives(owned: Dictionary) -> Dictionary:
 	var out: Dictionary = {}

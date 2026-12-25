@@ -26,8 +26,8 @@ IDS_PER_ROW = 2048
 ## Frame numbers reach the shader as half floats, which hold integers exactly up to this.
 MAX_FRAMES = 2048
 ## The same for bones: the game's renderer passes the frame numbers as 32 bit floats, and only its OpenGL fallback as
-## halves, where a frame past 2048 may show its neighbour.
-MAX_BONE_FRAMES = 4096
+## halves, where a frame past 2048 may show its neighbour, and one past 4096 one two off: the end of the last clip.
+MAX_BONE_FRAMES = 4352
 ## Low bits (of 23) rounded off the floats of a texture of bones, so that its file compresses: 9 leave a part in 30 000,
 ## under 2 mm at 20 m from the origin.
 BONE_DROP_BITS = 9

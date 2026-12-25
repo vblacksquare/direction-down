@@ -187,7 +187,8 @@ func take(p: Player, entry: Dictionary) -> bool:
 			state[0] = had
 			var ability: AbilityDef = Content.abilities[id]
 			if state[1] <= 0.0:
-				state[1] = ability.weapon.reload_time if ability.weapon else Abilities.cooldown_of(ability, p.stats)
+				var level := p.level_of(id)
+				state[1] = ability.reload_at(level) if ability.weapon else Abilities.cooldown_of(ability, p.stats, level)
 	_send_items(p)
 	world.builds.changed(p, had_items)
 	world.push_event(["pickup", p.peer_id, item_id])

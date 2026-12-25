@@ -15,7 +15,7 @@ http=${HTTP_PORT:-$((port + 1000))}
 
 cmp "$root/tools/pack_mod.gd" "$root/templates/mod-template/tools/pack_mod.gd"
 "$godot" --headless --path "$root" --import >/dev/null 2>&1
-"$godot" --headless --path "$root" --script res://tools/pack_mod.gd -- "$root/mods_src/example_shock" "$work/server_mods" >/dev/null
+"$godot" --headless --path "$root" --script res://tools/pack_mod.gd -- "$root/tools/tests/mods/example_shock" "$work/server_mods" >/dev/null
 
 # Mock of GET /repos/<owner>/<repo>/releases/tags/<tag> and of the asset.
 mkdir -p "$work/api/repos/test/shock/releases/tags" "$work/api/assets"

@@ -301,7 +301,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	state["run_time"] = clampf(on_the_move, 0.0, run_delay) if float(state["stun_time"]) <= 0.0 else 0.0
 	var running := buttons & NetConst.BTN_SPRINT != 0 or float(state["run_time"]) >= run_delay
 	if running and not (crouch and grounded) and float(stats.get("sprint", 0.0)) > 0.0:
-		speed *= tuned(stats, "sprint_mult")
+		speed *= tuned(stats, "sprint_mult") * (1.0 + float(stats.get("sprint_pct", 0.0)) / 100.0)
 	if float(state["slow_time"]) > 0.0:
 		speed *= float(state["slow_mult"])
 	speed *= float(state.get("aim_mult", 1.0))

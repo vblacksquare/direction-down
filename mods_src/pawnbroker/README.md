@@ -8,11 +8,12 @@ percent sign cut through it, and a bouquet she never puts down.
 | --- | --- |
 | **Leap.** Throws herself at whoever is nearest, axe first | Leave the red circle |
 | **Graphs**, from 9 m on. Plots `y = sin x` over the ground, through a zero of which her target stands, and right after it `y = cos x` in the same axes | Two steps along the axis take you between the lines; a jump clears either |
+| **Coins**, from 9 m on, and at those who fly before anything else. Knocks them out of the ground with her axe: one, then two, then four side by side, each thrown ahead of whoever moves | Three raps, three turns: change your way after each |
 | **Audit.** Seizes the whole squad and sets everybody a sum of their own: percentages, multiplication, division | Answer in time. A wrong answer or none is Debt: damage −10%, health regeneration −15% for each, up to five, until the planet is left behind |
 
 Under half her health she is out of patience: faster, with harder sums and less time for them.
 
-Needs the game 0.2.1 or newer (mod API 1.25).
+Needs a game with mod API 1.29.
 
 ## Play it
 

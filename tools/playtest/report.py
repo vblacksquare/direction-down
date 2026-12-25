@@ -110,11 +110,11 @@ def minutes(groups):
             get = lambda key: median(e[0][key] for e in entries)
             ttk = [e[0]["ttk"] for e in entries if e[0]["ttk"] >= 0]
             rows.append([n + 1, len(entries), "%.2f" % get("difficulty"), "%.0f%%" % (100 * get("health")),
-                         "%.1f" % get("cards"), "%.0f" % get("held"), "%.0f" % get("enemies"), "%.0f" % get("kills"),
+                         "%.1f" % get("cards"), "%.0f" % median(e[0].get("level", 1) for e in entries), "%.0f" % get("held"), "%.0f" % get("enemies"), "%.0f" % get("kills"),
                          "%.2f" % median(ttk),
                          "%.0f" % median(sum(e[0]["taken"].values()) / e[1] for e in entries),
                          "%.0f" % median(sum(e[0]["dealt"].values()) / e[1] / 60 for e in entries)])
-        table(["minute", "runs", "difficulty", "health", "cards", "gold held", "enemies", "kills", "ttk s",
+        table(["minute", "runs", "difficulty", "health", "cards", "level", "gold held", "enemies", "kills", "ttk s",
                "taken/min/hero", "dps/hero"], rows)
 
 

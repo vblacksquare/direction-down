@@ -39,11 +39,14 @@ static func run(subscriptions: Array) -> Array[String]:
 			out.append("%s: %s is in no pack, so nobody will ever get it" % [def.mod_id, what])
 		if def.pack != "" and not Content.packs.has(def.pack):
 			out.append(_unknown(def.mod_id, what, "pack", def.pack, Content.packs.keys()))
-		for stat: String in def.stats.keys() + def.mana_stats.keys():
+		for stat: String in def.stats.keys() + def.mana_stats.keys() + def.growth.keys():
 			if not Content.stats.has(stat):
 				out.append(_unknown(def.mod_id, what, "stat", stat, Content.stats.keys()))
 		if def.ability != "" and not Content.abilities.has(def.ability):
 			out.append(_unknown(def.mod_id, what, "ability", def.ability, Content.abilities.keys()))
+		for id: String in def.charges:
+			if not Content.abilities.has(id):
+				out.append(_unknown(def.mod_id, what, "ability", id, Content.abilities.keys()))
 		for character: Variant in def.characters:
 			if not Content.characters.has(character):
 				out.append(_unknown(def.mod_id, what, "character", str(character), Content.characters.keys()))
@@ -137,6 +140,8 @@ static func run(subscriptions: Array) -> Array[String]:
 			elif thrown.shape != "circle":
 				out.append("%s: enemy attack %s: throws %s, which is not a circle" % [def.mod_id, def.id, def.throws])
 	for def: EnemyAttackDef in Content.enemy_attacks.values():
+		if def.shape == "volley" and not Content.projectiles.has(def.projectile):
+			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "projectile", def.projectile, Content.projectiles.keys()))
 		if def.effect != "" and not Content.effects.has(def.effect):
 			out.append(_unknown(def.mod_id, "enemy attack " + def.id, "effect", def.effect, Content.effects.keys()))
 	for def: EnemyDef in Content.enemies.values():

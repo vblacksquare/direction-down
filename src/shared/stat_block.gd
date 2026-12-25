@@ -19,8 +19,8 @@ static func compute(base: Dictionary, items: Dictionary, enemy: bool = false, ex
 		if def == null:
 			continue
 		var stacks := int(items[item_id])
-		for stat_id in def.stats:
-			out[stat_id] = float(out.get(stat_id, 0.0)) + float(def.stats[stat_id]) * stacks
+		for stat_id: String in def.plain_stats():
+			out[stat_id] = float(out.get(stat_id, 0.0)) + def.gain(stat_id, stacks)
 	add(out, extra)
 	Hooks.emit("stats.compute", {"stats": out, "base": base, "items": items, "enemy": enemy, "body": body, "world": world})
 	for id in out:

@@ -507,7 +507,7 @@ class AbilitySlot:
 		var waiting := recharging and _charges == 0
 		var whole := _whole
 		if w:
-			whole = w.cool_time if w.heat_time > 0.0 else w.reload_time
+			whole = w.cool_time if w.heat_time > 0.0 else def.reload_at(_level_number)
 		var done := 1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0)
 		var icon_color := Color(UiStyle.bone, 1.0 if usable else (0.5 if waiting else 0.3))
 		if _flash > 0.0 and usable and not brief:
@@ -626,7 +626,7 @@ class PassiveIcon:
 		if stat == null or (is_equal_approx(share, _share) and _bonus != ""):
 			return
 		_share = share
-		_bonus = Describe.amount(roundf(float(_def.mana_stats[stat_id]) * _level_number * share), stat.unit, true)
+		_bonus = Describe.amount(roundf(_def.mana_gain(stat_id, _level_number) * share), stat.unit, true)
 		queue_redraw()
 
 	func _draw() -> void:

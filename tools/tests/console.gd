@@ -117,6 +117,13 @@ func _check_players(a: Player) -> void:
 	_ok("gold 500 all")
 	_ok("gold -100")
 	_check("gold", [a.gold, b.gold], [400.0, 500.0])
+	_ok("xp 30")
+	_ok("xp 200 \"Big Bob\"")
+	_check("experience, and the level it makes", [a.xp, b.hero_level, b.choices], [30.0, 3, 2])
+	a.items["spear"] = 1
+	a.recompute_stats()
+	_ok("vary spear_rain")
+	_check("the variation asked for", a.variation_of("spear"), "spear_rain")
 	_ok("stat max_health 777")
 	_ok("give armor_plate")
 	_check("a stat holds whatever the items say", a.stats["max_health"], 777.0)

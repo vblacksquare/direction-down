@@ -267,7 +267,7 @@ func _fist(hand: GhostHand) -> Vector3:
 
 
 func _seize() -> void:
-	Content.abilities["ghost_grasp"].use.get_object()._seize(_world, ME, _at)
+	Content.abilities["ghost_grasp"].use.get_object()._seize(_world, ME, _at, 14.0, 5.0)
 
 
 ## The aim starts beside him and turns with him: a few rounds settle it.

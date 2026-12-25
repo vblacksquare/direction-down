@@ -1,0 +1,193 @@
+class_name Experience
+extends Node
+## The hero's own level in a run. Kills give the living experience; enough of it is a level, and a level is a choice of one
+## of three inborn abilities (ItemDef.levels), whose numbers it makes better. The match does not stop for it: what is not
+## chosen yet waits, further levels queue behind it. A child of the World at the same path on both sides: the server counts,
+## offers and takes the choice, the client is told its own offer.
+##
+## Rules (Dials): "xp_first", "xp_growth", "xp_split"; the dial "xp" multiplies all of it. Hooks: "xp.gain",
+## "level.gained", "level.offer".
+
+## Client: another offer, or none, stands to be chosen from.
+signal offered
+
+const CHOICES := 3
+## The most levels one gain brings, whatever a mod or the console gives.
+const MOST_AT_ONCE := 100
+## What a client's bot takes to choose, seconds.
+const BOT_THINKS := 1.5
+
+var world: World
+## Client: the items to choose from now, [] for none; the number of this offer, which its choice names; and how many
+## choices wait, this one included.
+var offer: Array = []
+var number := 0
+var waiting := 0
+var _limit := RateLimit.new(10.0, 5.0)
+
+
+func _init(p_world: World) -> void:
+	world = p_world
+	name = "Experience"
+
+
+## The experience it takes to get from this level to the next.
+static func needed(level: int) -> float:
+	return Dials.of("xp_first") * (1.0 + Dials.of("xp_growth") * maxi(level - 1, 0))
+
+
+# --- Server --------------------------------------------------------------------------
+
+## An enemy fell to `team` ("" everybody): each of the living gets what it is worth. In a group more enemies come, so
+## each gets a part of it (rule "xp_split") and nobody's part depends on who struck the blow.
+func killed(def: EnemyDef, elite: EliteDef, team: String = "") -> void:
+	if team != "" and Dials.of("team_gold") < 0.5:
+		team = ""
+	var heroes: Array = world.players.values().filter(func(p: Player) -> bool:
+		return p.alive and (team == "" or world.teams.team_of(p.peer_id) == team))
+	if heroes.is_empty():
+		return
+	var each := def.xp * (elite.xp_mult if elite else 1.0) / (1.0 + Dials.of("xp_split") * (heroes.size() - 1))
+	for p: Player in heroes:
+		gain(p, each * Dials.of("xp"), "kill")
+
+
+## Gives a hero experience, and the levels it makes. reason: "kill" or a mod's own.
+func gain(p: Player, amount: float, reason: String = "give") -> void:
+	if Hooks.has_handlers("xp.gain"):
+		var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "amount": amount, "reason": reason}
+		Hooks.emit("xp.gain", ctx)
+		amount = float(ctx.amount)
+	if amount <= 0.0 or not is_finite(amount):
+		return
+	p.xp += amount
+	var gained := 0
+	while p.xp >= needed(p.hero_level):
+		if gained == MOST_AT_ONCE:
+			p.xp = 0.0
+			break
+		p.xp -= needed(p.hero_level)
+		p.hero_level += 1
+		gained += 1
+	if gained == 0:
+		return
+	p.choices += gained
+	world.push_event(["level_up", p.peer_id, p.hero_level])
+	Hooks.emit("level.gained", {"world": world, "player": {"kind": "player", "id": p.peer_id}, "level": p.hero_level,
+		"gained": gained})
+	if p.offer.is_empty():
+		_offer(p)
+	else:
+		send(p)
+
+
+## The next offer: three of what may still grow, each as likely as the others. With nothing left to raise the choices are
+## gone.
+func _offer(p: Player) -> void:
+	p.offer = []
+	if p.choices > 0:
+		var open: Array = p.items.keys().filter(func(id: String) -> bool:
+			return Content.items.has(id) and world.builds.grows(p, Content.items[id]))
+		for i in mini(CHOICES, open.size()):
+			p.offer.append(open.pop_at(world.rng.randi_range(0, open.size() - 1)))
+		if Hooks.has_handlers("level.offer"):
+			var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "level": p.hero_level, "items": p.offer}
+			Hooks.emit("level.offer", ctx)
+			p.offer = (ctx.items as Array).filter(func(id: Variant) -> bool: return Content.items.has(id)).slice(0, CHOICES)
+		if p.offer.is_empty():
+			p.choices = 0
+	p.offer_number += 1
+	send(p)
+
+
+## A hero chose the `at`th of the offer `of_number`. False if that offer is gone or he cannot take it.
+func choose(p: Player, of_number: int, at: int) -> bool:
+	if p == null or world.run_over or of_number != p.offer_number or at < 0 or at >= p.offer.size():
+		return false
+	if _stale(p):
+		_offer(p)
+		return false
+	var id: String = p.offer[at]
+	var terms := world.builds.terms(p, id, 1, "level")
+	if terms.count < 1:
+		# A mod keeps it from him: another offer, not the same one for ever.
+		world.builds.tell(p, terms.why)
+		_offer(p)
+		return false
+	p.choices -= 1
+	world.builds.add(p, id, 1)
+	_offer(p)
+	return true
+
+
+## What a hero has or is has changed otherwise (another character): an offer of what he cannot raise any more is made anew.
+func renew(p: Player) -> void:
+	if _stale(p):
+		_offer(p)
+
+
+## Whether something of the offer is no use to him now. What a mod put in (hook "level.offer") is its own business.
+func _stale(p: Player) -> bool:
+	return p.offer.any(func(id: String) -> bool:
+		var def: ItemDef = Content.items.get(id)
+		return def == null or def.levels and not world.builds.grows(p, def))
+
+
+## A new run: everybody begins at the first level.
+func new_run() -> void:
+	for p: Player in world.players.values():
+		p.hero_level = 1
+		p.xp = 0.0
+		p.choices = 0
+		p.offer = []
+		p.offer_number += 1
+		send(p)
+
+
+## `p` has entered, or come back with what he had: choices that were saved without their offer get one.
+func entered(p: Player) -> void:
+	if p.offer.is_empty() and p.choices > 0:
+		_offer(p)
+	else:
+		renew(p)
+		send(p)
+
+
+func send(p: Player) -> void:
+	if world.ready_peers.has(p.peer_id) and world._reachable(p.peer_id):
+		_s_offer.rpc_id(p.peer_id, p.offer_number, p.offer, p.choices)
+
+
+@rpc("any_peer", "reliable")
+func _c_choose(of_number: int, at: int) -> void:
+	if not world.is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var p: Player = world.players.get(peer)
+	# Refused: the client has put the offer away already, it gets what stands now.
+	if p and _limit.allow(peer) and not choose(p, of_number, at):
+		send(p)
+
+
+# --- Client --------------------------------------------------------------------------
+
+## Takes the `at`th of the offer. It is gone at once, so a second press cannot take one of the next.
+func pick(at: int) -> bool:
+	if at < 0 or at >= offer.size() or world.run_over:
+		return false
+	_c_choose.rpc_id(1, number, at)
+	offer = []
+	offered.emit()
+	return true
+
+
+@rpc("authority", "reliable")
+func _s_offer(p_number: int, items: Array, p_waiting: int) -> void:
+	number = p_number
+	offer = items
+	waiting = p_waiting
+	offered.emit()
+	if not offer.is_empty() and (world.is_bot or world.autoplay):
+		get_tree().create_timer(BOT_THINKS).timeout.connect(func() -> void:
+			if number == p_number:
+				pick(randi() % maxi(offer.size(), 1)))

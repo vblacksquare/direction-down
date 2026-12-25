@@ -20,7 +20,8 @@ const PAVING := Color(0.07, 0.068, 0.07)
 const IRON := Color(0.12, 0.13, 0.15)
 ## How far away its coming is still felt by the camera, metres.
 const FELT := 130.0
-## The game draws the model this much bigger than it was made (height 16.4 in guardian.gd).
+## The Guardian of ordinary size is this much bigger than its model was made (height 16.4 in guardian.gd); what makes one
+## bigger still comes on top (_caster).
 const SCALE := 1.29
 ## Where its parts are, metres in its own space (x right, y up, z behind), from tools/blender/guardian.py.
 const CHIMNEYS: Array[Vector3] = [Vector3(-0.4, 7.9, 2.6) * SCALE, Vector3(0.65, 7.45, 2.0) * SCALE]
@@ -358,11 +359,12 @@ static func _knell(world: World, data: Dictionary, node: Node3D) -> void:
 static func emerge(world: World, data: Dictionary, node: Node3D) -> void:
 	var at: Vector3 = data.points[0]
 	var windup: float = data.windup
+	var size: float = _caster(world, data)[2]
 	var coming := Coming.new()
 	coming.world = world
 	coming.data = data
 	node.add_child(coming)
-	_play(world, "guardian_cracks", {"position": at, "radius": 16.0, "grow": windup * 0.6, "hold": 6.0})
+	_play(world, "guardian_cracks", {"position": at, "radius": 16.0 * size, "grow": windup * 0.6, "hold": 6.0})
 	Sfx.play_at("guardian_bell", at, 0.0)
 	Sfx.play("guardian_bell", -8.0)
 	var dim := Treant.Dim.new()
@@ -371,12 +373,12 @@ static func emerge(world: World, data: Dictionary, node: Node3D) -> void:
 	var later := _later(world)
 	# [share of the windup, what]: as the arrival clip has it (towers, the hump, the fists, the leap)
 	later.after(windup * 0.2, func() -> void:
-		_play(world, "guardian_eruption", {"position": at, "radius": 4.0, "force": 0.7})
+		_play(world, "guardian_eruption", {"position": at, "radius": 4.0 * size, "force": 0.7})
 		Sfx.play_at("guardian_bell", at, 2.0)
 		Sfx.play_at("guardian_burst", at)
 		_shake(world, at, 0.7, FELT))
 	later.after(windup * 0.4, func() -> void:
-		_play(world, "guardian_eruption", {"position": at, "radius": 7.5, "force": 0.8})
+		_play(world, "guardian_eruption", {"position": at, "radius": 7.5 * size, "force": 0.8})
 		Sfx.play_at("guardian_burst", at, 1.0)
 		Sfx.play_at("guardian_bell", at, 1.0)
 		_shake(world, at, 0.85, FELT))
@@ -384,13 +386,13 @@ static func emerge(world: World, data: Dictionary, node: Node3D) -> void:
 		var caster := _caster(world, data)
 		for side: float in [-1.0, 1.0]:
 			var p := _floor(world, _part(caster, Vector3(side * 3.6, 0.0, -2.4) * SCALE))
-			_play(world, "guardian_eruption", {"position": p, "radius": 2.8, "force": 1.0})
-			_play(world, "guardian_dust", {"position": p, "radius": 1.6, "height": 11.0})
-			_scorch(world, p, 5.0)
+			_play(world, "guardian_eruption", {"position": p, "radius": 2.8 * size, "force": 1.0})
+			_play(world, "guardian_dust", {"position": p, "radius": 1.6 * size, "height": 11.0 * size})
+			_scorch(world, p, 5.0 * size)
 		Sfx.play_at("guardian_burst", at, 2.0)
 		_shake(world, at, 1.0, FELT))
 	later.after(windup * 0.85, func() -> void:
-		_play(world, "guardian_eruption", {"position": at, "radius": 6.0, "force": 1.3})
+		_play(world, "guardian_eruption", {"position": at, "radius": 6.0 * size, "force": 1.3})
 		Sfx.play_at("guardian_roar", at + Vector3(0.0, 8.0, 0.0), 1.0)
 		Sfx.play("guardian_roar", -7.0)
 		Rumble.play("roar")
@@ -406,7 +408,7 @@ static func arrival(world: World, data: Dictionary) -> void:
 	Treant._play(world, "treant_roar", {"position": at, "radius": 42.0, "color": GLOW})
 	for i in 10:
 		var a := TAU * i / 10.0
-		_scorch(world, at + _way(a) * radius * 0.7, 5.5)
+		_scorch(world, at + _way(a) * radius * 0.7, radius * 0.5)
 	Sfx.play_at("guardian_slam", at, 3.0)
 	Sfx.play_at("guardian_bell", at, 3.0)
 	_shake(world, at, 1.0, FELT)
@@ -484,29 +486,32 @@ static func cracking(world: World, data: Dictionary, node: Node3D) -> void:
 				"hold": 0.6})
 		return
 	var from: Vector3 = data.points[0]
+	var size: float = data.size
 	var later := _later(world)
 	for angle: float in data.values.angles:
 		var way := _way(float(data.yaw) - angle)
 		for i in 9:
-			var d := 4.0 + i * 3.6
+			var d := (4.0 + i * 3.6) * size
 			later.after(windup * 0.09 * i, func() -> void:
-				_play(world, "guardian_cracks", {"position": _floor(world, from + way * d), "radius": 2.4, "grow": 0.15,
+				_play(world, "guardian_cracks", {"position": _floor(world, from + way * d), "radius": 2.4 * size, "grow": 0.15,
 					"hold": windup * (1.0 - 0.09 * i)}))
 
 
 ## The cracks open one after another from its fist outwards, throwing the paving up.
 static func fissure(world: World, data: Dictionary) -> void:
 	var from: Vector3 = data.points[0]
+	var size: float = data.size
 	var later := _later(world)
 	for angle: float in data.values.angles:
 		var way := _way(float(data.yaw) - angle)
 		for i in 9:
-			var d := 4.0 + i * 3.6
+			var d := (4.0 + i * 3.6) * size
 			later.after(0.025 * i, func() -> void:
 				var p := _floor(world, from + way * d)
-				_play(world, "guardian_eruption", {"position": p, "radius": 1.9, "force": 0.85})
-				_scorch(world, p, 3.6))
-	_play(world, "guardian_eruption", {"position": _floor(world, from + _way(data.yaw) * 4.0), "radius": 3.5, "force": 1.0})
+				_play(world, "guardian_eruption", {"position": p, "radius": 1.9 * size, "force": 0.85})
+				_scorch(world, p, 3.6 * size))
+	_play(world, "guardian_eruption", {"position": _floor(world, from + _way(data.yaw) * 4.0 * size),
+		"radius": 3.5 * size, "force": 1.0})
 	Sfx.play_at("guardian_slam", from, 2.0)
 	_shake(world, from, 1.0, 60.0)
 
@@ -538,7 +543,7 @@ static func straining(world: World, data: Dictionary, node: Node3D) -> void:
 		later.after(float(data.windup) * (0.25 + 0.25 * i), func() -> void:
 			var c := _caster(world, data)
 			Sfx.play_at("guardian_chain", c[0], 1.0)
-			_play(world, "guardian_eruption", {"position": c[0], "radius": 5.0, "force": 0.45})
+			_play(world, "guardian_eruption", {"position": c[0], "radius": 5.0 * float(c[2]), "force": 0.45})
 			_shake(world, c[0], 0.6, 50.0))
 
 
@@ -547,14 +552,14 @@ static func unchained(world: World, data: Dictionary) -> void:
 	var caster := _caster(world, data)
 	var at: Vector3 = caster[0]
 	_play(world, "guardian_eruption", {"position": at, "radius": float(data.radius), "force": 1.2})
-	_play(world, "guardian_ring", {"position": at + Vector3(0.0, 8.0, 0.0), "radius": 36.0})
+	_play(world, "guardian_ring", {"position": at + Vector3(0.0, 8.0, 0.0) * float(caster[2]), "radius": 36.0})
 	Treant._play(world, "treant_roar", {"position": at, "radius": 40.0, "color": GLOW})
 	var clods: Variant = Treant.Clods.of(world.fx_root())
 	var motes := FxMotes.of(world.fx_root())
 	for i in FxMotes.some(70.0, at):
 		var a := randf() * TAU
 		var out := Vector3(sin(a), 0.0, cos(a))
-		var from := at + out * randf_range(3.0, 6.0) + Vector3(0.0, randf_range(0.5, 6.0), 0.0)
+		var from := at + (out * randf_range(3.0, 6.0) + Vector3(0.0, randf_range(0.5, 6.0), 0.0)) * float(caster[2])
 		clods.fling(from, out * randf_range(5.0, 16.0) + Vector3(0.0, randf_range(3.0, 11.0), 0.0), IRON,
 			Vector3(0.18, 0.14, randf_range(0.5, 0.9)), 2.4, at.y)
 		motes.spark(from, out * randf_range(6.0, 18.0) + Vector3(0.0, randf_range(1.0, 8.0), 0.0), EMBER, 0.7, 0.07, 0.1)
@@ -675,7 +680,7 @@ static func paving(world: World, _data: Dictionary) -> GroundWave:
 static func dies(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
 	var yaw: float = death.yaw
-	var size := Dials.of("enemy_size")
+	var size := float(death.get("scale", Dials.of("enemy_size")))
 	var caster := [at, yaw, size]
 	var later := _later(world)
 	Sfx.play_at("guardian_death", at + Vector3(0.0, 6.0, 0.0), 2.0)
@@ -699,8 +704,8 @@ static func dies(world: World, death: Dictionary) -> bool:
 		later.after(part[0], func() -> void:
 			var p := _floor(world, _part(caster, part[1]))
 			_play(world, "guardian_eruption", {"position": p, "radius": part[2] * size, "force": part[3]})
-			_play(world, "guardian_dust", {"position": p, "radius": part[2] * 0.6, "height": 9.0})
-			_scorch(world, p, part[2] * 1.4)
+			_play(world, "guardian_dust", {"position": p, "radius": part[2] * 0.6 * size, "height": 9.0 * size})
+			_scorch(world, p, part[2] * 1.4 * size)
 			Sfx.play_at("guardian_slam", p, 2.0)
 			_shake(world, p, 1.0, FELT))
 	var rings: Array = [1.4, 2.6, 4.4, 5.6]
@@ -769,17 +774,19 @@ class Aura extends Node3D:
 		if _last != Vector3.INF:
 			_gone += Vector2(at.x - _last.x, at.z - _last.z).length()
 		_last = at
-		if _gone >= STRIDE:
+		if _gone >= STRIDE * float(c.size):
 			_gone = 0.0
 			_side = -_side
 			var foot := Me._part(caster, Vector3(3.8 * _side, 0.0, -2.6) * Me.SCALE)
 			_footfall(foot)
 			if float(c.health) < float(def.bearings[-1]):  # it leaves the square glowing where it treads
-				Me._play(world, "guardian_cracks", {"position": foot, "radius": 4.0, "grow": 0.2, "hold": 2.0})
+				Me._play(world, "guardian_cracks", {"position": foot, "radius": 4.0 * float(c.size), "grow": 0.2, "hold": 2.0})
 		var bearing := 1
 		for below: float in def.bearings:
 			if float(c.health) < below:
 				bearing += 1
+		for light: OmniLight3D in [_light, _back]:
+			light.omni_range = 16.0 * float(c.size)
 		_light.global_position = Me._part(caster, Me.FURNACE)
 		_light.light_energy = (3.2 if bearing >= 3 else 0.6 * (bearing - 1)) * (1.0 + 0.25 * sin(_time * 7.0)) \
 			* Access.flash()
@@ -789,7 +796,7 @@ class Aura extends Node3D:
 			_smoke -= 1.0
 			var from: Vector3 = Me._part(caster, Me.CHIMNEYS[randi() % 2])
 			motes.puff(from, Vector3(randf_range(-0.4, 0.4), randf_range(1.6, 3.4), randf_range(-0.4, 0.4)), Me.SMOKE,
-				randf_range(2.0, 3.4), 0.6, randf_range(2.2, 3.6), 1.0, 0.5)
+				randf_range(2.0, 3.4), 0.6 * float(c.size), randf_range(2.2, 3.6) * float(c.size), 1.0, 0.5)
 		if bearing >= 3:
 			_burn(motes, caster, delta)
 			_embers += delta * 26.0
@@ -808,7 +815,7 @@ class Aura extends Node3D:
 			var from: Vector3 = Me._part(caster, at + Vector3(randf_range(-0.7, 0.7), randf_range(-0.3, 0.3),
 				randf_range(-0.7, 0.7)))
 			motes.puff(from, Vector3(randf_range(-0.5, 0.5), randf_range(2.0, 4.5), randf_range(-0.5, 0.5)),
-				Color(Me.EMBER, 0.7), randf_range(0.6, 1.2), randf_range(1.5, 2.4), 0.2, 1.0, 0.6, 1.0)
+				Color(Me.EMBER, 0.7), randf_range(0.6, 1.2), randf_range(1.5, 2.4) * float(caster[2]), 0.2, 1.0, 0.6, 1.0)
 		_back.global_position = Me._part(caster, Me.FIRES[0])
 		_back.light_energy = (3.0 + 0.8 * sin(_time * 11.0)) * Access.flash()
 
@@ -852,6 +859,7 @@ class Gather extends Node3D:
 		var caster: Array = Me._caster(world, data)
 		var at: Vector3 = caster[0]
 		_light.global_position = Me._part(caster, Me.FURNACE)
+		_light.omni_range = 16.0 * float(caster[2])
 		var struck := _time >= float(data.windup)
 		_light.light_energy = (0.0 if struck else 4.0 * k * k * strength) * Access.flash()
 		if struck:
@@ -862,7 +870,7 @@ class Gather extends Node3D:
 		while _owed >= 1.0:
 			_owed -= 1.0
 			var a := randf() * TAU
-			var p: Vector3 = Me._floor(world, at + Vector3(sin(a), 0.0, cos(a)) * randf_range(3.0, 9.0))
+			var p: Vector3 = Me._floor(world, at + Vector3(sin(a), 0.0, cos(a)) * randf_range(3.0, 9.0) * float(caster[2]))
 			if randf() < 0.5:
 				clods.fling(p, Vector3(0.0, randf_range(1.5, 3.5 + 3.0 * k), 0.0), Me.STONE,
 					Treant._chunk(randf_range(0.07, 0.16)), 1.0, p.y)
@@ -878,14 +886,16 @@ class Coming extends Node3D:
 	var _time := 0.0
 	var _owed := 0.0
 	var _pressed := 0.0
+	var _size := 1.0
 	var _light := OmniLight3D.new()
 
 	func _ready() -> void:
+		_size = Me._caster(world, data)[2]
 		_light.light_color = Me.GLOW
 		_light.light_energy = 0.0
-		_light.omni_range = 24.0
+		_light.omni_range = 24.0 * _size
 		add_child(_light)
-		_light.global_position = (data.points[0] as Vector3) + Vector3(0.0, 3.0, 0.0)
+		_light.global_position = (data.points[0] as Vector3) + Vector3(0.0, 3.0, 0.0) * _size
 
 	func _process(delta: float) -> void:
 		if world.paused:
@@ -900,7 +910,7 @@ class Coming extends Node3D:
 		_pressed -= delta
 		if _pressed <= 0.0:
 			_pressed = 0.7
-			GroundMarks.press(at, 13.0)
+			GroundMarks.press(at, 13.0 * _size)
 		var motes := FxMotes.of(world.fx_root())
 		var clods: Variant = Treant.Clods.of(world.fx_root())
 		_owed += delta * (20.0 + 70.0 * k)
@@ -908,7 +918,7 @@ class Coming extends Node3D:
 			_owed -= 1.0
 			var a := randf() * TAU
 			var out := Vector3(sin(a), 0.0, cos(a))
-			var p: Vector3 = Me._floor(world, at + out * randf_range(1.0, 5.0 + 10.0 * k))
+			var p: Vector3 = Me._floor(world, at + out * randf_range(1.0, 5.0 + 10.0 * k) * _size)
 			if randf() < 0.55:
 				clods.fling(p, out * randf_range(0.2, 2.0) + Vector3(0.0, randf_range(2.0, 4.0 + 8.0 * k), 0.0),
 					Me.STONE if randf() < 0.5 else Me.PAVING, Treant._chunk(randf_range(0.08, 0.3)), 1.6, p.y)
@@ -948,12 +958,13 @@ class Glow extends Node3D:
 		for i in parts.size():
 			var light: OmniLight3D = _lights[i]
 			light.global_position = Me._part(caster, parts[i])
+			light.omni_range = 14.0 * float(caster[2])
 			light.light_energy = (4.0 if burning else 6.0 * k * k) * Access.flash()
 		while _owed >= 1.0:
 			_owed -= 1.0
 			var at: Vector3 = Me._part(caster, parts[randi() % parts.size()])
 			var from := at + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized() \
-				* randf_range(2.5, 5.0)
+				* randf_range(2.5, 5.0) * float(caster[2])
 			motes.spark(from, (at - from) * 2.4, Me.EMBER, 0.4, 0.07, 0.08, 0.0, 0.0)
 
 

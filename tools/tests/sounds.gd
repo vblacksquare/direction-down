@@ -14,7 +14,8 @@ const GAME_SOUNDS := ["hit", "hit_crit", "hurt", "player_died", "ally_died", "pl
 	"jump", "jump_double", "slide", "low_health", "barrier_gain", "barrier_hit", "barrier_break",
 	"sight_part", "orbital_charge", "orbital_strike", "evacuation_alarm", "void_fog", "ship_hum", "hatch_open", "tide_horn", "toast",
 	"ping_claim", "chat_line", "enemy_rise", "enemy_condense", "ability_ready", "blood_debt", "ship_strike",
-	"ship_liftoff", "ui_card", "lobby_join", "lobby_leave", "lobby_ready", "watch_hold"]
+	"ship_liftoff", "ui_card", "lobby_join", "lobby_leave", "lobby_ready", "watch_hold",
+	"level_up", "level_chosen", "dead_star"]
 ## A loop's jump from its last sample to its first, at most this many times its usual step (tools/sounds/measure.py).
 const SEAM := 3.0
 ## Registered, but only for mods (every sound of the base game is played by it).

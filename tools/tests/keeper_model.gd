@@ -10,7 +10,7 @@ const DT := 1.0 / 30.0
 const PLANET := "ashen_coast"
 ## Every attack of the Keeper; the beams alone last, so their clip loops and ends.
 const ATTACKS := ["keeper_arrival", "keeper_claw", "keeper_anchor", "keeper_spout", "keeper_surge", "keeper_beacon",
-	"keeper_maelstrom"]
+	"keeper_maelstrom", "keeper_flares"]
 
 var _world: World
 var _player: Player
@@ -87,7 +87,7 @@ func _check_timings() -> void:
 			continue
 		_check("... which strikes with the telegraph", _anim.socket_of(attack.anim).get("time", -1.0),
 			attack.windup, 0.001)
-		if attack.shape == "beams":
+		if attack.shape in ["beams", "volley"]:
 			var loop: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_loop")
 			var end: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_end")
 			_check("... loops while active", loop != null and loop.loop, true)
@@ -194,7 +194,7 @@ func _check_views() -> void:
 		_run(float(t.windup))
 		if attack.strike_view.is_valid():
 			_check("... its strike is seen", _world.fx_root().get_child_count() > effects, true)
-		if attack.shape == "beams":
+		if attack.shape in ["beams", "volley"]:
 			_check("... and it loops while it lasts", _clip(slot), _anim.clips[attack.anim + "_loop"])
 		_boss_view.end_telegraphs([t.id])
 		_world.enemy_attacks.end_casts()

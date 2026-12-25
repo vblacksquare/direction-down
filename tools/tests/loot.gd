@@ -18,7 +18,7 @@ var _rolls: Array[Dictionary] = []
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("client")
-	Content.register_item(ItemDef.new({"id": "test_dash_charge", "ability": "dash"}, "test"))
+	Content.register_item(ItemDef.new({"id": "test_dash_charge", "charges": {"dash": 1}}, "test"))
 	var api := ModApi.new(_mod())
 	# A mod's own object, placed by its own count.
 	api.map_object({"id": "test_urn", "count": 3, "gold": 5.0, "name_key": "OBJECT_BARREL_NAME"})

@@ -4,7 +4,7 @@
 	"bones": 82,
 	"ids_per_row": 82,
 	"table_rows": 83,
-	"frames": 1900,
+	"frames": 2033,
 	"data": "treant.vat",
 	"bounds": {
 		"position": [
@@ -125,22 +125,29 @@
 			"loop": false,
 			"speed": 0.0
 		},
-		"roar": {
+		"spit": {
 			"start": 1387,
 			"frames": 133,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
-		"stagger": {
+		"roar": {
 			"start": 1520,
+			"frames": 133,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stagger": {
+			"start": 1653,
 			"frames": 67,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1587,
+			"start": 1720,
 			"frames": 313,
 			"fps": 60.0,
 			"loop": false,
@@ -198,6 +205,15 @@
 				5.3645,
 				1.1785,
 				-2.9012
+			]
+		},
+		"spit": {
+			"clip": "spit",
+			"time": 1.25,
+			"position": [
+				-0.0118,
+				4.6038,
+				-2.8083
 			]
 		},
 		"attack": {

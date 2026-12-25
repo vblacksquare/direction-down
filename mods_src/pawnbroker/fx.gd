@@ -19,6 +19,7 @@ const EARTH := Color(0.13, 0.088, 0.054)
 const STONE := Color(0.24, 0.22, 0.195)
 const DUST := Color(0.42, 0.37, 0.31, 0.55)
 const CHALK := Color(0.80, 0.82, 0.80)
+const GOLD := Color(0.66, 0.47, 0.15)
 const PALE_DUST := Color(0.57, 0.53, 0.47, 0.42)
 
 ## How far away her coming is still felt by the camera, metres.
@@ -53,9 +54,10 @@ static func falling(world: World, data: Dictionary, node: Node3D) -> void:
 
 static func arrival(world: World, data: Dictionary) -> void:
 	var at: Vector3 = data.points[0]
+	var size := float(data.get("size", 1.0))
 	_play(world, "pawn_break", {"position": at, "radius": float(data.radius), "force": 1.4})
-	_play(world, "pawn_notes", {"position": at + Vector3(0.0, 2.0, 0.0), "count": 70.0, "radius": 3.0, "force": 1.5})
-	_play(world, "pawn_petals", {"position": at + Vector3(0.0, 6.0, 0.0), "count": 46.0, "radius": 2.0, "force": 1.2})
+	_play(world, "pawn_notes", {"position": at + Vector3(0.0, 2.0, 0.0) * size, "count": 70.0, "radius": 3.0 * size, "force": 1.5})
+	_play(world, "pawn_petals", {"position": at + Vector3(0.0, 6.0, 0.0) * size, "count": 46.0, "radius": 2.0 * size, "force": 1.2})
 	_shake(world, at, 1.0, FELT)
 	Rumble.play("roar")
 
@@ -69,10 +71,16 @@ static func gather(world: World, data: Dictionary, node: Node3D) -> void:
 
 static func lunge(world: World, data: Dictionary) -> void:
 	var at: Vector3 = data.points[0]
+	var size := float(data.get("size", 1.0))
 	_play(world, "pawn_break", {"position": at, "radius": float(data.radius), "force": 1.0})
-	_play(world, "pawn_notes", {"position": at + Vector3(0.0, 1.5, 0.0), "count": 22.0, "radius": 2.0, "force": 1.0})
-	_play(world, "pawn_petals", {"position": at + Vector3(0.0, 5.0, 0.0), "count": 18.0, "radius": 1.5, "force": 0.9})
+	_play(world, "pawn_notes", {"position": at + Vector3(0.0, 1.5, 0.0) * size, "count": 22.0, "radius": 2.0, "force": 1.0})
+	_play(world, "pawn_petals", {"position": at + Vector3(0.0, 5.0, 0.0) * size, "count": 18.0, "radius": 1.5, "force": 0.9})
 	_shake(world, at, 1.0, 36.0)
+
+
+## One of her coins in flight (ProjectileDef.view), as big as a plate and turning over.
+static func coin(_world: World, info: Dictionary) -> Node3D:
+	return Coin.new(float(info.radius))
 
 
 ## She begins to plot: axes in chalk, and which function it is going to be.
@@ -99,7 +107,7 @@ static func audit(world: World, data: Dictionary, node: Node3D) -> void:
 static func dies(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
 	var yaw: float = death.yaw
-	var size := Dials.of("enemy_size")
+	var size := float(death.get("scale", Dials.of("enemy_size")))
 	var later := Later.new()
 	world.fx_root().add_child(later)
 	var spot := func(right: float, ahead: float) -> Vector3:
@@ -274,7 +282,7 @@ static func _floor(world: Variant, p: Vector3) -> Vector3:
 static func _caster(world: World, data: Dictionary) -> Array:
 	var c := world.drawn_enemy(int(data.get("enemy", -1)))
 	if c.is_empty():
-		return [data.points[0], float(data.get("yaw", 0.0)), Dials.of("enemy_size")]
+		return [data.points[0], float(data.get("yaw", 0.0)), float(data.get("size", Dials.of("enemy_size")))]
 	return [c.position, float(c.yaw), float(c.size)]
 
 
@@ -502,6 +510,7 @@ class Descent extends Node3D:
 	var _time := 0.0
 	var _owed := 0.0
 	var _gust := 0.0
+	var _size := 1.0
 
 	## A disc a metre across its half, dark in the middle and nothing at the rim.
 	static func shade() -> ArrayMesh:
@@ -529,6 +538,7 @@ class Descent extends Node3D:
 	func setup(p_world: World, p_data: Dictionary) -> void:
 		world = p_world
 		data = p_data
+		_size = Me._caster(world, data)[2]
 		_shadow.mesh = shade()
 		_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_look = (_shadow.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
@@ -544,7 +554,7 @@ class Descent extends Node3D:
 		var k := clampf(_time / windup, 0.0, 1.0)
 		var at: Vector3 = data.points[0]
 		_shadow.visible = _time < windup
-		_shadow.scale = Vector3.ONE * lerpf(1.0, 5.0, k * k)
+		_shadow.scale = Vector3.ONE * lerpf(1.0, 5.0, k * k) * _size
 		_look.albedo_color = Color(1.0, 1.0, 1.0, 0.15 + 0.6 * k * k)
 		if _time >= windup:
 			return
@@ -554,7 +564,7 @@ class Descent extends Node3D:
 			_owed -= 1.0
 			for i in FxMotes.some(1.0, at):
 				var a := randf() * TAU
-				var from := at + Vector3(sin(a), 0.0, cos(a)) * 11.0 * sqrt(randf()) + Vector3(0.0, randf_range(13.0, 22.0), 0.0)
+				var from := at + Vector3(sin(a), 0.0, cos(a)) * 11.0 * _size * sqrt(randf()) + Vector3(0.0, randf_range(13.0, 22.0), 0.0)
 				notes.fling(from, Vector3(randf_range(-1.0, 1.0), randf_range(-9.0, -5.0), randf_range(-1.0, 1.0)), randf_range(6.0, 9.0),
 					Me._floor(world, from).y, 4.2)
 		var left := windup - _time
@@ -566,9 +576,9 @@ class Descent extends Node3D:
 				_gust -= 1.0
 				var a := randf() * TAU
 				var out := Vector3(sin(a), 0.0, cos(a))
-				motes.puff(Me._floor(world, at + out * randf_range(2.0, 6.0)) + Vector3(0.0, 0.3, 0.0), out * randf_range(5.0, 11.0), Me.PALE_DUST,
+				motes.puff(Me._floor(world, at + out * randf_range(2.0, 6.0) * _size) + Vector3(0.0, 0.3, 0.0), out * randf_range(5.0, 11.0), Me.PALE_DUST,
 					0.8, 0.5, 2.2, 2.4, 0.2)
-				var high := at + out * randf_range(0.5, 2.8) + Vector3(0.0, 60.0 * left / 0.62 + randf_range(8.0, 16.0), 0.0)
+				var high := at + out * randf_range(0.5, 2.8) * _size + Vector3(0.0, 60.0 * left / 0.62 + randf_range(8.0, 16.0), 0.0)
 				motes.tracer(high, high - Vector3(0.0, 9.0, 0.0), Color(0.72, 0.77, 0.88, 0.5), 0.05, 90.0, 6.0)
 			Me._shake(world, at, 0.15 + 0.35 * (1.0 - left / 0.62), 50.0)
 
@@ -727,7 +737,7 @@ class Axes extends Node3D:
 		_label(by, "y = cos x" if cosine else "y = sin x", 0.02)
 		var at: Vector3 = Me._caster(world, data)[0]
 		for i in FxMotes.some(12.0, at):
-			var from := spot(world, data, randf_range(-1.0, 1.0), Graph.START + randf_range(-0.6, 1.2))
+			var from := spot(world, data, randf_range(-1.0, 1.0), Graph.start_of(data) + randf_range(-0.6, 1.2))
 			FxMotes.of(world.fx_root()).puff(from + Vector3(0.0, 0.2, 0.0), Vector3(randf_range(-2.0, 2.0), randf_range(0.6, 2.4),
 				randf_range(-2.0, 2.0)), Color(Me.CHALK, 0.4), randf_range(0.6, 1.1), 0.3, 1.5, 2.5, 0.3)
 
@@ -926,7 +936,8 @@ class Reckoning extends Node3D:
 			return last[0]
 
 	func _hers() -> Vector3:
-		return (Me._caster(world, data)[0] as Vector3) + Vector3(0.0, 4.4, 0.0)
+		var caster: Array = Me._caster(world, data)
+		return (caster[0] as Vector3) + Vector3(0.0, 4.4, 0.0) * float(caster[2])
 
 	func _process(delta: float) -> void:
 		if world.paused:
@@ -1257,3 +1268,30 @@ class Seal extends MeshInstance3D:
 	func melt() -> void:
 		if _going <= 0.0:
 			_going = 0.001
+
+
+class Coin extends Node3D:
+	## Radians a second it turns over.
+	const TURNS := 13.0
+	## Its thickness, of its radius.
+	const THICK := 0.22
+	static var _discs: Dictionary = {}
+	var _disc := MeshInstance3D.new()
+
+	func _init(radius: float) -> void:
+		if not _discs.has(radius):
+			var mesh := CylinderMesh.new()
+			mesh.top_radius = radius * ProjectileView.DRAW_SCALE
+			mesh.bottom_radius = mesh.top_radius
+			mesh.height = mesh.top_radius * THICK
+			mesh.radial_segments = 14
+			mesh.rings = 1
+			_discs[radius] = mesh
+		_disc.mesh = _discs[radius]
+		_disc.material_override = Palette.toon(Me.GOLD, false)
+		_disc.material_overlay = Palette.outline(false) if Settings.values.outlines else null
+		_disc.rotation.x = randf() * TAU
+		add_child(_disc)
+
+	func _process(delta: float) -> void:
+		_disc.rotate_x(TURNS * delta)

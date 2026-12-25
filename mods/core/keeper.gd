@@ -5,9 +5,10 @@ extends RefCounted
 ## Registered like any mod's content; its visuals are keeper_fx.gd.
 ##
 ## Three phases by health, built on the planet's tide. "Ebb": it drives the sea out; claws, the anchor that drags whoever
-## stands in its lane towards it, and water bursting up under the players. "Flood": it calls the sea in over its arena,
-## which slows all but it, and lets the ninth wave loose, which leaves only small dry circles. "Dead water": the sea
-## rises higher, the lamp's beams sweep the arena and a maelstrom drags everybody to the middle.
+## stands in its lane towards it, water bursting up under the players, and flares out of its lamp for those up in the air
+## or far off. "Flood": it calls the sea in over its arena, which slows all but it, and lets the ninth wave loose, which
+## leaves only small dry circles. "Dead water": the sea rises higher, the lamp's beams sweep the arena and a maelstrom
+## drags everybody to the middle.
 ## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the Rotten Tree.
 
 const KeeperFx := preload("keeper_fx.gd")
@@ -16,7 +17,7 @@ const ID := "drowned_keeper"
 ## The yellow item every living player gets when it falls.
 const DROP := "keeper_chain"
 
-## The anchor's lanes, metres long and wide, and where they start from the Keeper's middle.
+## The anchor's lanes, metres long and wide, and where they start from the Keeper's middle, for one of its ordinary size.
 const LANE_LENGTH := 30.0
 const LANE_WIDTH := 3.4
 const LANE_FROM := 2.0
@@ -26,6 +27,8 @@ const ISLAND := 3.2
 ## The sea over the ground at the boss point in the second and third phase, metres: waded at 60 % of the speed.
 const FLOOD := 0.45
 const DEAD_WATER := 0.65
+## Its lamp, metres from its feet.
+const LAMP := Vector3(0.0, 7.9, -0.9)
 
 var api: ModApi
 
@@ -61,6 +64,10 @@ func _sounds() -> void:
 	for id: String in warnings:
 		api.sound({"id": id, "subtitle": warnings[id][2], "files": take.call(id, warnings[id][0]), "volume_db": warnings[id][1],
 			"pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
+	api.sound({"id": "keeper_warn_flare", "subtitle": "CAPTION_KEEPER_WARN_FLARE", "files": take.call("keeper_warn_flare", 2),
+		"volume_db": -1.0, "pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 110.0})
+	api.sound({"id": "keeper_flare", "files": take.call("keeper_flare", 3), "volume_db": -2.0, "pitch_random": 0.05,
+		"max_voices": 4, "min_interval": 0.08, "priority": 1, "max_distance": 110.0})
 	api.sound({"id": "keeper_swing", "subtitle": "CAPTION_KEEPER_SWING", "files": take.call("keeper_swing", 3), "volume_db": 0.0, "pitch_random": 0.05,
 		"max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
 	api.sound({"id": "keeper_chain", "subtitle": "CAPTION_KEEPER_CHAIN", "files": take.call("keeper_chain", 3), "volume_db": -1.0, "pitch_random": 0.06,
@@ -87,6 +94,9 @@ func _shapes() -> void:
 
 
 func _attacks() -> void:
+	# A signal flare, the warm yellow of its lamp.
+	api.projectile({"id": "keeper_flare", "speed": 29.0, "radius": 0.4, "life": 3.6, "damage_type": "magical",
+		"color": Color(1.0, 0.62, 0.22), "hit_sound": "fireball_impact", "mark": "scorch"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "keeper_warn_blow", "hit_sound": "boss_slam", "mark": "", "shove": true})
 		api.enemy_attack(d)
@@ -103,8 +113,14 @@ func _attacks() -> void:
 		"recover": 0.8, "cooldown": 7.5, "min_range": 5.0, "max_range": 40.0, "knock": -17.0, "knock_up": 5.0,
 		"hit_sound": "keeper_chain", "values": {"length": LANE_LENGTH, "width": LANE_WIDTH}, "shove": false,
 		"strike_view": KeeperFx.dragged})
+	# For whoever is up in the air or far off: signal flares out of its lamp, one after another, each ahead of one who
+	# moves, so that nobody hangs in one place.
+	attack.call({"id": "keeper_flares", "anim": "beacon", "shape": "volley", "projectile": "keeper_flare",
+		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": LAMP, "damage": 12.0, "windup": 1.6, "recover": 0.6,
+		"cooldown": 7.5, "min_range": 8.0, "max_range": 75.0, "knock": 3.0, "knock_up": 2.0, "hit_sound": "keeper_flare",
+		"shove": false, "warn_sound": "keeper_warn_flare"})
 	# The sea bursts up under everybody's feet.
-	attack.call({"id": "keeper_spout", "anim": "spout", "shape": "keeper_spouts", "radius": 2.8, "damage": 26.0,
+	attack.call({"id": "keeper_spout", "anim": "spout", "shape": "keeper_spouts", "values": {"radius": 2.8}, "damage": 26.0,
 		"windup": 1.25, "cooldown": 6.5, "max_range": 60.0, "knock": 3.0, "knock_up": 12.0, "hit_sound": "keeper_spout",
 		"recover": 0.5, "strike_view": KeeperFx.spouts, "shove": false, "warn_sound": "keeper_warn_spout"})
 	# The ninth wave over all but the dry circles.
@@ -120,7 +136,7 @@ func _attacks() -> void:
 	# A maelstrom: the sea drags everybody to it, and breaks over the middle.
 	attack.call({"id": "keeper_maelstrom", "anim": "maelstrom", "shape": "keeper_maelstrom", "radius": 7.5,
 		"damage": 46.0, "windup": 3.6, "recover": 1.0, "cooldown": 17.0, "max_range": 24.0, "knock": 12.0,
-		"knock_up": 10.0, "current": 1.8, "current_radius": 22.0, "values": {"radius": 7.5}, "hit_sound": "keeper_surge",
+		"knock_up": 10.0, "current": 1.8, "current_radius": 22.0, "hit_sound": "keeper_surge",
 		"strike_view": KeeperFx.maelstrom_break, "warn_sound": "keeper_warn_wave"})
 
 
@@ -129,7 +145,7 @@ func _items() -> void:
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)
-	item.call({"id": "keeper_claws", "enemy_attacks": ["keeper_claw", "keeper_anchor"]})
+	item.call({"id": "keeper_claws", "enemy_attacks": ["keeper_claw", "keeper_anchor", "keeper_flares"]})
 	item.call({"id": "keeper_bilge", "enemy_attacks": ["keeper_spout"]})
 	item.call({"id": "keeper_horn", "enemy_attacks": ["keeper_surge"], "stats": {"attack_speed_pct": 10.0}})
 	item.call({"id": "keeper_lamp", "enemy_attacks": ["keeper_beacon", "keeper_maelstrom"],
@@ -148,13 +164,14 @@ func _keeper() -> void:
 		"attack_range": 6.0,
 		"radius": 2.8,
 		"height": 9.4,
+		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 220.0,
 		"control_resist": 80.0,
 		"tide_proof": true,
 		"color": Color(0.36, 0.42, 0.5),
-		# tools/blender/keeper.py; it stands as tall as modelled.
+		# tools/blender/keeper.py, made as tall as `height`.
 		"model": "models/keeper.glb",
 		"tracks": "treant_track",
 		"death_sound": "keeper_death",
@@ -200,14 +217,16 @@ static func _disc(telegraph: Dictionary) -> PackedVector2Array:
 	return out
 
 
-## A strip per angle of `values.angles` (radians off the way it faces), from just in front of it outwards.
+## A strip per angle of `values.angles` (radians off the way it faces), from just in front of it outwards. `values` are
+## already as large as the Keeper (_aim_lanes).
 static func _lanes(telegraph: Dictionary) -> Array:
 	var half := float(telegraph.values.width) * 0.5
 	var long := float(telegraph.values.length)
+	var near := LANE_FROM * float(telegraph.size)
 	var out: Array = []
 	for angle: float in telegraph.values.get("angles", [0.0]):
 		var polygon := PackedVector2Array()
-		for p: Vector2 in [Vector2(-half, LANE_FROM), Vector2(half, LANE_FROM), Vector2(half, long), Vector2(-half, long)]:
+		for p: Vector2 in [Vector2(-half, near), Vector2(half, near), Vector2(half, long), Vector2(-half, long)]:
 			polygon.append(Vector2(p.x * cos(angle) + p.y * sin(angle), -p.x * sin(angle) + p.y * cos(angle)))
 		out.append(polygon)
 	return out
@@ -227,6 +246,8 @@ static func _aim_lanes(world: World, t: Dictionary) -> void:
 		if not angles.any(func(a: float) -> bool: return absf(angle_difference(a, angle)) < 0.3):
 			angles.append(angle)
 	t.values.angles = angles if not angles.is_empty() else [0.0]
+	t.values.length = float(t.values.length) * float(t.size)
+	t.values.width = float(t.values.width) * float(t.size)
 
 
 ## Under every player, and a few more round the Keeper.
@@ -237,7 +258,8 @@ static func _aim_spouts(world: World, t: Dictionary) -> void:
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 2 + targets.size() / 2:
-		var p := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) * world.rng.randf_range(6.0, 16.0)
+		var p := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) \
+			* world.rng.randf_range(6.0 * float(t.size), 16.0)
 		points.append(_ground(world, world.level.clamp_inside(p)))
 	t.points = points
 
@@ -247,6 +269,8 @@ static func _aim_spouts(world: World, t: Dictionary) -> void:
 static func _aim_surge(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var radius := float(t.values.radius)
+	# Clear of its own feet.
+	var clear := (Content.enemies[ID] as EnemyDef).radius * float(t.size) + ISLAND * 0.5
 	var safe: Array = []
 	for target: Array in world.alive_player_targets():
 		var feet: Vector3 = target[1]
@@ -254,19 +278,23 @@ static func _aim_surge(world: World, t: Dictionary) -> void:
 			continue
 		if safe.any(func(s: Array) -> bool: return feet.distance_to(s[0]) <= ISLAND + 2.0):
 			continue
-		safe.append([_island(world, from, feet, 4.0, 7.0, radius), ISLAND])
+		safe.append([_island(world, from, feet, 4.0, 7.0, clear, radius), ISLAND])
 	while safe.size() < 3:
-		var out := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) * 9.0
-		safe.append([_island(world, from, out, 0.0, 6.0, radius), ISLAND])
+		var out := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) * 9.0 * float(t.size)
+		safe.append([_island(world, from, out, 0.0, 6.0, clear, radius), ISLAND])
 	t.safe = safe
 
 
-## A place `least` to `most` metres from `near`, inside the wave and on ground a body can walk to.
-static func _island(world: World, from: Vector3, near: Vector3, least: float, most: float, radius: float) -> Vector3:
+## A place `least` to `most` metres from `near`, inside the wave, `clear` metres from the Keeper's middle and on ground a
+## body can walk to.
+static func _island(world: World, from: Vector3, near: Vector3, least: float, most: float, clear: float,
+		radius: float) -> Vector3:
 	var best := _ground(world, near)
 	for attempt in 8:
 		var p := near + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) * world.rng.randf_range(least, most)
 		var off := Vector2(p.x - from.x, p.z - from.z).limit_length(radius - ISLAND)
+		if off.length() < clear:
+			off = (off.normalized() if off.length() > 0.1 else Vector2.RIGHT) * clear
 		p = _ground(world, world.level.clamp_inside(Vector3(from.x + off.x, p.y, from.z + off.y)))
 		if absf(p.y - near.y) <= 1.2 and not world.level.is_water(p.x, p.z):
 			return p

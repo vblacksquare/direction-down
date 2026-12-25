@@ -13,7 +13,8 @@ const RIGHT_WIDTH := 302.0
 const GAP := 5
 const TOP := 12.0
 ## Left free under the panels: the health on the left, the abilities on the right.
-const BOTTOM := 128.0
+const BOTTOM := 146.0
+const BOTTOM_RIGHT := 128.0
 const EFFECTS_WIDTH := 340.0
 ## How far the inner side of a panel leans in, and what is left between it and the text where it is nearest.
 const LEAN := 14.0
@@ -121,6 +122,7 @@ func _ready() -> void:
 	_effects = _flow(self)
 	_effects.alignment = FlowContainer.ALIGNMENT_CENTER
 	_effects.add_theme_constant_override("h_separation", 18)
+	_effects.add_theme_constant_override("v_separation", 3)
 	_effects.custom_minimum_size = Vector2(EFFECTS_WIDTH, 0)
 	_effects.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_effects.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -422,7 +424,7 @@ func _panel(margins: Vector4, p_cut: Vector2, bleed: Vector4, width: float, on_r
 	slab.offset_left = 0.0
 	slab.offset_right = 0.0
 	slab.offset_top = TOP
-	slab.offset_bottom = -BOTTOM
+	slab.offset_bottom = -(BOTTOM_RIGHT if on_right else BOTTOM)
 	_panels.append(slab)
 	var box := _box(6)
 	box.custom_minimum_size = Vector2(width, 0)

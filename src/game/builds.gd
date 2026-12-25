@@ -21,6 +21,11 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	var full := float(p.stats.get("max_health", 0.0))
 	var share := p.hp / full if full > 0.0 else 1.0
 	var before := p.items.duplicate()
+	# The levels and variations of what the old character was born with wait for it; the new one's own come back.
+	for item_id: String in collected.keys():
+		if (Content.items[item_id] as ItemDef).levels if Content.items.has(item_id) else false:
+			p.put_aside[item_id] = int(p.put_aside.get(item_id, 0)) + int(collected[item_id])
+			collected.erase(item_id)
 	p.character = def.id if def else ""
 	if def and def.selectable:
 		p.picked = def.id
@@ -28,6 +33,10 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	p.items.merge(_starting(p, p.character))
 	for item_id: String in collected:
 		p.items[item_id] = int(p.items.get(item_id, 0)) + int(collected[item_id])
+	if keep_items:
+		_take_back(p)
+	else:
+		p.put_aside.clear()
 	p.recompute_stats()
 	# A form keeps the share of health, so changing back and forth neither heals nor hurts.
 	if keep_items and p.alive:
@@ -36,6 +45,24 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 	for rp: int in world.ready_peers:
 		_s_character.rpc_id(rp, p.peer_id, p.character, p.items)
 	changed(p, before)
+	world.experience.renew(p)
+
+
+## What was put aside of the inborn items this character has: their levels, and a variation in the place of the ability it
+## is one of.
+func _take_back(p: Player) -> void:
+	for item_id: String in p.put_aside.keys():
+		var root := Content.root_of(item_id)
+		if not p.items.has(root):
+			continue
+		if root == item_id:
+			p.items[root] = int(p.items[root]) + int(p.put_aside[item_id])
+		else:
+			var had := p.items.duplicate()
+			p.items.clear()
+			for id: String in had:
+				p.items[item_id if id == root else id] = p.put_aside[item_id] if id == root else had[id]
+		p.put_aside.erase(item_id)
 
 
 ## Server: the character of one who enters. A form (CharacterDef.selectable) cannot be picked; who left as one comes
@@ -67,7 +94,8 @@ func _starting(p: Player, character_id: String) -> Dictionary:
 
 
 ## Server: how many copies of an item a player may be given now, and why none ({"count": int, "why": translation key}):
-## ItemDef.max_copies and characters, then the hook "item.before_take". reason: "give", "pickup", "pass" or "check".
+## ItemDef.max_copies and characters, then the hook "item.before_take". reason: "give", "pickup", "pass", "level"
+## (chosen for a level, Experience) or "check".
 func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary:
 	var def: ItemDef = Content.items.get(item_id)
 	var have := int(p.items.get(item_id, 0))
@@ -82,6 +110,19 @@ func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary
 		n = 0 if ctx.cancel else mini(int(ctx.count), room)
 		why = str(ctx.why)
 	return {"count": maxi(n, 0), "why": why if n <= 0 else ""}
+
+
+## Whether a level of an inborn item (ItemDef.levels) raises what this player has: he has it, may have more of it, it is of
+## use to his character (CharacterDef.no_growth), and some number of it has not reached its end.
+func grows(p: Player, def: ItemDef) -> bool:
+	var have := int(p.items.get(def.id, 0))
+	if not def.levels or have < 1 or def.room(p.character, have) < 1:
+		return false
+	var hero: CharacterDef = Content.characters.get(p.character)
+	if hero and def.id in hero.no_growth:
+		return false
+	var ability: AbilityDef = Content.abilities.get(def.ability)
+	return def.grows_at(have) or ability != null and ability.grows_at(p.level_of(ability.id))
 
 
 ## Server: a short line on the screen of the player: why it did not take something.

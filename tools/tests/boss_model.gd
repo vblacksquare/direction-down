@@ -91,7 +91,7 @@ func _check_timings() -> void:
 			_check("... and ends in the recovery", end.duration() if end else -1.0, attack.recover, 0.05)
 		else:
 			_check("... and lasts until it has recovered", clip.duration(), attack.windup + attack.recover, 0.05)
-	_check("every attack with a clip checked", seen, 5)
+	_check("every attack with a clip checked", seen, 6)
 
 
 func _check_cast_anim() -> void:

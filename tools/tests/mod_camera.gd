@@ -145,12 +145,12 @@ func _check_camera() -> void:
 	_world.is_server = true
 
 
-## mods_src/example_topdown: what it registers holds up, its camera hangs above, a run opens with its scene and the
+## tools/tests/mods/example_topdown: what it registers holds up, its camera hangs above, a run opens with its scene and the
 ## answer moves the camera.
 func _check_example() -> void:
 	var before := Mods.problems.size()
-	var info := ModInfo.from_file("res://mods_src/example_topdown/mod.json")
-	info.dir = "res://mods_src/example_topdown"
+	var info := ModInfo.from_file("res://tools/tests/mods/example_topdown/mod.json")
+	info.dir = "res://tools/tests/mods/example_topdown"
 	Mods._activate(info)
 	_check("the example loads without a complaint", [Mods.problems.slice(before), ModCheck.run([])], [[], []])
 	var mode: GameModeDef = Content.modes.get("example_topdown")

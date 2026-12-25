@@ -398,8 +398,8 @@ func _check_late_join() -> void:
 # --- The example mod ------------------------------------------------------------------------------
 
 func _check_example() -> void:
-	var info := ModInfo.from_file("res://mods_src/example_lift/mod.json")
-	info.dir = "res://mods_src/example_lift"
+	var info := ModInfo.from_file("res://tools/tests/mods/example_lift/mod.json")
+	info.dir = "res://tools/tests/mods/example_lift"
 	Mods._load_translations(info)
 	var mod: ModBase = load(info.dir.path_join(info.entry)).new()
 	mod.info = info

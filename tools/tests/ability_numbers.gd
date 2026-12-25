@@ -63,7 +63,7 @@ func _inborn() -> Array[ItemDef]:
 	var out: Array[ItemDef] = []
 	for id: String in ids:
 		var item: ItemDef = Content.items.get(id)
-		if item and item.ability != "":
+		if item and item.ability != "" and item.variant_of == "":  # those are dead_star.gd's
 			out.append(item)
 	return out
 

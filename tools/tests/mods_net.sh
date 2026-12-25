@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A mod of mods_src played over the network: a headless server and two bots, the mod from its folder on all three.
+# A mod of mods_src (or of the tests, tools/tests/mods) played over the network: a headless server and two bots, the mod from its folder on all three.
 # Fails on a script error, a bot that did not join or a missing [report] line.
 #
 # Usage: tools/tests/mods_net.sh <mod folder name> <seconds> [server arguments...]
@@ -30,6 +30,7 @@ fail() {
 
 import_project
 folder="$root/mods_src/$mod"
+[ -d "$folder" ] || folder="$root/tools/tests/mods/$mod"
 start_server "$port" "$logs/${mod}_server.log" --mod-dev="$folder" --seed=1 --quit-after-sec=$((duration + 15)) "$@" \
 	|| fail "the server did not start"
 for bot in BotA BotB; do

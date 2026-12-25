@@ -16,6 +16,8 @@ var height := 0.8
 var cost := 8.0
 ## Currency dropped on death, before difficulty scaling.
 var gold := 4.0
+## Experience its death gives each hero (Experience). By default as much as its gold.
+var xp := 4.0
 ## Director won't spawn it below this difficulty.
 var min_difficulty := 1.0
 var weight := 1.0
@@ -150,6 +152,12 @@ func is_mini() -> bool:
 	return bool(boss.get("mini", false))
 
 
+## How many times as big as its numbers one of the type is as it comes: its own "size_pct" (`stats`) and the dial. One that
+## stands in the world may have grown since: EnemyWorld.scale_of.
+func size_scale() -> float:
+	return EnemyCodec.fit(maxf(1.0 + float(stats.get("size_pct", 0.0)) / 100.0, 0.0)) * Dials.of("enemy_size")
+
+
 ## Whether the director may buy it: anything but a boss that waits for its boss point or a call.
 func bought() -> bool:
 	return boss.is_empty() or is_mini()
@@ -167,6 +175,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	height = float(d.get("height", height))
 	cost = float(d.get("cost", cost))
 	gold = float(d.get("gold", gold))
+	xp = maxf(float(d.get("xp", gold)), 0.0)
 	min_difficulty = float(d.get("min_difficulty", min_difficulty))
 	weight = float(d.get("weight", weight))
 	color = d.get("color", color)

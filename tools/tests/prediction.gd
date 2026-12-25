@@ -206,7 +206,7 @@ func _play(link: Dictionary, client_world: ClientWorld, server: Player, ticks: i
 
 
 ## Walks around, jumps now and then, holds crouch in every other second (so landings slide) and dashes
-## often (seeded, so every run is the same).
+## often (seeded, so every run is the same). The strafe is one of the second level.
 func _make_frames() -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -223,7 +223,10 @@ func _make_frames() -> Array:
 		var pressed: Array = []
 		if rng.randf() < 0.03:
 			pressed.append(dash)
-		out.append([seq, rng.randf_range(-1.0, 1.0), -1.0, yaw, 0.0, buttons, pressed, 0])
+		# No longer than 1, as the game sends it: the server cuts it to that (Player.receive_input), and a last digit of
+		# difference grows on uneven ground.
+		var move := Vector2(rng.randf_range(-1.0, 1.0), -1.0).limit_length(1.0)
+		out.append([seq, move.x, move.y, yaw, 0.0, buttons, pressed, 0])
 	return out
 
 

@@ -135,7 +135,8 @@ static func player_entry(state: Dictionary) -> Dictionary:
 		"alive": state.alive, "waiting": state.waiting, "own_size": state.get("own_size", 1.0),
 		"own_time": state.get("own_time", 1.0), "barrier": state.barrier.map(above),
 		"barrier_time": state.barrier_time.map(above),
-		"packs_off": state.get("packs_off", []).duplicate()}
+		"packs_off": state.get("packs_off", []).duplicate(), "hero_level": state.get("hero_level", 1),
+		"xp": above.call(state.get("xp", 0.0)), "choices": state.get("choices", 0)}
 
 
 ## What the mods want kept, mod by mod: one that hands over something else than plain values loses its own only.

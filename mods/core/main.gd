@@ -20,7 +20,13 @@ const SPEAR_HIT_MANA := 6.0
 const SPEAR_THROW_TIME := 0.4
 const SPEAR_CHARGE := 3.0
 const SPEAR_CHARGE_SPEED := 2.0
+const SPEAR_DAMAGE := 60.0
+const SPEAR_RELOAD := 3.0
 const BOLT_DAMAGE := 40.0
+## What grows with a level: [at level 1, each further level, unit, where it stops]. Lightning is the same in the hand and
+## out of a charged spear.
+const BOLT_LEVELS := [BOLT_DAMAGE, 8.0]
+const CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 8.0 * InnatePack.CHAIN_DAMAGE]
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
 ## Metres beside an enemy at which the bolt still catches it.
@@ -46,6 +52,8 @@ const GHOSTLY_MIN_DAMAGE := 1.0
 
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
+const DASH_COOLDOWN := 3.0
+const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 0.6, "UNIT_METRES", 10.8]
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
 
 ## Where the first planet's pieces live, relative to this mod.
@@ -70,6 +78,7 @@ const CardLooks := preload("card_looks.gd")
 const InnatePack := preload("innate_pack.gd")
 const Hex := preload("hex.gd")
 const Ruda := preload("ruda.gd")
+const DeadStar := preload("dead_star.gd")
 const Weather := preload("weather.gd")
 const Ambience := preload("ambience.gd")
 const Life := preload("life.gd")
@@ -99,6 +108,7 @@ var _camp_content: CampContent
 var _coast_fauna: CoastFauna
 var _hex: Hex
 var _ruda: Ruda
+var _dead_star: DeadStar
 
 
 func _mod_init() -> void:
@@ -116,6 +126,7 @@ func _mod_init() -> void:
 	_hex.register()
 	_ruda = Ruda.new(api)
 	_ruda.register()
+	_dead_star = DeadStar.new(api, self, _ruda, _hex)
 	_register_map_objects()
 	Altars.register(api)
 	Trade.register(api)
@@ -258,6 +269,10 @@ func _register_sounds() -> void:
 	s.call("pickup_green", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_red", "world", 1, -4.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_yellow", "world", 1, -2.5, {"pitch_random": 0.0, "priority": 1})
+	# A new level of the hero, and the ability chosen for it.
+	s.call("level_up", "world/pickup_yellow", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
+	s.call("dead_star", "world/altar_use", 2, -5.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("level_chosen", "world/pickup_green", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("hud_message", "world/chest_denied", 1, -4.5, {"pitch_random": 0.0, "min_interval": 0.3, "priority": 1})
 	s.call("ally_died", "hud", 1, -2.0, {"pitch_random": 0.0, "priority": 1, "subtitle": "CAPTION_ALLY_DIED"})
 	s.call("toast", "hud", 1, -10.0, {"pitch_random": 0.0, "min_interval": 0.2})
@@ -369,6 +384,8 @@ func _register_stats() -> void:
 	# Movement the game gives every character through hidden items (_register_items): without them a body
 	# can only walk. > 0 unlocks sprinting.
 	api.stat({"id": "sprint", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
+	# Makes the run this much faster than it is anyway; the walk stays as it is.
+	api.stat({"id": "sprint_pct", "group": "movement", "default": 0.0, "min": -90.0, "percent": true})
 	# Seconds the body takes to gather its walking speed, and again to go from the walk to the run. 0: at once.
 	api.stat({"id": "speed_up_time", "group": "movement", "default": 0.0, "min": 0.0, "unit": "UNIT_SECONDS"})
 	# > 0: runs on walls and ceilings (SurfaceWalk).
@@ -425,15 +442,15 @@ func _register_effects() -> void:
 func _register_abilities() -> void:
 	# Weapons: abilities like any other, given by the characters' starting items.
 	# The spear goes through what it kills and sticks in the first body that lives, or in the ground; the reload
-	# calls every one of them back (ThrownWeapons). He starts with one; every more copy of the item is one more spear.
-	# Held back it gathers a charge (_on_spear_hit has what a full one does).
+	# calls every one of them back (ThrownWeapons). Held back it gathers a charge (_on_spear_hit has what a full one does).
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
-		"charges_per_extra_copy": 1,
+		"upgrades": {"damage": [SPEAR_DAMAGE, 12.0], "reload": [SPEAR_RELOAD, -0.2, "UNIT_SECONDS", 2.0],
+			"charged_damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS},
 		# The heaviest blow a hero has: it lifts what it does not kill.
 		"impact": {"force": "heavy", "stop": 0.06, "kick": Vector3(-22.0, -7.0, -9.0)},
-		"weapon": {"class": "throwing", "projectile": "spear", "damage": 60.0, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
-			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": 3.0, "on_hit": _on_spear_hit,
+		"weapon": {"class": "throwing", "projectile": "spear", "damage": SPEAR_DAMAGE, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
+			"draw_time": 0.8, "throw_time": SPEAR_THROW_TIME, "reload_time": SPEAR_RELOAD, "on_hit": _on_spear_hit,
 			"charge_time": SPEAR_THROW_TIME * SPEAR_CHARGE, "charge_speed": SPEAR_CHARGE_SPEED,
 			"charged_sound": "spear_charged"},
 		"facts": [{"name": "charged_damage", "value": BOLT_DAMAGE, "damage": true},
@@ -461,6 +478,8 @@ func _register_abilities() -> void:
 	api.ability({"id": "hand_bolt", "armed": true, "hold": true, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
+		"upgrades": {"damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS, "chain_reach": InnatePack.CHAIN_REACH_LEVELS,
+			"cooldown": [BOLT_COOLDOWN, -0.02, "UNIT_SECONDS", 0.3]},
 		"facts": [{"name": "damage", "value": BOLT_DAMAGE},
 			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
 			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS},
@@ -471,6 +490,8 @@ func _register_abilities() -> void:
 		"reach": GRASP_REACH, "zone": InnatePack.GRASP_RADIUS, "color": Color(0.35, 0.85, 1.0), "special": true,
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
 		"use": _use_grasp, "play": _play_grasp, "preview": "cast",
+		"upgrades": {"radius": InnatePack.GRASP_RADIUS_LEVELS, "time": InnatePack.GRASP_TIME_LEVELS,
+			"cooldown": [GRASP_COOLDOWN, -1.5, "UNIT_SECONDS", 11.0]},
 		"facts": [{"name": "range", "value": GRASP_REACH, "unit": "UNIT_METRES"},
 			{"name": "radius", "value": InnatePack.GRASP_RADIUS, "unit": "UNIT_METRES"},
 			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"}]})
@@ -484,8 +505,9 @@ func _register_abilities() -> void:
 		"use": _use_knives, "play": _play_knives, "predict": _predict_knives, "sound": "knife_swing",
 		"facts": [{"name": "damage", "value": KNIFE_DAMAGE}, {"name": "range", "value": KNIFE_REACH, "unit": "UNIT_METRES"}],
 		"impact": {"push": 3.0, "force": "normal"}})
-	# The strafe: every character has it (skill_dash), each more copy of an item with it adds a charge.
-	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": 3.0, "charges_per_extra_copy": 1, "bind": "Q",
+	# The strafe: every character has it (skill_dash).
+	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": DASH_COOLDOWN, "bind": "Q",
+		"upgrades": {"distance": DASH_LEVELS, "cooldown": [DASH_COOLDOWN, -0.2, "UNIT_SECONDS", 1.6]},
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
 		"facts": [{"name": "distance", "value": DASH_SPEED * DASH_TIME, "unit": "UNIT_METRES"}],
 		"play": _play_dash, "sound": "dash"})
@@ -507,7 +529,7 @@ func _register_rarities() -> void:
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.
 func _register_items() -> void:
 	BasePack.new(api).register()
-	InnatePack.new(api).register(DASH_SPEED * DASH_TIME)
+	InnatePack.new(api).register(DASH_LEVELS)
 	_run_options_content = RunOptionsContent.new(api)
 	_run_options_content.register()
 	Threats.register(api)
@@ -679,8 +701,20 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	if ctx.killed or ctx.amount <= GHOSTLY_MIN_DAMAGE or ctx.target.kind != "enemy":
 		return
 	var world: World = ctx.world
-	if world.ref_stacks(ctx.attacker, "ghost_tide") > 0 and world.ref_stacks(ctx.attacker, "ghostliness") > 0:
-		Effects.apply(world, ctx.attacker, ctx.target, "ghostly", -1.0, float(ctx.tags.get("effect_power", 1.0)), 1, "ghostliness")
+	if world.ref_variation(ctx.attacker, "ghost_tide") != "" and world.ref_variation(ctx.attacker, "ghostliness") != "":
+		haunt(world, ctx.attacker, ctx.target, 1, float(ctx.tags.get("effect_power", 1.0)))
+
+
+## Stacks of ghostliness, as strong and as long as the passive's level makes them; or what a dead star has made of them.
+func haunt(world: World, source: Dictionary, target: Dictionary, stacks: int, share := 1.0) -> void:
+	var own := world.ref_variation(source, "ghostliness")
+	if own not in ["", "ghostliness"]:
+		_dead_star.navij.marked(world, source, target, stacks, own)
+		return
+	var def: ItemDef = Content.items.ghostliness
+	var level := maxi(world.ref_stacks(source, def.id), 1)
+	Effects.apply(world, source, target, "ghostly", def.value("time", level),
+		share * def.value("resist", level) / InnatePack.GHOSTLY_RESIST, stacks, def.id)
 
 
 # --- Weapons -----------------------------------------------------------------
@@ -697,13 +731,15 @@ func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, hit: Dict
 ## even if the spear has killed that one.
 func _strike_spear(world: World, caster: Dictionary, body: Dictionary, at: Vector3) -> void:
 	var way := (at - world.ref_pos(caster)) * Vector3(1.0, 0.0, 1.0)
+	var spear: AbilityDef = Content.abilities.spear_throw
+	var level := world.ref_level(caster, spear.id)
 	var chain := world.chain_bodies(caster, at, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS, [body])
 	world.push_event(["spear_bolt", at, way.normalized()])
 	if world.ref_alive(body):
 		# The spear has done the pushing; this is the lightning in the body.
-		Combat.deal(world, caster, body, BOLT_DAMAGE, "magical", 1.0,
+		Combat.deal(world, caster, body, spear.upgrade("charged_damage", level), "magical", 1.0,
 			{"source": "spear_throw", "charged": true, "impact": CHAIN_IMPACT})
-	_chain_bolt(world, caster, at, chain, "spear_throw")
+	_chain_bolt(world, caster, at, chain, spear.upgrade("chain_damage", level), "spear_throw")
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
@@ -744,7 +780,8 @@ func _use_pistol(world: World, caster: Dictionary, _stacks: int) -> void:
 
 ## Ghost lightning: it leaves the hand at the cast's release, aimed where the player looks at that moment, and runs on
 ## from the body it hits.
-func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_bolt(world: World, caster: Dictionary, level: int) -> void:
+	var bolt: AbilityDef = Content.abilities.hand_bolt
 	world.after(CastLayer.RELEASE, func() -> void:
 		if not world.ref_alive(caster):
 			return
@@ -757,15 +794,15 @@ func _use_bolt(world: World, caster: Dictionary, _stacks: int) -> void:
 		world.push_event(["bolt", caster.id, aim.origin, struck])
 		if hit.body.kind == "none":
 			return
-		var chain := world.chain_bodies(caster, struck, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS, [hit.body])
-		Combat.deal(world, caster, hit.body, BOLT_DAMAGE, "magical", 1.0,
+		var chain := world.chain_bodies(caster, struck, bolt.upgrade("chain_reach", level), InnatePack.CHAIN_JUMPS, [hit.body])
+		Combat.deal(world, caster, hit.body, bolt.upgrade("damage", level), "magical", 1.0,
 			{"source": "ghost_hand", "ability": "hand_bolt"})
-		_chain_bolt(world, caster, struck, chain))
+		_chain_bolt(world, caster, struck, chain, bolt.upgrade("chain_damage", level), "ghost_hand"))
 
 
-## The bolt on its way through `bodies`: half the damage to each, and effects that fade along the chain.
-func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[Dictionary],
-		source := "ghost_hand") -> void:
+## The bolt on its way through `bodies`: `damage` to each, and effects that fade along the chain.
+func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[Dictionary], damage: float,
+		source: String) -> void:
 	if bodies.is_empty():
 		return
 	var points: Array = [from]
@@ -773,31 +810,34 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[
 		points.append(world.ref_pos(body))
 	world.push_event(["chain", points])
 	for k in bodies.size():
-		Combat.deal(world, caster, bodies[k], BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "magical", 1.0,
+		Combat.deal(world, caster, bodies[k], damage, "magical", 1.0,
 			{"source": source, "chain": k + 1, "impact": CHAIN_IMPACT,
 				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
 
 
 ## The ghost grasp: the hand falls on the place the caster chose, and whoever is round it when it lands is in its fist.
-func _use_grasp(world: World, caster: Dictionary, _stacks: int) -> void:
+func _use_grasp(world: World, caster: Dictionary, level: int) -> void:
+	var grasp: AbilityDef = Content.abilities.ghost_grasp
 	var at := world.zone_point(caster, GRASP_REACH)
-	world.push_event(["grasp", at, InnatePack.GRASP_RADIUS, InnatePack.GRASP_TIME, at])
-	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at))
+	var radius := grasp.upgrade("radius", level)
+	var time := grasp.upgrade("time", level)
+	world.push_event(["grasp", at, radius, time, at])
+	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at, radius, time))
 
 
 ## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it, and
 ## a nest or a beacon stays where it was built.
-func _seize(world: World, caster: Dictionary, at: Vector3) -> void:
+func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, seconds: float) -> void:
 	var enemies := world.enemies
 	var caught: Array[int] = []
 	for i in enemies.size:
 		var way := enemies.core_at(i, at.y) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
-		if Vector2(way.x, way.z).length() > InnatePack.GRASP_RADIUS or absf(way.y) > GRASP_REACH_Y:
+		if Vector2(way.x, way.z).length() > radius or absf(way.y) > GRASP_REACH_Y:
 			continue
-		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "ghostly", -1.0, 1.0, InnatePack.GHOSTLY_STACKS, "ghostliness")
+		haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_STACKS)
 		if enemies.movable(i):
 			caught.append(i)
-	var time := GhostGrasp.CLOSE + InnatePack.GRASP_TIME
+	var time := GhostGrasp.CLOSE + seconds
 	if not caught.is_empty():
 		world.push_event(["seized", at, caught.slice(0, GRASP_SHOWN).map(func(i: int) -> Vector3: return enemies.center_of(i))])
 	for k in caught.size():
@@ -841,8 +881,10 @@ func _play_bolt(p: Player) -> void:
 				p.world.fx_bolt(p, BOLT_RANGE, BOLT_WIDE))
 
 
-func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, _stacks: int) -> void:
-	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), DASH_SPEED, DASH_TIME, true, DASH_WINDUP)
+## A level makes it faster, not longer: he has to land as long after the push as his animation does.
+func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
+	var speed := (Content.abilities.dash as AbilityDef).upgrade("distance", level) / DASH_TIME
+	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), speed, DASH_TIME, true, DASH_WINDUP)
 
 
 func _play_dash(p: Player) -> void:

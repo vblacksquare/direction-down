@@ -31,7 +31,7 @@ func _ready() -> void:
 	Settings.load_file("user://platforms_net_test_%d.cfg" % OS.get_process_id())
 	InputSetup.apply()
 	# The server process is given the same mods.
-	var mods: String = _kit.pack("mods", [ProjectSettings.globalize_path("res://mods_src/example_lift")])
+	var mods: String = _kit.pack("mods", [ProjectSettings.globalize_path("res://tools/tests/mods/example_lift")])
 	Net.args["mods-dir"] = mods
 	Net.args["mods-cfg"] = mods.path_join("mods.cfg")
 	Mods.load_all("client")

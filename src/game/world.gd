@@ -95,6 +95,8 @@ var objects: MapObjects
 var pickups: Pickups
 ## Characters of the players and what mods change of them.
 var builds: Builds
+var experience: Experience
+var variations: Variations
 ## Walls, doors, roofs and bridges put into the level during the run.
 var solids: Solids
 ## Moving platforms and vehicles, on server and clients.
@@ -294,6 +296,10 @@ func _ready() -> void:
 	add_child(pings)
 	builds = Builds.new(self)
 	add_child(builds)
+	experience = Experience.new(self)
+	add_child(experience)
+	variations = Variations.new(self)
+	add_child(variations)
 	scenes = Scenes.new()
 	add_child(scenes)
 	pause_holds = PauseHolds.new()
@@ -881,6 +887,7 @@ func _on_peer_left(peer_id: int, pname: String) -> void:
 	stages.forget(peer_id)
 	replicator.forget(peer_id)
 	scenes.peer_left(peer_id)
+	objects.forget_peer(peer_id)
 	enemies.sides.forget_peer(peer_id)
 	var p: Player = players.get(peer_id)
 	if p:
@@ -1210,6 +1217,39 @@ func ref_stacks(r: Dictionary, item_id: String) -> int:
 	return int(enemies.items[r.id].get(item_id, 0)) if r.id < enemies.size else 0
 
 
+## Server: an item in the hands of a body as its own triggers get it (ItemTriggers.Trigger), made for an ability that
+## wants to deal, heal, show, look round and keep notes the way they do. level: 0 for as many copies as the body has.
+func ref_trigger(r: Dictionary, item_id: String, level: int = 0) -> ItemTriggers.Trigger:
+	var t := ItemTriggers.Trigger.new()
+	t.world = self
+	t.triggers = item_triggers
+	t.owner = r
+	t.item = Content.items[item_id]
+	t.stacks = maxi(level if level > 0 else ref_stacks(r, item_id), 1)
+	t.position = ref_pos(r)
+	return t
+
+
+## Which of an inborn item and its variations (ItemDef.variant_of) a body has: its id, "" for none of them. For code that
+## asks for the ability whatever a shard of a dead star has made of it.
+func ref_variation(r: Dictionary, root: String) -> String:
+	if r.is_empty() or r.kind == "none" or r.kind == "entity":
+		return ""
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p.variation_of(root) if p else ""
+	return root if r.id < enemies.size and enemies.items[r.id].has(root) else ""
+
+
+## The level of an ability in the hands of this body: the copies of the items that grant it, at least 1. What an
+## ability's `use` is told as its stacks, for code that has only the body.
+func ref_level(r: Dictionary, ability: String) -> int:
+	if r.kind == "player":
+		var p: Player = players.get(r.id)
+		return p.level_of(ability) if p else 1
+	return maxi(int(Abilities.owned(enemies.items[r.id]).get(ability, 1)), 1) if r.kind == "enemy" and r.id < enemies.size else 1
+
+
 ## Returns true if this damage killed the target.
 func ref_apply_damage(r: Dictionary, amount: float) -> bool:
 	if r.kind == "player":
@@ -1285,6 +1325,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 			counters.kills += 1
 			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0),
 				Vector3.INF, teams.of_body(killer))
+			experience.killed(def, elite, teams.of_body(killer))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
 			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
@@ -1939,6 +1980,7 @@ func _reset_run(choose: bool = true) -> void:
 		if lobby and lobby.members.has(p.peer_id):
 			p.packs_off = lobby.packs_of(p.peer_id).duplicate()
 		respawns.place(p, "start", level.player_spawn_point(rng))
+	experience.new_run()
 	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
@@ -2030,6 +2072,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 				np.character)
 	_send_packs(np)
 	builds.entered(peer, np)
+	experience.entered(np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	looks.send_to(peer)
@@ -2177,6 +2220,18 @@ func _c_object_choose(id: int, key: Variant) -> void:
 		objects.choose(players.get(multiplayer.get_remote_sender_id()), id, key)
 
 
+## The panel of an object has been closed (TradePanel).
+func tell_panel_closed(id: int) -> void:
+	if multiplayer.has_multiplayer_peer() and not is_server:
+		_c_object_leave.rpc_id(1, id)
+
+
+@rpc("any_peer", "reliable")
+func _c_object_leave(id: int) -> void:
+	if is_server:
+		objects.leave(players.get(multiplayer.get_remote_sender_id()), id)
+
+
 @rpc("any_peer", "reliable")
 func _c_drop(item_id: String) -> void:
 	if is_server:
@@ -2309,7 +2364,9 @@ func _s_alarms(ids: Array) -> void:
 
 @rpc("authority", "reliable")
 func _s_object_panel(id: int) -> void:
-	TradePanel.open(self, id)
+	# Nothing to show it on (a bot): whoever is not behind a panel is not safe there either.
+	if TradePanel.open(self, id) == null:
+		tell_panel_closed(id)
 
 
 @rpc("authority", "reliable")
@@ -2876,13 +2933,17 @@ func _client_event(e: Array) -> void:
 		"pickup":
 			if e[1] == me and hud:
 				var def: ItemDef = Content.items.get(e[2])
-				if def and not def.hidden:
+				if def and (not def.hidden or def.levels):
 					hud.pickup(def)
 					var rarity: RarityDef = Content.rarities.get(def.rarity)
-					if rarity and rarity.pickup_sound != "":
+					if def.levels:
+						Sfx.play("level_chosen")
+					elif rarity and rarity.pickup_sound != "":
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
+				if local_player:
+					variations.bot_got(local_player)
 		"gain":
 			if not is_bot and local_player and me in e[4]:
 				Fx.show("gain", _fx_root, {"currency": e[1], "position": e[2], "amount": e[3], "player": local_player})
@@ -2895,6 +2956,16 @@ func _client_event(e: Array) -> void:
 				hud.toast(tr("HUD_PLAYER_DIED") % e[1] if e.size() < 3
 					else tr("HUD_PLAYER_KILLED") % [e[2], e[1]], Palette.DANGER)
 			Sfx.play("player_died" if local_player and e[1] == local_player.player_name else "ally_died")
+		"varied":
+			if not is_bot and players.has(e[1]):
+				Fx.show("dead_star", _fx_root, {"position": (players[e[1]] as Player).middle(), "player": players[e[1]]})
+				Sfx.play_at("dead_star", (players[e[1]] as Player).position)
+			if e[1] == me and hud and Content.items.has(e[2]):
+				hud.varied(Content.items[e[2]])
+		"level_up":
+			if e[1] == me and hud:
+				hud.level_up(e[2])
+				Sfx.play("level_up")
 		"revived":
 			if hud:
 				hud.toast(tr("HUD_PLAYER_REVIVED") % e[1], Palette.PLAYER_NEON)
@@ -3085,7 +3156,7 @@ func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 		return
 	var origin := p.eye()
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
-		var end := _level_ray_end(origin, dir, w.reach)
+		var end := _level_ray_end(origin, dir, def.weapon_reach(p.level_of(def.id)) if def else w.reach)
 		if feel:
 			feel.shot(origin, end, Impact.NORMAL)
 		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),

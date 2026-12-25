@@ -21,6 +21,8 @@ var weight := 1.0
 var min_difficulty := 1.5
 var health_mult := 2.0
 var gold_mult := 2.5
+## By default the same as gold_mult.
+var xp_mult := 2.5
 ## Added to the body's control resistance, percent.
 var control_resist := 30.0
 ## How much bigger it is drawn (looks only: it is hit and moves like an ordinary one).
@@ -38,6 +40,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	min_difficulty = float(d.get("min_difficulty", min_difficulty))
 	health_mult = float(d.get("health_mult", health_mult))
 	gold_mult = float(d.get("gold_mult", gold_mult))
+	xp_mult = maxf(float(d.get("xp_mult", gold_mult)), 0.0)
 	control_resist = float(d.get("control_resist", control_resist))
 	scale = float(d.get("scale", scale))
 	mod_id = p_mod_id

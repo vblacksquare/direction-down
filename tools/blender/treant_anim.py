@@ -37,6 +37,8 @@ SLAM_END = 0.7
 VINES = 1.5
 VINES_LOOP = 1.2
 VINES_END = 0.7
+SPIT = 1.25
+SPIT_END = 0.95
 ROAR_TIME = 2.2
 STAGGER_TIME = 1.1
 DEATH_TIME = 5.2
@@ -827,6 +829,32 @@ def _roar():
     return pose
 
 
+def _spit():
+    """It sags and chokes something up out of its trunk, leans far back with it in its maw, and throws the whole of itself
+    forward to spit it out."""
+    choke = _pose(bend=-0.3, offset=(0.0, -0.1, -0.7), head=0.2, jaw=0.25, heart=1.3, gape=0.3, nod=-0.06,
+                  elbows=0.25)
+    up = _pose(bend=0.4, pitch=0.1, offset=(0.0, -0.55, -0.1), head=-0.3, jaw=0.7, to_r=(5.6, 0.3, 4.4), to_l=(-5.2, 0.2, 4.1),
+               elbows=0.5, curl=0.4, fist=0.3, heart=2.1, eyes=1.7, gape=0.85, nod=0.08)
+    full = _pose(up, bend=0.5, head=-0.34, jaw=1.1, heart=2.5, gape=1.0, offset=(0.0, -0.7, 0.0))
+    out = _pose(bend=-0.02, pitch=-0.04, offset=(0.0, 0.95, -0.35), head=0.5, jaw=1.95, to_r=(5.2, -0.6, 3.0),
+                to_l=(-4.8, -0.7, 2.8), elbows=0.4, fist=-0.3, heart=1.5, eyes=1.6, gape=0.6, nod=-0.12)
+    drool = _pose(out, bend=-0.26, head=0.25, jaw=1.4, offset=(0.0, 0.7, -0.7), heart=1.0)
+    keys = _keys([(0.0, _rest(), None), (0.42, choke, "smooth"), (0.85, up, "out"), (SPIT - 0.13, full, "smooth"),
+                  (SPIT, out, "in"), (SPIT + 0.3, drool, "out"), (SPIT + SPIT_END, _rest(), "heave")])
+
+    def pose(t):
+        p = keys(t)
+        choking = _window(t, 0.15, 0.55, SPIT - 0.1)
+        p["look"] += 0.09 * math.sin(t * 19.0) * choking
+        p["nod"] += 0.07 * math.sin(t * 31.0) * choking
+        p["jaw"] += 0.12 * math.sin(t * 27.0) * choking
+        p["gape"] += 0.08 * math.sin(t * 23.0) * choking
+        return p
+
+    return pose
+
+
 def _stagger():
     """Hit hard: thrown back off its hands, a knee giving, and it catches itself."""
     hit = _pose(offset=(-0.3, -1.2, -0.45), pitch=0.16, bend=0.45, twist=0.36, lean=0.18, head=-0.65, tilt=0.24, jaw=1.4,
@@ -905,6 +933,7 @@ def _clips():
         ("vines", VINES, _vines(), False, 0.0, 12, VINES, ()),
         ("vines_loop", VINES_LOOP, _vines_loop, True, 0.0, 12, None, ()),
         ("vines_end", VINES_END, _vines_end(), False, 0.0, 10, None, ()),
+        ("spit", SPIT + SPIT_END, _spit(), False, 0.0, _fps(SPIT + SPIT_END, SPIT, 14), SPIT, ()),
         ("roar", ROAR_TIME, _roar(), False, 0.0, 10, None, ()),
         ("stagger", STAGGER_TIME, _stagger(), False, 0.0, 14, None, ()),
         ("death", DEATH_TIME, _death(), False, 0.0, 10, None, BREAKS),
@@ -922,11 +951,14 @@ def animate(obj, out_dir):
             return Vector(posed.mean(axis=0))
         return point
 
+    def maw():
+        return Vector(np.array([obj.data.vertices[int(i)].co for i in rig.index["jaw"]]).mean(axis=0))
+
     clips, sockets = [], []
     for name, seconds, pose, loop, speed, fps, strike, breaks in _clips():
         clips.append(vat.Clip(name, seconds, rig.applier(pose, seconds, loop, breaks), loop=loop, speed=speed, fps=fps))
         if strike is not None:
-            point = {"swipe_left": hand("l"), "slam": hand("l", "r")}.get(name, hand("r"))
+            point = {"swipe_left": hand("l"), "slam": hand("l", "r"), "spit": maw}.get(name, hand("r"))
             sockets.append(vat.Socket(name, name, strike, point))
     _report(rig)
     vat.bake_bones(obj, rig.bones_of(), clips, out_dir, sockets=sockets)

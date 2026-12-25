@@ -231,6 +231,7 @@ func _check_alarm() -> void:
 
 
 func _check_furnace() -> void:
+	ModTimers.advance(20.0)  # any slabs of its own beams, cast since the furnace took it, sink
 	var solids := _world.solids.list.size()
 	_fresh(Vector3(22.0, 0.0, 0.0), Vector3(-24.0, 0.0, 0.0))
 	_cast("guardian_gaze")

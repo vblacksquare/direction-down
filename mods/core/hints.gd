@@ -10,6 +10,9 @@ const ENEMY_NEAR := 25.0
 static func register(api: ModApi) -> void:
 	api.hint({"id": "move", "order": 10, "text": _move_text,
 		"when": func(_w: World, _p: Player, _s: Dictionary) -> bool: return true, "done": _walked})
+	api.hint({"id": "level", "order": 15, "text": _level_text,
+		"when": func(w: World, _p: Player, _s: Dictionary) -> bool: return not w.experience.offer.is_empty(),
+		"done": _level_chosen})
 	api.hint({"id": "abilities", "order": 20, "text": _abilities_text, "when": _enemy_near, "done": _used_ability})
 	api.hint({"id": "chest", "order": 30, "text_key": "HINT_CHEST", "actions": ["interact"],
 		"when": _at_chest, "done": _opened})
@@ -49,6 +52,20 @@ static func _walked(_world: World, p: Player, state: Dictionary) -> bool:
 		return false
 	var from: Vector3 = state.from
 	return Vector2(p.position.x - from.x, p.position.z - from.z).length() > 6.0
+
+
+static func _level_text(_world: World, _p: Player) -> String:
+	if Gamepad.active:
+		return String(TranslationServer.translate("HINT_LEVEL_PAD")) % PadGlyphs.button(LevelCards.PAD_OPEN)
+	return String(TranslationServer.translate("HINT_LEVEL")) % ", ".join(LevelCards.ACTIONS.map(
+		func(action: String) -> String: return Binds.hint(action)))
+
+
+## The first offer it was told of has been chosen from.
+static func _level_chosen(world: World, _p: Player, state: Dictionary) -> bool:
+	if not state.has("number"):
+		state.number = world.experience.number
+	return world.experience.offer.is_empty() or world.experience.number != state.number
 
 
 static func _enemy_near(world: World, p: Player, _state: Dictionary) -> bool:

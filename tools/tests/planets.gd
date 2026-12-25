@@ -1,5 +1,5 @@
 extends Node
-## Planets of mods (ModApi.planet), with mods_src/example_ice_planet: the server names the planet of a level; it has air,
+## Planets of mods (ModApi.planet), with tools/tests/mods/example_ice_planet: the server names the planet of a level; it has air,
 ## rules, pieces and dressing of its own; its generator gives server and client the same ground, on which a run can be
 ## played; a broken one is reported and replaced. Exits with code 1 if a check fails.
 ##
@@ -15,7 +15,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("client")
-	Mods._activate(ModInfo.from_file("res://mods_src/example_ice_planet/mod.json"))
+	Mods._activate(ModInfo.from_file("res://tools/tests/mods/example_ice_planet/mod.json"))
 	_api = Mods._instances.back().api
 	_api.on("level.rules", func(ctx: Dictionary) -> void: ctx.rules.merge(SMALL, true))
 	_check("the example has no problems", Mods.check(), [])

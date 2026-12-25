@@ -4,10 +4,11 @@ extends RefCounted
 ## it leaves behind. Its model is tools/blender/guardian.py, its visuals are guardian_fx.gd.
 ##
 ## Three phases by health, and the body changes with them (bearings). "On the chain": fists, the chain of its wrist,
-## cracks that run at the players and a leap. "The alarm": it tears its chains out, the bells ring and what the city
-## breeds answers, blocks of its own back rain down, and it spins with the torn chains. "The furnace" (below 30 %): it
-## tears open the doors in its chest; faster; beams sweep the whole square, low ones that slabs of paving rise against,
-## and high ones against those who fly; the ground bursts under everybody.
+## cracks that run at the players, a leap, and a block of its own back hurled at those who fly or keep far off. "The
+## alarm": it tears its chains out, the bells ring and what the city breeds answers, blocks of its own back rain down,
+## and it spins with the torn chains. "The furnace" (below 30 %): it tears open the doors in its chest; faster; beams
+## sweep the whole square, low ones that slabs of paving rise against, and high ones and burning coals against those who
+## fly; the ground bursts under everybody.
 ## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the other bosses.
 
 const GuardianFx := preload("guardian_fx.gd")
@@ -23,7 +24,8 @@ const PLANET := "native_city"
 const SECOND := 0.65
 const THIRD := 0.3
 
-## The cracks of the fissure, metres long and wide, and where they start from the Guardian's middle.
+## The cracks of the fissure, metres long and wide, and where they start from the Guardian's middle, for one of its
+## ordinary size.
 const CRACK_LENGTH := 34.0
 const CRACK_WIDTH := 3.2
 const CRACK_FROM := 3.0
@@ -38,6 +40,11 @@ const BLOCK_HEIGHT := 40.0
 const SLABS := 5
 const SLAB_RING := Vector2(11.0, 17.0)
 const SLAB_SIZE := Vector3(4.2, 2.3, 1.3)
+## Metres from its feet: where its hand is as it tears a block off its back and as it lets go of it (the clip "hurl"), and
+## the furnace in its chest.
+const BACK := Vector3(2.5, 8.8, 1.4)
+const HURLED := Vector3(2.4, 7.6, -6.2)
+const FURNACE := Vector3(0.0, 3.4, -4.4)
 ## The high beams come only when somebody is this far above the ground.
 const HIGH_UP := 2.6
 
@@ -83,6 +90,10 @@ func _sounds() -> void:
 	made.call("guardian_warn_blow", 3, -1.5, {"subtitle": "CAPTION_GUARDIAN_WARN_BLOW"})
 	made.call("guardian_warn_crack", 2, -0.5, {"subtitle": "CAPTION_GUARDIAN_WARN_CRACK"})
 	made.call("guardian_warn_fall", 2, -1.0, {"subtitle": "CAPTION_GUARDIAN_WARN_FALL"})
+	made.call("guardian_warn_hurl", 2, -1.0, {"subtitle": "CAPTION_GUARDIAN_WARN_HURL", "max_distance": 130.0})
+	made.call("guardian_hurl", 3, -1.0, {"max_distance": 130.0})
+	made.call("guardian_warn_coals", 2, -2.0, {"subtitle": "CAPTION_GUARDIAN_WARN_COALS", "max_distance": 130.0})
+	made.call("guardian_coals", 3, -2.0, {"max_voices": 3, "max_distance": 130.0})
 	made.call("guardian_warn_fire", 1, -3.5, {"subtitle": "CAPTION_GUARDIAN_WARN_FIRE", "max_distance": 160.0})
 	made.call("guardian_bell", 3, -1.0, {"subtitle": "CAPTION_GUARDIAN_BELL", "pitch_random": 0.0, "max_voices": 3,
 		"max_distance": 260.0})
@@ -105,6 +116,10 @@ func _shapes() -> void:
 
 
 func _attacks() -> void:
+	api.projectile({"id": "guardian_block", "speed": 25.0, "gravity": 8.0, "radius": 1.0, "life": 7.0, "splash_radius": 3.0,
+		"color": Color(0.36, 0.36, 0.4), "shape": "rock", "glow": 0.0, "hit_sound": "guardian_burst", "mark": "crater"})
+	api.projectile({"id": "guardian_coal", "speed": 26.0, "gravity": 5.0, "radius": 0.42, "life": 6.0, "damage_type": "magical",
+		"color": Color(1.0, 0.45, 0.12), "hit_sound": "fireball_impact", "mark": "scorch"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "guardian_warn_blow", "hit_sound": "guardian_slam", "shove": true})
 		api.enemy_attack(d)
@@ -126,9 +141,16 @@ func _attacks() -> void:
 		"windup": 1.85, "recover": 0.9, "cooldown": 9.0, "min_range": 3.0, "max_range": 45.0, "knock": 2.0,
 		"knock_up": 13.0, "warn_sound": "guardian_warn_crack", "hit_sound": "guardian_burst", "shove": false,
 		"warn_view": GuardianFx.cracking, "strike_view": GuardianFx.fissure})
-	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 7.5, "damage": 38.0,
+	# Its two leaps come down on a player, who has only the windup to run out of the circle: 7.5 and 8 m, which is what
+	# these grow to with its body.
+	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 38.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 12.0, "min_range": 13.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 9.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
+	# For whoever is up in the air or far off: a block of its own back, hurled ahead of one who moves.
+	attack.call({"id": "guardian_hurl", "anim": "hurl", "shape": "volley", "projectile": "guardian_block", "pickup": BACK,
+		"muzzle": HURLED, "damage": 34.0, "windup": 1.55, "recover": 0.8, "cooldown": 6.5, "min_range": 12.0, "max_range": 75.0,
+		"knock": 12.0, "knock_up": 6.0, "warn_sound": "guardian_warn_hurl", "hit_sound": "guardian_hurl", "shove": false,
+		"warn_view": GuardianFx.gather})
 	# It tears its chains out.
 	attack.call({"id": "guardian_unchain", "anim": "unchain", "shape": "circle", "radius": 11.0, "damage": 22.0,
 		"windup": 2.4, "recover": 1.2, "knock": 18.0, "knock_up": 10.0, "warn_sound": "guardian_roar",
@@ -140,14 +162,14 @@ func _attacks() -> void:
 		"warn_sound": "guardian_bell", "hit_sound": "", "shove": false, "warn_view": GuardianFx.tolling,
 		"strike_view": GuardianFx.tolled})
 	attack.call({"id": "guardian_masonry", "anim": "heave", "shape": "guardian_blocks", "damage": 30.0,
-		"windup": 1.55, "recover": 0.8, "cooldown": 7.0, "max_range": 80.0, "knock": 5.0, "knock_up": 7.0,
+		"windup": 1.55, "recover": 0.8, "cooldown": 7.0, "max_range": 80.0, "knock": 5.0, "knock_up": 7.0, "air": true,
 		"values": {"radius": BLOCK_RADIUS}, "warn_sound": "guardian_warn_fall", "hit_sound": "guardian_burst",
 		"shove": false, "warn_view": GuardianFx.falling, "strike_view": GuardianFx.fallen})
 	attack.call({"id": "guardian_flail", "anim": "flail", "shape": "wave", "radius": 9.5, "reach": 0.0,
 		"length": 30.0, "width": 2.0, "duration": 1.7, "height": 1.1, "damage": 30.0, "wave_damage": 18.0,
 		"windup": 1.45, "recover": 0.8, "cooldown": 7.5, "max_range": 14.0, "knock": 15.0, "knock_up": 7.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.flail, "wave_view": GuardianFx.paving})
-	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 8.0, "damage": 38.0,
+	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 5.3, "damage": 38.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 9.0, "min_range": 11.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 10.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# It tears open the furnace in its chest.
@@ -165,6 +187,12 @@ func _attacks() -> void:
 		"spin": 40.0, "duration": 4.5, "beam_height": 5.0, "damage": 22.0, "damage_type": "magical", "windup": 1.7,
 		"recover": 0.8, "cooldown": 9.0, "max_range": 90.0, "warn_sound": "guardian_bell",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.bell_beams})
+	# Coals out of the furnace, three times three, at whoever is up in the air or far off: a handful is as wide as a few
+	# metres where it gets to, so the way out is to turn back between two of them.
+	attack.call({"id": "guardian_coals", "anim": "gaze", "shape": "volley", "projectile": "guardian_coal", "salvos": [3, 3, 3],
+		"duration": 1.4, "spread": 8.0, "muzzle": FURNACE, "damage": 14.0, "windup": 1.7, "recover": 0.8,
+		"cooldown": 6.5, "min_range": 9.0, "max_range": 80.0, "knock": 3.0, "knock_up": 2.0,
+		"warn_sound": "guardian_warn_coals", "hit_sound": "guardian_coals", "shove": false})
 	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "wave", "radius": 6.5, "reach": 6.0,
 		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 36.0, "wave_damage": 22.0,
 		"windup": 1.65, "recover": 0.8, "cooldown": 7.0, "max_range": 26.0, "knock": 9.0, "knock_up": 11.0,
@@ -181,12 +209,12 @@ func _items() -> void:
 		d.merge({"rarity": "yellow", "hidden": true})
 		api.item(d)
 	item.call({"id": "guardian_fetters",
-		"enemy_attacks": ["guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap"]})
+		"enemy_attacks": ["guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap", "guardian_hurl"]})
 	item.call({"id": "guardian_bells",
 		"enemy_attacks": ["guardian_toll", "guardian_masonry", "guardian_flail", "guardian_vault"],
 		"stats": {"attack_speed_pct": 8.0, "move_speed_pct": 12.0}})
-	item.call({"id": "guardian_furnace", "enemy_attacks": ["guardian_gaze", "guardian_crown", "guardian_quake",
-		"guardian_erupt", "guardian_vault"], "stats": {"attack_speed_pct": 20.0, "move_speed_pct": 30.0}})
+	item.call({"id": "guardian_furnace", "enemy_attacks": ["guardian_gaze", "guardian_crown", "guardian_coals",
+		"guardian_quake", "guardian_erupt", "guardian_vault"], "stats": {"attack_speed_pct": 20.0, "move_speed_pct": 30.0}})
 	# What it leaves behind: the one of its items a player ever holds. The clapper of its great bell.
 	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
 		"values": {"hits": [12.0, -1.0, ""], "damage": [70.0, 55.0, ""], "radius": [7.0, 1.0, "UNIT_METRES"]}})
@@ -200,7 +228,8 @@ func _guardian() -> void:
 		"behavior": _walk,
 		"attack_range": 7.0,
 		"radius": 4.2,
-		"height": 16.4,  # as modelled (guardian.anim.json)
+		"height": 16.4,  # GuardianFx.SCALE times as modelled (guardian.anim.json)
+		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 320.0,
@@ -218,15 +247,15 @@ func _guardian() -> void:
 			"sleeps": {"planet": PLANET, "clip": "sleep", "wake": "wake", "every": GuardianSleep.BELL_EVERY},
 			"phases": [
 				{"below": 1.0, "items": {"guardian_fetters": 1}, "name_key": "PHASE_GUARDIAN_CHAINED",
-					"attacks": ["guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap"]},
+					"attacks": ["guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap", "guardian_hurl"]},
 				{"below": SECOND, "items": {"guardian_bells": 1}, "name_key": "PHASE_GUARDIAN_ALARM",
 					"immune": 3.6, "gate": true,
 					"attacks": ["guardian_toll", "guardian_masonry", "guardian_flail", "guardian_vault",
 						"guardian_hammer"]},
 				{"below": THIRD, "items": {"guardian_furnace": 1}, "name_key": "PHASE_GUARDIAN_FURNACE",
 					"immune": 3.2, "gate": true,
-					"attacks": ["guardian_gaze", "guardian_crown", "guardian_quake", "guardian_erupt",
-						"guardian_vault"]},
+					"attacks": ["guardian_gaze", "guardian_crown", "guardian_coals", "guardian_quake",
+						"guardian_erupt", "guardian_vault"]},
 			],
 			"health_per_player": 0.8,
 			"health_per_difficulty": 0.5,
@@ -320,12 +349,13 @@ static func _disc(telegraph: Dictionary) -> PackedVector2Array:
 
 ## A strip per angle of `values.angles` (radians off the way it faces), from under it outwards, widening.
 static func _cracks(telegraph: Dictionary) -> Array:
+	var size := float(telegraph.size)
 	var out: Array = []
 	for angle: float in telegraph.values.get("angles", [0.0]):
 		var polygon := PackedVector2Array()
 		for p: Vector2 in [Vector2(-CRACK_WIDTH * 0.3, CRACK_FROM), Vector2(CRACK_WIDTH * 0.3, CRACK_FROM),
 				Vector2(CRACK_WIDTH * 0.5, CRACK_LENGTH), Vector2(-CRACK_WIDTH * 0.5, CRACK_LENGTH)]:
-			polygon.append(Vector2(p.x * cos(angle) + p.y * sin(angle), -p.x * sin(angle) + p.y * cos(angle)))
+			polygon.append(Vector2(p.x * cos(angle) + p.y * sin(angle), -p.x * sin(angle) + p.y * cos(angle)) * size)
 		out.append(polygon)
 	return out
 
@@ -364,7 +394,8 @@ static func _aim_blocks(world: World, t: Dictionary) -> void:
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 3 + targets.size() / 2:
-		var p := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) * world.rng.randf_range(6.0, 20.0)
+		var p := from + Vector3.FORWARD.rotated(Vector3.UP, world.rng.randf() * TAU) \
+			* world.rng.randf_range(6.0 * float(t.size), 20.0)
 		points.append(_ground(world, world.level.clamp_inside(p)))
 	t.points = points
 
@@ -378,7 +409,7 @@ static func _aim_bursts(world: World, t: Dictionary) -> void:
 		points.append(_ground(world, target[1]))
 	for i in 5:
 		var a := TAU * i / 5.0 + world.rng.randf_range(-0.3, 0.3)
-		var p := from + Vector3(sin(a), 0.0, cos(a)) * world.rng.randf_range(7.5, 9.5)
+		var p := from + Vector3(sin(a), 0.0, cos(a)) * world.rng.randf_range(7.5, 9.5) * float(t.size)
 		points.append(_ground(world, world.level.clamp_inside(p)))
 	t.points = points
 

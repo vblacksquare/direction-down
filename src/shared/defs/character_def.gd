@@ -27,6 +27,9 @@ var animations: Dictionary = {}
 var vfx: Dictionary = {}
 ## Innate items (ItemDef.innate) it does not get: ["skill_slide"].
 var without: Array = []
+## Inborn items it is no use to raise for it, like the jump of one that flies: a new level never offers them
+## (ItemDef.levels).
+var no_growth: Array = []
 ## Moves a model without clips by its parts (WalkerRig): legs that find the ground by themselves and a turret on top.
 ## {"turrets": {ability id: .glb of the turret it fires, relative to the mod's folder}, "first": the ability whose turret is
 ## up when nothing is fired, "step_sound": id of a sound}. Empty: the model plays its clips.
@@ -75,6 +78,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	animations = d.get("animations", animations)
 	vfx = d.get("vfx", vfx)
 	without = d.get("without", without)
+	no_growth = d.get("no_growth", no_growth)
 	rig = (d.get("rig", rig) as Dictionary).duplicate(true)
 	selectable = bool(d.get("selectable", true))
 	stance = d.get("stance", stance)

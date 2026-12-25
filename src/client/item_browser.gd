@@ -101,7 +101,7 @@ func _left_out() -> Array:
 static func items_of(pack_id: String) -> Array:
 	var out: Array = []
 	for rarity: String in Content.rarities:
-		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id and not d.archived))
+		out.append_array(Content.items_of_rarity(rarity).filter(func(d: ItemDef) -> bool: return d.pack == pack_id and not d.archived and d.variant_of == ""))
 	return out
 
 
@@ -161,6 +161,11 @@ func show_item(id: String) -> void:
 	if ability:
 		_details.add_child(_text(Describe.ability(ability, 1), UiStyle.text_dim))
 	_details.add_child(_rich(Describe.item(def, 1)))
+	if def.levels:
+		var grows := Describe.ability_upgrades(ability, {def.id: 1}) if ability else Describe.skill_upgrades(def, 1)
+		if not grows.is_empty():
+			_details.add_child(_text(tr("ITEMS_GROWS"), UiStyle.spirit))
+			_details.add_child(_rich("\n".join(grows)))
 	for line in sources(def, _left_out()):
 		_details.add_child(_text(line, UiStyle.text_dim))
 	Hooks.emit("items.page", {"screen": self, "item": def, "known": true, "box": _details})

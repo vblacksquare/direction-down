@@ -124,6 +124,8 @@ func _init() -> void:
 static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}) -> Dictionary:
 	var level := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
 	var desc := Describe.t(def.desc_key)
+	if def.variant_of != "" and desc != def.desc_key and Content.items.has(def.id):
+		desc = Describe.item_text(Content.items[def.id], level)  # its text is the item's, with the numbers in it
 	var inflicted := def.effects.duplicate()
 	if def.reach > 0.0:
 		for item_id: String in items:
@@ -132,11 +134,12 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 				inflicted.merge(item.hit_effects)
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": level, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
-		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0))), "effects": effect_blocks(inflicted),
+		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)),
+			Abilities.more_charges(items, def.id)), "effects": effect_blocks(inflicted),
 		"cost": Abilities.cost_of(def, hero),
-		"upgrades": Describe.ability_upgrades(def, items)}
+		"upgrades": Describe.ability_upgrades(def, items, hero)}
 	if def.weapon == null:
-		tip["cooldown"] = Abilities.cooldown_of(def, hero)
+		tip["cooldown"] = Abilities.cooldown_of(def, hero, level)
 	return tip
 
 
@@ -162,7 +165,7 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictiona
 		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0))) + tip.stats
 		tip["cost"] = Abilities.cost_of(ability, hero)
 		if ability.weapon == null:
-			tip["cooldown"] = Abilities.cooldown_of(ability, hero)
+			tip["cooldown"] = Abilities.cooldown_of(ability, hero, stacks)
 	return tip
 
 

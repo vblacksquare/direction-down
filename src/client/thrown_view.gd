@@ -195,12 +195,12 @@ func _process(delta: float) -> void:
 			trail.queue_free()
 
 
-## The state of the player's throwing weapon: [WeaponDef, entry of ability_state], or [].
+## The state of the player's throwing weapon: [WeaponDef, entry of ability_state, seconds of its whole reload], or [].
 static func _magazine(p: Player) -> Array:
 	for id: String in p.ability_state:
-		var w := (Content.abilities[id] as AbilityDef).weapon
-		if w and w.kind == "throwing":
-			return [w, p.ability_state[id]]
+		var def: AbilityDef = Content.abilities[id]
+		if def.weapon and def.weapon.kind == "throwing":
+			return [def.weapon, p.ability_state[id], def.reload_at(p.level_of(id))]
 	return []
 
 
@@ -230,17 +230,18 @@ func _tend_hand(p: Player) -> void:
 	var s: Array = held[1]
 	var speed := p.attack_speed() * maxf(p.time_rate(), 0.01)
 	var reload := float(s[WeaponDef.RELOAD])
+	var whole: float = held[2]
 	if reload <= 0.0:
 		_stowed.erase(p.peer_id)
 	if not Abilities.hand_empty(p.ability_state):
 		_drawing.erase(p.peer_id)
 	elif not _drawing.has(p.peer_id) and p.animator:
 		var next := reload if reload > 0.0 else float(s[WeaponDef.WAIT])
-		if next > 0.0 and next <= (weapon.stowed_at() if reload > 0.0 else weapon.draw_time * (1.0 - FOLLOW)):
+		if next > 0.0 and next <= (weapon.stowed_at(whole) if reload > 0.0 else weapon.draw_time * (1.0 - FOLLOW)):
 			_drawing[p.peer_id] = true
 			p.animator.draw_weapon(next / speed)
-	if reload > 0.0 and reload <= weapon.recall_at():
-		_call_back(p, maxf(reload - weapon.stowed_at(), 0.05) / speed)
+	if reload > 0.0 and reload <= weapon.recall_at(whole):
+		_call_back(p, maxf(reload - weapon.stowed_at(whole), 0.05) / speed)
 
 
 ## Sends a ghost hand for everything of the player's that is still out: the last is put away `seconds` from now.

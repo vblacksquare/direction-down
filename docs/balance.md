@@ -327,3 +327,24 @@ instead of 42 (good bots).
 
 `matrix.py` still names two heroes that are gone (`cyborg`, `archer`): the spearman is played instead of them. Use
 `journeys.py`.
+
+## Levels, 25 December 2026
+
+Kills give experience (as much as the enemy's gold at difficulty 1), a level lets the hero raise one inborn ability, see
+[Levels](modding.md#levels). `journeys.py --players 1 2 4 --skills middling --seeds 1-6 --planets 3`, experience one hero
+got on average by the end of a minute, and the level that makes with `xp_first` 80 and `xp_growth` 0.35:
+
+| Minute | 1 player | 2 players | 4 players |
+|---|---|---|---|
+| 3 | 330: level 4 | 350: level 4 | 470: level 4 |
+| 5 | 900: level 7 | 850: level 6 | 1030: level 7 |
+| 8 | 1980: level 10 | 2000: level 10 | 2170: level 11 |
+| 12 | 3260: level 14 | 3020: level 13 | 3320: level 14 |
+| 16 | 4700: level 17 | 4830: level 17 | 5480: level 18 |
+| 20 | 6560: level 20 | 6800: level 20 | 7810: level 22 |
+| 23 | 8570: level 23 | 8670: level 23 | 10850: level 26 |
+
+`xp_split` 0.35 keeps the three alike: in a group more enemies come, and each hero gets a part of every kill. The levels
+come about one a minute all along: later enemies are worth more, later levels cost more. The runs themselves were played
+with `xp_first` 60, so their heroes stood two or three levels higher; experience does not depend on it much. The
+recorder writes `xp` for every minute and `level` and `raised` for every hero.

@@ -5,10 +5,11 @@ extends RefCounted
 ## two lines it is safe, and both are low enough to jump over.
 ##
 ## The attack shape "pawn_graph". The attack's `values`: `fn` ("sin" or "cos"), `amplitude` in metres, `then`: the attack
-## that follows from the same place in the same axes ("" for none). The server adds `k`, radians to a metre.
+## that follows from the same place in the same axes ("" for none). The server adds `k`, radians to a metre, and makes the
+## amplitude as many times larger as she is, like the rest of the attack.
 
 const SHAPE := "pawn_graph"
-## The lines start this far from her feet, metres: where the axe reaches.
+## The lines start this far from the feet of one of ordinary size, metres: where the axe reaches.
 const START := 2.6
 ## Metres from one corner of an outline to the next.
 const STEP := 0.7
@@ -29,6 +30,11 @@ func register() -> void:
 	_api.attack_shape({"id": SHAPE, "drape": true, "outline": outline, "aim": _aim, "strike": _follow})
 
 
+## How far from her feet the lines of this telegraph start.
+static func start_of(t: Dictionary) -> float:
+	return START * float(t.get("size", 1.0))
+
+
 ## How far to the right of the axis the graph is `x` metres along it. Up the axis of y is to her left, as on paper.
 static func across(t: Dictionary, x: float) -> float:
 	var v: Dictionary = t.values
@@ -36,12 +42,13 @@ static func across(t: Dictionary, x: float) -> float:
 	return -float(v.get("amplitude", 5.0)) * (cos(angle) if v.get("fn", "sin") == "cos" else sin(angle))
 
 
-## Points of the graph from START to its end, x to the right of the way she faces and y ahead.
+## Points of the graph from start_of to its end, x to the right of the way she faces and y ahead.
 static func line(t: Dictionary, step := STEP) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var steps := maxi(ceili((float(t.length) - START) / step), 1)
+	var start := start_of(t)
+	var steps := maxi(ceili((float(t.length) - start) / step), 1)
 	for i in steps + 1:
-		var x := lerpf(START, float(t.length), float(i) / steps)
+		var x := lerpf(start, float(t.length), float(i) / steps)
 		out.append(Vector2(across(t, x), x))
 	return out
 
@@ -70,6 +77,7 @@ static func scale_for(distance: float, amplitude: float, width: float) -> float:
 
 func _aim(world: World, t: Dictionary) -> void:
 	var slot := int(t.enemy)
+	t.values.amplitude = float(t.values.get("amplitude", 5.0)) * float(t.get("size", 1.0))
 	if t.values.get("fn", "sin") == "cos" and _axes.has(slot):
 		t.values.k = _axes[slot][0]
 		t.yaw = _axes[slot][1]
@@ -86,7 +94,7 @@ func _aim(world: World, t: Dictionary) -> void:
 		if off < best:
 			best = off
 			distance = to.length()
-	t.values.k = scale_for(distance, float(t.values.get("amplitude", 5.0)), float(t.width))
+	t.values.k = scale_for(distance, t.values.amplitude, float(t.width))
 	if slot >= 0:
 		_axes[slot] = [t.values.k, t.yaw]
 

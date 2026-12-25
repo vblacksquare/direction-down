@@ -13,6 +13,8 @@ var _world: World
 var _a: Player
 var _b: Player
 var _boss := -1
+## How many times its ordinary size it is: the metres of its blows below are those of the ordinary one.
+var _big := 1.0
 var _at := Vector3.ZERO
 var _frames := 0
 var _failed := 0
@@ -36,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_a = _player(1)
 	_b = _player(2)
+	_big = (Content.enemies.rotten_treant as EnemyDef).size_scale()
 	_check_data()
 	_check_fight()
 	_check_swipe()
@@ -61,7 +64,9 @@ func _check_data() -> void:
 		for id: String in (Content.items[item] as ItemDef).enemy_attacks:
 			var attack: EnemyAttackDef = Content.enemy_attacks[id]
 			var flings: EnemyAttackDef = Content.enemy_attacks[attack.throws] if attack.shape == "vines" else attack
-			_check("%s flings players and enemies" % id, flings.knock >= 10.0 and flings.knock_up > 0.0 and flings.shove, true)
+			_check("%s flings players" % id, flings.knock >= 10.0 and flings.knock_up > 0.0, true)
+			if attack.shape != "volley":  # its shots fly past everybody but players
+				_check("... and enemies", flings.shove, true)
 	_check("the mods are in order", ModCheck.run([]).filter(func(s: String) -> bool: return "treant" in s), [])
 
 
@@ -122,12 +127,12 @@ func _check_swipe() -> void:
 
 
 func _check_slam() -> void:
-	_fresh(Vector3(5.0, 0.0, 0.0), Vector3(-12.0, 0.0, 0.0))
-	var spider := _enemy("spider", Vector3(12.0, 0.0, 1.0))
+	_fresh(Vector3(5.0, 0.0, 0.0) * _big, Vector3(-12.0, 0.0, 0.0) * _big)
+	var spider := _enemy("spider", Vector3(12.0, 0.0, 1.0) * _big)
 	_cast("treant_slam")
 	var cast: Dictionary = _world.enemy_attacks.casts[0]
 	var middle: Vector3 = cast.telegraph.points[0]
-	_check("the fists come down in front of it", _flat(middle - _at), 4.2, 0.1)
+	_check("the fists come down in front of it", _flat(middle - _at), 4.2 * _big, 0.1 * _big)
 	_strike()
 	var hp := _a.hp
 	_check("the blow hurts who is under it", [_hurt(_a), _hurt(_b)], [true, false])
@@ -135,7 +140,7 @@ func _check_slam() -> void:
 	_steps(0.5)
 	_check("the wave gets to an enemy", [_world.enemies.tossed[spider], _full(spider)], [EnemyWorld.TOSSED, true])
 	var joiner: Dictionary = _world.enemy_attacks.telegraphs()[0]
-	_check("a joiner sees it where it is", [joiner.windup, joiner.from > 4.5, joiner.active < 1.5], [0.0, true, true])
+	_check("a joiner sees it where it is", [joiner.windup, joiner.from > 4.5 * _big, joiner.active < 1.5], [0.0, true, true])
 	_steps(1.5)
 	_check("... and to a player further off", _hurt(_b), true)
 	_check("... with less than the blow", _b.stats.max_health - _b.hp < _a.stats.max_health - _a.hp, true)
@@ -143,13 +148,13 @@ func _check_slam() -> void:
 	_check("nobody is hit twice", _a.hp, hp)
 	_check("it is over", _world.enemy_attacks.casts.size(), 0)
 	# Jumped over.
-	_fresh(Vector3(9.5, 0.0, 0.0), Vector3(-9.0, 0.0, 0.0))
+	_fresh(Vector3(9.5, 0.0, 0.0) * _big, Vector3(-9.0, 0.0, 0.0) * _big)
 	_cast("treant_slam")
 	_a.position.y += 1.2
 	_strike()
 	_steps(2.0)
 	_check("a jump clears the wave", [_hurt(_a), _hurt(_b)], [false, true])
-	_fresh(Vector3(5.0, 0.0, 0.0), Vector3(-29.0, 0.0, 0.0))
+	_fresh(Vector3(5.0, 0.0, 0.0) * _big, Vector3(-29.0, 0.0, 0.0) * _big)
 	_cast("treant_slam")
 	_a.position.y += 1.2
 	_strike()
@@ -266,7 +271,7 @@ func _check_walk() -> void:
 	_check("it walks to the player", _flat(_world.enemies.pos[_boss] - _at) > 2.0, true)
 	for k in int(8.0 / DT):
 		_world.enemies.step(DT)
-	_check("... up to him", _flat(_world.enemies.pos[_boss] - _a.position) < 5.0, true)
+	_check("... up to him", _flat(_world.enemies.pos[_boss] - _a.position) < 5.0 * _big, true)
 	_check("... and starts no blow without a warning", [_world.enemies.strike_wait[_boss] < 0.0, _hurt(_a)], [true, false])
 	# On its own it comes to use everything it has.
 	var used: Dictionary = {}
@@ -280,7 +285,8 @@ func _check_walk() -> void:
 	Hooks.off("enemy.telegraph", note)
 	var ids := used.keys()
 	ids.sort()
-	_check("alone it uses all it has", ids, ["treant_slam", "treant_swipe_left", "treant_swipe_right", "treant_throw", "treant_vines"])
+	_check("alone it uses all it has", ids, ["treant_slam", "treant_spit", "treant_swipe_left", "treant_swipe_right", "treant_throw",
+		"treant_vines"])
 	_world.invulnerable = false
 
 
