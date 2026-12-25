@@ -92,6 +92,10 @@ func _check_flyer() -> void:
 	var bot := Bot.new(world, player, _driver._senses, "middling", _driver._team, 5)
 	bot.new_level(_driver.bots[0].nav)
 	_driver.bots.append(bot)
+	# What it rises from: the revival before this left no enemy alive, and the director off.
+	var near := player.position + Vector3(10.0, 0.0, 0.0)
+	near.y = world.level.height_at(near.x, near.z)
+	world.enemies.spawn("spider", near, {}, 20.0)
 	# It comes down for what lies on the ground, so: the highest it gets in a while.
 	var highest := [0.0]
 	_play(20.0, func() -> bool:

@@ -116,15 +116,17 @@ func _check_story() -> void:
 
 func _check_numbers() -> void:
 	RunOptions.select({"difficulty": "hard"})
-	_check("hard turns the dials", [Dials.of("enemy_damage"), Dials.of("enemy_health"), Dials.of("difficulty_growth")],
-		[1.2, 1.15, 1.35])
+	_check("hard turns the dials", [Dials.of("spawn_rate"), Dials.of("enemy_damage"), Dials.of("enemy_health"),
+		Dials.of("difficulty_growth")], [1.4, 1.4, 1.15, 1.35])
 	Dials.set_value("enemy_damage", 2.0, "mod")
-	_check("another source multiplies it", Dials.of("enemy_damage"), 2.4)
+	_check("another source multiplies it", Dials.of("enemy_damage"), 2.8)
 	Dials.new_run()
-	_check("a new run keeps what was chosen", Dials.of("enemy_damage"), 1.2)
+	_check("a new run keeps what was chosen", Dials.of("enemy_damage"), 1.4)
 	RunOptions.select({"difficulty": "merciless", "modifiers": ["no_jump", "last_life"]})
 	_check("rules of the difficulty and of the modifiers", [Dials.of("revive_health"), Dials.of("chests_on_heights"),
 		Dials.of("revival_allowed")], [0.3, 0.0, 0.0])
+	_check("the card of the hardest says its numbers", LobbyScreen.tier_line(Content.difficulties.merciless),
+		"врагов +100% · урон врагов +100% · их здоровье +30% · рост угрозы +70% · подъём с 30% здоровья")
 	RunOptions.select({})
 	_check("an ordinary run turns nothing", [Dials.of("enemy_damage"), Dials.of("revive_health"),
 		Dials.of("chests_on_heights"), Dials.of("revival_allowed")], [1.0, 0.5, 1.0, 1.0])

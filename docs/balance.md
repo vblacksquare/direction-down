@@ -256,3 +256,35 @@ Tried and not proposed:
   burning did not.
 - `kill_gold_exponent` 0.7 instead of 1 (10 solo pairs): gold held at minute 30 goes from 37,000 to 25,000. The pile is
   still more than a hero ever spends. It needs something to buy late, not a smaller income.
+
+## Waves and four difficulties, 25 December 2026
+
+Every planet now begins with a calm minute and goes on in growing waves (`SpawnWaves`, [the pace of a
+level](modding.md#the-pace-of-a-level)), and the chosen difficulty also says how many enemies come. The base income of
+the director went from 1.5 + 1.5 to 1.25 + 1.25 (the waves grow to twice the first one, so a planet brings about as many
+as before), and `director_rate_per_player` from 0.5 to 0.35 (a wave comes at once, and a group was swamped by it).
+
+| Difficulty | Enemies | Their damage | Their health | Growth of the threat |
+|---|---|---|---|---|
+| calm | 0.7 | 0.7 | 1 | 0.7 |
+| normal | 1 | 1 | 1 | 1 |
+| hard | 1.4 (was 1) | 1.4 (was 1.2) | 1.15 | 1.35 |
+| merciless | 2 (was 1) | 2 (was 1.5) | 1.3 | 1.7 |
+
+`journeys.py`, seeds 1–9 (groups of four 1–8), cut off after two planets or 20 minutes; planet 1 passed:
+
+| Runs | Before | After |
+|---|---|---|
+| Solo, normal, middling | 6 of 9 | 6 of 9 |
+| Solo, hard, middling | 4 of 9 | 3 of 9 |
+| Solo, merciless, middling | 3 of 9 | 0 of 9 |
+| Solo, merciless, good | 5 of 9 | 1 of 9 |
+| Four, normal, middling | 6 of 8 | 4 of 8 |
+
+"After" is the final numbers but for merciless with middling bots, which was played with the old base income. With so few
+runs a difference of one or two means nothing; that merciless is much harder than it was is clear. In the first minute a
+solo hero on normal kills 4 enemies instead of 21; in the third there are up to 62 alive on merciless
+instead of 42 (good bots).
+
+`matrix.py` still names two heroes that are gone (`cyborg`, `archer`): the spearman is played instead of them. Use
+`journeys.py`.

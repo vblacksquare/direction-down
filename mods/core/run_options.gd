@@ -42,12 +42,13 @@ func register() -> void:
 	# The story's chapter "story" is registered in main.gd.
 	api.mode({"id": GameModeDef.TRIAL, "tab": "trial", "order": 0, "journey": true})
 	api.difficulty({"id": "calm", "order": 0, "color": Color("#6cc3a8"), "symbol": "wave",
-		"dials": {"enemy_damage": 0.7, "difficulty_growth": 0.7}})
+		"dials": {"spawn_rate": 0.7, "enemy_damage": 0.7, "difficulty_growth": 0.7}})
 	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond"})
 	api.difficulty({"id": "hard", "order": 2, "color": Color("#d9a45c"), "symbol": "chevrons",
-		"dials": {"enemy_damage": 1.2, "enemy_health": 1.15, "difficulty_growth": 1.35}})
+		"dials": {"spawn_rate": 1.4, "enemy_damage": 1.4, "enemy_health": 1.15, "difficulty_growth": 1.35}})
 	api.difficulty({"id": "merciless", "order": 3, "color": Color("#d0566a"), "symbol": "skull",
-		"dials": {"enemy_damage": 1.5, "enemy_health": 1.3, "difficulty_growth": 1.7}, "rules": {"revive_health": 0.3}})
+		"dials": {"spawn_rate": 2.0, "enemy_damage": 2.0, "enemy_health": 1.3, "difficulty_growth": 1.7},
+		"rules": {"revive_health": 0.3}})
 
 	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0},
 		"hooks": {"stats.compute": _no_jump, "run.tick": _unstick}})

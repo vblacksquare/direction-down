@@ -116,11 +116,11 @@ func _check_tip() -> void:
 	state.rate = 0.0
 	_check("standing", Threat.tip(state).next_title, "Дальше «Опасно» — угроза пока не растёт")
 	state.alive = 3
-	_check("others bring more", Array(Threat.tip(state).stats).has("Живых игроков 3: врагов ещё +100%"), true)
+	_check("others bring more", Array(Threat.tip(state).stats).has("Живых игроков 3: врагов ещё +70%"), true)
 	RunOptions.select({"difficulty": "merciless"})
 	state.options = RunOptions.state()
 	var hard := Threat.tip(state)
-	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +50%")],
+	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +100%")],
 		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +72%", true])
 	RunOptions.select({})
 	state.difficulty = 9.0

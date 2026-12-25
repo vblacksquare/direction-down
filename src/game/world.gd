@@ -1806,7 +1806,7 @@ func _clear_level() -> void:
 	entities.clear()
 	_delayed.clear()
 	revival.clear()
-	director.credits = 0.0
+	director.level_cleared()
 
 
 ## Server: replaces the level (Stages.begin) and puts everybody into it. `prep`: its ground, made beforehand. `spread`:
