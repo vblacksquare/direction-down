@@ -228,7 +228,7 @@ to 25 on the ordinary one. In brackets: before it was changed.
 - A server tick with 300 enemies and four players who hold every card takes 12 to 16 ms where it took 9 to 10 (the same
   machine at the same moment), for half as many cards again.
 - Whole journeys (`journeys.py --players 1 2 --skills middling --seeds 1-6 --planets 3 --minutes 25`), 12 on `main` and 12
-  with the new cards: 21 planets cleared against 22, seven deaths against three, too few runs to call it easier. No script
+  with the new cards: 21 planets cleared against 22, six deaths against three, too few runs to call it easier. No script
   error, 60 of the 64 cards turned up, and no new one dealt more than 3% of all the damage.
 
 ## Whole journeys, December 2026
