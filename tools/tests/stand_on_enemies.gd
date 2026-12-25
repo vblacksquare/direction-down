@@ -215,7 +215,7 @@ func _walker_way() -> void:
 		var p := _hero("hex", Vector3(0.0, FLOOR + 0.01, rad + 3.0))
 		_settle(p, 20)
 		var highest := 0.0
-		for n in 300:
+		for n in int(300 * maxf((Content.enemies[id] as EnemyDef).size_scale(), 1.0)):  # a larger one is a longer way
 			_play(p, true)
 			highest = maxf(highest, p.position.y - FLOOR)
 			if p.position.z < -rad - 1.5:

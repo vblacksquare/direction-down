@@ -614,7 +614,7 @@ Static, on the server.
 
 | Member | |
 | --- | --- |
-| `func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool` | A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's |
+| `func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> bool` | A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's |
 
 ### Director
 

@@ -115,8 +115,9 @@ func _attacks() -> void:
 	api.enemy_attack({"id": "pawn_arrival", "anim": "arrival", "shape": "circle", "radius": 6.5, "damage": 22.0, "windup": 3.4,
 		"recover": 2.2, "knock": 14.0, "knock_up": 8.0, "shove": true, "warn_sound": "pawn_call", "hit_sound": "pawn_land",
 		"mark": "crater", "warn_view": PawnbrokerFx.falling, "strike_view": PawnbrokerFx.arrival})
-	# Her blow: she throws herself at the nearest one.
-	api.enemy_attack({"id": "pawn_lunge", "anim": "lunge", "shape": "leap", "radius": 5.0, "damage": 36.0, "windup": 1.3,
+	# Her blow: she throws herself at the nearest one, who has only the windup to run out of the circle: 5 m, which is what
+	# this grows to with her body.
+	api.enemy_attack({"id": "pawn_lunge", "anim": "lunge", "shape": "leap", "radius": 3.3, "damage": 36.0, "windup": 1.3,
 		"recover": 0.9, "cooldown": 3.8, "max_range": 60.0, "knock": 15.0, "knock_up": 7.5, "shove": true,
 		"warn_sound": "pawn_warn_lunge", "hit_sound": "pawn_land", "mark": "crater", "warn_view": PawnbrokerFx.gather,
 		"strike_view": PawnbrokerFx.lunge})
@@ -154,12 +155,13 @@ func _pawnbroker() -> void:
 		"attack_range": 5.0,
 		"radius": 2.0,
 		"height": 9.8,
+		"stats": {"size_pct": 50.0},  # half as large again, her blows with her
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
 		"control_resist": 80.0,
 		"color": Color(0.36, 0.33, 0.47),
-		# tools/blender/pawnbroker.py; she stands as tall as modelled.
+		# tools/blender/pawnbroker.py, made as tall as `height`.
 		"model": "models/pawnbroker.glb",
 		"tracks": "pawn_track",
 		"death_sound": "pawn_death",

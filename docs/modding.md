@@ -3893,6 +3893,8 @@ What several mods, the mode and the console set is multiplied and kept within th
 `stats.compute` handler can make a giant or slow somebody down. Without an item: `world.set_body(body, {"size": 2.0,
 "time": 0.5})`, for the rest of an enemy's life or of the player's run; an enemy with `"time": 0.0` stands still. All of it
 is multiplied with the dials. One shot: `size` in `projectile.launch`. A map object: `scale` of its definition.
+An enemy type with `"stats": {"size_pct": 50.0}` is that large from the first moment, the mark of its arrival and the figure
+on its way included; the telegraph of an attack says how large the one who strikes is (`size`).
 
 **Your own.** `api.dial({"id": "meteor_rate", "min": 0.0, "max": 10.0})` adds a dial that modes, other mods and the
 console turn like the rest; read it with `Dials.of("meteor_rate")`. Call it before anything sets it. The hook

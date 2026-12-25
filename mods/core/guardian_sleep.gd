@@ -13,10 +13,11 @@ const GuardianFx := preload("guardian_fx.gd")
 ## In a solid's data.
 const KEY := "guardian_sleep"
 ## The body of the hump in the sleeper's own frame: [centre (y: of its floor), size, walkable]. Steps one can walk up,
-## and the two belfries.
+## and the two belfries. These and the metres below are for a Guardian of ordinary size (_size).
 const SOLIDS: Array = [
-	[Vector3(0.0, 0.0, 0.6), Vector3(8.4, 0.45, 7.2), true],
-	[Vector3(0.0, 0.0, 0.8), Vector3(6.4, 1.0, 5.6), true],
+	[Vector3(0.0, 0.0, 0.6), Vector3(8.4, 0.42, 7.2), true],
+	[Vector3(0.0, 0.0, 0.74), Vector3(7.0, 0.84, 6.05), true],
+	[Vector3(0.0, 0.0, 0.84), Vector3(5.4, 1.27, 4.9), true],
 	[Vector3(0.0, 0.0, 0.9), Vector3(3.8, 1.7, 3.8), true],
 	[Vector3(-1.5, 1.5, 1.55), Vector3(2.0, 7.2, 2.0), false],
 	[Vector3(1.9, 1.5, 0.7), Vector3(1.6, 5.8, 1.6), false],
@@ -52,10 +53,15 @@ static func register(api: ModApi, id: String, planet: String) -> void:
 	api.on("solid.draw", func(ctx: Dictionary) -> void:
 		if (ctx.solid.data as Dictionary).has(KEY):
 			ctx.cancel = true
-			Monument.of(ctx.world, ctx.solid.data.at).sleep())
+			Monument.of(ctx.world, ctx.solid.data.at).sleep(_size()))
 	api.on("boss.changed", func(ctx: Dictionary) -> void:
 		if ctx.stage == "arriving" and ctx.def_id == id and int(ctx.get("fight", 0)) == 0:
 			Monument.wake(ctx.world))
+
+
+## How many times as big as an ordinary one the Guardian that lies here is.
+static func _size() -> float:
+	return (Content.enemies[_id] as EnemyDef).size_scale()
 
 
 # --- Server ------------------------------------------------------------------
@@ -103,21 +109,23 @@ static func _rise(world: World, who: String) -> void:
 static func _lay(world: World) -> void:
 	var at := world.boss_fight.point()
 	var yaw := BossFight.lair_yaw(at)
+	var big := _size()
 	for part: Array in SOLIDS:
-		var size: Vector3 = part[1]
-		var centre: Vector3 = at + ((part[0] as Vector3) + Vector3(0.0, size.y * 0.5, 0.0)).rotated(Vector3.UP, yaw)
+		var size: Vector3 = part[1] * big
+		var centre: Vector3 = at + ((part[0] as Vector3) * big + Vector3(0.0, size.y * 0.5, 0.0)).rotated(Vector3.UP, yaw)
 		world.solids.add({"center": centre, "size": size, "yaw": yaw, "walkable": part[2], "data": {KEY: true, "sleeper": _id, "at": at}})
 
 
 ## It moves under their feet: up and away, unhurt.
 static func _throw(world: World) -> void:
 	var at := world.boss_fight.point()
-	var middle := at + MIDDLE.rotated(Vector3.UP, BossFight.lair_yaw(at))
+	var big := _size()
+	var middle := at + MIDDLE.rotated(Vector3.UP, BossFight.lair_yaw(at)) * big
 	for p: Player in world.players.values():
 		if not p.alive:
 			continue
 		var away := Vector3(p.position.x - middle.x, 0.0, p.position.z - middle.z)
-		if away.length() > THROW_RADIUS or p.position.y - at.y > 16.0:
+		if away.length() > THROW_RADIUS * big or p.position.y - at.y > 16.0 * big:
 			continue
 		var way := away.normalized() if away.length() > 0.1 else Vector3.FORWARD
 		p.knock(way * THROW + Vector3(0.0, THROW, 0.0))
@@ -126,13 +134,16 @@ static func _throw(world: World) -> void:
 # --- Client ------------------------------------------------------------------
 
 ## What stands round the sleeper and is its own: the loose paving at the foot of the hump, the chains and their rings,
-## the warm breath out of the cracks. A child of the level, so it goes with it.
+## the warm breath out of the cracks. A child of the level, so it goes with it. Its frame is scaled to the size of the
+## sleeper, so everything in it is in metres of an ordinary one.
 class Monument extends Node3D:
 	const NAME := "GuardianMonument"
 	const CHAINS := 6
 	## Seconds into the waking at which each chain snaps.
 	const SNAPS: Array[float] = [1.2, 1.55, 1.8, 2.05, 2.25, 2.45]
 	const LINK := 0.55
+	## How far out the rings stand, metres of the world: the square is no larger for a larger sleeper.
+	const RINGS := Vector2(14.0, 19.0)
 	const IRON := Color(0.13, 0.12, 0.125)
 	## The paving of the city, lighter than what has lain on its back.
 	const PAVED: Array[Color] = [Color(0.55, 0.52, 0.53), Color(0.42, 0.4, 0.44)]
@@ -149,6 +160,7 @@ class Monument extends Node3D:
 	var _breath := 1.0
 	var _beat := 0
 	var _glow := 9.0
+	var _big := 1.0
 	var _lost := 0.0
 	var _rng := RandomNumberGenerator.new()
 
@@ -168,8 +180,8 @@ class Monument extends Node3D:
 		if found and found.woken < 0.0:
 			found.woken = 0.0
 
-	## The point waits for it: everything as it has lain for centuries.
-	func sleep() -> void:
+	## The point waits for it: everything as it has lain for centuries. `big`: how many times as big as an ordinary one it is.
+	func sleep(big: float) -> void:
 		if _built and woken < 0.0:
 			return
 		if _built:
@@ -182,6 +194,8 @@ class Monument extends Node3D:
 		_built = Node3D.new()
 		add_child(_built)
 		global_position = where
+		_big = big
+		scale = Vector3.ONE * _big
 		rotation.y = BossFight.lair_yaw(global_position)
 		_rng.seed = int(global_position.x * 7.0) ^ int(global_position.z * 13.0)
 		_skirt()
@@ -195,7 +209,7 @@ class Monument extends Node3D:
 			var light := OmniLight3D.new()
 			light.light_color = BREATH
 			light.light_energy = 0.0
-			light.omni_range = 9.0
+			light.omni_range = 9.0 * _big
 			light.position = MIDDLE + at
 			_built.add_child(light)
 			_lights.append(light)
@@ -203,7 +217,7 @@ class Monument extends Node3D:
 	## A point of its own frame on the ground of the level, and so far over it.
 	func _ground(local: Vector3, over: float) -> Vector3:
 		var at := to_global(local)
-		at.y = world.level.height_at(at.x, at.z) + over
+		at.y = world.level.height_at(at.x, at.z) + over * _big
 		return to_local(at)
 
 	## Broken paving pushed up round the foot of the hump.
@@ -289,7 +303,7 @@ class Monument extends Node3D:
 	func _chain(i: int) -> void:
 		var a := TAU * (i + 0.5) / CHAINS + _rng.randf_range(-0.2, 0.2)
 		var out := Vector3(sin(a), 0.0, cos(a))
-		var far := _rng.randf_range(14.0, 19.0)
+		var far := maxf(_rng.randf_range(RINGS.x, RINGS.y) / _big, 9.5)
 		var path: Array[Vector3] = [MIDDLE + out * 2.5 + Vector3(0.0, 2.0, 0.0), MIDDLE + out * 4.5 + Vector3(0.0, 1.3, 0.0),
 			_ground(MIDDLE + out * 6.8, 0.16), _ground(MIDDLE + out * (far - 2.0), 0.16), _ground(MIDDLE + out * far, 0.55)]
 		var links: Array = []
@@ -307,7 +321,7 @@ class Monument extends Node3D:
 				var flat := links.size() % 2 == 0
 				var basis := Basis(along * 1.35, (up if flat else side) * 1.0, (side if flat else -up) * 0.85)
 				links.append({"at": at, "basis": basis, "velocity": Vector3.ZERO, "loose": false,
-					"floor": world.level.height_at(to_global(at).x, to_global(at).z) - global_position.y + 0.12})
+					"floor": (world.level.height_at(to_global(at).x, to_global(at).z) - global_position.y) / _big + 0.12})
 				carried += LINK
 			carried -= step.length()
 		var torus := TorusMesh.new()
@@ -378,7 +392,7 @@ class Monument extends Node3D:
 		if _breath <= 0.0:
 			_breath = _rng.randf_range(4.5, 6.5)
 			_glow = 0.0
-			GuardianFx._play(world, "guardian_cracks", {"position": to_global(MIDDLE), "radius": 7.4, "grow": 1.5,
+			GuardianFx._play(world, "guardian_cracks", {"position": to_global(MIDDLE), "radius": 7.4 * _big, "grow": 1.5,
 				"hold": 0.5, "color": BREATH})
 			var motes := FxMotes.of(world.fx_root())
 			for i in 16:
@@ -416,15 +430,15 @@ class Monument extends Node3D:
 			var velocity: Vector3 = slab.velocity
 			if woken > 9.0:  # and the square takes them back
 				node.global_position.y = at.y - delta * 0.25
-				if at.y < float(slab.floor) - 0.8:
+				if at.y < float(slab.floor) - 0.8 * _big:
 					node.queue_free()
 				continue
 			if velocity.is_zero_approx():
 				continue
 			velocity.y -= 20.0 * delta
 			at += velocity.rotated(Vector3.UP, rotation.y) * delta
-			if velocity.y < 0.0 and at.y <= float(slab.floor) + 0.12:
-				at.y = float(slab.floor) + 0.12
+			if velocity.y < 0.0 and at.y <= float(slab.floor) + 0.12 * _big:
+				at.y = float(slab.floor) + 0.12 * _big
 				velocity = Vector3.ZERO
 			else:
 				var spin: Vector3 = slab.spin

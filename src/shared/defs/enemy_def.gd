@@ -150,6 +150,12 @@ func is_mini() -> bool:
 	return bool(boss.get("mini", false))
 
 
+## How many times as big as its numbers one of the type is as it comes: its own "size_pct" (`stats`) and the dial. One that
+## stands in the world may have grown since: EnemyWorld.scale_of.
+func size_scale() -> float:
+	return EnemyCodec.fit(maxf(1.0 + float(stats.get("size_pct", 0.0)) / 100.0, 0.0)) * Dials.of("enemy_size")
+
+
 ## Whether the director may buy it: anything but a boss that waits for its boss point or a call.
 func bought() -> bool:
 	return boss.is_empty() or is_mini()

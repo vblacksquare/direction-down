@@ -162,8 +162,8 @@ func _check_enemies_and_water() -> void:
 			# (The boss of another planet never comes to this one's rivers.)
 			if def.fly_height > 0.0 or def.speed <= 0.0 or not (def.boss.get("planets", []) as Array).is_empty():
 				continue
-			# A ranged enemy stops short of its target, so that stands further off.
-			var c := b + nrm * def.preferred_range
+			# A ranged enemy stops short of its target, and so does one larger than its type: that stands further off.
+			var c := b + nrm * (def.preferred_range + def.attack_range * maxf(def.size_scale() - 1.0, 0.0))
 			target.teleport(Vector3(c.x, level.height_at(c.x, c.y) + 0.1, c.y))
 			var i := _world.enemies.spawn(def.id, Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
 			var waded := false

@@ -1,5 +1,5 @@
 extends RefCounted
-## The first planet's boss, the Rotten Tree: a treant three golems tall. Its attacks, the items that carry them (so another
+## The first planet's boss, the Rotten Tree: a treant four and a half golems tall. Its attacks, the items that carry them (so another
 ## enemy given one fights that way too) and the enemy itself. Registered like any mod's content.
 ## Whatever it hits is flung far away; its own kind too, but that does not hurt them. It has a single phase.
 ## Numbers are placeholders until balancing.
@@ -110,12 +110,13 @@ func _treant() -> void:
 		"attack_range": 4.0,  # how near it comes
 		"radius": 2.4,
 		"height": 10.6,
+		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
 		"control_resist": 80.0,
 		"color": Color(0.35, 0.42, 0.36),
-		# tools/blender/treant.py; it stands as tall as modelled.
+		# tools/blender/treant.py, made as tall as `height`.
 		"model": "models/treant.glb",
 		"death_sound": "boss_death",
 		"death_view": TreantFx.dies,

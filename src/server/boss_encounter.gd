@@ -90,11 +90,12 @@ func arrive(p_def_id: String, at: Vector3) -> void:
 	def_id = p_def_id
 	position = at
 	stage = "arriving"
-	mini = (Content.enemies[def_id] as EnemyDef).is_mini()
+	var def: EnemyDef = Content.enemies[def_id]
+	mini = def.is_mini()
 	var arrival: EnemyAttackDef = Content.enemy_attacks.get(str(data().get("arrival", "")))
 	_wait = arrival.windup if arrival else 0.0
 	_arrival = -1
-	if arrival and world.enemy_attacks.cast(arrival, -1, at):
+	if arrival and world.enemy_attacks.cast(arrival, -1, at, def.size_scale()):
 		_arrival = world.enemy_attacks.casts[-1].telegraph.id
 	call_tide(data().get("arrival_tide", {}))
 
