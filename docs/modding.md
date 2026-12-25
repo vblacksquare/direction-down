@@ -4126,15 +4126,19 @@ planet of the route than its stage has, saved before the route changed or sent t
 
 #### The flight
 
-Since API 1.19. Between two planets the players are aboard the ship (`ShipFlight`), in one compartment: a big window with
-the planet they have left burning in it, a board on the wall for each of them (damage and its share of the team's, kills,
-damage taken, deaths, items), and a hatch in the floor. The fallen are back as soon as they are aboard, nothing spawns and
+Since API 1.19. Between two planets the players are aboard the ship (`ShipFlight`), in its navigation core: a round hall
+under a glass dome with the planet they have left burning in it, a board on the wall for each of them (damage and its
+share of the team's, kills, damage taken, deaths, items), and an iris hatch in the lowest floor. The fallen are back as soon as they are aboard, nothing spawns and
 the difficulty stands still, however long they stay. The first player to step on the hatch starts a countdown (rule
 `flight_jump_time`), which is short once all the living are on it (`flight_ready_time`) and stops when they all step off.
 Then the hatch opens and the next planet follows, for everybody.
 
+In the dome hangs a gyroscope with the way of the run in it as light (`RouteChart`): the planets burned, the one that
+burns, the next one and those after it (`ShipFlight.route`, sent to the clients). Its rings spin up as the hatch is about
+to open.
+
 To the right of the hatch stands the chart table (`ShipBay.TABLE`, solid): while the ship flies, the land of the next
-planet rises out of it, made of the heights of the level being prepared, with its water, its great structures and the
+planet rises over it as a picture of light, made of the heights of the level being prepared, with its water, its great structures and the
 landing place, under the planet's `name_key`, the mood's name and its line (or the planet's `desc_key`). A mod's planet
 shows by itself; one whose `generator` is not `generator_threaded` is not made ahead, so its table stays flat.
 
@@ -4154,6 +4158,13 @@ api.on("flight.look", func(ctx):                        # client: ShipBayView.LO
 	ctx.look.light_color = Color(0.5, 1.0, 0.7)
 	ctx.look.model = "res://mods/my_mod/bay.glb")       # to the measures of ShipBay; see tools/blender/ship_bay.py
 ```
+
+A model of your own needs the mesh nodes named in `ShipBayView.LOOK`; one that is missing is left out. Since API 1.26 the
+hall is round and larger (`ShipBay.RADIUS`, `TERRACE`; `ShipBay.floor_at(position)` is the height of its floor), its hatch
+is made of `blade_0`, `blade_1`.. instead of two doors, and the surface `ship_window` of the model itself shows space: a
+room built to the measures before that has to be built anew.
+
+The route's keys are `route` (`false` leaves the gyroscope empty), `route_color`, `route_burning` and `route_burned`.
 
 The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`, `chart_high`, `chart_water`,
 `chart_landing` (colours) and `chart_rise` (how many times higher than usual the land stands).
@@ -4724,7 +4735,7 @@ mods.
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
-| `flight.look` | `look` (mutable): the looks of the ship's compartment and of the planet in its window (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19) |
+| `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26) |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably

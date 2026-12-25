@@ -345,14 +345,14 @@ func _add_finale() -> void:
 		fire.warm())
 
 
-## The ship's compartment of the flight between planets, small enough for the camera to see all of it.
+## The ship's hall of the flight between planets, small enough for the camera to see all of it.
 func _add_ship() -> void:
 	var made: Array[ShipBayView] = []
 	_todo.append(func() -> void:
 		var bay := ShipBayView.new()
 		_stage.add_child(bay)
 		bay.sample()
-		bay.scale = Vector3.ONE * 0.2  # the whole room in view
+		bay.scale = Vector3.ONE * 0.13  # the whole room in view
 		bay.position = Vector3.ZERO
 		made.append(bay))
 	# The chart table is a second roomful of new shaders.

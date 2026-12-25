@@ -1,6 +1,6 @@
 class_name FlightBoard
 extends Node3D
-## Client: a board on the wall of the ship's compartment (ShipBayView): one player's run so far, drawn as a piece of the
+## Client: a board on the wall of the ship's hall (ShipBayView): one player's run so far, drawn as a piece of the
 ## interface into a texture once, not every frame. Damage first, then what else they did, and what they carry.
 
 ## Metres on the wall, and pixels of the picture.

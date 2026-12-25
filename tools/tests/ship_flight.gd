@@ -88,7 +88,17 @@ func _check_room() -> void:
 				open.append(dir)
 	_check("the room is closed all round", open, [])
 	var floor_hit := _ray(ShipBay.spot(0) + Vector3.UP, Vector3.DOWN * 5.0)
-	_check("the floor is where they stand", floor_hit.get("position", Vector3.ZERO).y, ShipBay.ORIGIN.y, 0.001)
+	_check("the floor is where they stand", floor_hit.get("position", Vector3.ZERO).y, ShipBay.ORIGIN.y + ShipBay.TERRACE, 0.001)
+	var uneven: Array = []
+	for i in 24:
+		for away: float in [2.8, 4.0, 5.4, 6.2, 7.0, 7.6, 10.0, 12.0]:
+			var over := ShipBay.ORIGIN + Vector3(away, 2.5, 0.0).rotated(Vector3.UP, TAU * (i + 0.5) / 24.0)
+			var hit := _ray(over, Vector3.DOWN * 5.0)
+			# The pieces of the floor are flat: in the middle of one the slope lies a little further in.
+			if over.distance_to(ShipBay.ORIGIN + ShipBay.TABLE) > ShipBay.TABLE_HALF + 1.5 and absf(hit.get("position", Vector3.ZERO).y
+					- ShipBay.ORIGIN.y - ShipBay.floor_at(over)) > 0.05:
+				uneven.append([over - ShipBay.ORIGIN, hit.get("position", Vector3.ZERO).y - ShipBay.ORIGIN.y])
+	_check("the floor is as high as it says, from the hatch to the walls", uneven, [])
 	_check("the hatch is a floor", _ray(IN_HATCH + Vector3.UP, Vector3.DOWN * 5.0).get("position", Vector3.ZERO).y,
 		ShipBay.ORIGIN.y, 0.001)
 	# A flyer hard up under the ceiling: the eye is then as far below it as the camera's ball is wide.
@@ -231,7 +241,9 @@ func _check_client() -> void:
 	_check("the compartment stands in for the level", [view.bay != null, _world.level.visible], [true, false])
 	_check("... with a board for everybody", view.bay.boards.filter(func(b: FlightBoard) -> bool: return b.visible).size(),
 		_world.players.size())
-	_check("... a door on each side of the hatch", view.bay._doors.size(), 2)
+	_check("... the blades of the hatch, the rings of the gyroscope", [view.bay._doors.size(), view.bay._rings.size()], [8, 3])
+	_check("... and the way of the run in them", [state.route, view.bay._route != null], [{"done": [""],
+		"ahead": ["ashen_coast", "native_city", ""]}, true])
 	var box := _box_of(view.bay)
 	_check("the model has the measures of the solid room (%s)" % box, box.position.x < -ShipBay.HALF.x
 		and box.end.x > ShipBay.HALF.x and box.end.y > ShipBay.HEIGHT and box.position.y < -ShipBay.SHAFT + 0.5
@@ -251,7 +263,12 @@ func _check_client() -> void:
 	view.apply(_flight.state())
 	for i in 40:
 		view._process(0.02)
-	_check("the doors slide apart", view.bay._doors[1].position.x > ShipBay.HATCH_HALF, true)
+	var in_the_way := 0
+	for blade: MeshInstance3D in view.bay._doors:
+		for corner: Vector3 in blade.mesh.get_faces():
+			if Vector2(corner.x + blade.position.x, corner.z + blade.position.z).length() < ShipBay.HATCH_HALF:
+				in_the_way += 1
+	_check("the blades slide out of the hatch altogether", in_the_way, 0)
 	_check("the picture goes dark on the way down", view._shade > 0.5, true)
 	view.level_changed()
 	_check("the next level: the room is gone", [view.bay, view.on(), _world.level.visible], [null, false, true])
