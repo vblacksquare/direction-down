@@ -1,6 +1,7 @@
 # The Pawnbroker
 
-Another boss of the first planet: she and the Rotten Tree wait there by turns. An old moneylender with an axe that has a
+Another boss of the first planet. Who comes there is drawn evenly among all that wait: she or the Rotten Tree, 50% each,
+and less for either with every boss another mod adds. An old moneylender with an axe that has a
 percent sign cut through it, and a bouquet she never puts down.
 
 | What she does | How to live through it |
@@ -17,7 +18,7 @@ Under half her health she is out of patience: faster, with harder sums and less 
 godot --path . -- --mod-dev=mods_src/pawnbroker --test-boss=pawnbroker
 ```
 
-`--test-boss` has her wait on the first level whatever the draw. Without it she comes about every other time.
+`--test-boss` has her wait on the first level whatever the draw. Without it she comes as often as any other boss there.
 
 ## For other mods
 

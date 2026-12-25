@@ -1,5 +1,5 @@
 extends ModBase
-## The Pawnbroker (Процентщица), another boss of the first planet: she and the Rotten Tree come there by turns. Everything
+## The Pawnbroker (Процентщица), another boss of the first planet: who comes there is drawn evenly. Everything
 ## of hers is in boss.gd; graph.gd is her attack from afar, sums.gd what she asks, fx.gd what it all looks like.
 
 const Boss := preload("boss.gd")
