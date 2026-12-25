@@ -13,6 +13,7 @@ var _rows: Array[Dictionary] = []
 var _address: LineEdit
 var _name: LineEdit
 var _note: Label
+var _network: NetworkNote
 
 
 func _ready() -> void:
@@ -53,6 +54,8 @@ func _ready() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.visible = false
 	footer().add_child(_note)
+	_network = NetworkNote.new("SERVERS_REFUSED")
+	footer().add_child(_network)
 	add_button("SERVERS_REFRESH", refresh).name = "Refresh"
 	add_button("SERVERS_CLOSE", queue_free).name = "Close"
 	refresh()
@@ -70,6 +73,7 @@ func refresh() -> void:
 	var addresses: Array = (ServerBook.favourites + ServerBook.recent).map(func(e: Dictionary) -> String: return e.address)
 	_rebuild()
 	finder.refresh(addresses)
+	_network.look()
 
 
 ## The line typed by hand goes to the favourites.

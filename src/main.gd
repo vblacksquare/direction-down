@@ -391,7 +391,8 @@ func _on_connection_failed() -> void:
 
 
 func _not_answered() -> void:
-	var refused := ServerFinder.is_local(_address) and not _address.begins_with("127.") and LocalNetwork.refused()
+	var ip := _address.get_slice(":", 0)
+	var refused := ip.is_valid_ip_address() and LocalNetwork.refused(ip)
 	_join_failed(tr("JOIN_FAILED_REFUSED" if refused else "JOIN_FAILED_NO_ANSWER") % _address, true, refused)
 
 

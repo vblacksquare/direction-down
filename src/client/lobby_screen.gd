@@ -488,6 +488,9 @@ func _build_players() -> void:
 		field.add_theme_stylebox_override("normal", tag)
 		field.add_theme_stylebox_override("read_only", tag)
 		column.add_child(field)
+	# The friends of a host whose system keeps the server's answers back wait for them in vain.
+	if Net.local_server_pid > 0:
+		column.add_child(NetworkNote.new("LOBBY_REFUSED"))
 	var row := HFlowContainer.new()  # one under the other where the column has no room for both
 	row.add_theme_constant_override("h_separation", 6)
 	row.add_theme_constant_override("v_separation", 6)
