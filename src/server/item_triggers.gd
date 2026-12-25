@@ -77,6 +77,8 @@ class Trigger:
 	var crits := 0
 	var coef := 1.0
 	var killed := false
+	## "hit", "damage_bonus": what the blow is made with, an item's or an ability's id ("source" of Combat.deal's tags).
+	var source := ""
 	## "damage_bonus": whether it is damage over time.
 	var dot := false
 	## "heal": what of t.amount was over the owner's full health; what it was ("heal", "lifesteal", a mod's own).
@@ -497,6 +499,7 @@ func _fill_hit(t: Trigger, ctx: Dictionary) -> void:
 	t.crits = int(ctx.crits)
 	t.coef = float(ctx.proc) * float(ctx.tags.get("effect_power", 1.0))
 	t.dot = ctx.tags.get("dot", false)
+	t.source = str(ctx.tags.get("source", ""))
 	t.chain = int(ctx.tags.get("chain_depth", 0))
 
 

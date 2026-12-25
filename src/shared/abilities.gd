@@ -41,17 +41,32 @@ static func owned(items: Dictionary) -> Dictionary:
 	return out
 
 
+## The charges these items add to an ability apart from its level (ItemDef.charges).
+static func more_charges(items: Dictionary, ability_id: String) -> int:
+	var n := 0
+	var ability: AbilityDef = Content.abilities.get(ability_id)
+	var root := ability.root() if ability else ability_id
+	for item_id in items:
+		var def: ItemDef = Content.items.get(item_id)
+		if def and not def.charges.is_empty():
+			n += int(def.charges.get(ability_id, def.charges.get(root, 0))) * int(items[item_id])
+	return n
+
+
 ## The mana one use costs a body with these stats ("mana_cost_pct").
 static func cost_of(def: AbilityDef, stats: Dictionary) -> float:
 	return def.mana_cost * maxf(1.0 + float(stats.get("mana_cost_pct", 0.0)) / 100.0, 0.0)
 
 
 ## Seconds a charge takes to come back to a body with these stats ("cooldown_pct"). A weapon keeps its own pace: the
-## time between its attacks is attack speed's.
-static func cooldown_of(def: AbilityDef, stats: Dictionary) -> float:
-	if def.weapon or def.attack:
+## time between its attacks is attack speed's. level: the copies of what grants it (owned).
+static func cooldown_of(def: AbilityDef, stats: Dictionary, level: int = 1) -> float:
+	if def.weapon:
 		return def.cooldown
-	return maxf(def.cooldown * (1.0 + float(stats.get("cooldown_pct", 0.0)) / 100.0), 0.05)
+	var own := maxf(def.at("cooldown", level, def.cooldown), 0.05)
+	if def.attack:
+		return own
+	return maxf(own * (1.0 + float(stats.get("cooldown_pct", 0.0)) / 100.0), 0.05)
 
 
 ## How long the recharge of an entry of Player.ability_state takes: what its last use set, else the ability's own.
@@ -63,7 +78,7 @@ static func recharge_length(s: Array, def: AbilityDef) -> float:
 ## used), `mana` and `cooldown`. On the server and on the owning client, which have to come to the same.
 static func check(p: Player, def: AbilityDef, stacks: int) -> Dictionary:
 	var ctx := {"world": p.world, "body": p, "ability": def.id, "stacks": stacks, "mana": cost_of(def, p.stats),
-		"cooldown": cooldown_of(def, p.stats), "cancel": false}
+		"cooldown": cooldown_of(def, p.stats, stacks), "cancel": false}
 	if def.can_use.is_valid() and not def.can_use.call(p, stacks):
 		ctx.cancel = true
 	elif Hooks.has_handlers("ability.check"):
@@ -83,23 +98,29 @@ static func sync(state: Dictionary, items: Dictionary, rounds: int = 0) -> void:
 			state.erase(id)
 	for id in have:
 		var def: AbilityDef = Content.abilities[id]
-		var top := def.max_charges(have[id], rounds)
+		var top := def.max_charges(have[id], rounds, more_charges(items, id))
 		if not state.has(id):
 			state[id] = def.new_state(top)
 			continue
 		var s: Array = state[id]
 		s[0] = clampi(int(s[0]) + top - int(s[2]), 0, top)
 		s[2] = top
+	# In the order of the items: a variation stands where the ability was that it took the place of.
+	if state.keys() != have.keys():
+		var was := state.duplicate()
+		state.clear()
+		for id in have:
+			state[id] = was[id]
 
 
 ## Seconds after each use of the ability at which it goes off again by itself, for a body with these stats: once for every
 ## one of "extra_rounds" (AbilityDef.extra_round). All of them are over before the next attack can come.
-static func repeats(def: AbilityDef, stats: Dictionary, attack_speed: float = 1.0) -> Array[float]:
+static func repeats(def: AbilityDef, stats: Dictionary, attack_speed: float = 1.0, level: int = 1) -> Array[float]:
 	var out: Array[float] = []
 	if def.extra_round() != "repeat":
 		return out
 	var n := mini(int(stats.get("extra_rounds", 0.0)), MAX_REPEATS)
-	var period := cooldown_of(def, stats) / (maxf(attack_speed, 0.01) if def.attack else 1.0)
+	var period := cooldown_of(def, stats, level) / (maxf(attack_speed, 0.01) if def.attack else 1.0)
 	for k in n:
 		out.append(minf(REPEAT_DELAY, period / (n + 1)) * (k + 1))
 	return out
@@ -159,13 +180,14 @@ static func kept(wanted: Array) -> Array:
 			and defs[index].weapon != null and defs[index].weapon.charge_time > 0.0)
 
 
-## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back.
-static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0) -> void:
+## attack_speed: multiplier of how fast weapon attacks (AbilityDef.attack) come back. levels: the owner's abilities
+## (owned), for the weapons whose reload a level shortens.
+static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0, levels: Dictionary = {}) -> void:
 	for id in state:
 		var s: Array = state[id]
 		var def: AbilityDef = Content.abilities[id]
 		if def.weapon:
-			def.weapon.recharge(s, delta * attack_speed)
+			def.weapon.recharge(s, delta * attack_speed, def.reload_at(int(levels.get(id, 1))))
 			continue
 		if s[0] >= s[2]:
 			s[1] = 0.0
@@ -245,7 +267,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 			continue
 		var s: Array = p.ability_state[id]
 		if int(frame[5]) & NetConst.BTN_RELOAD and not quiet:
-			w.start_reload(s)
+			w.start_reload(s, def.reload_at(p.level_of(id)))
 		if w.charge_time <= 0.0:
 			continue
 		if def.swing and PlayerMotor.carried(p.motor) and not quiet:
@@ -258,7 +280,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * MatchClock.speed() * p.time_rate() * p.attack_speed() / w.charge_time, 1.0)
 		elif drawn > 0.0:
 			s[WeaponDef.GAUGE] = 0.0
-			var terms := check(p, def, int(p.owned_abilities().get(id, 1)))
+			var terms := check(p, def, p.level_of(id))
 			if terms.cancel:
 				continue
 			w.spend(s, drawn)
@@ -269,7 +291,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 
 
 static func _may_draw(p: Player, def: AbilityDef) -> bool:
-	var terms := check(p, def, int(p.owned_abilities().get(def.id, 1)))
+	var terms := check(p, def, p.level_of(def.id))
 	return not terms.cancel and (infinite_mana or p.mana >= terms.mana)
 
 

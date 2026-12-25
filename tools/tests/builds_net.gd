@@ -96,6 +96,7 @@ func _run() -> void:
 	await _check_character()
 	await _check_stats()
 	await _check_abilities()
+	await _check_levels()
 	await _check_form()
 	Net.disconnect_from_server()
 	Net.stop_local_server()
@@ -171,6 +172,39 @@ func _check_stats() -> void:
 	p = _world.local_player
 	await _until(func() -> bool: return p.stats.move_speed > speed)
 	_check("whoever joins gets the modifiers", [p.stats.move_speed, p.stats.max_health], [speed + 2.0, health + 40.0])
+	await _say("resume")
+
+
+## The hero's level (Experience): the server counts it, the client is offered three and takes one.
+func _check_levels() -> void:
+	var p := _world.local_player
+	var experience := _world.experience
+	await _say("xp 200")
+	await _until(func() -> bool: return experience.waiting == 2 and p.hero_level == 3)
+	_check("two levels and what they offer reach the client", [p.hero_level, experience.waiting, experience.offer.size()], [3, 2, 3])
+	_check("... with what is left over", roundi(p.xp), 12)
+	_check("... and the HUD shows it", (_world.hud.part("level_cards").control as Control).visible, true)
+	var id: String = experience.offer[1]
+	var copies: int = p.items[id]
+	var number := experience.number
+	_check("the second is chosen", experience.pick(1), true)
+	_check("... and gone at once, a second press takes nothing", [experience.offer, experience.pick(1)], [[], false])
+	await _until(func() -> bool: return experience.number > number)
+	_check("... it has risen by one", p.items[id], copies + 1)
+	_check("... and the next offer is there", [experience.waiting, experience.offer.size()], [1, 3])
+	# What comes too late, or was never there, is answered with what stands.
+	number = experience.number
+	experience._c_choose.rpc_id(1, number - 1, 0)
+	experience._c_choose.rpc_id(1, number, 7)
+	await get_tree().create_timer(0.5, true, false, true).timeout
+	_check("a choice from an old offer changes nothing", [experience.number, experience.waiting], [number, 1])
+	_leave()
+	await get_tree().create_timer(0.5).timeout
+	await _join()
+	p = _world.local_player
+	experience = _world.experience
+	await _until(func() -> bool: return experience.waiting == 1 and p.hero_level == 3)
+	_check("who comes back finds his level, his ability and his cards", [p.hero_level, p.items[id], experience.offer.size()], [3, copies + 1, 3])
 	await _say("resume")
 
 

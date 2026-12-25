@@ -81,7 +81,8 @@ func follow(world: World, peer_id: int, drawn_off := Vector3.ZERO) -> void:
 		add_child(_mark)
 	var at := world.zone_point({"kind": "player", "id": peer_id}, def.reach)
 	var over := at.y - world.level.layout.terrain_at(at.x, at.z)
-	_dress(_mark, def.color, def.zone, over if over > ON_TOP else 0.0)
+	var p: Player = world.players.get(peer_id)
+	_dress(_mark, def.color, def.zone_at(p.level_of(ability) if p else 1), over if over > ON_TOP else 0.0)
 	global_position = at + drawn_off
 
 

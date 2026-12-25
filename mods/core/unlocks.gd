@@ -26,7 +26,8 @@ func _kits() -> void:
 	# The ghost hand traded for the beam.
 	api.kit({"id": "archer_cold", "character": "archer", "items": {"bow": 1, "heat_ray": 1}})
 	# The mortar traded for a second leap and a charge left wherever it leaps from: it lures and runs.
-	api.kit({"id": "hex_trapper", "character": "hex", "items": {"hex_guns": 1, "hex_rail": 1, "hex_leap": 2,
+	api.item({"id": "hex_second_leap", "rarity": "innate", "hidden": true, "droppable": false, "charges": {"wall_leap": 1}})
+	api.kit({"id": "hex_trapper", "character": "hex", "items": {"hex_guns": 1, "hex_rail": 1, "hex_leap": 1, "hex_second_leap": 1,
 		"surface_grip": 1, "hot_swap": 1, "hex_overrun": 1, "tripwire": 1}})
 	# No mana gathered from the burnt; her blood and fire feed her health instead, of which she has less.
 	api.kit({"id": "ruda_thirst", "character": "ruda", "items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1,

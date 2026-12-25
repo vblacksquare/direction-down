@@ -114,7 +114,7 @@ func _abilities(delta: float) -> void:
 		return
 	for id: String in _player.ability_state:
 		var def: AbilityDef = Content.abilities.get(id)
-		if def == null or def.attack or def.weapon or Abilities.cooldown_of(def, _player.stats) < READY_COOLDOWN:
+		if def == null or def.attack or def.weapon or Abilities.cooldown_of(def, _player.stats, _player.level_of(id)) < READY_COOLDOWN:
 			continue
 		if int(_player.ability_state[id][0]) < 1:
 			_spent[id] = float(_spent.get(id, 0.0)) + delta

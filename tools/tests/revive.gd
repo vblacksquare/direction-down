@@ -18,7 +18,7 @@ var _extra_life := false
 
 func _ready() -> void:
 	Mods.load_all("server")
-	Content.register_item(ItemDef.new({"id": "test_dash_charge", "ability": "dash"}, "test"))
+	Content.register_item(ItemDef.new({"id": "test_dash_charge", "charges": {"dash": 1}}, "test"))
 	Hooks.on("player.revived", func(ctx: Dictionary) -> void: _revived.append(ctx.duplicate()))
 	Hooks.on("player.died", _on_died)
 	_world = World.new()
@@ -34,7 +34,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	var a := _player(1, Vector3(0.0, 0.1, 0.0), {})
-	var b := _player(2, Vector3(3.0, 0.1, 3.0), {"test_dash_charge": 2})
+	var b := _player(2, Vector3(3.0, 0.1, 3.0), {"skill_dash": 1, "test_dash_charge": 1})
 	_check_next_to_reviver(a, b)
 	_check_spawn_point(b)
 	_check_refused(a, b)

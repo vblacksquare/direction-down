@@ -496,7 +496,11 @@ func _finale_of(f: BossEncounter) -> String:
 
 ## What the boss leaves behind: every living player is thrown their own copies, from where it fell.
 func _drop(f: BossEncounter, p_slot: int) -> void:
-	var drops: Dictionary = f.data().get("drops", {})
+	var drops: Dictionary = (f.data().get("drops", {}) as Dictionary).duplicate()
+	if not f.mini:
+		for def: ItemDef in Content.items.values():
+			if def.boss_drop > 0:
+				drops[def.id] = int(drops.get(def.id, 0)) + def.boss_drop
 	if drops.is_empty():
 		return
 	var at := world.enemies.pos[p_slot]

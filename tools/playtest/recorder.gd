@@ -33,6 +33,8 @@ func _init(p_world: World) -> void:
 	Hooks.on("camp.cleared", func(ctx: Dictionary) -> void:
 		data.camps[ctx.camp] = int(data.camps.get(ctx.camp, 0)) + 1)
 	Hooks.on("gold.share", func(ctx: Dictionary) -> void: _minute.gold += float(ctx.amount) * Dials.of("gold"))
+	# What each hero got, on average.
+	Hooks.on("xp.gain", func(ctx: Dictionary) -> void: _minute.xp += float(ctx.amount) / world.players.size())
 	_new_minute()
 
 
@@ -46,7 +48,7 @@ func _stage() -> Dictionary:
 
 
 func _new_minute() -> void:
-	_minute = {"dealt": {}, "taken": {}, "kills": 0, "gold": 0.0, "spent": 0.0, "enemies": 0.0, "peak": 0, "ttk": []}
+	_minute = {"dealt": {}, "taken": {}, "kills": 0, "gold": 0.0, "xp": 0.0, "spent": 0.0, "enemies": 0.0, "peak": 0, "ttk": []}
 	_samples = 0
 
 
@@ -164,11 +166,13 @@ func close_minute() -> void:
 	var health := 0.0
 	var gold := 0.0
 	var cards := 0.0
+	var level := 0.0
 	for p: Player in world.players.values():
 		if p.alive:
 			alive += 1
 			health += p.hp / maxf(float(p.stats.max_health), 1.0)
 		gold += p.gold
+		level += p.hero_level
 		for id: String in p.items:
 			var def: ItemDef = Content.items.get(id)
 			if def and not def.innate and def.ability == "":
@@ -176,9 +180,20 @@ func close_minute() -> void:
 	out.merge({"minute": data.minutes.size(), "time": world.run_time, "stage": int(world.stages.info.stage),
 		"difficulty": world.difficulty, "alive": alive, "health": health / maxi(alive, 1),
 		"held": gold / world.players.size(), "cards": cards / world.players.size(),
+		"level": level / world.players.size(),
 		"boss": world.boss_fight.stage, "alarms": world.director.alarms.raised.duplicate()})
 	data.minutes.append(out)
 	_new_minute()
+
+
+## Inborn item -> the levels chosen for it.
+static func _raised(p: Player) -> Dictionary:
+	var out := {}
+	for id: String in p.items:
+		var def: ItemDef = Content.items.get(id)
+		if def and def.levels and int(p.items[id]) > 1:
+			out[id] = int(p.items[id]) - 1
+	return out
 
 
 ## The end of the run: what each hero carries.
@@ -191,7 +206,8 @@ func finish(outcome: String) -> Dictionary:
 			var def: ItemDef = Content.items.get(id)
 			if def and not def.innate and def.ability == "":
 				cards[id] = [int(p.items[id]), def.pack, def.rarity]
-		heroes.append({"character": p.character, "alive": p.alive, "cards": cards,
+		heroes.append({"character": p.character, "alive": p.alive, "cards": cards, "level": p.hero_level,
+			"raised": _raised(p),
 			"max_health": float(p.stats.max_health), "peer": p.peer_id, "dealt": _dealt_by.get(p.peer_id, {}),
 			"taken": float(_taken_by.get(str(p.peer_id), 0.0))})
 	data.merge({"outcome": outcome, "time": world.run_time, "difficulty_end": world.difficulty,

@@ -43,7 +43,7 @@ func _physics_process(_delta: float) -> void:
 
 func _check_cards() -> void:
 	for pack: PackDef in Content.packs.values():
-		if pack.weight > 0.0:
+		if pack.weight > 0.0 and pack.id != "innate":  # of that one only further copies come
 			var cards := PackPicker.by_rarity(pack.id)
 			_check("%s: at least 23 cards in the chests, seven of them legendary" % pack.id,
 				[PackPicker.cards_of(pack.id).size() >= 23, (cards.get("red", []) as Array).size() >= 7], [true, true])

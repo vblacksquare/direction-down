@@ -1,0 +1,376 @@
+extends Node
+## The hero's own level (Experience) on a real server-side World and on a client's HUD: what a kill gives and to whom,
+## when a level comes, what it offers, that a choice raises that ability and no other, that choices queue, are saved and
+## end where nothing is left to raise, the hooks, and the cards with their keys. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/experience.gd
+
+const HEROES := ["navij", "ruda", "hex"]
+
+var _world: World
+var _failed := 0
+var _peers := 1
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Settings.load_file("user://experience_test_%d.cfg" % OS.get_process_id())
+	UiTheme.install()
+	InputSetup.apply()
+	Mods.load_all("client")
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+	_world.ready_peers[1] = true  # events are only kept for someone
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await get_tree().process_frame
+	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_queue, _check_end,
+			_check_other_hero, _check_saved, _check_hooks, _check_new_run, _check_cards]:
+		await check.call()
+		_world.enemies.clear()
+		_world.events.clear()
+		for p: Player in _world.players.values():
+			p.free()
+		_world.players.clear()
+	DirAccess.remove_absolute("user://experience_test_%d.cfg" % OS.get_process_id())
+	print("[test] experience: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+# --- Earning it --------------------------------------------------------------------
+
+func _check_curve() -> void:
+	_check("each level takes more than the last", [1, 2, 3].map(func(n: int) -> float: return Experience.needed(n)), [80.0, 108.0, 136.0])
+	Dials.set_rule("xp_first", 10.0)
+	Dials.set_rule("xp_growth", 0.0)
+	_check("both by rules", [1, 9].map(func(n: int) -> float: return Experience.needed(n)), [10.0, 10.0])
+	Dials.reset_rule("xp_first")
+	Dials.reset_rule("xp_growth")
+
+
+func _check_kill() -> void:
+	var p := _player("navij")
+	var spider: EnemyDef = Content.enemies.spider
+	_check("an enemy is worth its gold", [spider.xp, EnemyDef.new({"id": "x", "gold": 7.0}).xp, EnemyDef.new({"id": "x", "gold": 7.0, "xp": 3.0}).xp],
+		[spider.gold, 7.0, 3.0])
+	_kill(p)
+	_check("killing one gives it", p.xp, spider.xp)
+	_check("... and the client is told", p.snapshot().slice(-2), [1, spider.xp])
+	_kill(p, Content.elites.keys()[0])
+	_check("an elite gives more", p.xp, spider.xp * (1.0 + (Content.elites.values()[0] as EliteDef).xp_mult))
+	Dials.set_value("xp", 2.0, "console")
+	p.xp = 0.0
+	_kill(p)
+	Dials.set_value("xp", 1.0, "console")
+	_check("the dial multiplies it", p.xp, spider.xp * 2.0)
+	p.alive = false
+	_kill(p)
+	_check("the dead get none", p.xp, spider.xp * 2.0)
+
+
+func _check_groups() -> void:
+	var a := _player("navij")
+	var b := _player("hex")
+	_kill(a)
+	var worth := (Content.enemies.spider as EnemyDef).xp
+	_check("two get the same, whoever killed", [a.xp, b.xp], [worth / 1.35, worth / 1.35])
+	Dials.set_rule("xp_split", 1.0)
+	a.xp = 0.0
+	_kill(a)
+	Dials.reset_rule("xp_split")
+	_check("... shared out evenly by the rule", a.xp, worth / 2.0)
+
+
+# --- Levels and choices ----------------------------------------------------------------
+
+func _check_levels() -> void:
+	for hero: String in HEROES:
+		var p := _player(hero)
+		_gain(p, 79.0)
+		_check("%s: not yet" % hero, [p.hero_level, p.choices, p.offer], [1, 0, []])
+		_gain(p, 6.0)
+		_check("... a level, the rest goes on", [p.hero_level, p.choices, p.xp], [2, 1, 5.0])
+		_check("... three to choose from, all different", [p.offer.size(), _distinct(p.offer)], [3, 3])
+		var seen := {}
+		for i in 300:
+			p.choices = 1
+			_world.experience._offer(p)
+			for id: String in p.offer:
+				seen[id] = true
+		var open: Array = p.items.keys().filter(func(id: String) -> bool: return _world.builds.grows(p, Content.items[id]))
+		_check("... every ability of his comes up", [seen.size(), seen.has("skill_jump")], [open.size(), hero != "ruda"])
+
+
+func _check_choice() -> void:
+	var p := _player("navij")
+	_gain(p, 80.0)
+	p.offer = ["skill_dash", "spear", "ghost_grasp"]
+	var before := p.items.duplicate()
+	var number := p.offer_number
+	_world.events.clear()
+	_check("not one that is not there", [_world.experience.choose(p, number, 3), _world.experience.choose(p, number, -1),
+		_world.experience.choose(p, number - 1, 0), _world.experience.choose(null, number, 0)], [false, false, false, false])
+	_check("the second is taken", _world.experience.choose(p, number, 1), true)
+	before["spear"] = 2
+	_check("... it alone has risen", [p.items, p.level_of("spear_throw")], [before, 2])
+	_check("... the choice is used up", [p.choices, p.offer, p.hero_level], [0, [], 2])
+	_check("... the player sees what he took", _world.events.filter(func(e: Array) -> bool: return e[0] == "pickup"), [["pickup", p.peer_id, "spear"]])
+	_check("the same press again does nothing", [_world.experience.choose(p, number, 1), p.items.spear], [false, 2])
+
+
+func _check_queue() -> void:
+	var p := _player("hex")
+	_gain(p, 80.0 + 108.0 + 136.0)
+	_check("three levels at once: three choices", [p.hero_level, p.choices, p.offer.size()], [4, 3, 3])
+	var first := p.offer.duplicate()
+	_gain(p, 164.0)
+	_check("one more meanwhile leaves the cards as they are", [p.choices, p.offer], [4, first])
+	for i in 4:
+		_check("choice %d" % (i + 1), _world.experience.choose(p, p.offer_number, 0), true)
+	_check("all used", [p.choices, p.offer], [0, []])
+	var raised := 0
+	for id: String in p.items:
+		raised += int(p.items[id]) - 1
+	_check("four levels in the abilities", raised, 4)
+	_gain(p, INF)
+	_check("nonsense gives nothing", p.hero_level, 5)
+	_gain(p, 1.0e12)
+	_check("a mountain of it does not hang the server", p.hero_level, 5 + Experience.MOST_AT_ONCE)
+
+
+func _check_end() -> void:
+	var p := _player("navij")
+	for id: String in p.items.keys():
+		if id not in ["skill_jump", "skill_dash"]:
+			p.items.erase(id)
+	p.recompute_stats()
+	_gain(p, 80.0)
+	_check("with two left there are two cards", p.offer.size(), 2)
+	p.items.skill_jump = 11
+	_check("one that has reached its end meanwhile is not taken", _world.experience.choose(p, p.offer_number, p.offer.find("skill_jump")), false)
+	_check("... another offer comes instead", [p.offer, p.choices], [["skill_dash"], 1])
+	p.items.skill_dash = 11
+	_world.experience.renew(p)
+	_check("nothing left: no choice hangs about", [p.offer, p.choices], [[], 0])
+	_gain(p, 108.0)
+	_check("... levels still come", [p.hero_level, p.offer], [3, []])
+
+
+func _check_other_hero() -> void:
+	var p := _player("navij")
+	_gain(p, 80.0)
+	p.offer = ["spear", "ghost_hand", "ghost_grasp"]
+	_world.set_character(p, "hex")
+	_check("another hero is offered his own", [p.offer.size(), p.offer.all(func(id: String) -> bool: return p.items.has(id)), p.choices], [3, true, 1])
+
+
+func _check_saved() -> void:
+	var p := _player("navij")
+	_gain(p, 80.0 + 108.0 + 7.0)
+	var state := p.save_state()
+	var back := _player("navij")
+	back.restore_state(state)
+	_check("who comes back has his level and his cards", [back.hero_level, back.xp, back.choices, back.offer], [3, 7.0, 2, p.offer])
+	var entry := RunKeeper.player_entry(state)
+	var r := RunSave.Reader.new()
+	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("a saved run keeps them", [r.ok, read.hero_level, read.xp, read.choices], [true, 3, 7.0, 2])
+	for key: String in ["hero_level", "xp", "choices"]:
+		entry.erase(key)
+	r = RunSave.Reader.new()
+	read = RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("one from before levels begins at the first", [r.ok, read.hero_level, read.xp, read.choices], [true, 1, 0.0, 0])
+	var again := _player("navij")
+	again.choices = 1
+	_world.experience.entered(again)
+	_check("choices saved without their cards get new ones", again.offer.size(), 3)
+
+
+func _check_hooks() -> void:
+	var p := _player("navij")
+	var told: Array = []
+	var double := func(ctx: Dictionary) -> void: ctx.amount *= 2.0
+	var level := func(ctx: Dictionary) -> void: told.append([ctx.player.id, ctx.level, ctx.gained])
+	var offer := func(ctx: Dictionary) -> void: ctx.items = ["armor_plate", "no_such_item"]
+	Hooks.on("xp.gain", double)
+	Hooks.on("level.gained", level)
+	Hooks.on("level.offer", offer)
+	_gain(p, 40.0)
+	Hooks.off("xp.gain", double)
+	Hooks.off("level.gained", level)
+	Hooks.off("level.offer", offer)
+	_check("a mod changes the gain and hears of the level", told, [[p.peer_id, 2, 1]])
+	_check("... and puts a card of its own there", p.offer, ["armor_plate"])
+	_check("... which is taken like the rest", [_world.experience.choose(p, p.offer_number, 0), p.items.armor_plate], [true, 1])
+	var no := func(ctx: Dictionary) -> void: ctx.cancel = ctx.reason == "level"
+	_gain(p, 108.0)
+	Hooks.on("item.before_take", no)
+	_check("one a mod forbids is not taken, the choice stays", [_world.experience.choose(p, p.offer_number, 0), p.choices, p.offer.size()], [false, 1, 3])
+	Hooks.off("item.before_take", no)
+
+
+func _check_new_run() -> void:
+	var p := _player("navij")
+	_gain(p, 200.0)
+	_world.experience.new_run()
+	_check("a new run begins at the first level", [p.hero_level, p.xp, p.choices, p.offer], [1, 0.0, 0, []])
+
+
+# --- The cards ---------------------------------------------------------------------------
+
+func _check_cards() -> void:
+	var window := get_window().size
+	get_window().size = Vector2i(1152, 648)
+	var me := _player("navij", 1)
+	_world.local_player = me
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	hud.refresh_items()
+	var cards: LevelCards = hud._level_cards
+	var show_offer := func(number: int, offer: Array, waiting: int) -> void:
+		_world.experience.number = number
+		_world.experience.offer = offer
+		_world.experience.waiting = waiting
+		for i in 3:
+			hud._process(0.016)
+			await get_tree().process_frame
+	await show_offer.call(0, [], 0)
+	_check("nothing to choose: no cards", cards.visible, false)
+	me.hero_level = 4
+	me.xp = Experience.needed(4) * 0.25
+	await show_offer.call(1, ["spear", "ghost_grasp", "skill_jump"], 2)
+	_check("the bar says how far the next level is", [hud._xp_label.text, hud._xp_bar.ratio], ["Ур. 4", 0.25])
+	_check("three cards", [cards.visible, cards._rows.size()], [true, 3])
+	_check("... whose level it is and how many wait", cards._head.text, "УРОВЕНЬ 3: УЛУЧШИТЕ ОДНО · ЕЩЁ 1")
+	_check("... their keys", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
+	var words := _words(cards._rows[0])
+	_check("... the name with the level it will be", words[1], "КОПЬЁ · УР. 2")
+	_check("... and every number that rises", words[2].replace("\u00a0", " "),
+		"Урон 60 → 72 · Перезарядка 3 → 2.8 с · Молния полного заряда 40 → 48 · Урон по цепи 20 → 24")
+	me.stats.damage_pct = 50.0
+	await show_offer.call(1, ["spear", "ghost_grasp", "skill_jump"], 2)
+	_check("... with his damage bonus", _words(cards._rows[0])[2].begins_with("Урон\u00a090"), true)
+	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
+		get_window().size = canvas
+		get_window().content_scale_size = canvas
+		# The longest there are.
+		await show_offer.call(1, ["spear", "ghost_hand", "ghost_grasp"], 1)
+		var bar: Rect2 = hud._abilities.get_global_rect()
+		var map: Rect2 = hud._minimap.get_global_rect()
+		var mine := cards.get_global_rect()
+		_check("%s: over the abilities, under the map, inside the screen" % canvas,
+			[mine.end.y <= bar.position.y, mine.position.y >= map.end.y, mine.end.x <= hud._root.size.x], [true, true, true])
+		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 40.0, true)
+		var hint: Rect2 = hud._first_hints.get_global_rect()
+		_check("... and of the newcomer's hint", not hud._first_hints.visible or not hint.intersects(mine), true)
+	get_window().size = Vector2i(1152, 648)
+	get_window().content_scale_size = Vector2i(1152, 648)
+	hud._sheet_on = true
+	hud.menu_open = true
+	await show_offer.call(1, ["spear", "ghost_grasp", "ghost_tide"], 1)
+	_check("not under a menu", cards.visible, false)
+	hud.menu_open = false
+	await show_offer.call(2, ["spear", "ghost_grasp", "ghost_tide"], 1)
+	cards._guard = LevelCards.GUARD
+	_check("a press meant for the last cards takes nothing", cards.take(0), false)
+	_check("the keys are his to bind", LevelCards.ACTIONS.all(func(a: String) -> bool: return a in InputSetup.rebindable()), true)
+	await _check_shard(hud, me)
+	hud.queue_free()
+	_world.local_player = null
+	get_window().size = window
+
+
+## What he holds a shard of a dead star for: the list of his abilities, in the place of the cards.
+func _check_shard(hud: Hud, me: Player) -> void:
+	var cards: LevelCards = hud._level_cards
+	var frames := func(offer: Array) -> void:
+		_world.experience.offer = offer
+		for i in 3:
+			hud._process(0.016)
+			await get_tree().process_frame
+	_world.give_item(me, "dead_star_shard", 1)
+	await frames.call(["spear", "ghost_grasp", "ghost_tide"])
+	_check("a level comes before a shard", [cards.visible, cards._rows.size()], [true, 3])
+	await frames.call([])
+	_check("then every ability he has, the passives and the ultimate too", [cards.visible, cards._rows.size()], [true, 9])
+	_check("... under its words", cards._head.text, "ОСКОЛОК МЁРТВОЙ ЗВЕЗДЫ: ЧТО ИЗМЕНИТЬ?")
+	_check("... each with its digit", cards._keys.map(func(l: Label) -> String: return l.text), range(1, 10).map(func(i: int) -> String: return str(i)))
+	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
+		get_window().size = canvas
+		get_window().content_scale_size = canvas
+		await frames.call([])
+		var mine := cards.get_global_rect()
+		_check("%s: the list is over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
+			mine.position.y >= hud._minimap.get_global_rect().end.y, mine.end.x <= hud._root.size.x], [true, true, true])
+		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 40.0, true)
+		# The plate of the shard just picked up stands beside its list, not on the digits.
+		hud.pickup(Content.items["dead_star_shard"])
+		await frames.call([])
+		_check("... the plate of the pickup leaves it free", [hud._pickup.visible, Rect2(hud._pickup.position, hud._pickup.size).intersects(mine)], [true, false])
+	get_window().size = Vector2i(1152, 648)
+	get_window().content_scale_size = Vector2i(1152, 648)
+	cards._guard = LevelCards.STAR_GUARD
+	_check("a press meant for something else takes nothing", cards.give(0), false)
+	var was := cards._open.duplicate()
+	var became := _world.variations.change(me, was[1])
+	await frames.call([])
+	_check("used up, the list goes", [cards.visible, cards._open], [false, [] as Array[String]])
+	_world.give_item(me, "dead_star_shard", 1)
+	await frames.call([])
+	_check("the next one shows what he has now, in the same place", cards._open[1], became)
+	_check("... by its name", _words(cards._rows[1]).back(), Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
+	_check("the shard has a picture", HudStyle.icon("core", "dead_star_shard") != null, true)
+	var icon := HudStyle.icon("core", became)
+	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was[1])], [true, true])
+
+
+# --- Helpers ---------------------------------------------------------------------------
+
+func _player(character: String, peer: int = 0) -> Player:
+	_peers += 1
+	if peer == 0:
+		peer = _peers
+	var p := _world._create_player(peer, "T%d" % peer, peer == 1, Vector3(0.0, 300.0, 0.0))
+	_world.set_character(p, character)
+	return p
+
+
+func _gain(p: Player, amount: float) -> void:
+	_world.experience.gain(p, amount)
+
+
+func _kill(by: Player, elite: String = "") -> void:
+	var id: int = _world.enemies.spawn("spider", Vector3(0.0, 300.0, 0.0), {}, 0.0, elite)
+	_world.on_killed({"kind": "player", "id": by.peer_id}, {"kind": "enemy", "id": id}, {})
+
+
+func _distinct(list: Array) -> int:
+	var out := {}
+	for v: Variant in list:
+		out[v] = true
+	return out.size()
+
+
+## The texts of a card from left to right, top to bottom.
+func _words(node: Node) -> Array:
+	var out: Array = [node.text] if node is Label else []
+	for c in node.get_children():
+		out.append_array(_words(c))
+	return out
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	if not ok and got is Array and want is Array and got.size() == want.size():
+		ok = range(want.size()).all(func(i: int) -> bool:
+			return got[i] == want[i] or (got[i] is float and want[i] is float and absf(got[i] - want[i]) < 0.001))
+	elif not ok and got is float and want is float:
+		ok = absf(got - want) < 0.001
+	print("%s %s%s" % ["  ok  " if ok else "FAILED", what, "" if ok else " (got %s, want %s)" % [got, want]])
+	if not ok:
+		_failed += 1

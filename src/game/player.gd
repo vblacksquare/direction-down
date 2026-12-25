@@ -63,6 +63,19 @@ var stats: Dictionary = {}
 var hp := 100.0
 var mana := 50.0
 var gold := 0.0
+## The hero's own level in this run and the experience towards the next one (Experience).
+var hero_level := 1
+var xp := 0.0
+## Server: levels and variations of the inborn items of a character the player is not just now (Builds.set_character):
+## item id -> copies.
+var put_aside: Dictionary = {}
+## The inborn items that are another variation now: root id -> the id he has. Kept by recompute_stats.
+var _varied: Dictionary = {}
+## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
+## number.
+var choices := 0
+var offer: Array = []
+var offer_number := 0
 var alive := true
 ## Server: nothing hurts it (the console's "god").
 var god := false
@@ -273,7 +286,22 @@ func owned_abilities() -> Dictionary:
 	return _owned
 
 
+## The level of an ability it has: the copies of what grants it.
+func level_of(ability: String) -> int:
+	return maxi(int(owned_abilities().get(ability, 1)), 1)
+
+
+## Which of an inborn item and its variations (ItemDef.variant_of) the player has: its id, "" for none of them.
+func variation_of(root: String) -> String:
+	return root if items.has(root) else str(_varied.get(root, ""))
+
+
 func recompute_stats() -> void:
+	_varied.clear()
+	for id: String in items:
+		var root := Content.root_of(id)
+		if root != id:
+			_varied[root] = id
 	var old_max := float(stats.get("max_health", 0.0))
 	var hero: CharacterDef = Content.characters.get(character)
 	var extra := {}
@@ -374,7 +402,7 @@ func _follow_mana() -> void:
 		for entry: Array in _mana_items:
 			var def: ItemDef = entry[1]
 			if def.mana_stats.has(stat_id):
-				v += float(def.mana_stats[stat_id]) * int(items.get(entry[0], 0)) * def.mana_share(full)
+				v += def.mana_gain(stat_id, int(items.get(entry[0], 0))) * def.mana_share(full)
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
@@ -410,6 +438,7 @@ func save_state() -> Dictionary:
 		"motor": motor.duplicate(), "barrier": barrier.duplicate(), "barrier_time": barrier_time.duplicate(),
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
+		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
@@ -421,6 +450,11 @@ func restore_state(state: Dictionary) -> void:
 	packs_off = state.get("packs_off", packs_off).duplicate()
 	recompute_stats()
 	gold = state.gold
+	hero_level = state.get("hero_level", 1)
+	xp = state.get("xp", 0.0)
+	choices = state.get("choices", 0)
+	offer = state.get("offer", []).duplicate()
+	put_aside = state.get("put_aside", {}).duplicate()
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])
@@ -634,10 +668,10 @@ func _apply_frame(frame: Array, delta: float) -> void:
 	for id in used:
 		var def: AbilityDef = Content.abilities[id]
 		var me := {"kind": "player", "id": peer_id}
-		var stacks := int(Abilities.owned(items).get(id, 1))
+		var stacks := level_of(id)
 		if def.use.is_valid():
 			def.use.call(world, me, stacks)
-			for wait in Abilities.repeats(def, stats, attack_speed()):
+			for wait in Abilities.repeats(def, stats, attack_speed(), stacks):
 				world.after(wait, _use_again.bind(def, stacks))
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
@@ -675,7 +709,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	_fit_body()
 	motor["time_rate"] = time_rate()
 	delta *= float(motor["time_rate"])
-	Abilities.recharge(ability_state, delta, attack_speed())
+	Abilities.recharge(ability_state, delta, attack_speed(), owned_abilities())
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
@@ -723,7 +757,8 @@ func snapshot() -> Array:
 	for e in effects:
 		fx.append([e, effects[e][1], effects[e][0]])
 	return [peer_id, position, velocity, yaw, pitch, PlayerMotor.pack_state(motor), abilities,
-		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress, own_size, own_time]
+		last_processed_seq, hp, mana, gold, alive, fx, barrier, waiting, teleports, revive_progress, own_size, own_time,
+		hero_level, xp]
 
 
 ## Server: a blow flings the hero (m/s): he leaves the ground and flies on with that speed, whatever he was doing; a dash
@@ -885,6 +920,8 @@ func on_snapshot(s: Array, now: float) -> void:
 	if s.size() > 18:
 		own_size = s[17]
 		own_time = s[18]
+		hero_level = s[19]
+		xp = s[20]
 	effects.clear()
 	for entry: Array in s[12]:
 		effects[entry[0]] = [entry[2], entry[1], 0.0, 0]
@@ -1063,7 +1100,7 @@ func _sample_input(delta: float) -> Array:
 			if def.attack and click and not (def.weapon and def.weapon.follows_button()):
 				_clicked[id] = CLICK_BUFFER
 				# A weapon that a mod holds back says so; one that only lacks mana stays silent.
-				if Abilities.check(self, def, int(Abilities.owned(items).get(id, 1))).cancel:
+				if Abilities.check(self, def, level_of(id)).cancel:
 					Sfx.play("ability_denied")
 			elif click and _refused(def):
 				Sfx.play("ability_denied")
@@ -1107,7 +1144,7 @@ func _choose_zone(def: AbilityDef, placed: bool) -> bool:
 func _refused(def: AbilityDef) -> bool:
 	if not def.hold and int(ability_state[def.id][0]) < 1:
 		return true
-	var terms := Abilities.check(self, def, int(Abilities.owned(items).get(def.id, 1)))
+	var terms := Abilities.check(self, def, level_of(def.id))
 	return terms.cancel or (mana < terms.mana and not Abilities.infinite_mana)
 
 
@@ -1548,7 +1585,7 @@ func show_ability(def: AbilityDef) -> void:
 		kick_camera(def.impact.kick)
 	if def.play.is_valid():
 		def.play.call(self)
-		for wait in Abilities.repeats(def, stats, attack_speed()):
+		for wait in Abilities.repeats(def, stats, attack_speed(), level_of(def.id)):
 			_show_again(def, wait)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
 			var at := position + Vector3(0.0, 0.9 * size_scale(), 0.0)

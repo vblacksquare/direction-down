@@ -21,7 +21,7 @@ var _hooks: Array[Dictionary] = []
 
 func _ready() -> void:
 	Mods.load_all("server")
-	Content.register_item(ItemDef.new({"id": "test_dash_charge", "ability": "dash"}, "test"))
+	Content.register_item(ItemDef.new({"id": "test_dash_charge", "charges": {"dash": 1}}, "test"))
 	Content.register_ability(AbilityDef.new({"id": "test_bolt", "mana_cost": 5.0, "cooldown": 2.0, "use": _use_bolt}, "test"))
 	Content.register_item(ItemDef.new({"id": "test_bolt_wand", "ability": "test_bolt"}, "test"))
 	Hooks.on("ability.used", func(ctx: Dictionary) -> void: _hooks.append(ctx.duplicate()))
@@ -123,7 +123,7 @@ func _check_hook() -> void:
 		return
 	_check("it names the ability", _hooks[0].ability, "dash")
 	_check("... the caster", _hooks[0].caster, {"kind": "player", "id": 1})
-	_check("... and the item copies", _hooks[0].stacks, 3)
+	_check("... and its level", _hooks[0].stacks, 1)
 	_check("it runs after use()", _uses[0].hooks, 3)
 
 
