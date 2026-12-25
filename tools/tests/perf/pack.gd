@@ -18,8 +18,8 @@ static func centre(k: int) -> Vector3:
 
 
 static func run(sim: Node) -> void:
-	for k in sim.PEERS.size():
-		var p: Player = sim._world.players[sim.PEERS[k]]
+	for k in sim.peers.size():
+		var p: Player = sim._world.players[sim.peers[k]]
 		var a: float = sim._tick * sim.DT * RUN_SPEED / CIRCLE + k * PI * 0.7
 		var at := centre(k) + Vector3(cos(a), 0.0, sin(a)) * CIRCLE
 		at.y = sim._world.level.height_at(at.x, at.z)
@@ -34,7 +34,7 @@ static func grow(sim: Node, n: int) -> void:
 	sim._world.director.max_enemies = n
 	var k := 0
 	while e.alive_count < n:
-		var p: Player = sim._world.players[sim.PEERS[k % sim.PEERS.size()]]
+		var p: Player = sim._world.players[sim.peers[k % sim.peers.size()]]
 		var a := randf() * TAU
 		var r := sqrt(lerpf(100.0, 3600.0, randf()))
 		var at: Vector3 = sim._world.level.clamp_inside(p.position + Vector3(cos(a) * r, 0.0, sin(a) * r))
@@ -66,6 +66,6 @@ static func picture(sim: Node, path: String, scale := 6) -> void:
 	for i in e.size:
 		if e.alive[i] == 1:
 			dot.call(e.pos[i], maxf(e.radius_of(i) * scale * 0.6, 1.0), Color(1.0, 0.45, 0.06))
-	for peer: int in sim.PEERS:
+	for peer: int in sim.peers:
 		dot.call((sim._world.players[peer] as Player).position, scale * 0.8, Color.WHITE)
 	img.save_png(path)
