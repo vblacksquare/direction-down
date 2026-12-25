@@ -15,7 +15,7 @@ const FREE: Array = [["gyro", 2.6, 4.6, 4.6, 0.0, 7.2, 0.0], ["up", 0.5, 2.8, 8.
 	["above", 5.4, 7.6, 6.0, -1.0, 0.0, -1.0], ["machines", -5.5, 2.9, 3.6, -11.5, 2.6, 7.0],
 	["relief", 7.2, 3.6, 3.0, 9.3, 2.3, 0.9]]
 ## Who stands about: [character, x, z, looks at x, z].
-const PARTY: Array = [["", 0.0, 8.5, 0.0, -1.0], ["mage", -2.6, 3.4, 0.0, 0.0], ["walker", 2.4, -3.6, 0.0, 3.0]]
+const PARTY: Array = [["", 0.0, 8.5, 0.0, -1.0], ["ruda", -2.6, 3.4, 0.0, 0.0], ["hex", 2.4, -3.6, 0.0, 3.0]]
 const FOV := 80.0
 const SETTLE_FRAMES := 40
 
@@ -127,7 +127,7 @@ func _shoot_home(only: PackedStringArray) -> void:
 	for count: int in [1, 4]:
 		var party: Array = []
 		for i in count:
-			party.append({"peer": i + 1, "character": ["", "mage", "walker", ""][i], "skin": null, "items": {}})
+			party.append({"peer": i + 1, "character": ["", "ruda", "hex", ""][i], "skin": null, "items": {}})
 		var home := EndingShip.new(_level, party, "")
 		_port.add_child(home)
 		home.open()
@@ -198,7 +198,7 @@ func _boards() -> Array:
 	var out: Array = []
 	for i in 6:
 		out.append({"name": ["NAVIJ", "RUDA", "HEX", "VELA", "ORSO", "MIRT"][i], "peer_id": i + 1,
-			"character": ["", "mage", "walker"][i % 3], "damage": 48210 - 6900 * i, "share": 0.31 - 0.05 * i,
+			"character": ["", "ruda", "hex"][i % 3], "damage": 48210 - 6900 * i, "share": 0.31 - 0.05 * i,
 			"kills": 212 - 27 * i, "taken": 640 + 210 * i, "deaths": i / 2, "picked": 19 - 2 * i, "best": [], "killer": [],
 			"items": Content.items.keys().slice(i * 3, i * 3 + 9 - i).map(func(id: String) -> Array: return [id, 1 + i % 3]),
 			"more_items": 0, "lines": [], "currencies": {}})
