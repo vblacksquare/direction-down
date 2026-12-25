@@ -41,7 +41,12 @@ func _run() -> void:
 	_check("... what it collides with", walker.capsule, [0.4 * SIZE, SIZE], 0.001)
 	_check("... where it aims from", walker.eye, 1.6 * SIZE, 0.001)
 	_check("... how big it is to what hits it", _world.size_of_player(1), SIZE, 0.0001)
-	_check("... its camera a little closer", walker.camera, 3.5 * lerpf(1.0, SIZE, 0.5), 0.01)
+	_check("... its camera farther off than anyone's", [hero.camera, walker.camera], [3.5, 4.6], 0.01)
+	var def: CharacterDef = Content.characters["hex"]
+	var own := def.camera
+	def.camera = 0.0
+	_check("... which without a distance of its own would be a little closer", _as("hex").camera, 3.5 * lerpf(1.0, SIZE, 0.5), 0.01)
+	def.camera = own
 	_check("its blows reach as far as anyone's", walker.reach, hero.reach)
 	_check("... and it hits as hard, as fast and as far", walker.stats, _plain_stats("hex"))
 

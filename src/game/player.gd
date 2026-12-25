@@ -16,7 +16,8 @@ const CAMERA_DISTANCE := 3.5
 const CAMERA_DISTANCE_SLIDE := 5.0
 const CAMERA_FOLLOW := 5.0
 ## The share of a character's own size (CharacterDef.size) the camera's distance follows: a small one is seen somewhat
-## closer, but still looks smaller. What it has grown (growth) the camera follows in full.
+## closer, but still looks smaller, unless the character says how far (CharacterDef.camera). What it has grown (growth)
+## the camera follows in full.
 const CAMERA_OF_SIZE := 0.5
 ## A dash widens the view by this many degrees.
 const RUSH_FOV := 9.0
@@ -1398,8 +1399,7 @@ func _lie(delta: float) -> void:
 func _update_camera(delta: float) -> void:
 	var fov := float(Settings.values.fov) + (RUSH_FOV * _rush if Settings.values.camera_shake else 0.0)
 	var followed := world.view_player() if _spectating() else self
-	var back := CAMERA_DISTANCE_SLIDE if followed.motor["slide_vel"] != Vector3.ZERO else CAMERA_DISTANCE
-	back *= followed.growth() * lerpf(1.0, followed.built_size(), CAMERA_OF_SIZE)
+	var back := followed.camera_back()
 	_view = {}
 	if Hooks.has_handlers("camera.update"):
 		_view = Hooks.emit("camera.update", ViewControl.offer({"world": world, "player": followed, "camera": camera,
@@ -1423,6 +1423,15 @@ func _update_camera(delta: float) -> void:
 		_kick_speed += (_kick * -KICK_STIFFNESS - _kick_speed * KICK_DAMPING) * dt
 		_kick += _kick_speed * dt
 	camera.rotation_degrees = _kick
+
+
+## How far behind it the camera wants to hang now, metres.
+func camera_back() -> float:
+	var hero: CharacterDef = Content.characters.get(character)
+	var back := hero.camera if hero and hero.camera > 0.0 else CAMERA_DISTANCE * lerpf(1.0, built_size(), CAMERA_OF_SIZE)
+	if motor["slide_vel"] != Vector3.ZERO:
+		back *= CAMERA_DISTANCE_SLIDE / CAMERA_DISTANCE
+	return back * growth()
 
 
 ## Owning client: hides `body` for the camera (ViewControl), and shows again the one hidden before.

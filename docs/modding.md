@@ -2501,7 +2501,8 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
 `size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; Hex is 0.595):
-it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
+it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one, unless
+`camera` says how many metres behind the shoulder it hangs (since API 1.30; 3.5 for an ordinary hero, 4.6 for Hex). Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
 always did. In a mod's ability, take `p.size_scale()` for a place on the body and `p.growth()` for a reach.

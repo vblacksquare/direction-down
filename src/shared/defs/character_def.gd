@@ -14,6 +14,8 @@ var stats: Dictionary = {}
 ## How big its body is next to an ordinary one: drawn, collided with, hit and climbing at this size. Its strength stays:
 ## attacks reach as far as anyone's. The "size_pct" stat, World.set_body and the dial multiply on top (Player.growth).
 var size := 1.0
+## How far behind the shoulder its camera hangs, metres, while it is not grown; 0: as its size has it (Player.camera_back).
+var camera := 0.0
 ## Its colour in the character selection: the card, the pedestal and the light behind it.
 var color := Color(0.2, 0.95, 1.0)
 ## .glb of its own, relative to the mod's folder; "" is the game's hero. Any figure will do, a skinned one with
@@ -73,6 +75,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	items = FormerIds.keys(d.get("items", {}))
 	stats = d.get("stats", {})
 	size = clampf(float(d.get("size", size)), 0.25, 4.0)
+	camera = clampf(float(d.get("camera", camera)), 0.0, 30.0)
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	animations = d.get("animations", animations)
