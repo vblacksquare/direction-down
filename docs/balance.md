@@ -88,7 +88,9 @@ python3 tools/playtest/cards.py /tmp/cards --table
 
 Each card that turns up in the records is played with three copies from the start, on the same seeds as a run
 without it: seven minutes of the first planet. The table says how many times the damage, kills, time to kill and
-damage taken are of the run without it. `--cards a,b+c` names cards (or pairs) instead, `--pairs a+b,c+d` adds pairs
+damage taken are of the run without it, and how much damage a second was the card's own, as the end screen credits it.
+The ratios wander by a third between two runs of one seed with a card that does nothing (the fight goes another way
+from the first shot), so they need many seeds; the card's own damage settles after two. `--cards a,b+c` names cards (or pairs) instead, `--pairs a+b,c+d` adds pairs
 to the cards of the records.
 
 In an ordinary run the enemies that come are what limits the damage, so a strong card shows little in it. For a bench
@@ -191,6 +193,40 @@ Tried with dials and rules, 16 runs of each group size (`--dials`, `--rules`, `-
 |---|---|---|
 | `director_rate_per_player` 0.25, `difficulty_per_player` 0.15 | 50% / 37% | 87% / 31% |
 | The same two at 0.3 and 0.15, a kill's gold +50% per further player, chests +25% per further player | 68% / 56% | 93% / 81% |
+
+## Eight more cards in every pack, December 2026
+
+`cards.py` on `feature/bigger-packs`, the spearman, one copy, four minutes, two seeds, the enemies hitting at 0.3. Tough:
+`enemy_health:4`; ordinary: their own health. The hero without a card deals 24 to 77 a second on the tough bench and 21
+to 25 on the ordinary one. In brackets: before it was changed.
+
+| Legendary, new | Tough | Ordinary | Legendary, older | Tough | Ordinary |
+|---|---|---|---|---|---|
+| Loyal Drone | 45 (60) | 18 (21) | Hungry Moons | 79 | 19 |
+| Mother of Rockets | 40 (70) | 13 | Behemoth Barrel | 41 | |
+| Slow Star | 38 | 13 | Open Grave | 39 | |
+| Point Defense | 22 (36) | 14 | Storm Ring | 33 | |
+| Mad Censer | 21 | | Doomsday Clock | 32 | 7 |
+| Ferryman's Chain | 20 (8) | 10 | Catalyst | 31 | |
+| Orbital Lens | 19 | 3 | Swarm | 29 | |
+| Coin Storm | 14 | | Three Knives | 15 | |
+| Shared Agony | 13 | 3 | Funeral Bell | 3 | 4 |
+| Heart of Winter | 12 (41) | 15 | Storm Heart | 3 | 7 |
+| Falling Star | 11 | 3 | | | |
+| Afterburner | 7, before +33% | 3 | | | |
+| Moon Sickle | 4 | 5 | | | |
+| Hungry Skulls | 3 (2) | 7 | | | |
+
+- The last five live by kills, landings, dashes or healing: a bot does little of the last three, and the tough bench has
+  few kills. A person will get more out of them.
+- The field sentry (green) came down from 14 to 12 damage and the static soles from 60 to 35: with three copies the
+  soles alone dealt twice what the hero did.
+- Cards with no damage of their own (stats, barriers, vows, the bought traitors) and damage over time do not show here;
+  they were set by their numbers next to the older cards of the same rarity.
+- `cooldown_pct` stops at -75 now, not -90: Mirror Nerves turns attack speed into recharging, and four times as often is
+  plenty.
+- A server tick with 300 enemies and four players who hold every card takes 12 to 16 ms where it took 9 to 10 (the same
+  machine at the same moment), for half as many cards again.
 
 ## Whole journeys, December 2026
 
