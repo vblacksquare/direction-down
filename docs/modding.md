@@ -4068,7 +4068,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
-| `xp_first` | 80 | 1-100000 | Experience from the first level of a hero to the second (since API 1.29) |
+| `xp_first` | 80 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
 | `xp_growth` | 0.35 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |

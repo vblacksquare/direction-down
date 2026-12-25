@@ -122,6 +122,7 @@ func _ready() -> void:
 	_effects = _flow(self)
 	_effects.alignment = FlowContainer.ALIGNMENT_CENTER
 	_effects.add_theme_constant_override("h_separation", 18)
+	_effects.add_theme_constant_override("v_separation", 3)
 	_effects.custom_minimum_size = Vector2(EFFECTS_WIDTH, 0)
 	_effects.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_effects.grow_horizontal = Control.GROW_DIRECTION_BOTH
