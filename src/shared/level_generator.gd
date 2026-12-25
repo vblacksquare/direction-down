@@ -195,6 +195,10 @@ class Layout:
 	## [cx, cy, cz, sx, sy, sz, Color, walkable] (see add_box).
 	var models: Array[Dictionary] = []
 	var drawn_boxes: Array = []
+	## Of a generator of a mod: where nothing of the run is put down (chests, structures, camps: Level.ground_point and
+	## open_ground), one byte per terrain sample, not 0 there; empty: everywhere may be used. For ground that stands too
+	## high to be reached, or that something else needs free.
+	var barred := PackedByteArray()
 
 	## A solid box at `center`, metres: collision, a floor for everybody, and drawn in `color`. With `walkable` false it
 	## is overhead (a roof, a lintel): it collides and is drawn, but is not the ground: enemies walk under it and nothing
@@ -250,6 +254,15 @@ class Layout:
 		var j := int(gz)
 		return LevelGenerator.triangle_height(terrain[j * n + i], terrain[j * n + i + 1], terrain[(j + 1) * n + i],
 			terrain[(j + 1) * n + i + 1], gx - i, gz - j)
+
+	## Whether nothing of the run may be put down at (x, z) (see barred).
+	func is_barred(x: float, z: float) -> bool:
+		var n := samples()
+		if barred.size() != n * n:
+			return false
+		var i := clampi(roundi(x + outer_half()), 0, n - 1)
+		var j := clampi(roundi(z + outer_half()), 0, n - 1)
+		return barred[j * n + i] != 0
 
 	## Water surface height at the sample nearest to (x, z), WATER_NONE where there is none.
 	func water_at(x: float, z: float) -> float:
