@@ -46,12 +46,12 @@ func _run() -> void:
 func _check_curve() -> void:
 	var plain := func(n: int) -> float: return 80.0 * (1.0 + 0.35 * (n - 1))
 	_check("the first level costs what it did", Experience.needed(1), 80.0)
-	_check("the slowdown begins at nothing and ends at five", [1, 20, 21, 90].map(Experience.slowdown), [1.0, 5.0, 5.0, 5.0])
+	_check("the slowdown begins at nothing and ends at ten", [1, 10, 11, 90].map(Experience.slowdown), [1.0, 10.0, 10.0, 10.0])
 	var rises := range(1, 60).all(func(n: int) -> bool:
 		return Experience.needed(n + 1) > Experience.needed(n) and Experience.slowdown(n + 1) >= Experience.slowdown(n))
 	_check("... each level takes more than the last", rises, true)
-	_check("... five times as much from the level of the rule", is_equal_approx(Experience.needed(30), 5.0 * plain.call(30)), true)
-	_check("... and little more at the start", Experience.slowdown(3) < 1.15, true)
+	_check("... ten times as much from the level of the rule", is_equal_approx(Experience.needed(30), 10.0 * plain.call(30)), true)
+	_check("... and not much more at the start", Experience.slowdown(2) < 1.5, true)
 	Dials.set_rule("xp_slowdown", 1.0)
 	_check("without it the curve of before", [1, 2, 3, 40].map(Experience.needed), [1, 2, 3, 40].map(plain))
 	Dials.set_rule("xp_slowdown", 3.0)
@@ -103,7 +103,8 @@ func _check_groups() -> void:
 
 ## The experience it takes to get from the first level to this one.
 func _to(level: int) -> float:
-	var sum := 0.0
+	# A hair more, or rounding can leave the last level one short of it.
+	var sum := 0.0001
 	for l in range(1, level):
 		sum += Experience.needed(l)
 	return sum

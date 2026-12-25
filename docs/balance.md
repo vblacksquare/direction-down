@@ -352,9 +352,13 @@ recorder writes `xp` for every minute and `level` and `raised` for every hero.
 ## Slower levels, 26 December 2026
 
 A level now takes `xp_first × (1 + xp_growth × (level − 1))` times a factor that rises smoothly from 1 at the first
-level to `xp_slowdown` (5) at level `xp_slowdown_level` (20) and stays there. The first levels come as before; from
-about the sixth minute they come slower and slower, and from level 20 each takes five times what it did.
-`xp_slowdown` 1 gives the old curve back.
+level to `xp_slowdown` (10) at level `xp_slowdown_level` (10) and stays there. `xp_slowdown` 1 gives the old curve back.
+
+What was asked for is a five-fold slowdown of the **pace**: levels came about one a minute and in the end should come
+about one in five minutes. The price has to rise more than the pace falls, because a hero who has fewer levels is also
+lower on the price list, where levels are cheaper: a price five times as high still gave level 13 at minute 20, which
+was still too many. With ten times the price, between minutes 8 and 30 a level comes about every five minutes, and
+later about every seven.
 
 With the experience one solo hero got by the end of a minute (the table above; past minute 23 it is carried on at the
 pace of minutes 20–23, so those columns are an estimate):
@@ -362,16 +366,12 @@ pace of minutes 20–23, so those columns are an estimate):
 | Minute | 3 | 5 | 8 | 12 | 16 | 20 | 23 | 30 | 40 | 60 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Level before | 4 | 7 | 10 | 14 | 17 | 20 | 23 | 29 | 36 | 47 |
-| Level now | 3 | 6 | 8 | 10 | 11 | 13 | 14 | 16 | 19 | 23 |
+| Level now | 3 | 4 | 6 | 6 | 7 | 8 | 9 | 10 | 12 | 15 |
 
-| Level to the next | 1 | 3 | 5 | 8 | 10 | 15 | 20 and on |
-|---|---|---|---|---|---|---|---|
-| Times as dear as before | 1 | 1.1 | 1.5 | 2.2 | 2.8 | 4.3 | 5 |
+| Level to the next | 1 | 2 | 3 | 5 | 8 | 10 and on |
+|---|---|---|---|---|---|---|
+| Times as dear as before | 1 | 1.3 | 2.1 | 4.8 | 8.9 | 10 |
 
-Why level 20: most journeys end by minute 45, and that is about when a solo hero reaches it, so the full slowdown is
-met in a long run and not only on paper. With 15 the levels of the second planet came three times as slow already; with
-30 nobody would have seen five.
-
-What a level gives is left as it was. A level of damage adds 20% of the first level's damage to nearly every ability (27% to Ruda's beam),
-and the other numbers of one level (radius, time, cooldown) come with it, so one choice is worth as much as before;
-there are only fewer of them.
+What a level gives is left as it was. A level of damage adds 20% of the first level's damage to nearly every ability
+(27% to Ruda's beam), and the other numbers of one level (radius, time, cooldown) come with it, so one choice is worth
+as much as before; there are only fewer of them.
