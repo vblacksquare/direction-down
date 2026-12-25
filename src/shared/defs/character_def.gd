@@ -63,11 +63,11 @@ const SURFACE_KEYS := ["albedo", "tone", "brightness", "occlusion", "relief", "s
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.hero(str(d.get("id", "")))
 	var key := "CHARACTER_" + id.to_upper()
 	name_key = str(d.get("name_key", key + "_NAME"))
 	desc_key = str(d.get("desc_key", key + "_DESC"))
-	items = d.get("items", {})
+	items = FormerIds.keys(d.get("items", {}))
 	stats = d.get("stats", {})
 	size = clampf(float(d.get("size", size)), 0.25, 4.0)
 	color = d.get("color", color)
@@ -81,6 +81,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	swings = d.get("swings", swings)
 	lean = d.get("lean", lean)
 	sway = d.get("sway", sway)
-	surfaces = d.get("surfaces", surfaces)
+	surfaces = FormerIds.keys(d.get("surfaces", surfaces))
 	aura = str(d.get("aura", aura))
 	mod_id = p_mod_id

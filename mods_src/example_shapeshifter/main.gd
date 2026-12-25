@@ -28,8 +28,8 @@ func _mod_init() -> void:
 
 ## The bodies and weapons of two of the game's characters, so the example needs no models of its own.
 func _register_forms() -> void:
-	var man: CharacterDef = Content.characters["spearman"]
-	var machine: CharacterDef = Content.characters["walker"]
+	var man: CharacterDef = Content.characters["navij"]
+	var machine: CharacterDef = Content.characters["hex"]
 	api.character({"id": HERO, "color": Color(0.75, 0.35, 0.9), "stats": man.stats,
 		"items": man.items.merged({"shift_item": 1})})
 	api.character({"id": BEAST, "selectable": false, "color": machine.color, "model": machine.model, "rig": machine.rig,

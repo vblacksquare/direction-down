@@ -69,12 +69,12 @@ try:
     wait_for(lambda: listening(a.port + 2), 30)
     film = start("film", [GODOT, "--embedded", "--remote-debug", f"tcp://127.0.0.1:{a.port + 2}", "--wid", "1", "--editor-pid",
                           str(os.getpid()), "--path", str(copy), "--fixed-fps", "60", "--write-movie", os.path.abspath(a.movie),
-                          "--", f"--screens={a.what}", f"--flag={flag}", "--name=ASH", "--character=spearman", *connect, *same])
+                          "--", f"--screens={a.what}", f"--flag={flag}", "--name=ASH", "--character=navij", *connect, *same])
     if a.what == "lobby":
         wait_for(lambda: film.poll() is not None or "joined as" in (logs / "lobby.film.log").read_text(errors="replace"), 120)
         # One by one: the order of joining is the order of places on the stage, and the fourth one there stands behind
         # the second (the machine would be hidden behind the mage).
-        for name, character in [("KORA", "walker"), ("VOLT", "mage"), ("MIRA", "spearman")]:
+        for name, character in [("KORA", "hex"), ("VOLT", "ruda"), ("MIRA", "navij")]:
             start(name, [*headless, "--max-fps", "60", "--", "--bot", f"--name={name}", f"--character={character}", *connect, *same])
             wait_for(lambda: f"joined as {name}" in (logs / "lobby.server.log").read_text(errors="replace"), 60)
             time.sleep(1.0)

@@ -36,6 +36,7 @@ func _ready() -> void:
 
 ## Plays a sound with no position. Returns the player, or null when it didn't play.
 func play(id: String, volume_db := 0.0) -> AudioStreamPlayer:
+	id = FormerIds.today(id)
 	_tell(id, null)
 	var def := _startable(id)
 	if def == null:
@@ -50,6 +51,7 @@ func play(id: String, volume_db := 0.0) -> AudioStreamPlayer:
 
 ## Plays a sound from a point in the world. Returns the player, or null when it didn't play.
 func play_at(id: String, position: Vector3, volume_db := 0.0) -> AudioStreamPlayer3D:
+	id = FormerIds.today(id)
 	_tell(id, position)
 	var def := _startable(id)
 	if def == null:
@@ -64,6 +66,7 @@ func play_at(id: String, position: Vector3, volume_db := 0.0) -> AudioStreamPlay
 ## heard everywhere otherwise. It plays until the returned node or `parent` is freed. Voice limits don't
 ## apply. Returns null when it can't play.
 func loop(id: String, parent: Node, volume_db := 0.0) -> Node:
+	id = FormerIds.today(id)
 	if not enabled or not _ready_stream(id):
 		return null
 	var def: SoundDef = Content.sounds[id]
@@ -85,7 +88,7 @@ func loop(id: String, parent: Node, volume_db := 0.0) -> Node:
 func prepare(ids: Array[String]) -> void:
 	if enabled:
 		for id in ids:
-			_ready_stream(id)
+			_ready_stream(FormerIds.today(id))
 
 
 ## Forgets the loaded streams: the next play loads them again (after a mod replaced a sound).

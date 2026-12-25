@@ -34,7 +34,7 @@ func place_on_ledge(w: World, name: String, angle: float) -> void:
 
 
 func input(p: Player, t: float, delta: float) -> Array:
-	if p.character == "walker" and t < -4.0:
+	if p.character == "hex" and t < -4.0:
 		return frame(p, Vector2(0.0, -1.0), yaw_of(Vector2(-1.0, 0.0)), 0.0)
 	return fight(p, t, delta) if t > -1.0 else frame(p)
 

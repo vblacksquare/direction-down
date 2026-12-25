@@ -2,7 +2,7 @@ extends ModBase
 ## Base game content. Registered exactly like a user mod: it is also the reference example.
 
 ## The spearman gathers speed: seconds from a standstill to the walk, and as many from the walk to the run.
-const SPEARMAN_SPEED_UP := 0.3
+const NAVIJ_SPEED_UP := 0.3
 const KNIFE_KILL_MANA := 5.0
 
 # Weapons. Placeholders until balancing.
@@ -66,8 +66,8 @@ const RelicsPack := preload("relics_pack.gd")
 const VowsPack := preload("vows_pack.gd")
 const Seekers := preload("seekers.gd")
 const InnatePack := preload("innate_pack.gd")
-const Walker := preload("walker.gd")
-const Mage := preload("mage.gd")
+const Hex := preload("hex.gd")
+const Ruda := preload("ruda.gd")
 const Weather := preload("weather.gd")
 const Ambience := preload("ambience.gd")
 const Life := preload("life.gd")
@@ -95,8 +95,8 @@ var _run_options_content: RunOptionsContent
 var _army_content: ArmyContent
 var _camp_content: CampContent
 var _coast_fauna: CoastFauna
-var _walker: Walker
-var _mage: Mage
+var _hex: Hex
+var _ruda: Ruda
 
 
 func _mod_init() -> void:
@@ -110,10 +110,10 @@ func _mod_init() -> void:
 	_register_abilities()
 	_register_items()
 	_register_characters()
-	_walker = Walker.new(api)
-	_walker.register()
-	_mage = Mage.new(api)
-	_mage.register()
+	_hex = Hex.new(api)
+	_hex.register()
+	_ruda = Ruda.new(api)
+	_ruda.register()
 	_register_map_objects()
 	Altars.register(api)
 	Trade.register(api)
@@ -191,16 +191,16 @@ func _register_sounds() -> void:
 	s.call("bolt_cast", "weapons", 4, -4.0)
 	s.call("ghost_grasp", "weapons", 1, -2.0, {"priority": 1, "max_distance": 90.0})
 	s.call("dash", "weapons", 3, -9.0)
-	s.call("walker_shot", "walker", 4, -9.0, {"max_voices": 5})
-	s.call("walker_rail", "walker", 2, -3.0, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_WALKER_RAIL"})
-	s.call("walker_mortar", "walker", 2, -3.5, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_WALKER_MORTAR"})
-	s.call("walker_leap", "walker", 2, -8.0, {"subtitle": "CAPTION_WALKER_LEAP"})
-	s.call("walker_overrun", "walker", 1, -3.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_WALKER_OVERRUN"})
-	s.call("walker_step", "walker", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
-	s.call("mage_fire", "mage", 3, -5.0, {"max_voices": 4, "subtitle": "CAPTION_MAGE_FIRE"})
-	s.call("mage_spread", "mage", 2, -7.0, {"max_voices": 3})
-	s.call("mage_beam", "mage", 0, -9.0)
-	s.call("mage_sea", "mage", 1, -1.0, {"priority": 1, "max_distance": 80.0, "subtitle": "CAPTION_MAGE_SEA"})
+	s.call("hex_shot", "hex", 4, -9.0, {"max_voices": 5})
+	s.call("hex_rail", "hex", 2, -3.0, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_HEX_RAIL"})
+	s.call("hex_mortar", "hex", 2, -3.5, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_HEX_MORTAR"})
+	s.call("hex_leap", "hex", 2, -8.0, {"subtitle": "CAPTION_HEX_LEAP"})
+	s.call("hex_overrun", "hex", 1, -3.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_HEX_OVERRUN"})
+	s.call("hex_step", "hex", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
+	s.call("ruda_fire", "ruda", 3, -5.0, {"max_voices": 4, "subtitle": "CAPTION_RUDA_FIRE"})
+	s.call("ruda_spread", "ruda", 2, -7.0, {"max_voices": 3})
+	s.call("ruda_beam", "ruda", 0, -9.0)
+	s.call("ruda_sea", "ruda", 1, -1.0, {"priority": 1, "max_distance": 80.0, "subtitle": "CAPTION_RUDA_SEA"})
 	s.call("ability_denied", "weapons", 1, -8.0, {"pitch_random": 0.0, "min_interval": 0.25})
 	s.call("slide", "weapons", 0, -13.0)
 	# What the cards send (seekers.gd). The lyre's pitch is its note.
@@ -521,8 +521,8 @@ func _register_items() -> void:
 
 ## The first one is the default.
 func _register_characters() -> void:
-	api.character({"id": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
-		"ghost_tide": 1, "ghostliness": 1}, "stats": {"speed_up_time": SPEARMAN_SPEED_UP}})
+	api.character({"id": "navij", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
+		"ghost_tide": 1, "ghostliness": 1}, "stats": {"speed_up_time": NAVIJ_SPEED_UP}})
 	# Not offered for now. To bring them back drop "selectable" here and the empty pack of their weapons (InnatePack).
 	api.character({"id": "cyborg", "selectable": false, "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "selectable": false, "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})

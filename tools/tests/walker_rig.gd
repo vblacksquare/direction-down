@@ -4,7 +4,7 @@ extends Node
 ## aims and give their muzzles. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/walker_rig.gd [--dump=<file.json>]
-##   --dump: also writes where every part of the model is, 60 times a second, for tools/blender/render_walker_motion.py.
+##   --dump: also writes where every part of the model is, 60 times a second, for tools/blender/render_hex_motion.py.
 
 const DT := NetConst.PHYS_DT
 const BLOCKS := [

@@ -14,14 +14,14 @@ extends Node
 const DT := 1.0 / 60.0
 const SECONDS := 30.0
 const SEEDS := [11, 12, 13]
-const CHARACTERS := ["spearman", "cyborg", "archer"]
+const CHARACTERS := ["navij", "cyborg", "archer"]
 ## Minutes into a run, and the items somebody who opens what they can afford has by then.
 const TIMES := {0: 0, 5: 7, 10: 14, 20: 28, 30: 42}
 const EXTREME := 3
 ## Seconds between a weapon's attacks: the spear flies and comes back, the shotgun reloads, the bow is drawn.
 const CADENCE := {"spear_throw": 1.6, "shotgun_blast": 1.1, "bow_shot": 1.15}
-const PRIMARY := {"spearman": "spear_throw", "cyborg": "shotgun_blast", "archer": "bow_shot"}
-const SPELLS := {"spearman": ["hand_bolt", "ghost_grasp"], "cyborg": [], "archer": ["hand_bolt"]}
+const PRIMARY := {"navij": "spear_throw", "cyborg": "shotgun_blast", "archer": "bow_shot"}
+const SPELLS := {"navij": ["hand_bolt", "ghost_grasp"], "cyborg": [], "archer": ["hand_bolt"]}
 
 var _world: World
 var _frames := 0

@@ -21,7 +21,7 @@ const PACKS_OFF := [[], [], [], ["arsenal", "bastion", "brink"], [], ["harvest",
 ## How a run ends, and after how many planets.
 const ENDINGS := ["home", "home", "wipe"]
 const STAGES := [3, 3, 2, 3]
-const CHARACTERS := ["spearman", "mage", "walker"]
+const CHARACTERS := ["navij", "ruda", "hex"]
 ## Players above what a run asks for who may join it.
 const MAX_PLAYERS := 8
 ## Cards in each player's hand by the end of the second planet.

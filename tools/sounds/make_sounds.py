@@ -126,9 +126,9 @@ def ghost_grasp(rng, i):
         (ghost(rng, [E3, B3, E4], 1.9, 0.3), 0.22, 0.2)), 1.5, 40.0)
 
 
-@sound("mage", variants=3)
-def mage_fire(rng, i):
-    # She takes hold of the fire under the ground; it bursts out all round her at 0.28 s (Mage.FIRE_AT).
+@sound("ruda", variants=3)
+def ruda_fire(rng, i):
+    # She takes hold of the fire under the ground; it bursts out all round her at 0.28 s (Ruda.FIRE_AT).
     k = spread(rng, 0.05)
     hum = moving(noise(rng, 0.28), glide(0.28, (0, 180), (0.28, 1100)), 3.5) * swell(0.28, 0.25, 1.8, 1.0)
     roar = moving(noise(rng, 1.0), glide(1.0, (0, 2400 * k), (1.0, 240)), 0.8) * decay(1.0, 0.24, 0.008)
@@ -136,8 +136,8 @@ def mage_fire(rng, i):
     return finish(layers((hum, 0.6), (thump(0.7, 130 * k, 40, 0.05, 0.2), 1.1, 0.28), (roar, 1.0, 0.28), (spit, 0.3, 0.32)), 1.6, 36.0)
 
 
-@sound("mage", variants=2)
-def mage_spread(rng, i):
+@sound("ruda", variants=2)
+def ruda_spread(rng, i):
     # Fire runs over blood: a wide soft whoosh that grows and is gone, wet crackle under it.
     k = spread(rng, 0.05)
     rush = moving(noise(rng, 0.9), glide(0.9, (0, 420), (0.35, 1900 * k), (0.9, 500)), 0.9) * swell(0.9, 0.28, 1.4, 1.6)
@@ -145,9 +145,9 @@ def mage_spread(rng, i):
     return finish(layers((rush, 1.0), (wet, 0.35, 0.05), (thump(0.5, 95, 38, 0.05, 0.16), 0.6, 0.08)), 1.4, 36.0)
 
 
-@sound("mage", loop=True)
-def mage_beam(rng, i):
-    # Arterial blood under pressure: a hiss that swells with the two knocks of a heart, 90 beats a minute (mage_beam.gdshader).
+@sound("ruda", loop=True)
+def ruda_beam(rng, i):
+    # Arterial blood under pressure: a hiss that swells with the two knocks of a heart, 90 beats a minute (ruda_beam.gdshader).
     beats = 3
     s = beats / 1.5
     u = np.mod(times(s) * 1.5, 1.0)
@@ -159,9 +159,9 @@ def mage_beam(rng, i):
     return blend((jet, 0.8), (body_of, 0.55), (wet, 0.4), (heart, 0.45))
 
 
-@sound("mage")
-def mage_sea(rng, i):
-    # A long breath in; at 0.5 s (Mage.BURST_AT) the blood bursts out of her and the ground gives way: a wet crack, a deep
+@sound("ruda")
+def ruda_sea(rng, i):
+    # A long breath in; at 0.5 s (Ruda.BURST_AT) the blood bursts out of her and the ground gives way: a wet crack, a deep
     # heavy gulp, thick slow bubbles, a low ring.
     pull = moving(noise(rng, 0.5), glide(0.5, (0, 2200), (0.5, 240)), 1.6) * swell(0.5, 0.45, 2.2, 1.0)
     splash = moving(noise(rng, 0.6), glide(0.6, (0, 2800), (0.12, 1100), (0.6, 420)), 1.1) * decay(0.6, 0.13, 0.004)

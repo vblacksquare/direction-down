@@ -17,7 +17,7 @@ var _failed := 0
 
 func _ready() -> void:
 	_driver = Driver.new()
-	_driver.options.merge({"seed": 4, "team": ["spearman", "cyborg"], "minutes": 30.0}, true)
+	_driver.options.merge({"seed": 4, "team": ["navij", "cyborg"], "minutes": 30.0}, true)
 	add_child(_driver)
 	_driver.set_physics_process(false)
 	_driver.world.set_physics_process(false)
@@ -87,7 +87,7 @@ func _check_flyer() -> void:
 	var world: World = _driver.world
 	# Past the grace a newcomer would join dead.
 	Dials.set_rule("late_join_grace", 3600.0, "console")
-	var player := world._join_player(9, "Flyer", "mage")
+	var player := world._join_player(9, "Flyer", "ruda")
 	_check("the flyer is in", player.alive, true)
 	var bot := Bot.new(world, player, _driver._senses, "middling", _driver._team, 5)
 	bot.new_level(_driver.bots[0].nav)

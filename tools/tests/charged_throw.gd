@@ -273,7 +273,7 @@ func _check_hero() -> void:
 	world.set_process(false)
 	world.set_physics_process(false)
 	add_child(world)
-	world._s_spawn_player(7, "Hero", {"spear": 1}, Vector3.ZERO, 0.0, 0.0, "spearman")
+	world._s_spawn_player(7, "Hero", {"spear": 1}, Vector3.ZERO, 0.0, 0.0, "navij")
 	var p: Player = world.players[7]
 	p.set_process(false)
 	p.snaps = [[0.0, Vector3.ZERO, 0.0, 0.0]]

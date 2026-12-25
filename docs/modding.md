@@ -1873,7 +1873,7 @@ crouch down, without them it keeps its height, and it moves in the air as fast a
 slides, and a stun drops it. It climbs no higher than `flight_ceiling` metres above what is under it; `flight_climb`,
 `flight_sink` and `flight_accel` are the other numbers, all in `PlayerMotor.TUNING`; the first three are stats too, so a
 character or an item can have its own. Any item can give it: `"stats": {"flight": 1.0}`. `PlayerMotor.flies(player.stats)` tells who has it, and the model plays its flying clips by
-itself. `mods/core/mage.gd` is a character built on it.
+itself. `mods/core/ruda.gd` is a character built on it.
 
 **Moves of your own** (a grappling hook, a wall run) take part in the step itself. The server and the owning
 client run every step, and the client runs its latest ones again after each correction, so a handler may only read its
@@ -2386,7 +2386,7 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 `stats` gives the character's body values of its own instead of the stats' defaults (`"stats": {"move_speed": 4.5,
 "speed_up_time": 0.3}`: slower than the rest and gathering speed, as the spearman does); items add to them (since API 1.16, as are `speed_up_time` and a character's `rig` and `without`).
 
-`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; the Walker is 0.595):
+`size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; Hex is 0.595):
 it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one. Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
@@ -2412,7 +2412,7 @@ back from under his foot: `DashTrail`), let go when the windup is over, instead 
 
 ### Machines with legs
 
-A model without clips can be moved by code (since API 1.16): give the character a `rig` (`WalkerRig`; `mods/core/walker.gd` is the full
+A model without clips can be moved by code (since API 1.16): give the character a `rig` (`WalkerRig`; `mods/core/hex.gd` is the full
 example). Every foot stays where it was put down until its turn to step and finds the floor, a wall or an edge by itself,
 the body hangs between the feet on springs, and the turret on top points where the player aims.
 
@@ -2445,7 +2445,7 @@ it hangs now) and `rig.up()`.
 
 ### Cloaks, tails and bodies that float
 
-A character's model can hang and lean by itself (since API 1.20; `mods/core/mage.gd` is the full example):
+A character's model can hang and lean by itself (since API 1.20; `mods/core/ruda.gd` is the full example):
 
 ```gdscript
 api.character({"id": "witch", "model": "models/witch.glb", "items": {"broom": 1},
@@ -2510,7 +2510,7 @@ a clip of the model and, with `at`, the second it is held at (without it the cli
 
 A surface with a texture keeps the material it came with, lit like in any other game, so it stands out among the flat bands of
 light here. `surfaces` (since API 1.20) puts it into the game's cel shading with its own pictures: colour, normals,
-occlusion and metal (the glTF material's), glow. The names are the materials'; `mods/core/mage.gd` is the full example:
+occlusion and metal (the glTF material's), glow. The names are the materials'; `mods/core/ruda.gd` is the full example:
 
 ```gdscript
 api.character({"id": "witch", "model": "models/witch.glb", "items": {"broom": 1},
@@ -2536,7 +2536,7 @@ api.animation({"id": "witch_cast", "clip": "cast", "upper": true, "flare": 1.0})
 
 `"aura": "my_effect"` (an id of `api.vfx`, since API 1.20) is an effect that stays with the character's figure in a match: its
 `play` runs once as the figure is built, with the figure's node as the parent and the player in `args.player`, and goes with
-it. `mods/core/mage_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
+it. `mods/core/ruda_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
 (`args.warmup`) there is no player: show what the effect is made of and stand still.
 
 ### Weapon classes
@@ -2556,7 +2556,7 @@ api.ability({"id": "axe_throw", "bind": "mouse_left", "reach": 20.0, "swing": tr
 | `throwing` | A magazine of things to throw. After a throw the next one is taken out of the bundle at the waist. They go through what they kill, stick in the first body that lives or in the level, and the reload brings them all back into the bundle | `projectile` (how fast it flies is its `speed`), `magazine`, `draw_time` (taking the next one), `throw_time` (click to release), `reload_time` (all of them); a throw that can be held back: `charge_time` (press to full charge, more than `throw_time`), `charge_speed` (how many times its speed at full charge, 2 by default), `charge_move` (share of the walking speed meanwhile), `charged_sound` |
 | `shotgun` | A cone of pellets; those that meet one body are one hit. Shells go in one by one and a shot breaks the reload off | `pellets` (each deals `damage`), `spread` (half angle, degrees), `reach`, `recoil` (m/s, felt in the air), `magazine`, `interval`, `reload_time` (per shell), `reload_single` |
 | `bow` | Drawn while held, shoots when let go. Crouching, a stun or a pause lets it down | `projectile`, `charge_time`, `min_power` (share of damage and speed of the weakest shot), `pierce` (bodies a full draw goes through), `charge_move` (share of the walking speed while drawn), `interval` |
-| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.20) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` (its `args`: `color`, `player`, `reach`) returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end. If the node has a property `sunk`, it is told every frame how many metres of the beam are inside the body it ends in; if it has a method `let_go()`, that is called when the beam ends and the node goes by itself (`mods/core/mage_beam.gd`) |
+| `beam` | Pulses while held, stronger the longer it stays on one body; overheats and then has to cool down fully | `reach`, `interval` (between pulses), `ramp_time`, `ramp_damage` (how many times the first pulse), `heat_time`, `cool_time`, `loop_sound`, `mark` (what its end leaves on the ground). With `"heat_time": 0` (since API 1.20) it never overheats and runs for as long as it is held and paid for: the ability's `mana_cost` is that of one pulse. `"vfx": {"beam": id}` of the ability draws another beam: `play` (its `args`: `color`, `player`, `reach`) returns a `Node3D` one metre long along Y round its origin, which is stretched from the hand to the end. If the node has a property `sunk`, it is told every frame how many metres of the beam are inside the body it ends in; if it has a method `let_go()`, that is called when the beam ends and the node goes by itself (`mods/core/ruda_beam.gd`) |
 
 All of them: `damage`, `scaling` (stat id → damage added per point of it the wielder has: `{"max_mana": 0.02}`; since API 1.20), `damage_type`, `proc` (as in `Combat.deal`, and the weight of on-hit chances of items, see
 [Items that act](#items-that-act); give what hits many times a second less, what hits seldom more),
@@ -2604,8 +2604,22 @@ their colour, and the ones named `body` and `neon` take the game's.
 - *On the hero's skeleton* (`Models.HERO_BONES`) with the clips of `player.glb`, it also gets his combo, throws, casts and the bundle at the waist.
 - Items show on it if there is a `<model>.mounts.json` beside it (see [Accessories](#accessories)).
 
-To dress a character of the game: `Content.characters["spearman"].model = "res://mods/my_mod/models/knight.glb"`,
+To dress a character of the game: `Content.characters["navij"].model = "res://mods/my_mod/models/knight.glb"`,
 also from a `client` mod: then only that player sees it.
+
+The game's heroes go by their names: `navij`, `hex` and `ruda`. Before API 1.26 they were `spearman`, `walker` and `mage`.
+What a mod *gives* the game may still say those: the `character` of a kit or a skin, the `characters` of an item or of an
+achievement's `needs`, `api.patch("character", …)`, `Content.character(id)`, `world.set_character`. What it *reads* has the new
+ones: write `Content.characters["hex"]` and `player.character == "hex"`.
+
+Everything that was called after them went the same way in API 1.26: `mage_fire` is `ruda_fire`, `walker_guns` is
+`hex_guns`, the kit `spearman_hollow` is `navij_hollow`, the achievement `win_mage` is `win_ruda`, the fact
+`core:mage_hoard` is `core:ruda_hoard`; so are the sounds, effects, animations and the surfaces of Ruda's model. The whole
+list is in `src/shared/former_ids.gd`. Again a mod may still *give* the former id: in the definition of an item, sound,
+effect, animation, kit, skin or achievement (it then replaces the one of today), in the `items` of a kit or a character, in
+`api.patch` and `api.remove`, in `api.count`, `Sfx.play` and `Fx.play`. What it *reads* has today's: `Content.items["ruda_fire"]`,
+`player.items.get("hex_guns", 0)`, `ctx.tags.source == "ruda_fire"`. The keys of the texts are of today too
+(`ITEM_RUDA_FIRE_NAME`), as are the files of `mods/core` (`models/ruda.glb`). Profiles and saved runs are read either way.
 
 ## Accessories
 
@@ -2859,19 +2873,19 @@ what it names.
   `tracer`, `impact`, `shockwave`, `ghost_lightning` and `dash_trail`. An ability has `"vfx": {"use": id}` (where it is
   used; without a `play` it replaces the ring) and, for a shotgun, `"tracer"` (seen by its owner).
 
-The Walker's effects are effects of the mod `core` (`src/client/walker_fx.gd`), so registering one of these ids again
+Hex's effects are effects of the mod `core` (`src/client/hex_fx.gd`), so registering one of these ids again
 recolours, resizes or redraws it:
 
 | id | What | What `args` holds besides `position` |
 | --- | --- | --- |
-| `walker_tracer`, `walker_round` | A round of the twin guns, of the rotary: flash, casing, line and hit | `from, to` |
-| `walker_rail_charge` | Light gathering on the rails before the shot | `rig, seconds` |
+| `hex_tracer`, `hex_round` | A round of the twin guns, of the rotary: flash, casing, line and hit | `from, to` |
+| `hex_rail_charge` | Light gathering on the rails before the shot | `rig, seconds` |
 | `rail_beam` | The rail's line, its wake, the hole and the bursts out of bodies | `from, to` |
-| `walker_mortar_fire` | The shot of the mortar | `dir, ground` |
-| `walker_shell_trail`, `walker_mortar_mark`, `walker_mortar_blast` | The shell's trail; where it will land (its shooter only); the explosion | `dir`; `radius, seconds`; `radius` |
-| `walker_push_off`, `walker_landing`, `walker_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
-| `walker_overrun`, `walker_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
-| `walker_vent` | Steam from a vent, smoke off hot barrels | `dir` |
+| `hex_mortar_fire` | The shot of the mortar | `dir, ground` |
+| `hex_shell_trail`, `hex_mortar_mark`, `hex_mortar_blast` | The shell's trail; where it will land (its shooter only); the explosion | `dir`; `radius, seconds`; `radius` |
+| `hex_push_off`, `hex_landing`, `hex_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
+| `hex_overrun`, `hex_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
+| `hex_vent` | Steam from a vent, smoke off hot barrels | `dir` |
 
 The blows that show an area (`radius`) are drawn as wide as the area: keep it so in a redraw.
 
@@ -3783,7 +3797,7 @@ A melee enemy that gets no closer to its target for `enemy_stall_time` seconds (
 the other of straight and by the path, then sidelong. A climber on a wall keeps the way that took it there until
 it is off it.
 
-Melee climbers go after a player up high: one hanging by a wall (as the Walker does) they climb to and bite there,
+Melee climbers go after a player up high: one hanging by a wall (as Hex does) they climb to and bite there,
 one hanging under a ceiling or an overhang they leap at, one above them they climb up to. With `pounce` one also
 drops onto a player below. Not the whole pack goes: the `enemy_climb_share` rule says how many, the rest wait at
 the foot.
@@ -4269,8 +4283,8 @@ from the start.
 ```gdscript
 func _mod_init() -> void:
     # A way to play to open: another starting set for a character, and colours for one.
-    api.kit({"id": "my_mod_thrower", "character": "spearman", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
-    api.skin({"id": "my_mod_red", "character": "spearman", "colors": {"tank": Color(0.3, 0.05, 0.05)},
+    api.kit({"id": "my_mod_thrower", "character": "navij", "items": {"spear": 1, "ghost_hand": 1, "ghostliness": 1}})
+    api.skin({"id": "my_mod_red", "character": "navij", "colors": {"tank": Color(0.3, 0.05, 0.05)},
         "neon": Color(1.0, 0.3, 0.2)})
     api.achievement({"id": "my_mod_slayer", "fact": "kill:golem", "goal": 10, "rewards": [["kit", "my_mod_thrower"],
         ["skin", "my_mod_red"]]})
@@ -4288,7 +4302,7 @@ All of it belongs in a both-side mod: the server has to know what is closed.
 surface, or `tone`, `brightness`, `shine`, `glow_low`/`glow_mid`/`glow_high` and the rest of a textured one
 (`CharacterDef.surfaces`). The turrets on a `WalkerRig` model's back are painted with it.
 The surfaces of the game's heroes: Navij — `skin`, `jeans`, `tank`, `shoe`, `sole`, `grip`, `steel`, `belt`, `hair`,
-`gold`, `blade`; Hex — `robot_plate`, `robot_frame`, `robot_glow`; Ruda — `mage_cloth`, `mage_steel`.
+`gold`, `blade`; Hex — `robot_plate`, `robot_frame`, `robot_glow`; Ruda — `ruda_cloth`, `ruda_steel`.
 
 **What is counted** (`fact`, against `goal`):
 

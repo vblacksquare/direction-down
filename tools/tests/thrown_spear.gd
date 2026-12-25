@@ -51,7 +51,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_content() -> void:
-	var items: Dictionary = Content.characters["spearman"].items
+	var items: Dictionary = Content.characters["navij"].items
 	var granted := Abilities.owned(items)
 	_check("the spearman throws", granted.has("spear_throw"), true)
 	var alone := _world._create_player(60, "T60", false, SKY)

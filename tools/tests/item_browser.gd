@@ -7,8 +7,8 @@ extends Node
 
 const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector2i(1152, 864)]
 const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness",
-	"walker_guns", "walker_rail", "walker_mortar", "walker_leap", "surface_grip", "hot_swap", "walker_overrun",
-	"mage_fire", "mage_beam", "mage_levitation", "mage_defilement", "mage_hoard", "mage_sea"]
+	"hex_guns", "hex_rail", "hex_mortar", "hex_leap", "surface_grip", "hot_swap", "hex_overrun",
+	"ruda_fire", "ruda_beam", "ruda_levitation", "ruda_defilement", "ruda_hoard", "ruda_sea"]
 
 var _failed := 0
 

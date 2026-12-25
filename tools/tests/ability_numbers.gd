@@ -157,7 +157,7 @@ func _check_rotary() -> void:
 	_world.enemies.clear()
 	_peers += 1
 	var p := _world._create_player(_peers, "T%d" % _peers, false, SKY)
-	p.items = {"walker_guns": 1, "walker_overrun": 1}
+	p.items = {"hex_guns": 1, "hex_overrun": 1}
 	p.recompute_stats()
 	p.stats["crit_chance"] = 0.0
 	p.mana = float(p.stats.max_mana)

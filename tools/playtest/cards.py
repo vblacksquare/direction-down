@@ -2,7 +2,7 @@
 """Weighs every card against the others: the same seeds are played with three copies of it in hand from the start,
 and without it. A short run on one planet, so that the card is most of what differs.
 
-    python3 tools/playtest/cards.py OUT --from RECORDS [--team spearman] [--copies 3] [--seeds 8] [--jobs 4]
+    python3 tools/playtest/cards.py OUT --from RECORDS [--team navij] [--copies 3] [--seeds 8] [--jobs 4]
     python3 tools/playtest/cards.py OUT --table
 
 The enemies the hero meets are what limits the damage of an ordinary run; for a bench of damage make them
@@ -79,7 +79,7 @@ def main() -> int:
     parser.add_argument("out", type=Path)
     parser.add_argument("--from", dest="source", type=Path)
     parser.add_argument("--cards")
-    parser.add_argument("--team", default="spearman")
+    parser.add_argument("--team", default="navij")
     parser.add_argument("--copies", type=int, default=3)
     parser.add_argument("--seeds", type=int, default=8)
     parser.add_argument("--minutes", type=float, default=7.0)

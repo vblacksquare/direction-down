@@ -32,9 +32,9 @@ MENU, RUN, SEA, GUARD = 60 / 84, 60 / 120, 60 / 108, 60 / 90
 FILM = [
     ("menu", MENU, [
         ("menu", "menu", 1.0, 4, None, 0.8),
-        ("menu", "pick_spearman", 0.35, 2, None, 0.9),
-        ("menu", "pick_walker", 0.35, 2, None, 0.9),
-        ("menu", "pick_mage", 0.45, 4, None, 0.9),
+        ("menu", "pick_navij", 0.35, 2, None, 0.9),
+        ("menu", "pick_hex", 0.35, 2, None, 0.9),
+        ("menu", "pick_ruda", 0.45, 4, None, 0.9),
         ("lobby", "loading", -5.0, 7, None, 1.0),
         ("lobby", "loading", 0.6, 3, None, 0.6),
     ]),

@@ -115,7 +115,7 @@ func _decoded(path: String) -> PackedVector2Array:
 
 ## Every sound id the base game's definitions name.
 func _named() -> Array:
-	var out: Array = ["boss_roar", "item_drop", "mage_spread"]
+	var out: Array = ["boss_roar", "item_drop", "ruda_spread"]
 	# What the core mod's own effects play.
 	for file in DirAccess.get_files_at("res://mods/core"):
 		if file.get_extension() == "gd":

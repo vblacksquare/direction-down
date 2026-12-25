@@ -39,7 +39,7 @@ func _run() -> void:
 	_check("the mod loaded without problems",
 		(Mods.problems + ModCheck.run([])).filter(func(t: String) -> bool: return "example_defense" in t), [])
 	_p = _world._create_player(1, "T1", false, Vector3(0.0, 0.5, 4.0))
-	_world.set_character(_p, "spearman")
+	_world.set_character(_p, "navij")
 	_step(2)
 	var lamp := _one("example_defense_lamp")
 	_check("the run puts down the lamp and eight pads",

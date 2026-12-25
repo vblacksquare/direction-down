@@ -258,7 +258,7 @@ func _player(peer: int) -> Player:
 	var p: Player = _world.players.get(peer)
 	if p == null:
 		p = _world._create_player(peer, "T%d" % peer, false, Vector3.ZERO)
-		_world.set_character(p, "spearman")
+		_world.set_character(p, "navij")
 	return p
 
 

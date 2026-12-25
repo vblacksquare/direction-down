@@ -395,7 +395,7 @@ func _check_hud(at: String) -> void:
 	if not _world.players.has(1):
 		Net.accepted_peers[1] = "Me"
 		var made := _world._create_player(1, "Me", true, _world.level.player_spawn_point(_world.rng))
-		_world.set_character(made, "spearman")
+		_world.set_character(made, "navij")
 		for id: String in Content.items:
 			if not Content.items[id].hidden:
 				_world.give_item(made, id)

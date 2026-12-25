@@ -48,7 +48,7 @@ func _ready() -> void:
 	_check("a slow computer gets in too", slow.phase, RunEntrance.Phase.DONE)
 	world._entrance = way
 	var seen := way.camera.global_transform
-	world._s_spawn_player(multiplayer.get_unique_id(), "Hero", {}, Vector3.ZERO, 0.0, 0.0, "spearman")
+	world._s_spawn_player(multiplayer.get_unique_id(), "Hero", {}, Vector3.ZERO, 0.0, 0.0, "navij")
 	_check("the hero is there: the entrance goes", [world._entrance, way.is_queued_for_deletion()], [null, true])
 	_check("... and the view is his", get_viewport().get_camera_3d() == world.local_player.camera, true)
 	_check_takeover(world, seen)

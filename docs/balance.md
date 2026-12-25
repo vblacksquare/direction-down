@@ -9,13 +9,13 @@ Everything here runs without a window. Give every Godot process a `HOME` of its 
 ## One run
 
 ```bash
-HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --seed=1 --team=spearman --out=/tmp/run.jsonl
+HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://tools/playtest/play.gd -- --seed=1 --team=navij --out=/tmp/run.jsonl
 ```
 
 | Argument | Default | What it does |
 |---|---|---|
 | `--seed=N` | 1 | The level, the director and the bots' own choices |
-| `--team=a,b,...` | spearman | One bot per character named |
+| `--team=a,b,...` | navij | One bot per character named |
 | `--skill=weak\|middling\|good` or `0`..`1` | middling | Reaction, aim, dodging (`SKILLS` in `bot.gd`); a number is between them: 0 weak, 0.5 middling, 1 good |
 | `--reaction=S`, `--aim=DEG` | by skill | The reaction time and the aim error alone |
 | `--difficulty=ID` | normal | calm, normal, hard, merciless, or a mod's |
@@ -113,7 +113,7 @@ the announced attacks and shots it has had time to notice; the chests it has bee
 range by weapon, strafes, jumps and dashes out of danger, breaks away when badly hurt, uses its abilities, takes
 cards, buys from chests, terminals, exchangers and altars, clears camps, revives, climbs from the tide, calls the
 boss after some minutes on a planet, evacuates and flies on. A flying hero holds a height and comes down for what
-lies on the ground, the Walker leaps out of a tight spot, and in the ship between two planets a bot walks onto the
+lies on the ground, Hex leaps out of a tight spot, and in the ship between two planets a bot walks onto the
 hatch.
 
 It is not a person:
@@ -196,7 +196,7 @@ Tried with dials and rules, 16 runs of each group size (`--dials`, `--rules`, `-
 
 `journeys.py`, on `feature/bots-finish-a-run`: 72 journeys, 12 of each group (1, 2 and 4 heroes, `weak` and
 `middling`), seeds 1–12, heroes going round with the seed, cut off after 6 planets or 60 minutes, normal difficulty.
-None hung and none printed a script error. The faults found on the way (the Walker falling through the ground twice
+None hung and none printed a script error. The faults found on the way (Hex falling through the ground twice
 over, bots that could not leave the ship or walked into the fog) are fixed on that branch.
 
 The faster clock does not change a run: `prove.py` played five minutes of three heroes twice sped up and once by the
@@ -232,7 +232,7 @@ What the runs say:
 - Gold piles up: a middling hero holds about 1,600 at minute 10, 9,000 at minute 20 and 38,000 at minute 30, more than
   all they ever spent. The chests of a level run out long before the gold does.
 - One card can carry a hero: Hungry Moons dealt 17–49% of the spearman's damage in the groups that lived long enough
-  to find it, Salvo Rack 30–34% of the Walker's in some.
+  to find it, Salvo Rack 30–34% of Hex's in some.
 
 ### Proposals
 

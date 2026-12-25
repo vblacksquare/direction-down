@@ -1,6 +1,6 @@
 class_name EnemyHunt
 extends RefCounted
-## How a melee climber gets at a player that cannot be walked to: hanging on a wall (as the Walker does), in the air,
+## How a melee climber gets at a player that cannot be walked to: hanging on a wall (as Hex does), in the air,
 ## under an overhang, or perched high. Where it wants to go is decided here (plan); its body is moved as any climber's by
 ## EnemyWorld, except while it clings beside its prey (cling) or leaps at it (fly).
 ##

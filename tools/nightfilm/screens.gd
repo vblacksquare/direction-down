@@ -6,7 +6,7 @@ extends Node
 ## however slowly the frames are drawn.
 
 ## The heroes in the order the selection shows them, and when.
-const PICKS := [[5.6, "spearman"], [7.6, "walker"], [9.6, "mage"]]
+const PICKS := [[5.6, "navij"], [7.6, "hex"], [9.6, "ruda"]]
 const LOCK := 12.0
 ## Seconds the lobby is seen before this player is ready, and the length of the countdown as shown.
 const WAIT := 3.0

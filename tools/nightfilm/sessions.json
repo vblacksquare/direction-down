@@ -1,12 +1,12 @@
 {
 	"sun": {"seed": 15, "same": ["--lang=ru"], "server": ["--mood=plains_low_sun"],
-		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+		"cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "ruda"], ["MIRA", "navij"]]},
 	"mist": {"seed": 7, "same": ["--lang=ru"], "server": ["--mood=plains_mist"],
-		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+		"cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "ruda"], ["MIRA", "navij"]]},
 	"fight": {"seed": 15, "same": ["--lang=ru"], "server": [],
-		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+		"cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "ruda"], ["MIRA", "navij"]]},
 	"coast": {"seed": 15, "same": ["--lang=ru"], "server": ["--test-planet=ashen_coast", "--mood=coast_storm"],
-		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]},
+		"cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "ruda"], ["MIRA", "navij"]]},
 	"city": {"seed": 11, "same": ["--lang=ru"], "server": ["--test-planet=native_city"],
-		"cast": [["ASH", "spearman"], ["KORA", "walker"], ["VOLT", "mage"], ["MIRA", "spearman"]]}
+		"cast": [["ASH", "navij"], ["KORA", "hex"], ["VOLT", "ruda"], ["MIRA", "navij"]]}
 }

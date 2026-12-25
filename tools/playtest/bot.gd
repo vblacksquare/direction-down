@@ -776,7 +776,7 @@ func _keep() -> Vector2:
 		if def.weapon:
 			kind = def.weapon.kind
 		elif def.hold and def.reach > 0.0:
-			kind = "guns"  # fired by an ability of its own, as the Walker's twin guns are
+			kind = "guns"  # fired by an ability of its own, as Hex's twin guns are
 	var keep: Vector2 = DISTANCE.get(kind, DISTANCE[""])
 	# What bursts round the caster has to get near: a flying hero does it from above.
 	if PlayerMotor.flies(p.stats):

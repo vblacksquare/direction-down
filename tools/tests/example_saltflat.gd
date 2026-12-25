@@ -44,7 +44,7 @@ func _run() -> void:
 	_p = _world._create_player(1, "T1", false, Vector3(0.0, 1.5, 0.0))
 	_q = _world._create_player(2, "T2", false, Vector3(1.0, 1.5, 0.0))
 	for p: Player in [_p, _q]:
-		_world.set_character(p, "spearman")
+		_world.set_character(p, "navij")
 	_step(5)
 	_check("the run lies on the mod's planet", _world.stages.info.get("planet"), "example_saltflat")
 	var altar := _one("example_saltflat_altar")

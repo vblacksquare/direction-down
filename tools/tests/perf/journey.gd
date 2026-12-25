@@ -61,7 +61,7 @@ func _ready() -> void:
 	Net.args["profile"] = "user://journey_profile.json"
 	Net.args["no-announce"] = "true"
 	Net.args["no-lobby"] = "true"
-	Net.args["character"] = "spearman"
+	Net.args["character"] = "navij"
 	Net.args["name"] = "Probe"
 	process_priority = -1000
 	_run.call_deferred()

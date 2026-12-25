@@ -198,7 +198,7 @@ func _check_player() -> void:
 	world.set_process(false)
 	world.set_physics_process(false)
 	add_child(world)
-	world._s_spawn_player(7, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "spearman")
+	world._s_spawn_player(7, "Hero", {}, Vector3.ZERO, 0.0, 0.0, "navij")
 	var p: Player = world.players[7]
 	p.set_process(false)
 	_check("those who were here before are just here", p._arriving, false)

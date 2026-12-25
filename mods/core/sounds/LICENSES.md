@@ -1,6 +1,6 @@
 # Sound licences
 
-- **From recordings, CC0**: the files of the sounds in `tools/sounds/recorded.py` (weapons, the Walker, hits, enemies, the
+- **From recordings, CC0**: the files of the sounds in `tools/sounds/recorded.py` (weapons, Hex, hits, enemies, the
   bosses with their calls and warnings, the tide's horn, most effects, steps, jumps, landings, splashes, chests, barrels,
   crates, weather and thunder), of the later cues in `tools/sounds/cues.py` marked `from_recordings`, and of the sound of
   the place in `tools/sounds/ambience.py` marked the same. Cut, edited and layered from two libraries, both given to

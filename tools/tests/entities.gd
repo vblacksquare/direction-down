@@ -79,7 +79,7 @@ func _physics_process(_delta: float) -> void:
 func _run() -> void:
 	_flatten()
 	_p = _world._create_player(1, "T1", false, HOME)
-	_world.set_character(_p, "spearman")
+	_world.set_character(_p, "navij")
 	_p.stats["crit_chance"] = 0.0
 	_check_life()
 	_check_move()

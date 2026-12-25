@@ -34,8 +34,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	_at = _world.level.ground_point(_world.rng)
 	_hero = _world._create_player(1, "T1", false, _at + Vector3(0.0, 0.0, 12.0))
-	_world.set_character(_hero, "spearman")
-	_hero.items = (Content.characters["spearman"] as CharacterDef).items.duplicate()
+	_world.set_character(_hero, "navij")
+	_hero.items = (Content.characters["navij"] as CharacterDef).items.duplicate()
 	_hero.recompute_stats()
 	_hero.stats.crit_chance = 0.0
 	_check_aim()
@@ -86,7 +86,7 @@ func _check_choice() -> void:
 	InputSetup.apply()
 	_world.enemies.clear()
 	var p := _world._create_player(7, "Me", true, _at + Vector3(0.0, 0.0, 12.0))
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 	p.sheet_open = true  # headless the mouse is never captured
 	var grasp := Abilities.index_of("ghost_grasp")
 	var spear := Abilities.index_of("spear_throw")

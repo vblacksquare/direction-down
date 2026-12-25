@@ -47,7 +47,7 @@ func _run() -> void:
 	_me = _world._create_player(1, "Me", false, start)
 	_mate = _world._create_player(2, "Mate", false, start + Vector3(1.5, 0.0, 0.0))
 	for p: Player in [_me, _mate]:
-		_world.set_character(p, "spearman")
+		_world.set_character(p, "navij")
 		p.hp = p.stats["max_health"]
 	_world.objects._clear()
 	_world.pickups.clear()

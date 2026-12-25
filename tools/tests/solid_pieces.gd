@@ -102,7 +102,7 @@ func _check_spear() -> void:
 	p.setup(_world, 1, "P1", false, false)
 	_world.add_child(p)
 	_world.players[1] = p
-	_world.set_character(p, "spearman")
+	_world.set_character(p, "navij")
 	var spire := _piece("mega_spire_3x3_a")
 	await _stand(PieceSolid.of(spire, ModFiles.scene(spire.glb)))
 	# At a height the boxes never reached.

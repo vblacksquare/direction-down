@@ -76,7 +76,7 @@ func _check_protection() -> void:
 
 func _record(run_id: String, extra: Dictionary = {}) -> Dictionary:
 	var out := {"run_id": run_id, "over": false, "won": false, "played": true, "time": 100.0,
-		"difficulty": 2.0, "character": "spearman", "play_time": 90.0, "kills": 5, "damage": 200,
+		"difficulty": 2.0, "character": "navij", "play_time": 90.0, "kills": 5, "damage": 200,
 		"deaths": 1, "items_found": ["spear"], "enemies_killed": {"spider": 4, "golem": 1},
 		"bosses_beaten": {}}
 	out.merge(extra, true)
@@ -111,8 +111,8 @@ func _json(p: String) -> Dictionary:
 func _check_file() -> void:
 	_fresh()
 	_check("no file: an empty profile", Profile.data, Profile.empty())
-	Profile.set_choice("Денис", "spearman")
-	_check("a choice is saved", [_json(_path).name, _json(_path).character], ["Денис", "spearman"])
+	Profile.set_choice("Денис", "navij")
+	_check("a choice is saved", [_json(_path).name, _json(_path).character], ["Денис", "navij"])
 	Profile.record_run(_record("a"))
 	_check("the file has its version", int(_json(_path).version), Profile.VERSION)
 	_check("... is readable text", FileAccess.get_file_as_string(_path).contains("\n\t\"totals\""), true)
@@ -146,10 +146,30 @@ func _check_migration() -> void:
 	_check("unknown keys and unlocks are kept", [d.has("future"), d.unlocks.get("mymod:hat")], [true, true])
 
 	_write(_path, JSON.stringify({"version": 1, "totals": {"runs": "many", "kills": -4}, "items_found": "spear",
-		"characters": {"spearman": 3}}))
+		"characters": {"navij": 3}}))
 	Profile.load_file(_path)
 	_check("broken values are dropped", [Profile.data.totals.runs, Profile.data.totals.kills,
-		Profile.data.items_found, Profile.data.characters.spearman], [0, 0, [], {"runs": 0, "wins": 0}])
+		Profile.data.items_found, Profile.data.characters.navij], [0, 0, [], {"runs": 0, "wins": 0}])
+
+	# The heroes had other ids before API 1.26; an older game may have written them beside the new ones since.
+	_write(_path, JSON.stringify({"version": Profile.VERSION, "character": "mage",
+		"characters": {"walker": {"runs": 4, "wins": 1}, "hex": {"runs": 2, "wins": 1}, "cyborg": {"runs": 1, "wins": 0}},
+		"loadout": {"walker": {"skin": "walker_lichen"}, "hex": {"skin": "walker_bleached"}, "spearman": {"skin": "ash"},
+			"mage": {"kit": "mage_thirst"}},
+		"items_found": ["mage_fire", "ruda_fire", "walker_guns", "armor_plate"],
+		"unlocks": {"win_spearman": 5, "mage_pyre": 7, "win_navij": 6, "mymod:mage_hat": 1},
+		"facts": {"core:mage_hoard": 30, "core:ruda_hoard": 4, "elites": 2}, "facts_best": {"core:mage_hoard": 20, "core:ruda_hoard": 4},
+		"recent_runs": [{"id": "r", "won": false, "character": "spearman", "facts": {"core:mage_pyre": 1}}], "best_run": {"id": "r", "character": "walker"}}))
+	Profile.load_file(_path)
+	_check("the heroes go by their names in an older profile", [Profile.data.character, Profile.data.characters,
+		Profile.data.recent_runs[0].character, Profile.data.best_run.character],
+		["ruda", {"hex": {"runs": 6, "wins": 2}, "cyborg": {"runs": 1, "wins": 0}}, "navij", "hex"])
+	_check("... and keep their looks, the newer choice first", Profile.data.loadout,
+		{"hex": {"skin": "hex_bleached"}, "navij": {"skin": "ash"}, "ruda": {"kit": "ruda_thirst"}})
+	_check("... what was found and earned", [Profile.data.items_found, Profile.data.unlocks],
+		[["ruda_fire", "hex_guns", "armor_plate"], {"win_navij": 6.0, "ruda_pyre": 7.0, "mymod:mage_hat": 1.0}])
+	_check("... and counted", [Profile.data.facts, Profile.data.facts_best, Profile.data.recent_runs[0].facts],
+		[{"core:ruda_hoard": 34, "elites": 2}, {"core:ruda_hoard": 20}, {"core:ruda_pyre": 1.0}])
 
 	var newer := JSON.stringify({"version": Profile.VERSION + 1, "name": "Next", "totals": {"runs": 9}})
 	_write(_path, newer)
@@ -196,7 +216,7 @@ func _check_once() -> void:
 	_check("a run counts once", [t.runs, t.wins, t.kills, t.deaths, t.damage, t.play_time], [1, 1, 8, 1, 200, 290.0])
 	_check("... also by enemy and boss", [Profile.data.enemies_killed, Profile.data.bosses_beaten],
 		[{"spider": 6, "golem": 2}, {"boss": 1}])
-	_check("... and per character", Profile.data.characters, {"spearman": {"runs": 1, "wins": 1}})
+	_check("... and per character", Profile.data.characters, {"navij": {"runs": 1, "wins": 1}})
 	_check("items found are a set", Profile.data.items_found, ["spear", "pistol"])
 	Profile.load_file(_path)
 	Profile.record_run(_record("a", {"over": true, "won": true, "time": 300.0, "kills": 8}))

@@ -1,6 +1,6 @@
 extends Node
 ## Heroes on enemies: every enemy type can be landed on, stood on (also a single one), jumped onto at a run and off
-## again, and carries whoever stands on it; the Walker walks over small ones and climbs up big ones. And a client that
+## again, and carries whoever stands on it; Hex walks over small ones and climbs up big ones. And a client that
 ## predicts this a fifth of a second (round trip) behind the server is not snapped back. Exits with code 1 if a check
 ## fails.
 ##
@@ -55,7 +55,7 @@ func _physics_process(_delta: float) -> void:
 	if _phase < 3:
 		return
 	if _phase == 3:
-		for hero in ["spearman", "walker"]:
+		for hero in ["navij", "hex"]:
 			_on_each_type(hero)
 		_crowd()
 		_walker_way()
@@ -191,7 +191,7 @@ func _crowd() -> void:
 		var i := e.spawn("spider" if k % 3 else "golem", Vector3.ZERO, {}, 1.0)
 		e.pos[i] = Vector3((k % 5) * 1.1 - 2.2, FLOOR, -(k / 5) * 1.1)
 	e._rebuild_grid()
-	var p := _hero("spearman", Vector3(0.0, FLOOR + 3.5, 0.0))
+	var p := _hero("navij", Vector3(0.0, FLOOR + 3.5, 0.0))
 	_settle(p, 40)
 	var lowest := INF
 	for n in 70:
@@ -201,7 +201,7 @@ func _crowd() -> void:
 		lowest > FLOOR + 0.5, true)
 
 
-## The Walker on its legs, walking at each enemy in its way.
+## Hex on its legs, walking at each enemy in its way.
 func _walker_way() -> void:
 	var stopped: Array[String] = []
 	var through: Array[String] = []
@@ -212,7 +212,7 @@ func _walker_way() -> void:
 			continue
 		var top := e.height_of(i)
 		var rad := e.radius_of(i)
-		var p := _hero("walker", Vector3(0.0, FLOOR + 0.01, rad + 3.0))
+		var p := _hero("hex", Vector3(0.0, FLOOR + 0.01, rad + 3.0))
 		_settle(p, 20)
 		var highest := 0.0
 		for n in 300:
@@ -224,15 +224,15 @@ func _walker_way() -> void:
 			stopped.append("%s (z %.1f)" % [id, p.position.z])
 		if highest < top - 0.3:
 			through.append("%s (%.1f of %.1f)" % [id, highest, top])
-	_check("the Walker goes on past every enemy in its way (stopped at: %s)" % [stopped], stopped.size(), 0)
+	_check("Hex goes on past every enemy in its way (stopped at: %s)" % [stopped], stopped.size(), 0)
 	_check("... over its back, not through it (through: %s)" % [through], through.size(), 0)
 
 
 # --- A predicting client, a fifth of a second behind (round trip) ---
 
 const CLIENT_CASES := [
-	["spearman", "golem", 2.2], ["spearman", "spider", 3.0], ["spearman", "coast_grabber", 2.8],
-	["walker", "golem", 2.2], ["walker", "spider", 3.0],
+	["navij", "golem", 2.2], ["navij", "spider", 3.0], ["navij", "coast_grabber", 2.8],
+	["hex", "golem", 2.2], ["hex", "spider", 3.0],
 ]
 var _case := -1
 var _enemy_slot := -1
@@ -299,7 +299,7 @@ func _step_client() -> void:
 	var run := _ticks > 40 and _rode == 0
 	# Steered at it like a player: forward or back as it lies, a jump once near.
 	var steer := 0.0 if not run or absf(gap) < 0.3 else -signf(gap)
-	var jump: bool = run and c[0] == "spearman" and absf(gap) < 2.5 and bool(client.motor["grounded"])
+	var jump: bool = run and c[0] == "navij" and absf(gap) < 2.5 and bool(client.motor["grounded"])
 	if not client.pending_state.is_empty():
 		var before := client.corrections
 		client._reconcile(client.pending_state)
