@@ -183,6 +183,8 @@ class Piece:
 			_drawn = look.round.count
 		else:
 			_flame = _joint(id + "_flame", _hang if _hang else _frame)
+			if _flame and _hang:
+				_flame.position -= _hang.position  # made in the item's space, it burns in that of what swings
 		set_process(_hang != null or _flap != null or _flame != null or look.has("beat") or look.has("round") or look.has("level"))
 
 	func _enter_tree() -> void:
@@ -289,9 +291,12 @@ class Piece:
 			way = (way + out * (_off - way.dot(out))).normalized()
 		_bob = pivot + way * STRING
 		_speed = (_bob - was) / maxf(delta, 0.001)
-		var down := (frame.inverse() * way).normalized()
+		_hang.basis = _hung((frame.inverse() * way).normalized())
+
+	## How a thing hangs whose string goes that way, with its face still out of the body.
+	static func _hung(down: Vector3) -> Basis:
 		var ahead := (Vector3.BACK + down * down.z * -1.0).normalized()
-		_hang.basis = Basis(ahead.cross(down).normalized() * -1.0, -down, ahead)
+		return Basis(ahead.cross(down).normalized(), -down, ahead)
 
 	## Cloth stays behind.
 	func _wave(delta: float, speed: Vector3) -> void:
@@ -314,7 +319,7 @@ class Piece:
 			long *= clampf(0.35 + speed * 0.11, 0.35, 1.7)
 		_flame.scale = Vector3(1.0 - flicker * 0.06, long, 1.0 - flicker * 0.06)
 		if _hang and not _look.get("thrust", false):
-			_flame.global_basis = Basis.from_scale(_flame.global_basis.get_scale())  # a flame points up
+			_flame.global_basis = Basis.from_scale(_flame.global_basis.get_scale().abs())  # a flame points up
 
 	## Two knocks, then a rest.
 	static func _beat(age: float) -> float:

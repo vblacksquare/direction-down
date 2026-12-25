@@ -62,8 +62,21 @@ func _check_worn() -> void:
 		return not parts.keys().any(func(part: String) -> bool: return part.begins_with(id))), [])
 	_check("... and names its files, to be read ahead", looks.filter(func(id: String) -> bool:
 		return (Content.items[id] as ItemDef).worn_files != Things.FILES), [])
+	_check("what burns on a thing that swings burns where it was made", looks.filter(func(id: String) -> bool:
+		return parts.has(id + "_hang") and parts.has(id + "_flame") and not _burns_in_place(id)), [])
+	_check("what hangs straight down is as it was made", Worn.Piece._hung(Vector3.DOWN).is_equal_approx(Basis.IDENTITY), true)
+	_check("... and not mirrored when it swings", Worn.Piece._hung(Vector3(0.3, -1.0, 0.4).normalized()).determinant() > 0.0, true)
 	for hero in HEROES:
 		_check_hero(hero, looks)
+
+
+func _burns_in_place(id: String) -> bool:
+	var info := {"def_id": id, "at": MountPoints.FREE, "point": "chest"}
+	var piece := Worn.Piece.new(null, info, {})
+	var flame: Node3D = piece._flame
+	var at := flame.position + (flame.get_parent() as Node3D).position
+	piece.free()
+	return at.is_equal_approx(Models.parts(Things.MODELS)[id + "_flame"].origin)
 
 
 func _check_hero(hero: String, looks: Array) -> void:
