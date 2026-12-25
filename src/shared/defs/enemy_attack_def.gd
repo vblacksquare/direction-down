@@ -10,10 +10,11 @@ extends RefCounted
 ## recovers), "cone" (in front, towards the
 ## nearest player), "leap" (a circle where the nearest player stands; the enemy jumps there), "beams"
 ## (count beams from the enemy, turning while they are active), "summon" (more enemies appear round it), "wave" (a blow
-## on the ground ahead, then a ring running out from it, to be jumped over) and "vines" (seizes the enemies round it and
-## throws them at the players, one after another), and those mods add (AttackShapeDef).
+## on the ground ahead, then a ring running out from it, to be jumped over), "vines" (seizes the enemies round it and
+## throws them at the players, one after another) and "volley" (shots at every player in reach, up in the air too), and
+## those mods add (AttackShapeDef).
 
-const SHAPES := ["circle", "cone", "leap", "dive", "beams", "summon", "wave", "vines"]
+const SHAPES := ["circle", "cone", "leap", "dive", "beams", "summon", "wave", "vines", "volley"]
 
 var id := ""
 var shape := "circle"
@@ -73,6 +74,23 @@ var warn_sound := ""
 var hit_sound := ""
 ## What the strike leaves on the ground (GroundMarkDef id), as wide as it is; not for beams and summons.
 var mark := ""
+## Volley: what it fires (ProjectileDef id), which also says the type of the damage, its splash and its effect.
+var projectile := ""
+## Volley: how many shots side by side in each salvo: the first as the windup ends, the last `duration` seconds later
+## (0 if left out).
+var salvos: Array = [1]
+## Volley: degrees between two shots of a salvo.
+var spread := 6.0
+## Volley: how far ahead of a moving target it aims. 0: at where the target is, 1: at where it will be by then.
+var lead := 1.0
+## Volley: where its shots leave, metres from the caster's feet as in its model (x to its right, y up, z behind it).
+var muzzle := Vector3(0.0, 1.5, -0.5)
+## Volley: where what it fires is taken up, as `muzzle`, to be brought there over the windup. Left out: it grows at the
+## muzzle itself.
+var pickup := Vector3.INF
+## Whether it also hits who is up in the air; every volley does. While the nearest target is up there, attacks that do go
+## before those that would hit the ground under it.
+var air := false
 ## Animation of the caster: its model's clips <anim>, <anim>_loop, <anim>_end (CastAnim). "" or a model
 ## without them: the model's "attack" clip.
 var anim := ""
@@ -126,6 +144,15 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	warn_sound = str(d.get("warn_sound", warn_sound))
 	hit_sound = str(d.get("hit_sound", hit_sound))
 	mark = str(d.get("mark", mark))
+	projectile = str(d.get("projectile", projectile))
+	salvos = d.get("salvos", salvos)
+	spread = float(d.get("spread", spread))
+	lead = float(d.get("lead", lead))
+	muzzle = d.get("muzzle", muzzle)
+	pickup = d.get("pickup", pickup)
+	air = bool(d.get("air", air)) or shape == "volley"
+	if shape == "volley":
+		duration = float(d.get("duration", 0.0)) if salvos.size() > 1 else 0.0
 	anim = str(d.get("anim", anim))
 	lob = str(d.get("lob", lob))
 	current = float(d.get("current", current))

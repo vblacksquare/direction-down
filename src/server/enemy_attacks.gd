@@ -28,6 +28,10 @@ const VINE_SIDE := 2.6
 const VINE_HEIGHT := 0.75
 ## Where in its turn (0..1) a throw leaves.
 const THROW_AT := 0.25
+## Volley: a target that has got this many times farther than `max_range` since the attack began is let go.
+const VOLLEY_SLACK := 1.25
+## Volley: how high on a body its shots are aimed, metres for one of ordinary size.
+const CHEST := 1.0
 
 var world: World
 ## slot -> {"gen", "cooldowns": {attack id: seconds}, "abilities": {ability id: seconds}, "wait": seconds, "busy": seconds}
@@ -180,12 +184,20 @@ func step(dt: float) -> void:
 		var dist := Vector2(nearest.x - e.pos[slot].x, nearest.z - e.pos[slot].z).length()
 		if e.sides.active:
 			dist = maxf(dist - e.sides.extra_reach(foes[0][0]), 0.0)
+		# Whoever hangs right over it is far from it all the same, for what reaches up there.
+		var flies := is_up(nearest)
+		var away := maxf(dist, nearest.y - e.pos[slot].y) if flies else dist
 		var ready: Array[String] = []
+		var high: Array[String] = []
 		for id: String in c.cooldowns:
 			var def: EnemyAttackDef = Content.enemy_attacks[id]
-			if c.cooldowns[id] <= 0.0 and dist >= def.min_range * _grown(def, slot) \
+			if c.cooldowns[id] <= 0.0 and (away if def.air else dist) >= def.min_range * _grown(def, slot) \
 					and dist <= def.max_range * _grown(def, slot):
 				ready.append(id)
+				if def.air:
+					high.append(id)
+		if flies and not high.is_empty():
+			ready = high
 		var attacks := ready.size()
 		for id: String in c.abilities:
 			if c.abilities[id] <= 0.0 and dist <= (Content.abilities[id] as AbilityDef).enemy_range:
@@ -208,7 +220,7 @@ func step(dt: float) -> void:
 ## How many times farther an attack reaches for the size of enemy `slot`: one struck out of its own body does, one
 ## that comes down on the players does not.
 func _grown(def: EnemyAttackDef, slot: int) -> float:
-	if slot < 0 or def.shape in ["leap", "dive", "summon", "vines"] or def.at != "self":
+	if slot < 0 or def.shape in ["leap", "dive", "summon", "vines", "volley"] or def.at != "self":
 		return 1.0
 	return world.enemies.scale_of(slot)
 
@@ -279,6 +291,13 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 			if n == 0 or slot < 0 or thrown == null or thrown.shape != "circle":
 				return false
 			t.active = def.duration * n / maxi(def.count, 1)
+		"volley":
+			if targets.is_empty() or not Content.projectiles.has(def.projectile):
+				return false
+			t.active = def.duration
+			t.muzzle = from + Basis(Vector3.UP, yaw) * def.muzzle * big
+			if def.pickup.is_finite():
+				t.pickup = from + Basis(Vector3.UP, yaw) * def.pickup * big
 	if def.lob != "" and slot >= 0:
 		t.muzzle = world.enemies.center_of(slot) + Vector3(0.0, world.enemies.height_of(slot) * 0.5, 0.0)
 	if _is_held(def):
@@ -312,7 +331,7 @@ func _begin(def: EnemyAttackDef, slot: int, t: Dictionary, flown: bool = false) 
 		e.attack_cd[slot] = maxf(e.attack_cd[slot], busy)
 		if not flown:
 			if Content.attack_shapes.has(def.shape) or def.at == "target" \
-						or def.shape in ["cone", "leap", "dive", "wave", "vines"]:
+						or def.shape in ["cone", "leap", "dive", "wave", "vines", "volley"]:
 				e.yaw[slot] = t.yaw
 			# Clients play the attack animation.
 			e.attack_count[slot] = (e.attack_count[slot] + 1) % 256
@@ -339,6 +358,9 @@ func telegraphs() -> Array:
 		elif t.shape == "vines":
 			t.active = c.left
 			t.held = (t.held as Array).slice(int(c.thrown))
+		elif t.shape == "volley":
+			t.active = c.left
+			t.fired = c.thrown
 		elif _is_held(c.def):
 			t.active = c.left
 		out.append(t)
@@ -367,7 +389,7 @@ func _step_casts(dt: float) -> void:
 			if c.def.shape == "dive" and c.slot >= 0 and c.time <= c.def.duration and not c.has("swooped"):
 				_swoop(c)
 			if c.time <= 0.0:
-				finished = not _strike(c) or (c.def.shape not in ["beams", "wave", "vines"] and not _is_held(c.def))
+				finished = not _strike(c) or (c.def.shape not in ["beams", "wave", "vines", "volley"] and not _is_held(c.def))
 		else:
 			c.left -= own_dt
 			match c.def.shape:
@@ -375,6 +397,8 @@ func _step_casts(dt: float) -> void:
 					_roll(c, own_dt)
 				"vines":
 					_throw(c)
+				"volley":
+					_fire(c)
 				"beams":
 					_burn(c, own_dt)
 				_:
@@ -444,6 +468,9 @@ func _strike(c: Dictionary) -> bool:
 		"vines":
 			if def.hit_sound != "":
 				world.push_event(["bosssfx", def.hit_sound, t.points[0]])
+			return true
+		"volley":
+			_fire(c)
 			return true
 		"summon":
 			_summon(t)
@@ -726,6 +753,83 @@ func _throw_one(def: EnemyAttackDef, i: int, at: Vector3) -> void:
 		return
 	if e.throw_at(i, t.points[0], t.windup):
 		_begin(def, i, t, true)
+
+
+## The salvos of a volley whose turn has come.
+func _fire(c: Dictionary) -> void:
+	var def: EnemyAttackDef = c.def
+	var active := float(c.telegraph.active)
+	var each := active / maxi(def.salvos.size() - 1, 1)
+	while int(c.thrown) < def.salvos.size() and active - float(c.left) >= int(c.thrown) * each - 0.0001:
+		c.thrown += 1
+		_salvo(c, int(def.salvos[c.thrown - 1]))
+
+
+## `shots` side by side at every target in reach, wherever each is by now.
+func _salvo(c: Dictionary, shots: int) -> void:
+	var def: EnemyAttackDef = c.def
+	var shot: ProjectileDef = Content.projectiles.get(def.projectile)
+	if shot == null:
+		return
+	var from: Vector3 = c.telegraph.muzzle
+	var shooter := {"kind": "enemy", "id": c.slot} if c.slot >= 0 else {"kind": "none", "id": 0}
+	var fired := false
+	for target: Array in world.enemies.sides.aimed(c.slot, world.alive_player_targets()):
+		if from.distance_to(target[1]) > def.max_range * VOLLEY_SLACK:
+			continue
+		var way := _towards(from, _ahead(target[0], target[1], from, shot, def.lead), target[0], shot)
+		# Side by side as they fly, also when they go straight up.
+		var across := way.cross(Vector3.UP)
+		var axis := across.cross(way).normalized() if across.length_squared() > 0.01 else Vector3.FORWARD
+		for k in shots:
+			world.projectiles.spawn(def.projectile, shooter, from,
+				way.rotated(axis, deg_to_rad(def.spread) * (k - (shots - 1) * 0.5)), def.damage,
+				{"knock": Vector2(def.knock, def.knock_up), "tags": {"enemy_attack": def.id}})
+		fired = true
+	if fired and def.hit_sound != "":
+		world.push_event(["bosssfx", def.hit_sound, from])
+
+
+## Whether feet are too high over the ground for a blow on it.
+func is_up(feet: Vector3) -> bool:
+	return feet.y - world.level.height_at(feet.x, feet.z) > REACH_Y
+
+
+## Where the feet of a target will be when a shot from `from` gets there, going on as it does; `lead` is the share of
+## that way it is aimed ahead. A jump does not count as going up.
+func _ahead(code: int, feet: Vector3, from: Vector3, shot: ProjectileDef, lead: float) -> Vector3:
+	var body := world.enemies.sides.body(code)
+	var velocity := Vector3.ZERO
+	if body.kind == "player":
+		velocity = (world.players[body.id] as Player).velocity
+	elif body.kind == "enemy":
+		velocity = world.enemies.vel[body.id]
+	if not is_up(feet):
+		velocity.y = 0.0
+	var at := feet
+	for k in 4:
+		at = feet + velocity * lead * _flight(from, at, shot)
+	at.y = maxf(at.y, world.level.height_at(at.x, at.z))
+	return world.level.clamp_inside(at)
+
+
+## Seconds a shot takes from one point to another: one that is lobbed loses speed on its way up.
+func _flight(from: Vector3, to: Vector3, shot: ProjectileDef) -> float:
+	var gravity := shot.gravity * Dials.of("gravity")
+	var time := from.distance_to(to) / maxf(shot.speed, 1.0)
+	var way := ProjectileMotion.aim(from, to, shot.speed, gravity) if gravity > 0.0 else Vector3.ZERO
+	var flat := Vector2(way.x, way.z).length()
+	if flat > 1.0:
+		time = Vector2(to.x - from.x, to.z - from.z).length() / flat
+	return time / maxf(Dials.of("projectile_time"), 0.01)
+
+
+## Launch velocity of a shot at a body with its feet at `feet`. One lobbed at somebody on the ground comes down at the
+## feet, where it splashes.
+func _towards(from: Vector3, feet: Vector3, code: int, shot: ProjectileDef) -> Vector3:
+	var at := feet + Vector3(0.0, 0.1 if shot.gravity > 0.0 and not is_up(feet) else CHEST * world.enemies.sides.size_of(code), 0.0)
+	var way := ProjectileMotion.aim(from, at, shot.speed, shot.gravity * Dials.of("gravity"))
+	return way if way != Vector3.ZERO else from.direction_to(at) * shot.speed
 
 
 ## Vines that end, or lose their caster, drop those they still hold.
