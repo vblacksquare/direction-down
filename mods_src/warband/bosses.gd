@@ -236,16 +236,26 @@ func _fit(turn: EnemyTurn, def: EnemyAttackDef, foe: Foe) -> float:
 	var far := Vector2(there.x - turn.position.x, there.z - turn.position.z).length()
 	var high := there.y - world.level.height_at(there.x, there.z) > OUT_OF_REACH
 	var fleeing := far > turn.distance + 2.5
-	if def.shape == HURL:
-		# Only for who cannot be got at otherwise.
-		return 1.3 if high else (0.7 if fleeing and far > 22.0 else 0.0)
-	if def.shape == "volley":
-		# For the same, but also for one who only keeps out of the reach of its arms.
-		return 1.3 if high else (1.15 if far > KEEPS_OFF * world.enemies.scale_of(turn.enemy) else 0.7)
+	if def.shape == HURL or def.shape == "volley":
+		return _fit_thrown(turn, def, far, high, fleeing)
 	if high:
-		if def.air or (def.shape == "beams" and def.beam_height >= HIGH_BEAM):
-			return 1.2
-		return 0.6 if def.shape == "summon" else 0.0
+		var reaches := def.air or (def.shape == "beams" and def.beam_height >= HIGH_BEAM)
+		return 1.2 if reaches else (0.6 if def.shape == "summon" else 0.0)
+	return _fit_low(turn, def, far, fleeing, big)
+
+
+## What flies: for who cannot be got at otherwise, and the volleys also for who only keeps out of the reach of its arms.
+func _fit_thrown(turn: EnemyTurn, def: EnemyAttackDef, far: float, high: bool, fleeing: bool) -> float:
+	if high:
+		return 1.3
+	if def.shape == HURL:
+		return 0.7 if fleeing and far > 22.0 else 0.0
+	return 1.15 if far > KEEPS_OFF * turn.world.enemies.scale_of(turn.enemy) else 0.7
+
+
+## How well one that comes on the ground suits a hero who is not up in the air, `far` metres off when it lands.
+func _fit_low(turn: EnemyTurn, def: EnemyAttackDef, far: float, fleeing: bool, big: float) -> float:
+	var world := turn.world
 	match def.shape:
 		"cone":
 			return 1.3 if far <= def.reach * big + 0.5 else 0.0
