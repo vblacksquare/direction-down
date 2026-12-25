@@ -189,8 +189,9 @@ var _told: Dictionary = {}
 ## In a horde: the slots of its elites, and slot -> when it was last struck.
 var _elite_slots: Dictionary = {}
 var _struck: Dictionary = {}
-## Per type: may be drawn by EnemyHordeView; and its run clip, null for none.
+## Per type: may be drawn by EnemyHordeView; whether it flies; and its run clip, null for none.
 var _steadies: Array[bool] = []
+var _flies: Array[bool] = []
 var _run_clips: Array = []
 ## The size and time dials the horde was last drawn with.
 var _dials := Vector2.ZERO
@@ -471,8 +472,8 @@ func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> voi
 				_own = EnemyNodes.new()
 				add_child(_own)
 			_own.add_type(_layers.size() - 1, def)
-		_steadies.append(anim != null and def.fly_height <= 0.0 and def.bearings.is_empty() and def.charge.is_empty()
-			and not def.view.is_valid())
+		_steadies.append(anim != null and def.bearings.is_empty() and def.charge.is_empty() and not def.view.is_valid())
+		_flies.append(def.fly_height > 0.0)
 		_run_clips.append(anim.clip("run") if anim and anim.has_own("run") else null)
 	if rest.is_valid():
 		await rest.call()
@@ -1299,7 +1300,7 @@ func _process(delta: float) -> void:
 				data = pose.data
 			else:
 				var step := 0.0 if _paused or frozen else delta * (float(c[14]) if c.size() > 14 else 1.0) * time_dial
-				data = _animate(slot, c, _anims[t], _scales[t] * size, _defs[t].fly_height > 0.0, step * 2.0 if slow else step)
+				data = _animate(slot, c, _anims[t], _scales[t] * size, _flies[t], step * 2.0 if slow else step)
 				(_poses[slot] as Pose).data = data
 		if not _defs[t].charge.is_empty():
 			color.a = _charge(t, _bearing_of(t, c[4]), casts.casts.get(slot), _poses.get(slot), slot)
@@ -1427,7 +1428,9 @@ func _missing(part: int, mask: PackedByteArray, last: bool) -> Array:
 func wake(slot: int) -> void:
 	if not _crowded or _horde == null or not _horde.has(slot):
 		return
-	_keep_stride(slot, Time.get_ticks_msec() / 1000.0)
+	var now := Time.get_ticks_msec() / 1000.0
+	_keep_stride(slot, now)
+	_keep_attack(slot, now)
 	_horde.remove(slot)
 	_busy[slot] = true
 
@@ -1448,6 +1451,29 @@ func _keep_stride(slot: int, now: float) -> void:
 	p.time = fposmod((now - _horde.base) * float(stride[1]) + float(stride[2]), p.clip.duration())
 
 
+## The same of an attack it is in the middle of, or fading out of.
+func _keep_attack(slot: int, now: float) -> void:
+	var p: Pose = _poses.get(slot)
+	var c: Variant = cur.get(slot)
+	var into := _horde.into_attack(slot, now - _horde.base)
+	if p == null or c == null or p.gen != c[0] or into < 0.0:
+		return
+	var attack := _anims[c[1]].attack
+	var after := into - attack.duration()
+	if after >= FADE_TIME:
+		return
+	p.fade_time = FADE_TIME
+	if after >= 0.0:
+		p.from = attack.start + attack.frames - 1
+		p.fade = after / FADE_TIME
+		return
+	var f := p.clip.frames_at(p.time)
+	p.from = f.y if f.z > 0.5 else f.x
+	p.fade = minf(into / FADE_TIME, 1.0)
+	p.clip = attack
+	p.time = into
+
+
 ## Hands an enemy with nothing going on to the horde's view; false while there is something to show of it here.
 func _settle(slot: int, c: Array, t: int, worn: Dictionary, now: float, size_dial: float, time_dial: float) -> bool:
 	if c[12] > 0 or _flash.has(slot) or _jolts.has(slot) or _holds.has(slot) or casts.casts.has(slot) \
@@ -1465,19 +1491,25 @@ func _settle(slot: int, c: Array, t: int, worn: Dictionary, now: float, size_dia
 		p.gen = c[0]
 		p.attack = c[10]
 		p.clip = anim.idle
-		p.clip = anim.bearing_clip(_moving_state(p, c, anim, size, false), 1)
+		p.clip = anim.bearing_clip(_moving_state(p, c, anim, size, _flies[t]), 1)
 		p.time = _phase(slot, p.clip)
 		_poses[slot] = p
 	elif p.attack != c[10] or p.hurt or p.fade < 1.0 or (p.wanted != "" and p.wanted_time > 0.0) \
-			or anim.bearing_clip(_moving_state(p, c, anim, size, false), 1) != p.clip:
+			or anim.bearing_clip(_moving_state(p, c, anim, size, _flies[t]), 1) != p.clip:
 		return false
-	var index := 0 if p.clip == anim.idle else (1 if p.clip == anim.move else (2 if p.clip == _run_clips[t] else -1))
+	var index := _horde_clip(t, p.clip)
 	if index < 0:
 		return false
 	_horde.ready_type(t, _layers[t], anim)
 	_busy.erase(slot)
 	_send_to_horde(slot, c, t, p, index, now, size_dial, time_dial)
 	return true
+
+
+## Which of the clips the horde's view knows this is, -1 for none (one a flyer rises or sinks with).
+func _horde_clip(t: int, clip: EnemyAnim.Clip) -> int:
+	var anim := _anims[t]
+	return 0 if clip == anim.idle else (1 if clip == anim.move else (2 if clip == _run_clips[t] else -1))
 
 
 ## Writes where an enemy of the horde goes and how it strides there.
@@ -1521,22 +1553,26 @@ func _moved_in_horde(slot: int, old: Array, c: Array, now: float) -> void:
 		return
 	var t: int = c[1]
 	var p: Pose = _poses.get(slot)
-	if p == null or c[0] != old[0] or t != old[1] or c[10] != old[10] or c[12] > 0:
+	var anim := _anims[t] if t < _anims.size() else null
+	if p == null or c[0] != old[0] or t != old[1] or c[12] > 0 or (c[10] != old[10] and anim.attack.loop):
 		wake(slot)
 		return
-	var anim := _anims[t]
 	var size_dial := Dials.of("enemy_size")
 	var size := _scales[t] * (float(c[13]) if c.size() > 13 else 1.0) * size_dial
 	_keep_stride(slot, now)
-	var clip := anim.bearing_clip(_moving_state(p, c, anim, size, false), 1)
+	var clip := anim.bearing_clip(_moving_state(p, c, anim, size, _flies[t]), 1)
 	var fx: Variant = _effects.get(slot)
 	# It stops or sets off (the clips fade into each other here), or it comes near while something is on it.
 	if clip != p.clip or (fx != null and fx[0] == c[0]
 			and _eye.distance_squared_to(c[2]) < HORDE_EFFECTS * HORDE_EFFECTS):
 		wake(slot)
 		return
-	var index := 0 if clip == anim.idle else (1 if clip == anim.move else 2)
-	_send_to_horde(slot, c, t, p, index, now, size_dial, Dials.of("enemy_time"))
+	var time_dial := Dials.of("enemy_time")
+	if c[10] != old[10]:
+		# A plain blow or shot: the graphics card plays it too. (A telegraphed one has a cast, which wakes it.)
+		p.attack = c[10]
+		_horde.strike(slot, now - _horde.base, (float(c[14]) if c.size() > 14 else 1.0) * time_dial)
+	_send_to_horde(slot, c, t, p, _horde_clip(t, clip), now, size_dial, time_dial)
 
 
 ## What the enemy of this generation in a slot wears, null for nothing.
@@ -1584,7 +1620,7 @@ func _pass_over(slot: int, c: Array, type: int, delta: float, size: float) -> vo
 		if _crowded and _steadies[type]:
 			# Unseen, it has no fade to finish: it goes straight to what it is doing, and so to the horde's view.
 			var anim := _anims[type]
-			var clip := anim.bearing_clip(_moving_state(pose, c, anim, _scales[type] * size, false), 1)
+			var clip := anim.bearing_clip(_moving_state(pose, c, anim, _scales[type] * size, _flies[type]), 1)
 			if pose.clip != clip:
 				pose.clip = clip
 				pose.time = _phase(slot, clip)

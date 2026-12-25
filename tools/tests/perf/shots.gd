@@ -173,6 +173,9 @@ func _report(enemy: String, seconds: float) -> void:
 			continue
 		print("[shots]   %-38s %7.3f ms a frame, longest %7.2f" % [what, _spent[what][0] / 1000.0 / n,
 			_spent[what][1] / 1000.0])
+	var crowd := _world().enemy_view
+	print("[shots]   enemies animated by the script now: %d of %d" % [crowd._busy.size() if crowd._crowded else crowd.cur.size(),
+		crowd.cur.size()])
 	var heard: Array = []
 	for kind: String in _events:
 		heard.append("%s %.0f" % [kind, _events[kind] / seconds])
