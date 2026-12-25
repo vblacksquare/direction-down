@@ -457,6 +457,8 @@ func _kill_boss() -> void:
 	fight.step(60.0)
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": fight.slot}, 1.0e7, "pure", 0.0)
 	_world.enemies.clear()
+	# What it leaves behind lies in the zone too, and the interact key would take that first.
+	_world.pickups.clear()
 
 
 ## Straight to the countdown.
