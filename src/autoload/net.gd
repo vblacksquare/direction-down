@@ -10,7 +10,7 @@ extends Node
 ##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby --server-name=NAME --no-announce
 ##   --servers=/path/servers.cfg
 
-const PROTOCOL := 19
+const PROTOCOL := 20
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100

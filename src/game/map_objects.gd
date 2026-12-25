@@ -26,12 +26,16 @@ var _changed: Dictionary = {}
 var _moving: Dictionary = {}
 var world: World
 ## id -> {id, pos, kind, used, tries, wins, state (plain values, the clients get them too), busy (server: a
-## deferred deal is running), body (if solid), node (clients with visuals)}
+## deferred deal is running), visitors (server: names of the players who have opened its panel), body (if solid),
+## node (clients with visuals)}
 var list: Dictionary = {}
 ## The last line a deal said, [object id, key, values]: for tests and mods.
 var last_note: Array = []
 ## The last panel of choices opened, [object id, peer]: for tests.
 var last_panel: Array = []
+## Server: peer -> the first visit under way (_enter), {id (the object's), since (run time), had (seconds of
+## invulnerability before it), inside, after (MapObjectDef.safe_inside, safe_after)}.
+var _visits: Dictionary = {}
 
 
 func _init(p_world: World) -> void:
@@ -135,6 +139,7 @@ func _clear() -> void:
 	for id: int in list.keys():
 		_discard(id)
 	_moving.clear()
+	_visits.clear()
 
 
 func _discard(id: int) -> void:
@@ -466,8 +471,47 @@ func _offer(p: Player, object: Dictionary, def: MapObjectDef) -> void:
 		def.on_use.call(world, p, object)
 	refresh(object)
 	last_panel = [object.id, p.peer_id]
+	_enter(p, object, def)
 	if p.peer_id in world.ready_peers:
 		world._s_object_panel.rpc_id(p.peer_id, object.id)
+
+
+## The panel covers the fight, so for a while nothing hurts who opens it: at the first visit only.
+func _enter(p: Player, object: Dictionary, def: MapObjectDef) -> void:
+	# Another panel took the place of the one that was open.
+	if _visits.has(p.peer_id):
+		leave(p, _visits[p.peer_id].id)
+	# By name: one who lost the connection comes back as another peer.
+	var visitors: Dictionary = object.get_or_add("visitors", {})
+	if visitors.has(p.player_name):
+		return
+	visitors[p.player_name] = true
+	var had := float(p.motor["invuln_time"])
+	_visits[p.peer_id] = {"id": object.id, "since": world.run_time, "had": had, "inside": def.safe_inside,
+		"after": def.safe_after}
+	p.motor["invuln_time"] = maxf(had, def.safe_inside)
+
+
+## Server: a player has closed the panel of the object `id`. What was left of the safety inside gives way to that after
+## it, so closing at once gains nothing.
+func leave(p: Player, id: int) -> void:
+	if p == null or not _visits.has(p.peer_id) or _visits[p.peer_id].id != id:
+		return
+	var visit: Dictionary = _visits[p.peer_id]
+	_visits.erase(p.peer_id)
+	if not p.alive:
+		return
+	var lasted: float = world.run_time - visit.since
+	var safe := maxf(visit.after, visit.had - lasted)
+	# Past its time inside, what is left came from elsewhere and stays.
+	if lasted >= visit.inside:
+		safe = maxf(safe, float(p.motor["invuln_time"]))
+	p.motor["invuln_time"] = safe
+
+
+## Server: a player has left the match.
+func forget_peer(peer: int) -> void:
+	_visits.erase(peer)
 
 
 ## Server: a player has picked a row of an object's panel. Returns why not as a text key, "" once it is done.

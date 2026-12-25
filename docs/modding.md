@@ -3081,12 +3081,13 @@ terminal sells three cards, each once: what is bought is the buyer's and everybo
 takes a copy of a card that may be passed on and gives a random other card of the same rarity.
 
 A map object with `choose` costs nothing to use: it calls `on_use` to get ready, then the player gets a panel of
-cards, all of them buttons for mouse, keyboard or pad. Two fields make it:
+cards, all of them buttons for mouse, keyboard or pad. Two fields make it, two more keep the player safe meanwhile:
 
 | Field | Meaning |
 | --- | --- |
 | `choices` | `func(world, player, object) -> Array`, client: the rows now, from `object.state` and the player's items. A row: `{"key": int or String, "item": item id, "cost": int, "enabled": bool, "note": String, "gives": bool}` (`gives`, since API 1.22: the player gives this item away, so its numbers are those of now) |
 | `choose` | `func(world, player, object, key) -> Dictionary`, server: the player picked a row. `{"error": text key}` refuses; else it counts against `uses`, and `item` and `cost` in the result reach `report` and `object.used`. It takes the price itself. `key` comes from the client: check it |
+| `safe_inside`, `safe_after` | Since API 1.29. Seconds nothing can hurt the player from the opening of the panel (default 10), and from its closing on (default 3; it takes the place of what was left of the first). Only at the first visit of each player to each object; 0: none |
 
 ```gdscript
 # Sells an armor plate, as often as five times.
