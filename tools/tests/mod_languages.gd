@@ -1,11 +1,11 @@
 extends Node
-## The example mods speak both languages of the game: every mod of mods_src/ with Russian texts has English ones
+## Our mods speak both languages of the game: every mod of mods_src/ and of the tests with Russian texts has English ones
 ## with the same keys that take the same values, mod.json lists both and describes the mod in both. A mod that
 ## falls short is named. The game's own texts are not checked here. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_languages.gd
 
-const MODS := "res://mods_src"
+const MODS: Array[String] = ["res://mods_src", "res://tools/tests/mods"]
 
 var _failed := 0
 var _values := RegEx.create_from_string("\\{[^{}]*\\}|%[-+0-9.*]*[sdifxXcv%]|\\n")
@@ -14,18 +14,19 @@ var _russian := RegEx.create_from_string("[А-Яа-яЁё]")
 
 func _ready() -> void:
 	var checked := 0
-	for id in DirAccess.get_directories_at(MODS):
-		if FileAccess.file_exists(MODS.path_join(id).path_join("lang/ru.json")):
-			_check_mod(id)
-			checked += 1
+	for mods in MODS:
+		for id in DirAccess.get_directories_at(mods):
+			if FileAccess.file_exists(mods.path_join(id).path_join("lang/ru.json")):
+				_check_mod(mods, id)
+				checked += 1
 	if checked == 0:
-		_fail("no mod with Russian texts found in %s" % MODS)
+		_fail("no mod with Russian texts found in %s" % [MODS])
 	print("[test] mod_languages: %s, %d mods" % ["ok" if _failed == 0 else "%d failed" % _failed, checked])
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-func _check_mod(id: String) -> void:
-	var dir := MODS.path_join(id)
+func _check_mod(mods: String, id: String) -> void:
+	var dir := mods.path_join(id)
 	var ru := _read(dir.path_join("lang/ru.json"))
 	var en := _read(dir.path_join("lang/en.json"))
 	for key: String in ru:

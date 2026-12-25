@@ -1,5 +1,5 @@
 extends Node
-## Teams over the network: a real server process playing mods_src/example_arena, a bot and this client, on two teams.
+## Teams over the network: a real server process playing tools/tests/mods/example_arena, a bot and this client, on two teams.
 ## The lobby shows and takes the team, the match shows who is who, a kill of a player counts for the score on the
 ## client, the fallen come back after a countdown at their own end, the team channel stays with the team, the team is
 ## kept on reconnect, and the run is won by one team alone. Exits with code 1 if a check fails.
@@ -56,7 +56,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	Net.args["mods-dir"] = _dir
 	Net.args["mods-cfg"] = _dir.path_join("mods.cfg")
-	Net.args["mod-dev"] = "mods_src/example_arena"
+	Net.args["mod-dev"] = "tools/tests/mods/example_arena"
 	var packer := PCKPacker.new()
 	packer.pck_start(_dir.path_join("helper.pck"))
 	packer.add_file_from_buffer("res://mods/helper/mod.json",
@@ -79,7 +79,7 @@ func _run() -> void:
 	Net.welcomed.connect(func(info: Dictionary) -> void: _welcomed.append(info))
 	_lobby.start_requested.connect(_enter)
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
-	var common := ["--mods-dir=" + _dir, "--mods-cfg=" + _dir.path_join("mods.cfg"), "--mod-dev=mods_src/example_arena"]
+	var common := ["--mods-dir=" + _dir, "--mods-cfg=" + _dir.path_join("mods.cfg"), "--mod-dev=tools/tests/mods/example_arena"]
 	_spawn(["--server", "--local", "--port=%d" % _port, "--mode=example_arena", "--lobby-countdown=0",
 		"--mod-setting=example_arena.score_to_win=3", "--seed=1", "--quit-after-sec=230"] + common)
 	_check("connected", await _connect(), true)

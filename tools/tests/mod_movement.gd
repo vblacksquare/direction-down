@@ -1,6 +1,6 @@
 extends Node
 ## What a mod can do with movement: change its numbers, for everybody or by a stat, take a whole step over, and add a move of
-## its own (mods_src/example_hook) that server and client agree on however the frames arrive, also after a correction.
+## its own (tools/tests/mods/example_hook) that server and client agree on however the frames arrive, also after a correction.
 ## Its keys are in the input frame and on the settings page. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_movement.gd
@@ -16,7 +16,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("server")
-	var info := ModInfo.from_file("res://mods_src/example_hook/mod.json")
+	var info := ModInfo.from_file("res://tools/tests/mods/example_hook/mod.json")
 	Mods._activate(info)
 	_api = Mods._instances.back().api
 	_check("the example has no problems", Mods.check(), [])

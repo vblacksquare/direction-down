@@ -73,7 +73,7 @@ func _check_route() -> void:
 		["native_city", "ashen_coast"])
 	_check("... and from a planet off the route by its stage", Journey.planet_after({"stage": 1, "planet": "own_mode_only"}),
 		"ashen_coast")
-	var api := ModApi.new(ModInfo.from_file("res://mods_src/example_journey/mod.json"))
+	var api := ModApi.new(ModInfo.from_file("res://tools/tests/mods/example_journey/mod.json"))
 	api.journey(["ashen_coast", "nowhere", ""])
 	_check("a mod sets the whole route, unknown planets left out", Journey.route(), ["ashen_coast", ""])
 	_check("... and it starts there", _world.stages.choose("run").planet, "ashen_coast")

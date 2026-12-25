@@ -1,6 +1,6 @@
 extends Node
 ## The promise to mods (StableApi): every listed member exists, with the arguments docs/stable-api.md gives, and the game's
-## own mods, the examples and the template use nothing of the world that is not listed. Exits with code 1 if a check fails.
+## own mods, those of the tests and the template use nothing of the world that is not listed. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/stable_api.gd
 
@@ -25,7 +25,7 @@ func _ready() -> void:
 	var doc := FileAccess.get_file_as_string("res://docs/stable-api.md")
 	_check("the code is as documented", doc.contains(StableApi.tables()), true)
 	var strange: Array[String] = []
-	for dir in ["res://mods", "res://mods_src", "res://templates"]:
+	for dir in ["res://mods", "res://mods_src", "res://tools/tests/mods", "res://templates"]:
 		_scan(dir, strange)
 	_check("our own mods keep to it", strange, [])
 	print("[test] stable_api: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))

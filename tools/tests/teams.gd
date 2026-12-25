@@ -1,7 +1,7 @@
 extends Node
 ## Teams of players on a real server-side World (ModApi.team, World.set_team, World.hostile): who hurts and heals whom,
 ## allies and shots by team, chains, items, revives and gold, "player.killed", "player.place", World.respawn, the winner
-## of a run, and dealing players into teams. Also loads mods_src/example_arena and plays its rules. Exits with code 1 if
+## of a run, and dealing players into teams. Also loads tools/tests/mods/example_arena and plays its rules. Exits with code 1 if
 ## a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/teams.gd
@@ -29,7 +29,7 @@ func _ready() -> void:
 	var info := ModInfo.new()
 	info.id = "test"
 	_api = ModApi.new(info)
-	Mods._activate(ModInfo.from_file("res://mods_src/example_arena/mod.json"))
+	Mods._activate(ModInfo.from_file("res://tools/tests/mods/example_arena/mod.json"))
 	_register()
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	Hooks.on("player.killed", func(ctx: Dictionary) -> void:

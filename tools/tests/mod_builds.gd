@@ -26,7 +26,7 @@ func _ready() -> void:
 	Settings.load_file("user://mod_builds_%d.cfg" % OS.get_process_id())
 	Mods.load_all("client")
 	InputSetup.apply()
-	_api = ModApi.new(ModInfo.from_file("res://mods_src/example_shock/mod.json"))
+	_api = ModApi.new(ModInfo.from_file("res://tools/tests/mods/example_shock/mod.json"))
 	_register()
 	_world = World.new()
 	add_child(_world)
@@ -57,8 +57,8 @@ func _register() -> void:
 	Hooks.on("chest.roll", func(ctx: Dictionary) -> void:
 		_rolled_for.append(ctx.player))
 	# The example mod, registered the way the loader would.
-	_example = preload("res://mods_src/example_shapeshifter/main.gd").new()
-	_example.api = ModApi.new(ModInfo.from_file("res://mods_src/example_shapeshifter/mod.json"))
+	_example = preload("res://tools/tests/mods/example_shapeshifter/main.gd").new()
+	_example.api = ModApi.new(ModInfo.from_file("res://tools/tests/mods/example_shapeshifter/mod.json"))
 	_example._mod_init()
 	Hooks.on("heal.before", func(ctx: Dictionary) -> void:
 		if not _listening:

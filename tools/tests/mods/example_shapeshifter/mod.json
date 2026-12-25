@@ -1,0 +1,13 @@
+{
+	"id": "example_shapeshifter",
+	"name": "Example: Shapeshifter",
+	"version": "1.2.0",
+	"author": "Direction Down",
+	"api": "1.26",
+	"side": "both",
+	"tags": ["character", "ability", "transform", "haste"],
+	"entry": "main.gd",
+	"languages": ["ru", "en"],
+	"description": {"ru": "Герой с двумя обликами: набрав эссенцию, превращается в шагающую машину.",
+		"en": "A hero with two forms: with enough essence they turn into a walking machine."}
+}

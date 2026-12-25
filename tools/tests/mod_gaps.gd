@@ -1,7 +1,7 @@
 extends Node
 ## What a mod can do with definitions and hooks alone: a damage type of its own, a planet's bosses, boss phases that
 ## are not skipped, objectives, a currency and prices in it, a page of its own, a part of the HUD, stats in
-## definitions, passing items, the end screen; and the two example mods that do it (mods_src/example_relay and
+## definitions, passing items, the end screen; and the two example mods that do it (tools/tests/mods/example_relay and
 ## example_echoes). The server's side on a world of its own. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_gaps.gd
@@ -36,13 +36,13 @@ func _ready() -> void:
 func _mod(id: String) -> ModApi:
 	var info := ModInfo.new()
 	info.id = id
-	info.dir = "res://mods_src".path_join(id)
+	info.dir = "res://tools/tests/mods".path_join(id)
 	return ModApi.new(info)
 
 
 func _example(id: String) -> void:
-	var info := ModInfo.from_file("res://mods_src/%s/mod.json" % id)
-	info.dir = "res://mods_src/" + id
+	var info := ModInfo.from_file("res://tools/tests/mods/%s/mod.json" % id)
+	info.dir = "res://tools/tests/mods/" + id
 	var api := ModApi.new(info)
 	Mods._load_translations(info)
 	var mod: ModBase = load(info.dir.path_join(info.entry)).new()

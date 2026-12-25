@@ -4,7 +4,7 @@
     python3 tools/ci/check_sounds.py        (exits with 1 and names them)
 
 A sound has to come from a recipe in tools/sounds/ (its recordings are in the public domain, tools/sounds/recordings.tsv)
-or from the music, which is our own. Example mods keep theirs in mods_src/.
+or from the music, which is our own. Mods keep theirs in mods_src/.
 """
 
 import ast

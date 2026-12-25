@@ -1,4 +1,4 @@
-"""The model of mods_src/example_looks: a small textured beast whose parts are moved by ordinary animation clips
+"""The model of tools/tests/mods/example_looks: a small textured beast whose parts are moved by ordinary animation clips
 (idle, walk, attack, death), to show that a mod's enemy needs no baking (api.model_view).
 
 Usage: blender --background --python tools/blender/example_beast.py
@@ -10,7 +10,7 @@ import os
 import bpy
 from mathutils import Vector
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mods_src", "example_looks", "beast.glb")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "mods", "example_looks", "beast.glb")
 FPS = 24
 
 

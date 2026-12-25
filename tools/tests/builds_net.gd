@@ -68,7 +68,7 @@ func _ready() -> void:
 	Net.args["mods-dir"] = _dir.path_join("mods")
 	Net.args["mods-cfg"] = _dir.path_join("mods.cfg")
 	# The example of a form runs beside it.
-	Net.args["mod-dev"] = _dir.path_join("mod") + ",mods_src/example_shapeshifter"
+	Net.args["mod-dev"] = _dir.path_join("mod") + ",tools/tests/mods/example_shapeshifter"
 	Mods.load_all("client")
 	InputSetup.apply()
 	InputSetup.apply_mods()

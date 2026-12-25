@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gives the repositories of the example mods the GitHub topics they are found by: direction-down-mod, which puts a
+"""Gives the repositories of our mods the GitHub topics they are found by: direction-down-mod, which puts a
 mod on the list of mods, and the "tags" of its mod.json.
 
     python3 tools/mod_topics.py [mod id ...]            says which calls it would make

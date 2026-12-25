@@ -28,10 +28,10 @@ func _physics_process(_delta: float) -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## The example mod from mods_src/, loaded the way the game loads a mod.
+## The example mod from tools/tests/mods/, loaded the way the game loads a mod.
 func _check_example() -> void:
-	var info := ModInfo.from_file("res://mods_src/example_shock/mod.json")
-	info.dir = "res://mods_src/example_shock"
+	var info := ModInfo.from_file("res://tools/tests/mods/example_shock/mod.json")
+	info.dir = "res://tools/tests/mods/example_shock"
 	_activate(info)
 	_check("the example mod has no problems", Mods.check(), [])
 
