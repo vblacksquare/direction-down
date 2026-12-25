@@ -5,12 +5,14 @@ class_name Binds
 
 const ABILITY_PREFIX := "ability_"
 ## Actions that are only read in one place of the game share their gamepad button with others: action -> place.
-const PAD_CONTEXT := {"drop_item": "sheet", "zone_confirm": "zone", "zone_cancel": "zone"}
+const PAD_CONTEXT := {"drop_item": "sheet", "sheet_prev": "sheet", "sheet_next": "sheet", "zone_confirm": "zone", "zone_cancel": "zone"}
 ## Gamepad buttons a definition (AbilityDef.pad, ActionDef.pad) may ask for.
 const PAD_NAMES := {"a": JOY_BUTTON_A, "b": JOY_BUTTON_B, "x": JOY_BUTTON_X, "y": JOY_BUTTON_Y,
 	"lb": JOY_BUTTON_LEFT_SHOULDER, "rb": JOY_BUTTON_RIGHT_SHOULDER, "l3": JOY_BUTTON_LEFT_STICK,
 	"r3": JOY_BUTTON_RIGHT_STICK, "view": JOY_BUTTON_BACK, "dpad_up": JOY_BUTTON_DPAD_UP,
 	"dpad_down": JOY_BUTTON_DPAD_DOWN, "dpad_left": JOY_BUTTON_DPAD_LEFT, "dpad_right": JOY_BUTTON_DPAD_RIGHT}
+## The arrow keys are drawn, not named in the engine's English.
+const ARROWS := {KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓"}
 const PAD_TRIGGERS := {"lt": JOY_AXIS_TRIGGER_LEFT, "rt": JOY_AXIS_TRIGGER_RIGHT}
 ## A stick or trigger pushed this far counts when a binding is chosen.
 const PAD_CHOOSE := 0.6
@@ -110,6 +112,8 @@ static func same(a: InputEvent, b: InputEvent) -> bool:
 static func text(e: InputEvent) -> String:
 	if e is InputEventKey:
 		var code := (e as InputEventKey).physical_keycode
+		if code in ARROWS:
+			return ARROWS[code]
 		# A key that writes a sign is named by the sign ("`"), not by the engine's word for it ("QuoteLeft").
 		if code > KEY_SPACE and code < 127:
 			return String.chr(code)

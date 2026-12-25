@@ -740,7 +740,12 @@ api.item({"id": "my_focus", "rarity": "green", "mana_stats": {"move_speed_pct": 
 
 Press Tab in the game for the character sheet: the main and the changed stats, the items and the effects, each told about
 in full when the cursor is on it, as are the abilities on the HUD's bar beside it (hook `sheet.tip` changes these texts). Hold Alt for the same tips over the abilities, passives and
-items on the HUD, the effects over the health and the barrier. An item whose owner's damage leaves status effects names them in `hit_effects`, `{effect id: stacks}`:
+items on the HUD, the effects over the health and the barrier. With more than one player in the match the sheet also
+shows the others, living and dead: the arrows over the stats (← → or LB / RB, actions `sheet_prev` and `sheet_next`)
+turn it to their stats, items and effects, with their purse at the top and their abilities on the bar, all to be looked at
+only. In a team mode those of another team are listed only under the rule `team_health`. The health stays one's own, or
+the watched player's; `world.hud.sheet_player()` says whose sheet it is (since API 1.30), and `sheet.tip` gives that player for a tip about
+them. An item whose owner's damage leaves status effects names them in `hit_effects`, `{effect id: stacks}`:
 its tip and those of the owner's abilities with a `reach` describe them (your code applies them). Item descriptions are built from data:
 
 - each entry of `stats` becomes a line "Armor +30 (+10 per copy)" (`flag` stats are left out: say what they do in
@@ -4762,7 +4767,9 @@ is over, and emits `player.revived`. The run ends when the last living player di
 handlers, so one of them can still revive.
 
 `player.spectating` tells when a player starts to watch. Someone who joins a run late spectates the same way
-(no body, `Player.waiting` is true) and `revive_player` brings them in too. Spectators are not counted as
+(no body, `Player.waiting` is true) and `revive_player` brings them in too. Meanwhile the HUD is the watched player's:
+health, purse, items, effects and abilities (`world.hud.seen_player()`), while `hud.update` still tells of the local one.
+The sheet can be turned to any other player (`world.hud.sheet_player()`, see [Stats and item texts](#stats-and-item-texts); since API 1.30). Spectators are not counted as
 players by the director. The `players` of `difficulty.compute`, and boss health and summons, count everyone
 taking part in the run, dead ones included, but not late joiners who only watch; its `value` never falls
 during a run unless a handler lowers it.

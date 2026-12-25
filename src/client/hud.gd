@@ -100,6 +100,8 @@ var _hint: InkPanel
 var _first_hints: FirstHints
 var _captions: Captions
 var _crosshair: Control
+## What it stands on, with the marks round it: the crosshair itself may be a mod's, elsewhere.
+var _aim: Control
 var _crosshair_look: Array = []
 var _price_turn := 0
 var _hint_label: Label
@@ -121,10 +123,19 @@ var _tip: HoverTip
 var _freed_mouse := false
 ## Hidden while the sheet is open: its panels take their place and say the same.
 var _covered: Array[Control] = []
-## What a player sees of the watched teammate while not alive, instead of their own vitals.
+## Why a player who is not alive only watches, and whom.
 var spectator_panel: SpectatorPanel
-## The parts that show the local player's own body, hidden while spectating.
+## The parts that show the body of the player whose screen this is, hidden while there is none.
 var _own: Array[Control] = []
+## Whose health, purse, cards and abilities are shown: the local player, or the one they watch (seen_player), and what
+## these were when they were last listed; a remote player's change without a call.
+var _seen: Player
+var _seen_kit: Array = []
+## The player chosen on the sheet with its arrows (a peer id), 0: the sheet is of seen_player.
+var _sheet_pick := 0
+## Whose abilities are on the bar, the open sheet's player (shown_player), and what they were.
+var _shown: Player
+var _shown_kit: Array = []
 ## The end of the run, over everything else of the HUD.
 var run_screen: RunSummaryScreen
 ## The end of a run is playing (RunEnding): the HUD is out of sight. The votes told meanwhile: [ready, total, seconds
@@ -384,6 +395,7 @@ func _ready() -> void:
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.draw.connect(draw_crosshair.bind(lines))
 	_crosshair = lines
+	_aim = crosshair
 	crosshair.add_child(lines)
 	_charge = HudWidgets.ChargeArc.new()
 	crosshair.add_child(_charge)
@@ -427,7 +439,7 @@ func _ready() -> void:
 	spectator_panel = SpectatorPanel.new()
 	_pin(spectator_panel, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 	root.add_child(spectator_panel)
-	_own.assign([vitals, _abilities, crosshair])
+	_own.assign([vitals, _abilities])
 
 	_first_hints = FirstHints.new()
 	_pin(_first_hints, Control.PRESET_CENTER_BOTTOM, Vector2(0, -24), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
@@ -440,6 +452,7 @@ func _ready() -> void:
 	_sheet = StatSheet.new()
 	_sheet.difficulty_tip = threat_tip
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
+	_sheet.cycle_requested.connect(cycle_sheet)
 	root.add_child(_sheet)
 	_tip = HoverTip.new()
 	root.add_child(_tip)
@@ -554,6 +567,7 @@ func _arrange() -> void:
 	_arrange_top()
 	_arrange_level()
 	_arrange_bottom(vitals)
+	_arrange_spectator(vitals)
 
 
 ## The item strip: large icons while there are few, smaller and wider as they come, short of the boss's health
@@ -634,6 +648,17 @@ func _arrange_level() -> void:
 			var high := rows.offset_bottom - rows.offset_top
 			rows.offset_top = up - high * 0.5
 			rows.offset_bottom = up + high * 0.5
+
+
+## Who is watched, between their health and their abilities, or over both when it does not fit there.
+func _arrange_spectator(vitals: Control) -> void:
+	if not spectator_panel.visible or (_parts["spectator"] as HudPart).moved():
+		return
+	var gap := _bottom_gap(vitals)
+	var wide := spectator_panel.get_combined_minimum_size().x
+	var fits := not vitals.visible or wide <= gap.y - gap.x
+	_lift(spectator_panel, -24.0 if fits else -(maxf(vitals.size.y, _abilities.size.y) + 24.0))
+	_slide(spectator_panel, _into(gap, wide) if fits and vitals.visible else 0.0)
 
 
 ## Over the bottom middle, from below: the newcomer's hint, the picked up card, the captions of sounds.
@@ -823,9 +848,11 @@ func _update(delta: float) -> void:
 	_elite_tag.update(world, enemy_bars)
 	if world.boss_view:
 		_update_boss_bars()
-	var p := world.local_player
-	if p == null:
+	var me := world.local_player
+	if me == null:
 		return
+	var p := seen_player()
+	_follow_seen(p)
 	var max_hp: float = p.stats["max_health"]
 	var barrier: float = p.barrier[0] + p.barrier[1] + p.barrier[2]
 	_hp_bar.set_values(p.hp, max_hp, barrier, delta)
@@ -842,10 +869,10 @@ func _update(delta: float) -> void:
 	for id: String in _currency_labels:
 		var amount := int(world.currencies.of(p, id))
 		(_purses[id] as PurseCount).update(amount, delta, amount > 0 or (Content.currencies[id] as CurrencyDef).always)
-	_update_abilities(p, delta)
 	_effects.update(p.effects)
 	_update_combat(p, barrier, delta)
 	_update_sheet(p)
+	_update_abilities(p, delta)
 	if world.evacuation_view:
 		_evacuation_bar.update(world.evacuation_view, world.view_player())
 		_evacuation_bar.visible = _evacuation_bar.visible and not _sheet.visible
@@ -853,25 +880,26 @@ func _update(delta: float) -> void:
 		_flight_bar.update(world.flight_view, world.view_player())
 		_flight_bar.visible = _flight_bar.visible and not _sheet.visible
 	spectator_panel.update(world)
-	_first_hints.update(world, p, _sheet.visible or menu_open or world.run_over, delta)
+	_first_hints.update(world, me, _sheet.visible or menu_open or world.run_over, delta)
 	if menu_open:
 		_pickup.visible = false
 	_update_under_title()
 	for c in _own:
 		c.visible = p.alive
-	var use_text := InteractHint.text(world, p)
-	_hint.visible = use_text != "" and p.alive and not world.run_over and not _trading
+	_aim.visible = me.alive
+	var use_text := InteractHint.text(world, me)
+	_hint.visible = use_text != "" and me.alive and not world.run_over and not _trading
 	if _hint.visible:
 		_hint_label.text = use_text.to_upper()
-	var fallen := Revival.nearest(world, p)
+	var fallen := Revival.nearest(world, me)
 	_hint_bar.visible = fallen != null and fallen.revive_progress > 0.0
 	if fallen:
 		_hint_bar.set_ratio(fallen.revive_progress)
-	var boss_prompt := world.boss_view.prompt(p) if world.boss_view and fallen == null else ""
+	var boss_prompt := world.boss_view.prompt(me) if world.boss_view and fallen == null else ""
 	if boss_prompt != "":
 		_hint.visible = true
 		_hint_label.text = boss_prompt.to_upper()
-	if p.zone_aim and p.zone_aim.active():
+	if me.zone_aim and me.zone_aim.active():
 		_hint.visible = true
 		_hint_label.text = (tr("HUD_ZONE_HINT") % [Binds.hint(ZoneAim.CONFIRM),
 			Binds.hint(ZoneAim.CANCEL)]).to_upper()
@@ -885,7 +913,86 @@ func _update(delta: float) -> void:
 	_center.text = _center.text.to_upper()
 	_center_band.visible = _center.text != ""
 	if Hooks.has_handlers("hud.update"):
-		_emit_update(p)
+		_emit_update(me)
+
+
+## Whose screen this is: the local player's, or that of the one they watch while not alive, unless it is another
+## team's, whose health is not told.
+func seen_player() -> Player:
+	var p := world.view_player() if world else null
+	return p if p == null or p.is_local or TeammateInfo.health_shown(p) else world.local_player
+
+
+## Whose sheet is up while it is open: the one chosen with the arrows, else seen_player(). Also a player who may be
+## chosen no more (gone, or of another team now) gives way to that one.
+func sheet_player() -> Player:
+	var picked: Player = world.players.get(_sheet_pick) if _sheet_pick != 0 else null
+	if picked == null or not TeammateInfo.health_shown(picked):
+		_sheet_pick = 0
+		return seen_player()
+	return picked
+
+
+## Whose cards and abilities the sheet and the ability bar are about: the health and the purse stay seen_player's.
+func shown_player() -> Player:
+	return sheet_player() if _sheet.visible else seen_player()
+
+
+## The peer ids of the players whose sheet may be looked at, in order.
+func sheet_players() -> Array:
+	var ids: Array = world.players.keys().filter(
+		func(id: int) -> bool: return TeammateInfo.health_shown(world.players[id]))
+	ids.sort()
+	return ids
+
+
+## The open sheet of the next player (step 1) or the one before (-1).
+func cycle_sheet(step: int) -> void:
+	var ids := sheet_players()
+	if not _sheet.visible or ids.size() < 2:
+		return
+	var next: int = ids[posmod(ids.find(sheet_player().peer_id) + step, ids.size())]
+	# Back at one's own place: the sheet goes with seen_player again.
+	_sheet_pick = 0 if next == seen_player().peer_id else next
+	_follow_shown()
+	_update_switcher()
+
+
+func _update_switcher() -> void:
+	var p := sheet_player()
+	var ids := sheet_players()
+	_sheet.set_switcher(p, ids.find(p.peer_id), ids.size())
+
+
+## What a remote player's list and bar are made of; it changes without a call. The local player's own says so.
+static func _kit(p: Player) -> Array:
+	return [] if p.is_local else [p.items.hash(), p.ability_state.keys().hash(), p.character]
+
+
+## Lists anew when the sheet or the bar is about somebody else now, or about something else of theirs.
+func _follow_shown() -> void:
+	var p := shown_player()
+	if p != _shown or _kit(p) != _shown_kit:
+		refresh_items()
+
+
+## Another's screen instead of the one before: nothing that differs between the two has just happened to anybody.
+func _follow_seen(p: Player) -> void:
+	var kit := _kit(p)
+	if p == _seen and kit == _seen_kit:
+		return
+	if p != _seen:
+		_life_shown = -1.0
+		_last_life = -1.0
+		_last_charges.clear()
+		_hp_bar.forget()
+		for purse: PurseCount in _purses.values():
+			purse.forget()
+	var first := _seen == null
+	_seen = p
+	_seen_kit = kit
+	if not first or not p.is_local:
+		refresh_items()
 
 
 func _update_level(p: Player, delta: float) -> void:
@@ -894,7 +1001,7 @@ func _update_level(p: Player, delta: float) -> void:
 	_xp_bar.set_color(UiStyle.gold.lerp(UiStyle.bone, minf(_xp_flare, 1.0)))
 	_xp_label.text = tr("HUD_LEVEL") % p.hero_level
 	_level_cards.world = world
-	_level_cards.update(p, _sheet.visible or menu_open or world.run_over, _root.size.y < SMALL_CANVAS, delta)
+	_level_cards.update(world.local_player, _sheet.visible or menu_open or world.run_over, _root.size.y < SMALL_CANVAS, delta)
 
 
 ## The hero has reached this level: the bar flares up. What there is to choose comes with the offer.
@@ -1015,12 +1122,17 @@ func _update_sheet(p: Player) -> void:
 	if menu_open or console_open or world.run_over:
 		_sheet_on = false
 	var sheet := _sheet_on
-	if sheet and not _sheet.visible:
-		_sheet.refresh(p)
+	var opened := sheet and not _sheet.visible
 	_sheet.visible = sheet
+	if not sheet:
+		_sheet_pick = 0
+	_follow_shown()
+	var shown := shown_player()
+	if opened:
+		_sheet.refresh(shown)
 	var pointing := sheet or (Input.is_action_pressed("show_cursor") and not menu_open and not console_open
 		and not world.run_over)
-	_free_mouse(pointing, p)
+	_free_mouse(pointing, world.local_player)
 	for c in _covered:
 		c.visible = not sheet
 	enemy_bars.visible = not sheet
@@ -1039,21 +1151,40 @@ func _update_sheet(p: Player) -> void:
 		_pad.reset()
 	var spot := []
 	if sheet:
-		_sheet.update(p)
-		var owned := _gold_label.text
-		for id: String in _currency_labels:
-			if (_currency_labels[id] as Label).visible:
-				owned += "  ·  " + (_currency_labels[id] as Label).text
-		_sheet.set_run(owned, _timer_label.text, _difficulty_label.text, _difficulty_label.get_theme_color("font_color"))
+		_sheet.update(shown)
+		_update_switcher()
+		_sheet.set_run(_owned(shown, p), _timer_label.text, _difficulty_label.text,
+			_difficulty_label.get_theme_color("font_color"))
 		_sheet.hover(at)
+	# A click on an arrow is not a shot as well.
+	Gamepad.click_on_sheet = sheet and not Gamepad.active and _sheet.on_arrow(at)
 	if pointing:
 		spot = _pointed(at)
 		if not spot.is_empty():
-			Hooks.emit("sheet.tip", {"player": p, "tip": spot[0]})
+			var about := shown if _sheet.covers(at) or _abilities.get_global_rect().has_point(at) else p
+			Hooks.emit("sheet.tip", {"player": about, "tip": spot[0]})
 	if spot.is_empty():
 		_tip.point({}, Rect2())
 	else:
 		_tip.point(spot[0], spot[1], spot[2])
+
+
+## The purse of `p` as the sheet writes it; `seen`: whose purse the HUD counts, its numbers roll the same there.
+func _owned(p: Player, seen: Player) -> String:
+	var parts := PackedStringArray()
+	if p == seen:
+		parts.append(_gold_label.text)
+		for id: String in _currency_labels:
+			if (_currency_labels[id] as Label).visible:
+				parts.append((_currency_labels[id] as Label).text)
+	else:
+		parts.append(tr("HUD_GOLD") % int(p.gold))
+		for id: String in _currency_labels:
+			var def: CurrencyDef = Content.currencies[id]
+			var amount := int(world.currencies.of(p, id))
+			if amount > 0 or def.always:
+				parts.append("%s %d" % [tr(def.name_key), amount])
+	return "  ·  ".join(parts)
 
 
 ## What the gamepad's cursor goes over.
@@ -1098,7 +1229,7 @@ func _free_mouse(on: bool, p: Player) -> void:
 ## Puts the crosshair at a point of the screen, for a camera whose middle is not where the hero aims (ViewControl);
 ## null: back to the middle.
 func place_crosshair(at: Variant) -> void:
-	var holder := _crosshair.get_parent() as Control
+	var holder := _aim
 	if at is Vector2:
 		if _crosshair_home == null:
 			_crosshair_home = holder.position
@@ -1122,7 +1253,7 @@ func _pointed(at: Vector2) -> Array:
 	for entry: Control in _tips:
 		if entry.is_visible_in_tree() and entry.get_global_rect().has_point(at):
 			return [(_tips[entry] as Callable).call(), entry.get_global_rect(), false]
-	var p := world.local_player if world else null
+	var p := seen_player()
 	if p == null:
 		return []
 	var danger: Control = (_parts["difficulty"] as HudPart).control
@@ -1145,7 +1276,8 @@ func _update_combat(p: Player, barrier: float, delta: float) -> void:
 	var life := p.hp + barrier
 	if _last_life >= 0.0 and life < _last_life - 0.01 and p.alive:
 		_combat_left = COMBAT_HOLD
-		var enemy: Variant = world.bot_find_enemy(p.position)
+		# Another's camera looks elsewhere than they do.
+		var enemy: Variant = world.bot_find_enemy(p.position) if p.is_local else null
 		if enemy != null and p.position.distance_to(enemy) < HIT_RANGE:
 			var fwd := PlayerMotor.aim_dir(p.yaw, 0.0)
 			var right := fwd.cross(Vector3.UP)
@@ -1188,12 +1320,10 @@ func _retext() -> void:
 
 
 func refresh_items() -> void:
-	if _sheet.visible and world.local_player:
-		_sheet.refresh(world.local_player)
 	for c in _items_box.get_children():
 		c.queue_free()
 	_tips.clear()
-	var p := world.local_player
+	var p := seen_player()
 	if p == null:
 		return
 	var shown := Content.visible_items(p.items)
@@ -1203,9 +1333,11 @@ func refresh_items() -> void:
 		_items_box.add_child(icon)
 		var count := int(shown[item_id])
 		_tips[icon] = func() -> Dictionary: return HoverTip.of_item(def, count, "", p.stats)
-	_refresh_abilities(p)
+	_shown = shown_player()
+	_shown_kit = _kit(_shown)
+	_refresh_abilities(_shown)
 	if _sheet.visible:
-		_sheet.refresh(p)
+		_sheet.refresh(_shown)
 
 
 ## The band at the bottom: the item's icon, name in its rarity colour, its short phrase and what it raised by how much.
@@ -1268,7 +1400,8 @@ func _refresh_abilities(p: Player) -> void:
 	var has_movement := false
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
-		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.tag_text(id), int(levels.get(id, 1)))
+		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.tag_text(id) if p.is_local else "", int(levels.get(id, 1)))
+		slot.owner_player = p
 		_bar_entries.append(slot)
 		if def.movement:
 			_movement.add_child(slot)
@@ -1305,15 +1438,17 @@ func _add_passives(p: Player) -> void:
 		_tips[icon] = HoverTip.of_skill.bind(def, level)
 
 
-func _update_abilities(p: Player, delta: float) -> void:
+## `seen`: whose weapon winds up round the crosshair. The bar is of _shown.
+func _update_abilities(seen: Player, delta: float) -> void:
+	var charge := 0.0
+	for id: String in seen.ability_state:
+		var held := (Content.abilities[id] as AbilityDef).weapon
+		if held and held.winding(seen.ability_state[id]):
+			charge = held.charge_of(float(seen.ability_state[id][WeaponDef.GAUGE]))
+	_charge.show_charge(charge, delta)
+	var p := _shown
 	var out := Abilities.weapon_out(p.ability_state)
 	var winding := Abilities.winding(p.ability_state)
-	var charge := 0.0
-	for id: String in p.ability_state:
-		var w := (Content.abilities[id] as AbilityDef).weapon
-		if w and w.winding(p.ability_state[id]):
-			charge = w.charge_of(float(p.ability_state[id][WeaponDef.GAUGE]))
-	_charge.show_charge(charge, delta)
 	var levels := Abilities.owned(p.items)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)

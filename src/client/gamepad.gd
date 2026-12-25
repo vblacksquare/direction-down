@@ -27,6 +27,8 @@ static var player: Player
 static var sprint_latched := false
 ## Something else reads the camera stick now (the wheel of phrases).
 static var camera_held := false
+## The mouse is over an arrow of the open sheet: a click there is not the left button's action as well.
+static var click_on_sheet := false
 ## Gamepad inputs a screen or the wheel used up, until they are let go: token -> physics frame it was let go, or -1.
 static var _taken: Dictionary = {}
 
@@ -127,6 +129,10 @@ static func taken(action: String) -> bool:
 	# A mod has the hero's input (World.capture_input).
 	if InputCapture.blocks(action):
 		return true
+	if click_on_sheet:
+		var bound := Binds.event_of(action) as InputEventMouseButton
+		if bound and bound.button_index == MOUSE_BUTTON_LEFT:
+			return true
 	# On the open sheet the button that drops an item does nothing else.
 	if active and is_instance_valid(player) and player.sheet_open and Binds.PAD_CONTEXT.get(action, "") != "sheet" \
 			and Binds.same(Binds.pad_of(action), Binds.pad_of("drop_item")):

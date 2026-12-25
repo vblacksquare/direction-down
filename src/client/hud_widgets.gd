@@ -41,6 +41,12 @@ class VitalBar:
 			_drawn = now
 			queue_redraw()
 
+	## Somebody else's health from now on: what is gone from it is no news.
+	func forget() -> void:
+		value = 0.0
+		trail = 0.0
+		_trail_wait = 0.0
+
 	func is_low() -> bool:
 		return value < max_value * HudStyle.LOW_HP
 
@@ -430,13 +436,17 @@ class AbilitySlot:
 	const BRIEF := 1.0
 
 	var def: AbilityDef
+	## Whose ability it is, for its own gauge (AbilityDef.gauge).
+	var owner_player: Player
 	var _box: Control
+	## Empty on the screen of a player who is only watched: there is nothing to press.
 	var _key := ""
 	var _tex: Texture2D
 	var _mono := ""
 	var _level := ""
 	var _level_number := 1
-	var _charges := 0
+	## -1 until the first update: a slot just made has nothing that comes back.
+	var _charges := -1
 	var _max_charges := 1
 	var _cd := 0.0
 	var _no_mana := false
@@ -476,15 +486,15 @@ class AbilitySlot:
 		_max_charges = int(state[2])
 		_gauge = float(state[WeaponDef.GAUGE]) if def.weapon else 0.0
 		_own_gauge = {}
-		if def.gauge.is_valid() and is_instance_valid(Gamepad.player):
-			var shown: Variant = def.gauge.call(Gamepad.player)
+		if def.gauge.is_valid() and is_instance_valid(owner_player):
+			var shown: Variant = def.gauge.call(owner_player)
 			if shown is Dictionary:
 				_own_gauge = shown
 		_cost = def.mana_cost if cost < 0.0 else cost
 		_whole = Abilities.recharge_length(state, def)
 		_no_mana = mana < _cost
 		# Not for weapons, whose charge is back with every swing.
-		if _charges > had and is_inside_tree() and not (def.weapon or def.attack or def.cooldown < BRIEF):
+		if _charges > had and had >= 0 and is_inside_tree() and not (def.weapon or def.attack or def.cooldown < BRIEF):
 			_snap = 1.0
 			if Settings.values.flashes:
 				_flash = 1.0
@@ -571,6 +581,8 @@ class AbilitySlot:
 		HudWidgets.outlined(_box, Vector2((SIZE - w) * 0.5, SIZE * 0.5 + font_size * 0.35), text, font_size, color)
 
 	func _draw_key(usable: bool) -> void:
+		if _key == "":
+			return
 		var font := HudStyle.display()
 		var font_size := 16
 		# A long name of a key gets smaller letters: the tag must not reach the next slot.

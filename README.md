@@ -94,13 +94,13 @@ godot --path . -- --connect=127.0.0.1:27015 --perf
 
 Heroes: Navij the spearman (`navij`), Hex (`hex`), a six-legged machine that runs on walls and ceilings (it walks into a wall to take hold of it, Space pushes off, Ctrl lets go; it has no sprint, slide or dash and leaps instead), and Ruda, the mage of fire and blood (`ruda`), who floats (hold Space to rise, Ctrl to sink; no sprint, slide or dash) and has spells instead of a basic attack.
 
-Controls: WASD, mouse, Space jump, walking turns into a run by itself after a moment (Shift: at once), Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab opens and closes the character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
+Controls: WASD, mouse, Space jump, walking turns into a run by itself after a moment (Shift: at once), Ctrl crouch (land with it held to slide), Q strafe, LMB / RMB the character's weapons, R reload, E open chest, barrel or crate / take an item / wake the boss, Tab opens and closes the character sheet (you keep running, the cursor is free: point at an item, ability, stat or effect for its details; G drops one copy of the item under it; with others in the match ◀ ▶ over the stats, or the ← → keys, show their sheets, to look at only), Alt (hold) the cursor without the sheet, for the details of the abilities, passives and items on the HUD, P pause / unpause, ` console, Esc menu.
 Abilities from items take Q, F, C, V, then 1–9.
 
 Gamepad (all of it can be rebound, and the game shows the pad's buttons once the pad is used): left stick move, right
 stick camera, A jump, B crouch, X open / take / wake, L3 sprint, R3 reload, RT / LT the weapons (they also place and
 cancel an aimed ability), RB and Y abilities, LB (hold) the ability wheel with everything that has no button, View the
-character sheet (X drops an item there), d-pad up pause, Start menu. Menus work with the d-pad, A, B and the bumpers.
+character sheet (X drops an item there, LB / RB show another player's), d-pad up pause, Start menu. Menus work with the d-pad, A, B and the bumpers.
 Settings has the stick sensitivity, dead zones, swapped sticks, aim assist and rumble. So far it has only been tried
 with simulated input.
 
