@@ -153,6 +153,16 @@ static func winding(state: Dictionary) -> bool:
 	return false
 
 
+## Whether the body is busy throwing: a throwing weapon is held back, or let go of and not out of the hand yet. The other
+## hand is free again as soon as it flies.
+static func throwing(state: Dictionary) -> bool:
+	for id: String in state:
+		var w := (Content.abilities[id] as AbilityDef).weapon
+		if w and w.kind == "throwing" and (w.winding(state[id]) or w.leaves_in(state[id]) > 0.0):
+			return true
+	return false
+
+
 ## The share of its walking speed the body keeps while its weapon is drawn (WeaponDef.charge_move).
 static func move_mult(state: Dictionary) -> float:
 	var mult := 1.0

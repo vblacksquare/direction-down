@@ -1,7 +1,7 @@
 extends Node
 ## The thrown spears. Server: one leaves the hand after the wind-up, goes through what it kills and sticks in the first
 ## body that lives or in the level; the next has to be taken in hand first, and the reload brings all of them back.
-## Until there is one in the hand nothing that needs it goes off, and the throw does not slow the player. Client: each
+## Until there is one in the hand no other is thrown, while the other abilities go on, and the throw does not slow the player. Client: each
 ## is drawn from the hand to where it stuck and back, the hand is empty meanwhile, and the poses keep the shaft in the
 ## left hand. Exits with code 1 if a check fails.
 ##
@@ -228,14 +228,39 @@ func _check_refused() -> void:
 	_tick(p, [])
 	var shots := int(_world.counters.abilities.get("hand_bolt", 0))
 	var throws := int(_world.counters.abilities.get("spear_throw", 0))
-	var dashes := int(_world.counters.abilities.get("dash", 0))
-	for i in 20:
+	var dashes := 0
+	var early := 0
+	while int(_world.counters.abilities.get("hand_bolt", 0)) == shots and early < 60:
+		_check("no bolt before the throw is out of the hand", Abilities.throwing(p.ability_state), true)
+		_tick(p, ["hand_bolt"])
+		early += 1
+	_check("... and at once when it is", [early > 1, Abilities.throwing(p.ability_state), Abilities.hand_empty(p.ability_state)],
+		[true, false, true])
+	for i in 10:
 		_tick(p, ["spear_throw", "hand_bolt"])
 	_check("without a spear in the hand no second throw", int(_world.counters.abilities.get("spear_throw", 0)), throws)
-	_check("... and no bolt", int(_world.counters.abilities.get("hand_bolt", 0)), shots)
+	_check("... but the bolt goes from the other one", [Abilities.hand_empty(p.ability_state),
+		int(_world.counters.abilities.get("hand_bolt", 0))], [true, shots + 1])
+	# The last one is out: all the way through the reload every other ability is his.
+	var last := _player(41)
+	last.items["ghost_grasp"] = 1
+	last.recompute_stats()
+	last.ability_state["spear_throw"][WeaponDef.ROUNDS] = 1
+	_tick(last, ["spear_throw"])
+	_tick(last, [])
+	_run(last, _spear().throw_time + DT)
+	for id: String in ["hand_bolt", "ghost_grasp", "dash"]:
+		last.mana = last.stats["max_mana"]
+		var before := int(_world.counters.abilities.get(id, 0))
+		_tick(last, [id])
+		_check("no spear left, reloading: %s goes" % id, [float(last.ability_state["spear_throw"][WeaponDef.RELOAD]) > 0.0,
+			int(_world.counters.abilities.get(id, 0))], [true, before + 1])
+		_tick(last, [])
+	dashes = int(_world.counters.abilities.get("dash", 0))
 	_tick(p, ["dash"])
-	_check("... but the dash goes", int(_world.counters.abilities.get("dash", 0)), dashes + 1)
+	_check("... and the dash goes", int(_world.counters.abilities.get("dash", 0)), dashes + 1)
 	_run(p, 1.0)
+	shots = int(_world.counters.abilities.get("hand_bolt", 0))
 	_tick(p, ["hand_bolt"])
 	_check("with it the bolt goes again", int(_world.counters.abilities.get("hand_bolt", 0)), shots + 1)
 
@@ -400,9 +425,33 @@ func _check_poses() -> void:
 		_check("five casts", casts.size(), 5)
 		_check_different("throws", throws)
 		_check_different("casts", casts)
+	_check_cast_without_spear()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--dump="):
 			FileAccess.open(arg.trim_prefix("--dump="), FileAccess.WRITE).store_string(JSON.stringify(dump))
+
+
+## The bolt leaves an outstretched right hand with no polearm in the left one too, and while that one takes the next.
+func _check_cast_without_spear() -> void:
+	for speed: float in [0.0, 2.0, 6.0]:
+		for drawn: float in [-1.0, 0.0, 0.1, 0.3]:  # seconds of the draw before the cast, below 0: none
+			var stage := Stage.new(self, speed)
+			if stage.model == null:
+				return
+			stage.animator.set_empty(true)
+			for i in 30:
+				stage.frame()
+			if drawn >= 0.0:
+				stage.animator.draw_weapon(_spear().draw_time)
+				for i in int(drawn / DT):
+					stage.frame()
+			var started := stage.animator.cast(0)
+			for i in roundi(CastLayer.RELEASE / DT):
+				stage.frame()
+			var out: float = stage.probe.poses["chest"].origin.z - stage.probe.poses["hand.R"].origin.z
+			_check("%.0f m/s, %.1f s into the draw: the casting hand is out in front (%.2f m)" % [speed, drawn, out],
+				started and out > 0.3, true)
+			stage.free_all()
 
 
 ## No two of the hand's paths are the same: somewhere they are a hand's breadth apart.
