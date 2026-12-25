@@ -604,7 +604,7 @@ never checked. Private repositories are not supported.
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
-| `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `draw`, see Bosses |
+| `api.attack_shape({...})` | A new shape for them: `id`, `outline`, `aim`, `strike`, `hold` and `drape` (since API 1.25), `draw`, see Bosses |
 | `api.elite({...})` | Elite modifier, see [Elites](#elites) |
 | `api.projectile({...})` | Projectile, see below |
 | `api.effect({...})` | Status effect, see below |
@@ -1055,7 +1055,7 @@ A step is a Dictionary:
 | `fov` | The camera's field of view |
 | `move` | Seconds the camera takes to get there (1.5; 0: a cut) |
 | `ease` | `"in_out"` (default), `"in"`, `"out"`, `"linear"` |
-| `time` | Seconds the step lasts; without it a step with `text` or `choices` waits for the player |
+| `time` | Seconds the step lasts; without it a step with `text` or `choices` waits for the player. A step with `choices` shows them running out (since API 1.25) and ends without an answer |
 | `speaker`, `text` | Translation keys of a line; `values` fills its `%s` |
 | `choices` | `[{"id": "yes", "text": "MYMOD_YES"}, ...]`: the step waits for an answer |
 
@@ -1773,7 +1773,7 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 
 | Field | Meaning (strengths are per stack) |
 | --- | --- |
-| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer |
+| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer. 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
 | `max_stacks` | Stack cap, up to 255 |
 | `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
@@ -3573,7 +3573,12 @@ func _cross(telegraph: Dictionary) -> Array:
 ```
 
 Optional: `aim(world, telegraph)` moves its `points` or `yaw` before it is shown, `strike(world, telegraph, enemy)` adds
-to the blow (projectiles, effects), `draw(telegraph, node)` adds to what the clients see. `at`, `count` and `height`
+to the blow (projectiles, effects), `draw(telegraph, node)` adds to what the clients see. With `hold(world, telegraph,
+enemy, dt)` (since API 1.25) the attack goes on after its blow: it is asked every tick for the attack's `duration` seconds
+at most, until it returns `false`, and the caster stands and plays its `<anim>_loop` meanwhile. An `outline` that returns
+`[]` hits nobody and draws nothing: the attack is then all `strike` and `hold`. `drape = true` (since API 1.25) is for
+a long shape: what is drawn follows the ground up and down, and fills from the enemy outwards, as a line being drawn, and
+it strikes on slopes too (looks of your own find that ground with `world.level.ground_along(from, x, z)`). `at`, `count` and `height`
 work as for `circle`. `aim` may also leave `values` for its own `outline` (the Keeper's anchor aims its lanes this
 way), and `outline` and `aim` get the telegraph the clients get, so whatever is chosen there is what everybody sees.
 `mods/core/keeper.gd` has four such shapes.

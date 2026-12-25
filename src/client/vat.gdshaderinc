@@ -34,7 +34,8 @@ mat4 vat_bone(int bone, int a, int b, float blend) {
 			vec4(0.0, 0.0, 0.0, 1.0));
 }
 
-// The table: (rest position, first bone), (second bone, its share), (rest normal, outline normal, octahedral).
+// The table: (rest position, first bone), (second bone, its share, how far below what it hangs from, 1 if it hangs or minus
+// what it lacks of the ink), (rest normal, outline normal, octahedral). outline_normal is as long as the vertex has ink.
 void vat_sample_bones(int id, vec4 frames, out vec3 position, out vec3 normal, out vec3 outline_normal) {
 	ivec2 entry = ivec2((id % vat_ids_per_row) * 3, id / vat_ids_per_row);
 	vec4 rest = texelFetch(vat_texture, entry, 0);
@@ -57,7 +58,8 @@ void vat_sample_bones(int id, vec4 frames, out vec3 position, out vec3 normal, o
 	}
 	// Bones turn, move and scale evenly, so a normal turns with them; the sliver keeps a hidden one a number.
 	normal = normalize((vec4(vat_decode_normal(normals.xy), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0));
-	outline_normal = normalize((vec4(vat_decode_normal(normals.zw), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0));
+	outline_normal = normalize((vec4(vat_decode_normal(normals.zw), 0.0) * m).xyz + vec3(0.0, 1e-9, 0.0))
+			* (1.0 + min(second.w, 0.0));
 }
 
 void vat_sample(float id_uv, vec4 frames, out vec3 position, out vec3 normal, out vec3 outline_normal) {

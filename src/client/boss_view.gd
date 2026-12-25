@@ -9,6 +9,10 @@ const LIFT := 0.15
 ## How far over the sea a telegraph lies, so that the water rising meanwhile does not cover it, metres.
 const SEA_LIFT := 0.1
 const RING_WIDTH := 0.35
+## A shape laid over the ground (AttackShapeDef.drape): no side of its triangles is longer, metres, and into how many bands
+## its filling is cut.
+const DRAPE_STEP := 1.5
+const BANDS := 32
 ## The rim of a safe circle: warm, as the lamps of the planet's own are; the danger colour is for danger alone.
 const SAFE_COLOR := Color(1.0, 0.68, 0.24)
 const SAFE_SHADER := preload("res://src/client/telegraph_safe.gdshader")
@@ -439,6 +443,9 @@ func _cut_safe(safe: Array, node: Node3D) -> void:
 func _draw_own(shape: AttackShapeDef, data: Dictionary, node: Node3D, fill: Node3D) -> void:
 	for polygon in shape.polygons(data):
 		for p: Vector3 in data.points:
+			if shape.drape:
+				_drape(polygon, p, float(data.yaw), node, fill)
+				continue
 			var at := p + Vector3(0.0, LIFT, 0.0)
 			for part: Array in [[_edge(polygon, 0.85), node, 0.0], [_area(polygon, 0.22), node, 0.0],
 					[_area(polygon, 0.3), fill, 0.02]]:
@@ -452,14 +459,75 @@ func _draw_own(shape: AttackShapeDef, data: Dictionary, node: Node3D, fill: Node
 		shape.draw.call(data, node)
 
 
+## The outline laid over the ground round `point` (AttackShapeDef.drape). What fills it is cut into bands by how far they are
+## from there, which _process shows one after another.
+func _drape(polygon: PackedVector2Array, point: Vector3, yaw: float, node: Node3D, fill: Node3D) -> void:
+	var turn := Basis(Vector3.UP, yaw)
+	var area := _on_the_ground(_area_corners(polygon), turn, point)
+	node.add_child(_flat(_on_the_ground(_edge_corners(polygon), turn, point), 0.85))
+	node.add_child(_flat(area, 0.22))
+	var far := 0.1
+	for v in area:
+		far = maxf(far, Vector2(v.x - point.x, v.z - point.z).length())
+	var bands: Array[PackedVector3Array] = []
+	bands.resize(BANDS)
+	for i in range(0, area.size(), 3):
+		var middle := (area[i] + area[i + 1] + area[i + 2]) / 3.0
+		var band := mini(int(Vector2(middle.x - point.x, middle.z - point.z).length() / far * BANDS), BANDS - 1)
+		for k in 3:
+			bands[band].append(area[i + k] + Vector3(0.0, 0.02, 0.0))
+	for band in BANDS:
+		if bands[band].is_empty():
+			continue
+		var mi := _flat(bands[band], 0.3)
+		mi.set_meta("from", float(band + 1) / BANDS)
+		mi.visible = false
+		fill.add_child(mi)
+
+
+## Triangles lying flat round `point`, turned and laid on the ground there; large ones are cut until they can follow it.
+func _on_the_ground(corners: PackedVector3Array, turn: Basis, point: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var left: Array[PackedVector3Array] = []
+	for i in range(0, corners.size(), 3):
+		left.append(corners.slice(i, i + 3))
+	while not left.is_empty():
+		var t: PackedVector3Array = left.pop_back()
+		var longest := 0
+		for k in 3:
+			if t[k].distance_squared_to(t[(k + 1) % 3]) > t[longest].distance_squared_to(t[(longest + 1) % 3]):
+				longest = k
+		var a := t[longest]
+		var b := t[(longest + 1) % 3]
+		var c := t[(longest + 2) % 3]
+		if a.distance_to(b) > DRAPE_STEP:
+			var middle := (a + b) * 0.5
+			left.append(PackedVector3Array([a, middle, c]))
+			left.append(PackedVector3Array([middle, b, c]))
+			continue
+		for v: Vector3 in [a, b, c]:
+			var at := point + turn * v
+			at.y = world.level.ground_along(point, at.x, at.z) + LIFT
+			out.append(at)
+	return out
+
+
 func _area(polygon: PackedVector2Array, alpha: float) -> MeshInstance3D:
+	return _flat(_area_corners(polygon), alpha)
+
+
+func _area_corners(polygon: PackedVector2Array) -> PackedVector3Array:
 	var corners := PackedVector3Array()
 	for i in Geometry2D.triangulate_polygon(polygon):
 		corners.append(Vector3(polygon[i].x, 0.0, -polygon[i].y))
-	return _flat(corners, alpha)
+	return corners
 
 
 func _edge(polygon: PackedVector2Array, alpha: float) -> MeshInstance3D:
+	return _flat(_edge_corners(polygon), alpha)
+
+
+func _edge_corners(polygon: PackedVector2Array) -> PackedVector3Array:
 	var corners := PackedVector3Array()
 	for i in polygon.size():
 		var a := polygon[i]
@@ -467,7 +535,7 @@ func _edge(polygon: PackedVector2Array, alpha: float) -> MeshInstance3D:
 		var side := (b - a).normalized().orthogonal() * RING_WIDTH * 0.5
 		for v: Vector2 in [a + side, b + side, b - side, a + side, b - side, a - side]:
 			corners.append(Vector3(v.x, 0.0, -v.y))
-	return _flat(corners, alpha)
+	return corners
 
 
 static func _flat(corners: PackedVector3Array, alpha: float) -> MeshInstance3D:
@@ -529,7 +597,10 @@ func _process(delta: float) -> void:
 			(entry.wave as GroundWave).run(entry.time - float(data.windup))
 		var k := clampf(entry.time / maxf(data.windup, 0.01), 0.01, 1.0)
 		for growing: Node3D in (entry.fill as Node3D).get_children():
-			growing.scale = Vector3(k, 1.0, k)
+			if growing.has_meta("from"):
+				growing.visible = k >= float(growing.get_meta("from"))
+			else:
+				growing.scale = Vector3(k, 1.0, k)
 		if entry.beams:
 			var burning: float = entry.time - float(data.windup)
 			var beams: Node3D = entry.beams

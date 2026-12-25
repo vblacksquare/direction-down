@@ -19,6 +19,9 @@ var _turns := 0
 var _used: Array = []
 var _hurt: Array = []
 var _struck: Array = []
+## How long the last held attack was asked to go on, and how long it wants to, seconds.
+var _held := 0.0
+var _grip := 0.0
 
 
 func _ready() -> void:
@@ -51,6 +54,7 @@ func _physics_process(_delta: float) -> void:
 	_check_gone()
 	_check_abilities()
 	_check_shape()
+	_check_hold()
 	_check_drawing()
 	_check_cost()
 	print("[test] enemy_behaviours: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -74,6 +78,14 @@ func _register() -> void:
 	_api.enemy_attack({"id": "t_slam", "shape": "t_cross", "values": {"arm": 6.0}, "windup": 0.5, "cooldown": 3.0,
 		"damage": 1.0})
 	_check("what the mod registers is fine", Mods.problems.size(), known)
+	_api.attack_shape({"id": "t_long", "drape": true, "outline": func(_t: Dictionary) -> Array:
+		return [PackedVector2Array([Vector2(-1, 0), Vector2(1, 0), Vector2(1, 30), Vector2(-1, 30)])]})
+	_api.enemy_attack({"id": "t_line", "shape": "t_long", "windup": 0.5})
+	_api.attack_shape({"id": "t_grip", "outline": func(_t: Dictionary) -> Array: return [],
+		"hold": func(_w: World, _t: Dictionary, _enemy: int, dt: float) -> bool:
+			_held += dt
+			return _held < _grip})
+	_api.enemy_attack({"id": "t_hold", "shape": "t_grip", "windup": 0.5, "duration": 2.0, "recover": 0.5, "cooldown": 3.0})
 	_api.enemy_attack({"id": "t_typo", "shape": "t_cros"})
 	_check("a wrong shape is reported with a hint", Mods.problems[-1],
 		"test: enemy attack t_typo: unknown shape \"t_cros\" (did you mean \"t_cross\"?)")
@@ -202,6 +214,26 @@ func _check_shape() -> void:
 	_check("the shape's own strike ran", _struck[-1], [6.0, i])
 
 
+## An attack that goes on after its blow (AttackShapeDef.hold).
+func _check_hold() -> void:
+	var i := _spawn("t_plain", 5.0)
+	# Whether it lasted `want` seconds after its windup when asked for `seconds`, to a few ticks.
+	var lasts := func(seconds: float, want: float) -> bool:
+		_world.enemy_attacks.end_casts()
+		_held = 0.0
+		_grip = seconds
+		_world.enemies.rooted[i] = 0.0
+		_world.enemy_attacks.cast(Content.enemy_attacks["t_hold"], i, _world.enemies.pos[i])
+		var steps := 0
+		while not _world.enemy_attacks.casts.is_empty() and steps < 200:
+			_world.enemy_attacks.step(DT)
+			steps += 1
+		return absf(steps * DT - 0.5 - want) < 0.1 and absf(_held - want) < 0.1
+	_check("held as long as it says", lasts.call(1.0, 1.0), true)
+	_check("... and the caster is soon free", _world.enemies.rooted[i] <= 0.5, true)
+	_check("... but no longer than the attack lasts", lasts.call(60.0, 2.0), true)
+
+
 func _check_drawing() -> void:
 	var view := BossView.new()
 	view.world = _world
@@ -216,8 +248,38 @@ func _check_drawing() -> void:
 		box = box.merge(mi.mesh.get_aabb())
 	_check("clients draw the cross", [box.position.z < -5.9, box.end.x > 5.9, box.end.z < 1.2], [true, true, true])
 	_check("... growing to it", view.telegraphs[t.id].fill.get_child_count(), 2)
+	_check_drape(view)
 	view.free()
 	_world.enemy_attacks.end_casts()
+
+
+## A long shape lies on the ground as it goes up and down, and fills from the enemy outwards (AttackShapeDef.drape).
+func _check_drape(view: BossView) -> void:
+	_world.enemy_attacks.end_casts()
+	_world.enemy_attacks.cast(Content.enemy_attacks["t_line"], -1, HOME)
+	var t: Dictionary = bytes_to_var(var_to_bytes(_world.enemy_attacks.casts[-1].telegraph))
+	view.add_telegraph(t)
+	var entry: Dictionary = view.telegraphs[t.id]
+	var off := 0.0
+	var far := 0.0
+	for mi: MeshInstance3D in entry.node.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D):
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			off = maxf(off, absf(v.y - _world.level.ground_along(HOME, v.x, v.z) - BossView.LIFT))
+			far = maxf(far, v.distance_to(HOME))
+	_check("a long shape lies on the ground all along", [off < 0.01, absf(far - 30.0) < 1.5], [true, true])
+	view._process(0.25)
+	var bands: Array = entry.fill.get_children()
+	var shown := bands.filter(func(n: Node3D) -> bool: return n.visible).size()
+	_check("... half filled at half its windup", absf(shown - bands.size() * 0.5) <= 2.0, true)
+	var cast: Dictionary = _world.enemy_attacks.casts[-1].telegraph.duplicate()
+	var there := HOME + Vector3(-sin(float(cast.yaw)), 0.0, -cos(float(cast.yaw))) * 25.0
+	there.y = _world.level.ground_along(HOME, there.x, there.z)
+	cast.points = [HOME - Vector3(0.0, 9.0, 0.0)]
+	var def: EnemyAttackDef = Content.enemy_attacks["t_line"]
+	_check("... and strikes on ground far above the enemy, but not who is above that",
+		[_world.enemy_attacks._inside(def, cast, there, 0.4), _world.enemy_attacks._inside(def, cast, there + Vector3(0.0, 4.0, 0.0), 0.4)],
+		[true, false])
+	_check("... from the enemy on", [bands[0].visible, bands[-1].visible], [true, false])
 
 
 ## A horde with minds of their own against one without.

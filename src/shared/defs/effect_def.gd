@@ -3,6 +3,9 @@ extends RefCounted
 ## A status effect (burn, slow, stun...). Pure data: the server applies it the same way
 ## to players and enemies. All strengths are per stack.
 
+## An effect whose duration is this or more stays until something takes it away: no seconds are shown for it.
+const LASTING := 3600.0
+
 var id := ""
 var name_key := ""
 ## What it does beyond the numbers here, optional: the character sheet adds it to them.

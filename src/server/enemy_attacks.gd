@@ -281,6 +281,8 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3) -> bool:
 			t.active = def.duration * n / maxi(def.count, 1)
 	if def.lob != "" and slot >= 0:
 		t.muzzle = world.enemies.center_of(slot) + Vector3(0.0, world.enemies.height_of(slot) * 0.5, 0.0)
+	if _is_held(def):
+		t.active = def.duration
 	if own and own.aim.is_valid():
 		own.aim.call(world, t)
 	var ctx := {"world": world, "enemy": slot, "attack": def.id, "telegraph": t, "cancel": false}
@@ -337,6 +339,8 @@ func telegraphs() -> Array:
 		elif t.shape == "vines":
 			t.active = c.left
 			t.held = (t.held as Array).slice(int(c.thrown))
+		elif _is_held(c.def):
+			t.active = c.left
 		out.append(t)
 	return out
 
@@ -363,7 +367,7 @@ func _step_casts(dt: float) -> void:
 			if c.def.shape == "dive" and c.slot >= 0 and c.time <= c.def.duration and not c.has("swooped"):
 				_swoop(c)
 			if c.time <= 0.0:
-				finished = not _strike(c) or c.def.shape not in ["beams", "wave", "vines"]
+				finished = not _strike(c) or (c.def.shape not in ["beams", "wave", "vines"] and not _is_held(c.def))
 		else:
 			c.left -= own_dt
 			match c.def.shape:
@@ -371,8 +375,10 @@ func _step_casts(dt: float) -> void:
 					_roll(c, own_dt)
 				"vines":
 					_throw(c)
-				_:
+				"beams":
 					_burn(c, own_dt)
+				_:
+					_hold(c, own_dt)
 			finished = c.left <= 0.0
 		# A strike can end the run, and a new run clears the list.
 		if i >= casts.size() or casts[i] != c:
@@ -392,6 +398,29 @@ func _end(ids: Array) -> void:
 	for rp: int in world.ready_peers:
 		if world._reachable(rp):
 			world._s_telegraph_end.rpc_id(rp, ids)
+
+
+## Whether an attack goes on after its blow because its shape, a mod's, says so (AttackShapeDef.hold).
+static func _is_held(def: EnemyAttackDef) -> bool:
+	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
+	return own != null and own.hold.is_valid()
+
+
+## One tick of an attack that a mod's shape keeps up. Let go early, the caster is free that much sooner.
+func _hold(c: Dictionary, dt: float) -> void:
+	var own: AttackShapeDef = Content.attack_shapes.get(c.def.shape)
+	if own == null or not own.hold.is_valid():
+		c.left = 0.0  # reloaded without it
+	elif not own.hold.call(world, c.telegraph, c.slot, dt):
+		if c.slot >= 0 and c.left > 0.0:
+			var e := world.enemies
+			var rest: float = c.def.recover
+			e.rooted[c.slot] = minf(e.rooted[c.slot], rest)
+			e.attack_cd[c.slot] = minf(e.attack_cd[c.slot], rest)
+			if carriers.has(c.slot):
+				carriers[c.slot].busy = minf(carriers[c.slot].busy, rest)
+				carriers[c.slot].wait = minf(carriers[c.slot].wait, rest + Dials.of("enemy_attack_pause"))
+		c.left = 0.0
 
 
 ## A diving enemy leaves its height: it comes down into the circle as it strikes, and stays there while it recovers.
@@ -447,7 +476,8 @@ func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3, radius: float) -
 	if is_safe(t, feet):
 		return false
 	for point: Vector3 in t.points:
-		var rise := feet.y - point.y
+		# A long shape lies on the ground as it goes up and down; the others are as level as where they are.
+		var rise := feet.y - (world.level.ground_along(point, feet.x, feet.z) if own and own.drape else point.y)
 		if absf(rise) > REACH_Y or (def.height > 0.0 and def.shape != "wave" and rise > def.height):
 			continue
 		var d := Vector2(feet.x - point.x, feet.z - point.z)

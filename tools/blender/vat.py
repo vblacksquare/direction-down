@@ -277,7 +277,7 @@ class _Armature:
                          for b in self.bones])
 
 
-def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, quick=(0.15, 60.0)):
+def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, quick=(0.15, 60.0), ink=None):
     """As bake_vat, for a model posed by the bones of `armature` alone (rig), one or two a vertex: the .vat holds the
     rest pose with its bones and weights, and every frame a 3x4 matrix per bone. In place of an armature, a model that
     poses itself may give a skin: `bones` (their names); for every vertex `first`, `second`, `share` (of the second),
@@ -285,6 +285,8 @@ def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, qu
     far below that it is at rest); and `matrices()`, the bones as posed now, (bones, 3 or 4, 4) in mesh space.
     The data is small, so every clip is
     baked at `fps` whatever its own says (a higher one of a clip's is kept).
+    ink: for every vertex, how much of the ink outline it has, 0 to 1 (1 for all by default): little on a face or on what
+    is finely cut, which the line would fill with black from afar. What hangs keeps the whole of it.
     quick: (metres, fps): a clip whose blend of two frames strays further than that from the pose half way between
     them is baked again at this higher rate.
     Every baked frame is checked against the mesh as Blender poses it: the greatest distance is printed, and a model
@@ -308,6 +310,7 @@ def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, qu
     outline = _godot(_read(mesh.vertex_normals, "vector", vert_count))[id_vert]
     a_of, b_of, w_of = skin.first[id_vert], skin.second[id_vert], skin.share[id_vert]
     hangs, depth = skin.hangs[id_vert], skin.depth[id_vert]
+    bare = np.zeros(count) if ink is None else 1.0 - np.clip(np.asarray(ink, dtype=float), 0.0, 1.0)[id_vert]
     homogeneous = np.column_stack((rest, np.ones(count)))
 
     def matrices():
@@ -395,7 +398,7 @@ def bake_bones(obj, armature, clips, out_dir, name=None, sockets=(), fps=FPS, qu
     table[:count, 1, 0] = b_of
     table[:count, 1, 1] = w_of
     table[:count, 1, 2] = depth
-    table[:count, 1, 3] = hangs
+    table[:count, 1, 3] = np.where(hangs > 0.0, hangs, -bare)
     table[:count, 2, :2] = _octahedral(normals)
     table[:count, 2, 2:] = _octahedral(outline)
     data[:table_rows] = table.reshape(table_rows, ids_per_row * 3, 4)
