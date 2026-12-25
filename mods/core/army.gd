@@ -193,15 +193,13 @@ func _register_enemies() -> void:
 
 ## Marches where its shield points, and swings it round slowly.
 func _bulwark(turn: EnemyTurn) -> bool:
-	var e := turn.world.enemies
-	var i := turn.enemy
 	var want := turn.way() if turn.distance > 2.5 else turn.to_target()
-	var have := PlayerMotor.aim_dir(e.yaw[i], 0.0)
+	var have := PlayerMotor.aim_dir(turn.yaw, 0.0)
 	var angle := have.signed_angle_to(want, Vector3.UP) if want != Vector3.ZERO else 0.0
-	var most := BULWARK_TURN * turn.delta * e.fx_speed[i]
+	var most := BULWARK_TURN * turn.delta * turn.pace
 	var look := have.rotated(Vector3.UP, clampf(angle, -most, most))
 	turn.facing = look
-	if turn.distance > e.attack_range_of(i) * 0.7 and absf(angle) < 1.2:
+	if turn.distance > turn.reach * 0.7 and absf(angle) < 1.2:
 		turn.direction = look
 	if absf(angle) < 0.8:
 		turn.attack()
@@ -256,20 +254,18 @@ func _stinger(turn: EnemyTurn) -> bool:
 ## The way to a place behind the nearest shield bearer, zero if there is none or it stands there already. Which one it
 ## hides behind is looked up now and then.
 func _shelter(turn: EnemyTurn) -> Vector3:
-	var roles := turn.world.enemy_roles
 	var e := turn.world.enemies
-	var i := turn.enemy
 	var memory := turn.memory
 	memory.look = float(memory.get("look", 0.0)) - turn.delta
 	if memory.look <= 0.0:
-		memory.look = 1.0 + float(i % 7) * 0.05
-		var found := roles.guard_near(e.pos[i], SHELTER_REACH, i)
+		memory.look = 1.0 + float(turn.enemy % 7) * 0.05
+		var found := turn.world.enemy_roles.guard_near(turn.position, SHELTER_REACH, turn.enemy)
 		memory.guard = found
 		memory.gen = e.gen[found] if found >= 0 else 0
 	var guard: int = memory.get("guard", -1)
 	if guard < 0 or e.alive[guard] == 0 or e.gen[guard] != memory.gen:
 		return Vector3.ZERO
 	var spot := e.pos[guard] - PlayerMotor.aim_dir(e.yaw[guard], 0.0) * SHELTER_BEHIND
-	var to := spot - e.pos[i]
+	var to := spot - turn.position
 	to.y = 0.0
 	return to.normalized() * 0.8 if to.length() > 1.5 else Vector3.ZERO

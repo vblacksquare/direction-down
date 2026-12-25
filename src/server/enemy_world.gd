@@ -1049,6 +1049,10 @@ func _take_turn(i: int, edt: float, peer: int, target_pos: Vector3, dist: float,
 	_turn.target_position = target_pos
 	_turn.distance = dist
 	_turn.memory = memories[i]
+	_turn.position = pos[i]
+	_turn.yaw = yaw[i]
+	_turn.reach = attack_range_of(i)
+	_turn.pace = fx_speed[i]
 	_turn.direction = Vector3.ZERO
 	_turn.facing = Vector3.ZERO
 	_turn._targets = targets

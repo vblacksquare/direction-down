@@ -47,6 +47,7 @@ class Kinds:
 	## Whether a mod decides for it (EnemyDef.behavior): 1 on the main thread, 2 on any; how far one that shoots keeps off; the pause between attacks; what
 	## it shoots (ProjectileWorld.defs, -1: nothing); and whether water is nothing to it.
 	var behaves := PackedByteArray()
+	var behaviors: Array[Callable] = []
 	var keep := PackedFloat64Array()
 	var cooldown := PackedFloat64Array()
 	var shot := PackedInt32Array()
@@ -54,7 +55,7 @@ class Kinds:
 
 	func read(defs: Array[EnemyDef], shots: Dictionary) -> void:
 		for of: Variant in [fly_height, jump_height, hop, reach, climbs, bites, walks, rise, wide, behaves, keep, cooldown, shot,
-				any_ground]:
+				any_ground, behaviors]:
 			of.resize(defs.size())
 		for t in defs.size():
 			var def := defs[t]
@@ -67,6 +68,7 @@ class Kinds:
 			walks[t] = 1 if def.projectile == "" and def.fly_height <= 0.0 else 0
 			rise[t] = SwarmNav.CLIMB_STRAIGHT if def.climbs else SwarmNav.rise_of(def)
 			wide[t] = def.radius * 0.7 if SwarmNav.widen_of(def) != 0 else 0.0
+			behaviors[t] = def.behavior
 			behaves[t] = 0 if not def.behavior.is_valid() else (2 if def.thinks_apart() else 1)
 			keep[t] = def.preferred_range if def.preferred_range > 0.0 else def.attack_range * 0.7
 			cooldown[t] = def.attack_cooldown

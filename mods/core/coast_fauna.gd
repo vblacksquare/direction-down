@@ -184,11 +184,11 @@ func _grabber(turn: EnemyTurn) -> bool:
 		return true
 	var memory := turn.memory
 	var hurt := e.hp[i] < e.max_hp[i]
-	if not hurt and turn.distance > GRAB_REACH and turn.distance < LURK_FAR and _buries(turn.world.level, e.pos[i]) \
+	if not hurt and turn.distance > GRAB_REACH and turn.distance < LURK_FAR and _buries(turn.world.level, turn.position) \
 			and float(memory.get("waited", 0.0)) < PATIENCE:
 		memory.waited = float(memory.get("waited", 0.0)) + turn.delta
 		return true
-	if turn.distance > e.attack_range_of(i) * 0.7:
+	if turn.distance > turn.reach * 0.7:
 		turn.direction = turn.way()
 		turn.facing = Vector3.ZERO
 	return true

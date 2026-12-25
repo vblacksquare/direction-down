@@ -154,7 +154,11 @@ var _keep: PackedFloat64Array
 var _cooldown: PackedFloat64Array
 var _shot_type: PackedInt32Array
 var _any_ground: PackedByteArray
+var _behaviors: Array[Callable]
 var _memories: Array[Dictionary]
+var _ready_at: Array[Dictionary]
+var _attacks: Dictionary
+var _abilities: Dictionary
 var _plain: PackedByteArray
 var _delay: PackedFloat32Array
 ## By slot, only read.
@@ -319,7 +323,11 @@ func take(e: EnemyWorld, dt: float, first: int, stride: int, peers: PackedInt32A
 	_cooldown = kinds.cooldown
 	_shot_type = kinds.shot
 	_any_ground = kinds.any_ground
+	_behaviors = kinds.behaviors
 	_memories = e.memories
+	_ready_at = e._ready_at
+	_attacks = Content.enemy_attacks
+	_abilities = Content.abilities
 	_plain = e._plain
 	_delay = e._strike_delay
 	_alive = e.alive
@@ -676,10 +684,14 @@ func _ask(i: int, t: int, edt: float, peer: int, at: Vector3, dist: float) -> bo
 	_turn.target_position = at
 	_turn.distance = dist
 	_turn.memory = _memories[i]
+	_turn.position = _pos[i]
+	_turn.yaw = _yaw[i]
+	_turn.reach = _reach[t] * _body_scale[i] if _bites[t] == 1 else _reach[t]
+	_turn.pace = _fx_speed[i]
 	_turn.direction = Vector3.ZERO
 	_turn.facing = Vector3.ZERO
 	_turn._thinker = self
-	var decided: Variant = _defs[t].behavior.call(_turn)
+	var decided: Variant = _behaviors[t].call(_turn)
 	_turn._thinker = null
 	return decided is bool and decided
 
@@ -702,8 +714,7 @@ func turn_attack() -> bool:
 	var i := _turn.enemy
 	var t := _etype[i]
 	var at := _turn.target_position
-	var reach := _reach[t] * _body_scale[i] if _bites[t] == 1 else _reach[t]
-	if _attack_cd[i] > 0.0 or _striking or _rooted[i] > 0.0 or _turn.distance > reach:
+	if _attack_cd[i] > 0.0 or _striking or _rooted[i] > 0.0 or _turn.distance > _turn.reach:
 		return false
 	if _bites[t] == 1:
 		if absf(at.y - _pos[i].y) >= EnemyWorld.MELEE_REACH_Y * maxf(_body_scale[i], 1.0):
@@ -716,11 +727,13 @@ func turn_attack() -> bool:
 	return true
 
 
-## EnemyTurn.cast() and use_ability(), once it is known to be ready: one in a turn.
+## EnemyTurn.cast() and use_ability(), the same way: one in a turn.
 func turn_wish(ability: bool, id: String) -> bool:
-	if _wants & WISH != 0:
+	var i := _turn.enemy
+	if _wants & WISH != 0 or _rooted[i] > 0.0 or float(_ready_at[i].get("ability " + id if ability else id, 0.0)) > _clock \
+			or not (_abilities if ability else _attacks).has(id):
 		return false
-	wishes[_turn.enemy] = [ability, id]
+	wishes[i] = [ability, id]
 	_wants |= WISH
 	return true
 
