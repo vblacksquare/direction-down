@@ -125,6 +125,7 @@ func _check_level() -> void:
 	_check_scatter(level)
 	_check_vista(level)
 	_check_textures()
+	_check_baked_model()
 	level.free()
 
 
@@ -159,6 +160,18 @@ func _check_vista(level: Level) -> void:
 	_check("the packed far scenery stands, twice", far.size(), 2)
 	_check_warned("a missing scenery model is reported", "[level] no vista model %slevel/nothing.glb" % DIR)
 	_check_warned("a broken scenery model is reported", "[level] no vista model %slevel/broken.glb" % DIR)
+
+
+## A model with baked animation, read as a mod's is: its shader finds a vertex by the number in UV.x.
+func _check_baked_model() -> void:
+	var root := ModFiles._read_scene("res://mods/core/models/treant.glb").instantiate()
+	var off := 0.0
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			for uv: Vector2 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV]:
+				off = maxf(off, absf(uv.x - roundf(uv.x)))
+	root.free()
+	_check("a baked model keeps the numbers of its vertices", off, 0.0)
 
 
 func _check_textures() -> void:

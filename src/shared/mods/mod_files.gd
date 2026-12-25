@@ -5,6 +5,9 @@ extends RefCounted
 ## once, and kept; ModResourceLoader calls this for load() and preload(). Every loader gives null for a missing or
 ## broken file; the caller reports it. Boot may need it before the autoloads exist, so it names none of them.
 
+## EditorSceneFormatImporter.IMPORT_FORCE_DISABLE_MESH_COMPRESSION: that class is not in an exported game.
+const UNCOMPRESSED := 64
+
 ## path -> what was read from the file as it is, null when it could not be.
 static var _audio: Dictionary = {}
 static var _textures: Dictionary = {}
@@ -138,7 +141,9 @@ static func _read_scene(path: String) -> PackedScene:
 		return null
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
-	if document.append_from_buffer(data, path.get_base_dir(), state) != OK:
+	# A model with baked animation has the number of each vertex in its UVs, which compression would round.
+	var flags := UNCOMPRESSED if FileAccess.file_exists(path.get_basename() + ".vat") else 0
+	if document.append_from_buffer(data, path.get_base_dir(), state, flags) != OK:
 		return null
 	var root := document.generate_scene(state)
 	if root == null:
