@@ -21,7 +21,7 @@ var mod_id := ""
 
 ## old: what was registered under this id before; its fields stand where `d` has none.
 func _init(d: Dictionary = {}, p_mod_id: String = "", old: VfxDef = null) -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.today(str(d.get("id", "")))
 	if old:
 		base = old.base
 		color = old.color

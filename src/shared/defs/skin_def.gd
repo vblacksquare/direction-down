@@ -17,11 +17,11 @@ var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
-	character = CharacterDef.today(str(d.get("character", "")))
+	id = FormerIds.today(str(d.get("id", "")))
+	character = FormerIds.hero(str(d.get("character", "")))
 	name_key = str(d.get("name_key", "SKIN_%s_NAME" % id.to_upper()))
-	colors = d.get("colors", {})
-	surfaces = d.get("surfaces", {})
+	colors = FormerIds.keys(d.get("colors", {}))
+	surfaces = FormerIds.keys(d.get("surfaces", {}))
 	neon = d.get("neon", neon)
 	mod_id = p_mod_id
 

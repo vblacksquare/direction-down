@@ -27,16 +27,17 @@ var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.today(str(d.get("id", "")))
 	var key := "ACHIEVEMENT_" + id.to_upper()
 	name_key = str(d.get("name_key", key + "_NAME"))
 	desc_key = str(d.get("desc_key", key + "_DESC"))
-	fact = str(d.get("fact", ""))
+	fact = FormerIds.today(str(d.get("fact", "")))
 	goal = maxf(float(d.get("goal", 1.0)), 1.0)
 	per_run = bool(d.get("per_run", false))
 	secret = bool(d.get("secret", false))
 	order = int(d.get("order", 0))
-	rewards = d.get("rewards", [])
+	rewards = (d.get("rewards", []) as Array).map(func(reward: Variant) -> Variant:
+		return [reward[0], FormerIds.today(reward[1])] if reward is Array and reward.size() == 2 and reward[1] is String else reward)
 	needs = d.get("needs", {})
 	check = d.get("check", Callable())
 	mod_id = p_mod_id

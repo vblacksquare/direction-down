@@ -2,7 +2,7 @@
 """Weighs every card against the others: the same seeds are played with three copies of it in hand from the start,
 and without it. A short run on one planet, so that the card is most of what differs.
 
-    python3 tools/playtest/cards.py OUT --from RECORDS [--team spearman] [--copies 3] [--seeds 8] [--jobs 4]
+    python3 tools/playtest/cards.py OUT --from RECORDS [--team navij] [--copies 3] [--seeds 8] [--jobs 4]
     python3 tools/playtest/cards.py OUT --table
 
 The enemies the hero meets are what limits the damage of an ordinary run; for a bench of damage make them

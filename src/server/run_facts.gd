@@ -47,6 +47,7 @@ func add(peer: int, fact: String, amount: int = 1) -> void:
 	var p: Player = world.players.get(peer)
 	if p == null:
 		return
+	fact = FormerIds.today(fact)
 	var facts: Dictionary = _players.get_or_add(p.player_name, {})
 	if facts.has(fact) or facts.size() < MAX_FACTS:
 		facts[fact] = int(facts.get(fact, 0)) + amount

@@ -154,14 +154,22 @@ func _check_migration() -> void:
 	# The heroes had other ids before API 1.26; an older game may have written them beside the new ones since.
 	_write(_path, JSON.stringify({"version": Profile.VERSION, "character": "mage",
 		"characters": {"walker": {"runs": 4, "wins": 1}, "hex": {"runs": 2, "wins": 1}, "cyborg": {"runs": 1, "wins": 0}},
-		"loadout": {"walker": {"skin": "walker_lichen"}, "hex": {"skin": "walker_bleached"}, "spearman": {"skin": "ash"}},
-		"recent_runs": [{"id": "r", "won": false, "character": "spearman"}], "best_run": {"id": "r", "character": "walker"}}))
+		"loadout": {"walker": {"skin": "walker_lichen"}, "hex": {"skin": "walker_bleached"}, "spearman": {"skin": "ash"},
+			"mage": {"kit": "mage_thirst"}},
+		"items_found": ["mage_fire", "ruda_fire", "walker_guns", "armor_plate"],
+		"unlocks": {"win_spearman": 5, "mage_pyre": 7, "win_navij": 6, "mymod:mage_hat": 1},
+		"facts": {"core:mage_hoard": 30, "core:ruda_hoard": 4, "elites": 2}, "facts_best": {"core:mage_hoard": 20, "core:ruda_hoard": 4},
+		"recent_runs": [{"id": "r", "won": false, "character": "spearman", "facts": {"core:mage_pyre": 1}}], "best_run": {"id": "r", "character": "walker"}}))
 	Profile.load_file(_path)
 	_check("the heroes go by their names in an older profile", [Profile.data.character, Profile.data.characters,
 		Profile.data.recent_runs[0].character, Profile.data.best_run.character],
 		["ruda", {"hex": {"runs": 6, "wins": 2}, "cyborg": {"runs": 1, "wins": 0}}, "navij", "hex"])
 	_check("... and keep their looks, the newer choice first", Profile.data.loadout,
-		{"hex": {"skin": "walker_bleached"}, "navij": {"skin": "ash"}})
+		{"hex": {"skin": "hex_bleached"}, "navij": {"skin": "ash"}, "ruda": {"kit": "ruda_thirst"}})
+	_check("... what was found and earned", [Profile.data.items_found, Profile.data.unlocks],
+		[["ruda_fire", "hex_guns", "armor_plate"], {"win_navij": 6.0, "ruda_pyre": 7.0, "mymod:mage_hat": 1.0}])
+	_check("... and counted", [Profile.data.facts, Profile.data.facts_best, Profile.data.recent_runs[0].facts],
+		[{"core:ruda_hoard": 34, "elites": 2}, {"core:ruda_hoard": 20}, {"core:ruda_pyre": 1.0}])
 
 	var newer := JSON.stringify({"version": Profile.VERSION + 1, "name": "Next", "totals": {"runs": 9}})
 	_write(_path, newer)

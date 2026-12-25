@@ -42,7 +42,7 @@ const STAND := {"height": 0.93, "bones": {
 	"upper_arm.R": Vector3(0.18, -0.98, -0.08), "forearm.R": Vector3(0.06, -0.98, -0.2), "hand.R": Vector3(0.0, -1.0, -0.1)},
 	"weapon": {"at": Vector3(-0.42, 1.25, -0.12), "upright": true}}
 ## The mage does not sit: she kneels in the air a little over the floor, hands in her lap, the hood low.
-const MAGE_KNEEL := {"height": 0.72, "bones": {
+const RUDA_KNEEL := {"height": 0.72, "bones": {
 	"spine": Vector3(0.0, 0.98, -0.18), "chest": Vector3(0.0, 0.93, -0.36), "neck": Vector3(0.0, 0.8, -0.6),
 	"head": Vector3(0.0, 0.7, -0.71),
 	"thigh.L": Vector3(-0.08, -0.62, -0.78), "shin.L": Vector3(-0.02, -0.34, 0.94), "foot.L": Vector3(0.0, -0.2, 0.98),
@@ -52,7 +52,7 @@ const MAGE_KNEEL := {"height": 0.72, "bones": {
 	"float": 0.03}
 ## ... or she hangs upright clear of the deck and looks down, one knee drawn a little forward. Her back and arms are
 ## not named: they stay as her hover clip has them, one hand low and one raised. A slumped back would tip them up.
-const MAGE_HANG := {"height": 1.22, "clip": "hover", "bones": {
+const RUDA_HANG := {"height": 1.22, "clip": "hover", "bones": {
 	"neck": Vector3(0.0, 0.83, -0.56), "head": Vector3(0.06, 0.74, -0.67),
 	"thigh.L": Vector3(-0.03, -0.99, -0.12), "shin.L": Vector3(0.0, -0.96, 0.28), "foot.L": Vector3(0.0, -0.93, 0.37),
 	"thigh.R": Vector3(0.03, -0.93, -0.36), "shin.R": Vector3(0.0, -0.85, 0.53), "foot.R": Vector3(0.0, -0.9, 0.44)},
@@ -60,7 +60,7 @@ const MAGE_HANG := {"height": 1.22, "clip": "hover", "bones": {
 
 ## The bones' poses of the biped, one after another for heroes of one party so that no two sit alike.
 const BIPED: Array[Dictionary] = [SIT, LEAN, STAND]
-const MAGE: Array[Dictionary] = [MAGE_KNEEL, MAGE_HANG]
+const RUDA: Array[Dictionary] = [RUDA_KNEEL, RUDA_HANG]
 ## Seconds into the clip (idle, or the pose's own) the rest of the body is taken at.
 const CLIP_AT := 0.4
 ## Breathing: radians the chest moves by, and seconds of a breath.
@@ -95,7 +95,7 @@ func _init(p_model: Node3D, rig: Dictionary, turn: int) -> void:
 	if not found.is_empty():
 		_skeleton = found[0]
 		if ALONG.keys().all(func(bone: String) -> bool: return _skeleton.find_bone(bone) >= 0):
-			var choices := MAGE if _skeleton.find_bone("cloak_in_0.L") >= 0 else BIPED
+			var choices := RUDA if _skeleton.find_bone("cloak_in_0.L") >= 0 else BIPED
 			_pose = choices[turn % choices.size()]
 	_player = Models.animation_player(model)
 	if _player:

@@ -1,7 +1,7 @@
 extends Node
-## Where the third round's features meet, on a real server-side World: the Walker and a change of place, what the
+## Where the third round's features meet, on a real server-side World: Hex and a change of place, what the
 ## others are told of it, pings in the players' palette for colour-blind eyes, the phrase wheel's switch, subtitles of
-## the new sounds, and the playtest bot's class for the Walker. Exits with code 1 if a check fails.
+## the new sounds, and the playtest bot's class for Hex. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/wave3_fit.gd
 
@@ -58,7 +58,7 @@ func _check_walker_moved() -> void:
 	p.teleport(Vector3(10.0, _world.level.height_at(10.0, 10.0), 10.0))
 	_check("a teleport leaves the wall and the leap behind", [SurfaceWalk.normal(p.motor), SurfaceWalk.leaping(p.motor)],
 		[Vector3.ZERO, false])
-	_check("the Walker has no sprint to turn a walk into", float(p.stats.get("sprint", 0.0)), 0.0)
+	_check("Hex has no sprint to turn a walk into", float(p.stats.get("sprint", 0.0)), 0.0)
 
 
 ## Another's motor comes with every third snapshot only (PlayerFeed): the wall it is on has to hold between them.
@@ -87,8 +87,8 @@ func _check_palette() -> void:
 func _check_subtitles() -> void:
 	var silent: PackedStringArray = []
 	for id: String in ["keeper_roar", "keeper_swing", "keeper_chain", "keeper_spout", "keeper_surge", "keeper_lamp",
-			"hopper_attack", "grabber_warn", "grabber_snap", "spitter_spit", "spitter_splash", "walker_rail", "walker_mortar",
-			"walker_overrun", "walker_leap", "ping", "ping_enemy"]:
+			"hopper_attack", "grabber_warn", "grabber_snap", "spitter_spit", "spitter_splash", "hex_rail", "hex_mortar",
+			"hex_overrun", "hex_leap", "ping", "ping_enemy"]:
 		var def: SoundDef = Content.sounds.get(id)
 		if def == null or def.subtitle == "" or Describe.t(def.subtitle) == def.subtitle:
 			silent.append(id)
@@ -99,7 +99,7 @@ func _check_bot() -> void:
 	var p := _walker(4)
 	Abilities.sync(p.ability_state, p.items)
 	var bot := BotScript.new(_world, p, null, "middling", {}, 1)
-	_check("the playtest bot keeps a gunner's distance with the Walker", bot._keep(), BotScript.DISTANCE.guns)
+	_check("the playtest bot keeps a gunner's distance with Hex", bot._keep(), BotScript.DISTANCE.guns)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

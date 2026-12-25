@@ -454,8 +454,8 @@ func _check_cards(at: String, screen: LobbyScreen) -> void:
 func _check_skins() -> void:
 	_lobby.set_character(2, "ruda")
 	_check("nobody's skin is named at first", _lobby.current_state().has("skins"), false)
-	_world.unlocks.set_claim(2, {"open": {"skin": ["mage_coldfire"]}, "loadout": {"ruda": {"skin": "mage_coldfire"}}})
-	_check("... a skin of one's own is", _lobby.current_state().get("skins", {}), {2: "mage_coldfire"})
+	_world.unlocks.set_claim(2, {"open": {"skin": ["ruda_coldfire"]}, "loadout": {"ruda": {"skin": "ruda_coldfire"}}})
+	_check("... a skin of one's own is", _lobby.current_state().get("skins", {}), {2: "ruda_coldfire"})
 	_world.unlocks.set_claim(2, {})
 
 
@@ -469,12 +469,12 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 	var three := state.duplicate(true)
 	three.countdown = 0.0
 	three.members = [[1, "A", "navij", false, true], [2, "B", "ruda", false, false], [3, "C", "hex", true, false]]
-	three.skins = {2: "mage_coldfire"}
+	three.skins = {2: "ruda_coldfire"}
 	screen.show_state(three, 1)
 	await _gathered(party)
 	_check("the own hero is the stage's, the others have figures", [party.figure(1) == null,
 		party.figure(2) != null, party.figure(3) != null], [true, true, true])
-	_check("a teammate wears their skin", party.figure(2).skin_id, "mage_coldfire")
+	_check("a teammate wears their skin", party.figure(2).skin_id, "ruda_coldfire")
 	_check("readiness shows on the figure", [party.figure(2).ready_now, party.figure(3).ready_now,
 		screen.stage.stands_ready()], [false, true, false])
 	three.members[0][3] = true

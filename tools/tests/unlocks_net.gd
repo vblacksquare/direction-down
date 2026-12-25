@@ -27,8 +27,8 @@ func _ready() -> void:
 	Mods.load_all("client")
 	DirAccess.make_dir_recursive_absolute(_dir)
 	Profile.load_file(_dir + "/profile.json")
-	Profile.data.unlocks = {"win_spearman": 1, "revive": 1}
-	Profile.data.loadout = {"navij": {"kit": "spearman_hollow", "skin": "deep"}}
+	Profile.data.unlocks = {"win_navij": 1, "revive": 1}
+	Profile.data.loadout = {"navij": {"kit": "navij_hollow", "skin": "deep"}}
 	Profile.save()
 	Profile.load_file(_dir + "/profile.json")
 	_main = Node.new()

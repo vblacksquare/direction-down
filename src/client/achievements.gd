@@ -59,7 +59,7 @@ static func progress(def: AchievementDef, d: Dictionary) -> float:
 	var id := fact.substr(what.length() + 1)
 	match what:
 		"win":
-			return float(d.characters.get(CharacterDef.today(id), {}).get("wins", 0))
+			return float(d.characters.get(FormerIds.hero(id), {}).get("wins", 0))
 		"kill":
 			return float(d.enemies_killed.get(id, 0))
 		"boss":
@@ -103,7 +103,7 @@ static func start_run() -> void:
 
 
 static func earned(id: String) -> bool:
-	return Profile.data.unlocks.has(id)
+	return Profile.data.unlocks.has(FormerIds.today(id))
 
 
 ## Whether the player may use `id` of a kind of Unlocks.KINDS.

@@ -160,7 +160,7 @@ func register_character(def: CharacterDef) -> void:
 
 ## The character with this id, or the default one (null when no mod registered any).
 func character(id: String) -> CharacterDef:
-	id = CharacterDef.today(id)
+	id = FormerIds.hero(id)
 	if characters.has(id):
 		return characters[id]
 	return characters.values()[0] if not characters.is_empty() else null

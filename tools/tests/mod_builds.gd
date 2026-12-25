@@ -324,7 +324,7 @@ func _check_forms() -> void:
 		_world.builds.joining("shapeshifter", p.save_state()), _world.builds.next_run_character(p)],
 		["", "shifted_machine", "shapeshifter"])
 	_press_ability(p, "shift_back")
-	_check("back again", [p.character, p.items.armor_plate, p.items.has("walker_guns")], ["shapeshifter", 2, false])
+	_check("back again", [p.character, p.items.armor_plate, p.items.has("hex_guns")], ["shapeshifter", 2, false])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

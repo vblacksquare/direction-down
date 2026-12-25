@@ -62,7 +62,7 @@ func _check_unpickable() -> void:
 	var hidden: Array = Content.characters.values().filter(func(d: CharacterDef) -> bool: return not d.selectable)
 	_check("the cyborg and the archer cannot be picked", hidden.map(func(d: CharacterDef) -> String: return d.id),
 		["cyborg", "archer"])
-	_check("... nor can what only they do be earned", ["win_cyborg", "win_archer", "win_spearman"].map(
+	_check("... nor can what only they do be earned", ["win_cyborg", "win_archer", "win_navij"].map(
 		func(id: String) -> bool: return Content.achievements[id] in Achievements.all()), [false, false, true])
 	_check("... nor is their skin promised", Achievements.rewards_text(Content.achievements.win_together), "")
 	for def: CharacterDef in hidden:
@@ -201,8 +201,8 @@ func _worn(model: Node, surface: String, param: String) -> Array:
 
 ## The six-legged machine and the mage: a second kit, two skins and deeds for each, opened by what only they do.
 func _check_heroes() -> void:
-	for hero: Array in [["hex", "walker_trapper", ["walker_bleached", "walker_lichen"], ["walker_heights", "walker_line"]],
-			["ruda", "mage_thirst", ["mage_shroud", "mage_coldfire"], ["mage_pyre", "mage_harvest"]]]:
+	for hero: Array in [["hex", "hex_trapper", ["hex_bleached", "hex_lichen"], ["hex_heights", "hex_line"]],
+			["ruda", "ruda_thirst", ["ruda_shroud", "ruda_coldfire"], ["ruda_pyre", "ruda_harvest"]]]:
 		var id: String = hero[0]
 		var win: AchievementDef = Content.achievements["win_" + str(hero[1]).get_slice("_", 0)]
 		_check("a win as %s opens its kit and a skin" % id, [win.fact, win.rewards],
@@ -233,7 +233,7 @@ func _check_heroes() -> void:
 		def.selectable = true
 
 	var p: Player = _world.players[1]
-	for hero: Array in [["hex", "walker_trapper", "walker_lichen"], ["ruda", "mage_thirst", "mage_coldfire"]]:
+	for hero: Array in [["hex", "hex_trapper", "hex_lichen"], ["ruda", "ruda_thirst", "ruda_coldfire"]]:
 		_world.unlocks.set_claim(1, {})
 		_world.set_character(p, hero[0])
 		var usual := p.ability_state.keys()
@@ -245,22 +245,22 @@ func _check_heroes() -> void:
 			_world.unlocks.skin_of(p)], [true, hero[2]])
 		if hero[0] == "hex":
 			_check("... no mortar, a second leap", [p.ability_state.keys() == usual.filter(
-				func(a: String) -> bool: return a != "mortar_shot"), int(p.items.walker_leap)], [true, 2])
+				func(a: String) -> bool: return a != "mortar_shot"), int(p.items.hex_leap)], [true, 2])
 		else:
-			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("mage_hoard"),
+			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("ruda_hoard"),
 				health - float(p.stats.max_health)], [usual, false, 30.0])
 	_world.unlocks.set_claim(1, {})
 	_world.set_character(p, "navij")
 
-	var cold: SkinDef = Content.skins.mage_coldfire
+	var cold: SkinDef = Content.skins.ruda_coldfire
 	var her := _model("ruda", cold)
 	var plain := _model("ruda", null)
-	_check("a skin sets what a textured surface is painted by", [_worn(her, "mage_cloth", "glow_mid"),
-		_worn(her, "mage_steel", "shine")], [[cold.surfaces.mage_cloth.glow_mid], [cold.surfaces.mage_steel.shine]])
-	_check("... on that model only", _worn(plain, "mage_steel", "shine") != [cold.surfaces.mage_steel.shine], true)
+	_check("a skin sets what a textured surface is painted by", [_worn(her, "ruda_cloth", "glow_mid"),
+		_worn(her, "ruda_steel", "shine")], [[cold.surfaces.ruda_cloth.glow_mid], [cold.surfaces.ruda_steel.shine]])
+	_check("... on that model only", _worn(plain, "ruda_steel", "shine") != [cold.surfaces.ruda_steel.shine], true)
 	her.free()
 	plain.free()
-	var lichen: SkinDef = Content.skins.walker_lichen
+	var lichen: SkinDef = Content.skins.hex_lichen
 	var machine := _model("hex", lichen)
 	add_child(machine)
 	var bare := _worn(machine, "robot_plate", "albedo").size()
@@ -318,12 +318,12 @@ func _check_migration() -> void:
 		[{"revives": 0, "elites": 3}, {}, {"navij": {"skin": "ash"}}])
 	_check("closed until the past is counted", Achievements.is_open("item", "vow_glass"), false)
 	Profile.earn_past()
-	var earned: Array = ["first_blood", "first_planet", "five_planets", "win_spearman", "win_hard", "win_merciless"]
+	var earned: Array = ["first_blood", "first_planet", "five_planets", "win_navij", "win_hard", "win_merciless"]
 	_check("the past earns what it has", earned.filter(func(id: String) -> bool: return not Achievements.earned(id)), [])
 	_check("... and no more", [Achievements.earned("win_cyborg"), Achievements.earned("win_all")], [false, false])
 	_check("... and it is open", [Achievements.is_open("item", "vow_glass"), Achievements.is_open("skin", "deep"),
 		Achievements.is_open("kit", "cyborg_salvaged"), Achievements.fresh], [true, true, false, []])
-	_check("... and saved", _json(_path).unlocks.has("win_spearman"), true)
+	_check("... and saved", _json(_path).unlocks.has("win_navij"), true)
 	_write(_path, "{broken")
 	Profile.load_file(_path)
 	_check("a broken file falls back to the backup", [Profile.data.totals.runs, Profile.data.items_found], [9, ["spear"]])

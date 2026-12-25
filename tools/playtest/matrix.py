@@ -34,8 +34,8 @@ def experiments():
         for difficulty in ["calm", "hard", "merciless"]:
             out["diff_%s_%s" % (difficulty, who)] = (["--team=%s" % who, "--difficulty=%s" % difficulty], 8)
     out["group_2"] = (["--team=navij,cyborg"], 8)
-    out["group_2b"] = (["--team=archer,spearman"], 8)
-    out["group_4"] = (["--team=navij,cyborg,archer,spearman"], 8)
+    out["group_2b"] = (["--team=archer,navij"], 8)
+    out["group_4"] = (["--team=navij,cyborg,archer,navij"], 8)
     out["group_4b"] = (["--team=cyborg,archer,cyborg,archer"], 8)
     for modifier in MODIFIERS:
         for who in CHARACTERS:

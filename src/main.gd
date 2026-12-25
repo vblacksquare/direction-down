@@ -84,7 +84,7 @@ func _ready() -> void:
 	if not Net.has_arg("character") and Profile.data.character != "":
 		Net.args["character"] = Profile.data.character
 	elif Net.has_arg("character"):
-		Net.args["character"] = CharacterDef.today(Net.arg("character"))
+		Net.args["character"] = FormerIds.hero(Net.arg("character"))
 	if Net.has_arg("connect"):
 		_connect(Net.arg("connect"))
 	else:

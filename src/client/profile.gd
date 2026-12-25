@@ -171,7 +171,7 @@ static func migrate(raw: Dictionary) -> Dictionary:
 			out[key] = d[key]
 	out.version = maxi(version, VERSION)
 	out.name = str(d.get("name", ""))
-	out.character = CharacterDef.today(str(d.get("character", "")))
+	out.character = FormerIds.hero(str(d.get("character", "")))
 	for id: Variant in _array(d.get("packs_off")):
 		if id is String and id not in out.packs_off:
 			out.packs_off.append(id)
@@ -185,32 +185,34 @@ static func migrate(raw: Dictionary) -> Dictionary:
 	for id: String in characters:
 		var c := _dict(characters[id])
 		# Both the old and the new name of a hero stand in a profile that an older version of the game has written to since.
-		var sum: Dictionary = out.characters.get_or_add(CharacterDef.today(id), {"runs": 0, "wins": 0})
+		var sum: Dictionary = out.characters.get_or_add(FormerIds.hero(id), {"runs": 0, "wins": 0})
 		sum.runs += _int(c.get("runs"))
 		sum.wins += _int(c.get("wins"))
 	for id: Variant in _array(d.get("items_found")):
-		if id is String and id not in out.items_found:
-			out.items_found.append(id)
+		if id is String and FormerIds.today(id) not in out.items_found:
+			out.items_found.append(FormerIds.today(id))
 	for id: Variant in _array(d.get("hints")):
 		if id is String and id not in out.hints:
 			out.hints.append(id)
 	for key: String in COUNTERS:
 		var counts := _dict(d.get(key))
 		for id: String in counts:
-			out[key][id] = _int(counts[id])
+			var today := FormerIds.today(id) if key == "facts" else id
+			out[key][today] = _int(out[key].get(today)) + _int(counts[id])
 	var facts_best := _dict(d.get("facts_best"))
 	for id: String in facts_best:
-		out.facts_best[id] = _int(facts_best[id])
-	out.unlocks = _dict(d.get("unlocks"))
+		var today := FormerIds.today(id)
+		out.facts_best[today] = maxi(_int(out.facts_best.get(today)), _int(facts_best[id]))
+	out.unlocks = FormerIds.keys(_dict(d.get("unlocks")))
 	var loadout := _dict(d.get("loadout"))
 	for id: String in loadout:
 		var chosen := {}
 		for part: String in ["kit", "skin"]:
 			var value: Variant = _dict(loadout[id]).get(part)
 			if value is String and value != "":
-				chosen[part] = value
-		if not chosen.is_empty() and (id == CharacterDef.today(id) or not loadout.has(CharacterDef.today(id))):
-			out.loadout[CharacterDef.today(id)] = chosen
+				chosen[part] = FormerIds.today(value)
+		if not chosen.is_empty() and (id == FormerIds.hero(id) or not loadout.has(FormerIds.hero(id))):
+			out.loadout[FormerIds.hero(id)] = chosen
 	var journal := _dict(d.get("journal"))
 	for part: String in ["deeds", "records"]:
 		var had := _dict(journal.get(part))
@@ -220,7 +222,9 @@ static func migrate(raw: Dictionary) -> Dictionary:
 	for run: Variant in _array(d.get("recent_runs")):
 		if run is Dictionary and run.get("id") is String:
 			if run.get("character") is String:
-				run.character = CharacterDef.today(run.character)
+				run.character = FormerIds.hero(run.character)
+			if run.get("facts") is Dictionary:
+				run.facts = FormerIds.keys(run.facts)
 			out.recent_runs.append(run)
 	var best_run := _dict(d.get("best_run"))
 	if best_run.get("id") is String:
@@ -361,7 +365,7 @@ static func _keep_best(run: Dictionary, record: Dictionary) -> void:
 
 ## A kept best run with every value of its type, as it is written and as it comes back from the file.
 static func _best_run_of(d: Dictionary) -> Dictionary:
-	return {"id": str(d.get("id", "")), "character": CharacterDef.today(str(d.get("character", ""))), "won": bool(d.get("won", false)),
+	return {"id": str(d.get("id", "")), "character": FormerIds.hero(str(d.get("character", ""))), "won": bool(d.get("won", false)),
 		"planets": _int(d.get("planets")), "kills": _int(d.get("kills")), "damage": _int(d.get("damage")),
 		"time": _number(d.get("time"), true), "difficulty": _number(d.get("difficulty"), true)}
 

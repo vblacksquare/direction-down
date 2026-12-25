@@ -24,7 +24,7 @@ const ROOF_Y := 4.0
 ## A row of ledges to run over: how high each is.
 const LEDGES := [0.15, 0.3, 0.45, 0.6, 0.9]
 const LEDGES_X := -30.0
-## Things to run over from every side, as big next to the body here as a chest and a barrel are next to the Walker.
+## Things to run over from every side, as big next to the body here as a chest and a barrel are next to Hex.
 const CHEST := Vector3(-60.0, 0.0, 0.0)
 const BARREL := Vector3(-80.0, 0.0, 0.0)
 const PILLAR := Vector3(30.0, 0.0, 0.0)

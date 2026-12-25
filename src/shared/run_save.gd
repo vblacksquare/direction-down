@@ -266,7 +266,7 @@ static func check(raw: Dictionary) -> Dictionary:
 	var facts := {}
 	var counted := r.table(raw.get("facts"), MAX_PLAYERS * 4)
 	for pname: Variant in counted:
-		facts[r.text(pname, MAX_NAME)] = r.counts(counted[pname], -1000000000)
+		facts[r.text(pname, MAX_NAME)] = FormerIds.keys(r.counts(counted[pname], -1000000000), _sum)
 	save["facts"] = facts
 
 	# A save made before mods' currencies and objectives were kept has neither.
@@ -300,8 +300,17 @@ static func check(raw: Dictionary) -> Dictionary:
 	return {"error": "", "save": save} if r.ok else {"error": "broken", "save": {}}
 
 
+## Item id -> how many.
+static func _items(r: Reader, v: Variant) -> Dictionary:
+	return FormerIds.keys(r.counts(v), _sum)
+
+
+static func _sum(a: int, b: int) -> int:
+	return a + b
+
+
 static func _player(r: Reader, from: Dictionary) -> Dictionary:
-	var out := {"character": CharacterDef.today(r.text(from.get("character"))), "items": r.counts(from.get("items"), 0),
+	var out := {"character": FormerIds.hero(r.text(from.get("character"))), "items": _items(r, from.get("items")),
 		"gold": r.number(from.get("gold")), "hp": r.number(from.get("hp")), "mana": r.number(from.get("mana")),
 		"alive": r.flag(from.get("alive")), "waiting": r.flag(from.get("waiting")),
 		"own_size": r.number(from.get("own_size"), 0.0, 100.0), "own_time": r.number(from.get("own_time"), 0.0, 100.0)}
@@ -325,14 +334,15 @@ static func _record(r: Reader, from: Dictionary) -> Dictionary:
 	var sources := {}
 	var listed := r.table(from.get("sources"))
 	for id: Variant in listed:
-		sources[r.text(id)] = r.number(listed[id], -1.0e12)
+		var today := FormerIds.today(r.text(id))
+		sources[today] = float(sources.get(today, 0.0)) + r.number(listed[id], -1.0e12)
 	var dots := {}
 	var effects := r.table(from.get("dot_items"))
 	for id: Variant in effects:
-		dots[r.text(id)] = r.text(effects[id])
+		dots[r.text(id)] = FormerIds.today(r.text(effects[id]))
 	var found := {}
 	for id: Variant in r.table(from.get("found")):
-		found[r.text(id)] = true
+		found[FormerIds.today(r.text(id))] = true
 	return {"kills": r.whole(from.get("kills")), "damage": r.number(from.get("damage")),
 		"taken": r.number(from.get("taken")), "deaths": r.whole(from.get("deaths")),
 		"picked": r.whole(from.get("picked")), "sources": sources, "dot_items": dots,
@@ -346,7 +356,7 @@ static func _foe(r: Reader, v: Variant) -> Dictionary:
 	var from := r.table(v)
 	if from.is_empty():
 		return {}
-	var out := {"enemy": r.text(from.get("enemy")), "items": r.counts(from.get("items"))}
+	var out := {"enemy": r.text(from.get("enemy")), "items": _items(r, from.get("items"))}
 	if from.has("elite"):
 		out["elite"] = r.text(from.get("elite"))
 	return out

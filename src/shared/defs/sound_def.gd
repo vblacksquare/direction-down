@@ -36,7 +36,7 @@ var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.today(str(d.get("id", "")))
 	var f: Variant = d.get("files", [])
 	files = PackedStringArray([f] if f is String else f)
 	volume_db = float(d.get("volume_db", volume_db))

@@ -242,7 +242,7 @@ static func make(model: Node3D, rig: Dictionary) -> WalkerRig:
 	if out._first == "" and not out._turrets.is_empty():
 		out._first = out._turrets.keys()[0]
 	out._show(out._first)
-	# What draws its own effects on it (walker_fx.gd) hooks itself on: func(rig: WalkerRig).
+	# What draws its own effects on it (hex_fx.gd) hooks itself on: func(rig: WalkerRig).
 	var attach: Variant = rig.get("attach")
 	if attach is Callable and (attach as Callable).is_valid():
 		(attach as Callable).call(out)

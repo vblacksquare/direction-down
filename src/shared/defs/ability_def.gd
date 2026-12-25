@@ -130,11 +130,11 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	gauge = d.get("gauge", Callable())
 	use = d.get("use", use)
 	play = d.get("play", play)
-	sound = str(d.get("sound", sound))
+	sound = FormerIds.today(str(d.get("sound", sound)))
 	preview = str(d.get("preview", "attack" if attack else ""))
 	upgrades = ItemDef.read_values(d.get("upgrades", {}))
 	vfx = d.get("vfx", vfx)
-	animation = str(d.get("animation", animation))
+	animation = FormerIds.today(str(d.get("animation", animation)))
 	impact = d.get("impact", impact)
 	mod_id = p_mod_id
 	if weapon:

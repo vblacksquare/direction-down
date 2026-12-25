@@ -33,8 +33,7 @@ static func met(needs: Dictionary) -> bool:
 		if not content is Dictionary:
 			return false
 		for id: Variant in needs[registry]:
-			if registry == "characters":
-				id = CharacterDef.today(str(id))
+			id = FormerIds.hero(str(id)) if registry == "characters" else FormerIds.today(str(id))
 			if not content.has(id) or (content[id] is CharacterDef and not (content[id] as CharacterDef).selectable):
 				return false
 	return true

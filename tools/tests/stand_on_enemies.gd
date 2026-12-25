@@ -1,6 +1,6 @@
 extends Node
 ## Heroes on enemies: every enemy type can be landed on, stood on (also a single one), jumped onto at a run and off
-## again, and carries whoever stands on it; the Walker walks over small ones and climbs up big ones. And a client that
+## again, and carries whoever stands on it; Hex walks over small ones and climbs up big ones. And a client that
 ## predicts this a fifth of a second (round trip) behind the server is not snapped back. Exits with code 1 if a check
 ## fails.
 ##
@@ -201,7 +201,7 @@ func _crowd() -> void:
 		lowest > FLOOR + 0.5, true)
 
 
-## The Walker on its legs, walking at each enemy in its way.
+## Hex on its legs, walking at each enemy in its way.
 func _walker_way() -> void:
 	var stopped: Array[String] = []
 	var through: Array[String] = []
@@ -224,7 +224,7 @@ func _walker_way() -> void:
 			stopped.append("%s (z %.1f)" % [id, p.position.z])
 		if highest < top - 0.3:
 			through.append("%s (%.1f of %.1f)" % [id, highest, top])
-	_check("the Walker goes on past every enemy in its way (stopped at: %s)" % [stopped], stopped.size(), 0)
+	_check("Hex goes on past every enemy in its way (stopped at: %s)" % [stopped], stopped.size(), 0)
 	_check("... over its back, not through it (through: %s)" % [through], through.size(), 0)
 
 

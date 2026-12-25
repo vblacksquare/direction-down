@@ -35,7 +35,7 @@ var mod_id := ""
 
 
 func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
-	id = str(d.get("id", ""))
+	id = FormerIds.today(str(d.get("id", "")))
 	shape = str(d.get("shape", shape))
 	texture = str(d.get("texture", texture))
 	color = d.get("color", color)

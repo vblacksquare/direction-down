@@ -19,18 +19,18 @@ func register() -> void:
 
 func _kits() -> void:
 	# No grasp to pull them close; a harder blow and a thinner body from the first second instead.
-	api.kit({"id": "spearman_hollow", "character": "navij",
+	api.kit({"id": "navij_hollow", "character": "navij",
 		"items": {"spear": 1, "ghost_hand": 1, "ghost_tide": 1, "ghostliness": 1, "vow_glass": 1}})
 	# The weapons the ship still had in its hold.
 	api.kit({"id": "cyborg_salvaged", "character": "cyborg", "items": {"pistol": 1, "arm_knives": 1}})
 	# The ghost hand traded for the beam.
 	api.kit({"id": "archer_cold", "character": "archer", "items": {"bow": 1, "heat_ray": 1}})
 	# The mortar traded for a second leap and a charge left wherever it leaps from: it lures and runs.
-	api.kit({"id": "walker_trapper", "character": "hex", "items": {"walker_guns": 1, "walker_rail": 1, "walker_leap": 2,
-		"surface_grip": 1, "hot_swap": 1, "walker_overrun": 1, "tripwire": 1}})
+	api.kit({"id": "hex_trapper", "character": "hex", "items": {"hex_guns": 1, "hex_rail": 1, "hex_leap": 2,
+		"surface_grip": 1, "hot_swap": 1, "hex_overrun": 1, "tripwire": 1}})
 	# No mana gathered from the burnt; her blood and fire feed her health instead, of which she has less.
-	api.kit({"id": "mage_thirst", "character": "ruda", "items": {"mage_fire": 1, "mage_beam": 1, "mage_levitation": 1,
-		"mage_defilement": 1, "mage_sea": 1, "vow_blood": 1}})
+	api.kit({"id": "ruda_thirst", "character": "ruda", "items": {"ruda_fire": 1, "ruda_beam": 1, "ruda_levitation": 1,
+		"ruda_defilement": 1, "ruda_sea": 1, "vow_blood": 1}})
 
 
 func _skins() -> void:
@@ -40,7 +40,7 @@ func _skins() -> void:
 		"belt": Color(0.12, 0.12, 0.13), "hair": Color(0.55, 0.56, 0.58),
 		"robot_plate": Color(0.17, 0.17, 0.19), "robot_frame": Color(0.36, 0.35, 0.34)},
 		"surfaces": {"robot_glow": _lamp(Color(0.92, 0.93, 0.95))}}
-	mourning.surfaces.merge(_mage(
+	mourning.surfaces.merge(_ruda(
 		{"tone": Color(0.015, 0.015, 0.018, 0.9), "brightness": 1.0},
 		{"tone": Color(0.06, 0.06, 0.07, 0.75), "brightness": 0.55, "shine": 0.45},
 		[Color(0.3, 0.31, 0.34), Color(0.62, 0.65, 0.7), Color(0.92, 0.94, 0.97)]))
@@ -59,19 +59,19 @@ func _skins() -> void:
 		"tank": Color(0.1, 0.06, 0.16), "jeans": Color(0.05, 0.04, 0.1), "hair": Color(0.28, 0.18, 0.42),
 		"gold": Color(0.5, 0.4, 0.55)}})
 	# The machine's plates, joints and lamps. Bone that has lain in the sun; then what grows on a wall in the shade.
-	api.skin({"id": "walker_bleached", "character": "hex", "colors": {
+	api.skin({"id": "hex_bleached", "character": "hex", "colors": {
 		"robot_plate": Color(0.96, 0.83, 0.61), "robot_frame": Color(0.22, 0.13, 0.1)},
 		"surfaces": {"robot_glow": _lamp(Color(0.97, 0.9, 0.68))}})
-	api.skin({"id": "walker_lichen", "character": "hex", "colors": {
+	api.skin({"id": "hex_lichen", "character": "hex", "colors": {
 		"robot_plate": Color(0.4, 0.43, 0.22), "robot_frame": Color(0.17, 0.13, 0.09)},
 		"surfaces": {"robot_glow": _lamp(Color(0.78, 0.88, 0.48))}})
 	# The mage's cloak, metal and the light of her runes. A pale shroud over black iron; then black cloth over silver
 	# that burns cold.
-	api.skin({"id": "mage_shroud", "character": "ruda", "surfaces": _mage(
+	api.skin({"id": "ruda_shroud", "character": "ruda", "surfaces": _ruda(
 		{"tone": Color(0.83, 0.77, 0.66, 0.78), "brightness": 1.25},
 		{"tone": Color(0.08, 0.07, 0.07, 0.65), "brightness": 0.5, "shine": 0.7},
 		[Color(0.45, 0.43, 0.38), Color(0.86, 0.84, 0.72), Color(1.0, 0.98, 0.9)])})
-	api.skin({"id": "mage_coldfire", "character": "ruda", "surfaces": _mage(
+	api.skin({"id": "ruda_coldfire", "character": "ruda", "surfaces": _ruda(
 		{"tone": Color(0.02, 0.02, 0.03, 0.85), "brightness": 1.0},
 		{"tone": Color(0.45, 0.52, 0.64, 0.5), "brightness": 0.85, "shine": 1.2, "occlusion": 0.8, "relief": 0.9, "glow": 7.0},
 		[Color(0.02, 0.2, 0.8), Color(0.1, 0.45, 1.0), Color(0.65, 0.88, 1.0)])})
@@ -84,9 +84,9 @@ static func _lamp(color: Color) -> Dictionary:
 
 ## The mage's two textured surfaces (CharacterDef.surfaces, toon_textured.gdshader): what is given for her cloak and her
 ## metal, and the colours of her runes and of the fire in her hem, from the faintest to the hottest.
-static func _mage(cloth: Dictionary, steel: Dictionary, glow: Array) -> Dictionary:
+static func _ruda(cloth: Dictionary, steel: Dictionary, glow: Array) -> Dictionary:
 	var runes := {"glow_low": glow[0], "glow_mid": glow[1], "glow_high": glow[2]}
-	return {"mage_cloth": cloth.merged(runes), "mage_steel": steel.merged(runes)}
+	return {"ruda_cloth": cloth.merged(runes), "ruda_steel": steel.merged(runes)}
 
 
 func _modifiers() -> void:
@@ -113,18 +113,18 @@ func _achievements() -> void:
 	_achievement("two_planets", "planets_run", 2, [["modifier", "giants"]], {"per_run": true})
 	_achievement("five_planets", "planets", 5, [])
 	_achievement("stage_four", "stage", 4, [], {"per_run": true})
-	_achievement("win_spearman", "win:navij", 1, [["kit", "spearman_hollow"], ["skin", "deep"]])
-	_achievement("win_walker", "win:hex", 1, [["kit", "walker_trapper"], ["skin", "walker_bleached"]],
+	_achievement("win_navij", "win:navij", 1, [["kit", "navij_hollow"], ["skin", "deep"]])
+	_achievement("win_hex", "win:hex", 1, [["kit", "hex_trapper"], ["skin", "hex_bleached"]],
 		{"needs": {"characters": ["hex"]}})
-	# What only the one that climbs can do, counted in walker.gd.
-	_achievement("walker_heights", "core:walker_high_kills", 75, [["skin", "walker_lichen"]],
+	# What only the one that climbs can do, counted in hex.gd.
+	_achievement("hex_heights", "core:hex_high_kills", 75, [["skin", "hex_lichen"]],
 		{"needs": {"characters": ["hex"]}})
-	_achievement("walker_line", "core:walker_rail_line", 1, [], {"needs": {"characters": ["hex"]}})
-	_achievement("win_mage", "win:ruda", 1, [["kit", "mage_thirst"], ["skin", "mage_shroud"]],
+	_achievement("hex_line", "core:hex_rail_line", 1, [], {"needs": {"characters": ["hex"]}})
+	_achievement("win_ruda", "win:ruda", 1, [["kit", "ruda_thirst"], ["skin", "ruda_shroud"]],
 		{"needs": {"characters": ["ruda"]}})
-	# What only she can do, counted in mage.gd.
-	_achievement("mage_pyre", "core:mage_pyre", 1, [["skin", "mage_coldfire"]], {"needs": {"characters": ["ruda"]}})
-	_achievement("mage_harvest", "core:mage_hoard", 40, [], {"per_run": true, "needs": {"characters": ["ruda"]}})
+	# What only she can do, counted in ruda.gd.
+	_achievement("ruda_pyre", "core:ruda_pyre", 1, [["skin", "ruda_coldfire"]], {"needs": {"characters": ["ruda"]}})
+	_achievement("ruda_harvest", "core:ruda_hoard", 40, [], {"per_run": true, "needs": {"characters": ["ruda"]}})
 	_achievement("win_cyborg", "win:cyborg", 1, [["kit", "cyborg_salvaged"], ["skin", "bone"]],
 		{"needs": {"characters": ["cyborg"]}})
 	_achievement("win_archer", "win:archer", 1, [["kit", "archer_cold"], ["skin", "dusk"]],
