@@ -135,7 +135,7 @@ func register() -> void:
 		"animations": {"hurt": "ruda_hurt", "cast": "ruda_cast", "attack_heavy": "ruda_burst"}, "lean": LEAN, "sway": SWAY,
 		"swings": [CLOAK],
 		"surfaces": LOOK, "aura": "ruda_wake", "stance": {"clip": "call", "at": 0.5, "then": "ready"},
-		"items": {"ruda_fire": 1, "ruda_beam": 1, "ruda_levitation": 1, "ruda_defilement": 1, "ruda_hoard": 1, "ruda_sea": 1}})
+		"items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1, "ruda_defilement": 1, "ruda_hoard": 1, "ruda_sea": 1}})
 	api.on("damage.after", _on_damage_after)
 	api.on("effect.apply", _on_effect, 100)
 	api.on("enemy.killed", _on_kill)
@@ -144,16 +144,16 @@ func register() -> void:
 
 
 func _register_abilities() -> void:
-	api.ability({"id": "ignition", "bind": "mouse_left", "hold": true, "cooldown": FIRE_COOLDOWN, "reach": FIRE_RADIUS, "color": FIRE,
-		"effects": {"burn": FIRE_BURN}, "use": _use_fire, "play": _play_fire, "animation": "ruda_call", "preview": "cast",
-		"sound": "ruda_fire",
-		"facts": [{"name": "damage", "value": FIRE_DAMAGE}, {"name": "radius", "value": FIRE_RADIUS, "unit": "UNIT_METRES"}]})
-	api.ability({"id": "artery", "bind": "mouse_right", "armed": false, "mana_cost": BEAM_MANA * BEAM_PULSE, "reach": BEAM_REACH,
+	api.ability({"id": "artery", "bind": "mouse_left", "armed": false, "mana_cost": BEAM_MANA * BEAM_PULSE, "reach": BEAM_REACH,
 		"color": BLOOD, "effects": {"defiled": 1}, "vfx": {"beam": "ruda_beam"}, "animation": "ruda_channel", "preview": "cast",
 		"impact": {"force": "light", "stop": 0.0},  # a stream: it never stops anything
 		"weapon": {"class": "beam", "damage": BEAM_DAMAGE * BEAM_PULSE, "scaling": {"max_mana": BEAM_SHARE / 100.0 * BEAM_PULSE},
 			"damage_type": "blood", "proc": 0.25, "reach": BEAM_REACH, "interval": BEAM_PULSE, "heat_time": 0.0, "ramp_damage": 1.0,
 			"loop_sound": "ruda_beam", "mark": "blood"}})
+	api.ability({"id": "ignition", "bind": "mouse_right", "hold": true, "cooldown": FIRE_COOLDOWN, "reach": FIRE_RADIUS, "color": FIRE,
+		"effects": {"burn": FIRE_BURN}, "use": _use_fire, "play": _play_fire, "animation": "ruda_call", "preview": "cast",
+		"sound": "ruda_fire",
+		"facts": [{"name": "damage", "value": FIRE_DAMAGE}, {"name": "radius", "value": FIRE_RADIUS, "unit": "UNIT_METRES"}]})
 	api.ability({"id": "blood_sea", "special": true, "bind": "F", "cooldown": SEA_COOLDOWN, "reach": SEA_RADIUS, "color": VEIN,
 		"use": _use_sea, "play": _play_sea, "animation": "ruda_burst", "preview": "heavy", "sound": "ruda_sea",
 		"facts": [{"name": "radius", "value": SEA_RADIUS, "unit": "UNIT_METRES"}, {"name": "time", "value": SEA_TIME, "unit": "UNIT_SECONDS"}]})
