@@ -175,6 +175,12 @@ A dedicated server has no host: it takes them from `server.cfg` and its argument
 average. Over it, the server eases off a level at a time: the director spawns less often and far enemies think
 less often; with room again, both come back. Only the server's start sets it, not the lobby.
 
+`"cores"` (default 0; `--cores=N`) is the most processor cores a tick may use: 0 leaves it to the server, 1 keeps it on
+one. The server starts on one core and takes more by itself once its ticks grow longer than 4 ms, if a trial on the
+running match shows that they help on this machine; it gives them back when the ticks are short again
+([more cores](docs/performance.md#more-cores)). Without the setting it takes up to 8 and leaves one of the machine's
+free; a server that a player's own game started leaves half to that game.
+
 **Finding servers.** "Серверы" in the main menu lists the favourites (with names of your own), the servers joined
 lately and those of the local network, each with its state and ping; a new one is added by address there too (a link such
 as `https://10.0.0.5:27015/`, which messengers make of an address, is understood). The

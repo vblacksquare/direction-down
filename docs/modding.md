@@ -465,6 +465,9 @@ func after_deal(_self, _args: Array, _result: Dictionary) -> void:
   whole (that script's), with the reason and the closest name, in the log, the console's `mods` and `--check-mod`; the
   mod runs without it. A patch that does not compile works like a replaced script that does not: a server stops, a
   client starts without the mod.
+- Your code always runs on the server's main thread. A busy server shares some sums among several cores
+  (`ServerCores`); with one of the methods in `ServerCores.SHARED` patched, or its script replaced, it stays on one core
+  and says so in its log.
 - `ModPatches.of("res://src/server/combat.gd", "deal")` lists the mods that patch a method.
 
 The methods in [stable-api.md](stable-api.md) keep their names and arguments, so patches of them last. Any other method

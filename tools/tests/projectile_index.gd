@@ -1,5 +1,5 @@
 extends Node
-## With many projectiles in the air the enemies are sorted into squares (ProjectileWorld._index): whatever is hit that
+## With many projectiles in the air the enemies are sorted into squares (ProjectileWorld.index_enemies): whatever is hit that
 ## way is what looking at every enemy would hit. Exits with code 1 if a check fails.
 ##
 ## Usage: tools/tests/run_all.sh projectile_index
