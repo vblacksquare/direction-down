@@ -27,31 +27,31 @@ A hero of another mod is judged by their abilities.
 
 ## Bosses
 
-They choose their attacks instead of drawing them: what reaches you where you will be, what is good against your hero, what
-has hit you so far, and what they have not used for a while. Up to three follow one another without a pause; then the boss
+Bosses choose their attacks instead of drawing them: what reaches you where you will be, what is good against your hero,
+what has hit you so far, and what they have not used for a while. Up to three follow one another without a pause; then the boss
 is out of breath. They go for whoever hurts them most or is weakest, and every one of the game's three has two attacks more:
 
 | Boss | Gets a runner | Gets who is out of reach |
 | --- | --- | --- |
-| The Rotten Tree | Roots across your way | Four boulders |
+| The Rotting Tree | Roots across your way | Four boulders |
 | The Buoy Keeper | A cage of spouts with one way out, towards its claw | Five gouts of brine |
 | The Guardian | The ground bursts step by step along your way | Five fireballs |
 
 A boss of another mod gets the same head, without new attacks.
 
-Needs the game 0.3.1 or newer (mod API 1.28). Modifiers are for trials, not for the story.
+Needs the game 0.3.1 or newer (mod API 1.28). Switch the modifier on in the lobby of a trial; the story takes none.
 
 ## Play it
 
 ```bash
 godot --path . -- --mod-dev=mods_src/warband --mode=trial --modifiers=warband
+# The same, beginning with a boss:
+godot --path . -- --mod-dev=mods_src/warband --mode=trial --modifiers=warband --test-boss=guardian
 ```
-
-Add `--test-boss=guardian` to begin with a boss.
 
 ## For other mods
 
-What the warband knows of a hero, asked once a player and hero (`heroes.gd` tells what every key means):
+The hook `warband.hero` is what the warband knows of a hero, asked once a player and hero (`heroes.gd` tells what every key means):
 
 ```gdscript
 api.on("warband.hero", func(ctx: Dictionary) -> void:
@@ -61,7 +61,7 @@ api.on("warband.hero", func(ctx: Dictionary) -> void:
 		ctx.profile.screen = true)              # the light ones hide behind the broad
 ```
 
-What a boss is about to do; the highest score wins:
+The hook `warband.boss` is what a boss is about to do; the highest score wins:
 
 ```gdscript
 api.on("warband.boss", func(ctx: Dictionary) -> void:
