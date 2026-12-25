@@ -23,6 +23,8 @@ const WAIT := 3
 const GAUGE := 4
 ## Throwing: seconds what was thrown takes to come back and be put away (at attack speed 1).
 const RETURN_TIME := 1.2
+## ... and as little as a reload made shorter leaves it.
+const QUICK_RETURN := 0.3
 ## Throwing with a charge: the share of throw_time the arm still needs from cocked to letting go.
 const LET_GO := 0.35
 
@@ -250,9 +252,12 @@ func stowed_at(reload: float = reload_time) -> float:
 	return minf(draw_time, reload * 0.5)
 
 
-## Throwing: seconds before the end of the reload when what was thrown sets off back.
+## Throwing: seconds before the end of the reload when what was thrown sets off back. What levels take off the reload
+## comes out of the way back, not out of the throw: it still flies as far.
 func recall_at(reload: float = reload_time) -> float:
-	return minf(stowed_at(reload) + RETURN_TIME, reload)
+	var flight := maxf(reload_time - stowed_at() - RETURN_TIME, 0.0)
+	var stowed := stowed_at(reload)
+	return minf(clampf(reload - flight, stowed + QUICK_RETURN, stowed + RETURN_TIME), reload)
 
 
 ## Throwing: whether one is in the hand, ready or on its way out of it.

@@ -129,8 +129,15 @@ func _check_spear() -> void:
 			_tick(p)
 			longest = maxf(longest, float(p.ability_state.spear_throw[WeaponDef.RELOAD]))
 		_check_near("... its reload takes", longest, 3.0 - 0.2 * (level - 1), 0.03)
-	_check("however high the level, it has the time to fly back", def.reload_at(FAR) >= def.weapon.recall_at(def.reload_at(FAR)), true)
-	_check_near("... all of it", def.weapon.recall_at(def.reload_at(FAR)), def.weapon.recall_at(), 0.001)
+	var quick := def.reload_at(FAR)
+	_check("however high the level, it has the time to fly back", def.weapon.recall_at(quick) >= def.weapon.stowed_at(quick) + WeaponDef.QUICK_RETURN, true)
+	var p := _player("navij", {"spear": 20, "ghostliness": 0})
+	var e := _enemy(p, 30.0)
+	_tick(p, ["spear_throw"])
+	_run(p, 1.2)
+	_check("... and is not called back before it is there", _lost(e) > 0.0, true)
+	_world.enemies.clear()
+	_run(p, 6.0)
 
 
 func _check_bolt() -> void:
