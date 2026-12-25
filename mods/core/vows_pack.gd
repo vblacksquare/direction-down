@@ -65,13 +65,8 @@ static func _card(api: ModApi, id: String, rarity: String, stats: Dictionary, tr
 		"enemy_allowed": false})
 
 
-static func _is_spell(t: ItemTriggers.Trigger) -> bool:
-	var def: AbilityDef = Content.abilities.get(t.ability)
-	return def != null and not def.movement and not def.weapon
-
-
 static func _spoke(t: ItemTriggers.Trigger) -> void:
-	if _is_spell(t):
+	if CardKit.is_spell(t):
 		t.notes()["spoke"] = t.world.run_time
 
 
@@ -114,7 +109,7 @@ static func _poor(t: ItemTriggers.Trigger) -> float:
 
 
 static func _storm(t: ItemTriggers.Trigger) -> void:
-	if not _is_spell(t):
+	if not CardKit.is_spell(t):
 		return
 	var at := t.world.ref_pos(t.owner)
 	var bodies := t.foes(at, t.value("reach"), int(t.value("most")))
