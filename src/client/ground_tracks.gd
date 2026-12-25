@@ -16,6 +16,16 @@ const NEAR_GROUND := 1.3
 ## A foot must rise so far above where it stood to come down again, and its body move so far, metres.
 const LIFTED := 0.05
 const LEAST_STEP := 0.3
+## Shots and bursts that hit one place again and again leave one mark there, not a pile: the ground is parted into
+## squares of this share of the mark's size, and a square holds one of them.
+const SPOT := 0.35
+## Hit again, it glows anew once this share of its glow is over; one that does not glow lasts anew after this share of
+## its life.
+const REKINDLE := 0.3
+## Seconds in which a mark comes (ground_mark.gdshader).
+const FADE_IN := 0.12
+## More places than this remembered at once: those whose marks are gone are forgotten.
+const MOST_SPOTS := 512
 ## Seconds in which a burning body starts to leave its ashes.
 const BURN_DOWN := 0.8
 
@@ -25,6 +35,8 @@ var _feet: Dictionary = {}  # peer id -> Walker
 var _queue: Array = []  # slots of enemies to look at
 var _walks: Dictionary = {}  # slot -> [gen, last print, left foot, last singe]
 var _beam_ends: Dictionary = {}  # peer id -> where its beam last left a mark
+var _spots: Dictionary = {}  # [mark id, square x, square z, size in centimetres] -> Spot
+var _left: Spot  # the mark laid last
 var _last := -1.0
 
 
@@ -36,6 +48,23 @@ class Layer:
 	var clock := 0.0
 	var next := 0
 	var last_end := 0.0
+	var laid := 0
+
+	## How many it holds at once.
+	func room() -> int:
+		return maxi(1, roundi(node.multimesh.instance_count * float(Settings.values.particle_amount)))
+
+
+## A mark that lies on the ground.
+class Spot:
+	var layer: Layer
+	var index := 0
+	var number := 0  # which of the layer's it was: once the ring has come round, another lies in its place
+	var laid := 0.0  # on the layer's clock
+	var dice := 0.0
+
+	func lies() -> bool:
+		return layer.laid - number < layer.room() and layer.clock < laid + layer.def.life
 
 
 ## A foot or two of a player: comes down, stays, is lifted again.
@@ -82,6 +111,7 @@ func clear() -> void:
 	_walks.clear()
 	_queue.clear()
 	_beam_ends.clear()
+	_spots.clear()
 	GroundMarks.unburn()
 
 
@@ -114,13 +144,19 @@ func leave(id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0, source := 
 		size = l.def.size
 	var strength := 1.0 - 0.6 * clampf(above / NEAR_GROUND, 0.0, 1.0)
 	var mm := l.node.multimesh
-	var room := maxi(1, roundi(mm.instance_count * float(Settings.values.particle_amount)))
-	var i := l.next % room
+	var i := l.next % l.room()
 	l.next = i + 1
 	mm.visible_instance_count = maxi(mm.visible_instance_count, i + 1)
 	var basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(size.x * (-0.5 if mirror else 0.5), 1.0, size.y * 0.5))
 	mm.set_instance_transform(i, Transform3D(basis, at))
-	mm.set_instance_custom_data(i, Color(l.clock + delay, strength, randf(), 0.0))
+	_left = Spot.new()
+	_left.layer = l
+	_left.index = i
+	_left.number = l.laid
+	_left.laid = l.clock + delay
+	_left.dice = randf()
+	l.laid += 1
+	mm.set_instance_custom_data(i, Color(_left.laid, strength, _left.dice, 0.0))
 	l.last_end = maxf(l.last_end, l.clock + delay + l.def.life)
 	l.node.visible = true
 	if l.def.press:
@@ -239,11 +275,44 @@ func _follow_enemy(slot: int, seen: Dictionary) -> void:
 
 ## A shot ended at `at`; splash: the radius it hurt.
 func shot_hit(def: ProjectileDef, at: Vector3, splash: float) -> void:
-	leave(def.mark, at, Vector2.ONE * splash * 2.0, randf() * TAU, "projectile")
+	_leave_once(def.mark, at, Vector2.ONE * splash * 2.0, "projectile")
 
 
 func burst(at: Vector3, radius: float) -> void:
-	leave(BURST, at, Vector2.ONE * radius * 1.6, randf() * TAU, "burst")
+	_leave_once(BURST, at, Vector2.ONE * radius * 1.6, "burst")
+
+
+## Leaves a mark, unless one like it lies there already: that one glows anew. A crowd that shoots at one place would
+## lay hundreds over each other, and every one of them costs the graphics card its whole size.
+func _leave_once(id: String, at: Vector3, size: Vector2, source: String) -> void:
+	var def: GroundMarkDef = Content.ground_marks.get(id)
+	if def == null:
+		return
+	var across := maxf(size.x, size.y) if size != Vector2.ZERO else maxf(def.size.x, def.size.y)
+	var square := maxf(across * SPOT, 0.05)
+	var key := [id, floori(at.x / square), floori(at.z / square), roundi(across * 100.0)]
+	var spot: Spot = _spots.get(key)
+	if spot == null or not spot.lies():
+		if leave(id, at, size, randf() * TAU, source):
+			if _spots.size() >= MOST_SPOTS:
+				_forget_spots()
+			_spots[key] = _left
+		return
+	var l := spot.layer
+	if l.clock - spot.laid < (l.def.glow_time if l.def.glow_time > 0.0 else l.def.life) * REKINDLE \
+			or absf(_above_ground(at)) > NEAR_GROUND:
+		return
+	spot.laid = l.clock - FADE_IN
+	l.node.multimesh.set_instance_custom_data(spot.index, Color(spot.laid, 1.0, spot.dice, 0.0))
+	l.last_end = maxf(l.last_end, spot.laid + l.def.life)
+	if l.def.burn:
+		GroundMarks.burn(at, across * 0.38)
+
+
+func _forget_spots() -> void:
+	for key: Array in _spots.keys():
+		if not (_spots[key] as Spot).lies():
+			_spots.erase(key)
 
 
 ## A body burns away at `at`.

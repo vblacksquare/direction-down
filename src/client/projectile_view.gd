@@ -1,7 +1,9 @@
 class_name ProjectileView
 extends Node3D
 ## Client side of ProjectileWorld: flies every launched projectile itself (ProjectileMotion)
-## and draws each type with one MultiMesh (ProjectileLook). The server's "pend" event stops it where it really hit;
+## and draws each type with one MultiMesh (ProjectileLook). The glowing ones, which a crowd fires by the hundred, are
+## flown by the graphics card (ShotFlights) and only looked after here; the rest, and all of them once a mod bends their
+## flight ("projectile.draw"), are moved by hand every frame. The server's "pend" event stops it where it really hit;
 ## "phit" and "pback" send it on from a hit or back to its shooter. At the ground or when its life runs out a
 ## projectile waits for that word, and vanishes if none comes. What is drawn between those events is only a picture:
 ## the server decides the hits.
@@ -16,6 +18,10 @@ const STRETCH_PER_SPEED := 0.12
 const WAIT := 0.4
 ## Seconds between two puffs of a trail (ProjectileDef.trail_vfx).
 const TRAIL_EVERY := 0.022
+## Seconds between two looks at whether a shot the graphics card flies has run into something, and how often the way
+## since the last look is halved to find where.
+const LOOK_EVERY := 0.1
+const HALVINGS := 5
 
 var world: World
 var paused := false
@@ -25,8 +31,16 @@ var _layers: Array[MultiMeshInstance3D] = []
 var _graphics_revision := 0
 ## Shots of types with a view of their own, null while there are none.
 var _own: ShotNodes
-## network id -> Shot
+## By type, null for those moved by hand.
+var _flights: Array[ShotFlights] = []
+## By type: which of its flights is looked at next.
+var _turns := PackedInt32Array()
+## The clock the flights go by (seconds, as fast as the "projectile_time" dial says), and the real one.
+var _clock := 0.0
+var _seconds := 0.0
+## network id -> Shot: all of them, and those moved by hand.
 var _flying: Dictionary = {}
+var _by_hand: Dictionary = {}
 
 
 class Shot:
@@ -37,7 +51,7 @@ class Shot:
 	var life := 0.0
 	var size := 1.0
 	var age := 0.0
-	var owner: Dictionary = {}
+	var shooter := 0  # World.encode_ref
 	var data: Dictionary = {}  # for "projectile.draw" handlers
 	var waited := 0.0  # for the server's word, where its flight ended
 	var trail := 0.0  # seconds of flight its trail is behind
@@ -45,6 +59,17 @@ class Shot:
 	var turned := 0.0  # radians it had turned when it was thrown
 	var back := false
 	var node: Node3D  # of its type's view, in ShotNodes
+	# Flown by the graphics card: by whom, since when on the view's clock, for how many seconds, how far of that was
+	# free when last looked at, and when it stopped (_seconds; below 0: it flies). `pos` and `vel` are where it set out.
+	var flights: ShotFlights
+	var born := 0.0
+	var ends := 0.0
+	var free := 0.0
+	var stopped := -1.0
+
+	## Where it is `t` seconds after it set out.
+	func at(t: float) -> Vector3:
+		return pos + vel * t - Vector3(0.0, 0.5 * gravity * t * t, 0.0)
 
 
 ## The server dropped everything in flight along with the last level.
@@ -53,13 +78,20 @@ func level_changed(level: Level) -> void:
 	for id: int in _flying.keys():
 		_end(id, false)
 	_flying.clear()
+	_by_hand.clear()
 
 
 ## Takes a shot off the list; `seen`: its node is told it ended, else it just goes.
 func _end(id: int, seen: bool = true) -> void:
 	var f: Shot = _flying.get(id)
+	if f == null:
+		return
 	_flying.erase(id)
-	if f and f.node:
+	if f.flights:
+		f.flights.take(id)
+	else:
+		_by_hand.erase(id)
+	if f.node:
 		if seen:
 			_own.end(f.node, f.pos)
 		else:
@@ -80,6 +112,11 @@ func setup(level: Level) -> void:
 		ProjectileLook.dress(mmi, def)
 		add_child(mmi)
 		_layers.append(mmi)
+		var flights := ShotFlights.new(def) if ShotFlights.can_fly(def) else null
+		if flights:
+			add_child(flights)
+		_flights.append(flights)
+	_turns.resize(_defs.size())
 	_graphics_revision = Settings.graphics_revision
 
 
@@ -95,16 +132,48 @@ func launch(id: int, type: int, from: Vector3, velocity: Vector3, gravity: float
 	f.gravity = gravity
 	f.life = life
 	f.size = size
+	f.shooter = shooter
+	_end(id, false)
+	_flying[id] = f
+	# (A type may have been given a view of its own since.)
+	if _flights[type] and ShotFlights.can_fly(_defs[type]) and not Hooks.has_handlers("projectile.draw"):
+		f.flights = _flights[type]
+		_set_out(id, f, life)
+		return
 	# By its id, so that no two stones in the air turn alike.
 	var turn := id * 2.4
 	f.spin = Vector3(cos(turn), 0.5 * sin(turn * 1.7), sin(turn)).normalized()
 	f.turned = turn
+	_by_hand[id] = f
+
+
+## The graphics card flies it from f.pos on with f.vel, for `ends` seconds at most.
+func _set_out(id: int, f: Shot, ends: float) -> void:
+	f.born = _clock
+	f.ends = maxf(ends, 0.0)
+	f.free = 0.0
+	f.stopped = -1.0
+	f.flights.put(id, f.pos, f.vel, f.gravity, f.size, f.born, f.ends)
+
+
+## From now on it is moved by hand, from where it is.
+func _take_over(id: int, f: Shot) -> void:
+	if f.flights == null:
+		return
+	f.flights.take(id)
+	f.flights = null
+	var t := clampf(_clock - f.born, 0.0, f.ends)
+	f.pos = f.at(t)
+	f.vel.y -= f.gravity * t
+	f.age += t
+	f.waited = maxf(_seconds - f.stopped, 0.001) if f.stopped >= 0.0 else 0.0
+	_by_hand[id] = f
+
+
+static func _ref_of(shooter: int) -> Dictionary:
 	if shooter <= -Entities.REF_BASE:
-		f.owner = Entities.ref(Entities.id_of(shooter))
-	else:
-		f.owner = {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
-	_end(id, false)
-	_flying[id] = f
+		return Entities.ref(Entities.id_of(shooter))
+	return {"kind": "player", "id": shooter} if shooter >= 0 else {"kind": "enemy", "id": (-shooter - 1) % 65536}
 
 
 func stop(id: int, at: Vector3, splash: float) -> void:
@@ -125,16 +194,21 @@ func hit(id: int, at: Vector3, splash: float, velocity: Vector3) -> void:
 		came = f.vel
 		if def.hit_sound != "":
 			Sfx.play_at(def.hit_sound, at)
+		var flown := clampf(_clock - f.born, 0.0, f.ends) if f.flights else 0.0
+		came.y -= f.gravity * flown
 		f.pos = at
 		f.vel = velocity
 		f.waited = 0.0
 		if velocity != Vector3.ZERO:
+			if f.flights:
+				f.age += flown
+				_set_out(id, f, f.life - f.age)
 			ViewNodes.tell(f.node, &"on_hit", [at])
 		if def.mark != "" and world and world.tracks:
 			world.tracks.shot_hit(def, at, splash)
 	if look != "":
 		# Its own effect, where it really hit: an area's is never left out.
-		if splash > 0.0 or EffectLoad.roll([at]):
+		if splash > 0.0 or EffectLoad.roll_hit(at):
 			Fx.show(look, self, {"position": at, "color": color, "radius": splash, "dir": came, "shine": EffectLoad.shine([at])})
 	else:
 		_impact(at, color, splash)
@@ -148,6 +222,7 @@ func turn_back(id: int, at: Vector3) -> void:
 	var f: Shot = _flying.get(id)
 	if f == null:
 		return
+	_take_over(id, f)
 	f.pos = at
 	f.gravity = 0.0
 	f.life = f.age + ProjectileWorld.RETURN_TIME
@@ -205,14 +280,14 @@ func _advance(f: Shot, delta: float) -> bool:
 	delta *= Dials.of("projectile_time")
 	if not ended:
 		if f.back:
-			var home: Variant = _home(f.owner)
+			var home: Variant = _home(_ref_of(f.shooter))
 			if home != null:
 				var speed := _defs[f.type].return_speed
 				ended = f.pos.distance_to(home) <= ProjectileWorld.CATCH_RADIUS + speed * delta
 				f.vel = ProjectileMotion.homeward(f.pos, home, speed)
 		f.age += delta
 		if Hooks.has_handlers("projectile.draw"):
-			var ctx := draw_context(world, _defs[f.type], f.owner, f.data)
+			var ctx := draw_context(world, _defs[f.type], _ref_of(f.shooter), f.data)
 			ctx.merge({"position": f.pos, "velocity": f.vel, "age": f.age, "dt": delta, "returning": f.back}, true)
 			Hooks.emit("projectile.draw", ctx)
 			f.pos = ctx.position
@@ -248,10 +323,11 @@ func _process(delta: float) -> void:
 		_graphics_revision = Settings.graphics_revision
 		for t in _layers.size():
 			ProjectileLook.dress(_layers[t], _defs[t])
+	_look_after(delta)
 	var counts: Array[int] = []
 	counts.resize(_layers.size())
-	for id: int in _flying.keys():
-		var f: Shot = _flying[id]
+	for id: int in _by_hand.keys():
+		var f: Shot = _by_hand[id]
 		if not _advance(f, delta):
 			_end(id)
 			continue
@@ -281,7 +357,60 @@ func _process(delta: float) -> void:
 	Perf.value("projectiles", _flying.size())
 
 
-## How a shot is turned and scaled now.
+## The shots the graphics card flies: moves their clock on and looks at some of them in turn.
+func _look_after(delta: float) -> void:
+	if _flying.size() == _by_hand.size():
+		_clock = 0.0  # none in the air: a small number keeps its precision
+		return
+	_clock += delta * Dials.of("projectile_time")
+	_seconds += delta
+	var bent := Hooks.has_handlers("projectile.draw")
+	for t in _flights.size():
+		var flights := _flights[t]
+		if flights == null or flights.ids.is_empty():
+			continue
+		if bent:
+			# A mod bends their flight from now on.
+			for id in flights.ids.duplicate():
+				_take_over(id, _flying[id])
+			continue
+		flights.set_clock(_clock)
+		for n in mini(ceili(flights.ids.size() * delta / LOOK_EVERY), flights.ids.size()):
+			_turns[t] += 1
+			if _turns[t] >= flights.ids.size():
+				_turns[t] = 0
+			var id := flights.ids[_turns[t]]
+			if not _look_at(id, _flying[id]):
+				_end(id)
+				if flights.ids.is_empty():
+					break
+
+
+## Whether it has run into something or is over: then it stops there and waits for the server's word. False once it
+## has waited too long.
+func _look_at(id: int, f: Shot) -> bool:
+	if f.stopped >= 0.0:
+		return _seconds - f.stopped <= WAIT
+	var t := _clock - f.born
+	if t >= f.ends:
+		f.stopped = _seconds
+	elif ProjectileMotion.blocked(_level, f.at(t)):
+		var inside := t
+		for n in HALVINGS:
+			var middle := (f.free + inside) * 0.5
+			if ProjectileMotion.blocked(_level, f.at(middle)):
+				inside = middle
+			else:
+				f.free = middle
+		f.ends = f.free
+		f.stopped = _seconds
+		f.flights.put(id, f.pos, f.vel, f.gravity, f.size, f.born, f.ends)
+	else:
+		f.free = t
+	return true
+
+
+## How a shot moved by hand is turned and scaled now.
 func _pose(f: Shot, def: ProjectileDef) -> Basis:
 	if def.shape == "rock":
 		return ProjectileLook.tumble(f.spin, f.turned, f.age).scaled(Vector3.ONE * DRAW_SCALE * f.size)
@@ -302,13 +431,14 @@ func _stretch(v: Vector3) -> Basis:
 
 ## The impacts on screen now.
 func impact_count() -> int:
-	return get_child_count() - _layers.size() - (1 if has_node(FxMotes.NAME) else 0) - (1 if _own else 0)
+	var kept := _layers.size() + _flights.size() - _flights.count(null)
+	return get_child_count() - kept - (1 if has_node(FxMotes.NAME) else 0) - (1 if _own else 0)
 
 
 ## A flash and sparks where it hit; for area shots a wave of dust as wide as the splash.
 func _impact(at: Vector3, color: Color, splash: float) -> void:
 	# The wave of an area shot shows where it hurt: it is never left out.
-	if splash <= 0.0 and not EffectLoad.roll([at]):
+	if splash <= 0.0 and not EffectLoad.roll_hit(at):
 		return
 	var normal := Vector3.UP
 	if splash > 0.0:

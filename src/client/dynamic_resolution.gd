@@ -50,8 +50,18 @@ func _init(playing: Callable = Callable()) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+func _ready() -> void:
+	get_window().size_changed.connect(Graphics.forget_screen)
+	get_window().focus_entered.connect(Graphics.forget_screen)
+
+
 func _exit_tree() -> void:
 	_hold(1.0)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_POSITION_CHANGED or what == NOTIFICATION_WM_DPI_CHANGE:
+		Graphics.forget_screen()
 
 
 func _process(_delta: float) -> void:
@@ -87,8 +97,8 @@ func _hold(scale: float) -> void:
 ## limit allows — nothing is gained by drawing a smaller picture for frames that could not come faster.
 static func budget_ms() -> float:
 	var rate := float(Settings.values.target_fps)
-	if bool(Settings.values.vsync) and DisplayServer.get_name() != "headless":
-		var refresh := DisplayServer.screen_get_refresh_rate()
+	if bool(Settings.values.vsync):
+		var refresh := Graphics.refresh_rate()
 		if refresh > 0.0:
 			rate = minf(rate, refresh)
 	if int(Settings.values.max_fps) > 0:
