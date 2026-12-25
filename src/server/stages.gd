@@ -36,6 +36,8 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 		ctx.seed = hash([info.seed, ctx.stage])
 		ctx.planet = info.planet
 	ctx.merge(wanted, true)
+	if reason == "run":
+		ctx.planet = _start_planet(ctx.planet)
 	# Test switches (--test-planet=id, --test-next-planet=id): a run begins on the one, its next level is on the other.
 	# Empty names the first planet, which the console cannot ("level" takes registered planets only).
 	var test := "test-planet" if reason == "run" else "test-next-planet"
@@ -53,6 +55,19 @@ func choose(reason: String, wanted: Dictionary = {}) -> Dictionary:
 	return {"n": int(info.get("n", 0)) + 1, "seed": int(ctx.seed), "stage": int(ctx.stage), "planet": str(ctx.planet), "mood": str(ctx.mood), "data": ctx.data,
 		"cleared": world.journey.cleared if reason == "next" else 0, "mode": GameModeDef.now().id, "time": world.run_time if reason == "next" else 0.0,
 		"options": RunOptions.state()}
+
+
+## The developer's switch --start-planet=ID, to play a planet at once: every run begins there instead of on `drawn`,
+## whether or not the planet is on the route, and the journey goes on from it. Empty names the first planet.
+static func _start_planet(drawn: String) -> String:
+	if not Net.has_arg("start-planet"):
+		return drawn
+	var id := Net.arg("start-planet")
+	if id == "" or Content.planets.has(id):
+		print("[server] --start-planet: the run begins on \"%s\"" % id)
+		return id
+	printerr("[server] unknown --start-planet '%s': there are %s" % [id, ", ".join(PackedStringArray(Content.planets.keys()))])
+	return drawn
 
 
 ## What a journey will most likely ask for after `p_info`, for work done ahead (LevelPrep.expect). Mods may still

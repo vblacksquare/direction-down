@@ -23,7 +23,9 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 ```
 
 Other arguments (after `--`): `--seed=N`, `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
-(prints a `[report]` line and exits), `--lang=xx` (the language for this run: `ru`, `en` or one a mod
+(prints a `[report]` line and exits), `--start-planet=ID` (to play a planet at once: every run begins on it, on the
+route or not; for a dedicated server, or for the game whose menu starts the match; `--start-planet=` alone is the
+first planet), `--lang=xx` (the language for this run: `ru`, `en` or one a mod
 brings), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
 `--test-elite=ID` (every enemy the director buys is that elite: `fiery`, `shielded`, `fast`),
