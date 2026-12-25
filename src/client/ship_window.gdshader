@@ -1,6 +1,6 @@
 shader_type spatial;
-// The big window of the ship (ShipBayView): black space, a few stars and the planet the players have left, on fire.
-// Everything is infinitely far away: it is painted by the way the eye looks through the pane, not on the pane. The fire
+// The glass of the ship's dome (ShipBayView): black space, a few stars and the planet the players have left, on fire.
+// Everything is infinitely far away: it is painted by the way the eye looks through the panes, not on them. The fire
 // starts at the sector the ship has shot at and eats its way over the lit and the dark side alike; behind its front
 // the land is black with embers in the cracks. Flat bands and clean edges, like the rest of the world.
 render_mode unshaded, shadows_disabled;
@@ -22,9 +22,11 @@ uniform float clock = 0.0;
 // Another number, other continents.
 uniform float shape = 0.0;
 // Where the planet hangs, and its radius in radians.
-uniform vec3 planet_dir = vec3(0.12, 0.052, -1.0);
-uniform float planet_radius = 0.175;
+uniform vec3 planet_dir = vec3(0.56, 0.31, -0.8);
+uniform float planet_radius = 0.25;
 uniform vec3 sun_dir = vec3(-0.75, 0.5, 0.35);
+// The panes themselves: what little of the hall's light shows in the glass, most where it is looked at aslant.
+uniform vec3 glass_color : source_color = vec3(0.2, 0.3, 0.4);
 // Where the shot struck, seen from the planet's middle.
 uniform vec3 wound_dir = vec3(-0.22, 0.12, 1.0);
 
@@ -152,5 +154,7 @@ void fragment() {
 	} else {
 		col += rim * halo * 0.9;
 	}
+	float aslant = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
+	col += glass_color * (0.012 + 0.16 * aslant * aslant * aslant);
 	ALBEDO = col;
 }

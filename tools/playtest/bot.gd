@@ -1036,7 +1036,7 @@ func _wings() -> int:
 		return NetConst.BTN_CROUCH if SurfaceWalk.normal(p.motor) != Vector3.ZERO and up > ShipBay.HATCH_REACH else 0
 	var want := _height()
 	var here := p.position
-	var floor_at := ShipBay.ORIGIN.y if world.flight.on() else world.level.height_at(here.x, here.z)
+	var floor_at := ShipBay.ORIGIN.y + ShipBay.floor_at(here) if world.flight.on() else world.level.height_at(here.x, here.z)
 	var height := here.y - floor_at
 	if height < want - 0.7:
 		return NetConst.BTN_JUMP_HELD | (NetConst.BTN_JUMP if bool(p.motor["grounded"]) else 0)

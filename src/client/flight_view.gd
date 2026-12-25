@@ -1,6 +1,6 @@
 class_name FlightView
 extends Node3D
-## Client: the flight between two planets (ShipFlight.state()): puts up the ship's compartment (ShipBay, ShipBayView) in
+## Client: the flight between two planets (ShipFlight.state()): puts up the ship's hall (ShipBay, ShipBayView) in
 ## place of the level while it lasts, dims the picture on the way in and through the hatch, and tells the HUD
 ## (FlightBar) what to say. A test bot has the solid room and draws nothing.
 
@@ -15,7 +15,7 @@ const CLOCK_JUMP := 0.5
 
 var world: World
 ## As ShipFlight.state().
-var state := {"stage": "none", "started_at": 0.0, "jumps_at": 0.0, "from": "", "to": "", "boards": []}
+var state := {"stage": "none", "started_at": 0.0, "jumps_at": 0.0, "from": "", "to": "", "boards": [], "route": {}}
 ## The room as it is seen; null for a bot and outside a flight.
 var bay: ShipBayView
 ## World.run_time, running on evenly between the snapshots.
@@ -80,7 +80,7 @@ func on_hatch() -> Array[int]:
 
 func _enter() -> void:
 	clock = world.run_time
-	_room = ShipBay.body()
+	_room = ShipBay.body(state.boards.size())
 	add_child(_room)
 	if world.is_bot:
 		return

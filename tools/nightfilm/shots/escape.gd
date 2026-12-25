@@ -46,7 +46,7 @@ func input(p: Player, t: float, delta: float) -> Array:
 	if p.position.y > 500.0:
 		var off := p.position - ShipBay.ORIGIN
 		var forward := yaw_of(Vector2(0.0, -1.0))
-		if p.player_name == NAVIJ and off.z > 2.1:
+		if p.player_name == NAVIJ and off.z > ShipBay.SPOT_RADIUS - 0.9:
 			return frame(p, Vector2(0.0, -0.45), lerp_angle(p.yaw, forward, minf(delta * 3.0, 1.0)), lerpf(p.pitch, 0.06, delta * 2.0))
 		return frame(p, Vector2.ZERO, lerp_angle(p.yaw, forward, minf(delta * 3.0, 1.0)), lerpf(p.pitch, 0.06, delta * 2.0))
 	if t < 0.0:

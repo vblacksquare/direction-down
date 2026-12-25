@@ -1,7 +1,7 @@
 class_name ShipFlight
 extends RefCounted
 ## Server: the way between two planets of a journey. The ship has taken the players and burned the sector; they stand in
-## one of its compartments (ShipBay), see the planet they left burn in the big window and what each of them has done on
+## its navigation core (ShipBay), see the planet they left burn over the glass dome and what each of them has done on
 ## the walls. Nobody is hurt or hurried there: the difficulty does not grow, nothing spawns, and the flight lasts until
 ## somebody steps on the hatch in the floor. Then a countdown runs, short once every living player is on it, and stops
 ## if they all step off. At its end the hatch opens and everybody goes down to the next planet.
@@ -12,6 +12,9 @@ extends RefCounted
 
 ## Seconds from the opening of the hatch to the next level.
 const FALL := 1.2
+## How many of the planets burned and of those to come the clients are told of (state().route).
+const ROUTE_BEHIND := 4
+const ROUTE_AHEAD := 3
 
 var world: World
 ## "none", "flying" (they wait) or "jumping" (the hatch is open).
@@ -27,6 +30,9 @@ var to := ""
 var wanted: Dictionary = {}
 ## One entry per player for the walls (RunStats.boards).
 var boards: Array = []
+## The way of the run for the gyroscope (RouteChart): {"done": the planets burned, the last one the one just left,
+## "ahead": those to come, the next one first}.
+var route: Dictionary = {}
 var _room: StaticBody3D
 
 
@@ -59,7 +65,8 @@ func start(p_wanted: Dictionary) -> bool:
 	started_at = world.run_time
 	jumps_at = 0.0
 	stage = "flying"
-	_room = ShipBay.body()
+	boards = world.stats.boards()
+	_room = ShipBay.body(boards.size())
 	world.add_child(_room)
 	for p: Player in world.players.values():
 		p.reset_status()
@@ -68,13 +75,13 @@ func start(p_wanted: Dictionary) -> bool:
 			board(p, "flight")
 	world.journey.bring_back()
 	world.entities.carry()
-	boards = world.stats.boards()
+	route = _way()
 	print("[server] flight: %d aboard" % world.alive_player_count())
 	_send(world.ready_peers.keys())
 	return true
 
 
-## Puts a player into the compartment, facing the window.
+## Puts a player into the hall, facing across it.
 func board(p: Player, reason: String) -> void:
 	world.respawns.place(p, reason, spot(p), 0.0)
 
@@ -131,6 +138,7 @@ func reset() -> void:
 	stage = "none"
 	jumps_at = 0.0
 	boards = []
+	route = {}
 	_room.queue_free()
 	_room = null
 	_send(world.ready_peers.keys())
@@ -138,7 +146,20 @@ func reset() -> void:
 
 ## What the clients know of it.
 func state() -> Dictionary:
-	return {"stage": stage, "started_at": started_at, "jumps_at": jumps_at, "from": from, "to": to, "boards": boards}
+	return {"stage": stage, "started_at": started_at, "jumps_at": jumps_at, "from": from, "to": to, "boards": boards,
+		"route": route}
+
+
+func _way() -> Dictionary:
+	var done: Array = world.journey.all_burned()
+	if done.is_empty() or done[-1] != from:
+		done.append(from)
+	var ahead: Array = []
+	var info := {"stage": int(wanted.get("stage", int(world.stages.info.get("stage", 0)) + 1)), "planet": to}
+	while ahead.size() < ROUTE_AHEAD:
+		ahead.append(info.planet)
+		info = {"stage": info.stage + 1, "planet": Journey.planet_after(info)}
+	return {"done": done.slice(-ROUTE_BEHIND), "ahead": ahead}
 
 
 func send_to(peer: int) -> void:

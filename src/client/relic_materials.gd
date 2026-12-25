@@ -13,9 +13,10 @@ const LOOKS := {
 	"rock": ["rock", Color(0.93, 0.94, 0.95), 0.0, 0.8, 0.0, 0.3],
 	"rock_brown": ["rock", Color(0.95, 0.86, 0.77), 0.0, 0.8, 0.0, 0.3],
 	"bone": ["bone", Color(1.0, 1.0, 1.0), 0.0, 0.45, 0.0, 0.4],
-	# The inside of the ship (ShipBayView): the same stone and metal, clean.
-	"ship_stone": ["hull", Color(1.1, 1.18, 1.32), 0.0, 0.0, 0.0, 0.14],
-	"ship_metal": ["alloy", Color(1.1, 1.18, 1.3), 0.75, 0.0, 0.0, 0.16],
+	# The inside of the ship (ShipBayView): dark castings and gunmetal plates, clean and hardly blue, or the light of the
+	# fire turns them the colour of wine.
+	"ship_stone": ["alloy", Color(1.0, 1.0, 1.02), 0.4, 0.0, 0.0, 0.12],
+	"ship_metal": ["alloy", Color(1.32, 1.31, 1.3), 0.75, 0.0, 0.0, 0.14],
 }
 ## What no weather reaches.
 const INDOORS: PackedStringArray = ["ship_stone", "ship_metal"]

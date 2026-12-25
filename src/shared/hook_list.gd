@@ -170,7 +170,7 @@ static func declare_all() -> void:
 	Hooks.declare("flight.start", "`world, planet` (the one that burns) and mutable `wanted` (the next level, as for `world.change_level`), `rules` (`jump_time`, `ready_time`: the rules `flight_*`), `cancel` (no flight: the next level follows at once): the ship has the players aboard (since API 1.19)")
 	Hooks.declare("flight.boards", "`world, players` (`name, peer_id`, mutable `lines`): what the walls of the ship say of each player; a line is one of `run.summary`'s (since API 1.19)")
 	Hooks.declare("flight.jump", "`world`, mutable `wanted`: the hatch of the ship opens, the next level is about to follow (since API 1.19)")
-	Hooks.declare("flight.look", "`look` (mutable): the looks of the ship's compartment and of the planet in its window (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19)", "client")
+	Hooks.declare("flight.look", "`look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26)", "client")
 	Hooks.declare("enemy.telegraph", "`world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel`")
 	Hooks.declare("enemy.guard", "`world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard)")
 	Hooks.declare("enemy.aura", "`world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura)")

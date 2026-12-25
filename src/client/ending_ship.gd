@@ -1,29 +1,29 @@
 class_name EndingShip
 extends Node3D
-## Client, looks only: the way home after a won run (EndingScreen). The ship's compartment of the flights between
-## planets (ShipBayView), the living of the party sitting by the window in it, tired, and the planet they burned going
+## Client, looks only: the way home after a won run (EndingScreen). The ship's hall of the flights between
+## planets (ShipBayView), the living of the party sitting on the edge of its terrace, tired, and the planet they burned going
 ## dark and falling behind. It hangs where the ship of a flight does, over the level, which is hidden meanwhile.
 ## It may be built ahead of time, a part a frame (build_step), so that the ending starts without a hitch.
 
-## Where heroes settle [x, z, turn] on the floor of the compartment, by how many there are; turn 0 looks out of the
-## window. More than the last row holds sit behind.
+## Where heroes settle [x, z, turn] on the floor of the pit, by the shut hatch, by how many there are; turn 0 looks
+## across it. More than the last row holds sit round them and on the edge of the terrace.
 const SEATS := {
-	1: [Vector3(-0.85, -3.1, -0.8)],
-	2: [Vector3(-1.5, -3.7, -0.85), Vector3(1.05, -4.6, 0.45)],
-	3: [Vector3(-2.15, -3.8, -0.9), Vector3(-0.15, -4.9, -0.25), Vector3(2.0, -3.7, 0.8)],
-	4: [Vector3(-2.6, -3.6, -0.95), Vector3(-0.9, -4.8, -0.45), Vector3(0.85, -4.0, 0.4), Vector3(2.65, -4.6, 0.85)],
+	1: [Vector3(-0.7, 2.9, -0.7)],
+	2: [Vector3(-1.5, 2.9, -0.75), Vector3(1.05, 2.5, 0.3)],
+	3: [Vector3(-2.2, 2.7, -0.8), Vector3(-0.15, 2.3, -0.4), Vector3(2.0, 2.8, 0.35)],
+	4: [Vector3(-3.0, 2.3, -0.85), Vector3(-1.1, 2.1, -0.5), Vector3(0.95, 3.0, 0.1), Vector3(2.9, 2.2, 0.45)],
 }
-const BEHIND: Array[Vector3] = [Vector3(-4.3, -5.4, -0.6), Vector3(4.4, -3.6, 0.8), Vector3(-2.0, -6.3, -0.2),
-	Vector3(1.9, -6.4, 0.2), Vector3(-4.6, -3.0, -0.9), Vector3(5.0, -5.6, 0.6), Vector3(0.0, -6.6, 0.0),
-	Vector3(-5.6, -4.6, -0.7)]
+const BEHIND: Array[Vector3] = [Vector3(-4.4, 6.6, -0.6), Vector3(4.4, 6.6, 0.5), Vector3(-4.3, 1.4, -0.6),
+	Vector3(4.3, 1.4, 0.4), Vector3(-5.9, 5.2, -0.9), Vector3(5.9, 5.2, 0.6), Vector3(-4.2, -1.2, -0.5),
+	Vector3(4.1, -1.3, 0.3)]
 const MOST := 12
 ## The camera: from where, to where, and what it looks at, in the compartment's own space; seconds it travels, and
 ## what it still creeps on by afterwards.
-const EYE_FROM := Vector3(-0.4, 1.75, 2.8)
-const EYE_TO := Vector3(0.25, 1.45, 1.2)
-const LOOK_FROM := Vector3(0.05, 0.95, -8.35)
-const LOOK_TO := Vector3(0.35, 0.72, -8.35)
-const FOV := 46.0
+const EYE_FROM := Vector3(-0.9, 3.1, 12.0)
+const EYE_TO := Vector3(-0.2, 2.7, 10.2)
+const LOOK_FROM := Vector3(2.4, 3.0, -8.35)
+const LOOK_TO := Vector3(3.0, 2.7, -8.35)
+const FOV := 54.0
 const TRAVEL := 17.0
 const CREEP := 0.012
 ## Seconds after which the planet begins to go out and fall behind, and how long each takes.
@@ -123,12 +123,12 @@ func _put_bay(planet: String) -> void:
 func _put_lights() -> void:
 	_window = SpotLight3D.new()
 	_window.light_color = WINDOW_COLOR
-	_window.spot_range = 18.0
-	_window.spot_angle = 62.0
+	_window.spot_range = 34.0
+	_window.spot_angle = 40.0
 	_window.spot_attenuation = 0.6
 	add_child(_window)
-	_window.position = ShipBay.ORIGIN + Vector3(1.6, 4.2, -8.0)
-	_window.basis = Basis.looking_at(Vector3(-0.22, -0.55, 1.0))
+	_window.position = ShipBay.ORIGIN + Vector3(6.2, 9.6, -5.5)
+	_window.basis = Basis.looking_at(Vector3(-0.5, -0.62, 1.0))
 	_window.shadow_enabled = Graphics.full_renderer()
 	# Just enough on their backs that who they are can be told.
 	_fill = OmniLight3D.new()
@@ -136,7 +136,7 @@ func _put_lights() -> void:
 	_fill.light_energy = 0.55
 	_fill.omni_range = 7.0
 	add_child(_fill)
-	_fill.position = ShipBay.ORIGIN + Vector3(2.2, 2.6, -1.0)
+	_fill.position = ShipBay.ORIGIN + Vector3(2.2, 2.8, 6.4)
 
 
 func _put_hero(i: int) -> void:
@@ -152,6 +152,7 @@ func _put_hero(i: int) -> void:
 	var seat := seat_of(i, party.size())
 	add_child(place)
 	place.position = ShipBay.ORIGIN + Vector3(seat.x, 0.0, seat.y)
+	place.position.y += ShipBay.floor_at(place.position)
 	place.rotation.y = seat.z
 	place.add_child(model)
 	Models.set_ghost_presence(model, 1.0)
