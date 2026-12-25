@@ -39,12 +39,12 @@ func _check_base() -> void:
 	_check("mirror_nerves: attack speed 100% makes abilities 1.6 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
 		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.2 * 0.6) - 100.0, 0.01)
 	_check("... never below the floor", _stat({"mirror_nerves": 40, "heat_sink": 9}, "cooldown_pct"), -75.0, 0.01)
-	_check("hundred_faces: a percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 3.0, 0.01)
+	_check("hundred_faces: a percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 5.0 + 3.0, 0.01)
 	var all := {}
 	for def: ItemDef in Content.items.values():
 		if def.pack == "harvest" or def.pack == "arsenal":
 			all[def.id] = 1
-	_check("... forty at the most", _stat(all.merged({"hundred_faces": 1}), "damage_pct"), 40.0, 0.01)
+	_check("... forty at the most", _stat(all.merged({"hundred_faces": 1}), "damage_pct"), 5.0 + 40.0, 0.01)
 	_check("heat_sink and clear_head: abilities sooner", _stat({"heat_sink": 1, "clear_head": 1}, "cooldown_pct"), -20.0, 0.01)
 
 

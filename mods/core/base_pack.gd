@@ -70,7 +70,7 @@ func _red() -> void:
 	_linked(KINETIC, {"move_speed_pct": 20.0}, {"per": [0.8, 0.8, "%"]}, true)
 	_linked(BLOOD, {"max_health": 100.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.0, 2.0, "%"]})
 	_linked(NERVES, {"attack_speed_pct": 20.0}, {"per": [0.6, 0.6, "%"]})
-	_linked(FACES, {}, {"per": [1.0, 1.0, "%"], "most": [40.0, 0.0]})
+	_linked(FACES, {"damage_pct": 5.0}, {"per": [1.0, 1.0, "%"], "most": [40.0, 0.0]})
 
 
 func _linked(id: String, stats: Dictionary, values: Dictionary, enemy_allowed := false) -> void:

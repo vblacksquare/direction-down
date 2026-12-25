@@ -2212,7 +2212,7 @@
 	"ITEM_VOW_CHALLENGE_DESC": "When you open a chest, enemies appear beside it: {foes}, one of them an elite. Kill them all and the chest gives more cards: {cards}. No more than once every {wait}.",
 	"ITEM_VOW_CHALLENGE_LORE": "He always knocked before entering. They always opened.",
 	"ITEM_VOW_ECSTASY_NAME": "Vow of Ecstasy",
-	"ITEM_VOW_ECSTASY_SHORT": "An ability gives +{bonus} damage for {time}, then {after} of weakness.",
+	"ITEM_VOW_ECSTASY_SHORT": "An ability gives +{bonus} damage for {time}, then you are {price} weaker for {after}.",
 	"ITEM_VOW_ECSTASY_DESC": "An ability other than weapon and dash gives {bonus} damage and {speed} running speed for {time}. Then for {after} you are {price} weaker and slower. It comes again only when the weakness is over.",
 	"ITEM_VOW_ECSTASY_LORE": "For six seconds he was a god. The notes break off at the seventh.",
 	"ITEM_VOW_ARENA_NAME": "Vow of the Arena",
