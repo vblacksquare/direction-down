@@ -1280,8 +1280,8 @@ of one that keeps to itself: it reads the match, but
 - throws no dice (`world.rng`, `randf()`), emits no hooks and touches no nodes (`Player.position` is one:
   `turn.target_position` is not);
 - acts only by `attack()`, `cast()` and `use_ability()`. They then return whether it is ready, and it happens right after
-  every enemy has been asked; at most one `cast()` or `use_ability()` a turn. The rare one that then fails to start after
-  all is asked for again next time.
+  every enemy has been asked; at most one `cast()` or `use_ability()` a turn. An attack that then does not start after
+  all (the hook `enemy.telegraph` cancels it) counts as not ready for half a second.
 
 One that breaks this may crash the server, and nothing can check it for you. `_stalk` above keeps to it. Without the
 field all is as before: the behaviour is asked on the main thread, one enemy after another, and may do anything.

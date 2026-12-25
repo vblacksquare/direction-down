@@ -235,6 +235,19 @@ func _check_apart() -> void:
 			seen.append([_world.enemies.pos[i], _world.enemies.yaw[i], _world.enemies.memories[i].duplicate(), _hurt.duplicate(),
 				_used.size()])
 		_check("apart it %s all the same" % what[0], seen[1], seen[0])
+	# An attack that a mod forbids does not leave it standing there and wishing for it.
+	_mind = func(turn: EnemyTurn) -> bool:
+		if not turn.cast("t_slam"):
+			turn.direction = turn.to_target()
+		return true
+	var forbid := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("enemy.telegraph", forbid)
+	var kept := _spawn("t_apart", 9.0)
+	_steps(1.0)
+	_check("forbidden to cast, it goes on", _away(kept) < 5.5, true)
+	Hooks.off("enemy.telegraph", forbid)
+	_steps(1.0)
+	_check("... and casts once it may", float(_world.enemies._ready_at[kept].t_slam) - _world.enemies._clock > 1.0, true)
 	var last := []
 	for count: int in [1, 4]:
 		_world.cores.most = count

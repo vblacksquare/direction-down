@@ -43,6 +43,8 @@ const GRAVITY := 20.0
 ## Beyond this distance from the nearest player an enemy updates every LOD_EVERY ticks.
 const FAR := 45.0
 const LOD_EVERY := 3
+## Seconds in which a behaviour that is asked apart is told that an attack is not ready, after it could not be started.
+const REFUSED := 0.5
 ## Enemy steps between looks at whether the straight way to the target is still blocked.
 const LOOK_EVERY := 9
 ## A melee enemy that has not got HEADWAY metres closer to its target for the "enemy_stall_time" rule tries another
@@ -928,12 +930,12 @@ func _act(targets: Array) -> void:
 		if todo & EnemyThinker.WISH != 0:
 			_take_turn(i, o.dt[i], peer, at, thoughts.dist[i], targets)
 			var wish: Array = mine.wishes[i] if mine.wishes.has(i) else _wishes[i]
-			if wish[0]:
-				_turn.use_ability(wish[1])
-			else:
-				_turn.cast(wish[1])
+			var begun := _turn.use_ability(wish[1]) if wish[0] else _turn.cast(wish[1])
 			if alive[i] == 0 or gen[i] != life:
 				continue
+			if not begun and not wish[0]:
+				# A mod's hook forbids it, or there is nobody to call. It thought it was casting: it does something else a while.
+				_ready_at[i][wish[1]] = _clock + REFUSED
 			if rooted[i] > 0.0:
 				o.desired[i] = Vector3.ZERO
 				o.facing[i] = Vector3.ZERO
