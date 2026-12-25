@@ -1,10 +1,9 @@
 extends RefCounted
 ## What heroes wear of the cards they carry: the look of an item at its place on the body (ItemDef.worn_view), for the
-## cards whose look means something on a hero. The models are one library (tools/blender/worn_items.py): a mesh called as
-## the item, and one for each part of it that moves: "_hang" swings as he runs, "_flap" is cloth, "_flame" burns, "_spin"
-## floats beside him.
+## cards whose look means something on a hero. The models are one library (things.gd): a mesh called as the item, and one for
+## each part of it that moves: "_hang" swings as he runs, "_flap" is cloth, "_flame" burns, "_spin" floats beside him.
 
-const MODELS := "res://mods/core/models/worn.glb"
+const Things := preload("things.gd")
 ## What a band was made for, half the width of a limb; of a head; of a waist.
 const FIT := 0.05
 const CROWN := 0.14
@@ -16,11 +15,12 @@ const BELT := ["belt_hang"]
 const MASK := ["face", "hip.R", "hip.L"]
 const BACK := ["mid_back", "lower_back", "upper_back"]
 
-## Item -> "at": its mounts, best first; the rest is for Piece: "fit" (half the width a band was made for), "stands" (it
-## is upright on the place and looks ahead, not out of the body), "aside" (metres farther from the head), "size" (times as
-## big as it was made), "lift" (metres off the body), "level" (it keeps level however the shoulder moves), "mirror" (made for the right side), "beat" (it beats
-## like a heart), "smoke" (colour of the smoke it gives off), "arc" (its flame is an arc that jumps), "thrust" (its flame
-## grows with the speed), "round" (how many float round the place, how far and how fast; "copies" of them at most).
+## Item -> "at": its mounts, best first; the rest is for Piece: "fit" (half the width a band was made for), "turn" (degrees
+## a band's front is turned back round the limb), "stands" (it is upright on the place and looks ahead, not out of the body),
+## "aside" (metres farther from the head), "size" (times as big as it was made), "lift" (metres off the body), "level" (it
+## keeps level however the shoulder moves), "mirror" (made for the right side), "beat" (it beats like a heart), "smoke"
+## (colour of the smoke it gives off), "arc" (its flame is an arc that jumps), "thrust" (its flame grows with the speed),
+## "round" (how many float round the place, how far and how fast; "copies" of them at most).
 const LOOKS := {
 	# The head.
 	"beggars_crown": {"at": ["crown_band"], "fit": CROWN},
@@ -40,7 +40,7 @@ const LOOKS := {
 	"storm_heart": {"at": ["chest", "belly", "shoulder_blade.R"], "beat": 1.9},
 	"stopped_heart": {"at": ["chest", "belly", "shoulder_blade.L"]},
 	# The shoulders.
-	"shoulder_launcher": {"at": ["trapezius.R", "trapezius.L"], "stands": true, "level": true, "aside": 0.08},
+	"shoulder_launcher": {"at": ["trapezius.R", "trapezius.L"], "stands": true, "level": true, "aside": 0.1},
 	"salvo_rack": {"at": ["trapezius.L", "trapezius.R"], "stands": true, "level": true, "aside": 0.08, "size": 0.8},
 	"behemoth_barrel": {"at": ["trapezius.R", "trapezius.L"], "stands": true, "level": true, "aside": 0.08, "size": 0.85},
 	"wake_candle": {"at": ["trapezius.L", "trapezius.R"], "stands": true, "level": true, "aside": 0.03},
@@ -49,7 +49,7 @@ const LOOKS := {
 	"thorn_plate": {"at": ["shoulder.L", "shoulder.R", "knee.L"]},
 	# The back.
 	"gravediggers_spade": {"at": ["back_slant.R", "back_slant.L"]},
-	"moon_sickle": {"at": ["back_slant.L", "back_slant.R"]},
+	"moon_sickle": {"at": ["back_slant.L", "back_slant.R"], "size": 0.78},
 	"oath_banner": {"at": ["upper_back"], "size": 0.66, "lift": 0.08},
 	"arc_coil": {"at": ["upper_back", "mid_back", "lower_back"], "arc": true},
 	"proud_shield": {"at": BACK},
@@ -89,10 +89,10 @@ const LOOKS := {
 	"seventh_bead": {"at": ["wrist.L"] + LIMBS},
 	"black_ribbon": {"at": ["biceps.R"] + LIMBS},
 	"vow_open_wound": {"at": ["forearm.R"] + LIMBS},
-	"leech_vines": {"at": ["thigh.L", "thigh.R"] + LIMBS},
+	"leech_vines": {"at": ["thigh.L", "thigh.R"] + LIMBS, "turn": 55.0},
 	"dash_ward": {"at": ["forearm_outer.L", "forearm_outer.R"], "size": 0.7},
 	"heavy_stance": {"at": ["shin"]},
-	"hunter_step": {"at": ["toes"], "stands": true},
+	"hunter_step": {"at": ["toes"], "stands": true, "size": 1.12, "lift": -0.008},
 	"static_soles": {"at": ["ankle"], "arc": true},
 	"vow_weight": {"at": ["ankle.R", "ankle.L", "shin_band.R"]},
 	# Beside the hero.
@@ -108,7 +108,7 @@ static func register() -> void:
 		var def: ItemDef = Content.items[id]
 		def.mounts = Array(LOOKS[id].at)
 		def.worn_view = view
-		def.worn_files = [MODELS]
+		def.worn_files = Things.FILES
 
 
 static func view(world: World, info: Dictionary) -> Node3D:
@@ -119,7 +119,6 @@ static func view(world: World, info: Dictionary) -> Node3D:
 class Piece:
 	extends Node3D
 
-	const CLOTH := preload("worn_cloth.gdshader")
 	## Metres from the camera: farther it is not moved, not drawn.
 	const MOVED := 28.0
 	const DRAWN := 60.0
@@ -134,6 +133,8 @@ class Piece:
 	const CALM := 1.6
 	const WIDEST := 0.5  # cosine
 	const OFF_BODY := 0.03
+	## The same on a band, whose rim stands off a limb that may lean: it need not follow the limb.
+	const OFF_LIMB := -0.8
 	## What moves this far in one frame has been put there, metres.
 	const JUMP := 2.0
 
@@ -156,11 +157,13 @@ class Piece:
 	var _last := Vector3.INF
 	var _age := randf() * 20.0
 	var _smoke := 0.0
+	var _off := OFF_BODY
 
 	func _init(world: World, info: Dictionary, look: Dictionary) -> void:
 		_look = look
 		_world = world
 		_frame.basis = _basis_at(info)
+		_off = OFF_LIMB if info.at == MountPoints.RING else OFF_BODY
 		_frame.position.x = float(look.get("aside", 0.0)) * (1.0 if str(info.point).ends_with(".L") else -1.0)
 		_frame.position.y = float(look.get("lift", 0.0))
 		add_child(_frame)
@@ -168,8 +171,6 @@ class Piece:
 		_part(id, _frame)
 		_hang = _joint(id + "_hang")
 		_flap = _part(id + "_flap", _frame)
-		if _flap:
-			_dress_cloth(_flap)
 		if look.has("round"):
 			for i in int(look.round.get("copies", look.round.count)):
 				var one := Node3D.new()
@@ -195,7 +196,9 @@ class Piece:
 		var id: String = info.point
 		if info.at == MountPoints.RING:
 			var size: Vector3 = info.size / float(_look.get("fit", FIT))
-			var fit := Basis.from_scale(Vector3(size.x, (size.x + size.z) * 0.5, size.z))
+			# The front of the band, turned that far back round the limb.
+			var turn := deg_to_rad(float(_look.get("turn", 0.0))) * (1.0 if id.ends_with(".L") else -1.0)
+			var fit := Basis.from_scale(Vector3(size.x, (size.x + size.z) * 0.5, size.z)) * Basis(Vector3.UP, turn)
 			return fit if UPWARD.any(func(part: String) -> bool: return id.begins_with(part)) else Basis(Vector3.BACK, PI) * fit
 		var big := Basis.from_scale(Vector3.ONE * float(_look.get("size", 1.0)))
 		if info.at == MountPoints.FREE or _look.get("stands", false):
@@ -204,16 +207,12 @@ class Piece:
 		return out * Basis.from_scale(Vector3(-1.0, 1.0, 1.0)) if _look.get("mirror", false) and id.ends_with(".L") else out
 
 	func _part(part: String, parent: Node3D) -> MeshInstance3D:
-		var made := Models.part(MODELS, part)
-		if made.is_empty():
+		var mi := Things.node(part, parent)
+		if mi == null:
 			return null
-		var mi := MeshInstance3D.new()
-		mi.mesh = made.mesh
-		mi.position = made.origin
 		mi.visibility_range_end = DRAWN
 		if mi.mesh.get_aabb().get_longest_axis_size() < SHADOW or part.ends_with("_flame") or part.ends_with("_spin"):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(mi)
 		return mi
 
 	## A part that turns or grows about its own origin.
@@ -227,18 +226,6 @@ class Piece:
 		mi.reparent(joint, false)
 		parent.add_child(joint)
 		return joint
-
-	func _dress_cloth(mi: MeshInstance3D) -> void:
-		for i in mi.mesh.get_surface_count():
-			var from := mi.mesh.surface_get_material(i) as ShaderMaterial
-			if from == null:
-				continue
-			if not from.has_meta("cloth"):
-				var cloth := from.duplicate() as ShaderMaterial
-				cloth.shader = CLOTH
-				cloth.set_shader_parameter("reach", -mi.mesh.get_aabb().position.y)
-				from.set_meta("cloth", cloth)
-			mi.set_surface_override_material(i, from.get_meta("cloth"))
 
 	## Several of the item: those that float come in their number.
 	func on_copies(n: int) -> void:
@@ -298,8 +285,8 @@ class Piece:
 		if way.y > -WIDEST:
 			way = (Vector3(way.x, 0.0, way.z).normalized() * sqrt(1.0 - WIDEST * WIDEST) + Vector3.DOWN * WIDEST)
 		var out := frame.z
-		if way.dot(out) < OFF_BODY:
-			way = (way + out * (OFF_BODY - way.dot(out))).normalized()
+		if way.dot(out) < _off:
+			way = (way + out * (_off - way.dot(out))).normalized()
 		_bob = pivot + way * STRING
 		_speed = (_bob - was) / maxf(delta, 0.001)
 		var down := (frame.inverse() * way).normalized()

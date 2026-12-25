@@ -2679,14 +2679,14 @@ api.item({"id": "my_fire", "rarity": "red", "mounts": ["guard"], "particles": ["
 An item whose places are all taken is not shown, nor are hidden items. Copies share one place.
 
 Seventy cards of the base game are worn: `mods/core/worn.gd` has a table of them, each with its places, and
-`tools/blender/worn_items.py` carves their models. A mod moves one to another place, or takes it off the heroes (`[]`):
+`tools/blender/worn` sculpts and paints their models after the icons. A mod moves one to another place, or takes it off the heroes (`[]`):
 `api.patch("item", "oath_banner", func(def: ItemDef) -> void: def.mounts = ["lower_back"])`.
 
 ### What a hero wears: `worn_view`
 
 Since API 1.30. `worn_view` of an item is a [node of your own](#a-node-of-your-own-view) for the hero alone: where the item
-lies it keeps its picture (`view` is for both). `worn_files` lists the models it needs, to be read as the match loads
-instead of as the item is picked up:
+lies it keeps its picture (`view` is for both). `worn_files` lists the models and textures it needs, to be read as the match
+loads instead of as the item is picked up:
 
 ```gdscript
 api.item({"id": "my_lantern", "rarity": "green", "mounts": ["belt_hang", "hip.L"], "worn_files": ["res://mods/my_mod/lantern.glb"],

@@ -4,6 +4,9 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/accessories.gd
 
 const Worn := preload("res://mods/core/worn.gd")
+const Things := preload("res://mods/core/things.gd")
+## What the library has besides: things that cards put into the world.
+const PLACED := ["field_sentry", "field_sentry_head"]
 const HEROES: Array[String] = ["navij", "ruda", "hex"]
 ## The items the test brings, which have no look of their own.
 const SHOWN := {
@@ -44,16 +47,21 @@ func _check_worn() -> void:
 	var looks := Worn.LOOKS.keys()
 	looks.sort()
 	_check("the cards shown are those with a look", shown, looks)
-	var parts := Models.parts(Worn.MODELS)
+	var parts := Models.parts(Things.MODELS)
 	var known := func(part: String) -> bool:
 		return looks.any(func(id: String) -> bool:
 			return part == id or part.begins_with(id) and part.trim_prefix(id) in ["_hang", "_flap", "_flame", "_spin"])
 	_check("every part in the library belongs to a card", parts.keys().filter(
-		func(part: String) -> bool: return not known.call(part)), [])
+		func(part: String) -> bool: return part not in PLACED and not known.call(part)), [])
+	_check("... and is painted", parts.keys().filter(func(part: String) -> bool:
+		var look := (Things.part(part).mesh as Mesh).surface_get_material(0) as ShaderMaterial
+		return look == null or look.get_shader_parameter("paint") == null), [])
+	_check("what cards put into the world has its model", PLACED.filter(
+		func(part: String) -> bool: return not parts.has(part)), [])
 	_check("every card has its model", looks.filter(func(id: String) -> bool:
 		return not parts.keys().any(func(part: String) -> bool: return part.begins_with(id))), [])
-	_check("... and names its file, to be read ahead", looks.filter(func(id: String) -> bool:
-		return Worn.MODELS not in (Content.items[id] as ItemDef).worn_files), [])
+	_check("... and names its files, to be read ahead", looks.filter(func(id: String) -> bool:
+		return (Content.items[id] as ItemDef).worn_files != Things.FILES), [])
 	for hero in HEROES:
 		_check_hero(hero, looks)
 

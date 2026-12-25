@@ -325,8 +325,9 @@ bell on the belt, boots) or that would follow him (moons, skulls, a spirit). Eac
 (`LOOKS` in `mods/core/worn.gd`); a card that finds all of its places taken is not shown, so a hero never turns into a heap. What
 hangs swings as he runs, cloth streams, candles and censers burn, and farther than 28 m from the camera it all stands still.
 
-The models are one library, `mods/core/models/worn.glb`, carved after the cards' icons by `tools/blender/worn_items.py`. The
-places are measured on the models of Navij, Ruda and Hex by `tools/gen_mounts.gd`: run it again after changing one of them.
+The models are one library, `mods/core/models/worn.glb`, with one picture for their colours: each is sculpted over its card's
+icon and painted with it, by [`tools/blender/worn`](tools/blender/worn/README.md). The sentry and the hungry moons that cards put
+into the world come from there too (`mods/core/things.gd`). The places are measured on the models of Navij, Ruda and Hex by `tools/gen_mounts.gd`: run it again after changing one of them.
 For mods see "Accessories" in [docs/modding.md](docs/modding.md#accessories).
 
 ## How enemies find their way

@@ -52,7 +52,10 @@ func for_match(info: Dictionary, character: String) -> void:
 		for path: String in def.worn_files:
 			worn[path] = true
 	for path: String in worn:
-		_job([path], Models.parts.bind(path))
+		if path.get_extension() in ["glb", "gltf"]:
+			_job([path], Models.parts.bind(path))
+		else:
+			_want(path)
 	# The inside of the ship, put up as the flight begins.
 	for path: String in [ShipBayView.LOOK.model, ShipBayView.LOOK.window]:
 		_want(path)

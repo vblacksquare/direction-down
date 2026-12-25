@@ -4,6 +4,7 @@ extends RefCounted
 ## once ("vfx" events); the rest these nodes know by themselves. What flies after a body is in seekers.gd.
 
 const Seekers := preload("seekers.gd")
+const Things := preload("things.gd")
 
 const DARK := Color(0.09, 0.1, 0.12)
 const STEEL := Color(0.3, 0.32, 0.36)
@@ -14,6 +15,7 @@ const SMOKE := Color(0.1, 0.11, 0.15, 0.55)
 static func register(api: ModApi) -> void:
 	for kind: String in LOOKS:
 		api.vfx({"id": kind, "play": _stand.bind(kind)})
+	api.vfx({"id": "things_warm", "play": Things.warm})
 	api.vfx({"id": "vine", "play": _vine})
 	api.vfx({"id": "agony_chain", "play": _chains})
 	api.vfx({"id": "sentry_shot", "play": _shot})
@@ -84,7 +86,7 @@ static func _shot(parent: Node3D, args: Dictionary) -> Node:
 	else:
 		for sentry: Node in parent.get_tree().get_nodes_in_group(Sentry.GROUP) if parent.is_inside_tree() else []:
 			if (sentry as Node3D).position.distance_to(from) < 1.6:
-				(sentry as Sentry).turn_to(to)
+				from = (sentry as Sentry).fire(to)
 	motes.tracer(from, to, color, 0.03, 90.0, 1.6)
 	motes.star(from, color, 0.28, 0.06)
 	motes.star(to, color, 0.35, 0.08)
@@ -450,32 +452,42 @@ class Sentry:
 	extends Standing
 
 	const GROUP := "card_sentries"
+	## From the swivel to the mouth of the barrel, and how far a shot throws the gun back, metres.
+	const MUZZLE := Vector3(0.0, 0.38, -0.94)
+	const KICK := 0.09
 
 	var _head: Node3D
+	var _gun: Node3D
 	var _aim := Vector3.FORWARD
+	var _kick := 0.0
 
 	func made(_args: Dictionary) -> void:
 		add_to_group(GROUP)
-		for k in 3:
-			var a := TAU * k / 3.0
-			Parts.add(self, Parts.rod(0.09, 1.05, 0.06), Parts.matte(STEEL), Vector3(sin(a) * 0.27, 0.45, cos(a) * 0.27), Vector3(-cos(a) * 0.5, 0.0, sin(a) * 0.5))
+		Things.node("field_sentry", self)
 		_head = Node3D.new()
-		_head.position = Vector3.UP * 1.1
 		add_child(_head)
-		Parts.add(_head, Parts.box(Vector3(0.5, 0.4, 0.7)), Parts.matte(Color(0.42, 0.4, 0.36)))
-		Parts.add(_head, Parts.box(Vector3(0.62, 0.16, 0.4)), Parts.matte(STEEL), Vector3(0.0, -0.06, 0.05))
-		Parts.add(_head, Parts.rod(0.09, 0.7, 0.11), Parts.matte(DARK), Vector3(0.0, 0.02, -0.62), Vector3(-PI / 2.0, 0.0, 0.0))
-		Parts.add(_head, Parts.box(Vector3(0.2, 0.08, 0.06)), Parts.glowing(color, 1.6), Vector3(0.0, 0.13, -0.35))
+		_gun = Node3D.new()
+		_head.add_child(_gun)
+		var gun := Things.node("field_sentry_head", _gun)
+		if gun:
+			_head.position = gun.position
+			gun.position = Vector3.ZERO
+			gun.rotation.y = PI  # it was made looking the other way
 		say("mine_lay", position)
 
-	func turn_to(at: Vector3) -> void:
-		var way := at - position - _head.position
+	## Turns the gun to where it shoots; from where the shot is seen to come.
+	func fire(to: Vector3) -> Vector3:
+		var way := to - position - _head.position
 		if way.length() > 0.2 and absf(way.normalized().y) < 0.98:
 			_aim = way.normalized()
+		_kick = 1.0
+		return position + _head.position + Basis.looking_at(_aim) * MUZZLE
 
 	func moved(delta: float) -> void:
 		scale = Vector3.ONE * maxf(share(), 0.01)
 		_head.basis = _head.basis.orthonormalized().slerp(Basis.looking_at(_aim), minf(delta * 18.0, 1.0))
+		_kick = move_toward(_kick, 0.0, delta * 7.0)
+		_gun.position.z = _kick * _kick * KICK
 
 	func ended() -> void:
 		motes().puff(position + Vector3.UP * 0.6, Vector3.UP, SMOKE, 0.8, 0.2, 0.7)

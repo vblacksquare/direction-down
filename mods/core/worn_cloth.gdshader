@@ -4,9 +4,7 @@ render_mode cull_disabled;
 // down, and streams behind as he runs.
 #include "res://src/client/toon_light.gdshaderinc"
 
-uniform vec4 albedo : source_color = vec4(1.0);
-uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
-uniform float emission_energy = 0.0;
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform float reach = 0.5;  // metres, from the fixed edge to the hem
 // Where the air pushes the hem, metres.
 instance uniform vec3 push = vec3(0.0);
@@ -23,8 +21,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = albedo.rgb * COLOR.rgb;
-	EMISSION = emission.rgb * emission_energy;
+	vec4 c = texture(paint, UV);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

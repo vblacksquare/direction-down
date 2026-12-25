@@ -3,8 +3,10 @@ extends RefCounted
 ## (ItemTriggers.Trigger.seek tells only of the launch), and what goes off where they land. Small things are written into
 ## FxMotes, so a sky full of rockets costs a node and a few motes each.
 
+const Things := preload("things.gd")
+
 const EMBER := Color(1.0, 0.62, 0.25)
-## Souls and moons are drawn as the glowing shots are (shot_glow.gdshader).
+## Souls are drawn as the glowing shots are (shot_glow.gdshader), and the moon as a slow star has it.
 const GLOW: Shader = preload("res://src/client/shot_glow.gdshader")
 const SMOKE := Color(0.16, 0.15, 0.15, 0.5)
 ## Semitones of the lyre's notes over its first, a slow minor arpeggio.
@@ -191,6 +193,11 @@ class Tools:
 class Seeker:
 	extends Node3D
 
+	## How many times bigger the moon flies than it floats beside its owner.
+	const MOON := 4.4
+	## The same while it circles him, before the camera.
+	const MOON_WAITS := 2.8
+
 	var _kind := ""
 	var _world: World
 	var _from := Vector3.ZERO
@@ -244,6 +251,11 @@ class Seeker:
 		position = _from
 
 	func _ready() -> void:
+		if _kind == "moon":
+			_body = Things.node("hungry_moons_spin", self)
+			if _body:
+				_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				return
 		_body = MeshInstance3D.new()
 		_body.mesh = Tools.mesh_of(_kind)
 		_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -280,7 +292,7 @@ class Seeker:
 		_face(way)
 		_trail(delta, way / maxf(delta, 0.001))
 
-	## A rocket and a knife lie along their way; a glow drags its tail behind it (the mesh's +z).
+	## A rocket and a knife lie along their way; a glow drags its tail behind it (the mesh's +z); a moon flies mouth first.
 	func _face(way: Vector3) -> void:
 		if way.length_squared() <= 0.00001:
 			return
@@ -288,7 +300,11 @@ class Seeker:
 		var right := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 		if _kind == "star":
 			_body.rotation.y = _age * 30.0
-		elif _kind in ["soul", "moon", "magma"]:
+		elif _kind == "moon":
+			var side := Vector3.UP.cross(up).normalized() if absf(up.y) < 0.98 else right
+			var grown := lerpf(MOON_WAITS * smoothstep(0.0, 0.3, _age), MOON, smoothstep(_hold, _hold + 0.3, _age))
+			_body.basis = Basis(side, up.cross(side), up) * Basis(Vector3.BACK, sin(_age * 9.0 + _turn) * 0.25) * Basis.from_scale(Vector3.ONE * grown)
+		elif _kind in ["soul", "magma"]:
 			_body.basis = Basis(right, right.cross(up), -up)
 		else:
 			_body.basis = Basis(right, up, right.cross(up))
