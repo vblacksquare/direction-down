@@ -92,6 +92,7 @@ class Model:
         self.ao = 0.0  # strength of baked ambient occlusion in the vertex colours (0 = none)
         self.ao_distance = 0.12  # how far occlusion reaches, metres: larger for big creatures
         self.paint = None  # paint(position) -> (r, g, b) for the parts built from boxes, blobs, rocks...
+        self.oriented = False  # its faces are welded and face the right way already: leave them as they are
 
     def sculpt(self, elements, mat, faces=3000, paint=None, regions=None, cuts=(), xform=None):
         """Organic part sculpted from metaball elements (see ball, ellipsoid, capsule, muscle below) that
@@ -1048,6 +1049,19 @@ def keeper():
     return m
 
 
+def pawnbroker():
+    """The boss of the mod mods_src/pawnbroker: see tools/blender/pawnbroker.py."""
+    tools = os.path.dirname(os.path.abspath(__file__))
+    if tools not in sys.path:
+        sys.path.append(tools)
+    import pawnbroker as boss
+
+    MATERIALS.update(boss.MATERIALS)
+    m = Model("pawnbroker")
+    boss.build(m)
+    return m
+
+
 def _coast(name):
     """The fauna of the second planet: see tools/blender/coast_fauna.py."""
     def build():
@@ -1079,6 +1093,7 @@ MODELS = {
     "nest_heart": _camp("nest_heart"),
     "keeper": keeper,
     "guardian": guardian,
+    "pawnbroker": pawnbroker,
     "coast_hopper": _coast("hopper"),
     "coast_grabber": _coast("grabber"),
     "coast_spitter": _coast("spitter"),
@@ -1141,8 +1156,9 @@ def _bake(obj):
 
 def _mesh_object(model):
     mesh = bpy.data.meshes.new(model.name)
-    bmesh.ops.remove_doubles(model.bm, verts=model.bm.verts, dist=0.0001)
-    bmesh.ops.recalc_face_normals(model.bm, faces=model.bm.faces)
+    if not model.oriented:
+        bmesh.ops.remove_doubles(model.bm, verts=model.bm.verts, dist=0.0001)
+        bmesh.ops.recalc_face_normals(model.bm, faces=model.bm.faces)
     model.bm.to_mesh(mesh)
     model.bm.free()
     for name in model.materials:
@@ -1370,6 +1386,9 @@ def assemble(model):
     if len(objects) > 1:
         bpy.ops.object.join()
     obj.name = model.name
+    colours = obj.data.color_attributes  # a model may bring its own: this layer is the one that is exported
+    colours.active_color = colours[COLOR_LAYER]
+    colours.render_color_index = colours.active_color_index
     if model.ao:
         _bake_ao(obj, model.ao, model.ao_distance)
     # Soft shading on rounded forms, hard edges where faces meet at a sharp angle (stylised look).
@@ -1396,6 +1415,10 @@ def _animation(name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+# Models of mods rather than of the base game: the mod each belongs to.
+OF_MODS = {"pawnbroker": "pawnbroker"}
 
 
 def export(model, out_dir):
@@ -1444,17 +1467,18 @@ def build_in_scene(name, scene_name="Model preview", prefix="preview_"):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    out_dir = "mods/core/models"
+    out_dir = None
     only = None
     for i, a in enumerate(argv):
         if a == "--out":
             out_dir = argv[i + 1]
         elif a == "--only":
             only = set(argv[i + 1].split(","))
-    os.makedirs(out_dir, exist_ok=True)
     for name, build in MODELS.items():
         if only is None or name in only:
-            export(build(), out_dir)
+            folder = out_dir or ("mods_src/%s/models" % OF_MODS[name] if name in OF_MODS else "mods/core/models")
+            os.makedirs(folder, exist_ok=True)
+            export(build(), folder)
 
 
 if __name__ == "__main__":

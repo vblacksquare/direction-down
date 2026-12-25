@@ -1,0 +1,13 @@
+{
+	"id": "pawnbroker",
+	"name": "The Pawnbroker",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.25",
+	"side": "both",
+	"tags": ["boss", "sound"],
+	"entry": "main.gd",
+	"languages": ["ru", "en"],
+	"description": {"ru": "Новый босс первой планеты. Процентщица прыгает с топором, бьёт издали графиками синуса и косинуса, хватает весь отряд и задаёт каждому пример. Кто ошибся, ходит с «Долгом» до конца планеты.",
+		"en": "A new boss of the first planet. The Pawnbroker leaps with an axe, strikes from afar with the graphs of sine and cosine, seizes the whole squad and sets everyone a sum. Whoever gets it wrong carries Debt until the planet is left behind."}
+}
