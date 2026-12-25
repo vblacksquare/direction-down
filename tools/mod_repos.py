@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the public repositories of the example mods, one a mod, from mods_src/.
+"""Makes the public repositories of the mods in mods_src/, one a mod: the examples and the game's own.
 
     python3 tools/mod_repos.py OUT [mod id ...]
 
@@ -28,7 +28,7 @@ README = """# {name}
 
 {about}
 
-One of the example mods of the game Direction Down: play it, take it apart, start your own from it.
+{kind}
 
 ## Play it
 
@@ -61,6 +61,9 @@ what to push. On the tag the workflow packs the mod and attaches the pack. What 
 The original is part of the game's sources, whose tests run it. This repository is a copy that follows it.
 """
 
+EXAMPLE = "One of the example mods of the game Direction Down: play it, take it apart, start your own from it."
+OWN = "A mod of the game Direction Down."
+
 
 def read(path):
     with open(path, encoding="utf-8") as f:
@@ -77,7 +80,7 @@ def words_of(folder):
     comment at the top of main.gd."""
     path = os.path.join(folder, "README.md")
     if os.path.exists(path):
-        text = re.sub(r"```.*?```", "", read(path), flags=re.S)
+        text = re.sub(r"```bash\n.*?```", "", read(path), flags=re.S)
         blocks = [public(b.strip()) for b in re.split(r"\n\s*\n", text)]
         return "\n\n".join(b for b in blocks if b and not b.startswith("#") and "tools/" not in b)
     lines = []
@@ -116,7 +119,9 @@ def make(mod, info, out):
         shutil.copy(path, os.path.join(target, rel))
     with open(os.path.join(target, "README.md"), "w", encoding="utf-8", newline="\n") as f:
         tags = ", ".join("`%s`" % t for t in info.get("tags", [])) or "none"
-        f.write(README.format(name=info["name"], about=words_of(source), repo=info["repo"], id=info["id"], tags=tags))
+        kind = EXAMPLE if info["id"].startswith("example_") else OWN
+        f.write(README.format(name=info["name"], kind=kind, about=words_of(source), repo=info["repo"], id=info["id"],
+            tags=tags))
     return target
 
 
