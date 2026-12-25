@@ -143,15 +143,14 @@ func _patched(t) -> void:
 	_check("nothing at all", _scan(""), {"adds": {}, "effects": [], "hooks": [], "overrides": false, "tags": []})
 
 
-## Two of the example mods, as they are.
+## A mod as it is.
 func _check_examples() -> void:
-	_check("example_necromancer", _example("example_necromancer").adds, {"item": 2, "ability": 2})
 	_check("example_shapeshifter: its second form is no second hero", _example("example_shapeshifter").adds,
 		{"character": 1, "ability": 2})
 
 
 func _example(id: String) -> Dictionary:
-	return _scan(FileAccess.get_file_as_string("res://mods_src/%s/main.gd" % id))
+	return _scan(FileAccess.get_file_as_string("res://tools/tests/mods/%s/main.gd" % id))
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

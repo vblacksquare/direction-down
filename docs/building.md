@@ -45,7 +45,7 @@ python3 tools/ci/check_sounds.py
 
 Commit with the address GitHub hides your own behind (*Settings*, *Emails*): a commit shows it to everyone.
 
-The example mods have public repositories too, one each, made from `mods_src/` by `tools/mod_repos.py`.
+The mods have public repositories too, one each, made from `mods_src/` by `tools/mod_repos.py`.
 
 ## The client
 
@@ -159,7 +159,7 @@ client's own tools, from the client released as `CLIENT_TAG` in the workflow: ra
 reads. One release workflow runs at a time: push tags one by one, as GitHub drops all but the newest of those waiting.
 
 The list of mods, `mods.json` in the same release, is not the game's: the client's repository writes it from the public
-repositories of mods ([modding.md](modding.md#publish-your-mod-so-that-players-find-it)). The example mods are among
+repositories of mods ([modding.md](modding.md#publish-your-mod-so-that-players-find-it)). Our mods are among
 them: `tools/mod_repos.py` makes their repositories from `mods_src/`, and each is released by a tag of its own.
 
 Every archive also holds `docs/` with `modding.md`, `modding-tutorial.md` and `stable-api.md`: a mod author needs

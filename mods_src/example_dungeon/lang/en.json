@@ -1,9 +1,0 @@
-{
-	"OBJECT_DUNGEON_LEVER_NAME": "Lever",
-	"OBJECT_DUNGEON_MERCHANT_NAME": "Wandering merchant",
-	"DUNGEON_LEVER_OPEN": "Open the door",
-	"DUNGEON_LEVER_CLOSE": "Close the door",
-	"DUNGEON_WINCH_RAISE": "Raise the bridge",
-	"DUNGEON_WINCH_LOWER": "Lower the bridge",
-	"DUNGEON_MERCHANT": "Trade"
-}

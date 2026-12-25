@@ -11,7 +11,7 @@ var _world: World
 
 func _ready() -> void:
 	Mods.load_all("client")
-	Mods._activate(ModInfo.from_file("res://mods_src/example_ice_planet/mod.json"))
+	Mods._activate(ModInfo.from_file("res://tools/tests/mods/example_ice_planet/mod.json"))
 	_world = World.new()
 	_world.set_process(false)
 	_world.set_physics_process(false)

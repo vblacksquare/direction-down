@@ -175,8 +175,8 @@ godot --path . -- --connect=127.0.0.1 --autoplay --character=my_hero --mod-dev=m
 ```
 
 With the sources, `tools/tests/mods_net.sh <folder of mods_src> <seconds>` runs the server and two bots and fails on a
-script error, and `tools/tests/example_saltflat.gd` shows a test of a mod on a server world, run with
-`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/example_saltflat.gd`.
+script error, and `tools/tests/warband.gd` shows a test of a mod on a server world, run with
+`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/warband.gd`.
 
 An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
 
@@ -365,7 +365,7 @@ on a change, so their hooks (`menu.ready`, `lobby.ready`, `settings.page` and th
 ## Build and install
 
 ```bash
-godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_shock build/mods
+godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/my_mod build/mods
 ```
 
 Packs go into the `mods/` folder next to the game executable (`build/mods/` when running from the project).
@@ -941,7 +941,7 @@ stay, the other one does not count it as found (`item.passed`, not `item.picked`
 ## Objectives
 
 A goal shown to everybody (since API 1.16): a line in the HUD with its progress, a mark in the world with the distance.
-Any way of winning is made of these, `world.finish_run` and `world.evacuation.start`; `mods_src/example_relay` is the
+Any way of winning is made of these, `world.finish_run` and `world.evacuation.start`; `tools/tests/mods/example_relay` is the
 full example.
 
 ```gdscript
@@ -995,7 +995,7 @@ mods find it with `world.hud.part(name)`. For a HUD drawn all by a mod, `hud.upd
 own shows (vitals with currencies, abilities with keys and cooldowns, items, effects, the boss, the hint in the middle),
 so nothing has to be dug out of the game's classes; hide the game's parts with `world.hud.part(name).hide()`.
 
-What `hud.update` holds (`mods_src/example_bellringer` draws cooldowns by it):
+What `hud.update` holds:
 
 | Key | What |
 | --- | --- |
@@ -1042,7 +1042,7 @@ api.on("camera.update", func(ctx: Dictionary) -> void:
 	(ctx.world as World).capture_input("topdown", {"look": true, "cursor": true}))
 ```
 
-`mods_src/example_topdown` is a whole mode seen from above.
+`tools/tests/mods/example_topdown` is a whole mode seen from above.
 
 ### Taking the input
 
@@ -1585,8 +1585,7 @@ world.set_targeting({"kind": "enemy", "id": doll}, {"weight": 4.0}, "my_mod:deco
 ```
 
 Clients are told of every side, late joiners included: an ally wears the players' neon, its bar says so and carries a
-sign (and stays with enemy bars off), the minimap draws it as a square of its own. `mods_src/example_necromancer`
-raises the dead and charms the living.
+sign (and stays with enemy bars off), the minimap draws it as a square of its own.
 
 ## Teams
 
@@ -1651,7 +1650,7 @@ says who won and shows the players by team, and only the winners' profiles recor
 own team in the teammate list, a team channel in the chat, and the team in the lobby and on the end screen. The
 colour-blind palettes apply, and the mark and the name say it without colour.
 
-`mods_src/example_arena` is two teams against each other: each at its own end, the fallen back after five seconds, the
+`tools/tests/mods/example_arena` is two teams against each other: each at its own end, the fallen back after five seconds, the
 first to the lobby's score wins.
 
 ## Camps
@@ -1946,7 +1945,7 @@ func _pull(ctx: Dictionary) -> void:
 ```
 
 `stance = "fly"` on a `Player` makes the hero's model fly instead of falling. Draw the rope in `client.tick`, from
-`motor`, which clients have for every player. `mods_src/example_hook` is this mod in full.
+`motor`, which clients have for every player. `tools/tests/mods/example_hook` is this mod in full.
 
 `time` in the context of the `move.` hooks (since API 1.18) is the server's clock at that input: the same on both sides
 and in a replay. Use it, not `world.run_time`, for a move that goes by the clock (a swinging rope, a pull that pulses).
@@ -1979,8 +1978,7 @@ and in a replay. Use it, not `world.run_time`, for a move that goes by the clock
 
 **Doing something from a move.** A movement hook may only move the body and change `motor`: the owning client runs it
 again whenever the server corrects it, so a blow struck there would be struck many times, and on one side only. Count
-what happened in a field of `api.motor_state`, and act on the count on the server
-(`mods_src/example_bellringer`):
+what happened in a field of `api.motor_state`, and act on the count on the server:
 
 ```gdscript
 func _land(ctx: Dictionary) -> void:          # move.after: both sides
@@ -2786,7 +2784,7 @@ armour, `--show-areas=blade_edge,leg.L` sparks from these areas. Enemies do not 
 ## Looks of your own
 
 Since API 1.18. All of this is drawn on clients alone: hits, sizes and timing stay the server's. The example mod
-`mods_src/example_looks` shows an animated enemy without baking, a gilded look and another sky.
+`tools/tests/mods/example_looks` shows an animated enemy without baking, a gilded look and another sky.
 
 ### Models
 
@@ -3184,7 +3182,7 @@ card as a chest does.
 ## Builds
 
 Since API 1.18. A player's numbers, abilities, items and healing are open to mods. The complete example is
-`mods_src/example_shapeshifter`: a second form with another character's body and weapons, a resource that
+`tools/tests/mods/example_shapeshifter`: a second form with another character's body and weapons, a resource that
 `can_use` spends and an effect that carries stats.
 
 ### Stats without items
@@ -3351,9 +3349,6 @@ called as it sets out and as it arrives, and an `obstacle` is off the ground unt
 `world.pickups.place(item_id, position)` lays an item on the ground without a player (returns its id), and
 `world.pickups.remove(id)` takes it away.
 
-`mods_src/example_dungeon` puts these together: a roofed vault with a lever to its door, a winch that raises a
-bridge, and a merchant who walks.
-
 ## Moving platforms and vehicles
 
 Since API 1.18. `world.platforms` puts up boxes and discs that move and carry whoever stands on them: lifts, ferries,
@@ -3433,7 +3428,7 @@ yours, sent along). It runs on the server, and in the driver's own client, so th
 client goes by `input`, `state` and the level alone, and is set right by the server. A drive that needs more than that
 takes `api.platform_drive(id, func, false)`: then only the server runs it, and the driver sees it a round trip late.
 
-The example mod `mods_src/example_lift` has a lift, a ferry that turns and a hover sled for two.
+The example mod `tools/tests/mods/example_lift` has a lift, a ferry that turns and a hover sled for two.
 
 Things to know:
 
@@ -3524,9 +3519,6 @@ Entities are not part of a saved run.
 **Hooks.** Server: `entity.spawned` (`world, entity`), `entity.hurt` (`world, entity, attacker, amount, type, tags`),
 `entity.died` (`world, entity, attacker`). Client: `entity.view` (`world, entity, node, cancel`), to dress another
 mod's entity or replace its look.
-
-`mods_src/example_turret` puts these together: a turret put down by an ability, which shoots for its owner and which
-enemies attack, and a cart that rolls along points while somebody stands by it, with an objective in the HUD.
 
 ## Passing items
 
@@ -3887,9 +3879,6 @@ hook `hud.update` has `boss` (the main or nearest) and `bosses` (all of them). F
 saved run goes on from the arrival on a planet, where none is on. A mod that counts them keeps that itself
 (`run.save`).
 
-`mods_src/example_boss_rush` is a mode of three fights: the two bosses of the game one after the other, then both at
-once.
-
 ### Mini-bosses
 
 `"mini": true` in `boss` makes a boss without ceremony (since API 1.18): no boss point, announcement, music or finale.
@@ -3911,8 +3900,7 @@ achievements), not among the bosses beaten.
 **Enemies of your own placing.** `world.enemies.spawn(def_id, position, items, hp_mult)` (server) returns the slot of
 the new enemy, or -1; `items` and `hp_mult` may be left out (since API 1.21). `world.enemies.def_of(slot)` is the
 definition of who stands in a slot, `hp`, `max_hp` and `pos` hold the rest, and `alive[slot]` is 1 while it lives.
-To send enemies against a thing of your own rather than the players, give them a target in `enemy.target`
-(`mods_src/example_defense` marches them on a lamp).
+To send enemies against a thing of your own rather than the players, give them a target in `enemy.target`.
 
 ## Enemy movement
 
@@ -4175,7 +4163,7 @@ Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
 alike, for what you put down yourself (`world.objects.add`, `world.enemies.spawn`, `world.entities.spawn`);
 `world.level.ground_point(rng, room)` picks a free place on the map. In a generator of your own,
 `LevelGenerator.blank(map_blocks, ring_blocks)` is an empty flat layout: a square of `map_blocks` blocks of 10 m a side
-to play on and `ring_blocks` more on every side beyond the border (`mods_src/example_defense`).
+to play on and `ring_blocks` more on every side beyond the border.
 
 **Planets.** A level lies on a planet: `api.planet` describes one, and the server names it for each level: the mode's
 `planet` (where its runs begin), `world.change_level({"planet": "ice"})`, or `ctx.planet` in `level.choose`. The next
@@ -4235,12 +4223,12 @@ of one level (go only by what is in `ctx`), `tide.changed` tells of every turn, 
 The words are `TIDE_WARNING`, `TIDE_WARNING_LINE` (`%d`: seconds), `TIDE_RISING`, `TIDE_RISING_LINE` (`%d`: per cent
 slower), `TIDE_FALLING`, `TIDE_FALLING_LINE`; the horn is the sound `tide_horn`.
 
-`mods_src/example_ice_planet` is a planet with all of this but `shape` and `tide`. The base game's second planet,
+`tools/tests/mods/example_ice_planet` is a planet with all of this but `shape` and `tide`. The base game's second planet,
 `ashen_coast` (`mods/core/planet_ashen_coast.gd`), has those too. The third, `native_city`
 (`mods/core/planet_native_city.gd`), has a generator of its own (`city_plan.gd`), [windows that go out](level-blocks.md#the-last-city-the-third-planet)
 and watchtowers whose beams follow the run's clock (`city_watch.gd`): all of it through the same calls a mod has.
 
-`mods_src/example_journey` is a mode of three levels in a row.
+`tools/tests/mods/example_journey` is a mode of three levels in a row.
 
 **The keys of `atmosphere`.** What is left out keeps the value of the first planet; the values themselves are
 `LevelAtmosphere.DEFAULTS` in the API stubs.

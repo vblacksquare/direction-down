@@ -24,7 +24,7 @@ func _ready() -> void:
 	# A file of its own for what a client with a picture saves on the way.
 	Settings.load_file("user://mod_looks_net_%d.cfg" % OS.get_process_id())
 	InputSetup.apply()
-	Net.args["mod-dev"] = ProjectSettings.globalize_path("res://mods_src/example_looks")
+	Net.args["mod-dev"] = ProjectSettings.globalize_path("res://tools/tests/mods/example_looks")
 	Mods.load_all("client")
 	_check("the mod loads from its pack without a problem", Mods.problems, [])
 	# The RPCs need the same paths as in the game.

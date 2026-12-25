@@ -1,12 +1,12 @@
 extends Node
 ## Looks of a mod's own: models keep their textures and every mesh; a `view` draws an enemy, a projectile, an item or
 ## a weapon as a node of the mod's; World.set_look puts a look on a body; the level and what is drawn on it can be
-## restyled by client hooks. Uses the example mod mods_src/example_looks. Exits with code 1 if a check fails.
+## restyled by client hooks. Uses the example mod tools/tests/mods/example_looks. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_looks.gd
 
 const DT := 1.0 / 30.0
-const MOD := "res://mods_src/example_looks/mod.json"
+const MOD := "res://tools/tests/mods/example_looks/mod.json"
 const BEAST := "example_looks_beast"
 const GILDED := "example_looks_gilded"
 

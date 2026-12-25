@@ -1,13 +1,12 @@
 extends Node
 ## Several boss fights on a server World (BossFight.call_boss): each with its own phases and end, the hooks that name the
-## fight, groups that fall together, the boss point made usable again, mini-bosses, and mods_src/example_boss_rush from
-## its first rest to its win. Then what a client makes of many fights: the bars and their layout on the smallest screen.
+## fight, groups that fall together, the boss point made usable again and mini-bosses.
+## Then what a client makes of many fights: the bars and their layout on the smallest screen.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss_fights.gd
 
 const DT := 1.0 / 30.0
-const EXAMPLE := "res://mods_src/example_boss_rush/mod.json"
 
 var _world: World
 var _a: Player
@@ -27,7 +26,6 @@ func _ready() -> void:
 	# A file of its own for whatever the HUD saves on the way.
 	Settings.load_file(_settings)
 	Mods.load_all("server")
-	Mods._activate(ModInfo.from_file(EXAMPLE))
 	# Only what the fights themselves bring.
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = ctx.enemy != "test_brute")
 	for hook: String in ["boss.spawned", "boss.phase", "boss.killed", "boss.activate"]:
@@ -60,7 +58,6 @@ func _physics_process(_delta: float) -> void:
 	_check_mini()
 	_check_point_moves()
 	_check_checker()
-	_check_example()
 	await _check_client()
 	DirAccess.remove_absolute(_settings)
 	print("[test] boss_fights: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -252,36 +249,6 @@ func _check_checker() -> void:
 		"test: enemy test_typo: unknown boss key \"health_per_playr\" (did you mean \"health_per_player\"?)",
 		"test: enemy test_typo: \"mini\" of a boss is true or false"])
 	Content.enemies.erase("test_typo")
-
-
-func _check_example() -> void:
-	var mod: ModBase = null
-	for instance: ModBase in Mods._instances:
-		if instance.api.mod.id == "example_boss_rush":
-			mod = instance
-	_check("the example loads without a complaint", Mods.problems.filter(
-		func(p: String) -> bool: return p.begins_with("example_boss_rush")), [])
-	if mod == null:
-		return
-	GameModeDef.select("boss_rush")
-	_check("its mode has no boss point", [GameModeDef.now().id, BossFight.has_point()], ["boss_rush", false])
-	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
-	var boss := _world.boss_fight
-	_finales.clear()
-	_ended.clear()
-	for wave in 3:
-		_check("wave %d: a rest first" % (wave + 1), [boss.fights(), mod.rest > 0],
-			[[] as Array[int], true])
-		for i in int(mod.rest):
-			mod._tick(_world)
-		var want := 2 if wave == 2 else 1
-		_check("... then %d called" % want, boss.fights().size(), want)
-		_tick(4.0)
-		for id: int in boss.fights():
-			_kill(boss.fight(id).slot)
-	_check("all three won: the run is won", [_ended, _finales], [[true], []])
-	GameModeDef.select(GameModeDef.STORY)
-	_clear()
 
 
 func _check_client() -> void:

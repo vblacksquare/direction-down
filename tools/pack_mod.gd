@@ -13,7 +13,7 @@ extends SceneTree
 ## Usage:
 ##   godot --headless --path . --script res://tools/pack_mod.gd -- <mod folder> <output folder>
 ## Example:
-##   godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/example_shock build/mods
+##   godot --headless --path . --script res://tools/pack_mod.gd -- mods_src/my_mod build/mods
 
 const REMAPPED := ["gd", "tscn", "tres", "scn", "res"]
 const STUBS := "dd_api"

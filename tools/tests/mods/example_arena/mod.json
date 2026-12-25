@@ -1,0 +1,13 @@
+{
+	"id": "example_arena",
+	"name": "Example: Arena",
+	"version": "1.1.0",
+	"author": "Direction Down",
+	"api": "1.18",
+	"side": "both",
+	"tags": ["mode", "teams"],
+	"entry": "main.gd",
+	"languages": ["ru", "en"],
+	"description": {"ru": "Две команды друг против друга на разных концах карты. Счёт до победы выбирают в лобби.",
+		"en": "Two teams against each other from opposite ends of the map. The score to win is picked in the lobby."}
+}

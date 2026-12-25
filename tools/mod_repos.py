@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the public repositories of the mods in mods_src/, one a mod: the examples and the game's own.
+"""Makes the public repositories of the mods in mods_src/, one a mod.
 
     python3 tools/mod_repos.py OUT [mod id ...]
 
@@ -61,8 +61,7 @@ what to push. On the tag the workflow packs the mod and attaches the pack. What 
 The original is part of the game's sources, whose tests run it. This repository is a copy that follows it.
 """
 
-EXAMPLE = "One of the example mods of the game Direction Down: play it, take it apart, start your own from it."
-OWN = "A mod of the game Direction Down."
+KIND = "A mod of the game Direction Down."
 
 
 def read(path):
@@ -119,8 +118,7 @@ def make(mod, info, out):
         shutil.copy(path, os.path.join(target, rel))
     with open(os.path.join(target, "README.md"), "w", encoding="utf-8", newline="\n") as f:
         tags = ", ".join("`%s`" % t for t in info.get("tags", [])) or "none"
-        kind = EXAMPLE if info["id"].startswith("example_") else OWN
-        f.write(README.format(name=info["name"], kind=kind, about=words_of(source), repo=info["repo"], id=info["id"],
+        f.write(README.format(name=info["name"], kind=KIND, about=words_of(source), repo=info["repo"], id=info["id"],
             tags=tags))
     return target
 
