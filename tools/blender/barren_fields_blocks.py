@@ -1202,6 +1202,47 @@ def export_store(materials):
     print("[store] -> %s" % path)
 
 
+# ---------------------------------------------------------------------------------------------------------
+# What came up: the pale stalk of the sown fields (mods/core/barren_fields_stalks.gd)
+# ---------------------------------------------------------------------------------------------------------
+
+def stalk(seed):
+    """Waist high, pale and jointed, its head hooked over towards +z: it is that hook the eye sees turn. Vertex
+    colour: red is the head (1) or the stem (0), green the height from the foot (0..1)."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    top = 1.12
+
+    def col(head, y):
+        return (head, min(y / top, 1.0), 0.0)
+
+    pts = [(0.0, -0.06, 0.0), (rng.uniform(-0.04, 0.04), 0.36, rng.uniform(-0.05, 0.02)),
+           (rng.uniform(-0.04, 0.04), 0.74, rng.uniform(-0.07, 0.0)), (0.0, 1.0, 0.0)]
+    lb.sweep(m, pts, [0.03, 0.022, 0.018, 0.017], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
+    hook = [(0.0, 1.0, 0.0), (0.0, top, 0.07), (0.0, top - 0.02, 0.17), (0.0, top - 0.16, 0.21)]
+    lb.sweep(m, hook, [0.02, 0.05, 0.042, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (1.0, 1.0, 0.0))
+    for k in range(2):
+        a = rng.uniform(0.0, 6.28)
+        y = 0.3 + 0.28 * k
+        tip = (0.3 * math.cos(a), y - 0.06, 0.3 * math.sin(a))
+        ids = [m.vert((0.0, y, 0.0), col(0.0, y)), m.vert((0.12 * math.cos(a + 0.4), y + 0.12, 0.12 * math.sin(a + 0.4)), col(0.0, y)),
+               m.vert(tip, col(0.0, y))]
+        m.tri(*ids, "bf_stalk")
+    for i, v in enumerate(m.v):
+        m.col[i] = (m.col[i][0], min(max(v[1] / top, 0.0), 1.0), 0.0)
+    return m
+
+
+def export_stalks(materials):
+    materials["bf_stalk"] = lb._material("bf_stalk", (0.5, 0.47, 0.37), 0.0, True)
+    for name, seed in (("stalk_a", 71), ("stalk_b", 72)):
+        lb._clear_scene()
+        m = stalk(seed)
+        path = os.path.join(STORE_OUT, name + ".glb")
+        lb.export_objects(path, [lb.mesh_object(name, m, materials)])
+        print("[stalk] %s: %d triangles -> %s" % (name, m.tris(), path))
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--out" not in argv:
@@ -1215,6 +1256,7 @@ def main():
     lb.main()
     if "--only" not in argv:
         export_store(lb.make_materials())
+        export_stalks(lb.make_materials())
 
 
 if __name__ == "__main__":

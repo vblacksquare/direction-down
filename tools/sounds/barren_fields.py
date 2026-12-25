@@ -1,0 +1,85 @@
+"""The sounds of the Barren Fields' sown fields, made from noise alone (no recording): the dry rustle of somebody
+pushing through the stalks, and the rush of a whole field waking with a thud under it.
+
+Run from the project root:
+
+    uv run --python 3.14 tools/sounds/barren_fields.py
+"""
+
+# /// script
+# dependencies = ["numpy"]
+# ///
+
+import os
+import wave
+
+import numpy as np
+
+RATE = 44100
+OUT = "mods/core/sounds/world"
+
+
+def band(noise, low, high):
+    """What of `noise` lies between `low` and `high` Hz, with soft edges."""
+    spectrum = np.fft.rfft(noise)
+    f = np.fft.rfftfreq(len(noise), 1.0 / RATE)
+    keep = 1.0 / (1.0 + (low / np.maximum(f, 1.0)) ** 6) / (1.0 + (f / high) ** 6)
+    return np.fft.irfft(spectrum * keep, len(noise))
+
+
+def crackle(rng, seconds, per_second, low, high, shape):
+    """Dry stalks against each other: short bursts of noise, as many and as loud as `shape(t)` says."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    for _ in range(int(per_second * seconds)):
+        at = rng.uniform(0.0, seconds)
+        loud = shape(at / seconds)
+        length = int(rng.uniform(0.004, 0.03) * RATE)
+        start = int(at * RATE)
+        length = min(length, n - start)
+        if length < 8 or loud <= 0.0:
+            continue
+        env = np.exp(-np.linspace(0.0, 5.0, length))
+        out[start:start + length] += rng.standard_normal(length) * env * loud * rng.uniform(0.3, 1.0)
+    return band(out, low, high)
+
+
+def thud(seconds, at, pitch, decay):
+    t = np.arange(int(seconds * RATE)) / RATE - at
+    fall = pitch * (1.0 + 0.8 * np.exp(-np.maximum(t, 0.0) * 18.0))
+    tone = np.sin(2.0 * np.pi * np.cumsum(fall) / RATE)
+    return np.where(t > 0.0, tone * np.exp(-np.maximum(t, 0.0) / decay), 0.0)
+
+
+def write(name, data, peak):
+    data = data / np.max(np.abs(data)) * peak
+    edge = int(0.005 * RATE)
+    data[:edge] *= np.linspace(0.0, 1.0, edge)
+    data[-edge * 8:] *= np.linspace(1.0, 0.0, edge * 8)
+    with wave.open(os.path.join(OUT, name), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes((data * 32767.0).astype("<i2").tobytes())
+    print("%s: %.2f s, rms %.3f" % (name, len(data) / RATE, float(np.sqrt(np.mean(data ** 2)))))
+
+
+def main():
+    for k, seed in enumerate((31, 57)):
+        rng = np.random.RandomState(seed)
+        rustle = crackle(rng, 0.8, 130, 1400.0, 7500.0, lambda t: np.sin(np.pi * t) ** 1.5)
+        write("bf_rustle_%02d.wav" % (k + 1), rustle, 0.55)
+
+    rng = np.random.RandomState(91)
+    seconds = 2.6
+    rush = crackle(rng, seconds, 520, 700.0, 6500.0, lambda t: min(t * 9.0, 1.0) * (1.0 - t) ** 1.3)
+    rush /= np.max(np.abs(rush))
+    swell = band(rng.standard_normal(int(seconds * RATE)), 90.0, 600.0)
+    t = np.linspace(0.0, 1.0, len(swell))
+    swell = swell / np.max(np.abs(swell)) * np.minimum(t * 3.0, 1.0) * (1.0 - t) ** 2
+    ground = thud(seconds, 0.75, 46.0, 0.45) + 0.6 * thud(seconds, 1.02, 39.0, 0.5)
+    write("bf_wake_01.wav", 0.7 * rush + 0.55 * swell + 0.75 * ground, 0.9)
+
+
+if __name__ == "__main__":
+    main()

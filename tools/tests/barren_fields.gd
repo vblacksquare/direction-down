@@ -6,7 +6,9 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/barren_fields.gd
 
+const Sowing := preload("res://mods/core/barren_fields_sowing.gd")
 const ID := "barren_fields"
+const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5000, 90210, 7, 4096]
 const SPOTS := 200
 
@@ -39,6 +41,7 @@ func _physics_process(_delta: float) -> void:
 		built += _check_seed(s)
 	print("  build: %d ms a level" % (built / SEEDS.size()))
 	_check_placements()
+	_check_sowing()
 	_check_client()
 	print("[test] barren_fields: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -152,6 +155,122 @@ func _check_placements() -> void:
 		["terminal", "exchanger", "chest_small", "altar_blood", "altar_chance", "altar_challenge"].filter(
 			func(k: String) -> bool: return not kinds.has(k)), [])
 	_check("... and nests and outposts", camps > 0, true)
+
+
+## The device, on the server: the rows and stores are put down; going slowly, the plough's furrow and cutting from it
+## are let be; rushing, shooting into the rows or striking among them wakes a field, and a pack rises.
+func _check_sowing() -> void:
+	_world.objects.spawn()
+	_world.entities.clear(false)
+	Hooks.emit("run.started", {"world": _world, "seed": _world.run_seed, "resumed": false})
+	var rows := _entities(Sowing.FIELD)
+	var stores := _world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == Sowing.STORE)
+	_check("four sown fields stand, each with its store", [rows.size(), stores.size()], [4, 4])
+	var sown: Array = _world.level.layout.notes.bf_sown
+	var lying := 0
+	for o: Dictionary in stores:
+		if Content.map_objects[o.kind].cost == 0.0 and absf(o.pos.y - _world.level.layout.terrain_at(o.pos.x, o.pos.z)) < 0.05:
+			lying += 1
+	_check("a store is free and lies on the ground", lying, 4)
+	var p := _world._join_player(1, "A", "")
+	p.set_process(false)
+	_world.enemies_frozen = true
+	var attack := ""
+	for id: String in Content.abilities:
+		if (Content.abilities[id] as AbilityDef).attack:
+			attack = id
+			break
+	_check("there is an attack to try", attack != "", true)
+
+	var field: Dictionary = sown[0]
+	var axis: int = field.axis
+	var across := Vector2.ZERO
+	across[1 - axis] = 1.0
+	var among: Vector2 = field.store + across * 9.0
+	var furrow: Vector2 = field.store
+	furrow[axis] = lerpf(field.store[axis], field.mouth, 0.5)
+	_check("the plough's furrow is bare, the rows beside it are not",
+		[Sowing.in_furrow(field, furrow), Sowing.among(field, [], among), Sowing.among(field, [], furrow)], [true, true, false])
+	_stay(p, among, 2.5, true, 3.0)
+	_check("crawling through the rows wakes nothing", _woke(rows[0]), false)
+	_stay(p, furrow, 5.0, false, 3.0)
+	_check("running up the furrow wakes nothing", _woke(rows[0]), false)
+	_stay(p, among, 5.0, false, 0.3)
+	_check("a few quick steps are let pass", _woke(rows[0]), false)
+	_stay(p, among, 0.0, false, 2.0)
+	var before := _world.enemies.hostile_count()
+	_stay(p, among, 5.0, false, 1.0)
+	_check("running among the rows wakes them", _woke(rows[0]), true)
+	_stay(p, among, 0.0, false, 1.5)
+	_check("... and a pack rises out of the furrows", _world.enemies.hostile_count() - before >= 5, true)
+	_stay(p, among, 5.0, false, 2.0)
+	_check("... once", _world.enemies.hostile_count() - before <= 9, true)
+
+	field = sown[1]
+	axis = field.axis
+	across = Vector2.ZERO
+	across[1 - axis] = 1.0
+	furrow = field.store
+	furrow[axis] = lerpf(field.store[axis], field.mouth, 0.5)
+	_stand(p, furrow, 0.0, false)
+	_strike(p, attack, across, -0.1)
+	_check("a blow from the furrow cuts the stalks and wakes nothing",
+		[_woke(rows[1]), (_world.entities.list[rows[1].id].state.cut as Array).size()], [false, 1])
+	var cuts: Array = _world.entities.list[rows[1].id].state.cut
+	var cut: Vector3 = cuts[0]
+	_check("... where it was struck, the rows are stubble", Sowing.among(field, cuts, Vector2(cut.x, cut.y)), false)
+
+	field = sown[2]
+	axis = field.axis
+	across = Vector2.ZERO
+	across[1 - axis] = 1.0
+	var outside: Vector2 = field.store + across * (float(field.half[1 - axis]) + 5.0)
+	_stand(p, outside, 0.0, false)
+	_strike(p, attack, -across, 0.15)
+	_check("a shot over the rows wakes nothing", _woke(rows[2]), false)
+	_strike(p, attack, -across, -0.12)
+	_check("a shot into them wakes the field", _woke(rows[2]), true)
+
+	field = sown[3]
+	axis = field.axis
+	across = Vector2.ZERO
+	across[1 - axis] = 1.0
+	_stand(p, field.store + across * 9.0, 0.0, false)
+	_strike(p, attack, across, 0.0)
+	_check("a blow among them wakes the field", _woke(rows[3]), true)
+	_check("what is sent of a field stays small",
+		_entities(Sowing.FIELD).all(func(e: Dictionary) -> bool: return var_to_bytes(e.state).size() < 2000), true)
+	_world.enemies_frozen = false
+
+
+func _entities(def: String) -> Array:
+	var out: Array = _world.entities.list.values().filter(func(e: Dictionary) -> bool: return e.def == def)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.state.i) < int(b.state.i))
+	return out
+
+
+func _woke(e: Dictionary) -> bool:
+	return float(_world.entities.list[e.id].state.woke) >= 0.0
+
+
+func _stand(p: Player, at: Vector2, speed: float, crouched: bool) -> void:
+	p.position = Vector3(at.x, _world.level.layout.terrain_at(at.x, at.y), at.y)
+	p.velocity = Vector3(speed, 0.0, 0.0)
+	p.motor.crouching = crouched
+
+
+## The hero goes on at that spot for `seconds`, as far as the fields can tell.
+func _stay(p: Player, at: Vector2, speed: float, crouched: bool, seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		_stand(p, at, speed, crouched)
+		_world.run_time += DT
+		_world.entities.step(DT)
+
+
+func _strike(p: Player, ability: String, toward: Vector2, pitch: float) -> void:
+	p.yaw = atan2(-toward.x, -toward.y)
+	p.pitch = pitch
+	Hooks.emit("ability.used", {"world": _world, "caster": {"kind": "player", "id": p.peer_id}, "ability": ability, "stacks": 1})
 
 
 func _target(level: Level) -> Vector3:

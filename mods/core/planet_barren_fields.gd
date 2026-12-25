@@ -2,10 +2,12 @@ extends RefCounted
 ## A planet of the base game, the Barren Fields: the Commission's first settlement, on land another party burned long
 ## ago. It was sown three times, and what came up was not sown. Its pieces, scatter and far scenery are in
 ## level/barren_fields (tools/blender/barren_fields_blocks.py), its plan of fields, tracks and farmsteads is
-## barren_fields_plan.gd and what the settlers made is painted by barren_fields_look.gd.
+## barren_fields_plan.gd, what the settlers made is painted by barren_fields_look.gd and the sown fields are
+## barren_fields_sowing.gd's.
 
 const Plan := preload("barren_fields_plan.gd")
 const Look := preload("barren_fields_look.gd")
+const Sowing := preload("barren_fields_sowing.gd")
 
 const ID := "barren_fields"
 const DIR := "level/barren_fields"
@@ -78,3 +80,4 @@ static func register(api: ModApi) -> void:
 		"merge_pieces": true, "journey_order": -1, "fauna": FAUNA,
 		"weather": {"clear": 4.0, "ash": 3.0, "storm": 1.5}})
 	Look.register(api, ID)
+	Sowing.register(api, ID)
