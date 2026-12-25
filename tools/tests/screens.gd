@@ -36,6 +36,7 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	await _check_sheet()
+	await _check_switcher()
 	var window := get_window().size
 	get_window().size = Vector2i(1152, 648)
 	await _check_levels()
@@ -111,6 +112,69 @@ func _check_sheet() -> void:
 	hud._sheet._input(drop)
 	_check("not under the end screen", [hud._sheet.visible, dropped], [false, []])
 	_world.run_over = false
+	Input.action_release("stat_sheet")
+	remove_child(hud)
+	hud.queue_free()
+
+
+## The keys, the gamepad's shoulders and the arrows turn the sheet to another player's, only while there is one.
+func _check_switcher() -> void:
+	var me: Player = _world.players[1]
+	var hud := Hud.new()
+	add_child(hud)
+	hud.world = _world
+	await _tab(hud)
+	var sheet := hud._sheet
+	_check("alone: no arrows", sheet._switcher.visible, false)
+	var press := func(e: InputEvent) -> void:
+		e.pressed = true
+		sheet._input(e)
+		hud._process(0.016)
+		e.pressed = false
+		Input.parse_input_event(e)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_RIGHT
+	var shoulder := InputEventJoypadButton.new()
+	shoulder.button_index = JOY_BUTTON_LEFT_SHOULDER
+	press.call(shoulder.duplicate())
+	_check("... and the shoulder is left to the game", Gamepad.taken("pad_wheel"), false)
+
+	Net.accepted_peers[2] = "Other"
+	var other := _world._create_player(2, "Other", false, me.position)
+	_world.set_character(other, "")
+	_world.give_item(other, "armor_plate")
+	hud._process(0.016)
+	_check("with another: arrows, the sheet still one's own", [sheet._switcher.visible, sheet._player, sheet._place.text],
+		[true, me, "(1/2)"])
+	press.call(key.duplicate())
+	_check("the key turns to the other's", [sheet._player, sheet._drop_hint.visible], [other, false])
+	var dropped: Array = []
+	sheet.drop_requested.connect(func(id: String) -> void: dropped.append(id))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	sheet.hover(_center_of(sheet, "armor_plate"))
+	var drop := InputEventAction.new()
+	drop.action = "drop_item"
+	drop.pressed = true
+	sheet._input(drop)
+	_check("... from which nothing can be dropped", dropped, [])
+	press.call(shoulder.duplicate())
+	_check("the shoulder turns back", sheet._player, me)
+	await get_tree().process_frame
+	var at := sheet._arrows[1].get_global_rect().get_center()
+	_check("the arrows are on the screen, over the panel", [sheet.on_arrow(at), sheet.covers(at)], [true, true])
+	Gamepad.click_on_sheet = true
+	var attack := InputEventMouseButton.new()
+	attack.button_index = MOUSE_BUTTON_LEFT
+	Binds.set_event("sheet_test_attack", attack)
+	_check("a click on an arrow is no shot", [Gamepad.taken("sheet_test_attack"), Gamepad.taken("jump")], [true, false])
+	InputMap.erase_action("sheet_test_attack")
+	Gamepad.click_on_sheet = false
+	await _tab(hud)
+	# Not by way of a disconnect: that pauses the world.
+	_world.players.erase(2)
+	Net.accepted_peers.erase(2)
+	other.queue_free()
 	Input.action_release("stat_sheet")
 	remove_child(hud)
 	hud.queue_free()

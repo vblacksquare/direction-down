@@ -5,7 +5,8 @@ extends Control
 ## changed; on the right the items found, the rarest first, each with what it gives under it. Effects float at the top
 ## while there are any. Abilities and passives are not repeated: the HUD's bar stays in sight, with the same tips.
 ## The cursor is free; whatever it is on is told about in full by a HoverTip (the HUD shows it). Built from the
-## content definitions, so the stats and items of mods show up here too.
+## content definitions, so the stats and items of mods show up here too. With others in the match, arrows over the
+## numbers turn the sheet to theirs, to be looked at only (Hud.cycle_sheet).
 
 const STATS_WIDTH := 236.0
 ## Five items to a row, and room for the scroll bar.
@@ -24,10 +25,19 @@ const HEADLINE_FONT := 40
 
 ## The player wants to drop one copy of the item under the cursor ("drop_item").
 signal drop_requested(item_id: String)
+## The arrows: to the next player (step 1) or the one before (-1).
+signal cycle_requested(step: int)
 
 var _panels: Array[Control] = []
 ## Whose sheet this is: the character's name over the numbers.
 var _hero: Label
+## Over it while there is more than one player: the arrows, the player's name and place, their state and the keys.
+var _switcher: VBoxContainer
+var _arrows: Array[Button] = []
+var _who: Label
+var _place: Label
+var _state: Label
+var _keys: Label
 var _headlines: GridContainer
 var _stats: VBoxContainer
 var _unchanged: Label
@@ -70,6 +80,8 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var left := _panel(Vector4(26, 14, LEAN + EDGE, 12), Vector2(0, LEAN), Vector4(40, 0, 0, 0), STATS_WIDTH, false)
+	_switcher = _make_switcher()
+	left.add_child(_switcher)
 	var facts := _list(left, 0)
 	_hero = HudStyle.caption(28, UiStyle.spirit)
 	facts.add_child(_hero)
@@ -140,12 +152,46 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not event.is_action_pressed("drop_item"):
+	if not is_visible_in_tree():
+		return
+	var step := int(event.is_action_pressed("sheet_next")) - int(event.is_action_pressed("sheet_prev"))
+	if step != 0:
+		var focused := get_viewport().gui_get_focus_owner()
+		if _switcher.visible and not (focused is LineEdit or focused is TextEdit):
+			cycle_requested.emit(step)
+			Gamepad.take(event)
+			get_viewport().set_input_as_handled()
+		return
+	if not event.is_action_pressed("drop_item"):
 		return
 	var item_id := hovered_item()
 	if item_id != "" and _player.is_local and _player.alive and Pickups.can_drop(_player.character, item_id):
 		drop_requested.emit(item_id)
 	get_viewport().set_input_as_handled()
+
+
+func _exit_tree() -> void:
+	Gamepad.click_on_sheet = false
+
+
+## Whether `at` (global) is over one of the arrows.
+func on_arrow(at: Vector2) -> bool:
+	return _switcher.is_visible_in_tree() and _arrows.any(
+		func(b: Button) -> bool: return b.get_global_rect().has_point(at))
+
+
+## The line over the numbers: `p` is the `at`th (from 0) of `total` players; nothing to switch with one.
+func set_switcher(p: Player, at: int, total: int) -> void:
+	_switcher.visible = total > 1
+	if total < 2:
+		return
+	var team := TeamLook.of(p.world, p.peer_id)
+	_who.text = (TeamLook.sign_of(team) + " " if team else "") + p.player_name.to_upper()
+	_who.add_theme_color_override("font_color", TeamLook.color_of(team) if team else UiStyle.bone)
+	_place.text = "(%d/%d)" % [at + 1, total]
+	_state.visible = not p.alive
+	_state.text = TeammateInfo.status(p).to_upper()
+	_keys.text = tr("SHEET_SWITCH_HINT") % [Binds.hint("sheet_prev"), Binds.hint("sheet_next")]
 
 
 ## What `at` (global) is over, or null.
@@ -213,6 +259,8 @@ func set_strip_top(y: float) -> void:
 
 ## Builds the sheet anew. What changes by itself (effects, barriers, stats that go by the mana) is in update().
 func refresh(p: Player) -> void:
+	if p != _player:
+		_items_scroll.scroll_vertical = 0
 	_player = p
 	_hovered = null
 	_mark.visible = false
@@ -429,6 +477,48 @@ func _panel(margins: Vector4, p_cut: Vector2, bleed: Vector4, width: float, on_r
 	var box := _box(6)
 	box.custom_minimum_size = Vector2(width, 0)
 	slab.add_child(box)
+	return box
+
+
+func _make_switcher() -> VBoxContainer:
+	var box := _box(0)
+	box.visible = false
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	box.add_child(row)
+	_who = HudStyle.caption(21)
+	_who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_who.clip_text = true
+	_who.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_place = HudStyle.caption(18, UiStyle.text_dim)
+	for step: int in [-1, 1]:
+		var arrow := Button.new()
+		arrow.text = "◀" if step < 0 else "▶"
+		# Not for the keyboard's or the gamepad's focus: they have keys of their own.
+		arrow.focus_mode = Control.FOCUS_NONE
+		arrow.custom_minimum_size = Vector2(28, 30)
+		arrow.add_theme_font_size_override("font_size", 18)
+		# No slab of a menu's button round a sign this small: the name between them needs the room.
+		for state: String in ["normal", "hover", "pressed", "focus"]:
+			arrow.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		arrow.add_theme_color_override("font_color", UiStyle.text_dim)
+		arrow.add_theme_color_override("font_hover_color", UiStyle.spirit)
+		arrow.add_theme_color_override("font_pressed_color", UiStyle.bone)
+		arrow.pressed.connect(func() -> void: cycle_requested.emit(step))
+		_arrows.append(arrow)
+	for part: Control in [_arrows[0], _who, _place, _arrows[1]]:
+		row.add_child(part)
+	_state = HudStyle.caption(15, UiStyle.dim)
+	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_state)
+	_keys = HudStyle.label(14, 400, UiStyle.text_dim)
+	_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_keys)
+	box.add_child(UiTheme.rule())
+	box.add_child(_gap(2))
 	return box
 
 

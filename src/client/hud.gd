@@ -131,6 +131,11 @@ var _own: Array[Control] = []
 ## these were when they were last listed; a remote player's change without a call.
 var _seen: Player
 var _seen_kit: Array = []
+## The player chosen on the sheet with its arrows (a peer id), 0: the sheet is of seen_player.
+var _sheet_pick := 0
+## Whose abilities are on the bar, the open sheet's player (shown_player), and what they were.
+var _shown: Player
+var _shown_kit: Array = []
 ## The end of the run, over everything else of the HUD.
 var run_screen: RunSummaryScreen
 ## The end of a run is playing (RunEnding): the HUD is out of sight. The votes told meanwhile: [ready, total, seconds
@@ -447,6 +452,7 @@ func _ready() -> void:
 	_sheet = StatSheet.new()
 	_sheet.difficulty_tip = threat_tip
 	_sheet.drop_requested.connect(func(item_id: String) -> void: world.request_drop(item_id))
+	_sheet.cycle_requested.connect(cycle_sheet)
 	root.add_child(_sheet)
 	_tip = HoverTip.new()
 	root.add_child(_tip)
@@ -863,10 +869,10 @@ func _update(delta: float) -> void:
 	for id: String in _currency_labels:
 		var amount := int(world.currencies.of(p, id))
 		(_purses[id] as PurseCount).update(amount, delta, amount > 0 or (Content.currencies[id] as CurrencyDef).always)
-	_update_abilities(p, delta)
 	_effects.update(p.effects)
 	_update_combat(p, barrier, delta)
 	_update_sheet(p)
+	_update_abilities(p, delta)
 	if world.evacuation_view:
 		_evacuation_bar.update(world.evacuation_view, world.view_player())
 		_evacuation_bar.visible = _evacuation_bar.visible and not _sheet.visible
@@ -917,9 +923,62 @@ func seen_player() -> Player:
 	return p if p == null or p.is_local or TeammateInfo.health_shown(p) else world.local_player
 
 
+## Whose sheet is up while it is open: the one chosen with the arrows, else seen_player(). Also a player who may be
+## chosen no more (gone, or of another team now) gives way to that one.
+func sheet_player() -> Player:
+	var picked: Player = world.players.get(_sheet_pick) if _sheet_pick != 0 else null
+	if picked == null or not TeammateInfo.health_shown(picked):
+		_sheet_pick = 0
+		return seen_player()
+	return picked
+
+
+## Whose cards and abilities the sheet and the ability bar are about: the health and the purse stay seen_player's.
+func shown_player() -> Player:
+	return sheet_player() if _sheet.visible else seen_player()
+
+
+## The peer ids of the players whose sheet may be looked at, in order.
+func sheet_players() -> Array:
+	var ids: Array = world.players.keys().filter(
+		func(id: int) -> bool: return TeammateInfo.health_shown(world.players[id]))
+	ids.sort()
+	return ids
+
+
+## The open sheet of the next player (step 1) or the one before (-1).
+func cycle_sheet(step: int) -> void:
+	var ids := sheet_players()
+	if not _sheet.visible or ids.size() < 2:
+		return
+	var next: int = ids[posmod(ids.find(sheet_player().peer_id) + step, ids.size())]
+	# Back at one's own place: the sheet goes with seen_player again.
+	_sheet_pick = 0 if next == seen_player().peer_id else next
+	_follow_shown()
+	_update_switcher()
+
+
+func _update_switcher() -> void:
+	var p := sheet_player()
+	var ids := sheet_players()
+	_sheet.set_switcher(p, ids.find(p.peer_id), ids.size())
+
+
+## What a remote player's list and bar are made of; it changes without a call. The local player's own says so.
+static func _kit(p: Player) -> Array:
+	return [] if p.is_local else [p.items.hash(), p.ability_state.keys().hash(), p.character]
+
+
+## Lists anew when the sheet or the bar is about somebody else now, or about something else of theirs.
+func _follow_shown() -> void:
+	var p := shown_player()
+	if p != _shown or _kit(p) != _shown_kit:
+		refresh_items()
+
+
 ## Another's screen instead of the one before: nothing that differs between the two has just happened to anybody.
 func _follow_seen(p: Player) -> void:
-	var kit: Array = [] if p.is_local else [p.items.hash(), p.ability_state.keys().hash()]
+	var kit := _kit(p)
 	if p == _seen and kit == _seen_kit:
 		return
 	if p != _seen:
@@ -1063,9 +1122,14 @@ func _update_sheet(p: Player) -> void:
 	if menu_open or console_open or world.run_over:
 		_sheet_on = false
 	var sheet := _sheet_on
-	if sheet and not _sheet.visible:
-		_sheet.refresh(p)
+	var opened := sheet and not _sheet.visible
 	_sheet.visible = sheet
+	if not sheet:
+		_sheet_pick = 0
+	_follow_shown()
+	var shown := shown_player()
+	if opened:
+		_sheet.refresh(shown)
 	var pointing := sheet or (Input.is_action_pressed("show_cursor") and not menu_open and not console_open
 		and not world.run_over)
 	_free_mouse(pointing, world.local_player)
@@ -1087,21 +1151,40 @@ func _update_sheet(p: Player) -> void:
 		_pad.reset()
 	var spot := []
 	if sheet:
-		_sheet.update(p)
-		var owned := _gold_label.text
-		for id: String in _currency_labels:
-			if (_currency_labels[id] as Label).visible:
-				owned += "  ·  " + (_currency_labels[id] as Label).text
-		_sheet.set_run(owned, _timer_label.text, _difficulty_label.text, _difficulty_label.get_theme_color("font_color"))
+		_sheet.update(shown)
+		_update_switcher()
+		_sheet.set_run(_owned(shown, p), _timer_label.text, _difficulty_label.text,
+			_difficulty_label.get_theme_color("font_color"))
 		_sheet.hover(at)
+	# A click on an arrow is not a shot as well.
+	Gamepad.click_on_sheet = sheet and not Gamepad.active and _sheet.on_arrow(at)
 	if pointing:
 		spot = _pointed(at)
 		if not spot.is_empty():
-			Hooks.emit("sheet.tip", {"player": p, "tip": spot[0]})
+			var about := shown if _sheet.covers(at) or _abilities.get_global_rect().has_point(at) else p
+			Hooks.emit("sheet.tip", {"player": about, "tip": spot[0]})
 	if spot.is_empty():
 		_tip.point({}, Rect2())
 	else:
 		_tip.point(spot[0], spot[1], spot[2])
+
+
+## The purse of `p` as the sheet writes it; `seen`: whose purse the HUD counts, its numbers roll the same there.
+func _owned(p: Player, seen: Player) -> String:
+	var parts := PackedStringArray()
+	if p == seen:
+		parts.append(_gold_label.text)
+		for id: String in _currency_labels:
+			if (_currency_labels[id] as Label).visible:
+				parts.append((_currency_labels[id] as Label).text)
+	else:
+		parts.append(tr("HUD_GOLD") % int(p.gold))
+		for id: String in _currency_labels:
+			var def: CurrencyDef = Content.currencies[id]
+			var amount := int(world.currencies.of(p, id))
+			if amount > 0 or def.always:
+				parts.append("%s %d" % [tr(def.name_key), amount])
+	return "  ·  ".join(parts)
 
 
 ## What the gamepad's cursor goes over.
@@ -1250,9 +1333,11 @@ func refresh_items() -> void:
 		_items_box.add_child(icon)
 		var count := int(shown[item_id])
 		_tips[icon] = func() -> Dictionary: return HoverTip.of_item(def, count, "", p.stats)
-	_refresh_abilities(p)
+	_shown = shown_player()
+	_shown_kit = _kit(_shown)
+	_refresh_abilities(_shown)
 	if _sheet.visible:
-		_sheet.refresh(p)
+		_sheet.refresh(_shown)
 
 
 ## The band at the bottom: the item's icon, name in its rarity colour, its short phrase and what it raised by how much.
@@ -1353,15 +1438,17 @@ func _add_passives(p: Player) -> void:
 		_tips[icon] = HoverTip.of_skill.bind(def, level)
 
 
-func _update_abilities(p: Player, delta: float) -> void:
+## `seen`: whose weapon winds up round the crosshair. The bar is of _shown.
+func _update_abilities(seen: Player, delta: float) -> void:
+	var charge := 0.0
+	for id: String in seen.ability_state:
+		var held := (Content.abilities[id] as AbilityDef).weapon
+		if held and held.winding(seen.ability_state[id]):
+			charge = held.charge_of(float(seen.ability_state[id][WeaponDef.GAUGE]))
+	_charge.show_charge(charge, delta)
+	var p := _shown
 	var out := Abilities.weapon_out(p.ability_state)
 	var winding := Abilities.winding(p.ability_state)
-	var charge := 0.0
-	for id: String in p.ability_state:
-		var w := (Content.abilities[id] as AbilityDef).weapon
-		if w and w.winding(p.ability_state[id]):
-			charge = w.charge_of(float(p.ability_state[id][WeaponDef.GAUGE]))
-	_charge.show_charge(charge, delta)
 	var levels := Abilities.owned(p.items)
 	for id: String in _slots:
 		var s: Variant = p.ability_state.get(id)

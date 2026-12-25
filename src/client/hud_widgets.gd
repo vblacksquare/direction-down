@@ -445,7 +445,8 @@ class AbilitySlot:
 	var _mono := ""
 	var _level := ""
 	var _level_number := 1
-	var _charges := 0
+	## -1 until the first update: a slot just made has nothing that comes back.
+	var _charges := -1
 	var _max_charges := 1
 	var _cd := 0.0
 	var _no_mana := false
@@ -493,7 +494,7 @@ class AbilitySlot:
 		_whole = Abilities.recharge_length(state, def)
 		_no_mana = mana < _cost
 		# Not for weapons, whose charge is back with every swing.
-		if _charges > had and is_inside_tree() and not (def.weapon or def.attack or def.cooldown < BRIEF):
+		if _charges > had and had >= 0 and is_inside_tree() and not (def.weapon or def.attack or def.cooldown < BRIEF):
 			_snap = 1.0
 			if Settings.values.flashes:
 				_flash = 1.0

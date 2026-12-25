@@ -262,6 +262,7 @@ func _check_client() -> void:
 	hud._process(DT)
 	_check("the sheet is theirs too, with nothing to drop", [hud._sheet.visible, hud._sheet._player, hud._sheet._drop_hint.visible],
 		[true, c, false])
+	await _check_sheet_players(hud, view, me, a, b, c)
 	hud._sheet_on = false
 	hud._process(DT)
 	_check("the list shows who is dead", (hud._team[3].state as Label).text, "ПОГИБ")
@@ -320,6 +321,87 @@ func _check_client() -> void:
 	hud._process(DT)
 	_check("... and no vitals", hud._own.any(func(x: Control) -> bool: return x.visible), false)
 	_world.is_server = true
+
+
+## The open sheet turns to anybody's, to be looked at only; the bar goes with it, the health stays the watched one's.
+## `me` is dead and watches `c`; `b` is dead as well.
+func _check_sheet_players(hud: Hud, view: Spectator, me: Player, a: Player, b: Player, c: Player) -> void:
+	var sheet := hud._sheet
+	c.items.armor_plate = 3
+	a.items = {"armor_plate": 1}
+	_world.set_character(a, "navij")
+	a.recompute_stats()
+	Abilities.sync(a.ability_state, a.items)
+	a.gold = 5.0
+	me.gold = 9.0
+	hud._process(DT)
+	_check("with others, the sheet says whose it is", [sheet._switcher.visible, sheet._who.text, sheet._place.text],
+		[true, "C", "(4/4)"])
+	var vitals := [hud._hp_label.text, hud._gold_label.text]
+	var cells := func() -> Array: return sheet._cells.values()
+	var bar := func() -> Array: return hud._slots.keys()
+	hud._combat_left = 0.0
+	hud.cycle_sheet(1)
+	hud._process(DT)
+	_check("on to one's own, round the end", [hud.sheet_player(), sheet._player, sheet._place.text], [me, me, "(1/4)"])
+	_check("... with one's own purse and bar", [sheet._gold.text, bar.call()], [tr("HUD_GOLD") % 9, me.ability_state.keys()])
+	sheet._arrows[1].pressed.emit()
+	hud._process(DT)
+	_check("the arrow goes on", [hud.sheet_player(), sheet._who.text, sheet._gold.text], [a, "A", tr("HUD_GOLD") % 5])
+	_check("... with their cards and abilities", [cells.call(), bar.call()],
+		[Content.visible_items(a.items).keys(), a.ability_state.keys()])
+	_check("... to look at only", [sheet._drop_hint.visible, sheet._drop_text("armor_plate"),
+		hud._slots.values().all(func(s: HudWidgets.AbilitySlot) -> bool: return s._key == "")], [false, "", true])
+	_check("... the health and the purse of the HUD still the watched one's", [hud._hp_label.text, hud._gold_label.text], vitals)
+	_check("... and nothing of the difference is news", [hud._combat_left, (hud._purses[""] as PurseCount).gained(),
+		hud._slots.values().any(func(s: HudWidgets.AbilitySlot) -> bool: return s._snap > 0.0)], [0.0, 0, false])
+	a.items[Content.items.keys().filter(func(id: String) -> bool: return not Content.items[id].hidden)[1]] = 1
+	hud._process(DT)
+	_check("a card they find while looked at shows", cells.call().size(), Content.visible_items(a.items).size())
+	view.cycle(1)
+	hud._process(DT)
+	_check("the camera moves on: the one chosen stays", [view.target_id != 4, sheet._player], [true, a])
+	view.cycle(-1)
+	hud.cycle_sheet(1)
+	hud._process(DT)
+	_check("the dead are listed, and it says so", [sheet._player, sheet._state.visible, sheet._state.text],
+		[b, true, "ПОГИБ"])
+	hud.cycle_sheet(-1)
+	_world.players.erase(2)
+	hud._process(DT)
+	_check("the one shown leaves: back to the watched one", [sheet._player, sheet._place.text, bar.call()],
+		[c, "(3/3)", c.ability_state.keys()])
+	_world.players[2] = a
+	hud.cycle_sheet(-1)
+	view.cycle(1)
+	hud._process(DT)
+	view.cycle(-1)
+	hud._sheet_on = false
+	hud._process(DT)
+	_check("closed: the bar is the watched one's again", [bar.call(), hud._sheet_pick], [c.ability_state.keys(), 0])
+	hud._sheet_on = true
+	hud._process(DT)
+	_check("... and it opens on them", sheet._player, c)
+	view.cycle(1)
+	hud._process(DT)
+	_check("with nobody chosen the sheet follows the camera", sheet._player, hud.seen_player())
+	view.cycle(-1)
+
+	_world.teams.active = true
+	_world.teams.of = {1: "t_red", 2: "t_red", 3: "t_blue", 4: "t_blue"}
+	view.update()
+	hud._process(DT)
+	_check("another team's health is not told: not listed", [hud.sheet_players(), sheet._place.text], [[1, 2], "(1/2)"])
+	_world.teams.of = {1: "t_red", 2: "t_blue", 3: "t_blue", 4: "t_blue"}
+	view.update()
+	hud._process(DT)
+	_check("... and alone there is nothing to switch", [hud.sheet_players(), sheet._switcher.visible], [[1], false])
+	_world.teams.active = false
+	_world.teams.of = {}
+	view.cycle(1)
+	while view.target_id != 4:
+		view.cycle(1)
+	hud._process(DT)
 
 
 # --- Helpers -------------------------------------------------------------------
