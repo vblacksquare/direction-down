@@ -140,7 +140,7 @@ func _boss() -> void:
 		"speed": 3.0,
 		"behavior": _walk,
 		"attack_range": 4.5,
-		"radius": 2.0,
+		"radius": 2.2,
 		# The top of its highest ribbon: the horn stands at about 10, the claws of its feet hang clear of the ground.
 		"height": 11.0,
 		"stats": {"size_pct": 50.0},  # half as large again, its blows with it

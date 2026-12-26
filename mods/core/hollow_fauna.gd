@@ -403,3 +403,4 @@ func _cry_lands(world: World, _telegraph: Dictionary, slot: int) -> void:
 			memory.peer = mine.peer
 			memory.at = mine.at
 			memory.when = mine.when
+			memory.quiet = 0.0  # else one long in silence forgets it at once (_listener)

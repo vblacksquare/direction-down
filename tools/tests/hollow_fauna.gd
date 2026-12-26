@@ -208,6 +208,7 @@ func _check_listener() -> void:
 	_p.motor["crouching"] = false
 	var other := _spawn("hollow_listener", _ground(14.0, 12.0))
 	var hanger := _spawn("hollow_hanger", _ground(20.0, -6.0))
+	e.memories[other].quiet = 60.0  # long in silence, and still it keeps what it is told
 	_step(0.2)
 	_check("a runner is heard: it cries", _casting("hollow_cry"), true)
 	_p.velocity = Vector3.ZERO
