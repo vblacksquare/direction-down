@@ -45,7 +45,7 @@ func _register() -> void:
 			ctx.amount = 0.001)
 	Hooks.on("projectile.launch", func(ctx: Dictionary) -> void:
 		if not ctx.by_player and ctx.owner.get("kind", "") == "enemy":
-			_shots.append([_world.run_time, ctx.owner.id, ctx.projectile]), 1000)
+			_shots.append([_world.run_time, ctx.owner.id, ctx.projectile, ctx.velocity.length()]), 1000)
 	Hooks.on("enemy.telegraph", func(ctx: Dictionary) -> void: _casts.append([str(ctx.attack), ctx.telegraph]), 1000)
 
 
@@ -438,8 +438,14 @@ func _check_lead() -> void:
 			var a := n * DT * 6.5 / 9.0
 			_p.position = Vector3(sin(a), 0.0, cos(a) - 1.0) * 9.0)
 		hits[with] = 100.0 * _shot_hits / maxi(_shots.size(), 1)
+	_check("... whose shots fly as fast as the game's own", _too_fast(), 0)
 	_check("wisps hit a runner with %d%% of their shots, %d%% without the mod" % [hits[1], hits[0]],
 		hits[1] >= hits[0] * 1.5 and hits[1] >= 15, true)
+
+
+## Of the shots fired since the list was emptied, those faster than their projectile is.
+func _too_fast() -> int:
+	return _shots.filter(func(s: Array) -> bool: return s[3] > (Content.projectiles[s[2]] as ProjectileDef).speed * 1.01).size()
 
 
 func _check_volley() -> void:
@@ -484,6 +490,7 @@ func _check_soaring() -> void:
 		_count_near(s, reach))
 	_check("a hero 20 m up reaches nobody of the warband (%d of %d)" % [s.in, s.all], s.all > 0 and s.in == 0, true)
 	_check("... is shot at all the same (%d shots in 10 s)" % _shots.size(), _shots.size() >= 8, true)
+	_check("... no faster than anybody else", _too_fast(), 0)
 	# She flies off: they come after her.
 	_ticks(600, func(n: int) -> void: _p.position = there + Vector3(0.0, 0.0, -minf(n * DT * 4.0, 30.0)))
 	_count_near(s, reach)
@@ -514,7 +521,7 @@ func _nearest_flat() -> float:
 
 
 ## One who changes direction all the time, as a player does, high up in the air. The game's own wisps rise to her and fire from
-## close by; those of the warband stay out of her reach, and are to hit her no less for that.
+## close by; those of the warband stay out of her reach, and hit her less often for that, but do.
 func _check_dancer() -> void:
 	var hits := [0, 0]
 	var reached := [0, 0]
@@ -546,7 +553,7 @@ func _check_dancer() -> void:
 							reached[with] += 1 if _world.enemies.center_of(i).distance_to(_p.eye()) < 30.0 else 0)
 			hits[with] += _shot_hits
 	_check("seven wisps hit one who dances 18 m up %d times in 2 minutes, %d without the mod" % [hits[1], hits[0]],
-		hits[1] >= hits[0] and hits[1] >= 20, true)
+		hits[1] >= 8, true)
 	var share := func(with: int) -> int: return 100 * reached[with] / looked[with]
 	_check("... with %d%% of them in her reach, %d%% without the mod" % [share.call(1), share.call(0)],
 		share.call(1) <= 15 and share.call(0) >= 80, true)

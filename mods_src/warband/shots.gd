@@ -2,7 +2,8 @@ extends RefCounted
 ## Aim: whatever the warband fires or brings down goes where the hero will be, not where they are. How far ahead is
 ## what the hero has taught them (Foe.steady): whoever dances on the spot is shot at where they dance.
 ##
-## The heroes see every blow on the ground coming as before: it is only shown elsewhere.
+## The heroes see every blow on the ground coming as before: it is only shown elsewhere. A shot flies no faster than the game's
+## own: whoever sees it coming has the time to step aside.
 
 const Foe := preload("foe.gd")
 const Lessons := preload("lessons.gd")
@@ -10,12 +11,6 @@ const Mind := preload("mind.gd")
 
 ## The share of a shot's scatter that is left. They know where the hero is going; their hands are no steadier than ever.
 const SCATTER := 1.0
-## A shot is thrown the harder the farther it has to go, so that it is there within this many seconds, but no faster than so
-## many times its usual speed: whoever sees it coming still has the time to step aside. At one who soars everything is
-## thrown harder yet: it has the longest way to go.
-const THERE_IN := 0.7
-const HARDEST := 1.4
-const HARDEST_UP := 1.8
 ## No blow on the ground is brought down farther ahead of the hero than this, metres, and it is meant for this share of
 ## its windup: the hero turns when the warning appears.
 const MOST_AHEAD := 7.0
@@ -71,18 +66,16 @@ func ended(ctx: Dictionary) -> void:
 		foe.lessons.shot(meant[1], hit)
 
 
-## `velocity`, of a shot from `from` at where the hero stands, turned to where they will be, and as hard as it takes to get
-## there in time. How long it will fly is in `flight`.
+## `velocity`, of a shot from `from` at where the hero stands, turned to where they will be, as fast as it was. How long it
+## will fly is in `flight`.
 func led(world: World, foe: Foe, from: Vector3, velocity: Vector3, gravity: float, lead: float) -> Vector3:
-	var usual := velocity.length()
+	var speed := velocity.length()
 	# What comes down in an arc is meant for the feet, where it bursts; for one in the air there is nothing to burst on.
 	var at_feet := gravity > 0.0 and foe.height <= Foe.OFF
 	var chest := Vector3(0.0, 0.1 if at_feet else 1.1 * world.size_of_player(foe.peer), 0.0)
-	var speed := clampf(from.distance_to(foe.player.position) / THERE_IN, usual,
-		usual * (HARDEST_UP if foe.soaring else HARDEST))
 	# As the game has aimed it: what is off from that is its scatter.
 	var plain := foe.player.position + (Vector3(0.0, 0.1, 0.0) if gravity > 0.0 else chest)
-	var straight := ProjectileMotion.aim(from, plain, usual, gravity)
+	var straight := ProjectileMotion.aim(from, plain, speed, gravity)
 	flight = 0.0
 	if straight == Vector3.ZERO:
 		return velocity

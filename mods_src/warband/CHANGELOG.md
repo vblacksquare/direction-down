@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+For the game 0.5.0 and newer (mod API 1.30).
+
+- Shots of the warband fly as fast as the game's own again: they were up to 1.4 times as fast from afar, and 1.8 times at a hero high
+  up. They still go where the hero will be.
+
 ## 1.3.0
 
 For the game 0.5.0 and newer (mod API 1.30).
