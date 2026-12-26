@@ -75,7 +75,7 @@ func register() -> void:
 	_register_enemies()
 	api.on("damage.before", _shell)
 	api.on("damage.before", _tug)
-	api.fauna(PLANET, {TURTLE: 0.35, FISHER: 0.5})
+	api.fauna(PLANET, {TURTLE: 0.35, FISHER: 0.167})
 	_hermit = Hermit.new(api)
 	_hermit.register()
 
@@ -144,7 +144,7 @@ func _register_enemies() -> void:
 		"attack_cooldown": 1.8,
 		"radius": 0.65,
 		"height": 2.6,
-		"cost": 15.0,
+		"cost": 45.0,
 		"gold": 11.0,
 		"min_difficulty": 1.2,
 		"weight": 0.0,

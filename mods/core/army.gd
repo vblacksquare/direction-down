@@ -131,10 +131,10 @@ func _register_enemies() -> void:
 		"radius": 0.6,
 		"height": 1.5,
 		"hop": 1.0,  # over the small in its way
-		"cost": 16.0,
+		"cost": 48.0,
 		"gold": 12.0,
 		"min_difficulty": 2.0,
-		"weight": 0.25,
+		"weight": 0.083,
 		"color": HOT,
 		"preferred_range": MORTAR_FAR,
 		"model": "models/army_mortar.glb",

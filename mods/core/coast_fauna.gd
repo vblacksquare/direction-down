@@ -139,7 +139,7 @@ func _register_enemies() -> void:
 		"spread": 2.0,
 		"radius": 0.65,
 		"height": 2.0,
-		"cost": 14.0,
+		"cost": 42.0,
 		"gold": 10.0,
 		"min_difficulty": 1.6,
 		"weight": 0.0,

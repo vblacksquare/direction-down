@@ -614,6 +614,10 @@ func _register_projectiles() -> void:
 
 ## Fauna of the worlds. Each model's animation times its attack (the bite, the throw, the spit), see
 ## tools/blender/ANIMATION.md.
+##
+## Whoever strikes from afar costs the director more than anyone who has to come close, here and in every other file of
+## the fauna and the army (tools/tests/enemy_prices.gd). Its weight is as much lower: the director draws by weight and
+## saves up for the one drawn, so a high price alone would only leave the planet empty.
 func _register_enemies() -> void:
 	# Melee pack hunter. Climbs: walks up walls of any height, so a platform is no refuge from it, and
 	# scrambles over the pack (and up golems) when the way is jammed, so a horde piles up on its prey.
@@ -658,7 +662,7 @@ func _register_enemies() -> void:
 		"tactics": {"roles": {"flank": 0.5, "hold": 0.5}},
 		"radius": 0.45,
 		"height": 1.0,
-		"cost": 42.0,  # it flies and shoots: the director must not afford many
+		"cost": 42.0,
 		"gold": 10.0,
 		"min_difficulty": 1.5,
 		"weight": 0.2,
@@ -681,10 +685,10 @@ func _register_enemies() -> void:
 		"spread": 3.0,
 		"radius": 1.1,
 		"height": 2.4,
-		"cost": 24.0,
+		"cost": 72.0,
 		"gold": 18.0,
 		"min_difficulty": 2.0,
-		"weight": 0.35,
+		"weight": 0.117,
 		"control_resist": 50.0,
 		"mass": 6.0,
 		# Too heavy to run or dance: it presses, and in a crowd they all come on.
