@@ -666,8 +666,8 @@ The first chest of a run costs what it did, the tenth at the same difficulty 1.4
 ## Leftover gold becomes experience, 26 December 2026
 
 As the party leaves a planet for the next one, each purse is emptied into its owner's experience: `gold ÷ difficulty ×
-gold_to_xp (1)`, at most `gold_xp_levels` (3) levels. Dividing by the difficulty (`difficulty^kill_gold_exponent`, as
-kills are paid) makes it worth what the kills that brought it were worth: 1 gold at the start, 4 gold at difficulty 4.
+gold_to_xp (0.3)`, at most `gold_xp_levels` (3) levels. Dividing by the difficulty (`difficulty^kill_gold_exponent`, as
+kills are paid) makes it worth the same share of the kills that brought it, early or late.
 
 **Arithmetic, not played.** A middling solo hero who only buys chests and spends 15% elsewhere (income as in the tables
 above, the purse emptied at each planet, chests at `difficulty^1.25`), and the level the leftover meets (`xp_first` 80,
@@ -684,3 +684,13 @@ above, the purse emptied at each planet, chests at `difficulty^1.25`), and the l
 With chests that grow dearer with each one bought (`base × difficulty^0.5 × (1 + 0.05 × bought)`) the leftover is about
 1500, 2800, 9400 and 22000: 1.5, 0.6, 0.7 and 0.9 of a level. A hero who also spends at altars, the terminal and the
 exchanger brings less, so about one level is the usual and three the most.
+
+These two tables were counted at a rate of 1 against the old prices of a level. With the levels of 26 December (`xp_first`
+30, `xp_growth` 0.15) a level costs three to seven times less, and the same gold would bring two to five levels, so the
+rate is 0.3. With the dearer chests:
+
+| Leaving planet | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Experience at 0.3 | 210 | 215 | 480 | 790 |
+| Level to the next, about | 150 (12) | 340 (22) | 600 (32) | 850 (39) |
+| Levels | 1.4 | 0.6 | 0.8 | 0.9 |

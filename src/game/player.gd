@@ -483,7 +483,6 @@ func save_state() -> Dictionary:
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
 		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(),
 		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(),
-		"planet_levels": planet_levels, "planet_stage": planet_stage,
 		"planet_levels": planet_levels, "planet_stage": planet_stage, "bought": bought.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 

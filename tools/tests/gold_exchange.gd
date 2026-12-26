@@ -5,6 +5,8 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/gold_exchange.gd
 
+const PRICES := {"gold_to_xp": 1.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
+
 var _world: World
 var _failed := 0
 var _peers := 1
@@ -29,6 +31,9 @@ func _ready() -> void:
 
 func _run() -> void:
 	await get_tree().process_frame
+	# Prices and a rate of its own, whatever the balance is.
+	for id: String in PRICES:
+		Dials.set_rule(id, PRICES[id])
 	for check: Callable in [_check_rate, _check_most, _check_planet, _check_absent, _check_hook, _check_departure]:
 		await check.call()
 		_world.events.clear()
@@ -62,7 +67,7 @@ func _check_rate() -> void:
 	Dials.set_rule("gold_to_xp", 0.1)
 	GoldExchange.depart(_world, 1)
 	_check("the rate is a rule", [p.gold, p.xp], [0.0, 78.0])
-	Dials.reset_rule("gold_to_xp")
+	Dials.set_rule("gold_to_xp", PRICES.gold_to_xp)
 
 
 func _check_most() -> void:
