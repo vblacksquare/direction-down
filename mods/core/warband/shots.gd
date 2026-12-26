@@ -2,7 +2,8 @@ extends RefCounted
 ## Aim: whatever the warband fires or brings down goes where the hero will be, not where they are. How far ahead is
 ## what the hero has taught them (Foe.steady): whoever dances on the spot is shot at where they dance.
 ##
-## The heroes see every blow on the ground coming as before: it is only shown elsewhere.
+## The heroes see every blow on the ground coming as before: it is only shown elsewhere. A shot flies no faster than the game's
+## own: whoever sees it coming has the time to step aside.
 
 const Foe := preload("foe.gd")
 const Lessons := preload("lessons.gd")
@@ -18,8 +19,12 @@ const GROUND_SHARE := 0.8
 const AIMED := "warband_aimed"
 ## In the data of a led shot: [peer it is meant for, which of Lessons.LEADS].
 const MEANT := "warband_meant"
+## In the data of a shot that is to burst in the air: true.
+const FUSED := "warband_fused"
 
 var mind: Mind
+## Seconds the shot aimed last will fly; 0 if it goes as it went.
+var flight := 0.0
 
 
 func _init(p_mind: Mind) -> void:
@@ -41,6 +46,7 @@ func launched(ctx: Dictionary) -> void:
 	var seat: Dictionary = e.memories[slot].get("warband", {})
 	var which := int(seat.get("lead", 0))
 	ctx.velocity = led(world, foe, ctx.position, ctx.velocity, float(ctx.gravity), Lessons.LEADS[which])
+	_fuse(ctx, foe)
 	ctx.data[MEANT] = [foe.peer, which]
 
 
@@ -50,21 +56,34 @@ func ended(ctx: Dictionary) -> void:
 	if meant == null:
 		return
 	var foe: Foe = mind.foes.get(meant[0])
+	var hit: bool = ctx.target.kind == "player"
+	if ctx.reason == "expired" and (ctx.data as Dictionary).has(FUSED):
+		var def: ProjectileDef = Content.projectiles[ctx.projectile]
+		hit = not (ctx.world as World).projectiles.explode(ctx.owner, false, ctx.position, def.splash_radius, ctx.damage,
+			def.damage_type, 0.0, def.color).is_empty()
 	# Nothing is learnt from one who stands: every lead is the same there.
 	if foe != null and foe.course() != Vector3.ZERO:
-		foe.lessons.shot(meant[1], ctx.target.kind == "player")
+		foe.lessons.shot(meant[1], hit)
 
 
-## `velocity`, of a shot from `from` at where the hero stands, turned to where they will be.
+## `velocity`, of a shot from `from` at where the hero stands, turned to where they will be, as fast as it was. How long it
+## will fly is in `flight`.
 func led(world: World, foe: Foe, from: Vector3, velocity: Vector3, gravity: float, lead: float) -> Vector3:
 	var speed := velocity.length()
-	var chest := Vector3(0.0, 0.1 if gravity > 0.0 else 1.1 * world.size_of_player(foe.peer), 0.0)
-	var now := ProjectileMotion.aim(from, foe.player.position + chest, speed, gravity)
-	if now == Vector3.ZERO or lead <= 0.0:
+	# What comes down in an arc is meant for the feet, where it bursts; for one in the air there is nothing to burst on.
+	var at_feet := gravity > 0.0 and foe.height <= Foe.OFF
+	var chest := Vector3(0.0, 0.1 if at_feet else 1.1 * world.size_of_player(foe.peer), 0.0)
+	# As the game has aimed it: what is off from that is its scatter.
+	var plain := foe.player.position + (Vector3(0.0, 0.1, 0.0) if gravity > 0.0 else chest)
+	var straight := ProjectileMotion.aim(from, plain, speed, gravity)
+	flight = 0.0
+	if straight == Vector3.ZERO:
 		return velocity
 	var time := 0.0
 	var goal := foe.player.position
-	var aimed := now
+	var aimed := ProjectileMotion.aim(from, goal + chest, speed, gravity)
+	if aimed == Vector3.ZERO:
+		return velocity
 	for k in 3:
 		# The flight's length along the ground is what takes the time.
 		var pace := Vector2(aimed.x, aimed.z).length() if gravity > 0.0 else speed
@@ -77,8 +96,18 @@ func led(world: World, foe: Foe, from: Vector3, velocity: Vector3, gravity: floa
 		aimed = next
 	if gravity <= 0.0 and not _clear(world, from, goal + chest):
 		return velocity
-	var scatter := Quaternion(now.normalized(), velocity.normalized())
+	flight = time
+	var scatter := Quaternion(straight.normalized(), velocity.normalized())
 	return Quaternion.IDENTITY.slerp(scatter, SCATTER) * aimed
+
+
+## A shot that bursts on the ground would do nothing to a hero in the air whom it just misses: it bursts where it should have
+## met them.
+func _fuse(ctx: Dictionary, foe: Foe) -> void:
+	if foe.height <= Foe.OFF or flight <= 0.0 or (Content.projectiles[ctx.projectile] as ProjectileDef).splash_radius <= 0.0:
+		return
+	ctx.life = flight
+	ctx.data[FUSED] = true
 
 
 ## "enemy.telegraph" of one that is no boss: its circle or cone goes where its prey is going.
@@ -86,8 +115,12 @@ func telegraphed(ctx: Dictionary) -> void:
 	var t: Dictionary = ctx.telegraph
 	if ctx.cancel or int(ctx.enemy) < 0 or t.get("friendly", false):
 		return
-	var at: Vector3 = t.points[0]
-	bring_down(ctx.world, t, mind.nearest_foe(at))
+	var foe := mind.nearest_foe(t.points[0])
+	# Far below a hero who soars it would hit nobody, and take whoever steps out of it into their reach.
+	if foe != null and foe.soaring and t.shape == "circle" and foe.height > (Content.enemy_attacks[t.attack] as EnemyAttackDef).reach_up:
+		ctx.cancel = true
+		return
+	bring_down(ctx.world, t, foe)
 
 
 ## Moves a blow that was meant for where `foe` stands to where they will be as it lands.
@@ -104,7 +137,12 @@ func bring_down(world: World, t: Dictionary, foe: Foe) -> void:
 					var under := mind.nearest_foe(p)
 					return spot(world, under, float(t.windup)) if under else p)
 		"leap", "dive":
-			t.points = [spot(world, foe, float(t.windup))]
+			var to := spot(world, foe, float(t.windup))
+			var meant: Vector3 = t.points[0]
+			# One that goes for a hero up in the air is not brought down to the ground.
+			if meant.y - ground(world, meant).y > Foe.ALOFT:
+				to.y = maxf(foe.ahead(float(t.windup) * GROUND_SHARE).y, to.y)
+			t.points = [to]
 
 
 ## The ground where a hero will be in `seconds`, no farther from where they are than a blow may lead.

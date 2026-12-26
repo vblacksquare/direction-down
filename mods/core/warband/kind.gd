@@ -2,7 +2,7 @@ extends RefCounted
 ## What one kind of enemy knows of itself: its place in the formation and what its body can do. It is read off the
 ## definition, so an enemy of another mod finds its place by itself.
 
-## STILL: a nest, a beacon: nobody of the formation. FRONT: a shield, which goes first. BITE: light melee, which goes
+## STILL: a nest, a beacon, or one that is left out (EnemyDef.warband): nobody of the formation. FRONT: a shield, which goes first. BITE: light melee, which goes
 ## round. BRUTE: heavy melee, which goes straight. SHOOT: keeps off and fires. OWN: has a head of its own (it casts,
 ## dives, heals); the warband only holds it back, sends it in and keeps it out of harm.
 enum Role { STILL, FRONT, BITE, BRUTE, SHOOT, OWN, BOSS }
@@ -43,6 +43,8 @@ func _heavy() -> bool:
 
 
 func _place() -> Role:
+	if not def.warband:
+		return Role.STILL
 	if not def.boss.is_empty():
 		return Role.BOSS
 	if def.speed <= 0.05 or def.control_resist >= 100.0:

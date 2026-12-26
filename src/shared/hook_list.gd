@@ -180,6 +180,7 @@ static func declare_all() -> void:
 	Hooks.declare("enemy.telegraph", "`world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel`")
 	Hooks.declare("enemy.guard", "`world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard)")
 	Hooks.declare("enemy.aura", "`world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura)")
+	Hooks.declare("warband.hero", "`world, player` (body reference), `character` and mutable `profile`: what the enemies know of a hero (`mods/core/warband/heroes.gd` names every key); asked once a hero (since API 1.31, before in the mod Warband)")
 	Hooks.declare("alarm.raise", "`world, alarm` (id), `squad` (mutable: enemy id -> how many come at once), `cancel`: the planet is about to raise an alarm (AlarmDef)")
 	Hooks.declare("camp.place", "`world, camp` (id, mutable), `position` (mutable), `cancel`: a camp is about to be put on a new level (CampDef)")
 	Hooks.declare("camp.call", "`world, id, camp`, `squad` (mutable: enemy id -> how many), `cancel`: a camp's core is about to call reinforcements")

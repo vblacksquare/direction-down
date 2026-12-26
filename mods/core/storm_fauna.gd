@@ -42,7 +42,7 @@ func register() -> void:
 	_register_attacks()
 	_register_enemies()
 	api.on("damage.after", _on_hit)
-	api.fauna("storm_roost", {"storm_moth": 0.6})
+	api.fauna("storm_roost", {"storm_moth": 0.2})
 	_boss = Windborne.new(api)
 	_boss.register()
 
@@ -87,7 +87,7 @@ func _register_enemies() -> void:
 		"radius": 0.6,
 		# The top of its staff and feelers; the body itself is some two metres.
 		"height": 2.7,
-		"cost": 18.0,
+		"cost": 54.0,
 		"gold": 13.0,
 		"min_difficulty": 1.5,
 		"weight": 0.0,

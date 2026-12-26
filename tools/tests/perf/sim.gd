@@ -51,8 +51,10 @@ static func arg(name: String, fallback: int) -> int:
 	return fallback
 
 
+## --modifiers=a,b: the run is played with these ("mindless": enemies without their heads).
 func _setup_match(enemies: int) -> void:
 	seed(12345)
+	RunOptions.select({"modifiers": Array(Net.arg("modifiers", "").split(",", false))})
 	for peer: int in peers:
 		var p := _world._join_player(peer, "P%d" % peer, "")
 		p.set_process(false)
@@ -74,6 +76,7 @@ func _setup_match(enemies: int) -> void:
 		for peer: int in peers:
 			for id: String in Content.items:
 				_world.give_item(_world.players[peer], id, arg("items", 0))
+	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
 
 
 func _time(section: String, started: int) -> void:
@@ -131,6 +134,9 @@ func _step_world(projectile: String) -> void:
 	_move_players()
 	_fight(projectile)
 	var t := Time.get_ticks_usec()
+	Hooks.emit("run.tick", {"world": _world, "delta": DT, "time": _world.run_time})
+	_time("run.tick hooks", t)
+	t = Time.get_ticks_usec()
 	_world.enemies.step(DT)
 	_time("enemies.step", t)
 	t = Time.get_ticks_usec()

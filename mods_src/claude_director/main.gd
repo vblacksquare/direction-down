@@ -87,7 +87,7 @@ func _mod_init() -> void:
 		if ctx.id == api.mod.id and ctx.world != null and ctx.world.is_server:
 			_start()
 			_begin(ctx))
-	# Before the Warband and its like, which put their behaviours in place here.
+	# Before the game (mods/core/warband) and other mods, which put their behaviours in place here.
 	api.on("run.started", _begin, -LAST - 100)
 	memory.read = api.server_data
 	memory.write = api.set_server_data

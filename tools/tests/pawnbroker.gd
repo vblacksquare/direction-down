@@ -6,6 +6,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/pawnbroker.gd
 
+const Heads := preload("res://tools/tests/lib/heads.gd")
 const DIR := "res://mods_src/pawnbroker"
 const Pawnbroker := preload("res://mods_src/pawnbroker/boss.gd")
 const Graph := preload("res://mods_src/pawnbroker/graph.gd")
@@ -35,6 +36,8 @@ func _ready() -> void:
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	Hooks.on("boss.activate", func(ctx: Dictionary) -> void: ctx.def_id = Pawnbroker.ID)
 	Hooks.on("pawnbroker.ask", func(ctx: Dictionary) -> void: _asks[ctx.player.id] = ctx.duplicate())
+	# Each blow is checked where it is meant to land; with their heads bosses lead them (warband.gd).
+	Heads.off()
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

@@ -19,8 +19,6 @@ var _port := int(OS.get_environment("PORT")) if OS.has_environment("PORT") else 
 
 
 func _register() -> void:
-	for def: EnemyDef in Content.enemies.values():
-		_own[def.id] = [def.behavior, def.behavior_apart]
 	var known := Mods.problems.size()
 	Mods._activate(ModInfo.from_file(SKY.path_join("mod.json")))
 	Mods._activate(ModInfo.from_file(DIR.path_join("mod.json")))
@@ -69,6 +67,9 @@ func _fresh() -> Player:
 	RunOptions.select({})
 	_world.run_over = false
 	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
+	# What the game itself has put there as the run began (mods/core/warband).
+	for def: EnemyDef in Content.enemies.values():
+		_own[def.id] = [def.behavior, def.behavior_apart]
 	var p := _player(Vector3.ZERO)
 	p.yaw = 0.0
 	return p
@@ -320,7 +321,7 @@ func _check_shares() -> void:
 	_check("asked by the game's table", _world.enemies.kinds.behaves[_world.enemies.etype[pack[0]]], 1)
 	_ask("order", {"order": "free"})
 	_world.enemies.step(DT, 1)
-	_check("... and not once the order is gone", _world.enemies.kinds.behaves[_world.enemies.etype[pack[0]]], 0)
+	_check("... and not once the order is gone", _world.enemies.kinds.behaviors[_world.enemies.etype[pack[0]]], _own.spider[0])
 
 
 func _check_asleep() -> void:

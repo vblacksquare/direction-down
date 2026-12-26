@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss_mind.gd
 
+const Heads := preload("res://tools/tests/lib/heads.gd")
 const DT := NetConst.PHYS_DT
 
 var _world: World
@@ -20,6 +21,8 @@ func _ready() -> void:
 	Mods._activate(ModInfo.from_file("res://mods_src/pawnbroker/mod.json"))
 	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	# This is the mind of a boss without a head (warband.gd has the others).
+	Heads.off()
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

@@ -156,7 +156,14 @@ var _bite := 1.3
 func _init(world: World, enemies: EnemyWorld) -> void:
 	_world = world
 	_enemies = enemies
-	for def: EnemyDef in enemies.defs:
+	read_kinds()
+
+
+## Which kinds swarm, and how. Whoever gives a kind a behaviour later, or takes one away, says so by calling this again.
+func read_kinds() -> void:
+	_kinds.clear()
+	_plain.clear()
+	for def: EnemyDef in _enemies.defs:
 		var own: Variant = def.flock
 		var on: bool = (own is bool and own) or (own is Dictionary and not (own as Dictionary).is_empty())
 		var d: Dictionary = own if own is Dictionary else {}

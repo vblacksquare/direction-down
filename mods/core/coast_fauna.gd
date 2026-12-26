@@ -97,6 +97,7 @@ func _register_enemies() -> void:
 		"model": "models/coast_hopper.glb",
 		"jump_height": 1.6,
 		# A loose, restless swarm: it weaves more than a pack and opens less.
+		"warband": true,
 		"flock": {"wander": 1.6, "wings": 0.8},
 		"water": {"speed": 1.4, "dry": 0.7, "effect": "sea_fed"},
 		"attack_sound": "hopper_attack",
@@ -139,7 +140,7 @@ func _register_enemies() -> void:
 		"spread": 2.0,
 		"radius": 0.65,
 		"height": 2.0,
-		"cost": 14.0,
+		"cost": 42.0,
 		"gold": 10.0,
 		"min_difficulty": 1.6,
 		"weight": 0.0,
