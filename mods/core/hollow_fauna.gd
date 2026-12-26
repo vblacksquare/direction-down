@@ -3,8 +3,9 @@ extends RefCounted
 ## the other by keeping still. The hanger is a tooth of stone that blinks: it hangs under the vault (or, where there is
 ## none, stands folded on the ground) until somebody comes under it, drops into a ring shown beforehand and walks on. The
 ## listener has no eyes: it goes for whoever ran or struck last, passes by those who stand or creep, and cries out once
-## it has heard someone, which brings the others. They live only where a planet names
-## them (Fauna), so their own weight is 0.
+## it has heard someone, which brings the others. Neither stays put for good, since a wave has to end: the hanger's
+## patience runs out, and after a long silence the listener goes to find whom it can hear breathing. They live only where
+## a planet names them (Fauna), so their own weight is 0.
 
 ## The hanger waits while nobody is nearer than this, metres, and at most this long, seconds; then it comes on its own.
 const WAIT_FROM := 9.0
@@ -15,6 +16,9 @@ const WAKE := 3.6
 ## Once down it goes on foot at least this long before it may wait again, seconds, and only with everybody this far off.
 const REST := 25.0
 const WAIT_AGAIN := 24.0
+## How often it is looked whether the wait is still on, and how long it takes to gather itself when it was called off.
+const WATCH := 0.25
+const GATHER := 0.5
 ## It hangs only where the vault is between these above the floor, metres, this far under it (of its own size).
 const VAULT_LOW := 5.0
 const VAULT_HIGH := 24.0
@@ -33,6 +37,8 @@ const SILENCE := 5.0
 const CRY_REACH := 26.0
 ## It brings both arms down on a noise this near, metres.
 const MAUL_AT := 3.0
+## After this long with nothing heard, seconds, it goes for whoever is its target, and strikes them, still or not.
+const LONG_SILENCE := 15.0
 
 ## The light of their eyes, and the pale of old stone.
 const AMBER := Color(1.0, 0.68, 0.22)
@@ -93,7 +99,7 @@ func _register_looks() -> void:
 
 func _register_attacks() -> void:
 	# Two that strike nobody and draw nothing: they keep the clip of one that waits up, and watch for who comes.
-	api.attack_shape({"id": "hollow_wait", "outline": _nothing, "hold": _wait_hold})
+	api.attack_shape({"id": "hollow_wait", "outline": _nothing, "aim": _wait_begins, "hold": _wait_hold})
 	api.attack_shape({"id": "hollow_call", "outline": _nothing, "strike": _cry_lands})
 	api.enemy_attack({"id": "hollow_hang", "anim": "hang", "shape": "hollow_wait", "windup": 0.9,
 		"duration": PATIENCE + 5.0, "cooldown": 12.0, "recover": 5.0})
@@ -183,6 +189,11 @@ func _hanger(turn: EnemyTurn) -> bool:
 			return true
 		if not is_finite(roof) and turn.cast("hollow_lurk"):
 			return true
+	return _walk_up(turn)
+
+
+## Goes for its target on foot and strikes it.
+func _walk_up(turn: EnemyTurn) -> bool:
 	turn.facing = turn.to_target()
 	if turn.attack():
 		return true
@@ -210,8 +221,46 @@ func _go_up(world: World, slot: int, roof: float) -> void:
 		if e.alive[slot] == 1 and e.gen[slot] == gen and e.memories[slot].get("waiting", true):
 			var at := e.pos[slot]
 			at.y = roof - HANG_DROP * e.scale_of(slot)
-			e.hold(slot, at, PATIENCE + 5.0, LIFT_TIME))
+			if e.hold(slot, at, PATIENCE + 5.0, LIFT_TIME):
+				e.memories[slot].hung = e.hold_at[slot])
 	e.memories[slot].waiting = true
+
+
+## A wait is about to begin. It can be called off from outside (the end of a boss fight calls off every attack), and
+## then nothing ticks it any more, while a held or rooted creature takes no turns: so it is watched from the world.
+func _wait_begins(world: World, telegraph: Dictionary) -> void:
+	var slot: int = telegraph.enemy
+	if slot >= 0:
+		_watch(world, slot, world.enemies.gen[slot], telegraph.id)
+
+
+func _watch(world: World, slot: int, gen: int, id: int) -> void:
+	world.after(WATCH, func() -> void:
+		var e := world.enemies
+		if e.alive[slot] == 0 or e.gen[slot] != gen or e.memories[slot].get("woke", 0) == id:
+			return
+		if world.enemy_attacks.casts.any(func(c: Dictionary) -> bool: return c.telegraph.id == id):
+			_watch(world, slot, gen, id)
+		else:
+			_let_go(world, slot))
+
+
+## Lets go of the vault (or the floor) and of everything the wait kept it from doing.
+func _let_go(world: World, slot: int) -> void:
+	var e := world.enemies
+	var memory := e.memories[slot]
+	memory.waiting = false
+	memory.rest = world.run_time + REST
+	# Only of its own hold: what a player or another has caught since stays caught.
+	if memory.has("hung") and e.hold_at[slot] == memory.hung:
+		e.hold_time[slot] = 0.0
+	memory.erase("hung")
+	e.rooted[slot] = minf(e.rooted[slot], GATHER)
+	e.attack_cd[slot] = minf(e.attack_cd[slot], GATHER)
+	var carried: Dictionary = world.enemy_attacks.carriers.get(slot, {})
+	if not carried.is_empty():
+		carried.busy = minf(carried.busy, GATHER)
+		carried.wait = minf(carried.wait, GATHER + Dials.of("enemy_attack_pause"))
 
 
 ## Every tick of its waiting: false once somebody is under it (or beside it on the floor), it is hurt, called, or tired.
@@ -234,6 +283,8 @@ func _wait_hold(world: World, telegraph: Dictionary, slot: int, _dt: float) -> b
 	if not wakes:
 		return true
 	memory.erase("alarm")
+	memory.erase("hung")
+	memory.woke = telegraph.id
 	memory.waiting = false
 	memory.rest = world.run_time + REST
 	if hangs:
@@ -291,20 +342,28 @@ func _hear(world: World, from: Vector3) -> Array:
 	return out
 
 
-## Goes where the last noise was. In silence it stands and turns its horn about.
+## Goes where the last noise was. In silence it stands and turns its horn about, but not for ever.
 func _listener(turn: EnemyTurn) -> bool:
 	var world := turn.world
 	var i := turn.enemy
 	var memory := turn.memory
 	var now := world.run_time
 	var heard := _hear(world, turn.position)
+	# Counted in its own turns, so that time it spends stunned or held does not.
+	memory.quiet = float(memory.get("quiet", 0.0)) + turn.delta
 	if not heard.is_empty() and float(heard[2]) > float(memory.get("when", -INF)) and now - float(heard[2]) < 0.5:
+		memory.quiet = 0.0
 		var silent := now - float(memory.get("when", -INF)) > SILENCE
 		memory.peer = heard[0]
 		memory.at = heard[1]
 		memory.when = heard[2]
 		if silent and turn.position.distance_to(memory.at) > MAUL_AT + 1.0 and turn.cast("hollow_cry"):
 			return true
+	if float(memory.quiet) > LONG_SILENCE:
+		memory.erase("at")
+		if turn.distance <= MAUL_AT and turn.cast("hollow_maul"):
+			return true
+		return _walk_up(turn)
 	if not memory.has("at"):
 		turn.facing = Vector3.FORWARD.rotated(Vector3.UP, sin(now * 0.7 + i) * 1.4 + float(i))
 		return true
