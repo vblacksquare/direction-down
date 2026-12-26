@@ -32,6 +32,9 @@ var mana_neutral := 0.0
 ## in `stats` or `mana_stats` (gain, mana_gain): {"jump_height": 0.25} of an item that gives a jump of 1.5 metres. A
 ## stat named only here starts to grow with the second copy.
 var growth: Dictionary = {}
+## What it takes from its owner in return: {stat: amount}, the same however many copies there are. Counted in `stats`
+## besides, and told apart from them at the end of the item's text.
+var price: Dictionary = {}
 ## Numbers of the item's behaviour: name -> [first copy, each further copy, unit, the number it stops at]; the last one
 ## may be left out, then it has no end. The mod's code reads them with value() and the description shows them through
 ## {name} in its text, so both always agree.
@@ -118,6 +121,14 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mana_stats = d.get("mana_stats", {})
 	mana_neutral = clampf(float(d.get("mana_neutral", mana_neutral)), 0.0, 0.99)
 	growth = d.get("growth", {})
+	price = d.get("price", {})
+	if not price.is_empty():
+		var own := stats
+		stats = own.duplicate()
+		growth = growth.duplicate()
+		for stat: String in price:
+			growth[stat] = float(growth.get(stat, own.get(stat, 0.0)))
+			stats[stat] = float(own.get(stat, 0.0)) + float(price[stat])
 	values = read_values(d.get("values", {}))
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))

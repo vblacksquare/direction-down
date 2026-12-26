@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for check: Callable in [_check_definitions, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
+	for check: Callable in [_check_definitions, _check_prices, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
 			_check_movement]:
 		check.call()
 		_world.enemies.clear()
@@ -117,6 +117,29 @@ func _check_definitions() -> void:
 				if name in ["radius", "range", "cooldown", "reload", "stun_time", "time", "distance"]:
 					_quiet("%s: %s stops" % [id, name], def.value(name, FAR), def.value(name, FAR + 1))
 			_quiet("%s: a level raises something" % id, better > 0 or not def.growth.is_empty(), true)
+
+
+## Those that say themselves what they give up; the others that work by themselves name a price.
+const PAID := ["tide_blood", "lev_ground", "grip_heavy", "field_mire", "field_close", "def_brittle", "def_link", "def_boil", "def_rage",
+	"def_pull"]
+
+
+func _check_prices() -> void:
+	for id: String in PASSIVES:
+		var def: ItemDef = Content.items[id]
+		_quiet("%s: takes something in return" % id, def.price.is_empty(), id in PAID)
+		for stat: String in def.price:
+			_quiet("%s: %s is a loss" % [id, stat], float(def.price[stat]) < 0.0, stat not in ["cooldown_pct", "mana_cost_pct"])
+			_quiet("%s: %s is the same at every level" % [id, stat], def.gain(stat, 9), def.gain(stat, 1))
+			_quiet("%s: %s is told once" % [id, stat], [Describe.price(def) in Describe.item_text(def, 3),
+				" ".join(Describe.item_stats(def, 3)).contains(Describe.label(Content.stats[stat].name_key, stat))], [true, false])
+	var p := _player("navij", {"skill_jump": 1})
+	var health := float(p.stats.max_health)
+	_world.variations.vary(p, "skill_jump", "jump_double")
+	_check("fifteen health for two more jumps", [float(p.stats.max_health) - health, p.stats.extra_jumps], [-15.0, 2.0])
+	_world.variations.vary(p, "jump_double", "jump_slam")
+	_check("... and back with the next one", float(p.stats.max_health), health)
+	_away()
 
 
 func _check_words() -> void:

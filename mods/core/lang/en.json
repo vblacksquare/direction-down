@@ -553,6 +553,7 @@
 	"SHEET_NO_ITEMS": "No items yet: open chests.",
 	"DESC_PER_COPY": "(%s per copy)",
 	"DESC_FULL_MANA": "%s %s at full mana",
+	"DESC_PRICE": "In return: %s.",
 	"DESC_PER_LEVEL": "(%s per level)",
 	"DESC_PER_STACK": "(%s per stack)",
 	"HUD_LEVEL": "Lv. %d",

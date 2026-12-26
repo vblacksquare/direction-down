@@ -553,6 +553,7 @@
 	"SHEET_NO_ITEMS": "Предметов пока нет: открывайте сундуки.",
 	"DESC_PER_COPY": "(%s за копию)",
 	"DESC_FULL_MANA": "%s %s при полной мане",
+	"DESC_PRICE": "Взамен: %s.",
 	"DESC_PER_LEVEL": "(%s за уровень)",
 	"DESC_PER_STACK": "(%s за заряд)",
 	"HUD_LEVEL": "Ур. %d",
