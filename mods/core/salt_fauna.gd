@@ -250,11 +250,11 @@ func _watcher(turn: EnemyTurn) -> bool:
 	return true
 
 
-## Whether the gazer in `slot` sees player `peer`: no ground, ruin or rock between its eye and their chest, and nobody's
-## body.
+## Whether the gazer in `slot` sees player `peer`: one still standing, with no ground, ruin or rock between its eye and
+## their chest, and nobody's body.
 func _sees(world: World, slot: int, peer: int) -> bool:
 	var p: Player = world.players.get(peer)
-	if p == null:
+	if p == null or not p.alive:
 		return false
 	var e := world.enemies
 	var eye: Vector3 = e.pos[slot] + Vector3(0.0, e.height_of(slot) * EYE_AT, 0.0)
@@ -271,7 +271,7 @@ func _sees(world: World, slot: int, peer: int) -> bool:
 	if not body.is_empty() and int(body[0]) != slot:
 		return false
 	for other: Player in world.players.values():
-		if other != p and other.hp > 0.0 \
+		if other != p and other.alive \
 				and EnemyBody.along(from, dir, far, other.position, 1.8, 0.4, 0.0) >= 0.0:
 			return false
 	return true
