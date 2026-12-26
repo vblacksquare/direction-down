@@ -3,7 +3,7 @@
 	"vertices": 2407,
 	"ids_per_row": 2048,
 	"rows_per_frame": 2,
-	"frames": 111,
+	"frames": 124,
 	"data": "roots_imp.vat",
 	"bounds": {
 		"position": [
@@ -40,15 +40,22 @@
 			"loop": false,
 			"speed": 0.0
 		},
-		"appear": {
+		"crouch": {
 			"start": 73,
+			"frames": 13,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 86,
 			"frames": 21,
 			"fps": 20.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 94,
+			"start": 107,
 			"frames": 17,
 			"fps": 17.77777777777778,
 			"loop": false,
@@ -59,6 +66,15 @@
 		"strike": {
 			"clip": "attack",
 			"time": 0.36,
+			"position": [
+				0.0,
+				0.55,
+				-0.55
+			]
+		},
+		"spring": {
+			"clip": "crouch",
+			"time": 0.45,
 			"position": [
 				0.0,
 				0.55,

@@ -329,11 +329,23 @@ def imp(obj, out_dir):
             (0.9, {"crouch": 0.25, "lean": 1.52, "head": -0.22, "tip": 0.3, "arm_r": -0.25, "low_r": 1.3,
                    "arm_l": -0.65, "low_l": -0.9, "leg_l": 1.05, "leg_r": 0.8, "droop": 0.7, "lunge": -0.28})]
 
+    # the warning before it jumps: down low, ears flat, quivering
+    crouched = {"crouch": 0.17, "lean": -0.34, "head": 0.42, "arm_r": 0.25, "fore_r": 0.6, "arm_l": -0.55,
+                "back": 0.75, "droop": -0.2, "lunge": -0.12}
+    crouch = [(0.0, {}),
+              (0.16, crouched),
+              (0.27, _plus(crouched, {"twist": 0.09, "tip": 0.08})),
+              (0.36, _plus(crouched, {"twist": -0.09, "tip": -0.08})),
+              (0.45, _plus(crouched, {"crouch": 0.04, "lunge": -0.05})),
+              (0.6, {})]
+
     claws = Vector((0.0, 0.55, 0.55))
     vat.bake_vat(obj, [
         vat.Clip("idle", 2.4, lambda t: apply(idle(t)), fps=14.0),
         vat.Clip("move", hop_time, lambda t: apply(hop(t)), speed=3.6, fps=22.0),
         vat.Clip("attack", 0.8, lambda t: apply(_keys(t, pounce)), loop=False, fps=22.0),
+        vat.Clip("crouch", 0.6, lambda t: apply(_keys(t, crouch)), loop=False, fps=20.0),
         vat.Clip("appear", 1.0, lambda t: apply(_keys(t, burst)), loop=False, fps=20.0),
         vat.Clip("death", 0.9, lambda t: apply(_keys(t, flop)), loop=False, fps=18.0),
-    ], out_dir, sockets=[vat.Socket("strike", "attack", 0.36, lambda: claws)], fps=20.0, drop_bits=DROP)
+    ], out_dir, sockets=[vat.Socket("strike", "attack", 0.36, lambda: claws),
+                         vat.Socket("spring", "crouch", 0.45, lambda: claws)], fps=20.0, drop_bits=DROP)
