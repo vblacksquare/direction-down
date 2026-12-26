@@ -23,6 +23,8 @@ extends RefCounted
 ## jink: 0 to 1, how sharply whoever is aimed at swerves.
 ## patience: the seconds a squad waits at the ring for its moment, at most.
 ## volley: seconds between two volleys of three at the hero.
+## soars: this many metres over the ground a hero who flies is too high to be got at. Nobody stays where the weapon (trigger)
+##   reaches then, unless the hero is open: they follow outside its reach, and the shooters fire from there. 0: never.
 ## sends: Kind.Role -> how many times as often the director buys that sort against this hero.
 
 const Kind := preload("kind.gd")
@@ -45,9 +47,9 @@ const KNOWN := {
 	# Up in the air, all fire close by, and nothing at all without mana.
 	"ruda": {"answers": ["ignition"], "mana": 0.12, "room": 3.5, "ring": 13.0, "keep": 18.0, "behind": 0.5,
 		"novas": {"ignition": 10.0}, "fields": {"blood_sea": [18.0, 15.0]}, "instant": true, "trigger": "artery",
-		# Shooters on every side of her, so that one sweep of the beam never gets two, but seldom a volley: up there she is in
-		# everybody's line of fire. The rest let her spend her mana, and those who only bite are of little use.
-		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 1.5,
+		# Shooters on every side of her, so that one sweep of the beam never gets two, and one volley after another: up there she
+		# has all the room to dodge. The rest let her spend her mana, and those who only bite are of little use.
+		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 0.8, "soars": 12.0,
 		"sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.6}},
 }
 
@@ -66,7 +68,7 @@ static func of(p: Player) -> Dictionary:
 ## A hero nobody has described, by the abilities they carry.
 static func judged(p: Player) -> Dictionary:
 	var out := {"answers": [], "mana": 0.0, "room": 3.5, "ring": 11.0, "keep": 16.0, "behind": 0.5, "novas": {}, "fields": {},
-		"instant": false, "trigger": "", "screen": false, "fan": 1.4, "front": 6, "jink": 0.7, "patience": 5.0, "volley": 0.9, "sends": {}}
+		"instant": false, "trigger": "", "screen": false, "fan": 1.4, "front": 6, "jink": 0.7, "patience": 5.0, "volley": 0.9, "soars": 0.0, "sends": {}}
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities.get(id)
 		if def == null or def.movement:
@@ -85,7 +87,7 @@ static func judged(p: Player) -> Dictionary:
 				out.ring = maxf(reach + 5.0, 9.0)
 				out.keep = 14.0
 	if float(p.stats.get("flight", 0.0)) > 0.0:
-		out.merge({"fan": PI, "patience": 6.0, "volley": 1.5, "sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6}}, true)
+		out.merge({"fan": PI, "patience": 6.0, "volley": 1.0, "soars": 12.0, "sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6}}, true)
 	elif out.instant:
 		out.merge({"fan": 2.0, "patience": 3.0, "sends": {Kind.Role.FRONT: 1.7}}, true)
 	return out
