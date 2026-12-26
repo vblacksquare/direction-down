@@ -1,0 +1,13 @@
+{
+	"id": "claude_director",
+	"name": "Claude Director",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.29",
+	"side": "server",
+	"tags": ["enemy", "waves", "difficulty"],
+	"entry": "main.gd",
+	"languages": ["ru", "en"],
+	"description": {"ru": "Коннектор MCP: Claude становится директором матча. Он видит бой, сам решает, каких врагов и откуда присылать, и отдаёт им общие приказы: в атаку, окружить, зайти с тыла, держать место, изматывать, отойти. Ставится только у того, кто создаёт игру.",
+		"en": "An MCP connector: Claude becomes the director of the match. It sees the fight, decides which enemies come and from where, and gives them orders as a whole: attack, surround, flank, hold a place, harass, fall back. Only the one who hosts the match needs it."}
+}

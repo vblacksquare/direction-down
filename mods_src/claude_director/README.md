@@ -1,0 +1,68 @@
+# Claude Director
+
+An MCP connector: Claude becomes the director of the match. It sees the fight, decides which enemies come, when and from
+where, and gives them orders as a whole. Only the one who hosts the match needs the mod.
+
+Nothing changes until Claude takes over. If it hands the match back or says nothing for 90 seconds of the run, the game's own
+director goes on.
+
+## Connect Claude
+
+The match listens on `http://127.0.0.1:8747/mcp`, for this computer only. Claude Code, once a match is up:
+
+```sh
+claude mcp add --transport http director http://127.0.0.1:8747/mcp
+```
+
+Or through the small connector in `connector/` (Python 3.8, nothing to install). Claude may then be started before the
+match, and between matches it says that there is none:
+
+```sh
+claude mcp add director -- python3 /full/path/to/claude_director/connector/direction_down_mcp.py
+```
+
+Claude Desktop, in `claude_desktop_config.json`:
+
+```json
+{"mcpServers": {"director": {"command": "python3", "args": ["/full/path/to/claude_director/connector/direction_down_mcp.py"]}}}
+```
+
+Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays on until the run is over or you stop it.
+
+## What Claude can do
+
+| Tool | |
+| --- | --- |
+| `look` | Players, enemies by kind and squad, orders, budget, and what has happened since |
+| `wait` | Lets the match go on for up to 30 s, and answers sooner when something matters |
+| `bestiary` | Who lives on this planet, what they cost and from what difficulty they come |
+| `spawn` | Buys a group, from a side of a player, as a squad with its first order |
+| `order` | An order to all, to a kind or to a squad, for 5 to 180 s |
+| `take_over` | Takes the match or hands it back |
+
+| Order | |
+| --- | --- |
+| `attack` | Straight in |
+| `surround` | A ring round the player, out of reach; shooters fire from it |
+| `flank` | Round to the player's back, then in |
+| `harass` | Circles at a distance; shooters fire, the others dart in by turns |
+| `hold` | Stays at a place and fights whoever comes near |
+| `fall_back` | Away from the players, without fighting |
+
+Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
+saves up at most two minutes of income. Enemies under no order think for themselves; those with a way of their own to
+fight keep it under an order. Bosses and camps asleep take none.
+
+## Settings
+
+The port is `claude_director.port` (8747): a dedicated server takes it from `mod_settings` of its config, or from
+`--mod-setting=claude_director.port=9000`. Give the connector the same with `--port 9000`. Two matches on one computer
+need two ports.
+
+Nobody has to sign in: any program on this computer can direct the match. Web pages and other computers cannot.
+
+## Play it from the sources
+
+```bash
+godot --path . -- --mod-dev=mods_src/claude_director
+```

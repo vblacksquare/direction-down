@@ -164,8 +164,9 @@ to their output; run each in a terminal of its own:
 - An endless loop or a crash while the game starts: the next start comes up without mods and names yours.
 - Too slow? F3 shows what your code takes of each frame and tick; `modcost` in the console says it for the server too.
 
-More in [Making a mod](modding.md#making-a-mod). Two bigger mods to read, each with its own README:
-a boss with attacks of her own (`mods_src/pawnbroker`) and enemies that fight in squads (`mods_src/warband`).
+More in [Making a mod](modding.md#making-a-mod). Three bigger mods to read, each with its own README:
+a boss with attacks of her own (`mods_src/pawnbroker`), enemies that fight in squads (`mods_src/warband`) and a director from
+outside the game, over MCP (`mods_src/claude_director`).
 
 ## 9. Pack it
 
