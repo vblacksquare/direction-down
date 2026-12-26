@@ -16,7 +16,7 @@ const vec3 PALETTE[16] = {
 	vec3(0.21, 0.22, 0.225),  // 4 zinc sheet
 	vec3(0.27, 0.225, 0.17),  // 5 daub
 	vec3(0.5, 0.045, 0.028),  // 6 red cloth
-	vec3(0.46, 0.41, 0.32),  // 7 undyed linen
+	vec3(0.3, 0.262, 0.2),  // 7 undyed linen
 	vec3(0.062, 0.062, 0.066),  // 8 iron
 	vec3(0.31, 0.14, 0.075),  // 9 clay
 	vec3(0.38, 0.28, 0.12),  // 10 straw, seed

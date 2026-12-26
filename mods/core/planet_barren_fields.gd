@@ -85,7 +85,7 @@ static func register(api: ModApi) -> void:
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate, "generator_threaded": true,
 		"merge_pieces": true, "journey_order": -1, "fauna": FAUNA,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "picture": "pictures/barren_fields.webp",
-		"weather": {"clear": 4.0, "ash": 3.0, "storm": 1.5}})
+		"weather": {"clear": 4.0, "bf_dust": 3.0, "storm": 1.5}})
 	Look.register(api, ID)
 	Sowing.register(api, ID)
 	Round.register(api, ID)
