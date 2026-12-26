@@ -165,6 +165,8 @@ func _sower() -> void:
 			"line_key": "ENEMY_FIELDS_SOWER_LINE",
 			"director_rate": 0.25,
 			"finale": "evacuation",
+			# Its own planet only: a boss that names none may come to any planet without one, the first included.
+			"planets": ["barren_fields"],
 		},
 	})
 
