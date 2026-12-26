@@ -89,6 +89,7 @@ func _check_numbers() -> void:
 	_check("nothing is added at the start", [Threat.enemy_health(1.0), Threat.director_income(1.0),
 		Threat.elite_chance(1.0), Threat.enemy_items(1.0), Threat.prices(1.0)], [1.0, 1.0, 0.0, 0.0, 1.0])
 	_check("health as the director gives it", Threat.enemy_health(3.0), 1.0 + 2.0 * Dials.of("enemy_health_per_difficulty"))
+	_check("... half as much again for each point of difficulty", [Threat.enemy_health(2.0), Threat.enemy_health(5.0)], [1.5, 3.0])
 	_check("prices as containers ask", roundi(25.0 * Threat.prices(2.0)), MapObjects.price(25.0, 2.0))
 	_check("no elite before the first kind of one", [Threat.elite_chance(1.2), snappedf(Threat.elite_chance(2.0), 0.01),
 		snappedf(Threat.elite_chance(9.0), 0.01)], [0.0, 0.1, 0.3])
@@ -107,9 +108,9 @@ func _check_tip() -> void:
 	var tip := Threat.tip(state)
 	var next: PackedStringArray = tip.upgrades
 	_check("named for the stage", [tip.title, tip.kind], ["Настороже", "Сложность 1.80"])
-	_check("what it does now", tip.stats[0], "Здоровье врагов: +32%")
+	_check("what it does now", tip.stats[0], "Здоровье врагов: +40%")
 	_check("... and the next one, with the time to it", tip.next_title, "Дальше «Опасно» — меньше чем через минуту")
-	_check("... health then", next[0], "Здоровье врагов: +32% → +48%")
+	_check("... health then", next[0], "Здоровье врагов: +40% → +60%")
 	_check("... and the alarm", Array(next).any(func(l: String) -> bool: return l.begins_with("Планета поднимает тревогу")), true)
 	state.rate = 0.0025
 	_check("in minutes", Threat.tip(state).next_title, "Дальше «Опасно» — через ≈3 мин")
@@ -121,7 +122,7 @@ func _check_tip() -> void:
 	state.options = RunOptions.state()
 	var hard := Threat.tip(state)
 	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +100%")],
-		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +72%", true])
+		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +82%", true])
 	RunOptions.select({})
 	state.difficulty = 9.0
 	_check("past the last there is no next", Threat.tip(state).next_title, "Это последний этап")

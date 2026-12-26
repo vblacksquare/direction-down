@@ -4094,7 +4094,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
-| `enemy_health_per_difficulty` | 0.4 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
+| `enemy_health_per_difficulty` | 0.5 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
 | `elite_chance_per_difficulty` | 0.1 | 0-1 | Chance of an elite for each point of difficulty above 1 |
 | `elite_chance_max` | 0.3 | 0-1 | ... at most |
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |

@@ -398,3 +398,38 @@ minutes).
 | Level of a hero, about | 6 | 11 | 16 |
 
 A fight that lasts gives little after the fifth level: the limit is met at about minute 5 of a planet that takes 7 or 8.
+
+## Tougher enemies for the levels, 26 December 2026
+
+`enemy_health_per_difficulty` went from 0.4 to 0.5. Difficulty is 1 at the start of a run, so the start of the first
+planet and its calm minute are as they were, and the rise grows as the heroes do:
+
+| Difficulty | about | Health before | Health now | Rise |
+|---|---|---|---|---|
+| 1 | start of the run | ×1 | ×1 | 0% |
+| 2 | second planet's start | ×1.4 | ×1.5 | +7% |
+| 4 | third planet's start | ×2.2 | ×2.5 | +14% |
+| 6 | | ×3.0 | ×3.5 | +17% |
+| 9 | | ×4.2 | ×5.0 | +19% |
+
+Enemy damage is left alone: a level does not make a hero harder to kill, but for a longer dash or grasp. Bosses are
+left alone too, with their own `health_per_difficulty`, so their fights get no longer; with levels they get somewhat
+shorter. The same rule gives summoned enemies and allies their health.
+
+**The number is a judgement, not a measurement.** Only the side without levels was played: 34 journeys
+(`journeys.py --players 1 2 4 --skills middling good --seeds 1-6 --planets 3 --minutes 25`,
+`--rules=xp_first:1000000` and a test mod that takes the boss's shard away), on the code with 0.4. The new enemies
+against heroes with levels and shards were not played. The rise was chosen from what the levels add: five a planet
+spread over six to nine inborn abilities, two or three of them on damage, each 20% of one ability's first damage, with
+abilities dealing about 40% of a hero's damage. That is roughly a tenth more damage a planet, and the shard on top.
+
+Without levels, for whoever measures the other side (the same command without the two extra arguments):
+
+| Group | Runs | Planet 1 passed | 3 planets passed | Planets, mean | Deaths a run | Minutes, median |
+|---|---|---|---|---|---|---|
+| Solo, good | 6 | 50% | 50% | 1.5 | 0.5 | 21 |
+| Solo, middling | 6 | 66% | 50% | 1.8 | 0.0 | 24 |
+| 2, good | 5 | 60% | 40% | 1.6 | 1.0 | 21 |
+| 2, middling | 6 | 50% | 33% | 1.2 | 2.0 | 17 |
+| 4, good | 5 | 40% | 0% | 0.4 | 7.0 | 9 |
+| 4, middling | 6 | 16% | 0% | 0.3 | 5.5 | 8 |
