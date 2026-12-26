@@ -37,22 +37,22 @@ EYE = "frozen_eye"
 
 # Linear RGB and emission, added to build_models.MATERIALS.
 MATERIALS = {
-    SKIN: ((0.27, 0.325, 0.31), 0.0),
+    SKIN: ((0.265, 0.285, 0.27), 0.0),
     BELLY: ((0.56, 0.54, 0.45), 0.0),
     LIP: ((0.21, 0.155, 0.15), 0.0),
     MAW: ((0.012, 0.006, 0.01), 0.0),
     TOOTH: ((0.78, 0.68, 0.43), 0.0),
     HORN: ((0.4, 0.36, 0.31), 0.0),
-    RIME: ((0.66, 0.8, 0.92), 0.0),
-    IRON: ((0.16, 0.18, 0.23), 0.0),
-    WORN: ((0.44, 0.48, 0.56), 0.0),
-    HIDE: ((0.3, 0.17, 0.095), 0.0),
+    RIME: ((0.66, 0.73, 0.76), 0.0),
+    IRON: ((0.15, 0.158, 0.175), 0.0),
+    WORN: ((0.42, 0.43, 0.45), 0.0),
+    HIDE: ((0.17, 0.165, 0.175), 0.0),
     RAG: ((0.19, 0.165, 0.15), 0.0),
-    NIGHT: ((0.085, 0.09, 0.125), 0.0),
-    WRAP: ((0.42, 0.34, 0.22), 0.0),
-    EDGE: ((0.6, 0.72, 0.86), 0.0),
-    STEEL: ((0.17, 0.2, 0.27), 0.0),
-    PELT: ((0.16, 0.11, 0.09), 0.0),
+    NIGHT: ((0.08, 0.08, 0.09), 0.0),
+    WRAP: ((0.3, 0.34, 0.33), 0.0),
+    EDGE: ((0.6, 0.66, 0.7), 0.0),
+    STEEL: ((0.165, 0.18, 0.2), 0.0),
+    PELT: ((0.085, 0.088, 0.095), 0.0),
     EYE: ((0.72, 0.9, 1.0), 1.25),
 }
 
@@ -145,6 +145,7 @@ def _frosted(seed, up=0.55, mat=RIME):
 # ---------------------------------------------------------------- the horned icebreaker
 
 HEAD = Vector((0.0, 0.13, 1.19))
+HEAD_SIZE = 1.2
 MOUTH = Vector((0.0, 0.0, 1.09))
 MOUTH_RX, MOUTH_RZ = 0.285, 0.2
 
@@ -189,6 +190,15 @@ def hammer(m):
     j["hips"] = Vector((0.0, -0.04, 0.55))
     j["neck"] = Vector((0.0, 0.02, 1.0))
     j["jaw"] = Vector((0.0, 0.16, 1.09))
+    body = set()
+
+    def big_head():
+        """The head is built at the body's scale and then made a fifth larger, about the neck."""
+        pivot = j["neck"]
+        for v in k.m.bm.verts:
+            if v not in body:
+                v.co = pivot + (v.co - pivot) * HEAD_SIZE
+        j["jaw"] = pivot + (j["jaw"] - pivot) * HEAD_SIZE
 
     k.part("torso")
     k.rock((0.4, 0.29, 0.26), (0.0, -0.05, 0.9), SKIN, seed=3, cuts=3, rough=0.04)  # shoulders
@@ -213,6 +223,7 @@ def hammer(m):
                                  ((0.0, -0.33, 1.02), 0.17, (0.0, -0.8, 0.6), 1.1)):
         _shards(k, at, size, lean, seed=seed)
 
+    body.update(k.m.bm.verts)
     k.part("head")
     _maw(k)
     k.part("head")
@@ -247,6 +258,7 @@ def hammer(m):
                 base.lerp(out, 0.82) + Vector((0.0, 0.0, 0.004))], 0.032, LIP, sides=4)
     for x, y, size in ((-0.09, -0.06, 0.1), (0.06, -0.19, 0.13)):  # rime on the crown
         k.lump((size, size * 0.85, 0.035), (x, HEAD.y + y, HEAD.z + 0.355 - y * y * 1.2), RIME, sides=6)
+    big_head()
 
     # Short bowed legs and broad three-toed feet.
     for side, s in (("l", -1.0), ("r", 1.0)):

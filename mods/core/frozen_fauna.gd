@@ -6,6 +6,7 @@ extends RefCounted
 ## their own weight is 0.
 
 const Me := preload("frozen_fauna.gd")
+const Knight := preload("frozen_knight.gd")
 
 const HAMMER := "frozen_hammer"
 const BLADES := "frozen_blades"
@@ -50,6 +51,8 @@ func register() -> void:
 	_register_attacks()
 	_register_enemies()
 	api.fauna("frozen_reach", {HAMMER: 0.3, BLADES: 0.35})
+	# The planet's boss comes with its creatures, in a file of its own.
+	Knight.new(api).register()
 
 
 ## The game's own recordings: ice gives way the way anything frozen through does.
@@ -95,7 +98,7 @@ func _register_enemies() -> void:
 		"attack_range": 2.2,
 		"attack_cooldown": 2.0,
 		"radius": 0.75,
-		"height": 1.8,
+		"height": 2.0,
 		"cost": 20.0,
 		"gold": 15.0,
 		"min_difficulty": 1.6,
