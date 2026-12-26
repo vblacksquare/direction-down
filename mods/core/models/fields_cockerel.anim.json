@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"vertices": 2666,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 169,
+	"data": "fields_cockerel.vat",
+	"bounds": {
+		"position": [
+			-1.1786,
+			-2.6571,
+			-1.6222
+		],
+		"size": [
+			2.3955,
+			5.9199,
+			2.5883
+		]
+	},
+	"height": 2.5,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 45,
+			"fps": 14.0625,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 45,
+			"frames": 12,
+			"fps": 19.35483870967742,
+			"loop": true,
+			"speed": 2.968
+		},
+		"attack": {
+			"start": 57,
+			"frames": 27,
+			"fps": 23.636363636363633,
+			"loop": false,
+			"speed": 0.0
+		},
+		"crow": {
+			"start": 84,
+			"frames": 42,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stagger": {
+			"start": 126,
+			"frames": 19,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 145,
+			"frames": 24,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.42,
+			"position": [
+				0.36,
+				0.95,
+				-1.15
+			]
+		},
+		"crow": {
+			"clip": "crow",
+			"time": 1.45,
+			"position": [
+				0.0,
+				2.35,
+				-0.6
+			]
+		}
+	}
+}
