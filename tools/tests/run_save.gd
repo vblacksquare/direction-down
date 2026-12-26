@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/run_save.gd
 
+const DRAWN_START := true
 const NOBODY := {"kind": "none", "id": 0}
 
 var _world: World

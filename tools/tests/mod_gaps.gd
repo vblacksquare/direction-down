@@ -6,6 +6,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mod_gaps.gd
 
+const DRAWN_START := true
 const TestBoss := preload("res://tools/tests/lib/test_boss.gd")
 
 var _world: World
