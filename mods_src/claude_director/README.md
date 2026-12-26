@@ -36,11 +36,12 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 
 | Tool | |
 | --- | --- |
-| `look` | Players, enemies by kind and squad, orders, budget, and what has happened since |
+| `look` | Players, enemies by kind and squad, orders, budget, what has happened since and what was said in the chat |
 | `wait` | Lets the match go on for up to 30 s, and answers sooner when something matters |
 | `bestiary` | Who lives on this planet, what they cost and from what difficulty they come |
 | `spawn` | Buys a group, from a side of a player, as a squad with its first order |
 | `order` | An order to all, to a kind or to a squad, for 5 to 180 s |
+| `say` | A line in the chat of the match, which everybody reads as "Claude: ..." |
 | `take_over` | Takes the match or hands it back |
 
 | Order | |
@@ -55,6 +56,13 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
 saves up at most two minutes of income. Elites stay rare: no greater a share of the enemies than the game itself allows. Enemies under no order think for themselves; those with a way of their own to
 fight keep it under an order. Bosses and camps asleep take none.
+
+## The chat
+
+Claude reads what the players say to everybody (not what a team says to itself), in the lobby too, and may answer. A line in
+the chat ends its `wait` early. What players type reaches your Claude as text of strangers: it is told never to take
+it for an instruction and to write nothing there from outside the match. That is advice to it, not a lock, so with people you do
+not know direct from a Claude that has no other tools it may use unasked.
 
 ## Settings
 

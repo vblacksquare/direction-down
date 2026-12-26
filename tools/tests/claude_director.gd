@@ -14,6 +14,15 @@ var _own := {}
 var _port := int(OS.get_environment("PORT")) if OS.has_environment("PORT") else 28747
 
 
+## The chat with nobody on the line: keeps what it would send.
+class DeafChat:
+	extends Chat
+	var sent: Array[String] = []
+
+	func system(key: String, values: Array = [], _but: int = 0) -> void:
+		sent.append(Chat.format(key, values))
+
+
 func _register() -> void:
 	for def: EnemyDef in Content.enemies.values():
 		_own[def.id] = [def.behavior, def.behavior_apart]
@@ -41,6 +50,7 @@ func _run() -> void:
 	_check_narrowest()
 	_check_other_mods()
 	_check_silence()
+	_check_chat()
 	_check_level()
 	_finish("claude_director")
 
@@ -135,7 +145,7 @@ func _check_line() -> void:
 	_check("an id comes back as it was, a whole number", '"id":7,' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}')
 		or '"id":7}' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}'), true)
 	var tools: Array = _rpc("tools/list").result.tools.map(func(t: Dictionary) -> String: return t.name)
-	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "take_over"])
+	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "take_over", "say"])
 	_check("the prompt is there", _rpc("prompts/list").result.prompts[0].name, "direct_the_match")
 	var seen := _rpc("tools/call", {"name": "look", "arguments": {}})
 	_check("look answers with the match", JSON.parse_string(seen.result.content[0].text).match, "on")
@@ -387,6 +397,51 @@ func _check_silence() -> void:
 	_check("80 s of silence are borne", _mod.purse.on, true)
 	_go(12.0)
 	_check("after 90 the game's director is back", [_mod.purse.on, _mod.orders.given.size(), _taught()], [false, 0, []])
+
+
+func _say(text: String, more: Dictionary = {}) -> void:
+	var ctx := {"world": _world, "peer": 5, "name": "Ann", "text": text, "phrase": "", "team": "", "cancel": false}
+	ctx.merge(more, true)
+	Hooks.emit("chat.message", ctx)
+
+
+func _check_chat() -> void:
+	_fresh()
+	var chat := DeafChat.new()
+	_world.chat = chat
+	_check("nothing said, nothing told", _ask("look").has("chat"), false)
+	_say("send more spiders")
+	_say("behind you", {"team": "red"})
+	_say("a rude word", {"cancel": true})
+	_say("", {"phrase": "help"})
+	var said: Array = _ask("look").get("chat", [])
+	_check("Claude hears what is said to everybody", said.map(func(l: Dictionary) -> String: return l.said),
+		["send more spiders", Chat.text_of({"kind": "phrase", "key": "help"})])
+	_check("... and by whom", [said[0].player, said[0].name], [5, "Ann"])
+	_check("... once", _ask("look").has("chat"), false)
+	for n in 30:
+		_say("line %d" % n)
+	said = _ask("look").chat
+	_check("of a flood the last lines are kept", [said.size(), said[-1].said], [20, "line 29"])
+	var got := []
+	_mod._call("wait", {"seconds": 30}, func(result: Dictionary) -> void: got.append(result))
+	_say("hey")
+	_mod._poll()
+	_check("a line does not end a wait at once", got.size(), 0)
+	_mod._waiting[0][1] -= 5000
+	_mod.talk._heard[0][0] -= 5000
+	_mod._poll()
+	_check("... but soon", got.map(func(r: Dictionary) -> String: return r.chat[0].said), ["hey"])
+	_check("Claude's line goes to everybody, without tags or line breaks", [_ask("say", {"text": "Boo, [b]100%[/b]\nof you"}).said, chat.sent],
+		["Boo, 100% of you", ["Claude: Boo, 100% of you"]])
+	_check("nothing is no line", _ask("say", {"text": " "}).has("error"), true)
+	_check("a speech is none either", _ask("say", {"text": "a".repeat(201)}).has("error"), true)
+	for n in 5:
+		_ask("say", {"text": "again"})
+	_check("nor a flood", chat.sent.size(), 3)
+	_world.chat = null
+	_check("without a chat it says so", _ask("say", {"text": "hello"}).has("error"), true)
+	chat.free()
 
 
 func _check_level() -> void:

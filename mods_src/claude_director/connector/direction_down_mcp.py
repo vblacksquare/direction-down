@@ -56,7 +56,7 @@ def without_match(message, about):
         result = {"protocolVersion": wanted if wanted in VERSIONS else VERSIONS[0],
                   "capabilities": {"tools": {}, "prompts": {}},
                   "serverInfo": {"name": "direction-down-director", "title": "Direction Down: director",
-                                 "version": "1.0.0"},
+                                 "version": "1.1.0"},
                   "instructions": about["instructions"]}
     elif method == "ping":
         result = {}
