@@ -5,10 +5,18 @@ extends RefCounted
 ## The turtle (mire_turtle) is the opposite of the natives' bulwark: its shell takes nearly all of what comes from
 ## behind, so it has to be fought from in front, where the claws are. It turns slowly, and a hard enough beating there
 ## makes it draw in (the shell covers it from every side) and then throw itself down on both claws. In water, untouched,
-## it lies sunk like a tussock until somebody comes near. It lives only where the planet names it, so its own weight
-## is 0.
+## it lies sunk like a tussock until somebody comes near.
+##
+## The fisher (mire_fisher) keeps to the water. It throws its spear in a high arc at where a player stands; whoever it
+## hits is dragged a step towards the thrower. Then it has to come and take the spear back, hauling on the line: it does
+## nothing else the while, and that is when to hit it.
+##
+## Both live only where the planet names them, so their own weight is 0.
 
 const TURTLE := "mire_turtle"
+const FISHER := "mire_fisher"
+const HARPOON := "mire_harpoon"
+const Harpoon := preload("mire_harpoon.gd")
 const PLANET := "warm_mire"
 
 ## The turtle wakes to whoever comes this near, metres, and will not lie waiting in the water longer than this, seconds.
@@ -31,6 +39,20 @@ const DRAWN := 0.6
 const SPARK_EVERY := 0.25
 const EYES := Color(1.0, 0.86, 0.5)
 
+## The fisher throws between these distances, metres; nearer it stabs, farther it comes closer.
+const THROW_FROM := 4.5
+const THROW_TO := 14.0
+## Where the spear lands is this wide, metres.
+const CIRCLE := 1.6
+## It goes after its spear at this speed, m/s, and stops this far from it: the model reaches that far ahead.
+const FETCH_SPEED := 3.4
+const FETCH_REACH := 1.8
+## A step up higher than this, metres, and it gives up walking and drags the spear to itself from where it is.
+const FETCH_STEP := 1.3
+## How hard one hit is dragged towards the thrower, m/s along the ground and up.
+const TUG := 8.0
+const TUG_UP := 2.5
+
 var api: ModApi
 ## slot -> the match time its shell last rang.
 var _rang: Dictionary = {}
@@ -45,13 +67,17 @@ func register() -> void:
 	_register_attacks()
 	_register_enemies()
 	api.on("damage.before", _shell)
-	api.fauna(PLANET, {TURTLE: 0.35})
+	api.on("damage.before", _tug)
+	api.fauna(PLANET, {TURTLE: 0.35, FISHER: 0.5})
 
 
 ## The game's own recordings, under names of their own for their own captions.
 func _register_sounds() -> void:
 	_sound("mire_turtle_warn", "grabber_warn", 3, -1.0, {"max_voices": 3, "min_interval": 0.15, "max_distance": 45.0,
 		"priority": 1, "subtitle": "CAPTION_MIRE_TURTLE"})
+	_sound("mire_fisher_throw", "spitter_spit", 4, -3.0, {"max_voices": 3, "min_interval": 0.1, "max_distance": 45.0,
+		"priority": 1, "subtitle": "CAPTION_MIRE_FISHER"})
+	_sound("mire_fisher_splash", "spitter_splash", 4, -3.0, {"max_voices": 3, "min_interval": 0.08, "max_distance": 45.0})
 
 
 func _sound(id: String, of: String, variants: int, volume_db: float, extra: Dictionary) -> void:
@@ -67,6 +93,10 @@ func _register_attacks() -> void:
 	api.enemy_attack({"id": "mire_slam", "anim": "slam", "shape": "cone", "reach": 3.6, "angle": 55.0, "damage": 28.0,
 		"windup": 1.25, "recover": 1.4, "cooldown": 6.0, "max_range": 4.5, "knock": 6.0, "knock_up": 4.0,
 		"warn_sound": "mire_turtle_warn", "hit_sound": "boulder_impact"})
+	api.attack_shape({"id": HARPOON, "outline": _landing, "hold": _haul})
+	api.enemy_attack({"id": HARPOON, "anim": "throw", "shape": HARPOON, "at": "target", "radius": CIRCLE, "damage": 18.0,
+		"windup": 1.25, "recover": 0.8, "duration": 4.5, "cooldown": 7.0, "min_range": THROW_FROM, "max_range": THROW_TO,
+		"warn_sound": "mire_fisher_throw", "hit_sound": "mire_fisher_splash", "warn_view": _show_harpoon})
 
 
 func _register_enemies() -> void:
@@ -93,6 +123,28 @@ func _register_enemies() -> void:
 		"behavior": _turtle,
 		"attack_sound": "golem_throw",
 		"death_sound": "golem_death",
+		"remains": "ashes",
+	})
+	api.enemy({
+		"id": FISHER,
+		"faction": Fauna.FACTION,
+		"health": 85.0,
+		"speed": 3.2,
+		"damage": 10.0,
+		"attack_range": 2.6,
+		"attack_cooldown": 1.8,
+		"radius": 0.65,
+		"height": 2.6,
+		"cost": 15.0,
+		"gold": 11.0,
+		"min_difficulty": 1.2,
+		"weight": 0.0,
+		"color": EYES,
+		"model": "models/mire_fisher.glb",
+		"water": {"speed": 1.25, "dry": 0.85},
+		"behavior": _fisher,
+		"attack_sound": "golem_throw",
+		"death_sound": "grabber_death",
 		"remains": "ashes",
 	})
 
@@ -179,3 +231,76 @@ func _ring(world: World, slot: int, from: Vector3) -> void:
 	at += out.normalized() * e.radius_of(slot)
 	world.push_event(["bosssfx", "army_block", at])
 	world.push_event(["vfx", "burst", at, {"color": Color(0.75, 0.62, 0.35), "size": 0.7}])
+
+
+## Keeps off and throws while its target is in reach of the throw, in the water if there is any about; the rest is as
+## the game would have it: up to them from afar, and the spear's points from near.
+func _fisher(turn: EnemyTurn) -> bool:
+	if turn.distance < THROW_FROM or turn.distance > THROW_TO:
+		return false
+	if turn.cast(HARPOON):
+		return true
+	var world := turn.world
+	var at := world.enemies.pos[turn.enemy]
+	if _wet(world.level, at):
+		turn.facing = turn.to_target()
+		return true
+	# Out of the water between throws: to the nearest of it that keeps the target in the throw's reach.
+	for k in 8:
+		var way := turn.to_target().rotated(Vector3.UP, TAU * k / 8.0 + PI * 0.5)
+		var pool := at + way * 4.0
+		var off := Vector2(turn.target_position.x - pool.x, turn.target_position.z - pool.z).length()
+		if off >= THROW_FROM and off <= THROW_TO and _wet(world.level, pool):
+			turn.direction = way
+			turn.facing = way
+			return true
+	return false
+
+
+## The circle the spear comes down in.
+func _landing(telegraph: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 16:
+		out.append(Vector2.from_angle(TAU * i / 16.0) * float(telegraph.radius))
+	return out
+
+
+## The spear has landed: the fisher walks up to it, hauling in the line, and is free once it stands over it.
+func _haul(world: World, telegraph: Dictionary, slot: int, dt: float) -> bool:
+	var e := world.enemies
+	if slot < 0:
+		return false
+	var spear: Vector3 = telegraph.points[0]
+	var at := e.pos[slot]
+	var to := Vector3(spear.x - at.x, 0.0, spear.z - at.z)
+	var far := to.length()
+	if far <= FETCH_REACH:
+		return false
+	if e.fx_stun[slot] == 1:
+		return true
+	e.yaw[slot] = PlayerMotor.yaw_to(at, spear)
+	var next := at + to / far * minf(FETCH_SPEED * dt, far - FETCH_REACH * 0.9)
+	next.y = world.level.ground_along(at, next.x, next.z)
+	if next.y - at.y > FETCH_STEP:
+		return false
+	e.pos[slot] = next
+	return true
+
+
+## Whoever the spear hits is dragged a step towards the one who threw it, and so towards its water.
+func _tug(ctx: Dictionary) -> void:
+	if ctx.tags.get("enemy_attack", "") != HARPOON or ctx.target.kind != "player" or ctx.attacker.get("kind") != "enemy":
+		return
+	var world: World = ctx.world
+	var p: Player = world.players.get(ctx.target.id)
+	if p == null:
+		return
+	var to := world.enemies.pos[ctx.attacker.id] - p.position
+	to.y = 0.0
+	ctx.tags["knock"] = to.normalized() * TUG + Vector3(0.0, TUG_UP, 0.0)
+
+
+func _show_harpoon(world: World, telegraph: Dictionary, node: Node3D) -> void:
+	var spear := Harpoon.new()
+	node.add_child(spear)
+	spear.setup(world, telegraph)

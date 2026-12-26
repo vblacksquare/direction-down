@@ -1,8 +1,8 @@
 extends Node
 ## The creatures of the Warm Mire (mods/core/mire_fauna.gd): registered with their models, clips and names, living on
 ## their planet only, and each doing its one thing on the server: the turtle's shell turns what comes from behind, it
-## lies in the water until somebody is near, and it answers a beating by drawing in and falling on both claws. Exits with
-## code 1 if a check fails.
+## lies in the water until somebody is near, and it answers a beating by drawing in and falling on both claws; the
+## fisher throws its spear, drags whoever it hits and walks up to take it back. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/mire_fauna.gd
 
@@ -12,6 +12,7 @@ const HOME := "warm_mire"
 const SEED := 2
 const DT := 1.0 / 30.0
 const TURTLE := "mire_turtle"
+const FISHER := "mire_fisher"
 
 var _world: World
 var _p: Player
@@ -51,13 +52,17 @@ func _physics_process(_delta: float) -> void:
 	_check_turtle_waits()
 	_check_turtle_shell()
 	_check_turtle_slam()
+	_check_fisher_throw()
+	_check_fisher_water()
 	print("[test] mire_fauna: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
 func _check_registry() -> void:
 	_known(TURTLE, ["idle", "idle@2", "move", "attack", "slam", "appear", "death"], ["attack", "slam"])
-	_check("the captions have words", ["CAPTION_MIRE_TURTLE"].filter(func(k: String) -> bool: return tr(k) == k), [])
+	_known(FISHER, ["idle", "move", "attack", "throw", "throw_loop", "throw_end", "appear", "death"], ["attack", "throw"])
+	_check("the captions have words", ["CAPTION_MIRE_TURTLE", "CAPTION_MIRE_FISHER"].filter(
+		func(k: String) -> bool: return tr(k) == k), [])
 
 
 ## A creature with a model, clips, a socket at each blow, a name and a line, that lives in the mire and nowhere else.
@@ -151,6 +156,66 @@ func _check_turtle_slam() -> void:
 		_step(1.3)
 		_check("... behind it the fall takes nothing" if gone else "... then falls on whoever stands before it",
 			_p.hp < full, not gone)
+
+
+## The spear: thrown at where a player stands, it drags the one it hits towards the thrower, which then has to walk up
+## to take it and does nothing else the while.
+func _check_fisher_throw() -> void:
+	for dodged in [false, true]:
+		_clear()
+		var enemies := _world.enemies
+		var slot := enemies.spawn(FISHER, _dry, {}, 1.0)
+		enemies.settle(slot)
+		var stood := _dry + Vector3(10.0, 0.0, 0.0)
+		stood.y = _world.level.height_at(stood.x, stood.z)
+		_place(stood)
+		var casts := _world.enemy_attacks.casts
+		for k in 90:
+			if not casts.is_empty():
+				break
+			_step(DT)
+		var thrown: bool = casts.size() == 1 and casts[0].def.id == "mire_harpoon"
+		_check("at a throw's distance it throws", thrown, true)
+		if not thrown:
+			return
+		var spear: Vector3 = casts[0].telegraph.points[0]
+		_check("the spear comes down where the player stands", _flat(spear - stood) < 0.5, true)
+		var from := enemies.pos[slot]
+		if dodged:
+			_place(stood + Vector3(0.0, 0.0, 4.0))
+		var full: float = _p.hp
+		_step(1.35)
+		var drag := enemies.pos[slot] - _p.position
+		drag.y = 0.0
+		var toward := _p.velocity.dot(drag.normalized())
+		if dodged:
+			_check("a step aside and it misses", [_p.hp < full, toward > 1.0], [false, false])
+		else:
+			_check("it hits, and drags whoever it hit a step towards itself", [_p.hp < full, toward > 6.0], [true, true])
+		_place(stood + Vector3(0.0, 0.0, 6.0))
+		_step(0.8)
+		_check("it walks after its spear", [_flat(spear - from) - _flat(spear - enemies.pos[slot]) > 1.5,
+			casts.size()], [true, 1])
+		_step(3.0)
+		_check("... and is free once it stands over it", [_flat(spear - enemies.pos[slot]) < 2.0, casts.size()],
+			[true, 0])
+
+
+## Between throws it keeps to the water.
+func _check_fisher_water() -> void:
+	_clear()
+	var enemies := _world.enemies
+	var def: EnemyDef = Content.enemies[FISHER]
+	_check("the fisher is quicker in water than out of it", [enemies.pace_at(def, _flats), enemies.pace_at(def, _dry)],
+		[1.25, 0.85])
+	var slot := enemies.spawn(FISHER, _flats, {}, 1.0)
+	enemies.settle(slot)
+	_place(_flats + Vector3(9.0, 0.0, 0.0))
+	enemies.cool_down(slot, "mire_harpoon", 60.0)
+	_world.enemy_attacks.watch(slot)
+	var from := enemies.pos[slot]
+	_step(2.0)
+	_check("in the water and waiting for its next throw, it stands", _flat(enemies.pos[slot] - from) < 0.4, true)
 
 
 ## A spot under the water with open ground round it, and one above it.
