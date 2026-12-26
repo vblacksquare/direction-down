@@ -25,8 +25,9 @@ const VIEWS := {"planet1": [
 ], "native_city": [
 	["spawn_north", 0, 0, 0, -40, -5], ["spawn_east", 0, 0, 40, 0, -4], ["street", 0, 60, 0, 0, -8],
 ], "hollow": [
-	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6],
+	["mouth", -8, 165, 30, 118, -2], ["mouth_up", -8, 172, -8, 140, 28], ["gallery", 17, 130, 56, 92, -6],
+	["lake", 66, 45, 100, 5, -8], ["quarry", -72, 8, -110, -24, -8], ["forest", 52, -40, 56, -80, -5],
+	["nest", -46, -78, -76, -96, -6], ["deep", 30, -122, 30, -175, 2],
 ], "salt_waste": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
 	["spawn_west", 0, 0, -60, 0, -6],
@@ -54,7 +55,10 @@ const WIDE := {"planet1": [
 ], "native_city": [
 	["wide_city", 70, 45, 90, -20, 0, -20],
 ], "hollow": [
-	["wide_spawn", 55, 34, 70, -15, 0, -30],
+	# Under the vault: from high in a hall, looking down across it.
+	# [name, x, metres over the ground, z, looked at x, metres over the ground there, z].
+	["wide_quarry", -80, 10, 0, -100, 1, -20], ["wide_deep", 45, 14, -136, 18, 1, -165],
+	["wide_forest", 58, 13, -38, 38, 1, -80],
 ], "salt_waste": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "frozen_reach": [

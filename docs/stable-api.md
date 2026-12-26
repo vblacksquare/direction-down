@@ -321,8 +321,14 @@ Client: visual effects by id, see `api.vfx`.
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
-| `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof or another box that is not walkable |
-| `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof over (x, z) begins for a body so tall to stay under; `INF` with none |
+| `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof, another box that is not walkable, or the vault |
+| `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof or vault over (x, z) begins for a body so tall to stay under; `INF` with none |
+| `func has_roofs() -> bool` | Since 1.31: whether anything at all is overhead on this level |
+| `func has_vault() -> bool` | Since 1.31: whether the level lies under a vault, a second height field over the ground |
+| `func room(x: float, z: float) -> float` | Since 1.31: metres between the ground and the vault at (x, z), 0 or less in the rock; `INF` without a vault |
+| `func into_open(p: Vector3, tall: float) -> Vector3` | Since 1.31: `p`, or the nearest place with room for a body so tall under the vault |
+| `func open_spots() -> PackedVector3Array` | Since 1.31: under a vault, the places walked to from the spawn, one every 2 m; else empty |
+| `func is_open(x: float, z: float) -> bool` | Since 1.31: whether (x, z) is walked to from the spawn and back; true without a vault |
 
 ### Hud
 

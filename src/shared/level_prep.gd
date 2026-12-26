@@ -14,6 +14,11 @@ var layout: LevelGenerator.Layout
 var heights := PackedFloat32Array()
 ## The terrain's collision, chunk by chunk: [gx0, gz0, faces].
 var chunks: Array = []
+## The vault's height per cell of the height map and the triangles of its collision; both empty without one.
+var vault := PackedFloat32Array()
+var vault_chunks: Array = []
+## Under a vault, what a player on foot walks (Level.walked); empty without one.
+var walked: Array = []
 ## The layout is whole and nothing changes it any more; the heights and the collision may still be at work.
 var laid := false
 var _thread: Thread
@@ -47,6 +52,10 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 	laid = true
 	heights = Level.terrain_heights(layout, parallel)
 	chunks = Level.terrain_chunks(layout, parallel)
+	if layout.has_vault():
+		vault = Level.vault_heights(layout, parallel)
+		vault_chunks = Level.vault_collision(layout, parallel)
+		walked = Level.walked(layout)
 
 
 static func _land_top(of: LevelGenerator.Layout) -> float:

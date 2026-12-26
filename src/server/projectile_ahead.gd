@@ -137,6 +137,9 @@ func _look(from: int, to: int) -> Array:
 	var side := level._hsize
 	var half := level.outer_half
 	var roofed := not level.roofs.is_empty()
+	# The vault of a cave, written out too (Level.in_roof).
+	var vault := level.vault
+	var vaulted := not vault.is_empty()
 	var enemies := _shots.world.enemies
 	var enemy_pos := enemies.pos
 	var types := enemies.etype
@@ -169,7 +172,8 @@ func _look(from: int, to: int) -> Array:
 			v = then
 			var cx := floori((p.x + half) / Level.HCELL)
 			var cz := floori((p.z + half) / Level.HCELL)
-			if cx < 0 or cz < 0 or cx >= side or cz >= side or p.y <= heights[cz * side + cx] or (roofed and level.in_roof(p)):
+			if cx < 0 or cz < 0 or cx >= side or cz >= side or p.y <= heights[cz * side + cx] \
+					or (vaulted and p.y >= vault[cz * side + cx]) or (roofed and level.in_roof(p)):
 				open = false
 			elif fair[i] == AT_PLAYERS:
 				for k in feet.size():

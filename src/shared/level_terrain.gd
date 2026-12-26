@@ -161,6 +161,12 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 	layout.water = water
 
 
+## Whether the ground triangle of the samples a, b, c (terrain `t`, vault `v`) lies wholly inside the rock of the
+## vault: never seen nor touched.
+static func buried(t: PackedFloat32Array, v: PackedFloat32Array, a: int, b: int, c: int) -> bool:
+	return v[a] < t[a] - Level.BURIED and v[b] < t[b] - Level.BURIED and v[c] < t[c] - Level.BURIED
+
+
 ## Runs `fn(index)` for every index from 0 until `count`, on the worker threads when `parallel`, and returns when all are
 ## done. What it does must not depend on the order: each index writes its own place in a list made beforehand, so the
 ## result is the same bit for bit however many threads there are.

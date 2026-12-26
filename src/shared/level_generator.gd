@@ -156,6 +156,14 @@ class Layout:
 	## Terrain height on a 1 m grid of (total*10+1)^2 samples, row-major, x = -half + i, z = -half + j:
 	## pieces + macro relief + river + craters, spawn and target flattened.
 	var terrain := PackedFloat32Array()
+	## The vault: a second height field on the same samples, the height of its underside, INF where the sky is open.
+	## Empty: no vault at all. Everything at or above it is rock: it collides, stops projectiles and flyers, and nothing
+	## appears there. A wall is the ground rising until it meets it. A generator or a planet's `shape` may fill it
+	## (`roof`).
+	var vault := PackedFloat32Array()
+	## What a generator or a planet's `shape` notes about the level it made, for the planet's own code (where a pit lies):
+	## plain values, the same on the server and every client.
+	var notes: Dictionary = {}
 	## Water surface height per sample, WATER_NONE where there is none (a pond's core, the river's corridor).
 	## Water shows where the terrain is lower.
 	var water := PackedFloat32Array()
@@ -215,12 +223,42 @@ class Layout:
 			for i in n:
 				terrain[j * n + i] = float(height.call(i - outer_half(), j - outer_half()))
 
+	## Sets the vault: height(x, z) in metres (INF: open sky), asked for every metre.
+	func roof(height: Callable) -> void:
+		var n := samples()
+		vault.resize(n * n)
+		for j in n:
+			for i in n:
+				vault[j * n + i] = float(height.call(i - outer_half(), j - outer_half()))
+
+	## Whether there is a vault over any of it.
+	func has_vault() -> bool:
+		return not vault.is_empty()
+
+	## The height of the vault over (x, z): its triangles, cut as the ground's are. INF under open sky, with no vault
+	## and outside the square.
+	func vault_at(x: float, z: float) -> float:
+		var n := samples()
+		var gx := x + outer_half()
+		var gz := z + outer_half()
+		if vault.is_empty() or gx < 0.0 or gz < 0.0 or gx >= n - 1 or gz >= n - 1:
+			return INF
+		var i := int(gx)
+		var j := int(gz)
+		var a := vault[j * n + i]
+		var b := vault[j * n + i + 1]
+		var c := vault[(j + 1) * n + i]
+		var d := vault[(j + 1) * n + i + 1]
+		return INF if a + b + c + d == INF else LevelGenerator.triangle_height(a, b, c, d, gx - i, gz - j)
+
 	## What is missing for a level to be built of it, "" if nothing.
 	func problem() -> String:
 		if total <= 0 or map_blocks <= 0 or total != map_blocks + 2 * ring_blocks:
 			return "no size (map_blocks + 2 * ring_blocks = total)"
 		if terrain.size() != samples() * samples() or water.size() != terrain.size():
 			return "a terrain or water of another size"
+		if not vault.is_empty() and vault.size() != terrain.size():
+			return "a vault of another size"
 		return ""
 
 	## Half the side of the whole generated square, metres.
