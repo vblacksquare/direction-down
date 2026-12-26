@@ -8,6 +8,12 @@ extends RefCounted
 const Plan := preload("barren_fields_plan.gd")
 const Look := preload("barren_fields_look.gd")
 const Sowing := preload("barren_fields_sowing.gd")
+const Round := preload("barren_fields_world.gd")
+
+## No bird and no beast calls here: the wind, the metal, the doors and what stone gives back.
+const AMBIENCE := ["planet", "barren_wind", "barren_mast", "barren_door", "stone", "collapse", "howl", "height",
+	"underwater", "border"]
+const LIFE := ["barren_chaff", "ash"]
 
 const ID := "barren_fields"
 const DIR := "level/barren_fields"
@@ -78,6 +84,8 @@ static func register(api: ModApi) -> void:
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate, "generator_threaded": true,
 		"merge_pieces": true, "journey_order": -1, "fauna": FAUNA,
+		"ambience": AMBIENCE, "ambient_life": LIFE, "picture": "pictures/barren_fields.webp",
 		"weather": {"clear": 4.0, "ash": 3.0, "storm": 1.5}})
 	Look.register(api, ID)
 	Sowing.register(api, ID)
+	Round.register(api, ID)

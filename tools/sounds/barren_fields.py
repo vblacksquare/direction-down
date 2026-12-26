@@ -1,5 +1,6 @@
-"""The sounds of the Barren Fields' sown fields, made from noise alone (no recording): the dry rustle of somebody
-pushing through the stalks, and the rush of a whole field waking with a thud under it.
+"""The sounds of the Barren Fields, made from noise alone (no recording): the dry rustle of somebody pushing through
+the stalks, the rush of a whole field waking with a thud under it, the wind over the bare soil and a door left open
+that knocks in it.
 
 Run from the project root:
 
@@ -51,6 +52,42 @@ def thud(seconds, at, pitch, decay):
     return np.where(t > 0.0, tone * np.exp(-np.maximum(t, 0.0) / decay), 0.0)
 
 
+def wind(seconds, seed):
+    """A loop without a seam: the filter works on the whole buffer as a circle, and the gusts are whole turns."""
+    rng = np.random.RandomState(seed)
+    n = int(seconds * RATE)
+    t = np.arange(n) / n * 2.0 * np.pi
+    low = band(rng.standard_normal(n), 60.0, 320.0)
+    high = band(rng.standard_normal(n), 900.0, 2600.0)
+    gust = 0.62 + 0.24 * np.sin(2.0 * t + 1.3) + 0.14 * np.sin(5.0 * t)
+    grit = 0.5 + 0.5 * np.sin(3.0 * t + 4.0)
+    return low / np.std(low) * gust + 0.22 * high / np.std(high) * gust * grit
+
+
+def knock(seed):
+    """A plank door against its frame, twice, the second one softer."""
+    rng = np.random.RandomState(seed)
+    seconds = 1.6
+    out = np.zeros(int(seconds * RATE))
+    for at, loud in ((0.05, 1.0), (0.62 + 0.1 * rng.rand(), 0.55)):
+        out += loud * (thud(seconds, at, 118.0, 0.07) + 0.6 * thud(seconds, at, 263.0, 0.035))
+        burst = crackle(rng, seconds, 40, 500.0, 3500.0, lambda t, a=at: 1.0 if abs(t * seconds - a - 0.02) < 0.03 else 0.0)
+        out += loud * 0.5 * burst / max(np.max(np.abs(burst)), 1e-9)
+    return out
+
+
+def write_loop(name, data, peak):
+    """At half the rate: nothing of the wind lies above what that holds. Every second sample keeps it a circle."""
+    data = data[::2]
+    data = data / np.max(np.abs(data)) * peak
+    with wave.open(os.path.join("mods/core/sounds/ambience", name), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE // 2)
+        f.writeframes((data * 32767.0).astype("<i2").tobytes())
+    print("%s: %.1f s, rms %.3f" % (name, len(data) / (RATE // 2), float(np.sqrt(np.mean(data ** 2)))))
+
+
 def write(name, data, peak):
     data = data / np.max(np.abs(data)) * peak
     edge = int(0.005 * RATE)
@@ -79,6 +116,10 @@ def main():
     swell = swell / np.max(np.abs(swell)) * np.minimum(t * 3.0, 1.0) * (1.0 - t) ** 2
     ground = thud(seconds, 0.75, 46.0, 0.45) + 0.6 * thud(seconds, 1.02, 39.0, 0.5)
     write("bf_wake_01.wav", 0.7 * rush + 0.55 * swell + 0.75 * ground, 0.9)
+
+    write_loop("amb_barren_loop.wav", wind(16.0, 7), 0.6)
+    for k, seed in enumerate((5, 12, 23)):
+        write("bf_door_%02d.wav" % (k + 1), knock(seed), 0.7)
 
 
 if __name__ == "__main__":
