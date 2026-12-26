@@ -244,7 +244,8 @@ func _sea() -> void:
 	Star.ability("ruda_sea", "sea_heart", {"damage": [50.0, 10.0], "radius": [15.0, 1.0, "UNIT_METRES", 24.0], "heal": [4.0, 0.8], "time": [12.0, 1.0, "UNIT_SECONDS", 20.0],
 		"cooldown": [40.0, -2.5, "UNIT_SECONDS", 24.0]}, {"color": BLOOD, "use": _sea_heart, "play": _open})
 	# While it runs blows on her are weaker, and part of her health comes back at the end.
-	Star.ability("ruda_sea", "sea_rebirth", {"time": [8.0, 0.6, "UNIT_SECONDS", 13.0], "share": [40.0, 5.0, "%"], "less": [REBIRTH_LESS, 0.0, "%"], "heal": [40.0, 6.0, "%", 100.0], "blast": [120.0, 24.0], "radius": [10.0, 0.6, "UNIT_METRES", 16.0],
+	Star.ability("ruda_sea", "sea_rebirth", {"time": [8.0, 0.6, "UNIT_SECONDS", 13.0], "share": [40.0, 5.0, "%"], "less": [REBIRTH_LESS, 0.0, "%"],
+		"heal": [40.0, 6.0, "%", 100.0], "blast": [120.0, 24.0], "radius": [10.0, 0.6, "UNIT_METRES", 16.0],
 		"cooldown": [50.0, -2.5, "UNIT_SECONDS", 34.0]}, {"color": BLOOD, "use": _sea_rebirth, "play": _open}, {"triggers": {"guard": _rebirth_guard}})
 	# Whatever is defiled gives its blood up at once.
 	Star.ability("ruda_sea", "sea_harvest", {"damage": [45.0, 9.0], "range": [35.0, 1.5, "UNIT_METRES", 50.0], "heal": [3.0, 0.5], "mana": [3.0, 0.5],
