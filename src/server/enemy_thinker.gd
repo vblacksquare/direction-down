@@ -636,6 +636,8 @@ func _decide(i: int, main: bool) -> void:
 				_go = home.normalized()
 	elif peer == 0 and main and _picking and _side_of[i] == EnemySides.PLAYERS and not stunned and not still:
 		_go = _sides.follow(i, _defs[t], p)
+	if peer != 0:
+		_marks |= EnemyMover.CHASES
 	if peer != 0 and not stunned and not still:
 		var to := at - p
 		to.y = 0.0

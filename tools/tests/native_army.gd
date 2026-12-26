@@ -9,6 +9,8 @@ const DT := 1.0 / 30.0
 
 var _world: World
 var _p: Player
+## Where the player is kept.
+var _stand := HOME
 var _frames := 0
 var _failed := 0
 
@@ -38,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	_check_herald()
 	_check_mortar()
 	_check_stinger()
+	_check_heights()
 	_check_client()
 	print("[test] native army: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -97,7 +100,8 @@ func _steps(seconds: float) -> void:
 		_world.enemies.step(DT)
 		_world.enemy_attacks.step(DT)
 		_world.enemy_roles.step(DT)
-		_p.position = HOME
+		_world.projectiles.step(DT)
+		_p.position = _stand
 
 
 func _hit(i: int) -> float:
@@ -175,6 +179,32 @@ func _check_stinger() -> void:
 	_check("the stinger flies", high > 3.0, true)
 	_check("... comes down to strike", low < 0.6, true)
 	_check("... and hurts who stays", _p.hp < hp, true)
+
+
+## Flyers go as high as their target, strike there, and come down with it; one at its post stays low.
+func _check_heights() -> void:
+	for id: String in ["wisp", "army_stinger"]:
+		var low: float = (Content.enemies[id] as EnemyDef).fly_height
+		for high: float in [36.0, 90.0]:
+			_clear()
+			_stand = HOME + Vector3(0.0, high, 0.0)
+			_p.position = _stand
+			var i := _spawn(id, Vector3(0.0, 0.0, -10.0))
+			var post := _spawn(id, Vector3(30.0, low, 0.0))
+			_world.enemies.posts[post] = _world.enemies.pos[post]
+			var hp := _p.hp
+			var best := INF
+			for k in 450:
+				_steps(DT * 2.0)
+				best = minf(best, absf(_world.enemies.pos[i].y - high - low))
+			_check("%s rises to a hero %d m up" % [id, high], best < 1.0, true)
+			_check("... and hurts them there", _p.hp < hp, true)
+			_check("... one at its post stays low", _world.enemies.pos[post].y < low + 3.0, true)
+			_stand = HOME
+			_steps(high / EnemyWorld.FLY_MAX_SINK + 5.0)
+			_check("... and comes down with them", _world.enemies.pos[i].y < low + 3.0, true)
+	_clear()
+	_world.enemies.posts.clear()
 
 
 ## What a client shows: the alarm's mark and flares, and the mortar's shell flying into its circle.

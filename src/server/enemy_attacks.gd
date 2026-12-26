@@ -267,8 +267,12 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> b
 				if targets.is_empty():
 					return false
 				t.points = [_on_ground(nearest)]
-		"leap", "dive":
+		"leap":
 			t.points = [_on_ground(nearest)]
+		"dive":
+			# At one high in the air where it is, not at the ground far below it.
+			var under := _on_ground(nearest)
+			t.points = [nearest if nearest.y - under.y > REACH_Y else under]
 		"beams":
 			t.active = def.duration
 			t.yaw = world.rng.randf() * TAU
