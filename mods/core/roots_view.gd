@@ -119,15 +119,19 @@ func knot() -> Node3D:
 	glow.albedo_color = Color(0.04, 0.09, 0.11)
 	glow.emission_enabled = true
 	glow.emission = Color(0.3, 0.68, 1.0)
-	glow.emission_energy_multiplier = 0.9
+	# The grain of the bark in the light, or it is a lamp and not something alive.
+	glow.emission_texture = load(DIR + "bark_albedo.png")
+	glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	glow.uv1_scale = Vector3(2.0, 1.0, 1.0)
+	glow.emission_energy_multiplier = 1.6
 	ball.material = glow
 	heart.mesh = ball
 	heart.position = Vector3(0.0, 1.15, 0.0)
 	heart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(heart)
 	var breath := heart.create_tween().set_loops()
-	breath.tween_property(glow, "emission_energy_multiplier", 1.5, 1.8).set_trans(Tween.TRANS_SINE)
-	breath.tween_property(glow, "emission_energy_multiplier", 0.7, 2.2).set_trans(Tween.TRANS_SINE)
+	breath.tween_property(glow, "emission_energy_multiplier", 2.6, 1.8).set_trans(Tween.TRANS_SINE)
+	breath.tween_property(glow, "emission_energy_multiplier", 1.3, 2.2).set_trans(Tween.TRANS_SINE)
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.45, 0.8, 1.0)
 	light.light_energy = 2.0
