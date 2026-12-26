@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0
+
+For the game 0.5.0 and newer (mod API 1.30).
+
+- `task`: hold a place, kill, open, reach or survive, with a reward of gold, health or a card. Shown on every screen.
+- `deal`: a truce, health or a card for gold, taken only from players who say yes in the chat. `gift` gives gold back.
+- `champion`: an enemy with a name that runs when nearly beaten and comes back stronger for the one who hurt it most.
+- `react`: laid out in advance, done the moment it happens.
+- `boss`: which boss answers the players' call. Bosses take orders now: whom to go for, where to stand, when to draw back.
+- `players`: heroes, abilities, cards, stats and what has hurt them. `remember` and `recall`: from match to match.
+- `sky`: clear, rain, storm, ash, fog and darkness.
+- Requires the mod Claude Director Sky, which brings fog and darkness. It is installed along with this one, and players who
+  join are offered it; nobody can join without it.
+- Whoever uses the connector in `connector/` has to download it again.
+
 ## 1.2.0
 
 For the game 0.5.0 and newer (mod API 1.30).

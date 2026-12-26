@@ -6,14 +6,23 @@ extends ModBase
 ## Nothing changes until Claude takes over, and the game's own director is back as soon as Claude lets go, falls silent or
 ## the run ends. The mod is the server's alone: players who join need nothing.
 
+const Bosses := preload("bosses.gd")
+const Builds := preload("builds.gd")
+const Champions := preload("champions.gd")
+const Deals := preload("deals.gd")
 const Http := preload("http.gd")
 const Map := preload("map.gd")
 const Mcp := preload("mcp.gd")
+const Memory := preload("memory.gd")
 const Orders := preload("orders.gd")
 const Pause := preload("pause.gd")
 const Purse := preload("purse.gd")
+const Reactions := preload("reactions.gd")
 const Report := preload("report.gd")
+const Skies := preload("sky.gd")
 const Talk := preload("talk.gd")
+const Tasks := preload("tasks.gd")
+const Treasury := preload("treasury.gd")
 const Truce := preload("truce.gd")
 
 const PORT := 8747
@@ -29,6 +38,10 @@ const ORDER_SECONDS := [5.0, 180.0, 45.0]
 const RING := [4.0, 40.0]
 const MOST_POINTS := 8
 const MOST_LISTED := 60
+## A boss that only walks away is no fight: so long at the most, and not again for as many seconds more.
+const BOSS_MEEK := 15.0
+const BOSS_REST := 25.0
+const REACTION := [5.0, 600.0, 180.0]
 ## After every other handler of a hook, and before.
 const LAST := 900
 
@@ -41,6 +54,14 @@ var talk := Talk.new()
 var map: Map
 var truce: Truce
 var pause := Pause.new()
+var treasury: Treasury
+var tasks: Tasks
+var deals: Deals
+var champions: Champions
+var reactions: Reactions
+var sky: Skies
+var bosses: Bosses
+var memory := Memory.new()
 
 var _mcp: Mcp
 var _retry_at := 0
@@ -51,6 +72,8 @@ var _silent := 0.0
 var _waiting: Array[Array] = []
 var _listening_to_targets := false
 var _listening_to_blows := false
+## Run seconds from which a boss may be sent away again.
+var _boss_meek_at := 0.0
 
 
 func _mod_init() -> void:
@@ -66,15 +89,25 @@ func _mod_init() -> void:
 			_begin(ctx))
 	# Before the Warband and its like, which put their behaviours in place here.
 	api.on("run.started", _begin, -LAST - 100)
-	api.on("run.ended", func(_ctx: Dictionary) -> void:
+	memory.read = api.server_data
+	memory.write = api.set_server_data
+	api.on("run.ended", func(ctx: Dictionary) -> void:
 		if world != null:
 			report.tell("the run is over", true)
+			_write_down(bool(ctx.get("won", false)))
 			_let_go())
 	api.on("level.changed", func(ctx: Dictionary) -> void:
 		if _is_ours(ctx):
 			orders.forget()
-			truce.end(Orders.ALL)
+			truce.forget()
 			purse.forget()
+			tasks.forget()
+			deals.forget()
+			reactions.forget()
+			sky.forget()
+			bosses.choice = ""
+			_boss_meek_at = 0.0
+			champions.level_changed()
 			report.tell("the players have come to another planet: %s. Your squads and orders are gone" % ctx.planet, true))
 	api.on("run.tick", _tick)
 	api.on("director.rate", func(ctx: Dictionary) -> void:
@@ -85,20 +118,40 @@ func _mod_init() -> void:
 			purse.dress(ctx), -LAST)
 	api.on("enemy.killed", func(ctx: Dictionary) -> void:
 		if _is_ours(ctx):
-			report.killed(ctx.def_id))
+			report.killed(ctx.def_id)
+			champions.killed(int(ctx.enemy))
+			tasks.killed(int(ctx.enemy), ctx.def_id))
 	api.on("damage.after", func(ctx: Dictionary) -> void:
 		if _is_ours(ctx):
-			report.hurt(ctx))
+			report.hurt(ctx)
+			champions.hurt(ctx))
 	# As it goes out to the others: after those who change or stop it.
 	api.on("chat.message", talk.hear, LAST)
-	_hear("player.died", func(ctx: Dictionary) -> String: return "%s has fallen" % report.name_of(ctx.player.id))
+	api.on("chat.message", func(ctx: Dictionary) -> void:
+		if world != null and str(ctx.get("team", "")) == "":
+			deals.hear(ctx), LAST + 1)
+	api.on("boss.activate", func(ctx: Dictionary) -> void:
+		if _is_ours(ctx):
+			bosses.activate(ctx))
+	_hear("player.died", func(ctx: Dictionary) -> String:
+		_fell(ctx)
+		return "%s has fallen" % report.name_of(ctx.player.id))
 	_hear("player.revived", func(ctx: Dictionary) -> String: return "%s is back up" % report.name_of(ctx.player.id))
 	api.on("object.used", func(ctx: Dictionary) -> void:
 		var what := map.used(ctx) if _is_ours(ctx) else ""
 		if what != "":
-			report.tell("%s %s" % [report.name_of(ctx.player.id), what]))
-	_hear("boss.spawned", func(ctx: Dictionary) -> String: return "the boss %s has come" % ctx.def_id)
-	_hear("boss.killed", func(ctx: Dictionary) -> String: return "the boss %s has fallen" % ctx.def_id)
+			report.tell("%s %s" % [report.name_of(ctx.player.id), what])
+			tasks.used(int(ctx.id))
+			reactions.happened("object_used", {"object": int(ctx.id), "kind": ctx.def_id, "player": int(ctx.player.id)}))
+	_hear("boss.spawned", func(ctx: Dictionary) -> String:
+		reactions.happened("boss_came", {})
+		return "the boss %s has come" % ctx.def_id)
+	_hear("boss.phase", func(ctx: Dictionary) -> String:
+		reactions.happened("boss_phase", {"phase": int(ctx.phase)})
+		return "the boss %s is in its phase %d" % [ctx.def_id, ctx.phase])
+	_hear("boss.killed", func(ctx: Dictionary) -> String:
+		reactions.happened("boss_died", {})
+		return "the boss %s has fallen" % ctx.def_id)
 	_hear("alarm.raised", func(ctx: Dictionary) -> String: return "the alarm %s is up: new kinds of enemies, see bestiary" % ctx.alarm)
 
 
@@ -174,6 +227,22 @@ func _begin(ctx: Dictionary) -> void:
 	report.truce = truce
 	map = Map.new(world)
 	orders.tell = report.tell
+	treasury = Treasury.new(world)
+	tasks = Tasks.new(world, report, treasury)
+	deals = Deals.new(world, report, treasury, truce)
+	champions = Champions.new(world, orders, report, treasury)
+	reactions = Reactions.new(world)
+	sky = Skies.new(world)
+	bosses = Bosses.new(world)
+	_boss_meek_at = 0.0
+	tasks.announce = _announce
+	deals.announce = _announce
+	for one: Object in [tasks, deals, champions, orders]:
+		one.happened = reactions.happened
+	champions.place = func(near: Player) -> Vector3: return purse.place(near, "any", 0.0)
+	reactions.act = _do
+	reactions.tell = report.tell
+	reactions.place_of = map.place_of
 	report.tell("the run has begun")
 
 
@@ -183,8 +252,13 @@ func _let_go() -> void:
 		return
 	if is_instance_valid(world):
 		orders.forget()
-		truce.end(Orders.ALL)
+		truce.forget()
 		purse.give_back()
+		tasks.forget()
+		deals.forget()
+		champions.forget()
+		reactions.forget()
+		sky.release()
 	pause.forget(world)
 	_mind_targets()
 	world = null
@@ -198,17 +272,32 @@ func _tick(ctx: Dictionary) -> void:
 		squad.complete = squad.complete or purse.coming() == 0
 	orders.step(ctx.delta)
 	truce.step(ctx.delta)
+	tasks.step(ctx.delta)
+	deals.step(ctx.delta)
+	champions.step(ctx.delta)
+	reactions.step(ctx.delta)
+	sky.step()
 	report.step(ctx.delta)
 	_mind_targets()
-	if purse.on or not orders.given.is_empty() or not truce.until.is_empty():
+	if _is_directing():
 		_silent = 0.0 if not _waiting.is_empty() else _silent + ctx.delta
 		if _silent > PATIENCE:
 			api.log("Claude has been silent for %d s: the game's own director goes on" % int(PATIENCE))
 			report.tell("you said nothing for %d s: the game's own director took over" % int(PATIENCE), true)
 			_release()
+			_silent = 0.0
 
 
+func _is_directing() -> bool:
+	return purse.on or not (orders.given.is_empty() and (truce.until.is_empty() or truce.is_sworn()) and deals.open.is_empty()
+		and reactions.list.is_empty()) or sky.now != ""
+
+
+## What was promised to the players stays: tasks, a paid peace. An offer nobody has taken does not.
 func _release() -> void:
+	deals.withdraw()
+	reactions.forget()
+	sky.release()
 	orders.release(Orders.ALL)
 	truce.end(Orders.ALL)
 	purse.give_back()
@@ -267,39 +356,50 @@ func _call(tool: String, given: Dictionary, reply: Callable) -> void:
 		reply.call(_look())
 		return
 	if tool == "say":
-		var line := talk.say(_chat(), str(given.get("text", "")))
-		if line.has("said"):
-			api.log("says: %s" % line.said)
-		reply.call(line)
+		reply.call(_say(given))
+		return
+	if tool in ["remember", "recall"]:
+		reply.call(_remember(given) if tool == "remember" else _recall(given))
 		return
 	if world == null:
 		reply.call({"error": "no run is on. The players are in the lobby, or the last run is over; call wait"})
 		return
-	match tool:
-		"bestiary":
-			reply.call(report.bestiary())
-		"take_over":
-			if purse.on != bool(given.get("on", true)):
-				if purse.on:
-					_release()
-				else:
-					purse.take()
-				api.log("Claude directs the match" if purse.on else "Claude has handed the match back")
-			reply.call(_look())
-		"map":
-			reply.call(map.whole())
-		"enemies":
-			reply.call(_list(given))
-		"squad":
-			reply.call(_regroup(given))
-		"truce":
-			reply.call(_truce(given))
-		"pause":
-			reply.call(_pause(given))
-		"spawn":
-			reply.call(_spawn(given))
-		"order":
-			reply.call(_order(given))
+	reply.call(_do(tool, given))
+
+
+## The tools that need a run and answer at once. Reactions come this way too.
+func _do(tool: String, given: Dictionary) -> Dictionary:
+	var hands := {
+		"look": _look, "bestiary": report.bestiary, "map": map.whole, "players": Builds.of.bind(world, report),
+		"take_over": _take_over.bind(given), "enemies": _list.bind(given), "squad": _regroup.bind(given), "truce": _truce.bind(given),
+		"pause": _pause.bind(given), "spawn": _spawn.bind(given), "order": _order.bind(given), "task": _task.bind(given),
+		"deal": _deal.bind(given), "gift": _gift.bind(given), "champion": _champion.bind(given), "react": _react.bind(given),
+		"sky": _sky.bind(given), "boss": _boss.bind(given), "say": _say.bind(given),
+	}
+	return hands[tool].call() if hands.has(tool) else {"error": "no tool %s" % tool}
+
+
+func _take_over(given: Dictionary) -> Dictionary:
+	if purse.on != bool(given.get("on", true)):
+		if purse.on:
+			_release()
+		else:
+			purse.take()
+		api.log("Claude directs the match" if purse.on else "Claude has handed the match back")
+	return _look()
+
+
+func _say(given: Dictionary) -> Dictionary:
+	var line := talk.say(_chat(), str(given.get("text", "")))
+	if line.has("said"):
+		api.log("says: %s" % line.said)
+	return line
+
+
+## A task or a deal, said to everybody: it does not count among the lines Claude may say.
+func _announce(text: String) -> void:
+	if world.chat != null:
+		talk.announce(world.chat, text)
 
 
 func _look() -> Dictionary:
@@ -308,6 +408,15 @@ func _look() -> Dictionary:
 		out = report.look()
 		if pause.on():
 			out["your_pause_seconds_left"] = pause.seconds_left()
+		var more := {"tasks": tasks.told(), "deal": deals.told() if not deals.open.is_empty() else {}, "champions": champions.told(),
+			"reactions": reactions.told(), "sky": sky.now, "boss_will_be": bosses.choice}
+		for key: String in more:
+			if not more[key].is_empty():
+				out[key] = more[key]
+		out["your_pot"] = treasury.pot
+		out["most_gold_a_task_may_pay_each"] = treasury.most_gold()
+		if truce.is_sworn():
+			out["paid_peace_seconds_left"] = int(truce.sworn - world.run_time)
 	var said := talk.take()
 	if not said.is_empty():
 		out["chat"] = said
@@ -407,10 +516,15 @@ func _order(given: Dictionary) -> Dictionary:
 		way.assign((given.points as Array).map(_ground))
 	var ring := clampf(_number(given.get("distance"), 0.0), RING[0], RING[1]) if given.get("distance") != null else 0.0
 	var seconds := _seconds(given)
+	if _is_boss_name(who) and kind in Orders.MEEK:
+		if world.run_time < _boss_meek_at:
+			return {"error": "a boss may be sent away again in %d s" % ceili(_boss_meek_at - world.run_time)}
+		seconds = minf(seconds, BOSS_MEEK)
+		_boss_meek_at = world.run_time + seconds + BOSS_REST
 	var order := orders.give(who, kind, seconds, player, place, way, ring)
 	var heard := 0
 	for i in world.enemies.size:
-		if orders.heeds(i) and orders.order_of(i) == order:
+		if (orders.heeds(i) or orders.is_boss(i)) and orders.order_of(i) == order:
 			heard += 1
 	return {"done": "%s: %s for %d s" % [who, kind, int(seconds)], "enemies_under_it": heard}
 
@@ -435,9 +549,13 @@ func _order_fault(given: Dictionary, kind: String) -> String:
 
 
 func _whose_fault(who: String) -> String:
-	if who == Orders.ALL or Content.enemies.has(who) or orders.squads.has(who):
+	if who in [Orders.ALL, Orders.BOSS] or Content.enemies.has(who) or orders.squads.has(who):
 		return ""
-	return "who: \"all\", an enemy's id or a squad there is (%s)" % ", ".join(orders.squads.keys())
+	return "who: \"all\", \"boss\", an enemy's id or a squad there is (%s)" % ", ".join(orders.squads.keys())
+
+
+func _is_boss_name(who: String) -> bool:
+	return who == Orders.BOSS or (Content.enemies.has(who) and not Content.enemies[who].boss.is_empty())
 
 
 func _seconds(given: Dictionary) -> float:
@@ -512,10 +630,12 @@ func _regroup(given: Dictionary) -> Dictionary:
 
 func _truce(given: Dictionary) -> Dictionary:
 	var who := str(given.get("who", Orders.ALL))
-	var fault := _whose_fault(who)
+	var fault := "bosses keep to no truce" if _is_boss_name(who) else _whose_fault(who)
 	if fault != "":
 		return {"error": fault}
 	if not bool(given.get("on", true)):
+		if truce.is_sworn() and who == Orders.ALL:
+			return {"error": "the players have paid for this peace: it holds for %d s more" % ceili(truce.sworn - world.run_time)}
 		truce.end(who)
 		_mind_targets()
 		return {"done": "%s may strike again" % who, "still_in_force": truce.list()}
@@ -533,6 +653,191 @@ func _pause(given: Dictionary) -> Dictionary:
 		str(given.get("reason", "")))
 
 
+# --- Scenes ---------------------------------------------------------------------------
+
+static func _within(v: Variant, limits: Array) -> float:
+	return clampf(_number(v, limits[2]), limits[0], limits[1])
+
+
+## A place given as "at" or as "object", null for neither.
+func _spot(given: Dictionary) -> Variant:
+	if given.get("object") != null:
+		return map.place_of(int(_number(given.object, -1.0)))
+	return _ground(given.at) if _is_point(given.get("at")) else null
+
+
+func _task(given: Dictionary) -> Dictionary:
+	if given.get("call_off") != null:
+		return {"done": "called off"} if tasks.call_off(int(_number(given.call_off, -1.0))) else {"error": "no such task"}
+	var task := Tasks.Task.new()
+	task.kind = str(given.get("kind", ""))
+	task.text = Chat.clean(str(given.get("text", "")))
+	task.reward = given.reward if given.get("reward") is Dictionary else {}
+	task.place = _spot(given)
+	task.radius = _within(given.get("metres"), Tasks.RADIUS)
+	task.lasts = _within(given.get("seconds"), Tasks.LASTS)
+	var fault := treasury.fault(task.reward)
+	if world.run_over or world.in_flight() or world.alive_player_count() == 0:
+		fault = "nobody can take a task now"
+	elif task.kind not in Tasks.KINDS:
+		fault = "kind is one of %s" % ", ".join(Tasks.KINDS)
+	elif task.text == "" or task.text.length() > Tasks.TEXT_LENGTH:
+		fault = "text: what to do, in the players' language, up to %d characters" % Tasks.TEXT_LENGTH
+	elif task.kind in ["hold", "reach"] and task.place == null:
+		fault = "%s needs at [x, z] or an object there is" % task.kind
+	elif task.kind == "open":
+		task.object = int(_number(given.get("object"), -1.0))
+		if task.place == null or world.objects.list[task.object].used:
+			fault = "open needs an object that is not spent; map says which"
+	elif task.kind == "kill":
+		fault = _mark(task, str(given.get("who", "")), given)
+	if fault != "":
+		return {"error": fault}
+	return tasks.start(task, _within(given.get("limit"), Tasks.LIMIT))
+
+
+## Whom a task is after: a champion, a squad, one enemy by its id, or so many of a kind.
+func _mark(task: Tasks.Task, who: String, given: Dictionary) -> String:
+	var e := world.enemies
+	var slots := []
+	var champion := champions.by_name(who)
+	if given.get("enemy") != null:
+		slots = [report.slot_of(int(_number(given.enemy, -1.0)))].filter(func(i: int) -> bool: return i >= 0)
+	elif champion != null and champions.there(champion):
+		slots = [champion.slot]
+	elif orders.squads.has(who):
+		slots = orders.squads[who].members.keys().filter(func(i: int) -> bool:
+			return e.alive[i] == 1 and e.gen[i] == orders.squads[who].members[i])
+	elif who == Orders.ALL or Content.enemies.has(who):
+		task.who = who
+		task.count = clampi(int(_number(given.get("count"), 10.0)), 1, Tasks.MOST_KILLS)
+		return ""
+	for i: int in slots:
+		task.marked[i] = e.gen[i]
+	task.count = slots.size()
+	return "" if not slots.is_empty() else "kill needs who (a champion there, a squad, a kind or all, with count) or enemy, an id from enemies"
+
+
+func _deal(given: Dictionary) -> Dictionary:
+	if given.get("withdraw", false) is bool and given.get("withdraw", false):
+		return {"done": "withdrawn"} if deals.withdraw() else {"error": "no offer is open"}
+	var gives: Dictionary = given.gives.duplicate() if given.get("gives") is Dictionary else {}
+	if gives.has("truce_seconds"):
+		gives.truce_seconds = clampf(_number(gives.truce_seconds, 0.0), Deals.TRUCE[0], Deals.TRUCE[1])
+	elif int(_number(gives.get("heal_percent"), 0.0)) <= 0 and not (gives.get("card") is bool and gives.card):
+		return {"error": "gives: truce_seconds, heal_percent or card: what they get for it"}
+	var player := 0
+	if given.get("player") != null:
+		if _player(given.player) == null:
+			return {"error": "no such living player; look says who there is"}
+		player = _player(given.player).peer_id
+	return deals.offer(Chat.clean(str(given.get("text", ""))), int(_number(given.get("price"), 0.0)), gives, player,
+		_within(given.get("seconds"), Deals.OPEN))
+
+
+func _gift(given: Dictionary) -> Dictionary:
+	return treasury.gift(_player(given.get("player")), int(_number(given.get("gold"), 0.0)), _number(given.get("heal_percent"), 0.0))
+
+
+func _champion(given: Dictionary) -> Dictionary:
+	var name := Chat.clean(str(given.get("name", "")))
+	var player := _player(given.get("player"))
+	var slot := report.slot_of(int(_number(given.enemy, -1.0))) if given.get("enemy") != null else -1
+	var def: EnemyDef = Content.enemies.get(str(given.get("kind", "")))
+	if slot >= 0 and orders.heeds(slot):
+		def = world.enemies.defs[world.enemies.etype[slot]]
+	var fault := ""
+	if name == "" or name.length() > Champions.NAME_LENGTH:
+		fault = "name: 1 to %d characters" % Champions.NAME_LENGTH
+	elif champions.by_name(name) != null:
+		fault = "there is a champion of that name"
+	elif champions.list.size() >= Champions.MOST or orders.squads.size() >= Orders.MOST_SQUADS:
+		fault = "no more than %d champions at once" % Champions.MOST
+	elif player == null or world.in_flight() or world.run_over:
+		fault = "nobody can come now, or no such living player"
+	elif given.get("enemy") != null and (slot < 0 or not orders.heeds(slot) or world.enemies.elite_of(slot) != null):
+		fault = "that enemy is gone, is an elite or takes no orders"
+	elif def == null or not def.boss.is_empty() or def.speed <= 0.0:
+		fault = "kind: an id from the bestiary that moves and is no boss; or enemy, an id from enemies"
+	elif slot < 0:
+		fault = purse.refusal(def)
+	if fault == "" and not purse.on:
+		purse.take()
+		purse.money = world.director.credits
+		world.director.credits = 0.0
+	var price := Champions.price(def) - (def.cost if slot >= 0 else 0.0) if def != null else 0.0
+	if fault == "" and purse.money < price:
+		fault = "not enough budget: it costs %s, you have %s" % [snappedf(price, 0.1), snappedf(purse.money, 0.1)]
+	if fault != "":
+		return {"error": fault}
+	if slot < 0:
+		slot = world.director.put(def.id, purse.place(player, str(given.get("side", "any")), _number(given.get("distance"), 0.0)))
+		if slot < 0:
+			return {"error": "the map is full"}
+	purse.money -= price
+	var one := champions.name_it(slot, name, clampi(int(_number(given.get("get_away"), 1.0)), 0, 2))
+	memory.settle(name)
+	var kind := str(given.get("order", ""))
+	if kind in Orders.KINDS and kind not in ["move", "patrol"]:
+		orders.give(Champions.squad(one), kind, ORDER_SECONDS[2], player.peer_id if given.has("player") else 0)
+	return {"champion": name, "squad": Champions.squad(one), "budget_left": snappedf(purse.money, 0.1)}
+
+
+func _react(given: Dictionary) -> Dictionary:
+	var name := str(given.get("name", ""))
+	if given.get("forget", false) is bool and given.get("forget", false):
+		return {"done": "forgotten"} if reactions.list.erase(name) else {"error": "no such reaction"}
+	return reactions.add(name, given.when if given.get("when") is Dictionary else {}, given["do"] if given.get("do") is Array else [],
+		_within(given.get("seconds"), REACTION))
+
+
+func _sky(given: Dictionary) -> Dictionary:
+	return sky.turn(str(given.get("weather", "")), _within(given.get("seconds"), Skies.LASTS))
+
+
+func _boss(given: Dictionary) -> Dictionary:
+	return bosses.choose(str(given.get("boss", "")))
+
+
+# --- From match to match ----------------------------------------------------------------
+
+func _remember(given: Dictionary) -> Dictionary:
+	if given.get("forget_all", false) is bool and given.get("forget_all", false):
+		return memory.clear()
+	return memory.note(str(given.get("about", "")), str(given.get("text", "")))
+
+
+func _recall(given: Dictionary) -> Dictionary:
+	if given.get("all_notes", false) is bool and given.get("all_notes", false):
+		return memory.recall([])
+	var names := []
+	if world != null:
+		names = world.players.values().map(func(p: Player) -> String: return Memory.name_of(p.player_name))
+	return memory.recall(names)
+
+
+func _fell(ctx: Dictionary) -> void:
+	tasks.fell()
+	reactions.happened("player_died", {"player": int(ctx.player.id)})
+	var p: Player = world.players.get(ctx.player.id)
+	if p == null:
+		return
+	var how := {"second": int(world.run_time), "planet": str(world.level_info().get("planet", "")), "stage": int(world.level_info().get("stage", 0)) + 1}
+	var slot := int(ctx.attacker.get("id", -1)) if ctx.attacker.get("kind", "") == "enemy" else -1
+	if slot >= 0 and slot < world.enemies.size:
+		how["by"] = world.enemies.defs[world.enemies.etype[slot]].id
+	var near := map.nearest(p.position)
+	if near != "":
+		how["near"] = near
+	memory.died(p.player_name, how)
+
+
+func _write_down(won: bool) -> void:
+	memory.over(won, world.players.values().map(func(p: Player) -> Array: return [p.player_name, p.character, report.taken_by(p.peer_id)]),
+		champions.list.map(func(one: Champions.Champion) -> Dictionary:
+			return {"name": one.name, "kind": one.kind, "grudge_against": Memory.name_of(one.grudge_name)}))
+
+
 ## The living player of an id, or anybody alive if none was named; null if there is none.
 func _player(id: Variant) -> Player:
 	if id != null:
@@ -545,7 +850,7 @@ func _player(id: Variant) -> Player:
 ## "" for one that will not do.
 func _squad_name(given: Variant) -> String:
 	var text := str(given)
-	if text == Orders.ALL or Content.enemies.has(text) or text.length() > 24:
+	if text in [Orders.ALL, Orders.BOSS] or Content.enemies.has(text) or text.length() > 24:
 		return ""
 	return text if RegEx.create_from_string("^[A-Za-z0-9_-]+$").search(text) != null else ""
 

@@ -3,12 +3,14 @@ extends RefCounted
 ## squad, and lasts for a time; the narrowest one counts. Who is under none lives as the game (or another mod) has it.
 ##
 ## Orders are carried out by a behaviour (EnemyDef.behavior), which a kind has only while somebody of it is under one: what
-## was there before is kept, asked for everybody without an order, and put back. Bosses and camps asleep take none.
+## was there before is kept, asked for everybody without an order, and put back. Camps asleep take none; bosses only what is said to them by name.
 
 const KINDS: Array[String] = ["attack", "surround", "flank", "harass", "hold", "fall_back", "move", "patrol"]
 ## These say where to go and nothing else: nobody strikes under them.
 const MEEK: Array[String] = ["fall_back", "move"]
 const ALL := "all"
+## Every boss there is; "all" does not mean them.
+const BOSS := "boss"
 const LOOK_EVERY := 0.25
 const MOST_SQUADS := 24
 ## What we keep in an enemy's memory (EnemyTurn.memory).
@@ -55,6 +57,8 @@ class Squad:
 var world: World
 ## func(text: String, urgent: bool): something the director should hear of.
 var tell := Callable()
+## func(name: String, facts: Dictionary): for reactions.
+var happened := Callable()
 ## "all", "kind:<enemy id>" or "squad:<name>" -> Order.
 var given := {}
 var squads := {}
@@ -77,8 +81,8 @@ func _init(p_world: World) -> void:
 # --- Giving them ----------------------------------------------------------------
 
 static func key_of(who: String) -> String:
-	if who == ALL:
-		return ALL
+	if who in [ALL, BOSS]:
+		return who
 	return ("kind:" if Content.enemies.has(who) else "squad:") + who
 
 
@@ -145,6 +149,13 @@ func heeds(i: int) -> bool:
 	return e.alive[i] == 1 and def.boss.is_empty() and def.speed > 0.0 and not e.posts.has(i) and e.side_of(i) == ""
 
 
+## Whether enemy i is a boss, who listens only to an order to BOSS or to its own kind.
+func is_boss(i: int) -> bool:
+	var e := world.enemies
+	var def := e.defs[e.etype[i]]
+	return e.alive[i] == 1 and not def.boss.is_empty() and def.speed > 0.0 and e.side_of(i) == ""
+
+
 ## The behaviour a kind has without us.
 func own_of(def: EnemyDef) -> Callable:
 	return _own[def.id][0] if _own.has(def.id) else def.behavior
@@ -155,6 +166,8 @@ func order_of(i: int) -> Order:
 	if given.is_empty():
 		return null
 	var e := world.enemies
+	if not e.defs[e.etype[i]].boss.is_empty():
+		return given.get("kind:" + e.defs[e.etype[i]].id, given.get(BOSS))
 	var place: Variant = _squad_of.get(i)
 	if place != null and place[0] == e.gen[i]:
 		var its: Order = given.get("squad:" + str(place[1]))
@@ -216,9 +229,16 @@ func _tally() -> void:
 			squads.erase(squad_name)
 			given.erase("squad:" + squad_name)
 			tell.call("squad %s is wiped out" % squad_name, true)
+			_happened("squad_dead", squad_name)
 		elif not squad.told_half and squad.members.size() * 2 <= squad.formed:
 			squad.told_half = true
 			tell.call("squad %s has lost half of its %d" % [squad_name, squad.formed], true)
+			_happened("squad_half", squad_name)
+
+
+func _happened(event: String, squad_name: String) -> void:
+	if happened.is_valid():
+		happened.call(event, {"squad": squad_name})
 
 
 ## Gives the kinds that need it our behaviour and the others their own back, and keeps those under an order out of swarms.
@@ -229,7 +249,7 @@ func _look() -> void:
 		if e.alive[i] == 0:
 			continue
 		var def := e.defs[e.etype[i]]
-		if order_of(i) != null and heeds(i):
+		if order_of(i) != null and (heeds(i) or is_boss(i)):
 			needed[def.id] = def
 			if e.tactics.on[i] == 1:
 				e.tactics.on[i] = 0
