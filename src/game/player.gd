@@ -713,6 +713,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
+	motor["land_top"] = world.level.layout.land_top if world.level.layout else 0.0
 	motor["drift"] = world.current_at(position)
 	_frame_seq = int(frame[0])
 	motor["time"] = world.platforms.input_time(frame)

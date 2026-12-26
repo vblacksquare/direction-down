@@ -43,9 +43,21 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
 	if shape.is_valid():
 		shape.call(layout, pieces, rules, run_seed)
+	layout.land_top = _land_top(layout)
 	laid = true
 	heights = Level.terrain_heights(layout, parallel)
 	chunks = Level.terrain_chunks(layout, parallel)
+
+
+static func _land_top(of: LevelGenerator.Layout) -> float:
+	var n := of.samples()
+	var from := int(of.outer_half() - of.map_half())
+	var top := -INF
+	for j in range(from, n - from):
+		var row := of.terrain.slice(j * n + from, (j + 1) * n - from)
+		row.sort()
+		top = maxf(top, row[row.size() - 1])
+	return top
 
 
 ## On a thread of its own: wait until `done`, then `finish`.

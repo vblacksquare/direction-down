@@ -70,6 +70,9 @@ const FLIGHT_ACCEL := 30.0
 ## It climbs no higher than this over what is under it, metres; higher up, or over nothing at all, it sinks slowly.
 const FLIGHT_CEILING := 12.0
 const FLIGHT_SETTLE := 2.0
+## With the "flight_over_land" stat the ceiling is measured from the highest ground of the map instead (motor.land_top,
+## buildings do not count). This far over that ceiling is no longer the level but the ship, where it goes by what is under it.
+const FLIGHT_ELSEWHERE := 100.0
 
 # The fog past the border of the map: the deeper, the slower, down to 0 at its full depth.
 ## Heading straight back to the map the fog leaves at least this share of the speed, so nobody gets stuck.
@@ -124,6 +127,8 @@ static func new_state() -> Dictionary:
 		"aim_mult": 1.0,
 		# The share of its speed the ground leaves (Level.ground_mult: water of a tide). Set before every step as well.
 		"ground_mult": 1.0,
+		# The highest ground of the map (LevelGenerator.Layout.land_top). Set before every step as well.
+		"land_top": 0.0,
 		# Carried by a current, m/s (World.current_at). Set before every step, so never sent.
 		"drift": Vector3.ZERO,
 		# How fast this body's own time runs (Player.time_rate): `delta` is already that much. Set before every step too.
@@ -245,18 +250,26 @@ static func flies(stats: Dictionary) -> bool:
 
 
 ## Vertical speed of a body in flight after this step: the keys take it up and down, without them it holds its height.
-static func _fly(body: CharacterBody3D, fall: float, buttons: int, stats: Dictionary, delta: float) -> float:
+static func _fly(body: CharacterBody3D, fall: float, buttons: int, stats: Dictionary, state: Dictionary, delta: float) -> float:
 	var goal := 0.0
 	if buttons & NetConst.BTN_CROUCH:
 		goal = -tuned(stats, "flight_sink")
 	elif buttons & NetConst.BTN_JUMP_HELD:
 		goal = tuned(stats, "flight_climb")
-	if goal >= 0.0:
-		var from := body.position + Vector3.UP * 0.5
-		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (tuned(stats, "flight_ceiling") + 0.5), 1)
-		if body.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-			goal = -FLIGHT_SETTLE
+	if goal >= 0.0 and _too_high(body, stats, state):
+		goal = -FLIGHT_SETTLE
 	return move_toward(fall, goal, tuned(stats, "flight_accel") * delta)
+
+
+static func _too_high(body: CharacterBody3D, stats: Dictionary, state: Dictionary) -> bool:
+	var ceiling := tuned(stats, "flight_ceiling")
+	if float(stats.get("flight_over_land", 0.0)) > 0.0:
+		var over := body.position.y - float(state.get("land_top", 0.0)) - ceiling
+		if over < FLIGHT_ELSEWHERE:
+			return over >= 0.0
+	var from := body.position + Vector3.UP * 0.5
+	var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * (ceiling + 0.5), 1)
+	return body.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 ## state: see new_state(). `backs` returns the enemies' backs (BackField, or null); it is called only while
@@ -359,7 +372,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		state["air_jumps"] = 0
 		state["coyote_time"] = 0.0 if flying else tuned(stats, "coyote_time")
 	elif flying:
-		v.y = _fly(body, v.y, buttons, stats, delta)
+		v.y = _fly(body, v.y, buttons, stats, state, delta)
 		state["jump_buffer"] = 0.0
 	else:
 		v.y -= tuned(stats, "gravity") * delta

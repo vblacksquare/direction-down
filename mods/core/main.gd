@@ -394,6 +394,8 @@ func _register_stats() -> void:
 	api.stat({"id": "flight", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	# How high over the ground it gets, how fast it climbs and sinks (PlayerMotor.TUNING).
 	api.stat({"id": "flight_ceiling", "group": "movement", "default": PlayerMotor.FLIGHT_CEILING, "min": 1.0, "unit": "UNIT_METRES"})
+	# > 0: that height is counted from the highest ground of the map, not from what is under the body.
+	api.stat({"id": "flight_over_land", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
 	api.stat({"id": "flight_climb", "group": "movement", "default": PlayerMotor.FLIGHT_CLIMB, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
 	api.stat({"id": "flight_sink", "group": "movement", "default": PlayerMotor.FLIGHT_SINK, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
