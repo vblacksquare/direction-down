@@ -47,29 +47,29 @@ static func register(api: ModApi) -> void:
 	_card(api, "proud_shield", "green", {"damage_bonus": _proud}, {"bonus": [25.0, 25.0, "%"]})
 	_card(api, "heavy_stance", "green", {"guard": _stance},
 		{"share": [20.0, 20.0, "%"], "cap": [60.0, 0.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
-	_card(api, "oath_banner", "green", {"tick": _banner},
-		{"bonus": [15.0, 15.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"],
+	_card(api, "oath_banner", "epic", {"tick": _banner},
+		{"bonus": [22.0, 22.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"],
 			"time": [15.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "shattering_wall", "green", {"guard": _wall_seen, "hurt": _wall_broken, "tick": _wall_raised},
-		{"barrier": [15.0, 15.0], "damage": [50.0, 50.0], "radius": [6.0, 0.0, "UNIT_METRES"], "time": [1.0, 0.0, "UNIT_SECONDS"],
+	_card(api, "shattering_wall", "epic", {"guard": _wall_seen, "hurt": _wall_broken, "tick": _wall_raised},
+		{"barrier": [22.0, 22.0], "damage": [75.0, 75.0], "radius": [6.0, 0.0, "UNIT_METRES"], "time": [1.0, 0.0, "UNIT_SECONDS"],
 			"wait": [8.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
 	_card(api, "citadel", "red", {"tick": _citadel},
-		{"barrier": [60.0, 60.0], "below": [50.0, 0.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"],
-			"stun": [1.5, 0.0, "UNIT_SECONDS"], "time": [8.0, 0.0, "UNIT_SECONDS"], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "storm_ring", "red", {"tick": _ring},
-		{"damage": [12.0, 12.0], "most": [3.0, 0.0], "radius": [9.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
-	_card(api, "last_bastion", "red", {"guard": _bastion}, {"share": [25.0, 0.0, "%"]}, {"stats": {"max_health": 60.0}})
-	_card(api, "overflowing_chalice", "red", {"heal": _chalice},
-		{"cap": [80.0, 80.0], "time": [8.0, 0.0, "UNIT_SECONDS"]}, {"stats": {"lifesteal": 5.0, "spell_lifesteal": 5.0}})
+		{"barrier": [120.0, 120.0], "below": [60.0, 0.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"],
+			"stun": [2.5, 0.0, "UNIT_SECONDS"], "time": [8.0, 0.0, "UNIT_SECONDS"], "wait": [22.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "storm_ring", "epic", {"tick": _ring},
+		{"damage": [9.0, 9.0], "most": [3.0, 0.0], "radius": [9.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
+	_card(api, "last_bastion", "red", {"guard": _bastion}, {"share": [15.0, 0.0, "%"]}, {"stats": {"max_health": 100.0}})
+	_card(api, "overflowing_chalice", "epic", {"heal": _chalice},
+		{"cap": [55.0, 55.0], "time": [8.0, 0.0, "UNIT_SECONDS"]}, {"stats": {"lifesteal": 4.0, "spell_lifesteal": 4.0}})
 	_card(api, "point_defense", "red", {"tick": _point_defense},
-		{"shots": [1.0, 1.0], "damage": [15.0, 15.0], "reach": [14.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
+		{"shots": [2.0, 2.0], "damage": [35.0, 35.0], "reach": [14.0, 0.0, "UNIT_METRES"], "wait": [0.4, 0.0, "UNIT_SECONDS"]})
 	_card(api, "stone_guard", "red", {"hurt": _guard_called},
-		{"time": [20.0, 0.0, "UNIT_SECONDS"], "guards": [1.0, 1.0], "health": [300.0, 0.0, "%"], "pull": [4.0, 0.0],
-			"wait": [40.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "waxed_cloak", "red", {"afflict": _cloak},
-		{"charges": [1.0, 1.0], "barrier": [20.0, 20.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
-		{"stats": {"max_health": 40.0, "control_resist": 25.0}})
+		{"time": [25.0, 0.0, "UNIT_SECONDS"], "guards": [1.0, 1.0], "health": [500.0, 0.0, "%"], "pull": [4.0, 0.0],
+			"wait": [30.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "waxed_cloak", "epic", {"afflict": _cloak},
+		{"charges": [1.0, 1.0], "barrier": [14.0, 14.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
+		{"stats": {"max_health": 30.0, "control_resist": 15.0}})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,

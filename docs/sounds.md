@@ -70,7 +70,7 @@ Every file is about equally loud; `volume_db` puts it in its place. The place is
 |---|---|
 | −9 to −12 | the boss, the end of the run, the player's death, `pickup_yellow` |
 | −10 | `ship_strike`, `ship_liftoff` |
-| −13 to −15 | `spear_hit`, `hit_crit`, `hurt`, golems, `wisp_death`, chests, `pickup_green`, `pickup_red`, `ally_died` |
+| −13 to −15 | `spear_hit`, `hit_crit`, `hurt`, golems, `wisp_death`, chests, `pickup_green`, `pickup_epic`, `pickup_red`, `ally_died` |
 | −16 to −21 | weapons, `hit`, `kill`, spiders, shots, barrels, `barrier_*`, `chain_arc`, pauses |
 | −22 to −28 | status effects, landings and jumps, `slide`, `low_health`, `gold`, `ui_click`, `ability_ready`, `blood_debt`, `ui_card`, the structures' voices at the structure (further off they fall away), `watch_hold` |
 | −30 to −36 | `step`, `ui_hover`, `ui_slider`, the loops of the place (calls −25 to −28) |
@@ -249,7 +249,7 @@ Their moment of use was there already (`altar_use`, `trade_use`).
 | `chest_open`, `barrel_break`, `crate_break` | a chest opens, a barrel or a crate breaks (`MapObjectDef.sound`) | 3 each |
 | `altar_use` | an altar takes a price (`MapObjectDef.sound`) | 2 |
 | `item_drop`, `gold` | an item lands; the player's gold grows | 2, 4 |
-| `pickup_white`, `_green`, `_red`, `_yellow` | an item is picked up: the rarer, the longer the run of notes | 1 each |
+| `pickup_white`, `_green`, `_epic`, `_red`, `_yellow` | an item is picked up: the rarer, the longer the run of notes | 1 each |
 | `hud_message` (`chest_denied`) | a message for the player, such as not enough gold | 1 |
 | `ally_died`, `pause`, `countdown_tick`, `run_won`, `run_lost` | the HUD's news; the ticks count down to the end of a pause | 1 each |
 | `toast` | a player joins or leaves (and for mods) | 1 |

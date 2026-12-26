@@ -293,8 +293,9 @@ Somewhere on each planet stand two terminals of the ancients, each with three ca
 takes a copy of a card and gives another of the same rarity. Cards come in packs: stat cards, "Жатва"
 (what happens on a hit and on a kill), "На краю" (power for taking risks), "Арсенал" (rockets, mines and shards),
 "Реквием" (souls, songs and the risen dead), "Бастион" (blows put out and given back), "Реликвии" (old things with a
-will of their own) and the vows (each gives one thing and takes another). Each has 23 or 24 cards, seven of them
-legendary: those change how one plays rather than add to a number. A chest draws the pack first, each with the same chance, then a card inside it.
+will of their own) and the vows (each gives one thing and takes another). Cards are common, uncommon, epic or
+legendary. Each pack has 23 or 24 of them, four legendary and five epic ones: a legendary card is rare and changes how
+one plays. A chest draws the pack first, each with the same chance, then a card inside it.
 In the lobby every player switches packs off for themself: what they open gives no card of those, while enemies and the
 terminals carry the packs that at least one player has on. That page (`src/client/pack_picker.gd`) says how each pack
 plays, how many cards of each rarity it has and which are its legendary ones, and opens the pack's cards in full.

@@ -1,8 +1,8 @@
 extends RefCounted
 ## The base pack: cards that only raise the standard stats. Balanced after Risk of Rain 2, per copy and
 ## stacking linearly: a white card is about +10-25% of one thing, a green one is worth about two whites,
-## a red one about four or something no white card gives. Weights of the rarities are the usual ones.
-## The red ones of the second row tie one stat to another (LINKS): still only stats, but each asks for a build of its own.
+## an epic one about three. Weights of the rarities are the usual ones.
+## The red (legendary) ones tie one stat to another (LINKS): still only stats, but each asks for a build of its own.
 ## Cards nobody notices having, and those that are only another card's stat with a bigger number, are in the archive.
 
 const PACK := "base"
@@ -25,6 +25,7 @@ func register() -> void:
 	api.pack({"id": PACK, "always": true})
 	_white()
 	_green()
+	_epic()
 	_red()
 	_archive()
 	# After other mods' handlers: what they make of the stats counts for the links too.
@@ -59,18 +60,21 @@ func _green() -> void:
 	_card("leech_filter", "green", {"lifesteal": 4.0, "spell_lifesteal": 4.0})
 	_card("jump_implant", "green", {"extra_jumps": 1.0}, false)
 	_card("lucky_chip", "green", {"luck": 0.3}, false)
-	_card("clear_head", "green", {"cooldown_pct": -12.0, "mana_cost_pct": -15.0}, false)
-	_card("reaper_optics", "green", {"crit_chance": 8.0, "lifesteal": 3.0, "spell_lifesteal": 3.0})
+
+
+func _epic() -> void:
+	_card("clear_head", "epic", {"cooldown_pct": -17.0, "mana_cost_pct": -20.0}, false)
+	_card("reaper_optics", "epic", {"crit_chance": 12.0, "lifesteal": 4.5, "spell_lifesteal": 4.5})
+	_card("executioner_eye", "epic", {"crit_chance": 8.0, "crit_mult": 0.7})
+	_card("blood_circuit", "epic", {"lifesteal": 7.0, "spell_lifesteal": 7.0})
+	_card("fate_core", "epic", {"luck": 0.7}, false)
 
 
 func _red() -> void:
-	_card("executioner_eye", "red", {"crit_chance": 10.0, "crit_mult": 1.0})
-	_card("blood_circuit", "red", {"lifesteal": 10.0, "spell_lifesteal": 10.0})
-	_card("fate_core", "red", {"luck": 1.0}, false)
-	_linked(KINETIC, {"move_speed_pct": 20.0}, {"per": [0.8, 0.8, "%"]}, true)
-	_linked(BLOOD, {"max_health": 100.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.0, 2.0, "%"]})
-	_linked(NERVES, {"attack_speed_pct": 20.0}, {"per": [0.6, 0.6, "%"]})
-	_linked(FACES, {"damage_pct": 5.0}, {"per": [1.0, 1.0, "%"], "most": [40.0, 0.0]})
+	_linked(KINETIC, {"move_speed_pct": 30.0}, {"per": [1.0, 1.0, "%"]}, true)
+	_linked(BLOOD, {"max_health": 150.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.5, 2.5, "%"]})
+	_linked(NERVES, {"attack_speed_pct": 35.0}, {"per": [1.0, 1.0, "%"]})
+	_linked(FACES, {"damage_pct": 10.0}, {"per": [1.5, 1.5, "%"], "most": [40.0, 0.0]})
 
 
 func _linked(id: String, stats: Dictionary, values: Dictionary, enemy_allowed := false) -> void:

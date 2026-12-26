@@ -63,32 +63,32 @@ static func register(api: ModApi) -> void:
 		{"hit_effects": {"bleed": 1}})
 	_card(api, "concussion_charge", "green", {"hit": _concussion},
 		{"chance": [10.0, 0.0, "%"], "time": [0.5, 0.5, "UNIT_SECONDS"]}, {"enemy_allowed": false, "hit_effects": {"stun": 1}})
-	_card(api, "red_harvest", "green", {"hit": _serrated, "kill": _red_harvest},
-		{"chance": [15.0, 0.0, "%"], "dps": [5.0, 5.0], "share": [12.0, 12.0, "%"], "radius": [4.0, 0.0, "UNIT_METRES"]},
+	_card(api, "red_harvest", "epic", {"hit": _serrated, "kill": _red_harvest},
+		{"chance": [15.0, 0.0, "%"], "dps": [5.0, 5.0], "share": [18.0, 18.0, "%"], "radius": [4.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false, "hit_effects": {"bleed": 1}})
-	_card(api, "leech_vines", "green", {"tick": _vines},
-		{"vines": [1.0, 1.0], "damage": [8.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
+	_card(api, "leech_vines", "epic", {"tick": _vines},
+		{"vines": [1.0, 1.0], "damage": [12.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
 			"wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
-	_card(api, "catalyst", "red", {"hit": _catalyst},
-		{"chance": [35.0, 0.0, "%"], "damage": [60.0, 60.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [0.6, 0.0, "UNIT_SECONDS"]}, {"hit_effects": {"burn": 1, "poison": 1, "bleed": 1}})
-	_card(api, "storm_heart", "red", {"kill": _storm},
-		{"chance": [25.0, 25.0, "%"], "damage": [30.0, 0.0], "jumps": [4.0, 0.0], "reach": [10.0, 0.0, "UNIT_METRES"]},
+	_card(api, "catalyst", "epic", {"hit": _catalyst},
+		{"chance": [35.0, 0.0, "%"], "damage": [45.0, 45.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [0.6, 0.0, "UNIT_SECONDS"]}, {"hit_effects": {"burn": 1, "poison": 1, "bleed": 1}})
+	_card(api, "storm_heart", "epic", {"kill": _storm},
+		{"chance": [18.0, 18.0, "%"], "damage": [30.0, 0.0], "jumps": [4.0, 0.0], "reach": [10.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
-	_card(api, "funeral_bell", "red", {"kill": _bell},
-		{"every": [10.0, 0.0], "damage": [100.0, 100.0], "radius": [9.0, 0.0, "UNIT_METRES"],
+	_card(api, "funeral_bell", "epic", {"kill": _bell},
+		{"every": [10.0, 0.0], "damage": [70.0, 70.0], "radius": [9.0, 0.0, "UNIT_METRES"],
 			"time": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "winter_heart", "red", {"kill": _winter_fed, "tick": _winter},
-		{"damage": [9.0, 9.0], "step": [1.5, 0.0, "UNIT_METRES"], "most": [10.0, 0.0, "UNIT_METRES"],
-			"hold": [4.0, 0.0, "UNIT_SECONDS"], "wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+		{"damage": [18.0, 18.0], "step": [2.0, 0.0, "UNIT_METRES"], "most": [14.0, 0.0, "UNIT_METRES"],
+			"hold": [6.0, 0.0, "UNIT_SECONDS"], "wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "moon_sickle", "red", {"kill": _sickle},
-		{"kills": [4.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [90.0, 90.0], "reach": [22.0, 0.0, "UNIT_METRES"],
+		{"kills": [3.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [170.0, 170.0], "reach": [22.0, 0.0, "UNIT_METRES"],
 			"wait": [2.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "corpse_flower", "red", {"kill": _flower},
-		{"heal": [3.0, 3.0, "%"], "dps": [8.0, 8.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+		{"heal": [5.0, 5.0, "%"], "dps": [20.0, 20.0], "radius": [7.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
 			"wait": [5.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "shared_agony", "red", {"hit": _agony, "tick": _agony_paid},
-		{"share": [35.0, 35.0, "%"], "bound": [4.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+		{"share": [60.0, 60.0, "%"], "bound": [6.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
 			"wait": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	api.stat({"id": TALLY, "group": "body", "default": 0.0, "min": 0.0})
 	api.on("stats.compute", _count_tally)

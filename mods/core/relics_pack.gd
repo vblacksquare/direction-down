@@ -26,8 +26,8 @@ const MOST_CACHES := 12
 ## The rings count what one enemy has taken from the owner within so many seconds.
 const RING_WINDOW := 1.0
 ## What the parcel holds, by the rarity's weight, and what a card opens into in the bloom.
-const PARCEL_ODDS := {"white": 60.0, "green": 35.0, "red": 5.0}
-const BLOOMS := {"white": "green", "green": "red"}
+const PARCEL_ODDS := {"white": 60.0, "green": 25.0, "epic": 40.0 / 3.0, "red": 5.0 / 3.0}
+const BLOOMS := {"white": "green", "green": "epic", "epic": "red"}
 ## Seconds the hollow ring stays open.
 const HOLE := 0.7
 
@@ -57,30 +57,30 @@ static func register(api: ModApi) -> void:
 	_card(api, "rime_ring", "green", {"hit": _rime},
 		{"need": [120.0, 0.0], "damage": [120.0, 120.0], "time": [1.5, 0.0, "UNIT_SECONDS"], "radius": [4.0, 0.0, "UNIT_METRES"],
 			"wait": [10.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "false_bottom", "green", {"loot": _bottom}, {"chance": [15.0, 15.0, "%"]})
+	_card(api, "false_bottom", "epic", {"loot": _bottom}, {"chance": [22.0, 22.0, "%"]})
 	_card(api, "twin_idol", "green", {"tick": _twins, "damage_bonus": _twinned},
 		{"bonus": [3.0, 3.0, "%"], "most": [12.0, 0.0]})
 	_card(api, "beggars_crown", "green", {"hit": _alms, "hurt": _spill},
 		{"chance": [20.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [8.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, PARCEL, "green", {}, {"cards": [1.0, 1.0]})
-	_card(api, "hollow_ring", "green", {"hit": _hollow},
-		{"need": [120.0, 0.0], "damage": [90.0, 90.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [10.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "hollow_ring", "epic", {"hit": _hollow},
+		{"need": [120.0, 0.0], "damage": [135.0, 135.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [10.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
-	_card(api, PAGE, "red", {}, {"copies": [1.0, 1.0]})
-	_card(api, "rust_mite", "red", {"hit": _rust}, {"armor": [2.0, 2.0], "cap": [60.0, 0.0]})
+	_card(api, PAGE, "red", {}, {"copies": [2.0, 2.0]})
+	_card(api, "rust_mite", "epic", {"hit": _rust}, {"armor": [2.0, 2.0], "cap": [40.0, 0.0]})
 	_card(api, "hungry_moons", "red", {"tick": _moons},
-		{"moons": [1.0, 1.0], "damage": [80.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [25.0, 0.0, "UNIT_METRES"],
+		{"moons": [2.0, 2.0], "most": [12.0, 0.0], "damage": [120.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [25.0, 0.0, "UNIT_METRES"],
 			"wait": [3.0, 0.0, "UNIT_SECONDS"], "meal": [60.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "traitors_ring", "red", {"hit": _betray},
-		{"chance": [6.0, 6.0, "%"], "time": [15.0, 0.0, "UNIT_SECONDS"], "bonus": [200.0, 0.0, "%"], "most": [3.0, 0.0]})
-	_card(api, "mad_censer", "red", {"ability": _censer}, {"damage": [60.0, 60.0], "gifts": [5.0, 0.0], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, BLOOM, "red", {}, {"cards": [2.0, 2.0]})
-	_card(api, "coin_storm", "red", {"hit": _coins, "kill": _coin_back},
-		{"share": [60.0, 60.0, "%"], "cost": [1.0, 0.0], "keep": [25.0, 0.0], "gold": [2.0, 0.0]})
+		{"chance": [10.0, 10.0, "%"], "time": [25.0, 0.0, "UNIT_SECONDS"], "bonus": [200.0, 0.0, "%"], "most": [5.0, 0.0]})
+	_card(api, "mad_censer", "red", {"ability": _censer}, {"damage": [110.0, 110.0], "gifts": [5.0, 0.0], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
+	_card(api, BLOOM, "epic", {}, {"cards": [1.0, 1.0]})
+	_card(api, "coin_storm", "epic", {"hit": _coins, "kill": _coin_back},
+		{"share": [45.0, 45.0, "%"], "cost": [1.0, 0.0], "keep": [25.0, 0.0], "gold": [2.0, 0.0]})
 	api.map_object({"id": CACHE, "count": 0, "placement": "ground", "model": "models/chest.glb", "mark": "chest",
 		"sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.3, 0.2, 0.12),
 		"trim": Color(0.75, 0.58, 0.25), "roll_tier": "key", "rarity": "green",
-		"rarities": {"white": 55.0, "green": 38.0, "red": 7.0}, "can_use": _can_open})
+		"rarities": {"white": 55.0, "green": 86.0 / 3.0, "epic": 14.0, "red": 7.0 / 3.0}, "can_use": _can_open})
 	api.on("level.changed", _hide_caches)
 	api.on("run.started", _hide_caches)
 	api.on("level.changed", _copy_cards)
@@ -217,7 +217,7 @@ static func _moons(t: ItemTriggers.Trigger) -> void:
 	if foes.is_empty():
 		return
 	notes["rest"] = now + t.value("wait")
-	for k in mini(int(t.value("moons")), 8):
+	for k in mini(int(t.value("moons")), int(t.value("most"))):
 		var body: Dictionary = foes[k % foes.size()]
 		var seconds := 0.9 + 0.1 * k + at.distance_to(t.world.ref_pos(body)) / 20.0
 		t.seek("seeker_moon", at, body, seconds, func(there: Vector3, _body: Dictionary) -> void:

@@ -16,8 +16,8 @@ static func register(api: ModApi) -> void:
 	api.map_object(_with(stone, {"id": "terminal", "count": 2, "model": "models/terminal.glb", "voice": "voice_terminal",
 		"body_size": Vector3(4.9, 6.0, 4.8), "glow": Color(0.06, 0.9, 0.72), "lamp": Vector3(-1.05, 1.7, -2.19), "lamp_reach": 0.7,
 		"color": Color(0.43, 0.44, 0.44), "trim": Color(0.55, 0.47, 0.34), "paints": {"steel": Altars.STEEL}, "uses": 3, "roll_tier": "terminal",
-		"params": {"offers": 3, "rarities": {"white": 70.0, "green": 25.0, "red": 5.0},
-			"prices": {"white": 30.0, "green": 65.0, "red": 150.0}},
+		"params": {"offers": 3, "rarities": {"white": 70.0, "green": 55.0 / 3.0, "epic": 10.0, "red": 5.0 / 3.0},
+			"prices": {"white": 30.0, "green": 65.0, "epic": 100.0, "red": 150.0}},
 		"on_use": _stock, "choices": _terminal_choices, "choose": _buy, "hint": _terminal_hint,
 		"report": _terminal_report}))
 	api.map_object(_with(stone, {"id": "exchanger", "count": 1, "model": "models/exchanger.glb", "voice": "voice_exchanger",

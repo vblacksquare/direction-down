@@ -23,7 +23,7 @@ static func register(api: ModApi) -> void:
 		"attack_speed_pct": STEP})
 	api.effect({"id": "haste", "color": Color(0.55, 1.0, 0.85), "priority": 1, "duration": 3.0, "max_stacks": 200,
 		"move_speed_pct": STEP})
-	api.effect({"id": "open_throttle", "color": COLOR, "priority": 3, "duration": 5.0, "stats": {"attack_speed_pct": 30.0},
+	api.effect({"id": "open_throttle", "color": COLOR, "priority": 3, "duration": 5.0, "stats": {"attack_speed_pct": 50.0},
 		"buff": true})
 	# --- White ---
 	_card(api, "last_breath", "white", {"damage_bonus": _last_breath},
@@ -52,34 +52,34 @@ static func register(api: ModApi) -> void:
 	# A price for power, all in its stats.
 	api.item({"id": "overload_pact", "pack": PACK, "rarity": "green", "enemy_allowed": false,
 		"stats": {"damage_pct": 35.0, "max_health": -15.0}})
-	_card(api, "blood_price", "green", {"ability": _blood_price},
-		{"damage": [35.0, 35.0], "radius": [6.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
+	_card(api, "blood_price", "epic", {"ability": _blood_price},
+		{"damage": [52.0, 52.0], "radius": [7.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
 	# The same card for every primary attack: a spear more to throw, or a weaker shot that follows by itself.
 	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
 		"stats": {"extra_rounds": 1.0}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
-	_card(api, "static_soles", "green", {"tick": _soles, "hit": _discharge},
-		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [35.0, 35.0], "most": [4.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
+	_card(api, "static_soles", "epic", {"tick": _soles, "hit": _discharge},
+		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [52.0, 52.0], "most": [5.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	_card(api, "undertow", "green", {"tick": _undertow},
 		{"damage": [35.0, 35.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "echo_coil", "red", {"ability": _echo},
-		{"chance": [30.0, 30.0, "%"], "most": [3.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "berserk_core", "red", {"damage_bonus": _berserk}, {"bonus": [8.0, 8.0, "%"], "step": [10.0, 0.0, "%"]})
-	_card(api, "last_stand", "red", {"dying": _last_stand},
-		{"health": [25.0, 25.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [60.0, 0.0, "UNIT_SECONDS"]},
+		{"chance": [55.0, 55.0, "%"], "most": [4.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "berserk_core", "epic", {"damage_bonus": _berserk}, {"bonus": [6.0, 6.0, "%"], "step": [10.0, 0.0, "%"]})
+	_card(api, "last_stand", "epic", {"dying": _last_stand},
+		{"health": [18.0, 18.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [80.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "open_throttle", "red", {"kill": _throttle, "tick": _throttled},
-		{"kills": [8.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [5.0, 5.0, "UNIT_SECONDS"], "speed": [30.0, 0.0, "%"],
+		{"kills": [6.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [7.0, 7.0, "UNIT_SECONDS"], "speed": [50.0, 0.0, "%"],
 			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [20.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "afterburner", "red", {"ability": _afterburner},
-		{"dashes": [2.0, 0.0], "damage": [80.0, 80.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
+	_card(api, "afterburner", "epic", {"ability": _afterburner},
+		{"dashes": [2.0, 0.0], "damage": [55.0, 55.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "falling_star", "red", {"land": _star_fell},
-		{"damage": [100.0, 100.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [6.0, 0.0, "UNIT_METRES"]},
-		{"enemy_allowed": false, "stats": {"jump_height": 1.5}})
+		{"damage": [180.0, 180.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [8.0, 0.0, "UNIT_METRES"]},
+		{"enemy_allowed": false, "stats": {"jump_height": 2.0}})
 	_card(api, "stopped_heart", "red", {"guard": _heart_waits, "hurt": _heart_owes, "tick": _heart_pays, "kill": _heart_forgives},
-		{"share": [50.0, 0.0, "%"], "time": [5.0, 0.0, "UNIT_SECONDS"], "forgiven": [15.0, 15.0]}, {"enemy_allowed": false})
+		{"share": [70.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]}, {"enemy_allowed": false})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
