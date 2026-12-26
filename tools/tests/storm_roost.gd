@@ -65,6 +65,18 @@ func _check_registry() -> void:
 	_check("the mother is a mini-boss nobody else brings", [mother.is_mini(), mother.weight], [true, 0.0])
 	_check("... named, and the clutches too", [tr("ENEMY_STORM_MOTHER"), tr("OBJECT_STORM_CLUTCH_NAME")],
 		["Мать гнездовья", "кладка"])
+	_check("weather of its own odds: more storms", WeatherClock.chances(_planet).storm > WeatherClock.chances(null).storm,
+		true)
+	_check("three moods", Content.planet_moods.values().filter(func(m: PlanetMoodDef) -> bool:
+		return m.planet == ID).size(), 3)
+	var heard := Content.ambiences.values().filter(func(d: AmbienceDef) -> bool:
+		return d.belongs(ID, _planet.ambience, "clear", 3.0)).map(func(d: AmbienceDef) -> String: return d.id)
+	_check("it sounds of the wind and the storm under it",
+		["roost_wind", "roost_thunder"].filter(func(i: String) -> bool: return i not in heard), [])
+	_check("... and nothing of a meadow", ["field", "growth", "insects", "bird"].filter(func(i: String) -> bool:
+		return i in heard), [])
+	_check("who lives there is known", _planet.fauna.keys().all(func(i: String) -> bool: return Content.enemies.has(i)),
+		true)
 	_check("the other planets have no clutches", Content.map_objects[Clutches.CLUTCH].planets, [ID])
 	for id: String in ["roost_arrival", "roost_stone"]:
 		var record: RecordDef = Content.records[id]

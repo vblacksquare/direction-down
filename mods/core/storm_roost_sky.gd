@@ -27,6 +27,7 @@ static func register(api: ModApi, planet: String) -> void:
 			land.visible = false
 		var sky := _Sky.new()
 		sky.map_half = level.layout.map_half()
+		sky.air_color = level.air.fog_color
 		level.add_child(sky))
 
 
@@ -44,6 +45,8 @@ class _Sky:
 	const ROUND := 110.0
 	const SPAN := 46.0
 
+	## The colour of the air of this run.
+	var air_color := Color(0.24, 0.29, 0.38)
 	## Half the side of the map: past it the sea of cloud begins.
 	var map_half := 0.0
 	var _materials: Array[ShaderMaterial] = []
@@ -69,6 +72,10 @@ class _Sky:
 		var look := ShaderMaterial.new()
 		look.shader = _rags_shader() if top > 0.5 else Cloud
 		look.set_shader_parameter("top", top)
+		# The sea takes the colour of the air over it, whatever the mood of the run.
+		look.set_shader_parameter("haze", air_color)
+		look.set_shader_parameter("deep", air_color * 0.84)
+		look.set_shader_parameter("crest", Color(air_color.r * 1.95, air_color.g * 1.88, air_color.b * 1.76))
 		look.set_shader_parameter("swell", swell)
 		look.set_shader_parameter("map_half", map_half)
 		look.set_shader_parameter("rise", SEA_Y - FLOOR_Y if swell > 0.0 else 0.0)
