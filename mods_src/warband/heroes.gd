@@ -48,7 +48,7 @@ const KNOWN := {
 		# Shooters on every side of her, so that one sweep of the beam never gets two, but seldom a volley: up there she is in
 		# everybody's line of fire. The rest let her spend her mana, and those who only bite are of little use.
 		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 1.5,
-		"sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.6}},
+		"sends": {Kind.Role.BITE: 0.5, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.6}},
 }
 
 ## A wider blow than this cannot be stood clear of: the warband would have no formation left.
