@@ -7,7 +7,7 @@ const TreantFx := preload("treant_fx.gd")
 const STONE := Color(0.2, 0.215, 0.23)
 const DUST := Color(0.36, 0.37, 0.38, 0.55)
 ## The pale light of the sky through a hole in the vault, the only time it is seen down here.
-const DAY := Color(0.72, 0.8, 0.9, 0.1)
+const DAY := Color(0.72, 0.8, 0.9, 0.045)
 ## How high the ceiling is for what falls from it, metres.
 const HIGH := 28.0
 
@@ -63,7 +63,7 @@ static func opened(world: World, data: Dictionary) -> void:
 	fallen(world, data)
 	for i in (data.points as Array).size():
 		if i % 2 == 0:
-			_shaft(world, data.points[i], 1.6, 3.0)
+			_shaft(world, data.points[i], 0.8, 2.0)
 
 
 ## Dust runs along the floor into its mouth.
@@ -103,7 +103,7 @@ static func dies(world: World, death: Dictionary) -> bool:
 			TreantFx._shake(world, p, 0.6, 50.0))
 	later.after(3.0, func() -> void:
 		Sfx.play("pillar_crack", -4.0)
-		_shaft(world, at, 6.0 * size, 7.0)
+		_shaft(world, at, 4.5 * size, 7.0)
 		_shaft(world, at, 1.1 * size, 7.0)
 		_burst(world, at, 8.0 * size, 40)
 		TreantFx._shake(world, at, 1.0, TreantFx.FELT))
