@@ -18,8 +18,10 @@ const FLAT := 48.0
 
 var _mod: ModBase
 var _p: Player
-## What the player has been dealt, and by which attacks: [run time, attack id or "", amount].
+## What the player has been dealt, and by which attacks: [run time, attack id or "", amount]; and how many shots have hit, which
+## the fire they leave does not count as.
 var _hits: Array = []
+var _shot_hits := 0
 ## Shots of enemies: [run time, slot]; attacks of bosses: [id, telegraph].
 var _shots: Array = []
 var _casts: Array = []
@@ -39,10 +41,11 @@ func _register() -> void:
 	Hooks.on("damage.before", func(ctx: Dictionary) -> void:
 		if ctx.target.kind == "player":
 			_hits.append([_world.run_time, str(ctx.tags.get("enemy_attack", "")), ctx.amount])
+			_shot_hits += 1 if ctx.tags.has("projectile") else 0
 			ctx.amount = 0.001)
 	Hooks.on("projectile.launch", func(ctx: Dictionary) -> void:
 		if not ctx.by_player and ctx.owner.get("kind", "") == "enemy":
-			_shots.append([_world.run_time, ctx.owner.id, ctx.projectile]), 1000)
+			_shots.append([_world.run_time, ctx.owner.id, ctx.projectile, ctx.velocity.length()]), 1000)
 	Hooks.on("enemy.telegraph", func(ctx: Dictionary) -> void: _casts.append([str(ctx.attack), ctx.telegraph]), 1000)
 
 
@@ -69,6 +72,12 @@ func _run() -> void:
 	_check_lead()
 	_check_volley()
 	_check_aloft()
+	_check_soaring()
+	_check_dancer()
+	_check_airburst()
+	_check_under_a_soaring_hero()
+	_check_raised_numbers()
+	_check_elites()
 	_check_variations()
 	_check_boss_choice()
 	_check_boss_places()
@@ -202,8 +211,9 @@ func _check_variations() -> void:
 				var now: String = (Content.items[other] as ItemDef).ability
 				_check("%s with %s has it, and is not open while it is ready" % [hero, other],
 					[_foe().carried(id), _foe().ready_in(id) <= 0.35, _foe().open], [now, true, false])
-				_p.ability_state[now][0] = 0
-				_p.ability_state[now][1] = 9.0
+				for answer: String in _foe().profile.answers:
+					_p.ability_state[_foe().carried(answer)][0] = 0
+					_p.ability_state[_foe().carried(answer)][1] = 9.0
 				_ticks(1)
 				_check("... and is open while it is away", _foe().open, true)
 	_fresh("ruda")
@@ -256,7 +266,10 @@ func _check_open() -> void:
 	_p.ability_state.spear_throw[0] = 0
 	_p.ability_state.spear_throw[1] = 9.0
 	_ticks(12)
-	_check("a hero without his spear is open", _foe().open, true)
+	_check("a hero without his spear still has his lightning", _foe().open, false)
+	_p.mana = 0.0
+	_ticks(12)
+	_check("... and is open once there is no mana for it", _foe().open, true)
 	_check("... and rushed at once", _squad().strikes(), true)
 
 
@@ -394,7 +407,8 @@ func _check_dodge() -> void:
 			# It runs straight at a hero who is open.
 			_ticks(20, func(_n: int) -> void:
 				_p.ability_state.spear_throw[0] = 0
-				_p.ability_state.spear_throw[1] = 9.0)
+				_p.ability_state.spear_throw[1] = 9.0
+				_p.mana = 0.0)
 			var e := _world.enemies
 			var from := _p.position + Vector3(0.0, 1.4, 0.0)
 			var at := e.center_of(i)
@@ -417,16 +431,21 @@ func _check_lead() -> void:
 		_fresh("navij", with == 1)
 		_line("wisp", 6, 18.0)
 		_ticks(60)
-		_hits.clear()
+		_shot_hits = 0
 		_shots.clear()
 		# Round in a wide circle at a run.
 		_ticks(900, func(n: int) -> void:
 			var a := n * DT * 6.5 / 9.0
 			_p.position = Vector3(sin(a), 0.0, cos(a) - 1.0) * 9.0)
-		hits[with] = 100.0 * _hits.size() / maxi(_shots.size(), 1)
-		print("      with %d: %d shots, %d hits" % [with, _shots.size(), _hits.size()])
+		hits[with] = 100.0 * _shot_hits / maxi(_shots.size(), 1)
+	_check("... whose shots fly as fast as the game's own", _too_fast(), 0)
 	_check("wisps hit a runner with %d%% of their shots, %d%% without the mod" % [hits[1], hits[0]],
 		hits[1] >= hits[0] * 1.5 and hits[1] >= 15, true)
+
+
+## Of the shots fired since the list was emptied, those faster than their projectile is.
+func _too_fast() -> int:
+	return _shots.filter(func(s: Array) -> bool: return s[3] > (Content.projectiles[s[2]] as ProjectileDef).speed * 1.01).size()
 
 
 func _check_volley() -> void:
@@ -454,6 +473,158 @@ func _check_aloft() -> void:
 			var off := _world.enemies.pos[i] - _p.position
 			least = minf(least, Vector2(off.x, off.z).length())
 	_check("a hero overhead with her fire ready is not stood under (%.1f m)" % least, least > 8.0, true)
+
+
+## High up she is out of everybody's reach: nobody stays in hers, nobody loses her, and those who shoot go on.
+func _check_soaring() -> void:
+	_fresh("ruda")
+	var reach: float = Content.abilities.artery.reach
+	for id: String in ["spider", "golem", "army_bulwark", "wisp"]:
+		_line(id, 3, 12.0)
+	var s := {"in": 0, "all": 0, "far": 0.0}
+	var there := Vector3(0.0, 20.0, 0.0)
+	_ticks(400, func(_n: int) -> void: _p.position = there)
+	_shots.clear()
+	_ticks(300, func(_n: int) -> void:
+		_p.position = there
+		_count_near(s, reach))
+	_check("a hero 20 m up reaches nobody of the warband (%d of %d)" % [s.in, s.all], s.all > 0 and s.in == 0, true)
+	_check("... is shot at all the same (%d shots in 10 s)" % _shots.size(), _shots.size() >= 8, true)
+	_check("... no faster than anybody else", _too_fast(), 0)
+	# She flies off: they come after her.
+	_ticks(600, func(n: int) -> void: _p.position = there + Vector3(0.0, 0.0, -minf(n * DT * 4.0, 30.0)))
+	_count_near(s, reach)
+	_check("... and is followed as she flies on (the farthest %.0f m off)" % s.far, s.far < reach + 8.0, true)
+	_ticks(300, func(_n: int) -> void:
+		_p.position = there + Vector3(0.0, 0.0, -30.0)
+		_p.mana = 0.0)
+	_check("... and without mana everybody comes nearer (%.0f m)" % _nearest_flat(), _nearest_flat() < 16.0, true)
+
+
+func _count_near(s: Dictionary, reach: float) -> void:
+	var e := _world.enemies
+	s.far = 0.0
+	for i in e.size:
+		if e.alive[i] == 1:
+			s.all += 1
+			s.in += 1 if e.center_of(i).distance_to(_p.eye()) < reach else 0
+			s.far = maxf(s.far, Vector2(e.pos[i].x - _p.position.x, e.pos[i].z - _p.position.z).length())
+
+
+func _nearest_flat() -> float:
+	var out := INF
+	for i in _world.enemies.size:
+		if _world.enemies.alive[i] == 1:
+			var off := _world.enemies.pos[i] - _p.position
+			out = minf(out, Vector2(off.x, off.z).length())
+	return out
+
+
+## One who changes direction all the time, as a player does, high up in the air. The game's own wisps rise to her and fire from
+## close by; those of the warband stay out of her reach, and hit her less often for that, but do.
+func _check_dancer() -> void:
+	var hits := [0, 0]
+	var reached := [0, 0]
+	var looked := [0, 0]
+	for with: int in [0, 1]:
+		for seed_of: int in [5, 6, 7, 8]:
+			_fresh("ruda", with == 1)
+			_line("wisp", 7, 18.0)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_of
+			var s := {"left": 0.0, "want": Vector3.ZERO, "v": Vector3.ZERO, "p": Vector3(0.0, 18.0, 0.0)}
+			_ticks(1200, func(n: int) -> void:
+				if n == 300:
+					_shot_hits = 0
+				s.left -= DT
+				if s.left <= 0.0:
+					s.left = rng.randf_range(0.35, 1.1)
+					var home := Vector3(-s.p.x, 0.0, -s.p.z) * 0.06
+					s.want = (Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) + home).normalized() * 6.3
+					s.want.y = rng.randf_range(-4.0, 4.0)
+				s.v = (s.v as Vector3).move_toward(s.want, 30.0 * DT)
+				s.p += s.v * DT
+				s.p.y = clampf(s.p.y, 16.0, 21.0)
+				_p.position = s.p
+				if n >= 300 and n % 15 == 0:
+					for i in _world.enemies.size:
+						if _world.enemies.alive[i] == 1:
+							looked[with] += 1
+							reached[with] += 1 if _world.enemies.center_of(i).distance_to(_p.eye()) < 30.0 else 0)
+			hits[with] += _shot_hits
+	_check("seven wisps hit one who dances 18 m up %d times in 2 minutes, %d without the mod" % [hits[1], hits[0]],
+		hits[1] >= 8, true)
+	var share := func(with: int) -> int: return 100 * reached[with] / looked[with]
+	_check("... with %d%% of them in her reach, %d%% without the mod" % [share.call(1), share.call(0)],
+		share.call(1) <= 15 and share.call(0) >= 80, true)
+
+
+## A boulder that misses a hero in the air bursts beside them, though there is nothing there to burst on.
+func _check_airburst() -> void:
+	_fresh("ruda")
+	_ticks(10, func(_n: int) -> void: _p.position = Vector3(0.0, 6.0, 0.0))
+	_line("golem", 4, 14.0)
+	var high := [0, 0]
+	var ended := func(ctx: Dictionary) -> void:
+		if ctx.target.kind == "none":
+			high[0 if ctx.position.y > 3.0 else 1] += 1
+	Hooks.on("projectile.end", ended)
+	_ticks(900, func(n: int) -> void:
+		var a := n * DT * 6.0 / 5.0
+		_p.position = Vector3(sin(a) * 5.0, 6.0, cos(a) * 5.0))
+	Hooks.off("projectile.end", ended)
+	_check("boulders that miss a hero 6 m up burst in the air (%d, %d on the ground)" % high, high[0] >= 3 and high[0] > high[1], true)
+
+
+## What strikes the ground far below a hero who soars is not even begun.
+func _check_under_a_soaring_hero() -> void:
+	var begun := {}
+	for high: float in [0.0, 20.0]:
+		_fresh("ruda")
+		_line("spider", 1, 12.0)
+		_ticks(10, func(_n: int) -> void: _p.position = Vector3(0.0, high, 0.0))
+		var def: EnemyAttackDef = Content.enemy_attacks["elite_blink"]
+		begun[high] = _world.enemy_attacks.cast(def, 0, Vector3(1.0, 0.0, 0.0))
+	_check("an elite blinks under a hero on the ground, not under one 20 m up", begun, {0.0: true, 20.0: false})
+
+
+## Levels raise the numbers of an ability one by one: the warband goes by the one it asks for.
+func _check_raised_numbers() -> void:
+	var far := {}
+	for stat: String in ["", "damage", "reach"]:
+		_fresh("ruda")
+		if stat != "":
+			_p.items.ruda_beam = 4
+			_p.raised.ruda_beam = {stat: 3}
+		_ticks(2)
+		far[stat] = _foe().refuge(_foe().eye.y)
+	_check("a beam raised in damage reaches no farther, one raised in reach does (%s)" % far,
+		far.damage == far[""] and far.reach > far[""] + 5.0, true)
+
+
+## Elites are big: they do not skip aside, the others hide behind them, and the hurt go to the one who mends.
+func _check_elites() -> void:
+	_check("the item of the mending elite exists", Content.items.has(Squad.MENDS), true)
+	_fresh("navij")
+	var big := _world.enemies.spawn("spider", Vector3(0.0, 0.0, 14.0), {}, 1.0, "mending")
+	var hurt := _world.enemies.spawn("spider", Vector3(6.0, 0.0, 22.0), {}, 1.0)
+	_line("spider", 4, 15.0)
+	_ticks(12)
+	_check("an elite spider is broad enough to hide behind (%.2f m)" % _world.enemies.radius_of(big), _squad().covers, [big])
+	_check("... and known to mend", _squad().mender, big)
+	var kind := Kind.new(_world.enemies.def_of(big))
+	var seen := 0
+	for k in 40:
+		seen += 1 if _mod.mind.threats._sees(big, kind, {}) else 0
+	_check("... and does not skip aside", seen, 0)
+	# It stands where it is; one that is hurt runs to it, with nobody in its way.
+	_world.enemies.rooted[big] = 100.0
+	_world.enemies.pos[hurt] = Vector3(6.0, 0.0, 22.0)
+	_world.enemies.hp[hurt] = _world.enemies.max_hp[hurt] * 0.2
+	var from := _world.enemies.pos[hurt].distance_to(_world.enemies.pos[big])
+	_ticks(90, func(_n: int) -> void: _world.enemies.hp[hurt] = _world.enemies.max_hp[hurt] * 0.2)
+	var to := _world.enemies.pos[hurt].distance_to(_world.enemies.pos[big])
+	_check("... and who is hurt goes to it (%.1f m, then %.1f m)" % [from, to], to < 4.5 and to < from, true)
 
 
 # --- Bosses ----------------------------------------------------------------------------

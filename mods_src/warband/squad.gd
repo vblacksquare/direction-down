@@ -30,6 +30,8 @@ const REGROUP_TIME := 3.0
 const REGROUP_REST := 16.0
 ## So many of the light hide behind one of the broad ("screen").
 const SHADOW := 4
+## Whoever carries this item mends those round it.
+const MENDS := "mend_gland"
 ## From so many of the melee on, a strike is called out.
 const CALLED := 4
 
@@ -41,8 +43,10 @@ var clock := 0.0
 ## Slot -> its generation.
 var members: Dictionary = {}
 var centre := Vector3.ZERO
-## Those of its own broad enough to hide behind, slots.
+## Those of its own broad enough to hide behind, slots: by its body, so an elite of a light kind may be one.
 var covers: Array[int] = []
+## One of its own who mends those near it (an elite), a slot, or -1.
+var mender := -1
 ## Its part of the way round the hero: the middle of it, and how wide it is, radians. The mind shares it out.
 var front := 0.0
 var arc := TAU
@@ -103,14 +107,17 @@ func plan(dt: float, striking: int) -> void:
 	var melee: Array[int] = []
 	var shooters: Array[int] = []
 	covers.clear()
+	mender = -1
 	for i: int in members:
 		var kind: Kind = _kinds[e.etype[i]]
 		if kind.bites():
 			melee.append(i)
 		elif kind.role == Kind.Role.SHOOT:
 			shooters.append(i)
-		if kind.nimble <= 0.0 and kind.role != Kind.Role.OWN:
+		if (kind.nimble <= 0.0 or e.radius_of(i) >= Kind.HEAVY_RADIUS) and kind.role != Kind.Role.OWN:
 			covers.append(i)
+		if (e.items[i] as Dictionary).has(MENDS):
+			mender = i
 	shooting = shooters.size()
 	if members.is_empty():
 		return

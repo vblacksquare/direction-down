@@ -170,7 +170,8 @@ func round_zones(p: Vector3, wanted: Vector3) -> Vector3:
 
 
 func _sees(i: int, kind: Kind, memory: Dictionary) -> bool:
-	if kind.nimble <= 0.0 or float(memory.get("warband_rest", 0.0)) > world.run_time or world.enemies.rooted[i] > 0.0:
+	if kind.nimble <= 0.0 or float(memory.get("warband_rest", 0.0)) > world.run_time or world.enemies.rooted[i] > 0.0 \
+			or world.enemies.radius_of(i) >= Kind.HEAVY_RADIUS:
 		return false
 	return world.rng.randf() < kind.nimble
 

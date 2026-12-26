@@ -16,6 +16,10 @@ const MOVED := 70.0
 ## Feet higher than this over the ground: in the air, and out of reach of what strikes the ground.
 const OFF := 0.6
 const ALOFT := 3.0
+## One who soars (Heroes "soars") does so until they are down to this share of that height.
+const COMES_DOWN := 0.75
+## So much farther than their weapon reaches nobody is hurt by it, metres: a body has a width, and the hero moves.
+const CLEAR_OF := 3.0
 ## A ledge this much higher ahead stops the hero.
 const LEDGE := 2.0
 const GRAVITY := 24.0
@@ -42,6 +46,8 @@ var height := 0.0
 var weightless := false
 ## Out of reach of what strikes the ground.
 var aloft := false
+## So high up that whoever has nothing to reach them with is only a target (Heroes "soars").
+var soaring := false
 ## 0 to 1.1: how much of the way they seem to go they do go. Whoever dances from side to side ends near 0, a runner at 1.
 var steady := 1.0
 ## Share of health left.
@@ -56,6 +62,8 @@ var nova := 0.0
 ## Bringing somebody back: they stand still and look elsewhere.
 var kneeling := false
 
+## How far their weapon reaches, metres.
+var _reach := 0.0
 var _notes: Array[Array] = []
 var _note_in := 0.0
 
@@ -82,11 +90,14 @@ func look(dt: float) -> void:
 	weightless = float(player.stats.get("flight", 0.0)) > 0.0 and height > OFF \
 		or SurfaceWalk.normal(player.motor) != Vector3.ZERO
 	aloft = height > ALOFT
+	var soars := float(profile.get("soars", 0.0))
+	soaring = soars > 0.0 and weightless and height > soars * (COMES_DOWN if soaring else 1.0)
 	health = clampf(player.hp / maxf(float(player.stats.get("max_health", 100.0)), 1.0), 0.0, 1.0)
 	eye = player.eye()
 	aim = PlayerMotor.aim_dir(player.yaw, player.pitch)
 	var trigger := carried(profile.trigger) if profile.trigger != "" else ""
 	firing = trigger != "" and Abilities.held(player.last_frame, trigger)
+	_reach = number(trigger, "reach", (Content.abilities[trigger] as AbilityDef).reach) if trigger != "" else 0.0
 	_judge()
 	_note(dt)
 
@@ -117,6 +128,14 @@ func course() -> Vector3:
 	return flat.normalized() if flat.length_squared() > 1.0 else Vector3.ZERO
 
 
+## Metres along the ground from the hero at which their weapon no longer reaches a body whose middle is at the height `y`: the
+## higher they are, the less. 0 if they are too high to reach it at all.
+func refuge(y: float) -> float:
+	var far := _reach + CLEAR_OF
+	var up := eye.y - y
+	return sqrt(maxf(far * far - up * up, 0.0))
+
+
 ## Which way they look, flat.
 func gaze() -> Vector3:
 	return PlayerMotor.aim_dir(player.yaw, 0.0)
@@ -140,10 +159,10 @@ func carried(id: String) -> String:
 	return ""
 
 
-## A number of an ability at the level the player has it, `known` if it has no such number.
+## A number of an ability at the level that number stands at (levels raise them one by one), `known` if it has no such.
 func number(id: String, name: String, known: float) -> float:
 	var def: AbilityDef = Content.abilities.get(id)
-	return def.upgrade(name, player.level_of(id)) if def and def.upgrades.has(name) else known
+	return def.upgrade(name, player.level_of(id, name)) if def and def.upgrades.has(name) else known
 
 
 ## The ground an ability spoils (Heroes "fields") as [radius, seconds], [] for none. One that a shard has changed spoils as
@@ -170,11 +189,17 @@ func ready_in(id: String) -> float:
 	return 0.0 if int(state[0]) > 0 else maxf(float(state[1]), 0.01)
 
 
+## Whether an ability is away for more than a moment, or there is no mana for it.
+func _spent(id: String) -> bool:
+	var def: AbilityDef = Content.abilities.get(carried(id))
+	return ready_in(id) > NEARLY or (def != null and player.mana < Abilities.cost_of(def, player.stats))
+
+
 func _judge() -> void:
 	var mana := player.mana / maxf(float(player.stats.get("max_mana", 1.0)), 1.0)
 	open = float(profile.mana) > 0.0 and mana < float(profile.mana)
 	if not open and not (profile.answers as Array).is_empty():
-		open = (profile.answers as Array).all(func(id: String) -> bool: return ready_in(id) > NEARLY)
+		open = (profile.answers as Array).all(_spent)
 	nova = 0.0
 	for id: String in profile.novas:
 		if ready_in(id) <= NEARLY:

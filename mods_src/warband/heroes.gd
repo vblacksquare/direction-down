@@ -3,8 +3,8 @@ extends RefCounted
 ## it is safe to rush them. The game's own heroes are described here; any other is judged by its abilities, and its mod
 ## may say better with the hook "warband.hero".
 ##
-## answers: the abilities that punish a rush. While every one of them is away (thrown, reloading, on its cooldown) the
-##   hero is open, and the warband goes in without waiting for its ring to close.
+## answers: the abilities that punish a rush. While every one of them is away (thrown, reloading, on its cooldown, or there is no
+##   mana for it) the hero is open, and the warband goes in without waiting for its ring to close.
 ## mana: below this share of their mana the hero is open as well; 0 for one who fights without it.
 ## room: metres between two of the warband: how wide the hero's blows are.
 ## ring: metres at which the melee gathers before it strikes.
@@ -23,18 +23,20 @@ extends RefCounted
 ## jink: 0 to 1, how sharply whoever is aimed at swerves.
 ## patience: the seconds a squad waits at the ring for its moment, at most.
 ## volley: seconds between two volleys of three at the hero.
+## soars: this many metres over the ground a hero who flies is too high to be got at. Nobody stays where the weapon (trigger)
+##   reaches then, unless the hero is open: they follow outside its reach, and the shooters fire from there. 0: never.
 ## sends: Kind.Role -> how many times as often the director buys that sort against this hero.
 
 const Kind := preload("kind.gd")
 
 const KNOWN := {
-	# One spear, and it goes through everybody in a line. Without it he has only his hands.
-	"navij": {"answers": ["spear_throw"], "mana": 0.0, "room": 4.0, "ring": 11.0, "keep": 17.0, "behind": 0.35, "novas": {},
+	# One spear, and it goes through everybody in a line. Without it he has the lightning of his dead hand, while his mana lasts.
+	"navij": {"answers": ["spear_throw", "hand_bolt"], "mana": 0.0, "room": 4.0, "ring": 11.0, "keep": 17.0, "behind": 0.35, "novas": {},
 		"fields": {}, "instant": false, "trigger": "spear_throw",
 		# The spear flies on through whatever it kills and sticks in the first that lives: the tough go before the light,
-		# and once it is thrown everybody goes in.
-		"screen": true, "fan": 1.2, "front": 8, "jink": 0.5, "patience": 5.5, "volley": 0.9,
-		"sends": {Kind.Role.FRONT: 1.8, Kind.Role.BRUTE: 1.6, Kind.Role.SHOOT: 1.3}},
+		# and once it is thrown and his mana is gone everybody goes in.
+		"screen": true, "fan": 1.2, "front": 6, "jink": 0.5, "patience": 5.5, "volley": 1.3,
+		"sends": {Kind.Role.FRONT: 1.4, Kind.Role.BRUTE: 1.3, Kind.Role.SHOOT: 1.1}},
 	# Guns that never miss what they point at, and a mortar for whoever bunches up. Slow to turn round.
 	"hex": {"answers": ["mortar_shot"], "mana": 0.1, "room": 5.5, "ring": 19.0, "keep": 16.0, "behind": 1.0, "novas": {},
 		"fields": {}, "instant": true, "trigger": "twin_guns",
@@ -45,9 +47,9 @@ const KNOWN := {
 	# Up in the air, all fire close by, and nothing at all without mana.
 	"ruda": {"answers": ["ignition"], "mana": 0.12, "room": 3.5, "ring": 13.0, "keep": 18.0, "behind": 0.5,
 		"novas": {"ignition": 10.0}, "fields": {"blood_sea": [18.0, 15.0]}, "instant": true, "trigger": "artery",
-		# Shooters on every side of her, so that one sweep of the beam never gets two, but seldom a volley: up there she is in
-		# everybody's line of fire. The rest let her spend her mana, and those who only bite are of little use.
-		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 1.5,
+		# Shooters on every side of her, so that one sweep of the beam never gets two, and one volley after another: up there she
+		# has all the room to dodge. The rest let her spend her mana, and those who only bite are of little use.
+		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 1.2, "soars": 12.0,
 		"sends": {Kind.Role.BITE: 0.5, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.6}},
 }
 
@@ -66,7 +68,7 @@ static func of(p: Player) -> Dictionary:
 ## A hero nobody has described, by the abilities they carry.
 static func judged(p: Player) -> Dictionary:
 	var out := {"answers": [], "mana": 0.0, "room": 3.5, "ring": 11.0, "keep": 16.0, "behind": 0.5, "novas": {}, "fields": {},
-		"instant": false, "trigger": "", "screen": false, "fan": 1.4, "front": 6, "jink": 0.7, "patience": 5.0, "volley": 0.9, "sends": {}}
+		"instant": false, "trigger": "", "screen": false, "fan": 1.4, "front": 6, "jink": 0.7, "patience": 5.0, "volley": 0.9, "soars": 0.0, "sends": {}}
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities.get(id)
 		if def == null or def.movement:
@@ -85,7 +87,7 @@ static func judged(p: Player) -> Dictionary:
 				out.ring = maxf(reach + 5.0, 9.0)
 				out.keep = 14.0
 	if float(p.stats.get("flight", 0.0)) > 0.0:
-		out.merge({"fan": PI, "patience": 6.0, "volley": 1.5, "sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6}}, true)
+		out.merge({"fan": PI, "patience": 6.0, "volley": 1.2, "soars": 12.0, "sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6}}, true)
 	elif out.instant:
 		out.merge({"fan": 2.0, "patience": 3.0, "sends": {Kind.Role.FRONT: 1.7}}, true)
 	return out
