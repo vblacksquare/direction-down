@@ -386,7 +386,7 @@ func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3:
 		if _chest_spot_ok(p):
 			break
 		# After 40 misses whatever is there will do, unless the sea comes over it: nothing is ever lost to the tide.
-		if attempt >= 39 and not (tide and tide.floods(p)):
+		if attempt >= 39 and not (tide and tide.floods(p)) and not layout.is_barred(x, z):
 			break
 	return p
 
@@ -639,7 +639,7 @@ func open_ground(p: Vector3) -> bool:
 
 
 func _chest_spot_ok(p: Vector3) -> bool:
-	if target_rect.grow(3.0).has_point(Vector2(p.x, p.z)):
+	if target_rect.grow(3.0).has_point(Vector2(p.x, p.z)) or layout.is_barred(p.x, p.z):
 		return false
 	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0) or (tide and tide.floods(p)):
 		return false
@@ -656,7 +656,8 @@ func _room_ok(p: Vector3, room: float) -> bool:
 		for k in 8:
 			var at := p + Vector3(room * ring, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0)
 			var ground := layout.terrain_at(at.x, at.z)
-			if height_at(at.x, at.z) > ground + 0.05 or layout.is_water(at.x, at.z, 0.5) or (tide and tide.floods(at)) \
+			if height_at(at.x, at.z) > ground + 0.05 or layout.is_water(at.x, at.z, 0.5) or layout.is_barred(at.x, at.z) \
+					or (tide and tide.floods(at)) \
 					or (not vault.is_empty() and room(at.x, at.z) < HEADROOM) \
 					or absf(ground - p.y) > minf(ROOM_STEP, room * ROOM_SLOPE) * maxf(ring, 1.0):
 				return false

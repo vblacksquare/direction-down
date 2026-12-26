@@ -4447,6 +4447,11 @@ climb on (with a fourth argument `false`, since API 1.18, a [roof](#roofs) inste
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
 
+Chests, structures and camps are put down on any level, dry, free ground the game finds, and it may find the back of
+something tall that nobody can get up on. Since API 1.31 a generator bars such places: `layout.barred` is one byte per
+terrain sample (as `layout.terrain`), not 0 where nothing of the run is put down; empty, everywhere may be used.
+`layout.is_barred(x, z)` asks. Boss, enemies and what a mod puts down itself are not held back by it.
+
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
 run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.

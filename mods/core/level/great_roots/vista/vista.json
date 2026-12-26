@@ -1,0 +1,49 @@
+{
+  "models": [
+    {
+      "file": "trunk_great.glb",
+      "min_distance": 900,
+      "max_distance": 2200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "trunk_a.glb",
+      "min_distance": 620,
+      "max_distance": 1600,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "trunk_b.glb",
+      "min_distance": 560,
+      "max_distance": 1300,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "bow_a.glb",
+      "min_distance": 700,
+      "max_distance": 1800,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "hills_a.glb",
+      "min_distance": 1700,
+      "max_distance": 3600,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}
