@@ -7,10 +7,12 @@ extends Node
 
 const TIME_LIMIT := 400.0
 const Plan := preload("res://mods/core/salt_plan.gd")
+const Seal := preload("res://mods/core/salt_seal.gd")
 
 const ID := "salt_waste"
 const SEEDS := [2, 11, 29, 47, 88, 131, 317, 700, 1234, 4321, 9001, 65537]
 const SPOTS := 300
+const DT := 1.0 / 30.0
 
 var _world: World
 var _frames := 0
@@ -39,6 +41,7 @@ func _physics_process(_delta: float) -> void:
 	for s: int in SEEDS:
 		_check_seed(s)
 	_check_client()
+	_check_device()
 	print("[test] salt_waste: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -198,6 +201,98 @@ func _check_client() -> void:
 		[true, true])
 	_check("its air is the planet's", level.air.sun_pitch, float(_planet.atmosphere.sun_pitch))
 	level.free()
+
+
+## The plates and the seal on the server: one alone opens it, the pair comes, and the hoard is left when both are dead.
+func _check_device() -> void:
+	var p := _world._join_player(1, "A", "")
+	p.set_process(false)
+	_world.enemies_frozen = true
+	_world.objects.spawn()
+	Hooks.emit("run.started", {"world": _world, "seed": SEEDS[0], "resumed": false})
+	var plates := _entities(Seal.PLATE)
+	var seals := _entities(Seal.SEAL)
+	_check("two plates and the shut work stand", [plates.size(), seals.size()], [2, 1])
+	if plates.size() != 2 or seals.size() != 1:
+		return
+	Hooks.emit("level.changed", {"world": _world})
+	_check("... once only", [_entities(Seal.PLATE).size(), _entities(Seal.SEAL).size()], [2, 1])
+	var a: Dictionary = plates[0]
+	var b: Dictionary = plates[1]
+	var seal: Dictionary = seals[0]
+	var at: Vector3 = seal.position
+	var linger := float(a.state.linger)
+	var apart := Vector2(a.position.x - b.position.x, a.position.z - b.position.z).length()
+	# 7.5 m/s is a sprint of the plain hero: there is time to spare.
+	_check("a plate stays down longer than the run to the other (%.0f s for %.0f m)" % [linger, apart],
+		linger > apart / 7.5 + 4.0, true)
+	var under: Array[String] = []
+	for o: Dictionary in _world.objects.list.values():
+		for spot: Vector3 in [at, a.position, b.position]:
+			if Vector2(o.pos.x - spot.x, o.pos.z - spot.z).length() < 2.9:
+				under.append(o.kind)
+	_check("nothing of the level's lies on a plate or under the work", under, [] as Array[String])
+
+	p.position = a.position
+	_tick(0.5)
+	_check("a hero holds a plate down", [a.state.held, b.state.held], [true, false])
+	p.position = at + Vector3(10.0, 0.0, 0.0)
+	_tick(0.5)
+	_check("... and left, it stays down a while", [a.state.held, float(a.state.until) > _world.run_time], [false, true])
+	_tick(linger + 1.0)
+	_check("... then rises", float(a.state.until) < _world.run_time, true)
+	p.position = b.position
+	_tick(0.5)
+	_check("one plate alone opens nothing", [_entities(Seal.SEAL).size(), _entities(Seal.OPENED).size()], [1, 0])
+
+	# Alone: onto one, then off to the other inside the time.
+	p.position = a.position
+	_tick(0.5)
+	p.position = at + Vector3(10.0, 0.0, 0.0)
+	_tick(apart / 7.0)
+	p.position = b.position
+	_tick(0.5)
+	_check("the run from one to the other opens it", [_entities(Seal.SEAL).size(), _entities(Seal.OPENED).size()], [0, 1])
+	_check("... and the plates stay down", [a.state.open, b.state.open], [true, true])
+	_check("no hoard yet", _objects(Seal.HOARD), 0)
+	p.position = at + Vector3(30.0, 0.0, 0.0)
+	_world._run_delayed(Seal.RISE + 0.1)
+	var fights := _world.boss_fight.fights()
+	_check("two strong ones rise at once", fights.size(), 2)
+	var names: Array[String] = []
+	for f: int in fights:
+		names.append(str(_world.boss_fight.fight(f).def_id))
+	names.sort()
+	_check("... the warden and the lamp", names, ["salt_lantern", "salt_warden"] as Array[String])
+	_world.boss_fight.step(DT)
+	for i in fights.size():
+		var slot := int(_world.boss_fight.fight(fights[i]).slot)
+		Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": slot}, 1.0e9, "pure", 0.0)
+		_world.enemies.step(DT)
+		_check("hoard after %d of them" % (i + 1), _objects(Seal.HOARD), 0 if i == 0 else 1)
+	_world.enemies_frozen = false
+
+
+func _entities(def_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Dictionary in _world.entities.list.values():
+		if e.def == def_id:
+			out.append(e)
+	return out
+
+
+func _objects(kind: String) -> int:
+	return _world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == kind).size()
+
+
+## Lets the run's clock go on by `seconds`, the entities ticking.
+func _tick(seconds: float) -> void:
+	var t := 0.0
+	while t < seconds - 0.001:
+		_world.run_time += DT
+		_world.tick += 1
+		_world.entities.step(DT)
+		t += DT
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

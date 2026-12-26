@@ -48,6 +48,13 @@
       "tile_m": 7.0,
       "note": "salt rock in beds"
     },
+    "bone": {
+      "albedo": "bone_albedo.png",
+      "normal": "bone_normal.png",
+      "orm": "bone_orm.png",
+      "tile_m": 4.0,
+      "note": "bleached bone"
+    },
     "ash": {
       "albedo": "sand_albedo.png",
       "normal": "sand_normal.png",

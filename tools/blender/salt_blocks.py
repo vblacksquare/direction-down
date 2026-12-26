@@ -60,6 +60,8 @@ def salt_weather(m, ground, seed, moss=0.5):
         lift = 0.34 * near
         r, g, b = r * (1 - lift) + lift, g * (1 - lift) + lift * 0.99, b * (1 - lift) + lift * 0.97
         if "bone" in kinds[i]:
+            # Years of sun and brine: what was tan is nearly as pale as the floor, cold in it.
+            r, g, b = r * 0.35 + 0.65 * 0.62, g * 0.35 + 0.65 * 0.625, b * 0.35 + 0.65 * 0.63
             stain = max(float(broad[i]), 0.0) * 0.22
             r, g, b = r * (1 - stain * 0.5), g * (1 - stain * 0.75), b * (1 - stain)
         m.col[i] = (min(max(r, 0.0), 1.0), min(max(g, 0.0), 1.0), min(max(b, 0.0), 1.0))
@@ -644,8 +646,10 @@ def plate_site(f, p):
         a = 2 * math.pi * i / 12
         chunk(p.aerial, math.cos(a) * 3.0, 0.02, math.sin(a) * 3.0, 1.45, 0.14, 0.8, a + math.pi / 2, 680 + i, "native_stone", chips=1)
     for side in (-1, 1):
-        core(p, side * 3.4, 0.0, 0.8, 1.8, -0.1, 0.9, "native_stone")
-        drift(p.aerial, side * 3.4, 0.0, 1.2, 2.0, 0.22, 690 + side)
+        # Two standing stones: what their carving shows of the plate is drawn by the game (salt_seal_view.gd).
+        core(p, side * 3.4, 0.0, 0.8, 1.3, -0.1, 4.6, "native_stone", inset=0.08)
+        chunk(p.aerial, side * 3.4, 4.85, 0.0, 1.0, 0.45, 1.6, 0.0, 696 + side, "native_stone", tilt=0.1 * side)
+        drift(p.aerial, side * 3.4, 0.0, 1.3, 1.9, 0.22, 690 + side)
     return np.zeros_like(f.X)
 
 
@@ -810,6 +814,69 @@ VISTA = [
 ]
 
 
+# ---------------------------------------------------------------------------------------------------------
+# What the game moves: the sealed work and a plate (mods/core/salt_seal_view.gd)
+# ---------------------------------------------------------------------------------------------------------
+
+def prop_shutter():
+    """One leaf of the sealed work: hinged at the origin, rising +y, its outer face at z = 0 and the rest inward."""
+    m = lb.Mesh()
+    own = np.random.RandomState(801)
+
+    def slab(y0, y1, w0, w1, z0, z1, seed, mat="native_stone", chips=2, tint=1.0):
+        r = np.random.RandomState(seed)
+        rings = [[(-w / 2, y, z0), (w / 2, y, z0), (w / 2, y, z1), (-w / 2, y, z1)] for y, w in ((y0, w0), (y1, w1))]
+        lb.add_solid(m, lb.chip(lb.prism(rings), r, 0.22, chips), mat, r, tint)
+
+    # The leaf, narrowing from 3.4 m to 1.1 m over 7.2 m, in three courses with a shadow line between.
+    widths = [(0.0, 3.4), (2.3, 2.7), (4.7, 1.95), (7.2, 1.1)]
+    for i, ((y0, w0), (y1, w1)) in enumerate(zip(widths, widths[1:])):
+        slab(y0, y1 - 0.1, w0, w1 + 0.05, -0.75, 0.0, 802 + i, chips=1, tint=1.0 - 0.04 * i)
+        slab(y1 - 0.14, y1 + 0.02, w1 - 0.2, w1 - 0.2, -0.6, -0.12, 806 + i, chips=0, tint=0.7)
+    # A rib up its middle and the socket of an eye on it.
+    slab(0.2, 6.6, 0.55, 0.28, -0.1, 0.22, 810, chips=2, tint=1.08)
+    ring = [(0.62 * math.cos(2 * math.pi * i / 10), 2.7 + 0.62 * math.sin(2 * math.pi * i / 10), 0.2) for i in range(10)]
+    lb.sweep(m, ring, [0.14] * 10, 6, "native_stone", closed=True, tint=1.1, rng=own)
+    lb.sweep(m, [(0.0, 2.7, -0.05), (0.0, 2.7, 0.2)], [0.5, 0.5], 10, "native_metal", rng=own)
+    return m
+
+
+def prop_floor():
+    """What the leaves stand on: a low eight-sided slab, a ring cut in it."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(821)
+    lb.frustum(m, 0, 0, -0.2, 0.14, 4.9, 4.6, 8, "native_stone", rot=math.pi / 8, rng=rng)
+    ring = [(2.3 * math.cos(2 * math.pi * i / 16), 0.15, 2.3 * math.sin(2 * math.pi * i / 16)) for i in range(16)]
+    lb.sweep(m, ring, [0.09] * 16, 4, "native_metal", closed=True, rng=rng)
+    return m
+
+
+def prop_plate():
+    """A pressure plate: a round stone in a collar, rings cut in its face."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(831)
+    lb.frustum(m, 0, 0, -0.45, 0.3, 1.8, 1.68, 14, "native_stone", rng=rng)
+    for r, mat in ((1.25, "native_metal"), (0.62, "native_metal")):
+        ring = [(r * math.cos(2 * math.pi * i / 16), 0.31, r * math.sin(2 * math.pi * i / 16)) for i in range(16)]
+        lb.sweep(m, ring, [0.06] * 16, 4, mat, closed=True, rng=rng)
+    return m
+
+
+PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate)]
+
+
+def export_props(out_dir):
+    folder = os.path.join(out_dir, "props")
+    os.makedirs(folder, exist_ok=True)
+    materials = lb.make_materials()
+    for name, make in PROPS:
+        m = make()
+        lb.weather_far(m)
+        lb._clear_scene()
+        lb.export_objects(os.path.join(folder, name + ".glb"), [lb.mesh_object(name, m, materials)])
+        print("[prop] %-8s %5d tris" % (name, m.tris()))
+
+
 def main():
     lb.SPECS.clear()
     lb.catalogue = catalogue
@@ -820,6 +887,8 @@ def main():
     if "--out" not in argv:
         sys.argv += (["--"] if "--" not in sys.argv else []) + ["--out", DEFAULT_OUT]
     lb.main()
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    export_props(argv[argv.index("--out") + 1])
 
 
 if __name__ == "__main__":

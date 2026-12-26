@@ -40,7 +40,7 @@ const BACKBONE: Array = [["salt_skull", 3, 3], ["salt_spine", 1, 2], ["salt_spin
 ## Low terraces: how many, the height of one tier and the metres over which it is climbed.
 const TERRACES := 7
 const TIER := 1.5
-const RUN := 3.0
+const RUN := 2.2
 ## How high the low hills far off may stand, as a share of the other planets'.
 const FAR_RISE := 0.12
 

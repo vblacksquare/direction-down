@@ -6,6 +6,7 @@ extends RefCounted
 ## and salt_textures.py), its plan is salt_plan.gd's and its sealed work salt_seal.gd's.
 
 const Plan := preload("salt_plan.gd")
+const Seal := preload("salt_seal.gd")
 
 const ID := "salt_waste"
 const DIR := "level/salt_waste"
@@ -27,7 +28,7 @@ const RULES := {
 
 ## A low hard sun and blinding pale ground; the shadows stay long and cold.
 const AIR := {
-	"fog_color": Color(0.64, 0.67, 0.74),
+	"fog_color": Color(0.69, 0.71, 0.77),
 	"fog_end": 3600.0,
 	"fog_max": 0.82,
 	"fog_color_lost": Color(0.55, 0.58, 0.66),
@@ -39,39 +40,39 @@ const AIR := {
 	"border_density": 0.12,
 	"sun_pitch": -13.0,
 	"sun_yaw": 48.0,
-	"sun_color": Color(1.0, 0.93, 0.83),
-	"sun_energy": 2.5,
+	"sun_color": Color(1.0, 0.89, 0.73),
+	"sun_energy": 3.1,
 	"ambient_energy": 1.65,
 	"shadow_opacity": 1.0,
-	"exposure": 0.95,
-	"saturation": 0.82,
+	"exposure": 1.02,
+	"saturation": 0.92,
 	"contrast": 1.08,
 	"tint": Color(0.95, 0.98, 1.05),
-	"sky_zenith": Color(0.14, 0.22, 0.38),
-	"sky_horizon": Color(0.7, 0.71, 0.76),
+	"sky_zenith": Color(0.03, 0.085, 0.27),
+	"sky_horizon": Color(0.93, 0.88, 0.83),
 	"sky_ground": Color(0.56, 0.57, 0.6),
 	"sky_cloud": Color(0.66, 0.68, 0.76),
 	"sky_sun": Color(1.0, 0.93, 0.8),
-	"cloud_cover": 0.22,
+	"cloud_cover": 0.16,
 	"planet_radius": 0.22,
 	"planet_dark": Color(0.3, 0.36, 0.5),
 	"planet_light": Color(0.74, 0.75, 0.8),
 	"planet_land": Color(0.62, 0.62, 0.68),
 	"planet_air": Color(0.6, 0.66, 0.82),
-	"rock_color": Color(0.66, 0.66, 0.68),
-	"structure_color": Color(0.2, 0.21, 0.25),
-	"meadow_green": Color(0.55, 0.555, 0.575),
-	"meadow_moss": Color(0.42, 0.44, 0.48),
-	"meadow_dry": Color(0.68, 0.67, 0.65),
-	"soil_color": Color(0.46, 0.46, 0.48),
+	"rock_color": Color(0.74, 0.73, 0.73),
+	"structure_color": Color(0.3, 0.31, 0.36),
+	"meadow_green": Color(0.63, 0.63, 0.645),
+	"meadow_moss": Color(0.49, 0.51, 0.55),
+	"meadow_dry": Color(0.76, 0.745, 0.715),
+	"soil_color": Color(0.54, 0.54, 0.56),
 	"grass_amount": 0.0,
 	"cloud_depth": 0.0,
 	"clump_depth": 0.0,
 	"paving_stone": Color(1.12, 1.12, 1.14),
-	"paving_dust": 0.55,
+	"paving_dust": 0.92,
 	"paving_joints": 0.45,
 	"paving_grey": 0.4,
-	"paving_reach": 0.0,
+	"paving_reach": 18.0,
 }
 
 ## Who lives here: what runs in the open and what strikes from far off.
@@ -84,18 +85,51 @@ const LIFE := ["farwing", "salt_dust", "ash"]
 static func register(api: ModApi) -> void:
 	api.weather({"id": GALE, "weight": 0.0, "min_time": 40.0, "max_time": 60.0, "wind": 2.6, "sound": "amb_height",
 		"cover": 0.2, "cover_color": Color(0.78, 0.77, 0.76),
-		"air": {"fog_end": 0.06, "fog_max": 1.14, "sun_energy": 0.55, "ambient_energy": 1.15, "mist_density": 4.0,
-			"cloud_cover": 3.0, "fog_color": Color(1.06, 1.02, 0.96), "sky_zenith": Color(2.6, 1.9, 1.4),
+		"air": {"fog_end": 0.038, "fog_max": 1.19, "sun_energy": 0.55, "ambient_energy": 1.15, "mist_density": 4.0,
+			"cloud_cover": 3.0, "fog_color": Color(1.06, 1.02, 0.96), "sky_zenith": Color(6.0, 3.3, 1.6),
 			"sky_horizon": Color(0.98, 0.96, 0.92), "saturation": 0.85},
 		"fall": {"count": 11000, "width": 0.025, "length": 0.34, "speed": 3.0, "wind": 17.0, "sway": 0.25,
 			"color": Color(0.96, 0.94, 0.92, 0.75)}})
 	# Out of the journey until it is finished.
-	api.planet({"id": ID, "journey_order": -1, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+	api.planet({"id": ID, "journey_order": -1, "picture": "pictures/salt_waste.webp",
+		"atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate,
 		"generator_threaded": true, "merge_pieces": true, "ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"weather": {"clear": 1.0}, "weather_change": 0.0})
 	_surroundings(api)
 	_gales(api)
+	Seal.register(api, ID)
+	_moods(api)
+	_records(api)
+
+
+## Three ways it looks. The gale comes to all of them.
+static func _moods(api: ModApi) -> void:
+	api.planet_mood({"id": "salt_glare", "planet": ID})
+	# Evening: the sun all but on the rim, shadows as long as the eye reaches, the salt gone violet in them.
+	api.planet_mood({"id": "salt_evening", "planet": ID,
+		"air": {"sun_pitch": -8.0, "sun_yaw": 78.0, "sun_color": Color(1.0, 0.8, 0.62), "sun_energy": 2.7,
+			"ambient_energy": 1.9, "fill_energy": 0.5, "fill_color": Color(0.5, 0.58, 0.95), "fill_pitch": -40.0,
+			"fog_color": Color(0.5, 0.5, 0.64), "mist_color": Color(0.74, 0.7, 0.76), "border_color": Color(0.5, 0.5, 0.64),
+			"sky_zenith": Color(0.05, 0.08, 0.2), "sky_horizon": Color(0.66, 0.54, 0.56), "sky_cloud": Color(0.36, 0.34, 0.5),
+			"sky_sun": Color(1.0, 0.72, 0.48), "sky_glow": Color(0.95, 0.68, 0.5, 0.7), "sky_glow_height": 0.07,
+			"sky_glow_toward": 0.8, "tint": Color(0.94, 0.96, 1.08)}})
+	# Night under the great world: the floor gives its light back, blue, and the sky is black.
+	api.planet_mood({"id": "salt_night", "planet": ID,
+		"air": {"sun_pitch": -34.0, "sun_color": Color(0.56, 0.68, 0.98), "sun_energy": 1.2, "ambient_energy": 4.5,
+			"fill_energy": 0.4, "fill_color": Color(0.36, 0.52, 0.94), "shadow_opacity": 0.85,
+			"fog_color": Color(0.12, 0.17, 0.3), "mist_color": Color(0.36, 0.45, 0.7), "border_color": Color(0.17, 0.22, 0.36),
+			"sky_zenith": Color(0.006, 0.012, 0.04), "sky_horizon": Color(0.15, 0.21, 0.36),
+			"sky_ground": Color(0.12, 0.15, 0.24), "sky_cloud": Color(0.06, 0.09, 0.18), "sky_sun": Color(0.3, 0.4, 0.7),
+			"planet_radius": 0.3, "planet_light": Color(0.5, 0.62, 0.86), "planet_dark": Color(0.02, 0.035, 0.08),
+			"cloud_cover": 0.1, "exposure": 0.95, "tint": Color(0.9, 0.95, 1.1)}})
+
+
+## The record found on landing here, and one more for the stones of the ancients (read at any planet's stone, so it
+## does not say "this land"). Their order is far past the story's own.
+static func _records(api: ModApi) -> void:
+	api.record({"id": "salt_sea", "found_by": "planet:" + ID, "order": 300, "needs": {"planets": [ID]}})
+	api.record({"id": "stone_salt", "found_by": "object:record_stone", "order": 301, "needs": {"planets": [ID]}})
 
 
 ## The waste's own layers and life, made of the sounds and models the game has: a wind with nothing to stop it, the

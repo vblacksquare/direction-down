@@ -283,7 +283,7 @@ func _shoot(planet: String, weather: String) -> void:
 		if Net.has_arg("fight") and not entry[2]:
 			_fight(planet, at, -_hero.global_basis.z.normalized())
 		_label.text = "%s  %s" % [entry[0], weather]
-		await _settle(at, TIMES[weather], SETTLE_FRAMES if weather == "clear" else SETTLE_FRAMES * 2)
+		await _settle(at, float(TIMES.get(weather, 16.0)), SETTLE_FRAMES if weather == "clear" else SETTLE_FRAMES * 2)
 		# The arm measures against the bodies of the level, which are there by now.
 		if not entry[2]:
 			_stand(entry[1])
@@ -321,7 +321,7 @@ func _perf(planet: String) -> void:
 	var count := 0
 	for entry: Array in _list(planet):
 		var at := _place_view(entry)
-		await _settle(at, TIMES[weather], 60)
+		await _settle(at, float(TIMES.get(weather, 16.0)), 60)
 		var sum := 0.0
 		for i in 120:
 			await get_tree().process_frame

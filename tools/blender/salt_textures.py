@@ -67,20 +67,20 @@ def _grain(seed, period=200):
 def set_crust():
     """The floor of the sea: great plates of salt, each edge pushed up where they meet, a dark line in the split."""
     gap, f1, nid = _warped_worley(5, 8101, 0.2)
-    split = 1.0 - lt.smoothstep(0.004, 0.03, gap)
-    rim = np.exp(-((gap - 0.085) / 0.052) ** 2)
+    split = 1.0 - lt.smoothstep(0.003, 0.021, gap)
+    rim = np.exp(-((gap - 0.058) / 0.032) ** 2)
     small_gap, _, _ = _warped_worley(17, 8105, 0.3)
     hair = (1.0 - lt.smoothstep(0.004, 0.035, small_gap)) * lt.smoothstep(-0.1, 0.45, lt.fbm(4, 3, 8107))
     grain = _grain(8109)
     pits = lt.fbm(48, 4, 8111)
-    h = np.clip(0.46 + 0.34 * rim - 0.4 * split - 0.09 * hair + 0.05 * lt.fbm(5, 4, 8113) + 0.035 * pits
+    h = np.clip(0.48 + 0.2 * rim - 0.34 * split - 0.09 * hair + 0.05 * lt.fbm(5, 4, 8113) + 0.035 * pits
                 + 0.012 * grain + 0.05 * (nid - 0.5), 0.0, 1.0)
     tone = 0.66 + 0.05 * lt.fbm(6, 4, 8115) + 0.09 * (nid - 0.5) + 0.035 * grain + 0.03 * pits
     c = lt.col(1.0, 1.0, 1.0) * np.clip(tone, 0, 1)[..., None]
     c = lt.lerp(c, lt.col(0.96, 0.955, 0.94), np.clip(rim * 0.85, 0, 1))
     c = lt.lerp(c, lt.col(0.2, 0.22, 0.27), np.clip(split * 0.92 + hair * 0.38, 0, 1))
     rough = 0.82 - 0.12 * rim + 0.08 * split
-    out = lt.finish(c, lt.blur(h, 1), rough, 21.0, 2.4, 9)
+    out = lt.finish(c, lt.blur(h, 1), rough, 11.0, 2.2, 9)
     out["height"] = h
     return out
 
@@ -165,6 +165,25 @@ def set_beds():
     return out
 
 
+def set_bone():
+    """The bone of the great things: bleached grey-white, pitted, split along the grain."""
+    u = np.arange(N)[None, :] / N
+    warp = 0.03 * lt.fbm(5, 4, 8701)
+    grain = _grain(8703)
+    pits = lt.smoothstep(0.25, 0.7, lt.fbm(40, 3, 8705))
+    along = np.sin(2 * math.pi * 23 * (u + warp) + 3.0 * lt.fbm(7, 3, 8707))
+    split, _, _ = _warped_worley(9, 8709, 0.35)
+    crack = (1.0 - lt.smoothstep(0.004, 0.028, split)) * lt.smoothstep(-0.05, 0.4, lt.fbm(4, 3, 8711))
+    h = np.clip(0.55 + 0.04 * along + 0.1 * lt.fbm(6, 4, 8713) - 0.18 * pits - 0.3 * crack + 0.02 * grain, 0.0, 1.0)
+    tone = 0.74 + 0.07 * lt.fbm(5, 4, 8715) + 0.02 * along + 0.03 * grain
+    c = lt.col(1.0, 1.0, 1.01) * np.clip(tone, 0, 1)[..., None]
+    c = lt.lerp(c, lt.col(0.62, 0.6, 0.57), np.clip(0.5 * lt.smoothstep(0.0, 0.6, lt.fbm(3, 4, 8717)), 0, 1))
+    c = lt.lerp(c, lt.col(0.34, 0.35, 0.39), np.clip(0.75 * crack + 0.45 * pits, 0, 1))
+    out = lt.finish(c, lt.blur(h, 1), 0.72 + 0.1 * pits, 14.0, 2.2, 7)
+    out["height"] = h
+    return out
+
+
 SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "grass": (set_crust, 15.0, "the crust of the sea floor, cracked into plates"),
     "moss": (set_damp, 7.0, "damp crust, small grey plates"),
@@ -172,6 +191,7 @@ SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "mud": (set_brine, 3.6, "brine-soaked salt, films of water"),
     "sand": (set_grit, 2.6, "coarse salt grit"),
     "rock": (set_beds, 7.0, "salt rock in beds"),
+    "bone": (set_bone, 4.0, "bleached bone"),
 }
 # Layers that take the files of a set made above.
 SHARED = {"ash": ("sand", 4.0)}
