@@ -38,11 +38,11 @@ func _build() -> void:
 	# The head is at the origin and points along +Y.
 	_part(_spear, _rod(0.045, 0.045, LENGTH - 0.55), WOOD, Vector3(0.0, -0.55 - (LENGTH - 0.55) * 0.5, 0.0))
 	var bar := BoxMesh.new()
-	bar.size = Vector3(0.46, 0.08, 0.08)
+	bar.size = Vector3(0.54, 0.12, 0.12)
 	_part(_spear, bar, IRON, Vector3(0.0, -0.52, 0.0))
-	_part(_spear, _rod(0.0, 0.055, 0.55), IRON, Vector3(0.0, -0.27, 0.0))
+	_part(_spear, _rod(0.0, 0.08, 0.55), IRON, Vector3(0.0, -0.27, 0.0))
 	for side: float in [-1.0, 1.0]:
-		_part(_spear, _rod(0.0, 0.05, 0.42), IRON, Vector3(side * 0.21, -0.31, 0.0))
+		_part(_spear, _rod(0.0, 0.07, 0.42), IRON, Vector3(side * 0.23, -0.31, 0.0))
 	for i in LINE_PARTS:
 		var cord := BoxMesh.new()
 		cord.size = Vector3(0.035, 0.035, 1.0)

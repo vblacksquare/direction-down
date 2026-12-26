@@ -1,23 +1,23 @@
 {
 	"version": 1,
-	"vertices": 2718,
+	"vertices": 2577,
 	"ids_per_row": 2048,
 	"rows_per_frame": 2,
 	"frames": 165,
 	"data": "mire_fisher.vat",
 	"bounds": {
 		"position": [
-			-1.2296,
-			-2.92,
-			-2.8027
+			-1.3663,
+			-2.96,
+			-2.8257
 		],
 		"size": [
-			3.403,
-			6.2006,
-			4.1503
+			3.6123,
+			6.1413,
+			4.4385
 		]
 	},
-	"height": 2.96,
+	"height": 2.86,
 	"clips": {
 		"idle": {
 			"start": 0,

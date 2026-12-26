@@ -33,6 +33,7 @@ FIN = "mire_fin"
 IRON = "mire_iron"
 ROPE = "mire_rope"
 RAG = "mire_rag"
+GUT = "mire_gut"  # the fisher's pale front: cool enough to stay pale in the mire's warm light
 
 # Linear RGB and emission, added to build_models.MATERIALS.
 MATERIALS = {
@@ -53,6 +54,7 @@ MATERIALS = {
     IRON: ((0.16, 0.115, 0.09), 0.0),
     ROPE: ((0.45, 0.31, 0.12), 0.0),
     RAG: ((0.2, 0.14, 0.055), 0.0),
+    GUT: ((0.43, 0.47, 0.27), 0.0),
 }
 
 
@@ -227,202 +229,224 @@ def _ring(centre, rx, ry, z=0.0, n=9, axis="z"):
     return out
 
 
-def _fin(m, root, tip, half, thick=0.022, rays=(), bulge=(0.0, 0.0, 0.0)):
-    """A sheet of skin from a broad root to a pointed tip, `half` the root's half width, with pale rays along it."""
-    root, tip, half, bulge = Vector(root), Vector(tip), Vector(half), Vector(bulge)
+def _blade(m, front, back, tip, thick, hollow=0.06, bones=4):
+    """A fin as one big wedge: a broad root from `front` to `back`, a point at `tip`, thick where it grows out and thin
+    at the end, its trailing edge hollowed."""
+    front, back, tip = Vector(front), Vector(back), Vector(tip)
+    across = (back - front).cross(tip - front).normalized()
+    rings = []
+    for k in range(bones + 1):
+        v = k / bones * 0.97
+        a = front.lerp(tip, v) - (back - front) * 0.1 * math.sin(math.pi * v)  # a leading edge that bows out
+        b = back.lerp(tip, v) - (back - front) * hollow * math.sin(math.pi * v) * 3.0
+        t = thick * (1.0 - v) + 0.006
+        rings.append([m.m.bm.verts.new(q) for q in (a, a.lerp(b, 0.35) + across * t, b, a.lerp(b, 0.35) - across * t)])
+    m.m._skin_rings(rings, FIN)
+    m.m.limb(front, tip, 0.04, 0.004, mat=HORN, segments=4)  # the one stiff ray along its front
 
-    def point(u, v):
-        return root.lerp(tip, v) + half * u * (1.0 - v * 0.9) + bulge * math.sin(math.pi * v)
 
-    m.m.surface(point, 1, 3, thick, mat=FIN)
-    for u in rays:
-        m.horn([point(u, 0.0), point(u * 0.45, 1.06)], 0.026, mat=HORN, sides=3)
+# The fisher's two bodies, ring by ring: (height, half width, how far forward, how far back). Its head is no ball on a
+# neck but a blunt wedge that rises straight out of the shoulders.
+TRUNK = ((0.46, 0.2, 0.15, -0.18), (0.62, 0.32, 0.26, -0.27), (0.84, 0.38, 0.37, -0.33), (1.08, 0.42, 0.36, -0.39),
+         (1.29, 0.55, 0.3, -0.43), (1.44, 0.52, 0.26, -0.39), (1.54, 0.34, 0.2, -0.28))
+SKULL = ((1.28, 0.34, 0.3, -0.29), (1.44, 0.44, 0.44, -0.31), (1.6, 0.43, 0.54, -0.29), (1.76, 0.37, 0.55, -0.23),
+         (1.92, 0.28, 0.46, -0.15), (2.05, 0.18, 0.34, -0.07), (2.13, 0.07, 0.22, 0.02))
+
+
+def _body(m, rings, pale_to, sides=10):
+    """A closed body through `rings`, dark hide all over but for its front up to the height `pale_to`."""
+    bm = m.m.bm
+    grid = [[bm.verts.new((a * math.cos(math.tau * i / sides),
+                           (f if math.sin(math.tau * i / sides) > 0 else -b) * math.sin(math.tau * i / sides), z))
+             for i in range(sides)] for z, a, f, b in rings]
+    before = len(bm.faces)
+    m.m._skin_rings(grid, HIDE)
+    bm.faces.ensure_lookup_table()
+    pale = m.m._index(GUT, HIDE)
+    for n in range(before + 2, len(bm.faces)):
+        k, i = divmod(n - before - 2, sides)
+        if i in (1, 2, 3) and rings[k + 1][0] <= pale_to:
+            bm.faces[n].material_index = pale
+
+
+def _skin(z, deg, out=0.0, rings=SKULL):
+    """The place on a body at a height and a bearing (90 is dead ahead), `out` metres off it."""
+    low, high = next(((a, b) for a, b in zip(rings, rings[1:]) if z <= b[0]), (rings[-2], rings[-1]))
+    t = min(max((z - low[0]) / (high[0] - low[0]), 0.0), 1.0)
+    a, f, b = (low[i] + (high[i] - low[i]) * t for i in (1, 2, 3))
+    c, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    ry = f if sn > 0 else -b
+    point = Vector((a * c, ry * sn, z))
+    return point + Vector((c / a, sn / ry, 0.0)).normalized() * out
 
 
 def fisher(m):
-    """An upright mudfish: a broad head with a sour, down-turned mouth and whiskers, two small lit eyes under a scowl,
-    a sail of a fin over its skull, a pale round belly, fins on its back and calves, and a rusty three-tined spear
-    taller than it is."""
+    """An upright fish of the bog's bottom: a blunt wedge of a head with no neck, a wide sour mouth turned down low on
+    it, small pale eyes far to the sides, one tall sail leaning back over its skull, heavy shoulders and thick arms, a
+    pale front, a fin on its back and one on each calf, and a rusty three-tined spear taller than it is."""
     k = _kit(m, ao_distance=0.22, top=1.5)
-    k.joints["core"] = Vector((0.0, -0.02, 0.8))
+    k.joints["core"] = Vector((0.0, -0.02, 0.68))
 
     for side, s in (("l", -1.0), ("r", 1.0)):
-        hip = Vector((s * 0.22, -0.02, 0.76))
-        knee = Vector((s * 0.32, 0.14, 0.46))
-        ankle = Vector((s * 0.31, -0.04, 0.16))
+        hip = Vector((s * 0.23, -0.02, 0.62))
+        knee = Vector((s * 0.35, 0.14, 0.38))
+        ankle = Vector((s * 0.34, -0.03, 0.14))
         k.joints["hip_" + side] = hip
         k.joints["knee_" + side] = knee
         k.joints["ankle_" + side] = ankle
         k.part("thigh_" + side)
-        k.stub(hip, knee, 0.17, 0.115, HIDE, sides=6)
+        k.stub(hip, knee, 0.2, 0.14, HIDE, sides=6)
         k.part("shin_" + side)
-        k.stub(knee, ankle, 0.115, 0.095, HIDE, sides=6)
-        _fin(k, knee.lerp(ankle, 0.45) + Vector((0.0, -0.07, 0.02)), (s * 0.35, -0.46, 0.42), (0.0, 0.03, 0.16),
-             rays=(0.5,))
+        k.stub(knee, ankle, 0.14, 0.11, HIDE, sides=6)
+        _blade(k, knee + Vector((s * 0.03, -0.07, 0.02)), ankle + Vector((s * 0.02, -0.06, 0.06)),
+               (s * 0.52, -0.46, 0.46), 0.045)
         k.part("foot_" + side)
-        k.lump((0.13, 0.16, 0.085), (ankle.x, ankle.y + 0.05, 0.09), HIDE, sides=7)
+        k.lump((0.14, 0.17, 0.085), (ankle.x, ankle.y + 0.05, 0.09), HIDE, sides=7)
 
         def web(u, v, ankle=ankle, s=s):  # a broad webbed foot, three toes to it
             a = math.radians(u * 44.0 + s * 8.0)
-            far = v * (0.33 + 0.06 * math.cos(u * math.pi * 2.0))
+            far = v * (0.34 + 0.06 * math.cos(u * math.pi * 2.0))
             return Vector((ankle.x + math.sin(a) * far, ankle.y + 0.1 + math.cos(a) * far, 0.075 - 0.055 * v))
 
-        m.surface(web, 4, 1, 0.045, mat=HIDE)
+        m.surface(web, 4, 1, 0.05, mat=HIDE)
         for u in (-1.0, 0.0, 1.0):
-            k.horn([web(u, 0.78) + Vector((0, 0, 0.022)), web(u, 1.2)], 0.034, mat=HORN, sides=3)
+            k.horn([web(u, 0.78) + Vector((0, 0, 0.022)), web(u, 1.2)], 0.038, mat=HORN, sides=3)
 
-    # the trunk: a round pale belly in front, a dark humped back behind
+    # the trunk: broad at the shoulders, pale in front, one fin on its back
     k.part("torso")
-    k.lump((0.29, 0.24, 0.18), (0.0, -0.03, 0.77), HIDE, sides=8)
-    k.rock((0.43, 0.3, 0.45), (0.0, -0.12, 1.15), HIDE, seed=3, cuts=4, rough=0.03, detail=1)
-    k.lump((0.46, 0.3, 0.25), (0.0, -0.02, 1.38), HIDE, sides=9)
+    _body(k, TRUNK, 1.54)
+    _blade(k, (0.0, -0.36, 1.42), (0.0, -0.36, 0.98), (0.0, -0.92, 1.52), 0.075)
     k.part("belly")
-    k.ball((0.37, 0.33, 0.37), (0.0, 0.1, 1.08), BELLY, sides=10, bands=5)
-    k.stud((0.0, 0.445, 0.99), 0.026, 0.034, 0.016, MAW, sides=6)
-    for z, y, w in ((1.3, 0.35, 0.24), (0.9, 0.34, 0.22)):  # the creases of its paunch
-        k.tube([(-w, y - 0.04, z + 0.02), (0.0, y + 0.055, z - 0.012), (w, y - 0.04, z + 0.02)], 0.014, RAG, sides=3)
+    k.ball((0.29, 0.2, 0.25), (0.0, 0.2, 0.87), GUT, sides=10, bands=5)
     k.part("torso")
-    for x, y, z, r in ((-0.27, -0.37, 1.3, 0.075), (0.22, -0.4, 1.12, 0.09)):
-        k.lump((r, r * 0.55, r), (x, y, z), SPOT, sides=5)
-    _fin(k, (0.0, -0.36, 1.22), (0.0, -0.82, 1.56), (0.0, 0.02, 0.24), thick=0.03, rays=(0.6, -0.1),
-         bulge=(0.0, -0.02, -0.06))
 
-    # the belt: a rope with cork floats, a coil of line for the spear, and what is left of a sack apron
-    k.tube(_ring((0.0, -0.02, 0.82), 0.34, 0.3, z=0.03, n=8), 0.036, ROPE, sides=3)
-    for at in ((0.19, 0.27, 0.75), (0.3, 0.14, 0.72)):
-        k.lump((0.062, 0.062, 0.085), at, PITH, sides=6)
-    for dx, r in ((0.0, 0.15), (-0.035, 0.095)):
-        k.tube(_ring((-0.4 + dx, 0.03, 0.73), r, r, n=6, axis="x"), 0.034, ROPE, sides=3)
+    # the belt: a rope, a coil of line for the spear, and what is left of a sack apron
+    k.tube(_ring((0.0, -0.03, 0.66), 0.37, 0.33, z=0.03, n=8), 0.045, ROPE, sides=4)
+    k.tube(_ring((-0.42, 0.04, 0.6), 0.15, 0.15, n=6, axis="x"), 0.05, ROPE, sides=4)
     k.part("rag")
-    k.joints["rag"] = Vector((0.0, 0.3, 0.8))
+    k.joints["rag"] = Vector((0.0, 0.31, 0.64))
 
     def apron(u, v):
         torn = 1.0 - 0.22 * abs(math.sin(u * 4.7 + 0.6))
-        return Vector((u * (0.17 - 0.03 * v), 0.285 + 0.05 * math.sin(v * 2.4) - 0.03 * u * u,
-                       0.8 - v * 0.43 * (torn if v > 0.6 else 1.0)))
+        return Vector((u * (0.19 - 0.03 * v), 0.33 + 0.05 * math.sin(v * 2.4) - 0.04 * u * u,
+                       0.65 - v * 0.36 * (torn if v > 0.6 else 1.0)))
 
-    m.surface(apron, 4, 3, 0.022, mat=RAG)
+    m.surface(apron, 4, 3, 0.025, mat=SHELL)
 
     # the tail, down behind it to a forked fin
-    k.joints["tail_a"] = Vector((0.0, -0.24, 0.74))
-    k.joints["tail_b"] = Vector((0.0, -0.55, 0.45))
+    k.joints["tail_a"] = Vector((0.0, -0.22, 0.62))
+    k.joints["tail_b"] = Vector((0.0, -0.55, 0.36))
     k.part("tail_a")
-    k.stub(k.joints["tail_a"], k.joints["tail_b"], 0.16, 0.105, HIDE, sides=7)
+    k.stub(k.joints["tail_a"], k.joints["tail_b"], 0.18, 0.115, HIDE, sides=7)
     k.part("tail_b")
-    k.stub(k.joints["tail_b"], (0.0, -0.88, 0.32), 0.105, 0.055, HIDE, sides=6)
+    k.stub(k.joints["tail_b"], (0.0, -0.88, 0.25), 0.115, 0.06, HIDE, sides=6)
 
     def tail(u, v):
-        return Vector((0.0, -0.8 - v * (0.14 + 0.26 * abs(u)), 0.33 + u * (0.07 + 0.34 * v) + 0.06 * v))
+        return Vector((0.0, -0.8 - v * (0.14 + 0.26 * abs(u)), 0.27 + u * (0.07 + 0.34 * v) + 0.08 * v))
 
-    m.surface(tail, 4, 3, 0.03, mat=FIN)
+    m.surface(tail, 4, 3, 0.045, mat=FIN)
     for u in (-0.8, 0.8):
-        k.horn([tail(u * 0.3, 0.0), tail(u, 0.6), tail(u * 1.2, 1.05)], 0.028, mat=HORN, sides=3)
+        k.horn([tail(u * 0.3, 0.0), tail(u, 0.6), tail(u * 1.2, 1.05)], 0.032, mat=HORN, sides=3)
 
-    # the head: broad and blunt, sunk between the shoulders, thrust a little forward
-    k.joints["head"] = Vector((0.0, -0.02, 1.52))
+    # the head: the wedge, its throat as pale as its belly
+    k.joints["head"] = Vector((0.0, -0.02, 1.38))
     k.part("head")
-    k.rock((0.38, 0.35, 0.27), (0.0, 0.08, 1.73), HIDE, seed=12, cuts=3, rough=0.03)
-    k.lump((0.3, 0.23, 0.13), (0.0, 0.27, 1.7), HIDE, sides=9)  # the blunt snout
-    for s in (-1.0, 1.0):
-        eye = Vector((s * 0.205, 0.415, 1.775))
-        k.lump((0.11, 0.07, 0.1), eye + Vector((0.0, -0.045, 0.0)), SPOT, sides=7)
-        k.stud(eye, 0.074, 0.07, 0.024, EYE, sides=8)
-        k.stud(eye + Vector((-s * 0.012, 0.026, -0.012)), 0.019, 0.026, 0.01, MAW, sides=5)
-        k.lump((0.15, 0.085, 0.052), eye + Vector((-s * 0.012, 0.016, 0.07)), HIDE, rot=(0, -s * 22, 0), sides=6)
-        k.stud((s * 0.055, 0.49, 1.75), 0.016, 0.022, 0.012, MAW, sides=5)  # nostrils
-        for i, (y, z) in enumerate(((-0.02, 1.66), (-0.12, 1.63))):  # gill slits
-            x = s * (0.37 - 0.012 * i)
-            k.tube([(x - s * 0.03, y + 0.03, z + 0.08), (x, y, z), (x - s * 0.04, y + 0.03, z - 0.09)], 0.012, MAW,
+    _body(k, SKULL, 1.62)
+
+    def lips(u, drop=0.0):  # u: -1..1 across; high in the middle, the corners far down
+        return 1.73 - 0.34 * u * u - drop, 90.0 + u * 70.0
+
+    # the dark inside of the mouth, which the lower jaw uncovers as it drops
+    m.surface(lambda u, v: _skin(*lips(u, v * 0.14), out=0.012), 8, 1, 0.01, mat=MAW)
+    m.surface(lambda u, v: _skin(*lips(u, -v * 0.045), out=0.04), 8, 1, 0.03, mat=SPOT)  # the upper lip
+    for u, h in ((-0.6, 0.11), (-0.36, 0.07), (-0.12, 0.1), (0.14, 0.075), (0.38, 0.11), (0.62, 0.07)):
+        z, deg = lips(u)
+        k.horn([_skin(z + 0.01, deg, 0.05), _skin(z - h, deg, 0.07)], 0.034, mat=HORN, sides=3)
+    for s, bearing in ((-1.0, 150.0), (1.0, 30.0)):
+        eye = _skin(1.89, bearing, 0.01)
+        way = _skin(1.89, bearing, 1.0) - _skin(1.89, bearing)
+        k.lump((0.1, 0.1, 0.095), eye - way * 0.035, SPOT, sides=8)
+        k.ball((0.066, 0.066, 0.062), eye + way * 0.03, EYE, sides=9, bands=5)
+        k.lump((0.028, 0.028, 0.034), eye + way * 0.095 + Vector((0.0, 0.012, 0.0)), MAW, sides=6)
+        for i in range(2):  # gill slits
+            deg = bearing - s * (6.0 + 13.0 * i)
+            k.tube([_skin(1.66, deg, 0.008), _skin(1.56, deg - s * 4.0, 0.014), _skin(1.46, deg, 0.008)], 0.017, MAW,
                    sides=3)
-        _fin(k, (s * 0.32, -0.06, 1.77), (s * 0.78, -0.3, 1.96), (0.0, 0.05, 0.14), rays=(0.55,),
-             bulge=(0.0, -0.03, 0.04))
-        k.tube([(s * 0.29, 0.4, 1.59), (s * 0.52, 0.42, 1.53), (s * 0.66, 0.38, 1.34)], 0.036, ROPE,
-               sides=4)  # the whiskers
-    # the mouth: a dark seam that hangs down at both ends
-    seam = [(-0.3, 0.3, 1.52), (-0.2, 0.43, 1.59), (-0.08, 0.5, 1.63), (0.08, 0.5, 1.63), (0.2, 0.43, 1.59),
-            (0.3, 0.3, 1.52)]
-    k.tube(seam, 0.022, MAW, sides=4)
-    k.joints["jaw"] = Vector((0.0, 0.08, 1.58))
+    k.joints["jaw"] = Vector((0.0, 0.16, 1.54))
     k.part("jaw")
-    k.lump((0.29, 0.25, 0.095), (0.0, 0.24, 1.525), BELLY, sides=9)  # the pale under-lip, thrust out
-    for x, h in ((-0.2, 0.075), (-0.1, 0.05), (0.11, 0.065), (0.21, 0.05)):
-        y = 0.47 - abs(x) * 0.42
-        k.horn([(x, y, 1.575), (x * 1.02, y + 0.022, 1.575 + h)], 0.026, mat=HORN, sides=3)
+    # the under-jaw, a dark lip on pale skin, thrust out a little, its own teeth standing up
+    def jaw(u, drop, out):
+        z, deg = lips(u, drop)
+        return _skin(z, deg, out - 0.025 * u * u)
 
-    # the sail over its skull
+    m.surface(lambda u, v: jaw(u * 0.93, 0.085 + v * (0.1 - 0.05 * u * u), 0.06 - 0.035 * v), 8, 2, 0.035, mat=GUT)
+    m.surface(lambda u, v: jaw(u * 0.95, 0.072 + v * 0.035, 0.07), 8, 1, 0.035, mat=SPOT)
+    for u, h in ((-0.48, 0.075), (-0.24, 0.05), (0.02, 0.065), (0.26, 0.05), (0.5, 0.075)):
+        z, deg = lips(u, 0.08)
+        k.horn([_skin(z, deg, 0.08), _skin(z + h, deg, 0.085)], 0.03, mat=HORN, sides=3)
+
+    # the sail over its skull, as tall as the head: what it is known by from far off
     k.part("crest")
-    k.joints["crest"] = Vector((0.0, 0.05, 1.93))
-    # (how far along the skull, how tall, how far it leans aside)
-    spines = ((0.0, 0.14, 0.0), (0.27, 0.46, -0.13), (0.53, 0.42, 0.15), (0.78, 0.3, -0.14), (1.0, 0.14, 0.0))
+    k.joints["crest"] = Vector((0.0, -0.02, 1.98))
+    front, back, tip = Vector((-0.36, 0.14, 1.95)), Vector((0.24, -0.3, 1.66)), Vector((0.24, -0.34, 2.69))
+    _blade(k, front, back, tip, 0.14, hollow=0.1, bones=5)
+    way = (back - front).cross(tip - front).normalized()
+    for share, reach in ((0.35, 0.72), (0.68, 0.5)):  # the rays of the membrane, on both faces
+        root, end = front.lerp(back, share), front.lerp(back, share).lerp(tip, reach)
+        for side in (-1.0, 1.0):
+            k.horn([root + way * side * 0.09, end + way * side * 0.035], 0.03, mat=HORN, sides=3)
 
-    def crest_base(v):
-        return Vector((0.0, 0.34 - v * 0.62, 1.9 + 0.09 * math.sin(math.pi * min(v * 1.15, 1.0)) - 0.14 * v))
-
-    def crest_top(v):
-        for (a, ha, xa), (b, hb, xb) in zip(spines, spines[1:]):
-            if a <= v <= b:
-                t = (v - a) / (b - a)
-                h = ha + (hb - ha) * t - 0.07 * math.sin(math.pi * t)
-                return crest_base(v) + Vector((xa + (xb - xa) * t, -h * 0.55, h))
-        return crest_base(v)
-
-    m.surface(lambda u, v: crest_base(v).lerp(crest_top(v), (u + 1.0) / 2.0), 1, 8, 0.03, mat=FIN)
-    for v, _, _ in spines[1:4]:
-        root = crest_base(v)
-        k.horn([root, root.lerp(crest_top(v), 1.14)], 0.034, mat=HORN, sides=3)
-
-    # the arms: long, the left one hanging with its webbed hand, the right one holding the spear upright
-    hands = {"l": ((-0.73, -0.02, 1.08), (-0.76, 0.14, 0.76), (-0.77, 0.2, 0.62)),
-             "r": ((0.77, -0.02, 1.1), (0.78, 0.22, 0.97), (0.8, 0.32, 0.95))}
+    # the arms: heavy and long, the left one hanging with its webbed hand, the right one holding the spear upright
+    hands = {"l": ((-0.84, -0.02, 0.96), (-0.87, 0.14, 0.65), (-0.88, 0.2, 0.5)),
+             "r": ((0.86, -0.02, 0.98), (0.86, 0.23, 0.87), (0.88, 0.34, 0.85))}
     for side, s in (("l", -1.0), ("r", 1.0)):
-        shoulder = Vector((s * 0.47, -0.02, 1.43))
+        shoulder = Vector((s * 0.55, -0.03, 1.3))
         elbow, wrist, hand = (Vector(v) for v in hands[side])
         k.joints["shoulder_" + side] = shoulder
         k.joints["elbow_" + side] = elbow
         k.joints["wrist_" + side] = wrist
         k.part("arm_" + side)
-        k.lump((0.18, 0.19, 0.17), shoulder, HIDE, sides=7)
-        k.stub(shoulder, elbow, 0.13, 0.095, HIDE, sides=6)
+        k.lump((0.24, 0.25, 0.22), shoulder, HIDE, sides=8)
+        k.stub(shoulder, elbow, 0.18, 0.125, HIDE, sides=6)
         k.part("fore_" + side)
-        k.stub(elbow, wrist, 0.095, 0.135, HIDE, sides=7, bulge=1.2)
-        _fin(k, elbow.lerp(wrist, 0.3), elbow + Vector((s * 0.2, -0.3, 0.06)), (wrist - elbow) * 0.32, rays=(0.3,))
+        k.stub(elbow, wrist, 0.125, 0.17, HIDE, sides=7, bulge=1.2)
         k.part("hand_" + side)
         if side == "r":
-            k.lump((0.13, 0.14, 0.13), hand, HIDE, sides=7)
-            for z in (-0.07, 0.01, 0.09):  # the fingers round the shaft
-                k.tube([hand + Vector((-0.1, 0.02, z)), hand + Vector((-0.01, 0.13, z)), hand + Vector((0.11, 0.05, z))],
-                       0.033, HIDE, sides=4)
+            k.lump((0.16, 0.17, 0.16), hand, HIDE, sides=7)
+            for z in (-0.08, 0.01, 0.1):  # the fingers round the shaft
+                k.tube([hand + Vector((-0.12, 0.02, z)), hand + Vector((-0.01, 0.16, z)),
+                        hand + Vector((0.13, 0.06, z))], 0.042, HIDE, sides=4)
         else:
-            k.lump((0.11, 0.12, 0.13), hand, HIDE, sides=7)
-            for x, y in ((-0.11, 0.0), (0.0, 0.09), (0.1, 0.02)):
-                base = hand + Vector((x * 0.4, y * 0.4, -0.07))
-                k.horn([base, hand + Vector((x, y, -0.19)), hand + Vector((x * 1.15, y + 0.05, -0.28))], 0.044,
+            k.lump((0.14, 0.15, 0.16), hand, HIDE, sides=7)
+            for x, y in ((-0.13, 0.0), (0.0, 0.11), (0.12, 0.02)):
+                base = hand + Vector((x * 0.4, y * 0.4, -0.08))
+                k.horn([base, hand + Vector((x, y, -0.23)), hand + Vector((x * 1.15, y + 0.05, -0.34))], 0.058,
                        mat=HIDE, sides=4)
 
             def palm(u, v, hand=hand):
-                return hand + Vector((u * 0.105 * (0.5 + v), 0.07 - 0.07 * u * u, -0.07 - v * 0.14 + 0.05 * u * u * v))
+                return hand + Vector((u * 0.13 * (0.5 + v), 0.09 - 0.08 * u * u, -0.08 - v * 0.18 + 0.06 * u * u * v))
 
-            m.surface(palm, 4, 1, 0.02, mat=FIN)
+            m.surface(palm, 4, 1, 0.025, mat=FIN)
 
     # the spear: a crooked pole of bog wood, rope bindings, and a rusty head of three barbed tines
     k.part("spear")
-    k.joints["grip"] = Vector((0.8, 0.33, 0.95))
-    k.joints["spear_head"] = Vector((0.79, 0.33, 2.3))
-    pole = [(0.83, 0.35, 0.05), (0.8, 0.33, 0.95), (0.76, 0.32, 1.65), (0.79, 0.33, 2.28)]
+    k.joints["grip"] = Vector((0.88, 0.35, 0.86))
+    k.joints["spear_head"] = Vector((0.87, 0.35, 2.2))
+    pole = [(0.91, 0.37, 0.05), (0.88, 0.35, 0.86), (0.84, 0.34, 1.55), (0.87, 0.35, 2.18)]
     for a, b in zip(pole, pole[1:]):
-        m.limb(a, b, 0.043, 0.043, mat=WOOD, segments=5)
-    m.limb((0.83, 0.35, 0.09), (0.833, 0.352, -0.01), 0.055, 0.02, mat=IRON, segments=5)
-    for z, x, y in ((2.14, 0.782, 0.328), (2.22, 0.788, 0.33), (1.22, 0.785, 0.325)):
-        m.limb((x, y, z - 0.03), (x, y, z + 0.03), 0.062, 0.062, mat=ROPE, segments=5)
-    c = Vector((0.79, 0.33, 2.3))
-    k.lump((0.075, 0.07, 0.085), c, IRON, sides=6)
-    k.tube([c + Vector((x, 0.0, z)) for x, z in ((-0.23, 0.24), (-0.18, 0.07), (0.0, 0.0), (0.18, 0.07),
-                                                  (0.23, 0.24))], 0.045, IRON, sides=4)
-    for x, low, high in ((0.0, 0.0, 0.66), (-0.23, 0.22, 0.52), (0.23, 0.22, 0.52)):
+        m.limb(a, b, 0.048, 0.048, mat=WOOD, segments=5)
+    m.limb((0.91, 0.37, 0.09), (0.913, 0.372, -0.01), 0.062, 0.022, mat=IRON, segments=5)
+    for z, x, y in ((2.04, 0.862, 0.348), (2.12, 0.868, 0.35), (1.14, 0.866, 0.345)):
+        m.limb((x, y, z - 0.035), (x, y, z + 0.035), 0.07, 0.07, mat=ROPE, segments=5)
+    c = Vector((0.87, 0.35, 2.2))
+    k.lump((0.095, 0.09, 0.105), c, IRON, sides=6)
+    k.tube([c + Vector((x, 0.0, z)) for x, z in ((-0.25, 0.26), (-0.2, 0.08), (0.0, 0.0), (0.2, 0.08),
+                                                  (0.25, 0.26))], 0.063, IRON, sides=5)
+    for x, low, high in ((0.0, 0.0, 0.66), (-0.25, 0.24, 0.54), (0.25, 0.24, 0.54)):
         tip = c + Vector((x, 0.0, high))
-        m.limb(c + Vector((x, 0.0, low)), tip - Vector((0, 0, 0.14)), 0.038, 0.032, mat=IRON, segments=5)
-        m.limb(tip - Vector((0, 0, 0.16)), tip, 0.062, 0.0, mat=IRON, segments=3)
+        m.limb(c + Vector((x, 0.0, low)), tip - Vector((0, 0, 0.15)), 0.055, 0.046, mat=IRON, segments=5)
+        m.limb(tip - Vector((0, 0, 0.18)), tip, 0.088, 0.0, mat=IRON, segments=4)
         for s in ((-1.0, 1.0) if x == 0.0 else (math.copysign(1.0, x),)):  # barbs
-            m.limb(tip + Vector((s * 0.02, 0.0, -0.14)), tip + Vector((s * 0.11, 0.0, -0.25)), 0.026, 0.0, mat=IRON,
+            m.limb(tip + Vector((s * 0.025, 0.0, -0.15)), tip + Vector((s * 0.13, 0.0, -0.29)), 0.037, 0.0, mat=IRON,
                    segments=3)
     k.close()

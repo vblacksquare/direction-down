@@ -40,7 +40,7 @@ def animate(obj, out_dir):
             j["core"], p.get("pitch", 0.0), p.get("roll", 0.0), p.get("yaw", 0.0))
         breath = p.get("breath", 0.0)
         rig.put("torso", torso)
-        rig.put("belly", torso @ scale(Vector((0.0, 0.05, 1.08)), 1.0 + breath, 1.0 + breath * 1.6, 1.0 + breath * 0.5))
+        rig.put("belly", torso @ scale(Vector((0.0, 0.1, 0.9)), 1.0 + breath, 1.0 + breath * 1.6, 1.0 + breath * 0.5))
         rig.put("rag", torso @ turn(j["rag"], p.get("rag", 0.0)))
         head = torso @ turn(j["head"], p.get("nod", 0.0), p.get("tilt", 0.0), p.get("look", 0.0))
         rig.put("head", head)
