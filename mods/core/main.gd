@@ -654,10 +654,10 @@ func _register_enemies() -> void:
 		"tactics": {"roles": {"flank": 0.5, "hold": 0.5}},
 		"radius": 0.45,
 		"height": 1.0,
-		"cost": 14.0,
+		"cost": 42.0,  # it flies and shoots: the director must not afford many
 		"gold": 10.0,
 		"min_difficulty": 1.5,
-		"weight": 0.6,
+		"weight": 0.2,
 		"color": Color(1.0, 0.5, 0.1),
 		"model": "models/wisp.glb",
 		"attack_sound": "wisp_shot",
