@@ -3680,7 +3680,7 @@ or brings its own; registering an id again (`api.sound`) replaces that warning. 
 | `circle` | Round the enemy, under each player with `"at": "players"` (up to `count`), or under the nearest one with `"at": "target"` | `radius`, `height` (> 0: can be jumped over), `at`, `count` |
 | `cone` | In front, towards the nearest player | `reach`, `angle` (half angle) |
 | `leap` | A circle where the nearest player stands; the enemy jumps there | `radius` |
-| `dive` | A circle where the nearest player stands; in the last `duration` seconds of the windup the enemy swoops down into it, and stays low while it recovers (flyers) | `radius`, `duration` (of the swoop), `recover` |
+| `dive` | A circle where the nearest player stands; in the last `duration` seconds of the windup the enemy swoops down into it, and stays low while it recovers (flyers). At a player more than 3 m off the ground the circle hangs in the air where the player is (since API 1.30) | `radius`, `duration` (of the swoop), `recover` |
 | `beams` | Beams turning round the enemy for `duration` seconds, to be jumped over | `count`, `length`, `width`, `spin` (°/s), `beam_height`, `duration` |
 | `summon` | Enemies appear round it | `summon` (id → number for one player), `per_player` |
 | `wave` | A blow on the ground ahead, then a ring running out from it over the ground (not up cliffs), to be jumped over | `reach` (how far ahead), `radius` (of the blow), `length`, `width`, `duration` (of the ring), `height`, `wave_damage` (of the ring; left out: `damage`) |
@@ -3954,7 +3954,9 @@ An enemy's definition decides how it gets to players; nothing else needs setting
 - `climbs: true` — goes up walls; its path leads over walls up to 6 m and round taller ones. It follows a player up
   anything, to the top of a spire or a tower. A spire that only stands in the way and rises more than
   `enemy_spire_over` metres (16) over its target is walked round where the way is open.
-- `fly_height > 0` — flies over what is in the way, with no path.
+- `fly_height > 0` — flies over what is in the way, with no path. It keeps that height above the ground or, since API
+  1.30, above its target when that is higher up: it follows a hero in flight or on a tower to any height, and comes
+  down again with it.
 - neither — walks: up ledges of 0.7 m (or its `jump_height`), down any drop. With `radius` 0.8 or more it
   keeps one metre clear of walls, with 1.6 or more two, so it does not try gaps it can't use.
 

@@ -22,6 +22,8 @@ const DROP := 4
 const CLOSE := 8
 ## It goes along the wall its prey hangs on.
 const CLING := 16
+## It is after somebody: a flyer rises to the height of its target.
+const CHASES := 32
 
 ## In how many turns the enemies of a share move. In a single one two step into the same gap, and a crowd sinks into itself;
 ## in four it is hardly deeper than when they go one by one (docs/performance.md).
@@ -456,7 +458,7 @@ func _move(i: int) -> void:
 			_shift_x = 0.0
 			_shift_z = 0.0
 		if flies:
-			_fly(i, t, p, np, hv, edt)
+			_fly(i, t, p, np, hv, edt, flags)
 			if facing != Vector3.ZERO:
 				_yaw[i] = atan2(-facing.x, -facing.z)
 		elif flags & CLING != 0:
@@ -891,8 +893,9 @@ func _wall_dir(p: Vector3, above: float) -> Vector2:
 	return best
 
 
-## Flying movement: holds fly_height above the ground ahead, rises over walls, never falls.
-func _fly(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> void:
+## Flying movement: holds fly_height above the ground ahead, or above a target that is higher up, however high; rises over
+## walls, never falls.
+func _fly(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, dt: float, flags: int) -> void:
 	var ground := _level.hover_at(np.x, np.z)
 	if hv.length_squared() > 0.01:
 		var ahead := Vector2(np.x, np.z) + hv.normalized() * EnemyWorld.FLY_LOOKAHEAD
@@ -903,7 +906,12 @@ func _fly(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, dt: float) -> vo
 		np.z = p.z
 		hv = Vector2.ZERO
 	# A flyer's mood may take it lower or higher (not while it finds its way round).
-	var aim := ground + _fly_height[t] + (_lift[i] if _follow[i] == 0 else 0.0)
+	var aim := ground + _fly_height[t]
+	if flags & CHASES != 0:
+		# Level with a target that is no player: two flyers after each other would climb for ever.
+		aim = maxf(aim, _at[i].y + (_fly_height[t] if _peer[i] > 0 else 0.0))
+	if _follow[i] == 0:
+		aim += _lift[i]
 	# A flyer ducks under a roof at its edge; one already on top of it stays there.
 	if not _level.roofs.is_empty() and not _level.over_roof(p):
 		var tall := _height[i]
