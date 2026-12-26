@@ -38,8 +38,16 @@ const COVER_REACH := 22.0
 const COVER_BEHIND := 2.0
 const COVER_BREAK := 3.0
 const COVER_LOOK := 0.6
+## A crowd of them finds its own kind this near, at once, without asking any farther.
+const KIN_CLOSE := 2.5
+## The thickets standing are looked for once for all the rootlings, this many ticks apart.
+const THICKETS_EVERY := 15
 
 var api: ModApi
+var _thickets := PackedInt32Array()
+## The world they were found in (its instance id) and the tick.
+var _thickets_world := 0
+var _thickets_tick := 0
 
 
 func _init(p_api: ModApi) -> void:
@@ -195,11 +203,14 @@ func _imp(turn: EnemyTurn) -> bool:
 	# (A behaviour is not asked while its enemy casts, so this is the crouch being over.)
 	if memory.has("pounce"):
 		memory.erase("pounce")
-		memory.back = BACK_AFTER
-		e.hunt.leap(i, e.def_of(i), e.pos[i], turn.target, turn.target_position)
-		return true
-	if memory.rest <= 0.0 and turn.distance > POUNCE_NEAR and turn.distance < POUNCE_FAR \
-			and absf(turn.target_position.y - turn.position.y) < 1.5 and _unseen(turn) and turn.cast("roots_pounce"):
+		# (The crouch takes a while, longer when stunned in it: whoever it was may be gone, far off or up high by now,
+		# and a leap would cross the map to reach them.)
+		if _in_leap(turn):
+			memory.back = BACK_AFTER
+			e.hunt.leap(i, e.def_of(i), e.pos[i], turn.target, turn.target_position)
+			return true
+	if memory.rest <= 0.0 and turn.distance > POUNCE_NEAR and _in_leap(turn) and _unseen(turn) \
+			and turn.cast("roots_pounce"):
 		memory.pounce = true
 		memory.rest = POUNCE_REST + float(i % 5) * 0.35
 		return true
@@ -225,6 +236,11 @@ func _imp(turn: EnemyTurn) -> bool:
 	return true
 
 
+## Whether its target is near enough and level enough to be leapt at.
+func _in_leap(turn: EnemyTurn) -> bool:
+	return turn.distance < POUNCE_FAR and absf(turn.target_position.y - turn.position.y) < 1.5
+
+
 ## Whether its target is a player who is looking somewhere else.
 func _unseen(turn: EnemyTurn) -> bool:
 	var player: Player = turn.world.players.get(turn.target)
@@ -248,7 +264,8 @@ func _spring_back(turn: EnemyTurn) -> void:
 	e.yaw[i] = yaw
 
 
-## The thicket it hides behind: the nearest one, if none of its own kind is by; -1 for none.
+## The thicket it hides behind: the nearest one, if none of its own kind is by; -1 for none. (A horde of them asks, so
+## no enemy is walked through for each: the thickets are a list they share, their kind is asked of the grid.)
 func _cover(turn: EnemyTurn) -> int:
 	var memory := turn.memory
 	var e := turn.world.enemies
@@ -258,13 +275,42 @@ func _cover(turn: EnemyTurn) -> int:
 		return held if held >= 0 and e.alive[held] != 0 and e.gen[held] == memory.cover_gen else -1
 	memory.look = COVER_LOOK + float(turn.enemy % 5) * 0.05
 	var thicket := -1
-	for other in e.nearest(turn.position, COVER_REACH, 24, [turn.enemy]):
-		var id := e.def_of(other).id
-		if id == "roots_imp" and e.pos[other].distance_to(turn.position) < PACK_NEAR:
-			thicket = -1
-			break
-		if id == "roots_shaggy" and thicket < 0:
+	var best := COVER_REACH * COVER_REACH
+	for other in _standing(turn.world):
+		var d2 := e.pos[other].distance_squared_to(turn.position)
+		if d2 <= best and _fellow(turn, other, "roots_shaggy"):
+			best = d2
 			thicket = other
+	if thicket >= 0 and (_kin_within(turn, KIN_CLOSE) or _kin_within(turn, PACK_NEAR)):
+		thicket = -1
 	memory.cover = thicket
 	memory.cover_gen = e.gen[thicket] if thicket >= 0 else 0
 	return thicket
+
+
+## The slots thickets stood in when last looked (one may have fallen since, or its slot been taken by another).
+func _standing(world: World) -> PackedInt32Array:
+	var since := world.tick - _thickets_tick
+	if _thickets_world != world.get_instance_id() or since < 0 or since >= THICKETS_EVERY:
+		_thickets_world = world.get_instance_id()
+		_thickets_tick = world.tick
+		_thickets.clear()
+		var e := world.enemies
+		for i in e.size:
+			if e.alive[i] != 0 and e.def_of(i).id == "roots_shaggy":
+				_thickets.append(i)
+	return _thickets
+
+
+## Whether `other` is a living `id` on the same side as the one asking.
+func _fellow(turn: EnemyTurn, other: int, id: String) -> bool:
+	var e := turn.world.enemies
+	return other != turn.enemy and e.alive[other] != 0 and e.sides.side[other] == e.sides.side[turn.enemy] \
+			and e.def_of(other).id == id
+
+
+func _kin_within(turn: EnemyTurn, radius: float) -> bool:
+	for other in turn.world.enemies.near_slots(turn.position, radius):
+		if _fellow(turn, other, "roots_imp"):
+			return true
+	return false
