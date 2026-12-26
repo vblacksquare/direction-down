@@ -1,12 +1,14 @@
 extends Node
 ## The Frozen Reach: the planet is registered whole; levels of many seeds are the same on a server and on a client, the
 ## landing and the boss's site are level, nothing is wet, the walls of the land stand and have their ways through, and the
-## boss, the great chest's lake and the spots chests may take are all walked to with the default jump. Exits with code 1
-## if a check fails.
+## boss, the great chest's lake and the spots chests may take are all walked to with the default jump. The great chest
+## stands open for ten minutes after the landing to a party of one as of many, then holds its item in ice for good, and
+## who joins late is told the same. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/frozen_reach.gd
 
 const Geography := preload("res://mods/core/frozen_geography.gd")
+const Chest := preload("res://mods/core/frozen_chest.gd")
 
 const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
@@ -40,6 +42,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_chest()
 	_check_client()
 	print("[test] frozen_reach: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -136,6 +139,62 @@ func _check_seed(s: int) -> void:
 			lost += 1
 	_check(tag + "spots for chests are walked to (%d of %d lost)" % [lost, SPOTS], lost <= SPOTS / 33, true)
 	level.free()
+
+
+func _object(kind: String) -> Array:
+	return _world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == kind)
+
+
+## The run's clock at `time`, one tick of it heard by the mods.
+func _at(time: float) -> void:
+	_world.run_time = time
+	Hooks.emit("run.tick", {"world": _world, "delta": 0.6, "time": time})
+
+
+func _check_chest() -> void:
+	PlanetDef.current = _planet
+	_check("one great chest and one frozen stone stand on the planet",
+		[_object(Chest.CHEST).size(), _object(Chest.STONE).size()], [1, 1])
+	var chest: Dictionary = _object(Chest.CHEST)[0]
+	var layout := _world.level.layout
+	var place: Vector2 = layout.get_meta(Geography.META).chest
+	_check("... the chest on its lake", Vector2(chest.pos.x, chest.pos.z).distance_to(place) < 0.1, true)
+	var crowding := []
+	var walled := []
+	for o: Dictionary in _world.objects.list.values():
+		var at := Vector2(o.pos.x, o.pos.z)
+		if o.kind != Chest.CHEST and at.distance_to(place) <= Chest.KEEP:
+			crowding.append(o.kind)
+		if o.pos.y - layout.terrain_at(at.x, at.y) < 0.3 and Geography.on_wall(layout, at.x, at.y, 0.0):
+			walled.append([o.kind, at])
+	_check("... nothing crowds it, nothing stands in a wall", [crowding, walled.slice(0, 4)], [[], []])
+
+	var p := _world._create_player(1, "T1", false, chest.pos + Vector3(2.0, 0.1, 0.0))
+	_at(100.0)
+	_check("the clock starts at the landing", [chest.state.get("landed"), chest.state.get("span")], [100.0, Chest.SPAN])
+	_at(100.0 + Chest.TELL_AT + 1.0)
+	_check("... the party is told of it", _world.objects.last_note[1], "FROST_CHEST_STANDS")
+	_at(100.0 + Chest.SPAN - Chest.WARN + 1.0)
+	_check("... and warned", _world.objects.last_note[1], "FROST_CHEST_SOON")
+	_check("... still open", Chest.frozen(chest.state, _world.run_time), false)
+	var pickups := _world.pickups.list.size()
+	_world.objects.use(p, chest)
+	_check("one hero alone opens it in time and gets a legendary item", [chest.used, _world.pickups.list.size() - pickups,
+		(Content.items[_world.pickups.list.values()[-1].item] as ItemDef).rarity], [true, 1, "red"])
+
+	# The same planet again, come to too late.
+	_world.objects.spawn()
+	chest = _object(Chest.CHEST)[0]
+	_at(1000.0)
+	_at(1000.0 + Chest.SPAN + 1.0)
+	_check("late, it has frozen over, with a legendary item inside", [chest.state.get("frozen"),
+		(Content.items[chest.state.item] as ItemDef).rarity, _world.objects.last_note[1]], [true, "red", "FROST_CHEST_FROZE"])
+	var had := [_world.pickups.list.size(), p.items.duplicate()]
+	_world.objects.use(p, chest)
+	_check("... which nobody gets", [chest.used, _world.pickups.list.size(), p.items], [false, had[0], had[1]])
+	var packed: Array = _world.objects.pack().filter(func(e: Array) -> bool: return e[2] == Chest.CHEST)[0]
+	_check("... and who joins late is told the same", [packed[6].get("frozen"), packed[6].get("item"),
+		packed[6].get("landed")], [true, chest.state.item, 1000.0])
 
 
 func _check_client() -> void:
