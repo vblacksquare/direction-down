@@ -89,7 +89,7 @@ func _check_rough() -> void:
 		var usual := LevelGenerator.generate(n + 1, _pieces, {"relief_force": SHAPES[n]})
 		var tag := "rough %s: " % SHAPES[n]
 		var more := (l.highest - l.lowest) / (usual.highest - usual.lowest)
-		_check(tag + "about twice the height (%.2f, %.0f m)" % [more, l.highest - l.lowest], more > 1.6 and more < 2.6, true)
+		_check(tag + "about 2.5 times the height (%.2f, %.0f m)" % [more, l.highest - l.lowest], more > 1.9 and more < 3.3, true)
 		_check(tag + "the spawn is level at 0", _range(l, l.spawn_rect), [0.0, 0.0])
 		var walked := _walk(l)
 		var mid := l.target_rect.get_center()

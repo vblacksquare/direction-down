@@ -364,8 +364,8 @@ Hooks.connect("level.rules", func(ctx: Dictionary) -> void:
 Everything is a rule of `LevelGenerator.DEFAULT_RULES`, so a planet, a game mode, the hook `level.rules` or a mod can
 change it. A planet of its own (a `PlanetDef`) has no relief unless its `rules` contain `"relief": true`; the Ashen
 Coast has none, its sea depends on the heights. `--relief=KIND` on the server (and `tools/dump_level.gd`) forces a kind
-for looking at it: `flat`, a shape id, or `raised` (any shape). The run modifier `rough_land` («Сложный рельеф») doubles
-the height of swells and raised land and has them half as often again (`ModifierDef.land`, `LevelGenerator.roughen`):
+for looking at it: `flat`, a shape id, or `raised` (any shape). The run modifier `rough_land` («Сложный рельеф») makes
+swells and raised land 2.5 times as high and has them 60% more often (`ModifierDef.land`, `LevelGenerator.roughen`):
 swells of a shorter wavelength, no flat runs, up to three mesas; ramps get longer with the height.
 
 The result (`LevelGenerator.Layout`) holds the placements, the terrain and water grids, the props in level
