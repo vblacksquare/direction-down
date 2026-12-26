@@ -95,7 +95,8 @@ def locust(obj, out_dir):
         put("belly", belly, p)
         neck = body @ _turn(joints["neck"], p.get("nod", 0.0), p.get("tip", 0.0), p.get("look", 0.0))
         put("head", neck, p)
-        put("hood", neck @ _turn(joints["hood"], p.get("hood", 0.0)), p)
+        hood = body @ _turn(joints["neck"], p.get("nod", 0.0) * 0.4, p.get("tip", 0.0) * 0.4, p.get("look", 0.0) * 0.4)
+        put("hood", hood @ _turn(joints["hood"], p.get("hood", 0.0)), p)
         for side, s in (("l", -1.0), ("r", 1.0)):
             put("feeler_" + side, neck @ _turn(joints["feeler_" + side], p.get("feeler", 0.0) + p.get("feeler_" + side, 0.0),
                                                s * p.get("feelers_out", 0.0)), p)
@@ -115,7 +116,7 @@ def locust(obj, out_dir):
                 held = low @ joints["spear"]
                 stab = p.get("stab", 0.0)
                 put("spear", _move(*(held - joints["spear"])) @ _move(y=stab, z=p.get("spear_up", 0.0))
-                    @ _turn(joints["spear"], -p.get("spear", 0.0), p.get("spear_roll", 0.0)), p)
+                    @ _turn(joints["spear"], -p.get("spear", 0.0), p.get("spear_roll", 0.0), p.get("spear_yaw", 0.0)), p)
             step, pitch = p.get("step_" + side, (Vector(), 0.0))
             tuck = p.get("tuck", 0.0)
             offset = step + Vector((s * p.get("wide_feet", 0.0), p.get("foot_" + side, 0.0) - 0.2 * tuck, 0.55 * tuck))
@@ -139,11 +140,11 @@ def locust(obj, out_dir):
                 "sarm_l": 0.25 * math.sin(w), "spear": 0.18, "spear_up": 0.12, "sarm_r": -0.08 * math.sin(w), "wing": 0.04 * abs(math.sin(w))}
 
     jab = [(0.0, {}),
-           (0.28, {"twist": -0.45, "lean": 0.1, "lunge": -0.12, "sarm_r": -0.7, "sfore_r": 0.5, "spear": 1.15, "stab": -0.3,
+           (0.28, {"twist": -0.45, "lean": 0.1, "lunge": -0.12, "sarm_r": -0.7, "sfore_r": 0.5, "spear": 1.15, "spear_yaw": 0.3, "stab": -0.3,
                    "spear_up": 0.2, "look": 0.3, "arm": 0.15, "feeler": -0.3, "bob": -0.05}),
-           (0.42, {"twist": 0.4, "lean": -0.34, "lunge": 0.3, "sarm_r": 0.85, "sfore_r": 0.2, "spear": 1.55, "stab": 0.45,
+           (0.42, {"twist": 0.4, "lean": -0.34, "lunge": 0.3, "sarm_r": 0.85, "sfore_r": 0.2, "spear": 1.55, "spear_yaw": 0.42, "stab": 0.45,
                    "spear_up": 0.12, "nod": 0.2, "arm": -0.2, "foot_r": 0.2, "bob": -0.12, "look": -0.2, "wing": 0.3}),
-           (0.6, {"twist": 0.3, "lean": -0.26, "lunge": 0.24, "sarm_r": 0.7, "sfore_r": 0.2, "spear": 1.5, "stab": 0.3,
+           (0.6, {"twist": 0.3, "lean": -0.26, "lunge": 0.24, "sarm_r": 0.7, "sfore_r": 0.2, "spear": 1.5, "spear_yaw": 0.4, "stab": 0.3,
                   "foot_r": 0.2, "bob": -0.09}),
            (1.0, {})]
 
@@ -152,7 +153,7 @@ def locust(obj, out_dir):
               "sarm_l": -0.3}
     soar = {"lean": -0.15, "tuck": 1.0, "wing": 1.15, "wing_up": 0.5, "arm": 0.5, "arm_out": 0.65, "sarm_r": 1.9,
             "sfore_r": 0.7, "spear": 2.25, "spear_up": 0.5, "nod": -0.35, "feeler": -0.9, "belly": 0.45, "sout_l": 0.6}
-    stuck = {"bob": -0.4, "lean": -0.55, "lunge": 0.2, "sarm_r": 0.45, "sfore_r": -0.1, "spear": 2.75, "stab": 0.55,
+    stuck = {"bob": -0.4, "lean": -0.55, "lunge": 0.2, "sarm_r": 0.45, "sfore_r": -0.1, "spear": 2.75, "spear_yaw": -0.3, "stab": 0.55,
              "spear_up": -0.05, "nod": 0.5, "arm": 0.25, "arm_out": 0.3, "feeler": 0.5, "belly": -0.35, "wide_feet": 0.16,
              "wing": 0.5, "wide": 0.07, "tall": -0.07}
     off = POUNCE_AT - POUNCE_AIR
@@ -266,7 +267,8 @@ def cockerel(obj, out_dir):
     def idle(t):
         w = math.tau * t / 3.2
         return {"bob": -0.016 * (1 - math.cos(2 * w)), "lean": -0.015 * (1 - math.cos(2 * w)),
-                "look": jerk(t, 3.2, [0.0, 0.5, 0.45, -0.1, -0.55]), "tip": jerk(t, 3.2, [0.0, 0.0, 0.28, -0.05, -0.22]),
+                # turned some twenty degrees all the while, so that one mad round eye is always on the one before it
+                "look": 0.38 + jerk(t, 3.2, [0.0, 0.2, 0.14, -0.06, -0.14]), "tip": jerk(t, 3.2, [0.0, 0.0, 0.28, -0.05, -0.22]),
                 "nod": jerk(t, 3.2, [0.0, -0.05, 0.1, 0.0, 0.08]), "tail": 0.06 * math.sin(w),
                 "arm_r": 0.05 * math.sin(2 * w), "hook": 0.08 * math.sin(2 * w + 1.0), "arm_l": 0.03 * math.sin(2 * w),
                 "puff": 0.03 * (1 - math.cos(3 * w)), "comb_side": 0.05 * math.sin(4 * w)}
@@ -279,7 +281,7 @@ def cockerel(obj, out_dir):
         hold = 0.11 * (0.5 - dart / 0.7) if dart < 0.7 else 0.11 * (-0.5 + _smooth((dart - 0.7) / 0.3))
         return {"step_l": _step(u, STRIDE_C, 0.27), "step_r": _step(u + 0.5, STRIDE_C, 0.27),
                 "bob": -0.1 + 0.05 * abs(math.sin(w)), "lean": -0.2, "twist": 0.1 * math.sin(w),
-                "roll": 0.045 * math.cos(w), "poke": hold, "neck": 0.04, "nod": 0.16, "tail": 0.12 + 0.07 * math.sin(2 * w),
+                "roll": 0.045 * math.cos(w), "poke": hold, "neck": 0.04, "look": 0.24, "nod": 0.16, "tail": 0.12 + 0.07 * math.sin(2 * w),
                 "tail_side": 0.1 * math.sin(w), "arm_l": 0.22, "fore_l": 0.18, "shield_yaw": 0.12,
                 "arm_r": -0.3 * math.sin(w), "hook": 0.15, "comb": 0.07 * math.sin(2 * w), "flap": 0.25 * math.sin(2 * w)}
 

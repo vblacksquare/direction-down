@@ -77,9 +77,12 @@ def animate(obj, out_dir):
         for i in range(model.LOCKS):
             s = 1.0 if i % 2 == 0 else -1.0
             swing = g("hair", 0.0) + g("stir", 0.0) * math.sin(g("wave", 0.0) + i * 1.7)
-            upper = head @ _turn(joints["hair%d" % i], -bowed * 0.85 + swing, -s * g("flare", 0.0))
+            # The locks stream forward, after whom it faces; the two across its face part instead, to leave the eyes.
+            reach = g("reach", 0.0) * (0.35 if i < 2 else 1.0)
+            spread = g("flare", 0.0) + (g("reach", 0.0) * 0.7 if i < 2 else 0.0)
+            upper = head @ _turn(joints["hair%d" % i], -bowed * 0.85 + swing + reach, -s * spread)
             put("hair%d" % i, upper)
-            put("tress%d" % i, upper @ _turn(joints["tress%d" % i], g("trail", 0.0)
+            put("tress%d" % i, upper @ _turn(joints["tress%d" % i], g("trail", 0.0) + reach * 0.8
                                              + g("stir", 0.0) * math.sin(g("wave", 0.0) + i * 1.7 - 1.2),
                                              -s * g("flare", 0.0) * 0.5))
 
@@ -163,7 +166,7 @@ def animate(obj, out_dir):
         return {"bob": -0.08 * (1 - math.cos(w)), "waist": -0.025 * (1 - math.cos(w)), "chest": 0.035 * math.sin(2 * w),
                 "look": 0.5 * math.sin(w) ** 3, "tilt": 0.1 * math.sin(2 * w + 1.0), "head": 0.04 * math.sin(2 * w),
                 "stir": 0.06, "wave": w * 2, "arm_y_r": 0.12 * math.sin(w), "curl": 0.14 * math.sin(2 * w),
-                "hair": 0.03}
+                "hair": 0.03, "reach": 0.3 + 0.07 * math.sin(2 * w)}
 
     def foot(u, stride, lift, drag):
         """A foot at `u` of its cycle: back along the ground for the first half, forward again in the second."""
@@ -182,7 +185,8 @@ def animate(obj, out_dir):
         return {"foot_y_l": ly, "foot_z_l": lz, "toe_l": lp, "foot_y_r": ry, "foot_z_r": rz, "toe_r": rp,
                 "bob": -0.28 - 0.14 * math.cos(2 * w) + 0.1 * math.sin(w), "lean_side": 0.05 * math.sin(w),
                 "sx": -0.14 * math.sin(w), "yaw": 0.08 * math.cos(w), "waist": -0.06, "head": 0.05 * math.sin(2 * w),
-                "trail": -0.1, "stir": 0.07, "wave": w * 2, "arm_y_r": 0.7 * math.sin(w), "arm_y_l": -0.25 * math.sin(w)}
+                "trail": -0.1, "stir": 0.07, "wave": w * 2, "arm_y_r": 0.7 * math.sin(w), "arm_y_l": -0.25 * math.sin(w),
+                "reach": 0.26}
 
     # ------------------------------------------------------------ the blows
 

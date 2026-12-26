@@ -1,23 +1,23 @@
 {
 	"version": 1,
-	"vertices": 2753,
+	"vertices": 2778,
 	"ids_per_row": 2048,
 	"rows_per_frame": 2,
 	"frames": 152,
 	"data": "fields_locust.vat",
 	"bounds": {
 		"position": [
-			-1.2746,
-			-2.6022,
-			-2.9761
+			-1.2166,
+			-2.598,
+			-3.217
 		],
 		"size": [
-			2.5891,
-			8.2441,
-			4.4122
+			3.0182,
+			8.3627,
+			4.8474
 		]
 	},
-	"height": 2.584,
+	"height": 2.7328,
 	"clips": {
 		"idle": {
 			"start": 0,

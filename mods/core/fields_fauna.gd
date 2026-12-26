@@ -54,6 +54,7 @@ func register() -> void:
 	api.fauna("barren_fields", {"fields_locust": 0.45, "fields_cockerel": 0.3})
 	api.on("director.spawn", _company, -20)
 	api.on("enemy.push", _struck)
+	api.on("run.tick", _hushed)
 	_sower = Sower.new(api)
 	_sower.register()
 
@@ -101,7 +102,7 @@ func _register_enemies() -> void:
 		"attack_range": 2.1,
 		"attack_cooldown": 1.3,
 		"radius": 0.55,
-		"height": 2.25,
+		"height": 2.35,
 		# One is bought and three or four come: the price is the company's.
 		"cost": 30.0,
 		"gold": 6.0,
@@ -251,6 +252,17 @@ func _struck(ctx: Dictionary) -> void:
 			world.enemy_attacks.end_casts_of(i)
 			world.enemies.rooted[i] = REEL
 			return
+
+
+## A stun shuts its beak at once: the crow is called off, and the clients stop drawing and playing it.
+func _hushed(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	var silenced: Array[int] = []
+	for c: Dictionary in world.enemy_attacks.casts:
+		if c.def.id == "fields_crow" and c.slot >= 0 and world.enemies.fx_stun[c.slot] == 1:
+			silenced.append(c.slot)
+	for i: int in silenced:
+		world.enemy_attacks.end_casts_of(i)
 
 
 ## Clients: a ring of straw-coloured light that widens from the crower over the windup.

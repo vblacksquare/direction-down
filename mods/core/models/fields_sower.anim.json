@@ -1,9 +1,9 @@
 {
 	"version": 2,
-	"vertices": 7453,
+	"vertices": 8250,
 	"bones": 30,
 	"ids_per_row": 30,
-	"table_rows": 249,
+	"table_rows": 275,
 	"frames": 2210,
 	"data": "fields_sower.vat",
 	"bounds": {
@@ -18,7 +18,7 @@
 			14.032
 		]
 	},
-	"height": 9.8163,
+	"height": 10.2293,
 	"clips": {
 		"idle": {
 			"start": 0,

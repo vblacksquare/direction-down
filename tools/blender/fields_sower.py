@@ -49,6 +49,23 @@ STAFF_WAY = Vector((0.08, 0.83, -0.55)).normalized()
 STAFF_AHEAD, STAFF_BEHIND = 5.5, 3.0
 
 
+## Along a limb, joint to joint: how far the rods stand off its root and how thick they are. A bundle swells below the
+## knot that ties it and is drawn in at the next, so that no limb is an even pipe.
+SWELL = ((0.0, 0.68, 0.72), (0.3, 1.65, 1.28), (0.66, 1.2, 1.06), (1.0, 0.66, 0.66))
+
+
+def _rod(k, points, radii, mat, sides=6):
+    """One dry rod through `points`, as thick at each as `radii` says."""
+    rings = []
+    for i, (p, r) in enumerate(zip(points, radii)):
+        d = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
+        turn = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
+        rings.append([k.m.bm.verts.new(p + turn @ Vector((math.cos(math.tau * j / sides) * r,
+                                                          math.sin(math.tau * j / sides) * r, 0.0)))
+                      for j in range(sides)])
+    k.m._skin_rings(rings, mat)
+
+
 def _bundle(k, rng, a, b, r0, r1, count, core=True):
     """A limb of stalks tied over a root: `count` dry rods round it, each with its own crook and its own loose end."""
     a, b = Vector(a), Vector(b)
@@ -56,16 +73,19 @@ def _bundle(k, rng, a, b, r0, r1, count, core=True):
     r0, r1 = r0 * GIRTH, r1 * GIRTH
     turn = Vector((0, 0, 1)).rotation_difference(d).to_matrix()
     if core:
-        k.stub(a, b, r0 * 0.7, r1 * 0.7, ROOT, sides=6)
+        k.stub(a, b, r0 * 0.7, r1 * 0.7, ROOT, sides=6, bulge=1.6)
     for i in range(count):
         t = math.tau * (i + rng.uniform(-0.2, 0.2)) / count
         twist = rng.uniform(0.35, 0.9)
-        at = [a + turn @ Vector((math.cos(t) * r0 * 0.7, math.sin(t) * r0 * 0.7, 0.0)),
-              a.lerp(b, 0.5) + turn @ Vector((math.cos(t + twist) * (r0 + r1) * 0.4,
-                                              math.sin(t + twist) * (r0 + r1) * 0.4, 0.0)),
-              b + turn @ Vector((math.cos(t + 2 * twist) * r1 * 0.7, math.sin(t + 2 * twist) * r1 * 0.7, 0.0))
-              + d * rng.uniform(-0.15, 0.2)]
-        k.tube(at, (r0 + r1) * 0.2 * rng.uniform(0.85, 1.15), STALK if i % 3 else DRY, sides=6)
+        thick = rng.uniform(0.85, 1.15)
+        points, radii = [], []
+        for along, off, fat in SWELL:
+            reach = (r0 + (r1 - r0) * along) * 0.72 * off
+            turned = t + 2 * twist * along
+            points.append(a.lerp(b, along) + turn @ Vector((math.cos(turned) * reach, math.sin(turned) * reach, 0.0)))
+            radii.append((r0 + r1) * 0.21 * fat * thick)
+        points[-1] += d * rng.uniform(-0.15, 0.2)
+        _rod(k, points, radii, STALK if i % 3 else DRY)
 
 
 def _knot(k, at, r, seed, mat=ROOT):
@@ -143,7 +163,8 @@ def _trunk(k, m, rng):
                            spine[5])):
         _knot(k, p + Vector((0, -0.08, 0.12)), 0.33 - 0.012 * i, 17 + i, DRY)
         lean = Vector((0.0, -1.0 + 0.2 * i, 0.3 + 0.2 * i))
-        _straw(m, p + lean.normalized() * 0.3, lean, 0.75 - 0.05 * i, 0.14)
+        if i in (1, 3):  # two broken stems stand up through the thatch
+            _straw(m, p + lean.normalized() * 0.55, lean, 0.85, 0.15)
     for i, (at, wide, deep, drop) in enumerate(((spine[2], 1.0, 0.85, 1.0), (spine[2].lerp(spine[3], 0.6), 1.2, 1.15, 1.3),
                                                 (spine[3].lerp(spine[4], 0.25), 1.35, 1.4, 1.65),
                                                 (spine[4].lerp(spine[3], 0.1), 1.3, 1.45, 1.7),
@@ -153,14 +174,50 @@ def _trunk(k, m, rng):
             k.tube([at + Vector((s * 0.12, 0.0, 0.0)), at + Vector((s * wide * 0.82, deep * 0.12, -0.14)),
                     at + Vector((s * wide, deep * 0.55, -drop * 0.6)), at + Vector((s * wide * 0.78, deep * 0.95, -drop)),
                     end], 0.125 - 0.004 * i, STALK, sides=6)
-    # Shoulder blades: flat mats of stalks, and the yoke between the shoulders.
+    # The yoke between the shoulders.
     for s in (-1.0, 1.0):
-        k.rock((0.62, 0.5, 0.2), (s * 0.66, 0.1, 8.85), STALK, seed=23 + int(s), cuts=6, rot=(28, s * 22, 0), rough=0.09)
-        k.tube([(s * 0.12, 0.7, 8.85), (s * 0.75, 0.9, 8.75), (s * 1.38, 0.92, 8.42)], 0.2, DRY, sides=7)
-        for j in range(4):
-            x = s * (0.3 + 0.28 * j)
-            k.tube([(x, -0.45 + 0.04 * j, 8.6), (x * 1.2, 0.1, 9.15 - 0.09 * j), (x * 1.32, 0.75, 8.85 - 0.12 * j)],
-                   0.1, STALK if j % 2 else DRY, sides=6)
+        k.tube([(s * 0.12, 0.7, 8.85), (s * 0.75, 0.9, 8.75), (s * 1.38, 0.92, 8.42)], 0.24, DRY, sides=7)
+    _mantle(k, m, rng)
+
+
+## The layers of the thatch over its hump, from the small of the back up over the shoulders: where a layer is laid from
+## and to along the spine, which way is up there, its half width and how far its sides hang, at its top and its edge.
+MANTLE = (((0.0, -0.6, 8.6), (0.0, -1.45, 6.9), (0.0, -0.93, 0.37), (0.95, 1.05), (0.5, 0.65)),
+          ((0.0, 0.3, 9.32), (0.0, -1.18, 8.0), (0.0, -0.66, 0.75), (1.35, 1.75), (0.7, 1.15)),
+          ((0.0, 1.5, 8.95), (0.0, -0.25, 9.22), (0.0, -0.1, 0.99), (1.15, 2.0), (0.7, 1.3)))
+## Columns of a layer's mesh: every other one a ridge, and its edge ragged by them.
+THATCH = 18
+
+
+def _mantle(k, m, rng):
+    """Old thatch thrown over its back: three thick layers, each ragged at the edge, straw hanging from them."""
+    for n, (top, edge, up, wide, hang) in enumerate(MANTLE):
+        top, edge, up = Vector(top), Vector(edge), Vector(up).normalized()
+        along = (edge - top).normalized()
+
+        def at(u, v, off=0.0, top=top, edge=edge, up=up, wide=wide, hang=hang, along=along):
+            a = u * 1.5
+            w = wide[0] + (wide[1] - wide[0]) * v
+            h = hang[0] + (hang[1] - hang[0]) * v
+            column = int(round((u + 1.0) / 2 * THATCH))
+            out = up * math.cos(a) + Vector((math.sin(a), 0.0, 0.0))  # away from the spine
+            p = top.lerp(edge, v) + up * (math.sin(math.pi * min(v, 1.0)) * 0.16) + Vector((math.sin(a) * w, 0.0, 0.0)) \
+                - up * ((1.0 - math.cos(a)) * h) + out * (off + (0.13 if column % 2 else 0.0))
+            if v > 0.999:
+                p += along * (0.3 if column % 2 else -0.08)
+            return p
+
+        m.surface(lambda u, v: at(u, v), THATCH, 3, 0.3, mat=DRY,
+                  mat_at=lambda u, v: STALK if int((u + 1.0) * THATCH / 2) % 2 and v > 0.34 else DRY)
+        for j in range(8):  # loose ends off its edge
+            u = -0.95 + 1.9 * j / 7
+            way = (along * 0.6 + Vector((u * 0.2, 0.0, -0.8))).normalized()
+            p = at(u, 1.0)
+            _straw(m, p - way * 0.2, way, rng.uniform(0.6, 1.25), 0.11, STALK if j % 2 else DRY)
+        for s in (-1.0, 1.0):
+            for v in (0.34, 0.72):
+                _straw(m, at(s, v) + Vector((0.0, 0.0, 0.15)), (s * 0.18, rng.uniform(-0.2, 0.1), -1.0),
+                       rng.uniform(0.8, 1.3), 0.13, STALK if v < 0.5 else DRY)
 
 
 def _head(k, m, rng):

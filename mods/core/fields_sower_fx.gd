@@ -6,13 +6,79 @@ const STRAW := Color(0.5, 0.36, 0.13)
 const CHAFF := Color(0.82, 0.66, 0.3)
 const EARTH := Color(0.17, 0.11, 0.065)
 const DUST := Color(0.44, 0.36, 0.26, 0.6)
+## The seed it throws: a brown husk with a pale seam and three dry awns, rimmed dark.
+const HUSK := Color(0.33, 0.19, 0.09)
+const SEAM := Color(0.8, 0.66, 0.38)
+const AWN := Color(0.66, 0.52, 0.24)
+## The grain from nose to tail: [along -Z..+Z, metres; how thick there].
+const GRAIN: Array[Vector2] = [Vector2(-0.66, 0.0), Vector2(-0.48, 0.2), Vector2(-0.18, 0.33), Vector2(0.14, 0.34),
+	Vector2(0.4, 0.22), Vector2(0.56, 0.0)]
 
 static var _stalk_mesh: CylinderMesh
+static var _seed_mesh: ArrayMesh
 
 
 ## Registers what the server asks for by name while the march is under way. Called by fields_sower.gd.
 static func register(api: ModApi) -> void:
 	api.vfx({"id": "fields_march_dust", "color": DUST, "play": _march_dust})
+
+
+## ProjectileDef.view: the seed, as it gathers in its hand and as it flies, -Z first.
+static func grain(_world: World, _info: Dictionary) -> Node3D:
+	if _seed_mesh == null:
+		_seed_mesh = _make_grain()
+	var out := Node3D.new()
+	var body := MeshInstance3D.new()
+	body.mesh = _seed_mesh
+	out.add_child(body)
+	return out
+
+
+## A faceted almond, flattened, with a crease down its back, and the awns behind it.
+static func _make_grain() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_smooth_group(-1)
+	var sides := 10
+	var at := func(i: int, j: int) -> Array:
+		var a := TAU * (j % sides) / sides + PI * 0.5
+		var crease := j % sides == 0
+		var r := GRAIN[i].y * (0.62 if crease else 1.0)
+		var shade := SEAM if crease or j % sides == sides / 2 else HUSK.darkened(0.25 if i < 1 or j % 2 == 0 else 0.0)
+		return [Vector3(cos(a) * r, sin(a) * r * 0.78, GRAIN[i].x), shade]
+	for i in GRAIN.size() - 1:
+		for j in sides:
+			var corners := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				tool.set_color(corners[k][1])
+				tool.add_vertex(corners[k][0])
+	for way: Vector3 in [Vector3(0.0, 0.42, 1.0), Vector3(-0.36, -0.14, 1.0), Vector3(0.36, -0.14, 1.0)]:
+		var d := way.normalized()
+		var across := d.cross(Vector3.UP).normalized()
+		var over := across.cross(d)
+		var root := Vector3(0.0, 0.0, 0.42)
+		var tip := root + d * 0.85
+		for j in 4:
+			var from := root + (across * cos(TAU * j / 4.0) + over * sin(TAU * j / 4.0)) * 0.05
+			var to := root + (across * cos(TAU * (j + 1) / 4.0) + over * sin(TAU * (j + 1) / 4.0)) * 0.05
+			for p: Vector3 in [from, tip, to]:
+				tool.set_color(AWN)
+				tool.add_vertex(p)
+	tool.generate_normals()
+	var mesh := tool.commit()
+	var rim := StandardMaterial3D.new()
+	rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rim.albedo_color = Color(0.05, 0.03, 0.015)
+	rim.cull_mode = BaseMaterial3D.CULL_FRONT
+	rim.grow = true
+	rim.grow_amount = 0.035
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 1.0
+	paint.next_pass = rim
+	mesh.surface_set_material(0, paint)
+	return mesh
 
 
 ## The build-up of a blow: the dust of the field lifts round its feet.

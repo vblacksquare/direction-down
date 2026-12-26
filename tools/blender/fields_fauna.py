@@ -31,10 +31,10 @@ RUST = "fields_rust"
 
 # Linear RGB and emission, added to build_models.MATERIALS.
 MATERIALS = {
-    SHELL: ((0.34, 0.085, 0.022), 0.0),
-    STRAW: ((0.66, 0.4, 0.1), 0.0),
-    SACK: ((0.34, 0.17, 0.045), 0.0),
-    WING: ((0.4, 0.17, 0.045), 0.0),
+    SHELL: ((0.2, 0.06, 0.018), 0.0),
+    STRAW: ((0.76, 0.47, 0.1), 0.0),
+    SACK: ((0.42, 0.24, 0.07), 0.0),
+    WING: ((0.5, 0.28, 0.065), 0.0),
     DARK: ((0.045, 0.028, 0.024), 0.0),
     EYE: ((1.0, 0.56, 0.05), 1.15),
     SLATE: ((0.085, 0.088, 0.095), 0.0),
@@ -43,7 +43,7 @@ MATERIALS = {
     HORN: ((0.6, 0.33, 0.04), 0.0),
     SHANK: ((0.23, 0.14, 0.05), 0.0),
     IRON: ((0.19, 0.13, 0.09), 0.0),
-    RUST: ((0.2, 0.085, 0.04), 0.0),
+    RUST: ((0.44, 0.11, 0.025), 0.0),
 }
 
 
@@ -125,13 +125,14 @@ def _hoop(k, centre, across, up, radius, thick, mat, sides=12, round_sides=6):
 
 
 def locust(m):
-    """A locust standing up like a beggar at a door: a sack for a hood, two great wrapped forearms folded before it, two
-    small arms below them, one with a crooked spear, and a striped belly dragging behind."""
-    k = _kit(m, 0.2)
+    """A locust standing up like a beggar at a door, stooped under one great smooth hood of dry straw that sweeps back
+    over its shoulders, the small face deep in its shade. Before it two rust forearms folded, behind it a striped belly
+    dragging, and a long crooked spear held out to the side. Three big calm masses: it has to read from across a field."""
+    k = _kit(m, 0.24)
     k.joints["hips"] = Vector((0.0, -0.06, 0.9))
-    # ---- legs: a locust's, the knee forward, the hock back, a clawed foot
+    # ---- legs: a locust's, the knee forward, the hock back, a clawed foot; plain, darker than what they carry
     for side, s in (("l", -1.0), ("r", 1.0)):
-        hip = _side(0.17, -0.06, 0.9, s)
+        hip = _side(0.18, -0.06, 0.9, s)
         knee = _side(0.3, 0.24, 0.6, s)
         hock = _side(0.31, -0.15, 0.3, s)
         foot = _side(0.33, 0.08, 0.06, s)
@@ -139,154 +140,145 @@ def locust(m):
         k.joints["knee_" + side] = knee
         k.joints["hock_" + side] = hock
         k.part("thigh_" + side)
-        k.stub(hip, knee, 0.135, 0.085, SHELL, sides=6, bulge=1.35)
-        k.lump((0.09, 0.1, 0.09), knee + Vector((0, 0.02, 0)), STRAW, sides=6)
+        k.stub(hip, knee, 0.16, 0.095, SHELL, sides=7, bulge=1.3)
         k.part("shin_" + side)
-        k.stub(knee, hock, 0.075, 0.062, DARK)
-        _band(k, knee, hock, 0.55, 0.095, STRAW, 0.09)
-        for t in (0.8,):  # a thorn down the back of the shin
-            p = knee.lerp(hock, t) + Vector((s * 0.05, -0.02, 0.0))
-            m.limb(p, p + Vector((s * 0.09, -0.07, 0.03)), 0.03, 0.0, mat=STRAW, segments=6)
+        k.lump((0.1, 0.11, 0.1), knee, SHELL, sides=7)
+        k.stub(knee, hock, 0.085, 0.07, DARK)
         k.part("foot_" + side)
-        k.stub(hock, foot, 0.066, 0.055, SHELL, sides=6)
-        k.lump((0.085, 0.11, 0.055), foot + Vector((0, 0.04, 0.0)), DARK, sides=6)
-        for dx, dy in ((-0.07, 0.2), (0.07, 0.2), (0.0, -0.09)):
-            m.limb(foot + Vector((dx * 0.4, dy * 0.3, 0.02)), foot + Vector((dx * 1.2, dy, -0.04)), 0.052, 0.0,
-                   mat=STRAW, segments=6)
-    # ---- the striped belly behind, hanging
+        k.stub(hock, foot, 0.078, 0.064, SHELL, sides=6)
+        k.lump((0.1, 0.13, 0.065), foot + Vector((0, 0.04, 0.0)), DARK, sides=7)
+        for dx, dy in ((-0.08, 0.21), (0.08, 0.21), (0.0, -0.11)):
+            m.limb(foot + Vector((dx * 0.4, dy * 0.3, 0.02)), foot + Vector((dx * 1.2, dy, -0.04)), 0.062, 0.0,
+                   mat=DARK, segments=6)
+    # ---- the striped belly behind, hanging: four broad rings
     k.joints["belly"] = Vector((0.0, -0.16, 0.95))
     k.part("belly")
-    spine = [((0.0, -0.2, 0.93), 0.215), ((0.0, -0.37, 0.8), 0.24), ((0.0, -0.53, 0.65), 0.215),
-             ((0.0, -0.68, 0.52), 0.175), ((0.0, -0.81, 0.43), 0.125)]
+    spine = [((0.0, -0.22, 0.93), 0.25), ((0.0, -0.46, 0.75), 0.285), ((0.0, -0.69, 0.56), 0.235),
+             ((0.0, -0.87, 0.43), 0.165)]
     for n, (c, r) in enumerate(spine):
-        k.rock((r, r * 0.92, r * 0.88), c, STRAW if n % 2 == 0 else SHELL, seed=40 + n, cuts=2, rough=0.03,
+        k.rock((r, r * 0.9, r * 0.86), c, STRAW if n % 2 == 0 else SHELL, seed=40 + n, cuts=2, rough=0.015,
                rot=(38, 0, 0))
-    m.limb((0.0, -0.84, 0.42), (0.0, -1.03, 0.33), 0.085, 0.0, mat=DARK, segments=6)
-    # ---- chest and waist
+    m.limb((0.0, -0.92, 0.41), (0.0, -1.14, 0.3), 0.105, 0.0, mat=DARK, segments=7)
+    # ---- the body, stooped forward, all of it in the shade of the hood and the arms
     k.part("torso")
-    k.rock((0.25, 0.22, 0.2), (0.0, -0.03, 1.0), DARK, seed=3, cuts=2, detail=1)  # waist
-    k.rock((0.33, 0.27, 0.3), (0.0, -0.02, 1.27), SHELL, seed=5, cuts=4)
-    for z, y, rx in ((1.19, 0.215, 0.17), (1.05, 0.19, 0.145)):  # the plates of its front
-        k.lump((rx, 0.07, 0.072), (0.0, y, z), STRAW, sides=7)
-    _ring(k, (0.0, -0.01, 0.94), 0.255, 0.23, 0.07, SACK, sides=10)  # a twine round the middle
-    k.tube([(0.11, 0.26, 0.92), (0.13, 0.29, 0.8), (0.11, 0.28, 0.69)], 0.034, SACK, sides=6)
-    # ---- wing cases, folded down its back
+    k.rock((0.24, 0.22, 0.2), (0.0, -0.04, 1.0), DARK, seed=3, cuts=2, detail=1)
+    k.rock((0.31, 0.28, 0.3), (0.0, 0.0, 1.27), DARK, seed=5, cuts=3, rot=(-22, 0, 0))
+    _ring(k, (0.0, -0.02, 0.98), 0.27, 0.25, 0.1, SACK, sides=10)  # a twine round the middle
+    # ---- the wing cases, one long leaf each, carrying the line of the hood on down its back
     for side, s in (("l", -1.0), ("r", 1.0)):
-        root = _side(0.14, -0.23, 1.46, s)
+        root = _side(0.16, -0.3, 1.46, s)
         k.joints["wing_" + side] = root
         k.part("wing_" + side)
         rows = []
-        for v, (out, back, z, half) in enumerate(((0.14, -0.23, 1.46, 0.06), (0.27, -0.42, 1.34, 0.15),
-                                                  (0.35, -0.6, 1.15, 0.17), (0.39, -0.76, 0.94, 0.12),
-                                                  (0.4, -0.9, 0.76, 0.02))):
-            rows.append([_side(out - half * 0.45, back + half * 0.25, z - half * 0.8, s),
-                         _side(out + 0.035, back - 0.03, z, s),
-                         _side(out + half * 0.35, back + half * 0.15, z + half * 0.85, s)])
-        _plate(k, rows, WING, 0.04)
-        k.tube([rows[0][1], rows[2][1] + Vector((s * 0.04, 0, 0)), rows[4][1]], 0.038, SHELL, sides=6)
-    # ---- the head, deep in the hood
-    k.joints["neck"] = Vector((0.0, 0.0, 1.47))
+        for out, back, z, half in ((0.15, -0.3, 1.5, 0.12), (0.23, -0.53, 1.36, 0.23), (0.27, -0.73, 1.15, 0.22),
+                                   (0.28, -0.88, 0.94, 0.14), (0.27, -0.99, 0.74, 0.015)):
+            rows.append([_side(out - half * 0.55, back + half * 0.25, z + half * 0.55, s),
+                         _side(out + 0.03, back - 0.05, z, s),
+                         _side(out + half * 0.3, back + half * 0.2, z - half * 0.9, s)])
+        _plate(k, rows, WING, 0.055)
+    # ---- the head: small, low and forward
+    k.joints["neck"] = Vector((0.0, 0.02, 1.45))
     k.part("head")
-    head = Vector((0.0, 0.17, 1.62))
-    k.stub((0.0, 0.0, 1.43), head, 0.13, 0.12, DARK)
-    k.rock((0.175, 0.16, 0.19), head, STRAW, seed=9, cuts=3, rough=0.03)  # the long face
-    k.rock((0.13, 0.11, 0.14), head + Vector((0, 0.075, -0.13)), SHELL, seed=11, cuts=2, detail=1)  # muzzle
+    head = Vector((0.0, 0.26, 1.57))
+    k.stub((0.0, 0.02, 1.4), head, 0.13, 0.12, DARK)
+    k.rock((0.155, 0.14, 0.19), head, SACK, seed=9, cuts=3, rough=0.02)  # the long face
+    k.rock((0.105, 0.095, 0.12), head + Vector((0, 0.07, -0.14)), SHELL, seed=11, cuts=2, detail=1)  # muzzle
     for s in (-1.0, 1.0):
-        eye = head + _side(0.125, 0.12, 0.035, s)
-        k.lump((0.1, 0.085, 0.115), eye + Vector((0, -0.035, 0)), DARK, sides=6)  # socket
-        k.stud(eye + Vector((s * 0.008, 0.045, -0.015)), 0.066, 0.072, 0.04, EYE, sides=6)
-        k.stud(eye + Vector((-s * 0.002, 0.09, -0.02)), 0.016, 0.038, 0.012, DARK, sides=6)
-        k.lump((0.11, 0.075, 0.048), eye + Vector((-s * 0.012, 0.04, 0.058)), SHELL, rot=(0, -s * 27, 0), sides=6)
-        # jaws: two hooked plates that meet under the face
-        m.limb(head + _side(0.09, 0.13, -0.17, s), head + _side(0.02, 0.22, -0.32, s), 0.058, 0.006, mat=DARK,
-               segments=6)
-        k.tube([head + _side(0.13, 0.1, -0.13, s), head + _side(0.18, 0.18, -0.26, s),
-                head + _side(0.15, 0.22, -0.34, s)], 0.028, STRAW, sides=6)  # palps
-    # ---- the hood: a sack with one corner sticking out behind
+        eye = head + _side(0.095, 0.115, 0.03, s)
+        k.lump((0.09, 0.07, 0.095), eye + Vector((0, -0.035, 0)), DARK, sides=7)  # socket
+        k.stud(eye + Vector((s * 0.006, 0.03, -0.01)), 0.062, 0.066, 0.04, EYE, sides=7)
+        k.stud(eye + Vector((-s * 0.004, 0.072, -0.016)), 0.015, 0.034, 0.012, DARK, sides=6)
+        k.lump((0.1, 0.07, 0.042), eye + Vector((-s * 0.012, 0.035, 0.055)), DARK, rot=(0, -s * 27, 0), sides=6)
+        m.limb(head + _side(0.075, 0.12, -0.18, s), head + _side(0.015, 0.2, -0.32, s), 0.055, 0.006, mat=DARK,
+               segments=6)  # jaws
+    # ---- the hood: one great smooth mass from the brow back over the shoulders to a point
     k.part("hood")
     k.joints["hood"] = head.copy()
-    rows = []
-    # From the rim back to the corner of the sack, which stands up behind: (y, half width, top, lower edge, crease)
-    for y, rx, top, low, crease in ((0.31, 0.3, 1.93, 1.49, 0.0), (0.17, 0.36, 2.0, 1.42, 0.025),
-                                    (-0.03, 0.34, 1.95, 1.36, -0.02), (-0.23, 0.26, 1.93, 1.44, 0.03),
-                                    (-0.5, 0.045, 2.09, 1.96, 0.0)):
-        row = []
-        for i in range(9):
-            a = math.pi * i / 8
-            edge = 0.035 * (i % 2) if y > 0.3 else 0.0  # a ragged rim
-            fold = crease * (1 if i % 2 else -1) * (0 if i in (0, 8) else 1)
-            row.append((-math.cos(a) * (rx + fold), y - edge,
-                        low + (top - low) * math.sin(a) ** 0.62 - edge * 0.6 + fold * 0.6))
-        rows.append(row)
-    _plate(k, rows, SACK, 0.055)
-    k.tube([Vector(p) + Vector((0, 0.012, 0)) for p in rows[0][::2]], 0.046, SACK, sides=6)  # its hem
-    # a patch sewn on it, so it is seen to be a sack
-    _plate(k, [[(0.11, 0.11, 2.0), (0.27, 0.09, 1.9)], [(0.1, -0.06, 1.975), (0.265, -0.08, 1.86)]], WING, 0.035)
-    for x, y, z, dx in ((0.17, -0.02, 1.93, 0.14), (-0.23, -0.13, 1.83, -0.17)):
-        m.limb((x, y, z - 0.05), (x + dx * 0.7, y - 0.09, z + 0.19), 0.018, 0.006, mat=STRAW, segments=6)  # straw stuck in it
-    # ---- feelers out from under the hem, one of them broken
-    for side, s, path in (("l", -1.0, ((0.09, 0.46, 1.95), (0.2, 0.36, 2.17), (0.36, 0.06, 2.24), (0.52, -0.3, 2.16))),
-                          ("r", 1.0, ((0.1, 0.48, 1.97), (0.19, 0.5, 2.18), (0.37, 0.53, 2.12)))):
-        root = head + _side(0.06, 0.13, 0.16, s)
+    # (y, half width, top, lower edge) from the rim at the brow back to the point
+    shape = ((0.53, 0.25, 1.92, 1.56), (0.4, 0.37, 2.1, 1.32), (0.17, 0.49, 2.22, 1.22), (-0.1, 0.57, 2.15, 1.22),
+             (-0.36, 0.49, 1.97, 1.3), (-0.62, 0.3, 1.76, 1.4), (-0.88, 0.025, 1.52, 1.49))
+
+    def hood_at(u, v):
+        x = v * (len(shape) - 1)
+        i = min(int(x), len(shape) - 2)
+        f = x - i
+        y, rx, top, low = (a + (b - a) * f for a, b in zip(shape[i], shape[i + 1]))
+        a = math.pi * (u + 1.0) / 2
+        rise = math.sin(a)
+        # The brow juts out over the face; the sides of the rim hang back.
+        fold = 1.0 + 0.075 * math.cos(6.0 * a) * min(1.0, v * 2.5)  # the cloth hangs in soft folds
+        return Vector((-math.cos(a) * rx * fold, y - 0.14 * (1.0 - rise) * max(0.0, 1.0 - v * 4.0),
+                       low + (top - low) * max(0.0, rise) ** 0.66 * (1.0 + (fold - 1.0) * 0.6)))
+
+    m.surface(hood_at, 18, 12, 0.075, mat=STRAW)
+    k.tube([hood_at(u / 4.0, 0.0) + Vector((0, 0.01, 0)) for u in range(-4, 5)], 0.055, SACK, sides=6)  # the rim
+    for u, v, dx in ((0.3, 0.62, 0.12), (-0.45, 0.45, -0.16)):  # two broken shafts left stuck in it
+        p = hood_at(u, v)
+        tip = p + Vector((dx, -0.16, 0.34))
+        m.limb(p, tip, 0.026, 0.02, mat=DARK, segments=5)
+        m.limb(tip - Vector((0.0, -0.03, 0.06)), tip + Vector((0.0, -0.01, 0.04)), 0.062, 0.0, mat=DARK, segments=5)
+    # the dark inside it, behind the face
+    k.rock((0.27, 0.09, 0.25), (0.0, 0.1, 1.62), DARK, seed=15, cuts=1, detail=1)
+    # ---- feelers: two long curves from under the brim, up and back over everything
+    for side, s in (("l", -1.0), ("r", 1.0)):
+        root = head + _side(0.07, 0.15, 0.14, s)
         k.joints["feeler_" + side] = root
         k.part("feeler_" + side)
-        k.tube([root] + [_side(x, y, z, s) for x, y, z in path], 0.034, DARK, sides=6)
-    # ---- the two great forearms, folded before it
-    for side, s, fist, elbow in (("l", -1.0, (0.09, 0.45, 1.17), (-0.54, 0.15, 1.06)),
-                                 ("r", 1.0, (-0.07, 0.43, 1.335), (0.54, 0.14, 1.13))):
-        shoulder = _side(0.31, 0.0, 1.4, s)
+        path = [root] + [_side(x, y, z, s) for x, y, z in ((0.12, 0.58, 1.98), (0.2, 0.47, 2.3), (0.3, 0.2, 2.52),
+                                                           (0.41, -0.14, 2.66), (0.52, -0.52, 2.72))]
+        for i, (a, b) in enumerate(zip(path, path[1:])):
+            m.limb(a, b, 0.046 - 0.0065 * i, 0.046 - 0.0065 * (i + 1), mat=SHELL, segments=6)
+    # ---- the two great forearms, folded before it: rust, swelling to the wrist
+    for side, s, fist, elbow in (("l", -1.0, (0.1, 0.5, 1.12), (-0.56, 0.16, 1.03)),
+                                 ("r", 1.0, (-0.08, 0.48, 1.3), (0.57, 0.15, 1.1))):
+        shoulder = _side(0.32, 0.0, 1.36, s)
         fist, elbow = Vector(fist), Vector(elbow)
         k.joints["shoulder_" + side] = shoulder
         k.joints["elbow_" + side] = elbow
         k.part("arm_" + side)
-        k.rock((0.16, 0.16, 0.145), shoulder + Vector((s * 0.02, 0, 0.02)), SHELL, seed=13 + int(s), cuts=3)
-        k.stub(shoulder, elbow, 0.092, 0.08, DARK)
+        k.rock((0.155, 0.155, 0.14), shoulder, SHELL, seed=13 + int(s), cuts=3)
+        k.stub(shoulder, elbow, 0.1, 0.095, DARK)
         k.part("fore_" + side)
-        k.lump((0.11, 0.11, 0.11), elbow, SHELL, sides=7)
-        k.stub(elbow, fist, 0.092, 0.128, SHELL, sides=6, bulge=1.15)
-        for t, r in ((0.5, 0.14), (0.75, 0.15)):  # wrapped in old sacking
-            _band(k, elbow, fist, t, r, STRAW, 0.11, 6)
-        k.lump((0.105, 0.11, 0.095), fist + Vector((-s * 0.03, 0.02, 0)), SHELL, sides=7)
-        for dz in (-0.055, 0.04):
-            a = fist + Vector((-s * 0.1, 0.05, dz))
-            m.limb(a, a + Vector((-s * 0.11, -0.01, -0.04)), 0.045, 0.0, mat=DARK, segments=6)
-        m.limb(elbow + Vector((s * 0.02, -0.02, -0.04)), elbow + Vector((s * 0.15, -0.16, -0.1)), 0.05, 0.0,
-               mat=STRAW, segments=6)  # the spur of its elbow
-    # ---- the small arms under them, and the spear
+        k.lump((0.13, 0.13, 0.13), elbow, RUST, sides=8)
+        k.stub(elbow, fist, 0.115, 0.16, RUST, sides=8, bulge=1.18)
+        _band(k, elbow, fist, 0.68, 0.182, SACK, 0.16, 8)  # one broad wrapping of old sacking
+        k.lump((0.125, 0.13, 0.115), fist + Vector((-s * 0.02, 0.02, 0)), RUST, sides=8)
+        for dz in (-0.06, 0.045):
+            a = fist + Vector((-s * 0.11, 0.05, dz))
+            m.limb(a, a + Vector((-s * 0.11, -0.01, -0.04)), 0.052, 0.0, mat=DARK, segments=6)
+    # ---- the small arms under them, and the spear held out to the side
     for side, s, hand, elbow in (("l", -1.0, (-0.5, 0.26, 0.74), (-0.45, -0.02, 0.86)),
-                                 ("r", 1.0, (0.58, 0.28, 0.9), (0.5, -0.03, 0.83))):
-        shoulder = _side(0.22, 0.02, 1.05, s)
+                                 ("r", 1.0, (0.8, 0.2, 0.92), (0.57, -0.06, 0.9))):
+        shoulder = _side(0.23, 0.02, 1.05, s)
         hand, elbow = Vector(hand), Vector(elbow)
         k.joints["sshoulder_" + side] = shoulder
         k.joints["selbow_" + side] = elbow
         k.part("sarm_" + side)
-        k.stub(shoulder, elbow, 0.062, 0.052, DARK)
+        k.stub(shoulder, elbow, 0.072, 0.062, DARK)
         k.part("sfore_" + side)
-        k.lump((0.065, 0.065, 0.065), elbow, STRAW, sides=6)
-        k.stub(elbow, hand, 0.052, 0.068, SHELL)
-        _band(k, elbow, hand, 0.62, 0.082, STRAW, 0.075)
-        k.lump((0.072, 0.078, 0.07), hand, DARK, sides=7)
+        k.lump((0.075, 0.075, 0.075), elbow, SHELL, sides=6)
+        k.stub(elbow, hand, 0.062, 0.082, RUST)
+        k.lump((0.086, 0.092, 0.084), hand, DARK, sides=7)
         if s < 0:
-            for dx in (-0.045, 0.045):
-                m.limb(hand + Vector((dx, 0.04, 0.0)), hand + Vector((dx * 1.5, 0.12, -0.1)), 0.033, 0.0, mat=STRAW,
+            for dx in (-0.05, 0.05):
+                m.limb(hand + Vector((dx, 0.04, 0.0)), hand + Vector((dx * 1.5, 0.13, -0.11)), 0.042, 0.0, mat=DARK,
                        segments=6)
-    hand = Vector((0.6, 0.3, 0.9))
-    d = Vector((0.1, 0.24, 1.0)).normalized()
+    hand = Vector((0.8, 0.2, 0.92))
+    d = Vector((0.34, 0.18, 0.92)).normalized()
     k.joints["spear"] = hand
     k.part("spear")
-    pole = [hand - d * 0.86, hand - d * 0.45 + Vector((0.025, 0.0, 0.0)), hand + d * 0.05,
-            hand + d * 0.55 + Vector((-0.045, 0.02, 0.0)), hand + d * 0.95 + Vector((0.03, -0.02, 0.0)),
-            hand + d * 1.22]
-    k.tube(pole, 0.042, DARK, sides=6)
+    pole = [hand - d * 0.92, hand - d * 0.45 + Vector((0.05, 0.0, 0.0)), hand + d * 0.05,
+            hand + d * 0.55 + Vector((-0.08, 0.02, 0.0)), hand + d * 1.02 + Vector((0.05, -0.03, 0.0)),
+            hand + d * 1.38]
+    k.tube(pole, 0.052, SACK, sides=6)
     top = pole[-1]
-    for t in (-0.1, -0.02):
-        _band(k, top - d * 0.2, top + d * 0.2, 0.5 + t * 2.0, 0.066, STRAW, 0.05, 6)
+    _band(k, top - d * 0.2, top + d * 0.2, 0.34, 0.088, DARK, 0.13, 6)
     # the head: the point of a scythe, broken off and lashed on
-    side_of = Vector((1.0, -0.1, -0.05)).normalized()
-    m.limb(top - d * 0.02, top + d * 0.2, 0.05, 0.085, mat=IRON, segments=6)
-    m.limb(top + d * 0.2, top + d * 0.52, 0.085, 0.0, mat=IRON, segments=6)
-    k.horn([top + d * 0.14, top + d * 0.1 + side_of * 0.16, top - d * 0.04 + side_of * 0.21], 0.055, mat=RUST)
-    m.limb(hand - d * 0.86, hand - d * 0.96, 0.045, 0.0, mat=IRON, segments=6)
+    side_of = Vector((1.0, -0.1, -0.2)).normalized()
+    m.limb(top - d * 0.02, top + d * 0.2, 0.06, 0.11, mat=IRON, segments=6)
+    m.limb(top + d * 0.2, top + d * 0.58, 0.11, 0.0, mat=IRON, segments=6)
+    k.horn([top + d * 0.14, top + d * 0.1 + side_of * 0.2, top - d * 0.06 + side_of * 0.25], 0.07, mat=IRON)
+    m.limb(hand - d * 0.92, hand - d * 1.02, 0.052, 0.0, mat=IRON, segments=6)
     k.close()
 
 
@@ -297,34 +289,32 @@ def cockerel(m):
     """A cockerel grown as tall as a man and lean as a fence post: a great ragged comb, one round mad eye larger than the
     other, a harrow's tines on its shoulder, a wheel's hub for a shield, a baling hook, and claws."""
     k = _kit(m, 0.2)
-    m.sharp_angle = 68.0  # its thin pieces are many: fewer hard edges, far fewer vertices
+    m.sharp_angle = 73.0  # its thin pieces are many: five-sided ones stay smooth, far fewer vertices
     k.joints["hips"] = Vector((0.0, -0.04, 1.08))
     # ---- legs: a bird's, great clawed feet
     for side, s in (("l", -1.0), ("r", 1.0)):
         hip = _side(0.19, -0.05, 1.04, s)
-        knee = _side(0.33, 0.22, 0.73, s)
-        hock = _side(0.33, -0.16, 0.4, s)
+        knee = _side(0.31, 0.27, 0.78, s)
+        hock = _side(0.34, -0.36, 0.49, s)
         foot = _side(0.36, 0.04, 0.09, s)
         k.joints["hip_" + side] = hip
         k.joints["knee_" + side] = knee
         k.joints["hock_" + side] = hock
         k.part("thigh_" + side)
-        k.stub(hip, knee, 0.135, 0.09, HIDE, sides=7, bulge=1.3)
+        k.stub(hip, knee, 0.15, 0.085, HIDE, sides=7, bulge=1.35)
         _band(k, hip, knee, 0.68, 0.125, DARK, 0.09)
         k.part("shin_" + side)
         k.lump((0.092, 0.1, 0.092), knee, HIDE, sides=6)
-        k.stub(knee, hock, 0.082, 0.06, DARK)
-        for t, dz in ((0.3, -0.15),):  # feathers over the shank
-            p = knee.lerp(hock, t)
-            m.limb(p, p + Vector((s * 0.06, -0.12, dz)), 0.075, 0.0, mat=SLATE, segments=6)
+        k.stub(knee, hock, 0.085, 0.048, DARK, sides=6)
         k.part("foot_" + side)
-        k.stub(hock, foot, 0.07, 0.064, SHANK, sides=6)
+        k.lump((0.08, 0.085, 0.08), hock, SHANK, sides=6)  # the joint that bends backwards
+        k.stub(hock, foot, 0.055, 0.058, SHANK, sides=6)
         for dx, dy, long in ((-0.17, 0.25, 1.0), (0.015 * s, 0.34, 1.0), (0.19, 0.22, 1.0), (-0.03 * s, -0.2, 0.8)):
             tip = foot + Vector((dx * long, dy * long, -0.035))
-            m.limb(foot + Vector((0, 0, -0.01)), tip, 0.064, 0.042, mat=SHANK, segments=6)
+            m.limb(foot + Vector((0, 0, -0.01)), tip, 0.066, 0.044, mat=SHANK, segments=5)
             flat = Vector((dx, dy, 0.0)).normalized()
             m.limb(tip - flat * 0.02 + Vector((0, 0, 0.012)), tip + flat * 0.13 + Vector((0, 0, -0.05)), 0.047, 0.0,
-                   mat=DARK, segments=6)
+                   mat=DARK, segments=5)
         if s > 0:  # the spur
             m.limb(hock.lerp(foot, 0.55), hock.lerp(foot, 0.55) + Vector((0.08, -0.22, 0.04)), 0.045, 0.0, mat=DARK,
                    segments=6)
@@ -365,8 +355,7 @@ def cockerel(m):
     head = Vector((0.0, 0.29, 2.06))
     k.stub((0.0, 0.0, 1.72), (0.0, 0.17, 1.94), 0.14, 0.11, SLATE, sides=6)
     k.stub((0.0, 0.14, 1.91), head, 0.11, 0.095, SLATE, sides=6)
-    for a, z, y, drop in ((0.0, 1.87, 0.18, 0.19), (1.2, 1.87, 0.12, 0.18), (-1.2, 1.87, 0.12, 0.18),
-                          (math.pi, 1.9, 0.0, 0.22)):  # hackles
+    for a, z, y, drop in ((0.0, 1.87, 0.18, 0.19), (1.2, 1.87, 0.12, 0.18), (-1.2, 1.87, 0.12, 0.18)):  # hackles
         root = Vector((math.sin(a) * 0.09, y + math.cos(a) * 0.04, z + 0.03))
         m.limb(root, root + Vector((math.sin(a) * 0.14, math.cos(a) * 0.1, -drop)), 0.075, 0.0, mat=SLATE, segments=6)
     k.joints["head"] = head.copy()
@@ -375,9 +364,9 @@ def cockerel(m):
     # the beak: long and hooked, the lower half hanging on its own bone
     for s in (-1.0, 1.0):
         big = 1.2 if s > 0 else 0.9  # one eye larger than the other: it is not well
-        eye = head + _side(0.128, 0.075, 0.02, s)
+        eye = head + _side(0.14, 0.072, 0.03, s)
         k.lump((0.062 * big, 0.062 * big, 0.064 * big), eye + Vector((-s * 0.008, -0.012, 0)), DARK, sides=6)
-        face = Vector((s * 0.72, 0.7, 0.0)).normalized()
+        face = Vector((s * 0.62, 0.78, 0.0)).normalized()
         turn = Vector((0.0, 1.0, 0.0)).rotation_difference(face).to_matrix()
         for r, out, deep, mat, sides in ((0.044, 0.048, 0.022, EYE, 7), (0.012, 0.072, 0.008, DARK, 4)):
             c = eye + face * out
@@ -388,8 +377,8 @@ def cockerel(m):
         # a heavy lid drawn down towards the beak
         k.lump((0.092, 0.075, 0.034), eye + Vector((s * 0.0, 0.042, 0.052 * big)), SLATE, rot=(0, -s * 30, -s * 40),
                sides=6)
-    m.limb(head + Vector((0, 0.09, 0.015)), head + Vector((0, 0.33, -0.03)), 0.12, 0.078, mat=HORN, segments=6)
-    m.limb(head + Vector((0, 0.31, -0.028)), head + Vector((0, 0.45, -0.09)), 0.08, 0.052, mat=HORN, segments=6)
+    m.limb(head + Vector((0, 0.09, 0.015)), head + Vector((0, 0.33, -0.03)), 0.098, 0.068, mat=HORN, segments=6)
+    m.limb(head + Vector((0, 0.31, -0.028)), head + Vector((0, 0.45, -0.09)), 0.07, 0.048, mat=HORN, segments=6)
     m.limb(head + Vector((0, 0.43, -0.075)), head + Vector((0, 0.45, -0.21)), 0.056, 0.0, mat=HORN, segments=6)
     k.joints["jaw"] = head + Vector((0, 0.09, -0.05))
     k.part("jaw")
@@ -399,9 +388,13 @@ def cockerel(m):
                   head + _side(0.065, 0.14, -0.33, s), head + _side(0.045, 0.03, -0.23, s)], (1.0, 0.0, 0.0), 0.055, COMB)
     k.joints["comb"] = head + Vector((0, 0, 0.11))
     k.part("comb")
-    outline = [(0.19, 0.075), (0.27, 0.23), (0.14, 0.2), (0.12, 0.39), (0.01, 0.24), (-0.07, 0.42), (-0.11, 0.23),
-               (-0.24, 0.32), (-0.19, 0.15), (-0.3, 0.14), (-0.17, 0.05), (-0.04, 0.1), (0.08, 0.1)]
-    _slab(k, [head + Vector((0.0, y, z)) for y, z in outline], (1.0, 0.0, 0.0), 0.11, COMB)
+    _slab(k, [head + Vector((0.0, y, z)) for y, z in ((0.2, 0.07), (0.16, 0.17), (-0.2, 0.16), (-0.24, 0.05),
+                                                      (0.0, 0.08))], (1.0, 0.0, 0.0), 0.12, COMB)
+    for y, z, lean, tip_y, tip_z, wide in ((0.14, 0.13, 0.09, 0.27, 0.27, 0.16), (0.06, 0.15, -0.14, 0.13, 0.4, 0.18),
+                                           (-0.04, 0.15, 0.14, -0.08, 0.44, 0.19), (-0.13, 0.14, -0.14, -0.25, 0.34, 0.18),
+                                           (-0.18, 0.1, 0.1, -0.33, 0.17, 0.14)):
+        _slab(k, [head + Vector((0.0, y + wide / 2, z - 0.02)), head + Vector((lean, tip_y, tip_z)),
+                  head + Vector((0.0, y - wide / 2, z - 0.02))], (1.0, 0.0, 0.0), 0.1, COMB)
     for s in (-1.0, 1.0):  # ragged ear feathers
         m.limb(head + _side(0.11, -0.02, 0.0, s), head + _side(0.23, -0.23, -0.08, s), 0.065, 0.0, mat=SLATE, segments=6)
     # ---- arms: long, bandaged, clawed
@@ -420,13 +413,10 @@ def cockerel(m):
         k.stub(elbow, hand, 0.08, 0.095, HIDE)
         for t, r in ((0.42, 0.115), (0.72, 0.122)):
             _band(k, elbow, hand, t, r, DARK, 0.12, 6)
-        if s < 0:  # a loose end of the wrapping
-            k.tube([elbow.lerp(hand, 0.6) + Vector((s * 0.085, 0, 0)), elbow.lerp(hand, 0.6) + Vector((s * 0.13, -0.04, -0.17)),
-                    elbow.lerp(hand, 0.6) + Vector((s * 0.12, -0.03, -0.32))], 0.03, DARK, sides=6)
         k.lump((0.105, 0.11, 0.105), hand, DARK, sides=6)
         for dx, dz in ((-0.065, -0.03), (0.0, -0.06), (0.065, -0.03)):
             a = hand + Vector((dx, 0.06, dz))
-            m.limb(a, a + Vector((dx * 0.4, 0.1, -0.13)), 0.042, 0.0, mat=DARK, segments=6)
+            m.limb(a, a + Vector((dx * 0.4, 0.1, -0.13)), 0.042, 0.0, mat=DARK, segments=5)
     # ---- the harrow's tines on its right shoulder, a smaller plate on the other
     k.part("pauldron")
     shoulder = k.joints["shoulder_r"]

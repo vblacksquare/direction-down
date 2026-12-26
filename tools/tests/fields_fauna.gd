@@ -122,6 +122,7 @@ func _step(seconds: float, watch: Callable = Callable()) -> void:
 		_world.enemies.step(DT)
 		_world.enemy_roles.step(DT)
 		_world.enemy_attacks.step(DT)
+		Hooks.emit("run.tick", {"world": _world, "delta": DT, "time": _world.run_time})
 		_world.projectiles.step(DT)
 		if watch.is_valid():
 			watch.call()
@@ -218,6 +219,15 @@ func _check_crow() -> void:
 	_step(1.2)
 	_check("a heavy blow stops the crow", [began, _casting("fields_crow"), Effects.stacks(_world,
 		{"kind": "enemy", "id": other}, "fields_crowed")], [1, 0, 0])
+	_clear()
+	_place(_flat + Vector3(12.0, 0.0, 0.0))
+	cock = _spawn("fields_cockerel", _flat)
+	other = _spawn("spider", _flat + Vector3(0.0, 0.0, 3.0))
+	_step(0.8)
+	var drew := _casting("fields_crow")
+	Effects.apply(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": cock}, "stun")
+	_step(0.1)
+	_check("a stun cuts the crow off at once", [drew, _casting("fields_crow")], [1, 0])
 
 	_clear()
 	_place(_flat + Vector3(2.0, 0.0, 0.0))
