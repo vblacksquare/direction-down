@@ -204,6 +204,11 @@ func _check_lights() -> void:
 	_check("... and that light is not seen again", [e.state.has("out"),
 		Lights.where(e.state, _world.run_time + 3.0).shown, honest[1].state.has("out")], [true, 0.0, false])
 
+	_world.entities.clear(false)
+	Hooks.emit("run.started", {"world": _world, "seed": _world.run_seed, "resumed": true})
+	_check("a run gone on with from a save has its lights too", _world.entities.list.values().filter(
+		func(other: Dictionary) -> bool: return other.def == Lights.WISP).size(), 6)
+
 	for entity: Dictionary in [e, f]:
 		var view := View.light(entity)
 		_world.entities.add_child(view)
