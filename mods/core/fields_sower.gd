@@ -76,7 +76,7 @@ func _shapes() -> void:
 
 ## Windups and recoveries are those of its clips (tools/blender/fields_sower_anim.py).
 func _attacks() -> void:
-	api.projectile({"id": "fields_seed", "speed": 27.0, "gravity": 9.0, "radius": 0.5, "life": 5.0, "splash_radius": 1.5,
+	api.projectile({"id": "fields_seed", "speed": 27.0, "gravity": 9.0, "radius": 0.3, "life": 5.0, "splash_radius": 1.5,
 		"color": Color(0.62, 0.47, 0.19), "shape": "rock", "glow": 0.0, "hit_sound": "fields_sower_tear"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "fields_sower_warn", "hit_sound": "boss_slam", "mark": "", "shove": true,

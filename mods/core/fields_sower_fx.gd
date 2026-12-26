@@ -2,7 +2,7 @@ extends RefCounted
 ## Client: what the Last Sower's blows (fields_sower.gd) do to the field: earth thrown up, dust, chaff, and stalks that
 ## stand up out of the ground and sink back. Looks only, and none of it is the danger colour.
 
-const STRAW := Color(0.66, 0.5, 0.2)
+const STRAW := Color(0.5, 0.36, 0.13)
 const CHAFF := Color(0.82, 0.66, 0.3)
 const EARTH := Color(0.17, 0.11, 0.065)
 const DUST := Color(0.44, 0.36, 0.26, 0.6)
@@ -16,10 +16,9 @@ static func register(api: ModApi) -> void:
 
 
 ## The build-up of a blow: the dust of the field lifts round its feet.
-static func gather(world: World, data: Dictionary, node: Node3D) -> void:
+static func gather(_world: World, data: Dictionary, node: Node3D) -> void:
+	# Where it stands as the blow begins: a client has the telegraph, not the server's enemies.
 	var at: Vector3 = data.points[0]
-	if data.enemy >= 0:
-		at = world.enemies.pos[data.enemy]
 	var size := float(data.get("size", 1.0))
 	var motes := FxMotes.of(node)
 	var windup := maxf(float(data.windup), 0.1)
@@ -64,7 +63,7 @@ static func furrow(world: World, data: Dictionary) -> void:
 			var wait := d / 55.0
 			_earth(world, p, out, float(data.values.width) * 0.5, wait)
 			if randf() < 0.5:
-				_stalks(world, p + out.cross(Vector3.UP) * randf_range(-0.8, 0.8), 3, randf_range(1.0, 2.0) * size, 0.35,
+				_stalks(world, p + out.cross(Vector3.UP) * randf_range(-0.8, 0.8), 8, randf_range(1.0, 2.0) * size, 0.35,
 					wait)
 			d += 2.2
 	_shake(world, at + Vector3(-sin(data.yaw), 0.0, -cos(data.yaw)) * long * 0.3, 0.9, 30.0)
@@ -73,7 +72,7 @@ static func furrow(world: World, data: Dictionary) -> void:
 ## What it sowed comes up.
 static func sprout(world: World, data: Dictionary) -> void:
 	for p: Vector3 in data.points:
-		_stalks(world, p, 11, float(data.radius) * 1.3, float(data.radius) * 0.75, 0.0)
+		_stalks(world, p, 30, float(data.radius) * 1.1, float(data.radius) * 0.75, 0.0)
 		_earth(world, p, Vector3.ZERO, float(data.radius) * 0.6, 0.0)
 
 
@@ -84,7 +83,7 @@ static func arrival(world: World, data: Dictionary) -> void:
 	for i in 26:
 		var a := TAU * i / 26.0 + randf() * 0.2
 		var p := _floor(world, at + Vector3(cos(a), 0.0, sin(a)) * radius * randf_range(0.55, 0.95))
-		_stalks(world, p, 4, randf_range(1.8, 3.4), 0.6, randf() * 0.15)
+		_stalks(world, p, 11, randf_range(1.8, 3.4), 0.7, randf() * 0.15)
 		_earth(world, p, Vector3(cos(a), 0.0, sin(a)), 1.0, randf() * 0.1)
 	_shake(world, at, 1.0, 60.0)
 
@@ -112,7 +111,7 @@ static func dies(world: World, death: Dictionary) -> bool:
 		for i in 14:
 			var a := yaw + TAU * i / 14.0
 			var p := _floor(world, at + Vector3(cos(a), 0.0, sin(a)) * randf_range(3.0, 4.5) * size)
-			_stalks(world, p, 3, randf_range(0.8, 1.8) * size, 0.5, randf() * 0.8, 3.0))
+			_stalks(world, p, 9, randf_range(0.8, 1.8) * size, 0.6, randf() * 0.8, 3.0))
 	tween.tween_interval(0.1)
 	tween.tween_callback(later.queue_free)
 	return false
@@ -146,8 +145,8 @@ static func _earth(world: World, at: Vector3, out: Vector3, spread: float, wait:
 static func _stalks(world: World, at: Vector3, count: int, tall: float, wide: float, wait: float, stays := 0.7) -> void:
 	if _stalk_mesh == null:
 		_stalk_mesh = CylinderMesh.new()
-		_stalk_mesh.top_radius = 0.0
-		_stalk_mesh.bottom_radius = 0.11
+		_stalk_mesh.top_radius = 0.012
+		_stalk_mesh.bottom_radius = 0.045
 		_stalk_mesh.height = 1.0
 		_stalk_mesh.radial_segments = 5
 		_stalk_mesh.rings = 0
@@ -164,8 +163,8 @@ static func _stalks(world: World, at: Vector3, count: int, tall: float, wide: fl
 		var a := randf() * TAU
 		var away := sqrt(randf()) * wide
 		var high := tall * randf_range(0.55, 1.0)
-		var turn := Basis(Vector3(sin(a), 0.0, -cos(a)), randf_range(0.0, 0.45))
-		stalk.transform = Transform3D(turn.scaled_local(Vector3(1.0 + tall * 0.2, high, 1.0 + tall * 0.2)),
+		var turn := Basis(Vector3(sin(a), 0.0, -cos(a)), randf_range(0.0, 0.5))
+		stalk.transform = Transform3D(turn.scaled_local(Vector3(1.0 + tall * 0.12, high, 1.0 + tall * 0.12)),
 			Vector3(cos(a) * away, 0.0, sin(a) * away) + turn.y * high * 0.5)
 		clump.add_child(stalk)
 	clump.scale = Vector3(1.0, 0.02, 1.0)
