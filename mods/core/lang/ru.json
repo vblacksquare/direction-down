@@ -1000,7 +1000,7 @@
 	"ITEM_SEA_HEART_NAME": "Сердце",
 	"ITEM_SEA_HEART_DESC": "Оставляет в земле сердце на {time}. Каждый удар: {damage} урона в радиусе {radius} и {heal} здоровья вам.",
 	"ITEM_SEA_REBIRTH_NAME": "Перерождение",
-	"ITEM_SEA_REBIRTH_DESC": "{time} вы не можете умереть, урон +{share}. В конце возвращается {heal} здоровья, а кровь взрывается на {blast} урона в радиусе {radius}.",
+	"ITEM_SEA_REBIRTH_DESC": "{time} удары по вам слабее на {less}, ваш урон +{share}. В конце возвращается {heal} здоровья, а кровь взрывается на {blast} урона в радиусе {radius}.",
 	"ITEM_SEA_HARVEST_NAME": "Жатва",
 	"ITEM_SEA_HARVEST_DESC": "Вырывает кровь у всех в {range}: {damage} урона и ещё столько же за каждый заряд осквернения. За каждого осквернённого {heal} здоровья и {mana} маны.",
 	"ITEM_SEA_ECLIPSE_NAME": "Затмение",
