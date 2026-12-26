@@ -64,9 +64,14 @@ const STAR_FAINT := 0.4
 
 ## Full mana for every defiled enemy her fire kills. Handed out together this often, seconds: a horde dies at once; of so
 ## many of them the blood is seen flying to her.
-const HOARD := 1.0
+const HOARD := 1.5
 const HOARD_EVERY := 1.0
 const HOARD_SEEN := 6
+
+## The field round her in which enemy shots fly at half speed (the stat "shot_field"): its radius, metres, wide enough
+## that one of 18 m/s takes a second from its edge to her, and how much wider each point of hoarded mana makes it.
+const FIELD := 9.0
+const FIELD_STEP := 0.02
 
 const SEA_RADIUS := 18.0
 const SEA_TIME := 15.0
@@ -88,7 +93,7 @@ const SEA_LEVELS := {"radius": [SEA_RADIUS, 1.5, "UNIT_METRES", 30.0], "burn": [
 	"time": [SEA_TIME, 1.5, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -3.0, "UNIT_SECONDS", 27.0]}
 const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 1.5, "%", 17.5]
 const DEFILED_TIME_LEVELS := [DEFILED_TIME, 1.0, "UNIT_SECONDS", 16.0]
-const HOARD_LEVELS := [HOARD, 0.25]
+const HOARD_LEVELS := [HOARD, 0.375]
 ## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
 const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.25, "flight_climb": 0.4}
 const MOST_FLIGHT := 11
@@ -155,7 +160,8 @@ func register() -> void:
 		"animations": {"hurt": "ruda_hurt", "cast": "ruda_cast", "attack_heavy": "ruda_burst"}, "lean": LEAN, "sway": SWAY,
 		"swings": [CLOAK],
 		"surfaces": LOOK, "aura": "ruda_wake", "stance": {"clip": "call", "at": 0.5, "then": "ready"},
-		"items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1, "ruda_defilement": 1, "ruda_hoard": 1, "ruda_sea": 1}})
+		"items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1, "ruda_defilement": 1, "ruda_hoard": 1, "ruda_field": 1,
+			"ruda_sea": 1}})
 	api.on("damage.after", _on_damage_after)
 	api.on("effect.apply", _on_effect, 100)
 	api.on("enemy.killed", _on_kill)
@@ -192,11 +198,15 @@ func _register_items() -> void:
 	_item("ruda_defilement", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": DEFILED_MAGIC_LEVELS,
 		"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS}})
 	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": {"mana": HOARD_LEVELS}})
+	# No levels and no variations: it grows by the hoard alone.
+	api.item({"id": "ruda_field", "pack": "innate", "rarity": "innate", "hidden": true, "counts": "ruda_hoarded",
+		"stats": {ProjectileWorld.FIELD: FIELD}, "values": {"radius": [FIELD, 0.0, "UNIT_METRES"],
+			"slow": [(1.0 - ProjectileWorld.FIELD_PACE) * 100.0, 0.0, "%"], "step": [FIELD_STEP * 100.0, 0.0, "UNIT_CENTIMETRES"]}})
 	_item("ruda_sea", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
 		"time": SEA_LEVELS.time, "burn": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
 	# pack: nobody is told of it, the hoard's icon shows how many there are.
-	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": HOARD}})
+	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": 1.0, ProjectileWorld.FIELD: FIELD_STEP}})
 
 
 func _item(id: String, d: Dictionary) -> void:
@@ -357,7 +367,7 @@ func _on_kill(ctx: Dictionary) -> void:
 			_left[key] = mana - whole
 			world.give_item(p, "ruda_hoarded", whole)
 			api.count(peer, "core:ruda_hoard", whole)
-			world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": whole * HOARD, "important": true}]))
+			world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": float(whole), "important": true}]))
 
 
 ## How much more mana she has now, for her alone.

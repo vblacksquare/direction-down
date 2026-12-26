@@ -1,11 +1,12 @@
 extends Node3D
 ## What the mage leaves in the air behind her: embers torn from the smouldering hem, two ribbons of heat behind the tips of
-## her cloak when she is fast, and a sigil that bursts under her as she leaves the ground. It stays with her figure
+## her cloak when she is fast, the thin shell of the field that slows shots down, and a sigil that bursts under her as she leaves the ground. It stays with her figure
 ## (CharacterDef.aura). Clients only.
 
 const RudaFx := preload("ruda_fx.gd")
 const TRAIL := preload("ruda_trail.gdshader")
 const SPARKS := preload("ruda_sparks.gdshader")
+const FIELD := preload("ruda_field.gdshader")
 
 ## The last bones of her cloak, and how far beyond their joint it ends, metres. A ribbon starts from each.
 const HEM: Array[String] = ["cloak_out_3.R", "cloak_out_3.L", "cloak_in_3.R", "cloak_in_3.L"]
@@ -45,6 +46,9 @@ var _ribbons: MeshInstance3D
 var _look: ShaderMaterial
 var _sparks: MultiMesh
 var _sparks_look: ShaderMaterial
+var _field: MeshInstance3D
+var _field_look: ShaderMaterial
+var _wide := 0.0
 
 
 static func play(parent: Node3D, args: Dictionary) -> Node:
@@ -97,6 +101,16 @@ func _ready() -> void:
 	drawn.top_level = true  # they stay where they came off
 	drawn.custom_aabb = AABB(-Vector3.ONE * 4000.0, Vector3.ONE * 8000.0)
 	add_child(drawn)
+	_field_look = ShaderMaterial.new()
+	_field_look.shader = FIELD
+	_field_look.set_shader_parameter("noise", RudaFx.NOISE)
+	GroundBlend.register(_field_look)
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	_field = RudaFx.part(self, ball, _field_look)
+	_field.top_level = true  # neither turned nor made bigger by her figure
+	_field.visible = false
 
 
 func _process(delta: float) -> void:
@@ -115,6 +129,7 @@ func _process(delta: float) -> void:
 	_shed(delta, here)
 	_draw_ribbons(delta, here)
 	_lift_off(delta, here)
+	_draw_field(delta, here)
 	_look.set_shader_parameter("time", _time)
 	_sparks_look.set_shader_parameter("time", _time)
 
@@ -167,6 +182,18 @@ func _draw_ribbons(delta: float, here: bool) -> void:
 	if _ribbons.visible:
 		_look.set_shader_parameter("points", points)
 		_look.set_shader_parameter("strength", _shows * float(Settings.values.effects_intensity))
+
+
+## The field as wide as the server counts it; it opens and closes softly.
+func _draw_field(delta: float, here: bool) -> void:
+	var goal := float(_player.stats.get(ProjectileWorld.FIELD, 0.0)) if here else 0.0
+	_wide = lerpf(_wide, goal, 1.0 - exp(-delta * 4.0))
+	_field.visible = _wide > 0.1
+	if _field.visible:
+		var up := _player.middle() - _player.position
+		_field.global_transform = Transform3D(Basis().scaled(Vector3.ONE * _wide), global_position + up)
+		_field_look.set_shader_parameter("time", _time)
+		_field_look.set_shader_parameter("strength", float(Settings.values.effects_intensity))
 
 
 ## A sigil bursts under her as she leaves the ground, and throws up sparks. She may only have hung close above it.

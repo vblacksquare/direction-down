@@ -73,7 +73,7 @@ func _roots() -> Array[String]:
 		var inborn := Content.innate_items(hero)
 		inborn.merge((Content.characters[hero] as CharacterDef).items)
 		for id: String in inborn:
-			if id not in out:
+			if id not in out and ((Content.items[id] as ItemDef).levels or not Content.variations(id).is_empty()):
 				out.append(id)
 	return out
 

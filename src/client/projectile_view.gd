@@ -4,7 +4,7 @@ extends Node3D
 ## and draws each type with one MultiMesh (ProjectileLook). The glowing ones, which a crowd fires by the hundred, are
 ## flown by the graphics card (ShotFlights) and only looked after here; the rest, and all of them once a mod bends their
 ## flight ("projectile.draw"), are moved by hand every frame. The server's "pend" event stops it where it really hit;
-## "phit" and "pback" send it on from a hit or back to its shooter. At the ground or when its life runs out a
+## "phit" and "pback" send it on from a hit or back to its shooter, "ppace" slows it in a field. At the ground or when its life runs out a
 ## projectile waits for that word, and vanishes if none comes. What is drawn between those events is only a picture:
 ## the server decides the hits.
 
@@ -58,6 +58,7 @@ class Shot:
 	var spin := Vector3.RIGHT  # the axis a rock tumbles about
 	var turned := 0.0  # radians it had turned when it was thrown
 	var back := false
+	var pace := 1.0  # how fast its own time runs
 	var node: Node3D  # of its type's view, in ShotNodes
 	# Flown by the graphics card: by whom, since when on the view's clock, for how many seconds, how far of that was
 	# free when last looked at, and when it stopped (_seconds; below 0: it flies). `pos` and `vel` are where it set out.
@@ -231,6 +232,19 @@ func turn_back(id: int, at: Vector3) -> void:
 	ViewNodes.tell(f.node, &"on_state", ["return", 0.0])
 
 
+## A field slows it down from `at` on, or lets it go (ProjectileWorld.FIELD). The graphics card knows one clock for all
+## of its shots, so from here on this one is moved by hand.
+func slow(id: int, pace: float, at: Vector3, velocity: Vector3) -> void:
+	var f: Shot = _flying.get(id)
+	if f == null:
+		return
+	_take_over(id, f)
+	f.pace = pace
+	f.pos = at
+	f.vel = velocity
+	f.waited = 0.0
+
+
 ## It is back with its shooter, or lost: gone without an impact.
 func vanish(id: int) -> void:
 	_end(id)
@@ -277,7 +291,7 @@ static func draw_context(p_world: World, def: ProjectileDef, shooter: Dictionary
 func _advance(f: Shot, delta: float) -> bool:
 	var ended := f.waited > 0.0
 	var real := delta
-	delta *= Dials.of("projectile_time")
+	delta *= Dials.of("projectile_time") * f.pace
 	if not ended:
 		if f.back:
 			var home: Variant = _home(_ref_of(f.shooter))

@@ -30,7 +30,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_character, _check_flight, _check_ceiling, _check_fire, _check_beam, _check_beam_grows,
-			_check_beam_repeats, _check_defilement, _check_hoard, _check_sea, _check_pyre,
+			_check_beam_repeats, _check_defilement, _check_hoard, _check_field, _check_sea, _check_pyre,
 			_check_thirst, _check_look]:
 		check.call()
 		_world.enemies.clear()
@@ -238,9 +238,10 @@ func _check_hoard() -> void:
 		Combat.deal(_world, _ref(p), body, 50.0, "magical", 0.0, tags)
 		_check("%s kills" % how[1], _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	_check("two of the four were defiled and killed by fire", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [2, 2.0])
+	# One and a half for each.
+	_check("two of the four were defiled and killed by fire", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [3, 3.0])
 	_check("it is seen flying to her", _drawn("ruda_hoard").size(), 2)
-	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [2.0])
+	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [3.0])
 	_check("her icon counts them", Content.items["ruda_hoard"].counts, "ruda_hoarded")
 	# Burning itself, not only the tags of it.
 	var slot := _enemy(p, 8.0)
@@ -253,8 +254,49 @@ func _check_hoard() -> void:
 			_world.enemies._step_effects(slot, DT)
 	_check("it burns to death", _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	_check("and that counts too", int(p.items.get("ruda_hoarded", 0)), 3)
-	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 3)
+	_check("and that counts too, its half kept for the next", int(p.items.get("ruda_hoarded", 0)), 4)
+	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 4)
+
+
+## Her field: an enemy's shot takes twice as long in it and keeps its path, her own do not mind it, and the hoard widens it.
+func _check_field() -> void:
+	var p := _player()
+	_check_near("the field is there from the start", p.stats.shot_field, Ruda.FIELD, 0.001)
+	_world.give_item(p, "ruda_hoarded", 50)
+	_check_near("fifty mana hoarded: a metre more", p.stats.shot_field, Ruda.FIELD + 1.0, 0.001)
+	_world.give_item(p, "ruda_hoarded", 5000)
+	_check_near("... and it has an end", p.stats.shot_field, 15.0, 0.001)
+	_world.take_item(p, "ruda_hoarded", 5050)
+	_check_near("... and goes with the hoard", p.stats.shot_field, Ruda.FIELD, 0.001)
+	for other: Player in _world.players.values():
+		other.alive = other == p  # the heroes of the other checks have fields of their own
+	var foe := {"kind": "enemy", "id": _enemy(p, 30.0)}
+	var from := p.middle() + Vector3(0.0, 0.0, -20.0)
+	var took := func(field: float, shooter: Dictionary, velocity: Vector3) -> Array:
+		_world.projectiles.clear()
+		_world.events.clear()
+		p.stats["shot_field"] = field
+		p.hp = p.stats.max_health
+		var hp := p.hp
+		_world.projectiles.spawn("arrow", shooter, from, velocity, 5.0)
+		var paces: Array = []
+		for i in 240:
+			_world.projectiles.step(DT)
+			for e in _events("ppace"):
+				paces.append(e[2])
+			_world.events.clear()
+			if _world.projectiles.count == 0 or p.hp < hp:
+				return [i * DT, p.hp < hp, paces]
+		return [INF, false, paces]
+	var aim := ProjectileMotion.aim(from, p.middle(), 18.0, Content.projectiles.arrow.gravity * Dials.of("gravity"))
+	var plain: Array = took.call(0.0, foe, aim)
+	var slowed: Array = took.call(Ruda.FIELD, foe, aim)
+	_check("without a field the shot hits", [plain[1], plain[2]], [true, []])
+	_check("in the field it does too: its path is the same", [slowed[1], slowed[2]], [true, [0.5]])
+	_check_near("... half a second later", slowed[0] - plain[0], (Ruda.FIELD - 0.5) / 18.0, 0.08)
+	var past: Array = took.call(Ruda.FIELD, foe, aim + Vector3(8.0, 0.0, 0.0))
+	_check("one that flies past is let go again", past[2], [0.5, 1.0])
+	_check("her side's shots are not slowed", took.call(Ruda.FIELD, _ref(p), aim)[2], [])
 
 
 func _check_sea() -> void:
