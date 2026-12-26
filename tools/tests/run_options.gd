@@ -8,7 +8,7 @@ extends Node
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none", "id": 0}
 const MODIFIERS := ["ambush", "bloodthirst", "giants", "haste", "hunted", "last_life", "melting_gold", "no_jump",
-	"swarm", "thin_air", "volatile"]
+	"rough_land", "swarm", "thin_air", "volatile"]
 ## A walker without a jump goes up at most this much from one height cell to the next: a 45 degree slope.
 const WALK_RISE := Level.HCELL * 1.05
 

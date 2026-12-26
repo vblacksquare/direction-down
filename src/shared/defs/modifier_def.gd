@@ -11,6 +11,8 @@ var desc_key := ""
 var dials: Dictionary = {}
 ## Rule id -> value (Dials.RULES).
 var rules: Dictionary = {}
+## Rougher land (LevelGenerator.roughen): {"rise": times as high, "often": times as often}; {} leaves it as it is.
+var land: Dictionary = {}
 ## Hook -> handler, as for ModApi.on.
 var hooks: Dictionary = {}
 var mod_id := ""
@@ -22,5 +24,6 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", name_key + "_DESC"))
 	dials = d.get("dials", {})
 	rules = d.get("rules", {})
+	land = d.get("land", {})
 	hooks = d.get("hooks", {})
 	mod_id = p_mod_id

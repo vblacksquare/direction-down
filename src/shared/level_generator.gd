@@ -287,6 +287,31 @@ static func complete_rules(rules: Dictionary) -> Dictionary:
 	return out
 
 
+## Makes the land of these rules rougher for the run modifiers that ask for it (ModifierDef.land). Only a planet with the
+## relief of the run has any: the land of another is its own. In place, before the mods' "level.rules".
+static func roughen(rules: Dictionary, modifiers: Array) -> Dictionary:
+	if not bool(rules.relief):
+		return rules
+	for id: String in modifiers:
+		var def: ModifierDef = Content.modifiers.get(id)
+		if def == null or def.land.is_empty():
+			continue
+		var rise := maxf(float(def.land.get("rise", 1.0)), 0.0)
+		var often := maxf(float(def.land.get("often", 1.0)), 0.1)
+		rules.relief_flat_chance = clampf(1.0 - (1.0 - float(rules.relief_flat_chance)) * often, 0.0, 1.0)
+		rules.macro_amplitude = float(rules.macro_amplitude) * rise
+		rules.macro_wavelength = float(rules.macro_wavelength) / often
+		rules.highland_height = float(rules.highland_height) * rise
+		# The ways up grow with the height, or nobody would walk up them; the rest of a hillside only gets steeper.
+		rules.highland_ramp_run = float(rules.highland_ramp_run) * maxf(rise, 1.0)
+		var shapes: Dictionary = (rules.highland_shapes as Dictionary).duplicate(true)
+		for shape: Dictionary in shapes.values():
+			if shape.has("count"):
+				shape.count = maxi(roundi(float(shape.count) * often), 1)
+		rules.highland_shapes = shapes
+	return rules
+
+
 ## The complete rules a planet starts from (null: the first planet). Its relief stays its own unless its rules ask
 ## for the relief of the run.
 static func planet_rules(planet: PlanetDef) -> Dictionary:

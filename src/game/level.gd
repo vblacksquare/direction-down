@@ -132,7 +132,7 @@ var _graphics_revision := -1
 static func rules_of(run_seed: int, info: Dictionary) -> Dictionary:
 	var planet: PlanetDef = Content.planets.get(info.get("planet", ""))
 	PlanetDef.current = planet
-	var out := LevelGenerator.planet_rules(planet)
+	var out := LevelGenerator.roughen(LevelGenerator.planet_rules(planet), info.get("options", {}).get("modifiers", []))
 	# Forced by the server (--relief, Stages.choose), so that it travels to the clients with the level.
 	var forced: Variant = info.get("data", {}).get("relief")
 	if forced != null:

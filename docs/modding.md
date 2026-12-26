@@ -4459,7 +4459,8 @@ rules has none, its card shows the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
-id counts. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
+id counts. `land` (a modifier's, since API 1.30) makes the land rougher where the planet has the
+[relief](level-blocks.md#relief-levelrelief) of the run: `{"rise": 2.0, "often": 1.5}` is twice as high and half as often again. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
 a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.
