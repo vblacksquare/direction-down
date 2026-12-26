@@ -4,7 +4,8 @@ extends Node
 ## The pictures of one planet and weather are also laid out on one sheet. Nothing here is part of the game.
 ##
 ## --map shoots the map from straight above, to choose points by. --perf prints what the graphics card takes per view.
-## --fight stands enemies and pickups before the hero, to see that they still read against the world.
+## --fight stands enemies and pickups before the hero, to see that they still read against the world; with
+## --foes=id:metres ahead:metres to the right;id:... these ones instead of the planet's.
 ## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
 
 ## Planet id -> [seed, the stage it is built as]. --mood=ID shows one of its moods (PlanetMoodDef).
@@ -176,7 +177,7 @@ func _fight(planet: String, feet: Vector3, ahead: Vector3) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	_foes.cur.clear()
 	var slot := 0
-	for foe: Array in FOES[planet]:
+	for foe: Array in _asked_foes(planet):
 		for t in types.size():
 			if types[t].id != foe[0]:
 				continue
@@ -185,6 +186,16 @@ func _fight(planet: String, feet: Vector3, ahead: Vector3) -> void:
 			var yaw := atan2(ahead.x, ahead.z)
 			_foes.cur[slot] = [1, t, at, yaw, 1.0, at, yaw, now, 1.0 / 30.0, 1, 0, 0.0, 0, 1.0, 1.0]
 			slot += 1
+
+
+func _asked_foes(planet: String) -> Array:
+	if not Net.has_arg("foes"):
+		return FOES[planet]
+	var out: Array = []
+	for foe: String in Net.arg("foes").split(";", false):
+		var parts := foe.split(":")
+		out.append([parts[0], float(parts[1]) if parts.size() > 1 else 8.0, float(parts[2]) if parts.size() > 2 else 0.0])
+	return out
 
 
 func _fly(view: Array) -> Vector3:

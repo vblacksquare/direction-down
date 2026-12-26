@@ -1079,6 +1079,44 @@ def _coast(name):
     return build
 
 
+def _creature(module, function, name):
+    """A creature of a planet that came later: `function` of tools/blender/<module>.py, which has MATERIALS too."""
+    def build():
+        tools = os.path.dirname(os.path.abspath(__file__))
+        if tools not in sys.path:
+            sys.path.insert(0, tools)
+        made = importlib.import_module(module)
+        MATERIALS.update(made.MATERIALS)
+        m = Model(name)
+        getattr(made, function)(m)
+        return m
+    return build
+
+
+# The planets' creatures (mods/core/creatures.gd): the enemies of one are functions of <planet>_fauna.py, a boss is
+# build() of a file of its own.
+CREATURES = {
+    "hollow": (("hanger", "listener"), "hollow_pillar"),
+    "roots": (("shaggy", "imp"), None),
+    "salt": (("pincer", "watcher"), "salt_colossus"),
+    "storm": (("moth",), "storm_windborne"),
+    "fields": (("locust", "cockerel"), "fields_sower"),
+    "mire": (("turtle", "fisher"), "mire_hermit"),
+    "frozen": (("hammer", "blades"), "frozen_knight"),
+}
+
+
+def _creatures():
+    tools = os.path.dirname(os.path.abspath(__file__))
+    out = {}
+    for planet, (enemies, boss) in CREATURES.items():
+        if os.path.exists(os.path.join(tools, planet + "_fauna.py")):
+            out.update({"%s_%s" % (planet, e): _creature(planet + "_fauna", e, "%s_%s" % (planet, e)) for e in enemies})
+        if boss and os.path.exists(os.path.join(tools, boss + ".py")):
+            out[boss] = _creature(boss, "build", boss)
+    return out
+
+
 MODELS = {
     "player": player,
     "wisp": wisp,
@@ -1099,6 +1137,7 @@ MODELS = {
     "coast_spitter": _coast("spitter"),
     "coast_roe": _coast("roe"),
 }
+MODELS.update(_creatures())
 
 # ---------------------------------------------------------------- export
 

@@ -8,10 +8,13 @@ cel shaded under the first planet's cold light, with the ink outline. What these
   turn    the model from six sides, and the same as black silhouettes;
   views   from a player's height at 5, 15 and 40 m, a hero beside it for scale;
   close   a close look from the front and off it (`--at` height of the middle, `--width` of the picture);
+  row     the model in one row with the hero and others of the game, `--height` its height there, `--with` the others with
+          theirs: spider:0.7,golem:2.4 (a pose of one's own: coast_grabber:1.95:attack:0.8), `--angle` degrees off the front;
   strips  every clip as a row of frames (`--clips idle,walk` for some, `--frames 8` per row, `--side` and `--elev` in degrees
           from the front, `--times 0,0.5,0.95` for moments of one's own);
   video   every clip played at its real speed, one after another, in one .mp4.
-`--pose clip:seconds` picks the pose of turn and views (default the first frame of idle).
+`--pose clip:seconds` picks the pose of turn, views and row (default the first frame of idle). `--width` metres of one
+figure's place in turn (9) and strips (9.5): 3 or so for an enemy of a man's size.
 """
 
 import gzip
@@ -45,13 +48,21 @@ TINT = (0.93, 0.98, 1.04)
 TO_SUN = Vector((-0.45, 0.62, 0.6)).normalized()
 INK = (0.0016, 0.0009, 0.0016)
 
-meta = json.load(open(MODEL + ".anim.json"))
-raw = gzip.decompress(open(os.path.join(os.path.dirname(MODEL), meta["data"]), "rb").read())
-BONES = meta.get("version", 1) == 2  # a table of the vertices, then a row of bone matrices a frame
-if BONES:
-    DATA = np.frombuffer(raw, dtype="<f4").reshape(meta["table_rows"] + meta["frames"], meta["ids_per_row"] * 3, 4)
-else:
-    DATA = np.frombuffer(raw, dtype="<f2").reshape(meta["frames"] * meta["rows_per_frame"], meta["ids_per_row"] * 2, 4)
+
+def use(model):
+    """Reads the animations of `model`: what is posed from now on is it."""
+    global MODEL, meta, BONES, DATA
+    MODEL = model
+    meta = json.load(open(MODEL + ".anim.json"))
+    raw = gzip.decompress(open(os.path.join(os.path.dirname(MODEL), meta["data"]), "rb").read())
+    BONES = meta.get("version", 1) == 2  # a table of the vertices, then a row of bone matrices a frame
+    if BONES:
+        DATA = np.frombuffer(raw, dtype="<f4").reshape(meta["table_rows"] + meta["frames"], meta["ids_per_row"] * 3, 4)
+    else:
+        DATA = np.frombuffer(raw, dtype="<f2").reshape(meta["frames"] * meta["rows_per_frame"], meta["ids_per_row"] * 2, 4)
+
+
+use(MODEL)
 
 
 def decode(oct_xy):
@@ -393,8 +404,8 @@ def row(items, path, spacing, height, side, labels, px=420):
         at = right * (spacing * (i - (len(items) - 1) / 2))
         figure.obj.location = at
         if labels:
-            label(labels[i], at + Vector((0, 0, -0.75)) + to_eye * 4.0, to_eye)
-    middle = Vector((0, 0, height / 2 - 0.6))
+            label(labels[i], at + Vector((0, 0, -0.079 * spacing)) + to_eye * 4.0, to_eye, 0.047 * spacing)
+    middle = Vector((0, 0, height / 2 - 0.063 * spacing))
     camera(middle + to_eye * 80.0, middle, ortho=width)
     render(path, px * len(items), int(px * height / spacing))
 
@@ -402,20 +413,21 @@ def row(items, path, spacing, height, side, labels, px=420):
 def turn():
     clip, t = pose_of()
     angles = [0, 45, 90, 180, 270, 315]
+    wide = float(opts.get("--width", "9"))
     for silhouette in (False, True):
         clear()
         world_and_light()
         for i, angle in enumerate(angles):
             figure = Figure("f%d" % i)
             figure.pose(clip, t)
-            figure.obj.location = Vector((-9.0 * (i - (len(angles) - 1) / 2), 0, 0))
+            figure.obj.location = Vector((-wide * (i - (len(angles) - 1) / 2), 0, 0))
             figure.obj.rotation_mode = "XYZ"
             figure.obj.rotation_euler = (0, 0, math.radians(angle))
             if silhouette:
                 black = flat("black", (0.002, 0.002, 0.003))
                 for slot in figure.obj.material_slots:
                     slot.material = black
-        camera((0, 80, 3.9), (0, 0, 3.9), ortho=9.0 * len(angles))
+        camera((0, 80, wide * 0.433), (0, 0, wide * 0.433), ortho=wide * len(angles))
         render(os.path.join(OUT, "silhouette.png" if silhouette else "turn.png"), 2400, 430)
 
 
@@ -439,6 +451,56 @@ def views():
         eye = Vector((metres * 0.34, metres * 0.94, 2.3))
         camera(eye, (0, 0, max(3.6, 2.3 + metres * 0.02)), fov=80 if metres > 5 else 90)
         render(os.path.join(OUT, "view_%02d.png" % metres), 1280, 720)
+
+
+def line_up():
+    """The model, the hero and others of the game in one row, each as tall as in the game."""
+    clear()
+    world_and_light()
+    ground()
+    clip, t = pose_of()
+    wanted = [[MODEL, float(opts.get("--height", "2")), clip, t]]
+    for other in opts.get("--with", "spider:0.7,golem:2.4,army_bulwark:1.9").split(","):
+        name, height, *rest = other.split(":")
+        wanted.append([os.path.join("mods/core/models", name), float(height), rest[0] if rest else "idle",
+                       float(rest[1]) if len(rest) > 1 else 0.0])
+    own = MODEL
+    placed = []
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=HERO)
+    hero = [o for o in bpy.data.objects if o not in before]
+    for o in hero:
+        if o.type == "MESH":
+            cel(o)
+    root = bpy.data.objects.new("hero", None)
+    bpy.context.scene.collection.objects.link(root)
+    for o in hero:
+        if o.parent is None:
+            o.parent = root
+    placed.append((root, 0.9, 1.8))
+    for model, height, name, at in wanted:
+        use(model)
+        Figure.base = None
+        figure = Figure(os.path.basename(model))
+        scale = height / max(v.co.z for v in figure.obj.data.vertices)  # the rest pose's top, as the game measures it
+        figure.pose(name, at)
+        figure.obj.scale = (scale, scale, scale)
+        reach = max(max(abs(v.co.x), abs(v.co.y)) for v in figure.obj.data.vertices) * scale
+        placed.append((figure.obj, reach * 1.8, max(v.co.z for v in figure.obj.data.vertices) * scale))
+    use(own)
+    Figure.base = None
+    a = math.radians(float(opts.get("--angle", "25")))
+    gap = 0.12 * max(tall for _, _, tall in placed)
+    width = sum(w + gap for _, w, _ in placed) + gap
+    x = -width / 2 + gap
+    for obj, w, _ in placed:
+        obj.location = Vector((-(x + w / 2), 0, 0))  # seen from the front, +X is to the left
+        obj.rotation_mode = "XYZ"
+        obj.rotation_euler = (0, 0, a)
+        x += w + gap
+    height = max(tall for _, _, tall in placed) * 1.3
+    camera((0, 80, height * 0.42 + 9.0), (0, 0, height * 0.42), ortho=width)
+    render(os.path.join(OUT, "row.png"), 2000, max(300, min(1400, int(2000 * height / width))))
 
 
 def close():
@@ -473,9 +535,10 @@ def strips():
             strike = next((s["time"] for s in meta["sockets"].values() if s["clip"] == name), None)
             if strike is not None:  # the frame nearest to the blow shows the blow itself
                 times[min(range(len(times)), key=lambda i: abs(times[i] - strike))] = strike
-        spacing = 11.0 if name.startswith("death") else 9.5
+        spacing = float(opts.get("--width", "11.0" if name.startswith("death") else "9.5"))
         labels = ["%s %.2f" % (name, t) if i == 0 else "%.2f" % t for i, t in enumerate(times)]
-        row([(name, t) for t in times], os.path.join(OUT, "strip_%s.png" % name), spacing, 10.5, SIDE, labels)
+        row([(name, t) for t in times], os.path.join(OUT, "strip_%s.png" % name), spacing,
+            spacing * 1.1 if "--width" in opts else 10.5, SIDE, labels)
 
 
 def video():
@@ -524,4 +587,4 @@ def video():
 
 os.makedirs(OUT, exist_ok=True)
 for part in WHAT:
-    {"turn": turn, "views": views, "close": close, "strips": strips, "video": video}[part]()
+    {"turn": turn, "views": views, "close": close, "row": line_up, "strips": strips, "video": video}[part]()
