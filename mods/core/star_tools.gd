@@ -5,6 +5,7 @@ extends RefCounted
 ## a passive deals of itself is t.deal, which sets off nothing.
 
 const CardKit := preload("card_kit.gd")
+const Prices := preload("star_prices.gd")
 
 const NOBODY := {"kind": "none", "id": 0}
 ## The light of a dead star.
@@ -47,12 +48,12 @@ static func ability(of: String, id: String, numbers: Dictionary, d: Dictionary, 
 		var fn: Callable = own.use
 		own["use"] = func(world: World, caster: Dictionary, level: int) -> void: fn.call(world.ref_trigger(caster, id, level))
 	own.merge({"play": Callable(), "predict": Callable(), "effects": {}, "impact": {}, "vfx": {}})
-	return api.variation(of, {"id": id, "ability": own, "values": numbers}.merged(item, true))
+	return api.variation(of, {"id": id, "ability": own, "values": numbers}.merged(item, true).merged(Prices.of(id)))
 
 
 ## A variation of what works by itself.
 static func passive(of: String, id: String, numbers: Dictionary, item: Dictionary) -> ItemDef:
-	return api.variation(of, {"id": id, "values": numbers}.merged(item, true))
+	return api.variation(of, {"id": id, "values": numbers}.merged(item, true).merged(Prices.of(id)))
 
 
 # --- Blows -------------------------------------------------------------------

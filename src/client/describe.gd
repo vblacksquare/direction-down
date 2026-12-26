@@ -152,9 +152,10 @@ static func item_stats(def: ItemDef, stacks: int, by: Dictionary = {}) -> Packed
 	for stat_id: String in def.plain_stats():
 		var stat: StatDef = Content.stats.get(stat_id)
 		var at := int(by.get(stat_id, stacks))
-		if stat == null or stat.flag or def.gain(stat_id, at) == 0.0:
+		var given := def.gain(stat_id, at) - float(def.price.get(stat_id, 0.0))
+		if stat == null or stat.flag or is_zero_approx(given):
 			continue
-		var line := "%s %s" % [label(stat.name_key, stat_id), amount(def.gain(stat_id, at), stat.unit, true)]
+		var line := "%s %s" % [label(stat.name_key, stat_id), amount(given, stat.unit, true)]
 		if at > 1:
 			line += " " + t("DESC_PER_COPY") % amount(def.gain(stat_id, at) - def.gain(stat_id, at - 1), stat.unit, true)
 		lines.append(line)
@@ -169,7 +170,22 @@ static func item_stats(def: ItemDef, stacks: int, by: Dictionary = {}) -> Packed
 ## What an item does beyond its stats, with its numbers; "" when it says nothing.
 static func item_text(def: ItemDef, stacks: int, by: Dictionary = {}) -> String:
 	var desc := t(def.desc_key)
-	return desc.format(_numbers(def, stacks, by)).format(_rule_numbers()) if desc != def.desc_key else ""
+	var parts: PackedStringArray = []
+	if desc != def.desc_key:
+		parts.append(desc.format(_numbers(def, stacks, by)).format(_rule_numbers()))
+	if not def.price.is_empty():
+		parts.append(price(def))
+	return " ".join(parts)
+
+
+## What an item takes in return for what it gives (ItemDef.price): "Взамен: броня −10."
+static func price(def: ItemDef) -> String:
+	var parts: PackedStringArray = []
+	for stat_id: String in def.price:
+		var stat: StatDef = Content.stats.get(stat_id)
+		if stat:
+			parts.append("%s %s" % [label(stat.name_key, stat_id), amount(float(def.price[stat_id]), stat.unit, true)])
+	return t("DESC_PRICE") % ", ".join(parts)
 
 
 static func item_lore(def: ItemDef) -> String:

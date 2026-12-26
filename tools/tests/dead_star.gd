@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for check: Callable in [_check_definitions, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_rebirth, _check_passives,
+	for check: Callable in [_check_definitions, _check_prices, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_rebirth, _check_passives,
 			_check_movement]:
 		check.call()
 		_world.enemies.clear()
@@ -88,7 +88,7 @@ func _check_definitions() -> void:
 	_check("the base game has no problems", Mods.problems, [])
 	var roots := _roots()
 	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
-	_check("... 22 of them", roots.size(), 22)
+	_check("... 23 of them", roots.size(), 23)
 	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
 	for root in roots:
 		var own: ItemDef = Content.items[root]
@@ -117,6 +117,29 @@ func _check_definitions() -> void:
 				if name in ["radius", "range", "cooldown", "reload", "stun_time", "time", "distance"]:
 					_quiet("%s: %s stops" % [id, name], def.value(name, FAR), def.value(name, FAR + 1))
 			_quiet("%s: a level raises something" % id, better > 0 or not def.growth.is_empty(), true)
+
+
+## Those that say themselves what they give up; the others that work by themselves name a price.
+const PAID := ["tide_blood", "lev_ground", "grip_heavy", "field_mire", "field_close", "def_brittle", "def_link", "def_boil", "def_rage",
+	"def_pull"]
+
+
+func _check_prices() -> void:
+	for id: String in PASSIVES:
+		var def: ItemDef = Content.items[id]
+		_quiet("%s: takes something in return" % id, def.price.is_empty(), id in PAID)
+		for stat: String in def.price:
+			_quiet("%s: %s is a loss" % [id, stat], float(def.price[stat]) < 0.0, stat not in ["cooldown_pct", "mana_cost_pct"])
+			_quiet("%s: %s is the same at every level" % [id, stat], def.gain(stat, 9), def.gain(stat, 1))
+			_quiet("%s: %s is told once" % [id, stat], [Describe.price(def) in Describe.item_text(def, 3),
+				" ".join(Describe.item_stats(def, 3)).contains(Describe.label(Content.stats[stat].name_key, stat))], [true, false])
+	var p := _player("navij", {"skill_jump": 1})
+	var health := float(p.stats.max_health)
+	_world.variations.vary(p, "skill_jump", "jump_double")
+	_check("fifteen health for two more jumps", [float(p.stats.max_health) - health, p.stats.extra_jumps], [-15.0, 2.0])
+	_world.variations.vary(p, "jump_double", "jump_slam")
+	_check("... and back with the next one", float(p.stats.max_health), health)
+	_away()
 
 
 func _check_words() -> void:
@@ -425,7 +448,8 @@ const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_s
 	"ghost_plague", "ghost_army", "sprint_rush", "sprint_fire", "sprint_ghost", "sprint_ram", "sprint_battery", "jump_double", "jump_slam",
 	"jump_glide", "jump_rocket", "jump_ghost", "slide_ice", "slide_blades", "slide_shield", "slide_reload", "slide_magnet", "lev_comet",
 	"lev_storm", "lev_ground", "lev_wings", "lev_anchor", "def_brittle", "def_link", "def_boil", "def_rage", "def_pull", "hoard_life",
-	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
+	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "field_return", "field_mire",
+	"field_tithe", "field_limit", "field_close", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
 	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse"]
 
 
@@ -833,6 +857,53 @@ func _try_hoard_gold(p: Player) -> bool:
 	_reap(p, 5)
 	var paid := p.gold - before
 	return paid > 0
+
+
+## Enemy shots that hang in the air `off` metres from her, and who fired them.
+func _shots_at(p: Player, off: float, times := 1) -> int:
+	var e := _enemy(p, 8.0)
+	for i in times:
+		_world.projectiles.spawn("fireball", {"kind": "enemy", "id": e}, p.middle() + Vector3(off, 0.5 * i, 0.0), Vector3.UP * 0.01, 10.0)
+	return e
+
+
+func _try_field_return(p: Player) -> bool:
+	var e := _shots_at(p, 5.0, 2)
+	_run(p, 1.0)
+	return _world.projectiles.count == 1 and _lost(e) > 40.0
+
+
+func _try_field_mire(p: Player) -> bool:
+	var e := _shots_at(p, 5.0)
+	_run(p, 1.5)
+	return _lost(e) > 12.0 and _marks(e, "slow") == 2 and is_equal_approx(_world.projectiles.pace[0], 0.75)
+
+
+func _try_field_tithe(p: Player) -> bool:
+	p.mana = 0.0
+	_run(p, 1.0)
+	var alone := p.mana
+	p.mana = 0.0
+	_shots_at(p, 5.0, 3)
+	_run(p, 1.0)
+	var barrier := Barriers.amount(_world, _ref(p), "any")
+	return p.mana - alone > 6.0 and p.mana - alone < 8.0 and barrier > 9.0 and barrier < 12.0
+
+
+func _try_field_limit(p: Player) -> bool:
+	var e := _shots_at(p, 5.0, 4)
+	_run(p, 0.5)
+	var gone := _world.projectiles.count == 0
+	_shots_at(p, 5.0)
+	_run(p, 1.0)
+	return gone and _world.projectiles.count == 1 and _lost(e) > 50.0
+
+
+func _try_field_close(p: Player) -> bool:
+	_shots_at(p, 4.0)
+	_shots_at(p, 7.0)
+	_run(p, 0.1)
+	return is_equal_approx(_world.projectiles.pace[0], 0.2) and _world.projectiles.pace[1] == 1.0
 
 
 ## Holds on to a wall that is not there.

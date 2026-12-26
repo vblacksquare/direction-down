@@ -31,7 +31,7 @@ func _kits() -> void:
 		"surface_grip": 1, "hot_swap": 1, "hex_overrun": 1, "tripwire": 1}})
 	# No mana gathered from the burnt; her blood and fire feed her health instead, of which she has less.
 	api.kit({"id": "ruda_thirst", "character": "ruda", "items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1,
-		"ruda_defilement": 1, "ruda_sea": 1, "vow_blood": 1}})
+		"ruda_defilement": 1, "ruda_field": 1, "ruda_sea": 1, "vow_blood": 1}})
 
 
 func _skins() -> void:

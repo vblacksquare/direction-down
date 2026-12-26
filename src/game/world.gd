@@ -3080,6 +3080,9 @@ func _client_event(e: Array) -> void:
 		"pback":
 			if projectile_view:
 				projectile_view.turn_back(e[1], e[2])
+		"ppace":
+			if projectile_view:
+				projectile_view.slow(e[1], e[2], e[3], e[4])
 		"pgone":
 			if projectile_view:
 				projectile_view.vanish(e[1])
