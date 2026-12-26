@@ -12,6 +12,8 @@ extends Node
 signal offered
 
 const CHOICES := 3
+## In place of the number of a card: none of them.
+const NONE := -1
 ## The most levels one gain brings, whatever a mod or the console gives.
 const MOST_AT_ONCE := 100
 ## What a client's bot takes to choose, seconds.
@@ -147,6 +149,15 @@ func _drawn(p: Player, item_id: String) -> String:
 	return "" if open.is_empty() else open[world.rng.randi_range(0, open.size() - 1)]
 
 
+## A hero wants nothing of the offer `of_number`: its level counts, but it raises nothing. False if that offer is gone.
+func decline(p: Player, of_number: int) -> bool:
+	if p == null or world.run_over or of_number != p.offer_number or p.offer.is_empty():
+		return false
+	p.choices -= 1
+	_offer(p)
+	return true
+
+
 ## A hero chose the `at`th of the offer `of_number`. False if that offer is gone or he cannot take it.
 func choose(p: Player, of_number: int, at: int) -> bool:
 	if p == null or world.run_over or of_number != p.offer_number or at < 0 or at >= p.offer.size():
@@ -230,15 +241,15 @@ func _c_choose(of_number: int, at: int) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	var p: Player = world.players.get(peer)
 	# Refused: the client has put the offer away already, it gets what stands now.
-	if p and _limit.allow(peer) and not choose(p, of_number, at):
+	if p and _limit.allow(peer) and not (decline(p, of_number) if at == NONE else choose(p, of_number, at)):
 		send(p)
 
 
 # --- Client --------------------------------------------------------------------------
 
-## Takes the `at`th of the offer. It is gone at once, so a second press cannot take one of the next.
+## Takes the `at`th of the offer, or none of them (NONE). It is gone at once, so a second press cannot take one of the next.
 func pick(at: int) -> bool:
-	if at < 0 or at >= offer.size() or world.run_over:
+	if offer.is_empty() or at < NONE or at >= offer.size() or world.run_over:
 		return false
 	_c_choose.rpc_id(1, number, at)
 	offer = []

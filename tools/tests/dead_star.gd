@@ -205,6 +205,8 @@ func _check_aboard() -> void:
 	_world.variations.deliver_due()
 	_check("another boss, another shard; the offer waits", [a.items.get("dead_star_shard"), a.star_offer], [2, offer])
 	var became := _world.variations.change(a, offer[1])
+	_check("the next shard waits until he has decided", [a.star_offer.size(), a.star_change], [0, [offer[1], became]])
+	_world.variations.settle(a, true)
 	_check("the chosen one changes", [became != "", a.items.has(offer[1]), a.items.get("dead_star_shard")], [true, false, 1])
 	_check("... and the next shard offers three anew", [a.star_offer.size(), a.star_offer.all(func(id: String) -> bool:
 		return a.items.has(id))], [3, true])
@@ -238,6 +240,12 @@ func _check_change() -> void:
 	var order := p.ability_state.keys()
 	p.star_offer.assign(["spear", "ghost_hand", "ghost_grasp"])
 	var became := _world.variations.change(p, "spear")
+	_check("the shard shows what it would be", [p.star_change, p.items.has("spear"), p.items.get("dead_star_shard")], [["spear", became], true, 1])
+	_check("... and nothing else is given meanwhile", [_world.variations.change(p, "spear"), _world.variations.refuse(p)], ["", false])
+	var saved := p.save_state()
+	_check("... it is kept with him", saved.star_change, ["spear", became])
+	_check("he takes it", _world.variations.settle(p, true), true)
+	_check("... once", _world.variations.settle(p, true), false)
 	_check("the spear is another one now: %s" % became, [became != "" and became != "spear", Content.root_of(became), p.items.has("spear")], [true, "spear", false])
 	_check("... of the same level", p.items.get(became), 4)
 	_check("... in the same place", p.ability_state.keys().find(became), order.find("spear_throw"))
@@ -247,7 +255,14 @@ func _check_change() -> void:
 	p.star_offer.assign([became])
 	var again := _world.variations.change(p, became)
 	_check("a second shard makes yet another", again not in ["", became], true)
+	_world.variations.settle(p, false)
+	_check("... which he leaves: all is as it was", [p.items.get(became), p.items.has(again), p.star_change], [4, false, []])
 	_check("... and is gone", p.items.has("dead_star_shard"), false)
+	_world.give_item(p, "dead_star_shard", 1)
+	var held := p.items.duplicate()
+	held.erase("dead_star_shard")
+	_check("he may want none of the three", [_world.variations.refuse(p), p.items, p.star_offer.size()], [true, held, 0])
+	_check("... with no shard there is nothing to refuse", _world.variations.refuse(p), false)
 	# All of them come up, and never the one he has.
 	var seen := {}
 	for i in 120:

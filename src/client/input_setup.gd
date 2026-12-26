@@ -38,6 +38,7 @@ static func apply() -> void:
 	_key(LevelCards.ACTIONS[0], KEY_1)
 	_key(LevelCards.ACTIONS[1], KEY_2)
 	_key(LevelCards.ACTIONS[2], KEY_3)
+	_key(LevelCards.DECLINE, KEY_4)
 	_key("pause", KEY_P)
 	_key("console", KEY_QUOTELEFT)
 	_key(ChatView.ACTION, KEY_ENTER)
