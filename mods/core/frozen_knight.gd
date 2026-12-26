@@ -88,8 +88,8 @@ func _shapes() -> void:
 
 func _attacks() -> void:
 	# A thorn of ice off its back: a faint glow draws it out along its flight, so that it reads as a splinter.
-	api.projectile({"id": "frozen_thorn", "speed": 30.0, "radius": 0.45, "life": 3.6, "damage_type": "physical",
-		"color": Color(0.36, 0.62, 1.0), "glow": 2.0, "hit_sound": "frozen_crack_burst"})
+	api.projectile({"id": "frozen_thorn", "speed": 30.0, "radius": 0.36, "life": 3.6, "damage_type": "physical",
+		"color": Color(0.4, 0.6, 0.82), "glow": 2.0, "hit_sound": "frozen_crack_burst"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"shove": true, "mark": ""})
 		api.enemy_attack(d)

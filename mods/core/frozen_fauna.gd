@@ -35,7 +35,8 @@ const RUSH := 0.75
 
 ## Old ice, and the snow it throws up.
 const ICE := Color(0.55, 0.68, 0.82)
-const DEEP_ICE := Color(0.16, 0.24, 0.36)
+## Of flying splinters: little red, so that a planet's red sun does not turn them brown.
+const SPLINTER := Color(0.1, 0.3, 0.55)
 const SNOW := Color(0.78, 0.8, 0.9, 0.5)
 
 var api: ModApi
@@ -238,12 +239,12 @@ static func _burst(parent: Node3D, args: Dictionary) -> Node:
 	var across := Vector3(-ahead.z, 0.0, ahead.x)
 	for i in FxMotes.some(length * 4.0, from):
 		var p := from + ahead * randf_range(CRACK_FROM, length) + across * randf_range(-0.4, 0.4)
-		_shard(motes, world, p, across * randf_range(-2.0, 2.0), randf_range(2.5, 5.0), color, randf_range(0.05, 0.09))
+		_shard(motes, world, p, across * randf_range(-2.0, 2.0), randf_range(2.5, 5.0), color, randf_range(0.028, 0.048))
 	var end := from + ahead * length
 	for i in FxMotes.some(40.0, end):
 		var out := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, randf() * TAU)
 		var p := end + out * radius * sqrt(randf())
-		_shard(motes, world, p, out * randf_range(1.0, 3.5), randf_range(3.5, 7.0), color, randf_range(0.07, 0.14))
+		_shard(motes, world, p, out * randf_range(1.0, 3.5), randf_range(3.5, 7.0), color, randf_range(0.04, 0.075))
 	for i in FxMotes.some(14.0, end):
 		var out := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, randf() * TAU)
 		motes.puff(_floor(world, end + out * radius * randf()) + Vector3(0.0, 0.3, 0.0),
@@ -256,8 +257,10 @@ static func _burst(parent: Node3D, args: Dictionary) -> Node:
 static func _shard(motes: FxMotes, world: Variant, at: Vector3, away: Vector3, up: float, color: Color,
 		size: float) -> void:
 	var p := _floor(world, at)
-	motes.bit(p + Vector3(0.0, 0.15, 0.0), away + Vector3(0.0, up, 0.0),
-		color if randf() < 0.25 else DEEP_ICE.lerp(color, randf() * 0.3),
+	# A chip's alpha is how hot it leaves (the shader lights it orange), and ice leaves cold.
+	var cold := SPLINTER.lerp(color, randf() * 0.25)
+	cold.a = 0.0
+	motes.bit(p + Vector3(0.0, 0.15, 0.0), away + Vector3(0.0, up, 0.0), cold,
 		Vector3(size * 0.6, size * 0.6, size * randf_range(2.0, 3.6)), randf_range(0.9, 1.6), p.y)
 
 
