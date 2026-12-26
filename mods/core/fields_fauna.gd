@@ -21,6 +21,7 @@ const LEAP_NEAR := 3.5
 const LEAP_RANGE := 15.0
 const LEAP_UP := 2.5
 const LEAP_GAP := 1.1
+const LEAPT := "fields_leapt"
 ## This many more come up round the one the director bought: at least, at most. COMPANY_SPREAD metres from it.
 const COMPANY_LEAST := 2
 const COMPANY_MOST := 3
@@ -38,8 +39,6 @@ const STRAW := Color(0.92, 0.66, 0.24)
 
 var api: ModApi
 var _sower: Sower
-## Peer -> when a locust last leapt at it (World.run_time).
-var _leapt: Dictionary = {}
 ## What "director.spawn" says of a locust the director is buying, until it is on the map; else empty.
 var _bought: Dictionary = {}
 
@@ -183,10 +182,13 @@ func _locust(turn: EnemyTurn) -> bool:
 	if turn.attack():
 		return true
 	var now := turn.world.run_time
-	var since := now - float(_leapt.get(turn.target, -100.0))
+	# Peer -> when a locust last leapt at it (World.run_time): the crowd's own, so it goes with its EnemyWorld.
+	var leapt: Dictionary = turn.world.enemies.get_meta(LEAPT, {})
+	var since := now - float(leapt.get(turn.target, -100.0))
 	if turn.distance >= LEAP_NEAR and turn.distance <= LEAP_RANGE and absf(turn.target_position.y - at.y) < LEAP_UP \
 			and (since >= LEAP_GAP or since < 0.0) and turn.cast("fields_pounce"):
-		_leapt[turn.target] = now
+		leapt[turn.target] = now
+		turn.world.enemies.set_meta(LEAPT, leapt)
 		return true
 	var side := 1.0 if turn.enemy % 2 == 0 else -1.0
 	if turn.distance < LOCUST_CLOSE:

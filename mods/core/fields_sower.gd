@@ -90,7 +90,7 @@ func _attacks() -> void:
 		api.enemy_attack(d)
 	# It comes up out of the furrows, unbends, and for once stands tall.
 	attack.call({"id": "fields_arrival", "anim": "arrival", "shape": "circle", "radius": 9.0, "damage": 22.0,
-		"windup": 3.6, "recover": 1.2, "knock": 13.0, "knock_up": 8.0, "warn_sound": "", "mark": "crater",
+		"windup": 3.6, "recover": 1.2, "knock": 13.0, "knock_up": 8.0, "warn_sound": "fields_sower_call", "mark": "crater",
 		"strike_view": SowerFx.arrival})
 	# The beam, low over everything in front of it: jumped over.
 	attack.call({"id": "fields_sweep", "anim": "sweep", "shape": "cone", "reach": 8.0, "angle": 80.0, "height": 1.2,
