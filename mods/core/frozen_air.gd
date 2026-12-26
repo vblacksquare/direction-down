@@ -51,8 +51,8 @@ static func _weathers(api: ModApi) -> void:
 			"speed": 0.75, "wind": 0.5, "sway": 0.55}})
 	api.weather({"id": "reach_blizzard", "weight": 0.0, "min_time": 60.0, "max_time": 110.0, "wind": 2.4, "cover": 0.45,
 		"cover_color": Color(0.5, 0.58, 0.78), "sound": "amb_height",
-		"air": {"fog_end": 0.32, "fog_max": 1.12, "mist_density": 2.4, "sun_energy": 0.6, "cloud_cover": 2.2,
-			"sky_horizon": 0.85, "contrast": 0.97},
+		"air": {"fog_end": 0.09, "fog_max": 1.15, "fog_color": Color(1.7, 1.8, 1.7), "mist_density": 4.5,
+			"mist_color": Color(1.1, 1.15, 1.15), "sun_energy": 0.6, "cloud_cover": 2.2, "contrast": 0.96},
 		"fall": {"count": 9000, "color": Color(0.8, 0.87, 1.0, 0.65), "width": 0.03, "length": 0.11, "speed": 3.2,
 			"wind": 12.0, "sway": 0.3}})
 

@@ -171,9 +171,9 @@ def figure(m, x, z, y0, h, face, seed):
         lb.sweep(m, [top, low], [0.055 * s, 0.02 * s], 5, "shade")
     head = y0 + h * 0.91
     for side in (-1, 1):
-        ex = x + fx * 0.185 * s - fz * (side * 0.065 * s + sway)
-        ez = z + fz * 0.185 * s + fx * (side * 0.065 * s + sway)
-        lb.icosphere(m, (ex, head, ez), 0.026 * s, "eye", rng, 0.6, 0.1)
+        ex = x + fx * 0.19 * s - fz * (side * 0.08 * s + sway)
+        ez = z + fz * 0.19 * s + fx * (side * 0.08 * s + sway)
+        lb.icosphere(m, (ex, head, ez), 0.052 * s, "eye", rng, 0.6, 0.1)
 
 
 def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5):
