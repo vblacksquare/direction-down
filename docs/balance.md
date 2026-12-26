@@ -433,3 +433,44 @@ Without levels, for whoever measures the other side (the same command without th
 | 2, middling | 6 | 50% | 33% | 1.2 | 2.0 | 17 |
 | 4, good | 5 | 40% | 0% | 0.4 | 7.0 | 9 |
 | 4, middling | 6 | 16% | 0% | 0.3 | 5.5 | 8 |
+
+## Fifteen levels a planet, one number each, 26 December 2026
+
+The limit is `xp_planet_levels` 15 and a level raises one number of an ability (see
+[Levels](modding.md#levels)). A level had to get cheaper: `xp_first` 30, `xp_growth` 0.15, `xp_slowdown` 6 at
+`xp_slowdown_level` 60. `xp_over_share` stays 0.1.
+
+A solo hero, worked out from the experience table of 25 December (not played; planets of 8 minutes, past minute 23 carried
+on at the pace of minutes 20–23):
+
+| Planet | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Levels on it | 15 | 10 | 8 | 6 | 5 | 4 |
+| Levels a minute | 1.9 | 1.25 | 1.0 | 0.75 | 0.6 | 0.5 |
+
+| Minute | 1 | 2 | 3 | 5 | 8 | 12 | 16 | 20 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Level | 4 | 6 | 8 | 13 | 16 | 22 | 26 | 30 | 34 | 40 | 45 | 49 |
+
+On the first planet the limit is met at about minute 6.
+
+| Level to the next | 1 | 5 | 10 | 15 | 20 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|---|---|
+| Experience | 30 | 51 | 93 | 159 | 257 | 552 | 959 | 1773 |
+| Times `xp_first × (1 + 0.15 × (level − 1))` | 1 | 1.06 | 1.3 | 1.7 | 2.2 | 3.5 | 4.7 | 6 |
+
+### Enemy health
+
+`enemy_health_per_difficulty` stays 0.5. It was chosen for five levels a planet that raise every number. Fifteen levels that
+raise one number each are worth, in damage, as many full levels as follows, with every card equally likely to be taken
+(counted as damage: every number with "damage" in its name, `burn`, `magic` and `resist`):
+
+| Hero | Inborn items | 15 single levels add the damage of |
+|---|---|---|
+| Navij | 9 | 4.4 full levels |
+| Ruda | 7 | 5.3 full levels |
+| Hex | 8 | 6.5 full levels |
+
+Near five on the whole, so health is left alone. It is not the same for each weapon: Hex's guns have damage as their one
+number, so every card of theirs raises it, about three times as often as before; Navij's spear, with four numbers, has its
+damage raised less often than before. A player who picks by the card moves both figures up.

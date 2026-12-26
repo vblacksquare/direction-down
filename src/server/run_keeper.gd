@@ -137,7 +137,7 @@ static func player_entry(state: Dictionary) -> Dictionary:
 		"barrier_time": state.barrier_time.map(above),
 		"packs_off": state.get("packs_off", []).duplicate(), "hero_level": state.get("hero_level", 1),
 		"xp": above.call(state.get("xp", 0.0)), "choices": state.get("choices", 0),
-		"planet_levels": state.get("planet_levels", 0), "planet_stage": state.get("planet_stage", 0)}
+		"raised": state.get("raised", {}).duplicate(true), "planet_levels": state.get("planet_levels", 0), "planet_stage": state.get("planet_stage", 0)}
 
 
 ## What the mods want kept, mod by mod: one that hands over something else than plain values loses its own only.

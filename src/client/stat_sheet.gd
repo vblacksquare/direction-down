@@ -440,7 +440,8 @@ func _list_items(p: Player) -> void:
 		var cell := ItemCell.new(def, stacks)
 		_items.add_child(cell)
 		_cells[cell] = item_id
-		_tips[cell] = func() -> Dictionary: return HoverTip.of_item(def, stacks, _drop_text(item_id), _player.stats)
+		_tips[cell] = func() -> Dictionary: return HoverTip.of_item(def, stacks, _drop_text(item_id), _player.stats,
+			StatLevels.of_item(def, stacks, _player.raised))
 	_count.text = str(copies) if copies > 0 else ""
 
 

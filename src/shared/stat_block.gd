@@ -4,11 +4,12 @@ extends RefCounted
 ## Used for players and enemies alike.
 
 
+## `raised`: the levels that raised one number alone (Player.raised).
 ## `enemy`: the body is an enemy's, which hooks may treat otherwise (a player's base holds only what its character has
 ## of its own). `extra`: stat id -> what comes on top of the items (status effects, World.set_modifier). `body` (a body
 ## reference) and `world`: for the hook, where they are known.
 static func compute(base: Dictionary, items: Dictionary, enemy: bool = false, extra: Dictionary = {},
-		body: Dictionary = {}, world: World = null) -> Dictionary:
+		body: Dictionary = {}, world: World = null, raised: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = {}
 	for def: StatDef in Content.stats.values():
 		out[def.id] = def.default_value
@@ -20,7 +21,8 @@ static func compute(base: Dictionary, items: Dictionary, enemy: bool = false, ex
 			continue
 		var stacks := int(items[item_id])
 		for stat_id: String in def.plain_stats():
-			out[stat_id] = float(out.get(stat_id, 0.0)) + def.gain(stat_id, stacks)
+			var at := StatLevels.level(stacks, raised[item_id], stat_id) if raised.has(item_id) else stacks
+			out[stat_id] = float(out.get(stat_id, 0.0)) + def.gain(stat_id, at)
 	add(out, extra)
 	Hooks.emit("stats.compute", {"stats": out, "base": base, "items": items, "enemy": enemy, "body": body, "world": world})
 	for id in out:

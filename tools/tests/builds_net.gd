@@ -179,10 +179,15 @@ func _check_stats() -> void:
 func _check_levels() -> void:
 	var p := _world.local_player
 	var experience := _world.experience
-	await _say("xp 200")
+	# The test player has been playing: what it killed counts too.
+	_world.autoplay = false
+	await _say("killall")
+	await _say("eval world.experience.new_run()")
+	await _until(func() -> bool: return p.hero_level == 1 and experience.offer.is_empty())
+	await _say("xp 70")
 	await _until(func() -> bool: return experience.waiting == 2 and p.hero_level == 3)
 	_check("two levels and what they offer reach the client", [p.hero_level, experience.waiting, experience.offer.size()], [3, 2, 3])
-	_check("... with what is left over", roundi(p.xp), 12)
+	_check("... with what is left over", roundi(p.xp), 5)
 	_check("... and the HUD shows it", (_world.hud.part("level_cards").control as Control).visible, true)
 	var id: String = experience.offer[1]
 	var copies: int = p.items[id]
@@ -191,6 +196,7 @@ func _check_levels() -> void:
 	_check("... and gone at once, a second press takes nothing", [experience.offer, experience.pick(1)], [[], false])
 	await _until(func() -> bool: return experience.number > number)
 	_check("... it has risen by one", p.items[id], copies + 1)
+	_check("... in one number, and the client is told which", p.raised.get(id, {}).values(), [1])
 	_check("... and the next offer is there", [experience.waiting, experience.offer.size()], [1, 3])
 	# What comes too late, or was never there, is answered with what stands.
 	number = experience.number
@@ -205,6 +211,7 @@ func _check_levels() -> void:
 	experience = _world.experience
 	await _until(func() -> bool: return experience.waiting == 1 and p.hero_level == 3)
 	_check("who comes back finds his level, his ability and his cards", [p.hero_level, p.items[id], experience.offer.size()], [3, copies + 1, 3])
+	_check("... and what was raised", p.raised.get(id, {}).values(), [1])
 	await _say("resume")
 
 

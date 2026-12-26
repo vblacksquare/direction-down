@@ -255,7 +255,7 @@ func _within(world: World, i: int, at: Vector3, radius: float) -> bool:
 
 func _use_fire(world: World, caster: Dictionary, level: int) -> void:
 	var fire: AbilityDef = Content.abilities.ignition
-	var radius := fire.upgrade("radius", level)
+	var radius := fire.upgrade("radius", world.stat_level(caster, fire.id, "radius", level))
 	_cast(world, caster, FIRE_AT, func(p: Player) -> void:
 		var at := _under(p)
 		for sea in _seas_of(world):
@@ -271,8 +271,8 @@ func _use_fire(world: World, caster: Dictionary, level: int) -> void:
 			var from := world.enemies.pos[first.id]
 			world.after(RudaFx.front_at(far.call(first), radius), func() -> void: _run_fire(world, sea, caster, bodies, from))
 		_spread(world, at, radius, at, func(body: Dictionary) -> void:
-			Combat.deal(world, caster, body, fire.upgrade("damage", level), "magical", FIRE_PROC, {"source": "ruda_fire", "explosion": true})
-			Effects.apply(world, caster, body, "burn", -1.0, fire.upgrade("burn", level) / 100.0, FIRE_BURN, "ruda_fire")))
+			Combat.deal(world, caster, body, fire.upgrade("damage", world.stat_level(caster, fire.id, "damage", level)), "magical", FIRE_PROC, {"source": "ruda_fire", "explosion": true})
+			Effects.apply(world, caster, body, "burn", -1.0, fire.upgrade("burn", world.stat_level(caster, fire.id, "burn", level)) / 100.0, FIRE_BURN, "ruda_fire")))
 
 
 ## A front of fire runs over the circle from the point `from` in it: fn(body) for every enemy as it gets there, each once.
@@ -300,7 +300,7 @@ func _play_fire(p: Player) -> void:
 	Fx.play("ruda_gather", p.world.fx_root(), {"position": p.position, "player": p, "seconds": FIRE_AT, "important": p.is_local})
 	_later(p, FIRE_AT, func() -> void:
 		Fx.play("ruda_wave", p.world.fx_root(), {"position": _under(p),
-			"radius": (Content.abilities.ignition as AbilityDef).upgrade("radius", p.level_of("ignition")), "important": p.is_local})
+			"radius": (Content.abilities.ignition as AbilityDef).upgrade("radius", p.level_of("ignition", "radius")), "important": p.is_local})
 		p.kick_camera(Vector3(-14.0, 0.0, randf_range(-4.0, 4.0))))
 
 
@@ -319,11 +319,10 @@ func _on_damage_after(ctx: Dictionary) -> void:
 	if Effects.stacks(world, ctx.target, "defiled") > 0 and world.run_time < float(_defiles_at.get(key, 0.0)):
 		return
 	var def: ItemDef = Content.items.ruda_defilement
-	var level := world.ref_stacks(ctx.attacker, own)
 	# What a dead star has made of it is weaker of itself, and does more (star_ruda.gd).
 	var changed := own != def.id
-	var power := def.value("magic", level) / DEFILED_MAGIC * (STAR_FAINT if changed else 1.0)
-	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", def.value("time", level), power, 1, own):
+	var power := def.value("magic", world.ref_stacks(ctx.attacker, own, "" if changed else "magic")) / DEFILED_MAGIC * (STAR_FAINT if changed else 1.0)
+	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", def.value("time", world.ref_stacks(ctx.attacker, own, "" if changed else "time")), power, 1, own):
 		_defiles_at[key] = world.run_time + DEFILED_EVERY
 		if changed:
 			star.defiled(world, ctx.attacker, ctx.target, Effects.stacks(world, ctx.target, "defiled"), own)
@@ -348,7 +347,7 @@ func _on_kill(ctx: Dictionary) -> void:
 			var won := int(_won.get(key, 0))
 			_won.erase(key)
 			var p: Player = world.players.get(peer)
-			var level := int(p.items.get("ruda_hoard", 0)) if p else 0
+			var level := p.item_level("ruda_hoard", "mana") if p else 0
 			if won <= 0 or level <= 0:
 				return
 			# In whole points of mana: what is left of one goes into the next.
@@ -374,12 +373,12 @@ static func _tell_hoarded(parent: Node3D, args: Dictionary) -> Node:
 
 func _use_sea(world: World, caster: Dictionary, level: int) -> void:
 	var def: AbilityDef = Content.abilities.blood_sea
-	var radius := def.upgrade("radius", level)
-	var time := def.upgrade("time", level)
+	var radius := def.upgrade("radius", world.stat_level(caster, def.id, "radius", level))
+	var time := def.upgrade("time", world.stat_level(caster, def.id, "time", level))
 	_cast(world, caster, BURST_AT, func(p: Player) -> void:
 		var at := _under(p)
 		_seas.append({"world": world, "at": at, "radius": radius, "until": world.run_time + time,
-			"burn": def.upgrade("burn", level) / 100.0, "lit": {}, "drawn": -INF})
+			"burn": def.upgrade("burn", world.stat_level(caster, def.id, "burn", level)) / 100.0, "lit": {}, "drawn": -INF})
 		world.push_event(["vfx", "ruda_sea", at, {"radius": radius, "duration": time, "important": true}]))
 
 

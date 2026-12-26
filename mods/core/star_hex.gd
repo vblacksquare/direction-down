@@ -426,7 +426,8 @@ func _leaper(id: String, distance: Array, numbers: Dictionary, use: Callable, d:
 	own.merge(numbers)
 	Star.ability("hex_leap", id, own, {"use": use, "play": hex._play_leap, "predict": func(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 		SurfaceWalk.leap(motor, PlayerMotor.aim_dir(float(frame[3]), float(frame[4])), Hex.LEAP_SPEED,
-			(Content.abilities[id] as AbilityDef).upgrade("distance", level) / Hex.LEAP_SPEED)}.merged(d), item)
+			(Content.abilities[id] as AbilityDef).upgrade("distance",
+				Abilities.predicted_level(id, "distance", level)) / Hex.LEAP_SPEED)}.merged(d), item)
 
 
 func _leap_bomb(t: Trigger) -> void:

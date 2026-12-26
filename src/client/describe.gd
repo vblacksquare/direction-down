@@ -39,7 +39,8 @@ static func gain(def: ItemDef, stacks: int) -> String:
 
 ## Where a stat's value comes from, a line each: what it means, the base value, every item that changes it, what other
 ## rules add, the effects on the body now (`effects`: Player.effects), its limit.
-static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, effects: Dictionary) -> PackedStringArray:
+static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, effects: Dictionary,
+		raised: Dictionary = {}) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var v := float(stats.get(def.id, def.default_value))
 	var desc := t(def.name_key + "_DESC")
@@ -55,7 +56,7 @@ static func stat_sources(def: StatDef, stats: Dictionary, items: Dictionary, eff
 		if from == null or not from.stats.has(def.id) and not from.growth.has(def.id):
 			continue
 		var stacks := int(items[item_id])
-		var gain := from.gain(def.id, stacks)
+		var gain := from.gain(def.id, StatLevels.level(stacks, raised.get(item_id, {}), def.id))
 		if gain == 0.0:
 			continue
 		sum += gain
@@ -144,29 +145,31 @@ static func item(def: ItemDef, stacks: int, with_lore: bool = true) -> String:
 	return "\n".join(lines)
 
 
-## The stat bonuses of an item for `stacks` copies, a line each.
-static func item_stats(def: ItemDef, stacks: int) -> PackedStringArray:
+## The stat bonuses of an item for `stacks` copies, a line each. by: {stat: level} of an inborn item whose levels
+## raised one number alone (StatLevels.of_item); a stat not in it stands at `stacks`. The same in the functions below.
+static func item_stats(def: ItemDef, stacks: int, by: Dictionary = {}) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for stat_id: String in def.plain_stats():
 		var stat: StatDef = Content.stats.get(stat_id)
-		if stat == null or stat.flag or def.gain(stat_id, stacks) == 0.0:
+		var at := int(by.get(stat_id, stacks))
+		if stat == null or stat.flag or def.gain(stat_id, at) == 0.0:
 			continue
-		var line := "%s %s" % [label(stat.name_key, stat_id), amount(def.gain(stat_id, stacks), stat.unit, true)]
-		if stacks > 1:
-			line += " " + t("DESC_PER_COPY") % amount(def.gain(stat_id, stacks) - def.gain(stat_id, stacks - 1), stat.unit, true)
+		var line := "%s %s" % [label(stat.name_key, stat_id), amount(def.gain(stat_id, at), stat.unit, true)]
+		if at > 1:
+			line += " " + t("DESC_PER_COPY") % amount(def.gain(stat_id, at) - def.gain(stat_id, at - 1), stat.unit, true)
 		lines.append(line)
 	for stat_id: String in def.mana_stats:
 		var stat: StatDef = Content.stats.get(stat_id)
 		if stat:
 			lines.append(t("DESC_FULL_MANA") % [label(stat.name_key, stat_id),
-				amount(def.mana_gain(stat_id, stacks), stat.unit, true)])
+				amount(def.mana_gain(stat_id, int(by.get(stat_id, stacks))), stat.unit, true)])
 	return lines
 
 
 ## What an item does beyond its stats, with its numbers; "" when it says nothing.
-static func item_text(def: ItemDef, stacks: int) -> String:
+static func item_text(def: ItemDef, stacks: int, by: Dictionary = {}) -> String:
 	var desc := t(def.desc_key)
-	return desc.format(_numbers(def, stacks)).format(_rule_numbers()) if desc != def.desc_key else ""
+	return desc.format(_numbers(def, stacks, by)).format(_rule_numbers()) if desc != def.desc_key else ""
 
 
 static func item_lore(def: ItemDef) -> String:
@@ -177,11 +180,11 @@ static func item_lore(def: ItemDef) -> String:
 ## What an item just picked up does, as plain text: its short phrase, then what this copy raised and by how much,
 ## and with more copies than one what all of them give. The numbers come from the definition, so no item lacks
 ## them. Without both, the first line of the full description. Of a further copy of an inborn item: what it has raised;
-## hero: the stats of who took it (ability_upgrades).
-static func short(def: ItemDef, stacks: int, hero: Dictionary = {}) -> String:
+## hero: the stats of who took it (ability_upgrades). by and stat: see risen.
+static func short(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "") -> String:
 	var lines: PackedStringArray = []
 	if def.levels and stacks > 1:
-		return risen(def, stacks, hero)
+		return risen(def, stacks, hero, by, stat)
 	var text := t(def.short_key)
 	if text != def.short_key:
 		lines.append(text.format(_numbers(def, stacks)))
@@ -213,10 +216,10 @@ static func gained(def: ItemDef, stacks: int) -> String:
 	return " · ".join(parts)
 
 
-static func _numbers(def: ItemDef, stacks: int) -> Dictionary:
+static func _numbers(def: ItemDef, stacks: int, by: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = {}
 	for name: String in def.values:
-		out[name] = value_text(def, name, stacks)
+		out[name] = value_text(def, name, stacks if by.is_empty() else int(by.get(StatLevels.stat_of(def, name), stacks)))
 	return out
 
 
@@ -254,25 +257,27 @@ static func _damage(v: float, mult: float) -> String:
 
 ## The numbers of an ability for `stacks` copies, a line each. Its mana and its cooldown are told apart from them.
 ## mult: see damage_mult. rounds: the hero's stat "extra_rounds". more: see Abilities.more_charges.
-static func ability_stats(def: AbilityDef, stacks: int, mult: float = 1.0, rounds: int = 0, more: int = 0) -> PackedStringArray:
+static func ability_stats(def: AbilityDef, stacks: int, mult: float = 1.0, rounds: int = 0, more: int = 0,
+		by: Dictionary = {}) -> PackedStringArray:
 	var lines: PackedStringArray = []
-	var parts := weapon_parts(def, stacks, mult, rounds, more) if def.weapon else PackedStringArray()
-	parts.append_array(fact_parts(def, mult, stacks))
+	var parts := weapon_parts(def, stacks, mult, rounds, more, by) if def.weapon else PackedStringArray()
+	parts.append_array(fact_parts(def, mult, stacks, by))
 	if rounds > 0 and def.extra_round() == "repeat":
 		parts.append(t("WEAPON_REPEATS") % [mini(rounds, Abilities.MAX_REPEATS), amount(Abilities.REPEAT_SHARE * 100.0, "%")])
 	for part in parts:
 		lines.append(part[0].to_upper() + part.substr(1))
-	if def.weapon == null and def.max_charges(stacks, 0, more) > 1:
-		lines.append("%s: %d" % [t("UPGRADE_CHARGES"), def.max_charges(stacks, 0, more)])
+	var charges := def.max_charges(int(by.get("charges", stacks)), 0, more)
+	if def.weapon == null and charges > 1:
+		lines.append("%s: %d" % [t("UPGRADE_CHARGES"), charges])
 	return lines
 
 
 ## AbilityDef.facts, each as words with its number at this level.
-static func fact_parts(def: AbilityDef, mult: float = 1.0, at_level: int = 1) -> PackedStringArray:
+static func fact_parts(def: AbilityDef, mult: float = 1.0, at_level: int = 1, by: Dictionary = {}) -> PackedStringArray:
 	var parts: PackedStringArray = []
 	for fact in def.facts:
 		var name := str(fact.name)
-		var v := def.at(name, at_level, float(fact.value))
+		var v := def.at(name, int(by.get(name, at_level)), float(fact.value))
 		var text := _damage(v, mult) if bool(fact.get("damage", name == "damage")) else number(snappedf(v, 0.01))
 		var unit := str(fact.get("unit", ""))
 		if unit != "":
@@ -295,14 +300,15 @@ static func weapon(def: AbilityDef, stacks: int) -> String:
 	return " · ".join(parts)
 
 
-static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds: int = 0, more: int = 0) -> PackedStringArray:
+static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds: int = 0, more: int = 0,
+		by: Dictionary = {}) -> PackedStringArray:
 	var w := def.weapon
 	var sec := func(v: float) -> String: return amount(v, "UNIT_SECONDS")
 	var parts: PackedStringArray = [t("WEAPON_CLASS_" + w.kind.to_upper())]
 	# What the wielder's own stats add to it, in a second for a beam.
 	var times := 1.0 / w.interval if w.kind == "beam" else 1.0
-	var own := def.at("damage", stacks, w.damage)
-	var far := amount(def.weapon_reach(stacks), "UNIT_METRES")
+	var own := def.at("damage", int(by.get("damage", stacks)), w.damage)
+	var far := amount(def.weapon_reach(int(by.get("reach", stacks))), "UNIT_METRES")
 	var scaled := ""
 	for stat_id: String in w.scaling:
 		var stat: StatDef = Content.stats.get(stat_id)
@@ -320,7 +326,7 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds
 		_:
 			parts.append(t("WEAPON_DAMAGE") % (_damage(own, mult) + scaled))
 	if w.magazine > 0:
-		parts.append(t("WEAPON_MAGAZINE") % def.max_charges(stacks, rounds, more))
+		parts.append(t("WEAPON_MAGAZINE") % def.max_charges(int(by.get("charges", stacks)), rounds, more))
 	match w.kind:
 		"throwing":
 			parts.append(t("WEAPON_DRAW") % sec.call(w.draw_time))
@@ -346,7 +352,7 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds
 	if flies:
 		parts.append(t("WEAPON_SPEED") % amount(flies.speed, "UNIT_METRES_PER_SECOND"))
 	if w.magazine > 0:
-		parts.append(t("WEAPON_RELOAD_ONE" if w.reload_single else "WEAPON_RELOAD") % sec.call(def.reload_at(stacks)))
+		parts.append(t("WEAPON_RELOAD_ONE" if w.reload_single else "WEAPON_RELOAD") % sec.call(def.reload_at(int(by.get("reload", stacks)))))
 	return parts
 
 
@@ -356,44 +362,61 @@ static func level(n: int) -> String:
 
 ## What the next level of an ability improves and by how much, a line each: its `upgrades`, its charges and the
 ## stats of the innate items that grant it. Empty when a level changes nothing. hero: the stats of who has it, for the
-## damage and the cooldown with their bonuses; empty for them as they are.
-static func ability_upgrades(def: AbilityDef, items: Dictionary, hero: Dictionary = {}) -> PackedStringArray:
+## damage and the cooldown with their bonuses; empty for them as they are. raised: Player.raised.
+static func ability_upgrades(def: AbilityDef, items: Dictionary, hero: Dictionary = {},
+		raised: Dictionary = {}) -> PackedStringArray:
 	var now := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
-	var lines := _upgrade_lines(_ability_growth(def, now, now + 1, hero))
+	var by := StatLevels.of_ability(def, items, raised)
+	var lines := _upgrade_lines(_ability_growth(def, now, [0, 1], hero, by))
 	for item_id: String in items:
 		var granting: ItemDef = Content.items.get(item_id)
 		if granting and granting.hidden and granting.ability == def.id:
-			lines.append_array(skill_upgrades(granting, int(items[item_id])))
+			lines.append_array(skill_upgrades(granting, int(items[item_id]), StatLevels.of_item(granting, int(items[item_id]), raised)))
 	return lines
 
 
 ## The same for what works by itself (jump, slide): the stats and the numbers each further copy of its item raises.
-static func skill_upgrades(def: ItemDef, stacks: int) -> PackedStringArray:
-	return _upgrade_lines(_item_growth(def, stacks, stacks + 1))
+static func skill_upgrades(def: ItemDef, stacks: int, by: Dictionary = {}) -> PackedStringArray:
+	return _upgrade_lines(_item_growth(def, stacks, [0, 1], by))
 
 
 ## What the last copy of an inborn item has raised, on one line: "Урон 60 → 72 · Перезарядка 3 → 2.8 с". stacks: the
-## copies with it. No line ends between the two numbers.
-static func risen(def: ItemDef, stacks: int, hero: Dictionary = {}) -> String:
+## copies with it. by: the levels as they are now; stat: the one that copy raised, "" if it raised them all.
+static func risen(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "") -> String:
+	return _one_line(def, stacks, [-1, 0], hero, by, stat)
+
+
+## The same before it is taken: what one more copy would raise for who has `stacks` of them, `stat` alone or all.
+static func rise(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "") -> String:
+	return _one_line(def, stacks, [0, 1], hero, by, stat)
+
+
+static func _one_line(def: ItemDef, stacks: int, step: Array, hero: Dictionary, by: Dictionary, stat: String) -> String:
 	var grown: Array = []
 	var ability_def: AbilityDef = Content.abilities.get(def.ability)
 	if ability_def:
-		grown.append_array(_ability_growth(ability_def, stacks - 1, stacks, hero))
-	grown.append_array(_item_growth(def, stacks - 1, stacks))
+		grown.append_array(_ability_growth(ability_def, stacks, step, hero, by, stat))
+	grown.append_array(_item_growth(def, stacks, step, by, stat))
 	var parts: PackedStringArray = []
 	for g: Array in grown:
 		parts.append("%s %s" % [g[0], ("%s → %s" % [number(g[1]), amount(g[2], g[3])]).replace(" ", "\u00a0")])
 	return " · ".join(parts)
 
 
-## What an ability has more of at one level than at another: [name, then, now, unit] each.
-static func _ability_growth(def: AbilityDef, from: int, to: int, hero: Dictionary) -> Array:
+## What an ability has more of a level on: [name, then, now, unit] each. A stat stands at by[stat], else at `at`;
+## `step`: the two levels compared, counted from there. only: that stat alone, "" for all.
+static func _ability_growth(def: AbilityDef, at: int, step: Array, hero: Dictionary, by: Dictionary,
+		only: String = "") -> Array:
 	var out: Array = []
 	var blows := ["damage"]
 	for fact in def.facts:
 		if bool(fact.get("damage", false)):
 			blows.append(str(fact.name))
 	for name: String in def.upgrades:
+		if only != "" and name != only:
+			continue
+		var from := int(by.get(name, at)) + int(step[0])
+		var to := int(by.get(name, at)) + int(step[1])
 		var was := def.upgrade(name, from)
 		var is_now := def.upgrade(name, to)
 		if name == "cooldown":
@@ -407,29 +430,45 @@ static func _ability_growth(def: AbilityDef, from: int, to: int, hero: Dictionar
 		if not is_equal_approx(was, is_now):
 			var own := "ABILITY_%s_UP_%s" % [def.id.to_upper(), name.to_upper()]
 			out.append([label(own, label("UPGRADE_" + name.to_upper(), name)), was, is_now, def.upgrades[name][2]])
-	if def.max_charges(from) != def.max_charges(to):
-		out.append([t("UPGRADE_CHARGES"), def.max_charges(from), def.max_charges(to), ""])
+	if only in ["", "charges"]:
+		var held := int(by.get("charges", at))
+		var before := def.max_charges(held + int(step[0]))
+		var after := def.max_charges(held + int(step[1]))
+		if before != after:
+			out.append([t("UPGRADE_CHARGES"), before, after, ""])
 	return out
 
 
 ## The same for the copies of an item: its stats, those that follow the mana as they are when it is full, and the numbers
-## of its behaviour. Those of an item that grants an ability are the ability's to tell.
-static func _item_growth(def: ItemDef, from: int, to: int) -> Array:
+## of its behaviour. Those of an item that grants an ability are the ability's to tell, but for its own.
+static func _item_growth(def: ItemDef, at: int, step: Array, by: Dictionary, only: String = "") -> Array:
 	var out: Array = []
 	for stat_id: String in def.plain_stats():
 		var stat: StatDef = Content.stats.get(stat_id)
-		if stat and not stat.flag:
-			out.append([label(stat.name_key, stat_id), def.gain(stat_id, from), def.gain(stat_id, to), stat.unit])
+		if stat and not stat.flag and only in ["", stat_id]:
+			var held := int(by.get(stat_id, at))
+			out.append([label(stat.name_key, stat_id), def.gain(stat_id, held + int(step[0])),
+				def.gain(stat_id, held + int(step[1])), stat.unit])
 	for stat_id: String in def.mana_stats:
 		var stat: StatDef = Content.stats.get(stat_id)
-		if stat:
-			out.append([label(stat.name_key, stat_id), def.mana_gain(stat_id, from), def.mana_gain(stat_id, to), stat.unit])
-	if def.ability == "" and def.hidden:
+		if stat and only in ["", stat_id]:
+			var held := int(by.get(stat_id, at))
+			out.append([label(stat.name_key, stat_id), def.mana_gain(stat_id, held + int(step[0])),
+				def.mana_gain(stat_id, held + int(step[1])), stat.unit])
+	var ability_def: AbilityDef = Content.abilities.get(def.ability)
+	if def.hidden or only != "":
 		for name: String in def.values:
+			var stat := StatLevels.stat_of(def, name)
+			if only != "" and stat != only or ability_def and (only == "" or ability_def.upgrades.has(name)):
+				continue
 			var own := "ITEM_%s_UP_%s" % [def.id.to_upper(), name.to_upper()]
 			# One without a name is a number that a stat above has told already.
-			if t(own) != own or t("UPGRADE_" + name.to_upper()) != "UPGRADE_" + name.to_upper():
-				out.append([label(own, t("UPGRADE_" + name.to_upper())), def.value(name, from), def.value(name, to), def.values[name][2]])
+			if only != "" and not out.is_empty():
+				continue
+			if only != "" or t(own) != own or t("UPGRADE_" + name.to_upper()) != "UPGRADE_" + name.to_upper():
+				var held := int(by.get(stat, at))
+				out.append([label(own, label("UPGRADE_" + name.to_upper(), name)), def.value(name, held + int(step[0])),
+					def.value(name, held + int(step[1])), def.values[name][2]])
 	return out.filter(func(g: Array) -> bool: return not is_equal_approx(g[1], g[2]))
 
 

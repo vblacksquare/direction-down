@@ -1208,12 +1208,15 @@ func aim_ray(origin: Vector3, dir: Vector3, max_range: float, shooter: Dictionar
 
 
 ## Item copies held by a body: what item effects use to scale themselves.
-func ref_stacks(r: Dictionary, item_id: String) -> int:
+## stat: of an inborn item, the level one number of it stands at (StatLevels) in place of its copies.
+func ref_stacks(r: Dictionary, item_id: String, stat: String = "") -> int:
 	if r.is_empty() or r.kind == "none" or r.kind == "entity":
 		return 0
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
-		return int(p.items.get(item_id, 0)) if p else 0
+		if p == null or not p.items.has(item_id):
+			return 0
+		return p.item_level(item_id, stat)
 	return int(enemies.items[r.id].get(item_id, 0)) if r.id < enemies.size else 0
 
 
@@ -1243,11 +1246,18 @@ func ref_variation(r: Dictionary, root: String) -> String:
 
 ## The level of an ability in the hands of this body: the copies of the items that grant it, at least 1. What an
 ## ability's `use` is told as its stacks, for code that has only the body.
-func ref_level(r: Dictionary, ability: String) -> int:
+func ref_level(r: Dictionary, ability: String, stat: String = "") -> int:
 	if r.kind == "player":
 		var p: Player = players.get(r.id)
-		return p.level_of(ability) if p else 1
+		return p.level_of(ability, stat) if p else 1
 	return maxi(int(Abilities.owned(enemies.items[r.id]).get(ability, 1)), 1) if r.kind == "enemy" and r.id < enemies.size else 1
+
+
+## The level of one stat of an ability for a `use` that was told `level`: the same unless levels of the caster raised
+## one number alone.
+func stat_level(caster: Dictionary, ability: String, stat: String, level: int) -> int:
+	var p: Player = players.get(caster.get("id")) if caster.get("kind") == "player" else null
+	return level if p == null or p.raised.is_empty() else p.level_of(ability, stat)
 
 
 ## Returns true if this damage killed the target.
@@ -1477,7 +1487,7 @@ func pass_item(from: Player, to: Player, item_id: String, count: int = 1) -> boo
 	to.items[item_id] = int(to.items.get(item_id, 0)) + count
 	to.recompute_stats()
 	for rp in ready_peers:
-		_s_player_items.rpc_id(rp, to.peer_id, to.items)
+		_s_player_items.rpc_id(rp, to.peer_id, to.items, to.raised)
 	builds.changed(to, before)
 	Hooks.emit("item.passed", {"world": self, "from": {"kind": "player", "id": from.peer_id},
 		"to": {"kind": "player", "id": to.peer_id}, "item": item_id, "count": count})
@@ -1498,7 +1508,7 @@ func take_item(p: Player, item_id: String, count: int = 1) -> bool:
 	p.recompute_stats()
 	p.hp = minf(health, float(p.stats["max_health"]))
 	for rp in ready_peers:
-		_s_player_items.rpc_id(rp, p.peer_id, p.items)
+		_s_player_items.rpc_id(rp, p.peer_id, p.items, p.raised)
 	builds.changed(p, before)
 	return true
 
@@ -1995,7 +2005,7 @@ func _reset_run(choose: bool = true) -> void:
 		_s_pickups.rpc_id(rp, pickups.pack())
 		_s_camps.rpc_id(rp, camps.pack())
 		for p: Player in players.values():
-			_s_player_items.rpc_id(rp, p.peer_id, p.items)
+			_s_player_items.rpc_id(rp, p.peer_id, p.items, p.raised)
 	print("[server] new run")
 	if choose:
 		var next := stages.choose("run")
@@ -2050,7 +2060,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	awaiting_players = false
 	_s_dials.rpc_id(peer, Dials.state())
 	for p: Player in players.values():
-		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character)
+		_s_spawn_player.rpc_id(peer, p.peer_id, p.player_name, p.items, p.position, p.yaw, p.pitch, p.character, p.raised)
 	solids.send_to(peer)
 	platforms.send_to(peer)
 	entities.send_to(peer)
@@ -2069,7 +2079,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
-				np.character)
+				np.character, np.raised)
 	_send_packs(np)
 	builds.entered(peer, np)
 	experience.entered(np)
@@ -2257,12 +2267,13 @@ func send_input(frames: Array) -> void:
 
 @rpc("authority", "reliable")
 func _s_spawn_player(peer_id: int, pname: String, p_items: Dictionary, pos: Vector3,
-		p_yaw: float, p_pitch: float, character: String) -> void:
+		p_yaw: float, p_pitch: float, character: String, p_raised: Dictionary = {}) -> void:
 	if players.has(peer_id):
 		return
 	var local := peer_id == multiplayer.get_unique_id()
 	var p := _create_player(peer_id, pname, local, pos, character)
 	p.items = p_items
+	p.raised = p_raised
 	p.recompute_stats()
 	# The owner sends its own view direction, so it has to start from the restored one.
 	p.yaw = p_yaw
@@ -2320,10 +2331,15 @@ func _s_despawn_player(peer_id: int, pname: String) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_player_items(peer_id: int, p_items: Dictionary) -> void:
+func _s_player_items(peer_id: int, p_items: Dictionary, p_raised: Dictionary = {}) -> void:
 	var p: Player = players.get(peer_id)
 	if p == null:
 		return
+	for id: String in p_raised:
+		for stat: String in p_raised[id]:
+			if int(p_raised[id][stat]) > int(p.raised.get(id, {}).get(stat, 0)):
+				p.last_raised[id] = [int(p_items.get(id, 0)), stat]
+	p.raised = p_raised
 	p.items = p_items
 	p.recompute_stats()
 	if p == local_player and hud:
@@ -3156,7 +3172,7 @@ func fx_pellets(p: Player, w: WeaponDef, def: AbilityDef = null) -> void:
 		return
 	var origin := p.eye()
 	for dir in Weapons.cone(PlayerMotor.aim_dir(p.yaw, p.pitch), w.spread, w.pellets, randf() * TAU):
-		var end := _level_ray_end(origin, dir, def.weapon_reach(p.level_of(def.id)) if def else w.reach)
+		var end := _level_ray_end(origin, dir, def.weapon_reach(p.level_of(def.id, "reach")) if def else w.reach)
 		if feel:
 			feel.shot(origin, end, Impact.NORMAL)
 		Fx.tracer(_fx_root, origin, enemy_view.ray_end(origin, end) if enemy_view else end, EffectLoad.shine(),

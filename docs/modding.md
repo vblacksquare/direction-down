@@ -2127,6 +2127,25 @@ reads these, on the server and in the owner's prediction alike, so they need no 
 `def.at("radius", level, own)` is the number of a level, or `own` if `upgrades` does not name it. A number of `facts` that
 `upgrades` names too is shown at the level the player has.
 
+**One number a level (API 1.30).** A level chosen for experience raises one number of the ability, not all of them. The
+server draws it for each of the three cards from those that can still grow, and the card says which and by how much before
+it is taken. So an ability has no one level any more: each of its numbers has its own.
+
+- The numbers of an item are its `stats`: the names of `upgrades`, `"charges"`, the stats of `growth`, and the growing
+  entries of `values`. A value that repeats the numbers of an upgrade or of a stat (the same pair) goes by that one's name.
+- The level the hero is shown is still the number of copies, all levels together. `world.give_item`, the console and a run
+  saved before this give a copy that raises every number.
+- A `use` is still told the shown level. To read a number, ask for its own: `world.stat_level(caster, "leap", "stun",
+  level)`, or `world.ref_level(caster, "leap", "stun")`, `world.ref_stacks(ref, item_id, "stun")` of an item,
+  `player.level_of("leap", "stun")`. In a `predict`, `Abilities.predicted_level("leap", "distance", level)`. A trigger's
+  `t.value(name)` already reads the right one. The game reads `cooldown`, `radius`, `damage`, `reach`, `reload` and the
+  charges itself.
+- A mod whose `mod.json` says an API before 1.30 keeps the old way: a level of its items raises every number, so code that
+  reads `def.upgrade("stun", level)` stays right. To have its numbers raised one at a time, set `"api": "1.30"` and read
+  them as above.
+- A variation takes over what was raised: a stat of the same name keeps its levels, the others are dealt out in turn to
+  the stats the new working has.
+
 **The hero's level.** Since API 1.29 kills give every living hero experience (`xp` of the enemy, `xp_mult` of an elite), and
 enough of it a level of the hero himself. Each such level lets him choose one of three of his inborn items, right in the
 fight, and gives a further copy of it. An item takes part with `levels`:
@@ -4128,11 +4147,11 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
-| `xp_first` | 80 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
-| `xp_growth` | 0.35 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
-| `xp_slowdown` | 5 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
-| `xp_slowdown_level` | 20 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
-| `xp_planet_levels` | 5 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
+| `xp_first` | 30 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
+| `xp_growth` | 0.15 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
+| `xp_slowdown` | 6 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
+| `xp_slowdown_level` | 60 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
+| `xp_planet_levels` | 15 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |

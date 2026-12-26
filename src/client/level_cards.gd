@@ -66,7 +66,7 @@ func update(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 	_guard = maxf(_guard - delta, 0.0)
 	_pad_left = maxf(_pad_left - delta, 0.0) if visible and Gamepad.active else 0.0
 	# The numbers on the cards are those of the hero as he is now.
-	var now := [world.experience.number, offer, p.items, p.stats.get("damage_pct", 0.0), p.stats.get("cooldown_pct", 0.0)]
+	var now := [world.experience.number, offer, world.experience.offer_stats, p.raised, p.items, p.stats.get("damage_pct", 0.0), p.stats.get("cooldown_pct", 0.0)]
 	if now != _shown or cramped != _cramped:
 		var fresh: bool = _shown.is_empty() or _shown[0] != now[0]
 		_shown = now.duplicate(true)
@@ -192,16 +192,25 @@ func _build_star(p: Player) -> void:
 		_keys.append(key)
 
 
-## What a card says is raised: "Урон 60 → 72 · Радиус 7 → 7.7 м".
-static func raises(def: ItemDef, p: Player) -> String:
+## What a card says is raised: "Урон 60 → 72". stat: the one it offers, "" for all a level raises.
+static func raises(def: ItemDef, p: Player, stat: String = "") -> String:
 	if not def.levels:
 		return Describe.short(def, 1, p.stats)
+	var copies := int(p.items.get(def.id, 0))
 	# Where a line ends, a number does: each name stays with its own.
-	var parts := Describe.risen(def, int(p.items.get(def.id, 0)) + 1, p.stats).split(" · ")
+	var parts := Describe.rise(def, copies, p.stats, levels(def, p), stat).split(" · ")
 	for i in parts.size():
 		if parts[i].length() < 30:
 			parts[i] = parts[i].replace(" ", "\u00a0")
 	return " · ".join(parts)
+
+
+## {stat: level} of an inborn item and of its ability as the hero has them now.
+static func levels(def: ItemDef, p: Player) -> Dictionary:
+	var ability: AbilityDef = Content.abilities.get(def.ability)
+	var out := StatLevels.of_ability(ability, p.items, p.raised) if ability else {}
+	out.merge(StatLevels.of_item(def, int(p.items.get(def.id, 0)), p.raised), true)
+	return out
 
 
 ## Whether the keys are the hero's: no menu, chat or panel has them.
@@ -227,11 +236,11 @@ func _build(p: Player, offer: Array) -> void:
 	for i in offer.size():
 		var def: ItemDef = Content.items.get(offer[i])
 		if def:
-			_add_row(def, p, i)
+			_add_row(def, p, i, world.experience.offer_stats[i] if i < world.experience.offer_stats.size() else "")
 
 
-func _add_row(def: ItemDef, p: Player, at: int) -> void:
-	var row := InkPanel.make(Vector4(8, 3, 14, 5), Vector2(8, 8), 11 + at)
+func _add_row(def: ItemDef, p: Player, at: int, stat: String) -> void:
+	var row := InkPanel.make(Vector4(8, 1, 14, 2) if _cramped else Vector4(8, 3, 14, 5), Vector2(8, 8), 11 + at)
 	row.color = Color(UiStyle.ink, 0.84)
 	row.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -251,19 +260,20 @@ func _add_row(def: ItemDef, p: Player, at: int) -> void:
 	line.add_child(icon)
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.add_theme_constant_override("separation", -3)
+	words.add_theme_constant_override("separation", -5 if _cramped else -3)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(words)
-	var name_label := HudStyle.caption(20)
+	var name_label := HudStyle.caption(16 if _cramped else 20)
 	name_label.text = Describe.label(def.name_key, def.id).to_upper()
 	if def.levels:
 		name_label.text += " · " + Describe.level(int(p.items.get(def.id, 0)) + 1).to_upper()
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(name_label)
-	var gains := raises(def, p)
-	if gains != "" and not _cramped:
-		var text := HudStyle.label(15, 400, Color(UiStyle.bone, 0.88))
+	var gains := raises(def, p, stat)
+	# A card of one stat says which even where there is little room: it is what the choice is about.
+	if gains != "" and (not _cramped or stat != ""):
+		var text := HudStyle.label(13 if _cramped else 15, 400, Color(UiStyle.bone, 0.88))
 		text.text = gains
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# A wrapped label is as tall as its width makes it: without one it begins as a tower.

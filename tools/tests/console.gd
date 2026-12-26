@@ -117,9 +117,9 @@ func _check_players(a: Player) -> void:
 	_ok("gold 500 all")
 	_ok("gold -100")
 	_check("gold", [a.gold, b.gold], [400.0, 500.0])
-	_ok("xp 30")
-	_ok("xp 200 \"Big Bob\"")
-	_check("experience, and the level it makes", [a.xp, b.hero_level, b.choices], [30.0, 3, 2])
+	_ok("xp 20")
+	_ok("xp 70 \"Big Bob\"")
+	_check("experience, and the level it makes", [a.xp, b.hero_level, b.choices], [20.0, 3, 2])
 	a.items["spear"] = 1
 	a.recompute_stats()
 	_ok("vary spear_rain")

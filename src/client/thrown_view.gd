@@ -200,7 +200,7 @@ static func _magazine(p: Player) -> Array:
 	for id: String in p.ability_state:
 		var def: AbilityDef = Content.abilities[id]
 		if def.weapon and def.weapon.kind == "throwing":
-			return [def.weapon, p.ability_state[id], def.reload_at(p.level_of(id))]
+			return [def.weapon, p.ability_state[id], def.reload_at(p.level_of(id, "reload"))]
 	return []
 
 

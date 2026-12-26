@@ -571,6 +571,7 @@
 	"TIP_BARRIER_PHYSICAL": "Soaks %d more physical damage before health is hurt.",
 	"TIP_BARRIER_MAGICAL": "Soaks %d more magic damage before health is hurt.",
 	"TIP_NEXT_LEVEL": "Next level",
+	"TIP_NEXT_LEVEL_ONE": "Next level: one of these, at random",
 	"TIP_NO_UPGRADES": "No upgrades yet.",
 	"UPGRADE_CHARGES": "Charges",
 	"UPGRADE_DAMAGE": "Damage",

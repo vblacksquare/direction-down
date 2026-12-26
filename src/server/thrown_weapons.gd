@@ -146,7 +146,7 @@ func _recall(peer: int, lists: Dictionary) -> void:
 		var s: Array = p.ability_state[f.ability]
 		var left := float(s[WeaponDef.RELOAD])
 		var def: AbilityDef = Content.abilities[f.ability]
-		var recall := def.weapon.recall_at(def.reload_at(p.level_of(f.ability)))
+		var recall := def.weapon.recall_at(def.reload_at(p.level_of(f.ability, "reload")))
 		# With the magazine full already only what lies somewhere is still missing.
 		if left > recall or (left <= 0.0 and (lists == flights or int(s[WeaponDef.ROUNDS]) < int(s[WeaponDef.TOP]))):
 			continue

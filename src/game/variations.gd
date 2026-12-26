@@ -82,6 +82,11 @@ func put(p: Player, item_id: String, to: String) -> void:
 	p.items.clear()
 	for id: String in before:
 		p.items[to if id == item_id else id] = before[id]
+	if p.raised.has(item_id):
+		var own := StatLevels.carried(p.raised[item_id], Content.items[to])
+		p.raised.erase(item_id)
+		if not own.is_empty():
+			p.raised[to] = own
 	p.recompute_stats()
 	p.hp = minf(health, p.stats["max_health"])
 	world.builds.changed(p, before)

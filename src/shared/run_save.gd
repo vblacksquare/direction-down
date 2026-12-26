@@ -330,6 +330,16 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	out["hero_level"] = r.whole(from.get("hero_level", 1), 1, 100000)
 	out["xp"] = r.number(from.get("xp", 0.0))
 	out["choices"] = r.whole(from.get("choices", 0), 0, 100000)
+	# Nor, from before a level raised one number alone, which they raised: all of them.
+	var raised := {}
+	var listed := r.table(from.get("raised", {}))
+	for id: Variant in listed:
+		var own := {}
+		var numbers := r.table(listed[id])
+		for stat: Variant in numbers:
+			own[r.text(stat)] = r.whole(numbers[stat], 0, 100000)
+		raised[FormerIds.today(r.text(id))] = own
+	out["raised"] = raised
 	# Nor the count of a planet's levels, if it was made before there was a limit.
 	out["planet_levels"] = r.whole(from.get("planet_levels", 0), 0, 100000)
 	out["planet_stage"] = r.whole(from.get("planet_stage", 0), 0, 100000)

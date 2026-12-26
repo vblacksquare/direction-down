@@ -37,13 +37,14 @@ func set_character(p: Player, character_id: String, keep_items: bool) -> void:
 		_take_back(p)
 	else:
 		p.put_aside.clear()
+		p.raised.clear()
 	p.recompute_stats()
 	# A form keeps the share of health, so changing back and forth neither heals nor hurts.
 	if keep_items and p.alive:
 		p.hp = clampf(share * float(p.stats["max_health"]), 1.0, p.stats["max_health"])
 	world.unlocks.send_skins()
 	for rp: int in world.ready_peers:
-		_s_character.rpc_id(rp, p.peer_id, p.character, p.items)
+		_s_character.rpc_id(rp, p.peer_id, p.character, p.items, p.raised)
 	changed(p, before)
 	world.experience.renew(p)
 
@@ -121,6 +122,8 @@ func grows(p: Player, def: ItemDef) -> bool:
 	var hero: CharacterDef = Content.characters.get(p.character)
 	if hero and def.id in hero.no_growth:
 		return false
+	if StatLevels.splits(def):
+		return not StatLevels.open(def, have, p.raised.get(def.id, {})).is_empty()
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	return def.grows_at(have) or ability != null and ability.grows_at(p.level_of(ability.id))
 
@@ -240,7 +243,7 @@ func _collected(p: Player) -> Dictionary:
 
 # A player who joins later gets the character and the items with the spawn (World._s_spawn_player).
 @rpc("authority", "reliable")
-func _s_character(peer_id: int, character: String, items: Dictionary) -> void:
+func _s_character(peer_id: int, character: String, items: Dictionary, raised: Dictionary) -> void:
 	var p: Player = world.players.get(peer_id)
 	if p == null:
 		return

@@ -21,6 +21,8 @@ var world: World
 ## Client: the items to choose from now, [] for none; the number of this offer, which its choice names; and how many
 ## choices wait, this one included.
 var offer: Array = []
+## Client: beside `offer`, the one stat each card raises, "" for all of them.
+var offer_stats: Array = []
 var number := 0
 var waiting := 0
 var _limit := RateLimit.new(10.0, 5.0)
@@ -129,8 +131,19 @@ func _offer(p: Player) -> void:
 			p.offer = (ctx.items as Array).filter(func(id: Variant) -> bool: return Content.items.has(id)).slice(0, CHOICES)
 		if p.offer.is_empty():
 			p.choices = 0
+	p.offer_stats = p.offer.map(func(id: String) -> String: return _drawn(p, id))
 	p.offer_number += 1
 	send(p)
+
+
+## Which stat of an item a card offers to raise: any of those that still can, each as likely. "" for a card that raises
+## all there is.
+func _drawn(p: Player, item_id: String) -> String:
+	var def: ItemDef = Content.items.get(item_id)
+	if not p.items.has(item_id) or not StatLevels.splits(def):
+		return ""
+	var open := StatLevels.open(def, int(p.items[item_id]), p.raised.get(item_id, {}))
+	return "" if open.is_empty() else open[world.rng.randi_range(0, open.size() - 1)]
 
 
 ## A hero chose the `at`th of the offer `of_number`. False if that offer is gone or he cannot take it.
@@ -148,6 +161,15 @@ func choose(p: Player, of_number: int, at: int) -> bool:
 		_offer(p)
 		return false
 	p.choices -= 1
+	var stat: String = p.offer_stats[at] if at < p.offer_stats.size() else ""
+	# Cards a hook or a test has put there without saying which number: it is drawn now.
+	var def: ItemDef = Content.items[id]
+	if p.items.has(id) and StatLevels.splits(def) and stat not in StatLevels.stats_of(def):
+		stat = _drawn(p, id)
+	if stat != "":
+		var own: Dictionary = p.raised.get_or_add(id, {})
+		own[stat] = int(own.get(stat, 0)) + 1
+		p.last_raised[id] = [int(p.items.get(id, 0)) + 1, stat]
 	world.builds.add(p, id, 1)
 	_offer(p)
 	return true
@@ -161,9 +183,14 @@ func renew(p: Player) -> void:
 
 ## Whether something of the offer is no use to him now. What a mod put in (hook "level.offer") is its own business.
 func _stale(p: Player) -> bool:
-	return p.offer.any(func(id: String) -> bool:
-		var def: ItemDef = Content.items.get(id)
-		return def == null or def.levels and not world.builds.grows(p, def))
+	for i in p.offer.size():
+		var def: ItemDef = Content.items.get(p.offer[i])
+		if def == null or def.levels and not world.builds.grows(p, def):
+			return true
+		var stat: String = p.offer_stats[i] if i < p.offer_stats.size() else ""
+		if stat != "" and not StatLevels.grows(def, stat, p.item_level(def.id, stat)):
+			return true
+	return false
 
 
 ## A new run: everybody begins at the first level.
@@ -173,6 +200,8 @@ func new_run() -> void:
 		p.xp = 0.0
 		p.choices = 0
 		p.offer = []
+		p.offer_stats = []
+		p.raised.clear()
 		p.planet_levels = 0
 		p.planet_stage = 0
 		p.offer_number += 1
@@ -190,7 +219,7 @@ func entered(p: Player) -> void:
 
 func send(p: Player) -> void:
 	if world.ready_peers.has(p.peer_id) and world._reachable(p.peer_id):
-		_s_offer.rpc_id(p.peer_id, p.offer_number, p.offer, p.choices)
+		_s_offer.rpc_id(p.peer_id, p.offer_number, p.offer, p.choices, p.offer_stats)
 
 
 @rpc("any_peer", "reliable")
@@ -217,9 +246,10 @@ func pick(at: int) -> bool:
 
 
 @rpc("authority", "reliable")
-func _s_offer(p_number: int, items: Array, p_waiting: int) -> void:
+func _s_offer(p_number: int, items: Array, p_waiting: int, stats: Array) -> void:
 	number = p_number
 	offer = items
+	offer_stats = stats
 	waiting = p_waiting
 	offered.emit()
 	if not offer.is_empty() and (world.is_bot or world.autoplay):

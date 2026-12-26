@@ -121,11 +121,13 @@ func _init() -> void:
 
 
 ## `hero`: the stats of who has it, for the damage with its bonuses; empty for the damage as it is.
-static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}) -> Dictionary:
+static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}, raised: Dictionary = {}) -> Dictionary:
 	var level := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
+	var by := StatLevels.of_ability(def, items, raised)
 	var desc := Describe.t(def.desc_key)
 	if def.variant_of != "" and desc != def.desc_key and Content.items.has(def.id):
-		desc = Describe.item_text(Content.items[def.id], level)  # its text is the item's, with the numbers in it
+		desc = Describe.item_text(Content.items[def.id], level,
+			StatLevels.of_item(Content.items[def.id], level, raised))  # its text is the item's, with the numbers in it
 	var inflicted := def.effects.duplicate()
 	if def.reach > 0.0:
 		for item_id: String in items:
@@ -135,43 +137,56 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": level, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
 		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)),
-			Abilities.more_charges(items, def.id)), "effects": effect_blocks(inflicted),
+			Abilities.more_charges(items, def.id), by), "effects": effect_blocks(inflicted),
 		"cost": Abilities.cost_of(def, hero),
-		"upgrades": Describe.ability_upgrades(def, items, hero)}
+		"upgrades": Describe.ability_upgrades(def, items, hero, raised)}
+	for item_id: String in items:
+		var granting: ItemDef = Content.items.get(item_id)
+		if granting and granting.hidden and granting.ability == def.id:
+			_say_one(tip, granting)
 	if def.weapon == null:
-		tip["cooldown"] = Abilities.cooldown_of(def, hero, level)
+		tip["cooldown"] = Abilities.cooldown_of(def, hero, int(by.get("cooldown", level)))
 	return tip
 
 
 ## What works by itself: jump, slide, sprint.
-static func of_skill(def: ItemDef, stacks: int) -> Dictionary:
-	return {"title": Describe.label(def.name_key, def.id), "level": stacks, "icon": HudStyle.icon(def.mod_id, def.id),
-		"kind": Describe.t("TIP_PASSIVE"), "about": Describe.item_text(def, stacks), "stats": Describe.item_stats(def, stacks),
+static func of_skill(def: ItemDef, stacks: int, by: Dictionary = {}) -> Dictionary:
+	var tip := {"title": Describe.label(def.name_key, def.id), "level": stacks, "icon": HudStyle.icon(def.mod_id, def.id),
+		"kind": Describe.t("TIP_PASSIVE"), "about": Describe.item_text(def, stacks, by), "stats": Describe.item_stats(def, stacks, by),
 		"effects": effect_blocks(def.hit_effects), "lore": Describe.item_lore(def),
-		"upgrades": Describe.skill_upgrades(def, stacks)}
+		"upgrades": Describe.skill_upgrades(def, stacks, by)}
+	_say_one(tip, def)
+	return tip
+
+
+## Over the list of what a level improves: one of them, where it raises one.
+static func _say_one(tip: Dictionary, def: ItemDef) -> void:
+	if (tip.upgrades as PackedStringArray).size() > 1 and StatLevels.splits(def):
+		tip["next_title"] = Describe.t("TIP_NEXT_LEVEL_ONE")
 
 
 ## `foot`: what the player can do with it. `hero`: see of_ability.
-static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictionary = {}) -> Dictionary:
+static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictionary = {},
+		by: Dictionary = {}) -> Dictionary:
 	var kind := Content.rarity_name(def.rarity)
 	if def.pack != "":
 		kind += " · " + Content.pack_name(def)
 	var tip := {"title": Describe.label(def.name_key, def.id) + (" ×%d" % stacks if stacks > 1 else ""),
 		"color": Content.rarity_color(def.rarity), "icon": HudStyle.icon(def.mod_id, def.id), "kind": kind,
-		"about": Describe.item_text(def, stacks), "stats": Describe.item_stats(def, stacks),
+		"about": Describe.item_text(def, stacks, by), "stats": Describe.item_stats(def, stacks, by),
 		"effects": effect_blocks(def.hit_effects), "lore": Describe.item_lore(def), "foot": foot}
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
-		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0))) + tip.stats
+		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)), 0, by) + tip.stats
 		tip["cost"] = Abilities.cost_of(ability, hero)
 		if ability.weapon == null:
-			tip["cooldown"] = Abilities.cooldown_of(ability, hero, stacks)
+			tip["cooldown"] = Abilities.cooldown_of(ability, hero, int(by.get("cooldown", stacks)))
 	return tip
 
 
 static func of_stat(def: StatDef, p: Player) -> Dictionary:
 	return {"title": Describe.label(def.name_key, def.id), "kind": Describe.stat_value(def, float(p.stats.get(def.id, def.default_value))),
-		"about": "\n".join(Describe.stat_sources(def, p.stats, p.items, p.effects))}
+		"about": "\n".join(Describe.stat_sources(def, p.stats, p.items, p.effects, p.raised))}
 
 
 ## `state`: its entry in Player.effects.

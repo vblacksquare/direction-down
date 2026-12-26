@@ -426,7 +426,7 @@ func _dashed(p: Player) -> void:
 
 
 static func _far(id: String, level: int) -> float:
-	return (Content.abilities[id] as AbilityDef).upgrade("distance", level)
+	return (Content.abilities[id] as AbilityDef).upgrade("distance", Abilities.predicted_level(id, "distance", level))
 
 
 func _predict_blink(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
