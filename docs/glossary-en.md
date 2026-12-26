@@ -73,7 +73,7 @@ Spelling: "armor", "honor" (US); "colour", "harbour", "favourite" (UK) — as th
 ## Packs and rarities
 
 Core Pack, Harvest, The Brink, Arsenal, Requiem, Bastion, Relics, Vows. Inborn cards are "Inborn".
-Rarities: Common, Uncommon, Legendary, Special, Inborn.
+Rarities: Common, Uncommon, Epic, Legendary, Special, Inborn.
 
 ## Effects
 

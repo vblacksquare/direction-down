@@ -3141,6 +3141,20 @@ steps: first the pack, by the `weight` of each (an item in no pack never comes o
 rarity. A pack without a card of the object's rarities is left out; a rarity the pack lacks gives its share to
 the others. `world.objects.add(id, position)` places one by hand.
 
+The game's rarities, rarest last (since API 1.30 with `epic` between `green` and `red`):
+
+| Id | Name | Enemy weight | Common chest | Large chest | Rare chest | Terminal price |
+|---|---|---|---|---|---|---|
+| `white` | Common | 80 | 80 | — | — | 30 |
+| `green` | Uncommon | 14 | 14 | 65 | — | 65 |
+| `epic` | Epic | 5.33 | 5.33 | 28.33 | 66.67 | 100 |
+| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 150 |
+
+A table is used as it is written: a mod's chest, camp cache or altar whose `rarities` name no `epic` gives no epic
+card, and its `red` stays as often as the mod said. A mod's pack without an epic card still works in the game's
+chests: the share of `epic` goes to the rarities the pack has. A mod's card of `"rarity": "epic"` is drawn like any
+other.
+
 The item does not go to the player who opened the object: it is thrown out to a random side, lands within 3 m, and
 lies there turning and glowing in its rarity's colour (as the mod's `icons/<id>.png` or `.svg`; without an icon, a shard)
 until anybody takes it with the interact key. That fires `item.picked`. A `hidden` item goes to the opener at once.
@@ -5485,8 +5499,8 @@ enemies get the outlines. What a mod still does (since API 1.16):
 api.sound({"id": "my_horn", "files": ["sounds/horn.wav"], "max_distance": 120.0, "subtitle": "MY_HORN_HEARD"})
 
 # A rarity: a shape that tells it apart without colour, and other colours for colour blindness.
-api.rarity({"id": "purple", "color": Color(0.7, 0.4, 1.0), "weight": 1.0, "mark": "cross",
-	"blind_colors": {"protan": Color("#8080ff"), "deutan": Color("#8080ff"), "tritan": Color("#c060c0")}})
+api.rarity({"id": "cyan", "color": Color(0.3, 0.9, 0.95), "weight": 1.0, "mark": "hexagon",
+	"blind_colors": {"protan": Color("#60e0ff"), "deutan": Color("#60e0ff"), "tritan": Color("#40d0c0")}})
 
 # A preset of settings, listed with the game's (in the settings and at the first start). The same id replaces one.
 api.access_preset({"id": "my_preset", "name_key": "MY_PRESET", "values": {"subtitles": true, "text_scale": 1.3}})

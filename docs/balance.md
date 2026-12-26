@@ -348,3 +348,154 @@ got on average by the end of a minute, and the level that makes with `xp_first` 
 come about one a minute all along: later enemies are worth more, later levels cost more. The runs themselves were played
 with `xp_first` 60, so their heroes stood two or three levels higher; experience does not depend on it much. The
 recorder writes `xp` for every minute and `level` and `raised` for every hero.
+
+## The epic rarity, 26 December 2026
+
+A rarity `epic` stands between uncommon and legendary. The legendary cards are three times rarer than they were and
+much stronger. "Old → new" below; a number with two parts is the first copy and each further one.
+
+### Cards a pack (common / uncommon / epic / legendary)
+
+| Pack | Before | After |
+|---|---|---|
+| base | 8 / 8 / 0 / 7 | 8 / 6 / 5 / 4 |
+| arsenal | 9 / 7 / 0 / 7 | 9 / 5 / 5 / 4 |
+| bastion | 9 / 7 / 0 / 7 | 9 / 5 / 5 / 4 |
+| brink | 9 / 8 / 0 / 7 | 9 / 6 / 5 / 4 |
+| harvest | 9 / 7 / 0 / 7 | 9 / 5 / 5 / 4 |
+| relics | 9 / 7 / 0 / 7 | 9 / 5 / 5 / 4 |
+| requiem | 9 / 7 / 0 / 7 | 9 / 5 / 5 / 4 |
+| vows | 9 / 7 / 0 / 7 | 9 / 5 / 5 / 4 |
+
+A legendary card of any kind drops three times less often; one particular legendary card about 1.7 times less often,
+since a pack has four of them instead of seven.
+
+### Odds by source (common / uncommon / epic / legendary, %)
+
+| Source | Before | After |
+|---|---|---|
+| Common chest, blood altar | 80 / 18 / 0 / 2 | 80 / 14 / 5.3 / 0.7 |
+| Large chest | 0 / 80 / 0 / 20 | 0 / 65 / 28.3 / 6.7 |
+| Rare chest | 0 / 0 / 0 / 100 | 0 / 0 / 66.7 / 33.3 |
+| Altar of chance | 72 / 24 / 0 / 4 | 72 / 18.7 / 8 / 1.3 |
+| Altar of challenge | 0 / 80 / 0 / 20 | 0 / 65 / 28.3 / 6.7 |
+| Nest cache | 65 / 32 / 0 / 3 | 65 / 24 / 10 / 1 |
+| Outpost cache | 0 / 75 / 0 / 25 | 0 / 55 / 36.7 / 8.3 |
+| Terminal | 70 / 25 / 0 / 5 | 70 / 18.3 / 10 / 1.7 |
+| Key cache | 55 / 38 / 0 / 7 | 55 / 28.7 / 14 / 2.3 |
+| Lost parcel | 60 / 35 / 0 / 5 | 60 / 25 / 13.3 / 1.7 |
+| Cards enemies carry (rarity weights) | 80 / 18 / 0 / 2 | 80 / 14 / 5.3 / 0.7 |
+
+The terminal asks 100 for an epic card at difficulty 1 (30, 65, 100, 150). The exchanger still gives the same rarity.
+Deep Bloom turns a card one rarity up, so uncommon now becomes epic and only an epic one becomes legendary.
+
+### Legendary cards that stay
+
+| Card | Old → new |
+|---|---|
+| Kinetic Heart | move speed 20 → 30; damage per 1% of speed 0.8% → 1% |
+| Heavy Blood | health 100 → 150; damage per 10 health 2% → 2.5% |
+| Mirror Nerves | attack speed 20 → 35; recharge per 1% of attack speed 0.6 → 1 |
+| Hundred Faces | damage 5 → 10; per different card 1% → 1.5% |
+| Behemoth Barrel | share 40% → 70%; radius 3.5 → 4.5 m |
+| Mother of Rockets | extra rockets 1 → 2 a copy, at most 6; damage 30 → 45 |
+| Orbital Lens | chance 5% → 10% (cap 40 → 60); share 250% → 400%; radius 3.5 → 5 m |
+| Loyal Drone | damage 8 → 14; shots before a rocket 8 → 6; rocket 35 → 60 |
+| Citadel | barrier 60 → 120; rises below 50 → 60% health; stun 1.5 → 2.5 s; wait 30 → 22 s |
+| Last Bastion | most of a blow 25% → 15% of full health; health 60 → 100 |
+| Stone Guard | time 20 → 25 s; health 300 → 500; wait 40 → 30 s |
+| Point Defense | shots 1 → 2; damage 15 → 35; wait 0.5 → 0.4 s |
+| Echo Coil | chance 30% → 55%; at most 3 → 4 times |
+| Open Throttle | kills 8 → 6; time 5 s → 7 s a copy; attack speed 30% → 50% |
+| Falling Star | damage 100 → 180; radius 6 → 8 m; jump 1.5 → 2.0 |
+| Stopped Heart | share held 50% → 70%; over 5 → 7 s; forgiven 15% → 30% |
+| Heart of Winter | damage 9 → 18; each burst 1.5 → 2 times; most 10 → 14; freeze 4 → 6 s |
+| Moon Sickle | kills 4 → 3; damage 90 → 170 |
+| Corpse Flower | heal 3 → 5; damage a second 8 → 20; radius 5 → 7 m |
+| Shared Agony | share 35% → 60%; bound 4 → 6 |
+| Hungry Moons | moons 1 → 2 a copy, at most 12 (was 8); damage 80 → 120 |
+| Traitor's Ring | chance 6% → 10%; time 15 → 25 s; at most 3 → 5 |
+| Mad Censer | damage 60 → 110; wait 1.0 → 0.7 s |
+| Torn Page | copies a new planet 1 → 2 |
+| Death Mask | chance 7% → 12%; time 20 → 30 s; at most 4 → 6 |
+| Reprieve | time 10 → 15 s; kills to pay 5 → 4; wait 120 → 80 s |
+| Hungry Skulls | healing needed 15 → 10; damage 60 → 110; heal 5 → 8; at most 3 → 4 |
+| Ferryman's Chain | chance 20% → 35%; share 80% → 130%; bodies 5 → 7; wait 1.5 → 1.2 s |
+| Vow of the Hollow | barrier 130 → 220; calm 3 → 2.5 s |
+| Vow of Ecstasy | damage 80% → 140%; speed 40 → 70; time 6 → 7 s |
+| Vow of the Arena | damage 70% → 130%; radius 9 → 11 m; the enemies' price stays 35% |
+| Vow of Challenge | cards 1 → 2; wait 40 → 30 s |
+
+### Legendary cards that are epic now (weaker)
+
+| Card | Old → new |
+|---|---|
+| Executioner's Eye | crit chance 10 → 8; crit damage 1.0 → 0.7 |
+| Blood Circuit | life stolen 10 → 7 |
+| Fate Core | luck 1.0 → 0.7 |
+| Doomsday Clock | damage 200 → 140 |
+| Swarm Command | damage 30 → 22 |
+| Slow Star | 12 → 9 and 160 → 110 |
+| Storm Ring | damage 12 → 9 |
+| Overflowing Chalice | cap 80 → 55; life stolen 5 → 4 |
+| Waxed Cloak | barrier 20 → 14; health 40 → 30; resistance 25 → 15 |
+| Berserk Core | damage per 10% missing health 8% → 6% |
+| Last Stand | health left 25 → 18 a copy; wait 60 → 80 s |
+| Afterburner | 80 → 55 |
+| Catalyst | burst 60 → 45 |
+| Storm Heart | chance 25% → 18% |
+| Funeral Bell | damage 100 → 70 |
+| Rust Mite | cap 60 → 40 |
+| Deep Bloom | cards a planet 2 → 1 |
+| Coin Storm | share 60% → 45% |
+| Open Grave | damage 10 → 7 |
+| Three Knives | damage 45 → 32 |
+| Borrowed Face | time 10 → 8 s; damage a second 12 → 8 |
+| Vow of Luck | luck 1.0 → 0.7 |
+| Vow of the Last Day | damage 90% → 65%; health lost unchanged |
+| Vow of the Storm | damage 80 → 55 |
+
+### Uncommon cards that are epic now (stronger)
+
+| Card | Old → new |
+|---|---|
+| Clear Head | recharge -12 → -17; mana cost -15 → -20 |
+| Reaper Optics | 8 / 3 / 3 → 12 / 4.5 / 4.5 |
+| Field Sentry | damage 12 → 17 |
+| Shoulder Launcher | damage 200% → 280% |
+| Shattering Wall | barrier 15 → 22; damage 50 → 75 |
+| Oath Banner | 15 → 22 |
+| Blood Price | damage 35 → 52; radius 6 → 7 m |
+| Static Soles | damage 35 → 52; at most 4 → 5 |
+| Red Harvest | share of health 12% → 18% |
+| Leech Vines | damage 8 → 12 |
+| Hollow Ring | damage 90 → 135 |
+| False Bottom | 15 → 22 |
+| Mourner's Lyre | chance 25% → 30%; share 25% → 35% |
+| Shroud | time 4 → 6 s; speed 30 → 45 |
+| Vow of Stillness | damage 60% → 85% |
+| Vow of the Mountain | health 90 → 130 |
+
+Vow of Glass and Vow of Blood stay uncommon: they are part of starting kits.
+
+### Bench of whole builds
+
+`tools/sim_packs.gd`, all eight packs, eight seeds (11–18), each card drawn as a common chest draws it, so both the
+odds and the numbers of the cards are in it. Damage a second on `main` → with the epic rarity:
+
+| Cards (minute) | Spearman | Cyborg | Archer |
+|---|---|---|---|
+| 7 (5) | 215 → 188 | 113 → 102 | 167 → 150 |
+| 14 (10) | 300 → 238 | 185 → 153 | 237 → 198 |
+| 28 (20) | 451 → 504 | 305 → 412 | 395 → 442 |
+| 42 (30) | 758 → 1020 | 638 → 854 | 679 → 907 |
+
+With few cards a run is now 10–20% weaker (a legendary card seldom turns up), with many it is 12–35% stronger (the
+ones that do turn up, and the epic ones, hit harder); the mean of the twelve cells is about +4%. With three times as many
+cards the two mostly stay within a quarter of each other. Stat cards alone are level or a little up. The bench knows
+nothing of healing, barriers, rockets' flight or a player's aim, so it is a direction, not a measure.
+
+A server tick with 300 enemies, four players and every card of `base`, `harvest` and `brink` is what it was (16.3 ms
+against 16.8 on `main` at the same moment on a busy machine). With three of every card in hand a hero casts noticeably
+more often (Mirror Nerves reaches the cap of the recharge sooner), so the client makes more effects a second: the limits
+of `tools/tests/fight_churn.gd` went up from 400 / 110 / 40 nodes, materials and meshes to 520 / 145 / 50.
