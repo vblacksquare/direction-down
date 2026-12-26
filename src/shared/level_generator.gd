@@ -171,6 +171,9 @@ class Layout:
 	## The lowest and highest ground, metres; both 0 unless there is raised land.
 	var lowest := 0.0
 	var highest := 0.0
+	## The highest ground of the playable map, metres, without what stands on it: what a flight is measured from
+	## (PlayerMotor, "flight_over_land"). LevelPrep sets it on every level.
+	var land_top := 0.0
 	## The first river: its centre line every 2 m, half width and water surface height at each point; empty
 	## when there is none.
 	var river_points := PackedVector2Array()

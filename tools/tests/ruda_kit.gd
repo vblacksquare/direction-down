@@ -98,6 +98,23 @@ func _check_ceiling() -> void:
 	var at := p.position.y
 	_steps(p, 2.0, NetConst.BTN_JUMP_HELD)
 	_check("over nothing at all she sinks", p.position.y < at - 2.0, true)
+	var layout := _world.level.layout
+	var top := -INF
+	var half := int(layout.map_half())
+	for x in range(-half, half + 1):
+		for z in range(-half, half + 1):
+			top = maxf(top, layout.terrain_at(x, z))
+	_check_near("the highest land of the map is known (%.1f m)" % top, layout.land_top, top, 0.01)
+	# Over the arrival, then over a tower there: a building does not raise it.
+	for tower: float in [0.0, 30.0]:
+		p.position = Vector3(0.0, top + float(Ruda.BODY.flight_ceiling) - 3.0, 0.0)
+		p.velocity = Vector3.ZERO
+		var block := _floor(p, top + tower) if tower > 0.0 else null
+		_steps(p, 4.0, NetConst.BTN_JUMP_HELD)
+		_check_near("she rises to 36 m over the highest land, with %.0f m of building under her" % tower,
+			p.position.y - top, float(Ruda.BODY.flight_ceiling), 0.6)
+		if block:
+			block.free()
 
 
 func _check_fire() -> void:

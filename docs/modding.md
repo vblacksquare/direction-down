@@ -1918,7 +1918,9 @@ The rule `climb_teammates` (0) turns it off.
 
 **Flight** (since API 1.20). `flight` (> 0) lets a body hang in the air instead of falling: the jump key held takes it up,
 crouch down, without them it keeps its height, and it moves in the air as fast as on the ground. It neither crouches nor
-slides, and a stun drops it. It climbs no higher than `flight_ceiling` metres above what is under it; `flight_climb`,
+slides, and a stun drops it. It climbs no higher than `flight_ceiling` metres above what is under it, or, with the
+stat `flight_over_land` (> 0, since API 1.30), above the highest ground of the map (`Level.layout.land_top`; buildings do
+not count); `flight_climb`,
 `flight_sink` and `flight_accel` are the other numbers, all in `PlayerMotor.TUNING`; the first three are stats too, so a
 character or an item can have its own. Any item can give it: `"stats": {"flight": 1.0}`. `PlayerMotor.flies(player.stats)` tells who has it, and the model plays its flying clips by
 itself. `mods/core/ruda.gd` is a character built on it.

@@ -343,8 +343,8 @@ func _levitation() -> void:
 		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_storm}}))
 	# Never higher than a man, but nobody is faster.
 	Star.passive("ruda_levitation", "lev_ground", {"speed": [45.0, 4.0, "%"], "share": [25.0, 4.0, "%"], "height": [2.0, 0.0, "UNIT_METRES"]},
-		most.merged({"stats": flight.merged({"flight_ceiling": 2.0 - Ruda.BODY.flight_ceiling, "move_speed_pct": 45.0, "damage_pct": 25.0}),
-			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "mana_regen": 0.6, "move_speed_pct": 4.0, "damage_pct": 4.0}}))
+		most.merged({"stats": flight.merged({"flight_ceiling": 2.0 - Ruda.BODY.flight_ceiling, "flight_over_land": -1.0, "move_speed_pct": 45.0, "damage_pct": 25.0}),
+			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "flight_over_land": 0.0, "mana_regen": 0.6, "move_speed_pct": 4.0, "damage_pct": 4.0}}))
 	# On and on without a stop, faster and faster, and whom she passes is cut.
 	Star.passive("ruda_levitation", "lev_wings", {"speed": [80.0, 6.0, "%", 130.0], "damage": [32.0, 6.4]},
 		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_wings}}))

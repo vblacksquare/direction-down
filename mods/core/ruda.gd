@@ -29,7 +29,8 @@ const RELEASE := 0.18
 
 ## Her own body (CharacterDef.stats): how fast she goes, in the air as over the ground, climbs and sinks, m/s, and how high
 ## over the ground she can get, metres.
-const BODY := {"move_speed": 6.0, "flight_climb": 7.2, "flight_sink": 9.6, "flight_ceiling": 36.0}
+const BODY := {"move_speed": 6.0, "flight_climb": 7.2, "flight_sink": 9.6, "flight_ceiling": 36.0,
+	"flight_over_land": 1.0}
 
 ## More mana comes back than others get: she has no weapon that would bring any.
 const MANA_REGEN := 3.0
