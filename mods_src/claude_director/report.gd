@@ -23,6 +23,8 @@ var urgent := false
 var _events: Array[String] = []
 var _killed := {}
 var _hurt := {}
+## Peer id -> {enemy id: damage}, of the whole run.
+var _taken := {}
 var _low := {}
 var _was_at := {}
 var _speed := {}
@@ -54,6 +56,12 @@ func hurt(ctx: Dictionary) -> void:
 	if slot >= 0 and slot < world.enemies.size:
 		var id := world.enemies.defs[world.enemies.etype[slot]].id
 		_hurt[id] = float(_hurt.get(id, 0.0)) + float(ctx.amount)
+		var whole: Dictionary = _taken.get_or_add(int(ctx.target.id), {})
+		whole[id] = float(whole.get(id, 0.0)) + float(ctx.amount)
+
+
+func taken_by(peer: int) -> Dictionary:
+	return _rounded(_taken.get(peer, {}))
 
 
 func step(delta: float) -> void:
@@ -75,7 +83,7 @@ func step(delta: float) -> void:
 
 func name_of(peer: int) -> String:
 	var p: Player = world.players.get(peer)
-	return "player %d" % peer if p == null else "player %d (%s)" % [peer, _short(p.player_name)]
+	return "player %d" % peer if p == null else "player %d (%s)" % [peer, short(p.player_name)]
 
 
 ## Everything at once. What has happened is told once.
@@ -159,7 +167,7 @@ func _traits(def: EnemyDef) -> Array[String]:
 	if def.speed <= 0.0:
 		out.append("does not move")
 	if def.is_mini():
-		out.append("mini-boss, takes no orders")
+		out.append("mini-boss, takes orders only by its id or as boss")
 	return out
 
 
@@ -167,7 +175,7 @@ func _players() -> Array:
 	var out := []
 	for p: Player in world.players.values():
 		var look_at := PlayerMotor.aim_dir(p.yaw, 0.0)
-		out.append({"id": p.peer_id, "name": _short(p.player_name), "hero": p.character, "alive": p.alive,
+		out.append({"id": p.peer_id, "name": short(p.player_name), "hero": p.character, "alive": p.alive, "gold": int(p.gold),
 			"health_percent": int(_health(p) * 100.0), "at": _point(p.position),
 			"looks_towards": [snappedf(look_at.x, 0.1), snappedf(look_at.z, 0.1)],
 			"speed": snappedf(_speed.get(p.peer_id, 0.0), 0.1),
@@ -299,5 +307,5 @@ static func _rounded(d: Dictionary) -> Dictionary:
 	return out
 
 
-static func _short(text: String) -> String:
+static func short(text: String) -> String:
 	return text.replace("\n", " ").left(NAME_LENGTH)

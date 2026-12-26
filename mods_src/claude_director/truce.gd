@@ -14,6 +14,8 @@ var world: World
 var orders: Orders
 ## The keys of Orders.key_of -> run seconds.
 var until := {}
+## Run seconds until which the players have paid for peace (deals.gd): no word of Claude's ends it sooner.
+var sworn := 0.0
 
 var _wait := 0.0
 
@@ -24,14 +26,32 @@ func _init(p_world: World, p_orders: Orders) -> void:
 
 
 func call_it(who: String, seconds: float) -> void:
-	until[Orders.key_of(who)] = world.run_time + seconds
+	until[Orders.key_of(who)] = maxf(world.run_time + seconds, sworn if who == Orders.ALL else 0.0)
 	_keep()
 
 
-## "all" ends every one.
+func swear(seconds: float) -> void:
+	sworn = world.run_time + seconds
+	call_it(Orders.ALL, seconds)
+
+
+## Whether the players have paid for a peace that still holds.
+func is_sworn() -> bool:
+	return world.run_time < sworn
+
+
+## The level or the run is over.
+func forget() -> void:
+	until.clear()
+	sworn = 0.0
+
+
+## "all" ends every one, but not a peace that was paid for.
 func end(who: String) -> void:
 	if who == Orders.ALL:
 		until.clear()
+		if is_sworn():
+			until[Orders.ALL] = sworn
 	else:
 		until.erase(Orders.key_of(who))
 

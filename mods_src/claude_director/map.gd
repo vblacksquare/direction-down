@@ -45,6 +45,18 @@ func used(ctx: Dictionary) -> String:
 	return "used %s, object %d at %s" % [ctx.def_id, int(ctx.id), _point(ctx.position)]
 
 
+## The kind of what stands nearest to a place within 20 m, "" for nothing.
+func nearest(to: Vector3) -> String:
+	var best := 20.0
+	var out := ""
+	for o: Dictionary in world.objects.list.values():
+		var def := MapObjects.def_of(o)
+		if def != null and not def.breakable and o.pos.distance_to(to) < best:
+			best = o.pos.distance_to(to)
+			out = def.id
+	return out
+
+
 func _object(o: Dictionary, def: MapObjectDef) -> Dictionary:
 	var out := {"object": int(o.id), "kind": def.id, "name": tr(def.name_key), "at": _point(o.pos), "state": _state(o)}
 	if def.uses > 1 and not o.used:

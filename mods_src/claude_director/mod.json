@@ -1,15 +1,16 @@
 {
 	"id": "claude_director",
 	"name": "Claude Director",
-	"version": "1.2.0",
+	"version": "1.3.0",
 	"author": "Direction Down",
 	"api": "1.30",
 	"side": "server",
 	"repo": "vblacksquare/direction-down-claude-director",
 	"picture": "picture.jpg",
+	"requires": {"claude_director_sky": "1.0.0"},
 	"tags": ["enemy", "waves", "difficulty"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"],
-	"description": {"ru": "Коннектор MCP: Claude становится директором матча. Он видит бой, сам решает, каких врагов и откуда присылать, и отдаёт им общие приказы: в атаку, окружить, зайти с тыла, держать место, изматывать, отойти. Читает чат матча и отвечает в нём. Ставится только у того, кто создаёт игру.",
-		"en": "An MCP connector: Claude becomes the director of the match. It sees the fight, decides which enemies come and from where, and gives them orders as a whole: attack, surround, flank, hold a place, harass, fall back. It reads the chat of the match and answers there. Only the one who hosts the match needs it."}
+	"description": {"ru": "Коннектор MCP: Claude становится директором матча. Он видит бой, карту и сборки игроков, решает, каких врагов присылать, и командует ими и боссами. Даёт задания с наградой, предлагает сделки за золото, выводит именных врагов, которые возвращаются мстить, готовит засады, меняет погоду, говорит в чате и помнит прошлые матчи. Ставит его только тот, кто создаёт игру. Нужный ему мод Claude Director Sky (туман и темнота) скачивается сам, а остальным игрокам игра предложит его при входе.",
+		"en": "An MCP connector: Claude becomes the director of the match. It sees the fight, the map and what the players are made of, decides which enemies come, and commands them and the bosses. It sets tasks with rewards, offers deals for gold, brings enemies with a name who return for revenge, lays ambushes, turns the weather, talks in the chat and remembers earlier matches. Only the one who hosts the match installs it. The mod it requires, Claude Director Sky (fog and darkness), comes with it, and the game offers it to the other players as they join."}
 }
