@@ -90,6 +90,9 @@ const RULES := {
 	# How much dearer an object gets with every one of its group a player buys (MapObjectDef.price_growth), times this;
 	# 0: not at all.
 	"price_growth_scale": [1.0, 0.0, 100.0],
+	# On the way to the next planet leftover gold becomes experience (GoldExchange): what one gold is worth at
+	# difficulty 1 (0: the gold is kept), and the most levels one exchange brings (0: no limit).
+	"gold_to_xp": [1.0, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],
 	# Gold for a kill is the enemy's gold times difficulty to this power.
 	"kill_gold_exponent": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by

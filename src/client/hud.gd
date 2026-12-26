@@ -49,6 +49,7 @@ var _difficulty_bar: HudWidgets.ThreatBar
 ## How fast the difficulty grows, for the tip that says when the next stage comes.
 var _threat := Threat.new()
 var _journey_label: JourneyLabel
+var _gold_exchange: GoldExchangeView
 var _options_label: OptionsLabel
 var _minimap: Minimap
 var _boss_bar: BossBars
@@ -488,6 +489,10 @@ func _ready() -> void:
 	_part("pickup", _pickup)
 	_part("boss_bar", _boss_bar)
 	_part("first_hints", _first_hints)
+	_gold_exchange = GoldExchangeView.new()
+	_pin(_gold_exchange, Control.PRESET_CENTER_BOTTOM, Vector2(0, -190), Control.GROW_DIRECTION_BOTH)
+	_root.add_child(_gold_exchange)
+	_part("gold_exchange", _gold_exchange)
 	_part("captions", _captions)
 	_part("evacuation_bar", _evacuation_bar)
 	_part("flight_bar", _flight_bar)
@@ -828,6 +833,10 @@ func _update_prices() -> void:
 			MapObjectView.face_prices(node, eye.global_position)
 
 
+func show_gold_exchange(gold: int, xp: int) -> void:
+	_gold_exchange.show_exchange(gold, xp)
+
+
 func _update(delta: float) -> void:
 	_minimap.world = world
 	_captions.world = world
@@ -843,6 +852,7 @@ func _update(delta: float) -> void:
 	_objectives.world = world
 	_objectives.update()
 	_journey_label.update(world)
+	_gold_exchange.update(world.loading_level, delta)
 	_options_label.update(world)
 	_update_prices()
 	_update_team()

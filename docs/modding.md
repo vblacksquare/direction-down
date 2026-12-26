@@ -2190,6 +2190,12 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
   first level to `xp_slowdown` at level `xp_slowdown_level` and stays there, so levels come about as fast as ever at the
   start and more and more slowly after.
 - Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too.
+- Since API 1.30 the gold left in a purse as the party leaves a planet for the next one becomes that hero's experience
+  (reason `"gold"` of `xp.gain`), aboard the ship or, with no flight, before the next level. One gold is worth
+  `gold_to_xp` experience at difficulty 1 and less as kills pay more (`difficulty^kill_gold_exponent`), times the dial
+  `xp`; one exchange brings at most `gold_xp_levels` levels, counted among those of the planet flown to. The dead,
+  those who watch and those gone for the moment are paid too. The hook `gold.exchange` changes what is taken and what
+  it becomes, or cancels.
 - `charges`, `{ability id: number}`, is for an item that gives more charges of an ability without raising its level:
   `{"dash": 1}` lets who can dash do it twice in a row.
 
@@ -4209,6 +4215,8 @@ console's stay. A value outside the limits is kept within them.
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
 | `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys; 0: not at all (since API 1.30) |
+| `gold_to_xp` | 1 | 0-100 | Experience one leftover gold is worth at difficulty 1 as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
+| `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
@@ -4950,6 +4958,7 @@ during a run unless a handler lowers it.
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `flight.start` | `world, planet` (the one that burns) and mutable `wanted` (the next level, as for `world.change_level`), `rules` (`jump_time`, `ready_time`: the rules `flight_*`), `cancel` (no flight: the next level follows at once): the ship has the players aboard (since API 1.19) |
 | `flight.boards` | `world, players` (`name, peer_id`, mutable `lines`): what the walls of the ship say of each player; a line is one of `run.summary`'s (since API 1.19) |
+| `gold.exchange` | `world, player` (peer 0 for one who is gone for the moment), `name`, and mutable `gold` (what is taken from the purse), `xp` (what it becomes), `cancel`: a hero's leftover gold is about to become experience as the party leaves a planet (since API 1.30) |
 | `flight.jump` | `world`, mutable `wanted`: the hatch of the ship opens, the next level is about to follow (since API 1.19) |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |

@@ -1438,6 +1438,10 @@ func send_bought(p: Player) -> void:
 	for rp in ready_peers:
 		if _reachable(rp):
 			_s_bought.rpc_id(rp, p.peer_id, p.bought)
+## Server: tells a player what their leftover gold became (GoldExchange).
+func tell_gold_exchange(p: Player, gold: int, xp: int) -> void:
+	if gold > 0 and ready_peers.has(p.peer_id) and _reachable(p.peer_id):
+		_s_gold_exchange.rpc_id(p.peer_id, gold, xp)
 
 
 ## Server: the players `peers` were each paid `amount` of `currency` ("" gold) by what stands at `from`; their
@@ -2356,6 +2360,9 @@ func _s_bought(peer_id: int, p_bought: Dictionary) -> void:
 	var p: Player = players.get(peer_id)
 	if p:
 		p.bought = p_bought
+func _s_gold_exchange(gold: int, xp: int) -> void:
+	if hud:
+		hud.show_gold_exchange(gold, xp)
 
 
 @rpc("authority", "reliable")

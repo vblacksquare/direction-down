@@ -470,6 +470,7 @@
 	"MODS_ERROR_BAD_PACK": "%s: the downloaded pack does not match the server's mod (version %s needed)",
 
 	"HUD_GOLD": "$%d",
+	"HUD_GOLD_TO_XP": "Gold %d → experience %d",
 	"HUD_DIFFICULTY": "Difficulty %.2f",
 	"HUD_OPEN_OBJECT": "[%s] Open: %s",
 	"HUD_OPEN_OBJECT_COST": "[%s] Open: %s — $%d",
@@ -1463,6 +1464,8 @@
 	"RULE_XP_SPLIT": "how a kill's experience is divided in a group (0 whole to each, 1 evenly)",
 	"RULE_KILL_GOLD_EXPONENT": "the power to which difficulty multiplies kill gold",
 	"RULE_PRICE_GROWTH_SCALE": "how much dearer chests get with each one a player has bought (times)",
+	"RULE_GOLD_TO_XP": "experience one leftover gold is worth at difficulty 1",
+	"RULE_GOLD_XP_LEVELS": "the most levels leftover gold brings at once",
 	"RULE_ARMOR_STRENGTH": "how much one point of armor weighs",
 	"RULE_BARRIER_PULSE_PERIOD": "how often the periodic barrier appears, seconds",
 	"RULE_BARRIER_PULSE_TIME": "how long the periodic barrier lasts, seconds",
