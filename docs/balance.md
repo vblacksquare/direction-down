@@ -348,3 +348,88 @@ got on average by the end of a minute, and the level that makes with `xp_first` 
 come about one a minute all along: later enemies are worth more, later levels cost more. The runs themselves were played
 with `xp_first` 60, so their heroes stood two or three levels higher; experience does not depend on it much. The
 recorder writes `xp` for every minute and `level` and `raised` for every hero.
+
+## Slower levels, 26 December 2026
+
+A level now takes `xp_first × (1 + xp_growth × (level − 1))` times a factor that rises smoothly from 1 at the first
+level to `xp_slowdown` (5) at level `xp_slowdown_level` (20) and stays there. The first levels come as before; from
+about the sixth minute they come slower and slower, and from level 20 each takes five times what it did.
+`xp_slowdown` 1 gives the old curve back.
+
+With the experience one solo hero got by the end of a minute (the table above; past minute 23 it is carried on at the
+pace of minutes 20–23, so those columns are an estimate):
+
+| Minute | 3 | 5 | 8 | 12 | 16 | 20 | 23 | 30 | 40 | 60 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Level before | 4 | 7 | 10 | 14 | 17 | 20 | 23 | 29 | 36 | 47 |
+| Level now | 3 | 6 | 8 | 10 | 11 | 13 | 14 | 16 | 19 | 23 |
+
+| Level to the next | 1 | 3 | 5 | 8 | 10 | 15 | 20 and on |
+|---|---|---|---|---|---|---|---|
+| Times as dear as before | 1 | 1.1 | 1.5 | 2.2 | 2.8 | 4.3 | 5 |
+
+Why level 20: most journeys end by minute 45, and that is about when a solo hero reaches it, so the full slowdown is
+met in a long run and not only on paper. With 15 the levels of the second planet came three times as slow already; with
+30 nobody would have seen five.
+
+What a level gives is left as it was. A level of damage adds 20% of the first level's damage to nearly every ability (27% to Ruda's beam),
+and the other numbers of one level (radius, time, cooldown) come with it, so one choice is worth as much as before;
+there are only fewer of them.
+
+### Five levels a planet
+
+On top of the price, a hero gains `xp_planet_levels` (5) levels on a planet at the full pace; after the fifth only
+`xp_over_share` (0.1) of a kill's experience counts until the next planet, so about one more may come. The count is each
+hero's own and starts anew on every planet.
+
+Levels of a solo hero by the minute. They are worked out, not played: the experience of the six to twelve solo runs
+without levels of the next section, minute by minute, put through each rule (medians; fewer runs reach the later
+minutes).
+
+| Minute | 3 | 5 | 8 | 12 | 16 | 20 | 23 |
+|---|---|---|---|---|---|---|---|
+| Before both changes | 4 | 6 | 9.5 | 13 | 16 | 20 | 22 |
+| Slower price only | 4 | 6 | 7.5 | 9 | 11 | 12 | 13.5 |
+| With the limit too | 4 | 6 | 6 | 8 | 10 | 12 | 13 |
+| Runs still going | 12 | 12 | 10 | 7 | 7 | 7 | 6 |
+
+| Planets passed | 1 | 2 | 3 |
+|---|---|---|---|
+| Level of a hero, about | 6 | 11 | 16 |
+
+A fight that lasts gives little after the fifth level: the limit is met at about minute 5 of a planet that takes 7 or 8.
+
+## Tougher enemies for the levels, 26 December 2026
+
+`enemy_health_per_difficulty` went from 0.4 to 0.5. Difficulty is 1 at the start of a run, so the start of the first
+planet and its calm minute are as they were, and the rise grows as the heroes do:
+
+| Difficulty | about | Health before | Health now | Rise |
+|---|---|---|---|---|
+| 1 | start of the run | ×1 | ×1 | 0% |
+| 2 | second planet's start | ×1.4 | ×1.5 | +7% |
+| 4 | third planet's start | ×2.2 | ×2.5 | +14% |
+| 6 | | ×3.0 | ×3.5 | +17% |
+| 9 | | ×4.2 | ×5.0 | +19% |
+
+Enemy damage is left alone: a level does not make a hero harder to kill, but for a longer dash or grasp. Bosses are
+left alone too, with their own `health_per_difficulty`, so their fights get no longer; with levels they get somewhat
+shorter. The same rule gives summoned enemies and allies their health.
+
+**The number is a judgement, not a measurement.** Only the side without levels was played: 34 journeys
+(`journeys.py --players 1 2 4 --skills middling good --seeds 1-6 --planets 3 --minutes 25`,
+`--rules=xp_first:1000000` and a test mod that takes the boss's shard away), on the code with 0.4. The new enemies
+against heroes with levels and shards were not played. The rise was chosen from what the levels add: five a planet
+spread over six to nine inborn abilities, two or three of them on damage, each 20% of one ability's first damage, with
+abilities dealing about 40% of a hero's damage. That is roughly a tenth more damage a planet, and the shard on top.
+
+Without levels, for whoever measures the other side (the same command without the two extra arguments):
+
+| Group | Runs | Planet 1 passed | 3 planets passed | Planets, mean | Deaths a run | Minutes, median |
+|---|---|---|---|---|---|---|
+| Solo, good | 6 | 50% | 50% | 1.5 | 0.5 | 21 |
+| Solo, middling | 6 | 66% | 50% | 1.8 | 0.0 | 24 |
+| 2, good | 5 | 60% | 40% | 1.6 | 1.0 | 21 |
+| 2, middling | 6 | 50% | 33% | 1.2 | 2.0 | 17 |
+| 4, good | 5 | 40% | 0% | 0.4 | 7.0 | 9 |
+| 4, middling | 6 | 16% | 0% | 0.3 | 5.5 | 8 |

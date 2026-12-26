@@ -29,7 +29,7 @@ func _ready() -> void:
 func _run() -> void:
 	await get_tree().process_frame
 	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_queue, _check_end,
-			_check_other_hero, _check_saved, _check_hooks, _check_new_run, _check_cards]:
+			_check_other_hero, _check_saved, _check_limit, _check_hooks, _check_new_run, _check_cards]:
 		await check.call()
 		_world.enemies.clear()
 		_world.events.clear()
@@ -44,12 +44,28 @@ func _run() -> void:
 # --- Earning it --------------------------------------------------------------------
 
 func _check_curve() -> void:
-	_check("each level takes more than the last", [1, 2, 3].map(func(n: int) -> float: return Experience.needed(n)), [80.0, 108.0, 136.0])
+	var plain := func(n: int) -> float: return 80.0 * (1.0 + 0.35 * (n - 1))
+	_check("the first level costs what it did", Experience.needed(1), 80.0)
+	_check("the slowdown begins at nothing and ends at five", [1, 20, 21, 90].map(Experience.slowdown), [1.0, 5.0, 5.0, 5.0])
+	var rises := range(1, 60).all(func(n: int) -> bool:
+		return Experience.needed(n + 1) > Experience.needed(n) and Experience.slowdown(n + 1) >= Experience.slowdown(n))
+	_check("... each level takes more than the last", rises, true)
+	_check("... five times as much from the level of the rule", is_equal_approx(Experience.needed(30), 5.0 * plain.call(30)), true)
+	_check("... and little more at the start", Experience.slowdown(3) < 1.15, true)
+	Dials.set_rule("xp_slowdown", 1.0)
+	_check("without it the curve of before", [1, 2, 3, 40].map(Experience.needed), [1, 2, 3, 40].map(plain))
+	Dials.set_rule("xp_slowdown", 3.0)
+	Dials.set_rule("xp_slowdown_level", 2.0)
+	_check("how much and from where by rules", [1, 2, 9].map(Experience.slowdown), [1.0, 3.0, 3.0])
+	Dials.reset_rule("xp_slowdown_level")
+	Dials.reset_rule("xp_slowdown")
 	Dials.set_rule("xp_first", 10.0)
 	Dials.set_rule("xp_growth", 0.0)
+	Dials.set_rule("xp_slowdown", 1.0)
 	_check("both by rules", [1, 9].map(func(n: int) -> float: return Experience.needed(n)), [10.0, 10.0])
 	Dials.reset_rule("xp_first")
 	Dials.reset_rule("xp_growth")
+	Dials.reset_rule("xp_slowdown")
 
 
 func _check_kill() -> void:
@@ -85,15 +101,23 @@ func _check_groups() -> void:
 	_check("... shared out evenly by the rule", a.xp, worth / 2.0)
 
 
+## The experience it takes to get from the first level to this one.
+func _to(level: int) -> float:
+	var sum := 0.0
+	for l in range(1, level):
+		sum += Experience.needed(l)
+	return sum
+
+
 # --- Levels and choices ----------------------------------------------------------------
 
 func _check_levels() -> void:
 	for hero: String in HEROES:
 		var p := _player(hero)
-		_gain(p, 79.0)
+		_gain(p, _to(2) - 1.0)
 		_check("%s: not yet" % hero, [p.hero_level, p.choices, p.offer], [1, 0, []])
 		_gain(p, 6.0)
-		_check("... a level, the rest goes on", [p.hero_level, p.choices, p.xp], [2, 1, 5.0])
+		_check("... a level, the rest goes on", [p.hero_level, p.choices, snappedf(p.xp, 0.001)], [2, 1, 5.0])
 		_check("... three to choose from, all different", [p.offer.size(), _distinct(p.offer)], [3, 3])
 		var seen := {}
 		for i in 300:
@@ -107,7 +131,7 @@ func _check_levels() -> void:
 
 func _check_choice() -> void:
 	var p := _player("navij")
-	_gain(p, 80.0)
+	_gain(p, _to(2))
 	p.offer = ["skill_dash", "spear", "ghost_grasp"]
 	var before := p.items.duplicate()
 	var number := p.offer_number
@@ -124,10 +148,10 @@ func _check_choice() -> void:
 
 func _check_queue() -> void:
 	var p := _player("hex")
-	_gain(p, 80.0 + 108.0 + 136.0)
+	_gain(p, _to(4))
 	_check("three levels at once: three choices", [p.hero_level, p.choices, p.offer.size()], [4, 3, 3])
 	var first := p.offer.duplicate()
-	_gain(p, 164.0)
+	_gain(p, Experience.needed(4))
 	_check("one more meanwhile leaves the cards as they are", [p.choices, p.offer], [4, first])
 	for i in 4:
 		_check("choice %d" % (i + 1), _world.experience.choose(p, p.offer_number, 0), true)
@@ -148,7 +172,7 @@ func _check_end() -> void:
 		if id not in ["skill_jump", "skill_dash"]:
 			p.items.erase(id)
 	p.recompute_stats()
-	_gain(p, 80.0)
+	_gain(p, _to(2))
 	_check("with two left there are two cards", p.offer.size(), 2)
 	p.items.skill_jump = 11
 	_check("one that has reached its end meanwhile is not taken", _world.experience.choose(p, p.offer_number, p.offer.find("skill_jump")), false)
@@ -156,13 +180,13 @@ func _check_end() -> void:
 	p.items.skill_dash = 11
 	_world.experience.renew(p)
 	_check("nothing left: no choice hangs about", [p.offer, p.choices], [[], 0])
-	_gain(p, 108.0)
+	_gain(p, Experience.needed(2))
 	_check("... levels still come", [p.hero_level, p.offer], [3, []])
 
 
 func _check_other_hero() -> void:
 	var p := _player("navij")
-	_gain(p, 80.0)
+	_gain(p, _to(2))
 	p.offer = ["spear", "ghost_hand", "ghost_grasp"]
 	_world.set_character(p, "hex")
 	_check("another hero is offered his own", [p.offer.size(), p.offer.all(func(id: String) -> bool: return p.items.has(id)), p.choices], [3, true, 1])
@@ -170,15 +194,15 @@ func _check_other_hero() -> void:
 
 func _check_saved() -> void:
 	var p := _player("navij")
-	_gain(p, 80.0 + 108.0 + 7.0)
+	_gain(p, _to(3) + 7.0)
 	var state := p.save_state()
 	var back := _player("navij")
 	back.restore_state(state)
-	_check("who comes back has his level and his cards", [back.hero_level, back.xp, back.choices, back.offer], [3, 7.0, 2, p.offer])
+	_check("who comes back has his level and his cards", [back.hero_level, snappedf(back.xp, 0.001), back.choices, back.offer], [3, 7.0, 2, p.offer])
 	var entry := RunKeeper.player_entry(state)
 	var r := RunSave.Reader.new()
 	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
-	_check("a saved run keeps them", [r.ok, read.hero_level, read.xp, read.choices], [true, 3, 7.0, 2])
+	_check("a saved run keeps them", [r.ok, read.hero_level, snappedf(read.xp, 0.001), read.choices], [true, 3, 7.0, 2])
 	for key: String in ["hero_level", "xp", "choices"]:
 		entry.erase(key)
 	r = RunSave.Reader.new()
@@ -188,6 +212,60 @@ func _check_saved() -> void:
 	again.choices = 1
 	_world.experience.entered(again)
 	_check("choices saved without their cards get new ones", again.offer.size(), 3)
+
+
+func _check_limit() -> void:
+	var p := _player("navij")
+	var give := func(amount: float) -> void: _world.experience.gain(p, amount, "kill")
+	give.call(_to(5))
+	_check("four levels on the planet", [p.hero_level, p.planet_levels], [5, 4])
+	give.call(Experience.needed(5))
+	_check("... the fifth at the full pace", [p.hero_level, p.planet_levels, snappedf(p.xp, 0.01)], [6, 5, 0.0])
+	give.call(100.0)
+	_check("after it a tenth counts", snappedf(p.xp, 0.01), 10.0)
+	_gain(p, 100.0)
+	_check("... but all that a mod or the console gives", snappedf(p.xp, 0.01), 110.0)
+	var told: Array = []
+	var see := func(ctx: Dictionary) -> void: told.append(snappedf(ctx.amount, 0.01))
+	Hooks.on("xp.gain", see)
+	give.call(100.0)
+	Hooks.off("xp.gain", see)
+	_check("... the hook sees what counts", told, [10.0])
+	var state := p.save_state()
+	var back := _player("navij")
+	back.restore_state(state)
+	_world.experience.gain(back, 100.0, "kill")
+	_check("who comes back to the planet is still at its limit", [back.planet_levels, snappedf(back.xp, 0.01)], [5, 130.0])
+	var entry := RunKeeper.player_entry(state)
+	var r := RunSave.Reader.new()
+	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("a saved run keeps the count", [r.ok, read.planet_levels, read.planet_stage], [true, 5, p.planet_stage])
+	entry.erase("planet_levels")
+	entry.erase("planet_stage")
+	r = RunSave.Reader.new()
+	read = RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("one from before the limit loads", [r.ok, read.planet_levels], [true, 0])
+	var info := _world.stages.info
+	_world.stages.info = info.merged({"stage": int(info.get("stage", 0)) + 1}, true)
+	p.xp = 0.0
+	give.call(Experience.needed(6))
+	_check("the next planet starts the count anew", [p.hero_level, p.planet_levels], [7, 1])
+	_world.stages.info = info
+	_world.experience.new_run()
+	var over := _to(6)
+	give.call(over + 1000.0)
+	_check("one great gain does not jump the limit", [p.hero_level, snappedf(p.xp, 0.01)], [6, 100.0])
+	_world.experience.new_run()
+	_check("a new run starts the count anew", p.planet_levels, 0)
+	Dials.set_rule("xp_planet_levels", 0.0)
+	give.call(_to(9))
+	_check("no limit by the rule", p.hero_level, 9)
+	Dials.reset_rule("xp_planet_levels")
+	Dials.set_rule("xp_over_share", 1.0)
+	_world.experience.new_run()
+	give.call(_to(9))
+	_check("... or nothing taken from what is past it", p.hero_level, 9)
+	Dials.reset_rule("xp_over_share")
 
 
 func _check_hooks() -> void:
@@ -207,7 +285,7 @@ func _check_hooks() -> void:
 	_check("... and puts a card of its own there", p.offer, ["armor_plate"])
 	_check("... which is taken like the rest", [_world.experience.choose(p, p.offer_number, 0), p.items.armor_plate], [true, 1])
 	var no := func(ctx: Dictionary) -> void: ctx.cancel = ctx.reason == "level"
-	_gain(p, 108.0)
+	_gain(p, Experience.needed(2))
 	Hooks.on("item.before_take", no)
 	_check("one a mod forbids is not taken, the choice stays", [_world.experience.choose(p, p.offer_number, 0), p.choices, p.offer.size()], [false, 1, 3])
 	Hooks.off("item.before_take", no)
