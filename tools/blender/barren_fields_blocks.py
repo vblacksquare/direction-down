@@ -1050,12 +1050,12 @@ def catalogue():
 # Scatter: stubble that never headed, dead thorn, clods, what was dropped
 # ---------------------------------------------------------------------------------------------------------
 
-def stubble(seed, base, tip, count, hmax, spread=0.16):
+def stubble(seed, base, tip, count, hmax, spread=0.16, width=0.018):
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
     for _ in range(count):
         ang, r = rng.uniform(0, 2 * math.pi), spread * math.sqrt(rng.uniform())
-        lb.thin_blade(m, (r * math.cos(ang), 0.0, r * math.sin(ang)), rng.uniform(hmax * 0.4, hmax), 0.018, rng.uniform(0, 6.28),
+        lb.thin_blade(m, (r * math.cos(ang), 0.0, r * math.sin(ang)), rng.uniform(hmax * 0.4, hmax), width, rng.uniform(0, 6.28),
                       rng.uniform(0.1, 0.7), "scatter", base, tip)
     return m
 
@@ -1099,6 +1099,9 @@ SCATTER = {
                                      leaf_size=(0.02, 0.05), dead=0.9)),
     ],
     "pebble": [
+        # Dead tufts of the sowings. They stand with the pebbles because nothing else shows where no grass grows; the
+        # game draws a pebble a seventh of its size or so, hence a tuft as tall as a man here.
+        ("tuft_a", lambda: stubble(164, (0.15, 0.115, 0.07), (0.5, 0.4, 0.25), 11, 2.6, 0.9, 0.14)),
         ("clods_a", lambda: clods(181, 4, 0.04, 0.11, (0.05, 0.035, 0.025))),
         ("clods_b", lambda: clods(182, 3, 0.07, 0.15, (0.065, 0.045, 0.032))),
         ("stones_a", lambda: clods(183, 3, 0.05, 0.1, (0.11, 0.105, 0.1))),

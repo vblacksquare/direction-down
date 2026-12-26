@@ -64,8 +64,8 @@ const AIR := {
 	"meadow_moss": Color(0.082, 0.062, 0.05),
 	"meadow_dry": Color(0.37, 0.295, 0.215),
 	"soil_color": Color(0.095, 0.07, 0.052),
-	# No grass: the dead stubble of the sowings, thin and low.
-	"grass_amount": 0.3,
+	# Nothing grows: no carpet of grass at all. What is left of the sowings lies with the pebbles (the scatter).
+	"grass_amount": 0.0,
 	"cloud_depth": 0.22,
 	"clump_depth": 0.5,
 	"paving_stone": Color(0.95, 0.9, 0.82),
