@@ -138,6 +138,30 @@ func _check_watcher() -> void:
 	_check("a golem in the way, and nobody is marked", [Effects.stacks(_world, player, "salt_marked"),
 		_world.enemy_attacks.casts.filter(func(c: Dictionary) -> bool: return c.slot == slot).size()], [0, 0])
 
+	# One who falls under its eye is let go.
+	_clear()
+	_place(_flat + Vector3(11.0, 0.0, 0.0))
+	slot = enemies.spawn("salt_watcher", _flat, {}, 1.0)
+	_until_cast(4.0)
+	_step(0.5, _tick)
+	_p.alive = false
+	_step(0.6, _tick)
+	_check("it does not stare at one who has fallen", _world.enemy_attacks.casts.size(), 0)
+	_p.alive = true
+
+	# ... also one who falls as the look takes: up again, they are not being come for.
+	_clear()
+	_place(_flat + Vector3(11.0, 0.0, 0.0))
+	slot = enemies.spawn("salt_watcher", _flat, {}, 1.0)
+	_until_cast(4.0)
+	_step(1.5, _tick)
+	_p.alive = false
+	_step(0.3, _tick)
+	_p.alive = true
+	from = enemies.pos[slot]
+	_step(2.0, _tick)
+	_check("... nor march after one who fell as its look took", enemies.pos[slot].distance_to(from) < 0.5, true)
+
 	_clear()
 	_place(_flat + Vector3(2.6, 0.0, 0.0))
 	slot = enemies.spawn("salt_watcher", _flat, {}, 1.0)

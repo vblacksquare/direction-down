@@ -24,7 +24,9 @@ func _ready() -> void:
 	_check("... and none of this planet's", away.any(func(t: int) -> bool: return EnemyView.comes_to(defs[t], PlanetDef.current)), false)
 
 	var here: PlanetDef = PlanetDef.current
-	var boss: int = away[0]
+	# One that some planet names: a boss whose planet is not here yet has nowhere to be flown to.
+	var boss: int = away.filter(func(t: int) -> bool: return Content.planets.values().any(
+		func(p: PlanetDef) -> bool: return defs[t].id in p.bosses))[0]
 	var placeholders := func() -> int:
 		var n := 0
 		for layer: MultiMeshInstance3D in [view._layers[boss], view._burn_layers[boss]]:
