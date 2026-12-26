@@ -17,6 +17,8 @@ var chunks: Array = []
 ## The vault's height per cell of the height map and the triangles of its collision; both empty without one.
 var vault := PackedFloat32Array()
 var vault_chunks: Array = []
+## Under a vault, what a player on foot walks (Level.walked); empty without one.
+var walked: Array = []
 ## The layout is whole and nothing changes it any more; the heights and the collision may still be at work.
 var laid := false
 var _thread: Thread
@@ -52,6 +54,7 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 	if layout.has_vault():
 		vault = Level.vault_heights(layout, parallel)
 		vault_chunks = Level.vault_collision(layout, parallel)
+		walked = Level.walked(layout)
 
 
 ## On a thread of its own: wait until `done`, then `finish`.

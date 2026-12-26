@@ -3341,6 +3341,9 @@ of the ground's own look apply to it too. A level under a vault has no shadows o
 pieces (`vista`); the chests and objects are put only where the spawn can be walked from (`world.level.open_spots()`), so
 keep every hall joined to it. A level without a vault behaves as before and pays nothing for it.
 
+`layout.notes` is a dictionary of plain values a generator or a `shape` leaves about the level it made, for the
+planet's own code (where a pit lies): the same on the server and every client.
+
 ### Things to use with the interact key
 
 A lever, a person to talk to, a vehicle to get into: the hook `interact.find` offers them to the interact key and to

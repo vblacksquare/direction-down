@@ -161,6 +161,9 @@ class Layout:
 	## appears there. A wall is the ground rising until it meets it. A generator or a planet's `shape` may fill it
 	## (`roof`).
 	var vault := PackedFloat32Array()
+	## What a generator or a planet's `shape` notes about the level it made, for the planet's own code (where a pit lies):
+	## plain values, the same on the server and every client.
+	var notes: Dictionary = {}
 	## Water surface height per sample, WATER_NONE where there is none (a pond's core, the river's corridor).
 	## Water shows where the terrain is lower.
 	var water := PackedFloat32Array()

@@ -990,7 +990,7 @@ func pick_enemy_spawn_point() -> Variant:
 		var angle := rng.randf() * TAU
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
-		if vaulted and level.room(p.x, p.z) < Level.HEADROOM:
+		if vaulted and (level.room(p.x, p.z) < Level.HEADROOM or not level.is_open(p.x, p.z)):
 			continue
 		p.y = level.height_at(p.x, p.z) + 2.0
 		p = level.under_roof(p, 2.0)

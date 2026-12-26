@@ -104,8 +104,9 @@ var roofs: Dictionary = {}
 ## The vault (Layout.vault) per cell of `heights`: the height of its underside, INF under open sky; empty on a level
 ## with none. All above it is rock. The questions about roofs (in_roof, ceiling, under_roof) answer for it too.
 var vault := PackedFloat32Array()
-## The places to stand under the vault (open_spots), made when first asked for.
+## The places to stand under the vault (open_spots) and the marks of is_open.
 var _spots := PackedVector3Array()
+var _open := PackedByteArray()
 ## The moving platforms while there are any: projectiles stop on them, drawn things are moved with them.
 var movers: Platforms
 ## What has been put on the level during play.
@@ -208,7 +209,8 @@ func build(run_seed: int, with_visuals: bool, info: Dictionary = {}, spread: boo
 	_hsize = int(outer_half * 2.0 / HCELL)
 	heights = prep.heights
 	vault = prep.vault
-	_spots.clear()
+	_spots = prep.walked[0] if not prep.walked.is_empty() else PackedVector3Array()
+	_open = prep.walked[1] if not prep.walked.is_empty() else PackedByteArray()
 	await _build_vault(prep.vault_chunks)
 	Perf.step("level: props")
 	await _build_props(pieces)
@@ -1033,40 +1035,70 @@ func into_open(p: Vector3, tall: float) -> Vector3:
 	return p
 
 
-## Under a vault: every place in the map a player on foot can get to from the spawn with the default jump, one for every
-## 2 x 2 metres, on the ground with HEADROOM over it. Empty on a level without a vault.
+## Under a vault: every place in the map a player on foot gets to from the spawn with the default jump and back again,
+## one for every 2 x 2 metres, on the ground with HEADROOM over it. Empty on a level without a vault.
 func open_spots() -> PackedVector3Array:
-	if vault.is_empty() or not _spots.is_empty():
-		return _spots
-	var n := layout.samples()
+	return _spots
+
+
+## Whether (x, z) is among the places walked to from the spawn and back (open_spots); true everywhere on a level without
+## a vault.
+func is_open(x: float, z: float) -> bool:
+	if _open.is_empty():
+		return true
 	var half := layout.outer_half()
-	var t := layout.terrain
-	var v := layout.vault
-	var seen := PackedByteArray()
-	seen.resize(n * n)
-	var from := spawn_rect.get_center()
+	var n := layout.samples()
+	var i := roundi(x + half)
+	var j := roundi(z + half)
+	return i >= 0 and j >= 0 and i < n and j < n and _open[j * n + i] == 2
+
+
+## For LevelPrep, of a layout with a vault: [the spots of open_spots, a mark for every sample of the terrain, 2 where a
+## player gets from the spawn and back]. A pit that can be dropped into and not climbed out of is not walked.
+static func walked(p_layout: LevelGenerator.Layout) -> Array:
+	var n := p_layout.samples()
+	var half := p_layout.outer_half()
+	var from := p_layout.spawn_rect.get_center()
 	var first := int(from.y + half) * n + int(from.x + half)
-	var queue := PackedInt32Array([first])
-	seen[first] = 1
-	var head := 0
+	var mark := PackedByteArray()
+	mark.resize(n * n)
+	# There, then back again within what was got to.
+	_flood(p_layout, first, mark, 0, false)
+	_flood(p_layout, first, mark, 1, true)
+	var spots := PackedVector3Array()
+	var t := p_layout.terrain
+	var inside := p_layout.map_half() - 5.0
+	for j in range(0, n, 2):
+		var z := j - half
+		if absf(z) >= inside:
+			continue
+		for i in range(0, n, 2):
+			if mark[j * n + i] == 2 and absf(i - half) < inside:
+				spots.append(Vector3(i - half, t[j * n + i], z))
+	return [spots, mark]
+
+
+## Spreads from `first` over the samples marked `over`, marking them `over` + 1; `back`: against the way walked.
+static func _flood(p_layout: LevelGenerator.Layout, first: int, mark: PackedByteArray, over: int, back: bool) -> void:
+	var n := p_layout.samples()
+	var t := p_layout.terrain
+	var v := p_layout.vault
 	var climb := PlayerMotor.DEFAULT_JUMP_HEIGHT
 	var around: Array[int] = [1, -1, n, -n]
+	var queue := PackedInt32Array([first])
+	mark[first] = over + 1
+	var head := 0
 	while head < queue.size():
 		var k := queue[head]
 		head += 1
-		var i := k % n
-		var j := k / n
-		var x := i - half
-		var z := j - half
-		if i % 2 == 0 and j % 2 == 0 and absf(x) < map_half - 5.0 and absf(z) < map_half - 5.0:
-			_spots.append(Vector3(x, t[k], z))
 		for d in around:
 			var o := k + d
-			if o < 0 or o >= n * n or seen[o] != 0 or t[o] - t[k] > climb or v[o] - maxf(t[o], t[k]) < HEADROOM:
+			if o < 0 or o >= n * n or mark[o] != over:
 				continue
-			seen[o] = 1
+			if (t[k] - t[o] if back else t[o] - t[k]) > climb or v[o] - maxf(t[o], t[k]) < HEADROOM:
+				continue
+			mark[o] = over + 1
 			queue.append(o)
-	return _spots
 
 
 func _cell_of(x: float, z: float) -> int:
