@@ -30,6 +30,7 @@ static func grain(_world: World, _info: Dictionary) -> Node3D:
 	var out := Node3D.new()
 	var body := MeshInstance3D.new()
 	body.mesh = _seed_mesh
+	body.scale = Vector3.ONE * 1.35  # to be seen in a hand ten metres up
 	out.add_child(body)
 	return out
 
