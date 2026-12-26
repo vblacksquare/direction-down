@@ -53,6 +53,13 @@ float edge(vec2 p) {
 	return sqrt(second) - sqrt(first);
 }
 
+// How far p is outside a limb from a to b of radius r.
+float limb(vec2 p, vec2 a, vec2 b, float r) {
+	vec2 pa = p - a;
+	vec2 ba = b - a;
+	return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - r;
+}
+
 void fragment() {
 	vec3 eye = world - CAMERA_POSITION_WORLD;
 	float far = length(eye);
@@ -69,22 +76,32 @@ void fragment() {
 	vec2 cell = floor(p);
 	vec2 roll = hash2(cell);
 	float shade = 0.0;
+	float halo = 0.0;
 	float eyes = 0.0;
-	if (roll.x < 0.3) {
+	if (roll.x < 0.42) {
 		float turn = roll.y * 6.2831;
 		vec2 along = vec2(cos(turn), sin(turn));
 		vec2 q = (p - cell - 0.5 - (hash2(cell + 3.0) - 0.5) * 0.25) * 9.0;
 		vec2 local = vec2(dot(q, along), dot(q, vec2(-along.y, along.x)));
-		float body = length(local / vec2(2.3, 0.42 + 0.14 * sin(local.x * 2.1)));
-		float head = length((local - vec2(2.5, 0.0)) / vec2(0.42, 0.34));
-		float wob = (noise(q * 2.0) - 0.5) * 0.5;
-		shade = 1.0 - smoothstep(0.65, 1.5, min(body, head) + wob);
+		// Somebody lying: two legs, a narrow trunk, shoulders, arms a little away, a head. How far the point is from it.
+		float wob = (noise(q * 2.3) - 0.5) * 0.16;
+		float d = limb(local, vec2(-0.2, 0.0), vec2(0.9, 0.0), 0.3);
+		d = min(d, limb(local, vec2(0.95, -0.34), vec2(0.95, 0.34), 0.2));
+		d = min(d, limb(local, vec2(-0.3, 0.12), vec2(-2.4, 0.42), 0.13));
+		d = min(d, limb(local, vec2(-0.3, -0.12), vec2(-2.5, -0.22), 0.13));
+		d = min(d, limb(local, vec2(0.95, 0.42), vec2(-0.2, 0.95), 0.09));
+		d = min(d, limb(local, vec2(0.95, -0.42), vec2(2.0, -1.05), 0.09));
+		d = min(d, limb(local, vec2(1.55, 0.0), vec2(1.65, 0.0), 0.27)) + wob;
+		shade = 1.0 - smoothstep(-0.06, 0.22, d);
+		// The water is a little paler round them, so that their dark reads.
+		halo = 1.0 - smoothstep(0.1, 1.6, d);
 		for (float side = -1.0; side < 2.0; side += 2.0) {
-			eyes += 1.0 - smoothstep(0.02, 0.085, length(local - vec2(2.6, side * 0.13)));
+			eyes += 1.0 - smoothstep(0.012, 0.055, length(local - vec2(1.66, side * 0.09)));
 		}
-		eyes *= 1.0 - smoothstep(14.0, 38.0, far);
+		eyes *= 1.0 - smoothstep(9.0, 28.0, far);
 	}
-	col = mix(col, vec3(0.002, 0.004, 0.012), shade * 0.9);
+	col = mix(col, cloud_color * 1.3, halo * 0.45);
+	col = mix(col, vec3(0.001, 0.002, 0.008), shade * 0.82);
 
 	// Cracks: fine ones on the face, broad faint ones deeper down.
 	float fade = 1.0 - smoothstep(35.0, 110.0, far);
@@ -103,5 +120,5 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(vec3((noise(xz * 0.6) - 0.5) * 0.05, 1.0, (noise(xz * 0.6 + 31.0) - 0.5) * 0.05), 0.0)).xyz);
 	// Seen along its face the ice takes the low red light of the sky.
 	float low = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	EMISSION = (crack_color * cracks * 0.05 + vec3(0.3, 0.55, 0.75) * eyes * 0.9 + vec3(0.035, 0.03, 0.09) * low) * (1.0 - snow);
+	EMISSION = (crack_color * cracks * 0.05 + vec3(0.35, 0.6, 0.85) * eyes * 0.7 + vec3(0.035, 0.03, 0.09) * low) * (1.0 - snow);
 }
