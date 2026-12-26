@@ -71,7 +71,7 @@ static func register(api: ModApi) -> void:
 	api.planet({"id": ID, "journey_order": -1, "rules": RULES, "common_pieces": false, "atmosphere": AIR,
 		"blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
-		"generator": RootsPlan.generate, "generator_threaded": true,
+		"generator": RootsPlan.generate, "generator_threaded": true, "picture": "pictures/great_roots.webp",
 		"fauna": FAUNA, "ambience": AMBIENCE, "ambient_life": LIFE,
 		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.5}})
 	RootsView.register(api, ID)
