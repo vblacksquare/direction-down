@@ -26,8 +26,13 @@ const MARCH_SPEED := 4.9
 const SHARE_AHEAD := 3.4
 ## Where its seed leaves its hand, metres from its feet (tools/blender/fields_sower_anim.py, the "seed" socket).
 const MUZZLE := Vector3(1.73, 8.05, -3.16)
+## The most clumps of stalks one volley of seed leaves, however many it was thrown at.
+const SPROUTS_MOST := 18
 
 var api: ModApi
+## Slot of a caster -> its volley of seed under way: every how many-th seed to fall comes up ("step"), how many have
+## fallen ("fell") and how many came up ("up").
+var _volleys: Dictionary = {}
 
 
 func _init(p_api: ModApi) -> void:
@@ -233,6 +238,18 @@ static func _aim_march(world: World, t: Dictionary) -> void:
 func _on_strike(ctx: Dictionary) -> void:
 	if ctx.attack == "fields_march":
 		ctx.telegraph.values.walked = true
+	elif ctx.attack == "fields_seed" and ctx.enemy >= 0:
+		_sow(ctx.world, ctx.enemy)
+
+
+## A volley leaves the hand: as many seeds as there are to throw at, of which only every so many-th will come up, so that
+## the clumps stay few and fall round everyone.
+func _sow(world: World, enemy: int) -> void:
+	var seeds := 0
+	for shots: int in Content.enemy_attacks["fields_seed"].salvos:
+		seeds += shots
+	seeds *= world.enemies.sides.aimed(enemy, world.alive_player_targets()).size()
+	_volleys[enemy] = {"step": maxi(ceili(float(seeds) / SPROUTS_MOST), 1), "fell": 0, "up": 0}
 
 
 ## One tick of the march: it goes on along its row, and whoever the share meets is thrown out of the way, once.
@@ -276,6 +293,10 @@ func _cut(world: World, t: Dictionary, enemy: int, at: Vector3, way: Vector3, si
 		var across := rel.x * -way.z + rel.z * way.x
 		if absf(across) > half + sides.width_of(target[0]) or ahead < -1.0 or ahead > (SHARE_AHEAD + 0.6) * size:
 			continue
+		# Only what stands in the row that was drawn: the share reaches past its end where the walk was cut short.
+		var along := (feet - (t.points[0] as Vector3)).dot(way)
+		if along > float(t.values.length):
+			continue
 		if feet.y - world.level.height_at(feet.x, feet.z) > 3.0:
 			continue
 		t.values.met.append(target[0])
@@ -301,5 +322,11 @@ func _seed_fell(ctx: Dictionary) -> void:
 	var ground := world.level.height_at(at.x, at.z)
 	if at.y - ground > 1.5:
 		return  # it struck someone in the air
+	var volley: Dictionary = _volleys.get(owner.id, {})
+	if not volley.is_empty():
+		volley.fell += 1
+		if (volley.fell - 1) % int(volley.step) != 0 or volley.up >= SPROUTS_MOST:
+			return
+		volley.up += 1
 	world.enemy_attacks.cast(Content.enemy_attacks["fields_sprout"], -1, Vector3(at.x, ground, at.z),
 		world.enemies.scale_of(owner.id))

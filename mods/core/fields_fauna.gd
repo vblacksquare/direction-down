@@ -40,6 +40,8 @@ var api: ModApi
 var _sower: Sower
 ## Peer -> when a locust last leapt at it (World.run_time).
 var _leapt: Dictionary = {}
+## What "director.spawn" says of a locust the director is buying, until it is on the map; else empty.
+var _bought: Dictionary = {}
 
 
 func _init(p_api: ModApi) -> void:
@@ -52,7 +54,9 @@ func register() -> void:
 	_register_attacks()
 	_register_enemies()
 	api.fauna("barren_fields", {"fields_locust": 0.45, "fields_cockerel": 0.3})
-	api.on("director.spawn", _company, -20)
+	# Last to hear of the purchase, to see it as it will be; first to hear it arrived, before anyone else spawns.
+	api.on("director.spawn", _expect, 1000)
+	api.on("enemy.spawned", _company, -1000)
 	api.on("enemy.push", _struck)
 	api.on("run.tick", _hushed)
 	_sower = Sower.new(api)
@@ -142,22 +146,34 @@ func _register_enemies() -> void:
 	})
 
 
-## The other two or three of a company of locusts, round the one that was bought.
+## Only what the director buys for itself has a company: a locust put down or called by name (Director.put, call_one)
+## was asked for as one. The hook does not say which it is, so it is read off the director's burst of purchases.
+func _expect(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	_bought = ctx if ctx.enemy == "fields_locust" and world.director._in_burst else {}
+
+
+## The other two or three of a company, round the one that was bought, once it has really come: with the items and the
+## health it was given, and never past the director's limit.
 func _company(ctx: Dictionary) -> void:
-	if ctx.cancel or ctx.enemy != "fields_locust":
+	var bought := _bought
+	_bought = {}
+	if bought.is_empty() or bought.cancel or ctx.def_id != "fields_locust":
 		return
 	var world: World = ctx.world
-	var count := world.rng.randi_range(COMPANY_LEAST, COMPANY_MOST)
+	var e := world.enemies
+	var first: Vector3 = e.pos[ctx.enemy]
+	var count := mini(world.rng.randi_range(COMPANY_LEAST, COMPANY_MOST), world.director.max_enemies - e.hostile_count())
 	var from := world.rng.randf() * TAU
 	for i in count:
-		var at: Vector3 = ctx.position + Vector3.FORWARD.rotated(Vector3.UP, from + TAU * i / count) * COMPANY_SPREAD
+		var at := first + Vector3.FORWARD.rotated(Vector3.UP, from + TAU * i / count) * COMPANY_SPREAD
 		var ground := world.level.height_at(at.x, at.z)
 		# Not through a wall or off a ledge: there it comes up where the first one does.
-		if absf(ground - ctx.position.y) > 1.5:
-			at = ctx.position
+		if absf(ground - first.y) > 1.5:
+			at = first
 		else:
 			at.y = ground
-		world.enemies.spawn("fields_locust", at, ctx.items, ctx.hp_mult)
+		e.spawn("fields_locust", at, (bought.items as Dictionary).duplicate(), bought.hp_mult)
 
 
 ## Waits at the edge and leaps when its turn comes; spears whoever stands next to it.

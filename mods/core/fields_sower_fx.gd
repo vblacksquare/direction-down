@@ -221,19 +221,23 @@ static func _stalks(world: World, at: Vector3, count: int, tall: float, wide: fl
 		paint.albedo_color = STRAW
 		paint.roughness = 1.0
 		_stalk_mesh.material = paint
-	var clump := Node3D.new()
-	world.fx_root().add_child(clump)
-	clump.position = at
+	# One draw for the whole clump, as the grass is: there are many at once.
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = _stalk_mesh
+	many.instance_count = count
 	for i in count:
-		var stalk := MeshInstance3D.new()
-		stalk.mesh = _stalk_mesh
 		var a := randf() * TAU
 		var away := sqrt(randf()) * wide
 		var high := tall * randf_range(0.55, 1.0)
 		var turn := Basis(Vector3(sin(a), 0.0, -cos(a)), randf_range(0.0, 0.5))
-		stalk.transform = Transform3D(turn.scaled_local(Vector3(1.0 + tall * 0.12, high, 1.0 + tall * 0.12)),
-			Vector3(cos(a) * away, 0.0, sin(a) * away) + turn.y * high * 0.5)
-		clump.add_child(stalk)
+		many.set_instance_transform(i, Transform3D(
+			turn.scaled_local(Vector3(1.0 + tall * 0.12, high, 1.0 + tall * 0.12)),
+			Vector3(cos(a) * away, 0.0, sin(a) * away) + turn.y * high * 0.5))
+	var clump := MultiMeshInstance3D.new()
+	clump.multimesh = many
+	world.fx_root().add_child(clump)
+	clump.position = at
 	clump.scale = Vector3(1.0, 0.02, 1.0)
 	clump.visible = false
 	var tween := clump.create_tween()
