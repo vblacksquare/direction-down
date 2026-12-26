@@ -29,6 +29,10 @@ const ZIGZAG := 0.6
 const SWAY := 0.2
 ## Clear of deadly ground round a hero by so many metres.
 const CLEAR := 3.0
+## A flyer this near the height of a hero who soars can get at them, metres.
+const LEVEL := 9.0
+## At the edge of a soaring hero's reach they turn round to face them, so far from it at most, metres.
+const EDGE := 3.0
 ## Seconds between two looks at whether an enemy gets anywhere, the least it should have gone, metres, and how long
 ## it then goes another way.
 const LOOK := 0.6
@@ -64,6 +68,8 @@ func act(turn: EnemyTurn) -> bool:
 	var decided := true
 	if _runs(turn, memory):
 		pass
+	elif foe.soaring and not foe.open:
+		_clear_off(turn, kind, seat, squad, foe)
 	elif kind.own.is_valid():
 		decided = _own_way(turn, kind, seat, squad, foe)
 	elif kind.bites():
@@ -71,7 +77,9 @@ func act(turn: EnemyTurn) -> bool:
 	else:
 		_shoot(turn, kind, seat, squad, foe)
 	if decided:
-		turn.direction = mind.threats.round_zones(turn.position, _unstuck(turn, memory, ORBIT if squad.strikes() else squad.ring() + BY_PATH * 0.5))
+		# The path leads to the hero: no way out for one who has to get away from them.
+		var near := INF if foe.soaring and not foe.open else (ORBIT if squad.strikes() else squad.ring() + BY_PATH * 0.5)
+		turn.direction = mind.threats.round_zones(turn.position, _unstuck(turn, memory, near))
 	return decided
 
 
@@ -92,6 +100,29 @@ func _runs(turn: EnemyTurn, memory: Dictionary) -> bool:
 		return false
 	turn.direction = run[1]
 	return true
+
+
+# --- Out of reach -------------------------------------------------------------
+
+## The hero is too high up to be got at: out of the reach of their weapon, and after them just outside it, so that they
+## have to come down to hurt anybody. The shooters fire from there.
+func _clear_off(turn: EnemyTurn, kind: Kind, seat: Dictionary, squad: Squad, foe: Foe) -> void:
+	var e := turn.world.enemies
+	var i := turn.enemy
+	if kind.own.is_valid() and kind.def.fly_height > 0.0 and absf(foe.at.y - turn.position.y) < LEVEL:
+		_as_ever(turn, kind)
+		return  # up there with them: it goes about it its own way
+	var keep := float(foe.profile.keep) if kind.role == Kind.Role.SHOOT else float(foe.profile.ring)
+	var edge := maxf(foe.refuge(e.center_of(i).y), keep)
+	var far := turn.distance
+	if kind.own.is_valid() and far > edge - EDGE:
+		_as_ever(turn, kind)
+	if kind.role == Kind.Role.SHOOT and far <= edge + EDGE:
+		# Nothing slows a straight shot down on its way: it reaches as far as the shooter dares to come.
+		turn.distance = minf(turn.distance, turn.reach)
+		_fire(turn, kind, squad, foe)
+	turn.facing = turn.to_target() if absf(far - edge) < EDGE else Vector3.ZERO
+	turn.direction = _round(turn, foe, float(seat.angle), edge)
 
 
 # --- With a head of its own ---------------------------------------------------
@@ -191,14 +222,7 @@ func _shoot(turn: EnemyTurn, kind: Kind, seat: Dictionary, squad: Squad, foe: Fo
 	var keep := clampf(float(foe.profile.keep), kind.def.preferred_range * 0.8, kind.def.attack_range * 0.88)
 	if squad.phase == Squad.Phase.REGROUP:
 		keep = minf(keep + CLEAR, kind.def.attack_range * 0.95)
-	var together := kind.in_volleys and squad.shooting >= VOLLEY_FROM
-	if turn.distance <= turn.reach and e.attack_cd[i] <= 0.0 and e.strike_wait[i] < 0.0 and (not together or mind.volley(foe)):
-		if turn.attack():
-			memory.warband_blind = 0
-			if together:
-				mind.fired(foe)
-		else:
-			memory.warband_blind = int(memory.get("warband_blind", 0)) + 1
+	_fire(turn, kind, squad, foe)
 	if int(memory.get("warband_blind", 0)) >= BLIND:
 		turn.direction = turn.way()
 		if turn.distance < keep * 0.5:
@@ -210,6 +234,21 @@ func _shoot(turn: EnemyTurn, kind: Kind, seat: Dictionary, squad: Squad, foe: Fo
 	turn.direction = _round(turn, foe, float(seat.angle) + sway, keep)
 	if kind.nimble > 0.0 and foe.firing and foe.aims_at(e.center_of(i)):
 		turn.direction = (turn.direction * 0.4 + _across(turn) * _side(turn) * float(foe.profile.jink)).limit_length(1.0)
+
+
+## Fires if it is ready, the hero in range and it is its turn.
+func _fire(turn: EnemyTurn, kind: Kind, squad: Squad, foe: Foe) -> void:
+	var e := turn.world.enemies
+	var i := turn.enemy
+	var together := kind.in_volleys and squad.shooting >= VOLLEY_FROM
+	if turn.distance > turn.reach or e.attack_cd[i] > 0.0 or e.strike_wait[i] >= 0.0 or (together and not mind.volley(foe)):
+		return
+	if turn.attack():
+		turn.memory.warband_blind = 0
+		if together:
+			mind.fired(foe)
+	else:
+		turn.memory.warband_blind = int(turn.memory.get("warband_blind", 0)) + 1
 
 
 ## Gets behind `cover`, seen from the hero, a little to one side or the other. False if there is nobody to hide behind
