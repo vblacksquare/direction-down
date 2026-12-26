@@ -4,6 +4,7 @@ extends RefCounted
 
 const Orders := preload("orders.gd")
 const Purse := preload("purse.gd")
+const Truce := preload("truce.gd")
 
 const MOST_EVENTS := 30
 const NAME_LENGTH := 24
@@ -15,6 +16,7 @@ const CHECK_EVERY := 0.5
 var world: World
 var orders: Orders
 var purse: Purse
+var truce: Truce
 ## Something has happened that is worth an answer at once.
 var urgent := false
 
@@ -93,6 +95,8 @@ func look() -> Dictionary:
 		"orders": orders.given.values().map(func(o: Orders.Order) -> Dictionary: return _order(o)),
 		"since_last_look": {"killed": _killed, "damage_to_players": _rounded(_hurt), "events": _events},
 	}
+	if not truce.until.is_empty():
+		out["truces"] = truce.list()
 	if purse.on:
 		out["budget"] = {"now": snappedf(purse.money, 0.1), "per_second": snappedf(purse.income, 0.01), "most": int(purse.holds())}
 	var bosses: Array = world.boss_fight.fights().map(func(id: int) -> Dictionary:
@@ -245,12 +249,38 @@ static func _side(p: Player, at: Vector3) -> String:
 	return "right" if turn > 0.0 else "left"
 
 
+## One enemy. Its id holds for it alone: whoever stands in its slot after it has another.
+func one(i: int) -> Dictionary:
+	var e := world.enemies
+	var out := {"id": i * 256 + e.gen[i], "kind": e.defs[e.etype[i]].id, "at": _point(e.pos[i]),
+		"health_percent": int(100.0 * e.hp[i] / maxf(e.max_hp[i], 1.0))}
+	var elite := e.elite_of(i)
+	if elite != null:
+		out["elite"] = elite.id
+	if orders.squad_of(i) != "":
+		out["squad"] = orders.squad_of(i)
+	var order := orders.order_of(i)
+	if order != null:
+		out["order"] = order.kind
+	if truce.binds(i):
+		out["may_not_strike"] = true
+	return out
+
+
+## -1 for one that is gone.
+func slot_of(id: int) -> int:
+	var i := id >> 8
+	return i if id >= 0 and i < world.enemies.size and world.enemies.alive[i] == 1 and world.enemies.gen[i] == id & 255 else -1
+
+
 func _order(o: Orders.Order) -> Dictionary:
 	var out := {"who": o.who, "order": o.kind, "seconds_left": int(o.until - world.run_time)}
 	if o.player != 0:
 		out["player"] = o.player
 	if o.place != null:
 		out["at"] = _point(o.place)
+	if not o.way.is_empty():
+		out["points"] = o.way.map(_point)
 	return out
 
 

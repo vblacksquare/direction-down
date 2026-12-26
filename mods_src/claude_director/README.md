@@ -42,6 +42,11 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `spawn` | Buys a group, from a side of a player, as a squad with its first order |
 | `order` | An order to all, to a kind or to a squad, for 5 to 180 s |
 | `say` | A line in the chat of the match, which everybody reads as "Claude: ..." |
+| `map` | Chests, altars, terminals, camps and ruins: where they stand and whether they are opened |
+| `enemies` | Enemies one by one, with their ids |
+| `squad` | Makes a squad of enemies who are there already |
+| `truce` | Forbids all, a kind or a squad to strike for a time. Bosses keep to none |
+| `pause` | Stops the match for up to 2 minutes, then not again for 30 s. The host ends it with the pause key |
 | `take_over` | Takes the match or hands it back |
 
 | Order | |
@@ -52,6 +57,8 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `harass` | Circles at a distance; shooters fire, the others dart in by turns |
 | `hold` | Stays at a place and fights whoever comes near |
 | `fall_back` | Away from the players, without fighting |
+| `move` | To a place or an object of the map, without fighting |
+| `patrol` | From place to place in a circle, and after whoever comes near |
 
 Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
 saves up at most two minutes of income. Elites stay rare: no greater a share of the enemies than the game itself allows. Enemies under no order think for themselves; those with a way of their own to

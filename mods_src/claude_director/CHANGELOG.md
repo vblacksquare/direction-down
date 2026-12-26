@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+For the game 0.5.0 and newer (mod API 1.30).
+
+- `map`: what stands on the map and whether it is opened: chests, altars, terminals, camps, ruins, the landing zone.
+- `truce`: enemies may not strike for a time, all of them, a kind or a squad.
+- `enemies` and `squad`: enemies one by one, and squads made of those who are there already.
+- New orders `move` and `patrol`; `hold` and `move` take an object of the map; a distance to keep for `surround`, `harass`, `flank` and `fall_back`.
+- `pause`: Claude may stop the match for up to two minutes. The host ends it with the pause key.
+- Claude's lines in the chat are as bright as the players'. They were grey, as notices of the server are.
+- Whoever uses the connector in `connector/` has to download it again.
+
 ## 1.1.0
 
 For the game 0.5.0 and newer (mod API 1.30).
