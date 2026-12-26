@@ -53,6 +53,8 @@ var is_bot := false
 ## Test switch (--autoplay): a client with visuals that plays by itself, for recordings.
 var autoplay := false
 var run_seed := 0
+## Server: every new run of the match draws a seed of its own; off when the server was started with --seed.
+var new_seeds := false
 var rng := RandomNumberGenerator.new()
 var level: Level
 var players: Dictionary = {}  # peer id -> Player
@@ -1943,6 +1945,8 @@ func _reset_run(choose: bool = true) -> void:
 	difficulty_floor = 1.0
 	growth_ahead = 0.0
 	Dials.new_run()
+	if new_seeds:
+		run_seed = randi()
 	if level and level.weather:
 		level.weather.called = {}
 	_clear_level()

@@ -153,6 +153,7 @@ func _run_server() -> void:
 	add_child(world)
 	GameModeDef.select(settings.mode)
 	RunOptions.select(settings.run_options())
+	world.new_seeds = not Net.has_arg("seed")
 	world.setup_server(run_seed, going_on.save)
 	# A server that could not go on with the save it was asked for must leave it as it is.
 	world.keeper.path = "" if going_on.refuse != "" else RunSave.server_path(Net.args)

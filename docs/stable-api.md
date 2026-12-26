@@ -54,7 +54,7 @@ What `api.after` returns.
 | --- | --- |
 | `var is_server` | Whether this is the server's world |
 | `var rng` | The server's random numbers |
-| `var run_seed` | Seed of the match |
+| `var run_seed` | Seed of the run; since 1.30 each new run of a match has its own, unless the server was given --seed |
 | `var run_time` | Seconds of the run, without pauses |
 | `var run_over` | The run has ended, its result is on screen |
 | `var paused` | The match stands still |

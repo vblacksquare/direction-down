@@ -4210,7 +4210,8 @@ stands still until everybody has built it, then `level.changed` comes. The dead 
 
 - `world.change_level({"seed": 5, "stage": 3, "data": {"planet": "ice"}})` names the level; by default it is the next
   `stage`, with a seed made of the last one. `data` (plain values) reaches every client.
-- `level.choose` decides which level a new run begins on (by default the same as before) and may change any other choice.
+- `level.choose` decides which level a new run begins on (by default one with a seed of its own since API 1.30; the
+  same as before on a server started with `--seed`) and may change any other choice.
 - `level.rules` gets `seed`, `stage`, `planet`, `data` and `mode`: build a different level by them. It runs on every computer, so go
   by nothing else, or the players will stand in different worlds.
 - The land itself is rules too: whether a run is flat (`relief_flat_chance`), how high the raised land is
@@ -4891,7 +4892,7 @@ during a run unless a handler lowers it.
 | `lobby.changed` | `world, mode, difficulty, options` ("mod.id" -> value, the mode's `options`), `players` (`peer, name, character, ready, host, team`): in the lobby, whenever one of these has changed (since API 1.18) |
 | `run.tick` | `world, delta, time` (seconds of the run): 60 times a second while the run goes on, not while it is paused, over or in the lobby |
 | `run.ending` | `world, won, cancel`, `winners` (peers, or null) and `team` (the winning one, or ""): the run is about to end; cancel and it goes on |
-| `level.choose` | `world, reason, stage, seed, planet, mood, data, mode`: which level comes, for a run (`reason` "run": by default the first one again) or after `world.change_level` ("next"); `stage`, `seed`, `planet`, `mood` ("": the seed picks) and `data` are mutable, the clients get them too |
+| `level.choose` | `world, reason, stage, seed, planet, mood, data, mode`: which level comes, for a run (`reason` "run": by default its first planet with a new seed) or after `world.change_level` ("next"); `stage`, `seed`, `planet`, `mood` ("": the seed picks) and `data` are mutable, the clients get them too |
 | `run.migrate` | `world, mod, from, to, data, save`: a saved run made with an older version of `mod` is gone on with (its mod.json says `save_from`), before "run.load". `data` is what the mod kept in "run.save" under its id (mutable, plain values); `save` the whole save (mutable), to rename what its players hold |
 | `level.changed` | `world, stage, seed, planet, data`: everybody has built the next level of the run and it goes on: the place for its enemies, timers, and reviving the dead |
 | `planet.cleared` | `world, planet` (id, "" the first one), `stage` (0 the first): the players have got the better of a planet, once per level |
