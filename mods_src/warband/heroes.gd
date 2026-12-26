@@ -35,8 +35,8 @@ const KNOWN := {
 		"fields": {}, "instant": false, "trigger": "spear_throw",
 		# The spear flies on through whatever it kills and sticks in the first that lives: the tough go before the light,
 		# and once it is thrown and his mana is gone everybody goes in.
-		"screen": true, "fan": 1.2, "front": 8, "jink": 0.5, "patience": 5.5, "volley": 0.9,
-		"sends": {Kind.Role.FRONT: 1.8, Kind.Role.BRUTE: 1.6, Kind.Role.SHOOT: 1.3}},
+		"screen": true, "fan": 1.2, "front": 6, "jink": 0.5, "patience": 5.5, "volley": 1.3,
+		"sends": {Kind.Role.FRONT: 1.4, Kind.Role.BRUTE: 1.3, Kind.Role.SHOOT: 1.1}},
 	# Guns that never miss what they point at, and a mortar for whoever bunches up. Slow to turn round.
 	"hex": {"answers": ["mortar_shot"], "mana": 0.1, "room": 5.5, "ring": 19.0, "keep": 16.0, "behind": 1.0, "novas": {},
 		"fields": {}, "instant": true, "trigger": "twin_guns",
@@ -49,7 +49,7 @@ const KNOWN := {
 		"novas": {"ignition": 10.0}, "fields": {"blood_sea": [18.0, 15.0]}, "instant": true, "trigger": "artery",
 		# Shooters on every side of her, so that one sweep of the beam never gets two, and one volley after another: up there she
 		# has all the room to dodge. The rest let her spend her mana, and those who only bite are of little use.
-		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 0.8, "soars": 12.0,
+		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 1.2, "soars": 12.0,
 		"sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.6}},
 }
 
@@ -87,7 +87,7 @@ static func judged(p: Player) -> Dictionary:
 				out.ring = maxf(reach + 5.0, 9.0)
 				out.keep = 14.0
 	if float(p.stats.get("flight", 0.0)) > 0.0:
-		out.merge({"fan": PI, "patience": 6.0, "volley": 1.0, "soars": 12.0, "sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6}}, true)
+		out.merge({"fan": PI, "patience": 6.0, "volley": 1.2, "soars": 12.0, "sends": {Kind.Role.BITE: 0.6, Kind.Role.BRUTE: 0.6}}, true)
 	elif out.instant:
 		out.merge({"fan": 2.0, "patience": 3.0, "sends": {Kind.Role.FRONT: 1.7}}, true)
 	return out

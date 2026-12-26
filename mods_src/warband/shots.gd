@@ -14,8 +14,8 @@ const SCATTER := 1.0
 ## many times its usual speed: whoever sees it coming still has the time to step aside. At one who soars everything is
 ## thrown harder yet: it has the longest way to go.
 const THERE_IN := 0.7
-const HARDEST := 1.8
-const HARDEST_UP := 2.5
+const HARDEST := 1.4
+const HARDEST_UP := 1.8
 ## No blow on the ground is brought down farther ahead of the hero than this, metres, and it is meant for this share of
 ## its windup: the hero turns when the warning appears.
 const MOST_AHEAD := 7.0

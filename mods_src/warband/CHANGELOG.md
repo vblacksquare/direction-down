@@ -6,10 +6,11 @@ For the game 0.5.0 and newer (mod API 1.30).
 
 - A hero who flies higher than 12 m no longer has the warband standing in her beam: everybody runs out of its reach, follows her
   there, and shoots from there. When she is out of mana they come back.
-- Shots hit more: from afar they fly up to 1.8 times as fast, at a hero high up 2.5 times. Wisps hit one who runs in a circle with
-  36% of their shots instead of 21%.
+- Shots hit more: from afar they fly up to 1.4 times as fast, at a hero high up 1.8 times.
 - Boulders and brine burst in the air beside a hero who flies.
-- Ruda gets a volley every 0.8 s instead of every 1.5 s.
+- Ruda gets a volley every 1.2 s instead of every 1.5 s.
+- Navij is pressed less: 6 of a squad at him at once instead of 8, a volley every 1.3 s instead of every 0.9 s, and fewer shields,
+  heavy ones and shooters are sent against him.
 - What dives at a hero in the air is no longer turned away to the ground below her, and nobody shells the ground or blinks there.
 - Navij has lightning while his spear is away: he is rushed when there is no mana for it either.
 - Levels raise the numbers of an ability one by one: the warband goes by the reach and the radius themselves.
