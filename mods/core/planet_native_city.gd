@@ -77,7 +77,7 @@ const AIR := {
 }
 
 ## A few of their beasts, kept in the yards: the army does the rest.
-const FAUNA := {"spider": 0.22, "golem": 0.16, "wisp": 0.2}
+const FAUNA := {"spider": 0.22, "golem": 0.16, "wisp": 0.067}
 
 const AMBIENCE := ["planet", "city_night", "city_bell", "city_beast", "ruins", "height", "underwater", "border",
 	"stone", "collapse", "howl", "metal"]
