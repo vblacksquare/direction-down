@@ -157,6 +157,8 @@ func _bite(turn: EnemyTurn, kind: Kind, seat: Dictionary, squad: Squad, foe: Foe
 			and not foe.open:
 		memory.warband_fled = now + HURT_TIME
 	if float(memory.get("warband_fled", 0.0)) > now or squad.phase == Squad.Phase.REGROUP:
+		if _hide(turn, squad.mender, foe):
+			return true
 		turn.direction = _round(turn, foe, seat.angle, ring + CLEAR)
 		if turn.distance < ring:
 			turn.facing = Vector3.ZERO

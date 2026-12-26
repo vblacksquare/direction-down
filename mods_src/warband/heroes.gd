@@ -3,8 +3,8 @@ extends RefCounted
 ## it is safe to rush them. The game's own heroes are described here; any other is judged by its abilities, and its mod
 ## may say better with the hook "warband.hero".
 ##
-## answers: the abilities that punish a rush. While every one of them is away (thrown, reloading, on its cooldown) the
-##   hero is open, and the warband goes in without waiting for its ring to close.
+## answers: the abilities that punish a rush. While every one of them is away (thrown, reloading, on its cooldown, or there is no
+##   mana for it) the hero is open, and the warband goes in without waiting for its ring to close.
 ## mana: below this share of their mana the hero is open as well; 0 for one who fights without it.
 ## room: metres between two of the warband: how wide the hero's blows are.
 ## ring: metres at which the melee gathers before it strikes.
@@ -30,11 +30,11 @@ extends RefCounted
 const Kind := preload("kind.gd")
 
 const KNOWN := {
-	# One spear, and it goes through everybody in a line. Without it he has only his hands.
-	"navij": {"answers": ["spear_throw"], "mana": 0.0, "room": 4.0, "ring": 11.0, "keep": 17.0, "behind": 0.35, "novas": {},
+	# One spear, and it goes through everybody in a line. Without it he has the lightning of his dead hand, while his mana lasts.
+	"navij": {"answers": ["spear_throw", "hand_bolt"], "mana": 0.0, "room": 4.0, "ring": 11.0, "keep": 17.0, "behind": 0.35, "novas": {},
 		"fields": {}, "instant": false, "trigger": "spear_throw",
 		# The spear flies on through whatever it kills and sticks in the first that lives: the tough go before the light,
-		# and once it is thrown everybody goes in.
+		# and once it is thrown and his mana is gone everybody goes in.
 		"screen": true, "fan": 1.2, "front": 8, "jink": 0.5, "patience": 5.5, "volley": 0.9,
 		"sends": {Kind.Role.FRONT: 1.8, Kind.Role.BRUTE: 1.6, Kind.Role.SHOOT: 1.3}},
 	# Guns that never miss what they point at, and a mortar for whoever bunches up. Slow to turn round.

@@ -159,10 +159,10 @@ func carried(id: String) -> String:
 	return ""
 
 
-## A number of an ability at the level the player has it, `known` if it has no such number.
+## A number of an ability at the level that number stands at (levels raise them one by one), `known` if it has no such.
 func number(id: String, name: String, known: float) -> float:
 	var def: AbilityDef = Content.abilities.get(id)
-	return def.upgrade(name, player.level_of(id)) if def and def.upgrades.has(name) else known
+	return def.upgrade(name, player.level_of(id, name)) if def and def.upgrades.has(name) else known
 
 
 ## The ground an ability spoils (Heroes "fields") as [radius, seconds], [] for none. One that a shard has changed spoils as
@@ -189,11 +189,17 @@ func ready_in(id: String) -> float:
 	return 0.0 if int(state[0]) > 0 else maxf(float(state[1]), 0.01)
 
 
+## Whether an ability is away for more than a moment, or there is no mana for it.
+func _spent(id: String) -> bool:
+	var def: AbilityDef = Content.abilities.get(carried(id))
+	return ready_in(id) > NEARLY or (def != null and player.mana < Abilities.cost_of(def, player.stats))
+
+
 func _judge() -> void:
 	var mana := player.mana / maxf(float(player.stats.get("max_mana", 1.0)), 1.0)
 	open = float(profile.mana) > 0.0 and mana < float(profile.mana)
 	if not open and not (profile.answers as Array).is_empty():
-		open = (profile.answers as Array).all(func(id: String) -> bool: return ready_in(id) > NEARLY)
+		open = (profile.answers as Array).all(_spent)
 	nova = 0.0
 	for id: String in profile.novas:
 		if ready_in(id) <= NEARLY:

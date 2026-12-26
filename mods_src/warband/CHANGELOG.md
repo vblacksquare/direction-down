@@ -2,15 +2,18 @@
 
 ## 1.3.0
 
-For the game 0.4.0 and newer (mod API 1.29).
+For the game 0.5.0 and newer (mod API 1.30).
 
 - A hero who flies higher than 12 m no longer has the warband standing in her beam: everybody runs out of its reach, follows her
   there, and shoots from there. When she is out of mana they come back.
 - Shots hit more: from afar they fly up to 1.8 times as fast, at a hero high up 2.5 times. Wisps hit one who runs in a circle with
-  36% of their shots instead of 21%, and seven of them a hero who dances about 18 m up 14 times in 40 s instead of 5.
+  36% of their shots instead of 21%.
 - Boulders and brine burst in the air beside a hero who flies.
 - Ruda gets a volley every 0.8 s instead of every 1.5 s.
-- What dives at a hero in the air is no longer turned away to the ground below her.
+- What dives at a hero in the air is no longer turned away to the ground below her, and nobody shells the ground or blinks there.
+- Navij has lightning while his spear is away: he is rushed when there is no mana for it either.
+- Levels raise the numbers of an ability one by one: the warband goes by the reach and the radius themselves.
+- Elites are as big as they look: they do not skip aside, others hide behind them, and the hurt run to the one who mends.
 
 ## 1.2.0
 

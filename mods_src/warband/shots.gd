@@ -122,8 +122,12 @@ func telegraphed(ctx: Dictionary) -> void:
 	var t: Dictionary = ctx.telegraph
 	if ctx.cancel or int(ctx.enemy) < 0 or t.get("friendly", false):
 		return
-	var at: Vector3 = t.points[0]
-	bring_down(ctx.world, t, mind.nearest_foe(at))
+	var foe := mind.nearest_foe(t.points[0])
+	# Far below a hero who soars it would hit nobody, and take whoever steps out of it into their reach.
+	if foe != null and foe.soaring and t.shape == "circle" and foe.height > (Content.enemy_attacks[t.attack] as EnemyAttackDef).reach_up:
+		ctx.cancel = true
+		return
+	bring_down(ctx.world, t, foe)
 
 
 ## Moves a blow that was meant for where `foe` stands to where they will be as it lands.

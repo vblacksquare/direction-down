@@ -48,8 +48,6 @@ const NATURES := {
 
 ## Beams that hang this high reach somebody high up; so do the attacks that say so themselves (EnemyAttackDef.air).
 const HIGH_BEAM := 3.5
-## Farther than this over the ground no blow on it reaches, metres.
-const OUT_OF_REACH := 3.0
 ## Farther than this from a boss of ordinary size a hero keeps off, metres.
 const KEEPS_OFF := 7.0
 ## What an attack is worth that never hits, and how much more one is that always does.
@@ -227,14 +225,14 @@ func _choose(turn: EnemyTurn, head: Dictionary, nature: Dictionary, foe: Foe) ->
 ## How well an attack suits where the hero will be when it lands: 0 if it cannot reach them.
 func _fit(turn: EnemyTurn, def: EnemyAttackDef, foe: Foe) -> float:
 	var world := turn.world
-	var big := world.enemies.scale_of(turn.enemy) if def.at == "self" and def.shape not in ["leap", "dive", "vines", "summon", "volley"] else 1.0
+	var big := world.enemies.scale_of(turn.enemy) if def.grows and def.at == "self" and def.shape not in ["leap", "dive", "vines", "summon", "volley"] else 1.0
 	# Whoever hangs right over it is far from it all the same, for what reaches up there.
 	var away := maxf(turn.distance, foe.at.y - turn.position.y) if def.air else turn.distance
 	if away < def.min_range * big or turn.distance > def.max_range * big:
 		return 0.0
 	var there := foe.ahead(def.windup * Shots.GROUND_SHARE)
 	var far := Vector2(there.x - turn.position.x, there.z - turn.position.z).length()
-	var high := there.y - world.level.height_at(there.x, there.z) > OUT_OF_REACH
+	var high := there.y - world.level.height_at(there.x, there.z) > def.reach_up
 	var fleeing := far > turn.distance + 2.5
 	if def.shape == HURL or def.shape == "volley":
 		return _fit_thrown(turn, def, far, high, fleeing)
