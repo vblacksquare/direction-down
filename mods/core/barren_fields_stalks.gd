@@ -8,7 +8,7 @@ const StalkShader := preload("barren_fields_stalk.gdshader")
 const MODELS: Array[String] = ["res://mods/core/models/barren_fields/stalk_a.glb",
 	"res://mods/core/models/barren_fields/stalk_b.glb"]
 ## Stalks along a row, metres apart.
-const SPACING := 0.72
+const SPACING := 0.55
 const SEEN := 170.0
 ## Seconds the field takes to lie down.
 const FALL := 1.6

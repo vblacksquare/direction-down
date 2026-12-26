@@ -67,8 +67,8 @@ void vertex() {
 
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 stem = mix(vec3(0.19, 0.15, 0.11), vec3(0.62, 0.6, 0.48), smoothstep(0.0, 0.6, h));
-	vec3 head = vec3(0.7, 0.66, 0.58);
+	vec3 stem = mix(vec3(0.14, 0.11, 0.08), vec3(0.4, 0.38, 0.29), smoothstep(0.05, 0.75, h));
+	vec3 head = vec3(0.56, 0.52, 0.44);
 	colour = mix(stem, head, COLOR.r) * (0.82 + 0.36 * INSTANCE_CUSTOM.y);
 }
 
@@ -78,5 +78,5 @@ void fragment() {
 	ALBEDO = weathered(colour, world_pos, nrm.y);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.15;
-	BACKLIGHT = colour * 0.25;
+	BACKLIGHT = colour * 0.15;
 }

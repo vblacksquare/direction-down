@@ -1221,13 +1221,16 @@ def stalk(seed):
     lb.sweep(m, pts, [0.03, 0.022, 0.018, 0.017], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
     hook = [(0.0, 1.0, 0.0), (0.0, top, 0.07), (0.0, top - 0.02, 0.17), (0.0, top - 0.16, 0.21)]
     lb.sweep(m, hook, [0.02, 0.05, 0.042, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (1.0, 1.0, 0.0))
+    # Two dry blades, thin and hanging.
     for k in range(2):
         a = rng.uniform(0.0, 6.28)
-        y = 0.3 + 0.28 * k
-        tip = (0.3 * math.cos(a), y - 0.06, 0.3 * math.sin(a))
-        ids = [m.vert((0.0, y, 0.0), col(0.0, y)), m.vert((0.12 * math.cos(a + 0.4), y + 0.12, 0.12 * math.sin(a + 0.4)), col(0.0, y)),
-               m.vert(tip, col(0.0, y))]
-        m.tri(*ids, "bf_stalk")
+        y = 0.36 + 0.3 * k
+        out = (math.cos(a), math.sin(a))
+        ids = [m.vert((0.0, y - 0.025, 0.0), col(0.0, y)), m.vert((0.0, y + 0.025, 0.0), col(0.0, y)),
+               m.vert((0.11 * out[0], y + 0.05, 0.11 * out[1]), col(0.0, y)),
+               m.vert((0.2 * out[0], y - 0.2, 0.2 * out[1]), col(0.0, y))]
+        m.tri(ids[0], ids[2], ids[1], "bf_stalk")
+        m.tri(ids[0], ids[3], ids[2], "bf_stalk")
     for i, v in enumerate(m.v):
         m.col[i] = (m.col[i][0], min(max(v[1] / top, 0.0), 1.0), 0.0)
     return m
