@@ -14,6 +14,8 @@ const VOLLEYS := {"rotten_treant": ["treant_spit"], "drowned_keeper": ["keeper_f
 	"guardian": ["guardian_hurl", "guardian_coals"], "pawnbroker": ["pawn_coins"],
 	"hollow_pillar": ["pillar_throw", "pillar_hurl"]}
 	"salt_colossus": ["salt_volley"]}
+	"storm_windborne": ["storm_scraps", "storm_scraps_torn", "storm_scraps_bare"],
+	"guardian": ["guardian_hurl", "guardian_coals"], "pawnbroker": ["pawn_coins"]}
 ## How high and how far off the flying hero is, metres.
 const UP := 22.0
 const OFF := 24.0
