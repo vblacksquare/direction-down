@@ -85,7 +85,7 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], r
 	var trails := _trails(layout, field, cn, nodes, rng)
 	_carve(layout, field, flat, cn, paths, run_seed)
 	_slabs(layout, field, cn, paths, rng)
-	layout.set_meta("mire", {"nodes": nodes, "paths": paths, "trails": trails})
+	layout.set_meta("mire", {"seed": run_seed, "nodes": nodes, "paths": paths, "trails": trails})
 
 
 ## Where the net has its islets: the landing, the boss's site, every great thing of the level, and a shaken grid between

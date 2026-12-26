@@ -3,6 +3,8 @@ extends RefCounted
 ## Its firm paths are laid over the generator's level by warm_mire_land.gd.
 
 const Land := preload("warm_mire_land.gd")
+const Dress := preload("warm_mire_dress.gd")
+const Lights := preload("warm_mire_lights.gd")
 
 const ID := "warm_mire"
 const DIR := "level/warm_mire"
@@ -37,7 +39,132 @@ const RULES := {
 }
 
 
+## Warm and tired: a yellow grey dusk, black water, the steam lying on it. Sight is short along the ground and long
+## over the steam.
+const AIR := {
+	"fog_color": Color(0.42, 0.39, 0.29),
+	"fog_end": 850.0,
+	"fog_max": 0.9,
+	"fog_color_lost": Color(0.2, 0.17, 0.11),
+	"mist_color": Color(0.66, 0.61, 0.46),
+	"mist_density": 0.016,
+	"mist_height": 7.0,
+	"mist_falloff": 0.45,
+	"low_mist": 0.34,
+	"low_mist_top": 0.7,
+	"low_mist_color": Color(0.44, 0.39, 0.28),
+	"border_color": Color(0.45, 0.41, 0.3),
+	"sun_pitch": -10.0,
+	"sun_yaw": 40.0,
+	"sun_color": Color(0.96, 0.82, 0.63),
+	"sun_energy": 1.7,
+	"ambient_energy": 2.5,
+	"shadow_opacity": 0.85,
+	"fill_energy": 0.5,
+	"fill_color": Color(0.62, 0.62, 0.5),
+	"saturation": 0.8,
+	"contrast": 1.04,
+	"tint": Color(1.0, 1.0, 0.95),
+	"sky_zenith": Color(0.12, 0.12, 0.11),
+	"sky_horizon": Color(0.55, 0.49, 0.33),
+	"sky_ground": Color(0.24, 0.2, 0.13),
+	"sky_cloud": Color(0.34, 0.29, 0.2),
+	"sky_sun": Color(1.0, 0.72, 0.38),
+	"sky_glow": Color(0.86, 0.6, 0.28, 0.55),
+	"sky_glow_height": 0.07,
+	"cloud_cover": 0.62,
+	"planet_radius": 0.2,
+	"planet_dark": Color(0.09, 0.075, 0.05),
+	"planet_light": Color(0.52, 0.4, 0.24),
+	"planet_land": Color(0.3, 0.2, 0.12),
+	"planet_air": Color(0.7, 0.52, 0.28),
+	"water_color": Color(0.035, 0.03, 0.016),
+	"water_clarity": 0.3,
+	"water_waves": 0.2,
+	"water_foam": 0.0,
+	"water_flow": 0.0,
+	"rock_color": Color(0.2, 0.18, 0.14),
+	"structure_color": Color(0.16, 0.15, 0.12),
+	"meadow_green": Color(0.16, 0.175, 0.095),
+	"meadow_moss": Color(0.175, 0.15, 0.075),
+	"meadow_dry": Color(0.31, 0.27, 0.16),
+	"soil_color": Color(0.1, 0.085, 0.062),
+	"grass_amount": 0.75,
+	"cloud_depth": 0.25,
+	"paving_stone": Color(0.72, 0.74, 0.7),
+	"paving_dust": 0.7,
+	"paving_grey": 0.2,
+}
+
+## What the steam hides: what leaps, what drags under, what crawls. No wisp: a light in this bog is something else.
+const FAUNA := {"spider": 0.6, "golem": 0.3, "coast_hopper": 0.7, "coast_grabber": 0.5}
+
+const AMBIENCE := ["planet", "water", "insects", "growth", "ruins", "height", "underwater", "border", "surfacing", "bird",
+	"stone", "howl", "beast", "mire_breath", "mire_bubbles"]
+const LIFE := ["mire_midges", "mire_motes", "duskmoth", "farwing"]
+
+
 static func register(api: ModApi) -> void:
 	# Out of the journey until the orchestrator puts it on the route.
-	api.planet({"id": ID, "journey_order": -1, "rules": RULES, "common_pieces": false, "tide": TIDE,
-		"shape": Land.shape})
+	api.planet({"id": ID, "journey_order": -1, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
+		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
+		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.7}, "shape": Land.shape})
+	api.level_blocks(DIR + "/scenes", ID)
+	_surroundings(api)
+	api.on("level.dressed", Dress.dress)
+	Lights.register(api, ID)
+	_moods(api)
+	_records(api)
+
+
+static func _moods(api: ModApi) -> void:
+	# The planet as it is: a yellow-grey dusk.
+	api.planet_mood({"id": "mire_dusk", "planet": ID})
+	# A pale morning: the steam stands thick, and only what is tall stands out of it.
+	api.planet_mood({"id": "mire_pale", "planet": ID, "weather": {"clear": 4.0, "rain": 3.0},
+		"air": {"low_mist": 0.55, "low_mist_top": 1.5, "low_mist_color": Color(0.52, 0.53, 0.47),
+			"fog_color": Color(0.44, 0.46, 0.42), "mist_color": Color(0.69, 0.71, 0.66), "mist_density": 0.021,
+			"border_color": Color(0.53, 0.55, 0.5), "sun_pitch": -18.0, "sun_color": Color(0.87, 0.89, 0.86),
+			"sun_energy": 1.35, "ambient_energy": 2.3, "sky_zenith": Color(0.22, 0.25, 0.25),
+			"sky_horizon": Color(0.62, 0.63, 0.56), "sky_cloud": Color(0.51, 0.53, 0.48),
+			"sky_glow": Color(0.75, 0.72, 0.55, 0.35), "cloud_cover": 0.75, "saturation": 0.72,
+			"tint": Color(0.97, 1.0, 0.98), "water_color": Color(0.035, 0.04, 0.03)}})
+	# The last of the light: brown-red along the rim, the bog goes dark and the lights are seen from far.
+	api.planet_mood({"id": "mire_ember", "planet": ID, "weather": {"clear": 6.0, "storm": 1.0},
+		"air": {"sun_pitch": -6.0, "sun_color": Color(1.0, 0.66, 0.45), "sun_energy": 1.3, "ambient_energy": 2.0,
+			"fog_color": Color(0.22, 0.15, 0.11), "mist_color": Color(0.4, 0.29, 0.22), "low_mist": 0.3,
+			"low_mist_color": Color(0.23, 0.17, 0.13), "border_color": Color(0.23, 0.15, 0.11),
+			"sky_zenith": Color(0.04, 0.04, 0.06), "sky_horizon": Color(0.35, 0.2, 0.13),
+			"sky_cloud": Color(0.16, 0.1, 0.08), "sky_sun": Color(1.0, 0.5, 0.25),
+			"sky_glow": Color(0.9, 0.38, 0.15, 0.7), "cloud_cover": 0.5, "fill_color": Color(0.42, 0.45, 0.62),
+			"fill_energy": 0.7, "tint": Color(1.0, 0.96, 0.94), "water_color": Color(0.028, 0.02, 0.014)}})
+
+
+## One record found on arriving, and one the stone of the ancients gives after the story's own.
+static func _records(api: ModApi) -> void:
+	api.record({"id": "warm_water", "found_by": "planet:" + ID, "order": 300, "needs": {"planets": [ID]}})
+	api.record({"id": "stone_mire_lights", "found_by": "object:record_stone", "order": 301,
+		"needs": {"planets": [ID]}})
+
+
+static func _surroundings(api: ModApi) -> void:
+	# The bog breathes out, and bubbles come up through it.
+	api.sound({"id": "call_mire_breath", "files": [DIR + "/sounds/breath_01.wav", DIR + "/sounds/breath_02.wav",
+		DIR + "/sounds/breath_03.wav"],
+		"volume_db": -8.0, "bus": "Ambience", "pitch_random": 0.08, "volume_random_db": 2.0, "max_voices": 1})
+	api.sound({"id": "call_mire_bubbles", "files": [DIR + "/sounds/bubbles_01.wav", DIR + "/sounds/bubbles_02.wav",
+		DIR + "/sounds/bubbles_03.wav"], "volume_db": -14.0, "bus": "Ambience", "pitch_random": 0.15,
+		"volume_random_db": 3.0, "max_voices": 2})
+	api.ambience({"id": "mire_breath", "kind": AmbienceDef.CALL, "sound": "call_mire_breath", "weight": 0.8,
+		"cooldown": 42.0, "distance": Vector2(30.0, 90.0), "height": Vector2(-2.0, 0.0), "planets": [ID]})
+	api.ambience({"id": "mire_bubbles", "kind": AmbienceDef.CALL, "sound": "call_mire_bubbles", "places": ["water"],
+		"weight": 2.2, "cooldown": 9.0, "distance": Vector2(5.0, 16.0), "height": Vector2(-1.0, 0.0), "planets": [ID]})
+	api.ambient_life({"id": "mire_midges", "kind": LifeDef.SWARM, "model": "res://mods/core/models/life/mote.glb",
+		"count": 70, "places": ["water", "growth"], "not_weather": ["rain", "storm"], "speed": 1.4,
+		"color": Color(0.1, 0.08, 0.05), "height": Vector2(0.3, 1.6), "size": Vector2(0.4, 0.8), "fades": 0.8,
+		"planets": [ID]})
+	# What the bog breathes out: slow warm motes going up.
+	api.ambient_life({"id": "mire_motes", "kind": LifeDef.DRIFT, "model": "res://mods/core/models/life/mote.glb",
+		"count": 60, "speed": 0.3, "color": Color(0.62, 0.52, 0.3), "height": Vector2(0.1, 2.2),
+		"size": Vector2(0.4, 0.9), "rise": 0.5, "planets": [ID]})
