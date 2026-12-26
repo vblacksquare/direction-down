@@ -301,10 +301,10 @@ func _check_hex() -> void:
 		_check_near("level %d: a round of the guns" % level, _lost(e), 9.0 + 1.8 * more, 0.01)
 		_world.enemies.hp[e] = 1000.0
 		_tick(p, ["rail_shot"])
-		_check_near("... the rail is back in", float(p.ability_state.rail_shot[1]), 1.6 - 0.08 * more, 0.03)
+		_check_near("... the rail is back in", float(p.ability_state.rail_shot[1]), 1.6 - 0.04 * more, 0.03)
 		_run(p, 0.3)
 		_check_near("... it deals", _lost(e), 70.0 + 14.0 * more, 0.01)
-		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), 3.0 + 0.5 * more, 0.3)
+		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), 3.0 + 0.2 * more, 0.1)
 		_world.enemies.clear()
 
 		p.mana = p.stats.max_mana
@@ -316,7 +316,7 @@ func _check_hex() -> void:
 		_world.enemies.pos[close] = at + Vector3(1.0, 0.0, 0.0)
 		_world.enemies.pos[aside] = _on_ground(at + Vector3(5.5, 0.0, 0.0))
 		_tick(p, ["mortar_shot"])
-		_check_near("... the mortar is back in", float(p.ability_state.mortar_shot[1]), 6.0 - 0.4 * more, 0.05)
+		_check_near("... the mortar is back in", float(p.ability_state.mortar_shot[1]), 6.0 - 0.2 * more, 0.05)
 		var slowed := 0.0
 		for i in 240:
 			_tick(p)
