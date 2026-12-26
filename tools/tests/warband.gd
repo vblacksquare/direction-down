@@ -722,11 +722,18 @@ func _check_boss_chain() -> void:
 func _check_every_boss() -> void:
 	var bosses := _world.enemies.defs.filter(func(d: EnemyDef) -> bool: return not d.boss.is_empty() and d.warband and d.id != "pawnbroker")
 	for id: String in bosses.map(func(d: EnemyDef) -> String: return d.id):
+		var def: EnemyDef = Content.enemies[id]
+		var has := {}
+		for phase: Dictionary in def.boss.get("phases", []):
+			for attack: String in phase.get("attacks", []):
+				has[attack] = true
+		# A mini-boss has few, and one of them may be for whoever comes close.
+		var least := mini(2 if def.is_mini() else 3, has.size())
 		for hero: String in ["navij", "hex", "ruda"]:
 			var all := {}
 			for health: float in [1.0, 0.6, 0.25]:
 				all.merge(_fight(id, hero, 9.0, 10.0, 0.0, health))
-			_check("%s against %s (%s)" % [id, hero, ", ".join(all.keys())], all.size() >= 3, true)
+			_check("%s against %s (%s)" % [id, hero, ", ".join(all.keys())], all.size() >= least, true)
 
 
 ## The boss of a mod chooses among its own attacks: kept 20 m off, the Pawnbroker draws her curves and throws her coins as well.
