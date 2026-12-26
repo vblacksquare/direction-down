@@ -301,11 +301,11 @@ def imp(obj, out_dir):
               (0.17, gather),
               (0.28, {"bob": 0.16, "spring": 1.0, "lean": 0.1, "head": 0.05, "arm_r": 0.5, "fore_r": 0.6,
                       "arm_l": 1.9, "fore_l": 0.7, "in_l": -0.3, "back": 0.9, "flare": 0.6, "lunge": 0.14}),
-              (0.36, {"bob": 0.1, "tuck": 0.6, "lean": -0.34, "head": 0.25, "arm_r": -0.3, "in_r": 0.95,
-                      "fore_r": -1.5, "arm_l": 0.85, "in_l": 0.55, "fore_l": 0.1, "back": 1.0, "flare": 0.9,
+              (0.36, {"bob": 0.1, "tuck": 0.6, "lean": -0.34, "head": 0.25, "arm_r": -0.55, "in_r": -0.05,
+                      "fore_r": -0.45, "arm_l": 1.15, "in_l": 0.2, "fore_l": 0.1, "back": 1.0, "flare": 0.9,
                       "lunge": 0.34}),
-              (0.5, {"crouch": 0.1, "lean": -0.42, "head": 0.3, "arm_r": -0.5, "in_r": 1.1, "fore_r": -1.7,
-                     "low_r": 0.3, "arm_l": 0.3, "in_l": 0.7, "back": 0.6, "droop": 0.3, "lunge": 0.3}),
+              (0.5, {"crouch": 0.1, "lean": -0.42, "head": 0.3, "arm_r": -1.2, "in_r": 0.0, "fore_r": -0.4,
+                     "low_r": 0.3, "arm_l": 0.55, "in_l": 0.25, "back": 0.6, "droop": 0.3, "lunge": 0.3}),
               (0.8, {})]
     # bursts up out of the earth head first, comes down on its toes, shakes its ears and looks about
     burst = [(0.0, {"rise": -1.7, "spin": 2.6, "arm_r": 0.3, "arm_l": 2.4, "back": 1.0, "spring": 0.8}),
@@ -330,7 +330,7 @@ def imp(obj, out_dir):
                    "arm_l": -0.65, "low_l": -0.9, "leg_l": 1.05, "leg_r": 0.8, "droop": 0.7, "lunge": -0.28})]
 
     # the warning before it jumps: down low, ears flat, quivering
-    crouched = {"crouch": 0.18, "lean": -0.46, "head": 0.55, "arm_r": -0.55, "low_r": 0.75, "fore_r": 0.45, "arm_l": -0.45,
+    crouched = {"crouch": 0.18, "lean": -0.46, "head": 0.55, "arm_r": -0.1, "low_r": 1.35, "fore_r": 0.2, "arm_l": -0.35,
                 "back": 0.75, "droop": -0.2, "lunge": -0.12}
     crouch = [(0.0, {}),
               (0.16, crouched),

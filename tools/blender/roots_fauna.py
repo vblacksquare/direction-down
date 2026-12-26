@@ -4,8 +4,8 @@ build_models.py.
 The forest's own, in the same shapes as the first planet's fauna: chipped round masses, a face with a mood, a few calm
 natural colours and one light, the eyes. The shaggy is a walking thicket: a great ragged crown of leaves that is its
 head, pale round eyes deep in it, a body like weathered wood with a belly, arms that reach the ground with branches
-grown through the wrists, and broad feet. The rootling is a thin long-limbed thing under a hood of bark and dead leaf,
-crouched on its toes with one hand up, its ears out to the sides.
+grown through the wrists, and broad feet. The rootling is a thin sharp-jointed thing under a tall hood and cape of bark and
+dead leaf, perched on the toes of one foot with a hand over its head, its ears swept back.
 
 Every part is tagged with the bone that moves it (army.Kit), and army.RIGS keeps each model's joints for
 roots_fauna_anim.py, which bakes their animations.
@@ -20,6 +20,7 @@ from army import Kit, mottle
 SKIN = "roots_skin"
 LEAF = "roots_leaf"
 LEAF_LIGHT = "roots_leaf_light"
+LEAF_MID = "roots_leaf_mid"
 WOOD = "roots_wood"
 DARK = "roots_dark"
 EYE = "roots_eye"
@@ -29,21 +30,24 @@ DEAD = "roots_dead_leaf"
 BARK = "roots_bark"
 FIBRE = "roots_fibre"
 IMP_EYE = "roots_imp_eye"
+HOLLOW = "roots_hollow"
 
 # Linear RGB and emission, added to build_models.MATERIALS.
 MATERIALS = {
     SKIN: ((0.3, 0.29, 0.215), 0.0),
-    LEAF: ((0.085, 0.17, 0.05), 0.0),
-    LEAF_LIGHT: ((0.23, 0.34, 0.075), 0.0),
+    LEAF: ((0.04, 0.085, 0.033), 0.0),
+    LEAF_LIGHT: ((0.34, 0.46, 0.09), 0.0),
+    LEAF_MID: ((0.12, 0.21, 0.052), 0.0),
     WOOD: ((0.17, 0.095, 0.045), 0.0),
     DARK: ((0.02, 0.028, 0.022), 0.0),
     EYE: ((1.0, 0.8, 0.3), 1.0),
-    HIDE: ((0.42, 0.24, 0.16), 0.0),
-    HOOD: ((0.7, 0.42, 0.16), 0.0),
-    DEAD: ((0.25, 0.135, 0.05), 0.0),
+    HIDE: ((0.5, 0.34, 0.27), 0.0),
+    HOOD: ((0.62, 0.38, 0.14), 0.0),
+    DEAD: ((0.3, 0.125, 0.035), 0.0),
     BARK: ((0.12, 0.08, 0.05), 0.0),
     FIBRE: ((0.55, 0.36, 0.17), 0.0),
     IMP_EYE: ((0.6, 1.0, 0.16), 1.15),
+    HOLLOW: ((0.002, 0.003, 0.002), 0.0),
 }
 
 UP = Vector((0.0, 0.0, 1.0))
@@ -198,63 +202,65 @@ def shaggy(m):
     head = Vector((0.0, 0.12, 2.06))
     k.joints["head"] = head
     k.part("head")
-    k.rock((0.63, 0.52, 0.43), head + Vector((0, -0.06, 0.05)), LEAF, seed=21, cuts=4, rough=0.06)
-    # the face: a hollow of dark in the leaves, the eyes standing out of it
-    k.rock((0.42, 0.14, 0.25), head + Vector((0, 0.37, -0.02)), DARK, seed=3, cuts=2, rough=0.02)
+    k.rock((0.5, 0.45, 0.27), head + Vector((0, -0.07, 0.17)), LEAF_MID, seed=21, cuts=3, rough=0.04)
+    k.rock((0.55, 0.48, 0.09), head + Vector((0, -0.05, 0.11)), DARK, seed=8, cuts=2, rough=0.02)  # under its hat
+    # the face: a hollow of dark under the brim, the eyes standing out of it
+    k.rock((0.42, 0.14, 0.24), head + Vector((0, 0.36, -0.05)), DARK, seed=3, cuts=2, rough=0.02)
     for s in (-1.0, 1.0):
-        eye = head + Vector((s * 0.19, 0.505, 0.0))
-        k.stud(eye + Vector((0, -0.038, 0)), 0.165, 0.165, 0.04, BARK, sides=8)  # the lids round it
-        k.stud(eye, 0.135, 0.135, 0.055, EYE, sides=9)
-        k.stud(eye + Vector((-s * 0.02, 0.062, -0.004)), 0.038, 0.045, 0.02, DARK, sides=6)
-        # the brows: a heavy leaf slanting down to the middle over each eye: it frowns
-        _leaf(m, eye + Vector((s * 0.26, -0.01, 0.22)), eye + Vector((-s * 0.16, 0.08, 0.08)), 0.23, 0.1,
-              LEAF_LIGHT, (0, 1, 0.5))
-    k.horn([head + Vector((0, 0.48, -0.07)), head + Vector((0, 0.61, -0.13)), head + Vector((0, 0.6, -0.23))], 0.065,
+        eye = head + Vector((s * 0.18, 0.495, -0.04))
+        k.stud(eye + Vector((0, -0.038, 0)), 0.15, 0.14, 0.04, BARK, sides=8)  # the lids round it
+        k.stud(eye, 0.118, 0.105, 0.05, EYE, sides=9)
+        k.stud(eye + Vector((-s * 0.022, 0.056, -0.018)), 0.021, 0.025, 0.012, DARK, sides=5)
+        # a heavy lid of leaf over the top of each eye, slanting to the middle: old, and not pleased
+        _leaf(m, eye + Vector((s * 0.22, 0.015, 0.14)), eye + Vector((-s * 0.14, 0.085, 0.045)), 0.17, 0.08,
+              LEAF, (0, 1, 0.4))
+    k.horn([head + Vector((0, 0.47, -0.1)), head + Vector((0, 0.6, -0.17)), head + Vector((0, 0.59, -0.27))], 0.065,
            mat=WOOD, sides=4)  # the knot of wood it has for a nose
 
-    # ---------------------------------------------------- the crown, in bunches of its own, each to sway and to shed
-    def bunch(bone, at_angle, z, radius, length, down, width, mat, n=2, spread=34.0):
-        a = math.radians(at_angle)  # 0 is the front
-        out = Vector((math.sin(a), math.cos(a), 0.0))
-        c = head + Vector((out.x * radius, out.y * radius * 0.85, z))
-        k.joints.setdefault(bone, head + Vector((out.x * radius * 0.6, out.y * radius * 0.5, z)))
-        k.part(bone)
-        _tuft(m, c, out + Vector((0, 0, 0.12)), down, length, width, mat, n=n, spread=spread, thick=0.075)
+    # ---------------------------------------------------- the hat: a broad thatch of leaves in three layers, mossy on
+    # top and dark at the brim, which hangs past the brow all round
+    def around(angle, radius, z):  # 0 is the front
+        a = math.radians(angle)
+        return head + Vector((math.sin(a) * radius, math.cos(a) * radius * 0.84 - 0.02, z))
 
-    # the top row, light where the sky is
-    for a in (34, 107, 180, 253, 326):
-        bunch("crown_top", a, 0.3, 0.42, 0.42, 0.1, 0.33, LEAF_LIGHT, spread=40)
-    for a in (122, 238):
-        bunch("crown_top", a, 0.43, 0.16, 0.36, 0.02, 0.29, LEAF_LIGHT, spread=70)
-    for x, y, tall, way in ((-0.2, 0.06, 0.66, -0.35), (0.12, -0.14, 0.72, 0.25)):  # shoots standing out of it
-        root = head + Vector((x, y, 0.36))
+    def thatch(bone, angle, high, low, width, mat):
+        """One leaf of the hat from high = (radius, z) down to low."""
+        k.joints.setdefault(bone, around(angle, low[0] * 0.55, low[1] + 0.1))
+        k.part(bone)
+        out = around(angle, 1.0, 0.0) - around(angle, 0.0, 0.0)
+        _leaf(m, around(angle, *high), around(angle, *low), width, 0.07, mat, out + Vector((0, 0, 1.0)))
+
+    # the crown of it, where the moss is
+    for angle in (0, 60, 122, 180, 238, 300):
+        thatch("crown_top", angle, (0.02, 0.52), (0.55, 0.3), 0.46, LEAF_LIGHT)
+    for angle, bone in ((28, "crown_r"), (80, "crown_r"), (132, "crown_r"), (-28, "crown_l"), (-80, "crown_l"),
+                        (-132, "crown_l"), (180, "crown_b")):
+        thatch(bone, angle, (0.28, 0.42), (0.7, 0.14 - 0.03 * (abs(angle) % 3)), 0.46, LEAF_MID)
+    # the brim: short over the eyes, long and ragged at the sides and behind
+    for angle, bone, z, radius in ((-17, "shed_l", 0.1, 0.72), (17, "shed_r", 0.1, 0.72), (50, "shed_r", 0.0, 0.8),
+                                   (-50, "shed_l", 0.0, 0.8), (83, "shed_r", -0.17, 0.86),
+                                   (-83, "shed_l", -0.2, 0.86), (117, "shed_r", -0.24, 0.84),
+                                   (-117, "shed_l", -0.2, 0.84), (151, "shed_b", -0.2, 0.8),
+                                   (-151, "shed_b", -0.24, 0.8), (180, "shed_b", -0.28, 0.82)):
+        thatch(bone, angle, (0.45, 0.3), (radius, z), 0.4, LEAF)
+    for angle, bone, z in ((33, "shed_r", -0.14), (-33, "shed_l", -0.12), (66, "shed_r", -0.3), (-66, "shed_l", -0.26),
+                           (100, "shed_r", -0.34), (-100, "shed_l", -0.37), (134, "shed_r", -0.36),
+                           (-134, "shed_l", -0.33), (166, "shed_b", -0.38), (-166, "shed_b", -0.35)):
+        thatch(bone, angle, (0.55, 0.12), (0.8 if abs(angle) > 40 else 0.74, z), 0.17, LEAF)  # its ragged points
+    for x, y, tall, way in ((-0.2, 0.06, 0.68, -0.35), (0.12, -0.14, 0.73, 0.25)):  # shoots standing out of it
+        root = head + Vector((x, y, 0.4))
         tip = head + Vector((x + way * 0.4, y, tall))
         k.horn([root, tip], 0.055, mat=WOOD, sides=3)
         _tuft(m, root.lerp(tip, 0.8), (way, 0.1, 0.55), -0.02, 0.24, 0.17, LEAF_LIGHT, n=2, spread=70)
-    # the middle row, wider than the body
-    for a in (68, 116):
-        bunch("crown_r", a, 0.08, 0.6, 0.46, 0.14, 0.34, LEAF)
-        bunch("crown_l", -a, 0.08, 0.6, 0.46, 0.14, 0.34, LEAF)
-    for a in (157, 203):
-        bunch("crown_b", a, 0.05, 0.56, 0.48, 0.16, 0.36, LEAF)
-    # the ragged hem, hanging over the shoulders and down its chest like a beard
-    for a in (62, 112):
-        bunch("shed_r", a, -0.18, 0.55, 0.36, 0.26, 0.31, LEAF_LIGHT, spread=30)
-        bunch("shed_l", -a, -0.18, 0.55, 0.36, 0.26, 0.31, LEAF_LIGHT, spread=30)
-    for a in (160, 200):
-        bunch("shed_b", a, -0.2, 0.5, 0.36, 0.26, 0.32, LEAF)
+    # the beard under the face, and the tufts that close it in
     k.joints["beard"] = head + Vector((0.0, 0.35, -0.2))
     k.part("beard")
-    for x, tip, w, mat in ((-0.34, (-0.52, 0.38, -0.55), 0.3, LEAF_LIGHT), (-0.13, (-0.17, 0.53, -0.6), 0.34, LEAF),
-                           (0.11, (0.14, 0.54, -0.72), 0.36, LEAF_LIGHT),
-                           (0.4, (0.58, 0.34, -0.52), 0.28, LEAF_LIGHT)):
-        _leaf(m, head + Vector((x * 0.8, 0.4, -0.14)), head + Vector(tip), w, 0.1, mat, (0, 1, 0.3))
-    for x in (-0.44, 0.44):  # cheek tufts that close the face in
-        _leaf(m, head + Vector((x * 0.7, 0.32, 0.04)), head + Vector((x * 1.55, 0.4, -0.16)), 0.3, 0.09, LEAF,
+    for x, tip, w, mat in ((-0.34, (-0.52, 0.38, -0.55), 0.3, LEAF_MID), (-0.13, (-0.17, 0.53, -0.6), 0.34, LEAF),
+                           (0.11, (0.14, 0.54, -0.72), 0.36, LEAF_MID), (0.4, (0.58, 0.34, -0.52), 0.28, LEAF_MID)):
+        _leaf(m, head + Vector((x * 0.8, 0.4, -0.18)), head + Vector(tip), w, 0.1, mat, (0, 1, 0.3))
+    for x in (-0.44, 0.44):
+        _leaf(m, head + Vector((x * 0.7, 0.32, 0.02)), head + Vector((x * 1.55, 0.4, -0.2)), 0.3, 0.09, LEAF,
               (0, 1, 0.3))
-    for x in (-0.12, 0.13):  # a forelock between the brows
-        _leaf(m, head + Vector((x * 0.6, 0.3, 0.34)), head + Vector((x * 1.6, 0.6, 0.2)), 0.23, 0.085, LEAF,
-              (0, 0.6, 1))
 
     # ---------------------------------------------------- the arms
     for side, s in (("l", -1.0), ("r", 1.0)):
@@ -287,120 +293,171 @@ def shaggy(m):
     k.close()
 
 
+def _curve(table, v):
+    """table = [(v, value, ...), ...] by rising v: the values at `v`, eased along straight lines."""
+    for a, b in zip(table, table[1:]):
+        if v <= b[0]:
+            f = max(0.0, (v - a[0]) / (b[0] - a[0]))
+            return [x + (y - x) * f for x, y in zip(a[1:], b[1:])]
+    return list(table[-1][1:])
+
+
+def _knob(k, at, out, r, seed):
+    """A joint larger than the bones that meet in it, with a sharp end standing out of it."""
+    c, o = Vector(at), Vector(out).normalized()
+    k.rock((r, r, r), c, HIDE, seed=seed, cuts=3, rough=0.02, detail=1)
+    k.horn([c + o * r * 0.3, c + o * r * 1.9], r * 0.62, mat=HIDE, sides=4)
+
+
+def _wraps(k, m, p0, p1, r, ts, side):
+    """Bast wound round a bone in flat turns, with a loose end hanging from the first."""
+    a, b = Vector(p0), Vector(p1)
+    for i, t in enumerate(ts):
+        fat = r + 0.005 * (i % 2)
+        k.stub(a.lerp(b, t), a.lerp(b, t + 0.12), fat, fat * 0.94, FIBRE, sides=5, bulge=1.0)
+    end = a.lerp(b, ts[0]) + Vector((side * r * 0.8, 0.0, 0.0))
+    _leaf(m, end, end + Vector((side * 0.05, -0.03, -0.15)), 0.045, 0.018, FIBRE, (side, 0.4, 0))
+
+
 def imp(m):
-    """The long-eared rootling: a thin thing crouched on its toes under a hood of bark and dead leaf, two round
-    yellow-green eyes in the dark of it, ears out to the sides, one clawed hand up and the other hanging to the
-    ground."""
+    """The long-eared rootling: a thin sharp-jointed thing perched on the toes of one foot, knees high and wide, one
+    long arm hanging to the ground and the other bent over its head. Most of it is a tall pointed hood and a cape of
+    bark and dead leaf; in the dark of the hood there is no face, only two round lights. Long thin ears sweep back from
+    it like horns."""
     k = Kit(m, ao=0.5, ao_distance=0.12)
     m.paint = _bark_paint(mottle(4.5, 0.7, 0.8))
 
-    # ---------------------------------------------------- legs: folded, the knees wide, up on the toes
-    for side, s in (("l", -1.0), ("r", 1.0)):
-        hip = Vector((s * 0.11, -0.06, 0.45))
-        knee = Vector((s * 0.41, 0.17, 0.49))
-        ankle = Vector((s * 0.23, -0.04, 0.17))
-        toe = Vector((s * 0.22, 0.12, 0.045))
+    # ---------------------------------------------------- legs: the right foot on its toes, the left drawn up
+    legs = (("r", 1.0, (0.1, -0.06, 0.5), (0.47, 0.1, 0.67), (0.2, -0.07, 0.22), (0.13, 0.08, 0.05), -0.02),
+            ("l", -1.0, (-0.1, -0.06, 0.5), (-0.5, 0.15, 0.63), (-0.34, -0.03, 0.39), (-0.27, 0.09, 0.27), -0.15))
+    for side, s, hip, knee, ankle, toe, dip in legs:
+        hip, knee, ankle, toe = Vector(hip), Vector(knee), Vector(ankle), Vector(toe)
         k.joints["hip_" + side] = hip
         k.joints["knee_" + side] = knee
         k.joints["ankle_" + side] = ankle
         k.part("thigh_" + side)
-        k.stub(hip, knee, 0.098, 0.082, HIDE, sides=6)
+        k.stub(hip, knee, 0.058, 0.044, HIDE, sides=6)
         k.part("shin_" + side)
-        k.rock((0.092, 0.092, 0.092), knee, HIDE, seed=4, cuts=2, rough=0.02, detail=1)
-        k.stub(knee, ankle, 0.075, 0.064, HIDE, sides=6)
-        for t in (0.55, 0.82):  # root fibre wound round the shin
-            _ring(k, knee.lerp(ankle, t), ankle - knee, 0.068 - 0.012 * t, 0.032, FIBRE, sides=5)
+        _knob(k, knee, (s * 0.8, 0.5, 0.45), 0.083, 4 + int(s))
+        k.stub(knee, ankle, 0.042, 0.038, HIDE, sides=6)
+        _wraps(k, m, knee, ankle, 0.049, (0.45, 0.62, 0.79), s)
         k.part("foot_" + side)
-        k.stub(ankle, toe, 0.053, 0.05, HIDE, sides=5)
-        for x in (-0.07, 0.0, 0.07):  # three long toes it stands on
-            tip = toe + Vector((s * x * 1.25, 0.14 - abs(x) * 0.3, -0.03))
-            k.stub(toe, tip, 0.038, 0.026, HIDE, sides=4)
+        k.rock((0.05, 0.05, 0.05), ankle, HIDE, seed=9, cuts=2, rough=0.01, detail=1)
+        k.stub(ankle, toe, 0.042, 0.046, HIDE, sides=5)
+        for x in (-0.06, 0.0, 0.06):  # three long toes it stands on
+            tip = toe + Vector((s * x * 1.3, 0.14 - abs(x) * 0.4, dip if x == 0.0 else dip * 0.8))
+            k.stub(toe, tip, 0.032, 0.02, HIDE, sides=4)
+            k.horn([tip, tip + Vector((0.0, 0.05, -0.015 + dip * 0.4))], 0.022, mat=FIBRE, sides=3)
 
-    # ---------------------------------------------------- body
-    k.joints["hips"] = Vector((0.0, -0.05, 0.45))
+    # ---------------------------------------------------- body: small, lost under the cape
+    k.joints["hips"] = Vector((0.0, -0.05, 0.47))
     k.part("hips")
-    k.lump((0.16, 0.13, 0.1), (0.0, -0.06, 0.45), BARK, sides=8)
-    for x, y, low, w in ((-0.14, 0.03, 0.27, 0.13), (0.02, 0.09, 0.2, 0.14), (0.16, 0.0, 0.3, 0.12),
-                         (-0.08, -0.19, 0.24, 0.16), (0.1, -0.18, 0.27, 0.14)):  # a skirt of leaves and bark
+    k.lump((0.13, 0.11, 0.09), (0.0, -0.06, 0.48), BARK, sides=8)
+    for x, y, low, w in ((-0.11, 0.03, 0.28, 0.12), (0.12, 0.0, 0.31, 0.11), (-0.07, -0.16, 0.25, 0.15),
+                         (0.09, -0.15, 0.28, 0.13)):  # rags of leaf and bark
         front = 1.0 if y > -0.08 else -1.0
-        _leaf(m, (x * 0.6, y - front * 0.02, 0.49), (x * 1.3, y + front * 0.1, low), w, 0.04,
+        _leaf(m, (x * 0.6, y - front * 0.02, 0.51), (x * 1.4, y + front * 0.09, low), w, 0.035,
               DEAD if x < 0.05 else BARK, (0, front, 0.2))
+    _leaf(m, (0.01, 0.06, 0.52), (0.04, 0.2, 0.13), 0.12, 0.03, DEAD, (0, 1, 0.2))  # a long one before it
     k.part("torso")
-    k.rock((0.155, 0.13, 0.19), (0.0, 0.0, 0.6), HIDE, seed=2, cuts=2, rough=0.03)
+    k.rock((0.12, 0.1, 0.17), (0.0, 0.0, 0.62), HIDE, seed=2, cuts=2, rough=0.03)
 
-    # the mantle: dead leaves overlapping on its shoulders, longer behind
-    k.joints["cape"] = Vector((0.0, -0.05, 0.75))
-    k.part("cape")
-    k.ball((0.23, 0.175, 0.12), (0.0, -0.01, 0.72), DEAD, sides=9, bands=4)
-    for a, long, mat in ((38, 0.24, DEAD), (-36, 0.26, BARK), (0, 0.2, BARK), (88, 0.3, BARK), (-92, 0.3, DEAD),
-                         (132, 0.38, DEAD), (-134, 0.38, BARK), (180, 0.46, DEAD)):
-        r = math.radians(a)
-        out = Vector((math.sin(r), math.cos(r), 0.0))
-        _leaf(m, (out.x * 0.13, out.y * 0.09, 0.77), (out.x * 0.3, out.y * 0.24 - 0.02, 0.77 - long), 0.19, 0.05,
-              mat, out + Vector((0, 0, 0.3)))
+    # ---------------------------------------------------- the cape, over the shoulders and down the chest
+    def cape(v, turn):  # v: 0 at the hem, 1 at the neck; turn: radians round from the front
+        front, back = max(0.0, math.cos(turn)), max(0.0, -math.cos(turn))
+        hem = 0.6 - 0.17 * front ** 2 - 0.2 * back ** 2 + 0.03 * math.sin(turn * 7.0)
+        z, rx, ry = _curve([(0.0, hem, 0.33, 0.25 + 0.02 * back), (0.45, 0.68, 0.29, 0.21),
+                            (0.75, 0.76, 0.21, 0.155), (1.0, 0.82, 0.12, 0.1)], v)
+        ridge = 1.0 + 0.06 * math.sin(turn * 11.0 + v * 4.0) * (1.0 - v)  # furrowed, as bark is
+        return Vector((math.sin(turn) * rx * ridge, math.cos(turn) * ry * ridge - 0.01, z))
 
-    # ---------------------------------------------------- the head in its hood
-    k.joints["neck"] = Vector((0.0, 0.04, 0.78))
-    head = Vector((0.0, 0.11, 0.92))
+    def band(u, v):
+        return DEAD if v < 0.28 else HOOD
+
+    k.joints["cape"] = Vector((0.0, -0.05, 0.78))
+    for bone, middle in (("torso", 0.0), ("cape", math.pi)):
+        k.part(bone)
+        m.surface(lambda u, v: cape(v, middle - u * math.radians(100.0)), 8, 4, 0.035, mat=HOOD, mat_at=band)
+        for i, turn in enumerate((-78, -42, -6, 30, 70)):  # leaves hanging off its ragged hem
+            a = middle + math.radians(turn)
+            top = cape(0.14, a)
+            out = Vector((math.sin(a), math.cos(a), 0.0))
+            low = cape(0.0, a) + out * 0.035 - Vector((0, 0, 0.07 + 0.05 * (i % 2)))
+            _leaf(m, top + out * 0.012, low, 0.11, 0.028, (BARK, DEAD)[i % 2], out + Vector((0, 0, 0.3)))
+
+    # ---------------------------------------------------- the head: a tall hood with nothing in it but two lights
+    k.joints["neck"] = Vector((0.0, 0.04, 0.8))
+    head = Vector((0.0, 0.11, 0.93))
     k.joints["head"] = head
     k.part("head")
-    k.lump((0.165, 0.14, 0.15), head + Vector((0, 0.02, -0.01)), DARK, sides=9)  # the face is in shadow
-    k.lump((0.055, 0.06, 0.05), head + Vector((0, 0.135, -0.06)), HIDE, sides=6)  # a small snout
+    k.lump((0.14, 0.11, 0.145), head + Vector((0, 0.0, -0.01)), HOLLOW, sides=9)
     for s in (-1.0, 1.0):
-        eye = head + Vector((s * 0.08, 0.152, 0.012))
-        k.stud(eye, 0.07, 0.07, 0.032, IMP_EYE, sides=9)
-        k.stud(eye + Vector((-s * 0.012, 0.035, -0.002)), 0.017, 0.022, 0.012, DARK, sides=5)
+        k.stud(head + Vector((s * 0.062, 0.107, 0.012)), 0.038, 0.042, 0.012, IMP_EYE, sides=10)
 
-    def hood(u, v):  # a sheet over the top and down both cheeks, open in front; its point falls behind
-        a = math.radians(-u * 138.0)  # 0 is the crown (negative: the sheet faces outwards)
-        y = 0.135 - 0.24 * v
-        r = 0.232 * (1.0 - 0.55 * max(0.0, v - 0.55) ** 1.6 * 3.0)
-        peak = 0.05 * max(0.0, 1.0 - abs(u) * 3.0) * (1.0 - v)  # a peak over the brow
-        sag = -0.09 * max(0.0, v - 0.55)
-        return head + Vector((math.sin(a) * r, y - 0.03 + peak * 1.4, math.cos(a) * r * 0.96 + peak + sag))
+    def hood(u, v):  # v: 0 under the chin, 1 the point; open over the face only
+        z, r, gap, back = _curve([(0.0, -0.16, 0.14, 8.0, 0.0), (0.18, -0.09, 0.2, 46.0, 0.0),
+                                  (0.4, 0.01, 0.222, 54.0, -0.005), (0.58, 0.11, 0.212, 46.0, -0.005),
+                                  (0.68, 0.175, 0.18, 2.0, -0.01), (0.84, 0.29, 0.115, 0.0, -0.045),
+                                  (1.0, 0.39, 0.055, 0.0, -0.11)], v)
+        turn = math.pi - u * (math.pi - math.radians(gap))
+        lip = 0.07 * max(0.0, math.cos(turn)) ** 3 * max(0.0, 1.0 - abs(v - 0.66) / 0.3)  # it hangs over the eyes
+        return head + Vector((math.sin(turn) * r, math.cos(turn) * r * 0.93 + back + lip, z - lip * 0.3))
 
-    m.surface(hood, 8, 4, 0.05, mat=HOOD)
-    k.lump((0.14, 0.08, 0.135), head + Vector((0, -0.11, -0.015)), HOOD, sides=8)  # closed behind the head
-    k.horn([head + Vector((0, -0.14, 0.15)), head + Vector((0, -0.28, 0.15)), head + Vector((0, -0.38, 0.03))], 0.095,
-           mat=HOOD, sides=4)  # the point of the hood
+    def rot(u, v):  # great patches of dead leaf rotted into the hood
+        column, row = int((u + 1.0) * 6.0), int(v * 8.0)
+        if row < 2 or (column in (2, 9) and row > 2):
+            return DEAD
+        if (column in (0, 1) and row > 5) or (column in (7, 8) and row in (3, 4)):
+            return DEAD
+        return DEAD if (column * 5 + row * 3) % 7 == 0 else HOOD
+
+    m.surface(hood, 12, 8, 0.035, mat=HOOD, mat_at=rot)
+    k.horn([head + Vector((0.0, -0.11, 0.37)), head + Vector((0.0, -0.17, 0.49))], 0.062, mat=HOOD, sides=5)
+    for turn, low, high, mat in ((115, 0.2, 0.62, BARK), (-128, 0.3, 0.74, DEAD), (178, 0.42, 0.9, DEAD)):
+        u = (180 - turn % 360) / 180.0  # where on the sheet the leaf lies
+        top, end = hood(u, high), hood(u, low)
+        out = Vector((end.x - head.x, end.y - head.y, 0.0)).normalized()
+        _leaf(m, top + out * 0.022, end + out * 0.045, 0.11, 0.024, mat, out + Vector((0, 0, 0.3)))
     for s in (-1.0, 1.0):  # dead leaves caught on it
-        _leaf(m, head + Vector((s * 0.03, 0.07, 0.205)), head + Vector((s * 0.21, -0.14, 0.19)), 0.15, 0.04, DEAD,
-              (s * 0.4, 0, 1))
-        _leaf(m, head + Vector((s * 0.15, 0.05, -0.11)), head + Vector((s * 0.09, 0.14, -0.27)), 0.12, 0.04, DEAD,
-              (s * 0.3, 1, 0))
-    # the ears: long, sideways, drooping a little at the root and lifting at the tip
+        _leaf(m, head + Vector((s * 0.05, -0.03, 0.27)), head + Vector((s * 0.2, -0.16, 0.14)), 0.12, 0.03, DEAD,
+              (s * 0.6, -0.2, 1))
+        _leaf(m, head + Vector((s * 0.16, 0.05, -0.05)), head + Vector((s * 0.15, 0.13, -0.24)), 0.1, 0.028, BARK,
+              (s * 0.5, 1, 0))
+
+    # the ears: long and thin, back and a little down, as horns go
     for side, s in (("l", -1.0), ("r", 1.0)):
-        root = head + Vector((s * 0.18, -0.02, 0.02))
-        mid = head + Vector((s * 0.45, -0.05, 0.0))
-        tip = head + Vector((s * 0.8, -0.1, 0.16))
+        root = head + Vector((s * 0.18, -0.02, 0.04))
+        path = [root, head + Vector((s * 0.4, -0.08, 0.09)), head + Vector((s * 0.6, -0.19, 0.055)),
+                head + Vector((s * 0.75, -0.34, -0.08))]
         k.joints["ear_" + side] = root
         k.part("ear_" + side)
-        k.stub(root, mid, 0.062, 0.056, HIDE, sides=5)
-        _leaf(m, mid + Vector((-s * 0.12, 0.0, -0.005)), tip, 0.19, 0.055, HIDE, (0, 0.6, 1))
-        _leaf(m, root + Vector((s * 0.04, 0.03, 0.0)), mid + Vector((s * 0.14, 0.0, 0.025)), 0.13, 0.045, FIBRE,
-              (0, 1, 0.35))
+        k.horn(path, 0.064, mat=HIDE, sides=5)
+        _leaf(m, root, path[1] + Vector((s * 0.06, -0.02, -0.02)), 0.11, 0.03, HIDE, (0, 1, 0.4))
 
-    # ---------------------------------------------------- arms: the right one up, the left hanging
-    for side, s, shoulder, elbow, hand, claw in (
-            ("r", 1.0, (0.18, 0.02, 0.73), (0.58, -0.02, 0.9), (0.6, 0.14, 1.27), Vector((-0.3, 0.75, -0.55))),
-            ("l", -1.0, (-0.17, 0.02, 0.73), (-0.31, 0.16, 0.45), (-0.2, 0.34, 0.19), Vector((0.1, 0.35, -1.0)))):
-        shoulder, elbow, hand = Vector(shoulder), Vector(elbow), Vector(hand)
+    # ---------------------------------------------------- arms: the right over its head, the left to the ground
+    for side, s, shoulder, elbow, wrist, hand, claw in (
+            ("r", 1.0, (0.17, 0.0, 0.74), (0.57, -0.05, 1.0), (0.42, 0.09, 1.36), (0.33, 0.16, 1.43),
+             Vector((-0.55, 0.55, -0.6))),
+            ("l", -1.0, (-0.17, 0.02, 0.74), (-0.39, 0.19, 0.5), (-0.23, 0.33, 0.22), (-0.19, 0.37, 0.14),
+             Vector((0.12, 0.4, -0.95)))):
+        shoulder, elbow, wrist, hand = Vector(shoulder), Vector(elbow), Vector(wrist), Vector(hand)
         claw.normalize()
         k.joints["shoulder_" + side] = shoulder
         k.joints["elbow_" + side] = elbow
         k.joints["hand_" + side] = hand
         k.part("arm_" + side)
-        k.stub(shoulder, elbow, 0.07, 0.062, HIDE, sides=6)
+        k.stub(shoulder, elbow, 0.05, 0.04, HIDE, sides=6)
         k.part("fore_" + side)
-        k.stub(elbow, hand, 0.062, 0.068, HIDE, sides=6)
-        for t in (0.48, 0.78):
-            _ring(k, elbow.lerp(hand, t), hand - elbow, 0.064, 0.033, FIBRE, sides=5)
-        k.rock((0.108, 0.108, 0.1), hand, HIDE, seed=7 + int(s), cuts=2, rough=0.02)
+        _knob(k, elbow, (s * 0.85, -0.45, -0.25), 0.07, 11 + int(s))
+        k.stub(elbow, wrist, 0.038, 0.042, HIDE, sides=6)
+        _wraps(k, m, elbow, wrist, 0.048, (0.5, 0.66, 0.82), s)
+        k.rock((0.072, 0.072, 0.062), hand, HIDE, seed=7 + int(s), cuts=2, rough=0.02, detail=1)
         across = claw.cross(Vector((0.0, 0.0, 1.0)))
         across = across.normalized() if across.length > 0.1 else Vector((1.0, 0.0, 0.0))
-        for n in (-1.0, 0.0, 1.0):
-            knuckle = hand + claw * 0.09 + across * n * 0.085 + Vector((0, 0, 0.012))
-            end = knuckle + claw * 0.1 + across * n * 0.03 + Vector((0, 0, -0.02))
-            k.stub(hand + across * n * 0.045, end, 0.046, 0.028, HIDE, sides=4, bulge=1.35)
-            k.horn([end, end + claw * 0.065 + Vector((0, 0, -0.065))], 0.034, mat=FIBRE, sides=3)
+        for n in (-1.0, 0.0, 1.0):  # long fingers, knuckled, each with its claw
+            knuckle = hand + claw * 0.1 + across * n * 0.062 + Vector((0, 0, 0.035))
+            end = knuckle + claw * 0.09 + across * n * 0.022 + Vector((0, 0, -0.045))
+            k.stub(hand + across * n * 0.03, knuckle, 0.028, 0.027, HIDE, sides=4)
+            k.stub(knuckle, end, 0.027, 0.018, HIDE, sides=4)
+            k.horn([end, end + claw * 0.055 + Vector((0, 0, -0.05))], 0.024, mat=FIBRE, sides=3)
     k.close()

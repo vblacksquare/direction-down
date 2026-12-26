@@ -1,23 +1,23 @@
 {
 	"version": 1,
-	"vertices": 2453,
+	"vertices": 2515,
 	"ids_per_row": 2048,
 	"rows_per_frame": 2,
 	"frames": 124,
 	"data": "roots_imp.vat",
 	"bounds": {
 		"position": [
-			-0.9806,
-			-1.8855,
-			-1.2127
+			-0.9884,
+			-1.9733,
+			-1.4246
 		],
 		"size": [
-			1.9457,
-			3.8301,
-			2.3395
+			1.9549,
+			4.0105,
+			2.7037
 		]
 	},
-	"height": 1.3523,
+	"height": 1.4787,
 	"clips": {
 		"idle": {
 			"start": 0,
