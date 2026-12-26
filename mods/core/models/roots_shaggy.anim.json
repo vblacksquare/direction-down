@@ -1,0 +1,106 @@
+{
+	"version": 1,
+	"vertices": 2890,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 194,
+	"data": "roots_shaggy.vat",
+	"bounds": {
+		"position": [
+			-2.515,
+			-3.5979,
+			-2.2675
+		],
+		"size": [
+			5.03,
+			7.0322,
+			3.5814
+		]
+	},
+	"height": 3.0445,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 26,
+			"fps": 8.125,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@2": {
+			"start": 26,
+			"frames": 22,
+			"fps": 6.875,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 48,
+			"frames": 18,
+			"fps": 13.846153846153845,
+			"loop": true,
+			"speed": 1.23
+		},
+		"move@2": {
+			"start": 66,
+			"frames": 16,
+			"fps": 12.307692307692307,
+			"loop": true,
+			"speed": 1.23
+		},
+		"attack": {
+			"start": 82,
+			"frames": 28,
+			"fps": 15.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roots": {
+			"start": 110,
+			"frames": 33,
+			"fps": 13.061224489795917,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 143,
+			"frames": 15,
+			"fps": 12.727272727272727,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 158,
+			"frames": 19,
+			"fps": 15.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 177,
+			"frames": 17,
+			"fps": 12.307692307692307,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.9,
+			"position": [
+				0.0,
+				1.0,
+				-1.5
+			]
+		},
+		"plant": {
+			"clip": "roots",
+			"time": 1.4,
+			"position": [
+				0.0,
+				0.05,
+				-1.2
+			]
+		}
+	}
+}
