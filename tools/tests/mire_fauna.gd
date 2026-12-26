@@ -52,7 +52,10 @@ func _physics_process(_delta: float) -> void:
 	_check_turtle_waits()
 	_check_turtle_shell()
 	_check_turtle_slam()
+	_check_turtle_out_of_reach()
 	_check_fisher_throw()
+	_check_fisher_carried_off()
+	_check_fisher_blocked()
 	_check_fisher_water()
 	print("[test] mire_fauna: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -158,6 +161,112 @@ func _check_turtle_slam() -> void:
 			_p.hp < full, not gone)
 
 
+## Shot from far off or from high over it, it has nobody to fall on: it does not draw in, and its shell stays as it is.
+func _check_turtle_out_of_reach() -> void:
+	for off in [Vector3(30.0, 0.0, 0.0), Vector3(2.0, 12.0, 0.0)]:
+		_clear()
+		var enemies := _world.enemies
+		var slot := enemies.spawn(TURTLE, _dry, {}, 1.0)
+		enemies.settle(slot)
+		enemies.yaw[slot] = -PI * 0.5  # facing +X, where the player is
+		_place(_dry + off)
+		_step(0.2)
+		var shot := func(amount: float) -> float:
+			var before := enemies.hp[slot]
+			Combat.deal(_world, {"kind": "player", "id": 1}, _enemy(slot), amount, "physical", 1.0, {})
+			return before - enemies.hp[slot]
+		var whole: float = shot.call(enemies.max_hp[slot] * 0.25)
+		_step(0.3)
+		_check("shot from %s, it does not fall on empty air" % off, _world.enemy_attacks.casts.size(), 0)
+		_check("... and its front takes the next blow whole", is_equal_approx(shot.call(whole * 0.5), whole * 0.5), true)
+
+
+## Whatever takes hold of the fisher takes it off its line too: a toss lifts it, a hold hangs it where it says.
+func _check_fisher_carried_off() -> void:
+	var slot := _hauling()
+	if slot < 0:
+		return
+	var enemies := _world.enemies
+	enemies.toss(slot, Vector3(0.0, 14.0, 0.0))
+	var top := [0.0]
+	var from := enemies.pos[slot].y
+	_step(0.6, func() -> void: top[0] = maxf(top[0], enemies.pos[slot].y - from))
+	_check("tossed while it hauls, it flies", top[0] > 1.0, true)
+	for k in 90:
+		if enemies.tossed[slot] == 0:
+			break
+		_step(DT)
+	_step(DT)
+	_check("... and takes a moment to get up, as anything does", enemies.rooted[slot] > 0.0, true)
+	slot = _hauling()
+	if slot < 0:
+		return
+	var at := enemies.pos[slot] + Vector3(0.0, 5.0, 0.0)
+	_check("it can be held while it hauls", enemies.hold(slot, at, 2.0, 0.3), true)
+	_step(1.0)
+	_check("... and hangs where it is held", enemies.pos[slot].distance_to(at) < 0.3, true)
+
+
+## It walks after its spear like anything that walks: not through what stands in the way, nor down a drop.
+func _check_fisher_blocked() -> void:
+	for rise in [6.0, -6.0]:
+		var slot := _hauling()
+		if slot < 0:
+			return
+		var enemies := _world.enemies
+		var from := enemies.pos[slot]
+		var was := _world.level.heights.duplicate()
+		# A strip across its way, 3 to 5 m ahead: a wall standing on the ground, or a ditch.
+		var half := _world.level.outer_half
+		var x := 3.0
+		while x <= 5.0:
+			var z := -5.0
+			while z <= 5.0:
+				var i := floori((from.z + z + half) / Level.HCELL) * _world.level._hsize \
+					+ floori((from.x + x + half) / Level.HCELL)
+				_world.level.heights[i] = from.y + rise
+				z += Level.HCELL * 0.5
+			x += Level.HCELL * 0.5
+		var low := [from.y]
+		var high := [from.y]
+		var reached := [from.x]
+		# While it hauls only: let go, it walks on as it pleases.
+		var casts := _world.enemy_attacks.casts
+		_step(3.5, func() -> void:
+			if casts.is_empty():
+				return
+			reached[0] = enemies.pos[slot].x
+			low[0] = minf(low[0], enemies.pos[slot].y)
+			high[0] = maxf(high[0], enemies.pos[slot].y))
+		var what := "a wall" if rise > 0.0 else "a ditch"
+		_check("hauling, it stops short of %s" % what, [reached[0] - from.x < 3.6, high[0] - from.y < 1.0,
+			from.y - low[0] < 1.3], [true, true, true])
+		_check("... lets the line go at %s and is free" % what, _world.enemy_attacks.casts.size(), 0)
+		_world.level.heights = was
+
+
+## A fisher whose spear has just landed 10 m ahead of it (+X), on flat dry ground; -1 if it did not throw.
+func _hauling() -> int:
+	_clear()
+	var enemies := _world.enemies
+	var slot := enemies.spawn(FISHER, _dry, {}, 1.0)
+	enemies.settle(slot)
+	var stood := _dry + Vector3(10.0, 0.0, 0.0)
+	stood.y = _world.level.height_at(stood.x, stood.z)
+	_place(stood)
+	var casts := _world.enemy_attacks.casts
+	for k in 90:
+		if not casts.is_empty():
+			break
+		_step(DT)
+	_check("it throws again", casts.size(), 1)
+	if casts.is_empty():
+		return -1
+	_place(stood + Vector3(0.0, 0.0, 4.0))  # out of its way: the spear misses
+	_step(float(casts[0].time) + DT * 2.0)
+	return slot
+
+
 ## The spear: thrown at where a player stands, it drags the one it hits towards the thrower, which then has to walk up
 ## to take it and does nothing else the while.
 func _check_fisher_throw() -> void:
@@ -216,6 +325,18 @@ func _check_fisher_water() -> void:
 	var from := enemies.pos[slot]
 	_step(2.0)
 	_check("in the water and waiting for its next throw, it stands", _flat(enemies.pos[slot] - from) < 0.4, true)
+	# Throws that never get it anywhere (here they are never brought down) do not keep it there for ever.
+	_clear()
+	slot = enemies.spawn(FISHER, _flats, {}, 1.0)
+	enemies.settle(slot)
+	_place(_flats + Vector3(9.0, 0.0, 0.0))
+	from = enemies.pos[slot]
+	for k in int(20.0 / DT):
+		_world.tick += 1
+		_world.run_time += DT
+		enemies.step(DT)
+	_check("after two throws that bring it nowhere, it comes on", [_world.enemy_attacks.casts.size(),
+		_flat(enemies.pos[slot] - from) > 4.0], [2, true])
 
 
 ## A spot under the water with open ground round it, and one above it.

@@ -43,13 +43,17 @@ const EYES := Color(1.0, 0.86, 0.5)
 ## The fisher throws between these distances, metres; nearer it stabs, farther it comes closer.
 const THROW_FROM := 4.5
 const THROW_TO := 14.0
+## After this many throws that have not got it to its spear it gives up waiting in the water and comes on, until it is
+## near again.
+const THROWS := 2
 ## Where the spear lands is this wide, metres.
 const CIRCLE := 1.6
-## It goes after its spear at this speed, m/s, and stops this far from it: the model reaches that far ahead.
-const FETCH_SPEED := 3.4
+## Going after its spear it stops this far from it: the model reaches that far ahead.
 const FETCH_REACH := 1.8
-## A step up higher than this, metres, and it gives up walking and drags the spear to itself from where it is.
-const FETCH_STEP := 1.3
+## A drop deeper than this, metres, or a step up higher than anything walks, and it lets the line go where it is.
+const FETCH_DROP := 1.3
+## The turtle falls on nobody who is this much higher than it, metres.
+const SLAM_UP := 3.0
 ## How hard one hit is dragged towards the thrower, m/s along the ground and up.
 const TUG := 8.0
 const TUG_UP := 2.5
@@ -181,7 +185,10 @@ func _turtle(turn: EnemyTurn) -> bool:
 	var most := TURN * turn.delta * turn.pace
 	var look := have.rotated(Vector3.UP, clampf(angle, -most, most))
 	turn.facing = look
-	if float(memory.sting) >= whole * STRUCK and absf(angle) < 0.9 and turn.cast("mire_slam"):
+	# Only with somebody to fall on: shot from afar it comes on as it is, and its front stays soft.
+	var near: bool = turn.distance <= (Content.enemy_attacks["mire_slam"] as EnemyAttackDef).max_range \
+			and turn.target_position.y - e.pos[i].y < SLAM_UP
+	if float(memory.sting) >= whole * STRUCK and near and absf(angle) < 0.9 and turn.cast("mire_slam"):
 		memory.sting = 0.0
 		return true
 	if turn.distance > turn.reach * 0.7 and absf(angle) < 1.3:
@@ -241,12 +248,28 @@ func _ring(world: World, slot: int, from: Vector3) -> void:
 ## Keeps off and throws while its target is in reach of the throw, in the water if there is any about; the rest is as
 ## the game would have it: up to them from afar, and the spear's points from near.
 func _fisher(turn: EnemyTurn) -> bool:
-	if turn.distance < THROW_FROM or turn.distance > THROW_TO:
-		return false
-	if turn.cast(HARPOON):
-		return true
+	var memory := turn.memory
 	var world := turn.world
 	var at := world.enemies.pos[turn.enemy]
+	var spear: Vector3 = _fetching(world, turn.enemy)
+	if spear.is_finite():  # walking up to it, and nothing else
+		memory.spear = spear
+		turn.direction = Vector3(spear.x - at.x, 0.0, spear.z - at.z).normalized()
+		turn.facing = turn.direction
+		return true
+	if memory.has("spear"):  # the line is let go: did it get there?
+		var left: Vector3 = memory.spear - at
+		if Vector2(left.x, left.z).length() <= FETCH_REACH:
+			memory.throws = 0
+		memory.erase("spear")
+	if turn.distance < THROW_FROM:
+		memory.throws = 0
+		return false
+	if turn.distance > THROW_TO or int(memory.get("throws", 0)) >= THROWS:
+		return false
+	if turn.cast(HARPOON):
+		memory.throws = int(memory.get("throws", 0)) + 1
+		return true
 	if _wet(world.level, at):
 		turn.facing = turn.to_target()
 		return true
@@ -270,26 +293,37 @@ func _landing(telegraph: Dictionary) -> PackedVector2Array:
 	return out
 
 
-## The spear has landed: the fisher walks up to it, hauling in the line, and is free once it stands over it.
-func _haul(world: World, telegraph: Dictionary, slot: int, dt: float) -> bool:
+## The spear has landed: the line is in the fisher's hands, and it is free once it stands over the spear. It walks there
+## itself (_fisher), as anything walks, so walls, tosses, holds and stuns are the game's to see to; before a wall or a
+## drop it lets the line go.
+func _haul(world: World, telegraph: Dictionary, slot: int, _dt: float) -> bool:
 	var e := world.enemies
 	if slot < 0:
 		return false
 	var spear: Vector3 = telegraph.points[0]
 	var at := e.pos[slot]
 	var to := Vector3(spear.x - at.x, 0.0, spear.z - at.z)
-	var far := to.length()
-	if far <= FETCH_REACH:
-		return false
-	if e.fx_stun[slot] == 1:
-		return true
-	e.yaw[slot] = PlayerMotor.yaw_to(at, spear)
-	var next := at + to / far * minf(FETCH_SPEED * dt, far - FETCH_REACH * 0.9)
-	next.y = world.level.ground_along(at, next.x, next.z)
-	if next.y - at.y > FETCH_STEP:
-		return false
-	e.pos[slot] = next
-	return true
+	var done := to.length() <= FETCH_REACH
+	if not done and e.tossed[slot] == 0 and e.hold_time[slot] <= 0.0:
+		var ahead := at + to.normalized() * (e.radius_of(slot) + 0.3)
+		var step := world.level.height_at(ahead.x, ahead.z) - at.y
+		done = step > EnemyWorld.STEP_UP or step < -FETCH_DROP
+	# The attack roots its caster: not while there is walking to do. Only once, so that what roots it later (getting up
+	# after a toss) stays; let go, it takes the attack's own recovery.
+	if done:
+		e.rooted[slot] = (Content.enemy_attacks[HARPOON] as EnemyAttackDef).recover
+	elif not telegraph.has("walking"):
+		telegraph.walking = true
+		e.rooted[slot] = 0.0
+	return not done
+
+
+## Where the spear lies that the fisher in `slot` is hauling itself to; not finite when it is hauling none.
+func _fetching(world: World, slot: int) -> Vector3:
+	for c: Dictionary in world.enemy_attacks.casts:
+		if c.slot == slot and c.gen == world.enemies.gen[slot] and c.def.id == HARPOON and c.time <= 0.0:
+			return c.telegraph.points[0]
+	return Vector3.INF
 
 
 ## Whoever the spear hits is dragged a step towards the one who threw it, and so towards its water.

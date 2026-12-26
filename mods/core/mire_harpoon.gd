@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 
 ## Where the line leaves the fisher: before its chest, or where it was last seen.
 func _hand() -> Vector3:
-	var body: Dictionary = world.enemy_view.drawn(slot) if world.enemy_view and slot >= 0 else {}
+	var body: Dictionary = world.drawn_enemy(slot) if slot >= 0 else {}
 	if body.is_empty():
 		return _from if _from != Vector3.INF else target
 	var forward := PlayerMotor.aim_dir(body.yaw, 0.0)
