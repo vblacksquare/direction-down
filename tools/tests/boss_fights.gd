@@ -112,8 +112,10 @@ func _check_called() -> void:
 		return c.def.id), ["treant_slam"])
 	_check("... its reward is thrown", _world.pickups.list.values().filter(
 		func(p: Dictionary) -> bool: return p.item == "keeper_chain").size(), 2)
-	_check("... and a shard of a dead star for each player", _world.pickups.list.values().filter(
-		func(p: Dictionary) -> bool: return p.item == "dead_star_shard").map(func(p: Dictionary) -> int: return int(p.get("owner", 0))).size(), 2)
+	_check("... no shard of a dead star on the ground", _world.pickups.list.values().filter(
+		func(p: Dictionary) -> bool: return p.item == "dead_star_shard").size(), 0)
+	_check("... one is owed to each player, for later", [_a.owed, _b.owed, _a.items.has("dead_star_shard")],
+		[{"dead_star_shard": 1}, {"dead_star_shard": 1}, false])
 
 
 func _check_main_beside() -> void:

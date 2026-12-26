@@ -340,6 +340,17 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 			own[r.text(stat)] = r.whole(numbers[stat], 0, 100000)
 		raised[FormerIds.today(r.text(id))] = own
 	out["raised"] = raised
+	# Nor what a boss still owes, or a shard's three, before shards were handed out aboard.
+	var owed := {}
+	var due := r.table(from.get("owed", {}))
+	for id: Variant in due:
+		owed[FormerIds.today(r.text(id))] = r.whole(due[id], 0, 100000)
+	out["owed"] = owed
+	out["owed_stage"] = r.whole(from.get("owed_stage", 0), 0, 100000)
+	var offered: Array = []
+	for id: Variant in r.list(from.get("star_offer", [])):
+		offered.append(FormerIds.today(r.text(id)))
+	out["star_offer"] = offered
 	# Nor the count of a planet's levels, if it was made before there was a limit.
 	out["planet_levels"] = r.whole(from.get("planet_levels", 0), 0, 100000)
 	out["planet_stage"] = r.whole(from.get("planet_stage", 0), 0, 100000)

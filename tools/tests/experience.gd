@@ -427,39 +427,45 @@ func _check_shard(hud: Hud, me: Player) -> void:
 			hud._process(0.016)
 			await get_tree().process_frame
 	_world.give_item(me, "dead_star_shard", 1)
+	var offered := me.star_offer.duplicate()
 	await frames.call(["spear", "ghost_grasp", "ghost_tide"])
-	_check("a level comes before a shard", [cards.visible, cards._rows.size()], [true, 3])
+	_check("a level comes before a shard", [cards.visible, cards._rows.size(), cards._open], [true, 3, [] as Array[String]])
 	await frames.call([])
-	_check("then every ability he has, the passives and the ultimate too", [cards.visible, cards._rows.size()], [true, 9])
+	_check("then the three abilities the shard offers", [cards.visible, cards._rows.size(), Array(cards._open)],
+		[true, 3, Array(offered)])
 	_check("... under its words", cards._head.text, "ОСКОЛОК МЁРТВОЙ ЗВЕЗДЫ: ЧТО ИЗМЕНИТЬ?")
-	_check("... each with its digit", cards._keys.map(func(l: Label) -> String: return l.text), range(1, 10).map(func(i: int) -> String: return str(i)))
+	_check("... each with its key", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
+	var first: ItemDef = Content.items[offered[0]]
+	_check("... its name, and not a word of what it will be", _words(cards._rows[0]).slice(1),
+		[Describe.label(first.name_key, first.id).to_upper(), "Изменится. Как, узнаете после."])
 	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
 		get_window().size = canvas
 		get_window().content_scale_size = canvas
 		await frames.call([])
 		var mine := cards.get_global_rect()
-		_check("%s: the list is over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
+		_check("%s: the cards are over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
 			mine.position.y >= hud._minimap.get_global_rect().end.y, mine.end.x <= hud._root.size.x], [true, true, true])
 		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 40.0, true)
-		# The plate of the shard just picked up stands beside its list, not on the digits.
+		# The plate of the shard just picked up stands beside its cards, not on them.
 		hud.pickup(Content.items["dead_star_shard"])
 		await frames.call([])
-		_check("... the plate of the pickup leaves it free", [hud._pickup.visible, Rect2(hud._pickup.position, hud._pickup.size).intersects(mine)], [true, false])
+		_check("... the plate of the pickup leaves them free", [hud._pickup.visible, Rect2(hud._pickup.position, hud._pickup.size).intersects(mine)], [true, false])
 	get_window().size = Vector2i(1152, 648)
 	get_window().content_scale_size = Vector2i(1152, 648)
 	cards._guard = LevelCards.STAR_GUARD
 	_check("a press meant for something else takes nothing", cards.give(0), false)
-	var was := cards._open.duplicate()
-	var became := _world.variations.change(me, was[1])
+	var was: String = offered[1]
+	var became := _world.variations.change(me, was)
 	await frames.call([])
-	_check("used up, the list goes", [cards.visible, cards._open], [false, [] as Array[String]])
+	_check("used up, the cards go", [cards.visible, cards._open], [false, [] as Array[String]])
 	_world.give_item(me, "dead_star_shard", 1)
+	me.star_offer.assign([became])
 	await frames.call([])
-	_check("the next one shows what he has now, in the same place", cards._open[1], became)
-	_check("... by its name", _words(cards._rows[1]).back(), Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
+	_check("the next one offers what he has now", _words(cards._rows[0])[1],
+		Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
 	_check("the shard has a picture", HudStyle.icon("core", "dead_star_shard") != null, true)
 	var icon := HudStyle.icon("core", became)
-	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was[1])], [true, true])
+	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was)], [true, true])
 
 
 # --- Helpers ---------------------------------------------------------------------------

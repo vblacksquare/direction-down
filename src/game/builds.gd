@@ -148,6 +148,7 @@ func add(p: Player, item_id: String, count: int) -> void:
 
 ## Server: emits "items.changed" for every item whose count is not what it was in `before`.
 func changed(p: Player, before: Dictionary) -> void:
+	world.variations.refresh(p)
 	if not Hooks.has_handlers("items.changed"):
 		return
 	var found: Array = []

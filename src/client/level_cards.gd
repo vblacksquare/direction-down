@@ -5,12 +5,11 @@ extends VBoxContainer
 ## gamepad the d-pad's down first turns to the cards, then up, right and down take one and B turns away. Nothing
 ## chosen: they stay.
 ##
-## With no level to choose for, a shard of a dead star in the bag (Variations) shows here what it can change: every inborn
-## ability, two in a row, under the keys 1 to 9. On a gamepad the d-pad goes over them and A gives one away.
+## With no level to choose for, a shard of a dead star in the bag (Variations) shows here the three abilities it offers to
+## change, under the same keys. What becomes of one is not told before.
 
 const ACTIONS: Array[String] = ["level_1", "level_2", "level_3"]
 const PAD_OPEN := JOY_BUTTON_DPAD_DOWN
-const PAD_STEPS := {JOY_BUTTON_DPAD_UP: -2, JOY_BUTTON_DPAD_DOWN: 2, JOY_BUTTON_DPAD_LEFT: -1, JOY_BUTTON_DPAD_RIGHT: 1}
 const PAD_TAKE: Array[JoyButton] = [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN]
 ## Seconds a new offer takes no press: one meant for the last, or pressed twice, must not choose from it.
 const GUARD := 0.3
@@ -22,10 +21,6 @@ const ICON_CRAMPED := 32.0
 const KEY := 22.0
 ## Seconds the abilities a shard can change take no press: what is given away does not come back.
 const STAR_GUARD := 0.8
-const STAR_ICON := 28.0
-const STAR_KEY := 17.0
-## Of the small canvas, where the map is right above.
-const STAR_ICON_CRAMPED := 19.0
 
 var world: World
 var _head: Label
@@ -37,11 +32,8 @@ var _guard := 0.0
 var _pad_left := 0.0
 var _revision := -1
 var _cramped := false
-## The abilities a shard can change, as they are shown; empty while a level is chosen for.
+## The abilities a shard offers, as they are shown; empty while a level is chosen for.
 var _open: Array[String] = []
-var _grid: GridContainer
-## Which of them the gamepad is at.
-var _at := 0
 
 
 func _init() -> void:
@@ -85,10 +77,7 @@ func update(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 	if Gamepad.active and _pad_left <= 0.0:
 		words += " · " + PadGlyphs.button(PAD_OPEN)
 	_head.text = words.to_upper()
-	var free := Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
-	for i in _rows.size():
-		_keys[i].text = (PadGlyphs.DPAD[PAD_TAKE[i]] if _pad_left > 0.0 else "") if Gamepad.active else Binds.hint(ACTIONS[i])
-		_rows[i].mouse_filter = Control.MOUSE_FILTER_STOP if free else Control.MOUSE_FILTER_IGNORE
+	_dress_rows()
 	if _listening():
 		for i in _rows.size():
 			if Gamepad.just_pressed(ACTIONS[i]):
@@ -105,91 +94,60 @@ func take(at: int) -> bool:
 	return true
 
 
-## The abilities a shard of a dead star can change, while the player holds one.
+## The three abilities a shard of a dead star offers, while the player holds one.
 func _update_star(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 	_shown = []
 	var open: Array[String] = []
 	if p.alive and Variations.shard_of(p) != "":
-		open = Variations.open_to(p)
+		open = p.star_offer.filter(func(id: String) -> bool: return p.items.has(id) and Content.items.has(id))
 	visible = not open.is_empty() and not quiet
 	_guard = maxf(_guard - delta, 0.0)
 	_pad_left = maxf(_pad_left - delta, 0.0) if visible and Gamepad.active else 0.0
 	if open.is_empty():
 		_open.clear()
 		return
-	if open != _open or _grid == null or cramped != _cramped:
-		if open != _open:
-			_guard = STAR_GUARD
+	if open != _open or cramped != _cramped:
+		var fresh := open != _open
 		_open = open
 		_cramped = cramped
-		_at = clampi(_at, 0, open.size() - 1)
-		_build_star(p)
+		_clear()
+		for i in open.size():
+			_add_star_row(Content.items[open[i]], i)
+		if fresh:
+			_guard = STAR_GUARD
+			for i in _rows.size():
+				UiMotion.appear(_rows[i], Vector2.ZERO, 0.05 * i)
 	if not visible:
 		return
 	var words := tr("STAR_CHOOSE")
 	if Gamepad.active and _pad_left <= 0.0:
 		words += " · " + PadGlyphs.button(PAD_OPEN)
 	_head.text = words.to_upper()
+	_dress_rows()
+	if _listening():
+		for i in _rows.size():
+			if Gamepad.just_pressed(ACTIONS[i]):
+				give(i)
+				return
+
+
+## The keys of the cards, and whether a click reaches them.
+func _dress_rows() -> void:
 	var free := Input.mouse_mode == Input.MOUSE_MODE_VISIBLE
 	for i in _rows.size():
-		var here := Gamepad.active and _pad_left > 0.0 and i == _at
-		_keys[i].text = (PadGlyphs.button(JOY_BUTTON_A) if here else "") if Gamepad.active else _star_key(i)
-		(_rows[i] as InkPanel).color = Color(UiStyle.raised if here else UiStyle.ink, 0.92 if here else 0.84)
+		_keys[i].text = (PadGlyphs.DPAD[PAD_TAKE[i]] if _pad_left > 0.0 else "") if Gamepad.active else Binds.hint(ACTIONS[i])
 		_rows[i].mouse_filter = Control.MOUSE_FILTER_STOP if free else Control.MOUSE_FILTER_IGNORE
 
 
-## The first three go by the keys of the levels, whatever they are bound to, the others by their digits.
-static func _star_key(at: int) -> String:
-	return Binds.hint(ACTIONS[at]) if at < ACTIONS.size() else str(at + 1)
-
-
-## Gives the `at`th ability to the shard. False: there is none, or the list has only just come.
+## Gives the `at`th ability to the shard. False: there is none, or the cards have only just come.
 func give(at: int) -> bool:
 	if _guard > 0.0 or not visible or at < 0 or at >= _open.size():
 		return false
 	world.variations.give(_open[at])
 	_guard = STAR_GUARD
 	_pad_left = 0.0
+	visible = false
 	return true
-
-
-func _build_star(p: Player) -> void:
-	_clear()
-	_grid = GridContainer.new()
-	_grid.columns = 2
-	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_grid.add_theme_constant_override("h_separation", 4)
-	_grid.add_theme_constant_override("v_separation", 1 if _cramped else 3)
-	add_child(_grid)
-	for i in _open.size():
-		var def: ItemDef = Content.items[_open[i]]
-		var row := InkPanel.make(Vector4(6, 0, 8, 1) if _cramped else Vector4(6, 2, 8, 3), Vector2(7, 7), 31 + i)
-		row.custom_minimum_size.x = (WIDTH - 4.0) * 0.5
-		row.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				row.accept_event()
-				give(i))
-		var line := HBoxContainer.new()
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.add_theme_constant_override("separation", 7)
-		row.add_child(line)
-		var key := HudStyle.caption(15 if _cramped else 19, UiStyle.gold)
-		key.custom_minimum_size.x = STAR_KEY
-		key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		line.add_child(key)
-		var icon := HudWidgets.ItemIcon.new(def, 1, STAR_ICON_CRAMPED if _cramped else STAR_ICON)
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(icon)
-		var label := HudStyle.caption(14 if _cramped else 17)
-		label.text = Describe.label(def.name_key, def.id).to_upper()
-		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		line.add_child(label)
-		_grid.add_child(row)
-		_rows.append(row)
-		_keys.append(key)
 
 
 ## What a card says is raised: "Урон 60 → 72". stat: the one it offers, "" for all a level raises.
@@ -225,10 +183,6 @@ func _clear() -> void:
 		row.queue_free()
 	_rows.clear()
 	_keys.clear()
-	if _grid:
-		remove_child(_grid)
-		_grid.queue_free()
-		_grid = null
 
 
 func _build(p: Player, offer: Array) -> void:
@@ -240,12 +194,26 @@ func _build(p: Player, offer: Array) -> void:
 
 
 func _add_row(def: ItemDef, p: Player, at: int, stat: String) -> void:
+	var title := Describe.label(def.name_key, def.id).to_upper()
+	if def.levels:
+		title += " · " + Describe.level(int(p.items.get(def.id, 0)) + 1).to_upper()
+	var gains := raises(def, p, stat)
+	# A card of one stat says which even where there is little room: it is what the choice is about.
+	_card(def, at, title, gains if not _cramped or stat != "" else "", take)
+
+
+## The card of a shard: the ability, and not a word of what it will be.
+func _add_star_row(def: ItemDef, at: int) -> void:
+	_card(def, at, Describe.label(def.name_key, def.id).to_upper(), tr("STAR_UNKNOWN"), give)
+
+
+func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable) -> void:
 	var row := InkPanel.make(Vector4(8, 1, 14, 2) if _cramped else Vector4(8, 3, 14, 5), Vector2(8, 8), 11 + at)
 	row.color = Color(UiStyle.ink, 0.84)
 	row.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			row.accept_event()
-			take(at))
+			chosen.call(at))
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_constant_override("separation", 9)
@@ -265,16 +233,12 @@ func _add_row(def: ItemDef, p: Player, at: int, stat: String) -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(words)
 	var name_label := HudStyle.caption(16 if _cramped else 20)
-	name_label.text = Describe.label(def.name_key, def.id).to_upper()
-	if def.levels:
-		name_label.text += " · " + Describe.level(int(p.items.get(def.id, 0)) + 1).to_upper()
+	name_label.text = title
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(name_label)
-	var gains := raises(def, p, stat)
-	# A card of one stat says which even where there is little room: it is what the choice is about.
-	if gains != "" and (not _cramped or stat != ""):
+	if under != "":
 		var text := HudStyle.label(13 if _cramped else 15, 400, Color(UiStyle.bone, 0.88))
-		text.text = gains
+		text.text = under
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		# A wrapped label is as tall as its width makes it: without one it begins as a tower.
 		text.custom_minimum_size.x = custom_minimum_size.x - KEY - ICON - 40.0
@@ -286,20 +250,7 @@ func _add_row(def: ItemDef, p: Player, at: int, stat: String) -> void:
 	_keys.append(key)
 
 
-## The digits of a shard's list: no actions of their own, for they mean something only while it is there.
-func _press_digit(event: InputEventKey) -> void:
-	var at := int(event.physical_keycode) - KEY_1
-	for i in ACTIONS.size():
-		if event.is_action_pressed(ACTIONS[i]):
-			at = i
-	if at >= 0 and at < _open.size() and _listening() and give(at):
-		get_viewport().set_input_as_handled()
-
-
 func _input(event: InputEvent) -> void:
-	if visible and not _open.is_empty() and not Gamepad.active and event is InputEventKey and event.pressed and not event.echo:
-		_press_digit(event)
-		return
 	if not visible or not Gamepad.active or not Gamepad.controls_hero() or world.local_player.sheet_open \
 			or not (event is InputEventJoypadButton and event.pressed):
 		return
@@ -308,13 +259,11 @@ func _input(event: InputEvent) -> void:
 		if button != PAD_OPEN:
 			return
 		_pad_left = PAD_STAYS
-	elif not _open.is_empty() and button in PAD_STEPS:
-		_at = clampi(_at + int(PAD_STEPS[button]), 0, _open.size() - 1)
-		_pad_left = PAD_STAYS
-	elif not _open.is_empty() and button == JOY_BUTTON_A:
-		give(_at)
-	elif _open.is_empty() and button in PAD_TAKE:
-		take(PAD_TAKE.find(button))
+	elif button in PAD_TAKE:
+		if _open.is_empty():
+			take(PAD_TAKE.find(button))
+		else:
+			give(PAD_TAKE.find(button))
 	elif button in [JOY_BUTTON_B, JOY_BUTTON_DPAD_LEFT]:
 		_pad_left = 0.0
 	else:

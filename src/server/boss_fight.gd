@@ -494,13 +494,18 @@ func _finale_of(f: BossEncounter) -> String:
 	return str(f.finale) if f.finale != null else str(f.data().get("finale", "victory" if f == main else ""))
 
 
-## What the boss leaves behind: every living player is thrown their own copies, from where it fell.
+## What the boss leaves behind: every living player is thrown their own copies, from where it fell. What is handed out
+## later (ItemDef.aboard) is everybody's, the dead and the gone too.
 func _drop(f: BossEncounter, p_slot: int) -> void:
 	var drops: Dictionary = (f.data().get("drops", {}) as Dictionary).duplicate()
+	var later := {}
 	if not f.mini:
 		for def: ItemDef in Content.items.values():
 			if def.boss_drop > 0:
-				drops[def.id] = int(drops.get(def.id, 0)) + def.boss_drop
+				var to := later if def.aboard else drops
+				to[def.id] = int(to.get(def.id, 0)) + def.boss_drop
+	if not later.is_empty():
+		world.variations.owe(later)
 	if drops.is_empty():
 		return
 	var at := world.enemies.pos[p_slot]

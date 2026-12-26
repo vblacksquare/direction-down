@@ -1,12 +1,18 @@
 class_name Variations
 extends Node
-## What a shard of a dead star does. Whoever holds one (ItemDef.reforges) may give it an inborn ability of his, passive or
-## ultimate alike: the ability keeps its level and its key and from then on is another of its variations
-## (ItemDef.variant_of), which one nobody knows before. A second shard makes yet another of it, never the one it was.
+## What a shard of a dead star does. Whoever holds one (ItemDef.reforges) is offered three of his inborn abilities, passive
+## or ultimate alike, and gives it one of them: the ability keeps its level and its key and from then on is another of its
+## variations (ItemDef.variant_of), which one nobody knows before. A second shard makes yet another of it, never the one
+## it was.
+##
+## What a boss leaves for later (ItemDef.aboard) is owed (Player.owed) until the party has left that planet: aboard the
+## ship, on the next planet where there is no ship, at once in a mode without a journey.
 ## For the run: the next one begins with the abilities as they are. A child of the World at the same path on both sides.
 ##
 ## Hook: "ability.vary".
 
+## How many of his abilities a shard offers.
+const CHOICES := 3
 ## What a client's bot takes to choose, seconds.
 const BOT_THINKS := 2.0
 
@@ -44,16 +50,90 @@ static func open_to(p: Player) -> Array[String]:
 
 # --- Server --------------------------------------------------------------------------
 
+## A boss has left these ({item id: copies}) for every player, to be had later: those gone for the moment too.
+func owe(things: Dictionary) -> void:
+	var stage := int(world.stages.info.get("stage", 0))
+	for p: Player in world.players.values():
+		for id: String in things:
+			p.owed[id] = int(p.owed.get(id, 0)) + int(things[id])
+		p.owed_stage = stage
+	for state: Dictionary in world.saved_players.values():
+		var owed: Dictionary = state.get("owed", {})
+		for id: String in things:
+			owed[id] = int(owed.get(id, 0)) + int(things[id])
+		state["owed"] = owed
+		state["owed_stage"] = stage
+	deliver_due()
+
+
+## Hands out what is owed to everybody whose time has come.
+func deliver_due() -> void:
+	for p: Player in world.players.values():
+		deliver(p)
+
+
+## ... to one, if the party has left the planet it was earned on.
+func deliver(p: Player) -> void:
+	if p.owed.is_empty() or world.run_over or (Journey.on() and not world.flight.on()
+			and int(world.stages.info.get("stage", 0)) <= p.owed_stage):
+		return
+	var due := p.owed
+	p.owed = {}
+	for id: String in due:
+		if Content.items.has(id):
+			world.give_item(p, id, int(due[id]))
+
+
+## The three a player's shard offers, drawn anew only when there is none or one of them cannot change any more.
+func refresh(p: Player) -> void:
+	if not world.is_server:
+		return
+	var open: Array[String] = []
+	if shard_of(p) != "":
+		open = open_to(p)
+	var keep := p.star_offer.size() == mini(CHOICES, open.size()) \
+		and p.star_offer.all(func(id: String) -> bool: return id in open)
+	if keep:
+		return
+	p.star_offer.clear()
+	for i in mini(CHOICES, open.size()):
+		p.star_offer.append(open.pop_at(world.rng.randi_range(0, open.size() - 1)))
+	send(p)
+
+
+## `p` has entered, or come back with what he had.
+func entered(p: Player) -> void:
+	deliver(p)
+	refresh(p)
+	send(p)
+
+
+func new_run() -> void:
+	for p: Player in world.players.values():
+		p.owed = {}
+		p.star_offer.clear()
+		refresh(p)
+		send(p)
+
+
+func send(p: Player) -> void:
+	if world.ready_peers.has(p.peer_id) and world._reachable(p.peer_id):
+		_s_star.rpc_id(p.peer_id, p.star_offer)
+
+
 ## A player gives a shard and `item_id` for one of its variations. Returns the id of what he has now, "" if nothing came
 ## of it: no shard, no such ability, or a mod held it back.
 func change(p: Player, item_id: String) -> String:
 	var shard := shard_of(p) if p else ""
-	if shard == "" or not p.alive or world.run_over or item_id not in open_to(p):
+	if shard == "" or not p.alive or world.run_over or item_id not in p.star_offer or item_id not in open_to(p):
 		return ""
 	var became := vary(p, item_id)
 	if became == "":
 		return ""
+	# The next shard offers three anew.
+	p.star_offer.clear()
 	world.take_item(p, shard)
+	refresh(p)
 	return became
 
 
@@ -99,23 +179,30 @@ func _c_change(item_id: String) -> void:
 	if not world.is_server:
 		return
 	var peer := multiplayer.get_remote_sender_id()
-	if _limit.allow(peer):
-		change(world.players.get(peer), item_id)
+	var p: Player = world.players.get(peer)
+	# Refused: the client has put the cards away already, it gets what stands now.
+	if p and _limit.allow(peer) and change(p, item_id) == "":
+		send(p)
 
 
 # --- Client --------------------------------------------------------------------------
 
-## The player gives this ability of his to the shard he holds.
+## The player gives this ability of his to the shard he holds. The cards are gone at once.
 func give(item_id: String) -> void:
-	_c_change.rpc_id(1, item_id)
+	if world.local_player:
+		if not world.is_server:
+			world.local_player.star_offer.clear()
+		_c_change.rpc_id(1, item_id)
 
 
-## A bot has no use for a choice: it gives whatever comes.
-func bot_got(p: Player) -> void:
-	if not (world.is_bot or world.autoplay) or shard_of(p) == "":
+@rpc("authority", "reliable")
+func _s_star(items: Array) -> void:
+	var p := world.local_player
+	if p == null:
 		return
-	get_tree().create_timer(BOT_THINKS).timeout.connect(func() -> void:
-		if is_instance_valid(p) and shard_of(p) != "":
-			var open := open_to(p)
-			if not open.is_empty():
-				give(open.pick_random()))
+	p.star_offer.assign(items)
+	# A bot has no use for a choice: it gives whatever comes.
+	if not items.is_empty() and (world.is_bot or world.autoplay):
+		get_tree().create_timer(BOT_THINKS).timeout.connect(func() -> void:
+			if is_instance_valid(p) and not p.star_offer.is_empty():
+				give(p.star_offer.pick_random()))

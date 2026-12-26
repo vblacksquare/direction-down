@@ -69,6 +69,9 @@ var variant_of := ""
 var reforges := false
 ## Copies of it that every living player is thrown when a boss, not a mini-boss, falls.
 var boss_drop := 0
+## What `boss_drop` leaves is not thrown from the boss but handed to every player once the party has left the planet
+## (Variations). True for a `reforges` item unless it says otherwise.
+var aboard := false
 ## Not shown to the player as an item: not on the HUD's item strip, in the character sheet or as a pickup.
 ## For what the game gives by itself, like the movement skills, weapons and the elites' own items. Off by default in chests and on enemies.
 ## One that is in a pack is still shown in the item browser, and in the character sheet apart from the items
@@ -125,6 +128,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	variant_of = FormerIds.today(str(d.get("variant_of", "")))
 	reforges = bool(d.get("reforges", false))
 	boss_drop = maxi(int(d.get("boss_drop", 0)), 0)
+	aboard = bool(d.get("aboard", reforges))
 	archived = bool(d.get("archived", false))
 	if archived:
 		enemy_allowed = false

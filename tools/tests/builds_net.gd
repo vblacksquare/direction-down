@@ -212,7 +212,23 @@ func _check_levels() -> void:
 	await _until(func() -> bool: return experience.waiting == 1 and p.hero_level == 3)
 	_check("who comes back finds his level, his ability and his cards", [p.hero_level, p.items[id], experience.offer.size()], [3, copies + 1, 3])
 	_check("... and what was raised", p.raised.get(id, {}).values(), [1])
+	await _check_star()
 	await _say("resume")
+
+
+## A shard of a dead star: the client is told the three, chooses one and gets another working of it.
+func _check_star() -> void:
+	var p := _world.local_player
+	await _say("eval world.give_item(world.players.values()[0], \"dead_star_shard\", 1)")
+	await _until(func() -> bool: return p.star_offer.size() == 3 and p.items.has("dead_star_shard"))
+	_check("three abilities of his reach the client", [p.star_offer.size(), p.star_offer.all(func(id: String) -> bool:
+		return p.items.has(id))], [3, true])
+	var chosen: String = p.star_offer[1]
+	_world.variations.give(chosen)
+	_check("... gone at once", p.star_offer.size(), 0)
+	await _until(func() -> bool: return not p.items.has(chosen))
+	_check("the chosen one is another, the shard used", [p.items.has(chosen), p.items.has("dead_star_shard"),
+		p.variation_of(Content.root_of(chosen)) != ""], [false, false, true])
 
 
 func _check_abilities() -> void:

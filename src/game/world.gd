@@ -1991,6 +1991,7 @@ func _reset_run(choose: bool = true) -> void:
 			p.packs_off = lobby.packs_of(p.peer_id).duplicate()
 		respawns.place(p, "start", level.player_spawn_point(rng))
 	experience.new_run()
+	variations.new_run()
 	spectators.reset()
 	for rp in ready_peers:
 		if not _reachable(rp):
@@ -2083,6 +2084,7 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 	_send_packs(np)
 	builds.entered(peer, np)
 	experience.entered(np)
+	variations.entered(np)
 	objectives.send_to(peer)
 	currencies.send_to(peer)
 	looks.send_to(peer)
@@ -2958,8 +2960,6 @@ func _client_event(e: Array) -> void:
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
 				print("[client] picked up %s" % e[2])
-				if local_player:
-					variations.bot_got(local_player)
 		"gain":
 			if not is_bot and local_player and me in e[4]:
 				Fx.show("gain", _fx_root, {"currency": e[1], "position": e[2], "amount": e[3], "player": local_player})

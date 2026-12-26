@@ -85,12 +85,17 @@ func _check_saving_and_going_on() -> void:
 	_world.paused = false
 	_world.run_time = 500.0
 	_bad_mod = true
+	_world.variations.owe({"dead_star_shard": 1})
 	_world.journey.depart(false)
 	_fly()
 	_tick()
 	await _frames(3)
 	_bad_mod = false
+	var offered := anna.star_offer.duplicate()
 	var save := _saved()
+	_check("a boss's shard is saved: in the bag with its three, or still owed to who is away",
+		[int(save.players.Anna.items.get("dead_star_shard", 0)), Array(save.players.Anna.star_offer), offered.size(),
+		int(save.players.Boris.owed.get("dead_star_shard", 0))], [1, Array(offered), 3, 1])
 	_check("saved on arriving: the second planet", [save.level.stage, save.level.cleared, save.level.planet],
 		[1, 1, "ashen_coast"])
 	_check("... with those who are away and the fallen", [save.players.keys(), save.players.Clara.alive,

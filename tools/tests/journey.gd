@@ -155,7 +155,12 @@ func _check_travel() -> void:
 			[true, true, true, true])
 		_check("... one who is gone too", [_world.saved_players["Gone"].alive, _world.saved_players["Gone"].waiting],
 			[true, false])
-		_check("... the living keep health, gold and items", [a.hp, a.gold >= 123.0, a.items], [37.0, true, items])
+		# A shard of a dead star for every boss killed comes aboard, nothing else.
+		var kept := a.items.duplicate()
+		var shards := int(kept.get("dead_star_shard", 0))
+		kept.erase("dead_star_shard")
+		_check("... the living keep health, gold and items", [a.hp, a.gold >= 123.0, kept], [37.0, true, items])
+		_check("... and have a shard of a dead star for each boss so far", shards, stage + 1)
 		_check("... the fallen come back whole", dead.hp, dead.stats.max_health, 0.01)
 		_check("... the clock goes on", _world.run_time >= time, true)
 		var harder := _world._compute_difficulty()
