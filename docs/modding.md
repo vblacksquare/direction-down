@@ -1319,7 +1319,7 @@ mana are for players only; clients see the enemy's attack animation and hear the
 ### Squads and heads
 
 Since API 1.31 (before, the mod Warband). In every run the game's enemies think (`mods/core/warband`); only the run modifier
-`mindless` leaves that out, for three times as many of them. Nobody has any more health or damage for it.
+`mindless` leaves that out, for four times as many of them. Nobody has any more health or damage for it.
 
 | What they do | What it means for the players |
 | --- | --- |
@@ -4608,7 +4608,7 @@ list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw 
 
 The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
-`mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings three times as many). The
+`mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings four times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
 the enemies the difficulty and the [alarms](#factions-shields-auras-and-alarms) allow by then, so neither brings the
 army early. A mod adds its own in a both-side mod:

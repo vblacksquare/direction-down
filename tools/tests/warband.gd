@@ -149,12 +149,12 @@ func _check_off_and_on() -> void:
 	_check("the next run with the modifier has all as it was", _taught().size(), 0)
 
 
-## With the modifier three times as many come, and they flock as the game has it.
+## With the modifier four times as many come, and they flock as the game has it.
 func _check_crowd() -> void:
 	_begin(true)
 	var usual := Dials.of("spawn_rate")
 	_begin(false)
-	_check("the modifier brings three times as many", is_equal_approx(Dials.of("spawn_rate"), usual * 3.0), true)
+	_check("the modifier brings four times as many", is_equal_approx(Dials.of("spawn_rate"), usual * 4.0), true)
 	for on: bool in [true, false]:
 		_fresh("navij", on)
 		_line("spider", 12, 20.0)

@@ -26,7 +26,7 @@ const GOLD_MELT := 0.02
 const HUNT_EVERY := 45.0
 
 ## mindless: how many times as many enemies come.
-const MINDLESS_CROWD := 3.0
+const MINDLESS_CROWD := 4.0
 
 var api: ModApi
 ## no_jump: peer id -> [seconds crouched still, health then].

@@ -719,3 +719,20 @@ seeds before and after, the median seconds from the call of the boss to its deat
 First planet passed: solo 5 of 6 before, 4 of 6 now; two heroes 4 of 4 before, 2 of 4 now. So few runs only show the
 direction. The power 1.6 was tried too: solo 100 / 44 / 60 / 27, but two heroes 160 / 159 / 224, too long. Blows that hit a hero in three minutes with each of the nine bosses, all together: running in circles 261 →
 351, to and fro 289 → 347, turning at random 336 → 356, standing 441 → 459. Not played by people yet.
+
+## Thinking enemies are the standard, 26 December 2026
+
+What the mod Warband did is the game's own; the modifier `mindless` brings the simple enemies back in a larger crowd
+(`MINDLESS_CROWD`). `play.gd`, normal, middling bots, solo, seeds 1-4 with each of the three heroes, 6 minutes at most; the
+mean over the 12 runs, with the bosses' new health and mind in all of them:
+
+| Enemies | Damage taken a minute | Kills a minute | Bots that died | Most alive at once |
+|---|---|---|---|---|
+| Simple, as many as before | 15 | 26 | 1 | 100 |
+| Thinking (the standard) | 26 | 25 | 1 | 86 |
+| Simple, 3 times as many | 27 | 69 | 2 | 173 |
+| **Simple, 4 times as many (`mindless`)** | 41 | 79 | 2 | 300 |
+| Simple, 5 times as many | 59 | 95 | 5 | 300 |
+
+300 is the server's own limit, which the modifier leaves alone. By hero, simple / thinking / 4 times as many: Navij 29 / 44 / 65, Hex 6 /
+5 / 40, Ruda 10 / 31 / 19. So few runs only show the direction. Not played by people yet.
