@@ -259,6 +259,20 @@ func _check_pounce() -> void:
 	_step(1.2)
 	_check("... and springs back", _off(slot) > 2.5, true)
 
+	# Whoever it crouched at is far off, or high above it, by the end of the crouch: it lets them be.
+	for moved: Array in [["far off", _at(0.0, 30.0)], ["high above", _at(0.0, 6.0) + Vector3.UP * 4.0]]:
+		_clear()
+		_place(_at(0.0, 6.0), _at(0.0, 12.0))
+		slot = _spawn("roots_imp", _at(0.0, 0.0), _p.position)
+		_world.enemies.memories[slot].rest = 0.0
+		_born(slot)
+		_step(0.3)
+		var crouching := not _world.enemy_attacks.casts.is_empty()
+		_p.position = moved[1]
+		var flew := [false]
+		_step(0.6, func() -> void: flew[0] = flew[0] or _world.enemies.hunt.flight[slot] > 0.0)
+		_check("they are %s when its crouch ends: no leap" % moved[0], [crouching, flew[0]], [true, false])
+
 
 func _check_cover() -> void:
 	_clear()
@@ -271,6 +285,15 @@ func _check_cover() -> void:
 	var shaggy := _world.enemies.pos[thicket]
 	_check("alone, it gets behind the thicket", [imp.distance_to(shaggy) < 4.0,
 		imp.distance_to(_p.position) > shaggy.distance_to(_p.position)], [true, true])
+	# With another of its kind by, it has no use for the thicket.
+	_clear()
+	_place(_at(0.0, 12.0), _flat)
+	_born(_spawn("roots_shaggy", _at(0.0, 0.0), _p.position))
+	slot = _spawn("roots_imp", _at(5.0, 3.0), _p.position)
+	_spawn("roots_imp", _at(6.0, 3.0), _p.position)
+	_born(slot)
+	_step(0.2)
+	_check("in company, it does not hide", _world.enemies.memories[slot].get("cover", -2), -1)
 
 
 ## Five rootlings and a thicket against one hero who stands and does nothing: they all get to work, and a new player
