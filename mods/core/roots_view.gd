@@ -100,22 +100,22 @@ func _draw_root(into: _Skins, leaves: _Skins, plan: Dictionary, root: Dictionary
 		radii = fine_r
 	for i in radii.size():
 		radii[i] *= SKIN
-	var seed_ := absi(hash([pts[0], pts[count - 1]]))
+	var salt := absi(hash([pts[0], pts[count - 1]]))
 	# The great ones carry the light in their cracks.
 	var glow := 0.75 if thick > 4.5 else (0.3 if thick > 2.4 else 0.0)
 	var sides := clampi(int(thick * 2.6) + 6, 8, 24 if pillar else 18)
 	var floor_of := func(at: Vector3) -> float:
 		return RootsPlan.floor_at(plan, pts[0].x, pts[0].y) if pillar else RootsPlan.floor_at(plan, at.x, at.z)
-	_tube(into, spine, radii, sides, seed_, glow, floor_of, 0.25 if pillar else 0.0)
+	_tube(into, spine, radii, sides, salt, glow, floor_of, 0.25 if pillar else 0.0)
 	if pillar:
-		_draw_limbs(into, leaves, spine, radii, seed_, floor_of)
-		_draw_crown(leaves, spine[spine.size() - 1], radii[0], seed_)
+		_draw_limbs(into, leaves, spine, radii, salt, floor_of)
+		_draw_crown(leaves, spine[spine.size() - 1], radii[0], salt)
 
 
 ## The leaves at the very top of a pillar.
-func _draw_crown(leaves: _Skins, top: Vector3, thick: float, seed_: int) -> void:
+func _draw_crown(leaves: _Skins, top: Vector3, thick: float, salt: int) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_ ^ 0x43524F57
+	rng.seed = salt ^ 0x43524F57
 	var spread := thick * 2.6
 	for c in rng.randi_range(30, 44):
 		var where := top + Vector3(rng.randf_range(-spread, spread), rng.randf_range(-spread * 0.45, spread * 0.4),
@@ -126,10 +126,10 @@ func _draw_crown(leaves: _Skins, top: Vector3, thick: float, seed_: int) -> void
 
 
 ## Limbs that leave a pillar high up and reach out and upward, with strands hanging from them: the roof of the forest.
-func _draw_limbs(into: _Skins, leaves: _Skins, trunk: PackedVector3Array, radii: PackedFloat32Array, seed_: int,
+func _draw_limbs(into: _Skins, leaves: _Skins, trunk: PackedVector3Array, radii: PackedFloat32Array, salt: int,
 		floor_of: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_
+	rng.seed = salt
 	var count := rng.randi_range(2, 4)
 	for k in count:
 		var i := clampi(int(trunk.size() * rng.randf_range(0.38, 0.86)), 1, trunk.size() - 2)
@@ -146,7 +146,7 @@ func _draw_limbs(into: _Skins, leaves: _Skins, trunk: PackedVector3Array, radii:
 			var bend := out.rotated(sin(t * 3.0 + k) * 0.35)
 			spine.append(from + Vector3(bend.x * long * t, rise * t * t + sin(t * PI) * long * 0.12, bend.y * long * t))
 			limb_radii.append(thick * lerpf(1.15, 0.22, t))
-		_tube(into, spine, limb_radii, 8, seed_ + k * 71 + 3, 0.0, floor_of, 0.0)
+		_tube(into, spine, limb_radii, 8, salt + k * 71 + 3, 0.0, floor_of, 0.0)
 		# The leaves it lifts into the light, in a cloud round its outer half, and moss that hangs below them.
 		for c in rng.randi_range(26, 36):
 			var at := rng.randi_range(steps / 2 - 1, steps)
@@ -177,7 +177,7 @@ func _draw_limbs(into: _Skins, leaves: _Skins, trunk: PackedVector3Array, radii:
 				var t := s / 6.0
 				strand.append(top + Vector3(sin(t * 4.0 + h) * 0.35, -drop * t, cos(t * 3.0 + h) * 0.35))
 				strand_radii.append(lerpf(0.28, 0.05, t))
-			_tube(into, strand, strand_radii, 5, seed_ + h, 0.0, floor_of, 0.0)
+			_tube(into, strand, strand_radii, 5, salt + h, 0.0, floor_of, 0.0)
 
 
 ## A flat card round `middle`, `half_u` across and `half_v` down it.
@@ -192,12 +192,12 @@ func _card(into: _Skins, middle: Vector3, half_u: Vector3, half_v: Vector3, colo
 
 
 ## A tube along `spine`, ridged and knotted, closed at both ends. `flare` widens its foot into buttresses.
-func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, sides: int, seed_: int, glow: float,
+func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, sides: int, salt: int, glow: float,
 		floor_of: Callable, flare: float) -> void:
 	var rings := spine.size()
-	var phase := float(seed_ % 1000) * 0.0101
-	var twist := (0.06 + 0.05 * float(seed_ % 7) / 7.0) * (1.0 if seed_ % 2 == 0 else -1.0)
-	var tone := float(seed_ % 101) / 100.0
+	var phase := float(salt % 1000) * 0.0101
+	var twist := (0.06 + 0.05 * float(salt % 7) / 7.0) * (1.0 if salt % 2 == 0 else -1.0)
+	var tone := float(salt % 101) / 100.0
 	var thick := 0.0
 	for r in radii:
 		thick = maxf(thick, r)
