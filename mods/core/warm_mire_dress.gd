@@ -1,0 +1,273 @@
+extends RefCounted
+## Client: what makes the Warm Mire breathe, laid on a built level (hook "level.dressed"): reeds along the banks, soft
+## steam lying on the water and bubbles coming up through it. Looks alone, made of the level's own ground.
+
+const Land := preload("warm_mire_land.gd")
+
+## Everything is kept in squares of this side, metres, so that what is far off is not drawn.
+const CHUNK := 48.0
+const REED_STEP := 2.3
+const REED_SEEN := 120.0
+const STEAM_STEP := 13.0
+const STEAM_SEEN := 130.0
+const BUBBLE_STEP := 5.5
+const BUBBLE_SEEN := 45.0
+
+const STEAM_SHADER := "
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
+// A soft bank of steam over the bog: a billboard whose edge is eaten by slow noise. It fades where it meets the ground,
+// close to the eye (it never blinds) and far off, where the haze takes over.
+uniform vec3 color : source_color = vec3(0.6, 0.54, 0.38);
+uniform float strength = 0.3;
+uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
+varying vec3 at;
+varying float seed;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	vec3 base = MODEL_MATRIX[3].xyz;
+	seed = hash(base.xz);
+	// It drifts to and fro and rises and sinks, like slow breath.
+	base.x += sin(TIME * 0.11 + seed * 40.0) * 2.4;
+	base.z += cos(TIME * 0.083 + seed * 71.0) * 2.4;
+	base.y += sin(TIME * 0.23 + seed * 17.0) * 0.22;
+	at = base;
+	float sx = length(MODEL_MATRIX[0].xyz);
+	float sy = length(MODEL_MATRIX[1].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
+		vec4(INV_VIEW_MATRIX[0].xyz * sx, 0.0), vec4(0.0, sy, 0.0, 0.0),
+		vec4(INV_VIEW_MATRIX[2].xyz, 0.0), vec4(base, 1.0));
+}
+
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float round = max(1.0 - dot(q, q), 0.0);
+	vec2 p = UV * vec2(3.2, 1.7) + vec2(seed * 30.0 + TIME * 0.035, seed * 11.0 - TIME * 0.012);
+	float n = noise(p) * 0.65 + noise(p * 2.3 + 7.0) * 0.35;
+	float a = round * round * smoothstep(0.22, 0.75, n) * strength;
+	float scene = texture(depth_tex, SCREEN_UV).r;
+	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, scene, 1.0);
+	a *= clamp((-view.z / view.w + VERTEX.z) * 0.9, 0.0, 1.0);
+	float dist = length(at - CAMERA_POSITION_WORLD);
+	a *= smoothstep(5.0, 16.0, dist) * (1.0 - smoothstep(75.0, 125.0, dist));
+	ALBEDO = color * (0.85 + 0.25 * UV.y);
+	ALPHA = a;
+}
+"
+
+const BUBBLE_SHADER := "
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, unshaded, shadows_disabled, cull_disabled;
+// A bubble that comes up through the black water, swells and bursts into a widening ring.
+uniform vec3 color : source_color = vec3(0.36, 0.32, 0.2);
+varying float seed;
+
+void vertex() {
+	vec3 base = MODEL_MATRIX[3].xyz;
+	seed = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	float r = length(UV * 2.0 - 1.0);
+	float t = fract(TIME * (0.16 + 0.12 * seed) + seed * 7.0);
+	float a = 0.0;
+	if (t < 0.22) {
+		// The dome: a dim body with a lit side.
+		float size = 0.3 * smoothstep(0.0, 0.22, t);
+		float body = 1.0 - smoothstep(size - 0.03, size, r);
+		float shine = 1.0 - smoothstep(0.0, size * 0.55, length(UV * 2.0 - 1.0 - vec2(-size * 0.3, -size * 0.3)));
+		a = body * (0.4 + 0.5 * shine);
+	} else if (t < 0.55) {
+		float k = (t - 0.22) / 0.33;
+		float size = 0.3 + 0.65 * k;
+		a = (1.0 - smoothstep(0.02, 0.09, abs(r - size))) * (1.0 - k) * 0.75;
+	}
+	ALBEDO = color;
+	ALPHA = a;
+}
+"
+
+
+static func dress(ctx: Dictionary) -> void:
+	var level: Level = ctx.level
+	if not level.layout.has_meta("mire"):
+		return
+	var ground: Variant = ctx.materials.get("terrain")
+	if ground is ShaderMaterial:
+		# The line the game draws along the top of a tide: here a dark rim of rot, not a crust of salt.
+		(ground as ShaderMaterial).set_shader_parameter("wrack_color", Color(0.09, 0.075, 0.03))
+	var run_seed: int = level.layout.get_meta("mire").seed
+	var root := Node3D.new()
+	root.name = "MireDress"
+	level.add_child(root)
+	_reeds(root, level, run_seed)
+	_steam(root, level, run_seed)
+	_bubbles(root, level, run_seed)
+
+
+## Stands of reed where the ground meets the water.
+static func _reeds(root: Node3D, level: Level, run_seed: int) -> void:
+	var layout := level.layout
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "reeds"])
+	var chunks := {}
+	var half := level.map_half + 20.0
+	var z := -half
+	while z < half:
+		var x := -half
+		while x < half:
+			var at := Vector2(x + rng.randf_range(-0.9, 0.9), z + rng.randf_range(-0.9, 0.9))
+			var turn := rng.randf() * TAU
+			var size := rng.randf_range(0.7, 1.25)
+			var shade := rng.randf_range(0.75, 1.2)
+			x += REED_STEP
+			var y := layout.terrain_at(at.x, at.y)
+			if y < Land.LEVEL - 0.3 or y > Land.LEVEL + 0.14:
+				continue
+			# In stands, with open bank between them.
+			if LevelNoise.fbm(at.x, at.y, 17.0, 2, run_seed + 91) < 0.53:
+				continue
+			if level.spawn_rect.grow(1.0).has_point(at) or level.height_at(at.x, at.y) > y + 0.2:
+				continue
+			var basis := Basis(Vector3.UP, turn).scaled(Vector3.ONE * size)
+			_keep(chunks, at, Transform3D(basis, Vector3(at.x, y - 0.05, at.y)), Color(shade, shade, shade * 0.95))
+		z += REED_STEP
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://src/client/plant.gdshader")
+	material.set_shader_parameter("sway", 0.1)
+	material.set_shader_parameter("fade_start", REED_SEEN - 30.0)
+	material.set_shader_parameter("fade_end", REED_SEEN - 4.0)
+	_plant(root, chunks, _reed_mesh(), material, REED_SEEN)
+
+
+## A clump: thin blades leaning every way, a few of them with a brown head.
+static func _reed_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5151
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in 16:
+		var spot := Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
+		var height := rng.randf_range(0.8, 1.9)
+		var lean := Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
+		var side := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) * 0.035
+		var foot := Color(0.045, 0.035, 0.012)
+		var tip := Color(0.3, 0.22, 0.07) if n % 3 else Color(0.22, 0.21, 0.07)
+		var mid := spot + lean * 0.35 + Vector3(0.0, height * 0.6, 0.0)
+		var top := spot + lean + Vector3(0.0, height, 0.0)
+		var half_tone := foot.lerp(tip, 0.6)
+		for corner: Array in [[spot - side, foot], [spot + side, foot], [mid + side * 0.6, half_tone],
+				[spot - side, foot], [mid + side * 0.6, half_tone], [mid - side * 0.6, half_tone],
+				[mid - side * 0.6, half_tone], [mid + side * 0.6, half_tone], [top, tip]]:
+			tool.set_color(corner[1])
+			tool.add_vertex(corner[0])
+		if n % 5 == 0:
+			# The head of a bulrush: a short dark spindle just under the tip.
+			var under := spot + lean * 0.8 + Vector3(0.0, height * 0.86, 0.0)
+			var over := spot + lean * 0.93 + Vector3(0.0, height * 0.98, 0.0)
+			var middle := under.lerp(over, 0.5)
+			for k in 3:
+				var a := Vector3(0.055, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
+				var b := Vector3(0.055, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
+				for point: Vector3 in [under, middle + a, middle + b, middle + a, over, middle + b]:
+					tool.set_color(Color(0.07, 0.035, 0.012))
+					tool.add_vertex(point)
+	return tool.commit()
+
+
+static func _steam(root: Node3D, level: Level, run_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "steam"])
+	var chunks := {}
+	var half := level.map_half + 30.0
+	var z := -half
+	while z < half:
+		var x := -half
+		while x < half:
+			var at := Vector2(x + rng.randf_range(-5.0, 5.0), z + rng.randf_range(-5.0, 5.0))
+			var wide := rng.randf_range(8.0, 16.0)
+			var high := rng.randf_range(1.6, 3.4)
+			x += STEAM_STEP
+			if level.layout.terrain_at(at.x, at.y) > Land.LEVEL - 0.25 \
+					or LevelNoise.fbm(at.x, at.y, 41.0, 2, run_seed + 93) < 0.45:
+				continue
+			var basis := Basis.from_scale(Vector3(wide, high, 1.0))
+			_keep(chunks, at, Transform3D(basis, Vector3(at.x, Land.LEVEL + high * 0.3, at.y)), Color.WHITE)
+		z += STEAM_STEP
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	_plant(root, chunks, quad, _material(STEAM_SHADER), STEAM_SEEN)
+
+
+static func _bubbles(root: Node3D, level: Level, run_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "bubbles"])
+	var chunks := {}
+	var half := level.map_half
+	var z := -half
+	while z < half:
+		var x := -half
+		while x < half:
+			var at := Vector2(x + rng.randf_range(-2.5, 2.5), z + rng.randf_range(-2.5, 2.5))
+			var size := rng.randf_range(0.35, 0.95)
+			x += BUBBLE_STEP
+			if level.layout.terrain_at(at.x, at.y) > Land.LEVEL - 0.2 \
+					or LevelNoise.fbm(at.x, at.y, 23.0, 2, run_seed + 97) < 0.55:
+				continue
+			# Just over the drawn water (water.gdshader lifts its sheet by 8 cm).
+			var basis := Basis.from_scale(Vector3(size, 1.0, size))
+			_keep(chunks, at, Transform3D(basis, Vector3(at.x, Land.LEVEL + 0.1, at.y)), Color.WHITE)
+		z += BUBBLE_STEP
+	var quad := PlaneMesh.new()
+	quad.size = Vector2.ONE
+	_plant(root, chunks, quad, _material(BUBBLE_SHADER), BUBBLE_SEEN)
+
+
+static func _material(code: String) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = code
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	return material
+
+
+static func _keep(chunks: Dictionary, at: Vector2, transform: Transform3D, color: Color) -> void:
+	var key := Vector2i((at / CHUNK).floor())
+	if not chunks.has(key):
+		chunks[key] = []
+	chunks[key].append([transform, color])
+
+
+## One MultiMesh per square.
+static func _plant(root: Node3D, chunks: Dictionary, mesh: Mesh, material: Material, seen: float) -> void:
+	for key: Vector2i in chunks:
+		var centre := Vector3((key.x + 0.5) * CHUNK, 0.0, (key.y + 0.5) * CHUNK)
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.use_colors = true
+		many.mesh = mesh
+		var list: Array = chunks[key]
+		many.instance_count = list.size()
+		for i in list.size():
+			var transform: Transform3D = list[i][0]
+			transform.origin -= centre
+			many.set_instance_transform(i, transform)
+			many.set_instance_color(i, list[i][1])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		node.material_override = material
+		node.position = centre
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = seen + CHUNK * 0.75
+		root.add_child(node)

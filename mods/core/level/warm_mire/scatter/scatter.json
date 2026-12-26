@@ -1,0 +1,24 @@
+{
+  "flower": [
+    "cotton_a.glb",
+    "cotton_b.glb",
+    "tuft_dry.glb",
+    "tuft_olive.glb"
+  ],
+  "bush": [
+    "sedge_a.glb",
+    "sedge_b.glb",
+    "deadwood_bush.glb"
+  ],
+  "pebble": [
+    "stone_a.glb",
+    "moss_a.glb",
+    "moss_b.glb"
+  ],
+  "debris": [
+    "stick_a.glb",
+    "stick_b.glb",
+    "fungus_a.glb",
+    "stick_c.glb"
+  ]
+}
