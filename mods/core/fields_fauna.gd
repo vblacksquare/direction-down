@@ -6,6 +6,10 @@ extends RefCounted
 ## with the spear where someone stands (the ring shows where: step out), and between leaps they back off through the
 ## furrows. The mad cockerel walks in behind a wheel shield, circles and kicks; now and then it throws its head back to
 ## crow, and if it is let finish, those round it hurry. A heavy blow or a stun while it draws breath stops the crow.
+##
+## Their master, the Last Sower, is fields_sower.gd.
+
+const Sower := preload("fields_sower.gd")
 
 ## A locust waits between these from who it hunts, metres, and backs off from anyone nearer than LOCUST_CLOSE.
 const LOCUST_WAIT := 9.0
@@ -33,6 +37,7 @@ const REEL := 1.0
 const STRAW := Color(0.92, 0.66, 0.24)
 
 var api: ModApi
+var _sower: Sower
 ## Peer -> when a locust last leapt at it (World.run_time).
 var _leapt: Dictionary = {}
 
@@ -49,6 +54,8 @@ func register() -> void:
 	api.fauna("barren_fields", {"fields_locust": 0.45, "fields_cockerel": 0.3})
 	api.on("director.spawn", _company, -20)
 	api.on("enemy.push", _struck)
+	_sower = Sower.new(api)
+	_sower.register()
 
 
 ## fields_chirr and fields_crow are built by tools/sounds/fields.py.
