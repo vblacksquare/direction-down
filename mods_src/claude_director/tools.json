@@ -823,7 +823,7 @@
 		{
 			"name": "sky",
 			"title": "Turn the weather",
-			"description": "Changes the weather for a time, over about 14 seconds: fog before an ambush, darkness before a boss. Looks and sound only, it hinders no enemy and nobody's aim. clear, rain, storm and ash are seen by everybody; fog and darkness only by players with the mod Claude Director Sky, so do not build a scene on those alone.",
+			"description": "Changes the weather for a time, over about 14 seconds: fog before an ambush, darkness before a boss. Looks and sound only, it hinders no enemy and nobody's aim. Everybody sees it.",
 			"inputSchema": {
 				"type": "object",
 				"properties": {

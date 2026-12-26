@@ -1,7 +1,11 @@
 # Claude Director
 
 An MCP connector: Claude becomes the director of the match. It sees the fight, decides which enemies come, when and from
-where, and gives them orders as a whole. Only the one who hosts the match needs the mod.
+where, and gives them orders as a whole. Only the one who hosts the match installs the mod.
+
+It requires the mod [Claude Director Sky](https://github.com/vblacksquare/direction-down-claude-director-sky), which draws fog and
+darkness: the client downloads it along with this one, and the game offers it to every player who joins. Nobody can join
+without it.
 
 Nothing changes until Claude takes over. If it hands the match back or says nothing for 90 seconds of the run, the game's own
 director goes on.
@@ -53,7 +57,7 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `gift` | Gold the players have paid, or health once a minute |
 | `champion` | An enemy with a name, six times the price: it runs when nearly beaten and comes back for revenge |
 | `react` | When this happens, do that: up to 12 laid out in advance, each goes off once |
-| `sky` | The weather for a while. Fog and darkness need the mod Claude Director Sky on the players' side |
+| `sky` | The weather for a while. Fog and darkness come with the mod Claude Director Sky |
 | `boss` | Which boss comes when the players call it |
 | `remember`, `recall` | Notes, and how each player has fared in earlier matches |
 | `take_over` | Takes the match or hands it back |

@@ -10,7 +10,9 @@ For the game 0.5.0 and newer (mod API 1.30).
 - `react`: laid out in advance, done the moment it happens.
 - `boss`: which boss answers the players' call. Bosses take orders now: whom to go for, where to stand, when to draw back.
 - `players`: heroes, abilities, cards, stats and what has hurt them. `remember` and `recall`: from match to match.
-- `sky`: clear, rain, storm and ash for everybody; fog and darkness for players with the mod Claude Director Sky.
+- `sky`: clear, rain, storm, ash, fog and darkness.
+- Requires the mod Claude Director Sky, which brings fog and darkness. It is installed along with this one, and players who
+  join are offered it; nobody can join without it.
 - Whoever uses the connector in `connector/` has to download it again.
 
 ## 1.2.0

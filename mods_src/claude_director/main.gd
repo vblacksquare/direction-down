@@ -77,9 +77,6 @@ var _boss_meek_at := 0.0
 
 
 func _mod_init() -> void:
-	# Drawn by the mod claude_director_sky, on the clients that have it; here they only have to be known.
-	for id: String in Skies.NEEDS_MOD:
-		api.weather({"id": Skies.KINDS[id], "weight": 0.0})
 	api.setting({"id": "port", "type": "number", "default": float(PORT), "min": 1024.0, "max": 65535.0, "step": 1.0,
 		"server": true, "changed": func(_value: Variant) -> void:
 			if http != null:

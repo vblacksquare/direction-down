@@ -1,6 +1,6 @@
 extends ModBase
 ## The fog and the darkness the mod Claude Director calls (its sky.gd names them by these ids). Looks only: they never come
-## by themselves, and a match without that mod never sees them.
+## by themselves, and a match without that mod, which requires this one, never sees them.
 
 
 func _mod_init() -> void:

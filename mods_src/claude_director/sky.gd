@@ -1,11 +1,10 @@
 extends RefCounted
-## The weather Claude calls. The game's own is seen by everybody; fog and darkness are drawn only for who has the mod
-## "Claude Director Sky", which brings them to clients: for the others the sky stays as it was.
+## The weather Claude calls. Fog and darkness come from the mod claude_director_sky, which this one requires and which
+## everybody in the match has.
 
 const OWN := "own"
 ## The name Claude uses -> WeatherDef id.
 const KINDS := {"clear": "clear", "rain": "rain", "storm": "storm", "ash": "ash", "fog": "claude_fog", "darkness": "claude_darkness"}
-const NEEDS_MOD: Array[String] = ["fog", "darkness"]
 ## Longer than one weather takes to turn into another (14 s).
 const REST := 20.0
 const LASTS := [20.0, 300.0, 90.0]
@@ -36,10 +35,7 @@ func turn(kind: String, seconds: float) -> Dictionary:
 	now = kind
 	_until = world.run_time + seconds
 	_next_at = world.run_time + REST
-	var out := {"done": "%s for %d s, here in about 14 s" % [kind, int(seconds)]}
-	if kind in NEEDS_MOD:
-		out["note"] = "seen only by players who have the mod Claude Director Sky"
-	return out
+	return {"done": "%s for %d s, here in about 14 s" % [kind, int(seconds)]}
 
 
 func step() -> void:

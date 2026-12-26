@@ -6,6 +6,8 @@ extends "res://tools/tests/lib/enemy_ground.gd"
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/claude_director.gd
 
 const DIR := "res://mods_src/claude_director"
+## The mod it requires.
+const SKY := "res://mods_src/claude_director_sky"
 const Orders := preload("res://mods_src/claude_director/orders.gd")
 const FLAT := 48.0
 
@@ -20,6 +22,7 @@ func _register() -> void:
 	for def: EnemyDef in Content.enemies.values():
 		_own[def.id] = [def.behavior, def.behavior_apart]
 	var known := Mods.problems.size()
+	Mods._activate(ModInfo.from_file(SKY.path_join("mod.json")))
 	Mods._activate(ModInfo.from_file(DIR.path_join("mod.json")))
 	_mod = Mods._instances.back()
 	_check("the mod registers without a problem", Mods.problems.slice(known), [])
