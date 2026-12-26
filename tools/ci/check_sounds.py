@@ -3,8 +3,9 @@
 
     python3 tools/ci/check_sounds.py        (exits with 1 and names them)
 
-A sound has to come from a recipe in tools/sounds/ (its recordings are in the public domain, tools/sounds/recordings.tsv)
-or from the music, which is our own. Mods keep theirs in mods_src/.
+A sound has to come from a recipe in tools/sounds/, a function under @sound or a line of a script's MAKES table (the
+recordings are in the public domain, tools/sounds/recordings.tsv), or from the music, which is our own. Mods keep theirs
+in mods_src/.
 """
 
 import ast
@@ -32,6 +33,9 @@ def recipes():
             if isinstance(node, ast.FunctionDef) and any(
                     getattr(d.func if isinstance(d, ast.Call) else d, "id", "") == "sound" for d in node.decorator_list):
                 out.add(node.name)
+            # A script that writes its files without the kit names them in a table of its own.
+            if isinstance(node, ast.Assign) and [getattr(x, "id", "") for x in node.targets] == ["MAKES"]:
+                out.update(ast.literal_eval(key) for key in node.value.keys)
     return out
 
 
