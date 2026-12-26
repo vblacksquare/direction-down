@@ -91,6 +91,7 @@ static func declare_all() -> void:
 	Hooks.declare("entity.hurt", "`world, entity, attacker, amount, type, tags`: an entity has taken damage")
 	Hooks.declare("entity.died", "`world, entity, attacker`: an entity's health ran out; it is removed after, unless a handler gives it health")
 	Hooks.declare("server.settings", "`max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host")
+	Hooks.declare("boss.choose", "`world, enemy, def_id, last` (the attack before) and mutable `scores` (attack id -> what it is worth now) and `targets` (attack id -> whom it is meant for: a peer id, or below 0 for another body): a boss is about to attack with the one that is worth most; erase one to forbid it, all of them and it waits (since API 1.31)")
 	Hooks.declare("boss.phase_started", '`world, enemy, def_id, phase, fight`: the "immune" time of a boss phase is over and it can be hurt again')
 	Hooks.declare("boss.changed", '`world, stage, def_id, phase, phases, fight` (0: the main one): a boss fight moved on, as this computer learns it', "client")
 	Hooks.declare("objective.changed", '`world, id, objective` (the Objectives entry, {} once removed): on the server and on every client', "both")

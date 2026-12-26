@@ -139,7 +139,7 @@ func _items() -> void:
 func _knight() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 3100.0,
+		"health": 4650.0,
 		"speed": 2.8,
 		"behavior": Me._walk,
 		"attack_range": 6.0,  # how near it comes
@@ -165,7 +165,15 @@ func _knight() -> void:
 				{"below": 0.33, "items": {"frozen_knight_crown": 1}, "name_key": "PHASE_FROZEN_KNIGHT_CROWN"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"frozen_knight_step": ["frozen_knight_sweep", "frozen_knight_thorns"],
+				"frozen_knight_thrust": ["frozen_knight_sweep", "frozen_knight_step"],
+				"frozen_knight_volley": ["frozen_knight_step", "frozen_knight_thrust"],
+				"frozen_knight_sweep": ["frozen_knight_thrust"],
+			},
 			"arrival": "frozen_knight_arrival",
 			"roar": "frozen_knight_roar",
 			"music": "boss",

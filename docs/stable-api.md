@@ -621,7 +621,8 @@ Static, on the server.
 
 | Member | |
 | --- | --- |
-| `func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> bool` | A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's |
+| `func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0, foe: int = 0) -> bool` | A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's; with a target's code in `foe` it goes where they will be as it lands (since 1.31) |
+| `func aims_at() -> Array` | For a shape's `aim`: the living players as [[peer, feet], ...], where they will be as the blow lands when a boss means it so (since 1.31) |
 
 ### Director
 

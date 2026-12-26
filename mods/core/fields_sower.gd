@@ -135,7 +135,7 @@ func _items() -> void:
 func _sower() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 3300.0,
+		"health": 5000.0,
 		"speed": 2.2,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -162,7 +162,15 @@ func _sower() -> void:
 				{"below": 0.33, "items": {"fields_reaping": 1}, "name_key": "PHASE_FIELDS_REAPING"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"fields_furrow": ["fields_sweep", "fields_seed"],
+				"fields_seed": ["fields_furrow", "fields_march"],
+				"fields_rows": ["fields_furrow", "fields_seed"],
+				"fields_sweep": ["fields_rows"],
+			},
 			"arrival": "fields_arrival",
 			"call": "fields_sower_call",
 			"roar": "fields_sower_roar",

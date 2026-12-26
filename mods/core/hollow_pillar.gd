@@ -132,7 +132,7 @@ func _items() -> void:
 func _pillar() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 3400.0,
+		"health": 5100.0,
 		"speed": 2.3,
 		"behavior": _walk,
 		"attack_range": 5.0,
@@ -163,7 +163,17 @@ func _pillar() -> void:
 					"attacks": ["pillar_smash", "pillar_collapse", "pillar_hurl", "pillar_draw"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"pillar_inhale": ["pillar_slam"],
+				"pillar_shake": ["pillar_throw", "pillar_inhale"],
+				"pillar_throw": ["pillar_shake", "pillar_slam"],
+				"pillar_draw": ["pillar_smash"],
+				"pillar_collapse": ["pillar_draw", "pillar_hurl"],
+				"pillar_hurl": ["pillar_collapse", "pillar_smash"],
+			},
 			"arrival": "pillar_arrival",
 			"call": "pillar_call",
 			"roar": "pillar_roar",
@@ -207,7 +217,7 @@ static func _round(world: World, from: Vector3, angle: float, least: float, most
 static func _aim_fall(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	var more := 4 + targets.size() / 2
@@ -221,7 +231,7 @@ static func _aim_fall(world: World, t: Dictionary) -> void:
 static func _aim_edges(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	for target: Array in world.alive_player_targets():
+	for target: Array in world.enemy_attacks.aims_at():
 		var feet: Vector3 = target[1]
 		if Vector2(feet.x - from.x, feet.z - from.z).length() > EDGE_NEAR - EDGE_RADIUS:
 			points.append(_ground(world, feet))
