@@ -1,15 +1,16 @@
 extends Node
 ## The creatures of the Salt Waste (mods/core/salt_fauna.gd): they are registered with their models and clips, live on
 ## their planet only, and do what each is made for. The pincertail strikes along a lane: standing in it hurts, a step
-## aside does not, and a strike that lands on nobody stays stuck. Exits with code 1 if a check fails.
+## aside does not, and a strike that lands on nobody stays stuck. The gazer marks and comes for whoever stays in its look, and a body in the way breaks it. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/salt_fauna.gd
 
 const PLANET := "salt_waste"
 const SEED := 4
 const DT := 1.0 / 30.0
-const CLIPS := {"salt_pincer": ["idle", "move", "attack", "appear", "death", "sting", "sting_loop", "sting_end"]}
-const SOCKETS := {"salt_pincer": ["strike", "sting"]}
+const CLIPS := {"salt_pincer": ["idle", "move", "attack", "appear", "death", "sting", "sting_loop", "sting_end"],
+	"salt_watcher": ["idle", "move", "attack", "appear", "death", "gaze", "gaze_end"]}
+const SOCKETS := {"salt_pincer": ["strike", "sting"], "salt_watcher": ["strike", "gaze"]}
 
 var _world: World
 var _p: Player
@@ -44,6 +45,7 @@ func _physics_process(_delta: float) -> void:
 	for id: String in CLIPS:
 		_check_registry(id)
 	_check_pincer()
+	_check_watcher()
 	print("[test] salt_fauna: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -105,6 +107,51 @@ func _check_pincer() -> void:
 	var from := enemies.pos[slot]
 	_step(2.0)
 	_check("far off, it comes", enemies.pos[slot].x - from.x > 2.0, true)
+
+
+func _check_watcher() -> void:
+	var enemies := _world.enemies
+	var player := {"kind": "player", "id": 1}
+	_clear()
+	_place(_flat + Vector3(11.0, 0.0, 0.0))
+	var slot := enemies.spawn("salt_watcher", _flat, {}, 1.0)
+	var from := enemies.pos[slot]
+	_until_cast(4.0)
+	_check("a gazer looks at whom it can see", _cast_id(), "salt_gaze")
+	var full: float = _p.hp
+	_step(1.0, _tick)
+	_check("... standing still, hurting nobody", [enemies.pos[slot].distance_to(from) < 0.3, _p.hp,
+		Effects.stacks(_world, player, "salt_marked")], [true, full, 0])
+	_step(1.0, _tick)
+	_check("kept in its look, they are marked", Effects.stacks(_world, player, "salt_marked") > 0, true)
+	_step(2.0, _tick)
+	_check("... and it comes for them", enemies.pos[slot].x - from.x > 3.0, true)
+
+	# Somebody's body breaks the look.
+	_clear()
+	_place(_flat + Vector3(11.0, 0.0, 0.0))
+	slot = enemies.spawn("salt_watcher", _flat, {}, 1.0)
+	_until_cast(4.0)
+	var golem := enemies.spawn("golem", _flat + Vector3(5.0, 0.0, 0.0), {}, 1.0)
+	enemies.rooted[golem] = 30.0
+	_step(2.2, _tick)
+	_check("a golem in the way, and nobody is marked", [Effects.stacks(_world, player, "salt_marked"),
+		_world.enemy_attacks.casts.filter(func(c: Dictionary) -> bool: return c.slot == slot).size()], [0, 0])
+
+	_clear()
+	_place(_flat + Vector3(2.6, 0.0, 0.0))
+	slot = enemies.spawn("salt_watcher", _flat, {}, 1.0)
+	full = _p.hp
+	var slammed := [false]
+	_step(4.5, func() -> void:
+		_tick()
+		slammed[0] = slammed[0] or _cast_id() == "salt_mace")
+	_check("up close it swings the mace", [slammed[0], _p.hp < full], [true, true])
+
+
+## What the game says every tick of a run.
+func _tick() -> void:
+	Hooks.emit("run.tick", {"world": _world, "delta": DT, "time": _world.run_time})
 
 
 ## Open ground, flat for a good way towards +X.

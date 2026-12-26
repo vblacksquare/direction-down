@@ -11,7 +11,7 @@ salt_<name>_anim.py, which bakes their animations.
 
 import math
 
-from mathutils import Matrix, Vector, noise
+from mathutils import Vector, noise
 
 import salt_kit as salt
 from army import Kit
@@ -180,5 +180,129 @@ def pincer(m):
         k.joints["jaw_" + side] = wrist + Vector((s * 0.09, 0.0, -0.06))
         k.part("jaw_" + side)
         _jaw(m, wrist, s)
+    k.close()
+    salt.close(m)
+
+
+# The gazer: (height, radius) of its sack from the hips to the crown, and where its eye sits.
+SACK = [(0.66, 0.3), (0.76, 0.54), (0.98, 0.68), (1.22, 0.66), (1.46, 0.58), (1.68, 0.52), (1.92, 0.48),
+        (2.1, 0.36), (2.22, 0.14)]
+EYE = Vector((0.0, 0.42, 1.76))
+# Its mace: the butt, the two hands on it and the middle of its head.
+BUTT, HAND_L, HAND_R, HEAD = (Vector(p) for p in ((-0.82, 0.74, 0.68), (-0.48, 0.75, 0.88), (0.7, 0.66, 1.5),
+                                                  (1.16, 0.62, 1.74)))
+
+
+def watcher(m):
+    """A sack of pale hide that is head and belly in one, one great eye in thorns, long ears, and a mace."""
+    k = _kit(m, 0.26)
+    k.joints["core"] = Vector((0.0, 0.0, 0.72))
+    k.part("body")
+    rings = []
+    for i, (z, r) in enumerate(SACK):
+        lean = 0.05 * max(0.0, 1.4 - z)  # the belly hangs a little forward
+        rings.append(salt.ring(Vector((0.0, lean, z)), Vector((1.0, 0.0, 0.0)), Vector((0.0, 1.0, 0.0)), r * 1.04,
+                               r * 0.96, 13, turn=0.0, rough=0.07, seed=3.0))
+    salt.loft(m, rings, HIDE)
+    # the eye: a dark socket, an amber ball with a slit, and thorns grown all round below the lid
+    k.lump((0.32, 0.11, 0.29), EYE + Vector((0.0, -0.02, 0.0)), HIDE_DARK, sides=12)
+    k.ball((0.255, 0.18, 0.235), EYE + Vector((0.0, 0.04, 0.0)), AMBER, sides=12, bands=5)
+    for deg in (8, 172, 206, 246, 294, 334):
+        a = math.radians(deg)
+        out = Vector((math.cos(a), 0.0, math.sin(a)))
+        root = EYE + Vector((out.x * 0.31, 0.06, out.z * 0.28))
+        m.limb(root, root + out * 0.14 + Vector((0.0, 0.05, 0.0)), 0.042, 0.004, mat=DARK, segments=4)
+    # a small grim mouth low in the sack, two teeth up out of it
+    k.tube([(-0.24, 0.61, 1.2), (-0.11, 0.68, 1.29), (0.11, 0.68, 1.29), (0.24, 0.61, 1.2)], 0.036, DARK, sides=6)
+    for s in (-1.0, 1.0):
+        m.limb((s * 0.11, 0.69, 1.28), (s * 0.12, 0.72, 1.41), 0.036, 0.003, mat=BONE, segments=4)
+    # thorns on its crown
+    for x, y, z, size in ((0.0, 0.18, 2.2, 0.17), (-0.2, 0.05, 2.15, 0.13), (0.21, 0.06, 2.14, 0.11),
+                          (-0.05, -0.22, 2.14, 0.14)):
+        m.limb((x, y, z - 0.06), (x * 1.35, y * 1.25, z + size), size * 0.32, 0.004, mat=BONE, segments=4)
+    # the rag round its hips: strips of it, torn to different lengths, a wider one in front
+    for i, (deg, wide, drop) in enumerate(((90, 0.62, 0.34), (38, 0.5, 0.56), (-8, 0.48, 0.46), (-52, 0.5, 0.62),
+                                            (-96, 0.56, 0.44), (-138, 0.46, 0.58), (176, 0.48, 0.5),
+                                            (135, 0.5, 0.6))):
+        a = math.radians(deg)
+        out = Vector((math.cos(a), math.sin(a), 0.0))
+        along = Vector((-math.sin(a), math.cos(a), 0.0))
+        rows = []
+        for z, r, w, skew in ((0.93, 0.6, wide, 0.0), (0.74, 0.69, wide * 0.92, 0.03),
+                              (drop + 0.08, 0.7, wide * 0.7, -0.02), (drop - 0.04, 0.7, wide * 0.14, 0.12 * (i % 3 - 1))):
+            mid = out * r + along * skew + Vector((0.0, 0.03, z))
+            rows.append([mid - along * w * 0.5, mid + along * w * 0.5, mid + along * w * 0.5 - out * 0.05,
+                         mid - along * w * 0.5 - out * 0.05])
+        salt.loft(m, list(reversed(rows)), CLOTH)
+    k.tube([(math.cos(math.tau * i / 14) * 0.665, math.sin(math.tau * i / 14) * 0.65 + 0.03,
+             0.9 + 0.04 * math.sin(math.tau * i / 7)) for i in range(15)], 0.055, HIDE_DARK, sides=5)
+    # creases where the sack folds on itself
+    for z, r, lo, hi in ((1.07, 0.68, 28, 74), (1.11, 0.67, 106, 160), (1.62, 0.54, 196, 250)):
+        k.tube([(math.cos(math.radians(lo + (hi - lo) * j / 3)) * r, math.sin(math.radians(lo + (hi - lo) * j / 3))
+                 * r * 0.95 + 0.02, z - 0.035 * math.sin(math.pi * j / 3)) for j in range(4)], 0.028, HIDE_DARK,
+               sides=4)
+    salt.crust(m, 0.43, 0.08, patches=0.16, seed=6, verts=[v for v in m.bm.verts if v[k.layer] == 0])
+    salt.crystals(m, (-0.3, -0.22, 2.0), 4, 0.19, seed=8)
+    salt.crystals(m, (0.46, -0.28, 1.6), 3, 0.15, seed=12)
+    # the lid, lowered in a scowl
+    k.joints["lid"] = EYE.copy()
+    k.part("lid")
+    k.tube([EYE + Vector(p) for p in ((-0.33, 0.04, 0.28), (-0.17, 0.2, 0.27), (0.0, 0.26, 0.235),
+                                      (0.17, 0.2, 0.27), (0.33, 0.04, 0.28))], 0.08, HIDE, sides=7)
+    # what reddens as it takes aim: inside the eye until then (salt_watcher_anim.py)
+    k.joints["iris"] = EYE + Vector((0.0, 0.14, 0.0))
+    k.part("iris")
+    k.stud(EYE + Vector((0.0, 0.215, 0.0)), 0.17, 0.17, 0.014, RED, sides=10)
+    # the pupil rides on whatever the eye shows
+    k.joints["pupil"] = EYE + Vector((0.0, 0.14, 0.0))
+    k.part("pupil")
+    k.stud(EYE + Vector((0.0, 0.234, 0.0)), 0.036, 0.155, 0.012, DARK, sides=8)
+    for side, s in (("l", -1.0), ("r", 1.0)):
+        root = Vector((s * 0.36, -0.02, 2.0))
+        k.joints["ear_" + side] = root
+        k.part("ear_" + side)
+        salt.horn(m, [root, root + Vector((s * 0.22, -0.04, 0.26)), root + Vector((s * 0.34, -0.09, 0.52)),
+                      root + Vector((s * 0.42, -0.15, 0.7))], 0.17, HIDE, sides=6, flat=0.55)
+        salt.horn(m, [root + Vector((s * 0.08, 0.07, 0.08)), root + Vector((s * 0.24, 0.05, 0.3)),
+                      root + Vector((s * 0.34, -0.02, 0.5))], 0.07, HIDE_DARK, sides=4)
+        salt.crust(m, 9.0, 0.0, verts=[v for v in m.bm.verts if v[k.layer] == 0 and v.co.z > root.z + 0.58])
+        hip = Vector((s * 0.27, -0.02, 0.72))
+        knee = Vector((s * 0.37, 0.08, 0.42))
+        ankle = Vector((s * 0.38, -0.02, 0.13))
+        k.joints["hip_" + side] = hip
+        k.part("leg_" + side)
+        k.stub(hip, knee, 0.14, 0.115, HIDE_DARK)
+        k.joints["knee_" + side] = knee
+        k.part("shin_" + side)
+        k.stub(knee, ankle, 0.115, 0.095, HIDE_DARK)
+        k.lump((0.17, 0.23, 0.095), (s * 0.39, 0.07, 0.085), HIDE_DARK, sides=8)
+        for t in (-1.0, 0.0, 1.0):
+            toe = Vector((s * 0.39 + t * 0.1, 0.24, 0.07))
+            m.limb(toe, toe + Vector((t * 0.05, 0.15, -0.055)), 0.055, 0.006, mat=BONE, segments=4)
+        salt.crust(m, 0.24, 0.08, patches=0.1, seed=9, verts=[v for v in m.bm.verts if v[k.layer] == 0])
+    # its arms, thin next to the sack, and the mace across it
+    for side, s, hand, elbow in (("r", 1.0, HAND_R, Vector((0.93, 0.26, 1.18))),
+                                 ("l", -1.0, HAND_L, Vector((-0.89, 0.3, 1.06)))):
+        shoulder = Vector((s * 0.57, 0.02, 1.48))
+        k.joints["shoulder_" + side] = shoulder
+        k.part("arm_" + side)
+        k.lump((0.17, 0.17, 0.16), shoulder, HIDE, sides=7)
+        k.stub(shoulder, elbow, 0.125, 0.095, HIDE)
+        k.joints["elbow_" + side] = elbow
+        k.part("fore_" + side)
+        k.stub(elbow, hand, 0.095, 0.11, HIDE)
+        k.lump((0.14, 0.13, 0.14), hand, HIDE_DARK, sides=8)
+    k.joints["grip"] = HAND_R.copy()
+    k.part("mace")
+    way = (HEAD - HAND_L).normalized()
+    m.limb(BUTT, HAND_L.lerp(HEAD, 0.55), 0.058, 0.064, mat=IRON, segments=6)
+    m.limb(HAND_L.lerp(HEAD, 0.55), HEAD - way * 0.12, 0.064, 0.085, mat=IRON, segments=6)
+    k.lump((0.09, 0.09, 0.09), BUTT, IRON, sides=6)
+    k.ball((0.25, 0.25, 0.25), HEAD, IRON, sides=10, bands=4)
+    for d in ((1, 0, 0), (-0.45, 0, 0.9), (0.45, 0, 0.9), (0.45, 0, -0.9), (-0.4, 0, -0.9), (0, 1, 0.1),
+              (0, -1, 0.1), (0.7, 0.65, 0.2), (0.6, -0.6, -0.5), (0.0, 0.2, 1.0)):
+        d = Vector(d).normalized()
+        m.limb(HEAD + d * 0.19, HEAD + d * 0.45, 0.085, 0.004, mat=IRON, segments=4)
+    salt.crust(m, 9.0, 0.0, verts=[v for v in m.bm.verts if v[k.layer] == 0 and v.co.z > HEAD.z + 0.34])
     k.close()
     salt.close(m)

@@ -1,0 +1,92 @@
+{
+	"version": 1,
+	"vertices": 2237,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 207,
+	"data": "salt_watcher.vat",
+	"bounds": {
+		"position": [
+			-1.2434,
+			-2.7487,
+			-1.9318
+		],
+		"size": [
+			3.3729,
+			5.7471,
+			3.3762
+		]
+	},
+	"height": 2.7048,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 45,
+			"fps": 14.0625,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 45,
+			"frames": 18,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 1.15
+		},
+		"gaze": {
+			"start": 63,
+			"frames": 43,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"gaze_end": {
+			"start": 106,
+			"frames": 16,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 122,
+			"frames": 29,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 151,
+			"frames": 30,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 181,
+			"frames": 26,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.76,
+			"position": [
+				0.0,
+				0.3,
+				-1.35
+			]
+		},
+		"gaze": {
+			"clip": "gaze",
+			"time": 1.6,
+			"position": [
+				0.0,
+				1.76,
+				-0.72
+			]
+		}
+	}
+}
