@@ -27,6 +27,7 @@ const MARCH_TIME := 6.0
 const MARCH_PACE := 1.55
 const MACE_FAR := 3.2
 const WatchView := preload("salt_watch_view.gd")
+const Colossus := preload("salt_colossus.gd")
 ## The light of its eyes, and the dust of the crust.
 const AMBER := Color(1.0, 0.68, 0.2)
 const DUST := Color(0.93, 0.9, 0.84)
@@ -37,6 +38,8 @@ var _landed: Dictionary = {}
 ## The gazers' looks under way and their hunts after one that took hold, by _key.
 var _looks: Dictionary = {}
 var _marches: Dictionary = {}
+## The planet's boss (salt_colossus.gd), kept: its hooks belong to it.
+var _colossus: RefCounted
 
 
 func _init(p_api: ModApi) -> void:
@@ -51,6 +54,8 @@ func register() -> void:
 	api.fauna("salt_waste", {"salt_pincer": 0.24, "salt_watcher": 0.1})
 	api.on("damage.after", _hit_done)
 	api.on("run.tick", _watch_on)
+	_colossus = Colossus.new(api)
+	_colossus.register()
 
 
 ## The game's own recordings, chosen to fit.

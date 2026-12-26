@@ -1,6 +1,7 @@
 extends "res://tools/showcase/boss_film.gd"
 ## The Salt Waste's creatures in a running game, seen from a player's camera (FILM=salt_film boss_film.sh out.mp4
-## --film-mode=gazer). --film-out=DIR: where stills are saved (the "shot" steps).
+## --film-mode=gazer, or without it the whole fight with the Salt Colossus). --film-out=DIR: where stills are saved (the
+## "shot" steps).
 
 ## A gazer comes up, looks, marks and comes with the mace; then a pincertail strikes.
 const GAZER := [
@@ -21,20 +22,60 @@ const GAZER := [
 	[15.0, "end", 0],
 ]
 
+## The boss: how it comes, each of its blows by phase, and how it goes down.
+const BOSS := [
+	[0.0, "near", 30.0],
+	[1.0, "call", 0],
+	[2.6, "shot", "arrival_rings"],
+	[4.5, "shot", "arrival_down"],
+	[6.5, "shot", "standing"],
+	[7.0, "near", 15.0],
+	[7.2, "cast", "salt_stab_r"],
+	[8.2, "shot", "stab_up"],
+	[8.55, "shot", "stab_down"],
+	[10.5, "near", 17.0],
+	[10.7, "cast", "salt_roll"],
+	[11.9, "shot", "roll_warn"],
+	[12.45, "shot", "roll_gone"],
+	[14.5, "near", 30.0],
+	[14.7, "cast", "salt_volley"],
+	[16.4, "shot", "volley_up"],
+	[17.4, "shot", "volley_air"],
+	[20.0, "health", 0.6],
+	[22.0, "near", 20.0],
+	[22.2, "cast", "salt_brine"],
+	[23.4, "shot", "brine_warn"],
+	[24.5, "shot", "brine_wave"],
+	[27.0, "health", 0.3],
+	[30.0, "near", 24.0],
+	[30.2, "shot", "loose"],
+	[31.0, "cast", "salt_swing"],
+	[32.4, "shot", "swing_back"],
+	[32.85, "shot", "swing"],
+	[35.0, "near", 22.0],
+	[35.5, "kill", 0],
+	[37.5, "shot", "death_knees"],
+	[40.5, "shot", "death_down"],
+	[42.0, "end", 0],
+]
+
 var _shot := 0
 
 
 func _ready() -> void:
 	super()
 	if _role != "":
-		_steps = GAZER
+		_steps = GAZER if Net.arg("film-mode", "") == "gazer" else BOSS
 
 
 func _direct() -> void:
 	var w := world()
 	if w and tick >= PREROLL and not w.players.is_empty():
-		while _next < _steps.size() and seconds() >= float(_steps[_next][0]) and str(_steps[_next][1]) == "spawn":
-			_spawn(w, _steps[_next][2])
+		while _next < _steps.size() and seconds() >= float(_steps[_next][0]) and str(_steps[_next][1]) in ["spawn", "call"]:
+			if _steps[_next][1] == "call":
+				w.boss_fight.activate({"kind": "none", "id": 0}, "salt_colossus")
+			else:
+				_spawn(w, _steps[_next][2])
 			_next += 1
 	super()
 
