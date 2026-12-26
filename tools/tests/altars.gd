@@ -148,7 +148,7 @@ func _check_challenge() -> void:
 	var a := _player(1, Vector3(0.0, 0.1, 0.0))
 	var altar := _object("altar_challenge", Vector3(0.0, 0.0, -1.5))
 	var hint := InteractHint.text(_world, a)
-	_check("the hint tells the guards and the reward", [hint.contains("(3, один из них элитный)"), hint.contains("20%")], [true, true])
+	_check("the hint tells the guards and the reward", [hint.contains("(3, один из них элитный)"), hint.contains("7%")], [true, true])
 	var b := _player(2, Vector3(1.0, 0.1, 0.0))
 	var dead := _player(3, Vector3(30.0, 0.1, 0.0))
 	dead.alive = false
@@ -178,8 +178,8 @@ func _check_challenge() -> void:
 	_step(Altars.WATCH_EVERY + 0.1)
 	_check("the last guard falls: the altar pays", [altar.used, altar.wins], [true, 1])
 	var rarities: Array = _world.pickups.list.values().map(func(p: Dictionary) -> String: return Content.items[p.item].rarity)
-	_check("an item for every living player, green or red", [rarities.size(), rarities.all(func(r: String) -> bool:
-		return r in ["green", "red"])], [2, true])
+	_check("an item for every living player, green or better", [rarities.size(), rarities.all(func(r: String) -> bool:
+		return r in ["green", "epic", "red"])], [2, true])
 	_check("... told so", _note(), ["ALTAR_CHALLENGE_WON", [2]])
 	_check("object.used once, when it is done", used, [["altar_challenge", true]])
 	Hooks.off("object.used", on_used)

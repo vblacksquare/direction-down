@@ -55,7 +55,7 @@ func _check_arsenal() -> void:
 	_check("shoulder_launcher: a rocket is one event", _sent("seeker_rocket"), 1)
 	_check("... and hurts nobody before it lands", _hp(near), before)
 	_wait(1.5)
-	_check("... then 200% of the hit to those round its target", (before - _hp(near)) / dealt, 2.0, 0.05)
+	_check("... then 280% of the hit to those round its target", (before - _hp(near)) / dealt, 2.8, 0.05)
 	_check("... and to nobody far away", _hp(far), far_before)
 	_hit(p, target, 20.0, 0.0)
 	_check("damage that is no attack sends none", _world.item_triggers._seeking, 0)
@@ -83,12 +83,12 @@ func _check_arsenal() -> void:
 	_give(p, {"behemoth_barrel": 1})
 	before = _hp(near)
 	dealt = _hit(p, target, 100.0, 1.0)
-	_check("behemoth_barrel: every hit bursts for 40%", (before - _hp(near)) / dealt, 0.4, 0.02)
+	_check("behemoth_barrel: every hit bursts for 70%", (before - _hp(near)) / dealt, 0.7, 0.02)
 	before = _hp(near)
 	dealt = 0.0
 	for i in 1200:
 		dealt += _hit(p, target, 10.0, 0.25)
-	_check("... a beam as much in all, in fewer bursts", (before - _hp(near)) / dealt, 0.4, 0.05)
+	_check("... a beam as much in all, in fewer bursts", (before - _hp(near)) / dealt, 0.7, 0.05)
 
 	_give(p, {"shrapnel_jacket": 1, "targeting_module": 30})
 	before = _hp(near)
@@ -137,7 +137,7 @@ func _check_requiem() -> void:
 	var before := _hp(near)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_wait(2.0)
-	_check("three_knives: all three find the one who is there", before - _hp(near), 135.0, 0.5)
+	_check("three_knives: all three find the one who is there", before - _hp(near), 96.0, 0.5)
 
 	_give(p, {"black_ribbon": 2})
 	for i in 3:
@@ -163,8 +163,8 @@ func _check_requiem() -> void:
 	var had := row.map(_hp)
 	var dealt := _hit(p, row[0], 100.0, 4.0)
 	_wait(1.0)
-	var got: Array = range(6).map(func(i: int) -> float: return snappedf((had[i] - _hp(row[i])) / dealt, 0.01))
-	_check("mourners_lyre: from one to the next, each time louder, four in all", got, [1.0, 0.25, 0.31, 0.38, 0.44, 0.0])
+	var got: Array = range(6).map(func(i: int) -> int: return roundi((had[i] - _hp(row[i])) / dealt * 100.0))
+	_check("mourners_lyre: from one to the next, each time louder, four in all", got, [100, 35, 44, 53, 61, 0])
 	_hit(p, row[0], 100.0, 4.0)
 	_wait(0.5)
 	_check("... the last is stunned, not the one before", [_stacks(row[4], "stun"), _stacks(row[3], "stun")], [1, 0])
@@ -208,8 +208,8 @@ func _check_requiem() -> void:
 	for i in 8:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
-	_check("... no more than four at once", _ghosts().size(), 4)
-	_wait(20.5)
+	_check("... no more than six at once", _ghosts().size(), 6)
+	_wait(30.5)
 	_check("... and they fall when their time is over", _ghosts().size(), 0)
 	_clear()
 
@@ -226,7 +226,7 @@ func _check_bastion() -> void:
 	_check("... it does not stop poison", _dot(p, foe) > 0.0, true)
 
 	_give(p, {"last_bastion": 1})
-	_check("last_bastion: a quarter of a full life at most", _struck(p, foe, 5000.0), p.stats.max_health * 0.25, 0.01)
+	_check("last_bastion: no more than 15% of a full life", _struck(p, foe, 5000.0), p.stats.max_health * 0.15, 0.01)
 	_revive(p)
 	var small := _struck(p, foe, 10.0)
 	_give(p, {})
@@ -362,8 +362,8 @@ func _check_relics() -> void:
 	_give(p, {"hungry_moons": 1, "power_cell": 1})
 	foe = _enemy(Vector3(8.0, 0.0, 0.0))
 	var start := _hp(foe)
-	_wait(4.6)
-	_check("hungry_moons: one falls every three seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 160.0, 2.0)
+	_wait(4.9)
+	_check("hungry_moons: two fall every three seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 480.0, 2.0)
 	_wait(56.0)
 	_check("... and after a minute they have eaten a card", p.items, {"hungry_moons": 2})
 	_clear()

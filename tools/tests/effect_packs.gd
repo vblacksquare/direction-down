@@ -45,8 +45,10 @@ func _check_cards() -> void:
 	for pack: PackDef in Content.packs.values():
 		if pack.weight > 0.0 and pack.id != "innate":  # of that one only further copies come
 			var cards := PackPicker.by_rarity(pack.id)
-			_check("%s: at least 23 cards in the chests, seven of them legendary" % pack.id,
-				[PackPicker.cards_of(pack.id).size() >= 23, (cards.get("red", []) as Array).size() >= 7], [true, true])
+			var red := (cards.get("red", []) as Array).size()
+			var epic := (cards.get("epic", []) as Array).size()
+			_check("%s: at least 23 cards in the chests, 4 to 5 of them legendary and 4 to 6 epic" % pack.id,
+				[PackPicker.cards_of(pack.id).size() >= 23, red >= 4 and red <= 5, epic >= 4 and epic <= 6], [true, true, true])
 	for pack: String in ["harvest", "brink", "arsenal", "requiem", "bastion", "relics"]:
 		var cards := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == pack)
 		var rarities := {}
@@ -76,8 +78,8 @@ func _check_cards() -> void:
 				if v[1] != 0.0 and not is_equal_approx(v[0], v[1]):
 					wrong.append("%s does not stack linearly" % name)
 			_check(def.id, wrong, [])
-		_check("%s: all the standard rarities" % pack, [rarities.has("white"), rarities.has("green"), rarities.has("red")],
-			[true, true, true])
+		_check("%s: all the standard rarities" % pack, [rarities.has("white"), rarities.has("green"), rarities.has("epic"), rarities.has("red")],
+			[true, true, true, true])
 		_check("%s: has its own chance and a name" % pack,
 			[(Content.packs[pack] as PackDef).weight > 0.0, Describe.t("PACK_" + pack.to_upper()) != "PACK_" + pack.to_upper()],
 			[true, true])
@@ -136,7 +138,7 @@ func _check_on_hit() -> void:
 	Effects.apply(_world, _ref(p), target, "burn")
 	Effects.apply(_world, _ref(p), target, "poison")
 	_hit(p, target, 5.0, 1.0)
-	_check("... with two it bursts", before - _hp(near), 60.0, 0.5)
+	_check("... with two it bursts", before - _hp(near), 45.0, 0.5)
 	before = _hp(near)
 	_hit(p, target, 5.0, 1.0)
 	_check("... not twice at once", _hp(near), before)
@@ -184,11 +186,11 @@ func _check_on_kill() -> void:
 		lit += int(_stacks(row[i + 1], "burn") > 0)
 	_check("... and the chain ends", lit, ItemTriggers.MAX_CHAIN)
 
-	_give(p, {"storm_heart": 4})
+	_give(p, {"storm_heart": 6})
 	before = _hp(near)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
-	_check("storm_heart: lightning from the dead, certain with four", before - _hp(near), 30.0, 0.01)
+	_check("storm_heart: lightning from the dead, certain with six", before - _hp(near), 30.0, 0.01)
 
 	_give(p, {"funeral_bell": 1})
 	before = _hp(near)
@@ -198,7 +200,7 @@ func _check_on_kill() -> void:
 	_check("funeral_bell is silent for nine kills", _hp(near), before)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("... and tolls on the tenth", before - _hp(near), 100.0, 0.01)
+	_check("... and tolls on the tenth", before - _hp(near), 70.0, 0.01)
 	_check("... stunning", _stacks(near, "stun"), 1)
 	_clear()
 
@@ -212,7 +214,7 @@ func _check_brink() -> void:
 
 	_give(p, {"berserk_core": 1})
 	p.hp = p.stats.max_health * 0.55
-	_check("berserk_core: +8% per missing 10%", _hit(p, target, 100.0, 0.0) / full, 1.32, 0.001)
+	_check("berserk_core: +6% per missing 10%", _hit(p, target, 100.0, 0.0) / full, 1.24, 0.001)
 
 	_give(p, {"fever_valve": 2})
 	p.hp = p.stats.max_health * 0.4
@@ -274,14 +276,14 @@ func _check_brink() -> void:
 	before = _hp(near)
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
 	_check("blood_price: a spell costs health", p.hp, 96.0, 0.001)
-	_check("... and bursts", before - _hp(near), 35.0, 0.5)
+	_check("... and bursts", before - _hp(near), 52.0, 0.5)
 
 	_give(p, {"echo_coil": 10})
 	var shots: int = _world.counters.shots
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "hand_bolt", "stacks": 1})
 	for i in 200:
 		_world._run_delayed(DT)
-	_check("echo_coil: the spell goes off again, at most thrice", _world.counters.shots - shots, 3)
+	_check("echo_coil: the spell goes off again, at most four times", _world.counters.shots - shots, 4)
 	shots = _world.counters.shots
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "spear_throw", "stacks": 1})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
@@ -293,7 +295,7 @@ func _check_brink() -> void:
 	p.hp = 20.0
 	var attacker := _enemy(Vector3(0.0, 0.0, 6.0))
 	Combat.deal(_world, attacker, _ref(p), 1000.0, "pure")
-	_check("last_stand: lethal damage leaves 25 a copy", [p.alive, p.hp], [true, 50.0])
+	_check("last_stand: lethal damage leaves 18 a copy", [p.alive, p.hp], [true, 36.0])
 	_check("... and a moment of safety", float(p.motor["invuln_time"]), 1.5)
 	p.motor["invuln_time"] = 0.0
 	Combat.deal(_world, attacker, _ref(p), 1000.0, "pure")
@@ -317,7 +319,7 @@ func _check_enemies() -> void:
 	_world.enemies.hp[spider.id] = _world.enemies.max_hp[spider.id] * 0.5
 	var before := p.hp
 	Combat.deal(_world, spider, _ref(p), 10.0, "pure")
-	_check("a hurt enemy with berserk_core hits harder", before - p.hp, 10.0 * (1.0 + 0.08 * 5.0), 0.001)
+	_check("a hurt enemy with berserk_core hits harder", before - p.hp, 10.0 * (1.0 + 0.06 * 5.0), 0.001)
 	var bad := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.enemy_allowed and d.triggers.keys().any(func(k: String) -> bool:
 			return k in ["kill", "ability", "land", "dying"])).map(func(d: ItemDef) -> String: return d.id)

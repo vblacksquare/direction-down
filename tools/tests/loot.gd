@@ -68,9 +68,40 @@ func _check_definitions() -> void:
 			var mult: float = {"small": 1.0, "large": 2.0, "rare": 4.0}[def.roll_tier]
 			_check("%s: price at difficulty %s" % [id, d], MapObjects.price(def.cost, d), roundi(25.0 * mult * pow(d, 1.25)))
 	_check("chest rarities", [Content.map_objects.chest_small.rarities, Content.map_objects.chest_large.rarities,
-		Content.map_objects.chest_rare.rarities], [{"white": 80.0, "green": 18.0, "red": 2.0},
-		{"green": 80.0, "red": 20.0}, {"red": 100.0}])
+		Content.map_objects.chest_rare.rarities], [{"white": 80.0, "green": 14.0, "epic": 16.0 / 3.0, "red": 2.0 / 3.0},
+		{"green": 65.0, "epic": 85.0 / 3.0, "red": 20.0 / 3.0}, {"epic": 200.0 / 3.0, "red": 100.0 / 3.0}])
+	_check_red_shares()
 	_check("36 chests", Content.map_object_groups.chest.count, 36)
+
+
+## A legendary card falls three times as seldom as it did (the shares of red before epic came: 2, 20, 100, ...).
+func _check_red_shares() -> void:
+	var old := {"chest_small": 2.0, "chest_large": 20.0, "chest_rare": 100.0, "altar_blood": 2.0, "altar_chance": 4.0,
+		"altar_challenge": 20.0, "nest_cache": 3.0, "outpost_cache": 25.0, "key_cache": 7.0}
+	var wrong: Array = []
+	for id: String in old:
+		var shares: Dictionary = (Content.map_objects[id] as MapObjectDef).rarities
+		if not is_equal_approx(_red_share(shares), old[id] / 3.0):
+			wrong.append([id, _red_share(shares)])
+	var terminal: Dictionary = (Content.map_objects.terminal as MapObjectDef).params.rarities
+	if not is_equal_approx(_red_share(terminal), 5.0 / 3.0):
+		wrong.append(["terminal", _red_share(terminal)])
+	var relics: GDScript = load("res://mods/core/relics_pack.gd")
+	if not is_equal_approx(_red_share(relics.PARCEL_ODDS), 5.0 / 3.0):
+		wrong.append(["parcel", _red_share(relics.PARCEL_ODDS)])
+	_check("red is a third of what it was, from every source", wrong, [])
+	var weights: Array = ["white", "green", "epic", "red"].map(func(id: String) -> float:
+		return (Content.rarities[id] as RarityDef).weight)
+	_check("... and by the rarities' own weights", weights, [80.0, 14.0, 16.0 / 3.0, 2.0 / 3.0])
+	_check("a bloom goes up one rarity at a time", relics.BLOOMS,
+		{"white": "green", "green": "epic", "epic": "red"})
+
+
+func _red_share(shares: Dictionary) -> float:
+	var total := 0.0
+	for id: String in shares:
+		total += float(shares[id])
+	return 100.0 * float(shares.get("red", 0.0)) / total
 
 
 func _check_placement() -> void:
@@ -207,8 +238,8 @@ func _check_packs() -> void:
 	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / total, 0.015)
 	_check("... items in no pack never", got.packs.has(""), false)
 	_check("... a pack of weight 0 never", got.packs.has("test_never"), false)
-	_check("... rarities inside the base pack", got.base_green, 0.18, 0.015)
-	_check("... a rarity a pack lacks is shared out", got.test_red, 2.0 / 82.0, 0.015)
+	_check("... rarities inside the base pack", got.base_green, 0.14, 0.015)
+	_check("... a rarity a pack lacks is shared out", got.test_red, (2.0 / 3.0) / (80.0 + 2.0 / 3.0), 0.005)
 	got = _draws({"green": 100.0})
 	_check("a pack without the chest's rarity is left out", got.packs.has("test_pack"), false)
 	var only := func(ctx: Dictionary) -> void: ctx.packs = {"test_pack": 1.0}

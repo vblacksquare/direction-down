@@ -77,7 +77,7 @@ func _check_more_arsenal() -> void:
 	_wait(1.5)
 	_check("doomsday_clock ticks first", [_hp(weak), _hp(tough)], had)
 	_wait(1.0)
-	_check("... for the one with the most health", [_hp(weak) == had[0], snappedf((had[1] - _hp(tough)) / _through(tough), 1.0)], [true, 200.0])
+	_check("... for the one with the most health", [_hp(weak) == had[0], snappedf((had[1] - _hp(tough)) / _through(tough), 1.0)], [true, 140.0])
 	_clear()
 
 
@@ -138,7 +138,7 @@ func _check_more_requiem() -> void:
 	before = _hp(foe)
 	_kill(_p, _enemy(Vector3(0.0, 0.0, 7.0), 1.0))
 	_wait(5.0)
-	_check("open_grave: eight times 10", (before - _hp(foe)) / _resisted(foe), 80.0, 2.0)
+	_check("open_grave: eight times 7", (before - _hp(foe)) / _resisted(foe), 56.0, 2.0)
 	_clear()
 
 
@@ -185,7 +185,7 @@ func _check_more_bastion() -> void:
 	_check("citadel: nothing while unhurt", Barriers.amount(_world, _ref(_p), "any"), 0.0)
 	_p.hp = 30.0
 	_wait(0.5)
-	_check("... below half it rises and stuns", [Barriers.amount(_world, _ref(_p), "any"), _stacks(foe, "stun")], [60.0, 1])
+	_check("... below half it rises and stuns", [Barriers.amount(_world, _ref(_p), "any"), _stacks(foe, "stun")], [120.0, 1])
 	_clear()
 
 
@@ -237,7 +237,7 @@ func _check_more_relics() -> void:
 
 	_give(_p, {"torn_page": 1, "armor_plate": 1})
 	Hooks.emit("level.changed", {"world": _world, "stage": 1, "seed": 1, "planet": "", "data": {}})
-	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 2})
+	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 3})
 	_clear()
 
 
@@ -269,7 +269,7 @@ func _check_vows() -> void:
 	_give(_p, {"vow_stillness": 1})
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 1.6)
+	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 1.85)
 
 	_give(_p, {"vow_open_wound": 1, "targeting_module": 30})
 	_hit(_p, foe, 1.0, 1.0)
@@ -293,7 +293,7 @@ func _check_vows() -> void:
 		_check("... nothing for %s" % attack, _hp(foe), before)
 	before = _hp(foe)
 	_use("ghost_grasp")
-	_check("... lightning for a spell", before - _hp(foe), 80.0 * _resisted(foe), 0.5)
+	_check("... lightning for a spell", before - _hp(foe), 55.0 * _resisted(foe), 0.5)
 	_check("the last day leaves a hero 55 health", StatBlock.compute({}, {"vow_last_day": 1}).max_health, 55.0)
 	_clear()
 

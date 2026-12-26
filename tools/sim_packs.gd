@@ -12,8 +12,9 @@ extends Node
 ## --all adds the table of single cards (a few minutes); --why prints what dealt the damage in four heavy fights.
 
 const DT := 1.0 / 60.0
+const ALL_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"]
 const SECONDS := 30.0
-const SEEDS := [11, 12, 13]
+const SEEDS := [11, 12, 13, 14, 15, 16, 17, 18]
 const CHARACTERS := ["navij", "cyborg", "archer"]
 ## Minutes into a run, and the items somebody who opens what they can afford has by then.
 const TIMES := {0: 0, 5: 7, 10: 14, 20: 28, 30: 42}
@@ -76,7 +77,7 @@ func _over_a_run() -> void:
 		for minute: int in TIMES:
 			var n: int = TIMES[minute]
 			var row := "%-8s | %2d | %2d" % [character, minute, n]
-			for build: Array in [[["base"], n], [["base", "harvest", "brink"], n], [["base", "harvest", "brink"], n * EXTREME]]:
+			for build: Array in [[["base"], n], [ALL_PACKS, n], [ALL_PACKS, n * EXTREME]]:
 				var sum := {"dps": 0.0, "kills": 0.0, "alive": 0.0, "ms": 0.0}
 				for s: int in SEEDS:
 					var res := _fight(character, minute, _draw(build[0], build[1], s), s)
@@ -117,15 +118,15 @@ func _average(character: String, minute: int, items: Dictionary) -> Dictionary:
 	return sum
 
 
-## `count` cards out of chests: a rarity by its weight, then a pack by its, then any card of it.
+## `count` cards out of chests: a pack by its chance, then a rarity by its weight (RarityDef.weight, the small chest's
+## table) among those the pack has, then any card of it.
 func _draw(packs: Array, count: int, seed_value: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 1000 + count
 	var out := {}
 	var weights := Content.pack_weights()
+	var rarities: Dictionary = Content.map_objects.chest_small.rarities
 	for i in count:
-		var roll := rng.randf() * 100.0
-		var rarity := "white" if roll < 80.0 else ("green" if roll < 98.0 else "red")
 		var total := 0.0
 		for pack: String in packs:
 			total += float(weights[pack])
@@ -136,8 +137,20 @@ func _draw(packs: Array, count: int, seed_value: int) -> Dictionary:
 			if at <= 0.0:
 				chosen = pack
 				break
-		var cards := Content.items.values().filter(func(d: ItemDef) -> bool:
-			return d.pack == chosen and d.rarity == rarity and d.chest_allowed)
+		var by_rarity := {}
+		for d: ItemDef in Content.items.values():
+			if d.pack == chosen and d.chest_allowed and rarities.has(d.rarity):
+				(by_rarity.get_or_add(d.rarity, []) as Array).append(d)
+		var all := 0.0
+		for id: String in by_rarity:
+			all += float(rarities[id])
+		var roll := rng.randf() * all
+		var cards: Array = []
+		for id: String in by_rarity:
+			cards = by_rarity[id]
+			roll -= float(rarities[id])
+			if roll <= 0.0:
+				break
 		if not cards.is_empty():
 			var id: String = (cards[rng.randi() % cards.size()] as ItemDef).id
 			out[id] = int(out.get(id, 0)) + 1

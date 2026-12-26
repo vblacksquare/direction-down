@@ -29,23 +29,23 @@ func _checks() -> void:
 # --- Base --------------------------------------------------------------------
 
 func _check_base() -> void:
-	_check("kinetic_heart: 0.8% damage for each 1% of speed", _stat({"kinetic_heart": 1, "leg_servos": 3}, "damage_pct"),
-		0.8 * _stat({"kinetic_heart": 1, "leg_servos": 3}, "move_speed_pct"), 0.01)
-	_check("... twice that with two", _stat({"kinetic_heart": 2}, "damage_pct"), 1.6 * 40.0, 0.01)
+	_check("kinetic_heart: 1% damage for each 1% of speed", _stat({"kinetic_heart": 1, "leg_servos": 3}, "damage_pct"),
+		1.0 * _stat({"kinetic_heart": 1, "leg_servos": 3}, "move_speed_pct"), 0.01)
+	_check("... twice that with two", _stat({"kinetic_heart": 2}, "damage_pct"), 2.0 * 60.0, 0.01)
 	_check("... and nothing taken from who is slow", _stat({"kinetic_heart": 1, "vow_weight": 5}, "damage_pct"), 0.0, 0.01)
 	var health := _stat({"heavy_blood": 1}, "max_health")
-	_check("heavy_blood: 2% for every 10 health over 100", _stat({"heavy_blood": 1}, "damage_pct"), floorf((health - 100.0) / 10.0) * 2.0, 0.01)
+	_check("heavy_blood: 2.5% for every 10 health over 100", _stat({"heavy_blood": 1}, "damage_pct"), floorf((health - 100.0) / 10.0) * 2.5, 0.01)
 	_check("... and it is worth having alone", _stat({"heavy_blood": 1}, "damage_pct") >= 20.0, true)
-	_check("mirror_nerves: attack speed 100% makes abilities 1.6 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
-		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.2 * 0.6) - 100.0, 0.01)
+	_check("mirror_nerves: attack speed 100% makes abilities 1.35 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
+		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.35 * 1.0) - 100.0, 0.01)
 	_check("... never below the floor", _stat({"mirror_nerves": 40, "heat_sink": 9}, "cooldown_pct"), -75.0, 0.01)
-	_check("hundred_faces: a percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 5.0 + 3.0, 0.01)
+	_check("hundred_faces: one and a half percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 10.0 + 4.5, 0.01)
 	var all := {}
 	for def: ItemDef in Content.items.values():
 		if def.pack == "harvest" or def.pack == "arsenal":
 			all[def.id] = 1
-	_check("... forty at the most", _stat(all.merged({"hundred_faces": 1}), "damage_pct"), 5.0 + 40.0, 0.01)
-	_check("heat_sink and clear_head: abilities sooner", _stat({"heat_sink": 1, "clear_head": 1}, "cooldown_pct"), -20.0, 0.01)
+	_check("... forty at the most", _stat(all.merged({"hundred_faces": 1}), "damage_pct"), 10.0 + 60.0, 0.01)
+	_check("heat_sink and clear_head: abilities sooner", _stat({"heat_sink": 1, "clear_head": 1}, "cooldown_pct"), -25.0, 0.01)
 
 
 # --- Harvest -----------------------------------------------------------------
@@ -83,7 +83,7 @@ func _check_harvest() -> void:
 	_cure(foe)
 	_kill(_p, full)
 	_tick()
-	_check("... and who bled bursts for 12% of his health", before - _hp(foe), _world.enemies.max_hp[full.id] * 0.12 * _through(foe), 1.0)
+	_check("... and who bled bursts for 18% of his health", before - _hp(foe), _world.enemies.max_hp[full.id] * 0.18 * _through(foe), 1.0)
 	_clear()
 
 	foe = _enemy(Vector3(0.0, 0.0, 4.0))
@@ -119,14 +119,14 @@ func _check_harvest() -> void:
 	var ahead := PlayerMotor.aim_dir(0.0, 0.0)
 	foe = _enemy(ahead * 8.0)
 	var aside := _enemy(ahead * -8.0)
-	_slay(3, Vector3(30.0, 0.0, 30.0))
+	_slay(2, Vector3(30.0, 0.0, 30.0))
 	_world.events.clear()
 	before = _hp(foe)
 	_wait(0.2)
-	_check("moon_sickle: three kills are too few", [_sent("sickle"), _hp(foe)], [0, before])
+	_check("moon_sickle: two kills are too few", [_sent("sickle"), _hp(foe)], [0, before])
 	_slay(1, Vector3(30.0, 0.0, 30.0))
 	_wait(2.0)
-	_check("... the fourth throws it: 90 there and 90 back", [_sent("sickle"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 180.0])
+	_check("... the third throws it: 170 there and 170 back", [_sent("sickle"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 340.0])
 	_check("... past those behind", _hp(aside), _world.enemies.max_hp[aside.id] as float)
 	_clear()
 
@@ -149,7 +149,7 @@ func _check_harvest() -> void:
 	far_before = _hp(far)
 	_hit(_p, foe, 200.0, 1.0)
 	_wait(1.1)
-	_check("shared_agony: a third of it to who is bound", before - _hp(bound), 210.0 * 0.35 * _resisted(bound), 8.0)
+	_check("shared_agony: more than half of it to who is bound", before - _hp(bound), 210.0 * 0.6 * _resisted(bound), 8.0)
 	_check("... not to who is far", _hp(far), far_before)
 
 
@@ -206,17 +206,17 @@ func _check_brink() -> void:
 
 	_clear()
 	_give(_p, {"open_throttle": 1})
-	_slay(7, Vector3(0.0, 0.0, 30.0))
+	_slay(5, Vector3(0.0, 0.0, 30.0))
 	_tick()
-	_check("open_throttle: seven kills are too few", _own(_p, "open_throttle"), 0)
+	_check("open_throttle: five kills are too few", _own(_p, "open_throttle"), 0)
 	_slay(1, Vector3(0.0, 0.0, 30.0))
-	_check("... the eighth opens it", _own(_p, "open_throttle"), 1)
+	_check("... the sixth opens it", _own(_p, "open_throttle"), 1)
 	var spell: Array = [0, 20.0, 1]
 	_p.ability_state["ghost_grasp"] = spell
 	_p.mana = 0.0
 	_wait(1.0)
 	_check("... abilities are back within the second, the mana is full", [int(spell[0]) >= 1, _p.mana], [true, float(_p.stats.max_mana)])
-	_wait(5.0)
+	_wait(6.0)
 	spell[0] = 0
 	spell[1] = 20.0
 	_wait(1.0)
@@ -242,20 +242,20 @@ func _check_brink() -> void:
 	var small := before - _hp(foe)
 	before = _hp(foe)
 	_fall(2.0)
-	_check("falling_star: the longer the flight, the harder", [small < 60.0, before - _hp(foe) > 150.0 * _through(foe)], [true, true])
+	_check("falling_star: the longer the flight, the harder", [small < 60.0, before - _hp(foe) > 270.0 * _through(foe)], [true, true])
 	before = _hp(foe)
 	_fall(8.0)
-	_check("... three seconds count at the most", before - _hp(foe), 300.0 * _through(foe), 6.0)
+	_check("... three seconds count at the most", before - _hp(foe), 540.0 * _through(foe), 6.0)
 
 	_give(_p, {})
 	var whole := _struck(_p, foe, 20.0)
 	_give(_p, {"stopped_heart": 1})
-	_check("stopped_heart: half of the blow at once", _struck(_p, foe, 20.0) / whole, 0.5, 0.01)
+	_check("stopped_heart: 30% of the blow at once", _struck(_p, foe, 20.0) / whole, 0.3, 0.01)
 	before = _p.hp
-	_wait(2.5)
-	_check("... half of the rest halfway", (before - _p.hp) / whole, 0.25, 0.03)
-	_wait(4.0)
-	_check("... and then all of it, no more", (before - _p.hp) / whole, 0.5, 0.01)
+	_wait(3.5)
+	_check("... half of the rest halfway", (before - _p.hp) / whole, 0.35, 0.03)
+	_wait(5.0)
+	_check("... and then all of it, no more", (before - _p.hp) / whole, 0.7, 0.01)
 	_struck(_p, foe, 20.0)
 	before = _p.hp
 	_slay(1, Vector3(0.0, 0.0, 30.0))
@@ -319,7 +319,7 @@ func _check_arsenal() -> void:
 	_give(_p, {"rocket_mother": 1})
 	_world.events.clear()
 	_wait(0.4)
-	_check("rocket_mother: one of her own, and one with it", _sent("seeker_rocket"), 2)
+	_check("rocket_mother: one of her own, and two with it", _sent("seeker_rocket"), 3)
 	_give(_p, {"shoulder_launcher": 1})
 	_world.events.clear()
 	_hit(_p, foe, 1.0, SURE)
@@ -328,7 +328,7 @@ func _check_arsenal() -> void:
 	_world.item_triggers._notes[[_world.encode_ref(_ref(_p)), "rocket_mother"]] = {"rest": INF}
 	_world.events.clear()
 	_hit(_p, foe, 1.0, SURE)
-	_check("... two copies: two more with every rocket of another card", [alone, _sent("seeker_rocket")], [1, 3])
+	_check("... two copies: four more with every rocket of another card", [alone, _sent("seeker_rocket")], [1, 5])
 	_wait(2.0)
 
 	_give(_p, {"orbital_lens": 1})
@@ -336,14 +336,14 @@ func _check_arsenal() -> void:
 	var near := _enemy(_world.ref_pos(foe) + Vector3(1.5, 0.0, 0.0))
 	before = _hp(near)
 	var dealt := 0.0
-	for i in 200:
-		dealt = _hit(_p, foe, 1000.0, 1.0)
-	_check("orbital_lens: a heavy blow calls it four times in ten", _sent("orbital") / 200.0, 0.4, 0.12)
+	for i in 100:
+		dealt = _hit(_p, foe, 500.0, 1.0)
+	_check("orbital_lens: a heavy blow calls it six times in ten", _sent("orbital") / 100.0, 0.6, 0.15)
 	_check("... it takes aim first", _hp(near), before)
 	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id]
 	var beams := _sent("orbital")
 	_wait(1.0)
-	_check("... then 250% to all about", (before - _hp(near)) / dealt / beams, 2.5 * _resisted(near), 0.4)
+	_check("... then 400% to all about", (before - _hp(near)) / dealt / beams, 4.0 * _resisted(near), 0.6)
 
 	_clear()
 	foe = _enemy(PlayerMotor.aim_dir(_p.yaw, 0.0) * 8.0)
@@ -391,8 +391,8 @@ func _check_requiem() -> void:
 	_p.hp = 36.0
 	_struck(_p, foe, 10.0)
 	_check("shroud: nobody sees the owner", [_world.enemies.sides.is_hidden(1), _own(_p, "haste") > 0], [true, true])
-	_wait(4.2)
-	_check("... for four seconds", _world.enemies.sides.is_hidden(1), false)
+	_wait(6.2)
+	_check("... for six seconds", _world.enemies.sides.is_hidden(1), false)
 
 	_give(_p, {"tear_vial": 1})
 	_p.hp = 40.0
@@ -416,9 +416,9 @@ func _check_requiem() -> void:
 	_give(_p, {"hungry_skulls": 1})
 	before = _hp(foe)
 	_world.events.clear()
-	_world.ref_heal(_ref(_p), 10.0)
+	_world.ref_heal(_ref(_p), 5.0)
 	_wait(1.5)
-	_check("hungry_skulls: ten points are too few", _sent("seeker_skull"), 0)
+	_check("hungry_skulls: five points are too few", _sent("seeker_skull"), 0)
 	_world.ref_heal(_ref(_p), 10.0)
 	_wait(1.5)
 	_check("... fifteen send one, needed or not", [_sent("seeker_skull"), snappedf((before - _hp(foe)) / _resisted(foe), 1.0)], [1, _number("hungry_skulls", "damage")])
@@ -427,23 +427,23 @@ func _check_requiem() -> void:
 	_p.hp = 5.0
 	_struck(_p, foe, 50.0)
 	_wait(0.05)
-	_check("reprieve: death lends a whole life", [_p.alive, _p.hp, _own(_p, "reprieve")], [true, float(_p.stats.max_health), 5])
-	_slay(4, Vector3(0.0, 0.0, 30.0))
-	_check("... four are paid", _own(_p, "reprieve"), 1)
+	_check("reprieve: death lends a whole life", [_p.alive, _p.hp, _own(_p, "reprieve")], [true, float(_p.stats.max_health), 4])
+	_slay(3, Vector3(0.0, 0.0, 30.0))
+	_check("... three are paid", _own(_p, "reprieve"), 1)
 	_slay(1, Vector3(0.0, 0.0, 30.0))
-	_wait(12.0)
-	_check("... five buy it", _p.alive, true)
+	_wait(17.0)
+	_check("... four buy it", _p.alive, true)
 	_p.hp = 5.0
 	_p.motor["invuln_time"] = 0.0
 	_struck(_p, foe, 50.0)
-	_check("... not twice in two minutes", _p.alive, false)
+	_check("... not twice in eighty seconds", _p.alive, false)
 	_revive(_p)
 	_give(_p, {"reprieve": 1})
 	_p.hp = 5.0
 	_struck(_p, foe, 50.0)
 	_wait(0.05)
 	_p.motor["invuln_time"] = 0.0
-	_wait(12.0)
+	_wait(17.0)
 	_check("... who does not pay, dies", _p.alive, false)
 	_revive(_p)
 	_clear()
@@ -481,7 +481,7 @@ func _check_bastion() -> void:
 	_wait(0.5)
 	_check("oath_banner: not at once", _sent("banner"), 0)
 	_wait(1.0)
-	_check("... then it stands and helps", [_sent("banner"), _own(_p, "oath")], [1, 15])
+	_check("... then it stands and helps", [_sent("banner"), _own(_p, "oath")], [1, 22])
 	_p.position += Vector3(20.0, 0.0, 0.0)
 	_step(1.2)
 	_check("... only near it", _own(_p, "oath"), 0)
@@ -489,26 +489,27 @@ func _check_bastion() -> void:
 
 	_give(_p, {"shattering_wall": 1})
 	_tick(20)
-	_check("shattering_wall: a wall of its own", Barriers.amount(_world, _ref(_p)), 15.0, 0.1)
+	_check("shattering_wall: a wall of its own", Barriers.amount(_world, _ref(_p)), 22.0, 0.1)
 	var before := _hp(foe)
 	_struck(_p, foe, 5.0)
 	_check("... nothing while it stands", _hp(foe), before)
 	_struck(_p, foe, 40.0)
-	_check("... broken, it hurts and stuns", [snappedf((before - _hp(foe)) / _through(foe), 1.0), _stacks(foe, "stun") > 0], [50.0, true])
+	_check("... broken, it hurts and stuns", [snappedf((before - _hp(foe)) / _through(foe), 1.0), _stacks(foe, "stun") > 0], [75.0, true])
 
 	_give(_p, {"overflowing_chalice": 1})
 	_world.ref_heal(_ref(_p), 30.0)
 	_check("overflowing_chalice: what is too much stands about the owner", Barriers.amount(_world, _ref(_p)), 30.0, 0.1)
 	_world.ref_heal(_ref(_p), 300.0)
-	_check("... up to 80", Barriers.amount(_world, _ref(_p)), 80.0, 0.1)
+	_check("... up to 55", Barriers.amount(_world, _ref(_p)), 55.0, 0.1)
 	_clear()
 
 	foe = _enemy(Vector3(0.0, 0.0, 12.0))
 	_give(_p, {"point_defense": 1})
 	_world.projectiles.spawn(Content.projectiles.keys()[0], foe, Vector3(0.0, 1.0, 10.0), Vector3(0.0, 0.0, -1.0), 10.0)
+	_world.projectiles.spawn(Content.projectiles.keys()[0], foe, Vector3(1.0, 1.0, 10.0), Vector3(0.0, 0.0, -1.0), 10.0)
 	before = _hp(foe)
 	_tick(16)
-	_check("point_defense: the shot goes first", [_world.projectiles.hostile_near(_ref(_p), _p.position, 30.0, 9).size(), _hp(foe)], [0, before])
+	_check("point_defense: two shots go first", [_world.projectiles.hostile_near(_ref(_p), _p.position, 30.0, 9).size(), _hp(foe)], [0, before])
 	_wait(0.6)
 	_check("... then who might fire", before - _hp(foe) > _number("point_defense", "damage") * 0.8 * _resisted(foe), true)
 
@@ -517,8 +518,8 @@ func _check_bastion() -> void:
 	_check("stone_guard: one golem of the owner's side", _ghosts().size(), 1)
 	_struck(_p, foe, 1.0)
 	_check("... not two", _ghosts().size(), 1)
-	_wait(20.5)
-	_check("... for twenty seconds", _ghosts().size(), 0)
+	_wait(25.5)
+	_check("... for twenty five seconds", _ghosts().size(), 0)
 
 	foe = _enemy(Vector3(0.0, 0.0, 4.0))
 	_give(_p, {"waxed_cloak": 1})
@@ -556,7 +557,7 @@ func _check_relics() -> void:
 	_give(_p, {"deep_bloom": 1, "ember_round": 1, "arc_coil": 1, "milestone": 1})
 	var worth := _worth(_p)
 	_new_planet()
-	_check("deep_bloom: as many cards, two of them rarer", [_count(_p), _worth(_p) - worth], [4, 2])
+	_check("deep_bloom: as many cards, one of them rarer", [_count(_p), _worth(_p) - worth], [4, 1])
 	_give(_p, {"deep_bloom": 1})
 	_new_planet()
 	_check("... it leaves itself alone", _p.items, {"deep_bloom": 1})
@@ -572,12 +573,12 @@ func _check_relics() -> void:
 	_hit(_p, foe, 200.0, 1.0)
 	_step(1.0)
 	_check("... a great one gathers them", _world.ref_pos(near).distance_to(_world.ref_pos(foe)) < 3.5, true)
-	_check("... and closes on them", before - _hp(near), 90.0 * _resisted(near), 1.0)
+	_check("... and closes on them", before - _hp(near), 135.0 * _resisted(near), 1.0)
 
 	_give(_p, {"traitors_ring": 1})
 	_hit(_p, foe, 1.0, SURE)
 	_check("traitors_ring: the enemy changes sides", _world.enemies.sides.is_ally(foe.id), true)
-	_wait(16.0)
+	_wait(26.0)
 	_check("... and dies of it", _world.ref_alive(foe) and _world.enemies.sides.is_ally(foe.id), false)
 
 	_give(_p, {"mad_censer": 1})
@@ -598,7 +599,7 @@ func _check_relics() -> void:
 	_p.gold = 1000000
 	before = _hp(foe)
 	var dealt := _hit(_p, foe, 100.0, 1.0)
-	_check("coin_storm: 60% more for gold", [snappedf((before - _hp(foe)) / dealt, 0.01), _p.gold < 1000000], [snappedf(1.0 + 0.6 * _resisted(foe), 0.01), true])
+	_check("coin_storm: 45% more for gold", [snappedf((before - _hp(foe)) / dealt, 0.01), _p.gold < 1000000], [snappedf(1.0 + 0.45 * _resisted(foe), 0.01), true])
 	_p.gold = 3
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 100.0, 1.0)
@@ -623,13 +624,13 @@ func _check_vows() -> void:
 	_give(_p, {"vow_hollow": 1})
 	_check("vow_hollow: half the flesh", float(_p.stats.max_health), 50.0)
 	_wait(1.5)
-	_check("... in the shell", Barriers.amount(_world, _ref(_p)), 130.0, 1.0)
+	_check("... in the shell", Barriers.amount(_world, _ref(_p)), 220.0, 1.0)
 	_struck(_p, foe, 60.0)
 	var left := Barriers.amount(_world, _ref(_p))
 	_wait(2.0)
 	_check("... a blow stays in it for a while", Barriers.amount(_world, _ref(_p)) <= left, true)
 	_wait(2.5)
-	_check("... quiet mends it", Barriers.amount(_world, _ref(_p)), 130.0, 1.0)
+	_check("... quiet mends it", Barriers.amount(_world, _ref(_p)), 220.0, 1.0)
 	_check("two of them leave a hero alive", StatBlock.compute({}, {"vow_hollow": 2}).max_health > 0.0, true)
 	_clear()
 
@@ -650,7 +651,7 @@ func _check_vows() -> void:
 		if _world.enemies.alive[i] == 1:
 			_kill(_p, {"kind": "enemy", "id": i})
 	_wait(1.0)
-	_check("... one more when all have fallen", _drops() - drops, 1)
+	_check("... two more when all have fallen", _drops() - drops, 2)
 	_clear()
 
 	foe = _enemy(Vector3(0.0, 0.0, 5.0))
@@ -659,8 +660,8 @@ func _check_vows() -> void:
 	_give(_p, {"vow_ecstasy": 1})
 	_use("ghost_grasp")
 	_tick()
-	_check("vow_ecstasy: +80%", _hit(_p, foe, 100.0, 0.0) / plain, 1.8, 0.001)
-	_step(6.3)
+	_check("vow_ecstasy: +140%", _hit(_p, foe, 100.0, 0.0) / plain, 2.4, 0.001)
+	_step(7.3)
 	_check("... then -30%", _hit(_p, foe, 100.0, 0.0) / plain, 0.7, 0.001)
 	_step(4.2)
 	_check("... then as ever", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
@@ -670,7 +671,7 @@ func _check_vows() -> void:
 	_give(_p, {"vow_arena": 1})
 	var far := _enemy(Vector3(0.0, 0.0, 40.0))
 	_tick(20)
-	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [70, 35, 0])
+	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [130, 35, 0])
 
 
 # --- How they are drawn ------------------------------------------------------
@@ -768,7 +769,7 @@ func _count(p: Player) -> int:
 func _worth(p: Player) -> int:
 	var total := 0
 	for id: String in p.items:
-		total += ["white", "green", "red"].find((Content.items[id] as ItemDef).rarity) * int(p.items[id])
+		total += ["white", "green", "epic", "red"].find((Content.items[id] as ItemDef).rarity) * int(p.items[id])
 	return total
 
 

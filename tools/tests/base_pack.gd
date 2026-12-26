@@ -75,7 +75,7 @@ func _check_cards() -> void:
 		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
-	_check("cards per rarity", per_rarity, {"white": 8, "green": 8, "red": 7})
+	_check("cards per rarity", per_rarity, {"white": 8, "green": 6, "epic": 5, "red": 4})
 	var archived := Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack == "base" and d.archived)
 	_check("the archived cards are still there", archived.size(), 9)
 	_check("... nothing gives them", archived.filter(func(d: ItemDef) -> bool: return d.chest_allowed or d.enemy_allowed), [])
@@ -102,12 +102,12 @@ func _check_luck() -> void:
 	var crits := 0
 	for i in 2000:
 		crits += Combat.deal(_world, {"kind": "player", "id": 1}, target, 1.0, "physical").crits
-	_check("50% crit with 1 luck crits 3 times of 4", crits / 2000.0, 0.75, 0.05)
+	_check("50% crit with 0.7 luck crits 27 times of 40", crits / 2000.0, Combat.lucky_chance(0.5, 0.7), 0.05)
 
 
 func _check_enemy_rolls() -> void:
 	var pool := Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed)
-	var got := {"white": 0, "green": 0, "red": 0}
+	var got := {"white": 0, "green": 0, "epic": 0, "red": 0}
 	for i in ROLLS:
 		got[_world.director._roll_item(pool).rarity] += 1
 	for id: String in got:

@@ -14,7 +14,9 @@ const TIME_LIMIT := 300.0
 const SECONDS := 10.0
 ## Per second of the run. Most of it is the hero's own: with three of all 185 cards he strikes half as often again as he
 ## did with three of the 121 there were until December 2026 (then 320 nodes and 90 materials), and runs over more grass.
-const LIMITS := {"nodes": 400.0, "materials": 110.0, "meshes": 40.0}
+## With the stronger legendary cards of the epic rarity he casts more again (three Mirror Nerves reach the cap of the
+## recharge): 470 nodes and 130 materials, where it was 350 and 90.
+const LIMITS := {"nodes": 520.0, "materials": 145.0, "meshes": 50.0}
 
 var _failed := 0
 
