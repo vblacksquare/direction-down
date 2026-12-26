@@ -8,6 +8,9 @@ agreed on. How bots measure a run: [balance.md](balance.md).
 The reference is a character with 1 HP and 0 of everything else: no damage, no abilities, no speed, armor or mana. It is
 worth 0, and everything is counted from it.
 
+It is also the measure of the room one enemy takes. Its body is that of a hero, a capsule 0.8 m across, the same for all
+three of them; so one enemy takes a cell of 0.8 by 0.8 m.
+
 ## 2. The unit
 
 Value is measured in base cards. A base card is a card of the lowest rarity (`white`), and it is worth 1.
@@ -75,7 +78,8 @@ times the mean of its use on 1 enemy and on 10:
 
     value = value on one enemy * (1 + enemies hit out of 10) / 2
 
-- **An area** hits all ten, whatever its radius: (1 + 10) / 2 = 5.5.
+- **An area** hits as many of the ten as fit into its circle: the whole cells of 0.8 m in it (see 1), with one of them in
+  the middle. A cell that is only partly inside does not count. If all ten fit, it is (1 + 10) / 2 = 5.5.
 - **A chain** hits the first enemy and those it jumps to, and one hit for half the damage counts as half an enemy. Navij's
   lightning jumps to three more for half the damage: (1 + 2.5) / 2 = 1.75.
 
@@ -85,3 +89,13 @@ times the mean of its use on 1 enemy and on 10:
 | Navij's lightning | 520 DPM: 3.5 | 1.75 | 6.1 |
 
 Measured in 0.6.0, a minute on 1 enemy and a minute on 10: the fire deals 628 and 6264, the lightning 520 and 1300.
+
+How many enemies fit into a circle:
+
+| Radius, m | 1 | 1.5 | 2 | 2.5 | 3 | 5 | 7 | 10 | 14 | 18 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Whole cells | 1 | 5 | 9 | 21 | 29 | 97 | 213 | 437 | 885 | 1489 |
+| Mean of 1 and 10 | 1 | 3 | 5 | 5.5 | 5.5 | 5.5 | 5.5 | 5.5 | 5.5 | 5.5 |
+
+All ten fit from 2.1 m on. A real crowd stands as close: of 30 spiders round a hero who does not move, 18 are within 2.5 m
+of him (0.6.0).
