@@ -89,6 +89,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Healing, mana and the last word on damage](#healing-mana-and-the-last-word-on-damage)
 - [Building during a run](#building-during-a-run)
   - [Roofs](#roofs)
+  - [A vault](#a-vault)
   - [Things to use with the interact key](#things-to-use-with-the-interact-key)
   - [Map objects and items during a run](#map-objects-and-items-during-a-run)
 - [Moving platforms and vehicles](#moving-platforms-and-vehicles)

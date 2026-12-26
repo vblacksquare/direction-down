@@ -54,7 +54,10 @@ const WIDE := {"planet1": [
 ], "native_city": [
 	["wide_city", 70, 45, 90, -20, 0, -20],
 ], "hollow": [
-	["wide_mouth", -40, 60, 215, -8, 0, 140], ["wide_deep", 90, 90, -90, 20, 0, -150],
+	# Under the vault: from high in a hall, looking down across it.
+	# [name, x, metres over the ground, z, looked at x, metres over the ground there, z].
+	["wide_quarry", -80, 10, 0, -100, 1, -20], ["wide_deep", 45, 14, -136, 18, 1, -165],
+	["wide_forest", 58, 13, -38, 38, 1, -80],
 ], "salt_waste": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "frozen_reach": [
