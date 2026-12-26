@@ -322,7 +322,9 @@ def lamp(seed):
                 p.solid_box(sx, sz, 0.08, 0.08, 2.05, 2.7, "native_metal", collide=False)
         p.solid_box(0.0, 0.0, 0.66, 0.66, 2.0, 2.1, "native_metal", collide=False)
         p.solid_box(0.0, 0.0, 0.7, 0.7, 2.7, 2.86, "native_stone", bevel=0.05, collide=False)
-        lb.icosphere(p.decor, (0.0, 2.38, 0.0), 0.2, "lamp", rng, 1.3, 0.06)
+        # A tongue of light: a round ball behind the four posts reads as an arrow.
+        lb.loft(p.decor, [[(r * math.cos(math.tau * i / 8), y, r * math.sin(math.tau * i / 8)) for i in range(8)]
+                          for y, r in ((2.1, 0.13), (2.24, 0.18), (2.44, 0.11), (2.66, 0.02))], "lamp", rng)
         p.boxes.append([0.0, 1.45, 0.0, 0.9, 2.9, 0.9])
         return flat(f)
 
