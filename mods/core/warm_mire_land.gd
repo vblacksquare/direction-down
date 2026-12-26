@@ -84,8 +84,9 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], r
 
 	var trails := _trails(layout, field, cn, nodes, rng)
 	_carve(layout, field, flat, cn, paths, run_seed)
-	_slabs(layout, field, cn, paths, rng)
-	layout.set_meta("mire", {"seed": run_seed, "nodes": nodes, "paths": paths, "trails": trails})
+	# Only looks: the ground under them already holds (warm_mire_dress.gd draws them, all of a kind at once).
+	var slabs := _slabs(layout, field, cn, paths, rng)
+	layout.set_meta("mire", {"seed": run_seed, "nodes": nodes, "paths": paths, "trails": trails, "slabs": slabs})
 
 
 ## Where the net has its islets: the landing, the boss's site, every great thing of the level, and a shaken grid between
@@ -377,7 +378,8 @@ static func _carve(layout: LevelGenerator.Layout, field: PackedFloat32Array, fla
 
 ## The ancients' slabs over the crossings (models alone: the ground under them carries whoever walks there).
 static func _slabs(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn: int, paths: Array[Dictionary],
-		rng: RandomNumberGenerator) -> void:
+		rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
 	var half := layout.outer_half()
 	for path: Dictionary in paths:
 		if not path.slabs:
@@ -402,7 +404,7 @@ static func _slabs(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn:
 					if field[roundi((p.y + half) / CELL) * cn + roundi((p.x + half) / CELL)] < 0.5:
 						continue
 					var facing := Basis(Vector3.UP, atan2(along.x, along.y) + turn)
-					layout.models.append({"path": SLAB_DIR + SLABS[which] + ".glb",
-						"transform": Transform3D(facing, Vector3(p.x, SLAB_TOP - sink, p.y))})
+					out.append([which, Transform3D(facing, Vector3(p.x, SLAB_TOP - sink, p.y))])
 				carried += 3.4
 			carried -= length
+	return out

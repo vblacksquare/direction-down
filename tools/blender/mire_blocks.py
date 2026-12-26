@@ -206,8 +206,15 @@ def log(p, a, b, r, seed, stubs=3):
     """A fallen trunk, to be walked round (or jumped over)."""
     rng = lb.look_rng(seed, a[0], a[2])
     mid = tuple((a[k] + b[k]) / 2 for k in range(3))
-    pts = [a, (mid[0] + rng.uniform(-0.3, 0.3), r * 0.72, mid[2] + rng.uniform(-0.3, 0.3)), b]
-    limb(p, pts, [r, r * 0.92, r * 0.78], 9, seed, 0.9, collide=True, foot=-0.3 * r, reach=2.6)
+    bend = (mid[0] + rng.uniform(-0.3, 0.3), r * 0.72, mid[2] + rng.uniform(-0.3, 0.3))
+    limb(p, [a, bend, b], [r, r * 0.92, r * 0.78], 9, seed, 0.9)
+    # It lies nearly along the block: a few long boxes hold it, rather than a box a step.
+    for start, end, thick in ((a, bend, r), (bend, b, r * 0.86)):
+        parts = max(1, int(math.ceil(abs(end[2] - start[2]) / 3.2)))
+        for i in range(parts):
+            t = (i + 0.5) / parts
+            x, y, z = (start[k] + (end[k] - start[k]) * t for k in range(3))
+            p.solid_box(x, z, 1.2 * thick, abs(end[2] - start[2]) / parts, -0.3 * r, y + 0.62 * thick, "bone", tint=0.3)
     splinters(p, (b[0], b[1], b[2]), r * 0.7, seed + 2, 3)
     for k in range(stubs):
         t = rng.uniform(0.15, 0.85)
@@ -440,7 +447,7 @@ def catalogue():
         piece("flat_1x1_%s" % "abc"[n], (1, 1), 8.0 - n, ["terrain"], lb.gentle(3101 + n, amp, scale))
     piece("mound_1x1_a", (1, 1), 2.0, ["terrain"], lb.knoll(3111, -0.8, 0.6, 3.8, 2.6, 40, 0.7))
     piece("mound_1x1_b", (1, 1), 2.0, ["terrain"], lb.knoll(3112, 1.0, -0.5, 3.2, 3.0, -25, 0.6))
-    piece("flats_2x2_a", (2, 2), 2.5, ["terrain"], lb.gentle(3121, 0.2, 8.0, 3, 2.5, 2.0, 40))
+    piece("flats_2x2_a", (2, 2), 3.2, ["terrain"], lb.gentle(3121, 0.2, 8.0, 3, 2.5, 2.0, 40))
     piece("flats_3x3_a", (3, 3), 0.5, ["terrain"], lb.gentle(3122, 0.24, 11.0, 3, 3.0, 2.2, 110))
 
     # --- dead wood ---
@@ -451,9 +458,9 @@ def catalogue():
     piece("drowned_1x1_b", (1, 1), 1.4, ["terrain", "wm_wet"], snags(3241, ((1.2, 1.4, 0.55, 11.0, 4),), True, ((-2.4, -1.6, 0.5, 0.7),)))
     piece("stumps_1x1_a", (1, 1), 0.8, ["rocks"],
           snags(3251, (), stumps=((-1.6, -1.2, 0.8, 1.6), (2.2, 1.8, 0.55, 0.9), (2.6, -2.6, 0.35, 0.6))))
-    piece("log_1x2_a", (1, 2), 0.6, ["terrain"],
+    piece("log_1x2_a", (1, 2), 0.25, ["terrain"],
           flat_with(3261, lambda p: (log(p, (-1.6, 0.6, -6.6), (1.4, 0.55, 5.8), 0.85, 3262), stump(p, -2.2, -8.0, 0.8, 1.4, 3263))))
-    piece("roots_2x2_a", (2, 2), 0.7, ["terrain"],
+    piece("roots_2x2_a", (2, 2), 0.45, ["terrain"],
           flat_with(3271, lambda p: (root_arch(p, (-7.0, -3.0), (5.0, 4.0), 4.4, 0.85, 3272),
                                      root_arch(p, (-3.0, 6.6), (6.4, -5.0), 3.6, 0.65, 3273), stump(p, -5.0, 3.2, 1.1, 2.4, 3274))))
 

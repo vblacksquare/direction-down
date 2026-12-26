@@ -47,12 +47,12 @@ const AIR := {
 	"fog_max": 0.9,
 	"fog_color_lost": Color(0.2, 0.17, 0.11),
 	"mist_color": Color(0.66, 0.61, 0.46),
-	"mist_density": 0.016,
+	"mist_density": 0.012,
 	"mist_height": 7.0,
 	"mist_falloff": 0.45,
-	"low_mist": 0.34,
+	"low_mist": 0.24,
 	"low_mist_top": 0.7,
-	"low_mist_color": Color(0.44, 0.39, 0.28),
+	"low_mist_color": Color(0.37, 0.34, 0.25),
 	"border_color": Color(0.45, 0.41, 0.3),
 	"sun_pitch": -10.0,
 	"sun_yaw": 40.0,
@@ -60,12 +60,12 @@ const AIR := {
 	"sun_energy": 1.7,
 	"ambient_energy": 2.5,
 	"shadow_opacity": 0.85,
-	"fill_energy": 0.5,
-	"fill_color": Color(0.62, 0.62, 0.5),
-	"saturation": 0.8,
+	"fill_energy": 0.65,
+	"fill_color": Color(0.5, 0.6, 0.72),
+	"saturation": 0.86,
 	"contrast": 1.04,
 	"tint": Color(1.0, 1.0, 0.95),
-	"sky_zenith": Color(0.12, 0.12, 0.11),
+	"sky_zenith": Color(0.1, 0.115, 0.135),
 	"sky_horizon": Color(0.55, 0.49, 0.33),
 	"sky_ground": Color(0.24, 0.2, 0.13),
 	"sky_cloud": Color(0.34, 0.29, 0.2),
@@ -78,21 +78,21 @@ const AIR := {
 	"planet_light": Color(0.52, 0.4, 0.24),
 	"planet_land": Color(0.3, 0.2, 0.12),
 	"planet_air": Color(0.7, 0.52, 0.28),
-	"water_color": Color(0.035, 0.03, 0.016),
+	"water_color": Color(0.022, 0.027, 0.023),
 	"water_clarity": 0.3,
 	"water_waves": 0.2,
 	"water_foam": 0.0,
 	"water_flow": 0.0,
 	"rock_color": Color(0.2, 0.18, 0.14),
 	"structure_color": Color(0.16, 0.15, 0.12),
-	"meadow_green": Color(0.16, 0.175, 0.095),
-	"meadow_moss": Color(0.175, 0.15, 0.075),
-	"meadow_dry": Color(0.31, 0.27, 0.16),
-	"soil_color": Color(0.1, 0.085, 0.062),
+	"meadow_green": Color(0.17, 0.23, 0.14),
+	"meadow_moss": Color(0.235, 0.2, 0.1),
+	"meadow_dry": Color(0.42, 0.37, 0.21),
+	"soil_color": Color(0.14, 0.118, 0.082),
 	"grass_amount": 0.75,
 	"cloud_depth": 0.25,
-	"paving_stone": Color(0.72, 0.74, 0.7),
-	"paving_dust": 0.7,
+	"paving_stone": Color(0.58, 0.6, 0.55),
+	"paving_dust": 0.92,
 	"paving_grey": 0.2,
 }
 
@@ -109,7 +109,8 @@ static func register(api: ModApi) -> void:
 	api.planet({"id": ID, "journey_order": -1, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
-		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.7}, "shape": Land.shape})
+		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.7}, "shape": Land.shape,
+		"picture": "pictures/warm_mire.webp"})
 	api.level_blocks(DIR + "/scenes", ID)
 	_surroundings(api)
 	api.on("level.dressed", Dress.dress)
@@ -123,8 +124,8 @@ static func _moods(api: ModApi) -> void:
 	api.planet_mood({"id": "mire_dusk", "planet": ID})
 	# A pale morning: the steam stands thick, and only what is tall stands out of it.
 	api.planet_mood({"id": "mire_pale", "planet": ID, "weather": {"clear": 4.0, "rain": 3.0},
-		"air": {"low_mist": 0.55, "low_mist_top": 1.5, "low_mist_color": Color(0.52, 0.53, 0.47),
-			"fog_color": Color(0.44, 0.46, 0.42), "mist_color": Color(0.69, 0.71, 0.66), "mist_density": 0.021,
+		"air": {"low_mist": 0.3, "low_mist_top": 1.0, "low_mist_color": Color(0.42, 0.44, 0.38),
+			"fog_color": Color(0.44, 0.46, 0.42), "mist_color": Color(0.62, 0.64, 0.58), "mist_density": 0.015,
 			"border_color": Color(0.53, 0.55, 0.5), "sun_pitch": -18.0, "sun_color": Color(0.87, 0.89, 0.86),
 			"sun_energy": 1.35, "ambient_energy": 2.3, "sky_zenith": Color(0.22, 0.25, 0.25),
 			"sky_horizon": Color(0.62, 0.63, 0.56), "sky_cloud": Color(0.51, 0.53, 0.48),
@@ -132,13 +133,13 @@ static func _moods(api: ModApi) -> void:
 			"tint": Color(0.97, 1.0, 0.98), "water_color": Color(0.035, 0.04, 0.03)}})
 	# The last of the light: brown-red along the rim, the bog goes dark and the lights are seen from far.
 	api.planet_mood({"id": "mire_ember", "planet": ID, "weather": {"clear": 6.0, "storm": 1.0},
-		"air": {"sun_pitch": -6.0, "sun_color": Color(1.0, 0.66, 0.45), "sun_energy": 1.3, "ambient_energy": 2.0,
+		"air": {"sun_pitch": -6.0, "sun_color": Color(1.0, 0.66, 0.45), "sun_energy": 1.5, "ambient_energy": 2.9,
 			"fog_color": Color(0.22, 0.15, 0.11), "mist_color": Color(0.4, 0.29, 0.22), "low_mist": 0.3,
 			"low_mist_color": Color(0.23, 0.17, 0.13), "border_color": Color(0.23, 0.15, 0.11),
 			"sky_zenith": Color(0.04, 0.04, 0.06), "sky_horizon": Color(0.35, 0.2, 0.13),
 			"sky_cloud": Color(0.16, 0.1, 0.08), "sky_sun": Color(1.0, 0.5, 0.25),
 			"sky_glow": Color(0.9, 0.38, 0.15, 0.7), "cloud_cover": 0.5, "fill_color": Color(0.42, 0.45, 0.62),
-			"fill_energy": 0.7, "tint": Color(1.0, 0.96, 0.94), "water_color": Color(0.028, 0.02, 0.014)}})
+			"fill_energy": 1.0, "tint": Color(1.0, 0.96, 0.94), "water_color": Color(0.028, 0.02, 0.014)}})
 
 
 ## One record found on arriving, and one the stone of the ancients gives after the story's own.

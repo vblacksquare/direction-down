@@ -1,6 +1,6 @@
 extends RefCounted
 ## Client: the looks of the wandering lights (warm_mire_lights.gd). True and false are drawn alike: only what they do
-## tells them apart. A pale, soft flame with no body, a few sparks falling behind it, a weak warm light on what it
+## tells them apart. A pale, soft flame with no body, a few sparks falling behind it, a weak cold light on what it
 ## passes and a thin voice near it.
 
 const Lights := preload("warm_mire_lights.gd")
@@ -9,10 +9,10 @@ const GLOW_SHADER := "
 shader_type spatial;
 render_mode blend_add, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
 // A soft flame: a small heart, a wide faint halo, flickering like breath. It faces the eye.
-uniform vec3 color : source_color = vec3(1.0, 0.93, 0.72);
+uniform vec3 color : source_color = vec3(0.83, 0.95, 0.96);
 uniform float shown = 1.0;
-uniform float heart = 0.14;
-uniform float strength = 0.9;
+uniform float heart = 0.12;
+uniform float strength = 1.5;
 
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
@@ -25,7 +25,7 @@ void fragment() {
 	float r = length(q);
 	float beat = 0.86 + 0.09 * sin(TIME * 3.1) + 0.05 * sin(TIME * 8.7);
 	float core = 1.0 - smoothstep(heart * 0.3, heart * beat * 1.6, r);
-	float halo = pow(max(1.0 - r, 0.0), 2.6) * 0.34 * beat;
+	float halo = pow(max(1.0 - r, 0.0), 2.2) * 0.42 * beat;
 	ALBEDO = color * (core + halo) * strength;
 	ALPHA = shown;
 }
@@ -57,13 +57,13 @@ class Flame extends Node3D:
 		_glow.shader = shader
 		var quad := MeshInstance3D.new()
 		var mesh := QuadMesh.new()
-		mesh.size = Vector2(1.7, 1.7)
+		mesh.size = Vector2(2.6, 2.6)
 		quad.mesh = mesh
 		quad.material_override = _glow
 		quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_body.add_child(quad)
-		_lamp.light_color = Color(1.0, 0.88, 0.62)
-		_lamp.omni_range = 7.0
+		_lamp.light_color = Color(0.74, 0.9, 1.0)
+		_lamp.omni_range = 9.0
 		_lamp.light_energy = 0.0
 		_lamp.shadow_enabled = false
 		_lamp.distance_fade_enabled = true
@@ -76,7 +76,7 @@ class Flame extends Node3D:
 
 	func _spark_setup() -> void:
 		var dot := QuadMesh.new()
-		dot.size = Vector2(0.09, 0.09)
+		dot.size = Vector2(0.11, 0.11)
 		var look := StandardMaterial3D.new()
 		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -103,8 +103,8 @@ class Flame extends Node3D:
 		_sparks.initial_velocity_min = 0.02
 		_sparks.initial_velocity_max = 0.14
 		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.95, 0.85, 0.55, 0.8))
-		ramp.set_color(1, Color(0.6, 0.45, 0.2, 0.0))
+		ramp.set_color(0, Color(0.85, 0.95, 0.95, 0.85))
+		ramp.set_color(1, Color(0.35, 0.55, 0.6, 0.0))
 		_sparks.color_ramp = ramp
 		_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -118,7 +118,7 @@ class Flame extends Node3D:
 		_body.global_position = now.at
 		_body.visible = shown > 0.01 or _sparks.emitting
 		_glow.set_shader_parameter("shown", shown)
-		_lamp.light_energy = 0.85 * shown
+		_lamp.light_energy = 2.2 * shown
 		_sparks.emitting = shown > 0.5
 		if is_instance_valid(_voice):
 			_voice.set("volume_linear", db_to_linear(-12.0) * shown)

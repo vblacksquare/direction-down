@@ -1,25 +1,28 @@
 extends RefCounted
-## Client: what makes the Warm Mire breathe, laid on a built level (hook "level.dressed"): reeds along the banks, soft
-## steam lying on the water and bubbles coming up through it. Looks alone, made of the level's own ground.
+## Client: what makes the Warm Mire breathe, laid on a built level (hook "level.dressed"): the sunken slabs of the
+## crossings, reeds along the banks, soft steam lying on the water and bubbles coming up through it. Looks alone: the
+## land (warm_mire_land.gd) holds who walks there.
 
 const Land := preload("warm_mire_land.gd")
 
 ## Everything is kept in squares of this side, metres, so that what is far off is not drawn.
 const CHUNK := 48.0
-const REED_STEP := 2.3
+const REED_STEP := 1.9
 const REED_SEEN := 120.0
-const STEAM_STEP := 13.0
+const STEAM_STEP := 11.0
 const STEAM_SEEN := 130.0
 const BUBBLE_STEP := 5.5
 const BUBBLE_SEEN := 45.0
+const SLAB_SEEN := 150.0
+const ROCK := "res://mods/core/level/warm_mire/textures/rock_albedo.png"
 
 const STEAM_SHADER := "
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
 // A soft bank of steam over the bog: a billboard whose edge is eaten by slow noise. It fades where it meets the ground,
 // close to the eye (it never blinds) and far off, where the haze takes over.
-uniform vec3 color : source_color = vec3(0.6, 0.54, 0.38);
-uniform float strength = 0.3;
+uniform vec3 color : source_color = vec3(0.56, 0.53, 0.4);
+uniform float strength = 0.4;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 varying vec3 at;
 varying float seed;
@@ -61,6 +64,8 @@ void fragment() {
 	a *= clamp((-view.z / view.w + VERTEX.z) * 0.9, 0.0, 1.0);
 	float dist = length(at - CAMERA_POSITION_WORLD);
 	a *= smoothstep(5.0, 16.0, dist) * (1.0 - smoothstep(75.0, 125.0, dist));
+	// Seen from high above a flat card would read as a white patch: there it thins away.
+	a *= 1.0 - 0.8 * smoothstep(0.2, 0.5, (CAMERA_POSITION_WORLD.y - at.y) / max(dist, 1.0));
 	ALBEDO = color * (0.85 + 0.25 * UV.y);
 	ALPHA = a;
 }
@@ -107,13 +112,46 @@ static func dress(ctx: Dictionary) -> void:
 	if ground is ShaderMaterial:
 		# The line the game draws along the top of a tide: here a dark rim of rot, not a crust of salt.
 		(ground as ShaderMaterial).set_shader_parameter("wrack_color", Color(0.09, 0.075, 0.03))
+	# The low sun would lay a white blot on the black water, which reads as a light to follow: the bog swallows it.
+	var sun: Variant = ctx.get("sun")
+	if sun is DirectionalLight3D:
+		(sun as DirectionalLight3D).light_specular = 0.06
 	var run_seed: int = level.layout.get_meta("mire").seed
 	var root := Node3D.new()
 	root.name = "MireDress"
 	level.add_child(root)
+	_slabs(root, level.layout.get_meta("mire").slabs)
 	_reeds(root, level, run_seed)
 	_steam(root, level, run_seed)
 	_bubbles(root, level, run_seed)
+
+
+## The crossings the ancients laid and the bog took: one batch for each of the three stones in every square.
+static func _slabs(root: Node3D, slabs: Array) -> void:
+	# The dark wet stone of the bog, not the pale stone of the structures.
+	var stone := StandardMaterial3D.new()
+	stone.albedo_texture = ModFiles.texture(ROCK)
+	stone.albedo_color = Color(0.62, 0.58, 0.45)
+	stone.vertex_color_use_as_albedo = true
+	stone.roughness = 0.96
+	stone.uv1_triplanar = true
+	stone.uv1_world_triplanar = true
+	stone.uv1_scale = Vector3.ONE * 0.22
+	for which: int in Land.SLABS.size():
+		var scene := ModFiles.scene(Land.SLAB_DIR + Land.SLABS[which] + ".glb")
+		if scene == null:
+			continue
+		var model := scene.instantiate() as Node3D
+		var found := model.find_children("*", "MeshInstance3D", true, false)
+		if not found.is_empty():
+			var part := found[0] as MeshInstance3D
+			var chunks := {}
+			for slab: Array in slabs:
+				if slab[0] == which:
+					var at: Transform3D = slab[1]
+					_keep(chunks, Vector2(at.origin.x, at.origin.z), at * part.transform, Color.WHITE)
+			_plant(root, chunks, part.mesh, stone, SLAB_SEEN)
+		model.free()
 
 
 ## Stands of reed where the ground meets the water.
@@ -133,10 +171,10 @@ static func _reeds(root: Node3D, level: Level, run_seed: int) -> void:
 			var shade := rng.randf_range(0.75, 1.2)
 			x += REED_STEP
 			var y := layout.terrain_at(at.x, at.y)
-			if y < Land.LEVEL - 0.3 or y > Land.LEVEL + 0.14:
+			if y < Land.LEVEL - 0.3 or y > Land.LEVEL + 0.24:
 				continue
 			# In stands, with open bank between them.
-			if LevelNoise.fbm(at.x, at.y, 17.0, 2, run_seed + 91) < 0.53:
+			if LevelNoise.fbm(at.x, at.y, 17.0, 2, run_seed + 91) < 0.49:
 				continue
 			if level.spawn_rect.grow(1.0).has_point(at) or level.height_at(at.x, at.y) > y + 0.2:
 				continue
@@ -159,11 +197,11 @@ static func _reed_mesh() -> ArrayMesh:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for n in 16:
 		var spot := Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
-		var height := rng.randf_range(0.8, 1.9)
+		var height := rng.randf_range(0.9, 2.1)
 		var lean := Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
 		var side := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) * 0.035
 		var foot := Color(0.045, 0.035, 0.012)
-		var tip := Color(0.3, 0.22, 0.07) if n % 3 else Color(0.22, 0.21, 0.07)
+		var tip := Color(0.46, 0.35, 0.13) if n % 3 else Color(0.33, 0.31, 0.11)
 		var mid := spot + lean * 0.35 + Vector3(0.0, height * 0.6, 0.0)
 		var top := spot + lean + Vector3(0.0, height, 0.0)
 		var half_tone := foot.lerp(tip, 0.6)
@@ -174,12 +212,12 @@ static func _reed_mesh() -> ArrayMesh:
 			tool.add_vertex(corner[0])
 		if n % 5 == 0:
 			# The head of a bulrush: a short dark spindle just under the tip.
-			var under := spot + lean * 0.8 + Vector3(0.0, height * 0.86, 0.0)
-			var over := spot + lean * 0.93 + Vector3(0.0, height * 0.98, 0.0)
+			var under := spot + lean * 0.76 + Vector3(0.0, height * 0.78, 0.0)
+			var over := spot + lean * 0.95 + Vector3(0.0, height * 0.99, 0.0)
 			var middle := under.lerp(over, 0.5)
 			for k in 3:
-				var a := Vector3(0.055, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
-				var b := Vector3(0.055, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
+				var a := Vector3(0.036, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
+				var b := Vector3(0.036, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
 				for point: Vector3 in [under, middle + a, middle + b, middle + a, over, middle + b]:
 					tool.set_color(Color(0.07, 0.035, 0.012))
 					tool.add_vertex(point)
