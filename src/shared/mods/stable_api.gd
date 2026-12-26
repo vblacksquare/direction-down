@@ -21,7 +21,7 @@ const LIST := {
 	"World": ["res://src/game/world.gd", "`ctx.world` of nearly every hook", {
 		"is_server": "Whether this is the server's world",
 		"rng": "The server's random numbers",
-		"run_seed": "Seed of the match",
+		"run_seed": "Seed of the run; since 1.30 each new run of a match has its own, unless the server was given --seed",
 		"run_time": "Seconds of the run, without pauses",
 		"run_over": "The run has ended, its result is on screen",
 		"paused": "The match stands still",

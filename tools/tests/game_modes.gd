@@ -151,6 +151,14 @@ func _check_new_run() -> void:
 	_check("... and the old request is forgotten", _world.level == same, true)
 	_world._reset_run()
 	_check("the same level is not built again", _world.level == same, true)
+	_world.new_seeds = true
+	var seeds := {}
+	for way: bool in [true, false, false]:
+		_world._reset_run(way)
+		seeds[int(_world.stages.choose("run").seed)] = true
+	_check("each new run has a seed of its own, by a restart and by the lobby", [seeds.size(), seeds.has(1)], [3, false])
+	_check("... and stands on it", _world.level == same, false)
+	_world.new_seeds = false
 	var pick := func(ctx: Dictionary) -> void:
 		if ctx.reason == "run":
 			ctx.seed = 5
