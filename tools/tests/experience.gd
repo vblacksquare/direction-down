@@ -28,7 +28,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	await get_tree().process_frame
-	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_queue, _check_end,
+	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_stats, _check_queue, _check_end,
 			_check_other_hero, _check_saved, _check_limit, _check_hooks, _check_new_run, _check_cards]:
 		await check.call()
 		_world.enemies.clear()
@@ -44,13 +44,13 @@ func _run() -> void:
 # --- Earning it --------------------------------------------------------------------
 
 func _check_curve() -> void:
-	var plain := func(n: int) -> float: return 80.0 * (1.0 + 0.35 * (n - 1))
-	_check("the first level costs what it did", Experience.needed(1), 80.0)
-	_check("the slowdown begins at nothing and ends at five", [1, 20, 21, 90].map(Experience.slowdown), [1.0, 5.0, 5.0, 5.0])
+	var plain := func(n: int) -> float: return 30.0 * (1.0 + 0.15 * (n - 1))
+	_check("the first level comes soon", Experience.needed(1), 30.0)
+	_check("the slowdown begins at nothing and ends at six", [1, 60, 61, 90].map(Experience.slowdown), [1.0, 6.0, 6.0, 6.0])
 	var rises := range(1, 60).all(func(n: int) -> bool:
 		return Experience.needed(n + 1) > Experience.needed(n) and Experience.slowdown(n + 1) >= Experience.slowdown(n))
 	_check("... each level takes more than the last", rises, true)
-	_check("... five times as much from the level of the rule", is_equal_approx(Experience.needed(30), 5.0 * plain.call(30)), true)
+	_check("... six times as much from the level of the rule", is_equal_approx(Experience.needed(70), 6.0 * plain.call(70)), true)
 	_check("... and little more at the start", Experience.slowdown(3) < 1.15, true)
 	Dials.set_rule("xp_slowdown", 1.0)
 	_check("without it the curve of before", [1, 2, 3, 40].map(Experience.needed), [1, 2, 3, 40].map(plain))
@@ -138,9 +138,12 @@ func _check_choice() -> void:
 	_world.events.clear()
 	_check("not one that is not there", [_world.experience.choose(p, number, 3), _world.experience.choose(p, number, -1),
 		_world.experience.choose(p, number - 1, 0), _world.experience.choose(null, number, 0)], [false, false, false, false])
+	p.offer_stats = ["distance", "damage", "radius"]
 	_check("the second is taken", _world.experience.choose(p, number, 1), true)
 	before["spear"] = 2
 	_check("... it alone has risen", [p.items, p.level_of("spear_throw")], [before, 2])
+	_check("... in the number offered and no other", ["damage", "reload", "charged_damage", "chain_damage"].map(func(stat: String) -> int:
+		return p.level_of("spear_throw", stat)), [2, 1, 1, 1])
 	_check("... the choice is used up", [p.choices, p.offer, p.hero_level], [0, [], 2])
 	_check("... the player sees what he took", _world.events.filter(func(e: Array) -> bool: return e[0] == "pickup"), [["pickup", p.peer_id, "spear"]])
 	_check("the same press again does nothing", [_world.experience.choose(p, number, 1), p.items.spear], [false, 2])
@@ -214,8 +217,58 @@ func _check_saved() -> void:
 	_check("choices saved without their cards get new ones", again.offer.size(), 3)
 
 
+## A level of one stat: what it raises, what is offered, and that it lasts.
+func _check_stats() -> void:
+	var p := _player("navij")
+	var def: ItemDef = Content.items.spear
+	_check("the numbers of an inborn item", StatLevels.stats_of(def), ["damage", "reload", "charged_damage", "chain_damage"] as Array[String])
+	_check("... a passive's are its stats and values", StatLevels.stats_of(Content.items.ghostliness), ["resist", "time"] as Array[String])
+	_gain(p, _to(2))
+	_check("every card names one that can grow", range(p.offer.size()).all(func(i: int) -> bool:
+		return p.offer_stats[i] in StatLevels.open(Content.items[p.offer[i]], int(p.items[p.offer[i]]), {})), true)
+	var seen := {}
+	for i in 400:
+		p.choices = 1
+		_world.experience._offer(p)
+		for k in p.offer.size():
+			if p.offer[k] == "spear":
+				seen[p.offer_stats[k]] = true
+	_check("... any of them", seen.size(), 4)
+	p.offer = ["spear"]
+	p.offer_stats = ["reload"]
+	var damage := (Content.abilities.spear_throw as AbilityDef).upgrade("damage", p.level_of("spear_throw", "damage"))
+	_world.experience.choose(p, p.offer_number, 0)
+	_check("the reload alone grows", [p.items.spear, p.raised.spear, p.level_of("spear_throw", "reload"), p.level_of("spear_throw", "damage")],
+		[2, {"reload": 1}, 2, 1])
+	_check("... the blow is as it was", (Content.abilities.spear_throw as AbilityDef).upgrade("damage", p.level_of("spear_throw", "damage")), damage)
+	_world.give_item(p, "spear", 1)
+	_check("a copy given whole raises all", [p.level_of("spear_throw"), p.level_of("spear_throw", "reload"), p.level_of("spear_throw", "damage")], [3, 3, 2])
+	var state := p.save_state()
+	var back := _player("navij")
+	back.restore_state(state)
+	_check("who comes back has it", [back.raised, back.level_of("spear_throw", "reload")], [{"spear": {"reload": 1}}, 3])
+	var entry := RunKeeper.player_entry(state)
+	var r := RunSave.Reader.new()
+	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("a saved run keeps it", [r.ok, read.raised], [true, {"spear": {"reload": 1}}])
+	entry.erase("raised")
+	r = RunSave.Reader.new()
+	read = RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("one from before loads with every number raised", [r.ok, read.raised], [true, {}])
+	var other: ItemDef = Content.items.ghost_hand
+	_check("what a variation lacks is dealt out to what it has", StatLevels.carried({"reload": 2, "damage": 1}, other),
+		{"damage": 2, "chain_damage": 1})
+	_world.experience.new_run()
+	_check("a new run forgets it", p.raised, {})
+
+
 func _check_limit() -> void:
 	var p := _player("navij")
+	_check("the limit of a planet", Dials.of("xp_planet_levels"), 10.0)
+	# Dear levels and few of them, so that the amounts below cross none by themselves.
+	var dear := {"xp_planet_levels": 5.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
+	for rule: String in dear:
+		Dials.set_rule(rule, dear[rule])
 	var give := func(amount: float) -> void: _world.experience.gain(p, amount, "kill")
 	give.call(_to(5))
 	_check("four levels on the planet", [p.hero_level, p.planet_levels], [5, 4])
@@ -260,12 +313,14 @@ func _check_limit() -> void:
 	Dials.set_rule("xp_planet_levels", 0.0)
 	give.call(_to(9))
 	_check("no limit by the rule", p.hero_level, 9)
-	Dials.reset_rule("xp_planet_levels")
+	Dials.set_rule("xp_planet_levels", 5.0)
 	Dials.set_rule("xp_over_share", 1.0)
 	_world.experience.new_run()
 	give.call(_to(9))
 	_check("... or nothing taken from what is past it", p.hero_level, 9)
 	Dials.reset_rule("xp_over_share")
+	for rule: String in dear:
+		Dials.reset_rule(rule)
 
 
 func _check_hooks() -> void:
@@ -277,7 +332,7 @@ func _check_hooks() -> void:
 	Hooks.on("xp.gain", double)
 	Hooks.on("level.gained", level)
 	Hooks.on("level.offer", offer)
-	_gain(p, 40.0)
+	_gain(p, 20.0)
 	Hooks.off("xp.gain", double)
 	Hooks.off("level.gained", level)
 	Hooks.off("level.offer", offer)
@@ -313,6 +368,7 @@ func _check_cards() -> void:
 	var show_offer := func(number: int, offer: Array, waiting: int) -> void:
 		_world.experience.number = number
 		_world.experience.offer = offer
+		_world.experience.offer_stats = offer.map(func(id: String) -> String: return StatLevels.stats_of(Content.items[id])[0])
 		_world.experience.waiting = waiting
 		for i in 3:
 			hud._process(0.016)
@@ -328,8 +384,7 @@ func _check_cards() -> void:
 	_check("... their keys", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
 	var words := _words(cards._rows[0])
 	_check("... the name with the level it will be", words[1], "КОПЬЁ · УР. 2")
-	_check("... and every number that rises", words[2].replace("\u00a0", " "),
-		"Урон 60 → 72 · Перезарядка 3 → 2.8 с · Молния полного заряда 40 → 48 · Урон по цепи 20 → 24")
+	_check("... and the one number that rises", words[2].replace("\u00a0", " "), "Урон 60 → 72")
 	me.stats.damage_pct = 50.0
 	await show_offer.call(1, ["spear", "ghost_grasp", "skill_jump"], 2)
 	_check("... with his damage bonus", _words(cards._rows[0])[2].begins_with("Урон\u00a090"), true)
@@ -372,39 +427,45 @@ func _check_shard(hud: Hud, me: Player) -> void:
 			hud._process(0.016)
 			await get_tree().process_frame
 	_world.give_item(me, "dead_star_shard", 1)
+	var offered := me.star_offer.duplicate()
 	await frames.call(["spear", "ghost_grasp", "ghost_tide"])
-	_check("a level comes before a shard", [cards.visible, cards._rows.size()], [true, 3])
+	_check("a level comes before a shard", [cards.visible, cards._rows.size(), cards._open], [true, 3, [] as Array[String]])
 	await frames.call([])
-	_check("then every ability he has, the passives and the ultimate too", [cards.visible, cards._rows.size()], [true, 9])
+	_check("then the three abilities the shard offers", [cards.visible, cards._rows.size(), Array(cards._open)],
+		[true, 3, Array(offered)])
 	_check("... under its words", cards._head.text, "ОСКОЛОК МЁРТВОЙ ЗВЕЗДЫ: ЧТО ИЗМЕНИТЬ?")
-	_check("... each with its digit", cards._keys.map(func(l: Label) -> String: return l.text), range(1, 10).map(func(i: int) -> String: return str(i)))
+	_check("... each with its key", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
+	var first: ItemDef = Content.items[offered[0]]
+	_check("... its name, and not a word of what it will be", _words(cards._rows[0]).slice(1),
+		[Describe.label(first.name_key, first.id).to_upper(), "Изменится. Как, узнаете после."])
 	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
 		get_window().size = canvas
 		get_window().content_scale_size = canvas
 		await frames.call([])
 		var mine := cards.get_global_rect()
-		_check("%s: the list is over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
+		_check("%s: the cards are over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
 			mine.position.y >= hud._minimap.get_global_rect().end.y, mine.end.x <= hud._root.size.x], [true, true, true])
 		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 40.0, true)
-		# The plate of the shard just picked up stands beside its list, not on the digits.
+		# The plate of the shard just picked up stands beside its cards, not on them.
 		hud.pickup(Content.items["dead_star_shard"])
 		await frames.call([])
-		_check("... the plate of the pickup leaves it free", [hud._pickup.visible, Rect2(hud._pickup.position, hud._pickup.size).intersects(mine)], [true, false])
+		_check("... the plate of the pickup leaves them free", [hud._pickup.visible, Rect2(hud._pickup.position, hud._pickup.size).intersects(mine)], [true, false])
 	get_window().size = Vector2i(1152, 648)
 	get_window().content_scale_size = Vector2i(1152, 648)
 	cards._guard = LevelCards.STAR_GUARD
 	_check("a press meant for something else takes nothing", cards.give(0), false)
-	var was := cards._open.duplicate()
-	var became := _world.variations.change(me, was[1])
+	var was: String = offered[1]
+	var became := _world.variations.change(me, was)
 	await frames.call([])
-	_check("used up, the list goes", [cards.visible, cards._open], [false, [] as Array[String]])
+	_check("used up, the cards go", [cards.visible, cards._open], [false, [] as Array[String]])
 	_world.give_item(me, "dead_star_shard", 1)
+	me.star_offer.assign([became])
 	await frames.call([])
-	_check("the next one shows what he has now, in the same place", cards._open[1], became)
-	_check("... by its name", _words(cards._rows[1]).back(), Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
+	_check("the next one offers what he has now", _words(cards._rows[0])[1],
+		Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
 	_check("the shard has a picture", HudStyle.icon("core", "dead_star_shard") != null, true)
 	var icon := HudStyle.icon("core", became)
-	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was[1])], [true, true])
+	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was)], [true, true])
 
 
 # --- Helpers ---------------------------------------------------------------------------

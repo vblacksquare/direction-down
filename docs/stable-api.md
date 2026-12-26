@@ -139,9 +139,10 @@ What `api.after` returns.
 | `func ref_invulnerable(r: Dictionary) -> bool` | ... whether nothing can hurt it now (since API 1.25) |
 | `func ref_stats(r: Dictionary) -> Dictionary` | ... its stats |
 | `func ref_max_health(r: Dictionary) -> float` | ... its full health (since 1.27) |
-| `func ref_stacks(r: Dictionary, item_id: String) -> int` | ... how many of an item it has |
+| `func ref_stacks(r: Dictionary, item_id: String, stat: String = "") -> int` | ... how many of an item it has; of an inborn one the level of one stat of it, if named (since 1.30) |
 | `func ref_variation(r: Dictionary, root: String) -> String` | ... which of an inborn item and its variations it has, "" for none (since 1.29) |
-| `func ref_level(r: Dictionary, ability: String) -> int` | ... the level of an ability it has (since 1.29) |
+| `func ref_level(r: Dictionary, ability: String, stat: String = "") -> int` | ... the level of an ability it has (since 1.29), of one of its `upgrades` if named (since 1.30) |
+| `func stat_level(caster: Dictionary, ability: String, stat: String, level: int) -> int` | ... the level a `use` reads one of them at, given the level it was told (since 1.30) |
 | `func ref_trigger(r: Dictionary, item_id: String, level: int = 0) -> ItemTriggers.Trigger` | ... an item of its as a trigger gets it, for what an ability does (since 1.29) |
 | `func ref_pos(r: Dictionary) -> Vector3` | ... where its middle is |
 | `func ref_aim(r: Dictionary) -> Dictionary` | ... from where and in what direction it aims |

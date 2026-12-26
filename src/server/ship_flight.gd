@@ -74,6 +74,7 @@ func start(p_wanted: Dictionary) -> bool:
 		if p.alive:
 			board(p, "flight")
 	world.journey.bring_back()
+	world.variations.deliver_due()
 	world.entities.carry()
 	route = _way()
 	print("[server] flight: %d aboard" % world.alive_player_count())

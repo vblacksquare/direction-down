@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for check: Callable in [_check_definitions, _check_words, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
+	for check: Callable in [_check_definitions, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
 			_check_movement]:
 		check.call()
 		_world.enemies.clear()
@@ -141,6 +141,71 @@ func _check_words() -> void:
 
 # --- What a shard does -------------------------------------------------------------
 
+## The way of a shard to its owner: owed at the boss's death, had once the planet is left, three abilities offered.
+func _check_aboard() -> void:
+	var a := _player("navij")
+	var gone := _player("hex")
+	gone.alive = false
+	_world.saved_players["Away"] = {}
+	var info := _world.stages.info
+	_world.variations.owe({"dead_star_shard": 1})
+	_check("nothing while they are on the planet", [a.items.has("dead_star_shard"), a.owed, a.star_offer.size()],
+		[false, {"dead_star_shard": 1}, 0])
+	_check("... owed to the fallen and to who is gone for the moment too", [gone.owed, _world.saved_players.Away.owed],
+		[{"dead_star_shard": 1}, {"dead_star_shard": 1}])
+	var kept := _player("navij")
+	kept.restore_state(a.save_state())
+	_check("... and kept by who drops out", [kept.owed, kept.owed_stage], [a.owed, a.owed_stage])
+	_world.stages.info = info.merged({"stage": int(info.get("stage", 0)) + 1}, true)
+	_world.variations.deliver_due()
+	_world.variations.deliver_due()
+	_world.variations.entered(kept)
+	_check("who comes back after the others have left has it at once", [kept.items.get("dead_star_shard"), kept.owed], [1, {}])
+	_check("the planet left: exactly one each", [a.items.get("dead_star_shard"), gone.items.get("dead_star_shard"), a.owed],
+		[1, 1, {}])
+	var offer := a.star_offer.duplicate()
+	var open := Variations.open_to(a)
+	_check("three of his own abilities are offered, all different", [offer.size(), offer.all(func(id: String) -> bool:
+		return id in open), offer[0] != offer[1] and offer[1] != offer[2] and offer[0] != offer[2]], [3, true, true])
+	_world.variations.refresh(a)
+	_check("... and stay the same until he has chosen", a.star_offer, offer)
+	var back := _player("navij")
+	back.restore_state(a.save_state())
+	_check("... for who comes back too", back.star_offer, offer)
+	var r := RunSave.Reader.new()
+	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state()))))
+	_check("a saved run keeps them", [r.ok, Array(read.star_offer), read.owed], [true, Array(offer), {}])
+	var other: String = open.filter(func(id: String) -> bool: return id not in offer)[0]
+	_check("one not offered is not to be had", [_world.variations.change(a, other), a.items.get("dead_star_shard")], ["", 1])
+	_world.variations.owe({"dead_star_shard": 1})
+	_world.stages.info = info.merged({"stage": int(info.get("stage", 0)) + 2}, true)
+	_world.variations.deliver_due()
+	_check("another boss, another shard; the offer waits", [a.items.get("dead_star_shard"), a.star_offer], [2, offer])
+	var became := _world.variations.change(a, offer[1])
+	_check("the chosen one changes", [became != "", a.items.has(offer[1]), a.items.get("dead_star_shard")], [true, false, 1])
+	_check("... and the next shard offers three anew", [a.star_offer.size(), a.star_offer.all(func(id: String) -> bool:
+		return a.items.has(id))], [3, true])
+	for id: String in Variations.open_to(a).slice(2):
+		_world.take_item(a, id, int(a.items[id]))
+	_check("with two abilities two are offered", a.star_offer.size(), 2)
+	_world.take_item(a, "dead_star_shard")
+	_check("no shard, no offer", a.star_offer.size(), 0)
+	_check("a shard of a mod comes aboard unless it says otherwise, other drops of a boss are thrown",
+		[ItemDef.new({"id": "x", "reforges": true, "boss_drop": 1}).aboard, ItemDef.new({"id": "x", "boss_drop": 1}).aboard,
+		ItemDef.new({"id": "x", "boss_drop": 1, "aboard": true}).aboard,
+		ItemDef.new({"id": "x", "reforges": true, "aboard": false}).aboard], [true, false, true, false])
+	var mode := GameModeDef.now().id
+	Content.register_mode(GameModeDef.new({"id": "t_one_planet", "journey": false}))
+	GameModeDef.select("t_one_planet")
+	var alone := _player("navij")
+	_world.variations.owe({"dead_star_shard": 1})
+	_check("in a mode with no next planet it is had right after the boss",
+		[Journey.on(), alone.items.get("dead_star_shard"), alone.star_offer.size()], [false, 1, 3])
+	GameModeDef.select(mode)
+	_world.saved_players.erase("Away")
+	_world.stages.info = info
+
+
 func _check_change() -> void:
 	var p := _player("navij", {"spear": 4})
 	_check("without a shard nothing changes", [_world.variations.change(p, "spear"), p.items.has("spear")], ["", true])
@@ -148,6 +213,7 @@ func _check_change() -> void:
 	_check("a shard opens every ability he has, the passives and the ultimate too", Variations.open_to(p).size(), 9)
 	_check("... but nothing he has not", _world.variations.change(p, "ruda_fire"), "")
 	var order := p.ability_state.keys()
+	p.star_offer.assign(["spear", "ghost_hand", "ghost_grasp"])
 	var became := _world.variations.change(p, "spear")
 	_check("the spear is another one now: %s" % became, [became != "" and became != "spear", Content.root_of(became), p.items.has("spear")], [true, "spear", false])
 	_check("... of the same level", p.items.get(became), 4)
@@ -155,6 +221,7 @@ func _check_change() -> void:
 	_check("... for one shard", p.items.get("dead_star_shard"), 1)
 	_check("... and he knows whose it is", p.variation_of("spear"), became)
 	_check("the clients are told", _events("varied").back(), [p.peer_id, became])
+	p.star_offer.assign([became])
 	var again := _world.variations.change(p, became)
 	_check("a second shard makes yet another", again not in ["", became], true)
 	_check("... and is gone", p.items.has("dead_star_shard"), false)

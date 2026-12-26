@@ -1059,7 +1059,7 @@ func _emit_update(p: Player) -> void:
 		var def: AbilityDef = Content.abilities[id]
 		var s: Array = p.ability_state[id]
 		abilities.append({"id": id, "name": tr(def.name_key), "key": AbilityBinds.tag_text(id), "charges": int(s[0]),
-			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats, p.level_of(id)),
+			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats, p.level_of(id, "cooldown")),
 			"mana_cost": Abilities.cost_of(def, p.stats)})
 	var effects: Array = []
 	for e: int in p.effects:
@@ -1332,7 +1332,7 @@ func refresh_items() -> void:
 		var icon := HudWidgets.ItemIcon.new(def, shown[item_id])
 		_items_box.add_child(icon)
 		var count := int(shown[item_id])
-		_tips[icon] = func() -> Dictionary: return HoverTip.of_item(def, count, "", p.stats)
+		_tips[icon] = func() -> Dictionary: return HoverTip.of_item(def, count, "", p.stats, StatLevels.of_item(def, count, p.raised))
 	_shown = shown_player()
 	_shown_kit = _kit(_shown)
 	_refresh_abilities(_shown)
@@ -1360,7 +1360,9 @@ func pickup(def: ItemDef, text: String = "", seconds: float = 3.0) -> void:
 	if def.levels:
 		_pickup_name.text += " · " + Describe.level(stacks).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
-	_pickup_text.text = text if text != "" else Describe.short(def, stacks, p.stats if p else {})
+	var rose: Array = p.last_raised.get(def.id, [0, ""]) if p else [0, ""]
+	_pickup_text.text = text if text != "" else Describe.short(def, stacks, p.stats if p else {},
+		LevelCards.levels(def, p) if p and def.levels else {}, rose[1] if rose[0] == stacks else "")
 	_pickup_text.visible = _pickup_text.text != ""  # _arrange hides it where there is no room
 	var long := _pickup_text.get_theme_font("font").get_string_size(_pickup_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
@@ -1402,6 +1404,7 @@ func _refresh_abilities(p: Player) -> void:
 		var def: AbilityDef = Content.abilities[id]
 		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.tag_text(id) if p.is_local else "", int(levels.get(id, 1)))
 		slot.owner_player = p
+		slot.reload_level = p.level_of(id, "reload")
 		_bar_entries.append(slot)
 		if def.movement:
 			_movement.add_child(slot)
@@ -1411,7 +1414,7 @@ func _refresh_abilities(p: Player) -> void:
 		else:
 			_abilities.add_child(slot)
 		_slots[id] = slot
-		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items, p.stats)
+		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items, p.stats, p.raised)
 	_movement.visible = has_movement
 	for c: Node in kept:
 		_abilities.move_child(c, -1)
@@ -1434,8 +1437,10 @@ func _add_passives(p: Player) -> void:
 		var def: ItemDef = Content.items[item_id]
 		var level := int(passives[item_id])
 		var icon := HudWidgets.PassiveIcon.new(def, level, int(p.items.get(def.counts, 0)))
+		if not def.mana_stats.is_empty():
+			icon.bonus_level = p.item_level(item_id, def.mana_stats.keys()[0])
 		_passives.add_child(icon)
-		_tips[icon] = HoverTip.of_skill.bind(def, level)
+		_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level, StatLevels.of_item(def, level, p.raised))
 
 
 ## `seen`: whose weapon winds up round the crosshair. The bar is of _shown.

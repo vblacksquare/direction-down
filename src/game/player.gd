@@ -73,6 +73,18 @@ var xp := 0.0
 ## Server: levels and variations of the inborn items of a character the player is not just now (Builds.set_character):
 ## item id -> copies.
 var put_aside: Dictionary = {}
+## Item id -> {stat: times}: the levels of inborn items that raised one number alone (StatLevels). Every other copy of
+## them raises all their numbers.
+var raised: Dictionary = {}
+## Server: beside `offer`, the one stat each of its items would raise, "" for all of them.
+var offer_stats: Array = []
+## Item id -> [copies, stat]: the one stat the copy that made that many raised, for the notice that tells of it.
+var last_raised: Dictionary = {}
+## Server: {item id: copies} a boss has left that are not handed out yet (Variations), and the stage they were earned on.
+var owed: Dictionary = {}
+var owed_stage := 0
+## The abilities a shard of a dead star offers to change, on the server and for the owner.
+var star_offer: Array[String] = []
 ## The inborn items that are another variation now: root id -> the id he has. Kept by recompute_stats.
 var _varied: Dictionary = {}
 ## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
@@ -290,9 +302,31 @@ func owned_abilities() -> Dictionary:
 	return _owned
 
 
-## The level of an ability it has: the copies of what grants it.
-func level_of(ability: String) -> int:
-	return maxi(int(owned_abilities().get(ability, 1)), 1)
+## The level of an ability it has: the copies of what grants it. With `stat`, a name of its `upgrades`, the level that
+## number stands at, which is less if levels raised others alone.
+func level_of(ability: String, stat: String = "") -> int:
+	var copies := maxi(int(owned_abilities().get(ability, 1)), 1)
+	if stat == "" or raised.is_empty():
+		return copies
+	return StatLevels.of_stat(ability, stat, copies, items, raised)
+
+
+## The same of an item it has: its copies, or the level of one stat of it (StatLevels).
+func item_level(item_id: String, stat: String = "") -> int:
+	var copies := int(items.get(item_id, 0))
+	if stat == "" or not raised.has(item_id):
+		return copies
+	return StatLevels.level(copies, raised[item_id], StatLevels.stat_of(Content.items[item_id], stat))
+
+
+## The levels its weapons reload at, by ability id.
+func reload_levels() -> Dictionary:
+	if raised.is_empty():
+		return owned_abilities()
+	var out := {}
+	for id: String in owned_abilities():
+		out[id] = level_of(id, "reload")
+	return out
 
 
 ## Which of an inborn item and its variations (ItemDef.variant_of) the player has: its id, "" for none of them.
@@ -315,7 +349,8 @@ func recompute_stats() -> void:
 		_effect_stats = Effects.stat_key(effects)
 		for i in range(0, _effect_stats.size(), 2):
 			StatBlock.add(extra, Effects.defs()[_effect_stats[i]].stats, int(_effect_stats[i + 1]))
-	stats = StatBlock.compute(hero.stats if hero else {}, items, false, extra, {"kind": "player", "id": peer_id}, world)
+	stats = StatBlock.compute(hero.stats if hero else {}, items, false, extra, {"kind": "player", "id": peer_id}, world,
+		raised)
 	stats["max_health"] = float(stats["max_health"]) * Dials.of("player_health")
 	stats.merge(stat_overrides, true)
 	if old_max > 0.0:
@@ -330,7 +365,7 @@ func recompute_stats() -> void:
 			for stat_id: String in def.mana_stats:
 				_mana_free[stat_id] = float(stats.get(stat_id, 0.0))
 	_follow_mana()
-	Abilities.sync(ability_state, items, int(stats.get("extra_rounds", 0.0)))
+	Abilities.sync(ability_state, items, int(stats.get("extra_rounds", 0.0)), raised)
 	if accessories:
 		accessories.show_items(items)
 		PlayerDress.items_changed(self)
@@ -406,7 +441,7 @@ func _follow_mana() -> void:
 		for entry: Array in _mana_items:
 			var def: ItemDef = entry[1]
 			if def.mana_stats.has(stat_id):
-				v += def.mana_gain(stat_id, int(items.get(entry[0], 0))) * def.mana_share(full)
+				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) * def.mana_share(full)
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
@@ -443,6 +478,8 @@ func save_state() -> Dictionary:
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
+		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(),
+		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(),
 		"planet_levels": planet_levels, "planet_stage": planet_stage,
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
@@ -450,6 +487,7 @@ func save_state() -> Dictionary:
 func restore_state(state: Dictionary) -> void:
 	character = state.character
 	items = state.items.duplicate()
+	raised = state.get("raised", {}).duplicate(true)
 	modifiers = state.get("modifiers", {}).duplicate(true)
 	picked = state.get("picked", picked)
 	packs_off = state.get("packs_off", packs_off).duplicate()
@@ -462,6 +500,10 @@ func restore_state(state: Dictionary) -> void:
 	planet_stage = state.get("planet_stage", 0)
 	offer = state.get("offer", []).duplicate()
 	put_aside = state.get("put_aside", {}).duplicate()
+	offer_stats = state.get("offer_stats", []).duplicate()
+	owed = state.get("owed", {}).duplicate()
+	owed_stage = int(state.get("owed_stage", 0))
+	star_offer.assign(state.get("star_offer", []))
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])
@@ -678,7 +720,7 @@ func _apply_frame(frame: Array, delta: float) -> void:
 		var stacks := level_of(id)
 		if def.use.is_valid():
 			def.use.call(world, me, stacks)
-			for wait in Abilities.repeats(def, stats, attack_speed(), stacks):
+			for wait in Abilities.repeats(def, stats, attack_speed(), level_of(id, "cooldown")):
 				world.after(wait, _use_again.bind(def, stacks))
 		world.counters.abilities[id] = int(world.counters.abilities.get(id, 0)) + 1
 		world.push_event(["ability", peer_id, Abilities.index_of(id), position,
@@ -716,7 +758,7 @@ func _simulate(frame: Array, delta: float) -> Array[String]:
 	_fit_body()
 	motor["time_rate"] = time_rate()
 	delta *= float(motor["time_rate"])
-	Abilities.recharge(ability_state, delta, attack_speed(), owned_abilities())
+	Abilities.recharge(ability_state, delta, attack_speed(), reload_levels())
 	var used := Abilities.activate(self, frame)
 	motor["aim_mult"] = Abilities.move_mult(ability_state)
 	motor["ground_mult"] = world.level.ground_mult(position)
@@ -1600,7 +1642,7 @@ func show_ability(def: AbilityDef) -> void:
 		kick_camera(def.impact.kick)
 	if def.play.is_valid():
 		def.play.call(self)
-		for wait in Abilities.repeats(def, stats, attack_speed(), level_of(def.id)):
+		for wait in Abilities.repeats(def, stats, attack_speed(), level_of(def.id, "cooldown")):
 			_show_again(def, wait)
 		if def.vfx.has("use") and not world.is_bot and world.fx_root():
 			var at := position + Vector3(0.0, 0.9 * size_scale(), 0.0)

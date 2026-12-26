@@ -180,5 +180,6 @@ func _done() -> void:
 	# A run's first level is not a change of level: "run.started" follows.
 	if int(info.stage) > 0:
 		world.journey.arrived()
+		world.variations.deliver_due()
 		Hooks.emit("level.changed", {"world": world, "stage": info.stage, "seed": info.seed, "planet": info.planet,
 			"data": info.data})

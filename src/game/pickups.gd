@@ -187,8 +187,8 @@ func take(p: Player, entry: Dictionary) -> bool:
 			state[0] = had
 			var ability: AbilityDef = Content.abilities[id]
 			if state[1] <= 0.0:
-				var level := p.level_of(id)
-				state[1] = ability.reload_at(level) if ability.weapon else Abilities.cooldown_of(ability, p.stats, level)
+				state[1] = ability.reload_at(p.level_of(id, "reload")) if ability.weapon \
+					else Abilities.cooldown_of(ability, p.stats, p.level_of(id, "cooldown"))
 	_send_items(p)
 	world.builds.changed(p, had_items)
 	world.push_event(["pickup", p.peer_id, item_id])
@@ -200,7 +200,7 @@ func take(p: Player, entry: Dictionary) -> bool:
 
 func _send_items(p: Player) -> void:
 	for rp: int in world.ready_peers:
-		world._s_player_items.rpc_id(rp, p.peer_id, p.items)
+		world._s_player_items.rpc_id(rp, p.peer_id, p.items, p.raised)
 
 
 ## A spot in front of the player, on this side of any wall, on the ground, clear of other pickups.

@@ -609,7 +609,7 @@ never checked. Private repositories are not supported.
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with and raise with their levels (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29) and `aboard` (since API 1.30, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.variation(of, {...})` | Another working of the inborn ability or passive `of`, one a shard of a dead star may turn it into: the fields of `api.item`, and in `ability` what is different in that one's ability (since API 1.29, see [Variations](#variations)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `xp` (experience it gives, as much as its gold unless said; since API 1.29), `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
@@ -2129,6 +2129,25 @@ reads these, on the server and in the owner's prediction alike, so they need no 
 `def.at("radius", level, own)` is the number of a level, or `own` if `upgrades` does not name it. A number of `facts` that
 `upgrades` names too is shown at the level the player has.
 
+**One number a level (API 1.30).** A level chosen for experience raises one number of the ability, not all of them. The
+server draws it for each of the three cards from those that can still grow, and the card says which and by how much before
+it is taken. So an ability has no one level any more: each of its numbers has its own.
+
+- The numbers of an item are its `stats`: the names of `upgrades`, `"charges"`, the stats of `growth`, and the growing
+  entries of `values`. A value that repeats the numbers of an upgrade or of a stat (the same pair) goes by that one's name.
+- The level the hero is shown is still the number of copies, all levels together. `world.give_item`, the console and a run
+  saved before this give a copy that raises every number.
+- A `use` is still told the shown level. To read a number, ask for its own: `world.stat_level(caster, "leap", "stun",
+  level)`, or `world.ref_level(caster, "leap", "stun")`, `world.ref_stacks(ref, item_id, "stun")` of an item,
+  `player.level_of("leap", "stun")`. In a `predict`, `Abilities.predicted_level("leap", "distance", level)`. A trigger's
+  `t.value(name)` already reads the right one. The game reads `cooldown`, `radius`, `damage`, `reach`, `reload` and the
+  charges itself.
+- A mod whose `mod.json` says an API before 1.30 keeps the old way: a level of its items raises every number, so code that
+  reads `def.upgrade("stun", level)` stays right. To have its numbers raised one at a time, set `"api": "1.30"` and read
+  them as above.
+- A variation takes over what was raised: a stat of the same name keeps its levels, the others are dealt out in turn to
+  the stats the new working has.
+
 **The hero's level.** Since API 1.29 kills give every living hero experience (`xp` of the enemy, `xp_mult` of an elite), and
 enough of it a level of the hero himself. Each such level lets him choose one of three of his inborn items, right in the
 fight, and gives a further copy of it. An item takes part with `levels`:
@@ -2162,8 +2181,11 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 
 ### Variations
 
-A boss (not a mini-boss) leaves every living player a shard of a dead star. Whoever holds one gives it an inborn ability of
-his, passive or ultimate alike, and it becomes another working of itself: which one nobody knows before. The level, the key
+A boss (not a mini-boss) is good for one shard of a dead star for every player, the dead and the gone too. It is had
+once the party has left that planet: aboard the ship, on the next planet where there is no ship, at once in a mode
+without a journey. Whoever holds one is offered three of his inborn abilities, passive or ultimate alike, drawn by the
+server (fewer if fewer can change), and gives it one of them; it becomes another working of itself, which one nobody
+knows before, and the cards do not say. The level, the key
 and the place on the bar stay; a second shard makes yet another of it, never the one it was. Every inborn ability of the
 base game has five variations (`mods/core/star_navij.gd`, `star_ruda.gd`, `star_hex.gd`). Since API 1.29 a mod adds its own,
 to the game's abilities as well as to those of its own character:
@@ -2190,7 +2212,10 @@ func _use_bounce(world: World, caster: Dictionary, level: int) -> void:
   whatever has become of it asks `world.ref_variation(ref, "spear")`, which gives the id of what he has, or "".
 - `world.variations.vary(player, item, to)` changes one without a shard (`to` "": any); the hook `ability.vary` picks
   another or holds it back. `Content.variations(id)` lists them.
-- An item with `"reforges": true` is such a shard, `"boss_drop": 1` lets every boss leave that many for each player.
+- An item with `"reforges": true` is such a shard: whoever gets one, however (`world.give_item` too), is offered three.
+- `"boss_drop": 1` lets every boss leave that many for each player. With `"aboard": true` (API 1.30) they are not thrown
+  from the boss but handed out as above, to every player; that is what a `reforges` item does unless it says
+  `"aboard": false`.
 
 ### Aiming
 
@@ -4160,11 +4185,11 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
-| `xp_first` | 80 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
-| `xp_growth` | 0.35 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
-| `xp_slowdown` | 5 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
-| `xp_slowdown_level` | 20 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
-| `xp_planet_levels` | 5 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
+| `xp_first` | 30 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
+| `xp_growth` | 0.15 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
+| `xp_slowdown` | 6 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
+| `xp_slowdown_level` | 60 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
+| `xp_planet_levels` | 10 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |

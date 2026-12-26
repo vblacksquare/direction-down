@@ -107,6 +107,10 @@ class Trigger:
 
 	## A behaviour number of the item for these copies (ItemDef.value).
 	func value(name: String) -> float:
+		if owner.kind == "player" and item.levels:
+			var p: Player = world.players.get(owner.id)
+			if p and p.raised.has(item.id):
+				return item.value(name, p.item_level(item.id, name))
 		return item.value(name, stacks)
 
 	## How many times a chance comes true: above 100% it is certain once and tried for more. Luck helps.

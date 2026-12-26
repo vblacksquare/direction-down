@@ -456,6 +456,8 @@ class AbilitySlot:
 	var _flash := 0.0
 	## 1 the moment a charge comes back, down to 0: the pop and the ring round the slot.
 	var _snap := 0.0
+	## The level its weapon reloads at, where levels raised one number alone; 0 for the level shown.
+	var reload_level := 0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
 	var _own_gauge: Dictionary = {}  # AbilityDef.gauge
 
@@ -517,7 +519,7 @@ class AbilitySlot:
 		var waiting := recharging and _charges == 0
 		var whole := _whole
 		if w:
-			whole = w.cool_time if w.heat_time > 0.0 else def.reload_at(_level_number)
+			whole = w.cool_time if w.heat_time > 0.0 else def.reload_at(reload_level if reload_level > 0 else _level_number)
 		var done := 1.0 - clampf(_cd / maxf(whole, 0.01), 0.0, 1.0)
 		var icon_color := Color(UiStyle.bone, 1.0 if usable else (0.5 if waiting else 0.3))
 		if _flash > 0.0 and usable and not brief:
@@ -617,6 +619,9 @@ class PassiveIcon:
 	## Copies of ItemDef.counts the player has.
 	var _count := 0
 
+	## The level the number under it stands at, where levels raised one number alone; 0 for the level shown.
+	var bonus_level := 0
+
 	func _init(def: ItemDef, level: int, count: int = 0) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(SIDE, SIDE)
@@ -638,7 +643,7 @@ class PassiveIcon:
 		if stat == null or (is_equal_approx(share, _share) and _bonus != ""):
 			return
 		_share = share
-		_bonus = Describe.amount(roundf(_def.mana_gain(stat_id, _level_number) * share), stat.unit, true)
+		_bonus = Describe.amount(roundf(_def.mana_gain(stat_id, bonus_level if bonus_level > 0 else _level_number) * share), stat.unit, true)
 		queue_redraw()
 
 	func _draw() -> void:

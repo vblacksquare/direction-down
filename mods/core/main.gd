@@ -719,9 +719,9 @@ func haunt(world: World, source: Dictionary, target: Dictionary, stacks: int, sh
 		_dead_star.navij.marked(world, source, target, stacks, own)
 		return
 	var def: ItemDef = Content.items.ghostliness
-	var level := maxi(world.ref_stacks(source, def.id), 1)
-	Effects.apply(world, source, target, "ghostly", def.value("time", level),
-		share * def.value("resist", level) / InnatePack.GHOSTLY_RESIST, stacks, def.id)
+	Effects.apply(world, source, target, "ghostly", def.value("time", maxi(world.ref_stacks(source, def.id, "time"), 1)),
+		share * def.value("resist", maxi(world.ref_stacks(source, def.id, "resist"), 1)) / InnatePack.GHOSTLY_RESIST, stacks,
+		def.id)
 
 
 # --- Weapons -----------------------------------------------------------------
@@ -739,14 +739,13 @@ func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, hit: Dict
 func _strike_spear(world: World, caster: Dictionary, body: Dictionary, at: Vector3) -> void:
 	var way := (at - world.ref_pos(caster)) * Vector3(1.0, 0.0, 1.0)
 	var spear: AbilityDef = Content.abilities.spear_throw
-	var level := world.ref_level(caster, spear.id)
 	var chain := world.chain_bodies(caster, at, InnatePack.CHAIN_REACH, InnatePack.CHAIN_JUMPS, [body])
 	world.push_event(["spear_bolt", at, way.normalized()])
 	if world.ref_alive(body):
 		# The spear has done the pushing; this is the lightning in the body.
-		Combat.deal(world, caster, body, spear.upgrade("charged_damage", level), "magical", 1.0,
+		Combat.deal(world, caster, body, spear.upgrade("charged_damage", world.ref_level(caster, spear.id, "charged_damage")), "magical", 1.0,
 			{"source": "spear_throw", "charged": true, "impact": CHAIN_IMPACT})
-	_chain_bolt(world, caster, at, chain, spear.upgrade("chain_damage", level), "spear_throw")
+	_chain_bolt(world, caster, at, chain, spear.upgrade("chain_damage", world.ref_level(caster, spear.id, "chain_damage")), "spear_throw")
 
 
 func _use_knives(world: World, caster: Dictionary, _stacks: int) -> void:
@@ -801,10 +800,10 @@ func _use_bolt(world: World, caster: Dictionary, level: int) -> void:
 		world.push_event(["bolt", caster.id, aim.origin, struck])
 		if hit.body.kind == "none":
 			return
-		var chain := world.chain_bodies(caster, struck, bolt.upgrade("chain_reach", level), InnatePack.CHAIN_JUMPS, [hit.body])
-		Combat.deal(world, caster, hit.body, bolt.upgrade("damage", level), "magical", 1.0,
+		var chain := world.chain_bodies(caster, struck, bolt.upgrade("chain_reach", world.stat_level(caster, bolt.id, "chain_reach", level)), InnatePack.CHAIN_JUMPS, [hit.body])
+		Combat.deal(world, caster, hit.body, bolt.upgrade("damage", world.stat_level(caster, bolt.id, "damage", level)), "magical", 1.0,
 			{"source": "ghost_hand", "ability": "hand_bolt"})
-		_chain_bolt(world, caster, struck, chain, bolt.upgrade("chain_damage", level), "ghost_hand"))
+		_chain_bolt(world, caster, struck, chain, bolt.upgrade("chain_damage", world.stat_level(caster, bolt.id, "chain_damage", level)), "ghost_hand"))
 
 
 ## The bolt on its way through `bodies`: `damage` to each, and effects that fade along the chain.
@@ -826,8 +825,8 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[
 func _use_grasp(world: World, caster: Dictionary, level: int) -> void:
 	var grasp: AbilityDef = Content.abilities.ghost_grasp
 	var at := world.zone_point(caster, GRASP_REACH)
-	var radius := grasp.upgrade("radius", level)
-	var time := grasp.upgrade("time", level)
+	var radius := grasp.upgrade("radius", world.stat_level(caster, grasp.id, "radius", level))
+	var time := grasp.upgrade("time", world.stat_level(caster, grasp.id, "time", level))
 	world.push_event(["grasp", at, radius, time, at])
 	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at, radius, time))
 
@@ -894,7 +893,8 @@ func _play_bolt(p: Player) -> void:
 
 ## A level makes it faster, not longer: he has to land as long after the push as his animation does.
 func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
-	var speed := (Content.abilities.dash as AbilityDef).upgrade("distance", level) / DASH_TIME
+	var speed := (Content.abilities.dash as AbilityDef).upgrade("distance",
+		Abilities.predicted_level("dash", "distance", level)) / DASH_TIME
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), speed, DASH_TIME, true, DASH_WINDUP)
 
 

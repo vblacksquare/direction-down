@@ -18,6 +18,13 @@ const MAX_REPEATS := 10
 static var no_cooldowns := false
 ## --infinite-mana: abilities cost no mana.
 static var infinite_mana := false
+## The body whose AbilityDef.predict runs now: it is told the level of the ability, not who it is (predicted_level).
+static var predicting: Player
+
+
+## In a `predict`: the level of one stat of the ability (`upgrades`); `level`, the one it was told, outside of one.
+static func predicted_level(ability: String, stat: String, level: int) -> int:
+	return predicting.level_of(ability, stat) if predicting and not predicting.raised.is_empty() else level
 
 
 static func table() -> Array[AbilityDef]:
@@ -78,7 +85,8 @@ static func recharge_length(s: Array, def: AbilityDef) -> float:
 ## used), `mana` and `cooldown`. On the server and on the owning client, which have to come to the same.
 static func check(p: Player, def: AbilityDef, stacks: int) -> Dictionary:
 	var ctx := {"world": p.world, "body": p, "ability": def.id, "stacks": stacks, "mana": cost_of(def, p.stats),
-		"cooldown": cooldown_of(def, p.stats, stacks), "cancel": false}
+		"cooldown": cooldown_of(def, p.stats, stacks if p.raised.is_empty() else p.level_of(def.id, "cooldown")),
+		"cancel": false}
 	if def.can_use.is_valid() and not def.can_use.call(p, stacks):
 		ctx.cancel = true
 	elif Hooks.has_handlers("ability.check"):
@@ -91,14 +99,15 @@ static func check(p: Player, def: AbilityDef, stacks: int) -> Dictionary:
 ## Brings `state` (ability id -> [charges, recharge time left, max charges], of a weapon two more: see
 ## WeaponDef) in line with the items.
 ## New abilities and new charges arrive ready to use. rounds: the owner's stat "extra_rounds".
-static func sync(state: Dictionary, items: Dictionary, rounds: int = 0) -> void:
+static func sync(state: Dictionary, items: Dictionary, rounds: int = 0, raised: Dictionary = {}) -> void:
 	var have := owned(items)
 	for id in state.keys():
 		if not have.has(id):
 			state.erase(id)
 	for id in have:
 		var def: AbilityDef = Content.abilities[id]
-		var top := def.max_charges(have[id], rounds, more_charges(items, id))
+		var level := int(have[id]) if raised.is_empty() else StatLevels.of_stat(id, "charges", have[id], items, raised)
+		var top := def.max_charges(level, rounds, more_charges(items, id))
 		if not state.has(id):
 			state[id] = def.new_state(top)
 			continue
@@ -257,7 +266,9 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		if not infinite_mana:
 			p.mana -= terms.mana
 		if def.predict.is_valid():
+			predicting = p
 			def.predict.call(p.motor, frame, p.stats, int(have.get(def.id, 1)))
+			predicting = null
 		used.append(def.id)
 	return used
 
@@ -277,7 +288,7 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 			continue
 		var s: Array = p.ability_state[id]
 		if int(frame[5]) & NetConst.BTN_RELOAD and not quiet:
-			w.start_reload(s, def.reload_at(p.level_of(id)))
+			w.start_reload(s, def.reload_at(p.level_of(id, "reload")))
 		if w.charge_time <= 0.0:
 			continue
 		if def.swing and PlayerMotor.carried(p.motor) and not quiet:

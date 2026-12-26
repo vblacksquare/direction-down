@@ -30,7 +30,7 @@ static func play(p: Player, def: AbilityDef) -> void:
 			p.kick_camera(_kick(def, Vector3(12.0, 0.0, 0.0)) * float(p.drawn.get(def.id, 1.0)))
 		"beam":
 			if p.is_local and p.world.beam_view:
-				p.world.beam_view.pulse(p, def, p.world.fx_beam_end(p, def.weapon_reach(p.level_of(def.id))))
+				p.world.beam_view.pulse(p, def, p.world.fx_beam_end(p, def.weapon_reach(p.level_of(def.id, "reach"))))
 
 
 ## The camera's recoil of this weapon (AbilityDef.impact "kick"), or `usual`.

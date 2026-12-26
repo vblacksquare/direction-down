@@ -60,6 +60,8 @@ func _check_boarding() -> void:
 	_world.on_killed(NOBODY, {"kind": "player", "id": 3}, {})
 	_b.alive = false
 	_b.waiting = true
+	_world.variations.owe({"dead_star_shard": 1})
+	_check("a boss's shard waits for the ship", [_a, _b, _c].map(func(p: Player) -> int: return int(p.items.get("dead_star_shard", 0))), [0, 0, 0])
 	_world.journey.depart(false)
 	_check("the ship has them", [_flight.stage, _world.in_flight()], ["flying", true])
 	_check("... all in the room", [_a, _b, _c].all(func(p: Player) -> bool: return ShipBay.inside(p.position)), true)
@@ -68,6 +70,8 @@ func _check_boarding() -> void:
 		and _b.position.distance_to(_c.position) > 1.0, true)
 	_check("... looking at the window", _a.yaw, 0.0)
 	_check("... with the health they had", _a.hp, 41.0)
+	_check("... and aboard everybody has one shard, the fallen too, with three abilities offered", [_a, _b, _c].map(
+		func(p: Player) -> Array: return [int(p.items.get("dead_star_shard", 0)), p.star_offer.size()]), [[1, 3], [1, 3], [1, 3]])
 	_check("the fallen and those who watched are back", [_b.alive, _b.waiting, _c.alive], [true, false, true])
 	_check("nothing of the planet came along", _world.enemies.alive_count, 0)
 	_check("the evacuation is over", [_world.evacuation.stage, _world.evacuation.saved], ["none", []])

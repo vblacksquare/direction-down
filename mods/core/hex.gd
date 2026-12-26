@@ -161,7 +161,7 @@ func _item(id: String, d: Dictionary) -> void:
 # --- Passives ----------------------------------------------------------------
 
 func _on_damage_before(ctx: Dictionary) -> void:
-	var level: int = ctx.world.ref_stacks(ctx.attacker, "surface_grip") if _hanging(ctx.world, ctx.attacker) else 0
+	var level: int = ctx.world.ref_stacks(ctx.attacker, "surface_grip", "damage") if _hanging(ctx.world, ctx.attacker) else 0
 	if level > 0:
 		ctx.amount *= 1.0 + (Content.items.surface_grip as ItemDef).value("damage", level) / 100.0
 
@@ -186,7 +186,7 @@ func _swapped(world: World, caster: Dictionary, shot: String) -> void:
 	if own not in ["", "hot_swap"]:
 		star.swapped(world, caster, own, shot)
 		return
-	var level := world.ref_stacks(caster, "hot_swap")
+	var level := world.ref_stacks(caster, "hot_swap", "time")
 	if level > 0:
 		Effects.apply(world, caster, caster, "overdrive", (Content.items.hot_swap as ItemDef).value("time", level), 1.0, 1, "hot_swap")
 
@@ -199,9 +199,9 @@ func _rotary_up(p: Player) -> bool:
 
 func _use_guns(world: World, caster: Dictionary, level: int) -> void:
 	if Effects.stacks(world, caster, "rotary") == 0:
-		_shoot(world, caster, _number("twin_guns", "damage", level), false)
+		_shoot(world, caster, _number("twin_guns", "damage", world.stat_level(caster, "twin_guns", "damage", level)), false)
 		return
-	var damage := _number("overrun", "round_damage", world.ref_level(caster, "overrun"))
+	var damage := _number("overrun", "round_damage", world.ref_level(caster, "overrun", "round_damage"))
 	for i in ROTARY_ROUNDS:
 		world.after(GUN_COOLDOWN * i / ROTARY_ROUNDS, _shoot.bind(world, caster, damage, true))
 
@@ -292,7 +292,7 @@ func _use_rail(world: World, caster: Dictionary, level: int) -> void:
 			api.count(caster.id, "core:hex_rail_line")
 		_swapped(world, caster, "hex_rail")
 		for body in hits:
-			Combat.deal(world, caster, body, _number("rail_shot", "damage", level), "physical", 1.0, {"source": "hex_rail"}))
+			Combat.deal(world, caster, body, _number("rail_shot", "damage", world.stat_level(caster, "rail_shot", "damage", level)), "physical", 1.0, {"source": "hex_rail"}))
 
 
 func _play_rail(p: Player) -> void:
@@ -330,9 +330,9 @@ func _use_mortar(world: World, caster: Dictionary, level: int) -> void:
 		var way := at - from
 		var time := _shell_time(p, way)
 		var velocity := way / time + Vector3.UP * MORTAR_GRAVITY * Dials.of("gravity") * time * 0.5
-		world.projectiles.spawn("mortar_shell", caster, from, velocity, _number("mortar_shot", "damage", level),
-			{"tags": {"source": "hex_mortar"}, "splash": _number("mortar_shot", "radius", level),
-				"effect_time": _number("mortar_shot", "slow_time", level)})
+		world.projectiles.spawn("mortar_shell", caster, from, velocity, _number("mortar_shot", "damage", world.stat_level(caster, "mortar_shot", "damage", level)),
+			{"tags": {"source": "hex_mortar"}, "splash": _number("mortar_shot", "radius", world.stat_level(caster, "mortar_shot", "radius", level)),
+				"effect_time": _number("mortar_shot", "slow_time", world.stat_level(caster, "mortar_shot", "slow_time", level))})
 		_swapped(world, caster, "hex_mortar"))
 
 
@@ -410,7 +410,7 @@ func _play_mortar(p: Player) -> void:
 	if p.is_local:  # where it will come down, for the one who fires it
 		var at := p.world.zone_point({"kind": "player", "id": p.peer_id}, MORTAR_REACH)
 		var way := at - (p.middle() + SurfaceWalk.up(p.motor) * 0.7 * p.size_scale())
-		Fx.show("hex_mortar_mark", root, {"position": at, "radius": _number("mortar_shot", "radius", p.level_of("mortar_shot")),
+		Fx.show("hex_mortar_mark", root, {"position": at, "radius": _number("mortar_shot", "radius", p.level_of("mortar_shot", "radius")),
 			"seconds": SWAP + _shell_time(p, way) / maxf(Dials.of("projectile_time"), 0.05)})
 	_later(p, SWAP, func() -> void:
 		var up := SurfaceWalk.up(p.motor)
@@ -427,7 +427,7 @@ func _play_mortar(p: Player) -> void:
 ## A level makes it longer, not faster: it has to meet every wall on its way.
 func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 	SurfaceWalk.leap(motor, PlayerMotor.aim_dir(float(frame[3]), float(frame[4])), LEAP_SPEED,
-		_number("wall_leap", "distance", level) / LEAP_SPEED)
+		_number("wall_leap", "distance", Abilities.predicted_level("wall_leap", "distance", level)) / LEAP_SPEED)
 
 
 ## The legs press down as it goes; the dust, sparks and smear are the rig's to see (src/client/hex_fx.gd).
@@ -442,17 +442,17 @@ func _use_overrun(world: World, caster: Dictionary, level: int) -> void:
 		var p: Player = world.players.get(caster.id)
 		if p == null or not p.alive:
 			return
-		for body in world.projectiles.explode(caster, true, p.middle(), _number("overrun", "radius", level),
-				_number("overrun", "damage", level), "physical", 0.0, LIGHT, "hex_overrun_burst"):
-			Effects.apply(world, caster, body, "stun", _number("overrun", "stun_time", level), 1.0, 1, "hex_overrun")
-		Effects.apply(world, caster, caster, "rotary", _number("overrun", "time", level), 1.0, 1, "hex_overrun"))
+		for body in world.projectiles.explode(caster, true, p.middle(), _number("overrun", "radius", world.stat_level(caster, "overrun", "radius", level)),
+				_number("overrun", "damage", world.stat_level(caster, "overrun", "damage", level)), "physical", 0.0, LIGHT, "hex_overrun_burst"):
+			Effects.apply(world, caster, body, "stun", _number("overrun", "stun_time", world.stat_level(caster, "overrun", "stun_time", level)), 1.0, 1, "hex_overrun")
+		Effects.apply(world, caster, caster, "rotary", _number("overrun", "time", world.stat_level(caster, "overrun", "time", level)), 1.0, 1, "hex_overrun"))
 
 
 func _play_overrun(p: Player) -> void:
-	var level := p.level_of("overrun")
+	var radius := _number("overrun", "radius", p.level_of("overrun", "radius"))
 	if p.rig:
 		p.rig.slam("overrun")
-		p.rig.spin_for = _number("overrun", "time", level) + WalkerRig.SLAM_AT
+		p.rig.spin_for = _number("overrun", "time", p.level_of("overrun", "time")) + WalkerRig.SLAM_AT
 	_later(p, WalkerRig.SLAM_AT, func() -> void:
 		var up := SurfaceWalk.normal(p.motor)
 		if up == Vector3.ZERO:
@@ -461,6 +461,6 @@ func _play_overrun(p: Player) -> void:
 		if root:  # first: a bot has no body drawn to measure from
 			var feet := p.visual.global_position + (Vector3.UP - up) * SurfaceWalk.RIDE * p.size_scale() + up * 0.1
 			# Its own circle, as wide as what it hurts: it is never left out.
-			Fx.show("hex_overrun", root, {"position": feet, "radius": _number("overrun", "radius", level), "up": up,
+			Fx.show("hex_overrun", root, {"position": feet, "radius": radius, "up": up,
 				"dir": PlayerMotor.aim_dir(p.yaw, 0.0), "claws": p.rig.feet(true) if p.rig else []})
 		p.kick_camera(Vector3(-45.0, 0.0, 12.0)))
