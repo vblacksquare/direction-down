@@ -79,6 +79,7 @@ static func register(api: ModApi) -> void:
 	api.planet({
 		"id": ID,
 		"journey_order": -1,
+		"picture": "pictures/storm_roost.webp",
 		"atmosphere": AIR,
 		"common_pieces": false,
 		"blocks": DIR,
