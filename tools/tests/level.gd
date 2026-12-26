@@ -168,8 +168,11 @@ func _check_enemies_and_water() -> void:
 			var i := _world.enemies.spawn(def.id, Vector3(a.x, level.height_at(a.x, a.y), a.y), {}, 1.0)
 			var waded := false
 			var crossed := false
-			for f in 1800:
+			for f in 3000:
+				# The match goes on with them: one that looks or waits first (salt_watcher, hollow_hanger) goes once it is over.
+				_world.run_time += 1.0 / 60.0
 				_world.enemies.step(1.0 / 60.0)
+				_world.enemy_attacks.step(1.0 / 60.0)
 				var p: Vector3 = _world.enemies.pos[i]
 				var wet := level.is_water(p.x, p.z)
 				waded = waded or wet

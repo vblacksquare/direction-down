@@ -40,14 +40,14 @@ const COVER_BREAK := 3.0
 const COVER_LOOK := 0.6
 ## A crowd of them finds its own kind this near, at once, without asking any farther.
 const KIN_CLOSE := 2.5
-## The thickets standing are looked for once for all the rootlings, this many ticks apart.
-const THICKETS_EVERY := 15
+## The thickets standing are looked for once for all the rootlings, this many seconds apart.
+const THICKETS_EVERY := 0.25
 
 var api: ModApi
 var _thickets := PackedInt32Array()
 ## The world they were found in (its instance id) and the tick.
 var _thickets_world := 0
-var _thickets_tick := 0
+var _thickets_at := 0.0
 
 
 func _init(p_api: ModApi) -> void:
@@ -290,10 +290,10 @@ func _cover(turn: EnemyTurn) -> int:
 
 ## The slots thickets stood in when last looked (one may have fallen since, or its slot been taken by another).
 func _standing(world: World) -> PackedInt32Array:
-	var since := world.tick - _thickets_tick
+	var since := world.run_time - _thickets_at
 	if _thickets_world != world.get_instance_id() or since < 0 or since >= THICKETS_EVERY:
 		_thickets_world = world.get_instance_id()
-		_thickets_tick = world.tick
+		_thickets_at = world.run_time
 		_thickets.clear()
 		var e := world.enemies
 		for i in e.size:
