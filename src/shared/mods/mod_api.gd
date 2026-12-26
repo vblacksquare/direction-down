@@ -105,7 +105,7 @@ func alarm(d: Dictionary) -> AlarmDef:
 ## An elite modifier (EliteDef) the director can give an ordinary enemy. A both-side mod has to bring it.
 func elite(d: Dictionary) -> EliteDef:
 	var def := EliteDef.new(d, mod.id)
-	_check_fields("elite", def, d)
+	_check_fields("elite", def, d, ["size"])
 	Content.register_elite(def)
 	return def
 

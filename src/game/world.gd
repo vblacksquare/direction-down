@@ -2994,6 +2994,9 @@ func _client_event(e: Array) -> void:
 					other.show_ability(def)
 				if def.sound != "" and e[1] != me:
 					Sfx.play_at(def.sound, e[3] + Vector3(0.0, 0.9, 0.0))
+		"elite":
+			if not is_bot and enemy_view:
+				enemy_view.elite_told(e[1], e[2], e[3], e[4])
 		"vfx":
 			# A mod's: world.push_event(["vfx", id, position, args]) on the server.
 			if not is_bot:

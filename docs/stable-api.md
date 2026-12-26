@@ -57,6 +57,7 @@ What `api.after` returns.
 | `var run_seed` | Seed of the match |
 | `var run_time` | Seconds of the run, without pauses |
 | `var run_over` | The run has ended, its result is on screen |
+| `var enemies_frozen` | Server: enemies stand still (the console's `freeze`): a power of yours should too (since 1.30) |
 | `var paused` | The match stands still |
 | `var difficulty` | Grows from 1 (`difficulty.compute`) |
 | `var friendly_fire` | Players hurt each other |

@@ -7,6 +7,7 @@ extends Label
 const RANGE := 60.0
 
 var _defs: Array[EliteDef] = []
+var _named: EliteDef
 
 
 func _init() -> void:
@@ -37,4 +38,17 @@ func update(world: World, bars: EnemyBars) -> void:
 	var enemy: EnemyDef = world.enemy_view.types()[found.type]
 	var elite := _defs[found.elite - 1]
 	text = Describe.enemy_name(enemy, elite).to_upper()
-	add_theme_color_override("font_color", elite.color)
+	var color := Access.color(elite.color, elite.blind_colors)
+	add_theme_color_override("font_color", color)
+	if elite != _named:
+		_named = elite
+		queue_redraw()
+
+
+func _draw() -> void:
+	if _named == null or _named.mark == "" or not Access.marks():
+		return
+	var font_size := get_theme_font_size("font_size")
+	var wide := get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	Access.draw_mark(self, Vector2((size.x - wide) * 0.5 - 16.0, size.y * 0.5), 8.0, _named.mark,
+		Access.color(_named.color, _named.blind_colors))

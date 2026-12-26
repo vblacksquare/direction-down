@@ -13,6 +13,7 @@ var widest := 0.0
 var giants := PackedInt32Array()
 
 var _alive: PackedByteArray
+var _elite: PackedByteArray
 var _etype: PackedInt32Array
 var _pos: PackedVector3Array
 var _vel: PackedVector3Array
@@ -36,6 +37,7 @@ func take(e: EnemyWorld, p_cells: PackedInt32Array) -> void:
 	widest = 0.0
 	giants.clear()
 	_alive = e.alive
+	_elite = e.elite
 	_etype = e.etype
 	_pos = e.pos
 	_vel = e.vel
@@ -69,7 +71,7 @@ func run(from: int, to: int) -> void:
 			max_radius = radius
 		if radius > EnemyWorld.BACK_WIDE:
 			giants.append(i)
-		if _body_scale[i] > 1.0:
+		if _body_scale[i] > 1.0 and _elite[i] == 0:
 			widest = maxf(widest, radius)
 		var p := _pos[i]
 		cells[i] = clampi(floori((p.z + _half) / EnemyWorld.CELL), 0, side - 1) * side \

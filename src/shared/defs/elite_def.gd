@@ -25,8 +25,22 @@ var gold_mult := 2.5
 var xp_mult := 2.5
 ## Added to the body's control resistance, percent.
 var control_resist := 30.0
-## How much bigger it is drawn (looks only: it is hit and moves like an ordinary one).
+## How much bigger it is drawn. Without a size range this is looks only: it is hit and moves like an ordinary one.
 var scale := 1.2
+## Since API 1.30: with size_max above 0 each elite rolls its own size between the two, times `scale`, and its body
+## really is that big: what hits it, what it blocks, how far its blows reach.
+var size_min := 0.0
+var size_max := 0.0
+## Since API 1.30: what tells the modifier apart besides its colour. `mark` is a shape of Access.MARKS drawn before
+## the name when the player turned color marks on; `blind_colors` the colour per kind of colour blindness.
+var mark := ""
+var blind_colors: Dictionary = {}
+## Since API 1.30: what it wears, so that it is read before it strikes: one of EliteFeatures.BUILTIN, or "" for none.
+var feature := ""
+## func(parent: Node3D, info: Dictionary) -> Node3D. Clients, looks only, since API 1.30: what it wears in place of
+## `feature`. `info` holds "id", "radius", "height" and "color"; the node stands at the feet of the enemy, facing -Z, and
+## has func told(what: String, value: Variant) if it wants to hear what EnemyWorld.tell_elite says.
+var view := Callable()
 var mod_id := ""
 
 
@@ -43,7 +57,20 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	xp_mult = maxf(float(d.get("xp_mult", gold_mult)), 0.0)
 	control_resist = float(d.get("control_resist", control_resist))
 	scale = float(d.get("scale", scale))
+	var sizes: Variant = d.get("size", null)
+	if sizes is Array and (sizes as Array).size() == 2:
+		size_min = maxf(float(sizes[0]), 0.01)
+		size_max = maxf(float(sizes[1]), size_min)
+	mark = str(d.get("mark", mark))
+	blind_colors = d.get("blind_colors", {})
+	feature = str(d.get("feature", feature))
+	view = d.get("view", view)
 	mod_id = p_mod_id
+
+
+## Whether its size is real (a size range) and not only drawn.
+func sized() -> bool:
+	return size_max > 0.0
 
 
 ## Elites in a stable order, identical wherever the same mods are loaded: index in this list + 1.

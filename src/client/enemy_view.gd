@@ -129,6 +129,9 @@ var _visuals := true
 var _defs: Array[EnemyDef] = []
 ## Elite modifiers: a record carries an index in this list + 1.
 var _elites: Array[EliteDef] = []
+## What the elites in the picture wear (EliteFeatures), and the materials their colours are set on.
+var _features: EliteFeatures
+var _elite_materials: Array[ShaderMaterial] = []
 var _layers: Array[MultiMeshInstance3D] = []
 ## The same for the dead bodies burning away (EnemyBurn).
 var _burn_layers: Array[MultiMeshInstance3D] = []
@@ -479,6 +482,8 @@ func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> voi
 		await rest.call()
 	_horde = EnemyHordeView.new()
 	add_child(_horde)
+	_features = EliteFeatures.new(get_parent())
+	add_child(_features)
 
 
 ## The ink outline round every enemy, as the graphics settings have it; or, for who needs them told from the
@@ -486,6 +491,10 @@ func setup(with_visuals: bool, level: Level, rest: Callable = Callable()) -> voi
 func apply_graphics() -> void:
 	_graphics_revision = Settings.graphics_revision
 	_marked = _mark()
+	for mat in _elite_materials:
+		_set_elite_colors(mat)
+	if _features:
+		_features.clear()
 	var bright: bool = Settings.values.enemy_outline
 	var forming: Array[MultiMeshInstance3D] = []
 	forming.assign(appearances.layers.values())
@@ -502,7 +511,7 @@ func apply_graphics() -> void:
 
 ## What the outlines were last set up for.
 func _mark() -> Array:
-	return [Settings.values.enemy_outline, Palette.DANGER]
+	return [Settings.values.enemy_outline, Palette.DANGER, Settings.values.colorblind]
 
 
 func _material(albedo: float, glow: float) -> ShaderMaterial:
@@ -524,17 +533,34 @@ func _set_elite_colors(mat: ShaderMaterial) -> void:
 	var colors := PackedColorArray()
 	colors.resize(EliteDef.MAX + 1)
 	for k in _elites.size():
-		colors[k + 1] = _elites[k].color
+		colors[k + 1] = Access.color(_elites[k].color, _elites[k].blind_colors)
 	mat.set_shader_parameter("elite_colors", colors)
+	if mat not in _elite_materials:
+		_elite_materials.append(mat)
 
 
 func types() -> Array[EnemyDef]:
 	return _defs
 
 
-## How much bigger than an ordinary one an enemy with this elite index is drawn.
+## How much bigger than its body an enemy with this elite index is drawn: only a modifier without a size range of its
+## own is, the others are as big as their record says (_size).
 func _elite_scale(elite: int) -> float:
-	return _elites[elite - 1].scale if elite > 0 and elite <= _elites.size() else 1.0
+	if elite <= 0 or elite > _elites.size() or _elites[elite - 1].sized():
+		return 1.0
+	return _elites[elite - 1].scale
+
+
+## The server tells something of an elite (EnemyWorld.tell_elite).
+func elite_told(slot: int, gen: int, what: String, value: Variant) -> void:
+	wake(slot)
+	if _features:
+		_features.told(slot, gen, what, value)
+
+
+## The node the elite in `slot` wears, null for none.
+func elite_feature(slot: int) -> Node3D:
+	return _features.worn_by(slot) if _features else null
 
 
 ## How many times as big as its type the body of an entry of `cur` is (EnemyWorld.scale_of): what is hit. An elite is
@@ -1279,6 +1305,9 @@ func _process(delta: float) -> void:
 			if fx[2] and shown > 0.5:
 				burning.append([Transform3D(upright, p), _defs[t].radius * size, _defs[t].height * size, slot,
 					_flame_color(fx[1])])
+		if c[12] > 0 and c[12] <= _elites.size() and shown > 0.5 and not (born and born.forming()):
+			_features.show_one(slot, c[0], c[12], _elites[c[12] - 1], Transform3D(upright, p).origin, y,
+				_defs[t].radius * size, _defs[t].height * size, c[4], 0.0 if _paused or frozen else delta)
 		if _own and _own.takes(t) and _own.draw(get_parent(), slot, c, Transform3D(upright, p), size,
 				_elites[c[12] - 1].id if c[12] > 0 and c[12] <= _elites.size() else "", frozen or _paused, delta,
 				(float(c[14]) if c.size() > 14 else 1.0) * time_dial, casts,
@@ -1332,6 +1361,7 @@ func _process(delta: float) -> void:
 		_own.end(_gone, delta)
 	if _worn:
 		_worn.end()
+	_features.end(0.0 if _paused else delta)
 	if _horde and not _paused:
 		_horde.flush(now)
 	Perf.end("enemy_render", t0)

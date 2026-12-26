@@ -53,7 +53,7 @@ const RULES := {
 	"enemy_spawn_tries": [12.0, 1.0, 64.0], "enemy_spawn_view_angle": [70.0, 0.0, 180.0],
 	# Enemies as difficulty grows above 1: health, elites, items.
 	"enemy_health_per_difficulty": [0.4, 0.0, 10.0],
-	"elite_chance_per_difficulty": [0.1, 0.0, 1.0], "elite_chance_max": [0.3, 0.0, 1.0],
+	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
 	# Alarms (AlarmDef) go up at their difficulty times this.

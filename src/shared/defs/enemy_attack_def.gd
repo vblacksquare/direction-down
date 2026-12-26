@@ -91,6 +91,11 @@ var pickup := Vector3.INF
 ## Whether it also hits who is up in the air; every volley does. While the nearest target is up there, attacks that do go
 ## before those that would hit the ground under it.
 var air := false
+## Since API 1.30: how high above the ground a circle, cone or mod's shape still hits, metres.
+var reach_up := 3.0
+## Since API 1.30: whether an attack struck out of the body grows with a bigger one (its radius, reach, length, width,
+## and the distances it is used at). false: always as said here.
+var grows := true
 ## Animation of the caster: its model's clips <anim>, <anim>_loop, <anim>_end (CastAnim). "" or a model
 ## without them: the model's "attack" clip.
 var anim := ""
@@ -153,6 +158,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	air = bool(d.get("air", air)) or shape == "volley"
 	if shape == "volley":
 		duration = float(d.get("duration", 0.0)) if salvos.size() > 1 else 0.0
+	reach_up = float(d.get("reach_up", reach_up))
+	grows = bool(d.get("grows", grows))
 	anim = str(d.get("anim", anim))
 	lob = str(d.get("lob", lob))
 	current = float(d.get("current", current))

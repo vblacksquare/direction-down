@@ -268,6 +268,8 @@ var hp_mults := PackedFloat32Array()
 ## Elite modifiers (EliteDef.table()) and, per enemy, its index in that list + 1 (0: an ordinary enemy).
 var elite_defs: Array[EliteDef] = []
 var elite := PackedByteArray()
+## How big each elite of a modifier with a size range rolled to be, on top of its stats and own_size; 1 for the rest.
+var elite_size := PackedFloat32Array()
 ## slot -> where a guard that may not fight now goes and stands (Camps). It neither picks a target nor attacks.
 var posts: Dictionary = {}
 ## What blows do to them besides damage: pushes, lifts, interrupted attacks.
@@ -515,6 +517,7 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 		body_scale.append(1.0)
 		body_time.append(1.0)
 		elite.append(0)
+		elite_size.append(1.0)
 		stats.append({})
 		items.append({})
 		memories.append({})
@@ -539,8 +542,15 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 	alive[i] = 1
 	gen[i] = (gen[i] + 1) % 256
 	etype[i] = t
+	var mod := _elite_index(elite_id) if def.boss.is_empty() else 0
+	var big := 1.0
+	if mod > 0 and elite_defs[mod - 1].sized():
+		var m := elite_defs[mod - 1]
+		big = m.scale * world.rng.randf_range(m.size_min, m.size_max)
+		at = _roomy(at, def.radius * def.size_scale() * big)
+	elite_size[i] = big
 	at.y = world.level.height_at(at.x, at.z) + def.fly_height
-	at = world.level.under_roof(at, def.height * def.size_scale())
+	at = world.level.under_roof(at, def.height * def.size_scale() * big)
 	pos[i] = at
 	vel[i] = Vector3.ZERO
 	yaw[i] = 0.0
@@ -549,7 +559,6 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 	attack_cd[i] = def.attack_cooldown
 	strike_wait[i] = -1.0
 	elite[i] = 0
-	var mod := _elite_index(elite_id) if def.boss.is_empty() else 0
 	if mod > 0:
 		elite[i] = mod
 		var m := elite_defs[mod - 1]
@@ -603,6 +612,36 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 	if def.is_mini() and not called and alive[i] == 1 and world.boss_fight:
 		world.boss_fight.adopt(i)
 	return i
+
+
+## Where a body of `radius` metres can stand at or near `at`: a spot no wall or cliff rises into, else `at` as it was.
+func _roomy(at: Vector3, radius: float) -> Vector3:
+	var level := world.level
+	for ring in 4:
+		var far := radius * 0.8 * ring
+		for k in (1 if ring == 0 else 8):
+			var p := level.clamp_inside(at + Vector3(far, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0))
+			# Not up onto what was in the way.
+			if level.height_at(p.x, p.z) <= level.height_at(at.x, at.z) + STEP_UP and _fits(p, radius):
+				return p
+	return at
+
+
+func _fits(p: Vector3, radius: float) -> bool:
+	var level := world.level
+	var ground := level.height_at(p.x, p.z)
+	# Halfway out too: a thin wall would slip between the points at the rim.
+	for k in 16:
+		var q := p + Vector3(radius * (1.0 if k < 8 else 0.5), 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0)
+		if level.height_at(q.x, q.z) > ground + STEP_UP:
+			return false
+	return true
+
+
+## Tells clients something about the elite in slot i that they cannot see from its record (EliteDef.view,
+## EliteFeatures): an event, sent once.
+func tell_elite(i: int, what: String, value: Variant = null) -> void:
+	world.push_event(["elite", i, gen[i], what, value])
 
 
 ## The modifier of the enemy in slot i, null for an ordinary one.
@@ -667,7 +706,7 @@ func _refresh_body(i: int) -> void:
 	var s := stats[i]
 	max_hp[i] = float(s["max_health"]) * Dials.of("enemy_health")
 	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0) * Dials.of("enemy_speed")
-	size_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("size_pct", 0.0)) / 100.0, 0.0) * own_size[i])
+	size_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("size_pct", 0.0)) / 100.0, 0.0) * own_size[i] * elite_size[i])
 	time_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("time_pct", 0.0)) / 100.0, 0.0) * own_time[i])
 	body_scale[i] = EnemyCodec.decode_code(size_code[i]) * Dials.of("enemy_size")
 	body_time[i] = EnemyCodec.decode_code(time_code[i]) * Dials.of("enemy_time")
