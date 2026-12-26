@@ -1,10 +1,11 @@
-"""The Windborne, the boss of Storm Roost: a tall, thin-headed thing that never touches the ground. A small black head
-with two long curved horns and round white eyes, a heavy coat, ribbons with rain-washed marks wound round its neck,
-body and arm and streaming from its back in one wind, short legs in big boots, and a long broken sword held low behind.
+"""The Windborne, the boss of Storm Roost: something gaunt that hangs in the wind and never touches the ground. A long
+beak-skull of dark horn sunk between crooked shoulders, two pale slits in it, one great horn and the stump of another;
+torn layers of heavy cloth open over an empty ribcage; thin shins and hooked feet that point straight down; a long
+notched sword held out from the body; and a ragged fan of rain-washed ribbons streaming in one wind.
 
 Every vertex is tagged with one or two bones (the layers below), and BONES lists them: storm_windborne_anim.py poses
-them. Blender space: front +Y, up +Z, the creature's right is +X. Built at 8 m to the tips of its horns, the boots
-hanging 0.7 m over the ground.
+them. Blender space: front +Y, up +Z, the creature's right is +X. Built at 10 m to the tip of its horn, the claws of its
+feet hanging 0.7 m over the ground.
 """
 
 import math
@@ -13,10 +14,14 @@ import random
 from mathutils import Vector
 
 from army import Kit, mottle
-from storm_fauna import _sheet
 
 HIDE = "windborne_hide"
+RIB = "windborne_rib"
+HORN = "windborne_horn"
+HORN_MID = "windborne_horn_mid"
+HORN_TIP = "windborne_horn_tip"
 COAT = "windborne_coat"
+COAT_PALE = "windborne_coat_pale"
 TRIM = "windborne_trim"
 LEATHER = "windborne_leather"
 RIBBON = "windborne_ribbon"
@@ -27,49 +32,67 @@ EYE = "charge_windborne_eye"
 CRACK = "charge_windborne_crack"
 
 MATERIALS = {
-    HIDE: ((0.028, 0.018, 0.022), 0.0),
-    COAT: ((0.135, 0.07, 0.042), 0.0),
-    TRIM: ((0.24, 0.135, 0.075), 0.0),
+    HIDE: ((0.026, 0.02, 0.026), 0.0),
+    RIB: ((0.5, 0.42, 0.31), 0.0),
+    HORN: ((0.07, 0.052, 0.048), 0.0),
+    HORN_MID: ((0.22, 0.175, 0.14), 0.0),
+    HORN_TIP: ((0.62, 0.54, 0.42), 0.02),
+    COAT: ((0.055, 0.03, 0.025), 0.0),
+    COAT_PALE: ((0.23, 0.14, 0.08), 0.0),
+    TRIM: ((0.24, 0.165, 0.1), 0.0),
     LEATHER: ((0.062, 0.034, 0.022), 0.0),
     RIBBON: ((0.66, 0.5, 0.29), 0.03),
     MARK: ((0.19, 0.1, 0.055), 0.0),
-    IRON: ((0.085, 0.062, 0.05), 0.0),
-    EDGE: ((0.3, 0.24, 0.19), 0.0),
+    IRON: ((0.085, 0.066, 0.058), 0.0),
+    EDGE: ((0.34, 0.29, 0.24), 0.0),
     EYE: ((1.0, 0.93, 0.74), 1.0),
     CRACK: ((0.22, 0.3, 0.5), 1.0),
 }
 
 # ---------------------------------------------------------------- the skeleton
 
-STREAMERS = 6
+STREAMERS = 9
 SEGMENTS = 6
 HANG = 4
 
-# where the joints are at rest
-HIPS = Vector((0.0, 0.0, 3.3))
-CHEST = Vector((0.0, 0.0, 4.2))
-NECK = Vector((0.0, 0.0, 5.75))
-SHOULDER = {"r": Vector((1.05, 0.0, 5.2)), "l": Vector((-1.05, 0.0, 5.2))}
-ELBOW = {"r": Vector((1.95, 0.02, 4.55)), "l": Vector((-1.62, -0.12, 4.25))}
-HAND = {"r": Vector((2.85, 0.4, 4.45)), "l": Vector((-1.0, 0.52, 3.72))}
-HIP = {"r": Vector((0.4, 0.0, 3.15)), "l": Vector((-0.4, 0.0, 3.15))}
-KNEE = {"r": Vector((0.45, 0.14, 2.35)), "l": Vector((-0.45, 0.14, 2.35))}
-ANKLE = {"r": Vector((0.48, 0.02, 1.5)), "l": Vector((-0.48, 0.02, 1.5))}
+# where the joints are at rest: the right shoulder rides higher than the left
+HIPS = Vector((0.0, 0.0, 4.35))
+CHEST = Vector((0.0, 0.0, 5.5))
+NECK = Vector((0.0, 0.2, 6.9))
+SHOULDER = {"r": Vector((1.6, -0.05, 7.3)), "l": Vector((-1.5, -0.05, 6.6))}
+ELBOW = {"r": Vector((2.8, -0.15, 6.25)), "l": Vector((-2.3, -0.3, 5.25))}
+HAND = {"r": Vector((3.5, 0.6, 5.35)), "l": Vector((-2.4, 0.45, 3.85))}
+HIP = {"r": Vector((0.38, 0.0, 4.25)), "l": Vector((-0.38, 0.0, 4.25))}
+KNEE = {"r": Vector((0.52, 0.36, 2.95)), "l": Vector((-0.5, 0.3, 2.95))}
+ANKLE = {"r": Vector((0.48, -0.08, 1.72)), "l": Vector((-0.45, -0.1, 1.72))}
+BELT = 4.35
 # the sword, from the fist towards its broken end
-BLADE = Vector((-0.77, -0.28, -0.57)).normalized()
-BLADE_LENGTH = 6.4
+BLADE = Vector((0.68, 0.14, -0.72)).normalized()
+BLADE_LENGTH = 6.2
 # the ribbon hanging from the sword hand
-HANG_FROM = Vector((2.98, 0.52, 4.3))
-HANG_LENGTH = 3.0
+HANG_FROM = Vector((3.62, 0.72, 5.15))
+HANG_LENGTH = 3.6
 
-# Streamers: (anchor on the back, direction at rest, length, width). The wind takes them to its left and behind.
+
+def _fan(across, height, length, width, rise, back=0.3):
+    """A streamer: where it is tied on the back, the way it goes in a steady wind (to the creature's left, `rise`
+    degrees up or down), its length and width."""
+    a = math.radians(rise)
+    way = Vector((-math.cos(a), -back * math.cos(a), math.sin(a))).normalized()
+    return Vector((across, -0.75, height)), way, length, width
+
+
+# The ragged fan, from the back and the shoulders: long and short, broad and narrow.
 STREAMS = (
-    (Vector((-0.55, -0.52, 5.72)), Vector((-0.94, -0.24, 0.24)), 5.6, 0.56),
-    (Vector((0.45, -0.6, 5.55)), Vector((-0.9, -0.42, 0.1)), 6.2, 0.5),
-    (Vector((-0.9, -0.34, 5.0)), Vector((-0.97, -0.16, -0.02)), 4.6, 0.46),
-    (Vector((0.2, -0.68, 4.6)), Vector((-0.84, -0.52, -0.16)), 4.9, 0.44),
-    (Vector((-0.2, -0.56, 6.02)), Vector((-0.84, -0.32, 0.44)), 4.4, 0.42),
-    (Vector((0.82, -0.44, 4.95)), Vector((-0.72, -0.7, -0.04)), 5.2, 0.4),
+    _fan(-0.7, 7.15, 5.6, 0.82, 52, 0.26),
+    _fan(0.5, 7.2, 8.4, 1.15, 33, 0.4),
+    _fan(-1.0, 6.5, 6.2, 0.7, 20, 0.2),
+    _fan(0.15, 6.3, 8.8, 1.2, 7, 0.34),
+    _fan(-0.35, 5.8, 6.6, 0.85, -7, 0.22),
+    _fan(0.6, 5.7, 7.8, 1.05, -19, 0.42),
+    _fan(-0.6, 5.1, 5.6, 0.78, -33, 0.24),
+    _fan(0.95, 6.8, 4.6, 0.62, 67, 0.46),
+    _fan(0.3, 4.9, 4.8, 0.68, -46, 0.36),
 )
 
 BONES = ["hips", "chest", "head"] \
@@ -79,13 +102,13 @@ BONES = ["hips", "chest", "head"] \
     + ["hang_%d" % j for j in range(HANG)] \
     + ["stream_%d_%d" % (i, j) for i in range(STREAMERS) for j in range(SEGMENTS)]
 
-# The coat, from the collar to the belt and on to the hem: (z, half width, half depth, centre y).
-COAT_PROFILE = ((5.66, 0.34, 0.3, 0.0), (5.45, 0.9, 0.55, -0.02), (5.0, 1.08, 0.7, 0.0), (4.4, 0.9, 0.66, 0.02),
-                (3.85, 0.74, 0.56, 0.02), (3.45, 0.82, 0.62, 0.0), (3.1, 0.94, 0.7, -0.02))
+# The frame the ribbons are wound on, from the shoulders to the hips: (z, half width, half depth, centre y).
+COAT_PROFILE = ((7.25, 0.7, 0.55, 0.0), (6.8, 1.3, 0.78, -0.05), (6.2, 1.1, 0.82, 0.0), (5.5, 0.82, 0.7, 0.02),
+                (4.7, 0.52, 0.46, 0.02), (4.35, 0.62, 0.52, 0.0), (3.9, 0.76, 0.6, -0.02))
 
 
 def coat_at(z):
-    """Half width, half depth and centre of the coat at height z."""
+    """Half width, half depth and centre of the body at height z."""
     top = COAT_PROFILE[0]
     if z >= top[0]:
         return top[1], top[2], top[3]
@@ -101,7 +124,7 @@ class _Body:
 
     def __init__(self, m):
         self.m = m
-        self.k = Kit(m, ao=0.5, ao_distance=0.45)
+        self.k = Kit(m, ao=0.55, ao_distance=0.5)
         self.second = m.bm.verts.layers.int.new("bone_second")
         self.share = m.bm.verts.layers.float.new("bone_share")
         self.k.bones.extend(BONES)
@@ -134,16 +157,16 @@ def _strokes(m, rng, front, back, at, every, where):
         length = sum((faces[j + 1][columns // 2].co - faces[j][columns // 2].co).length for j in range(rows))
         wide_of = (faces[0][columns].co - faces[0][0].co).length
         per_row, per_column = rows / max(length, 0.1), columns / max(wide_of, 0.05)
-        along = 0.14
-        while along < length - 0.14:
+        along = 0.2
+        while along < length - 0.2:
             middle = rng.uniform(0.38, 0.62) * wide_of
             for _ in range(rng.randint(1, 3)):  # a few close together, then a washed-out gap
-                if along >= length - 0.14:
+                if along >= length - 0.2:
                     break
                 angle = rng.uniform(-1.25, 1.25)
-                long = rng.uniform(0.11, 0.3) * wide_of
-                thick = rng.uniform(0.016, 0.03)
-                bend = rng.uniform(-0.06, 0.06)
+                long = rng.uniform(0.12, 0.3) * wide_of
+                thick = rng.uniform(0.026, 0.046)
+                bend = rng.uniform(-0.08, 0.08)
                 way = (math.sin(angle), math.cos(angle))  # (along the ribbon, across it)
                 corners = []
                 for t, side, out in ((-0.5, -1.0, 0.0), (0.0, -1.0, 1.0), (0.5, -1.0, 0.0), (0.5, 1.0, 0.0),
@@ -154,8 +177,8 @@ def _strokes(m, rng, front, back, at, every, where):
                     v = min(max(v, 0.05 * wide_of), 0.95 * wide_of)
                     corners.append((u * per_row, v * per_column))
                 _stroke(m, faces, back if faces is front else front, corners, mark, at, where)
-                along += rng.uniform(0.09, 0.15)
-            along += rng.uniform(0.04, 0.3) / max(every / 3.4, 0.1)
+                along += rng.uniform(0.15, 0.24)
+            along += rng.uniform(0.2, 0.8) / max(every / 3.4, 0.1)
 
 
 def _stroke(m, faces, other, corners, material, at, where):
@@ -171,7 +194,7 @@ def _stroke(m, faces, other, corners, material, at, where):
     lifted = []
     for a, b in corners:
         here, there = point(faces, a, b), point(other, a, b)
-        lifted.append(here + (here - there).normalized() * 0.012)
+        lifted.append(here + (here - there).normalized() * 0.014)
     normal = (lifted[1] - lifted[0]).cross(lifted[-1] - lifted[0])
     a, b = corners[0]
     if normal.dot(point(faces, a, b) - point(other, a, b)) < 0.0:
@@ -186,13 +209,16 @@ def _stroke(m, faces, other, corners, material, at, where):
         where[v] = at[j] + (at[j + 1] - at[j]) * (a - j)
 
 
-def _ribbon(body, path, width, side, names, seed, ragged=True, rows=None, columns=4, marks=3.4, twist=0.0):
-    """A flat band `width` wide along `path` (a function of 0..1), lying across `side`, with worn marks in its two
-    middle columns. names: the chain of bones it bends along, or one bone."""
+def _ribbon(body, path, width, side, names, seed, ragged=True, rows=None, columns=3, marks=3.4, twist=0.0):
+    """A flat band `width` wide along `path` (a function of 0..1), lying across `side`, with worn marks in its middle.
+    names: the chain of bones it bends along, or one bone."""
     m = body.m
     rng = random.Random(seed)
     rows = rows or 3 * len(names)
-    jag = [rng.uniform(0.0, 0.09) if ragged else 0.0 for _ in range(columns + 1)]
+    # a torn end: deep notches, and no two alike
+    jag = [rng.uniform(0.0, 0.14) if ragged else 0.0 for _ in range(columns + 1)]
+    if ragged:
+        jag[rng.randrange(1, columns)] += 0.2
     front, back, at = [], [], []
     for j in range(rows + 1):
         v = j / rows
@@ -204,7 +230,8 @@ def _ribbon(body, path, width, side, names, seed, ragged=True, rows=None, column
         roll = twist * math.sin(v * math.pi * 2.0 + seed)
         across, normal = (across * math.cos(roll) + normal * math.sin(roll),
                           normal * math.cos(roll) - across * math.sin(roll))
-        half = width * 0.5 * (1.0 - (0.35 * v * v if ragged else 0.0))
+        # broad past the knot, frayed narrower at the far end
+        half = width * 0.5 * (min(0.55 + 2.4 * v, 1.0) * (1.0 - 0.3 * v * v) if ragged else 1.0)
         front.append([])
         back.append([])
         at.append(v)
@@ -213,8 +240,8 @@ def _ribbon(body, path, width, side, names, seed, ragged=True, rows=None, column
             pos = here + across * (u * half)
             if j == rows:
                 pos -= along * jag[i] * len(names)
-            front[j].append(m.bm.verts.new(pos + normal * 0.035))
-            back[j].append(m.bm.verts.new(pos - normal * 0.035))
+            front[j].append(m.bm.verts.new(pos + normal * 0.045))
+            back[j].append(m.bm.verts.new(pos - normal * 0.045))
     skin = m._index(None, RIBBON)
     for j in range(rows):
         for i in range(columns):
@@ -239,8 +266,67 @@ def _ribbon(body, path, width, side, names, seed, ragged=True, rows=None, column
     body.bend(where, lambda v: (names, where[v] * len(names)))
 
 
+def _cloth(body, bone, top, bottom, out, material, seed, columns=5, rows=3, fold=0.14, tear=0.55, thick=0.07):
+    """A panel of heavy torn cloth: it hangs from the line `top` to the line `bottom` (lists of points, left to right),
+    bellying towards `out`, in a few big folds of flat planes, its hem in teeth and its edges thick and pale."""
+    m = body.m
+    rng = random.Random(seed)
+    body.part(bone)
+
+    def along(line, u):
+        x = u * (len(line) - 1)
+        i = min(int(x), len(line) - 2)
+        return Vector(line[i]).lerp(Vector(line[i + 1]), x - i)
+
+    out = Vector(out).normalized()
+    grid = []
+    teeth = [(-tear * rng.uniform(0.1, 0.4) if i % 2 else tear * rng.uniform(0.5, 1.0)) for i in range(columns + 1)]
+    for j in range(rows + 1):
+        v = j / rows
+        grid.append([])
+        for i in range(columns + 1):
+            u = i / columns
+            a, b = along(top, u), along(bottom, u)
+            p = a.lerp(b, v)
+            ridge = (1.0 if i % 2 else -1.0) * fold * min(v * 2.0, 1.0)
+            p += out * (ridge + rng.uniform(-0.04, 0.04) * v)
+            if 0 < i < columns:  # the folds wander: cloth, not planks
+                p += (b - a).normalized() * rng.uniform(-0.16, 0.16) * min(v * 2.0, 1.0)
+                p += (along(bottom, 1.0) - along(bottom, 0.0)) * rng.uniform(-0.3, 0.3) / columns * v
+            if j == rows:
+                p += (b - a).normalized() * teeth[i]
+            grid[j].append(p)
+    outer = [[m.bm.verts.new(p + out * thick * 0.5) for p in row] for row in grid]
+    inner = [[m.bm.verts.new(p - out * thick * 0.5) for p in row] for row in grid]
+    skin, edge = m._index(None, material), m._index(None, TRIM)
+    faces = []
+    for j in range(rows):
+        for i in range(columns):
+            corners = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
+            for sheet, order, sign in ((outer, corners, 1.0), (inner, corners[::-1], -1.0)):
+                face = m.bm.faces.new([sheet[a][b] for a, b in order])
+                face.normal_update()
+                if face.normal.dot(out) * sign < 0.0:
+                    face.normal_flip()
+                face.material_index = skin
+                faces.append(face)
+    rim = [(0, i) for i in range(columns)] + [(j, columns) for j in range(rows)] \
+        + [(rows, i) for i in range(columns, 0, -1)] + [(j, 0) for j in range(rows, 0, -1)]
+    middle = sum((v.co for row in outer for v in row), Vector()) / ((rows + 1) * (columns + 1))
+    for index, (j, i) in enumerate(rim):
+        b, c = rim[(index + 1) % len(rim)]
+        face = m.bm.faces.new([inner[j][i], inner[b][c], outer[b][c], outer[j][i]])
+        face.normal_update()
+        if face.normal.dot(face.calc_center_median() - middle) < 0.0:
+            face.normal_flip()
+        face.material_index = edge
+        faces.append(face)
+    for face in faces:
+        face.smooth = False
+
+
 def _wound(body, centre_z, tilt, width, bone, seed, grow=1.07, sweep=0.0, turns=1.0, start=0.0, sag=0.0):
-    """A ribbon wound round the coat on a slant: its middle at centre_z, rising `tilt` to one side."""
+    """A ribbon wound round the body on a slant: its middle at centre_z, rising `tilt` to one side."""
 
     def path(v):
         a = start + v * math.tau * turns
@@ -254,47 +340,8 @@ def _wound(body, centre_z, tilt, width, bone, seed, grow=1.07, sweep=0.0, turns=
     _ribbon(body, path, width, (0.0, 0.0, 1.0), [bone], seed, ragged=False, rows=int(18 * turns))
 
 
-def _ring(body, z, rx, ry, cy, sides, material, seed, rough):
-    rng = random.Random(seed)
-    out = []
-    for i in range(sides):
-        a = math.tau * (i + 0.5) / sides
-        r = 1.0 + rng.uniform(-rough, rough)
-        out.append(body.m.bm.verts.new((rx * r * math.cos(a), cy + ry * r * math.sin(a), z)))
-    return out
-
-
-def _coat(body):
-    body.part("chest")
-    rings = [_ring(body, z, rx, ry, cy, 12, COAT, 40 + i, 0.05) for i, (z, rx, ry, cy) in enumerate(COAT_PROFILE[:5])]
-    body.m._skin_rings(list(reversed(rings)), COAT)
-    body.part("hips")
-    rings = [_ring(body, z, rx * 0.99, ry * 0.99, cy, 12, COAT, 50 + i, 0.05)
-             for i, (z, rx, ry, cy) in enumerate(((3.98,) + coat_at(3.98), COAT_PROFILE[5], COAT_PROFILE[6]))]
-    body.m._skin_rings(list(reversed(rings)), COAT)
-
-
-def _skirt(body, bone, a0, a1, bottom, seed):
-    """A heavy flap of the coat below the belt, between two angles round the body, its hem torn."""
-    rng = random.Random(seed)
-    hem = [rng.uniform(-0.16, 0.14) for _ in range(9)]
-
-    def point(u, v):
-        a = a0 + (a1 - a0) * (u + 1.0) / 2.0
-        z = 3.3 + (bottom - 3.3) * v
-        if v > 0.99:
-            z += hem[int((u + 1.0) * 4.0 + 0.5) % 9]
-        rx, ry, cy = coat_at(3.12)
-        grow = 1.02 + 0.3 * v
-        return Vector((rx * grow * math.cos(a), cy + ry * grow * math.sin(a), z))
-
-    body.part(bone)
-    _sheet(body.m, point, 5, 3, 0.09, COAT)
-    body.k.tube([point(-1.0 + 0.4 * i, 0.9) for i in range(6)], 0.055, TRIM, sides=4)  # a band round the hem
-
-
-def _horn(m, points, root, material, sides=8, steps=3):
-    """One unbroken horn through `points` (a smooth curve), `root` thick at the start and sharp at the end."""
+def _curve(points, steps):
+    """A smooth line through `points`, `steps` to each stretch."""
     pts = [Vector(p) for p in points]
     line = []
     for i in range(len(pts) - 1):
@@ -305,123 +352,299 @@ def _horn(m, points, root, material, sides=8, steps=3):
             line.append(0.5 * ((2.0 * b) + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t
                                + (3.0 * b - a - 3.0 * c + d) * t * t * t))
     line.append(pts[-1])
+    return line
+
+
+def _horn(m, points, root, materials, sides=6, steps=3, end=0.012, knobs=0.0, ragged=0.0, seed=0):
+    """A horn or claw through `points`, `root` thick at the start and `end` at its end, coloured along its length by
+    `materials` (equal shares). knobs: growth rings; ragged: it is broken off, its end torn into splinters."""
+    rng = random.Random(seed)
+    line = _curve(points, steps)
     rings = []
     for n, at in enumerate(line):
         along = (line[min(n + 1, len(line) - 1)] - line[max(n - 1, 0)]).normalized()
         one = along.cross(Vector((0.0, 1.0, 0.0))).normalized()
         two = along.cross(one)
-        r = root * (1.0 - n / (len(line) - 1)) ** 0.8 + 0.006
-        rings.append([m.bm.verts.new(at + (one * math.cos(math.tau * i / sides) + two * math.sin(math.tau * i / sides)) * r)
-                      for i in range(sides)])
-    m._skin_rings(rings, material)
+        t = n / (len(line) - 1)
+        r = end + (root - end) * (1.0 - t) ** 0.8
+        if knobs and n % 2 == 1 and t < 0.7:
+            r *= 1.0 + knobs
+        ring = []
+        for i in range(sides):
+            p = at + (one * math.cos(math.tau * i / sides) + two * math.sin(math.tau * i / sides)) * r
+            if n == len(line) - 1 and ragged:
+                p += along * ((ragged if i % 2 else -ragged * 0.3) * rng.uniform(0.6, 1.3))
+            ring.append(m.bm.verts.new(p))
+        rings.append(ring)
+    faces = []
+    last = len(rings) - 1
+    for n, (low, high) in enumerate(zip(rings, rings[1:])):
+        mat = m._index(None, materials[min(int(n / last * len(materials)), len(materials) - 1)])
+        for i in range(sides):
+            face = m.bm.faces.new([low[i], low[(i + 1) % sides], high[(i + 1) % sides], high[i]])
+            face.material_index = mat
+            faces.append(face)
+    for ring, mat, turned in ((rings[0], materials[0], True), (rings[-1], materials[-1], False)):
+        face = m.bm.faces.new(list(reversed(ring)) if turned else list(ring))
+        face.material_index = m._index(None, mat)
+        faces.append(face)
+    for face in faces:
+        face.smooth = False
+
+
+# The skull and beak along their own line, from the back of the head to the hooked tip: (how far, half width, up to the
+# ridge, down to the jaw, how far the line has dropped).
+SKULL = ((-0.55, 0.16, 0.2, 0.18, 0.0), (-0.3, 0.5, 0.5, 0.34, 0.0), (0.1, 0.6, 0.52, 0.42, 0.0),
+         (0.5, 0.45, 0.4, 0.36, 0.0), (0.95, 0.27, 0.32, 0.25, 0.02), (1.45, 0.18, 0.25, 0.14, 0.1),
+         (1.85, 0.1, 0.17, 0.06, 0.26), (2.08, 0.015, 0.05, 0.02, 0.52))
+HEAD_AT = Vector((0.0, 0.92, 7.68))
+HEAD_DOWN = math.radians(50.0)
+HEAD_SIZE = 1.28
+
+
+def _skull_at(t, corner):
+    """A point of the skull `t` along its line: corner 0 is the ridge, then round the right side to the jaw and back."""
+    ahead = Vector((0.0, math.cos(HEAD_DOWN), -math.sin(HEAD_DOWN)))
+    up = Vector((0.0, math.sin(HEAD_DOWN), math.cos(HEAD_DOWN)))
+    for a, b in zip(SKULL, SKULL[1:]):
+        if t <= b[0]:
+            break
+    f = min(max((t - a[0]) / (b[0] - a[0]), 0.0), 1.0)
+    wide, high, low, drop = (a[i] + (b[i] - a[i]) * f for i in (1, 2, 3, 4))
+    section = ((0.0, 1.0), (0.62, 0.6), (1.0, 0.05), (0.66, -0.75), (0.0, -1.0), (-0.66, -0.75), (-1.0, 0.05),
+               (-0.62, 0.6))
+    x, z = section[corner % 8]
+    return HEAD_AT + (ahead * t - up * drop + Vector((x * wide, 0.0, 0.0)) + up * (z * (high if z > 0 else low))) \
+        * HEAD_SIZE
 
 
 def _head(body):
-    k = body.k
+    k, m = body.k, body.m
     body.part("head")
-    k.stub((0.0, -0.02, 5.6), (0.0, 0.08, 6.2), 0.2, 0.17, HIDE, sides=8)
-    head = Vector((0.0, 0.1, 6.42))
-    k.ball((0.42, 0.4, 0.42), head, HIDE, sides=12, bands=6)
-    k.lump((0.24, 0.24, 0.17), head + Vector((0.0, 0.16, -0.3)), HIDE, rot=(14, 0, 0), sides=8)  # a long chin
+    k.stub((0.0, -0.1, 6.6), (0.0, 0.75, 7.5), 0.34, 0.24, HIDE, sides=6)
+    rings = [[m.bm.verts.new(_skull_at(s[0], c)) for c in range(8)] for s in SKULL]
+    faces = []
+    for n, (low, high) in enumerate(zip(rings, rings[1:])):
+        for i in range(8):
+            face = m.bm.faces.new([low[i], high[i], high[(i + 1) % 8], low[(i + 1) % 8]])
+            face.material_index = m._index(None, HORN if n < 3 else HORN_MID if n < 5 else HORN_TIP)
+            faces.append(face)
+    for ring, turned in ((rings[0], False), (rings[-1], True)):
+        face = m.bm.faces.new(list(reversed(ring)) if turned else list(ring))
+        face.material_index = m._index(None, HORN)
+        faces.append(face)
+    for face in faces:
+        face.smooth = False
     for s in (-1.0, 1.0):
-        # round white eyes, and over them lids that droop outwards: it is tired, not angry
-        k.stud(head + Vector((s * 0.175, 0.4, 0.02)), 0.125, 0.14, 0.035, EYE, sides=10)
-        k.lump((0.18, 0.09, 0.055), head + Vector((s * 0.18, 0.39, 0.18)), HIDE, rot=(0, s * 16, 0), sides=7)
-        # the horns: out, up and in at the tips
-        root = head + Vector((s * 0.24, -0.04, 0.28))
-        k.lump((0.17, 0.17, 0.12), root, HIDE, rot=(0, s * 38, 0), sides=8)
-        _horn(body.m, [root, head + Vector((s * 0.55, -0.07, 0.52)), head + Vector((s * 0.74, -0.1, 0.9)),
-                       head + Vector((s * 0.79, -0.11, 1.34)), head + Vector((s * 0.68, -0.08, 1.8))], 0.17, HIDE)
+        # two pale slits, high at the outer corner and low towards the beak, under a ridge of brow
+        side = 1 if s > 0 else 7
+
+        def on(t, share, lift, s=s, side=side):
+            high, low = _skull_at(t, side), _skull_at(t, side + int(s))
+            p = high.lerp(low, share)
+            return p + Vector((s * 0.55, 0.45, 0.6)).normalized() * lift
+
+        slit = [on(-0.12, 0.3, 0.05), on(0.3, 0.42, 0.085), on(0.78, 0.95, 0.05), on(0.26, 0.98, 0.075)]
+        if s < 0:
+            slit.reverse()
+        verts = [m.bm.verts.new(p) for p in slit]
+        face = m.bm.faces.new(verts)
+        face.material_index = m._index(None, EYE)
+        face.smooth = False
+        _horn(m, [on(-0.3, 0.0, 0.08), on(0.15, 0.04, 0.2), on(0.55, 0.3, 0.14), on(0.95, 0.75, 0.03)], 0.17, (HIDE,),
+              sides=5, steps=2)
+    # the line where the beak closes
+    for s, side in ((1.0, 3), (-1.0, 5)):
+        k.tube([_skull_at(t, side) + Vector((s * 0.02, 0.0, 0.0)) for t in (0.3, 0.8, 1.3, 1.75)], 0.045, HIDE,
+               sides=4)
+    # small spurs round the back of the skull
+    for x, z, lean in ((-0.45, 0.2, -0.5), (0.5, 0.22, 0.55), (-0.2, 0.42, -0.2), (0.18, 0.44, 0.25)):
+        root = HEAD_AT + Vector((x, -0.3, z))
+        _horn(m, [root, root + Vector((lean * 0.5, -0.35, 0.2)), root + Vector((lean * 0.8, -0.72, 0.22))], 0.14,
+              (HORN, HORN, HORN_MID), sides=5, steps=1)
+    # one great horn, sweeping out and up, and on the sword side the stump of the other
+    _horn(m, [HEAD_AT + Vector((-0.42, -0.2, 0.3)), (-1.35, 0.55, 8.3), (-2.25, 0.35, 8.75), (-2.65, 0.25, 9.5),
+              (-2.4, 0.3, 10.15), (-1.75, 0.45, 10.5)], 0.46,
+          (HORN, HORN, HORN_MID, HORN_MID, HORN_TIP, HORN_TIP), sides=7, steps=2, knobs=0.16)
+    _horn(m, [HEAD_AT + Vector((0.42, -0.2, 0.3)), (1.35, 0.55, 8.28), (2.05, 0.45, 8.6), (2.4, 0.4, 9.05)], 0.48,
+          (HORN, HORN_MID, HORN_MID), sides=7, steps=2, end=0.3, knobs=0.16, ragged=0.26, seed=5)
 
 
 def _collar(body):
-    """The ribbon wound three times round its neck, loose as a scarf."""
-    for n, (z, radius, lean, start) in enumerate(((5.62, 0.66, 0.1, 0.0), (5.86, 0.53, -0.12, 2.2), (6.04, 0.4, 0.07, 4.1))):
+    """The ribbon wound twice round its neck, behind the head."""
+    for n, (z, radius, lean, start) in enumerate(((6.95, 0.86, 0.14, 0.0), (7.3, 0.64, -0.16, 2.6))):
         def path(v, z=z, radius=radius, lean=lean, start=start):
             a = start + v * math.tau * 1.04
-            return Vector((radius * 1.08 * math.cos(a), 0.02 + radius * 0.92 * math.sin(a),
-                           z + lean * math.cos(a - start) + 0.05 * math.sin(a * 3.0)))
+            return Vector((radius * 1.08 * math.cos(a), -0.05 + radius * 0.95 * math.sin(a),
+                           z + lean * math.cos(a - start) - 0.16 * max(math.sin(a), 0.0) + 0.05 * math.sin(a * 3.0)))
 
         body.part("chest")
-        _ribbon(body, path, 0.27, (0.0, 0.0, 1.0), ["chest"], 61 + n, ragged=False, rows=18)
+        _ribbon(body, path, 0.34, (0.0, 0.0, 1.0), ["chest"], 61 + n, ragged=False, rows=16)
+
+
+def _ribs(body):
+    """The hollow of its chest: a knotted spine, bare ribs round nothing, and dark cloth far behind."""
+    k = body.k
+    body.part("chest")
+    for i, z in enumerate((4.75, 5.15, 5.55, 5.95, 6.35, 6.75)):
+        k.rock((0.2, 0.22, 0.2), (0.0, -0.24, z), RIB, seed=20 + i, cuts=5, rough=0.08, detail=1)
+    k.stub((0.0, -0.32, 4.5), (0.0, -0.3, 6.9), 0.14, 0.17, HIDE, sides=6, bulge=1.0)
+    for z, wide, deep in ((6.55, 0.98, 0.66), (6.12, 0.94, 0.7), (5.7, 0.8, 0.64), (5.3, 0.62, 0.52)):
+        for s in (-1.0, 1.0):
+            k.horn([(s * 0.12, -0.3, z + 0.16), (s * wide * 0.84, -0.14, z + 0.14), (s * wide, deep * 0.45, z),
+                    (s * wide * 0.66, deep * 0.94, z - 0.18), (s * 0.13, deep, z - 0.24)], 0.16, mat=RIB, sides=5)
+    # shoulder bones and the crooked yoke between them
+    for side in ("r", "l"):
+        k.stub((0.0, -0.2, 6.75), SHOULDER[side], 0.24, 0.2, HIDE, sides=6)
+    # what is left of the hips
+    body.part("hips")
+    k.rock((0.56, 0.4, 0.32), (0.0, -0.02, 4.28), HIDE, seed=31, cuts=4, rough=0.08)
+    k.stub((0.0, -0.28, 4.3), (0.0, -0.3, 4.85), 0.18, 0.14, HIDE, sides=6)
+
+
+def _clothes(body):
+    # behind: from the yoke down the back, and on in long tails below the belt
+    _cloth(body, "chest", [(-1.6, -0.55, 6.9), (-0.6, -0.72, 7.25), (0.6, -0.72, 7.35), (1.7, -0.5, 7.5)],
+           [(-0.85, -0.72, 4.75), (0.0, -0.78, 4.6), (0.9, -0.72, 4.75)], (0.0, -1.0, 0.0), COAT, 7, columns=5,
+           fold=0.16, tear=0.4)
+    _cloth(body, "skirt_b", [(-0.8, -0.66, 4.8), (0.0, -0.74, 4.75), (0.85, -0.66, 4.8)],
+           [(-1.45, -0.98, 3.0), (0.0, -1.12, 2.35), (1.35, -0.94, 3.15)], (0.0, -1.0, 0.1), COAT, 8, columns=6,
+           rows=3, fold=0.18, tear=0.8)
+    # the open front: a lapel down each side of the hollow
+    _cloth(body, "chest", [(-1.6, 0.35, 6.85), (-1.08, 0.7, 7.0)], [(-1.05, 0.55, 4.6), (-0.6, 0.66, 4.55)],
+           (-0.25, 1.0, 0.0), COAT_PALE, 9, columns=3, fold=0.1, tear=0.55)
+    _cloth(body, "chest", [(1.15, 0.68, 7.3), (1.75, 0.3, 7.25)], [(0.7, 0.66, 4.5), (1.15, 0.5, 4.75)],
+           (0.25, 1.0, 0.0), COAT_PALE, 10, columns=3, fold=0.1, tear=0.7)
+    # over the shoulders, two layers, the right one higher and larger
+    _cloth(body, "chest", [(0.45, -0.15, 7.6), (1.35, -0.1, 8.02), (2.0, -0.1, 7.75)],
+           [(0.62, 1.02, 6.5), (1.7, 1.0, 6.75), (2.6, 0.55, 6.55)], (0.3, 0.6, 0.75), COAT, 11, columns=4, rows=2,
+           fold=0.14, tear=0.5, thick=0.1)
+    _cloth(body, "chest", [(0.45, -0.2, 7.6), (1.35, -0.2, 8.02), (2.0, -0.2, 7.75)],
+           [(0.5, -1.05, 6.05), (1.75, -1.1, 6.35), (2.65, -0.65, 6.3)], (0.3, -0.6, 0.75), COAT, 12, columns=4,
+           rows=2, fold=0.14, tear=0.55, thick=0.1)
+    _cloth(body, "chest", [(-0.45, -0.15, 7.35), (-1.2, -0.1, 7.35), (-1.9, -0.1, 6.95)],
+           [(-0.6, 0.95, 6.35), (-1.55, 0.92, 6.1), (-2.3, 0.45, 5.95)], (-0.3, 0.6, 0.75), COAT, 13, columns=4,
+           rows=2, fold=0.12, tear=0.5, thick=0.1)
+    _cloth(body, "chest", [(-0.45, -0.2, 7.35), (-1.2, -0.2, 7.35), (-1.9, -0.2, 6.95)],
+           [(-0.5, -1.02, 6.0), (-1.55, -1.02, 5.8), (-2.35, -0.6, 5.85)], (-0.3, -0.6, 0.75), COAT, 14, columns=4,
+           rows=2, fold=0.12, tear=0.5, thick=0.1)
+    _cloth(body, "chest", [(1.0, 0.3, 7.95), (1.85, 0.2, 7.95)], [(1.2, 1.1, 6.98), (2.35, 0.82, 7.0)],
+           (0.3, 0.7, 0.65), COAT_PALE, 15, columns=3, rows=1, fold=0.08, tear=0.45, thick=0.12)
+    # below the belt: long rags at the sides, open in front so that the thin legs hang clear
+    _cloth(body, "skirt_r", [(0.3, 0.6, 4.45), (0.75, 0.3, 4.5), (0.7, -0.5, 4.5)],
+           [(0.8, 0.9, 3.55), (1.6, 0.4, 2.95), (1.3, -0.8, 3.3)], (1.0, 0.25, 0.1), COAT, 16, columns=5,
+           fold=0.14, tear=0.75)
+    _cloth(body, "skirt_l", [(-0.7, -0.5, 4.5), (-0.75, 0.3, 4.5), (-0.3, 0.6, 4.45)],
+           [(-1.25, -0.8, 2.9), (-1.55, 0.4, 3.4), (-0.85, 0.9, 3.2)], (-1.0, 0.25, 0.1), COAT, 17, columns=5,
+           fold=0.14, tear=0.75)
+    _cloth(body, "skirt_r", [(0.5, 0.64, 4.45), (0.92, 0.1, 4.45)], [(0.95, 0.95, 3.9), (1.55, 0.15, 3.65)],
+           (1.0, 0.6, 0.15), COAT_PALE, 18, columns=3, rows=2, fold=0.08, tear=0.5)
+    _cloth(body, "skirt_l", [(-0.92, 0.1, 4.45), (-0.5, 0.64, 4.45)], [(-1.55, 0.15, 3.5), (-1.0, 0.95, 3.8)],
+           (-1.0, 0.6, 0.15), COAT_PALE, 19, columns=3, rows=2, fold=0.08, tear=0.55)
+
+
+def _quills(body):
+    """Stiff old feathers standing out of the shoulders: it roosts."""
+    body.part("chest")
+    for i, (at, tip, root) in enumerate((((2.0, -0.35, 7.7), (3.3, -0.9, 8.55), 0.2),
+                                         ((1.55, -0.5, 7.85), (2.35, -1.45, 8.95), 0.19),
+                                         ((1.15, -0.75, 7.6), (1.6, -1.85, 8.3), 0.16),
+                                         ((-1.85, -0.35, 6.95), (-3.0, -0.85, 7.35), 0.18),
+                                         ((-1.4, -0.55, 7.2), (-2.05, -1.5, 8.0), 0.17))):
+        a, b = Vector(at), Vector(tip)
+        mid = a.lerp(b, 0.5) + Vector((0.0, 0.0, 0.22))
+        _horn(body.m, [a, mid, b], root, (HORN, HORN, HORN_MID, HORN_TIP), sides=4, steps=2, seed=i)
 
 
 def _arms(body):
-    k = body.k
+    k, m = body.k, body.m
     for side, s in (("r", 1.0), ("l", -1.0)):
         shoulder, elbow, hand = SHOULDER[side], ELBOW[side], HAND[side]
         body.part("chest")
-        k.rock((0.5, 0.52, 0.42), shoulder + Vector((-s * 0.1, 0.0, 0.04)), COAT, seed=3 + int(s), cuts=5,
-               rot=(0, s * 24, 0), rough=0.04)
+        k.rock((0.48, 0.5, 0.4), shoulder, HIDE, seed=3 + int(s), cuts=6, rot=(0, s * 24, 0), rough=0.07)
         body.part("arm_" + side)
-        k.stub(shoulder, elbow, 0.3, 0.24, COAT, sides=8)
-        k.lump((0.25, 0.25, 0.25), elbow, COAT, sides=8)
+        k.stub(shoulder, elbow, 0.27, 0.17, HIDE, sides=6)
+        k.rock((0.26, 0.26, 0.26), elbow, HIDE, seed=40 + int(s), cuts=5, rough=0.08, detail=1)
+        _horn(m, [elbow, elbow + Vector((s * 0.25, -0.45, -0.05)), elbow + Vector((s * 0.3, -0.85, 0.12))], 0.13,
+              (HIDE, HORN_MID, HORN_TIP), sides=4, steps=1)
+        # a torn sleeve to the elbow
+        d = elbow - shoulder
+        out = Vector((s * 0.4, 1.0, 0.0))
+        _cloth(body, "arm_" + side, [shoulder + Vector((-s * 0.1, 0.34, 0.22)), shoulder + Vector((s * 0.34, 0.2, 0.2))],
+               [shoulder + d * 0.8 + Vector((-s * 0.34, 0.3, -0.15)), shoulder + d * 0.9 + Vector((s * 0.3, 0.2, 0.1))],
+               out, COAT_PALE if s > 0 else COAT, 45 + int(s), columns=3, rows=2, fold=0.07, tear=0.45)
         body.part("fore_" + side)
-        k.stub(elbow, hand.lerp(elbow, 0.28), 0.24, 0.29, COAT, sides=8, bulge=1.05)  # a wide sleeve
-        k.stub(hand.lerp(elbow, 0.36), hand.lerp(elbow, 0.22), 0.32, 0.32, TRIM, sides=8, bulge=1.0)  # its cuff
-        k.stub(hand.lerp(elbow, 0.3), hand, 0.14, 0.13, HIDE, sides=7)
+        k.stub(elbow, hand, 0.19, 0.14, HIDE, sides=6)
+        # rags hanging from the forearm
+        _cloth(body, "fore_" + side, [elbow.lerp(hand, 0.05), elbow.lerp(hand, 0.6)],
+               [elbow.lerp(hand, 0.1) + Vector((0.0, -0.05, -1.15)), elbow.lerp(hand, 0.5) + Vector((0.0, -0.05, -0.8))],
+               (0.0, 1.0, 0.0), COAT, 55 + int(s), columns=3, rows=2, fold=0.08, tear=0.55, thick=0.08)
         body.part("hand_" + side)
-        k.lump((0.23, 0.22, 0.2), hand, HIDE, sides=8)
-    # the fingers of the sword hand, closed round the grip
+        k.rock((0.24, 0.23, 0.21), hand, HIDE, seed=60 + int(s), cuts=5, rough=0.07, detail=1)
+    # the claws of the sword hand, closed round the grip
     hand = HAND["r"]
     across = BLADE.cross(Vector((0.0, 1.0, 0.0))).normalized()
     out = across.cross(BLADE).normalized()
     if out.y < 0.0:
         out = -out
     body.part("hand_r")
-    for d in (-0.17, -0.02, 0.13):
+    for d in (-0.2, 0.02, 0.24):
         c = hand + BLADE * d
-        k.tube([c - across * 0.19 + out * 0.04, c + out * 0.21, c + across * 0.18 + out * 0.03,
-                c + across * 0.09 - out * 0.15], 0.066, HIDE, sides=5)
-    # the pocket the other hand is pushed into
-    body.part("chest")
-    k.lump((0.36, 0.14, 0.11), HAND["l"] + Vector((0.08, 0.14, 0.14)), TRIM, rot=(0, -14, 6), sides=8)
-    # the ribbon wound round the forearm of the sword arm
+        _horn(m, [c - across * 0.22 + out * 0.05, c + out * 0.28, c + across * 0.27 + out * 0.04,
+                  c + across * 0.13 - out * 0.24], 0.1, (HIDE, HIDE, HORN_MID, HORN_TIP), sides=4, steps=1)
+    # the other hangs open, long hooked fingers
+    hand = HAND["l"]
+    body.part("hand_l")
+    for x, y, long in ((-0.2, 0.05, 0.9), (0.02, 0.16, 1.05), (0.22, 0.05, 0.85), (0.16, -0.2, 0.6)):
+        root = hand + Vector((x * 0.8, y, -0.1))
+        _horn(m, [root, root + Vector((x * 0.9, 0.16 + y, -long * 0.5)), root + Vector((x * 0.7, 0.36 + y, -long))],
+              0.11, (HIDE, HIDE, HORN_MID, HORN_TIP), sides=4, steps=2)
+    # the ribbon wound round the forearm of the sword arm, and a loop of it swinging back to the body
     elbow, hand = ELBOW["r"], HAND["r"]
     axis = (hand - elbow).normalized()
     one = axis.cross(Vector((0.0, 0.0, 1.0))).normalized()
     two = axis.cross(one).normalized()
 
     def wrap(v):
-        a = v * math.tau * 2.6
-        radius = 0.4 - 0.13 * v
+        a = v * math.tau * 2.4
+        radius = 0.34 - 0.1 * v
         return elbow.lerp(hand, 0.14 + 0.8 * v) + (one * math.cos(a) + two * math.sin(a)) * radius
 
     body.part("fore_r")
-    _ribbon(body, wrap, 0.2, axis, ["fore_r"], 71, ragged=False, rows=34, columns=3)
-    loop = (Vector((0.82, 0.55, 3.95)), Vector((1.75, 0.62, 3.25)), ELBOW["r"].lerp(HAND["r"], 0.6) + Vector((0.0, 0.3, -0.12)))
+    _ribbon(body, wrap, 0.22, axis, ["fore_r"], 71, ragged=False, rows=28, columns=2)
+    loop = (Vector((0.95, 0.85, 4.75)), Vector((2.3, 0.85, 3.9)), ELBOW["r"].lerp(HAND["r"], 0.6) + Vector((0.0, 0.3, -0.2)))
     body.part("chest")
-    _ribbon(body, lambda v: loop[0].lerp(loop[1], v).lerp(loop[1].lerp(loop[2], v), v), 0.27, (0.0, 0.3, 1.0),
-            ["chest", "fore_r"], 72, ragged=False, rows=14)
+    _ribbon(body, lambda v: loop[0].lerp(loop[1], v).lerp(loop[1].lerp(loop[2], v), v), 0.36, (0.0, 0.3, 1.0),
+            ["chest", "fore_r"], 72, ragged=False, rows=12)
     body.part("hang_0")
-    _ribbon(body, lambda v: HANG_FROM + Vector((0.06 * math.sin(v * 5.0), 0.0, -HANG_LENGTH * v)), 0.4,
+    _ribbon(body, lambda v: HANG_FROM + Vector((0.08 * math.sin(v * 5.0), 0.0, -HANG_LENGTH * v)), 0.5,
             (1.0, 0.25, 0.0), ["hang_%d" % j for j in range(HANG)], 73, twist=0.5)
 
 
 def _sword(body):
-    """A long blade, far longer than its arm: a worn grip, a short bent guard, a notched edge and a broken end."""
+    """A long blade, longer than its arm: a worn grip, a short bent guard, a notched edge and a broken end."""
     k, m = body.k, body.m
     body.part("hand_r")
     hand = HAND["r"]
     d = BLADE
     across = d.cross(Vector((0.0, 1.0, 0.0))).normalized()  # the width of the blade
     flat = across.cross(d).normalized()  # through its thickness
-    k.stub(hand - d * 0.62, hand + d * 0.42, 0.11, 0.11, LEATHER, sides=6, bulge=1.0)
-    k.rock((0.17, 0.17, 0.17), hand - d * 0.74, IRON, seed=81, cuts=4, detail=1)
-    guard = hand + d * 0.46
+    k.stub(hand - d * 0.75, hand + d * 0.46, 0.12, 0.12, LEATHER, sides=6, bulge=1.0)
+    k.rock((0.2, 0.2, 0.2), hand - d * 0.9, IRON, seed=81, cuts=4, detail=1)
+    guard = hand + d * 0.5
     for s in (-1.0, 1.0):
-        k.horn([guard, guard + across * s * 0.42 - d * 0.02, guard + across * s * 0.68 + d * 0.2], 0.14, mat=IRON,
+        k.horn([guard, guard + across * s * 0.5 - d * 0.04, guard + across * s * 0.8 + d * 0.28], 0.16, mat=IRON,
                sides=6)
-    # the blade: stations along it (share of the length, half width below, half width above)
-    stations = ((0.0, 0.25, 0.25), (0.08, 0.37, 0.37), (0.34, 0.31, 0.31), (0.4, 0.19, 0.31), (0.46, 0.32, 0.31),
-                (0.68, 0.34, 0.33), (0.74, 0.33, 0.21), (0.8, 0.36, 0.34), (0.9, 0.38, 0.36), (0.96, 0.27, 0.34),
-                (1.0, 0.06, 0.3))
+    # the blade: stations along it (share of the length, half width below, half width above), with bites out of both edges
+    stations = ((0.0, 0.26, 0.26), (0.08, 0.42, 0.42), (0.3, 0.37, 0.37), (0.34, 0.17, 0.38), (0.4, 0.4, 0.37),
+                (0.58, 0.4, 0.4), (0.62, 0.42, 0.14), (0.68, 0.38, 0.42), (0.8, 0.44, 0.44), (0.83, 0.2, 0.44),
+                (0.88, 0.48, 0.46), (0.95, 0.3, 0.42), (1.0, 0.06, 0.36))
     rings = []
     for t, low, high in stations:
         c = guard + d * (BLADE_LENGTH * t)
-        ring = [c - across * low, c - across * low * 0.6 + flat * 0.085, c + flat * 0.1,
-                c + across * high * 0.6 + flat * 0.085, c + across * high, c + across * high * 0.6 - flat * 0.085,
-                c - flat * 0.1, c - across * low * 0.6 - flat * 0.085]
+        ring = [c - across * low, c - across * low * 0.6 + flat * 0.095, c + flat * 0.11,
+                c + across * high * 0.6 + flat * 0.095, c + across * high, c + across * high * 0.6 - flat * 0.095,
+                c - flat * 0.11, c - across * low * 0.6 - flat * 0.095]
         rings.append([m.bm.verts.new(p) for p in ring])
     faces = []
     for a, b in zip(rings, rings[1:]):
@@ -436,35 +659,42 @@ def _sword(body):
     for face in faces:
         face.smooth = False
     end = guard + d * BLADE_LENGTH
-    k.horn([end + across * 0.16 - d * 0.1, end + across * 0.2 + d * 0.62], 0.13, mat=IRON)  # what is left of the point
-    k.horn([end - across * 0.1 - d * 0.06, end - across * 0.06 + d * 0.22], 0.09, mat=IRON)
+    k.horn([end + across * 0.2 - d * 0.12, end + across * 0.26 + d * 0.72], 0.16, mat=EDGE)  # what is left of the point
+    k.horn([end - across * 0.1 - d * 0.08, end - across * 0.06 + d * 0.26], 0.1, mat=IRON)
     # a crack up the middle that the storm shows through, on both faces
     for face in (-1.0, 1.0):
-        line = [guard + d * (BLADE_LENGTH * t) + across * x + flat * (face * 0.11)
-                for t, x in ((0.06, 0.02), (0.2, -0.07), (0.31, 0.05), (0.44, -0.02), (0.55, 0.11))]
+        line = [guard + d * (BLADE_LENGTH * t) + across * x + flat * (face * 0.12)
+                for t, x in ((0.06, 0.02), (0.2, -0.08), (0.31, 0.06), (0.44, -0.03), (0.56, 0.12), (0.7, 0.0))]
         for a, b in zip(line, line[1:]):
-            m.limb(a, b, 0.035, 0.028, mat=CRACK, segments=4)
+            m.limb(a, b, 0.045, 0.036, mat=CRACK, segments=4)
 
 
 def _legs(body):
-    k = body.k
-    for side in ("r", "l"):
+    k, m = body.k, body.m
+    for side, s in (("r", 1.0), ("l", -1.0)):
         hip, knee, ankle = HIP[side], KNEE[side], ANKLE[side]
         body.part("thigh_" + side)
-        s = 1.0 if side == "r" else -1.0
-        k.stub(hip, knee, 0.34, 0.24, COAT, sides=8)
-        k.rock((0.46, 0.46, 0.45), hip.lerp(knee, 0.62) + Vector((s * 0.03, 0.02, 0.0)), COAT, seed=95 + int(s),
-               cuts=3, rough=0.06)  # baggy
-        k.lump((0.3, 0.3, 0.12), knee + Vector((0.0, 0.0, -0.05)), TRIM, sides=9)  # tied under the knee
+        k.stub(hip, knee, 0.26, 0.16, HIDE, sides=6)
+        _cloth(body, "thigh_" + side, [hip + Vector((-0.26, 0.24, 0.0)), hip + Vector((0.26, 0.24, 0.0))],
+               [knee + Vector((-0.24, 0.12, 0.42)), knee + Vector((0.24, 0.12, 0.5))], (0.0, 1.0, 0.25),
+               COAT, 90 + int(s), columns=3, rows=2, fold=0.06, tear=0.4, thick=0.08)
         body.part("shin_" + side)
-        k.stub(knee, ankle, 0.19, 0.16, HIDE, sides=8)
-        k.stub(ankle + Vector((0.0, 0.0, 0.16)), ankle + Vector((0.0, 0.03, -0.42)), 0.3, 0.31, LEATHER, sides=8)
-        k.lump((0.34, 0.34, 0.09), ankle + Vector((0.0, 0.0, 0.18)), TRIM, rot=(6, 0, 0), sides=9)  # its turned top
-        k.rock((0.33, 0.5, 0.25), ankle + Vector((0.0, 0.2, -0.5)), LEATHER, seed=91, cuts=5, rot=(-12, 0, 0))
-        k.lump((0.34, 0.5, 0.09), ankle + Vector((0.0, 0.2, -0.72)), IRON, rot=(-12, 0, 0), sides=9)  # the sole
-        for z, y in ((0.06, 0.29), (-0.2, 0.32)):  # straps across the instep
-            k.tube([ankle + Vector((-0.3, y - 0.12, z)), ankle + Vector((0.0, y + 0.04, z)),
-                    ankle + Vector((0.3, y - 0.12, z))], 0.045, TRIM, sides=4)
+        k.rock((0.24, 0.27, 0.24), knee, HIDE, seed=95 + int(s), cuts=5, rough=0.08, detail=1)
+        _horn(m, [knee + Vector((0.0, 0.1, 0.0)), knee + Vector((s * 0.06, 0.46, 0.12)),
+                  knee + Vector((s * 0.08, 0.6, 0.42))], 0.11, (HIDE, HORN_MID, HORN_TIP), sides=4, steps=1)
+        k.stub(knee, ankle, 0.16, 0.11, HIDE, sides=6)
+        for share, thick in ((0.55, 0.19), (0.72, 0.17)):  # bindings round the shin
+            at = knee.lerp(ankle, share)
+            k.lump((thick, thick, 0.1), at, TRIM, rot=(-18, s * 6, 0), sides=7)
+        k.rock((0.18, 0.2, 0.19), ankle, HIDE, seed=97, cuts=4, rough=0.08, detail=1)
+        foot = ankle + Vector((0.0, 0.14, -0.42))
+        k.stub(ankle, foot, 0.14, 0.13, RIB, sides=6)
+        # three claws hooked down and in, and a spur behind: nothing that could stand
+        for x, y, long in ((-0.22, 0.14, 0.62), (0.0, 0.22, 0.76), (0.22, 0.14, 0.6)):
+            _horn(m, [foot, foot + Vector((x, y + 0.06, -long * 0.55)), foot + Vector((x * 0.75, y - 0.1, -long))],
+                  0.12, (RIB, RIB, HORN_TIP), sides=4, steps=2)
+        _horn(m, [ankle + Vector((0.0, -0.08, 0.0)), ankle + Vector((0.0, -0.4, -0.12)),
+                  ankle + Vector((0.0, -0.46, -0.46))], 0.09, (RIB, HORN_TIP), sides=4, steps=1)
 
 
 def _streamers(body):
@@ -473,34 +703,21 @@ def _streamers(body):
         names = ["stream_%d_%d" % (i, j) for j in range(SEGMENTS)]
         body.part(names[0])
         _ribbon(body, lambda v, anchor=anchor, d=d, length=length: anchor + d * (length * v), width,
-                (0.0, 0.0, 1.0), names, 101 + i, rows=16)
+                (0.0, 0.0, 1.0), names, 101 + i, rows=13, columns=3, marks=2.6)
         body.part("chest")
-        body.k.lump((0.2, 0.2, 0.14), anchor + d * 0.05, RIBBON, rot=(0, 20, i * 40), sides=7)  # the knot
+        body.k.lump((0.24, 0.22, 0.16), anchor + d * 0.05, RIBBON, rot=(0, 20, i * 40), sides=6)  # the knot
 
 
 def build(m):
     body = _Body(m)
-    m.paint = mottle(1.3, 0.82, 1.4)
-    _coat(body)
-    body.part("hips")
-    k = body.k
-    rx, ry, cy = coat_at(3.5)
-    for i in range(14):  # a broad belt
-        a, b = math.tau * i / 14, math.tau * (i + 1) / 14
-        k.stub((rx * 1.05 * math.cos(a), cy + ry * 1.05 * math.sin(a), 3.5),
-               (rx * 1.05 * math.cos(b), cy + ry * 1.05 * math.sin(b), 3.5), 0.11, 0.11, LEATHER, sides=5, bulge=1.0)
-    k.rock((0.2, 0.09, 0.17), (0.0, ry * 1.1, 3.5), IRON, seed=93, cuts=4, detail=1)
-    _skirt(body, "skirt_r", math.radians(-40), math.radians(72), 2.92, 7)
-    _skirt(body, "skirt_l", math.radians(108), math.radians(220), 2.86, 9)
-    _skirt(body, "skirt_b", math.radians(215), math.radians(325), 1.95, 11)
-    # the coat's collar, standing under the ribbons, and its closing edge
-    body.part("chest")
-    k.lump((0.62, 0.52, 0.17), (0.0, -0.02, 5.5), TRIM, sides=10)
-    k.tube([(0.1, coat_at(z)[1] * 1.03 + coat_at(z)[2], z) for z in (5.2, 4.8, 4.3, 3.9)], 0.06, TRIM, sides=4)
+    m.paint = mottle(1.1, 0.8, 1.6)
+    _ribs(body)
+    _clothes(body)
+    _quills(body)
     _head(body)
     _collar(body)
-    _wound(body, 4.98, 0.34, 0.36, "wrap_0", 5, grow=1.14, start=0.4, sag=0.42)
-    _wound(body, 4.2, -0.38, 0.34, "wrap_1", 6, grow=1.18, start=2.0, sag=0.34)
+    _wound(body, 4.55, 0.2, 0.34, "wrap_0", 5, grow=1.3, start=0.4, sag=0.2)
+    _wound(body, 5.05, 0.62, 0.34, "wrap_1", 6, grow=1.34, start=0.5, sag=0.2)
     _arms(body)
     _sword(body)
     _legs(body)

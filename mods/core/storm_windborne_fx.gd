@@ -12,10 +12,10 @@ const MARK := Color(0.33, 0.24, 0.17)
 const AIR := Color(0.8, 0.86, 0.94)
 ## Where the point of its raised sword is, metres in the model (x right, y up, z behind), and its height in the game
 ## beside the model's.
-const SWORD_UP := Vector3(0.93, 14.9, 2.7)
-const SCALE := 0.973
+const SWORD_UP := Vector3(1.55, 17.55, 3.06)
+const SCALE := 0.95
 ## And its hand under that point, as the blade stands raised.
-const SWORD_HILT := Vector3(1.35, 7.95, 0.77)
+const SWORD_HILT := Vector3(1.96, 10.68, 1.14)
 
 
 ## warn_view of the lanes: a ribbon runs out along each, waving, and lies still just before it is pulled.
