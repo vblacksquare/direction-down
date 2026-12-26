@@ -214,6 +214,13 @@ func _check_spawn() -> void:
 	_mod.purse.step(DT)
 	var slots := range(_world.enemies.size).filter(func(i: int) -> bool: return _world.enemies.alive[i] == 1)
 	_check("... and comes as one", [slots.size(), _world.enemies.elite_of(slots[0]).id], [1, "fast"])
+	_mod.purse.money = 5000.0
+	out = _ask("spawn", {"units": [{"enemy": "spider", "elite": "fast", "count": 20}]})
+	_check("elites stay few", [out.units[0].bought, out.units[0].has("why")], [1, true])
+	_ask("spawn", {"units": [{"enemy": "spider", "count": 60}]})
+	_check("... more of them among many", _ask("bestiary").elites_you_may_add_now,
+		int(62 * Dials.of("elite_chance_max")) - 2)
+	_mod.purse._coming.clear()
 	_world.difficulty = 1.0
 
 

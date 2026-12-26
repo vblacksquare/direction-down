@@ -127,12 +127,16 @@ func bestiary() -> Dictionary:
 	var elites := []
 	for def: EliteDef in Content.elites.values():
 		if def.weight > 0.0:
-			var line := {"id": def.id, "cost_times": def.cost_mult, "health_times": def.health_mult}
+			var line := {"id": def.id, "cost_times": def.cost_mult, "health_times": def.health_mult,
+				"carries": def.items.keys()}
+			if def.sized():
+				line["size_times"] = [snappedf(def.scale * def.size_min, 0.1), snappedf(def.scale * def.size_max, 0.1)]
 			var why := purse.elite_refusal(def.id)
 			if why != "":
 				line["not_yet"] = why
 			elites.append(line)
 	return {"difficulty": snappedf(world.difficulty, 0.01), "can_buy": now, "later": later, "elites": elites,
+		"elites_you_may_add_now": purse.elites_left(),
 		"note": "health also grows with difficulty, at no extra cost"}
 
 

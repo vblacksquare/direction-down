@@ -3,7 +3,7 @@
 	"name": "Claude Director",
 	"version": "1.0.0",
 	"author": "Direction Down",
-	"api": "1.29",
+	"api": "1.30",
 	"side": "server",
 	"tags": ["enemy", "waves", "difficulty"],
 	"entry": "main.gd",

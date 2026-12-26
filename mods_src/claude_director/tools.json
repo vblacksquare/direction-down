@@ -45,7 +45,7 @@
 		{
 			"name": "bestiary",
 			"title": "Who can come",
-			"description": "The enemies of this planet with cost, health, speed, damage, reach and traits: those you can buy now and those that come later, and the elites (stronger ones at a multiple of the price).",
+			"description": "The enemies of this planet with cost, health, speed, damage, reach and traits: those you can buy now and those that come later, and the elites (far bigger and stronger ones at a multiple of the price; only a few may be there at once).",
 			"inputSchema": {
 				"type": "object",
 				"properties": {},

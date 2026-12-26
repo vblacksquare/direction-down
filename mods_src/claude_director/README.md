@@ -6,6 +6,8 @@ where, and gives them orders as a whole. Only the one who hosts the match needs 
 Nothing changes until Claude takes over. If it hands the match back or says nothing for 90 seconds of the run, the game's own
 director goes on.
 
+Needs the game 0.5.0 or newer (mod API 1.30).
+
 ## Connect Claude
 
 The match listens on `http://127.0.0.1:8747/mcp`, for this computer only. Claude Code, once a match is up:
@@ -50,7 +52,7 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `fall_back` | Away from the players, without fighting |
 
 Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
-saves up at most two minutes of income. Enemies under no order think for themselves; those with a way of their own to
+saves up at most two minutes of income. Elites stay rare: no greater a share of the enemies than the game itself allows. Enemies under no order think for themselves; those with a way of their own to
 fight keep it under an order. Bosses and camps asleep take none.
 
 ## Settings

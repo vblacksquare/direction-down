@@ -9,6 +9,8 @@ const Orders := preload("orders.gd")
 const HOLDS := 120.0
 const HOLDS_LEAST := 60.0
 const MOST_AT_ONCE := 80
+## So many elites may be there however few the enemies are.
+const ELITES_LEAST := 2
 const TRIES := 24
 ## Half the width of a side, degrees.
 const SIDE_WIDTH := 35.0
@@ -114,6 +116,19 @@ func elite_refusal(id: String) -> String:
 	return ""
 
 
+## How many elites more may come: they stay as rare as the game wants them (the rule "elite_chance_max").
+func elites_left() -> int:
+	var e := world.enemies
+	var elites := 0
+	for i in e.size:
+		if e.alive[i] == 1 and e.elite_of(i) != null and e.side_of(i) == "":
+			elites += 1
+	for one in _coming:
+		elites += 1 if one[1] != "" else 0
+	var most := maxi(ELITES_LEAST, int((e.hostile_count() + _coming.size()) * Dials.of("elite_chance_max")))
+	return maxi(most - elites, 0)
+
+
 func price(def: EnemyDef, elite: String) -> float:
 	return def.cost * ((Content.elites[elite] as EliteDef).cost_mult if elite != "" else 1.0)
 
@@ -134,12 +149,16 @@ func buy(id: String, count: int, elite: String, squad: String, middle: Vector3, 
 	if out.why != "":
 		return out
 	var cost := price(def, elite)
+	var elites := elites_left() if elite != "" else 0
 	while out.bought < count:
 		if world.enemies.hostile_count() + _coming.size() >= world.director.max_enemies:
 			out["why"] = "the map is full"
 			return out
 		if _coming.size() >= MOST_AT_ONCE:
 			out["why"] = "too many on their way already"
+			return out
+		if elite != "" and out.bought >= elites:
+			out["why"] = "enough elites for so few enemies"
 			return out
 		if cost > money:
 			out["why"] = "not enough budget: one costs %s" % snappedf(cost, 0.1)
