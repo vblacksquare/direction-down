@@ -36,12 +36,33 @@ const STEP := 0.7
 ## The noise that bends the borders and roughens the rock is read this far apart, metres, and blended in between.
 const BEND_GRID := 4
 const ROUGH_GRID := 2
+## What stands on the shelves: tag of the piece -> how many inside the map and how many beyond its border.
+const FURNITURE := {
+	"storm_mother": [1, 0],
+	"storm_spire": [34, 40],
+	"storm_nest": [18, 0],
+	"storm_bones": [14, 0],
+	"storm_ancient": [14, 0],
+	"storm_rock": [56, 0],
+	"storm_snag": [20, 0],
+	"storm_small": [34, 0],
+}
+## Places tried for one piece, the room between two pieces and the most the ground may differ under one, metres.
+const TRIES := 60
+const APART := 9.0
+const EVEN := 0.9
+## The seed of what stands on the ground, mixed with the ground's.
+const FURNITURE_SALT := 0x4E455354
 ## Ground level round the landing and past the edge of the boss's site, metres.
 const HOME_RADIUS := 26.0
 const SITE_MARGIN := 8.0
 ## The land ends at the outer edge of the world: it falls to DROP over the last metres, behind the wall.
 const DROP := -34.0
 const DROP_FROM := 9.0
+## Past the border of the map the land goes down under the sea of cloud (storm_roost_sky.gd) to the floor of the
+## gullies, by a slope that can be walked back up: from this far past the border, over this many metres.
+const SINK_FROM := 2.0
+const SINK_OVER := 52.0
 ## Most rounds of looking for traps and cutting a way out of them.
 const REPAIRS := 16
 ## A trapped patch of fewer points of the grid than this is left alone: a cleft between two rocks.
@@ -64,6 +85,9 @@ class _Plan:
 	## Per sample: the ground of the shelves, gullies and ramps, and the swell of the rock on top of it.
 	var raw := PackedFloat32Array()
 	var rough := PackedFloat32Array()
+
+	## Where pieces stand: [middle, half the footprint].
+	var taken: Array = []
 
 	func make(run_seed: int) -> void:
 		seed_value = (run_seed ^ SALT) & 0x7FFFFFFF
@@ -373,6 +397,9 @@ class _Plan:
 					h = lerpf(site_height, h, w)
 					flat = minf(flat, w)
 				h += rough[j * n + i] * flat
+				var past := maxf(absf(x), absf(z)) - layout.map_half()
+				if past > SINK_FROM:
+					h = lerpf(h, FLOOR, LevelNoise.smooth(SINK_FROM, SINK_FROM + SINK_OVER, past))
 				# The edge of the world, behind the wall.
 				var from_edge := half - maxf(absf(x), absf(z))
 				if from_edge < DROP_FROM:
@@ -628,8 +655,89 @@ class _Plan:
 					queue.append(v)
 
 
+	## Puts the pieces on level ground, clear of the landing, the boss's site and every ramp.
+	func furnish(pieces: Array) -> void:
+		var by_tag := {}
+		var sorted := pieces.duplicate()
+		sorted.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool: return a.id < b.id)
+		for piece: LevelPieceDef in sorted:
+			for tag: String in piece.tags:
+				if FURNITURE.has(tag):
+					if not by_tag.has(tag):
+						by_tag[tag] = []
+					by_tag[tag].append(piece)
+		var things := RandomNumberGenerator.new()
+		things.seed = seed_value ^ FURNITURE_SALT
+		var map_half := layout.map_half()
+		for tag: String in FURNITURE:
+			if not by_tag.has(tag):
+				continue
+			var list: Array = by_tag[tag]
+			for beyond in 2:
+				for k in int(FURNITURE[tag][beyond]):
+					var piece: LevelPieceDef = list[things.randi() % list.size()]
+					var rot := things.randi() % 4
+					for attempt in TRIES:
+						var reach := map_half - 8.0 if beyond == 0 else layout.outer_half() - DROP_FROM - 6.0
+						var at := Vector2(things.randf_range(-reach, reach), things.randf_range(-reach, reach))
+						if beyond == 1 and maxf(absf(at.x), absf(at.y)) < map_half + 6.0:
+							continue
+						# The great pillar stands on the highest shelves, or nearly.
+						var least := 6.0 if tag == "storm_mother" and attempt < TRIES * 2 / 3 else -INF
+						if _put(piece, at, rot, least, beyond == 1):
+							break
+
+	## Stands `piece` with its middle at `at` if the ground there is level, free and no lower than `least`. `sunk`: the
+	## ground need not be level, the piece stands as deep as the lowest of it (a stack of rock in the sea of cloud).
+	func _put(piece: LevelPieceDef, at: Vector2, rot: int, least: float, sunk: bool = false) -> bool:
+		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
+		var half := Vector2(size) * LevelPieceDef.BLOCK * 0.5
+		var around := maxf(half.x, half.y)
+		var rect := Rect2(at - half, half * 2.0)
+		if rect.intersects(layout.spawn_rect.grow(4.0)) or rect.intersects(layout.target_rect.grow(SITE_MARGIN)):
+			return false
+		for other: Array in taken:
+			if at.distance_to(other[0]) < around + float(other[1]) + APART - 6.0:
+				return false
+		for ramp: Array in ramps:
+			if _from_segment(at, ramp[0], ramp[1]) < around + 3.0:
+				return false
+		var low := INF
+		var high := -INF
+		var steps := ceili(half.x / 2.5)
+		var rows := ceili(half.y / 2.5)
+		for j in range(-rows, rows + 1):
+			for i in range(-steps, steps + 1):
+				var h := layout.terrain_at(at.x + half.x * i / steps, at.y + half.y * j / rows)
+				low = minf(low, h)
+				high = maxf(high, h)
+				if (high - low > EVEN and not sunk):
+					return false
+		if low < least:
+			return false
+		taken.append([at, around])
+		var lift := low - 0.05
+		var outer := layout.outer_half()
+		var placement := {"id": piece.id, "cell": Vector2i(floori((at.x - half.x + outer) / LevelPieceDef.BLOCK),
+			floori((at.y - half.y + outer) / LevelPieceDef.BLOCK)), "rot": rot, "size": size,
+			"center": Vector3(at.x, 0.0, at.y), "kind": "piece", "lift": lift, "props": true}
+		if piece.boxes.is_empty():
+			placement["overlay"] = true
+		layout.placements.append(placement)
+		for box: Array in piece.rotated_boxes(rot):
+			var placed := [at.x + float(box[0]), float(box[1]) + lift, at.y + float(box[2]), box[3], box[4], box[5]]
+			if box.size() > 6:
+				placed.append(box[6])
+			layout.boxes.append(placed)
+		return true
+
+	func _from_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
+		return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+
+
 ## PlanetDef.generator.
-static func generate(run_seed: int, _pieces: Array, _rules: Dictionary) -> LevelGenerator.Layout:
+static func generate(run_seed: int, pieces: Array, _rules: Dictionary) -> LevelGenerator.Layout:
 	var plan := _Plan.new()
 	plan.make(run_seed)
+	plan.furnish(pieces)
 	return plan.layout

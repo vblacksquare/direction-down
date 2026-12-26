@@ -1,0 +1,40 @@
+{
+  "models": [
+    {
+      "file": "pillar_great.glb",
+      "min_distance": 650,
+      "max_distance": 1300,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "pillars_a.glb",
+      "min_distance": 560,
+      "max_distance": 1500,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "pillars_b.glb",
+      "min_distance": 1100,
+      "max_distance": 2600,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "pillars_far.glb",
+      "min_distance": 2200,
+      "max_distance": 3600,
+      "count": [
+        2,
+        3
+      ]
+    }
+  ]
+}
