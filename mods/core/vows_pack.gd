@@ -47,7 +47,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "vow_storm", "epic", {"armor": -8.0}, {"ability": _storm},
 		{"damage": [55.0, 55.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_hollow", "red", {"max_health": -50.0}, {"tick": _hollow, "hurt": _hollow_hurt},
-		{"barrier": [220.0, 220.0], "calm": [2.5, 0.0, "UNIT_SECONDS"]})
+		{"barrier": [120.0, 60.0], "calm": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_challenge", "red", {}, {"loot": _challenge, "tick": _challenge_won},
 		{"foes": [3.0, 0.0], "cards": [2.0, 2.0], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_ecstasy", "red", {}, {"ability": _rapture, "tick": _sobered},
