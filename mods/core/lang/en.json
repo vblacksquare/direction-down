@@ -1293,6 +1293,8 @@
 	"ENEMY_STORM_MOTH_LORE": "It flies at the lightning and comes back every time. Almost every time.",
 	"ENEMY_STORM_WINDBORNE": "The Windborne",
 	"ENEMY_STORM_WINDBORNE_LORE": "The ribbons on it were written over. The rain has washed the words away, and there is nobody to take them off.",
+	"CAPTION_STORM_GATHER": "A moth calls the lightning",
+	"CAPTION_STORM_STRIKE": "Lightning strikes",
 	"ENEMY_FIELDS_LOCUST": "Hungry Locust",
 	"ENEMY_FIELDS_LOCUST_LORE": "It came for the harvest. There is no harvest, and it does not know how to leave.",
 	"ENEMY_FIELDS_COCKEREL": "Ill Cockerel",

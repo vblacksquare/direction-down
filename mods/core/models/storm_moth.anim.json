@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"vertices": 2899,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 174,
+	"data": "storm_moth.vat",
+	"bounds": {
+		"position": [
+			-1.8087,
+			-0.1712,
+			-2.3659
+		],
+		"size": [
+			3.6174,
+			6.2157,
+			3.5112
+		]
+	},
+	"height": 2.865,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 38,
+			"fps": 15.833333333333334,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 38,
+			"frames": 24,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 3.6
+		},
+		"call": {
+			"start": 62,
+			"frames": 51,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 113,
+			"frames": 23,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 136,
+			"frames": 21,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stagger": {
+			"start": 157,
+			"frames": 17,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.42,
+			"position": [
+				0.28,
+				1.15,
+				-0.93
+			]
+		},
+		"call": {
+			"clip": "call",
+			"time": 1.6,
+			"position": [
+				0.88,
+				2.55,
+				-0.33
+			]
+		}
+	}
+}

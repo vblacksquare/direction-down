@@ -1293,6 +1293,8 @@
 	"ENEMY_STORM_MOTH_LORE": "Летит на молнию и всякий раз возвращается. Почти всякий.",
 	"ENEMY_STORM_WINDBORNE": "Ветроносец",
 	"ENEMY_STORM_WINDBORNE_LORE": "Ленты на нём были исписаны. Дождь смыл слова, а снять их некому.",
+	"CAPTION_STORM_GATHER": "Мотыль зовёт молнию",
+	"CAPTION_STORM_STRIKE": "Бьёт молния",
 	"ENEMY_FIELDS_LOCUST": "Голодный саранчук",
 	"ENEMY_FIELDS_LOCUST_LORE": "Пришёл на урожай. Урожая нет, а уходить он не умеет.",
 	"ENEMY_FIELDS_COCKEREL": "Дурной кочет",
