@@ -58,8 +58,8 @@ static func register(api: ModApi) -> void:
 	_card(api, "mourning_veil", "white", {"kill": _veiled, "guard": _veil},
 		{"share": [25.0, 25.0, "%"], "cap": [75.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
-	_card(api, "mourners_lyre", "green", {"hit": _lyre},
-		{"chance": [25.0, 0.0, "%"], "share": [25.0, 25.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
+	_card(api, "mourners_lyre", "epic", {"hit": _lyre},
+		{"chance": [30.0, 0.0, "%"], "share": [35.0, 35.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
 			"reach": [9.0, 0.0, "UNIT_METRES"], "time": [0.6, 0.0, "UNIT_SECONDS"]})
 	_card(api, "sorrow_seal", "green", {"damage_bonus": _seal, "hit": _seal_mark},
 		{"bonus": [35.0, 35.0, "%"], "kinds": [3.0, 0.0], "chance": [15.0, 0.0, "%"]},
@@ -69,27 +69,27 @@ static func register(api: ModApi) -> void:
 	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [6.0, 6.0, "%"], "cap": [30.0, 0.0, "%"]})
 	_card(api, "dirge", "green", {"damage_bonus": _dirge, "hit": _dirge_on},
 		{"step": [4.0, 4.0, "%"], "cap": [40.0, 40.0, "%"]})
-	_card(api, "shroud", "green", {"hurt": _shroud},
-		{"below": [35.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"], "speed": [30.0, 30.0, "%"], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "shroud", "epic", {"hurt": _shroud},
+		{"below": [35.0, 0.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [45.0, 45.0, "%"], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "tear_vial", "green", {"kill": _tears},
 		{"every": [12.0, 0.0], "heal": [20.0, 20.0], "radius": [15.0, 0.0, "UNIT_METRES"]})
 	# --- Red ---
-	_card(api, "open_grave", "red", {"kill": _grave},
-		{"damage": [10.0, 10.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
+	_card(api, "open_grave", "epic", {"kill": _grave},
+		{"damage": [7.0, 7.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
 			"wait": [5.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "three_knives", "red", {"kill": _knives},
-		{"knives": [3.0, 0.0], "damage": [45.0, 45.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
+	_card(api, "three_knives", "epic", {"kill": _knives},
+		{"knives": [3.0, 0.0], "damage": [32.0, 32.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
 	_card(api, "death_mask", "red", {"kill": _mask},
-		{"chance": [7.0, 7.0, "%"], "time": [20.0, 0.0, "UNIT_SECONDS"], "bonus": [300.0, 0.0, "%"], "most": [4.0, 0.0]})
-	_card(api, "borrowed_face", "red", {"kill": _face, "hit": _face_burns},
-		{"time": [10.0, 10.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [12.0, 0.0]})
+		{"chance": [12.0, 12.0, "%"], "time": [30.0, 0.0, "UNIT_SECONDS"], "bonus": [300.0, 0.0, "%"], "most": [6.0, 0.0]})
+	_card(api, "borrowed_face", "epic", {"kill": _face, "hit": _face_burns},
+		{"time": [8.0, 8.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [8.0, 0.0]})
 	_card(api, "hungry_skulls", "red", {"kill": _skulls_fed, "heal": _skulls},
-		{"need": [15.0, 0.0], "damage": [60.0, 60.0], "heal": [5.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [3.0, 0.0]})
+		{"need": [10.0, 0.0], "damage": [110.0, 110.0], "heal": [8.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [4.0, 0.0]})
 	_card(api, "reprieve", "red", {"dying": _reprieve, "kill": _reprieve_paid, "tick": _reprieve_over},
-		{"time": [10.0, 10.0, "UNIT_SECONDS"], "kills": [5.0, 0.0], "wait": [120.0, 0.0, "UNIT_SECONDS"]})
+		{"time": [15.0, 15.0, "UNIT_SECONDS"], "kills": [4.0, 0.0], "wait": [80.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "ferrymans_chain", "red", {"hit": _chain},
-		{"chance": [20.0, 0.0, "%"], "share": [80.0, 80.0, "%"], "bodies": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
-			"wait": [1.5, 0.0, "UNIT_SECONDS"]})
+		{"chance": [35.0, 0.0, "%"], "share": [130.0, 130.0, "%"], "bodies": [7.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
+			"wait": [1.2, 0.0, "UNIT_SECONDS"]})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,

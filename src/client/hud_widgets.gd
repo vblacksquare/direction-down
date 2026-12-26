@@ -793,7 +793,7 @@ class PickupLook:
 		var def: RarityDef = Content.rarities.get(rarity)
 		if def == null or (def.weight <= 0.0 and def.pickup_sound == ""):
 			return 0
-		return 0 if def.weight >= 50.0 else (1 if def.weight >= 8.0 else (2 if def.weight > 0.0 else 3))
+		return 0 if def.weight >= 50.0 else (1 if def.weight >= 8.0 else (2 if def.weight >= 2.0 else 3))
 
 	## A card has come: the panel holding this arrives with the weight of its rarity.
 	func arrive(p_tier: int, p_color: Color, panel: Control) -> void:

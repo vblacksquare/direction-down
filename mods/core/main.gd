@@ -267,6 +267,7 @@ func _register_sounds() -> void:
 	s.call("gold", "world", 4, -14.0, {"pitch_random": 0.0, "max_voices": 3, "min_interval": 0.12})
 	s.call("pickup_white", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_green", "world", 1, -6.0, {"pitch_random": 0.0, "priority": 1})
+	s.call("pickup_epic", "world", 1, -5.0, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_red", "world", 1, -4.5, {"pitch_random": 0.0, "priority": 1})
 	s.call("pickup_yellow", "world", 1, -2.5, {"pitch_random": 0.0, "priority": 1})
 	# A new level of the hero, and the ability chosen for it.
@@ -516,9 +517,11 @@ func _register_abilities() -> void:
 func _register_rarities() -> void:
 	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 80.0, "pickup_sound": "pickup_white",
 		"mark": "square"})
-	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 18.0, "pickup_sound": "pickup_green",
+	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 14.0, "pickup_sound": "pickup_green",
 		"mark": "triangle", "blind_colors": {"protan": Color("#3d9bff"), "deutan": Color("#3d9bff"), "tritan": Color("#2fbf7a")}})
-	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0, "pickup_sound": "pickup_red",
+	api.rarity({"id": "epic", "color": Color(0.78, 0.36, 0.85), "weight": 16.0 / 3.0, "pickup_sound": "pickup_epic",
+		"mark": "cross", "blind_colors": {"protan": Color("#a03ea8"), "deutan": Color("#a03ea8"), "tritan": Color("#5a46c8")}})
+	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 2.0 / 3.0, "pickup_sound": "pickup_red",
 		"mark": "diamond", "blind_colors": {"protan": Color("#ff8c1a"), "deutan": Color("#ff8c1a")}, "announce": true})
 	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow",
 		"mark": "star", "blind_colors": {"protan": Color("#fff27a"), "deutan": Color("#fff27a"), "tritan": Color("#ff9ad5")}})
@@ -561,11 +564,12 @@ func _register_map_objects() -> void:
 	var chest := {"group": "chest", "placement": "mixed", "high_share": 0.35, "model": "models/chest.glb",
 		"mark": "chest", "sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.28, 0.285, 0.29), "trim": Color(0.43, 0.435, 0.43)}
 	api.map_object(_with(chest, {"id": "chest_small", "roll_tier": "small", "weight": 70.0, "cost": 25.0,
-		"rarity": "white", "rarities": {"white": 80.0, "green": 18.0, "red": 2.0}}))
+		"rarity": "white", "rarities": {"white": 80.0, "green": 14.0, "epic": 16.0 / 3.0, "red": 2.0 / 3.0}}))
 	api.map_object(_with(chest, {"id": "chest_large", "roll_tier": "large", "weight": 22.0, "cost": 50.0,
-		"rarity": "green", "scale": 1.25, "color": Color(0.15, 0.29, 0.22), "trim": Color(0.44, 0.43, 0.38), "rarities": {"green": 80.0, "red": 20.0}}))
+		"rarity": "green", "scale": 1.25, "color": Color(0.15, 0.29, 0.22), "trim": Color(0.44, 0.43, 0.38), "rarities": {"green": 65.0, "epic": 85.0 / 3.0, "red": 20.0 / 3.0}}))
 	api.map_object(_with(chest, {"id": "chest_rare", "roll_tier": "rare", "weight": 8.0, "cost": 100.0,
-		"rarity": "red", "scale": 1.25, "color": Color(0.36, 0.13, 0.13), "trim": Color(0.44, 0.43, 0.38), "rarities": {"red": 100.0}}))
+		"rarity": "epic", "scale": 1.25, "color": Color(0.27, 0.12, 0.3), "trim": Color(0.44, 0.43, 0.38),
+		"rarities": {"epic": 200.0 / 3.0, "red": 100.0 / 3.0}}))
 	api.map_object({"id": "barrel", "count": 30, "gold": 6.0, "breakable": true, "hit_radius": 0.55,
 		"body_size": Vector3(0.8, 1.05, 0.8), "model": "models/barrel.glb", "color": Color(0.27, 0.285, 0.29), "trim": Color(0.42, 0.43, 0.42),
 		"lid_turn": Vector3(6.0, 25.0, -15.0), "lid_move": Vector3(0.21, 0.07, 0.05), "sound": "barrel_break"})

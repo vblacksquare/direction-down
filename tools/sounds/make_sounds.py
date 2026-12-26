@@ -457,6 +457,12 @@ def pickup_green(rng, i):
 
 
 @sound("world")
+def pickup_epic(rng, i):
+    # Between the green one and the red one, and lower in its middle: a minor turn of its own.
+    return reward(rng, [E5, G5, D6, E6, G6], 0.072, 0.165, 0.36, 0.15)
+
+
+@sound("world")
 def pickup_red(rng, i):
     return reward(rng, [E5, G5, B5, D6, E6, B6], 0.075, 0.2, 0.45, 0.2)
 
