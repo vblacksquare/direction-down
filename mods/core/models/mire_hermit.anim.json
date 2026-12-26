@@ -1,0 +1,331 @@
+{
+	"version": 2,
+	"vertices": 11490,
+	"bones": 38,
+	"ids_per_row": 38,
+	"table_rows": 303,
+	"frames": 2800,
+	"data": "mire_hermit.vat",
+	"bounds": {
+		"position": [
+			-5.537,
+			-6.1001,
+			-10.6443
+		],
+		"size": [
+			11.2691,
+			18.9215,
+			19.0559
+		]
+	},
+	"height": 9.9584,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 120,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@2": {
+			"start": 120,
+			"frames": 120,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@3": {
+			"start": 240,
+			"frames": 120,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 360,
+			"frames": 33,
+			"fps": 29.999999999999996,
+			"loop": true,
+			"speed": 3.333
+		},
+		"walk@2": {
+			"start": 393,
+			"frames": 33,
+			"fps": 29.999999999999996,
+			"loop": true,
+			"speed": 3.333
+		},
+		"walk@3": {
+			"start": 426,
+			"frames": 33,
+			"fps": 29.999999999999996,
+			"loop": true,
+			"speed": 3.333
+		},
+		"lunge": {
+			"start": 459,
+			"frames": 115,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lunge@2": {
+			"start": 574,
+			"frames": 115,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lunge@3": {
+			"start": 689,
+			"frames": 115,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"tail": {
+			"start": 804,
+			"frames": 100,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"tail@2": {
+			"start": 904,
+			"frames": 100,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"tail@3": {
+			"start": 1004,
+			"frames": 100,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"timber": {
+			"start": 1104,
+			"frames": 175,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"timber@2": {
+			"start": 1279,
+			"frames": 175,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"timber@3": {
+			"start": 1454,
+			"frames": 175,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"bog@2": {
+			"start": 1629,
+			"frames": 145,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"bog@3": {
+			"start": 1774,
+			"frames": 145,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lights@3": {
+			"start": 1919,
+			"frames": 181,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"break2": {
+			"start": 2100,
+			"frames": 145,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"break3": {
+			"start": 2245,
+			"frames": 145,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 2390,
+			"frames": 301,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 2691,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 459,
+			"frames": 115,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"lunge": {
+			"clip": "lunge",
+			"time": 1.0,
+			"position": [
+				0.0,
+				1.0541,
+				-8.2788
+			]
+		},
+		"lunge@2": {
+			"clip": "lunge@2",
+			"time": 1.0,
+			"position": [
+				0.0,
+				0.8374,
+				-8.2438
+			]
+		},
+		"lunge@3": {
+			"clip": "lunge@3",
+			"time": 1.0,
+			"position": [
+				0.0,
+				0.6212,
+				-8.2012
+			]
+		},
+		"tail": {
+			"clip": "tail",
+			"time": 0.85,
+			"position": [
+				4.1708,
+				0.6218,
+				-0.527
+			]
+		},
+		"tail@2": {
+			"clip": "tail@2",
+			"time": 0.85,
+			"position": [
+				4.1708,
+				0.6218,
+				-0.527
+			]
+		},
+		"tail@3": {
+			"clip": "tail@3",
+			"time": 0.85,
+			"position": [
+				4.1708,
+				0.6218,
+				-0.527
+			]
+		},
+		"timber": {
+			"clip": "timber",
+			"time": 1.2,
+			"position": [
+				3.8161,
+				1.599,
+				-1.8359
+			]
+		},
+		"timber@2": {
+			"clip": "timber@2",
+			"time": 1.2,
+			"position": [
+				3.7654,
+				1.4081,
+				-1.7513
+			]
+		},
+		"timber@3": {
+			"clip": "timber@3",
+			"time": 1.2,
+			"position": [
+				3.7098,
+				1.2223,
+				-1.6587
+			]
+		},
+		"bog@2": {
+			"clip": "bog@2",
+			"time": 1.4,
+			"position": [
+				0.0,
+				-2.4767,
+				-1.0125
+			]
+		},
+		"bog@3": {
+			"clip": "bog@3",
+			"time": 1.4,
+			"position": [
+				0.0,
+				-2.5502,
+				-0.7525
+			]
+		},
+		"lights@3": {
+			"clip": "lights@3",
+			"time": 2.0,
+			"position": [
+				0.0,
+				2.4138,
+				-9.1299
+			]
+		},
+		"break2": {
+			"clip": "break2",
+			"time": 1.6,
+			"position": [
+				0.0,
+				8.1418,
+				1.8776
+			]
+		},
+		"break3": {
+			"clip": "break3",
+			"time": 1.6,
+			"position": [
+				0.1774,
+				8.194,
+				1.6848
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 3.6,
+			"position": [
+				0.0,
+				9.3624,
+				-4.5742
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.0,
+			"position": [
+				0.0,
+				1.0541,
+				-8.2788
+			]
+		}
+	}
+}

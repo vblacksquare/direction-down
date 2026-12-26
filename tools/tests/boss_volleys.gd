@@ -11,7 +11,8 @@ const DT := NetConst.PHYS_DT
 const MODS := ["res://mods_src/pawnbroker"]
 ## Boss -> its volleys.
 const VOLLEYS := {"rotten_treant": ["treant_spit"], "drowned_keeper": ["keeper_flares"],
-	"guardian": ["guardian_hurl", "guardian_coals"], "pawnbroker": ["pawn_coins"]}
+	"guardian": ["guardian_hurl", "guardian_coals"], "pawnbroker": ["pawn_coins"],
+	"mire_hermit": ["mire_hermit_timber"]}
 ## How high and how far off the flying hero is, metres.
 const UP := 22.0
 const OFF := 24.0

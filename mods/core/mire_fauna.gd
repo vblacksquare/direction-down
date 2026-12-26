@@ -17,6 +17,7 @@ const TURTLE := "mire_turtle"
 const FISHER := "mire_fisher"
 const HARPOON := "mire_harpoon"
 const Harpoon := preload("mire_harpoon.gd")
+const Hermit := preload("mire_hermit.gd")
 const PLANET := "warm_mire"
 
 ## The turtle wakes to whoever comes this near, metres, and will not lie waiting in the water longer than this, seconds.
@@ -54,6 +55,8 @@ const TUG := 8.0
 const TUG_UP := 2.5
 
 var api: ModApi
+## The boss of the planet; held, for what is registered calls into it.
+var _hermit: Hermit
 ## slot -> the match time its shell last rang.
 var _rang: Dictionary = {}
 
@@ -69,6 +72,8 @@ func register() -> void:
 	api.on("damage.before", _shell)
 	api.on("damage.before", _tug)
 	api.fauna(PLANET, {TURTLE: 0.35, FISHER: 0.5})
+	_hermit = Hermit.new(api)
+	_hermit.register()
 
 
 ## The game's own recordings, under names of their own for their own captions.
