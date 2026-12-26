@@ -43,6 +43,9 @@ const EYES := Color(1.0, 0.86, 0.5)
 ## The fisher throws between these distances, metres; nearer it stabs, farther it comes closer.
 const THROW_FROM := 4.5
 const THROW_TO := 14.0
+## After this many throws that have not got it to its spear it gives up waiting in the water and comes on, until it is
+## near again.
+const THROWS := 2
 ## Where the spear lands is this wide, metres.
 const CIRCLE := 1.6
 ## Going after its spear it stops this far from it: the model reaches that far ahead.
@@ -245,18 +248,28 @@ func _ring(world: World, slot: int, from: Vector3) -> void:
 ## Keeps off and throws while its target is in reach of the throw, in the water if there is any about; the rest is as
 ## the game would have it: up to them from afar, and the spear's points from near.
 func _fisher(turn: EnemyTurn) -> bool:
-	var spear: Vector3 = _fetching(turn.world, turn.enemy)
-	if spear.is_finite():  # walking up to it, and nothing else
-		var to := spear - turn.world.enemies.pos[turn.enemy]
-		turn.direction = Vector3(to.x, 0.0, to.z).normalized()
-		turn.facing = turn.direction
-		return true
-	if turn.distance < THROW_FROM or turn.distance > THROW_TO:
-		return false
-	if turn.cast(HARPOON):
-		return true
+	var memory := turn.memory
 	var world := turn.world
 	var at := world.enemies.pos[turn.enemy]
+	var spear: Vector3 = _fetching(world, turn.enemy)
+	if spear.is_finite():  # walking up to it, and nothing else
+		memory.spear = spear
+		turn.direction = Vector3(spear.x - at.x, 0.0, spear.z - at.z).normalized()
+		turn.facing = turn.direction
+		return true
+	if memory.has("spear"):  # the line is let go: did it get there?
+		var left: Vector3 = memory.spear - at
+		if Vector2(left.x, left.z).length() <= FETCH_REACH:
+			memory.throws = 0
+		memory.erase("spear")
+	if turn.distance < THROW_FROM:
+		memory.throws = 0
+		return false
+	if turn.distance > THROW_TO or int(memory.get("throws", 0)) >= THROWS:
+		return false
+	if turn.cast(HARPOON):
+		memory.throws = int(memory.get("throws", 0)) + 1
+		return true
 	if _wet(world.level, at):
 		turn.facing = turn.to_target()
 		return true

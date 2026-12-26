@@ -325,6 +325,18 @@ func _check_fisher_water() -> void:
 	var from := enemies.pos[slot]
 	_step(2.0)
 	_check("in the water and waiting for its next throw, it stands", _flat(enemies.pos[slot] - from) < 0.4, true)
+	# Throws that never get it anywhere (here they are never brought down) do not keep it there for ever.
+	_clear()
+	slot = enemies.spawn(FISHER, _flats, {}, 1.0)
+	enemies.settle(slot)
+	_place(_flats + Vector3(9.0, 0.0, 0.0))
+	from = enemies.pos[slot]
+	for k in int(20.0 / DT):
+		_world.tick += 1
+		_world.run_time += DT
+		enemies.step(DT)
+	_check("after two throws that bring it nowhere, it comes on", [_world.enemy_attacks.casts.size(),
+		_flat(enemies.pos[slot] - from) > 4.0], [2, true])
 
 
 ## A spot under the water with open ground round it, and one above it.
