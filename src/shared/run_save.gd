@@ -354,6 +354,8 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	# Nor the count of a planet's levels, if it was made before there was a limit.
 	out["planet_levels"] = r.whole(from.get("planet_levels", 0), 0, 100000)
 	out["planet_stage"] = r.whole(from.get("planet_stage", 0), 0, 100000)
+	# Nor what was bought, before chests grew dearer by it.
+	out["bought"] = r.counts(from.get("bought", {}))
 	return out
 
 

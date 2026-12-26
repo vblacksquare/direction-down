@@ -625,3 +625,40 @@ That is less than the five the health was raised for, so enemies are somewhat to
 most against Navij. Health is left as it is. A player who picks by the card moves the figures up. It is not the same for
 each weapon: Hex's guns have damage as their one number, so every card of theirs raises it; Navij's spear, with four
 numbers, has its damage raised less often.
+
+## Chests dearer with each one bought, 26 December 2026
+
+A chest's price is now `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
+`base × difficulty^1.25`. Bases are as they were (25, 50, 100). Terminals, exchangers, altars and what containers pay
+keep `difficulty^1.25`. The count is each player's own, so one who buys much makes nothing dearer for the others; free
+chests, chests paid in another currency and camp caches neither count nor grow. The count has to carry a part of what
+the difficulty did alone: with `difficulty^1.25` still in the price, a few per cent a chest would soon be out of reach.
+
+| Planet, difficulty at its start | Old price, small / large / rare | Which chest of the run | New price, small / large / rare |
+|---|---|---|---|
+| 1, 1.0 | 25 / 50 / 100 | 1 | 25 / 50 / 100 |
+| 1, 1.0 | 25 / 50 / 100 | 5 | 30 / 60 / 120 |
+| 1, 1.0 | 25 / 50 / 100 | 10 | 36 / 73 / 145 |
+| 2, 2.1 | 63 / 126 / 253 | 25 | 80 / 159 / 319 |
+| 2, 2.1 | 63 / 126 / 253 | 31 | 91 / 181 / 362 |
+| 2, 2.1 | 63 / 126 / 253 | 40 | 107 / 214 / 427 |
+| 3, 4.1 | 146 / 292 / 583 | 55 | 187 / 375 / 749 |
+| 3, 4.1 | 146 / 292 / 583 | 61 | 202 / 405 / 810 |
+| 3, 4.1 | 146 / 292 / 583 | 70 | 225 / 451 / 901 |
+| 4, 6.2 | 245 / 489 / 978 | 85 | 324 / 647 / 1295 |
+| 4, 6.2 | 245 / 489 / 978 | 91 | 342 / 685 / 1369 |
+| 4, 6.2 | 245 / 489 / 978 | 100 | 370 / 741 / 1482 |
+
+**This is arithmetic, not played.** Income of a middling solo hero from the table of [Levels](#levels-25-december-2026)
+(a kill's gold is its experience times the difficulty) plus containers and camps, the chests of a planet bought as soon
+as affordable, at most 30 a planet, mean chest 36.5 at difficulty 1, 15% of the income spent elsewhere, the purse
+emptied at each planet (leftover gold turns into experience):
+
+| Chests bought by the end of planet | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Before | 30 | 60 | 90 | 120 |
+| Now | 30 | 60 | 90 | 120 |
+| Before, 60% of that income | 27 | 57 | 87 | 117 |
+| Now, 60% of that income | 27 | 54 | 83 | 113 |
+
+The first chest of a run costs what it did, the tenth at the same difficulty 1.45 times that, the thirtieth 2.45 times.

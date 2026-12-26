@@ -134,7 +134,7 @@ static func _object_label(world: World, m: Dictionary) -> String:
 	var def := MapObjects.def_of(o)
 	var text := Describe.label(def.name_key, def.id)
 	if def.cost > 0.0:
-		text += " · " + Describe.t("HUD_GOLD") % world.objects.cost_of(o)
+		text += " · " + Describe.t("HUD_GOLD") % world.objects.cost_of(o, world.hud.seen_player() if world.hud and world.local_player else world.local_player)
 	return text
 
 

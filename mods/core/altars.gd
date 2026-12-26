@@ -74,19 +74,19 @@ static func _blood_report(_world: World, _p: Player, object: Dictionary, result:
 
 # --- Chance: currency for a chance at an item ---------------------------------
 
-static func _chance_hint(world: World, _p: Player, object: Dictionary) -> String:
+static func _chance_hint(world: World, p: Player, object: Dictionary) -> String:
 	var def := MapObjects.def_of(object)
-	return _t("ALTAR_CHANCE_HINT") % [_title(def), world.objects.cost_of(object), roundi(def.chance * 100.0),
+	return _t("ALTAR_CHANCE_HINT") % [_title(def), world.objects.cost_of(object, p), roundi(def.chance * 100.0),
 		_left(def, object)]
 
 
-static func _chance_report(world: World, _p: Player, object: Dictionary, result: Dictionary) -> Array:
+static func _chance_report(world: World, p: Player, object: Dictionary, result: Dictionary) -> Array:
 	var left := _left(MapObjects.def_of(object), object)
 	if result.spent:
 		return ["ALTAR_CHANCE_LAST", result.cost]
 	if result.won:
-		return ["ALTAR_CHANCE_WON", result.cost, world.objects.cost_of(object), left]
-	return ["ALTAR_CHANCE_LOST", result.cost, world.objects.cost_of(object)]
+		return ["ALTAR_CHANCE_WON", result.cost, world.objects.cost_of(object, p), left]
+	return ["ALTAR_CHANCE_LOST", result.cost, world.objects.cost_of(object, p)]
 
 
 # --- Challenge: guards rise, beating them pays every player -------------------

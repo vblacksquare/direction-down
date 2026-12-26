@@ -1433,6 +1433,13 @@ func _share_gold(amount: float, from: Vector3 = Vector3.INF, team: String = "") 
 		announce_gain("", from, share, alive_players.map(func(p: Player) -> int: return p.peer_id))
 
 
+## Server: every client is told what `p` has bought, for the prices shown to them and to whoever watches them.
+func send_bought(p: Player) -> void:
+	for rp in ready_peers:
+		if _reachable(rp):
+			_s_bought.rpc_id(rp, p.peer_id, p.bought)
+
+
 ## Server: the players `peers` were each paid `amount` of `currency` ("" gold) by what stands at `from`; their
 ## clients show it flying to them (Fx "gain").
 func announce_gain(currency: String, from: Vector3, amount: float, peers: Array) -> void:
@@ -1988,6 +1995,8 @@ func _reset_run(choose: bool = true) -> void:
 		p.alive = true
 		p.waiting = false
 		p.gold = 0.0
+		p.bought = {}
+		send_bought(p)
 		p.hp = p.stats["max_health"]
 		p.mana = p.stats["max_mana"]
 		# A new run: a saved one's packs ended with it (saved_players is empty by now).
@@ -2086,6 +2095,11 @@ func _ready_from(peer: int, character: String, n: int) -> void:
 			_s_spawn_player.rpc_id(rp, np.peer_id, np.player_name, np.items, np.position, np.yaw, np.pitch,
 				np.character, np.raised)
 	_send_packs(np)
+	for q: Player in players.values():
+		if q != np and not q.bought.is_empty():
+			_s_bought.rpc_id(peer, q.peer_id, q.bought)
+	if not np.bought.is_empty():
+		send_bought(np)
 	builds.entered(peer, np)
 	experience.entered(np)
 	variations.entered(np)
@@ -2338,6 +2352,14 @@ func _s_despawn_player(peer_id: int, pname: String) -> void:
 
 @rpc("authority", "reliable")
 func _s_player_items(peer_id: int, p_items: Dictionary, p_raised: Dictionary = {}) -> void:
+func _s_bought(peer_id: int, p_bought: Dictionary) -> void:
+	var p: Player = players.get(peer_id)
+	if p:
+		p.bought = p_bought
+
+
+@rpc("authority", "reliable")
+func _s_player_items(peer_id: int, p_items: Dictionary) -> void:
 	var p: Player = players.get(peer_id)
 	if p == null:
 		return
@@ -3314,7 +3336,7 @@ func bot_find_loot(p: Player) -> Variant:
 	for o: Dictionary in objects.list.values():
 		var d2 := p.position.distance_squared_to(o.pos)
 		var free := MapObjects.def_of(o).cost <= 0.0
-		if o.used or not MapObjects.def_of(o).bot or d2 >= best_d2 or objects.cost_of(o) > p.gold or (free and d2 > 20.0 * 20.0) \
+		if o.used or not MapObjects.def_of(o).bot or d2 >= best_d2 or objects.cost_of(o, p) > p.gold or (free and d2 > 20.0 * 20.0) \
 				or o.pos.y - p.position.y > 1.0:
 			continue
 		best_d2 = d2

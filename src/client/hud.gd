@@ -810,6 +810,8 @@ func _process(delta: float) -> void:
 ## The prices over the objects of the map: a hundred and more of them, so those too far to be read take turns.
 func _update_prices() -> void:
 	var eye := get_viewport().get_camera_3d()
+	# A spectator reads the prices of the one they watch.
+	var buyer := seen_player() if world.local_player else null
 	_price_turn += 1
 	var turn := _price_turn
 	for o: Dictionary in world.objects.list.values():
@@ -820,7 +822,7 @@ func _update_prices() -> void:
 		if eye and turn % PRICE_TURNS != 0 \
 				and node.global_position.distance_squared_to(eye.global_position) > PRICES_WITHIN * PRICES_WITHIN:
 			continue
-		var asked := world.objects.price_of(world.local_player, o)
+		var asked := world.objects.price_of(buyer, o)
 		MapObjectView.update_cost(node, asked.price, Content.currencies.get(asked.currency))
 		if eye:
 			MapObjectView.face_prices(node, eye.global_position)

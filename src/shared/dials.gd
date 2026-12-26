@@ -87,6 +87,9 @@ const RULES := {
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
+	# How much dearer an object gets with every one of its group a player buys (MapObjectDef.price_growth), times this;
+	# 0: not at all.
+	"price_growth_scale": [1.0, 0.0, 100.0],
 	# Gold for a kill is the enemy's gold times difficulty to this power.
 	"kill_gold_exponent": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by

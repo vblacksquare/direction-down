@@ -942,6 +942,20 @@ An object may cost it: `api.map_object({..., "cost": 9.0, "currency": "echo"})`.
   what currency (`""`: gold). The price tag and the prompt follow it.
 * `object.pay` (server) names who pays: change `payers` (`[{peer, amount}]`) to share a price, or cancel.
 
+Since API 1.30 a price may also rise with every purchase: an object with `price_growth` asks a player that share of its
+price more for each object of its group (without a group: of its id) they have already paid gold for in this run. The
+count is each player's own, so the price tag, the prompt and what the server takes are those of the player looking; a
+spectator sees the watched player's. Only a paid use counts, the user's even where `object.pay` lets others pay: what
+is free, or costs another currency, neither counts nor grows the count. `price_difficulty` is the power of the
+difficulty the price grows by (1.25 unless said, like `gold`, which keeps that). The game's chests have
+`price_growth: 0.05` and `price_difficulty: 0.5`; the rule `price_growth_scale` multiplies every `price_growth`
+(0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
+
+```gdscript
+# A shrine that asks 20 gold, and 2 more for each one this player has used.
+api.map_object({"id": "my_shrine", "count": 6, "cost": 20.0, "price_growth": 0.1})
+```
+
 Players can hand each other items with `world.pass_item(from, to, item_id, count)` (server): innate and undroppable items
 stay, the other one does not count it as found (`item.passed`, not `item.picked`).
 
@@ -3211,6 +3225,7 @@ blood (health for currency, sometimes an item), chance (currency for a chance at
 | --- | --- |
 | `uses` | Times it gives its reward before it is spent (default 1) |
 | `cost_growth` | Every paid try multiplies `cost` and `health_cost` by this |
+| `price_growth`, `price_difficulty` | Since API 1.30. The share of its price added with every one of its group a player has paid gold for, and the power of the difficulty the price grows by (see [Currencies and prices](#currencies-and-prices)) |
 | `health_cost` | Price as a share (0..1) of the player's current health, at most 0.9. The last point is never taken |
 | `chance` | Chance a paid try gives anything; a miss takes the price and does not count against `uses` |
 | `item_chance` | Chance the item of `rarities` comes with a successful try |
@@ -4193,6 +4208,7 @@ console's stay. A value outside the limits is kept within them.
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
+| `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys; 0: not at all (since API 1.30) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
