@@ -9,6 +9,7 @@ extends Node
 
 const Geography := preload("res://mods/core/frozen_geography.gd")
 const Chest := preload("res://mods/core/frozen_chest.gd")
+const Air := preload("res://mods/core/frozen_air.gd")
 
 const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
@@ -177,6 +178,14 @@ func _check_chest() -> void:
 	_at(100.0 + Chest.SPAN - Chest.WARN + 1.0)
 	_check("... and warned", _world.objects.last_note[1], "FROST_CHEST_SOON")
 	_check("... still open", Chest.frozen(chest.state, _world.run_time), false)
+	var hint: Callable = Content.map_objects[Chest.CHEST].hint
+	_check("... the key's line says how long", str(hint.call(_world, p, chest)).ends_with("1:59"), true)
+	var breath := Air._Breath.new()
+	breath.planet = ID
+	var before := _world.get_child_count()
+	breath.tick(_world, 0.1)
+	breath.tick(_world, 0.1)
+	_check("a hero's breath is seen, one cloud at a time", _world.get_child_count() - before, 1)
 	var pickups := _world.pickups.list.size()
 	_world.objects.use(p, chest)
 	_check("one hero alone opens it in time and gets a legendary item", [chest.used, _world.pickups.list.size() - pickups,
@@ -189,6 +198,8 @@ func _check_chest() -> void:
 	_at(1000.0 + Chest.SPAN + 1.0)
 	_check("late, it has frozen over, with a legendary item inside", [chest.state.get("frozen"),
 		(Content.items[chest.state.item] as ItemDef).rarity, _world.objects.last_note[1]], [true, "red", "FROST_CHEST_FROZE"])
+	_check("... named by the key's line", str(hint.call(_world, p, chest)).contains(
+		Describe.label(Content.items[chest.state.item].name_key, chest.state.item)), true)
 	var had := [_world.pickups.list.size(), p.items.duplicate()]
 	_world.objects.use(p, chest)
 	_check("... which nobody gets", [chest.used, _world.pickups.list.size(), p.items], [false, had[0], had[1]])
