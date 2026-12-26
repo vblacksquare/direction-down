@@ -360,6 +360,7 @@ def imp(m):
         return head + Vector((math.sin(a) * r, y - 0.03 + peak * 1.4, math.cos(a) * r * 0.96 + peak + sag))
 
     m.surface(hood, 8, 4, 0.05, mat=HOOD)
+    k.lump((0.14, 0.08, 0.135), head + Vector((0, -0.11, -0.015)), HOOD, sides=8)  # closed behind the head
     k.horn([head + Vector((0, -0.14, 0.15)), head + Vector((0, -0.28, 0.15)), head + Vector((0, -0.38, 0.03))], 0.095,
            mat=HOOD, sides=4)  # the point of the hood
     for s in (-1.0, 1.0):  # dead leaves caught on it
