@@ -1,0 +1,92 @@
+{
+	"version": 1,
+	"vertices": 2847,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 181,
+	"data": "mire_turtle.vat",
+	"bounds": {
+		"position": [
+			-1.6461,
+			-2.75,
+			-2.1118
+		],
+		"size": [
+			3.2923,
+			5.609,
+			3.8772
+		]
+	},
+	"height": 2.6527,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 24,
+			"fps": 6.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@2": {
+			"start": 24,
+			"frames": 30,
+			"fps": 10.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 54,
+			"frames": 15,
+			"fps": 15.789473684210527,
+			"loop": true,
+			"speed": 1.614
+		},
+		"attack": {
+			"start": 69,
+			"frames": 23,
+			"fps": 16.296296296296294,
+			"loop": false,
+			"speed": 0.0
+		},
+		"slam": {
+			"start": 92,
+			"frames": 43,
+			"fps": 16.153846153846153,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 135,
+			"frames": 19,
+			"fps": 16.363636363636363,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 154,
+			"frames": 27,
+			"fps": 16.25,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.62,
+			"position": [
+				0.0,
+				0.8,
+				-1.3
+			]
+		},
+		"blow": {
+			"clip": "slam",
+			"time": 1.22,
+			"position": [
+				0.0,
+				0.3,
+				-1.6
+			]
+		}
+	}
+}
