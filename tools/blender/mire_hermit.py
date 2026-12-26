@@ -57,8 +57,12 @@ MATERIALS = {
     LIGHT: ((1.0, 0.43, 0.04), 1.6),
 }
 
-# The hut stands on the back, leaning forwards a little about this point.
-HUT = Vector((0.0, -0.7, 5.78))
+# The hut stands high on the back, leaning forwards a little about this point, and the head hangs well below it, so
+# that from in front the house and the jaws are two masses.
+HUT = Vector((0.0, -0.6, 6.45))
+# How far the head is let down (and thrust out), and the sail over it with it.
+DROOP = Vector((0.0, 0.2, -1.1))
+SAIL_DROOP = Vector((0.0, 0.05, -0.45))
 TILT = Matrix.Translation(HUT) @ Euler((math.radians(-11.0), 0.0, 0.0)).to_matrix().to_4x4() @ Matrix.Translation(-HUT)
 # The bones of the house: whole in the first phase, and what of them is left in the later ones.
 HUT_BONES = ("hut", "wall_top", "wall_front", "roof_l", "roof_r", "ridge", "chimney", "chimney_top", "glow")
@@ -113,8 +117,12 @@ def _hut(k):
     for y in (-1.15, 1.1):
         _log(k, at(-1.75, y, 0.14), at(1.75, y, 0.14), 0.2)
     k.m.box((2.7, 2.4, 0.14), at(0.0, 0.0, 0.2), mat=LOG)
+    for y, r in ((-0.85, 0.34), (0.15, 0.3)):  # the rolls of sacking it rides on, lashed to its back
+        k.m.limb(at(-1.35, y, -0.36), at(1.35, y, -0.36), r, r, mat=SAIL, segments=7)
+        for x in (-0.8, 0.8):
+            k.m.limb(at(x - 0.09, y, -0.36), at(x + 0.09, y, -0.36), r * 1.1, r * 1.1, mat=ROPE, segments=7)
     for s in (-1.0, 1.0):  # two thick timbers from behind the house down over the shoulders
-        bend = [at(s * 1.55, -2.45, 0.75), at(s * 1.78, -0.6, -0.12), at(s * 1.8, 1.35, -0.1), at(s * 1.62, 2.3, -0.75)]
+        bend = [at(s * 1.55, -2.45, 0.6), at(s * 1.78, -0.6, -0.2), at(s * 1.8, 1.3, -0.52), at(s * 1.62, 2.15, -1.45)]
         for a, b in zip(bend, bend[1:]):
             k.m.limb(a, b, 0.29, 0.27, mat=LOG, segments=6)
             k.m.limb(a.lerp(b, 0.42), a.lerp(b, 0.56), 0.33, 0.33, mat=ROPE, segments=7)
@@ -389,14 +397,25 @@ def build(m):
     for x, y in ((-0.5, 2.9), (0.6, 2.86)):
         k.tube([(x, y, 6.5), (x * 1.06, y + 0.12, 6.16), (x * 1.04, y + 0.14, 5.9 + 0.1 * x)], 0.07, SAIL, sides=3)
 
-    k.close()  # the head, larger than the body would ask
+    k.close()  # the head, larger than the body would ask, and let down; the neck droops after it
     head = [k.bones.index(b) + 1 for b in ("head", "jaw", "whisk_l", "whisk_r")]
+    sail = [k.bones.index(b) + 1 for b in ("curtain", "curtain_l", "curtain_r")]
+    neck = k.bones.index("neck") + 1
     pivot = k.joints["head"].copy()
     for v in k.m.bm.verts:
         if v[k.layer] in head:
-            v.co = pivot + (v.co - pivot) * HEAD
+            v.co = pivot + (v.co - pivot) * HEAD + DROOP
+        elif v[k.layer] == neck:
+            share = min(max((v.co.y - 0.9) / (pivot.y - 0.9), 0.0), 1.0)
+            v.co = v.co + DROOP * (0.35 + 0.65 * share)
+        elif v[k.layer] in sail:
+            v.co = v.co + SAIL_DROOP
     for name in ("jaw", "whisk_l", "whisk_r"):
-        k.joints[name] = pivot + (k.joints[name] - pivot) * HEAD
+        k.joints[name] = pivot + (k.joints[name] - pivot) * HEAD + DROOP
+    k.joints["head"] = pivot + DROOP
+    k.joints["neck"] = k.joints["neck"] + DROOP * 0.45
+    for name in ("curtain", "curtain_l", "curtain_r"):
+        k.joints[name] = k.joints[name] + SAIL_DROOP
 
     # ------------------------------------------------------------ arms
     for side, s in (("l", -1.0), ("r", 1.0)):

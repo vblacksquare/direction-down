@@ -43,7 +43,7 @@ BREAK = 1.6
 BREAK_END = 0.8
 DEATH_TIME = 3.6
 # How deep it lies before it comes: the house alone stands over the bog, its window lit.
-SUNK = 6.1
+SUNK = 6.8
 # Where the pieces torn off the house fly, metres: out, forwards, up.
 FLIES = {
     "roof_r": (3.6, -0.5, 1.4), "wall_top": (3.0, -1.6, 0.4), "chimney_top": (1.6, -2.4, 2.2),
@@ -51,6 +51,11 @@ FLIES = {
     "chimney": (2.4, -2.0, 1.0),
 }
 HIDDEN = 0.001
+
+
+# The tip of its lower jaw as modelled, and how low a pose may take it.
+CHIN = Vector((0.0, 6.6, 3.45))
+CHIN_FLOOR = 0.35
 
 
 def animate(obj, out_dir):
@@ -70,11 +75,21 @@ def animate(obj, out_dir):
         torso = body @ turn(j["waist"], g("bend", 0.0) + stoop, g("list", 0.0), g("twist", 0.0))
         rig.put("hips", body)
         rig.put("torso", torso)
-        neck = torso @ turn(j["neck"], g("neck", 0.0) - stoop * 0.6, 0.0, g("neck_yaw", 0.0)) @ move(y=g("crane", 0.0))
+        # The head hangs low: in a deep pose the neck lifts it so that the chin stays on the mud and not in it.
+        gape = g("gape", 0.0) + (0.0, 0.02, 0.1)[stage - 1]
+        lift = 0.0
+        for _ in range(3):
+            neck = torso @ turn(j["neck"], g("neck", 0.0) - stoop * 0.6 + lift, 0.0, g("neck_yaw", 0.0)) \
+                @ move(y=g("crane", 0.0))
+            head = neck @ turn(j["head"], g("nod", 0.0), g("tilt", 0.0), g("look", 0.0))
+            jaw = head @ turn(j["jaw"], -gape)
+            chin = jaw @ CHIN
+            if chin.z >= CHIN_FLOOR:
+                break
+            lift += math.atan2(CHIN_FLOOR - chin.z, (chin - neck @ j["neck"]).length)
         rig.put("neck", neck)
-        head = neck @ turn(j["head"], g("nod", 0.0), g("tilt", 0.0), g("look", 0.0))
         rig.put("head", head)
-        rig.put("jaw", head @ turn(j["jaw"], -g("gape", 0.0) - (0.0, 0.02, 0.1)[stage - 1]))
+        rig.put("jaw", jaw)
         for side, s in SIDES:
             rig.put("whisk_" + side, head @ turn(j["whisk_" + side], g("whisk_lift", 0.0), s * g("whisk", 0.0)))
         sail = torso @ turn(j["curtain"], g("neck", 0.0) * 0.8 + g("nod", 0.0) * 0.35 + g("sail", 0.0))
