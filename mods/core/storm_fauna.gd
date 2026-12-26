@@ -9,6 +9,7 @@ extends RefCounted
 ## They live only where a planet names them (Fauna), so their own weight is 0.
 
 const StormFx := preload("storm_fx.gd")
+const Windborne := preload("storm_windborne.gd")
 
 ## It calls the lightning from within this, metres, likes to hang about this far off and backs away from nearer.
 const CALL_FAR := 21.0
@@ -26,6 +27,8 @@ const FLY := 1.8
 const AMBER := Color(1.0, 0.72, 0.25)
 
 var api: ModApi
+## The planet's boss, which its creatures' file brings in.
+var _boss: Windborne
 ## The run's time when a moth last began to call: they share it, so that they take turns.
 var _called := -1000.0
 
@@ -40,6 +43,8 @@ func register() -> void:
 	_register_enemies()
 	api.on("damage.after", _on_hit)
 	api.fauna("storm_roost", {"storm_moth": 0.6})
+	_boss = Windborne.new(api)
+	_boss.register()
 
 
 ## The game's own recordings, chosen for the sky's voice.

@@ -1,0 +1,306 @@
+{
+	"version": 2,
+	"vertices": 11517,
+	"bones": 58,
+	"ids_per_row": 58,
+	"table_rows": 199,
+	"frames": 1503,
+	"data": "storm_windborne.vat",
+	"bounds": {
+		"position": [
+			-7.581,
+			-5.4461,
+			-9.6604
+		],
+		"size": [
+			16.8724,
+			29.9042,
+			19.0273
+		]
+	},
+	"height": 8.2217,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 48,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 48,
+			"frames": 36,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@2": {
+			"start": 84,
+			"frames": 48,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk@2": {
+			"start": 132,
+			"frames": 36,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@3": {
+			"start": 168,
+			"frames": 48,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk@3": {
+			"start": 216,
+			"frames": 36,
+			"fps": 12.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 252,
+			"frames": 115,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 367,
+			"frames": 49,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 416,
+			"frames": 145,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sweep": {
+			"start": 561,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sweep_torn": {
+			"start": 637,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sweep_bare": {
+			"start": 713,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lanes": {
+			"start": 789,
+			"frames": 88,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lanes_torn": {
+			"start": 877,
+			"frames": 88,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lanes_bare": {
+			"start": 965,
+			"frames": 88,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"fling": {
+			"start": 1053,
+			"frames": 67,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"fling_torn": {
+			"start": 1120,
+			"frames": 67,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"fling_bare": {
+			"start": 1187,
+			"frames": 67,
+			"fps": 29.999999999999996,
+			"loop": false,
+			"speed": 0.0
+		},
+		"gust_torn": {
+			"start": 1254,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"gust_bare": {
+			"start": 1330,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"bolt_bare": {
+			"start": 1406,
+			"frames": 97,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 561,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"arrival": {
+			"clip": "arrival",
+			"time": 2.2,
+			"position": [
+				-0.0003,
+				2.7513,
+				-0.0267
+			]
+		},
+		"sweep": {
+			"clip": "sweep",
+			"time": 1.4,
+			"position": [
+				-6.8708,
+				-0.0752,
+				-2.6017
+			]
+		},
+		"sweep_torn": {
+			"clip": "sweep_torn",
+			"time": 1.4,
+			"position": [
+				-6.8708,
+				-0.0752,
+				-2.6017
+			]
+		},
+		"sweep_bare": {
+			"clip": "sweep_bare",
+			"time": 1.4,
+			"position": [
+				-6.9776,
+				0.1831,
+				-2.5867
+			]
+		},
+		"lanes": {
+			"clip": "lanes",
+			"time": 1.8,
+			"position": [
+				0.2974,
+				5.5775,
+				0.7573
+			]
+		},
+		"lanes_torn": {
+			"clip": "lanes_torn",
+			"time": 1.8,
+			"position": [
+				0.2974,
+				5.5775,
+				0.7573
+			]
+		},
+		"lanes_bare": {
+			"clip": "lanes_bare",
+			"time": 1.8,
+			"position": [
+				0.3802,
+				5.564,
+				0.7573
+			]
+		},
+		"fling": {
+			"clip": "fling",
+			"time": 1.2,
+			"position": [
+				0.0,
+				7.2145,
+				0.5532
+			]
+		},
+		"fling_torn": {
+			"clip": "fling_torn",
+			"time": 1.2,
+			"position": [
+				0.0943,
+				7.21,
+				0.5518
+			]
+		},
+		"fling_bare": {
+			"clip": "fling_bare",
+			"time": 1.2,
+			"position": [
+				0.0233,
+				7.2098,
+				0.5512
+			]
+		},
+		"gust_torn": {
+			"clip": "gust_torn",
+			"time": 1.5,
+			"position": [
+				-0.4511,
+				4.5191,
+				-2.0878
+			]
+		},
+		"gust_bare": {
+			"clip": "gust_bare",
+			"time": 1.5,
+			"position": [
+				-0.4012,
+				4.5362,
+				-2.0878
+			]
+		},
+		"bolt_bare": {
+			"clip": "bolt_bare",
+			"time": 2.0,
+			"position": [
+				-1.3218,
+				-2.7334,
+				-6.0483
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.4,
+			"position": [
+				-6.8708,
+				-0.0752,
+				-2.6017
+			]
+		}
+	}
+}
