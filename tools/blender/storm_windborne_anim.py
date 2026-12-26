@@ -29,14 +29,14 @@ IDLE_TIME, WALK_TIME, ROAR_TIME, DEATH_TIME = 4.0, 3.0, 2.4, 4.8
 
 # What a worn one has left: segments of each streaming ribbon, of the one at its sword hand, and the wound ones.
 TORN = {
-    1: {"stream": (6, 6, 6, 6, 6, 6), "hang": 4, "wrap": (True, True)},
-    2: {"stream": (6, 4, 6, 6, 0, 0), "hang": 4, "wrap": (False, True)},
-    3: {"stream": (5, 0, 0, 4, 0, 0), "hang": 2, "wrap": (False, False)},
+    1: {"stream": (6, 6, 6, 6, 6, 6, 6, 6, 6), "hang": 4, "wrap": (True, True)},
+    2: {"stream": (6, 6, 0, 6, 4, 6, 0, 6, 0), "hang": 4, "wrap": (False, True)},
+    3: {"stream": (0, 5, 0, 0, 4, 0, 0, 3, 0), "hang": 2, "wrap": (False, False)},
 }
 
 UP = Vector((0.0, 0.0, 1.0))
-CHEST_PIVOT = Vector((0.0, 0.0, 3.6))
-WIND = Vector((-0.85, -0.52, 0.02)).normalized()
+CHEST_PIVOT = Vector((0.0, 0.0, 4.7))
+WIND = Vector((-0.96, -0.29, 0.0)).normalized()
 
 # ---------------------------------------------------------------- poses
 
@@ -137,10 +137,10 @@ def _bearing(n):
     if n == 1:
         return _pose(knee_l=-0.22, kick_l=0.12, knee_r=-0.05)
     if n == 2:
-        return _pose(offset=(0.0, 0.0, -0.18), bend=-0.14, nod=0.06, tilt=0.1, to_l=(-1.55, 0.7, 3.9), wave=0.22,
+        return _pose(offset=(0.0, 0.0, -0.18), bend=-0.14, nod=0.06, tilt=0.1, to_l=(-2.23, 0.96, 4.71), wave=0.22,
                      blow=1.0)
-    return _pose(offset=(0.0, 0.0, -0.34), bend=-0.28, nod=0.2, tilt=-0.12, roll=0.04, to_r=(2.55, 0.8, 4.0),
-                 to_l=(-1.7, 0.9, 3.5), wave=0.3, knee_l=-0.25, kick_l=0.2)
+    return _pose(offset=(0.0, 0.0, -0.34), bend=-0.28, nod=0.2, tilt=-0.12, roll=0.04, to_r=(3.61, 1.02, 5.69),
+                 to_l=(-2.44, 1.25, 4.13), wave=0.3, knee_l=-0.25, kick_l=0.2)
 
 
 def _idle(n):
@@ -164,10 +164,10 @@ def _walk(n):
         p["kick_l"] -= 0.16
         p["knee_r"] -= 0.3
         p["knee_l"] -= 0.42
-        p["wind"] = Vector((-0.34, -0.94, 0.02)).normalized()
+        p["wind"] = Vector((-0.86, -0.51, 0.02)).normalized()
         p["wave"] += 0.04
-        p["to_r"] = p["to_r"] + Vector((0.0, -0.45, -0.1))
-        p["blade"] = Vector((-0.66, -0.55, -0.5)).normalized()
+        p["to_r"] = p["to_r"] + Vector((0.0, -0.45, 0.05))
+        p["blade"] = Vector((0.62, -0.42, -0.66)).normalized()
         _afloat(p, t, WALK_TIME, 0.8, 4)
         return p
 
@@ -179,17 +179,17 @@ def _walk(n):
 
 def _sweep(n):
     stand = _bearing(n)
-    back = _pose(stand, twist=-0.85, bend=0.06, lean=0.14, yaw=-0.12, turn=0.62, to_r=(2.55, -1.15, 5.5),
-                 blade=(0.34, -0.88, 0.34), flat=(0.2, 0.4, 0.9), to_l=(-1.0, 1.55, 4.6), pole_r=(0.2, -1.0, -0.6),
+    back = _pose(stand, twist=-0.85, bend=0.06, lean=0.14, yaw=-0.12, turn=0.62, to_r=(3.61, -1.59, 7.7),
+                 blade=(0.34, -0.88, 0.34), flat=(0.2, 0.4, 0.9), to_l=(-1.43, 2.2, 5.73), pole_r=(0.2, -1.0, -0.6),
                  offset=(0.1, -0.35, 0.3), flare=0.25, kick_r=-0.35, knee_r=-0.4, wave=0.08)
-    hold = _pose(back, twist=-0.98, offset=(0.12, -0.45, 0.36), to_r=(2.45, -1.3, 5.62), blade=(0.24, -0.92, 0.3))
-    mid = _pose(stand, twist=0.0, bend=-0.3, yaw=0.0, to_r=(2.35, 1.35, 3.7), blade=(0.55, 0.82, -0.16),
-                flat=(0.0, 0.2, 1.0), to_l=(-1.9, 0.2, 4.4), pole_r=(0.2, -1.0, 0.2), offset=(0.0, 0.2, -0.45),
+    hold = _pose(back, twist=-0.98, offset=(0.12, -0.45, 0.36), to_r=(3.48, -1.79, 7.86), blade=(0.24, -0.92, 0.3))
+    mid = _pose(stand, twist=0.0, bend=-0.3, yaw=0.0, to_r=(3.34, 1.76, 5.29), blade=(0.55, 0.82, -0.16),
+                flat=(0.0, 0.2, 1.0), to_l=(-2.73, 0.24, 5.44), pole_r=(0.2, -1.0, 0.2), offset=(0.0, 0.2, -0.45),
                 flare=0.55)
-    across = _pose(mid, twist=0.62, yaw=0.14, turn=-0.3, to_r=(0.55, 1.62, 3.65), blade=(-0.62, 0.76, -0.19),
-                   to_l=(-2.0, -0.7, 4.3), offset=(-0.1, 0.45, -0.55), flare=0.75, kick_l=0.45, kick_r=0.2,
+    across = _pose(mid, twist=0.62, yaw=0.14, turn=-0.3, to_r=(0.93, 2.12, 5.22), blade=(-0.62, 0.76, -0.19),
+                   to_l=(-2.88, -1.06, 5.29), offset=(-0.1, 0.45, -0.55), flare=0.75, kick_l=0.45, kick_r=0.2,
                    wind=(-0.9, 0.2, 0.05))
-    through = _pose(across, twist=0.92, yaw=0.2, to_r=(-0.35, 1.3, 3.8), blade=(-0.98, -0.08, -0.14),
+    through = _pose(across, twist=0.92, yaw=0.2, to_r=(-0.28, 1.69, 5.42), blade=(-0.98, -0.08, -0.14),
                     offset=(-0.12, 0.3, -0.4), flare=0.5)
     keys = _keys([(0.0, stand, "smooth"), (0.7, back, "smooth"), (SWEEP - 0.36, hold, "smooth"),
                   (SWEEP - 0.14, mid, "linear"), (SWEEP, across, "linear"), (SWEEP + 0.24, through, "out"),
@@ -205,15 +205,15 @@ def _sweep(n):
 
 def _lanes(n):
     stand = _bearing(n)
-    gather = _pose(stand, bend=0.2, nod=-0.16, to_l=(-2.1, 0.5, 5.6), to_r=(2.8, -0.2, 4.9), offset=(0.0, -0.2, 0.55),
+    gather = _pose(stand, bend=0.2, nod=-0.16, to_l=(-3.02, 0.67, 7.18), to_r=(3.94, -0.32, 6.9), offset=(0.0, -0.2, 0.55),
                    lay=0.35, flare=0.2, wave=0.34, pole_l=(-0.4, -0.6, -1.0), blade=(-0.55, -0.5, -0.66))
-    laid = _pose(gather, bend=-0.34, nod=0.3, to_l=(-1.3, 1.75, 3.7), offset=(0.0, 0.15, -0.15), lay=1.0, wave=0.14,
+    laid = _pose(gather, bend=-0.34, nod=0.3, to_l=(-1.86, 2.49, 4.42), offset=(0.0, 0.15, -0.15), lay=1.0, wave=0.14,
                  stretch=1.55)
-    taut = _pose(laid, bend=0.22, nod=-0.1, to_l=(-1.75, -0.2, 4.4), pole_l=(-0.8, -0.5, 0.9), twist=0.3, offset=(0.0, -0.45, 0.2), wave=0.0,
+    taut = _pose(laid, bend=0.22, nod=-0.1, to_l=(-2.51, -0.34, 5.44), pole_l=(-0.8, -0.5, 0.9), twist=0.3, offset=(0.0, -0.45, 0.2), wave=0.0,
                  stretch=1.75, flare=0.4)
     keys = _keys([(0.0, stand, "smooth"), (0.7, gather, "smooth"), (1.3, laid, "out"),
-                  (LANES - 0.24, _pose(laid, to_l=(-1.2, 1.9, 3.6), bend=-0.4), "smooth"), (LANES, taut, "smooth"),
-                  (LANES + 0.4, _pose(taut, to_l=(-1.8, -0.55, 4.55)), "smooth"),
+                  (LANES - 0.24, _pose(laid, to_l=(-1.72, 2.71, 4.28), bend=-0.4), "smooth"), (LANES, taut, "smooth"),
+                  (LANES + 0.4, _pose(taut, to_l=(-2.59, -0.85, 5.66)), "smooth"),
                   (LANES + LANES_END, stand, "smooth")])
 
     def pose(t):
@@ -226,11 +226,11 @@ def _lanes(n):
 
 def _fling(n):
     stand = _bearing(n)
-    curl = _pose(stand, bend=-0.3, nod=0.2, to_l=(-0.7, 1.1, 4.1), to_r=(2.3, -0.3, 3.7), offset=(0.0, 0.0, -0.45),
+    curl = _pose(stand, bend=-0.3, nod=0.2, to_l=(-0.99, 1.54, 5.0), to_r=(3.27, -0.45, 5.29), offset=(0.0, 0.0, -0.45),
                  wave=0.34, fling=-0.6, flare=0.1, kick_r=0.3, kick_l=0.3, knee_r=-0.5, knee_l=-0.5)
-    thrown = _pose(stand, bend=0.3, nod=-0.38, to_l=(-1.45, 1.15, 6.7), to_r=(2.9, -0.4, 4.7),
+    thrown = _pose(stand, bend=0.3, nod=-0.38, to_l=(-2.08, 1.62, 8.77), to_r=(4.08, -0.59, 6.63),
                    pole_l=(-1.0, -0.3, -0.4), offset=(0.0, -0.15, 0.5), fling=1.0, wave=0.08, stretch=1.2, flare=0.6,
-                   kick_r=-0.25, kick_l=-0.15, knee_r=-0.1, knee_l=-0.1, blade=(-0.6, -0.55, -0.58))
+                   kick_r=-0.25, kick_l=-0.15, knee_r=-0.1, knee_l=-0.1, blade=(0.62, -0.4, -0.68))
     keys = _keys([(0.0, stand, "smooth"), (0.6, curl, "smooth"), (FLING - 0.34, _pose(curl, fling=-0.75), "smooth"),
                   (FLING, thrown, "smooth"), (FLING + 0.35, _pose(thrown, fling=0.8, nod=-0.3), "smooth"),
                   (FLING + FLING_END, stand, "smooth")])
@@ -247,10 +247,10 @@ def _fling(n):
 
 def _gust(n):
     stand = _bearing(n)
-    drawn = _pose(stand, bend=0.36, nod=-0.1, twist=0.45, to_l=(-2.0, -0.85, 4.6), to_r=(2.75, -0.6, 4.3),
+    drawn = _pose(stand, bend=0.36, nod=-0.1, twist=0.45, to_l=(-2.88, -1.28, 5.73), to_r=(3.88, -0.85, 6.09),
                   offset=(0.0, -0.55, 0.3), wind=(-0.1, -0.98, 0.14), blow=1.3, wave=0.07, flare=0.3, kick_r=0.3,
                   kick_l=0.45, pole_l=(-1.0, 0.2, 0.7))
-    shove = _pose(stand, pole_l=(-1.0, 0.2, 0.7), bend=-0.34, nod=0.26, twist=-0.4, to_l=(-0.55, 1.95, 4.9), to_r=(2.6, -0.9, 4.0),
+    shove = _pose(stand, pole_l=(-1.0, 0.2, 0.7), bend=-0.34, nod=0.26, twist=-0.4, to_l=(-0.78, 2.78, 6.17), to_r=(3.68, -1.26, 5.69),
                   offset=(0.0, 0.55, -0.1), wind=(-0.12, 0.99, 0.0), burst=0.35, wave=0.3, stretch=1.25, flare=0.95,
                   kick_r=-0.55, kick_l=-0.4, knee_r=-0.3, knee_l=-0.2, blade=(-0.45, -0.8, -0.4))
     keys = _keys([(0.0, stand, "smooth"), (0.85, drawn, "smooth"), (GUST - 0.14, _pose(drawn, twist=0.55, bend=0.42),
@@ -271,15 +271,15 @@ def _gust(n):
 
 def _bolt(n):
     stand = _bearing(n)
-    high = _pose(stand, bend=0.18, nod=-0.42, to_r=(1.55, 0.25, 7.0), blade=(0.0, -0.05, 1.0), flat=(0.0, 1.0, 0.0),
-                 pole_r=(1.0, -0.3, 0.0), to_l=(-2.0, 0.6, 4.2), offset=(0.0, -0.1, 0.75), rise_ribbons=1.0, wave=0.2,
+    high = _pose(stand, bend=0.18, nod=-0.42, to_r=(2.27, 0.29, 9.71), blade=(0.0, -0.05, 1.0), flat=(0.0, 1.0, 0.0),
+                 pole_r=(1.0, -0.3, 0.0), to_l=(-2.88, 0.82, 5.15), offset=(0.0, -0.1, 0.75), rise_ribbons=1.0, wave=0.2,
                  flare=0.4, knee_r=-0.3, knee_l=-0.45, lean=-0.1)
-    struck = _pose(stand, bend=-0.6, nod=0.42, twist=0.2, to_r=(0.9, 1.85, 4.2), blade=(-0.08, 0.95, -0.35),
-                   flat=(0.0, -0.35, -0.94), pole_r=(1.0, -0.4, 0.2), to_l=(-2.2, -0.5, 4.6), offset=(0.0, 0.35, -0.3),
+    struck = _pose(stand, bend=-0.6, nod=0.42, twist=0.2, to_r=(1.4, 2.43, 5.96), blade=(-0.08, 0.95, -0.35),
+                   flat=(0.0, -0.35, -0.94), pole_r=(1.0, -0.4, 0.2), to_l=(-3.17, -0.78, 5.73), offset=(0.0, 0.35, -0.3),
                    burst=1.0, wave=0.34, flare=1.0, kick_r=0.55, kick_l=0.3, knee_r=-0.95, knee_l=-0.7)
     keys = _keys([(0.0, stand, "smooth"), (0.95, high, "smooth"),
-                  (BOLT - 0.36, _pose(high, to_r=(1.5, 0.1, 7.08), offset=(0.0, -0.15, 0.85), bend=0.24), "smooth"),
-                  (BOLT - 0.17, _pose(struck, to_r=(1.4, 1.7, 5.4), blade=(0.0, 1.0, 0.1), flat=(0.0, 0.1, -1.0),
+                  (BOLT - 0.36, _pose(high, to_r=(2.2, 0.08, 9.82), offset=(0.0, -0.15, 0.85), bend=0.24), "smooth"),
+                  (BOLT - 0.17, _pose(struck, to_r=(2.07, 2.23, 7.57), blade=(0.0, 1.0, 0.1), flat=(0.0, 0.1, -1.0),
                                       bend=-0.2, offset=(0.0, 0.15, 0.1), burst=0.2), "in"),
                   (BOLT, struck, "linear"), (BOLT + 0.5, _pose(struck, burst=0.6, flare=0.6), "smooth"),
                   (BOLT + BOLT_END, stand, "smooth")])
@@ -300,11 +300,11 @@ def _bolt(n):
 
 def _arrival():
     stand = _bearing(1)
-    high = _pose(offset=(0.0, 0.0, 13.0), bend=-0.2, nod=0.25, to_r=(2.7, 0.3, 4.9), to_l=(-2.1, 0.4, 4.9),
+    high = _pose(offset=(0.0, 0.0, 13.0), bend=-0.2, nod=0.25, to_r=(3.81, 0.35, 6.9), to_l=(-3.02, 0.53, 6.17),
                  wind=(-0.1, -0.15, 1.0), blow=1.4, wave=0.22, flare=1.0, kick_r=0.35, kick_l=0.15, knee_r=-0.6,
-                 knee_l=-0.35, blade=(-0.45, -0.25, -0.86))
+                 knee_l=-0.35, blade=(0.4, -0.2, -0.9))
     near = _pose(high, offset=(0.0, 0.0, 2.6))
-    stop = _pose(offset=(0.0, 0.0, -0.75), bend=-0.5, nod=0.3, to_r=(2.95, 0.8, 3.6), to_l=(-2.4, 0.9, 3.6),
+    stop = _pose(offset=(0.0, 0.0, -0.75), bend=-0.5, nod=0.3, to_r=(4.15, 1.02, 5.16), to_l=(-3.46, 1.25, 4.28),
                  burst=1.0, wave=0.3, flare=1.0, kick_r=0.5, kick_l=0.4, knee_r=-0.9, knee_l=-0.85,
                  blade=(-0.78, 0.56, -0.24))
     up = _pose(offset=(0.0, 0.0, 0.25), bend=0.14, nod=-0.2, burst=0.35, flare=0.4)
@@ -321,11 +321,11 @@ def _arrival():
 
 def _roar():
     stand = _bearing(2)
-    fold = _pose(stand, bend=-0.6, nod=0.45, to_l=(-0.5, 1.2, 4.7), to_r=(1.9, 1.1, 4.2), offset=(0.0, 0.0, -0.45),
+    fold = _pose(stand, bend=-0.6, nod=0.45, to_l=(-0.7, 1.69, 5.88), to_r=(2.74, 1.42, 5.96), offset=(0.0, 0.0, -0.45),
                  flare=0.0, wave=0.06, kick_r=0.6, kick_l=0.5, knee_r=-1.0, knee_l=-0.9)
-    open_ = _pose(bend=0.34, nod=-0.55, to_l=(-2.8, 0.45, 5.9), to_r=(3.05, 0.3, 5.9), pole_l=(-0.4, -0.4, -1.0),
+    open_ = _pose(bend=0.34, nod=-0.55, to_l=(-4.04, 0.6, 7.62), to_r=(4.28, 0.35, 8.24), pole_l=(-0.4, -0.4, -1.0),
                   offset=(0.0, 0.0, 0.7), burst=1.0, wave=0.34, flare=1.0, stretch=1.2, kick_r=-0.3, kick_l=-0.2,
-                  blade=(0.1, -0.5, -0.86))
+                  blade=(0.55, -0.3, -0.78))
     keys = _keys([(0.0, stand, "smooth"), (0.5, fold, "smooth"), (0.95, open_, "smooth"),
                   (1.7, _pose(open_, offset=(0.0, 0.0, 0.85), burst=0.85), "smooth"), (ROAR_TIME, stand, "smooth")])
 
@@ -342,19 +342,19 @@ def _roar():
 
 def _death():
     stand = _bearing(3)
-    hit = _pose(stand, bend=0.34, nod=-0.4, to_r=(2.8, 0.2, 5.0), to_l=(-2.2, 0.4, 5.0), offset=(0.0, -0.3, 0.25),
+    hit = _pose(stand, bend=0.34, nod=-0.4, to_r=(3.94, 0.22, 7.03), to_l=(-3.17, 0.53, 6.31), offset=(0.0, -0.3, 0.25),
                 burst=0.35, flare=0.5)
-    hang = _pose(stand, bend=-0.3, nod=0.35, offset=(0.0, -0.1, 0.45), slack=0.3, to_r=(2.5, 0.4, 3.9))
-    drop = _pose(stand, bend=-0.2, nod=0.3, offset=(0.0, 0.0, -0.85), slack=0.7, to_r=(2.6, 0.5, 3.8),
-                 to_l=(-1.9, 0.7, 3.4), kick_r=0.5, kick_l=0.2, knee_r=-0.9, knee_l=-0.6, flare=0.7)
-    knees = _pose(drop, offset=(0.0, 0.1, -1.75), bend=-0.36, nod=0.5, slack=0.9, kick_r=0.55, kick_l=0.5,
-                  knee_r=-2.0, knee_l=-1.95, splay=0.1, blade=(-0.3, 0.55, -0.78), to_r=(2.3, 1.1, 3.4))
+    hang = _pose(stand, bend=-0.3, nod=0.35, offset=(0.0, -0.1, 0.45), slack=0.3, to_r=(3.54, 0.49, 5.56))
+    drop = _pose(stand, bend=-0.2, nod=0.3, offset=(0.0, 0.0, -1.2), slack=0.7, to_r=(3.68, 0.62, 5.42),
+                 to_l=(-2.73, 0.96, 3.99), kick_r=0.5, kick_l=0.2, knee_r=-0.9, knee_l=-0.6, flare=0.7)
+    knees = _pose(drop, offset=(0.0, 0.1, -2.4), bend=-0.36, nod=0.5, slack=0.9, kick_r=0.55, kick_l=0.5,
+                  knee_r=-2.0, knee_l=-1.95, splay=0.1, blade=(-0.3, 0.55, -0.78), to_r=(3.27, 1.42, 4.89))
     last = _pose(knees, nod=-0.1, bend=-0.16, turn=0.25, tilt=0.2)
-    down = _pose(knees, offset=(0.15, 1.2, -2.55), pitch=-1.0, roll=0.12, bend=-0.3, nod=0.15, tilt=0.3, slack=1.0,
-                 ground=1.0, to_l=(-2.2, 0.8, 4.8), kick_r=0.2, kick_l=0.1, knee_r=-1.3, knee_l=-1.15, flare=0.3)
+    down = _pose(knees, offset=(0.15, 1.6, -3.5), pitch=-1.0, roll=0.12, bend=-0.3, nod=0.15, tilt=0.3, slack=1.0,
+                 ground=1.0, to_l=(-3.17, 1.11, 6.02), kick_r=0.2, kick_l=0.1, knee_r=-1.3, knee_l=-1.15, flare=0.3)
     keys = _keys([(0.0, stand, "smooth"), (0.25, hit, "out"), (1.1, hang, "smooth"), (1.55, drop, "in"),
-                  (2.1, _pose(drop, offset=(0.0, 0.0, -0.7)), "out"), (2.7, knees, "in"), (3.45, last, "smooth"),
-                  (4.25, down, "in"), (4.4, _pose(down, offset=(0.15, 1.2, -2.45)), "out"),
+                  (2.1, _pose(drop, offset=(0.0, 0.0, -1.0)), "out"), (2.7, knees, "in"), (3.45, last, "smooth"),
+                  (4.25, down, "in"), (4.4, _pose(down, offset=(0.15, 1.6, -3.35)), "out"),
                   (4.6, down, "in"), (DEATH_TIME, down, "smooth")])
 
     def pose(t):
@@ -443,13 +443,13 @@ def _streamer(i, p, start, visible, out):
     rest_dir = rest_dir.normalized()
     step = length / g.SEGMENTS
     at = start.copy()
-    spread = rest_dir - g.STREAMS[0][1].normalized()
-    wind = (p["wind"].normalized() + spread * 0.55).normalized()
+    spread = rest_dir - WIND
+    wind = (p["wind"].normalized() + spread * 0.85).normalized()
     # where the blows take hold: a fan of lanes on the ground ahead, a throw up and forward, a burst all round
-    lane = math.radians((-46.0, -18.0, -62.0, 30.0, 8.0, 56.0)[i])
+    lane = math.radians((-46.0, -18.0, -62.0, 30.0, 8.0, 56.0, -32.0, 44.0, 20.0)[i])
     ahead = Vector((math.sin(lane), math.cos(lane), 0.0))
     throw = Vector((math.sin(lane) * 0.7, math.cos(lane) * 0.55, 0.9)).normalized()
-    round_ = math.radians((-105.0, 150.0, -55.0, 75.0, -160.0, 105.0)[i])
+    round_ = math.radians((-105.0, 150.0, -55.0, 75.0, -160.0, 105.0, -30.0, 35.0, 180.0)[i])
     burst = Vector((math.sin(round_), math.cos(round_), 0.3 + 0.25 * (i % 3) - 0.25)).normalized()
     for j in range(g.SEGMENTS):
         name = "stream_%d_%d" % (i, j)
@@ -458,7 +458,7 @@ def _streamer(i, p, start, visible, out):
             out[name] = Matrix.Translation(at) @ Matrix.Scale(0.0, 4)
             continue
         f = (j + 0.5) / g.SEGMENTS
-        phase = math.tau * p["beat"] - j * 1.05 - i * 1.9
+        phase = math.tau * p["beat"] - j * 1.05 - i * 1.7
         swing = p["wave"] * (0.5 + f)
         way = wind * p["blow"]
         way = way + Vector((-wind.y, wind.x, 0.0)) * (math.sin(phase) * swing * 2.2) \
@@ -529,7 +529,7 @@ def _bones(p, torn):
     to_r, blade, flat = p["to_r"], p["blade"], p["flat"]
     if p["ground"] > 0.0:  # the sword arm comes to lie on the ground, wherever the body has fallen
         back = chest.inverted()
-        to_r = to_r.lerp(back @ Vector((2.9, 1.6, 0.4)), p["ground"])
+        to_r = to_r.lerp(back @ Vector((3.9, 2.1, 0.55)), p["ground"])
         level = back.to_3x3() @ Vector((0.72, 0.69, -0.02)).normalized()
         blade = _toward(blade.normalized(), level.normalized(), p["ground"])
         flat = _toward(flat.normalized(), (back.to_3x3() @ UP).normalized(), p["ground"])
@@ -556,14 +556,14 @@ def _bones(p, torn):
     for name, degrees, give in (("skirt_r", 25.0, 0.6), ("skirt_l", 155.0, 0.75), ("skirt_b", 270.0, 1.0)):
         a = math.radians(degrees)
         radial = Vector((math.cos(a), math.sin(a), 0.0))
-        rx, ry, cy = g.coat_at(3.3)
-        pivot = Vector((rx * radial.x, cy + ry * radial.y, 3.3))
+        rx, ry, cy = g.coat_at(g.BELT)
+        pivot = Vector((rx * radial.x, cy + ry * radial.y, g.BELT))
         lag = p["wind"].normalized().dot(radial) * 0.12 + 0.05 * math.sin(math.tau * p["beat"] + a)
         swing = max(p["flare"] * 0.55 * give + lag, -0.05) * (1.0 - 0.7 * p["slack"])
         axis = radial.cross(UP)  # turning about it lifts the hem outwards
         out[name] = hips @ Matrix.Translation(pivot) @ Matrix.Rotation(swing, 4, axis) @ Matrix.Translation(-pivot)
     for i in range(2):
-        out["wrap_%d" % i] = chest if torn["wrap"][i] else chest @ Matrix.Translation((0.0, 0.0, 4.6)) \
+        out["wrap_%d" % i] = chest if torn["wrap"][i] else chest @ Matrix.Translation((0.0, 0.0, 6.0)) \
             @ Matrix.Scale(0.0, 4)
     _hang(p, out["hand_r"] @ g.HANG_FROM, torn["hang"], out)
     for i in range(g.STREAMERS):
@@ -593,7 +593,7 @@ class Rig:
         ribbon = np.array([b.startswith(("stream_", "hang_")) for b in names])
         # A ribbon that reaches the ground lies on it, never below.
         self.hangs = ribbon.astype(np.float64)
-        self.depth = np.where(ribbon, np.maximum(5.0 - self.rest[:, 2], 0.0) + 0.05, 0.0)
+        self.depth = np.where(ribbon, np.maximum(6.5 - self.rest[:, 2], 0.0) + 0.05, 0.0)
         self.posed = np.tile(np.eye(4), (len(self.bones), 1, 1))
         self.homogeneous = np.column_stack((self.rest, np.ones(n)))
 

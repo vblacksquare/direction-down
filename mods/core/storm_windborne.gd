@@ -1,6 +1,6 @@
 extends RefCounted
-## The boss of Storm Roost, the Windborne (Ветроносец): it floats a hand over the ground with a long broken sword held
-## low behind it, and the ribbons on it stream all one way, in a wind of its own.
+## The boss of Storm Roost, the Windborne (Ветроносец): it hangs over the ground, gaunt, a long notched sword held out
+## from its side, and the ribbons on it stream all one way, in a wind of its own.
 ##
 ## Its ribbons are what it fights with, and each stage takes some away. "A steady wind": the sword drawn round in a wide
 ## arc; ribbons laid out in lanes on the ground that snap tight and drag whoever stands in one towards it; scraps of
@@ -25,7 +25,7 @@ const LANE_FROM := 2.0
 const LANES := [5, 4, 3]
 const LANE_SPREAD := 0.55
 ## Where the scraps of ribbon leave it: the raised hand of its throw, as modelled (x right, y up, z behind).
-const THROW_FROM := Vector3(-1.4, 7.2, 0.0)
+const THROW_FROM := Vector3(-2.0, 9.1, -0.2)
 
 ## Each stage's ending of the clip and attack names, and the attacks it fights with.
 const STAGES := ["", "_torn", "_bare"]
@@ -141,8 +141,8 @@ func _boss() -> void:
 		"behavior": _walk,
 		"attack_range": 4.5,
 		"radius": 2.0,
-		# The tips of its horns; its boots hang well clear of the ground.
-		"height": 8.0,
+		# The top of its highest ribbon: the horn stands at about 10, the claws of its feet hang clear of the ground.
+		"height": 11.0,
 		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
@@ -170,7 +170,6 @@ func _boss() -> void:
 			"health_per_player": 0.8,
 			"health_per_difficulty": 0.5,
 			"arrival": "storm_descent",
-			"call": "boss_call",
 			"roar": "storm_roar",
 			"line_key": "ENEMY_STORM_WINDBORNE_LINE",
 			"director_rate": 0.25,

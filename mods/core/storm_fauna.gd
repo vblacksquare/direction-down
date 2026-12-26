@@ -25,12 +25,12 @@ const DROP_TIME := 1.8
 const FLY := 1.8
 ## The light in its eyes.
 const AMBER := Color(1.0, 0.72, 0.25)
+## On a match's enemies: the run's time when a moth last began to call. They share it, so that they take turns.
+const CALLED := "storm_called"
 
 var api: ModApi
 ## The planet's boss, which its creatures' file brings in.
 var _boss: Windborne
-## The run's time when a moth last began to call: they share it, so that they take turns.
-var _called := -1000.0
 
 
 func _init(p_api: ModApi) -> void:
@@ -104,7 +104,7 @@ func _register_enemies() -> void:
 func _moth(turn: EnemyTurn) -> bool:
 	turn.facing = turn.to_target()
 	if turn.distance <= CALL_FAR and _may_call(turn.world) and turn.cast("storm_call"):
-		_called = turn.world.run_time
+		turn.world.enemies.set_meta(CALLED, turn.world.run_time)
 		return true
 	turn.attack()
 	if turn.distance > KEEP_FAR + 2.0:
@@ -122,7 +122,8 @@ func _moth(turn: EnemyTurn) -> bool:
 ## Whether no moth has called lately. A new run starts its clock again, and so the turns.
 func _may_call(world: World) -> bool:
 	var windup: float = Content.enemy_attacks["storm_call"].windup
-	return world.run_time >= _called + windup + CALL_GAP or world.run_time < _called
+	var called := float(world.enemies.get_meta(CALLED, -1000.0))
+	return world.run_time >= called + windup + CALL_GAP or world.run_time < called
 
 
 ## A moth struck while it calls drops low for a moment, once a call.

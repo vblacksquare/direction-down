@@ -1,24 +1,24 @@
 {
 	"version": 2,
-	"vertices": 11517,
-	"bones": 58,
-	"ids_per_row": 58,
-	"table_rows": 199,
+	"vertices": 10954,
+	"bones": 76,
+	"ids_per_row": 76,
+	"table_rows": 145,
 	"frames": 1503,
 	"data": "storm_windborne.vat",
 	"bounds": {
 		"position": [
-			-7.581,
-			-5.4461,
-			-9.6604
+			-9.4752,
+			-4.9517,
+			-11.2469
 		],
 		"size": [
-			16.8724,
-			29.9042,
-			19.0273
+			20.1129,
+			33.4449,
+			22.2403
 		]
 	},
-	"height": 8.2217,
+	"height": 11.5787,
 	"clips": {
 		"idle": {
 			"start": 0,
@@ -180,126 +180,126 @@
 			"clip": "arrival",
 			"time": 2.2,
 			"position": [
-				-0.0003,
-				2.7513,
-				-0.0267
+				-0.0035,
+				3.6307,
+				0.118
 			]
 		},
 		"sweep": {
 			"clip": "sweep",
 			"time": 1.4,
 			"position": [
-				-6.8708,
-				-0.0752,
-				-2.6017
+				-7.5809,
+				1.0356,
+				-3.3228
 			]
 		},
 		"sweep_torn": {
 			"clip": "sweep_torn",
 			"time": 1.4,
 			"position": [
-				-6.8708,
-				-0.0752,
-				-2.6017
+				-7.5809,
+				1.0356,
+				-3.3228
 			]
 		},
 		"sweep_bare": {
 			"clip": "sweep_bare",
 			"time": 1.4,
 			"position": [
-				-6.9776,
-				0.1831,
-				-2.5867
+				-7.6848,
+				1.318,
+				-3.3081
 			]
 		},
 		"lanes": {
 			"clip": "lanes",
 			"time": 1.8,
 			"position": [
-				0.2974,
-				5.5775,
-				0.7573
+				0.3708,
+				6.6363,
+				0.8072
 			]
 		},
 		"lanes_torn": {
 			"clip": "lanes_torn",
 			"time": 1.8,
 			"position": [
-				0.2974,
-				5.5775,
-				0.7573
+				0.3708,
+				6.6363,
+				0.8072
 			]
 		},
 		"lanes_bare": {
 			"clip": "lanes_bare",
 			"time": 1.8,
 			"position": [
-				0.3802,
-				5.564,
-				0.7573
+				0.454,
+				6.6198,
+				0.8072
 			]
 		},
 		"fling": {
 			"clip": "fling",
 			"time": 1.2,
 			"position": [
-				0.0,
-				7.2145,
-				0.5532
+				-0.171,
+				8.264,
+				-0.1414
 			]
 		},
 		"fling_torn": {
 			"clip": "fling_torn",
 			"time": 1.2,
 			"position": [
-				0.0943,
-				7.21,
-				0.5518
+				-0.1062,
+				8.2773,
+				-0.1373
 			]
 		},
 		"fling_bare": {
 			"clip": "fling_bare",
 			"time": 1.2,
 			"position": [
-				0.0233,
-				7.2098,
-				0.5512
+				-0.1108,
+				8.2472,
+				-0.1488
 			]
 		},
 		"gust_torn": {
 			"clip": "gust_torn",
 			"time": 1.5,
 			"position": [
-				-0.4511,
-				4.5191,
-				-2.0878
+				-0.3764,
+				5.2513,
+				-2.7977
 			]
 		},
 		"gust_bare": {
 			"clip": "gust_bare",
 			"time": 1.5,
 			"position": [
-				-0.4012,
-				4.5362,
-				-2.0878
+				-0.3393,
+				5.2657,
+				-2.7977
 			]
 		},
 		"bolt_bare": {
 			"clip": "bolt_bare",
 			"time": 2.0,
 			"position": [
-				-1.3218,
-				-2.7334,
-				-6.0483
+				-1.0825,
+				-1.9065,
+				-7.3111
 			]
 		},
 		"attack": {
 			"clip": "attack",
 			"time": 1.4,
 			"position": [
-				-6.8708,
-				-0.0752,
-				-2.6017
+				-7.5809,
+				1.0356,
+				-3.3228
 			]
 		}
 	}

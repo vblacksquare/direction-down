@@ -1359,7 +1359,7 @@
 	"ENEMY_STORM_WINDBORNE_LORE": "Ленты на нём были исписаны. Дождь смыл слова, а снять их некому.",
 	"CAPTION_STORM_GATHER": "Мотыль зовёт молнию",
 	"CAPTION_STORM_STRIKE": "Бьёт молния",
-	"ENEMY_STORM_WINDBORNE_LINE": "Ветер дует с той стороны, куда смотрят его ленты",
+	"ENEMY_STORM_WINDBORNE_LINE": "По его лентам видно, откуда дует ветер",
 	"PHASE_STORM_STEADY": "Ровный ветер",
 	"PHASE_STORM_SQUALL": "Шквал",
 	"PHASE_STORM_BREAKS": "Гроза",
