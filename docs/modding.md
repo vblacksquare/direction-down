@@ -3731,7 +3731,8 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 			{"below": 0.4, "items": {"treant_vines": 1}, "name_key": "PHASE_VINES"},  # the Rotten Tree's vines
 		],
 		"health_per_player": 0.8,      # share of health added per further player
-		"health_per_difficulty": 0.5,  # and per point of difficulty above 1
+		"health_per_difficulty": 1.5,  # and per point of difficulty above 1
+		"health_difficulty_power": 1.0, # those points are taken to this power first: above 1 it grows ever faster (since API 1.31)
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
 		"director_rate": 0.25,         # the director's pace during the fight
 		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.12)
@@ -3886,6 +3887,21 @@ body straightens at once before it falls.
 `"gate": true` (one great blow stops there instead of jumping over the phase), `"immune": 2.0` (seconds nothing hurts it,
 then `boss.phase_started`) and `"attacks": ["frost_ring"]` (replaces what its items gave; `[]` none). `boss.phase` may
 change `immune` and `attacks`, and clients hear `boss.changed` for their own bar.
+
+**How a boss chooses** (since API 1.31). Any other enemy picks one of its ready attacks at random and strikes where the
+nearest player stands. A boss weighs its attacks against every player in reach: whether one would still catch them as it
+lands, how many others it would catch, who is badly hurt. Its circles, cones and waves go ahead of whoever runs, by a
+different share each time, up to 8 m and no farther than the first wall or ledge; a stop or a turn dodges them. It rests
+for the rule `enemy_attack_pause` between two attacks, half as long near the end of its health. `"chains"` names what it
+goes on with almost without a rest: one link after the first attack, two below half its health, then a full rest, the
+moment to hit it.
+
+```gdscript
+"chains": {"frost_ring": ["frost_spear"], "frost_spear": ["frost_ring", "frost_leap"]},
+```
+
+The hook `boss.choose` may change what each attack is worth at that moment, or erase one. The `aim` of a shape of your
+own finds the players by `world.enemy_attacks.aims_at()` instead of `world.alive_player_targets()` to be aimed ahead too.
 
 **Which bosses a planet has.** A planet's `"boss": "frost_queen"` (or an array) names them; `"boss": []` leaves no
 boss point at all (the planet is won some other way, see [Objectives](#objectives), since API 1.16). A boss may also
@@ -4884,6 +4900,7 @@ during a run unless a handler lowers it.
 | `entity.hurt` | `world, entity, attacker, amount, type, tags`: an entity has taken damage |
 | `entity.died` | `world, entity, attacker`: an entity's health ran out; it is removed after, unless a handler gives it health |
 | `server.settings` | `max_players, friendly_fire, max_enemies` (all mutable): at the server's start and after every change by the host |
+| `boss.choose` | `world, enemy, def_id, last` (the attack before) and mutable `scores` (attack id -> what it is worth now) and `targets` (attack id -> whom it is meant for: a peer id, or below 0 for another body): a boss is about to attack with the one that is worth most; erase one to forbid it, all of them and it waits (since API 1.31) |
 | `boss.phase_started` | `world, enemy, def_id, phase, fight`: the "immune" time of a boss phase is over and it can be hurt again |
 | `objective.done` | `world, id, objective`: an objective was marked done |
 | `currency.gain` | `world, player, id, reason` and mutable `amount, cancel`: a player is being paid a mod's currency (world.currencies.add) |
@@ -4958,7 +4975,6 @@ during a run unless a handler lowers it.
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `flight.start` | `world, planet` (the one that burns) and mutable `wanted` (the next level, as for `world.change_level`), `rules` (`jump_time`, `ready_time`: the rules `flight_*`), `cancel` (no flight: the next level follows at once): the ship has the players aboard (since API 1.19) |
 | `flight.boards` | `world, players` (`name, peer_id`, mutable `lines`): what the walls of the ship say of each player; a line is one of `run.summary`'s (since API 1.19) |
-| `gold.exchange` | `world, player` (peer 0 for one who is gone for the moment), `name`, and mutable `gold` (what is taken from the purse), `xp` (what it becomes), `cancel`: a hero's leftover gold is about to become experience as the party leaves a planet (since API 1.30) |
 | `flight.jump` | `world`, mutable `wanted`: the hatch of the ship opens, the next level is about to follow (since API 1.19) |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |

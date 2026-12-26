@@ -694,3 +694,28 @@ rate is 0.3. With the dearer chests:
 | Experience at 0.3 | 210 | 215 | 480 | 790 |
 | Level to the next, about | 150 (12) | 340 (22) | 600 (32) | 850 (39) |
 | Levels | 1.4 | 0.6 | 0.8 | 0.9 |
+
+## Stronger and smarter bosses, 26 December 2026
+
+Bosses died in seconds, so their health went up: half as much again to begin with (the Rotten Tree 3000 → 4500), and
+`health_per_difficulty` 0.5 → 1.5 with the points of difficulty above 1 taken to the power 1.3
+(`health_difficulty_power`), for heroes' damage grows faster than the difficulty. The Rotten Tree for one player:
+
+| Difficulty | 1 | 2 | 3 | 5 | 8 |
+|---|---|---|---|---|---|
+| Before | 3000 | 4500 | 6000 | 9000 | 13500 |
+| Now | 4500 | 11250 | 21120 | 45420 | 89210 |
+
+They also choose their attacks (`BossMind`, see "How a boss chooses" in modding.md). `journeys.py`, middling bots, the same
+seeds before and after, the median seconds from the call of the boss to its death (the arrival takes about 3.5 of them):
+
+| Planet | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Solo, 6 runs, before | 36 | 10 | 17 | 5 |
+| Solo, now | 94 | 37 | 39 | 15 |
+| Two heroes, 4 runs, before | 54 | 19 | 29 | |
+| Two heroes, now | 162 | 121 | 138 | |
+
+First planet passed: solo 5 of 6 before, 4 of 6 now; two heroes 4 of 4 before, 2 of 4 now. So few runs only show the
+direction. The power 1.6 was tried too: solo 100 / 44 / 60 / 27, but two heroes 160 / 159 / 224, too long. Blows that hit a hero in three minutes with each of the nine bosses, all together: running in circles 261 →
+351, to and fro 289 → 347, turning at random 336 → 356, standing 441 → 459. Not played by people yet.

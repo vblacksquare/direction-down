@@ -129,7 +129,7 @@ func _items() -> void:
 func _colossus() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 3200.0,
+		"health": 4800.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -157,7 +157,16 @@ func _colossus() -> void:
 				{"below": 0.33, "items": {"salt_loose": 1}, "name_key": "PHASE_SALT_LOOSE"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"salt_stab_r": ["salt_stab_l", "salt_swing"],
+				"salt_stab_l": ["salt_stab_r", "salt_swing"],
+				"salt_roll": ["salt_brine", "salt_stab_r"],
+				"salt_volley": ["salt_roll"],
+				"salt_brine": ["salt_roll", "salt_stab_l"],
+			},
 			# Its planet and no other: a boss that says none waits on the first.
 			"planets": ["salt_waste"],
 			"arrival": "salt_arrival",

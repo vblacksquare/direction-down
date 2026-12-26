@@ -136,7 +136,7 @@ static func _attacks_of(stage: int) -> Array:
 func _boss() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 3100.0,
+		"health": 4650.0,
 		"speed": 3.0,
 		"behavior": _walk,
 		"attack_range": 4.5,
@@ -168,7 +168,20 @@ func _boss() -> void:
 					"name_key": "PHASE_STORM_BREAKS"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"storm_lanes": ["storm_sweep"],
+				"storm_scraps": ["storm_lanes"],
+				"storm_lanes_torn": ["storm_sweep_torn", "storm_gust_torn"],
+				"storm_scraps_torn": ["storm_lanes_torn"],
+				"storm_gust_torn": ["storm_scraps_torn"],
+				"storm_lanes_bare": ["storm_sweep_bare", "storm_bolt_bare"],
+				"storm_scraps_bare": ["storm_lanes_bare"],
+				"storm_gust_bare": ["storm_scraps_bare"],
+				"storm_bolt_bare": ["storm_scraps_bare"],
+			},
 			"arrival": "storm_descent",
 			"roar": "storm_roar",
 			"line_key": "ENEMY_STORM_WINDBORNE_LINE",
@@ -205,7 +218,7 @@ static func _lanes(telegraph: Dictionary) -> Array:
 ## with room to stand between.
 static func _aim_lanes(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	targets.sort_custom(func(a: Array, b: Array) -> bool:
 		return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
 	var back := Basis(Vector3.UP, float(t.yaw)).inverse()

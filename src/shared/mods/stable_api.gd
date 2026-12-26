@@ -336,7 +336,8 @@ const LIST := {
 	}],
 	"Barriers": ["res://src/server/barriers.gd", "static, on the server", {"add": "", "amount": ""}],
 	"EnemyAttacks": ["res://src/server/enemy_attacks.gd", "`world.enemy_attacks`", {
-		"cast": "A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's",
+		"cast": "A telegraphed attack (EnemyAttackDef) from a place; `slot` -1: nobody's; with a target's code in `foe` it goes where they will be as it lands (since 1.31)",
+		"aims_at": "For a shape's `aim`: the living players as [[peer, feet], ...], where they will be as the blow lands when a boss means it so (since 1.31)",
 	}],
 	"Director": ["res://src/server/director.gd", "`world.director`", {
 		"max_enemies": "The most enemies alive at once", "credits": "What it has to spend",

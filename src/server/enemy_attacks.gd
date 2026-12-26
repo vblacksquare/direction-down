@@ -8,6 +8,8 @@ extends RefCounted
 ## An enemy also uses the abilities of its items that are made for it (AbilityDef.enemy_range), one or the other at a
 ## time.
 ##
+## A boss does not pick at random: BossMind says what comes next, and at whom.
+##
 ## The pauses between attacks are rules (Dials.RULES): "enemy_attack_pause", "enemy_attack_first_delay",
 ## "enemy_beam_rehit".
 ##
@@ -40,7 +42,11 @@ var carriers: Dictionary = {}
 ## beam still burns, "telegraph", "hits": {peer: seconds}, "shoved": {slot: true} by a wave, "flown": the attack is the
 ## enemy in "slot" itself, flying}
 var casts: Array[Dictionary] = []
+## What bosses choose by.
+var boss_mind: BossMind
 var _next_id := 0
+## Where the targets of the attack that is being cast will be as it lands ([[code, feet], ...]); empty: where they are.
+var _foreseen: Array = []
 ## The enemy using an ability right now, and where it aims (World.ref_aim).
 var _aiming := -1
 var _aim := Vector3.FORWARD
@@ -48,6 +54,7 @@ var _aim := Vector3.FORWARD
 
 func _init(p_world: World) -> void:
 	world = p_world
+	boss_mind = BossMind.new(self)
 
 
 ## Looks at a new enemy, or one that gained items: does it carry attacks?
@@ -184,6 +191,9 @@ func step(dt: float) -> void:
 		var dist := Vector2(nearest.x - e.pos[slot].x, nearest.z - e.pos[slot].z).length()
 		if e.sides.active:
 			dist = maxf(dist - e.sides.extra_reach(foes[0][0]), 0.0)
+		if not e.defs[e.etype[slot]].boss.is_empty():
+			_step_boss(slot, c, foes, nearest, dist)
+			continue
 		# Whoever hangs right over it is far from it all the same, for what reaches up there.
 		var flies := is_up(nearest)
 		var away := maxf(dist, nearest.y - e.pos[slot].y) if flies else dist
@@ -191,8 +201,8 @@ func step(dt: float) -> void:
 		var high: Array[String] = []
 		for id: String in c.cooldowns:
 			var def: EnemyAttackDef = Content.enemy_attacks[id]
-			if c.cooldowns[id] <= 0.0 and (away if def.air else dist) >= def.min_range * _grown(def, slot) \
-					and dist <= def.max_range * _grown(def, slot):
+			if c.cooldowns[id] <= 0.0 and (away if def.air else dist) >= def.min_range * grown(def, slot) \
+					and dist <= def.max_range * grown(def, slot):
 				ready.append(id)
 				if def.air:
 					high.append(id)
@@ -207,19 +217,40 @@ func step(dt: float) -> void:
 		var at := world.rng.randi() % ready.size()
 		var pick: String = ready[at]
 		if at >= attacks:
-			var ability: AbilityDef = Content.abilities[pick]
-			c.abilities[pick] = ability.cooldown
-			c.wait = Dials.of("enemy_attack_pause")
-			use_ability(ability, slot, nearest, _size_at(nearest, foes))
+			_use(pick, slot, c, nearest, foes)
 			continue
 		var def: EnemyAttackDef = Content.enemy_attacks[pick]
 		c.cooldowns[pick] = def.cooldown
 		cast(def, slot, e.pos[slot])
 
 
+## A boss is free to attack: with what and at whom is its mind's choice, but for the abilities of its cards, which take
+## their turn among the attacks by chance. `nearest`: the feet of the nearest target, `dist` metres off.
+func _step_boss(slot: int, c: Dictionary, foes: Array, nearest: Vector3, dist: float) -> void:
+	var pick := boss_mind.choose(slot, c, foes)
+	var able: Array = c.abilities.keys().filter(func(id: String) -> bool:
+		return c.abilities[id] <= 0.0 and dist <= (Content.abilities[id] as AbilityDef).enemy_range)
+	if not able.is_empty() and (pick.is_empty() or world.rng.randf() < able.size() / (able.size() + 2.0)):
+		_use(able[world.rng.randi() % able.size()], slot, c, nearest, foes)
+		return
+	if pick.is_empty():
+		return
+	var def: EnemyAttackDef = Content.enemy_attacks[pick[0]]
+	c.cooldowns[def.id] = def.cooldown
+	if cast(def, slot, world.enemies.pos[slot], 1.0, pick[1]):
+		boss_mind.begun(slot, c, def.id)
+
+
+func _use(id: String, slot: int, c: Dictionary, feet: Vector3, foes: Array) -> void:
+	var ability: AbilityDef = Content.abilities[id]
+	c.abilities[id] = ability.cooldown
+	c.wait = Dials.of("enemy_attack_pause")
+	use_ability(ability, slot, feet, _size_at(feet, foes))
+
+
 ## How many times farther an attack reaches for the size of enemy `slot`: one struck out of its own body does, one
 ## that comes down on the players does not.
-func _grown(def: EnemyAttackDef, slot: int) -> float:
+func grown(def: EnemyAttackDef, slot: int) -> float:
 	if slot < 0 or not def.grows or def.shape in ["leap", "dive", "summon", "vines", "volley"] or def.at != "self":
 		return 1.0
 	return world.enemies.scale_of(slot)
@@ -232,12 +263,19 @@ func _rate(slot: int) -> float:
 
 ## Starts an attack of enemy `slot` (-1: nobody's) standing at `from`: shows the telegraph now and strikes
 ## after the windup. Returns false if a hook cancelled it. `size`: how big the one is that nobody's attack stands for (a boss
-## on its way); an enemy's own is that of its body.
-func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> bool:
+## on its way); an enemy's own is that of its body. `foe`: the code of the target it is meant for, and then
+## it goes where they and the others will be as it lands (BossMind); 0: for the nearest, where they stand.
+func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0, foe: int = 0) -> bool:
 	var sides := world.enemies.sides
 	var targets := sides.aimed(slot, world.alive_player_targets())
 	var nearest := from + Vector3.FORWARD
-	if not targets.is_empty():
+	# A volley leads its targets by itself, shot by shot.
+	if foe != 0 and def.shape != "volley":
+		targets = boss_mind.foresee(targets, boss_mind.looks_ahead(def), from)
+	var meant := targets.filter(func(t: Array) -> bool: return t[0] == foe) if foe != 0 else []
+	if not meant.is_empty():
+		nearest = meant[0][1]
+	elif not targets.is_empty():
 		nearest = targets[0][1] if sides.active else _nearest(from, targets)
 	var to := nearest - from
 	var yaw := atan2(-to.x, -to.z) if Vector2(to.x, to.z).length_squared() > 0.0001 else 0.0
@@ -279,6 +317,8 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> b
 			t.active = def.duration
 			t.yaw = world.rng.randf() * TAU
 			t.spin = t.spin * (1.0 if world.rng.randf() < 0.5 else -1.0)
+			if not meant.is_empty():
+				_cut_off(t, from, foe, yaw)
 		"summon":
 			t.summon = _summon_list(def, from)
 			if t.summon.is_empty():
@@ -310,7 +350,9 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> b
 	if _is_held(def):
 		t.active = def.duration
 	if own and own.aim.is_valid():
+		_foreseen = targets if foe != 0 else []
 		own.aim.call(world, t)
+		_foreseen = []
 	var ctx := {"world": world, "enemy": slot, "attack": def.id, "telegraph": t, "cancel": false}
 	Hooks.emit("enemy.telegraph", ctx)
 	if ctx.cancel:
@@ -319,6 +361,25 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> b
 		_lift(t, slot, pulled)
 	_begin(def, slot, t)
 	return true
+
+
+## Beams meant for somebody start beside them and turn the way that meets them: against their run.
+func _cut_off(t: Dictionary, from: Vector3, foe: int, yaw: float) -> void:
+	var to := PlayerMotor.aim_dir(yaw, 0.0)
+	var v := velocity_of(foe)
+	# Above 0 they run round the caster the way a yaw grows.
+	var run := to.z * v.x - to.x * v.z
+	var way := signf(run) if absf(run) > 1.0 else -signf(float(t.spin))
+	t.yaw = yaw + way * PI / maxi(int(t.count), 1) * 0.8
+	t.spin = -way * absf(float(t.spin))
+
+
+## For a mod's shape (AttackShapeDef.aim): the living players as [[peer, feet], ...], where they will be as the blow lands
+## when a boss means it so, where they stand otherwise.
+func aims_at() -> Array:
+	if _foreseen.is_empty():
+		return world.alive_player_targets()
+	return _foreseen.filter(func(t: Array) -> bool: return t[0] > 0)
 
 
 ## An attack is under way: the caster stands and plays it, and the players see its telegraph.
@@ -802,15 +863,18 @@ func is_up(feet: Vector3) -> bool:
 	return feet.y - world.level.height_at(feet.x, feet.z) > REACH_Y
 
 
+## How fast a target goes, m/s.
+func velocity_of(code: int) -> Vector3:
+	var body := world.enemies.sides.body(code)
+	if body.kind == "player":
+		return (world.players[body.id] as Player).velocity
+	return world.enemies.vel[body.id] if body.kind == "enemy" else Vector3.ZERO
+
+
 ## Where the feet of a target will be when a shot from `from` gets there, going on as it does; `lead` is the share of
 ## that way it is aimed ahead. A jump does not count as going up.
 func _ahead(code: int, feet: Vector3, from: Vector3, shot: ProjectileDef, lead: float) -> Vector3:
-	var body := world.enemies.sides.body(code)
-	var velocity := Vector3.ZERO
-	if body.kind == "player":
-		velocity = (world.players[body.id] as Player).velocity
-	elif body.kind == "enemy":
-		velocity = world.enemies.vel[body.id]
+	var velocity := velocity_of(code)
 	if not is_up(feet):
 		velocity.y = 0.0
 	var at := feet
