@@ -330,6 +330,9 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	out["hero_level"] = r.whole(from.get("hero_level", 1), 1, 100000)
 	out["xp"] = r.number(from.get("xp", 0.0))
 	out["choices"] = r.whole(from.get("choices", 0), 0, 100000)
+	# Nor the count of a planet's levels, if it was made before there was a limit.
+	out["planet_levels"] = r.whole(from.get("planet_levels", 0), 0, 100000)
+	out["planet_stage"] = r.whole(from.get("planet_stage", 0), 0, 100000)
 	return out
 
 

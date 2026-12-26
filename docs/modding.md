@@ -2139,8 +2139,13 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
   stat that is only in `growth` begins with the second copy.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
-  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level` and `xp_split` and the dial `xp` set the pace
-  (see [Rules](#rules)).
+  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_split`, `xp_planet_levels` and
+  `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
+- On one planet a hero gains `xp_planet_levels` levels at the full pace. After the last of them only `xp_over_share` of
+  a kill's experience counts until the next planet; a kill that goes past the limit is cut only in the part past it.
+  Each hero's count is their own, stays with one who drops out and comes back to the same planet, and is saved with the
+  run. Only kills are held to it: what `gain` gives for another reason (`"give"`) counts whole, though the levels it
+  makes are counted too. The hook `xp.gain` sees the amount already cut.
 - A level takes `xp_first × (1 + xp_growth × (level − 1))`, made dearer by a factor that rises smoothly from 1 at the
   first level to `xp_slowdown` at level `xp_slowdown_level` and stays there, so levels come about as fast as ever at the
   start and more and more slowly after.
@@ -4121,6 +4126,8 @@ console's stay. A value outside the limits is kept within them.
 | `xp_growth` | 0.35 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
 | `xp_slowdown` | 5 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
 | `xp_slowdown_level` | 20 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
+| `xp_planet_levels` | 5 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
+| `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |

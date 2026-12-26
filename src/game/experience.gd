@@ -5,8 +5,8 @@ extends Node
 ## chosen yet waits, further levels queue behind it. A child of the World at the same path on both sides: the server counts,
 ## offers and takes the choice, the client is told its own offer.
 ##
-## Rules (Dials): "xp_first", "xp_growth", "xp_slowdown", "xp_slowdown_level", "xp_split"; the dial "xp" multiplies what
-## is gained. Hooks: "xp.gain", "level.gained", "level.offer".
+## Rules (Dials): "xp_first", "xp_growth", "xp_slowdown", "xp_slowdown_level", "xp_split", "xp_planet_levels",
+## "xp_over_share"; the dial "xp" multiplies what is gained. Hooks: "xp.gain", "level.gained", "level.offer".
 
 ## Client: another offer, or none, stands to be chosen from.
 signal offered
@@ -59,8 +59,12 @@ func killed(def: EnemyDef, elite: EliteDef, team: String = "") -> void:
 		gain(p, each * Dials.of("xp"), "kill")
 
 
-## Gives a hero experience, and the levels it makes. reason: "kill" or a mod's own.
+## Gives a hero experience, and the levels it makes. reason: "kill" or a mod's own. Only what kills give is held to the
+## planet's limit of levels.
 func gain(p: Player, amount: float, reason: String = "give") -> void:
+	_count_planet(p)
+	if reason == "kill" and is_finite(amount):
+		amount = _held_to_limit(p, amount)
 	if Hooks.has_handlers("xp.gain"):
 		var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "amount": amount, "reason": reason}
 		Hooks.emit("xp.gain", ctx)
@@ -78,6 +82,7 @@ func gain(p: Player, amount: float, reason: String = "give") -> void:
 		gained += 1
 	if gained == 0:
 		return
+	p.planet_levels += gained
 	p.choices += gained
 	world.push_event(["level_up", p.peer_id, p.hero_level])
 	Hooks.emit("level.gained", {"world": world, "player": {"kind": "player", "id": p.peer_id}, "level": p.hero_level,
@@ -86,6 +91,27 @@ func gain(p: Player, amount: float, reason: String = "give") -> void:
 		_offer(p)
 	else:
 		send(p)
+
+
+## The levels a hero gained are counted planet by planet.
+func _count_planet(p: Player) -> void:
+	var stage := int(world.stages.info.get("stage", 0))
+	if p.planet_stage != stage:
+		p.planet_stage = stage
+		p.planet_levels = 0
+
+
+## What of `amount` counts: all of it up to the last level of the planet's limit (rule "xp_planet_levels"), and of what
+## goes beyond that only the rule "xp_over_share".
+func _held_to_limit(p: Player, amount: float) -> float:
+	var limit := int(Dials.of("xp_planet_levels"))
+	if limit <= 0:
+		return amount
+	var room := -p.xp
+	for i in maxi(limit - p.planet_levels, 0):
+		room += needed(p.hero_level + i)
+	room = clampf(room, 0.0, amount)
+	return room + (amount - room) * Dials.of("xp_over_share")
 
 
 ## The next offer: three of what may still grow, each as likely as the others. With nothing left to raise the choices are
@@ -147,6 +173,8 @@ func new_run() -> void:
 		p.xp = 0.0
 		p.choices = 0
 		p.offer = []
+		p.planet_levels = 0
+		p.planet_stage = 0
 		p.offer_number += 1
 		send(p)
 

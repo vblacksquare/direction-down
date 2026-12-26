@@ -95,6 +95,9 @@ const RULES := {
 	# Levels come slower as they go: how many times as dear a level becomes in the end (1: never dearer than
 	# "xp_growth" makes it) and the level from which it is that dear.
 	"xp_slowdown": [5.0, 1.0, 100.0], "xp_slowdown_level": [20.0, 2.0, 1000.0],
+	# How many levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
+	# that counts from then on, until the next planet.
+	"xp_planet_levels": [5.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
 	"armor_strength": [0.06, 0.0, 1.0],
 	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],

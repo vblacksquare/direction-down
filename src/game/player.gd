@@ -65,6 +65,9 @@ var mana := 50.0
 var gold := 0.0
 ## The hero's own level in this run and the experience towards the next one (Experience).
 var hero_level := 1
+## Server: the levels gained on the planet of stage `planet_stage`, which its limit counts (Experience).
+var planet_levels := 0
+var planet_stage := 0
 var xp := 0.0
 ## Server: levels and variations of the inborn items of a character the player is not just now (Builds.set_character):
 ## item id -> copies.
@@ -439,6 +442,7 @@ func save_state() -> Dictionary:
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
+		"planet_levels": planet_levels, "planet_stage": planet_stage,
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
@@ -453,6 +457,8 @@ func restore_state(state: Dictionary) -> void:
 	hero_level = state.get("hero_level", 1)
 	xp = state.get("xp", 0.0)
 	choices = state.get("choices", 0)
+	planet_levels = state.get("planet_levels", 0)
+	planet_stage = state.get("planet_stage", 0)
 	offer = state.get("offer", []).duplicate()
 	put_aside = state.get("put_aside", {}).duplicate()
 	alive = state.alive

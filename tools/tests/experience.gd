@@ -29,7 +29,7 @@ func _ready() -> void:
 func _run() -> void:
 	await get_tree().process_frame
 	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_queue, _check_end,
-			_check_other_hero, _check_saved, _check_hooks, _check_new_run, _check_cards]:
+			_check_other_hero, _check_saved, _check_limit, _check_hooks, _check_new_run, _check_cards]:
 		await check.call()
 		_world.enemies.clear()
 		_world.events.clear()
@@ -212,6 +212,60 @@ func _check_saved() -> void:
 	again.choices = 1
 	_world.experience.entered(again)
 	_check("choices saved without their cards get new ones", again.offer.size(), 3)
+
+
+func _check_limit() -> void:
+	var p := _player("navij")
+	var give := func(amount: float) -> void: _world.experience.gain(p, amount, "kill")
+	give.call(_to(5))
+	_check("four levels on the planet", [p.hero_level, p.planet_levels], [5, 4])
+	give.call(Experience.needed(5))
+	_check("... the fifth at the full pace", [p.hero_level, p.planet_levels, snappedf(p.xp, 0.01)], [6, 5, 0.0])
+	give.call(100.0)
+	_check("after it a tenth counts", snappedf(p.xp, 0.01), 10.0)
+	_gain(p, 100.0)
+	_check("... but all that a mod or the console gives", snappedf(p.xp, 0.01), 110.0)
+	var told: Array = []
+	var see := func(ctx: Dictionary) -> void: told.append(snappedf(ctx.amount, 0.01))
+	Hooks.on("xp.gain", see)
+	give.call(100.0)
+	Hooks.off("xp.gain", see)
+	_check("... the hook sees what counts", told, [10.0])
+	var state := p.save_state()
+	var back := _player("navij")
+	back.restore_state(state)
+	_world.experience.gain(back, 100.0, "kill")
+	_check("who comes back to the planet is still at its limit", [back.planet_levels, snappedf(back.xp, 0.01)], [5, 130.0])
+	var entry := RunKeeper.player_entry(state)
+	var r := RunSave.Reader.new()
+	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("a saved run keeps the count", [r.ok, read.planet_levels, read.planet_stage], [true, 5, p.planet_stage])
+	entry.erase("planet_levels")
+	entry.erase("planet_stage")
+	r = RunSave.Reader.new()
+	read = RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
+	_check("one from before the limit loads", [r.ok, read.planet_levels], [true, 0])
+	var info := _world.stages.info
+	_world.stages.info = info.merged({"stage": int(info.get("stage", 0)) + 1}, true)
+	p.xp = 0.0
+	give.call(Experience.needed(6))
+	_check("the next planet starts the count anew", [p.hero_level, p.planet_levels], [7, 1])
+	_world.stages.info = info
+	_world.experience.new_run()
+	var over := _to(6)
+	give.call(over + 1000.0)
+	_check("one great gain does not jump the limit", [p.hero_level, snappedf(p.xp, 0.01)], [6, 100.0])
+	_world.experience.new_run()
+	_check("a new run starts the count anew", p.planet_levels, 0)
+	Dials.set_rule("xp_planet_levels", 0.0)
+	give.call(_to(9))
+	_check("no limit by the rule", p.hero_level, 9)
+	Dials.reset_rule("xp_planet_levels")
+	Dials.set_rule("xp_over_share", 1.0)
+	_world.experience.new_run()
+	give.call(_to(9))
+	_check("... or nothing taken from what is past it", p.hero_level, 9)
+	Dials.reset_rule("xp_over_share")
 
 
 func _check_hooks() -> void:
