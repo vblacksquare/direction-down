@@ -1,0 +1,222 @@
+{
+	"version": 2,
+	"vertices": 7453,
+	"bones": 30,
+	"ids_per_row": 30,
+	"table_rows": 249,
+	"frames": 2210,
+	"data": "fields_sower.vat",
+	"bounds": {
+		"position": [
+			-9.7394,
+			-15.0116,
+			-9.0208
+		],
+		"size": [
+			16.7486,
+			32.0354,
+			14.032
+		]
+	},
+	"height": 9.8163,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 180,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 180,
+			"frames": 72,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 1.917
+		},
+		"idle@2": {
+			"start": 252,
+			"frames": 180,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk@2": {
+			"start": 432,
+			"frames": 72,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 1.917
+		},
+		"idle@3": {
+			"start": 504,
+			"frames": 180,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk@3": {
+			"start": 684,
+			"frames": 72,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 1.917
+		},
+		"sweep": {
+			"start": 756,
+			"frames": 151,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 907,
+			"frames": 151,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"furrow": {
+			"start": 1058,
+			"frames": 145,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"rows": {
+			"start": 1203,
+			"frames": 175,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"seed": {
+			"start": 1378,
+			"frames": 79,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"seed_loop": {
+			"start": 1457,
+			"frames": 30,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"seed_end": {
+			"start": 1487,
+			"frames": 22,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"march": {
+			"start": 1509,
+			"frames": 61,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"march_loop": {
+			"start": 1570,
+			"frames": 36,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"march_end": {
+			"start": 1606,
+			"frames": 31,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 1637,
+			"frames": 289,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 1926,
+			"frames": 145,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 2071,
+			"frames": 139,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"sweep": {
+			"clip": "sweep",
+			"time": 1.5,
+			"position": [
+				0.0,
+				1.2,
+				-7.0
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.5,
+			"position": [
+				0.0,
+				1.2,
+				-7.0
+			]
+		},
+		"furrow": {
+			"clip": "furrow",
+			"time": 1.4,
+			"position": [
+				-0.6,
+				0.2,
+				-7.0
+			]
+		},
+		"rows": {
+			"clip": "rows",
+			"time": 1.8,
+			"position": [
+				0.0,
+				0.2,
+				-6.0
+			]
+		},
+		"seed": {
+			"clip": "seed",
+			"time": 1.3,
+			"position": [
+				1.7,
+				7.9,
+				-3.1
+			]
+		},
+		"march": {
+			"clip": "march",
+			"time": 2.0,
+			"position": [
+				-0.5,
+				0.2,
+				-6.0
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 3.6,
+			"position": [
+				0.0,
+				0.2,
+				-5.0
+			]
+		}
+	}
+}
