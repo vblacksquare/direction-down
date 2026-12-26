@@ -1,0 +1,49 @@
+{
+  "models": [
+    {
+      "file": "hills_low.glb",
+      "min_distance": 1300,
+      "max_distance": 3000,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "hills_long.glb",
+      "min_distance": 900,
+      "max_distance": 1900,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "farm_silo.glb",
+      "min_distance": 520,
+      "max_distance": 1100,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "farm_pump.glb",
+      "min_distance": 480,
+      "max_distance": 1000,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "old_stones.glb",
+      "min_distance": 1500,
+      "max_distance": 3200,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}

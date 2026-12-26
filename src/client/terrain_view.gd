@@ -409,7 +409,8 @@ func _colour_row(j: int) -> void:
 			density = 0.0
 		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash - relic, 0.0, 1.0)
 		var o := i * 4
-		var lift := clampf(_relief_tone(i, j, x, z, near) + WAY_LIGHT * way, -1.0, 1.0)
+		var own := _layout.tones[k] if k < _layout.tones.size() else 0.0
+		var lift := clampf(_relief_tone(i, j, x, z, near) + WAY_LIGHT * way + own, -1.0, 1.0)
 		out_b[o + 3] = roundi((lift * 0.5 + 0.5) * 255.0)
 		out_a[o] = roundi(grass_w * 255.0)
 		out_a[o + 1] = roundi(moss * 255.0)

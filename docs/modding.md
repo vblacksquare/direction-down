@@ -4452,6 +4452,13 @@ something tall that nobody can get up on. Since API 1.31 a generator bars such p
 terrain sample (as `layout.terrain`), not 0 where nothing of the run is put down; empty, everywhere may be used.
 `layout.is_barred(x, z)` asks. Boss, enemies and what a mod puts down itself are not held back by it.
 
+Since API 1.31 a layout keeps two more things. `layout.tones`, one number for every sample of `layout.terrain` (empty:
+nothing), lightens (up to 1) or darkens (to -1) the ground there on top of what its form gives it: furrows, a beaten
+track. `layout.notes` is a dictionary of your own with what your code wants to know about the level later, plain values
+only: the generator runs on every machine, so each has the same without anything being sent. The server reads it as
+`world.level.layout.notes`, and so does a client; the third sowing of the Barren Fields (`mods/core/planet_barren_fields.gd`)
+finds its fields that way.
+
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
 run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.
