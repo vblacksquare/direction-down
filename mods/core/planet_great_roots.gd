@@ -61,5 +61,6 @@ static func register(api: ModApi) -> void:
 	# A green planet: one of the two a run may begin on (the field `green` comes with another branch). The orchestrator
 	# puts it on the route.
 	api.planet({"id": ID, "journey_order": -1, "rules": RULES, "common_pieces": false, "atmosphere": AIR,
-		"textures": DIR + "/textures", "generator": RootsPlan.generate, "generator_threaded": true})
+		"blocks": DIR,
+		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": RootsPlan.generate, "generator_threaded": true})
 	RootsView.register(api, ID)

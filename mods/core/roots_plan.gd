@@ -246,7 +246,8 @@ static func _roofs(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	var floor_y := float(plan.heart_floor)
 	# Over the hollow, from its back to its door: flat slices, as the hollow may lie at any angle.
 	var v := HEART_RADIUS - HOLLOW_DEPTH + 1.0
-	while v <= DOOR_AT + 0.5:
+	# Not past the door: what draws the living wood over the hollow ends there.
+	while v <= DOOR_AT - 1.2:
 		for u: float in [-3.2, 0.0, 3.2]:
 			var at := heart + facing * v + facing.orthogonal() * u
 			layout.add_box(Vector3(at.x, floor_y + DOOR_HEIGHT + 1.4, at.y), Vector3(3.4, 2.6, 3.4), wood, false)
@@ -292,11 +293,12 @@ static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Arr
 		for other: Array in placed:
 			if at.distance_to(other[0]) < size + float(other[1]):
 				return false
-		# Not into a root: the ground under it is the bare floor.
-		for k in 5:
-			var p := at + (Vector2.ZERO if k == 4 else Vector2.from_angle(TAU * k / 4.0) * size)
-			if absf(layout.terrain_at(p.x, p.y) - floor_at(plan, p.x, p.y)) > 0.6:
-				return false
+		# Not into a root: the ground under all of it is the bare floor.
+		for j in 5:
+			for i in 5:
+				var p := at + Vector2(i - 2, j - 2) * size * 0.5
+				if absf(layout.terrain_at(p.x, p.y) - floor_at(plan, p.x, p.y)) > 0.6:
+					return false
 		return true
 	# [tag, how many, how large (half a side), how far from open ground (below 0: may reach into it), inside the map]
 	for kind: Array in [["gr_big", 22, 7.0, 6.0, true], ["gr_big", 26, 7.0, 4.0, false], ["gr_mid", 150, 3.6, 2.6, true],

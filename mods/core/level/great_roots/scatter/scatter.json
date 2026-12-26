@@ -1,0 +1,24 @@
+{
+  "flower": [
+    "star_white.glb",
+    "star_blue.glb",
+    "cap_pale.glb",
+    "cap_dun.glb"
+  ],
+  "bush": [
+    "fern_a.glb",
+    "fern_b.glb",
+    "fern_c.glb"
+  ],
+  "pebble": [
+    "moss_stone_a.glb",
+    "moss_stone_b.glb",
+    "moss_stone_c.glb"
+  ],
+  "debris": [
+    "twigs_a.glb",
+    "leaves_a.glb",
+    "leaves_b.glb",
+    "twigs_b.glb"
+  ]
+}

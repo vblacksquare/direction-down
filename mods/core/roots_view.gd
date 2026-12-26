@@ -19,6 +19,7 @@ var _bark: ShaderMaterial
 var _vein: ShaderMaterial
 var _shaft: ShaderMaterial
 var _leaf: ShaderMaterial
+var _wood: ShaderMaterial
 
 
 static func register(api: ModApi, planet_id: String) -> void:
@@ -33,6 +34,7 @@ func take(ctx: Dictionary) -> void:
 	if level.layout == null or not level.layout.has_meta(RootsPlan.META):
 		return
 	_materials()
+	_bark_pieces(level)
 	var plan: Dictionary = level.layout.get_meta(RootsPlan.META)
 	var root := Node3D.new()
 	root.name = "Roots"
@@ -64,6 +66,27 @@ func _materials() -> void:
 	_shaft.shader = load("res://mods/core/root_shaft.gdshader")
 	_leaf = ShaderMaterial.new()
 	_leaf.shader = load("res://mods/core/root_leaves.gdshader")
+	_wood = _bark.duplicate()
+	_wood.set_shader_parameter("triplanar", true)
+
+
+## The wood of the pieces (the material "bark" of their models) is drawn with the bark of the roots.
+func _bark_pieces(level: Level) -> void:
+	var done := {}
+	for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
+		var mesh: Mesh = null
+		if node is MeshInstance3D:
+			mesh = (node as MeshInstance3D).mesh
+		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh:
+			mesh = (node as MultiMeshInstance3D).multimesh.mesh
+		# Not the far scenery: its trunks are the size of hills, and seen through haze.
+		if mesh == null or done.has(mesh) or mesh.get_aabb().get_longest_axis_size() > 150.0:
+			continue
+		done[mesh] = true
+		for i in mesh.get_surface_count():
+			var material := mesh.surface_get_material(i)
+			if material and material.resource_name == "bark":
+				mesh.surface_set_material(i, _wood)
 
 
 # --- Roots ----------------------------------------------------------------------------------------------------
@@ -378,7 +401,8 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			var along := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
 			var across := along.orthogonal()
 			var t := float(i) / (pts.size() - 1)
-			var half: float = lerpf(float(vein.w0), float(vein.w1), t) * 0.55
+			# Thin away to nothing under the landing: it is the ship's, and nothing lies across it.
+			var half: float = lerpf(float(vein.w0), float(vein.w1), t) * 0.5 * smoothstep(9.0, 26.0, p.length())
 			if i > 0:
 				run += p.distance_to(pts[i - 1])
 			if mesh == null or i % 12 == 0:
@@ -395,10 +419,10 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			for k in 3:
 				var q := p + across * (k - 1) * half
 				var h := layout.terrain_at(q.x, q.y)
-				var raised := 0.02 + (half * 0.24 if k == 1 else 0.0)
+				var raised := 0.02 + (half * 0.14 if k == 1 else 0.0)
 				# Where a root lies over it, the vein goes under it.
 				var sunk: bool = h - RootsPlan.floor_at(plan, q.x, q.y) > 0.8
-				var lift := -1.0 if sunk else raised
+				var lift := -1.0 if sunk or half < 0.02 else raised
 				mesh.add(Vector3(q.x, h + lift, q.y), (Vector3.UP + Vector3(across.x, 0.0, across.y) * (k - 1) * 0.7).normalized(),
 					Vector3.RIGHT, 1.0, Vector2(k * 0.5, run), Color(glow, 0.0, 0.0))
 			if i > 0:
