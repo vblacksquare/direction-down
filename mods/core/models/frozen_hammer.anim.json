@@ -1,0 +1,85 @@
+{
+	"version": 1,
+	"vertices": 2835,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 164,
+	"data": "frozen_hammer.vat",
+	"bounds": {
+		"position": [
+			-1.1065,
+			-2.3019,
+			-1.5271
+		],
+		"size": [
+			2.7491,
+			4.6347,
+			3.8888
+		]
+	},
+	"height": 1.9964,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 45,
+			"fps": 14.0625,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 45,
+			"frames": 12,
+			"fps": 20.689655172413794,
+			"loop": true,
+			"speed": 1.539
+		},
+		"attack": {
+			"start": 57,
+			"frames": 28,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"slam": {
+			"start": 85,
+			"frames": 38,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 123,
+			"frames": 22,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 145,
+			"frames": 19,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.62,
+			"position": [
+				0.18,
+				0.3,
+				-1.3
+			]
+		},
+		"slam": {
+			"clip": "slam",
+			"time": 1.1,
+			"position": [
+				0.0,
+				0.2,
+				-1.42
+			]
+		}
+	}
+}

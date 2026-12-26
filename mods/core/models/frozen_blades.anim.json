@@ -1,0 +1,69 @@
+{
+	"version": 1,
+	"vertices": 2889,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 143,
+	"data": "frozen_blades.vat",
+	"bounds": {
+		"position": [
+			-2.1238,
+			-2.5413,
+			-3.0038
+		],
+		"size": [
+			4.2476,
+			6.0075,
+			5.105
+		]
+	},
+	"height": 2.9035,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 50,
+			"fps": 13.88888888888889,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 50,
+			"frames": 11,
+			"fps": 23.913043478260867,
+			"loop": true,
+			"speed": 6.944
+		},
+		"attack": {
+			"start": 61,
+			"frames": 30,
+			"fps": 24.166666666666668,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 91,
+			"frames": 25,
+			"fps": 24.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 116,
+			"frames": 27,
+			"fps": 23.636363636363633,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.42,
+			"position": [
+				0.0,
+				1.2,
+				-1.3
+			]
+		}
+	}
+}
