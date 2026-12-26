@@ -87,10 +87,12 @@ var pounce := 0.0
 ## Not empty: a boss, never rolled by the director (BossFight brings it when the boss point is activated).
 ## {"phases": [{"below": share of health the phase starts under, "items": {item id: copies}, "name_key"}],
 ## "health_per_player", "health_per_difficulty": extra health per further player / point of difficulty,
+## "health_difficulty_power": those points above 1 are taken to this power first (1),
 ## "arrival": EnemyAttackDef id of the blow it arrives with, "director_rate": the director's pace meanwhile,
 ## "finale": what its death leads to, "victory" or "evacuation" (hook "finale.start"), "evacuation": changes to
 ## Evacuation.defaults, "line_key": the line shown as it arrives, "arrival_tide" and a phase's "tide": where it calls
 ## the sea (BossFight.tide_height), "drops": {item id: copies each living player gets when it dies},
+## "chains": {attack id: [the attacks it goes on with after that one, almost without a rest]} (BossMind),
 ## "mini": true for a mini-boss, "sleeps": {"planet", "clip", "wake", "every"}: at that planet's point, while a solid
 ## marked {"sleeper": id, "at": point} stands, its figure lies there (BossView), and the arrival begins with the clip "wake"}
 ## A mini-boss is bought by the director and guards camps like any enemy; wherever it appears it begins a fight of its

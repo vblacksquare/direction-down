@@ -212,7 +212,8 @@ func _players() -> int:
 func _spawn() -> void:
 	var from := data()
 	var players := _players()
-	var mult := (1.0 + float(from.get("health_per_difficulty", 0.0)) * maxf(world.difficulty - 1.0, 0.0)) \
+	var harder := pow(maxf(world.difficulty - 1.0, 0.0), float(from.get("health_difficulty_power", 1.0)))
+	var mult := (1.0 + float(from.get("health_per_difficulty", 0.0)) * harder) \
 		* (1.0 + float(from.get("health_per_player", 0.0)) * (players - 1)) * health_mult
 	# The boss point's boss comes where the point is now: the call may have come while the last level still stood.
 	if id == 0:

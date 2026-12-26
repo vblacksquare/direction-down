@@ -126,7 +126,7 @@ func _treant() -> void:
 	api.enemy({
 		"id": "rotten_treant",
 		"tracks": "treant_track",
-		"health": 3000.0,
+		"health": 4500.0,
 		"speed": 2.7,
 		"behavior": _walk,
 		"attack_range": 4.0,  # how near it comes
@@ -150,7 +150,15 @@ func _treant() -> void:
 			"default": true,
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"treant_swipe_right": ["treant_swipe_left", "treant_slam"],
+				"treant_swipe_left": ["treant_swipe_right", "treant_slam"],
+				"treant_vines": ["treant_slam", "treant_spit"],
+				"treant_spit": ["treant_vines", "treant_slam"],
+			},
 			"arrival": "treant_arrival",
 			"call": "boss_call",
 			"roar": "treant_roar",

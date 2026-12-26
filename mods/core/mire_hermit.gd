@@ -143,7 +143,7 @@ func _hermit() -> void:
 	api.enemy({
 		"id": ID,
 		"faction": Fauna.FACTION,
-		"health": 3200.0,
+		"health": 4800.0,
 		"speed": 3.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -168,7 +168,14 @@ func _hermit() -> void:
 				{"below": GUTTED, "items": {"mire_hermit_lamp": 1}, "name_key": "PHASE_MIRE_HERMIT_LIGHT"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"mire_hermit_timber": ["mire_hermit_lunge", "mire_hermit_bog"],
+				"mire_hermit_bog": ["mire_hermit_lunge", "mire_hermit_lights"],
+				"mire_hermit_lights": ["mire_hermit_bog", "mire_hermit_timber"],
+			},
 			"arrival": "mire_hermit_arrival",
 			"roar": "mire_hermit_roar",
 			"line_key": "ENEMY_MIRE_HERMIT_LINE",
@@ -278,7 +285,7 @@ static func _aim_lane(world: World, t: Dictionary) -> void:
 	var size := float(t.size)
 	var from: Vector3 = t.points[0]
 	var near := INF
-	for target: Array in world.alive_player_targets():
+	for target: Array in world.enemy_attacks.aims_at():
 		var feet: Vector3 = target[1]
 		near = minf(near, Vector2(feet.x - from.x, feet.z - from.z).length())
 	t.values.length = float(t.values.length) * size
@@ -326,7 +333,7 @@ static func _aim_behind(world: World, t: Dictionary) -> void:
 static func _aim_bursts(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 3 + targets.size() / 2:
@@ -340,7 +347,7 @@ static func _aim_bursts(world: World, t: Dictionary) -> void:
 static func _aim_wisps(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	for target: Array in targets:
 		points.append(target[1])
 	for i in clampi(6 - points.size(), 2, 4):

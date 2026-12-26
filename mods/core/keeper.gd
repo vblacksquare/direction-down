@@ -158,7 +158,7 @@ func _items() -> void:
 func _keeper() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 3300.0,
+		"health": 5000.0,
 		"speed": 2.6,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -186,7 +186,15 @@ func _keeper() -> void:
 					"tide": {"above": DEAD_WATER, "seconds": 5.0}},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"keeper_anchor": ["keeper_claw", "keeper_maelstrom"],
+				"keeper_claw": ["keeper_spout"],
+				"keeper_spout": ["keeper_anchor", "keeper_flares"],
+				"keeper_surge": ["keeper_spout", "keeper_flares"],
+			},
 			"arrival": "keeper_arrival",
 			# The sea draws back before it rises.
 			"arrival_tide": {"low": true, "seconds": 3.0},
@@ -235,7 +243,7 @@ static func _lanes(telegraph: Dictionary) -> Array:
 ## A lane towards each of one player in three, those nearest first.
 static func _aim_lanes(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	targets.sort_custom(func(a: Array, b: Array) -> bool:
 		return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
 	var back := Basis(Vector3.UP, float(t.yaw)).inverse()
@@ -254,7 +262,7 @@ static func _aim_lanes(world: World, t: Dictionary) -> void:
 static func _aim_spouts(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 2 + targets.size() / 2:

@@ -14,7 +14,7 @@ const Shots := preload("shots.gd")
 const HURL := "warband_hurl"
 
 ## extra: attacks it has only here. stance: metres at which one of ordinary size likes to stand. chains: attack -> what goes well right
-## after it. against: hero -> attack -> how much more (or less) it is worth against them.
+## after it, instead of what EnemyDef.boss "chains" says of that attack. against: hero -> attack -> how much more (or less) it is worth against them.
 const NATURES := {
 	# Slow, long arms, and the forest obeys it: it drives the hero together with roots and slams.
 	"rotten_treant": {"extra": ["warband_roots", "warband_boulders"], "stance": 5.0,
@@ -111,6 +111,7 @@ func phase(ctx: Dictionary) -> void:
 			list.append(id)
 	var head := _head(e, slot)
 	head.attacks = list
+	head.chains = (e.defs[e.etype[slot]].boss.get("chains", {}) as Dictionary).merged(_nature(ctx.def_id).get("chains", {}), true)
 	ctx.attacks = []
 
 
@@ -142,7 +143,7 @@ func act(turn: EnemyTurn) -> bool:
 	if pick == "":
 		head.pause = LOOK
 	elif turn.cast(pick):
-		_begun(head, nature, pick)
+		_begun(head, pick)
 	else:
 		head.refused[pick] = turn.world.run_time + REFUSED
 		head.pause = 0.0
@@ -199,7 +200,7 @@ func hurt(ctx: Dictionary) -> void:
 func _choose(turn: EnemyTurn, head: Dictionary, nature: Dictionary, foe: Foe) -> String:
 	var world := turn.world
 	var against: Dictionary = (nature.get("against", {}) as Dictionary).get(foe.player.character, {})
-	var links: Array = (nature.get("chains", {}) as Dictionary).get(head.last, []) if int(head.links) < LINKS else []
+	var links: Array = (head.chains as Dictionary).get(head.last, []) if int(head.links) < LINKS else []
 	var scores := {}
 	for id: String in head.attacks:
 		var def: EnemyAttackDef = Content.enemy_attacks.get(id)
@@ -213,12 +214,23 @@ func _choose(turn: EnemyTurn, head: Dictionary, nature: Dictionary, foe: Foe) ->
 		if id != head.last and id in links:
 			score += LINK
 		scores[id] = score + world.rng.randf() * WHIM
-	var ctx := {"world": world, "enemy": turn.enemy, "player": {"kind": "player", "id": foe.peer}, "last": head.last, "scores": scores}
-	Hooks.emit("warband.boss", ctx)
+	if scores.is_empty():
+		return ""
+	var targets := {}
+	for id: String in scores:
+		targets[id] = foe.peer
+	# The same question BossMind asks for a boss without a head.
+	var ctx := {"world": world, "enemy": turn.enemy, "def_id": world.enemies.defs[world.enemies.etype[turn.enemy]].id,
+		"last": head.last, "scores": scores, "targets": targets}
+	Hooks.emit("boss.choose", ctx)
 	var best := ""
 	for id: String in ctx.scores:
-		if best == "" or float(ctx.scores[id]) > float(ctx.scores[best]):
+		if float(ctx.scores[id]) > (float(ctx.scores[best]) if best != "" else 0.0):
 			best = id
+	var meant := int(ctx.targets.get(best, foe.peer))
+	if meant != foe.peer and mind.foes.has(meant):
+		head.prey = meant
+		head.prey_until = world.run_time + KEEPS
 	return best
 
 
@@ -278,8 +290,8 @@ func _learnt(head: Dictionary, id: String) -> float:
 	return LEARNS.x + LEARNS.y * (float(tally[1]) + 1.0) / (float(tally[0]) + 2.0)
 
 
-func _begun(head: Dictionary, nature: Dictionary, id: String) -> void:
-	var linked: bool = id in (nature.get("chains", {}) as Dictionary).get(head.last, []) and int(head.links) < LINKS
+func _begun(head: Dictionary, id: String) -> void:
+	var linked: bool = id in (head.chains as Dictionary).get(head.last, []) and int(head.links) < LINKS
 	head.links = int(head.links) + 1 if linked else 0
 	var tally: Array = head.tally.get(id, [0, 0])
 	tally[0] += 1
@@ -289,7 +301,7 @@ func _begun(head: Dictionary, nature: Dictionary, id: String) -> void:
 	head.count = int(head.count) + 1
 	head.used[id] = head.count
 	var share := PAUSE
-	if (nature.get("chains", {}) as Dictionary).has(id):
+	if (head.chains as Dictionary).has(id):
 		share = LINK_PAUSE if head.links < LINKS else BREATHER
 	head.pause = Dials.of("enemy_attack_pause") * share
 
@@ -454,6 +466,6 @@ static func _nature(id: String) -> Dictionary:
 static func _head(e: EnemyWorld, slot: int) -> Dictionary:
 	var memory := e.memories[slot]
 	if not memory.has("warband_boss"):
-		memory.warband_boss = {"attacks": [], "last": "", "links": 0, "pause": FIRST, "prey": 0, "prey_until": 0.0, "tally": {},
+		memory.warband_boss = {"attacks": [], "chains": {}, "last": "", "links": 0, "pause": FIRST, "prey": 0, "prey_until": 0.0, "tally": {},
 			"counted": "", "refused": {}, "wrath": {}, "count": 0, "used": {}}
 	return memory.warband_boss

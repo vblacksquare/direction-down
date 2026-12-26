@@ -223,7 +223,7 @@ func _items() -> void:
 func _guardian() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4300.0,
+		"health": 6500.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 7.0,
@@ -258,7 +258,20 @@ func _guardian() -> void:
 						"guardian_erupt", "guardian_vault"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 0.5,
+			"health_per_difficulty": 1.5,
+			"health_difficulty_power": 1.3,
+			# What it goes on with after an attack (BossMind).
+			"chains": {
+				"guardian_fissure": ["guardian_leap", "guardian_hammer"],
+				"guardian_leap": ["guardian_lash"],
+				"guardian_hurl": ["guardian_fissure", "guardian_leap"],
+				"guardian_toll": ["guardian_masonry"],
+				"guardian_masonry": ["guardian_vault"],
+				"guardian_vault": ["guardian_flail", "guardian_quake"],
+				"guardian_coals": ["guardian_erupt", "guardian_vault"],
+				"guardian_erupt": ["guardian_vault", "guardian_quake"],
+				"guardian_quake": ["guardian_erupt"],
+			},
 			"arrival": "guardian_arrival",
 			"roar": "guardian_roar",
 			"music": "boss_guardian",
@@ -363,7 +376,7 @@ static func _cracks(telegraph: Dictionary) -> Array:
 ## A crack towards each of the players, up to five, and more to the sides until there are three.
 static func _aim_cracks(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	targets.sort_custom(func(a: Array, b: Array) -> bool:
 		return from.distance_squared_to(a[1]) < from.distance_squared_to(b[1]))
 	var back := Basis(Vector3.UP, float(t.yaw)).inverse()
@@ -390,7 +403,7 @@ static func _aim_cracks(world: World, t: Dictionary) -> void:
 static func _aim_blocks(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 3 + targets.size() / 2:
@@ -404,7 +417,7 @@ static func _aim_blocks(world: World, t: Dictionary) -> void:
 static func _aim_bursts(world: World, t: Dictionary) -> void:
 	var from: Vector3 = t.points[0]
 	var points: Array = []
-	var targets := world.alive_player_targets()
+	var targets := world.enemy_attacks.aims_at()
 	for target: Array in targets:
 		points.append(_ground(world, target[1]))
 	for i in 5:

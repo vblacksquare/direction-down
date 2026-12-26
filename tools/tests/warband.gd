@@ -696,7 +696,8 @@ func _check_boss_places() -> void:
 			var heard := _hits_in_fight(id, with == 1)
 			hits[with] = heard
 		_check("%s hits a hero who runs in circles %d times in a minute, %d with the modifier" % [id, hits[1], hits[0]],
-			hits[1] > hits[0], true)
+			# Without their heads bosses lead their blows too (BossMind): these need not hit more, only as well.
+			hits[1] >= hits[0] * 0.8, true)
 
 
 func _check_boss_chain() -> void:
@@ -711,10 +712,10 @@ func _check_boss_chain() -> void:
 		asked[0] += 1
 		for a: String in ctx.scores:
 			ctx.scores[a] = 1.0 if a == "guardian_hammer" else 0.0
-	Hooks.on("warband.boss", on_boss)
+	Hooks.on("boss.choose", on_boss)
 	var only := _fight("guardian", "navij", 5.0, 12.0)
 	_check("a mod may choose for it (%s)" % only, asked[0] > 0 and only.has("guardian_hammer"), true)
-	Hooks.off("warband.boss", on_boss)
+	Hooks.off("boss.choose", on_boss)
 
 
 ## Every boss of the game, in every phase, against every hero, without a script error or a boss that does nothing.
