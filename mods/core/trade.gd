@@ -145,7 +145,7 @@ static func _tradable(p: Player, item_id: String) -> bool:
 
 
 static func _exchange_choices(world: World, p: Player, object: Dictionary) -> Array:
-	var price := world.objects.cost_of(object)
+	var price := world.objects.cost_of(object, p)
 	var rows: Array = []
 	for item_id: String in p.items:
 		if _tradable(p, item_id):
@@ -157,7 +157,7 @@ static func _exchange_choices(world: World, p: Player, object: Dictionary) -> Ar
 static func _exchange(world: World, p: Player, object: Dictionary, key: Variant) -> Dictionary:
 	if typeof(key) != TYPE_STRING or not _tradable(p, key):
 		return {"error": "HUD_TRADE_GONE"}
-	var price := world.objects.cost_of(object)
+	var price := world.objects.cost_of(object, p)
 	if p.gold < price:
 		return {"error": "HUD_NOT_ENOUGH_GOLD"}
 	var def := MapObjects.def_of(object)
@@ -176,9 +176,9 @@ static func _exchange(world: World, p: Player, object: Dictionary, key: Variant)
 	return {"item": got, "cost": price, "gave": key}
 
 
-static func _exchange_hint(world: World, _p: Player, object: Dictionary) -> String:
+static func _exchange_hint(world: World, p: Player, object: Dictionary) -> String:
 	var def := MapObjects.def_of(object)
-	return Describe.t("TRADE_EXCHANGER_HINT") % [_title(def), world.objects.cost_of(object), _left(def, object)]
+	return Describe.t("TRADE_EXCHANGER_HINT") % [_title(def), world.objects.cost_of(object, p), _left(def, object)]
 
 
 static func _exchange_report(_world: World, _p: Player, _object: Dictionary, result: Dictionary) -> Array:

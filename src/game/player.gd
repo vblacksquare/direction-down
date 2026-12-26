@@ -64,6 +64,9 @@ var stats: Dictionary = {}
 var hp := 100.0
 var mana := 50.0
 var gold := 0.0
+## Object group (or id) -> how many of it this player has paid gold for in this run (MapObjects.bought_key). Kept by the
+## server; the clients are told at every change (World.send_bought).
+var bought: Dictionary = {}
 ## The hero's own level in this run and the experience towards the next one (Experience).
 var hero_level := 1
 ## Server: the levels gained on the planet of stage `planet_stage`, which its limit counts (Experience).
@@ -443,7 +446,7 @@ func save_state() -> Dictionary:
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
-		"planet_levels": planet_levels, "planet_stage": planet_stage,
+		"planet_levels": planet_levels, "planet_stage": planet_stage, "bought": bought.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
 
@@ -459,6 +462,7 @@ func restore_state(state: Dictionary) -> void:
 	xp = state.get("xp", 0.0)
 	choices = state.get("choices", 0)
 	planet_levels = state.get("planet_levels", 0)
+	bought = state.get("bought", {}).duplicate()
 	planet_stage = state.get("planet_stage", 0)
 	offer = state.get("offer", []).duplicate()
 	put_aside = state.get("put_aside", {}).duplicate()

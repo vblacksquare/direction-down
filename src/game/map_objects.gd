@@ -18,6 +18,8 @@ const PAST_BODY := 0.6
 const SKIN := 0.1
 ## The most of its health a player can be asked for.
 const HEALTH_SHARE_MAX := 0.9
+## The power of the difficulty that prices and what containers pay grow by (MapObjectDef.price_difficulty).
+const PRICE_POWER := 1.25
 
 ## While spawn() fills the map; ids added or removed that are about to be sent.
 var _spawning := false
@@ -43,8 +45,20 @@ func _init(p_world: World) -> void:
 
 
 ## A price or an amount of currency at this difficulty.
-static func price(base: float, difficulty: float) -> int:
-	return roundi(base * pow(difficulty, 1.25))
+static func price(base: float, difficulty: float, power: float = PRICE_POWER) -> int:
+	return roundi(base * pow(difficulty, power))
+
+
+## What a player's paid uses are counted under (Player.bought): the object's group, or its id if it has none.
+static func bought_key(def: MapObjectDef) -> String:
+	return def.group if def.group != "" else def.id
+
+
+## How many times its price is for `p`, by what they have bought of its group (MapObjectDef.price_growth).
+static func growth(def: MapObjectDef, p: Player) -> float:
+	if p == null or def.price_growth == 0.0:
+		return 1.0
+	return maxf(1.0 + def.price_growth * Dials.of("price_growth_scale") * int(p.bought.get(bought_key(def), 0)), 0.0)
 
 
 static func def_of(object: Dictionary) -> MapObjectDef:
@@ -57,9 +71,11 @@ static func use_range(object: Dictionary) -> float:
 	return def.use_range() if def else RANGE
 
 
-func cost_of(object: Dictionary) -> int:
+## The gold (or currency) `object` asks of `p` before hooks; without a player, of one who has bought nothing.
+func cost_of(object: Dictionary, p: Player = null) -> int:
 	var def := def_of(object)
-	return price(def.cost * pow(def.cost_growth, int(object.get("tries", 0))), world.difficulty)
+	return price(def.cost * pow(def.cost_growth, int(object.get("tries", 0))) * growth(def, p), world.difficulty,
+		def.price_difficulty)
 
 
 ## The share of its current health (0..1) the next try asks of a player.
@@ -310,7 +326,7 @@ func _update(o: Dictionary) -> void:
 ## What `object` costs `p`: {"currency" ("" gold), "price"}. Both sides ask; hook "object.price" may change it.
 func price_of(p: Player, object: Dictionary) -> Dictionary:
 	var def := def_of(object)
-	var out := {"currency": def.currency, "price": cost_of(object)}
+	var out := {"currency": def.currency, "price": cost_of(object, p)}
 	if Hooks.has_handlers("object.price"):
 		var ctx := {"world": world, "player": p, "object": object, "def_id": def.id, "currency": out.currency,
 			"price": out.price}
@@ -343,6 +359,13 @@ func _pay(p: Player, object: Dictionary, currency: String, price: int) -> bool:
 		else:
 			world.currencies.spend(who, ctx.currency, owed[who])
 	return true
+
+
+## Server: one more paid for in gold: the prices of its group may rise for this player, whose clients are told.
+func _count_bought(p: Player, def: MapObjectDef) -> void:
+	var key := bought_key(def)
+	p.bought[key] = int(p.bought.get(key, 0)) + 1
+	world.send_bought(p)
 
 
 func _place(def: MapObjectDef) -> void:
@@ -402,7 +425,7 @@ func use(p: Player, object: Dictionary) -> void:
 		return
 	var def := def_of(object)
 	var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "id": object.id,
-		"def_id": def.id, "position": object.pos, "cost": cost_of(object),
+		"def_id": def.id, "position": object.pos, "cost": cost_of(object, p),
 		"gold": price(def.gold, world.difficulty), "rarities": def.rarities.duplicate(),
 		"health": health_share(object), "chance": def.chance, "item_chance": def.item_chance, "cancel": false}
 	Hooks.emit("object.use", ctx)
@@ -427,6 +450,8 @@ func use(p: Player, object: Dictionary) -> void:
 		world.push_event(["msg", p.peer_id, refusal])
 		return
 	p.hp -= health
+	if asked.currency == "" and int(ctx.cost) > 0:
+		_count_bought(p, def)
 	object["tries"] = int(object.get("tries", 0)) + 1
 	if def.deferred:
 		object["busy"] = true
@@ -549,6 +574,8 @@ func choose(p: Player, id: int, key: Variant) -> String:
 		_spend(object, def)
 	refresh(object)
 	result.merge({"won": true, "cost": 0, "health": 0, "gold": 0, "item": "", "spent": object.used})
+	if def.currency == "" and int(result.cost) > 0:
+		_count_bought(p, def)
 	print("[server] %s chose at %s (cost %d, item %s)" % [p.player_name, def.id, result.cost, result.item])
 	_report(p, object, def, result)
 	ctx.merge({"cost": result.cost, "item": result.item, "won": true}, true)

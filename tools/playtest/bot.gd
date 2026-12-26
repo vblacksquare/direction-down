@@ -381,7 +381,7 @@ func _wanted_goal() -> Dictionary:
 	var loot := _loot(here, INF) if leader == p or not leader else _loot(leader.position, 30.0)
 	if boss.stage == "idle" and GameModeDef.now().boss:
 		var ready := on_planet >= float(team.boss_after)
-		if not ready and on_planet >= 210.0 and loot.is_empty() and p.gold < world.objects.price(25.0, world.difficulty):
+		if not ready and on_planet >= 210.0 and loot.is_empty() and p.gold < world.objects.cost_of({"kind": "chest_small"}, p):
 			ready = true
 		if (ready and health > 0.5) or on_planet > float(team.boss_after) + 180.0:
 			return _goal("boss", boss.point(), "boss")
@@ -469,7 +469,7 @@ func _loot(around: Vector3, reach: float) -> Dictionary:
 		if d > reach:
 			continue
 		var def := MapObjects.def_of(o)
-		var cost := world.objects.cost_of(o)
+		var cost := world.objects.cost_of(o, p)
 		# How far it is worth going for: the score is the distance, less what draws one there.
 		var score := d + absf(o.pos.y - p.position.y) * 4.0
 		if def.group == "chest":

@@ -152,7 +152,8 @@ func _check_chests() -> void:
 	var forced := func(ctx: Dictionary) -> void: ctx.item = "blood_circuit"
 	Hooks.on("chest.roll", forced)
 	_object("chest_rare", Vector3(0.0, 0.0, -1.0))
-	a.gold = 100.0
+	# One chest is bought already, so the rare one asks more than its first price.
+	a.gold = 200.0
 	_world.player_interact(a)
 	_take_landed(a)
 	_check("chest.roll can force the item", a.items.get("blood_circuit", 0) > 0, true)

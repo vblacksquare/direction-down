@@ -231,7 +231,8 @@ const LIST := {
 	}],
 	"MapObjects": ["res://src/game/map_objects.gd", "`world.objects`", {
 		"list": "Id -> {id, pos, kind, used}", "add": "Server: places one, at any time",
-		"nearest": "The nearest unused one, or {}", "cost_of": "", "strike_ray": "Server: a player's hit breaks what is on the line",
+		"nearest": "The nearest unused one, or {}", "strike_ray": "Server: a player's hit breaks what is on the line",
+		"cost_of": "The price of an object, before hooks; since API 1.30 `cost_of(object, player)` is that player's",
 		"health_share": "The share of current health the next try asks", "health_price": "... and the points of it",
 		"complete": "Server: hands out the reward of a deferred deal", "refresh": "Server: sends an object's `state` to the clients",
 		"tell": "Server: a short line on one player's screen, or everyone's",

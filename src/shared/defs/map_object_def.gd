@@ -18,9 +18,14 @@ var count := 0
 ## Callable(level: Level, rng: RandomNumberGenerator) -> Variant (Vector3, or null to leave it out).
 var placement: Variant = "ground"
 var high_share := 0.35
-## Price and currency at difficulty 1; both grow with difficulty along one curve (MapObjects.price).
-## The currency is shared between the living players.
+## Price and currency at difficulty 1; both grow with difficulty along one curve (MapObjects.price), the price along its
+## own where `price_difficulty` says so. The currency is shared between the living players.
 var cost := 0.0
+## The power of the difficulty the price grows by; `gold` always grows by MapObjects.PRICE_POWER.
+var price_difficulty := MapObjects.PRICE_POWER
+## Share of the price added for every object of its group (without a group: of its id) the player has already paid
+## gold for in this run, times the rule "price_growth_scale". Each player has a count and a price of their own.
+var price_growth := 0.0
 ## The currency `cost` is in (CurrencyDef id); "": gold.
 var currency := ""
 ## Where it is placed by itself: PlanetDef ids ("" the first planet) and GameModeDef ids; [] for every one.
@@ -133,6 +138,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	placement = d.get("placement", "ground")
 	high_share = float(d.get("high_share", 0.35))
 	cost = float(d.get("cost", 0.0))
+	price_difficulty = float(d.get("price_difficulty", MapObjects.PRICE_POWER))
+	price_growth = float(d.get("price_growth", 0.0))
 	currency = str(d.get("currency", ""))
 	planets = d.get("planets", [])
 	modes = d.get("modes", [])

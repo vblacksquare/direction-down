@@ -101,7 +101,8 @@ static func enemy_items(difficulty: float) -> float:
 	return chance * int(difficulty * Dials.of("enemy_item_rolls_per_difficulty"))
 
 
-## Prices and what containers pay, next to difficulty 1 (MapObjects.price).
+## Prices and what containers pay, next to difficulty 1 (MapObjects.price). Chests keep a curve of their own
+## (MapObjectDef.price_difficulty), so the tooltip names shops and altars.
 static func prices(difficulty: float) -> float:
 	return pow(difficulty, 1.25)
 

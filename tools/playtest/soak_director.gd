@@ -422,7 +422,7 @@ func _open_chests() -> void:
 				continue
 			taken[o.id] = true
 			p.teleport(o.pos + Vector3(1.2, 0.5, 0.0))
-			p.gold += float(world.objects.cost_of(o)) + 1.0
+			p.gold += float(world.objects.cost_of(o, p)) + 1.0
 			world.objects.use(p, o)
 			break
 

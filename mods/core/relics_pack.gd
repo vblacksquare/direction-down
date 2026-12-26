@@ -425,7 +425,10 @@ static func _coins(t: ItemTriggers.Trigger) -> void:
 	if p == null or t.killed or (t.coef < 1.0 and t.world.rng.randf() >= t.coef):
 		return
 	var cost := MapObjects.price(t.value("cost"), t.world.difficulty)
-	if p.gold < MapObjects.price(t.value("keep"), t.world.difficulty) + cost:
+	var keep := MapObjects.price(t.value("keep"), t.world.difficulty)
+	if Content.map_objects.has("chest_small"):
+		keep = maxi(keep, t.world.objects.cost_of({"kind": "chest_small"}, p))
+	if p.gold < keep + cost:
 		return
 	p.gold -= cost
 	t.show("shards", t.world.ref_pos(t.target), {"targets": [], "color": COLOR})

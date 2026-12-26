@@ -374,8 +374,8 @@ Client: visual effects by id, see `api.vfx`.
 | `var list: Dictionary` | Id -> {id, pos, kind, used} |
 | `func add(kind: String, pos: Vector3) -> int` | Server: places one, at any time |
 | `func nearest(pos: Vector3, max_dist: float = 0.0) -> Dictionary` | The nearest unused one, or {} |
-| `func cost_of(object: Dictionary) -> int` |  |
 | `func strike_ray(p: Player, from: Vector3, to: Vector3) -> void` | Server: a player's hit breaks what is on the line |
+| `func cost_of(object: Dictionary, p: Player = null) -> int` | The price of an object, before hooks; since API 1.30 `cost_of(object, player)` is that player's |
 | `static func health_share(object: Dictionary) -> float` | The share of current health the next try asks |
 | `static func health_price(hp: float, share: float) -> float` | ... and the points of it |
 | `func complete(object: Dictionary, p: Player = null) -> void` | Server: hands out the reward of a deferred deal |
