@@ -89,6 +89,112 @@ func _bark_pieces(level: Level) -> void:
 				mesh.surface_set_material(i, _wood)
 
 
+# --- The device -----------------------------------------------------------------------------------------------
+
+## A knot of the root: strands that wind up round a swollen heart, cold light in every crack, and a faint glow about it.
+func knot() -> Node3D:
+	_materials()
+	var node := Node3D.new()
+	var into := _Skins.new()
+	var low := func(_at: Vector3) -> float: return 0.0
+	for k in 6:
+		var spine := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for i in 11:
+			var t := i / 10.0
+			var a := TAU * k / 6.0 + t * 2.6
+			var out := 2.6 * (1.0 - t) * (1.0 - t) + sin(t * PI) * 1.25 + 0.15
+			spine.append(Vector3(cos(a) * out, -0.35 + t * 3.1, sin(a) * out))
+			radii.append(lerpf(0.42, 0.06, t))
+		_tube(into, spine, radii, 9, 700 + k * 13, 1.0, low, 0.0)
+	into.commit(node, _bark, true)
+	# The heart between the strands: what is seen from across a clearing.
+	var heart := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.72
+	ball.height = 2.0
+	ball.radial_segments = 9
+	ball.rings = 6
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(0.04, 0.09, 0.11)
+	glow.emission_enabled = true
+	glow.emission = Color(0.3, 0.68, 1.0)
+	glow.emission_energy_multiplier = 0.9
+	ball.material = glow
+	heart.mesh = ball
+	heart.position = Vector3(0.0, 1.15, 0.0)
+	heart.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(heart)
+	var breath := heart.create_tween().set_loops()
+	breath.tween_property(glow, "emission_energy_multiplier", 1.5, 1.8).set_trans(Tween.TRANS_SINE)
+	breath.tween_property(glow, "emission_energy_multiplier", 0.7, 2.2).set_trans(Tween.TRANS_SINE)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.45, 0.8, 1.0)
+	light.light_energy = 2.0
+	light.omni_range = 11.0
+	light.position = Vector3(0.0, 1.8, 0.0)
+	node.add_child(light)
+	return node
+
+
+## What is left of a knot: stumps of its strands, dark. Breaking is heard if it happened just now.
+func broken_knot(entity: Dictionary) -> Node3D:
+	_materials()
+	var node := Node3D.new()
+	var into := _Skins.new()
+	var low := func(_at: Vector3) -> float: return 0.0
+	for k in 7:
+		var a := TAU * k / 7.0 + 0.3
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var tall := 0.5 + 0.9 * float(k * 5 % 7) / 7.0
+		_tube(into, PackedVector3Array([dir * 1.9 + Vector3(0, -0.3, 0), dir * 1.15 + Vector3(0, tall * 0.55, 0),
+			dir * (0.9 + 0.5 * tall) + Vector3(0, tall, 0)]), PackedFloat32Array([0.48, 0.3, 0.06]), 8, 900 + k, 0.0, low, 0.0)
+	into.commit(node, _bark, true)
+	var state: Dictionary = entity.get("state", {})
+	var at := float(state.get("at", -1000.0))
+	node.ready.connect(func() -> void:
+		var world := _world_of(node)
+		if world and world.run_time - at < 3.0:
+			Sfx.play_at("knot_break", node.global_position + Vector3.UP)
+			Sfx.play_at("root_groan", node.global_position + Vector3.UP * 3.0))
+	return node
+
+
+static func _world_of(node: Node) -> World:
+	var up := node.get_parent()
+	while up and not up is World:
+		up = up.get_parent()
+	return up as World
+
+
+## A third of the living wood across the hollow's door, for a solid `size` large (the origin is its middle).
+func door(part: int, size: Vector3) -> Node3D:
+	_materials()
+	var node := Node3D.new()
+	var into := _Skins.new()
+	var low := func(_at: Vector3) -> float: return -100.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9100 + part
+	var half := size.x * 0.5 + 0.5
+	# Thick strands that cross the opening, then thinner ones wound over them.
+	for k in 7:
+		var thick := rng.randf_range(0.5, 0.72) if k < 4 else rng.randf_range(0.14, 0.3)
+		var from := size.y * (rng.randf_range(-0.36, 0.36) if k >= 4 else (k - 1.5) * 0.25)
+		var to := size.y * rng.randf_range(-0.38, 0.38)
+		var deep := rng.randf_range(-0.25, 0.25) if k < 4 else 0.62 * (1.0 if k % 2 == 0 else -1.0)
+		var phase := rng.randf() * TAU
+		var spine := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for i in 9:
+			var t := i / 8.0
+			spine.append(Vector3(lerpf(-half, half, t), lerpf(from, to, t) + sin(t * 7.0 + phase) * 0.28,
+				deep + sin(t * 5.0 + phase) * 0.22))
+			radii.append(thick * (1.0 + 0.3 * sin(t * 9.0 + phase)))
+		_tube(into, spine, radii, 9, 9100 + part * 31 + k, 1.0 if k >= 4 else 0.55, low, 0.0)
+	into.commit(node, _bark, true)
+	return node
+
+
 # --- Roots ----------------------------------------------------------------------------------------------------
 
 ## A root of the plan: its line rounded off, lifted onto the floor and given a skin.

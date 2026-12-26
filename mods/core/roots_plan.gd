@@ -125,6 +125,8 @@ static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 		high = maxf(high, h)
 		low = minf(low, h)
 	_bar_disc(layout, barred, plan.door, 9.0)
+	# Nothing of the run inside the hollow either.
+	_bar_disc(layout, barred, (plan.door as Vector2) - (plan.facing as Vector2) * HOLLOW_DEPTH * 0.5, 9.0)
 	for knot: Vector2 in plan.knots:
 		_bar_disc(layout, barred, knot, 4.0)
 	layout.barred = barred
@@ -244,14 +246,17 @@ static func _roofs(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	var heart: Vector2 = plan.heart
 	var facing: Vector2 = plan.facing
 	var floor_y := float(plan.heart_floor)
-	# Over the hollow, from its back to its door: flat slices, as the hollow may lie at any angle.
-	var v := HEART_RADIUS - HOLLOW_DEPTH + 1.0
-	# Not past the door: what draws the living wood over the hollow ends there.
-	while v <= DOOR_AT - 1.2:
+	# Over the hollow, from its back to its door: flat slices, as the hollow may lie at any angle. They are square to
+	# the world, so each is wide enough to close the gaps to its neighbours however the hollow is turned.
+	var from := HEART_RADIUS - HOLLOW_DEPTH + 1.0
+	# Barely past the door: what draws the living wood over the hollow ends there.
+	var to := DOOR_AT - 1.7
+	var slices := ceili((to - from) / 2.6) + 1
+	for i in slices:
+		var v := lerpf(from, to, float(i) / (slices - 1))
 		for u: float in [-3.2, 0.0, 3.2]:
 			var at := heart + facing * v + facing.orthogonal() * u
-			layout.add_box(Vector3(at.x, floor_y + DOOR_HEIGHT + 1.4, at.y), Vector3(3.4, 2.6, 3.4), wood, false)
-		v += 2.6
+			layout.add_box(Vector3(at.x, floor_y + DOOR_HEIGHT + 1.4, at.y), Vector3(4.2, 2.6, 4.2), wood, false)
 
 
 # --- What stands about ---------------------------------------------------------------------------------------

@@ -54,7 +54,7 @@ func _real_state() -> Array:
 
 func _check_texts() -> void:
 	var records := Content.records.values()
-	_check("fifteen to twenty five records", records.size() >= 15 and records.size() <= 25, true)
+	_check("fifteen to forty five records", records.size() >= 15 and records.size() <= 45, true)
 	var sentence := RegEx.create_from_string("[.!?](\\s|$)")
 	var wrong: Array = []
 	for def: RecordDef in records:

@@ -134,11 +134,12 @@ def leaf_tuft(m, centre, radius, count, seed, mat="leaf"):
 def fern(m, x, z, length, fronds, seed, lift=0.8):
     """A fern: fronds that rise out of one crown and bend over, narrow leaflets close along both sides of each."""
     rng = np.random.RandomState(seed)
-    count = 9
     for k in range(fronds):
         a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / fronds
         long = length * rng.uniform(0.7, 1.1)
         rise = long * lift * rng.uniform(0.6, 1.15)
+        # A long frond has more leaflets, not wider ones: wide ones are flat shards before the camera.
+        count = max(9, int(long * 11))
         dx, dz = math.cos(a), math.sin(a)
         px, pz = -dz, dx
 
@@ -148,7 +149,7 @@ def fern(m, x, z, length, fronds, seed, lift=0.8):
         for i in range(count):
             t = (i + 0.3) / count
             here, on = at(t), at(t + 0.8 / count)
-            wide = long * 0.19 * math.sin(math.pi * (0.1 + 0.88 * t))
+            wide = min(long * 0.19, 0.2) * math.sin(math.pi * (0.1 + 0.88 * t))
             tone = 0.65 + 0.6 * t
             col = (tone * 0.95, tone, tone * 0.95)
             a0 = m.vert(here, (0.6, 0.6, 0.6))
@@ -579,8 +580,8 @@ def catalogue():
     add("gr_stump_1x1_a", (1, 1), 1.0, ["gr_mid"], small_stump(4206, 1.3, 1.4))
     add("gr_stump_1x1_b", (1, 1), 0.6, ["gr_mid"], small_stump(4207, 1.8, 2.3))
 
-    add("gr_ferns_1x1_a", (1, 1), 2.0, ["gr_deco"], fern_stand(4301, 9, 1.9))
-    add("gr_ferns_1x1_b", (1, 1), 1.5, ["gr_deco"], fern_stand(4302, 6, 2.6))
+    add("gr_ferns_1x1_a", (1, 1), 2.0, ["gr_deco"], fern_stand(4301, 9, 1.15))
+    add("gr_ferns_1x1_b", (1, 1), 1.5, ["gr_deco"], fern_stand(4302, 6, 1.5))
     add("gr_mushrooms_1x1_a", (1, 1), 1.0, ["gr_deco"], mushroom_stand(4303, 22, 1.3))
     add("gr_tangle_1x1_a", (1, 1), 1.2, ["gr_deco"], tangle(4304, 5))
     add("gr_saplings_1x1_a", (1, 1), 1.0, ["gr_deco"], saplings(4305, 4))

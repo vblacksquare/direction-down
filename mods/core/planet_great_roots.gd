@@ -6,6 +6,7 @@ extends RefCounted
 
 const RootsPlan := preload("roots_plan.gd")
 const RootsView := preload("roots_view.gd")
+const RootsHeart := preload("roots_heart.gd")
 
 const ID := "great_roots"
 const DIR := "level/great_roots"
@@ -56,11 +57,59 @@ const AIR := {
 	"grass_amount": 0.75,
 }
 
+## Who lives among the roots: mostly the spiders that run up their sides; the rest come as the run grows harder.
+const FAUNA := {"spider": 1.0, "wisp": 0.45, "golem": 0.3}
+## What is heard and what moves: a closed damp forest, none of the first planet's open meadow.
+const AMBIENCE := ["planet", "growth", "insects", "height", "border", "underwater", "roots_groan", "beast", "collapse",
+	"stone"]
+const LIFE := ["shellback", "duskmoth", "spores", "leaves", "root_motes"]
+
 
 static func register(api: ModApi) -> void:
 	# A green planet: one of the two a run may begin on (the field `green` comes with another branch). The orchestrator
 	# puts it on the route.
 	api.planet({"id": ID, "journey_order": -1, "rules": RULES, "common_pieces": false, "atmosphere": AIR,
 		"blocks": DIR,
-		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": RootsPlan.generate, "generator_threaded": true})
+		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
+		"generator": RootsPlan.generate, "generator_threaded": true,
+		"fauna": FAUNA, "ambience": AMBIENCE, "ambient_life": LIFE,
+		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.5}})
 	RootsView.register(api, ID)
+	RootsHeart.register(api, ID)
+	_surroundings(api)
+	_moods(api)
+
+
+## The forest's own calls and life.
+static func _surroundings(api: ModApi) -> void:
+	# The living wood strains, far off among the trunks.
+	api.sound({"id": "call_root_groan", "files": ["sounds/world/root_groan_01.wav", "sounds/world/root_groan_02.wav",
+		"sounds/world/root_groan_03.wav"], "volume_db": -9.0, "bus": "Ambience", "pitch_random": 0.06,
+		"volume_random_db": 2.0, "max_voices": 1})
+	api.ambience({"id": "roots_groan", "kind": AmbienceDef.CALL, "sound": "call_root_groan",
+		"places": ["open", "growth", "height", "ruins", "border"], "weight": 1.6, "cooldown": 48.0,
+		"distance": Vector2(55.0, 130.0), "height": Vector2(4.0, 40.0), "planets": [ID]})
+	# Cold lights that rise out of the ground between the roots.
+	api.ambient_life({"id": "root_motes", "kind": LifeDef.SWARM, "model": "res://mods/core/models/life/mote.glb",
+		"count": 70, "places": ["open", "growth", "ruins"], "speed": 0.2, "color": Color(0.55, 0.85, 1.0), "glow": 0.8,
+		"rise": 2.2, "height": Vector2(0.4, 4.0), "size": Vector2(0.4, 0.9), "fades": 0.9, "planets": [ID]})
+
+
+## The moods: the forest as it is, its mornings full of mist, and the dim hour when only the veins are bright. All cold,
+## and none of them so dark that a beast on the ground is lost.
+static func _moods(api: ModApi) -> void:
+	api.planet_mood({"id": "roots_shade", "planet": ID})
+	api.planet_mood({"id": "roots_mist", "planet": ID, "weather": {"clear": 6.0, "rain": 2.0},
+		"air": {"low_mist": 0.85, "low_mist_top": 2.0, "low_mist_color": Color(0.46, 0.6, 0.62), "sun_pitch": -22.0,
+			"sun_yaw": 24.0, "sun_color": Color(0.82, 0.92, 1.0), "sun_energy": 1.5, "ambient_energy": 2.2,
+			"fog_color": Color(0.36, 0.49, 0.5), "fog_end": 800.0, "mist_color": Color(0.62, 0.76, 0.76),
+			"mist_density": 0.019, "mist_height": 24.0, "sky_zenith": Color(0.25, 0.36, 0.44),
+			"sky_horizon": Color(0.55, 0.68, 0.68), "sky_cloud": Color(0.58, 0.68, 0.7), "cloud_cover": 0.45,
+			"border_color": Color(0.46, 0.58, 0.58)}})
+	api.planet_mood({"id": "roots_dusk", "planet": ID, "weather": {"clear": 3.0, "rain": 4.0, "storm": 1.0},
+		"air": {"sun_pitch": -54.0, "sun_yaw": 70.0, "sun_color": Color(0.55, 0.72, 1.0), "sun_energy": 1.15,
+			"ambient_energy": 2.1, "fill_energy": 0.45, "fill_color": Color(0.3, 0.5, 0.62),
+			"fog_color": Color(0.07, 0.13, 0.17), "fog_end": 900.0, "mist_color": Color(0.2, 0.36, 0.43),
+			"sky_zenith": Color(0.02, 0.05, 0.1), "sky_horizon": Color(0.1, 0.2, 0.26), "sky_cloud": Color(0.13, 0.22, 0.3),
+			"sky_sun": Color(0.4, 0.6, 0.85), "cloud_cover": 0.75, "border_color": Color(0.08, 0.15, 0.2),
+			"saturation": 0.86}})

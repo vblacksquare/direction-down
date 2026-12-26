@@ -1,7 +1,9 @@
 extends Node
 ## The Great Roots: the planet is registered; over many seeds the server and a client build the same ground, the
 ## landing and the boss's site are level, and the boss's site, the knots, the hollow's door and every spot a chest may
-## take are walked to from the landing with the default jump; the hollow cannot be got into while its door stands.
+## take are walked to from the landing with the default jump. Then on a server: three knots and a closed door stand,
+## the hollow cannot be walked into; each knot struck down opens a third of it and brings a pack; with all three down
+## the hoard and the stele are walked to, give what they hold and the journal learns of it.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/great_roots.gd
@@ -12,16 +14,26 @@ const TIME_LIMIT := 420.0
 const ID := "great_roots"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5151, 9090, 20261226, 3]
 const SPOTS := 200
+## A hero's height: nobody drops under a roof from higher than this below it.
+const BODY := 1.6
 
 var _frames := 0
 var _failed := 0
 var _planet: PlanetDef
+var _world: World
 
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("client")
 	_planet = Content.planets[ID]
+	Hooks.on("level.choose", func(ctx: Dictionary) -> void:
+		ctx.planet = ID
+		ctx.seed = SEEDS[0])
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(SEEDS[0])
+	_world.set_physics_process(false)
 
 
 func _physics_process(_delta: float) -> void:
@@ -33,6 +45,7 @@ func _physics_process(_delta: float) -> void:
 	for s: int in SEEDS:
 		_check_seed(s, made)
 	print("[test] great_roots: build %.0f ms on average" % (float(made.ms) / SEEDS.size()))
+	_check_device()
 	print("[test] great_roots: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -94,6 +107,78 @@ func _check_seed(s: int, made: Dictionary) -> void:
 	level.free()
 
 
+## The knots, the door they hold shut, and what is behind it.
+func _check_device() -> void:
+	var level := _world.level
+	var plan: Dictionary = level.layout.get_meta(RootsPlan.META, {})
+	var p := _world._create_player(1, "T1", false, Vector3(0.0, 0.1, 0.0))
+	_world._create_player(2, "T2", false, Vector3(3.0, 0.1, 0.0))
+	Hooks.emit("run.started", {"world": _world, "seed": SEEDS[0], "resumed": false})
+	var knots := _entities("root_knot")
+	_check("three knots stand", knots.size(), 3)
+	_check("... where the plan has them", knots.map(func(e: Dictionary) -> Vector2:
+		return Vector2(e.position.x, e.position.z)), plan.knots)
+	var doors: Array = _world.solids.list.values().filter(func(d: Dictionary) -> bool: return d.data.has("root_door"))
+	_check("the door is closed in three parts", [doors.size(), doors.filter(func(d: Dictionary) -> bool: return d.open).size()],
+		[3, 0])
+	var hoard := _objects("root_hoard")
+	var stele := _objects("root_stele")
+	_check("one hoard and one stele", [hoard.size(), stele.size()], [1, 1])
+	if knots.size() != 3 or hoard.size() != 1 or stele.size() != 1:
+		return
+	var shut := _walk(level)
+	_check("... neither is walked to while the door stands", [_stands_by(level, shut, hoard[0].pos),
+		_stands_by(level, shut, stele[0].pos)], [false, false])
+	var parts: Array = []
+	var open: Array = []
+	var came: Array = []
+	for knot: Dictionary in knots:
+		var before := _world.enemies.hostile_count()
+		_world.entities.hurt(knot.id, 1000.0, {"kind": "player", "id": 1})
+		came.append(_world.enemies.hostile_count() - before)
+		open.append(doors.filter(func(d: Dictionary) -> bool: return d.open).size())
+		parts.append(_entities("root_knot_broken").size())
+	_check("each knot struck down opens another third", open, [1, 2, 3])
+	_check("... and is left broken", [parts, _entities("root_knot").size()], [[1, 2, 3], 0])
+	_check("... and the forest near it stirs, more each time, more for two", came, [5, 6, 7])
+	_check("the top goes first", doors.filter(func(d: Dictionary) -> bool: return d.data.root_door == 2)[0].open, true)
+	var seen := _walk(level)
+	_check("the hoard and the stele are walked to then", [_stands_by(level, seen, hoard[0].pos),
+		_stands_by(level, seen, stele[0].pos)], [true, true])
+	var thrown := _world.pickups.list.size()
+	p.position = hoard[0].pos
+	_world.objects.use(p, hoard[0])
+	var rewards: Array = _world.pickups.list.values().slice(thrown)
+	_check("the hoard holds a sure reward for each player", rewards.map(func(d: Dictionary) -> String:
+		return Content.items[d.item].rarity), ["red", "red"])
+	var journal := _world.stats.journal
+	journal._pending.clear()
+	p.position = stele[0].pos
+	_world.objects.use(p, stele[0])
+	_check("the stele is read for the whole team", [journal._pending.get(1), journal._pending.get(2)],
+		[["object:root_stele"], ["object:root_stele"]])
+	_check("... and coming here and reading it are records", [_record("planet:great_roots"), _record("object:root_stele")],
+		["great_roots_arrive", "great_roots_stele"])
+	_world._clear_level()
+	_check("nothing of it is left behind", [_world.entities.list.size(), _world.solids.list.size()], [0, 0])
+
+
+func _entities(def_id: String) -> Array:
+	return _world.entities.list.values().filter(func(e: Dictionary) -> bool: return e.def == def_id)
+
+
+func _objects(kind: String) -> Array:
+	return _world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == kind)
+
+
+func _record(found_by: String) -> String:
+	for def: RecordDef in Content.records.values():
+		if def.found_by == found_by and Describe.t(def.title_key) != def.title_key \
+				and Describe.t(def.text_key) != def.text_key:
+			return def.id
+	return ""
+
+
 ## How much the ground under `rect` differs.
 func _span(level: Level, rect: Rect2) -> float:
 	var low := INF
@@ -121,15 +206,20 @@ func _on_floor(level: Level, at: Vector2) -> Vector3:
 	return Vector3(at.x, level.height_at(at.x, at.y), at.y)
 
 
-## Cells (1 m) walked to from the spawn: up by no more than a jump, down by anything.
+## Cells (1 m) walked to from the spawn: up by no more than a jump, down by anything, but not through or past a roof.
 func _walk(level: Level) -> PackedByteArray:
 	var side := int(level.map_half * 2.0)
 	var half := level.map_half
 	var heights := PackedFloat32Array()
 	heights.resize(side * side)
+	var roofs := PackedFloat32Array()
+	roofs.resize(side * side)
 	for j in side:
 		for i in side:
 			heights[j * side + i] = level.height_at(-half + i + 0.5, -half + j + 0.5)
+			# Where a roof begins, whether or not anybody fits under it (Level.ceiling says nothing of a low one).
+			var roof: Variant = level.roofs.get(level._cell_of(-half + i + 0.5, -half + j + 0.5))
+			roofs[j * side + i] = INF if roof == null else (roof as Vector2).x
 	var seen := PackedByteArray()
 	seen.resize(side * side)
 	var queue := PackedInt32Array([(side / 2) * side + side / 2])
@@ -143,9 +233,25 @@ func _walk(level: Level) -> PackedByteArray:
 		for n: int in [k - 1 if i > 0 else -1, k + 1 if i < side - 1 else -1, k - side, k + side]:
 			if n < 0 or n >= side * side or seen[n] == 1 or heights[n] > up:
 				continue
+			# From too high to pass below the roof over the next cell, down to what lies under it.
+			if heights[n] < roofs[n] and heights[k] + BODY > roofs[n]:
+				continue
 			seen[n] = 1
 			queue.append(n)
 	return seen
+
+
+## Whether a hero walks to the floor beside what stands at `p`: the walls of the hollow around it do not count.
+func _stands_by(level: Level, seen: PackedByteArray, p: Vector3) -> bool:
+	var side := int(level.map_half * 2.0)
+	var floor_y := level.layout.terrain_at(p.x, p.z)
+	for dj in range(-3, 4):
+		for di in range(-3, 4):
+			var i := clampi(floori(p.x + level.map_half) + di, 0, side - 1)
+			var j := clampi(floori(p.z + level.map_half) + dj, 0, side - 1)
+			if seen[j * side + i] == 1 and level.height_at(-level.map_half + i + 0.5, -level.map_half + j + 0.5) < floor_y + 1.0:
+				return true
+	return false
 
 
 func _reached(level: Level, seen: PackedByteArray, p: Vector3) -> bool:
