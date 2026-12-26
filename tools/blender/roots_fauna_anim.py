@@ -209,13 +209,13 @@ def shaggy(obj, out_dir):
     roots_at = Vector((0.0, 1.2, 0.05))
     vat.bake_vat(obj, [
         vat.Clip("idle", 3.2, lambda t: apply(idle(t)), fps=8.0),
-        vat.Clip("idle@2", 3.2, lambda t: apply(_plus(idle(t), HURT)), fps=7.0),
+        vat.Clip("idle@2", 3.2, lambda t: apply(_plus(idle(t), HURT)), fps=6.0),
         vat.Clip("move", move_time, lambda t: apply(walk(t)), speed=round(speed, 3), fps=14.0),
         vat.Clip("move@2", move_time, lambda t: apply(_plus(walk(t), HURT)), speed=round(speed, 3), fps=12.0),
-        vat.Clip("attack", 1.8, lambda t: apply(_keys(t, sweep)), loop=False, fps=15.0),
-        vat.Clip("roots", 2.45, lambda t: apply(_keys(t, roots)), loop=False, fps=13.0),
-        vat.Clip("roar", 1.1, lambda t: apply(_keys(t, shake)), loop=False, fps=13.0),
-        vat.Clip("appear", 1.2, lambda t: apply(_keys(t, grow)), loop=False, fps=15.0),
+        vat.Clip("attack", 1.8, lambda t: apply(_keys(t, sweep)), loop=False, fps=14.0),
+        vat.Clip("roots", 2.45, lambda t: apply(_keys(t, roots)), loop=False, fps=12.0),
+        vat.Clip("roar", 1.1, lambda t: apply(_keys(t, shake)), loop=False, fps=12.0),
+        vat.Clip("appear", 1.2, lambda t: apply(_keys(t, grow)), loop=False, fps=13.0),
         vat.Clip("death", 1.3, lambda t: apply(_keys(t, fold)), loop=False, fps=12.0),
     ], out_dir, sockets=[vat.Socket("strike", "attack", 0.9, lambda: sweep_at),
                          vat.Socket("plant", "roots", 1.4, lambda: roots_at)], fps=20.0, drop_bits=DROP)
@@ -330,13 +330,13 @@ def imp(obj, out_dir):
                    "arm_l": -0.65, "low_l": -0.9, "leg_l": 1.05, "leg_r": 0.8, "droop": 0.7, "lunge": -0.28})]
 
     # the warning before it jumps: down low, ears flat, quivering
-    crouched = {"crouch": 0.17, "lean": -0.34, "head": 0.42, "arm_r": 0.25, "fore_r": 0.6, "arm_l": -0.55,
+    crouched = {"crouch": 0.18, "lean": -0.46, "head": 0.55, "arm_r": -0.55, "low_r": 0.75, "fore_r": 0.45, "arm_l": -0.45,
                 "back": 0.75, "droop": -0.2, "lunge": -0.12}
     crouch = [(0.0, {}),
               (0.16, crouched),
               (0.27, _plus(crouched, {"twist": 0.09, "tip": 0.08})),
               (0.36, _plus(crouched, {"twist": -0.09, "tip": -0.08})),
-              (0.45, _plus(crouched, {"crouch": 0.04, "lunge": -0.05})),
+              (0.45, _plus(crouched, {"crouch": 0.02, "lunge": -0.05})),
               (0.6, {})]
 
     claws = Vector((0.0, 0.55, 0.55))

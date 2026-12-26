@@ -145,7 +145,7 @@ class Roots extends Node3D:
 			if warning:
 				# Only the bent tips, creeping up and twitching; they never stand high enough to hide the warning.
 				var up := clampf(_time / maxf(windup, 0.1) * 1.3 - chance * 0.3, 0.0, 1.0)
-				deep = lerpf(1.45, 0.96, up) + 0.05 * sin(_time * 19.0 + chance * 40.0)
+				deep = lerpf(1.45, 0.72, up) + 0.05 * sin(_time * 19.0 + chance * 40.0)
 			elif _time < RISE + chance * 0.08:
 				deep = lerpf(0.96, -0.08, clampf(_time / RISE - chance * 0.3, 0.0, 1.0))
 			elif _time < RISE + STAND:
