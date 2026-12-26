@@ -1,0 +1,99 @@
+{
+	"version": 1,
+	"vertices": 2633,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 162,
+	"data": "salt_pincer.vat",
+	"bounds": {
+		"position": [
+			-1.4977,
+			-3.07,
+			-6.0702
+		],
+		"size": [
+			3.5943,
+			7.0676,
+			9.8735
+		]
+	},
+	"height": 2.7137,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 34,
+			"fps": 14.166666666666668,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 34,
+			"frames": 10,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 2.5
+		},
+		"attack": {
+			"start": 44,
+			"frames": 17,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sting": {
+			"start": 61,
+			"frames": 24,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sting_loop": {
+			"start": 85,
+			"frames": 11,
+			"fps": 13.75,
+			"loop": true,
+			"speed": 0.0
+		},
+		"sting_end": {
+			"start": 96,
+			"frames": 15,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 111,
+			"frames": 26,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 137,
+			"frames": 25,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.38,
+			"position": [
+				0.0,
+				0.35,
+				-1.25
+			]
+		},
+		"sting": {
+			"clip": "sting",
+			"time": 1.0,
+			"position": [
+				0.0,
+				0.15,
+				-5.45
+			]
+		}
+	}
+}
