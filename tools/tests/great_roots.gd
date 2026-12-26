@@ -129,6 +129,7 @@ func _check_device() -> void:
 	var shut := _walk(level)
 	_check("... neither is walked to while the door stands", [_stands_by(level, shut, hoard[0].pos),
 		_stands_by(level, shut, stele[0].pos)], [false, false])
+	_check_views(doors)
 	var parts: Array = []
 	var open: Array = []
 	var came: Array = []
@@ -161,6 +162,22 @@ func _check_device() -> void:
 		["great_roots_arrive", "great_roots_stele"])
 	_world._clear_level()
 	_check("nothing of it is left behind", [_world.entities.list.size(), _world.solids.list.size()], [0, 0])
+
+
+## What a client makes of them: the knots and the living wood have their own looks.
+func _check_views(doors: Array) -> void:
+	for id: String in ["root_knot", "root_knot_broken"]:
+		var def: EntityDef = Content.entities[id]
+		var node: Node3D = def.view.call(def, {"state": {"at": 0.0}})
+		add_child(node)
+		_check(id + " is drawn", node.get_child_count() > 0, true)
+		node.queue_free()
+	for d: Dictionary in doors:
+		var ctx := {"world": _world, "solid": d, "node": Node3D.new(), "cancel": false}
+		add_child(ctx.node)
+		Hooks.emit("solid.draw", ctx)
+		_check("a part of the door is drawn as living wood", [ctx.cancel, ctx.node.get_child_count()], [true, 1])
+		ctx.node.queue_free()
 
 
 func _entities(def_id: String) -> Array:
