@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for check: Callable in [_check_definitions, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
+	for check: Callable in [_check_definitions, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_rebirth, _check_passives,
 			_check_movement]:
 		check.call()
 		_world.enemies.clear()
@@ -287,6 +287,32 @@ func _check_told(id: String) -> void:
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
 const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
 const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.44, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.45}
+
+
+## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
+func _check_rebirth() -> void:
+	if not _wanted("sea_rebirth"):
+		return
+	var p := _player("ruda", {"ruda_sea": 0, "sea_rebirth": 1})
+	_ground(p)
+	var foe := {"kind": "enemy", "id": _enemy(p, 12.0)}
+	var blow := func(amount: float) -> float:
+		p.hp = p.stats.max_health
+		return float(Combat.deal(_world, foe, _ref(p), amount, "pure", 0.0, {}).amount)
+	_check("before her rebirth a blow is whole", snappedf(blow.call(30.0), 0.01), 30.0)
+	p.mana = p.stats.max_mana
+	_tick(p, ["sea_rebirth"])
+	_run(p, 1.0)
+	_check("... a third weaker while it runs", snappedf(blow.call(30.0), 0.01), 20.1)
+	_run(p, 9.0)
+	_check("... and whole again after it", snappedf(blow.call(30.0), 0.01), 30.0)
+	_run(p, 50.0)
+	p.mana = p.stats.max_mana
+	_tick(p, ["sea_rebirth"])
+	_run(p, 1.0)
+	blow.call(1000.0)
+	_check("... and it does not keep her alive", p.alive, false)
+	_away()
 
 
 ## Draws what the server told the clients of: a wrong argument is an error in the log, which fails the run.

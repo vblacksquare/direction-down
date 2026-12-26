@@ -997,7 +997,7 @@
 	"ITEM_SEA_HEART_NAME": "Heart",
 	"ITEM_SEA_HEART_DESC": "Leaves a heart in the ground for {time}. Every beat: {damage} damage within {radius} and {heal} health for you.",
 	"ITEM_SEA_REBIRTH_NAME": "Rebirth",
-	"ITEM_SEA_REBIRTH_DESC": "For {time} you cannot die, and damage is +{share}. At the end {heal} of your health comes back and the blood bursts for {blast} damage within {radius}.",
+	"ITEM_SEA_REBIRTH_DESC": "For {time} blows on you are {less} weaker, and your damage is +{share}. At the end {heal} of your health comes back and the blood bursts for {blast} damage within {radius}.",
 	"ITEM_SEA_HARVEST_NAME": "Harvest",
 	"ITEM_SEA_HARVEST_DESC": "Tears the blood out of everyone within {range}: {damage} damage and as much again for every stack of defilement. {heal} health and {mana} mana for each defiled enemy.",
 	"ITEM_SEA_ECLIPSE_NAME": "Eclipse",
