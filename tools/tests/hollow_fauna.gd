@@ -1,6 +1,7 @@
 extends Node
 ## The creatures of the Hollow: the hanger waits (folded where there is no vault), drops or rouses into a ring shown
 ## beforehand and walks; the listener goes for who ran or struck, not for who stands or creeps, and cries to the others.
+## Neither stays put for ever: a wait that somebody calls off lets go, and a long silence sends the listener out.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/hollow_fauna.gd
@@ -39,7 +40,9 @@ func _physics_process(_delta: float) -> void:
 	_p.set_physics_process(false)
 	_check_registry()
 	_check_hanger()
+	_check_called_off()
 	_check_listener()
+	_check_long_silence()
 	print("[test] hollow_fauna: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -142,6 +145,52 @@ func _check_hanger() -> void:
 	_step(1.4)
 	_check("it falls into the ring and strikes who stayed", [absf(e.pos[i].y - _world.level.height_at(e.pos[i].x,
 		e.pos[i].z)) < 0.6, _p.hp < hp], [true, true])
+	_clear()
+
+
+## The fight that ends calls every attack off, the waits too (BossFight._quiet_down): the hanger must not stay in them.
+func _check_called_off() -> void:
+	var e := _world.enemies
+	var fauna: Object = Content.enemies["hollow_hanger"].behavior.get_object()
+	for hung: float in [1.5, 0.1]:
+		_put_player(_ground(0.0, 0.0))
+		var i := _spawn("hollow_hanger", _ground(18.0, 0.0))
+		_world.enemy_attacks.cast(Content.enemy_attacks["hollow_hang"], i, e.pos[i])
+		e.memories[i].since = _world.run_time
+		fauna.call("_go_up", _world, i, e.pos[i].y + 9.0)
+		_step(hung)
+		_world.enemy_attacks.end_casts()
+		_step(2.0)
+		var name := "called off %.1f s into its way up" % hung
+		_check(name + ": it is on the ground", [e.pos[i].y - _world.level.height_at(e.pos[i].x, e.pos[i].z) < 0.6,
+			e.hold_time[i] > 0.0], [true, false])
+		var from := e.pos[i]
+		_step(1.5)
+		_check(name + ": and walks", e.pos[i].distance_to(from) > 1.0, true)
+		_clear()
+	_put_player(_ground(0.0, 0.0))
+	var lurker := _spawn("hollow_hanger", _ground(18.0, 0.0))
+	_step(1.5)
+	_check("it lurks", _casting("hollow_lurk"), true)
+	_world.enemy_attacks.end_casts()
+	var from := e.pos[lurker]
+	_step(3.0)
+	_check("a lurk that is called off lets it walk", e.pos[lurker].distance_to(from) > 1.0, true)
+	_clear()
+
+
+## Who stands still is let be for a while, not for good: a wave has to end.
+func _check_long_silence() -> void:
+	var e := _world.enemies
+	_put_player(_ground(0.0, 0.0))
+	var i := _spawn("hollow_listener", _ground(14.0, 0.0))
+	var home := e.pos[i]
+	_step(10.0)
+	_check("ten seconds of silence: it still stands", e.pos[i].distance_to(home) < 0.5, true)
+	var hp := _p.hp
+	_step(12.0)
+	_check("a long silence: it finds who stands still and strikes", [e.pos[i].distance_to(_p.position) < 4.0,
+		_p.hp < hp], [true, true])
 	_clear()
 
 

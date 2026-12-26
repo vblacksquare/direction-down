@@ -1300,7 +1300,7 @@
 	"ITEM_PILLAR_CRACKS_DESC": "An enemy with it drops stones of the ceiling into marked circles and draws in whoever stands before it.",
 	"ITEM_PILLAR_CRACKS_LORE": "First it was heard, then seen.",
 	"ITEM_PILLAR_LETTING_GO_NAME": "Collapse",
-	"ITEM_PILLAR_LETTING_GO_DESC": "An enemy with it strikes with both hands, brings the ceiling down round the edges and throws rocks. 15% attack speed, 20% move speed.",
+	"ITEM_PILLAR_LETTING_GO_DESC": "An enemy with it strikes with both hands, brings the ceiling down round the edges, throws rocks and draws in whoever stands before it. 15% attack speed, 20% move speed.",
 	"ITEM_PILLAR_LETTING_GO_LORE": "Nothing left worth holding.",
 	"ITEM_PILLAR_LAST_SUPPORT_NAME": "The Last Support",
 	"ITEM_PILLAR_LAST_SUPPORT_SHORT": "{chance} chance: a stone falls on the target for {damage} damage to all within {radius}.",
