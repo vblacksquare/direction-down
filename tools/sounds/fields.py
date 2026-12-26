@@ -142,6 +142,21 @@ def sower_death(rng, i):
     return room(rng, layers((last, 1.0), (wood, 0.5), (breaks, 0.7), (fall, 0.9, 3.55), (straw, 0.4, 3.6)), 1.5, 0.28)
 
 
+# Name -> how many variants, and the recipe. tools/ci/check_sounds.py reads the names here.
+MAKES = {
+    "fields_chirr": (3, chirr),
+    "fields_crow": (2, crow),
+    "fields_sower_call": (1, sower_call),
+    "fields_sower_roar": (2, sower_roar),
+    "fields_sower_warn": (2, sower_warn),
+    "fields_sower_sweep": (2, sower_sweep),
+    "fields_sower_tear": (3, sower_tear),
+    "fields_sower_seed": (2, sower_seed),
+    "fields_sower_sprout": (3, sower_sprout),
+    "fields_sower_death": (1, sower_death),
+}
+
+
 def write(path, x):
     data = np.round(np.clip(x, -1.0, 1.0) * 32767.0).astype("<i2")
     with wave.open(path, "wb") as f:
@@ -152,10 +167,7 @@ def write(path, x):
 
 
 def main():
-    for name, variants, recipe in (("fields_chirr", 3, chirr), ("fields_crow", 2, crow), ("fields_sower_call", 1, sower_call),
-            ("fields_sower_roar", 2, sower_roar), ("fields_sower_warn", 2, sower_warn), ("fields_sower_sweep", 2, sower_sweep),
-            ("fields_sower_tear", 3, sower_tear), ("fields_sower_seed", 2, sower_seed),
-            ("fields_sower_sprout", 3, sower_sprout), ("fields_sower_death", 1, sower_death)):
+    for name, (variants, recipe) in MAKES.items():
         for i in range(variants):
             rng = np.random.default_rng(zlib.crc32(f"{name}{i}".encode()))
             x = finish(recipe(rng, i), push=1.2, bass=-4.0, presence=2.0, peak=-2.0)

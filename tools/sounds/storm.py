@@ -53,6 +53,14 @@ def snap(rng, i):
     return layers((rush, 0.5, 0.0), *later)
 
 
+# Name -> recipe, how many variants, push, peak. tools/ci/check_sounds.py reads the names here.
+MAKES = {
+    "storm_gather": (gather, 2, 1.1, -3.0),
+    "storm_gust": (gust, 2, 1.3, -1.0),
+    "storm_snap": (snap, 2, 1.4, -1.0),
+}
+
+
 def write(name, recipe, count, push, peak):
     os.makedirs(OUT, exist_ok=True)
     for i in range(count):
@@ -63,6 +71,5 @@ def write(name, recipe, count, push, peak):
 
 
 if __name__ == "__main__":
-    write("storm_gather", gather, 2, 1.1, -3.0)
-    write("storm_gust", gust, 2, 1.3, -1.0)
-    write("storm_snap", snap, 2, 1.4, -1.0)
+    for made, how in MAKES.items():
+        write(made, *how)
