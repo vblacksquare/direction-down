@@ -16,17 +16,18 @@ The match listens on `http://127.0.0.1:8747/mcp`, for this computer only. Claude
 claude mcp add --transport http director http://127.0.0.1:8747/mcp
 ```
 
-Or through the small connector in `connector/` (Python 3.8, nothing to install). Claude may then be started before the
+Or through the small connector in `connector/` of this repository (download it whole: the connector reads `tools.json` beside
+it; Python 3.8, nothing to install). Claude may then be started before the
 match, and between matches it says that there is none:
 
 ```sh
-claude mcp add director -- python3 /full/path/to/claude_director/connector/direction_down_mcp.py
+claude mcp add director -- python3 /full/path/to/direction-down-claude-director/connector/direction_down_mcp.py
 ```
 
 Claude Desktop, in `claude_desktop_config.json`:
 
 ```json
-{"mcpServers": {"director": {"command": "python3", "args": ["/full/path/to/claude_director/connector/direction_down_mcp.py"]}}}
+{"mcpServers": {"director": {"command": "python3", "args": ["/full/path/to/direction-down-claude-director/connector/direction_down_mcp.py"]}}}
 ```
 
 Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays on until the run is over or you stop it.
@@ -61,7 +62,9 @@ The port is `claude_director.port` (8747): a dedicated server takes it from `mod
 `--mod-setting=claude_director.port=9000`. Give the connector the same with `--port 9000`. Two matches on one computer
 need two ports.
 
-Nobody has to sign in: any program on this computer can direct the match. Web pages and other computers cannot.
+Claude plays through your own Claude account and spends its usage. Nobody has to sign in to the match: any program on this computer can direct the match. Web pages and other computers cannot.
+
+An unofficial mod: Anthropic, who make Claude, have no part in it.
 
 ## Play it from the sources
 
