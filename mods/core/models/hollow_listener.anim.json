@@ -1,0 +1,94 @@
+{
+	"version": 1,
+	"vertices": 2892,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 150,
+	"data": "hollow_listener.vat",
+	"bounds": {
+		"position": [
+			-1.3996,
+			-3.2055,
+			-1.9729
+		],
+		"size": [
+			2.8693,
+			6.5917,
+			3.0644
+		]
+	},
+	"height": 3.0527,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 32,
+			"fps": 10.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 32,
+			"frames": 13,
+			"fps": 19.696969696969695,
+			"loop": true,
+			"speed": 1.7106549364613879
+		},
+		"attack": {
+			"start": 45,
+			"frames": 21,
+			"fps": 18.18181818181818,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 66,
+			"frames": 26,
+			"fps": 17.857142857142858,
+			"loop": false,
+			"speed": 0.0
+		},
+		"maul": {
+			"start": 92,
+			"frames": 28,
+			"fps": 18.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"cry": {
+			"start": 120,
+			"frames": 30,
+			"fps": 18.125,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.55,
+			"position": [
+				0.35,
+				0.3,
+				-1.05
+			]
+		},
+		"maul": {
+			"clip": "maul",
+			"time": 0.85,
+			"position": [
+				0.0,
+				0.2,
+				-1.1
+			]
+		},
+		"cry": {
+			"clip": "cry",
+			"time": 0.6,
+			"position": [
+				0.0,
+				2.1,
+				-0.7
+			]
+		}
+	}
+}

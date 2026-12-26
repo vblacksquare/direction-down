@@ -1,0 +1,140 @@
+{
+	"version": 1,
+	"vertices": 2133,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 239,
+	"data": "hollow_hanger.vat",
+	"bounds": {
+		"position": [
+			-1.1864,
+			-1.9485,
+			-1.1407
+		],
+		"size": [
+			2.3727,
+			4.2008,
+			2.229
+		]
+	},
+	"height": 1.8167,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 29,
+			"fps": 12.083333333333334,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 29,
+			"frames": 12,
+			"fps": 20.0,
+			"loop": true,
+			"speed": 1.5555555555555558
+		},
+		"attack": {
+			"start": 41,
+			"frames": 19,
+			"fps": 18.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 60,
+			"frames": 21,
+			"fps": 18.18181818181818,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lurk": {
+			"start": 81,
+			"frames": 14,
+			"fps": 18.571428571428573,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lurk_loop": {
+			"start": 95,
+			"frames": 32,
+			"fps": 8.88888888888889,
+			"loop": true,
+			"speed": 0.0
+		},
+		"rouse": {
+			"start": 127,
+			"frames": 33,
+			"fps": 17.77777777777778,
+			"loop": false,
+			"speed": 0.0
+		},
+		"hang": {
+			"start": 160,
+			"frames": 17,
+			"fps": 17.77777777777778,
+			"loop": false,
+			"speed": 0.0
+		},
+		"hang_loop": {
+			"start": 177,
+			"frames": 32,
+			"fps": 8.88888888888889,
+			"loop": true,
+			"speed": 0.0
+		},
+		"drop": {
+			"start": 209,
+			"frames": 30,
+			"fps": 18.125,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.5,
+			"position": [
+				0.0,
+				0.35,
+				-0.9
+			]
+		},
+		"lurk": {
+			"clip": "lurk",
+			"time": 0.7,
+			"position": [
+				0.0,
+				0.35,
+				-0.9
+			]
+		},
+		"rouse": {
+			"clip": "rouse",
+			"time": 0.8,
+			"position": [
+				0.0,
+				0.35,
+				-0.9
+			]
+		},
+		"hang": {
+			"clip": "hang",
+			"time": 0.9,
+			"position": [
+				0.0,
+				0.35,
+				-0.9
+			]
+		},
+		"drop": {
+			"clip": "drop",
+			"time": 0.95,
+			"position": [
+				0.0,
+				0.35,
+				-0.9
+			]
+		}
+	}
+}
