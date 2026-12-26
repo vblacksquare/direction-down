@@ -2230,6 +2230,7 @@ func _use_bounce(world: World, caster: Dictionary, level: int) -> void:
 - The unit `"#"` is for what is counted: the number is a whole one at every level.
 - The original is gone while a variation stands for it: `world.ref_stacks(ref, "spear")` is 0. Code that means the ability
   whatever has become of it asks `world.ref_variation(ref, "spear")`, which gives the id of what he has, or "".
+- A shard shows what it has made (`Player.star_change`) before anything changes: the player takes it or keeps what he has.
 - `world.variations.vary(player, item, to)` changes one without a shard (`to` "": any); the hook `ability.vary` picks
   another or holds it back. `Content.variations(id)` lists them.
 - An item with `"reforges": true` is such a shard: whoever gets one, however (`world.give_item` too), is offered three.

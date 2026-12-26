@@ -28,7 +28,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	await get_tree().process_frame
-	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_stats, _check_queue, _check_end,
+	for check: Callable in [_check_curve, _check_kill, _check_groups, _check_levels, _check_choice, _check_decline, _check_stats, _check_queue, _check_end,
 			_check_other_hero, _check_saved, _check_limit, _check_hooks, _check_new_run, _check_cards]:
 		await check.call()
 		_world.enemies.clear()
@@ -146,6 +146,7 @@ func _check_choice() -> void:
 		return p.level_of("spear_throw", stat)), [2, 1, 1, 1])
 	_check("... the choice is used up", [p.choices, p.offer, p.hero_level], [0, [], 2])
 	_check("... the player sees what he took", _world.events.filter(func(e: Array) -> bool: return e[0] == "pickup"), [["pickup", p.peer_id, "spear"]])
+	_check("an offer that is gone is not declined", _world.experience.decline(p, number), false)
 	_check("the same press again does nothing", [_world.experience.choose(p, number, 1), p.items.spear], [false, 2])
 
 
@@ -353,6 +354,20 @@ func _check_new_run() -> void:
 	_check("a new run begins at the first level", [p.hero_level, p.xp, p.choices, p.offer], [1, 0.0, 0, []])
 
 
+## None of the three: the level is his, but raises nothing, and the next offer comes.
+func _check_decline() -> void:
+	var p := _player("navij")
+	_world.experience.gain(p, Experience.needed(1) + Experience.needed(2) + 1.0)
+	var held := p.items.duplicate()
+	var left := [p.choices, p.hero_level]
+	var number := p.offer_number
+	_check("an offer can be declined", _world.experience.decline(p, number), true)
+	_check("... it raises nothing, and the next one stands", [p.items, p.choices, p.hero_level, p.offer.size(), p.offer_number != number],
+		[held, left[0] - 1, left[1], 3, true])
+	_world.experience.decline(p, p.offer_number)
+	_check("... until none is left", [p.items, p.choices, p.offer.size(), _world.experience.decline(p, p.offer_number)], [held, 0, 0, false])
+
+
 # --- The cards ---------------------------------------------------------------------------
 
 func _check_cards() -> void:
@@ -411,7 +426,8 @@ func _check_cards() -> void:
 	await show_offer.call(2, ["spear", "ghost_grasp", "ghost_tide"], 1)
 	cards._guard = LevelCards.GUARD
 	_check("a press meant for the last cards takes nothing", cards.take(0), false)
-	_check("the keys are his to bind", LevelCards.ACTIONS.all(func(a: String) -> bool: return a in InputSetup.rebindable()), true)
+	_check("the last line wants none of them", [cards._none_key.text, _words(cards._none)[1], cards.refuse()], ["4", "ОТКАЗАТЬСЯ ОТ УЛУЧШЕНИЯ", false])
+	_check("the keys are his to bind", (LevelCards.ACTIONS + [LevelCards.DECLINE]).all(func(a: String) -> bool: return a in InputSetup.rebindable()), true)
 	await _check_shard(hud, me)
 	hud.queue_free()
 	_world.local_player = null
@@ -437,7 +453,7 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	_check("... each with its key", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
 	var first: ItemDef = Content.items[offered[0]]
 	_check("... its name, and not a word of what it will be", _words(cards._rows[0]).slice(1),
-		[Describe.label(first.name_key, first.id).to_upper(), "Изменится. Как, узнаете после."])
+		[Describe.label(first.name_key, first.id).to_upper(), "Изменится. Как, покажет до того, как решите."])
 	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
 		get_window().size = canvas
 		get_window().content_scale_size = canvas
@@ -456,6 +472,20 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	_check("a press meant for something else takes nothing", cards.give(0), false)
 	var was: String = offered[1]
 	var became := _world.variations.change(me, was)
+	await frames.call([])
+	var made: ItemDef = Content.items[became]
+	_check("then what it has made of it", [cards.visible, cards._rows.size(), cards._made], [true, 1, [was, became] as Array[String]])
+	_check("... with all it does", _words(cards._rows[0]).slice(1), [Describe.label(made.name_key, made.id).to_upper(), Describe.plain(Describe.item_text(made, 1))])
+	_check("... to take or to leave", [cards._none_key.text, _words(cards._none)[1]], ["4", "ОСТАВИТЬ КАК БЫЛО"])
+	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(960, 540)]:
+		get_window().size = canvas
+		get_window().content_scale_size = canvas
+		await frames.call([])
+		_check("%s: it is on the screen, over the abilities" % canvas, [cards.get_global_rect().position.y >= 0.0,
+			cards.get_global_rect().end.y <= hud._abilities.get_global_rect().position.y], [true, true])
+	get_window().size = Vector2i(1152, 648)
+	get_window().content_scale_size = Vector2i(1152, 648)
+	_world.variations.settle(me, true)
 	await frames.call([])
 	_check("used up, the cards go", [cards.visible, cards._open], [false, [] as Array[String]])
 	_world.give_item(me, "dead_star_shard", 1)

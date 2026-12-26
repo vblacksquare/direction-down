@@ -226,6 +226,9 @@ func _check_star() -> void:
 	var chosen: String = p.star_offer[1]
 	_world.variations.give(chosen)
 	_check("... gone at once", p.star_offer.size(), 0)
+	await _until(func() -> bool: return p.star_change.size() == 2)
+	_check("what it would be reaches the client, who has it not yet", [p.star_change.size() == 2 and p.star_change[0] == chosen, p.items.has(chosen)], [true, true])
+	_world.variations.answer(true)
 	await _until(func() -> bool: return not p.items.has(chosen))
 	_check("the chosen one is another, the shard used", [p.items.has(chosen), p.items.has("dead_star_shard"),
 		p.variation_of(Content.root_of(chosen)) != ""], [false, false, true])

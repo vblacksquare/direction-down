@@ -351,6 +351,8 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	for id: Variant in r.list(from.get("star_offer", [])):
 		offered.append(FormerIds.today(r.text(id)))
 	out["star_offer"] = offered
+	# Nor what a shard has made, before it could be left.
+	out["star_change"] = r.list(from.get("star_change", [])).map(func(id: Variant) -> String: return FormerIds.today(r.text(id)))
 	# Nor the count of a planet's levels, if it was made before there was a limit.
 	out["planet_levels"] = r.whole(from.get("planet_levels", 0), 0, 100000)
 	out["planet_stage"] = r.whole(from.get("planet_stage", 0), 0, 100000)
