@@ -42,6 +42,7 @@ func _physics_process(_delta: float) -> void:
 		_check_seed(s)
 	_check_client()
 	_check_device()
+	_check_gale()
 	print("[test] salt_waste: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -271,6 +272,17 @@ func _check_device() -> void:
 		_world.enemies.step(DT)
 		_check("hoard after %d of them" % (i + 1), _objects(Seal.HOARD), 0 if i == 0 else 1)
 	_world.enemies_frozen = false
+
+
+## The server's clock of gales, run for longer than two of them can take.
+func _check_gale() -> void:
+	var seen: Array[String] = []
+	for second in 500:
+		Hooks.emit("run.tick", {"world": _world, "delta": 1.0, "time": _world.run_time + second})
+		var now := str(_world.level.weather.called.get("weather", ""))
+		if seen.is_empty() or seen.back() != now:
+			seen.append(now)
+	_check("a gale comes, passes and comes again", seen.slice(0, 4), ["", "salt_gale", "", "salt_gale"])
 
 
 func _entities(def_id: String) -> Array[Dictionary]:
