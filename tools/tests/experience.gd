@@ -264,7 +264,7 @@ func _check_stats() -> void:
 
 func _check_limit() -> void:
 	var p := _player("navij")
-	_check("the limit of a planet", Dials.of("xp_planet_levels"), 15.0)
+	_check("the limit of a planet", Dials.of("xp_planet_levels"), 10.0)
 	# Dear levels and few of them, so that the amounts below cross none by themselves.
 	var dear := {"xp_planet_levels": 5.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
 	for rule: String in dear:

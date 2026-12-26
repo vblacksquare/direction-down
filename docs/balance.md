@@ -434,10 +434,10 @@ Without levels, for whoever measures the other side (the same command without th
 | 4, good | 5 | 40% | 0% | 0.4 | 7.0 | 9 |
 | 4, middling | 6 | 16% | 0% | 0.3 | 5.5 | 8 |
 
-## Fifteen levels a planet, one number each, 26 December 2026
+## Ten levels a planet, one number each, 26 December 2026
 
-The limit is `xp_planet_levels` 15 and a level raises one number of an ability (see
-[Levels](modding.md#levels)). A level had to get cheaper: `xp_first` 30, `xp_growth` 0.15, `xp_slowdown` 6 at
+The limit is `xp_planet_levels` 10 (15 for a few hours) and a level raises one number of an ability (see
+[Levels](modding.md#levels)). The price of a level grows by itself and is not fitted to the limit: `xp_first` 30, `xp_growth` 0.15, `xp_slowdown` 6 at
 `xp_slowdown_level` 60. `xp_over_share` stays 0.1.
 
 A solo hero, worked out from the experience table of 25 December (not played; planets of 8 minutes, past minute 23 carried
@@ -445,14 +445,13 @@ on at the pace of minutes 20–23):
 
 | Planet | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|
-| Levels on it | 15 | 10 | 8 | 6 | 5 | 4 |
-| Levels a minute | 1.9 | 1.25 | 1.0 | 0.75 | 0.6 | 0.5 |
+| Levels on it | 11 | 10 | 10 | 7 | 5 | 4 |
 
 | Minute | 1 | 2 | 3 | 5 | 8 | 12 | 16 | 20 | 24 | 32 | 40 | 48 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Level | 4 | 6 | 8 | 13 | 16 | 22 | 26 | 30 | 34 | 40 | 45 | 49 |
+| Level | 4 | 6 | 8 | 11 | 12 | 19 | 22 | 27 | 32 | 39 | 44 | 48 |
 
-On the first planet the limit is met at about minute 6.
+On the first planet the limit is met at about minute 5, and about one level more comes from the tenth.
 
 | Level to the next | 1 | 5 | 10 | 15 | 20 | 30 | 40 | 60 |
 |---|---|---|---|---|---|---|---|---|
@@ -461,16 +460,17 @@ On the first planet the limit is met at about minute 6.
 
 ### Enemy health
 
-`enemy_health_per_difficulty` stays 0.5. It was chosen for five levels a planet that raise every number. Fifteen levels that
+`enemy_health_per_difficulty` stays 0.5. It was chosen for five levels a planet that raise every number. Ten levels that
 raise one number each are worth, in damage, as many full levels as follows, with every card equally likely to be taken
 (counted as damage: every number with "damage" in its name, `burn`, `magic` and `resist`):
 
-| Hero | Inborn items | 15 single levels add the damage of |
+| Hero | Inborn items | 10 single levels add the damage of |
 |---|---|---|
-| Navij | 9 | 4.4 full levels |
-| Ruda | 7 | 5.3 full levels |
-| Hex | 8 | 6.5 full levels |
+| Navij | 9 | 2.9 full levels |
+| Ruda | 7 | 3.5 full levels |
+| Hex | 8 | 4.3 full levels |
 
-Near five on the whole, so health is left alone. It is not the same for each weapon: Hex's guns have damage as their one
-number, so every card of theirs raises it, about three times as often as before; Navij's spear, with four numbers, has its
-damage raised less often than before. A player who picks by the card moves both figures up.
+That is less than the five the health was raised for, so enemies are somewhat tougher against these heroes than meant,
+most against Navij. Health is left as it is. A player who picks by the card moves the figures up. It is not the same for
+each weapon: Hex's guns have damage as their one number, so every card of theirs raises it; Navij's spear, with four
+numbers, has its damage raised less often.
