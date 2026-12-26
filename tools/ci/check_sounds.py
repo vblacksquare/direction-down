@@ -17,6 +17,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 AUDIO = (".wav", ".ogg", ".mp3", ".flac")
 SOUNDS = "mods/core/sounds/"
+# A planet may keep its own beside its other files.
+PLANET = re.compile(r"mods/core/level/\w+/sounds/")
 OWN = (SOUNDS + "music/", "mods_src/")
 
 
@@ -49,7 +51,7 @@ def main():
         if path.startswith(OWN):
             continue
         name = os.path.splitext(os.path.basename(path))[0]
-        if not path.startswith(SOUNDS) or not {name, re.sub(r"_loop$", "", name), re.sub(r"_\d+$", "", name)} & known:
+        if not (path.startswith(SOUNDS) or PLANET.match(path)) or not {name, re.sub(r"_loop$", "", name), re.sub(r"_\d+$", "", name)} & known:
             unknown.append(path)
     if unknown:
         sys.exit("check_sounds: no recipe says where these come from:\n  " + "\n  ".join(sorted(unknown)))

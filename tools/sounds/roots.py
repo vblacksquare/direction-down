@@ -69,6 +69,10 @@ def write(name, x):
     print(path, "%.2f s, peak %.2f" % (len(x) / s.SR, np.max(np.abs(x))))
 
 
+# The sounds made here and what each is made by, for tools/ci/check_sounds.py.
+MAKES = {"root_groan": groan, "knot_break": break_}
+
+
 if __name__ == "__main__":
     for i in range(3):
         write("root_groan_%02d" % (i + 1), groan(7100 + i))

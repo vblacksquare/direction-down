@@ -79,6 +79,10 @@ def save(name, x, peak):
             f.write(x[at:at + 4096])
 
 
+# The sounds made here and what each is made by, for tools/ci/check_sounds.py.
+MAKES = {"deep": deep, "drip": drip, "rubble": rubble, "creak": creak}
+
+
 if __name__ == "__main__":
     for name, recipe, count, peak in (("deep_loop", deep, 0, -6.0), ("drip", drip, 3, -6.0),
             ("rubble", rubble, 3, -3.0), ("creak", creak, 3, -4.0)):

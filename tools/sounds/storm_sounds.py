@@ -94,5 +94,9 @@ def main():
     save("cry_far", echoes(far, [(0.42, 0.6, 1100.0), (0.97, 0.45, 900.0), (1.8, 0.28, 700.0)], 2.4), 0.55)
 
 
+# The sounds made here and what each is made by, for tools/ci/check_sounds.py.
+MAKES = {"egg_break": egg_break, "cry_near": cry, "cry_far": cry}
+
+
 if __name__ == "__main__":
     main()

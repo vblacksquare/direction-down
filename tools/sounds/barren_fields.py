@@ -122,5 +122,9 @@ def main():
         write("bf_door_%02d.wav" % (k + 1), knock(seed), 0.7)
 
 
+# The sounds made here and what each is made by, for tools/ci/check_sounds.py.
+MAKES = {"bf_rustle": crackle, "bf_wake": thud, "amb_barren": wind, "bf_door": knock}
+
+
 if __name__ == "__main__":
     main()

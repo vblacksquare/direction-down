@@ -129,6 +129,10 @@ def breath():
         write("breath_%02d" % (n + 1), room(env * (groan + 2.2 * air), rng, 2.2, 0.55), 0.6)
 
 
+# The sounds made here and what each is made by, for tools/ci/check_sounds.py.
+MAKES = {"wisp": wisp_loop, "wisp_gone": wisp_gone, "bubbles": bubbles, "breath": breath}
+
+
 if __name__ == "__main__":
     wisp_loop()
     wisp_gone()
