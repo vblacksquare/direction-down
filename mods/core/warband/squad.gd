@@ -112,6 +112,7 @@ func plan(dt: float, striking: int) -> void:
 	var e := world.enemies
 	var melee: Array[int] = []
 	var shooters: Array[int] = []
+	var own: Array[int] = []
 	covers.clear()
 	mender = -1
 	for i: int in members:
@@ -120,6 +121,8 @@ func plan(dt: float, striking: int) -> void:
 			melee.append(i)
 		elif kind.role == Kind.Role.SHOOT:
 			shooters.append(i)
+		elif kind.closes():
+			own.append(i)
 		if (kind.nimble <= 0.0 or e.radius_of(i) >= Kind.HEAVY_RADIUS) and kind.role != Kind.Role.OWN:
 			covers.append(i)
 		if (e.items[i] as Dictionary).has(MENDS):
@@ -127,10 +130,12 @@ func plan(dt: float, striking: int) -> void:
 	shooting = shooters.size()
 	if members.is_empty():
 		return
-	if phase != Phase.GATHER or _nearest(melee) < ring() + AT_RING:
+	# Those with a head of their own have the squad wait and strike as the others do: there may be nobody else in it.
+	var close := melee + own
+	if phase != Phase.GATHER or _nearest(close) < ring() + AT_RING:
 		clock += dt
-	_decide(melee, striking)
-	_place(melee, shooters)
+	_decide(close, striking)
+	_place(melee, shooters, own)
 
 
 func strikes() -> bool:
@@ -195,7 +200,7 @@ func _nearest(slots: Array[int]) -> float:
 ## Gives everybody a place round the hero, in the memory of each: "warband", {"squad", "angle" (the way from the hero,
 ## radians, 0 along +z), "out" (metres farther out than the ring), "rank", "lead" (Lessons.LEADS), "cover" (a slot to
 ## keep behind until the hero is open, or -1)}.
-func _place(melee: Array[int], shooters: Array[int]) -> void:
+func _place(melee: Array[int], shooters: Array[int], own: Array[int]) -> void:
 	var e := world.enemies
 	var straight: Array[int] = []
 	var round_it: Array[int] = []
@@ -235,8 +240,10 @@ func _place(melee: Array[int], shooters: Array[int]) -> void:
 	for k in shooters.size():
 		_seat(shooters[k], front + (k - (shooters.size() - 1) * 0.5) * step, 0.0, foe.lessons.lead(k))
 	for i: int in members:
-		if not melee.has(i) and not shooters.has(i):
+		if not melee.has(i) and not shooters.has(i) and not own.has(i):
 			_seat(i, front, 0.0)
+	for k in own.size():
+		_seat(own[k], front + _alternate(k + straight.size()) * 0.38, 0.0)
 	# Who is nearest goes in first, the rest wait for room.
 	var by_distance := melee.duplicate()
 	by_distance.sort_custom(func(a: int, b: int) -> bool:

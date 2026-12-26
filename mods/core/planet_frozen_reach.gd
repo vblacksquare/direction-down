@@ -90,7 +90,7 @@ const AIR := {
 }
 
 ## Who lives here, of the game's own: what walks, what climbs, what drifts, and what waits under the snow.
-const FAUNA := {"golem": 0.45, "wisp": 0.5, "spider": 0.6, "coast_grabber": 0.35}
+const FAUNA := {"golem": 0.15, "wisp": 0.17, "spider": 0.6, "coast_grabber": 0.35}
 
 ## What is heard and what moves here (PlanetDef.ambience, ambient_life).
 const AMBIENCE := ["planet", "reach_still", "reach_ice", "ruins", "border", "stone"]
@@ -101,7 +101,7 @@ const WEATHER := {"clear": 3.0, "reach_snow": 4.0, "reach_blizzard": 1.0}
 
 static func register(api: ModApi) -> void:
 	# Out of the journey until it is finished.
-	api.planet({"id": ID, "journey_order": -1, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+	api.planet({"id": ID, "journey_order": 320, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "weather": WEATHER,
 		"shape": Geography.shape, "picture": "pictures/frozen_reach.webp"})

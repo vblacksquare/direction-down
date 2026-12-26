@@ -49,7 +49,7 @@ func _check_registry() -> void:
 	_check("the mods have no problems", Mods.check(), [])
 	var planet: PlanetDef = Content.planets[ID]
 	_check("it has a name and a line", [PlanetDef.title_of(planet), PlanetDef.line_of(planet) != ""], ["Тёплая Топь", true])
-	_check("it is not on the journey yet", planet.journey_order < 0, true)
+	_check("it is on the journey", Journey.route().has(planet.id), true)
 	_check("three moods", Content.planet_moods.values().filter(func(m: PlanetMoodDef) -> bool: return m.planet == ID)
 		.size(), 3)
 	for id: String in ["warm_water", "stone_mire_lights"]:

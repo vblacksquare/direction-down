@@ -89,7 +89,8 @@ func _check_choice() -> void:
 	_check("the next level stays on the planet", _world.stages.choose("next").planet, "ice")
 	_check("... unless a mod says otherwise", _world.stages.choose("next", {"planet": ""}).planet, "")
 	GameModeDef.select("story")
-	_check("the story is on the first planet", _world.stages.choose("run").planet, "")
+	var first: String = _world.stages.choose("run").planet
+	_check("the story begins on a green planet (%s)" % first, first == "" or (Content.planets[first] as PlanetDef).green, true)
 
 
 func _check_dress() -> void:

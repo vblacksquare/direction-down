@@ -170,9 +170,6 @@ class Layout:
 	## Of a generator of a mod: how much lighter (to 1) or darker (to -1) the ground is drawn at each sample, on top of
 	## what its form gives it (TerrainView): furrows, a beaten track. Empty: nothing.
 	var tones := PackedFloat32Array()
-	## Of a generator of a mod: what it keeps about the level for its own code, the same on the server and on every
-	## client (plain values).
-	var notes: Dictionary = {}
 	## Solid props in level coordinates, [cx, cy, cz, sx, sy, sz], lifted onto the relief; props in the way
 	## of the river or a crater are gone.
 	var boxes: Array = []

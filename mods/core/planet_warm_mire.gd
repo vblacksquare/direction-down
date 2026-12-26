@@ -97,7 +97,7 @@ const AIR := {
 }
 
 ## What the steam hides: what leaps, what drags under, what crawls. No wisp: a light in this bog is something else.
-const FAUNA := {"spider": 0.6, "golem": 0.3, "coast_hopper": 0.7, "coast_grabber": 0.5}
+const FAUNA := {"spider": 0.6, "golem": 0.1, "coast_hopper": 0.7, "coast_grabber": 0.5}
 
 const AMBIENCE := ["planet", "water", "insects", "growth", "ruins", "height", "underwater", "border", "surfacing", "bird",
 	"stone", "howl", "beast", "mire_breath", "mire_bubbles"]
@@ -106,7 +106,7 @@ const LIFE := ["mire_midges", "mire_motes", "duskmoth", "farwing"]
 
 static func register(api: ModApi) -> void:
 	# Out of the journey until the orchestrator puts it on the route.
-	api.planet({"id": ID, "journey_order": -1, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+	api.planet({"id": ID, "journey_order": 350, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.7}, "shape": Land.shape,

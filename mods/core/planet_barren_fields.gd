@@ -76,14 +76,14 @@ const AIR := {
 }
 
 ## What is left alive here: crawlers out of the furrows, now and then something heavier.
-const FAUNA := {"spider": 1.0, "golem": 0.35, "wisp": 0.3}
+const FAUNA := {"spider": 1.0, "golem": 0.117, "wisp": 0.1}
 
 
 static func register(api: ModApi) -> void:
 	# Out of the journey until the first story chapter is put together.
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate, "generator_threaded": true,
-		"merge_pieces": true, "journey_order": -1, "fauna": FAUNA,
+		"merge_pieces": true, "journey_order": 360, "fauna": FAUNA,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "picture": "pictures/barren_fields.webp",
 		"weather": {"clear": 4.0, "bf_dust": 3.0, "storm": 1.5}})
 	Look.register(api, ID)

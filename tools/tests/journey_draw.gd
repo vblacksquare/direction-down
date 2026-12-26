@@ -1,7 +1,7 @@
 extends Node
 ## The planets of a run are drawn from its seed (Journey.planet_at), over a thousand seeds: four different ones a round,
 ## the first of each a green one, none twice in a row, every planet of the story comes; the same seed gives the same route
-## on the server, on a client and in a run gone on with from a save. With the three planets the game has, with ten, with
+## on the server, on a client and in a run gone on with from a save. With the planets the game has, with ten, with
 ## one and two, and --start-planet=ID. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/journey_draw.gd
@@ -24,7 +24,7 @@ func _ready() -> void:
 	_world.setup_server(1)
 	_world.set_physics_process(false)
 	var real: Dictionary = Content.planets.duplicate()
-	_check_seeds("the game's own planets", Journey.route(), [""])
+	_check_seeds("the game's own planets", Journey.route(), GREEN)
 	_check_order_of_registration()
 
 	# The ten of the plan, whichever of them the game has so far.

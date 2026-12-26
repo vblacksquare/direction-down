@@ -120,8 +120,10 @@ func _check_server() -> void:
 	_world.enemies.spawn("golem", Vector3(60.0, 0.0, 0.0), {}, 1.0)
 	journal._pending.clear()
 	journal.look()
-	_check("what is near has been seen, and the planet", journal._pending.get(1), ["planet:first", "seen:spider"])
-	_check("... each by those near it", journal._pending.get(2), ["planet:first", "seen:golem"])
+	var planet: String = _world.stages.info.planet
+	var landed := "planet:" + (planet if planet != "" else "first")
+	_check("what is near has been seen, and the planet", journal._pending.get(1), [landed, "seen:spider"])
+	_check("... each by those near it", journal._pending.get(2), [landed, "seen:golem"])
 	journal._pending.clear()
 	journal.look()
 	_check("... said once", journal._pending, {})

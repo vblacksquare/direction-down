@@ -60,7 +60,7 @@ func _check_registry() -> void:
 	_check("the mods have no problems", Mods.check(), [])
 	_check("it has a name, a line and words for its border", [PlanetDef.title_of(_planet), PlanetDef.line_of(_planet) != "",
 		PlanetDef.border_words_of(_planet) != ""], ["Стынь", true, true])
-	_check("it is not on the journey yet", _planet.journey_order, -1)
+	_check("it is on the journey", Journey.route().has(_planet.id), true)
 	var own := PlanetDef.pieces_of(_planet)
 	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("fr_")), true)
 	_check("... enough of them", own.size() >= 25, true)

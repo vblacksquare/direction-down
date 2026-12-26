@@ -6,6 +6,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/coast_fauna.gd
 
 const ID := "ashen_coast"
+const CreatureRange := preload("res://mods/core/creature_range.gd")
 const COAST := ["coast_hopper", "coast_grabber", "coast_spitter"]
 const HOME := ["spider", "wisp", "golem"]
 const SEED := 2
@@ -76,14 +77,14 @@ func _lives(planet: String) -> Array:
 
 
 func _check_who_lives() -> void:
-	var home := HOME.duplicate()
+	var home: Array = HOME + CreatureRange.GUESTS[""].keys()
 	home.sort()
-	var coast := COAST.duplicate()
+	var coast: Array = COAST + CreatureRange.GUESTS[ID].keys()
 	coast.sort()
-	_check("the first planet's creatures are as before", _lives(""), home)
+	_check("the first planet has its own creatures and those that stray there", _lives(""), home)
 	_check("... at their own weights", HOME.map(func(id: String) -> float: return Fauna.weight(Content.enemies[id], "")),
 		HOME.map(func(id: String) -> float: return Content.enemies[id].weight))
-	_check("the coast has its own", _lives(ID), coast)
+	_check("the coast has its own and those that stray there", _lives(ID), coast)
 	var army := Content.enemies["army_bulwark"] as EnemyDef
 	_check("the army goes to both", [Fauna.weight(army, ID), Fauna.weight(army, "")], [army.weight, army.weight])
 	_check("the director agrees", HOME.map(func(id: String) -> float: return _world.director.weight(Content.enemies[id]))

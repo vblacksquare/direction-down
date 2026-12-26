@@ -6,6 +6,9 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/journey.gd
 
 const DT := NetConst.PHYS_DT * NetConst.ENEMY_TICK_EVERY
+## The planets of the story here: few, so that the travel comes to each a second time. JOURNEY_POOL=id,id has it go round
+## others (the first planet is always one of them).
+const POOL := "ashen_coast,native_city"
 const NOBODY := {"kind": "none", "id": 0}
 ## Counted after every stage; with the same level each time they have to stay where they are.
 const COUNTED := {"objects": Performance.OBJECT_COUNT, "nodes": Performance.OBJECT_NODE_COUNT,
@@ -40,7 +43,10 @@ func _run() -> void:
 	_world.setup_server(1)
 	_world.set_physics_process(false)
 	await _frames(3)
-	_check_route()
+	_check("the story comes to ten planets", Journey.route().size(), 10)
+	_only(OS.get_environment("JOURNEY_POOL") if OS.has_environment("JOURNEY_POOL") else POOL)
+	if not OS.has_environment("JOURNEY_POOL"):
+		_check_route()
 	_check_vote_rule()
 	await _check_travel()
 	await _check_home()
@@ -48,6 +54,14 @@ func _run() -> void:
 	_check_nobody_left()
 	print("[test] journey: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Leaves only these planets and the first one, the only green one, on the story.
+func _only(ids: String) -> void:
+	for def: PlanetDef in Content.planets.values():
+		def.green = false
+		if not def.id in ids.split(","):
+			def.journey_order = -1
 
 
 func _check_route() -> void:
@@ -193,8 +207,9 @@ func _check_travel() -> void:
 			_world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.used), [])
 		_check("... item cooldowns and counters start over",
 			[_world.item_triggers._ready_at.size(), _world.item_triggers._memory.size()], [0, 0])
-		_check("... the sea comes only on the coast", _world.level.tide != null,
-			_world.stages.info.planet == "ashen_coast")
+		var planet: PlanetDef = Content.planets.get(_world.stages.info.planet)
+		_check("... the sea comes only where the planet has one", _world.level.tide != null,
+			planet != null and not planet.tide.is_empty())
 		_check("... the alarm stays raised: the planet's people are warned", _world.director.alarms.raised, ["natives"] as Array[String])
 		counts.append(_counts())
 		_world.saved_players.clear()

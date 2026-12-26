@@ -76,7 +76,7 @@ const AIR := {
 }
 
 ## Who lives here: what runs in the open and what strikes from far off.
-const FAUNA := {"spider": 0.5, "wisp": 0.34, "golem": 0.18}
+const FAUNA := {"spider": 0.5, "wisp": 0.113, "golem": 0.06}
 
 const AMBIENCE := ["planet", "salt_wind", "salt_creak", "height", "ruins", "border", "stone", "collapse", "howl"]
 const LIFE := ["farwing", "salt_dust", "ash"]
@@ -91,7 +91,7 @@ static func register(api: ModApi) -> void:
 		"fall": {"count": 11000, "width": 0.025, "length": 0.34, "speed": 3.0, "wind": 17.0, "sway": 0.25,
 			"color": Color(0.96, 0.94, 0.92, 0.75)}})
 	# Out of the journey until it is finished.
-	api.planet({"id": ID, "journey_order": -1, "picture": "pictures/salt_waste.webp",
+	api.planet({"id": ID, "journey_order": 310, "picture": "pictures/salt_waste.webp",
 		"atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate,
 		"generator_threaded": true, "merge_pieces": true, "ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,

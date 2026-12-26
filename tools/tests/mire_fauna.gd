@@ -82,8 +82,8 @@ func _known(id: String, clips: Array, blows: Array) -> void:
 		return
 	_check(id + ": its clips", clips.filter(func(c: String) -> bool: return not anim.clips.has(c)), [])
 	_check(id + ": a socket at each blow", blows.filter(func(c: String) -> bool: return anim.socket_of(c).is_empty()), [])
-	_check(id + " lives in the mire", [Fauna.weight(def, HOME) > 0.0, Fauna.weight(def, ""), Fauna.weight(def, ID)],
-		[true, 0.0, 0.0])
+	_check(id + " lives in the mire, and nowhere by its own weight", [Fauna.weight(def, HOME) > 0.0, Fauna.weight(def, ""),
+		def.weight], [true, 0.0, 0.0])
 
 
 ## Lying sunk in the water until somebody comes near.

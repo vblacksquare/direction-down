@@ -38,7 +38,7 @@ const AIR := {
 
 
 ## Who lives in the dark: what climbs the walls, what is stone itself, and what carries its own fire.
-const FAUNA := {"spider": 0.34, "golem": 0.22, "wisp": 0.22}
+const FAUNA := {"spider": 0.34, "golem": 0.073, "wisp": 0.073}
 ## What is heard and what moves in the cave (PlanetDef.ambience, ambient_life): none of the open air's.
 const AMBIENCE := ["hw_deep", "hw_drop", "hw_rubble", "hw_creak", "hw_drops_wet", "border", "underwater"]
 const LIFE := ["hw_motes", "hw_dust"]
@@ -48,7 +48,7 @@ static func register(api: ModApi) -> void:
 	_sounds(api)
 	_moods(api)
 	# Out of the journey until it is finished.
-	api.planet({"id": ID, "journey_order": -1, "atmosphere": AIR, "rules": RULES, "common_pieces": false,
+	api.planet({"id": ID, "journey_order": 300, "atmosphere": AIR, "rules": RULES, "common_pieces": false,
 		"blocks": DIR, "merge_pieces": true, "generator": HollowPlan.generate, "generator_threaded": true,
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "weather": {"clear": 1.0},
 		"picture": "pictures/hollow.webp"})

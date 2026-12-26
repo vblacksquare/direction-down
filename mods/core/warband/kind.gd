@@ -38,6 +38,11 @@ func bites() -> bool:
 	return role == Role.FRONT or role == Role.BITE or role == Role.BRUTE
 
 
+## Whether it has a head of its own and comes up to its prey on foot: a squad counts on it as on those who bite.
+func closes() -> bool:
+	return role == Role.OWN and def.preferred_range <= 0.0 and def.fly_height <= 0.0
+
+
 func _heavy() -> bool:
 	return def.radius >= HEAVY_RADIUS or def.control_resist >= HEAVY_RESIST
 

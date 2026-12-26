@@ -58,7 +58,7 @@ const AIR := {
 }
 
 ## Who lives among the roots: mostly the spiders that run up their sides; the rest come as the run grows harder.
-const FAUNA := {"spider": 1.0, "wisp": 0.45, "golem": 0.3}
+const FAUNA := {"spider": 1.0, "wisp": 0.15, "golem": 0.1}
 ## What is heard and what moves: a closed damp forest, none of the first planet's open meadow.
 const AMBIENCE := ["planet", "growth", "insects", "height", "border", "underwater", "roots_groan", "beast", "collapse",
 	"stone"]
@@ -66,9 +66,8 @@ const LIFE := ["shellback", "duskmoth", "spores", "leaves", "root_motes"]
 
 
 static func register(api: ModApi) -> void:
-	# A green planet: one of the two a run may begin on (the field `green` comes with another branch). The orchestrator
-	# puts it on the route.
-	api.planet({"id": ID, "journey_order": -1, "rules": RULES, "common_pieces": false, "atmosphere": AIR,
+	# A green planet: one of the two a run may begin on.
+	api.planet({"id": ID, "green": true, "journey_order": 340, "rules": RULES, "common_pieces": false, "atmosphere": AIR,
 		"blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
 		"generator": RootsPlan.generate, "generator_threaded": true, "picture": "pictures/great_roots.webp",
