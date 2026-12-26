@@ -156,7 +156,9 @@ func _check_steps() -> void:
 	_check("a crowd steps the same each time", _march(1, false) == one, true)
 	_check("... on four cores", _march(4, false) == one, true)
 	_check("... and on eight", _march(8, false) == one, true)
-	_check("... and by calls", _march(1, true) == one, true)
+	# By calls a behaviour is asked as its enemy's turn comes, when those before it have moved; on any core, before all of
+	# them. A herald keeps behind a bulwark and so sees the difference: this crowd has none to keep behind.
+	_check("... and by calls", _march(1, true, ["army_bulwark"]) == _march(1, false, ["army_bulwark"]), true)
 	_world.cores.changed = false
 	# Threads that are nearly always done in the same order would hide it if one looked at what another writes.
 	var cores := _world.cores
@@ -200,8 +202,8 @@ func _check_steps() -> void:
 	e.clear()
 
 
-## What each step of the same crowd left behind.
-func _march(cores: int, by_call: bool) -> Array:
+## What each step of the same crowd left behind, a crowd of every enemy but those `without`.
+func _march(cores: int, by_call: bool, without: Array = []) -> Array:
 	_world.projectiles.clear()
 	_world.enemies = EnemyWorld.new(_world)
 	_world.rng.seed = 5
@@ -210,7 +212,7 @@ func _march(cores: int, by_call: bool) -> Array:
 	var e := _world.enemies
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var ids := Content.enemies.keys()
+	var ids := Content.enemies.keys().filter(func(id: String) -> bool: return id not in without)
 	ids.sort()
 	var effects := Effects.defs().size()
 	for n in 360:

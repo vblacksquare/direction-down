@@ -1,0 +1,78 @@
+{
+	"version": 1,
+	"vertices": 2778,
+	"ids_per_row": 2048,
+	"rows_per_frame": 2,
+	"frames": 152,
+	"data": "fields_locust.vat",
+	"bounds": {
+		"position": [
+			-1.2166,
+			-2.598,
+			-3.217
+		],
+		"size": [
+			3.0182,
+			8.3627,
+			4.8474
+		]
+	},
+	"height": 2.7328,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 39,
+			"fps": 13.928571428571429,
+			"loop": true,
+			"speed": 0.0
+		},
+		"move": {
+			"start": 39,
+			"frames": 11,
+			"fps": 19.642857142857142,
+			"loop": true,
+			"speed": 3.071
+		},
+		"attack": {
+			"start": 50,
+			"frames": 25,
+			"fps": 24.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"pounce": {
+			"start": 75,
+			"frames": 55,
+			"fps": 24.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"appear": {
+			"start": 130,
+			"frames": 22,
+			"fps": 20.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"strike": {
+			"clip": "attack",
+			"time": 0.42,
+			"position": [
+				0.45,
+				0.1,
+				-1.25
+			]
+		},
+		"land": {
+			"clip": "pounce",
+			"time": 1.35,
+			"position": [
+				0.45,
+				0.1,
+				-1.25
+			]
+		}
+	}
+}

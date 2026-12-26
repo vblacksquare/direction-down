@@ -1,0 +1,224 @@
+{
+	"version": 2,
+	"vertices": 10398,
+	"bones": 26,
+	"ids_per_row": 26,
+	"table_rows": 400,
+	"frames": 1856,
+	"data": "salt_colossus.vat",
+	"bounds": {
+		"position": [
+			-7.3841,
+			-13.0171,
+			-7.1429
+		],
+		"size": [
+			14.8704,
+			27.1354,
+			15.3296
+		]
+	},
+	"height": 12.3525,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 73,
+			"fps": 14.038461538461538,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 73,
+			"frames": 34,
+			"fps": 14.166666666666668,
+			"loop": true,
+			"speed": 1.6
+		},
+		"idle@3": {
+			"start": 107,
+			"frames": 73,
+			"fps": 14.038461538461538,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk@3": {
+			"start": 180,
+			"frames": 34,
+			"fps": 14.166666666666668,
+			"loop": true,
+			"speed": 1.6
+		},
+		"stab_r": {
+			"start": 214,
+			"frames": 115,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stab_l": {
+			"start": 329,
+			"frames": 115,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roll": {
+			"start": 444,
+			"frames": 151,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"brine": {
+			"start": 595,
+			"frames": 85,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"brine_loop": {
+			"start": 680,
+			"frames": 60,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"brine_end": {
+			"start": 740,
+			"frames": 12,
+			"fps": 13.75,
+			"loop": false,
+			"speed": 0.0
+		},
+		"volley": {
+			"start": 752,
+			"frames": 85,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"volley_loop": {
+			"start": 837,
+			"frames": 120,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"volley_end": {
+			"start": 957,
+			"frames": 43,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"swing": {
+			"start": 1000,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 1169,
+			"frames": 277,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 1446,
+			"frames": 133,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 1579,
+			"frames": 277,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 214,
+			"frames": 115,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"stab_r": {
+			"clip": "stab_r",
+			"time": 1.1,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"stab_l": {
+			"clip": "stab_l",
+			"time": 1.1,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"roll": {
+			"clip": "roll",
+			"time": 1.5,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"brine": {
+			"clip": "brine",
+			"time": 1.4,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"volley": {
+			"clip": "volley",
+			"time": 1.4,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"swing": {
+			"clip": "swing",
+			"time": 1.7,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 3.6,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.1,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		}
+	}
+}
