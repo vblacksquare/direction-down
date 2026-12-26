@@ -137,16 +137,66 @@ func _alive(id: String) -> Array:
 	return range(e.size).filter(func(i: int) -> bool: return e.alive[i] == 1 and e.def_of(i).id == id)
 
 
+## The director buys one locust in a tick of its own, at a place of its choosing.
+func _buy_locust() -> void:
+	_clear()
+	_place(_flat)
+	var director := _world.director
+	director.forced_enemies = ["fields_locust"] as Array[String]
+	director.credits = Content.enemies["fields_locust"].cost
+	director.step(DT)
+	director.forced_enemies = [] as Array[String]
+
+
 func _check_company() -> void:
 	var sizes := {}
 	for k in 12:
-		_clear()
-		_place(_flat + Vector3(30.0, 0.0, 0.0))
-		_world.director._spawn(Content.enemies["fields_locust"], null, _flat)
+		_buy_locust()
 		sizes[_alive("fields_locust").size()] = true
 	var seen := sizes.keys()
 	seen.sort()
-	_check("a locust comes with two or three more", seen, [3, 4])
+	_check("a locust the director buys comes with two or three more", seen, [3, 4])
+
+	_clear()
+	_world.director.put("fields_locust", _flat)
+	var put := _alive("fields_locust").size()
+	_clear()
+	_world.director.forced_enemies = ["fields_locust"] as Array[String]
+	_world.director.call_one(_flat)
+	_world.director.forced_enemies = [] as Array[String]
+	_check("one put down or called by name is one", [put, _alive("fields_locust").size()], [1, 1])
+
+	var refuse := func(ctx: Dictionary) -> void: ctx.cancel = true
+	Hooks.on("director.spawn", refuse)
+	_buy_locust()
+	Hooks.off("director.spawn", refuse)
+	_check("a refused one brings nobody", _alive("fields_locust").size(), 0)
+
+	var item: String = Content.items.keys()[0]
+	var moved := _flat + Vector3(9.0, 0.0, 0.0)
+	var change := func(ctx: Dictionary) -> void:
+		ctx.position = moved
+		ctx.items = {item: 2}
+		ctx.hp_mult = 3.0
+	Hooks.on("director.spawn", change)
+	_buy_locust()
+	Hooks.off("director.spawn", change)
+	var e := _world.enemies
+	var company := _alive("fields_locust")
+	var wrong: Array = []
+	for i: int in company:
+		if e.pos[i].distance_to(moved) > 4.0 or e.items[i].get(item, 0) != 2 or not is_equal_approx(e.hp_mults[i], 3.0):
+			wrong.append(i)
+	_check("the company comes with what the first one was given", [company.size() >= 3, wrong], [true, []])
+
+	var limit := _world.director.max_enemies
+	_world.director.max_enemies = 1
+	_buy_locust()
+	var alone := _alive("fields_locust").size()
+	_world.director.max_enemies = 2
+	_buy_locust()
+	_check("and never past the limit", [alone, _alive("fields_locust").size()], [1, 2])
+	_world.director.max_enemies = limit
 
 
 func _check_pounce() -> void:

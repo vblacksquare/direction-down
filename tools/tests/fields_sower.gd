@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/fields_sower.gd
 
+const SowerFx := preload("res://mods/core/fields_sower_fx.gd")
 const ID := "fields_sower"
 const CLIPS := ["idle", "walk", "idle@2", "walk@2", "idle@3", "walk@3", "attack", "arrival", "roar", "death", "sweep",
 	"furrow", "rows", "seed", "seed_loop", "seed_end", "march", "march_loop", "march_end"]
@@ -49,6 +50,7 @@ func _physics_process(_delta: float) -> void:
 	_check_sweep()
 	_check_furrow()
 	_check_seed()
+	_check_crowd_of_seeds()
 	_check_phases()
 	_check_march()
 	print("[test] fields_sower: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -196,6 +198,52 @@ func _check_seed() -> void:
 		func(at: Vector3) -> bool: return at.distance_to(_flat + Vector3(20.0, 0.0, 0.0)) > 9.0), [])
 
 
+## Eight players draw eight times the seed, but no more than so many clumps of stalks come of one volley.
+func _check_crowd_of_seeds() -> void:
+	var crowd: Array[Player] = []
+	for k in range(2, 9):
+		var other := _world._create_player(k, "T%d" % k, false, _flat)
+		other.set_process(false)
+		other.set_physics_process(false)
+		crowd.append(other)
+	var most := 0
+	var all := {}
+	var reached := 0
+	for volley in 2:
+		_fresh()
+		_place(_flat + Vector3(20.0, 0.0, 0.0))
+		for k in crowd.size():
+			crowd[k].position = _flat + Vector3(20.0, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 8.0)
+			crowd[k].velocity = Vector3.ZERO
+		_world.enemy_attacks.cast(Content.enemy_attacks["fields_seed"], _slot, _flat)
+		var came := {}
+		_step(6.0, func() -> void:
+			for p: Player in _world.players.values():
+				p.hp = float(p.stats["max_health"])
+			for c: Dictionary in _world.enemy_attacks.casts:
+				if c.def.id == "fields_sprout":
+					came[c.telegraph.id] = c.telegraph.points[0])
+		most = maxi(most, came.size())
+		all[volley] = came.size()
+		reached = _world.players.values().filter(func(p: Player) -> bool: return came.values().any(
+			func(at: Vector3) -> bool: return at.distance_to(p.position) < 7.0)).size()
+	_check("with eight players a volley still sows no more than 18", [most <= 18, all[0] >= 12, all[1] >= 12],
+		[true, true, true])
+	_check("... and not all of them round one player", reached >= 5, true)
+	for other: Player in crowd:
+		_world.players.erase(other.peer_id)
+		other.queue_free()
+
+	var before := _world.fx_root().get_child_count()
+	SowerFx.sprout(_world, {"points": [_flat], "radius": 1.5})
+	var clump: Node = _world.fx_root().get_child(before)
+	var drawn := clump.find_children("*", "MultiMeshInstance3D", true, false)
+	if clump is MultiMeshInstance3D:
+		drawn = [clump]
+	_check("a clump of stalks is one draw, not a node a stalk", [drawn.size(), clump.get_child_count() <= 1,
+		(drawn[0] as MultiMeshInstance3D).multimesh.instance_count if drawn.size() == 1 else 0], [1, true, 30])
+
+
 func _check_phases() -> void:
 	_world.enemies.clear()
 	_world.enemy_attacks.clear()
@@ -233,3 +281,33 @@ func _check_march() -> void:
 	_check("the march over, it is free again", _world.enemy_attacks.casts.size(), 0)
 	_check("stepped out of the row, the march takes nothing", _hurts("fields_march", far, 7.0,
 		far + Vector3(0.0, 0.0, 9.0)), false)
+	# The row drawn is all it takes: a step past its end is safe, for a long row and for one cut short at once.
+	_fresh()
+	_place(far)
+	_world.enemy_attacks.cast(Content.enemy_attacks["fields_march"], _slot, _flat)
+	var long := float(_world.enemy_attacks.casts[0].telegraph.values.length)
+	_check("past the end of the drawn row it takes nothing", _hurts("fields_march", far, 7.0,
+		_flat + Vector3(long + 0.6, 0.0, 0.0)), false)
+	_fresh()
+	_place(far)
+	_world.enemy_attacks.cast(Content.enemy_attacks["fields_march"], _slot, _flat)
+	var t: Dictionary = _world.enemy_attacks.casts[0].telegraph
+	t.values.length = 4.0  # as when the ground ends at once
+	_place(_flat + Vector3(3.0, 0.0, 0.0))
+	full = _p.hp
+	var met := [false]
+	_step(7.0, func() -> void:
+		met[0] = met[0] or _p.hp < full
+		_p.hp = full)
+	_check("... a short one still meets who stands in it", met[0], true)
+	_fresh()
+	_place(far)
+	_world.enemy_attacks.cast(Content.enemy_attacks["fields_march"], _slot, _flat)
+	_world.enemy_attacks.casts[0].telegraph.values.length = 4.0
+	_place(_flat + Vector3(5.5, 0.0, 0.0))
+	full = _p.hp
+	var hurt := [false]
+	_step(7.0, func() -> void:
+		hurt[0] = hurt[0] or _p.hp < full
+		_p.hp = full)
+	_check("... and nobody past it", hurt[0], false)
