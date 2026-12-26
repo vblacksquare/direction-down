@@ -498,7 +498,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | `src/game/` | `World` (one match, carries the RPCs), `Lobby` (before it, its own RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |
-| `mods_src/` | Source of our mods, the Pawnbroker and the Warband (ignored by Godot, packed with `tools/pack_mod.gd`) |
+| `mods_src/` | Source of our mods, the Pawnbroker, the Warband and the Claude Director (ignored by Godot, packed with `tools/pack_mod.gd`) |
 | `templates/mod-template/` | Starting point of a mod repository with a release workflow |
 | `tools/` | Pack builder, hook docs generator, music composer (`tools/music/`), tests, CI setup |
 | `addons/` | Editor plugin used by exports |

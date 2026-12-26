@@ -1,0 +1,4 @@
+{
+	"SETTING_CLAUDE_DIRECTOR_PORT": "Порт для Claude",
+	"SETTING_CLAUDE_DIRECTOR_PORT_DESC": "По этому порту Claude подключается к матчу, только с этого же компьютера"
+}

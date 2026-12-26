@@ -1,0 +1,4 @@
+{
+	"SETTING_CLAUDE_DIRECTOR_PORT": "Port for Claude",
+	"SETTING_CLAUDE_DIRECTOR_PORT_DESC": "Claude connects to the match on this port, from this computer only"
+}
