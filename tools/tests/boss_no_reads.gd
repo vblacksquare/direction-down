@@ -35,7 +35,7 @@ func _run() -> void:
 	tree.root.add_child(_main)
 	await _wait(1.0)
 	var port := int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
-	var second := Journey.planet_at(1)
+	var second := Journey.route()[1]
 	var save := ProjectSettings.globalize_path("user://boss_no_reads_run.json")
 	_check("the local server starts", Net.launch_local_server(port, ["--seed=21", "--run-save=%s" % save,
 		"--long-ticks=%s" % Net.arg("long-ticks", "0")]), true)
@@ -51,7 +51,7 @@ func _run() -> void:
 
 	await _go(second)
 	await _boss("planet 2, its own boss")
-	await _go(Journey.planet_at(2))
+	await _go(Journey.route()[2])
 	await _boss("planet 3, its own boss")
 
 	_main._leave_game()
@@ -111,7 +111,7 @@ func _other_boss(what: String, id: String) -> void:
 	Perf.take_reads()
 	_cmd("spawn %s 1" % id)
 	var anim := EnemyAnim.of(view.types()[type].model)
-	await _until(func() -> bool: return anim not in view.waiting_for(Content.planets[Journey.planet_at(1)]), 30.0)
+	await _until(func() -> bool: return anim not in view.waiting_for(Content.planets[Journey.route()[1]]), 30.0)
 	await _wait(2.0)
 	_check_reads(what)
 	_cmd("killall")

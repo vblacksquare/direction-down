@@ -30,7 +30,7 @@ func _run() -> void:
 	add_child(camera)
 	camera.make_current()
 	for stage in [1, 2]:
-		var info := world.stages.choose("next", {"planet": Journey.planet_at(stage), "stage": stage})
+		var info := world.stages.choose("next", {"planet": Journey.route()[stage], "stage": stage})
 		PlanetDef.current = Content.planets.get(info.planet)
 		var level := Level.new()
 		add_child(level)

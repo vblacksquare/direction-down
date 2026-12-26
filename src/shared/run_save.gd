@@ -440,9 +440,12 @@ static func summary(save: Dictionary) -> String:
 	var level: Dictionary = save.level
 	var seconds := int(save.time)
 	var planet := PlanetDef.title_of(Content.planets.get(level.planet))
-	var lines: PackedStringArray = [str(TranslationServer.translate("SAVE_WHERE")) % [int(level.stage) + 1,
-		planet if planet != "" else str(level.planet), "%d:%02d" % [seconds / 60, seconds % 60]]]
 	var mode: GameModeDef = Content.modes.get(level.mode)
+	var place := Journey.place_of(int(level.stage), mode)
+	var lines: PackedStringArray = [str(TranslationServer.translate("SAVE_WHERE")) % [place.y + 1,
+		planet if planet != "" else str(level.planet), "%d:%02d" % [seconds / 60, seconds % 60]]]
+	if place.x > 0:
+		lines[0] = "%s · %s" % [str(TranslationServer.translate("RUN_ROUND")) % (place.x + 1), lines[0]]
 	var how: PackedStringArray = []
 	if mode and mode.id != GameModeDef.STORY:
 		how.append(Describe.t(mode.name_key))

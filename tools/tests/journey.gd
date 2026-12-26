@@ -52,35 +52,44 @@ func _run() -> void:
 
 func _check_route() -> void:
 	_check("the story is a journey", [GameModeDef.now().id, Journey.on()], ["story", true])
-	_check("the base game goes from the first planet to the coast and the last city", Journey.route(),
+	_check("the story comes to the first planet, the coast and the last city", Journey.route(),
 		["", "ashen_coast", "native_city"])
+	_check("... and draws their order", Journey.drawn(), true)
 	var others: Dictionary = Content.planets.duplicate()
 	Content.planets.erase("ashen_coast")
 	Content.planets.erase("native_city")
-	_check("with one planet the route is that one", [Journey.route(), Journey.planet_at(0), Journey.planet_at(5)],
+	_check("with one planet the route is that one", [Journey.route(), Journey.planet_at(0, 1), Journey.planet_at(5, 1)],
 		[[""], "", ""])
 	Content.planets.assign(others)
 	Content.register_planet(PlanetDef.new({"id": "early", "journey_order": 10}))
 	Content.register_planet(PlanetDef.new({"id": "own_mode_only", "journey_order": -1}))
 	_check("registered planets join it, by their order", Journey.route(), ["", "early", "ashen_coast", "native_city"])
-	_check("it goes round", [Journey.planet_at(0), Journey.planet_at(1), Journey.planet_at(2), Journey.planet_at(3),
-		Journey.planet_at(4)], ["", "early", "ashen_coast", "native_city", ""])
-	_check("the next planet is that of the next stage", [Journey.planet_after({"stage": 0, "planet": ""}),
-		Journey.planet_after({"stage": 3, "planet": "native_city"})], ["early", ""])
-	# Saved when the route was the first planet and the coast by turns: its third stage is the first planet once more.
-	_check("a run saved on another route goes on from the planet it stands on, not back to it", [
-		Journey.planet_after({"stage": 4, "planet": "ashen_coast"}), Stages.after({"stage": 7, "planet": "early"}).planet],
-		["native_city", "ashen_coast"])
-	_check("... and from a planet off the route by its stage", Journey.planet_after({"stage": 1, "planet": "own_mode_only"}),
-		"ashen_coast")
+	var drawn: Array = range(5).map(func(stage: int) -> String: return Journey.planet_at(stage, 1))
+	_check("a round has each once, then the first planet again (%s)" % [drawn], [drawn[0], drawn.slice(0, 4).all(
+		func(id: String) -> bool: return drawn.count(id) == (2 if id == "" else 1)), drawn[4]], ["", true, ""])
+	_check("the next planet is that of the next stage", [Journey.planet_after({"stage": 0, "planet": "", "run": 1}),
+		Stages.after({"stage": 3, "planet": drawn[3], "run": 1}).planet], [drawn[1], ""])
+	_check("from a planet off the route, the next one of the draw",
+		Journey.planet_after({"stage": 1, "planet": "own_mode_only", "run": 1}), drawn[2])
+	# Saved before the route changed, or sent there by hand: it stands on what the next stage has.
+	_check("a run that stands on the next one already does not come to it again",
+		Journey.planet_after({"stage": 1, "planet": drawn[2], "run": 1}), drawn[1])
 	var api := ModApi.new(ModInfo.from_file("res://tools/tests/mods/example_journey/mod.json"))
 	api.journey(["ashen_coast", "nowhere", ""])
 	_check("a mod sets the whole route, unknown planets left out", Journey.route(), ["ashen_coast", ""])
 	_check("... and it starts there", _world.stages.choose("run").planet, "ashen_coast")
+	_check("... and goes round it", [Journey.drawn(), Journey.planet_at(1, 1), Journey.planet_at(2, 1)],
+		[false, "", "ashen_coast"])
+	api.journey(["", "early", "ashen_coast"])
+	# Saved when the route was another: its third stage now has the coast, and the run stands on it already.
+	_check("a run saved on another route goes on from the planet it stands on, not back to it", [
+		Journey.planet_after({"stage": 4, "planet": "ashen_coast"}), Stages.after({"stage": 3, "planet": "early"}).planet],
+		["", "ashen_coast"])
 	Content.journey_route.clear()
 	GameModeDef.select("story")
 	GameModeDef.current.planet = "ashen_coast"
-	_check("a mode's own planet is where it starts", [Journey.planet_at(0), Journey.planet_at(1)], ["ashen_coast", "native_city"])
+	_check("a mode's own planet is where it starts, and nothing is drawn", [Journey.drawn(), Journey.planet_at(0, 1),
+		Journey.planet_at(1, 1)], [false, "ashen_coast", "native_city"])
 	GameModeDef.current.planet = ""
 	for id: String in ["early", "own_mode_only"]:
 		Content.planets.erase(id)
@@ -190,7 +199,8 @@ func _check_travel() -> void:
 		counts.append(_counts())
 		_world.saved_players.clear()
 	_check("the stages came in order", _changed.map(func(c: Array) -> int: return c[0]), [1, 2, 3, 4, 5, 6])
-	_check("... round the planets", planets, ["ashen_coast", "native_city", "", "ashen_coast", "native_city", ""])
+	_check("... through the planets this run has drawn", planets,
+		range(1, 7).map(func(stage: int) -> String: return Journey.planet_at(stage, _world.run_seed)))
 	for name: String in COUNTED:
 		var seen: Array = counts.map(func(c: Dictionary) -> int: return c[name])
 		# Stages 3 and 6 are on the same planet with the same seed.

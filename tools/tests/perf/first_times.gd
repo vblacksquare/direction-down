@@ -355,7 +355,7 @@ func _run() -> void:
 	tree.root.add_child(_main)
 	await _wait(1.0)
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
-	var planets := [Journey.planet_at(0), Journey.planet_at(1)]
+	var planets := [Journey.route()[0], Journey.route()[1]]
 	var more := PackedStringArray(["--seed=%s" % Net.arg("seed", "21"), "--test-evacuation=9", "--long-ticks=%s" % Net.arg("long-ticks", "8"),
 		"--run-save=%s" % ProjectSettings.globalize_path("user://first_times_run.json")])
 	var started := _start_server(_port, more) if "city" in _only else Net.launch_local_server(_port, more)
@@ -418,7 +418,7 @@ func _run() -> void:
 		await _straight_to(planets[1])
 		await _boss("planet 2")
 	if "city" in _only:
-		await _straight_to(Journey.planet_at(2))
+		await _straight_to(Journey.route()[2])
 		await _city()
 	if _wants("summary"):
 		await _summary()

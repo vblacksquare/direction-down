@@ -9,7 +9,8 @@ extends Node
 ## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
 
 ## Planet id -> [seed, the stage it is built as]. --mood=ID shows one of its moods (PlanetMoodDef).
-const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2], "native_city": [5, 3]}
+const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2], "native_city": [5, 3],
+	"hollow": [20, 2], "salt_waste": [21, 2], "frozen_reach": [22, 2], "storm_roost": [23, 2], "great_roots": [24, 2], "warm_mire": [25, 2], "barren_fields": [26, 2]}
 ## Points a player could stand on: [name, x, z, looked at x, looked at z, pitch (degrees)].
 const VIEWS := {"planet1": [
 	["spawn_north", 0, 0, -5, -55, -6], ["spawn_east", 0, 0, 80, 10, -6], ["spawn_south", 0, 0, -10, 80, -6],
@@ -23,6 +24,27 @@ const VIEWS := {"planet1": [
 	["causeway", -12, -18, 0, -55, -8], ["light", -68, 148, -92, 192, -2], ["gate", 122, -148, 148, -178, -5],
 ], "native_city": [
 	["spawn_north", 0, 0, 0, -40, -5], ["spawn_east", 0, 0, 40, 0, -4], ["street", 0, 60, 0, 0, -8],
+], "hollow": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "salt_waste": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "frozen_reach": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "storm_roost": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "great_roots": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "warm_mire": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "barren_fields": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [
@@ -31,6 +53,20 @@ const WIDE := {"planet1": [
 	["wide_spawn", 55, 34, 60, -30, 0, -20], ["wide_harbour", -40, 30, -10, -120, 0, 40], ["wide_sea", 120, 40, -20, 200, 0, 70],
 ], "native_city": [
 	["wide_city", 70, 45, 90, -20, 0, -20],
+], "hollow": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "salt_waste": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "frozen_reach": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "storm_roost": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "great_roots": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "warm_mire": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "barren_fields": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ]}
 ## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early
 ## enough that the sea is still out.
@@ -42,7 +78,14 @@ const FOES := {"planet1": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], [
 	"ashen_coast": [["coast_hopper", 7.0, -3.0], ["coast_spitter", 12.0, 4.0], ["coast_grabber", 17.0, -6.0],
 	["coast_hopper", 24.0, 7.0], ["coast_hopper", 34.0, 2.0]],
 	"native_city": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], ["golem", 17.0, -6.0],
-	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]]}
+	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]],
+	"hollow": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"salt_waste": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"frozen_reach": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"storm_roost": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"great_roots": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"warm_mire": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"barren_fields": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]]}
 
 var _out := ""
 var _size := Vector2i(1600, 900)

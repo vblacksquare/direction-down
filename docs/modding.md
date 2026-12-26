@@ -4403,7 +4403,8 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
 | `fauna` | Enemy id -> its weight here: of the creatures only these live on the planet, see [Who lives where](#who-lives-where) |
 | `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
-| `journey_order` | Where it stands in [the journey](#the-journey) (100); negative: the story does not come here |
+| `journey_order` | 0 or more (100): [the journey](#the-journey) comes here; negative: it does not. The order of a run is drawn; only a mode with a planet of its own goes by this number |
+| `green` | `true`: living green land, a run may begin here (since API 1.31) |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
 | `generator_threaded` | `true`: the generator touches nothing but its arguments, so it may run on the level's worker thread: the loading screen does not wait for it, and a journey makes the level ahead |
@@ -4494,18 +4495,26 @@ second (whoever presses together with the first one wants the same), "interact" 
 instead; if more than half of those the ship takes have voted so, the run ends there, won. A boss with the finale
 `"victory"` still wins at once.
 
-The route is data. By default it is the first planet (`""`) and then every `api.planet` by its `journey_order` (100;
-equal ones in the order of registration), round and round; `"journey_order": -1` keeps a planet out of it. A mod may
-set the whole route instead:
+The route is data. Since API 1.31 the planets of a run are drawn from its seed: out of the first planet (`""`) and every
+`api.planet` whose `journey_order` is 0 or more (100 by default; `-1` keeps a planet out), four different ones make a
+round, and after a round the next four are drawn. A round begins on a green planet, one with `"green": true` (the first
+planet is one), and never on the planet just left. With fewer than four planets each round has all of them. The players
+see the stages of every round counted from the first again ("Loop 2 · Stage 1"), while `stage` in the hooks, and the
+difficulty with it, goes on: 4 there. The same seed
+and the same planets give the same order, so a run gone on with from a save keeps its route. A mod may set the whole
+route instead, in a fixed order, round and round:
 
 ```gdscript
-api.planet({"id": "ice", "journey_order": 10, ...})       # right after the first planet
+api.planet({"id": "ice", ...})                            # one more planet the draw may take
+api.planet({"id": "meadow", "green": true, ...})          # ... and one a run may begin on
 api.journey(["ice", "", "ashen_coast"])                   # or the whole route; "" is the first planet
 ```
 
-A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
-`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted. A run that stands on another
-planet of the route than its stage has, saved before the route changed or sent there by a hook, goes on from that planet.
+A mode with a `planet` of its own begins its journey there and goes on in a fixed order: by `journey_order`, equal ones in
+the order of registration. `level.choose` may still change any stage, and the hook `evacuation.end` (`home`, mutable) may
+send the ship home or on whatever the players voted. A run that stands on another planet than its stage has (saved before
+the route changed, or sent there by a hook) does not come to it again at once: a fixed route goes on from that planet, a
+drawn one with the planet its stage should have had.
 
 #### The flight
 

@@ -225,7 +225,7 @@ static func level_info(save: Dictionary) -> Dictionary:
 	var mood := str(level.get("mood", ""))
 	if PlanetMoodDef.named(level.planet, mood) == null:
 		mood = PlanetMoodDef.pick(level.planet, level.seed)
-	return {"n": 1, "seed": level.seed, "stage": level.stage, "cleared": level.cleared, "planet": level.planet, "mood": mood,
+	return {"n": 1, "seed": level.seed, "run": int(save.get("seed", 0)), "stage": level.stage, "cleared": level.cleared, "planet": level.planet, "mood": mood,
 		"data": level.data.duplicate(true), "mode": level.mode, "time": save.time,
 		"options": RunOptions.clean(level.options)}
 

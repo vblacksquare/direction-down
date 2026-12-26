@@ -112,15 +112,11 @@ func _run() -> void:
 	_cmd("gold 3000")
 	await _wait(8.0)
 	if Net.has_arg("loading"):
-		await _jump(Journey.planet_at(1))
+		await _jump(Journey.route()[1])
 		_finish(0)
 		return
-	var planets: Array[String] = []
-	for i in int(Net.arg("planets", "3")):
-		var id := Journey.planet_at(i)
-		if not planets.is_empty() and id == Journey.planet_at(0):
-			break  # round again: this game has fewer
-		planets.append(id)
+	# By name, for the labels and --planet=N; the ship takes a run to what it has drawn.
+	var planets := Journey.route().slice(0, int(Net.arg("planets", "3")))
 	var only := int(Net.arg("planet", "0"))
 	var from := only - 1 if only > 0 else 0
 	var to := only if only > 0 else planets.size()

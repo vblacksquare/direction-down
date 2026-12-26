@@ -2,12 +2,17 @@ class_name Journey
 extends RefCounted
 ## The story after the first planet: once the boss is dead and the ship has taken those in the landing zone, the run goes
 ## on to the next planet instead of ending, unless most of them voted to go home. A mode says whether it does that
-## (GameModeDef.journey); which planets come in which order is data: PlanetDef.journey_order, or the route a mod sets
-## with ModApi.journey. The route goes round without end; every further stage is harder (rule "difficulty_per_stage").
+## (GameModeDef.journey). Which planets come is data: every planet with a PlanetDef.journey_order of 0 or more, and the
+## order is drawn for each run from its seed, a round of ROUND planets after another, each beginning on a green one. A
+## route a mod sets with ModApi.journey, and a mode with a planet of its own, go in a fixed order instead. The journey
+## goes on without end; every further stage is harder (rule "difficulty_per_stage").
 ##
 ## Between two planets the players are aboard the ship (ShipFlight).
 ##
 ## The object is the server's (World.journey); the static functions serve both sides.
+
+## How many planets a round of the draw has: the stages of a chapter before home. With fewer on the story, all of them.
+const ROUND := 4
 
 var world: World
 ## Planets cleared in this run.
@@ -28,12 +33,10 @@ static func on() -> bool:
 	return GameModeDef.now().journey
 
 
-## The planets of the story in order, "" being the first one. Never empty.
+## The planets of the story, "" being the first one. Never empty. A mod's route as it was set; without one, every planet
+## the story comes to, by its journey_order: what the draw is made from, and the order in a mode with a planet of its own.
 static func route() -> Array[String]:
-	var out: Array[String] = []
-	for id: String in Content.journey_route:
-		if id == "" or Content.planets.has(id):
-			out.append(id)
+	var out := _mod_route()
 	if not out.is_empty():
 		return out
 	# [order, place of registration, id]
@@ -49,8 +52,34 @@ static func route() -> Array[String]:
 	return out
 
 
-## The planet of stage `stage` (0: the first of a run). A mode with a planet of its own starts there.
-static func planet_at(stage: int) -> String:
+static func _mod_route() -> Array[String]:
+	var out: Array[String] = []
+	for id: String in Content.journey_route:
+		if id == "" or Content.planets.has(id):
+			out.append(id)
+	return out
+
+
+## Whether the planets are drawn: unless a mod has set the route, or the mode begins on a planet of its own.
+static func drawn(mode: GameModeDef = null) -> bool:
+	return (mode if mode else GameModeDef.now()).planet == "" and _mod_route().is_empty()
+
+
+## Where stage `stage` (0: the first of a run) stands for the players: x the round, y the stage within it, both from 0.
+## After the last planet of a round they are on the first stage again; the difficulty goes on by `stage` itself. A fixed
+## route has no rounds.
+static func place_of(stage: int, mode: GameModeDef = null) -> Vector2i:
+	if not drawn(mode):
+		return Vector2i(0, stage)
+	var size := mini(ROUND, route().size())
+	return Vector2i(stage / size, stage % size)
+
+
+## The planet of stage `stage` (0: the first of a run) of the run with `run_seed` (Stages.info.run). A mode with a planet
+## of its own starts there.
+static func planet_at(stage: int, run_seed: int) -> String:
+	if drawn():
+		return _draw(stage, run_seed)
 	var ids := route()
 	var start := GameModeDef.now().planet
 	if start == "":
@@ -61,15 +90,46 @@ static func planet_at(stage: int) -> String:
 	return ids[(from + stage) % ids.size()]
 
 
-## The planet after the level `info` (Stages.info). A run saved before the route changed (a newer version of the game, a
-## mod) stands on another planet than its stage has now: the route goes on from that planet, not back to it.
+## Rounds of ROUND distinct planets, one after another. The first of a round is a green one (PlanetDef.green; "" is one)
+## and not the planet just left, the others are any of the rest. Only the seed and the planets on the story decide, so
+## the server, every client and a run gone on with from a save get the same.
+static func _draw(stage: int, run_seed: int) -> String:
+	var pool := route()
+	# Not by who was registered first, which need not be the same on every side.
+	pool.sort()
+	var size := mini(ROUND, pool.size())
+	var green: Array = pool.filter(func(id: String) -> bool: return id == "" or (Content.planets[id] as PlanetDef).green)
+	var rng := RandomNumberGenerator.new()
+	var drawn_round: Array = []
+	for n in stage / size + 1:
+		# The home planet, stage 5 of a chapter, is to go between two rounds: here, before the next one is drawn, and in
+		# the count of stages above and below.
+		rng.seed = hash([run_seed, "journey", n])
+		var left: Variant = null if drawn_round.is_empty() else drawn_round[-1]
+		var firsts := green.filter(func(id: String) -> bool: return id != left)
+		if firsts.is_empty():
+			firsts = green
+		drawn_round = [firsts[rng.randi() % firsts.size()]]
+		var rest := pool.filter(func(id: String) -> bool: return id != drawn_round[0])
+		while drawn_round.size() < size:
+			drawn_round.append(rest.pop_at(rng.randi() % rest.size()))
+	return drawn_round[stage % size]
+
+
+## The planet after the level `info` (Stages.info). A level may stand on another planet than its stage has: a run saved
+## before the route changed (a newer version of the game, a mod), or a planet sent for by hand. It is never the next one
+## once more: a fixed route goes on from the planet stood on, a drawn one with the planet its stage should have had.
 static func planet_after(info: Dictionary) -> String:
 	var stage := int(info.get("stage", 0))
 	var here := str(info.get("planet", ""))
+	var run_seed := int(info.get("run", 0))
+	if drawn():
+		var next := planet_at(stage + 1, run_seed)
+		return planet_at(stage, run_seed) if next == here else next
 	var ids := route()
 	var at := ids.find(here)
-	if at < 0 or planet_at(stage) == here:
-		return planet_at(stage + 1)
+	if at < 0 or planet_at(stage, run_seed) == here:
+		return planet_at(stage + 1, run_seed)
 	return ids[(at + 1) % ids.size()]
 
 
@@ -93,8 +153,9 @@ func clear_planet() -> void:
 ## Every planet burned in this run; those from before a saved run are taken from the route.
 func all_burned() -> Array[String]:
 	var out := burned.duplicate()
+	var run_seed := int(world.stages.info.get("run", 0))
 	for stage in range(cleared - burned.size() - 1, -1, -1):
-		out.push_front(planet_at(stage))
+		out.push_front(planet_at(stage, run_seed))
 	return out
 
 

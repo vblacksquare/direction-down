@@ -226,7 +226,10 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	var marks := {0: "longest_run" in records or (summary.won and "fastest_win" in records),
 		1: "highest_difficulty" in records}
 	if Journey.on():
-		facts.append(tr("RUN_STAGE") % (int(summary.get("stage", 0)) + 1))
+		var place := Journey.place_of(int(summary.get("stage", 0)))
+		if place.x > 0:
+			facts.append(tr("RUN_ROUND") % (place.x + 1))
+		facts.append(tr("RUN_STAGE") % (place.y + 1))
 		marks[facts.size()] = "most_planets" in records
 		facts.append(tr("RUN_PLANETS") % int(summary.get("planets", 0)))
 	var options := RunOptions.text_of(summary.get("options", {}))

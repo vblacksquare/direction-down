@@ -43,7 +43,7 @@ func _run() -> void:
 ## What the client works out is what the server then chooses.
 func _check_next() -> void:
 	var info := _world.level_info()
-	var to := Journey.planet_at(int(info.stage) + 1)
+	var to := Journey.planet_at(int(info.stage) + 1, _world.run_seed)
 	var next := ChartTable.next_level(info, to)
 	var chosen := _world.stages.choose("next", {"planet": to})
 	_check("the next level's planet, seed and mood are the server's", next,
