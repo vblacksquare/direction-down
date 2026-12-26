@@ -68,10 +68,15 @@ const HOARD := 1.5
 const HOARD_EVERY := 1.0
 const HOARD_SEEN := 6
 
-## The field round her in which enemy shots fly at half speed (the stat "shot_field"): its radius, metres, wide enough
-## that one of 18 m/s takes a second from its edge to her, and how much wider each point of hoarded mana makes it.
+## The field round her in which enemy shots fly slower by FIELD_SLOW % (the stats "shot_field" and "shot_field_slow"): its
+## radius, metres, wide enough that one of 18 m/s takes a second from its edge to her; how much wider a level and each
+## point of hoarded mana make it, and where it ends.
 const FIELD := 9.0
-const FIELD_STEP := 0.02
+const FIELD_SLOW := 50.0
+const FIELD_LEVEL := 0.25
+const FIELD_STEP := 0.01
+const FIELD_END := 15.0
+const MOST_FIELD := 25
 
 const SEA_RADIUS := 18.0
 const SEA_TIME := 15.0
@@ -198,10 +203,9 @@ func _register_items() -> void:
 	_item("ruda_defilement", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": DEFILED_MAGIC_LEVELS,
 		"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS}})
 	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": {"mana": HOARD_LEVELS}})
-	# No levels and no variations: it grows by the hoard alone.
-	api.item({"id": "ruda_field", "pack": "innate", "rarity": "innate", "hidden": true, "counts": "ruda_hoarded",
-		"stats": {ProjectileWorld.FIELD: FIELD}, "values": {"radius": [FIELD, 0.0, "UNIT_METRES"],
-			"slow": [(1.0 - ProjectileWorld.FIELD_PACE) * 100.0, 0.0, "%"], "step": [FIELD_STEP * 100.0, 0.0, "UNIT_CENTIMETRES"]}})
+	_item("ruda_field", {"counts": "ruda_hoarded", "max_copies": MOST_FIELD, "stats": {ProjectileWorld.FIELD: FIELD},
+		"growth": {ProjectileWorld.FIELD: FIELD_LEVEL}, "values": {"radius": [FIELD, FIELD_LEVEL, "UNIT_METRES", FIELD_END],
+			"slow": [FIELD_SLOW, 0.0, "%"], "step": [FIELD_STEP * 100.0, 0.0, "UNIT_CENTIMETRES"]}})
 	_item("ruda_sea", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
 		"time": SEA_LEVELS.time, "burn": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no

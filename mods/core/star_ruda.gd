@@ -28,6 +28,7 @@ func _init(p_api: ModApi, p_ruda: Object) -> void:
 	_levitation()
 	_defilement()
 	_hoard()
+	_field()
 
 
 # --- The beam ----------------------------------------------------------------
@@ -559,3 +560,80 @@ func _hoard_servants(t: Trigger) -> void:
 func _hoard_gold(t: Trigger) -> void:
 	if _was_defiled(t):
 		t.pay(t.value("gold"), t.position)
+
+
+# --- The field ---------------------------------------------------------------
+
+## Each keeps the field; its radius is the stat, so that the hoard widens it as ever.
+func _field() -> void:
+	var wide := {"stats": {ProjectileWorld.FIELD: Ruda.FIELD}, "growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL}}
+	var radius := [Ruda.FIELD, Ruda.FIELD_LEVEL, "UNIT_METRES", Ruda.FIELD_END]
+	# What was meant for her finds the one who sent it.
+	Star.passive("ruda_field", "field_return", {"radius": radius, "delay": [2.0, -0.08, "UNIT_SECONDS", 0.8], "damage": [40.0, 8.0]},
+		wide.merged({"triggers": {"tick": _field_return}}))
+	# It holds the enemies rather than their shots.
+	Star.passive("ruda_field", "field_mire", {"radius": radius, "less": [25.0, 0.0, "%"], "slow": [40.0, 0.0, "%"], "damage": [12.0, 2.4]},
+		{"stats": wide.stats.merged({ProjectileWorld.FIELD_SLOW: 25.0 - Ruda.FIELD_SLOW}), "growth": wide.growth.merged({ProjectileWorld.FIELD_SLOW: 0.0}), "triggers": {"tick": _field_mire}})
+	# Whatever flies into it pays.
+	Star.passive("ruda_field", "field_tithe", {"radius": radius, "mana": [2.0, 0.3], "barrier": [3.0, 0.75]},
+		wide.merged({"triggers": {"tick": _field_tithe}}))
+	# The limit: nothing gets any nearer, and it bursts.
+	Star.passive("ruda_field", "field_limit", {"radius": radius, "delay": [7.0, -0.2, "UNIT_SECONDS", 3.5], "damage": [50.0, 10.0]},
+		wide.merged({"triggers": {"tick": _field_limit}}))
+	# Small, and next to nothing moves in it.
+	Star.passive("ruda_field", "field_close", {"radius": [5.0, 0.125, "UNIT_METRES", 8.0], "slow": [80.0, 0.0, "%"]},
+		{"stats": {ProjectileWorld.FIELD: 5.0, ProjectileWorld.FIELD_SLOW: 80.0 - Ruda.FIELD_SLOW}, "growth": {ProjectileWorld.FIELD: 0.125, ProjectileWorld.FIELD_SLOW: 0.0}})
+
+
+static func _wide(t: Trigger) -> float:
+	return float(t.world.ref_stats(t.owner).get(ProjectileWorld.FIELD, 0.0))
+
+
+func _field_return(t: Trigger) -> void:
+	var shots := t.world.projectiles
+	var met := shots.hostile_near(t.owner, Star.me(t), _wide(t))
+	if met.is_empty() or not CardKit.rested(t, "back", t.value("delay")):
+		return
+	var sender := shots.shooter_of(met[0])
+	var at := shots.shoot_down(met[0])
+	if not t.world.ref_alive(sender):
+		var others := CardKit.nearest(t, at, 25.0, 1)
+		if others.is_empty():
+			return
+		sender = others[0]
+	t.seek("seeker_soul", at, sender, 0.2 + at.distance_to(t.world.ref_pos(sender)) / 40.0, func(_at: Vector3, now: Dictionary) -> void:
+		if t.world.ref_alive(now):
+			t.deal(now, t.value("damage"), "blood"), {"color": BLOOD})
+
+
+func _field_mire(t: Trigger) -> void:
+	if not CardKit.rested(t, "mire", 1.0):
+		return
+	for body in t.foes(Star.me(t), _wide(t), 24):
+		t.apply(body, "slow", 1.0, 2, 1.3)
+		t.deal(body, t.value("damage"), "blood")
+
+
+func _field_tithe(t: Trigger) -> void:
+	var shots := t.world.projectiles
+	var mark := "tithe%d" % t.owner.id
+	for id in shots.hostile_near(t.owner, Star.me(t), _wide(t), 16):
+		var notes := shots.notes_of(id)
+		if notes.has(mark):
+			continue
+		notes[mark] = true
+		t.world.restore_mana(t.owner, t.value("mana"), t.owner, "ruda_field")
+		t.barrier(t.value("barrier"), 5.0, t.value("barrier") * 8.0)
+
+
+func _field_limit(t: Trigger) -> void:
+	var shots := t.world.projectiles
+	var me := Star.me(t)
+	var wide := _wide(t)
+	var met := shots.hostile_near(t.owner, me, wide, 64)
+	if met.is_empty() or not CardKit.rested(t, "limit", t.value("delay")):
+		return
+	for id in met:
+		shots.shoot_down(id)
+	Star.show(t, "blast", me, {"radius": wide, "color": BLOOD})
+	t.area(me, wide, t.value("damage"), "blood", 32)

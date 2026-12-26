@@ -28,10 +28,10 @@ const INDEX_FROM := 4
 const INDEX_CELL := 4.0
 const INDEX_ROW := 8192
 
-## The stat with the radius of a player's field, metres: inside it time runs this much slower for a shot that could hurt
-## him. It keeps its path, so whoever moves is not where it was aimed at any more.
+## The stats with the radius of a player's field, metres, and with how much slower, %, time runs in it for a shot that
+## could hurt him. It keeps its path, so whoever moves is not where it was aimed at any more.
 const FIELD := "shot_field"
-const FIELD_PACE := 0.5
+const FIELD_SLOW := "shot_field_slow"
 
 var world: World
 var defs: Array[ProjectileDef] = []
@@ -56,7 +56,7 @@ var life := PackedFloat32Array()
 var scale := PackedFloat32Array()
 ## 1 = on its way back to the shooter.
 var returning := PackedByteArray()
-## How fast its own time runs: 1, or FIELD_PACE in a field.
+## How fast its own time runs: 1, or less in a field.
 var pace := PackedFloat32Array()
 ## Hooks' own notes about each shot, `data` in their context.
 var data: Array[Dictionary] = []
@@ -70,7 +70,7 @@ var _next_id := 0
 ## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
 var near: Dictionary = {}
 var _indexed := -1
-## This tick's fields of the living players: [centre, radius squared].
+## This tick's fields of the living players: [centre, radius squared, pace].
 var _fields: Array = []
 
 
@@ -164,6 +164,18 @@ func hostile_near(body: Dictionary, at: Vector3, radius: float, most: int = 1) -
 	return found.slice(0, most)
 
 
+## Whose shot it is, as a body; nobody's if there is no such shot.
+func shooter_of(id: int) -> Dictionary:
+	var i := pid.find(id)
+	return world.decode_ref(owner[i]) if i >= 0 else {"kind": "none", "id": 0}
+
+
+## A shot's own notes (`data` of spawn); empty if there is no such shot.
+func notes_of(id: int) -> Dictionary:
+	var i := pid.find(id)
+	return data[i] if i >= 0 else {}
+
+
 ## Takes a shot out of the air: it hurts nobody. Returns where it was; Vector3.INF if there is no such shot.
 func shoot_down(id: int) -> Vector3:
 	var i := pid.find(id)
@@ -203,7 +215,7 @@ func _find_fields(targets: Array) -> void:
 		var p: Player = world.players.get(t[0])
 		var radius := float(p.stats.get(FIELD, 0.0)) if p else 0.0
 		if radius > 0.0:
-			_fields.append([p.middle(), radius * radius])
+			_fields.append([p.middle(), radius * radius, 1.0 - float(p.stats.get(FIELD_SLOW, 0.0)) / 100.0])
 
 
 ## Slows shot `i` down as it comes into a field and lets it go as it leaves; the clients are told only then.
@@ -212,8 +224,7 @@ func _feel_fields(i: int) -> void:
 	if returning[i] == 0 and team[i] != EnemySides.PLAYERS:
 		for field: Array in _fields:
 			if pos[i].distance_squared_to(field[0]) <= field[1]:
-				now = FIELD_PACE
-				break
+				now = minf(now, field[2])
 	if now != pace[i]:
 		pace[i] = now
 		world.push_event(["ppace", pid[i], now, pos[i], vel[i]])

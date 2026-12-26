@@ -263,7 +263,7 @@ func _check_field() -> void:
 	var p := _player()
 	_check_near("the field is there from the start", p.stats.shot_field, Ruda.FIELD, 0.001)
 	_world.give_item(p, "ruda_hoarded", 50)
-	_check_near("fifty mana hoarded: a metre more", p.stats.shot_field, Ruda.FIELD + 1.0, 0.001)
+	_check_near("fifty mana hoarded: half a metre more", p.stats.shot_field, Ruda.FIELD + 0.5, 0.001)
 	_world.give_item(p, "ruda_hoarded", 5000)
 	_check_near("... and it has an end", p.stats.shot_field, 15.0, 0.001)
 	_world.take_item(p, "ruda_hoarded", 5050)

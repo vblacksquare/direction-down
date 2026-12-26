@@ -412,8 +412,9 @@ func _register_stats() -> void:
 	# Metres the feet rise. 0 takes jumping away (a difficulty modifier can do that).
 	api.stat({"id": "jump_height", "group": "movement", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES"})
 	api.stat({"id": "extra_jumps", "group": "movement", "default": 0.0, "min": 0.0})
-	# > 0: shots that could hurt the body take twice as long within so many metres of it (ProjectileWorld.FIELD).
+	# > 0: shots that could hurt the body are slower within so many metres of it (ProjectileWorld.FIELD), by so much.
 	api.stat({"id": "shot_field", "group": "body", "default": 0.0, "min": 0.0, "max": 15.0, "unit": "UNIT_METRES"})
+	api.stat({"id": "shot_field_slow", "group": "body", "default": 50.0, "min": 0.0, "max": 90.0, "percent": true})
 	api.stat({"id": "control_resist", "group": "body", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
 	# The body itself: how much bigger it is, to hit and to look at, and how much faster its own time runs.
 	api.stat({"id": "size_pct", "group": "body", "default": 0.0, "min": -90.0, "max": 900.0, "percent": true})

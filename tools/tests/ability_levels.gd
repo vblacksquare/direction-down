@@ -72,8 +72,7 @@ func _check_definitions() -> void:
 		inborn.merge((Content.characters[hero] as CharacterDef).items)
 		for id: String in inborn:
 			var def: ItemDef = Content.items[id]
-			# Ruda's field grows by her hoard alone.
-			_check("%s: %s grows with levels" % [hero, id], def.levels, id != "ruda_field")
+			_check("%s: %s grows with levels" % [hero, id], def.levels, true)
 			_check("... enemies and mere chests never give it", [def.chest_allowed, def.enemy_allowed], [false, false])
 			var ability: AbilityDef = Content.abilities.get(def.ability)
 			var lines := Describe.ability_upgrades(ability, {id: 1}) if ability else Describe.skill_upgrades(def, 1)
@@ -385,7 +384,7 @@ func _check_offered() -> void:
 	for hero: String in HEROES:
 		var p := _player(hero)
 		var open := func() -> Array: return Content.items.keys().filter(func(id: String) -> bool: return _world.builds.grows(p, Content.items[id]))
-		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return hero != "ruda" or id not in ["skill_jump", "ruda_field"])
+		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return id != "skill_jump" or hero != "ruda")
 		var got: Array = open.call()
 		got.sort()
 		mine.sort()
