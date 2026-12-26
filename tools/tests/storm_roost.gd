@@ -182,7 +182,6 @@ func _check_clutches() -> void:
 		return
 	_check("... as a mini-boss fight", _world.boss_fight.fight_of(slot) >= 0, true)
 	_check("... stronger for two players", _world.enemies.max_hp[slot] > Content.enemies[Clutches.MOTHER].health * 1.5, true)
-	_check("... wearing her wings", Array(_world.looks_of({"kind": "enemy", "id": slot})), ["storm_mother_dress"])
 	var items := _world.pickups.list.size()
 	_world.on_killed({"kind": "player", "id": 1}, {"kind": "enemy", "id": slot}, {})
 	var thrown: Array = _world.pickups.list.values().slice(items)
@@ -205,6 +204,21 @@ func _check_client() -> void:
 	var land := level.get_node_or_null("FarGround") as Node3D
 	_check("... with no land beyond its edge", land != null and land.visible, false)
 	level.free()
+	# What the client draws of the device: the clutch whole and broken, and what the mother wears.
+	var clutch: MapObjectDef = Content.map_objects[Clutches.CLUTCH]
+	var node := Node3D.new()
+	add_child(node)
+	var whole := clutch.look.call(clutch) as Node3D
+	whole.name = "Look"
+	node.add_child(whole)
+	clutch.update.call(node, {"used": true})
+	_check("a broken clutch looks broken", [whole.visible, node.get_child_count()], [false, 2])
+	var body := ViewNodes.make(Content.enemies[Clutches.MOTHER].view, node, {})
+	_check("the mother's body is made, with two wings", body != null
+		and body.find_child("wing_l", true, false) != null and body.find_child("wing_r", true, false) != null, true)
+	if body:
+		body.free()
+	node.free()
 
 
 func _clutches() -> Array:

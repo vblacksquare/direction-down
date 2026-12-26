@@ -36,7 +36,11 @@ MATERIALS = {
     "twig": ((0.2, 0.158, 0.115), 0.0, True),
     "down": ((0.2, 0.23, 0.29), 0.0, True),
     "shell": ((0.42, 0.4, 0.34), 0.0, False),
-    "yolk": ((0.075, 0.035, 0.012), 0.0, True),
+    "yolk": ((0.17, 0.07, 0.012), 0.0, True),
+    # The mother's own: her plumage, the pale ruff round her neck, her eyes.
+    "pelt": ((0.035, 0.045, 0.07), 0.0, True),
+    "ash": ((0.3, 0.32, 0.36), 0.0, True),
+    "eye": ((0.95, 0.42, 0.04), 0.0, False),
 }
 
 
@@ -151,7 +155,7 @@ def feather(m, root, length, yaw, rise, curl, seed, tone=1.0):
             m.tri(a, c, d, "down", dark)
 
 
-def egg(m, centre, radius, height, seed, tilt=(0.0, 0.0), cut=1.0, speckle=0.35):
+def egg(m, centre, radius, height, seed, tilt=(0.0, 0.0), cut=1.0, speckle=0.35, hue=(1.0, 1.0, 0.96)):
     """An egg standing on `centre`: rings of a lathe, speckled. `cut` below 1 leaves the lower part, its rim jagged."""
     rng = np.random.RandomState(seed)
     sides, steps = 12, 9
@@ -170,7 +174,8 @@ def egg(m, centre, radius, height, seed, tilt=(0.0, 0.0), cut=1.0, speckle=0.35)
             px += tilt[0] * py
             pz += tilt[1] * py
             dark = 0.45 if rng.uniform() < speckle * 0.5 else rng.uniform(0.85, 1.08)
-            ring.append(m.vert((centre[0] + px, centre[1] + py, centre[2] + pz), (dark, dark, dark * 0.96)))
+            ring.append(m.vert((centre[0] + px, centre[1] + py, centre[2] + pz),
+                               (dark * hue[0], dark * hue[1], dark * hue[2])))
         rings.append(ring)
     for k in range(last):
         mid = np.array([centre[0], centre[1] + height * min((k + 0.5) / steps, 0.7), centre[2]])
@@ -634,18 +639,21 @@ def clutch(broken):
     rng = np.random.RandomState(7001)
     m = lb.Mesh()
     nest_ring(m, 0.0, 0.0, 2.1, 0.6 if not broken else 0.42, 210, 0.085, 7002, None if not broken else 0.7)
-    spots = [(0.0, 0.0, 0.46, 1.2), (0.72, 0.35, 0.38, 1.0), (-0.66, 0.42, 0.4, 1.05), (-0.3, -0.72, 0.36, 0.95),
-             (0.55, -0.58, 0.34, 0.9)]
+    # Each as high as a hero's chest or more.
+    spots = [(0.0, 0.0, 0.66, 1.8), (1.02, 0.45, 0.54, 1.45), (-0.93, 0.55, 0.57, 1.55), (-0.42, -1.0, 0.51, 1.35),
+             (0.76, -0.82, 0.48, 1.3)]
+    # Warm as old bone, so that a clutch is told from stone and dead wood at a glance.
+    warm = (1.12, 0.93, 0.66)
     for i, (x, z, r, h) in enumerate(spots):
         tilt = (x * 0.22, z * 0.22)
         if not broken:
-            egg(m, (x, -0.04, z), r, h, 7010 + i, tilt)
+            egg(m, (x, -0.04, z), r, h, 7010 + i, tilt, hue=warm)
             continue
-        egg(m, (x, -0.08, z), r, h, 7010 + i, tilt, rng.uniform(0.22, 0.42))
+        egg(m, (x, -0.08, z), r, h, 7010 + i, tilt, rng.uniform(0.22, 0.42), hue=warm)
         for k in range(4):
             a = rng.uniform(0, 2 * math.pi)
             d = rng.uniform(0.3, 1.2)
-            shard(m, (x + d * math.cos(a), 0.07, z + d * math.sin(a)), rng.uniform(0.14, 0.34), a, 7030 + i * 5 + k)
+            shard(m, (x + d * math.cos(a), 0.09, z + d * math.sin(a)), rng.uniform(0.24, 0.55), a, 7030 + i * 5 + k)
     if broken:
         # What ran out of them, dark on the litter.
         centre = m.vert((0.0, 0.075, 0.0))
@@ -709,18 +717,100 @@ def mother_wing(side, seed):
     return m
 
 
-def mother_crest(seed):
-    """A crown of long bone curving back off her head, and a hooked beak under the eyes."""
+def plume(m, root, way, out, length, width, mat, tone=1.0):
+    """One feather of the body: a narrow leaf from `root` along `way`, lifted off the body along `out`."""
+    root, way, out = (np.array(v, float) for v in (root, way, out))
+    way = way / np.linalg.norm(way)
+    side = np.cross(way, out)
+    side = side / max(np.linalg.norm(side), 1e-6)
+    middle = root + way * length * 0.45 + out * length * 0.12
+    a = m.vert(root)
+    b = m.vert(middle + side * width)
+    c = m.vert(root + way * length + out * length * 0.16)
+    d = m.vert(middle - side * width)
+    m.tri(a, b, c, mat, tone)
+    m.tri(a, c, d, mat, tone)
+
+
+def coat(m, spine, radii, mat, rows, around, length, width, seed, tone=(0.8, 1.25)):
+    """Rows of feathers lying backwards over a body given as a line with a radius at each of its points."""
+    rng = np.random.RandomState(seed)
+    pts = [np.array(p, float) for p in spine]
+    for row in range(rows):
+        t = (row + 0.5) / rows * (len(pts) - 1)
+        k = min(int(t), len(pts) - 2)
+        u = t - k
+        centre = pts[k] * (1 - u) + pts[k + 1] * u
+        radius = radii[k] * (1 - u) + radii[k + 1] * u
+        # The line runs from the head to the tail: feathers point the same way.
+        back = pts[k + 1] - pts[k]
+        back = back / np.linalg.norm(back)
+        right = np.array([1.0, 0.0, 0.0])
+        up = np.cross(back, right)
+        up = up / np.linalg.norm(up)
+        for i in range(around):
+            a = (i + 0.5 * (row % 2) + rng.uniform(-0.15, 0.15)) / around * math.tau
+            out = right * math.cos(a) + up * math.sin(a)
+            plume(m, centre + out * radius * 0.94, back, out, length * rng.uniform(0.8, 1.25), width, mat,
+                  rng.uniform(*tone))
+
+
+def mother_body(seed):
+    """Her whole body but the wings, facing -z, its lowest talon near y 0: a deep feathered chest, a ruff of pale
+    plumes, a long hooked beak held open, a crown of bone, hanging talons and a tail of long feathers."""
     rng = np.random.RandomState(seed)
     m = lb.Mesh()
-    for x, y, z, lean, length in ((0.0, 0.16, -0.06, 0.0, 0.62), (0.13, 0.13, -0.04, 0.5, 0.46),
-                                  (-0.13, 0.13, -0.04, -0.5, 0.46), (0.2, 0.05, 0.02, 0.95, 0.3),
-                                  (-0.2, 0.05, 0.02, -0.95, 0.3)):
-        mid = (x + math.sin(lean) * length * 0.45, y + math.cos(lean) * length * 0.55, z + length * 0.2)
-        tip = (x + math.sin(lean) * length * 0.7, y + math.cos(lean) * length * 0.66, z + length * 0.72)
-        lb.sweep(m, [(x, y, z), mid, tip], [0.05, 0.03, 0.006], 5, "bone", tint=rng.uniform(0.7, 0.95))
-    lb.sweep(m, [(0.0, -0.02, -0.2), (0.0, -0.04, -0.32), (0.0, -0.11, -0.39)], [0.062, 0.042, 0.008], 4, "bone",
-             tint=0.6)
+    # From the neck to the tail.
+    spine = [(0.0, 2.55, -0.8), (0.0, 2.15, -0.45), (0.0, 1.75, 0.2), (0.0, 1.45, 0.95), (0.0, 1.35, 1.45)]
+    radii = [0.34, 0.74, 0.68, 0.34, 0.1]
+    lb.sweep(m, spine, radii, 9, "pelt", tint=0.75)
+    coat(m, spine, radii, "pelt", 13, 13, 0.62, 0.13, seed + 1)
+    neck = [(0.0, 2.35, -0.65), (0.0, 2.82, -0.98), (0.0, 2.98, -1.38)]
+    lb.sweep(m, neck, [0.38, 0.24, 0.22], 7, "pelt", tint=0.8)
+    coat(m, neck[::-1], [0.22, 0.24, 0.38], "pelt", 4, 10, 0.34, 0.08, seed + 2)
+    # The ruff: two collars of pale plumes round the root of the neck.
+    for ring, (at, radius, length) in enumerate((((0.0, 2.42, -0.72), 0.36, 0.95), ((0.0, 2.64, -0.88), 0.27, 0.6))):
+        axis = np.array([0.0, 0.62, -0.78])
+        right = np.array([1.0, 0.0, 0.0])
+        up = np.cross(right, axis)
+        for i in range(19):
+            a = (i + 0.5 * ring) / 19 * math.tau
+            out = right * math.cos(a) + up * math.sin(a)
+            plume(m, np.array(at) + out * radius, out * 0.55 - axis * 0.85, out, length * rng.uniform(0.75, 1.2),
+                  0.075, "ash", rng.uniform(0.7, 1.15))
+    # The head: a narrow skull and a brow over each eye.
+    lb.sweep(m, [(0.0, 2.96, -1.3), (0.0, 3.04, -1.58), (0.0, 2.96, -1.86)], [0.22, 0.3, 0.19], 7, "pelt", tint=1.1)
+    for s in (-1.0, 1.0):
+        lb.icosphere(m, (s * 0.235, 3.04, -1.74), 0.075, "eye", rng, 0.8, 0.02)
+        lb.sweep(m, [(s * 0.12, 3.1, -1.96), (s * 0.29, 3.15, -1.74), (s * 0.3, 3.1, -1.48)], [0.03, 0.065, 0.015], 4,
+                 "bone", tint=0.55)
+    # The beak, open: the upper half hooked over the lower.
+    lb.sweep(m, [(0.0, 2.98, -1.82), (0.0, 2.99, -2.2), (0.0, 2.84, -2.45), (0.0, 2.55, -2.52)],
+             [0.2, 0.14, 0.085, 0.008], 5, "bone", tint=0.72)
+    lb.sweep(m, [(0.0, 2.8, -1.78), (0.0, 2.55, -2.05), (0.0, 2.44, -2.3)], [0.13, 0.075, 0.008], 4, "bone",
+             tint=0.45)
+    # The crown.
+    for x, lean, length in ((0.0, 0.0, 1.35), (0.15, 0.45, 1.05), (-0.15, -0.45, 1.05), (0.23, 0.95, 0.7),
+                            (-0.23, -0.95, 0.7)):
+        root = np.array((x, 3.2 - abs(x) * 0.6, -1.6))
+        mid = root + np.array((math.sin(lean) * length * 0.35, math.cos(lean) * length * 0.42, length * 0.3))
+        tip = root + np.array((math.sin(lean) * length * 0.55, math.cos(lean) * length * 0.5, length * 0.92))
+        lb.sweep(m, [root, mid, tip], [0.085, 0.05, 0.008], 5, "bone", tint=rng.uniform(0.7, 0.95))
+    # Legs drawn half up, three claws forward and one back.
+    for s in (-1.0, 1.0):
+        foot = np.array((s * 0.56, 0.45, -0.15))
+        lb.sweep(m, [(s * 0.42, 1.5, 0.45), (s * 0.58, 0.95, 0.35), foot], [0.3, 0.14, 0.11], 6, "pelt", tint=0.6)
+        for turn in (-0.5, 0.0, 0.5):
+            way = np.array((math.sin(turn) + s * 0.12, 0.0, -math.cos(turn)))
+            lb.sweep(m, [foot, foot + way * 0.34 + (0.0, -0.1, 0.0), foot + way * 0.48 + (0.0, -0.42, 0.0)],
+                     [0.09, 0.06, 0.006], 4, "bone", tint=0.5)
+        lb.sweep(m, [foot, foot + np.array((0.0, -0.08, 0.3)), foot + np.array((0.0, -0.4, 0.36))],
+                 [0.08, 0.05, 0.006], 4, "bone", tint=0.5)
+    # The tail.
+    for i in range(9):
+        t = i / 8.0 - 0.5
+        feather(m, (t * 0.4, 1.45 - abs(t) * 0.2, 1.05), 2.6 - abs(t) * 1.1, math.pi / 2 + t * 0.95, -0.18, 0.4,
+                seed + 20 + i, tone=0.55)
     return m
 
 
@@ -728,9 +818,9 @@ def export_mother(out_dir, materials):
     folder = os.path.join(out_dir, "mother")
     os.makedirs(folder, exist_ok=True)
     lb._clear_scene()
-    parts = (("wing_l", mother_wing(-1.0, 7200)), ("wing_r", mother_wing(1.0, 7300)), ("crest", mother_crest(7400)))
+    parts = (("body", mother_body(7400)), ("wing_l", mother_wing(-1.0, 7200)), ("wing_r", mother_wing(1.0, 7300)))
     objects = [lb.mesh_object(name, m, materials) for name, m in parts]
-    lb.export_objects(os.path.join(folder, "dress.glb"), objects)
+    lb.export_objects(os.path.join(folder, "mother.glb"), objects)
     print("[mother] %5d tris" % sum(m.tris() for _, m in parts))
 
 

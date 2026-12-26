@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://danqp48xtdgii"
-path="res://.godot/imported/dress.glb-9a48ff87ff0d1aea308175524ed20fba.scn"
+uid="uid://blpjvbb5vei8i"
+path="res://.godot/imported/mother.glb-44a79ce896a60161b3107c33fe822c2f.scn"
 
 [deps]
 
-source_file="res://mods/core/level/storm_roost/mother/dress.glb"
-dest_files=["res://.godot/imported/dress.glb-9a48ff87ff0d1aea308175524ed20fba.scn"]
+source_file="res://mods/core/level/storm_roost/mother/mother.glb"
+dest_files=["res://.godot/imported/mother.glb-44a79ce896a60161b3107c33fe822c2f.scn"]
 
 [params]
 

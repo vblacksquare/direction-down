@@ -86,20 +86,16 @@ static func _mother(api: ModApi) -> void:
 	api.enemy({
 		"id": MOTHER, "faction": "fauna", "health": 1300.0, "speed": 6.5, "damage": 11.0, "attack_range": 26.0,
 		"preferred_range": 12.0, "attack_cooldown": 1.5, "projectile": "fireball", "spread": 5.0, "fly_height": 4.2,
-		"radius": 1.6, "height": 3.6, "cost": 60.0, "weight": 0.0, "gold": 90.0, "control_resist": 80.0, "mass": 12.0,
+		"radius": 2.3, "height": 5.2, "cost": 60.0, "weight": 0.0, "gold": 90.0, "control_resist": 80.0, "mass": 12.0,
 		"color": Color(1.0, 0.45, 0.12), "model": "models/wisp.glb", "attack_sound": "wisp_shot",
 		"death_sound": "storm_cry_near",
+		# She is drawn by a body of her own, from any distance: the model above is only what is hit and measured.
+		"view": _body, "view_range": 600.0,
 		"boss": {"mini": true, "phases": [
 			{"below": 1.0, "attacks": ["storm_mother_dive", "storm_mother_buffet"]},
 			{"below": 0.55, "attacks": ["storm_mother_dive", "storm_mother_buffet", "storm_mother_embers"]},
 		]},
 	})
-	# The wisp grown three and a half times, with the wings and the crown of bone of what lays such eggs.
-	api.look({"id": "storm_mother_dress", "view": _dress, "point": "feet", "scale": 3.5,
-		"tint": Color(0.92, 0.7, 0.62)})
-	api.on("enemy.spawned", func(ctx: Dictionary) -> void:
-		if ctx.def_id == MOTHER:
-			ctx.world.set_look({"kind": "enemy", "id": ctx.enemy}, "storm_mother_dress"))
 
 
 # --- Where the clutches lie (server) --------------------------------------------------------
@@ -238,36 +234,51 @@ static func _hint(_world: World, _player: Player, object: Dictionary) -> String:
 	return String(TranslationServer.translate("OBJECT_STORM_CLUTCH_HINT")) % int(object.get("state", {}).get("left", COUNT))
 
 
-static func _dress(_info: Dictionary) -> Node3D:
-	return _Dress.new()
+static func _body(_world: Node, _info: Dictionary) -> Node3D:
+	return _Body.new()
 
 
-## The wings and the crown on her body, in the size of the wisp they are hung on. The wings beat.
-class _Dress:
+## The mother herself, as large as she is: a body of her own (she is drawn by it, not by the model of her definition)
+## with wings that beat.
+class _Body:
 	extends Node3D
-	## Where the shoulders and the crown sit on the wisp, metres of the wisp as it was made.
-	const SHOULDER := Vector3(0.17, 0.62, 0.05)
-	const HEAD := Vector3(0.0, 0.7, -0.05)
+	## Where the wings are set on the body, metres, and how many times the size they were made.
+	const SHOULDER := Vector3(0.52, 2.2, -0.3)
+	const SPAN := 2.9
+	## How many times as large as it was made the whole of her is.
+	const SIZE := 1.5
 	## Beats a second, and how far up and down a wing swings, radians.
-	const BEAT := 0.85
-	const SWING := 0.6
+	const BEAT := 0.6
+	const SWING := 0.55
+	## Faster for this long after she strikes, seconds.
+	const RAGE := 1.4
 
+	var _made: Node3D
 	var _wings: Array[Node3D] = []
-	var _age := 0.0
+	var _phase := 0.0
+	var _rage := 0.0
 
 	func _init() -> void:
-		var made := (load("res://mods/core/level/storm_roost/mother/dress.glb") as PackedScene).instantiate()
-		add_child(made)
+		_made = (load("res://mods/core/level/storm_roost/mother/mother.glb") as PackedScene).instantiate() as Node3D
+		_made.scale = Vector3.ONE * SIZE
+		add_child(_made)
 		for side: int in [-1, 1]:
-			var wing := made.find_child("wing_l" if side < 0 else "wing_r", true, false) as Node3D
+			var wing := _made.find_child("wing_l" if side < 0 else "wing_r", true, false) as Node3D
 			wing.position = SHOULDER * Vector3(side, 1.0, 1.0)
+			wing.scale = Vector3.ONE * SPAN
 			_wings.append(wing)
-		(made.find_child("crest", true, false) as Node3D).position = HEAD
+
+	func on_state(clip: String, _time: float) -> void:
+		if clip == "attack":
+			_rage = RAGE
 
 	func _process(delta: float) -> void:
-		_age += delta
-		var phase := _age * BEAT * TAU
+		_rage = maxf(_rage - delta, 0.0)
+		_phase += delta * BEAT * TAU * (1.0 + _rage)
 		# Down hard and up slowly.
-		var lift := 0.12 + sin(phase + 0.6 * sin(phase)) * SWING
+		var beat := sin(_phase + 0.6 * sin(_phase))
+		var lift := 0.15 + beat * SWING
 		for k in _wings.size():
 			_wings[k].rotation = Vector3(0.0, 0.0, lift * (-1.0 if k == 0 else 1.0))
+		# The body rides the beat.
+		_made.position.y = -beat * 0.3
