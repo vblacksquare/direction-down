@@ -5,7 +5,9 @@ extends RefCounted
 ## Orders are carried out by a behaviour (EnemyDef.behavior), which a kind has only while somebody of it is under one: what
 ## was there before is kept, asked for everybody without an order, and put back. Bosses and camps asleep take none.
 
-const KINDS: Array[String] = ["attack", "surround", "flank", "harass", "hold", "fall_back"]
+const KINDS: Array[String] = ["attack", "surround", "flank", "harass", "hold", "fall_back", "move", "patrol"]
+## These say where to go and nothing else: nobody strikes under them.
+const MEEK: Array[String] = ["fall_back", "move"]
 const ALL := "all"
 const LOOK_EVERY := 0.25
 const MOST_SQUADS := 24
@@ -33,6 +35,10 @@ class Order:
 	## Peer id of the player they go for, 0: whoever is nearest to each.
 	var player := 0
 	var place: Variant = null
+	## The way of a patrol, in a circle.
+	var way: Array[Vector3] = []
+	## How far from the target they keep, metres; 0: as each order has it.
+	var ring := 0.0
 	var until := 0.0
 
 
@@ -76,7 +82,8 @@ static func key_of(who: String) -> String:
 	return ("kind:" if Content.enemies.has(who) else "squad:") + who
 
 
-func give(who: String, kind: String, seconds: float, player: int = 0, place: Variant = null) -> Order:
+func give(who: String, kind: String, seconds: float, player: int = 0, place: Variant = null, way: Array[Vector3] = [],
+		ring: float = 0.0) -> Order:
 	var order := Order.new()
 	_numbers += 1
 	order.number = _numbers
@@ -84,6 +91,8 @@ func give(who: String, kind: String, seconds: float, player: int = 0, place: Var
 	order.who = who
 	order.player = player
 	order.place = place
+	order.way = way
+	order.ring = ring
 	order.until = world.run_time + seconds
 	if who == ALL:
 		given.clear()  # the last word is to everybody
@@ -97,6 +106,17 @@ func release(who: String) -> void:
 		given.clear()
 	else:
 		given.erase(key_of(who))
+	_look()
+
+
+## Makes a squad, or more of one, of enemies who are there already; they leave the squads they were in.
+func regroup(squad_name: String, slots: Array) -> void:
+	for slot: int in slots:
+		var old: Squad = squads.get(squad_of(slot))
+		if old != null:
+			old.members.erase(slot)
+			old.formed -= 1
+		enlist(squad_name, slot)
 	_look()
 
 
@@ -255,23 +275,28 @@ func act(turn: EnemyTurn) -> bool:
 		notes = {"order": order.number, "from": turn.position, "at": turn.position, "looked": 0.0, "sidelong": 0.0}
 		turn.memory[NOTES] = notes
 	# One with a head of its own keeps its attacks (a mortar its shots): the order only says where to go.
-	_led = order.kind != "fall_back" and _as_ever(turn)
+	_led = order.kind not in MEEK and _as_ever(turn)
 	if not _led or turn.facing == Vector3.ZERO:
 		turn.facing = turn.to_target()
 	match order.kind:
 		"attack":
 			return _attack(turn, def)
 		"surround":
-			_surround(turn, def)
+			_surround(turn, def, order)
 		"flank":
-			return _flank(turn, def, notes)
+			return _flank(turn, def, order, notes)
 		"harass":
-			return _harass(turn, def, notes)
+			return _harass(turn, def, order, notes)
 		"hold":
 			return _hold(turn, def, order, notes)
+		"patrol":
+			return _patrol(turn, def, order, notes)
+		"move":
+			_go(turn, _post(turn, order, notes))
 		"fall_back":
-			turn.direction = -turn.to_target() if turn.distance < AWAY else Vector3.ZERO
-			if turn.distance < AWAY:
+			var away := order.ring if order.ring > 0.0 else AWAY
+			turn.direction = -turn.to_target() if turn.distance < away else Vector3.ZERO
+			if turn.distance < away:
 				turn.facing = Vector3.ZERO
 	turn.direction = _unstuck(turn, notes)
 	return true
@@ -297,30 +322,30 @@ func _attack(turn: EnemyTurn, def: EnemyDef) -> bool:
 
 
 ## Each at its own place of a ring, out of reach; who can shoot shoots, and who comes to them is bitten.
-func _surround(turn: EnemyTurn, def: EnemyDef) -> void:
+func _surround(turn: EnemyTurn, def: EnemyDef, order: Order) -> void:
 	turn.attack()
-	var ring := _ring_of(turn, def, RING)
+	var ring := _ring_of(turn, def, order, RING)
 	turn.direction = _round(turn, _share(turn.enemy) * TAU, ring)
 
 
 ## Round to the target's back first, then in.
-func _flank(turn: EnemyTurn, def: EnemyDef, notes: Dictionary) -> bool:
+func _flank(turn: EnemyTurn, def: EnemyDef, order: Order, notes: Dictionary) -> bool:
 	var p: Player = turn.world.players.get(turn.target)
 	if p == null or notes.has("in"):
 		return _attack(turn, def)
 	var back := PlayerMotor.aim_dir(p.yaw, 0.0) * -1.0
 	var to_back := atan2(back.z, back.x) + (_share(turn.enemy) - 0.5) * 1.2
 	var from := turn.position - turn.target_position
-	if absf(angle_difference(atan2(from.z, from.x), to_back)) < 0.35 and turn.distance < FLANK_RING + 5.0:
+	if absf(angle_difference(atan2(from.z, from.x), to_back)) < 0.35 and turn.distance < maxf(order.ring, FLANK_RING) + 5.0:
 		notes["in"] = true
 		return _attack(turn, def)
-	turn.direction = _round(turn, to_back, _ring_of(turn, def, FLANK_RING))
+	turn.direction = _round(turn, to_back, _ring_of(turn, def, order, FLANK_RING))
 	turn.direction = _unstuck(turn, notes)
 	return true
 
 
 ## Circles out of reach. Shooters shoot, the others dart in by turns and out again.
-func _harass(turn: EnemyTurn, def: EnemyDef, notes: Dictionary) -> bool:
+func _harass(turn: EnemyTurn, def: EnemyDef, order: Order, notes: Dictionary) -> bool:
 	if def.projectile != "":
 		turn.attack()
 	else:
@@ -333,26 +358,51 @@ func _harass(turn: EnemyTurn, def: EnemyDef, notes: Dictionary) -> bool:
 			return _attack(turn, def)
 	var from := turn.position - turn.target_position
 	var on := 0.6 if turn.enemy & 1 == 0 else -0.6
-	turn.direction = _round(turn, atan2(from.z, from.x) + on, _ring_of(turn, def, HARASS_RING))
+	turn.direction = _round(turn, atan2(from.z, from.x) + on, _ring_of(turn, def, order, HARASS_RING))
 	turn.direction = _unstuck(turn, notes)
 	return true
 
 
 ## At a place, or where it stood when it heard the order.
 func _hold(turn: EnemyTurn, def: EnemyDef, order: Order, notes: Dictionary) -> bool:
-	var post: Vector3 = notes.from
-	if order.place != null:
-		var angle := _share(turn.enemy) * TAU
-		post = order.place + Vector3(cos(angle), 0.0, sin(angle)) * (1.0 + 4.0 * _share(turn.enemy * 7 + 3))
+	var post := _post(turn, order, notes)
 	if _flat(turn.target_position - post).length() < GUARDS:
 		return _attack(turn, def)
 	turn.attack()
+	_go(turn, post)
+	turn.direction = _unstuck(turn, notes)
+	return true
+
+
+## From place to place, and after whoever comes near.
+func _patrol(turn: EnemyTurn, def: EnemyDef, order: Order, notes: Dictionary) -> bool:
+	if turn.distance < GUARDS:
+		return _attack(turn, def)
+	turn.attack()
+	var leg := int(notes.get("leg", 0)) % order.way.size()
+	var post := _beside(turn.enemy, order.way[leg])
+	if _flat(post - turn.position).length() < 2.5:
+		notes["leg"] = leg + 1
+	_go(turn, post)
+	turn.direction = _unstuck(turn, notes)
+	return true
+
+
+func _go(turn: EnemyTurn, post: Vector3) -> void:
 	var to := _flat(post - turn.position)
 	turn.direction = to.normalized() if to.length() > 1.5 else Vector3.ZERO
 	if turn.direction != Vector3.ZERO:
 		turn.facing = Vector3.ZERO
-	turn.direction = _unstuck(turn, notes)
-	return true
+
+
+## Its own spot at the order's place, or where it stood when it heard the order.
+func _post(turn: EnemyTurn, order: Order, notes: Dictionary) -> Vector3:
+	return notes.from if order.place == null else _beside(turn.enemy, order.place)
+
+
+static func _beside(i: int, place: Vector3) -> Vector3:
+	var angle := _share(i) * TAU
+	return place + Vector3(cos(angle), 0.0, sin(angle)) * (1.0 + 4.0 * _share(i * 7 + 3))
 
 
 ## Towards the point of a ring round the target at an angle, along the ring rather than across it.
@@ -368,7 +418,9 @@ func _round(turn: EnemyTurn, angle: float, ring: float) -> Vector3:
 	return step_.limit_length(1.0) if step_.length() > 0.2 else Vector3.ZERO
 
 
-func _ring_of(turn: EnemyTurn, def: EnemyDef, ring: float) -> float:
+func _ring_of(turn: EnemyTurn, def: EnemyDef, order: Order, ring: float) -> float:
+	if order.ring > 0.0:
+		return order.ring
 	return clampf(turn.reach * 0.75, ring * 0.6, 18.0) if def.projectile != "" else ring
 
 

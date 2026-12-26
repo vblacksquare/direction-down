@@ -3,10 +3,10 @@ extends RefCounted
 ## It goes on in the lobby and between runs. What players type is a stranger's text: it is handed on as something said, with
 ## who said it, and tools.json tells Claude what that is worth. What a team says to itself alone is none of its business.
 ##
-## Claude's line goes out as a notice of the server, so nobody can take it for a player, and players need no mod to read it:
-## a key that has no translation is its own text.
+## Claude's line goes out as a player's does, as bright and with the same sound (a notice of the server is grey, and nobody
+## read it), but from peer 0, who is no player. Players need no mod to read it, and may mute it by its name.
 
-const LINE := "Claude: %s"
+const NAME := "Claude"
 const MOST_LINES := 20
 const NAME_LENGTH := 24
 ## A line answers a `wait` only after so many milliseconds, for what else is said meanwhile.
@@ -15,6 +15,8 @@ const PAUSE := 2000
 ## [msec, peer, name, text], oldest first.
 var _heard: Array[Array] = []
 var _limit := RateLimit.new(3.0, 0.25)
+## func(chat: Chat, text: String).
+var _send := _to_everybody
 
 
 ## `ctx` of "chat.message", after everybody who may change or stop it.
@@ -57,5 +59,11 @@ func say(chat: Chat, given: String) -> Dictionary:
 		return {"error": "no more than %d characters a line" % Chat.MAX_TEXT}
 	if not _limit.allow(0):
 		return {"error": "too many lines in a row; say it in a few seconds, or not at all"}
-	chat.system(LINE, [text])
+	_send.call(chat, text)
 	return {"said": text}
+
+
+func _to_everybody(chat: Chat, text: String) -> void:
+	for peer: int in chat._listeners():
+		if chat._reachable(peer):
+			chat._s_line.rpc_id(peer, 0, NAME, text, "", "")

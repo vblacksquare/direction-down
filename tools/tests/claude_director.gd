@@ -14,13 +14,6 @@ var _own := {}
 var _port := int(OS.get_environment("PORT")) if OS.has_environment("PORT") else 28747
 
 
-## The chat with nobody on the line: keeps what it would send.
-class DeafChat:
-	extends Chat
-	var sent: Array[String] = []
-
-	func system(key: String, values: Array = [], _but: int = 0) -> void:
-		sent.append(Chat.format(key, values))
 
 
 func _register() -> void:
@@ -51,12 +44,18 @@ func _run() -> void:
 	_check_other_mods()
 	_check_silence()
 	_check_chat()
+	_check_map()
+	_check_truce()
+	_check_squads()
+	_check_places()
+	_check_pause()
 	_check_level()
 	_finish("claude_director")
 
 
 func _fresh() -> Player:
 	_clear()
+	_world.projectiles.clear()  # shots of the dead of earlier checks
 	RunOptions.select({})
 	_world.run_over = false
 	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
@@ -145,7 +144,7 @@ func _check_line() -> void:
 	_check("an id comes back as it was, a whole number", '"id":7,' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}')
 		or '"id":7}' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}'), true)
 	var tools: Array = _rpc("tools/list").result.tools.map(func(t: Dictionary) -> String: return t.name)
-	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "take_over", "say"])
+	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "map", "enemies", "squad", "truce", "pause", "take_over", "say"])
 	_check("the prompt is there", _rpc("prompts/list").result.prompts[0].name, "direct_the_match")
 	var seen := _rpc("tools/call", {"name": "look", "arguments": {}})
 	_check("look answers with the match", JSON.parse_string(seen.result.content[0].text).match, "on")
@@ -240,7 +239,8 @@ func _check_orders() -> void:
 	for order: String in Orders.KINDS:
 		_fresh()
 		var pack := _group("spider", 8, Vector3(0.0, 0.0, 24.0))
-		var said := _ask("order", {"order": order, "seconds": 60, "at": [20, 20] if order == "hold" else null})
+		var said := _ask("order", {"order": order, "seconds": 60, "at": [20, 20] if order in ["hold", "move"] else null,
+			"points": [[20, 20], [-20, 20]] if order == "patrol" else null})
 		_check("%s: heard by all" % order, said.get("enemies_under_it", said), 8)
 		_go(12.0)
 		var far := _mean_distance(pack)
@@ -259,6 +259,8 @@ func _check_orders() -> void:
 				_check("flank: at the player (%.1f m)" % far, far < 6.0, true)
 			"hold":
 				_check("hold: at the place", _mean_distance(pack, Vector3(20.0, 0.0, 20.0)) < 8.0, true)
+			"move":
+				_check("move: at the place", _mean_distance(pack, Vector3(20.0, 0.0, 20.0)) < 8.0, true)
 			"fall_back":
 				_check("fall_back: away, %.1f m" % far, far > 29.0, true)
 		_ask("order", {"order": "free"})
@@ -285,7 +287,7 @@ func _check_orders() -> void:
 	_check_asleep()
 	_check_own_way()
 	for bad: Dictionary in [{}, {"order": "dance"}, {"order": "attack", "who": "nobody"}, {"order": "hold", "at": [1]},
-			{"order": "attack", "player": 5}]:
+			{"order": "attack", "player": 5}, {"order": "move"}, {"order": "patrol", "points": [[1, 2]]}, {"order": "hold", "object": 99999}]:
 		_check("an error: %s" % bad, _ask("order", bad).has("error"), true)
 
 
@@ -407,8 +409,10 @@ func _say(text: String, more: Dictionary = {}) -> void:
 
 func _check_chat() -> void:
 	_fresh()
-	var chat := DeafChat.new()
+	var chat := Chat.new()
 	_world.chat = chat
+	var sent: Array[String] = []
+	_mod.talk._send = func(_to: Chat, text: String) -> void: sent.append(text)
 	_check("nothing said, nothing told", _ask("look").has("chat"), false)
 	_say("send more spiders")
 	_say("behind you", {"team": "red"})
@@ -432,16 +436,153 @@ func _check_chat() -> void:
 	_mod.talk._heard[0][0] -= 5000
 	_mod._poll()
 	_check("... but soon", got.map(func(r: Dictionary) -> String: return r.chat[0].said), ["hey"])
-	_check("Claude's line goes to everybody, without tags or line breaks", [_ask("say", {"text": "Boo, [b]100%[/b]\nof you"}).said, chat.sent],
-		["Boo, 100% of you", ["Claude: Boo, 100% of you"]])
+	_check("Claude's line goes to everybody, without tags or line breaks", [_ask("say", {"text": "Boo, [b]100%[/b]\nof you"}).said, sent],
+		["Boo, 100% of you", ["Boo, 100% of you"]])
 	_check("nothing is no line", _ask("say", {"text": " "}).has("error"), true)
 	_check("a speech is none either", _ask("say", {"text": "a".repeat(201)}).has("error"), true)
 	for n in 5:
 		_ask("say", {"text": "again"})
-	_check("nor a flood", chat.sent.size(), 3)
+	_check("nor a flood", sent.size(), 3)
 	_world.chat = null
 	_check("without a chat it says so", _ask("say", {"text": "hello"}).has("error"), true)
 	chat.free()
+
+
+func _check_map() -> void:
+	_fresh()
+	var id := _world.objects.add("chest_small", Vector3(12.0, 0.0, 9.0))
+	var barrel := _world.objects.add("barrel", Vector3(-12.0, 0.0, 9.0))
+	var seen := _on_map(id)
+	_check("a chest is on the map, closed, with its price", [seen.kind, seen.at, seen.state, seen.price > 0],
+		["chest_small", [12, 9], "closed", true])
+	_check("... a barrel by its place alone", [-12, 9] in _ask("map").unbroken.barrel, true)
+	var o: Dictionary = _world.objects.list[id]
+	o.used = true
+	Hooks.emit("object.used", {"world": _world, "player": {"kind": "player", "id": 1}, "id": id, "def_id": "chest_small", "position": o.pos})
+	_check("opened, it is spent", _on_map(id).state, "spent")
+	_check("... and Claude hears of it", _ask("look").since_last_look.events.any(func(e: String) -> bool: return "used chest_small" in e), true)
+	_check("the ruins are there", _ask("map").ruins.size() > 0, true)
+	_check("the camps too", _ask("map").camps.size(), _world.camps.list.size())
+	_world.objects.remove(id)
+	_world.objects.remove(barrel)
+
+
+func _on_map(id: int) -> Dictionary:
+	return _ask("map").objects.filter(func(o: Dictionary) -> bool: return o.object == id)[0]
+
+
+## Whether anything hurt the player of _fresh() meanwhile: _go heals after every step.
+func _hurt_in(seconds: float) -> bool:
+	var p: Player = _world.players[1]
+	var most: float = p.stats.max_health
+	p.hp = most
+	for n in int(seconds / DT):
+		_world.run_time += DT
+		Hooks.emit("run.tick", {"world": _world, "delta": DT, "time": _world.run_time})
+		_world.enemies.step(DT)
+		_world.enemy_attacks.step(DT)
+		_world.projectiles.step(DT)
+		if p.hp < most:
+			p.hp = most
+			return true
+	return false
+
+
+func _check_truce() -> void:
+	for id: String in ["spider", "wisp", "golem"]:
+		_fresh()
+		_group(id, 4, Vector3(0.0, 0.0, 5.0))
+		_check("truce, %s: all are bound" % id, _ask("truce", {"seconds": 60}).get("enemies_bound"), 4)
+		_check("... nobody is hurt", _hurt_in(10.0), false)
+		_check("... look says so", _ask("look").truces.size(), 1)
+		_ask("truce", {"on": false})
+		_check("... and then they strike again", _hurt_in(15.0), true)
+		_check("... with nothing left listening", _mod._listening_to_blows, false)
+	_fresh()
+	_group("spider", 2, Vector3(0.0, 0.0, 5.0))
+	_ask("truce", {"who": "golem"})
+	_check("a truce of others binds nobody else", _hurt_in(10.0), true)
+	_ask("order", {"order": "attack"})
+	_ask("truce", {"who": "spider", "seconds": 60})
+	_check("under an order to attack they do not strike either", _hurt_in(8.0), false)
+	_ask("truce", {"on": false})
+	_ask("truce", {"who": "spider", "seconds": 5})
+	_go(6.0)
+	_check("it runs out", [_mod.truce.until.size(), _mod._listening_to_blows], [0, false])
+	var boss := _world.enemies.spawn("rotten_treant", Vector3(0.0, 0.0, 30.0))
+	_ask("truce")
+	_check("a boss keeps to none", _mod.truce.binds(boss), false)
+	_ask("truce", {"on": false})
+
+
+func _check_squads() -> void:
+	_fresh()
+	var pack := _group("spider", 6, Vector3(0.0, 0.0, 24.0))
+	var listed: Array = _ask("enemies", {"who": "spider"}).enemies
+	_check("they are listed one by one", [listed.size(), listed[0].kind], [6, "spider"])
+	var ids := [listed[0].id, listed[1].id]
+	_check("two make a squad", _ask("squad", {"squad": "pair", "enemies": ids}).get("joined"), 2)
+	_ask("order", {"who": "pair", "order": "fall_back", "seconds": 60})
+	_check("... which alone hears its order", pack.filter(func(i: int) -> bool: return _mod.orders.order_of(i) != null).size(), 2)
+	_check("one of them goes to another", _ask("squad", {"squad": "one", "enemies": [ids[0]]}).strong, 1)
+	_check("... and leaves the first", _mod.orders.squads.pair.members.size(), 1)
+	_check("by kind and number", _ask("squad", {"squad": "three", "who": "spider", "count": 3}).joined, 3)
+	_world.enemies.kill(ids[1] >> 8)
+	_check("the dead do not come", _ask("squad", {"squad": "dead", "enemies": [ids[1]]}).has("error"), true)
+	_check("a bad name is refused", _ask("squad", {"squad": "all"}).has("error"), true)
+
+
+func _check_places() -> void:
+	_fresh()
+	var id := _world.objects.add("chest_small", Vector3(-20.0, 0.0, 20.0))
+	var pack := _group("spider", 4, Vector3(0.0, 0.0, 24.0))
+	_ask("order", {"order": "hold", "object": id, "seconds": 60})
+	_go(10.0)
+	_check("a chest is guarded", _mean_distance(pack, Vector3(-20.0, 0.0, 20.0)) < 8.0, true)
+	_ask("order", {"order": "patrol", "points": [[20, 20], [-20, 20]], "seconds": 100})
+	var seen := {}
+	_go(30.0, func() -> void:
+		var x: float = _world.enemies.pos[pack[0]].x
+		if absf(x) > 14.0:
+			seen[signf(x)] = true)
+	_check("a patrol goes to and fro", seen.size(), 2)
+	_ask("order", {"order": "surround", "distance": 18, "seconds": 60})
+	_go(12.0)
+	var far := _mean_distance(pack)
+	_check("a ring as wide as told (%.1f m)" % far, far > 14.0 and far < 22.0, true)
+	_world.objects.remove(id)
+
+
+func _check_pause() -> void:
+	_fresh()
+	_mod.pause._next_at = 0
+	_check("it pauses", [_ask("pause", {"seconds": 5, "reason": "Tea"}).get("paused_for_seconds"), _world.paused], [5, true])
+	_check("... and says why", _world.pause_holds.holds, {"Claude": "Claude: Tea"})
+	_check("orders are heard meanwhile", _ask("order", {"order": "attack"}).has("done"), true)
+	_check("told to end, it counts down", _ask("pause", {"on": false}).get("goes_on_in_seconds"), 3)
+	_mod._poll()
+	_check("... on the screens", [_world.paused, _world.pause_holds.holds], [true, {"Claude": "3"}])
+	_mod.pause._until = 1
+	_mod._poll()
+	_check("... and the match goes on", _world.paused, false)
+	_check("the next has to wait", _ask("pause").has("error"), true)
+	_mod.pause._next_at = 0
+	_ask("pause")
+	_world.pause_holds.lift(0)
+	_mod._poll()
+	_check("the host lifts it", [_world.paused, _ask("pause").has("error")], [false, true])
+	_mod.pause._next_at = 0
+	_ask("pause")
+	_world._pause("Ann", false)
+	_mod.pause._until = 1
+	_mod._poll()
+	_check("a player's own pause stays", [_world.paused, _world.pause_holds.holding()], [true, false])
+	_world.paused = false
+	_world.pause_holds.forget()
+	_mod.pause._next_at = 0
+	_ask("pause")
+	Hooks.emit("run.ended", {"world": _world, "won": true, "time": 1.0, "winners": null, "team": ""})
+	_check("the end of the run ends it", [_world.paused, _world.pause_holds.holding()], [false, false])
 
 
 func _check_level() -> void:
