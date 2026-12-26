@@ -113,7 +113,10 @@ func go_on() -> void:
 	var stage := int(world.stages.info.stage) + 1
 	print("[server] the journey goes on: stage %d, %d cleared" % [stage + 1, cleared])
 	var wanted := {"stage": stage, "planet": planet_after(world.stages.info)}
-	if not world.flight.start(wanted):
+	var flies := world.flight.start(wanted)
+	# Aboard, the fallen back among them: what is left in the purses becomes experience.
+	GoldExchange.depart(world, int(world.flight.wanted.get("stage", stage)))
+	if not flies:
 		world.change_level(world.flight.wanted)
 
 

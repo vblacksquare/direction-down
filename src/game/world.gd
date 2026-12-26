@@ -1423,6 +1423,12 @@ func _share_gold(amount: float, from: Vector3 = Vector3.INF, team: String = "") 
 		announce_gain("", from, share, alive_players.map(func(p: Player) -> int: return p.peer_id))
 
 
+## Server: tells a player what their leftover gold became (GoldExchange).
+func tell_gold_exchange(p: Player, gold: int, xp: int) -> void:
+	if gold > 0 and ready_peers.has(p.peer_id) and _reachable(p.peer_id):
+		_s_gold_exchange.rpc_id(p.peer_id, gold, xp)
+
+
 ## Server: the players `peers` were each paid `amount` of `currency` ("" gold) by what stands at `from`; their
 ## clients show it flying to them (Fx "gain").
 func announce_gain(currency: String, from: Vector3, amount: float, peers: Array) -> void:
@@ -2321,6 +2327,12 @@ func _s_despawn_player(peer_id: int, pname: String) -> void:
 	if hud:
 		hud.toast(tr("HUD_PLAYER_LEFT") % pname)
 		Sfx.play("toast")
+
+
+@rpc("authority", "reliable")
+func _s_gold_exchange(gold: int, xp: int) -> void:
+	if hud:
+		hud.show_gold_exchange(gold, xp)
 
 
 @rpc("authority", "reliable")

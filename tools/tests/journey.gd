@@ -155,7 +155,7 @@ func _check_travel() -> void:
 			[true, true, true, true])
 		_check("... one who is gone too", [_world.saved_players["Gone"].alive, _world.saved_players["Gone"].waiting],
 			[true, false])
-		_check("... the living keep health, gold and items", [a.hp, a.gold >= 123.0, a.items], [37.0, true, items])
+		_check("... the living keep health and items; the gold became experience", [a.hp, a.gold, a.items], [37.0, 0.0, items])
 		_check("... the fallen come back whole", dead.hp, dead.stats.max_health, 0.01)
 		_check("... the clock goes on", _world.run_time >= time, true)
 		var harder := _world._compute_difficulty()

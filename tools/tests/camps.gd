@@ -296,7 +296,8 @@ func _check_fire() -> void:
 		_world.camps.step(DT)
 	_step(0.5)
 	_check("the fire has gone out over the whole map", [evacuation.stage, camp.members.size()], ["over", 0])
-	_check("... and no camp is cleared or paid for by it", [paid, camp.cleared, _p.gold], [[], false, gold])
+	# The gold is not for the camp: what was in the purse became experience on the way (GoldExchange).
+	_check("... and no camp is cleared or paid for by it", [paid, camp.cleared, _p.gold, gold > 0.0], [[], false, 0.0, true])
 	Hooks.off("camp.cleared", count)
 	evacuation.reset()
 	_world.stages.forget_request()

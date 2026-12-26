@@ -96,7 +96,8 @@ func gain(p: Player, amount: float, reason: String = "give") -> void:
 ## The levels a hero gained are counted planet by planet.
 func _count_planet(p: Player) -> void:
 	var stage := int(world.stages.info.get("stage", 0))
-	if p.planet_stage != stage:
+	# Ahead of the level only after gold was exchanged for the planet flown to (GoldExchange).
+	if p.planet_stage < stage:
 		p.planet_stage = stage
 		p.planet_levels = 0
 
