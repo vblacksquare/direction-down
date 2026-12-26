@@ -220,7 +220,7 @@ func step(dt: float) -> void:
 ## How many times farther an attack reaches for the size of enemy `slot`: one struck out of its own body does, one
 ## that comes down on the players does not.
 func _grown(def: EnemyAttackDef, slot: int) -> float:
-	if slot < 0 or def.shape in ["leap", "dive", "summon", "vines", "volley"] or def.at != "self":
+	if slot < 0 or not def.grows or def.shape in ["leap", "dive", "summon", "vines", "volley"] or def.at != "self":
 		return 1.0
 	return world.enemies.scale_of(slot)
 
@@ -242,6 +242,8 @@ func cast(def: EnemyAttackDef, slot: int, from: Vector3, size: float = 1.0) -> b
 	var to := nearest - from
 	var yaw := atan2(-to.x, -to.z) if Vector2(to.x, to.z).length_squared() > 0.0001 else 0.0
 	var big := world.enemies.scale_of(slot) if slot >= 0 else size
+	if not def.grows:
+		big = 1.0
 	_next_id += 1
 	var t := {"id": _next_id, "attack": def.id, "enemy": slot, "shape": def.shape, "points": [_on_ground(from)],
 		"yaw": yaw, "radius": def.radius * big, "reach": def.reach * big, "angle": def.angle, "count": def.count,
@@ -510,7 +512,7 @@ func _inside(def: EnemyAttackDef, t: Dictionary, feet: Vector3, radius: float) -
 	for point: Vector3 in t.points:
 		# A long shape lies on the ground as it goes up and down; the others are as level as where they are.
 		var rise := feet.y - (world.level.ground_along(point, feet.x, feet.z) if own and own.drape else point.y)
-		if absf(rise) > REACH_Y or (def.height > 0.0 and def.shape != "wave" and rise > def.height):
+		if rise < -REACH_Y or rise > def.reach_up or (def.height > 0.0 and def.shape != "wave" and rise > def.height):
 			continue
 		var d := Vector2(feet.x - point.x, feet.z - point.z)
 		if own:

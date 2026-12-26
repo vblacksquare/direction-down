@@ -92,7 +92,7 @@ func _check_numbers() -> void:
 	_check("... half as much again for each point of difficulty", [Threat.enemy_health(2.0), Threat.enemy_health(5.0)], [1.5, 3.0])
 	_check("prices as containers ask", roundi(25.0 * Threat.prices(2.0)), MapObjects.price(25.0, 2.0))
 	_check("no elite before the first kind of one", [Threat.elite_chance(1.2), snappedf(Threat.elite_chance(2.0), 0.01),
-		snappedf(Threat.elite_chance(9.0), 0.01)], [0.0, 0.1, 0.3])
+		snappedf(Threat.elite_chance(9.0), 0.01)], [0.0, 0.05, 0.12])
 	var planet: String = PlanetDef.current.id if PlanetDef.current else ""
 	var names := func(from: float, to: float, raised: Array) -> Array:
 		return Threat.joining(planet, from, to, raised).map(func(d: EnemyDef) -> String: return d.id)

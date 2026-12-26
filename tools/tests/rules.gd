@@ -86,7 +86,7 @@ func _check_layers() -> void:
 	_check("the console is over server code", Dials.of("revive_time"), 2.0)
 	_world.set_rule("elite_chance_max", 0.9, "a")
 	Dials.new_run()
-	_check("a new run keeps only the console's", [Dials.of("revive_time"), Dials.of("elite_chance_max")], [2.0, 0.3])
+	_check("a new run keeps only the console's", [Dials.of("revive_time"), Dials.of("elite_chance_max")], [2.0, 0.12])
 	Dials.clear("console")
 	_check("... until that is cleared", Dials.of("revive_time"), 4.0)
 
@@ -116,7 +116,7 @@ func _check_mode() -> void:
 	Dials.new_run()
 	_check("... lasts from run to run", Dials.of("enemy_spawn_near"), 5.0)
 	GameModeDef.select(GameModeDef.STORY)
-	_check("... and goes with the mode", [Dials.of("enemy_spawn_near"), Dials.of("elite_chance_max")], [10.0, 0.3])
+	_check("... and goes with the mode", [Dials.of("enemy_spawn_near"), Dials.of("elite_chance_max")], [10.0, 0.12])
 	Content.modes.erase("t_close")
 	Content.rule_base.clear()
 	Dials.refresh()

@@ -214,12 +214,12 @@ func _single_bar(slot: int, b: Array) -> Dictionary:
 	var kind: int = b[1] * 256 + b[5]
 	var title: String = _titles.get(kind, "")
 	var elite: EliteDef = view.elites()[b[5] - 1] if b[5] > 0 and b[5] <= view.elites().size() else null
-	var color := elite.color if elite else UiStyle.bone
+	var color := Access.color(elite.color, elite.blind_colors) if elite else UiStyle.bone
 	if title == "":
 		title = Describe.enemy_name(view.types()[b[1]], elite).to_upper()
 		_titles[kind] = title
 	var ally := view.is_ally(slot)
-	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1,
+	return {"key": "%d/%d" % [slot, b[0]], "slots": [slot], "count": 1, "mark": elite.mark if elite else "",
 		"name": tr("HUD_ALLY_NAME") % title if ally else title, "color": ALLY_COLOR if ally else color,
 		"share": b[3], "text": "", "effects": _sorted(view.debuffs_of(slot)), "ally": ally,
 		"position": (b[2] as Vector3) + Vector3(0.0, view.height_of(b[1], b[5], b[6]) + ABOVE, 0.0), "wide": false}
@@ -461,6 +461,9 @@ func _draw_bar(bar: Dictionary, alpha: float, words: float, numbers: bool) -> vo
 		_text(bar.text, 11.0, 13, UiStyle.bone, said)
 	var font_size := _font_size(bar.wide)
 	_text(bar.name, -size.y - 5.0, font_size, bar.color, said)
+	if str(bar.get("mark", "")) != "" and not ally and Access.marks():
+		Access.draw_mark(self, Vector2(-_width(bar.name, font_size) * 0.5 - SIGN * 0.6, -size.y - 5.0 - font_size * 0.35),
+			SIGN * 0.3, bar.mark, Color(bar.color as Color, said))
 	if ally:
 		_ally_sign(Vector2(-_width(bar.name, font_size) * 0.5 - SIGN * 0.6, -size.y - 5.0 - font_size * 0.35), said)
 	var side := CROWD_SIGN if bar.wide else SIGN

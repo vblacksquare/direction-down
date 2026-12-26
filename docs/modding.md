@@ -3590,17 +3590,21 @@ handlers of `item.picked` can't be fed by passing one item back and forth. At mo
 
 ## Elites
 
-An elite is an ordinary enemy body with a modifier: items of its own, more health and reward, a colour. What it
-*does* is all in the items, so anything an item can do can make an elite. `mods/core/elites.gd` is the example:
-"fiery" (its attacks set alight), "shielded" (a barrier every 8 s) and "fast".
+An elite is an ordinary enemy body with a modifier: items of its own, more health and reward, a colour and a size.
+What it *does* is all in the items, so anything an item can do can make an elite. `mods/core/elites.gd` is the
+example, and `mods/core/elite_powers.gd` what most of its items do. The base game's eleven: "fiery" (its attacks set
+alight), "shielded" (a barrier every 8 s), "fast", "splitting" (leaves three small ones), "mending" (heals those
+near), "grasping" (drags in whoever is inside its ring), "frosty" (leaves patches of frost), "blinking" (steps out
+beside its target), "mirrored" (turns ranged blows away from the front for a while), "bloated" (bursts after it
+dies) and "leeching" (drinks mana).
 
 ```gdscript
 # An item only elites carry: not in chests, not in the director's ordinary roll.
 api.item({"id": "thorn_hide", "rarity": "yellow", "chest_allowed": false, "enemy_allowed": false,
 	"stats": {"armor": 30.0}})
 api.elite({"id": "armored", "items": {"thorn_hide": 1}, "color": Color(0.7, 0.45, 1.0),
-	"cost_mult": 2.5, "weight": 1.0, "min_difficulty": 2.0, "health_mult": 2.0, "gold_mult": 2.5,
-	"control_resist": 30.0, "scale": 1.2})
+	"cost_mult": 3.5, "weight": 1.0, "min_difficulty": 2.0, "health_mult": 3.0, "gold_mult": 3.5,
+	"control_resist": 30.0, "size": [1.5, 2.0], "mark": "square", "feature": "plates"})
 # lang/ru.json: "ELITE_ARMORED_NAME": "Ржавый|Ржавая|Ржавое"
 ```
 
@@ -3616,13 +3620,20 @@ not masculine says so in the text `ENEMY_<ID>_GENDER`: `"f"` or `"n"`.
 | `weight`, `min_difficulty` | Which elite is picked, and from what difficulty (`weight` 0: never by the director) |
 | `health_mult`, `gold_mult`, `xp_mult` | Health, the gold it pays and the experience it gives (as much more as gold unless said; since API 1.29) |
 | `control_resist` | Added to the enemy's, percent |
-| `scale` | How much bigger it is drawn; hits and movement are unchanged |
+| `scale` | How much bigger it is drawn. Without `size` this is looks only: hits and movement are unchanged |
+| `size` | `[min, max]`, since API 1.30: each elite rolls its own size between the two, times `scale` (1.2 if left out), and its body really is that big: what hits it, what it blocks, how far the blows out of its body reach. The base game's is `[1.5, 2.0]` |
+| `mark` | Since API 1.30: a shape of `Access.MARKS` drawn before its name when the player turned color marks on |
+| `blind_colors` | Since API 1.30: its colour per kind of colour blindness, as `Access.color` takes it |
+| `feature` | Since API 1.30: what it wears, so that it is read before it strikes: `flames`, `plates`, `fins`, `lumps`, `lantern`, `claws`, `ice`, `rings`, `mirror`, `sacs`, `orb` |
+| `view` | Since API 1.30: `func(parent: Node3D, info: Dictionary) -> Node3D`, on the clients, in place of `feature`: `info` holds `id`, `radius`, `height` and `color`; the node stands at the enemy's feet, facing -Z. Give it `func told(what: String, value: Variant)` to hear `tell_elite` |
 
-The director makes a share of its enemies elite, from none at difficulty 1 by 10% a point up to 30%, and saves
+The director makes a share of its enemies elite, from none at difficulty 1 by 5% a point up to 12%, and saves
 up for the price. `director.spawn` sees the choice (`elite`) and may change it. Bosses are never elite.
-`world.enemies.spawn(id, position, items, hp_mult, elite_id)` places one by hand, and `--test-elite=fiery` makes
-every enemy that elite. Players see the colour, the size and, aiming at one, its name; the end screen names it
-and its items. A mod with elites has to be `both` (the client draws them), and there is room for 31.
+`world.enemies.spawn(id, position, items, hp_mult, elite_id)` places one by hand (a big one is moved off a wall it
+would stand in), and `--test-elite=fiery` makes every enemy that elite. `world.enemies.tell_elite(slot, what, value)`
+(since API 1.30) tells the clients once something about an elite that its record does not show, for its `view`.
+Players see the colour, the size, what it wears and, aiming at one, its name; the end screen names it and its items.
+A mod with elites has to be `both` (the client draws them), and there is room for 31.
 
 The stat `barrier_pulse_pct` (share of maximum health as a barrier, 4 s every 8 s) works for any body.
 Give `"enemy_allowed": false` to an item that does nothing for an enemy (an extra jump, mana, sliding, an
@@ -3721,6 +3732,9 @@ api.enemy_attack({"id": "my_spit", "anim": "spit", "shape": "volley", "projectil
 
 `"air": true` says that an attack of another shape reaches who flies too (the Guardian's falling blocks); a volley always
 does. While the nearest target is up in the air, an enemy with several attacks ready picks among those.
+
+Since API 1.30 `"reach_up"` says how many metres up a blow reaches instead of 3, and `"grows": false` keeps the attack
+its own size whatever the size of the enemy (a ring that drags players in, a mark under where it will step out).
 
 **An effect on the hit.** `"effect": "<effect id>"` is left on every player the attack hits and does not dodge, for
 `effect_time` seconds (without it, the effect's own `duration`; since API 1.16). The grabber's `grabbed` slows the legs
@@ -4103,8 +4117,8 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
 | `enemy_health_per_difficulty` | 0.5 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
-| `elite_chance_per_difficulty` | 0.1 | 0-1 | Chance of an elite for each point of difficulty above 1 |
-| `elite_chance_max` | 0.3 | 0-1 | ... at most |
+| `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
+| `elite_chance_max` | 0.12 | 0-1 | ... at most |
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
 | `enemy_item_chance_max` | 0.8 | 0-1 | ... at most |
 | `enemy_item_rolls_per_difficulty` | 1 | 0-5 | Item rolls of an enemy for each point of difficulty |

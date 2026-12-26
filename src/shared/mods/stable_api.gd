@@ -24,6 +24,7 @@ const LIST := {
 		"run_seed": "Seed of the run; since 1.30 each new run of a match has its own, unless the server was given --seed",
 		"run_time": "Seconds of the run, without pauses",
 		"run_over": "The run has ended, its result is on screen",
+		"enemies_frozen": "Server: enemies stand still (the console's `freeze`): a power of yours should too (since 1.30)",
 		"paused": "The match stands still",
 		"difficulty": "Grows from 1 (`difficulty.compute`)",
 		"friendly_fire": "Players hurt each other",
