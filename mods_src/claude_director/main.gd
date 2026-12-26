@@ -11,6 +11,7 @@ const Mcp := preload("mcp.gd")
 const Orders := preload("orders.gd")
 const Purse := preload("purse.gd")
 const Report := preload("report.gd")
+const Talk := preload("talk.gd")
 
 const PORT := 8747
 ## Real seconds between two tries to get the port, which the server of the last match may still have.
@@ -29,6 +30,7 @@ var world: World
 var orders: Orders
 var purse: Purse
 var report: Report
+var talk := Talk.new()
 
 var _mcp: Mcp
 var _retry_at := 0
@@ -75,6 +77,8 @@ func _mod_init() -> void:
 	api.on("damage.after", func(ctx: Dictionary) -> void:
 		if _is_ours(ctx):
 			report.hurt(ctx))
+	# As it goes out to the others: after those who change or stop it.
+	api.on("chat.message", talk.hear, LAST)
 	_hear("player.died", func(ctx: Dictionary) -> String: return "%s has fallen" % report.name_of(ctx.player.id))
 	_hear("player.revived", func(ctx: Dictionary) -> String: return "%s is back up" % report.name_of(ctx.player.id))
 	_hear("boss.spawned", func(ctx: Dictionary) -> String: return "the boss %s has come" % ctx.def_id)
@@ -132,7 +136,7 @@ func _poll() -> void:
 		return
 	var now := Time.get_ticks_msec()
 	for one: Array in _waiting.duplicate():
-		if now >= one[2] or world == null or (report.urgent and now >= one[1] + int(WAIT_LEAST * 1000.0)):
+		if now >= one[2] or world == null or (now >= one[1] + int(WAIT_LEAST * 1000.0) and (report.urgent or talk.pressing(now))):
 			_waiting.erase(one)
 			one[0].call(_look())
 
@@ -219,6 +223,12 @@ func _call(tool: String, given: Dictionary, reply: Callable) -> void:
 	if tool == "look":
 		reply.call(_look())
 		return
+	if tool == "say":
+		var line := talk.say(_chat(), str(given.get("text", "")))
+		if line.has("said"):
+			api.log("says: %s" % line.said)
+		reply.call(line)
+		return
 	if world == null:
 		reply.call({"error": "no run is on. The players are in the lobby, or the last run is over; call wait"})
 		return
@@ -240,9 +250,20 @@ func _call(tool: String, given: Dictionary, reply: Callable) -> void:
 
 
 func _look() -> Dictionary:
-	if world == null:
-		return {"match": "no run is on: the players are in the lobby, or the last run is over"}
-	return report.look()
+	var out := {"match": "no run is on: the players are in the lobby, or the last run is over"}
+	if world != null:
+		out = report.look()
+	var said := talk.take()
+	if not said.is_empty():
+		out["chat"] = said
+	return out
+
+
+## The chat of the server, which is there before a run and after it too.
+func _chat() -> Chat:
+	if world != null:
+		return world.chat
+	return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Main/Chat") as Chat
 
 
 ## What is wrong with a call of `spawn`, "" if nothing.
