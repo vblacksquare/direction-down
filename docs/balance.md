@@ -375,3 +375,26 @@ met in a long run and not only on paper. With 15 the levels of the second planet
 What a level gives is left as it was. A level of damage adds 20% of the first level's damage to nearly every ability (27% to Ruda's beam),
 and the other numbers of one level (radius, time, cooldown) come with it, so one choice is worth as much as before;
 there are only fewer of them.
+
+### Five levels a planet
+
+On top of the price, a hero gains `xp_planet_levels` (5) levels on a planet at the full pace; after the fifth only
+`xp_over_share` (0.1) of a kill's experience counts until the next planet, so about one more may come. The count is each
+hero's own and starts anew on every planet.
+
+Levels of a solo hero by the minute. They are worked out, not played: the experience of the six to twelve solo runs
+without levels of the next section, minute by minute, put through each rule (medians; fewer runs reach the later
+minutes).
+
+| Minute | 3 | 5 | 8 | 12 | 16 | 20 | 23 |
+|---|---|---|---|---|---|---|---|
+| Before both changes | 4 | 6 | 9.5 | 13 | 16 | 20 | 22 |
+| Slower price only | 4 | 6 | 7.5 | 9 | 11 | 12 | 13.5 |
+| With the limit too | 4 | 6 | 6 | 8 | 10 | 12 | 13 |
+| Runs still going | 12 | 12 | 10 | 7 | 7 | 7 | 6 |
+
+| Planets passed | 1 | 2 | 3 |
+|---|---|---|---|
+| Level of a hero, about | 6 | 11 | 16 |
+
+A fight that lasts gives little after the fifth level: the limit is met at about minute 5 of a planet that takes 7 or 8.
