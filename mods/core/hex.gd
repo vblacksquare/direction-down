@@ -55,17 +55,18 @@ const ULT_MANA := 20.0
 const ULT_COOLDOWN := 30.0
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
-## ability and its card share them.
+## ability and its card share them. How often it fires grows slowly and stops early: the heavy turrets come back sooner,
+## each of their shots makes the guns faster (hot_swap), and the two multiply with the damage a level gives.
 const GUN_LEVELS := {"damage": [GUN_DAMAGE, 1.8]}
-const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 14.0], "cooldown": [RAIL_COOLDOWN, -0.08, "UNIT_SECONDS", 0.8]}
+const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 14.0], "cooldown": [RAIL_COOLDOWN, -0.04, "UNIT_SECONDS", 1.2]}
 const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 12.0], "radius": [MORTAR_RADIUS, 0.5, "UNIT_METRES", 10.0],
-	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 6.0], "cooldown": [MORTAR_COOLDOWN, -0.4, "UNIT_SECONDS", 3.2]}
+	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 6.0], "cooldown": [MORTAR_COOLDOWN, -0.2, "UNIT_SECONDS", 4.5]}
 const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 1.2, "UNIT_METRES", 26.4], "cooldown": [LEAP_COOLDOWN, -0.25, "UNIT_SECONDS", 2.0]}
 const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 12.0], "radius": [SLAM_RADIUS, 0.7, "UNIT_METRES", 14.0],
 	"stun_time": [SLAM_STUN, 0.15, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 1.0, "UNIT_SECONDS", 14.0],
 	"round_damage": [ROTARY_DAMAGE, 1.4], "cooldown": [ULT_COOLDOWN, -2.0, "UNIT_SECONDS", 18.0]}
 const HIGH_GROUND_LEVELS := [HIGH_GROUND, 5.0, "%"]
-const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.5, "UNIT_SECONDS", 8.0]
+const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.2, "UNIT_SECONDS", 5.0]
 ## Percent of speed each further copy of the grip adds, and the most copies there may be.
 const PACE_STEP := 4.0
 const MOST_GRIPS := 11
