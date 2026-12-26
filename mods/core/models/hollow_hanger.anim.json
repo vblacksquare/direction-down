@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"vertices": 2133,
+	"vertices": 2168,
 	"ids_per_row": 2048,
 	"rows_per_frame": 2,
 	"frames": 239,
@@ -13,11 +13,11 @@
 		],
 		"size": [
 			2.3727,
-			4.2008,
+			4.316,
 			2.229
 		]
 	},
-	"height": 1.8167,
+	"height": 1.9178,
 	"clips": {
 		"idle": {
 			"start": 0,

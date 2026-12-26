@@ -27,8 +27,8 @@ ROOT = "hollow_root"
 MATERIALS = {
     STONE: ((0.13, 0.142, 0.15), 0.0),
     HIDE: ((0.068, 0.068, 0.074), 0.0),
-    CRUST: ((0.56, 0.58, 0.52), 0.0),
-    EYE: ((1.0, 0.68, 0.2), 1.5),
+    CRUST: ((0.62, 0.64, 0.56), 0.0),
+    EYE: ((1.0, 0.66, 0.18), 1.9),
     DARK: ((0.008, 0.008, 0.014), 0.0),
     ROOT: ((0.15, 0.105, 0.068), 0.0),
 }
@@ -90,17 +90,22 @@ def stem(k, points, radii, mat, sides=8):
     k.m._skin_rings(rings, mat)
 
 
-def plate(k, z, rx, ry, y, height, top_rx, seed, sides=12, point=0.09, x=0.0):
-    """A chipped slab of the stone's skin round the cone: its lower edge hangs in teeth and is crusted pale."""
+def plate(k, z, rx, ry, y, height, top_rx, seed, sides=12, point=0.09, x=0.0, tilt=0.0):
+    """A broken slab of the stone's skin round the cone, sitting askew: its lower edge hangs in teeth, crusted pale in
+    patches."""
     low, edge, high = [], [], []
     for i in range(sides):
         a = math.tau * (i + 0.25) / sides
         down = point * (0.55 + noise.noise(Vector((i * 1.9 + seed, seed * 2.3, 0.0)))) if i % 2 == 0 else 0.0
         c, s = math.cos(a), math.sin(a)
-        low.append(k.m.bm.verts.new((x + c * rx * 1.02, y + s * ry * 1.02, z - down)))
-        edge.append(k.m.bm.verts.new((x + c * rx * 1.1, y + s * ry * 1.1, z - down + 0.052)))
-        high.append(k.m.bm.verts.new((x + c * top_rx, y + s * top_rx * ry / rx, z + height)))
-    k.m._skin_rings([low, edge], CRUST)
+        lean = tilt * c
+        low.append(k.m.bm.verts.new((x + c * rx * 1.02, y + s * ry * 1.02, z + lean - down)))
+        edge.append(k.m.bm.verts.new((x + c * rx * 1.09, y + s * ry * 1.09, z + lean - down + 0.072)))
+        high.append(k.m.bm.verts.new((x + c * top_rx, y + s * top_rx * ry / rx, z + lean * 0.5 + height)))
+    for i in range(sides):
+        pale = noise.noise(Vector((i * 0.83 + seed * 3.1, seed * 0.7, 0.4))) > -0.4
+        face = k.m.bm.faces.new([low[i], low[(i + 1) % sides], edge[(i + 1) % sides], edge[i]])
+        face.material_index = k.m._index(CRUST if pale else STONE, STONE)
     inner = [k.m.bm.verts.new(v.co * 1.0) for v in edge]
     k.m._skin_rings([inner, high], STONE)
 
@@ -120,29 +125,31 @@ def hanger(m):
     # the head: the thick root of the stalactite, leaning forward to look
     loft(k, [(0.42, 0.22, 0.21, 0.02), (0.54, 0.36, 0.33, 0.04), (0.74, 0.37, 0.33, 0.03), (0.92, 0.28, 0.26, -0.01)],
          HIDE, seed=2, sides=12, rough=0.05)
-    # the cone, one stone leaning back, its skin split into two toothed slabs
-    loft(k, [(0.86, 0.29, 0.27, -0.01), (1.04, 0.228, 0.216, -0.035), (1.22, 0.182, 0.172, -0.065),
-             (1.4, 0.135, 0.128, -0.095), (1.54, 0.105, 0.1, -0.12)], STONE, seed=7, sides=9, rough=0.07)
-    plate(k, 0.95, 0.268, 0.254, -0.022, 0.15, 0.2, seed=3, point=0.12)
-    plate(k, 1.27, 0.17, 0.162, -0.073, 0.12, 0.128, seed=8, sides=10, point=0.09)
-    # the curled tip, the hook it was born hanging by: it droops to one side
-    stem(k, [(0.0, -0.115, 1.5), (0.02, -0.135, 1.64), (0.09, -0.145, 1.73), (0.2, -0.145, 1.76),
-             (0.3, -0.14, 1.71), (0.34, -0.135, 1.61), (0.29, -0.13, 1.54), (0.22, -0.125, 1.57)],
-         (0.106, 0.084, 0.069, 0.057, 0.048, 0.038, 0.027, 0.006), STONE)
-    # loose flakes of the same stone, close to the cone
-    for at, radii in (((0.19, -0.13, 1.13), (0.065, 0.065, 0.11)), ((-0.14, 0.0, 1.38), (0.045, 0.045, 0.085))):
-        k.rock(radii, at, STONE, seed=int(at[2] * 10), cuts=3, detail=1)
-
+    # the cone, one stone leaning back, its skin split into broken slabs
+    loft(k, [(0.86, 0.29, 0.27, -0.01), (1.04, 0.232, 0.22, -0.035), (1.24, 0.188, 0.178, -0.066),
+             (1.44, 0.138, 0.13, -0.098), (1.62, 0.092, 0.088, -0.122)], STONE, seed=7, sides=7, rough=0.12)
+    plate(k, 0.95, 0.265, 0.25, -0.022, 0.19, 0.19, seed=3, sides=10, point=0.13, tilt=0.075)
+    plate(k, 1.31, 0.158, 0.15, -0.08, 0.14, 0.11, seed=8, sides=8, point=0.11, tilt=-0.085)
+    # the tip, a broken hook it was born hanging by
+    stem(k, [(0.0, -0.118, 1.56), (0.02, -0.14, 1.74), (0.11, -0.145, 1.86), (0.25, -0.135, 1.86),
+             (0.34, -0.125, 1.73)], (0.104, 0.078, 0.06, 0.04, 0.004), STONE, sides=6)
+    stem(k, [(0.19, -0.14, 1.863), (0.255, -0.135, 1.862), (0.343, -0.125, 1.722)], (0.055, 0.046, 0.006), CRUST,
+         sides=6)
+    # spurs of the same stone growing up its flanks
+    for at, tip, r in (((-0.17, -0.06, 1.1), (-0.27, -0.12, 1.42), 0.07), ((0.13, -0.14, 1.28),
+                                                                            (0.2, -0.24, 1.53), 0.052)):
+        spike(k, at, tip, r, STONE)
+        spike(k, Vector(at).lerp(Vector(tip), 0.62), Vector(at).lerp(Vector(tip), 1.02), r * 0.46, CRUST)
     # the face: three eyes over the root of the front leg
-    for s, at, yaw, r in ((0.0, Vector((0.0, 0.385, 0.69)), 0.0, 0.105),
-                          (-1.0, Vector((-0.235, 0.31, 0.665)), 36.0, 0.072),
-                          (1.0, Vector((0.235, 0.31, 0.665)), -36.0, 0.072)):
+    for s, at, yaw, r in ((0.0, Vector((0.0, 0.395, 0.69)), 0.0, 0.135),
+                          (-1.0, Vector((-0.262, 0.345, 0.665)), 34.0, 0.094),
+                          (1.0, Vector((0.262, 0.345, 0.665)), -34.0, 0.094)):
         k.part("body")
         a = math.radians(yaw)
         out = Vector((-math.sin(a), math.cos(a), 0.0))
         dish(k, at - out * 0.015, out, r * 1.36, r * 1.3, r * 0.3, DARK)
         dish(k, at + out * r * 0.2, out, r, r * 0.95, r * 0.22, EYE)
-        dish(k, at + out * r * 0.44, out, r * 0.2, r * 0.48, r * 0.08, DARK, sides=6)
+        dish(k, at + out * r * 0.44, out, r * 0.16, r * 0.5, r * 0.08, DARK, sides=6)
         # the brow, down towards the middle: it does not like to be woken
         k.lump((r * 1.45, r * 0.75, r * 0.42), at + out * r * 0.12 + Vector((0.0, 0.0, r * 1.25)), STONE,
                rot=(0, -s * 17, yaw), sides=7)

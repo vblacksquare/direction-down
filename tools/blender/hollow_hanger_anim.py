@@ -72,7 +72,7 @@ def animate(obj, out_dir):
             if name in bones:
                 shut = p.get("blink", 0.0)
                 eye = joints[name]
-                size = 0.105 if s == 1 else 0.072
+                size = 0.135 if s == 1 else 0.094
                 vat.set_bone(armature, name, whole @ body @ Matrix.Translation((0.0, size * 0.5 * shut, -size * 1.2 * shut))
                              @ _turn(eye) @ _scaled(eye, 1.0, 1.0, 1.0 + 1.0 * shut))
         for n in range(LEGS):
