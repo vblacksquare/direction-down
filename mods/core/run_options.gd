@@ -60,7 +60,7 @@ func register() -> void:
 	api.modifier({"id": "melting_gold", "hooks": {"run.tick": _melt}})
 	api.modifier({"id": "hunted", "hooks": {"run.tick": _hunt, "run.started": _reset_hunt}})
 	api.modifier({"id": "last_life", "rules": {"revival_allowed": 0.0}})
-	api.modifier({"id": "rough_land", "land": {"rise": 2.0, "often": 1.5}})
+	api.modifier({"id": "rough_land", "land": {"rise": 2.5, "often": 1.6}})
 
 
 ## The jump of the inborn ability is gone; a jump implant gives that one back instead of a jump in the air.
