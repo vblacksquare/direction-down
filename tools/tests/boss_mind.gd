@@ -51,7 +51,7 @@ func _physics_process(_delta: float) -> void:
 
 func _check_chains_named() -> void:
 	for def: EnemyDef in Content.enemies.values():
-		if def.boss.is_empty():
+		if def.boss.is_empty() or def.boss.get("mini", false):  # a lesser one has too few attacks for chains
 			continue
 		var chains: Dictionary = def.boss.get("chains", {})
 		var unknown: Array = []
@@ -184,7 +184,10 @@ func _check_every_boss() -> void:
 		if def.boss.is_empty():
 			continue
 		var slot := _boss(def.id)
-		for off: Vector3 in [Vector3(5.0, 0.0, 0.0), Vector3(25.0, 0.0, 0.0), Vector3(20.0, 20.0, 0.0)]:
+		var places := [Vector3(5.0, 0.0, 0.0), Vector3(25.0, 0.0, 0.0), Vector3(20.0, 20.0, 0.0)]
+		if def.boss.get("mini", false):  # a lesser one may have nothing for one so high up
+			places.pop_back()
+		for off: Vector3 in places:
 			_place(_a, off)
 			_send_off(_b)
 			_a.velocity = Vector3(0.0, 0.0, 7.0)
@@ -232,7 +235,7 @@ func _boss(id: String) -> int:
 	var slot := _world.enemies.spawn(id, _at)
 	_world.enemies.appearing[slot] = 0.0
 	var phases: Array = (Content.enemies[id] as EnemyDef).boss.phases
-	_world.enemies.add_items(slot, phases[0].items)
+	_world.enemies.add_items(slot, phases[0].get("items", {}))
 	_world.enemy_attacks.watch(slot)
 	return slot
 

@@ -116,11 +116,11 @@ func _decoded(path: String) -> PackedVector2Array:
 
 ## Every sound id the base game's definitions name.
 func _named() -> Array:
-	var out: Array = ["boss_roar", "item_drop", "ruda_spread"]
+	var out: Array = ["boss_roar", "item_drop", "ruda_spread", "storm_cry_far"]
 	# What the core mod's own effects play.
 	for file in DirAccess.get_files_at("res://mods/core"):
 		if file.get_extension() == "gd":
-			for found in RegEx.create_from_string("Sfx\\.play(?:_at)?\\(\"([a-z_]+)\"").search_all(
+			for found in RegEx.create_from_string("Sfx\\.(?:play(?:_at)?|loop)\\(\"([a-z_]+)\"").search_all(
 					FileAccess.get_file_as_string("res://mods/core/" + file)):
 				out.append(found.get_string(1))
 	for group: Array in [[Content.abilities, ["sound"]], [Content.enemies, ["attack_sound", "death_sound"]],

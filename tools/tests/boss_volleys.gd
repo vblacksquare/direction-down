@@ -61,16 +61,16 @@ func _physics_process(_delta: float) -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## No phase of any boss leaves a flying hero alone.
+## No phase of any boss leaves a flying hero alone (the lesser ones of a planet's own secret may).
 func _check_every_phase() -> void:
 	var bosses := 0
 	for def: EnemyDef in Content.enemies.values():
-		if def.boss.is_empty():
+		if def.boss.is_empty() or def.boss.get("mini", false):
 			continue
 		bosses += 1
 		var held: Array = []
 		for phase: Dictionary in def.boss.phases:
-			for item: String in phase.items:
+			for item: String in phase.get("items", {}):
 				held.append_array((Content.items[item] as ItemDef).enemy_attacks)
 			var ids: Array = phase.get("attacks", held)
 			_check("%s below %.2f reaches those who fly" % [def.id, phase.below],

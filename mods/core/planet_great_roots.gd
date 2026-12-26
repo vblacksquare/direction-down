@@ -90,7 +90,7 @@ static func _surroundings(api: ModApi) -> void:
 		"distance": Vector2(55.0, 130.0), "height": Vector2(4.0, 40.0), "planets": [ID]})
 	# Cold lights that rise out of the ground between the roots.
 	api.ambient_life({"id": "root_motes", "kind": LifeDef.SWARM, "model": "res://mods/core/models/life/mote.glb",
-		"count": 70, "places": ["open", "growth", "ruins"], "speed": 0.2, "color": Color(0.55, 0.85, 1.0), "glow": 0.8,
+		"count": 70, "places": ["open", "growth", "ruins"], "speed": 0.2, "color": Color(0.55, 0.85, 1.0), "glow": 0.4,
 		"rise": 2.2, "height": Vector2(0.4, 4.0), "size": Vector2(0.4, 0.9), "fades": 0.9, "planets": [ID]})
 
 

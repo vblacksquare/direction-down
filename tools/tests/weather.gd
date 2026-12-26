@@ -14,7 +14,7 @@ func _ready() -> void:
 	Mods.load_all("client")
 	Hooks.on("level.rules", func(ctx: Dictionary) -> void: ctx.rules.merge(SMALL, true))
 	_check("the mods have no problems", Mods.check(), [])
-	_check("the four kinds", Content.weathers.keys(), ["clear", "rain", "storm", "ash"])
+	_check("the four kinds, those of single planets after them", Content.weathers.keys().slice(0, 4), ["clear", "rain", "storm", "ash"])
 	_check("ash comes only where it is named", Content.weathers.ash.weight, 0.0)
 	# None of them covers the ground, a mod's may.
 	Content.weathers["flakes"] = WeatherDef.new({"id": "flakes", "weight": 2.0, "cover": 0.6,

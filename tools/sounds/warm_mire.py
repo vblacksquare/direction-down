@@ -72,10 +72,11 @@ def wisp_loop():
         sway = 1.0 + 0.0025 * np.sin(TAU * turns(3.3) * t + level * 5.0)
         swell = 0.6 + 0.4 * np.sin(TAU * turns(beat) * t + level * 3.0)
         voice += level * swell * np.sin(TAU * np.cumsum(turns(hz) * sway) / SR)
-    air = band(rng.standard_normal(len(t) * 2), 900.0, 3800.0)[len(t):]
     fade = int(0.25 * SR)
+    wind = band(rng.standard_normal(len(t) * 2 + fade), 900.0, 3800.0)[len(t):]
+    air = wind[:len(t)]
     ramp = np.linspace(0.0, 1.0, fade)
-    head = band(rng.standard_normal(fade), 900.0, 3800.0)
+    head = wind[len(t):]  # what comes after the end leads into the beginning
     air[:fade] = air[:fade] * ramp + head * (1.0 - ramp)
     air *= 0.55 + 0.45 * np.sin(TAU * turns(0.5) * t)
     write("wisp_loop", voice + 0.9 * air, 0.45)

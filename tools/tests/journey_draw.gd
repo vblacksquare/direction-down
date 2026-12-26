@@ -6,6 +6,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/journey_draw.gd
 
+const DRAWN_START := true
 const SEEDS := 1000
 ## Three rounds of four: enough to see how one round follows another.
 const STAGES := 12

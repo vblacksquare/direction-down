@@ -38,7 +38,7 @@ static func _surroundings(api: ModApi, planet: String) -> void:
 		"distance": Vector2(60.0, 160.0), "height": Vector2(0.0, 4.0), "planets": [planet]})
 	# Rime that hangs in the air and catches the low light.
 	api.ambient_life({"id": "reach_glint", "kind": LifeDef.SWARM, "model": "res://mods/core/models/life/mote.glb",
-		"count": 80, "places": ["open", "ruins"], "speed": 0.12, "color": Color(0.7, 0.85, 1.0), "glow": 0.5,
+		"count": 80, "places": ["open", "ruins"], "speed": 0.12, "color": Color(0.7, 0.85, 1.0), "glow": 0.4,
 		"height": Vector2(0.4, 4.0), "size": Vector2(0.18, 0.4), "planets": [planet]})
 
 

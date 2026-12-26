@@ -157,8 +157,10 @@ func _check_steps() -> void:
 	_check("... on four cores", _march(4, false) == one, true)
 	_check("... and on eight", _march(8, false) == one, true)
 	# By calls a behaviour is asked as its enemy's turn comes, when those before it have moved; on any core, before all of
-	# them. A herald keeps behind a bulwark and so sees the difference: this crowd has none to keep behind.
-	_check("... and by calls", _march(1, true, ["army_bulwark"]) == _march(1, false, ["army_bulwark"]), true)
+	# them. A herald keeps behind a bulwark, an imp behind a thicket and a cockerel crows when it has company, and so they
+	# see the difference: this crowd has none of those to look at.
+	var watched := ["army_bulwark", "roots_shaggy", "fields_cockerel"]
+	_check("... and by calls", _march(1, true, watched) == _march(1, false, watched), true)
 	_world.cores.changed = false
 	# Threads that are nearly always done in the same order would hide it if one looked at what another writes.
 	var cores := _world.cores

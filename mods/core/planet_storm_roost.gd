@@ -131,7 +131,7 @@ static func _surroundings(api: ModApi) -> void:
 		"cooldown": 34.0, "distance": Vector2(140.0, 260.0), "height": Vector2(-30.0, 5.0), "fades": -0.4,
 		"planets": [ID]})
 	api.ambient_life({"id": "roost_feathers", "kind": LifeDef.DRIFT, "model": DIR_RES + "scatter/feather_a.glb",
-		"count": 22, "places": ["any"], "speed": 1.5, "color": Color(1.3, 1.35, 1.5), "size": Vector2(0.45, 0.9),
+		"count": 22, "places": ["any"], "speed": 1.5, "color": Color(1.3, 1.35, 1.5), "size": Vector2(0.45, 0.8),
 		"fades": -0.2, "planets": [ID]})
 	api.ambient_life({"id": "roost_down", "kind": LifeDef.DRIFT, "model": "res://mods/core/models/life/mote.glb",
 		"count": 80, "places": ["any"], "speed": 1.9, "color": Color(0.72, 0.76, 0.86), "size": Vector2(0.35, 0.75),

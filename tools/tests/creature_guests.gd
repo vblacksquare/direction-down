@@ -26,6 +26,11 @@ func _ready() -> void:
 		ctx.planet = _planet
 		ctx.seed = SEED)
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.items = {})
+	# Counted and not taken: a hero who dies would begin a new run, on another planet.
+	Hooks.on("damage.before", func(ctx: Dictionary) -> void:
+		if ctx.target.kind == "player":
+			_hurt += ctx.amount
+			ctx.cancel = true)
 	_run()
 
 
@@ -71,9 +76,7 @@ func _meet(id: String) -> void:
 	var first := INF
 	var time := 0.0
 	while time < TIME and _hurt < 30.0:
-		_p.hp = float(_p.stats.max_health)
 		_world._server_tick(DT)
-		_hurt += maxf(float(_p.stats.max_health) - _p.hp, 0.0)
 		if _hurt > 0.0:
 			first = minf(first, time)
 		time += DT

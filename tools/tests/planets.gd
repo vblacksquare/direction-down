@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/planets.gd
 
+const DRAWN_START := true
 const SMALL := {"map_blocks": 15, "ring_blocks": 2, "target_min_distance": 40.0}
 
 var _world: World

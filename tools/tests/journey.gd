@@ -9,6 +9,7 @@ const DT := NetConst.PHYS_DT * NetConst.ENEMY_TICK_EVERY
 ## The planets of the story here: few, so that the travel comes to each a second time. JOURNEY_POOL=id,id has it go round
 ## others (the first planet is always one of them).
 const POOL := "ashen_coast,native_city"
+const DRAWN_START := true
 const NOBODY := {"kind": "none", "id": 0}
 ## Counted after every stage; with the same level each time they have to stay where they are.
 const COUNTED := {"objects": Performance.OBJECT_COUNT, "nodes": Performance.OBJECT_NODE_COUNT,
