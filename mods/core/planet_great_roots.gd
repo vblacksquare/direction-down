@@ -100,16 +100,16 @@ static func _surroundings(api: ModApi) -> void:
 static func _moods(api: ModApi) -> void:
 	api.planet_mood({"id": "roots_shade", "planet": ID})
 	api.planet_mood({"id": "roots_mist", "planet": ID, "weather": {"clear": 6.0, "rain": 2.0},
-		"air": {"low_mist": 0.85, "low_mist_top": 2.0, "low_mist_color": Color(0.46, 0.6, 0.62), "sun_pitch": -22.0,
+		"air": {"low_mist": 0.58, "low_mist_top": 1.7, "low_mist_color": Color(0.33, 0.47, 0.49), "sun_pitch": -22.0,
 			"sun_yaw": 24.0, "sun_color": Color(0.82, 0.92, 1.0), "sun_energy": 1.5, "ambient_energy": 2.2,
-			"fog_color": Color(0.36, 0.49, 0.5), "fog_end": 800.0, "mist_color": Color(0.62, 0.76, 0.76),
+			"fog_color": Color(0.3, 0.43, 0.45), "fog_end": 800.0, "mist_color": Color(0.5, 0.66, 0.67),
 			"mist_density": 0.019, "mist_height": 24.0, "sky_zenith": Color(0.25, 0.36, 0.44),
 			"sky_horizon": Color(0.55, 0.68, 0.68), "sky_cloud": Color(0.58, 0.68, 0.7), "cloud_cover": 0.45,
 			"border_color": Color(0.46, 0.58, 0.58)}})
 	api.planet_mood({"id": "roots_dusk", "planet": ID, "weather": {"clear": 3.0, "rain": 4.0, "storm": 1.0},
-		"air": {"sun_pitch": -54.0, "sun_yaw": 70.0, "sun_color": Color(0.55, 0.72, 1.0), "sun_energy": 1.15,
-			"ambient_energy": 2.1, "fill_energy": 0.45, "fill_color": Color(0.3, 0.5, 0.62),
-			"fog_color": Color(0.07, 0.13, 0.17), "fog_end": 900.0, "mist_color": Color(0.2, 0.36, 0.43),
-			"sky_zenith": Color(0.02, 0.05, 0.1), "sky_horizon": Color(0.1, 0.2, 0.26), "sky_cloud": Color(0.13, 0.22, 0.3),
+		"air": {"sun_pitch": -54.0, "sun_yaw": 70.0, "sun_color": Color(0.58, 0.75, 1.0), "sun_energy": 1.9,
+			"ambient_energy": 3.6, "fill_energy": 0.8, "fill_color": Color(0.36, 0.58, 0.72),
+			"fog_color": Color(0.11, 0.21, 0.27), "fog_end": 900.0, "mist_color": Color(0.26, 0.45, 0.53),
+			"sky_zenith": Color(0.06, 0.12, 0.2), "sky_horizon": Color(0.2, 0.36, 0.45), "sky_cloud": Color(0.22, 0.36, 0.46),
 			"sky_sun": Color(0.4, 0.6, 0.85), "cloud_cover": 0.75, "border_color": Color(0.08, 0.15, 0.2),
 			"saturation": 0.86}})

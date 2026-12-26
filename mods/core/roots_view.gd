@@ -50,6 +50,7 @@ func take(ctx: Dictionary) -> void:
 	_draw_veins(veins, level.layout, plan)
 	veins.commit(root, _vein, false)
 	_draw_shafts(root, level.layout, plan)
+	_light_hollow(root, plan)
 
 
 func _materials() -> void:
@@ -87,6 +88,18 @@ func _bark_pieces(level: Level) -> void:
 			var material := mesh.surface_get_material(i)
 			if material and material.resource_name == "bark":
 				mesh.surface_set_material(i, _wood)
+
+
+## Under the living wood no sky reaches: a cold light of the ancients' work, or nothing in the hollow could be seen.
+func _light_hollow(root: Node3D, plan: Dictionary) -> void:
+	var at: Vector2 = (plan.door as Vector2) - (plan.facing as Vector2) * 7.5
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.45, 0.75, 1.0)
+	light.light_energy = 4.5
+	light.omni_range = 13.0
+	light.omni_attenuation = 0.7
+	light.position = Vector3(at.x, float(plan.heart_floor) + 4.8, at.y)
+	root.add_child(light)
 
 
 # --- The device -----------------------------------------------------------------------------------------------
