@@ -1,21 +1,21 @@
 {
 	"version": 2,
-	"vertices": 9060,
+	"vertices": 9661,
 	"bones": 13,
 	"ids_per_row": 13,
-	"table_rows": 697,
-	"frames": 1867,
+	"table_rows": 744,
+	"frames": 1783,
 	"data": "hollow_pillar.vat",
 	"bounds": {
 		"position": [
 			-7.7857,
 			-13.3964,
-			-6.6021
+			-6.3798
 		],
 		"size": [
 			15.5439,
-			27.6119,
-			14.1271
+			27.6349,
+			13.9048
 		]
 	},
 	"height": 12.7339,
@@ -127,27 +127,27 @@
 		},
 		"collapse": {
 			"start": 1347,
-			"frames": 169,
-			"fps": 60.00000000000001,
+			"frames": 85,
+			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roar": {
-			"start": 1516,
+			"start": 1432,
 			"frames": 73,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"arrival": {
-			"start": 1589,
+			"start": 1505,
 			"frames": 139,
 			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1728,
+			"start": 1644,
 			"frames": 139,
 			"fps": 30.000000000000004,
 			"loop": false,

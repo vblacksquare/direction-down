@@ -22,15 +22,17 @@ CRUST = "hollow_crust"
 EYE = "hollow_eye"
 DARK = "hollow_dark"
 ROOT = "hollow_root"
+SKIN = "hollow_skin"  # the listener's body, a step lighter than its hood
 
 # Linear RGB and emission, added to build_models.MATERIALS.
 MATERIALS = {
     STONE: ((0.13, 0.142, 0.15), 0.0),
     HIDE: ((0.068, 0.068, 0.074), 0.0),
-    CRUST: ((0.62, 0.64, 0.56), 0.0),
-    EYE: ((1.0, 0.66, 0.18), 1.9),
+    CRUST: ((0.62, 0.64, 0.56), 0.22),  # a faint light of its own: the damp dark takes the pale edges otherwise
+    EYE: ((1.0, 0.66, 0.18), 2.3),
     DARK: ((0.008, 0.008, 0.014), 0.0),
     ROOT: ((0.15, 0.105, 0.068), 0.0),
+    SKIN: ((0.27, 0.25, 0.222), 0.0),
 }
 
 
@@ -259,10 +261,10 @@ def listener(m):
     k.joints["core"] = Vector((0.0, -0.05, 1.0))
     k.part("body")
     # a small body under a great head: chest, waist and a hump behind
-    k.rock((0.36, 0.3, 0.33), (0.0, -0.06, 1.13), HIDE, seed=4, cuts=3, rough=0.04)
-    k.rock((0.24, 0.22, 0.24), (0.0, -0.08, 0.83), HIDE, seed=6, cuts=2, rough=0.04, detail=1)
+    k.rock((0.36, 0.3, 0.33), (0.0, -0.06, 1.13), SKIN, seed=4, cuts=3, rough=0.04)
+    k.rock((0.24, 0.22, 0.24), (0.0, -0.08, 0.83), SKIN, seed=6, cuts=2, rough=0.04, detail=1)
     m.rock((0.47, 0.4, 0.38), (0.0, -0.22, 1.5), mat=STONE, seed=9, cuts=5, rough=0.06, regions=crowned(3, 0.62))
-    for y, z, r in ((-0.55, 1.62, 0.1), (-0.58, 1.36, 0.085), (-0.45, 1.13, 0.07)):  # the knots of its back
+    for y, z, r in ((-0.55, 1.62, 0.1), (-0.58, 1.36, 0.085)):  # the knots of its back
         k.rock((r, r, r * 0.9), (0.0, y, z), STONE, seed=int(r * 100), cuts=2, detail=1)
 
     # the head: everything round the grin
@@ -291,12 +293,15 @@ def listener(m):
         long = (0.26, 0.2, 0.29, 0.21, 0.3, 0.2, 0.27, 0.19, 0.25)[n] * (1.0 - x * x * 1.3)
         root = Vector((x, 0.6 - x * x * 0.66, 1.66 + x * x * 0.45))
         fang(k, root, root + Vector((-x * 0.07, 0.015, -long)), 0.062 if n % 2 == 0 else 0.05)
-    # the horn it hears with: broad out of the hood's ridge, up and forward, ringed with old growth
-    horn = [(0.0, 0.1, 2.06), (0.0, 0.38, 2.32), (0.02, 0.62, 2.55), (0.05, 0.79, 2.79), (0.1, 0.87, 3.04)]
-    stem(k, horn, (0.34, 0.235, 0.15, 0.08, 0.006), STONE, sides=8)
-    stem(k, [Vector(horn[2]).lerp(Vector(horn[3]), 0.4), horn[3], (0.102, 0.872, 3.05)], (0.128, 0.086, 0.008),
-         CRUST, sides=8)
-    for n, (t, off, r) in enumerate(((0.3, (0.2, 0.0, -0.04), 0.09), (0.75, (-0.14, 0.0, -0.05), 0.08))):  # splits
+    # the horn it hears with: broad out of the hood's ridge, leaning forward and to one side, as if put to a wall
+    horn = [(0.0, 0.08, 2.02), (0.11, 0.38, 2.27), (0.27, 0.6, 2.45), (0.47, 0.76, 2.63), (0.71, 0.87, 2.8)]
+    stem(k, horn, (0.37, 0.25, 0.155, 0.08, 0.006), STONE, sides=7)
+    stem(k, [Vector(horn[2]).lerp(Vector(horn[3]), 0.4), horn[3], Vector(horn[4]) + Vector((0.012, 0.004, 0.008))],
+         (0.132, 0.086, 0.008), CRUST, sides=7)
+    # the hood drawn up round its root
+    for side_x, tip in ((-0.34, (-0.02, 0.36, 2.27)), (0.36, (0.26, 0.4, 2.27))):
+        k.m.limb((side_x, 0.22, 2.06), tip, 0.14, 0.03, mat=STONE, segments=4)
+    for n, (t, off, r) in enumerate(((0.3, (0.2, 0.0, -0.06), 0.09),)):  # a split
         a, b = Vector(horn[n]), Vector(horn[n + 1])
         k.rock((r, r, r * 1.5), a.lerp(b, t) + Vector(off), STONE, seed=70 + n, cuts=4, detail=1)
     # the ears, out of the hood's sides
@@ -310,13 +315,13 @@ def listener(m):
     k.joints["jaw"] = Vector((0.0, 0.02, 1.4))
     k.part("jaw")
     lip = [(x, 0.56 - x * x * 0.6, 1.17 + x * x * 0.82) for x in (-0.56, -0.4, -0.2, 0.0, 0.2, 0.4, 0.56)]
-    k.tube(lip, 0.082, HIDE, sides=5)
-    k.rock((0.4, 0.24, 0.14), (0.0, 0.32, 1.12), HIDE, seed=23, cuts=3, rough=0.04)
+    k.tube(lip, 0.082, SKIN, sides=5)
+    k.rock((0.4, 0.24, 0.14), (0.0, 0.32, 1.12), SKIN, seed=23, cuts=3, rough=0.04)
     for n, x in enumerate((-0.39, -0.27, -0.16, -0.055, 0.055, 0.16, 0.27, 0.39)):
         long = (0.14, 0.21, 0.13, 0.17, 0.15, 0.12, 0.22, 0.13)[n]
         root = Vector((x, 0.575 - x * x * 0.62, 1.19 + x * x * 0.82))
         fang(k, root, root + Vector((-x * 0.05, 0.02, long)), 0.055 if long > 0.15 else 0.045)
-    m.limb((0.0, 0.4, 1.12), (0.0, 0.44, 0.74), 0.17, 0.008, mat=HIDE, segments=6)
+    m.limb((0.0, 0.4, 1.12), (0.0, 0.44, 0.74), 0.17, 0.008, mat=SKIN, segments=6)
 
     # arms as long as it is tall, bound in roots; the hands rest on the floor
     for side, s in (("l", -1.0), ("r", 1.0)):
@@ -329,10 +334,10 @@ def listener(m):
         k.part("arm_" + side)
         m.rock((0.22, 0.22, 0.2), shoulder + Vector((s * 0.08, 0.0, 0.04)), mat=STONE, seed=31 + int(s), cuts=4,
                regions=crowned(13, 0.55))
-        k.stub(shoulder, elbow, 0.12, 0.095, HIDE, sides=6)
+        k.stub(shoulder, elbow, 0.12, 0.095, SKIN, sides=6)
         k.part("fore_" + side)
         k.rock((0.12, 0.12, 0.12), elbow, STONE, seed=35, cuts=3, detail=1)
-        k.stub(elbow, hand, 0.105, 0.16, HIDE, sides=8)
+        k.stub(elbow, hand, 0.105, 0.16, SKIN, sides=8)
         # bands of root wound round the forearm, each sitting a little askew
         for t, skew in ((0.2, 0.025), (0.37, -0.02), (0.55, 0.018), (0.72, -0.024)):
             low, high = elbow.lerp(hand, t), elbow.lerp(hand, t + 0.11)
@@ -340,7 +345,7 @@ def listener(m):
             k.stub(low + Vector((skew, 0.0, -skew * 0.5)), high + Vector((-skew, 0.0, skew * 0.5)), r + 0.018,
                    r + 0.026, ROOT, sides=7)
         # the hand: a knot of stone and three blunt claws curling under
-        m.rock((0.185, 0.2, 0.15), hand + Vector((0.0, 0.04, -0.02)), mat=HIDE, seed=40 + int(s), cuts=3, rough=0.04,
+        m.rock((0.185, 0.2, 0.15), hand + Vector((0.0, 0.04, -0.02)), mat=SKIN, seed=40 + int(s), cuts=3, rough=0.04,
                detail=1)
         for x, reach in ((-0.11, 0.27), (0.015, 0.33), (0.135, 0.25)):
             a0 = hand + Vector((s * x, 0.12, -0.03))
@@ -375,10 +380,10 @@ def listener(m):
         k.joints["knee_" + side] = knee
         k.joints["foot_" + side] = foot
         k.part("thigh_" + side)
-        k.stub(hip, knee, 0.12, 0.085, HIDE, sides=6)
+        k.stub(hip, knee, 0.12, 0.085, SKIN, sides=6)
         k.part("shin_" + side)
         k.rock((0.095, 0.1, 0.095), knee, STONE, seed=50, cuts=3, detail=1)
-        k.stub(knee, foot, 0.075, 0.095, HIDE, sides=6)
+        k.stub(knee, foot, 0.075, 0.095, SKIN, sides=6)
         m.rock((0.13, 0.19, 0.085), foot + Vector((s * 0.01, 0.07, -0.015)), mat=STONE, seed=52 + int(s), cuts=4,
                regions=crowned(23, 0.55))
         for x in (-0.055, 0.06):

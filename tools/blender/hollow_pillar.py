@@ -12,7 +12,7 @@ Blender space: front +Y, up +Z, the creature's right is +X.
 import math
 import random
 
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 from hollow_fauna import CRUST, DARK, EYE, HIDE, ROOT, STONE, crowned, dish, kit, slab, spike, stem
 from hollow_fauna import MATERIALS as _FAUNA
@@ -22,6 +22,9 @@ HEIGHT = 11.0
 GLOW = "charge_hollow_eye"
 MATERIALS = dict(_FAUNA)
 MATERIALS[GLOW] = MATERIALS[EYE]
+# The upper faces of the slabs on its back, so that they are told apart from behind.
+TOP = "hollow_top"
+MATERIALS[TOP] = ((0.34, 0.36, 0.34), 0.0)
 
 # Joints, on the right side; the left mirrors x.
 CORE = Vector((0.0, -1.2, 4.6))
@@ -83,6 +86,49 @@ def chunk(k, base, tip, r, seed):
     slab(k, rings, [STONE, STONE, CRUST if seed % 3 else STONE], seed=seed, rough=0.04)
 
 
+def ceiling(k, at, rx, ry, thick, tip, roll, yaw, seed):
+    """One great flat piece of the ceiling lying on its back: broken round its edge, humped and faceted on top with old
+    lime on some of the facets. `tip`, `roll` and `yaw` in degrees; a positive tip lets its rear edge down. Returns what
+    turns a point of the slab into the model's."""
+    rng = random.Random(seed)
+    turn = Euler((math.radians(tip), math.radians(roll), math.radians(yaw))).to_matrix()
+
+    def place(x, y, z):
+        return Vector(at) + turn @ Vector((x, y, z))
+
+    count = 9
+    outline = []
+    for i in range(count):
+        a = math.tau * (i + 0.5 + rng.uniform(-0.3, 0.3)) / count
+        far = rng.uniform(1.02, 1.28) if i % 2 == 0 else rng.uniform(0.74, 0.96)
+        outline.append((math.cos(a) * rx * far, math.sin(a) * ry * far))
+    low, edge, high = [], [], []
+    for x, y in outline:
+        low.append(k.m.bm.verts.new(place(x * 0.82, y * 0.82, -thick * 0.55)))
+        edge.append(k.m.bm.verts.new(place(x, y, rng.uniform(-0.12, 0.16))))
+        high.append(k.m.bm.verts.new(place(x * 0.86, y * 0.86, thick * rng.uniform(0.3, 0.7))))
+    peak = k.m.bm.verts.new(place(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), thick * 0.95))
+    face = k.m.bm.faces.new(list(reversed(low)))
+    face.material_index = k.m._index(HIDE, STONE)
+    for i in range(count):
+        n = (i + 1) % count
+        for corners, mat in (((low[i], low[n], edge[n], edge[i]), HIDE), ((edge[i], edge[n], high[n], high[i]), STONE),
+                             ((high[i], high[n], peak), CRUST if (i + seed) % 3 == 0 else TOP)):
+            face = k.m.bm.faces.new(corners)
+            face.material_index = k.m._index(mat, STONE)
+    return place
+
+
+def snapped(k, root, tip, r):
+    """A stalactite broken off: thick at its root, its end snapped into two pale shards."""
+    root, tip = Vector(root), Vector(tip)
+    end = root.lerp(tip, 0.78)
+    k.m.limb(root, end, r, r * 0.4, mat=STONE, segments=5)
+    side = (tip - root).orthogonal().normalized() * r * 0.3
+    spike(k, end.lerp(root, 0.12) + side, tip + side * 1.3, r * 0.34, CRUST, sides=4)
+    spike(k, end.lerp(root, 0.12) - side, root.lerp(tip, 0.9) - side * 1.2, r * 0.28, TOP, sides=4)
+
+
 def drip(k, root, long, r, lean=(0.0, 0.0)):
     """A stalactite hanging from a rim, its point pale."""
     root = Vector(root)
@@ -130,18 +176,26 @@ def build(m):
     k.part("hood")
     vault(k, ((-4.0, 1.5, 5.0, 5.9, 6.4, 5.2), (-3.2, 3.0, 5.6, 7.9, 8.8, 6.2), (-1.9, 3.75, 6.4, 9.5, 10.5, 7.5),
               (-0.3, 3.6, 7.1, 10.0, 11.0, 8.7), (1.1, 2.9, 7.6, 9.9, 10.85, 9.1), (2.3, 2.15, 8.1, 9.6, 10.35, 8.9)))
-    # broken blocks still clinging to it
-    for i, (x, y, z, rx, ry, rz) in enumerate(((1.6, -1.5, 10.3, 1.0, 1.2, 0.6), (-2.1, -0.5, 9.9, 0.9, 1.0, 0.7),
-                                               (-0.6, -2.7, 9.3, 1.1, 0.8, 0.55), (2.7, -2.2, 8.6, 0.75, 0.9, 0.8),
-                                               (-2.9, -2.1, 8.1, 0.8, 0.85, 0.9), (0.5, 0.3, 10.9, 0.7, 0.8, 0.35),
-                                               (0.2, -3.7, 7.2, 0.9, 0.55, 0.7))):
-        m.rock((rx, ry, rz), (x, y, z), mat=STONE, seed=30 + i, cuts=6, rough=0.07, regions=crowned(5 + i, 0.5))
-    # where it tore off the ceiling: broken points standing out all round, so that nothing about it is smooth
-    for base, tip, r in (((0.5, 1.2, 10.5), (0.85, 2.7, 12.0), 0.85), ((-1.5, 0.7, 10.2), (-2.3, 1.7, 11.5), 0.7),
-                         ((-2.9, -0.7, 9.6), (-4.6, -0.4, 10.8), 0.85), ((3.0, -1.0, 9.5), (4.5, -1.3, 10.9), 0.8),
-                         ((-3.2, -2.4, 8.3), (-4.7, -3.3, 8.9), 0.75), ((2.9, -2.8, 7.7), (4.2, -3.9, 8.0), 0.7),
-                         ((0.5, -3.0, 9.3), (0.8, -4.5, 10.4), 0.9), ((-1.3, -1.6, 10.4), (-1.6, -2.1, 11.7), 0.65),
-                         ((2.2, 0.2, 10.2), (3.0, 0.5, 11.3), 0.6), ((-0.4, -3.8, 6.9), (-0.5, -5.2, 6.7), 0.6)):
+    # what broke off the ceiling with it lies on its back: three great slabs, one over another, with the stumps of the
+    # stalactites that snapped as it tore them away
+    for at, rx, ry, thick, tip, roll, yaw, seed, stumps in (
+            ((0.35, -0.85, 10.95), 3.05, 2.05, 0.8, 12.0, 6.0, 8.0, 81,
+             ((-1.7, -0.1, 0.55, 1.9), (1.5, -0.7, 0.46, 1.4), (0.3, 0.6, 0.34, 0.9))),
+            ((1.45, -3.2, 9.3), 2.7, 1.9, 0.85, 42.0, 17.0, -12.0, 83,
+             ((0.9, 0.1, 0.52, 1.7), (-0.8, -0.6, 0.38, 1.1))),
+            ((-1.7, -3.9, 7.5), 2.4, 1.75, 0.8, 63.0, -20.0, 15.0, 86,
+             ((-0.6, 0.0, 0.5, 1.6), (0.95, -0.35, 0.36, 1.0)))):
+        place = ceiling(k, at, rx, ry, thick, tip, roll, yaw, seed)
+        for x, y, r, long in stumps:
+            if tip < 30.0:
+                snapped(k, place(x, y, thick * 0.55), place(x * 1.2, y - long * 0.9, thick * 0.5 + long * 0.65), r)
+            else:
+                snapped(k, place(x, y + long * 0.3, thick * 0.75), place(x * 1.25, y - long, thick * 0.95), r)
+        for x, long, r in ((-0.55, 0.85, 0.24), (0.05, 1.3, 0.31), (0.6, 0.7, 0.2)):  # and what hangs off its end
+            drip(k, place(x * rx, -ry * 0.82, -thick * 0.2), long, r)
+    # smaller pieces still clinging at its sides
+    for base, tip, r in (((0.5, 1.2, 10.5), (0.85, 2.6, 11.9), 0.8), ((-1.5, 0.7, 10.2), (-2.3, 1.7, 11.4), 0.65),
+                         ((-2.9, -0.7, 9.6), (-4.5, -0.4, 10.7), 0.8), ((3.0, -1.0, 9.5), (4.4, -1.3, 10.8), 0.75)):
         chunk(k, base, tip, r, seed=int(abs(base[0] * 17 + base[1] * 7 + base[2] * 3)))
     for x, y, z, long, r in ((-2.0, 2.2, 8.2, 1.05, 0.2), (2.0, 2.2, 8.2, 0.7, 0.17), (-2.62, 1.5, 8.0, 1.6, 0.27),
                              (2.65, 1.45, 8.0, 2.0, 0.3)):  # and what still hangs over its face
@@ -155,7 +209,7 @@ def build(m):
     for i, (x, y, z, long, r) in enumerate((
             (2.55, 1.35, 7.5, 1.25, 0.27), (3.05, 0.4, 7.2, 1.9, 0.33), (3.45, -0.6, 6.85, 1.15, 0.26),
             (3.6, -1.6, 6.4, 1.65, 0.34), (3.35, -2.6, 5.85, 1.0, 0.25), (2.6, -3.3, 5.6, 1.35, 0.3),
-            (1.5, -3.85, 5.2, 0.9, 0.24), (0.1, -4.05, 5.1, 1.3, 0.3), (-1.4, -3.9, 5.2, 0.8, 0.22),
+            (1.5, -3.85, 5.2, 0.9, 0.24), (0.1, -4.05, 5.1, 1.3, 0.3),
             (-2.55, -3.35, 5.6, 1.55, 0.32), (-3.4, -2.5, 5.9, 0.9, 0.24), (-3.65, -1.5, 6.45, 1.8, 0.36),
             (-3.45, -0.5, 6.9, 1.05, 0.25), (-3.0, 0.5, 7.25, 1.7, 0.31), (-2.5, 1.45, 7.55, 1.1, 0.25))):
         drip(k, (x, y, z), long, r, lean=(math.copysign(0.14, x) if x else 0.0, 0.05 * (i % 3 - 1)))
