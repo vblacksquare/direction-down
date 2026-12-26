@@ -140,8 +140,8 @@ static func _surroundings(api: ModApi) -> void:
 
 ## A record of the journal for landing here, and one of the ancients for reading their stone on this planet.
 static func _records(api: ModApi) -> void:
-	api.record({"id": "roost_arrival", "found_by": "planet:" + ID, "order": 100, "needs": {"planets": [ID]}})
-	api.record({"id": "roost_stone", "found_by": "core:roost_stone", "order": 101, "needs": {"planets": [ID]}})
+	api.record({"id": "roost_arrival", "found_by": "planet:" + ID, "order": 340, "needs": {"planets": [ID]}})
+	api.record({"id": "roost_stone", "found_by": "core:roost_stone", "order": 341, "needs": {"planets": [ID]}})
 	api.on("object.used", func(ctx: Dictionary) -> void:
 		if ctx.def_id == "record_stone" and str(ctx.world.stages.info.get("planet", "")) == ID:
 			for player: Player in ctx.world.players.values():
