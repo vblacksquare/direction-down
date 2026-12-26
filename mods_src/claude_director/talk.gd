@@ -63,6 +63,11 @@ func say(chat: Chat, given: String) -> Dictionary:
 	return {"said": text}
 
 
+## Past the limit: what a task or a deal says for Claude, which have limits of their own.
+func announce(chat: Chat, text: String) -> void:
+	_send.call(chat, text)
+
+
 func _to_everybody(chat: Chat, text: String) -> void:
 	for peer: int in chat._listeners():
 		if chat._reachable(peer):

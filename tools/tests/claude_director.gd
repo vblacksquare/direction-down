@@ -49,6 +49,13 @@ func _run() -> void:
 	_check_squads()
 	_check_places()
 	_check_pause()
+	_check_tasks()
+	_check_deals()
+	_check_champions()
+	_check_reactions()
+	_check_bosses()
+	_check_sky()
+	_check_memory()
 	_check_level()
 	_finish("claude_director")
 
@@ -118,10 +125,19 @@ func _http(text: String) -> String:
 				sent = true
 			elif c.get_available_bytes() > 0:
 				got.append_array(c.get_data(c.get_available_bytes())[1])
-				break
+				if _is_whole(got):
+					break
 		OS.delay_msec(1)
 	c.disconnect_from_host()
 	return got.get_string_from_utf8()
+
+
+## Whether all of an answer has come; a long one comes in parts.
+func _is_whole(got: PackedByteArray) -> bool:
+	var text := got.get_string_from_utf8()
+	var end := text.find("\r\n\r\n")
+	var length := text.get_slice("Content-Length: ", 1).to_int()
+	return end >= 0 and got.size() >= text.left(end + 4).to_utf8_buffer().size() + length
 
 
 func _post(body: String, extra: String = "", type: String = "application/json", host: String = "127.0.0.1") -> String:
@@ -144,7 +160,8 @@ func _check_line() -> void:
 	_check("an id comes back as it was, a whole number", '"id":7,' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}')
 		or '"id":7}' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}'), true)
 	var tools: Array = _rpc("tools/list").result.tools.map(func(t: Dictionary) -> String: return t.name)
-	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "map", "enemies", "squad", "truce", "pause", "take_over", "say"])
+	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "map", "enemies", "squad", "truce", "pause",
+		"players", "task", "deal", "gift", "champion", "react", "sky", "boss", "remember", "recall", "take_over", "say"])
 	_check("the prompt is there", _rpc("prompts/list").result.prompts[0].name, "direct_the_match")
 	var seen := _rpc("tools/call", {"name": "look", "arguments": {}})
 	_check("look answers with the match", JSON.parse_string(seen.result.content[0].text).match, "on")
@@ -583,6 +600,240 @@ func _check_pause() -> void:
 	_ask("pause")
 	Hooks.emit("run.ended", {"world": _world, "won": true, "time": 1.0, "winners": null, "team": ""})
 	_check("the end of the run ends it", [_world.paused, _world.pause_holds.holding()], [false, false])
+
+
+## A chat without anybody, which the mod's lines and the players' go through; returns what the mod says.
+func _quiet_chat() -> Array:
+	var sent := []
+	_world.chat = Chat.new()
+	_mod.talk._send = func(_to: Chat, text: String) -> void: sent.append(text)
+	return sent
+
+
+func _no_chat() -> void:
+	_world.chat.free()
+	_world.chat = null
+
+
+func _events() -> String:
+	return "\n".join(_ask("look").since_last_look.events)
+
+
+func _check_tasks() -> void:
+	var p := _fresh()
+	var said := _quiet_chat()
+	p.gold = 0.0
+	_check("a task needs a text", _ask("task", {"kind": "survive"}).has("error"), true)
+	_check("... and no fortune for it", _ask("task", {"kind": "survive", "text": "a", "reward": {"gold": 100000}}).has("error"), true)
+	_ask("task", {"kind": "hold", "text": "Hold", "at": [0, 0], "seconds": 10, "reward": {"gold": 20}})
+	_check("it is said and shown", [said, _world.objectives.list.size()], [["Hold"], 1])
+	_go(5.0)
+	_check("half held", absf(_world.objectives.list.values()[0].progress - 0.5) < 0.1, true)
+	_go(6.0)
+	_check("held: paid once", [int(p.gold), _ask("look").has("tasks")], [20, false])
+	_check("another only after a while", _ask("task", {"kind": "survive", "text": "a"}).has("error"), true)
+	_go(21.0)
+	_check("... and nothing is left on the screens", _world.objectives.list.size(), 0)
+	var pack := _group("spider", 3, Vector3(0.0, 0.0, 24.0))
+	_ask("squad", {"squad": "prey", "who": "spider", "count": 2})
+	_ask("task", {"kind": "kill", "text": "Kill", "who": "prey", "reward": {"gold": 5}})
+	var prey: Array = _mod.orders.squads.prey.members.keys()
+	for i: int in prey:
+		Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": i}, 100000.0, "physical")
+	_check("the squad killed", _ask("look").has("tasks"), false)
+	_go(21.0)
+	_ask("task", {"kind": "kill", "text": "Kill", "who": "spider", "count": 1})
+	_world.enemies.kill(pack.filter(func(i: int) -> bool: return i not in prey)[0])
+	_check("taken away is not killed", _ask("look").tasks[0].killed, 0)
+	_ask("task", {"call_off": _mod.tasks.list[0].number})
+	_go(21.0)
+	_ask("task", {"kind": "survive", "text": "Live", "seconds": 30})
+	Hooks.emit("player.died", {"world": _world, "player": {"kind": "player", "id": 1}, "attacker": {"kind": "none", "id": 0}})
+	_check("a fall ends it", _events().contains("failed: somebody has fallen"), true)
+	_go(21.0)
+	var chest := _world.objects.add("chest_small", Vector3(12.0, 0.0, 9.0))
+	p.hp = 10.0
+	_ask("task", {"kind": "open", "text": "Open", "object": chest, "reward": {"heal_percent": 50}})
+	Hooks.emit("object.used", {"world": _world, "player": {"kind": "player", "id": 1}, "id": chest, "def_id": "chest_small", "position": Vector3.ZERO})
+	_check("opened: healed", p.hp > 50.0, true)
+	_world.objects.remove(chest)
+	_go(21.0)
+	_ask("task", {"kind": "reach", "text": "Go", "at": [40, 40], "limit": 20})
+	_go(21.0)
+	_check("too late", _events().contains("failed: the time is up"), true)
+	_no_chat()
+
+
+func _check_deals() -> void:
+	var p := _fresh()
+	_quiet_chat()
+	p.gold = 100.0
+	var q := _player(Vector3(3.0, 0.0, 0.0), 2)
+	q.gold = 150.0
+	var offer := {"text": "200 gold for a minute of peace", "price": 200, "gives": {"truce_seconds": 60}}
+	_check("nobody is asked for more than there is", _ask("deal", offer.merged({"price": 300}, true)).has("error"), true)
+	_check("nor for nothing", _ask("deal", {"text": "a", "price": 5, "gives": {}}).has("error"), true)
+	_check("offered", _ask("deal", offer).get("offered"), true)
+	_yes(1, "yes, but how")
+	_check("only a plain yes is one", _mod.deals.open.agreed, {})
+	_yes(1, "Да!")
+	_check("one alone cannot pay it: nothing is taken", [p.gold, q.gold, _mod.truce.until.size()], [100.0, 150.0, 0])
+	_yes(2, "+")
+	_check("both can, in equal parts", [p.gold, q.gold], [0.0, 50.0])
+	_check("... and there is peace", [_ask("look").your_pot, _mod.truce.until.has("all")], [200, true])
+	_check("which Claude cannot break", _ask("truce", {"on": false}).has("error"), true)
+	_ask("take_over")
+	_mod._release()
+	_check("... nor by letting go", _mod.truce.until.has("all"), true)
+	_check("a gift out of the pot", [_ask("gift", {"player": 1, "gold": 150}).get("pot_left"), p.gold], [50, 150.0])
+	_check("... and no more than is in it", _ask("gift", {"player": 1, "gold": 51}).has("error"), true)
+	_go(61.0)
+	_check("the peace runs out", _mod.truce.until.size(), 0)
+	_ask("deal", {"text": "a", "price": 10, "gives": {"heal_percent": 50}, "player": 1, "seconds": 10})
+	_yes(2, "+")
+	_check("who was not asked cannot take it", [_mod.deals.open.is_empty(), q.gold], [false, 50.0])
+	_go(11.0)
+	_check("nobody took it", [_mod.deals.open.is_empty(), _world.objectives.list.size()], [true, 0])
+	_no_chat()
+
+
+func _yes(peer: int, text: String) -> void:
+	Hooks.emit("chat.message", {"world": _world, "peer": peer, "name": "T", "text": text, "phrase": "", "team": "", "cancel": false})
+
+
+func _check_champions() -> void:
+	var p := _fresh()
+	_ask("take_over")
+	_check("a champion costs", _ask("champion", {"name": "Gnaw", "kind": "spider"}).has("error"), true)
+	_mod.purse.money = 1000.0
+	var cost: float = Content.enemies.spider.cost * 6.0
+	_check("it comes", _ask("champion", {"name": "Gnaw", "kind": "spider"}).get("champion"), "Gnaw")
+	_check("... for its price", absf(1000.0 - _mod.purse.money - cost) < 0.01, true)
+	var one: Object = _mod.champions.list[0]
+	var full: float = _world.enemies.max_hp[one.slot]
+	_check("... tough and big", [full >= Content.enemies.spider.health * 3.9, _world.enemies.scale_of(one.slot) > 1.4], [true, true])
+	_check("... its name on the screens", _world.objectives.list.values()[0].values, ["Gnaw"])
+	_check("... once", _ask("champion", {"name": "gnaw", "kind": "spider"}).has("error"), true)
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": one.slot}, full * 0.8, "physical")
+	_go(1.0)
+	_check("beaten it runs", [one.runs_until > 0.0, _mod.orders.order_of(one.slot).kind], [true, "fall_back"])
+	_go(11.0)
+	_check("... and gets away", [one.slot, one.lives, one.grudge, _world.objectives.list.size()], [-1, 0, p.peer_id, 0])
+	for n in 2:
+		_ask("look")
+		_go(45.5)
+	_check("... and is back, stronger, after who hurt it", [_mod.champions.there(one), _world.enemies.max_hp[one.slot] > full,
+		_mod.orders.given["squad:champion%d" % one.number].player], [true, true, 1])
+	var slot: int = one.slot
+	p.gold = 0.0
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": slot}, 1000000.0, "physical")
+	_check("dead for good, and paid for", [_mod.champions.list.size(), p.gold > 0.0], [0, true])
+	var there: int = _group("spider", 1, Vector3(0.0, 0.0, 20.0))[0]
+	_ask("champion", {"name": "Sly", "enemy": _mod.report.one(there).id})
+	_check("one who is there gets a name", _mod.champions.list[0].slot, there)
+	_mod.champions.level_changed()
+	_check("another planet: it follows", _mod.champions.list[0].back_at > _world.run_time, true)
+
+
+func _check_reactions() -> void:
+	var p := _fresh()
+	var said := _quiet_chat()
+	var chest := _world.objects.add("chest_small", Vector3(30.0, 0.0, 9.0))
+	_group("spider", 3, Vector3(0.0, 0.0, 24.0))
+	_check("an event there is", _ask("react", {"name": "a", "when": {"event": "rain"}, "do": [{"tool": "say"}]}).has("error"), true)
+	_check("a tool it may use", _ask("react", {"name": "a", "when": {"event": "boss_came"}, "do": [{"tool": "take_over"}]}).has("error"), true)
+	_ask("react", {"name": "ambush", "when": {"event": "object_used", "object": chest},
+		"do": [{"tool": "order", "with": {"order": "attack", "player": "$player"}}, {"tool": "say", "with": {"text": "Got you"}}]})
+	Hooks.emit("object.used", {"world": _world, "player": {"kind": "player", "id": 1}, "id": chest + 1, "def_id": "chest_small", "position": Vector3.ZERO})
+	_go(0.1)
+	_check("another chest is not it", said, [])
+	Hooks.emit("object.used", {"world": _world, "player": {"kind": "player", "id": 1}, "id": chest, "def_id": "chest_small", "position": Vector3.ZERO})
+	_go(0.1)
+	_check("the ambush, at once", [said, _mod.orders.given.all.player, _mod.reactions.list.size()], [["Got you"], 1, 0])
+	_ask("react", {"name": "near", "when": {"event": "player_near", "object": chest, "metres": 5}, "do": [{"tool": "order", "with": {"order": "free"}}]})
+	_go(1.0)
+	_check("nobody near yet", _mod.reactions.list.size(), 1)
+	p.position = Vector3(28.0, 0.0, 9.0)
+	_go(0.5)
+	_check("... now", [_mod.reactions.list.size(), _mod.orders.given.size()], [0, 0])
+	_ask("react", {"name": "late", "when": {"event": "seconds_later", "seconds": 3}, "do": [{"tool": "order", "with": {"order": "hold"}}]})
+	_go(2.0)
+	_check("not before its time", _mod.orders.given.size(), 0)
+	_go(1.5)
+	_check("... then", _mod.orders.given.size(), 1)
+	_ask("react", {"name": "low", "when": {"event": "player_low", "percent": 30}, "do": [{"tool": "gift", "with": {"player": "$player", "heal_percent": 20}}]})
+	p.hp = 10.0
+	_mod.reactions.step(0.2)
+	_mod.reactions.step(0.2)
+	_check("mercy", p.hp > 25.0, true)
+	_world.objects.remove(chest)
+	_no_chat()
+
+
+func _check_bosses() -> void:
+	_fresh()
+	_player(Vector3(40.0, 0.0, 0.0), 2)
+	var offered: Array = _ask("boss").to_choose_from.map(func(b: Dictionary) -> String: return b.id)
+	_check("there are bosses to choose from", offered.size() > 1, true)
+	_check("no other", _ask("boss", {"boss": "spider"}).has("error"), true)
+	var own: Array = BossFight.bosses("")
+	var other: String = offered.filter(func(id: String) -> bool: return id not in own)[0]
+	_ask("boss", {"boss": other})
+	var ctx := {"world": _world, "player": {"kind": "player", "id": 1}, "def_id": own[0], "position": Vector3.ZERO, "cancel": false, "fight": 0, "group": ""}
+	Hooks.emit("boss.activate", ctx)
+	_check("the players call, the chosen one comes", ctx.def_id, other)
+	var boss := _world.enemies.spawn("rotten_treant", Vector3(0.0, 0.0, 30.0))
+	_ask("order", {"order": "attack"})
+	_check("an order to all is not for a boss", _mod.orders.order_of(boss), null)
+	_check("one to it is", _ask("order", {"who": "boss", "order": "attack", "player": 2}).enemies_under_it, 1)
+	_go(6.0)
+	_check("it goes for whom it is told", _world.enemies.pos[boss].x > 4.0, true)
+	var from := _world.enemies.pos[boss]
+	_ask("order", {"who": "boss", "order": "move", "at": [-30, 30]})
+	_go(6.0)
+	_check("... and where", _world.enemies.pos[boss].x < from.x - 3.0, true)
+	_check("but not away for ever", _ask("order", {"who": "boss", "order": "fall_back"}).has("error"), true)
+	_go(10.0)
+	_check("... and then as ever", [_mod.orders.order_of(boss), Content.enemies.rotten_treant.behavior], [null, _own.rotten_treant[0]])
+
+
+func _check_sky() -> void:
+	_fresh()
+	_check("fog comes", _ask("sky", {"weather": "fog", "seconds": 30}).has("done"), true)
+	_check("... over the level", _world.level.weather.called.weather, "claude_fog")
+	_check("not at every whim", _ask("sky", {"weather": "storm"}).has("error"), true)
+	_go(31.0)
+	_check("... and goes", _world.level.weather.called.weather, "")
+	_check("no other weather", _ask("sky", {"weather": "frogs"}).has("error"), true)
+	var by_itself := WeatherClock.chances(PlanetDef.current)
+	_check("they never come by themselves", [by_itself.claude_fog, by_itself.claude_darkness], [0.0, 0.0])
+
+
+func _check_memory() -> void:
+	var kept := [{}]
+	_mod.memory.read = func() -> Dictionary: return kept[0]
+	_mod.memory.write = func(d: Dictionary) -> bool:
+		kept[0] = d.duplicate(true)
+		return true
+	_mod.memory._loaded = false
+	_fresh()
+	_mod.purse.take()
+	_mod.purse.money = 1000.0
+	_ask("champion", {"name": "Gnaw", "kind": "spider"})
+	var by: int = _group("golem", 1, Vector3(0.0, 0.0, 9.0))[0]
+	Hooks.emit("player.died", {"world": _world, "player": {"kind": "player", "id": 1}, "attacker": {"kind": "enemy", "id": by}})
+	_check("a note", _ask("remember", {"about": "T1", "text": "Runs left"}).get("remembered"), true)
+	_ask("remember", {"about": "Somebody", "text": "Elsewhere"})
+	Hooks.emit("run.ended", {"world": _world, "won": false, "time": 1.0, "winners": null, "team": ""})
+	_check("kept in plain values", RunSave.plain_copy(kept[0]).ok, true)
+	_mod.memory._loaded = false
+	_fresh()
+	var known := _ask("recall")
+	_check("the next match knows them", [known.players.T1.matches, known.players.T1.deaths, known.players.T1.last_deaths[0].by], [1.0 if known.players.T1.matches is float else 1, 1, "golem"])
+	_check("... and what was noted of who is here", known.notes.map(func(n: Dictionary) -> String: return n.text), ["Runs left"])
+	_check("... and who was never beaten", known.champions_never_beaten[0].name, "Gnaw")
+	_check("what they are made of", _ask("players").players[0].has("cards"), true)
+	_check("all is forgotten if asked", [_ask("remember", {"forget_all": true}).has("done"), kept[0].players], [true, {}])
 
 
 func _check_level() -> void:

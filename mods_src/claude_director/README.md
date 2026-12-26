@@ -47,6 +47,15 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `squad` | Makes a squad of enemies who are there already |
 | `truce` | Forbids all, a kind or a squad to strike for a time. Bosses keep to none |
 | `pause` | Stops the match for up to 2 minutes, then not again for 30 s. The host ends it with the pause key |
+| `players` | Heroes, levels, abilities, cards, stats, and which enemies have hurt whom |
+| `task` | Hold, kill, open, reach or survive, for gold, health or a card |
+| `deal` | A truce, health or a card for gold; only who says yes in the chat pays |
+| `gift` | Gold the players have paid, or health once a minute |
+| `champion` | An enemy with a name, six times the price: it runs when nearly beaten and comes back for revenge |
+| `react` | When this happens, do that: up to 12 laid out in advance, each goes off once |
+| `sky` | The weather for a while. Fog and darkness need the mod Claude Director Sky on the players' side |
+| `boss` | Which boss comes when the players call it |
+| `remember`, `recall` | Notes, and how each player has fared in earlier matches |
 | `take_over` | Takes the match or hands it back |
 
 | Order | |
@@ -62,7 +71,16 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 
 Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
 saves up at most two minutes of income. Elites stay rare: no greater a share of the enemies than the game itself allows. Enemies under no order think for themselves; those with a way of their own to
-fight keep it under an order. Bosses and camps asleep take none.
+fight keep it under an order. Camps asleep take none, and bosses only what is said to them by name; a boss draws back for 15 s at
+the most. The players call the boss, never Claude.
+
+A task pays each player no more than two small chests cost at the time. Gifts of gold come out of what the players have paid.
+
+## What it remembers
+
+For later matches the mod keeps, on the computer that runs the match (`server_data/claude_director.json` in the game's data
+folder): the names of the players, their heroes, wins and deaths, which enemies hurt them, champions never beaten and what
+Claude wrote down. Claude reads it with `recall`. Delete the file, or ask Claude to forget everything.
 
 ## The chat
 

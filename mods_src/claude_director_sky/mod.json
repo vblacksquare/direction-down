@@ -1,0 +1,13 @@
+{
+	"id": "claude_director_sky",
+	"name": "Claude Director Sky",
+	"version": "1.0.0",
+	"author": "Direction Down",
+	"api": "1.30",
+	"side": "client",
+	"repo": "vblacksquare/direction-down-claude-director-sky",
+	"tags": ["weather"],
+	"entry": "main.gd",
+	"description": {"ru": "Дополнение к моду Claude Director: туман и темнота, которые Claude напускает на планету. Ставится у каждого, кто хочет их видеть; без него матч идёт как обычно, только небо остаётся прежним.",
+		"en": "An addition to the mod Claude Director: the fog and the darkness Claude brings over a planet. For everybody who wants to see them; without it the match goes on as usual, only the sky stays as it was."}
+}
