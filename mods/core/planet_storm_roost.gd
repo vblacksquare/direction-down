@@ -3,6 +3,7 @@ extends RefCounted
 
 const Plan := preload("storm_roost_plan.gd")
 const RoostSky := preload("storm_roost_sky.gd")
+const Clutches := preload("storm_clutches.gd")
 
 const ID := "storm_roost"
 ## The planet's pieces, textures, scatter and far scenery, made by tools/blender/storm_blocks.py and storm_textures.py.
@@ -77,4 +78,17 @@ static func register(api: ModApi) -> void:
 		"generator": Plan.generate,
 		"generator_threaded": true,
 	})
+	_records(api)
 	RoostSky.register(api, ID)
+	Clutches.register(api, ID)
+
+
+## A record of the journal for landing here, and one of the ancients for reading their stone on this planet.
+static func _records(api: ModApi) -> void:
+	api.record({"id": "roost_arrival", "found_by": "planet:" + ID, "order": 100, "needs": {"planets": [ID]}})
+	api.record({"id": "roost_stone", "found_by": "core:roost_stone", "order": 101, "needs": {"planets": [ID]}})
+	api.on("object.used", func(ctx: Dictionary) -> void:
+		if ctx.def_id == "record_stone" and str(ctx.world.stages.info.get("planet", "")) == ID:
+			for player: Player in ctx.world.players.values():
+				if not player.waiting:
+					api.deed(player.peer_id, "core:roost_stone"))

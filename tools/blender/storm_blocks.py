@@ -675,6 +675,65 @@ def export_clutches(out_dir, materials):
         print("[clutch] %-8s %5d tris" % (name, m.tris()))
 
 
+# ---------------------------------------------------------------------------------------------------------
+# What the mother of the clutches wears (mods/core/storm_clutches.gd): she is a wisp grown huge, so these are cut
+# to the wisp's size and grow with her
+# ---------------------------------------------------------------------------------------------------------
+
+def mother_wing(side, seed):
+    """One wing, its shoulder at the origin: an arm of bone out and a little up, long dark flight feathers trailing
+    from it, longest at the tip."""
+    rng = np.random.RandomState(seed)
+    m = lb.Mesh()
+    arm = [(0.0, 0.0, 0.0), (side * 0.34, 0.2, -0.08), (side * 0.72, 0.3, -0.02), (side * 1.12, 0.22, 0.16)]
+    lb.sweep(m, arm, [0.075, 0.06, 0.042, 0.015], 5, "twig", tint=0.55)
+    outward = 0.0 if side > 0 else math.pi
+    back = math.pi / 2
+
+    def along(t):
+        k = min(int(t * 3), 2)
+        u = t * 3 - k
+        return np.array(arm[k]) * (1 - u) + np.array(arm[k + 1]) * u
+
+    for i in range(17):
+        t = i / 16.0
+        # From straight back at the shoulder to nearly straight out at the tip.
+        yaw = back + (outward - back) * t ** 1.6 * 0.92
+        length = 0.42 + 0.62 * t + 0.1 * math.sin(math.pi * t) + rng.uniform(-0.05, 0.05)
+        root = along(t) + np.array([0.0, -0.012 * (i % 3), 0.02])
+        feather(m, root, length, yaw, -0.06, 0.22 + 0.1 * t, seed + 10 + i, tone=0.5 + 0.2 * rng.uniform() + 0.3 * t ** 3)
+    for i in range(9):
+        t = i / 9.0 + 0.04
+        yaw = back + (outward - back) * t * 0.5
+        feather(m, along(t) + np.array([0.0, 0.035, 0.0]), 0.26 + 0.12 * t, yaw, 0.04, 0.25, seed + 60 + i, tone=0.75)
+    return m
+
+
+def mother_crest(seed):
+    """A crown of long bone curving back off her head, and a hooked beak under the eyes."""
+    rng = np.random.RandomState(seed)
+    m = lb.Mesh()
+    for x, y, z, lean, length in ((0.0, 0.16, -0.06, 0.0, 0.62), (0.13, 0.13, -0.04, 0.5, 0.46),
+                                  (-0.13, 0.13, -0.04, -0.5, 0.46), (0.2, 0.05, 0.02, 0.95, 0.3),
+                                  (-0.2, 0.05, 0.02, -0.95, 0.3)):
+        mid = (x + math.sin(lean) * length * 0.45, y + math.cos(lean) * length * 0.55, z + length * 0.2)
+        tip = (x + math.sin(lean) * length * 0.7, y + math.cos(lean) * length * 0.66, z + length * 0.72)
+        lb.sweep(m, [(x, y, z), mid, tip], [0.05, 0.03, 0.006], 5, "bone", tint=rng.uniform(0.7, 0.95))
+    lb.sweep(m, [(0.0, -0.02, -0.2), (0.0, -0.04, -0.32), (0.0, -0.11, -0.39)], [0.062, 0.042, 0.008], 4, "bone",
+             tint=0.6)
+    return m
+
+
+def export_mother(out_dir, materials):
+    folder = os.path.join(out_dir, "mother")
+    os.makedirs(folder, exist_ok=True)
+    lb._clear_scene()
+    parts = (("wing_l", mother_wing(-1.0, 7200)), ("wing_r", mother_wing(1.0, 7300)), ("crest", mother_crest(7400)))
+    objects = [lb.mesh_object(name, m, materials) for name, m in parts]
+    lb.export_objects(os.path.join(folder, "dress.glb"), objects)
+    print("[mother] %5d tris" % sum(m.tris() for _, m in parts))
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--out" not in argv:
@@ -690,6 +749,7 @@ def main():
     lb.main()
     if "--only" not in argv:
         export_clutches(out_dir, lb.make_materials())
+        export_mother(out_dir, lb.make_materials())
 
 
 if __name__ == "__main__":

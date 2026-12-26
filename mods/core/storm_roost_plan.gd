@@ -102,7 +102,8 @@ class _Plan:
 		_finish(Rect2i(0, 0, layout.samples(), layout.samples()))
 		_repair()
 		# A way filled can leave a smaller cleft beside it: a second and a third look.
-		for turn in 3:
+		for turn in 6:
+			_fill_slots()
 			if _fill_clefts() == 0:
 				break
 		var low := 0.0
@@ -381,7 +382,13 @@ class _Plan:
 			for c in area.size.x:
 				var i := area.position.x + c
 				var x := -half + i
+				var past := maxf(absf(x), absf(z)) - layout.map_half()
 				var h := raw[j * n + i]
+				if past > 0.0:
+					# Past the border the land only goes on as it stood at the border, outwards and down: nothing
+					# out there can hold anybody.
+					var edge := int(half - layout.map_half())
+					h = raw[clampi(j, edge, n - 1 - edge) * n + clampi(i, edge, n - 1 - edge)]
 				var flat := 1.0
 				# The landing.
 				var home := sqrt(x * x + z * z)
@@ -397,7 +404,6 @@ class _Plan:
 					h = lerpf(site_height, h, w)
 					flat = minf(flat, w)
 				h += rough[j * n + i] * flat
-				var past := maxf(absf(x), absf(z)) - layout.map_half()
 				if past > SINK_FROM:
 					h = lerpf(h, FLOOR, LevelNoise.smooth(SINK_FROM, SINK_FROM + SINK_OVER, past))
 				# The edge of the world, behind the wall.
@@ -480,7 +486,7 @@ class _Plan:
 		var n := layout.samples()
 		var h := layout.terrain
 		var side := (n - 1) / GRID + 1
-		var first := ceili((DROP_FROM + 1.0) / GRID)
+		var first := _first()
 		var steps := _steps(side)
 		var walks: Array = [null, null]
 		LevelTerrain.each(2, func(way: int) -> void:
@@ -502,6 +508,37 @@ class _Plan:
 						count += 1
 		return count
 
+	## Fills every slot a metre or two wide that lies more than a step under both its sides: a walker would wedge there.
+	func _fill_slots() -> void:
+		var n := layout.samples()
+		var h := layout.terrain
+		var rows: Array = []
+		rows.resize(n)
+		LevelTerrain.each(n, func(j: int) -> void:
+			var row := h.slice(j * n, (j + 1) * n)
+			if j > 2 and j < n - 3:
+				for i in range(3, n - 3):
+					var k := j * n + i
+					var here := h[k]
+					var rim := here
+					for d: int in [1, n]:
+						var near := minf(h[k - d], h[k + d])
+						var wide := maxf(minf(h[k - d], h[k + 2 * d]), minf(h[k - 2 * d], h[k + d]))
+						rim = maxf(rim, maxf(near, wide))
+					if rim - here > STEP:
+						row[i] = rim
+			rows[j] = row
+		, true)
+		var all := PackedFloat32Array()
+		for row: PackedFloat32Array in rows:
+			all.append_array(row)
+		layout.terrain = all
+
+	## The first point of the grid a way may lie on: the ground past the border of the map is no way out of a gully, so
+	## that nobody has to go into the haze to climb out of one.
+	func _first() -> int:
+		return ceili((layout.outer_half() - layout.map_half()) / GRID)
+
 	## Cuts a way into every patch of ground nobody can walk to or from, until there is none worth the name.
 	func _repair() -> void:
 		var trapped := PackedByteArray()
@@ -521,7 +558,7 @@ class _Plan:
 		var h := layout.terrain
 		var side := (n - 1) / GRID + 1
 		var half := layout.outer_half()
-		var first := ceili((DROP_FROM + 1.0) / GRID)
+		var first := _first()
 		var done := PackedByteArray()
 		done.resize(side * side)
 		for start in side * side:
@@ -609,7 +646,8 @@ class _Plan:
 		var steps := PackedByteArray()
 		for row: PackedByteArray in rows:
 			steps.append_array(row)
-		var first := int(DROP_FROM) + 1
+		# As far as a hero may get to, past the border too: a block short of the edge of the world.
+		var first := int(LevelPieceDef.BLOCK)
 		var walks: Array = [null, null]
 		LevelTerrain.each(2, func(way: int) -> void:
 			walks[way] = _walk(steps, n, first, way == 0)
@@ -624,7 +662,8 @@ class _Plan:
 				var k := z * n + x
 				if there[k] != 0 and back[k] != 0:
 					open[k] = 1
-				elif absf(h[k + 1] - h[k - 1]) < 1.0 and absf(h[k + n] - h[k - n]) < 1.0:
+				# Walked into and not out of: a trap however steep. Never walked to: only where one could stand.
+				elif there[k] != 0 or (absf(h[k + 1] - h[k - 1]) < 1.0 and absf(h[k + n] - h[k - n]) < 1.0):
 					lost.append(k)
 		for k in lost:
 			if open[k] == 0:

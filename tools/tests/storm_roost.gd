@@ -1,0 +1,294 @@
+extends Node
+## The Storm Roost: the planet is registered whole; a seed gives the server and a client the same ground; over ten seeds
+## and more the landing and the boss's site are level, everything can be walked to and nothing walked into can keep
+## a walker; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
+## mother, whose death leaves every living player a red item. Exits with code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/storm_roost.gd
+
+const Clutches := preload("res://mods/core/storm_clutches.gd")
+
+const ID := "storm_roost"
+const SEEDS := [1, 2, 3, 4, 5, 7, 11, 23, 29, 47, 88, 131]
+const SPOTS := 200
+## The most the ground may rise over a metre to be walked up without a jump.
+const FOOT := 0.7
+const DT := 1.0 / 30.0
+
+var _world: World
+var _planet: PlanetDef
+var _frames := 0
+var _failed := 0
+var _notes: Array = []
+
+
+func _ready() -> void:
+	TranslationServer.set_locale("ru")
+	Mods.load_all("client")
+	_planet = Content.planets[ID]
+	Hooks.on("level.choose", func(ctx: Dictionary) -> void:
+		ctx.planet = ID
+		ctx.seed = SEEDS[0])
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(SEEDS[0])
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	set_physics_process(false)
+	_check_registry()
+	for s: int in SEEDS:
+		_check_seed(s)
+	_check_clutches()
+	_check_client()
+	print("[test] storm_roost: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _check_registry() -> void:
+	_check("the mods have no problems", Mods.check(), [])
+	_check("it has a name and a line", [PlanetDef.title_of(_planet), PlanetDef.line_of(_planet) != ""], ["Гнездовье", true])
+	var own := PlanetDef.pieces_of(_planet)
+	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("sr_")), true)
+	_check("... enough of them", own.size() >= 20, true)
+	_check("the first planet has none of them",
+		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("sr_")), false)
+	PlanetDef.current = _planet
+	_check("its own ground, scatter and horizon", [str(PlanetDef.dress("textures").terrain.grass.albedo).contains(ID),
+		str(PlanetDef.dress("scatter").bush[0]).contains(ID), str(PlanetDef.dress("vista")[0].path).contains(ID)],
+		[true, true, true])
+	var mother: EnemyDef = Content.enemies[Clutches.MOTHER]
+	_check("the mother is a mini-boss nobody else brings", [mother.is_mini(), mother.weight], [true, 0.0])
+	_check("... named, and the clutches too", [tr("ENEMY_STORM_MOTHER"), tr("OBJECT_STORM_CLUTCH_NAME")],
+		["Мать гнездовья", "кладка"])
+	_check("the other planets have no clutches", Content.map_objects[Clutches.CLUTCH].planets, [ID])
+	for id: String in ["roost_arrival", "roost_stone"]:
+		var record: RecordDef = Content.records[id]
+		_check("record %s has its words" % id, [tr(record.title_key) != record.title_key,
+			tr(record.text_key) != record.text_key], [true, true])
+
+
+## One seed: the ground, and where a walker gets and gets back from.
+func _check_seed(s: int) -> void:
+	var tag := "seed %d: " % s
+	var level := Level.new()
+	add_child(level)
+	level.build(s, false, {"planet": ID})
+	var layout := level.layout
+	_check(tag + "the landing is level and dry", _spread(layout, layout.spawn_rect.grow(-2.0)) <= 0.06
+		and absf(layout.terrain_at(0.0, 0.0)) < 0.06, true)
+	_check(tag + "the boss's site is level", _spread(layout, layout.target_rect) <= 0.06, true)
+
+	var side := int(level.map_half * 2.0)
+	var heights := PackedFloat32Array()
+	heights.resize(side * side)
+	for j in side:
+		for i in side:
+			heights[j * side + i] = level.height_at(-level.map_half + i + 0.5, -level.map_half + j + 0.5)
+	var seen := _walk(heights, side, true)
+	_check(tag + "the boss's site is walked to from the spawn", _reached(level, seen, _target(level)), true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = s
+	var lost := 0
+	for i in SPOTS:
+		if not _reached(level, seen, level.chest_point(rng)):
+			lost += 1
+	_check(tag + "spots for chests are reached (lost at most 1 in 100)", lost <= SPOTS / 100, true)
+	# The ground alone, without what stands on it, as far as a hero may go (past the border too, to a block short of the
+	# edge of the world): a gully walked into can be walked out of by foot. Taken at the height samples themselves, so
+	# that every step is along an edge of the ground's mesh.
+	var wide := int((layout.outer_half() - LevelPieceDef.BLOCK) * 2.0) + 1
+	var ground := PackedFloat32Array()
+	ground.resize(wide * wide)
+	for j in wide:
+		for i in wide:
+			ground[j * wide + i] = layout.terrain_at(-wide / 2 + i, -wide / 2 + j)
+	var down := _walk(ground, wide, true, FOOT)
+	var up := _walk(ground, wide, false, FOOT)
+	var trapped := 0
+	for k in down.size():
+		if down[k] == 1 and up[k] == 0:
+			trapped += 1
+	_check(tag + "no gully keeps whoever walks into it", trapped, 0)
+	_check(tag + "... and nearly all of the ground is walked to", down.count(1) > wide * wide * 99 / 100, true)
+	_check(tag + "shelves at three heights and gullies between them", [_share(ground, -20.0, -4.0) > 0.02,
+		_share(ground, -1.5, 1.5) > 0.02, _share(ground, 5.5, 8.5) > 0.02, _share(ground, 11.5, 14.5) > 0.01],
+		[true, true, true, true])
+	level.free()
+
+
+## The device: five on the map, reached, and broken one after another.
+func _check_clutches() -> void:
+	var server := _world.level
+	for s: int in SEEDS:
+		var level := Level.new()
+		_world.add_child(level)
+		level.build(s, false, {"planet": ID})
+		_world.level = level
+		_world.rng.seed = s
+		_world.stages.info.seed = s
+		_world.objects.spawn()
+		var found := _clutches()
+		var side := int(level.map_half * 2.0)
+		var heights := PackedFloat32Array()
+		heights.resize(side * side)
+		for j in side:
+			for i in side:
+				heights[j * side + i] = level.height_at(-level.map_half + i + 0.5, -level.map_half + j + 0.5)
+		var seen := _walk(heights, side, true)
+		var apart := INF
+		for a in found.size():
+			for b in a:
+				apart = minf(apart, Vector2(found[a].pos.x, found[a].pos.z).distance_to(Vector2(found[b].pos.x, found[b].pos.z)))
+		_check("seed %d: five clutches, apart, each walked to" % s, [found.size(), apart >= Clutches.APART - 0.1,
+			found.all(func(o: Dictionary) -> bool: return _reached(level, seen, o.pos))], [5, true, true])
+		_world.objects._clear()
+		_world.level = server
+		level.free()
+	_world.stages.info.seed = SEEDS[0]
+	_world.objects.spawn()
+
+	var a := _world._join_player(1, "A", "")
+	var b := _world._join_player(2, "B", "")
+	for p: Player in [a, b]:
+		p.set_process(false)
+	_world.enemies_frozen = true
+	var clutches := _clutches()
+	_check("a hint tells how many are whole", InteractHint.text(_world, a) is String, true)
+	var before := _world.enemies.alive_count
+	_world.enemies.step(DT)
+	_check("left alone, nothing hatches", _world.enemies.alive_count, before)
+	for i in 4:
+		a.position = clutches[i].pos
+		_world.objects.use(a, clutches[i])
+		_check("clutch %d breaks, %d left" % [i + 1, 4 - i], [clutches[i].used, clutches[4].state.get("left"),
+			_world.objects.last_note.slice(1)], [true, 4 - i, ["STORM_CLUTCH_BROKEN", [4 - i]]])
+		var alive := _world.enemies.alive_count
+		_step(Clutches.CRY_AFTER + 0.2)
+		_check("... and wakes those near", _world.enemies.alive_count - alive >= 4, true)
+		_check("... with no mother yet", _mother(), -1)
+	_world.objects.use(a, clutches[0])
+	_check("a broken clutch is broken once", _world.objects.last_note.slice(1), ["STORM_CLUTCH_BROKEN", [1]])
+	_world.objects.use(a, clutches[4])
+	_check("the last one is told as such", _world.objects.last_note.slice(1), ["STORM_CLUTCH_LAST", []])
+	_step(Clutches.MOTHER_AFTER + 0.2)
+	var slot := _mother()
+	_check("the mother comes", slot >= 0, true)
+	if slot < 0:
+		return
+	_check("... as a mini-boss fight", _world.boss_fight.fight_of(slot) >= 0, true)
+	_check("... stronger for two players", _world.enemies.max_hp[slot] > Content.enemies[Clutches.MOTHER].health * 1.5, true)
+	_check("... wearing her wings", Array(_world.looks_of({"kind": "enemy", "id": slot})), ["storm_mother_dress"])
+	var items := _world.pickups.list.size()
+	_world.on_killed({"kind": "player", "id": 1}, {"kind": "enemy", "id": slot}, {})
+	var thrown: Array = _world.pickups.list.values().slice(items)
+	_check("she leaves every living player a red item", [thrown.size(), thrown.all(func(p: Dictionary) -> bool:
+		return Content.items[p.item].rarity == "red")], [2, true])
+	_world.enemies_frozen = false
+
+
+## A client's level of the same seed: the same ground and the same things on it, with its own sky.
+func _check_client() -> void:
+	_world.objects._clear()
+	var server := _world.level
+	var level := Level.new()
+	add_child(level)
+	level.build(SEEDS[0], true, {"planet": ID})
+	_check("a client builds the same ground", [level.heights == server.heights, level.layout.boxes == server.layout.boxes,
+		level.layout.placements == server.layout.placements], [true, true, true])
+	_check("its air is the planet's", level.air.sun_pitch, float(_planet.atmosphere.sun_pitch))
+	_check("it stands over a sea of cloud", level.get_node_or_null("RoostSky") != null, true)
+	var land := level.get_node_or_null("FarGround") as Node3D
+	_check("... with no land beyond its edge", land != null and land.visible, false)
+	level.free()
+
+
+func _clutches() -> Array:
+	return _world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == Clutches.CLUTCH)
+
+
+func _mother() -> int:
+	var e := _world.enemies
+	for i in e.size:
+		if e.alive[i] == 1 and e.def_of(i).id == Clutches.MOTHER:
+			return i
+	return -1
+
+
+func _step(seconds: float) -> void:
+	for i in ceili(seconds / DT):
+		_world._run_delayed(DT)
+
+
+func _target(level: Level) -> Vector3:
+	var c := level.target_rect.get_center()
+	return Vector3(c.x, level.height_at(c.x, c.y), c.y)
+
+
+## The most the ground differs over a rectangle.
+func _spread(layout: LevelGenerator.Layout, rect: Rect2) -> float:
+	var low := INF
+	var high := -INF
+	var x := rect.position.x
+	while x <= rect.end.x:
+		var z := rect.position.y
+		while z <= rect.end.y:
+			low = minf(low, layout.terrain_at(x, z))
+			high = maxf(high, layout.terrain_at(x, z))
+			z += 1.0
+		x += 1.0
+	return high - low
+
+
+func _share(heights: PackedFloat32Array, from: float, to: float) -> float:
+	var n := 0
+	for h in heights:
+		if h >= from and h <= to:
+			n += 1
+	return float(n) / heights.size()
+
+
+## Points (1 m apart) joined to the spawn: `from_spawn` those walked to from it, else those it can be walked to from. Up by no
+## more than `step`, down by anything.
+func _walk(heights: PackedFloat32Array, side: int, from_spawn: bool, step: float = Reachability.STEP) -> PackedByteArray:
+	var seen := PackedByteArray()
+	seen.resize(side * side)
+	var queue := PackedInt32Array([(side / 2) * side + side / 2])
+	seen[queue[0]] = 1
+	var at := 0
+	while at < queue.size():
+		var k := queue[at]
+		at += 1
+		var i := k % side
+		var h := heights[k]
+		for n: int in [k - 1 if i > 0 else -1, k + 1 if i < side - 1 else -1, k - side, k + side]:
+			if n < 0 or n >= side * side or seen[n] == 1:
+				continue
+			var rise := heights[n] - h if from_spawn else h - heights[n]
+			if rise > step:
+				continue
+			seen[n] = 1
+			queue.append(n)
+	return seen
+
+
+func _reached(level: Level, seen: PackedByteArray, p: Vector3) -> bool:
+	var side := int(level.map_half * 2.0)
+	var i := clampi(floori(p.x + level.map_half), 0, side - 1)
+	var j := clampi(floori(p.z + level.map_half), 0, side - 1)
+	for dj in [0, -1, 1]:
+		for di in [0, -1, 1]:
+			if seen[clampi(j + dj, 0, side - 1) * side + clampi(i + di, 0, side - 1)] == 1:
+				return true
+	return false
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1
