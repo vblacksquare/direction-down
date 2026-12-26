@@ -13,6 +13,7 @@ func _ready() -> void:
 	_check_flat()
 	_check_shapes()
 	_check_own_shape()
+	_check_rough()
 	_check("a planet of its own keeps its own relief", bool(LevelGenerator.planet_rules(Content.planets.ashen_coast).relief), false)
 	_check("... and the first planet has it", bool(LevelGenerator.planet_rules(null).relief), true)
 	_finish("relief")
@@ -72,6 +73,28 @@ func _check_own_shape() -> void:
 		"field": func(p: Vector2, _half: float, _seed: int) -> float: return -absf(p.x)}}}
 	var l := LevelGenerator.generate(3, _pieces, rules)
 	_check("a shape of a mod's own", [l.relief_kind, l.relief.at(0.0, 120.0) > l.relief.at(190.0, 120.0)], ["ridge", true])
+
+
+## The modifier "rough_land": higher and more often, never flat, and still walked all over.
+func _check_rough() -> void:
+	var rough := LevelGenerator.roughen(LevelGenerator.planet_rules(null), ["rough_land"])
+	_check("rough land: no run is flat", range(500).all(func(s: int) -> bool:
+		return LevelRelief.draw(s + 1, rough) != LevelRelief.KIND_FLAT), true)
+	_check("... and the rules of others stay", LevelGenerator.planet_rules(null).highland_height, 12.0)
+	var coast := LevelGenerator.planet_rules(Content.planets.ashen_coast)
+	_check("... and so does a planet of its own", LevelGenerator.roughen(coast.duplicate(true), ["rough_land"]) == coast, true)
+	for n in SHAPES.size():
+		rough.relief_force = SHAPES[n]
+		var l := LevelGenerator.generate(n + 1, _pieces, rough)
+		var usual := LevelGenerator.generate(n + 1, _pieces, {"relief_force": SHAPES[n]})
+		var tag := "rough %s: " % SHAPES[n]
+		var more := (l.highest - l.lowest) / (usual.highest - usual.lowest)
+		_check(tag + "about twice the height (%.2f, %.0f m)" % [more, l.highest - l.lowest], more > 1.6 and more < 2.6, true)
+		_check(tag + "the spawn is level at 0", _range(l, l.spawn_rect), [0.0, 0.0])
+		var walked := _walk(l)
+		var mid := l.target_rect.get_center()
+		_check(tag + "the boss's site is reached on foot", walked.seen[_index(l, mid.x, mid.y)], 1)
+		_check(tag + "... and nearly all of the map (%.3f)" % walked.share, walked.share > 0.95, true)
 
 
 func _range(l: LevelGenerator.Layout, rect: Rect2) -> Array:

@@ -193,6 +193,8 @@
 	"MODIFIER_HUNTED_DESC": "Every 45 s an elite appears nearby",
 	"MODIFIER_LAST_LIFE": "One Life",
 	"MODIFIER_LAST_LIFE_DESC": "The fallen stay down: not where they lie, not on the next planet",
+	"MODIFIER_ROUGH_LAND": "Rough Land",
+	"MODIFIER_ROUGH_LAND_DESC": "Land rises and falls twice as far and 50% more often: steeper slopes, no flat maps. Planets with land of their own stay as they are",
 	"LOBBY_MAX_ENEMIES": "Enemy limit",
 	"LOBBY_MODS": "Server mods",
 	"LOBBY_MOD_HAVE": "installed",

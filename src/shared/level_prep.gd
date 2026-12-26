@@ -93,7 +93,7 @@ static func expect(info: Dictionary) -> void:
 	if planet and planet.generator.is_valid() and not planet.generator_threaded:
 		return
 	var run_seed := int(info.get("seed", 0))
-	var rules := LevelGenerator.planet_rules(planet)
+	var rules := LevelGenerator.roughen(LevelGenerator.planet_rules(planet), RunOptions.modifiers)
 	if _expected and _expected.fits(run_seed, str(info.get("planet", "")), rules):
 		return
 	give_up(_expected)
