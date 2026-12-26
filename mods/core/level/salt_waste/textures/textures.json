@@ -1,0 +1,66 @@
+{
+  "size": 1024,
+  "convention": {
+    "albedo": "sRGB colour; alpha: the height (0..1)",
+    "normal": "tangent space, OpenGL (+Y, green up the image); flat is (128,128,255)",
+    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic"
+  },
+  "sets": {
+    "grass": {
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 15.0,
+      "note": "the crust of the sea floor, cracked into plates"
+    },
+    "moss": {
+      "albedo": "moss_albedo.png",
+      "normal": "moss_normal.png",
+      "orm": "moss_orm.png",
+      "tile_m": 7.0,
+      "note": "damp crust, small grey plates"
+    },
+    "straw": {
+      "albedo": "straw_albedo.png",
+      "normal": "straw_normal.png",
+      "orm": "straw_orm.png",
+      "tile_m": 5.0,
+      "note": "blistered white salt"
+    },
+    "mud": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 3.6,
+      "note": "brine-soaked salt, films of water"
+    },
+    "sand": {
+      "albedo": "sand_albedo.png",
+      "normal": "sand_normal.png",
+      "orm": "sand_orm.png",
+      "tile_m": 2.6,
+      "note": "coarse salt grit"
+    },
+    "rock": {
+      "albedo": "rock_albedo.png",
+      "normal": "rock_normal.png",
+      "orm": "rock_orm.png",
+      "tile_m": 7.0,
+      "note": "salt rock in beds"
+    },
+    "bone": {
+      "albedo": "bone_albedo.png",
+      "normal": "bone_normal.png",
+      "orm": "bone_orm.png",
+      "tile_m": 4.0,
+      "note": "bleached bone"
+    },
+    "ash": {
+      "albedo": "sand_albedo.png",
+      "normal": "sand_normal.png",
+      "orm": "sand_orm.png",
+      "tile_m": 4.0,
+      "note": "coarse salt grit"
+    }
+  }
+}

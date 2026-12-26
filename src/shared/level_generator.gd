@@ -200,6 +200,9 @@ class Layout:
 	var spawn_rect := Rect2()
 	## The side of the world (a unit vector in x, z) where the land ends in open sea; zero: land all round (FarGround).
 	var sea := Vector2.ZERO
+	## How high the low hills beyond the edge of the world may stand, as a share of the usual (FarGround); a generator
+	## of a mod lowers it for a land that is flat to the horizon.
+	var far_rise := 1.0
 	## Ground under this height is washed by a tide (Level sets it): TerrainView draws it wet and bare.
 	var wet_below := WATER_NONE
 	## Of a generator of a mod: models without collision, {"path", "transform"}, and the boxes drawn as they are,

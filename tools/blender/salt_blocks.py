@@ -1,0 +1,895 @@
+"""Builds the pieces, the scatter models and the far scenery of the Salt Waste: the floor of a sea that is not coming
+back, the backbones of enormous things on it and the ancients' works standing out of the salt to the waist.
+
+Run without a window (from the project root):
+
+    /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+        --python tools/blender/salt_blocks.py -- --out mods/core/level/salt_waste
+
+It takes the options of level_blocks.py, and it is level_blocks.py that validates and exports: this file only
+brings its own catalogue. The contract is docs/level-blocks.md.
+
+The planet's generator (mods/core/salt_plan.gd) places the pieces
+by their tags, so every piece has a tag of its own kind (salt_...).
+
+The great carved things (the colossus, the head, the hand, the skull) are sculpted with stone.py and hung on the
+piece without collision; what is solid in them is a plain core inside the carving.
+"""
+
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import level_blocks as lb  # noqa: E402
+import stone as st  # noqa: E402
+
+DEFAULT_OUT = "mods/core/level/salt_waste"
+
+
+# ---------------------------------------------------------------------------------------------------------
+# What the salt does to things (in place of level_blocks.weather: no moss, a pale foot, bands in the rock)
+# ---------------------------------------------------------------------------------------------------------
+
+def salt_weather(m, ground, seed, moss=0.5):
+    """Colour in the vertex colours, which the game multiplies into the materials' textures (values up to 1)."""
+    if m.empty():
+        return
+    xs = np.array([v[0] for v in m.v])
+    ys = np.array([v[1] for v in m.v])
+    zs = np.array([v[2] for v in m.v])
+    broad = lb.value_noise(seed, xs, zs, 5.0) * 0.5 + lb.value_noise(seed + 1, xs + ys * 0.7, zs - ys, 1.7) * 0.5
+    fine = lb.value_noise(seed + 2, xs * 1.3 + ys, zs * 1.3, 0.55)
+    band = lb.value_noise(seed + 3, ys * 9.0, xs * 0.15 + zs * 0.15, 4.0)
+    kinds = [set() for _ in m.v]
+    for face, mat in zip(m.f, m.mat):
+        for v in face:
+            kinds[v].add(mat)
+    for i, (x, y, z) in enumerate(m.v):
+        rel = y - ground(x, z) + 0.15 * float(fine[i])
+        # 1 at the salt, fading out over the first metre: whatever stands here has drunk it up.
+        near = math.exp(-max(rel, 0.0) / 0.55)
+        k = 0.8 + 0.12 * float(broad[i]) + 0.06 * float(fine[i])
+        if "rock" in kinds[i]:
+            # Old beds of salt and silt, one over another.
+            k = 0.82 + 0.16 * float(band[i]) + 0.05 * float(fine[i])
+        r, g, b = (c * k for c in m.col[i])
+        lift = 0.34 * near
+        r, g, b = r * (1 - lift) + lift, g * (1 - lift) + lift * 0.99, b * (1 - lift) + lift * 0.97
+        if "bone" in kinds[i]:
+            # Years of sun and brine: what was tan is nearly as pale as the floor, cold in it.
+            r, g, b = r * 0.35 + 0.65 * 0.62, g * 0.35 + 0.65 * 0.625, b * 0.35 + 0.65 * 0.63
+            stain = max(float(broad[i]), 0.0) * 0.22
+            r, g, b = r * (1 - stain * 0.5), g * (1 - stain * 0.75), b * (1 - stain)
+        m.col[i] = (min(max(r, 0.0), 1.0), min(max(g, 0.0), 1.0), min(max(b, 0.0), 1.0))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Parts
+# ---------------------------------------------------------------------------------------------------------
+
+def core(p, cx, cz, sx, sz, y0, y1, mat, inset=0.12, tint=1.0):
+    """A solid block with cut corners, narrowing a little to its top: a collision box and the mesh in it."""
+    box = [round(v, 3) for v in (cx, (y0 + y1) / 2, cz, sx, y1 - y0, sz)]
+    p.boxes.append(box)
+    own = lb.look_rng(cx, cz, y1, sx, sz)
+    e = min(sx, sz) * inset * 0.5
+    cut = min(sx, sz) * 0.22
+    x0, x1, z0, z1 = cx - sx / 2, cx + sx / 2, cz - sz / 2, cz + sz / 2
+    rings = [lb.cut_rect(x0, x1, z0, z1, cut, y0), lb.cut_rect(x0 + e, x1 - e, z0 + e, z1 - e, cut, y1)]
+    lb.loft(p.solid, rings, mat, own, tint)
+    return box
+
+
+def chunk(m, cx, cy, cz, sx, sy, sz, yaw, seed, mat="rock", tilt=0.0, chips=2, tint=1.0):
+    """A broken block lying as it likes (no collision): a box turned and tipped, its corners knocked off."""
+    own = np.random.RandomState(seed)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def at(u, v, w):
+        y = v * math.cos(tilt) - w * math.sin(tilt)
+        d = v * math.sin(tilt) + w * math.cos(tilt)
+        return (cx + u * ca - d * sa, cy + y, cz + u * sa + d * ca)
+
+    rings = [[at(u, v, w) for u, w in ((-sx / 2, -sz / 2), (sx / 2, -sz / 2), (sx / 2, sz / 2), (-sx / 2, sz / 2))]
+             for v in (-sy / 2, sy / 2)]
+    faces = lb.chip(lb.prism(rings), own, min(sx, sy, sz) * 0.45, chips)
+    lb.add_solid(m, faces, mat, own, tint * own.uniform(0.9, 1.06))
+
+
+def drift(m, cx, cz, rx, rz, height, seed, yaw=0.0, sides=11):
+    """A low bank of salt that has grown round the foot of something (no collision)."""
+    own = np.random.RandomState(seed)
+    wobble = own.uniform(0.72, 1.18, sides)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def ring(y, k):
+        out = []
+        for i in range(sides):
+            a = 2 * math.pi * i / sides
+            u, w = rx * k * wobble[i] * math.cos(a), rz * k * wobble[i] * math.sin(a)
+            out.append((cx + u * ca - w * sa, y, cz + u * sa + w * ca))
+        return out
+
+    lb.loft(m, [ring(-0.05, 1.0), ring(height * 0.55, 0.78), ring(height, 0.42)], "rock", own, 1.12, bottom=False, top=1.1)
+
+
+def plates_of_crust(p, spots, seed):
+    """Slabs of the crust pushed up on edge where the salt has grown against itself (no collision)."""
+    own = np.random.RandomState(seed)
+    for n, (x, z, length, high, yaw) in enumerate(spots):
+        lean = own.uniform(0.5, 1.0) * (1 if n % 2 else -1)
+        chunk(p.aerial, x, high * 0.36, z, length, 0.22, high * 1.25, yaw, seed * 17 + n, "rock", tilt=lean, chips=2, tint=1.15)
+
+
+def sculpted(m, block, faces, mat, tone=1.0):
+    """What was carved in a stone.Block, as triangles of the piece: its worn edges pale, its hollows dark. The Block
+    is in Blender's space (z up, its front +y), the piece in Godot's."""
+    obj = block.carve(faces)
+    mesh = obj.data
+    edge = np.empty(len(mesh.vertices), np.float32)
+    hollow = np.empty(len(mesh.vertices), np.float32)
+    mesh.attributes["edge"].data.foreach_get("value", edge)
+    mesh.attributes["hollow"].data.foreach_get("value", hollow)
+    ids = []
+    for v, e, h in zip(mesh.vertices, edge, hollow):
+        k = min(max(tone * (0.84 + 0.2 * float(e) - 0.42 * float(h)), 0.18), 1.0)
+        ids.append(m.vert((v.co.x, v.co.z, -v.co.y), (k, k, k)))
+    for poly in mesh.polygons:
+        a, b, c = [ids[i] for i in poly.vertices]
+        m.tri(a, b, c, mat)
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+
+
+def ground_block(low, high, step):
+    return st.Block(low, high, step)
+
+
+def footing(b, k=-0.6):
+    """Cuts away what would be far under the salt."""
+    b.trim(lambda x, y, z: k - z + 0.0 * x + 0.0 * y)
+    return b
+
+
+# ---------------------------------------------------------------------------------------------------------
+# The bones
+# ---------------------------------------------------------------------------------------------------------
+
+def blade_bone(m, x, z, y0, y1, wide, long, lean, seed, mat="bone"):
+    """The tall process of a vertebra: a flat blade narrowing upwards, leaning along the spine, its tip broken."""
+    own = np.random.RandomState(seed)
+    rings = []
+    for t in (0.0, 0.3, 0.65, 1.0):
+        y = y0 + (y1 - y0) * t
+        w, l = wide * (1.0 - 0.55 * t), long * (1.0 - 0.45 * t)
+        oz = z + lean * t * t
+        rings.append(lb.cut_rect(x - w / 2, x + w / 2, oz - l / 2, oz + l / 2, min(w, l) * 0.3, y))
+    faces = lb.chip(lb.prism(rings), own, long * 0.5, 2, up=1.0)
+    lb.add_solid(m, faces, mat, own, own.uniform(0.9, 1.05))
+
+
+def vertebra(p, x, z, s=1.0, seed=1, spike=1.0, sides=True):
+    """One bone of a backbone that runs along z: a drum, the blade over it, two wings. `spike`: how much of the
+    blade is left."""
+    own = np.random.RandomState(seed)
+    core(p, x, z, 2.6 * s, 2.6 * s, -0.1, 2.4 * s, "bone")
+    m = p.aerial
+    pts, radii = [], []
+    for t, r in ((-1.75, 1.9), (-1.35, 2.05), (-0.6, 1.5), (0.6, 1.5), (1.35, 2.05), (1.75, 1.9)):
+        pts.append((x, 1.05 * s, z + t * s))
+        radii.append(r * s * own.uniform(0.95, 1.05))
+    lb.sweep(m, pts, radii, 10, "bone", rot=own.uniform(0, 1.0), rng=own)
+    blade_bone(m, x, z - 0.1 * s, 2.4 * s, (2.6 + 5.0 * spike) * s, 0.75 * s, 2.1 * s, -1.6 * s * spike, seed + 3)
+    if not sides:
+        return
+    for side in (-1, 1):
+        reach = own.uniform(3.6, 4.8)
+        path = [(x + side * 1.4 * s, 1.7 * s, z), (x + side * 2.8 * s, 2.45 * s, z - 0.2 * s),
+                (x + side * reach * s, 2.7 * s, z - 0.7 * s)]
+        lb.sweep(m, path, [0.62 * s, 0.42 * s, 0.2 * s], 6, "bone", rng=own)
+
+
+def rib(p, x0, y0, z, side, reach, rise, seed, whole=1.0, thick=0.7, mat="bone"):
+    """A rib from the spine (x0, y0) out and down to the salt, `reach` to the side. `whole` < 1: broken off."""
+    own = np.random.RandomState(seed)
+    path, radii = [], []
+    n = 12
+    for i in range(n + 1):
+        t = i / n * whole
+        x = x0 + side * reach * math.sin(t * math.pi * 0.5) ** 0.9
+        y = y0 * (1.0 - t) - 0.5 * t + rise * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.8 * (1.0 - 0.3 * t)
+        path.append((x, y, z + own.uniform(-0.08, 0.08) - 0.9 * t * t))
+        radii.append(thick * (1.0 - 0.45 * t))
+    lb.sweep(p.aerial, path, radii, 6, mat, rng=own)
+    if whole >= 1.0:
+        fx, fz = path[-2][0], path[-2][2]
+        core(p, fx, fz, thick * 1.5, thick * 1.5, -0.1, 1.7, mat)
+        drift(p.aerial, fx, fz, 1.5, 1.2, 0.34, seed + 40)
+
+
+def spine_piece(f, p):
+    for n, z in enumerate((-5.0, 5.0)):
+        vertebra(p, 0.0, z, 1.0, 310 + n, spike=(1.0, 0.8)[n])
+    for n, z in enumerate((0.0, 9.2, -9.2)):
+        drum = [(0.0, 0.85, z - 0.7), (0.0, 0.85, z + 0.7)]
+        lb.sweep(p.aerial, drum, [0.75, 0.75], 8, "bone")
+    drift(p.aerial, 0.6, -5.0, 3.2, 2.6, 0.4, 311)
+    drift(p.aerial, -0.5, 5.2, 3.0, 2.4, 0.45, 312)
+    return np.zeros_like(f.X)
+
+
+def spine_low(f, p):
+    """A stretch where the blades are broken off and the bones have slid apart: a way through."""
+    for n, (x, z, s) in enumerate(((-1.2, -6.0, 0.85), (1.3, 6.5, 0.75))):
+        vertebra(p, x, z, s, 320 + n, spike=0.12, sides=n == 0)
+    chunk(p.aerial, 1.8, 0.35, -0.6, 3.4, 0.7, 1.3, 0.7, 321, "bone", tilt=0.25)
+    chunk(p.aerial, -2.4, 0.2, 2.2, 1.6, 0.5, 0.8, -0.9, 322, "bone", tilt=-0.2)
+    drift(p.aerial, -1.2, -6.0, 2.9, 2.3, 0.45, 323)
+    drift(p.aerial, 1.3, 6.5, 2.6, 2.2, 0.4, 324)
+    return np.zeros_like(f.X)
+
+
+def spine_ribs(f, p):
+    """The chest of the thing: the backbone in the middle, its ribs coming down to the salt on both sides."""
+    for n, z in enumerate((-5.0, 5.0)):
+        vertebra(p, 0.0, z, 1.15, 330 + n, spike=(0.9, 1.0)[n], sides=False)
+    own = np.random.RandomState(331)
+    for n, z in enumerate((-6.4, -1.4, 3.6, 8.2)):
+        for side in (-1, 1):
+            gone = (n * 2 + (side + 1) // 2) in (3, 6)
+            rib(p, side * 1.6, 3.0, z, side, own.uniform(9.4, 10.8), own.uniform(6.4, 8.6), 340 + n * 2 + side,
+                whole=0.55 if gone else 1.0, thick=0.72)
+    for n, z in enumerate((0.0, -9.3)):
+        lb.sweep(p.aerial, [(0.0, 1.0, z - 0.7), (0.0, 1.0, z + 0.7)], [0.85, 0.85], 8, "bone")
+    drift(p.aerial, 0.0, -5.0, 3.6, 3.0, 0.5, 332)
+    drift(p.aerial, 0.2, 5.0, 3.4, 2.8, 0.45, 333)
+    return np.zeros_like(f.X)
+
+
+def ribs_fallen(f, p):
+    """A few ribs of another, standing out of the salt as they fell."""
+    own = np.random.RandomState(351)
+    for n, (x, z, side, reach) in enumerate(((-6.0, -4.0, 1, 7.0), (-5.2, 0.5, 1, 8.4), (-4.4, 5.2, 1, 6.2))):
+        rib(p, x, 0.0, z, side, reach, own.uniform(4.0, 6.0), 352 + n, whole=(1.0, 0.72, 1.0)[n], thick=0.5)
+        core(p, x, z, 0.8, 0.8, -0.1, 1.4, "bone")
+    rib(p, 6.5, 0.3, 2.0, -1, 4.0, 2.2, 357, whole=0.8, thick=0.34)
+    chunk(p.aerial, 4.4, 0.3, -4.8, 3.2, 0.6, 0.9, 1.1, 358, "bone", tilt=0.3)
+    drift(p.aerial, -5.3, 0.6, 2.0, 6.4, 0.35, 359)
+    return np.zeros_like(f.X)
+
+
+def skull(f, p):
+    """The head the backbone ends in: half sunk, its jaw full of salt, as big as a house."""
+    b = ground_block((-8.0, -13.0, -0.8), (8.0, 13.0, 11.0), 0.2)
+    b.melt([st.ball((0.0, -3.0, 3.6), (4.3, 5.0, 3.9))])
+    b.melt(st.root([(0.0, -1.0, 3.6, 3.2), (0.0, 3.6, 2.9, 2.35), (0.0, 7.8, 2.0, 1.7), (0.0, 10.4, 1.3, 1.15)], 4), 1.0)
+    for s in (-1.0, 1.0):
+        # The rim of the eye, the cheek, the crest swept back.
+        b.melt(st.root([(s * 0.5, 3.0, 5.1, 0.7), (s * 2.6, 1.6, 6.0, 0.95), (s * 3.9, -0.4, 4.8, 0.85),
+                        (s * 3.5, 0.6, 2.6, 0.8), (s * 1.9, 3.4, 2.2, 0.6)], 4), 0.5)
+        b.melt(st.root([(s * 2.4, -4.0, 6.2, 1.25), (s * 4.0, -7.6, 7.4, 0.8), (s * 4.8, -11.2, 8.4, 0.22)], 4), 0.6)
+        b.melt(st.root([(s * 3.0, -3.6, 1.6, 1.3), (s * 3.3, 1.4, 0.7, 0.8), (s * 1.9, 6.4, 0.3, 0.6),
+                        (s * 0.6, 10.0, 0.2, 0.5)], 4), 0.3)
+        b.cut([st.ball((s * 3.0, 1.3, 4.1), (1.6, 1.7, 1.45))], 0.35)
+        b.cut([st.ball((s * 4.4, -3.6, 3.9), (1.5, 2.1, 1.7))], 0.6)
+        b.cut([st.ball((s * 0.75, 9.9, 2.3), (0.45, 0.8, 0.5))], 0.15)
+    b.cut([st.slab((0.0, 7.2, 0.85), (1.05, 4.4, 0.32), (6, 0, 0))], 0.3)
+    for s in (-1.0, 1.0):
+        for n, y in enumerate((3.4, 4.7, 6.0, 7.3, 8.5, 9.5)):
+            wide = 2.25 - 0.2 * n
+            high = 1.75 - 0.15 * n
+            b.melt([st.limb((s * wide, y, high), (s * wide * 0.96, y + 0.25, high - 1.15 + 0.06 * n), 0.34 - 0.02 * n, 0.05)], 0.06)
+    b.crack((0.6, -2.0, 7.0), (1.0, 0.35, 0.1), wide=0.14, deep=0.7, wander=0.7, seed=3, size=1.6)
+    b.crack((-1.5, 4.0, 3.0), (0.2, 1.0, 0.5), wide=0.09, deep=0.45, wander=0.5, seed=8, size=1.1)
+    b.chisel(260, size=1.4, depth=(0.04, 0.12), seed=5)
+    b.chips(50, (0.25, 0.6), seed=6)
+    b.d += 0.07 * b.noise(0.9, 11)
+    footing(b)
+    sculpted(p.aerial, b, 13000, "bone")
+    core(p, 0.0, 3.0, 6.2, 6.0, -0.1, 5.0, "bone")
+    core(p, 0.0, -4.0, 4.2, 7.0, -0.1, 2.6, "bone")
+    core(p, 0.0, -9.0, 2.2, 3.0, -0.1, 1.4, "bone")
+    for n, (x, z, rx, rz, h) in enumerate(((-3.0, 2.0, 3.4, 5.0, 0.55), (3.4, 4.0, 3.0, 4.2, 0.45), (0.0, -9.6, 3.4, 2.6, 0.4))):
+        drift(p.aerial, x, z, rx, rz, h, 360 + n)
+    return np.zeros_like(f.X)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# The works of the ancients, standing out of the salt to the waist
+# ---------------------------------------------------------------------------------------------------------
+
+def colossus(f, p):
+    """One of them, waist deep: the head bowed, one hand laid on the salt, the other arm broken off."""
+    b = ground_block((-10.5, -5.5, -0.8), (10.5, 10.5, 18.5), 0.22)
+    b.melt(st.root([(0.0, -0.2, -1.0, 3.2), (0.0, 0.0, 3.0, 2.7), (0.0, 0.2, 6.0, 3.0), (0.0, 0.3, 8.4, 3.4)], 4), 0.6)
+    b.melt([st.ball((0.0, 0.3, 8.8), (4.8, 2.7, 3.0))], 1.0)
+    for s in (-1.0, 1.0):
+        b.melt([st.limb((s * 1.6, 0.1, 10.6), (s * 5.4, 0.0, 10.2), 1.7, 1.55)], 0.8)
+        b.cut([st.ball((s * 2.4, 3.6, 7.4), (2.0, 1.2, 0.5), (0, s * 12, 0))], 0.4)
+    # The arm that holds it up: upper arm, forearm, the hand spread on the salt.
+    b.melt(st.root([(5.4, 0.0, 10.2, 1.55), (6.9, 0.6, 7.6, 1.25), (7.5, 1.7, 4.9, 1.15)], 4), 0.4)
+    b.melt(st.root([(7.5, 1.7, 4.9, 1.2), (7.0, 4.0, 2.6, 0.95), (6.4, 6.2, 0.9, 0.75)], 4), 0.3)
+    b.melt([st.slab((6.2, 7.0, 0.45), (1.3, 1.1, 0.42), (0, 0, 10), soft=0.25)], 0.25)
+    for n, x in enumerate((5.2, 5.9, 6.6, 7.3)):
+        b.melt([st.limb((x, 7.6, 0.5), (x - 0.1 * (n - 1.5), 9.5 - 0.15 * abs(n - 1.5), 0.15), 0.36, 0.24)], 0.06)
+    # The other, gone below the elbow.
+    b.melt(st.root([(-5.4, 0.0, 10.2, 1.55), (-7.0, 0.3, 7.8, 1.25), (-7.6, 0.9, 6.0, 1.2)], 4), 0.4)
+    b.cut([st.rock((-8.0, 1.3, 4.6), (2.1, 2.1, 1.7), 21)], 0.05)
+    # The neck, the head bowed over, the hood of stone that falls to the shoulders.
+    b.melt([st.limb((0.0, 0.2, 11.0), (0.0, 1.0, 13.0), 1.25, 1.05)], 0.3)
+    b.melt([st.ball((0.0, 1.5, 14.1), (1.75, 1.9, 2.3), (-20, 0, 0))], 0.25)
+    hood = st.ball((0.0, 0.7, 14.5), (2.55, 2.6, 2.85), (-14, 0, 0))
+    b.melt([hood], 0.15)
+    for s in (-1.0, 1.0):
+        b.melt(st.root([(s * 1.9, 0.6, 14.2, 0.9), (s * 2.5, 0.5, 12.2, 0.8), (s * 2.9, 0.4, 10.9, 0.55)], 4), 0.3)
+    b.cut([st.ball((0.0, 3.5, 13.6), (1.55, 1.7, 2.05), (-20, 0, 0))], 0.12)
+    b.melt([st.ball((0.0, 1.85, 13.75), (1.35, 1.35, 1.9), (-20, 0, 0))], 0.08)
+    # The face: brow, nose, closed eyes, a shut mouth.
+    b.melt(st.root([(-1.0, 2.75, 14.3, 0.22), (0.0, 3.1, 14.45, 0.3), (1.0, 2.75, 14.3, 0.22)], 4), 0.12)
+    b.melt([st.limb((0.0, 3.15, 14.25), (0.0, 3.4, 13.3), 0.16, 0.27)], 0.14)
+    for s in (-1.0, 1.0):
+        b.cut([st.ball((s * 0.62, 3.2, 13.9), (0.42, 0.32, 0.26))], 0.1)
+        b.melt([st.ball((s * 0.6, 2.86, 13.86), (0.34, 0.26, 0.17))], 0.04)
+    b.cut([st.limb((-0.55, 3.05, 12.72), (0.55, 3.05, 12.72), 0.07, 0.07)], 0.06)
+    # A collar, a band under the chest, and what the years have split.
+    for n in range(13):
+        a = math.pi * (0.1 + 0.8 * n / 12.0)
+        b.melt([st.slab((math.cos(a) * 3.0, 0.5 + math.sin(a) * 2.45, 10.55 - math.sin(a) * 1.35), (0.34, 0.2, 0.52),
+                        (-16, 0, math.degrees(a) - 90.0), soft=0.08)], 0.05)
+    b.cut([st.limb((-3.4, 2.5, 5.2), (0.0, 3.35, 4.7), 0.16, 0.16), st.limb((0.0, 3.35, 4.7), (3.4, 2.5, 5.2), 0.16, 0.16)], 0.08)
+    b.crack((1.2, 0.0, 8.0), (1.0, 0.1, 0.42), wide=0.18, deep=0.9, wander=0.8, seed=13, size=1.8)
+    b.crack((-2.0, 0.0, 3.0), (0.3, 0.1, 1.0), wide=0.11, deep=0.5, wander=0.5, seed=17, size=1.2)
+    b.chisel(380, size=1.5, depth=(0.04, 0.14), seed=23)
+    b.chips(80, (0.3, 0.75), seed=29)
+    footing(b)
+    sculpted(p.aerial, b, 17000, "native_stone")
+    core(p, 0.0, -0.1, 5.2, 3.6, -0.1, 7.0, "native_stone")
+    core(p, 7.2, -2.4, 1.6, 1.8, -0.1, 4.0, "native_stone")
+    core(p, 6.9, -4.6, 1.3, 2.2, -0.1, 2.0, "native_stone")
+    core(p, 6.2, -7.4, 2.6, 2.6, -0.1, 0.9, "native_stone")
+    # What fell from the broken arm.
+    chunk(p.aerial, -7.6, 0.8, -5.0, 2.4, 2.0, 4.4, 0.5, 371, "native_stone", tilt=0.16, chips=4)
+    core(p, -7.6, -5.0, 2.0, 2.6, -0.1, 1.6, "native_stone")
+    chunk(p.aerial, -5.2, 0.4, -8.4, 1.6, 1.0, 1.4, 1.3, 372, "native_stone", tilt=-0.35, chips=3)
+    for n, (x, z, rx, rz, h) in enumerate(((0.0, 0.0, 6.0, 4.8, 0.55), (6.4, -6.0, 3.0, 4.2, 0.3), (-7.4, -5.2, 2.8, 3.6, 0.45),
+                                           (-4.0, 2.6, 3.4, 2.6, 0.4))):
+        drift(p.aerial, x, z, rx, rz, h, 373 + n)
+    return np.zeros_like(f.X)
+
+
+def head(f, p):
+    """A head as high as a house, sunk to the lips and tipped, its eyes shut."""
+    b = ground_block((-7.5, -7.5, -0.8), (7.5, 7.5, 11.0), 0.18)
+    tip = (-9, 20, 0)
+    turn = st.turned(tip)
+    foot = np.array((0.0, 0.0, 2.2))
+
+    def at(x, y, z):
+        return tuple(foot + turn @ np.array((x, y, z), float))
+
+    b.melt([st.ball(at(0, 0, 1.4), (3.6, 4.0, 5.2), tip)])
+    b.melt([st.ball(at(0, 1.2, 0.2), (3.1, 3.3, 3.6), tip)], 0.8)
+    b.melt(st.root([(*at(-3.2, 2.0, 3.6), 0.6), (*at(-1.6, 3.7, 4.1), 0.75), (*at(0.0, 3.95, 3.8), 0.7),
+                    (*at(1.6, 3.7, 4.1), 0.75), (*at(3.2, 2.0, 3.6), 0.6)], 4), 0.45)
+    b.melt([st.limb(at(0, 4.0, 3.6), at(0, 4.9, 1.2), 0.42, 0.72)], 0.35)
+    for s in (-1.0, 1.0):
+        b.cut([st.ball(at(s * 1.6, 4.1, 2.7), (1.15, 0.8, 0.72), tip)], 0.25)
+        b.melt([st.ball(at(s * 1.55, 3.25, 2.6), (0.95, 0.75, 0.5), tip)], 0.1)
+        b.cut([st.limb(at(s * 0.75, 4.1, 2.42), at(s * 2.4, 3.6, 2.55), 0.08, 0.06)], 0.05)
+        b.melt([st.ball(at(s * 0.45, 4.35, 1.15), (0.36, 0.36, 0.3), tip)], 0.12)
+    b.melt(st.root([(*at(-1.3, 3.75, -0.1), 0.28), (*at(0.0, 4.3, 0.15), 0.45), (*at(1.3, 3.75, -0.1), 0.28)], 4), 0.2)
+    b.cut([st.limb(at(-1.45, 4.3, -0.32), at(1.45, 4.3, -0.32), 0.12, 0.12)], 0.1)
+    # A band over the brow, the crown broken open.
+    for n in range(15):
+        a = math.pi * (-0.05 + 1.1 * n / 14.0)
+        b.melt([st.slab(at(math.cos(a) * 3.45, math.sin(a) * 3.75, 5.0), (0.34, 0.34, 0.55), (-9, 20, math.degrees(a) - 90.0),
+                        soft=0.1)], 0.05)
+    b.cut([st.rock(at(1.8, -0.6, 7.0), (3.2, 3.0, 2.0), 31)], 0.08)
+    b.crack(at(0.9, 0.0, 3.0), tuple(turn @ np.array((1.0, 0.15, 0.3))), wide=0.14, deep=0.8, wander=0.7, seed=33, size=1.5)
+    b.chisel(300, size=1.2, depth=(0.03, 0.11), seed=35)
+    b.chips(60, (0.25, 0.6), seed=37)
+    footing(b)
+    sculpted(p.aerial, b, 14000, "native_stone")
+    core(p, 0.6, 0.0, 5.6, 5.8, -0.1, 5.0, "native_stone")
+    for n, (x, z, rx, rz, h) in enumerate(((0.0, 0.0, 6.6, 6.4, 0.6), (-3.4, -3.0, 3.6, 2.8, 0.45), (4.6, 2.4, 2.8, 3.4, 0.35))):
+        drift(p.aerial, x, z, rx, rz, h, 381 + n)
+    chunk(p.aerial, 7.0, 0.5, -5.6, 2.6, 1.4, 1.8, 0.4, 385, "native_stone", tilt=0.4, chips=4)
+    core(p, 7.0, -5.6, 1.8, 1.4, -0.1, 1.0, "native_stone")
+    return np.zeros_like(f.X)
+
+
+def hand(f, p):
+    """A hand as tall as a tower, held up out of the salt."""
+    b = ground_block((-6.5, -4.5, -0.8), (6.5, 7.0, 13.5), 0.17)
+    b.melt(st.root([(0.0, 0.0, -1.0, 2.2), (0.0, 0.0, 2.0, 1.85), (0.0, 0.2, 4.2, 1.7)], 4), 0.4)
+    b.melt([st.ball((0.0, 0.35, 5.9), (2.45, 1.15, 2.2))], 0.8)
+    fingers = (
+        [(-1.65, 0.3, 6.8, 0.7), (-2.1, 0.5, 8.6, 0.6), (-2.35, 1.3, 9.9, 0.52), (-2.45, 2.4, 10.2, 0.36)],
+        [(-0.55, 0.3, 7.2, 0.76), (-0.7, 0.3, 9.6, 0.64), (-0.75, 0.7, 11.4, 0.54), (-0.8, 1.6, 12.4, 0.38)],
+        [(0.6, 0.3, 7.2, 0.74), (0.75, 0.2, 9.4, 0.64), (0.85, 0.3, 11.2, 0.54), (0.9, 0.9, 12.3, 0.4)],
+        [(1.75, 0.3, 6.8, 0.68), (2.25, 0.4, 8.3, 0.56), (2.6, 1.2, 9.4, 0.48), (2.7, 2.3, 9.5, 0.34)],
+    )
+    for n, line in enumerate(fingers):
+        b.melt(st.root(line, 4), 0.14)
+        for k in (1, 2):
+            x, y, z, r = line[k]
+            b.melt([st.ball((x, y, z), (r * 1.18, r * 1.18, r * 0.75))], 0.08)
+            b.cut([st.limb((x - r, y + r * 1.02, z + 0.28), (x + r, y + r * 1.02, z + 0.28), 0.07, 0.07)], 0.06)
+    b.melt(st.root([(1.5, 0.7, 4.6, 0.95), (3.3, 1.5, 5.7, 0.72), (3.9, 2.4, 7.0, 0.55), (3.8, 3.1, 7.9, 0.4)], 4), 0.35)
+    b.cut([st.ball((0.0, 1.9, 5.9), (1.6, 0.6, 1.7))], 0.5)
+    b.crack((0.0, 0.0, 3.6), (0.15, 0.2, 1.0), wide=0.12, deep=0.6, wander=0.45, seed=41, size=1.0)
+    b.chisel(220, size=0.9, depth=(0.025, 0.09), seed=43)
+    b.chips(40, (0.2, 0.45), seed=47)
+    footing(b)
+    sculpted(p.aerial, b, 9000, "native_stone")
+    core(p, 0.0, -0.1, 3.0, 2.8, -0.1, 5.6, "native_stone")
+    for n, (x, z, rx, rz, h) in enumerate(((0.0, 0.0, 4.2, 3.6, 0.55), (3.2, 2.6, 2.6, 2.2, 0.35))):
+        drift(p.aerial, x, z, rx, rz, h, 391 + n)
+    return np.zeros_like(f.X)
+
+
+def great_ring(f, p):
+    """A ring as wide as a square, sunk past its middle and leaning: the way goes through it."""
+    radius, lean = 12.0, 0.22
+    pts = []
+    for i in range(25):
+        a = math.pi * (-0.09 + 1.18 * i / 24.0)
+        y = math.sin(a) * radius
+        pts.append((math.cos(a) * radius, y * math.cos(lean) + 0.4, y * math.sin(lean)))
+    lb.segmented(p.aerial, pts, [1.35] * len(pts), "native_stone", 401)
+    inner = []
+    for i in range(19):
+        a = math.pi * (0.04 + 0.72 * i / 18.0)
+        y = math.sin(a) * (radius - 2.4)
+        inner.append((math.cos(a) * (radius - 2.4), y * math.cos(lean) + 0.4, y * math.sin(lean)))
+    lb.sweep(p.aerial, inner, [0.34] * len(inner), 6, "native_metal")
+    for side in (-1, 1):
+        core(p, side * 11.7, -0.1, 2.2, 2.4, -0.1, 3.2, "native_stone")
+        drift(p.aerial, side * 11.7, 0.0, 3.4, 3.0, 0.55, 402 + side)
+    chunk(p.aerial, -3.4, 0.55, 6.4, 3.6, 1.5, 2.0, 0.35, 404, "native_stone", tilt=0.3, chips=4)
+    core(p, -3.4, 6.4, 2.4, 1.6, -0.1, 0.95, "native_stone")
+    return np.zeros_like(f.X)
+
+
+def column(p, x, z, top, seed, fallen=False):
+    """A round column of the ancients, drum on drum."""
+    own = np.random.RandomState(seed)
+    core(p, x, z, 1.5, 1.5, -0.1, min(top, 3.4), "native_stone", inset=0.05)
+    y, n = -0.1, 0
+    while y < top - 0.3:
+        high = min(own.uniform(1.3, 1.9), top - y)
+        r = 0.98 - 0.012 * y
+        ox, oz = own.uniform(-0.07, 0.07), own.uniform(-0.07, 0.07)
+        ring = [[(x + ox + r * k * math.cos(2 * math.pi * i / 10), yy, z + oz + r * k * math.sin(2 * math.pi * i / 10))
+                 for i in range(10)] for yy, k in ((y + 0.02, 0.94), (y + 0.16, 1.0), (y + high - 0.16, 0.98), (y + high - 0.02, 0.9))]
+        if y + high >= top - 0.3:
+            faces = lb.chip(lb.prism([ring[0], ring[1], ring[2], ring[3]]), own, 0.7, 2, up=1.0)
+            lb.add_solid(p.aerial, faces, "native_stone", own, own.uniform(0.92, 1.05))
+        else:
+            lb.loft(p.aerial, ring, "native_stone", own, own.uniform(0.9, 1.06), bottom=False)
+        y += high
+        n += 1
+
+
+def colonnade(f, p):
+    """Two rows of columns sunk to half their height, a lintel still on two of them."""
+    tops = {(-6.0, -4.0): 6.4, (-2.0, -4.0): 6.4, (2.0, -4.0): 4.1, (6.0, -4.0): 2.2,
+            (-6.0, 4.0): 3.0, (-2.0, 4.0): 5.1, (2.0, 4.0): 6.4, (6.0, 4.0): 6.4}
+    for n, ((x, z), top) in enumerate(sorted(tops.items())):
+        column(p, x, z, top, 410 + n)
+        drift(p.aerial, x, z, 1.9, 1.7, 0.3, 420 + n)
+    for x, z, yaw in ((-4.0, -4.0, 0.0), (4.0, 4.0, 0.0)):
+        chunk(p.aerial, x, 6.95, z, 5.8, 1.1, 1.8, yaw, 430 + int(z), "native_stone", chips=3)
+    # One drum lies where it rolled.
+    lb.sweep(p.aerial, [(5.2, 0.55, -0.9), (7.4, 0.55, 0.3)], [0.95, 0.95], 10, "native_stone")
+    core(p, 6.3, -0.3, 1.8, 1.6, -0.1, 0.9, "native_stone")
+    return np.zeros_like(f.X)
+
+
+def steps(f, p):
+    """A stepped platform, all but its upper courses under the salt: the only height for a long way round."""
+    top = 0.0
+    for n in range(8):
+        half_x, half_z = 11.0 - 1.05 * n, 8.0 - 0.8 * n
+        if half_z < 2.0:
+            break
+        top = 0.5 * (n + 1)
+        p.solid_box(0.0, 0.0, half_x * 2, half_z * 2, top - 0.55, top, "native_stone", bevel=0.05, worn=False)
+    p.lookouts.append((2.2, 0.8, top))
+    core(p, 0.0, -0.4, 1.1, 1.1, top - 0.05, top + 3.4, "native_stone")
+    chunk(p.aerial, 0.0, top + 3.9, -0.4, 1.2, 1.4, 1.0, 0.4, 441, "native_stone", tilt=0.2, chips=3)
+    for n, (x, z, rx, rz, h) in enumerate(((-11.0, 2.0, 2.6, 6.0, 0.55), (10.6, -3.0, 2.8, 5.4, 0.5), (2.0, 8.2, 7.0, 2.2, 0.4))):
+        drift(p.aerial, x, z, rx, rz, h, 442 + n)
+    return np.zeros_like(f.X)
+
+
+def needle(f, p):
+    """A lone standing stone of the ancients, thin as a pin, seen from the far end of the waste."""
+    core(p, 0.0, 0.0, 2.0, 2.0, -0.1, 4.0, "native_stone")
+    own = np.random.RandomState(451)
+    rings = []
+    for y, half, ox in ((-0.1, 1.08, 0.0), (6.0, 0.86, 0.14), (12.0, 0.62, 0.3), (15.4, 0.42, 0.4)):
+        rings.append(lb.cut_rect(ox - half, ox + half, -half, half, half * 0.45, y))
+    lb.add_solid(p.aerial, lb.chip(lb.prism(rings), own, 1.1, 2, up=1.0), "native_stone", own)
+    for y in (4.4, 10.2):
+        lb.add_solid(p.aerial, lb.prism([lb.cut_rect(-1.15 + y * 0.03, 1.15 - y * 0.012, -1.15 + y * 0.03, 1.15 - y * 0.03, 0.4, yy)
+                                         for yy in (y, y + 0.35)]), "native_metal", own)
+    drift(p.aerial, 0.0, 0.0, 2.8, 2.4, 0.5, 452)
+    return np.zeros_like(f.X)
+
+
+def cut_blocks(f, p):
+    """Dressed blocks from something that stood here: low cover."""
+    for n, (x, z, sx, sz, h) in enumerate(((-1.8, -1.2, 2.8, 1.8, 1.7), (1.6, 1.4, 1.8, 1.8, 1.1), (2.4, -2.2, 1.2, 1.4, 0.55),
+                                           (-2.6, 2.6, 1.4, 1.2, 0.8))):
+        p.solid_box(x, z, sx, sz, -0.1, h, "native_stone", bevel=0.14, worn=n != 1)
+        drift(p.aerial, x, z, sx * 0.95, sz * 0.95, 0.24, 461 + n)
+    chunk(p.aerial, -0.2, 1.95, -1.4, 1.8, 0.7, 1.2, 0.5, 466, "native_stone", tilt=0.2)
+    return np.zeros_like(f.X)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# The salt itself
+# ---------------------------------------------------------------------------------------------------------
+
+def salt_mass(p, x, z, half_x, half_z, top, seed, peak=0.0):
+    """A block of old salt in beds: solid to `top`, and a broken crag above it if `peak` is higher."""
+    core(p, x, z, half_x * 2, half_z * 2, -0.1, top, "rock", inset=0.14)
+    own = np.random.RandomState(seed)
+    # Ledges of the beds standing out of its sides.
+    y = own.uniform(0.35, 0.6)
+    while y < top - 0.35:
+        ring = [lb.cut_rect(x - half_x * k, x + half_x * k, z - half_z * k, z + half_z * k, min(half_x, half_z) * 0.6, yy)
+                for yy, k in ((y, 0.99), (y + 0.1, 1.09), (y + 0.24, 1.07), (y + 0.3, 0.98))]
+        lb.loft(p.aerial, ring, "rock", own, own.uniform(0.95, 1.12), bottom=True)
+        y += own.uniform(0.7, 1.1)
+    if peak > top:
+        lb.rock_mass(p.aerial, x, z, top - 0.4, peak, half_x * 0.72, half_z * 0.72, half_x * 0.24, half_z * 0.24, seed + 5,
+                     "rock", columns=5)
+
+
+def ridge(f, p):
+    """A spine of old salt rock: something to put at your back, and a ledge to climb to."""
+    salt_mass(p, -4.6, -2.0, 3.0, 2.2, 3.4, 501, peak=8.6)
+    salt_mass(p, 0.4, 0.2, 2.8, 1.9, 2.2, 502)
+    salt_mass(p, 4.6, 2.6, 2.6, 1.8, 3.0, 503, peak=6.4)
+    salt_mass(p, 0.8, 3.0, 1.5, 1.2, 1.0, 504)
+    salt_mass(p, -7.4, 0.6, 1.3, 1.1, 1.1, 505)
+    drift(p.aerial, -3.0, -1.0, 6.4, 3.8, 0.5, 506, 0.35)
+    drift(p.aerial, 3.8, 2.6, 5.0, 3.4, 0.45, 507, 0.35)
+    plates_of_crust(p, ((-8.0, -4.6, 2.0, 1.0, 0.4), (7.6, 0.2, 2.2, 1.1, 1.3), (-1.4, 6.6, 1.8, 0.8, -0.3)), 508)
+    return np.zeros_like(f.X)
+
+
+def ridge_long(f, p):
+    """The longer one: a wall with one gap in it."""
+    salt_mass(p, -10.4, 1.2, 2.6, 2.0, 2.4, 511, peak=5.0)
+    salt_mass(p, -5.6, 0.0, 2.8, 2.2, 3.6, 512, peak=9.8)
+    salt_mass(p, -1.2, -1.2, 2.0, 1.6, 1.2, 513)
+    salt_mass(p, 6.4, -0.4, 3.0, 2.0, 2.6, 514, peak=7.2)
+    salt_mass(p, 10.8, 1.8, 2.0, 1.6, 1.2, 515)
+    drift(p.aerial, -7.0, 0.4, 7.4, 3.6, 0.5, 516, -0.1)
+    drift(p.aerial, 7.4, 0.2, 6.2, 3.2, 0.45, 517, 0.2)
+    plates_of_crust(p, ((2.0, -3.4, 2.4, 1.1, 0.2), (-12.4, -2.6, 1.8, 0.9, -0.6), (3.0, 4.2, 2.0, 0.8, 0.8)), 518)
+    return np.zeros_like(f.X)
+
+
+def spires_a(f, p):
+    salt_mass(p, -0.8, -0.4, 1.5, 1.4, 2.6, 521, peak=10.5)
+    salt_mass(p, 1.8, 1.5, 1.0, 1.0, 1.1, 522, peak=4.6)
+    salt_mass(p, -2.6, 2.2, 0.7, 0.7, 0.6, 523)
+    drift(p.aerial, 0.0, 0.4, 4.0, 3.4, 0.45, 524)
+    return np.zeros_like(f.X)
+
+
+def spires_b(f, p):
+    salt_mass(p, 1.2, -1.4, 1.2, 1.2, 2.0, 531, peak=7.8)
+    salt_mass(p, -1.6, 0.8, 1.3, 1.1, 1.8, 532, peak=6.0)
+    salt_mass(p, 1.0, 2.6, 0.8, 0.8, 1.0, 533)
+    drift(p.aerial, -0.2, 0.4, 3.8, 3.8, 0.4, 534)
+    plates_of_crust(p, ((-3.4, -2.8, 1.6, 0.8, 0.9),), 535)
+    return np.zeros_like(f.X)
+
+
+def spires_wide(f, p):
+    """A stand of needles with ways between them."""
+    own = np.random.RandomState(541)
+    for n, (x, z) in enumerate(((-5.4, -4.2), (1.4, -5.6), (5.8, -0.8), (-1.2, 0.6), (-6.2, 4.6), (3.2, 5.4))):
+        size = own.uniform(0.9, 1.6)
+        salt_mass(p, x, z, size, size * own.uniform(0.8, 1.1), own.uniform(1.2, 3.0), 542 + n,
+                  peak=own.uniform(5.0, 12.0) if n != 3 else 0.0)
+        drift(p.aerial, x, z, size * 2.4, size * 2.2, 0.36, 550 + n)
+    return np.zeros_like(f.X)
+
+
+def crust_plates(f, p):
+    """Where the crust has buckled: slabs on edge, nothing more than knee and shoulder high."""
+    salt_mass(p, -1.6, -1.0, 1.4, 0.8, 1.2, 561)
+    salt_mass(p, 2.0, 1.6, 1.0, 1.2, 0.7, 562)
+    plates_of_crust(p, ((-2.0, -1.2, 3.4, 1.5, 0.1), (1.8, 1.4, 2.8, 1.2, 1.7), (-2.6, 2.4, 2.2, 0.9, -0.7),
+                        (2.8, -2.6, 2.0, 1.0, 0.8), (0.2, 0.4, 2.4, 0.7, -1.3)), 563)
+    return np.zeros_like(f.X)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# What the ancients laid out for the plates and what they shut
+# ---------------------------------------------------------------------------------------------------------
+
+def court(f, p):
+    """The paved round about the sealed work: a ring of stumps, two gaps of it wide, the middle bare."""
+    own = np.random.RandomState(601)
+    for i in range(14):
+        a = 2 * math.pi * (i + 0.5) / 14
+        x, z = math.cos(a) * 12.4, math.sin(a) * 12.4
+        if i in (2, 9):
+            continue
+        high = own.uniform(0.9, 2.6)
+        core(p, x, z, 1.5, 1.5, -0.1, high, "native_stone")
+        chunk(p.aerial, x * 1.01, high + 0.2, z * 1.01, 1.5, 0.5, 1.5, a, 602 + i, "native_stone", tilt=own.uniform(-0.2, 0.2))
+        drift(p.aerial, x, z, 1.8, 1.8, 0.3, 620 + i)
+    for i in range(28):
+        a = 2 * math.pi * i / 28
+        chunk(p.aerial, math.cos(a) * 9.2, 0.02, math.sin(a) * 9.2, 2.0, 0.14, 1.1, a + math.pi / 2, 640 + i, "native_stone", chips=1)
+    for i in range(8):
+        a = 2 * math.pi * i / 8 + 0.2
+        chunk(p.aerial, math.cos(a) * 6.4, 0.01, math.sin(a) * 6.4, 2.6, 0.1, 0.5, a, 670 + i, "native_metal", chips=1)
+    return np.zeros_like(f.X)
+
+
+def plate_site(f, p):
+    """Round a plate: a few paving stones and two low stones at its sides."""
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        chunk(p.aerial, math.cos(a) * 3.0, 0.02, math.sin(a) * 3.0, 1.45, 0.14, 0.8, a + math.pi / 2, 680 + i, "native_stone", chips=1)
+    for side in (-1, 1):
+        # Two standing stones: what their carving shows of the plate is drawn by the game (salt_seal_view.gd).
+        core(p, side * 3.4, 0.0, 0.8, 1.3, -0.1, 4.6, "native_stone", inset=0.08)
+        chunk(p.aerial, side * 3.4, 4.85, 0.0, 1.0, 0.45, 1.6, 0.0, 696 + side, "native_stone", tilt=0.1 * side)
+        drift(p.aerial, side * 3.4, 0.0, 1.3, 1.9, 0.22, 690 + side)
+    return np.zeros_like(f.X)
+
+
+def catalogue():
+    add = lb.add
+    add("sw_skull", (3, 3), 1.0, ["mega", "salt_skull"], skull)
+    add("sw_spine", (1, 2), 1.0, ["structure", "salt_spine"], spine_piece)
+    add("sw_spine_low", (1, 2), 1.0, ["structure", "salt_spine_low"], spine_low)
+    add("sw_spine_ribs", (3, 2), 1.0, ["mega", "salt_spine_ribs"], spine_ribs)
+    add("sw_ribs", (2, 2), 1.0, ["structure", "salt_ribs"], ribs_fallen)
+    add("sw_colossus", (3, 3), 1.0, ["mega", "salt_work", "salt_colossus"], colossus)
+    add("sw_head", (2, 2), 1.0, ["structure", "salt_work", "salt_head"], head)
+    add("sw_hand", (2, 2), 1.0, ["structure", "salt_work", "salt_hand"], hand)
+    add("sw_ring", (3, 3), 1.0, ["mega", "salt_work", "salt_ring"], great_ring)
+    add("sw_colonnade", (2, 2), 1.0, ["structure", "salt_colonnade"], colonnade)
+    add("sw_steps", (3, 3), 1.0, ["structure", "salt_steps"], steps)
+    add("sw_needle", (1, 1), 1.0, ["structure", "salt_needle"], needle)
+    add("sw_blocks", (1, 1), 1.0, ["rocks", "salt_small"], cut_blocks)
+    add("sw_ridge", (2, 2), 1.0, ["rocks", "salt_ridge"], ridge)
+    add("sw_ridge_long", (3, 2), 1.0, ["rocks", "salt_ridge"], ridge_long)
+    add("sw_spires_a", (1, 1), 1.0, ["rocks", "salt_spires"], spires_a)
+    add("sw_spires_b", (1, 1), 1.0, ["rocks", "salt_spires"], spires_b)
+    add("sw_spires_wide", (2, 2), 1.0, ["rocks", "salt_stand"], spires_wide)
+    add("sw_crust", (1, 1), 1.0, ["rocks", "salt_small"], crust_plates)
+    add("sw_court", (3, 3), 1.0, ["structure", "salt_court"], court)
+    add("sw_plate", (1, 1), 1.0, ["structure", "salt_plate"], plate_site)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Small things lying about, and what stands on the far side of the world
+# ---------------------------------------------------------------------------------------------------------
+
+def crystals(seed, count, high, spread):
+    """A tuft of salt crystals."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for n in range(count):
+        a = rng.uniform(0, 2 * math.pi)
+        off = 0.0 if n == 0 else rng.uniform(0.3, 1.0) * spread
+        x, z = off * math.cos(a), off * math.sin(a)
+        h = high * (1.0 if n == 0 else rng.uniform(0.35, 0.8))
+        r = h * rng.uniform(0.16, 0.26)
+        lean = rng.uniform(0.1, 0.5) * h
+        tip = m.vert((x + math.cos(a) * lean, h, z + math.sin(a) * lean), (0.93, 0.94, 0.95))
+        foot = [m.vert((x + r * math.cos(k * math.pi / 2 + a), 0.0, z + r * math.sin(k * math.pi / 2 + a)), (0.55, 0.58, 0.63))
+                for k in range(4)]
+        for k in range(4):
+            m.tri(foot[k], foot[(k + 1) % 4], tip, "scatter", rng.uniform(0.86, 1.0), (x, h * 0.3, z))
+    return m
+
+
+def shards(seed, count, size):
+    """Broken pieces of the crust lying flat, one edge lifted."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for n in range(count):
+        a = rng.uniform(0, 2 * math.pi)
+        off = 0.0 if n == 0 else rng.uniform(0.6, 1.4) * size
+        x, z = off * math.cos(a), off * math.sin(a)
+        lift = rng.uniform(0.04, 0.16)
+        pts = []
+        for k in range(4):
+            b = a + k * math.pi / 2 + rng.uniform(-0.3, 0.3)
+            r = size * rng.uniform(0.5, 1.0)
+            pts.append((x + r * math.cos(b), 0.012 + (lift if k == 0 else 0.0), z + r * math.sin(b)))
+        top = [m.vert(p, (0.8, 0.8, 0.8)) for p in pts]
+        low = [m.vert((p[0], p[1] - 0.04, p[2]), (0.52, 0.53, 0.55)) for p in pts]
+        m.quad(*top, "scatter", 1.0, (x, -1.0, z))
+        for k in range(4):
+            m.quad(low[k], low[(k + 1) % 4], top[(k + 1) % 4], top[k], "scatter", 1.0, (x, 0.0, z))
+    return m
+
+
+def bone_bits(seed, count, long):
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    pale = (0.62, 0.57, 0.47)
+    for n in range(count):
+        a = rng.uniform(0, math.pi)
+        x, z = rng.uniform(-0.35, 0.35) * n, rng.uniform(-0.35, 0.35) * n
+        half = long * rng.uniform(0.35, 0.6)
+        pts = [(x - half * math.cos(a), 0.05, z - half * math.sin(a)), (x, 0.08, z), (x + half * math.cos(a), 0.05, z + half * math.sin(a))]
+        lb.sweep(m, pts, [long * 0.14, long * 0.07, long * 0.11], 5, "scatter", col_fn=lambda *_: pale)
+    return m
+
+
+SCATTER = {
+    # The names are the game's kinds of scatter; here they are all things of the dead floor.
+    "flower": [("salt_bloom_a", lambda: crystals(701, 7, 0.16, 0.2)), ("salt_bloom_b", lambda: crystals(702, 5, 0.22, 0.14))],
+    "bush": [("salt_tuft_a", lambda: crystals(711, 9, 0.6, 0.34)), ("salt_tuft_b", lambda: crystals(712, 6, 0.85, 0.3))],
+    "pebble": [("salt_shards_a", lambda: shards(721, 3, 0.2)), ("salt_shards_b", lambda: shards(722, 5, 0.13))],
+    "debris": [("salt_bones", lambda: bone_bits(731, 3, 0.55)), ("salt_bone_one", lambda: bone_bits(732, 1, 0.9))],
+}
+
+
+def vista_backbone(seed, count, pitch, high):
+    """A backbone as long as a range of hills, far off."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    half = count * pitch / 2
+    for n in range(count):
+        x = -half + n * pitch
+        swell = 0.45 + 0.55 * math.sin(math.pi * (n + 0.5) / count)
+        r = high * 0.11 * swell
+        lb.sweep(m, [(x - pitch * 0.34, r, 0.0), (x + pitch * 0.34, r, 0.0)], [r * 1.15, r * 1.15], 6, "bone", rng=rng)
+        lb.sweep(m, [(x, r, 0.0), (x - pitch * 0.2, r + high * 0.3 * swell, 0.0), (x - pitch * 0.55, r + high * 0.46 * swell, 0.0)],
+                 [r * 0.5, r * 0.3, r * 0.1], 4, "bone", rng=rng)
+        if 2 < n < count - 3 and n % 2 == 0:
+            for side in (-1, 1):
+                path = [(x, r, side * r), (x, r + high * 0.62 * swell, side * high * 0.42 * swell),
+                        (x, high * 0.5 * swell, side * high * 0.8 * swell), (x, -4.0, side * high * 0.9 * swell)]
+                lb.sweep(m, path, [r * 0.5, r * 0.42, r * 0.3, r * 0.16], 5, "bone", rng=rng)
+    return m
+
+
+def vista_needles(seed, count, spread, hmin, hmax):
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for n in range(count):
+        x = (n - (count - 1) / 2) * spread + rng.uniform(-0.3, 0.3) * spread
+        z = rng.uniform(-0.8, 0.8) * spread
+        h = rng.uniform(hmin, hmax) * (1.0 if n == count // 2 else 0.65)
+        lb.sq_frustum(m, x, z, -4.0, h, h * 0.035, h * 0.008, "native_stone", rng=rng)
+    return m
+
+
+def vista_waist():
+    """One of the great figures, a mountain high, to the waist in the white: far off it is only a shape."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(741)
+    stone = "native_stone"
+    lb.frustum(m, 0, 0, -8, 190, 66, 78, 9, stone, rng=rng)
+    lb.frustum(m, 0, 0, 190, 270, 108, 92, 9, stone, rng=rng)
+    lb.frustum(m, 0, 18, 262, 320, 30, 24, 8, stone, rng=rng)
+    lb.icosphere(m, (0, 352, 34), 50, stone, rng, 1.2, 0.12)
+    for s, down in ((-1, 0.0), (1, 110.0)):
+        lb.sweep(m, [(s * 100, 260, 0), (s * 138, 170, 14), (s * 142, down, 62)], [30, 22, 16], 6, stone, rng=rng)
+    return m
+
+
+def vista_table(seed, length, high):
+    """A shore that was: a long flat-topped bluff of salt rock on the rim of the world."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    x = -length / 2
+    while x < length / 2:
+        wide = rng.uniform(0.1, 0.24) * length
+        h = high * rng.uniform(0.6, 1.0)
+        lb.sq_frustum(m, x + wide / 2, rng.uniform(-0.05, 0.05) * length, -6.0, h, wide * 0.62, wide * 0.5, "rock", rng=rng)
+        x += wide * rng.uniform(0.85, 1.05)
+    return m
+
+
+VISTA = [
+    ("backbone_a", lambda: vista_backbone(751, 22, 46.0, 150.0), {"min_distance": 700, "max_distance": 1800, "count": [1, 1]}),
+    ("backbone_b", lambda: vista_backbone(752, 16, 60.0, 190.0), {"min_distance": 1600, "max_distance": 3400, "count": [0, 1]}),
+    ("waist", vista_waist, {"min_distance": 1300, "max_distance": 2900, "count": [1, 1]}),
+    ("needles_a", lambda: vista_needles(753, 4, 70.0, 150.0, 340.0), {"min_distance": 700, "max_distance": 2200, "count": [1, 2]}),
+    ("needles_b", lambda: vista_needles(754, 2, 130.0, 220.0, 420.0), {"min_distance": 1400, "max_distance": 3600, "count": [1, 1]}),
+    ("shore_a", lambda: vista_table(755, 1500.0, 90.0), {"min_distance": 2400, "max_distance": 3900, "count": [2, 3]}),
+    ("shore_b", lambda: vista_table(756, 900.0, 60.0), {"min_distance": 2000, "max_distance": 3600, "count": [1, 2]}),
+]
+
+
+# ---------------------------------------------------------------------------------------------------------
+# What the game moves: the sealed work and a plate (mods/core/salt_seal_view.gd)
+# ---------------------------------------------------------------------------------------------------------
+
+def prop_shutter():
+    """One leaf of the sealed work: hinged at the origin, rising +y, its outer face at z = 0 and the rest inward."""
+    m = lb.Mesh()
+    own = np.random.RandomState(801)
+
+    def slab(y0, y1, w0, w1, z0, z1, seed, mat="native_stone", chips=2, tint=1.0):
+        r = np.random.RandomState(seed)
+        rings = [[(-w / 2, y, z0), (w / 2, y, z0), (w / 2, y, z1), (-w / 2, y, z1)] for y, w in ((y0, w0), (y1, w1))]
+        lb.add_solid(m, lb.chip(lb.prism(rings), r, 0.22, chips), mat, r, tint)
+
+    # The leaf, narrowing from 3.4 m to 1.1 m over 7.2 m, in three courses with a shadow line between.
+    widths = [(0.0, 3.4), (2.3, 2.7), (4.7, 1.95), (7.2, 1.1)]
+    for i, ((y0, w0), (y1, w1)) in enumerate(zip(widths, widths[1:])):
+        slab(y0, y1 - 0.1, w0, w1 + 0.05, -0.75, 0.0, 802 + i, chips=1, tint=1.0 - 0.04 * i)
+        slab(y1 - 0.14, y1 + 0.02, w1 - 0.2, w1 - 0.2, -0.6, -0.12, 806 + i, chips=0, tint=0.7)
+    # A rib up its middle and the socket of an eye on it.
+    slab(0.2, 6.6, 0.55, 0.28, -0.1, 0.22, 810, chips=2, tint=1.08)
+    ring = [(0.62 * math.cos(2 * math.pi * i / 10), 2.7 + 0.62 * math.sin(2 * math.pi * i / 10), 0.2) for i in range(10)]
+    lb.sweep(m, ring, [0.14] * 10, 6, "native_stone", closed=True, tint=1.1, rng=own)
+    lb.sweep(m, [(0.0, 2.7, -0.05), (0.0, 2.7, 0.2)], [0.5, 0.5], 10, "native_metal", rng=own)
+    return m
+
+
+def prop_floor():
+    """What the leaves stand on: a low eight-sided slab, a ring cut in it."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(821)
+    lb.frustum(m, 0, 0, -0.2, 0.14, 4.9, 4.6, 8, "native_stone", rot=math.pi / 8, rng=rng)
+    ring = [(2.3 * math.cos(2 * math.pi * i / 16), 0.15, 2.3 * math.sin(2 * math.pi * i / 16)) for i in range(16)]
+    lb.sweep(m, ring, [0.09] * 16, 4, "native_metal", closed=True, rng=rng)
+    return m
+
+
+def prop_plate():
+    """A pressure plate: a round stone in a collar, rings cut in its face."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(831)
+    lb.frustum(m, 0, 0, -0.45, 0.3, 1.8, 1.68, 14, "native_stone", rng=rng)
+    for r, mat in ((1.25, "native_metal"), (0.62, "native_metal")):
+        ring = [(r * math.cos(2 * math.pi * i / 16), 0.31, r * math.sin(2 * math.pi * i / 16)) for i in range(16)]
+        lb.sweep(m, ring, [0.06] * 16, 4, mat, closed=True, rng=rng)
+    return m
+
+
+PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate)]
+
+
+def export_props(out_dir):
+    folder = os.path.join(out_dir, "props")
+    os.makedirs(folder, exist_ok=True)
+    materials = lb.make_materials()
+    for name, make in PROPS:
+        m = make()
+        lb.weather_far(m)
+        lb._clear_scene()
+        lb.export_objects(os.path.join(folder, name + ".glb"), [lb.mesh_object(name, m, materials)])
+        print("[prop] %-8s %5d tris" % (name, m.tris()))
+
+
+def main():
+    lb.SPECS.clear()
+    lb.catalogue = catalogue
+    lb.weather = salt_weather
+    lb.SCATTER = SCATTER
+    lb.VISTA = VISTA
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--out" not in argv:
+        sys.argv += (["--"] if "--" not in sys.argv else []) + ["--out", DEFAULT_OUT]
+    lb.main()
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    export_props(argv[argv.index("--out") + 1])
+
+
+if __name__ == "__main__":
+    main()

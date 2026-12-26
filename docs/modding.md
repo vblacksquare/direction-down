@@ -4441,7 +4441,8 @@ api.mode({"id": "expedition", "planet": "ice"})
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
 start from, with the spawn in the middle and the boss's site near the border (`spawn_rect`, `target_rect`; keep both
-level). `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
+level). `layout.far_rise` (since API 1.31) is how high the low hills beyond the border may stand, as a share of
+the usual (1): 0.1 for a land that is flat to the horizon. `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
 climb on (with a fourth argument `false`, since API 1.18, a [roof](#roofs) instead), `layout.models` (`{"path", "transform"}`) what is only seen, `layout.water` the height of water. A map made by hand is a
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
