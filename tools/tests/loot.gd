@@ -356,6 +356,7 @@ func _check_take() -> void:
 func _check_sheet() -> void:
 	InputSetup.apply()
 	var p := _player(1, Vector3(0.0, 0.1, 0.0))
+	p.is_local = true  # only one's own cards are dropped
 	p.items["leg_servos"] = 1
 	p.items["armor_plate"] = 2
 	p.recompute_stats()

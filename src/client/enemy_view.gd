@@ -1361,7 +1361,8 @@ func _process(delta: float) -> void:
 		_own.end(_gone, delta)
 	if _worn:
 		_worn.end()
-	_features.end(0.0 if _paused else delta)
+	if _features:
+		_features.end(0.0 if _paused else delta)
 	if _horde and not _paused:
 		_horde.flush(now)
 	Perf.end("enemy_render", t0)

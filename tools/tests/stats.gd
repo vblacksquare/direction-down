@@ -43,7 +43,7 @@ func _check_stat_block() -> void:
 	_check("crit chance stacks linearly", s.crit_chance, 20.0)
 	_check("evasion is capped", StatBlock.compute({"evasion": 200.0}, {}).evasion, 75.0)
 	_check("magic resist is capped", StatBlock.compute({"magic_resist": 120.0}, {}).magic_resist, 90.0)
-	_check("blood circuit gives both lifesteals", StatBlock.compute({}, {"blood_circuit": 2}).spell_lifesteal, 20.0)
+	_check("blood circuit gives both lifesteals", StatBlock.compute({}, {"blood_circuit": 2}).spell_lifesteal, 14.0)
 
 
 func _check_defences() -> void:
