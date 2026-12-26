@@ -87,6 +87,7 @@ const Altars := preload("altars.gd")
 const Trade := preload("trade.gd")
 const GroundMarkKinds := preload("ground_marks.gd")
 const RunOptionsContent := preload("run_options.gd")
+const Warband := preload("warband/warband.gd")
 const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
 const NativeCity := preload("planet_native_city.gd")
@@ -104,6 +105,7 @@ var _elite_content: EliteContent
 var _keeper_content: KeeperContent
 var _guardian_content: GuardianContent
 var _run_options_content: RunOptionsContent
+var _warband: Warband
 var _army_content: ArmyContent
 var _camp_content: CampContent
 var _coast_fauna: CoastFauna
@@ -148,6 +150,9 @@ func _mod_init() -> void:
 	_keeper_content.register()
 	_guardian_content = GuardianContent.new(api)
 	_guardian_content.register()
+	# After every boss: it has attacks made of theirs.
+	_warband = Warband.new(api)
+	_warband.register()
 	_elite_content = EliteContent.new(api)
 	_elite_content.register()
 	_register_level()
@@ -638,6 +643,7 @@ func _register_enemies() -> void:
 		"climbs": true,
 		"pounce": 3.5,
 		# The swarm of swarms: most press, many go round.
+		"warband": true,
 		"tactics": {"roles": {"press": 0.55, "flank": 0.4, "hold": 0.05}, "bend": 1.2},
 		"flock": true,  # a pack of them has one mind (SwarmMind)
 		"attack_sound": "spider_attack",
@@ -659,6 +665,7 @@ func _register_enemies() -> void:
 		"spread": 2.0,
 		"fly_height": 3.5,
 		# Round and round their prey.
+		"warband": true,
 		"tactics": {"roles": {"flank": 0.5, "hold": 0.5}},
 		"radius": 0.45,
 		"height": 1.0,
@@ -692,6 +699,7 @@ func _register_enemies() -> void:
 		"control_resist": 50.0,
 		"mass": 6.0,
 		# Too heavy to run or dance: it presses, and in a crowd they all come on.
+		"warband": true,
 		"tactics": {"moods": {"reposition": 4.0, "press": 3.0, "circle": 1.0}, "flee": 0.0, "bend": 0.3,
 			"roles": {"press": 1.0}},
 		"color": Color(0.95, 0.6, 0.2),

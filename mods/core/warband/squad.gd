@@ -82,8 +82,14 @@ func enlist(i: int) -> void:
 func muster() -> void:
 	var e := world.enemies
 	for i: int in members.keys():
-		if e.alive[i] == 0 or e.gen[i] != members[i] or e.posts.has(i) or e.side_of(i) != "":
+		if e.gen[i] != members[i] or not is_free(e, i):
 			members.erase(i)
+
+
+## Whether a squad may have enemy i: alive and awake, on nobody's side, and not kept out of its kind's swarms
+## (EnemyTactics.on), as a mod does with one it leads itself.
+static func is_free(e: EnemyWorld, i: int) -> bool:
+	return e.alive[i] == 1 and not e.posts.has(i) and e.side_of(i) == "" and e.tactics.on[i] == 1
 
 
 ## Where it stands as a whole.

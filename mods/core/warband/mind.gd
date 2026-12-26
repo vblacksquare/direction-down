@@ -230,7 +230,7 @@ func _enlist() -> void:
 		for i: int in squad.members:
 			taken[i] = true
 	for i in e.size:
-		if e.alive[i] == 0 or taken.has(i) or e.appearing[i] > 0.0 or e.posts.has(i) or e.side_of(i) != "":
+		if taken.has(i) or e.appearing[i] > 0.0 or not Squad.is_free(e, i):
 			continue
 		var kind := kinds[e.etype[i]]
 		if kind.role == Kind.Role.STILL or kind.role == Kind.Role.BOSS:

@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/treant.gd
 
+const Heads := preload("res://tools/tests/lib/heads.gd")
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none"}
 const TreantFx := preload("res://mods/core/treant_fx.gd")
@@ -26,6 +27,8 @@ func _ready() -> void:
 	# The checks act on what they spawn at once: nothing here waits for it to come into the world (enemy_appear.gd).
 	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	# Each blow is checked where it is meant to land; with their heads bosses lead them (warband.gd).
+	Heads.off()
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

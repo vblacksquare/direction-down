@@ -7,7 +7,7 @@ extends Node
 
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none", "id": 0}
-const MODIFIERS := ["ambush", "bloodthirst", "giants", "haste", "hunted", "last_life", "melting_gold", "no_jump",
+const MODIFIERS := ["ambush", "bloodthirst", "giants", "haste", "hunted", "last_life", "melting_gold", "mindless", "no_jump",
 	"rough_land", "swarm", "thin_air", "volatile"]
 ## A walker without a jump goes up at most this much from one height cell to the next: a 45 degree slope.
 const WALK_RISE := Level.HCELL * 1.05
@@ -397,13 +397,14 @@ func _check_mod() -> void:
 	info.id = "test"
 	var api := ModApi.new(info)
 	var seen: Array = []
+	api.declare("test.bell", "nothing")
 	api.difficulty({"id": "nightmare", "order": 4, "dials": {"enemy_damage": 2.0}, "rules": {"revive_time": 9.0}})
 	api.modifier({"id": "moon", "dials": {"gravity": 0.4, "enemy_damage": 0.5},
-		"hooks": {"run.started": func(_ctx: Dictionary) -> void: seen.append(true)}})
-	Hooks.emit("run.started", {"world": _world})
+		"hooks": {"test.bell": func(_ctx: Dictionary) -> void: seen.append(true)}})
+	Hooks.emit("test.bell", {})
 	_check("a mod's modifier is silent while off", seen.size(), 0)
 	RunOptions.select({"difficulty": "nightmare", "modifiers": ["moon"]})
-	Hooks.emit("run.started", {"world": _world})
+	Hooks.emit("test.bell", {})
 	_check("on: its handler runs", seen.size(), 1)
 	_check("its dials and rules count, multiplied where both turn one", [Dials.of("gravity"), Dials.of("enemy_damage"),
 		Dials.of("revive_time")], [0.4, 1.0, 9.0])

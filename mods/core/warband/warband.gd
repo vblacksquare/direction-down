@@ -1,13 +1,15 @@
-extends ModBase
-## The run modifier "warband": as many enemies as ever, and all of them think. They fight in squads with a plan
-## (squad.gd), each by what its body is good for (kind.gd, mobs.gd), know the heroes they are up against (heroes.gd,
-## foe.gd) and learn from how they fall (lessons.gd), get out of the way of what is fired at them (threats.gd) and aim where the hero will be (shots.gd). Bosses
-## choose their attacks themselves (bosses.gd) and have a few of their own (attacks.gd).
+extends RefCounted
+## The heads of the enemies. They fight in squads with a plan (squad.gd), each by what its body is good for (kind.gd,
+## mobs.gd), know the heroes they are up against (heroes.gd, foe.gd) and learn from how they fall (lessons.gd), get out of
+## the way of what is fired at them (threats.gd) and aim where the hero will be (shots.gd). Bosses choose their attacks
+## themselves (bosses.gd) and have a few of their own (attacks.gd).
 ##
-## Nobody gets any more health or damage: only their heads are better.
+## The run modifier "mindless" (run_options.gd) leaves all of it out: then there are the game's moods, flocks and hordes
+## (EnemyTactics, SwarmMind), and many times as many enemies. An enemy whose definition says `"warband": false` is left out
+## in every run.
 ##
-## An enemy with a behaviour of its own is no part of the game's swarms and moods. So the behaviours are in the
-## definitions only during a run with the modifier, and the old ones are put back as the next run without it begins.
+## An enemy with a behaviour of its own is no part of flocks and moods. So the behaviours are put into the definitions as a
+## run begins, and the old ones back as the next one does.
 
 const Attacks := preload("attacks.gd")
 const Bosses := preload("bosses.gd")
@@ -16,12 +18,12 @@ const Mind := preload("mind.gd")
 const Mobs := preload("mobs.gd")
 const Shots := preload("shots.gd")
 
-const ID := "warband"
-## The limit the Warband had of its own before 1.2.0: runs saved with it still hold it.
-const OLD_LIMIT := 100
+## The run modifier without it.
+const MINDLESS := "mindless"
 ## After every other handler of a hook.
 const LAST := 900
 
+var api: ModApi
 var mind: Mind
 var shots: Shots
 var bosses: Bosses
@@ -29,40 +31,34 @@ var bosses: Bosses
 var mobs: Mobs
 ## Enemy id -> Kind, for every definition whose behaviour is ours now.
 var _taught: Dictionary = {}
-## The weights the director buys by on this level, its own dictionary, and what they were before the warband had a say.
+## The weights the director buys by on this level, its own dictionary, and what they were before that.
 var _fauna: Dictionary = {}
 var _fauna_before: Dictionary = {}
 
 
-func _mod_init() -> void:
-	api.declare("warband.hero", "`world, player` (body reference), `character` and mutable `profile`: what the warband knows of "
-		+ "a hero (heroes.gd names every key); asked once a hero")
-	api.declare("warband.boss", "`world, enemy` (slot), `player` (body reference: its prey), `last` (attack id) and mutable `scores` "
-		+ "(attack id -> how good it is now): a boss is about to choose its next attack, the highest wins")
+func _init(p_api: ModApi) -> void:
+	api = p_api
+
+
+func register() -> void:
 	Attacks.new(api).register()
-	# The game's own flocks would take the light ones away from their squads: who is of a flock was settled as the world was
-	# made, before the run and its modifiers.
-	api.modifier({"id": ID, "rules": {"enemy_flock_from": 0.0}, "hooks": {
-		"run.tick": _tick,
-		"director.rate": _rate,
-		"projectile.launch": _launched,
-		"projectile.end": _ended,
-		"enemy.killed": _killed,
-		"ability.used": _cast,
-		"damage.after": _hurt,
-		"run.load": _load,
-	}})
+	api.on("run.tick", _tick)
+	api.on("director.rate", _rate)
+	api.on("projectile.launch", _launched)
+	api.on("projectile.end", _ended)
+	api.on("enemy.killed", _killed)
+	api.on("ability.used", _cast)
+	api.on("damage.after", _hurt)
 	# These come after the game's own and other mods': they get the last word on where a blow goes.
 	api.on("boss.phase", _phase, LAST)
 	api.on("enemy.telegraph", _telegraph, LAST)
-	# A run without the modifier has to undo the last one, so these always run.
 	api.on("run.started", _begin, -LAST)
 	api.on("level.changed", _arrive)
 	api.on("level.fauna", _live, LAST)
-
-
-func _on() -> bool:
-	return mind != null and RunOptions.has(ID)
+	# A mod read again brings definitions of its own, which nobody has taught yet.
+	api.on("mods.reloaded", func(ctx: Dictionary) -> void:
+		if mind != null and mind.world == ctx.world:
+			_begin(ctx))
 
 
 func _begin(ctx: Dictionary) -> void:
@@ -70,13 +66,15 @@ func _begin(ctx: Dictionary) -> void:
 	if not world.is_server:
 		return
 	_forget_all(world)
-	if RunOptions.has(ID):
+	if not RunOptions.has(MINDLESS):
 		_teach(world)
+	# Who flocks was settled as the world was made: nobody with a head of its own does.
+	world.enemies.mind.read_kinds()
 
 
 ## A new level: another Level, other enemies, the same heroes.
-func _arrive(_ctx: Dictionary) -> void:
-	if _on():
+func _arrive(ctx: Dictionary) -> void:
+	if _thinks(ctx):
 		mind.forget()
 
 
@@ -114,13 +112,23 @@ func _forget_all(world: World) -> void:
 	mobs = null
 
 
+## Whether the enemies of this world have their heads.
+func _thinks(ctx: Dictionary) -> bool:
+	return mind != null and mind.world == ctx.world
+
+
+## Whether the enemy in `slot` has: one of a kind that is left out has not.
+func _is_ours(ctx: Dictionary, slot: int) -> bool:
+	return _thinks(ctx) and slot >= 0 and (ctx.world as World).enemies.def_of(slot).warband
+
+
 func _tick(ctx: Dictionary) -> void:
-	if mind != null and mind.world == ctx.world:
+	if _thinks(ctx):
 		mind.step(ctx.delta)
 
 
-func _rate(_ctx: Dictionary) -> void:
-	if mind != null:
+func _rate(ctx: Dictionary) -> void:
+	if _thinks(ctx):
 		_choose_sorts()
 
 
@@ -143,27 +151,27 @@ func _choose_sorts() -> void:
 
 
 func _ended(ctx: Dictionary) -> void:
-	if shots != null:
+	if _thinks(ctx):
 		shots.ended(ctx)
 
 
 func _killed(ctx: Dictionary) -> void:
-	if mind != null and ctx.attacker.kind == "player":
+	if _thinks(ctx) and ctx.attacker.kind == "player":
 		mind.fell(ctx.attacker.id, ctx.enemy, ctx.position)
 
 
 func _launched(ctx: Dictionary) -> void:
-	if mind == null:
+	if not _thinks(ctx):
 		return
 	if ctx.by_player:
 		mind.threats.launched(ctx)
-	elif ctx.owner.get("kind", "") == "enemy":
+	elif ctx.owner.get("kind", "") == "enemy" and _is_ours(ctx, ctx.owner.id):
 		shots.launched(ctx)
 
 
 ## A hero spoils the ground (heroes.gd "fields").
 func _cast(ctx: Dictionary) -> void:
-	if mind == null or ctx.caster.kind != "player":
+	if not _thinks(ctx) or ctx.caster.kind != "player":
 		return
 	var foe: Variant = mind.foes.get(ctx.caster.id)
 	if foe == null:
@@ -174,33 +182,21 @@ func _cast(ctx: Dictionary) -> void:
 
 
 func _hurt(ctx: Dictionary) -> void:
-	if bosses != null:
+	if _thinks(ctx):
 		bosses.hurt(ctx)
 
 
 func _phase(ctx: Dictionary) -> void:
-	if _on():
+	if _is_ours(ctx, ctx.enemy):
 		bosses.phase(ctx)
 
 
 func _telegraph(ctx: Dictionary) -> void:
 	var slot := int(ctx.enemy)
-	if not _on() or ctx.cancel or slot < 0 or (ctx.telegraph as Dictionary).get("friendly", false):
+	if not _is_ours(ctx, slot) or ctx.cancel or (ctx.telegraph as Dictionary).get("friendly", false):
 		return
 	var e: EnemyWorld = ctx.world.enemies
 	if e.defs[e.etype[slot]].boss.is_empty():
 		shots.telegraphed(ctx)
 	else:
 		bosses.telegraphed(ctx)
-
-
-## A run saved before 1.2.0 holds the limit the Warband had then, and beside it the server's own ("most").
-func _load(ctx: Dictionary) -> void:
-	var kept: Variant = ctx.data.get(ID)
-	if kept is not Dictionary:
-		return
-	var director: Director = ctx.world.director
-	var most := int(kept.get("most", director.max_enemies))
-	# Only where the limit found is the one this run was saved with: a server's own may have been set anew since.
-	if director.max_enemies == mini(most, OLD_LIMIT):
-		director.max_enemies = most

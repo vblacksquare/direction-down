@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/keeper.gd
 
+const Heads := preload("res://tools/tests/lib/heads.gd")
 const Keeper := preload("res://mods/core/keeper.gd")
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none"}
@@ -31,6 +32,8 @@ func _ready() -> void:
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	Hooks.on("level.choose", func(ctx: Dictionary) -> void: ctx.planet = PLANET)
 	Hooks.on("run.ended", func(ctx: Dictionary) -> void: _ended.append(ctx.won))
+	# Each blow is checked where it is meant to land; with their heads bosses lead them (warband.gd).
+	Heads.off()
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(7)

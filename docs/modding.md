@@ -37,6 +37,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Enemies](#enemies)
   - [Coming into the world](#coming-into-the-world)
   - [Enemy behaviour](#enemy-behaviour)
+  - [Squads and heads](#squads-and-heads)
   - [Moods and swarms](#moods-and-swarms)
   - [Swarm minds](#swarm-minds)
   - [Enemy deaths](#enemy-deaths)
@@ -177,8 +178,8 @@ godot --path . -- --connect=127.0.0.1 --autoplay --character=my_hero --mod-dev=m
 ```
 
 With the sources, `tools/tests/mods_net.sh <folder of mods_src> <seconds>` runs the server and two bots and fails on a
-script error, and `tools/tests/warband.gd` shows a test of a mod on a server world, run with
-`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/warband.gd`.
+script error, and `tools/tests/claude_director.gd` shows a test of a mod on a server world, run with
+`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/claude_director.gd`.
 
 An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
 
@@ -611,7 +612,7 @@ never checked. Private repositories are not supported.
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with and raise with their levels (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
 | `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29) and `aboard` (since API 1.30, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.variation(of, {...})` | Another working of the inborn ability or passive `of`, one a shard of a dead star may turn it into: the fields of `api.item`, and in `ability` what is different in that one's ability (since API 1.29, see [Variations](#variations)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `xp` (experience it gives, as much as its gold unless said; since API 1.29), `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `xp` (experience it gives, as much as its gold unless said; since API 1.29), `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds); whether it fights in squads like the game's own: `warband` (since API 1.31), see [Squads and heads](#squads-and-heads) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
@@ -1265,8 +1266,8 @@ at once calls `world.enemies.settle(slot)`; `world.enemies.appearing[slot]` is t
 
 ### Enemy behaviour
 
-By default an enemy closes in and strikes, or keeps its distance and shoots, in the manner of its
-[moods and swarm](#moods-and-swarms). `behavior` decides instead, on the server,
+By default an enemy closes in and strikes, or keeps its distance and shoots, as its
+[squad](#squads-and-heads) or its [moods and swarm](#moods-and-swarms) would have it. `behavior` decides instead, on the server,
 each time the enemy is updated while a player lives:
 
 ```gdscript
@@ -1315,9 +1316,63 @@ nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as
 points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
 mana are for players only; clients see the enemy's attack animation and hear the ability's `sound`.
 
+### Squads and heads
+
+Since API 1.31 (before, the mod Warband). In every run the game's enemies think (`mods/core/warband`); only the run modifier
+`mindless` leaves that out, for three times as many of them. Nobody has any more health or damage for it.
+
+| What they do | What it means for the players |
+| --- | --- |
+| **Squads** of up to 12 gather out of reach, close a ring and strike together | A few seconds before every strike, and it can be heard coming |
+| **Waves.** Two squads strike at a time, three while the hero is open; the rest wait behind them, each on its own side | Break one and the next takes its place |
+| **Falling back.** A squad that has lost more than half leaves for 3 s and comes again | Finish it, or it is back |
+| **Dodging.** The light ones sidestep about every other shot from far away, never one from close by | Let them come nearer |
+| **Leading.** Shots and blows on the ground go where the hero will be. The shots are no faster for it | Change direction |
+| **Volleys.** Shooters fire by threes, a volley every 0.8 to 1.3 s | Neither stand still nor run straight |
+| **Learning.** Those who fall in heaps stand up to 60% wider; those shot down while they wait do so up to 70% less; a lead that misses is changed for another | What worked on one planet works less on the next |
+
+They know each hero (`heroes.gd`): how far to stay, what has to be spent before he is open, whom the director sends more of.
+A hero of a mod is judged by their abilities. A boss chooses its attacks instead of drawing them, by what reaches the hero, what has
+hit so far and what it has not used for a while, chains up to three and is then out of breath. The first three bosses have two
+attacks more each for it (`attacks.gd`).
+
+**An enemy of a mod** finds its place by its definition: a shield goes first, a heavy one straight, a light one round, one that
+shoots keeps off. One with a [behaviour](#enemy-behaviour) of its own keeps it and is only held back, sent in and kept out of harm;
+all behaviours run on the main thread then, `behavior_apart` or not. One whose definition names a `flock` or `tactics` is left out:
+it goes by them, as [below](#moods-and-swarms), and no squad counts on it. `"warband": true` or `false` says so whatever else is
+named, for a boss too: a boss that is left out draws its attacks. A single enemy that a mod leads itself leaves its squad while
+`world.enemies.tactics.on[slot]` is 0 (set it back to 1 after); `tactics: "none"` keeps a whole kind at 0.
+
+```gdscript
+api.enemy({"id": "gnat", "flock": true})                            # keeps to its flock
+api.enemy({"id": "guard", "tactics": {"flee": 0.0}, "warband": true})  # thinks; its tactics count under "mindless" only
+Content.enemies["spider"].warband = false                           # an enemy of the game goes by its flock again
+```
+
+The hook `warband.hero` is what they know of a hero, asked once a player and hero:
+
+```gdscript
+api.on("warband.hero", func(ctx: Dictionary) -> void:
+	if ctx.character == "mymod_archer":
+		ctx.profile.answers = ["mymod_volley"]  # while all of these are away, they rush
+		ctx.profile.ring = 15.0                 # metres at which they gather
+		ctx.profile.screen = true)              # the light ones hide behind the broad
+```
+
+The hook `warband.boss` is what a boss is about to do; the highest score wins:
+
+```gdscript
+api.on("warband.boss", func(ctx: Dictionary) -> void:
+	if ctx.scores.has("mymod_stomp") and ctx.last == "mymod_roar":
+		ctx.scores.mymod_stomp += 1.0)
+```
+
+The old mod Warband does not run beside this game: it would teach everybody a second time.
+
 ### Moods and swarms
 
-Since API 1.19. An enemy does not walk straight at a player. Alone or in small numbers, each is in a **mood** for a few seconds and then
+Since API 1.19. This is how enemies fight in a run with the modifier `mindless`, and in every run those that are left out of
+the [squads](#squads-and-heads). An enemy does not walk straight at a player. Alone or in small numbers, each is in a **mood** for a few seconds and then
 picks another, each on its own clock: it presses on, circles, follows without striking, hangs back for an angle, a ranged
 one moves between its shots, a flyer drifts and swoops. A player who runs straight at one may send it off for a moment.
 From `enemy_swarm_from` (8) enemies round one player they go by one plan instead: some press, some go round the sides and
@@ -1353,7 +1408,7 @@ api.enemy({"id": "stalker", "tactics": {
 	"bend": 2.0,     # how crooked its paths are; 0: straight
 }})
 api.enemy({"id": "drone", "tactics": "none"})  # straight at its target
-Content.enemies["spider"].tactics = {"roles": {"flank": 1.0}}  # an enemy of the game
+Content.enemies["spider"].tactics = {"roles": {"flank": 1.0}}  # an enemy of the game, with "warband" false or "mindless" on
 ```
 
 Bosses have none. An enemy with a `behavior` has none while the behaviour takes the update (returns `true`), and none is
@@ -1397,7 +1452,8 @@ wave and lull. The rules `enemy_mood_time`, `enemy_flee_chance`, `enemy_swarm_fr
 
 ### Swarm minds
 
-Since API 1.23. Enemies of a **swarming kind** that are near each other and after the same player are one swarm with one mind: one look
+Since API 1.23. Like the moods, this is for a run with the modifier `mindless` and for those left out of the
+[squads](#squads-and-heads). Whoever gives a kind a behaviour in the middle of a match calls `world.enemies.mind.read_kinds()`. Enemies of a **swarming kind** that are near each other and after the same player are one swarm with one mind: one look
 for what is in the way and one decision for all of them, taken a few times a second. The pack animals of the first planet
 (`spider`) and the coast's swarm (`coast_hopper`) are such kinds. From `enemy_flock_from` (8) of them, no further apart
 than `enemy_flock_link` (3.5 m), they move as a flock: each keeps apart from the others, keeps to its half of the swarm
@@ -4537,7 +4593,8 @@ list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw 
 (`world.give_item`, starting kits) do not ask.
 
 The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
-`volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
+`volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
+`mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings three times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
 the enemies the difficulty and the [alarms](#factions-shields-auras-and-alarms) allow by then, so neither brings the
 army early. A mod adds its own in a both-side mod:
@@ -4958,11 +5015,12 @@ during a run unless a handler lowers it.
 | `evacuation.end` | `world, saved, lost` (peer ids of the living in the zone and outside): the countdown is over, those in the zone are gone; the ship burns the sector, then the run ends or, on a journey, goes on. `home` (mutable, a journey only): true ends the run as won, false flies to the next planet |
 | `flight.start` | `world, planet` (the one that burns) and mutable `wanted` (the next level, as for `world.change_level`), `rules` (`jump_time`, `ready_time`: the rules `flight_*`), `cancel` (no flight: the next level follows at once): the ship has the players aboard (since API 1.19) |
 | `flight.boards` | `world, players` (`name, peer_id`, mutable `lines`): what the walls of the ship say of each player; a line is one of `run.summary`'s (since API 1.19) |
-| `gold.exchange` | `world, player` (peer 0 for one who is gone for the moment), `name`, and mutable `gold` (what is taken from the purse), `xp` (what it becomes), `cancel`: a hero's leftover gold is about to become experience as the party leaves a planet (since API 1.30) |
 | `flight.jump` | `world`, mutable `wanted`: the hatch of the ship opens, the next level is about to follow (since API 1.19) |
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |
 | `enemy.aura` | `world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura) |
+| `warband.hero` | `world, player` (body reference), `character` and mutable `profile`: what the enemies know of a hero (`mods/core/warband/heroes.gd` names every key); asked once a hero (since API 1.31, before in the mod Warband) |
+| `warband.boss` | `world, enemy` (slot), `player` (body reference: its prey), `last` (attack id) and mutable `scores` (attack id -> how good it is now): a boss is about to choose its next attack, the highest wins (since API 1.31, before in the mod Warband) |
 | `alarm.raise` | `world, alarm` (id), `squad` (mutable: enemy id -> how many come at once), `cancel`: the planet is about to raise an alarm (AlarmDef) |
 | `camp.place` | `world, camp` (id, mutable), `position` (mutable), `cancel`: a camp is about to be put on a new level (CampDef) |
 | `camp.call` | `world, id, camp`, `squad` (mutable: enemy id -> how many), `cancel`: a camp's core is about to call reinforcements |

@@ -25,6 +25,9 @@ const GOLD_MELT := 0.02
 ## hunted: seconds between two elites.
 const HUNT_EVERY := 45.0
 
+## mindless: how many times as many enemies come.
+const MINDLESS_CROWD := 3.0
+
 var api: ModApi
 ## no_jump: peer id -> [seconds crouched still, health then].
 var _still: Dictionary = {}
@@ -61,6 +64,8 @@ func register() -> void:
 	api.modifier({"id": "hunted", "hooks": {"run.tick": _hunt, "run.started": _reset_hunt}})
 	api.modifier({"id": "last_life", "rules": {"revival_allowed": 0.0}})
 	api.modifier({"id": "rough_land", "land": {"rise": 2.5, "often": 1.6}})
+	# Their heads are left out by whoever gives them: warband/warband.gd.
+	api.modifier({"id": "mindless", "dials": {"spawn_rate": MINDLESS_CROWD}})
 
 
 ## The jump of the inborn ability is gone; a jump implant gives that one back instead of a jump in the air.

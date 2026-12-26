@@ -193,6 +193,8 @@
 	"MODIFIER_HUNTED_DESC": "Every 45 s an elite appears nearby",
 	"MODIFIER_LAST_LIFE": "One Life",
 	"MODIFIER_LAST_LIFE_DESC": "The fallen stay down: not where they lie, not on the next planet",
+	"MODIFIER_MINDLESS": "We Are Many but We Are Dumb",
+	"MODIFIER_MINDLESS_DESC": "3 times as many enemies come, but they do not think: no squads, no dodging, no leading their shots, no learning. Bosses strike at random",
 	"MODIFIER_ROUGH_LAND": "Rough Land",
 	"MODIFIER_ROUGH_LAND_DESC": "Land rises and falls 2.5 times as far and 60% more often: steeper slopes, no flat maps. Planets with land of their own stay as they are",
 	"LOBBY_MAX_ENEMIES": "Enemy limit",
