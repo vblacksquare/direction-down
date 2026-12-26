@@ -1,0 +1,256 @@
+{
+	"version": 2,
+	"vertices": 9060,
+	"bones": 13,
+	"ids_per_row": 13,
+	"table_rows": 697,
+	"frames": 1867,
+	"data": "hollow_pillar.vat",
+	"bounds": {
+		"position": [
+			-7.7857,
+			-13.3964,
+			-6.6021
+		],
+		"size": [
+			15.5439,
+			27.6119,
+			14.1271
+		]
+	},
+	"height": 12.7339,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 132,
+			"fps": 29.999999999999996,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@3": {
+			"start": 132,
+			"frames": 132,
+			"fps": 29.999999999999996,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 264,
+			"frames": 51,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 2.31729055258467
+		},
+		"walk@3": {
+			"start": 315,
+			"frames": 51,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 2.31729055258467
+		},
+		"slam": {
+			"start": 366,
+			"frames": 151,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"throw": {
+			"start": 517,
+			"frames": 73,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"throw_loop": {
+			"start": 590,
+			"frames": 36,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"throw_end": {
+			"start": 626,
+			"frames": 28,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"shake": {
+			"start": 654,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"inhale": {
+			"start": 823,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"smash": {
+			"start": 932,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"throw_free": {
+			"start": 1101,
+			"frames": 73,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"throw_free_loop": {
+			"start": 1174,
+			"frames": 36,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"throw_free_end": {
+			"start": 1210,
+			"frames": 28,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"inhale_free": {
+			"start": 1238,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"collapse": {
+			"start": 1347,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 1516,
+			"frames": 73,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 1589,
+			"frames": 139,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 1728,
+			"frames": 139,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 366,
+			"frames": 151,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"slam": {
+			"clip": "slam",
+			"time": 1.5,
+			"position": [
+				2.9,
+				0.2,
+				-4.6
+			]
+		},
+		"throw": {
+			"clip": "throw",
+			"time": 1.2,
+			"position": [
+				2.6,
+				7.5,
+				-3.6
+			]
+		},
+		"shake": {
+			"clip": "shake",
+			"time": 1.8,
+			"position": [
+				0.0,
+				12.0,
+				-2.0
+			]
+		},
+		"inhale": {
+			"clip": "inhale",
+			"time": 2.6,
+			"position": [
+				0.0,
+				5.5,
+				-3.6
+			]
+		},
+		"smash": {
+			"clip": "smash",
+			"time": 1.6,
+			"position": [
+				0.0,
+				0.2,
+				-4.6
+			]
+		},
+		"throw_free": {
+			"clip": "throw_free",
+			"time": 1.2,
+			"position": [
+				2.6,
+				7.5,
+				-3.6
+			]
+		},
+		"inhale_free": {
+			"clip": "inhale_free",
+			"time": 2.6,
+			"position": [
+				0.0,
+				5.5,
+				-3.6
+			]
+		},
+		"collapse": {
+			"clip": "collapse",
+			"time": 1.8,
+			"position": [
+				0.0,
+				0.5,
+				-3.0
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 3.0,
+			"position": [
+				0.0,
+				6.0,
+				-2.6
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.5,
+			"position": [
+				2.9,
+				0.2,
+				-4.6
+			]
+		}
+	}
+}

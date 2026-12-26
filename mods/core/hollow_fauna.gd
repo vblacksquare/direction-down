@@ -38,7 +38,10 @@ const MAUL_AT := 3.0
 const AMBER := Color(1.0, 0.68, 0.22)
 const LIME := Color(0.72, 0.76, 0.66)
 
+const Pillar := preload("hollow_pillar.gd")
+
 var api: ModApi
+var pillar: RefCounted
 ## peer id -> when they last struck or shot, seconds of the run.
 var _struck: Dictionary = {}
 
@@ -55,6 +58,8 @@ func register() -> void:
 	api.on("ability.used", _on_ability)
 	api.on("run.started", func(_ctx: Dictionary) -> void: _struck.clear())
 	api.fauna("hollow", {"hollow_hanger": 0.3, "hollow_listener": 0.14})
+	pillar = Pillar.new(api)
+	pillar.register()
 
 
 ## Sounds the game already has, under names and captions of their own.
