@@ -15,12 +15,14 @@ const RIDGE := "frozen_ridge"
 ## A wall: its half width at the foot, metres, and how high it stands (give or take HEIGHT_JAG).
 const FOOT := 4.2
 const HEIGHT := Vector2(6.5, 9.5)
-const HEIGHT_JAG := 0.2
+const HEIGHT_JAG := 0.16
+## The share of the slope, from the foot, at which the crest is reached.
+const CREST := 0.84
 ## Half the length of a pass through a bank or a wall, metres, from middle to the ends of the walls beside it.
 const PASS_HALF := 11.5
 ## The dunes: from crest to crest and how high, metres.
-const DUNE_EVERY := 44.0
-const DUNE_HIGH := 2.3
+const DUNE_EVERY := 38.0
+const DUNE_HIGH := 3.0
 ## The lake's ice lies this far under the ground round it.
 const LAKE_DEPTH := 0.9
 ## The great chest's lake: its distance from the landing, metres, and the radius round the chest that stays clear.
@@ -222,7 +224,8 @@ static func _kept(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -
 	return out
 
 
-## How high each wall raises the ground: a tent with no flat top, steep enough that nobody walks up it.
+## How high each wall raises the ground: steep enough that nobody walks up it, with a narrow level crest (a sharp one
+## shows the metres of the ground's grid as teeth).
 static func _raise(layout: LevelGenerator.Layout, segments: Array, run_seed: int) -> PackedFloat32Array:
 	var n := layout.samples()
 	var half := layout.outer_half()
@@ -250,8 +253,8 @@ static func _raise(layout: LevelGenerator.Layout, segments: Array, run_seed: int
 					continue
 				var k := j * n + i
 				if not jag.has(k):
-					jag[k] = 1.0 + (LevelNoise.fbm(x, z, 7.0, 2, run_seed + 61) - 0.5) * 2.0 * HEIGHT_JAG
-				out[k] = maxf(out[k], high * float(jag[k]) * (1.0 - d / FOOT))
+					jag[k] = 1.0 + (LevelNoise.fbm(x, z, 13.0, 2, run_seed + 61) - 0.5) * 2.0 * HEIGHT_JAG
+				out[k] = maxf(out[k], high * float(jag[k]) * minf((1.0 - d / FOOT) / CREST, 1.0))
 	return out
 
 

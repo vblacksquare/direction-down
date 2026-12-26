@@ -5,6 +5,7 @@ extends RefCounted
 ## banks with a few passes, long walls of black rock.
 
 const Geography := preload("frozen_geography.gd")
+const View := preload("frozen_view.gd")
 
 const ID := "frozen_reach"
 const DIR := "level/frozen_reach"
@@ -45,17 +46,17 @@ const AIR := {
 	"border_color": Color(0.2, 0.25, 0.44),
 	"sun_pitch": -9.0,
 	"sun_yaw": 48.0,
-	"sun_color": Color(1.0, 0.45, 0.32),
-	"sun_energy": 2.7,
-	"ambient_energy": 2.0,
+	"sun_color": Color(1.0, 0.5, 0.34),
+	"sun_energy": 2.1,
+	"ambient_energy": 2.3,
 	"shadow_opacity": 0.92,
-	"fill_energy": 0.35,
-	"fill_color": Color(0.3, 0.46, 1.0),
+	"fill_energy": 0.6,
+	"fill_color": Color(0.22, 0.55, 0.95),
 	"fill_pitch": -48.0,
 	"exposure": 1.04,
 	"saturation": 0.96,
 	"contrast": 1.08,
-	"tint": Color(0.95, 0.97, 1.05),
+	"tint": Color(0.92, 0.99, 1.06),
 	"sky_zenith": Color(0.02, 0.045, 0.13),
 	"sky_horizon": Color(0.28, 0.24, 0.42),
 	"sky_ground": Color(0.07, 0.1, 0.2),
@@ -72,16 +73,16 @@ const AIR := {
 	"planet_air": Color(0.62, 0.3, 0.34),
 	"rock_color": Color(0.06, 0.07, 0.11),
 	"structure_color": Color(0.11, 0.13, 0.19),
-	"meadow_green": Color(0.4, 0.48, 0.67),
-	"meadow_moss": Color(0.27, 0.35, 0.55),
-	"meadow_dry": Color(0.53, 0.59, 0.75),
+	"meadow_green": Color(0.34, 0.5, 0.66),
+	"meadow_moss": Color(0.2, 0.34, 0.52),
+	"meadow_dry": Color(0.5, 0.64, 0.76),
 	"soil_color": Color(0.12, 0.15, 0.25),
 	"grass_amount": 0.0,
 	"cloud_depth": 0.25,
 	"clump_depth": 0.0,
 	"paving_stone": Color(0.55, 0.64, 0.85),
-	"paving_dust": 0.6,
-	"paving_joints": 0.45,
+	"paving_dust": 0.92,
+	"paving_joints": 0.22,
 	"paving_grey": 0.0,
 	"paving_reach": 0.0,
 }
@@ -100,3 +101,4 @@ static func register(api: ModApi) -> void:
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"shape": Geography.shape})
+	View.register(api, ID)

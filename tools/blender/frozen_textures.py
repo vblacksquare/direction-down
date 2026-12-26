@@ -60,9 +60,9 @@ def set_crust():
     edge = 1.0 - lt.smoothstep(0.01, 0.09, f2 - f1)
     edge = edge * lt.smoothstep(-0.35, 0.2, lt.fbm(5, 3, 8202))
     fine = grain(8203)
-    h = lt.unit(0.45 * nid + 0.4 * lt.fbm(6, 5, 8205) - 0.35 * edge + 0.04 * fine)
+    h = lt.unit(0.45 * nid + 0.4 * lt.fbm(6, 5, 8205) - 0.18 * edge + 0.04 * fine)
     c = lt.lerp(lt.col(0.66, 0.7, 0.8), lt.col(0.92, 0.94, 0.98), np.clip(0.3 + 0.6 * h + 0.25 * nid, 0, 1))
-    c = lt.lerp(c, lt.col(0.4, 0.46, 0.62), edge * 0.7)
+    c = lt.lerp(c, lt.col(0.5, 0.56, 0.72), edge * 0.35)
     c = c * (1 + 0.05 * fine)[..., None]
     out = lt.finish(c, h, 0.62 + 0.15 * lt.fbm(20, 3, 8206), 14.0, 1.8, 7)
     out["height"] = h
