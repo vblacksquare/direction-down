@@ -21,15 +21,17 @@ func _init() -> void:
 	visible = false
 
 
-## The words for a level (Stages.info); "" in a mode without a journey.
+## The words for a level (Stages.info); "" in a mode without a journey. From the second round on it is named, and the
+## stages are counted from the first again (Journey.place_of).
 static func text_of(info: Dictionary) -> String:
 	if not Journey.on():
 		return ""
 	var stage := int(info.get("stage", 0))
 	var cleared := int(info.get("cleared", 0))
-	if cleared <= 0:
-		return Describe.t("HUD_STAGE") % (stage + 1)
-	return Describe.t("HUD_STAGE_CLEARED") % [stage + 1, cleared]
+	var place := Journey.place_of(stage)
+	var words := Describe.t("HUD_STAGE") % (place.y + 1) if cleared <= 0 \
+		else Describe.t("HUD_STAGE_CLEARED") % [place.y + 1, cleared]
+	return words if place.x == 0 else "%s · %s" % [Describe.t("RUN_ROUND") % (place.x + 1), words]
 
 
 func update(world: World) -> void:

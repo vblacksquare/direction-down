@@ -500,6 +500,7 @@
 	"RUN_WON": "Планета зачищена",
 	"RUN_LOST": "Вы погибли",
 	"RUN_TIME": "Время %s",
+	"RUN_ROUND": "Круг %d",
 	"RUN_STAGE": "Этап %d",
 	"RUN_PLANETS": "Зачищено планет: %d",
 	"RUN_KILLS": "Убито врагов",

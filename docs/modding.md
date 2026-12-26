@@ -4282,7 +4282,9 @@ instead; if more than half of those the ship takes have voted so, the run ends t
 The route is data. Since API 1.31 the planets of a run are drawn from its seed: out of the first planet (`""`) and every
 `api.planet` whose `journey_order` is 0 or more (100 by default; `-1` keeps a planet out), four different ones make a
 round, and after a round the next four are drawn. A round begins on a green planet, one with `"green": true` (the first
-planet is one), and never on the planet just left. With fewer than four planets each round has all of them. The same seed
+planet is one), and never on the planet just left. With fewer than four planets each round has all of them. The players
+see the stages of every round counted from the first again ("Loop 2 · Stage 1"), while `stage` in the hooks, and the
+difficulty with it, goes on: 4 there. The same seed
 and the same planets give the same order, so a run gone on with from a save keeps its route. A mod may set the whole
 route instead, in a fixed order, round and round:
 

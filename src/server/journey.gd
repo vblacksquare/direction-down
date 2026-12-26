@@ -61,8 +61,18 @@ static func _mod_route() -> Array[String]:
 
 
 ## Whether the planets are drawn: unless a mod has set the route, or the mode begins on a planet of its own.
-static func drawn() -> bool:
-	return GameModeDef.now().planet == "" and _mod_route().is_empty()
+static func drawn(mode: GameModeDef = null) -> bool:
+	return (mode if mode else GameModeDef.now()).planet == "" and _mod_route().is_empty()
+
+
+## Where stage `stage` (0: the first of a run) stands for the players: x the round, y the stage within it, both from 0.
+## After the last planet of a round they are on the first stage again; the difficulty goes on by `stage` itself. A fixed
+## route has no rounds.
+static func place_of(stage: int, mode: GameModeDef = null) -> Vector2i:
+	if not drawn(mode):
+		return Vector2i(0, stage)
+	var size := mini(ROUND, route().size())
+	return Vector2i(stage / size, stage % size)
 
 
 ## The planet of stage `stage` (0: the first of a run) of the run with `run_seed` (Stages.info.run). A mode with a planet

@@ -38,6 +38,7 @@ func _ready() -> void:
 	_check_saved_run()
 	_check_ship_chart()
 	_check_start_planet()
+	_check_words()
 
 	for few: Array in [[], ["ashen_coast"], ["great_roots"], ["ashen_coast", "native_city", "hollow"]]:
 		Content.planets.clear()
@@ -178,6 +179,23 @@ func _check_start_planet() -> void:
 	_check("... an unknown one is left out", _world.stages.choose("run").planet, route[0])
 	Net.args.erase("start-planet")
 	_world.run_seed = 1
+
+
+## After the fourth planet the players are on the first stage again, of the next round.
+func _check_words() -> void:
+	var places := range(9).map(func(stage: int) -> Vector2i: return Journey.place_of(stage))
+	_check("four stages a round, then the first again", places, [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2),
+		Vector2i(0, 3), Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 0)])
+	var of := func(stage: int) -> String: return JourneyLabel.text_of({"stage": stage, "cleared": stage})
+	var stage_words := Describe.t("HUD_STAGE_CLEARED")
+	_check("the label: no round in the first one", [of.call(0), of.call(3)],
+		[Describe.t("HUD_STAGE") % 1, stage_words % [4, 3]])
+	_check("... and named from the second on", of.call(4), "%s · %s" % [Describe.t("RUN_ROUND") % 2, stage_words % [1, 4]])
+	var save := {"time": 60.0, "players": {}, "level": {"stage": 5, "planet": "hollow", "mode": GameModeDef.STORY, "options": {}}}
+	_check("a saved run says so too", RunSave.summary(save).begins_with(Describe.t("RUN_ROUND") % 2 + " · "), true)
+	Content.journey_route = ["", "hollow"] as Array[String]
+	_check("a route a mod has set has no rounds", Journey.place_of(5), Vector2i(0, 5))
+	Content.journey_route.clear()
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

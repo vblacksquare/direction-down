@@ -500,6 +500,7 @@
 	"RUN_WON": "Planet cleared",
 	"RUN_LOST": "You are dead",
 	"RUN_TIME": "Time %s",
+	"RUN_ROUND": "Loop %d",
 	"RUN_STAGE": "Stage %d",
 	"RUN_PLANETS": "Planets cleared: %d",
 	"RUN_KILLS": "Enemies killed",
