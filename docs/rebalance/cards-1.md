@@ -188,7 +188,8 @@ whatever the weapon: Shrapnel Jacket, Second Toll ([cards-2.md](cards-2.md)) and
 6.5 units with Hex's guns and 10 at a 50% crit chance. Sky Battery ignored it too, and Ruda, always in the air with ten
 beam pulses a second, fired it three times as often as the price counts. All four answer by `proc` now, which changes
 nothing for a full-weight hit. Hex, whose guns have `proc` 0.125 and whose rail and mortar have 1, gets about two thirds
-of the price from Shrapnel Jacket and Second Toll and the whole of it from Opened Vein.
+of the price from Shrapnel Jacket and Second Toll and the whole of it from Opened Vein. Ruda gets about a quarter from the
+first two (0.6 and 0.5), and still twice the price from Sky Battery (3.9): her beam alone sends a rocket every 1.3 s.
 
 The other cards that answer a hit weigh it by `proc` already, or are held by a wait, a distance or an amount of damage
 (Catalyst's blast, Static Soles, Sand Clock, Swarm, Hot Casing, the rings, Grudge Ledger, Gravedigger's Spade). Bone
@@ -212,7 +213,7 @@ The base pack's `_card` got an argument for `ItemDef.growth` for that.
   480 s; every wait is forgotten on a new planet), and by the README a death prevented once a planet or more is worth 9.
   No number makes it an epic card: it wants to be legendary, or to be something else.
 - **Belly Razor** needs +120% to be a white card, for a slide is 8% of the time.
-- **Ruda** is always in the air and never lands: Skyline Sight and Sky Battery are five times their price for her, Ground
+- **Ruda** is always in the air and never lands: Skyline Sight is five times its price for her and Sky Battery twice, Ground
   Slam and Falling Star nothing.
 - **Echo Circuit** at 90% nearly doubles Hex's guns, and does nothing for the spear.
 - **Doomsday Clock, Slow Star** (60 s), **Hot Casing** (20 s) and **Swarm** (15 s) became rare and large rather than small

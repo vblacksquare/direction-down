@@ -30,7 +30,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Mourning Veil | white | a reduction on the blow after a kill, 0.8 of blows | 1.07 | 1.07 | cap 75 → 55; a later copy adds 10% share (was 25%) |
 | Mourner's Lyre | epic | 30% of 60 hits, four notes (k-th enemy 1/k), the last stuns | 1.58 | 2.69 | share % 35 → 80 |
 | Seal of Sorrow | green | its three ailments by their damage and slow, plus the bonus while all three hold | 0.75 | 1.93 | chance % 15 → 35 |
-| Second Toll | green | 20% of 60 hits and every crit (10%, a hit of 50) dealt again at the share | 2.30 | 1.90 | share % 100 → 50; a crit answers by the hit's `proc` |
+| Second Toll | green | 20% of 60 hits and every crit (10%, a hit of 50) dealt again at the share | 2.30 | 1.90 | share % 60 → 50; a crit answers by the hit's `proc` |
 | Gravedigger's Spade | green | enemy health it cuts off, t / (1 - t), 0.85 of enemies are no boss | 0.54 | 1.87 | below % 6 → 18 |
 | Dirge | green | stacks on one enemy: 80% short fights, 20% an elite or boss at the cap | 0.96 | 1.92 | step % 4 → 8; cap 40 → 80 |
 | Burial Shroud | epic | death prevented one time in three (3) plus the haste; judgement | 3.2 | 3.2 | same |
