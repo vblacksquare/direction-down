@@ -2872,7 +2872,7 @@
 	"ITEM_LOST_PARCEL_LORE": "The addressee is dead. The post is not.",
 	"ITEM_HOLLOW_RING_NAME": "Hollow Ring",
 	"ITEM_HOLLOW_RING_SHORT": "A heavy hit pulls enemies to one point and deals {damage} damage.",
-	"ITEM_HOLLOW_RING_DESC": "A hit of {need} damage or more opens a void: it pulls in enemies within {radius} and closes for {damage} damage. No more than once every {wait}.",
+	"ITEM_HOLLOW_RING_DESC": "When one enemy takes {need} damage from you within a second, a void opens where it stands: it pulls in enemies within {radius} and closes for {damage} damage. No more than once every {wait}.",
 	"ITEM_HOLLOW_RING_LORE": "There is nothing inside. It tries very hard.",
 	"ITEM_TRAITORS_RING_NAME": "Traitor's Ring",
 	"ITEM_TRAITORS_RING_SHORT": "{chance} chance to turn an enemy to your side for {time}.",

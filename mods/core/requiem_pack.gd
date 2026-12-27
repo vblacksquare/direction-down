@@ -76,7 +76,7 @@ static func register(api: ModApi) -> void:
 	# --- Red ---
 	_card(api, "open_grave", "epic", {"kill": _grave},
 		{"damage": [7.0, 7.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
-			"wait": [10.0, 0.0, "UNIT_SECONDS"]})
+			"wait": [18.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "three_knives", "epic", {"kill": _knives},
 		{"knives": [3.0, 0.0], "damage": [8.0, 8.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
 	_card(api, "death_mask", "red", {"kill": _mask},

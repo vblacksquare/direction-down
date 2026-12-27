@@ -31,7 +31,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "vow_closeness", "white", {"damage_pct": -10.0}, {"damage_bonus": _near},
 		{"bonus": [65.0, 65.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_fasting", "white", {"damage_pct": 13.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
-	_card(api, "vow_precision", "white", {"crit_chance": 14.0, "crit_mult": 0.25, "damage_pct": -8.0})
+	_card(api, "vow_precision", "white", {"crit_chance": 15.0, "crit_mult": 0.15, "damage_pct": -8.0})
 	# --- Green ---
 	_card(api, "vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
 	_card(api, "vow_blood", "green", {"lifesteal": 12.0, "spell_lifesteal": 12.0, "max_health": -30.0})
