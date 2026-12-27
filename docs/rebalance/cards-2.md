@@ -11,7 +11,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Rarity | Cards | Changed | Mean before | Mean after | Mean without Hungry Moons and Vow of Challenge, before |
 |---|---|---|---|---|---|
 | white | 36 | 30 | 1.54 | 1.03 | – |
-| green | 20 | 13 | 2.69 | 1.95 | – |
+| green | 20 | 13 | 2.69 | 1.97 | – |
 | epic | 20 | 18 | 4.97 | 2.98 | – |
 | legendary | 16 | 12 | 16.85 | 8.12 | 11.2 |
 
@@ -113,7 +113,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Vow of Fasting | white | damage minus healing lost (60 a minute healed besides regen) | 1.90 | 1.00 | damage % 22 → 13 |
 | Vow of Precision | white | damage x crit multiplied, from a crit of 200% | 0.81 | 0.81 | a later copy adds crit_mult 0.05 (was 0.25) and damage -7% (was -8%) |
 | Glass Oath | green | damage minus health | 2.50 | 2.50 | same |
-| Blood Debt | green | lifesteal of 1500 damage minus health | 0.80 | 1.80 | lifesteal % 8 → 12; spell lifesteal % 8 → 12 |
+| Blood Debt | green | damage 1.0, lifesteal at its end a second with 85 health 1.7, minus health 0.6 | 0.80 | 2.10 | damage % 0 → 10; health -30 → -15, a later copy -5; lifesteal % stays 8 |
 | Vow of Stillness | epic | bonus for 20% of the time plus the move speed it takes | 0.63 | 2.53 | bonus % 85 → 180 |
 | Vow of the Open Wound | green | crit chance minus health paid per crit | 2.25 | 2.25 | same |
 | Vow of Poverty | green | bonus half of the time | 2.00 | 2.00 | same |
@@ -193,6 +193,7 @@ it now takes over one weak stack a hit instead of all five at once.
 | Damage not taken, a share r | 4r / (1 - r) u, times the share of time or blows it covers |
 | A barrier that is always laid again | up to 4 u |
 | Healing besides regeneration | 60 a minute |
+| Lifesteal's end a second (`lifesteal_cap`, [pace.md](pace.md)): 2% of full health | 120 a minute at 100 health, on damage that flows evenly; Overflowing Chalice's 8% just reaches it |
 | The average card out of a chest | 1.9 u |
 | Purse | 30 gold on average; above a small chest's price half of the time |
 | A great blow (50 on one enemy in 1 s) | about 11 chances a minute |

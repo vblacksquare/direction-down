@@ -35,7 +35,7 @@ are the first copy's; where a later copy's step differs from it, it is said.
 | Clear Head (`clear_head`) | epic | cooldown, and 20% mana cost as 0.9 | 3.0 | 3.0 | same |
 | Reaper Optics (`reaper_optics`) | epic | crit and lifesteal | 2.3 | 3.0 | crit_chance 12 → 15, lifesteal 4.5 → 6, spell_lifesteal 4.5 → 6 |
 | Executioner's Eye (`executioner_eye`) | epic | as Flaw Scanner | 1.4 | 3.0 | crit_chance 8 → 15, crit_mult 0.7 → 1, crit_mult of a later copy 0.7 → 0.1 |
-| Blood Circuit (`blood_circuit`) | epic | lifesteal | 1.8 | 3.0 | lifesteal 7 → 12, spell_lifesteal 7 → 12 |
+| Blood Circuit (`blood_circuit`) | epic | lifesteal 2.4 under its end a second, health 0.8 | 1.8 | 3.2 | lifesteal 7 → 10, spell_lifesteal 7 → 10, max_health 0 → 20 |
 | Core of Fate (`fate_core`) | epic | as Lucky Chip | — | — | same |
 | Kinetic Heart (`kinetic_heart`) | red | its own speed and the damage it turns into | 5.1 | 8.9 | per 1 → 1.5 (of a later copy 1 → 0), move_speed_pct 30 → 40 |
 | Heavy Blood (`heavy_blood`) | red | 150 health and the damage above 100 | 9.8 | 9.8 | per of a later copy 2.5 → 0 |
@@ -160,6 +160,7 @@ left as it is.
 | After a blow an enemy is still within 4 m half the time | |
 | The primary attack is 60% of the damage | |
 | 0.5 mana a second is 1 unit (the archived `mana_condenser`); 20% less mana cost is 0.9 | |
+| Lifesteal ends at 2% of full health a second (`lifesteal_cap`, [pace.md](pace.md)): 120 health a minute at 100 health, on damage that flows evenly | a hero who is on a target less of the time gets less |
 | Crit multiplier counts with the card's own crit chance only | as balance-units.md counted the stat cards |
 | A card that answers a crit with a share of it counts 50 damage for it, twice the mean hit | the share is of the blow as dealt |
 
@@ -207,6 +208,9 @@ A later copy is no more than 1.5 of the first:
 
 The base pack's `_card` got an argument for `ItemDef.growth` for that.
 
+A second Leech Filter brings nothing at 100 health, for one already reaches the end of lifesteal a second; it counts
+once health grows. A second Blood Circuit brings 1.2 units.
+
 ## For the author
 
 - **Reprieve** (`last_stand`, epic) is not priced. It keeps one death prevented a planet (the wait went from 80 s to
@@ -226,3 +230,4 @@ The base pack's `_card` got an argument for `ItemDef.growth` for that.
   the difficulty kills at one stroke. Enemies keep other green and epic cards.
 - Enemies carry these changed cards too: Combat Stimulant, Leech Filter, Reaper Optics, Blood Circuit, Kinetic Heart, Smouldering Round, Venom Gland, Serrated Edge, Rime Needle,
   Carrion Sense, Arc Coil, Opened Vein, Catalyst, Berserker Core (up to +108% when nearly dead).
+  Blood Circuit gives an enemy its 20 health as well.
