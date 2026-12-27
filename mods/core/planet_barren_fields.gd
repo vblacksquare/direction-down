@@ -76,7 +76,7 @@ const AIR := {
 }
 
 ## What is left alive here: crawlers out of the furrows, now and then something heavier.
-const FAUNA := {"spider": 1.0, "golem": 0.117, "wisp": 0.1}
+const FAUNA := {"spider": 1.0, "golem": 0.16, "wisp": 0.15}
 
 
 static func register(api: ModApi) -> void:
