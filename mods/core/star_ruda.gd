@@ -40,10 +40,11 @@ func _below(t: Trigger, radius: float) -> Array[Dictionary]:
 	var peer: int = t.owner.id if t.is_player() else 0
 	var out: Array[Dictionary] = ruda._around(t.world, me, radius)
 	out = out.filter(func(body: Dictionary) -> bool: return not t.world.enemies.sides.spared(body.id, peer))
-	out.append_array(t.foes(me, radius).filter(func(body: Dictionary) -> bool: return body.kind != "enemy"))
+	out.append_array(t.foes(me, radius, Star.ANY).filter(func(body: Dictionary) -> bool: return body.kind != "enemy"))
+	# By the side of the body, so that a boss she stands at comes before the small ones around him.
 	var far := func(body: Dictionary) -> float:
 		var way := t.world.ref_pos(body) - me
-		return Vector2(way.x, way.z).length_squared()
+		return Vector2(way.x, way.z).length() - (t.world.enemies.radius_of(body.id) if body.kind == "enemy" else 0.0)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return far.call(a) < far.call(b))
 	return out
 
@@ -81,10 +82,8 @@ func _bleed(t: Trigger, body: Dictionary, name: String, proc: float, share := 1.
 func _beam_scatter(t: Trigger) -> void:
 	var aim := t.world.ref_aim(t.owner)
 	Star.show(t, "star_cone", aim.origin, {"dir": aim.dir, "radius": t.value("range"), "angle": 12.0, "color": BLOOD})
-	for body in t.foes(aim.origin, t.value("range"), 24):
-		var way: Vector3 = t.world.ref_pos(body) - aim.origin
-		if way.length() < 2.0 or way.normalized().dot(aim.dir) > 0.98:
-			_bleed(t, body, "damage", 0.25)
+	for body in Star.in_jet(t, aim.origin, aim.dir, acos(0.98), t.value("range")):
+		_bleed(t, body, "damage", 0.25)
 
 
 func _beam_anchor(t: Trigger) -> void:

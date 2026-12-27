@@ -160,14 +160,12 @@ func _guns_flame(t: Trigger) -> void:
 	var aim := t.world.ref_aim(t.owner)
 	Star.show(t, "star_cone", aim.origin, {"dir": aim.dir, "radius": t.value("range"), "angle": 16.0, "color": FIRE})
 	var met := 0
-	for body in t.foes(aim.origin, t.value("range"), 24):
-		var way: Vector3 = t.world.ref_pos(body) - aim.origin
-		if way.length() < 2.0 or way.normalized().dot(aim.dir) > 0.9:
-			met += 1
-			Star.hit(t, body, t.value("damage"), "magical", Hex.GUN_PROC)
-			# A weak burn: it is on everybody in the jet at once.
-			if CardKit.rested(t, "at%d" % t.world.encode_ref(body), 0.6):
-				Star.burn(t, body, 1, 0.25)
+	for body in Star.in_jet(t, aim.origin, aim.dir, acos(0.9), t.value("range")):
+		met += 1
+		Star.hit(t, body, t.value("damage"), "magical", Hex.GUN_PROC)
+		# A weak burn: it is on everybody in the jet at once.
+		if CardKit.rested(t, "at%d" % t.world.encode_ref(body), 0.6):
+			Star.burn(t, body, 1, 0.25)
 	if met > 0:
 		_feed(t)
 

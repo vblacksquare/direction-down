@@ -301,6 +301,9 @@ the crowd.
 - **Reach from the air**: `beam_orbit` (now 5.5 m, was 13) and `lev_wings` find enemies as her fire does: flat, with
   their size, 16 m up and down. To give a lone enemy its 60% inside the average, the orbit cuts only the 4 nearest and
   `beam_scatter` is a narrow fan of 12 m.
+- **Tall bosses**: `beam_scatter` and `guns_flame` test the point of a body level with the aim, with its thickness, and
+  hit everybody in the jet (they looked at 24 before). The picture of `beam_orbit` is drawn at her height only; not
+  changed.
 - **The field**: `field_mire` and `field_limit` still measure their 9 m from her body, so from about 9 m up they reach
   nobody on the ground; the same holds for the 10 m burst of `sea_rebirth`.
 - **No price**: 59 variations take nothing: all five of the spear, the ghost hand, the grasp, the dash, the guns, the

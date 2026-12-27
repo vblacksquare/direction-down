@@ -96,6 +96,30 @@ static func on_line(t: ItemTriggers.Trigger, from: Vector3, to: Vector3, wide: f
 	return out
 
 
+## For `t.foes`: everybody there is, so that nobody is lost in a crowd.
+const ANY := 100000
+
+
+## Who is in a jet from `from` along `dir`, `half` radians to each side and `reach` metres long. A body is measured at its
+## point level with the line of aim and with its thickness, so that an aim at a tall boss meets it. Within 2 m all are in.
+static func in_jet(t: ItemTriggers.Trigger, from: Vector3, dir: Vector3, half: float, reach: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var e := t.world.enemies
+	var level := maxf(Vector2(dir.x, dir.z).length(), 0.01)
+	# (Wider than the jet: foes are found by their feet.)
+	for body in t.foes(from, reach + 8.0, ANY):
+		var at := t.world.ref_pos(body)
+		var thick := 0.0
+		if body.kind == "enemy":
+			at = e.core_at(body.id, from.y + dir.y / level * Vector2(at.x - from.x, at.z - from.z).length())
+			thick = e.radius_of(body.id) * EnemyBody.THICK
+		var way := at - from
+		var far := way.length()
+		if far < 2.0 or (far - thick <= reach and way.angle_to(dir) <= half + asin(minf(thick / far, 1.0))):
+			out.append(body)
+	return out
+
+
 ## Where a straight way from the caster's eye ends: at the level, or after so many metres.
 static func way_end(t: ItemTriggers.Trigger, far: float) -> Vector3:
 	var aim := t.world.ref_aim(t.owner)
