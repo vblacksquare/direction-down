@@ -27,56 +27,56 @@ static func register(api: ModApi) -> void:
 		"buff": true})
 	# --- White ---
 	_card(api, "last_breath", "white", {"damage_bonus": _last_breath},
-		{"bonus": [20.0, 20.0, "%"], "health": [50.0, 0.0, "%"]})
-	_card(api, "fever_valve", "white", {"tick": _fever}, {"speed": [15.0, 15.0, "%"], "health": [50.0, 0.0, "%"]})
+		{"bonus": [40.0, 40.0, "%"], "health": [50.0, 0.0, "%"]})
+	_card(api, "fever_valve", "white", {"tick": _fever}, {"speed": [40.0, 40.0, "%"], "health": [50.0, 0.0, "%"]})
 	_card(api, "hunter_step", "white", {"kill": _hunter},
-		{"speed": [10.0, 10.0, "%"], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "belly_blade", "white", {"damage_bonus": _sliding}, {"bonus": [30.0, 30.0, "%"]},
+		{"speed": [20.0, 20.0, "%"], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "belly_blade", "white", {"damage_bonus": _sliding}, {"bonus": [120.0, 120.0, "%"]},
 		{"enemy_allowed": false})
-	_card(api, "skyline_sight", "white", {"damage_bonus": _airborne}, {"bonus": [20.0, 20.0, "%"]},
+	_card(api, "skyline_sight", "white", {"damage_bonus": _airborne}, {"bonus": [50.0, 50.0, "%"]},
 		{"enemy_allowed": false})
 	_card(api, "dash_ward", "white", {"ability": _dash_ward},
-		{"barrier": [15.0, 15.0], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "mana_siphon", "white", {"kill": _siphon}, {"mana": [2.0, 2.0]}, {"enemy_allowed": false})
+		{"barrier": [10.0, 10.0], "time": [3.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "mana_siphon", "white", {"kill": _siphon}, {"mana": [1.2, 1.2]}, {"enemy_allowed": false})
 	_card(api, "emergency_flask", "white", {"hurt": _flask},
-		{"below": [35.0, 0.0, "%"], "heal": [30.0, 30.0], "wait": [45.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "high_ground", "white", {"damage_bonus": _high}, {"bonus": [20.0, 20.0, "%"], "above": [2.5, 0.0, "UNIT_METRES"]},
+		{"below": [50.0, 0.0, "%"], "heal": [75.0, 75.0], "wait": [45.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "high_ground", "white", {"damage_bonus": _high}, {"bonus": [40.0, 40.0, "%"], "above": [2.5, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	# --- Green ---
 	_card(api, "return_spring", "green", {"kill": _spring}, {"cut": [0.4, 0.4, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "landing_shock", "green", {"land": _landing},
-		{"damage": [40.0, 40.0], "radius": [4.0, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
-	_card(api, "flywheel", "green", {"damage_bonus": _flywheel}, {"bonus": [20.0, 20.0, "%"]},
+		{"damage": [50.0, 50.0], "radius": [4.0, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
+	_card(api, "flywheel", "green", {"damage_bonus": _flywheel}, {"bonus": [35.0, 35.0, "%"]},
 		{"enemy_allowed": false})
 	# A price for power, all in its stats.
 	api.item({"id": "overload_pact", "pack": PACK, "rarity": "green", "enemy_allowed": false,
-		"stats": {"damage_pct": 35.0, "max_health": -15.0}})
+		"stats": {"damage_pct": 25.0, "max_health": -15.0}})
 	_card(api, "blood_price", "epic", {"ability": _blood_price},
-		{"damage": [52.0, 52.0], "radius": [7.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
+		{"damage": [30.0, 30.0], "radius": [7.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
 	# The same card for every primary attack: a spear more to throw, or a weaker shot that follows by itself.
 	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
 		"stats": {"extra_rounds": 1.0}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
 	_card(api, "static_soles", "epic", {"tick": _soles, "hit": _discharge},
-		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [52.0, 52.0], "most": [5.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
+		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [25.0, 25.0], "most": [5.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	_card(api, "undertow", "green", {"tick": _undertow},
 		{"damage": [35.0, 35.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "echo_coil", "red", {"ability": _echo},
-		{"chance": [55.0, 55.0, "%"], "most": [4.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "berserk_core", "epic", {"damage_bonus": _berserk}, {"bonus": [6.0, 6.0, "%"], "step": [10.0, 0.0, "%"]})
+		{"chance": [90.0, 90.0, "%"], "most": [4.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+	_card(api, "berserk_core", "epic", {"damage_bonus": _berserk}, {"bonus": [12.0, 12.0, "%"], "step": [10.0, 0.0, "%"]})
 	_card(api, "last_stand", "epic", {"dying": _last_stand},
-		{"health": [18.0, 18.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [80.0, 0.0, "UNIT_SECONDS"]},
+		{"health": [18.0, 18.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [480.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "open_throttle", "red", {"kill": _throttle, "tick": _throttled},
 		{"kills": [6.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [7.0, 7.0, "UNIT_SECONDS"], "speed": [50.0, 0.0, "%"],
 			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [20.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "afterburner", "epic", {"ability": _afterburner},
-		{"dashes": [2.0, 0.0], "damage": [55.0, 55.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
+		{"dashes": [2.0, 0.0], "damage": [100.0, 100.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "falling_star", "red", {"land": _star_fell},
-		{"damage": [180.0, 180.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [8.0, 0.0, "UNIT_METRES"]},
+		{"damage": [100.0, 100.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [8.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false, "stats": {"jump_height": 2.0}})
 	_card(api, "stopped_heart", "red", {"guard": _heart_waits, "hurt": _heart_owes, "tick": _heart_pays, "kill": _heart_forgives},
 		{"share": [70.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]}, {"enemy_allowed": false})

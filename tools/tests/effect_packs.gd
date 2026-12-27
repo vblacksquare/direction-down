@@ -210,22 +210,22 @@ func _check_brink() -> void:
 	var target := _enemy(Vector3(0.0, 0.0, 6.0))
 	var full := _hit(p, target, 100.0, 0.0)
 	p.hp = p.stats.max_health * 0.4
-	_check("last_breath: +20% a copy under half health", _hit(p, target, 100.0, 0.0) / full, 1.4, 0.001)
+	_check("last_breath: +40% a copy under half health", _hit(p, target, 100.0, 0.0) / full, 1.8, 0.001)
 
 	_give(p, {"berserk_core": 1})
 	p.hp = p.stats.max_health * 0.55
-	_check("berserk_core: +6% per missing 10%", _hit(p, target, 100.0, 0.0) / full, 1.24, 0.001)
+	_check("berserk_core: +12% per missing 10%", _hit(p, target, 100.0, 0.0) / full, 1.48, 0.001)
 
 	_give(p, {"fever_valve": 2})
 	p.hp = p.stats.max_health * 0.4
 	_tick(20)
-	_check("fever_valve: faster attacks while hurt", p.attack_speed(), 1.3, 0.001)
+	_check("fever_valve: faster attacks while hurt", p.attack_speed(), 1.8, 0.001)
 	p.hp = p.stats.max_health
 	_give(p, {"hunter_step": 1})
 	p.effects.clear()
 	_kill(p, _enemy(Vector3(0.0, 0.0, 6.0), 1.0))
 	_tick()
-	_check("hunter_step: a kill speeds up", p.motor["slow_mult"] if p.effects.is_empty() else _move_bonus(p), 10.0, 0.001)
+	_check("hunter_step: a kill speeds up", p.motor["slow_mult"] if p.effects.is_empty() else _move_bonus(p), 20.0, 0.001)
 
 	_give(p, {"belly_blade": 1, "skyline_sight": 1, "flywheel": 1})
 	p.effects.clear()
@@ -235,19 +235,19 @@ func _check_brink() -> void:
 	_check("standing still, the movement cards give nothing", _hit(p, target, 100.0, 0.0), full, 0.01)
 	p.motor["slide_vel"] = Vector3(6.0, 0.0, 0.0)
 	_tick()
-	_check("belly_blade: +30% in a slide", _hit(p, target, 100.0, 0.0) / full, 1.3, 0.001)
+	_check("belly_blade: +120% in a slide", _hit(p, target, 100.0, 0.0) / full, 2.2, 0.001)
 	p.motor["slide_vel"] = Vector3.ZERO
 	_world.run_time += 0.3
-	_check("... and a moment after", _hit(p, target, 100.0, 0.0) / full, 1.3, 0.001)
+	_check("... and a moment after", _hit(p, target, 100.0, 0.0) / full, 2.2, 0.001)
 	_world.run_time += 5.0
 	p.motor["grounded"] = false
 	_tick(20)
-	_check("skyline_sight: +20% in the air", _hit(p, target, 100.0, 0.0) / full, 1.2, 0.001)
+	_check("skyline_sight: +50% in the air", _hit(p, target, 100.0, 0.0) / full, 1.5, 0.001)
 	p.motor["grounded"] = true
 	_world.run_time += 5.0
 	p.velocity = Vector3(12.0, 0.0, 0.0)
 	_tick()
-	_check("flywheel: +20% moving fast", _hit(p, target, 100.0, 0.0) / full, 1.2, 0.001)
+	_check("flywheel: +35% moving fast", _hit(p, target, 100.0, 0.0) / full, 1.35, 0.001)
 	p.velocity = Vector3.ZERO
 
 	_give(p, {"landing_shock": 1})
@@ -263,7 +263,7 @@ func _check_brink() -> void:
 	_give(p, {"dash_ward": 2})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
-	_check("dash_ward: a barrier, not a pile of them", Barriers.amount(_world, _ref(p), "any"), 30.0)
+	_check("dash_ward: a barrier, not a pile of them", Barriers.amount(_world, _ref(p), "any"), 20.0)
 
 	_give(p, {"return_spring": 2})
 	p.ability_state["dash"] = [0, 3.0, 1]
@@ -276,7 +276,7 @@ func _check_brink() -> void:
 	before = _hp(near)
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
 	_check("blood_price: a spell costs health", p.hp, 96.0, 0.001)
-	_check("... and bursts", before - _hp(near), 52.0, 0.5)
+	_check("... and bursts", before - _hp(near), 30.0, 0.5)
 
 	_give(p, {"echo_coil": 10})
 	var shots: int = _world.counters.shots
@@ -299,11 +299,11 @@ func _check_brink() -> void:
 	_check("... and a moment of safety", float(p.motor["invuln_time"]), 1.5)
 	p.motor["invuln_time"] = 0.0
 	Combat.deal(_world, attacker, _ref(p), 1000.0, "pure")
-	_check("... once a minute", p.alive, false)
+	_check("... once a planet", p.alive, false)
 	_revive(p)
 
 	_give(p, {"overload_pact": 2})
-	_check("overload_pact: stronger and frailer", [p.stats.damage_pct, p.stats.max_health], [70.0, 70.0])
+	_check("overload_pact: stronger and frailer", [p.stats.damage_pct, p.stats.max_health], [50.0, 70.0])
 	_clear()
 
 
@@ -319,7 +319,7 @@ func _check_enemies() -> void:
 	_world.enemies.hp[spider.id] = _world.enemies.max_hp[spider.id] * 0.5
 	var before := p.hp
 	Combat.deal(_world, spider, _ref(p), 10.0, "pure")
-	_check("a hurt enemy with berserk_core hits harder", before - p.hp, 10.0 * (1.0 + 0.06 * 5.0), 0.001)
+	_check("a hurt enemy with berserk_core hits harder", before - p.hp, 10.0 * (1.0 + 0.12 * 5.0), 0.001)
 	var bad := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.enemy_allowed and d.triggers.keys().any(func(k: String) -> bool:
 			return k in ["kill", "ability", "land", "dying"])).map(func(d: ItemDef) -> String: return d.id)

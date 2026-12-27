@@ -164,7 +164,7 @@ func _check_brink() -> void:
 	_p.hp = 36.0
 	_struck(_p, foe, 10.0)
 	var after := _p.hp
-	_check("... then gives 30", after > 50.0, true)
+	_check("... then gives 75", after > 50.0, true)
 	_p.hp = 36.0
 	_struck(_p, foe, 10.0)
 	_check("... once", _p.hp < 36.0, true)
@@ -174,7 +174,7 @@ func _check_brink() -> void:
 	_give(_p, {"high_ground": 1})
 	_check("high_ground: nothing on the level", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	_p.position.y += 4.0
-	_check("... +20% from above", _hit(_p, foe, 100.0, 0.0) / plain, 1.2, 0.001)
+	_check("... +40% from above", _hit(_p, foe, 100.0, 0.0) / plain, 1.4, 0.001)
 	_p.position.y -= 4.0
 
 	_give(_p, {"static_soles": 1})
@@ -242,10 +242,10 @@ func _check_brink() -> void:
 	var small := before - _hp(foe)
 	before = _hp(foe)
 	_fall(2.0)
-	_check("falling_star: the longer the flight, the harder", [small < 60.0, before - _hp(foe) > 270.0 * _through(foe)], [true, true])
+	_check("falling_star: the longer the flight, the harder", [small < 60.0, before - _hp(foe) > 150.0 * _through(foe)], [true, true])
 	before = _hp(foe)
 	_fall(8.0)
-	_check("... three seconds count at the most", before - _hp(foe), 540.0 * _through(foe), 6.0)
+	_check("... three seconds count at the most", before - _hp(foe), 300.0 * _through(foe), 6.0)
 
 	_give(_p, {})
 	var whole := _struck(_p, foe, 20.0)
