@@ -9,7 +9,7 @@ arithmetic: nothing was played, run or tested.** Numbers are for a solo hero of 
 |---|---|---|
 | Enemy health, times the definition's (`d` = difficulty) | 1 + 0.5 (d − 1) | 1 + (d − 1)^1.5 |
 | Enemy blows | did not grow | 1 + 0.07 (d − 1)^2 |
-| `difficulty_per_player`, `director_rate_per_player` | 0.3, 0.35 | 0.15, 0.25 |
+| `difficulty_per_player`, `director_rate_per_player` | 0.3, 0.35 | 0.1, 0.25 |
 | Hard: growth of the threat, enemy damage | 1.35, 1.4 | 1.2, 1.25 |
 | Merciless: growth of the threat, enemy damage | 1.7, 2.0 | 1.35, 1.5 |
 | Power of the difficulty in prices and container gold | 1.25 (chests 0.5) | 1, as kill gold |
@@ -22,12 +22,15 @@ arithmetic: nothing was played, run or tested.** Numbers are for a solo hero of 
 Both growth curves are rules (`enemy_health_per_difficulty`, `enemy_health_difficulty_power`,
 `enemy_damage_per_difficulty`, `enemy_damage_difficulty_power`) behind `Dials.enemy_health_growth` and
 `Dials.enemy_damage_growth`. What the damage growth touches: blows, shots and casts of enemies at players and their
-allies, **bosses included**. Not: effects (burning, poison), what items of enemies and elites deal by themselves, hazards
-of the level, anything a hero or an ally does. The health of bosses is theirs (`health_per_difficulty`) and unchanged.
+allies, **bosses included**, and also the bursts that dead elites and enemies leave and the city watch's shells: they
+are enemies' and hurt the heroes' side only. Not: damage over time (burning, poison), what an item deals by itself,
+hazards of the level that hurt everybody, anything a hero or an ally does. The health of bosses is theirs (`health_per_difficulty`) and unchanged.
 
 ## By planet
 
-At the start of each planet. Hero damage and toughness are the model's of the README.
+At the start of each planet. Hero damage and toughness are the model's of the README, and so are the difficulties,
+which answer to planets of 5 to 6.5 minutes. With planets of 8 minutes planets 2–5 start at 2.6 / 4.8 / 7.4 / 10.4:
+enemy health 3.1 / 8.3 / 17 / 30, kill speed 1.5 / 1.7 / 1.9 / 2.3, blows 1.2 / 2.0 / 3.8 / 7.2.
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
@@ -57,17 +60,17 @@ planet) it kills a hero of 100 who took nothing for defence.
 ## Planets 1 and 2 by the minute
 
 A single point of difficulty means most on the first planet, where the hero has few cards: kill speed still rises all the
-way, so there is no wall, but the end of the planet is tougher than it was.
+way, so there is no wall, but the end of the planet is tougher than it was. Planet 1 is taken to last 8 minutes.
 
 | Planet, minute | 1: 2 | 1: 4 | 1: 6 | 1: 8 | 2: 2 | 2: 4 | 2: 6 | 2: 8 |
 |---|---|---|---|---|---|---|---|---|
-| Difficulty | 1.3 | 1.6 | 1.9 | 2.2 | 2.46 | 2.82 | 3.18 | 3.54 |
-| Enemy health, before | 1.15 | 1.30 | 1.45 | 1.60 | 1.73 | 1.91 | 2.09 | 2.27 |
-| Enemy health, after | 1.16 | 1.46 | 1.85 | 2.31 | 2.76 | 3.46 | 4.22 | 5.05 |
-| Enemy blows, after | 1.01 | 1.03 | 1.06 | 1.10 | 1.15 | 1.23 | 1.33 | 1.45 |
+| Difficulty | 1.3 | 1.6 | 1.9 | 2.2 | 3.0 | 3.36 | 3.72 | 4.08 |
+| Enemy health, before | 1.15 | 1.30 | 1.45 | 1.60 | 2.00 | 2.18 | 2.36 | 2.54 |
+| Enemy health, after | 1.16 | 1.46 | 1.85 | 2.31 | 3.83 | 4.63 | 5.49 | 6.41 |
+| Enemy blows, after | 1.01 | 1.03 | 1.06 | 1.10 | 1.28 | 1.39 | 1.52 | 1.66 |
 | Hero damage (model) | 1.45 | 2.29 | 3.37 | 4.69 | 6.09 | 8.40 | 11.1 | 14.1 |
-| Kill speed, before | 1.26 | 1.76 | 2.32 | 2.93 | 3.52 | 4.40 | 5.31 | 6.22 |
-| Kill speed, after | 1.24 | 1.56 | 1.82 | 2.02 | 2.20 | 2.43 | 2.63 | 2.80 |
+| Kill speed, before | 1.26 | 1.76 | 2.32 | 2.93 | 3.04 | 3.85 | 4.70 | 5.56 |
+| Kill speed, after | 1.24 | 1.56 | 1.82 | 2.02 | 1.59 | 1.82 | 2.02 | 2.20 |
 
 ## Gold
 
@@ -140,16 +143,23 @@ Health the party has to kill a second, per hero (planet 1, minute 0, solo is 1).
 
 | Planet, minute | 1 hero, before → after | 2 heroes | 4 heroes |
 |---|---|---|---|
-| 1, 2nd | 1.3 → 1.3 | 0.96 → 0.88 | 0.85 → 0.69 |
-| 1, 4th | 1.7 → 1.9 | 1.3 → 1.3 | 1.3 → 1.1 |
-| 1, 6th | 2.1 → 2.7 | 1.7 → 2.0 | 1.8 → 1.8 |
-| 1, 8th | 2.6 → 3.7 | 2.1 → 2.8 | 2.4 → 2.7 |
-| 3, 4th | 8.8 → 26 | 8.3 → 21 | 11 → 23 |
-| 5, 4th | 30 → 150 | 30 → 125 | 42 → 144 |
+| 1, 2nd | 1.3 → 1.3 | 0.96 → 0.87 | 0.85 → 0.65 |
+| 1, 4th | 1.7 → 1.9 | 1.3 → 1.3 | 1.3 → 1.0 |
+| 1, 6th | 2.1 → 2.7 | 1.7 → 1.9 | 1.8 → 1.6 |
+| 1, 8th | 2.6 → 3.7 | 2.1 → 2.6 | 2.4 → 2.3 |
+| 3, 4th | 8.8 → 26 | 8.3 → 19 | 11 → 19 |
+| 5, 4th | 30 → 150 | 30 → 114 | 42 → 114 |
 
-Against a solo hero groups are better off than before everywhere. Their difficulty still runs ahead, so single blows are
-harder than solo's: for four, 10% on planet 1, 50% on planet 3, 80% on planet 5; the enemies per hero are fewer, so the
-damage taken a minute stays at 0.5–1.1 of a solo hero's.
+Each hero of a group, against a solo hero at the same minute:
+
+| Planet, minute | Damage taken a minute, 2 heroes, before → after | 4 heroes | One blow, 2 / 4 heroes, after |
+|---|---|---|---|
+| 1, 8th | 0.75 → 0.66 | 0.69 → 0.52 | 1.02 / 1.06 |
+| 3, 4th | 0.80 → 0.73 | 0.79 → 0.68 | 1.10 / 1.32 |
+| 5, 4th | 0.83 → 0.78 | 0.86 → 0.82 | 1.16 / 1.53 |
+
+Against a solo hero groups are better off than before everywhere, and their enemies stay much tougher than they were.
+In a group single blows are still harder, because its difficulty runs ahead, but fewer come at each hero.
 
 ## Boss health wanted (for the bosses' wave)
 
@@ -165,6 +175,8 @@ For a fight of 60–100 s: a lone hero's 35 damage a second (14 units) times the
 
 So: a base near 1200, `health_per_difficulty` 4.5, `health_difficulty_power` 1.5. A boss's hardest blow (46) becomes
 about 50 / 65 / 115 / 200 / 350: 3–7% of the model hero's health, but death for one with no defence from the third planet.
+With planets of 8 minutes the bosses stand at difficulty 2.2 / 4.1 / 6.4 / 9.3 / 12.6 and the formula gives 8k / 30k /
+70k / 130k / 215k, within or just over the range.
 
 ## Assumptions
 
@@ -180,10 +192,13 @@ about 50 / 65 / 115 / 200 / 350: 3–7% of the model hero's health, but death fo
    more enemies (the director's income) or from less toughness in the cards.
 2. Without any defence a hero can be killed by one blow: by the hardest ordinary ones from the fourth planet, by a
    boss's from the third.
-3. The first planet's end is heavier: a solo hero has 45% more health to get through a second at minute 8 than before.
+3. **The first planet's end is heavier:** a solo hero has 45% more health to get through a second at minute 8 than
+   before. If that is too much, `1 + max(0.5 (d − 1), (d − 1)^1.5 − 0.4)` for enemy health gives +19% there: the old
+   line up to about difficulty 1.9, then close to the new curve (6.1 against 6.5 at 4.1, 22.4 against 22.8 at 8.8).
+   It takes a change of `Dials.enemy_health_growth`, not only of the rules.
 4. Planet 1 gives 25–27 chests (target 18–24) and planet 5 16–18: one growth per chest cannot fit both exactly.
 5. The terminal is about 60% dearer a unit than a chest at the start of a run, beyond the 30% asked for until about the
    tenth chest: call it the price of choosing, or lower it.
 6. Extra sources (free and paid) bring some 15 units a planet beyond the model's 40; if heroes grow too fast, look there.
 7. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.5, not 0.5 (d − 1): set the power to 1 for the old line.
-8. The API version was not raised for `price_follows` and the three new rules.
+8. The mod API is 1.32 now, for `price_follows` and the three new rules.
