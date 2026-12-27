@@ -174,8 +174,8 @@ of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 
 | | Navij | Ruda | Hex |
 |---|---|---|---|
-| **All** | **64.9** | **66.2** | **68.9** |
-| of it damage | 24.2 | 25.4 | 23.6 |
+| **All** | **64.9** | **66.6** | **68.9** |
+| of it damage | 24.2 | 25.8 | 23.6 |
 | damage on a lone enemy | 13.6 | 11.8 | 17.9 |
 
 | Navij | How it is counted | Value |
@@ -199,10 +199,10 @@ of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 | Flight | no such card | 9 |
 | Field that slows shots | the nearest card, `point_defense`, is legendary | 9 |
 | Beam | 290 mana a minute, 12 a second: 24 s of 60 damage, 1450 DPM | 9.7 |
-| Sea of blood, 18 m | nothing on a lone enemy; in a crowd 8 fires a minute, 36 damage to each of 7.88: 2270 DPM | 7.6 |
+| Sea of blood, 18 m | nothing on a lone enemy; in a crowd 8 fires a minute, over the fire's own burning 36 damage to 6.66 and 48 to 1.22: 2390 DPM | 8.0 |
 | Hoarded mana | 16 kills in the first minute by 1.5, 12 on average; 20 mana is 1 (the archived `mana_cell`) | 0.6 |
 | Body | 100 health 4.0, 6 m/s 8.6, 1 health a second 1 | 13.5 |
-| **All** | | **66.2** |
+| **All** | | **66.6** |
 
 The hoard goes on growing, by about 1.2 a minute of fighting.
 

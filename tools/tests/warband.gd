@@ -634,15 +634,15 @@ func _check_under_a_soaring_hero() -> void:
 ## Levels raise the numbers of an ability one by one: the warband goes by the one it asks for.
 func _check_raised_numbers() -> void:
 	var far := {}
-	for stat: String in ["", "damage", "reach"]:
+	for stat: String in ["", "damage", "radius"]:
 		_fresh("ruda")
 		if stat != "":
-			_p.items.ruda_beam = 4
-			_p.raised.ruda_beam = {stat: 3}
+			_p.items.ruda_fire = 4
+			_p.raised.ruda_fire = {stat: 3}
 		_ticks(2)
-		far[stat] = _foe().refuge(_foe().eye.y)
-	_check("a beam raised in damage reaches no farther, one raised in reach does (%s)" % far,
-		far.damage == far[""] and far.reach > far[""] + 5.0, true)
+		far[stat] = _foe().nova
+	_check("a fire raised in damage is deadly no farther, one raised in radius is (%s)" % far,
+		far.damage == far[""] and far.radius > far[""] + 5.0, true)
 
 
 ## Elites are big: they do not skip aside, the others hide behind them, and the hurt go to the one who mends.

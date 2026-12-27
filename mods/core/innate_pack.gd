@@ -64,7 +64,7 @@ func register(dash_distance: Array) -> void:
 		"time": GRASP_TIME_LEVELS, "stacks": GHOSTLY_STACKS}, true)
 	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL, "hit_effects": {"ghostly": 1},
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
-		"growth": {"move_speed_pct": 25.0, "attack_speed_pct": 20.0, "crit_chance": 20.0},
+		"growth": {"move_speed_pct": 20.0, "attack_speed_pct": 15.0, "crit_chance": 15.0},
 		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
 	_passive({"id": "ghostliness", "values": {"resist": GHOSTLY_RESIST_LEVELS, "stacks": GHOSTLY_STACKS,
 		"time": GHOSTLY_TIME_LEVELS}})

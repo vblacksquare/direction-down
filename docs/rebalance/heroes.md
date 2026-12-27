@@ -4,21 +4,23 @@ Prices are those of [balance-units.md](../balance-units.md): 1 unit is 1 white c
 [README.md](README.md). Everything here is arithmetic. Nothing was played, run or tested; the tests that pin these numbers
 were edited by reading and have not been run.
 
-Sources: `mods/core/hex.gd`, `ruda.gd`, `innate_pack.gd`, `main.gd` (spear, lightning, grasp, dash). Cards, enemies, dials
-and the star variations were not touched.
+Sources: `mods/core/hex.gd`, `ruda.gd`, `innate_pack.gd`, `main.gd` (spear, lightning, grasp, dash), and for the pile of
+stacks `src/server/effects.gd`, `enemy_world.gd`, `src/game/player.gd`, `entities.gd`. Cards, enemies, dials and the star
+variations were not touched.
 
 ## Result
 
 | | Navij | Ruda | Hex |
 |---|---|---|---|
 | Whole, before | 64.9 | 66.8 | 102.4 |
-| Whole, after | 64.9 | 66.2 | 68.9 |
+| Whole, after | 64.9 | 66.6 | 68.9 |
 | Damage, before | 24.2 | 25.0 | 47.6 |
-| Damage, after | 24.2 | 25.4 | 23.6 |
+| Damage, after | 24.2 | 25.8 | 23.6 |
 | Lone enemy, before | 13.6 | 10.6 | 37.0 |
 | Lone enemy, after | 13.6 | 11.8 | 17.9 |
 
-Hex is still the best on a lone enemy, Ruda still the best in a crowd, Navij between them. Hex's 68.9 and 17.9 are near the
+Hex is still the best on a lone enemy. In a crowd (twice the average less the lone enemy) Ruda has 39.8, Navij 34.8, Hex
+29.3. Hex's 68.9 and 17.9 are near the
 upper end of their tolerances (70 and 18).
 
 ## Hex: numbers
@@ -64,9 +66,9 @@ Unchanged: rates, mana, cooldowns, the leap, the stun, three rounds a shot, the 
 | Beam damage a second | 30 | 50 |
 | Defilement slow a stack, % | 15 | 12 |
 | Sea burn stacks a fire | 1 | 5 |
-| Sea burn strength, % | 100 | 60 |
-| Field, % more per further copy | 0.25 | 0.6 |
-| Field, most copies | 25 | 11 (the same 15% end) |
+| Sea burn strength, % | 100 | 80 |
+| Field, m more per further copy | 0.25 | 0.5 |
+| Field, most copies | 25 | 9 (13 m; hoarded mana takes it on to the cap of 15) |
 
 ## Ruda: value
 
@@ -77,26 +79,59 @@ Unchanged: rates, mana, cooldowns, the leap, the stun, three rounds a shot, the 
 | Flight | 9 | 9 | no such card |
 | Field | 9 | 9 | a legendary card |
 | Beam | 6.4 | 9.7 | 24 s x 60 a second = 1450 DPM |
-| Sea of blood | 2.5 | 7.6 | 8 fires x 36 x 7.88 = 2270 DPM, a crowd only, so half |
+| Sea of blood | 2.5 | 8.0 | 8 fires, a crowd only, so half: see below |
 | Hoarded mana | 0.6 | 0.6 | |
 | Body | 13.5 | 13.5 | |
-| **All** | **66.8** | **66.2** | |
+| **All** | **66.8** | **66.6** | |
 
-The sea of blood is now worth 7.6 (asked: about 8; it was 2.5). The fire gave up 7.8 and defilement 1.0, the beam took 3.3
-for the lone enemy.
+The sea's burning takes the place of the fire's, it does not come on top. A fire in the sea burns 48 (5 stacks x 3.2 x
+3 s). Of the 7.88 enemies the sea reaches, 6.66 stood in the fire and had 12 from it already, so the sea adds
+6.66 x 36 + 1.22 x 48 = 298 a fire, x 8 = 2390 DPM, half of that 8.0.
 
-### The burning cliff
+### Burning stacks past the cap (a change of rule)
 
-Before, a fire left 2 stacks that burned 3 s, and a new one refreshed them all: with three cards of -8% cooldown the fires
-came closer together than the burning lasted, the stacks piled up to 5, and the fire went from 741 to 1467 DPM.
+Before, at the cap a stronger application raised every stack to its own strength, and every application refreshed the
+timer. With the fire's weak burning on an enemy, one white `ember_round` raised all five stacks to its strength, and a
+fire under 3 s apart kept them up for good: 240 to 1800 DPM from one card.
 
-Now every fire leaves all 5 stacks at once, weak ones. A shorter cooldown has no more stacks to add, so the fire grows
-with its cooldown only. The sea does the same with stronger ones (3.0 against 1.0), so the two give the same whichever
-lands first: the stronger strength applies to all stacks.
+Now (`Effects.piled`, `Effects.lasts`), for every effect on enemies, players and entities:
 
-What is left of it: a burn from a card on an enemy the fire has lit finds 5 stacks and raises all of them to the card's own
-strength, up to 20 a second. That is the same ceiling a card burn could reach on 0.6.0 by stacking, reached faster. Only a
-change of how burning stacks would remove it.
+- past the cap an application takes the place of only as many stacks as it brings, adding what it has over their mean;
+- one that adds no stack and is weaker than that mean does not refresh the timer;
+- equal strengths behave as before.
+
+Below the cap nothing raises the stacks already there either; before, a stronger application did.
+
+The fire on a lone enemy, by cooldown cards (-8% each):
+
+| Cards | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Cooldown, s | 3.75 | 3.45 | 3.15 | 2.85 | 2.55 | 2.25 |
+| DPM | 320 | 348 | 381 | 408 | 428 | 453 |
+
+What a burning card adds to it, DPM, counted as `proc` hits of the beam and the fire far enough apart not to meet (20.4 a
+minute for `ember_round`, 6.8 for `wildfire`). It does not depend on the cooldown cards:
+
+| Card | On the fire | With no fire at all | On the sea's burning |
+|---|---|---|---|
+| ember_round, 1 copy | +318 | 367 | +171 |
+| 2 copies | +685 | 734 | +539 |
+| 3 copies | +1053 | 1102 | +906 |
+| wildfire | +106 | 122 | |
+
+A card never adds more on the fire than alone, so no card jumps. After a sea its burning ends 3 s after its last
+application and the fire's weak one comes back.
+
+Two things this does not settle:
+
+- A weaker fire that finds a boosted pile still burning is lost, up to 12 damage of it.
+- Burning still piles up without end when hits bring it closer together than 3 s. While the beam is held `ember_round`
+  procs every 1.3 s, so one copy fills 5 strong stacks by itself: about 730 DPM in one 24 s beam, fire or no fire. That is
+  the card against a beam, not the fire.
+
+Other effects with strengths that differ (ghostliness and defilement after a level, two players' burning or bleeding,
+cards of a different number of copies, what a chain of kills has weakened) reach the stronger value one stack per
+application now, and a weaker application no longer holds a stronger pile up.
 
 ## Navij
 
@@ -150,8 +185,8 @@ One level of one number, in units added at the first levels. A level whose worth
 | Ruda | sea radius | +1.5 m | none | about 0 |
 | Ruda | defilement magic | +1.5% | +1.5% | 0.7 |
 | Ruda | defilement time | +1 s | none | 0 (it never runs out) |
-| Ruda | hoard | +0.375 | +0.375 | 1.2 |
-| Ruda | field, further copy | +0.25% | +0.6% | 0.6 |
+| Ruda | hoard | +0.375 | none | 0.15 |
+| Ruda | field, further copy | +0.25 m | +0.5 m | 0.5 |
 | Ruda | flight mana regeneration | +0.6 | +0.6 | 1.2 |
 | Ruda | flight speed | +0.25 m/s | +0.4 m/s | 0.57 |
 | Ruda | flight climb | +0.4 | none | about 0 |
@@ -170,12 +205,12 @@ One level of one number, in units added at the first levels. A level whose worth
 | Navij | dash cooldown | -0.2 s | none | no card like a dash |
 | Navij | ghostliness resistance | +2% | +2% | 0.6 |
 | Navij | ghostliness time | +2 s | none | 0 (it never runs out) |
-| Navij | tide: speed, attack speed, crit | +4, +5, +6 | +25, +20, +20 | 0.52, 0.58, 0.58 |
+| Navij | tide: speed, attack speed, crit | +4, +5, +6 | +20, +15, +15 | 1.4, 1.5, 1.5 at full mana; 0.4 on average |
 | Navij | sprint | +5% | +5% | 0.54 |
 | Navij | jump height | +0.3 m | +0.6 m | 0.5 |
 | Navij | slide duration | +15% | +40% | 0.52 |
 
-Ten levels, on average: Navij 7.3, Ruda 8.4, Hex 7.5.
+Ten levels, on average: Navij 7.1, Ruda 8.0, Hex 7.5.
 
 ## Assumptions
 
@@ -190,12 +225,12 @@ Ten levels, on average: Navij 7.3, Ruda 8.4, Hex 7.5.
 
 ## Unsure
 
-- Ghost tide's levels are large numbers: the tide is there 29% of its size on average, so a level swings from nothing to a
-  lot with the mana.
-- The sea of blood is priced by 8 fires in a crowd a minute; it now gives 36 damage to each enemy a fire, three times the
-  fire's own, so its worth depends on that count more than before.
+- Ghost tide's levels are held to 1.5 units at full mana. The tide is there 29% of its size on average, so by the ruler's
+  average a level is only 0.4.
+- The sea of blood is priced by 8 fires in a crowd a minute; it burns four times as hard as the fire, so its worth
+  depends on that count more than before. A burning card sets it off as well, far more often than 8 times.
 - Hex's lower numbers make the slam and the mortar weak per cast; on paper they are fair, in play they may feel thin.
 - The star variations of Hex and Ruda were priced against the old abilities (the gun variations still hit as hard as
   before, with `proc` as before) and are the next pass. Some read what changed here: speed per grip is now 8%, a
-  levitation level raises no climb and more speed, and a field variation now stops at 11 copies, so `field_close` grows
-  to 6.25 m, not 8.
+  levitation level raises no climb and more speed, and a field variation now stops at 9 copies, so `field_close` grows
+  to 6 m, not 8.

@@ -210,7 +210,7 @@ func _check_passives() -> void:
 		p.mana = p.stats.max_mana * full
 		p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, [], 0], DT)
 		return [p.stats.move_speed_pct, p.stats.attack_speed_pct, p.stats.crit_chance].map(func(v: float) -> float: return snappedf(v, 0.1))
-	_check("the tide rises", [tide.call(1, 1.0), tide.call(3, 1.0)], [[25.0, 25.0, 30.0], [75.0, 65.0, 70.0]])
+	_check("the tide rises", [tide.call(1, 1.0), tide.call(3, 1.0)], [[25.0, 25.0, 30.0], [65.0, 55.0, 60.0]])
 	_check("... and still ebbs with the mana", tide.call(3, 0.3), [0.0, 0.0, 0.0])
 	var p := _player("navij", {"ghostliness": 3})
 	var e := _enemy(p, 10.0)
@@ -284,7 +284,7 @@ func _check_hoard() -> void:
 			Effects.apply(_world, _ref(p), e, "defiled")
 			Combat.deal(_world, _ref(p), e, 1.0e6, "magical", 0.0, {"source": "ruda_fire"})
 		_run(p, 1.2)
-	_check_near("six burnt at 2.25 each, no more than a part of one kept back", float(p.stats.max_mana) - before, 13.0, 0.01)
+	_check_near("six burnt at 1.5 each, no level raises it", float(p.stats.max_mana) - before, 9.0, 0.01)
 
 
 # --- The machine -----------------------------------------------------------------
@@ -383,7 +383,7 @@ func _check_offered() -> void:
 	for hero: String in HEROES:
 		var p := _player(hero)
 		var open := func() -> Array: return Content.items.keys().filter(func(id: String) -> bool: return _world.builds.grows(p, Content.items[id]))
-		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return id != "skill_jump" or hero != "ruda")
+		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return (id != "skill_jump" or hero != "ruda") and id != "ruda_hoard")
 		var got: Array = open.call()
 		got.sort()
 		mine.sort()
@@ -410,7 +410,7 @@ func _check_words() -> void:
 	_check("picking it up says what has risen", said.call("spear"),
 		"Урон 60 → 72 · Перезарядка 3 → 2.8 с · Молния полного заряда 40 → 48")
 	_check("... with the damage bonus of who took it", said.call("spear", {"damage_pct": 50.0}).begins_with("Урон 90 → 108"), true)
-	_check("... a passive", said.call("ghost_tide"), "Бонус скорости 25 → 50% · Бонус скорости атаки 25 → 45% · Шанс крита 30 → 50%")
+	_check("... a passive", said.call("ghost_tide"), "Бонус скорости 25 → 45% · Бонус скорости атаки 25 → 40% · Шанс крита 30 → 45%")
 	_check("... a movement skill", said.call("skill_jump"), "Высота прыжка 1.5 → 2.1 м")
 	_check("... its own numbers", said.call("ghostliness"), "Снижение физической защиты 10 → 12%")
 	var tip := HoverTip.of_ability(Content.abilities.spear_throw, p.items)

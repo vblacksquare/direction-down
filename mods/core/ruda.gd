@@ -38,7 +38,7 @@ const MANA_REGEN := 3.0
 const FIRE_DAMAGE := 8.0
 const FIRE_RADIUS := 10.0
 ## Every fire leaves all the stacks a burning can have, weak ones (FIRE_LEVELS "burn"): a shorter cooldown has no more
-## stacks to pile up.
+## stacks to pile up, and they do not prolong a stronger burning (Effects.lasts).
 const FIRE_BURN := 5
 const FIRE_COOLDOWN := 3.75
 ## Lights many at once: it sets off what items do on a hit half as often.
@@ -77,10 +77,10 @@ const HOARD_SEEN := 6
 ## point of hoarded mana make it, and where it ends.
 const FIELD := 9.0
 const FIELD_SLOW := 50.0
-const FIELD_LEVEL := 0.6
+const FIELD_LEVEL := 0.5
 const FIELD_STEP := 0.01
 const FIELD_END := 15.0
-const MOST_FIELD := 11
+const MOST_FIELD := 9
 
 const SEA_RADIUS := 18.0
 const SEA_TIME := 15.0
@@ -99,11 +99,11 @@ const FRONT_STEPS := 7
 const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, BEAM_STEP * BEAM_PULSE], "reach": [BEAM_REACH, 0.0, "UNIT_METRES"]}
 const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 2.0], "burn": [20.0, 4.0, "%"], "radius": [FIRE_RADIUS, 4.0, "UNIT_METRES", 18.0],
 	"cooldown": [FIRE_COOLDOWN, -0.25, "UNIT_SECONDS", 2.75]}
-const SEA_LEVELS := {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"], "burn": [60.0, 10.0, "%"],
+const SEA_LEVELS := {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"], "burn": [80.0, 10.0, "%"],
 	"time": [SEA_TIME, 1.5, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -3.0, "UNIT_SECONDS", 27.0]}
 const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 1.5, "%", 17.5]
 const DEFILED_TIME_LEVELS := [DEFILED_TIME, 0.0, "UNIT_SECONDS"]
-const HOARD_LEVELS := [HOARD, 0.375]
+const HOARD_LEVELS := [HOARD, 0.0]
 ## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
 const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.4, "flight_climb": 0.0}
 const MOST_FLIGHT := 11
@@ -199,7 +199,7 @@ func _register_abilities() -> void:
 
 func _register_items() -> void:
 	_item("ruda_fire", {"ability": "ignition", "values": {"damage": FIRE_LEVELS.damage, "radius": FIRE_LEVELS.radius,
-		"burn": FIRE_BURN}})
+		"burn": FIRE_LEVELS.burn, "stacks": FIRE_BURN}})
 	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, BEAM_STEP], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
 		"every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
 	_item("ruda_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
@@ -212,7 +212,7 @@ func _register_items() -> void:
 		"growth": {ProjectileWorld.FIELD: FIELD_LEVEL}, "values": {"radius": [FIELD, FIELD_LEVEL, "UNIT_METRES", FIELD_END],
 			"slow": [FIELD_SLOW, 0.0, "%"], "step": [FIELD_STEP * 100.0, 0.0, "UNIT_CENTIMETRES"]}})
 	_item("ruda_sea", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
-		"time": SEA_LEVELS.time, "burn": SEA_BURN}})
+		"time": SEA_LEVELS.time, "burn": SEA_LEVELS.burn, "stacks": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
 	# pack: nobody is told of it, the hoard's icon shows how many there are.
 	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": 1.0, ProjectileWorld.FIELD: FIELD_STEP}})
