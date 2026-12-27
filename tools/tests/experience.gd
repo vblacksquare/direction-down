@@ -222,8 +222,8 @@ func _check_saved() -> void:
 func _check_stats() -> void:
 	var p := _player("navij")
 	var def: ItemDef = Content.items.spear
-	_check("the numbers of an inborn item", StatLevels.stats_of(def), ["damage", "reload", "charged_damage", "chain_damage"] as Array[String])
-	_check("... a passive's are its stats and values", StatLevels.stats_of(Content.items.ghostliness), ["resist", "time"] as Array[String])
+	_check("the numbers of an inborn item", StatLevels.stats_of(def), ["damage", "reload", "charged_damage"] as Array[String])
+	_check("... a passive's are its stats and values", StatLevels.stats_of(Content.items.ghostliness), ["resist"] as Array[String])
 	_gain(p, _to(2))
 	_check("every card names one that can grow", range(p.offer.size()).all(func(i: int) -> bool:
 		return p.offer_stats[i] in StatLevels.open(Content.items[p.offer[i]], int(p.items[p.offer[i]]), {})), true)
@@ -234,7 +234,7 @@ func _check_stats() -> void:
 		for k in p.offer.size():
 			if p.offer[k] == "spear":
 				seen[p.offer_stats[k]] = true
-	_check("... any of them", seen.size(), 4)
+	_check("... any of them", seen.size(), 3)
 	p.offer = ["spear"]
 	p.offer_stats = ["reload"]
 	var damage := (Content.abilities.spear_throw as AbilityDef).upgrade("damage", p.level_of("spear_throw", "damage"))

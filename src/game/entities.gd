@@ -312,10 +312,10 @@ func add_effect(id: int, e: int, time: float, stacks: int, power: float, source:
 	if held.is_empty():
 		entity["dot"] = Effects.TICK
 	var s: Array = held.get(e, [0.0, 0, 0.0, 0])
-	var added := mini(stacks, def.max_stacks - int(s[1]))
-	s[1] += added
-	s[2] = maxf(s[2] + power * added, power * s[1])
-	s[0] = maxf(s[0], time)
+	if Effects.lasts(def, s[1], s[2], stacks, power):
+		s[0] = maxf(s[0], time)
+	s[2] = Effects.piled(def, s[1], s[2], stacks, power)
+	s[1] += mini(stacks, def.max_stacks - int(s[1]))
 	s[3] = source
 	held[e] = s
 	return true

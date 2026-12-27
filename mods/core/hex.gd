@@ -10,30 +10,32 @@ const CAMERA := 4.6
 const HexFx := preload("res://src/client/hex_fx.gd")
 
 ## Faster than others walk, slower than they sprint: it has no sprint and no slide.
-const PACE := 40.0
+const PACE := 20.0
 ## More damage while it hangs on a wall or a ceiling, percent.
-const HIGH_GROUND := 25.0
+const HIGH_GROUND := 5.0
 ## A rail shot through this many is a deed (the achievement "hex_line").
 const LINE := 4
 
-const GUN_DAMAGE := 9.0
+const GUN_DAMAGE := 5.0
 const GUN_REACH := 90.0
 const GUN_COOLDOWN := 0.15
 const GUN_MANA := 0.4
-const RAIL_DAMAGE := 70.0
+## Six shots a second: one of them sets off what items do on a hit an eighth as often as a single blow.
+const GUN_PROC := 0.125
+const RAIL_DAMAGE := 50.0
 const RAIL_REACH := 120.0
 const RAIL_MANA := 10.0
 const RAIL_COOLDOWN := 1.6
 ## Metres beside its line at which the rail still catches a body.
 const RAIL_WIDE := 0.35
-const MORTAR_DAMAGE := 60.0
+const MORTAR_DAMAGE := 30.0
 const MORTAR_RADIUS := 5.0
 const MORTAR_REACH := 45.0
 const MORTAR_MANA := 15.0
 const MORTAR_COOLDOWN := 6.0
 const MORTAR_GRAVITY := 20.0
 const MORTAR_SLOW := 2
-const MORTAR_SLOW_TIME := 3.0
+const MORTAR_SLOW_TIME := 1.2
 ## Seconds the next turret takes to come up before a heavy shot.
 const SWAP := WalkerRig.SWAP_TIME
 
@@ -43,32 +45,32 @@ const LEAP_MANA := 10.0
 const LEAP_COOLDOWN := 4.0
 
 const OVERDRIVE := 30.0
-const OVERDRIVE_TIME := 3.0
+const OVERDRIVE_TIME := 2.0
 
-const SLAM_DAMAGE := 60.0
-const SLAM_RADIUS := 7.0
+const SLAM_DAMAGE := 30.0
+const SLAM_RADIUS := 5.0
 const SLAM_STUN := 1.5
-const ROTARY_TIME := 7.0
+const ROTARY_TIME := 5.0
 const ROTARY_ROUNDS := 3
-const ROTARY_DAMAGE := 7.0
+const ROTARY_DAMAGE := 2.0
 const ULT_MANA := 20.0
 const ULT_COOLDOWN := 30.0
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
-## ability and its card share them. How often it fires grows slowly and stops early: the heavy turrets come back sooner,
-## each of their shots makes the guns faster (hot_swap), and the two multiply with the damage a level gives.
-const GUN_LEVELS := {"damage": [GUN_DAMAGE, 1.8]}
-const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 14.0], "cooldown": [RAIL_COOLDOWN, -0.04, "UNIT_SECONDS", 1.2]}
-const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 12.0], "radius": [MORTAR_RADIUS, 0.5, "UNIT_METRES", 10.0],
-	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 6.0], "cooldown": [MORTAR_COOLDOWN, -0.2, "UNIT_SECONDS", 4.5]}
-const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 1.2, "UNIT_METRES", 26.4], "cooldown": [LEAP_COOLDOWN, -0.25, "UNIT_SECONDS", 2.0]}
-const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 12.0], "radius": [SLAM_RADIUS, 0.7, "UNIT_METRES", 14.0],
-	"stun_time": [SLAM_STUN, 0.15, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 1.0, "UNIT_SECONDS", 14.0],
-	"round_damage": [ROTARY_DAMAGE, 1.4], "cooldown": [ULT_COOLDOWN, -2.0, "UNIT_SECONDS", 18.0]}
+## ability and its card share them. Each level is worth about one card (docs/rebalance/heroes.md). The rail, the mortar
+## and the leap have no level of cooldown: their mana runs out before the cooldown matters.
+const GUN_LEVELS := {"damage": [GUN_DAMAGE, 0.4]}
+const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 10.0]}
+const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 8.0], "radius": [MORTAR_RADIUS, 2.0, "UNIT_METRES", 11.0],
+	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 4.2]}
+const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 2.4, "UNIT_METRES", 26.4]}
+const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 15.0], "radius": [SLAM_RADIUS, 2.0, "UNIT_METRES", 11.0],
+	"stun_time": [SLAM_STUN, 0.15, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 2.0, "UNIT_SECONDS", 13.0],
+	"round_damage": [ROTARY_DAMAGE, 0.8], "cooldown": [ULT_COOLDOWN, -2.0, "UNIT_SECONDS", 18.0]}
 const HIGH_GROUND_LEVELS := [HIGH_GROUND, 5.0, "%"]
-const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.2, "UNIT_SECONDS", 5.0]
+const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.6, "UNIT_SECONDS", 3.2]
 ## Percent of speed each further copy of the grip adds, and the most copies there may be.
-const PACE_STEP := 4.0
+const PACE_STEP := 8.0
 const MOST_GRIPS := 11
 
 const STEEL := Color(0.62, 0.76, 0.88)
@@ -225,7 +227,7 @@ func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool) -> vo
 		return
 	if rotary:
 		Effects.apply(world, caster, hit.body, "armor_break", -1.0, 1.0, 1, "hex_overrun")
-	Combat.deal(world, caster, hit.body, damage, "physical", 1.0 if not rotary else 1.0 / ROTARY_ROUNDS,
+	Combat.deal(world, caster, hit.body, damage, "physical", GUN_PROC if not rotary else GUN_PROC / ROTARY_ROUNDS,
 		{"source": "hex_overrun" if rotary else "hex_guns"})
 	world.restore_mana(caster, GUN_MANA if not rotary else GUN_MANA / ROTARY_ROUNDS)
 

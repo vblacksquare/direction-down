@@ -101,6 +101,7 @@ func _check_on_hit() -> void:
 	_cure(target)
 	_hit(p, target, 5.0, SURE)
 	_check("three copies burn three times as hard", _power(target, "burn") / _stacks(target, "burn"), 4.5, 0.001)
+	_check_piles(p, target)
 	_cure(target)
 	_hit(p, target, 5.0, 0.0)
 	_check("damage that is no attack sets nothing off", _stacks(target, "burn"), 0)
@@ -306,6 +307,18 @@ func _check_brink() -> void:
 	_give(p, {"overload_pact": 2})
 	_check("overload_pact: stronger and frailer", [p.stats.damage_pct, p.stats.max_health], [50.0, 70.0])
 	_clear()
+
+
+## Past the cap a stronger application replaces as many stacks as it brings; a weaker one does not prolong the pile.
+func _check_piles(p: Player, target: Dictionary) -> void:
+	_cure(target)
+	Effects.apply(_world, _ref(p), target, "burn", 3.0, 0.2, 5)
+	Effects.apply(_world, _ref(p), target, "burn", 3.0, 1.5, 1)
+	_check("one strong stack replaces one weak one", _power(target, "burn"), 2.3, 0.001)
+	Effects.apply(_world, _ref(p), target, "burn", 10.0, 0.2, 5)
+	_check("a weaker pile neither adds nor prolongs", [is_equal_approx(_power(target, "burn"), 2.3), _time(target, "burn") <= 3.0], [true, true])
+	Effects.apply(_world, _ref(p), target, "burn", 3.0, 0.8, 5)
+	_check("five stronger replace all five, up to their own strength", _power(target, "burn"), 4.0, 0.001)
 
 
 func _check_enemies() -> void:

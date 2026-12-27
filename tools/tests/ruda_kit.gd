@@ -132,10 +132,12 @@ func _check_fire() -> void:
 		[true, true, false])
 	_check("little damage (%.1f)" % _lost(bodies[0]), _lost(bodies[0]) < 25.0, true)
 	_check("they burn", bodies.map(func(i: int) -> int: return _stacks(i, "burn")), [Ruda.FIRE_BURN, Ruda.FIRE_BURN, 0])
+	var held := _lost(bodies[0])
 	_run(p, 1.0, ["ignition"])
-	_check("held, it waits for its cooldown", _stacks(bodies[0], "burn"), Ruda.FIRE_BURN)
+	_check("held, it waits for its cooldown", _lost(bodies[0]) - held < Ruda.FIRE_DAMAGE, true)
+	var before := _lost(bodies[0])
 	_run(p, Ruda.FIRE_COOLDOWN - 0.5, ["ignition"])
-	_check("and comes again", _stacks(bodies[0], "burn"), Ruda.FIRE_BURN * 2)
+	_check("and comes again", _lost(bodies[0]) >= before + Ruda.FIRE_DAMAGE, true)
 
 
 func _check_beam() -> void:
@@ -153,7 +155,7 @@ func _check_beam() -> void:
 	var each := (Ruda.BEAM_DAMAGE + float(p.stats.max_mana) * Ruda.BEAM_SHARE / 100.0) * Ruda.BEAM_PULSE
 	var resist := 1.0 - float(_world.enemies.stats[slot].get("magic_resist", 0.0)) / 100.0
 	var least := each * resist * pulses
-	_check("30 and a fifth of her mana a second (%.0f of %.0f to %.0f)" % [dealt, least, least * 1.25],
+	_check("50 and a fifth of her mana a second (%.0f of %.0f to %.0f)" % [dealt, least, least * 1.25],
 		dealt > least and dealt < least * 1.25, true)
 	_check("the others see it", _events("beam").size() > 10, true)
 	_hold(p, 20.0)
@@ -170,7 +172,7 @@ func _check_beam_grows() -> void:
 	var before := w.damage_of(p.stats)
 	_world.give_item(p, "ruda_hoarded", 100)
 	_check_near("a hundred mana more is 20 a second more", (w.damage_of(p.stats) - before) / w.interval, 20.0, 0.01)
-	_check("the text says both", " ".join(Describe.weapon_parts(Content.abilities["artery"], 1)).contains("30 + 20%"), true)
+	_check("the text says both", " ".join(Describe.weapon_parts(Content.abilities["artery"], 1)).contains("50 + 20%"), true)
 
 
 ## The card "spare_round" is about the left button's attack, now her beam: a second, weaker pulse after each, free.
@@ -319,15 +321,17 @@ func _check_sea() -> void:
 	_check("in blood it runs on, not all at once", burning.call(), [2, 0, 0, 0])
 	var runs := RudaFx.front_time(Ruda.SEA_RADIUS) + 0.05
 	_run(p, runs)
-	_check("to all the others", burning.call(), [2, 1, 1, 0])
+	_check("to all the others", burning.call(), [2, Ruda.SEA_BURN, Ruda.SEA_BURN, 0])
 	light.call(bodies[3])
 	_run(p, runs)
-	_check("a fire outside of it does not", burning.call(), [2, 1, 1, 1])
+	_check("a fire outside of it does not", burning.call(), [2, Ruda.SEA_BURN, Ruda.SEA_BURN, 1])
 	_run(p, Ruda.SEA_WAVE)
+	for i in bodies.slice(0, 3):
+		_clean(i)
 	_tick(p, ["ignition"])
 	_run(p, Ruda.FIRE_AT + runs + 0.3)
 	# Two of them stand in the circle of fire... of 10 m: one; the others get what runs over the blood.
-	_check("her own fire lights them all, once", burning.call(), [4, 2, 2, 1])
+	_check("her own fire lights them all, once", burning.call(), [Ruda.FIRE_BURN, Ruda.SEA_BURN, Ruda.SEA_BURN, 1])
 	_check("a wave of fire is seen", _drawn("ruda_wave").is_empty(), false)
 	_run(p, Ruda.SEA_TIME)
 	for i in bodies:
@@ -373,8 +377,8 @@ func _check_thirst() -> void:
 	_world.enemies.pos[near].y = _world.level.height_at(p.position.x, p.position.z)
 	_tick(p, ["ignition"])
 	_run(p, Ruda.FIRE_AT + 1.0)
-	_check("the fire burns (%.0f)" % _lost(near), _lost(near) >= 15.0, true)
-	_check("... and gives her health back (%.1f over %.1f)" % [p.hp - 40.0, rest], p.hp - 40.0 > rest + 1.0, true)
+	_check("the fire burns (%.0f)" % _lost(near), _lost(near) >= Ruda.FIRE_DAMAGE, true)
+	_check("... and gives her health back (%.1f over %.1f)" % [p.hp - 40.0, rest], p.hp - 40.0 > rest + 0.5, true)
 
 
 ## On a client: her own model and clips, in the air she flies, and every ability's play runs.

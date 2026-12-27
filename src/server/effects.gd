@@ -79,6 +79,30 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	return true
 
 
+## The strength summed over a pile of stacks after `stacks` more of `power` each: it had `had` of them with `sum` between
+## them. A stronger application raises the whole pile; of damage over time it raises only as many stacks as it brings,
+## those that do not fit under the cap taking the place of weaker ones: each adds what it has over their mean.
+static func piled(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> float:
+	var added := mini(stacks, def.max_stacks - had)
+	var now := sum + power * added
+	if not def.hurts():
+		return maxf(now, power * (had + added))
+	var over := stacks - added
+	var mean := sum / had if had > 0 else 0.0
+	if over <= 0 or power <= mean:
+		return now
+	return minf(now + (power - mean) * over, maxf(now, power * (had + added)))
+
+
+## Whether that application makes the pile last from now: of damage over time, one that adds no stack and is weaker than
+## the pile's mean does not. No stacks at all is prolong().
+static func lasts(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> bool:
+	if stacks <= 0 or had < def.max_stacks or not def.hurts():
+		return true
+	var mean := sum / had
+	return power >= mean or is_equal_approx(power, mean)
+
+
 ## Lets the stacks an effect already has on a body last at least `duration` more seconds.
 static func prolong(world: World, target: Dictionary, id: String, duration: float) -> void:
 	var e := index_of(id)

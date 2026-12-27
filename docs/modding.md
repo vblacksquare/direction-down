@@ -843,7 +843,8 @@ Rules the game keeps for every such card:
   many kills led to it (`chain`), and so do the effects `apply` puts on others after a kill; each link leaves 0.6 of the
   item's strength, and after the third nothing more is dealt or passed on.
 - **Fast weapons.** A hit counts for its attack's `proc`: a chance is multiplied by `t.coef`, the `proc` of the weapon
-  (spear 2, bow 1.5, heat beam 0.25, others 1) times the tag `effect_power` of a weakened hit.
+  (spear 2, bow 1.5, heat beam and Ruda's beam 0.25, Hex's guns 0.125, others 1) times the tag `effect_power` of a
+  weakened hit.
 - **Enemies** hit with their items at the rule `item_proc_enemy_share` (0.35) of the strength.
 - **Load.** Kills are handled 12 a tick, at most 8 effects and 6 damage numbers of items are shown a tick.
 
@@ -1890,8 +1891,8 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 
 | Field | Meaning (strengths are per stack) |
 | --- | --- |
-| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer. 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
-| `max_stacks` | Stack cap, up to 255 |
+| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer (damage over time at the cap: see `max_stacks`). 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
+| `max_stacks` | Stack cap, up to 255. A stronger application raises the `power` of all the stacks. Not so with damage over time: there it takes the place of only as many stacks as it brings, adding what it has over their mean `power`, and at the cap a weaker one changes nothing and does not refresh the timer |
 | `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
 | `damage_percent_per_second` | The same as a share of the body's full health, percent |
