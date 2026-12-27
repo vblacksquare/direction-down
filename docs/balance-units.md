@@ -44,18 +44,20 @@ fire once in 10 server ticks, which makes 360 (measured in 0.6.0).
 
 ## 4. An effect on one enemy
 
-An ability that only puts an effect on an enemy, on one for each use, is worth the damage of the effect and the effect
-itself:
+An ability that only puts an effect on an enemy, on one for each use, is worth the damage of the effect and what else the
+effect does:
 
     value = DPM / 150 + effect
 
-The DPM is counted as in 3, and an effect that does not hurt has none. The effect itself is priced in one of two ways:
+The DPM is counted as in 3, and damage is paid for once: an effect that only hurts, as burning, poison and bleeding do, is
+worth its DPM and nothing more, though there are cards that give it. What an effect does besides damage is priced in one of
+two ways:
 
 - **It changes stats**, raises the hero's or lowers the enemy's: the number of base cards that change them as much, on
   average over the minute. A base card is 10% damage, 15% attack speed, 14% movement speed, 10% crit chance, 8% cooldown,
   4 armor or 25 health. An enemy's resistance lowered by 10% counts as 10% damage.
 - **It does anything else:** the value of the cheapest card that gives the same effect, however strong or long it is.
-  Burning, poison and bleeding are 1 (white cards), stun is 2 (a green one).
+  A stun is 2 (a green card).
 
 An ability that deals damage of its own and puts an effect as well is worth both together.
 
@@ -98,7 +100,7 @@ Navij's lightning jumps to three more enemies for half the damage: 1 + (1/2 + 1/
 
 | Ability | On one enemy | (1 + crowd) / 2 | Value |
 |---|---|---|---|
-| Ruda's fire, 10 m | 628 DPM and burning: 4.19 + 1 = 5.19 | 3.83 | 19.9 |
+| Ruda's fire, 10 m | 628 DPM, the burning in it: 4.19 | 3.83 | 16.0 |
 | Navij's lightning | 520 DPM: 3.47 | 1.27 | 4.4 |
 
 The DPM is measured in 0.6.0.
