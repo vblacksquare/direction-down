@@ -112,15 +112,16 @@ The fire on a lone enemy, by cooldown cards (-8% each):
 | Cooldown, s | 3.75 | 3.45 | 3.15 | 2.85 | 2.55 | 2.25 |
 | DPM | 320 | 348 | 381 | 408 | 428 | 453 |
 
-What a burning card adds to it, DPM, counted as `proc` hits of the beam and the fire far enough apart not to meet (20.4 a
-minute for `ember_round`, 6.8 for `wildfire`). It does not depend on the cooldown cards:
+What a burning card adds to it, DPM, counted as `proc` hits of the beam and the fire far enough apart not to meet (10.2 a
+minute for `ember_round` at 15%, 6.8 for `wildfire` at 10% and 4 damage a second). It does not depend on the cooldown
+cards:
 
 | Card | On the fire | With no fire at all | On the sea's burning |
 |---|---|---|---|
-| ember_round, 1 copy | +318 | 367 | +171 |
-| 2 copies | +685 | 734 | +539 |
-| 3 copies | +1053 | 1102 | +906 |
-| wildfire | +106 | 122 | |
+| ember_round, 1 copy | +159 | 184 | +86 |
+| 2 copies | +343 | 367 | +269 |
+| 3 copies | +526 | 551 | +453 |
+| wildfire | +65 | 82 | |
 
 A card never adds more on the fire than alone, so no card jumps. After a sea its burning ends 3 s after its last
 application and the fire's weak one comes back.
@@ -129,8 +130,9 @@ Two things this does not settle:
 
 - A weaker fire that finds a boosted pile still burning is lost, up to 12 damage of it.
 - Burning still piles up without end when hits bring it closer together than 3 s. While the beam is held `ember_round`
-  procs every 1.3 s, so one copy fills 5 strong stacks by itself: about 730 DPM in one 24 s beam, fire or no fire. That is
-  the card against a beam, not the fire.
+  procs every 2.7 s on average, just inside that: had the procs come evenly, one copy would still fill 5 strong stacks,
+  about 650 DPM in one 24 s beam, fire or no fire. They come by chance, a third of the gaps are longer than 3 s and the
+  pile goes out, so it is about 260 on average. That is the card against a beam, not the fire.
 
 What grew weaker besides Ruda's fire: burning, poison and bleeding of different strengths (two players, cards of a
 different number of copies) reach the stronger value one stack per application, and a weaker one, as after a chain of

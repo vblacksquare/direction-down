@@ -183,8 +183,9 @@ static func _wildfire(t: ItemTriggers.Trigger) -> void:
 		t.apply(body, "burn", t.value("dps") / BURN, int(t.value("stacks")))
 
 
+## A crit always cuts, another hit by chance; a quick weak attack as seldom as its proc says.
 static func _vein(t: ItemTriggers.Trigger) -> void:
-	if not t.killed and (t.crits > 0 or _procs(t) > 0):
+	if not t.killed and t.times((1.0 if t.crits > 0 else t.value("chance") / 100.0) * t.coef) > 0:
 		t.apply(t.target, "bleed", t.value("dps") / BLEED)
 
 

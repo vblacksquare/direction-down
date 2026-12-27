@@ -66,7 +66,7 @@ static func register(api: ModApi) -> void:
 		{"bonus": [35.0, 35.0, "%"], "kinds": [3.0, 0.0], "chance": [35.0, 0.0, "%"]},
 		{"hit_effects": {"slow": 1, "bleed": 1, "poison": 1}})
 	_card(api, "second_toll", "green", {"hit": _toll},
-		{"chance": [20.0, 0.0, "%"], "share": [100.0, 100.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
+		{"chance": [20.0, 0.0, "%"], "share": [50.0, 50.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
 	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [18.0, 18.0, "%"], "cap": [30.0, 0.0, "%"]})
 	_card(api, "dirge", "green", {"damage_bonus": _dirge, "hit": _dirge_on},
 		{"step": [8.0, 8.0, "%"], "cap": [80.0, 80.0, "%"]})
@@ -174,8 +174,9 @@ static func _seal_mark(t: ItemTriggers.Trigger) -> void:
 		t.apply(t.target, ["slow", "bleed", "poison"][t.triggers.count(t) % 3])
 
 
+## A crit always echoes, another hit by chance; a quick weak attack as seldom as its proc says.
 static func _toll(t: ItemTriggers.Trigger) -> void:
-	if t.killed or (t.crits == 0 and t.times(t.value("chance") / 100.0 * t.coef) == 0):
+	if t.killed or t.times((1.0 if t.crits > 0 else t.value("chance") / 100.0) * t.coef) == 0:
 		return
 	t.seek("", Vector3.ZERO, t.target, t.value("wait"), func(at: Vector3, body: Dictionary) -> void:
 		if body.kind != "none":

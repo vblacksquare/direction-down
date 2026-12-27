@@ -53,7 +53,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "salvo_rack", "green", {"ability": _salvo},
 		{"rockets": [2.0, 2.0], "damage": [12.0, 0.0], "reach": [25.0, 0.0, "UNIT_METRES"]})
 	_card(api, "shrapnel_jacket", "green", {"hit": _shrapnel},
-		{"chance": [30.0, 0.0, "%"], "share": [100.0, 100.0, "%"], "shards": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
+		{"chance": [20.0, 0.0, "%"], "share": [100.0, 100.0, "%"], "shards": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
 	_card(api, "cluster_charge", "green", {"hit": _cluster},
 		{"charges": [3.0, 0.0], "share": [15.0, 15.0, "%"], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "sky_battery", "green", {"hit": _sky_battery},
@@ -171,8 +171,9 @@ static func _salvo(t: ItemTriggers.Trigger) -> void:
 		_volley(t, int(t.value("rockets")))
 
 
+## A crit always throws them, another hit by chance; a quick weak attack as seldom as its proc says.
 static func _shrapnel(t: ItemTriggers.Trigger) -> void:
-	if t.crits == 0 and t.times(t.value("chance") / 100.0 * t.coef) == 0:
+	if t.times((1.0 if t.crits > 0 else t.value("chance") / 100.0) * t.coef) == 0:
 		return
 	var from := t.world.ref_pos(t.target)
 	var bodies := t.foes(from, t.value("reach"), int(t.value("shards")), [t.target])
@@ -237,8 +238,9 @@ static func _cluster(t: ItemTriggers.Trigger) -> void:
 		_lay(t, spot, t.value("wait"), func() -> void: _blast_share(t, spot, t.value("share") / 100.0 / clampf(t.coef, 0.05, 1.0)))
 
 
+## By the hit's proc: one who is always in the air and hits ten times a second would fire it several times as often.
 static func _sky_battery(t: ItemTriggers.Trigger) -> void:
-	if t.killed or not t.airborne() or not t.triggers.ready(t, t.value("wait")):
+	if t.killed or not t.airborne() or t.times(t.coef) == 0 or not t.triggers.ready(t, t.value("wait")):
 		return
 	_rocket(t, t.target, t.value("radius"), func(at: Vector3, _body: Dictionary) -> void:
 		t.area(at, t.value("radius"), t.value("damage"), "physical"))

@@ -58,7 +58,8 @@ func _green() -> void:
 	# One's own clock runs faster: steps, swings and rests alike.
 	_card("quick_pulse", "green", {"time_pct": 7.0}, false)
 	# The bit of crit chance keeps the first copy from being a dead card.
-	_card("weakness_scanner", "green", {"crit_chance": 10.0, "crit_mult": 1.0}, true, false, {"crit_mult": 0.1})
+	# The crit multiplier is not for enemies: on blows that grow with the difficulty it kills at one stroke.
+	_card("weakness_scanner", "green", {"crit_chance": 10.0, "crit_mult": 1.0}, false, false, {"crit_mult": 0.1})
 	_card("leech_filter", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0})
 	_card("jump_implant", "green", {"extra_jumps": 1.0}, false)
 	_card("lucky_chip", "green", {"luck": 0.3}, false)
@@ -67,7 +68,7 @@ func _green() -> void:
 func _epic() -> void:
 	_card("clear_head", "epic", {"cooldown_pct": -17.0, "mana_cost_pct": -20.0}, false)
 	_card("reaper_optics", "epic", {"crit_chance": 15.0, "lifesteal": 6.0, "spell_lifesteal": 6.0})
-	_card("executioner_eye", "epic", {"crit_chance": 15.0, "crit_mult": 1.0}, true, false, {"crit_mult": 0.1})
+	_card("executioner_eye", "epic", {"crit_chance": 15.0, "crit_mult": 1.0}, false, false, {"crit_mult": 0.1})
 	_card("blood_circuit", "epic", {"lifesteal": 12.0, "spell_lifesteal": 12.0})
 	_card("fate_core", "epic", {"luck": 0.7}, false)
 

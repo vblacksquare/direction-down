@@ -180,7 +180,7 @@ func _check_requiem() -> void:
 	before = _hp(lone)
 	dealt = _hit(p, lone, 100.0, 5.0)
 	_wait(1.0)
-	_check("second_toll: 100% of the hit once more", (before - _hp(lone)) / dealt, 2.0, 0.02)
+	_check("second_toll: 50% of the hit once more", (before - _hp(lone)) / dealt, 1.5, 0.02)
 
 	_give(p, {"wake_candle": 5})
 	_clear()
