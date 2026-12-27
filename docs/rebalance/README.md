@@ -96,3 +96,20 @@ Decisions of the author that stand: ranged and flying enemies cost the director 
 changes the weight changes the other way; calm first minute, then growing waves; merciless is very hard; at most ten levels
 a planet, each raising one number; a variation of the star that only strengthens its owner takes something too,
 and one that is another weapon gives up the base one; the attack speed card gives 10%.
+
+## Where it stands
+
+All seven parts are merged into `feature/rebalance` and each was recounted by somebody who had not written it; the whole
+was counted together twice before the variations came in. Only the syntax of the changed scripts was checked by a
+program. No test and no game was run, the changed expectations of the tests included.
+
+Open, for the author to decide (more in each part's "for the author"):
+
+- **Flat damage of cards** does not keep up with a run: such a card is worth about 0.4 of a percentage card on planet 3
+  and 0.2 on planet 5. A growth of 1 + 0.1 (d - 1) would need about 1.4 times more enemy health on planet 5.
+- **The end of planet 1**: ordinary enemies have 45% more health there than in 0.6.0. A softer curve is in
+  [pace.md](pace.md) and gives 19%.
+- **Bosses on short planets**: with stronger heroes than the model's a fight can fall to 30 to 40 s;
+  `health_per_difficulty` 5 instead of 3.5 gives 40 to 83 s.
+- **Two of Hex's gun variations** (the drone and the shotgun) bring him little or no mana.
+- **The published Pawnbroker mod** still has the old health and blows; the copy here has the new ones.
