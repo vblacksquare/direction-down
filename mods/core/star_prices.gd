@@ -50,18 +50,18 @@ const OF := {
 	"field_tithe": {"damage_pct": -8.0},
 	"field_limit": {"cooldown_pct": 10.0},
 	# The grip.
-	"grip_ambush": {"max_health": -15.0},
+	"grip_ambush": {"max_health": -25.0},
 	"grip_web": {"cooldown_pct": 10.0},
 	"grip_sprinter": {"armor": -12.0},
 	"grip_magnet": {"attack_speed_pct": -12.0},
 	# The hot swap.
-	"swap_double": {"mana_cost_pct": 20.0},
+	"swap_double": {"mana_cost_pct": 25.0},
 	"swap_cooling": {"damage_pct": -10.0},
 	"swap_shield": {"attack_speed_pct": -10.0},
-	"swap_rain": {"move_speed_pct": -8.0},
+	"swap_rain": {"move_speed_pct": -14.0},
 	"swap_inverse": {"cooldown_pct": 12.0},
 	# The one ultimate that is nothing but strength.
-	"overrun_overload": {"max_health": -15.0},
+	"overrun_overload": {"max_health": -25.0},
 }
 
 

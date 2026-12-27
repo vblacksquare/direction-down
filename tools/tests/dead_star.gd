@@ -324,7 +324,7 @@ func _check_told(id: String) -> void:
 
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
 const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
-const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.44, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.45}
+const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.4}
 
 
 ## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
@@ -948,7 +948,7 @@ func _try_grip_web(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(p.position + Vector3(3.0, 0.0, 0.0))
 	p.position.y += 8.0
 	_hanging_run(p, 1.5)
-	return _lost(e) > 20.0 and _marks(e, "slow") > 0
+	return _lost(e) > 4.0 and _marks(e, "slow") > 0
 
 
 func _try_grip_heavy(p: Player) -> bool:
@@ -999,7 +999,7 @@ func _try_swap_shield(p: Player) -> bool:
 
 
 func _try_swap_rain(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 18.0 * 3.0
+	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 7.0 * 3.0
 
 
 func _try_swap_inverse(p: Player) -> bool:
@@ -1010,7 +1010,7 @@ func _try_swap_inverse(p: Player) -> bool:
 		_strike(p, e, 1.0, "pure", {"source": "hex_guns"})
 	var loaded := _rail(p, e)
 	_run(p, 1.0)
-	return loaded > plain * 2.0 and is_equal_approx(_rail(p, e), plain)
+	return loaded > plain * 1.6 and is_equal_approx(_rail(p, e), plain)
 
 
 # --- The dashes --------------------------------------------------------------------

@@ -102,19 +102,19 @@ func _guns() -> void:
 	# Rockets, one by one.
 	api.projectile({"id": "hex_rocket", "speed": 36.0, "gravity": 0.0, "radius": 0.2, "life": 2.5, "damage_type": "physical", "splash_radius": 2.6,
 		"color": FIRE, "hit_sound": "rocket_blast", "impact_vfx": "blast", "glow": 6.0, "trail_vfx": "hex_shell_trail"})
-	Star.ability("hex_guns", "guns_rocket", {"damage": [30.0, 6.0], "radius": [2.6, 0.2, "UNIT_METRES", 5.0], "cooldown": [0.6, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_rocket", {"damage": [12.0, 0.8], "radius": [2.6, 0.2, "UNIT_METRES", 5.0], "cooldown": [0.6, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"use": _guns_rocket}))
 	# Every round goes on to the next.
-	Star.ability("hex_guns", "guns_ricochet", {"damage": [9.0, 1.8], "jumps": [2.0, 0.34, "#", 6.0], "chain_reach": [9.0, 0.5, "UNIT_METRES", 15.0], "cooldown": [0.2, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_ricochet", {"damage": [Hex.GUN_DAMAGE * 1.5, 0.5], "jumps": [2.0, 0.34, "#", 6.0], "chain_reach": [9.0, 0.0, "UNIT_METRES"], "cooldown": [0.2, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"use": _guns_ricochet}))
 	# Fire out of both barrels.
-	Star.ability("hex_guns", "guns_flame", {"damage": [6.0, 1.2], "range": [12.0, 0.6, "UNIT_METRES", 18.0], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_flame", {"damage": [2.0, 0.2], "range": [8.0, 0.6, "UNIT_METRES", 14.0], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"color": FIRE, "use": _guns_flame, "sound": ""}))
 	# All of it at once and close.
-	Star.ability("hex_guns", "guns_shotgun", {"damage": [7.0, 1.4], "count": [10.0, 0.5, "#", 16.0], "range": [32.0, 1.0, "UNIT_METRES", 42.0], "cooldown": [0.7, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_shotgun", {"damage": [4.0, 0.2], "count": [10.0, 0.5, "#", 16.0], "range": [32.0, 0.0, "UNIT_METRES"], "cooldown": [0.7, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"use": _guns_shotgun, "impact": {"force": "heavy", "push": 8.0, "lift": 3.0}}))
 	# It does not shoot any more, it lets shoot.
-	Star.ability("hex_guns", "guns_drone", {"shot": [12.0, 2.4], "count": [3.0, 0.34, "#", 7.0], "range": [24.0, 1.0, "UNIT_METRES", 36.0], "time": [12.0, 0.8, "UNIT_SECONDS", 20.0],
+	Star.ability("hex_guns", "guns_drone", {"shot": [8.0, 0.4], "count": [3.0, 0.0], "range": [24.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
 		"cooldown": [1.0, 0.0, "UNIT_SECONDS"]}, guns.merged({"use": _guns_drone}))
 
 
@@ -132,7 +132,7 @@ func _guns_rocket(t: Trigger) -> void:
 	var aim := t.world.ref_aim(t.owner)
 	t.world.counters.shots += 1
 	t.world.projectiles.spawn("hex_rocket", t.owner, aim.origin, (aim.dir as Vector3) * 36.0, t.value("damage"),
-		{"tags": {"source": t.item.id}, "splash": t.value("radius")})
+		{"tags": {"source": t.item.id}, "splash": t.value("radius"), "proc": 0.5})
 	_feed(t, 3.0)
 
 
@@ -144,13 +144,14 @@ func _guns_ricochet(t: Trigger) -> void:
 		return
 	var from: Vector3 = aim.at
 	var chain := t.world.chain_bodies(t.owner, from, t.value("chain_reach"), int(t.value("jumps")), [aim.body])
-	Star.hit(t, aim.body, t.value("damage"), "physical", 1.0)
+	# A round every 0.2 s, and each one goes on: it sets off items twice as surely as the guns' own.
+	Star.hit(t, aim.body, t.value("damage"), "physical", Hex.GUN_PROC * 2.0)
 	_feed(t)
 	for body in chain:
 		if t.world.ref_alive(body):
 			var to := t.world.ref_pos(body)
 			t.show("star_line", from, {"to": to, "color": LIGHT, "width": 0.03})
-			Star.hit(t, body, t.value("damage") * 0.8, "physical", 0.4)
+			Star.hit(t, body, t.value("damage") * 0.8, "physical", Hex.GUN_PROC)
 			from = to
 
 
@@ -163,9 +164,10 @@ func _guns_flame(t: Trigger) -> void:
 		var way: Vector3 = t.world.ref_pos(body) - aim.origin
 		if way.length() < 2.0 or way.normalized().dot(aim.dir) > 0.9:
 			met += 1
-			Star.hit(t, body, t.value("damage"), "magical", 0.25)
+			Star.hit(t, body, t.value("damage"), "magical", Hex.GUN_PROC)
+			# A weak burn: it is on everybody in the jet at once.
 			if CardKit.rested(t, "at%d" % t.world.encode_ref(body), 0.6):
-				Star.burn(t, body, 1)
+				Star.burn(t, body, 1, 0.25)
 	if met > 0:
 		_feed(t)
 
@@ -184,7 +186,7 @@ func _guns_shotgun(t: Trigger) -> void:
 			var code := t.world.encode_ref(ray.body)
 			met[code] = [ray.body, int(met.get(code, [0, 0])[1]) + 1]
 	for entry: Array in met.values():
-		Star.hit(t, entry[0], t.value("damage") * int(entry[1]), "physical", 1.0, {"push_share": float(entry[1]) / count})
+		Star.hit(t, entry[0], t.value("damage") * int(entry[1]), "physical", 0.5, {"push_share": float(entry[1]) / count})
 	_feed(t, float(met.size()))
 
 
@@ -214,7 +216,7 @@ func _guns_drone(t: Trigger) -> void:
 		var near := CardKit.nearest(t, me, t.value("range"), out.size())
 		for i in out.size() if not near.is_empty() else 0:
 			var a := TAU * i / out.size() + t.world.run_time * 4.0
-			Star.dart(t, me + Vector3(cos(a), 0.0, sin(a)) * 1.5, near[i % near.size()], t.value("shot"), LIGHT, "physical", 0.5)
+			Star.dart(t, me + Vector3(cos(a), 0.0, sin(a)) * 1.5, near[i % near.size()], t.value("shot"), LIGHT, "physical", Hex.GUN_PROC)
 		return true)
 
 
@@ -228,19 +230,19 @@ func _show_drones(t: Trigger, count: int) -> void:
 func _rail() -> void:
 	var rail := {"play": _play_rail}
 	# In the first one it meets it breaks into five.
-	Star.ability("hex_rail", "rail_split", {"damage": [55.0, 11.0], "blast": [38.0, 7.6], "count": [5.0, 0.5, "#", 12.0], "chain_reach": [16.0, 0.8, "UNIT_METRES", 26.0],
-		"cooldown": [1.6, -0.08, "UNIT_SECONDS", 0.8]}, rail.merged({"use": _rail_split}))
+	Star.ability("hex_rail", "rail_split", {"damage": [Hex.RAIL_DAMAGE * 1.6, 10.0], "blast": [60.0, 10.0], "count": [5.0, 0.0], "chain_reach": [16.0, 0.0, "UNIT_METRES"],
+		"cooldown": [1.6, 0.0, "UNIT_SECONDS"]}, rail.merged({"use": _rail_split}))
 	# The line itself weighs: they fall towards it.
-	Star.ability("hex_rail", "rail_gravity", {"damage": [55.0, 11.0], "radius": [6.0, 0.35, "UNIT_METRES", 10.0], "stun_time": [0.5, 0.05, "UNIT_SECONDS", 1.2],
-		"cooldown": [2.2, -0.1, "UNIT_SECONDS", 1.2]}, rail.merged({"use": _rail_gravity}))
+	Star.ability("hex_rail", "rail_gravity", {"damage": [Hex.RAIL_DAMAGE * 0.3, 5.0], "radius": [3.0, 0.5, "UNIT_METRES", 6.0], "stun_time": [0.5, 0.0, "UNIT_SECONDS"],
+		"cooldown": [2.2, 0.0, "UNIT_SECONDS"]}, rail.merged({"use": _rail_gravity}))
 	# It stays in the body, and then it goes off.
-	Star.ability("hex_rail", "rail_nail", {"damage": [35.0, 7.0], "blast": [85.0, 17.0], "radius": [4.0, 0.25, "UNIT_METRES", 7.0], "stun_time": [1.4, 0.1, "UNIT_SECONDS", 2.4],
-		"cooldown": [2.0, -0.1, "UNIT_SECONDS", 1.0]}, rail.merged({"use": _rail_nail}))
+	Star.ability("hex_rail", "rail_nail", {"damage": [Hex.RAIL_DAMAGE * 0.5, 7.0], "blast": [35.0, 7.0], "radius": [3.0, 0.75, "UNIT_METRES", 6.0], "stun_time": [1.4, 0.0, "UNIT_SECONDS"],
+		"cooldown": [2.0, 0.0, "UNIT_SECONDS"]}, rail.merged({"use": _rail_nail}))
 	# Held for half a second and drawn across them all.
-	Star.ability("hex_rail", "rail_sweep", {"damage": [75.0, 15.0], "range": [35.0, 1.5, "UNIT_METRES", 50.0], "cooldown": [2.4, -0.1, "UNIT_SECONDS", 1.4]}, rail.merged({"use": _rail_sweep}))
+	Star.ability("hex_rail", "rail_sweep", {"damage": [Hex.RAIL_DAMAGE * 0.7, 4.0], "range": [35.0, 0.0, "UNIT_METRES"], "cooldown": [2.4, 0.0, "UNIT_SECONDS"]}, rail.merged({"use": _rail_sweep}))
 	# It hurts little, and everything after it hurts more.
-	Star.ability("hex_rail", "rail_mark", {"damage": [30.0, 6.0], "share": [40.0, 4.0, "%", 90.0], "time": [7.0, 0.4, "UNIT_SECONDS", 11.0],
-		"cooldown": [1.2, -0.05, "UNIT_SECONDS", 0.7]}, rail.merged({"use": _rail_mark}), {"triggers": {"damage_bonus": _marked_bonus}})
+	Star.ability("hex_rail", "rail_mark", {"damage": [Hex.RAIL_DAMAGE * 0.8, 6.0], "share": [40.0, 5.0, "%", 90.0], "time": [7.0, 0.0, "UNIT_SECONDS"],
+		"cooldown": [1.2, 0.0, "UNIT_SECONDS"]}, rail.merged({"use": _rail_mark}), {"triggers": {"damage_bonus": _marked_bonus}})
 
 
 func _rail_split(t: Trigger) -> void:
@@ -323,20 +325,20 @@ func _marked_bonus(t: Trigger) -> float:
 func _mortar() -> void:
 	var mortar := {"play": _play_mortar}
 	# It breaks up in the air.
-	Star.ability("hex_mortar", "mortar_cluster", {"blast": [28.0, 5.6], "count": [9.0, 1.0, "#", 20.0], "radius": [7.0, 0.4, "UNIT_METRES", 12.0],
-		"cooldown": [6.0, -0.3, "UNIT_SECONDS", 3.5]}, mortar.merged({"zone": 7.0, "use": _mortar_cluster}))
+	Star.ability("hex_mortar", "mortar_cluster", {"blast": [Hex.MORTAR_DAMAGE * 1.5, 4.0], "count": [9.0, 1.0, "#", 20.0], "radius": [7.0, 0.0, "UNIT_METRES"],
+		"cooldown": [6.0, 0.0, "UNIT_SECONDS"]}, mortar.merged({"zone": 7.0, "use": _mortar_cluster}))
 	# First everything falls in, then out.
-	Star.ability("hex_mortar", "mortar_well", {"blast": [85.0, 17.0], "radius": [9.0, 0.5, "UNIT_METRES", 15.0], "time": [2.4, 0.1, "UNIT_SECONDS", 3.5],
-		"cooldown": [8.0, -0.4, "UNIT_SECONDS", 4.8]}, mortar.merged({"zone": 9.0, "use": _mortar_well}))
+	Star.ability("hex_mortar", "mortar_well", {"blast": [35.0, 7.0], "radius": [6.0, 1.0, "UNIT_METRES", 10.0], "time": [2.4, 0.0, "UNIT_SECONDS"],
+		"cooldown": [8.0, 0.0, "UNIT_SECONDS"]}, mortar.merged({"zone": 6.0, "use": _mortar_well}))
 	# The shell stands up and shoots.
-	Star.ability("hex_mortar", "mortar_turret", {"shot": [11.0, 2.2], "range": [18.0, 0.8, "UNIT_METRES", 28.0], "time": [10.0, 0.8, "UNIT_SECONDS", 18.0],
-		"cooldown": [9.0, -0.4, "UNIT_SECONDS", 5.5]}, mortar.merged({"zone": 1.5, "reach": 45.0, "use": _mortar_turret}))
+	Star.ability("hex_mortar", "mortar_turret", {"shot": [6.0, 0.5], "range": [18.0, 0.0, "UNIT_METRES"], "time": [10.0, 0.8, "UNIT_SECONDS", 18.0],
+		"cooldown": [9.0, 0.0, "UNIT_SECONDS"]}, mortar.merged({"zone": 1.5, "reach": 45.0, "use": _mortar_turret}))
 	# Shell after shell away from it, as far as it goes.
-	Star.ability("hex_mortar", "mortar_carpet", {"blast": [45.0, 9.0], "count": [8.0, 0.67, "#", 15.0], "radius": [3.5, 0.2, "UNIT_METRES", 6.0],
-		"cooldown": [6.0, -0.3, "UNIT_SECONDS", 3.5]}, mortar.merged({"zone": 0.0, "use": _mortar_carpet}))
+	Star.ability("hex_mortar", "mortar_carpet", {"blast": [40.0, 4.0], "count": [8.0, 0.5, "#", 15.0], "radius": [3.5, 0.2, "UNIT_METRES", 6.0],
+		"cooldown": [6.0, 0.0, "UNIT_SECONDS"]}, mortar.merged({"zone": 0.0, "use": _mortar_carpet}))
 	# Cold: it stops them, and the ground stays frozen.
-	Star.ability("hex_mortar", "mortar_frost", {"blast": [35.0, 7.0], "radius": [6.0, 0.4, "UNIT_METRES", 11.0], "stun_time": [2.0, 0.15, "UNIT_SECONDS", 3.5], "time": [5.0, 0.4, "UNIT_SECONDS", 9.0],
-		"cooldown": [7.0, -0.35, "UNIT_SECONDS", 4.0]}, mortar.merged({"zone": 6.0, "color": COLD, "use": _mortar_frost}))
+	Star.ability("hex_mortar", "mortar_frost", {"blast": [Hex.MORTAR_DAMAGE * 0.5, 6.0], "radius": [5.0, 1.0, "UNIT_METRES", 9.0], "stun_time": [2.0, 0.0, "UNIT_SECONDS"], "time": [3.0, 0.6, "UNIT_SECONDS", 6.0],
+		"cooldown": [7.0, 0.0, "UNIT_SECONDS"]}, mortar.merged({"zone": 5.0, "color": COLD, "use": _mortar_frost}))
 
 
 ## A shell comes down where it was aimed at the click: fn(at).
@@ -380,7 +382,7 @@ func _mortar_turret(t: Trigger) -> void:
 		Star.going(t, 0.25, int(t.value("time") / 0.25), func(_k: int) -> bool:
 			var near := CardKit.nearest(t, at, t.value("range"), 1)
 			if not near.is_empty():
-				Star.dart(t, at + Vector3.UP * 1.1, near[0], t.value("shot"), LIGHT, "physical", 0.35)
+				Star.dart(t, at + Vector3.UP * 1.1, near[0], t.value("shot"), LIGHT, "physical", 0.1)
 			return true))
 
 
@@ -408,17 +410,17 @@ func _mortar_frost(t: Trigger) -> void:
 
 func _leap() -> void:
 	# Something is left ticking where it stood.
-	_leaper("leap_bomb", [14.4, 1.0, "UNIT_METRES", 24.0], {"blast": [70.0, 14.0], "radius": [5.0, 0.3, "UNIT_METRES", 9.0], "cooldown": [4.5, -0.25, "UNIT_SECONDS", 2.5]}, _leap_bomb)
+	_leaper("leap_bomb", [14.4, 2.4, "UNIT_METRES", 26.4], {"blast": [20.0, 5.0], "radius": [4.0, 0.0, "UNIT_METRES"], "cooldown": [4.5, 0.0, "UNIT_SECONDS"]}, _leap_bomb)
 	# Six legs first, through everybody.
-	_leaper("leap_ram", [18.0, 1.2, "UNIT_METRES", 28.0], {"damage": [50.0, 10.0], "cooldown": [5.0, -0.25, "UNIT_SECONDS", 3.0]}, _leap_ram)
+	_leaper("leap_ram", [18.0, 3.0, "UNIT_METRES", 33.0], {"damage": [20.0, 5.0], "cooldown": [5.0, 0.0, "UNIT_SECONDS"]}, _leap_ram)
 	# Short hops, three in a row.
-	_leaper("leap_short", [8.0, 0.5, "UNIT_METRES", 13.0], {"barrier": [6.0, 1.5], "cooldown": [2.6, -0.12, "UNIT_SECONDS", 1.6]}, _leap_short, {"charges": 3, "mana_cost": 5.0})
+	_leaper("leap_short", [8.0, 1.4, "UNIT_METRES", 15.0], {"barrier": [8.0, 1.5], "cooldown": [2.6, 0.0, "UNIT_SECONDS"]}, _leap_short, {"charges": 3, "mana_cost": 5.0})
 	# They go for what is not there.
-	_leaper("leap_decoy", [14.4, 1.0, "UNIT_METRES", 24.0], {"time": [3.0, 0.2, "UNIT_SECONDS", 5.0], "share": [60.0, 8.0, "%"], "cooldown": [7.0, -0.35, "UNIT_SECONDS", 4.0]}, _leap_decoy,
+	_leaper("leap_decoy", [14.4, 2.4, "UNIT_METRES", 26.4], {"time": [3.0, 0.4, "UNIT_SECONDS", 5.0], "share": [60.0, 12.0, "%"], "cooldown": [7.0, 0.0, "UNIT_SECONDS"]}, _leap_decoy,
 		{}, {"triggers": {"damage_bonus": _decoy_bonus}})
 	# It comes down with all its weight.
-	_leaper("leap_slam", [12.0, 0.8, "UNIT_METRES", 20.0], {"blast": [60.0, 12.0], "radius": [6.0, 0.35, "UNIT_METRES", 10.0], "stun_time": [0.8, 0.08, "UNIT_SECONDS", 1.6],
-		"cooldown": [5.0, -0.25, "UNIT_SECONDS", 3.0]}, _leap_slam)
+	_leaper("leap_slam", [12.0, 2.0, "UNIT_METRES", 22.0], {"blast": [10.0, 5.0], "radius": [3.0, 0.8, "UNIT_METRES", 7.0], "stun_time": [0.2, 0.0, "UNIT_SECONDS"],
+		"cooldown": [5.0, 0.0, "UNIT_SECONDS"]}, _leap_slam)
 
 
 func _leaper(id: String, distance: Array, numbers: Dictionary, use: Callable, d: Dictionary = {}, item: Dictionary = {}) -> void:
@@ -484,13 +486,13 @@ func _grip() -> void:
 	# A spider waits.
 	_gripper("grip_ambush", Hex.PACE, {"delay": [1.0, 0.0, "UNIT_SECONDS"], "share": [140.0, 18.0, "%"]}, {"tick": _grip_ambush, "damage_bonus": _ambush_bonus, "hit": _ambush_hit})
 	# Its threads hang down wherever it hangs.
-	_gripper("grip_web", Hex.PACE, {"damage": [12.0, 2.4], "radius": [9.0, 0.5, "UNIT_METRES", 15.0], "slow_time": [1.5, 0.15, "UNIT_SECONDS", 3.0]}, {"tick": _grip_web})
+	_gripper("grip_web", Hex.PACE, {"damage": [2.0, 0.5], "radius": [4.0, 1.0, "UNIT_METRES", 9.0], "slow_time": [1.5, 0.0, "UNIT_SECONDS"]}, {"tick": _grip_web})
 	# Slow, heavy, and up there nothing gets it down.
-	_gripper("grip_heavy", 10.0, {"armor": [18.0, 3.0], "share": [55.0, 6.0, "%"]}, {"damage_bonus": _heavy_bonus}, {"armor": 18.0}, {"armor": 3.0})
+	_gripper("grip_heavy", 6.0, {"armor": [18.0, 3.0], "share": [55.0, 10.0, "%"]}, {"damage_bonus": _heavy_bonus}, {"armor": 18.0}, {"armor": 3.0})
 	# The longer the wall, the faster the guns.
-	_gripper("grip_sprinter", 65.0, {"haste": [70.0, 7.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]}, {"tick": _grip_sprinter})
+	_gripper("grip_sprinter", 65.0, {"haste": [70.0, 10.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]}, {"tick": _grip_sprinter})
 	# Its feet are magnets: what is shot at it is caught.
-	_gripper("grip_magnet", Hex.PACE, {"count": [2.0, 0.34, "#", 6.0], "radius": [9.0, 0.5, "UNIT_METRES", 14.0], "barrier": [4.0, 1.0]}, {"tick": _grip_magnet})
+	_gripper("grip_magnet", Hex.PACE, {"count": [2.0, 0.0], "radius": [9.0, 0.0, "UNIT_METRES"], "barrier": [4.0, 2.5]}, {"tick": _grip_magnet})
 
 
 func _gripper(id: String, pace: float, numbers: Dictionary, triggers: Dictionary, stats: Dictionary = {}, growth: Dictionary = {}) -> void:
@@ -558,14 +560,14 @@ func _grip_magnet(t: Trigger) -> void:
 
 func _swap() -> void:
 	# The heavy turret does not go down before it has fired again.
-	Star.passive("hot_swap", "swap_double", {"share": [50.0, 5.0, "%", 100.0]}, {"triggers": {"ability": _swap_double}})
+	Star.passive("hot_swap", "swap_double", {"share": [70.0, 10.0, "%", 130.0]}, {"triggers": {"ability": _swap_double}})
 	# One turret cools the others.
-	Star.passive("hot_swap", "swap_cooling", {"time": [1.2, 0.15, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.6]}, {})
+	Star.passive("hot_swap", "swap_cooling", {"time": [1.2, 0.15, "UNIT_SECONDS", 3.0], "mana": [5.0, 1.0]}, {})
 	Star.passive("hot_swap", "swap_shield", {"barrier": [16.0, 4.0]}, {})
 	# What is left in the tubes goes after them.
-	Star.passive("hot_swap", "swap_rain", {"count": [4.0, 0.5, "#", 10.0], "damage": [18.0, 3.6]}, {})
+	Star.passive("hot_swap", "swap_rain", {"count": [4.0, 0.5, "#", 10.0], "damage": [7.0, 1.0]}, {})
 	# The guns load the heavy one.
-	Star.passive("hot_swap", "swap_inverse", {"count": [20.0, -0.67, "#", 12.0], "share": [120.0, 15.0, "%"]}, {"triggers": {"hit": _inverse_hit, "damage_bonus": _inverse_bonus}})
+	Star.passive("hot_swap", "swap_inverse", {"count": [20.0, 0.0], "share": [70.0, 7.0, "%"]}, {"triggers": {"hit": _inverse_hit, "damage_bonus": _inverse_bonus}})
 
 
 ## id: of the ability, or of the item that gives it.
@@ -628,19 +630,19 @@ func _inverse_bonus(t: Trigger) -> float:
 func _overrun() -> void:
 	var slam := {"play": _play_slam}
 	# It digs in, and it is a gun.
-	Star.ability("hex_overrun", "overrun_siege", {"blast": [75.0, 15.0], "radius": [4.0, 0.25, "UNIT_METRES", 7.0], "time": [6.0, 0.5, "UNIT_SECONDS", 11.0], "armor": [30.0, 5.0],
+	Star.ability("hex_overrun", "overrun_siege", {"blast": [Hex.SLAM_DAMAGE, 3.0], "radius": [3.0, 0.4, "UNIT_METRES", 6.0], "time": [6.0, 0.5, "UNIT_SECONDS", 11.0], "armor": [30.0, 10.0],
 		"cooldown": [30.0, -1.5, "UNIT_SECONDS", 18.0]}, slam.merged({"use": _overrun_siege}))
 	# Every hatch open.
-	Star.ability("hex_overrun", "overrun_swarm", {"damage": [30.0, 6.0], "count": [24.0, 2.0, "#", 50.0], "range": [45.0, 1.5, "UNIT_METRES", 60.0],
+	Star.ability("hex_overrun", "overrun_swarm", {"damage": [22.0, 1.5], "count": [24.0, 2.0, "#", 50.0], "range": [45.0, 0.0, "UNIT_METRES"],
 		"cooldown": [28.0, -1.5, "UNIT_SECONDS", 16.0]}, slam.merged({"use": _overrun_swarm}))
 	# Everything stops: they, and what they have shot.
-	Star.ability("hex_overrun", "overrun_emp", {"damage": [70.0, 14.0], "radius": [18.0, 1.0, "UNIT_METRES", 28.0], "stun_time": [3.0, 0.2, "UNIT_SECONDS", 5.0],
+	Star.ability("hex_overrun", "overrun_emp", {"damage": [70.0, 14.0], "radius": [18.0, 0.0, "UNIT_METRES"], "stun_time": [3.0, 0.0, "UNIT_SECONDS"],
 		"cooldown": [28.0, -1.4, "UNIT_SECONDS", 17.0]}, slam.merged({"use": _overrun_emp}))
 	# Three lines of light turn round it.
-	Star.ability("hex_overrun", "overrun_laser", {"damage": [30.0, 6.0], "range": [20.0, 1.0, "UNIT_METRES", 32.0], "time": [7.0, 0.5, "UNIT_SECONDS", 12.0],
+	Star.ability("hex_overrun", "overrun_laser", {"damage": [30.0, 3.0], "range": [20.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.5, "UNIT_SECONDS", 12.0],
 		"cooldown": [30.0, -1.5, "UNIT_SECONDS", 18.0]}, slam.merged({"use": _overrun_laser}))
 	# The core past the red line; at the end it lets go.
-	Star.ability("hex_overrun", "overrun_overload", {"haste": [60.0, 8.0, "%"], "share": [40.0, 5.0, "%"], "time": [8.0, 0.6, "UNIT_SECONDS", 14.0], "blast": [160.0, 32.0], "radius": [9.0, 0.5, "UNIT_METRES", 15.0],
+	Star.ability("hex_overrun", "overrun_overload", {"haste": [60.0, 0.0, "%"], "share": [40.0, 0.0, "%"], "time": [8.0, 1.2, "UNIT_SECONDS", 14.0], "blast": [200.0, 25.0], "radius": [9.0, 2.0, "UNIT_METRES", 15.0],
 		"cooldown": [32.0, -1.5, "UNIT_SECONDS", 20.0]}, slam.merged({"use": _overrun_overload}))
 
 
