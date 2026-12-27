@@ -40,7 +40,7 @@ func _card(id: String, rarity: String, stats: Dictionary, enemy_allowed := true,
 ## Not for enemies: mana, luck and extra jumps do nothing for them, and flat health made for a hero of 100
 ## would more than double a spider.
 func _white() -> void:
-	_card("reflex_booster", "white", {"attack_speed_pct": 15.0})
+	_card("reflex_booster", "white", {"attack_speed_pct": 10.0})
 	_card("leg_servos", "white", {"move_speed_pct": 14.0})
 	_card("power_cell", "white", {"damage_pct": 10.0})
 	_card("targeting_module", "white", {"crit_chance": 10.0})
