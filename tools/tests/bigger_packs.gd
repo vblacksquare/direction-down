@@ -542,13 +542,14 @@ func _check_relics() -> void:
 	_world.stages.info = was.merged({"stage": 2}, true)
 	var third := _hit(_p, foe, 100.0, 0.0) / plain
 	_world.stages.info = was.merged({"stage": 20}, true)
-	_check("milestone: 5% a planet, six at most", [first, third, _hit(_p, foe, 100.0, 0.0) / plain].map(
-		func(x: float) -> int: return roundi(x * 100.0)), [105, 115, 130])
+	_check("milestone: 3% a planet, six at most", [first, third, _hit(_p, foe, 100.0, 0.0) / plain].map(
+		func(x: float) -> int: return roundi(x * 100.0)), [103, 109, 118])
 	_world.stages.info = was
 
 	_give(_p, {"seventh_bead": 1})
 	var beads: Array = range(14).map(func(_k: int) -> float: return snappedf(_hit(_p, foe, 100.0, 1.0) / plain, 0.1))
-	_check("seventh_bead: every seventh is double", beads, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0])
+	var seventh := snappedf(1.7, 0.1)
+	_check("seventh_bead: every seventh is stronger", beads, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, seventh, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, seventh])
 
 	_give(_p, {"lost_parcel": 2})
 	_new_planet()
@@ -557,7 +558,7 @@ func _check_relics() -> void:
 	_give(_p, {"deep_bloom": 1, "ember_round": 1, "arc_coil": 1, "milestone": 1})
 	var worth := _worth(_p)
 	_new_planet()
-	_check("deep_bloom: as many cards, one of them rarer", [_count(_p), _worth(_p) - worth], [4, 1])
+	_check("deep_bloom: as many cards, two steps rarer", [_count(_p), _worth(_p) - worth], [4, 2])
 	_give(_p, {"deep_bloom": 1})
 	_new_planet()
 	_check("... it leaves itself alone", _p.items, {"deep_bloom": 1})
@@ -573,7 +574,7 @@ func _check_relics() -> void:
 	_hit(_p, foe, 200.0, 1.0)
 	_step(1.0)
 	_check("... a great one gathers them", _world.ref_pos(near).distance_to(_world.ref_pos(foe)) < 3.5, true)
-	_check("... and closes on them", before - _hp(near), 135.0 * _resisted(near), 1.0)
+	_check("... and closes on them", before - _hp(near), 35.0 * _resisted(near), 1.0)
 
 	_give(_p, {"traitors_ring": 1})
 	_hit(_p, foe, 1.0, SURE)
@@ -599,7 +600,7 @@ func _check_relics() -> void:
 	_p.gold = 1000000
 	before = _hp(foe)
 	var dealt := _hit(_p, foe, 100.0, 1.0)
-	_check("coin_storm: 45% more for gold", [snappedf((before - _hp(foe)) / dealt, 0.01), _p.gold < 1000000], [snappedf(1.0 + 0.45 * _resisted(foe), 0.01), true])
+	_check("coin_storm: 100% more for gold", [snappedf((before - _hp(foe)) / dealt, 0.01), _p.gold < 1000000], [snappedf(1.0 + _resisted(foe), 0.01), true])
 	_p.gold = 3
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 100.0, 1.0)

@@ -318,13 +318,13 @@ func _check_relics() -> void:
 	_cure(foe)
 	for i in 5:
 		_hit(p, foe, 1.0, 1.0)
-	_check("rust_mite: two of armor with every hit", _world.ref_effect_armor(foe), -10.0)
+	_check("rust_mite: ten of armor with every hit", _world.ref_effect_armor(foe), -50.0)
 	for i in 60:
 		_hit(p, foe, 1.0, 1.0)
 	_wait(5.0)
 	_check("... sixty at most, and they stay", _world.ref_effect_armor(foe), -60.0)
 
-	for ring: Array in [["ember_ring", 135.0], ["rime_ring", 120.0]]:
+	for ring: Array in [["ember_ring", 36.0], ["rime_ring", 30.0]]:
 		_give(p, {ring[0]: 1})
 		_clear()
 		foe = _enemy(Vector3(3.0, 0.0, 0.0))
@@ -344,12 +344,12 @@ func _check_relics() -> void:
 		_wait(1.5)
 		_check("... then the ring rests", (before - _hp(near)) / _resisted(near), ring[1], 1.0)
 
-	_give(p, {"false_bottom": 7})
+	_give(p, {"false_bottom": 13})
 	var lying: int = _world.pickups.list.size()
 	_open_chest(p)
 	_check("false_bottom: one more out of the same chest", _world.pickups.list.size() - lying >= 2, true)
 
-	_give(p, {"ash_pouch": 17})
+	_give(p, {"ash_pouch": 34})
 	for id: String in p.ability_state:
 		if (Content.abilities[id] as AbilityDef).weapon == null:
 			p.ability_state[id][0] = 0
@@ -364,9 +364,9 @@ func _check_relics() -> void:
 	foe = _enemy(Vector3(8.0, 0.0, 0.0))
 	var start := _hp(foe)
 	_wait(4.9)
-	_check("hungry_moons: two fall every three seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 480.0, 2.0)
-	_wait(56.0)
-	_check("... and after a minute they have eaten a card", p.items, {"hungry_moons": 2})
+	_check("hungry_moons: two fall every six seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 50.0, 2.0)
+	_wait(236.0)
+	_check("... and after four minutes they have eaten a card", p.items, {"hungry_moons": 2})
 	_clear()
 
 

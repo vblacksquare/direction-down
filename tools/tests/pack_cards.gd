@@ -194,26 +194,26 @@ func _check_more_relics() -> void:
 	var plain := _plain(foe)
 	_give(_p, {"grave_coin": 1})
 	_p.gold = 0
-	for i in 60:
+	for i in 200:
 		_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
 	var kills := _p.gold
 	_give(_p, {})
 	_p.gold = 0
-	for i in 60:
+	for i in 200:
 		_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
 	_check("grave_coin: some of the dead pay more", kills > _p.gold, true)
 
 	_give(_p, {"crooked_die": 1})
 	_wait(0.5)
-	_check("crooked_die: one gift of three", [["grief", 20], ["fervor", 4], ["haste", 4]].filter(func(g: Array) -> bool:
+	_check("crooked_die: one gift of three", [["grief", 15], ["fervor", 3], ["haste", 3]].filter(func(g: Array) -> bool:
 		return _stacks(_ref(_p), g[0]) == g[1]).size(), 1)
 
 	_give(_p, {"treasure_compass": 1})
 	for i in 2:
 		_open_chest(_p)
-	_check("treasure_compass: +3% a find", _hit(_p, foe, 100.0, 0.0) / plain, 1.06, 0.001)
+	_check("treasure_compass: +1.5% a find", _hit(_p, foe, 100.0, 0.0) / plain, 1.03, 0.001)
 
 	_give(_p, {"sand_clock": 1})
 	_cure(foe)
@@ -225,7 +225,7 @@ func _check_more_relics() -> void:
 
 	_give(_p, {"twin_idol": 1, "armor_plate": 2, "leg_servos": 3, "vitality_gel": 1})
 	_wait(0.5)
-	_check("twin_idol: +3% for each card with a twin", _hit(_p, foe, 100.0, 0.0) / plain, 1.06, 0.001)
+	_check("twin_idol: +5% for each card with a twin", _hit(_p, foe, 100.0, 0.0) / plain, 1.1, 0.001)
 
 	_give(_p, {"beggars_crown": 1})
 	_p.gold = 0
@@ -233,11 +233,11 @@ func _check_more_relics() -> void:
 	_check("beggars_crown: hits pay", _p.gold > 0, true)
 	_p.gold = 1000
 	_struck(_p, foe, 5.0)
-	_check("... wounds cost", _p.gold, 920)
+	_check("... wounds cost", _p.gold, 980)
 
 	_give(_p, {"torn_page": 1, "armor_plate": 1})
 	Hooks.emit("level.changed", {"world": _world, "stage": 1, "seed": 1, "planet": "", "data": {}})
-	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 3})
+	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 6})
 	_clear()
 
 
