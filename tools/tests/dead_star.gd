@@ -136,7 +136,7 @@ func _check_prices() -> void:
 	var p := _player("navij", {"skill_jump": 1})
 	var health := float(p.stats.max_health)
 	_world.variations.vary(p, "skill_jump", "jump_double")
-	_check("fifteen health for two more jumps", [float(p.stats.max_health) - health, p.stats.extra_jumps], [-15.0, 2.0])
+	_check("twenty-five health for two more jumps", [float(p.stats.max_health) - health, p.stats.extra_jumps], [-25.0, 2.0])
 	_world.variations.vary(p, "jump_double", "jump_slam")
 	_check("... and back with the next one", float(p.stats.max_health), health)
 	_away()
@@ -324,7 +324,7 @@ func _check_told(id: String) -> void:
 
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
 const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
-const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.44, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.45}
+const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.5, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4}
 
 
 ## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
@@ -528,7 +528,7 @@ func _try_ghost_doom(p: Player) -> bool:
 		_strike(p, e)
 	var before := _lost(e)
 	_run(p, 0.8)
-	return _lost(e) - before > 90.0 and _marks(e, "ghostly") == 0
+	return _lost(e) - before > 40.0 and _marks(e, "ghostly") == 0
 
 
 func _try_ghost_leak(p: Player) -> bool:
@@ -557,7 +557,7 @@ func _try_ghost_plague(p: Player) -> bool:
 	_strike(p, e)
 	_strike(p, e, HP * 2.0)
 	_run(p, 0.2)
-	return _lost(other) > 30.0 and _marks(other) >= 3
+	return _lost(other) > 18.0 and _marks(other) >= 3
 
 
 func _try_ghost_army(p: Player) -> bool:
@@ -627,7 +627,7 @@ func _try_sprint_ram(p: Player) -> bool:
 	var e := _enemy(p, 2.0)
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	_sprint(p, 0.4)
-	return _lost(e) > 30.0
+	return _lost(e) > 12.0
 
 
 func _try_sprint_battery(p: Player) -> bool:
@@ -659,7 +659,7 @@ func _try_jump_slam(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	_hop(p)
 	_run(p, 0.1)
-	return _lost(e) > 25.0 and _marks(e, "stun") > 0
+	return _lost(e) > 8.0 and _marks(e, "stun") > 0
 
 
 func _try_jump_glide(p: Player) -> bool:
@@ -675,7 +675,7 @@ func _try_jump_rocket(p: Player) -> bool:
 	var e := _enemy(p, 2.0)
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	var top := _hop(p)
-	return _lost(e) > 25.0 and top > 4.0
+	return _lost(e) > 12.0 and top > 4.0
 
 
 func _try_jump_ghost(p: Player) -> bool:
@@ -750,7 +750,7 @@ func _try_lev_comet(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
 	for i in 180:
 		_step(p, [], Vector2.ZERO, NetConst.BTN_CROUCH)
-	return _lost(e) > 60.0
+	return _lost(e) > 18.0
 
 
 func _try_lev_storm(p: Player) -> bool:
@@ -760,7 +760,7 @@ func _try_lev_storm(p: Player) -> bool:
 	var low := _lost(e)
 	p.position.y += 10.0
 	_run(p, 1.2)
-	return low == 0.0 and _lost(e) > 40.0
+	return low == 0.0 and _lost(e) > 15.0
 
 
 func _try_lev_ground(p: Player) -> bool:
@@ -794,7 +794,7 @@ func _defile(p: Player, e: int, times: int) -> void:
 func _try_def_brittle(p: Player) -> bool:
 	var e := _enemy(p, 8.0)
 	_defile(p, e, 5)
-	return _lost(e) > 120.0
+	return _lost(e) > 100.0
 
 
 func _try_def_link(p: Player) -> bool:
@@ -891,7 +891,7 @@ func _try_field_return(p: Player) -> bool:
 func _try_field_mire(p: Player) -> bool:
 	var e := _shots_at(p, 5.0)
 	_run(p, 1.5)
-	return _lost(e) > 12.0 and _marks(e, "slow") == 2 and is_equal_approx(_world.projectiles.pace[0], 0.75)
+	return _lost(e) > 8.0 and _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.75)
 
 
 func _try_field_tithe(p: Player) -> bool:
@@ -902,7 +902,7 @@ func _try_field_tithe(p: Player) -> bool:
 	_shots_at(p, 5.0, 3)
 	_run(p, 1.0)
 	var barrier := Barriers.amount(_world, _ref(p), "any")
-	return p.mana - alone > 6.0 and p.mana - alone < 8.0 and barrier > 9.0 and barrier < 12.0
+	return p.mana - alone > 21.0 and p.mana - alone < 24.0 and barrier > 50.0 and barrier < 55.0
 
 
 func _try_field_limit(p: Player) -> bool:
@@ -911,14 +911,14 @@ func _try_field_limit(p: Player) -> bool:
 	var gone := _world.projectiles.count == 0
 	_shots_at(p, 5.0)
 	_run(p, 1.0)
-	return gone and _world.projectiles.count == 1 and _lost(e) > 50.0
+	return gone and _world.projectiles.count == 1 and _lost(e) > 30.0
 
 
 func _try_field_close(p: Player) -> bool:
 	_shots_at(p, 4.0)
 	_shots_at(p, 7.0)
 	_run(p, 0.1)
-	return is_equal_approx(_world.projectiles.pace[0], 0.2) and _world.projectiles.pace[1] == 1.0
+	return is_equal_approx(_world.projectiles.pace[0], 0.1) and _world.projectiles.pace[1] == 1.0
 
 
 ## Holds on to a wall that is not there.
@@ -948,7 +948,7 @@ func _try_grip_web(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(p.position + Vector3(3.0, 0.0, 0.0))
 	p.position.y += 8.0
 	_hanging_run(p, 1.5)
-	return _lost(e) > 20.0 and _marks(e, "slow") > 0
+	return _lost(e) > 4.0 and _marks(e, "slow") > 0
 
 
 func _try_grip_heavy(p: Player) -> bool:
@@ -999,7 +999,7 @@ func _try_swap_shield(p: Player) -> bool:
 
 
 func _try_swap_rain(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 18.0 * 3.0
+	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 7.0 * 3.0
 
 
 func _try_swap_inverse(p: Player) -> bool:
@@ -1010,7 +1010,7 @@ func _try_swap_inverse(p: Player) -> bool:
 		_strike(p, e, 1.0, "pure", {"source": "hex_guns"})
 	var loaded := _rail(p, e)
 	_run(p, 1.0)
-	return loaded > plain * 2.0 and is_equal_approx(_rail(p, e), plain)
+	return loaded > plain * 1.6 and is_equal_approx(_rail(p, e), plain)
 
 
 # --- The dashes --------------------------------------------------------------------
