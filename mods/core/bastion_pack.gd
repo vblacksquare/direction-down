@@ -24,49 +24,52 @@ static func register(api: ModApi) -> void:
 	_card(api, "thorn_plate", "white", {"hurt": _thorns},
 		{"damage": [20.0, 20.0], "most": [4.0, 0.0], "radius": [6.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
 	_card(api, "second_breath", "white", {"hurt": _breath},
-		{"heal": [10.0, 10.0], "delay": [2.0, 0.0, "UNIT_SECONDS"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
+		{"heal": [20.0, 20.0], "delay": [2.0, 0.0, "UNIT_SECONDS"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "deep_roots", "white", {"tick": _roots},
-		{"heal": [2.0, 2.0], "radius": [5.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"]})
+		{"heal": [5.0, 5.0], "radius": [5.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "quiet_wall", "white", {"hurt": _wall_hurt, "tick": _wall},
 		{"barrier": [15.0, 15.0], "calm": [5.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "stubborn_stone", "white", {"hurt": _stone}, {"armor": [8.0, 8.0], "time": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "rally_drum", "white", {"tick": _drum, "damage_bonus": _drummed},
-		{"bonus": [4.0, 4.0, "%"], "most": [5.0, 0.0], "radius": [8.0, 0.0, "UNIT_METRES"]})
+		{"bonus": [8.0, 8.0, "%"], "most": [5.0, 0.0], "radius": [8.0, 0.0, "UNIT_METRES"]})
 	_card(api, "iron_rations", "white", {"loot": _rations},
-		{"heal": [40.0, 40.0], "barrier": [20.0, 20.0], "time": [10.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "rivet_hide", "white", {"guard": _rivets}, {"less": [2.0, 2.0], "cap": [50.0, 0.0, "%"]})
+		{"heal": [15.0, 15.0], "barrier": [10.0, 10.0], "time": [10.0, 0.0, "UNIT_SECONDS"]})
+	# A later copy turns aside less: what is taken off every blow is worth more the less of it is left.
+	_card(api, "rivet_hide", "white", {"guard": _rivets}, {"less": [1.5, 1.0], "cap": [50.0, 0.0, "%"]})
 	_card(api, "brickwork", "white", {"hit": _bricks},
 		{"barrier": [1.0, 1.0], "cap": [15.0, 15.0], "time": [6.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
-	_card(api, "safe_shell", "green", {"guard": _shell}, {"blows": [1.0, 1.0], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
+	# One blow however many the copies, which only shorten the rest: a second blow smothered is worth far more than a first.
+	_card(api, "safe_shell", "green", {"guard": _shell},
+		{"blows": [1.0, 0.0], "wait": [30.0, -4.0, "UNIT_SECONDS", 10.0], "least": [10.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "grudge_ledger", "green", {"hurt": _grudge, "hit": _repay},
-		{"back": [300.0, 0.0, "%"], "cap": [150.0, 150.0]})
+		{"back": [900.0, 0.0, "%"], "cap": [150.0, 150.0]})
 	_card(api, "cold_welcome", "green", {"hurt": _welcome},
 		{"damage": [30.0, 30.0], "time": [2.0, 0.0, "UNIT_SECONDS"], "radius": [6.0, 0.0, "UNIT_METRES"],
 			"wait": [6.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "proud_shield", "green", {"damage_bonus": _proud}, {"bonus": [25.0, 25.0, "%"]})
 	_card(api, "heavy_stance", "green", {"guard": _stance},
-		{"share": [20.0, 20.0, "%"], "cap": [60.0, 0.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
+		{"share": [70.0, 70.0, "%"], "cap": [80.0, 0.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "oath_banner", "epic", {"tick": _banner},
-		{"bonus": [22.0, 22.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"],
+		{"bonus": [30.0, 30.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"],
 			"time": [15.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "shattering_wall", "epic", {"guard": _wall_seen, "hurt": _wall_broken, "tick": _wall_raised},
-		{"barrier": [22.0, 22.0], "damage": [75.0, 75.0], "radius": [6.0, 0.0, "UNIT_METRES"], "time": [1.0, 0.0, "UNIT_SECONDS"],
+		{"barrier": [22.0, 22.0], "damage": [75.0, 75.0], "radius": [6.0, 0.0, "UNIT_METRES"], "time": [0.5, 0.0, "UNIT_SECONDS"],
 			"wait": [8.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
 	_card(api, "citadel", "red", {"tick": _citadel},
 		{"barrier": [120.0, 120.0], "below": [60.0, 0.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"],
-			"stun": [2.5, 0.0, "UNIT_SECONDS"], "time": [8.0, 0.0, "UNIT_SECONDS"], "wait": [22.0, 0.0, "UNIT_SECONDS"]})
+			"stun": [3.0, 0.0, "UNIT_SECONDS"], "time": [8.0, 0.0, "UNIT_SECONDS"], "wait": [22.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "storm_ring", "epic", {"tick": _ring},
-		{"damage": [9.0, 9.0], "most": [3.0, 0.0], "radius": [9.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
-	_card(api, "last_bastion", "red", {"guard": _bastion}, {"share": [15.0, 0.0, "%"]}, {"stats": {"max_health": 100.0}})
+		{"damage": [9.0, 9.0], "most": [3.0, 0.0], "radius": [9.0, 0.0, "UNIT_METRES"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "last_bastion", "red", {"guard": _bastion}, {"share": [15.0, 0.0, "%"]}, {"stats": {"max_health": 200.0}})
 	_card(api, "overflowing_chalice", "epic", {"heal": _chalice},
-		{"cap": [55.0, 55.0], "time": [8.0, 0.0, "UNIT_SECONDS"]}, {"stats": {"lifesteal": 4.0, "spell_lifesteal": 4.0}})
+		{"cap": [55.0, 55.0], "time": [8.0, 0.0, "UNIT_SECONDS"]}, {"stats": {"lifesteal": 8.0, "spell_lifesteal": 8.0}})
 	_card(api, "point_defense", "red", {"tick": _point_defense},
-		{"shots": [2.0, 2.0], "damage": [35.0, 35.0], "reach": [14.0, 0.0, "UNIT_METRES"], "wait": [0.4, 0.0, "UNIT_SECONDS"]})
+		{"shots": [2.0, 2.0], "damage": [20.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]})
 	_card(api, "stone_guard", "red", {"hurt": _guard_called},
-		{"time": [25.0, 0.0, "UNIT_SECONDS"], "guards": [1.0, 1.0], "health": [500.0, 0.0, "%"], "pull": [4.0, 0.0],
-			"wait": [30.0, 0.0, "UNIT_SECONDS"]})
+		{"time": [45.0, 0.0, "UNIT_SECONDS"], "guards": [1.0, 1.0], "health": [500.0, 0.0, "%"], "pull": [4.0, 0.0],
+			"wait": [15.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "waxed_cloak", "epic", {"afflict": _cloak},
 		{"charges": [1.0, 1.0], "barrier": [14.0, 14.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
 		{"stats": {"max_health": 30.0, "control_resist": 15.0}})

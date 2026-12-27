@@ -72,10 +72,11 @@ func _check_cards() -> void:
 			for trigger: String in def.triggers:
 				if trigger not in ItemDef.TRIGGERS:
 					wrong.append("trigger " + trigger)
-			# A later copy adds as much as the first: every number that grows, grows by its first value.
+			# A later copy adds as much as the first: every number that grows, grows by its first value. Three are held lower:
+			# what they keep off the hero is worth more with every copy.
 			for name: String in def.values:
 				var v: Array = def.values[name]
-				if v[1] != 0.0 and not is_equal_approx(v[0], v[1]):
+				if v[1] != 0.0 and not is_equal_approx(v[0], v[1]) and def.id not in ["mourning_veil", "rivet_hide", "safe_shell"]:
 					wrong.append("%s does not stack linearly" % name)
 			_check(def.id, wrong, [])
 		_check("%s: all the standard rarities" % pack, [rarities.has("white"), rarities.has("green"), rarities.has("epic"), rarities.has("red")],

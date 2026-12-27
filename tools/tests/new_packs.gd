@@ -137,17 +137,17 @@ func _check_requiem() -> void:
 	var before := _hp(near)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_wait(2.0)
-	_check("three_knives: all three find the one who is there", before - _hp(near), 96.0, 0.5)
+	_check("three_knives: all three find the one who is there", before - _hp(near), 24.0, 0.5)
 
 	_give(p, {"black_ribbon": 2})
 	for i in 3:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
-	_check("black_ribbon: +4% a copy for a kill", float(p.stats.damage_pct), 24.0)
+	_check("black_ribbon: +3% a copy for a kill", float(p.stats.damage_pct), 18.0)
 	for i in 9:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
-	_check("... not past its cap", float(p.stats.damage_pct), 40.0)
+	_check("... not past its cap", float(p.stats.damage_pct), 24.0)
 
 	_give(p, {"grave_chill": 1})
 	_cure(near)
@@ -164,7 +164,7 @@ func _check_requiem() -> void:
 	var dealt := _hit(p, row[0], 100.0, 4.0)
 	_wait(1.0)
 	var got: Array = range(6).map(func(i: int) -> int: return roundi((had[i] - _hp(row[i])) / dealt * 100.0))
-	_check("mourners_lyre: from one to the next, each time louder, four in all", got, [100, 35, 44, 53, 61, 0])
+	_check("mourners_lyre: from one to the next, each time louder, four in all", got, [100, 80, 100, 120, 140, 0])
 	_hit(p, row[0], 100.0, 4.0)
 	_wait(0.5)
 	_check("... the last is stunned, not the one before", [_stacks(row[4], "stun"), _stacks(row[3], "stun")], [1, 0])
@@ -180,13 +180,13 @@ func _check_requiem() -> void:
 	before = _hp(lone)
 	dealt = _hit(p, lone, 100.0, 5.0)
 	_wait(1.0)
-	_check("second_toll: 60% of the hit once more", (before - _hp(lone)) / dealt, 1.6, 0.02)
+	_check("second_toll: 100% of the hit once more", (before - _hp(lone)) / dealt, 2.0, 0.02)
 
 	_give(p, {"wake_candle": 5})
 	_clear()
 	near = _enemy(Vector3(3.0, 0.0, 8.0))
 	before = _hp(near)
-	for i in 20:
+	for i in 40:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_wait(0.1)
 	_wait(2.0)
@@ -220,8 +220,8 @@ func _check_bastion() -> void:
 	var hurts: Array = []
 	for i in 3:
 		hurts.append(_struck(p, foe, 20.0) > 0.0)
-	_check("safe_shell: a blow a copy comes to nothing", hurts, [false, false, true])
-	_wait(12.1)
+	_check("safe_shell: one blow comes to nothing, however many the copies", hurts, [false, true, true])
+	_wait(30.1)
 	_check("... and it is whole again later", _struck(p, foe, 20.0), 0.0)
 	_check("... it does not stop poison", _dot(p, foe) > 0.0, true)
 
@@ -244,15 +244,15 @@ func _check_bastion() -> void:
 	_struck(p, foe, 30.0)
 	p.hp = 40.0
 	_wait(2.1)
-	_check("second_breath: 10 health two seconds after", p.hp, 50.0, 0.01)
+	_check("second_breath: 20 health two seconds after", p.hp, 60.0, 0.01)
 
 	_give(p, {"grudge_ledger": 1})
 	_struck(p, foe, 10.0)
 	var taken: float = p.stats.max_health - p.hp
 	before = _hp(foe)
 	var dealt := _hit(p, foe, 1.0, 1.0)
-	_check("grudge_ledger: the next blow pays three times what was taken",
-		before - _hp(foe) - dealt, taken * 3.0 * _through(foe), 0.5)
+	_check("grudge_ledger: the next blow pays nine times what was taken",
+		before - _hp(foe) - dealt, taken * 9.0 * _through(foe), 0.5)
 	before = _hp(foe)
 	dealt = _hit(p, foe, 1.0, 1.0)
 	_check("... once", before - _hp(foe) - dealt, 0.0, 0.05)
@@ -283,7 +283,8 @@ func _check_bastion() -> void:
 	_give(p, {"storm_ring": 1})
 	before = _hp(foe)
 	_wait(2.0)
-	_check("storm_ring: lightning twice a second", (before - _hp(foe)) / 12.0 >= 3.0, true)
+	var zaps := roundi((before - _hp(foe)) / (9.0 * _resisted(foe)))
+	_check("storm_ring: lightning once a second", zaps >= 2 and zaps <= 3, true)
 	_clear()
 
 
@@ -317,38 +318,38 @@ func _check_relics() -> void:
 	_cure(foe)
 	for i in 5:
 		_hit(p, foe, 1.0, 1.0)
-	_check("rust_mite: two of armor with every hit", _world.ref_effect_armor(foe), -10.0)
+	_check("rust_mite: ten of armor with every hit", _world.ref_effect_armor(foe), -50.0)
 	for i in 60:
 		_hit(p, foe, 1.0, 1.0)
 	_wait(5.0)
 	_check("... sixty at most, and they stay", _world.ref_effect_armor(foe), -60.0)
 
-	for ring: Array in [["ember_ring", 135.0], ["rime_ring", 120.0]]:
+	for ring: Array in [["ember_ring", 24.0], ["rime_ring", 15.0]]:
 		_give(p, {ring[0]: 1})
 		_clear()
 		foe = _enemy(Vector3(3.0, 0.0, 0.0))
 		var near := _enemy(Vector3(5.0, 0.0, 0.0))
 		var before := _hp(near)
-		_hit(p, foe, 60.0, 1.0)
+		_hit(p, foe, 30.0, 1.0)
 		_wait(1.2)
-		_hit(p, foe, 60.0, 1.0)
+		_hit(p, foe, 30.0, 1.0)
 		_wait(0.2)
 		_check("%s: two small hits far apart do nothing" % ring[0], _hp(near), before)
 		_wait(1.2)
-		_hit(p, foe, 60.0, 1.0)
-		_hit(p, foe, 61.0, 1.0)
+		_hit(p, foe, 30.0, 1.0)
+		_hit(p, foe, 31.0, 1.0)
 		_wait(1.5)
 		_check("... as much within a second does", (before - _hp(near)) / _resisted(near), ring[1], 1.0)
 		_hit(p, foe, 500.0, 1.0)
 		_wait(1.5)
 		_check("... then the ring rests", (before - _hp(near)) / _resisted(near), ring[1], 1.0)
 
-	_give(p, {"false_bottom": 7})
+	_give(p, {"false_bottom": 13})
 	var lying: int = _world.pickups.list.size()
 	_open_chest(p)
 	_check("false_bottom: one more out of the same chest", _world.pickups.list.size() - lying >= 2, true)
 
-	_give(p, {"ash_pouch": 17})
+	_give(p, {"ash_pouch": 34})
 	for id: String in p.ability_state:
 		if (Content.abilities[id] as AbilityDef).weapon == null:
 			p.ability_state[id][0] = 0
@@ -363,9 +364,9 @@ func _check_relics() -> void:
 	foe = _enemy(Vector3(8.0, 0.0, 0.0))
 	var start := _hp(foe)
 	_wait(4.9)
-	_check("hungry_moons: two fall every three seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 480.0, 2.0)
-	_wait(56.0)
-	_check("... and after a minute they have eaten a card", p.items, {"hungry_moons": 2})
+	_check("hungry_moons: two fall every six seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 50.0, 2.0)
+	_wait(236.0)
+	_check("... and after four minutes they have eaten a card", p.items, {"hungry_moons": 2})
 	_clear()
 
 

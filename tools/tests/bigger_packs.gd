@@ -376,7 +376,7 @@ func _check_requiem() -> void:
 	var before := _hp(foe)
 	_struck(_p, foe, 1.0)
 	_wait(2.0)
-	_check("soul_jar: six souls for who hurt the owner", before - _hp(foe), 120.0 * _resisted(foe), 1.0)
+	_check("soul_jar: two souls for who hurt the owner", before - _hp(foe), 40.0 * _resisted(foe), 1.0)
 	before = _hp(foe)
 	_struck(_p, foe, 1.0)
 	_wait(2.0)
@@ -401,7 +401,7 @@ func _check_requiem() -> void:
 	_slay(11, Vector3(0.0, 0.0, 30.0))
 	var had := _p.hp
 	_slay(1, Vector3(0.0, 0.0, 30.0))
-	_check("tear_vial: the twelfth dead heals 20", _p.hp - had, 20.0, 0.5)
+	_check("tear_vial: the twelfth dead heals 30", _p.hp - had, 30.0, 0.5)
 
 	_give(_p, {"borrowed_face": 1})
 	var elite := _enemy(Vector3(0.0, 0.0, 30.0), 1.0)
@@ -469,8 +469,8 @@ func _check_bastion() -> void:
 	var whole := _struck(_p, foe, 20.0)
 	var weak := _struck(_p, foe, 2.0)
 	_give(_p, {"rivet_hide": 1})
-	_check("rivet_hide: two off a blow, half of it at most", [snappedf(whole - _struck(_p, foe, 20.0), 0.1), snappedf(_struck(_p, foe, 2.0) / weak, 0.01)],
-		[2.0, 0.5])
+	_check("rivet_hide: one and a half off a blow, half of it at most", [snappedf(whole - _struck(_p, foe, 20.0), 0.1), snappedf(_struck(_p, foe, 2.0) / weak, 0.01)],
+		[1.5, 0.5])
 
 	_give(_p, {"brickwork": 1})
 	for i in 40:
@@ -483,7 +483,7 @@ func _check_bastion() -> void:
 	_wait(0.5)
 	_check("oath_banner: not at once", _sent("banner"), 0)
 	_wait(1.0)
-	_check("... then it stands and helps", [_sent("banner"), _own(_p, "oath")], [1, 22])
+	_check("... then it stands and helps", [_sent("banner"), _own(_p, "oath")], [1, 30])
 	_p.position += Vector3(20.0, 0.0, 0.0)
 	_step(1.2)
 	_check("... only near it", _own(_p, "oath"), 0)
@@ -512,7 +512,7 @@ func _check_bastion() -> void:
 	before = _hp(foe)
 	_tick(16)
 	_check("point_defense: two shots go first", [_world.projectiles.hostile_near(_ref(_p), _p.position, 30.0, 9).size(), _hp(foe)], [0, before])
-	_wait(0.6)
+	_wait(1.6)
 	_check("... then who might fire", before - _hp(foe) > _number("point_defense", "damage") * 0.8 * _resisted(foe), true)
 
 	_give(_p, {"stone_guard": 1})
@@ -520,8 +520,8 @@ func _check_bastion() -> void:
 	_check("stone_guard: one golem of the owner's side", _ghosts().size(), 1)
 	_struck(_p, foe, 1.0)
 	_check("... not two", _ghosts().size(), 1)
-	_wait(25.5)
-	_check("... for twenty five seconds", _ghosts().size(), 0)
+	_wait(45.5)
+	_check("... for forty five seconds", _ghosts().size(), 0)
 
 	foe = _enemy(Vector3(0.0, 0.0, 4.0))
 	_give(_p, {"waxed_cloak": 1})
@@ -544,13 +544,14 @@ func _check_relics() -> void:
 	_world.stages.info = was.merged({"stage": 2}, true)
 	var third := _hit(_p, foe, 100.0, 0.0) / plain
 	_world.stages.info = was.merged({"stage": 20}, true)
-	_check("milestone: 5% a planet, six at most", [first, third, _hit(_p, foe, 100.0, 0.0) / plain].map(
-		func(x: float) -> int: return roundi(x * 100.0)), [105, 115, 130])
+	_check("milestone: 3% a planet, six at most", [first, third, _hit(_p, foe, 100.0, 0.0) / plain].map(
+		func(x: float) -> int: return roundi(x * 100.0)), [103, 109, 118])
 	_world.stages.info = was
 
 	_give(_p, {"seventh_bead": 1})
 	var beads: Array = range(14).map(func(_k: int) -> float: return snappedf(_hit(_p, foe, 100.0, 1.0) / plain, 0.1))
-	_check("seventh_bead: every seventh is double", beads, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0])
+	var seventh := snappedf(1.7, 0.1)
+	_check("seventh_bead: every seventh is stronger", beads, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, seventh, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, seventh])
 
 	_give(_p, {"lost_parcel": 2})
 	_new_planet()
@@ -559,7 +560,7 @@ func _check_relics() -> void:
 	_give(_p, {"deep_bloom": 1, "ember_round": 1, "arc_coil": 1, "milestone": 1})
 	var worth := _worth(_p)
 	_new_planet()
-	_check("deep_bloom: as many cards, one of them rarer", [_count(_p), _worth(_p) - worth], [4, 1])
+	_check("deep_bloom: as many cards, two steps rarer", [_count(_p), _worth(_p) - worth], [4, 2])
 	_give(_p, {"deep_bloom": 1})
 	_new_planet()
 	_check("... it leaves itself alone", _p.items, {"deep_bloom": 1})
@@ -569,13 +570,13 @@ func _check_relics() -> void:
 	var near := _enemy(Vector3(5.0, 0.0, 15.0))
 	_give(_p, {"hollow_ring": 1})
 	var before := _hp(near)
-	_hit(_p, foe, 60.0, 1.0)
+	_hit(_p, foe, 45.0, 1.0)
 	_wait(1.0)
 	_check("hollow_ring: not for a light blow", _hp(near), before)
 	_hit(_p, foe, 200.0, 1.0)
 	_step(1.0)
 	_check("... a great one gathers them", _world.ref_pos(near).distance_to(_world.ref_pos(foe)) < 3.5, true)
-	_check("... and closes on them", before - _hp(near), 135.0 * _resisted(near), 1.0)
+	_check("... and closes on them", before - _hp(near), 30.0 * _resisted(near), 1.0)
 
 	_give(_p, {"traitors_ring": 1})
 	_hit(_p, foe, 1.0, SURE)
@@ -601,7 +602,7 @@ func _check_relics() -> void:
 	_p.gold = 1000000
 	before = _hp(foe)
 	var dealt := _hit(_p, foe, 100.0, 1.0)
-	_check("coin_storm: 45% more for gold", [snappedf((before - _hp(foe)) / dealt, 0.01), _p.gold < 1000000], [snappedf(1.0 + 0.45 * _resisted(foe), 0.01), true])
+	_check("coin_storm: 100% more for gold", [snappedf((before - _hp(foe)) / dealt, 0.01), _p.gold < 1000000], [snappedf(1.0 + _resisted(foe), 0.01), true])
 	_p.gold = 3
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 100.0, 1.0)
@@ -673,7 +674,7 @@ func _check_vows() -> void:
 	_give(_p, {"vow_arena": 1})
 	var far := _enemy(Vector3(0.0, 0.0, 40.0))
 	_tick(20)
-	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [130, 35, 0])
+	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [40, 7, 0])
 
 
 # --- How they are drawn ------------------------------------------------------

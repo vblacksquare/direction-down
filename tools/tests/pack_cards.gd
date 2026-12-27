@@ -89,7 +89,7 @@ func _check_more_requiem() -> void:
 	_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
 	_hit(_p, foe, 1.0, 0.0)
-	_check("... the next attack is stronger", _hit(_p, foe, 100.0, 1.0) / plain, 1.5, 0.001)
+	_check("... the next attack is stronger", _hit(_p, foe, 100.0, 1.0) / plain, 1.25, 0.001)
 	_check("... one", _hit(_p, foe, 100.0, 1.0) / plain, 1.0, 0.001)
 
 	_give(_p, {"ill_inheritance": 1})
@@ -105,7 +105,7 @@ func _check_more_requiem() -> void:
 	_tick()
 	_check("long_vigil: nothing right after a kill", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	_wait(6.1)
-	_check("... stronger after six seconds", _hit(_p, foe, 100.0, 0.0) / plain, 1.2, 0.001)
+	_check("... stronger after six seconds", _hit(_p, foe, 100.0, 0.0) / plain, 1.35, 0.001)
 
 	_clear()
 	foe = _enemy(Vector3(0.0, 0.0, 5.0))
@@ -115,21 +115,21 @@ func _check_more_requiem() -> void:
 	_check("restless_spirit strikes by itself", before - _hp(foe), 35.0 * _resisted(foe), 0.5)
 
 	_give(_p, {"gravediggers_spade": 1})
-	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.08
+	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.25
 	_hit(_p, foe, 1.0, 1.0)
-	_check("gravediggers_spade: not at 8%", _world.ref_alive(foe), true)
-	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.055
+	_check("gravediggers_spade: not at 25%", _world.ref_alive(foe), true)
+	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.17
 	_hit(_p, foe, 1.0, 1.0)
-	_check("... at 5% it is over", _world.ref_alive(foe), false)
+	_check("... at 17% it is over", _world.ref_alive(foe), false)
 
 	foe = _enemy(Vector3(0.0, 0.0, 5.0))
 	_give(_p, {"dirge": 1})
 	for i in 5:
 		_hit(_p, foe, 1.0, 1.0)
-	_check("dirge: five hits on one, +20%", _hit(_p, foe, 100.0, 1.0) / plain, 1.2, 0.001)
+	_check("dirge: five hits on one, +40%", _hit(_p, foe, 100.0, 1.0) / plain, 1.4, 0.001)
 	for i in 20:
 		_hit(_p, foe, 1.0, 1.0)
-	_check("... +40% at most", _hit(_p, foe, 100.0, 1.0) / plain, 1.4, 0.001)
+	_check("... +80% at most", _hit(_p, foe, 100.0, 1.0) / plain, 1.8, 0.001)
 	_check("... from the start on another", _hit(_p, _enemy(Vector3(5.0, 0.0, 5.0)), 100.0, 1.0) / plain, 1.0, 0.001)
 
 	_clear()
@@ -156,12 +156,12 @@ func _check_more_bastion() -> void:
 	_enemy(Vector3(-2.0, 0.0, 0.0))
 	_enemy(Vector3(0.0, 0.0, 30.0))
 	_wait(0.5)
-	_check("rally_drum: +4% for each of the two about", _hit(_p, foe, 100.0, 0.0) / plain, 1.08, 0.001)
+	_check("rally_drum: +8% for each of the two about", _hit(_p, foe, 100.0, 0.0) / plain, 1.16, 0.001)
 
 	_give(_p, {"iron_rations": 1})
 	_p.hp = 30.0
 	_open_chest(_p)
-	_check("iron_rations: a find heals and wards", [_p.hp, Barriers.amount(_world, _ref(_p), "any")], [70.0, 20.0])
+	_check("iron_rations: a find heals and wards", [_p.hp, Barriers.amount(_world, _ref(_p), "any")], [45.0, 10.0])
 
 	_give(_p, {"proud_shield": 1})
 	_check("proud_shield: nothing without a barrier", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
@@ -174,10 +174,10 @@ func _check_more_bastion() -> void:
 	var walking := _struck(_p, foe, 20.0)
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("heavy_stance: a fifth less for who stands", _struck(_p, foe, 20.0) / walking, 0.8, 0.001)
+	_check("heavy_stance: seven tenths less for who stands", _struck(_p, foe, 20.0) / walking, 0.3, 0.001)
 	_give(_p, {"heavy_stance": 9})
 	_wait(1.5)
-	_check("... three fifths at most", _struck(_p, foe, 20.0) / walking, 0.4, 0.001)
+	_check("... four fifths at most", _struck(_p, foe, 20.0) / walking, 0.2, 0.001)
 
 	_give(_p, {"citadel": 1})
 	_cure(foe)
@@ -194,26 +194,26 @@ func _check_more_relics() -> void:
 	var plain := _plain(foe)
 	_give(_p, {"grave_coin": 1})
 	_p.gold = 0
-	for i in 60:
+	for i in 200:
 		_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
 	var kills := _p.gold
 	_give(_p, {})
 	_p.gold = 0
-	for i in 60:
+	for i in 200:
 		_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
 	_check("grave_coin: some of the dead pay more", kills > _p.gold, true)
 
 	_give(_p, {"crooked_die": 1})
 	_wait(0.5)
-	_check("crooked_die: one gift of three", [["grief", 20], ["fervor", 4], ["haste", 4]].filter(func(g: Array) -> bool:
+	_check("crooked_die: one gift of three", [["grief", 15], ["fervor", 3], ["haste", 3]].filter(func(g: Array) -> bool:
 		return _stacks(_ref(_p), g[0]) == g[1]).size(), 1)
 
 	_give(_p, {"treasure_compass": 1})
 	for i in 2:
 		_open_chest(_p)
-	_check("treasure_compass: +3% a find", _hit(_p, foe, 100.0, 0.0) / plain, 1.06, 0.001)
+	_check("treasure_compass: +1.5% a find", _hit(_p, foe, 100.0, 0.0) / plain, 1.03, 0.001)
 
 	_give(_p, {"sand_clock": 1})
 	_cure(foe)
@@ -225,7 +225,7 @@ func _check_more_relics() -> void:
 
 	_give(_p, {"twin_idol": 1, "armor_plate": 2, "leg_servos": 3, "vitality_gel": 1})
 	_wait(0.5)
-	_check("twin_idol: +3% for each card with a twin", _hit(_p, foe, 100.0, 0.0) / plain, 1.06, 0.001)
+	_check("twin_idol: +5% for each card with a twin", _hit(_p, foe, 100.0, 0.0) / plain, 1.1, 0.001)
 
 	_give(_p, {"beggars_crown": 1})
 	_p.gold = 0
@@ -233,11 +233,11 @@ func _check_more_relics() -> void:
 	_check("beggars_crown: hits pay", _p.gold > 0, true)
 	_p.gold = 1000
 	_struck(_p, foe, 5.0)
-	_check("... wounds cost", _p.gold, 920)
+	_check("... wounds cost", _p.gold, 980)
 
 	_give(_p, {"torn_page": 1, "armor_plate": 1})
 	Hooks.emit("level.changed", {"world": _world, "stage": 1, "seed": 1, "planet": "", "data": {}})
-	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 3})
+	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 6})
 	_clear()
 
 
@@ -246,12 +246,12 @@ func _check_vows() -> void:
 	var far := _enemy(Vector3(0.0, 0.0, 20.0))
 	var plain := _plain(foe)
 	_give(_p, {"vow_silence": 1})
-	_check("vow_silence: stronger while silent", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+	_check("vow_silence: stronger while silent", _hit(_p, foe, 100.0, 0.0) / plain, 1.6, 0.001)
 	_use("spear_throw")
-	_check("... a throw is no word", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+	_check("... a throw is no word", _hit(_p, foe, 100.0, 0.0) / plain, 1.6, 0.001)
 	for attack: String in BASIC_ATTACKS:
 		_use(attack)
-		_check("... nor is %s" % attack, _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+		_check("... nor is %s" % attack, _hit(_p, foe, 100.0, 0.0) / plain, 1.6, 0.001)
 	_use("ghost_grasp")
 	_check("... a spell is", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 
@@ -259,17 +259,17 @@ func _check_vows() -> void:
 	_p.hp = 30.0
 	_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
-	_check("vow_hunger: a kill feeds, the body is thinner", [_p.hp, float(_p.stats.max_health)], [36.0, 85.0])
+	_check("vow_hunger: a kill feeds, the body is thinner", [_p.hp, float(_p.stats.max_health)], [34.0, 85.0])
 
 	_give(_p, {"vow_distance": 1})
-	_check("vow_distance: strong from afar, weak near", [_ratio(far, plain), _ratio(foe, plain)], [1.26, 0.9])
+	_check("vow_distance: strong from afar, weak near", [_ratio(far, plain), _ratio(foe, plain)], [1.35, 0.9])
 	_give(_p, {"vow_closeness": 1})
-	_check("vow_closeness: the other way round", [_ratio(far, plain), _ratio(foe, plain)], [0.9, 1.26])
+	_check("vow_closeness: the other way round", [_ratio(far, plain), _ratio(foe, plain)], [0.9, 1.485])
 
 	_give(_p, {"vow_stillness": 1})
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 1.85)
+	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 2.8, 0.001)
 
 	_give(_p, {"vow_open_wound": 1, "targeting_module": 30})
 	_hit(_p, foe, 1.0, 1.0)
@@ -293,7 +293,7 @@ func _check_vows() -> void:
 		_check("... nothing for %s" % attack, _hp(foe), before)
 	before = _hp(foe)
 	_use("ghost_grasp")
-	_check("... lightning for a spell", before - _hp(foe), 55.0 * _resisted(foe), 0.5)
+	_check("... lightning for a spell", before - _hp(foe), 35.0 * _resisted(foe), 0.5)
 	_check("the last day leaves a hero 55 health", StatBlock.compute({}, {"vow_last_day": 1}).max_health, 55.0)
 	_clear()
 
