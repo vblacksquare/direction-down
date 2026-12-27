@@ -77,7 +77,9 @@ static func register(api: ModApi) -> void:
 		{"enemy_allowed": false})
 	_card(api, "falling_star", "red", {"land": _star_fell},
 		{"damage": [100.0, 100.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [8.0, 0.0, "UNIT_METRES"]},
-		{"enemy_allowed": false, "stats": {"jump_height": 2.0}})
+		{"enemy_allowed": false, "stats": {"jump_height": 2.0},
+			# A longer flight also raises the damage: the jump of a later copy is small.
+			"growth": {"jump_height": 0.2}})
 	_card(api, "stopped_heart", "red", {"guard": _heart_waits, "hurt": _heart_owes, "tick": _heart_pays, "kill": _heart_forgives},
 		{"share": [70.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]}, {"enemy_allowed": false})
 
