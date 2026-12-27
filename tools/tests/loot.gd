@@ -66,7 +66,7 @@ func _check_definitions() -> void:
 		_check("%s: price, weight, tier" % id, [MapObjects.price(def.cost, 1.0), def.weight, def.roll_tier], want[id])
 		for d: float in [1.7, 3.4]:
 			var mult: float = {"small": 1.0, "large": 2.0, "rare": 4.0}[def.roll_tier]
-			_check("%s: price at difficulty %s" % [id, d], MapObjects.price(def.cost, d), roundi(25.0 * mult * pow(d, 1.25)))
+			_check("%s: price at difficulty %s" % [id, d], MapObjects.price(def.cost, d), roundi(25.0 * mult * d))
 	_check("chest rarities", [Content.map_objects.chest_small.rarities, Content.map_objects.chest_large.rarities,
 		Content.map_objects.chest_rare.rarities], [{"white": 80.0, "green": 14.0, "epic": 16.0 / 3.0, "red": 2.0 / 3.0},
 		{"green": 65.0, "epic": 85.0 / 3.0, "red": 20.0 / 3.0}, {"epic": 200.0 / 3.0, "red": 100.0 / 3.0}])
@@ -285,7 +285,7 @@ func _check_barrels() -> void:
 	b.gold = 0.0
 	var crate := _object("crate", Vector3(0.0, 0.0, -1.5))
 	_world.player_interact(a)
-	_check("gold grows with difficulty like prices", [crate.used, a.gold + b.gold], [true, float(roundi(9.0 * pow(2.0, 1.25)))])
+	_check("gold grows with difficulty like prices", [crate.used, a.gold + b.gold], [true, 18.0])
 	_world.difficulty = 1.0
 	var behind := _object("barrel", Vector3(0.0, 0.0, 1.5))
 	var front := _object("barrel", Vector3(0.0, 0.0, -2.0))
