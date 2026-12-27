@@ -73,17 +73,19 @@ static func _the_pair(api: ModApi) -> void:
 		"warn_sound": "boss_warning", "hit_sound": "boss_slam"})
 	api.enemy({"id": PAIR[0], "faction": "fauna", "health": 900.0, "speed": 2.6, "damage": 20.0,
 		"attack_range": 24.0, "preferred_range": 9.0, "attack_cooldown": 3.6, "projectile": "boulder", "radius": 1.9,
-		"height": 4.3, "cost": 90.0, "gold": 40.0, "weight": 0.0, "control_resist": 70.0, "mass": 8.0,
+		"height": 4.3, "cost": 140.0, "gold": 40.0, "weight": 0.0, "control_resist": 70.0, "mass": 8.0,
 		"color": Color(0.72, 0.74, 0.8), "model": "models/golem.glb", "stats": {"size_pct": 80.0},
 		"attack_sound": "golem_throw", "death_sound": "golem_death",
-		"boss": {"mini": true, "health_per_player": 0.7, "phases": [{"below": 1.0, "attacks": ["salt_stamp", "salt_heave"]},
-			{"below": 0.45, "attacks": ["salt_stamp", "salt_heave"], "items": {}}]}})
+		"boss": {"mini": true, "health_per_player": 0.7, "health_per_difficulty": 1.0, "health_difficulty_power": 1.5,
+			"phases": [{"below": 1.0, "attacks": ["salt_stamp", "salt_heave"]},
+				{"below": 0.45, "attacks": ["salt_stamp", "salt_heave"], "items": {}}]}})
 	api.enemy({"id": PAIR[1], "faction": "fauna", "health": 520.0, "speed": 4.0, "damage": 12.0,
 		"attack_range": 26.0, "preferred_range": 14.0, "attack_cooldown": 2.0, "projectile": "fireball",
-		"fly_height": 4.5, "radius": 1.6, "height": 3.4, "cost": 80.0, "gold": 40.0, "weight": 0.0,
+		"fly_height": 4.5, "radius": 1.6, "height": 3.4, "cost": 140.0, "gold": 40.0, "weight": 0.0,
 		"control_resist": 60.0, "mass": 3.0, "color": Color(0.62, 0.8, 1.0), "model": "models/wisp.glb",
 		"stats": {"size_pct": 260.0}, "attack_sound": "wisp_shot", "death_sound": "wisp_death",
-		"boss": {"mini": true, "health_per_player": 0.7, "phases": [{"below": 1.0, "attacks": ["salt_glare"]}]}})
+		"boss": {"mini": true, "health_per_player": 0.7, "health_per_difficulty": 1.0, "health_difficulty_power": 1.5,
+			"phases": [{"below": 1.0, "attacks": ["salt_glare"]}]}})
 
 
 # --- Server -------------------------------------------------------------------------------------------------------
