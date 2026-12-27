@@ -94,13 +94,16 @@ Before, at the cap a stronger application raised every stack to its own strength
 timer. With the fire's weak burning on an enemy, one white `ember_round` raised all five stacks to its strength, and a
 fire under 3 s apart kept them up for good: 240 to 1800 DPM from one card.
 
-Now (`Effects.piled`, `Effects.lasts`), for every effect on enemies, players and entities:
+Now (`Effects.piled`, `Effects.lasts`), for damage over time only (`EffectDef.hurts`: burn, poison, bleed, void
+poison), on enemies, players and entities:
 
 - past the cap an application takes the place of only as many stacks as it brings, adding what it has over their mean;
 - one that adds no stack and is weaker than that mean does not refresh the timer;
 - equal strengths behave as before.
 
-Below the cap nothing raises the stacks already there either; before, a stronger application did.
+Below the cap nothing raises the stacks already there either; before, a stronger application did. Every other effect
+(ghostliness, defilement, slow, stun, freeze, armor break, corrosion) works as before: the strongest application raises
+the whole pile and every one refreshes the timer.
 
 The fire on a lone enemy, by cooldown cards (-8% each):
 
@@ -129,9 +132,9 @@ Two things this does not settle:
   procs every 1.3 s, so one copy fills 5 strong stacks by itself: about 730 DPM in one 24 s beam, fire or no fire. That is
   the card against a beam, not the fire.
 
-Other effects with strengths that differ (ghostliness and defilement after a level, two players' burning or bleeding,
-cards of a different number of copies, what a chain of kills has weakened) reach the stronger value one stack per
-application now, and a weaker application no longer holds a stronger pile up.
+What grew weaker besides Ruda's fire: burning, poison and bleeding of different strengths (two players, cards of a
+different number of copies) reach the stronger value one stack per application, and a weaker one, as after a chain of
+kills, no longer holds a stronger pile up. Void poison, which also takes healing, is applied at one strength only.
 
 ## Navij
 
