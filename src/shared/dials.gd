@@ -54,7 +54,7 @@ const RULES := {
 	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
 	# 1 to its power, see enemy_health_growth), elites, items.
 	"enemy_health_per_difficulty": [1.0, 0.0, 10.0], "enemy_health_difficulty_power": [1.5, 0.1, 5.0],
-	"enemy_damage_per_difficulty": [0.07, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
+	"enemy_damage_per_difficulty": [0.035, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],

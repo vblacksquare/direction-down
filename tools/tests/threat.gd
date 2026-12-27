@@ -91,7 +91,7 @@ func _check_numbers() -> void:
 	_check("health as the director gives it", Threat.enemy_health(3.0), Dials.enemy_health_growth(3.0))
 	_check("... twice after one point of difficulty, nine times after four", [Threat.enemy_health(2.0), Threat.enemy_health(5.0)],
 		[2.0, 9.0])
-	_check("blows grow too", [Threat.enemy_damage(1.0), snappedf(Threat.enemy_damage(3.0), 0.01)], [1.0, 1.28])
+	_check("blows grow too", [Threat.enemy_damage(1.0), snappedf(Threat.enemy_damage(3.0), 0.01)], [1.0, 1.14])
 	_check("prices as containers ask", roundi(25.0 * Threat.prices(2.0)), MapObjects.price(25.0, 2.0))
 	_check("no elite before the first kind of one", [Threat.elite_chance(1.2), snappedf(Threat.elite_chance(2.0), 0.01),
 		snappedf(Threat.elite_chance(9.0), 0.01)], [0.0, 0.05, 0.12])
@@ -123,7 +123,7 @@ func _check_tip() -> void:
 	RunOptions.select({"difficulty": "merciless"})
 	state.options = RunOptions.state()
 	var hard := Threat.tip(state)
-	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +57%")],
+	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +53%")],
 		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +123%", true])
 	RunOptions.select({})
 	state.difficulty = 9.0
