@@ -80,7 +80,7 @@ static func _mother(api: ModApi) -> void:
 		"recover": 0.7, "cooldown": 8.0, "max_range": 9.0, "knock": 15.0, "knock_up": 5.0, "shove": true,
 		"warn_sound": "boss_warning", "hit_sound": "boss_slam"})
 	api.enemy_attack({"id": "storm_mother_embers", "shape": "volley", "projectile": "fireball", "salvos": [3, 3, 5],
-		"duration": 1.0, "spread": 8.0, "damage": 11.0, "windup": 1.0, "recover": 0.8, "cooldown": 6.5,
+		"duration": 1.0, "spread": 8.0, "damage": 8.0, "windup": 1.0, "recover": 0.8, "cooldown": 6.5,
 		"min_range": 7.0, "max_range": 60.0, "warn_sound": "boss_warning"})
 	api.enemy({
 		"id": MOTHER, "faction": "fauna", "health": 1300.0, "speed": 6.5, "damage": 11.0, "attack_range": 26.0,

@@ -151,6 +151,9 @@ about the quarter of the ranged, and the mother's 0.39, the reward for five clut
 
 Seconds to kill, one hero, at the difficulties of the bosses above (the salt pair counted together):
 
+The Storm Mother's embers went from 11 to 8 each: three of a salvo land together, 24 and not 33. Her 700 a minute above
+was counted before that; the threat falls by a few per cent, the price stays.
+
 | | 6 min: planet 1 / 2 / 3 / 4 | 8 min: planet 1 / 2 / 3 / 4 |
 |---|---|---|
 | Salt pair before | 14 / 5 / 2 / 1 | 14 / 5 / 2 / 1 |
