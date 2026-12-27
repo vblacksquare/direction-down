@@ -116,10 +116,10 @@ Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and 
 
 | | Start | 6 min: 1 / 2 / 3 / 4 | 8 min: 1 / 2 / 3 / 4 |
 |---|---|---|---|
-| Hardest (32) | 32 | 34 / 44 / 71 / 123 | 35 / 53 / 98 / 186 |
-| Quick (25) | 25 | 26 / 35 / 56 / 96 | 28 / 42 / 77 / 145 |
+| Hardest (32) | 32 | 33 / 39 / 52 / 78 | 34 / 43 / 65 / 109 |
+| Quick (25) | 25 | 26 / 30 / 40 / 61 | 26 / 33 / 50 / 85 |
 
-One hero with no defence lives through any one blow up to the end of planet 3.
+One hero with no defence lives through any one blow up to the end of planet 4, on planets of 8 minutes of planet 3.
 
 ## Summoned enemies
 
@@ -178,8 +178,8 @@ Their blows (11 to 24) were within the limits and did not change.
    model's 40; with 55 a planet the fights on 6-minute planets shorten to 28–42 s. `health_per_difficulty` 5 instead
    of 3.5 would give 40–57 s there and 60–83 s on 8-minute planets (called early: 84–90 s). The bot journeys of 0.6.0
    also killed late bosses several times faster than this model, with many more chests than now. Measure first.
-2. **Groups and harder difficulties can lose a hero to one blow on planet 3**: with planets of 8 minutes the hardest
-   blow there is 111 for two heroes, 140 for four, and hard adds a quarter.
+2. **Groups and harder difficulties can lose a hero to one blow**: with planets of 8 minutes the hardest blow of planet 3
+   is 72 for two heroes and 86 for four, 109 and 136 on hard; of planet 4, 124 and 157 even on normal.
 3. At difficulty 1 a boss does about 115 damage a minute to a hero who avoids three attacks in four: armor and health
    have to carry a fight of 60–100 s.
 4. Five bosses leave a yellow item of their own and five leave none (Tree, Sower, Knight, Windborne, Pawnbroker). An
