@@ -59,8 +59,10 @@ func ended(ctx: Dictionary) -> void:
 	var hit: bool = ctx.target.kind == "player"
 	if ctx.reason == "expired" and (ctx.data as Dictionary).has(FUSED):
 		var def: ProjectileDef = Content.projectiles[ctx.projectile]
-		hit = not (ctx.world as World).projectiles.explode(ctx.owner, false, ctx.position, def.splash_radius, ctx.damage,
-			def.damage_type, 0.0, def.color).is_empty()
+		var world: World = ctx.world
+		# Combat grows no blast of proc 0 with the difficulty, and this one is an enemy's blow: grown here.
+		hit = not world.projectiles.explode(ctx.owner, false, ctx.position, def.splash_radius,
+			ctx.damage * Dials.enemy_damage_growth(world.difficulty), def.damage_type, 0.0, def.color).is_empty()
 	# Nothing is learnt from one who stands: every lead is the same there.
 	if foe != null and foe.course() != Vector3.ZERO:
 		foe.lessons.shot(meant[1], hit)
