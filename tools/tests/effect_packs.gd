@@ -193,15 +193,16 @@ func _check_on_kill() -> void:
 	_check("storm_heart: lightning from the dead, certain with six", before - _hp(near), 90.0, 0.01)
 
 	_give(p, {"funeral_bell": 1})
-	before = _hp(near)
+	var under := _enemy(Vector3(0.0, 0.0, 4.0))
+	before = _hp(under)
 	for i in 9:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("funeral_bell is silent for nine kills", _hp(near), before)
+	_check("funeral_bell is silent for nine kills", _hp(under), before)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("... and tolls on the tenth", before - _hp(near), 40.0, 0.01)
-	_check("... stunning", _stacks(near, "stun"), 1)
+	_check("... and tolls on the tenth", before - _hp(under), 70.0, 0.01)
+	_check("... stunning", _stacks(under, "stun"), 1)
 	_clear()
 
 

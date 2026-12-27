@@ -49,7 +49,7 @@ static func register(api: ModApi) -> void:
 		{"bonus": [25.0, 25.0, "%"], "below": [40.0, 0.0, "%"]})
 	_card(api, TALLY_ITEM, "white", {"kill": _tally}, {"health": [1.0, 0.0], "cap": [25.0, 25.0]}, {"enemy_allowed": false})
 	_card(api, "oil_flask", "white", {"hit": _oil, "damage_bonus": _oiled},
-		{"chance": [10.0, 0.0, "%"], "dps": [6.0, 6.0], "bonus": [25.0, 25.0, "%"]},
+		{"chance": [10.0, 0.0, "%"], "dps": [6.0, 6.0], "bonus": [25.0, 0.0, "%"]},
 		{"enemy_allowed": false, "hit_effects": {"burn": 1}})
 	# --- Green ---
 	_card(api, "arc_coil", "green", {"hit": _arc},
@@ -76,13 +76,13 @@ static func register(api: ModApi) -> void:
 		{"chance": [30.0, 30.0, "%"], "damage": [90.0, 0.0], "jumps": [4.0, 0.0], "reach": [10.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	_card(api, "funeral_bell", "epic", {"kill": _bell},
-		{"every": [10.0, 0.0], "damage": [70.0, 70.0], "radius": [9.0, 0.0, "UNIT_METRES"],
+		{"every": [10.0, 0.0], "damage": [70.0, 70.0], "radius": [6.0, 0.0, "UNIT_METRES"],
 			"time": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "winter_heart", "red", {"kill": _winter_fed, "tick": _winter},
-		{"damage": [4.0, 4.0], "step": [2.0, 0.0, "UNIT_METRES"], "most": [14.0, 0.0, "UNIT_METRES"],
+		{"damage": [4.0, 4.0], "step": [2.0, 0.0, "UNIT_METRES"], "most": [10.0, 0.0, "UNIT_METRES"],
 			"hold": [6.0, 0.0, "UNIT_SECONDS"], "wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "moon_sickle", "red", {"kill": _sickle},
-		{"kills": [3.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [50.0, 50.0], "reach": [22.0, 0.0, "UNIT_METRES"],
+		{"kills": [3.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [35.0, 35.0], "reach": [22.0, 0.0, "UNIT_METRES"],
 			"wait": [2.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "corpse_flower", "red", {"kill": _flower},
 		{"heal": [5.0, 5.0, "%"], "dps": [5.0, 5.0], "radius": [7.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
@@ -293,7 +293,8 @@ static func _winter(t: ItemTriggers.Trigger) -> void:
 	t.show("frost_ring", at, {"important": true, "radius": reach, "peer": t.owner.id, "seconds": t.value("wait") + 0.15, "color": COLD})
 	for body in t.area(at, reach, t.value("damage"), "magical", 24):
 		if t.world.ref_alive(body):
-			Effects.apply(t.world, t.owner, body, "slow", 0.8, 1.0, 1, t.item.id)
+			# Shorter than the beat: one stack of cold holds, never three.
+			Effects.apply(t.world, t.owner, body, "slow", 0.4, 1.0, 1, t.item.id)
 
 
 ## Enough kills in a row throw the sickle where the owner looks: out through everybody and back to the hand.
