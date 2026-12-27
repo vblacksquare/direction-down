@@ -53,7 +53,7 @@ the crowd.
 | `spear_sentry` | 26.6 | 21.2 | none (another weapon) | shot 13→9, level 2.6→1; radius level 0.7→0; reload level -0.2→-0.3; dart proc 0.4→0.15 |
 | `spear_storm` | 40.3 | 21.5 | none (another weapon) | damage 14→6, level 2.8→0.5; proc 0.5→0.25 |
 | `spear_tether` | 22.0 | 22.0 | none (another weapon) | damage level 10→6; radius level 0.3→0; stun_time level 0.1→0 |
-| `spear_rain` | 41.2 | 21.2 | none (another weapon) | damage 32→10, level 6.4→1; count 7→4; radius 4→2.5, level 0.25→0 |
+| `spear_rain` | 41.2 | 21.4 | none (another weapon) | damage 32→10, level 6.4→1; count 7→4; radius 4→2.3, level 0.25→0 |
 | `spear_orbit` | 62.5 | 20.7 | none (another weapon) | damage 5.5→1, level 1.1→0.2; blast 45→18, level 9→3; time level 0.5→0; proc of the ring 0.3→0.2 |
 
 ### Hand: base 4.4, target 7.4 to 10.4 (mean 12.2 → 8.5, spread 66% → 9%)
@@ -210,13 +210,13 @@ the crowd.
 
 ## Ruda
 
-### Beam: base 9.7, target 12.7 to 15.7 (mean 21.1 → 14.1, spread 55% → 7%)
+### Beam: base 9.7, target 12.7 to 15.7 (mean 21.1 → 14.2, spread 55% → 6%)
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
-| `beam_scatter` | 20.0 | 13.7 | none (another weapon) | damage 6→5.5, level 1.4→0.4; range 13→7, level 0.7→0 |
+| `beam_scatter` | 20.0 | 14.6 | none (another weapon) | damage 6→5.5, level 1.4→0.4; range 13→12, level 0.7→0; fan 0.88→0.98 (28° to 11° each side) |
 | `beam_anchor` | 32.7 | 14.0 | none (another weapon) | shot 7→3, level 1.5→0.25; range level 1→0; count level 0.25→0; cooldown level -0.05→0; proc 0.25→0.08 |
-| `beam_orbit` | 26.1 | 15.2 | none (another weapon) | damage 24→22, level 5→1.5; range 13→3.4, level 0.7→0; proc 0.4→1 |
+| `beam_orbit` | 26.1 | 14.6 | none (another weapon) | damage 24→22, level 5→1.5; range 13→5.5, level 0.7→0; new count 4; proc 0.4→1; cuts the 4 nearest (new), reaches flat with the enemy's size, 16 m up and down |
 | `beam_rain` | 14.6 | 14.3 | none (another weapon) | damage 8→9, level 1.8→0.6; radius 4→3, level 0.25→0.6; range level 1.5→0; proc 0.25→0.5 |
 | `beam_lance` | 12.0 | 13.3 | none (another weapon) | damage 45→50, level 10→4; range level 2→0; cooldown level -0.03→0; proc 1→2 |
 
@@ -247,7 +247,7 @@ the crowd.
 | `lev_comet` | 26.1 | 13.5 | +10% longer cooldowns | damage 60→16, level 12→5; radius 6→5, level 0.35→1.5, end 10→9; new power 50 |
 | `lev_storm` | 21.5 | 13.4 | -14% move speed (was -10) | damage 22→9, level 4.4→1.5; radius level 0.6→0 |
 | `lev_ground` | 10.2 | 12.4 | cannot rise | speed 45→55, level 4→7; share 25→40, level 4→5; speed stat 45→55, damage stat 25→40; level speed 4→7, damage 4→5 |
-| `lev_wings` | 24.5 | 13.3 | +25% dearer abilities (was 10) | speed 80→50, level 6→10; damage 32→8, level 6.4→2.5 |
+| `lev_wings` | 24.5 | 13.3 | +25% dearer abilities (was 10) | speed 80→50, level 6→10; damage 32→8, level 6.4→2.5; its 3 m reaches flat with the enemy's size, 16 m up and down |
 | `lev_anchor` | 10.0 | 12.1 | -15% move speed | share level 5→12; barrier level 1→1.5; haste level 4→12 |
 
 ### Defilement: base 8.7, target 11.7 to 14.7 (mean 9.7 → 12.7, spread 64% → 8%)
@@ -298,8 +298,11 @@ the crowd.
 - **Guns and mana**: the ruler counts no mana, but the guns' mana pays for the rail, the mortar and the ultimate.
   `guns_drone` brings none and `guns_shotgun` 34 a minute on one enemy, against 144 of the guns. In play these two
   starve the other turrets; a feed on the drones' darts and a larger one on the shotgun would close it.
-- **Short reach**: to give a lone enemy its 60% inside the average, `beam_orbit` is 3.4 m long (was 13) and
-  `beam_scatter` 7 m (was 13).
+- **Reach from the air**: `beam_orbit` (now 5.5 m, was 13) and `lev_wings` find enemies as her fire does: flat, with
+  their size, 16 m up and down. To give a lone enemy its 60% inside the average, the orbit cuts only the 4 nearest and
+  `beam_scatter` is a narrow fan of 12 m.
+- **The field**: `field_mire` and `field_limit` still measure their 9 m from her body, so from about 9 m up they reach
+  nobody on the ground; the same holds for the 10 m burst of `sea_rebirth`.
 - **No price**: 59 variations take nothing: all five of the spear, the ghost hand, the grasp, the dash, the guns, the
   rail, the mortar, the leap, the beam, the fire and the sea, and four of the overrun (not `overrun_overload`). The
   reason is written in `star_prices.gd`: they are "another weapon, not a better one".
