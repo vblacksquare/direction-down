@@ -114,7 +114,7 @@ func _check_on_hit() -> void:
 	var clean := _hit(p, target, 100.0, 0.0)
 	Effects.apply(_world, _ref(p), target, "poison")
 	var sick := _hit(p, target, 100.0, 0.0)
-	_check("carrion_sense: +12% a copy on the afflicted", sick / clean, 1.24, 0.001)
+	_check("carrion_sense: +25% a copy on the afflicted", sick / clean, 1.5, 0.001)
 
 	var near := _enemy(Vector3(2.0, 0.0, 6.0))
 	var far := _enemy(Vector3(30.0, 0.0, 6.0))
@@ -122,7 +122,7 @@ func _check_on_hit() -> void:
 	var before := _hp(near)
 	var far_before := _hp(far)
 	var dealt := _hit(p, target, 100.0, SURE)
-	_check("arc_coil: the lightning deals half the hit to a neighbour", (before - _hp(near)) / dealt, 0.5, 0.03)
+	_check("arc_coil: the lightning deals the whole hit to a neighbour", (before - _hp(near)) / dealt, 1.0, 0.03)
 	_check("... and not far away", _hp(far), far_before)
 
 	_give(p, {"split_vein": 1, "targeting_module": 30})
@@ -138,7 +138,7 @@ func _check_on_hit() -> void:
 	Effects.apply(_world, _ref(p), target, "burn")
 	Effects.apply(_world, _ref(p), target, "poison")
 	_hit(p, target, 5.0, 1.0)
-	_check("... with two it bursts", before - _hp(near), 45.0, 0.5)
+	_check("... with two it bursts", before - _hp(near), 8.0, 0.5)
 	before = _hp(near)
 	_hit(p, target, 5.0, 1.0)
 	_check("... not twice at once", _hp(near), before)
@@ -151,9 +151,9 @@ func _check_on_kill() -> void:
 	p.mana = 10.0
 	_kill(p, _enemy(Vector3(0.0, 0.0, 6.0), 1.0))
 	_tick()
-	_check("bone_ward: a barrier for a kill", Barriers.amount(_world, _ref(p), "any"), 8.0)
+	_check("bone_ward: a barrier for a kill", Barriers.amount(_world, _ref(p), "any"), 5.0)
 	_check("marrow_tap: health for a kill", p.hp, 56.0)
-	_check("mana_siphon: mana for a kill", p.mana, 12.0)
+	_check("mana_siphon: mana for a kill", p.mana, 11.2, 0.001)
 	for i in 20:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 6.0), 1.0))
 		_tick()
@@ -165,7 +165,7 @@ func _check_on_kill() -> void:
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_check("grave_bloom waits for the next tick", _hp(near), before)
 	_tick()
-	_check("... then the corpse bursts: 20 a copy", before - _hp(near), 40.0, 0.01)
+	_check("... then the corpse bursts: 7 a copy", before - _hp(near), 14.0, 0.01)
 
 	_give(p, {"wildfire": 1})
 	var dead := _enemy(Vector3(0.0, 0.0, 8.0), 1.0)
@@ -173,7 +173,7 @@ func _check_on_kill() -> void:
 	_cure(near)
 	_kill(p, dead)
 	_tick()
-	_check("wildfire: a burning corpse sets its neighbours alight", _stacks(near, "burn"), 2)
+	_check("wildfire: a burning corpse sets its neighbours alight", _stacks(near, "burn"), 1)
 	# The fire passes from corpse to corpse a few times and no further.
 	var row: Array[Dictionary] = []
 	for i in 6:
@@ -190,7 +190,7 @@ func _check_on_kill() -> void:
 	before = _hp(near)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
-	_check("storm_heart: lightning from the dead, certain with six", before - _hp(near), 30.0, 0.01)
+	_check("storm_heart: lightning from the dead, certain with six", before - _hp(near), 90.0, 0.01)
 
 	_give(p, {"funeral_bell": 1})
 	before = _hp(near)
@@ -200,7 +200,7 @@ func _check_on_kill() -> void:
 	_check("funeral_bell is silent for nine kills", _hp(near), before)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("... and tolls on the tenth", before - _hp(near), 70.0, 0.01)
+	_check("... and tolls on the tenth", before - _hp(near), 40.0, 0.01)
 	_check("... stunning", _stacks(near, "stun"), 1)
 	_clear()
 
@@ -360,7 +360,7 @@ func _check_credit() -> void:
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
 	var rec: Dictionary = _world.stats.record_of("T1")
-	_check("a card that deals damage is credited", float(rec.sources.get("grave_bloom", 0.0)) >= 19.0, true)
+	_check("a card that deals damage is credited", float(rec.sources.get("grave_bloom", 0.0)) >= 6.5, true)
 	_check("a card that adds damage gets its share", float(rec.sources.get("last_breath", 0.0)) > 40.0, true)
 	_clear()
 

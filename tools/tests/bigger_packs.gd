@@ -83,7 +83,7 @@ func _check_harvest() -> void:
 	_cure(foe)
 	_kill(_p, full)
 	_tick()
-	_check("... and who bled bursts for 18% of his health", before - _hp(foe), _world.enemies.max_hp[full.id] * 0.18 * _through(foe), 1.0)
+	_check("... and who bled bursts for 30% of his health", before - _hp(foe), _world.enemies.max_hp[full.id] * 0.3 * _through(foe), 1.0)
 	_clear()
 
 	foe = _enemy(Vector3(0.0, 0.0, 4.0))
@@ -93,7 +93,7 @@ func _check_harvest() -> void:
 	before = _hp(foe)
 	var far_before := _hp(far)
 	_wait(1.05)
-	_check("leech_vines: drink who is near", before - _hp(foe) >= 15.0 * _resisted(foe), true)
+	_check("leech_vines: drink who is near", before - _hp(foe) >= 11.0 * _resisted(foe), true)
 	_check("... and give it to the owner", _p.hp > 52.0, true)
 	_check("... not from afar", _hp(far), far_before)
 
@@ -104,7 +104,7 @@ func _check_harvest() -> void:
 	_slay(4, Vector3(0.0, 0.0, 30.0))
 	_world.events.clear()
 	_wait(1.1)
-	_check("... four kills reach six metres: 12 a beat", before - _hp(foe) >= 23.0 * _resisted(foe), true)
+	_check("... four kills widen the ring: 4 a beat", before - _hp(foe) >= 7.5 * _resisted(foe), true)
 	_check("... cold", _stacks(foe, "slow") > 0, true)
 	_check("... and it is seen", _sent("frost_ring") > 0, true)
 	_wait(12.0)
@@ -126,7 +126,7 @@ func _check_harvest() -> void:
 	_check("moon_sickle: two kills are too few", [_sent("sickle"), _hp(foe)], [0, before])
 	_slay(1, Vector3(30.0, 0.0, 30.0))
 	_wait(2.0)
-	_check("... the third throws it: 170 there and 170 back", [_sent("sickle"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 340.0])
+	_check("... the third throws it: 50 there and 50 back", [_sent("sickle"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 100.0])
 	_check("... past those behind", _hp(aside), _world.enemies.max_hp[aside.id] as float)
 	_clear()
 

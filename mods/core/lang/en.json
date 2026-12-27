@@ -1931,7 +1931,7 @@
 	"ITEM_GRAVE_BLOOM_LORE": "Blooms once. The seeds come from what was left inside.",
 	"ITEM_WILDFIRE_NAME": "Devouring Burn",
 	"ITEM_WILDFIRE_SHORT": "Sets alight, fire spreads over corpses: {dps} damage per second.",
-	"ITEM_WILDFIRE_DESC": "A {chance} chance on hit to set alight. When a burning enemy dies the fire passes to enemies within {radius}: {stacks} stacks of {dps} damage per second.",
+	"ITEM_WILDFIRE_DESC": "A {chance} chance on hit to set alight. When a burning enemy dies the fire passes to enemies within {radius}: {dps} damage per second, stacks: {stacks}.",
 	"ITEM_WILDFIRE_LORE": "Fire does not choose. It simply goes on.",
 	"ITEM_SPLIT_VEIN_NAME": "Opened Vein",
 	"ITEM_SPLIT_VEIN_SHORT": "Crits cut: {dps} damage per second.",
