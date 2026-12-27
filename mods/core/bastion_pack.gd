@@ -24,7 +24,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "thorn_plate", "white", {"hurt": _thorns},
 		{"damage": [20.0, 20.0], "most": [4.0, 0.0], "radius": [6.0, 0.0, "UNIT_METRES"], "wait": [0.5, 0.0, "UNIT_SECONDS"]})
 	_card(api, "second_breath", "white", {"hurt": _breath},
-		{"heal": [15.0, 15.0], "delay": [2.0, 0.0, "UNIT_SECONDS"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
+		{"heal": [20.0, 20.0], "delay": [2.0, 0.0, "UNIT_SECONDS"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "deep_roots", "white", {"tick": _roots},
 		{"heal": [5.0, 5.0], "radius": [5.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "quiet_wall", "white", {"hurt": _wall_hurt, "tick": _wall},
@@ -34,11 +34,14 @@ static func register(api: ModApi) -> void:
 		{"bonus": [8.0, 8.0, "%"], "most": [5.0, 0.0], "radius": [8.0, 0.0, "UNIT_METRES"]})
 	_card(api, "iron_rations", "white", {"loot": _rations},
 		{"heal": [15.0, 15.0], "barrier": [10.0, 10.0], "time": [10.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "rivet_hide", "white", {"guard": _rivets}, {"less": [1.5, 1.5], "cap": [50.0, 0.0, "%"]})
+	# A later copy turns aside less: what is taken off every blow is worth more the less of it is left.
+	_card(api, "rivet_hide", "white", {"guard": _rivets}, {"less": [1.5, 1.0], "cap": [50.0, 0.0, "%"]})
 	_card(api, "brickwork", "white", {"hit": _bricks},
 		{"barrier": [1.0, 1.0], "cap": [15.0, 15.0], "time": [6.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
-	_card(api, "safe_shell", "green", {"guard": _shell}, {"blows": [1.0, 1.0], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
+	# One blow however many the copies, which only shorten the rest: a second blow smothered is worth far more than a first.
+	_card(api, "safe_shell", "green", {"guard": _shell},
+		{"blows": [1.0, 0.0], "wait": [30.0, -4.0, "UNIT_SECONDS", 10.0], "least": [10.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "grudge_ledger", "green", {"hurt": _grudge, "hit": _repay},
 		{"back": [900.0, 0.0, "%"], "cap": [150.0, 150.0]})
 	_card(api, "cold_welcome", "green", {"hurt": _welcome},

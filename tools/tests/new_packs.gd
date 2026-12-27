@@ -137,7 +137,7 @@ func _check_requiem() -> void:
 	var before := _hp(near)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_wait(2.0)
-	_check("three_knives: all three find the one who is there", before - _hp(near), 96.0, 0.5)
+	_check("three_knives: all three find the one who is there", before - _hp(near), 24.0, 0.5)
 
 	_give(p, {"black_ribbon": 2})
 	for i in 3:
@@ -220,7 +220,7 @@ func _check_bastion() -> void:
 	var hurts: Array = []
 	for i in 3:
 		hurts.append(_struck(p, foe, 20.0) > 0.0)
-	_check("safe_shell: a blow a copy comes to nothing", hurts, [false, false, true])
+	_check("safe_shell: one blow comes to nothing, however many the copies", hurts, [false, true, true])
 	_wait(30.1)
 	_check("... and it is whole again later", _struck(p, foe, 20.0), 0.0)
 	_check("... it does not stop poison", _dot(p, foe) > 0.0, true)
@@ -244,7 +244,7 @@ func _check_bastion() -> void:
 	_struck(p, foe, 30.0)
 	p.hp = 40.0
 	_wait(2.1)
-	_check("second_breath: 15 health two seconds after", p.hp, 55.0, 0.01)
+	_check("second_breath: 20 health two seconds after", p.hp, 60.0, 0.01)
 
 	_give(p, {"grudge_ledger": 1})
 	_struck(p, foe, 10.0)

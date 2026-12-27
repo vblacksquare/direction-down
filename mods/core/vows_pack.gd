@@ -31,7 +31,9 @@ static func register(api: ModApi) -> void:
 	_card(api, "vow_closeness", "white", {"damage_pct": -10.0}, {"damage_bonus": _near},
 		{"bonus": [65.0, 65.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_fasting", "white", {"damage_pct": 13.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
-	_card(api, "vow_precision", "white", {"crit_chance": 15.0, "crit_mult": 0.15, "damage_pct": -8.0})
+	# Crit chance and crit damage multiply, so a later copy brings less crit damage and takes a little less.
+	_card(api, "vow_precision", "white", {"crit_chance": 14.0, "crit_mult": 0.25, "damage_pct": -8.0}, {}, {},
+		{"crit_mult": 0.05, "damage_pct": -7.0})
 	# --- Green ---
 	_card(api, "vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
 	_card(api, "vow_blood", "green", {"lifesteal": 12.0, "spell_lifesteal": 12.0, "max_health": -30.0})
@@ -54,15 +56,15 @@ static func register(api: ModApi) -> void:
 		{"bonus": [140.0, 140.0, "%"], "speed": [70.0, 70.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "price": [30.0, 0.0, "%"],
 			"after": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_arena", "red", {}, {"tick": _arena},
-		{"bonus": [220.0, 220.0, "%"], "price": [35.0, 0.0, "%"], "radius": [11.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+		{"bonus": [200.0, 200.0, "%"], "price": [35.0, 0.0, "%"], "radius": [11.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
 			"wait": [20.0, 0.0, "UNIT_SECONDS"]})
 
 
 ## Not for enemies: what a card takes was weighed against a hero.
 static func _card(api: ModApi, id: String, rarity: String, stats: Dictionary, triggers: Dictionary = {},
-		values: Dictionary = {}) -> void:
+		values: Dictionary = {}, growth: Dictionary = {}) -> void:
 	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "triggers": triggers, "values": values,
-		"enemy_allowed": false})
+		"growth": growth, "enemy_allowed": false})
 
 
 static func _spoke(t: ItemTriggers.Trigger) -> void:

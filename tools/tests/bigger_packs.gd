@@ -672,7 +672,7 @@ func _check_vows() -> void:
 	_give(_p, {"vow_arena": 1})
 	var far := _enemy(Vector3(0.0, 0.0, 40.0))
 	_tick(20)
-	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [220, 35, 0])
+	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [200, 35, 0])
 
 
 # --- How they are drawn ------------------------------------------------------
