@@ -60,11 +60,11 @@ func _spear() -> void:
 		"reload": [2.6, -0.1, "UNIT_SECONDS", 1.8]},
 		{"weapon": {"projectile": "spear_harpoon", "charge_time": 0.0, "knock": 0.0, "lift": 0.0, "on_hit": _harpoon}})
 	# Thrown at the sky, it comes down as many.
-	Star.ability("spear", "spear_rain", {"damage": [11.0, 1.0], "count": [7.0, 1.0, "#", 18.0], "radius": [4.0, 0.0, "UNIT_METRES", 7.0],
+	Star.ability("spear", "spear_rain", {"damage": [10.0, 1.0], "count": [4.0, 1.0, "#", 18.0], "radius": [2.5, 0.0, "UNIT_METRES", 7.0],
 		"cooldown": [2.2, -0.08, "UNIT_SECONDS", 1.4]},
 		{"weapon": null, "attack": true, "hold": true, "reach": 60.0, "use": _spear_rain, "play": _swing_hard})
 	# Each click sets one more spear circling round him; the click at a full wheel throws them all.
-	Star.ability("spear", "spear_orbit", {"damage": [2.5, 0.4], "blast": [22.0, 3.0], "count": [4.0, 0.4, "#", 8.0],
+	Star.ability("spear", "spear_orbit", {"damage": [1.0, 0.2], "blast": [18.0, 3.0], "count": [4.0, 0.4, "#", 8.0],
 		"time": [10.0, 0.0, "UNIT_SECONDS", 15.0], "cooldown": [0.8, 0.0, "UNIT_SECONDS"]},
 		{"weapon": null, "attack": true, "hold": true, "color": GHOST, "use": _spear_orbit, "play": _swing})
 
@@ -142,7 +142,7 @@ func _spear_rain(t: Trigger) -> void:
 		var spot := Star.ground(t.world, at + Vector3(cos(a), 0.0, sin(a)) * radius * sqrt((k + 0.3) / t.value("count")))
 		var wait := 0.35 + 0.06 * k
 		Star.show(t, "star_drop", spot, {"radius": 1.2, "color": GOLD, "wait": wait - 0.18})
-		Star.later(t, wait, func() -> void: Star.blow(t, spot, 1.9, t.value("damage"), "physical", 0.6, 8))
+		Star.later(t, wait, func() -> void: Star.blow(t, spot, 1.9, t.value("damage"), "physical", 0.5, 8))
 	t.world.restore_mana(t.owner, SPEAR_MANA)
 
 
@@ -179,7 +179,7 @@ func _spear_orbit(t: Trigger) -> void:
 			notes["turning"] = false
 			return false
 		for body in t.foes(Star.me(t), 3.4, 16):
-			Star.hit(t, body, t.value("damage") * count, "physical", 0.3)
+			Star.hit(t, body, t.value("damage") * count, "physical", 0.2)
 		return true)
 
 
@@ -416,7 +416,7 @@ func _dash() -> void:
 	Star.ability("skill_dash", "dash_charge", {"distance": [12.0, 2.0, "UNIT_METRES", 18.0], "blast": [8.0, 6.0], "stun_time": [0.2, 0.06, "UNIT_SECONDS", 1.6],
 		"cooldown": [5.0, 0.0, "UNIT_SECONDS", 3.0]}, {"color": GOLD, "predict": _predict_charge, "use": _dash_charge, "play": _dashed}, {"max_copies": 11})
 	# A wake of cold fire that stays.
-	Star.ability("skill_dash", "dash_trail", {"distance": [7.0, 2.0, "UNIT_METRES", 13.0], "shot": [7.0, 1.5], "time": [4.0, 0.4, "UNIT_SECONDS", 7.0],
+	Star.ability("skill_dash", "dash_trail", {"distance": [7.0, 2.0, "UNIT_METRES", 13.0], "shot": [4.0, 0.8], "time": [4.0, 0.4, "UNIT_SECONDS", 7.0],
 		"cooldown": [3.0, 0.0, "UNIT_SECONDS", 1.8]}, {"color": GHOST, "predict": _predict_trail, "use": _dash_trail, "play": _dashed}, {"max_copies": 11})
 	api.motor_state({"star_slam": 0.0})
 
@@ -510,7 +510,7 @@ func _tide() -> void:
 	Star.passive("ghost_tide", "tide_ebb", {"speed": [30.0, 20.0, "%"], "haste": [65.0, 15.0, "%"], "crit": [45.0, 15.0, "%"]},
 		{"triggers": {"tick": _tide_ebb}})
 	# Every ability is paid for with blood, and the blood strengthens him.
-	Star.passive("ghost_tide", "tide_blood", {"cost": [6.0, 0.0, "%"], "share": [15.0, 2.0, "%"], "count": [5.0, 0.0], "time": [6.0, 0.0, "UNIT_SECONDS", 10.0]},
+	Star.passive("ghost_tide", "tide_blood", {"cost": [6.0, 0.0, "%"], "share": [10.0, 2.0, "%"], "count": [5.0, 0.0], "time": [6.0, 0.0, "UNIT_SECONDS", 10.0]},
 		{"triggers": {"ability": _tide_blood}})
 	# Mana spent gathers into a wave.
 	Star.passive("ghost_tide", "tide_storm", {"mana": [40.0, 0.0], "damage": [60.0, 12.0], "radius": [9.0, 0.0, "UNIT_METRES", 15.0]},
