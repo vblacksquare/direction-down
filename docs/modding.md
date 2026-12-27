@@ -1890,8 +1890,8 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 
 | Field | Meaning (strengths are per stack) |
 | --- | --- |
-| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer. 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
-| `max_stacks` | Stack cap, up to 255 |
+| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer (at the cap, see `max_stacks`). 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
+| `max_stacks` | Stack cap, up to 255. Past it a stronger application takes the place of only as many stacks as it brings, adding what it has over their mean `power`; a weaker one changes nothing and does not refresh the timer |
 | `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
 | `damage_percent_per_second` | The same as a share of the body's full health, percent |
