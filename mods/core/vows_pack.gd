@@ -20,41 +20,41 @@ static func register(api: ModApi) -> void:
 		"stats": {"damage_pct": -30.0, "move_speed_pct": -20.0}, "buff": false})
 	api.effect({"id": "arena", "color": DUST, "priority": 1, "duration": 1.0, "max_stacks": 500, "stats": {"damage_pct": 1.0}, "buff": true})
 	# --- White ---
-	_card(api, "vow_weight", "white", {"armor": 10.0, "move_speed_pct": -10.0})
-	_card(api, "vow_fever", "white", {"attack_speed_pct": 30.0, "max_health": -20.0})
-	_card(api, "vow_road", "white", {"move_speed_pct": 25.0, "armor": -5.0})
+	_card(api, "vow_weight", "white", {"armor": 7.0, "move_speed_pct": -10.0})
+	_card(api, "vow_fever", "white", {"attack_speed_pct": 18.0, "max_health": -20.0})
+	_card(api, "vow_road", "white", {"move_speed_pct": 32.0, "armor": -5.0})
 	_card(api, "vow_silence", "white", {"max_mana": -20.0}, {"damage_bonus": _silent, "ability": _spoke},
-		{"bonus": [25.0, 25.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "vow_hunger", "white", {"max_health": -15.0}, {"kill": _feed}, {"heal": [6.0, 6.0]})
+		{"bonus": [60.0, 60.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "vow_hunger", "white", {"max_health": -15.0}, {"kill": _feed}, {"heal": [4.0, 4.0]})
 	_card(api, "vow_distance", "white", {"damage_pct": -10.0}, {"damage_bonus": _far},
-		{"bonus": [40.0, 40.0, "%"], "from": [14.0, 0.0, "UNIT_METRES"]})
+		{"bonus": [50.0, 50.0, "%"], "from": [14.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_closeness", "white", {"damage_pct": -10.0}, {"damage_bonus": _near},
-		{"bonus": [40.0, 40.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
-	_card(api, "vow_fasting", "white", {"damage_pct": 22.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
+		{"bonus": [65.0, 65.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
+	_card(api, "vow_fasting", "white", {"damage_pct": 13.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
 	_card(api, "vow_precision", "white", {"crit_chance": 14.0, "crit_mult": 0.25, "damage_pct": -8.0})
 	# --- Green ---
 	_card(api, "vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
-	_card(api, "vow_blood", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0, "max_health": -30.0})
+	_card(api, "vow_blood", "green", {"lifesteal": 12.0, "spell_lifesteal": 12.0, "max_health": -30.0})
 	_card(api, "vow_stillness", "epic", {"move_speed_pct": -15.0}, {"damage_bonus": _still},
-		{"bonus": [85.0, 85.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
+		{"bonus": [180.0, 180.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_open_wound", "green", {"crit_chance": 25.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})
 	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [40.0, 40.0, "%"], "price": [40.0, 0.0]})
 	_card(api, "vow_prayer", "green", {"cooldown_pct": -30.0, "attack_speed_pct": -20.0})
-	_card(api, "vow_mountain", "epic", {"max_health": 130.0, "size_pct": 15.0, "move_speed_pct": -12.0})
+	_card(api, "vow_mountain", "epic", {"max_health": 100.0, "size_pct": 15.0, "move_speed_pct": -12.0})
 	# --- Red ---
-	_card(api, "vow_luck", "epic", {"luck": 0.7, "damage_pct": -15.0})
-	_card(api, "vow_last_day", "epic", {"damage_pct": 65.0, "max_health": -45.0})
+	_card(api, "vow_luck", "epic", {"luck": 1.0, "damage_pct": -15.0})
+	_card(api, "vow_last_day", "epic", {"damage_pct": 50.0, "max_health": -45.0})
 	_card(api, "vow_storm", "epic", {"armor": -8.0}, {"ability": _storm},
-		{"damage": [55.0, 55.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
+		{"damage": [35.0, 35.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_hollow", "red", {"max_health": -50.0}, {"tick": _hollow, "hurt": _hollow_hurt},
 		{"barrier": [120.0, 60.0], "calm": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_challenge", "red", {}, {"loot": _challenge, "tick": _challenge_won},
-		{"foes": [3.0, 0.0], "cards": [2.0, 2.0], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
+		{"foes": [3.0, 0.0], "cards": [2.0, 2.0], "wait": [240.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_ecstasy", "red", {}, {"ability": _rapture, "tick": _sobered},
 		{"bonus": [140.0, 140.0, "%"], "speed": [70.0, 70.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "price": [30.0, 0.0, "%"],
 			"after": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_arena", "red", {}, {"tick": _arena},
-		{"bonus": [130.0, 130.0, "%"], "price": [35.0, 0.0, "%"], "radius": [11.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+		{"bonus": [220.0, 220.0, "%"], "price": [35.0, 0.0, "%"], "radius": [11.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
 			"wait": [20.0, 0.0, "UNIT_SECONDS"]})
 
 

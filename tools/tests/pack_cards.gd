@@ -246,12 +246,12 @@ func _check_vows() -> void:
 	var far := _enemy(Vector3(0.0, 0.0, 20.0))
 	var plain := _plain(foe)
 	_give(_p, {"vow_silence": 1})
-	_check("vow_silence: stronger while silent", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+	_check("vow_silence: stronger while silent", _hit(_p, foe, 100.0, 0.0) / plain, 1.6, 0.001)
 	_use("spear_throw")
-	_check("... a throw is no word", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+	_check("... a throw is no word", _hit(_p, foe, 100.0, 0.0) / plain, 1.6, 0.001)
 	for attack: String in BASIC_ATTACKS:
 		_use(attack)
-		_check("... nor is %s" % attack, _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+		_check("... nor is %s" % attack, _hit(_p, foe, 100.0, 0.0) / plain, 1.6, 0.001)
 	_use("ghost_grasp")
 	_check("... a spell is", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 
@@ -259,17 +259,17 @@ func _check_vows() -> void:
 	_p.hp = 30.0
 	_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
-	_check("vow_hunger: a kill feeds, the body is thinner", [_p.hp, float(_p.stats.max_health)], [36.0, 85.0])
+	_check("vow_hunger: a kill feeds, the body is thinner", [_p.hp, float(_p.stats.max_health)], [34.0, 85.0])
 
 	_give(_p, {"vow_distance": 1})
-	_check("vow_distance: strong from afar, weak near", [_ratio(far, plain), _ratio(foe, plain)], [1.26, 0.9])
+	_check("vow_distance: strong from afar, weak near", [_ratio(far, plain), _ratio(foe, plain)], [1.35, 0.9])
 	_give(_p, {"vow_closeness": 1})
-	_check("vow_closeness: the other way round", [_ratio(far, plain), _ratio(foe, plain)], [0.9, 1.26])
+	_check("vow_closeness: the other way round", [_ratio(far, plain), _ratio(foe, plain)], [0.9, 1.485])
 
 	_give(_p, {"vow_stillness": 1})
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 1.85)
+	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 2.8, 0.001)
 
 	_give(_p, {"vow_open_wound": 1, "targeting_module": 30})
 	_hit(_p, foe, 1.0, 1.0)
@@ -293,7 +293,7 @@ func _check_vows() -> void:
 		_check("... nothing for %s" % attack, _hp(foe), before)
 	before = _hp(foe)
 	_use("ghost_grasp")
-	_check("... lightning for a spell", before - _hp(foe), 55.0 * _resisted(foe), 0.5)
+	_check("... lightning for a spell", before - _hp(foe), 35.0 * _resisted(foe), 0.5)
 	_check("the last day leaves a hero 55 health", StatBlock.compute({}, {"vow_last_day": 1}).max_health, 55.0)
 	_clear()
 
