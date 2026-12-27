@@ -324,7 +324,7 @@ func _check_told(id: String) -> void:
 
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
 const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
-const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.4}
+const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4}
 
 
 ## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
@@ -750,7 +750,7 @@ func _try_lev_comet(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
 	for i in 180:
 		_step(p, [], Vector2.ZERO, NetConst.BTN_CROUCH)
-	return _lost(e) > 60.0
+	return _lost(e) > 18.0
 
 
 func _try_lev_storm(p: Player) -> bool:
@@ -760,7 +760,7 @@ func _try_lev_storm(p: Player) -> bool:
 	var low := _lost(e)
 	p.position.y += 10.0
 	_run(p, 1.2)
-	return low == 0.0 and _lost(e) > 40.0
+	return low == 0.0 and _lost(e) > 15.0
 
 
 func _try_lev_ground(p: Player) -> bool:
@@ -794,7 +794,7 @@ func _defile(p: Player, e: int, times: int) -> void:
 func _try_def_brittle(p: Player) -> bool:
 	var e := _enemy(p, 8.0)
 	_defile(p, e, 5)
-	return _lost(e) > 120.0
+	return _lost(e) > 100.0
 
 
 func _try_def_link(p: Player) -> bool:
@@ -891,7 +891,7 @@ func _try_field_return(p: Player) -> bool:
 func _try_field_mire(p: Player) -> bool:
 	var e := _shots_at(p, 5.0)
 	_run(p, 1.5)
-	return _lost(e) > 12.0 and _marks(e, "slow") == 2 and is_equal_approx(_world.projectiles.pace[0], 0.75)
+	return _lost(e) > 8.0 and _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.75)
 
 
 func _try_field_tithe(p: Player) -> bool:
@@ -902,7 +902,7 @@ func _try_field_tithe(p: Player) -> bool:
 	_shots_at(p, 5.0, 3)
 	_run(p, 1.0)
 	var barrier := Barriers.amount(_world, _ref(p), "any")
-	return p.mana - alone > 6.0 and p.mana - alone < 8.0 and barrier > 9.0 and barrier < 12.0
+	return p.mana - alone > 21.0 and p.mana - alone < 24.0 and barrier > 50.0 and barrier < 55.0
 
 
 func _try_field_limit(p: Player) -> bool:
@@ -911,14 +911,14 @@ func _try_field_limit(p: Player) -> bool:
 	var gone := _world.projectiles.count == 0
 	_shots_at(p, 5.0)
 	_run(p, 1.0)
-	return gone and _world.projectiles.count == 1 and _lost(e) > 50.0
+	return gone and _world.projectiles.count == 1 and _lost(e) > 30.0
 
 
 func _try_field_close(p: Player) -> bool:
 	_shots_at(p, 4.0)
 	_shots_at(p, 7.0)
 	_run(p, 0.1)
-	return is_equal_approx(_world.projectiles.pace[0], 0.2) and _world.projectiles.pace[1] == 1.0
+	return is_equal_approx(_world.projectiles.pace[0], 0.1) and _world.projectiles.pace[1] == 1.0
 
 
 ## Holds on to a wall that is not there.

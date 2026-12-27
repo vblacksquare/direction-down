@@ -36,18 +36,18 @@ const OF := {
 	"slide_magnet": {"armor": -10.0},
 	# Levitation.
 	"lev_comet": {"cooldown_pct": 10.0},
-	"lev_storm": {"move_speed_pct": -10.0},
-	"lev_wings": {"mana_cost_pct": 10.0},
+	"lev_storm": {"move_speed_pct": -14.0},
+	"lev_wings": {"mana_cost_pct": 25.0},
 	"lev_anchor": {"move_speed_pct": -15.0},
 	# The hoard.
 	"hoard_life": {"damage_pct": -10.0},
-	"hoard_spend": {"mana_cost_pct": 10.0},
-	"hoard_shard": {"attack_speed_pct": -8.0},
-	"hoard_servants": {"max_mana": -10.0},
-	"hoard_gold": {"max_health": -15.0},
+	"hoard_spend": {"mana_cost_pct": 25.0},
+	"hoard_shard": {"attack_speed_pct": -10.0},
+	"hoard_servants": {"max_mana": -20.0},
+	"hoard_gold": {"max_health": -25.0},
 	# The field.
-	"field_return": {"move_speed_pct": -8.0},
-	"field_tithe": {"damage_pct": -8.0},
+	"field_return": {"move_speed_pct": -14.0},
+	"field_tithe": {"damage_pct": -10.0},
 	"field_limit": {"cooldown_pct": 10.0},
 	# The grip.
 	"grip_ambush": {"max_health": -25.0},
