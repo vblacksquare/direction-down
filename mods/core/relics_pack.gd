@@ -52,10 +52,10 @@ static func register(api: ModApi) -> void:
 	_card(api, "seventh_bead", "white", {"damage_bonus": _bead, "hit": _bead_told}, {"bonus": [70.0, 70.0, "%"], "every": [7.0, 0.0]})
 	# --- Green ---
 	_card(api, "ember_ring", "green", {"hit": _ember},
-		{"need": [55.0, 0.0], "damage": [8.0, 8.0], "waves": [3.0, 0.0], "radius": [5.0, 0.0, "UNIT_METRES"],
+		{"need": [50.0, 0.0], "damage": [8.0, 8.0], "waves": [3.0, 0.0], "radius": [5.0, 0.0, "UNIT_METRES"],
 			"wait": [10.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "rime_ring", "green", {"hit": _rime},
-		{"need": [55.0, 0.0], "damage": [15.0, 15.0], "time": [0.5, 0.0, "UNIT_SECONDS"], "radius": [4.0, 0.0, "UNIT_METRES"],
+		{"need": [50.0, 0.0], "damage": [15.0, 15.0], "time": [0.5, 0.0, "UNIT_SECONDS"], "radius": [4.0, 0.0, "UNIT_METRES"],
 			"wait": [30.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "false_bottom", "epic", {"loot": _bottom}, {"chance": [8.0, 8.0, "%"]})
 	_card(api, "twin_idol", "green", {"tick": _twins, "damage_bonus": _twinned},
@@ -64,7 +64,7 @@ static func register(api: ModApi) -> void:
 		{"chance": [6.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [2.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, PARCEL, "green", {}, {"cards": [1.0, 1.0]})
 	_card(api, "hollow_ring", "epic", {"hit": _hollow},
-		{"need": [55.0, 0.0], "damage": [30.0, 30.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [40.0, 0.0, "UNIT_SECONDS"]})
+		{"need": [50.0, 0.0], "damage": [30.0, 30.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [40.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
 	_card(api, PAGE, "red", {}, {"copies": [5.0, 5.0]})
 	_card(api, "rust_mite", "epic", {"hit": _rust}, {"armor": [10.0, 10.0], "cap": [60.0, 0.0]})
@@ -146,7 +146,7 @@ static func _crack(t: ItemTriggers.Trigger) -> void:
 # --- The rings ---------------------------------------------------------------
 
 ## Whether one enemy has now taken `need` within a second and the ring is rested. The need is low enough for every hero at
-## the start of a run: one spear, a rail shot into what the guns are on, a second under the beam.
+## the start of a run: one spear, one rail shot, nine pulses of the beam within a second.
 static func _great_blow(t: ItemTriggers.Trigger) -> bool:
 	var notes := t.notes()
 	var now := t.world.run_time

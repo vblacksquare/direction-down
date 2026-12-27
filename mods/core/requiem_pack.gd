@@ -57,7 +57,7 @@ static func register(api: ModApi) -> void:
 		{"souls": [2.0, 2.0], "damage": [20.0, 0.0]})
 	# Later copies take off less: what a share kept off is worth grows faster than the share.
 	_card(api, "mourning_veil", "white", {"kill": _veiled, "guard": _veil},
-		{"share": [25.0, 10.0, "%"], "cap": [55.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]})
+		{"share": [25.0, 10.0, "%", 55.0], "cap": [55.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
 	_card(api, "mourners_lyre", "epic", {"hit": _lyre},
 		{"chance": [30.0, 0.0, "%"], "share": [80.0, 80.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],

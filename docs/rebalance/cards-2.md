@@ -84,13 +84,13 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Sand Glass | white | freeze seconds held a minute | 2.00 | 1.00 | time s 0.75 → 0.5; wait s 8 → 20 |
 | Milestone | white | value on planet 3 | 1.50 | 0.90 | bonus % 5 → 3 |
 | Seventh Bead | white | bonus / 7 | 1.43 | 1.00 | bonus % 100 → 70 |
-| Ring of Ash | green | rings opened a minute (11 great blows, its rest) x 3 waves x damage x area | 8.3 | 1.91 | need 120 → 55; damage 45 → 8 |
-| Ring of Rime | green | rings opened a minute x area damage, plus the freeze | 12.5 | 2.09 | need 120 → 55; damage 120 → 15; time s 1.5 → 0.5; wait s 10 → 30 |
+| Ring of Ash | green | rings opened a minute (11 great blows, its rest) x 3 waves x damage x area | 8.3 | 1.91 | need 120 → 50; damage 45 → 8 |
+| Ring of Rime | green | rings opened a minute x area damage, plus the freeze | 12.5 | 2.09 | need 120 → 50; damage 120 → 15; time s 1.5 → 0.5; wait s 10 → 30 |
 | False Bottom | epic | 21 chests x chance x the average card (1.9 u) | 8.8 | 3.2 | chance % 22 → 8 |
 | Twin Idol | green | 4 cards with a twin | 1.20 | 2.00 | bonus % 3 → 5 |
 | Beggar's Crown | green | gold from hits minus gold lost to blows (purse of 30) | 6.1 | 2.02 | chance % 20 → 6; loss % 8 → 2 |
 | Lost Parcel | green | one card by its odds, a planet | 1.65 | 1.65 | same |
-| Hollow Ring | epic | rings opened a minute x burst x area, plus gathering counted as a short stun | 14.8 | 3.2 | need 120 → 55; damage 135 → 30; wait s 10 → 40 |
+| Hollow Ring | epic | rings opened a minute x burst x area, plus gathering counted as a short stun | 14.8 | 3.2 | need 120 → 50; damage 135 → 30; wait s 10 → 40 |
 | Torn Page | legendary | copies x the average card (1.9 u) | 3.8 | 9.5 | copies 2 → 5 |
 | Rust Mite | epic | damage gained on physical hits (2/3) from stripped armor, 80% ordinary and 20% boss | 1.34 | 2.66 | armor 2 → 10; cap 40 → 60 |
 | Hungry Moons | legendary | moons x damage x area, 0.9 of the time somebody is in reach (before its meals) | 71.4 | 7.4 | damage 120 → 25; wait s 3 → 6; meal s 60 → 240 |
@@ -146,14 +146,14 @@ counted.
 ## The rings and the three heroes
 
 Ring of Ash, Ring of Rime and Hollow Ring open when one enemy takes their `need` within a second. The heroes' part of the
-rebalance brings Hex down (guns 30 a second, rail 50), and a need of 120 would be out of his reach, so it is 55. Only the
+rebalance brings Hex down (guns 30 a second, rail 50), and a need of 120 would be out of his reach, so it is 50. Only the
 heroes' own attacks count (card damage and burning have `proc` 0). No other card in these packs waits for a size of blow. With the numbers of `feature/rebalance-heroes`:
 
-| Hero | How it reaches 55 | Chances a minute |
+| Hero | How it reaches 50 | Chances a minute |
 |---|---|---|
 | Navij | one spear (60, more with a charged bolt) | about 14 |
-| Ruda | a second of the beam on one enemy (60 with her 50 mana) | about 10 |
-| Hex | a rail shot (50) into what the guns are on (30 a second) | about 11 |
+| Ruda | nine of a second's ten beam pulses on one enemy (54 with her 50 mana) | about 10 |
+| Hex | one rail shot (50) | about 11 |
 
 The rings are priced at 11 chances a minute: with their rests Ring of Ash opens 3.9 times a minute, Ring of Rime 1.7,
 Hollow Ring 1.3. The "before" column has them as they were, with 6 chances at 120. The need is flat, so later in a run the
@@ -194,7 +194,7 @@ it now takes over one weak stack a hit instead of all five at once.
 | Healing besides regeneration | 60 a minute |
 | The average card out of a chest | 1.9 u |
 | Purse | 30 gold on average; above a small chest's price half of the time |
-| A great blow (55 on one enemy in 1 s) | about 11 chances a minute |
+| A great blow (50 on one enemy in 1 s) | about 11 chances a minute |
 | An enemy that fights for the hero | about 800 damage a minute |
 | An enemy stays in a zone on the ground | half of its time, and holds 2.7 stacks of its slow for each second in it |
 | No spell for 6 s; no kill for 6 s | a third of the damage; 30% of the time |

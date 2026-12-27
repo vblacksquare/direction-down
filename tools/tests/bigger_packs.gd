@@ -568,7 +568,7 @@ func _check_relics() -> void:
 	var near := _enemy(Vector3(5.0, 0.0, 15.0))
 	_give(_p, {"hollow_ring": 1})
 	var before := _hp(near)
-	_hit(_p, foe, 50.0, 1.0)
+	_hit(_p, foe, 45.0, 1.0)
 	_wait(1.0)
 	_check("hollow_ring: not for a light blow", _hp(near), before)
 	_hit(_p, foe, 200.0, 1.0)
@@ -672,7 +672,7 @@ func _check_vows() -> void:
 	_give(_p, {"vow_arena": 1})
 	var far := _enemy(Vector3(0.0, 0.0, 40.0))
 	_tick(20)
-	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [200, 35, 0])
+	_check("vow_arena: both sides strike harder inside", [_own(_p, "arena"), _stacks(foe, "arena"), _stacks(far, "arena")], [40, 7, 0])
 
 
 # --- How they are drawn ------------------------------------------------------

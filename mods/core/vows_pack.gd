@@ -9,16 +9,18 @@ const COLOR := Color("#b08a6a")
 const RAPTURE := Color(1.0, 0.45, 0.75)
 const WARD := Color(0.35, 0.7, 1.0)
 const DUST := Color(0.9, 0.6, 0.35)
+## Damage percent in one stack of Ecstasy and of the Arena: an effect holds 255 stacks at most.
+const STEP := 5.0
 
 
 static func register(api: ModApi) -> void:
 	api.pack({"id": PACK, "color": COLOR})
-	# One stack a percent; the pay comes after.
-	api.effect({"id": "ecstasy", "color": RAPTURE, "priority": 4, "duration": 6.0, "max_stacks": 500,
-		"stats": {"damage_pct": 1.0, "move_speed_pct": 0.5}, "buff": true})
+	# One stack is STEP percent of damage; the pay comes after.
+	api.effect({"id": "ecstasy", "color": RAPTURE, "priority": 4, "duration": 6.0, "max_stacks": 255,
+		"stats": {"damage_pct": STEP, "move_speed_pct": STEP / 2.0}, "buff": true})
 	api.effect({"id": "hangover", "color": Color(0.45, 0.42, 0.5), "priority": 4, "duration": 4.0,
 		"stats": {"damage_pct": -30.0, "move_speed_pct": -20.0}, "buff": false})
-	api.effect({"id": "arena", "color": DUST, "priority": 1, "duration": 1.0, "max_stacks": 500, "stats": {"damage_pct": 1.0}, "buff": true})
+	api.effect({"id": "arena", "color": DUST, "priority": 1, "duration": 1.0, "max_stacks": 255, "stats": {"damage_pct": STEP}, "buff": true})
 	# --- White ---
 	_card(api, "vow_weight", "white", {"armor": 7.0, "move_speed_pct": -10.0})
 	_card(api, "vow_fever", "white", {"attack_speed_pct": 18.0, "max_health": -20.0})
@@ -179,7 +181,7 @@ static func _rapture(t: ItemTriggers.Trigger) -> void:
 	if not CardKit.is_spell(t) or not CardKit.rested(t, "rest", t.value("time") + t.value("after")):
 		return
 	t.notes()["until"] = t.world.run_time + t.value("time")
-	t.buff("ecstasy", roundi(t.value("bonus")), t.value("time"))
+	t.buff("ecstasy", roundi(t.value("bonus") / STEP), t.value("time"))
 	t.show("shockwave", t.world.ref_pos(t.owner), {"radius": 3.5, "color": RAPTURE, "duration": 1.6})
 
 
@@ -204,6 +206,6 @@ static func _arena(t: ItemTriggers.Trigger) -> void:
 		notes["at"] = CardKit.player(t).position
 		t.show("arena", notes.at, {"important": true, "radius": t.value("radius"), "seconds": t.value("time"), "color": DUST})
 	for friend in t.friends(notes.at, t.value("radius")):
-		CardKit.keep(t, friend, "arena", roundi(t.value("bonus")), 0.6)
+		CardKit.keep(t, friend, "arena", roundi(t.value("bonus") / STEP), 0.6)
 	for body in t.foes(notes.at, t.value("radius"), 32):
-		CardKit.keep(t, body, "arena", roundi(t.value("price")), 0.6)
+		CardKit.keep(t, body, "arena", roundi(t.value("price") / STEP), 0.6)
