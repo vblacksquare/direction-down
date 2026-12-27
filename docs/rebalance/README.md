@@ -1,0 +1,86 @@
+# The rebalance of 27 December 2026
+
+Everything in the game is brought to the prices of [balance-units.md](../balance-units.md). First the broad strokes: what
+is far off its price or off the curve is moved, what is within tolerance is left alone. It is all arithmetic: nothing was
+played, measured or run. Each part has its own file here, with every number before and after.
+
+## Targets
+
+| What | Target | Tolerance |
+|---|---|---|
+| A hero, whole | 67 units | 64 to 70 |
+| A hero's damage, averaged over a lone enemy and a crowd | 24 units | 20 to 28 |
+| A hero's damage on a lone enemy | 14 units | 10 to 18 |
+| One level of one number of an ability | 1 unit | 0.5 to 1.5 |
+| White card | 1 | 0.8 to 1.25 |
+| Green card | 2 | 1.6 to 2.5 |
+| Epic card | 3 | 2.4 to 3.8 |
+| Legendary card | 9 | 7 to 11 |
+| Chests a solo hero can pay for on a planet | 21 of 36, about 40 units | 18 to 24 |
+| Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
+| Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
+| A boss for one hero, normal difficulty | 60 to 100 s on every planet | |
+
+A combination stronger than its cards one by one is normal and is not a reason to weaken a card. Every hero keeps his
+role: Hex the lone target, Ruda the crowd, Navij between them.
+
+## How a run grows
+
+A hero gains about 40 units a planet: 40% of them damage, spread over damage, attack speed and crit, which multiply; 35%
+toughness, half health and half armor; the rest movement and utility. Ten levels a planet add 3% damage each. Planets
+begin at difficulty 1.0, 2.1, 4.1, 6.2 and 8.8.
+
+    damage    = (1 + units * 0.4 / 3 * 0.10)^3 * (1 + 0.03 * levels)      1, 4.7, 14, 33, 68
+    toughness = (1 + units * 0.35 / 2 * 0.25) * (1 + units * 0.35 / 2 * 0.24)      1, 7.4, 20, 38, 62
+
+In 0.6.0 enemies' health grows only to 1, 1.55, 2.55, 3.6, 4.9 over the same planets, and their damage not at all.
+
+## The ordinary minute
+
+What a card with a condition or a chance is worth is counted in the minute of one ordinary hero on the first planet. All
+parts use these figures, so that two cards counted by two people compare:
+
+| In a minute | |
+|---|---|
+| Damage dealt | 1500 |
+| Hits of full weight (`proc` 1) | 60, of 25 damage each |
+| Kills | 25 |
+| Blows taken | 4, of 8 damage each |
+| Uses of abilities other than the main attack | 12 |
+| Dashes, jumps, slides | 6, 10, 4 |
+| Chests opened | 2.6 (21 on a planet of 8 minutes) |
+
+| Condition | Share of the time or of the hits |
+|---|---|
+| Hero below half health; below a third | 25%; 12% |
+| Hero at full or nearly full health | 40% |
+| In the air (Ruda always); sliding | 20%; 8% |
+| Standing still | 20% |
+| Above the target by a floor | 25% |
+| Target within 6 m; beyond 15 m | 30%; 40% |
+| Target below half health | 50% |
+| Target an elite or a boss | 20% |
+
+- Damage a card adds is its DPM / 150, an area by rule 6, a damaging effect by its DPM once, stacks by the average there.
+- 1 health a second healed or 60 health of barrier a minute is 1 unit, up to 4 units: more heals nobody. A death prevented
+  is worth 9 when it works once a planet or more, less in proportion when rarer.
+- Gold and cards from a card: it pays its own price back within one planet of 8 minutes. 19 gold is 1 unit at difficulty 1.
+- What a card takes from its owner is subtracted at the same prices.
+- A first copy is priced; the second and later copies must not be worth more than 1.5 of it by themselves.
+- A new figure this list lacks is written down in the part's file, with the reason, and used for all cards alike.
+
+## Who changes what
+
+| Part | File here | Branch |
+|---|---|---|
+| Heroes and their levels | [heroes.md](heroes.md) | `feature/rebalance-heroes` |
+| Cards: base, harvest, brink, arsenal | [cards-1.md](cards-1.md) | `feature/rebalance-cards-1` |
+| Cards: requiem, bastion, relics, vows | [cards-2.md](cards-2.md) | `feature/rebalance-cards-2` |
+| Ordinary enemies and elites | [enemies.md](enemies.md) | `feature/rebalance-enemies` |
+| The pace: growth, waves, gold, chests, terminal, altars | [pace.md](pace.md) | `feature/rebalance-pace` |
+| Bosses | [bosses.md](bosses.md) | `feature/rebalance-bosses` |
+| Variations of the dead star | [stars.md](stars.md) | `feature/rebalance-stars` |
+
+Decisions of the author that stand: ranged and flying enemies cost the director more than any on foot, and when a price
+changes the weight changes the other way; calm first minute, then growing waves; merciless is very hard; at most ten levels
+a planet, each raising one number; every variation of the star takes something too; the attack speed card gives 10%.
