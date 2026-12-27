@@ -2182,7 +2182,7 @@
 	"ITEM_CLUSTER_CHARGE_LORE": "На корпусе написано «не ронять». Кто-то уронил трижды.",
 	"ITEM_SKY_BATTERY_NAME": "Верхняя батарея",
 	"ITEM_SKY_BATTERY_SHORT": "В воздухе удар пускает ракету на {damage} урона.",
-	"ITEM_SKY_BATTERY_DESC": "Пока вы в воздухе, удар раз в {wait} пускает ракету: {damage} урона всем в пределах {radius}.",
+	"ITEM_SKY_BATTERY_DESC": "Пока вы в воздухе, удар раз в {wait} пускает ракету: {damage} урона всем в пределах {radius}. Быстрые слабые атаки пускают её реже.",
 	"ITEM_SKY_BATTERY_LORE": "Стоять ей не на чем, и она привыкла.",
 	"ITEM_DOOMSDAY_CLOCK_NAME": "Часы судного дня",
 	"ITEM_DOOMSDAY_CLOCK_SHORT": "Раз в {wait} взрыв на {damage} урона по самому живучему.",

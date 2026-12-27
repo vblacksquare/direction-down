@@ -2182,7 +2182,7 @@
 	"ITEM_CLUSTER_CHARGE_LORE": "The casing says “do not drop”. Someone dropped it three times.",
 	"ITEM_SKY_BATTERY_NAME": "Sky Battery",
 	"ITEM_SKY_BATTERY_SHORT": "In the air a hit fires a rocket: {damage} damage.",
-	"ITEM_SKY_BATTERY_DESC": "While airborne, once every {wait} a hit fires a rocket: {damage} damage to all within {radius}.",
+	"ITEM_SKY_BATTERY_DESC": "While airborne, once every {wait} a hit fires a rocket: {damage} damage to all within {radius}. Fast weak attacks fire it less often.",
 	"ITEM_SKY_BATTERY_LORE": "It has nothing to stand on, and it is used to that.",
 	"ITEM_DOOMSDAY_CLOCK_NAME": "Doomsday Clock",
 	"ITEM_DOOMSDAY_CLOCK_SHORT": "Every {wait} a {damage} damage blast on the toughest.",

@@ -238,8 +238,9 @@ static func _cluster(t: ItemTriggers.Trigger) -> void:
 		_lay(t, spot, t.value("wait"), func() -> void: _blast_share(t, spot, t.value("share") / 100.0 / clampf(t.coef, 0.05, 1.0)))
 
 
+## By the hit's proc: one who is always in the air and hits ten times a second would fire it several times as often.
 static func _sky_battery(t: ItemTriggers.Trigger) -> void:
-	if t.killed or not t.airborne() or not t.triggers.ready(t, t.value("wait")):
+	if t.killed or not t.airborne() or t.times(t.coef) == 0 or not t.triggers.ready(t, t.value("wait")):
 		return
 	_rocket(t, t.target, t.value("radius"), func(at: Vector3, _body: Dictionary) -> void:
 		t.area(at, t.value("radius"), t.value("damage"), "physical"))
