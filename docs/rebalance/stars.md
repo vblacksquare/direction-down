@@ -16,7 +16,10 @@ Spread is the farthest variation from the mean.
 | Wide lines, sectors, capsules | the places they cover, weighted as for a circle |
 | "Up to n nearest" | a chain to n if the blow is split or shared, else at most n of the crowd |
 | Dash and leap that hurt | used all the time, 11 a minute |
-| Heavy shots of Hex; ultimates | 18 a minute (rail and mortar); 2 a minute |
+| Heavy shots of Hex | 18 a minute together: 11 of the rail, 7 of the mortar |
+| Ultimates and the sea | casts that start inside the minute, the first at once: 2 for cooldowns of 30 to 59 s |
+| Mana the guns bring | not counted, as the ruler says; the rotary drives the guns for 10 s of the minute |
+| Auras, rings and patches | whoever is near stays in them; patches that overlap all hurt |
 | Condition the player chooses (standing still, hanging still) | holds 40% of the time |
 | Walls, for the grip | half the time |
 | Flight that cannot rise | loses half the value of flight |
@@ -30,17 +33,28 @@ Spread is the farthest variation from the mean.
 A variation that is another weapon or another use of the key has no price, as before (`star_prices.gd`).
 Every price that was there stays and is worth at least one unit.
 
+## A lone enemy
+
+Every variation of a main attack deals at least 60% of its base's damage a minute to one enemy; the average still counts
+the crowd.
+
+| Base | Variations, damage a minute on one enemy |
+|---|---|
+| Spear, 1400 (spear and its lightning) | sentry 2360, storm 1188, tether 1150, rain 840, orbit 1466 (1066 without the ring) |
+| Guns, 1800 | rocket 1078, ricochet 1939, flame 1092, shotgun 2520, drone 2475 |
+| Beam, 1450 | scatter 886, anchor 2100, orbit 873, rain 864, lance 1300 |
+
 ## Navij
 
-### Spear: base 16.2, target 19.2 to 22.2 (mean 33.2 → 21.1, spread 34% → 4%)
+### Spear: base 16.2, target 19.2 to 22.2 (mean 38.5 → 21.3, spread 62% → 3%)
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
 | `spear_sentry` | 26.6 | 21.2 | none (another weapon) | shot 13→9, level 2.6→1; radius level 0.7→0; reload level -0.2→-0.3; dart proc 0.4→0.15 |
 | `spear_storm` | 40.3 | 21.5 | none (another weapon) | damage 14→6, level 2.8→0.5; proc 0.5→0.25 |
 | `spear_tether` | 22.0 | 22.0 | none (another weapon) | damage level 10→6; radius level 0.3→0; stun_time level 0.1→0 |
-| `spear_rain` | 41.2 | 20.3 | none (another weapon) | damage 32→11, level 6.4→1; radius level 0.25→0; proc 0.5→0.6 |
-| `spear_orbit` | 35.8 | 20.5 | none (another weapon) | damage 5.5→2.5, level 1.1→0.4; blast 45→22, level 9→3; time level 0.5→0 |
+| `spear_rain` | 41.2 | 21.2 | none (another weapon) | damage 32→10, level 6.4→1; count 7→4; radius 4→2.5, level 0.25→0 |
+| `spear_orbit` | 62.5 | 20.7 | none (another weapon) | damage 5.5→1, level 1.1→0.2; blast 45→18, level 9→3; time level 0.5→0; proc of the ring 0.3→0.2 |
 
 ### Hand: base 4.4, target 7.4 to 10.4 (mean 12.2 → 8.5, spread 66% → 9%)
 
@@ -62,7 +76,7 @@ Every price that was there stays and is worth at least one unit.
 | `grasp_throw` | 19.1 | 16.6 | none (another weapon) | damage 90→70, level 18→10; radius level 0.6→2 |
 | `grasp_possess` | 16.0 | 16.0 | none (another weapon) | time level 1.5→3; radius level 0.4→4, end 14→20; stun_time level 0.1→0 |
 
-### Dash: base 9, target 12.0 to 15.0 (mean 24.6 → 14.4, spread 20% → 4%)
+### Dash: base 9, target 12.0 to 15.0 (mean 26.4 → 14.3, spread 17% → 4%)
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
@@ -70,14 +84,14 @@ Every price that was there stays and is worth at least one unit.
 | `dash_back` | 25.5 | 13.8 | none (another weapon) | distance level 0.6→2, end 14→15; blast 70→18, level 14→4; radius level 0.25→0; cooldown level -0.2→0 |
 | `dash_slam` | 29.4 | 14.5 | none (another weapon) | distance level 0.4→2; blast 60→10, level 12→5; radius 5.5→3, level 0.3→0.5, end 9→6; stun_time 0.7→0.2; cooldown level -0.2→0 |
 | `dash_charge` | 24.0 | 14.8 | none (another weapon) | distance level 0.7→2; blast 45→8, level 9→6; stun_time 0.8→0.2, level 0.08→0.06; cooldown level -0.25→0 |
-| `dash_trail` | 21.8 | 14.6 | none (another weapon) | distance level 0.5→2, end 12→13; shot 16→7, level 3.2→1.5; time level 0.3→0.4; cooldown level -0.15→0 |
+| `dash_trail` | 30.7 | 14.4 | none (another weapon) | distance level 0.5→2, end 12→13; shot 16→4, level 3.2→0.8; time level 0.3→0.4; cooldown level -0.15→0 |
 
-### Tide: base 2.1, target 5.1 to 8.1 (mean 4.8 → 5.7, spread 93% → 6%)
+### Tide: base 2.1, target 5.1 to 8.1 (mean 5.2 → 5.7, spread 80% → 6%)
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
 | `tide_ebb` | 3.6 | 5.4 | -10 armor | speed level 4→20; haste 45→65, level 6→15; crit 35→45, level 6→15 |
-| `tide_blood` | 3.2 | 6.0 | 6% health per ability (was 3%) | cost 3→6; share 8→15, level 1→2; time level 0.3→0 |
+| `tide_blood` | 5.1 | 5.9 | 6% health per ability (was 3%) | cost 3→6; share 8→10, level 1→2; time level 0.3→0 |
 | `tide_storm` | 5.4 | 5.4 | +10% longer cooldowns | radius level 0.5→0 |
 | `tide_still` | 2.5 | 5.8 | -14% move speed (was -10) | share 50→100, level 6→15; crit 30→70, level 5→15 |
 | `tide_undertow` | 9.3 | 6.0 | -10 armor | radius level 0.5→0; slow_time 2→1.2 |
@@ -124,15 +138,15 @@ Every price that was there stays and is worth at least one unit.
 
 ## Hex
 
-### Guns: base 12, target 15.0 to 18.0 (mean 38.5 → 16.8, spread 71% → 5%)
+### Guns: base 12, target 15.0 to 18.0 (mean 47.5 → 17.4, spread 57% → 2%)
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
-| `guns_rocket` | 44.1 | 16.7 | none (another weapon) | damage 30→12, level 6→0.8; proc 0.5 set on the shot |
-| `guns_ricochet` | 20.3 | 16.6 | none (another weapon) | damage 9→7.5, level 1.8→0.5; chain_reach level 0.5→0; proc 1 / 0.4→0.25 / 0.125 |
-| `guns_flame` | 65.8 | 16.9 | none (another weapon) | damage 6→2, level 1.2→0.2; range 12→8, end 18→14; proc 0.25→0.125; burn power 1→0.25 |
-| `guns_shotgun` | 34.5 | 17.7 | none (another weapon) | damage 7→4, level 1.4→0.2; range level 1→0; proc 1→0.5 |
-| `guns_drone` | 28.0 | 16.0 | none (another weapon) | shot 12→8, level 2.4→0.4; count level 0.34→0; range level 1→0; time level 0.8→0; dart proc 0.5→0.125 |
+| `guns_rocket` | 51.6 | 17.2 | none (another weapon) | damage 30→11, level 6→0.8; proc 0.5 set on the shot |
+| `guns_ricochet` | 25.1 | 17.8 | none (another weapon) | damage 9→7, level 1.8→0.5; chain_reach level 0.5→0; proc 1 / 0.4→0.25 / 0.125 |
+| `guns_flame` | 74.6 | 17.5 | none (another weapon) | damage 6→2.2, level 1.2→0.2; range 12→7, end 18→13; proc 0.25→0.125; burn power 1→0.25 |
+| `guns_shotgun` | 44.4 | 17.4 | none (another weapon) | damage 7→3, level 1.4→0.2; range level 1→0; proc 1→0.5 |
+| `guns_drone` | 42.0 | 17.1 | none (another weapon) | shot 12→5.5, level 2.4→0.3; count level 0.34→0; range level 1→0; time level 0.8→0; dart proc 0.5→0.125; in the rotary 2x the darts→1.2x |
 
 ### Rail: base 5.6, target 8.6 to 11.6 (mean 16.6 → 9.8, spread 64% → 9%)
 
@@ -196,14 +210,14 @@ Every price that was there stays and is worth at least one unit.
 
 ## Ruda
 
-### Beam: base 9.7, target 12.7 to 15.7 (mean 21.1 → 13.9, spread 55% → 5%)
+### Beam: base 9.7, target 12.7 to 15.7 (mean 21.1 → 14.1, spread 55% → 7%)
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
-| `beam_scatter` | 20.0 | 13.3 | none (another weapon) | damage 6→4, level 1.4→0.4; range level 0.7→0 |
+| `beam_scatter` | 20.0 | 13.7 | none (another weapon) | damage 6→5.5, level 1.4→0.4; range 13→7, level 0.7→0 |
 | `beam_anchor` | 32.7 | 14.0 | none (another weapon) | shot 7→3, level 1.5→0.25; range level 1→0; count level 0.25→0; cooldown level -0.05→0; proc 0.25→0.08 |
-| `beam_orbit` | 26.1 | 14.1 | none (another weapon) | damage 24→13, level 5→1; range level 0.7→0; proc 0.4→1 |
-| `beam_rain` | 14.6 | 14.6 | none (another weapon) | damage level 1.8→0.6; radius level 0.25→0.6; range level 1.5→0; proc 0.25→0.5 |
+| `beam_orbit` | 26.1 | 15.2 | none (another weapon) | damage 24→22, level 5→1.5; range 13→3.4, level 0.7→0; proc 0.4→1 |
+| `beam_rain` | 14.6 | 14.3 | none (another weapon) | damage 8→9, level 1.8→0.6; radius 4→3, level 0.25→0.6; range level 1.5→0; proc 0.25→0.5 |
 | `beam_lance` | 12.0 | 13.3 | none (another weapon) | damage 45→50, level 10→4; range level 2→0; cooldown level -0.03→0; proc 1→2 |
 
 ### Fire: base 8.2, target 11.2 to 14.2 (mean 48.8 → 12.7, spread 50% → 4%)
@@ -279,5 +293,13 @@ Every price that was there stays and is worth at least one unit.
 - **Lower prices**: `sprint_rush` and `jump_glide` give up 4 armor instead of 10 and 12, because what they give is small.
 - **Damage of movement** is the least certain figure: at 11 dashes a minute the dash variations were worth twice their
   target, and their blasts went down three to six times. If in play the dash is used far less, they are now weak.
-- **Proc**: `spear_sentry`, `spear_storm`, `spear_rain`, `beam_anchor` and others got a new chance multiplier so that a
+- **Proc**: `spear_sentry`, `spear_storm`, `spear_orbit`, `beam_anchor` and others got a new chance multiplier so that a
   hero stays at 45 to 90 hits x `proc` a minute.
+- **Guns and mana**: the ruler counts no mana, but the guns' mana pays for the rail, the mortar and the ultimate.
+  `guns_drone` brings none and `guns_shotgun` 34 a minute on one enemy, against 144 of the guns. In play these two
+  starve the other turrets; a feed on the drones' darts and a larger one on the shotgun would close it.
+- **Short reach**: to give a lone enemy its 60% inside the average, `beam_orbit` is 3.4 m long (was 13) and
+  `beam_scatter` 7 m (was 13).
+- **No price**: 59 variations take nothing: all five of the spear, the ghost hand, the grasp, the dash, the guns, the
+  rail, the mortar, the leap, the beam, the fire and the sea, and four of the overrun (not `overrun_overload`). The
+  reason is written in `star_prices.gd`: they are "another weapon, not a better one".
