@@ -3269,7 +3269,7 @@ The game's rarities, rarest last (since API 1.30 with `epic` between `green` and
 | `white` | Common | 80 | 80 | — | — | 30 |
 | `green` | Uncommon | 14 | 14 | 65 | — | 65 |
 | `epic` | Epic | 5.33 | 5.33 | 28.33 | 66.67 | 100 |
-| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 150 |
+| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 290 |
 
 A table is used as it is written: a mod's chest, camp cache or altar whose `rarities` name no `epic` gives no epic
 card, and its `red` stays as often as the mod said. A mod's pack without an epic card still works in the game's
@@ -3328,7 +3328,8 @@ loaded) or register its id again with every field. `object.use` changes a single
 ### Trade
 
 Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.11) are map objects that offer choices. The
-terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone. The exchanger
+terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone (its prices rise with
+the chests the buyer has paid for, see [Currencies and prices](#currencies-and-prices)). The exchanger
 takes a copy of a card that may be passed on and gives a random other card of the same rarity.
 
 A map object with `choose` costs nothing to use: it calls `on_use` to get ready, then the player gets a panel of
