@@ -736,7 +736,7 @@
 	"ITEM_OVERLOAD_COIL_SHORT": "Весь ваш урон заметно выше.",
 	"ITEM_OVERLOAD_COIL_LORE": "Предохранитель сняли намеренно.",
 	"ITEM_WEAKNESS_SCANNER_NAME": "Сканер слабостей",
-	"ITEM_WEAKNESS_SCANNER_SHORT": "Криты сильнее и немного чаще.",
+	"ITEM_WEAKNESS_SCANNER_SHORT": "Криты сильнее и чаще.",
 	"ITEM_WEAKNESS_SCANNER_LORE": "Находит трещину даже там, где её не было.",
 	"ITEM_LIVING_TISSUE_NAME": "Живая ткань",
 	"ITEM_LIVING_TISSUE_SHORT": "Больше здоровья, и оно быстрее восстанавливается.",

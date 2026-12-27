@@ -58,7 +58,7 @@ func _check_cards() -> void:
 		var text := Describe.item(def, 3)
 		for stat_id: String in def.stats:
 			var stat: StatDef = Content.stats[stat_id]
-			for amount: float in [def.stats[stat_id] * 3.0, float(def.stats[stat_id])]:
+			for amount: float in [def.gain(stat_id, 3), def.gain(stat_id, 3) - def.gain(stat_id, 2)]:
 				if not stat.flag and Describe.amount(amount, stat.unit, true) not in text:
 					wrong.append("the text lacks %s %s" % [stat_id, amount])
 		for stacks: int in [1, 3]:
@@ -67,12 +67,13 @@ func _check_cards() -> void:
 				wrong.append("no short phrase")
 			for stat_id: String in def.stats:
 				var stat: StatDef = Content.stats[stat_id]
-				var gain := "%s %s" % [Describe.label(stat.name_key, stat_id), Describe.amount(def.stats[stat_id], stat.unit, true)]
+				var gain := "%s %s" % [Describe.label(stat.name_key, stat_id),
+					Describe.amount(def.gain(stat_id, stacks) - def.gain(stat_id, stacks - 1), stat.unit, true)]
 				if gain not in short:
 					wrong.append("the short text lacks %s" % gain)
 		_check(def.id, wrong, [])
 	_check("the short text of a first copy", Describe.short(Content.items.combat_stimulant, 1),
-		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
+		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +15% · Бонус скорости +7%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
 	_check("cards per rarity", per_rarity, {"white": 8, "green": 6, "epic": 5, "red": 4})

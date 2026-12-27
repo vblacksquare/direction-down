@@ -29,15 +29,15 @@ func _checks() -> void:
 # --- Base --------------------------------------------------------------------
 
 func _check_base() -> void:
-	_check("kinetic_heart: 1% damage for each 1% of speed", _stat({"kinetic_heart": 1, "leg_servos": 3}, "damage_pct"),
-		1.0 * _stat({"kinetic_heart": 1, "leg_servos": 3}, "move_speed_pct"), 0.01)
+	_check("kinetic_heart: 1.5% damage for each 1% of speed", _stat({"kinetic_heart": 1, "leg_servos": 3}, "damage_pct"),
+		1.5 * _stat({"kinetic_heart": 1, "leg_servos": 3}, "move_speed_pct"), 0.01)
 	_check("... twice that with two", _stat({"kinetic_heart": 2}, "damage_pct"), 2.0 * 60.0, 0.01)
 	_check("... and nothing taken from who is slow", _stat({"kinetic_heart": 1, "vow_weight": 5}, "damage_pct"), 0.0, 0.01)
 	var health := _stat({"heavy_blood": 1}, "max_health")
 	_check("heavy_blood: 2.5% for every 10 health over 100", _stat({"heavy_blood": 1}, "damage_pct"), floorf((health - 100.0) / 10.0) * 2.5, 0.01)
 	_check("... and it is worth having alone", _stat({"heavy_blood": 1}, "damage_pct") >= 20.0, true)
-	_check("mirror_nerves: attack speed 100% makes abilities 1.35 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
-		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.35 * 1.0) - 100.0, 0.01)
+	_check("mirror_nerves: attack speed 100% makes abilities 1.5 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
+		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.5 * 1.0) - 100.0, 0.01)
 	_check("... never below the floor", _stat({"mirror_nerves": 40, "heat_sink": 9}, "cooldown_pct"), -75.0, 0.01)
 	_check("hundred_faces: one and a half percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 10.0 + 4.5, 0.01)
 	var all := {}
