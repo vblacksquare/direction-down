@@ -374,7 +374,7 @@ func _check_requiem() -> void:
 	var before := _hp(foe)
 	_struck(_p, foe, 1.0)
 	_wait(2.0)
-	_check("soul_jar: six souls for who hurt the owner", before - _hp(foe), 120.0 * _resisted(foe), 1.0)
+	_check("soul_jar: two souls for who hurt the owner", before - _hp(foe), 40.0 * _resisted(foe), 1.0)
 	before = _hp(foe)
 	_struck(_p, foe, 1.0)
 	_wait(2.0)
@@ -399,7 +399,7 @@ func _check_requiem() -> void:
 	_slay(11, Vector3(0.0, 0.0, 30.0))
 	var had := _p.hp
 	_slay(1, Vector3(0.0, 0.0, 30.0))
-	_check("tear_vial: the twelfth dead heals 20", _p.hp - had, 20.0, 0.5)
+	_check("tear_vial: the twelfth dead heals 30", _p.hp - had, 30.0, 0.5)
 
 	_give(_p, {"borrowed_face": 1})
 	var elite := _enemy(Vector3(0.0, 0.0, 30.0), 1.0)

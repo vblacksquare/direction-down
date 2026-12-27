@@ -2198,7 +2198,7 @@
 	"ITEM_LONG_VIGIL_DESC": "Если вы никого не убивали {calm}, урон больше на {bonus}, пока кто-нибудь не умрёт.",
 	"ITEM_LONG_VIGIL_LORE": "Сидеть у постели труднее, чем у могилы.",
 	"ITEM_RESTLESS_SPIRIT_NAME": "Беспокойный дух",
-	"ITEM_RESTLESS_SPIRIT_SHORT": "Раз в 4 с дух бьёт врага на {damage} урона.",
+	"ITEM_RESTLESS_SPIRIT_SHORT": "Раз в {wait} дух бьёт врага на {damage} урона.",
 	"ITEM_RESTLESS_SPIRIT_DESC": "Каждые {wait} дух срывается с вашего плеча и летит во врага в пределах {reach}: {damage} урона.",
 	"ITEM_RESTLESS_SPIRIT_LORE": "Он не помнит, чей был. Вы подошли.",
 	"ITEM_GRAVEDIGGERS_SPADE_NAME": "Лопата могильщика",

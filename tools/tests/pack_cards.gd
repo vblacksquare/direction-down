@@ -89,7 +89,7 @@ func _check_more_requiem() -> void:
 	_kill(_p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
 	_hit(_p, foe, 1.0, 0.0)
-	_check("... the next attack is stronger", _hit(_p, foe, 100.0, 1.0) / plain, 1.5, 0.001)
+	_check("... the next attack is stronger", _hit(_p, foe, 100.0, 1.0) / plain, 1.25, 0.001)
 	_check("... one", _hit(_p, foe, 100.0, 1.0) / plain, 1.0, 0.001)
 
 	_give(_p, {"ill_inheritance": 1})
@@ -105,7 +105,7 @@ func _check_more_requiem() -> void:
 	_tick()
 	_check("long_vigil: nothing right after a kill", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	_wait(6.1)
-	_check("... stronger after six seconds", _hit(_p, foe, 100.0, 0.0) / plain, 1.2, 0.001)
+	_check("... stronger after six seconds", _hit(_p, foe, 100.0, 0.0) / plain, 1.35, 0.001)
 
 	_clear()
 	foe = _enemy(Vector3(0.0, 0.0, 5.0))
@@ -115,21 +115,21 @@ func _check_more_requiem() -> void:
 	_check("restless_spirit strikes by itself", before - _hp(foe), 35.0 * _resisted(foe), 0.5)
 
 	_give(_p, {"gravediggers_spade": 1})
-	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.08
+	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.25
 	_hit(_p, foe, 1.0, 1.0)
-	_check("gravediggers_spade: not at 8%", _world.ref_alive(foe), true)
-	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.055
+	_check("gravediggers_spade: not at 25%", _world.ref_alive(foe), true)
+	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.17
 	_hit(_p, foe, 1.0, 1.0)
-	_check("... at 5% it is over", _world.ref_alive(foe), false)
+	_check("... at 17% it is over", _world.ref_alive(foe), false)
 
 	foe = _enemy(Vector3(0.0, 0.0, 5.0))
 	_give(_p, {"dirge": 1})
 	for i in 5:
 		_hit(_p, foe, 1.0, 1.0)
-	_check("dirge: five hits on one, +20%", _hit(_p, foe, 100.0, 1.0) / plain, 1.2, 0.001)
+	_check("dirge: five hits on one, +40%", _hit(_p, foe, 100.0, 1.0) / plain, 1.4, 0.001)
 	for i in 20:
 		_hit(_p, foe, 1.0, 1.0)
-	_check("... +40% at most", _hit(_p, foe, 100.0, 1.0) / plain, 1.4, 0.001)
+	_check("... +80% at most", _hit(_p, foe, 100.0, 1.0) / plain, 1.8, 0.001)
 	_check("... from the start on another", _hit(_p, _enemy(Vector3(5.0, 0.0, 5.0)), 100.0, 1.0) / plain, 1.0, 0.001)
 
 	_clear()

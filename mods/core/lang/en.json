@@ -2198,7 +2198,7 @@
 	"ITEM_LONG_VIGIL_DESC": "If you have killed no one for {calm}, damage is {bonus} higher until somebody dies.",
 	"ITEM_LONG_VIGIL_LORE": "Sitting by a bedside is harder than by a grave.",
 	"ITEM_RESTLESS_SPIRIT_NAME": "Restless Spirit",
-	"ITEM_RESTLESS_SPIRIT_SHORT": "Every 4 s a spirit hits an enemy: {damage} damage.",
+	"ITEM_RESTLESS_SPIRIT_SHORT": "Every {wait} a spirit hits an enemy: {damage} damage.",
 	"ITEM_RESTLESS_SPIRIT_DESC": "Every {wait} a spirit leaves your shoulder and flies into an enemy within {reach}: {damage} damage.",
 	"ITEM_RESTLESS_SPIRIT_LORE": "It does not remember whose it was. You will do.",
 	"ITEM_GRAVEDIGGERS_SPADE_NAME": "Gravedigger's Spade",

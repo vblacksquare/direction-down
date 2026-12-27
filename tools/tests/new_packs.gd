@@ -143,11 +143,11 @@ func _check_requiem() -> void:
 	for i in 3:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
-	_check("black_ribbon: +4% a copy for a kill", float(p.stats.damage_pct), 24.0)
+	_check("black_ribbon: +3% a copy for a kill", float(p.stats.damage_pct), 18.0)
 	for i in 9:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_tick()
-	_check("... not past its cap", float(p.stats.damage_pct), 40.0)
+	_check("... not past its cap", float(p.stats.damage_pct), 24.0)
 
 	_give(p, {"grave_chill": 1})
 	_cure(near)
@@ -164,7 +164,7 @@ func _check_requiem() -> void:
 	var dealt := _hit(p, row[0], 100.0, 4.0)
 	_wait(1.0)
 	var got: Array = range(6).map(func(i: int) -> int: return roundi((had[i] - _hp(row[i])) / dealt * 100.0))
-	_check("mourners_lyre: from one to the next, each time louder, four in all", got, [100, 35, 44, 53, 61, 0])
+	_check("mourners_lyre: from one to the next, each time louder, four in all", got, [100, 80, 100, 120, 140, 0])
 	_hit(p, row[0], 100.0, 4.0)
 	_wait(0.5)
 	_check("... the last is stunned, not the one before", [_stacks(row[4], "stun"), _stacks(row[3], "stun")], [1, 0])
@@ -180,13 +180,13 @@ func _check_requiem() -> void:
 	before = _hp(lone)
 	dealt = _hit(p, lone, 100.0, 5.0)
 	_wait(1.0)
-	_check("second_toll: 60% of the hit once more", (before - _hp(lone)) / dealt, 1.6, 0.02)
+	_check("second_toll: 100% of the hit once more", (before - _hp(lone)) / dealt, 2.0, 0.02)
 
 	_give(p, {"wake_candle": 5})
 	_clear()
 	near = _enemy(Vector3(3.0, 0.0, 8.0))
 	before = _hp(near)
-	for i in 20:
+	for i in 40:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 		_wait(0.1)
 	_wait(2.0)
