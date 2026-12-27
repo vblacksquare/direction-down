@@ -33,18 +33,33 @@ func _init(p_api: ModApi, p_ruda: Object) -> void:
 	_field()
 
 
+## What a circle round her reaches from the air, the nearest first: enemies as her fire finds them (ruda.gd `_within`:
+## flat, with their own size, REACH_UP up and down); other foes by the plain distance.
+func _below(t: Trigger, radius: float) -> Array[Dictionary]:
+	var me := Star.me(t)
+	var peer: int = t.owner.id if t.is_player() else 0
+	var out: Array[Dictionary] = ruda._around(t.world, me, radius)
+	out = out.filter(func(body: Dictionary) -> bool: return not t.world.enemies.sides.spared(body.id, peer))
+	out.append_array(t.foes(me, radius).filter(func(body: Dictionary) -> bool: return body.kind != "enemy"))
+	var far := func(body: Dictionary) -> float:
+		var way := t.world.ref_pos(body) - me
+		return Vector2(way.x, way.z).length_squared()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return far.call(a) < far.call(b))
+	return out
+
+
 # --- The beam ----------------------------------------------------------------
 
 func _beam() -> void:
 	var stream := {"weapon": null, "attack": true, "hold": true, "armed": false, "animation": "ruda_channel", "sound": "", "color": BLOOD}
-	# A spray, short and wide.
-	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.4], "range": [7.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
+	# A narrow spray that hits everyone in it.
+	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.4], "range": [12.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
 		stream.merged({"mana_cost": 1.8, "use": _beam_scatter}))
 	# It stays where she leaves it and goes on by itself.
 	Star.ability("ruda_beam", "beam_anchor", {"shot": [3.0, 0.25], "range": [20.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.5, "UNIT_SECONDS", 12.0],
 		"count": [3.0, 0.0], "cooldown": [1.4, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 14.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_anchor}))
 	# Two arteries turn round her like the hands of a clock.
-	Star.ability("ruda_beam", "beam_orbit", {"damage": [22.0, 1.5], "range": [3.4, 0.0, "UNIT_METRES"], "time": [4.0, 0.25, "UNIT_SECONDS", 6.0],
+	Star.ability("ruda_beam", "beam_orbit", {"damage": [22.0, 1.5], "range": [5.5, 0.0, "UNIT_METRES"], "count": [4.0, 0.0, "#"], "time": [4.0, 0.25, "UNIT_SECONDS", 6.0],
 		"cooldown": [4.0, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 24.0, "animation": "ruda_burst", "sound": "ruda_fire", "use": _beam_orbit}))
 	# It rains out of nothing where she looks.
 	Star.ability("ruda_beam", "beam_rain", {"damage": [9.0, 0.6], "radius": [3.0, 0.6, "UNIT_METRES", 7.0], "range": [40.0, 0.0, "UNIT_METRES"],
@@ -65,10 +80,10 @@ func _bleed(t: Trigger, body: Dictionary, name: String, proc: float, share := 1.
 
 func _beam_scatter(t: Trigger) -> void:
 	var aim := t.world.ref_aim(t.owner)
-	Star.show(t, "star_cone", aim.origin, {"dir": aim.dir, "radius": t.value("range"), "angle": 20.0, "color": BLOOD})
+	Star.show(t, "star_cone", aim.origin, {"dir": aim.dir, "radius": t.value("range"), "angle": 12.0, "color": BLOOD})
 	for body in t.foes(aim.origin, t.value("range"), 24):
 		var way: Vector3 = t.world.ref_pos(body) - aim.origin
-		if way.length() < 2.0 or way.normalized().dot(aim.dir) > 0.88:
+		if way.length() < 2.0 or way.normalized().dot(aim.dir) > 0.98:
 			_bleed(t, body, "damage", 0.25)
 
 
@@ -101,17 +116,17 @@ func _beam_orbit(t: Trigger) -> void:
 	for k in 2:
 		Star.show(t, "star_sweep", Star.me(t), {"peer": t.owner.id, "radius": far, "turn": turn, "begin": from + PI * k, "seconds": t.value("time"), "color": BLOOD})
 	Star.going(t, 0.1, int(t.value("time") / 0.1), func(n: int) -> bool:
-		_sweep(t, from + turn * n * 0.1, far, 2)
+		_sweep(t, from + turn * n * 0.1, far, 2, int(t.value("count")))
 		return true)
 
 
-## The bodies `hands` lines through her are passing now, each met once in a while.
-func _sweep(t: Trigger, angle: float, far: float, hands: int) -> void:
+## Of the `most` bodies nearest to her, those `hands` lines through her are passing now, each met once in a while.
+func _sweep(t: Trigger, angle: float, far: float, hands: int, most: int) -> void:
 	var me := Star.me(t)
-	for body in t.foes(me, far, 48):
+	for body in _below(t, far).slice(0, most):
 		var way := t.world.ref_pos(body) - me
 		var off := absf(wrapf(atan2(way.x, way.z) - angle, -PI / hands, PI / hands))
-		if off < 0.2 + 0.6 / maxf(way.length(), 0.6) and CardKit.rested(t, "at%d" % t.world.encode_ref(body), 0.35):
+		if off < 0.2 + 0.6 / maxf(Vector2(way.x, way.z).length(), 0.6) and CardKit.rested(t, "at%d" % t.world.encode_ref(body), 0.35):
 			_bleed(t, body, "damage", 1.0)
 
 
@@ -398,7 +413,7 @@ func _lev_wings(t: Trigger) -> void:
 	t.notes()["wind"] = share
 	Star.lean(t, {"move_speed_pct": t.value("speed")}, share)
 	if share > 0.3:
-		for body in t.foes(p.middle(), 3.0, 8):
+		for body in _below(t, 3.0).slice(0, 8):
 			if CardKit.rested(t, "at%d" % t.world.encode_ref(body), 0.8):
 				t.deal(body, t.value("damage"), "blood")
 
