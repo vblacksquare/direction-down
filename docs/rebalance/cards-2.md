@@ -11,7 +11,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Rarity | Cards | Changed | Mean before | Mean after | Mean without Hungry Moons and Vow of Challenge, before |
 |---|---|---|---|---|---|
 | white | 36 | 30 | 1.54 | 1.03 | – |
-| green | 20 | 13 | 2.63 | 1.96 | – |
+| green | 20 | 13 | 2.69 | 1.95 | – |
 | epic | 20 | 18 | 4.97 | 2.98 | – |
 | legendary | 16 | 12 | 16.85 | 8.12 | 11.2 |
 
@@ -30,7 +30,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Mourning Veil | white | a reduction on the blow after a kill, 0.8 of blows | 1.07 | 1.07 | cap 75 → 55; a later copy adds 10% share (was 25%) |
 | Mourner's Lyre | epic | 30% of 60 hits, four notes (k-th enemy 1/k), the last stuns | 1.58 | 2.69 | share % 35 → 80 |
 | Seal of Sorrow | green | its three ailments by their damage and slow, plus the bonus while all three hold | 0.75 | 1.93 | chance % 15 → 35 |
-| Second Toll | green | 20% of 60 hits dealt again | 1.20 | 2.00 | share % 60 → 100 |
+| Second Toll | green | 20% of 60 hits and every crit (10%, a hit of 50) dealt again at the share | 2.30 | 1.90 | share % 100 → 50; a crit answers by the hit's `proc` |
 | Gravedigger's Spade | green | enemy health it cuts off, t / (1 - t), 0.85 of enemies are no boss | 0.54 | 1.87 | below % 6 → 18 |
 | Dirge | green | stacks on one enemy: 80% short fights, 20% an elite or boss at the cap | 0.96 | 1.92 | step % 4 → 8; cap 40 → 80 |
 | Burial Shroud | epic | death prevented one time in three (3) plus the haste; judgement | 3.2 | 3.2 | same |
@@ -129,19 +129,19 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 
 ## Flat damage
 
-A card's damage goes through `Combat.deal`, which multiplies it by the hero's damage percent. Item damage has `proc` 0, so
-it does not crit, does not set off "hit" cards and does not grow with attack speed or crit chance. A card's flat damage
-therefore grows only with damage percent: by the README's growth about 1, 1.8, 2.7, 3.5, 4.3 over the planets, against
+A card's damage goes through `Combat.deal`, which multiplies it by the hero's damage percent and by the cards that add
+damage (`damage_bonus`). Item damage has `proc` 0, so it does not crit and does not set off "hit" cards; attack speed only
+brings what comes from hits more often. A card's flat damage therefore misses two of the three multipliers of a hero's
+damage. By damage percent alone it grows, by the README's growth, about 1, 1.8, 2.7, 3.5, 4.3 over the planets, against
 enemies' health of 1, 2.15, 6.5, 12.9, 22.8 with the pace part of the rebalance (1 to 4.9 in 0.6.0) and a hero's whole
 damage of 1, 4.7, 14, 33, 68. Against the new health a flat card keeps about a fifth of its worth on the last planet.
 Flat heals and barriers do not grow at all. All damage cards are priced on the first planet; the mechanic was left as it
 is.
 
 Cards that deal a share of the hit grow with the hero. Ferryman's Chain and Coin Storm also undo the hit's `proc`, so they
-are worth the same to every hero. Mourner's Lyre and Second Toll do not: their chance is multiplied by the hit's `proc`
-and their share is of that hit, and most of Hex's hits are gun shots of 5 with `proc` 0.125. With Hex the Lyre is worth
-about 2.1 (2.7 in the ordinary minute) and the Second Toll about 1.3 (2.0); the Toll also answers every crit, which is not
-counted.
+are worth the same to every hero. Mourner's Lyre and Second Toll do not: their chance, the Toll's answer to a crit too,
+is multiplied by the hit's `proc` and their share is of that hit, and most of Hex's hits are gun shots of 5 with `proc`
+0.125. With Hex the Lyre is worth about 2.1 (2.7 in the ordinary minute) and the Second Toll about 1.3 (1.9).
 
 ## The rings and the three heroes
 
@@ -184,6 +184,7 @@ it now takes over one weak stack a hit instead of all five at once.
 | Figure | Value |
 |---|---|
 | Another enemy alive near a kill: within 8 m; 12 m and more | 60%; 80% |
+| A critical hit, for a card that answers one | 10% of hits, each twice the mean hit |
 | An enemy within reach at a random moment: 3-6 m; 8-9 m; 11-14 m; 18 m; 22 m and more | 30%; 45%; 60%; 85%; 90% |
 | At the time of a blow somebody is within 6 m | 70% |
 | Blows | at random, half within 4 s of another, half of them shots |
@@ -235,3 +236,6 @@ it now takes over one weak stack a hit instead of all five at once.
 12. **Later copies held low.** Mourning Veil, Riveted Hide and Eggshell add less with a later copy than with the first
     (Eggshell's copies only shorten its rest), so they no longer stack as the other cards do; the test that asks for it
     lets these three pass. Vow of Precision: from the sixth copy on each one takes more than it gives.
+13. **Vow of Poverty**: the bonus holds while the gold is under a sum that grows with prices but not with the chests the
+    hero has bought, each of which makes the next 6% dearer. Late on a planet the next chest costs more than the sum, so
+    saving for it takes the bonus away.

@@ -58,7 +58,7 @@ are the first copy's; where a later copy's step differs from it, it is said.
 | Arc Coil (`arc_coil`) | green | chain to 3 others | 0.5 | 1.9 | chance 20 → 35, share 50 → 100 |
 | Grave Bloom (`grave_bloom`) | green | blast round a corpse, 25 kills | 5.7 | 2.0 | damage 20 → 7 |
 | Devouring Burn (`wildfire`) | green | its own burns, and 10 burning corpses a minute spreading | 6.2 | 2.3 | dps 6 → 4, stacks 2 → 1, marked stacks 2 → 1 |
-| Opened Vein (`split_vein`) | green | bleeds on crits (10%) and by chance | 4.5 | 2.2 | dps 10 → 5 |
+| Opened Vein (`split_vein`) | green | bleeds on crits (10%) and by chance, both by the hit's proc | 4.5 | 2.2 | dps 10 → 5; a crit answers by the hit's proc |
 | Concussion Charge (`concussion_charge`) | green | a stun is a green card | 2.0 | 2.0 | same |
 | Red Harvest (`red_harvest`) | epic | bleeds, and 8 bleeding corpses bursting | 2.3 | 3.0 | share 18 → 30 |
 | Leech Vines (`leech_vines`) | epic | a vine every 0.5 s with an enemy in reach 37% of the time, and the healing | 5.7 | 2.9 | damage 12 → 6 |
@@ -113,9 +113,9 @@ are the first copy's; where a later copy's step differs from it, it is said.
 | Siege Rounds (`siege_rounds`) | white | bonus on 20% of hits | 0.4 | 1.0 | bonus 20 → 50 |
 | Steel Star (`steel_star`) | white | a star each time one comes back | 4.0 | 1.0 | damage 30 → 15, wait 3 → 6 |
 | Cluster Salvo (`salvo_rack`) | green | 12 spells, single-target rockets | 4.0 | 1.9 | damage 25 → 12 |
-| Shrapnel Jacket (`shrapnel_jacket`) | green | chain to 3 others, crit 10% | 0.6 | 2.0 | chance 20 → 30, share 40 → 100 |
+| Shrapnel Jacket (`shrapnel_jacket`) | green | chain to 3 others; 6 crits of 50 and a chance on the rest, by the hit's proc | 0.8 | 2.1 | share 40 → 100; a crit answers by the hit's proc |
 | Cluster Charge (`cluster_charge`) | green | 6 crits, 3 charges, area 2.5 m | 3.5 | 2.1 | share 25 → 15 |
-| Sky Battery (`sky_battery`) | green | 12 rockets from airborne hits, area 2.5 m | 9.3 | 1.9 | damage 50 → 10 |
+| Sky Battery (`sky_battery`) | green | 12 rockets from airborne hits, area 2.5 m | 9.3 | 1.9 | damage 50 → 10; fires by the hit's proc |
 | Magma Lobber (`magma_lobber`) | green | 6 triggers, 2 of 3 lumps hit, burns, area 2.5 m | 6.6 | 2.0 | share 70 → 20, dps 6 → 2 |
 | Shoulder Launcher (`shoulder_launcher`) | epic | 6 rockets, area 3 m | 6.9 | 3.0 | share 280 → 120 |
 | Field Sentry (`field_sentry`) | epic | 4.1 turrets, 23 shots, enemy in reach 70% | 7.6 | 3.1 | damage 17 → 7 |
@@ -161,6 +161,7 @@ left as it is.
 | The primary attack is 60% of the damage | |
 | 0.5 mana a second is 1 unit (the archived `mana_condenser`); 20% less mana cost is 0.9 | |
 | Crit multiplier counts with the card's own crit chance only | as balance-units.md counted the stat cards |
+| A card that answers a crit with a share of it counts 50 damage for it, twice the mean hit | the share is of the blow as dealt |
 
 ## Estimates, weaker than the rest
 
@@ -179,6 +180,19 @@ left as it is.
   no card is one. Priced as a stun, Ground Slam would be about 3.0 and leave the green range.
 - What a card gives together with others (Mother of Rockets with other rockets, chances on hit with each other) changes no
   price.
+
+## Quick weak weapons
+
+Every card of the eight packs that answers a hit or a crit was checked for the hit's `proc`. Three answered every crit
+whatever the weapon: Shrapnel Jacket, Second Toll ([cards-2.md](cards-2.md)) and Opened Vein, the last a bleed of up to
+6.5 units with Hex's guns and 10 at a 50% crit chance. Sky Battery ignored it too, and Ruda, always in the air with ten
+beam pulses a second, fired it three times as often as the price counts. All four answer by `proc` now, which changes
+nothing for a full-weight hit. Hex, whose guns have `proc` 0.125 and whose rail and mortar have 1, gets about two thirds
+of the price from Shrapnel Jacket and Second Toll and the whole of it from Opened Vein.
+
+The other cards that answer a hit weigh it by `proc` already, or are held by a wait, a distance or an amount of damage
+(Catalyst's blast, Static Soles, Sand Clock, Swarm, Hot Casing, the rings, Grudge Ledger, Gravedigger's Spade). Bone
+Whistle strengthens one hit a kill whatever it weighs: the spear gets 2.4 times the price.
 
 ## Later copies
 
@@ -207,6 +221,7 @@ The base pack's `_card` got an argument for `ItemDef.growth` for that.
 - **Winter** was about 55 units and the **Moon Sickle** 45; Behemoth Barrel, Mother of Rockets and Loyal Drone 20 to 31;
   mostly from the area factor.
 - **Heart of Winter** holds one stack of cold now (0.4 s, put every 0.5 s) in a ring of 10 m.
-- Enemies carry these changed cards too: Combat Stimulant, Flaw Scanner, Leech Filter, Reaper Optics, Executioner's Eye
-  (a crit of triple damage), Blood Circuit, Kinetic Heart, Smouldering Round, Venom Gland, Serrated Edge, Rime Needle,
+- **Flaw Scanner and Executioner's Eye** are no longer given to enemies: a crit of triple damage on blows that grow with
+  the difficulty kills at one stroke. Enemies keep other green and epic cards.
+- Enemies carry these changed cards too: Combat Stimulant, Leech Filter, Reaper Optics, Blood Circuit, Kinetic Heart, Smouldering Round, Venom Gland, Serrated Edge, Rime Needle,
   Carrion Sense, Arc Coil, Opened Vein, Catalyst, Berserker Core (up to +108% when nearly dead).
