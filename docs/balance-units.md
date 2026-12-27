@@ -23,6 +23,10 @@ nothing.
 The base cards that raise damage are worth the same 150 each: 10% damage, 10% crit chance (a crit is twice the damage) and
 10% attack speed. The attack speed card (`reflex_booster`) used to give 15%, which is 1.5 units, and was lowered for that.
 
+Bonuses of different kinds multiply, so a mix is worth more than its cards one by one: 16 cards of one kind give 2400 DPM,
+the best mix of 16 (6 + 5 + 5) gives 3900. That is as it should be, a good combination is the player's gain: cards are not
+weakened for it, and it changes no price. Prices are counted with cards of one kind, 150 each.
+
 A card of another rarity is worth several base ones: a green one 2 and an epic one 3, as the base pack is built, and a
 legendary one (`red`) 9. The nine is a working figure: with it a base card costs about the same in all three chests, 18 to
 20 gold.
