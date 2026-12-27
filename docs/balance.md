@@ -628,9 +628,13 @@ numbers, has its damage raised less often.
 
 ## Chests dearer with each one bought, 26 December 2026
 
-A chest's price is now `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
-`base × difficulty^1.25`. Bases are as they were (25, 50, 100). Terminals, exchangers, altars and what containers pay
-keep `difficulty^1.25`. The count is each player's own, so one who buys much makes nothing dearer for the others; free
+**Superseded on 27 December** by [the pace of a run](rebalance/pace.md): prices and what containers pay grow with the
+difficulty itself (power 1, not 0.5 or 1.25), a chest adds 6% for each one bought, and the terminal and the altar of
+chance follow that count at half the pace. What follows is as it was on 26 December.
+
+A chest's price became `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
+`base × difficulty^1.25`. Bases stayed (25, 50, 100). Terminals, exchangers, altars and what containers pay kept
+`difficulty^1.25`. The count is each player's own, so one who buys much makes nothing dearer for the others; free
 chests, chests paid in another currency and camp caches neither count nor grow. The count has to carry a part of what
 the difficulty did alone: with `difficulty^1.25` still in the price, a few per cent a chest would soon be out of reach.
 

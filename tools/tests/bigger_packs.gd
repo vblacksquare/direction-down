@@ -29,15 +29,15 @@ func _checks() -> void:
 # --- Base --------------------------------------------------------------------
 
 func _check_base() -> void:
-	_check("kinetic_heart: 1% damage for each 1% of speed", _stat({"kinetic_heart": 1, "leg_servos": 3}, "damage_pct"),
-		1.0 * _stat({"kinetic_heart": 1, "leg_servos": 3}, "move_speed_pct"), 0.01)
+	_check("kinetic_heart: 1.5% damage for each 1% of speed", _stat({"kinetic_heart": 1, "leg_servos": 3}, "damage_pct"),
+		1.5 * _stat({"kinetic_heart": 1, "leg_servos": 3}, "move_speed_pct"), 0.01)
 	_check("... twice that with two", _stat({"kinetic_heart": 2}, "damage_pct"), 2.0 * 60.0, 0.01)
 	_check("... and nothing taken from who is slow", _stat({"kinetic_heart": 1, "vow_weight": 5}, "damage_pct"), 0.0, 0.01)
 	var health := _stat({"heavy_blood": 1}, "max_health")
 	_check("heavy_blood: 2.5% for every 10 health over 100", _stat({"heavy_blood": 1}, "damage_pct"), floorf((health - 100.0) / 10.0) * 2.5, 0.01)
 	_check("... and it is worth having alone", _stat({"heavy_blood": 1}, "damage_pct") >= 20.0, true)
-	_check("mirror_nerves: attack speed 100% makes abilities 1.35 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
-		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.35 * 1.0) - 100.0, 0.01)
+	_check("mirror_nerves: attack speed 100% makes abilities 1.5 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
+		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 0.5 * 1.0) - 100.0, 0.01)
 	_check("... never below the floor", _stat({"mirror_nerves": 40, "heat_sink": 9}, "cooldown_pct"), -75.0, 0.01)
 	_check("hundred_faces: one and a half percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 10.0 + 4.5, 0.01)
 	var all := {}
@@ -83,7 +83,7 @@ func _check_harvest() -> void:
 	_cure(foe)
 	_kill(_p, full)
 	_tick()
-	_check("... and who bled bursts for 18% of his health", before - _hp(foe), _world.enemies.max_hp[full.id] * 0.18 * _through(foe), 1.0)
+	_check("... and who bled bursts for 30% of his health", before - _hp(foe), _world.enemies.max_hp[full.id] * 0.3 * _through(foe), 1.0)
 	_clear()
 
 	foe = _enemy(Vector3(0.0, 0.0, 4.0))
@@ -93,7 +93,7 @@ func _check_harvest() -> void:
 	before = _hp(foe)
 	var far_before := _hp(far)
 	_wait(1.05)
-	_check("leech_vines: drink who is near", before - _hp(foe) >= 15.0 * _resisted(foe), true)
+	_check("leech_vines: drink who is near", before - _hp(foe) >= 11.0 * _resisted(foe), true)
 	_check("... and give it to the owner", _p.hp > 52.0, true)
 	_check("... not from afar", _hp(far), far_before)
 
@@ -103,9 +103,11 @@ func _check_harvest() -> void:
 	_check("winter_heart: no kill, no winter", _hp(foe), before)
 	_slay(4, Vector3(0.0, 0.0, 30.0))
 	_world.events.clear()
+	var colds := int(_world.counters.effects.get("slow", 0))
 	_wait(1.1)
-	_check("... four kills reach six metres: 12 a beat", before - _hp(foe) >= 23.0 * _resisted(foe), true)
-	_check("... cold", _stacks(foe, "slow") > 0, true)
+	_check("... four kills widen the ring: 4 a beat", before - _hp(foe) >= 7.5 * _resisted(foe), true)
+	# The cold is shorter than the beat, so it may be off at this moment: count that it was put.
+	_check("... cold", int(_world.counters.effects.get("slow", 0)) > colds, true)
 	_check("... and it is seen", _sent("frost_ring") > 0, true)
 	_wait(12.0)
 	before = _hp(foe)
@@ -126,7 +128,7 @@ func _check_harvest() -> void:
 	_check("moon_sickle: two kills are too few", [_sent("sickle"), _hp(foe)], [0, before])
 	_slay(1, Vector3(30.0, 0.0, 30.0))
 	_wait(2.0)
-	_check("... the third throws it: 170 there and 170 back", [_sent("sickle"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 340.0])
+	_check("... the third throws it: 35 there and 35 back", [_sent("sickle"), snappedf((before - _hp(foe)) / _through(foe), 1.0)], [1, 70.0])
 	_check("... past those behind", _hp(aside), _world.enemies.max_hp[aside.id] as float)
 	_clear()
 
@@ -164,7 +166,7 @@ func _check_brink() -> void:
 	_p.hp = 36.0
 	_struck(_p, foe, 10.0)
 	var after := _p.hp
-	_check("... then gives 30", after > 50.0, true)
+	_check("... then gives 75", after > 50.0, true)
 	_p.hp = 36.0
 	_struck(_p, foe, 10.0)
 	_check("... once", _p.hp < 36.0, true)
@@ -174,7 +176,7 @@ func _check_brink() -> void:
 	_give(_p, {"high_ground": 1})
 	_check("high_ground: nothing on the level", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	_p.position.y += 4.0
-	_check("... +20% from above", _hit(_p, foe, 100.0, 0.0) / plain, 1.2, 0.001)
+	_check("... +40% from above", _hit(_p, foe, 100.0, 0.0) / plain, 1.4, 0.001)
 	_p.position.y -= 4.0
 
 	_give(_p, {"static_soles": 1})
@@ -242,10 +244,10 @@ func _check_brink() -> void:
 	var small := before - _hp(foe)
 	before = _hp(foe)
 	_fall(2.0)
-	_check("falling_star: the longer the flight, the harder", [small < 60.0, before - _hp(foe) > 270.0 * _through(foe)], [true, true])
+	_check("falling_star: the longer the flight, the harder", [small < 60.0, before - _hp(foe) > 150.0 * _through(foe)], [true, true])
 	before = _hp(foe)
 	_fall(8.0)
-	_check("... three seconds count at the most", before - _hp(foe), 540.0 * _through(foe), 6.0)
+	_check("... three seconds count at the most", before - _hp(foe), 300.0 * _through(foe), 6.0)
 
 	_give(_p, {})
 	var whole := _struck(_p, foe, 20.0)
@@ -277,7 +279,7 @@ func _check_arsenal() -> void:
 	_give(_p, {"siege_rounds": 1})
 	_check("siege_rounds: nothing on a common one", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	_world.enemies.elite[foe.id] = 1
-	_check("... +20% on an elite", _hit(_p, foe, 100.0, 0.0) / plain, 1.2, 0.001)
+	_check("... +50% on an elite", _hit(_p, foe, 100.0, 0.0) / plain, 1.5, 0.001)
 	_world.enemies.elite[foe.id] = 0
 
 	_give(_p, {"steel_star": 1})
@@ -286,14 +288,14 @@ func _check_arsenal() -> void:
 		_use("spear_throw")
 		_wait(0.25)
 	_wait(0.5)
-	_check("steel_star: three in the sleeve", (before - _hp(foe)) / _through(foe), 90.0, 0.5)
+	_check("steel_star: three in the sleeve", (before - _hp(foe)) / _through(foe), 45.0, 0.5)
 	before = _hp(foe)
 	_use("ghost_grasp")
-	_wait(3.0)
+	_wait(6.0)
 	_check("... a spell throws none", _hp(foe), before)
 	_use("spear_throw")
 	_wait(0.6)
-	_check("... they come back", (before - _hp(foe)) / _through(foe), 30.0, 0.5)
+	_check("... they come back", (before - _hp(foe)) / _through(foe), 15.0, 0.5)
 
 	_give(_p, {"field_sentry": 1})
 	_world.events.clear()
@@ -343,7 +345,7 @@ func _check_arsenal() -> void:
 	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id]
 	var beams := _sent("orbital")
 	_wait(1.0)
-	_check("... then 400% to all about", (before - _hp(near)) / dealt / beams, 4.0 * _resisted(near), 0.6)
+	_check("... then 225% to all about", (before - _hp(near)) / dealt / beams, 2.25 * _resisted(near), 0.4)
 
 	_clear()
 	foe = _enemy(PlayerMotor.aim_dir(_p.yaw, 0.0) * 8.0)

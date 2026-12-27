@@ -950,7 +950,7 @@ Since API 1.30 a price may also rise with every purchase: an object with `price_
 price more for each object of its group (without a group: of its id) they have already paid gold for in this run. The
 count is each player's own, so the price tag, the prompt and what the server takes are those of the player looking; a
 spectator sees the watched player's. Only a paid use counts, the user's even where `object.pay` lets others pay: what
-is free, or costs another currency, neither counts nor grows the count. `price_follows` (the id of a group, or of an
+is free, or costs another currency, neither counts nor grows the count. `price_follows` (since API 1.32; the id of a group, or of an
 object without one) counts that one's purchases in place of the object's own. `price_difficulty` is the power of the
 difficulty the price grows by (1 unless said, like `gold`, which keeps that). The game's chests have
 `price_growth: 0.06`; its terminal and altar of chance have `price_growth: 0.03` and `price_follows: "chest"`; the rule
@@ -3291,7 +3291,7 @@ blood (health for currency, sometimes an item), chance (currency for a chance at
 | `uses` | Times it gives its reward before it is spent (default 1) |
 | `cost_growth` | Every paid try multiplies `cost` and `health_cost` by this |
 | `price_growth`, `price_difficulty` | Since API 1.30. The share of its price added with every one of its group a player has paid gold for, and the power of the difficulty the price grows by (see [Currencies and prices](#currencies-and-prices)) |
-| `price_follows` | The group (or id) whose purchases `price_growth` counts; left out: its own |
+| `price_follows` | Since API 1.32. The group (or id) whose purchases `price_growth` counts; left out: its own |
 | `health_cost` | Price as a share (0..1) of the player's current health, at most 0.9. The last point is never taken |
 | `chance` | Chance a paid try gives anything; a miss takes the price and does not count against `uses` |
 | `item_chance` | Chance the item of `rarities` comes with a successful try |
@@ -4263,7 +4263,7 @@ console's stay. A value outside the limits is kept within them.
 | `revive_health` | 0.5 | 0.01-1 | Share of health a revived player gets (also `world.revive_player` without a share) |
 | `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
-| `difficulty_per_player` | 0.15 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `difficulty_per_player` | 0.1 | 0-5 | How much faster it grows with every player after the first, as a share |
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
@@ -4282,10 +4282,10 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
-| `enemy_health_per_difficulty` | 1 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's |
-| `enemy_health_difficulty_power` | 1.5 | 0.1-5 | See above; 1: the same share for each point of difficulty |
-| `enemy_damage_per_difficulty` | 0.07 | 0-10 | What enemies' blows (not effects, items or hazards of the level) do to players and allies, grown the same way |
-| `enemy_damage_difficulty_power` | 2 | 0.1-5 | See above |
+| `enemy_health_per_difficulty` | 1 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
+| `enemy_health_difficulty_power` | 1.5 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
+| `enemy_damage_per_difficulty` | 0.07 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
+| `enemy_damage_difficulty_power` | 2 | 0.1-5 | See above (since API 1.32) |
 | `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
 | `elite_chance_max` | 0.12 | 0-1 | ... at most |
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
