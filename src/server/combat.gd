@@ -38,6 +38,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		"type": dtype, "proc": proc, "tags": tags,
 		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
+	# What enemies' blows gain with the difficulty, before the hooks, which see what is about to land.
+	if proc > 0.0 and _enemy_blow(world, attacker, target, tags):
+		ctx.amount *= Dials.enemy_damage_growth(world.difficulty)
 	if proc > 0.0:
 		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
 		var mult := float(a_stats.get("crit_mult", 2.0))
@@ -125,6 +128,17 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 ## What the dials make of the damage of a side. That of nobody is the enemies': of one that is dead by now, mostly.
 static func _dial(kind: String) -> float:
 	return Dials.of("player_damage" if kind == "player" else "enemy_damage")
+
+
+## Whether this is an enemy's own blow at a player or an ally: what grows with the difficulty. What the level, an
+## effect or an item deals is not. The shot or cast of an enemy that is dead by now is nobody's, so its tags tell.
+static func _enemy_blow(world: World, attacker: Dictionary, target: Dictionary, tags: Dictionary) -> bool:
+	var sides := world.enemies.sides
+	if target.kind != "player" and not sides.fights_for_players(target):
+		return false
+	if attacker.kind == "enemy":
+		return not sides.fights_for_players(attacker)
+	return attacker.kind == "none" and (tags.has("enemy_attack") or tags.has("projectile"))
 
 
 ## Whether something of the attacker's with this chance (0..1) happens. Each point of its "luck" stat is one

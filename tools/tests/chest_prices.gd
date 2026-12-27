@@ -58,13 +58,13 @@ func _check_table() -> void:
 		return ["chest_small", "chest_large", "chest_rare"].map(func(kind: String) -> int:
 			return _world.objects.cost_of({"kind": kind}, p))
 	_check("the first chest of a run costs what it did", prices.call(1.0, 0), [25, 50, 100])
-	_check("the tenth", prices.call(1.0, 9), [36, 73, 145])
-	_check("the thirtieth", prices.call(1.0, 29), [61, 123, 245])
-	_check("the difficulty counts by its root", prices.call(4.0, 0), [50, 100, 200])
-	_check("... and both together", prices.call(4.0, 60), [200, 400, 800])
-	_check("other objects keep their curve", _world.objects.cost_of({"kind": "altar_chance", "tries": 0}, p),
-		MapObjects.price(Content.map_objects.altar_chance.cost, 4.0))
-	_check("without a player, the price of the first", _world.objects.cost_of({"kind": "chest_small"}), 50)
+	_check("the tenth", prices.call(1.0, 9), [39, 77, 154])
+	_check("the thirtieth", prices.call(1.0, 29), [69, 137, 274])
+	_check("the difficulty counts in full", prices.call(4.0, 0), [100, 200, 400])
+	_check("... and both together", prices.call(4.0, 60), [460, 920, 1840])
+	_check("the altar of chance follows the chests at half their pace",
+		_world.objects.cost_of({"kind": "altar_chance", "tries": 0}, p), 134)
+	_check("without a player, the price of the first", _world.objects.cost_of({"kind": "chest_small"}), 100)
 	_world.difficulty = 1.0
 	_remove_player(p)
 
@@ -135,7 +135,7 @@ func _check_saved() -> void:
 	var state := p.save_state()
 	var back := _player(2)
 	back.restore_state(state)
-	_check("who comes back keeps the count", [back.bought, _world.objects.cost_of({"kind": "chest_small"}, back)], [{"chest": 7}, 34])
+	_check("who comes back keeps the count", [back.bought, _world.objects.cost_of({"kind": "chest_small"}, back)], [{"chest": 7}, 36])
 	var entry := RunKeeper.player_entry(state)
 	var r := RunSave.Reader.new()
 	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
@@ -187,13 +187,13 @@ func _check_network() -> void:
 	var chest := func(world: World, peer_id: int) -> int:
 		return world.objects.price_of(world.players[peer_id], {"kind": "chest_small"}).price
 	await _until(func() -> bool: return not mirror.players[99].bought.is_empty())
-	_check("a late joiner sees the price of one who was here, as a spectator would", [chest.call(mirror, 99), chest.call(host, 99)], [30, 30])
+	_check("a late joiner sees the price of one who was here, as a spectator would", [chest.call(mirror, 99), chest.call(host, 99)], [31, 31])
 	_check("and their own", [chest.call(mirror, joined.peer_id), mirror.local_player.bought], [25, {}])
 	joined.gold = 500.0
 	var own := _object("chest_small", 10)
 	host.objects.use(joined, own)
 	await _until(func() -> bool: return mirror.local_player.bought.get("chest", 0) == 1)
-	_check("after a chest the client's price is the server's", [chest.call(mirror, joined.peer_id), chest.call(host, joined.peer_id)], [26, 26])
+	_check("after a chest the client's price is the server's", [chest.call(mirror, joined.peer_id), chest.call(host, joined.peer_id)], [27, 27])
 	Net.accepted_peers.erase(out.get_unique_id())
 	out.close()
 	peer.close()

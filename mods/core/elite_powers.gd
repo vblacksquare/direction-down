@@ -111,8 +111,7 @@ func _on_killed(ctx: Dictionary) -> void:
 	if held.has("split_core"):
 		var core: ItemDef = Content.items["split_core"]
 		var stacks := int(held["split_core"])
-		var health := (1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")) \
-			* core.value("health", stacks) / 100.0
+		var health := Dials.enemy_health_growth(world.difficulty) * core.value("health", stacks) / 100.0
 		world.after(0.15, _split.bind(world, str(ctx.def_id), e.pos[slot], int(core.value("count", stacks)), health,
 			core.value("size", stacks) / 100.0))
 	if held.has("bloat_sac"):

@@ -73,8 +73,12 @@ func _check_terminal() -> void:
 		["HUD_NOT_ENOUGH_GOLD", 0])
 	_world.difficulty = 3.0
 	_check("the price grows with the difficulty as a chest's", MapObjects.price(offers[0][1], _world.difficulty),
-		roundi(offers[0][1] * pow(3.0, 1.25)))
+		roundi(offers[0][1] * 3.0))
 	_world.difficulty = 1.0
+	a.bought = {"chest": 10}
+	var rows: Array = Content.map_objects.terminal.choices.call(_world, a, object)
+	_check("... and with every chest bought, half as fast", rows[0].cost, roundi(offers[0][1] * 1.3))
+	a.bought = {}
 	for key: Variant in [-1, 3, "0", null, 1.5]:
 		_check("a made up choice %s is refused" % str(key), _world.objects.choose(a, object.id, key), "HUD_TRADE_GONE")
 	a.gold = 1000.0

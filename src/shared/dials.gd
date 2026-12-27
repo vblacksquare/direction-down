@@ -34,13 +34,13 @@ const RULES := {
 	# Joining: seconds of the run during which a newcomer still spawns alive.
 	"late_join_grace": [60.0, 0.0, 3600.0],
 	# Difficulty: per minute, and how much faster with every player after the first (a share of that).
-	"difficulty_per_minute": [0.15, 0.0, 10.0], "difficulty_per_player": [0.3, 0.0, 5.0],
+	"difficulty_per_minute": [0.15, 0.0, 10.0], "difficulty_per_player": [0.1, 0.0, 5.0],
 	# On a journey every further planet makes the difficulty this share higher.
 	"difficulty_per_stage": [0.2, 0.0, 5.0],
 	# The director's income a second: base + per difficulty, times 1 + per player after the first; and how many
 	# enemies it may buy in one tick.
 	"director_rate_base": [1.25, 0.0, 100.0], "director_rate_per_difficulty": [1.25, 0.0, 100.0],
-	"director_rate_per_player": [0.35, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	"director_rate_per_player": [0.25, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
 	# The pace of a level (SpawnWaves): the seconds of calm it begins with and the share of the income that comes in
 	# them; then the seconds from wave to wave (0: an even stream), the share of the income that comes in waves, how long
 	# one takes to arrive, how much larger than the first each further one is, and at most.
@@ -51,8 +51,10 @@ const RULES := {
 	# (degrees) that counts as sight.
 	"enemy_spawn_near": [25.0, 0.0, 200.0], "enemy_spawn_far": [40.0, 1.0, 200.0],
 	"enemy_spawn_tries": [12.0, 1.0, 64.0], "enemy_spawn_view_angle": [70.0, 0.0, 180.0],
-	# Enemies as difficulty grows above 1: health, elites, items.
-	"enemy_health_per_difficulty": [0.5, 0.0, 10.0],
+	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
+	# 1 to its power, see enemy_health_growth), elites, items.
+	"enemy_health_per_difficulty": [1.0, 0.0, 10.0], "enemy_health_difficulty_power": [1.5, 0.1, 5.0],
+	"enemy_damage_per_difficulty": [0.07, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
@@ -155,6 +157,19 @@ static func of(id: String) -> float:
 		return value
 	var rule: Variant = RULES.get(id)
 	return 1.0 if rule == null else rule[0]
+
+
+## The health of an enemy that comes at this difficulty, next to its definition's: 1 at difficulty 1, then ever
+## faster (rules "enemy_health_*"). Everything that makes an enemy, and the threat panel, goes by it.
+static func enemy_health_growth(difficulty: float) -> float:
+	return 1.0 + of("enemy_health_per_difficulty") \
+		* pow(maxf(difficulty - 1.0, 0.0), of("enemy_health_difficulty_power"))
+
+
+## The same for what enemies' blows do (rules "enemy_damage_*"); Combat applies it.
+static func enemy_damage_growth(difficulty: float) -> float:
+	return 1.0 + of("enemy_damage_per_difficulty") \
+		* pow(maxf(difficulty - 1.0, 0.0), of("enemy_damage_difficulty_power"))
 
 
 ## Every dial there is: id -> [least, most].

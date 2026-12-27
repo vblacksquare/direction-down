@@ -26,6 +26,8 @@ var price_difficulty := MapObjects.PRICE_POWER
 ## Share of the price added for every object of its group (without a group: of its id) the player has already paid
 ## gold for in this run, times the rule "price_growth_scale". Each player has a count and a price of their own.
 var price_growth := 0.0
+## `price_growth` counts the purchases of this group (or id) instead of its own; "": its own.
+var price_follows := ""
 ## The currency `cost` is in (CurrencyDef id); "": gold.
 var currency := ""
 ## Where it is placed by itself: PlanetDef ids ("" the first planet) and GameModeDef ids; [] for every one.
@@ -140,6 +142,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	cost = float(d.get("cost", 0.0))
 	price_difficulty = float(d.get("price_difficulty", MapObjects.PRICE_POWER))
 	price_growth = float(d.get("price_growth", 0.0))
+	price_follows = str(d.get("price_follows", ""))
 	currency = str(d.get("currency", ""))
 	planets = d.get("planets", [])
 	modes = d.get("modes", [])

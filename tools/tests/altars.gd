@@ -104,30 +104,30 @@ func _check_chance() -> void:
 	var altar := _object("altar_chance", Vector3(0.0, 0.0, -1.5))
 	var hint := InteractHint.text(_world, a)
 	_check("the hint tells the price, the chance and the wins left",
-		[hint.contains("$17"), hint.contains("45%"), hint.contains("наград: 2")], [true, true, true])
-	a.gold = 16.0
+		[hint.contains("$12"), hint.contains("45%"), hint.contains("наград: 2")], [true, true, true])
+	a.gold = 11.0
 	_world.player_interact(a)
-	_check("too little currency: no try", [a.gold, altar.tries], [16.0, 0])
+	_check("too little currency: no try", [a.gold, altar.tries], [11.0, 0])
 	var odds := [0.0]
 	var fixed := func(ctx: Dictionary) -> void: ctx.chance = odds[0]
 	Hooks.on("object.use", fixed)
 	a.gold = 1000.0
 	_world.player_interact(a)
 	_check("a miss takes the price and gives nothing", [a.gold, altar.wins, altar.used, _world.pickups.list.size()],
-		[983.0, 0, false, 0])
-	_check("... told with numbers", _note(), ["ALTAR_CHANCE_LOST", [17, 24]])
-	_check("the price grows with each try", _world.objects.cost_of(altar), 24)
+		[988.0, 0, false, 0])
+	_check("... told with numbers", _note(), ["ALTAR_CHANCE_LOST", [12, 14]])
+	_check("the price grows with each try", _world.objects.cost_of(altar), 14)
 	odds[0] = 1.0
 	_world.player_interact(a)
-	_check("a win throws an item out", [a.gold, altar.wins, _world.pickups.list.size()], [959.0, 1, 1])
-	_check("... told with numbers", _note(), ["ALTAR_CHANCE_WON", [24, 33, 1]])
+	_check("a win throws an item out", [a.gold, altar.wins, _world.pickups.list.size()], [974.0, 1, 1])
+	_check("... told with numbers", _note(), ["ALTAR_CHANCE_WON", [14, 17, 1]])
 	_world.player_interact(a)
 	_check("the second win is the last", [altar.used, _world.pickups.list.size()], [true, 2])
-	_check("... told so", _note(), ["ALTAR_CHANCE_LAST", [33]])
+	_check("... told so", _note(), ["ALTAR_CHANCE_LAST", [17]])
 	Hooks.off("object.use", fixed)
 	_world.difficulty = 2.0
 	_check("the price grows with difficulty too", _world.objects.cost_of(_object("altar_chance", Vector3(9.0, 0.0, 0.0))),
-		roundi(17.0 * pow(2.0, 1.25)))
+		roundi(12.0 * 2.0))
 	_world.difficulty = 1.0
 	var cancel := func(ctx: Dictionary) -> void: ctx.cancel = true
 	Hooks.on("object.use", cancel)
@@ -302,7 +302,7 @@ func _check_network() -> void:
 	mirror.set_physics_process(true)
 	await _until(func() -> bool: return mirror.local_player != null and not mirror.objects.list.is_empty())
 	var seen: Dictionary = mirror.objects.list[chance.id]
-	_check("a late joiner sees the tries and the price", [seen.tries, seen.used, mirror.objects.cost_of(seen)], [1, false, 24])
+	_check("a late joiner sees the tries and the price", [seen.tries, seen.used, mirror.objects.cost_of(seen)], [1, false, 14])
 	_check("... and the altar that is awake", mirror.objects.list[challenge.id].state, {"awake": true, "left": 3})
 	var joined: Player = host.players[out.get_unique_id()]
 	joined.hp = 100.0

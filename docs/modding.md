@@ -950,10 +950,11 @@ Since API 1.30 a price may also rise with every purchase: an object with `price_
 price more for each object of its group (without a group: of its id) they have already paid gold for in this run. The
 count is each player's own, so the price tag, the prompt and what the server takes are those of the player looking; a
 spectator sees the watched player's. Only a paid use counts, the user's even where `object.pay` lets others pay: what
-is free, or costs another currency, neither counts nor grows the count. `price_difficulty` is the power of the
-difficulty the price grows by (1.25 unless said, like `gold`, which keeps that). The game's chests have
-`price_growth: 0.05` and `price_difficulty: 0.5`; the rule `price_growth_scale` multiplies every `price_growth`
-(0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
+is free, or costs another currency, neither counts nor grows the count. `price_follows` (since API 1.32; the id of a group, or of an
+object without one) counts that one's purchases in place of the object's own. `price_difficulty` is the power of the
+difficulty the price grows by (1 unless said, like `gold`, which keeps that). The game's chests have
+`price_growth: 0.06`; its terminal and altar of chance have `price_growth: 0.03` and `price_follows: "chest"`; the rule
+`price_growth_scale` multiplies every `price_growth` (0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
 
 ```gdscript
 # A shrine that asks 20 gold, and 2 more for each one this player has used.
@@ -3230,7 +3231,7 @@ player now, `{currency, price}`: prices grow with the difficulty.
 | `currency` | What `cost` is paid in, see [Currencies and prices](#currencies-and-prices); left out: gold |
 | `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
 | `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
-| `cost` | Price at difficulty 1; grows as `difficulty^1.25` |
+| `cost` | Price at difficulty 1; grows with the difficulty (`price_difficulty`, 1 unless said) |
 | `gold` | Currency it gives at difficulty 1, growing the same way, shared between the living players |
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
@@ -3268,7 +3269,7 @@ The game's rarities, rarest last (since API 1.30 with `epic` between `green` and
 | `white` | Common | 80 | 80 | — | — | 30 |
 | `green` | Uncommon | 14 | 14 | 65 | — | 65 |
 | `epic` | Epic | 5.33 | 5.33 | 28.33 | 66.67 | 100 |
-| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 150 |
+| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 290 |
 
 A table is used as it is written: a mod's chest, camp cache or altar whose `rarities` name no `epic` gives no epic
 card, and its `red` stays as often as the mod said. A mod's pack without an epic card still works in the game's
@@ -3290,6 +3291,7 @@ blood (health for currency, sometimes an item), chance (currency for a chance at
 | `uses` | Times it gives its reward before it is spent (default 1) |
 | `cost_growth` | Every paid try multiplies `cost` and `health_cost` by this |
 | `price_growth`, `price_difficulty` | Since API 1.30. The share of its price added with every one of its group a player has paid gold for, and the power of the difficulty the price grows by (see [Currencies and prices](#currencies-and-prices)) |
+| `price_follows` | Since API 1.32. The group (or id) whose purchases `price_growth` counts; left out: its own |
 | `health_cost` | Price as a share (0..1) of the player's current health, at most 0.9. The last point is never taken |
 | `chance` | Chance a paid try gives anything; a miss takes the price and does not count against `uses` |
 | `item_chance` | Chance the item of `rarities` comes with a successful try |
@@ -3326,7 +3328,8 @@ loaded) or register its id again with every field. `object.use` changes a single
 ### Trade
 
 Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.11) are map objects that offer choices. The
-terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone. The exchanger
+terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone (its prices rise with
+the chests the buyer has paid for, see [Currencies and prices](#currencies-and-prices)). The exchanger
 takes a copy of a card that may be passed on and gives a random other card of the same rarity.
 
 A map object with `choose` costs nothing to use: it calls `on_use` to get ready, then the player gets a panel of
@@ -4260,13 +4263,13 @@ console's stay. A value outside the limits is kept within them.
 | `revive_health` | 0.5 | 0.01-1 | Share of health a revived player gets (also `world.revive_player` without a share) |
 | `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
-| `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `difficulty_per_player` | 0.1 | 0-5 | How much faster it grows with every player after the first, as a share |
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
 | `director_rate_base` | 1.25 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
 | `director_rate_per_difficulty` | 1.25 | 0-100 | See above |
-| `director_rate_per_player` | 0.35 | 0-10 | See above |
+| `director_rate_per_player` | 0.25 | 0-10 | See above |
 | `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
 | `calm_time` | 60 | 0-3600 | Seconds of calm a level begins with, see [The pace of a level](#the-pace-of-a-level) (this and the next six since API 1.26) |
 | `calm_rate` | 0.25 | 0-10 | The share of the director's income that comes during the calm |
@@ -4279,7 +4282,10 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
-| `enemy_health_per_difficulty` | 0.5 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
+| `enemy_health_per_difficulty` | 1 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
+| `enemy_health_difficulty_power` | 1.5 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
+| `enemy_damage_per_difficulty` | 0.07 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
+| `enemy_damage_difficulty_power` | 2 | 0.1-5 | See above (since API 1.32) |
 | `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
 | `elite_chance_max` | 0.12 | 0-1 | ... at most |
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
@@ -4701,7 +4707,7 @@ api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a
 
 The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
 A stage only names and colours a range of difficulty. The numbers the tip shows are worked out from what the game goes
-by: the rules `enemy_health_per_difficulty`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
+by: the rules `enemy_health_*`, `enemy_damage_*`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
 `alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
 `EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,
 `level.fauna`) is not in the tip, except that the time to the next stage follows the growth actually seen.

@@ -76,7 +76,12 @@ func rate(expected: float) -> float:
 
 ## The health of an enemy that appears at `difficulty`, next to its definition's: 1.5 is half as much again.
 static func enemy_health(difficulty: float) -> float:
-	return (1.0 + (difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")) * Dials.of("enemy_health")
+	return Dials.enemy_health_growth(difficulty) * Dials.of("enemy_health")
+
+
+## What an enemy's blow does at `difficulty`, next to its definition's, their items aside.
+static func enemy_damage(difficulty: float) -> float:
+	return Dials.enemy_damage_growth(difficulty) * Dials.of("enemy_damage")
 
 
 ## What the director earns next to what it earned at the start of the run: how many more come.
@@ -101,10 +106,9 @@ static func enemy_items(difficulty: float) -> float:
 	return chance * int(difficulty * Dials.of("enemy_item_rolls_per_difficulty"))
 
 
-## Prices and what containers pay, next to difficulty 1 (MapObjects.price). Chests keep a curve of their own
-## (MapObjectDef.price_difficulty), so the tooltip names shops and altars.
+## Prices and what containers pay, next to difficulty 1 (MapObjects.price). What a player has bought comes on top.
 static func prices(difficulty: float) -> float:
-	return pow(difficulty, 1.25)
+	return pow(difficulty, MapObjects.PRICE_POWER)
 
 
 static func kill_gold(difficulty: float) -> float:
@@ -183,8 +187,7 @@ static func _share(chance: float) -> String:
 static func _now_lines(state: Dictionary) -> PackedStringArray:
 	var d: float = state.difficulty
 	var lines: PackedStringArray = [Describe.t("THREAT_TIP_HEALTH") % _percent(enemy_health(d))]
-	var damage := Dials.of("enemy_damage")
-	lines.append(Describe.t("THREAT_TIP_DAMAGE") % _percent(damage))
+	lines.append(Describe.t("THREAT_TIP_DAMAGE") % _percent(enemy_damage(d)))
 	lines.append(Describe.t("THREAT_TIP_SPAWN") % _times(director_income(d)))
 	var alive := maxi(int(state.get("alive", 1)), 1)
 	if alive > 1:
@@ -204,6 +207,7 @@ static func _next_lines(state: Dictionary, to: float) -> PackedStringArray:
 	var raised: Array = state.get("raised", [])
 	var lines: PackedStringArray = [
 		Describe.t("THREAT_TIP_HEALTH") % "%s → %s" % [_percent(enemy_health(d)), _percent(enemy_health(to))],
+		Describe.t("THREAT_TIP_DAMAGE") % "%s → %s" % [_percent(enemy_damage(d)), _percent(enemy_damage(to))],
 		Describe.t("THREAT_TIP_SPAWN") % "%s → %s" % [_times(director_income(d)), _times(director_income(to))],
 	]
 	if elite_chance(to) > 0.0:

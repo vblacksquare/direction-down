@@ -173,7 +173,7 @@ static func _wake(world: World, at: Vector3) -> void:
 	var players := maxi(world.run_player_count(), 1)
 	for kind: String in WOKEN:
 		for i in roundi(float(WOKEN[kind][0]) + float(WOKEN[kind][1]) * (players - 1)):
-			world.enemies.spawn(kind, _ground_near(world, at), {}, 1.0 + (world.difficulty - 1.0) * 0.4)
+			world.enemies.spawn(kind, _ground_near(world, at), {}, Dials.enemy_health_growth(world.difficulty))
 
 
 static func _ground_near(world: World, from: Vector3) -> Vector3:

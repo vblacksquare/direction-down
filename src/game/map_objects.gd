@@ -18,8 +18,9 @@ const PAST_BODY := 0.6
 const SKIN := 0.1
 ## The most of its health a player can be asked for.
 const HEALTH_SHARE_MAX := 0.9
-## The power of the difficulty that prices and what containers pay grow by (MapObjectDef.price_difficulty).
-const PRICE_POWER := 1.25
+## The power of the difficulty that prices and what containers pay grow by (MapObjectDef.price_difficulty): the same as
+## kill gold (rule "kill_gold_exponent"), so that the difficulty alone makes nothing harder to buy.
+const PRICE_POWER := 1.0
 
 ## While spawn() fills the map; ids added or removed that are about to be sent.
 var _spawning := false
@@ -54,11 +55,13 @@ static func bought_key(def: MapObjectDef) -> String:
 	return def.group if def.group != "" else def.id
 
 
-## How many times its price is for `p`, by what they have bought of its group (MapObjectDef.price_growth).
+## How many times its price is for `p`, by what they have bought of its group, or of the one it follows
+## (MapObjectDef.price_growth, price_follows).
 static func growth(def: MapObjectDef, p: Player) -> float:
 	if p == null or def.price_growth == 0.0:
 		return 1.0
-	return maxf(1.0 + def.price_growth * Dials.of("price_growth_scale") * int(p.bought.get(bought_key(def), 0)), 0.0)
+	var counted := def.price_follows if def.price_follows != "" else bought_key(def)
+	return maxf(1.0 + def.price_growth * Dials.of("price_growth_scale") * int(p.bought.get(counted, 0)), 0.0)
 
 
 static func def_of(object: Dictionary) -> MapObjectDef:
