@@ -1,8 +1,8 @@
 # Bosses
 
-The part of the [rebalance](README.md) that covers the nine bosses and the three mini-bosses. **Everything here is
-arithmetic on the code: nothing was run, played or measured, and no test was run.** A boss can end any planet (ten
-planets come on stages 1 to 4 at random), so all nine are equal at the same difficulty.
+The part of the [rebalance](README.md) that covers the nine bosses, the Pawnbroker mod's boss and the three
+mini-bosses. **Everything here is arithmetic on the code: nothing was run, played or measured, and no test was run.** A
+boss can end any planet (ten planets come on stages 1 to 4 at random), so all are equal at the same difficulty.
 
 ## What changed
 
@@ -13,9 +13,12 @@ planets come on stages 1 to 4 at random), so all nine are equal at the same diff
 | `health_per_player` | 0.8 | 0.8 (unchanged) |
 | Hardest single blow at difficulty 1 | up to 46 | at most 32 |
 | A blow with a windup of 1.1 s or less | up to 34 | at most 25 |
-| `director_rate`: Rotten Tree, Guardian | 0.25, 0.2 | 0.2, 0.15 |
-| Guardian's bells | 3 spiders, 2 wisps | 3 spiders, 1 wisp |
-| Guardian's gold (and experience) | 320 | 260 |
+| The most one volley, throw or sweep can land on a hero | up to 135 | at most 32 |
+| `director_rate`: Rotten Tree, Guardian | 0.25, 0.2 | 0.15, 0.2 |
+| Spiders the Tree's vines pull out of the ground | 3 | 2 |
+| Guardian's bells | 3 spiders, 2 wisps | 4 spiders |
+| Guardian's gold (and experience) | 320 | 240 |
+| Pawnbroker (this repository's copy): base health, growth | 4500; 1.5, 1.3 | 1450; 3.5, 1.5 |
 | Salt pair: health with the difficulty | does not grow | 1 + (d − 1)^1.5, as any enemy |
 | Storm Mother: health with the difficulty | 1 + 0.5 (d − 1) | 1 + (d − 1)^1.5, as any enemy |
 | Price of the salt warden, the lantern, the mother | 90, 80, 60 | 140, 140, 230 |
@@ -38,7 +41,7 @@ One hero.
 | Base | Bosses | Early | 6 min: planet 1 / 2 / 3 / 4 | 8 min: planet 1 / 2 / 3 / 4 |
 |---|---|---|---|---|
 | 1400 | Guardian (cannot be hurt for 7 s of its two changes of phase) | 2.2k | 5.6k / 19k / 43k / 80k | 7.8k / 28k / 64k / 118k |
-| 1450 | Rotten Tree, Rime Knight, Windborne (small, or hard to stay on) | 2.3k | 5.8k / 20k / 45k / 83k | 8.1k / 29k / 66k / 122k |
+| 1450 | Rotten Tree, Rime Knight, Windborne (small, or hard to stay on), Pawnbroker | 2.3k | 5.8k / 20k / 45k / 83k | 8.1k / 29k / 66k / 122k |
 | 1500 | Keeper, Sower, Pillar, Hermit, Salt Colossus | 2.4k | 6.0k / 21k / 46k / 86k | 8.4k / 30k / 68k / 127k |
 
 The bases are within 7% of each other (before: the Guardian was a third above the rest). Stones that fall on the Pillar
@@ -62,24 +65,52 @@ Two heroes take 1.0 times as long as one, four 1.2 times. With `difficulty_per_p
 The two paces are 1.4 times apart in health, and the range of 60–100 s is 1.7 times wide, so one formula fits both with
 a few seconds over at the ends.
 
+## What one attack can land
+
+One hero standing still, at the nearest distance the attack is used from. Every shot, throw or sweep of one attack that
+reaches them within 1.5 s counts as one blow, and is held to what a blow is: 32, or 25 when the windup is 1.1 s or less.
+Blows with a warning circle of their own that come apart (the Sower's stalks after the seed) are a blow of their own.
+
+| Attack | Before | After | What changed |
+|---|---|---|---|
+| Tree: spit, three clods | 48 | 30 | clod 16 → 10 |
+| Tree: vines, three thrown | 75 | 24 | thrown enemy 25 → 8 |
+| Keeper: flares, five in 2 s | 48 | 32 | flare 12 → 8 |
+| Guardian: coals, nine | 126 | 30 | coal 14 → 10, spread 8° → 11°, so that the side ones pass |
+| Guardian: low and high beams, two passes near it | 38, 44 | 32 | beam 19 → 16, 22 → 16 |
+| Sower: seed | 39 | 30 | seed 13 → 10 |
+| Sower: the stalks that come up of it, nine | 135 | 27 | stalk 15 → 3, windup 1.1 → 1.2 s |
+| Rime Knight: thorns | 36 | 30 | thorn 12 → 10 |
+| Pillar: thrown rock | 54 | 30 | rock 18 → 10 |
+| Hermit: logs | 64 | 32 | log 16 → 8 |
+| Salt Colossus: shards | 33 | 30 | shard 11 → 10 |
+| Thinking enemies: boulders, brine, fire | 64, 75, 70 | 32, 30, 30 | 16 → 8, 15 → 6, 14 → 6 |
+| Pawnbroker: coins | 55 | 25 | coin 11 → 5 |
+| Pawnbroker: leap; sine and then cosine | 36; 34 | 32; 24 | leap 36 → 32, graphs 17 → 12 |
+
+The Windborne's scraps (30) and the Guardian's hurled block (32) were within it.
+
 ## Damage and blows
 
-Damage a minute to a hero who is hit by one blow in four, at difficulty 1. The attacks of a phase are used in equal
+Damage a minute to a hero who is hit by one attack in four, at difficulty 1. The attacks of a phase are used in equal
 numbers, as far as their cooldowns let them, with 0.7 s between two; the phases count alike; the attacks a boss has
-only as thinking enemies (roots, cage, trail) are in; what answers only a flying hero is not.
+only as thinking enemies (roots, cage, trail) are in; what answers only a flying hero is not. **An attack of several
+shots counts the first that reaches the hero in full and every further one at a half.** "Before" is the old code counted
+the same way.
 
-| Boss | Damage a minute, before → after | Against the mean | Hardest blow | Adds | Gold | Changed |
+| Boss | Damage a minute, before → after | Against the mean | Hardest blow | Adds | Gold | Blows changed |
 |---|---|---|---|---|---|---|
-| Rotten Tree | 162 → 149 | +8% | 40 → 32 | spiders | 200 | swipe 30 → 25, slam 40 → 32, thrown enemy 26 → 25 |
-| Keeper | 150 → 140 | +2% | 46 → 32 | none | 220 | claw 34 → 25, surge 34 → 32, maelstrom 46 → 32 |
-| Guardian | 112 → 107 | −22% | 38 → 32 | spiders, wisps | 320 → 260 | hurl 34 → 32, leap, vault 38 → 32, quake 36 → 32 |
-| Sower | 153 → 152 | +11% | 38 → 32 | none | 220 | march 38 → 32 |
-| Rime Knight | 175 → 156 | +14% | 34 → 32 | none | 210 | thrust 34 → 25, sweep 30 → 25 |
-| Pillar | 140 → 133 | −3% | 46 → 32 | none | 220 | slam 38 → 32, smash 46 → 32, inhale 36 → 32 |
-| Hermit | 159 → 152 | +11% | 30 → 28 | none | 220 | lunge 30 → 25 |
-| Salt Colossus | 135 → 125 | −9% | 36 → 32 | none | 220 | stab 30 → 25, swing 36 → 32 |
-| Windborne | 122 → 119 | −13% | 36 → 32 | none | 210 | sweep 34 → 32, bolt 36 → 32 |
-| Mean | 145 → 137 | | | | 220 | |
+| Rotten Tree | 154 → 106 | −7% | 40 → 32 | spiders | 200 | swipe 30 → 25, slam 40 → 32 |
+| Keeper | 132 → 114 | 0% | 46 → 32 | none | 220 | claw 34 → 25, surge 34 → 32, maelstrom 46 → 32 |
+| Guardian | 117 → 103 | −10% | 38 → 32 | spiders | 320 → 240 | hurl 34 → 32, leap, vault 38 → 32, quake 36 → 32 |
+| Sower | 197 → 129 | +13% | 38 → 32 | none | 220 | march 38 → 32 |
+| Rime Knight | 159 → 134 | +17% | 34 → 32 | none | 210 | thrust 34 → 25, sweep 30 → 25 |
+| Pillar | 119 → 93 | −19% | 46 → 32 | none | 220 | slam 38 → 32, smash 46 → 32, inhale 36 → 32 |
+| Hermit | 149 → 117 | +2% | 30 → 28 | none | 220 | lunge 30 → 25 |
+| Salt Colossus | 135 → 122 | +7% | 36 → 32 | none | 220 | stab 30 → 25, swing 36 → 32 |
+| Windborne | 111 → 108 | −5% | 36 → 32 | none | 210 | sweep 34 → 32, bolt 36 → 32 |
+| Mean of the nine | 141 → 114 | | | | 217 | |
+| Pawnbroker | 164 → 113 | −1% | 36 → 32 | none | 200 | see above |
 
 Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and no armor, at the boss of each planet:
 
@@ -98,14 +129,13 @@ Credits of the director a minute of the fight, on normal: what it earns itself, 
 |---|---|---|
 | The seven without adds (0.25) | 54 / 82 / 116 / 157 | 60 / 95 / 140 / 193 |
 | Rotten Tree before (0.25), at most | 110 / 138 / 172 / 213 | 116 / 151 / 196 / 249 |
-| Rotten Tree after (0.2), at most | 100 / 121 / 149 / 181 | 104 / 132 / 168 / 210 |
+| Rotten Tree after (0.15), at most | 70 / 86 / 107 / 131 | 73 / 94 / 121 / 153 |
 | Guardian before (0.2) | 140 / 162 / 190 / 222 | 145 / 173 / 209 / 251 |
-| Guardian after (0.15) | 90 / 106 / 127 / 151 | 93 / 114 / 141 / 173 |
+| Guardian after (0.2) | 67 / 88 / 116 / 148 | 71 / 99 / 135 / 177 |
 
-The Tree's vines take enemies that are near before they pull spiders out of the ground, and what they throw stays
-alive, so its rows are the most it can be; with half of the spiders new it is about a third above the others on planet 1
-and within 15% from planet 2. The Guardian calls only in its second phase; its rows are the average over the fight. It is
-55–65% above the others on planet 1 and within 30% from planet 2.
+On planet 1 the Tree is at most 1.3 times the others (about equal with half its spiders new: its vines take enemies that
+are near before they pull any out of the ground, and what they throw stays alive) and the Guardian 1.25 times; later
+both are at or under the others. The Guardian calls only in its second phase; its rows are the average over the fight.
 
 ## Mini-bosses
 
@@ -136,15 +166,22 @@ Their blows (11 to 24) were within the limits and did not change.
   rebalance bring them there.
 - A boss has no armor, and a hero is on it 60% of the time, adds included.
 - Damage a minute leaves out arrivals and the blows of a change of phase, which come once.
+- A volley is counted at the nearest distance it is used from. A hero who walks closer during the windup, or two heroes
+  side by side, can catch more of a fan.
 
 ## For the author
 
 1. **Fight length hangs on how strong heroes really are.** [pace.md](pace.md) finds about 15 units a planet beyond the
-   model's 40; with 55 a planet the fights take about 40–60 s on planet 1 and 30–45 s on planet 4. The bot journeys of
-   0.6.0 also killed late bosses several times faster than this model, with many more chests than now. Measure first.
+   model's 40; with 55 a planet the fights on 6-minute planets shorten to 28–42 s. `health_per_difficulty` 5 instead
+   of 3.5 would give 40–57 s there and 60–83 s on 8-minute planets (called early: 84–90 s). The bot journeys of 0.6.0
+   also killed late bosses several times faster than this model, with many more chests than now. Measure first.
 2. **Groups and harder difficulties can lose a hero to one blow on planet 3**: with planets of 8 minutes the hardest
    blow there is 111 for two heroes, 140 for four, and hard adds a quarter.
-3. At difficulty 1 a boss does about 140 damage a minute to a hero who avoids three blows in four: armor and health
+3. At difficulty 1 a boss does about 115 damage a minute to a hero who avoids three attacks in four: armor and health
    have to carry a fight of 60–100 s.
-4. Five bosses leave a yellow item of their own and four leave none (Tree, Sower, Knight, Windborne).
+4. Five bosses leave a yellow item of their own and five leave none (Tree, Sower, Knight, Windborne, Pawnbroker). An
+   item of theirs would need an effect, a name and an icon, so none was added.
 5. The Rotten Tree has one phase where the others have three.
+6. The Tree and the Guardian still bring more enemies than the others on planet 1 (at most 1.3 and 1.25 times).
+7. **The published Pawnbroker mod still has the old numbers** (4500 health, 1.5 and 1.3, blows of 36). Only the copy in
+   this repository is changed; its version and manifest are as they were.

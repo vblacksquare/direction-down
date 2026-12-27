@@ -24,7 +24,7 @@ Both growth curves are rules (`enemy_health_per_difficulty`, `enemy_health_diffi
 `Dials.enemy_damage_growth`. What the damage growth touches: blows, shots and casts of enemies at players and their
 allies, **bosses included**, and also the bursts that dead elites and enemies leave and the city watch's shells: they
 are enemies' and hurt the heroes' side only. Not: damage over time (burning, poison), what an item deals by itself,
-hazards of the level that hurt everybody, anything a hero or an ally does. The health of bosses is theirs (`health_per_difficulty`) and unchanged.
+hazards of the level that hurt everybody, anything a hero or an ally does. The health of bosses is theirs (`health_per_difficulty`), counted in [bosses.md](bosses.md).
 
 ## By planet
 
