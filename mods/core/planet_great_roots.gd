@@ -58,7 +58,7 @@ const AIR := {
 }
 
 ## Who lives among the roots: mostly the spiders that run up their sides; the rest come as the run grows harder.
-const FAUNA := {"spider": 1.0, "wisp": 0.15, "golem": 0.1}
+const FAUNA := {"spider": 1.0, "wisp": 0.18, "golem": 0.1}
 ## What is heard and what moves: a closed damp forest, none of the first planet's open meadow.
 const AMBIENCE := ["planet", "growth", "insects", "height", "border", "underwater", "roots_groan", "beast", "collapse",
 	"stone"]
