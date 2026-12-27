@@ -22,7 +22,7 @@ func _check_more_arsenal() -> void:
 	_give(_p, {"hot_shell": 2})
 	var before := _hp(near)
 	_hit(_p, foe, 1.0, 1.0)
-	_check("hot_shell: a hit bursts", before - _hp(near), 70.0 * _through(near), 0.5)
+	_check("hot_shell: a hit bursts", before - _hp(near), 40.0 * _through(near), 0.5)
 	before = _hp(near)
 	_hit(_p, foe, 1.0, 1.0)
 	_check("... not again at once", _hp(near), before)
@@ -33,7 +33,7 @@ func _check_more_arsenal() -> void:
 	_struck(_p, foe, 5.0)
 	_check("dead_drop waits for its fuse", _hp(close), before)
 	_wait(0.8)
-	_check("... and goes off", before - _hp(close), 45.0 * _through(close), 0.5)
+	_check("... and goes off", before - _hp(close), 25.0 * _through(close), 0.5)
 
 	_give(_p, {"bounty_fuse": 1})
 	_world.events.clear()
@@ -55,7 +55,7 @@ func _check_more_arsenal() -> void:
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 50.0, 1.0)
 	_wait(1.0)
-	_check("... three quarters of a crit about it", (before - _hp(foe)) / dealt, 1.75, 0.05)
+	_check("... 45% of a crit more about it", (before - _hp(foe)) / dealt, 1.45, 0.05)
 
 	_give(_p, {"sky_battery": 1})
 	_world.events.clear()

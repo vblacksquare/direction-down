@@ -55,7 +55,7 @@ func _check_arsenal() -> void:
 	_check("shoulder_launcher: a rocket is one event", _sent("seeker_rocket"), 1)
 	_check("... and hurts nobody before it lands", _hp(near), before)
 	_wait(1.5)
-	_check("... then 280% of the hit to those round its target", (before - _hp(near)) / dealt, 2.8, 0.05)
+	_check("... then 120% of the hit to those round its target", (before - _hp(near)) / dealt, 1.2, 0.05)
 	_check("... and to nobody far away", _hp(far), far_before)
 	_hit(p, target, 20.0, 0.0)
 	_check("damage that is no attack sends none", _world.item_triggers._seeking, 0)
@@ -83,17 +83,17 @@ func _check_arsenal() -> void:
 	_give(p, {"behemoth_barrel": 1})
 	before = _hp(near)
 	dealt = _hit(p, target, 100.0, 1.0)
-	_check("behemoth_barrel: every hit bursts for 70%", (before - _hp(near)) / dealt, 0.7, 0.02)
+	_check("behemoth_barrel: every hit bursts for 30%", (before - _hp(near)) / dealt, 0.3, 0.02)
 	before = _hp(near)
 	dealt = 0.0
 	for i in 1200:
 		dealt += _hit(p, target, 10.0, 0.25)
-	_check("... a beam as much in all, in fewer bursts", (before - _hp(near)) / dealt, 0.7, 0.05)
+	_check("... a beam as much in all, in fewer bursts", (before - _hp(near)) / dealt, 0.3, 0.05)
 
 	_give(p, {"shrapnel_jacket": 1, "targeting_module": 30})
 	before = _hp(near)
 	dealt = _hit(p, target, 50.0, 1.0)
-	_check("shrapnel_jacket: a crit always scatters shards", (before - _hp(near)) / dealt, 0.4, 0.03)
+	_check("shrapnel_jacket: a crit always scatters shards", (before - _hp(near)) / dealt, 1.0, 0.03)
 
 	_give(p, {"swarm_command": 1})
 	_world.events.clear()

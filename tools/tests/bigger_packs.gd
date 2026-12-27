@@ -277,7 +277,7 @@ func _check_arsenal() -> void:
 	_give(_p, {"siege_rounds": 1})
 	_check("siege_rounds: nothing on a common one", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	_world.enemies.elite[foe.id] = 1
-	_check("... +20% on an elite", _hit(_p, foe, 100.0, 0.0) / plain, 1.2, 0.001)
+	_check("... +50% on an elite", _hit(_p, foe, 100.0, 0.0) / plain, 1.5, 0.001)
 	_world.enemies.elite[foe.id] = 0
 
 	_give(_p, {"steel_star": 1})
@@ -286,14 +286,14 @@ func _check_arsenal() -> void:
 		_use("spear_throw")
 		_wait(0.25)
 	_wait(0.5)
-	_check("steel_star: three in the sleeve", (before - _hp(foe)) / _through(foe), 90.0, 0.5)
+	_check("steel_star: three in the sleeve", (before - _hp(foe)) / _through(foe), 45.0, 0.5)
 	before = _hp(foe)
 	_use("ghost_grasp")
-	_wait(3.0)
+	_wait(6.0)
 	_check("... a spell throws none", _hp(foe), before)
 	_use("spear_throw")
 	_wait(0.6)
-	_check("... they come back", (before - _hp(foe)) / _through(foe), 30.0, 0.5)
+	_check("... they come back", (before - _hp(foe)) / _through(foe), 15.0, 0.5)
 
 	_give(_p, {"field_sentry": 1})
 	_world.events.clear()
@@ -343,7 +343,7 @@ func _check_arsenal() -> void:
 	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id]
 	var beams := _sent("orbital")
 	_wait(1.0)
-	_check("... then 400% to all about", (before - _hp(near)) / dealt / beams, 4.0 * _resisted(near), 0.6)
+	_check("... then 225% to all about", (before - _hp(near)) / dealt / beams, 2.25 * _resisted(near), 0.4)
 
 	_clear()
 	foe = _enemy(PlayerMotor.aim_dir(_p.yaw, 0.0) * 8.0)
