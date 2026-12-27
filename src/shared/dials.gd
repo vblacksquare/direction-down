@@ -54,7 +54,7 @@ const RULES := {
 	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
 	# 1 to its power, see enemy_health_growth), elites, items.
 	"enemy_health_per_difficulty": [1.0, 0.0, 10.0], "enemy_health_difficulty_power": [1.5, 0.1, 5.0],
-	"enemy_damage_per_difficulty": [0.07, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
+	"enemy_damage_per_difficulty": [0.035, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
@@ -99,13 +99,15 @@ const RULES := {
 	"kill_gold_exponent": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by
 	# which a kill's worth is divided for every living hero after the first (0: each gets the whole, 1: it is shared out).
-	"xp_first": [30.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
+	"xp_first": [21.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
 	# Levels come slower as they go: how many times as dear a level becomes in the end (1: never dearer than
 	# "xp_growth" makes it) and the level from which it is that dear.
 	"xp_slowdown": [6.0, 1.0, 100.0], "xp_slowdown_level": [60.0, 2.0, 1000.0],
 	# How many levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
 	# that counts from then on, until the next planet.
 	"xp_planet_levels": [10.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
+	# Lifesteal brings a hero, or an ally, at most this share of full health (percent) a second; 0: no end.
+	"lifesteal_cap": [2.0, 0.0, 100.0],
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
 	"armor_strength": [0.06, 0.0, 1.0],
 	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],

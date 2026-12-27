@@ -112,6 +112,8 @@ var pause_holds: PauseHolds
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
 var run_time := 0.0
+## Server: what each body has left of this second's lifesteal (Combat): encode_ref -> [health, run time].
+var lifesteal_room: Dictionary = {}
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
 var difficulty_floor := 1.0
@@ -1974,6 +1976,7 @@ func _reset_run(choose: bool = true) -> void:
 	pause_holds.player_paused = false
 	pause_holds.awaited.clear()
 	run_time = 0.0
+	lifesteal_room.clear()
 	difficulty = 1.0
 	difficulty_floor = 1.0
 	growth_ahead = 0.0

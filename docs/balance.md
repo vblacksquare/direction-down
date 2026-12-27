@@ -629,7 +629,7 @@ numbers, has its damage raised less often.
 ## Chests dearer with each one bought, 26 December 2026
 
 **Superseded on 27 December** by [the pace of a run](rebalance/pace.md): prices and what containers pay grow with the
-difficulty itself (power 1, not 0.5 or 1.25), a chest adds 6% for each one bought, and the terminal and the altar of
+difficulty itself (power 1, not 0.5 or 1.25), a chest adds 4% for each one bought, and the terminal and the altar of
 chance follow that count at half the pace. What follows is as it was on 26 December.
 
 A chest's price became `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was

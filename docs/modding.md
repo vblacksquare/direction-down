@@ -865,7 +865,8 @@ place that does something; `ZoneAim.dress(mark, color, radius, strength)` change
 `Combat.deal(world, attacker, target, amount, type, proc, tags)` runs every hit in this order:
 `damage_pct` and crits (attacks only), `damage.before`, evasion (physical attacks only), armor or
 `magic_resist` (`pure` ignores both), barriers, health, lifesteal (`lifesteal` for attacks,
-`spell_lifesteal` for any other damage), `damage.after`.
+`spell_lifesteal` for any other damage), `damage.after`. Since API 1.32 lifesteal brings a hero, or an ally, at most
+`lifesteal_cap` percent of full health a second (2; 0: no end), before `heal.before` sees it.
 
 A barrier soaks up damage before health. Each body has three pools: `physical` and `magical` take only
 their own type, `any` takes every type, pure included; a hit goes to its own pool first, then to `any`.
@@ -954,7 +955,7 @@ spectator sees the watched player's. Only a paid use counts, the user's even whe
 is free, or costs another currency, neither counts nor grows the count. `price_follows` (since API 1.32; the id of a group, or of an
 object without one) counts that one's purchases in place of the object's own. `price_difficulty` is the power of the
 difficulty the price grows by (1 unless said, like `gold`, which keeps that). The game's chests have
-`price_growth: 0.06`; its terminal and altar of chance have `price_growth: 0.03` and `price_follows: "chest"`; the rule
+`price_growth: 0.04`; its terminal and altar of chance have `price_growth: 0.02` and `price_follows: "chest"`; the rule
 `price_growth_scale` multiplies every `price_growth` (0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
 
 ```gdscript
@@ -4285,7 +4286,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
 | `enemy_health_per_difficulty` | 1 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
 | `enemy_health_difficulty_power` | 1.5 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
-| `enemy_damage_per_difficulty` | 0.07 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
+| `enemy_damage_per_difficulty` | 0.035 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
 | `enemy_damage_difficulty_power` | 2 | 0.1-5 | See above (since API 1.32) |
 | `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
 | `elite_chance_max` | 0.12 | 0-1 | ... at most |
@@ -4314,7 +4315,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
-| `xp_first` | 30 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
+| `xp_first` | 21 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
 | `xp_growth` | 0.15 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
 | `xp_slowdown` | 6 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
 | `xp_slowdown_level` | 60 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
@@ -4325,6 +4326,7 @@ console's stay. A value outside the limits is kept within them.
 | `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys; 0: not at all (since API 1.30) |
 | `gold_to_xp` | 0.3 | 0-100 | Experience one leftover gold is worth at difficulty 1 as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
 | `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
+| `lifesteal_cap` | 2 | 0-100 | Lifesteal brings a hero, or an ally, at most this percent of full health a second, attacks and the rest together; 0: no end (since API 1.32) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |

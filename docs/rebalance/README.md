@@ -26,12 +26,23 @@ role: Hex the lone target, Ruda the crowd, Navij between them.
 
 ## How a run grows
 
-A hero gains about 40 units a planet: 40% of them damage, spread over damage, attack speed and crit, which multiply; 35%
-toughness, half health and half armor; the rest movement and utility. Ten levels a planet add 3% damage each. Planets
-begin at difficulty 1.0, 2.1, 4.1, 6.2 and 8.8.
+A hero gains about 40 units a planet, and ten levels a planet add 3% damage each. Planets begin at difficulty 1.0, 2.1,
+4.1, 6.2 and 8.8.
 
-    damage    = (1 + units * 0.4 / 3 * 0.10)^3 * (1 + 0.03 * levels)      1, 4.7, 14, 33, 68
-    toughness = (1 + units * 0.35 / 2 * 0.25) * (1 + units * 0.35 / 2 * 0.24)      1, 7.4, 20, 38, 62
+**The first model of this rebalance was wrong**: it put 40% of the units on damage and 35% on health and armor, which
+gave a toughness of 1, 7.4, 20, 38 and 62. Counted from the real packs of cards, about 65% of the units a hero picks up
+are damage, 10% health and armor, 9.5% healing and the rest movement, utility and other:
+
+    toughness = (1 + units * 0.10 / 2 * 0.25) * (1 + units * 0.10 / 2 * 0.24)
+
+| Planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Damage on a lone enemy | 1 | 5.3 | 16 | 40 | 84 |
+| Toughness | 1 | 2.2 | 4.0 | 6.2 | 8.9 |
+| Health lost a minute, % of full, planets of 6 minutes | 32 | 24 | 30 | 45 | 73 |
+| Health lost a minute, % of full, planets of 8 minutes | 32 | 25 | 34 | 57 | 96 |
+
+The other parts were counted with the model's damage, 1, 4.7, 14, 33 and 68; the real one is a little higher.
 
 In 0.6.0 enemies' health grows only to 1, 1.55, 2.55, 3.6, 4.9 over the same planets, and their damage not at all.
 

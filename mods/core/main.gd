@@ -596,7 +596,7 @@ func _register_map_objects() -> void:
 	var chest := {"group": "chest", "placement": "mixed", "high_share": 0.35, "model": "models/chest.glb",
 		"mark": "chest", "sound": "chest_open",
 		# Dearer with every chest a player has bought (docs/rebalance/pace.md).
-		"price_growth": 0.06, "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.28, 0.285, 0.29), "trim": Color(0.43, 0.435, 0.43)}
+		"price_growth": 0.04, "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.28, 0.285, 0.29), "trim": Color(0.43, 0.435, 0.43)}
 	api.map_object(_with(chest, {"id": "chest_small", "roll_tier": "small", "weight": 70.0, "cost": 25.0,
 		"rarity": "white", "rarities": {"white": 80.0, "green": 14.0, "epic": 16.0 / 3.0, "red": 2.0 / 3.0}}))
 	api.map_object(_with(chest, {"id": "chest_large", "roll_tier": "large", "weight": 22.0, "cost": 50.0,

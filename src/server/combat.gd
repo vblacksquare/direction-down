@@ -115,7 +115,12 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
 	if lifesteal > 0.0 and world.ref_alive(attacker):
-		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0, attacker, "lifesteal")
+		var back: float = ctx.amount * lifesteal / 100.0
+		# Hits grow far faster than health: what returns to the heroes' side has an end a second.
+		if attacker.kind == "player" or sides.fights_for_players(attacker):
+			back = _lifesteal_room(world, attacker, back)
+		if back > 0.0:
+			world.ref_heal(attacker, back, attacker, "lifesteal")
 
 	Hooks.emit("damage.after", ctx)
 	if target.kind == "entity":
@@ -123,6 +128,20 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	if ctx.killed:
 		world.on_killed(attacker, target, ctx)
 	return ctx
+
+
+## What of `amount` the rule "lifesteal_cap" lets `body` have now: a second's worth at once at most, which fills up
+## again as the run goes on.
+static func _lifesteal_room(world: World, body: Dictionary, amount: float) -> float:
+	var second := world.ref_max_health(body) * Dials.of("lifesteal_cap") / 100.0
+	if second <= 0.0:
+		return amount
+	var key := world.encode_ref(body)
+	var last: Array = world.lifesteal_room.get(key, [second, world.run_time])
+	var room := minf(float(last[0]) + clampf(world.run_time - float(last[1]), 0.0, 1.0) * second, second)
+	var taken := minf(amount, room)
+	world.lifesteal_room[key] = [room - taken, world.run_time]
+	return taken
 
 
 ## What the dials make of the damage of a side. That of nobody is the enemies': of one that is dead by now, mostly.
