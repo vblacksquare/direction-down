@@ -4263,7 +4263,7 @@ console's stay. A value outside the limits is kept within them.
 | `revive_health` | 0.5 | 0.01-1 | Share of health a revived player gets (also `world.revive_player` without a share) |
 | `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
-| `difficulty_per_player` | 0.15 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `difficulty_per_player` | 0.1 | 0-5 | How much faster it grows with every player after the first, as a share |
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |

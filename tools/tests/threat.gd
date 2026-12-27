@@ -57,7 +57,7 @@ func _check_stages() -> void:
 func _check_pace() -> void:
 	var base := 0.15 / 60.0
 	_check("alone", is_equal_approx(Threat.rule_rate(1, 0), base), true)
-	_check("with three", is_equal_approx(Threat.rule_rate(3, 0), base * 1.3), true)
+	_check("with three", is_equal_approx(Threat.rule_rate(3, 0), base * 1.2), true)
 	RunOptions.select({"difficulty": "hard"})
 	_check("on a harder difficulty", is_equal_approx(Threat.rule_rate(1, 0), base * 1.2), true)
 	RunOptions.select({})
