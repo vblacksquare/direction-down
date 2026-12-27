@@ -162,7 +162,7 @@ func _treant() -> void:
 			"arrival": "treant_arrival",
 			"call": "boss_call",
 			"roar": "treant_roar",
-			"director_rate": 0.25,
+			"director_rate": 0.2,
 			# The numbers of the way off the planet: the rules evacuation_*.
 			"finale": "evacuation",
 		},
