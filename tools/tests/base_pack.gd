@@ -85,6 +85,9 @@ func _check_cards() -> void:
 	var loose := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack == "" and (d.chest_allowed or d.enemy_allowed)).map(func(d: ItemDef) -> String: return d.id)
 	_check("no item to be found is outside a pack", loose, [])
+	var sharp := Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.enemy_allowed and d.stats.has("crit_mult")).map(func(d: ItemDef) -> String: return d.id)
+	_check("enemies are given no crit multiplier", sharp, [])
 	for stat: String in ["max_health", "armor", "damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "luck", "lifesteal", "move_speed_pct"]:
 		_check("a card raises %s" % stat, raised.has(stat), true)
 	_check("the pack has a name", Content.pack_name(cards[0]), "Базовый пак")
