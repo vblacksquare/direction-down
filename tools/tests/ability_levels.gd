@@ -146,12 +146,12 @@ func _check_bolt() -> void:
 		p.mana = p.stats.max_mana
 		var first := _enemy(p, 10.0)
 		var beside := _enemy(p, 10.0)
-		_world.enemies.pos[beside].x += 9.5  # past the leap of the first level
+		_world.enemies.pos[beside].x += 6.0  # a leap off
 		_tick(p, ["hand_bolt"])
-		_check_near("level %d: the bolt is ready again in" % level, float(p.ability_state.hand_bolt[1]), 0.5 - 0.02 * (level - 1), 0.02)
+		_check_near("level %d: the bolt is ready again in" % level, float(p.ability_state.hand_bolt[1]), 0.5, 0.02)
 		_run(p, 0.4)
 		_check_near("... it deals", _lost(first), 40.0 + 8.0 * (level - 1), 0.01)
-		_check_near("... along the chain, as far as it leaps", _lost(beside), 0.0 if level == 1 else 32.0, 0.01)
+		_check_near("... and half as much along the chain", _lost(beside), 20.0 + 4.0 * (level - 1), 0.01)
 		_world.enemies.clear()
 
 
@@ -168,7 +168,7 @@ func _check_grasp() -> void:
 		_tick(p, ["ghost_grasp"])
 		_check_near("level %d: the grasp comes back in" % level, float(p.ability_state.ghost_grasp[1]), 20.0 - 1.5 * (level - 1), 0.05)
 		var seen: Array = _events("grasp")[0]
-		_check("... the clients draw it as wide and as long", [seen[1], seen[2]], [14.0 + 1.5 * (level - 1), 5.0 + 0.5 * (level - 1)])
+		_check("... the clients draw it as wide and as long", [seen[1], seen[2]], [14.0 + 4.0 * (level - 1), 5.0 + 0.5 * (level - 1)])
 		for i in 90:
 			if Effects.stacks(_world, {"kind": "enemy", "id": inside}, "grasped") == 0:
 				_tick(p)
@@ -186,18 +186,18 @@ func _check_dash() -> void:
 		p.mana = p.stats.max_mana
 		var from := p.position
 		_tick(p, ["dash"], Vector2(0.0, -1.0))
-		_check_near("level %d: the strafe is back in" % level, float(p.ability_state.dash[1]), 3.0 - 0.2 * (level - 1), 0.03)
+		_check_near("level %d: the strafe is back in" % level, float(p.ability_state.dash[1]), 3.0, 0.03)
 		var speed := (p.motor["burst_vel"] as Vector3).length()
-		_check_near("... it carries", speed * 0.18, 5.4 + 0.6 * (level - 1), 0.01)
+		_check_near("... it carries", speed * 0.18, 5.4 + 2.0 * (level - 1), 0.01)
 		_check_near("... in the same time", float(p.motor["burst_time"]), 0.18, 0.02)
 		_check("... from where he stood", from.is_finite(), true)
 
 
 func _check_passives() -> void:
 	var stat := func(items: Dictionary, id: String) -> float: return _player("navij", items).stats[id]
-	_check("jumps higher", [1, 3].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "jump_height")), [1.5, 2.1])
+	_check("jumps higher", [1, 3].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "jump_height")), [1.5, 2.7])
 	_check("runs faster", [1, 3].map(func(n: int) -> float: return stat.call({"skill_sprint": n}, "sprint_pct")), [0.0, 10.0])
-	_check("slides longer", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_duration_pct")), [0.0, 30.0])
+	_check("slides longer", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_duration_pct")), [0.0, 80.0])
 	var pace := func(level: int) -> float:
 		var p := _player("navij", {"skill_sprint": level, "ghost_tide": 0})
 		_ground(p)
@@ -210,13 +210,13 @@ func _check_passives() -> void:
 		p.mana = p.stats.max_mana * full
 		p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, [], 0], DT)
 		return [p.stats.move_speed_pct, p.stats.attack_speed_pct, p.stats.crit_chance].map(func(v: float) -> float: return snappedf(v, 0.1))
-	_check("the tide rises", [tide.call(1, 1.0), tide.call(3, 1.0)], [[25.0, 25.0, 30.0], [33.0, 35.0, 42.0]])
+	_check("the tide rises", [tide.call(1, 1.0), tide.call(3, 1.0)], [[25.0, 25.0, 30.0], [75.0, 65.0, 70.0]])
 	_check("... and still ebbs with the mana", tide.call(3, 0.3), [0.0, 0.0, 0.0])
 	var p := _player("navij", {"ghostliness": 3})
 	var e := _enemy(p, 10.0)
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": e}, 5.0, "pure", 0.0)
 	_check_near("a stack of ghostliness takes more resistance", _world.enemies.fx_resist[e], -14.0, 0.01)
-	_check_near("... for longer", _effect_time(e, "ghostly"), 24.0, 0.05)
+	_check_near("... for as long as ever", _effect_time(e, "ghostly"), 20.0, 0.05)
 	for i in 4:
 		Combat.deal(_world, _ref(p), {"kind": "enemy", "id": e}, 5.0, "pure", 0.0)
 	_check("... three at most, as before", Effects.stacks(_world, {"kind": "enemy", "id": e}, "ghostly"), 3)
@@ -230,20 +230,19 @@ func _check_ruda() -> void:
 		var p := _player("ruda", {"ruda_beam": level, "ruda_fire": level, "ruda_sea": level, "ruda_defilement": level})
 		_world.run_time += 60.0  # the sea of the one before is gone: it would burn too
 		var share := 0.2 * float(p.stats.max_mana)
-		var e := _enemy(p, 32.0)
+		var e := _enemy(p, 28.0)
 		var pulse := 0.0  # the first: those after it meet a defiled body
 		for i in 21:
 			_tick(p, ["artery"])
 			if pulse == 0.0:
 				pulse = _lost(e)
-		_check("level %d: the beam at 32 m" % level, pulse > 0.0, level > 1)
-		if level > 1:
-			_check_near("... deals a second", pulse * 10.0, 30.0 + 8.0 * (level - 1) + share, 0.6)
-			_check_near("... defiles for longer", _effect_time(e, "defiled"), 10.0, 0.5)
-			_check_near("... and more", _world.enemies.fx_magic_resist[e], -13.0, 0.01)
+		_check("level %d: the beam at 28 m" % level, pulse > 0.0, true)
+		_check_near("... deals a second", pulse * 10.0, 50.0 + 6.0 * (level - 1) + share, 0.6)
+		_check_near("... defiles for as long", _effect_time(e, "defiled"), 8.0, 0.5)
+		_check_near("... and more", _world.enemies.fx_magic_resist[e], -10.0 - 1.5 * (level - 1), 0.01)
 		_ground(p)
 		p.mana = p.stats.max_mana
-		_check("... the clients draw it as long", beam.weapon_reach(level), 30.0 + 2.0 * (level - 1))
+		_check("... the clients draw it as long", beam.weapon_reach(level), 30.0)
 		_world.enemies.clear()
 		_world.events.clear()
 		var near := _enemy(p, 5.0)
@@ -251,16 +250,16 @@ func _check_ruda() -> void:
 		for i: int in [near, far]:
 			_world.enemies.pos[i] = _on_ground(_world.enemies.pos[i])
 		_tick(p, ["ignition"])
-		_check_near("level %d: the fire is back in" % level, float(p.ability_state.ignition[1]), 3.75 - 0.2 * (level - 1), 0.03)
+		_check_near("level %d: the fire is back in" % level, float(p.ability_state.ignition[1]), 3.75 - 0.25 * (level - 1), 0.03)
 		var first := 0.0
 		for i in 70:
 			_tick(p)
 			if first == 0.0:
 				first = _lost(near)
-		_check_near("... it deals", first, 15.0 + 3.0 * (level - 1), 0.01)
+		_check_near("... it deals", first, 8.0 + 2.0 * (level - 1), 0.01)
 		_check("... that far", _lost(far) > 0.0, level > 1)
 		var burn: int = Effects.index_of("burn")
-		_check_near("... and leaves a burning so strong", _world.enemies.fx_power[near * _world.enemies._fx_n + burn], 2.0 * (1.0 + 0.2 * (level - 1)), 0.01)
+		_check_near("... and leaves a burning so strong", _world.enemies.fx_power[near * _world.enemies._fx_n + burn], 5.0 * (0.2 + 0.04 * (level - 1)), 0.01)
 		_world.enemies.clear()
 		_world.events.clear()
 		_run(p, 1.0)
@@ -268,12 +267,12 @@ func _check_ruda() -> void:
 		_check_near("level %d: the sea is back in" % level, float(p.ability_state.blood_sea[1]), 45.0 - 3.0 * (level - 1), 0.05)
 		_run(p, 0.7)
 		var sea: Array = _events("vfx").filter(func(v: Array) -> bool: return v[0] == "ruda_sea")[0]
-		_check("... as wide and as long", [sea[2].radius, sea[2].duration], [18.0 + 1.5 * (level - 1), 15.0 + 1.5 * (level - 1)])
+		_check("... as wide and as long", [sea[2].radius, sea[2].duration], [18.0, 15.0 + 1.5 * (level - 1)])
 		_world.events.clear()
 	var stats := func(level: int) -> Array:
 		var s := _player("ruda", {"ruda_levitation": level}).stats
 		return [s.mana_regen, s.move_speed, s.flight_climb].map(func(v: float) -> float: return snappedf(v, 0.01))
-	_check("levitation: more mana, faster", [stats.call(1), stats.call(3)], [[4.0, 6.0, 7.2], [5.2, 6.5, 8.0]])
+	_check("levitation: more mana, faster", [stats.call(1), stats.call(3)], [[4.0, 6.0, 7.2], [5.2, 6.8, 7.2]])
 
 
 func _check_hoard() -> void:
@@ -298,13 +297,13 @@ func _check_hex() -> void:
 		p.mana = p.stats.max_mana
 		var e := _enemy(p, 10.0)
 		_tick(p, ["twin_guns"])
-		_check_near("level %d: a round of the guns" % level, _lost(e), 9.0 + 1.8 * more, 0.01)
+		_check_near("level %d: a round of the guns" % level, _lost(e), 5.0 + 0.4 * more, 0.01)
 		_world.enemies.hp[e] = 1000.0
 		_tick(p, ["rail_shot"])
-		_check_near("... the rail is back in", float(p.ability_state.rail_shot[1]), 1.6 - 0.04 * more, 0.03)
+		_check_near("... the rail is back in", float(p.ability_state.rail_shot[1]), 1.6, 0.03)
 		_run(p, 0.3)
-		_check_near("... it deals", _lost(e), 70.0 + 14.0 * more, 0.01)
-		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), 3.0 + 0.2 * more, 0.1)
+		_check_near("... it deals", _lost(e), 50.0 + 10.0 * more, 0.01)
+		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), 2.0 + 0.6 * more, 0.1)
 		_world.enemies.clear()
 
 		p.mana = p.stats.max_mana
@@ -316,16 +315,16 @@ func _check_hex() -> void:
 		_world.enemies.pos[close] = at + Vector3(1.0, 0.0, 0.0)
 		_world.enemies.pos[aside] = _on_ground(at + Vector3(5.5, 0.0, 0.0))
 		_tick(p, ["mortar_shot"])
-		_check_near("... the mortar is back in", float(p.ability_state.mortar_shot[1]), 6.0 - 0.2 * more, 0.05)
+		_check_near("... the mortar is back in", float(p.ability_state.mortar_shot[1]), 6.0, 0.05)
 		var slowed := 0.0
 		for i in 240:
 			_tick(p)
 			slowed = maxf(slowed, _effect_time(close, "slow"))
 			if _lost(close) > 0.0:
 				break
-		_check_near("... its shell deals", _lost(close), 60.0 + 12.0 * more, 0.01)
+		_check_near("... its shell deals", _lost(close), 30.0 + 8.0 * more, 0.01)
 		_check("... as far as the level says", _lost(aside) > 0.0, level > 1)
-		_check_near("... and slows for", slowed, 3.0 + 0.3 * more, 0.05)
+		_check_near("... and slows for", slowed, 1.2 + 0.3 * more, 0.05)
 		_world.enemies.clear()
 
 		p = _player("hex", {"hex_leap": level, "hex_overrun": level, "hex_guns": 1})
@@ -339,35 +338,35 @@ func _check_hex() -> void:
 			from = p.position
 			_step(p)
 			gone += from.distance_to(p.position)
-		_check_near("... the lunge goes", gone, 14.4 + 1.2 * more, 1.0)
-		_check_near("... and is back in", Abilities.cooldown_of(Content.abilities.wall_leap, {}, p.level_of("wall_leap")), 4.0 - 0.25 * more, 0.001)
+		_check_near("... the lunge goes", gone, 14.4 + 2.4 * more, 1.0)
+		_check_near("... and is back in", Abilities.cooldown_of(Content.abilities.wall_leap, {}, p.level_of("wall_leap")), 4.0, 0.001)
 		p = _player("hex", {"hex_overrun": level})
 		p.mana = p.stats.max_mana
-		var by := _enemy(p, 5.0)
+		var by := _enemy(p, 4.0)
 		var off := _enemy(p, 7.8)
 		_tick(p, ["overrun"])
 		_check_near("... the stomp is back in", float(p.ability_state.overrun[1]), 30.0 - 2.0 * more, 0.05)
 		_run(p, 1.0)
-		_check_near("... it deals", _lost(by), 60.0 + 12.0 * more, 0.01)
+		_check_near("... it deals", _lost(by), 30.0 + 15.0 * more, 0.01)
 		_check("... that far", _lost(off) > 0.0, level > 1)
-		_check_near("... the rotary turret stays", float(p.effects[Effects.index_of("rotary")][0]), 7.0 + more, 1.0)
+		_check_near("... the rotary turret stays", float(p.effects[Effects.index_of("rotary")][0]), 5.0 + 2.0 * more, 1.0)
 		_world.enemies.clear()
 		var shot := _enemy(p, 10.0)
 		_tick(p, ["twin_guns"])
 		_run(p, 0.12)
-		var rounds := _lost(shot) / (7.0 + 1.4 * more)
+		var rounds := _lost(shot) / (2.0 + 0.8 * more)
 		# Three rounds, each harder than the last: every one breaks the armor a little more.
 		_check_near("... and its rounds hurt as its own level says", rounds, 3.94, 0.05)
 		_world.enemies.clear()
 	var speed := func(level: int) -> float: return _player("hex", {"surface_grip": level}).stats.move_speed_pct
-	_check("the legs run faster", [speed.call(1), speed.call(3)], [40.0, 48.0])
+	_check("the legs run faster", [speed.call(1), speed.call(3)], [20.0, 36.0])
 	var up := _player("hex", {"surface_grip": 3})
 	var hung := SurfaceWalk.fresh()
 	hung[SurfaceWalk.NORMAL] = Vector3.RIGHT
 	up.motor.grip = hung
 	var target := _enemy(up, 10.0)
 	Combat.deal(_world, _ref(up), {"kind": "enemy", "id": target}, 100.0, "pure", 0.0, {})
-	_check_near("... and hit harder from a wall", _lost(target), 135.0, 0.1)
+	_check_near("... and hit harder from a wall", _lost(target), 115.0, 0.1)
 
 
 ## An ability in the hands of an enemy has its level too.
@@ -409,21 +408,21 @@ func _check_words() -> void:
 	var said := func(id: String, hero := {}) -> String:
 		return Describe.short(Content.items[id], int(p.items[id]), hero).replace("\u00a0", " ")
 	_check("picking it up says what has risen", said.call("spear"),
-		"Урон 60 → 72 · Перезарядка 3 → 2.8 с · Молния полного заряда 40 → 48 · Урон по цепи 20 → 24")
+		"Урон 60 → 72 · Перезарядка 3 → 2.8 с · Молния полного заряда 40 → 48")
 	_check("... with the damage bonus of who took it", said.call("spear", {"damage_pct": 50.0}).begins_with("Урон 90 → 108"), true)
-	_check("... a passive", said.call("ghost_tide"), "Бонус скорости 25 → 29% · Бонус скорости атаки 25 → 30% · Шанс крита 30 → 36%")
-	_check("... a movement skill", said.call("skill_jump"), "Высота прыжка 1.5 → 1.8 м")
-	_check("... its own numbers", said.call("ghostliness"), "Снижение физической защиты 10 → 12% · Длительность 20 → 22 с")
+	_check("... a passive", said.call("ghost_tide"), "Бонус скорости 25 → 50% · Бонус скорости атаки 25 → 45% · Шанс крита 30 → 50%")
+	_check("... a movement skill", said.call("skill_jump"), "Высота прыжка 1.5 → 2.1 м")
+	_check("... its own numbers", said.call("ghostliness"), "Снижение физической защиты 10 → 12%")
 	var tip := HoverTip.of_ability(Content.abilities.spear_throw, p.items)
 	_check("the tip has the level", tip.level, 2)
 	_check("... the numbers of now", ["Урон 72" in tip.stats, "Перезарядка 2.8 с" in tip.stats], [true, true])
 	_check("... and those of the next", Array(tip.upgrades), ["Урон: 72 → 84 (+12 за уровень)", "Перезарядка: 2.8 с → 2.6 с (-0.2 с за уровень)",
-		"Молния полного заряда: 48 → 56 (+8 за уровень)", "Урон по цепи: 24 → 28 (+4 за уровень)"])
+		"Молния полного заряда: 48 → 56 (+8 за уровень)"])
 	var grasp := HoverTip.of_ability(Content.abilities.ghost_grasp, {"ghost_grasp": 3}, {"cooldown_pct": -50.0})
 	_check("the cooldown with the cards that shorten it", [grasp.cooldown, "Перезарядка: 8.5 с → 7.75 с (-0.75 с за уровень)" in Array(grasp.upgrades)], [8.5, true])
 	_check("at its end a number is left out", Array(HoverTip.of_ability(Content.abilities.ghost_grasp, {"ghost_grasp": 50}).upgrades), [])
 	var beam := HoverTip.of_ability(Content.abilities.artery, {"ruda_beam": 2})
-	_check("a beam tells a second, not a pulse", Array(beam.upgrades)[0], "Урон: 38 → 46 (+8 за уровень)")
+	_check("a beam tells a second, not a pulse", Array(beam.upgrades)[0], "Урон: 56 → 62 (+6 за уровень)")
 	_check("the text of a passive has the numbers of now", "на 12%" in HoverTip.of_skill(Content.items.ghostliness, 2).about, true)
 	_check("... and no growth inside it", "за копию" in HoverTip.of_skill(Content.items.ghostliness, 2).about, false)
 

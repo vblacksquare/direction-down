@@ -27,6 +27,8 @@ const BOLT_DAMAGE := 40.0
 ## out of a charged spear.
 const BOLT_LEVELS := [BOLT_DAMAGE, 8.0]
 const CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 8.0 * InnatePack.CHAIN_DAMAGE]
+## The spear's chain jumps too seldom for a level of it to be worth anything: no level raises it.
+const SPEAR_CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 0.0]
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
 ## Metres beside an enemy at which the bolt still catches it.
@@ -53,7 +55,7 @@ const GHOSTLY_MIN_DAMAGE := 1.0
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_COOLDOWN := 3.0
-const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 0.6, "UNIT_METRES", 10.8]
+const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 2.0, "UNIT_METRES", 11.4]
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
 
 ## Where the first planet's pieces live, relative to this mod.
@@ -477,7 +479,7 @@ func _register_abilities() -> void:
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
 		"upgrades": {"damage": [SPEAR_DAMAGE, 12.0], "reload": [SPEAR_RELOAD, -0.2, "UNIT_SECONDS", 2.0],
-			"charged_damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS},
+			"charged_damage": BOLT_LEVELS, "chain_damage": SPEAR_CHAIN_LEVELS},
 		# The heaviest blow a hero has: it lifts what it does not kill.
 		"impact": {"force": "heavy", "stop": 0.06, "kick": Vector3(-22.0, -7.0, -9.0)},
 		"weapon": {"class": "throwing", "projectile": "spear", "damage": SPEAR_DAMAGE, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
@@ -510,8 +512,7 @@ func _register_abilities() -> void:
 	api.ability({"id": "hand_bolt", "hold": true, "can_use": _can_bolt, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
-		"upgrades": {"damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS, "chain_reach": InnatePack.CHAIN_REACH_LEVELS,
-			"cooldown": [BOLT_COOLDOWN, -0.02, "UNIT_SECONDS", 0.3]},
+		"upgrades": {"damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS, "chain_reach": InnatePack.CHAIN_REACH_LEVELS},
 		"facts": [{"name": "damage", "value": BOLT_DAMAGE},
 			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
 			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS},
@@ -523,7 +524,7 @@ func _register_abilities() -> void:
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
 		"use": _use_grasp, "play": _play_grasp, "preview": "cast",
 		"upgrades": {"radius": InnatePack.GRASP_RADIUS_LEVELS, "time": InnatePack.GRASP_TIME_LEVELS,
-			"cooldown": [GRASP_COOLDOWN, -1.5, "UNIT_SECONDS", 11.0]},
+			"cooldown": [GRASP_COOLDOWN, -1.5, "UNIT_SECONDS", 12.5]},
 		"facts": [{"name": "range", "value": GRASP_REACH, "unit": "UNIT_METRES"},
 			{"name": "radius", "value": InnatePack.GRASP_RADIUS, "unit": "UNIT_METRES"},
 			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"}]})
@@ -539,7 +540,7 @@ func _register_abilities() -> void:
 		"impact": {"push": 3.0, "force": "normal"}})
 	# The strafe: every character has it (skill_dash).
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": DASH_COOLDOWN, "bind": "Q",
-		"upgrades": {"distance": DASH_LEVELS, "cooldown": [DASH_COOLDOWN, -0.2, "UNIT_SECONDS", 1.6]},
+		"upgrades": {"distance": DASH_LEVELS},
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
 		"facts": [{"name": "distance", "value": DASH_SPEED * DASH_TIME, "unit": "UNIT_METRES"}],
 		"play": _play_dash, "sound": "dash"})

@@ -15,7 +15,8 @@ const GHOSTLY_RESIST := 10.0
 const GHOSTLY_STACKS := 3
 const GHOSTLY_TIME := 20.0
 const GHOSTLY_RESIST_LEVELS := [GHOSTLY_RESIST, 2.0, "%", 20.0]
-const GHOSTLY_TIME_LEVELS := [GHOSTLY_TIME, 2.0, "UNIT_SECONDS", 40.0]
+## No level raises it: it outlasts a fight as it is.
+const GHOSTLY_TIME_LEVELS := [GHOSTLY_TIME, 0.0, "UNIT_SECONDS"]
 ## The share of his mana below which ghost_tide turns into a penalty.
 const TIDE_NEUTRAL := 0.3
 
@@ -25,13 +26,14 @@ const CHAIN_JUMPS := 3
 const CHAIN_REACH := 8.0
 const CHAIN_DAMAGE := 0.5
 const CHAIN_EFFECT := 0.5
-const CHAIN_REACH_LEVELS := [CHAIN_REACH, 1.0, "UNIT_METRES", 16.0]
+## No level raises it: a longer leap would be worth next to nothing (docs/rebalance/heroes.md).
+const CHAIN_REACH_LEVELS := [CHAIN_REACH, 0.0, "UNIT_METRES"]
 
 ## The ghost grasp: a giant ghost hand falls where the caster chose and takes everyone within GRASP_RADIUS of the place
 ## (metres) into its fist, for GRASP_TIME seconds.
 const GRASP_RADIUS := 14.0
 const GRASP_TIME := 5.0
-const GRASP_RADIUS_LEVELS := [GRASP_RADIUS, 1.5, "UNIT_METRES", 26.0]
+const GRASP_RADIUS_LEVELS := [GRASP_RADIUS, 4.0, "UNIT_METRES", 26.0]
 const GRASP_TIME_LEVELS := [GRASP_TIME, 0.5, "UNIT_SECONDS", 8.0]
 
 ## Copies of a movement skill one player can have: it changes how fast and how far he goes, which has to have an end.
@@ -50,8 +52,8 @@ func register(dash_distance: Array) -> void:
 	_skill({"id": "skill_sprint", "stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0},
 		"values": {"speed": [(PlayerMotor.SPRINT_MULT - 1.0) * 100.0, 0.0, "%"],
 		"delay": [PlayerMotor.AUTO_RUN_DELAY, 0.0, "UNIT_SECONDS"]}})
-	_skill({"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}, "growth": {"jump_height": 0.3}})
-	_skill({"id": "skill_slide", "stats": {"slide": 1.0}, "growth": {"slide": 0.0, "slide_duration_pct": 15.0}, "values": {
+	_skill({"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}, "growth": {"jump_height": 0.6}})
+	_skill({"id": "skill_slide", "stats": {"slide": 1.0}, "growth": {"slide": 0.0, "slide_duration_pct": 40.0}, "values": {
 		"min_speed": [PlayerMotor.SLIDE_MIN_SPEED, 0.0, "UNIT_METRES_PER_SECOND"],
 		"max_speed": [PlayerMotor.SLIDE_MAX_SPEED, 0.0, "UNIT_METRES_PER_SECOND"]}})
 	_skill({"id": "skill_dash", "ability": "dash", "values": {"distance": dash_distance}})
@@ -62,7 +64,7 @@ func register(dash_distance: Array) -> void:
 		"time": GRASP_TIME_LEVELS, "stacks": GHOSTLY_STACKS}, true)
 	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL, "hit_effects": {"ghostly": 1},
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
-		"growth": {"move_speed_pct": 4.0, "attack_speed_pct": 5.0, "crit_chance": 6.0},
+		"growth": {"move_speed_pct": 25.0, "attack_speed_pct": 20.0, "crit_chance": 20.0},
 		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
 	_passive({"id": "ghostliness", "values": {"resist": GHOSTLY_RESIST_LEVELS, "stacks": GHOSTLY_STACKS,
 		"time": GHOSTLY_TIME_LEVELS}})
