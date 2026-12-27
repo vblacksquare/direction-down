@@ -12,7 +12,7 @@ extends RefCounted
 ## damage and the health that comes back until the planet is left behind, through death too. Her fall frees whoever is
 ## still held.
 ## Under half her health she is out of patience: faster, with harder sums.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the other bosses.
+## Health and blows are counted in docs/rebalance/bosses.md of the game's repository.
 ##
 ## Other mods: the hook "pawnbroker.ask" may set other questions; the attack's `values` are the seconds to answer.
 
@@ -122,12 +122,12 @@ func _attacks() -> void:
 		"mark": "crater", "warn_view": PawnbrokerFx.falling, "strike_view": PawnbrokerFx.arrival})
 	# Her blow: she throws herself at the nearest one, who has only the windup to run out of the circle: 5 m, which is what
 	# this grows to with her body.
-	api.enemy_attack({"id": "pawn_lunge", "anim": "lunge", "shape": "leap", "radius": 3.3, "damage": 36.0, "windup": 1.3,
+	api.enemy_attack({"id": "pawn_lunge", "anim": "lunge", "shape": "leap", "radius": 3.3, "damage": 32.0, "windup": 1.3,
 		"recover": 0.9, "cooldown": 3.8, "max_range": 60.0, "knock": 15.0, "knock_up": 7.5, "shove": true,
 		"warn_sound": "pawn_warn_lunge", "hit_sound": "pawn_land", "mark": "crater", "warn_view": PawnbrokerFx.gather,
 		"strike_view": PawnbrokerFx.lunge})
 	# From afar, and quick: the graph of the sine to whoever is nearest, and that of the cosine right after it.
-	var plot := {"shape": Graph.SHAPE, "length": 52.0, "width": 1.7, "height": 1.0, "damage": 17.0, "knock": 5.0, "knock_up": 4.0,
+	var plot := {"shape": Graph.SHAPE, "length": 52.0, "width": 1.7, "height": 1.0, "damage": 12.0, "knock": 5.0, "knock_up": 4.0,
 		"warn_sound": "pawn_warn_graph", "warn_view": PawnbrokerFx.plot, "strike_view": PawnbrokerFx.graph}
 	api.enemy_attack(plot.merged({"id": "pawn_sine", "anim": "graph", "windup": 0.75, "recover": 0.6, "cooldown": 5.0,
 		"min_range": 9.0, "max_range": 50.0, "values": {"fn": "sin", "amplitude": 5.0, "then": "pawn_cosine"}}))
@@ -137,7 +137,7 @@ func _attacks() -> void:
 	api.projectile({"id": "pawn_coin", "speed": 29.0, "gravity": 4.0, "radius": 0.42, "life": 6.0, "color": PawnbrokerFx.GOLD,
 		"glow": 0.0, "hit_sound": "pawn_coin", "view": PawnbrokerFx.coin})
 	api.enemy_attack({"id": "pawn_coins", "anim": "coins", "shape": "volley", "projectile": "pawn_coin", "salvos": [1, 2, 4],
-		"duration": 0.9, "spread": 6.0, "pickup": COINS_LIE, "muzzle": COINS_LEAVE, "damage": 11.0, "windup": 1.1, "recover": 0.8,
+		"duration": 0.9, "spread": 6.0, "pickup": COINS_LIE, "muzzle": COINS_LEAVE, "damage": 5.0, "windup": 1.1, "recover": 0.8,
 		"cooldown": 6.0, "min_range": 9.0, "max_range": 70.0, "knock": 3.0, "knock_up": 2.0, "warn_sound": "pawn_warn_coins",
 		"hit_sound": "pawn_coins"})
 	# The debts are called in. `values.time`: seconds to answer the easiest sums, `values.less`: how many fewer for each
@@ -162,7 +162,7 @@ func _items() -> void:
 func _pawnbroker() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4500.0,
+		"health": 1450.0,
 		"speed": 2.7,
 		"behavior": _walk,
 		"attack_range": 5.0,
@@ -190,8 +190,8 @@ func _pawnbroker() -> void:
 				{"below": SECOND, "items": {"pawn_interest": 1}, "name_key": "PHASE_PAWN_OVERDUE"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"pawn_lunge": ["pawn_sine"],
