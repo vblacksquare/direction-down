@@ -38,16 +38,16 @@ func _init(p_api: ModApi, p_ruda: Object) -> void:
 func _beam() -> void:
 	var stream := {"weapon": null, "attack": true, "hold": true, "armed": false, "animation": "ruda_channel", "sound": "", "color": BLOOD}
 	# A spray, short and wide.
-	Star.ability("ruda_beam", "beam_scatter", {"damage": [4.0, 0.4], "range": [13.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
+	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.4], "range": [7.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
 		stream.merged({"mana_cost": 1.8, "use": _beam_scatter}))
 	# It stays where she leaves it and goes on by itself.
 	Star.ability("ruda_beam", "beam_anchor", {"shot": [3.0, 0.25], "range": [20.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.5, "UNIT_SECONDS", 12.0],
 		"count": [3.0, 0.0], "cooldown": [1.4, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 14.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_anchor}))
 	# Two arteries turn round her like the hands of a clock.
-	Star.ability("ruda_beam", "beam_orbit", {"damage": [13.0, 1.0], "range": [13.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.25, "UNIT_SECONDS", 6.0],
+	Star.ability("ruda_beam", "beam_orbit", {"damage": [22.0, 1.5], "range": [3.4, 0.0, "UNIT_METRES"], "time": [4.0, 0.25, "UNIT_SECONDS", 6.0],
 		"cooldown": [4.0, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 24.0, "animation": "ruda_burst", "sound": "ruda_fire", "use": _beam_orbit}))
 	# It rains out of nothing where she looks.
-	Star.ability("ruda_beam", "beam_rain", {"damage": [8.0, 0.6], "radius": [4.0, 0.6, "UNIT_METRES", 7.0], "range": [40.0, 0.0, "UNIT_METRES"],
+	Star.ability("ruda_beam", "beam_rain", {"damage": [9.0, 0.6], "radius": [3.0, 0.6, "UNIT_METRES", 7.0], "range": [40.0, 0.0, "UNIT_METRES"],
 		"cooldown": [0.25, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 3.0, "use": _beam_rain}))
 	# All of it in one thrust through everybody.
 	Star.ability("ruda_beam", "beam_lance", {"damage": [Ruda.BEAM_DAMAGE, 4.0], "range": [45.0, 0.0, "UNIT_METRES"], "cooldown": [0.95, 0.0, "UNIT_SECONDS"]},
