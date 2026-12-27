@@ -1,8 +1,8 @@
 # Cards: requiem, bastion, relics, vows
 
 All 92 cards of the four packs, priced by [balance-units.md](../balance-units.md) in the ordinary minute of the
-[README](README.md). Values are in units (1 = one white card = 150 damage a minute), for a first copy. 72 cards were changed,
-20 left exactly as they were. Everything here is arithmetic on the code: nothing was played, run or measured, and the test
+[README](README.md). Values are in units (1 = one white card = 150 damage a minute), for a first copy. 73 cards were changed,
+19 left exactly as they were. Everything here is arithmetic on the code: nothing was played, run or measured, and the test
 expectations that were updated were not run either.
 
 The values are estimates. A damaging card is within about a third of its figure; a card that hangs on a judgement (risen
@@ -10,10 +10,10 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 
 | Rarity | Cards | Changed | Mean before | Mean after | Mean without Hungry Moons and Vow of Challenge, before |
 |---|---|---|---|---|---|
-| white | 36 | 29 | 1.55 | 1.03 | – |
+| white | 36 | 30 | 1.54 | 1.03 | – |
 | green | 20 | 13 | 2.63 | 1.96 | – |
 | epic | 20 | 18 | 4.97 | 2.98 | – |
-| legendary | 16 | 12 | 16.76 | 8.03 | 11.1 |
+| legendary | 16 | 12 | 16.85 | 8.12 | 11.2 |
 
 ## Requiem
 
@@ -27,7 +27,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Long Vigil | white | no kill for 6 s in 30% of the time | 0.60 | 1.05 | bonus % 20 → 35 |
 | Restless Spirit | white | one strike per wait, 0.6 of the time somebody is in reach | 2.10 | 1.05 | wait s 4 → 8 |
 | Jar of Souls | white | 4 blows a minute, each frees the stored souls | 3.2 | 1.07 | souls 6 → 2 |
-| Mourning Veil | white | a reduction on the blow after a kill, 0.8 of blows | 1.07 | 1.07 | same |
+| Mourning Veil | white | a reduction on the blow after a kill, 0.8 of blows | 1.07 | 1.07 | cap 75 → 55; a later copy adds 10% share (was 25%) |
 | Mourner's Lyre | epic | 30% of 60 hits, four notes (k-th enemy 1/k), the last stuns | 1.58 | 2.69 | share % 35 → 80 |
 | Seal of Sorrow | green | its three ailments by their damage and slow, plus the bonus while all three hold | 0.75 | 1.93 | chance % 15 → 35 |
 | Second Toll | green | 20% of 60 hits dealt again | 1.20 | 2.00 | share % 60 → 100 |
@@ -48,15 +48,15 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Card | Rarity | How it is counted | Before | After | Change |
 |---|---|---|---|---|---|
 | Thorn Carapace | white | 4 blows x damage x crowd within reach | 0.93 | 0.93 | same |
-| Second Wind | white | 4 heals a minute | 0.67 | 1.00 | heal 10 → 15 |
+| Second Wind | white | 4 blows a minute, the 4 s wait eats one in five | 0.53 | 1.05 | heal 10 → 20 |
 | Deep Roots | white | heal per second while standing (20% of the time) | 0.40 | 1.00 | heal 2 → 5 |
 | Quiet Wall | white | 4 barriers a minute, 60 = 1 u | 1.00 | 1.00 | same |
 | Stubborn Stone | white | armor for half of the time | 1.00 | 1.00 | same |
 | Drum of the Steadfast | white | bonus x enemies within 8 m (crowd there x 0.45) | 0.54 | 1.08 | bonus % 4 → 8 |
 | Iron Rations | white | 2.6 chests x (heal + barrier) | 2.62 | 1.09 | heal 40 → 15; barrier 20 → 10 |
-| Riveted Hide | white | share taken off an 8-damage blow, 4r / (1 - r) | 1.33 | 0.92 | less 2 → 1.5 |
+| Riveted Hide | white | share taken off an 8-damage blow, 4r / (1 - r) | 1.33 | 0.92 | less 2 → 1.5; a later copy adds 1 less (was as the first) |
 | Brickwork | white | 60 hits x barrier, 60 = 1 u | 1.00 | 1.00 | same |
-| Eggshell | green | share of blows it takes whole | 5.0 | 2.00 | wait s 12 → 30 |
+| Eggshell | green | one blow in every rest, the share of 4 a minute it takes whole | 5.0 | 2.00 | wait s 12 → 30; a later copy shortens the rest by 4 s, down to 10 s (was one more blow) |
 | Grudge Ledger | green | 4 blows x stored damage, no more than the cap | 0.64 | 1.92 | back % 300 → 900 |
 | Cold Welcome | green | blows that meet it rested x area damage, plus its slow | 1.95 | 1.95 | same |
 | Proud Shield | green | under a barrier 2/3 of the time, if the hero has a barrier card | 1.67 | 1.67 | same |
@@ -111,7 +111,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Vow of the Far | white | bonus on 42% of the damage, minus damage | 0.68 | 1.10 | bonus % 40 → 50 |
 | Vow of the Near | white | bonus on 30% of the damage, minus damage | 0.20 | 0.95 | bonus % 40 → 65 |
 | Vow of Fasting | white | damage minus healing lost (60 a minute healed besides regen) | 1.90 | 1.00 | damage % 22 → 13 |
-| Vow of Precision | white | crit chance and crit damage minus damage | 0.95 | 0.93 | crit_chance 14 → 15; crit_mult 0.25 → 0.15 |
+| Vow of Precision | white | damage x crit multiplied, from a crit of 200% | 0.81 | 0.81 | a later copy adds crit_mult 0.05 (was 0.25) and damage -7% (was -8%) |
 | Glass Oath | green | damage minus health | 2.50 | 2.50 | same |
 | Blood Debt | green | lifesteal of 1500 damage minus health | 0.80 | 1.80 | lifesteal % 8 → 12; spell lifesteal % 8 → 12 |
 | Vow of Stillness | epic | bonus for 20% of the time plus the move speed it takes | 0.63 | 2.53 | bonus % 85 → 180 |
@@ -125,16 +125,23 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Vow of the Hollow | legendary | barrier (up to 4 u) minus health | 2.00 | 2.00 | same |
 | Vow of Challenge | legendary | challenges a planet x cards x the average card (1.9 u), 11 at most | 41.8 | 7.6 | wait s 30 → 240 |
 | Vow of Ecstasy | legendary | bonus while up, minus the hangover and the health it costs to fight harder | 7.7 | 7.7 | same |
-| Vow of the Arena | legendary | bonus inside, minus enemies' bonus, 60% of the time it is up | 4.3 | 7.5 | bonus % 130 → 220 |
+| Vow of the Arena | legendary | bonus minus enemies' bonus, up 12 of 20 s with the hero inside 4/5 of that: 0.48 | 5.7 | 9.1 | bonus % 130 → 200 |
 
 ## Flat damage
 
 A card's damage goes through `Combat.deal`, which multiplies it by the hero's damage percent. Item damage has `proc` 0, so
 it does not crit, does not set off "hit" cards and does not grow with attack speed or crit chance. A card's flat damage
 therefore grows only with damage percent: by the README's growth about 1, 1.8, 2.7, 3.5, 4.3 over the planets, against
-enemies' health of 1, 1.55, 2.55, 3.6, 4.9 and a hero's whole damage of 1, 4.7, 14, 33, 68. Cards that deal a share of
-the hit (Mourner's Lyre, Second Toll, Ferryman's Chain, Coin Storm) keep their full worth. Flat heals and barriers do not
-grow at all. All damage cards are priced on the first planet; the mechanic was left as it is.
+enemies' health of 1, 2.15, 6.5, 12.9, 22.8 with the pace part of the rebalance (1 to 4.9 in 0.6.0) and a hero's whole
+damage of 1, 4.7, 14, 33, 68. Against the new health a flat card keeps about a fifth of its worth on the last planet.
+Flat heals and barriers do not grow at all. All damage cards are priced on the first planet; the mechanic was left as it
+is.
+
+Cards that deal a share of the hit grow with the hero. Ferryman's Chain and Coin Storm also undo the hit's `proc`, so they
+are worth the same to every hero. Mourner's Lyre and Second Toll do not: their chance is multiplied by the hit's `proc`
+and their share is of that hit, and most of Hex's hits are gun shots of 5 with `proc` 0.125. With Hex the Lyre is worth
+about 2.1 (2.7 in the ordinary minute) and the Second Toll about 1.3 (2.0); the Toll also answers every crit, which is not
+counted.
 
 ## The rings and the three heroes
 
@@ -167,8 +174,8 @@ it now takes over one weak stack a hit instead of all five at once.
   reach as damage. A slow put again before it ends adds a stack, up to three, and each stack counts (Open Grave: 2.7
   stacks; Grave Chill: about 1.3 when two kills come close).
 - Only the first copy is priced. Later copies were checked against 1.5 of it, with numbers that grow together counted
-  together. Beggar's Crown, Point Defense (the third copy) and Vow of Precision (the second copy) were changed for it;
-  what still does not keep to it is listed below.
+  together. Beggar's Crown, Point Defense, Mourning Veil, Riveted Hide, Eggshell and Vow of Precision were changed for
+  it.
 - A card is priced without the other cards it may combine with, except where it is nothing without them (Proud Shield,
   Ill Inheritance, Sorrow Seal).
 
@@ -197,6 +204,7 @@ it now takes over one weak stack a hit instead of all five at once.
 | A value that grows by planet | counted on planet 3 |
 | A hidden chest is found | 3 times of 4 |
 | A hero with a barrier card is under a barrier | 2/3 of the time |
+| The hero is inside the Arena's ring while it lasts | 4/5 of the time |
 
 ## Cards that could not really be priced
 
@@ -209,21 +217,21 @@ it now takes over one weak stack a hit instead of all five at once.
 1. **Vow of the Hollow** (legendary) is worth 2 and no number can reach 9: the barrier counts up to 4 u and the health it
    takes is subtracted. It needs another gift or another rarity. Left as it is.
 2. **Three Knives** (epic) was worth about 13: three knives from every kill. Its damage went from 32 to 8 a knife.
-3. **Vow of Stillness** (epic) needs +180%% while standing to be worth its rarity, and **Heavy Stance** (green) takes 70%%
+3. **Vow of Stillness** (epic) needs +180% while standing to be worth its rarity, and **Heavy Stance** (green) takes 70%
    off blows while standing. Both are very strong for a hero who never moves and nothing for one who does not stand.
-4. **Rusted Key** (white) was over the price of a white card. The chest it opens now gives poorer cards (white 80%%,
-   green 14%%, epic 3.7%%; legendary unchanged).
+4. **Rusted Key** (white) was over the price of a white card. The chest it opens now gives poorer cards (white 80%,
+   green 14%, epic 3.7%; legendary unchanged).
 5. **Hungry Moons** (legendary) is now about 7.4 before its meals and eats a card once in four minutes, so about once a
-   planet; with that meal it is worth about 10. It dealt 17-49%% of the spearman's damage in bot journeys before; check
+   planet; with that meal it is worth about 10. It dealt 17-49% of the spearman's damage in bot journeys before; check
    it there again.
 6. **Coin Storm** (epic) is very sensitive to how much gold lies spare: with a full purse all the time it is near 7, with
    none it is nothing.
 7. **Grudge Ledger** (green): later copies only raise a cap that a single copy seldom reaches, so they add nearly nothing.
 8. **Rust Mite**: its `cap` value is only shown in the text, the real limit is the effect's 60 stacks. The value now says
    60 too (it said 40).
-9. **Traitor's Ring**: its `bonus` value (200%%) is read by nothing; a turned enemy gets the +300%% of the "risen" effect.
+9. **Traitor's Ring**: its `bonus` value (200%) is read by nothing; a turned enemy gets the +300% of the "risen" effect.
 10. **Vow of the Challenge** (legendary) was worth about 40: a challenge every 30 s. It now rests 240 s, about two a planet.
 11. **Open Grave** (epic) was worth about 9, more than half of it the slow that stacks: a grave now opens once in 18 s.
-12. **Later copies over 1.5 of the first.** Mourning Veil: the second copy adds 2 of the first and the third 6 (by the
-    share of a blow prevented each adds the same). Riveted Hide: 1.6. Vow of Precision: the third copy adds 2, since crit
-    chance and crit damage multiply. Keeping them to 1.5 needs a change of mechanic or a first copy under its price.
+12. **Later copies held low.** Mourning Veil, Riveted Hide and Eggshell add less with a later copy than with the first
+    (Eggshell's copies only shorten its rest), so they no longer stack as the other cards do; the test that asks for it
+    lets these three pass. Vow of Precision: from the sixth copy on each one takes more than it gives.
