@@ -76,7 +76,7 @@ const AIR := {
 }
 
 ## Who lives here: what runs in the open and what strikes from far off.
-const FAUNA := {"spider": 0.5, "wisp": 0.113, "golem": 0.06}
+const FAUNA := {"spider": 0.6, "wisp": 0.113, "golem": 0.06}
 
 const AMBIENCE := ["planet", "salt_wind", "salt_creak", "height", "ruins", "border", "stone", "collapse", "howl"]
 const LIFE := ["farwing", "salt_dust", "ash"]

@@ -84,12 +84,12 @@ func _register_looks() -> void:
 
 func _register_attacks() -> void:
 	# One shell into the ground under the nearest player: warned by the circle and the whistle.
-	api.enemy_attack({"id": "army_lob", "shape": "circle", "at": "target", "radius": 3.0, "damage": 18.0,
+	api.enemy_attack({"id": "army_lob", "shape": "circle", "at": "target", "radius": 3.0, "damage": 22.0,
 		"windup": 1.7, "cooldown": 4.5, "recover": 0.5, "warn_sound": "army_lob", "hit_sound": "army_shell_hit",
 		"lob": "army_shell", "mark": "scorch"})
 	# Down onto where a player stands, and low for a moment after: the time to hit it.
-	api.enemy_attack({"id": "army_dive", "shape": "dive", "radius": 2.2, "damage": 14.0, "windup": 1.0,
-		"duration": 0.45, "recover": 1.2, "cooldown": 5.0, "knock": 4.0, "warn_sound": "army_dive"})
+	api.enemy_attack({"id": "army_dive", "shape": "dive", "radius": 2.2, "damage": 22.0, "windup": 1.0,
+		"duration": 0.45, "recover": 1.2, "cooldown": 4.0, "knock": 4.0, "warn_sound": "army_dive"})
 
 
 func _register_enemies() -> void:
@@ -131,10 +131,10 @@ func _register_enemies() -> void:
 		"radius": 0.6,
 		"height": 1.5,
 		"hop": 1.0,  # over the small in its way
-		"cost": 48.0,
-		"gold": 12.0,
+		"cost": 40.0,
+		"gold": 10.0,
 		"min_difficulty": 2.0,
-		"weight": 0.083,
+		"weight": 0.1,
 		"color": HOT,
 		"preferred_range": MORTAR_FAR,
 		"model": "models/army_mortar.glb",
@@ -173,7 +173,7 @@ func _register_enemies() -> void:
 	api.enemy({
 		"id": "army_stinger",
 		"faction": FACTION,
-		"health": 50.0,
+		"health": 55.0,
 		"speed": 6.0,
 		"damage": 10.0,
 		"attack_range": 1.5,

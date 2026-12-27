@@ -51,7 +51,7 @@ func register() -> void:
 	_register_looks()
 	_register_attacks()
 	_register_enemies()
-	api.fauna("frozen_reach", {HAMMER: 0.3, BLADES: 0.35})
+	api.fauna("frozen_reach", {HAMMER: 0.3, BLADES: 0.4})
 	# The planet's boss comes with its creatures, in a file of its own.
 	Knight.new(api).register()
 
@@ -122,8 +122,8 @@ func _register_enemies() -> void:
 		"attack_cooldown": 1.2,
 		"radius": 0.6,
 		"height": 2.1,
-		"cost": 16.0,
-		"gold": 12.0,
+		"cost": 14.0,
+		"gold": 11.0,
 		"min_difficulty": 1.3,
 		"weight": 0.0,
 		"color": ICE,

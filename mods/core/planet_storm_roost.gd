@@ -65,7 +65,7 @@ const AIR := {
 }
 
 ## Who lives here: the flyers that keep the eggs warm, the spiders in the litter of the nests and a few of stone.
-const FAUNA := {"wisp": 0.33, "spider": 0.8, "golem": 0.13}
+const FAUNA := {"wisp": 0.24, "spider": 1.5, "golem": 0.07}
 
 ## What is heard and what moves: wind over the shelves, thunder from under them, stone giving way far off; feathers
 ## and down on the wind, and nothing of the first planet's meadow.
