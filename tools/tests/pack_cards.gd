@@ -156,12 +156,12 @@ func _check_more_bastion() -> void:
 	_enemy(Vector3(-2.0, 0.0, 0.0))
 	_enemy(Vector3(0.0, 0.0, 30.0))
 	_wait(0.5)
-	_check("rally_drum: +4% for each of the two about", _hit(_p, foe, 100.0, 0.0) / plain, 1.08, 0.001)
+	_check("rally_drum: +8% for each of the two about", _hit(_p, foe, 100.0, 0.0) / plain, 1.16, 0.001)
 
 	_give(_p, {"iron_rations": 1})
 	_p.hp = 30.0
 	_open_chest(_p)
-	_check("iron_rations: a find heals and wards", [_p.hp, Barriers.amount(_world, _ref(_p), "any")], [70.0, 20.0])
+	_check("iron_rations: a find heals and wards", [_p.hp, Barriers.amount(_world, _ref(_p), "any")], [45.0, 10.0])
 
 	_give(_p, {"proud_shield": 1})
 	_check("proud_shield: nothing without a barrier", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
@@ -174,10 +174,10 @@ func _check_more_bastion() -> void:
 	var walking := _struck(_p, foe, 20.0)
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("heavy_stance: a fifth less for who stands", _struck(_p, foe, 20.0) / walking, 0.8, 0.001)
+	_check("heavy_stance: seven tenths less for who stands", _struck(_p, foe, 20.0) / walking, 0.3, 0.001)
 	_give(_p, {"heavy_stance": 9})
 	_wait(1.5)
-	_check("... three fifths at most", _struck(_p, foe, 20.0) / walking, 0.4, 0.001)
+	_check("... four fifths at most", _struck(_p, foe, 20.0) / walking, 0.2, 0.001)
 
 	_give(_p, {"citadel": 1})
 	_cure(foe)

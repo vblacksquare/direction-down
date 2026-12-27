@@ -221,7 +221,7 @@ func _check_bastion() -> void:
 	for i in 3:
 		hurts.append(_struck(p, foe, 20.0) > 0.0)
 	_check("safe_shell: a blow a copy comes to nothing", hurts, [false, false, true])
-	_wait(12.1)
+	_wait(30.1)
 	_check("... and it is whole again later", _struck(p, foe, 20.0), 0.0)
 	_check("... it does not stop poison", _dot(p, foe) > 0.0, true)
 
@@ -244,15 +244,15 @@ func _check_bastion() -> void:
 	_struck(p, foe, 30.0)
 	p.hp = 40.0
 	_wait(2.1)
-	_check("second_breath: 10 health two seconds after", p.hp, 50.0, 0.01)
+	_check("second_breath: 15 health two seconds after", p.hp, 55.0, 0.01)
 
 	_give(p, {"grudge_ledger": 1})
 	_struck(p, foe, 10.0)
 	var taken: float = p.stats.max_health - p.hp
 	before = _hp(foe)
 	var dealt := _hit(p, foe, 1.0, 1.0)
-	_check("grudge_ledger: the next blow pays three times what was taken",
-		before - _hp(foe) - dealt, taken * 3.0 * _through(foe), 0.5)
+	_check("grudge_ledger: the next blow pays nine times what was taken",
+		before - _hp(foe) - dealt, taken * 9.0 * _through(foe), 0.5)
 	before = _hp(foe)
 	dealt = _hit(p, foe, 1.0, 1.0)
 	_check("... once", before - _hp(foe) - dealt, 0.0, 0.05)
@@ -283,7 +283,8 @@ func _check_bastion() -> void:
 	_give(p, {"storm_ring": 1})
 	before = _hp(foe)
 	_wait(2.0)
-	_check("storm_ring: lightning twice a second", (before - _hp(foe)) / 12.0 >= 3.0, true)
+	var zaps := roundi((before - _hp(foe)) / (9.0 * _resisted(foe)))
+	_check("storm_ring: lightning once a second", zaps >= 2 and zaps <= 3, true)
 	_clear()
 
 

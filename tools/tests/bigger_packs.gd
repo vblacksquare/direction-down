@@ -467,8 +467,8 @@ func _check_bastion() -> void:
 	var whole := _struck(_p, foe, 20.0)
 	var weak := _struck(_p, foe, 2.0)
 	_give(_p, {"rivet_hide": 1})
-	_check("rivet_hide: two off a blow, half of it at most", [snappedf(whole - _struck(_p, foe, 20.0), 0.1), snappedf(_struck(_p, foe, 2.0) / weak, 0.01)],
-		[2.0, 0.5])
+	_check("rivet_hide: one and a half off a blow, half of it at most", [snappedf(whole - _struck(_p, foe, 20.0), 0.1), snappedf(_struck(_p, foe, 2.0) / weak, 0.01)],
+		[1.5, 0.5])
 
 	_give(_p, {"brickwork": 1})
 	for i in 40:
@@ -481,7 +481,7 @@ func _check_bastion() -> void:
 	_wait(0.5)
 	_check("oath_banner: not at once", _sent("banner"), 0)
 	_wait(1.0)
-	_check("... then it stands and helps", [_sent("banner"), _own(_p, "oath")], [1, 22])
+	_check("... then it stands and helps", [_sent("banner"), _own(_p, "oath")], [1, 30])
 	_p.position += Vector3(20.0, 0.0, 0.0)
 	_step(1.2)
 	_check("... only near it", _own(_p, "oath"), 0)
@@ -510,7 +510,7 @@ func _check_bastion() -> void:
 	before = _hp(foe)
 	_tick(16)
 	_check("point_defense: two shots go first", [_world.projectiles.hostile_near(_ref(_p), _p.position, 30.0, 9).size(), _hp(foe)], [0, before])
-	_wait(0.6)
+	_wait(1.6)
 	_check("... then who might fire", before - _hp(foe) > _number("point_defense", "damage") * 0.8 * _resisted(foe), true)
 
 	_give(_p, {"stone_guard": 1})
@@ -518,8 +518,8 @@ func _check_bastion() -> void:
 	_check("stone_guard: one golem of the owner's side", _ghosts().size(), 1)
 	_struck(_p, foe, 1.0)
 	_check("... not two", _ghosts().size(), 1)
-	_wait(25.5)
-	_check("... for twenty five seconds", _ghosts().size(), 0)
+	_wait(45.5)
+	_check("... for forty five seconds", _ghosts().size(), 0)
 
 	foe = _enemy(Vector3(0.0, 0.0, 4.0))
 	_give(_p, {"waxed_cloak": 1})
