@@ -27,9 +27,24 @@ Bonuses of different kinds multiply, so a mix is worth more than its cards one b
 the best mix of 16 (6 + 5 + 5) gives 3900. That is as it should be, a good combination is the player's gain: cards are not
 weakened for it, and it changes no price. Prices are counted with cards of one kind, 150 each.
 
-A card of another rarity is worth several base ones: a green one 2 and an epic one 3, as the base pack is built, and a
-legendary one (`red`) 9. The nine is a working figure: with it a base card costs about the same in all three chests, 18 to
-20 gold.
+A card of another rarity is worth several base ones:
+
+| Rarity | Value | Damage a minute |
+|---|---|---|
+| Base (`white`) | 1 | 150 |
+| Green (`green`) | 2 | 300 |
+| Epic (`epic`) | 3 | 450 |
+| Legendary (`red`) | 9 | 1350 |
+
+Green and epic are as the base pack is built. The nine comes from the chests: with it a unit costs nearly the same in all
+three, 19.2, 18.2 and 20.0 gold (a small chest holds 1.30 units for 25 gold, a large one 2.75 for 50, a rare one 5.00 for
+100). This is what a card of the rarity should be worth. In 0.6.0 two things do not keep to it:
+
+- **Stat cards of the base pack** give less: a green one 1.8 on average, an epic one 2.1 and a legendary one 7.3 (Kinetic
+  Heart 5.1, Mirror Nerves 6.7, Hundred Faces 7.5 with 16 different cards, Heavy Blood 9.8). Luck and the extra jump are
+  left out, no base card has them.
+- **The terminal** asks 30, 65, 100 and 150 gold, which is 30, 32.5, 33.3 and 16.7 a unit: a legendary card is sold there
+  at about half its price, which would be 290.
 
 ## 3. Damage without an area
 
@@ -78,7 +93,7 @@ An ability that deals damage of its own and puts an effect as well is worth both
 An effect or an ability that deals no damage and has no equivalent among the cards, base or other, is worth 1 legendary
 card.
 
-Ruda's flight, Hex's walking on walls and its leap are such: no card gives any of them.
+Ruda's flight, Hex's walking on walls and its leap, and Navij's dash are such: no card gives any of them.
 
 ## 6. An area or a chain
 
@@ -105,16 +120,45 @@ From 2.5 m on the last row is about 1.5 + ln(radius).
 In a chain enemy number k is there in one case out of k as well, and a hit for a part of the damage counts as that part.
 Navij's lightning jumps to three more enemies for half the damage: 1 + (1/2 + 1/3 + 1/4) / 2 = 1.54.
 
-A shot that goes through everybody in a straight line meets those of the same crowd who stand on a line through its middle.
-That is 2.07 enemies, at any length from 15 m on, for the far places are seldom taken: (1 + 2.07) / 2 = 1.54.
+### A shot that goes through enemies
+
+It is counted as an area, only its places lie on one straight line through the middle of the crowd. Each of them is taken
+as often as in a circle, and that depends on how far it is from the middle:
+
+| Distance from the middle, m | 0.8 | 1.6 | 2.4 | 3.2 | 4 |
+|---|---|---|---|---|---|
+| Somebody stands there | 32% | 9% | 4% | 2% | 1% |
+
+There are two places at every distance, before the middle and behind it. A shot that goes through everybody, as Hex's rail
+does, meets 2.07 enemies on average, at any length from 15 m on, for the far places are seldom taken:
+(1 + 2.07) / 2 = 1.54.
+
+A shot that goes on only through what it kills, as Navij's spear does, gets to a place only when one hit was enough for
+everybody before it. With d for the share of enemies that die from one hit, and q for how often a place is taken (1 for
+the middle):
+
+    crowd = (1 - product of (1 - (1 - d) * q) over the places) / (1 - d)
+
+| Die from one hit, d | 0 | 25% | 50% | 75% | 100% |
+|---|---|---|---|---|---|
+| Crowd | 1.00 | 1.19 | 1.43 | 1.72 | 2.07 |
+| (1 + crowd) / 2 | 1.00 | 1.10 | 1.21 | 1.36 | 1.54 |
+
+d is counted by the health the enemies are made with, before the difficulty adds to it, and by how often each kind comes.
+The spear's 60 damage kills 49% of those who come to the ten planets of 0.6.0: spiders, imps, hoppers, wisps, stingers and
+locusts. Its own blow decides whether it flies on; the lightning of a full charge comes after that.
+
+### Abilities counted so far
 
 | Ability | On one enemy | (1 + crowd) / 2 | Value |
 |---|---|---|---|
 | Ruda's fire, 10 m | 628 DPM, the burning in it: 4.19 | 3.83 | 16.0 |
 | Navij's lightning | 520 DPM: 3.47 | 1.27 | 4.4 |
 | Hex's rail | 770 DPM: 5.13 | 1.54 | 7.9 |
+| Navij's spear, 14 full charges a minute | 840 DPM of the spear: 5.6 | 1.21 | 6.8 |
+| and the lightning of its charge | 560 DPM: 3.73 | 1.27 | 4.7 |
 
-The DPM is measured in 0.6.0.
+The DPM of the fire and the lightning is measured in 0.6.0, that of the rail and the spear is calculated from its numbers.
 
 "One case out of k" is an assumption, the simplest one there is; if areas come out too dear or too cheap, this is what to
 change. It is of the order the game's rules give: by the director's income the waves of the first planet grow from 4
@@ -125,6 +169,26 @@ enemies to 11, so that 2 to 6 are alive on average while a wave is being killed,
 A hero is worth the sum of its abilities and passives, each by the rules above, and of its body, counted from the reference
 in base cards: 25 health, 0.7 m/s (14% of an ordinary hero's 5 m/s) or 1.2 m of jump is 1, and so is 1 health a second (the
 archived `nanobots`). Mana is not counted: it is in the DPM of what it pays for. The numbers are those of 0.6.0.
+
+| | Navij | Ruda | Hex |
+|---|---|---|---|
+| **All** | **64.9** | **66.8** | **102.4** |
+| of it damage | 24.2 | 25.0 | 47.6 |
+| damage on a lone enemy | 13.6 | 10.6 | 37.0 |
+
+| Navij | How it is counted | Value |
+|---|---|---|
+| Ghost grasp, 14 m, 3 a minute | a hold is a stun: 2 * 4.18 = 8.4; one spear each time goes through all in the fist 3.6 | 11.9 |
+| Spear | see 6 | 11.5 |
+| Dash | no such card | 9 |
+| Mana the spear brings back | 6 for every enemy hit: 3 more lightnings on a lone enemy, 21 more in a crowd | 4.7 |
+| Lightning | see 6 | 4.4 |
+| Sprint | 50% more speed, 2.5 m/s | 3.6 |
+| Ghostliness | see 4; the grasp puts the same stacks, and they are paid for once | 3 |
+| Ghost tide | 7.3 with full mana; half of it is there on average over the minute, which leaves 29% | 2.1 |
+| Slide | 2.6 m won in every 2.9 s of jumping and sliding, 0.9 m/s | 1.3 |
+| Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1, a jump of 1.5 m 1.25 | 13.4 |
+| **All** | | **64.9** |
 
 | Ruda | How it is counted | Value |
 |---|---|---|
