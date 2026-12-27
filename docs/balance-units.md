@@ -74,28 +74,35 @@ Ruda's flight and Hex's walking on walls are such: no card gives either.
 ## 6. An area or a chain
 
 An ability whose damage or effect takes an area or runs along a chain is worth what it is worth on one enemy (3 and 4),
-times the mean of its use on 1 enemy and on 10:
+times the mean of its use on a lone enemy and on a crowd:
 
-    value = value on one enemy * (1 + enemies hit out of 10) / 2
+    value = value on one enemy * (1 + crowd) / 2
 
-- **An area** hits as many of the ten as fit into its circle: the whole cells of 0.8 m in it (see 1), with one of them in
-  the middle. A cell that is only partly inside does not count. If all ten fit, it is (1 + 10) / 2 = 5.5.
-- **A chain** hits the first enemy and those it jumps to, and one hit for half the damage counts as half an enemy. Navij's
-  lightning jumps to three more for half the damage: (1 + 2.5) / 2 = 1.75.
+The crowd is the number of enemies the ability hits there on average. How many fit into the area does not tell it, because
+an area is hardly ever full: the farther a place is from the middle, the rarer somebody stands in it. The places are the
+cells of the reference (0.8 m, see 1) that lie wholly inside the circle, one of them in the middle. They are numbered from
+the middle, and place k is taken in one case out of k:
 
-| Ability | On one enemy | Mean of 1 and 10 | Value |
-|---|---|---|---|
-| Ruda's fire | 628 DPM and burning: 4.2 + 1 = 5.2 | 5.5 | 28.5 |
-| Navij's lightning | 520 DPM: 3.5 | 1.75 | 6.1 |
-
-Measured in 0.6.0, a minute on 1 enemy and a minute on 10: the fire deals 628 and 6264, the lightning 520 and 1300.
-
-How many enemies fit into a circle:
+    crowd = 1 + 1/2 + 1/3 + ... + 1/N
 
 | Radius, m | 1 | 1.5 | 2 | 2.5 | 3 | 5 | 7 | 10 | 14 | 18 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Whole cells | 1 | 5 | 9 | 21 | 29 | 97 | 213 | 437 | 885 | 1489 |
-| Mean of 1 and 10 | 1 | 3 | 5 | 5.5 | 5.5 | 5.5 | 5.5 | 5.5 | 5.5 | 5.5 |
+| Places, N | 1 | 5 | 9 | 21 | 29 | 97 | 213 | 437 | 885 | 1489 |
+| Crowd | 1.00 | 2.28 | 2.83 | 3.65 | 3.96 | 5.16 | 5.94 | 6.66 | 7.36 | 7.88 |
+| (1 + crowd) / 2 | 1.00 | 1.64 | 1.91 | 2.32 | 2.48 | 3.08 | 3.47 | 3.83 | 4.18 | 4.44 |
 
-All ten fit from 2.1 m on. A real crowd stands as close: of 30 spiders round a hero who does not move, 18 are within 2.5 m
-of him (0.6.0).
+From 2.5 m on the last row is about 1.5 + ln(radius).
+
+In a chain enemy number k is there in one case out of k as well, and a hit for a part of the damage counts as that part.
+Navij's lightning jumps to three more enemies for half the damage: 1 + (1/2 + 1/3 + 1/4) / 2 = 1.54.
+
+| Ability | On one enemy | (1 + crowd) / 2 | Value |
+|---|---|---|---|
+| Ruda's fire, 10 m | 628 DPM and burning: 4.19 + 1 = 5.19 | 3.83 | 19.9 |
+| Navij's lightning | 520 DPM: 3.47 | 1.27 | 4.4 |
+
+The DPM is measured in 0.6.0.
+
+"One case out of k" is an assumption, the simplest one there is; if areas come out too dear or too cheap, this is what to
+change. It is of the order the game's rules give: by the director's income the waves of the first planet grow from 4
+enemies to 11, so that 2 to 6 are alive on average while a wave is being killed, and a circle of 5 to 10 m gives 5 to 7.
