@@ -267,7 +267,7 @@ func _check_healing() -> void:
 	_heals.clear()
 	_world.set_modifier(me, "vamp", {"lifesteal": 100.0})
 	p.hp = 10.0
-	var drained := Combat.deal(_world, me, _enemy(), 2.0, "pure", 1.0, {"sure": false})
+	var drained := Combat.deal(_world, me, _enemy(), 1.0, "pure", 1.0, {"sure": false})
 	_check("... and lifesteal", [p.hp, _heals], [10.0 + drained.amount * 2.0, [["lifesteal", "player", 1]]])
 	_world.set_modifier(me, "vamp", {})
 	_heals.clear()

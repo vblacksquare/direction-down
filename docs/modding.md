@@ -866,7 +866,7 @@ place that does something; `ZoneAim.dress(mark, color, radius, strength)` change
 `damage_pct` and crits (attacks only), `damage.before`, evasion (physical attacks only), armor or
 `magic_resist` (`pure` ignores both), barriers, health, lifesteal (`lifesteal` for attacks,
 `spell_lifesteal` for any other damage), `damage.after`. Since API 1.32 lifesteal brings a hero, or an ally, at most
-`lifesteal_cap` percent of full health a second (3; 0: no end), before `heal.before` sees it.
+`lifesteal_cap` percent of full health a second (2; 0: no end), before `heal.before` sees it.
 
 A barrier soaks up damage before health. Each body has three pools: `physical` and `magical` take only
 their own type, `any` takes every type, pure included; a hit goes to its own pool first, then to `any`.
@@ -4326,7 +4326,7 @@ console's stay. A value outside the limits is kept within them.
 | `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys; 0: not at all (since API 1.30) |
 | `gold_to_xp` | 0.3 | 0-100 | Experience one leftover gold is worth at difficulty 1 as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
 | `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
-| `lifesteal_cap` | 3 | 0-100 | Lifesteal brings a hero, or an ally, at most this percent of full health a second, attacks and the rest together; 0: no end (since API 1.32) |
+| `lifesteal_cap` | 2 | 0-100 | Lifesteal brings a hero, or an ally, at most this percent of full health a second, attacks and the rest together; 0: no end (since API 1.32) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |

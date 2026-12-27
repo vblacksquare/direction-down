@@ -143,12 +143,12 @@ func _check_lifesteal() -> void:
 	Dials.reset_rule("lifesteal_cap")
 	a.hp = 50.0
 	Combat.deal(_world, _ref(a), e, 20.0, "physical")
-	_check("lifesteal has an end a second", a.hp, 53.0, 0.001)
+	_check("lifesteal has an end a second", a.hp, 52.0, 0.001)
 	Combat.deal(_world, _ref(a), e, 20.0, "magical", 0.0)
-	_check("... for both kinds together", a.hp, 53.0, 0.001)
+	_check("... for both kinds together", a.hp, 52.0, 0.001)
 	_world.run_time += 1.0
 	Combat.deal(_world, _ref(a), e, 20.0, "physical")
-	_check("... which fills up again", a.hp, 56.0, 0.001)
+	_check("... which fills up again", a.hp, 54.0, 0.001)
 	_world.run_time -= 1.0
 
 

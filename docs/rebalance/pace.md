@@ -17,7 +17,7 @@ arithmetic: nothing was played, run or tested.** Numbers are for a solo hero of 
 | Terminal: price of the legendary card | 150 | 290 |
 | Terminal and altar of chance | did not follow the purchases | +2% per chest bought |
 | Altar of chance: first try, and each next one | 17, ×1.4 | 12, ×1.2 |
-| Lifesteal of a hero or an ally | no end | 3% of full health a second (`lifesteal_cap`) |
+| Lifesteal of a hero or an ally | no end | 2% of full health a second (`lifesteal_cap`) |
 | Experience for the first level (`xp_first`; every further level is a share of it) | 30 | 21 |
 | Guards of the altar of challenge, the storm clutches' brood | 1 + 0.4 (d − 1) health | as any enemy |
 
@@ -133,20 +133,28 @@ of 8 minutes and 10 / 10 / 6 / 7 / 5 on planets of 6 (at most ten a planet).
 
 ## Lifesteal
 
-Lifesteal takes its share of the whole hit, overkill included, and hits grow 16 to 80 times over a run, health 2 to 3
-times. `lifesteal_cap` (3% of full health a second, 0: no end) holds what returns to a hero or an ally; both kinds
-together. A first Leech Filter at the start is under it (8% of 1500 damage a minute is 2 health a second).
+Lifesteal takes its share of the whole hit, overkill included, and hits grow 16 to 80 times over planets 3 to 5, health 2
+to 3 times. `lifesteal_cap` (2% of full health a second, 0: no end) holds what returns to a hero or an ally; both kinds
+together, with no more than a second's worth saved up.
 
 | Planet | 1 | 3 | 5 |
 |---|---|---|---|
 | Full health of the hero counted | 100 | 200 | 300 |
 | One Leech Filter, no cap, health a minute | 120 | about 1900 | about 10000 |
-| The same, at most, with the cap | 120 | 360 | 540 |
+| With the cap, on a target all the time | 120 | 240 | 360 |
+| With the cap, on a target 60% of the time | 72 | 144 | 216 |
 | Lost a minute before healing (6 to 8 minute planets) | 32 | 60–68 | 220–290 |
 
-**The cap does not make a leech owner mortal on average**: 3% a second is 180% of health a minute. It stops a full heal
-between two blows (33 s from nothing to full). To bite on average it would have to be near 1% a second, which also cuts
-the first copy on planet 1.
+So on planet 5 one green card about matches what is taken or falls short of it; on planet 3 it still gives twice as much.
+
+A first Leech Filter (8% of 1500 damage a minute, 2 health a second) is whole only if the damage flows evenly: a hero who
+is on a target 60% of the time deals it at 3.3 health a second of lifesteal and gets 72 of the 120.
+
+**What this does to the other cards, for a hero of 100 health** (none of them was changed): anything above 8% gives the
+same as 8% at base numbers. Blood Circuit (`blood_circuit`, epic, 12%) is then worth the 2 units of a green card, not the
+3 it was priced at, below the epic's 2.4–3.8, until the hero has 150 health (about planet 2), where it is whole again.
+Blood Debt (`vow_blood`, green, 12% and −30 health) has a cap of 1.4 health a second at first: about 0.2 units, not 1.8.
+A second lifesteal card adds nothing until health grows.
 
 ## The four difficulties
 
@@ -209,7 +217,7 @@ Counted in [bosses.md](bosses.md).
    count.
 6. The terminal is about 60% dearer a unit than a chest at the start of a run, beyond the 30% asked for until about the
    twentieth chest: call it the price of choosing, or lower it.
-7. Lifesteal: see its section. 1% a second in place of 3% if a leech owner should be able to die.
+7. Lifesteal: see its section. Blood Circuit and Blood Debt are under their price while health is low.
 8. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.5, not 0.5 (d − 1): set the power to 1 for the old line.
 9. The mod API is 1.32 now, for `price_follows` and the four new rules.
 10. Extra sources (free and paid) bring some 15 units a planet beyond the 40 counted; if heroes grow too fast, look
