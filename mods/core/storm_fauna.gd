@@ -42,7 +42,7 @@ func register() -> void:
 	_register_attacks()
 	_register_enemies()
 	api.on("damage.after", _on_hit)
-	api.fauna("storm_roost", {"storm_moth": 0.2})
+	api.fauna("storm_roost", {"storm_moth": 0.27})
 	_boss = Windborne.new(api)
 	_boss.register()
 
@@ -66,8 +66,8 @@ func _takes(path: String, count: int) -> Array:
 func _register_attacks() -> void:
 	api.vfx({"id": "storm_warm", "play": StormFx.warm})
 	# Down out of the clouds on where the target stood: jumping is no answer, a step aside is.
-	api.enemy_attack({"id": "storm_call", "shape": "circle", "at": "target", "radius": 2.6, "damage": 22.0,
-		"damage_type": "magical", "windup": 1.6, "cooldown": 6.5, "recover": 0.8, "max_range": CALL_FAR,
+	api.enemy_attack({"id": "storm_call", "shape": "circle", "at": "target", "radius": 2.6, "damage": 30.0,
+		"damage_type": "magical", "windup": 1.6, "cooldown": 6.0, "recover": 0.8, "max_range": CALL_FAR,
 		"reach_up": 14.0, "anim": "call", "warn_sound": "storm_gather", "hit_sound": "storm_strike", "mark": "scorch",
 		"warn_view": StormFx.calling, "strike_view": StormFx.bolt})
 
@@ -76,7 +76,7 @@ func _register_enemies() -> void:
 	api.enemy({
 		"id": "storm_moth",
 		"faction": Fauna.FACTION,
-		"health": 80.0,
+		"health": 90.0,
 		"speed": 4.2,
 		# The staff, swept at whoever walks up to it.
 		"damage": 9.0,
@@ -87,8 +87,8 @@ func _register_enemies() -> void:
 		"radius": 0.6,
 		# The top of its staff and feelers; the body itself is some two metres.
 		"height": 2.7,
-		"cost": 54.0,
-		"gold": 13.0,
+		"cost": 40.0,
+		"gold": 10.0,
 		"min_difficulty": 1.5,
 		"weight": 0.0,
 		"color": AMBER,
