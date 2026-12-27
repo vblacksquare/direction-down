@@ -60,7 +60,7 @@ func _spear() -> void:
 		"reload": [2.6, -0.1, "UNIT_SECONDS", 1.8]},
 		{"weapon": {"projectile": "spear_harpoon", "charge_time": 0.0, "knock": 0.0, "lift": 0.0, "on_hit": _harpoon}})
 	# Thrown at the sky, it comes down as many.
-	Star.ability("spear", "spear_rain", {"damage": [10.0, 1.0], "count": [4.0, 1.0, "#", 18.0], "radius": [2.5, 0.0, "UNIT_METRES", 7.0],
+	Star.ability("spear", "spear_rain", {"damage": [10.0, 1.0], "count": [4.0, 1.0, "#", 18.0], "radius": [2.3, 0.0, "UNIT_METRES", 7.0],
 		"cooldown": [2.2, -0.08, "UNIT_SECONDS", 1.4]},
 		{"weapon": null, "attack": true, "hold": true, "reach": 60.0, "use": _spear_rain, "play": _swing_hard})
 	# Each click sets one more spear circling round him; the click at a full wheel throws them all.
