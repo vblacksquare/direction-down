@@ -38,7 +38,9 @@ static func register(api: ModApi) -> void:
 		{"crit_mult": 0.05, "damage_pct": -7.0})
 	# --- Green ---
 	_card(api, "vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
-	_card(api, "vow_blood", "green", {"lifesteal": 12.0, "spell_lifesteal": 12.0, "max_health": -30.0})
+	# Less health also lowers the end of lifesteal a second, so the price is small and only a third of it comes again.
+	_card(api, "vow_blood", "green", {"damage_pct": 10.0, "lifesteal": 8.0, "spell_lifesteal": 8.0, "max_health": -15.0},
+		{}, {}, {"max_health": -5.0})
 	_card(api, "vow_stillness", "epic", {"move_speed_pct": -15.0}, {"damage_bonus": _still},
 		{"bonus": [180.0, 180.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_open_wound", "green", {"crit_chance": 25.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})

@@ -69,7 +69,8 @@ func _epic() -> void:
 	_card("clear_head", "epic", {"cooldown_pct": -17.0, "mana_cost_pct": -20.0}, false)
 	_card("reaper_optics", "epic", {"crit_chance": 15.0, "lifesteal": 6.0, "spell_lifesteal": 6.0})
 	_card("executioner_eye", "epic", {"crit_chance": 15.0, "crit_mult": 1.0}, false, false, {"crit_mult": 0.1})
-	_card("blood_circuit", "epic", {"lifesteal": 12.0, "spell_lifesteal": 12.0})
+	# Lifesteal has an end a second (the rule "lifesteal_cap", a share of full health), so this one brings health too.
+	_card("blood_circuit", "epic", {"lifesteal": 10.0, "spell_lifesteal": 10.0, "max_health": 20.0})
 	_card("fate_core", "epic", {"luck": 0.7}, false)
 
 
