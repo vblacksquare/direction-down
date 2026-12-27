@@ -1277,12 +1277,13 @@ func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: 
 		fx_stacks[k] = 0
 		fx_power[k] = 0.0
 		fx_time[k] = 0.0
-	var added := mini(stacks, def.max_stacks - fx_stacks[k])
-	fx_stacks[k] += added
-	# Power is the sum over stacks; at the cap a stronger application still counts.
-	fx_power[k] += power * added
-	fx_power[k] = maxf(fx_power[k], power * fx_stacks[k])
-	fx_time[k] = maxf(fx_time[k], time)
+	var had := fx_stacks[k]
+	var added := mini(stacks, def.max_stacks - had)
+	# Power is the sum over stacks (Effects.piled).
+	if Effects.lasts(def, had, fx_power[k], stacks, power):
+		fx_time[k] = maxf(fx_time[k], time)
+	fx_power[k] = Effects.piled(def, had, fx_power[k], stacks, power)
+	fx_stacks[k] = had + added
 	fx_source[k] = source
 	_refresh_effects(i)
 	if added > 0 and not def.stats.is_empty():

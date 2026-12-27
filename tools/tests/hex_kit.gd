@@ -43,7 +43,7 @@ func _check_character() -> void:
 	_check("no sprint, no slide, no strafe", [p.stats.sprint, p.stats.slide, p.ability_state.has("dash")], [0.0, 0.0, false])
 	_check("it jumps and holds on to walls", [p.stats.jump_height > 1.0, SurfaceWalk.can(p.stats)], [true, true])
 	_check("five abilities", p.ability_state.keys(), ["twin_guns", "rail_shot", "mortar_shot", "wall_leap", "overrun"])
-	_check_near("one pace", StatBlock.compute({}, p.items).move_speed * 1.4, 7.0, 0.01)
+	_check_near("one pace", StatBlock.compute({}, p.items).move_speed * 1.2, 6.0, 0.01)
 	var other := _world._create_player(99, "Other", false, SKY)
 	_world.set_character(other, "archer")
 	_check("the others keep theirs", other.items.has("skill_slide") and other.items.has("skill_dash"), true)
@@ -57,7 +57,7 @@ func _check_guns() -> void:
 	var near := _enemy(p, 10.0)
 	p.mana = 10.0
 	_run(p, 1.0, ["twin_guns"])
-	var shots := roundi(_lost(near) / 9.0)
+	var shots := roundi(_lost(near) / 5.0)
 	_check("a burst (%d hits in a second)" % shots, shots >= 6 and shots <= 7, true)
 	_check("every hit gives mana back", p.mana > 10.0 + 0.4 * shots, true)
 	# On a wall it hits harder.
@@ -67,7 +67,7 @@ func _check_guns() -> void:
 	g[SurfaceWalk.NORMAL] = Vector3.RIGHT
 	p.motor.grip = g
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": near}, 100.0, "pure", 0.0, {})
-	_check_near("hanging it deals a quarter more", _lost(near), 125.0, 0.1)
+	_check_near("hanging it deals a twentieth more", _lost(near), 105.0, 0.1)
 
 
 func _check_rail() -> void:
@@ -78,12 +78,12 @@ func _check_rail() -> void:
 	_tick(p, ["rail_shot"])
 	_check("the turret has to come up first", _lost(line[0]), 0.0)
 	_run(p, 0.3)
-	_check("through all in line, and nobody else", line.map(_lost) + [_lost(aside)], [70.0, 70.0, 70.0, 0.0])
+	_check("through all in line, and nobody else", line.map(_lost) + [_lost(aside)], [50.0, 50.0, 50.0, 0.0])
 	_check("the others see its beam", _events("shot")[0][4], "rail_beam")
 	_check("then the guns are faster", Effects.stacks(_world, _ref(p), "overdrive"), 1)
 	_check_near("by 30%", p.attack_speed(), 1.3, 0.01)
-	_run(p, 3.2)
-	_check("for three seconds", Effects.stacks(_world, _ref(p), "overdrive"), 0)
+	_run(p, 2.2)
+	_check("for two seconds", Effects.stacks(_world, _ref(p), "overdrive"), 0)
 
 
 func _check_mortar() -> void:
@@ -101,7 +101,7 @@ func _check_mortar() -> void:
 		_world.enemies.pos[close] = at + Vector3(1.0, 0.0, 0.0)
 		if _world.projectiles.count == 0:
 			break
-	_check("it lands where it was aimed and hurts", _lost(close) > 50.0, true)
+	_check("it lands where it was aimed and hurts", _lost(close) > 25.0, true)
 	_check("and slows", Effects.stacks(_world, {"kind": "enemy", "id": close}, "slow"), 2)
 
 
@@ -134,14 +134,14 @@ func _check_ultimate() -> void:
 	_tick(p, ["overrun"])
 	_check("the legs are still up", _lost(close), 0.0)
 	_run(p, WalkerRig.SLAM_AT + 0.05)
-	_check("the blow", [_lost(close), _lost(far)], [60.0, 0.0])
+	_check("the blow", [_lost(close), _lost(far)], [30.0, 0.0])
 	_check("stuns", Effects.stacks(_world, {"kind": "enemy", "id": close}, "stun"), 1)
 	_check("the rotary turret is up", Effects.stacks(_world, _ref(p), "rotary"), 1)
 	_world.enemies.hp[close] = 1000.0
 	_run(p, 1.0, ["twin_guns"])
-	_check("it does more than the guns (%.0f in a second)" % _lost(close), _lost(close) > 110.0, true)
+	_check("it does more than the guns (%.0f in a second)" % _lost(close), _lost(close) > 35.0, true)
 	_check("and breaks armor", Effects.stacks(_world, {"kind": "enemy", "id": close}, "armor_break") >= 4, true)
-	_run(p, 6.5)
+	_run(p, 4.5)
 	_check("it goes down again", Effects.stacks(_world, _ref(p), "rotary"), 0)
 
 

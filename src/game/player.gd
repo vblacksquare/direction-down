@@ -841,10 +841,10 @@ func add_effect(e: int, time: float, stacks: int, power: float, source: int) -> 
 	var s: Array = effects.get(e, [0.0, 0, 0.0, 0])
 	if def.hurts() and _dot_timer <= 0.0:
 		_dot_timer = Effects.TICK
-	var added := mini(stacks, def.max_stacks - int(s[1]))
-	s[1] += added
-	s[2] = maxf(s[2] + power * added, power * s[1])
-	s[0] = maxf(s[0], time)
+	if Effects.lasts(def, s[1], s[2], stacks, power):
+		s[0] = maxf(s[0], time)
+	s[2] = Effects.piled(def, s[1], s[2], stacks, power)
+	s[1] += mini(stacks, def.max_stacks - int(s[1]))
 	s[3] = source
 	effects[e] = s
 	_sync_motor_effects()

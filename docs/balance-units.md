@@ -59,7 +59,7 @@ burst, so that cooldowns, reloads and mana limit the ability as they do in the g
 
 | Ability | Damage of a hit | Hits a minute | DPM | Value |
 |---|---|---|---|---|
-| Hex's guns | 9 | 360 | 3240 | 21.6 |
+| Hex's guns | 5 | 360 | 1800 | 12.0 |
 
 Count the hits in whole server ticks of 1/60 s. The guns' cooldown of 0.15 s would make 400 of them, but they fire once in
 10 ticks, which makes 360 (measured in 0.6.0).
@@ -85,7 +85,7 @@ An ability that deals damage of its own and puts an effect as well is worth both
 
 | Ability | Effect | The same in base cards | Value |
 |---|---|---|---|
-| Hex's overdrive | +30% attack speed, the whole minute | 3 of 10% attack speed | 3 |
+| Hex's overdrive | +30% attack speed, 36 s of the minute (18 shots of 2 s) | 3 of 10% attack speed, 60% of the time | 1.8 |
 | Navij's ghostliness | -30% physical resistance of the enemy from the third hit on | 3 of 10% damage | 3 |
 
 ## 5. No damage and no card like it
@@ -152,13 +152,14 @@ locusts. Its own blow decides whether it flies on; the lightning of a full charg
 
 | Ability | On one enemy | (1 + crowd) / 2 | Value |
 |---|---|---|---|
-| Ruda's fire, 10 m | 628 DPM, the burning in it: 4.19 | 3.83 | 16.0 |
+| Ruda's fire, 10 m | 320 DPM, the burning in it: 2.13 | 3.83 | 8.2 |
 | Navij's lightning | 520 DPM: 3.47 | 1.27 | 4.4 |
-| Hex's rail | 770 DPM: 5.13 | 1.54 | 7.9 |
+| Hex's rail | 550 DPM: 3.67 | 1.54 | 5.6 |
 | Navij's spear, 14 full charges a minute | 840 DPM of the spear: 5.6 | 1.21 | 6.8 |
 | and the lightning of its charge | 560 DPM: 3.73 | 1.27 | 4.7 |
 
-The DPM of the fire and the lightning is measured in 0.6.0, that of the rail and the spear is calculated from its numbers.
+The DPM of the lightning is measured in 0.6.0, that of the fire, the rail and the spear is calculated from their numbers
+(the fire goes off 16 times a minute, as measured in 0.6.0).
 
 "One case out of k" is an assumption, the simplest one there is; if areas come out too dear or too cheap, this is what to
 change. It is of the order the game's rules give: by the director's income the waves of the first planet grow from 4
@@ -168,13 +169,14 @@ enemies to 11, so that 2 to 6 are alive on average while a wave is being killed,
 
 A hero is worth the sum of its abilities and passives, each by the rules above, and of its body, counted from the reference
 in base cards: 25 health, 0.7 m/s (14% of an ordinary hero's 5 m/s) or 1.2 m of jump is 1, and so is 1 health a second (the
-archived `nanobots`). Mana is not counted: it is in the DPM of what it pays for. The numbers are those of 0.6.0.
+archived `nanobots`). Mana is not counted: it is in the DPM of what it pays for. The numbers are those of the rebalance
+of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 
 | | Navij | Ruda | Hex |
 |---|---|---|---|
-| **All** | **64.9** | **66.8** | **102.4** |
-| of it damage | 24.2 | 25.0 | 47.6 |
-| damage on a lone enemy | 13.6 | 10.6 | 37.0 |
+| **All** | **64.9** | **66.6** | **68.9** |
+| of it damage | 24.2 | 25.8 | 23.6 |
+| damage on a lone enemy | 13.6 | 11.8 | 17.9 |
 
 | Navij | How it is counted | Value |
 |---|---|---|
@@ -192,29 +194,29 @@ archived `nanobots`). Mana is not counted: it is in the DPM of what it pays for.
 
 | Ruda | How it is counted | Value |
 |---|---|---|
-| Fire | see 6 | 16.0 |
-| Defilement | 4.67 stacks on average: 47% less magic resistance is 4.7, 70% less speed 5.0 | 9.7 |
+| Fire | see 6 | 8.2 |
+| Defilement | 4.67 stacks on average: 47% less magic resistance is 4.7, 56% less speed 4.0 | 8.7 |
 | Flight | no such card | 9 |
 | Field that slows shots | the nearest card, `point_defense`, is legendary | 9 |
-| Beam | 290 mana a minute, 12 a second: 24 s of 40 damage, 967 DPM | 6.4 |
-| Sea of blood, 18 m | nothing on a lone enemy; in a crowd 8 fires a minute, 12 damage to each of 7.88: 757 DPM | 2.5 |
+| Beam | 290 mana a minute, 12 a second: 24 s of 60 damage, 1450 DPM | 9.7 |
+| Sea of blood, 18 m | nothing on a lone enemy; in a crowd 8 fires a minute, over the fire's own burning 36 damage to 6.66 and 48 to 1.22: 2390 DPM | 8.0 |
 | Hoarded mana | 16 kills in the first minute by 1.5, 12 on average; 20 mana is 1 (the archived `mana_cell`) | 0.6 |
 | Body | 100 health 4.0, 6 m/s 8.6, 1 health a second 1 | 13.5 |
-| **All** | | **66.8** |
+| **All** | | **66.6** |
 
 The hoard goes on growing, by about 1.2 a minute of fighting.
 
 | Hex | How it is counted | Value |
 |---|---|---|
-| Guns | see 3 | 21.6 |
-| Ultimate, 2 a minute | slam of 7 m with a stun: (0.8 + 2) * 3.47 = 9.7; the rotary's 1008 DPM over the guns' 6.7; 20 armor less for 22 s 1.8 | 18.3 |
-| Mortar, 5 m, 7 a minute | 420 DPM 2.8, 40% less speed and 30% less attack speed for 21 s 2.05; both * 3.08 | 14.9 |
-| Walls | no such card 9; 25% damage from up there 2.5 | 11.5 |
+| Guns | see 3 | 12.0 |
+| Ultimate, 2 a minute | slam of 5 m with a stun: (0.4 + 2) * 3.08 = 7.4; the rotary's 60 DPM over the guns' 0.4; 20 armor less for 18 s 1.5 | 9.3 |
+| Mortar, 5 m, 7 a minute | 210 DPM 1.4, 40% less speed and 30% less attack speed for 8.4 s 0.82; both * 3.08 | 6.8 |
+| Walls | no such card 9; 5% damage from up there 0.5 | 9.5 |
 | Leap | no such card | 9 |
-| Rail, 11 a minute | see 6 | 7.9 |
-| Overdrive | see 4 | 3 |
-| Body | 100 health 4.0, 7 m/s 10, 1 health a second 1, a jump of 1.5 m 1.25 | 16.2 |
-| **All** | | **102.4** |
+| Rail, 11 a minute | see 6 | 5.6 |
+| Overdrive | see 4 | 1.8 |
+| Body | 100 health 4.0, 6 m/s 8.6, 1 health a second 1, a jump of 1.5 m 1.25 | 14.8 |
+| **All** | | **68.9** |
 
-Rail, mortar and ultimate are paid from the same mana. Counted in one minute that has all of them, with the mana the guns
-bring, the sum is nearly the same: 104.6.
+Rail, mortar and ultimate are paid from the same mana. Each is counted above as if it had the starting mana to itself; the
+mana the guns bring pays for all of them together: 254 in a minute against 255.
