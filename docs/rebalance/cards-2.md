@@ -238,5 +238,5 @@ it now takes over one weak stack a hit instead of all five at once.
     (Eggshell's copies only shorten its rest), so they no longer stack as the other cards do; the test that asks for it
     lets these three pass. Vow of Precision: from the sixth copy on each one takes more than it gives.
 13. **Vow of Poverty**: the bonus holds while the gold is under a sum that grows with prices but not with the chests the
-    hero has bought, each of which makes the next 6% dearer. Late on a planet the next chest costs more than the sum, so
+    hero has bought, each of which makes the next 4% dearer. Late on a planet the next chest costs more than the sum, so
     saving for it takes the bonus away.
