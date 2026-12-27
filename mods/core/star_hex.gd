@@ -15,8 +15,8 @@ const COLD := Color(0.6, 0.88, 1.0)
 const SWAP := WalkerRig.SWAP_TIME
 
 ## The rotary (what its ultimate brings up) has no rounds for guns that are something else by now: it drives them this
-## much faster, percent.
-const DRIVEN := 80.0
+## much faster, percent: what its own rounds add to a shot of the guns'.
+const DRIVEN := (Hex.ROTARY_ROUNDS * Hex.ROTARY_DAMAGE / Hex.GUN_DAMAGE - 1.0) * 100.0
 const SHELL_TIME := 0.9
 ## How long what a loaded turret has fired hits harder, seconds: its shell is in the air for a while.
 const LOADED := 2.5
@@ -102,19 +102,19 @@ func _guns() -> void:
 	# Rockets, one by one.
 	api.projectile({"id": "hex_rocket", "speed": 36.0, "gravity": 0.0, "radius": 0.2, "life": 2.5, "damage_type": "physical", "splash_radius": 2.6,
 		"color": FIRE, "hit_sound": "rocket_blast", "impact_vfx": "blast", "glow": 6.0, "trail_vfx": "hex_shell_trail"})
-	Star.ability("hex_guns", "guns_rocket", {"damage": [12.0, 0.8], "radius": [2.6, 0.2, "UNIT_METRES", 5.0], "cooldown": [0.6, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_rocket", {"damage": [11.0, 0.8], "radius": [2.6, 0.2, "UNIT_METRES", 5.0], "cooldown": [0.6, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"use": _guns_rocket}))
 	# Every round goes on to the next.
-	Star.ability("hex_guns", "guns_ricochet", {"damage": [Hex.GUN_DAMAGE * 1.5, 0.5], "jumps": [2.0, 0.34, "#", 6.0], "chain_reach": [9.0, 0.0, "UNIT_METRES"], "cooldown": [0.2, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_ricochet", {"damage": [Hex.GUN_DAMAGE * 1.4, 0.5], "jumps": [2.0, 0.34, "#", 6.0], "chain_reach": [9.0, 0.0, "UNIT_METRES"], "cooldown": [0.2, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"use": _guns_ricochet}))
 	# Fire out of both barrels.
-	Star.ability("hex_guns", "guns_flame", {"damage": [2.0, 0.2], "range": [8.0, 0.6, "UNIT_METRES", 14.0], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_flame", {"damage": [2.2, 0.2], "range": [7.0, 0.6, "UNIT_METRES", 13.0], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"color": FIRE, "use": _guns_flame, "sound": ""}))
 	# All of it at once and close.
-	Star.ability("hex_guns", "guns_shotgun", {"damage": [4.0, 0.2], "count": [10.0, 0.5, "#", 16.0], "range": [32.0, 0.0, "UNIT_METRES"], "cooldown": [0.7, 0.0, "UNIT_SECONDS"]},
+	Star.ability("hex_guns", "guns_shotgun", {"damage": [3.0, 0.2], "count": [10.0, 0.5, "#", 16.0], "range": [32.0, 0.0, "UNIT_METRES"], "cooldown": [0.7, 0.0, "UNIT_SECONDS"]},
 		guns.merged({"use": _guns_shotgun, "impact": {"force": "heavy", "push": 8.0, "lift": 3.0}}))
 	# It does not shoot any more, it lets shoot.
-	Star.ability("hex_guns", "guns_drone", {"shot": [8.0, 0.4], "count": [3.0, 0.0], "range": [24.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+	Star.ability("hex_guns", "guns_drone", {"shot": [5.5, 0.3], "count": [3.0, 0.0], "range": [24.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
 		"cooldown": [1.0, 0.0, "UNIT_SECONDS"]}, guns.merged({"use": _guns_drone}))
 
 
@@ -210,7 +210,8 @@ func _guns_drone(t: Trigger) -> void:
 			return false
 		_drive(t)
 		var fast := Effects.stacks(t.world, t.owner, "rotary") > 0
-		if k % 2 == 1 and not fast:
+		# In the rotary's time one beat in ten fires too: DRIVEN percent more.
+		if k % 2 == 1 and not (fast and k % 10 == 9):
 			return true
 		var me := Star.me(t) + Vector3.UP * 0.8
 		var near := CardKit.nearest(t, me, t.value("range"), out.size())
