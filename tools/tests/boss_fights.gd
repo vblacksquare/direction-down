@@ -92,7 +92,7 @@ func _check_called() -> void:
 		[tree, keeper, true])
 	_check("... health for as many as asked", _world.enemies.max_hp[keeper_slot], 1500.0 * 0.5, 1.0)
 	_check("... for the two by default", _world.enemies.max_hp[tree_slot], 1450.0 * 1.8, 1.0)
-	_check("... the director holds back", boss.director_scale(), 0.2)
+	_check("... the director holds back", boss.director_scale(), 0.15)
 	_heard.clear()
 	_world.enemies.hp[keeper_slot] = _world.enemies.max_hp[keeper_slot] * 0.5
 	_tick(0.2)

@@ -157,7 +157,7 @@ func _attacks() -> void:
 		"hit_sound": "guardian_snap", "warn_view": GuardianFx.straining, "strike_view": GuardianFx.unchained})
 
 	# --- The alarm ----------------------------------------------------------------------------------------------------
-	attack.call({"id": "guardian_toll", "anim": "toll", "shape": "summon", "summon": {"spider": 3, "wisp": 1},
+	attack.call({"id": "guardian_toll", "anim": "toll", "shape": "summon", "summon": {"spider": 4},
 		"per_player": 0.35, "windup": 1.8, "recover": 0.9, "cooldown": 19.0, "max_range": 90.0,
 		"warn_sound": "guardian_bell", "hit_sound": "", "shove": false, "warn_view": GuardianFx.tolling,
 		"strike_view": GuardianFx.tolled})
@@ -232,7 +232,7 @@ func _guardian() -> void:
 		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
-		"gold": 260.0,
+		"gold": 240.0,
 		"control_resist": 85.0,
 		"color": Color(0.42, 0.34, 0.3),
 		"model": "models/guardian.glb",
@@ -276,7 +276,7 @@ func _guardian() -> void:
 			"roar": "guardian_roar",
 			"music": "boss_guardian",
 			"line_key": "ENEMY_GUARDIAN_LINE",
-			"director_rate": 0.15,
+			"director_rate": 0.2,
 			"drops": {DROP: 1},
 			"finale": "evacuation",
 		},

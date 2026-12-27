@@ -100,7 +100,7 @@ func _attacks() -> void:
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.slam, "wave_view": TreantFx.ridge})
 	# Vines seize those of its kind that are near, or pull spiders out of the ground, and throw them one by one.
 	attack.call({"id": "treant_vines", "anim": "vines", "shape": "vines", "radius": 24.0, "count": 3, "duration": 1.8,
-		"summon": {"spider": 3}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
+		"summon": {"spider": 2}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
 		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.rooting})
 	# For whoever its arms do not reach, up in the air or far off: three lumps side by side out of its maw, thrown ahead of
@@ -162,7 +162,7 @@ func _treant() -> void:
 			"arrival": "treant_arrival",
 			"call": "boss_call",
 			"roar": "treant_roar",
-			"director_rate": 0.2,
+			"director_rate": 0.15,
 			# The numbers of the way off the planet: the rules evacuation_*.
 			"finale": "evacuation",
 		},

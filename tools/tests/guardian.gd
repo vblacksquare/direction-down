@@ -205,7 +205,7 @@ func _check_alarm() -> void:
 	_cast("guardian_toll")
 	_strike()
 	var came := _world.enemies.hostile_count() - before
-	_check("the bells call crawlers and drones (%d)" % came, came >= 5, true)
+	_check("the bells call crawlers (%d)" % came, came >= 5, true)
 	_clear_others()
 	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-15.0, 0.0, 0.0))
 	_cast("guardian_masonry")
