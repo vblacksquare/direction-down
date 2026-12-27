@@ -32,8 +32,10 @@ func register() -> void:
 	api.on("stats.compute", _link, 100)
 
 
-func _card(id: String, rarity: String, stats: Dictionary, enemy_allowed := true, archived := false) -> void:
-	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "enemy_allowed": enemy_allowed,
+## `growth`: what each copy after the first adds where that is not the first copy's number (ItemDef.growth).
+func _card(id: String, rarity: String, stats: Dictionary, enemy_allowed := true, archived := false,
+		growth: Dictionary = {}) -> void:
+	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "growth": growth, "enemy_allowed": enemy_allowed,
 		"archived": archived})
 
 
@@ -52,28 +54,28 @@ func _white() -> void:
 
 
 func _green() -> void:
-	_card("combat_stimulant", "green", {"attack_speed_pct": 20.0, "move_speed_pct": 10.0})
+	_card("combat_stimulant", "green", {"attack_speed_pct": 15.0, "move_speed_pct": 7.0})
 	# One's own clock runs faster: steps, swings and rests alike.
-	_card("quick_pulse", "green", {"time_pct": 10.0}, false)
+	_card("quick_pulse", "green", {"time_pct": 7.0}, false)
 	# The bit of crit chance keeps the first copy from being a dead card.
-	_card("weakness_scanner", "green", {"crit_chance": 5.0, "crit_mult": 0.3})
-	_card("leech_filter", "green", {"lifesteal": 4.0, "spell_lifesteal": 4.0})
+	_card("weakness_scanner", "green", {"crit_chance": 10.0, "crit_mult": 1.0}, true, false, {"crit_mult": 0.1})
+	_card("leech_filter", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0})
 	_card("jump_implant", "green", {"extra_jumps": 1.0}, false)
 	_card("lucky_chip", "green", {"luck": 0.3}, false)
 
 
 func _epic() -> void:
 	_card("clear_head", "epic", {"cooldown_pct": -17.0, "mana_cost_pct": -20.0}, false)
-	_card("reaper_optics", "epic", {"crit_chance": 12.0, "lifesteal": 4.5, "spell_lifesteal": 4.5})
-	_card("executioner_eye", "epic", {"crit_chance": 8.0, "crit_mult": 0.7})
-	_card("blood_circuit", "epic", {"lifesteal": 7.0, "spell_lifesteal": 7.0})
+	_card("reaper_optics", "epic", {"crit_chance": 15.0, "lifesteal": 6.0, "spell_lifesteal": 6.0})
+	_card("executioner_eye", "epic", {"crit_chance": 15.0, "crit_mult": 1.0}, true, false, {"crit_mult": 0.1})
+	_card("blood_circuit", "epic", {"lifesteal": 12.0, "spell_lifesteal": 12.0})
 	_card("fate_core", "epic", {"luck": 0.7}, false)
 
 
 func _red() -> void:
-	_linked(KINETIC, {"move_speed_pct": 30.0}, {"per": [1.0, 1.0, "%"]}, true)
-	_linked(BLOOD, {"max_health": 150.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.5, 2.5, "%"]})
-	_linked(NERVES, {"attack_speed_pct": 35.0}, {"per": [1.0, 1.0, "%"]})
+	_linked(KINETIC, {"move_speed_pct": 40.0}, {"per": [1.5, 0.0, "%"]}, true)
+	_linked(BLOOD, {"max_health": 150.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.5, 0.0, "%"]})
+	_linked(NERVES, {"attack_speed_pct": 50.0}, {"per": [1.0, 1.0, "%"]})
 	_linked(FACES, {"damage_pct": 10.0}, {"per": [1.5, 1.5, "%"], "most": [40.0, 0.0]})
 
 
