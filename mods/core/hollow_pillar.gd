@@ -8,7 +8,7 @@ extends RefCounted
 ## tears rock from its back and flings it. "Cracks": it shakes the ceiling, stones fall into marked circles (one that
 ## lands on the Pillar hurts it too, so standing by it pays) and it draws the hall's air into its mouth, with whoever is
 ## in the way. "Collapse": it lets go and fights with both hands, while the ceiling comes down round the edges of the hall.
-## Numbers are placeholders until balancing.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const PillarFx := preload("hollow_pillar_fx.gd")
 
@@ -132,7 +132,7 @@ func _items() -> void:
 func _pillar() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 5100.0,
+		"health": 1500.0,
 		"speed": 2.3,
 		"behavior": _walk,
 		"attack_range": 5.0,
@@ -163,8 +163,8 @@ func _pillar() -> void:
 					"attacks": ["pillar_smash", "pillar_collapse", "pillar_hurl", "pillar_draw"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"pillar_inhale": ["pillar_slam"],

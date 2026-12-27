@@ -7,7 +7,7 @@ extends RefCounted
 ## Three phases by health. "The furrow": the beam swept low over a wide arc (jump it), a furrow torn towards its prey,
 ## and a handful of seed flung high, which reaches whoever flies; where a seed falls, stalks come up a moment later.
 ## "The sheaf": three furrows at once. "The reaping": it sets the share to the ground and walks a long furrow without
-## stopping, and everything about it quickens. Numbers are placeholders until balancing.
+## stopping, and everything about it quickens. Health and blows: docs/rebalance/bosses.md.
 
 const SowerFx := preload("fields_sower_fx.gd")
 
@@ -135,7 +135,7 @@ func _items() -> void:
 func _sower() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 5000.0,
+		"health": 1500.0,
 		"speed": 2.2,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -162,8 +162,8 @@ func _sower() -> void:
 				{"below": 0.33, "items": {"fields_reaping": 1}, "name_key": "PHASE_FIELDS_REAPING"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"fields_furrow": ["fields_sweep", "fields_seed"],

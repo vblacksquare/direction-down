@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## The attacks of a stage are named by the stage ("attacks"), so that its body in each shows the ribbons it has left
 ## (the clips "<anim>", "<anim>_torn", "<anim>_bare"). Its items carry the same, for whoever else is given them.
-## Numbers are near those of the game's two first bosses, until balancing.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const WindFx := preload("storm_windborne_fx.gd")
 const StormFx := preload("storm_fx.gd")
@@ -136,7 +136,7 @@ static func _attacks_of(stage: int) -> Array:
 func _boss() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4650.0,
+		"health": 1450.0,
 		"speed": 3.0,
 		"behavior": _walk,
 		"attack_range": 4.5,
@@ -168,8 +168,8 @@ func _boss() -> void:
 					"name_key": "PHASE_STORM_BREAKS"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"storm_lanes": ["storm_sweep"],

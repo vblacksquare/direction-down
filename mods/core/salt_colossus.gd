@@ -8,7 +8,7 @@ extends RefCounted
 ## is thrown from the rings at those up in the air or far off. "Brine": it drives its arms into the crust and a ring of
 ## brine runs out over it. "The broken sluice": its right arm comes off its ring, and it whirls it round itself on its
 ## chain, low, to be jumped over.
-## Numbers are near the Rotten Tree's and the Keeper's, and wait for balancing with them.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const Looks := preload("salt_colossus_fx.gd")
 
@@ -129,7 +129,7 @@ func _items() -> void:
 func _colossus() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4800.0,
+		"health": 1500.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -157,8 +157,8 @@ func _colossus() -> void:
 				{"below": 0.33, "items": {"salt_loose": 1}, "name_key": "PHASE_SALT_LOOSE"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"salt_stab_r": ["salt_stab_l", "salt_swing"],

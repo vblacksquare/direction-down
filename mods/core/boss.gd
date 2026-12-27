@@ -2,7 +2,7 @@ extends RefCounted
 ## The first planet's boss, the Rotten Tree: a treant four and a half golems tall. Its attacks, the items that carry them (so another
 ## enemy given one fights that way too) and the enemy itself. Registered like any mod's content.
 ## Whatever it hits is flung far away; its own kind too, but that does not hurt them. It has a single phase.
-## Numbers are placeholders until balancing.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const TreantFx := preload("treant_fx.gd")
 
@@ -126,7 +126,7 @@ func _treant() -> void:
 	api.enemy({
 		"id": "rotten_treant",
 		"tracks": "treant_track",
-		"health": 4500.0,
+		"health": 1450.0,
 		"speed": 2.7,
 		"behavior": _walk,
 		"attack_range": 4.0,  # how near it comes
@@ -150,8 +150,8 @@ func _treant() -> void:
 			"default": true,
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"treant_swipe_right": ["treant_swipe_left", "treant_slam"],

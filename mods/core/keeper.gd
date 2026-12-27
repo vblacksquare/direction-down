@@ -9,7 +9,7 @@ extends RefCounted
 ## or far off. "Flood": it calls the sea in over its arena, which slows all but it, and lets the ninth wave loose, which
 ## leaves only small dry circles. "Dead water": the sea rises higher, the lamp's beams sweep the arena and a maelstrom
 ## drags everybody to the middle.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the Rotten Tree.
+## Health and blows are counted in docs/rebalance/bosses.md; tools/tests/perf/boss_balance.gd measures bosses.
 
 const KeeperFx := preload("keeper_fx.gd")
 
@@ -158,7 +158,7 @@ func _items() -> void:
 func _keeper() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 5000.0,
+		"health": 1500.0,
 		"speed": 2.6,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -186,8 +186,8 @@ func _keeper() -> void:
 					"tide": {"above": DEAD_WATER, "seconds": 5.0}},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"keeper_anchor": ["keeper_claw", "keeper_maelstrom"],

@@ -7,7 +7,7 @@ extends RefCounted
 ## content; its bursts of ice are the planet's (frozen_fauna.gd, "frozen_crack_burst").
 ##
 ## It names its planet itself, so it comes nowhere else.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures bosses against each other.
+## Health and blows are counted in docs/rebalance/bosses.md; tools/tests/perf/boss_balance.gd measures bosses.
 
 const Me := preload("frozen_knight.gd")
 
@@ -139,7 +139,7 @@ func _items() -> void:
 func _knight() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4650.0,
+		"health": 1450.0,
 		"speed": 2.8,
 		"behavior": Me._walk,
 		"attack_range": 6.0,  # how near it comes
@@ -165,8 +165,8 @@ func _knight() -> void:
 				{"below": 0.33, "items": {"frozen_knight_crown": 1}, "name_key": "PHASE_FROZEN_KNIGHT_CROWN"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"frozen_knight_step": ["frozen_knight_sweep", "frozen_knight_thorns"],

@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## The model is tools/blender/mire_hermit.py, its clips mire_hermit_anim.py. A telegraphed attack names a clip as it
 ## is, so each attack has a twin for every look of the house (_dress picks it); standing and walking the game picks by
-## EnemyDef.bearings. Numbers are placeholders until balancing.
+## EnemyDef.bearings. Health and blows are counted in
+## docs/rebalance/bosses.md.
 
 const Looks := preload("mire_hermit_fx.gd")
 
@@ -143,7 +144,7 @@ func _hermit() -> void:
 	api.enemy({
 		"id": ID,
 		"faction": Fauna.FACTION,
-		"health": 4800.0,
+		"health": 1500.0,
 		"speed": 3.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -168,8 +169,8 @@ func _hermit() -> void:
 				{"below": GUTTED, "items": {"mire_hermit_lamp": 1}, "name_key": "PHASE_MIRE_HERMIT_LIGHT"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"mire_hermit_timber": ["mire_hermit_lunge", "mire_hermit_bog"],

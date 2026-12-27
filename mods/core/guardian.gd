@@ -9,7 +9,7 @@ extends RefCounted
 ## and it spins with the torn chains. "The furnace" (below 30 %): it tears open the doors in its chest; faster; beams
 ## sweep the whole square, low ones that slabs of paving rise against, and high ones and burning coals against those who
 ## fly; the ground bursts under everybody.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the other bosses.
+## Health and blows are counted in docs/rebalance/bosses.md; tools/tests/perf/boss_balance.gd measures bosses.
 
 const GuardianFx := preload("guardian_fx.gd")
 const GuardianSleep := preload("guardian_sleep.gd")
@@ -223,7 +223,7 @@ func _items() -> void:
 func _guardian() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 6500.0,
+		"health": 1400.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 7.0,
@@ -258,8 +258,8 @@ func _guardian() -> void:
 						"guardian_erupt", "guardian_vault"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"guardian_fissure": ["guardian_leap", "guardian_hammer"],
