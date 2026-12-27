@@ -4,15 +4,15 @@ Part of the [rebalance of 27 December 2026](README.md). Every card of the four p
 [balance-units.md](../balance-units.md) and the ordinary minute, from what its handler does in the code. Only
 arithmetic: nothing was run, played or measured, and the tests whose expectations changed were not run either.
 
-93 cards, 90 priced, 67 changed, 26 left (3 of them not priced). "Before" and "After" are units for one copy. "Numbers"
+93 cards, 89 priced, 69 changed, 24 left (3 of them not priced; Reprieve is changed and not priced). "Before" and "After" are units for one copy. "Numbers"
 are the first copy's; where a later copy's step differs from it, it is said.
 
 | Rarity | Cards priced | Mean before | Mean after | Target |
 |---|---|---|---|---|
 | White | 35 | 1.4 | 1.0 | 0.8 to 1.25 |
 | Green | 20 | 3.1 | 2.0 | 1.6 to 2.5 |
-| Epic | 19 | 5.8 | 3.4 (3.1 without Reprieve) | 2.4 to 3.8 |
-| Legendary | 16 | 16.7 | 8.7 | 7 to 11 |
+| Epic | 18 | 5.7 | 3.0 | 2.4 to 3.8 |
+| Legendary | 16 | 18.8 | 8.7 | 7 to 11 |
 
 ## Base
 
@@ -54,7 +54,7 @@ are the first copy's; where a later copy's step differs from it, it is said.
 | Marrow Tap (`marrow_tap`) | white | health a minute, 25 kills | 1.2 | 1.2 | same |
 | Carrion Sense (`carrion_sense`) | white | the bonus on 40% of hits | 0.5 | 1.0 | bonus 12 → 25 |
 | Crimson Tally (`crimson_tally`) | white | 25 health, full within a minute | 1.0 | 1.0 | same |
-| Oil Flask (`oil_flask`) | white | its own burns and the bonus on them | 0.9 | 0.9 | same |
+| Oil Flask (`oil_flask`) | white | its own burns and the bonus on them; the bonus grew with them | 0.9 | 0.9 | bonus of a later copy 25 → 0 |
 | Arc Coil (`arc_coil`) | green | chain to 3 others | 0.5 | 1.9 | chance 20 → 35, share 50 → 100 |
 | Grave Bloom (`grave_bloom`) | green | blast round a corpse, 25 kills | 5.7 | 2.0 | damage 20 → 7 |
 | Devouring Burn (`wildfire`) | green | its own burns, and 10 burning corpses a minute spreading | 6.2 | 2.3 | dps 6 → 4, stacks 2 → 1, marked stacks 2 → 1 |
@@ -64,9 +64,9 @@ are the first copy's; where a later copy's step differs from it, it is said.
 | Leech Vines (`leech_vines`) | epic | a vine every 0.5 s with an enemy in reach 37% of the time, and the healing | 5.7 | 2.9 | damage 12 → 6 |
 | Catalyst (`catalyst`) | epic | its ailments, and 10 blasts a minute | 10.1 | 3.1 | damage 45 → 8 |
 | Storm Heart (`storm_heart`) | epic | chain to 4 round a corpse | 0.6 | 2.9 | chance 18 → 30, damage 30 → 90 |
-| Funeral Bell (`funeral_bell`) | epic | a stun (2) and 2.5 tolls a minute | 3.7 | 3.7 | same |
-| Heart of Winter (`winter_heart`) | red | ring at 14 m, a beat every 0.5 s, and the slow | 35.8 | 9.2 | damage 18 → 4 |
-| Moon Sickle (`moon_sickle`) | red | 7 throws a minute, 2 enemies, out and back | 31.7 | 9.3 | damage 170 → 50 |
+| Funeral Bell (`funeral_bell`) | epic | a stun (2) and 2.5 tolls a minute, both times the area 6 m and the enemy within it 30% | 4.7 | 3.1 | radius 9 → 6 |
+| Heart of Winter (`winter_heart`) | red | ring at 10 m, a beat every 0.5 s, and the slow (before: 3 stacks all the time; after: 1 stack 80% of it), both by area and reach | 54.9 | 9.2 | most 14 → 10, slow 0.8 s → 0.4 s (in the handler), damage 18 → 4 |
+| Moon Sickle (`moon_sickle`) | red | 7 throws a minute, out and back, a path 4.4 m wide and 22 m long by the piercing rule (factor 2.86) | 45.5 | 9.4 | damage 170 → 35 |
 | Corpse Flower (`corpse_flower`) | red | poison (3 stacks, half the minute) and the healing | 31.5 | 9.3 | dps 20 → 5 |
 | Shared Agony (`shared_agony`) | red | share of all damage on 1 or on 2.45 bound | 8.1 | 8.1 | same |
 
@@ -92,11 +92,11 @@ are the first copy's; where a later copy's step differs from it, it is said.
 | Blood Price (`blood_price`) | epic | 18 uses that spend mana, less the health paid | 6.3 | 3.3 | damage 52 → 30 |
 | Static Soles (`static_soles`) | epic | 12 charges, the 5 nearest | 6.8 | 3.3 | damage 52 → 25 |
 | Berserker Core (`berserk_core`) | epic | 2.4 steps of missing health on average | 1.4 | 2.9 | bonus 6 → 12 |
-| Reprieve (`last_stand`) | epic | a death prevented, once a planet | 9.0 | 9.0 | wait 80 → 480 |
+| Reprieve (`last_stand`) | epic | not priced: a death prevented, see "For the author" | — | — | wait 80 → 480 |
 | Afterburner (`afterburner`) | epic | 6 blasts, and the free charges as 0.5 | 1.8 | 2.8 | damage 55 → 100 |
 | Echo Circuit (`echo_coil`) | red | that share more of all damage | 5.5 | 9.0 | chance 55 → 90 |
 | Open Throttle (`open_throttle`) | red | 2 openings a minute: attack speed and extra casts (estimate) | 7.2 | 7.2 | same |
-| Falling Star (`falling_star`) | red | 10 landings of 1.1 s, enemy in reach 30%, and the jump | 14.4 | 8.7 | damage 180 → 100 |
+| Falling Star (`falling_star`) | red | 10 landings of 1.1 s, enemy in reach 30%, and the jump | 14.4 | 8.7 | damage 180 → 100, jump_height of a later copy 2 → 0.2 |
 | Stopped Heart (`stopped_heart`) | red | blows 70% weaker when a kill forgives, 0.8 of the time | 7.5 | 7.5 | same |
 
 ## Arsenal
@@ -149,14 +149,16 @@ left as it is.
 | 10% of hits are critical (one crit card) | the minute names none, and crit cards are otherwise worth nothing |
 | An enemy is within r m of the hero 5% of the time a metre up to 6 m, then 3.3% a metre more, up to 100% | the README gives 30% within 6 m and 60% within 15 m |
 | Area round a corpse, or one that leaves out the body struck: the area factor of rule 6 minus 1. A chain to n others: (1/2 + ... + 1/(n+1)) / 2 | a lone enemy gives such a card nothing |
-| An application of a burn, poison, bleed or slow counts its own duration once | what renewing adds, enemies dying early take away |
+| An application of a burn, poison, bleed or slow on hit counts its own duration once | what renewing adds, enemies dying early take away |
+| An effect put on an area takes the area's factor and the reach share as its damage does; a slow held on those in a ring counts its stacks for the time it is on | rule 6 of balance-units.md |
+| A wide path is counted by the piercing rule with every 0.8 m cell wholly inside it (Moon Sickle: 5 across, crowd 4.73) | the rule names a line one cell wide |
 | An enemy has 60 health and takes 2.4 hits, so a chance p on hit is on 1 - (1-p)^2.4 of the dead | 1500 damage and 60 hits over 25 kills |
 | A card with a wait acts min(events, 60 / (wait + half the time between events)) times a minute | the event rarely comes the moment the card is ready |
 | 40% of the dead are burning with Devouring Burn | its own burns reach 22%, the fire it passes on the rest |
 | Hits from the air 20% of 60; moving faster than a walk 60% of the time | the run starts by itself after 0.7 s |
 | 1 elite killed a minute; a jump with Falling Star's height is 1.1 s in the air | |
 | After a blow an enemy is still within 4 m half the time | |
-| The primary attack is 60% of the damage; a sickle meets 2 enemies each way | |
+| The primary attack is 60% of the damage | |
 | 0.5 mana a second is 1 unit (the archived `mana_condenser`); 20% less mana cost is 0.9 | |
 | Crit multiplier counts with the card's own crit chance only | as balance-units.md counted the stat cards |
 
@@ -172,21 +174,29 @@ left as it is.
 ## Not priced
 
 - **Jump Implant, Lucky Chip, Core of Fate**: no base card gives a jump in the air or luck. Left as they are.
-- Pushes and tosses (Ground Slam, Undertow, Falling Star) are counted as nothing.
+- **Reprieve**: see "For the author".
+- Pushes and tosses (Ground Slam, Undertow, Falling Star) are counted as nothing: they are not effects on the enemy and
+  no card is one. Priced as a stun, Ground Slam would be about 3.0 and leave the green range.
 - What a card gives together with others (Mother of Rockets with other rockets, chances on hit with each other) changes no
   price.
 
 ## Later copies
 
-A later copy is no more than 1.5 of the first: Kinetic Heart and Heavy Blood keep the first copy's link and add only
-stats after it, and the crit multiplier of Flaw Scanner and Executioner's Eye grows by 0.1 a copy (it goes past 1.5 from
-the seventh copy). The base pack's `_card` got an argument for `ItemDef.growth` for that.
+A later copy is no more than 1.5 of the first:
+
+- Kinetic Heart and Heavy Blood keep the first copy's link and add only stats after it.
+- Falling Star's later copy adds the damage and 0.2 m of jump instead of 2 m: a longer flight raises the damage too, and
+  the third copy gave 1.8 of the first. Now 0.9 to 1.1 up to the seventh.
+- Oil Flask's later copy adds burning and no more bonus to it: the third copy gave 1.8 of the first.
+- The crit multiplier of Flaw Scanner and Executioner's Eye grows by 0.1 a copy (it goes past 1.5 from the seventh copy).
+
+The base pack's `_card` got an argument for `ItemDef.growth` for that.
 
 ## For the author
 
-- **Reprieve** (`last_stand`, epic) is a death prevented, 9 units, whenever it can work once a planet, and every wait is
-  forgotten on a new planet. No number makes it an epic card. The wait went from 80 s to 480 s, one save a planet; it
-  wants to be legendary, or to be something else.
+- **Reprieve** (`last_stand`, epic) is not priced. It keeps one death prevented a planet (the wait went from 80 s to
+  480 s; every wait is forgotten on a new planet), and by the README a death prevented once a planet or more is worth 9.
+  No number makes it an epic card: it wants to be legendary, or to be something else.
 - **Belly Razor** needs +120% to be a white card, for a slide is 8% of the time.
 - **Ruda** is always in the air and never lands: Skyline Sight and Sky Battery are five times their price for her, Ground
   Slam and Falling Star nothing.
@@ -194,7 +204,9 @@ the seventh copy). The base pack's `_card` got an argument for `ItemDef.growth` 
 - **Doomsday Clock, Slow Star** (60 s), **Hot Casing** (20 s) and **Swarm** (15 s) became rare and large rather than small
   and often.
 - **Catalyst** with cards that burn and poison blasts far more often than alone, up to 100 times a minute.
-- **Winter, Behemoth Barrel, Mother of Rockets, Loyal Drone** were 20 to 36 units, mostly from the area factor.
+- **Winter** was about 55 units and the **Moon Sickle** 45; Behemoth Barrel, Mother of Rockets and Loyal Drone 20 to 31;
+  mostly from the area factor.
+- **Heart of Winter** holds one stack of cold now (0.4 s, put every 0.5 s) in a ring of 10 m.
 - Enemies carry these changed cards too: Combat Stimulant, Flaw Scanner, Leech Filter, Reaper Optics, Executioner's Eye
   (a crit of triple damage), Blood Circuit, Kinetic Heart, Smouldering Round, Venom Gland, Serrated Edge, Rime Needle,
   Carrion Sense, Arc Coil, Opened Vein, Catalyst, Berserker Core (up to +108% when nearly dead).
