@@ -29,7 +29,7 @@ hazards of the level that hurt everybody, anything a hero or an ally does. The h
 ## By planet
 
 At the start of each planet. Hero damage and toughness are the model's of the README, and so are the difficulties,
-which answer to planets of 5 to 6.5 minutes. With planets of 8 minutes planets 2–5 start at 2.6 / 4.8 / 7.4 / 10.4:
+which answer to planets of 5 to 8 minutes. With planets of 8 minutes planets 2–5 start at 2.6 / 4.8 / 7.4 / 10.4:
 enemy health 3.1 / 8.3 / 17 / 30, kill speed 1.5 / 1.7 / 1.9 / 2.3, blows 1.2 / 2.0 / 3.8 / 7.2.
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
