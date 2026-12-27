@@ -116,7 +116,7 @@ func _attacks() -> void:
 	# For whoever is up in the air or far off: signal flares out of its lamp, one after another, each ahead of one who
 	# moves, so that nobody hangs in one place.
 	attack.call({"id": "keeper_flares", "anim": "beacon", "shape": "volley", "projectile": "keeper_flare",
-		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": LAMP, "damage": 12.0, "windup": 1.6, "recover": 0.6,
+		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": LAMP, "damage": 8.0, "windup": 1.6, "recover": 0.6,
 		"cooldown": 7.5, "min_range": 8.0, "max_range": 75.0, "knock": 3.0, "knock_up": 2.0, "hit_sound": "keeper_flare",
 		"shove": false, "warn_sound": "keeper_warn_flare"})
 	# The sea bursts up under everybody's feet.

@@ -106,10 +106,10 @@ func _attacks() -> void:
 	# For whoever its arms do not reach, up in the air or far off: three lumps side by side out of its maw, thrown ahead of
 	# one who moves.
 	attack.call({"id": "treant_spit", "anim": "spit", "shape": "volley", "projectile": "treant_clod", "salvos": [3],
-		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 16.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
+		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 10.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
 		"max_range": 70.0, "knock": 11.0, "knock_up": 5.0, "hit_sound": "treant_spit", "mark": "", "shove": false,
 		"warn_sound": "treant_warn_spit", "warn_view": TreantFx.gather})
-	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 25.0, "windup": 0.9, "recover": 0.6,
+	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 8.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 
 

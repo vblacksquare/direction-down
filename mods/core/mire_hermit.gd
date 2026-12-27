@@ -108,7 +108,7 @@ func _attacks() -> void:
 		"recover": 0.8, "cooldown": 5.0, "knock": 15.0, "knock_up": 5.0, "hit_sound": "treant_swing",
 		"warn_sound": "mire_hermit_warn_tail", "values": {"reach": TAIL_REACH}})
 	attack.call({"id": "mire_hermit_timber", "anim": "timber", "shape": "volley", "projectile": "mire_hermit_log",
-		"salvos": [1, 2, 1], "duration": 0.8, "spread": 9.0, "muzzle": Vector3(2.2, 7.4, -1.5), "damage": 16.0,
+		"salvos": [1, 2, 1], "duration": 0.8, "spread": 9.0, "muzzle": Vector3(2.2, 7.4, -1.5), "damage": 8.0,
 		"windup": 1.2, "recover": 0.9, "cooldown": 7.0, "min_range": 9.0, "max_range": 70.0, "knock": 9.0,
 		"knock_up": 4.0, "shove": false, "warn_sound": "mire_hermit_warn_timber", "hit_sound": "boulder_impact"})
 	attack.call({"id": "mire_hermit_bog", "anim": "bog@2", "shape": "mire_bursts", "values": {"radius": 2.8},

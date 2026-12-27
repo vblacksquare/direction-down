@@ -103,11 +103,11 @@ func _attacks() -> void:
 		"values": {"length": FURROW_LENGTH, "width": FURROW_WIDTH}})
 	# For whoever flies or keeps far off: seed out of its own ribs, flung high.
 	attack.call({"id": "fields_seed", "anim": "seed", "shape": "volley", "projectile": "fields_seed",
-		"salvos": [3, 3, 3], "duration": 1.0, "spread": 9.0, "muzzle": MUZZLE, "damage": 13.0, "windup": 1.3,
+		"salvos": [3, 3, 3], "duration": 1.0, "spread": 9.0, "muzzle": MUZZLE, "damage": 10.0, "windup": 1.3,
 		"recover": 0.7, "cooldown": 8.0, "min_range": 9.0, "max_range": 70.0, "knock": 6.0, "knock_up": 3.0,
 		"shove": false, "hit_sound": "fields_sower_seed"})
 	# What it sowed, where it fell. Nobody's blow: the field's.
-	attack.call({"id": "fields_sprout", "shape": "circle", "radius": 1.5, "damage": 15.0, "windup": 1.1,
+	attack.call({"id": "fields_sprout", "shape": "circle", "radius": 1.5, "damage": 3.0, "windup": 1.2,
 		"recover": 0.0, "knock": 2.0, "knock_up": 9.0, "warn_sound": "", "hit_sound": "fields_sower_sprout",
 		"shove": false, "warn_view": Callable(), "strike_view": SowerFx.sprout})
 	# It stands up straight, and three furrows run out at once.

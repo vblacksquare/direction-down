@@ -103,7 +103,7 @@ func _attacks() -> void:
 		"strike_view": Looks.brine, "wave_view": Looks.brine_wave})
 	# For whoever its blades do not reach, up in the air or far off: salt thrown from the rings, three times over.
 	attack.call({"id": "salt_volley", "anim": "volley", "shape": "volley", "projectile": "salt_shard",
-		"salvos": [2, 3, 2], "duration": 2.0, "spread": 8.0, "lead": 1.0, "muzzle": RINGS, "damage": 11.0, "windup": 1.4,
+		"salvos": [2, 3, 2], "duration": 2.0, "spread": 8.0, "lead": 1.0, "muzzle": RINGS, "damage": 10.0, "windup": 1.4,
 		"recover": 0.7, "cooldown": 8.0, "min_range": 9.0, "max_range": 70.0, "knock": 6.0, "knock_up": 3.0,
 		"warn_sound": "salt_warn_shards", "hit_sound": "salt_throw", "shove": false})
 	# The loose arm, whirled round on its chain low over the crust.

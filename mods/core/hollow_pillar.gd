@@ -88,7 +88,7 @@ func _attacks() -> void:
 		"cooldown": 6.0, "max_range": 30.0, "knock": 14.0, "knock_up": 8.0, "strike_view": PillarFx.slam})
 	# Rock torn out of its own back, three times: for whoever is far off or up in the air.
 	var hurl := {"shape": "volley", "projectile": "pillar_boulder", "salvos": [1, 1, 1], "duration": 1.2,
-		"muzzle": THROW_FROM, "damage": 18.0, "windup": 1.2, "recover": 0.9, "cooldown": 6.5, "min_range": 8.0,
+		"muzzle": THROW_FROM, "damage": 10.0, "windup": 1.2, "recover": 0.9, "cooldown": 6.5, "min_range": 8.0,
 		"max_range": 75.0, "knock": 10.0, "knock_up": 5.0, "hit_sound": "golem_throw", "mark": "", "shove": false}
 	attack.call(hurl.merged({"id": "pillar_throw", "anim": "throw"}))
 	# It drives the slab up into the ceiling: stones fall under everybody, and here and there.

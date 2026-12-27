@@ -180,17 +180,17 @@ func _attacks() -> void:
 
 	# --- The furnace --------------------------------------------------------------------------------------------------
 	attack.call({"id": "guardian_gaze", "anim": "gaze", "shape": "beams", "count": 3, "length": 48.0, "width": 1.5,
-		"spin": 24.0, "duration": 6.0, "beam_height": 1.1, "damage": 19.0, "damage_type": "magical", "windup": 1.7,
+		"spin": 24.0, "duration": 6.0, "beam_height": 1.1, "damage": 16.0, "damage_type": "magical", "windup": 1.7,
 		"recover": 0.8, "cooldown": 17.0, "max_range": 90.0, "warn_sound": "guardian_warn_fire",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.furnace_beams})
 	attack.call({"id": "guardian_crown", "anim": "crown", "shape": "beams", "count": 4, "length": 48.0, "width": 2.2,
-		"spin": 40.0, "duration": 4.5, "beam_height": 5.0, "damage": 22.0, "damage_type": "magical", "windup": 1.7,
+		"spin": 40.0, "duration": 4.5, "beam_height": 5.0, "damage": 16.0, "damage_type": "magical", "windup": 1.7,
 		"recover": 0.8, "cooldown": 9.0, "max_range": 90.0, "warn_sound": "guardian_bell",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.bell_beams})
 	# Coals out of the furnace, three times three, at whoever is up in the air or far off: a handful is as wide as a few
 	# metres where it gets to, so the way out is to turn back between two of them.
 	attack.call({"id": "guardian_coals", "anim": "gaze", "shape": "volley", "projectile": "guardian_coal", "salvos": [3, 3, 3],
-		"duration": 1.4, "spread": 8.0, "muzzle": FURNACE, "damage": 14.0, "windup": 1.7, "recover": 0.8,
+		"duration": 1.4, "spread": 11.0, "muzzle": FURNACE, "damage": 10.0, "windup": 1.7, "recover": 0.8,
 		"cooldown": 6.5, "min_range": 9.0, "max_range": 80.0, "knock": 3.0, "knock_up": 2.0,
 		"warn_sound": "guardian_warn_coals", "hit_sound": "guardian_coals", "shove": false})
 	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "wave", "radius": 6.5, "reach": 6.0,

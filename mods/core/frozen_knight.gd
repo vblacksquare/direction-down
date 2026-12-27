@@ -119,7 +119,7 @@ func _attacks() -> void:
 		"hit_sound": "frozen_knight_burst", "strike_view": Me._thorns_burst})
 	# For whoever is up in the air or far off: the thorns of its back, three at a time, each ahead of one who moves.
 	attack.call({"id": "frozen_knight_volley", "anim": "volley", "shape": "volley", "projectile": "frozen_thorn",
-		"salvos": [3, 3, 3], "spread": 9.0, "duration": 1.2, "muzzle": BACK, "damage": 12.0, "windup": 1.2,
+		"salvos": [3, 3, 3], "spread": 9.0, "duration": 1.2, "muzzle": BACK, "damage": 10.0, "windup": 1.2,
 		"recover": 0.6, "cooldown": 7.0, "min_range": 9.0, "max_range": 75.0, "knock": 3.0, "knock_up": 2.0,
 		"shove": false, "warn_sound": "frozen_knight_warn_volley", "hit_sound": "frozen_knight_burst"})
 
