@@ -20,6 +20,9 @@ In damage a base card is worth **150 damage a minute**. An ordinary hero without
 (`power_cell`) adds 10% to it. It is the same 150 for every hero, and for the reference too, though 10% of its 0 would be
 nothing.
 
+The base cards that raise damage are worth the same 150 each: 10% damage, 10% crit chance (a crit is twice the damage) and
+10% attack speed. The attack speed card (`reflex_booster`) used to give 15%, which is 1.5 units, and was lowered for that.
+
 A card of another rarity is worth several base ones: a green one 2 and an epic one 3, as the base pack is built, and a
 legendary one (`red`) 9. The nine is a working figure: with it a base card costs about the same in all three chests, 18 to
 20 gold.
@@ -39,8 +42,8 @@ burst, so that cooldowns, reloads and mana limit the ability as they do in the g
 |---|---|---|---|---|
 | Hex's guns | 9 | 360 | 3240 | 21.6 |
 
-Count the hits in the game and not from the definition. The guns' cooldown of 0.15 s would make 400 of them, but they
-fire once in 10 server ticks, which makes 360 (measured in 0.6.0).
+Count the hits in whole server ticks of 1/60 s. The guns' cooldown of 0.15 s would make 400 of them, but they fire once in
+10 ticks, which makes 360 (measured in 0.6.0).
 
 ## 4. An effect on one enemy
 
@@ -54,7 +57,7 @@ worth its DPM and nothing more, though there are cards that give it. What an eff
 two ways:
 
 - **It changes stats**, raises the hero's or lowers the enemy's: the number of base cards that change them as much, on
-  average over the minute. A base card is 10% damage, 15% attack speed, 14% movement speed, 10% crit chance, 8% cooldown,
+  average over the minute. A base card is 10% damage, 10% attack speed, 14% movement speed, 10% crit chance, 8% cooldown,
   4 armor or 25 health. An enemy's resistance lowered by 10% counts as 10% damage.
 - **It does anything else:** the value of the cheapest card that gives the same effect, however strong or long it is.
   A stun is 2 (a green card).
@@ -63,7 +66,7 @@ An ability that deals damage of its own and puts an effect as well is worth both
 
 | Ability | Effect | The same in base cards | Value |
 |---|---|---|---|
-| Hex's overdrive | +30% attack speed, the whole minute | 2 of 15% attack speed | 2 |
+| Hex's overdrive | +30% attack speed, the whole minute | 3 of 10% attack speed | 3 |
 | Navij's ghostliness | -30% physical resistance of the enemy from the third hit on | 3 of 10% damage | 3 |
 
 ## 5. No damage and no card like it
