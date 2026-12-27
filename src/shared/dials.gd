@@ -106,6 +106,8 @@ const RULES := {
 	# How many levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
 	# that counts from then on, until the next planet.
 	"xp_planet_levels": [10.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
+	# Lifesteal brings a hero, or an ally, at most this share of full health (percent) a second; 0: no end.
+	"lifesteal_cap": [3.0, 0.0, 100.0],
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
 	"armor_strength": [0.06, 0.0, 1.0],
 	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],
