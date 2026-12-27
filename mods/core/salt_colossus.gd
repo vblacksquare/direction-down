@@ -8,7 +8,7 @@ extends RefCounted
 ## is thrown from the rings at those up in the air or far off. "Brine": it drives its arms into the crust and a ring of
 ## brine runs out over it. "The broken sluice": its right arm comes off its ring, and it whirls it round itself on its
 ## chain, low, to be jumped over.
-## Numbers are near the Rotten Tree's and the Keeper's, and wait for balancing with them.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const Looks := preload("salt_colossus_fx.gd")
 
@@ -88,7 +88,7 @@ func _attacks() -> void:
 	# A blade drawn up high and driven down where the nearest one stands: the right leg, then the left.
 	for side: String in ["r", "l"]:
 		attack.call({"id": "salt_stab_" + side, "anim": "stab_" + side, "shape": "circle", "at": "target",
-			"radius": 2.4, "damage": 30.0, "windup": 1.1, "recover": 0.8, "cooldown": 5.0, "max_range": 11.0,
+			"radius": 2.4, "damage": 25.0, "windup": 1.1, "recover": 0.8, "cooldown": 5.0, "max_range": 11.0,
 			"knock": 9.0, "knock_up": 6.0, "strike_view": Looks.stab})
 	# A ring rolled out along a lane: a step aside beats it.
 	api.attack_shape({"id": "salt_roll_lane", "outline": _lane, "drape": true})
@@ -103,11 +103,11 @@ func _attacks() -> void:
 		"strike_view": Looks.brine, "wave_view": Looks.brine_wave})
 	# For whoever its blades do not reach, up in the air or far off: salt thrown from the rings, three times over.
 	attack.call({"id": "salt_volley", "anim": "volley", "shape": "volley", "projectile": "salt_shard",
-		"salvos": [2, 3, 2], "duration": 2.0, "spread": 8.0, "lead": 1.0, "muzzle": RINGS, "damage": 11.0, "windup": 1.4,
+		"salvos": [2, 3, 2], "duration": 2.0, "spread": 8.0, "lead": 1.0, "muzzle": RINGS, "damage": 10.0, "windup": 1.4,
 		"recover": 0.7, "cooldown": 8.0, "min_range": 9.0, "max_range": 70.0, "knock": 6.0, "knock_up": 3.0,
 		"warn_sound": "salt_warn_shards", "hit_sound": "salt_throw", "shove": false})
 	# The loose arm, whirled round on its chain low over the crust.
-	attack.call({"id": "salt_swing", "anim": "swing", "shape": "circle", "radius": 7.5, "height": 1.4, "damage": 36.0,
+	attack.call({"id": "salt_swing", "anim": "swing", "shape": "circle", "radius": 7.5, "height": 1.4, "damage": 32.0,
 		"windup": 1.7, "recover": 1.1, "cooldown": 9.0, "max_range": 8.0, "knock": 16.0, "knock_up": 7.0,
 		"warn_sound": "salt_warn_jump", "hit_sound": "salt_swing", "strike_view": Looks.swing})
 
@@ -129,7 +129,7 @@ func _items() -> void:
 func _colossus() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4800.0,
+		"health": 1500.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -157,8 +157,8 @@ func _colossus() -> void:
 				{"below": 0.33, "items": {"salt_loose": 1}, "name_key": "PHASE_SALT_LOOSE"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"salt_stab_r": ["salt_stab_l", "salt_swing"],

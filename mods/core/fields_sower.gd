@@ -7,7 +7,7 @@ extends RefCounted
 ## Three phases by health. "The furrow": the beam swept low over a wide arc (jump it), a furrow torn towards its prey,
 ## and a handful of seed flung high, which reaches whoever flies; where a seed falls, stalks come up a moment later.
 ## "The sheaf": three furrows at once. "The reaping": it sets the share to the ground and walks a long furrow without
-## stopping, and everything about it quickens. Numbers are placeholders until balancing.
+## stopping, and everything about it quickens. Health and blows: docs/rebalance/bosses.md.
 
 const SowerFx := preload("fields_sower_fx.gd")
 
@@ -103,11 +103,11 @@ func _attacks() -> void:
 		"values": {"length": FURROW_LENGTH, "width": FURROW_WIDTH}})
 	# For whoever flies or keeps far off: seed out of its own ribs, flung high.
 	attack.call({"id": "fields_seed", "anim": "seed", "shape": "volley", "projectile": "fields_seed",
-		"salvos": [3, 3, 3], "duration": 1.0, "spread": 9.0, "muzzle": MUZZLE, "damage": 13.0, "windup": 1.3,
+		"salvos": [3, 3, 3], "duration": 1.0, "spread": 9.0, "muzzle": MUZZLE, "damage": 10.0, "windup": 1.3,
 		"recover": 0.7, "cooldown": 8.0, "min_range": 9.0, "max_range": 70.0, "knock": 6.0, "knock_up": 3.0,
 		"shove": false, "hit_sound": "fields_sower_seed"})
 	# What it sowed, where it fell. Nobody's blow: the field's.
-	attack.call({"id": "fields_sprout", "shape": "circle", "radius": 1.5, "damage": 15.0, "windup": 1.1,
+	attack.call({"id": "fields_sprout", "shape": "circle", "radius": 1.5, "damage": 3.0, "windup": 1.2,
 		"recover": 0.0, "knock": 2.0, "knock_up": 9.0, "warn_sound": "", "hit_sound": "fields_sower_sprout",
 		"shove": false, "warn_view": Callable(), "strike_view": SowerFx.sprout})
 	# It stands up straight, and three furrows run out at once.
@@ -116,7 +116,7 @@ func _attacks() -> void:
 		"shove": false, "hit_sound": "fields_sower_tear", "strike_view": SowerFx.furrow,
 		"values": {"length": FURROW_LENGTH, "width": FURROW_WIDTH, "angles": [-FAN, 0.0, FAN]}})
 	# It sets the share to the ground, and walks. Nobody is hurt as it starts off: the share is.
-	attack.call({"id": "fields_march", "anim": "march", "shape": "fields_march", "damage": 38.0, "windup": 2.0,
+	attack.call({"id": "fields_march", "anim": "march", "shape": "fields_march", "damage": 32.0, "windup": 2.0,
 		"recover": 1.0, "cooldown": 13.0, "duration": 8.0, "min_range": 6.0, "max_range": 22.0, "knock": 13.0,
 		"knock_up": 8.0, "shove": false, "hit_sound": "fields_sower_tear",
 		"values": {"length": MARCH_LENGTH, "width": MARCH_WIDTH}})
@@ -135,7 +135,7 @@ func _items() -> void:
 func _sower() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 5000.0,
+		"health": 1500.0,
 		"speed": 2.2,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -162,8 +162,8 @@ func _sower() -> void:
 				{"below": 0.33, "items": {"fields_reaping": 1}, "name_key": "PHASE_FIELDS_REAPING"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"fields_furrow": ["fields_sweep", "fields_seed"],

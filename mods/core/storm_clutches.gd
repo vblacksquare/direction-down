@@ -31,11 +31,10 @@ const WAKE_AFTER := 0.9
 const CRIES := [["storm_cry_far", 190.0], ["storm_cry_far", 130.0], ["storm_cry_near", 90.0], ["storm_cry_near", 45.0]]
 const CRY_AFTER := 1.7
 ## Seconds from the last clutch to the mother, how high over it she appears, and what of her health each further
-## player and each point of difficulty adds.
+## player adds. With the difficulty it grows as any enemy's does.
 const MOTHER_AFTER := 4.0
 const MOTHER_HEIGHT := 9.0
 const HEALTH_PER_PLAYER := 0.75
-const HEALTH_PER_DIFFICULTY := 0.5
 ## What every living player is thrown when she falls: the rarity weights of one item.
 const REWARD := {"red": 100.0}
 
@@ -81,12 +80,12 @@ static func _mother(api: ModApi) -> void:
 		"recover": 0.7, "cooldown": 8.0, "max_range": 9.0, "knock": 15.0, "knock_up": 5.0, "shove": true,
 		"warn_sound": "boss_warning", "hit_sound": "boss_slam"})
 	api.enemy_attack({"id": "storm_mother_embers", "shape": "volley", "projectile": "fireball", "salvos": [3, 3, 5],
-		"duration": 1.0, "spread": 8.0, "damage": 11.0, "windup": 1.0, "recover": 0.8, "cooldown": 6.5,
+		"duration": 1.0, "spread": 8.0, "damage": 8.0, "windup": 1.0, "recover": 0.8, "cooldown": 6.5,
 		"min_range": 7.0, "max_range": 60.0, "warn_sound": "boss_warning"})
 	api.enemy({
 		"id": MOTHER, "faction": "fauna", "health": 1300.0, "speed": 6.5, "damage": 11.0, "attack_range": 26.0,
 		"preferred_range": 12.0, "attack_cooldown": 1.5, "projectile": "fireball", "spread": 5.0, "fly_height": 4.2,
-		"radius": 2.3, "height": 5.2, "cost": 60.0, "weight": 0.0, "gold": 90.0, "control_resist": 80.0, "mass": 12.0,
+		"radius": 2.3, "height": 5.2, "cost": 230.0, "weight": 0.0, "gold": 90.0, "control_resist": 80.0, "mass": 12.0,
 		"color": Color(1.0, 0.45, 0.12), "model": "models/wisp.glb", "attack_sound": "wisp_shot",
 		"death_sound": "storm_cry_near",
 		# She is drawn by a body of her own, from any distance: the model above is only what is hit and measured.
@@ -189,7 +188,7 @@ static func _ground_near(world: World, from: Vector3) -> Vector3:
 
 static func _call_mother(world: World, at: Vector3) -> void:
 	var health := (1.0 + HEALTH_PER_PLAYER * (maxi(world.run_player_count(), 1) - 1)) \
-		* (1.0 + HEALTH_PER_DIFFICULTY * maxf(world.difficulty - 1.0, 0.0))
+		* Dials.enemy_health_growth(world.difficulty)
 	var from := at + Vector3(0.0, MOTHER_HEIGHT, 0.0)
 	if world.enemies.spawn(MOTHER, from, {}, health) < 0:
 		return

@@ -244,7 +244,7 @@ func _check_caught() -> void:
 func _check_nobody_near() -> void:
 	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 14.0))
 	_cast("treant_vines")
-	_check("with nobody near it pulls spiders out of the ground", _world.enemies.alive_count, 1 + roundi(3 * 1.5))
+	_check("with nobody near it pulls spiders out of the ground", _world.enemies.alive_count, 1 + roundi(2 * 1.5))
 	_fly(6.0)
 	_check("... and throws them", [_hurt(_a), _hurt(_b)], [true, true])
 

@@ -9,7 +9,7 @@ extends RefCounted
 ## and it spins with the torn chains. "The furnace" (below 30 %): it tears open the doors in its chest; faster; beams
 ## sweep the whole square, low ones that slabs of paving rise against, and high ones and burning coals against those who
 ## fly; the ground bursts under everybody.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the other bosses.
+## Health and blows are counted in docs/rebalance/bosses.md; tools/tests/perf/boss_balance.gd measures bosses.
 
 const GuardianFx := preload("guardian_fx.gd")
 const GuardianSleep := preload("guardian_sleep.gd")
@@ -143,12 +143,12 @@ func _attacks() -> void:
 		"warn_view": GuardianFx.cracking, "strike_view": GuardianFx.fissure})
 	# Its two leaps come down on a player, who has only the windup to run out of the circle: 7.5 and 8 m, which is what
 	# these grow to with its body.
-	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 38.0,
+	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 32.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 12.0, "min_range": 13.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 9.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# For whoever is up in the air or far off: a block of its own back, hurled ahead of one who moves.
 	attack.call({"id": "guardian_hurl", "anim": "hurl", "shape": "volley", "projectile": "guardian_block", "pickup": BACK,
-		"muzzle": HURLED, "damage": 34.0, "windup": 1.55, "recover": 0.8, "cooldown": 6.5, "min_range": 12.0, "max_range": 75.0,
+		"muzzle": HURLED, "damage": 32.0, "windup": 1.55, "recover": 0.8, "cooldown": 6.5, "min_range": 12.0, "max_range": 75.0,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": "guardian_warn_hurl", "hit_sound": "guardian_hurl", "shove": false,
 		"warn_view": GuardianFx.gather})
 	# It tears its chains out.
@@ -157,7 +157,7 @@ func _attacks() -> void:
 		"hit_sound": "guardian_snap", "warn_view": GuardianFx.straining, "strike_view": GuardianFx.unchained})
 
 	# --- The alarm ----------------------------------------------------------------------------------------------------
-	attack.call({"id": "guardian_toll", "anim": "toll", "shape": "summon", "summon": {"spider": 3, "wisp": 2},
+	attack.call({"id": "guardian_toll", "anim": "toll", "shape": "summon", "summon": {"spider": 4},
 		"per_player": 0.35, "windup": 1.8, "recover": 0.9, "cooldown": 19.0, "max_range": 90.0,
 		"warn_sound": "guardian_bell", "hit_sound": "", "shove": false, "warn_view": GuardianFx.tolling,
 		"strike_view": GuardianFx.tolled})
@@ -169,7 +169,7 @@ func _attacks() -> void:
 		"length": 30.0, "width": 2.0, "duration": 1.7, "height": 1.1, "damage": 30.0, "wave_damage": 18.0,
 		"windup": 1.45, "recover": 0.8, "cooldown": 7.5, "max_range": 14.0, "knock": 15.0, "knock_up": 7.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.flail, "wave_view": GuardianFx.paving})
-	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 5.3, "damage": 38.0,
+	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 5.3, "damage": 32.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 9.0, "min_range": 11.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 10.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# It tears open the furnace in its chest.
@@ -180,21 +180,21 @@ func _attacks() -> void:
 
 	# --- The furnace --------------------------------------------------------------------------------------------------
 	attack.call({"id": "guardian_gaze", "anim": "gaze", "shape": "beams", "count": 3, "length": 48.0, "width": 1.5,
-		"spin": 24.0, "duration": 6.0, "beam_height": 1.1, "damage": 19.0, "damage_type": "magical", "windup": 1.7,
+		"spin": 24.0, "duration": 6.0, "beam_height": 1.1, "damage": 16.0, "damage_type": "magical", "windup": 1.7,
 		"recover": 0.8, "cooldown": 17.0, "max_range": 90.0, "warn_sound": "guardian_warn_fire",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.furnace_beams})
 	attack.call({"id": "guardian_crown", "anim": "crown", "shape": "beams", "count": 4, "length": 48.0, "width": 2.2,
-		"spin": 40.0, "duration": 4.5, "beam_height": 5.0, "damage": 22.0, "damage_type": "magical", "windup": 1.7,
+		"spin": 40.0, "duration": 4.5, "beam_height": 5.0, "damage": 16.0, "damage_type": "magical", "windup": 1.7,
 		"recover": 0.8, "cooldown": 9.0, "max_range": 90.0, "warn_sound": "guardian_bell",
 		"hit_sound": "guardian_fire", "shove": false, "warn_view": GuardianFx.bell_beams})
 	# Coals out of the furnace, three times three, at whoever is up in the air or far off: a handful is as wide as a few
 	# metres where it gets to, so the way out is to turn back between two of them.
 	attack.call({"id": "guardian_coals", "anim": "gaze", "shape": "volley", "projectile": "guardian_coal", "salvos": [3, 3, 3],
-		"duration": 1.4, "spread": 8.0, "muzzle": FURNACE, "damage": 14.0, "windup": 1.7, "recover": 0.8,
+		"duration": 1.4, "spread": 11.0, "muzzle": FURNACE, "damage": 10.0, "windup": 1.7, "recover": 0.8,
 		"cooldown": 6.5, "min_range": 9.0, "max_range": 80.0, "knock": 3.0, "knock_up": 2.0,
 		"warn_sound": "guardian_warn_coals", "hit_sound": "guardian_coals", "shove": false})
 	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "wave", "radius": 6.5, "reach": 6.0,
-		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 36.0, "wave_damage": 22.0,
+		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 32.0, "wave_damage": 22.0,
 		"windup": 1.65, "recover": 0.8, "cooldown": 7.0, "max_range": 26.0, "knock": 9.0, "knock_up": 11.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.slam, "wave_view": GuardianFx.paving})
 	attack.call({"id": "guardian_erupt", "anim": "erupt", "shape": "guardian_bursts", "damage": 32.0,
@@ -223,7 +223,7 @@ func _items() -> void:
 func _guardian() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 6500.0,
+		"health": 1400.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 7.0,
@@ -232,7 +232,7 @@ func _guardian() -> void:
 		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
-		"gold": 320.0,
+		"gold": 240.0,
 		"control_resist": 85.0,
 		"color": Color(0.42, 0.34, 0.3),
 		"model": "models/guardian.glb",
@@ -258,8 +258,8 @@ func _guardian() -> void:
 						"guardian_erupt", "guardian_vault"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"guardian_fissure": ["guardian_leap", "guardian_hammer"],

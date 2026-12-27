@@ -27,17 +27,17 @@ func register() -> void:
 	_like("treant_slam", {"id": "warband_boulders", "shape": Bosses.HURL, "damage": 0.0, "cooldown": 5.0, "min_range": 0.0,
 		"max_range": 70.0, "radius": 0.0, "duration": 0.0, "shove": false, "mark": "", "wave_view": Callable(),
 		"strike_view": Callable(), "hit_sound": "golem_throw",
-		"values": {"projectile": "boulder", "speed": 32.0, "damage": 16.0, "shots": 4, "every": 0.18}})
+		"values": {"projectile": "boulder", "speed": 32.0, "damage": 8.0, "shots": 4, "every": 0.18}})
 	# --- The Buoy Keeper
 	_like("keeper_spout", {"id": "warband_cage", "radius": 2.5, "damage": 24.0, "windup": 1.5, "cooldown": 9.0, "min_range": 5.0,
 		"max_range": 45.0, "values": {"radius": 2.5}})
 	_like("keeper_spout", {"id": "warband_brine", "shape": Bosses.HURL, "damage": 0.0, "cooldown": 5.0, "max_range": 70.0,
-		"strike_view": Callable(), "values": {"projectile": "coast_brine", "speed": 32.0, "damage": 15.0, "shots": 5, "every": 0.14}})
+		"strike_view": Callable(), "values": {"projectile": "coast_brine", "speed": 32.0, "damage": 6.0, "shots": 5, "every": 0.14}})
 	# --- The Guardian
 	_like("guardian_erupt", {"id": "warband_trail", "damage": 26.0, "cooldown": 9.0, "min_range": 6.0, "max_range": 60.0})
 	_like("guardian_masonry", {"id": "warband_fire", "shape": Bosses.HURL, "damage": 0.0, "cooldown": 5.0, "max_range": 80.0,
 		"warn_view": Callable(), "strike_view": Callable(), "shove": false,
-		"values": {"projectile": "fireball", "speed": 30.0, "damage": 14.0, "shots": 5, "every": 0.14}})
+		"values": {"projectile": "fireball", "speed": 30.0, "damage": 6.0, "shots": 5, "every": 0.14}})
 
 
 ## An attack like one that is there, but for `changes`. Nothing if another mod has taken that one out of the game.

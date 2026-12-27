@@ -9,7 +9,7 @@ extends RefCounted
 ## or far off. "Flood": it calls the sea in over its arena, which slows all but it, and lets the ninth wave loose, which
 ## leaves only small dry circles. "Dead water": the sea rises higher, the lamp's beams sweep the arena and a maelstrom
 ## drags everybody to the middle.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures them against the Rotten Tree.
+## Health and blows are counted in docs/rebalance/bosses.md; tools/tests/perf/boss_balance.gd measures bosses.
 
 const KeeperFx := preload("keeper_fx.gd")
 
@@ -105,7 +105,7 @@ func _attacks() -> void:
 		"windup": 3.6, "recover": 1.0, "knock": 13.0, "knock_up": 8.0, "hit_sound": "keeper_surge", "warn_sound": "keeper_call",
 		"strike_view": KeeperFx.surfacing})
 	# The big claw swept wide in front of it.
-	attack.call({"id": "keeper_claw", "anim": "claw", "shape": "cone", "reach": 9.5, "angle": 70.0, "damage": 34.0,
+	attack.call({"id": "keeper_claw", "anim": "claw", "shape": "cone", "reach": 9.5, "angle": 70.0, "damage": 25.0,
 		"windup": 1.0, "recover": 0.7, "cooldown": 3.0, "max_range": 8.5, "knock": 14.0, "knock_up": 6.0,
 		"hit_sound": "keeper_swing"})
 	# The anchor, flung down a lane and drawn back: whoever stands in the lane is dragged to it.
@@ -116,7 +116,7 @@ func _attacks() -> void:
 	# For whoever is up in the air or far off: signal flares out of its lamp, one after another, each ahead of one who
 	# moves, so that nobody hangs in one place.
 	attack.call({"id": "keeper_flares", "anim": "beacon", "shape": "volley", "projectile": "keeper_flare",
-		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": LAMP, "damage": 12.0, "windup": 1.6, "recover": 0.6,
+		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": LAMP, "damage": 8.0, "windup": 1.6, "recover": 0.6,
 		"cooldown": 7.5, "min_range": 8.0, "max_range": 75.0, "knock": 3.0, "knock_up": 2.0, "hit_sound": "keeper_flare",
 		"shove": false, "warn_sound": "keeper_warn_flare"})
 	# The sea bursts up under everybody's feet.
@@ -124,7 +124,7 @@ func _attacks() -> void:
 		"windup": 1.25, "cooldown": 6.5, "max_range": 60.0, "knock": 3.0, "knock_up": 12.0, "hit_sound": "keeper_spout",
 		"recover": 0.5, "strike_view": KeeperFx.spouts, "shove": false, "warn_sound": "keeper_warn_spout"})
 	# The ninth wave over all but the dry circles.
-	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 34.0,
+	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 32.0,
 		"windup": 3.8, "recover": 0.9, "cooldown": 14.0, "max_range": 40.0, "knock": 11.0, "knock_up": 7.0,
 		"values": {"radius": SURGE_RADIUS}, "hit_sound": "keeper_surge", "strike_view": KeeperFx.surge,
 		"warn_sound": "keeper_warn_wave"})
@@ -135,7 +135,7 @@ func _attacks() -> void:
 		"warn_sound": "keeper_warn_lamp"})
 	# A maelstrom: the sea drags everybody to it, and breaks over the middle.
 	attack.call({"id": "keeper_maelstrom", "anim": "maelstrom", "shape": "keeper_maelstrom", "radius": 7.5,
-		"damage": 46.0, "windup": 3.6, "recover": 1.0, "cooldown": 17.0, "max_range": 24.0, "knock": 12.0,
+		"damage": 32.0, "windup": 3.6, "recover": 1.0, "cooldown": 17.0, "max_range": 24.0, "knock": 12.0,
 		"knock_up": 10.0, "current": 1.8, "current_radius": 22.0, "hit_sound": "keeper_surge",
 		"strike_view": KeeperFx.maelstrom_break, "warn_sound": "keeper_warn_wave"})
 
@@ -158,7 +158,7 @@ func _items() -> void:
 func _keeper() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 5000.0,
+		"health": 1500.0,
 		"speed": 2.6,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -186,8 +186,8 @@ func _keeper() -> void:
 					"tide": {"above": DEAD_WATER, "seconds": 5.0}},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"keeper_anchor": ["keeper_claw", "keeper_maelstrom"],

@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## The attacks of a stage are named by the stage ("attacks"), so that its body in each shows the ribbons it has left
 ## (the clips "<anim>", "<anim>_torn", "<anim>_bare"). Its items carry the same, for whoever else is given them.
-## Numbers are near those of the game's two first bosses, until balancing.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const WindFx := preload("storm_windborne_fx.gd")
 const StormFx := preload("storm_fx.gd")
@@ -82,7 +82,7 @@ func _attacks() -> void:
 		var worn: String = STAGES[stage]
 		# The long sword drawn round it, low, in one wide arc.
 		attack.call({"id": "storm_sweep" + worn, "anim": "sweep" + worn, "shape": "cone", "reach": 7.6, "angle": 80.0,
-			"damage": 34.0, "windup": 1.4, "recover": 0.9, "cooldown": 4.0 - 0.4 * stage, "max_range": 7.0,
+			"damage": 32.0, "windup": 1.4, "recover": 0.9, "cooldown": 4.0 - 0.4 * stage, "max_range": 7.0,
 			"knock": 12.0, "knock_up": 5.0, "warn_sound": "storm_edge", "hit_sound": "storm_blade",
 			"strike_view": WindFx.swept})
 		# Ribbons laid out along the ground, which then snap tight and drag in whoever stands on one.
@@ -106,7 +106,7 @@ func _attacks() -> void:
 	# The sword takes the lightning and drives it into the ground: it falls where the blade goes in, and runs out from
 	# there in a ring.
 	attack.call({"id": "storm_bolt_bare", "anim": "bolt_bare", "shape": "wave", "radius": 3.4, "reach": 4.0,
-		"length": 20.0, "width": 1.2, "duration": 1.6, "height": 1.1, "damage": 36.0, "wave_damage": 22.0,
+		"length": 20.0, "width": 1.2, "duration": 1.6, "height": 1.1, "damage": 32.0, "wave_damage": 22.0,
 		"damage_type": "magical", "windup": 2.0, "recover": 1.0, "cooldown": 11.0, "max_range": 22.0, "knock": 10.0,
 		"knock_up": 6.0, "mark": "scorch", "warn_sound": "storm_charge", "hit_sound": "storm_strike",
 		"warn_view": WindFx.charging, "strike_view": StormFx.bolt})
@@ -136,7 +136,7 @@ static func _attacks_of(stage: int) -> Array:
 func _boss() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4650.0,
+		"health": 1450.0,
 		"speed": 3.0,
 		"behavior": _walk,
 		"attack_range": 4.5,
@@ -168,8 +168,8 @@ func _boss() -> void:
 					"name_key": "PHASE_STORM_BREAKS"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
-			"health_difficulty_power": 1.3,
+			"health_per_difficulty": 3.5,
+			"health_difficulty_power": 1.5,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"storm_lanes": ["storm_sweep"],
