@@ -288,7 +288,7 @@ static func _guard_called(t: ItemTriggers.Trigger) -> void:
 		var side := way.normalized().rotated(Vector3.UP, (k - (int(t.value("guards")) - 1) / 2.0) * 0.8) if way.length() > 0.1 else Vector3.FORWARD
 		var spot := at + side * 2.5
 		spot.y = world.level.height_at(spot.x, spot.z)
-		var mult := (1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")) * t.value("health") / 100.0
+		var mult := Dials.enemy_health_growth(world.difficulty) * t.value("health") / 100.0
 		var slot := world.spawn_ally("golem", spot, t.owner, {"health_mult": mult})
 		if slot < 0:
 			return

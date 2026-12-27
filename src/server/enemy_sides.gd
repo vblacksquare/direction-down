@@ -203,7 +203,7 @@ func spawn_ally(def_id: String, at: Vector3, owner_ref: Dictionary, options: Dic
 	if def == null or not def.boss.is_empty() or not has_room():
 		return -1
 	var world := enemies.world
-	var health := 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
+	var health := Dials.enemy_health_growth(world.difficulty)
 	next_side = PLAYERS
 	next_owner = 0 if owner_ref.is_empty() else world.encode_ref(owner_ref)
 	var i := enemies.spawn(def_id, at, options.get("items", {}), float(options.get("health_mult", health)),

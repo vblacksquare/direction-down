@@ -48,9 +48,11 @@ func register() -> void:
 		"dials": {"spawn_rate": 0.7, "enemy_damage": 0.7, "difficulty_growth": 0.7}})
 	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond"})
 	api.difficulty({"id": "hard", "order": 2, "color": Color("#d9a45c"), "symbol": "chevrons",
-		"dials": {"spawn_rate": 1.4, "enemy_damage": 1.4, "enemy_health": 1.15, "difficulty_growth": 1.35}})
+		"dials": {"spawn_rate": 1.4, "enemy_damage": 1.25, "enemy_health": 1.15, "difficulty_growth": 1.2}})
+	# Health and damage rise faster than the difficulty, so its growth is turned little: on the fifth planet merciless
+	# is about twice as tough as normal and hits about 2.5 times as hard at the same minute (docs/rebalance/pace.md).
 	api.difficulty({"id": "merciless", "order": 3, "color": Color("#d0566a"), "symbol": "skull",
-		"dials": {"spawn_rate": 2.0, "enemy_damage": 2.0, "enemy_health": 1.3, "difficulty_growth": 1.7},
+		"dials": {"spawn_rate": 2.0, "enemy_damage": 1.5, "enemy_health": 1.3, "difficulty_growth": 1.35},
 		"rules": {"revive_health": 0.3}})
 
 	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0},
@@ -179,5 +181,4 @@ func _spawn(world: World, at: Vector3, elite: String) -> void:
 	if kinds.is_empty():
 		return
 	var kind: EnemyDef = kinds[world.rng.randi() % kinds.size()]
-	var hp_mult := 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
-	world.enemies.spawn(kind.id, at, {}, hp_mult, elite)
+	world.enemies.spawn(kind.id, at, {}, Dials.enemy_health_growth(world.difficulty), elite)

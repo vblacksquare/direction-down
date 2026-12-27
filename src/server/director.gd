@@ -137,7 +137,7 @@ func call_one(at: Vector3, elite: bool = false) -> int:
 ## Brings an enemy that has waited on the map up to the present difficulty: its health and its items.
 func catch_up(i: int) -> void:
 	var e := world.enemies
-	var mult := 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
+	var mult := Dials.enemy_health_growth(world.difficulty)
 	if mult <= e.hp_mults[i]:
 		return
 	e.hp_mults[i] = mult
@@ -147,7 +147,7 @@ func catch_up(i: int) -> void:
 func _spawn(def: EnemyDef, mod: EliteDef, at: Vector3) -> int:
 	var spawn := {
 		"world": world, "enemy": def.id, "elite": mod.id if mod else "", "position": at, "items": _roll_items(),
-		"hp_mult": 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty"), "cancel": false,
+		"hp_mult": Dials.enemy_health_growth(world.difficulty), "cancel": false,
 	}
 	Hooks.emit("director.spawn", spawn)
 	if spawn.cancel:
