@@ -982,7 +982,7 @@ func _rail(p: Player, e: int, wait := 1.0) -> float:
 
 
 func _try_swap_double(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0)) > 70.0 * 1.4
+	return _rail(p, _enemy(p, 10.0)) > 50.0 * 1.4
 
 
 func _try_swap_cooling(p: Player) -> bool:
@@ -999,7 +999,7 @@ func _try_swap_shield(p: Player) -> bool:
 
 
 func _try_swap_rain(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0), 1.5) > 70.0 + 18.0 * 3.0
+	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 18.0 * 3.0
 
 
 func _try_swap_inverse(p: Player) -> bool:

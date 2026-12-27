@@ -843,7 +843,8 @@ Rules the game keeps for every such card:
   many kills led to it (`chain`), and so do the effects `apply` puts on others after a kill; each link leaves 0.6 of the
   item's strength, and after the third nothing more is dealt or passed on.
 - **Fast weapons.** A hit counts for its attack's `proc`: a chance is multiplied by `t.coef`, the `proc` of the weapon
-  (spear 2, bow 1.5, heat beam 0.25, others 1) times the tag `effect_power` of a weakened hit.
+  (spear 2, bow 1.5, heat beam and Ruda's beam 0.25, Hex's guns 0.125, others 1) times the tag `effect_power` of a
+  weakened hit.
 - **Enemies** hit with their items at the rule `item_proc_enemy_share` (0.35) of the strength.
 - **Load.** Kills are handled 12 a tick, at most 8 effects and 6 damage numbers of items are shown a tick.
 
