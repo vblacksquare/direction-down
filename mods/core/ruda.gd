@@ -35,9 +35,11 @@ const BODY := {"move_speed": 6.0, "flight_climb": 7.2, "flight_sink": 9.6, "flig
 ## More mana comes back than others get: she has no weapon that would bring any.
 const MANA_REGEN := 3.0
 
-const FIRE_DAMAGE := 15.0
+const FIRE_DAMAGE := 8.0
 const FIRE_RADIUS := 10.0
-const FIRE_BURN := 2
+## Every fire leaves all the stacks a burning can have, weak ones (FIRE_LEVELS "burn"): a shorter cooldown has no more
+## stacks to pile up.
+const FIRE_BURN := 5
 const FIRE_COOLDOWN := 3.75
 ## Lights many at once: it sets off what items do on a hit half as often.
 const FIRE_PROC := 0.5
@@ -45,7 +47,9 @@ const FIRE_PROC := 0.5
 const REACH_UP := 16.0
 
 ## Per second, the second a share of her full mana, percent.
-const BEAM_DAMAGE := 30.0
+const BEAM_DAMAGE := 50.0
+## What a level adds to the first of them.
+const BEAM_STEP := 6.0
 const BEAM_SHARE := 20.0
 const BEAM_MANA := 12.0
 const BEAM_REACH := 30.0
@@ -54,7 +58,7 @@ const BEAM_PULSE := 0.1
 
 ## Defilement: what a stack does, percent, how many there may be, how long they last and how often her blood adds one to
 ## the same body, seconds.
-const DEFILED_SLOW := 15.0
+const DEFILED_SLOW := 12.0
 const DEFILED_MAGIC := 10.0
 const DEFILED_STACKS := 5
 const DEFILED_TIME := 8.0
@@ -73,15 +77,15 @@ const HOARD_SEEN := 6
 ## point of hoarded mana make it, and where it ends.
 const FIELD := 9.0
 const FIELD_SLOW := 50.0
-const FIELD_LEVEL := 0.25
+const FIELD_LEVEL := 0.6
 const FIELD_STEP := 0.01
 const FIELD_END := 15.0
-const MOST_FIELD := 25
+const MOST_FIELD := 11
 
 const SEA_RADIUS := 18.0
 const SEA_TIME := 15.0
 const SEA_COOLDOWN := 45.0
-const SEA_BURN := 1
+const SEA_BURN := 5
 ## Seconds between two waves of fire drawn over the same blood.
 const SEA_WAVE := 0.5
 ## One fire in the sea that lights this many is a deed (the achievement "ruda_pyre").
@@ -91,16 +95,17 @@ const FRONT_STEPS := 7
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
 ## ability and its card share them. "burn": how strong the burning is that the fire leaves, percent.
-const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, 8.0 * BEAM_PULSE], "reach": [BEAM_REACH, 2.0, "UNIT_METRES", 50.0]}
-const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 3.0], "burn": [100.0, 20.0, "%"], "radius": [FIRE_RADIUS, 0.8, "UNIT_METRES", 18.0],
-	"cooldown": [FIRE_COOLDOWN, -0.2, "UNIT_SECONDS", 2.15]}
-const SEA_LEVELS := {"radius": [SEA_RADIUS, 1.5, "UNIT_METRES", 30.0], "burn": [100.0, 25.0, "%"],
+## A step of 0: no level raises it, it would be worth too little (docs/rebalance/heroes.md).
+const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, BEAM_STEP * BEAM_PULSE], "reach": [BEAM_REACH, 0.0, "UNIT_METRES"]}
+const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 2.0], "burn": [20.0, 4.0, "%"], "radius": [FIRE_RADIUS, 4.0, "UNIT_METRES", 18.0],
+	"cooldown": [FIRE_COOLDOWN, -0.25, "UNIT_SECONDS", 2.75]}
+const SEA_LEVELS := {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"], "burn": [60.0, 10.0, "%"],
 	"time": [SEA_TIME, 1.5, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -3.0, "UNIT_SECONDS", 27.0]}
 const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 1.5, "%", 17.5]
-const DEFILED_TIME_LEVELS := [DEFILED_TIME, 1.0, "UNIT_SECONDS", 16.0]
+const DEFILED_TIME_LEVELS := [DEFILED_TIME, 0.0, "UNIT_SECONDS"]
 const HOARD_LEVELS := [HOARD, 0.375]
 ## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
-const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.25, "flight_climb": 0.4}
+const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.4, "flight_climb": 0.0}
 const MOST_FLIGHT := 11
 
 ## How she is carried in the air (CharacterDef.lean), how her body answers going, stopping and turning with the "sway_"
@@ -195,7 +200,7 @@ func _register_abilities() -> void:
 func _register_items() -> void:
 	_item("ruda_fire", {"ability": "ignition", "values": {"damage": FIRE_LEVELS.damage, "radius": FIRE_LEVELS.radius,
 		"burn": FIRE_BURN}})
-	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, 8.0], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
+	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, BEAM_STEP], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
 		"every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
 	_item("ruda_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
 		"max_copies": MOST_FLIGHT,
