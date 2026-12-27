@@ -82,7 +82,7 @@ func _attacks() -> void:
 		var worn: String = STAGES[stage]
 		# The long sword drawn round it, low, in one wide arc.
 		attack.call({"id": "storm_sweep" + worn, "anim": "sweep" + worn, "shape": "cone", "reach": 7.6, "angle": 80.0,
-			"damage": 34.0, "windup": 1.4, "recover": 0.9, "cooldown": 4.0 - 0.4 * stage, "max_range": 7.0,
+			"damage": 32.0, "windup": 1.4, "recover": 0.9, "cooldown": 4.0 - 0.4 * stage, "max_range": 7.0,
 			"knock": 12.0, "knock_up": 5.0, "warn_sound": "storm_edge", "hit_sound": "storm_blade",
 			"strike_view": WindFx.swept})
 		# Ribbons laid out along the ground, which then snap tight and drag in whoever stands on one.
@@ -106,7 +106,7 @@ func _attacks() -> void:
 	# The sword takes the lightning and drives it into the ground: it falls where the blade goes in, and runs out from
 	# there in a ring.
 	attack.call({"id": "storm_bolt_bare", "anim": "bolt_bare", "shape": "wave", "radius": 3.4, "reach": 4.0,
-		"length": 20.0, "width": 1.2, "duration": 1.6, "height": 1.1, "damage": 36.0, "wave_damage": 22.0,
+		"length": 20.0, "width": 1.2, "duration": 1.6, "height": 1.1, "damage": 32.0, "wave_damage": 22.0,
 		"damage_type": "magical", "windup": 2.0, "recover": 1.0, "cooldown": 11.0, "max_range": 22.0, "knock": 10.0,
 		"knock_up": 6.0, "mark": "scorch", "warn_sound": "storm_charge", "hit_sound": "storm_strike",
 		"warn_view": WindFx.charging, "strike_view": StormFx.bolt})

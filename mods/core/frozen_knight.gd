@@ -98,13 +98,13 @@ func _attacks() -> void:
 		"windup": 3.6, "recover": 1.0, "knock": 12.0, "knock_up": 8.0, "warn_sound": "frozen_knight_call",
 		"hit_sound": "boss_slam", "strike_view": Me._ring_burst})
 	# Low and drawn back, the point level: then all of it down the lane. Step aside.
-	attack.call({"id": "frozen_knight_thrust", "anim": "thrust", "shape": LANE, "damage": 34.0, "windup": 1.1,
+	attack.call({"id": "frozen_knight_thrust", "anim": "thrust", "shape": LANE, "damage": 25.0, "windup": 1.1,
 		"recover": 0.8, "cooldown": 4.5, "max_range": 15.0, "knock": 13.0, "knock_up": 4.0,
 		"values": {"length": LANE_LENGTH, "width": LANE_WIDTH, "from": LANE_FROM},
 		"warn_sound": "frozen_knight_warn_thrust", "hit_sound": "frozen_knight_blade", "strike_view": Me._lane_burst})
 	# The blade drawn far out behind it and carried across everything before it. Back off, or get behind.
 	attack.call({"id": "frozen_knight_sweep", "anim": "sweep", "shape": "cone", "reach": 8.0, "angle": 130.0,
-		"damage": 30.0, "windup": 1.0, "recover": 0.7, "cooldown": 3.5, "max_range": 7.0, "knock": 14.0,
+		"damage": 25.0, "windup": 1.0, "recover": 0.7, "cooldown": 3.5, "max_range": 7.0, "knock": 14.0,
 		"knock_up": 6.0, "warn_sound": "frozen_knight_warn_sweep", "hit_sound": "frozen_knight_blade",
 		"strike_view": Me._sweep_burst})
 	# It goes down into the ice and comes up where its target stood.

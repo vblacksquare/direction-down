@@ -116,7 +116,7 @@ func _attacks() -> void:
 		"shove": false, "hit_sound": "fields_sower_tear", "strike_view": SowerFx.furrow,
 		"values": {"length": FURROW_LENGTH, "width": FURROW_WIDTH, "angles": [-FAN, 0.0, FAN]}})
 	# It sets the share to the ground, and walks. Nobody is hurt as it starts off: the share is.
-	attack.call({"id": "fields_march", "anim": "march", "shape": "fields_march", "damage": 38.0, "windup": 2.0,
+	attack.call({"id": "fields_march", "anim": "march", "shape": "fields_march", "damage": 32.0, "windup": 2.0,
 		"recover": 1.0, "cooldown": 13.0, "duration": 8.0, "min_range": 6.0, "max_range": 22.0, "knock": 13.0,
 		"knock_up": 8.0, "shove": false, "hit_sound": "fields_sower_tear",
 		"values": {"length": MARCH_LENGTH, "width": MARCH_WIDTH}})

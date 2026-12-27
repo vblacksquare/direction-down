@@ -90,11 +90,11 @@ func _attacks() -> void:
 	# The common blow: an arm swept wide in front of it, the right one or the left.
 	for side: String in ["right", "left"]:
 		attack.call({"id": "treant_swipe_" + side, "anim": "swipe_" + side, "shape": "cone", "reach": 8.5, "angle": 75.0,
-			"damage": 30.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
+			"damage": 25.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
 			"knock_up": 7.0, "hit_sound": "treant_swing", "mark": "", "warn_view": TreantFx.gather,
 			"strike_view": TreantFx.swipe})
 	# Both fists on the ground, and a wave running out from there, to be jumped over.
-	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 40.0,
+	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 32.0,
 		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.35, "recover": 0.7,
 		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_wave",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.slam, "wave_view": TreantFx.ridge})
@@ -109,7 +109,7 @@ func _attacks() -> void:
 		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 16.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
 		"max_range": 70.0, "knock": 11.0, "knock_up": 5.0, "hit_sound": "treant_spit", "mark": "", "shove": false,
 		"warn_sound": "treant_warn_spit", "warn_view": TreantFx.gather})
-	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 26.0, "windup": 0.9, "recover": 0.6,
+	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 25.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 
 

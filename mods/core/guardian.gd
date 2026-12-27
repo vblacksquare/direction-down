@@ -143,12 +143,12 @@ func _attacks() -> void:
 		"warn_view": GuardianFx.cracking, "strike_view": GuardianFx.fissure})
 	# Its two leaps come down on a player, who has only the windup to run out of the circle: 7.5 and 8 m, which is what
 	# these grow to with its body.
-	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 38.0,
+	attack.call({"id": "guardian_leap", "anim": "leap", "shape": "leap", "radius": 5.0, "damage": 32.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 12.0, "min_range": 13.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 9.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# For whoever is up in the air or far off: a block of its own back, hurled ahead of one who moves.
 	attack.call({"id": "guardian_hurl", "anim": "hurl", "shape": "volley", "projectile": "guardian_block", "pickup": BACK,
-		"muzzle": HURLED, "damage": 34.0, "windup": 1.55, "recover": 0.8, "cooldown": 6.5, "min_range": 12.0, "max_range": 75.0,
+		"muzzle": HURLED, "damage": 32.0, "windup": 1.55, "recover": 0.8, "cooldown": 6.5, "min_range": 12.0, "max_range": 75.0,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": "guardian_warn_hurl", "hit_sound": "guardian_hurl", "shove": false,
 		"warn_view": GuardianFx.gather})
 	# It tears its chains out.
@@ -169,7 +169,7 @@ func _attacks() -> void:
 		"length": 30.0, "width": 2.0, "duration": 1.7, "height": 1.1, "damage": 30.0, "wave_damage": 18.0,
 		"windup": 1.45, "recover": 0.8, "cooldown": 7.5, "max_range": 14.0, "knock": 15.0, "knock_up": 7.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.flail, "wave_view": GuardianFx.paving})
-	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 5.3, "damage": 38.0,
+	attack.call({"id": "guardian_vault", "anim": "vault", "shape": "leap", "radius": 5.3, "damage": 32.0,
 		"windup": 1.55, "recover": 0.9, "cooldown": 9.0, "min_range": 11.0, "max_range": 70.0, "knock": 13.0,
 		"knock_up": 10.0, "warn_view": GuardianFx.gather, "strike_view": GuardianFx.landing})
 	# It tears open the furnace in its chest.
@@ -194,7 +194,7 @@ func _attacks() -> void:
 		"cooldown": 6.5, "min_range": 9.0, "max_range": 80.0, "knock": 3.0, "knock_up": 2.0,
 		"warn_sound": "guardian_warn_coals", "hit_sound": "guardian_coals", "shove": false})
 	attack.call({"id": "guardian_quake", "anim": "quake", "shape": "wave", "radius": 6.5, "reach": 6.0,
-		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 36.0, "wave_damage": 22.0,
+		"length": 36.0, "width": 2.0, "duration": 1.6, "height": 1.2, "damage": 32.0, "wave_damage": 22.0,
 		"windup": 1.65, "recover": 0.8, "cooldown": 7.0, "max_range": 26.0, "knock": 9.0, "knock_up": 11.0,
 		"warn_view": GuardianFx.gather, "strike_view": GuardianFx.slam, "wave_view": GuardianFx.paving})
 	attack.call({"id": "guardian_erupt", "anim": "erupt", "shape": "guardian_bursts", "damage": 32.0,

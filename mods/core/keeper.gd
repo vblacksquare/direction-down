@@ -105,7 +105,7 @@ func _attacks() -> void:
 		"windup": 3.6, "recover": 1.0, "knock": 13.0, "knock_up": 8.0, "hit_sound": "keeper_surge", "warn_sound": "keeper_call",
 		"strike_view": KeeperFx.surfacing})
 	# The big claw swept wide in front of it.
-	attack.call({"id": "keeper_claw", "anim": "claw", "shape": "cone", "reach": 9.5, "angle": 70.0, "damage": 34.0,
+	attack.call({"id": "keeper_claw", "anim": "claw", "shape": "cone", "reach": 9.5, "angle": 70.0, "damage": 25.0,
 		"windup": 1.0, "recover": 0.7, "cooldown": 3.0, "max_range": 8.5, "knock": 14.0, "knock_up": 6.0,
 		"hit_sound": "keeper_swing"})
 	# The anchor, flung down a lane and drawn back: whoever stands in the lane is dragged to it.
@@ -124,7 +124,7 @@ func _attacks() -> void:
 		"windup": 1.25, "cooldown": 6.5, "max_range": 60.0, "knock": 3.0, "knock_up": 12.0, "hit_sound": "keeper_spout",
 		"recover": 0.5, "strike_view": KeeperFx.spouts, "shove": false, "warn_sound": "keeper_warn_spout"})
 	# The ninth wave over all but the dry circles.
-	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 34.0,
+	attack.call({"id": "keeper_surge", "anim": "surge", "shape": "keeper_surge", "radius": SURGE_RADIUS, "damage": 32.0,
 		"windup": 3.8, "recover": 0.9, "cooldown": 14.0, "max_range": 40.0, "knock": 11.0, "knock_up": 7.0,
 		"values": {"radius": SURGE_RADIUS}, "hit_sound": "keeper_surge", "strike_view": KeeperFx.surge,
 		"warn_sound": "keeper_warn_wave"})
@@ -135,7 +135,7 @@ func _attacks() -> void:
 		"warn_sound": "keeper_warn_lamp"})
 	# A maelstrom: the sea drags everybody to it, and breaks over the middle.
 	attack.call({"id": "keeper_maelstrom", "anim": "maelstrom", "shape": "keeper_maelstrom", "radius": 7.5,
-		"damage": 46.0, "windup": 3.6, "recover": 1.0, "cooldown": 17.0, "max_range": 24.0, "knock": 12.0,
+		"damage": 32.0, "windup": 3.6, "recover": 1.0, "cooldown": 17.0, "max_range": 24.0, "knock": 12.0,
 		"knock_up": 10.0, "current": 1.8, "current_radius": 22.0, "hit_sound": "keeper_surge",
 		"strike_view": KeeperFx.maelstrom_break, "warn_sound": "keeper_warn_wave"})
 

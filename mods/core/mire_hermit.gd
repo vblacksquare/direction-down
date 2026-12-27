@@ -100,7 +100,7 @@ func _attacks() -> void:
 	attack.call({"id": "mire_hermit_arrival", "anim": "arrival", "shape": "circle", "radius": 8.0, "damage": 26.0,
 		"windup": 3.6, "recover": 1.4, "knock": 13.0, "knock_up": 8.0, "hit_sound": "treant_erupt",
 		"warn_sound": "mire_hermit_call"})
-	attack.call({"id": "mire_hermit_lunge", "anim": "lunge", "shape": "mire_lane", "damage": 30.0, "windup": 1.0,
+	attack.call({"id": "mire_hermit_lunge", "anim": "lunge", "shape": "mire_lane", "damage": 25.0, "windup": 1.0,
 		"recover": 0.9, "duration": 0.6, "cooldown": 6.0, "min_range": 3.0, "max_range": 12.0, "knock": 12.0,
 		"knock_up": 5.0, "hit_sound": "treant_swing", "values": {"length": LANE_LENGTH, "width": LANE_WIDTH}})
 	# Only when somebody is behind it (_walk).
