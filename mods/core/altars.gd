@@ -32,7 +32,7 @@ static func register(api: ModApi) -> void:
 		"body_size": Vector3(3.1, 8.1, 0.9), "glow": Color(1.0, 0.62, 0.12), "lamp": Vector3(-0.3, 2.0, -0.28),
 		"color": Color(0.45, 0.45, 0.43), "trim": Color(0.4, 0.31, 0.19),
 		"paints": {"root": ROOT, "steel": STEEL, "patina": Color(0.29, 0.35, 0.29)}, "cost": 12.0, "cost_growth": 1.2, "chance": 0.45, "uses": 2,
-		"price_growth": 0.03, "price_follows": "chest",
+		"price_growth": 0.02, "price_follows": "chest",
 		"rarities": {"white": 72.0, "green": 56.0 / 3.0, "epic": 8.0, "red": 4.0 / 3.0}, "hint": _chance_hint, "report": _chance_report}))
 	api.map_object(_with(altar, {"id": "altar_challenge", "count": 1, "model": "models/altar_challenge.glb", "voice": "voice_trial",
 		"body_size": Vector3(5.0, 7.4, 2.4), "glow": Color(0.62, 0.3, 1.0), "lamp": Vector3(0.28, 4.1, -0.74), "lamp_reach": 1.1,

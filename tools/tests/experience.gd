@@ -44,8 +44,8 @@ func _run() -> void:
 # --- Earning it --------------------------------------------------------------------
 
 func _check_curve() -> void:
-	var plain := func(n: int) -> float: return 30.0 * (1.0 + 0.15 * (n - 1))
-	_check("the first level comes soon", Experience.needed(1), 30.0)
+	var plain := func(n: int) -> float: return 21.0 * (1.0 + 0.15 * (n - 1))
+	_check("the first level comes soon", Experience.needed(1), 21.0)
 	_check("the slowdown begins at nothing and ends at six", [1, 60, 61, 90].map(Experience.slowdown), [1.0, 6.0, 6.0, 6.0])
 	var rises := range(1, 60).all(func(n: int) -> bool:
 		return Experience.needed(n + 1) > Experience.needed(n) and Experience.slowdown(n + 1) >= Experience.slowdown(n))
@@ -76,8 +76,9 @@ func _check_kill() -> void:
 	_kill(p)
 	_check("killing one gives it", p.xp, spider.xp)
 	_check("... and the client is told", p.snapshot().slice(-2), [1, spider.xp])
+	p.xp = 0.0
 	_kill(p, Content.elites.keys()[0])
-	_check("an elite gives more", p.xp, spider.xp * (1.0 + (Content.elites.values()[0] as EliteDef).xp_mult))
+	_check("an elite gives more", p.xp, spider.xp * (Content.elites.values()[0] as EliteDef).xp_mult)
 	Dials.set_value("xp", 2.0, "console")
 	p.xp = 0.0
 	_kill(p)

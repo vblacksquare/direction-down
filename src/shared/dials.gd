@@ -99,7 +99,7 @@ const RULES := {
 	"kill_gold_exponent": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by
 	# which a kill's worth is divided for every living hero after the first (0: each gets the whole, 1: it is shared out).
-	"xp_first": [30.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
+	"xp_first": [21.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
 	# Levels come slower as they go: how many times as dear a level becomes in the end (1: never dearer than
 	# "xp_growth" makes it) and the level from which it is that dear.
 	"xp_slowdown": [6.0, 1.0, 100.0], "xp_slowdown_level": [60.0, 2.0, 1000.0],

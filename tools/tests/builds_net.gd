@@ -187,7 +187,7 @@ func _check_levels() -> void:
 	await _say("xp 70")
 	await _until(func() -> bool: return experience.waiting == 2 and p.hero_level == 3)
 	_check("two levels and what they offer reach the client", [p.hero_level, experience.waiting, experience.offer.size()], [3, 2, 3])
-	_check("... with what is left over", roundi(p.xp), 5)
+	_check("... with what is left over", roundi(p.xp), 25)
 	_check("... and the HUD shows it", (_world.hud.part("level_cards").control as Control).visible, true)
 	var id: String = experience.offer[1]
 	var copies: int = p.items[id]
