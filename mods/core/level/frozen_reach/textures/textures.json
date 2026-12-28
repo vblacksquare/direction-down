@@ -59,8 +59,8 @@
       "albedo": "relic_albedo.png",
       "normal": "relic_normal.png",
       "orm": "relic_orm.png",
-      "tile_m": 5.0,
-      "note": "old ice glazed by the wind"
+      "tile_m": 7.0,
+      "note": "the ancients' flags under the frost"
     }
   }
 }

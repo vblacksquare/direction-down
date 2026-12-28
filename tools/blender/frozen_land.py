@@ -661,7 +661,7 @@ def far_berg(seed, width, height):
     rng = np.random.RandomState(seed)
     for n, (dx, wide, high) in enumerate(((0.0, 0.62, 1.0), (-0.44, 0.3, 0.66), (0.42, 0.34, 0.5))):
         w, h = width * wide, height * high
-        block(m, rng, "ice", (dx * width, h * 0.46, rng.uniform(-0.05, 0.05) * width), (w, h, w * 0.6), rng.uniform(-0.3, 0.3),
+        block(m, rng, "ice_far", (dx * width, h * 0.46, rng.uniform(-0.05, 0.05) * width), (w, h, w * 0.6), rng.uniform(-0.3, 0.3),
               rng.uniform(-0.03, 0.03), rng.uniform(-0.05, 0.05), 0.82, 9, w * 0.14)
         block(m, rng, "snow", (dx * width, h * 0.965, 0.0), (w * 0.7, h * 0.07, w * 0.4), rng.uniform(-0.3, 0.3), 0.0, 0.02, 0.8,
               5, w * 0.08)

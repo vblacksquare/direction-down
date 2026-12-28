@@ -16,7 +16,7 @@ are seen in their own colours.
 - sand   frozen gravel with rime between the stones;
 - ash    grey-blue snow trodden into the gravel;
 - rock   grey-blue slate with rime on its ledges and ice in its seams;
-- relic  what lies where the ancients paved their ways: old ice the wind has glazed, scalloped and finely cracked.
+- relic  what lies where the ancients paved their ways: big uneven flags of dark slate, snow in their joints.
 """
 
 import json
@@ -137,22 +137,25 @@ def set_rock():
     return out
 
 
-def set_glaze():
-    """Old ice the wind has glazed: shallow scallops all run one way, a few fine cracks, snow caught in the hollows."""
-    v = np.arange(N)[:, None] / N
-    u = np.arange(N)[None, :] / N
-    warp = 0.9 * lt.fbm(4, 4, 8801)
-    scallop = 0.5 + 0.5 * np.sin(2.0 * math.pi * (9.0 * v - 3.0 * u + warp + 0.35 * np.sin(2.0 * math.pi * (5.0 * u + warp))))
-    f1, f2, _ = lt.worley(4, 8802)
-    crack = (1.0 - lt.smoothstep(0.003, 0.022, f2 - f1)) * lt.smoothstep(-0.1, 0.4, lt.fbm(5, 3, 8803))
-    fine = grain(8804)
-    h = lt.unit(0.35 * scallop * lt.smoothstep(-0.4, 0.3, lt.fbm(6, 3, 8805)) + 0.55 * lt.blur(lt.fbm(5, 5, 8806), 2) - 0.1 * crack)
-    snow = lt.smoothstep(0.1, 0.45, lt.fbm(5, 5, 8807) - 0.5 * (h - 0.5))
-    c = lt.lerp(lt.col(0.36, 0.45, 0.62), lt.col(0.6, 0.68, 0.82), np.clip(h + 0.25 * lt.fbm(10, 4, 8808), 0, 1))
-    c = lt.lerp(c, lt.col(0.8, 0.83, 0.9), snow)
-    c = lt.lerp(c, lt.col(0.66, 0.76, 0.9), crack * 0.6 * (1.0 - snow)) * (1 + 0.03 * fine)[..., None]
-    rough = np.clip(0.3 + 0.5 * snow + 0.08 * fine, 0.1, 1)
-    out = lt.finish(c, h, rough, 7.0, 0.8, 7)
+def set_flags():
+    """The ancients' flags under the frost: big uneven stones of the towers' dark slate, snow packed into their joints
+    and lying over some of them, a few split by the cold."""
+    f1, f2, ids = lt.worley(3, 8801)
+    ragged = 0.035 * lt.fbm(9, 3, 8802)
+    joint = 1.0 - lt.smoothstep(0.02, 0.07, f2 - f1 + ragged)
+    g1, g2, _ = lt.worley(7, 8803)
+    crack = (1.0 - lt.smoothstep(0.004, 0.02, g2 - g1 + 0.4 * ragged)) * lt.smoothstep(0.0, 0.45, lt.fbm(5, 3, 8804))
+    fine = grain(8805)
+    snow = lt.smoothstep(-0.04, 0.36, lt.fbm(4, 5, 8806) + 0.16 * lt.fbm(16, 3, 8807))
+    c = lt.lerp(lt.col(0.2, 0.235, 0.33), lt.col(0.34, 0.385, 0.5), ids)
+    c = c * (1 + 0.2 * lt.fbm(7, 4, 8808) + 0.03 * fine)[..., None]
+    c = lt.lerp(c, lt.col(0.55, 0.65, 0.82), crack * 0.55)
+    c = lt.lerp(c, lt.col(0.62, 0.68, 0.8), joint * (0.55 + 0.45 * lt.smoothstep(-0.2, 0.3, lt.fbm(5, 3, 8810))))
+    c = lt.lerp(c, lt.col(0.8, 0.84, 0.92), snow * 0.92)
+    h = 0.62 + 0.09 * lt.fbm(6, 4, 8809) + 0.08 * (ids - 0.5) - 0.34 * joint - 0.08 * crack
+    h = lt.unit(np.where(snow > 0.0, h + (0.7 - h) * snow, h))
+    rough = np.clip(0.42 + 0.45 * np.maximum(snow, joint) + 0.08 * fine, 0.1, 1)
+    out = lt.finish(c, h, rough, 6.0, 1.4, 7)
     out["height"] = h
     return out
 
@@ -165,7 +168,7 @@ SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "sand": (set_gravel, 2.6, "frozen gravel"),
     "ash": (set_trodden, 3.0, "snow trodden into gravel"),
     "rock": (set_rock, 6.5, "grey-blue slate, rime on its ledges"),
-    "relic": (set_glaze, 5.0, "old ice glazed by the wind"),
+    "relic": (set_flags, 7.0, "the ancients' flags under the frost"),
 }
 
 

@@ -32,6 +32,8 @@ DEFAULT_OUT = "mods/core/level/frozen_reach"
 MATERIALS = {
     "ice": ((0.13, 0.27, 0.48), 0.0, False),
     "ice_dark": ((0.03, 0.08, 0.19), 0.0, False),
+    # Ice too far off for the game's ice to be drawn on it: at a kilometre its frost turns to grain.
+    "ice_far": ((0.13, 0.27, 0.48), 0.0, False),
     "snow": ((0.3, 0.38, 0.57), 0.0, False),
     "shade": ((0.004, 0.006, 0.012), 0.0, False),
     "eye": ((0.5, 0.7, 0.9), 0.9, False),
@@ -176,14 +178,27 @@ def figure(m, x, z, y0, h, face, seed):
         lb.icosphere(m, (ex, head, ez), 0.052 * s, "eye", rng, 0.6, 0.1)
 
 
-def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5):
+def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5, lump=False):
     """A great block of clear ice with its corners broken off; figures: (dx, dz, height, face) standing in it."""
     rng = np.random.RandomState(seed)
     p.structure_pad(cx, cz, sx / 2, sz / 2)
     box = [round(v, 3) for v in (cx, (top - 0.05) / 2, cz, sx, top + 0.05, sz)]
     p.boxes.append(box)
-    faces = lb.prism([[(cx - sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz + sz / 2),
-                       (cx - sx / 2, y, cz + sz / 2)] for y in (-0.05, top)], 1.2)
+    if lump:
+        # A lump the frost broke off, not a box: eight uneven sides, wider at the foot.
+        corners = [(math.cos(a), math.sin(a)) for a in ((k + 0.5) * math.pi / 4 + rng.uniform(-0.2, 0.2) for k in range(8))]
+        rings = []
+        for y, wide in ((-0.05, 1.0), (top * 0.55, rng.uniform(0.9, 0.96)), (top, rng.uniform(0.86, 0.94))):
+            ring = []
+            for u, v in corners:
+                # Out to the square the box has, a little inside it, and never the same twice.
+                out = wide * rng.uniform(0.9, 1.0) / max(abs(u), abs(v), 0.8)
+                ring.append((cx + u * out * sx / 2, y, cz + v * out * sz / 2))
+            rings.append(ring)
+    else:
+        rings = [[(cx - sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz + sz / 2),
+                  (cx - sx / 2, y, cz + sz / 2)] for y in (-0.05, top)]
+    faces = lb.prism(rings, 1.2)
     faces = lb.chip(faces, rng, min(sx, sz) * 0.3, cuts, up=0.7)
     lb.add_solid(p.solid, faces, "ice", rng, 1.0)
     for n, (dx, dz, h, face) in enumerate(figures):
@@ -240,7 +255,7 @@ def held(seed, blocks):
     def build(f, p):
         rng = p.rng
         for n, (cx, cz, sx, sz, top, figures) in enumerate(blocks):
-            ice_block(p, cx, cz, sx, sz, top, seed * 19 + n, figures)
+            ice_block(p, cx, cz, sx, sz, top, seed * 19 + n, figures, lump=True)
             for k in range(4):
                 a = rng.uniform(0, 6.28)
                 crystal(p.decor, cx + math.cos(a) * sx * 0.62, cz + math.sin(a) * sz * 0.62, -0.1,
@@ -613,10 +628,12 @@ def vista_wave(seed, width, height):
         x = -width / 2 + width * (i + 0.5) / steps
         swell = math.sin(math.pi * (i + 0.6) / (steps + 0.2)) ** 0.8
         top = height * swell * rng.uniform(0.9, 1.05)
-        path = [(x, 0.0, -height * 0.35), (x, top * 0.55, -height * 0.18), (x, top * 0.9, height * 0.05),
-                (x, top, height * 0.32 * swell), (x, top * 0.82, height * 0.52 * swell)]
+        # Each tongue of it stands a little before or behind the next: two faces of two colours in one place flicker.
+        back = height * 0.05 * (i % 2)
+        path = [(x, 0.0, -height * 0.35 - back), (x, top * 0.55, -height * 0.18 - back), (x, top * 0.9, height * 0.05 - back),
+                (x, top, height * 0.32 * swell - back), (x, top * 0.82, height * 0.52 * swell - back)]
         r = width / steps
-        lb.sweep(m, path, [r * 1.15, r * 0.9, r * 0.72, r * 0.45, r * 0.05], 6, "ice_dark" if i % 3 else "ice", rng=rng)
+        lb.sweep(m, path, [r * 1.15, r * 0.9, r * 0.72, r * 0.45, r * 0.05], 6, "ice_dark", rng=rng)
     m.v = [(x, max(y, 0.0), z) for x, y, z in m.v]  # its foot stands on the ground, not under it
     return m
 
@@ -647,7 +664,7 @@ def vista_tower():
         a = k * 2 * math.pi / 7 + 0.3
         h = rng.uniform(140.0, 380.0)
         crystal(m, 1.5 * W * math.cos(a), 1.5 * W * math.sin(a), 0.0, h, W * rng.uniform(0.6, 1.0),
-                (-math.cos(a) * W, -math.sin(a) * W), 300 + k, "ice")
+                (-math.cos(a) * W, -math.sin(a) * W), 300 + k, "ice_far")
     return m
 
 

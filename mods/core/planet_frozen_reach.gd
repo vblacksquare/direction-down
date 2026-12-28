@@ -102,9 +102,9 @@ const AIR := {
 	"grass_amount": 0.0,
 	"cloud_depth": 0.55,
 	"clump_depth": 0.0,
-	"paving_stone": Color(0.86, 0.9, 0.98),
-	"paving_dust": 0.45,
-	"paving_joints": 0.45,
+	"paving_stone": Color(0.95, 0.96, 1.02),
+	"paving_dust": 0.2,
+	"paving_joints": 0.62,
 	"paving_grey": 0.0,
 	"paving_reach": 0.0,
 }
