@@ -19,14 +19,17 @@ the same day: prices and pay now climb curves. What follows is the state after a
 | Gold paid on planet `p` of the run | grew with the difficulty | × 0.7 (1 + 0.2 (p − 1) + 0.3 (p − 1)^2.5) |
 | Gold for a kill | enemy's × difficulty | enemy's ÷ crowd for what the waves send, plain for the rest |
 | Gold a card pays, keeps or asks for | grew with the difficulty | the planet's pay step |
-| Leftover gold into experience | ÷ difficulty × 0.3 | ÷ the pay step × 0.5 |
+| Leftover gold into experience | ÷ difficulty × 0.3, three levels at most | ÷ the pay step × 0.125, one at most |
 | Chests for each player after the first | none | +60% of 36 |
 | Terminal: price of the legendary card | 150 | 575 |
 | Chests: weights of small / large / rare, prices of large and rare | 70 / 22 / 8, 50, 100 | 85 / 11 / 4, 90, 200 |
 | Terminal, altar of chance, exchanger | did not follow the purchases | the chest's curve, by chests bought |
 | Altar of chance: first try, and each next one | 17, ×1.4 | 12, ×1.2 |
 | Lifesteal of a hero or an ally | no end | 2% of full health a second (`lifesteal_cap`) |
-| Experience for the first level (`xp_first`; every further level is a share of it) | 30 | 21 |
+| Price of level `L` | 30 (1 + 0.15 (L − 1)), up to ×6 by level 60 | 25, ×8 by level 4, × (1 + ((L − 1) / 20)^2) |
+| Experience for a kill the waves or an alarm sent | the enemy's, whatever the crowd | ÷ crowd, as its gold |
+| Experience in a group (`xp_split`) | each gets worth ÷ (1 + 0.35 (n − 1)) | shared out evenly |
+| Levels one kill can bring; levels a planet at the full pace | any; 10 | one; 12 |
 | Guards of the altar of challenge, the storm clutches' brood | 1 + 0.4 (d − 1) health | as any enemy |
 
 Both growth curves are rules (`enemy_health_per_difficulty`, `enemy_health_difficulty_power`,
@@ -48,11 +51,11 @@ packs of cards. **The tables of earlier versions took 40 units a planet for ever
 |---|---|---|---|---|---|
 | Units held on landing, planets of 6 minutes | 0 | 48 | 83 | 116 | 149 |
 | Units held on landing, planets of 8 minutes | 0 | 50 | 87 | 120 | 155 |
-| Hero damage, lone enemy (6 minutes) | 1 | 6.5 | 17 | 37 | 72 |
+| Hero damage, lone enemy (6 minutes) | 1 | 6.4 | 17 | 34 | 63 |
 | Toughness (6 minutes) | 1 | 2.5 | 4.1 | 5.9 | 8.1 |
 | Enemy health (6 minutes) | 1 | 2.15 | 6.46 | 12.9 | 22.8 |
-| Kill speed against the start, planets of 6 minutes | 1 | 3.0 | 2.7 | 2.9 | 3.1 |
-| Kill speed against the start, planets of 8 minutes | 1 | 2.2 | 2.3 | 2.3 | 2.6 |
+| Kill speed against the start, planets of 6 minutes | 1 | 3.0 | 2.6 | 2.6 | 2.7 |
+| Kill speed against the start, planets of 8 minutes | 1 | 2.2 | 2.3 | 2.3 | 2.5 |
 | Enemy blows, planets of 6 minutes | 1 | 1.04 | 1.29 | 1.81 | 2.83 |
 | Enemy blows, planets of 8 minutes | 1 | 1.08 | 1.42 | 2.21 | 3.67 |
 
@@ -90,9 +93,9 @@ the way, so there is no wall. Planets of 8 minutes.
 | Enemy health, before | 1.15 | 1.30 | 1.45 | 1.60 | 2.00 | 2.18 | 2.36 | 2.54 |
 | Enemy health, after | 1.16 | 1.46 | 1.85 | 2.31 | 3.83 | 4.63 | 5.49 | 6.41 |
 | Enemy blows, after | 1.00 | 1.01 | 1.02 | 1.04 | 1.12 | 1.17 | 1.22 | 1.28 |
-| Hero damage, lone enemy | 1.68 | 3.12 | 5.12 | 6.45 | 8.92 | 12.1 | 15.8 | 18.1 |
+| Hero damage, lone enemy | 1.58 | 2.92 | 4.88 | 6.36 | 8.37 | 11.3 | 15.0 | 17.6 |
 | Kill speed, before | 1.46 | 2.40 | 3.53 | 4.03 | 4.46 | 5.56 | 6.70 | 7.11 |
-| Kill speed, after | 1.45 | 2.13 | 2.76 | 2.79 | 2.33 | 2.62 | 2.88 | 2.82 |
+| Kill speed, after | 1.36 | 1.99 | 2.63 | 2.75 | 2.19 | 2.45 | 2.74 | 2.75 |
 
 ## Gold
 
@@ -209,9 +212,10 @@ of a party's chests. See "For the author".
 morning, and would pay for 1.6 chests of the price then. It does not get the chance: the purse is emptied into
 experience on leaving.
 
-**Leftover gold.** 100 gold is 50 experience leaving the first planet and 4 leaving the fifth: the same share of a
-planet's income. A purse of the boss's pay is about two levels after the first planet and well under half a level later,
-because later levels cost much more. At most three levels.
+**Leftover gold** is worth a quarter of what it was: 100 gold is 12.5 experience leaving the first planet and 1.1
+leaving the fifth, the same share of a planet's income. What a hero who buys as they go has left (0 to 1900 gold) is 0
+to 0.06 of a level. A purse with a whole planet's gold saved is 156 to 411 experience: three quarters of a level after
+the first planet, half of one after the fifth. At most one level.
 
 **The first two minutes.** The first chest still costs 25, the second 26. 85 chests of 100 are small ones (70 in 0.6.0),
 and each holds 1.38 units. A map of 36 chests has 4 large and 1.4 rare ones on average; about one map in four has no
@@ -288,9 +292,42 @@ rarity. The altar's price grows 1.2 times with every try, the missed ones too, s
 
 ## Levels
 
-One knob: the first level takes 21 experience, was 30, and every further level follows it. With experience at 0.7 of the
-first count a solo hero gained about 10 / 8 / 6 / 5 / 5 levels on planets 1–5; now about 10 / 10 / 10 / 7 / 5 on planets
-of 8 minutes and 10 / 10 / 6 / 7 / 5 on planets of 6 (at most ten a planet).
+A level is worth 1.0 unit on average with the upgrades by rarity (about 0.75 before). Experience for a kill is the
+enemy's plain gold, divided by the crowd exactly as its gold is (`Director.wave_pay`); it does not follow the
+difficulty. A group shares it out evenly. One kill brings at most one level.
+
+**The price of level `L`** is `25 × ramp × (1 + ((L − 1) / 20)^2)`: the ramp rises from 1 at the first level to 8 at
+the fourth (rules `xp_first`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`; `xp_growth` is 0 now).
+
+| Level | 1 | 2 | 3 | 4 | 10 | 15 | 20 | 25 | 30 | 35 | 40 | 60 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Price | 25 | 71 | 156 | 204 | 241 | 298 | 380 | 488 | 620 | 778 | 960 | 1940 |
+
+The first five levels take 664 experience together and the first ten 1792 (before: 140 and 401). The first planet
+alone brings over 1200.
+
+| A solo hero's levels on planet | 1 | 2 | 3 | 4 | 5 | A run |
+|---|---|---|---|---|---|---|
+| Planets of 8 minutes | 8 | 7 | 7 | 6 | 6 | 34 |
+| Planets of 6 minutes | 7 | 6 | 5 | 5 | 5 | 28 |
+| Before, planets of 8 / of 6 | 10 / 10 | 10 / 10 | 10 / 6 | 7 / 7 | 5 / 5 | 42 / 38 |
+
+The first level comes at about 50 seconds, then about one a minute. A wave or a camp brings at most one level; on the
+first planet of 6 minutes the outpost together with a wave can bring two. From planet 6 to 20 a planet brings 5 or 6
+levels (4 or 5 with 6 minutes).
+
+| Planets of 8 minutes | 1 | 2 | 3 | 4 | 5 | A run |
+|---|---|---|---|---|---|---|
+| 2 heroes, each | 7 | 6 | 7 | 7 | 6 | 33 |
+| 4 heroes, each | 6 | 7 | 7 | 7 | 7 | 34 |
+| Calm | 7 | 6 | 6 | 5 | 5 | 29 |
+| Hard | 9 | 8 | 7 | 7 | 7 | 38 |
+| Merciless | 10 | 9 | 8 | 8 | 7 | 42 |
+| Merciless, no more kills than on normal | 7 | 6 | 6 | 5 | 6 | 30 |
+| Twice the kills | 12 | 10 | 9 | 8 | 7 | 46 |
+| Half the kills | 5 | 4 | 5 | 4 | 5 | 23 |
+
+`xp_planet_levels` 12 (was 10) is a safety net: only a hero with twice the kills meets it, on the first planet.
 
 ## Lifesteal
 
@@ -449,8 +486,8 @@ five give 57, 45, 43, 43 and 43. A planet with a sure legendary card adds 12.
    before. If that is too much, `1 + max(0.5 (d − 1), (d − 1)^1.5 − 0.4)` for enemy health gives +19% there: the old
    line up to about difficulty 1.9, then close to the new curve (6.1 against 6.5 at 4.1, 22.4 against 22.8 at 8.8).
    It takes a change of `Dials.enemy_health_growth`, not only of the rules.
-6. Kill speed on planets 2 to 5 is 2.7 to 3.1 times the start on planets of 6 minutes, 2.2 to 2.6 on planets of 8.
-7. **Boss fights** of the first planet of 6 minutes fall to 47–50 s, under the 60 asked for ([bosses.md](bosses.md)).
+6. Kill speed on planets 2 to 5 is 2.6 to 3.0 times the start on planets of 6 minutes, 2.2 to 2.5 on planets of 8.
+7. **Boss fights** of the first planet of 6 minutes fall to 48–51 s, under the 60 asked for ([bosses.md](bosses.md)).
 8. Parties buy fewer chests on the first planet than a solo hero (15 for two, 13 for four).
 9. Lifesteal: see its section. Blood Circuit and Blood Debt are under their price while health is low.
 10. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.5, not 0.5 (d − 1): set the power to 1 for the old line.

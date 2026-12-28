@@ -5,8 +5,9 @@ extends Node
 ## chosen yet waits, further levels queue behind it. A child of the World at the same path on both sides: the server counts,
 ## offers and takes the choice, the client is told its own offer.
 ##
-## Rules (Dials): "xp_first", "xp_growth", "xp_slowdown", "xp_slowdown_level", "xp_split", "xp_planet_levels",
-## "xp_over_share"; the dial "xp" multiplies what is gained. Hooks: "xp.gain", "level.gained", "level.offer".
+## Rules (Dials): what a level takes is "xp_first", "xp_growth", "xp_slowdown", "xp_slowdown_level", "xp_bend_at" and
+## "xp_bend_power"; what is gained is "xp_split", "xp_planet_levels" and "xp_over_share", and the dial "xp" multiplies it.
+## Hooks: "xp.gain", "level.gained", "level.offer".
 
 ## Client: another offer, or none, stands to be chosen from.
 signal offered
@@ -35,13 +36,16 @@ func _init(p_world: World) -> void:
 	name = "Experience"
 
 
-## The experience it takes to get from this level to the next.
+## The experience it takes to get from this level to the next: the price of the first, dearer by "xp_growth" with each
+## one, by the steep start (slowdown) and by the bend that takes over far up (0 as "xp_bend_at": none).
 static func needed(level: int) -> float:
-	return Dials.of("xp_first") * (1.0 + Dials.of("xp_growth") * maxi(level - 1, 0)) * slowdown(level)
+	var at := Dials.of("xp_bend_at")
+	var bend := 0.0 if at <= 0.0 else pow(maxi(level - 1, 0) / at, Dials.of("xp_bend_power"))
+	return Dials.of("xp_first") * (1.0 + Dials.of("xp_growth") * maxi(level - 1, 0)) * slowdown(level) * (1.0 + bend)
 
 
-## How many times as dear this level is made so that levels come slower and slower: 1 at the first one, smoothly up to
-## the rule "xp_slowdown" at the level "xp_slowdown_level", and no further.
+## How many times as dear the steep start makes this level, so that the first comes soon and a pack brings no more than
+## one later: 1 at the first one, smoothly up to the rule "xp_slowdown" at the level "xp_slowdown_level", and no further.
 static func slowdown(level: int) -> float:
 	var share := clampf((level - 1.0) / maxf(Dials.of("xp_slowdown_level") - 1.0, 1.0), 0.0, 1.0)
 	return lerpf(1.0, Dials.of("xp_slowdown"), smoothstep(0.0, 1.0, share))
@@ -49,18 +53,20 @@ static func slowdown(level: int) -> float:
 
 # --- Server --------------------------------------------------------------------------
 
-## An enemy fell to `team` ("" everybody): each of the living gets what it is worth. In a group more enemies come, so
-## each gets a part of it (rule "xp_split") and nobody's part depends on who struck the blow.
-func killed(def: EnemyDef, elite: EliteDef, team: String = "") -> void:
+## An enemy fell to `team` ("" everybody): each of the living gets a part of what it is worth, as of its gold. `share`
+## is what is paid for one the waves sent (Director.wave_pay: less the bigger the crowd), 1 for any other. A group
+## shares it out (rule "xp_split"), nobody's part depends on who struck the blow, and one kill never brings more than
+## one level.
+func killed(def: EnemyDef, elite: EliteDef, team: String = "", share: float = 1.0) -> void:
 	if team != "" and Dials.of("team_gold") < 0.5:
 		team = ""
 	var heroes: Array = world.players.values().filter(func(p: Player) -> bool:
 		return p.alive and (team == "" or world.teams.team_of(p.peer_id) == team))
 	if heroes.is_empty():
 		return
-	var each := def.xp * (elite.xp_mult if elite else 1.0) / (1.0 + Dials.of("xp_split") * (heroes.size() - 1))
+	var each := def.xp * (elite.xp_mult if elite else 1.0) * share / (1.0 + Dials.of("xp_split") * (heroes.size() - 1))
 	for p: Player in heroes:
-		gain(p, each * Dials.of("xp"), "kill")
+		gain(p, minf(each * Dials.of("xp"), needed(p.hero_level)), "kill")
 
 
 ## Gives a hero experience, and the levels it makes. reason: "kill" or a mod's own. Only what kills give is held to the

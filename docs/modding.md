@@ -2256,16 +2256,20 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
   stat that is only in `growth` begins with the second copy.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
-  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_split`, `xp_planet_levels` and
-  `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
+  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,
+  `xp_planet_levels` and `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
+- Since API 1.32 a kill of an enemy the director's waves or alarms sent gives less experience in a bigger crowd, by the
+  same divisor as its gold (`kill_gold_crowd_power`), a group shares a kill out evenly (`xp_split`), and one kill never
+  brings more than one level.
 - On one planet a hero gains `xp_planet_levels` levels at the full pace. After the last of them only `xp_over_share` of
   a kill's experience counts until the next planet; a kill that goes past the limit is cut only in the part past it.
   Each hero's count is their own, stays with one who drops out and comes back to the same planet, and is saved with the
   run. Only kills are held to it: what `gain` gives for another reason (`"give"`) counts whole, though the levels it
   makes are counted too. The hook `xp.gain` sees the amount already cut.
-- A level takes `xp_first × (1 + xp_growth × (level − 1))`, made dearer by a factor that rises smoothly from 1 at the
-  first level to `xp_slowdown` at level `xp_slowdown_level` and stays there, so levels come about as fast as ever at the
-  start and more and more slowly after.
+- A level takes `xp_first × (1 + xp_growth × (level − 1))`, times a steep start that rises smoothly from 1 at the first
+  level to `xp_slowdown` at level `xp_slowdown_level`, times a bend far up, `1 + ((level − 1) / xp_bend_at) ^
+  xp_bend_power` (since API 1.32; 0 as `xp_bend_at`: none). With the game's numbers: 25, 71, 156, 204, then slowly up
+  to 380 at level 20 and 1940 at level 60.
 - Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too.
 - Since API 1.30 the gold left in a purse as the party leaves a planet for the next one becomes that hero's experience
   (reason `"gold"` of `xp.gain`), aboard the ship or, with no flight, before the next level. One gold is worth
@@ -4337,15 +4341,17 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
-| `xp_first` | 21 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
-| `xp_growth` | 0.15 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
-| `xp_slowdown` | 6 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
-| `xp_slowdown_level` | 60 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
-| `xp_planet_levels` | 10 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
+| `xp_first` | 25 | 1-1000000 | Experience from the first level of a hero to the second (21 before API 1.32) (since API 1.29) |
+| `xp_growth` | 0 | 0-10 | How much dearer each further level is, as a share of the first (0.15 before API 1.32) (since API 1.29) |
+| `xp_slowdown` | 8 | 1-100 | How many times as dear levels get over the first few, on top of `xp_growth`; 1: no steeper (since API 1.30) |
+| `xp_slowdown_level` | 4 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
+| `xp_bend_at` | 20 | 0-1000000 | Levels after the first at which the far bend doubles a level's price; 0: no bend (since API 1.32) |
+| `xp_bend_power` | 2 | 1-10 | How sharply the price of a level bends upwards: the power of `(level - 1) / xp_bend_at` (since API 1.32) |
+| `xp_planet_levels` | 12 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
-| `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
+| `xp_split` | 1 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (0.35 before API 1.32) (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
-| `kill_gold_crowd_power` | 1 | 0-3 | The gold for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The gold and experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
 | `price_step` | 0.05 | 0-100 | Share of its first price a chest (or any object with `price_curve`) gets dearer with each one its buyer has bought in the run (since API 1.32) |
 | `price_bend` | 0.7 | 0-1000 | What the bend of that curve adds, as a share of the first price, at `price_bend_at` bought (since API 1.32) |
 | `price_bend_at` | 20 | 1-100000 | The number bought at which the bend takes over (since API 1.32) |
@@ -4355,8 +4361,8 @@ console's stay. A value outside the limits is kept within them.
 | `gold_pay_bend` | 0.3 | 0-100 | The curved part of the pay step, times the planets left behind to `gold_pay_bend_power` (since API 1.32) |
 | `gold_pay_bend_power` | 2.5 | 1-10 | How sharply pay bends from planet to planet (since API 1.32) |
 | `price_growth_scale` | 1 | 0-100 | Times the rise of every price that grows with purchases, `price_growth` and `price_curve` alike; 0: prices do not rise (since API 1.30) |
-| `gold_to_xp` | 0.5 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
-| `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
+| `gold_to_xp` | 0.125 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
+| `gold_xp_levels` | 1 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (3 before API 1.32) (since API 1.30) |
 | `lifesteal_cap` | 2 | 0-100 | Lifesteal brings a hero, or an ally, at most this percent of full health a second, attacks and the rest together, what Leech Vines drink too; 0: no end (since API 1.32) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |

@@ -5,7 +5,8 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/gold_exchange.gd
 
-const PRICES := {"gold_to_xp": 1.0, "kill_gold_exponent": 1.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
+const PRICES := {"gold_to_xp": 1.0, "gold_xp_levels": 3.0, "kill_gold_exponent": 1.0, "xp_first": 80.0, "xp_growth": 0.35,
+	"xp_slowdown": 5.0, "xp_slowdown_level": 20.0, "xp_bend_at": 0.0}
 
 var _world: World
 var _failed := 0
@@ -79,7 +80,7 @@ func _check_most() -> void:
 	p.gold = 1.0e7
 	GoldExchange.depart(_world, 1)
 	_check("how many is a rule", p.hero_level, 5)
-	Dials.reset_rule("gold_xp_levels")
+	Dials.set_rule("gold_xp_levels", PRICES.gold_xp_levels)
 
 
 func _check_planet() -> void:
