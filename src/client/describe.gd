@@ -300,6 +300,8 @@ static func fact_parts(def: AbilityDef, mult: float = 1.0, at_level: int = 1, by
 	for fact in def.facts:
 		var name := str(fact.name)
 		var v := def.at(name, int(by.get(name, at_level)), float(fact.value))
+		if v == 0.0 and def.upgrades.has(name):
+			continue  # an upgrade not raised yet: nothing to tell
 		var text := _damage(v, mult) if bool(fact.get("damage", name == "damage")) else number(snappedf(v, 0.01))
 		var unit := str(fact.get("unit", ""))
 		if unit != "":

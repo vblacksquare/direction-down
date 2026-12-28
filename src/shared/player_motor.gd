@@ -319,6 +319,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		speed *= float(state["slow_mult"])
 	speed *= float(state.get("aim_mult", 1.0))
 	speed *= float(state.get("ground_mult", 1.0))
+	# "air_speed_pct": off the ground the keys carry this much faster. A wall walker on its wall is on the ground.
+	if not grounded and not flies(stats):
+		speed *= 1.0 + float(stats.get("air_speed_pct", 0.0)) / 100.0
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
 	var unfogged := speed
@@ -551,7 +554,10 @@ static func _slide_start(velocity: Vector3, aim: Vector2, yaw: float, stats: Dic
 ## Speed a slide that starts at `start` has yet to gain: up to the landing speed plus part of the fall.
 static func _slide_push(velocity: Vector3, start: float, fall: float, stats: Dictionary) -> float:
 	var h := Vector2(velocity.x, velocity.z).length()
-	var top := clampf(h + fall * tuned(stats, "slide_fall_gain"), tuned(stats, "slide_min_speed"), maxf(tuned(stats, "slide_max_speed"), h))
+	# "slide_speed": the speed a slide from a standstill reaches with its levels; what a landing makes rises as much.
+	var more := maxf(float(stats.get("slide_speed", SLIDE_MIN_SPEED)) - SLIDE_MIN_SPEED, 0.0)
+	var top := clampf(h + fall * tuned(stats, "slide_fall_gain"), tuned(stats, "slide_min_speed") + more,
+		maxf(tuned(stats, "slide_max_speed") + more, h))
 	return maxf(top - start, 0.0)
 
 

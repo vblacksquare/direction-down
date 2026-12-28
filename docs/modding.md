@@ -716,7 +716,8 @@ then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `extra_rounds` (of the primary attack, see [Abilities](#abilities)), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
-`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`, `shot_field` (metres
+`slide_duration_pct`, `slide_invulnerable`, `slide_speed` (what a slide from a standstill reaches where it is above the
+usual, m/s), `jump_height`, `extra_jumps`, `air_speed_pct` (faster off the ground), `control_resist`, `shot_field` (metres
 round a player within which enemy shots fly slower, 15 at most) and `shot_field_slow` (by how much, 50% unless changed,
 90 at most), `size_pct` and `time_pct`
 (how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
@@ -2281,7 +2282,9 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 - What is offered is drawn from what the hero has and what a card would still make better: a number at its
   limit, `max_copies`, or `"no_growth": ["skill_jump"]` on the character keeps an item out.
 - `growth` is what each further copy adds to a stat, in place of what the first one gives in `stats` or `mana_stats`. A
-  stat that is only in `growth` begins with the second copy.
+  stat that is only in `growth` begins with the second copy. `ends` ({stat: most}) stops what the copies give a stat,
+  and `whole` (stat ids) rounds it down, for what is counted. An item whose levels move the share of mana its
+  `mana_stats` begin at has it in `values` too, as `mana_neutral` in percent.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
   The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,

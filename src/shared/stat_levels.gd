@@ -99,7 +99,8 @@ static func stats_of(def: ItemDef) -> Array[String]:
 			out.append("charges")
 	for stat_id: String in def.plain_stats() + def.mana_stats.keys():
 		var stat: StatDef = Content.stats.get(stat_id)
-		var rises := not is_equal_approx(def.gain(stat_id, 2), def.gain(stat_id, 1)) if not def.mana_stats.has(stat_id) \
+		# Far on, not at the next copy: a whole one that grows by half a step stands still at first.
+		var rises := not is_equal_approx(def.gain(stat_id, FAR), def.gain(stat_id, 1)) if not def.mana_stats.has(stat_id) \
 			else not is_equal_approx(def.mana_gain(stat_id, 2), def.mana_gain(stat_id, 1))
 		if stat and not stat.flag and rises and stat_id not in out:
 			out.append(stat_id)
@@ -147,7 +148,9 @@ static func takes(def: ItemDef, stat: String, at: int, count: int) -> bool:
 		if is_equal_approx(ItemDef.value_at(v, at), ItemDef.value_at(v, at + count)):
 			return false
 		any = true
-	# A stat of the item itself and the charges have neither an end nor a rounding.
+	if count > points(RARITIES[0]) and def.past_end(stat, at + count):
+		return false
+	# The charges have neither an end nor a rounding; a stat of the item has both in gain() (ItemDef.ends, whole).
 	return any or ability != null and stat == "charges" and ability.charges_per_extra_copy > 0 \
 		or stat in def.plain_stats() and not is_equal_approx(def.gain(stat, at), def.gain(stat, at + count)) \
 		or def.mana_stats.has(stat) and not is_equal_approx(def.mana_gain(stat, at), def.mana_gain(stat, at + count))
