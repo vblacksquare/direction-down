@@ -38,42 +38,44 @@ static func _surroundings(api: ModApi, planet: String) -> void:
 		"distance": Vector2(60.0, 160.0), "height": Vector2(0.0, 4.0), "planets": [planet]})
 	# Rime that hangs in the air and catches the low light.
 	api.ambient_life({"id": "reach_glint", "kind": LifeDef.SWARM, "model": "res://mods/core/models/life/mote.glb",
-		"count": 80, "places": ["open", "ruins"], "speed": 0.12, "color": Color(0.7, 0.85, 1.0), "glow": 0.4,
+		"count": 80, "places": ["open", "ruins"], "speed": 0.12, "color": Color(0.82, 0.88, 0.96), "glow": 0.3,
 		"height": Vector2(0.4, 4.0), "size": Vector2(0.18, 0.4), "planets": [planet]})
 
 
 ## Both are drawn only where a planet or a mood names them.
 static func _weathers(api: ModApi) -> void:
 	api.weather({"id": "reach_snow", "weight": 0.0, "min_time": 140.0, "max_time": 260.0, "wind": 0.5, "cover": 0.35,
-		"cover_color": Color(0.5, 0.58, 0.78),
+		"cover_color": Color(0.66, 0.7, 0.78),
 		"air": {"fog_end": 0.75, "sun_energy": 0.9},
-		"fall": {"count": 3800, "color": Color(0.82, 0.88, 1.0, 0.7), "vary": 0.2, "width": 0.028, "length": 0.028,
+		"fall": {"count": 3800, "color": Color(0.9, 0.92, 0.96, 0.7), "vary": 0.2, "width": 0.028, "length": 0.028,
 			"speed": 0.75, "wind": 0.5, "sway": 0.55}})
 	api.weather({"id": "reach_blizzard", "weight": 0.0, "min_time": 60.0, "max_time": 110.0, "wind": 2.4, "cover": 0.45,
-		"cover_color": Color(0.5, 0.58, 0.78), "sound": "amb_height",
+		"cover_color": Color(0.66, 0.7, 0.78), "sound": "amb_height",
 		"air": {"fog_end": 0.09, "fog_max": 1.15, "fog_color": Color(1.7, 1.8, 1.7), "mist_density": 4.5,
 			"mist_color": Color(1.1, 1.15, 1.15), "sun_energy": 0.6, "cloud_cover": 2.2, "contrast": 0.96},
-		"fall": {"count": 9000, "color": Color(0.8, 0.87, 1.0, 0.65), "width": 0.03, "length": 0.11, "speed": 3.2,
+		"fall": {"count": 9000, "color": Color(0.86, 0.89, 0.94, 0.65), "width": 0.03, "length": 0.11, "speed": 3.2,
 			"wind": 12.0, "sway": 0.3}})
 
 
 static func _moods(api: ModApi, planet: String) -> void:
 	api.planet_mood({"id": "reach_low_sun", "planet": planet})
-	# The sun is all but gone: only its red thread on the edge of the sky, and the ice gives its own blue.
+	# The sun is all but gone: the thread of red on the edge of the sky is the last of it, and the snow keeps the pale
+	# of the sky.
 	api.planet_mood({"id": "reach_dusk", "planet": planet, "weather": {"clear": 3.0, "reach_snow": 2.0},
-		"air": {"sun_pitch": -6.0, "sun_color": Color(0.86, 0.36, 0.42), "sun_energy": 1.25, "ambient_energy": 2.9,
-			"fill_energy": 0.8, "fill_color": Color(0.26, 0.48, 1.0), "fog_color": Color(0.1, 0.12, 0.3),
-			"mist_color": Color(0.3, 0.36, 0.68), "border_color": Color(0.12, 0.15, 0.34),
-			"sky_zenith": Color(0.008, 0.016, 0.06), "sky_horizon": Color(0.14, 0.13, 0.32),
-			"sky_cloud": Color(0.08, 0.07, 0.19), "sky_glow": Color(0.72, 0.1, 0.16, 0.8), "sky_glow_height": 0.05}})
+		"air": {"sun_pitch": -13.0, "sun_color": Color(0.72, 0.72, 0.86), "sun_energy": 1.0, "ambient_energy": 2.1,
+			"fill_energy": 0.35, "fill_color": Color(0.5, 0.6, 0.88), "shadow_opacity": 0.5,
+			"fog_color": Color(0.3, 0.35, 0.47), "mist_color": Color(0.5, 0.56, 0.72),
+			"border_color": Color(0.32, 0.37, 0.5), "sky_zenith": Color(0.09, 0.12, 0.22),
+			"sky_horizon": Color(0.34, 0.37, 0.49), "sky_cloud": Color(0.24, 0.27, 0.39),
+			"sky_glow": Color(0.62, 0.22, 0.22, 0.6), "sky_glow_height": 0.04}})
 	# Ice hangs in the air: a pale cold day in which the far things are only shapes.
 	api.planet_mood({"id": "reach_ice_fog", "planet": planet, "weather": {"clear": 1.0, "reach_snow": 3.0},
-		"air": {"sun_pitch": -14.0, "sun_color": Color(1.0, 0.66, 0.52), "sun_energy": 1.6, "ambient_energy": 2.6,
-			"fog_color": Color(0.33, 0.44, 0.63), "fog_end": 760.0, "fog_curve": 0.55, "fog_max": 0.93,
-			"mist_color": Color(0.6, 0.7, 0.92), "mist_density": 0.022, "border_color": Color(0.34, 0.44, 0.64),
-			"sky_zenith": Color(0.1, 0.17, 0.34), "sky_horizon": Color(0.42, 0.5, 0.68),
-			"sky_cloud": Color(0.34, 0.4, 0.58), "sky_glow": Color(0.92, 0.5, 0.42, 0.5), "cloud_cover": 0.5,
-			"saturation": 0.9}})
+		"air": {"sun_pitch": -24.0, "sun_color": Color(0.96, 0.96, 0.98), "sun_energy": 1.2, "ambient_energy": 2.0,
+			"fog_color": Color(0.62, 0.67, 0.75), "fog_end": 760.0, "fog_curve": 0.55, "fog_max": 0.93,
+			"mist_color": Color(0.78, 0.82, 0.9), "mist_density": 0.022, "border_color": Color(0.62, 0.68, 0.78),
+			"sky_zenith": Color(0.36, 0.43, 0.55), "sky_horizon": Color(0.66, 0.71, 0.78),
+			"sky_cloud": Color(0.6, 0.65, 0.73), "sky_glow": Color(0.62, 0.32, 0.28, 0.3), "cloud_cover": 0.6,
+			"saturation": 0.78}})
 
 
 ## Small clouds of breath before every hero, on the screen of this client only.
