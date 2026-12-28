@@ -41,6 +41,9 @@ const RULES := {
 	# enemies it may buy in one tick.
 	"director_rate_base": [1.25, 0.0, 100.0], "director_rate_per_difficulty": [1.25, 0.0, 100.0],
 	"director_rate_per_player": [0.25, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	# How the director's income bends with the difficulty (director_rate); 1: a straight line. Below 1 the later
+	# planets bring fewer bodies, each stronger, and a kill pays that much more (director_scarcity).
+	"director_rate_difficulty_power": [0.45, 0.1, 3.0],
 	# The pace of a level (SpawnWaves): the seconds of calm it begins with and the share of the income that comes in
 	# them; then the seconds from wave to wave (0: an even stream), the share of the income that comes in waves, how long
 	# one takes to arrive, how much larger than the first each further one is, and at most.
@@ -53,8 +56,10 @@ const RULES := {
 	"enemy_spawn_tries": [12.0, 1.0, 64.0], "enemy_spawn_view_angle": [70.0, 0.0, 180.0],
 	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
 	# 1 to its power, see enemy_health_growth), elites, items.
-	"enemy_health_per_difficulty": [1.0, 0.0, 10.0], "enemy_health_difficulty_power": [1.5, 0.1, 5.0],
-	"enemy_damage_per_difficulty": [0.03, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
+	# Health, blows and the director's income are fitted to the units a hero holds by that time, so that on normal the
+	# threat (Threat.power) keeps level with them (docs/rebalance/pace.md).
+	"enemy_health_per_difficulty": [1.8, 0.0, 10.0], "enemy_health_difficulty_power": [1.15, 0.1, 5.0],
+	"enemy_damage_per_difficulty": [0.25, 0.0, 10.0], "enemy_damage_difficulty_power": [0.8, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
@@ -180,6 +185,21 @@ static func of(id: String) -> float:
 		return value
 	var rule: Variant = RULES.get(id)
 	return 1.0 if rule == null else rule[0]
+
+
+## What the director earns a second for a lone hero at this difficulty, before the waves and the dials (rules
+## "director_rate_*"): "base + per_difficulty" at difficulty 1, then bent by the power.
+static func director_rate(difficulty: float) -> float:
+	return of("director_rate_base") + of("director_rate_per_difficulty") \
+		* (1.0 + pow(maxf(difficulty - 1.0, 0.0), of("director_rate_difficulty_power")))
+
+
+## How many times fewer bodies come at this difficulty than if the income grew in a straight line with it. Gold and
+## experience are counted by that line, so the kill of one the waves sent pays this much more (Director.wave_pay).
+static func director_scarcity(difficulty: float) -> float:
+	var rate := director_rate(difficulty)
+	var straight := of("director_rate_base") + of("director_rate_per_difficulty") * maxf(difficulty, 1.0)
+	return straight / rate if rate > 0.0 else 1.0
 
 
 ## The health of an enemy that comes at this difficulty, next to its definition's: 1 at difficulty 1, then ever

@@ -115,7 +115,7 @@ func _check_difficulties() -> void:
 	var sorted := sums.duplicate()
 	sorted.sort()
 	_check("the harder, the more of them", sums, sorted)
-	_check("the hardest brings twice as many", sums[-1] >= 2.0, true)
+	_check("the hardest brings half as many again", sums[-1] >= 1.5, true)
 
 
 ## What `seconds` bring at an income of 10 a second.

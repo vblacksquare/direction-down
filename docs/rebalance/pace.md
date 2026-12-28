@@ -3,21 +3,24 @@
 The part of the [rebalance](README.md) that covers the growth of enemies, gold and what gold buys. **Everything here is
 arithmetic: nothing was played, run or tested.** Numbers are for a solo hero of middling skill on normal unless said.
 Cards of the higher rarities became rarer and stronger on 28 December ([rarity.md](rarity.md)), and gold was remade
-the same day: prices and pay now climb curves. What follows is the state after all of it.
+the same day: prices and pay now climb curves. On 29 December the growth of enemies and the four difficulties were
+fitted to the units a hero holds ("The threat in units"). What follows is the state after all of it.
 
 ## What changed
 
 | What | Before | After |
 |---|---|---|
-| Enemy health, times the definition's (`d` = difficulty) | 1 + 0.5 (d − 1) | 1 + (d − 1)^1.5 |
-| Enemy blows | did not grow | 1 + 0.03 (d − 1)^2 |
+| Enemy health, times the definition's (`d` = difficulty) | 1 + 0.5 (d − 1) | 1 + 1.8 (d − 1)^1.15 |
+| Enemy blows | did not grow | 1 + 0.25 (d − 1)^0.8 |
+| Director's income a second (lone hero) | 1.25 + 1.25 d | 1.25 + 1.25 (1 + (d − 1)^0.45) |
 | `difficulty_per_player`, `director_rate_per_player` | 0.3, 0.35 | 0.1, 0.25 |
-| Hard: growth of the threat, enemy damage | 1.35, 1.4 | 1.2, 1.25 |
-| Merciless: growth of the threat, enemy damage | 1.7, 2.0 | 1.35, 1.5 |
+| Calm: enemies / damage / health / growth of the threat | 0.7 / 0.7 / 1 / 0.7 | 0.85 / 0.85 / 0.9 / 0.75 |
+| Hard: the same four | 1.4 / 1.4 / 1.15 / 1.35 | 1.2 / 1.15 / 1.1 / 1.3 |
+| Merciless: the same four | 2 / 2 / 1.3 / 1.7 | 1.5 / 1.3 / 1.15 / 1.5 |
 | Power of the difficulty in prices and in the gold paid | 1.25 (chests 0.5), kills 1 | none |
 | A chest's price with `n` chests bought in the run | × (1 + 0.05 n) | × (1 + 0.05 n + 0.7 (n / 20)^4) |
 | Gold paid on planet `p` of the run | grew with the difficulty | × 0.7 (1 + 0.2 (p − 1) + 0.3 (p − 1)^2.5) |
-| Gold for a kill | enemy's × difficulty | enemy's ÷ crowd for what the waves send, plain for the rest |
+| Gold for a kill | enemy's × difficulty | enemy's ÷ crowd × scarcity for what the waves send, plain for the rest |
 | Gold a card pays, keeps or asks for | grew with the difficulty | the planet's pay step |
 | Leftover gold into experience | ÷ difficulty × 0.3, three levels at most | ÷ the pay step × 0.125, one at most |
 | Chests for each player after the first | none | +60% of 36 |
@@ -32,70 +35,160 @@ the same day: prices and pay now climb curves. What follows is the state after a
 | Levels one kill can bring; levels a planet at the full pace | any; 10 | one; 12 |
 | Guards of the altar of challenge, the storm clutches' brood | 1 + 0.4 (d − 1) health | as any enemy |
 
-Both growth curves are rules (`enemy_health_per_difficulty`, `enemy_health_difficulty_power`,
-`enemy_damage_per_difficulty`, `enemy_damage_difficulty_power`) behind `Dials.enemy_health_growth` and
-`Dials.enemy_damage_growth`. What the damage growth touches: blows, shots and casts of enemies at players and their
-allies, **bosses included**, and also the bursts that dead elites and enemies leave and the city watch's shells: they
-are enemies' and hurt the heroes' side only. Not: damage over time (burning, poison), what an item deals by itself,
-hazards of the level that hurt everybody, anything a hero or an ally does. The health of bosses is theirs
-(`health_per_difficulty`), counted in [bosses.md](bosses.md).
+The curves are rules (`enemy_health_per_difficulty`, `enemy_health_difficulty_power`, `enemy_damage_per_difficulty`,
+`enemy_damage_difficulty_power`, `director_rate_base`, `director_rate_per_difficulty`, `director_rate_difficulty_power`)
+behind `Dials.enemy_health_growth`, `Dials.enemy_damage_growth` and `Dials.director_rate`. What the damage growth
+touches: blows, shots and casts of enemies at players and their allies, **bosses included**, and also the bursts that
+dead elites and enemies leave and the city watch's shells: they are enemies' and hurt the heroes' side only. Not: damage
+over time (burning, poison), what an item deals by itself, hazards of the level that hurt everybody, anything a hero or
+an ally does. The health of bosses is theirs (`health_per_difficulty`), counted in [bosses.md](bosses.md).
+
+## The threat in units
+
+The threat grows with time and is counted in the unit of the cards ([balance-units.md](../balance-units.md)), so that it
+stands next to what a hero collects.
+
+**The hero's units, H.** What a planet offers (the chests a solo hero can pay for and every other source, "Units a
+planet"), of which the hero takes 70% by value, spread evenly over the planet's time, plus the levels, 1 unit each.
+On planets of 8 minutes he ends the five planets with 50, 89, 126, 164 and 201 units; on planets of 6 minutes with 47,
+84, 120, 155 and 190.
+
+**The monsters' units, E** (`Threat.power(difficulty, players)`): how many units a hero would need to stand against
+what comes now as the hero of the start, with none, stands against the first planet.
+
+    bodies = income(d) / income(1) × spawn_rate × (1 + 0.25 (n − 1)) / n
+    k      = cards an enemy carries on average
+    health = enemy health(d) × bodies × (1 + 0.017 k)        (health that comes a second)
+    harm   = enemy blows(d) × bodies × (1 + 0.036 k) (1 + 0.006 k) (1 + 0.026 k)        (health taken a minute)
+    E = (D⁻¹(health) + T⁻¹(harm)) / 2
+
+`D(units)` is what a hero with so many units deals to a lone enemy and `T(units)` what he bears, next to none: the
+model of the real packs used all through this file. A sixth of the units are levels (+4% damage a unit of level), the
+rest cards `c`:
+
+    D = (1 + 0.0136 c) (1 + 0.04 levels) ((1 + 0.00373 c)^3 (1 + 0.0056 c) + 0.0169 c (1 + 0.00373 c))
+    T = (1 + 0.0126 c) (1 + 0.0121 c)
+
+Mods' hooks and cards are left out. The threat tip in the HUD says E: "Enemy power: 85".
+
+### What an enemy's card gives
+
+An enemy rolls a rarity (white, green and epic are all it can get: 88, 9 and 3 in 100), a pack among those with such a
+card, and a card of it. Those it may carry are the standard stat cards of the base pack that do something for it and
+the cards of the Harvest and Brink packs that do not say otherwise. What one card gives on average:
+
+| Share of one card | What it is made of | A card |
+|---|---|---|
+| Damage | +10% damage cards 0.6%; +40% under half health 1.5% and +25% against a hurt hero 0.4%, both taken at a quarter of the blows; damage over time about 1% | 3.6% |
+| Crits | +10% crit chance, a crit doubles a blow | 0.6% |
+| Haste | attack speed cards 1.1%; +40% under half health, a quarter of the time, 1.5% | 2.6% |
+| Health | 0.44 armor, 2.6% more health against steel; counted against the two heroes of three who strike with it | 1.7% |
+
+An enemy carries no card at difficulty 1, 1.8 on average at 4 and 9.6 at 12.6 (the end of the fifth planet of 8
+minutes), when its cards add 78% to its harm and 16% to its health.
+
+### The targets
+
+H / E from the middle of the first planet to the end of the fifth: 1.5 on calm, 1.0 on normal, 0.67 on hard, 0.5 on
+merciless, within about 15% from the second planet on. The first planet is a ramp: at minute 0 the hero has nothing
+and E is already 12 on hard, 26 on merciless, 16 with the modifier `swarm` and 67 with `mindless` (0 on calm and
+normal), and calm is over its target to the end of that planet.
+
+| H / E, at the middle and the end of each planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Calm, 8 minutes | 2.63 / 2.33 | 1.69 / 1.73 | 1.49 / 1.51 | 1.35 / 1.39 | 1.28 / 1.34 |
+| Normal, 8 minutes | 0.92 / 1.14 | 1.00 / 1.06 | 0.96 / 0.98 | 0.91 / 0.94 | 0.89 / 0.92 |
+| Hard, 8 minutes | 0.52 / 0.71 | 0.66 / 0.73 | 0.66 / 0.69 | 0.65 / 0.67 | 0.63 / 0.65 |
+| Merciless, 8 minutes | 0.35 / 0.50 | 0.49 / 0.53 | 0.50 / 0.53 | 0.50 / 0.51 | 0.48 / 0.49 |
+| Calm, 6 minutes | 3.92 / 2.99 | 1.98 / 2.05 | 1.74 / 1.77 | 1.58 / 1.63 | 1.47 / 1.54 |
+| Normal, 6 minutes | 1.06 / 1.32 | 1.14 / 1.22 | 1.10 / 1.13 | 1.04 / 1.07 | 1.01 / 1.05 |
+| Hard, 6 minutes | 0.56 / 0.78 | 0.74 / 0.80 | 0.75 / 0.77 | 0.73 / 0.76 | 0.72 / 0.74 |
+| Merciless, 6 minutes | 0.37 / 0.55 | 0.55 / 0.60 | 0.55 / 0.58 | 0.56 / 0.58 | 0.56 / 0.57 |
+
+E at the end of each planet of 8 minutes: calm 21, 52, 84, 118, 150; normal 43, 84, 129, 173, 220; hard 70, 123, 182,
+243, 309; merciless 98, 167, 238, 320, 409.
+
+### The waves
+
+E and H / E are of **the first wave of a planet**, not of its average minute. A planet's waves grow from the first
+wave's size at its start to about 1.5 times it in the middle and twice at its end (`SpawnWaves`). Every planet has the
+same ones, so they are not in the number, and "level" means level with a wave of the first one's size. Over the whole
+planet a hero on normal stands at about 0.55 on the first planet and 0.75 on the later ones, on hard at about 0.53 and
+on merciless at about 0.4. H / E with the waves counted in as more bodies (× 1.5 in the middle, × 2 at the end):
+
+| H / E in a wave, at the middle and the end of each planet of 8 minutes | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Calm | 0.93 / 0.88 | 1.10 / 0.94 | 1.08 / 0.92 | 1.03 / 0.90 | 1.01 / 0.90 |
+| Normal | 0.52 / 0.58 | 0.72 / 0.65 | 0.73 / 0.64 | 0.72 / 0.64 | 0.71 / 0.64 |
+| Hard | 0.34 / 0.41 | 0.50 / 0.47 | 0.52 / 0.47 | 0.52 / 0.47 | 0.51 / 0.46 |
+| Merciless | 0.25 / 0.31 | 0.38 / 0.36 | 0.40 / 0.37 | 0.41 / 0.36 | 0.40 / 0.35 |
+
+### Lingering costs
+
+The threat follows the time and a planet's chests hardly do. On normal, with the chests and levels the longer time
+buys (22, 14, 13, 13 and 14 chests a planet of 12 minutes, against 19, 13, 11, 12 and 12 of 8):
+
+| Normal, H / E at the end of planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Planets of 6 minutes | 1.32 | 1.22 | 1.13 | 1.07 | 1.05 |
+| Planets of 8 minutes | 1.14 | 1.06 | 0.98 | 0.94 | 0.92 |
+| Planets of 12 minutes | 0.98 | 0.90 | 0.86 | 0.80 | 0.76 |
+
+Planets of 6 minutes leave a hero 5 to 32% ahead of level, planets of 12 minutes 2 to 24% behind it, 12 to 17% behind
+where a hero of 8-minute planets stands.
+
+Before 29 December the same count gave on normal 1.5 on the first planet and 0.42 on the fifth, and on merciless 0.43
+falling to 0.17: enemies' numbers grew seven times over the run, their health ever faster, and their blows hardly at
+all early and five times late.
 
 ## By planet
 
-At the start of each planet. Planets of 6 minutes start at difficulty 1, 2.1, 4.1, 6.2 and 8.8, planets of 8 minutes at
-1, 2.6, 4.8, 7.4 and 10.4. The hero is **the middling one: he buys the chests he can pay for and takes half of the other
-sources** (about 10 units a planet of the 20 the camps and altars give). Damage and toughness are counted from the real
-packs of cards. **The tables of earlier versions took 40 units a planet for every planet.**
+At the start and the end of each planet of 8 minutes, solo, normal. Health and blows are what the difficulty does,
+before the enemy's own cards; kill speed and health lost count the cards.
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Units held on landing, planets of 6 minutes | 0 | 48 | 83 | 116 | 149 |
-| Units held on landing, planets of 8 minutes | 0 | 50 | 87 | 120 | 155 |
-| Hero damage, lone enemy (6 minutes) | 1 | 6.4 | 17 | 34 | 63 |
-| Toughness (6 minutes) | 1 | 2.5 | 4.1 | 5.9 | 8.1 |
-| Enemy health (6 minutes) | 1 | 2.15 | 6.46 | 12.9 | 22.8 |
-| Kill speed against the start, planets of 6 minutes | 1 | 3.0 | 2.6 | 2.6 | 2.7 |
-| Kill speed against the start, planets of 8 minutes | 1 | 2.2 | 2.3 | 2.3 | 2.5 |
-| Enemy blows, planets of 6 minutes | 1 | 1.04 | 1.29 | 1.81 | 2.83 |
-| Enemy blows, planets of 8 minutes | 1 | 1.08 | 1.42 | 2.21 | 3.67 |
+| Difficulty | 1 → 2.2 | 2.6 → 4.1 | 4.8 → 6.4 | 7.4 → 9.3 | 10.4 → 12.6 |
+| Hero's units | 0 → 50 | 50 → 89 | 89 → 126 | 126 → 164 | 164 → 201 |
+| Enemy health | 1 → 3.2 | 4.2 → 7.6 | 9.3 → 14 | 16 → 21 | 25 → 31 |
+| Enemy blows | 1 → 1.29 | 1.37 → 1.61 | 1.72 → 1.97 | 2.10 → 2.36 | 2.51 → 2.78 |
+| Numbers | 1 → 1.54 | 1.62 → 1.83 | 1.91 → 2.07 | 2.15 → 2.29 | 2.37 → 2.51 |
+| Hero damage, lone enemy | 1 → 5.6 | 5.6 → 15 | 15 → 30 | 30 → 57 | 57 → 99 |
+| Toughness | 1 → 2.3 | 2.3 → 3.7 | 3.7 → 5.2 | 5.2 → 7.2 | 7.2 → 9.4 |
+| Kill speed against the start | 1 → 1.7 | 1.3 → 1.9 | 1.5 → 2.1 | 1.7 → 2.4 | 2.0 → 2.7 |
+| Health lost a minute, % of full | 32 → 28 | 32 → 29 | 33 → 34 | 39 → 38 | 43 → 42 |
 
-Share of full health a lone hero loses a minute, before healing, at the start of each planet. It is 32% on planet 1;
-later blows come 1.6, 2.8, 4.5 and 6.5 times as often (more enemies, elites and enemy cards), grow as above and meet the
-toughness above.
+The same for planets of 6 minutes: difficulty 1, 2.3, 3.9, 5.9 and 8.3 on landing; health lost 32, 30, 28, 31 and 34%
+on landing; kill speed 2.0 to 3.2 at the end of each planet.
 
-| Planet | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| Planets of 6 minutes | 32 | 21 | 28 | 44 | 73 |
-| Planets of 8 minutes | 32 | 21 | 30 | 52 | 90 |
-| Planets of 6 minutes, all the other sources taken | 32 | 18 | 23 | 33 | 53 |
-| Planets of 6 minutes, none of them | 32 | 25 | 37 | 61 | 107 |
-
-A blow of a spider / wisp fireball / golem boulder (6 / 7 / 16, before the hero's defences; the fireball's burning is
-not counted), in per cent of health, planets of 6 minutes. The worst ordinary blow is the hollow maul's, 30.
+A blow of a spider / wisp fireball / golem boulder (6 / 7 / 16, before the hero's defences and the enemy's cards; the
+fireball's burning is not counted), in per cent of health, at the start of each planet of 6 minutes. The worst ordinary
+blow is the hollow maul's, 30.
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Unarmoured hero of 100 | 6 / 7 / 16 | 6.2 / 7.3 / 17 | 7.7 / 9 / 21 | 11 / 13 / 29 | 17 / 20 / 45 |
-| Hero with the toughness above | 6 / 7 / 16 | 2.5 / 2.9 / 6.6 | 1.9 / 2.2 / 5.0 | 1.8 / 2.1 / 4.9 | 2.1 / 2.5 / 5.6 |
-| Hollow maul on the unarmoured | 30 | 31 | 39 | 54 | 85 |
+| Unarmoured hero of 100 | 6 / 7 / 16 | 7.8 / 9.1 / 21 | 9.5 / 11 / 25 | 11 / 13 / 30 | 13 / 16 / 36 |
+| Hero with the toughness above | 6 / 7 / 16 | 3.5 / 4.1 / 9.4 | 2.7 / 3.1 / 7.2 | 2.2 / 2.6 / 6.0 | 1.9 / 2.3 / 5.2 |
+| Hollow maul on the unarmoured | 30 | 39 | 48 | 57 | 67 |
 
-The maul takes 31% at difficulty 2 and 38% at difficulty 4, inside a third and a half. It kills a hero of 100 who took
-nothing for defence only from difficulty 9.8.
+No ordinary blow kills a middling hero. The maul kills a hero of 100 who took nothing for defence only from difficulty
+17.3 on normal (never in five planets), 13.6 on hard (the end of the fifth planet of 8 minutes) and 10.9 on merciless
+(the fourth). An enemy with a Targeting Module can crit, which doubles these: rare, and it takes the maul late in a
+run to kill with it.
 
 ## Planets 1 and 2 by the minute
 
-A single point of difficulty means most on the first planet, where the hero has few cards: kill speed still rises all
-the way, so there is no wall. Planets of 8 minutes.
+Planets of 8 minutes, solo, normal.
 
 | Planet, minute | 1: 2 | 1: 4 | 1: 6 | 1: 8 | 2: 2 | 2: 4 | 2: 6 | 2: 8 |
 |---|---|---|---|---|---|---|---|---|
 | Difficulty | 1.3 | 1.6 | 1.9 | 2.2 | 3.0 | 3.36 | 3.72 | 4.08 |
-| Enemy health, before | 1.15 | 1.30 | 1.45 | 1.60 | 2.00 | 2.18 | 2.36 | 2.54 |
-| Enemy health, after | 1.16 | 1.46 | 1.85 | 2.31 | 3.83 | 4.63 | 5.49 | 6.41 |
-| Enemy blows, after | 1.00 | 1.01 | 1.02 | 1.04 | 1.12 | 1.17 | 1.22 | 1.28 |
-| Hero damage, lone enemy | 1.58 | 2.92 | 4.88 | 6.36 | 8.37 | 11.3 | 15.0 | 17.6 |
-| Kill speed, before | 1.46 | 2.40 | 3.53 | 4.03 | 4.46 | 5.56 | 6.70 | 7.11 |
-| Kill speed, after | 1.36 | 1.99 | 2.63 | 2.75 | 2.19 | 2.45 | 2.74 | 2.75 |
+| Hero's units | 12 | 25 | 37 | 50 | 60 | 69 | 79 | 89 |
+| Monsters' units | 17 | 27 | 35 | 43 | 62 | 69 | 76 | 84 |
+| Enemy health | 1.45 | 2.0 | 2.6 | 3.2 | 5.0 | 5.8 | 6.7 | 7.6 |
+| Enemy blows | 1.10 | 1.17 | 1.23 | 1.29 | 1.44 | 1.50 | 1.56 | 1.61 |
+| Kill speed | 1.2 | 1.3 | 1.5 | 1.7 | 1.4 | 1.6 | 1.7 | 1.9 |
+| Health lost a minute, % | 36 | 33 | 31 | 28 | 31 | 30 | 29 | 29 |
 
 ## Gold
 
@@ -128,11 +221,15 @@ Elites and the boss are large but rare; they were not the cause.
   gold ÷ crowd. The crowd is the size of the waves now × the square root of the dial `spawn_rate` × (1 + 0.25 (n − 1))
   ÷ n for n living heroes: 1 for a lone hero on normal in a planet's first wave. Such a kill pays at most 3 times and
   at least a quarter of the plain gold. The square root is there because not all of a bigger crowd falls.
+- **Fewer bodies than a straight line are paid for.** The director's income bends with the difficulty, but gold and
+  experience are counted as if it grew in a straight line: such a kill pays `(1.25 + 1.25 d) / (1.25 + 1.25 (1 +
+  (d − 1)^0.45))` times more on top, 1 at the start and 2.7 at difficulty 12.6 (`Dials.director_scarcity`). So on normal
+  gold and experience a minute, and every table of them here, are what they were; only fewer bodies bring them. On the
+  other difficulties they moved with their dials: kill pay is 11 to 16% more on calm, 1 to 6% less on hard and 6 to 12%
+  less on merciless than before 29 December. The chests and levels by difficulty here are of the present dials.
 - **Everything else pays its plain gold:** bosses and mini-bosses, camp cores and guards, altar guards, and whatever a
   boss or an event brings. What a split elite leaves pays as the elite did.
 - The dial `gold` stays for modifiers and mods.
-- How many enemies come and how strong their bodies are has not changed; their blows grow a little more slowly.
-
 A mode without a journey has no pay step, whatever its levels count. A mod can ask for the old growth again
 (`price_difficulty`, `kill_gold_exponent`, `kill_gold_crowd_power`) or bend the two curves with the rules above.
 
@@ -240,12 +337,12 @@ normal": the hero kills no more bodies than on normal.
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Calm, all | 18 (17) | 12 (11) | 11 (11) | 11 (10) | 11 (10) |
-| Calm, as on normal | 20 (18) | 13 (12) | 12 (11) | 12 (11) | 12 (11) |
+| Calm, all | 19 (17) | 12 (12) | 11 (11) | 11 (10) | 11 (10) |
+| Calm, as on normal | 19 (18) | 13 (12) | 12 (11) | 12 (11) | 12 (11) |
 | Hard, all | 20 (18) | 13 (12) | 12 (12) | 13 (11) | 13 (12) |
-| Hard, as on normal | 18 (17) | 13 (12) | 11 (11) | 12 (10) | 12 (11) |
-| Merciless, all | 21 (19) | 14 (13) | 12 (12) | 13 (12) | 14 (12) |
-| Merciless, as on normal | 17 (16) | 13 (12) | 11 (11) | 11 (10) | 12 (10) |
+| Hard, as on normal | 19 (17) | 12 (12) | 12 (11) | 12 (11) | 11 (11) |
+| Merciless, all | 20 (18) | 14 (13) | 13 (12) | 13 (12) | 13 (12) |
+| Merciless, as on normal | 18 (17) | 12 (12) | 12 (11) | 12 (10) | 11 (11) |
 | Swarm, all | 20 (19) | 13 (12) | 12 (11) | 12 (11) | 13 (11) |
 | Swarm, as on normal | 18 (17) | 12 (11) | 12 (11) | 11 (11) | 11 (10) |
 | Mindless, all | 23 (21) | 13 (12) | 13 (12) | 13 (12) | 13 (12) |
@@ -320,10 +417,10 @@ levels (4 or 5 with 6 minutes).
 |---|---|---|---|---|---|---|
 | 2 heroes, each | 7 | 6 | 7 | 7 | 6 | 33 |
 | 4 heroes, each | 6 | 7 | 7 | 7 | 7 | 34 |
-| Calm | 7 | 6 | 6 | 5 | 5 | 29 |
-| Hard | 9 | 8 | 7 | 7 | 7 | 38 |
-| Merciless | 10 | 9 | 8 | 8 | 7 | 42 |
-| Merciless, no more kills than on normal | 7 | 6 | 6 | 5 | 6 | 30 |
+| Calm | 8 | 6 | 6 | 6 | 5 | 31 |
+| Hard | 9 | 7 | 8 | 7 | 7 | 38 |
+| Merciless | 9 | 9 | 8 | 8 | 7 | 41 |
+| Merciless, no more kills than on normal | 7 | 7 | 6 | 6 | 6 | 32 |
 | Twice the kills | 12 | 10 | 9 | 8 | 7 | 46 |
 | Half the kills | 5 | 4 | 5 | 4 | 5 | 23 |
 
@@ -342,10 +439,10 @@ together, with no more than a second's worth saved up.
 | One Leech Filter, no cap, health a minute | 120 | about 1900 | about 10000 |
 | With the cap, on a target all the time | 120 | 240 | 360 |
 | With the cap, on a target 60% of the time | 72 | 144 | 216 |
-| Lost a minute before healing (6 to 8 minute planets) | 32 | 56–60 | 220–270 |
+| Lost a minute before healing (6 to 8 minute planets) | 32 | 56–66 | 100–130 |
 
-So on planet 5 one green card about matches what is taken or falls short of it; on planet 3 it still gives twice as
-much.
+So one green card covers what is taken two to four times over on every planet: lifesteal is stronger against the
+threat than the cap meant it to be.
 
 A first Leech Filter (8% of 1500 damage a minute, 2 health a second) is whole only if the damage flows evenly: a hero
 who
@@ -360,58 +457,53 @@ A second lifesteal card adds nothing until health grows.
 
 ## The four difficulties
 
-Enemy health, blows and director income against normal at the same minute.
+Enemy health, blows and numbers against normal at the same minute.
 
-| Planet, minute | Calm | Hard | Merciless | Merciless before |
-|---|---|---|---|---|
-| 1, 4th: health / blows / numbers | 0.87 / 0.70 / 0.65 | 1.26 / 1.26 / 1.46 | 1.53 / 1.51 / 2.16 | 1.51 / 2.0 / 2.3 |
-| 3, 4th | 0.67 / 0.60 / 0.57 | 1.44 / 1.41 / 1.57 | 1.88 / 1.85 / 2.42 | 1.84 / 2.0 / 2.8 |
-| 5, 4th | 0.63 / 0.47 / 0.54 | 1.47 / 1.60 / 1.61 | 1.94 / 2.28 / 2.52 | 1.98 / 2.0 / 3.0 |
+| Planet, minute | Calm | Hard | Merciless |
+|---|---|---|---|
+| 1, 4th: health / blows / numbers | 0.77 / 0.83 / 0.82 | 1.29 / 1.19 / 1.24 | 1.49 / 1.37 / 1.59 |
+| 3, 4th | 0.69 / 0.78 / 0.80 | 1.42 / 1.26 / 1.27 | 1.72 / 1.51 / 1.64 |
+| 5, 4th | 0.67 / 0.75 / 0.79 | 1.44 / 1.30 / 1.28 | 1.76 / 1.59 / 1.67 |
 
-Merciless with its old numbers on the new curves would have had 2.7 times the health and 4.4 times the blows on the
-fifth planet.
-
-Health lost a minute at the start of each planet, before healing, solo, with the units of that difficulty's chests
-(planets of 6 minutes, of 8 in brackets):
+Health lost a minute at the start of each planet, before healing, solo, with the units of normal (planets of 6 minutes,
+of 8 in brackets):
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Calm | 16 (16) | 10 (9) | 11 (11) | 14 (16) | 21 (24) |
-| Normal | 32 (32) | 21 (21) | 28 (30) | 44 (52) | 73 (90) |
-| Hard | 56 (56) | 39 (40) | 59 (63) | 100 (120) | 179 (222) |
-| Merciless | 96 (96) | 69 (72) | 110 (121) | 201 (249) | 374 (481) |
+| Calm | 23 (23) | 20 (21) | 18 (20) | 18 (21) | 19 (24) |
+| Normal | 32 (32) | 30 (32) | 28 (33) | 31 (39) | 34 (43) |
+| Hard | 44 (44) | 45 (50) | 47 (57) | 55 (70) | 61 (82) |
+| Merciless | 62 (62) | 67 (76) | 75 (94) | 89 (114) | 99 (134) |
+
+A hero of hard or merciless gets about as many units as on normal, so what the targets ask of him is more care, more of
+the other sources and faster planets.
 
 ## Groups
 
-Health the party has to kill a second, per hero (planet 1, minute 0, solo is 1).
+Health the party has to kill a second, per hero, and the monsters' units each hero meets, against a solo hero at the
+same minute (planets of 8 minutes, normal).
 
-| Planet, minute | 1 hero, before → after | 2 heroes | 4 heroes |
+| Planet, minute | 1 hero: health, units | 2 heroes | 4 heroes |
 |---|---|---|---|
-| 1, 2nd | 1.3 → 1.3 | 0.96 → 0.87 | 0.85 → 0.65 |
-| 1, 4th | 1.7 → 1.9 | 1.3 → 1.3 | 1.3 → 1.0 |
-| 1, 6th | 2.1 → 2.7 | 1.7 → 1.9 | 1.8 → 1.6 |
-| 1, 8th | 2.6 → 3.7 | 2.1 → 2.6 | 2.4 → 2.3 |
-| 3, 4th | 8.8 → 26 | 8.3 → 19 | 11 → 19 |
-| 5, 4th | 30 → 150 | 30 → 114 | 42 → 114 |
+| 1, 8th | 5.0, 43 | 3.4, 24 | 2.8, 13 |
+| 3, 4th | 23, 113 | 16, 87 | 14, 74 |
+| 5, 4th | 68, 205 | 48, 167 | 42, 154 |
 
-Each hero of a group, against a solo hero at the same minute:
+| Planet, minute | Health lost a minute against solo, 2 / 4 heroes | One blow, 2 / 4 heroes |
+|---|---|---|
+| 1, 8th | 0.65 / 0.48 | 1.02 / 1.05 |
+| 3, 4th | 0.70 / 0.55 | 1.03 / 1.10 |
+| 5, 4th | 0.70 / 0.60 | 1.05 / 1.13 |
 
-| Planet, minute | Damage taken a minute, 2 heroes, before → after | 4 heroes | One blow, 2 / 4 heroes, after |
-|---|---|---|---|
-| 1, 8th | 0.75 → 0.65 | 0.69 → 0.50 | 1.01 / 1.03 |
-| 3, 4th | 0.80 → 0.70 | 0.79 → 0.62 | 1.06 / 1.19 |
-| 5, 4th | 0.83 → 0.76 | 0.86 → 0.77 | 1.13 / 1.44 |
-
-Health lost a minute at the start of each planet with the units each hero's chests give (planets of 6 minutes, of 8 in
-brackets):
+Health lost a minute at the start of each planet (planets of 6 minutes, of 8 in brackets):
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| 2 heroes | 20 (20) | 16 (16) | 22 (23) | 35 (40) | 58 (71) |
-| 4 heroes | 14 (14) | 13 (13) | 20 (20) | 33 (39) | 58 (73) |
+| 2 heroes | 20 (20) | 19 (21) | 19 (23) | 22 (26) | 23 (30) |
+| 4 heroes | 14 (14) | 14 (16) | 15 (18) | 17 (22) | 19 (26) |
 
-Against a solo hero groups are better off than before everywhere, and their enemies stay much tougher than they were.
-In a group single blows are still harder, because its difficulty runs ahead, but fewer come at each hero.
+Each hero of a group is better off than a solo hero at every minute. In a group single blows are a little harder,
+because its difficulty runs ahead, but fewer come at each hero.
 
 ## Boss health
 
@@ -464,8 +556,8 @@ five give 57, 45, 43, 43 and 43. A planet with a sure legendary card adds 12.
 
 ## Assumptions
 
-- The middling hero takes the chests he can pay for and half of the other sources, in the shares of the real packs, and
-  kills what comes.
+- The hero takes 70% of the value of what a planet offers, in the shares of the real packs, and kills what comes. The
+  tables of "Gold", "Levels" and "Units a planet" are of a hero who takes what they name.
 - Elites add to the damage taken through how often blows come; they are not in the blow tables.
 
 ## For the author
@@ -478,19 +570,22 @@ five give 57, 45, 43, 43 and 43. A planet with a sure legendary card adds 12.
    0.43, 0.35 and 0.26 on planets 1 to 5. The vow of poverty's 456 gold on planet 5 is under half of a small chest's
    1095: the bonus holds only while the purse is nearly empty. To keep them by the prices, let their sums follow the
    holder's next small chest, as Coin Storm's kept sum already does.
-3. **Planets 2 and 3 are safer than the first one** (21% and 28–30% of health a minute against 32%), planets 4 and 5
-   harder. A hero who skips the camps and altars is under more: 61% on planet 4, 107% on planet 5.
-4. A hero with no defence can be killed by one blow: by the hardest ordinary one on the fifth planet of 8 minutes, by a
-   boss's on the fourth.
-5. **The first planet's end is heavier:** a solo hero has 45% more health to get through a second at minute 8 than
-   before. If that is too much, `1 + max(0.5 (d − 1), (d − 1)^1.5 − 0.4)` for enemy health gives +19% there: the old
-   line up to about difficulty 1.9, then close to the new curve (6.1 against 6.5 at 4.1, 22.4 against 22.8 at 8.8).
-   It takes a change of `Dials.enemy_health_growth`, not only of the rules.
-6. Kill speed on planets 2 to 5 is 2.6 to 3.0 times the start on planets of 6 minutes, 2.2 to 2.5 on planets of 8.
-7. **Boss fights** of the first planet of 6 minutes fall to 48–51 s, under the 60 asked for ([bosses.md](bosses.md)).
+3. **What the targets changed for the player.** Against the branch before 29 December the first planet is heavier
+   (health at its end 3.2 times the start, was 2.3; blows +29%, were +4%) and the late ones much lighter: enemies come
+   2.5 times as often on planet 5, not 7 times, and hit 2.8 times as hard, not 5. Merciless asked for two to six times
+   the hero's units by this count and now asks for twice; its first minutes are also softer than they were.
+4. A hero with no defence can be killed by one blow only late on hard and merciless (see "By planet"), or by a boss.
+5. **A new planet is a step:** the difficulty jumps by a fifth on landing while the hero's units do not, so kill speed
+   drops (1.7 at the end of the first planet of 8 minutes, 1.3 as the second begins, under the 1.5 asked for).
+6. Kill speed on planets of 8 minutes is 1.3 to 2.7 times the start from the second planet on, on planets of 6 minutes
+   1.5 to 3.2 (over the 3 asked for only late on the fifth). Late planets
+   bring about half as many bodies as before, so what counts kills (Ruda's hoard, Hungry Skulls, the thirst modifier)
+   gets fewer of them.
+7. **Boss health** was fitted again to the present hero, 1 + 4.4 (d − 1)^1.3 (was 3.5 and 1.5), for a fight of 61 to 98 s
+   on every planet ([bosses.md](bosses.md)).
 8. Parties buy fewer chests on the first planet than a solo hero (15 for two, 13 for four).
 9. Lifesteal: see its section. Blood Circuit and Blood Debt are under their price while health is low.
-10. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.5, not 0.5 (d − 1): set the power to 1 for the old line.
+10. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.15, not 0.5 (d − 1): set the power to 1 for the old line.
 11. The mod API is 1.32 now, for `price_follows`, `price_curve`, `per_player` of a group of objects and the new rules.
     Defaults that changed with it: `kill_gold_exponent` 0, `gold_to_xp` 0.5, the price of an object no longer follows
     the difficulty.

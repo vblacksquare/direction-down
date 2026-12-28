@@ -170,8 +170,8 @@ func _hermit() -> void:
 				{"below": GUTTED, "items": {"mire_hermit_lamp": 1}, "name_key": "PHASE_MIRE_HERMIT_LIGHT"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 3.5,
-			"health_difficulty_power": 1.5,
+			"health_per_difficulty": 4.4,
+			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"mire_hermit_timber": ["mire_hermit_lunge", "mire_hermit_bog"],

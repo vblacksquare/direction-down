@@ -165,8 +165,8 @@ func _knight() -> void:
 				{"below": 0.33, "items": {"frozen_knight_crown": 1}, "name_key": "PHASE_FROZEN_KNIGHT_CROWN"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 3.5,
-			"health_difficulty_power": 1.5,
+			"health_per_difficulty": 4.4,
+			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"frozen_knight_step": ["frozen_knight_sweep", "frozen_knight_thorns"],

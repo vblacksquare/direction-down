@@ -4361,9 +4361,10 @@ console's stay. A value outside the limits is kept within them.
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
-| `director_rate_base` | 1.25 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
+| `director_rate_base` | 1.25 | 0-100 | The director earns `(base + per_difficulty × (1 + (difficulty - 1) ^ difficulty_power)) × (1 + per_player × other players)` a second |
 | `director_rate_per_difficulty` | 1.25 | 0-100 | See above |
 | `director_rate_per_player` | 0.25 | 0-10 | See above |
+| `director_rate_difficulty_power` | 0.45 | 0.1-3 | How the income bends with the difficulty; 1: a straight line, `base + difficulty × per_difficulty`. Below it fewer bodies come later, and the kill of one the waves sent pays as many times more gold and experience as fewer come (since API 1.32) |
 | `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
 | `calm_time` | 60 | 0-3600 | Seconds of calm a level begins with, see [The pace of a level](#the-pace-of-a-level) (this and the next six since API 1.26) |
 | `calm_rate` | 0.25 | 0-10 | The share of the director's income that comes during the calm |
@@ -4376,10 +4377,10 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
-| `enemy_health_per_difficulty` | 1 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
-| `enemy_health_difficulty_power` | 1.5 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
-| `enemy_damage_per_difficulty` | 0.03 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
-| `enemy_damage_difficulty_power` | 2 | 0.1-5 | See above (since API 1.32) |
+| `enemy_health_per_difficulty` | 1.8 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
+| `enemy_health_difficulty_power` | 1.15 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
+| `enemy_damage_per_difficulty` | 0.25 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
+| `enemy_damage_difficulty_power` | 0.8 | 0.1-5 | See above (since API 1.32) |
 | `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
 | `elite_chance_max` | 0.12 | 0-1 | ... at most |
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
@@ -4425,7 +4426,7 @@ console's stay. A value outside the limits is kept within them.
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 1 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (0.35 before API 1.32) (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
-| `kill_gold_crowd_power` | 1 | 0-3 | The gold and experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The gold and experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold, and then as many times more as fewer bodies come than a straight line of income would send (rule `director_rate_difficulty_power`, also to this power). Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
 | `price_step` | 0.05 | 0-100 | Share of its first price a chest (or any object with `price_curve`) gets dearer with each one its buyer has bought in the run (since API 1.32) |
 | `price_bend` | 0.7 | 0-1000 | What the bend of that curve adds, as a share of the first price, at `price_bend_at` bought (since API 1.32) |
 | `price_bend_at` | 20 | 1-100000 | The number bought at which the bend takes over (since API 1.32) |
@@ -4822,8 +4823,12 @@ api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a
 ```
 
 The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
-A stage only names and colours a range of difficulty. The numbers the tip shows are worked out from what the game goes
-by: the rules `enemy_health_*`, `enemy_damage_*`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
+A stage only names and colours a range of difficulty. The tip also says the threat in the unit of the cards,
+`Threat.power(difficulty, players)`: how many cards' worth a hero would need to stand against it as he stood against the
+first planet, by a planet's first wave (the growth of the waves is left out). It goes by the rules and the dials `spawn_rate`,
+`enemy_health` and `enemy_damage`, and counts the cards enemies carry at what the game's own give on average: a mod's
+cards change the game, not this number. The numbers the tip
+shows are worked out from what the game goes by: the rules `enemy_health_*`, `enemy_damage_*`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
 `alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
 `EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,
 `level.fauna`) is not in the tip, except that the time to the next stage follows the growth actually seen.

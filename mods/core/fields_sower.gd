@@ -162,8 +162,8 @@ func _sower() -> void:
 				{"below": 0.33, "items": {"fields_reaping": 1}, "name_key": "PHASE_FIELDS_REAPING"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 3.5,
-			"health_difficulty_power": 1.5,
+			"health_per_difficulty": 4.4,
+			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"fields_furrow": ["fields_sweep", "fields_seed"],

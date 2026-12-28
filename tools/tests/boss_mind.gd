@@ -208,7 +208,7 @@ func _check_health() -> void:
 				break
 		health[hard] = float(_world.boss_fight.fight(fight).max_hp)
 		_world.boss_fight.end_fight(fight)
-	_check("its health at difficulty 5", absf(health[5.0] / health[1.0] - (1.0 + 3.5 * pow(4.0, 1.5))) < 0.01, true)
+	_check("its health at difficulty 5", absf(health[5.0] / health[1.0] - (1.0 + 4.4 * pow(4.0, 1.3))) < 0.01, true)
 
 
 ## What a boss attacks with in so many choices, nothing on its cooldown: id -> times.

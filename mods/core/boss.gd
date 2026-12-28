@@ -150,8 +150,8 @@ func _treant() -> void:
 			"default": true,
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 3.5,
-			"health_difficulty_power": 1.5,
+			"health_per_difficulty": 4.4,
+			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"treant_swipe_right": ["treant_swipe_left", "treant_slam"],
