@@ -1,10 +1,11 @@
 extends RefCounted
 ## The wandering lights of the Warm Mire (planet_warm_mire.gd). Each goes out over the bog along its own way, laid by the
-## land (warm_mire_land.gd). There is one honest way to tell them apart:
+## land (warm_mire_land.gd). There is an honest way to tell them apart:
 ##  * a true light keeps its own hours. It sets out, goes to a hidden islet where a cache lies, stands over it, goes out
 ##    and comes again, whether anybody follows or not. Once the cache is opened it does not come back;
 ##  * a false light waits for you. It moves only while somebody is near, stops and hangs when they fall behind, and when
 ##    it has led them out into the bog it goes out, and what lies under the water gets up round them.
+## The water knows too: a true light lies in it, a false one has no reflection (warm_mire_light_view.gd).
 ##
 ## A light is an entity of the mod. Where it is follows from its state and the run's clock alone (where), so the server
 ## and every client see the same light and nothing is sent while it moves; a false light's state changes only when it

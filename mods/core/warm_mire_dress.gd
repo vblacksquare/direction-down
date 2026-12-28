@@ -4,10 +4,11 @@ extends RefCounted
 ## land (warm_mire_land.gd) holds who walks there.
 
 const Land := preload("warm_mire_land.gd")
+const WATER := preload("warm_mire_water.gdshader")
 
 ## Everything is kept in squares of this side, metres, so that what is far off is not drawn.
 const CHUNK := 48.0
-const REED_STEP := 1.9
+const REED_STEP := 2.2
 const REED_SEEN := 120.0
 const STEAM_STEP := 11.0
 const STEAM_SEEN := 130.0
@@ -116,6 +117,11 @@ static func dress(ctx: Dictionary) -> void:
 	var sun: Variant = ctx.get("sun")
 	if sun is DirectionalLight3D:
 		(sun as DirectionalLight3D).light_specular = 0.06
+	# The planet's own water: warm and shallow, with the sky lying in it (warm_mire_water.gdshader).
+	if ctx.materials.get("water") != null:
+		var water := ShaderMaterial.new()
+		water.shader = WATER
+		ctx.materials.water = water
 	var run_seed: int = level.layout.get_meta("mire").seed
 	var root := Node3D.new()
 	root.name = "MireDress"
@@ -189,38 +195,58 @@ static func _reeds(root: Node3D, level: Level, run_seed: int) -> void:
 	_plant(root, chunks, _reed_mesh(), material, REED_SEEN)
 
 
-## A clump: thin blades leaning every way, a few of them with a brown head.
+## A tussock: fine blades that rise from one root and arch over, and a few stiff stalks with a head.
 static func _reed_mesh() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5151
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for n in 16:
-		var spot := Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
-		var height := rng.randf_range(0.9, 2.1)
-		var lean := Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
-		var side := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) * 0.035
-		var foot := Color(0.045, 0.035, 0.012)
-		var tip := Color(0.46, 0.35, 0.13) if n % 3 else Color(0.33, 0.31, 0.11)
-		var mid := spot + lean * 0.35 + Vector3(0.0, height * 0.6, 0.0)
-		var top := spot + lean + Vector3(0.0, height, 0.0)
-		var half_tone := foot.lerp(tip, 0.6)
-		for corner: Array in [[spot - side, foot], [spot + side, foot], [mid + side * 0.6, half_tone],
-				[spot - side, foot], [mid + side * 0.6, half_tone], [mid - side * 0.6, half_tone],
-				[mid - side * 0.6, half_tone], [mid + side * 0.6, half_tone], [top, tip]]:
+	var foot := Color(0.05, 0.055, 0.035)
+	for n in 30:
+		var around := rng.randf() * TAU
+		var out := Vector3(cos(around), 0.0, sin(around))
+		var spot := out * rng.randf_range(0.0, 0.32)
+		var height := rng.randf_range(0.55, 1.7)
+		var reach := rng.randf_range(0.18, 0.8)
+		var side := out.cross(Vector3.UP).rotated(Vector3.UP, rng.randf_range(-0.9, 0.9))
+		# Pale straw and grey-green, the two of the bog.
+		var tip := Color(0.32, 0.29, 0.18) if n % 3 else Color(0.19, 0.25, 0.19)
+		tip *= rng.randf_range(0.8, 1.15)
+		tip.a = 1.0
+		# Up and then over: each blade is bent by its own weight, the longest the most.
+		var at: Array[Vector3] = [spot,
+			spot + out * reach * 0.18 + Vector3(0.0, height * 0.58, 0.0),
+			spot + out * reach * 0.55 + Vector3(0.0, height * 0.93, 0.0),
+			spot + out * reach + Vector3(0.0, height * (0.98 - reach * 0.42), 0.0)]
+		var tone: Array[Color] = [foot, foot.lerp(tip, 0.55), foot.lerp(tip, 0.85), tip]
+		var wide: Array[float] = [0.022, 0.019, 0.012, 0.0]
+		for i in 3:
+			var corners: Array = [[at[i] - side * wide[i], tone[i]], [at[i] + side * wide[i], tone[i]],
+				[at[i + 1] + side * wide[i + 1], tone[i + 1]]]
+			if i < 2:
+				corners.append_array([[at[i] - side * wide[i], tone[i]], [at[i + 1] + side * wide[i + 1], tone[i + 1]],
+					[at[i + 1] - side * wide[i + 1], tone[i + 1]]])
+			for corner: Array in corners:
+				tool.set_color(corner[1])
+				tool.add_vertex(corner[0])
+	for n in 2:
+		# A bulrush: a thin stalk, nearly straight, and a short dark spindle near its top.
+		var spot := Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2))
+		var lean := Vector3(rng.randf_range(-0.22, 0.22), 0.0, rng.randf_range(-0.22, 0.22))
+		var top := spot + lean + Vector3(0.0, rng.randf_range(1.5, 2.0), 0.0)
+		var side := Vector3(0.011, 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU)
+		for corner: Array in [[spot - side, foot], [spot + side, foot], [top, Color(0.23, 0.24, 0.16)]]:
 			tool.set_color(corner[1])
 			tool.add_vertex(corner[0])
-		if n % 5 == 0:
-			# The head of a bulrush: a short dark spindle just under the tip.
-			var under := spot + lean * 0.76 + Vector3(0.0, height * 0.78, 0.0)
-			var over := spot + lean * 0.95 + Vector3(0.0, height * 0.99, 0.0)
-			var middle := under.lerp(over, 0.5)
-			for k in 3:
-				var a := Vector3(0.036, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
-				var b := Vector3(0.036, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
-				for point: Vector3 in [under, middle + a, middle + b, middle + a, over, middle + b]:
-					tool.set_color(Color(0.07, 0.035, 0.012))
-					tool.add_vertex(point)
+		var under := spot.lerp(top, 0.78)
+		var over := spot.lerp(top, 0.94)
+		var middle := under.lerp(over, 0.5)
+		for k in 3:
+			var a := Vector3(0.03, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
+			var b := Vector3(0.03, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
+			for point: Vector3 in [under, middle + a, middle + b, middle + a, over, middle + b]:
+				tool.set_color(Color(0.085, 0.055, 0.032))
+				tool.add_vertex(point)
 	return tool.commit()
 
 
