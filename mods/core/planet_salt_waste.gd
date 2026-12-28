@@ -1,8 +1,9 @@
 extends RefCounted
 ## A planet of the base game, the Salt Waste: the white floor of a sea that is not coming back, with the ancients' works
-## standing out of the crust to the waist. Flat to the horizon: everything is seen from far off and there is nowhere to
-## hide but the islands of rock and ruin, and the way between two of them is the risk. Now and then a salt gale takes
-## the sight away. Its pieces, textures, scatter and far scenery are in level/salt_waste (tools/blender/salt_blocks.py
+## standing out of the crust to the waist. Flat: everything is seen from far off and there is nowhere to hide but the
+## islands of rock and ruin, and the way between two of them is the risk. The flat is framed and led through: a giant in
+## every quarter of the sky, the cliffs of the dried shore, a dead river bed, brine lakes, old roads and ridges of crust.
+## Now and then a salt gale takes the sight away. Its pieces, textures, scatter and far scenery are in level/salt_waste (tools/blender/salt_blocks.py
 ## and salt_textures.py), its plan is salt_plan.gd's and its sealed work salt_seal.gd's.
 
 const Plan := preload("salt_plan.gd")
