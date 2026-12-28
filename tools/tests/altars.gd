@@ -22,6 +22,8 @@ func _ready() -> void:
 	_world.setup_server(1)
 	# Ticked by hand.
 	_world.set_physics_process(false)
+	# Amounts are checked against the whole of what is paid.
+	Dials.set_rule("gold_income", 1.0, "console")
 
 
 func _physics_process(_delta: float) -> void:
@@ -126,8 +128,8 @@ func _check_chance() -> void:
 	_check("... told so", _note(), ["ALTAR_CHANCE_LAST", [17]])
 	Hooks.off("object.use", fixed)
 	_world.difficulty = 2.0
-	_check("the price grows with difficulty too", _world.objects.cost_of(_object("altar_chance", Vector3(9.0, 0.0, 0.0))),
-		roundi(12.0 * 2.0))
+	_check("the difficulty does not make it dearer", _world.objects.cost_of(_object("altar_chance", Vector3(9.0, 0.0, 0.0))),
+		12)
 	_world.difficulty = 1.0
 	var cancel := func(ctx: Dictionary) -> void: ctx.cancel = true
 	Hooks.on("object.use", cancel)

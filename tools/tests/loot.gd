@@ -27,6 +27,8 @@ func _ready() -> void:
 	add_child(_world)
 	_world.setup_server(1)
 	_world.set_physics_process(false)
+	# Amounts are checked against the whole of what is paid.
+	Dials.set_rule("gold_income", 1.0, "console")
 
 
 func _mod() -> ModInfo:
@@ -65,8 +67,7 @@ func _check_definitions() -> void:
 		var def: MapObjectDef = Content.map_objects[id]
 		_check("%s: price, weight, tier" % id, [MapObjects.price(def.cost, 1.0), def.weight, def.roll_tier], want[id])
 		for d: float in [1.7, 3.4]:
-			var base: float = {"small": 25.0, "large": 90.0, "rare": 200.0}[def.roll_tier]
-			_check("%s: price at difficulty %s" % [id, d], MapObjects.price(def.cost, d), roundi(base * d))
+			_check("%s: the same at difficulty %s" % [id, d], MapObjects.price(def.cost, d), want[id][0])
 	_check("chest rarities", [Content.map_objects.chest_small.rarities, Content.map_objects.chest_large.rarities,
 		Content.map_objects.chest_rare.rarities], [{"white": 263.0 / 3.0, "green": 28.0 / 3.0, "epic": 8.0 / 3.0, "red": 1.0 / 3.0},
 		{"green": 68.0, "epic": 26.0, "red": 6.0}, {"epic": 200.0 / 3.0, "red": 100.0 / 3.0}])
@@ -154,7 +155,7 @@ func _check_chests() -> void:
 	Hooks.on("chest.roll", forced)
 	_object("chest_rare", Vector3(0.0, 0.0, -1.0))
 	# One chest is bought already, so the rare one asks more than its first price.
-	a.gold = 210.0
+	a.gold = 230.0
 	_world.player_interact(a)
 	_take_landed(a)
 	_check("chest.roll can force the item", a.items.get("blood_circuit", 0) > 0, true)
@@ -286,7 +287,7 @@ func _check_barrels() -> void:
 	b.gold = 0.0
 	var crate := _object("crate", Vector3(0.0, 0.0, -1.5))
 	_world.player_interact(a)
-	_check("gold grows with difficulty like prices", [crate.used, a.gold + b.gold], [true, 18.0])
+	_check("the difficulty does not change what a crate pays", [crate.used, a.gold + b.gold], [true, 9.0])
 	_world.difficulty = 1.0
 	var behind := _object("barrel", Vector3(0.0, 0.0, 1.5))
 	var front := _object("barrel", Vector3(0.0, 0.0, -2.0))
@@ -479,6 +480,10 @@ func _check_late_join() -> void:
 	mirror.set_physics_process(true)
 	await _until(func() -> bool: return mirror.local_player != null and not mirror.pickups.list.is_empty())
 	_check("a late joiner sees the pickup", mirror.pickups.list.values().map(func(p: Dictionary) -> String: return p.item), ["armor_plate"])
+	# The second player's extra chests follow the list the joiner was sent.
+	await _until(func() -> bool: return mirror.objects.list.size() == host.objects.list.size())
+	_check("a second player finds more chests", host.objects.list.values().filter(func(o: Dictionary) -> bool:
+		return str(o.kind).begins_with("chest_")).size(), 58)
 	_check("... and every map object", mirror.objects.list.size(), host.objects.list.size())
 	_check("... with what was used", mirror.objects.list[0].used, true)
 	# The same over the wire: the request to drop, then the take.

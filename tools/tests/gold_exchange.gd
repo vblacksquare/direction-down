@@ -5,7 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/gold_exchange.gd
 
-const PRICES := {"gold_to_xp": 1.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
+const PRICES := {"gold_to_xp": 1.0, "kill_gold_exponent": 1.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
 
 var _world: World
 var _failed := 0

@@ -251,6 +251,7 @@ func _check_numbers() -> void:
 	dealt = Combat.deal(_world, {"kind": "enemy", "id": i}, _me(), 10.0, "pure", 0.0)
 	_check("... of the enemies", float(dealt.get("amount", 0.0)), 0.0)
 	_player.gold = 0.0
+	Dials.set_rule("gold_income", 1.0, "console")
 	_world._share_gold(5.0)
 	_check("gold", _player.gold, 10.0)
 	_check("no such dial", Dials.of("nothing"), 1.0)
