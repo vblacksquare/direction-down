@@ -1349,10 +1349,11 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var elite := enemies.elite_of(target.id)
 		if pays:
 			counters.kills += 1
-			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) \
-				* (director.wave_pay() if enemies.paced.has(target.id) else 1.0)
+			# One the waves or an alarm sent pays less, in gold and experience, the bigger the crowd.
+			var share := director.wave_pay() if enemies.paced.has(target.id) else 1.0
+			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) * share
 			_share_gold(worth, Vector3.INF, teams.of_body(killer))
-			experience.killed(def, elite, teams.of_body(killer))
+			experience.killed(def, elite, teams.of_body(killer), share)
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
 			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)

@@ -103,7 +103,7 @@ const RULES := {
 	"gold_pay_bend": [0.3, 0.0, 100.0], "gold_pay_bend_power": [2.5, 1.0, 10.0],
 	# On the way to the next planet leftover gold becomes experience (GoldExchange): what one gold is worth at
 	# the first planet (0: the gold is kept), and the most levels one exchange brings (0: no limit).
-	"gold_to_xp": [0.5, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],
+	"gold_to_xp": [0.125, 0.0, 100.0], "gold_xp_levels": [1.0, 0.0, 100.0],
 	# Gold for a kill is the enemy's gold times difficulty to this power (0: the same all run).
 	"kill_gold_exponent": [0.0, 0.0, 3.0],
 	# A kill pays less the more enemies the director sends for each hero (Director.crowd): the gold is divided by that
@@ -111,13 +111,16 @@ const RULES := {
 	"kill_gold_crowd_power": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by
 	# which a kill's worth is divided for every living hero after the first (0: each gets the whole, 1: it is shared out).
-	"xp_first": [21.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
-	# Levels come slower as they go: how many times as dear a level becomes in the end (1: never dearer than
-	# "xp_growth" makes it) and the level from which it is that dear.
-	"xp_slowdown": [6.0, 1.0, 100.0], "xp_slowdown_level": [60.0, 2.0, 1000.0],
-	# How many levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
-	# that counts from then on, until the next planet.
-	"xp_planet_levels": [10.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
+	"xp_first": [25.0, 1.0, 1000000.0], "xp_growth": [0.0, 0.0, 10.0], "xp_split": [1.0, 0.0, 1.0],
+	# The steep start: how many times as dear the levels get over the first few (1: no steeper than "xp_growth" makes
+	# them) and the level from which they are that dear. A wave or a camp then brings one level, not five.
+	"xp_slowdown": [8.0, 1.0, 100.0], "xp_slowdown_level": [4.0, 2.0, 1000.0],
+	# The bend far up: a level costs 1 + (levels behind it / "xp_bend_at") ^ "xp_bend_power" times as much on top, so
+	# that later planets, whose enemies are worth more, do not bring levels faster. 0 as "xp_bend_at": no bend.
+	"xp_bend_at": [20.0, 0.0, 1000000.0], "xp_bend_power": [2.0, 1.0, 10.0],
+	# The most levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
+	# that counts from then on, until the next planet: a safety net above the usual 5 to 8.
+	"xp_planet_levels": [12.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
 	# The cards of a level (Experience): how often each comes in each rarity, next to the other rarities, and the points
 	# one of that rarity gives its number (StatLevels): a point is half a level, one copy of the item.
 	"upgrade_white_weight": [75.0, 0.0, 1000000.0], "upgrade_green_weight": [20.0, 0.0, 1000000.0],

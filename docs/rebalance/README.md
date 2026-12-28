@@ -27,7 +27,7 @@ role: Hex the lone target, Ruda the crowd, Navij between them.
 ## How a run grows
 
 A middling hero (the chests he can pay for and half of the other sources) lands on planets 2 to 5 with about 50, 85,
-115 and 150 units; ten levels a planet add 3% damage each. Planets begin at difficulty 1.0, 2.1, 4.1, 6.2 and 8.8.
+115 and 150 units; 5 to 8 levels a planet add 1 unit each. Planets begin at difficulty 1.0, 2.1, 4.1, 6.2 and 8.8.
 Prices and pay climb curves of their own ([pace.md](pace.md)).
 
 **The first model of this rebalance was wrong**: it put 40% of the units on damage and 35% on health and armor, which
@@ -38,7 +38,7 @@ are damage, 10% health and armor, 9.5% healing and the rest movement, utility an
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Damage on a lone enemy, planets of 6 minutes | 1 | 6.5 | 17 | 37 | 72 |
+| Damage on a lone enemy, planets of 6 minutes | 1 | 6.4 | 17 | 34 | 63 |
 | Toughness, planets of 6 minutes | 1 | 2.5 | 4.1 | 5.9 | 8.1 |
 | Health lost a minute, % of full, planets of 6 minutes | 32 | 21 | 28 | 44 | 73 |
 | Health lost a minute, % of full, planets of 8 minutes | 32 | 21 | 30 | 52 | 90 |
@@ -97,8 +97,8 @@ parts use these figures, so that two cards counted by two people compare:
 | Variations of the dead star | [stars.md](stars.md) | `feature/rebalance-stars` |
 
 Decisions of the author that stand: ranged and flying enemies cost the director more than any on foot, and when a price
-changes the weight changes the other way; calm first minute, then growing waves; merciless is very hard; at most ten levels
-a planet, each raising one number; a variation of the star that only strengthens its owner takes something too,
+changes the weight changes the other way; calm first minute, then growing waves; merciless is very hard; at most twelve
+levels a planet, each raising one number; a variation of the star that only strengthens its owner takes something too,
 and one that is another weapon gives up the base one; the attack speed card gives 10%.
 
 ## Where it stands

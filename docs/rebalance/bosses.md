@@ -167,11 +167,11 @@ Their blows (11 to 24) were within the limits and did not change.
 
 - The tables of "Fight length" take 40 units a planet. **With the prices of 28 December** a middling hero has about
   48, 83, 116 and 149 units by the end of planets 1 to 4 (planets of 6 minutes; 50, 87, 120 and 155 of 8), which makes
-  the fights of one hero:
+  the fights of one hero, with the levels of 28 December (7 to 34 at a boss):
 
   | | 6 min: planet 1 / 2 / 3 / 4 | 8 min: planet 1 / 2 / 3 / 4 |
   |---|---|---|
-  | Seconds, one hero | 47–50 / 62–66 / 66–71 / 65–70 | 62–66 / 83–89 / 91–97 / 89–95 |
+  | Seconds, one hero | 48–51 / 65–69 / 73–78 / 74–80 | 61–65 / 83–89 / 92–98 / 92–99 |
 
   All are under 110 s, so no health changed. A hero who takes none of the other sources has 38 to 86 units (6
   minutes) and fights up to twice as long on planet 4; one who takes all of them is about a third quicker than the
@@ -184,8 +184,8 @@ Their blows (11 to 24) were within the limits and did not change.
 ## For the author
 
 1. **Fight length hangs on how strong heroes really are.** With the heroes of [pace.md](pace.md) (the table under
-   "Assumptions") one hero's fights take 47–97 s; only planet 1 of 6 minutes falls under the 60 asked for, 47–50 s.
-   `health_per_difficulty` 5 instead of 3.5 would give 62–66 s there, but 117–138 s on planets 2 to 4 of 8 minutes. A
+   "Assumptions") one hero's fights take 48–99 s; only planet 1 of 6 minutes falls under the 60 asked for, 48–51 s.
+   `health_per_difficulty` 5 instead of 3.5 would give 63–67 s there, but 117–141 s on planets 2 to 4 of 8 minutes. A
    hero who takes every other source fights about a third quicker. The bot journeys of 0.6.0 also killed late bosses
    several times faster than this model, with many more chests than now. Measure first.
 2. **Groups and harder difficulties can lose a hero to one blow**: with planets of 8 minutes the hardest blow of planet 3

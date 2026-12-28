@@ -45,27 +45,28 @@ func _run() -> void:
 
 func _check_curve() -> void:
 	var plain := func(n: int) -> float: return 21.0 * (1.0 + 0.15 * (n - 1))
-	_check("the first level comes soon", Experience.needed(1), 21.0)
-	_check("the slowdown begins at nothing and ends at six", [1, 60, 61, 90].map(Experience.slowdown), [1.0, 6.0, 6.0, 6.0])
+	_check("the first level comes soon", Experience.needed(1), 25.0)
+	_check("the steep start begins at nothing and ends at eight", [1, 4, 5, 90].map(Experience.slowdown), [1.0, 8.0, 8.0, 8.0])
 	var rises := range(1, 60).all(func(n: int) -> bool:
 		return Experience.needed(n + 1) > Experience.needed(n) and Experience.slowdown(n + 1) >= Experience.slowdown(n))
 	_check("... each level takes more than the last", rises, true)
-	_check("... six times as much from the level of the rule", is_equal_approx(Experience.needed(70), 6.0 * plain.call(70)), true)
-	_check("... and little more at the start", Experience.slowdown(3) < 1.15, true)
+	_check("... and the bend doubles it twenty levels on", is_equal_approx(Experience.needed(21), 25.0 * 8.0 * 2.0), true)
+	_check("... the second under three times the first", Experience.needed(2) < 3.0 * Experience.needed(1), true)
+	Dials.set_rule("xp_first", 21.0)
+	Dials.set_rule("xp_growth", 0.15)
 	Dials.set_rule("xp_slowdown", 1.0)
-	_check("without it the curve of before", [1, 2, 3, 40].map(Experience.needed), [1, 2, 3, 40].map(plain))
+	Dials.set_rule("xp_bend_at", 0.0)
+	_check("without start and bend each level grows by the same", [1, 2, 3, 40].map(Experience.needed), [1, 2, 3, 40].map(plain))
 	Dials.set_rule("xp_slowdown", 3.0)
 	Dials.set_rule("xp_slowdown_level", 2.0)
 	_check("how much and from where by rules", [1, 2, 9].map(Experience.slowdown), [1.0, 3.0, 3.0])
 	Dials.reset_rule("xp_slowdown_level")
-	Dials.reset_rule("xp_slowdown")
 	Dials.set_rule("xp_first", 10.0)
 	Dials.set_rule("xp_growth", 0.0)
 	Dials.set_rule("xp_slowdown", 1.0)
 	_check("both by rules", [1, 9].map(func(n: int) -> float: return Experience.needed(n)), [10.0, 10.0])
-	Dials.reset_rule("xp_first")
-	Dials.reset_rule("xp_growth")
-	Dials.reset_rule("xp_slowdown")
+	for rule: String in ["xp_first", "xp_growth", "xp_slowdown", "xp_bend_at"]:
+		Dials.reset_rule(rule)
 
 
 func _check_kill() -> void:
@@ -94,12 +95,21 @@ func _check_groups() -> void:
 	var b := _player("hex")
 	_kill(a)
 	var worth := (Content.enemies.spider as EnemyDef).xp
-	_check("two get the same, whoever killed", [a.xp, b.xp], [worth / 1.35, worth / 1.35])
-	Dials.set_rule("xp_split", 1.0)
+	_check("two get the same, whoever killed, and share it out", [a.xp, b.xp], [worth / 2.0, worth / 2.0])
+	Dials.set_rule("xp_split", 0.0)
 	a.xp = 0.0
 	_kill(a)
 	Dials.reset_rule("xp_split")
-	_check("... shared out evenly by the rule", a.xp, worth / 2.0)
+	_check("... each the whole by the rule", a.xp, worth)
+	a.xp = 0.0
+	var spider: EnemyDef = Content.enemies.spider
+	_world.experience.killed(spider, null, "", 0.5)
+	_check("one the waves sent in a big crowd is worth as little as its gold", a.xp, worth / 4.0)
+	var level := a.hero_level
+	Dials.set_value("xp", 100.0, "console")
+	_world.experience.killed(spider, null)
+	Dials.set_value("xp", 1.0, "console")
+	_check("one kill never brings more than one level", a.hero_level, level + 1)
 
 
 ## The experience it takes to get from the first level to this one.
@@ -304,9 +314,10 @@ func _check_rarities() -> void:
 
 func _check_limit() -> void:
 	var p := _player("navij")
-	_check("the limit of a planet", Dials.of("xp_planet_levels"), 10.0)
+	_check("the limit of a planet", Dials.of("xp_planet_levels"), 12.0)
 	# Dear levels and few of them, so that the amounts below cross none by themselves.
-	var dear := {"xp_planet_levels": 5.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0}
+	var dear := {"xp_planet_levels": 5.0, "xp_first": 80.0, "xp_growth": 0.35, "xp_slowdown": 5.0, "xp_slowdown_level": 20.0,
+		"xp_bend_at": 0.0}
 	for rule: String in dear:
 		Dials.set_rule(rule, dear[rule])
 	var give := func(amount: float) -> void: _world.experience.gain(p, amount, "kill")
