@@ -98,6 +98,9 @@ class Trigger:
 	## How many kills led here (see MAX_CHAIN), and whether this call is about a kill.
 	var chain := 0
 	var after_kill := false
+	## Set by a trigger whose damage must feed nothing: it steals no life, and what it kills sets off no item (the tag
+	## "feeds_nothing" of Combat.deal). For an item whose blows would otherwise bring on more of them.
+	var feeds_nothing := false
 	## "ability": the ability's id.
 	var ability := ""
 	## "land": seconds that were spent in the air.
@@ -222,6 +225,8 @@ class Trigger:
 		var tags := {"source": item.id, "chain_depth": chain + 1}
 		if not triggers.take_number():
 			tags["quiet"] = true
+		if feeds_nothing:
+			tags["feeds_nothing"] = true
 		return Combat.deal(world, owner, body, p_amount * strength(), dtype, 0.0, tags)
 
 	## A share of the hit that set this off, as damage of the item's own: what made the hit stronger (the damage
@@ -615,7 +620,8 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 ## Remembers the kill: the enemy is gone by the time it is handled.
 func _on_kill(ctx: Dictionary) -> void:
-	if ctx.world != world or ctx.attacker.kind != "player" or _kills.size() >= MAX_KILLS_QUEUED:
+	if ctx.world != world or ctx.attacker.kind != "player" or _kills.size() >= MAX_KILLS_QUEUED \
+			or (ctx.tags as Dictionary).get("feeds_nothing", false):
 		return
 	var items := _items_of(ctx.attacker)
 	if not items.keys().any(func(id: String) -> bool:
@@ -641,7 +647,8 @@ func _on_kill(ctx: Dictionary) -> void:
 ## A player brought down counts for the kill triggers only where the teams are enemies.
 func _on_player_killed(ctx: Dictionary) -> void:
 	if ctx.world != world or _kills.size() >= MAX_KILLS_QUEUED or ctx.attacker.kind != "player" \
-			or not Teams.apart(world.teams.team_of(ctx.attacker.id), world.teams.team_of(ctx.player.id)):
+			or not Teams.apart(world.teams.team_of(ctx.attacker.id), world.teams.team_of(ctx.player.id)) \
+			or (ctx.tags as Dictionary).get("feeds_nothing", false):
 		return
 	var victim: Player = world.players[ctx.player.id]
 	_kills.append([int((ctx.tags as Dictionary).get("chain_depth", 0)), ctx.attacker.id, victim.middle(),

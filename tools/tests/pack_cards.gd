@@ -115,21 +115,21 @@ func _check_more_requiem() -> void:
 	_check("restless_spirit strikes by itself", before - _hp(foe), 35.0 * _resisted(foe), 0.5)
 
 	_give(_p, {"gravediggers_spade": 1})
+	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.3
+	_hit(_p, foe, 1.0, 1.0)
+	_check("gravediggers_spade: not at 30%", _world.ref_alive(foe), true)
 	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.25
 	_hit(_p, foe, 1.0, 1.0)
-	_check("gravediggers_spade: not at 25%", _world.ref_alive(foe), true)
-	_world.enemies.hp[foe.id] = _world.enemies.max_hp[foe.id] * 0.17
-	_hit(_p, foe, 1.0, 1.0)
-	_check("... at 17% it is over", _world.ref_alive(foe), false)
+	_check("... at 25% it is over", _world.ref_alive(foe), false)
 
 	foe = _enemy(Vector3(0.0, 0.0, 5.0))
 	_give(_p, {"dirge": 1})
 	for i in 5:
 		_hit(_p, foe, 1.0, 1.0)
-	_check("dirge: five hits on one, +40%", _hit(_p, foe, 100.0, 1.0) / plain, 1.4, 0.001)
+	_check("dirge: five hits on one, +75%", _hit(_p, foe, 100.0, 1.0) / plain, 1.75, 0.001)
 	for i in 20:
 		_hit(_p, foe, 1.0, 1.0)
-	_check("... +80% at most", _hit(_p, foe, 100.0, 1.0) / plain, 1.8, 0.001)
+	_check("... +120% at most", _hit(_p, foe, 100.0, 1.0) / plain, 2.2, 0.001)
 	_check("... from the start on another", _hit(_p, _enemy(Vector3(5.0, 0.0, 5.0)), 100.0, 1.0) / plain, 1.0, 0.001)
 
 	_clear()
@@ -138,7 +138,7 @@ func _check_more_requiem() -> void:
 	before = _hp(foe)
 	_kill(_p, _enemy(Vector3(0.0, 0.0, 7.0), 1.0))
 	_wait(5.0)
-	_check("open_grave: eight times 7", (before - _hp(foe)) / _resisted(foe), 56.0, 2.0)
+	_check("open_grave: eight times 24", (before - _hp(foe)) / _resisted(foe), 192.0, 2.0)
 	_clear()
 
 
@@ -166,7 +166,7 @@ func _check_more_bastion() -> void:
 	_give(_p, {"proud_shield": 1})
 	_check("proud_shield: nothing without a barrier", _hit(_p, foe, 100.0, 0.0) / plain, 1.0, 0.001)
 	Barriers.add(_world, _ref(_p), 10.0, "any", 5.0)
-	_check("... stronger behind one", _hit(_p, foe, 100.0, 0.0) / plain, 1.25, 0.001)
+	_check("... stronger behind one", _hit(_p, foe, 100.0, 0.0) / plain, 1.45, 0.001)
 
 	_give(_p, {"heavy_stance": 1})
 	_p.velocity = Vector3(4.0, 0.0, 0.0)
@@ -174,10 +174,10 @@ func _check_more_bastion() -> void:
 	var walking := _struck(_p, foe, 20.0)
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("heavy_stance: seven tenths less for who stands", _struck(_p, foe, 20.0) / walking, 0.3, 0.001)
+	_check("heavy_stance: 79% less for who stands", _struck(_p, foe, 20.0) / walking, 0.21, 0.001)
 	_give(_p, {"heavy_stance": 9})
 	_wait(1.5)
-	_check("... four fifths at most", _struck(_p, foe, 20.0) / walking, 0.2, 0.001)
+	_check("... 85% at most", _struck(_p, foe, 20.0) / walking, 0.15, 0.001)
 
 	_give(_p, {"citadel": 1})
 	_cure(foe)
@@ -185,7 +185,7 @@ func _check_more_bastion() -> void:
 	_check("citadel: nothing while unhurt", Barriers.amount(_world, _ref(_p), "any"), 0.0)
 	_p.hp = 30.0
 	_wait(0.5)
-	_check("... below half it rises and stuns", [Barriers.amount(_world, _ref(_p), "any"), _stacks(foe, "stun")], [120.0, 1])
+	_check("... below 60% it rises and stuns", [Barriers.amount(_world, _ref(_p), "any"), _stacks(foe, "stun")], [120.0, 1])
 	_clear()
 
 
@@ -225,7 +225,7 @@ func _check_more_relics() -> void:
 
 	_give(_p, {"twin_idol": 1, "armor_plate": 2, "leg_servos": 3, "vitality_gel": 1})
 	_wait(0.5)
-	_check("twin_idol: +5% for each card with a twin", _hit(_p, foe, 100.0, 0.0) / plain, 1.1, 0.001)
+	_check("twin_idol: +7.5% for each card with a twin", _hit(_p, foe, 100.0, 0.0) / plain, 1.15, 0.001)
 
 	_give(_p, {"beggars_crown": 1})
 	_p.gold = 0
@@ -237,7 +237,7 @@ func _check_more_relics() -> void:
 
 	_give(_p, {"torn_page": 1, "armor_plate": 1})
 	Hooks.emit("level.changed", {"world": _world, "stage": 1, "seed": 1, "planet": "", "data": {}})
-	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 6})
+	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 2})
 	_clear()
 
 
@@ -269,7 +269,7 @@ func _check_vows() -> void:
 	_give(_p, {"vow_stillness": 1})
 	_p.velocity = Vector3.ZERO
 	_wait(1.5)
-	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 2.8, 0.001)
+	_check("vow_stillness: stronger for who stands", _ratio(foe, plain), 3.5, 0.001)
 
 	_give(_p, {"vow_open_wound": 1, "targeting_module": 30})
 	_hit(_p, foe, 1.0, 1.0)
@@ -280,7 +280,7 @@ func _check_vows() -> void:
 
 	_give(_p, {"vow_poverty": 1})
 	_p.gold = 0
-	_check("vow_poverty: stronger with an empty purse", _ratio(foe, plain), 1.4, 0.001)
+	_check("vow_poverty: stronger with an empty purse", _ratio(foe, plain), 1.6, 0.001)
 	_p.gold = 100000
 	_check("... not with a full one", _ratio(foe, plain), 1.0)
 
@@ -293,7 +293,7 @@ func _check_vows() -> void:
 		_check("... nothing for %s" % attack, _hp(foe), before)
 	before = _hp(foe)
 	_use("ghost_grasp")
-	_check("... lightning for a spell", before - _hp(foe), 35.0 * _resisted(foe), 0.5)
+	_check("... lightning for a spell", before - _hp(foe), 56.0 * _resisted(foe), 0.5)
 	_check("the last day leaves a hero 55 health", StatBlock.compute({}, {"vow_last_day": 1}).max_health, 55.0)
 	_clear()
 
