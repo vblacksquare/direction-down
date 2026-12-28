@@ -4804,7 +4804,7 @@ api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a
 The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
 A stage only names and colours a range of difficulty. The tip also says the threat in the unit of the cards,
 `Threat.power(difficulty, players)`: how many cards' worth a hero would need to stand against it as he stood against the
-first planet, on a planet's average minute (the waves are left out). It goes by the rules and the dials `spawn_rate`,
+first planet, by a planet's first wave (the growth of the waves is left out). It goes by the rules and the dials `spawn_rate`,
 `enemy_health` and `enemy_damage`, and counts the cards enemies carry at what the game's own give on average: a mod's
 cards change the game, not this number. The numbers the tip
 shows are worked out from what the game goes by: the rules `enemy_health_*`, `enemy_damage_*`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,

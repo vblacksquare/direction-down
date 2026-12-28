@@ -19,7 +19,7 @@ played, measured or run. Each part has its own file here, with every number befo
 | Chests a solo hero can pay for on a planet | 19 of 36 on the first, 11 to 13 on each later one | 16 to 20, then 10 to 14 |
 | Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
 | Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
-| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless | 1.5 / 1.0 / 0.67 / 0.5 | 15% from planet 2 on, on the average minute; planet 1 is a ramp |
+| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless | 1.5 / 1.0 / 0.67 / 0.5 | 15% from planet 2 on, against a planet's first wave, planets of 8 minutes; planet 1 is a ramp |
 | A boss for one hero, normal difficulty | 60 to 100 s on every planet | |
 
 A combination stronger than its cards one by one is normal and is not a reason to weaken a card. Every hero keeps his

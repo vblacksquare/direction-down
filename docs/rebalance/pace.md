@@ -110,10 +110,11 @@ E at the end of each planet of 8 minutes: calm 21, 52, 84, 118, 150; normal 43, 
 
 ### The waves
 
-E and H / E are of **the average minute of a planet**, not of the peak of a wave. A planet's waves grow from the first
+E and H / E are of **the first wave of a planet**, not of its average minute. A planet's waves grow from the first
 wave's size at its start to about 1.5 times it in the middle and twice at its end (`SpawnWaves`). Every planet has the
-same ones, so they are not in the number, and "level" means level on the average. Against a great wave the hero is well
-behind it. H / E with the waves counted in as more bodies (× 1.5 in the middle, × 2 at the end):
+same ones, so they are not in the number, and "level" means level with a wave of the first one's size. Over the whole
+planet a hero on normal stands at about 0.55 on the first planet and 0.75 on the later ones, on hard at about 0.53 and
+on merciless at about 0.4. H / E with the waves counted in as more bodies (× 1.5 in the middle, × 2 at the end):
 
 | H / E in a wave, at the middle and the end of each planet of 8 minutes | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|

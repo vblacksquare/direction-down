@@ -174,8 +174,8 @@ Their blows (11 to 24) were within the limits and did not change.
 
 ## Assumptions
 
-- A hero who takes every source a planet has (64, 115, 163, 211 and 259 units on planets of 6 minutes) fights twice
-  to two and a half times as quickly: 24–53 s. One who only opens chests (35 to 132 units) takes 88 to 230 s.
+- A hero who takes every source a planet has (64, 115, 163, 211 and 259 units on planets of 6 minutes) fights 1.5
+  (planet 1) to 2.5 times (planet 5) as quickly: 24–42 s. One who only opens chests (35 to 132 units) takes 88 to 166 s.
 - A boss has no armor, and a hero is on it 60% of the time, adds included.
 - Damage a minute leaves out arrivals and the blows of a change of phase, which come once.
 - A volley is counted at the nearest distance it is used from. A hero who walks closer during the windup, or two heroes

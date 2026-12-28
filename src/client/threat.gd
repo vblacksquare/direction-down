@@ -118,10 +118,10 @@ static func director_income(difficulty: float) -> float:
 ## - the health taken a minute (enemy blows, their cards' damage, crits and haste, times the income) against what a hero
 ##   bears.
 ## Both by the rules and dials in force, "spawn_rate", "enemy_health" and "enemy_damage" among them.
-## It is the average minute of a planet, not the peak of a wave: the waves (SpawnWaves) are left out because every
-## planet has the same ones, from the first wave's size at its start to about one and a half times it in the middle and
-## twice at its end. A hero who is level by this number is level on the average, well behind in a great wave. Nor is
-## what a mod does in a hook known here, or the cards a mod adds.
+## It is the first wave of a planet, not its average minute: the waves (SpawnWaves) are left out because every planet has
+## the same ones, from the first wave's size at its start to about one and a half times it in the middle and twice at its
+## end. A hero who is level by this number is level with the first wave and behind in the later ones. Nor is what a mod
+## does in a hook known here, or the cards a mod adds.
 static func power(difficulty: float, players: int = 1) -> float:
 	var n := maxi(players, 1)
 	var bodies := director_income(difficulty) * Dials.of("spawn_rate") \
