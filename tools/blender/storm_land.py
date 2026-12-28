@@ -264,7 +264,7 @@ def litter(sb, m, cx, cz, radius, count, seed, heights=None):
         elif kind < 8:
             sb.shard(m, (x, y + 0.02, z), rng.uniform(0.1, 0.26), b, seed + i)
         else:
-            sb.feather(m, (x, y + 0.04, z), rng.uniform(0.5, 1.3), b, 0.03, 0.04, seed + i, tone=0.75)
+            sb.feather(m, (x, y + 0.04, z), rng.uniform(0.4, 0.9), b, 0.03, 0.04, seed + i, tone=0.36)
 
 
 def land_pieces(sb, piece):

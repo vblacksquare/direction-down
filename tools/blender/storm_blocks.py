@@ -628,8 +628,8 @@ SCATTER = {
         ("shell_bits", lambda: baked(dimmed(shard_heap(93, 4), 0.38))),
     ],
     "bush": [
-        ("sticks_a", lambda: baked(stick_pile(71, 16, 0.55, 0.3))),
-        ("sticks_b", lambda: baked(stick_pile(72, 10, 0.4, 0.45))),
+        ("sticks_a", lambda: baked(dimmed(stick_pile(71, 16, 0.55, 0.3), 0.36))),
+        ("sticks_b", lambda: baked(dimmed(stick_pile(72, 10, 0.4, 0.45), 0.36))),
         ("thorn", lambda: lb.shrub(73, 16, 0.55, 0.55, 1, (0.035, 0.04, 0.045), (0.09, 0.11, 0.12),
                                    bark=(0.045, 0.04, 0.038), leaf_size=(0.03, 0.06), dead=0.85)),
     ],
@@ -638,7 +638,7 @@ SCATTER = {
         ("stones_b", lambda: lb.pebbles(82, 2, 0.12, 0.22, (0.1, 0.11, 0.14))),
     ],
     "debris": [
-        ("bone_bits", lambda: baked(bone_bits(94, 3))),
+        ("bone_bits", lambda: baked(dimmed(bone_bits(94, 3), 0.3))),
     ],
 }
 
