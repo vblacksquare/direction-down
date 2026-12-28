@@ -15,8 +15,8 @@ What makes the pieces of this planet:
   sleeps with its eyes shut;
 - the great things: the ribs of something that lay down here, and trunks as wide as towers.
 
-The ground of this planet is the planet's own (mods/core/warm_mire_land.gd): it raises a hummock under every box, so
-only a piece tagged "wm_wet" stands in the water, its foot down at the bed.
+The ground of this planet is the planet's own (mods/core/warm_mire_land.gd): a piece that comes to lie over the
+water is sunk into it, and one tagged "wm_wet" is made for the water as it is, its foot down at the bed.
 """
 
 import math
@@ -27,14 +27,16 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
+import mire_shapes as shapes  # noqa: E402
 import scene_blocks as scene  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/warm_mire"
 WATER = -0.35  # where the bog stands (mods/core/warm_mire_land.gd)
 FOOT = -1.3  # under the bed: how deep what stands in the water goes
 # Dead wood is drawn with the bone texture (its grain), darkened to grey-brown by the vertex colours.
-WOOD = (0.34, 0.265, 0.19)
-HEART = (0.5, 0.39, 0.26)  # where it has broken: paler and warmer
+WOOD = (0.27, 0.262, 0.238)  # wet and grey
+HEART = (0.43, 0.39, 0.31)  # where it has broken: paler and warmer
+PALE_BONE = (0.5, 0.52, 0.44)  # what has lain long in the bog
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -42,7 +44,7 @@ HEART = (0.5, 0.39, 0.26)  # where it has broken: paler and warmer
 # ---------------------------------------------------------------------------------------------------------
 
 def mire_weather(m, ground, seed, moss=0.5):
-    """Colour in the vertex colours: noise, a black wet foot, rusty moss creeping up from the ground."""
+    """Colour in the vertex colours: noise, a black wet foot, grey-green moss creeping up from the ground."""
     if m.empty() or "reed" in m.mat:
         return
     xs = np.array([v[0] for v in m.v])
@@ -58,7 +60,7 @@ def mire_weather(m, ground, seed, moss=0.5):
         r, g, b = r * (1 - 0.55 * wet), g * (1 - 0.56 * wet), b * (1 - 0.6 * wet)
         near = math.exp(-max(y - ground(x, z), 0.0) / 1.1)
         mix = moss * near * max(0.25 + 0.75 * float(broad[i]), 0.0)
-        r, g, b = r * (1 - mix) + 0.34 * mix, g * (1 - mix) + 0.3 * mix, b * (1 - mix) + 0.08 * mix
+        r, g, b = r * (1 - mix) + 0.23 * mix, g * (1 - mix) + 0.31 * mix, b * (1 - mix) + 0.21 * mix
         m.col[i] = (min(r, 1.0), min(g, 1.0), min(b, 1.0))
 
 
@@ -154,8 +156,9 @@ def roots(p, x, z, r, seed, count=5, spread=2.4, collide=False, foot=-0.1):
         limb(p, pts, [r * 0.55, r * 0.34, r * 0.22, r * 0.07], 6, seed + k, 0.9, collide, foot, reach=1.4)
 
 
-def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.0, pale=1.0, spread=2.2):
-    """A dead standing tree: a flared foot, a crooked bole, bare branches, a broken crown."""
+def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.0, pale=1.0, spread=2.2,
+          tilt=(0.03, 0.2)):
+    """A dead standing tree: a flared foot, a crooked bole that leans its own way, bare branches, a broken crown."""
     rng = lb.look_rng(seed, x, z, height)
     foot = FOOT if wet else -0.1
     top_box = min(3.0, height * 0.7)
@@ -164,6 +167,8 @@ def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.
     radii = [r * 1.45, r * 1.22, r * 0.98]
     px, pz = x, z
     n = max(4, int(height / 3.0))
+    heading, slant = rng.uniform(0, 2 * math.pi), rng.uniform(*tilt)
+    dx, dz = math.cos(heading) * slant, math.sin(heading) * slant
     y = 1.2
     for i in range(1, n + 1):
         t = i / n
@@ -171,7 +176,7 @@ def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.
         if y > 3.0:
             px += rng.uniform(-0.3, 0.3) * lean * r * 1.6
             pz += rng.uniform(-0.3, 0.3) * lean * r * 1.6
-        pts.append((px, y, pz))
+        pts.append((px + dx * (y - 1.2), y, pz + dz * (y - 1.2)))
         radii.append(r * (0.96 - 0.52 * t))
     limb(p, pts, radii, 9 if r > 1.5 else 7, seed, pale, caps=(False, True))
     splinters(p, pts[-1], radii[-1], seed + 5, 3 + int(rng.randint(3)))
@@ -414,7 +419,7 @@ def great_snag(seed, r, height, branches, root_count, reach):
     """A tree as thick as a tower, long dead. Its buttress roots are walls to walk round."""
     def builder(p):
         rng = lb.look_rng(seed)
-        trunk(p, 0.0, 0.0, r, height, seed, branches=branches, root_count=0, lean=0.55)
+        trunk(p, 0.0, 0.0, r, height, seed, branches=branches, root_count=0, lean=0.55, tilt=(0.02, 0.06))
         core_box(p, 0.0, 0.0, r * 1.25, -0.1, 4.0)
         limb(p, [(0.0, -0.3, 0.0), (0.0, 1.4, 0.0), (0.0, 4.6, 0.0)], [r * 1.6, r * 1.25, r * 0.98], 11, seed + 2, 0.92,
              caps=(False, False))
@@ -487,8 +492,11 @@ def catalogue():
     piece("head_3x3_a", (3, 3), 0.6, ["structure", "mega"], great_head(3501))
     piece("mega_ribs_4x4_a", (4, 4), 0.35, ["structure", "mega"], great_ribs(3502))
     piece("mega_tree_3x3_a", (3, 3), 0.4, ["structure", "mega"], great_snag(3503, 4.2, 46.0, 9, 7, 14.0))
-    piece("snag_great_2x2_a", (2, 2), 0.3, ["terrain", "rocks"], great_snag(3601, 2.2, 28.0, 7, 5, 8.6))
-    piece("snag_great_2x2_b", (2, 2), 0.3, ["terrain", "rocks"], great_snag(3611, 1.8, 34.0, 8, 6, 7.6))
+    piece("snag_great_2x2_a", (2, 2), 0.3, ["terrain", "rocks"], great_snag(3601, 2.9, 44.0, 8, 6, 8.6))
+    piece("snag_great_2x2_b", (2, 2), 0.3, ["terrain", "rocks"], great_snag(3611, 2.4, 55.0, 9, 6, 7.6))
+    shapes.land_catalogue(add)
+    shapes.giant_catalogue(add, WOOD, PALE_BONE)
+    shapes.vista_catalogue(add, WOOD, PALE_BONE, trunk)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -506,7 +514,11 @@ def scene_catalogue():
     piece("stones", [], standing_stones(4041, ((-0.6, 0.2, 1.6, 0.9, 4.6, -0.5, 0.2, 0.2), (2.4, -1.8, 1.0, 0.7, 2.4, 0.3, 0.1, -0.8),
                                                 (-2.6, 2.4, 0.8, 0.6, 1.3, 0.1, -0.2, 0.9))))
     piece("posts", ["wm_wet"], posts(4051, ((-3.2, 0.4, 3.4), (-1.0, -0.2, 2.2), (1.3, 0.2, 3.0), (3.2, -0.4, 0.8)), True))
+    # One that has gone over: its head in the bog, its torn foot propped on what is left of the stump.
+    piece("fallen", ["wm_wet"], flat_with(4081, lambda p: (log(p, (3.2, 0.75, 2.4), (-3.4, -0.55, -2.6), 0.62, 4082, 4),
+                                                            stump(p, 3.4, 3.1, 0.75, 1.3, 4083, True, 4))))
     piece("face", [], flat_with(4061, lambda p: head(p, 0.0, -0.4, 0.34, 4062, sunk=3.4)))
+    shapes.scene_catalogue(lb.add, WOOD)
     piece("roots", [], flat_with(4071, lambda p: (root_arch(p, (-3.6, -2.4), (3.4, 2.6), 3.4, 0.6, 4072),
                                                   stump(p, -3.0, 2.6, 0.6, 1.2, 4073))))
 
@@ -660,6 +672,8 @@ VISTA = [
     ("tree_great", lambda: vista_grove(43, 1, 10.0, 420.0, 420.0), {"min_distance": 1200, "max_distance": 2800, "count": [1, 1]}),
     ("ridge_a", lambda: lb.vista_mountains(44, 2600.0, 170.0, 420.0), {"min_distance": 1900, "max_distance": 3800, "count": [2, 2]}),
 ]
+
+VISTA += shapes.FAR
 
 SLABS = {"slab_a": (7801, 2.7, 3.0), "slab_b": (7802, 2.3, 2.6), "slab_c": (7803, 2.9, 2.4)}
 
