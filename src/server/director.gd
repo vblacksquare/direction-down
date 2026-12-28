@@ -71,7 +71,7 @@ func step(dt: float) -> void:
 	if n_players == 0 or not enabled or not GameModeDef.now().director:
 		return
 	alarms.step(dt)
-	var rate := Dials.of("director_rate_base") + world.difficulty * Dials.of("director_rate_per_difficulty")
+	var rate := Dials.director_rate(world.difficulty)
 	var ctx := {"world": world, "rate": rate * (1.0 + Dials.of("director_rate_per_player") * (n_players - 1))}
 	ctx.rate = float(ctx.rate) * world.boss_fight.director_scale() * world.load_control.spawn_scale \
 		* Dials.of("spawn_rate")
@@ -115,9 +115,13 @@ func crowd() -> float:
 		* (1.0 + Dials.of("director_rate_per_player") * (n - 1)) / n
 
 
-## The share of its gold the kill of one the waves sent pays: less the bigger the crowd (rule "kill_gold_crowd_power").
+## The share of its gold the kill of one the waves sent pays: less the bigger the crowd, more the fewer bodies the
+## difficulty sends next to a straight line (Dials.director_scarcity), both by the rule "kill_gold_crowd_power". The
+## limits hold the part of the crowd alone.
 func wave_pay() -> float:
-	return clampf(pow(maxf(crowd(), 0.001), -Dials.of("kill_gold_crowd_power")), PAY_LEAST, PAY_MOST)
+	var power := Dials.of("kill_gold_crowd_power")
+	return clampf(pow(maxf(crowd(), 0.001), -power), PAY_LEAST, PAY_MOST) \
+		* pow(Dials.director_scarcity(world.difficulty), power)
 
 
 ## Another level: nothing saved up, and it begins calm.

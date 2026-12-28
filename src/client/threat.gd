@@ -7,6 +7,21 @@ extends RefCounted
 const WINDOW := 30.0
 const TRUSTED := 8.0
 
+## The model of a hero that power() measures the threat against (docs/rebalance/pace.md, "The threat in units"): what
+## a hero holding so many units deals to a lone enemy and takes, next to a hero with none. A sixth of the units are
+## levels, which raise damage; the rest are cards, spread as the real packs spread them: percentage damage, crit,
+## damage as a share of a hit, flat damage (small on a lone enemy, against the heroes' own blows), health and armor.
+const LEVEL_SHARE := 1.0 / 6.0
+const PER_LEVEL := 0.04
+const PERCENT_PER_UNIT := 0.112 / 30.0
+const CRIT_PER_UNIT := 0.136 * 0.1
+const HIT_SHARE_PER_UNIT := 0.093 * 0.6 * 0.1
+const FLAT_PER_UNIT := 0.01686
+const HEALTH_PER_UNIT := 0.101 * 0.125
+const ARMOR_PER_UNIT := 0.101 * 0.12
+## How much each card an enemy carries adds to how often its blows come.
+const BLOWS_PER_ITEM := 0.05
+
 ## [run time, difficulty] of the last WINDOW seconds, the oldest first.
 var _samples: Array = []
 
@@ -86,9 +101,59 @@ static func enemy_damage(difficulty: float) -> float:
 
 ## What the director earns next to what it earned at the start of the run: how many more come.
 static func director_income(difficulty: float) -> float:
-	var base := Dials.of("director_rate_base")
-	var per := Dials.of("director_rate_per_difficulty")
-	return (base + difficulty * per) / maxf(base + per, 0.001)
+	return Dials.director_rate(difficulty) / maxf(Dials.director_rate(1.0), 0.001)
+
+
+## The threat in the unit of the cards (docs/balance-units.md): how many units a hero would need to stand against what
+## comes at `difficulty` as the hero of the start, with none, stands against the first wave; `players`: how many heroes
+## are alive and share what comes. It is the mean of two sides:
+## - the health that comes a second (enemy health times the director's income) against what a hero deals with so many
+##   units;
+## - the health taken a minute (enemy blows times the income times the enemies' cards) against what a hero bears.
+## Both by the rules and dials in force, "spawn_rate", "enemy_health" and "enemy_damage" among them. The waves within a
+## level are left out: every level has the same ones. Nor is what a mod does in a hook known here.
+static func power(difficulty: float, players: int = 1) -> float:
+	var n := maxi(players, 1)
+	var bodies := director_income(difficulty) * Dials.of("spawn_rate") \
+		* (1.0 + Dials.of("director_rate_per_player") * (n - 1)) / n
+	var health := enemy_health(difficulty) * bodies
+	var harm := enemy_damage(difficulty) * bodies * (1.0 + BLOWS_PER_ITEM * enemy_items(difficulty))
+	return (_units_to_kill(health) + _units_to_bear(harm)) / 2.0
+
+
+## Damage a hero with `units` deals to a lone enemy, next to one with none.
+static func _damage_of(units: float) -> float:
+	var cards := units * (1.0 - LEVEL_SHARE)
+	var percent := 1.0 + PERCENT_PER_UNIT * cards
+	return (1.0 + CRIT_PER_UNIT * cards) * (1.0 + PER_LEVEL * units * LEVEL_SHARE) \
+		* (pow(percent, 3.0) * (1.0 + HIT_SHARE_PER_UNIT * cards) + FLAT_PER_UNIT * cards * percent)
+
+
+## The units that deal `times` the damage; 0 for no more than a hero with none deals.
+static func _units_to_kill(times: float) -> float:
+	if times <= 1.0:
+		return 0.0
+	var low := 0.0
+	var high := 64.0
+	while _damage_of(high) < times and high < 1.0e9:
+		high *= 2.0
+	for step in 40:
+		var middle := (low + high) / 2.0
+		if _damage_of(middle) < times:
+			low = middle
+		else:
+			high = middle
+	return low
+
+
+## The units that bear `times` the harm: health and armor multiply, so it is a square equation of the cards.
+static func _units_to_bear(times: float) -> float:
+	if times <= 1.0:
+		return 0.0
+	var square := HEALTH_PER_UNIT * ARMOR_PER_UNIT
+	var linear := HEALTH_PER_UNIT + ARMOR_PER_UNIT
+	var cards := (sqrt(linear * linear + 4.0 * square * (times - 1.0)) - linear) / (2.0 * square)
+	return cards / (1.0 - LEVEL_SHARE)
 
 
 ## The chance of each enemy bought being an elite, 0 while the difficulty allows none.
@@ -159,7 +224,8 @@ static func tip(state: Dictionary) -> Dictionary:
 		kind.append(chosen)
 	var out := {"title": Describe.t((list[i] as ThreatDef).name_key) if i >= 0 else kind[0],
 		"color": (list[i] as ThreatDef).color if i >= 0 else UiStyle.bone, "kind": " · ".join(kind),
-		"stats": _now_lines(state)}
+		"stats": _now_lines(state),
+		"foot": Describe.t("THREAT_TIP_POWER") % roundi(power(difficulty, int(state.get("alive", 1))))}
 	if i < 0:
 		return out
 	if i + 1 >= list.size():

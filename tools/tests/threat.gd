@@ -59,7 +59,7 @@ func _check_pace() -> void:
 	_check("alone", is_equal_approx(Threat.rule_rate(1, 0), base), true)
 	_check("with three", is_equal_approx(Threat.rule_rate(3, 0), base * 1.2), true)
 	RunOptions.select({"difficulty": "hard"})
-	_check("on a harder difficulty", is_equal_approx(Threat.rule_rate(1, 0), base * 1.2), true)
+	_check("on a harder difficulty", is_equal_approx(Threat.rule_rate(1, 0), base * 1.3), true)
 	RunOptions.select({})
 	_check("on a later planet", is_equal_approx(Threat.rule_rate(1, 2), base * (1.4 if Journey.on() else 1.0)), true)
 	# What the server works out itself matches it.
@@ -89,9 +89,14 @@ func _check_numbers() -> void:
 	_check("nothing is added at the start", [Threat.enemy_health(1.0), Threat.director_income(1.0),
 		Threat.elite_chance(1.0), Threat.enemy_items(1.0), Threat.prices(1.0)], [1.0, 1.0, 0.0, 0.0, 1.0])
 	_check("health as the director gives it", Threat.enemy_health(3.0), Dials.enemy_health_growth(3.0))
-	_check("... twice after one point of difficulty, nine times after four", [Threat.enemy_health(2.0), Threat.enemy_health(5.0)],
-		[2.0, 9.0])
-	_check("blows grow too", [Threat.enemy_damage(1.0), snappedf(Threat.enemy_damage(3.0), 0.01)], [1.0, 1.12])
+	_check("... 2.8 times after one point of difficulty, eleven times after four", [snappedf(Threat.enemy_health(2.0), 0.01),
+		snappedf(Threat.enemy_health(5.0), 0.01)], [2.8, 11.18])
+	_check("blows grow too", [Threat.enemy_damage(1.0), snappedf(Threat.enemy_damage(3.0), 0.01)], [1.0, 1.44])
+	_check("no threat in units at the start, then it grows", [Threat.power(1.0), roundi(Threat.power(2.0)),
+		roundi(Threat.power(9.0))], [0.0, 38, 164])
+	_check("... and each of three heroes meets less of it", roundi(Threat.power(1.8, 3)), 6)
+	_check("fewer bodies than a straight line brings pay more each", [Dials.director_scarcity(1.0),
+		snappedf(Dials.director_scarcity(5.0), 0.01)], [1.0, 1.55])
 	_check("prices as containers ask", roundi(25.0 * Threat.prices(2.0)), MapObjects.price(25.0, 2.0))
 	_check("no elite before the first kind of one", [Threat.elite_chance(1.2), snappedf(Threat.elite_chance(2.0), 0.01),
 		snappedf(Threat.elite_chance(9.0), 0.01)], [0.0, 0.05, 0.12])
@@ -110,9 +115,10 @@ func _check_tip() -> void:
 	var tip := Threat.tip(state)
 	var next: PackedStringArray = tip.upgrades
 	_check("named for the stage", [tip.title, tip.kind], ["Настороже", "Сложность 1.80"])
-	_check("what it does now", tip.stats[0], "Здоровье врагов: +72%")
+	_check("what it does now", tip.stats[0], "Здоровье врагов: +136%")
+	_check("... and its power in units", tip.foot, "Сила врагов: 32")
 	_check("... and the next one, with the time to it", tip.next_title, "Дальше «Опасно» — меньше чем через минуту")
-	_check("... health then", next[0], "Здоровье врагов: +72% → +131%")
+	_check("... health then", next[0], "Здоровье врагов: +136% → +226%")
 	_check("... and the alarm", Array(next).any(func(l: String) -> bool: return l.begins_with("Планета поднимает тревогу")), true)
 	state.rate = 0.0025
 	_check("in minutes", Threat.tip(state).next_title, "Дальше «Опасно» — через ≈3 мин")
@@ -123,8 +129,8 @@ func _check_tip() -> void:
 	RunOptions.select({"difficulty": "merciless"})
 	state.options = RunOptions.state()
 	var hard := Threat.tip(state)
-	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +53%")],
-		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +123%", true])
+	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +57%")],
+		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +172%", true])
 	RunOptions.select({})
 	state.difficulty = 9.0
 	_check("past the last there is no next", Threat.tip(state).next_title, "Это последний этап")
