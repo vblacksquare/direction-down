@@ -58,7 +58,7 @@ const RULES := {
 	# 1 to its power, see enemy_health_growth), elites, items.
 	# Health, blows and the director's income are fitted to the units a hero holds by that time, so that on normal the
 	# threat (Threat.power) keeps level with them (docs/rebalance/pace.md).
-	"enemy_health_per_difficulty": [1.8, 0.0, 10.0], "enemy_health_difficulty_power": [1.25, 0.1, 5.0],
+	"enemy_health_per_difficulty": [1.8, 0.0, 10.0], "enemy_health_difficulty_power": [1.15, 0.1, 5.0],
 	"enemy_damage_per_difficulty": [0.25, 0.0, 10.0], "enemy_damage_difficulty_power": [0.8, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],

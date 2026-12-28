@@ -4357,7 +4357,7 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
 | `enemy_health_per_difficulty` | 1.8 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
-| `enemy_health_difficulty_power` | 1.25 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
+| `enemy_health_difficulty_power` | 1.15 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
 | `enemy_damage_per_difficulty` | 0.25 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
 | `enemy_damage_difficulty_power` | 0.8 | 0.1-5 | See above (since API 1.32) |
 | `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
@@ -4804,7 +4804,9 @@ api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a
 The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
 A stage only names and colours a range of difficulty. The tip also says the threat in the unit of the cards,
 `Threat.power(difficulty, players)`: how many cards' worth a hero would need to stand against it as he stood against the
-first wave. It goes by the rules and the dials `spawn_rate`, `enemy_health` and `enemy_damage`. The numbers the tip
+first planet, on a planet's average minute (the waves are left out). It goes by the rules and the dials `spawn_rate`,
+`enemy_health` and `enemy_damage`, and counts the cards enemies carry at what the game's own give on average: a mod's
+cards change the game, not this number. The numbers the tip
 shows are worked out from what the game goes by: the rules `enemy_health_*`, `enemy_damage_*`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
 `alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
 `EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,

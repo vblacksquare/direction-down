@@ -19,8 +19,14 @@ const HIT_SHARE_PER_UNIT := 0.093 * 0.6 * 0.1
 const FLAT_PER_UNIT := 0.01686
 const HEALTH_PER_UNIT := 0.101 * 0.125
 const ARMOR_PER_UNIT := 0.101 * 0.12
-## How much each card an enemy carries adds to how often its blows come.
-const BLOWS_PER_ITEM := 0.05
+## What one card an enemy carries gives on average, as a share, by the pools the director rolls from (docs/rebalance/
+## pace.md, "What an enemy's card gives"): damage (percentage cards, bonuses against a hurt hero, damage over time),
+## crits, how often it strikes, and health (armor, counted against the two heroes of three who strike with steel). The
+## behaviour of a card is taken at a quarter of the time where it waits for something.
+const ITEM_DAMAGE := 0.036
+const ITEM_CRIT := 0.006
+const ITEM_SPEED := 0.026
+const ITEM_HEALTH := 0.017
 
 ## [run time, difficulty] of the last WINDOW seconds, the oldest first.
 var _samples: Array = []
@@ -105,19 +111,25 @@ static func director_income(difficulty: float) -> float:
 
 
 ## The threat in the unit of the cards (docs/balance-units.md): how many units a hero would need to stand against what
-## comes at `difficulty` as the hero of the start, with none, stands against the first wave; `players`: how many heroes
-## are alive and share what comes. It is the mean of two sides:
-## - the health that comes a second (enemy health times the director's income) against what a hero deals with so many
-##   units;
-## - the health taken a minute (enemy blows times the income times the enemies' cards) against what a hero bears.
-## Both by the rules and dials in force, "spawn_rate", "enemy_health" and "enemy_damage" among them. The waves within a
-## level are left out: every level has the same ones. Nor is what a mod does in a hook known here.
+## comes at `difficulty` as the hero of the start, with none, stands against the first planet; `players`: how many
+## heroes are alive and share what comes. It is the mean of two sides:
+## - the health that comes a second (enemy health, its cards' share of it, times the director's income) against what a
+##   hero deals with so many units;
+## - the health taken a minute (enemy blows, their cards' damage, crits and haste, times the income) against what a hero
+##   bears.
+## Both by the rules and dials in force, "spawn_rate", "enemy_health" and "enemy_damage" among them.
+## It is the average minute of a planet, not the peak of a wave: the waves (SpawnWaves) are left out because every
+## planet has the same ones, from the first wave's size at its start to about one and a half times it in the middle and
+## twice at its end. A hero who is level by this number is level on the average, well behind in a great wave. Nor is
+## what a mod does in a hook known here, or the cards a mod adds.
 static func power(difficulty: float, players: int = 1) -> float:
 	var n := maxi(players, 1)
 	var bodies := director_income(difficulty) * Dials.of("spawn_rate") \
 		* (1.0 + Dials.of("director_rate_per_player") * (n - 1)) / n
-	var health := enemy_health(difficulty) * bodies
-	var harm := enemy_damage(difficulty) * bodies * (1.0 + BLOWS_PER_ITEM * enemy_items(difficulty))
+	var cards := enemy_items(difficulty)
+	var health := enemy_health(difficulty) * bodies * (1.0 + ITEM_HEALTH * cards)
+	var harm := enemy_damage(difficulty) * bodies * (1.0 + ITEM_DAMAGE * cards) * (1.0 + ITEM_CRIT * cards) \
+		* (1.0 + ITEM_SPEED * cards)
 	return (_units_to_kill(health) + _units_to_bear(harm)) / 2.0
 
 

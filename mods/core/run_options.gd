@@ -44,8 +44,9 @@ func _init(p_api: ModApi) -> void:
 func register() -> void:
 	# The story's chapter "story" is registered in main.gd.
 	api.mode({"id": GameModeDef.TRIAL, "tab": "trial", "order": 0, "journey": true})
-	# Each is fitted to how strong a hero is next to the threat (Threat.power) from the middle of the first planet on:
-	# 1.5 times on calm, level on normal, two thirds on hard, half on merciless (docs/rebalance/pace.md).
+	# Each is fitted to how strong a hero is next to the threat (Threat.power) on the average minute of a planet:
+	# 1.5 times on calm, level on normal, two thirds on hard, half on merciless, within about 15% from the second
+	# planet on. The first planet is a ramp, and calm is well over its number to the end of it (docs/rebalance/pace.md).
 	api.difficulty({"id": "calm", "order": 0, "color": Color("#6cc3a8"), "symbol": "wave",
 		"dials": {"spawn_rate": 0.85, "enemy_damage": 0.85, "enemy_health": 0.9, "difficulty_growth": 0.75}})
 	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond"})
