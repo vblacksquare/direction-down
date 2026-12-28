@@ -33,9 +33,10 @@ lb.MATERIALS.update({
     "cave": ((0.115, 0.118, 0.128), 0.0, False),  # wet dark stone of the cave
     "root": ((0.105, 0.082, 0.072), 0.0, False),  # the living root
     "root_cut": ((0.3, 0.2, 0.15), 0.0, False),  # where it was sawn
-    "vein": ((0.34, 0.47, 0.6), 0.9, False),  # cold pale light in the root
+    "vein": ((0.22, 0.4, 0.55), 0.55, False),  # cold pale light in the root
     "cap": ((0.19, 0.195, 0.21), 0.0, True),  # pale mushrooms
     "gill": ((0.3, 0.5, 0.52), 0.8, True),  # their lit underside
+    "yolk": ((0.62, 0.62, 0.26), 0.75, False),  # what shows through the skin of the brood
     "rubble": ((0.24, 0.23, 0.23), 0.0, False),  # stone newly broken, paler than the rest
     "crack": ((0.015, 0.014, 0.016), 0.0, False),
     "sac": ((0.19, 0.13, 0.11), 0.06, False),  # the brood
@@ -112,9 +113,9 @@ def twisted(p, mesh, pts, radii, rng, vein=True, sides=7):
             at = [a[k] + (b[k] - a[k]) * t for k in range(3)]
             r = ra + (rb - ra) * t
             ang = phase + math.sin(total * 2.3) * 0.45 + math.sin(total * 6.1) * 0.16
-            if math.sin(total * 1.9 + phase * 3) > 0.25:
+            if math.sin(total * 1.9 + phase * 3) > 0.55:
                 run.append((at[0] + math.cos(ang) * r * 0.97, at[1], at[2] + math.sin(ang) * r * 0.97))
-                wide.append(max(0.014, r * 0.045))
+                wide.append(max(0.01, r * 0.028))
             else:
                 close()
             total += 0.2
@@ -146,9 +147,12 @@ def mushroom(m, x, z, height, radius, rng, lean=0.0):
     for k in range(sides):
         j = (k + 1) % sides
         m.tri(crown, brow[j], brow[k], "cap", rng.uniform(0.92, 1.08))
-        for high, below in ((brow, shoulder), (shoulder, lip), (lip, rim)):
+        for high, below in ((brow, shoulder), (shoulder, lip)):
             m.tri(high[k], high[j], below[j], "cap", rng.uniform(0.9, 1.08))
             m.tri(high[k], below[j], below[k], "cap", rng.uniform(0.9, 1.08))
+        # The light of the gills soaks through the thin rim, so that it shows from above as well.
+        m.tri(lip[k], lip[j], rim[j], "gill", 0.7 if k % 2 else 0.35)
+        m.tri(lip[k], rim[j], rim[k], "gill", 0.7 if k % 2 else 0.35)
         fin = 1.15 if k % 2 else 0.45
         for high, below in ((rim, gill_mid), (gill_mid, gill_in)):
             m.tri(high[k], below[j], high[j], "gill", fin)
@@ -454,7 +458,13 @@ def sacs(seed, eggs):
                        z + r * wide * rng.uniform(0.93, 1.07) * math.sin(math.tau * i / 9)) for i in range(9)]
                      for high, wide in ((-0.04, 0.7), (0.45, 1.0), (1.05, 1.02), (1.6, 0.8), (2.0, 0.5), (2.18, 0.18))]
             lb.loft(p.solid, rings, "sac", rng)
-            lb.icosphere(p.decor, (x, r * 1.1, z), r * 0.45, "vein", rng, 1.3, 0.1)
+            # Blisters in the skin, lit from within.
+            for k in range(4):
+                a = rng.uniform(0, math.tau)
+                high = rng.uniform(0.7, 1.45)
+                wide = r * (1.0 if high < 1.2 else 0.84)
+                lb.icosphere(p.decor, (x + math.cos(a) * wide, r * high, z + math.sin(a) * wide), r * rng.uniform(0.13, 0.27),
+                             "yolk", rng, 1.3, 0.15)
             for k in range(5):
                 a = k * math.tau / 5 + rng.uniform(-0.3, 0.3)
                 path = [(x + math.cos(a) * r * 0.5, r * 1.9, z + math.sin(a) * r * 0.5),
@@ -541,7 +551,7 @@ def ridge(seed):
             lb.sweep(p.decor, pts, radii, 7, "root", rng=rng)
             if r > 0.3:
                 vein = [(x + 0.05, y + rr * 0.96, z) for (x, y, z), rr in zip(pts, radii)]
-                lb.sweep(p.decor, vein[2:-2], [0.022] * len(vein[2:-2]), 4, "vein", caps=(False, False))
+                lb.sweep(p.decor, vein[3:-3], [0.012] * len(vein[3:-3]), 4, "vein", caps=(False, False))
             for k in (3, 5):
                 x, y, z = pts[k]
                 a = rng.uniform(0, math.tau)
@@ -735,13 +745,22 @@ def sc_strangled(f, p):
     drum(p.solid, 0.06, 1.95, -0.03, 0.68, 1.4, rng, 0.93)
     drum(p.solid, -0.1, 3.4, 0.08, 0.66, 1.0, rng, 1.05)
     p.boxes.append([0.0, 2.2, 0.0, 1.8, 4.5, 1.8])
-    coil = [(math.cos(t * 7.2) * (0.86 - 0.01 * t), t * 1.0 - 0.1, math.sin(t * 7.2) * (0.86 - 0.01 * t)) for t in np.linspace(0, 5.6, 40)]
-    lb.sweep(p.decor, coil, [0.24 - 0.004 * i for i in range(40)], 7, "root", rng=rng)
-    lb.sweep(p.decor, [(x * 1.3, y, z * 1.3) for x, y, z in coil[2:30]], [0.03] * 28, 4, "vein", caps=(False, False))
+    # Two roots of unequal thickness, wound unevenly, one tighter at the break.
+    for turn, phase, thick in ((5.1, 0.0, 0.3), (3.4, 2.9, 0.17)):
+        coil, radii = [], []
+        for i, t in enumerate(np.linspace(0.0, 1.0, 34)):
+            angle = phase + turn * t * (1.0 + 0.25 * t) + math.sin(t * 11.0 + phase) * 0.35
+            wide = 0.8 + 0.22 * math.sin(t * 7.0 + phase) ** 2 + 0.6 * (1.0 - t) ** 4
+            coil.append((math.cos(angle) * wide, t * 4.7 - 0.15, math.sin(angle) * wide))
+            radii.append(thick * (1.0 - 0.6 * t) + 0.04 * math.sin(t * 23.0))
+        lb.sweep(p.decor, coil, radii, 7, "root", rng=rng)
+    top = coil[-1]
+    lb.sweep(p.decor, [top, (top[0] * 1.6, 5.2, top[2] * 1.6), (top[0] * 2.4, 4.9, top[2] * 2.4)], [0.1, 0.06, 0.02], 5, "root")
     for a in (0.6, 2.7, 4.6):
         lb.sweep(p.decor, [(math.cos(a) * 0.8, 0.5, math.sin(a) * 0.8), (math.cos(a) * 1.8, 0.14, math.sin(a) * 1.8),
                            (math.cos(a + 0.5) * 3.0, -0.1, math.sin(a + 0.5) * 3.0)], [0.22, 0.13, 0.03], 6, "root", rng=rng)
-    lb.sweep(p.decor, [(1.7, 0.4, -1.3), (3.2, 0.4, -0.6)], [0.62, 0.6], 14, "native_stone", tint=0.85)
+    for dx, dz, w, h in ((2.0, -1.2, 1.1, 0.7), (3.0, -0.4, 0.8, 0.5), (2.5, -2.1, 0.6, 0.35)):
+        lb.box_part(p.decor, [dx, h / 2 - 0.05, dz, w, h, w * 0.8], "native_stone", 0.12, rng, 0.9)
     lb.box_part(p.decor, [-2.2, 0.15, 1.4, 1.5, 0.35, 1.3], "native_stone", 0.08, rng)
     for _ in range(12):
         lump(p.decor, rng, rng.uniform(-3.2, 3.2), 0.0, rng.uniform(-2.8, 2.8), rng.uniform(0.08, 0.3), "native_stone")
@@ -900,12 +919,12 @@ def sc_brood(f, p):
         lip = [(x + math.cos(math.tau * i / sides) * r * rng.uniform(0.8, 1.35), r * rng.uniform(0.8, 1.6),
                 z + math.sin(math.tau * i / sides) * r * rng.uniform(0.8, 1.35)) for i in range(sides)]
         lb.loft(p.decor, [low, belly, lip], "sac", rng, cap=False)
-        lb.icosphere(p.decor, (x, 0.12, z), r * 0.4, "gill", rng, 0.4, 0.3)
+        lb.icosphere(p.decor, (x, 0.12, z), r * 0.55, "yolk", rng, 0.4, 0.3)
     for x, z, r in ((0.0, -0.1, 0.42), (-0.4, 1.0, 0.3), (2.4, 0.4, 0.34)):
         rings = [[(x + r * wide * math.cos(math.tau * i / 8), r * high, z + r * wide * math.sin(math.tau * i / 8)) for i in range(8)]
                  for high, wide in ((-0.05, 0.6), (0.6, 1.0), (1.4, 0.8), (1.85, 0.25))]
         lb.loft(p.decor, rings, "sac", rng)
-        lb.icosphere(p.decor, (x, r * 1.9, z), r * 0.22, "vein", rng)
+        lb.icosphere(p.decor, (x, r * 1.55, z + r * 0.7), r * 0.26, "yolk", rng, 1.3)
 
 
 def sc_wellhead(f, p):
@@ -978,6 +997,8 @@ def catalogue():
     piece("winch", 0.0, ["rocks"], winch(211))
     piece("sacs_a", 0.0, ["rocks"], sacs(221, ((-0.6, 0.0, 0.8), (1.1, 0.9, 0.55), (0.6, -1.3, 0.45))))
     piece("sacs_b", 0.0, ["rocks"], sacs(222, ((0.0, 0.3, 1.15), (-1.9, -1.2, 0.5), (2.0, -0.6, 0.6), (-1.2, 2.1, 0.4))))
+    piece("clutch", 0.0, ["rocks"], sacs(223, ((0.0, -0.3, 1.7), (-2.2, 0.4, 1.1), (2.1, -0.2, 0.95), (-0.9, 1.8, 0.85),
+                                               (1.2, 1.7, 0.7), (0.4, -2.6, 0.9), (-2.4, -2.0, 0.6), (2.6, 2.2, 0.5))))
     piece("scree_a", 0.0, ["rocks"], scree(231, 46, 4.0, 2.4))
     piece("scree_b", 0.0, ["rocks"], scree(232, 30, 2.8, 2.0))
     piece("stubs_a", 0.0, ["rocks"], stubs(241, 15))

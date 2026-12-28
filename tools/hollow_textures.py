@@ -6,6 +6,7 @@ root's veins. Run from the project root:
 - stone.png: R broad mottle, G fine grain, B cracks (1 on a crack), A height.
 - stone_normal.png: the normal map of that height.
 - veins.png: R the vein (1 in its middle), G how far along its root (the pulse runs by it), B the glow round it.
+- drag.png: the grooves of hauled blocks, a decal of the quarry.
 """
 
 import os
@@ -111,6 +112,23 @@ def veins():
     save("veins.png", np.dstack([heart, along, body]))
 
 
+def drag():
+    """The grooves left where blocks were hauled: dark, ragged, along x, fading at both ends (colour and alpha)."""
+    rng = np.random.default_rng(41)
+    y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
+    mark = np.zeros((SIZE, SIZE), np.float32)
+    rough = noise(42, 1.2, 8)
+    for at, wide, strong in ((0.22, 0.045, 1.0), (0.38, 0.018, 0.6), (0.62, 0.02, 0.5), (0.77, 0.05, 0.95)):
+        wander = (noise(int(rng.integers(100, 900)), 2.2, 2)[0] - 0.5) * 0.07
+        across = np.abs(y - at - wander[None, :])
+        line = np.clip(1.0 - across / wide, 0, 1) ** 0.6
+        mark = np.maximum(mark, line * strong * (0.45 + 0.8 * rough))
+    ends = np.clip(x / 0.14, 0, 1) * np.clip((1.0 - x) / 0.14, 0, 1)
+    alpha = np.clip(mark * ends, 0, 1) * 0.72
+    dark = np.full((SIZE, SIZE), 0.035, np.float32)
+    save("drag.png", np.dstack([dark, dark, dark * 1.05, alpha]))
+
+
 def save(name, data):
     os.makedirs(OUT, exist_ok=True)
     picture = Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8))
@@ -120,4 +138,5 @@ def save(name, data):
 if __name__ == "__main__":
     stone()
     veins()
+    drag()
     print("textures ->", OUT)

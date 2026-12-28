@@ -57,7 +57,7 @@ class _Teeth:
 	## Server: the grid of the teeth still hanging (cell -> object ids) and the level and second it was made for.
 	var _grid: Dictionary = {}
 	var _made := Vector2i(-1, -1)
-	var _shadow: GradientTexture2D
+	var _shadow: ImageTexture
 
 	func spot(level: Level, rng: RandomNumberGenerator) -> Variant:
 		var spots := level.open_spots()
@@ -169,16 +169,7 @@ class _Teeth:
 			Look.clad(model, dir.trim_suffix("/level/hollow/"), true)
 			root.add_child(model)
 		if _shadow == null:
-			var fade := Gradient.new()
-			# A dark heart in a pale ring of the grit it has shed: black alone is lost on a floor this dark.
-			fade.offsets = PackedFloat32Array([0.0, 0.45, 0.66, 0.8, 1.0])
-			fade.colors = PackedColorArray([Color(0, 0, 0, 0.8), Color(0.02, 0.02, 0.03, 0.7), Color(0.62, 0.66, 0.74, 0.55),
-				Color(0.62, 0.66, 0.74, 0.25), Color(0.62, 0.66, 0.74, 0.0)])
-			_shadow = GradientTexture2D.new()
-			_shadow.gradient = fade
-			_shadow.fill = GradientTexture2D.FILL_RADIAL
-			_shadow.fill_from = Vector2(0.5, 0.5)
-			_shadow.fill_to = Vector2(1.0, 0.5)
+			_shadow = _grit()
 		var shadow := Decal.new()
 		shadow.name = "Shadow"
 		shadow.texture_albedo = _shadow
@@ -186,7 +177,56 @@ class _Teeth:
 		shadow.cull_mask = TerrainView.DECAL_LAYER
 		shadow.visible = false
 		root.add_child(shadow)
+		root.add_child(_trickle())
 		return root
+
+	## What lies under a tooth about to fall: its own dark and a broken ring of the grit it has shed. Black alone is
+	## lost on a floor this dark.
+	static func _grit() -> ImageTexture:
+		const SIDE := 128
+		var image := Image.create(SIDE, SIDE, false, Image.FORMAT_RGBA8)
+		for y in SIDE:
+			for x in SIDE:
+				var off := Vector2(x + 0.5, y + 0.5) / SIDE * 2.0 - Vector2.ONE
+				var r := off.length() * (1.0 + (LevelNoise.value(x * 0.07, y * 0.07, 91) - 0.5) * 0.5)
+				var dark := 0.8 * (1.0 - LevelNoise.smooth(0.3, 0.6, r))
+				var ring := LevelNoise.smooth(0.42, 0.6, r) * (1.0 - LevelNoise.smooth(0.68, 0.95, r))
+				var speck := LevelNoise.smooth(0.45, 0.72, LevelNoise.value(x * 0.33, y * 0.33, 92))
+				var pale := ring * (0.18 + 0.7 * speck)
+				var alpha := maxf(dark, pale)
+				var light := 0.66 * (pale / maxf(alpha, 0.001))
+				image.set_pixel(x, y, Color(light, light, light * 1.04, alpha))
+		image.generate_mipmaps()
+		return ImageTexture.create_from_image(image)
+
+	## Dust running from the split root: the sign that it may come down.
+	func _trickle() -> CPUParticles3D:
+		var dust := CPUParticles3D.new()
+		dust.name = "Dust"
+		dust.position.y = Teeth.LENGTH - 0.3
+		dust.amount = 22
+		dust.lifetime = 1.6
+		dust.preprocess = 1.6
+		dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		dust.emission_sphere_radius = 0.16
+		dust.direction = Vector3.DOWN
+		dust.spread = 7.0
+		dust.gravity = Vector3(0.0, -2.6, 0.0)
+		dust.initial_velocity_min = 0.2
+		dust.initial_velocity_max = 0.6
+		dust.visibility_range_end = 70.0
+		# One side of the tooth, where it has split.
+		dust.position.x = 1.15
+		var speck := QuadMesh.new()
+		speck.size = Vector2(0.055, 0.2)
+		var pale := StandardMaterial3D.new()
+		pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pale.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		pale.albedo_color = Color(0.72, 0.7, 0.68, 0.5)
+		speck.material = pale
+		dust.mesh = speck
+		return dust
 
 	func show_state(node: Node3D, object: Dictionary) -> void:
 		var tooth := node.find_child("Tooth", true, false) as Node3D
@@ -202,6 +242,9 @@ class _Teeth:
 		if node.has_meta("falling"):
 			return
 		node.set_meta("falling", true)
+		var dust := node.find_child("Dust", true, false) as CPUParticles3D
+		if dust:
+			dust.emitting = false
 		# Seen hanging a moment ago: it falls. A player who joins later finds it gone.
 		if not node.has_meta("hung") or not node.is_inside_tree():
 			tooth.visible = false

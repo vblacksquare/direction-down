@@ -129,6 +129,7 @@ class _Furnisher:
 				_scattered(h, "hw_sc_mushlog", 2, 4.5, 0.45, 0.8)
 				_along_walls(h, "hw_sc_shrine", 1, 3.0, 3.5)
 			"nest":
+				_scattered(h, "hw_clutch", 4, 4.0, 0.25, 0.7)
 				_scattered(h, "hw_sc_brood", 4, 3.5, 0.3, 0.75)
 				_along_walls(h, "hw_sc_beast", 1, 5.0, 5.0)
 			"deep":
@@ -200,6 +201,8 @@ class _Furnisher:
 				_scattered(h, "hw_pillar_b", 4, 2.6, 0.45, 0.9)
 				_scattered(h, "hw_pillar_a", 2, 4.0, 0.55, 0.85)
 				_along_walls(h, "hw_caps_a", 4, 2.4, 2.5)
+				_scattered(h, "hw_caps_tall", 4, 3.0, 0.15, 0.6)
+				_scattered(h, "hw_caps_b", 5, 3.0, 0.2, 0.8)
 				_hang(h, 10)
 			"deep":
 				_scattered(h, "hw_pillar_a", 6, 4.0, 0.7, 0.88)
@@ -222,7 +225,12 @@ class _Furnisher:
 	## ribs of rock over the ribbed ones, teeth overhead. The deeper, the more mushrooms.
 	func _passages() -> void:
 		for pair: String in ["left>west", "right>east"]:
-			_ribs(plan.legs[pair])
+			var leg: Array = plan.legs[pair]
+			_ribs(leg)
+			# A lamp of the ancients where the way bends, to tell the bend from afar.
+			var bend: Vector2 = leg[1]
+			var inward: Vector2 = ((leg[0] - bend).normalized() + (leg[2] - bend).normalized()).normalized()
+			_put_free("hw_lamp", bend - inward * 4.0, 0.8)
 		var scenes: Array[String] = ["hw_sc_cairn", "hw_sc_strangled", "hw_sc_cairn", "hw_sc_sledge", "hw_sc_mushlog",
 			"hw_sc_cairn", "hw_sc_beast", "hw_sc_stair"]
 		var next := rng.randi() % scenes.size()
@@ -329,6 +337,14 @@ class _Furnisher:
 				for k in 12:
 					var at: Vector2 = h.at + Vector2.from_angle(own.randf() * TAU) * (h.r * own.randf_range(0.1, 0.7))
 					_drop("hw_slabs", at, own.randi() % 4)
+		# The landing itself: clusters of broken stone and root backs about it, with bare floor between.
+		var arrive: Vector2 = plan.halls.mouth.at
+		var first := own.randf() * TAU
+		for k in 5:
+			var dir := Vector2.from_angle(first + TAU * k / 5.0 + own.randf_range(-0.25, 0.25))
+			var at := arrive + dir * own.randf_range(7.5, 11.0)
+			_drop(["hw_scree_b", "hw_ridge", "hw_stubs_b", "hw_scree_a", "hw_ridge"][k], at, _facing(dir))
+			_drop("hw_tuft_b" if k % 2 == 0 else "hw_stubs_a", at + dir.orthogonal() * 3.0 + dir * 2.0, own.randi() % 4)
 		# Rock come down with the roof, in a broken ring under each hole, and pale grass that found the light.
 		for hole: Array in [[plan.halls.mouth, 15.0, 30], [plan.halls.deep, 11.0, 12]]:
 			var h: RefCounted = hole[0]

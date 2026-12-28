@@ -116,13 +116,16 @@ def strand(m, points, mat, rng, sides=7, steps=4, tint=1.0):
 def great_root(f, p):
     """The root that came down from the rim of the Mouth and went on into both galleries."""
     rng = np.random.RandomState(401)
-    main = [(0.6, 16.0, -2.6, 1.5), (-0.4, 12.0, -1.6, 1.25), (0.5, 8.0, -0.6, 1.15), (-0.2, 4.8, -0.2, 1.05)]
+    main = [(0.6, 16.0, -2.6, 2.3), (-0.6, 12.0, -1.6, 1.8), (0.7, 8.0, -0.6, 1.65), (-0.2, 4.8, -0.2, 1.6)]
     limbs = [main,
-             [(-0.2, 4.8, -0.2, 0.9), (-3.0, 2.6, 0.6, 0.8), (-6.0, 0.8, 1.6, 0.62), (-9.0, -0.3, 1.0, 0.3)],
-             [(-0.2, 4.8, -0.2, 0.9), (2.8, 3.0, 0.2, 0.75), (5.6, 0.9, 1.4, 0.55), (8.8, -0.3, 0.4, 0.26)],
-             [(-0.1, 5.2, -0.2, 0.85), (0.4, 2.2, 1.2, 0.72), (0.2, 0.5, 2.6, 0.5), (1.0, -0.3, 4.0, 0.28)],
-             [(0.2, 9.5, -0.9, 0.7), (-3.4, 11.5, -2.4, 0.5), (-5.6, 15.0, -3.0, 0.34)],
-             [(0.1, 10.5, -1.0, 0.6), (3.2, 12.0, -2.0, 0.42), (5.0, 15.6, -2.6, 0.28)]]
+             [(-0.3, 4.8, -0.2, 1.35), (-3.0, 2.6, 0.6, 1.15), (-6.0, 1.0, 1.6, 0.85), (-8.8, -0.3, 1.0, 0.35)],
+             [(-0.1, 4.8, -0.2, 1.3), (2.8, 3.2, 0.2, 1.05), (5.6, 1.1, 1.4, 0.75), (8.6, -0.3, 0.4, 0.3)],
+             [(-0.1, 5.2, -0.2, 1.2), (0.6, 2.2, 1.2, 1.0), (0.2, 0.6, 2.6, 0.7), (1.0, -0.3, 3.8, 0.32)],
+             [(0.2, 8.5, -0.9, 1.1), (-3.6, 10.5, -2.0, 0.8), (-6.4, 11.0, -2.6, 0.55), (-8.6, 14.0, -3.0, 0.4)],
+             [(0.1, 10.0, -1.0, 0.95), (3.4, 11.6, -1.8, 0.7), (6.2, 12.8, -2.6, 0.5), (8.4, 15.4, -3.0, 0.34)],
+             [(0.0, 13.0, -2.0, 0.8), (-2.6, 14.6, -2.8, 0.5), (-4.0, 16.4, -3.2, 0.34)],
+             [(-0.2, 6.5, 0.0, 0.9), (-2.4, 3.4, 1.6, 0.6), (-3.6, 0.6, 3.2, 0.4), (-4.6, -0.3, 3.8, 0.22)],
+             [(0.3, 6.0, 0.1, 0.85), (2.6, 3.0, 1.8, 0.55), (4.2, 0.6, 3.0, 0.38), (5.6, -0.3, 3.4, 0.2)]]
     block = stone.Block((-9.8, -1.0, -4.4), (9.8, 17.0, 4.8), 0.11)
     for points in limbs:
         block.melt(stone.root(points, 6), 0.45)
@@ -132,10 +135,10 @@ def great_root(f, p):
     cut, x, y, z = block.part()
     block.d[cut] += (0.09 * block.noise(0.55, 402, stretch=(1.0, 3.0, 1.0)) + 0.05 * block.noise(0.22, 403)).astype(np.float32)
     m = lb.Mesh()
-    sculpt(m, block, 9000, "root")
+    sculpt(m, block, 12000, "root")
     # Threads of bark that have come away, and veins of cold light running down it into the galleries.
     for points in limbs[:4]:
-        for k in range(2):
+        for k in range(3):
             turn = rng.uniform(0, math.tau)
             bark, vein = [], []
             for i, (px, py, pz, r) in enumerate(points):
@@ -183,6 +186,8 @@ def descent(f, p):
                            (2.0 + math.cos(a) * 0.9, 10.55 + math.sin(a) * 0.9, -0.55)], [0.06, 0.06], 4, "native_metal")
     chain(p.decor, (2.9, 10.55, -0.55), 6.4)
     chain(p.decor, (1.1, 10.55, -0.55), 3.2)
+    lb.sweep(p.decor, [(-2.8, 9.1, 0.0), (-2.8, 8.0, 0.7)], [0.05, 0.05], 4, "native_metal")
+    lb.icosphere(p.decor, (-2.8, 7.75, 0.7), 0.24, "lamp", rng, 1.5, 0.1)
     p.solid_box(3.1, 2.6, 1.5, 1.3, -0.05, 0.8, "native_stone", bevel=0.1, worn=True)
     p.solid_box(2.3, 3.4, 0.9, 0.9, -0.05, 0.5, "native_stone", bevel=0.08)
     return flat(f)
@@ -201,6 +206,7 @@ def chain(m, top, length, link=0.2):
 
 def colossus(f, p):
     """The ancients' keeper of the way, seated, hooded, one forearm fallen at their feet."""
+    rng = np.random.RandomState(420)
     b = stone.Block((-4.2, -0.5, -4.2), (4.6, 9.6, 3.8), 0.075)
     b.melt([stone.slab((0, 0.55, -0.9), (2.9, 0.85, 2.3), soft=0.12), stone.slab((0, 0.15, 1.9), (2.3, 0.4, 1.0), soft=0.1)])
     b.melt(stone.slab((0, 4.1, -3.15), (2.55, 3.3, 0.55), soft=0.14), 0.05)
@@ -234,6 +240,9 @@ def colossus(f, p):
     m = lb.Mesh()
     sculpt(m, b, 9000, "native_stone", 1.1)
     stand(p, m, 2.6)
+    # What is still left at their feet: a bowl with a flame in it.
+    lb.sweep(p.decor, [(0.0, 0.9, 2.9), (0.0, 1.25, 2.9)], [0.22, 0.5], 10, "native_metal")
+    lb.icosphere(p.decor, (0.0, 1.42, 2.9), 0.2, "lamp", rng, 1.6, 0.1)
     return flat(f)
 
 
@@ -310,6 +319,11 @@ def great_face(f, p):
         t = k / 7.0
         lb.sweep(m, [(5.16, 2.55 * t, 1.25 - 0.53 * t), (5.84, 2.55 * t, 1.25 - 0.53 * t)], [0.045, 0.045], 4, "root", rng=rng)
     stand(p, m, 3.0)
+    m2 = lb.Mesh()
+    # The workers' lamp, left burning on the boards.
+    lb.box_part(m2, [3.2, 5.35, 0.75, 0.42, 0.1, 0.42], "native_metal", 0.02, rng)
+    lb.icosphere(m2, (3.2, 5.62, 0.75), 0.17, "lamp", rng, 1.5, 0.08)
+    stand(p, m2, 3.0)
     for x, z, s in ((-6.4, 1.4, 1.1), (7.0, 2.2, 0.8), (0.9, 1.6, 0.7)):
         p.solid_box(x, z, s * 1.5, s, -0.05, s * 0.9, "native_stone", bevel=0.1, worn=True)
     return flat(f)

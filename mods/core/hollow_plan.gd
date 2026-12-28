@@ -331,10 +331,10 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	layout.notes.holes = [[mouth.at, MOUTH_OPEN, mouth.floor_y], [deep.at, BREACH_OPEN, deep.floor_y]]
 	layout.notes.routes = [plan.route(["mouth", "left", "west", "low", "deep"]),
 		plan.route(["mouth", "right", "east", "side", "deep"])]
-	# For hollow_look.gd: the halls, [middle, radius, floor, how high the vault].
+	# For hollow_look.gd: the halls, [middle, radius, floor, how high the vault, kind].
 	for id: String in plan.halls:
 		var h: Hall = plan.halls[id]
-		layout.notes.halls.append([h.at, h.r, h.floor_y, h.high])
+		layout.notes.halls.append([h.at, h.r, h.floor_y, h.high, h.kind])
 	Furnish.furnish(layout, plan, pieces)
 	return layout
 

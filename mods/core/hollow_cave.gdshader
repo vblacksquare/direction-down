@@ -10,13 +10,18 @@ uniform sampler2D vein_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 
 uniform vec3 rock : source_color = vec3(0.28, 0.275, 0.285);
 uniform vec3 rock_warm : source_color = vec3(0.33, 0.28, 0.25);
-uniform vec3 dust : source_color = vec3(0.34, 0.31, 0.28);
+uniform vec3 dust : source_color = vec3(0.3, 0.3, 0.305);
 uniform vec3 root_color : source_color = vec3(0.2, 0.145, 0.12);
-uniform vec3 vein_color : source_color = vec3(0.22, 0.56, 1.0);
-uniform vec3 vein_hot : source_color = vec3(1.0, 0.2, 0.12);
-uniform float vein_energy = 1.1;
+uniform vec3 vein_color : source_color = vec3(0.42, 0.6, 0.76);
+uniform vec3 vein_hot : source_color = vec3(0.95, 0.34, 0.22);
+uniform float vein_energy = 0.9;
+// Where the great roots run, over the map seen from above: the veins of the stone show only near them.
+uniform sampler2D trail : filter_linear, repeat_disable, hint_default_black;
+uniform float trail_half = 256.0;
 // 0: bare stone, as the pieces that stand about are made of.
 uniform float veined = 1.0;
+// 1: the colours of the mesh's corners shade the stone, as the carved pieces have them; the ground has none.
+uniform float painted = 0.0;
 // 0 the run has just begun, 1 it is at its worst: the root beats faster and reddens.
 uniform float threat = 0.0;
 // The beat's phase, in turns, kept by the script so that a change of pace does not make it jump.
@@ -59,15 +64,19 @@ void fragment() {
 	color *= 1.0 - wall * 0.28 * smoothstep(0.55, 0.95, bed);
 	color *= 1.0 - 0.65 * s.b;
 	color *= 1.0 - 0.22 * overhead;
-	// Grit and dust lie where they can.
+	// Grit and dust lie where they can, and water stands where it cannot run off.
 	float grit = floored * smoothstep(0.34, 0.66, texture(stone_tex, uy * 0.09).a + (s.g - 0.5) * 0.4);
 	color = mix(color, dust * (0.7 + 0.6 * s.g), grit * 0.75);
+	// The floor is a step paler than the walls: who stands on it stands out.
+	color *= 1.0 + 0.2 * floored;
+	float pool = floored * smoothstep(0.66, 0.73, texture(stone_tex, uy * 0.031 + 0.37).r + (s.a - 0.5) * 0.12);
+	color *= 1.0 - 0.42 * pool;
 
 	// The bumps, blended as they lie on each side (whiteout).
 	vec3 nx = texture(stone_normal, ux * TILE).xyz * 2.0 - 1.0;
 	vec3 ny = texture(stone_normal, uy * TILE).xyz * 2.0 - 1.0;
 	vec3 nz = texture(stone_normal, uz * TILE).xyz * 2.0 - 1.0;
-	float bump = mix(1.15, 0.45, grit);
+	float bump = mix(1.15, 0.45, grit) * (1.0 - pool);
 	vec3 bent = n
 		+ vec3(0.0, nx.y, nx.x) * share.x * bump
 		+ vec3(ny.x, 0.0, -ny.y) * share.y * bump
@@ -81,8 +90,9 @@ void fragment() {
 	vec3 vy = texture(vein_tex, uy * ROOT).rgb;
 	vec3 vz = texture(vein_tex, uz * ROOT + 0.51).rgb;
 	// It comes through in places: where it does not, the rock is bare.
-	float patchy = smoothstep(0.44, 0.66, texture(stone_tex, (uy + vec2(at.y)) * 0.011).r) * veined;
-	float lie = wall + overhead * 0.7 + floored * 0.2;
+	float near = texture(trail, uy / (trail_half * 2.0) + 0.5).r;
+	float patchy = smoothstep(0.34, 0.6, texture(stone_tex, (uy + vec2(at.y)) * 0.011).r) * veined * near;
+	float lie = wall + overhead * 0.7 + floored * 0.12;
 	float thread = dot(vec3(vx.r, vy.r, vz.r), share) * lie * patchy;
 	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall + overhead + floored * 0.35) * smoothstep(0.02, 0.4, patchy);
 	float along = dot(vec3(vx.g, vy.g, vz.g), share);
@@ -92,9 +102,10 @@ void fragment() {
 	vec3 light = mix(vein_color, vein_hot, smoothstep(0.35, 1.0, threat));
 
 	color = mix(color, root_color * (0.7 + 0.6 * s.r), clamp(body, 0.0, 1.0));
-	ALBEDO = color;
+	ALBEDO = color * mix(vec3(1.0), COLOR.rgb, painted);
 	// The body glows faintly from within round the thread.
 	EMISSION = light * (thread + body * patchy * 0.035) * life * vein_energy;
 	ROUGHNESS = clamp(0.86 - 0.34 * smoothstep(0.55, 0.85, wide) - 0.2 * body - 0.45 * wet * (1.0 - grit), 0.22, 1.0);
-	SPECULAR = 0.32 + 0.18 * wet;
+	ROUGHNESS = mix(ROUGHNESS, 0.1, pool);
+	SPECULAR = 0.32 + 0.18 * wet + 0.25 * pool;
 }
