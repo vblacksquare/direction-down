@@ -36,7 +36,9 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6],
 ], "storm_roost": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["mother", 14, -12, 53, -35, 2], ["shelf", -62, -30, -130, -46, -6],
+	["gully", -108, -14, -60, 8, 2], ["ramp", 28, 62, 60, 110, -3], ["ribs", -62, -6, -90, -18, -7],
+	["rim", 90, -92, 150, -140, -8], ["south", -30, 120, -80, 175, -5], ["perch", 120, 130, 170, 175, -5],
 ], "great_roots": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
 	["spawn_west", 0, 0, -60, 0, -6],
@@ -64,7 +66,8 @@ const WIDE := {"planet1": [
 ], "frozen_reach": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "storm_roost": [
-	["wide_spawn", 55, 34, 70, -15, 0, -30],
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_west", -20, 46, 40, -120, 0, -10],
+	["wide_north", 90, 48, -30, -10, 0, -150],
 ], "great_roots": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "warm_mire": [
