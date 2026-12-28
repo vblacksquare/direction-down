@@ -98,8 +98,7 @@ parts use these figures, so that two cards counted by two people compare:
 
 Decisions of the author that stand: ranged and flying enemies cost the director more than any on foot, and when a price
 changes the weight changes the other way; calm first minute, then growing waves; merciless is very hard; at most twelve
-levels
-a planet, each raising one number; a variation of the star that only strengthens its owner takes something too,
+levels a planet, each raising one number; a variation of the star that only strengthens its owner takes something too,
 and one that is another weapon gives up the base one; the attack speed card gives 10%.
 
 ## Where it stands
