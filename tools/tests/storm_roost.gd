@@ -54,13 +54,15 @@ func _check_registry() -> void:
 	_check("it has a name and a line", [PlanetDef.title_of(_planet), PlanetDef.line_of(_planet) != ""], ["Гнездовье", true])
 	var own := PlanetDef.pieces_of(_planet)
 	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("sr_")), true)
-	_check("... enough of them", own.size() >= 20, true)
+	_check("... enough of them: shapes of land, scenes and giants", [own.size() >= 50, _tagged(own, "storm_land") >= 12,
+		_tagged(own, "storm_scene") >= 8, _tagged(own, "storm_giant") >= 4], [true, true, true, true])
 	_check("the first planet has none of them",
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("sr_")), false)
 	PlanetDef.current = _planet
 	_check("its own ground, scatter and horizon", [str(PlanetDef.dress("textures").terrain.grass.albedo).contains(ID),
 		str(PlanetDef.dress("scatter").bush[0]).contains(ID), str(PlanetDef.dress("vista")[0].path).contains(ID)],
 		[true, true, true])
+	_check("... with far scenery of many shapes", PlanetDef.dress("vista").size() >= 8, true)
 	var mother: EnemyDef = Content.enemies[Clutches.MOTHER]
 	_check("the mother is a mini-boss nobody else brings", [mother.is_mini(), mother.weight], [true, 0.0])
 	_check("... named, and the clutches too", [tr("ENEMY_STORM_MOTHER"), tr("OBJECT_STORM_CLUTCH_NAME")],
@@ -82,6 +84,11 @@ func _check_registry() -> void:
 		var record: RecordDef = Content.records[id]
 		_check("record %s has its words" % id, [tr(record.title_key) != record.title_key,
 			tr(record.text_key) != record.text_key], [true, true])
+
+
+static func _tagged(pieces: Array, tag: String) -> int:
+	return pieces.filter(func(p: LevelPieceDef) -> bool:
+		return Array(p.tags).any(func(t: String) -> bool: return t.begins_with(tag))).size()
 
 
 ## One seed: the ground, and where a walker gets and gets back from.
