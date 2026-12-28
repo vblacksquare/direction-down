@@ -13,9 +13,9 @@ played, measured or run. Each part has its own file here, with every number befo
 | A hero's damage on a lone enemy | 14 units | 10 to 18 |
 | One level of one number of an ability | 1 unit | 0.5 to 1.5 |
 | White card | 1 | 0.8 to 1.25 |
-| Green card | 2 | 1.6 to 2.5 |
-| Epic card | 3 | 2.4 to 3.8 |
-| Legendary card | 9 | 7 to 11 |
+| Green card | 3 | 2.4 to 3.8 |
+| Epic card | 6 | 4.8 to 7.6 |
+| Legendary card | 18 | 14 to 22 |
 | Chests a solo hero can pay for on a planet | 21 of 36, about 40 units | 18 to 24 |
 | Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
 | Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
@@ -89,6 +89,7 @@ parts use these figures, so that two cards counted by two people compare:
 | Cards: requiem, bastion, relics, vows | [cards-2.md](cards-2.md) | `feature/rebalance-cards-2` |
 | Ordinary enemies and elites | [enemies.md](enemies.md) | `feature/rebalance-enemies` |
 | The pace: growth, waves, gold, chests, terminal, altars | [pace.md](pace.md) | `feature/rebalance-pace` |
+| Rarities: odds, prices, stronger cards (28 December) | [rarity.md](rarity.md) | the three above |
 | Bosses | [bosses.md](bosses.md) | `feature/rebalance-bosses` |
 | Variations of the dead star | [stars.md](stars.md) | `feature/rebalance-stars` |
 

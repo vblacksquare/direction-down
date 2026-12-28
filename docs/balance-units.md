@@ -29,35 +29,19 @@ weakened for it, and it changes no price. Prices are counted with cards of one k
 
 A card of another rarity is worth several base ones:
 
-| Rarity | Value | Damage a minute |
-|---|---|---|
-| Base (`white`) | 1 | 150 |
-| Green (`green`) | 2 | 300 |
-| Epic (`epic`) | 3 | 450 |
-| Legendary (`red`) | 9 | 1350 |
+| Rarity | Value | Damage a minute | Of the cards in chests | Of a hero's power |
+|---|---|---|---|---|
+| Base (`white`) | 1 | 150 | 74.5% | 36% |
+| Green (`green`) | 3 | 450 | 15.4% | 22% |
+| Epic (`epic`) | 6 | 900 | 7.8% | 22% |
+| Legendary (`red`) | 18 | 2700 | 2.3% | 20% |
 
-Green and epic are as the base pack is built. The nine comes from the chests: with it a unit costs nearly the same in all
-three, 19.2, 18.2 and 20.0 gold (a small chest holds 1.30 units for 25 gold, a large one 2.75 for 50, a rare one 5.00 for
-100). This is what a card of the rarity should be worth.
+Until 28 December 2026 they were worth 1, 2, 3 and 9. The author made a legendary and an epic card twice as strong and
+twice as rare, and a green one a base card stronger and 1.5 times as rare. A hero gets as much power for his gold as
+before (53 units for 1000 gold, was 52), only in fewer and bigger pieces.
 
-Two more counts agree with the four numbers:
-
-- **Exactly equal chests.** With 20 gold a unit in all three the chests ask for 1, 1.5, 3.5 and 8. With a green card at 2
-  no exact answer makes sense (an epic one would be worth 1.1), so 1, 2, 3 and 9 are the whole numbers that miss by 5%
-  at most from the middle.
-- **Rarity against value.** Of all the chests on a planet (70% small, 22% large, 8% rare) a card is white in 56.0% of
-  cases, green in 24.1%, epic in 15.3% and legendary in 4.6%. Times their values that is 29, 25, 24 and 22% of the power
-  a hero gets: every rarity brings about a quarter.
-
-A unit from a chest costs about 19 gold at the first prices, so a card is worth 19, 38, 57 and 171 gold.
-
-In 0.6.0 two things did not keep to these values:
-
-- **Stat cards of the base pack** give less: a green one 1.8 on average, an epic one 2.1 and a legendary one 7.3 (Kinetic
-  Heart 5.1, Mirror Nerves 6.7, Hundred Faces 7.5 with 16 different cards, Heavy Blood 9.8). Luck and the extra jump are
-  left out, no base card has them.
-- **The terminal** asks 30, 65, 100 and 150 gold, which is 30, 32.5, 33.3 and 16.7 a unit: a legendary card is sold there
-  at about half its price, which would be 290.
+A unit costs nearly the same in all three chests, 18.2, 19.2 and 20.0 gold: a small one holds 1.38 units for 25 gold, a
+large one 4.68 for 90, a rare one 10 for 200. The odds and the other sources are in [rarity.md](rebalance/rarity.md).
 
 ## 3. Damage without an area
 
@@ -92,7 +76,7 @@ two ways:
   average over the minute. A base card is 10% damage, 10% attack speed, 14% movement speed, 10% crit chance, 8% cooldown,
   4 armor or 25 health. An enemy's resistance lowered by 10% counts as 10% damage.
 - **It does anything else:** the value of the cheapest card that gives the same effect, however strong or long it is.
-  A stun is 2 (a green card).
+  A stun is 2: a green card gave it when a green card was worth 2, and a stun has not become better since.
 
 An ability that deals damage of its own and puts an effect as well is worth both together.
 
@@ -103,8 +87,8 @@ An ability that deals damage of its own and puts an effect as well is worth both
 
 ## 5. No damage and no card like it
 
-An effect or an ability that deals no damage and has no equivalent among the cards, base or other, is worth 1 legendary
-card.
+An effect or an ability that deals no damage and has no equivalent among the cards, base or other, is worth 9 units. That
+was 1 legendary card when the rule was made; the cards have grown to 18 since, the abilities have not.
 
 Ruda's flight, Hex's walking on walls and its leap, and Navij's dash are such: no card gives any of them.
 
