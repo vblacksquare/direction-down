@@ -955,7 +955,7 @@ spectator sees the watched player's. Only a paid use counts, the user's even whe
 is free, or costs another currency, neither counts nor grows the count. `price_follows` (since API 1.32; the id of a group, or of an
 object without one) counts that one's purchases in place of the object's own. `price_difficulty` is the power of the
 difficulty the price grows by (1 unless said, like `gold`, which keeps that). The game's chests have
-`price_growth: 0.04`; its terminal and altar of chance have `price_growth: 0.02` and `price_follows: "chest"`; the rule
+`price_growth: 0.045`; its terminal and altar of chance have `price_growth: 0.02` and `price_follows: "chest"`; the rule
 `price_growth_scale` multiplies every `price_growth` (0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
 
 ```gdscript
@@ -3268,10 +3268,10 @@ The game's rarities, rarest last (since API 1.30 with `epic` between `green` and
 
 | Id | Name | Enemy weight | Common chest | Large chest | Rare chest | Terminal price |
 |---|---|---|---|---|---|---|
-| `white` | Common | 80 | 80 | — | — | 30 |
-| `green` | Uncommon | 14 | 14 | 65 | — | 65 |
-| `epic` | Epic | 5.33 | 5.33 | 28.33 | 66.67 | 100 |
-| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 290 |
+| `white` | Common | 87.67 | 87.67 | — | — | 30 |
+| `green` | Uncommon | 9.33 | 9.33 | 68 | — | 95 |
+| `epic` | Epic | 2.67 | 2.67 | 26 | 66.67 | 190 |
+| `red` | Legendary | 0.33 | 0.33 | 6 | 33.33 | 575 |
 
 A table is used as it is written: a mod's chest, camp cache or altar whose `rarities` name no `epic` gives no epic
 card, and its `red` stays as often as the mod said. A mod's pack without an epic card still works in the game's

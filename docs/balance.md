@@ -436,6 +436,10 @@ Without levels, for whoever measures the other side (the same command without th
 
 ## The epic rarity, 26 December 2026
 
+**Odds, prices and values superseded on 28 December** by [rarer and stronger cards](rebalance/rarity.md); the table of
+every source as it is now is in [the pace of a run](rebalance/pace.md#every-source-of-cards). What follows is as it
+was on 26 December.
+
 A rarity `epic` stands between uncommon and legendary. The legendary cards are three times rarer than they were and
 much stronger. "Old → new" below; a number with two parts is the first copy and each further one.
 
@@ -629,8 +633,8 @@ numbers, has its damage raised less often.
 ## Chests dearer with each one bought, 26 December 2026
 
 **Superseded on 27 December** by [the pace of a run](rebalance/pace.md): prices and what containers pay grow with the
-difficulty itself (power 1, not 0.5 or 1.25), a chest adds 4% for each one bought, and the terminal and the altar of
-chance follow that count at half the pace. What follows is as it was on 26 December.
+difficulty itself (power 1, not 0.5 or 1.25), a chest adds 4.5% for each one bought, and the terminal and the altar of
+chance follow that count at 2% each. What follows is as it was on 26 December.
 
 A chest's price became `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
 `base × difficulty^1.25`. Bases stayed (25, 50, 100). Terminals, exchangers, altars and what containers pay kept

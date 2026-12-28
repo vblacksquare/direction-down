@@ -2,6 +2,8 @@
 
 The part of the [rebalance](README.md) that covers the growth of enemies, gold and what gold buys. **Everything here is
 arithmetic: nothing was played, run or tested.** Numbers are for a solo hero of middling skill on normal unless said.
+Cards of the higher rarities became rarer and stronger on 28 December ([rarity.md](rarity.md)); what follows is the
+state after that.
 
 ## What changed
 
@@ -13,8 +15,9 @@ arithmetic: nothing was played, run or tested.** Numbers are for a solo hero of 
 | Hard: growth of the threat, enemy damage | 1.35, 1.4 | 1.2, 1.25 |
 | Merciless: growth of the threat, enemy damage | 1.7, 2.0 | 1.35, 1.5 |
 | Power of the difficulty in prices and container gold | 1.25 (chests 0.5) | 1, as kill gold |
-| A chest's price per chest the player has bought | +5% | +4% |
-| Terminal: price of the legendary card | 150 | 290 |
+| A chest's price per chest the player has bought | +5% | +4.5% |
+| Terminal: price of the legendary card | 150 | 575 |
+| Chests: weights of small / large / rare, prices of large and rare | 70 / 22 / 8, 50, 100 | 85 / 11 / 4, 90, 200 |
 | Terminal and altar of chance | did not follow the purchases | +2% per chest bought |
 | Altar of chance: first try, and each next one | 17, ×1.4 | 12, ×1.2 |
 | Lifesteal of a hero or an ally | no end | 2% of full health a second (`lifesteal_cap`) |
@@ -88,25 +91,40 @@ way, so there is no wall. Planets of 8 minutes.
 
 Ranged and flying enemies now cost the director three times as much, so fewer of them come and a planet pays about 0.7 of
 the gold and experience that the first count took from the table of [balance.md](../balance.md). One knob answers it for
-gold, a chest's growth for each one bought (+4%), and one for experience (`xp_first`, below). The first chest stays 25 /
-50 / 100.
+gold, a chest's growth for each one bought, and one for experience (`xp_first`, below). The first chest costs 25, a
+large one 90 and a rare one 200.
+
+A chest costs 39.2 gold on average (36.5 before 28 December) and holds 2.09 units (1.91). The growth for each one bought
+went from +4% to **+4.5%** then. At +4% the free sources, which now give more, put a planet's units 7 to 10% over what
+they were (11 to 14% on a planet with a sure legendary card). At +4.5% the chests of every planet give what they gave
+before, within 1%.
 
 | Chests a solo hero pays for, of 36, on planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Planets of 8 minutes, +6% a chest | 21 | 16 | 18 | 17 | 14 |
-| Planets of 8 minutes, +4% | 23 | 19 | 22 | 21 | 18 |
-| Second count, planets of 6 minutes, +4% | 20 | 18 | 16 | 19 | 17 |
-| Second count, planets of 8 minutes, +4% | 26 | 21 | 24 | 22 | 18 |
+| Planets of 8 minutes, before 28 December | 23 | 19 | 22 | 21 | 18 |
+| Planets of 8 minutes, now | 21 | 17 | 20 | 19 | 16 |
+| Second count, planets of 6 minutes, before | 20 | 18 | 16 | 19 | 17 |
+| Second count, planets of 6 minutes, now | 19 | 17 | 15 | 17 | 16 |
+| Second count, planets of 8 minutes, before | 26 | 21 | 24 | 22 | 18 |
+| Second count, planets of 8 minutes, now | 24 | 19 | 22 | 20 | 16 |
 
-The two counts differ in how they take the income; 15% of it goes elsewhere than chests.
+The two counts differ in how they take the income; 15% of it goes elsewhere than chests. The new rows are the old ones
+with the new mean price and growth, the income the same. They take it that chests are bought in the shares of the map;
+a unit costs about the same in all three, so the mix matters little.
 
-A small chest (large: twice, rare: four times), at the planet's starting difficulty, when the player has bought 21 on
-every planet before:
+A small chest (large: 3.6 times, rare: eight times), at the planet's starting difficulty, when the player has bought 21
+on every planet before:
 
 | Planet: which chests of the run | 1: 1st–21st | 2: 22nd–42nd | 3: 43rd–63rd | 4: 64th–84th | 5: 85th–105th |
 |---|---|---|---|---|---|
-| Before (0.6.0) | 25–50 | 74–110 | 160–210 | 260–320 | 390–460 |
-| After | 25–45 | 97–140 | 270–360 | 550–670 | 960–1140 |
+| 0.6.0 | 25–50 | 74–110 | 160–210 | 260–320 | 390–460 |
+| 27 December | 25–45 | 97–140 | 270–360 | 550–670 | 960–1140 |
+| Now | 25–48 | 102–149 | 296–388 | 594–734 | 1050–1250 |
+
+**The first two minutes.** The first chest still costs 25 and the second 26. 85 chests of 100 are small ones now (70),
+and each holds 1.38 units (1.30). A large chest asks 90 and a rare one 200, so the first minutes buy small ones only.
+A map of 36 chests has 4 large and 1.4 rare ones on average; about one map in four has no rare chest at all. Nothing
+needs one.
 
 ## What a unit of value costs
 
@@ -114,13 +132,16 @@ In gold at difficulty 1, by the [ruler](../balance-units.md). `n` is the chests 
 
 | Source | Gold a unit | Against a chest |
 |---|---|---|
-| Chest | 19 (18–20) × (1 + 0.04 n) | |
-| Terminal (one of three, chosen) | 30–33 × (1 + 0.02 n) | +60% at n = 0, +40% at 10, +15% at 37, +5% at 73 |
-| Altar of chance | 18 on the first try, about 22 over both wins, × (1 + 0.02 n) | +15% at n = 0, 0 to −19% at 10, −27 to −41% at 73 |
+| Chest | 19 (18–20) × (1 + 0.045 n) | |
+| Terminal (one of three, chosen) | 30–32 × (1 + 0.02 n) | +70% at n = 0, +41% at 10, +11% at 37, −2% at 73 |
+| Altar of chance, first try | 17 × (1 + 0.02 n) | −9% at n = 0, −25% at 10, −48% at 73 |
+| Altar of chance, both cards, on average | 29 × (1 + 0.02 n) | +56% at n = 0, +29% at 10, −11% at 73 |
 | Exchanger | swaps a card for one of its rarity: no new units | unchanged |
 | Altar of blood, altar of challenge, camp caches | health or a fight | unchanged |
 
-The terminal's legendary card was 16.7 a unit, about half of any other card; it is 32 now.
+The terminal asks 30 / 95 / 190 / 575 gold (30 / 65 / 100 / 290 before 28 December): 30 to 32 a unit for every rarity.
+The altar's price grows 1.2 times with every try, the missed ones too, so its two cards cost 91 gold on average. The
+count of 27 December said 22 a unit over both wins; by the same arithmetic it was 31 then.
 
 Prices of cards that act on gold (`MapObjects.price`: the relics pack, the vows pack, gold given by items) grow with the
 difficulty itself now, not its 1.25th power.
@@ -197,9 +218,56 @@ In a group single blows are still harder, because its difficulty runs ahead, but
 
 Counted in [bosses.md](bosses.md).
 
+## Every source of cards
+
+Odds are white / green / epic / legendary in per cent, units are what one card is worth on average. Before: a green card
+is 2 units, an epic 3, a legendary 9. After: 3, 6, 18.
+
+| Source | Odds before | Odds after | Units before | Units after |
+|---|---|---|---|---|
+| Small chest | 80 / 14 / 5.3 / 0.7 | 87.7 / 9.3 / 2.7 / 0.3 | 1.30 | 1.38 |
+| Large chest | 0 / 65 / 28.3 / 6.7 | 0 / 68 / 26 / 6 | 2.75 | 4.68 |
+| Rare chest | 0 / 0 / 66.7 / 33.3 | the same | 5.00 | 10.00 |
+| Cards enemies carry | 80 / 14 / 5.3 / 0.7 | 87.7 / 9.3 / 2.7 / 0.3 | 1.30 | 1.38 |
+| Altar of blood | 80 / 14 / 5.3 / 0.7 | 87.7 / 9.3 / 2.7 / 0.3 | 1.30 | 1.38 |
+| Altar of chance | 72 / 18.7 / 8 / 1.3 | 82.9 / 12.4 / 4 / 0.7 | 1.45 | 1.56 |
+| Altar of challenge | 0 / 65 / 28.3 / 6.7 | 0 / 82.5 / 14.2 / 3.3 | 2.75 | 3.93 |
+| Nest cache | 65 / 24 / 10 / 1 | 78.5 / 16 / 5 / 0.5 | 1.52 | 1.66 |
+| Outpost cache | 0 / 55 / 36.7 / 8.3 | 0 / 77.5 / 18.3 / 4.2 | 2.95 | 4.18 |
+| Terminal (odds of an offer) | 70 / 18.3 / 10 / 1.7 | 81.9 / 12.2 / 5 / 0.8 | 1.52 | 1.64 |
+| Cache in the mire (3 a planet) | 52 / 40 / 0 / 8 | 69.3 / 26.7 / 0 / 4 | 2.04 | 2.21 |
+| Settlers' store, Barren Fields (4) | 25 / 60 / 0 / 15 | 52.5 / 40 / 0 / 7.5 | 2.80 | 3.08 |
+| Sealed hoard, Salt Waste | 0 / 70 / 0 / 30 | 0 / 85 / 0 / 15 | 4.10 | 5.25 |
+| Well, root hoard, storm mother, great chest | 0 / 0 / 0 / 100 | 0 / 0 / 50 / 50 | 9.00 | 12.00 |
+| Card from the director mod's task | 80 / 20 / 0 / 0 | 86.7 / 13.3 / 0 / 0 | 1.20 | 1.27 |
+| Key's cache (relics pack) | 80 / 14 / 3.7 / 2.3 | 87.7 / 9.3 / 1.8 / 1.2 | 1.40 | 1.48 |
+| Lost parcel (relics pack) | 60 / 25 / 13.3 / 1.7 | 75.8 / 16.7 / 6.7 / 0.8 | 1.65 | 1.81 |
+
+The last two are set in `relics_pack.gd` together with the cards; the numbers here are what the rules of
+[rarity.md](rarity.md) give. The exchanger gives the same rarity, so its odds do not change.
+
+## Units a planet
+
+A solo hero who buys the chests of the table above, clears both nests and the outpost, wins the altar of challenge,
+takes every use of both altars of blood and buys all four cards of the altars of chance. Planets of 8 minutes.
+
+| Planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Chests, before 28 December | 44.0 | 36.4 | 42.1 | 40.2 | 34.5 |
+| Chests, now | 44.2 | 36.2 | 41.9 | 39.9 | 34.2 |
+| Camps, challenge and blood, before → now | 10.7 → 13.5 | the same | the same | the same | the same |
+| Altars of chance, before → now | 5.8 → 6.2 | the same | the same | the same | the same |
+| All, before | 60.5 | 52.9 | 58.6 | 56.7 | 51.0 |
+| All, now | 64.0 | 56.0 | 61.6 | 59.6 | 53.9 |
+| Change | +6% | +6% | +5% | +5% | +6% |
+
+The second count gives +5 to +7%. A planet's own sources add to it: with a sure legendary card (the Hollow, the Great
+Roots, the Storm Roost, the Frozen Reach) the planet is 8 to 11% over what it gave, the Salt Waste 6 to 8%, the Warm
+Mire and the Barren Fields 5 to 7%. Over the ten planets the mean is 7 to 8%.
+
 ## Assumptions
 
-- About 40 units a planet in the shares of the real packs, and heroes who kill what comes.
+- About 40 units a planet from chests in the shares of the real packs, and heroes who kill what comes.
 - Elites add to the damage taken through how often blows come; they are not in the blow tables.
 
 ## For the author
@@ -213,12 +281,21 @@ Counted in [bosses.md](bosses.md).
    line up to about difficulty 1.9, then close to the new curve (6.1 against 6.5 at 4.1, 22.4 against 22.8 at 8.8).
    It takes a change of `Dials.enemy_health_growth`, not only of the rules.
 4. Kill speed on planet 5 is 3.7 times the start on planets of 6 minutes (2.8 on 8), a little past the 3 asked for.
-5. One growth per chest cannot fit every planet: 26 chests on planet 1 and 16 on planet 3 are possible by the second
-   count.
-6. The terminal is about 60% dearer a unit than a chest at the start of a run, beyond the 30% asked for until about the
-   twentieth chest: call it the price of choosing, or lower it.
+5. One growth per chest cannot fit every planet: 24 chests on planet 1 and 15 on planet 3 are possible by the second
+   count. **The target of 18 to 24 chests is missed low** on some planets (15 to 17): a chest is dearer and fuller now,
+   so the units are there.
+6. The terminal is 70% dearer a unit than a chest at the start of a run, beyond the 30% asked for until about the
+   sixteenth chest: call it the price of choosing, or lower it.
 7. Lifesteal: see its section. Blood Circuit and Blood Debt are under their price while health is low.
 8. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.5, not 0.5 (d − 1): set the power to 1 for the old line.
 9. The mod API is 1.32 now, for `price_follows` and the four new rules.
-10. Extra sources (free and paid) bring some 15 units a planet beyond the 40 counted; if heroes grow too fast, look
-    there.
+10. Extra sources (free and paid) bring 20 units a planet beyond the chests (16.5 before 28 December), and a planet's
+    own ones up to 12 more. If heroes grow too fast, look there.
+11. **Sources without white cards rose more than 25%.** [rarity.md](rarity.md) halves their legendary and epic odds and
+    gives the rest to green, and says each stays within 25% of its old units. The rule does not do that: the altar of
+    challenge gives +43%, the outpost cache +42%, the salt hoard +28%. The odds here follow the rule. To keep within
+    25% the altar of challenge would need about 94 / 4 / 2 (green / epic / legendary), 3.4 units.
+12. A sure legendary card gives 12 units, +33%, and is as often an epic one. The chests that hold it keep the colour
+    of a legendary card.
+13. Cards on enemies are worth 6% more on average, and the rare ones among them hit twice as hard as before.
+14. A map without a rare chest is now common (one in four), and one with no large chest rare (one in seventy).
