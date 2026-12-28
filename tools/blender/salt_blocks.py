@@ -137,11 +137,51 @@ def drift(m, cx, cz, rx, rz, height, seed, yaw=0.0, sides=11):
 
 
 def plates_of_crust(p, spots, seed):
-    """Slabs of the crust pushed up on edge where the salt has grown against itself (no collision)."""
+    """Slabs of the crust pushed up on edge where the salt has grown against itself (no collision): a broken outline,
+    a thickness that varies, split in two by a crack, the side that looks down dim, salt grown along the top."""
     own = np.random.RandomState(seed)
     for n, (x, z, length, high, yaw) in enumerate(spots):
         lean = own.uniform(0.5, 1.0) * (1 if n % 2 else -1)
-        chunk(p.aerial, x, high * 0.36, z, length, 0.22, high * 1.25, yaw, seed * 17 + n, "rock", tilt=lean, chips=2, tint=1.15)
+        along = np.array((math.cos(yaw), 0.0, math.sin(yaw)))
+        side = np.array((-math.sin(yaw), 0.0, math.cos(yaw)))
+        up = side * math.sin(lean) + np.array((0.0, math.cos(lean), 0.0))
+        thick = side * math.cos(lean) - np.array((0.0, math.sin(lean), 0.0))
+        base = np.array((x, -0.12, z))
+        split = own.uniform(-0.15, 0.25) * length
+        steps = max(int(length / 0.34), 6)
+        for u0, u1 in ((-length / 2, split - 0.05), (split + 0.05, length / 2)):
+            columns = []
+            count = max(int(steps * (u1 - u0) / length), 3)
+            for k in range(count + 1):
+                u = u0 + (u1 - u0) * k / count + own.uniform(-0.06, 0.06)
+                edge = max(1.0 - (2.0 * u / length) ** 2, 0.0) ** 0.35
+                top = high * 1.25 * (0.3 + 0.7 * edge) * own.uniform(0.68, 1.12)
+                t = own.uniform(0.13, 0.3)
+                column = []
+                for v, part in ((-0.1, 1.15), (top * 0.55, 1.0), (top, 0.5)):
+                    at = base + along * (u + own.uniform(-0.05, 0.05)) + up * v
+                    column.append((at + thick * t * part * 0.5, at - thick * t * part * 0.5))
+                columns.append(column)
+            # The face that looks down is in its own shade.
+            tones = (0.62, 1.12) if lean > 0 else (1.12, 0.62)
+            ids = [[[p.aerial.vert(pt, (tones[f],) * 3) for f, pt in enumerate(row)] for row in column] for column in columns]
+            middle = sum(pt for column in columns for row in column for pt in row) / (len(columns) * 6)
+            for k in range(len(columns) - 1):
+                a, b = ids[k], ids[k + 1]
+                for row in range(2):
+                    for f in (0, 1):
+                        p.aerial.quad(a[row][f], b[row][f], b[row + 1][f], a[row + 1][f], "rock", 1.0, middle)
+                for row in (0, 2):
+                    p.aerial.quad(a[row][0], b[row][0], b[row][1], a[row][1], "rock", 1.0, middle)
+            for end in (0, -1):
+                a = ids[end]
+                for row in range(2):
+                    p.aerial.quad(a[row][0], a[row + 1][0], a[row + 1][1], a[row][1], "rock", 1.0, middle)
+            for k in range(1, len(columns), 2):
+                at = (columns[k][2][0] + columns[k][2][1]) / 2
+                size = own.uniform(0.14, 0.34)
+                chunk(p.aerial, at[0], at[1] - size * 0.15, at[2], size * 1.3, size * 0.6, size, own.uniform(0, 3.1),
+                      seed * 97 + n * 13 + k, "rock", tilt=own.uniform(-0.5, 0.5), chips=2, tint=1.18)
 
 
 def sculpted(m, block, faces, mat, tone=1.0, at=(0.0, 0.0, 0.0), yaw=0.0, salt=0.0):
