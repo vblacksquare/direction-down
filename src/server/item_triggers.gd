@@ -159,12 +159,13 @@ class Trigger:
 				out.append({"kind": "player", "id": p.peer_id})
 		return out
 
-	## Gives the owner (a player) `gold` gold: the same all run (MapObjects.PRICE_POWER), and neither the dial "gold" nor
-	## the rule "gold_income" touches it. `from`: where it is seen to come from, if it is to be seen.
+	## Gives the owner (a player) `gold` gold of the first planet, on later ones as much more as prices are
+	## (MapObjects.card_gold); neither the dial "gold" nor the rule "gold_income" touches it. `from`: where it is seen to
+	## come from, if it is to be seen.
 	func pay(gold: float, from: Vector3 = Vector3.INF) -> void:
 		if not is_player():
 			return
-		var sum := MapObjects.price(gold, world.difficulty)
+		var sum := MapObjects.card_gold(gold, world)
 		(world.players[owner.id] as Player).gold += sum
 		if from.is_finite():
 			world.announce_gain("", from, sum, [owner.id])

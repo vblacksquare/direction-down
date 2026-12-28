@@ -19,9 +19,9 @@ const SKIN := 0.1
 ## The most of its health a player can be asked for.
 const HEALTH_SHARE_MAX := 0.9
 ## The power of the difficulty that prices grow by unless an object says otherwise (MapObjectDef.price_difficulty), and
-## that what containers and cards pay grows by: 0, gold does not lose its value with time, as kill gold does not (rule
+## that what containers and camps pay grows by: 0, gold does not lose its value with time, as kill gold does not (rule
 ## "kill_gold_exponent"). A price is set for a planet (planet_step) and grows with what a player has bought on it
-## (MapObjectDef.price_growth).
+## (MapObjectDef.price_growth); what cards name in gold follows the planet's step too (card_gold).
 const PRICE_POWER := 0.0
 
 ## While spawn() fills the map; ids added or removed that are about to be sent.
@@ -52,6 +52,16 @@ func _init(p_world: World) -> void:
 ## A price or an amount of currency at this difficulty.
 static func price(base: float, difficulty: float, power: float = PRICE_POWER) -> int:
 	return roundi(base * pow(difficulty, power))
+
+
+## A sum a card pays, keeps or asks for, on the planet `world` stands on (without one: the one in this process; with no
+## match: the first): the card's number times the planet's step, so that it is worth the same share of the prices on
+## every planet. Payments and the texts that name them both read it here (Trigger.pay, ItemDef.gold_values).
+static func card_gold(base: float, world: World = null) -> float:
+	if world == null:
+		world = ModMessages.world
+	var step := world.objects.planet_step() if is_instance_valid(world) and world.objects else 1.0
+	return snappedf(base * step, 0.1)
 
 
 ## What a player's paid uses are counted under (Player.bought): the object's group, or its id if it has none.

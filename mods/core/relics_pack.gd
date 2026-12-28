@@ -45,7 +45,8 @@ static func register(api: ModApi) -> void:
 	_card(api, "ash_pouch", "white", {"kill": _pouch}, {"chance": [3.0, 3.0, "%"]})
 	_card(api, "glass_charm", "white", {"damage_bonus": _glass, "hurt": _crack},
 		{"bonus": [20.0, 20.0, "%"], "below": [25.0, 0.0, "%"]})
-	_card(api, "grave_coin", "white", {"kill": _coin}, {"chance": [5.0, 0.0, "%"], "gold": [2.0, 2.0]})
+	_card(api, "grave_coin", "white", {"kill": _coin}, {"chance": [5.0, 0.0, "%"], "gold": [2.0, 2.0]},
+		{"gold_values": ["gold"]})
 	_card(api, "crooked_die", "white", {"tick": _die},
 		{"power": [15.0, 15.0, "%"], "time": [10.0, 0.0, "UNIT_SECONDS"], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "treasure_compass", "white", {"loot": _found, "damage_bonus": _compass},
@@ -65,7 +66,8 @@ static func register(api: ModApi) -> void:
 	_card(api, "twin_idol", "green", {"tick": _twins, "damage_bonus": _twinned},
 		{"bonus": [7.5, 7.5, "%"], "most": [12.0, 0.0]})
 	_card(api, "beggars_crown", "green", {"hit": _alms, "hurt": _spill},
-		{"chance": [8.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [2.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
+		{"chance": [8.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [2.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]},
+		{"gold_values": ["gold"]})
 	_card(api, PARCEL, "green", {}, {"cards": [2.0, 2.0]})
 	_card(api, "hollow_ring", "epic", {"hit": _hollow},
 		{"need": [50.0, 0.0], "damage": [150.0, 150.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [40.0, 0.0, "UNIT_SECONDS"]})
@@ -81,7 +83,8 @@ static func register(api: ModApi) -> void:
 	_card(api, "mad_censer", "red", {"ability": _censer}, {"damage": [100.0, 100.0], "gifts": [5.0, 0.0], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, BLOOM, "epic", {}, {"cards": [2.0, 2.0]})
 	_card(api, "coin_storm", "epic", {"hit": _coins, "kill": _coin_back},
-		{"share": [160.0, 160.0, "%"], "cost": [1.0, 1.0], "keep": [25.0, 0.0], "gold": [1.0, 1.0]})
+		{"share": [160.0, 160.0, "%"], "cost": [1.0, 1.0], "keep": [25.0, 0.0], "gold": [1.0, 1.0]},
+		{"gold_values": ["cost", "keep", "gold"]})
 	api.map_object({"id": CACHE, "count": 0, "placement": "ground", "model": "models/chest.glb", "mark": "chest",
 		"sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.3, 0.2, 0.12),
 		"trim": Color(0.75, 0.58, 0.25), "roll_tier": "key", "rarity": "green",
@@ -440,10 +443,10 @@ static func _coins(t: ItemTriggers.Trigger) -> void:
 	var p := CardKit.player(t)
 	if p == null or t.killed or (t.coef < 1.0 and t.world.rng.randf() >= t.coef):
 		return
-	var cost := MapObjects.price(t.value("cost"), t.world.difficulty)
-	var keep := MapObjects.price(t.value("keep"), t.world.difficulty)
+	var cost := MapObjects.card_gold(t.value("cost"), t.world)
+	var keep := MapObjects.card_gold(t.value("keep"), t.world)
 	if Content.map_objects.has("chest_small"):
-		keep = maxi(keep, t.world.objects.cost_of({"kind": "chest_small"}, p))
+		keep = maxf(keep, t.world.objects.cost_of({"kind": "chest_small"}, p))
 	if p.gold < keep + cost:
 		return
 	p.gold -= cost

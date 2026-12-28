@@ -239,13 +239,18 @@ static func _numbers(def: ItemDef, stacks: int, by: Dictionary = {}) -> Dictiona
 	return out
 
 
+## A sum of gold as this planet pays it, any other number as it is.
+static func _shown(def: ItemDef, name: String, v: float) -> float:
+	return MapObjects.card_gold(v) if name in def.gold_values else v
+
+
 ## A behaviour number of an item for `stacks` copies, followed by its growth per copy if it grows. What an inborn item
 ## gains has lines of its own (skill_upgrades).
 static func value_text(def: ItemDef, name: String, stacks: int) -> String:
 	var v: Array = def.values[name]
-	var text := amount(def.value(name, stacks), v[2])
+	var text := amount(_shown(def, name, def.value(name, stacks)), v[2])
 	if v[1] != 0.0 and not def.levels:
-		text += " " + t("DESC_PER_COPY") % amount(v[1], v[2], true)
+		text += " " + t("DESC_PER_COPY") % amount(_shown(def, name, v[1]), v[2], true)
 	return text
 
 
@@ -483,8 +488,9 @@ static func _item_growth(def: ItemDef, at: int, step: Array, by: Dictionary, onl
 				continue
 			if only != "" or t(own) != own or t("UPGRADE_" + name.to_upper()) != "UPGRADE_" + name.to_upper():
 				var held := int(by.get(stat, at))
-				out.append([label(own, label("UPGRADE_" + name.to_upper(), name)), def.value(name, held + int(step[0])),
-					def.value(name, held + int(step[1])), def.values[name][2]])
+				out.append([label(own, label("UPGRADE_" + name.to_upper(), name)),
+					_shown(def, name, def.value(name, held + int(step[0]))),
+					_shown(def, name, def.value(name, held + int(step[1]))), def.values[name][2]])
 	return out.filter(func(g: Array) -> bool: return not is_equal_approx(g[1], g[2]))
 
 
