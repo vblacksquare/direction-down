@@ -103,9 +103,9 @@ func _check_growth() -> void:
 		for id: String in p.owned_abilities():
 			var def: AbilityDef = Content.abilities[id]
 			for name: String in def.upgrades:
-				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload"])
+				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload", "mana_cost", "charge_time"])
 				_check("%s: %s gets better" % [id, name], better, true)
-				if "damage" not in name and name != "burn":
+				if "damage" not in name and name not in ["burn", "mana_hit", "crush", "dash_shield", "dash_speed"]:
 					_check("... and stops", def.upgrade(name, FAR), def.upgrade(name, FAR + 1))
 			_check("%s: never at once, however many" % id, Abilities.cooldown_of(def, p.stats, FAR) >= minf(def.cooldown, 0.3), true)
 
@@ -119,7 +119,8 @@ func _check_spear() -> void:
 		var e := _enemy(p, 10.0)
 		_tick(p, ["spear_throw"])
 		_run(p, 0.8)
-		_check_near("level %d: a spear deals" % level, _lost(e), 60.0 + 6.0 * (level - 1), 0.01)
+		_check_near("level %d: a spear deals" % level, _lost(e), 60.0 + 3.0 * (level - 1), 0.01)
+		_check_near("... charges in", def.charge_at(level), 1.2 - 0.125 * (level - 1), 0.001)
 		_check("... one of them, as ever", p.ability_state.spear_throw[WeaponDef.TOP], 1)
 		_world.enemies.clear()
 		_run(p, 6.0)
@@ -128,7 +129,7 @@ func _check_spear() -> void:
 		for i in 60:
 			_tick(p)
 			longest = maxf(longest, float(p.ability_state.spear_throw[WeaponDef.RELOAD]))
-		_check_near("... its reload takes", longest, 3.0 - 0.1 * (level - 1), 0.03)
+		_check_near("... its reload takes", longest, 3.0 - 0.125 * (level - 1), 0.03)
 	var quick := def.reload_at(FAR)
 	_check("however high the level, it has the time to fly back", def.weapon.recall_at(quick) >= def.weapon.stowed_at(quick) + WeaponDef.QUICK_RETURN, true)
 	var p := _player("navij", {"spear": 20, "ghostliness": 0})
@@ -149,9 +150,10 @@ func _check_bolt() -> void:
 		_world.enemies.pos[beside].x += 6.0  # a leap off
 		_tick(p, ["hand_bolt"])
 		_check_near("level %d: the bolt is ready again in" % level, float(p.ability_state.hand_bolt[1]), 0.5, 0.02)
+		_check_near("... costs", Abilities.cost_of(Content.abilities.hand_bolt, p.stats, level), 8.0 - 0.4 * (level - 1), 0.001)
 		_run(p, 0.4)
-		_check_near("... it deals", _lost(first), 40.0 + 4.0 * (level - 1), 0.01)
-		_check_near("... and half as much along the chain", _lost(beside), 20.0 + 2.0 * (level - 1), 0.01)
+		_check_near("... it deals", _lost(first), 40.0 + 3.0 * (level - 1), 0.01)
+		_check_near("... and less along the chain", _lost(beside), 20.0 + 4.0 * (level - 1), 0.01)
 		_world.enemies.clear()
 
 
@@ -168,13 +170,16 @@ func _check_grasp() -> void:
 		_tick(p, ["ghost_grasp"])
 		_check_near("level %d: the grasp comes back in" % level, float(p.ability_state.ghost_grasp[1]), 20.0 - 0.75 * (level - 1), 0.05)
 		var seen: Array = _events("grasp")[0]
-		_check("... the clients draw it as wide and as long", [seen[1], seen[2]], [14.0 + 2.0 * (level - 1), 5.0 + 0.25 * (level - 1)])
+		_check("... the clients draw it as wide and as long", [seen[1], seen[2]], [14.0 + 2.5 * (level - 1), 5.0 + 0.3 * (level - 1)])
 		for i in 90:
 			if Effects.stacks(_world, {"kind": "enemy", "id": inside}, "grasped") == 0:
 				_tick(p)
 		var held := _effect_time(inside, "grasped")
-		_check_near("... it holds", held, GhostGrasp.CLOSE + 5.0 + 0.25 * (level - 1), 0.05)
+		_check_near("... it holds", held, GhostGrasp.CLOSE + 5.0 + 0.3 * (level - 1), 0.05)
 		_check("... and reaches as far", Effects.stacks(_world, {"kind": "enemy", "id": edge}, "grasped"), 0 if level == 1 else 1)
+		for i in ceili(GhostGrasp.CLOSE / DT) + 2:
+			_tick(p)
+		_check_near("... and crushes as the fist closes", _lost(inside), 6.0 * (level - 1), 0.01)
 		_world.enemies.clear()
 		_world.events.clear()
 
@@ -188,38 +193,47 @@ func _check_dash() -> void:
 		_tick(p, ["dash"], Vector2(0.0, -1.0))
 		_check_near("level %d: the strafe is back in" % level, float(p.ability_state.dash[1]), 3.0, 0.03)
 		var speed := (p.motor["burst_vel"] as Vector3).length()
-		_check_near("... it carries", speed * 0.18, 5.4 + 1.0 * (level - 1), 0.01)
+		_check_near("... it carries", speed * 0.18, 5.4 + 1.5 * (level - 1), 0.01)
 		_check_near("... in the same time", float(p.motor["burst_time"]), 0.18, 0.02)
+		_check_near("... leaves a barrier", Barriers.amount(_world, _ref(p)), 5.0 * (level - 1), 0.01)
+		_check("... and runs on faster", Effects.stacks(_world, _ref(p), "dash_haste"), level - 1)
 		_check("... from where he stood", from.is_finite(), true)
 
 
 func _check_passives() -> void:
 	var stat := func(items: Dictionary, id: String) -> float: return _player("navij", items).stats[id]
-	_check("jumps higher", [1, 3].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "jump_height")), [1.5, 2.1])
-	_check("runs faster", [1, 3].map(func(n: int) -> float: return stat.call({"skill_sprint": n}, "sprint_pct")), [0.0, 5.0])
-	_check("slides longer", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_duration_pct")), [0.0, 40.0])
+	_check("jumps higher", [1, 3].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "jump_height")), [1.5, 2.7])
+	_check("runs faster", [1, 3].map(func(n: int) -> float: return stat.call({"skill_sprint": n}, "sprint_pct")), [0.0, 10.0])
+	_check("slides longer", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_duration_pct")), [0.0, 70.0])
+	_check("... and faster", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_speed")), [9.0, 10.5])
+	_check("a jump in the air takes two copies", [1, 2, 3, 4].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "extra_jumps")), [0.0, 0.0, 1.0, 1.0])
+	_check("each number of a movement skill has its end", [stat.call({"skill_jump": FAR}, "jump_height"),
+		stat.call({"skill_jump": FAR}, "extra_jumps"), stat.call({"skill_jump": FAR}, "air_speed_pct"),
+		stat.call({"skill_slide": FAR}, "slide_speed"), stat.call({"skill_sprint": FAR}, "sprint_pct")], [6.3, 2.0, 105.0, 16.5, 100.0])
 	var pace := func(level: int) -> float:
 		var p := _player("navij", {"skill_sprint": level, "ghost_tide": 0})
 		_ground(p)
 		for i in 90:
 			p._simulate([0, 0.0, -1.0, 0.0, 0.0, NetConst.BTN_SPRINT, [], 0], DT)
 		return Vector2(p.velocity.x, p.velocity.z).length()
-	_check_near("... at the speed the stat says", pace.call(3) / pace.call(1), 1.05, 0.01)
+	_check_near("... at the speed the stat says", pace.call(3) / pace.call(1), 1.1, 0.01)
 	var tide := func(level: int, full: float) -> Array:
 		var p := _player("navij", {"ghost_tide": level})
 		p.mana = p.stats.max_mana * full
 		p._simulate([0, 0.0, 0.0, 0.0, 0.0, 0, [], 0], DT)
 		return [p.stats.move_speed_pct, p.stats.attack_speed_pct, p.stats.crit_chance].map(func(v: float) -> float: return snappedf(v, 0.1))
 	_check("the tide rises", [tide.call(1, 1.0), tide.call(3, 1.0)], [[25.0, 25.0, 30.0], [45.0, 40.0, 45.0]])
-	_check("... and still ebbs with the mana", tide.call(3, 0.3), [0.0, 0.0, 0.0])
+	_check("... and ebbs with the mana, from lower down", tide.call(3, 0.15), [0.0, 0.0, 0.0])
 	var p := _player("navij", {"ghostliness": 3})
 	var e := _enemy(p, 10.0)
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": e}, 5.0, "pure", 0.0)
-	_check_near("a stack of ghostliness takes more resistance", _world.enemies.fx_resist[e], -12.0, 0.01)
+	_check_near("a stack of ghostliness takes more resistance", _world.enemies.fx_resist[e], -13.0, 0.01)
+	_check_near("... magic resistance too", _world.enemies.fx_magic_resist[e], -3.0, 0.01)
+	_check("... and speed", Effects.stacks(_world, {"kind": "enemy", "id": e}, "ghostly_slow"), 4)
 	_check_near("... for as long as ever", _effect_time(e, "ghostly"), 20.0, 0.05)
 	for i in 4:
 		Combat.deal(_world, _ref(p), {"kind": "enemy", "id": e}, 5.0, "pure", 0.0)
-	_check("... three at most, as before", Effects.stacks(_world, {"kind": "enemy", "id": e}, "ghostly"), 3)
+	_check("... four at most now", Effects.stacks(_world, {"kind": "enemy", "id": e}, "ghostly"), 4)
 
 
 # --- The mage --------------------------------------------------------------------
@@ -389,9 +403,10 @@ func _check_offered() -> void:
 		mine.sort()
 		_check("%s: everything he has, and nothing else" % hero, got, mine)
 	var full := _player("navij", {"skill_jump": 21, "skill_sprint": 21, "skill_slide": 21, "skill_dash": 21, "ghost_grasp": FAR, "spear": FAR})
-	_check("what has reached its last copy or its last number is left out", ["skill_jump", "skill_sprint", "skill_slide", "skill_dash",
+	# The other movement skills and the grasp have a number without an end.
+	_check("what has reached its last number is left out", ["skill_jump", "skill_sprint", "skill_slide", "skill_dash",
 		"ghost_grasp", "spear"].map(func(id: String) -> bool: return _world.builds.grows(full, Content.items[id])),
-		[false, false, false, false, false, true])
+		[false, true, true, true, true, true])
 	_check("chests know nothing of them", _world.pickups.place("spear", full.position), -1)
 	for i in DRAWS:
 		var id := _world.objects.roll_item("", {"white": 1.0, "green": 1.0, "red": 1.0}, [], full)
@@ -407,23 +422,27 @@ func _check_words() -> void:
 	var p := _player("navij", {"spear": 2, "ghost_tide": 2, "skill_jump": 2, "ghostliness": 2})
 	var said := func(id: String, hero := {}) -> String:
 		return Describe.short(Content.items[id], int(p.items[id]), hero).replace("\u00a0", " ")
-	_check("picking it up says what has risen", said.call("spear"),
-		"Урон 60 → 66 · Перезарядка 3 → 2.9 с · Молния полного заряда 40 → 44")
-	_check("... with the damage bonus of who took it", said.call("spear", {"damage_pct": 50.0}).begins_with("Урон 90 → 99"), true)
-	_check("... a passive", said.call("ghost_tide"), "Бонус скорости 25 → 35% · Бонус скорости атаки 25 → 32.5% · Шанс крита 30 → 37.5%")
-	_check("... a movement skill", said.call("skill_jump"), "Высота прыжка 1.5 → 1.8 м")
-	_check("... its own numbers", said.call("ghostliness"), "Снижение физической защиты 10 → 11%")
+	var spear: String = said.call("spear")
+	_check("picking it up says what has risen", ["Урон 60 → 63" in spear, "Молния полного заряда 40 → 45" in spear,
+		"Время полного заряда" in spear, "Мана за попадание" in spear], [true, true, true, true])
+	_check("... with the damage bonus of who took it", said.call("spear", {"damage_pct": 50.0}).begins_with("Урон 90 → 94.5"), true)
+	_check("... a passive", said.call("ghost_tide"),
+		"Мана 0 → 10 · Бонус скорости 25 → 35% · Бонус скорости атаки 25 → 32.5% · Шанс крита 30 → 37.5% · Мана, нужная для бонуса 30 → 22.5%")
+	_check("... a movement skill", said.call("skill_jump"), "Высота прыжка 1.5 → 2.1 м · Скорость в воздухе 0 → 17.5%")
+	_check("... its own numbers", said.call("ghostliness"),
+		"Снижение физической защиты 10 → 11.5% · Снижение магической защиты 0 → 1.5% · Замедление за заряд 0 → 2%")
 	var tip := HoverTip.of_ability(Content.abilities.spear_throw, p.items)
 	_check("the tip has the level", tip.level, 2)
-	_check("... the numbers of now", ["Урон 66" in tip.stats, "Перезарядка 2.9 с" in tip.stats], [true, true])
-	_check("... and those of the next", Array(tip.upgrades), ["Урон: 66 → 72 (+6 за уровень)", "Перезарядка: 2.9 с → 2.8 с (-0.1 с за уровень)",
-		"Молния полного заряда: 44 → 48 (+4 за уровень)"])
+	_check("... the numbers of now", "Урон 63" in tip.stats, true)
+	_check("... and those of the next", [Array(tip.upgrades).size(), "Урон: 63 → 66 (+3 за уровень)" in Array(tip.upgrades),
+		"Молния полного заряда: 45 → 50 (+5 за уровень)" in Array(tip.upgrades)], [5, true, true])
 	var grasp := HoverTip.of_ability(Content.abilities.ghost_grasp, {"ghost_grasp": 3}, {"cooldown_pct": -20.0})
 	_check("the cooldown with the cards that shorten it", [grasp.cooldown, "Перезарядка: 14.8 с → 14.2 с (-0.6 с за уровень)" in Array(grasp.upgrades)], [14.8, true])
-	_check("at its end a number is left out", Array(HoverTip.of_ability(Content.abilities.ghost_grasp, {"ghost_grasp": 50}).upgrades), [])
+	_check("at its end a number is left out", Array(HoverTip.of_ability(Content.abilities.ghost_grasp, {"ghost_grasp": 50}).upgrades),
+		["Урон сдавливания: 294 → 300 (+6 за уровень)"])
 	var beam := HoverTip.of_ability(Content.abilities.artery, {"ruda_beam": 2})
 	_check("a beam tells a second, not a pulse", Array(beam.upgrades)[0], "Урон: 53 → 56 (+3 за уровень)")
-	_check("the text of a passive has the numbers of now", "на 12%" in HoverTip.of_skill(Content.items.ghostliness, 2).about, true)
+	_check("the text of a passive has the numbers of now", "на 11.5%" in HoverTip.of_skill(Content.items.ghostliness, 2).about, true)
 	_check("... and no growth inside it", "за копию" in HoverTip.of_skill(Content.items.ghostliness, 2).about, false)
 
 
