@@ -11,7 +11,7 @@ played, measured or run. Each part has its own file here, with every number befo
 | A hero, whole | 67 units | 64 to 70 |
 | A hero's damage, averaged over a lone enemy and a crowd | 24 units | 20 to 28 |
 | A hero's damage on a lone enemy | 14 units | 10 to 18 |
-| One level of one number of an ability | 1 unit | 0.5 to 1.5 |
+| One level: the best of three cards worth 0.5, 1, 2 or 5 | 1 unit | 0.98 to 1.04 |
 | White card | 1 | 0.8 to 1.25 |
 | Green card | 3 | 2.4 to 3.8 |
 | Epic card | 6 | 4.8 to 7.6 |
@@ -90,7 +90,7 @@ parts use these figures, so that two cards counted by two people compare:
 | Cards: base, harvest, brink, arsenal | [cards-1.md](cards-1.md) | `feature/rebalance-cards-1` |
 | Cards: requiem, bastion, relics, vows | [cards-2.md](cards-2.md) | `feature/rebalance-cards-2` |
 | Ordinary enemies and elites | [enemies.md](enemies.md) | `feature/rebalance-enemies` |
-| Upgrades by level: a proposal, not in the code | [levels.md](levels.md) | |
+| Upgrades by level: 92 in four rarities | [levels.md](levels.md) | `feature/upgrade-rarities` |
 | The pace: growth, waves, gold, chests, terminal, altars | [pace.md](pace.md) | `feature/rebalance-pace` |
 | Rarities: odds, prices, stronger cards (28 December) | [rarity.md](rarity.md) | the three above |
 | Bosses | [bosses.md](bosses.md) | `feature/rebalance-bosses` |
