@@ -62,7 +62,7 @@ const AIR := {
 	"rock_color": Color(0.27, 0.25, 0.23),
 	"structure_color": Color(0.2, 0.18, 0.16),
 	"meadow_green": Color(0.235, 0.205, 0.17),
-	"meadow_moss": Color(0.19, 0.168, 0.143),
+	"meadow_moss": Color(0.213, 0.188, 0.158),
 	"meadow_dry": Color(0.43, 0.385, 0.305),
 	"soil_color": Color(0.155, 0.132, 0.108),
 	# Nothing grows: no carpet of grass at all. What is left of the sowings lies with the pebbles (the scatter).

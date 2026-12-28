@@ -359,14 +359,16 @@ def threshing_floor(p, seed):
     """What lies under the landing: the yard's threshing floor, a ring of flat stones round a floor of beaten earth."""
     rng = np.random.RandomState(seed)
     m = p.decor
-    for r, n, w, h in ((12.6, 66, 0.95, 0.06), (13.8, 30, 0.6, 0.04)):
+    for r, n, size, gaps in ((12.7, 58, 0.5, 0.14), (13.9, 26, 0.3, 0.5)):
         for k in range(n):
-            a = 2 * math.pi * k / n + rng.uniform(-0.02, 0.02)
-            if rng.uniform() < (0.08 if r < 13.0 else 0.45):
+            a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / n
+            # Whole stretches of the ring are gone, not every third stone.
+            if rng.uniform() < gaps or math.sin(a * 3 + seed) > 0.86:
                 continue
-            x, z = (r + rng.uniform(-0.18, 0.18)) * math.cos(a), (r + rng.uniform(-0.18, 0.18)) * math.sin(a)
-            box(m, x, -0.02, z, rng.uniform(w * 0.55, w * 0.8), h + rng.uniform(0.0, 0.03), w * rng.uniform(0.8, 1.05), DAUB,
-                rng.uniform(0.1, 0.3), -a + rng.uniform(-0.25, 0.25), bottom=False)
+            x, z = (r + rng.uniform(-0.35, 0.35)) * math.cos(a), (r + rng.uniform(-0.35, 0.35)) * math.sin(a)
+            w = size * rng.uniform(0.55, 1.2)
+            drum(m, x, z, [(-0.03, w * 0.62), (rng.uniform(0.06, 0.13), w * 0.45), (0.15, w * 0.1)], DAUB, rng.randint(5, 8),
+                 rng.uniform(0.02, 0.3))
     for k in range(36):  # straw trodden into it
         a, r = rng.uniform(0, 2 * math.pi), rng.uniform(4.0, 12.0)
         x, z, t = r * math.cos(a), r * math.sin(a), a + math.pi / 2 + rng.uniform(-0.4, 0.4)
@@ -761,7 +763,7 @@ def fence_stone(p, seed):
         while y < high - 0.12:
             s = min(rng.uniform(0.17, 0.34), high - y)
             box(p.solid, x + w / 2 + rng.uniform(-0.05, 0.05), y - 0.04, zc + rng.uniform(-0.07, 0.07), w - rng.uniform(0.04, 0.12),
-                s + 0.03, rng.uniform(0.4, 0.56) - y * 0.12, DAUB, rng.uniform(0.02, 0.3), rng.uniform(-0.16, 0.16))
+                s + 0.03, rng.uniform(0.4, 0.56) - y * 0.12, EARTH, rng.uniform(0.55, 0.95), rng.uniform(-0.16, 0.16))
             y += s
         if fallen:
             for _ in range(3):

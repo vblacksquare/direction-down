@@ -45,9 +45,9 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6],
 ], "barren_fields": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6], ["tree", 22, -72, -6, -126, -2], ["elevator", 62, 2, 136, -8, -2],
-	["ancients", -12, 76, 14, 132, -3], ["harvester", -101, -12, -134, 2, -3], ["gully", -92, -82, -150, -54, -14],
-	["terraces", -103, 131, -137, 182, -6], ["road", 66, 45, 150, 45, -6], ["farms", 172, -76, 112, -98, -5],
+	["spawn_west", 0, 0, -60, 0, -6], ["tree", -6, -52, -6, -130, -2], ["elevator", 56, 8, 136, -8, -2],
+	["ancients", -12, 76, 14, 132, -3], ["harvester", -159, 28, -130, 10, 2], ["gully", -92, -82, -150, -54, -14],
+	["terraces", -104, 109, -146, 160, -2], ["road", 66, 45, 150, 45, -6], ["farms", -36, 14, -90, -12, -4],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [

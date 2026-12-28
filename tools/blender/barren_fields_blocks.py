@@ -890,7 +890,7 @@ def mast(p, seed):
 
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
     for sx, sz in corners:
-        solid(p, sx * low, sz * low, 1.5, 1.5, -0.05, 1.3, DAUB, 0.34)
+        solid(p, sx * low, sz * low, 1.5, 1.5, -0.05, 1.3, DAUB, 0.1)
     ys = [1.2]
     while ys[-1] < height - 1.0:
         ys.append(min(ys[-1] + max(6.6 - ys[-1] * 0.045, 3.2), height))
@@ -1228,7 +1228,7 @@ def export_stalks(materials):
 # What lies in drifts (mods/core/barren_fields_ground.gd): dead weeds, reeds, stones, thistles, straw
 # ---------------------------------------------------------------------------------------------------------
 
-BRIER = ((0.03, 0.025, 0.02), (0.085, 0.072, 0.056))
+BRIER = ((0.06, 0.05, 0.038), (0.15, 0.128, 0.094))
 PALE = ((0.065, 0.055, 0.04), (0.19, 0.165, 0.115))
 
 
@@ -1308,10 +1308,10 @@ def rocks(seed, count, rmin, rmax):
         h = r * rng.uniform(0.4, 0.75)
         shade = rng.uniform(0.8, 1.2)
         low = [m.vert((x + r * math.cos(k * 1.2566 + _) * rng.uniform(0.7, 1.2), -0.03,
-                       z + r * math.sin(k * 1.2566 + _) * rng.uniform(0.7, 1.2)), (0.035 * shade, 0.032 * shade, 0.029 * shade)) for k in range(5)]
+                       z + r * math.sin(k * 1.2566 + _) * rng.uniform(0.7, 1.2)), (0.05 * shade, 0.045 * shade, 0.039 * shade)) for k in range(5)]
         high = [m.vert((x + r * 0.55 * math.cos(k * 1.2566 + _ + 0.3), h * rng.uniform(0.7, 1.0),
-                        z + r * 0.55 * math.sin(k * 1.2566 + _ + 0.3)), (0.075 * shade, 0.069 * shade, 0.06 * shade)) for k in range(5)]
-        top = m.vert((x, h * 1.05, z), (0.105 * shade, 0.097 * shade, 0.085 * shade))
+                        z + r * 0.55 * math.sin(k * 1.2566 + _ + 0.3)), (0.11 * shade, 0.1 * shade, 0.086 * shade)) for k in range(5)]
+        top = m.vert((x, h * 1.05, z), (0.155 * shade, 0.142 * shade, 0.12 * shade))
         for k in range(5):
             j = (k + 1) % 5
             m.quad(low[k], high[k], high[j], low[j], "scatter", 1.0, (x, 0.0, z))

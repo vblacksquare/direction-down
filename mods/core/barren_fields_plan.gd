@@ -145,6 +145,8 @@ class _Plan:
 	var drifts: Array = []
 	## Poles in the order of their lines: [placement, line number, stands].
 	var poles: Array = []
+	## The ways worn from the threshing floor to the far giants, each a line of points.
+	var ways: Array = []
 	## The ancients' stones, metres.
 	var ring := Vector2.ZERO
 	var decks: Dictionary = {}
@@ -325,6 +327,20 @@ class _Plan:
 				for x in range(cell.x, cell.x + n):
 					taken[Vector2i(x, z)] = true
 			level_under(pl, 2.0, 18.0, piece.id.begins_with("bf_ancients"))
+			# A way worn to it from the threshing floor, bending once, with stones heaped along it.
+			var to := Vector2(pl.center.x, pl.center.z)
+			var dir := to.normalized()
+			var bend := to * 0.52 + dir.orthogonal() * rng.randf_range(-14.0, 14.0)
+			var way: Array = [dir * 17.0, bend, to - dir * (n * BLOCK * 0.5 + 3.0)]
+			ways.append(way)
+			for leg in way.size() - 1:
+				var a: Vector2 = way[leg]
+				var b: Vector2 = way[leg + 1]
+				var along := (b - a).normalized()
+				for k in range(1, int(a.distance_to(b) / 11.0) + 1):
+					for side_of: float in [-3.6, 3.6]:
+						var at := a + along * (k * 11.0) + along.orthogonal() * (side_of + rng.randf_range(-0.4, 0.4))
+						drift(at.x, at.y, 0.7, 0.4, along.angle(), STONES, 3)
 			if piece.has_tag("bf_ancients"):
 				ring = Vector2(pl.center.x, pl.center.z)
 		var tower := put(pick("bf_water_tower", Vector2i(2, 2)), cell_of(WATER_TOWER_AT) - Vector2i.ONE, rng.randi() % 4)
@@ -387,7 +403,7 @@ class _Plan:
 		shuffle(order)
 		# Nothing that needs wide level ground lies on the terraced hill: it would cut the steps away.
 		for f: Dictionary in order.duplicate():
-			if TERRACE_AT.distance_to(_middle(f)) < TERRACE_REACH * 0.8:
+			if TERRACE_AT.distance_to(_middle(f)) < TERRACE_REACH * 0.55:
 				f.role = "fallow"
 				order.erase(f)
 		_choose_target(order)
@@ -396,7 +412,9 @@ class _Plan:
 			if _take(order, "sown", 75.0, 110.0, sown_at, 3).is_empty() and _take(order, "sown", 60.0, 70.0, sown_at, 3).is_empty():
 				_take(order, "sown", 55.0, 45.0, sown_at, 2)
 		var farm_at: Array[Vector2] = []
-		for k in FARMS:
+		for k in FARMS + 1:
+			if k == FARMS and farm_at.size() >= FARMS:
+				break
 			if _take(order, "farm", 65.0, 100.0, farm_at, 3).is_empty() and _take(order, "farm", 60.0, 60.0, farm_at, 3).is_empty():
 				_take(order, "farm", 55.0, 45.0, farm_at, 3)
 		for f: Dictionary in order:
@@ -404,9 +422,9 @@ class _Plan:
 				var roll := rng.randf()
 				f.role = "ploughed" if roll < 0.5 else ("fallow" if roll < 0.78 else "burnt")
 		# Every field has a tone of its own: the plan of the settlement is read from above.
-		var tones := {"ploughed": -0.12, "fallow": 0.22, "burnt": -0.28, "sown": -0.05, "farm": 0.08, "target": 0.1}
+		var tones := {"ploughed": -0.06, "fallow": 0.24, "burnt": -0.14, "sown": -0.05, "farm": 0.08, "target": 0.1}
 		for f in fields:
-			f.tone = float(tones[f.role]) + rng.randf_range(-0.14, 0.14)
+			f.tone = float(tones[f.role]) + rng.randf_range(-0.1, 0.1)
 
 	## The boss's site: three blocks by three in the middle of a field far from the landing, clear of everything.
 	func _choose_target(order: Array) -> void:
@@ -835,7 +853,7 @@ class _Plan:
 		for f in fields:
 			_field_ground(rect_of(f.rect), f)
 		for k in RING.size():
-			_field_ground(rect_of(RING[k]), {"role": "ploughed", "way": WAYS[(seed + k * 3) % WAYS.size()], "tone": -0.2 + 0.14 * k})
+			_field_ground(rect_of(RING[k]), {"role": "ploughed", "way": WAYS[(seed + k * 3) % WAYS.size()], "tone": -0.1 + 0.1 * k})
 		_field_ground(rect_of(YARD), {"role": "yard", "way": WAYS[0], "tone": 0.12})
 		_ring_furrows(land)
 		for line in lines:
@@ -866,6 +884,9 @@ class _Plan:
 		for s in sown:
 			_plough_furrow(s)
 		_threshing_floor()
+		# Trodden over whatever was levelled: the ways run right up to the landing.
+		for way: Array in ways:
+			_worn_way(way)
 		layout.tones = _tones
 		var low := 0.0
 		var high := 0.0
@@ -1051,6 +1072,14 @@ class _Plan:
 				var k := j * n + i
 				_tones[k] = 0.75 - 1.15 * rut if off < TRACK_HALF - 0.5 else 0.35
 				layout.terrain[k] -= 0.1 * rut
+
+	## A footway trodden pale, two metres and a half wide.
+	func _worn_way(way: Array) -> void:
+		var touched := _measure(way, 3.0)
+		for k in touched:
+			var d := _dist[k]
+			_tones[k] = lerpf(0.7, _tones[k], _ease((d - 1.2) / 1.8))
+		_forget(touched)
 
 	func _dig_canal(land: PackedFloat32Array) -> void:
 		var n := layout.samples()
