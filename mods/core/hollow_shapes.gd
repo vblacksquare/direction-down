@@ -78,6 +78,10 @@ static func _chimney(level: Level, rock: Material, middle: Vector2, radius: floa
 		var high := floor_y + rng.randf_range(16.0, 48.0)
 		var far := radius - 0.3 + (1.5 if high < floor_y + 26.0 else 0.0)
 		var at := Vector3(middle.x, high, middle.y) + dir * far
+		# Below the lip it would hang in the open air of the hall.
+		var lip := level.layout.vault_at(at.x, at.z)
+		if not is_inf(lip):
+			at.y = maxf(at.y, minf(lip + 1.0, floor_y + 33.0))
 		var size := Vector3(rng.randf_range(1.4, 3.6), rng.randf_range(0.7, 2.4), rng.randf_range(2.0, 5.2))
 		var turn := Basis(Vector3.UP, atan2(dir.x, dir.z) + rng.randf_range(-0.5, 0.5)) \
 			* Basis(Vector3.RIGHT, rng.randf_range(0.2, 1.0)) * Basis(Vector3.BACK, rng.randf_range(-0.5, 0.5))

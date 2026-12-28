@@ -230,7 +230,9 @@ class _Furnisher:
 			# A lamp of the ancients where the way bends, to tell the bend from afar.
 			var bend: Vector2 = leg[1]
 			var inward: Vector2 = ((leg[0] - bend).normalized() + (leg[2] - bend).normalized()).normalized()
-			_put_free("hw_lamp", bend - inward * 4.0, 0.8)
+			for c: RefCounted in plan.ways:
+				if c.b.distance_to(bend) < 1.0:
+					_put_aside("hw_lamp", bend, -inward, float(c.r), 0.8)
 		var scenes: Array[String] = ["hw_sc_cairn", "hw_sc_strangled", "hw_sc_cairn", "hw_sc_sledge", "hw_sc_mushlog",
 			"hw_sc_cairn", "hw_sc_beast", "hw_sc_stair"]
 		var next := rng.randi() % scenes.size()
@@ -248,24 +250,25 @@ class _Furnisher:
 				var floor_y: float = c.floor_at(t)
 				var deep := clampf(-floor_y / 40.0, 0.0, 1.0)
 				flip = -flip
-				var at := mid + side * flip * (float(c.r) - 2.2)
+				var out: Vector2 = side * flip
+				var reach := float(c.r)
 				var roll := rng.randf()
 				var placed := false
 				if roll < 0.34:
 					var id: String = scenes[next % scenes.size()]
 					var radius := 1.8 if id == "hw_sc_cairn" else 2.6
-					placed = _put_free(id, at, radius, _facing(side * flip))
+					placed = _put_aside(id, mid, out, reach, radius, _facing(out))
 					if placed:
 						next += 1
 				if not placed:
 					if roll < 0.3 + 0.35 * deep:
-						_put_free("hw_caps_a" if rng.randf() < 0.5 else "hw_caps_b", at, 1.6)
+						_put_aside("hw_caps_a" if rng.randf() < 0.5 else "hw_caps_b", mid, out, reach, 1.6)
 					elif roll < 0.62:
-						_put_free("hw_boulders_c" if rng.randf() < 0.6 else "hw_teeth_a", at, 2.6)
+						_put_aside("hw_boulders_c" if rng.randf() < 0.6 else "hw_teeth_a", mid, out, reach, 2.2)
 					elif roll < 0.86:
-						_put_free("hw_lamp", at, 0.8)
+						_put_aside("hw_lamp", mid, out, reach, 0.8)
 					else:
-						_put_free("hw_root_c", at, 3.0)
+						_put_aside("hw_root_c", mid, out, reach, 2.4)
 				if rng.randf() < 0.55:
 					_put_hung("hw_hang_a" if rng.randf() < 0.5 else "hw_hang_b", mid + side * rng.randf_range(-3.0, 3.0))
 				run += rng.randf_range(10.0, 14.0)
@@ -505,6 +508,18 @@ class _Furnisher:
 		if not id.begins_with("hw_caps") and plan.from_ways(at) < radius + LANE:
 			return false
 		if not _free(at, radius):
+			return false
+		taken.append(Vector3(at.x, at.y, radius))
+		_put(id, at, rng.randi() % 4 if rot < 0 else rot)
+		return true
+
+	## Against the wall of a gallery `reach` wide to a side, `out` of its middle: 8 m of way stay clear on the other
+	## side of it.
+	func _put_aside(id: String, mid: Vector2, out: Vector2, reach: float, radius: float, rot: int = -1) -> bool:
+		var at := mid + out * (reach - radius * 0.5)
+		if layout.vault_at(at.x, at.y) - layout.terrain_at(at.x, at.y) < 4.0:
+			return false
+		if plan.from_ways(at) < radius + maxf(8.0 - reach, 1.0) or not _free(at, radius):
 			return false
 		taken.append(Vector3(at.x, at.y, radius))
 		_put(id, at, rng.randi() % 4 if rot < 0 else rot)

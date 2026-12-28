@@ -14,7 +14,7 @@ uniform vec3 dust : source_color = vec3(0.3, 0.3, 0.305);
 uniform vec3 root_color : source_color = vec3(0.2, 0.145, 0.12);
 uniform vec3 vein_color : source_color = vec3(0.42, 0.6, 0.76);
 uniform vec3 vein_hot : source_color = vec3(0.95, 0.34, 0.22);
-uniform float vein_energy = 0.9;
+uniform float vein_energy = 0.75;
 // Where the great roots run, over the map seen from above: the veins of the stone show only near them.
 uniform sampler2D trail : filter_linear, repeat_disable, hint_default_black;
 uniform float trail_half = 256.0;
@@ -91,8 +91,8 @@ void fragment() {
 	vec3 vz = texture(vein_tex, uz * ROOT + 0.51).rgb;
 	// It comes through in places: where it does not, the rock is bare.
 	float near = texture(trail, uy / (trail_half * 2.0) + 0.5).r;
-	float patchy = smoothstep(0.34, 0.6, texture(stone_tex, (uy + vec2(at.y)) * 0.011).r) * veined * near;
-	float lie = wall + overhead * 0.7 + floored * 0.12;
+	float patchy = smoothstep(0.58, 0.72, textureLod(stone_tex, (uy + vec2(at.y)) * 0.011, 2.0).r) * veined * near;
+	float lie = wall * 0.8 + overhead * 0.45 + floored * 0.12;
 	float thread = dot(vec3(vx.r, vy.r, vz.r), share) * lie * patchy;
 	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall + overhead + floored * 0.35) * smoothstep(0.02, 0.4, patchy);
 	float along = dot(vec3(vx.g, vy.g, vz.g), share);

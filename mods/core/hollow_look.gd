@@ -35,7 +35,7 @@ const HALL_LIGHTS := {
 	"nook": [Color(0.45, 0.6, 0.85), 0.5],
 }
 ## How far from a great root the lesser ones still show in the stone, metres.
-const TRAIL := 17.0
+const TRAIL := 11.0
 const TRAIL_CELL := 2.0
 const LAKE_LIGHT := Color(0.34, 0.72, 0.7)
 const WARM := Color(1.0, 0.64, 0.32)
