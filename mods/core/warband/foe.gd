@@ -192,7 +192,7 @@ func ready_in(id: String) -> float:
 ## Whether an ability is away for more than a moment, or there is no mana for it.
 func _spent(id: String) -> bool:
 	var def: AbilityDef = Content.abilities.get(carried(id))
-	return ready_in(id) > NEARLY or (def != null and player.mana < Abilities.cost_of(def, player.stats))
+	return ready_in(id) > NEARLY or (def != null and player.mana < Abilities.cost_of(def, player.stats, player.level_of(id, "mana_cost")))
 
 
 func _judge() -> void:

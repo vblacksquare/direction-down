@@ -3,7 +3,8 @@ extends RefCounted
 ## to the characters that name them (CharacterDef.items). No chest or enemy gives them: the pack has no weight and
 ## its cards are hidden, so they are kept apart from the items a player finds. A further copy is a level, chosen as the
 ## hero gains one (ItemDef.levels, Experience), and a level only makes numbers better.
-## A growing number is [at level 1, each further level, unit, where it stops]; the ability and its card share it.
+## A growing number is [at level 1, each further copy, unit, where it stops]; the ability and its card share it.
+## A copy is half a level (docs/rebalance/levels.md).
 
 const PACK := "innate"
 const RARITY := "innate"
@@ -13,16 +14,24 @@ const COLOR := Color(0.45, 0.7, 1.0)
 ## and how long they last, seconds.
 const GHOSTLY_RESIST := 10.0
 const GHOSTLY_STACKS := 3
+## The most stacks its levels get to: what the effects hold.
+const GHOSTLY_MOST := 5
 const GHOSTLY_TIME := 20.0
-const GHOSTLY_RESIST_LEVELS := [GHOSTLY_RESIST, 2.0, "%", 20.0]
+const GHOSTLY_RESIST_LEVELS := [GHOSTLY_RESIST, 1.5, "%", 19.0]
+const GHOSTLY_STACKS_LEVELS := [GHOSTLY_STACKS, 0.5, "#", GHOSTLY_MOST]
+## Percentage points of magic resistance and percent of speed a stack takes besides: nothing until raised.
+const GHOSTLY_MAGIC_LEVELS := [0.0, 1.5, "%", 12.0]
+const GHOSTLY_SLOW_LEVELS := [0.0, 2.0, "%", 16.0]
 ## No level raises it: it outlasts a fight as it is.
 const GHOSTLY_TIME_LEVELS := [GHOSTLY_TIME, 0.0, "UNIT_SECONDS"]
 ## The share of his mana below which ghost_tide turns into a penalty.
 const TIDE_NEUTRAL := 0.3
+const TIDE_NEUTRAL_LEVELS := [TIDE_NEUTRAL * 100.0, -7.5, "%", 0.0]
 
 ## Ghost lightning runs on from what it hit: to how many enemies, how far each jump may be (metres), what part of the
 ## damage they take, and what part of the strength its effects still have on the last of them.
 const CHAIN_JUMPS := 3
+const CHAIN_JUMPS_LEVELS := [CHAIN_JUMPS, 1.0, "#", 9.0]
 const CHAIN_REACH := 8.0
 const CHAIN_DAMAGE := 0.5
 const CHAIN_EFFECT := 0.5
@@ -33,11 +42,32 @@ const CHAIN_REACH_LEVELS := [CHAIN_REACH, 0.0, "UNIT_METRES"]
 ## (metres) into its fist, for GRASP_TIME seconds.
 const GRASP_RADIUS := 14.0
 const GRASP_TIME := 5.0
-const GRASP_RADIUS_LEVELS := [GRASP_RADIUS, 4.0, "UNIT_METRES", 26.0]
-const GRASP_TIME_LEVELS := [GRASP_TIME, 0.5, "UNIT_SECONDS", 8.0]
+const GRASP_RADIUS_LEVELS := [GRASP_RADIUS, 2.5, "UNIT_METRES", 24.0]
+const GRASP_TIME_LEVELS := [GRASP_TIME, 0.3, "UNIT_SECONDS", 8.0]
+## The mana a use of the grasp and of the strafe costs, in every working of them.
+const GRASP_MANA_LEVELS := [20.0, -4.0, "", 4.0]
+const DASH_MANA_LEVELS := [10.0, -1.0, "", 4.0]
+## What every strafe can get besides its own: a cheaper use, a barrier and a faster run after it, seconds each.
+const DASH_UPGRADES := {"mana_cost": DASH_MANA_LEVELS, "dash_shield": [0.0, 5.0], "dash_speed": [0.0, 17.5, "%", 175.0]}
+const DASH_SHIELD_TIME := 3.0
+const DASH_SPEED_TIME := 2.0
+## The run speed a stack of the effect "dash_haste" adds, percent: one copy of "dash_speed".
+const DASH_HASTE_STEP := 17.5
 
-## Copies of a movement skill one player can have: it changes how fast and how far he goes, which has to have an end.
-const MOST_MOVEMENT := 11
+## A movement skill stops by its numbers, each at its own end (ItemDef.ends and the ends of `values`): it changes how
+## fast and how far one goes, so what goes on for ever is what does not.
+const SPRINT_ENDS := {"sprint_pct": 100.0}
+## The jump's height ends this far over what the first copy gives, metres.
+const JUMP_END := 4.8
+const JUMP_GROWTH := {"jump_height": 0.6, "extra_jumps": 0.5, "air_speed_pct": 17.5}
+const JUMP_ENDS := {"extra_jumps": 2.0, "air_speed_pct": 105.0}
+const SLIDE_SPEED_STEP := 0.75
+const SLIDE_SPEED_END := 16.5
+## The slide's length ends this far over what the first copy gives, percent.
+const SLIDE_LENGTH_END := 350.0
+## What running gets besides speed, and a slide besides length: armor while it lasts, mana a second on the run.
+const RUN_VALUES := {"armor_run": [0.0, 3.0], "mana_run": [0.0, 0.4, "UNIT_PER_SECOND"]}
+const SLIDE_VALUES := {"armor_slide": [0.0, 5.0]}
 
 var api: ModApi
 
@@ -46,28 +76,34 @@ func _init(p_api: ModApi) -> void:
 	api = p_api
 
 
-## `dash_distance`: how far the strafe carries, metres, by its level.
-func register(dash_distance: Array) -> void:
+## The ends of the jump's numbers for one whose first copy lifts it `height` metres.
+static func jump_ends(height: float) -> Dictionary:
+	return JUMP_ENDS.merged({"jump_height": height + JUMP_END})
+
+
+## `dash_distance`: how far the strafe carries, metres, by its level. `chain_damage`: of the hand's lightning.
+func register(dash_distance: Array, chain_damage: Array) -> void:
 	api.pack({"id": PACK, "weight": 0.0, "color": COLOR})
 	_skill({"id": "skill_sprint", "stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0},
-		"values": {"speed": [(PlayerMotor.SPRINT_MULT - 1.0) * 100.0, 0.0, "%"],
-		"delay": [PlayerMotor.AUTO_RUN_DELAY, 0.0, "UNIT_SECONDS"]}})
-	_skill({"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}, "growth": {"jump_height": 0.6}})
-	_skill({"id": "skill_slide", "stats": {"slide": 1.0}, "growth": {"slide": 0.0, "slide_duration_pct": 40.0}, "values": {
-		"min_speed": [PlayerMotor.SLIDE_MIN_SPEED, 0.0, "UNIT_METRES_PER_SECOND"],
-		"max_speed": [PlayerMotor.SLIDE_MAX_SPEED, 0.0, "UNIT_METRES_PER_SECOND"]}})
+		"ends": SPRINT_ENDS, "values": {"speed": [(PlayerMotor.SPRINT_MULT - 1.0) * 100.0, 0.0, "%"],
+		"delay": [PlayerMotor.AUTO_RUN_DELAY, 0.0, "UNIT_SECONDS"]}.merged(RUN_VALUES)})
+	_skill({"id": "skill_jump", "stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}, "growth": JUMP_GROWTH,
+		"ends": jump_ends(PlayerMotor.DEFAULT_JUMP_HEIGHT), "whole": ["extra_jumps"]})
+	_skill({"id": "skill_slide", "stats": {"slide": 1.0, "slide_speed": PlayerMotor.SLIDE_MIN_SPEED},
+		"growth": {"slide": 0.0, "slide_duration_pct": 35.0, "slide_speed": SLIDE_SPEED_STEP},
+		"ends": {"slide_speed": SLIDE_SPEED_END, "slide_duration_pct": SLIDE_LENGTH_END}, "values": {
+		"min_speed": [PlayerMotor.SLIDE_MIN_SPEED, SLIDE_SPEED_STEP, "UNIT_METRES_PER_SECOND", SLIDE_SPEED_END]}.merged(SLIDE_VALUES)})
 	_skill({"id": "skill_dash", "ability": "dash", "values": {"distance": dash_distance}})
 	_weapon("spear", "spear_throw", PACK, {}, true)
-	_weapon("ghost_hand", "hand_bolt", PACK, {"jumps": CHAIN_JUMPS, "reach": CHAIN_REACH_LEVELS,
-		"share": [CHAIN_DAMAGE * 100.0, 0.0, "%"], "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]}, true)
-	_weapon("ghost_grasp", "ghost_grasp", PACK, {"radius": GRASP_RADIUS_LEVELS,
-		"time": GRASP_TIME_LEVELS, "stacks": GHOSTLY_STACKS}, true)
+	_weapon("ghost_hand", "hand_bolt", PACK, {"jumps": CHAIN_JUMPS_LEVELS, "reach": CHAIN_REACH_LEVELS,
+		"chain_damage": chain_damage, "effect": [CHAIN_EFFECT * 100.0, 0.0, "%"]}, true)
+	_weapon("ghost_grasp", "ghost_grasp", PACK, {"radius": GRASP_RADIUS_LEVELS, "time": GRASP_TIME_LEVELS}, true)
 	_passive({"id": "ghost_tide", "mana_neutral": TIDE_NEUTRAL, "hit_effects": {"ghostly": 1},
 		"mana_stats": {"move_speed_pct": 25.0, "attack_speed_pct": 25.0, "crit_chance": 30.0},
-		"growth": {"move_speed_pct": 20.0, "attack_speed_pct": 15.0, "crit_chance": 15.0},
-		"values": {"neutral": [TIDE_NEUTRAL * 100.0, 0.0, "%"]}})
-	_passive({"id": "ghostliness", "values": {"resist": GHOSTLY_RESIST_LEVELS, "stacks": GHOSTLY_STACKS,
-		"time": GHOSTLY_TIME_LEVELS}})
+		"growth": {"move_speed_pct": 10.0, "attack_speed_pct": 7.5, "crit_chance": 7.5, "max_mana": 10.0},
+		"values": {"mana_neutral": TIDE_NEUTRAL_LEVELS}})
+	_passive({"id": "ghostliness", "values": {"resist": GHOSTLY_RESIST_LEVELS, "stacks": GHOSTLY_STACKS_LEVELS,
+		"time": GHOSTLY_TIME_LEVELS, "magic": GHOSTLY_MAGIC_LEVELS, "slow": GHOSTLY_SLOW_LEVELS}})
 	# No character that can be picked starts with these, so the player is not told about them.
 	_weapon("shotgun", "shotgun_blast", "")
 	_weapon("bow", "bow_shot", "")
@@ -77,7 +113,7 @@ func register(dash_distance: Array) -> void:
 
 
 func _skill(d: Dictionary) -> void:
-	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true, "levels": true, "max_copies": MOST_MOVEMENT})
+	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true, "levels": true})
 	api.item(d)
 
 

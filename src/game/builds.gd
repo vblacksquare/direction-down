@@ -114,14 +114,16 @@ func terms(p: Player, item_id: String, count: int, reason: String) -> Dictionary
 
 
 ## Whether a level of an inborn item (ItemDef.levels) raises what this player has: he has it, may have more of it, it is of
-## use to his character (CharacterDef.no_growth), and some number of it has not reached its end.
+## use to his character (CharacterDef.no_growth) and in this run (ModifierDef.no_growth), and some number of it has not reached its end.
 func grows(p: Player, def: ItemDef) -> bool:
 	var have := int(p.items.get(def.id, 0))
 	if not def.levels or have < 1 or def.room(p.character, have) < 1:
 		return false
 	var hero: CharacterDef = Content.characters.get(p.character)
-	if hero and def.id in hero.no_growth:
+	if hero and def.id in hero.no_growth or RunOptions.stunts(Content.root_of(def.id)):
 		return false
+	if StatLevels.rated(def):
+		return not StatLevels.rarities(def, have, p.raised.get(def.id, {}), def.room(p.character, have)).is_empty()
 	if StatLevels.splits(def):
 		return not StatLevels.open(def, have, p.raised.get(def.id, {})).is_empty()
 	var ability: AbilityDef = Content.abilities.get(def.ability)

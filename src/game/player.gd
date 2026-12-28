@@ -81,7 +81,10 @@ var put_aside: Dictionary = {}
 var raised: Dictionary = {}
 ## Server: beside `offer`, the one stat each of its items would raise, "" for all of them.
 var offer_stats: Array = []
-## Item id -> [copies, stat]: the one stat the copy that made that many raised, for the notice that tells of it.
+## Server: beside `offer`, the rarity of each card (StatLevels.RARITIES), "" for none.
+var offer_rarities: Array = []
+## Item id -> [copies, stat, gained]: the one stat the card that made that many raised and the copies it gave, for the
+## notice that tells of it.
 var last_raised: Dictionary = {}
 ## Server: {item id: copies} a boss has left that are not handed out yet (Variations), and the stage they were earned on.
 var owed: Dictionary = {}
@@ -446,7 +449,8 @@ func _follow_mana() -> void:
 		for entry: Array in _mana_items:
 			var def: ItemDef = entry[1]
 			if def.mana_stats.has(stat_id):
-				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) * def.mana_share(full)
+				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) \
+					* def.mana_share(full, item_level(entry[0], "mana_neutral"))
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
@@ -483,7 +487,7 @@ func save_state() -> Dictionary:
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
-		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(),
+		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(), "offer_rarities": offer_rarities.duplicate(),
 		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(), "star_change": star_change.duplicate(),
 		"planet_levels": planet_levels, "planet_stage": planet_stage, "bought": bought.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
@@ -507,6 +511,7 @@ func restore_state(state: Dictionary) -> void:
 	offer = state.get("offer", []).duplicate()
 	put_aside = state.get("put_aside", {}).duplicate()
 	offer_stats = state.get("offer_stats", []).duplicate()
+	offer_rarities = state.get("offer_rarities", []).duplicate()
 	owed = state.get("owed", {}).duplicate()
 	owed_stage = int(state.get("owed_stage", 0))
 	star_offer.assign(state.get("star_offer", []))
@@ -1593,10 +1598,11 @@ func _show_windup(delta: float) -> void:
 	var weapon: WeaponDef = null
 	var now := 0.0
 	for id: String in ability_state:
-		var w := (Content.abilities[id] as AbilityDef).weapon
+		var def: AbilityDef = Content.abilities[id]
+		var w := def.weapon
 		if alive and w and w.winding(ability_state[id]):
 			weapon = w
-			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]))
+			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]), def.charge_at(level_of(id, "charge_time")))
 	if weapon:
 		_unwound = 0.0
 		animator.wind_up(weapon.throw_time / attack_speed() / maxf(time_rate(), 0.01), now)

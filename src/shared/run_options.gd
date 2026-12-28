@@ -77,6 +77,11 @@ static func has(modifier: String) -> bool:
 	return modifier in modifiers
 
 
+## Whether a modifier of the run leaves out the levels of this item (ModifierDef.no_growth).
+static func stunts(root: String) -> bool:
+	return modifier_defs().any(func(def: ModifierDef) -> bool: return root in def.no_growth)
+
+
 ## Whether this server has a pack in the run at all; a player may still leave it out (Player.packs_off).
 static func has_pack(pack: String) -> bool:
 	return pack not in packs_off

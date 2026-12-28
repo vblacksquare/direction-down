@@ -121,6 +121,12 @@ const RULES := {
 	# The most levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
 	# that counts from then on, until the next planet: a safety net above the usual 5 to 8.
 	"xp_planet_levels": [12.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
+	# The cards of a level (Experience): how often each comes in each rarity, next to the other rarities, and the points
+	# one of that rarity gives its number (StatLevels): a point is half a level, one copy of the item.
+	"upgrade_white_weight": [75.0, 0.0, 1000000.0], "upgrade_green_weight": [20.0, 0.0, 1000000.0],
+	"upgrade_epic_weight": [4.0, 0.0, 1000000.0], "upgrade_red_weight": [1.0, 0.0, 1000000.0],
+	"upgrade_white_points": [1.0, 1.0, 100.0], "upgrade_green_points": [2.0, 1.0, 100.0],
+	"upgrade_epic_points": [4.0, 1.0, 100.0], "upgrade_red_points": [10.0, 1.0, 100.0],
 	# Lifesteal brings a hero, or an ally, at most this share of full health (percent) a second; 0: no end.
 	"lifesteal_cap": [2.0, 0.0, 100.0],
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".

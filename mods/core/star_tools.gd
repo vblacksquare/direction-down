@@ -19,20 +19,24 @@ static var api: ModApi
 
 
 ## A variation of an ability. numbers: name -> [at level 1, each further level, unit, where it stops]; they are its
-## upgrades, its facts and what its text may name. ability: what is different from the original; its `use` is func(t).
+## upgrades, its facts and what its text may name. ability: what is different from the original; its `use` is func(t),
+## its "upgrades" and "facts" come on top of `numbers` (what every working of an ability keeps).
 ## `play` left out: the ring of an ability without a look of its own.
 static func ability(of: String, id: String, numbers: Dictionary, d: Dictionary, item: Dictionary = {}) -> ItemDef:
 	var own := d.duplicate()
 	var weapon: bool = own.get("weapon") is Dictionary
+	var more: Dictionary = own.get("upgrades", {})
 	own["upgrades"] = numbers
 	own["facts"] = []
 	for name: String in numbers:
-		if name in ["cooldown", "reload"] or weapon and name in ["damage", "range"]:
+		if name in ["cooldown", "reload", "mana_cost", "mana_share"] or weapon and name in ["damage", "range"]:
 			continue
 		var n: Array = numbers[name]
 		own.facts.append({"name": name, "value": n[0], "unit": n[2] if n.size() > 2 and n[2] != "#" else "", "damage": name in BLOWS})
 	if numbers.has("cooldown"):
 		own["cooldown"] = numbers.cooldown[0]
+	if numbers.has("mana_cost"):
+		own["mana_cost"] = numbers.mana_cost[0]
 	if numbers.has("range") and not own.has("reach"):
 		own["reach"] = numbers.range[0]
 	if weapon:
@@ -44,6 +48,8 @@ static func ability(of: String, id: String, numbers: Dictionary, d: Dictionary, 
 			own.weapon["reach"] = numbers.range[0]
 			own.upgrades = numbers.merged({"reach": numbers.range})
 			own.upgrades.erase("range")
+	own["upgrades"] = own.upgrades.merged(more)
+	own.facts.append_array(d.get("facts", []))
 	if own.has("use"):
 		var fn: Callable = own.use
 		own["use"] = func(world: World, caster: Dictionary, level: int) -> void: fn.call(world.ref_trigger(caster, id, level))

@@ -60,9 +60,11 @@ static func more_charges(items: Dictionary, ability_id: String) -> int:
 	return n
 
 
-## The mana one use costs a body with these stats ("mana_cost_pct").
-static func cost_of(def: AbilityDef, stats: Dictionary) -> float:
-	return def.mana_cost * maxf(1.0 + float(stats.get("mana_cost_pct", 0.0)) / 100.0, 0.0)
+## The mana one use costs a body with these stats ("mana_cost_pct"), of a held beam one pulse. level: that of the
+## ability's "mana_cost" (`upgrades`).
+static func cost_of(def: AbilityDef, stats: Dictionary, level: int = 1) -> float:
+	return maxf(def.at("mana_cost", level, def.mana_cost), 0.0) \
+		* maxf(1.0 + float(stats.get("mana_cost_pct", 0.0)) / 100.0, 0.0)
 
 
 ## Seconds a charge takes to come back to a body with these stats ("cooldown_pct"). A weapon keeps its own pace: the
@@ -84,7 +86,8 @@ static func recharge_length(s: Array, def: AbilityDef) -> float:
 ## What using an ability would take right now, after its `can_use` and the hook "ability.check": `cancel` (it may not be
 ## used), `mana` and `cooldown`. On the server and on the owning client, which have to come to the same.
 static func check(p: Player, def: AbilityDef, stacks: int) -> Dictionary:
-	var ctx := {"world": p.world, "body": p, "ability": def.id, "stacks": stacks, "mana": cost_of(def, p.stats),
+	var ctx := {"world": p.world, "body": p, "ability": def.id, "stacks": stacks,
+		"mana": cost_of(def, p.stats, stacks if p.raised.is_empty() else p.level_of(def.id, "mana_cost")),
 		"cooldown": cooldown_of(def, p.stats, stacks if p.raised.is_empty() else p.level_of(def.id, "cooldown")),
 		"cancel": false}
 	if def.can_use.is_valid() and not def.can_use.call(p, stacks):
@@ -294,20 +297,21 @@ static func _tend_weapons(p: Player, frame: Array, quiet: bool, used: Array[Stri
 		if def.swing and PlayerMotor.carried(p.motor) and not quiet:
 			continue
 		var drawn := float(s[WeaponDef.GAUGE])
+		var full := def.charge_at(p.level_of(id, "charge_time"))
 		if quiet or def.armed and weapon_out(p.ability_state):
 			s[WeaponDef.GAUGE] = 0.0
 		elif wanted.has(index_of(id)):
 			if w.ready(s) and (drawn > 0.0 or _may_draw(p, def)):
-				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * MatchClock.speed() * p.time_rate() * p.attack_speed() / w.charge_time, 1.0)
+				s[WeaponDef.GAUGE] = minf(drawn + NetConst.PHYS_DT * MatchClock.speed() * p.time_rate() * p.attack_speed() / full, 1.0)
 		elif drawn > 0.0:
 			s[WeaponDef.GAUGE] = 0.0
 			var terms := check(p, def, p.level_of(id))
 			if terms.cancel:
 				continue
-			w.spend(s, drawn)
+			w.spend(s, drawn, full)
 			if not infinite_mana:
 				p.mana = maxf(p.mana - terms.mana, 0.0)
-			p.drawn[id] = w.charge_of(drawn) if w.kind == "throwing" else drawn
+			p.drawn[id] = w.charge_of(drawn, full) if w.kind == "throwing" else drawn
 			used.append(id)
 
 

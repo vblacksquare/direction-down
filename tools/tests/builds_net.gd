@@ -192,11 +192,13 @@ func _check_levels() -> void:
 	var id: String = experience.offer[1]
 	var copies: int = p.items[id]
 	var number := experience.number
+	# What its rarity gives.
+	var gained := StatLevels.points(experience.offer_rarities[1])
 	_check("the second is chosen", experience.pick(1), true)
 	_check("... and gone at once, a second press takes nothing", [experience.offer, experience.pick(1)], [[], false])
 	await _until(func() -> bool: return experience.number > number)
-	_check("... it has risen by one", p.items[id], copies + 1)
-	_check("... in one number, and the client is told which", p.raised.get(id, {}).values(), [1])
+	_check("... it has risen by as much as its card is rare", p.items[id], copies + gained)
+	_check("... in one number, and the client is told which", p.raised.get(id, {}).values(), [gained])
 	_check("... and the next offer is there", [experience.waiting, experience.offer.size()], [1, 3])
 	# What comes too late, or was never there, is answered with what stands.
 	number = experience.number
@@ -210,8 +212,8 @@ func _check_levels() -> void:
 	p = _world.local_player
 	experience = _world.experience
 	await _until(func() -> bool: return experience.waiting == 1 and p.hero_level == 3)
-	_check("who comes back finds his level, his ability and his cards", [p.hero_level, p.items[id], experience.offer.size()], [3, copies + 1, 3])
-	_check("... and what was raised", p.raised.get(id, {}).values(), [1])
+	_check("who comes back finds his level, his ability and his cards", [p.hero_level, p.items[id], experience.offer.size()], [3, copies + gained, 3])
+	_check("... and what was raised", p.raised.get(id, {}).values(), [gained])
 	await _check_star()
 	await _say("resume")
 

@@ -306,7 +306,7 @@ const LIST := {
 	}],
 	"Abilities": ["res://src/shared/abilities.gd", "static", {
 		"held": "Whether an ability's key is down in an input frame", "index_of": "",
-		"cost_of": "Since API 1.18: the mana a use costs a body with these stats",
+		"cost_of": "Since API 1.18: the mana a use costs a body with these stats; since API 1.32 at the `level` of the ability's `mana_cost`, if its `upgrades` name one",
 		"cooldown_of": "Since API 1.18: the seconds a charge takes to come back to it",
 		"recharge_length": "Since API 1.18: how long the recharge of an entry of `ability_state` takes",
 	}],

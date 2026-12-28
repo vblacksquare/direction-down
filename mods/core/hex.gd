@@ -8,6 +8,7 @@ const SIZE := 0.595
 ## How far behind it the camera hangs, metres: low and wide, it hides more of the way than a hero on two legs.
 const CAMERA := 4.6
 const HexFx := preload("res://src/client/hex_fx.gd")
+const CardKit := preload("card_kit.gd")
 
 ## Faster than others walk, slower than they sprint: it has no sprint and no slide.
 const PACE := 20.0
@@ -47,6 +48,16 @@ const LEAP_COOLDOWN := 4.0
 const OVERDRIVE := 30.0
 const OVERDRIVE_TIME := 2.0
 
+## The rail's mark on a body, and the blow where a leap ends; both only once raised.
+const MARK_TIME := 4.0
+const LEAP_BLOW_RADIUS := 3.0
+const LEAP_BARRIER_TIME := 3.0
+## How often a leap under way is looked at, and how long one is waited for to come down, seconds.
+const LAND_STEP := 0.05
+const LAND_WAIT := 6.0
+## The source of what holds only on a wall or a ceiling (World.set_modifier).
+const UP_THERE := "hex_up_there"
+
 const SLAM_DAMAGE := 30.0
 const SLAM_RADIUS := 5.0
 const SLAM_STUN := 1.5
@@ -57,21 +68,31 @@ const ULT_MANA := 20.0
 const ULT_COOLDOWN := 30.0
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
-## ability and its card share them. Each level is worth about one card (docs/rebalance/heroes.md). The rail, the mortar
-## and the leap have no level of cooldown: their mana runs out before the cooldown matters.
-const GUN_LEVELS := {"damage": [GUN_DAMAGE, 0.4]}
-const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 10.0]}
-const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 8.0], "radius": [MORTAR_RADIUS, 2.0, "UNIT_METRES", 11.0],
-	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 4.2]}
-const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 2.4, "UNIT_METRES", 26.4]}
-const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 15.0], "radius": [SLAM_RADIUS, 2.0, "UNIT_METRES", 11.0],
-	"stun_time": [SLAM_STUN, 0.15, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 2.0, "UNIT_SECONDS", 13.0],
-	"round_damage": [ROTARY_DAMAGE, 0.8], "cooldown": [ULT_COOLDOWN, -2.0, "UNIT_SECONDS", 18.0]}
+## ability and its card share them. A step is half a level, what the least card of a level gives (StatLevels.points): a
+## level is worth about one card (docs/rebalance/levels.md). What starts at 0 does nothing until it is raised.
+const GUN_LEVELS := {"damage": [GUN_DAMAGE, 0.2], "mana_hit": [GUN_MANA, 0.025], "through": [0.0, 7.5, "%", 60.0]}
+const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 4.5], "mana_cost": [RAIL_MANA, -0.75, "", 5.5],
+	"pierce_bonus": [0.0, 17.5, "%"], "mark": [0.0, 4.0, "%"]}
+const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 3.5], "radius": [MORTAR_RADIUS, 1.25, "UNIT_METRES", 10.0],
+	"slow_time": [MORTAR_SLOW_TIME, 0.25, "UNIT_SECONDS", 4.2], "mana_cost": [MORTAR_MANA, -1.0, "", 9.0]}
+const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 1.8, "UNIT_METRES", 25.2], "mana_cost": [LEAP_MANA, -1.0, "", 4.0],
+	"barrier": [0.0, 5.0], "blast": [0.0, 3.0]}
+const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 12.5], "radius": [SLAM_RADIUS, 1.0, "UNIT_METRES", 9.0],
+	"stun_time": [SLAM_STUN, 0.125, "UNIT_SECONDS", 3.0],
+	"round_damage": [ROTARY_DAMAGE, 0.4], "cooldown": [ULT_COOLDOWN, -1.5, "UNIT_SECONDS", 18.0]}
 const HIGH_GROUND_LEVELS := [HIGH_GROUND, 5.0, "%"]
-const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.6, "UNIT_SECONDS", 3.2]
-## Percent of speed each further copy of the grip adds, and the most copies there may be.
-const PACE_STEP := 8.0
-const MOST_GRIPS := 11
+const UP_ARMOR_LEVELS := [0.0, 2.0]
+const UP_MANA_LEVELS := [0.0, 0.2]
+const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.55, "UNIT_SECONDS", 3.1]
+## What the hot swap gives while the guns are driven: attack speed, speed; and the mana of a heavy shot.
+const HASTE_LEVELS := [OVERDRIVE, 7.5, "%"]
+const SWAP_SPEED_LEVELS := [0.0, 11.0, "%"]
+## No end of its own would let a cheap shot pay for itself; nor does more than this share of its cost come back.
+const SHOT_MANA_LEVELS := [0.0, 0.5, "", 3.0]
+const SHOT_MANA_MOST := 0.5
+## Percent of speed each further copy of the grip adds, and how many of them do: the speed has to have an end.
+const PACE_STEP := 7.0
+const PACE_STEPS := 20
 
 const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)
@@ -83,6 +104,10 @@ var api: ModApi
 var star: Object
 ## Everything it looks like: hex_fx.gd.
 var looks := HexFx.new()
+## Whether any rail of this session has marked a body: until then no blow asks for it.
+var _marks := false
+## The latest leap of each player that owes a blow: a new one in the air takes the place of the old.
+var _leaps := {}
 
 
 func _init(p_api: ModApi) -> void:
@@ -90,7 +115,10 @@ func _init(p_api: ModApi) -> void:
 
 
 func register() -> void:
-	api.effect({"id": "overdrive", "color": STEEL, "priority": 4, "duration": OVERDRIVE_TIME, "attack_speed_pct": OVERDRIVE})
+	# What it gives goes by the level (_on_stats). The stat of 0 has the stats computed anew as it comes and goes.
+	api.effect({"id": "overdrive", "color": STEEL, "priority": 4, "duration": OVERDRIVE_TIME, "buff": true,
+		"stats": {"surface_walk": 0.0}})
+	api.effect({"id": "hex_mark", "color": LIGHT, "priority": 3, "duration": MARK_TIME, "tint": 0.3, "buff": false})
 	api.effect({"id": "rotary", "color": LIGHT, "priority": 6, "duration": ROTARY_TIME, "buff": true})
 	api.projectile({"id": "mortar_shell", "speed": 25.0, "gravity": MORTAR_GRAVITY, "radius": 0.22, "life": 6.0,
 		"damage_type": "physical", "effect": "slow", "effect_stacks": MORTAR_SLOW, "effect_duration": MORTAR_SLOW_TIME,
@@ -107,6 +135,9 @@ func register() -> void:
 			"rail_shot": MODEL + "_turret_rail.glb", "mortar_shot": MODEL + "_turret_mortar.glb",
 			"overrun": MODEL + "_turret_rotary.glb"}}})
 	api.on("damage.before", _on_damage_before)
+	api.on("stats.compute", _on_stats)
+	api.on("items.changed", _on_items)
+	api.on("player.died", _on_died)
 	api.on("enemy.killed", _on_kill, RunFacts.EARLY)  # before a handler that may end the run
 
 
@@ -115,11 +146,12 @@ func _register_abilities() -> void:
 		"upgrades": GUN_LEVELS,
 		"reach": GUN_REACH, "color": STEEL, "use": _use_guns, "play": _play_guns, "preview": "attack", "sound": "hex_shot",
 		"facts": [{"name": "damage", "value": GUN_DAMAGE}, {"name": "range", "value": GUN_REACH, "unit": "UNIT_METRES"},
-			{"name": "mana_hit", "value": GUN_MANA}]})
+			{"name": "mana_hit", "value": GUN_MANA}, {"name": "through", "value": 0.0, "unit": "%"}]})
 	api.ability({"id": "rail_shot", "bind": "mouse_right", "mana_cost": RAIL_MANA, "cooldown": RAIL_COOLDOWN,
 		"upgrades": RAIL_LEVELS,
 		"reach": RAIL_REACH, "color": LIGHT, "use": _use_rail, "play": _play_rail, "preview": "cast", "sound": "hex_rail",
-		"facts": [{"name": "damage", "value": RAIL_DAMAGE}, {"name": "range", "value": RAIL_REACH, "unit": "UNIT_METRES"}]})
+		"facts": [{"name": "damage", "value": RAIL_DAMAGE}, {"name": "range", "value": RAIL_REACH, "unit": "UNIT_METRES"},
+			{"name": "pierce_bonus", "value": 0.0, "unit": "%"}, {"name": "mark", "value": 0.0, "unit": "%"}]})
 	api.ability({"id": "mortar_shot", "bind": "C", "mana_cost": MORTAR_MANA, "cooldown": MORTAR_COOLDOWN,
 		"reach": MORTAR_REACH, "zone": MORTAR_RADIUS, "color": LIGHT, "effects": {"slow": MORTAR_SLOW},
 		"upgrades": MORTAR_LEVELS,
@@ -129,8 +161,10 @@ func _register_abilities() -> void:
 			{"name": "range", "value": MORTAR_REACH, "unit": "UNIT_METRES"},
 			{"name": "slow_time", "value": MORTAR_SLOW_TIME, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "wall_leap", "movement": true, "bind": "Q", "mana_cost": LEAP_MANA, "cooldown": LEAP_COOLDOWN,
-		"upgrades": LEAP_LEVELS, "color": STEEL, "predict": _predict_leap, "play": _play_leap, "sound": "hex_leap",
-		"facts": [{"name": "distance", "value": LEAP_SPEED * LEAP_TIME, "unit": "UNIT_METRES"}]})
+		"upgrades": LEAP_LEVELS, "color": STEEL, "predict": _predict_leap, "use": _use_leap, "play": _play_leap,
+		"sound": "hex_leap",
+		"facts": [{"name": "distance", "value": LEAP_SPEED * LEAP_TIME, "unit": "UNIT_METRES"},
+			{"name": "barrier", "value": 0.0}, {"name": "blast", "value": 0.0, "damage": true}]})
 	api.ability({"id": "overrun", "special": true, "bind": "F", "mana_cost": ULT_MANA, "cooldown": ULT_COOLDOWN,
 		"reach": SLAM_RADIUS, "color": LIGHT, "effects": {"stun": 1}, "use": _use_overrun, "play": _play_overrun,
 		"preview": "heavy", "sound": "hex_overrun", "upgrades": SLAM_LEVELS,
@@ -142,17 +176,19 @@ func _register_abilities() -> void:
 
 
 func _register_items() -> void:
-	_item("hex_guns", {"ability": "twin_guns", "values": {"damage": GUN_LEVELS.damage, "mana": GUN_MANA}})
+	_item("hex_guns", {"ability": "twin_guns", "values": {"damage": GUN_LEVELS.damage, "mana_hit": GUN_LEVELS.mana_hit}})
 	_item("hex_rail", {"ability": "rail_shot", "values": {"damage": RAIL_LEVELS.damage}})
 	_item("hex_mortar", {"ability": "mortar_shot", "values": {"damage": MORTAR_LEVELS.damage,
 		"radius": MORTAR_LEVELS.radius, "slow": [20.0 * MORTAR_SLOW, 0.0, "%"]}})
 	_item("hex_leap", {"ability": "wall_leap", "values": {"distance": LEAP_LEVELS.distance}})
 	_item("surface_grip", {"stats": {"surface_walk": 1.0, "move_speed_pct": PACE},
-		"growth": {"surface_walk": 0.0, "move_speed_pct": PACE_STEP}, "max_copies": MOST_GRIPS,
-		"values": {"speed": [PACE, PACE_STEP, "%"], "damage": HIGH_GROUND_LEVELS}})
-	_item("hot_swap", {"values": {"speed": [OVERDRIVE, 0.0, "%"], "time": OVERDRIVE_LEVELS}})
+		"growth": {"surface_walk": 0.0, "move_speed_pct": PACE_STEP}, "ends": {"move_speed_pct": PACE + PACE_STEP * PACE_STEPS},
+		"values": {"speed": [PACE, PACE_STEP, "%", PACE + PACE_STEP * PACE_STEPS], "damage": HIGH_GROUND_LEVELS, "armor_up": UP_ARMOR_LEVELS,
+			"mana_up": UP_MANA_LEVELS}, "triggers": {"tick": up_there}})
+	_item("hot_swap", {"values": {"haste": HASTE_LEVELS, "time": OVERDRIVE_LEVELS, "speed": SWAP_SPEED_LEVELS,
+		"shot_mana": SHOT_MANA_LEVELS}})
 	_item("hex_overrun", {"ability": "overrun", "values": {"damage": SLAM_LEVELS.damage, "radius": SLAM_LEVELS.radius,
-		"stun": SLAM_LEVELS.stun_time, "time": SLAM_LEVELS.time,
+		"stun": SLAM_LEVELS.stun_time, "time": [ROTARY_TIME, 0.0, "UNIT_SECONDS"],
 		"rounds": ROTARY_ROUNDS, "round": SLAM_LEVELS.round_damage}})
 
 
@@ -167,6 +203,49 @@ func _on_damage_before(ctx: Dictionary) -> void:
 	var level: int = ctx.world.ref_stacks(ctx.attacker, "surface_grip", "damage") if _hanging(ctx.world, ctx.attacker) else 0
 	if level > 0:
 		ctx.amount *= 1.0 + (Content.items.surface_grip as ItemDef).value("damage", level) / 100.0
+	if _marks:
+		ctx.amount *= 1.0 + Effects.power_on(ctx.world, ctx.target, "hex_mark")
+
+
+## Armor and mana that hold while it is on a wall or a ceiling; also for the variations of the grip (star_hex.gd).
+func up_there(t: ItemTriggers.Trigger) -> void:
+	var p: Player = t.world.players.get(t.owner.id) if t.is_player() else null
+	if p == null:
+		return
+	var own := {}
+	if SurfaceWalk.normal(p.motor) != Vector3.ZERO:
+		var armor := t.value("armor_up")
+		var mana := t.value("mana_up")
+		if armor > 0.0:
+			own["armor"] = armor
+		if mana > 0.0:
+			own["mana_regen"] = mana
+	t.world.set_modifier(t.owner, UP_THERE, own)
+
+
+## What held up there goes with the grip and with the life.
+func _on_items(ctx: Dictionary) -> void:
+	if int(ctx.after) == 0 and Content.root_of(str(ctx.item)) == "surface_grip":
+		ctx.world.set_modifier(ctx.player, UP_THERE, {})
+
+
+func _on_died(ctx: Dictionary) -> void:
+	ctx.world.set_modifier(ctx.player, UP_THERE, {})
+
+
+## While the hot swap drives it: the attack speed and the speed of its level, on the server and in the prediction.
+func _on_stats(ctx: Dictionary) -> void:
+	if ctx.enemy or ctx.world == null or ctx.body.get("kind") != "player":
+		return
+	var p: Player = ctx.world.players.get(ctx.body.id)
+	if p == null or not p.effects.has(Effects.index_of("overdrive")):
+		return
+	var own := p.variation_of("hot_swap")
+	if own == "":
+		return
+	var def: ItemDef = Content.items[own]
+	ctx.stats["attack_speed_pct"] = float(ctx.stats.get("attack_speed_pct", 0.0)) + def.value("haste", p.item_level(own, "haste"))
+	ctx.stats["move_speed_pct"] = float(ctx.stats.get("move_speed_pct", 0.0)) + def.value("speed", p.item_level(own, "speed"))
 
 
 ## Server: whether it is the machine, on a wall or a ceiling.
@@ -186,12 +265,32 @@ func _on_kill(ctx: Dictionary) -> void:
 ## A heavy turret, the one of the item `shot`, fires: the guns come back faster. Told before it strikes.
 func _swapped(world: World, caster: Dictionary, shot: String) -> void:
 	var own := world.ref_variation(caster, "hot_swap")
-	if own not in ["", "hot_swap"]:
-		star.swapped(world, caster, own, shot)
+	if own == "":
 		return
-	var level := world.ref_stacks(caster, "hot_swap", "time")
-	if level > 0:
-		Effects.apply(world, caster, caster, "overdrive", (Content.items.hot_swap as ItemDef).value("time", level), 1.0, 1, "hot_swap")
+	# A shot that goes off again by itself gives no mana.
+	var mana := _swap_value(world, caster, own, "shot_mana")
+	if mana > 0.0 and not caster.has("share"):
+		world.restore_mana(caster, minf(mana, _shot_cost(world, caster, shot) * SHOT_MANA_MOST))
+	if own != "hot_swap":
+		star.swapped(world, caster, own, shot)
+	var time := _swap_value(world, caster, own, "time")
+	if time > 0.0 and (_swap_value(world, caster, own, "haste") > 0.0 or _swap_value(world, caster, own, "speed") > 0.0):
+		Effects.apply(world, caster, caster, "overdrive", time, 1.0, 1, own)
+
+
+## What a shot of this heavy turret costs this player.
+func _shot_cost(world: World, caster: Dictionary, shot: String) -> float:
+	var p: Player = world.players.get(caster.id)
+	var item: ItemDef = Content.items.get(p.variation_of(shot)) if p else null
+	if item == null:
+		return 0.0
+	var def: AbilityDef = Content.abilities[item.ability]
+	return Abilities.cost_of(def, p.stats, p.level_of(def.id, "mana_cost"))
+
+
+## A number of the hot swap in this body's hands, at its level; 0 if it has none of that name.
+func _swap_value(world: World, caster: Dictionary, own: String, what: String) -> float:
+	return (Content.items[own] as ItemDef).value(what, world.ref_stacks(caster, own, what))
 
 
 func _rotary_up(p: Player) -> bool:
@@ -201,12 +300,14 @@ func _rotary_up(p: Player) -> bool:
 # --- Guns --------------------------------------------------------------------
 
 func _use_guns(world: World, caster: Dictionary, level: int) -> void:
+	var mana := _number("twin_guns", "mana_hit", world.stat_level(caster, "twin_guns", "mana_hit", level))
 	if Effects.stacks(world, caster, "rotary") == 0:
-		_shoot(world, caster, _number("twin_guns", "damage", world.stat_level(caster, "twin_guns", "damage", level)), false)
+		_shoot(world, caster, _number("twin_guns", "damage", world.stat_level(caster, "twin_guns", "damage", level)), false, mana,
+			_number("twin_guns", "through", world.stat_level(caster, "twin_guns", "through", level)) / 100.0)
 		return
 	var damage := _number("overrun", "round_damage", world.ref_level(caster, "overrun", "round_damage"))
 	for i in ROTARY_ROUNDS:
-		world.after(GUN_COOLDOWN * i / ROTARY_ROUNDS, _shoot.bind(world, caster, damage, true))
+		world.after(GUN_COOLDOWN * i / ROTARY_ROUNDS, _shoot.bind(world, caster, damage, true, mana))
 
 
 ## What a number of an ability is at this level.
@@ -214,7 +315,8 @@ static func _number(ability: String, what: String, level: int) -> float:
 	return (Content.abilities[ability] as AbilityDef).upgrade(what, level)
 
 
-func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool) -> void:
+## through: the share of the damage that goes on to those behind.
+func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool, mana: float, through := 0.0) -> void:
 	if not world.ref_alive(caster):
 		return
 	world.counters.shots += 1
@@ -229,7 +331,23 @@ func _shoot(world: World, caster: Dictionary, damage: float, rotary: bool) -> vo
 		Effects.apply(world, caster, hit.body, "armor_break", -1.0, 1.0, 1, "hex_overrun")
 	Combat.deal(world, caster, hit.body, damage, "physical", GUN_PROC if not rotary else GUN_PROC / ROTARY_ROUNDS,
 		{"source": "hex_overrun" if rotary else "hex_guns"})
-	world.restore_mana(caster, GUN_MANA if not rotary else GUN_MANA / ROTARY_ROUNDS)
+	world.restore_mana(caster, mana if not rotary else mana / ROTARY_ROUNDS)
+	if through > 0.0:
+		pierce(world, caster, aim.origin, aim.dir, GUN_REACH, hit.body, aim.origin.distance_to(hit.position), damage * through,
+			"hex_guns")
+
+
+## The shot goes on to the enemies behind `first`, which is `near` metres along it, up to a wall or `reach`. It sets
+## nothing off.
+func pierce(world: World, caster: Dictionary, from: Vector3, way: Vector3, reach: float, first: Dictionary, near: float,
+		damage: float, source: String) -> void:
+	var far := from.distance_to(CardKit.flight_end(world, from, way, reach))
+	var e := world.enemies
+	for i in e.size:
+		if e.alive[i] == 0 or e.spared(i) or first.kind == "enemy" and first.id == i:
+			continue
+		if EnemyBody.along(from, way, far, e.pos[i], e.height_of(i), e.radius_of(i)) > near:
+			Combat.deal(world, caster, {"kind": "enemy", "id": i}, damage, "physical", 0.0, {"source": source})
 
 
 func _play_guns(p: Player) -> void:
@@ -294,8 +412,25 @@ func _use_rail(world: World, caster: Dictionary, level: int) -> void:
 		if hits.size() >= LINE:
 			api.count(caster.id, "core:hex_rail_line")
 		_swapped(world, caster, "hex_rail")
+		var damage := _number("rail_shot", "damage", world.stat_level(caster, "rail_shot", "damage", level))
+		var bonus := _number("rail_shot", "pierce_bonus", world.stat_level(caster, "rail_shot", "pierce_bonus", level)) / 100.0
+		var marked := _number("rail_shot", "mark", world.stat_level(caster, "rail_shot", "mark", level)) / 100.0
+		if bonus > 0.0:  # the bonus counts from the nearest
+			hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return (world.ref_pos(a) - from).dot(way) < (world.ref_pos(b) - from).dot(way))
+		var gone := 0
 		for body in hits:
-			Combat.deal(world, caster, body, _number("rail_shot", "damage", world.stat_level(caster, "rail_shot", "damage", level)), "physical", 1.0, {"source": "hex_rail"}))
+			if Combat.deal(world, caster, body, damage * (1.0 + bonus * gone), "physical", 1.0, {"source": "hex_rail"}).is_empty():
+				continue
+			gone += 1
+			if marked > 0.0:
+				mark(world, caster, body, marked, "hex_rail"))
+
+
+## Everything deals `share` more to the body for a while. It does not add up: the stronger mark stands.
+func mark(world: World, caster: Dictionary, body: Dictionary, share: float, item: String) -> void:
+	if Effects.apply(world, caster, body, "hex_mark", -1.0, share, 1, item):
+		_marks = true
 
 
 func _play_rail(p: Player) -> void:
@@ -433,6 +568,32 @@ func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, level: i
 		_number("wall_leap", "distance", Abilities.predicted_level("wall_leap", "distance", level)) / LEAP_SPEED)
 
 
+## Server: the shield of a leap, and the blow where it ends.
+func _use_leap(world: World, caster: Dictionary, level: int) -> void:
+	var shield := _number("wall_leap", "barrier", world.stat_level(caster, "wall_leap", "barrier", level))
+	if shield > 0.0:
+		# One leap's shield and no more: the next fills it up. One that finds no room adds nothing and renews nothing.
+		var room := shield - Barriers.amount(world, caster, "any")
+		if room > 0.0:
+			Barriers.add(world, caster, room, "any", LEAP_BARRIER_TIME)
+	var blow := _number("wall_leap", "blast", world.stat_level(caster, "wall_leap", "blast", level))
+	if blow > 0.0:
+		_leaps[caster.id] = int(_leaps.get(caster.id, 0)) + 1
+		_land(world, caster, blow, LAND_WAIT, _leaps[caster.id])
+
+
+## The blow goes off once, when the leap has come to a surface: a wall, a ceiling or the ground. One blow a landing.
+func _land(world: World, caster: Dictionary, damage: float, wait: float, leap: int) -> void:
+	var p: Player = world.players.get(caster.id)
+	if p == null or not p.alive or _leaps.get(caster.id) != leap:
+		return
+	if SurfaceWalk.leaping(p.motor) or not p.motor.grounded and SurfaceWalk.normal(p.motor) == Vector3.ZERO:
+		if wait > 0.0:
+			world.after(LAND_STEP, _land.bind(world, caster, damage, wait - LAND_STEP, leap))
+		return
+	world.projectiles.explode(caster, true, p.middle(), LEAP_BLOW_RADIUS, damage, "physical", 0.0, STEEL)
+
+
 ## The legs press down as it goes; the dust, sparks and smear are the rig's to see (src/client/hex_fx.gd).
 func _play_leap(p: Player) -> void:
 	if p.rig:
@@ -448,14 +609,14 @@ func _use_overrun(world: World, caster: Dictionary, level: int) -> void:
 		for body in world.projectiles.explode(caster, true, p.middle(), _number("overrun", "radius", world.stat_level(caster, "overrun", "radius", level)),
 				_number("overrun", "damage", world.stat_level(caster, "overrun", "damage", level)), "physical", 0.0, LIGHT, "hex_overrun_burst"):
 			Effects.apply(world, caster, body, "stun", _number("overrun", "stun_time", world.stat_level(caster, "overrun", "stun_time", level)), 1.0, 1, "hex_overrun")
-		Effects.apply(world, caster, caster, "rotary", _number("overrun", "time", world.stat_level(caster, "overrun", "time", level)), 1.0, 1, "hex_overrun"))
+		Effects.apply(world, caster, caster, "rotary", ROTARY_TIME, 1.0, 1, "hex_overrun"))
 
 
 func _play_overrun(p: Player) -> void:
 	var radius := _number("overrun", "radius", p.level_of("overrun", "radius"))
 	if p.rig:
 		p.rig.slam("overrun")
-		p.rig.spin_for = _number("overrun", "time", p.level_of("overrun", "time")) + WalkerRig.SLAM_AT
+		p.rig.spin_for = ROTARY_TIME + WalkerRig.SLAM_AT
 	_later(p, WalkerRig.SLAM_AT, func() -> void:
 		var up := SurfaceWalk.normal(p.motor)
 		if up == Vector3.ZERO:

@@ -356,7 +356,8 @@ func _check_levels() -> void:
 		"Прыжок 1", "Скольжение 1", "Стрейф 1"])
 	var over := func(id: String) -> Dictionary: return hud.tip_at(hud._slots[id].get_global_rect().get_center())
 	_check("over the strafe: further and sooner", Array(over.call("dash").get("upgrades", [])),
-		["Дальность рывка: 5.4 м → 6 м (+0.6 м за уровень)", "Перезарядка: 3 с → 2.8 с (-0.2 с за уровень)"])
+		["Дальность рывка: 5.4 м → 6.9 м (+1.5 м за уровень)", "Расход маны: 10 → 9 (-1 за уровень)",
+		"Барьер после рывка: 0 → 5 (+5 за уровень)", "Скорость после рывка: 0% → 17.5% (+17.5% за уровень)"])
 	var entry: Control = hud._sheet._headlines.get_child(0)
 	_check("over an entry of the sheet: its tip", hud.tip_at(entry.get_global_rect().get_center()), hud._sheet._tips[entry].call())
 	_check("over nothing: none", hud.tip_at(Vector2(2, 2)), {})

@@ -1,12 +1,30 @@
 # Upgrades by level: three to five for every ability
 
-A proposal of 28 December 2026, not in the code yet. The author asked for at least three to five upgrades of every active and
-passive ability, and for what each of them gives. Prices are those of [balance-units.md](../balance-units.md): 1 is a white
-card, 150 damage a minute. Everything is arithmetic, nothing was run.
+Proposed on 28 December 2026 and now in the code: only counted, nothing run, not played. The author asked for at least
+three to five upgrades of every active and passive ability, and for what each of them gives. Prices are those of
+[balance-units.md](../balance-units.md): 1 is a white card, 150 damage a minute. Everything is arithmetic.
 
-The aim: **one upgrade is worth about one white card**, whichever of them comes up. In brackets is the number now;
-"new" is an upgrade the ability does not have today. Several values are those of the first, second, third level: a mana
-cost or a cooldown is worth more each time, a radius less, so these end soon.
+The aim: **one upgrade is worth about one white card**, whichever of them comes up. In brackets is the number an ability
+begins with; "new" is an upgrade it did not have before. Several values are those of the first, second, third level: a
+mana cost or a cooldown is worth more each time, a radius less, so these end soon.
+
+## Rarities
+
+The system the upgrades go into. "A level" in the tables is worth about one
+card, 1; in the code it is two points, and a point is one copy of the item.
+
+| Card | Worth | Points | Odds |
+|---|---|---|---|
+| Common (white) | 0.5 | 1 | 75% |
+| Uncommon (green) | 1 | 2 | 20% |
+| Epic | 2 | 4 | 4% |
+| Legendary (red) | 5 | 10 | 1% |
+
+Each of the three cards rolls its own, and one card is taken: the better of three is worth 1.02 on average, so a level
+is still worth about one card. So a step in a hero file is **half** of "A level" here and "Ends at" stays as it is. No
+inborn item of the three has a limit of copies: what has to stop has an end of its own. Odds and points are the rules
+`upgrade_<rarity>_weight` and `upgrade_<rarity>_points`. An upgrade is offered in a rarity only if all its points
+count: none past its end, and a whole number moves (a step of half a jump is never a common card from an odd level).
 
 ## Navij
 
@@ -40,14 +58,14 @@ cost or a cooldown is worth more each time, a radius less, so these end soon.
 | Dash | distance | +3 m (5.4) | 11.4 m | 0.79 | 11 dashes a minute, 0.55 m/s |
 | Dash | mana cost, new | -2 (10) | 4 | 0.93 | 22 mana a minute |
 | Dash | shield, new | +10 for 3 s (0) | none | 0.92 | 110 health a minute, half of it used |
-| Dash | speed after it, new | +35% for 2 s (0) | none | 0.92 | 22 s of the minute |
+| Dash | speed after it, new | +35% for 2 s (0) | +175% | 0.92 | 22 s of the minute |
 | Sprint | speed | +10% (50) | 100% | 1.07 | 0.75 m/s |
 | Sprint | armor on the run, new | +6 (0) | none | 0.90 | running 60% of the time |
 | Sprint | mana on the run, new | +0.8/s (0) | none | 0.96 | running 60% of the time |
 | Jump | height | +1.2 m (1.5) | 6.3 m | 1.00 | 1.2 m is a card |
 | Jump | jump in the air, new | +1 (0) | 2 | 1.25 | 1.5 m once more |
 | Jump | speed in the air, new | +35% (0) | 105% | 1.00 | in the air 40% of the time |
-| Slide | duration | +70% (0) | none | 0.91 | as before, 0.52 for 40% |
+| Slide | duration | +70% (0) | +350% | 0.91 | as before, 0.52 for 40% |
 | Slide | speed, new | +1.5 m/s (9) | 16.5 m/s | 0.89 | 1.2 s of every 2.9 s |
 | Slide | armor in it, new | +10 (0) | none | 1.03 | 1.2 s of every 2.9 s |
 
@@ -75,7 +93,7 @@ cost or a cooldown is worth more each time, a radius less, so these end soon.
 | Field | slow of the shots, new | +5% (50) | 75% | 0.90 | a tenth of 9 |
 | Field | damage of the shots, new | -30% (0) | 60% | 0.71, 1.01 | half of the damage comes from shots; as health |
 | Flight | mana regeneration | +0.5/s (3) | none | 1.00 | 30 mana, 2.5 s of the beam |
-| Flight | speed | +0.7 m/s (6) | none | 1.00 | a card |
+| Flight | speed | +0.7 m/s (6) | 13 m/s | 1.00 | a card |
 | Flight | armor, new | +4 (0) | none | 1.00 | a card |
 | Flight | full mana, new | +12 (50) | none | 0.99 | 0.6 as mana, 0.4 in the beam |
 | Sea of blood | burning | +8% (80) | none | 1.01 | 1.26 for 10%, as before |
@@ -113,13 +131,13 @@ cost or a cooldown is worth more each time, a radius less, so these end soon.
 | Ultimate | round damage | +0.8 (2) | none | 0.96 | as before |
 | Ultimate | cooldown | -3 s (30) | 18 s | 1.03, 1.29, 1.66, 2.21 | more casts |
 | Walls | damage up there | +10% (5) | none | 1.00 | a card, if it is always up there |
-| Walls | speed | +14% (20) | none | 1.00 | a card |
+| Walls | speed | +14% (20) | 160% | 1.00 | a card |
 | Walls | armor up there, new | +4 (0) | none | 1.00 | a card, if it is always up there |
 | Walls | mana up there, new | +0.4/s (0) | none | 1.23 | 24 mana a minute |
 | Overdrive | time | +1.1 s (2) | 3.1 s | 0.99 | 18 heavy shots a minute, 3 cards |
 | Overdrive | attack speed, new | +15% (30) | none | 0.90 | 36 s of the minute |
 | Overdrive | speed, new | +22% (0) | none | 0.94 | 36 s of the minute |
-| Overdrive | mana for a heavy shot, new | +1 (0) | none | 0.92 | 18 mana a minute |
+| Overdrive | mana for a heavy shot, new | +1 (0) | 3, half the shot's cost | 0.92 | 18 mana a minute |
 
 ## Assumptions
 

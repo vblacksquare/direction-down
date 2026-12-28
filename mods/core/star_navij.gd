@@ -4,6 +4,7 @@ extends RefCounted
 
 const CardKit := preload("card_kit.gd")
 const Star := preload("star_tools.gd")
+const InnatePack := preload("innate_pack.gd")
 const Trigger := ItemTriggers.Trigger
 
 const GHOST := Color(0.35, 0.85, 1.0)
@@ -13,9 +14,17 @@ const FIRE := Color(1.0, 0.45, 0.1)
 const BLOOD := Color(0.85, 0.08, 0.12)
 
 const SPEAR_MANA := 6.0
+## The level of it (main.gd SPEAR_HIT_MANA_LEVELS), for the spears that keep it.
+const MANA_HIT := {"upgrades": {"mana_hit": [SPEAR_MANA, 0.625]}, "facts": [{"name": "mana_hit", "value": SPEAR_MANA}]}
+## What every strafe keeps of its levels besides the distance (InnatePack.DASH_UPGRADES).
+const DASH_KEPT := {"upgrades": InnatePack.DASH_UPGRADES, "facts": [{"name": "dash_shield", "value": 0.0},
+	{"name": "dash_speed", "value": 0.0, "unit": "%"}]}
+const GRASP_KEPT := {"upgrades": {"mana_cost": InnatePack.GRASP_MANA_LEVELS}}
 ## Whom the ghost army and the hand out of the ground raise when nobody of note has died yet.
 const SERVANT := "spider"
 const MARKS := 3
+## More damage to those a working of ghostliness has marked, percent: nothing until raised.
+const MARKED_SHARE := [0.0, 1.5, "%", 9.0]
 ## A step this long after the last one is a step of the same run, metres a second and up.
 const RUNNING := 6.0
 const GLIDE := 2.4
@@ -45,33 +54,36 @@ func _spear() -> void:
 	# It crawls through the air, and whoever comes near is shot at; stuck in the ground it goes on until it is called back.
 	api.projectile({"id": "spear_sentry", "speed": 9.0, "gravity": 0.0, "radius": 0.35, "life": 6.0, "damage_type": "physical",
 		"color": GHOST, "hit_sound": "spear_hit"})
-	Star.ability("spear", "spear_sentry", {"damage": [40.0, 8.0], "shot": [9.0, 1.0], "radius": [13.0, 0.0, "UNIT_METRES", 22.0],
-		"reload": [4.5, -0.3, "UNIT_SECONDS", 3.0]},
-		{"color": GHOST, "use": _spear_sentry, "weapon": {"projectile": "spear_sentry", "charge_time": 0.0, "on_hit": _feed}})
+	Star.ability("spear", "spear_sentry", {"damage": [40.0, 4.0], "shot": [9.0, 0.5], "radius": [13.0, 0.0, "UNIT_METRES", 22.0],
+		"reload": [4.5, -0.15, "UNIT_SECONDS", 3.0]},
+		{"color": GHOST, "use": _spear_sentry, "weapon": {"projectile": "spear_sentry", "charge_time": 0.0, "on_hit": _feed}}
+			.merged(MANA_HIT))
 	# Light spears of ghost light in a fan, one swing after another: nothing to call back.
 	api.projectile({"id": "ghost_spear", "speed": 42.0, "gravity": 0.0, "radius": 0.22, "life": 0.9, "damage_type": "physical",
 		"color": GHOST, "hit_sound": "hit", "glow": 5.0})
-	Star.ability("spear", "spear_storm", {"damage": [6.0, 0.5], "count": [5.0, 0.5, "#", 11.0], "cooldown": [0.9, -0.03, "UNIT_SECONDS", 0.55]},
+	Star.ability("spear", "spear_storm", {"damage": [6.0, 0.25], "count": [5.0, 0.25, "#", 11.0], "cooldown": [0.9, -0.015, "UNIT_SECONDS", 0.55]},
 		{"weapon": null, "attack": true, "hold": true, "color": GHOST, "use": _spear_storm, "play": _swing})
 	# A harpoon: what it hits is torn to him; what is too heavy tears him to itself.
 	api.projectile({"id": "spear_harpoon", "speed": 60.0, "gravity": 0.0, "radius": 0.35, "life": 1.0, "damage_type": "physical",
 		"color": GOLD, "hit_sound": "spear_hit"})
-	Star.ability("spear", "spear_tether", {"damage": [50.0, 6.0], "radius": [3.0, 0.0, "UNIT_METRES", 6.0], "stun_time": [1.0, 0.0, "UNIT_SECONDS", 2.0],
-		"reload": [2.6, -0.1, "UNIT_SECONDS", 1.8]},
-		{"weapon": {"projectile": "spear_harpoon", "charge_time": 0.0, "knock": 0.0, "lift": 0.0, "on_hit": _harpoon}})
+	Star.ability("spear", "spear_tether", {"damage": [50.0, 3.0], "radius": [3.0, 0.0, "UNIT_METRES", 6.0], "stun_time": [1.0, 0.0, "UNIT_SECONDS", 2.0],
+		"reload": [2.6, -0.05, "UNIT_SECONDS", 1.8]},
+		{"weapon": {"projectile": "spear_harpoon", "charge_time": 0.0, "knock": 0.0, "lift": 0.0, "on_hit": _harpoon}}
+			.merged(MANA_HIT))
 	# Thrown at the sky, it comes down as many.
-	Star.ability("spear", "spear_rain", {"damage": [10.0, 1.0], "count": [4.0, 1.0, "#", 18.0], "radius": [2.3, 0.0, "UNIT_METRES", 7.0],
-		"cooldown": [2.2, -0.08, "UNIT_SECONDS", 1.4]},
+	Star.ability("spear", "spear_rain", {"damage": [10.0, 0.5], "count": [4.0, 0.5, "#", 18.0], "radius": [2.3, 0.0, "UNIT_METRES", 7.0],
+		"cooldown": [2.2, -0.04, "UNIT_SECONDS", 1.4]},
 		{"weapon": null, "attack": true, "hold": true, "reach": 60.0, "use": _spear_rain, "play": _swing_hard})
 	# Each click sets one more spear circling round him; the click at a full wheel throws them all.
-	Star.ability("spear", "spear_orbit", {"damage": [1.0, 0.2], "blast": [18.0, 3.0], "count": [4.0, 0.4, "#", 8.0],
+	Star.ability("spear", "spear_orbit", {"damage": [1.0, 0.1], "blast": [18.0, 1.5], "count": [4.0, 0.25, "#", 8.0],
 		"time": [10.0, 0.0, "UNIT_SECONDS", 15.0], "cooldown": [0.8, 0.0, "UNIT_SECONDS"]},
 		{"weapon": null, "attack": true, "hold": true, "color": GHOST, "use": _spear_orbit, "play": _swing})
 
 
 func _feed(world: World, caster: Dictionary, body: Dictionary, _hit: Dictionary) -> void:
 	if body.kind == "enemy":
-		world.restore_mana(caster, SPEAR_MANA)
+		var spear: AbilityDef = Content.abilities.get(world.ref_variation(caster, "spear"))
+		world.restore_mana(caster, spear.at("mana_hit", world.ref_level(caster, spear.id, "mana_hit"), SPEAR_MANA) if spear else SPEAR_MANA)
 
 
 func _swing(p: Player) -> void:
@@ -187,21 +199,21 @@ func _spear_orbit(t: Trigger) -> void:
 
 func _hand() -> void:
 	# A slow ball of lightning that goes through everything and strikes whom it passes.
-	Star.ability("ghost_hand", "hand_orb", {"shot": [16.0, 2.0], "radius": [7.0, 0.4, "UNIT_METRES", 12.0], "count": [3.0, 0.34, "#", 7.0],
-		"cooldown": [1.6, 0.0, "UNIT_SECONDS", 1.0]}, {"mana_cost": 14.0, "use": _hand_orb, "play": _cast})
+	Star.ability("ghost_hand", "hand_orb", {"shot": [16.0, 1.0], "radius": [7.0, 0.2, "UNIT_METRES", 12.0], "count": [3.0, 0.25, "#", 7.0],
+		"cooldown": [1.6, 0.0, "UNIT_SECONDS", 1.0]}, {"mana_cost": 14.0, "upgrades": _cheaper(14.0), "use": _hand_orb, "play": _cast})
 	# Life drawn out of one body for as long as the hand is held out.
-	Star.ability("ghost_hand", "hand_drain", {"damage": [14.0, 1.8], "heal": [1.6, 0.5], "range": [22.0, 0.0, "UNIT_METRES", 32.0], "cooldown": [0.18, 0.0, "UNIT_SECONDS"]},
-		{"mana_cost": 1.6, "use": _hand_drain, "play": _cast, "sound": ""})
+	Star.ability("ghost_hand", "hand_drain", {"damage": [14.0, 0.9], "heal": [1.6, 0.25], "range": [22.0, 0.0, "UNIT_METRES", 32.0], "cooldown": [0.18, 0.0, "UNIT_SECONDS"]},
+		{"mana_cost": 1.6, "upgrades": _cheaper(1.6), "use": _hand_drain, "play": _cast, "sound": ""})
 	# Hands that lie in wait under the ground.
-	Star.ability("ghost_hand", "hand_mine", {"damage": [25.0, 6.0], "radius": [2.5, 0.5, "UNIT_METRES", 5.5], "stun_time": [1.5, 0.0, "UNIT_SECONDS", 3.0],
-		"count": [5.0, 0.0, "#", 10.0], "cooldown": [1.0, 0.0, "UNIT_SECONDS", 0.6]}, {"mana_cost": 10.0, "use": _hand_mine, "play": _cast})
+	Star.ability("ghost_hand", "hand_mine", {"damage": [25.0, 3.0], "radius": [2.5, 0.25, "UNIT_METRES", 5.5], "stun_time": [1.5, 0.0, "UNIT_SECONDS", 3.0],
+		"count": [5.0, 0.0, "#", 10.0], "cooldown": [1.0, 0.0, "UNIT_SECONDS", 0.6]}, {"mana_cost": 10.0, "upgrades": _cheaper(10.0), "use": _hand_mine, "play": _cast})
 	# A cloud over a place, that strikes whoever is under it.
-	Star.ability("ghost_hand", "hand_storm", {"shot": [17.0, 2.0], "radius": [7.0, 0.0, "UNIT_METRES", 12.0], "time": [5.0, 0.3, "UNIT_SECONDS", 8.0],
-		"cooldown": [4.0, 0.0, "UNIT_SECONDS", 2.5]}, {"mana_cost": 20.0, "use": _hand_storm, "play": _cast})
+	Star.ability("ghost_hand", "hand_storm", {"shot": [17.0, 1.0], "radius": [7.0, 0.0, "UNIT_METRES", 12.0], "time": [5.0, 0.15, "UNIT_SECONDS", 8.0],
+		"cooldown": [4.0, 0.0, "UNIT_SECONDS", 2.5]}, {"mana_cost": 20.0, "upgrades": _cheaper(20.0), "use": _hand_storm, "play": _cast})
 	# Enemies bound to one another: what hurts one hurts them all.
-	Star.ability("ghost_hand", "hand_leash", {"damage": [40.0, 4.0], "share": [40.0, 10.0, "%", 90.0], "count": [5.0, 0.5, "#", 10.0],
+	Star.ability("ghost_hand", "hand_leash", {"damage": [40.0, 2.0], "share": [40.0, 5.0, "%", 90.0], "count": [5.0, 0.25, "#", 10.0],
 		"time": [6.0, 0.0, "UNIT_SECONDS", 10.0], "cooldown": [2.5, 0.0, "UNIT_SECONDS", 1.5]},
-		{"mana_cost": 15.0, "use": _hand_leash, "play": _cast}, {"triggers": {"hit": _leash_hit}})
+		{"mana_cost": 15.0, "upgrades": _cheaper(15.0), "use": _hand_leash, "play": _cast}, {"triggers": {"hit": _leash_hit}})
 
 
 func _cast(p: Player) -> void:
@@ -292,24 +304,29 @@ func _leash_hit(t: Trigger) -> void:
 	t.arcs(t.world.ref_pos(t.target) if t.world.ref_alive(t.target) else t.position, others)
 
 
+## The cost of a use as its levels cheapen it: a twentieth a copy, down to three fifths.
+static func _cheaper(cost: float) -> Dictionary:
+	return {"mana_cost": [cost, snappedf(-cost * 0.05, 0.001), "", snappedf(cost * 0.6, 0.001)]}
+
+
 # --- The ghost grasp ---------------------------------------------------------
 
 func _grasp() -> void:
 	# A fist: it does not hold, it hits.
-	Star.ability("ghost_grasp", "grasp_slam", {"damage": [70.0, 10.0], "radius": [9.0, 2.0, "UNIT_METRES", 15.0], "stun_time": [1.5, 0.0, "UNIT_SECONDS", 3.0],
-		"cooldown": [14.0, -0.8, "UNIT_SECONDS", 8.0]}, {"zone": 9.0, "use": _grasp_slam, "play": _cast})
+	Star.ability("ghost_grasp", "grasp_slam", {"damage": [70.0, 5.0], "radius": [9.0, 1.0, "UNIT_METRES", 15.0], "stun_time": [1.5, 0.0, "UNIT_SECONDS", 3.0],
+		"cooldown": [14.0, -0.4, "UNIT_SECONDS", 8.0]}, {"zone": 9.0, "use": _grasp_slam, "play": _cast}.merged(GRASP_KEPT))
 	# The hand opens and there is nothing in it, and everything falls in.
-	Star.ability("ghost_grasp", "grasp_black_hole", {"shot": [8.0, 2.0], "blast": [40.0, 14.0], "radius": [13.0, 4.0, "UNIT_METRES", 25.0],
-		"time": [4.0, 0.5, "UNIT_SECONDS", 7.0], "cooldown": [22.0, -1.2, "UNIT_SECONDS", 13.0]}, {"zone": 13.0, "use": _grasp_hole, "play": _cast})
+	Star.ability("ghost_grasp", "grasp_black_hole", {"shot": [8.0, 1.0], "blast": [40.0, 7.0], "radius": [13.0, 2.0, "UNIT_METRES", 25.0],
+		"time": [4.0, 0.25, "UNIT_SECONDS", 7.0], "cooldown": [22.0, -0.6, "UNIT_SECONDS", 13.0]}, {"zone": 13.0, "use": _grasp_hole, "play": _cast}.merged(GRASP_KEPT))
 	# The dead, pulled out of the ground to fight for him.
-	Star.ability("ghost_grasp", "grasp_army", {"count": [4.0, 0.34, "#", 10.0], "time": [20.0, 1.5, "UNIT_SECONDS", 35.0], "radius": [6.0, 0.0, "UNIT_METRES"],
-		"cooldown": [30.0, -1.5, "UNIT_SECONDS", 18.0]}, {"zone": 6.0, "use": _grasp_army, "play": _cast}, {"triggers": {"kill": _army_kill}})
+	Star.ability("ghost_grasp", "grasp_army", {"count": [4.0, 0.25, "#", 10.0], "time": [20.0, 0.75, "UNIT_SECONDS", 35.0], "radius": [6.0, 0.0, "UNIT_METRES"],
+		"cooldown": [30.0, -0.75, "UNIT_SECONDS", 18.0]}, {"zone": 6.0, "use": _grasp_army, "play": _cast}.merged(GRASP_KEPT), {"triggers": {"kill": _army_kill}})
 	# He takes a handful of them and throws it where he looks.
-	Star.ability("ghost_grasp", "grasp_throw", {"damage": [70.0, 10.0], "radius": [10.0, 2.0, "UNIT_METRES", 16.0], "count": [10.0, 1.0, "#", 24.0],
-		"cooldown": [12.0, -0.6, "UNIT_SECONDS", 7.0]}, {"zone": 0.0, "reach": 40.0, "use": _grasp_throw, "play": _cast})
+	Star.ability("ghost_grasp", "grasp_throw", {"damage": [70.0, 5.0], "radius": [10.0, 1.0, "UNIT_METRES", 16.0], "count": [10.0, 0.5, "#", 24.0],
+		"cooldown": [12.0, -0.3, "UNIT_SECONDS", 7.0]}, {"zone": 0.0, "reach": 40.0, "use": _grasp_throw, "play": _cast}.merged(GRASP_KEPT))
 	# The strongest of them has the hand inside his head.
-	Star.ability("ghost_grasp", "grasp_possess", {"time": [18.0, 3.0, "UNIT_SECONDS", 35.0], "radius": [8.0, 4.0, "UNIT_METRES", 20.0], "count": [1.0, 0.25, "#", 4.0],
-		"stun_time": [1.5, 0.0, "UNIT_SECONDS", 3.0], "cooldown": [20.0, -1.0, "UNIT_SECONDS", 12.0]}, {"zone": 8.0, "use": _grasp_possess, "play": _cast})
+	Star.ability("ghost_grasp", "grasp_possess", {"time": [18.0, 1.5, "UNIT_SECONDS", 35.0], "radius": [8.0, 2.0, "UNIT_METRES", 20.0], "count": [1.0, 0.25, "#", 4.0],
+		"stun_time": [1.5, 0.0, "UNIT_SECONDS", 3.0], "cooldown": [20.0, -0.5, "UNIT_SECONDS", 12.0]}, {"zone": 8.0, "use": _grasp_possess, "play": _cast}.merged(GRASP_KEPT))
 
 
 func _grasp_slam(t: Trigger) -> void:
@@ -403,21 +420,21 @@ func _grasp_possess(t: Trigger) -> void:
 
 func _dash() -> void:
 	# Gone here and there at once; both places blow up.
-	Star.ability("skill_dash", "dash_blink", {"distance": [10.0, 2.0, "UNIT_METRES", 16.0], "blast": [14.0, 3.0], "radius": [3.5, 1.0, "UNIT_METRES", 6.0],
-		"cooldown": [4.0, 0.0, "UNIT_SECONDS", 2.2]}, {"color": GHOST, "predict": _predict_blink, "use": _dash_blink, "play": _dashed}, {"max_copies": 11})
+	Star.ability("skill_dash", "dash_blink", {"distance": [10.0, 1.0, "UNIT_METRES", 16.0], "blast": [14.0, 1.5], "radius": [3.5, 0.5, "UNIT_METRES", 6.0],
+		"cooldown": [4.0, 0.0, "UNIT_SECONDS", 2.2]}, {"color": GHOST, "predict": _predict_blink, "use": _dash_blink, "play": _dashed}.merged(DASH_KEPT))
 	# Back, away from what he looks at; what stays behind goes off.
-	Star.ability("skill_dash", "dash_back", {"distance": [9.0, 2.0, "UNIT_METRES", 15.0], "blast": [18.0, 4.0], "radius": [5.0, 0.0, "UNIT_METRES", 8.0],
-		"cooldown": [4.0, 0.0, "UNIT_SECONDS", 2.2]}, {"color": GHOST, "predict": _predict_back, "use": _dash_back, "play": _dashed}, {"max_copies": 11})
+	Star.ability("skill_dash", "dash_back", {"distance": [9.0, 1.0, "UNIT_METRES", 15.0], "blast": [18.0, 2.0], "radius": [5.0, 0.0, "UNIT_METRES", 8.0],
+		"cooldown": [4.0, 0.0, "UNIT_SECONDS", 2.2]}, {"color": GHOST, "predict": _predict_back, "use": _dash_back, "play": _dashed}.merged(DASH_KEPT))
 	# Up, and down like a hammer.
-	Star.ability("skill_dash", "dash_slam", {"distance": [7.0, 2.0, "UNIT_METRES", 11.0], "blast": [10.0, 5.0], "radius": [3.0, 0.5, "UNIT_METRES", 6.0],
-		"stun_time": [0.2, 0.08, "UNIT_SECONDS", 1.6], "cooldown": [4.5, 0.0, "UNIT_SECONDS", 2.7]},
-		{"color": GOLD, "predict": _predict_slam, "use": _dash_slam, "play": _dashed}, {"max_copies": 11})
+	Star.ability("skill_dash", "dash_slam", {"distance": [7.0, 1.0, "UNIT_METRES", 11.0], "blast": [10.0, 2.5], "radius": [3.0, 0.25, "UNIT_METRES", 6.0],
+		"stun_time": [0.2, 0.04, "UNIT_SECONDS", 1.6], "cooldown": [4.5, 0.0, "UNIT_SECONDS", 2.7]},
+		{"color": GOLD, "predict": _predict_slam, "use": _dash_slam, "play": _dashed}.merged(DASH_KEPT))
 	# Shoulder first: whoever is in the way is carried along.
-	Star.ability("skill_dash", "dash_charge", {"distance": [12.0, 2.0, "UNIT_METRES", 18.0], "blast": [8.0, 6.0], "stun_time": [0.2, 0.06, "UNIT_SECONDS", 1.6],
-		"cooldown": [5.0, 0.0, "UNIT_SECONDS", 3.0]}, {"color": GOLD, "predict": _predict_charge, "use": _dash_charge, "play": _dashed}, {"max_copies": 11})
+	Star.ability("skill_dash", "dash_charge", {"distance": [12.0, 1.0, "UNIT_METRES", 18.0], "blast": [8.0, 3.0], "stun_time": [0.2, 0.03, "UNIT_SECONDS", 1.6],
+		"cooldown": [5.0, 0.0, "UNIT_SECONDS", 3.0]}, {"color": GOLD, "predict": _predict_charge, "use": _dash_charge, "play": _dashed}.merged(DASH_KEPT))
 	# A wake of cold fire that stays.
-	Star.ability("skill_dash", "dash_trail", {"distance": [7.0, 2.0, "UNIT_METRES", 13.0], "shot": [4.0, 0.8], "time": [4.0, 0.4, "UNIT_SECONDS", 7.0],
-		"cooldown": [3.0, 0.0, "UNIT_SECONDS", 1.8]}, {"color": GHOST, "predict": _predict_trail, "use": _dash_trail, "play": _dashed}, {"max_copies": 11})
+	Star.ability("skill_dash", "dash_trail", {"distance": [7.0, 1.0, "UNIT_METRES", 13.0], "shot": [4.0, 0.4], "time": [4.0, 0.2, "UNIT_SECONDS", 7.0],
+		"cooldown": [3.0, 0.0, "UNIT_SECONDS", 1.8]}, {"color": GHOST, "predict": _predict_trail, "use": _dash_trail, "play": _dashed}.merged(DASH_KEPT))
 	api.motor_state({"star_slam": 0.0})
 
 
@@ -507,20 +524,25 @@ func _fire(t: Trigger, at: Vector3, radius: float, seconds: float, amount: float
 
 func _tide() -> void:
 	# The emptier the ghost arm, the wilder he is.
-	Star.passive("ghost_tide", "tide_ebb", {"speed": [30.0, 20.0, "%"], "haste": [65.0, 15.0, "%"], "crit": [45.0, 15.0, "%"]},
-		{"triggers": {"tick": _tide_ebb}})
+	Star.passive("ghost_tide", "tide_ebb", {"speed": [30.0, 10.0, "%"], "haste": [65.0, 7.5, "%"], "crit": [45.0, 7.5, "%"]},
+		_tided({"tick": _tide_ebb}))
 	# Every ability is paid for with blood, and the blood strengthens him.
-	Star.passive("ghost_tide", "tide_blood", {"cost": [6.0, 0.0, "%"], "share": [10.0, 2.0, "%"], "count": [5.0, 0.0], "time": [6.0, 0.0, "UNIT_SECONDS", 10.0]},
-		{"triggers": {"ability": _tide_blood}})
+	Star.passive("ghost_tide", "tide_blood", {"cost": [6.0, 0.0, "%"], "share": [10.0, 1.0, "%"], "count": [5.0, 0.0], "time": [6.0, 0.5, "UNIT_SECONDS", 10.0]},
+		_tided({"ability": _tide_blood}))
 	# Mana spent gathers into a wave.
-	Star.passive("ghost_tide", "tide_storm", {"mana": [40.0, 0.0], "damage": [60.0, 12.0], "radius": [9.0, 0.0, "UNIT_METRES", 15.0]},
-		{"triggers": {"ability": _tide_storm}})
+	Star.passive("ghost_tide", "tide_storm", {"mana": [40.0, 0.0], "damage": [60.0, 6.0], "radius": [9.0, 0.75, "UNIT_METRES", 15.0]},
+		_tided({"ability": _tide_storm}))
 	# Still water: standing he gathers strength.
-	Star.passive("ghost_tide", "tide_still", {"share": [100.0, 15.0, "%"], "crit": [70.0, 15.0, "%"], "time": [1.5, 0.0, "UNIT_SECONDS"]},
-		{"triggers": {"tick": _tide_still}})
+	Star.passive("ghost_tide", "tide_still", {"share": [100.0, 7.5, "%"], "crit": [70.0, 7.5, "%"], "time": [1.5, 0.0, "UNIT_SECONDS"]},
+		_tided({"tick": _tide_still}))
 	# Each ability drags them in to him.
-	Star.passive("ghost_tide", "tide_undertow", {"radius": [8.0, 0.0, "UNIT_METRES", 14.0], "damage": [12.0, 2.4], "slow_time": [1.2, 0.2, "UNIT_SECONDS", 4.0]},
-		{"triggers": {"ability": _tide_undertow}})
+	Star.passive("ghost_tide", "tide_undertow", {"radius": [8.0, 0.0, "UNIT_METRES", 14.0], "damage": [12.0, 1.2], "slow_time": [1.2, 0.1, "UNIT_SECONDS", 4.0]},
+		_tided({"ability": _tide_undertow}))
+
+
+## A working of the tide: the full mana its levels bring stays with it.
+static func _tided(triggers: Dictionary) -> Dictionary:
+	return {"growth": {"max_mana": 10.0}, "triggers": triggers}
 
 
 func _tide_ebb(t: Trigger) -> void:
@@ -546,7 +568,7 @@ func _tide_storm(t: Trigger) -> void:
 	var def: AbilityDef = Content.abilities.get(t.ability)
 	if def == null or def.mana_cost <= 0.0:
 		return
-	var spent := float(t.notes().get("spent", 0.0)) + def.mana_cost
+	var spent := float(t.notes().get("spent", 0.0)) + def.at("mana_cost", t.world.ref_level(t.owner, def.id, "mana_cost"), def.mana_cost)
 	if spent >= t.value("mana"):
 		spent = fmod(spent, t.value("mana"))
 		var at := Star.me(t)
@@ -579,16 +601,19 @@ func _tide_undertow(t: Trigger) -> void:
 
 func _ghostliness() -> void:
 	# The third mark calls a skull down.
-	Star.passive("ghostliness", "ghost_doom", {"count": [MARKS, 0.0], "damage": [45.0, 6.0], "radius": [2.5, 0.0, "UNIT_METRES", 5.0]}, {})
+	Star.passive("ghostliness", "ghost_doom", {"count": [MARKS, 0.0], "damage": [45.0, 3.0], "radius": [2.5, 0.25, "UNIT_METRES", 5.0],
+		"share": MARKED_SHARE}, {"triggers": {"damage_bonus": _marked_blow}})
 	# What is marked leaks: every blow at it is a sip.
-	Star.passive("ghostliness", "ghost_leak", {"heal": [6.0, 1.5], "mana": [4.0, 0.75]}, {"triggers": {"hit": _leak_hit}})
+	Star.passive("ghostliness", "ghost_leak", {"heal": [6.0, 0.75], "mana": [4.0, 0.375], "share": MARKED_SHARE},
+		{"triggers": {"hit": _leak_hit, "damage_bonus": _marked_blow}})
 	# Marks weigh: slower with each, and at the last one the ground has him.
-	Star.passive("ghostliness", "ghost_weight", {"count": [MARKS, 0.0], "stun_time": [1.6, 0.15, "UNIT_SECONDS", 3.0], "slow_time": [2.5, 0.0, "UNIT_SECONDS", 5.0]}, {})
+	Star.passive("ghostliness", "ghost_weight", {"count": [MARKS, 0.0], "stun_time": [1.6, 0.075, "UNIT_SECONDS", 3.0], "slow_time": [2.5, 0.25, "UNIT_SECONDS", 5.0],
+		"share": MARKED_SHARE}, {"triggers": {"damage_bonus": _marked_blow}})
 	# A marked one's death goes over to the next.
-	Star.passive("ghostliness", "ghost_plague", {"damage": [20.0, 3.0], "count": [3.0, 0.34, "#", 7.0], "radius": [9.0, 0.0, "UNIT_METRES", 15.0]},
+	Star.passive("ghostliness", "ghost_plague", {"damage": [20.0, 1.5], "count": [3.0, 0.25, "#", 7.0], "radius": [9.0, 0.75, "UNIT_METRES", 15.0]},
 		{"triggers": {"kill": _plague_kill}})
 	# Some of the marked get up again, on his side.
-	Star.passive("ghostliness", "ghost_army", {"chance": [35.0, 3.0, "%", 60.0], "time": [10.0, 1.0, "UNIT_SECONDS", 20.0], "count": [3.0, 0.0, "#", 8.0]},
+	Star.passive("ghostliness", "ghost_army", {"chance": [35.0, 1.5, "%", 60.0], "time": [10.0, 0.5, "UNIT_SECONDS", 20.0], "count": [3.0, 0.5, "#", 8.0]},
 		{"triggers": {"kill": _army_rises}})
 
 
@@ -623,6 +648,15 @@ static func _again(t: Trigger, body: Dictionary, seconds: float) -> bool:
 	return CardKit.rested(t, "at%d" % t.world.encode_ref(body), seconds)
 
 
+## What levels add to the damage the marked take.
+func _marked_blow(t: Trigger) -> float:
+	var share := t.value("share") / 100.0
+	# The working's own blow (doom's blast) is the number its text tells: no share on top of it.
+	if share <= 0.0 or t.source == t.item.id:
+		return 0.0
+	return share if Effects.stacks(t.world, t.target, "star_mark") > 0 else 0.0
+
+
 func _leak_hit(t: Trigger) -> void:
 	if Effects.stacks(t.world, t.target, "star_mark") > 0 and CardKit.rested(t, "sip", 0.12):
 		t.heal(t.value("heal"))
@@ -650,18 +684,19 @@ func _army_rises(t: Trigger) -> void:
 # --- Running -----------------------------------------------------------------
 
 func _sprint() -> void:
-	var stats := {"stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0}}
+	var stats := {"stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0}, "ends": InnatePack.SPRINT_ENDS.duplicate()}
+	var run := InnatePack.RUN_VALUES
 	# The longer he runs, the faster.
-	Star.passive("skill_sprint", "sprint_rush", {"speed": [90.0, 10.0, "%", 150.0], "time": [3.0, -0.2, "UNIT_SECONDS", 2.0]}, stats.merged({"triggers": {"tick": _sprint_rush}}))
+	Star.passive("skill_sprint", "sprint_rush", {"speed": [90.0, 5.0, "%", 150.0], "time": [3.0, -0.1, "UNIT_SECONDS", 2.0]}.merged(run), stats.merged({"triggers": {"tick": _sprint_rush}}))
 	# The ground burns behind him.
-	Star.passive("skill_sprint", "sprint_fire", {"shot": [11.0, 1.8], "time": [3.0, 0.3, "UNIT_SECONDS", 6.0]}, stats.merged({"triggers": {"tick": _sprint_fire}}))
+	Star.passive("skill_sprint", "sprint_fire", {"shot": [11.0, 0.9], "time": [3.0, 0.15, "UNIT_SECONDS", 6.0]}.merged(run), stats.merged({"triggers": {"tick": _sprint_fire}}))
 	# Nobody sees him run; the first blow out of it is a heavy one.
-	Star.passive("skill_sprint", "sprint_ghost", {"delay": [1.2, 0.0, "UNIT_SECONDS"], "share": [90.0, 12.0, "%"]},
+	Star.passive("skill_sprint", "sprint_ghost", {"delay": [1.2, 0.0, "UNIT_SECONDS"], "share": [90.0, 6.0, "%"]}.merged(run),
 		stats.merged({"triggers": {"tick": _sprint_ghost, "damage_bonus": _ghost_blow, "hit": _ghost_struck}}))
 	# He runs them down.
-	Star.passive("skill_sprint", "sprint_ram", {"damage": [15.0, 6.0], "slow_time": [1.5, 0.3, "UNIT_SECONDS", 3.0]}, stats.merged({"triggers": {"tick": _sprint_ram}}))
+	Star.passive("skill_sprint", "sprint_ram", {"damage": [15.0, 3.0], "slow_time": [1.5, 0.15, "UNIT_SECONDS", 3.0]}.merged(run), stats.merged({"triggers": {"tick": _sprint_ram}}))
 	# Every step charges him.
-	Star.passive("skill_sprint", "sprint_battery", {"distance": [20.0, 0.0, "UNIT_METRES"], "damage": [55.0, 11.0], "count": [4.0, 0.34, "#", 8.0]},
+	Star.passive("skill_sprint", "sprint_battery", {"distance": [20.0, 0.0, "UNIT_METRES"], "damage": [55.0, 5.5], "count": [4.0, 0.25, "#", 8.0]}.merged(run),
 		stats.merged({"triggers": {"tick": _sprint_battery, "hit": _battery_hit}}))
 
 
@@ -744,21 +779,30 @@ func _battery_hit(t: Trigger) -> void:
 # --- Jumping -----------------------------------------------------------------
 
 func _jump() -> void:
-	var height := {"stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT}, "growth": {"jump_height": 0.6}}
+	var height := _jumps(PlayerMotor.DEFAULT_JUMP_HEIGHT)
 	# Once more off the air.
-	Star.passive("skill_jump", "jump_double", {"count": [2.0, 0.34, "#", 5.0]}, {"stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT, "extra_jumps": 2.0},
-		"growth": {"jump_height": 0.6, "extra_jumps": 0.34}})
+	var double := _jumps(PlayerMotor.DEFAULT_JUMP_HEIGHT)
+	double.stats["extra_jumps"] = 2.0
+	double.growth["extra_jumps"] = 0.25
+	double.ends["extra_jumps"] = 5.0
+	Star.passive("skill_jump", "jump_double", {"count": [2.0, 0.25, "#", 5.0]}, double)
 	# What goes up comes down on them.
-	Star.passive("skill_jump", "jump_slam", {"damage": [10.0, 4.0], "radius": [3.0, 0.6, "UNIT_METRES", 6.0], "stun_time": [0.2, 0.06, "UNIT_SECONDS", 1.4]},
-		{"stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT * 1.6}, "growth": {"jump_height": 0.6}, "triggers": {"land": _jump_slam}})
+	Star.passive("skill_jump", "jump_slam", {"damage": [10.0, 2.0], "radius": [3.0, 0.3, "UNIT_METRES", 6.0], "stun_time": [0.2, 0.03, "UNIT_SECONDS", 1.4]},
+		_jumps(PlayerMotor.DEFAULT_JUMP_HEIGHT * 1.6).merged({"triggers": {"land": _jump_slam}}))
 	# The jump key held in the air is a sail.
-	Star.passive("skill_jump", "jump_glide", {"share": [60.0, 15.0, "%", 150.0]}, {"stats": {"jump_height": PlayerMotor.DEFAULT_JUMP_HEIGHT * 1.8}, "growth": {"jump_height": 0.6},
-		"triggers": {"damage_bonus": _jump_glide}})
+	Star.passive("skill_jump", "jump_glide", {"share": [60.0, 7.5, "%", 150.0]},
+		_jumps(PlayerMotor.DEFAULT_JUMP_HEIGHT * 1.8).merged({"triggers": {"damage_bonus": _jump_glide}}))
 	# Off a blast of his own.
-	Star.passive("skill_jump", "jump_rocket", {"damage": [15.0, 6.0], "radius": [4.0, 0.0, "UNIT_METRES", 7.0], "height": [5.0, 0.6, "UNIT_METRES"]},
-		{"stats": {"jump_height": 5.0}, "growth": {"jump_height": 0.6}, "triggers": {"tick": _jump_rocket}})
+	Star.passive("skill_jump", "jump_rocket", {"damage": [15.0, 3.0], "radius": [4.0, 0.0, "UNIT_METRES", 7.0], "height": [5.0, 0.6, "UNIT_METRES", 5.0 + InnatePack.JUMP_END]},
+		_jumps(5.0).merged({"triggers": {"tick": _jump_rocket}}))
 	# In the air there is nobody.
-	Star.passive("skill_jump", "jump_ghost", {"share": [40.0, 0.0, "%", 75.0], "barrier": [20.0, 3.0]}, height.merged({"triggers": {"tick": _jump_ghost, "guard": _ghost_guard, "land": _ghost_land}}))
+	Star.passive("skill_jump", "jump_ghost", {"share": [40.0, 0.0, "%", 75.0], "barrier": [20.0, 1.5]}, height.merged({"triggers": {"tick": _jump_ghost, "guard": _ghost_guard, "land": _ghost_land}}))
+
+
+## The jump of a working whose first copy lifts him `height` metres: what its levels raise, and where that ends.
+static func _jumps(height: float) -> Dictionary:
+	return {"stats": {"jump_height": height}, "growth": InnatePack.JUMP_GROWTH.duplicate(), "ends": InnatePack.jump_ends(height),
+		"whole": ["extra_jumps"]}
 
 
 func _jump_slam(t: Trigger) -> void:
@@ -798,19 +842,28 @@ func _ghost_land(t: Trigger) -> void:
 # --- Sliding -----------------------------------------------------------------
 
 func _slide() -> void:
-	var slide := {"stats": {"slide": 1.0}, "growth": {"slide": 0.0, "slide_duration_pct": 40.0}}
+	var slide := _slides()
+	var down := InnatePack.SLIDE_VALUES
 	# Ice under him, and under them.
-	Star.passive("skill_slide", "slide_ice", {"time": [4.0, 1.2, "UNIT_SECONDS", 8.0], "stun_time": [0.8, 0.16, "UNIT_SECONDS", 1.6]},
-		{"stats": {"slide": 1.0, "slide_duration_pct": 80.0}, "growth": {"slide": 0.0, "slide_duration_pct": 40.0}, "triggers": {"tick": _slide_ice}})
+	Star.passive("skill_slide", "slide_ice", {"time": [4.0, 0.6, "UNIT_SECONDS", 8.0], "stun_time": [0.8, 0.08, "UNIT_SECONDS", 1.6]}.merged(down),
+		_slides({"slide_duration_pct": 80.0}).merged({"triggers": {"tick": _slide_ice}}))
 	# Knives out to both sides.
-	Star.passive("skill_slide", "slide_blades", {"damage": [28.0, 5.6], "radius": [3.2, 0.0, "UNIT_METRES", 5.0]}, slide.merged({"triggers": {"tick": _slide_blades}}))
+	Star.passive("skill_slide", "slide_blades", {"damage": [28.0, 2.8], "radius": [3.2, 0.0, "UNIT_METRES", 5.0]}.merged(down), slide.merged({"triggers": {"tick": _slide_blades}}))
 	# Nothing touches him on his back, and he gets up with a shield.
-	Star.passive("skill_slide", "slide_shield", {"barrier": [12.0, 3.0]},
-		{"stats": {"slide": 1.0, "slide_invulnerable": 1.0}, "growth": {"slide": 0.0, "slide_duration_pct": 40.0}, "triggers": {"tick": _slide_shield}})
+	Star.passive("skill_slide", "slide_shield", {"barrier": [12.0, 1.5]}.merged(down),
+		_slides({"slide_invulnerable": 1.0}).merged({"triggers": {"tick": _slide_shield}}))
 	# Everything is ready again when he is up.
-	Star.passive("skill_slide", "slide_reload", {"mana": [12.0, 4.0], "delay": [6.0, -1.0, "UNIT_SECONDS", 3.0]}, slide.merged({"triggers": {"tick": _slide_reload}}))
+	Star.passive("skill_slide", "slide_reload", {"mana": [12.0, 2.0], "delay": [6.0, -0.5, "UNIT_SECONDS", 3.0]}.merged(down), slide.merged({"triggers": {"tick": _slide_reload}}))
 	# They are dragged along behind him.
-	Star.passive("skill_slide", "slide_magnet", {"radius": [8.0, 2.0, "UNIT_METRES", 14.0], "count": [8.0, 2.0, "#", 18.0]}, slide.merged({"triggers": {"tick": _slide_magnet}}))
+	Star.passive("skill_slide", "slide_magnet", {"radius": [8.0, 1.0, "UNIT_METRES", 14.0], "count": [8.0, 1.0, "#", 18.0]}.merged(down), slide.merged({"triggers": {"tick": _slide_magnet}}))
+
+
+## The slide of a working, with the speed and the length its levels bring. stats: what it has of its own from the start.
+static func _slides(stats: Dictionary = {}) -> Dictionary:
+	return {"stats": {"slide": 1.0, "slide_speed": PlayerMotor.SLIDE_MIN_SPEED}.merged(stats),
+		"growth": {"slide": 0.0, "slide_duration_pct": 35.0, "slide_speed": InnatePack.SLIDE_SPEED_STEP},
+		"ends": {"slide_speed": InnatePack.SLIDE_SPEED_END,
+			"slide_duration_pct": InnatePack.SLIDE_LENGTH_END + float(stats.get("slide_duration_pct", 0.0))}}
 
 
 func _down(t: Trigger) -> bool:
