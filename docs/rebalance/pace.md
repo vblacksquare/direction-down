@@ -19,6 +19,7 @@ the same day; what follows is the state after both.
 | A chest's price per chest the player has bought | +5%, counted over the run | +10%, counted on the planet |
 | Gold for a kill | enemy's × difficulty | enemy's ÷ crowd (`kill_gold_crowd_power`) |
 | What kills, containers, camps and altars pay, times | 1 | 1.1 (`gold_income`) |
+| Gold a card pays, keeps or asks for | grew with the difficulty | the planet's step |
 | Leftover gold into experience | ÷ difficulty × 0.3 | ÷ the planet's step × 0.5 |
 | Chests for each player after the first | none | +60% of 36 |
 | Terminal: price of the legendary card | 150 | 575 |
@@ -207,12 +208,11 @@ mean more gold.
 
 ### Cards that act on gold
 
-- Grave Coin, Beggar's Crown and Price of Blood pay the same sum on every planet, where prices rise by the step: on the
-  fifth planet a payment buys 2.4 times less than on the first. Before, it grew with the difficulty.
-- Coin Storm spends the same per hit on every planet and never spends the price of the next small chest.
-- The vow of poverty gives its bonus under 40 gold on every planet, while chests cost more: saving for one loses it.
-
-These cards are in the pack files and were not changed here.
+Grave Coin, Beggar's Crown, Price of Blood (Ruda's shard), Coin Storm and the vow of poverty name sums of the first
+planet. Each sum is times the planet's step, the same from landing to leaving (`MapObjects.card_gold`): 2 gold is 2.7,
+3.4, 4.1 and 4.8 on planets 2 to 5, the 40 of the vow 54, 68, 82 and 96. Their texts show the sum of the planet in hand.
+So each card is worth on every planet what [cards-2.md](cards-2.md) gives it. Before this, a sum that did not grow was
+worth 2.4 times less on the fifth planet. A mod's card that pays through `pay` follows the step too.
 
 ### Saved runs
 

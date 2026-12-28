@@ -259,7 +259,9 @@ Ruda has lit, it now takes over one weak stack a hit instead of all five at once
 16. **Traitor's Ring** and **Death Mask**: the `bonus` value is read by nothing, both get the +300% of the "risen"
     effect.
 17. **Later copies held low.** Mourning Veil, Riveted Hide and Eggshell add less with a later copy than with the first
-    (Eggshell's copies only shorten its rest); the test that asks for linear growth lets these three pass. Vow of
-    Precision: from the sixth copy on each one takes more than it gives.
-18. **Vow of Poverty**: the bonus holds while the gold is under a sum that grows with prices but not with the chests the
-    hero has bought. Late on a planet the next chest costs more than the sum, so saving for it takes the bonus away.
+    (Eggshell's copies only shorten its rest); the test that asks for linear growth lets four pass: these three and
+    Hungry Moons, whose later copy adds moons and weakens each. Vow of Precision: from the sixth copy on each one takes
+    more than it gives.
+18. **Gold on a card** (Dead Coin, Beggar's Crown, Coin Storm, Vow of Poverty) is the first planet's sum, times the step
+    of prices on later ones, so each is worth the same on every planet ([pace.md](pace.md)). Vow of Poverty's sum does
+    not follow the chests the hero has bought: late on a planet, saving for the next chest takes the bonus away.

@@ -21,18 +21,19 @@ bad joke. In weights out of 100:
 | Large | 22 → 11 | 50 → 90 | 0 | 65 → 68 | 85/3 → 26 | 20/3 → 6 | 4.68 | 19.2 |
 | Rare | 8 → 4 | 100 → 200 | 0 | 0 | 200/3 | 100/3 | 10.0 | 20.0 |
 
-A chest costs 39.2 gold on average, was 36.5, and holds 2.09 units, was 1.91: 53 units for 1000 gold, was 52. So the
-growth of the enemies stays as it is in [pace.md](pace.md).
+A chest costs 39.2 gold on average, was 36.5, and holds 2.09 units, was 1.91: 19 gold a unit. Those are prices of the
+first planet before anything is bought: each planet left behind adds 35% of them, and each chest the player has bought on
+the planet 10% ([pace.md](pace.md)). The growth of the enemies stays as it is there.
 
 ## Every other source
 
 - **With white cards among its odds** (altars, camp caches, the terminal, the parcel, the key's cache, lights, stores) and
   the weights by which enemies draw their cards: green / 1.5, epic / 2, legendary / 2, white takes what they leave.
 - **Without white cards** (altar of challenge, outpost cache, the salt seal): legendary / 2, epic / 2, green takes what
-  they leave. The source stays within 25% of the units it gave.
+  they leave. These sources give more than before: the altar of challenge 43%, the outpost cache 42%, the salt seal 28%.
 - **A sure legendary card** (one hidden place of a planet): legendary 50, epic 50. It gives 12 units, was 9, and the
   legendary card is twice as rare there too. A text that promises a legendary card says what is true now.
-- **The terminal** asks 30, 95, 190 and 575 gold, about 32 a unit as before.
+- **The terminal** asks 30, 95, 190 and 575 gold on the first planet, about 32 a unit as before.
 
 ## Cards
 
