@@ -98,8 +98,11 @@ def stand(p, m, cell=3.0, high=3.2):
 
 
 def cone(m, a, b, radius, mat, rng, sides=6, tint=1.0):
-    """A tapering spike from a to b."""
+    """A tapering spike from a to b; of the cave's stone, a blunt drip."""
     mid = [a[k] + (b[k] - a[k]) * 0.55 for k in range(3)]
+    if mat == "cave":  # stone ends blunt; only bone is pointed
+        lb.sweep(m, [a, mid, b], [radius * 1.2, radius * 0.66, radius * 0.3], sides + 2, mat, rng=rng, tint=tint)
+        return
     lb.sweep(m, [a, mid, b], [radius, radius * 0.45, 0.02], sides, mat, rng=rng, tint=tint, caps=(True, False))
 
 
@@ -551,11 +554,13 @@ def far_bridge(m):
     cut, x, y, z = b.part()
     b.d[cut] += (0.3 * b.noise(2.2, 535) + 0.1 * b.noise(0.7, 536)).astype(np.float32)
     sculpt(m, b, 6000, "cave")
-    for _ in range(34):
-        x = rng.uniform(-27.0, 27.0)
-        y = 1.6 - (x / 30.0) ** 2 * 2.4 - 0.8
-        z = rng.uniform(-0.7, 0.7)
-        cone(m, (x, y, z), (x, y - rng.uniform(0.6, 2.8), z), rng.uniform(0.14, 0.4), "cave", rng, 5)
+    for k in range(4):  # a few uneven clumps, never a comb
+        at = -21.0 + 13.0 * k + rng.uniform(-3.5, 3.5)
+        for i in range(3):
+            x = at + rng.uniform(-1.4, 1.4)
+            y = 1.6 - (x / 30.0) ** 2 * 2.4 - 0.8
+            z = rng.uniform(-0.7, 0.7)
+            cone(m, (x, y, z), (x, y - rng.uniform(0.7, 2.4) * (1.0 if i else 1.4), z), rng.uniform(0.3, 0.6), "cave", rng, 6)
     for x in (-13.0, 2.0, 14.0):
         strand(m, [(x, 1.6, 1.2, 0.18), (x + 0.5, -1.2, 1.4, 0.1), (x + 0.2, -4.4, 1.2, 0.02)], "root", rng, 5, 3)
 
@@ -646,10 +651,10 @@ def far_rib(seed):
         b.d[cut] += (0.2 * b.noise(1.1, seed + 1) + 0.08 * b.noise(0.4, seed + 2)).astype(np.float32)
         b.chips(40, (0.12, 0.34), seed=seed + 3)
         sculpt(m, b, 3200, "cave")
-        for _ in range(9):
+        for _ in range(4):
             x = rng.uniform(-5.6, 5.6)
             y = 8.0 - (x / 8.0) ** 2 * 3.0
-            cone(m, (x, y, jit(0.4)), (x + jit(0.2), y - rng.uniform(0.5, 1.5), jit(0.5)), rng.uniform(0.12, 0.28), "cave", rng, 5)
+            cone(m, (x, y, jit(0.4)), (x + jit(0.2), y - rng.uniform(0.4, 1.2), jit(0.5)), rng.uniform(0.22, 0.42), "cave", rng, 6)
 
     return build
 

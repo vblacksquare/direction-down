@@ -485,7 +485,8 @@ class _Furnisher:
 				done += 1
 
 	func _hang(h: RefCounted, count: int) -> void:
-		for i in count:
+		# Fewer than a fringe: each cluster is seen by itself.
+		for i in ceili(count * 0.7):
 			var at: Vector2 = h.at + Vector2.from_angle(rng.randf() * TAU) * (h.r * sqrt(rng.randf()) * 0.92)
 			_put_hung("hw_hang_a" if rng.randf() < 0.55 else "hw_hang_b", at)
 
@@ -512,6 +513,10 @@ class _Furnisher:
 			return false
 		if not id.begins_with("hw_caps") and plan.from_ways(at) < radius + LANE:
 			return false
+		# Not on a bank, where half of it would be under the floor.
+		for off: Vector2 in [Vector2(1.8, 0.0), Vector2(-1.8, 0.0), Vector2(0.0, 1.8), Vector2(0.0, -1.8)]:
+			if absf(layout.terrain_at(at.x + off.x, at.y + off.y) - ground) > 1.1:
+				return false
 		if not _free(at, radius):
 			return false
 		taken.append(Vector3(at.x, at.y, radius))

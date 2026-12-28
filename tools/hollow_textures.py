@@ -55,10 +55,11 @@ def stone():
     fine = noise(12, 0.9, 24)
     plates = cells(13, 46, 90.0)
     small = cells(16, 260, 34.0)
-    cracks = np.clip(1.0 - plates / 7.0, 0, 1) * np.clip(noise(14, 1.6, 4) * 1.8 - 0.25, 0, 1)
-    cracks = np.maximum(cracks, np.clip(1.0 - small / 3.0, 0, 1) * 0.55 * np.clip(noise(15, 1.5, 6) * 2 - 0.8, 0, 1))
-    facets = np.clip(plates / 60.0, 0, 1) ** 0.5
-    height = np.clip(0.34 * broad + 0.34 * facets + 0.2 * noise(17, 1.5, 8) + 0.12 * fine - 0.3 * cracks, 0, 1)
+    # A few long splits and no net of them, which reads as dried mud.
+    cracks = np.clip(1.0 - plates / 4.0, 0, 1) * np.clip(noise(14, 1.6, 3) * 3.2 - 1.9, 0, 1)
+    facets = np.clip(plates / 90.0, 0, 1) ** 0.5
+    height = np.clip(0.5 * broad + 0.22 * facets + 0.16 * noise(17, 1.7, 6) + 0.05 * fine - 0.2 * cracks
+                     + 0.05 * np.clip(small / 30.0, 0, 1), 0, 1)
     height -= height.min()
     height /= height.max()
     save("stone.png", np.dstack([broad, fine, cracks, height]))

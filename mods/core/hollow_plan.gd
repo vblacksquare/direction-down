@@ -19,7 +19,9 @@ const SALT := 0x484F4C57
 const ROCK := 14.0
 ## How steeply the walls rise (metres a metre), how high the vault stands at a wall as a share of its height in the
 ## middle, and how fast it comes down into the rock behind.
-const WALL := 6.0
+const WALL := 4.6
+## Metres past the edge over which the floor curves up into the wall, so that no crease runs along its foot.
+const TOE := 2.4
 const EDGE := 0.62
 const DIP := 1.6
 ## How far from the middle of a passage its vault is at its full height, metres.
@@ -457,8 +459,8 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 		floor_y /= w
 		high /= w
 		wide /= w
-		# The edge of the rock wanders.
-		var d := near + (LevelNoise.fbm(x, z, 11.0, 2, s + 1) - 0.5) * 6.0 + (LevelNoise.value(x * 0.31, z * 0.31, s + 2) - 0.5) * 1.6
+		# The edge of the rock wanders in broad bays and buttresses; finer, a steep wall on a metre grid turns to spikes.
+		var d := near + (LevelNoise.fbm(x, z, 17.0, 1, s + 1) - 0.5) * 5.0 + (LevelNoise.value(x * 0.09, z * 0.09, s + 2) - 0.5) * 2.0
 		# Flat ground where the party arrives and where the last of the cave waits.
 		var flat := maxf(1.0 - LevelNoise.smooth(16.0, 24.0, Vector2(x - mouth.at.x, z - mouth.at.y).length()),
 			1.0 - LevelNoise.smooth(17.0, 26.0, Vector2(x - deep.at.x, z - deep.at.y).length()))
@@ -482,7 +484,8 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 			wet = 1.0 - LevelNoise.smooth(lake.r * LAKE_SHARE * 0.6, lake.r * LAKE_SHARE, shore)
 			ground -= LAKE_BED * wet
 		if d > 0.0:
-			ground = minf(floor_y + d * WALL + swell + lift, ROCK)
+			var up := d * d * WALL / (2.0 * TOE) if d < TOE else (d - TOE * 0.5) * WALL
+			ground = minf(floor_y + up + 0.6 * (1.0 - flat) + swell + lift, ROCK)
 			roof = floor_y + high * EDGE + lump * (1.0 - LevelNoise.smooth(0.0, 3.0, d)) - d * DIP
 		else:
 			# Rubble banked a little against the walls.

@@ -26,6 +26,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hollow_giants as giants  # noqa: E402
 import level_blocks as lb  # noqa: E402
+import stone  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/hollow"
 
@@ -70,25 +71,66 @@ def flat(f):
 # Parts
 # ---------------------------------------------------------------------------------------------------------
 
-def spike(m, x, z, y0, height, radius, rng, mat="cave", sides=7, lean=(0.0, 0.0)):
-    """A tooth of stone: ringed, tapering, bent a little; a negative height hangs."""
-    rings = []
-    steps = 6
+def spike(m, x, z, y0, height, radius, rng, mat="cave", sides=8, lean=(0.0, 0.0)):
+    """A young tooth of stone: a broad foot, fluted sides and a blunt round crown; a negative height hangs."""
+    profile = ((0.0, 1.4), (0.1, 1.02), (0.28, 0.82), (0.5, 0.68), (0.7, 0.56), (0.85, 0.43), (0.95, 0.29), (1.0, 0.12))
     turn = rng.uniform(0, math.tau)
-    for i in range(steps + 1):
-        t = i / steps
-        r = radius * (1.0 - t) ** 1.25 + 0.02
-        r *= 1.0 + (0.16 if i % 2 else -0.05) * (1.0 - t)
-        off_x = lean[0] * t * t + rng.uniform(-0.05, 0.05) * radius
-        off_z = lean[1] * t * t + rng.uniform(-0.05, 0.05) * radius
-        y = y0 + height * t
-        ring = [(x + off_x + r * math.cos(turn + math.tau * k / sides) * rng.uniform(0.85, 1.12), y,
-                 z + off_z + r * math.sin(turn + math.tau * k / sides) * rng.uniform(0.85, 1.12))
-                for k in range(sides)]
-        rings.append(ring)
+    flute = [rng.uniform(0.8, 1.2) for _ in range(sides)]
+    rings = []
+    for t, wide in profile:
+        r = radius * wide * rng.uniform(0.9, 1.1)
+        off_x = lean[0] * t * t + rng.uniform(-0.04, 0.04) * radius
+        off_z = lean[1] * t * t + rng.uniform(-0.04, 0.04) * radius
+        rings.append([(x + off_x + r * flute[k] * math.cos(turn + math.tau * k / sides), y0 + height * t,
+                       z + off_z + r * flute[k] * math.sin(turn + math.tau * k / sides)) for k in range(sides)])
     if height < 0:  # the skin is made from the bottom up
         rings.reverse()
-    lb.loft(m, rings, mat, rng, tones=[rng.uniform(0.82, 1.15) for _ in range(steps)], bottom=True)
+    lb.loft(m, rings, mat, rng, tones=[rng.uniform(0.9, 1.1) for _ in range(len(profile) - 1)], bottom=True)
+
+
+def dripstone(m, seed, stems, faces, knobs=1.0):
+    """Stone built up drop by drop, carved as one body: every stem (x, z, foot, radius, height, lean_x, lean_z) has
+    a flared root, shelves where the water ran over, flutes down its sides and a blunt round end. A negative height
+    hangs from the roof."""
+    rng = np.random.RandomState(seed)
+    wide = max(stem[3] for stem in stems)
+    low = [min(x + min(lx, 0.0) - r * 2.6 for x, z, y, r, h, lx, lz in stems),
+           min(y + min(h, 0.0) - r * 1.6 for x, z, y, r, h, lx, lz in stems),
+           min(z + min(lz, 0.0) - r * 2.6 for x, z, y, r, h, lx, lz in stems)]
+    high = [max(x + max(lx, 0.0) + r * 2.6 for x, z, y, r, h, lx, lz in stems),
+            max(y + max(h, 0.0) + r * 1.6 for x, z, y, r, h, lx, lz in stems),
+            max(z + max(lz, 0.0) + r * 2.6 for x, z, y, r, h, lx, lz in stems)]
+    block = stone.Block(low, high, max(0.055, wide * 0.09))
+    for x, z, y, r, h, lx, lz in stems:
+        hangs = h < 0.0
+        thin = 0.82 if hangs else 0.7
+
+        def axis(t):
+            return (x + lx * t * t, y + h * t, z + lz * t * t)
+
+        def round_of(t):
+            return r * (1.0 - thin * t ** 0.75)
+
+        knots = [(*axis(k / 7.0), round_of(k / 7.0) * rng.uniform(1.0 - 0.12 * knobs, 1.0 + 0.16 * knobs)) for k in range(8)]
+        block.melt(stone.root(knots, 3), r * 0.12)
+        for _ in range(int(2 + abs(h) / max(r, 0.2) * 0.45)):
+            t = rng.uniform(0.08, 0.8)
+            here = round_of(t)
+            at = axis(t)
+            side = rng.uniform(0, math.tau)
+            off = here * 0.3 * knobs
+            block.melt(stone.ball((at[0] + math.cos(side) * off, at[1], at[2] + math.sin(side) * off),
+                                  (here * (1.0 + 0.22 * knobs), here * rng.uniform(0.5, 0.8), here * (1.0 + 0.22 * knobs))),
+                       here * 0.3)
+        # The root: it pours out over the floor, or spreads on the roof it hangs from.
+        foot = 1.75 if hangs else 1.25
+        block.melt(stone.ball((x, y, z), (r * foot, r * (1.0 if hangs else 0.55), r * foot)), r * (0.7 if hangs else 0.3))
+    block.d += 0.1 * wide * knobs * block.noise(wide * 0.6, seed, stretch=(1.0, 6.0, 1.0)).astype(np.float32)
+    block.d += 0.05 * wide * knobs * block.noise(wide * 0.7, seed + 1).astype(np.float32)
+    if all(stem[4] > 0.0 for stem in stems):  # nothing of what stands goes under the floor
+        floor = min(stem[2] for stem in stems) - 0.04
+        block.trim(lambda x, y, z: floor - y)
+    giants.sculpt(m, block, faces, "cave")
 
 
 def twisted(p, mesh, pts, radii, rng, vein=True, sides=7):
@@ -178,9 +220,15 @@ def boulders(seed, rocks):
 def stalagmites(seed, teeth):
     def build(f, p):
         rng = np.random.RandomState(seed)
+        stems = []
         for x, z, r, h in teeth:
-            p.boxes.append([x, h / 2 - 0.05, z, r * 3.2, h + 0.1, r * 3.2])
-            spike(p.solid, x, z, -0.05, h + 0.05, r * 1.1, rng, lean=(rng.uniform(-0.1, 0.1) * r, rng.uniform(-0.1, 0.1) * r))
+            stems.append((x, z, -0.05, r * 1.05, h - r * 0.25, rng.uniform(-0.2, 0.2) * r, rng.uniform(-0.2, 0.2) * r))
+        dripstone(p.solid, seed, stems, int(sum(260 + 170 * h for _, _, _, h in teeth)))
+        carved = np.array(p.solid.v)
+        for x, z, r, h in teeth:
+            # The box of each is as high as it came out.
+            top = carved[np.hypot(carved[:, 0] - x, carved[:, 2] - z) < r * 1.2, 1].max()
+            p.boxes.append([x, (top - 0.1) / 2, z, r * 3.5, top + 0.1, r * 3.5])
             for _ in range(3):
                 a = rng.uniform(0, math.tau)
                 spike(p.decor, x + math.cos(a) * r * 1.5, z + math.sin(a) * r * 1.5, -0.05, h * rng.uniform(0.12, 0.28),
@@ -216,8 +264,8 @@ def hanging(seed, teeth):
     """Teeth that hang: its origin is the vault."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        for x, z, r, h in teeth:
-            spike(p.decor, x, z, 0.5, -h - 0.5, r, rng, lean=(rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2)))
+        stems = [(x, z, 0.5, r * 1.05, -h - 0.5, rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2)) for x, z, r, h in teeth]
+        dripstone(p.decor, seed, stems, int(sum(220 + 150 * h for _, _, _, h in teeth)), 0.55)
         return flat(f)
 
     return build
@@ -228,15 +276,16 @@ def fang(seed, radius, length):
     is in the stone: the root that holds it is split, and cracks run down from the splits."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        spike(p.decor, 0.0, 0.0, 0.8, -length - 0.8, radius, rng, sides=9, lean=(0.15, -0.1))
+        stems = [(0.0, 0.0, 0.8, radius, -length - 0.8, 0.15, -0.1)]
         for k in range(4):
             a = k * 1.7 + 0.3
-            spike(p.decor, math.cos(a) * radius * 0.8, math.sin(a) * radius * 0.8, 0.6,
-                  -length * rng.uniform(0.25, 0.5), radius * 0.45, rng)
+            stems.append((math.cos(a) * radius * 0.8, math.sin(a) * radius * 0.8, 0.6, radius * 0.4,
+                          -length * rng.uniform(0.25, 0.5), 0.0, 0.0))
+        dripstone(p.decor, seed, stems, 1800, 0.6)
 
         def surface(y):
             t = (0.8 - y) / (length + 0.8)
-            return radius * (1.0 - t) ** 1.25 + 0.02, 0.15 * t * t, -0.1 * t * t
+            return radius * (1.0 - 0.82 * max(t, 0.0) ** 0.75) * 1.08, 0.15 * t * t, -0.1 * t * t
 
         for k in range(3):
             start = k * math.tau / 3 + 0.35
@@ -454,23 +503,26 @@ def sacs(seed, eggs):
         for x, z, r in eggs:
             p.boxes.append([x, r * 1.09 - 0.05, z, r * 2.3, r * 2.18 + 0.1, r * 2.3])
             # An egg: broad below, drawn to a blunt crown.
-            rings = [[(x + r * wide * rng.uniform(0.93, 1.07) * math.cos(math.tau * i / 9), r * high,
-                       z + r * wide * rng.uniform(0.93, 1.07) * math.sin(math.tau * i / 9)) for i in range(9)]
-                     for high, wide in ((-0.04, 0.7), (0.45, 1.0), (1.05, 1.02), (1.6, 0.8), (2.0, 0.5), (2.18, 0.18))]
-            lb.loft(p.solid, rings, "sac", rng)
-            # Blisters in the skin, lit from within.
-            for k in range(4):
+            sides = 16
+            swell = [rng.uniform(0.94, 1.06) for _ in range(sides)]
+            rings = [[(x + r * wide * swell[i] * math.cos(math.tau * i / sides), r * high,
+                       z + r * wide * swell[i] * math.sin(math.tau * i / sides)) for i in range(sides)]
+                     for high, wide in ((-0.04, 0.7), (0.2, 0.89), (0.45, 1.0), (0.75, 1.05), (1.05, 1.02), (1.35, 0.93),
+                                        (1.6, 0.8), (1.84, 0.62), (2.02, 0.43), (2.14, 0.24), (2.19, 0.08))]
+            lb.loft(p.solid, rings, "sac", rng, tones=[0.8 + 0.035 * k for k in range(10)])
+            # A few blisters in the skin, lit from within, sunk into it.
+            for k in range(3):
                 a = rng.uniform(0, math.tau)
                 high = rng.uniform(0.7, 1.45)
-                wide = r * (1.0 if high < 1.2 else 0.84)
-                lb.icosphere(p.decor, (x + math.cos(a) * wide, r * high, z + math.sin(a) * wide), r * rng.uniform(0.13, 0.27),
-                             "yolk", rng, 1.3, 0.15)
+                wide = r * (0.98 if high < 1.2 else 0.82)
+                lb.icosphere(p.decor, (x + math.cos(a) * wide, r * high, z + math.sin(a) * wide), r * rng.uniform(0.07, 0.14),
+                             "yolk", rng, 1.6, 0.05)
             for k in range(5):
                 a = k * math.tau / 5 + rng.uniform(-0.3, 0.3)
-                path = [(x + math.cos(a) * r * 0.5, r * 1.9, z + math.sin(a) * r * 0.5),
-                        (x + math.cos(a) * r * 1.15, r * 0.8, z + math.sin(a) * r * 1.15),
-                        (x + math.cos(a + 0.3) * r * 1.9, -0.1, z + math.sin(a + 0.3) * r * 1.9)]
-                lb.sweep(p.decor, path, [r * 0.1, r * 0.11, r * 0.05], 5, "root", rng=rng)
+                path = [(x + math.cos(a + turn) * r * far, r * high, z + math.sin(a + turn) * r * far)
+                        for turn, far, high in ((0.0, 0.1, 2.2), (0.08, 0.72, 1.88), (0.2, 1.04, 1.2), (0.34, 1.12, 0.5),
+                                                (0.55, 1.6, -0.04))]
+                lb.sweep(p.decor, path, [r * 0.025, r * 0.04, r * 0.055, r * 0.07, r * 0.03], 5, "root", rng=rng)
         return flat(f)
 
     return build
@@ -592,11 +644,11 @@ def tufts(seed, count, tall):
         rng = np.random.RandomState(seed)
         heads = [(rng.uniform(-2.4, 2.4), rng.uniform(-2.4, 2.4)) for _ in range(count)]
         for hx, hz in heads:
-            high = tall * rng.uniform(0.55, 1.25)
+            high = tall * rng.uniform(0.45, 0.85)
             for _ in range(int(rng.uniform(11, 20))):
                 base = (hx + rng.normal(0.0, 0.14), -0.03, hz + rng.normal(0.0, 0.14))
                 tone = rng.uniform(0.8, 1.25)
-                lb.blade(p.decor, base, high * rng.uniform(0.5, 1.0), 0.05, rng.uniform(0, math.tau), rng.uniform(0.2, 0.75), "leaf",
+                lb.blade(p.decor, base, high * rng.uniform(0.5, 1.0), 0.06, rng.uniform(0, math.tau), rng.uniform(0.65, 1.25), "leaf",
                          (0.55 * tone, 0.6 * tone, 0.55 * tone), (1.25 * tone, 1.3 * tone, 0.95 * tone))
         for _ in range(14):
             lump(p.decor, rng, rng.uniform(-3.0, 3.0), 0.0, rng.uniform(-3.0, 3.0), rng.uniform(0.06, 0.22))

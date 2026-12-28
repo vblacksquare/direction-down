@@ -39,7 +39,10 @@ void vertex() {
 
 void fragment() {
 	vec3 n = normalize(facing) * (FRONT_FACING ? 1.0 : -1.0);
-	vec3 share = pow(abs(n), vec3(4.0));
+	// By the face itself, not by the smoothed normal: on a steep face of the ground that lays the picture from above
+	// and draws it out in streaks.
+	vec3 flat_face = normalize(cross(dFdy(at), dFdx(at)));
+	vec3 share = pow(abs(flat_face), vec3(4.0));
 	share /= share.x + share.y + share.z;
 	vec2 ux = vec2(at.z, -at.y);
 	vec2 uy = at.xz;
@@ -61,8 +64,8 @@ void fragment() {
 	float bed = sin(at.y * 2.1 + s.r * 4.0 + wide * 7.0) * 0.5 + 0.5;
 	vec3 color = mix(rock, rock_warm, smoothstep(0.35, 0.75, wide));
 	color *= 0.62 + 0.55 * s.r + 0.3 * s.g;
-	color *= 1.0 - wall * 0.28 * smoothstep(0.55, 0.95, bed);
-	color *= 1.0 - 0.65 * s.b;
+	color *= 1.0 - wall * 0.22 * smoothstep(0.45, 0.95, bed);
+	color *= 1.0 - 0.45 * s.b * (1.0 - 0.75 * floored);
 	color *= 1.0 - 0.22 * overhead;
 	// Grit and dust lie where they can, and water stands where it cannot run off.
 	float grit = floored * smoothstep(0.34, 0.66, texture(stone_tex, uy * 0.09).a + (s.g - 0.5) * 0.4);
@@ -76,7 +79,7 @@ void fragment() {
 	vec3 nx = texture(stone_normal, ux * TILE).xyz * 2.0 - 1.0;
 	vec3 ny = texture(stone_normal, uy * TILE).xyz * 2.0 - 1.0;
 	vec3 nz = texture(stone_normal, uz * TILE).xyz * 2.0 - 1.0;
-	float bump = mix(1.15, 0.45, grit) * (1.0 - pool);
+	float bump = mix(1.0, 0.45, grit) * (1.0 - pool) * (1.0 - 0.45 * floored);
 	vec3 bent = n
 		+ vec3(0.0, nx.y, nx.x) * share.x * bump
 		+ vec3(ny.x, 0.0, -ny.y) * share.y * bump
@@ -92,9 +95,9 @@ void fragment() {
 	// It comes through in places: where it does not, the rock is bare.
 	float near = texture(trail, uy / (trail_half * 2.0) + 0.5).r;
 	float patchy = smoothstep(0.58, 0.72, textureLod(stone_tex, (uy + vec2(at.y)) * 0.011, 2.0).r) * veined * near;
-	float lie = wall * 0.8 + overhead * 0.45 + floored * 0.12;
+	float lie = wall * 0.3 + overhead * 0.1 + floored * 0.05;
 	float thread = dot(vec3(vx.r, vy.r, vz.r), share) * lie * patchy;
-	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall + overhead + floored * 0.35) * smoothstep(0.02, 0.4, patchy);
+	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall + overhead * 0.3 + floored * 0.2) * smoothstep(0.02, 0.4, patchy);
 	float along = dot(vec3(vx.g, vy.g, vz.g), share);
 	// One slow beat for the whole cave, running out along each root.
 	float pulse = pow(max(0.5 + 0.5 * cos(6.28318 * (beat - along * 2.0)), 0.0), 3.0);
