@@ -2258,7 +2258,10 @@ of `upgrades`, `growth` and `values` for one copy, half of what a level should g
 - A card is only offered in a rarity whose copies all count: none lost past the end of a number (the last bit before an
   end that is not a whole number of steps is left to the `white` card), and a whole number (`"#"`) moves. So a whole
   number with a step of 0.5 comes as `green` or rarer every other time, one with a smaller step only as the rarer cards.
-  If no number of the item takes the rarity rolled, the card comes lower, else higher.
+  Its last step is taken by the least card that reaches it, even if that one has copies to spare.
+- If no number of an item takes the rarity rolled, the card comes lower. If none lower either, another item is drawn for
+  it; a card comes rarer than rolled only when no item is left that takes the roll or less. A rarity of weight 0 comes
+  only when no other fits.
 - The rarities are the game's own (`api.rarity`): their colours, marks and names are on the card. One with `announce` is
   told to all in the chat and sounds as an item of it.
 - A hook `level.offer` sees and may change `ctx.rarities`, in the order of `ctx.items`. A card it adds without one gets
@@ -2266,6 +2269,9 @@ of `upgrades`, `growth` and `values` for one copy, half of what a level should g
 - A mod whose `mod.json` says an API before 1.32 keeps cards without rarity: each gives one copy, as its steps were
   written. An item that is not an inborn one (`levels`), put there by a hook, gives one copy too.
 - A run saved before this has its levels of the inborn abilities doubled as it is loaded.
+- A variation of such a mod counts a level in one copy. A hero who goes over to it from one of the game's has the copies
+  halved, and doubled on the way back, halves rounded up. Its `max_copies`, and the steps of `upgrades` it takes over
+  from the original, are counted over the same way.
 
 **The hero's level.** Since API 1.29 kills give every living hero experience (`xp` of the enemy, `xp_mult` of an elite), and
 enough of it a level of the hero himself. Each such level lets him choose one of three of his inborn items, right in the

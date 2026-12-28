@@ -1597,10 +1597,11 @@ func _show_windup(delta: float) -> void:
 	var weapon: WeaponDef = null
 	var now := 0.0
 	for id: String in ability_state:
-		var w := (Content.abilities[id] as AbilityDef).weapon
+		var def: AbilityDef = Content.abilities[id]
+		var w := def.weapon
 		if alive and w and w.winding(ability_state[id]):
 			weapon = w
-			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]))
+			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]), def.charge_at(level_of(id, "charge_time")))
 	if weapon:
 		_unwound = 0.0
 		animator.wind_up(weapon.throw_time / attack_speed() / maxf(time_rate(), 0.01), now)

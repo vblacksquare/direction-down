@@ -139,11 +139,12 @@ static func takes(def: ItemDef, stat: String, at: int, count: int) -> bool:
 	for v: Array in numbers:
 		if is_equal_approx(ItemDef.value_at(v, at), ItemDef.value_at(v, at + FAR)):
 			continue
-		# The last bit before an end that is not a whole number of steps is the least card's: nothing else gets there.
-		# Of a whole number (the fifth entry) less than a step may be lost there, or the last of it could never be reached.
-		var slack := absf(v[1]) - 0.001 if v.size() > 4 and v[4] else 0.001
-		if v.size() > 3 and count > points(RARITIES[0]) and (v[0] + v[1] * (at + count - 1) - v[3]) * signf(v[1]) > slack:
-			return false
+		# Past its end a card would lose points: only the least card may, and of a whole number (the fifth entry) the least
+		# that gets a step out of it, or the last step could never be reached.
+		if v.size() > 3 and count > points(RARITIES[0]) and (v[0] + v[1] * (at + count - 1) - v[3]) * signf(v[1]) > 0.001:
+			if not (v.size() > 4 and v[4]) or RARITIES.any(func(rarity: String) -> bool:
+					return points(rarity) < count and ItemDef.value_at(v, at + points(rarity)) != ItemDef.value_at(v, at)):
+				return false
 		if is_equal_approx(ItemDef.value_at(v, at), ItemDef.value_at(v, at + count)):
 			return false
 		any = true
@@ -224,3 +225,25 @@ static func carried(own: Dictionary, to: ItemDef) -> Dictionary:
 		else:
 			passed += 1
 	return out
+
+
+## `copies` of an item and those of them that raised one number alone, counted over between a rated item's, two to a
+## level, and another's, one to a level: to whole levels if `halve`, else back. Halves are rounded up over the numbers
+## together, so that the hero is never worse off, though a half level may pass from one number to another.
+## [copies, {stat: times}]
+static func recounted(copies: int, own: Dictionary, halve: bool) -> Array:
+	var whole := copies - 1
+	for n: int in own.values():
+		whole -= n
+	var raised := {}
+	var before := 0
+	var gained := 0
+	# "": the copies that raise every number.
+	for stat: String in [""] + own.keys():
+		var n := maxi(whole, 0) if stat == "" else int(own[stat])
+		before += n
+		var now := ceili(before / 2.0) - gained if halve else n * 2
+		gained += now
+		if stat != "" and now > 0:
+			raised[stat] = now
+	return [1 + gained, raised]

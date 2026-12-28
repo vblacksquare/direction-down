@@ -303,6 +303,20 @@ func _check_rarities() -> void:
 	var rain: ItemDef = Content.items.swap_rain
 	_check("nor what a whole number would lose in rounding down", [1, 2, 4].map(func(n: int) -> bool:
 		return StatLevels.takes(rain, "count", 1, n)), [false, false, true])
+	for rarity: String in ["white", "green", "epic"]:
+		Dials.set_rule("upgrade_%s_weight" % rarity, 0.0)
+	p.items.spear = 1
+	p.raised.clear()
+	_check("an item without the rarity rolled is passed over", _world.experience._deal(p, ["skill_dash", "spear"]), [1, "red"])
+	_check("... unless no other is left", _world.experience._deal(p, ["skill_dash"]), [0, "epic"])
+	for rarity: String in ["white", "green", "epic"]:
+		Dials.reset_rule("upgrade_%s_weight" % rarity)
+	var slow := ItemDef.new({"id": "t", "levels": true, "values": {"jumps": [2.0, 0.17, "#", 6.0]}}, "test")
+	_check("the last whole step before an end is still to be had", [1, 2, 4, 10].map(func(n: int) -> bool:
+		return StatLevels.takes(slow, "jumps", 19, n)), [false, false, false, true])
+	_check("another mod's variation counts whole levels, and back", [StatLevels.recounted(11, {"reload": 10}, true),
+		StatLevels.recounted(6, {"reload": 5}, false), StatLevels.recounted(4, {"reload": 1, "damage": 1}, true)],
+		[[6, {"reload": 5}], [11, {"reload": 10}], [3, {"damage": 1}]])
 	var entry := RunKeeper.player_entry(p.save_state())
 	entry.items = {"spear": 3, "armor_plate": 2}
 	entry.raised = {"spear": {"reload": 1}}

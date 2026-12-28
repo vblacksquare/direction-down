@@ -135,9 +135,10 @@ func _offer(p: Player) -> void:
 	if p.choices > 0:
 		var open: Array = p.items.keys().filter(func(id: String) -> bool:
 			return Content.items.has(id) and world.builds.grows(p, Content.items[id]))
-		for i in mini(CHOICES, open.size()):
-			p.offer.append(open.pop_at(world.rng.randi_range(0, open.size() - 1)))
-		rarities = p.offer.map(func(id: String) -> String: return _fitted(p, id))
+		while p.offer.size() < CHOICES and not open.is_empty():
+			var dealt := _deal(p, open)
+			p.offer.append(open.pop_at(dealt[0]))
+			rarities.append(dealt[1])
 		if Hooks.has_handlers("level.offer"):
 			var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "level": p.hero_level,
 				"items": p.offer, "rarities": rarities}
@@ -165,30 +166,74 @@ func _offer(p: Player) -> void:
 
 ## A rarity by the weights of the rules "upgrade_<rarity>_weight".
 func _rolled() -> String:
-	var weights := StatLevels.RARITIES.map(func(rarity: String) -> float: return Dials.of("upgrade_%s_weight" % rarity))
-	var at: float = world.rng.randf() * float(weights.reduce(func(sum: float, weight: float) -> float: return sum + weight, 0.0))
-	for i in weights.size():
-		at -= weights[i]
+	var usual := _weighted(StatLevels.RARITIES)
+	var at := world.rng.randf() * float(usual.reduce(func(sum: float, rarity: String) -> float:
+		return sum + Dials.of("upgrade_%s_weight" % rarity), 0.0))
+	for rarity: String in usual:
+		at -= Dials.of("upgrade_%s_weight" % rarity)
 		if at < 0.0:
-			return StatLevels.RARITIES[i]
-	return StatLevels.RARITIES[0]
+			return rarity
+	return StatLevels.RARITIES[0] if usual.is_empty() else str(usual[0])
 
 
-## The rarity a card of this item comes in: `wanted`, rolled if that is none, when one of its numbers takes it; else the
-## next lower that one does, else the next higher. "" for a card without a rarity.
-func _fitted(p: Player, item_id: String, wanted: String = "") -> String:
+## Those of `rarities` whose weight is not 0.
+static func _weighted(rarities: Array) -> Array:
+	return rarities.filter(func(rarity: String) -> bool: return Dials.of("upgrade_%s_weight" % rarity) > 0.0)
+
+
+## The highest of `rarities`, the least first, that is no rarer than `wanted`; "" if all are.
+static func _at_most(rarities: Array, wanted: String) -> String:
+	var under := rarities.filter(func(rarity: String) -> bool:
+		return StatLevels.RARITIES.find(rarity) <= StatLevels.RARITIES.find(wanted))
+	return "" if under.is_empty() else str(under.back())
+
+
+## The rarities a card of this item can come in; none for a card without one.
+func _can(p: Player, item_id: String) -> Array:
 	var def: ItemDef = Content.items.get(item_id)
 	if not p.items.has(item_id) or not StatLevels.rated(def):
-		return ""
+		return []
 	var have := int(p.items[item_id])
-	var can := StatLevels.rarities(def, have, p.raised.get(item_id, {}), def.room(p.character, have))
+	return StatLevels.rarities(def, have, p.raised.get(item_id, {}), def.room(p.character, have))
+
+
+## The next card of an offer: [which of `open`, its rarity]. The card rolls how rare it is, and the items are drawn until
+## one takes that or less. Only with none left that does, one of them comes rarer, in a rarity of weight 0 last of all.
+func _deal(p: Player, open: Array) -> Array:
+	var rolled := _rolled()
+	var left := range(open.size())
+	var higher: Array = []
+	var last: Array = []
+	while not left.is_empty():
+		var at: int = left.pop_at(world.rng.randi_range(0, left.size() - 1))
+		var can := _can(p, open[at])
+		# A card without a rarity suits any roll.
+		if can.is_empty():
+			return [at, ""]
+		var usual := _weighted(can)
+		var under := _at_most(usual, rolled)
+		if under != "":
+			return [at, under]
+		if not usual.is_empty():
+			if higher.is_empty():
+				higher = [at, usual[0]]
+		elif last.is_empty():
+			last = [at, _fitted(p, open[at], rolled)]
+	return higher if not higher.is_empty() else last
+
+
+## The rarity a card of this item comes in when it is not dealt anew: `wanted`, rolled if that is none, when the item takes
+## it; else the next lower one it takes, else the next higher. "" for a card without a rarity.
+func _fitted(p: Player, item_id: String, wanted: String = "") -> String:
+	var can := _can(p, item_id)
 	if can.is_empty():
 		return ""
-	var at := StatLevels.RARITIES.find(wanted if wanted in StatLevels.RARITIES else _rolled())
-	for i: int in range(at, -1, -1) + range(at + 1, StatLevels.RARITIES.size()):
-		if StatLevels.RARITIES[i] in can:
-			return StatLevels.RARITIES[i]
-	return ""
+	if wanted in can:
+		return wanted
+	if not _weighted(can).is_empty():
+		can = _weighted(can)
+	var under := _at_most(can, wanted if wanted in StatLevels.RARITIES else _rolled())
+	return str(can[0]) if under == "" else under
 
 
 ## Which stat of an item a card of `count` points offers to raise: any of those that take them, each as likely. "" for a

@@ -196,12 +196,24 @@ func variation(of: String, d: Dictionary) -> ItemDef:
 	own.erase("ability")
 	own.merge({"variant_of": of, "lore_key": root.lore_key, "rarity": root.rarity, "pack": root.pack, "hidden": true, "levels": true,
 		"max_copies": root.max_copies})
+	# A level is two copies of an item whose cards come in rarities and one of an older mod's (StatLevels.rated): what
+	# is taken over from the original is counted over (Variations.put does the copies).
+	var halves := mod.builtin or ModRequirements.compare(mod.api, StatLevels.RATED_SINCE) >= 0
+	var recount := halves != StatLevels.rated(root)
+	if recount and root.max_copies > 0 and not d.has("max_copies"):
+		own["max_copies"] = StatLevels.recounted(root.max_copies, {}, not halves)[0]
 	var id := str(own.get("id", ""))
 	var base: AbilityDef = Content.abilities.get(root.ability)
 	if base and d.get("ability") is Dictionary:
 		var changed: Dictionary = (d.ability as Dictionary).duplicate()
 		if changed.get("weapon") is Dictionary and base.raw.get("weapon") is Dictionary:
 			changed.weapon = (changed.weapon as Dictionary).merged(base.raw.weapon)
+		if recount and not changed.has("upgrades") and base.raw.get("upgrades") is Dictionary:
+			var upgrades: Dictionary = (base.raw.upgrades as Dictionary).duplicate(true)
+			for name: String in upgrades:
+				if upgrades[name] is Array and upgrades[name].size() > 1:
+					upgrades[name][1] = float(upgrades[name][1]) * (0.5 if halves else 2.0)
+			changed["upgrades"] = upgrades
 		changed.merge(base.raw)
 		if changed.get("weapon") == null:
 			changed.erase("weapon")

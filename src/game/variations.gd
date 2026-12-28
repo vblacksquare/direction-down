@@ -211,11 +211,17 @@ func put(p: Player, item_id: String, to: String) -> void:
 	p.items.clear()
 	for id: String in before:
 		p.items[to if id == item_id else id] = before[id]
-	if p.raised.has(item_id):
-		var own := StatLevels.carried(p.raised[item_id], Content.items[to])
-		p.raised.erase(item_id)
-		if not own.is_empty():
-			p.raised[to] = own
+	var own: Dictionary = p.raised.get(item_id, {})
+	p.raised.erase(item_id)
+	# The variation of an older mod counts a level in one copy, not in two (StatLevels.rated).
+	var halves := StatLevels.rated(Content.items.get(item_id))
+	if p.items.has(to) and Content.items.has(item_id) and halves != StatLevels.rated(Content.items[to]):
+		var over := StatLevels.recounted(int(p.items[to]), own, halves)
+		p.items[to] = over[0]
+		own = over[1]
+	own = StatLevels.carried(own, Content.items[to])
+	if not own.is_empty():
+		p.raised[to] = own
 	p.recompute_stats()
 	p.hp = minf(health, p.stats["max_health"])
 	world.builds.changed(p, before)
