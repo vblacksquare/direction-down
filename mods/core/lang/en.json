@@ -2908,7 +2908,7 @@
 	"ITEM_VOW_MOUNTAIN_SHORT": "More health, but you are bigger and slower.",
 	"ITEM_VOW_MOUNTAIN_LORE": "The mountain does not come. No one comes to it, either.",
 	"ITEM_VOW_HOLLOW_NAME": "Vow of the Hollow",
-	"ITEM_VOW_HOLLOW_SHORT": "Less health, but out of danger a barrier of {barrier} forms.",
+	"ITEM_VOW_HOLLOW_SHORT": "More damage, less health, and out of danger a barrier of {barrier} forms.",
 	"ITEM_VOW_HOLLOW_DESC": "If you have not been hurt for {calm}, a barrier of {barrier} covers you. Blows take it away, quiet brings it back.",
 	"ITEM_VOW_HOLLOW_LORE": "There is no one under the armor. It is better this way.",
 	"ITEM_VOW_CHALLENGE_NAME": "Vow of Challenge",

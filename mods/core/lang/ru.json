@@ -2908,7 +2908,7 @@
 	"ITEM_VOW_MOUNTAIN_SHORT": "Здоровья больше, но вы крупнее и медленнее.",
 	"ITEM_VOW_MOUNTAIN_LORE": "Гора не идёт. К ней тоже никто не идёт.",
 	"ITEM_VOW_HOLLOW_NAME": "Обет пустоты",
-	"ITEM_VOW_HOLLOW_SHORT": "Здоровья меньше, но без ударов растёт барьер {barrier}.",
+	"ITEM_VOW_HOLLOW_SHORT": "Урона больше, здоровья меньше, а без ударов растёт барьер {barrier}.",
 	"ITEM_VOW_HOLLOW_DESC": "Если вас не ранили {calm}, вас укрывает барьер {barrier}. Удар его снимает, затишье возвращает.",
 	"ITEM_VOW_HOLLOW_LORE": "Под доспехом никого. Так даже лучше.",
 	"ITEM_VOW_CHALLENGE_NAME": "Обет вызова",
