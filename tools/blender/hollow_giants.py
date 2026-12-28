@@ -145,7 +145,7 @@ def great_root(f, p):
                 a = turn + i * 1.9
                 bark.append((px + math.cos(a) * r * 0.98, py + 0.1, pz + math.sin(a) * r * 0.98, r * 0.14))
                 b = a + 2.4
-                vein.append((px + math.cos(b) * r * 1.0, py, max(pz + math.sin(b) * r * 1.0, pz - 0.2), max(r * 0.06, 0.03)))
+                vein.append((px + math.cos(b) * r * 1.0, py, max(pz + math.sin(b) * r * 1.0, pz - 0.2), r * 0.025))
             strand(m, bark, "root", rng, 5, 5)
             if k == 0:
                 strand(m, block.cling(vein, 0.015), "vein", rng, 4, 4)

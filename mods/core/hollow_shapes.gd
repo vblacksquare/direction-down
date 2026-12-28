@@ -37,17 +37,19 @@ static func _chimney(level: Level, rock: Material, middle: Vector2, radius: floa
 		rng: RandomNumberGenerator) -> void:
 	const AROUND := 40
 	## [radius beyond the hole's, height above the floor (NAN: just under the vault there)].
-	var rings: Array = [[6.5, NAN], [3.0, NAN], [0.4, NAN], [-1.4, 27.0], [-0.6, 32.0], [-1.6, 38.0], [-0.4, 45.0],
-		[-1.0, 51.0], [1.2, CHIMNEY]]
+	var rings: Array = [[6.5, NAN], [3.0, NAN], [0.4, NAN], [-1.4, 27.0], [-1.0, 31.0], [-1.3, 39.0], [-0.7, 43.0],
+		[-0.9, 52.0], [1.2, CHIMNEY]]
 	var points: Array[PackedVector3Array] = []
 	var seed_of := rng.randi() % 100000
 	for k in rings.size():
 		var ring := PackedVector3Array()
 		for i in AROUND:
-			var a := TAU * i / AROUND
+			# Twisted a little from ring to ring, and broken in two sizes, so that it reads as no stair.
+			var a := TAU * (i + (LevelNoise.value(i * 0.7, k * 1.9, seed_of + 5) - 0.5) * 1.3) / AROUND
 			var dir := Vector2.from_angle(a)
 			var rough := LevelNoise.value(i * 0.55, k * 1.3, seed_of) - 0.5
-			var r := radius + float(rings[k][0]) + rough * (2.6 if k > 1 else 3.2)
+			var fine := LevelNoise.value(i * 1.7, k * 2.9, seed_of + 7) - 0.5
+			var r := radius + float(rings[k][0]) + rough * (3.8 if k > 1 else 3.2) + fine * 1.6
 			var at := middle + dir * r
 			var y := floor_y + float(rings[k][1])
 			if is_nan(y):
@@ -59,7 +61,7 @@ static func _chimney(level: Level, rock: Material, middle: Vector2, radius: floa
 			elif k == rings.size() - 1:
 				y += (LevelNoise.value(i * 0.33, 3.0, seed_of) - 0.5) * 9.0
 			else:
-				y += (LevelNoise.value(i * 0.8, k * 2.1, seed_of + 3) - 0.5) * 2.4
+				y += (LevelNoise.value(i * 0.45, k * 2.1, seed_of + 3) - 0.5) * 7.0
 			ring.append(Vector3(at.x, y, at.y))
 		points.append(ring)
 	var st := SurfaceTool.new()
@@ -80,6 +82,15 @@ static func _chimney(level: Level, rock: Material, middle: Vector2, radius: floa
 		var turn := Basis(Vector3.UP, atan2(dir.x, dir.z) + rng.randf_range(-0.5, 0.5)) \
 			* Basis(Vector3.RIGHT, rng.randf_range(0.2, 1.0)) * Basis(Vector3.BACK, rng.randf_range(-0.5, 0.5))
 		_lump(st, Transform3D(turn, at), size * 0.5, rng)
+	# What is left of the roof at the very rim: broken teeth of rock against the sky.
+	for i in 11:
+		var a := TAU * i / 11.0 + rng.randf_range(-0.25, 0.25)
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var at := Vector3(middle.x, floor_y + CHIMNEY - rng.randf_range(1.0, 8.0), middle.y) + dir * (radius + 0.4)
+		var turn := Basis(Vector3.UP, atan2(dir.x, dir.z) + rng.randf_range(-0.4, 0.4)) \
+			* Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.6))
+		_lump(st, Transform3D(turn, at), Vector3(rng.randf_range(0.8, 2.2), rng.randf_range(0.5, 1.6),
+			rng.randf_range(1.8, 4.2)), rng)
 	_add_mesh(level, st, rock)
 	_hanging_roots(level, middle, radius, floor_y, rng)
 
