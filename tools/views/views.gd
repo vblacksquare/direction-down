@@ -39,7 +39,9 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6],
 ], "great_roots": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["way", -44, 6, -121, 19, -3], ["mother", -80, 14, -121, 19, 2],
+	["knot", -18, -62, -25, -79, -6], ["boss", 105, -62, 140, -80, -5], ["south", 20, 80, 60, 140, -5],
+	["west", -150, -30, -100, -90, -5], ["north", 23, -106, -30, -170, -4], ["east", 103, -15, 175, 40, -5],
 ], "warm_mire": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
 	["spawn_west", 0, 0, -60, 0, -6],
@@ -66,7 +68,7 @@ const WIDE := {"planet1": [
 ], "storm_roost": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "great_roots": [
-	["wide_spawn", 55, 34, 70, -15, 0, -30],
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_mother", -35, 42, 85, -121, 6, 19], ["wide_south", 90, 40, 40, 0, 0, 150],
 ], "warm_mire": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "barren_fields": [
