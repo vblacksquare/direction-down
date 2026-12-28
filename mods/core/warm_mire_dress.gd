@@ -15,6 +15,11 @@ const STEAM_SEEN := 130.0
 const BUBBLE_STEP := 5.5
 const BUBBLE_SEEN := 45.0
 const SLAB_SEEN := 150.0
+const PAD_STEP := 2.6
+const PAD_SEEN := 80.0
+## The stones of the old quay under the landing lie this far apart, and reach this far from its middle.
+const QUAY_STEP := 3.3
+const QUAY_REACH := 21.0
 const ROCK := "res://mods/core/level/warm_mire/textures/rock_albedo.png"
 
 const STEAM_SHADER := "
@@ -126,18 +131,133 @@ static func dress(ctx: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "MireDress"
 	level.add_child(root)
-	_slabs(root, level.layout.get_meta("mire").slabs)
+	# The dark wet stone of the bog, not the pale stone of the structures.
+	_slabs(root, level.layout.get_meta("mire").slabs, Color(0.62, 0.58, 0.45))
+	_quay(root, level, run_seed)
 	_reeds(root, level, run_seed)
+	_pads(root, level, run_seed)
+	_vents(root, level, run_seed)
 	_steam(root, level, run_seed)
 	_bubbles(root, level, run_seed)
 
 
+## What is left of the quay the landing comes down on: the same stones as the crossings, heaved and half grown over,
+## thick in the middle and lost towards the edges. Looks alone.
+static func _quay(root: Node3D, level: Level, run_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "quay"])
+	var centre := level.spawn_rect.get_center()
+	var turned := rng.randf_range(-0.5, 0.5)
+	var slabs: Array = []
+	var steps := ceili(QUAY_REACH / QUAY_STEP)
+	for j in range(-steps, steps + 1):
+		for i in range(-steps, steps + 1):
+			var spot := Vector2(i + 0.5 * (j % 2), j).rotated(turned) * QUAY_STEP
+			spot += Vector2(rng.randf_range(-0.55, 0.55), rng.randf_range(-0.55, 0.55))
+			var size := rng.randf_range(0.7, 1.15)
+			var which := rng.randi() % Land.SLABS.size()
+			var turn := -turned + rng.randf_range(-0.14, 0.14)
+			var sink := rng.randf_range(0.0, 0.07)
+			var tilt := Vector2(rng.randf_range(-0.025, 0.025), rng.randf_range(-0.025, 0.025))
+			var gone := rng.randf() < smoothstep(0.35, 1.0, spot.length() / QUAY_REACH) + 0.08
+			var at := centre + spot
+			if gone:
+				continue
+			var y := level.layout.terrain_at(at.x, at.y)
+			if absf(y) > 0.15:
+				continue
+			var facing := Basis.from_euler(Vector3(tilt.x, turn, tilt.y))
+			slabs.append([which, Transform3D(facing.scaled_local(Vector3(size, 1.0, size)), Vector3(at.x, y + 0.06 - sink, at.y))])
+	# Dry and weathered, paler than the stones that lie in the water.
+	_slabs(root, slabs, Color(1.25, 1.3, 1.12))
+
+
+## Leaves lying on the water by the banks, in rafts.
+static func _pads(root: Node3D, level: Level, run_seed: int) -> void:
+	var layout := level.layout
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "pads"])
+	var chunks := {}
+	var half := level.map_half
+	var z := -half
+	while z < half:
+		var x := -half
+		while x < half:
+			var at := Vector2(x + rng.randf_range(-1.2, 1.2), z + rng.randf_range(-1.2, 1.2))
+			var turn := rng.randf() * TAU
+			var size := rng.randf_range(0.55, 1.35)
+			var shade := rng.randf_range(0.7, 1.15)
+			x += PAD_STEP
+			var y := layout.terrain_at(at.x, at.y)
+			if y > Land.LEVEL - 0.07 or y < Land.LEVEL - 0.5 \
+					or LevelNoise.fbm(at.x, at.y, 13.0, 2, run_seed + 99) < 0.57:
+				continue
+			# Over the drawn water (water.gdshader lifts its sheet by 8 cm).
+			var basis := Basis(Vector3.UP, turn).scaled(Vector3(size, 1.0, size))
+			_keep(chunks, at, Transform3D(basis, Vector3(at.x, Land.LEVEL + 0.09, at.y)), Color(shade, shade, shade))
+		z += PAD_STEP
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	material.metallic_specular = 0.15
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_plant(root, chunks, _pad_mesh(), material, PAD_SEEN)
+
+
+## A few round leaves, each with its notch, one of them turned up at the rim.
+static func _pad_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for leaf in 5:
+		var around := TAU * leaf / 5.0 + rng.randf_range(-0.4, 0.4)
+		var at := Vector3(cos(around), 0.0, sin(around)) * (rng.randf_range(0.3, 1.0) if leaf > 0 else 0.0)
+		at.y = leaf * 0.004
+		var radius := rng.randf_range(0.2, 0.46)
+		var notch := rng.randf() * TAU
+		var tone := Color(0.13, 0.19, 0.12).lerp(Color(0.22, 0.23, 0.13), rng.randf())
+		var up := 0.09 if leaf == 2 else 0.012
+		for k in 8:
+			var a := notch + 0.3 + (TAU - 0.6) * k / 8.0
+			var b := notch + 0.3 + (TAU - 0.6) * (k + 1) / 8.0
+			for corner: Array in [[at, tone * 0.75], [at + Vector3(cos(b) * radius, up, sin(b) * radius), tone],
+					[at + Vector3(cos(a) * radius, up, sin(a) * radius), tone]]:
+				tool.set_color(Color(corner[1], 1.0))
+				tool.set_normal(Vector3.UP)
+				tool.add_vertex(corner[0])
+	return tool.commit()
+
+
+## Where the warm breath comes up: every mud cone smokes from its mouth.
+static func _vents(root: Node3D, level: Level, run_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "vents"])
+	var chunks := {}
+	for pl: Dictionary in level.layout.placements:
+		if not str(pl.id).begins_with("wm_land_cone"):
+			continue
+		var at := Vector2(pl.center.x, pl.center.z)
+		var mouth := level.layout.terrain_at(at.x, at.y)
+		for n in 3:
+			var wide := 3.0 + 2.6 * n + rng.randf_range(-0.5, 0.5)
+			var high := 2.6 + 1.6 * n
+			var drift := Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7)) * n
+			var basis := Basis.from_scale(Vector3(wide, high, 1.0))
+			_keep(chunks, at + drift, Transform3D(basis, Vector3(at.x + drift.x, mouth + 1.4 + 2.2 * n, at.y + drift.y)),
+				Color.WHITE)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var material := _material(STEAM_SHADER)
+	material.set_shader_parameter("strength", 0.6)
+	_plant(root, chunks, quad, material, STEAM_SEEN)
+
+
 ## The crossings the ancients laid and the bog took: one batch for each of the three stones in every square.
-static func _slabs(root: Node3D, slabs: Array) -> void:
-	# The dark wet stone of the bog, not the pale stone of the structures.
+static func _slabs(root: Node3D, slabs: Array, tone: Color) -> void:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_texture = ModFiles.texture(ROCK)
-	stone.albedo_color = Color(0.62, 0.58, 0.45)
+	stone.albedo_color = tone
 	stone.vertex_color_use_as_albedo = true
 	stone.roughness = 0.96
 	stone.uv1_triplanar = true
