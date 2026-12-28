@@ -324,7 +324,9 @@ func _check_told(id: String) -> void:
 
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
 const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
-const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.5, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4}
+const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.5, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4,
+	# Ruda's beams at two copies: a quarter of her full mana, not a fifth, so x1.0625 with 50 of it.
+	"beam_scatter": 1.0625, "beam_anchor": 1.0625, "beam_orbit": 1.0625, "beam_rain": 1.0625, "beam_lance": 1.0625}
 
 
 ## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
@@ -891,7 +893,7 @@ func _try_field_return(p: Player) -> bool:
 func _try_field_mire(p: Player) -> bool:
 	var e := _shots_at(p, 5.0)
 	_run(p, 1.5)
-	return _lost(e) > 8.0 and _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.75)
+	return _lost(e) > 8.0 and _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.725)
 
 
 func _try_field_tithe(p: Player) -> bool:
@@ -902,7 +904,7 @@ func _try_field_tithe(p: Player) -> bool:
 	_shots_at(p, 5.0, 3)
 	_run(p, 1.0)
 	var barrier := Barriers.amount(_world, _ref(p), "any")
-	return p.mana - alone > 21.0 and p.mana - alone < 24.0 and barrier > 50.0 and barrier < 55.0
+	return p.mana - alone > 19.5 and p.mana - alone < 21.0 and barrier > 48.0 and barrier < 49.5
 
 
 func _try_field_limit(p: Player) -> bool:

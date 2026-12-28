@@ -522,11 +522,10 @@ func _on_effect(ctx: Dictionary) -> void:
 
 func _hoard() -> void:
 	api.item({"id": "star_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_health": 1.0}})
-	# What her hoard gives besides for a kill, each of them gives too.
+	# What her hoard gives besides for a kill by fire, each of them gives too (Ruda._on_kill).
 	var kill := Ruda.KILL_LEVELS
 	# Life in place of mana.
-	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.25], "heal": [15.0, kill.kill_heal[1]], "kill_mana": kill.kill_mana},
-		{"triggers": {"kill": _hoard_life}})
+	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.25], "heal": [15.0, 0.0]}.merged(kill), {"triggers": {"kill": _hoard_life}})
 	# Nothing is kept: the next spell takes it all.
 	Star.passive("ruda_hoard", "hoard_spend", {"share": [100.0, 6.0, "%"], "count": [10.0, 0.0]}.merged(kill),
 		{"triggers": {"kill": _hoard_spend, "ability": _spend_spell, "damage_bonus": _spend_bonus}})
@@ -545,19 +544,10 @@ static func _was_defiled(t: Trigger) -> bool:
 	return int(t.victim_effects.get("defiled", 0)) > 0
 
 
-## Health and mana back for a defiled kill, as her hoard itself gives with levels.
-static func _fed(t: Trigger) -> void:
-	if t.value("kill_heal") > 0.0:
-		t.heal(t.value("kill_heal"))
-	if t.value("kill_mana") > 0.0:
-		t.world.restore_mana(t.owner, t.value("kill_mana"), t.owner, "ruda_hoard")
-
-
 func _hoard_life(t: Trigger) -> void:
 	var p := CardKit.player(t)
 	if not _was_defiled(t) or p == null:
 		return
-	_fed(t)
 	t.heal(t.value("heal"))
 	var won := float(t.notes().get("won", 0.0)) + t.value("health")
 	# In whole points and together: a horde dies at once.
@@ -570,7 +560,6 @@ func _hoard_life(t: Trigger) -> void:
 func _hoard_spend(t: Trigger) -> void:
 	if not _was_defiled(t):
 		return
-	_fed(t)
 	var have := mini(int(t.notes().get("have", 0)) + 1, int(t.value("count")))
 	t.notes()["have"] = have
 	_show_hoard(t, have)
@@ -596,7 +585,6 @@ func _spend_bonus(t: Trigger) -> float:
 func _hoard_shard(t: Trigger) -> void:
 	if not _was_defiled(t):
 		return
-	_fed(t)
 	for body in CardKit.nearest(t, t.position, t.value("radius"), int(t.value("count"))):
 		t.seek("seeker_soul", t.position, body, 0.45, func(_at: Vector3, now: Dictionary) -> void:
 			if t.world.ref_alive(now):
@@ -605,20 +593,23 @@ func _hoard_shard(t: Trigger) -> void:
 
 func _hoard_servants(t: Trigger) -> void:
 	var def: EnemyDef = Content.enemies.get(t.victim)
-	if not _was_defiled(t):
-		return
-	_fed(t)
-	if def and def.boss.is_empty() and def.speed > 0.0 and t.times(t.value("chance") / 100.0) > 0:
+	if _was_defiled(t) and def and def.boss.is_empty() and def.speed > 0.0 and t.times(t.value("chance") / 100.0) > 0:
 		Star.raise(t, t.victim, Star.ground(t.world, t.position), t.value("time"), int(t.value("count")))
 
 
 func _hoard_gold(t: Trigger) -> void:
 	if _was_defiled(t):
-		_fed(t)
 		t.pay(t.value("gold"), t.position)
 
 
 # --- The field ---------------------------------------------------------------
+
+## What a level adds to the radius of the close field: it gets to its end with as many levels as the field itself, so
+## that none is lost when a star turns one into the other.
+const CLOSE_STEP := (9.0 - 5.0) / ((Ruda.FIELD_END - Ruda.FIELD) / Ruda.FIELD_LEVEL)
+## Mana for a shot caught in it, from nothing: a level is 2.5, and some 12 shots a minute enter a field.
+const CLOSE_MANA := 1.25
+
 
 ## Each keeps the field; its radius is the stat, so that the hoard widens it as ever.
 func _field() -> void:
@@ -646,11 +637,11 @@ func _field() -> void:
 	Star.passive("ruda_field", "field_limit", {"radius": radius, "delay": [7.0, 0.0, "UNIT_SECONDS"], "damage": [30.0, 3.0],
 		"shot_field_slow": slow, "shot_field_less": less}, wide.merged({"triggers": {"tick": _field_limit}}))
 	# Small, and next to nothing moves in it: it can be no slower.
-	Star.passive("ruda_field", "field_close", {"radius": [5.0, Ruda.FIELD_LEVEL, "UNIT_METRES", 9.0], "slow": [90.0, 0.0, "%"],
-		"shot_field_less": less},
+	Star.passive("ruda_field", "field_close", {"radius": [5.0, CLOSE_STEP, "UNIT_METRES", 9.0], "slow": [90.0, 0.0, "%"],
+		"shot_field_less": less, "mana": [0.0, CLOSE_MANA]},
 		{"stats": {ProjectileWorld.FIELD: 5.0, ProjectileWorld.FIELD_SLOW: 90.0 - Ruda.FIELD_SLOW},
-			"growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: 0.0, ProjectileWorld.FIELD_LESS: Ruda.LESS_STEP},
-			"ends": {ProjectileWorld.FIELD: 9.0, ProjectileWorld.FIELD_LESS: Ruda.LESS_END}})
+			"growth": {ProjectileWorld.FIELD: CLOSE_STEP, ProjectileWorld.FIELD_SLOW: 0.0, ProjectileWorld.FIELD_LESS: Ruda.LESS_STEP},
+			"ends": {ProjectileWorld.FIELD: 9.0, ProjectileWorld.FIELD_LESS: Ruda.LESS_END}, "triggers": {"tick": _field_close}})
 
 
 static func _wide(t: Trigger) -> float:
@@ -682,16 +673,29 @@ func _field_mire(t: Trigger) -> void:
 		t.deal(body, t.value("damage"), "blood")
 
 
-func _field_tithe(t: Trigger) -> void:
+## How many enemy shots are in the field now that were not counted before.
+func _caught(t: Trigger) -> int:
 	var shots := t.world.projectiles
-	var mark := "tithe%d" % t.owner.id
+	var mark := "caught%d" % t.owner.id
+	var met := 0
 	for id in shots.hostile_near(t.owner, Star.me(t), _wide(t), 16):
 		var notes := shots.notes_of(id)
-		if notes.has(mark):
-			continue
-		notes[mark] = true
+		if not notes.has(mark):
+			notes[mark] = true
+			met += 1
+	return met
+
+
+func _field_tithe(t: Trigger) -> void:
+	for i in _caught(t):
 		t.world.restore_mana(t.owner, t.value("mana"), t.owner, "ruda_field")
 		t.barrier(t.value("barrier"), 5.0, t.value("barrier") * 8.0)
+
+
+func _field_close(t: Trigger) -> void:
+	var met := _caught(t) if t.value("mana") > 0.0 else 0
+	if met > 0:
+		t.world.restore_mana(t.owner, met * t.value("mana"), t.owner, "ruda_field")
 
 
 func _field_limit(t: Trigger) -> void:

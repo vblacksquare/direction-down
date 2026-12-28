@@ -240,6 +240,8 @@ func _check_ruda() -> void:
 		_check_near("... deals a second", pulse * 10.0, 50.0 + 3.0 * (level - 1) + share, 0.6)
 		_check_near("... defiles for as long", _effect_time(e, "defiled"), 8.0, 0.5)
 		_check_near("... and more", _world.enemies.fx_magic_resist[e], -10.0 - 1.0 * (level - 1), 0.01)
+		var pace := _world.enemies.fx_speed[e] * (1.0 + float(_world.enemies.stats[e].get("move_speed_pct", 0.0)) / 100.0)
+		_check_near("... slows by as much as the level says", pace, 1.0 - (12.0 + 1.5 * (level - 1)) / 100.0, 0.005)
 		var bound := ["attack_speed_pct", "damage_pct"].map(func(stat: String) -> float: return float(_world.enemies.stats[e].get(stat, 0.0)))
 		_check("... and it hits more seldom and weaker", bound, [0.0, 0.0] if level == 1 else [-2.0, -2.0])
 		_ground(p)
