@@ -15,8 +15,9 @@ What makes the pieces of this planet:
 - what the young were fed: ribs and skulls of something large;
 - the broken perches of the ancients.
 
-Every piece stands on level ground: the planet's generator (mods/core/storm_roost_plan.gd) shapes the land and puts
-the pieces where it is flat. Besides the pieces it writes the two models of a clutch (clutch/clutch.glb and
+The shapes of the land, the composed scenes and the giants are in storm_land.py. The planet's generator
+(mods/core/storm_roost_plan.gd) shapes the shelves, lays the heights of the shapes of land over them and puts the other
+pieces where the ground is flat. Besides the pieces it writes the two models of a clutch (clutch/clutch.glb and
 clutch/broken.glb), which the planet's device puts on the map.
 """
 
@@ -28,6 +29,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
+import storm_land  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/storm_roost"
 
@@ -158,7 +160,7 @@ def feather(m, root, length, yaw, rise, curl, seed, tone=1.0):
 def egg(m, centre, radius, height, seed, tilt=(0.0, 0.0), cut=1.0, speckle=0.35, hue=(1.0, 1.0, 0.96)):
     """An egg standing on `centre`: rings of a lathe, speckled. `cut` below 1 leaves the lower part, its rim jagged."""
     rng = np.random.RandomState(seed)
-    sides, steps = 12, 9
+    sides, steps = 14, 11
     rings = []
     last = max(2, int(round(steps * cut)))
     for k in range(last + 1):
@@ -173,7 +175,7 @@ def egg(m, centre, radius, height, seed, tilt=(0.0, 0.0), cut=1.0, speckle=0.35,
             px, py, pz = r * math.cos(ang), y + jag, r * math.sin(ang)
             px += tilt[0] * py
             pz += tilt[1] * py
-            dark = 0.45 if rng.uniform() < speckle * 0.5 else rng.uniform(0.85, 1.08)
+            dark = rng.uniform(0.9, 1.08) * (0.42 + 0.58 * min(t / 0.45, 1.0))
             ring.append(m.vert((centre[0] + px, centre[1] + py, centre[2] + pz),
                                (dark * hue[0], dark * hue[1], dark * hue[2])))
         rings.append(ring)
@@ -182,6 +184,27 @@ def egg(m, centre, radius, height, seed, tilt=(0.0, 0.0), cut=1.0, speckle=0.35,
         for s in range(sides):
             s2 = (s + 1) % sides
             m.quad(rings[k][s], rings[k][s2], rings[k + 1][s2], rings[k + 1][s], "shell", 1.0, mid)
+    # The speckles: flat dark flecks just off the shell, thickest round its broad end.
+    for _ in range(int(speckle * 110 * radius / 0.6)):
+        t = rng.uniform(0.08, min(0.85, last / steps - 0.12))
+        a, ang = math.pi * t, rng.uniform(0, 2 * math.pi)
+        r = radius * math.sin(a) ** 0.85 * (1.0 + 0.12 * math.cos(a)) + 0.012
+        y = height * (1 - math.cos(a)) / 2
+        out = np.array([math.cos(ang), math.cos(math.pi - a) * radius / height * 2.0, math.sin(ang)])
+        out /= np.linalg.norm(out)
+        at = np.array([r * math.cos(ang) + tilt[0] * y, y, r * math.sin(ang) + tilt[1] * y]) + np.array(centre)
+        u = np.cross(out, (0.0, 1.0, 0.0))
+        u /= np.linalg.norm(u)
+        v = np.cross(u, out)
+        size = rng.uniform(0.025, 0.085) if rng.uniform() > 0.08 else rng.uniform(0.11, 0.17)
+        ids = []
+        for k in range(5):
+            b = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
+            ids.append(m.vert(at + (u * math.cos(b) + v * math.sin(b)) * size * rng.uniform(0.6, 1.2) + out * 0.006))
+        middle = m.vert(at + out * 0.014)
+        shade = rng.uniform(0.6, 1.3)
+        for k in range(5):
+            m.tri(middle, ids[k], ids[(k + 1) % 5], "yolk", shade, tuple(at - out))
 
 
 def shard(m, centre, size, yaw, seed):
@@ -433,6 +456,34 @@ def mother_pillar(seed):
     return build
 
 
+def column(seed):
+    """A stack of rock that stands alone in the drop by the landing, a nest overhanging its head: placed with its foot
+    at the floor of the gullies."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        p.monolith(0.0, 0.0, 3.4, 3.0, 15.0, "rock", 7.0, (0.5, -0.3))
+        p.monolith(3.4, 1.8, 1.4, 1.2, 8.0, "rock", 4.0, (0.6, 0.4))
+        p.monolith(-3.0, -2.4, 1.0, 1.1, 5.0, "rock", 3.0, (-0.4, -0.2))
+
+        def crown(f2, h):
+            nest = lb.Mesh()
+            nest_ring(nest, 0.0, 0.0, 3.8, 1.5, 340, 0.2, seed)
+            for i in range(11):
+                a = i / 11 * 2 * math.pi + rng.uniform(-0.2, 0.2)
+                feather(nest, (3.6 * math.cos(a), 0.8, 3.6 * math.sin(a)), rng.uniform(2.4, 4.0), a,
+                        rng.uniform(-0.4, 0.4), rng.uniform(0.7, 1.4), seed + i)
+            off = len(p.aerial.v)
+            p.aerial.v += [(x + 0.5, y + 14.4, z - 0.3) for x, y, z in nest.v]
+            p.aerial.col += nest.col
+            p.aerial.f += [(a + off, b + off, c + off) for a, b, c in nest.f]
+            p.aerial.mat += nest.mat
+            p.aerial.tint += nest.tint
+
+        p.late.append(crown)
+        return flat(seed)(f, p)
+    return build
+
+
 def catalogue():
     add = lb.add
 
@@ -441,6 +492,7 @@ def catalogue():
 
     # --- the landmark and the needles of rock ---
     piece("mother_3x3_a", (3, 3), 1.0, ["storm_mother"], mother_pillar(5101))
+    piece("column_2x2_a", (2, 2), 1.0, ["storm_column"], column(5102))
     piece("spire_1x1_a", (1, 1), 1.0, ["storm_spire"],
           spires(5111, [(0.0, 0.0, 1.7, 1.5, 15.0, 0.9, -0.3)], [(2.8, 2.4, 1.4, 1.2, 0.8)]))
     piece("spire_1x1_b", (1, 1), 1.0, ["storm_spire"],
@@ -478,6 +530,9 @@ def catalogue():
     piece("perch_2x2_b", (2, 2), 1.0, ["storm_ancient"],
           perch(5183, [(-4.0, -3.0, 2.2, 9.0, False), (2.6, -4.2, 1.8, 4.0, False), (4.4, 3.0, 2.0, 2.0, False),
                        (-2.0, 4.4, 1.6, 1.2, False)]))
+
+
+    storm_land.catalogue(sys.modules[__name__], piece)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -638,22 +693,23 @@ def clutch(broken):
     """A nest with its eggs, or what is left of it."""
     rng = np.random.RandomState(7001)
     m = lb.Mesh()
-    nest_ring(m, 0.0, 0.0, 2.1, 0.6 if not broken else 0.42, 210, 0.085, 7002, None if not broken else 0.7)
-    # Each as high as a hero's chest or more.
-    spots = [(0.0, 0.0, 0.66, 1.8), (1.02, 0.45, 0.54, 1.45), (-0.93, 0.55, 0.57, 1.55), (-0.42, -1.0, 0.51, 1.35),
-             (0.76, -0.82, 0.48, 1.3)]
+    nest_ring(m, 0.0, 0.0, 2.2, 0.85 if not broken else 0.55, 340, 0.105, 7002, None if not broken else 0.7)
+    nest_ring(m, 0.0, 0.0, 1.7, 0.4, 120, 0.07, 7003, None if not broken else 0.7)
+    # The big ones as high as a hero's chest or more; the last is long since empty.
+    spots = [(-0.1, -0.05, 0.72, 2.05), (1.05, 0.4, 0.52, 1.38), (-0.98, 0.6, 0.6, 1.68), (-0.45, -1.0, 0.42, 1.1),
+             (0.72, -0.86, 0.36, 0.9), (0.2, 1.05, 0.5, 1.25)]
     # Warm as old bone, so that a clutch is told from stone and dead wood at a glance.
-    warm = (1.12, 0.93, 0.66)
+    warm = (1.08, 0.9, 0.64)
     for i, (x, z, r, h) in enumerate(spots):
-        tilt = (x * 0.22, z * 0.22)
-        if not broken:
-            egg(m, (x, -0.04, z), r, h, 7010 + i, tilt, hue=warm)
+        tilt = (x * 0.24, z * 0.24)
+        if not broken and i < len(spots) - 1:
+            egg(m, (x, -0.04, z), r, h, 7010 + i, tilt, speckle=0.5, hue=warm)
             continue
-        egg(m, (x, -0.08, z), r, h, 7010 + i, tilt, rng.uniform(0.22, 0.42), hue=warm)
+        egg(m, (x, -0.08, z), r, h, 7010 + i, tilt, rng.uniform(0.3, 0.45), speckle=0.5, hue=warm)
         for k in range(4):
             a = rng.uniform(0, 2 * math.pi)
             d = rng.uniform(0.3, 1.2)
-            shard(m, (x + d * math.cos(a), 0.09, z + d * math.sin(a)), rng.uniform(0.24, 0.55), a, 7030 + i * 5 + k)
+            shard(m, (x + d * math.cos(a), 0.09, z + d * math.sin(a)), rng.uniform(0.2, 0.5), a, 7030 + i * 5 + k)
     if broken:
         # What ran out of them, dark on the litter.
         centre = m.vert((0.0, 0.075, 0.0))
@@ -778,7 +834,8 @@ def mother_body(seed):
             out = right * math.cos(a) + up * math.sin(a)
             plume(m, np.array(at) + out * radius, out * 0.55 - axis * 0.85, out, length * rng.uniform(0.75, 1.2),
                   0.075, "ash", rng.uniform(0.7, 1.15))
-    # The head: a narrow skull and a brow over each eye.
+    # The head: a narrow skull and a brow over each eye. Built apart, then made large about the neck.
+    body, m = m, lb.Mesh()
     lb.sweep(m, [(0.0, 2.96, -1.3), (0.0, 3.04, -1.58), (0.0, 2.96, -1.86)], [0.22, 0.3, 0.19], 7, "pelt", tint=1.1)
     for s in (-1.0, 1.0):
         lb.icosphere(m, (s * 0.235, 3.04, -1.74), 0.075, "eye", rng, 0.8, 0.02)
@@ -786,9 +843,9 @@ def mother_body(seed):
                  "bone", tint=0.55)
     # The beak, open: the upper half hooked over the lower.
     lb.sweep(m, [(0.0, 2.98, -1.82), (0.0, 2.99, -2.2), (0.0, 2.84, -2.45), (0.0, 2.55, -2.52)],
-             [0.2, 0.14, 0.085, 0.008], 5, "bone", tint=0.72)
-    lb.sweep(m, [(0.0, 2.8, -1.78), (0.0, 2.55, -2.05), (0.0, 2.44, -2.3)], [0.13, 0.075, 0.008], 4, "bone",
-             tint=0.45)
+             [0.26, 0.2, 0.125, 0.01], 6, "bone", tint=0.85)
+    lb.sweep(m, [(0.0, 2.78, -1.78), (0.0, 2.48, -2.08), (0.0, 2.36, -2.36)], [0.17, 0.1, 0.01], 5, "bone",
+             tint=0.5)
     # The crown.
     for x, lean, length in ((0.0, 0.0, 1.35), (0.15, 0.45, 1.05), (-0.15, -0.45, 1.05), (0.23, 0.95, 0.7),
                             (-0.23, -0.95, 0.7)):
@@ -796,6 +853,14 @@ def mother_body(seed):
         mid = root + np.array((math.sin(lean) * length * 0.35, math.cos(lean) * length * 0.42, length * 0.3))
         tip = root + np.array((math.sin(lean) * length * 0.55, math.cos(lean) * length * 0.5, length * 0.92))
         lb.sweep(m, [root, mid, tip], [0.085, 0.05, 0.008], 5, "bone", tint=rng.uniform(0.7, 0.95))
+    pivot = np.array((0.0, 2.95, -1.35))
+    off = len(body.v)
+    body.v += [tuple(pivot + (np.array(v) - pivot) * 1.45) for v in m.v]
+    body.col += m.col
+    body.f += [tuple(i + off for i in f) for f in m.f]
+    body.mat += m.mat
+    body.tint += m.tint
+    m = body
     # Legs drawn half up, three claws forward and one back.
     for s in (-1.0, 1.0):
         foot = np.array((s * 0.56, 0.45, -0.15))
