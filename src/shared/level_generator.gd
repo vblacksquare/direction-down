@@ -22,6 +22,8 @@ const TRIES_PER_TIER := 600
 const TRIES_PER_SPECIAL := 300
 ## Water level value of a sample without water.
 const WATER_NONE := -1000.0
+## Layout meta a planet's shape may set: a PackedByteArray, one per terrain sample, not 0 where no grass grows.
+const BARE := &"bare_ground"
 ## A megastructure this large (blocks) is placed at most once in a world.
 const GIANT_AREA := 16
 ## Landmarks whose id starts with one of these words all look alike: only one of them stands in a world.
