@@ -1170,7 +1170,6 @@
 	"ITEM_GHOSTLINESS_DESC": "Каждый заряд призрачности снижает физическую защиту врага на {resist}. До {stacks} зарядов, держатся {time}; новый заряд обновляет время.",
 	"ITEM_GHOSTLINESS_UP_RESIST": "Снижение физической защиты",
 	"ITEM_GHOSTLINESS_LORE": "Он ещё здесь, но уже не весь.",
-	"UPGRADE_MANA_HIT": "Мана за попадание",
 	"UPGRADE_CRUSH": "Урон сдавливания",
 	"FACT_CRUSH": "сдавливание %s",
 	"UPGRADE_MANA_NEUTRAL": "Мана, нужная для бонуса",

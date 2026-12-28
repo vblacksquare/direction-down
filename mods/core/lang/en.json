@@ -1170,7 +1170,6 @@
 	"ITEM_GHOSTLINESS_DESC": "Each stack of Ghostly lowers the enemy's physical resistance by {resist}. Up to {stacks} stacks, lasting {time}; a new stack renews the time.",
 	"ITEM_GHOSTLINESS_UP_RESIST": "Physical resistance taken",
 	"ITEM_GHOSTLINESS_LORE": "Still here, but no longer all of it.",
-	"UPGRADE_MANA_HIT": "Mana per hit",
 	"UPGRADE_CRUSH": "Crush damage",
 	"FACT_CRUSH": "crush %s",
 	"UPGRADE_MANA_NEUTRAL": "Mana the bonus needs",

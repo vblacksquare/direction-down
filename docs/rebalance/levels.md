@@ -1,16 +1,16 @@
 # Upgrades by level: three to five for every ability
 
-A proposal of 28 December 2026, not in the code yet. The author asked for at least three to five upgrades of every active and
-passive ability, and for what each of them gives. Prices are those of [balance-units.md](../balance-units.md): 1 is a white
-card, 150 damage a minute. Everything is arithmetic, nothing was run.
+Proposed on 28 December 2026 and now in the code: only counted, nothing run, not played. The author asked for at least
+three to five upgrades of every active and passive ability, and for what each of them gives. Prices are those of
+[balance-units.md](../balance-units.md): 1 is a white card, 150 damage a minute. Everything is arithmetic.
 
-The aim: **one upgrade is worth about one white card**, whichever of them comes up. In brackets is the number now;
-"new" is an upgrade the ability does not have today. Several values are those of the first, second, third level: a mana
-cost or a cooldown is worth more each time, a radius less, so these end soon.
+The aim: **one upgrade is worth about one white card**, whichever of them comes up. In brackets is the number an ability
+begins with; "new" is an upgrade it did not have before. Several values are those of the first, second, third level: a
+mana cost or a cooldown is worth more each time, a radius less, so these end soon.
 
 ## Rarities
 
-The system the upgrades go into (built, the upgrades of this page not yet). "A level" in the tables is worth about one
+The system the upgrades go into. "A level" in the tables is worth about one
 card, 1; in the code it is two points, and a point is one copy of the item.
 
 | Card | Worth | Points | Odds |
