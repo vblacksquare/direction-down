@@ -11,6 +11,8 @@ const ID := "barren_fields"
 const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5000, 90210, 7, 4096]
 const SPOTS := 200
+## What stands once in a world, one of each, seen from everywhere.
+const GIANTS := ["bf_mast_3x3", "bf_ancients_5x5", "bf_elevator_3x3", "bf_harvester_3x3", "bf_great_tree_3x3"]
 
 var _world: World
 var _frames := 0
@@ -53,7 +55,7 @@ func _check_registry() -> void:
 	_check("it is on the journey", Journey.route().has(_planet.id), true)
 	var own := PlanetDef.pieces_of(_planet)
 	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("bf_")), true)
-	_check("... enough of them", own.size() >= 20, true)
+	_check("... enough of them", own.size() >= 50, true)
 	_check("the first planet has none of them",
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("bf_")), false)
 	PlanetDef.current = _planet
@@ -73,8 +75,24 @@ func _check_seed(s: int) -> int:
 	var count := {}
 	for pl: Dictionary in layout.placements:
 		count[pl.id] = int(count.get(pl.id, 0)) + 1
-	_check(tag + "one mast and one ring of the ancients", [count.get("bf_mast_3x3", 0), count.get("bf_ruin_3x3", 0)], [1, 1])
-	_check(tag + "one dead tree", count.get("bf_tree_2x2", 0), 1)
+	_check(tag + "one of each giant: mast, ancients, grain tower, harvester, great tree",
+		GIANTS.map(func(id: String) -> int: return count.get(id, 0)), [1, 1, 1, 1, 1])
+	_check(tag + "... each on a side of the landing of its own", _sides(layout), [0, 1, 2, 3])
+	var scenes := 0
+	var shapes := {}
+	var by_id := {}
+	for piece in PlanetDef.pieces_of(_planet):
+		by_id[piece.id] = piece
+	for id: String in count:
+		var piece: LevelPieceDef = by_id.get(id)
+		if piece != null and piece.has_tag("bf_scene"):
+			scenes += int(count[id])
+		if piece != null and (piece.has_tag("bf_land") or piece.has_tag("bf_outcrop") or piece.has_tag("bf_heap")):
+			shapes[id] = true
+	_check(tag + "scenes of people who left stand about", scenes >= 16, true)
+	_check(tag + "... and shapes of land, many kinds", shapes.size() >= 9, true)
+	_check(tag + "weeds and stones lie in drifts, and wires hang from the poles",
+		[layout.notes.get("bf_drifts", []).size() >= 500, layout.notes.get("bf_wires", []).size() >= 16], [true, true])
 	var big := 0
 	for id: String in ["bf_barn_2x2", "bf_house_long_2x2", "bf_silo_2x2"]:
 		big += int(count.get(id, 0))
@@ -125,6 +143,17 @@ func _check_seed(s: int) -> int:
 	again.free()
 	level.free()
 	return took
+
+
+## The sides of the landing (north, east, south, west) the four far giants stand on, in order.
+func _sides(layout: LevelGenerator.Layout) -> Array:
+	var sides := []
+	for pl: Dictionary in layout.placements:
+		if pl.id in GIANTS.slice(1):
+			var c: Vector3 = pl.center
+			sides.append((1 if c.x > 0.0 else 3) if absf(c.x) > absf(c.z) else (2 if c.z > 0.0 else 0))
+	sides.sort()
+	return sides
 
 
 ## Chests, terminals, the exchanger, altars, nests and outposts find room among the fields.

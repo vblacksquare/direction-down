@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://clysrxgtm246p"
-path="res://.godot/imported/bf_tree_2x2.glb-4f6fcf151036472758d451ba21dc254b.scn"
+uid="uid://dqk2x2kp7pd6u"
+path="res://.godot/imported/bf_stores_1x1.glb-d5859db3e87ace73917aef5efe2ac19e.scn"
 
 [deps]
 
-source_file="res://mods/core/level/barren_fields/bf_tree_2x2.glb"
-dest_files=["res://.godot/imported/bf_tree_2x2.glb-4f6fcf151036472758d451ba21dc254b.scn"]
+source_file="res://mods/core/level/barren_fields/bf_stores_1x1.glb"
+dest_files=["res://.godot/imported/bf_stores_1x1.glb-d5859db3e87ace73917aef5efe2ac19e.scn"]
 
 [params]
 

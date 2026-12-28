@@ -875,7 +875,7 @@ def gate(p, seed):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# The landmarks: the mast that calls home, the one dead tree, the ring of the ancients
+# The mast that calls home
 # ---------------------------------------------------------------------------------------------------------
 
 def mast(p, seed):
@@ -942,69 +942,6 @@ def mast(p, seed):
     cloth(m, -2.4, 29.0, half(29.0) + 1.0, 0.8, 29.0, half(29.0) + 1.0, 4.4, RED, 0.6, 1.0)
 
 
-def dead_tree(p, seed):
-    """The one tree, dead long before the first sowing."""
-    rng = np.random.RandomState(seed)
-    m = p.aerial
-
-    def limb(start, direction, length, radius, depth):
-        pts = [np.array(start, float)]
-        d = np.array(direction, float)
-        d /= np.linalg.norm(d)
-        steps = 4
-        for i in range(steps):
-            d = d + rng.uniform(-0.35, 0.35, 3) + np.array((0.0, 0.08 if depth > 1 else -0.03, 0.0))
-            d /= np.linalg.norm(d)
-            pts.append(pts[-1] + d * length / steps)
-        radii = [radius * (1.0 - 0.55 * i / steps) for i in range(steps + 1)]
-        bent(m, pts, radii, BARK, 0.34 + 0.06 * depth, 7 if depth > 2 else 5)
-        if depth <= 0:
-            return
-        for k in range(3 if depth > 1 else 2):
-            at = pts[2 + (k % 3)] if k < 2 else pts[-1]
-            side = rng.uniform(-1.0, 1.0, 3)
-            side[1] = abs(side[1]) * 0.7 + 0.1
-            limb(at, d * 0.45 + side, length * rng.uniform(0.55, 0.72), radius * 0.45, depth - 1)
-
-    solid(p, 0.0, 0.0, 1.9, 1.9, -0.05, 1.4, BARK, 0.36)
-    trunk = [(0.0, 0.0, 0.0), (0.25, 2.4, 0.1), (-0.2, 4.8, 0.3), (0.15, 6.8, -0.2), (-0.3, 9.0, 0.0)]
-    bent(m, trunk, [1.15, 0.8, 0.66, 0.55, 0.36], BARK, 0.42, 8)
-    for k in range(5):  # roots
-        a = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
-        bent(m, [(0.3 * math.cos(a), 1.0, 0.3 * math.sin(a)), (1.5 * math.cos(a), 0.3, 1.5 * math.sin(a)),
-                 (3.0 * math.cos(a), -0.05, 3.0 * math.sin(a))], [0.45, 0.28, 0.1], BARK, 0.34, 5)
-    limb((0.25, 4.8, 0.2), (0.9, 0.45, 0.2), 4.6, 0.42, 2)
-    limb((-0.1, 6.4, 0.0), (-0.95, 0.5, -0.3), 4.2, 0.38, 2)
-    limb((0.1, 7.6, -0.1), (0.3, 0.8, -0.8), 3.6, 0.3, 2)
-    limb((-0.3, 9.0, 0.0), (-0.2, 1.0, 0.4), 3.8, 0.34, 2)
-    cloth(m, 2.1, 5.8, 0.5, 2.7, 5.9, 0.65, 0.9, RED, 0.5, 1.0)  # somebody tied it there
-
-
-def ruin(p, seed):
-    """A ring of the ancients' stones, older than anything round it. The settlers ploughed round it."""
-    rng = np.random.RandomState(seed)
-    for k in range(9):
-        a = 2 * math.pi * k / 9 + 0.2
-        x, z = 9.6 * math.cos(a), 9.6 * math.sin(a)
-        if k == 6:  # fallen
-            p.structure_pad(x, z, 1.8, 1.8)
-            p.solid_box(x, z, 3.4, 3.0, -0.05, 0.9, "native_stone", bevel=0.12, worn=True)
-            continue
-        h = (6.4, 4.2, 7.6, 3.0, 5.4, 7.0, 0.0, 2.6, 4.8)[k]
-        p.structure_pad(x, z, 1.1, 1.1)
-        p.solid_box(x, z, 1.9, 1.9, -0.05, h, "native_stone", bevel=0.14, worn=k % 2 == 1)
-        if k % 2 == 0:
-            lb.shards(p.aerial, x, z, h - 0.1, h + rng.uniform(1.0, 2.6), 0.75, 0.3, seed + k, glow=False)
-    pts = [(9.6 * math.cos(2 * math.pi * k / 9 + 0.2), 7.0 + 0.5 * math.sin(k), 9.6 * math.sin(2 * math.pi * k / 9 + 0.2))
-           for k in (0, 1, 2)]
-    lb.segmented(p.aerial, [pts[0], ((pts[0][0] + pts[1][0]) / 2, 7.9, (pts[0][2] + pts[1][2]) / 2), pts[1]], [0.55] * 3, "native_stone",
-                 seed + 1)
-    p.structure_pad(0.0, 0.0, 2.6, 2.6)
-    p.solid_box(0.0, 0.0, 4.4, 4.4, -0.05, 0.6, "native_stone", bevel=0.15)
-    p.solid_box(0.0, 0.0, 1.8, 1.8, 0.6, 3.4, "native_stone", bevel=0.12, worn=True)
-    lb.seam_sq(p.aerial, 0.0, 0.0, 0.6, 3.4, 0.9, 0.9, 0, 0.0, 0.12, 0.9, 2.6, push=0.02)
-
-
 # ---------------------------------------------------------------------------------------------------------
 # The catalogue
 # ---------------------------------------------------------------------------------------------------------
@@ -1017,6 +954,10 @@ def flat(fn, *args):
 
 
 def catalogue():
+    # The rest of the pieces are made of the parts above, so their file is read only now.
+    sys.modules.setdefault("barren_fields_blocks", sys.modules[__name__])
+    import barren_fields_more
+
     def piece(pid, size, tags, fn, *args):
         lb.add("bf_" + pid, size, 1.0, tags, flat(fn, *args))
 
@@ -1042,8 +983,7 @@ def catalogue():
     piece("fence_sheet_1x1", (1, 1), ["bf_fence_sheet"], fence_sheet, 4052)
     piece("fence_broken_1x1", (1, 1), ["bf_fence_broken"], fence_broken, 4053)
     piece("gate_1x1", (1, 1), ["bf_gate"], gate, 4054)
-    piece("tree_2x2", (2, 2), ["bf_tree"], dead_tree, 4063)
-    piece("ruin_3x3", (3, 3), ["bf_ruin"], ruin, 4062)
+    barren_fields_more.catalogue()
 
 
 # ---------------------------------------------------------------------------------------------------------

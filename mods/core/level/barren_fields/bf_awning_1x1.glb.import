@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://byrh422u5lqe"
-path="res://.godot/imported/bf_ruin_3x3.glb-3972dcc53440dc4cfbee532b5b678c0b.scn"
+uid="uid://b3icbxss1onmf"
+path="res://.godot/imported/bf_awning_1x1.glb-2aa127231f0eaed1a3c8f6d1c832ed21.scn"
 
 [deps]
 
-source_file="res://mods/core/level/barren_fields/bf_ruin_3x3.glb"
-dest_files=["res://.godot/imported/bf_ruin_3x3.glb-3972dcc53440dc4cfbee532b5b678c0b.scn"]
+source_file="res://mods/core/level/barren_fields/bf_awning_1x1.glb"
+dest_files=["res://.godot/imported/bf_awning_1x1.glb-2aa127231f0eaed1a3c8f6d1c832ed21.scn"]
 
 [params]
 

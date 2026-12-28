@@ -1,17 +1,25 @@
 extends RefCounted
 ## The plan of the Barren Fields (PlanetDef.generator of planet_barren_fields.gd): the Commission's first settlement on
-## burnt land. In the middle its yard, where the ship comes down under the mast; from the yard four dirt tracks run out,
-## turning like a wheel, and between them lie the fields, divided by fences and ditches: ploughed and fallow ones, a few
-## farmsteads, the sown ones where what came up was not sown, one with a ring of the ancients' stones ploughed round,
-## one with the only tree. The land swells gently and every ploughed field has its long low furrows.
+## burnt land. In the middle its yard, where the ship comes down on the threshing floor under the mast; from the yard
+## four dirt tracks run out, turning like a wheel, poles and fallen wires beside them, and between them lie the fields,
+## divided by fences and ditches. Over all of it the land rises in long low ridges; a dry canal with banks cuts one
+## quarter, an eroded gully another, two stretches of road lie sunk, the south-west is stepped in terraces. On four
+## sides stand the things seen from everywhere: a grain tower, the ancients' great stones ploughed round, a harvester
+## that stopped and a great dead tree. Between them: farmsteads, the sown fields where what came up was not sown,
+## scenes of people who left, spoil and clearance heaps, rock ribs on the ridges.
 ##
 ## Pieces are chosen by tag (never by id), so a piece of a mod with one of these tags and this planet in its `planets`
 ## takes its turn: bf_house (1x1), bf_longhouse, bf_barn, bf_silo (2x2), bf_shed, bf_well, bf_windpump, bf_yard,
-## bf_table, bf_tools, bf_plough, bf_stones, bf_stake, bf_fence, bf_fence_sheet, bf_fence_broken, bf_gate (1x1, on the
-## -z edge of their block), bf_tree (2x2), bf_mast and bf_ruin (3x3).
+## bf_table, bf_tools, bf_plough, bf_stones, bf_stake, bf_pole, bf_pole_down, bf_fence, bf_fence_sheet,
+## bf_fence_broken, bf_fence_stone, bf_fence_wattle, bf_gate (1x1, on the -z edge of their block), bf_mast, bf_elevator,
+## bf_harvester, bf_great_tree (3x3), bf_ancients (5x5), bf_water_tower (2x2), bf_floor (3x3, lies under the landing),
+## bf_scene (any size: a composed scene), bf_land (any size: a shape of land, its heights are stamped into the ground),
+## bf_heap (spoil beside the canal), bf_outcrop (rock on a ridge).
 ##
 ## Pure: the server and every client run it with the same result (one seeded RandomNumberGenerator, fixed order,
-## only + - * / and sqrt in the ground). What the planet's device needs of it is left in Layout.notes["bf_sown"].
+## only + - * / and sqrt in the ground). What the planet's device and its client look need is left in Layout.notes:
+## "bf_sown", "bf_drifts" (dry weeds, reeds, stones: [x, z, half along, half across, yaw, kind, count]) and
+## "bf_wires" ([from, to, broken]).
 
 const BLOCK := LevelPieceDef.BLOCK
 const MAP_BLOCKS := 41
@@ -32,7 +40,42 @@ const FIELD_MAX := 10
 const SOWN := 4
 const FARMS := 5
 ## The swell of the land, metres either way.
-const SWELL := 2.6
+const SWELL := 4.0
+## The long low ridges the fields are laid over: [points, height, half width]; every point is moved a little by the seed.
+const RIDGES: Array = [
+	[[Vector2(-250, -30), Vector2(-160, -104), Vector2(-92, -182), Vector2(-60, -262)], 8.0, 46.0],
+	[[Vector2(72, 252), Vector2(96, 158), Vector2(168, 106), Vector2(262, 84)], 8.5, 48.0],
+	[[Vector2(-252, 112), Vector2(-152, 134), Vector2(-98, 196), Vector2(-74, 268)], 8.0, 56.0],
+	[[Vector2(82, -96), Vector2(166, -138), Vector2(236, -124)], 6.5, 38.0],
+	[[Vector2(-92, -74), Vector2(-52, -92), Vector2(-28, -96)], 3.6, 22.0],
+	[[Vector2(46, 86), Vector2(78, 102), Vector2(100, 96)], 3.8, 24.0],
+]
+## The south-western slopes are cut in steps: round this point, metres; each step this high.
+const TERRACE_AT := Vector2(-148, 162)
+const TERRACE_REACH := 104.0
+const TERRACE_STEP := 1.7
+## The dry canal: its line, the half width of its floor, the run of its walls, its depth and its banks, metres. A
+## causeway crosses it every CROSSING metres and wherever a track meets it.
+const CANAL: Array[Vector2] = [Vector2(36, -320), Vector2(52, -238), Vector2(80, -172), Vector2(88, -112), Vector2(80, -42),
+	Vector2(86, 26), Vector2(128, 74), Vector2(200, 94), Vector2(320, 108)]
+const CANAL_FLOOR := 4.5
+const CANAL_RUN := 3.6
+const CANAL_DEPTH := 2.1
+const CANAL_BANK := 0.9
+const CROSSING := 58.0
+## The gully the rain has eaten, from the edge of the world up to where it starts, and a side arm of it.
+const GULLY: Array = [
+	[Vector2(-330, -28), Vector2(-232, -46), Vector2(-176, -40), Vector2(-134, -62), Vector2(-106, -74), Vector2(-82, -102)],
+	[Vector2(-134, -62), Vector2(-150, -94), Vector2(-182, -110)],
+]
+const GULLY_FLOOR := 3.6
+const GULLY_RUN := 4.4
+const GULLY_DEPTH := 3.3
+## The stretches of road that lie sunk between their banks: [from, to].
+const ROADS: Array = [[Vector2(58, 45), Vector2(226, 45)], [Vector2(-45, 114), Vector2(-45, 248)]]
+const ROAD_FLOOR := 4.6
+const ROAD_RUN := 3.2
+const ROAD_DEPTH := 1.8
 const FURROW_PERIOD := 6.0
 const FURROW_DEPTH := 0.45
 ## A sown field's ridges are closer, and the rows of stalks stand on them.
@@ -41,7 +84,20 @@ const ROW_DEPTH := 0.24
 const DITCH_DEPTH := 0.7
 ## The ways the furrows of a field may run.
 const WAYS: Array[Vector2] = [Vector2(1, 0), Vector2(0, 1), Vector2(0.9659258, 0.258819), Vector2(0.258819, 0.9659258),
-	Vector2(-0.258819, 0.9659258), Vector2(0.8660254, 0.5)]
+	Vector2(-0.258819, 0.9659258), Vector2(0.8660254, 0.5), Vector2(-0.7071068, 0.7071068), Vector2(0.5, 0.8660254)]
+## The things seen from everywhere, one of each in a world, and the sides they stand on (north, east, south, west);
+## which stands on which side the seed turns.
+const GIANTS: Array = [["bf_elevator", 3], ["bf_ancients", 5], ["bf_harvester", 3], ["bf_great_tree", 3]]
+const GIANT_SITES: Array[Vector2] = [Vector2(-5, -126), Vector2(138, -6), Vector2(12, 134), Vector2(-134, 8)]
+const WATER_TOWER_AT := Vector2(-142, -140)
+## The furrows round the ancients' stones reach this far, metres.
+const RING_FURROWS := 68.0
+## The kinds of what lies in drifts (barren_fields_drifts.gd).
+const WEEDS := 0
+const REEDS := 1
+const STONES := 2
+const THISTLE := 3
+const STRAW := 4
 ## The farmsteads, on six blocks by six: [tag, x, z, width, depth, quarter turns (a front faces +z, +x, -z, -x)].
 const STEADS: Array = [
 	[["bf_longhouse", 0, 0, 2, 2, 0], ["bf_house", 4, 0, 1, 1, 0], ["bf_silo", 4, 3, 2, 2, 0], ["bf_shed", 0, 3, 1, 1, 1],
@@ -58,7 +114,7 @@ const STEADS: Array = [
 ]
 ## What stands in the yard round the landing: [tag, x, z, width, depth, quarter turns] in the yard's blocks.
 const HOME: Array = [
-	["bf_mast", 3, 0, 3, 3, 0], ["bf_house", 0, 1, 1, 1, 1], ["bf_house", 0, 4, 1, 1, 1], ["bf_shed", 0, 6, 1, 1, 1],
+	["bf_mast", 0, 0, 3, 3, 0], ["bf_house", 0, 1, 1, 1, 1], ["bf_house", 0, 4, 1, 1, 1], ["bf_shed", 0, 6, 1, 1, 1],
 	["bf_house", 1, 8, 1, 1, 2], ["bf_house", 7, 8, 1, 1, 2], ["bf_house", 8, 5, 1, 1, 3], ["bf_well", 7, 1, 1, 1, 0],
 	["bf_table", 6, 4, 1, 1, 1], ["bf_yard", 1, 7, 1, 1, 0], ["bf_yard", 6, 7, 1, 1, 2], ["bf_tools", 2, 2, 1, 1, 1],
 	["bf_tools", 6, 2, 1, 1, 3], ["bf_stake", 3, 8, 1, 1, 0], ["bf_stake", 8, 3, 1, 1, 1],
@@ -67,6 +123,9 @@ const HOME: Array = [
 
 class _Plan:
 	extends RefCounted
+	## The cells tried round a spot, nearest first.
+	const NEAR: Array[Vector2i] = [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1),
+		Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(2, 0), Vector2i(0, 2), Vector2i(-2, 0), Vector2i(0, -2)]
 	var rng := RandomNumberGenerator.new()
 	var seed := 0
 	var layout: LevelGenerator.Layout
@@ -75,15 +134,25 @@ class _Plan:
 	var pieces_by_id: Dictionary = {}
 	## Cells (Vector2i) something stands on.
 	var taken: Dictionary = {}
-	## {"rect": Rect2i, "role", "way": Vector2}
+	## {"rect": Rect2i, "role", "way": Vector2, "tone": float}
 	var fields: Array[Dictionary] = []
 	## The lines between fields: {"z": along z or x, "at", "from", "to" (metres), "kind": "fence", "ditch" or ""}.
 	var lines: Array[Dictionary] = []
-	## Level ground: {"rect": Rect2 (metres), "y", "blend"}.
+	## Level ground: {"rect": Rect2 (metres), "y" (NAN: what the land is in its middle), "blend", "tones": bool}.
 	var pads: Array[Dictionary] = []
 	var sown: Array[Dictionary] = []
+	var drifts: Array = []
+	## Poles in the order of their lines: [placement, line number, stands].
+	var poles: Array = []
+	## The ancients' stones, metres.
+	var ring := Vector2.ZERO
+	var decks: Dictionary = {}
+	var ridges: Array = []
 	var _swell := PackedFloat32Array()
 	var _tones := PackedFloat32Array()
+	## Distance of every sample from the line being worked on, and how far along it; INF where untouched.
+	var _dist := PackedFloat32Array()
+	var _along := PackedFloat32Array()
 
 	## The lower edge of the block `c`, metres.
 	func edge(c: int) -> float:
@@ -93,8 +162,20 @@ class _Plan:
 	func at(c: int) -> float:
 		return edge(c) + BLOCK * 0.5
 
+	func cell_of(p: Vector2) -> Vector2i:
+		return Vector2i(int(floorf(p.x / BLOCK + layout.total * 0.5)), int(floorf(p.y / BLOCK + layout.total * 0.5)))
+
 	func rect_of(r: Rect2i) -> Rect2:
 		return Rect2(edge(r.position.x), edge(r.position.y), r.size.x * BLOCK, r.size.y * BLOCK)
+
+	func is_free(r: Rect2i) -> bool:
+		if r.position.x < 0 or r.position.y < 0 or r.end.x > layout.total or r.end.y > layout.total:
+			return false
+		for z in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if taken.has(Vector2i(x, z)):
+					return false
+		return true
 
 	func pick(tag: String, size: Vector2i = Vector2i.ONE) -> LevelPieceDef:
 		var found: Array = by_tag.get(tag, []).filter(func(p: LevelPieceDef) -> bool: return p.size == size)
@@ -110,18 +191,29 @@ class _Plan:
 				return p
 		return found.back()
 
-	## Puts `piece` with its corner in `cell`, if nothing stands there yet.
-	func reserve(piece: LevelPieceDef, cell: Vector2i, rot: int) -> bool:
+	## The next of the pieces with `tag`, of any size: each comes once before any comes again.
+	func deal(tag: String) -> LevelPieceDef:
+		var deck: Array = decks.get_or_add(tag, [])
+		if deck.is_empty():
+			deck.assign(by_tag.get(tag, []))
+			shuffle(deck)
+		return deck.pop_back() if not deck.is_empty() else null
+
+	## Puts `piece` with its corner in `cell`, if nothing stands there yet; the placement, or an empty dictionary.
+	func put(piece: LevelPieceDef, cell: Vector2i, rot: int) -> Dictionary:
 		if piece == null:
-			return false
+			return {}
 		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
-		for z in range(cell.y, cell.y + size.y):
-			for x in range(cell.x, cell.x + size.x):
-				if taken.has(Vector2i(x, z)) or x < 0 or z < 0 or x >= layout.total or z >= layout.total:
-					return false
+		if not is_free(Rect2i(cell, size)):
+			return {}
 		for z in range(cell.y, cell.y + size.y):
 			for x in range(cell.x, cell.x + size.x):
 				taken[Vector2i(x, z)] = true
+		return lay(piece, cell, rot)
+
+	## The placement of `piece`, whatever stands there.
+	func lay(piece: LevelPieceDef, cell: Vector2i, rot: int) -> Dictionary:
+		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
 		var mid := layout.total * 0.5
 		var pl := {"id": piece.id, "cell": cell, "rot": rot, "size": size,
 			"center": Vector3((cell.x + size.x * 0.5 - mid) * BLOCK, 0.0, (cell.y + size.y * 0.5 - mid) * BLOCK),
@@ -129,7 +221,11 @@ class _Plan:
 		if piece.boxes.is_empty():  # lies on the ground: the loading screen's plan does not show it
 			pl["overlay"] = true
 		layout.placements.append(pl)
-		return true
+		return pl
+
+	func level_under(pl: Dictionary, shrink: float, blend: float, keep_tones: bool = true) -> void:
+		var r := rect_of(Rect2i(pl.cell, pl.size))
+		pads.append({"rect": r.grow(-shrink), "y": NAN, "blend": blend, "tones": keep_tones})
 
 	func shuffle(list: Array) -> void:
 		for k in range(list.size() - 1, 0, -1):
@@ -138,25 +234,101 @@ class _Plan:
 			list[k] = list[o]
 			list[o] = held
 
+	func drift(x: float, z: float, along: float, across: float, yaw: float, kind: int, count: int) -> void:
+		drifts.append([x, z, along, across, yaw, kind, count])
+
 	# --- The plan ------------------------------------------------------------------------------------------------
 
 	func run() -> void:
+		_lines_of_land()
+		_spawn()
+		_giants()
 		for strip in STRIPS:
 			_divide(strip)
-		_spawn()
 		_choose_roles()
 		_home()
 		for f in fields:
 			match f.role:
 				"farm": _farm(f)
 				"sown": _sown(f)
-				"ruin": _ruin(f)
-				"tree": _tree(f)
+		_pole_lines()
 		_fences()
+		_welcome()
 		for f in fields:
-			if f.role == "ploughed" or f.role == "fallow" or f.role == "target":
+			if f.role == "ploughed" or f.role == "fallow" or f.role == "burnt" or f.role == "target":
 				_field_things(f)
+		_scenes()
+		_heaps_and_ribs()
+		_land()
+		_beyond()
 		_ground()
+		_burns()
+		_drifts()
+		_wires()
+
+	## The ridges, moved by the seed, and the ground the canal, the gully and the sunk roads need.
+	func _lines_of_land() -> void:
+		for r: Array in RIDGES:
+			var points: Array[Vector2] = []
+			for p: Vector2 in r[0]:
+				points.append(p + Vector2(rng.randf_range(-12.0, 12.0), rng.randf_range(-12.0, 12.0)))
+			ridges.append([points, float(r[1]) * rng.randf_range(0.85, 1.12), float(r[2])])
+		_keep_clear(CANAL, CANAL_FLOOR + CANAL_RUN + 3.0)
+		for arm: Array in GULLY:
+			_keep_clear(arm, GULLY_FLOOR + GULLY_RUN + 2.0)
+		for road: Array in ROADS:
+			_keep_clear(road, ROAD_FLOOR + ROAD_RUN)
+
+	## Nothing is built within `reach` metres of this line.
+	func _keep_clear(line: Array, reach: float) -> void:
+		for k in line.size() - 1:
+			var a: Vector2 = line[k]
+			var b: Vector2 = line[k + 1]
+			var steps := ceili(a.distance_to(b) / 3.0)
+			for i in steps + 1:
+				var p := a.lerp(b, float(i) / steps)
+				var lo := cell_of(p - Vector2.ONE * (reach + 3.0))
+				var hi := cell_of(p + Vector2.ONE * (reach + 3.0))
+				for z in range(lo.y, hi.y + 1):
+					for x in range(lo.x, hi.x + 1):
+						if Vector2(at(x), at(z)).distance_to(p) < reach + 3.0:
+							taken[Vector2i(x, z)] = true
+
+	func _spawn() -> void:
+		var mid := layout.total / 2
+		for z in range(mid - 1, mid + 2):
+			for x in range(mid - 1, mid + 2):
+				var cell := Vector2i(x, z)
+				taken[cell] = true
+				layout.placements.append({"id": "flat", "cell": cell, "rot": 0, "size": Vector2i.ONE,
+					"center": Vector3(at(x), 0.0, at(z)), "kind": "spawn", "lift": 0.0, "props": true})
+		var floor_piece := pick("bf_floor", Vector2i(3, 3))
+		if floor_piece != null:
+			lay(floor_piece, Vector2i(mid - 1, mid - 1), 0)
+		pads.append({"rect": rect_of(YARD), "y": 0.0, "blend": 20.0, "tones": false})
+
+	func _giants() -> void:
+		var turn := (seed >> 3) & 3
+		for i in GIANTS.size():
+			var side := (i + turn) % 4
+			var n: int = GIANTS[i][1]
+			var spot := GIANT_SITES[side] + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+			var cell := cell_of(spot) - Vector2i.ONE * (n / 2)
+			var piece := pick(GIANTS[i][0], Vector2i(n, n))
+			if piece == null:
+				continue
+			# Its front (+z) looks back at the landing: north and south by half turns, east and west by quarters.
+			var rot: int = [0, 3, 2, 1][side]
+			var pl := lay(piece, cell, rot)
+			for z in range(cell.y, cell.y + n):
+				for x in range(cell.x, cell.x + n):
+					taken[Vector2i(x, z)] = true
+			level_under(pl, 2.0, 18.0, piece.id.begins_with("bf_ancients"))
+			if piece.has_tag("bf_ancients"):
+				ring = Vector2(pl.center.x, pl.center.z)
+		var tower := put(pick("bf_water_tower", Vector2i(2, 2)), cell_of(WATER_TOWER_AT) - Vector2i.ONE, rng.randi() % 4)
+		if not tower.is_empty():
+			level_under(tower, 2.0, 10.0)
 
 	## Divides a strip of land into fields, and the lines between them into fences, ditches and open ways.
 	func _divide(r: Rect2i) -> void:
@@ -164,7 +336,7 @@ class _Plan:
 		var can_z := r.size.y >= FIELD_MIN * 2
 		var big := r.size.x > FIELD_MAX or r.size.y > FIELD_MAX
 		if not (can_x or can_z) or (not big and (r.get_area() <= 80 or rng.randf() < 0.5)):
-			fields.append({"rect": r, "role": "", "way": WAYS[rng.randi() % WAYS.size()]})
+			fields.append({"rect": r, "role": "", "way": WAYS[rng.randi() % WAYS.size()], "tone": 0.0})
 			return
 		var along_x := can_x and (r.size.x >= r.size.y or not can_z)
 		var side := r.size.x if along_x else r.size.y
@@ -180,7 +352,7 @@ class _Plan:
 			b.position.y += cut
 			b.size.y -= cut
 		var roll := rng.randf()
-		var kind := "fence" if roll < 0.55 else ("ditch" if roll < 0.85 else "")
+		var kind := "fence" if roll < 0.62 else ("ditch" if roll < 0.86 else "")
 		var whole := rect_of(r)
 		if along_x:
 			lines.append({"z": true, "at": edge(b.position.x), "from": whole.position.y, "to": whole.end.y, "kind": kind})
@@ -189,26 +361,20 @@ class _Plan:
 		_divide(a)
 		_divide(b)
 
-	func _spawn() -> void:
-		var mid := layout.total / 2
-		for z in range(mid - 1, mid + 2):
-			for x in range(mid - 1, mid + 2):
-				var cell := Vector2i(x, z)
-				taken[cell] = true
-				layout.placements.append({"id": "flat", "cell": cell, "rot": 0, "size": Vector2i.ONE,
-					"center": Vector3(at(x), 0.0, at(z)), "kind": "spawn", "lift": 0.0, "props": true})
-		pads.append({"rect": rect_of(YARD), "y": 0.0, "blend": 30.0})
-
 	func _middle(f: Dictionary) -> Vector2:
 		return rect_of(f.rect).get_center()
 
-	## The first of `order` that is free, at least `from` metres from the landing and `apart` from the given ones.
-	func _take(order: Array, role: String, from: float, apart: float, others: Array[Vector2]) -> Dictionary:
+	## The first of `order` that is free, at least `from` metres from the landing, `apart` from the given ones and with
+	## its middle `room` blocks each way clear.
+	func _take(order: Array, role: String, from: float, apart: float, others: Array[Vector2], room: int) -> Dictionary:
 		for f: Dictionary in order:
 			if f.role != "":
 				continue
 			var m := _middle(f)
 			if m.length() < from or others.any(func(o: Vector2) -> bool: return o.distance_to(m) < apart):
+				continue
+			var r: Rect2i = f.rect
+			if not is_free(Rect2i(r.position + r.size / 2 - Vector2i.ONE * room, Vector2i.ONE * (room * 2))):
 				continue
 			f.role = role
 			others.append(m)
@@ -221,33 +387,40 @@ class _Plan:
 		_choose_target(order)
 		var sown_at: Array[Vector2] = []
 		for k in SOWN:
-			if _take(order, "sown", 75.0, 110.0, sown_at).is_empty():
-				_take(order, "sown", 60.0, 70.0, sown_at)
-		var taken_at: Array[Vector2] = []
-		_take(order, "ruin", 70.0, 0.0, taken_at)
+			if _take(order, "sown", 75.0, 110.0, sown_at, 3).is_empty() and _take(order, "sown", 60.0, 70.0, sown_at, 3).is_empty():
+				_take(order, "sown", 55.0, 45.0, sown_at, 2)
 		var farm_at: Array[Vector2] = []
 		for k in FARMS:
-			if _take(order, "farm", 65.0, 100.0, farm_at).is_empty():
-				_take(order, "farm", 60.0, 60.0, farm_at)
-		var none: Array[Vector2] = []
-		_take(order, "tree", 60.0, 0.0, none)
+			if _take(order, "farm", 65.0, 100.0, farm_at, 3).is_empty():
+				_take(order, "farm", 60.0, 60.0, farm_at, 3)
 		for f: Dictionary in order:
 			if f.role == "":
-				f.role = "ploughed" if rng.randf() < 0.7 else "fallow"
+				var roll := rng.randf()
+				f.role = "ploughed" if roll < 0.5 else ("fallow" if roll < 0.78 else "burnt")
+		# Every field has a tone of its own: the plan of the settlement is read from above.
+		var tones := {"ploughed": -0.22, "fallow": 0.24, "burnt": -0.5, "sown": -0.05, "farm": 0.08, "target": 0.1}
+		for f in fields:
+			f.tone = float(tones[f.role]) + rng.randf_range(-0.14, 0.14)
 
-	## The boss's site: three blocks by three in the middle of a field far from the landing.
+	## The boss's site: three blocks by three in the middle of a field far from the landing, clear of everything.
 	func _choose_target(order: Array) -> void:
 		var side := LevelGenerator.TARGET_BLOCKS
 		var best: Dictionary = {}
 		var corner := Vector2i.ZERO
-		for f: Dictionary in order:
-			var r: Rect2i = f.rect
-			var c := r.position + (r.size - Vector2i.ONE * side) / 2
-			c = c.clamp(Vector2i.ONE * (RING_BLOCKS + 1), Vector2i.ONE * (RING_BLOCKS + MAP_BLOCKS - side - 1))
-			if Vector2(at(c.x + 1), at(c.y + 1)).length() >= 140.0:
-				best = f
-				corner = c
+		for least: float in [140.0, 132.0]:
+			for f: Dictionary in order:
+				var r: Rect2i = f.rect
+				var c := r.position + (r.size - Vector2i.ONE * side) / 2
+				c = c.clamp(Vector2i.ONE * (RING_BLOCKS + 1), Vector2i.ONE * (RING_BLOCKS + MAP_BLOCKS - side - 1))
+				if Vector2(at(c.x + 1), at(c.y + 1)).length() >= least and is_free(Rect2i(c - Vector2i.ONE, Vector2i.ONE * (side + 2))):
+					best = f
+					corner = c
+					break
+			if not best.is_empty():
 				break
+		if best.is_empty():  # Never on any seed tried; the far corner then.
+			best = order[0]
+			corner = Vector2i(RING_BLOCKS + MAP_BLOCKS - side - 1, RING_BLOCKS + MAP_BLOCKS - side - 1)
 		best.role = "target"
 		var lo := Vector2(edge(corner.x), edge(corner.y))
 		layout.target_rect = Rect2(lo, Vector2.ONE * side * BLOCK)
@@ -258,12 +431,12 @@ class _Plan:
 		for z in range(corner.y, corner.y + side):
 			for x in range(corner.x, corner.x + side):
 				taken[Vector2i(x, z)] = true
-		pads.append({"rect": layout.target_rect.grow(6.0), "y": _swell_at(middle.x, middle.y), "blend": 14.0})
+		pads.append({"rect": layout.target_rect.grow(6.0), "y": NAN, "blend": 14.0, "tones": false})
 
 	func _home() -> void:
 		for e: Array in HOME:
 			var cell := YARD.position + Vector2i(e[1], e[2])
-			reserve(pick(e[0], Vector2i(e[3], e[4])), cell, e[5])
+			put(pick(e[0], Vector2i(e[3], e[4])), cell, e[5])
 
 	## A farmstead in the middle of its field, the whole of it turned a random number of quarter turns, on level ground.
 	func _farm(f: Dictionary) -> void:
@@ -291,10 +464,12 @@ class _Plan:
 				d = held
 				rot = (rot + 1) % 4
 			var piece_size := Vector2i(e[3], e[4])
-			reserve(pick(e[0], piece_size), origin + Vector2i(x, z), rot)
+			put(pick(e[0], piece_size), origin + Vector2i(x, z), rot)
 		var ground := rect_of(Rect2i(origin, Vector2i(6, 6)))
-		var middle := ground.get_center()
-		pads.append({"rect": ground.grow(1.0), "y": _swell_at(middle.x, middle.y), "blend": 12.0})
+		pads.append({"rect": ground.grow(1.0), "y": NAN, "blend": 14.0, "tones": true})
+		for k in 5:
+			drift(rng.randf_range(ground.position.x, ground.end.x), rng.randf_range(ground.position.y, ground.end.y), 2.6, 1.6,
+				rng.randf() * TAU, THISTLE, 14)
 
 	## A sown field: the patch of rows round its store, and the one furrow the plough cut through them from the side the
 	## landing is on. The plough still lies at its end.
@@ -313,32 +488,63 @@ class _Plan:
 		sown.append({"store": store, "half": half, "axis": axis, "mouth": mouth})
 		var back := Vector2i.ZERO
 		back[axis] = roundi(from_side)
-		reserve(pick("bf_plough"), cell + back, axis)
+		put(pick("bf_plough"), cell + back, axis)
 		taken[cell] = true  # the store (barren_fields_sowing.gd) stands here
 		# Two marks at the mouth of the plough's furrow.
 		var off := Vector2i.ZERO
 		off[1 - axis] = 1
 		var mouth_cell := cell
 		mouth_cell[axis] = int(floorf(mouth / BLOCK + layout.total * 0.5))
-		reserve(pick("bf_stake"), mouth_cell + off, rng.randi() % 4)
+		put(pick("bf_stake"), mouth_cell + off, rng.randi() % 4)
+		# The rows lie level: whatever the land does, the field was made even.
+		# Level well past its edge: a shot from there, over the rows, goes over them.
+		pads.append({"rect": Rect2(store - half - Vector2.ONE * 7.0, half * 2.0 + Vector2.ONE * 14.0), "y": NAN, "blend": 14.0,
+			"tones": true})
+		for z in range(-int(half.y / BLOCK), int(half.y / BLOCK) + 1):
+			for x in range(-int(half.x / BLOCK), int(half.x / BLOCK) + 1):
+				taken[cell + Vector2i(x, z)] = true
 
-	func _ruin(f: Dictionary) -> void:
-		var r: Rect2i = f.rect
-		var cell := r.position + (r.size - Vector2i(3, 3)) / 2
-		reserve(pick("bf_ruin", Vector2i(3, 3)), cell, rng.randi() % 4)
-		var ground := rect_of(Rect2i(cell, Vector2i(3, 3)))
-		var middle := ground.get_center()
-		f.ring = middle
-		pads.append({"rect": ground.grow(-2.0), "y": _swell_at(middle.x, middle.y), "blend": 14.0})
-
-	func _tree(f: Dictionary) -> void:
-		var r: Rect2i = f.rect
-		var cell := r.position + (r.size - Vector2i(2, 2)) / 2
-		reserve(pick("bf_tree", Vector2i(2, 2)), cell, rng.randi() % 4)
-		var ground := rect_of(Rect2i(cell, Vector2i(2, 2)))
-		var middle := ground.get_center()
-		pads.append({"rect": ground.grow(-4.0), "y": _swell_at(middle.x, middle.y), "blend": 12.0})
-		reserve(pick("bf_yard"), cell + Vector2i(2, 1), 1)
+	## The poles that carried the word from the mast: beside every track and out to what stands east, some leaning,
+	## some down, their wires fallen.
+	func _pole_lines() -> void:
+		var mid := layout.total / 2
+		var number := 0
+		# [first cell, step, poles, spare step when the cell is taken]
+		var runs: Array = [
+			[Vector2i(mid - 6, mid - 5), Vector2i(-2, 0), 10, Vector2i(0, -1)],
+			[Vector2i(mid + 5, mid - 6), Vector2i(0, -2), 10, Vector2i(1, 0)],
+			[Vector2i(mid + 6, mid + 5), Vector2i(2, 0), 10, Vector2i(0, 1)],
+			[Vector2i(mid - 5, mid + 6), Vector2i(0, 2), 10, Vector2i(-1, 0)],
+			[Vector2i(mid + 5, mid - 1), Vector2i(2, 0), 5, Vector2i(0, -1)],
+		]
+		for run: Array in runs:
+			var cell: Vector2i = run[0]
+			var step: Vector2i = run[1]
+			var spare: Vector2i = run[3]
+			# The cross bar stands across the wires: along z for a line running along x.
+			var rot := 1 if step.x != 0 else 0
+			for k: int in run[2]:
+				var roll := rng.randf()
+				var stands := roll < 0.82
+				var piece := pick("bf_pole" if stands else "bf_pole_down")
+				var spot := cell + step * k
+				var pl := put(piece, spot, rot)
+				if pl.is_empty():
+					pl = put(piece, spot + spare, rot)
+				if pl.is_empty():
+					continue
+				level_under(pl, 4.0, 3.0, true)
+				poles.append([pl, number, stands])
+				if rng.randf() < 0.5:
+					drift(pl.center.x, pl.center.z, 1.6, 1.0, rng.randf() * TAU, WEEDS, 10)
+			number += 1
+		# Boundary posts lead to the other three sides.
+		for lead: Array in [[Vector2i(mid - 1, mid + 6), Vector2i(0, 2), 3], [Vector2i(mid - 1, mid - 6), Vector2i(0, -2), 3],
+				[Vector2i(mid - 6, mid + 1), Vector2i(-2, 0), 4]]:
+			for k: int in lead[2]:
+				var pl := put(pick("bf_stake"), lead[0] + lead[1] * k, rng.randi() % 4)
+				if not pl.is_empty():
+					level_under(pl, 4.0, 3.0, true)
 
 	## The fences along the lines that have one: a piece to a block, with a gap every third or fourth.
 	func _fences() -> void:
@@ -347,20 +553,69 @@ class _Plan:
 			if line.kind != "fence":
 				continue
 			var roll := rng.randf()
-			var tag := "bf_fence" if roll < 0.55 else ("bf_fence_sheet" if roll < 0.75 else "bf_fence_broken")
+			var tag := "bf_fence" if roll < 0.34 else ("bf_fence_stone" if roll < 0.56 else ("bf_fence_wattle" if roll < 0.74
+				else ("bf_fence_sheet" if roll < 0.86 else "bf_fence_broken")))
 			var across := int(floorf(float(line.at) / BLOCK + mid + 0.01))
 			var first := int(floorf(float(line.from) / BLOCK + mid + 0.01))
 			var last := int(floorf(float(line.to) / BLOCK + mid + 0.01))
 			var gap := rng.randi() % 4
 			for c in range(first, last):
 				gap += 1
-				if gap >= 3 and rng.randf() < 0.6:
+				if gap >= 3 and rng.randf() < 0.55:
 					gap = 0
 					continue
-				var piece := tag if rng.randf() < 0.8 else "bf_fence_broken"
+				var piece := tag if rng.randf() < 0.82 else "bf_fence_broken"
 				# A fence lies on the -z edge of its block; a quarter turn brings it to -x.
 				var cell := Vector2i(across, c) if line.z else Vector2i(c, across)
-				reserve(pick(piece), cell, 1 if line.z else 0)
+				var rot := 1 if line.z else 0
+				var pl := put(pick(piece), cell, rot)
+				if pl.is_empty():
+					continue
+				var spot := Vector2(pl.center.x - 3.8, pl.center.z) if line.z else Vector2(pl.center.x, pl.center.z - 3.8)
+				pl["anchor"] = spot
+				var half := Vector2(0.6, 4.2) if line.z else Vector2(4.2, 0.6)
+				pads.append({"rect": Rect2(spot - half, half * 2.0), "y": NAN, "blend": 2.5, "tones": true})
+				if rng.randf() < 0.45:
+					var side := Vector2(0.9, 0.0) if line.z else Vector2(0.0, 0.9)
+					side *= 1.0 if rng.randf() < 0.5 else -1.0
+					drift(spot.x + side.x, spot.y + side.y, 4.0, 0.7, PI * 0.5 if line.z else 0.0, WEEDS, 18)
+
+	## Puts `piece` at the free place nearest `p`; the placement, or an empty dictionary.
+	func put_near(piece: LevelPieceDef, p: Vector2, rot: int) -> Dictionary:
+		if piece == null:
+			return {}
+		var base := cell_of(p) - piece.size / 2
+		for d: Vector2i in NEAR:
+			var pl := put(piece, base + d, rot)
+			if not pl.is_empty():
+				return pl
+		return {}
+
+	## The next piece of `tag`, put at the free place nearest `p`; one that finds no room waits for the next spot.
+	func deal_near(tag: String, p: Vector2, rot: int) -> Dictionary:
+		var piece := deal(tag)
+		var pl := put_near(piece, p, rot)
+		if pl.is_empty() and piece != null:
+			decks[tag].append(piece)
+		return pl
+
+	## Puts a scene near `p`, facing the landing.
+	func _scene_at(p: Vector2) -> void:
+		var rot := (3 if p.x > 0.0 else 1) if absf(p.x) > absf(p.y) else (2 if p.y > 0.0 else 0)
+		var pl := deal_near("bf_scene", p, rot)
+		if pl.is_empty():
+			return
+		level_under(pl, 1.0, 7.0)
+		var c := Vector2(pl.center.x, pl.center.z)
+		drift(c.x + rng.randf_range(-4.0, 4.0), c.y + rng.randf_range(-4.0, 4.0), 3.0, 1.4, rng.randf() * TAU,
+			WEEDS if rng.randf() < 0.6 else STRAW, 16)
+
+	## Round the landing: the first things seen are what people left.
+	func _welcome() -> void:
+		var turn := rng.randf_range(-0.2, 0.2)
+		for spot: Vector2 in [Vector2(36, -58), Vector2(62, 30), Vector2(30, 66), Vector2(-40, 62), Vector2(-66, -26),
+				Vector2(-32, -62)]:
+			_scene_at(spot.rotated(turn * 0.3))
 
 	## What was left in an open field: stones heaped at its corners, marks, now and then a plough or a cart.
 	func _field_things(f: Dictionary) -> void:
@@ -369,23 +624,111 @@ class _Plan:
 		var corners: Array[Vector2i] = [inner.position, Vector2i(inner.end.x - 1, inner.position.y),
 			Vector2i(inner.position.x, inner.end.y - 1), inner.end - Vector2i.ONE]
 		shuffle(corners)
-		reserve(pick("bf_stones"), corners[0], rng.randi() % 4)
+		_small("bf_stones", corners[0])
 		if rng.randf() < 0.6:
-			reserve(pick("bf_stake"), corners[1], rng.randi() % 4)
+			_small("bf_stake", corners[1])
 		if rng.randf() < 0.5:
-			reserve(pick("bf_stones"), corners[2], rng.randi() % 4)
+			_small("bf_stones", corners[2])
+		for c in corners:
+			if rng.randf() < 0.5:
+				drift(at(c.x) + rng.randf_range(-6.0, 6.0), at(c.y) + rng.randf_range(-6.0, 6.0), 3.5, 1.5, rng.randf() * TAU,
+					THISTLE if rng.randf() < 0.5 else WEEDS, 18)
 		for k in 2:
 			var cell := Vector2i(rng.randi_range(inner.position.x, inner.end.x - 1), rng.randi_range(inner.position.y, inner.end.y - 1))
 			var roll := rng.randf()
 			if f.role == "ploughed":
 				if roll < 0.2:
-					reserve(pick("bf_plough"), cell, rng.randi() % 4)
+					_small("bf_plough", cell)
 				elif roll < 0.6:
-					reserve(pick("bf_tools"), cell, rng.randi() % 4)
+					_small("bf_tools", cell)
 			elif roll < 0.12:
-				reserve(pick("bf_yard"), cell, rng.randi() % 4)
+				_small("bf_yard", cell)
 			elif roll < 0.4:
-				reserve(pick("bf_fence_broken"), cell, rng.randi() % 4)
+				_small("bf_fence_broken", cell)
+
+	func _small(tag: String, cell: Vector2i) -> void:
+		var pl := put(pick(tag), cell, rng.randi() % 4)
+		if not pl.is_empty():
+			level_under(pl, 1.5, 4.0)
+
+	## Scenes strewn over the map, about one to a square of sixty metres, so that there is always one to walk to.
+	func _scenes() -> void:
+		var spots: Array[Vector2] = []
+		for z in range(-3, 4):
+			for x in range(-3, 4):
+				spots.append(Vector2(x * 56.0, z * 56.0))
+		shuffle(spots)
+		for s in spots:
+			var p := s + Vector2(rng.randf_range(-17.0, 17.0), rng.randf_range(-17.0, 17.0))
+			if p.length() < 82.0 or maxf(absf(p.x), absf(p.y)) > 196.0:
+				continue
+			_scene_at(p)
+
+	## Spoil beside the canal where it was dug out, and rock breaking through along the crests of the ridges.
+	func _heaps_and_ribs() -> void:
+		var done := 0.0
+		for k in CANAL.size() - 1:
+			var a := CANAL[k]
+			var b := CANAL[k + 1]
+			var dir := (b - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var length := a.distance_to(b)
+			while done < length:
+				var p := a + dir * done + side * (19.0 if rng.randf() < 0.5 else -19.0)
+				var piece := pick("bf_heap")
+				var pl := put(piece, cell_of(p), rng.randi() % 4)
+				if not pl.is_empty():
+					level_under(pl, 1.0, 5.0)
+				done += rng.randf_range(26.0, 44.0)
+			done -= length
+		for r: Array in ridges:
+			var points: Array = r[0]
+			for k in points.size() - 1:
+				var a: Vector2 = points[k]
+				var b: Vector2 = points[k + 1]
+				var steps := int(a.distance_to(b) / 42.0) + 1
+				for i in steps:
+					var p := a.lerp(b, (i + rng.randf_range(0.2, 0.8)) / steps) + Vector2(rng.randf_range(-7.0, 7.0), rng.randf_range(-7.0, 7.0))
+					if rng.randf() < 0.45 or p.length() < 80.0 or maxf(absf(p.x), absf(p.y)) > 290.0:
+						continue
+					var pl := deal_near("bf_outcrop", p, rng.randi() % 4)
+					if not pl.is_empty():
+						level_under(pl, 2.0, 8.0)
+
+	## The other shapes of land, dealt in turn over the open ground.
+	func _land() -> void:
+		var spots: Array[Vector2] = []
+		for z in range(-4, 5):
+			for x in range(-4, 5):
+				spots.append(Vector2(x * 46.0 + 23.0, z * 46.0 - 20.0))
+		shuffle(spots)
+		for s in spots:
+			var p := s + Vector2(rng.randf_range(-15.0, 15.0), rng.randf_range(-15.0, 15.0))
+			if p.length() < 70.0 or maxf(absf(p.x), absf(p.y)) > 200.0:
+				continue
+			var pl := deal_near("bf_land", p, rng.randi() % 4)
+			if pl.is_empty():
+				continue
+			level_under(pl, 1.0, 8.0)
+			var c := Vector2(pl.center.x, pl.center.z)
+			for k in 3:
+				drift(c.x + rng.randf_range(-6.0, 6.0) * pl.size.x, c.y + rng.randf_range(-6.0, 6.0) * pl.size.y, 3.0, 1.2,
+					rng.randf() * TAU, WEEDS if rng.randf() < 0.55 else STONES, 14)
+
+	## Past the edge of the world the settlement goes on a little: heaps, marks, a house no one can reach.
+	func _beyond() -> void:
+		var half := MAP_BLOCKS * BLOCK * 0.5
+		for k in 70:
+			var side := k % 4
+			var u := rng.randf_range(-half - 40.0, half + 40.0)
+			var out := half + rng.randf_range(12.0, 75.0)
+			var p: Vector2 = [Vector2(u, -out), Vector2(out, u), Vector2(u, out), Vector2(-out, u)][side]
+			var roll := rng.randf()
+			var tag := "bf_house" if roll < 0.14 else ("bf_heap" if roll < 0.34 else ("bf_stones" if roll < 0.55
+				else ("bf_stake" if roll < 0.68 else ("bf_fence" if roll < 0.82 else "bf_windpump"))))
+			var pl := put(pick(tag), cell_of(p), rng.randi() % 4)
+			if not pl.is_empty():
+				level_under(pl, 1.5, 5.0)
 
 	# --- The ground -----------------------------------------------------------------------------------------------
 
@@ -400,8 +743,8 @@ class _Plan:
 				var x := i * float(BLOCK) - outer
 				var far := sqrt(x * x + z * z)
 				var rim := outer - maxf(absf(x), absf(z))
-				var h := (LevelNoise.fbm(x, z, 150.0, 3, seed + 11) - 0.5) * 2.0 * SWELL * 1.6
-				_swell[j * side + i] = clampf(h, -SWELL, SWELL) * LevelNoise.smooth(55.0, 110.0, far) * LevelNoise.smooth(0.0, 60.0, rim)
+				var h := (LevelNoise.fbm(x, z, 165.0, 3, seed + 11) - 0.5) * 2.0 * SWELL * 1.7
+				_swell[j * side + i] = clampf(h, -SWELL, SWELL) * LevelNoise.smooth(42.0, 95.0, far) * LevelNoise.smooth(0.0, 60.0, rim)
 
 	func _swell_at(x: float, z: float) -> float:
 		var side := layout.total + 1
@@ -425,32 +768,112 @@ class _Plan:
 		return [maxi(int(ceilf(r.position.x + outer)), 0), mini(int(floorf(r.end.x + outer)), n - 1),
 			maxi(int(ceilf(r.position.y + outer)), 0), mini(int(floorf(r.end.y + outer)), n - 1)]
 
+	## Every sample within `reach` of the line: its distance into _dist and how far along the line into _along. Returns
+	## the samples touched; _forget must be given them before the next line.
+	func _measure(line: Array, reach: float) -> PackedInt32Array:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var touched := PackedInt32Array()
+		var done := 0.0
+		for p in line.size() - 1:
+			var a: Vector2 = line[p]
+			var b: Vector2 = line[p + 1]
+			var ab := b - a
+			var length := ab.length()
+			var span := _span(Rect2(a, Vector2.ZERO).expand(b).grow(reach))
+			for j in range(span[2], span[3] + 1):
+				var z := j - outer
+				for i in range(span[0], span[1] + 1):
+					var x := i - outer
+					var t := clampf(((x - a.x) * ab.x + (z - a.y) * ab.y) / (length * length), 0.0, 1.0)
+					var dx := x - a.x - ab.x * t
+					var dz := z - a.y - ab.y * t
+					var d := sqrt(dx * dx + dz * dz)
+					if d > reach:
+						continue
+					var k := j * n + i
+					if _dist[k] == INF:
+						touched.append(k)
+					if d < _dist[k]:
+						_dist[k] = d
+						_along[k] = done + length * t
+			done += length
+		return touched
+
+	func _forget(touched: PackedInt32Array) -> void:
+		for k in touched:
+			_dist[k] = INF
+
+	static func _ease(t: float) -> float:
+		var c := clampf(t, 0.0, 1.0)
+		return c * c * (3.0 - 2.0 * c)
+
 	func _ground() -> void:
 		var n := layout.samples()
+		var outer := layout.outer_half()
 		_tones.resize(layout.terrain.size())
 		_tones.fill(0.0)
+		_dist.resize(layout.terrain.size())
+		_dist.fill(INF)
+		_along.resize(layout.terrain.size())
+		for j in n:
+			var z := j - outer
+			for i in n:
+				layout.terrain[j * n + i] = _swell_at(i - outer, z)
+		_raise_ridges()
+		_terraces()
+		# The land as it lies, before a plough touched it: what is dug is dug from this.
+		var land := layout.terrain.duplicate()
 		for f in fields:
 			_field_ground(rect_of(f.rect), f)
 		for k in RING.size():
-			_field_ground(rect_of(RING[k]), {"role": "ploughed", "way": WAYS[(seed + k * 7) % WAYS.size()]})
-		_field_ground(rect_of(YARD), {"role": "yard", "way": WAYS[0]})
+			_field_ground(rect_of(RING[k]), {"role": "ploughed", "way": WAYS[(seed + k * 3) % WAYS.size()], "tone": -0.2 + 0.14 * k})
+		_field_ground(rect_of(YARD), {"role": "yard", "way": WAYS[0], "tone": 0.12})
+		_ring_furrows(land)
 		for line in lines:
 			if line.kind == "ditch":
 				_ditch(line)
 		for t: Array in TRACKS:
 			_track(t)
-		# The landing's and the boss's site last: a farmstead next to them does not tilt them.
-		for k in range(pads.size() - 1, -1, -1):
-			_level(pads[k])
+		_dig_canal(land)
+		for arm in GULLY.size():
+			_dig_gully(land, GULLY[arm], arm)
+		for road: Array in ROADS:
+			_dig_road(land, road)
+		# Level ground under what stands: the big first, the landing's and the boss's site last.
+		var last: Array[Dictionary] = []
+		for pad in pads:
+			if not pad.tones:
+				last.append(pad)
+		for pad in pads:
+			if pad.tones:
+				_level(pad)
+		# What one blends into another's ground is taken back: under each thing it is level again.
+		for pad in pads:
+			if pad.tones:
+				_level(pad, 0.0)
+		_stamp_land()
+		for pad in last:
+			_level(pad)
 		for s in sown:
 			_plough_furrow(s)
+		_threshing_floor()
 		layout.tones = _tones
-		var outer := layout.outer_half()
+		var low := 0.0
+		var high := 0.0
+		for h in layout.terrain:
+			low = minf(low, h)
+			high = maxf(high, h)
+		layout.lowest = low
+		layout.highest = high
 		for pl: Dictionary in layout.placements:
 			if pl.kind == "spawn":
 				continue
 			var c: Vector3 = pl.center
-			var y := layout.terrain[clampi(roundi(c.z + outer), 0, n - 1) * n + clampi(roundi(c.x + outer), 0, n - 1)]
+			var spot: Vector2 = pl.get("anchor", Vector2(c.x, c.z))
+			# A shape of land has its own height in the ground: it stands on what was there before.
+			var y: float = pl.get("base", layout.terrain[clampi(roundi(spot.y + outer), 0, n - 1) * n
+				+ clampi(roundi(spot.x + outer), 0, n - 1)])
 			pl.lift = y
 			if pl.kind != "piece":
 				continue
@@ -459,45 +882,106 @@ class _Plan:
 				if b.size() < 7 or bool(b[6]):
 					layout.boxes.append([c.x + b[0], float(b[1]) + y, c.z + b[2], b[3], b[4], b[5]])
 
-	## The swell of a field and its furrows: straight ones, rings round the ancients' stones, or the closer rows of a
-	## sown field. A headland is left round every field.
+	func _raise_ridges() -> void:
+		var outer := layout.outer_half()
+		var n := layout.samples()
+		for r: Array in ridges:
+			var width: float = r[2]
+			var height: float = r[1]
+			var touched := _measure(r[0], width)
+			for k in touched:
+				var x := (k % n) - outer
+				var z := (k / n) - outer
+				# Its crest rises and falls along it, and it dies away towards the landing.
+				var wave := 0.72 + 0.56 * LevelNoise.value(_along[k] * 0.021, width, seed + 31)
+				var calm := LevelNoise.smooth(48.0, 92.0, sqrt(x * x + z * z))
+				layout.terrain[k] += height * wave * calm * _ease(1.0 - _dist[k] / width)
+				_tones[k] += 0.22 * _ease(1.0 - _dist[k] / (width * 0.45))
+			_forget(touched)
+
+	## The south-western slopes in steps: level strips and short steep faces along the contour.
+	func _terraces() -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var span := _span(Rect2(TERRACE_AT, Vector2.ZERO).grow(TERRACE_REACH))
+		for j in range(span[2], span[3] + 1):
+			var z := j - outer
+			for i in range(span[0], span[1] + 1):
+				var x := i - outer
+				var d := Vector2(x, z).distance_to(TERRACE_AT)
+				if d >= TERRACE_REACH:
+					continue
+				var k := j * n + i
+				var h := layout.terrain[k] / TERRACE_STEP
+				var base := floorf(h)
+				var face := _ease((h - base - 0.66) / 0.34)
+				var keep := _ease((TERRACE_REACH - d) / 30.0)
+				layout.terrain[k] = lerpf(layout.terrain[k], (base + face) * TERRACE_STEP, keep)
+				# The face of a step is dark earth, the lip above it pale.
+				_tones[k] += keep * (-0.7 * face * (1.0 - face) * 4.0 + (0.3 if h - base < 0.12 else 0.0))
+
+	## The swell of a field and its furrows: straight ones, or the closer rows of a sown field. A headland is left round
+	## every field, and every field has its own tone.
 	func _field_ground(r: Rect2, f: Dictionary) -> void:
 		var n := layout.samples()
 		var outer := layout.outer_half()
 		var span := _span(r)
 		var role: String = f.role
 		var way: Vector2 = f.way
-		var ring: Vector2 = f.get("ring", Vector2.ZERO)
+		var own: float = f.tone
 		var store: Vector2 = f.get("store", Vector2.ZERO)
 		var period := ROW if role == "sown" else FURROW_PERIOD
 		var depth := ROW_DEPTH if role == "sown" else FURROW_DEPTH
-		if role == "yard" or role == "fallow":
-			depth = 0.0 if role == "yard" else 0.1
+		if role == "fallow" or role == "burnt":
+			depth = 0.12
+		elif role == "yard" or role == "target":
+			depth = 0.0 if role == "yard" else 0.2
+		var strength := 0.55 if role == "fallow" or role == "burnt" else 1.25
 		for j in range(span[2], span[3] + 1):
 			var z := j - outer
 			var head_z := minf(z - r.position.y, r.end.y - z)
 			for i in range(span[0], span[1] + 1):
 				var x := i - outer
 				var k := j * n + i
-				var h := _swell_at(x, z)
 				var head := minf(minf(x - r.position.x, r.end.x - x), head_z)
 				var w := clampf((head - 3.0) / 3.0, 0.0, 1.0)
-				if role == "ruin":
-					var d := sqrt((x - ring.x) * (x - ring.x) + (z - ring.y) * (z - ring.y))
-					w *= clampf((d - 14.0) / 3.0, 0.0, 1.0)
-				if w > 0.0 and depth > 0.0:
-					var u := x * -way.y + z * way.x
-					if role == "ruin":
-						u = sqrt((x - ring.x) * (x - ring.x) + (z - ring.y) * (z - ring.y))
-					elif role == "sown":
-						u = (x - store.x) * -way.y + (z - store.y) * way.x + ROW * 0.5
-					var t := u / period
-					t -= floorf(t)
-					var s := 1.0 - absf(2.0 * t - 1.0)
-					s = s * s * (3.0 - 2.0 * s) - 0.5
-					h += s * depth * w
-					_tones[k] = s * w * (0.7 if role == "fallow" else 1.5)
-				layout.terrain[k] = h
+				if w <= 0.0:
+					_tones[k] += 0.14
+					continue
+				var s := 0.0
+				var u := x * -way.y + z * way.x
+				if role == "sown":
+					u = (x - store.x) * -way.y + (z - store.y) * way.x + ROW * 0.5
+				var t := u / period
+				t -= floorf(t)
+				s = 1.0 - absf(2.0 * t - 1.0)
+				s = s * s * (3.0 - 2.0 * s) - 0.5
+				layout.terrain[k] += s * depth * w
+				_tones[k] += (s * strength + own) * w
+
+	## Round the ancients' stones the settlers' furrows go in rings.
+	func _ring_furrows(land: PackedFloat32Array) -> void:
+		if ring == Vector2.ZERO:
+			return
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var span := _span(Rect2(ring, Vector2.ZERO).grow(RING_FURROWS))
+		for j in range(span[2], span[3] + 1):
+			var z := j - outer
+			for i in range(span[0], span[1] + 1):
+				var x := i - outer
+				var d := Vector2(x, z).distance_to(ring)
+				if d >= RING_FURROWS:
+					continue
+				var k := j * n + i
+				var w := _ease((RING_FURROWS - d) / 6.0)
+				var t := d / FURROW_PERIOD
+				t -= floorf(t)
+				var s := 1.0 - absf(2.0 * t - 1.0)
+				s = s * s * (3.0 - 2.0 * s) - 0.5
+				var ploughed := 1.0 if d > 25.0 else 0.0
+				layout.terrain[k] = lerpf(layout.terrain[k], land[k] + s * FURROW_DEPTH * ploughed, w)
+				_tones[k] = lerpf(_tones[k], s * 1.35 * ploughed - 0.1 + 0.3 * (1.0 - ploughed), w)
 
 	## A ditch along a line between fields, with a level crossing every forty metres or so.
 	func _ditch(line: Dictionary) -> void:
@@ -540,16 +1024,124 @@ class _Plan:
 				var off := absf(((i - outer) if along_z else (j - outer)) - at_line)
 				var rut := 1.0 - clampf(absf(off - 1.5) / 1.0, 0.0, 1.0)
 				var k := j * n + i
-				_tones[k] = 0.45 - 0.75 * rut if off < TRACK_HALF - 0.5 else 0.2
-				layout.terrain[k] -= 0.08 * rut
+				_tones[k] = 0.75 - 1.15 * rut if off < TRACK_HALF - 0.5 else 0.35
+				layout.terrain[k] -= 0.1 * rut
 
-	## Levels the ground of `pad.rect` to `pad.y`, climbing back to the land over `pad.blend` metres.
-	func _level(pad: Dictionary) -> void:
+	func _dig_canal(land: PackedFloat32Array) -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var reach := CANAL_FLOOR + CANAL_RUN + 6.0
+		var touched := _measure(CANAL, reach)
+		for k in touched:
+			var x := (k % n) - outer
+			var z := (k / n) - outer
+			var d := _dist[k]
+			# Filled where one crosses: at every CROSSING metres, and where a track runs.
+			var t := _along[k] / CROSSING
+			t -= floorf(t)
+			var crossing := minf(t, 1.0 - t) * CROSSING
+			var track := minf(minf(absf(z - 45.0), absf(z + 45.0)), minf(absf(x - 45.0), absf(x + 45.0)))
+			var open := _ease((minf(crossing, track) - 4.5) / 4.0)
+			var dug := 1.0 - _ease((d - CANAL_FLOOR) / CANAL_RUN)
+			var bank := _ease(1.0 - absf(d - (CANAL_FLOOR + CANAL_RUN + 2.6)) / 3.0)
+			var keep := _ease((reach - d) / 2.0)
+			var y := lerpf(layout.terrain[k], land[k] - CANAL_DEPTH * dug * open + CANAL_BANK * bank * open, keep)
+			layout.terrain[k] = y
+			var tone := 0.3 if d < CANAL_FLOOR - 1.0 else (-0.75 * dug * (1.0 - dug) * 4.0 + 0.45 * bank)
+			_tones[k] = lerpf(_tones[k], tone, keep * open)
+		_forget(touched)
+
+	## One arm of the gully: deeper the further down it, its edges eaten ragged.
+	func _dig_gully(land: PackedFloat32Array, arm: Array, number: int) -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var reach := GULLY_FLOOR + GULLY_RUN + 6.0
+		var length := 0.0
+		for p in arm.size() - 1:
+			length += (arm[p] as Vector2).distance_to(arm[p + 1])
+		var touched := _measure(arm, reach)
+		for k in touched:
+			var x := (k % n) - outer
+			var z := (k / n) - outer
+			# The main arm starts at its last point, the side arm runs out at its own.
+			var down := _ease((length - _along[k]) / 36.0)
+			var track := minf(absf(x + 45.0), absf(z + 45.0))
+			var open := down * _ease((track - 6.0) / 5.0)
+			var d := _dist[k] + (LevelNoise.value(x * 0.14, z * 0.14, seed + 41 + number) - 0.5) * 4.6
+			var dug := 1.0 - _ease((d - GULLY_FLOOR) / GULLY_RUN)
+			var keep := _ease((reach - _dist[k]) / 3.0)
+			var y := land[k] - GULLY_DEPTH * dug * open * (1.0 if number == 0 else 0.75)
+			layout.terrain[k] = minf(layout.terrain[k], lerpf(layout.terrain[k], y, keep)) if number > 0 \
+				else lerpf(layout.terrain[k], y, keep)
+			if dug > 0.02:
+				var tone := 0.3 if d < GULLY_FLOOR - 1.2 else -0.85 * dug * (1.0 - dug) * 4.0
+				_tones[k] = lerpf(_tones[k], tone, open)
+			elif d < GULLY_FLOOR + GULLY_RUN + 2.5:
+				_tones[k] = lerpf(_tones[k], 0.4, open)
+		_forget(touched)
+
+	func _dig_road(land: PackedFloat32Array, road: Array) -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var reach := ROAD_FLOOR + ROAD_RUN + 5.0
+		var length := (road[0] as Vector2).distance_to(road[1])
+		var touched := _measure(road, reach)
+		for k in touched:
+			var x := (k % n) - outer
+			var z := (k / n) - outer
+			var d := _dist[k]
+			var open := _ease(minf(_along[k], length - _along[k]) / 22.0)
+			# Level with the canal's causeway where it crosses.
+			var dug := 1.0 - _ease((d - ROAD_FLOOR) / ROAD_RUN)
+			var bank := _ease(1.0 - absf(d - (ROAD_FLOOR + ROAD_RUN + 1.6)) / 2.6)
+			var keep := _ease((reach - d) / 2.0)
+			var at_canal := _ease((Vector2(x, z).distance_to(Vector2(108.0, 48.0)) - 14.0) / 10.0)
+			var y := land[k] + (-ROAD_DEPTH * dug + 0.7 * bank) * open * at_canal
+			layout.terrain[k] = lerpf(layout.terrain[k], y, keep * at_canal)
+			var rut := 1.0 - clampf(absf(d - 1.6) / 1.0, 0.0, 1.0)
+			var tone := 0.6 - 1.0 * rut if d < ROAD_FLOOR - 0.6 else (-0.7 * dug * (1.0 - dug) * 4.0 + 0.4 * bank)
+			_tones[k] = lerpf(_tones[k], tone, keep * at_canal)
+		_forget(touched)
+
+	## The shapes of land: their heights laid on the level ground made for them.
+	func _stamp_land() -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		for pl: Dictionary in layout.placements:
+			if pl.kind != "piece":
+				continue
+			var piece: LevelPieceDef = pieces_by_id[pl.id]
+			if not (piece.has_tag("bf_land") or piece.has_tag("bf_heap") or piece.has_tag("bf_outcrop")):
+				continue
+			var turned := piece.rotated(pl.rot)
+			var size: Vector2i = turned.size
+			var heights: PackedFloat32Array = turned.heights
+			var w := size.x * BLOCK + 1
+			var i0 := roundi(edge(pl.cell.x) + outer)
+			var j0 := roundi(edge(pl.cell.y) + outer)
+			var c: Vector3 = pl.center
+			pl["base"] = layout.terrain[roundi(c.z + outer) * n + roundi(c.x + outer)]
+			for j in size.y * BLOCK + 1:
+				for i in int(w):
+					var h := heights[j * int(w) + i]
+					if h == 0.0 or i0 + i >= n or j0 + j >= n:
+						continue
+					var k := (j0 + j) * n + i0 + i
+					layout.terrain[k] += h
+					# A crest is pale dust, a hollow dark.
+					_tones[k] = clampf(_tones[k] * 0.4 + h * 0.22, -1.0, 1.0)
+
+	## Levels the ground of `pad.rect`, climbing back to the land over `pad.blend` metres.
+	func _level(pad: Dictionary, blend_of: float = -1.0) -> void:
 		var n := layout.samples()
 		var outer := layout.outer_half()
 		var r: Rect2 = pad.rect
-		var blend: float = pad.blend
+		var blend: float = pad.blend if blend_of < 0.0 else blend_of
 		var y: float = pad.y
+		if is_nan(y):
+			var c := r.get_center()
+			y = layout.terrain[clampi(roundi(c.y + outer), 0, n - 1) * n + clampi(roundi(c.x + outer), 0, n - 1)]
+			pad.y = y
 		var span := _span(r.grow(blend))
 		for j in range(span[2], span[3] + 1):
 			var z := j - outer
@@ -558,13 +1150,34 @@ class _Plan:
 				var x := i - outer
 				var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
 				var d := sqrt(dx * dx + dz * dz)
-				if d >= blend:
+				if d > blend or (d == blend and blend > 0.0):
 					continue
-				var t := d / blend
+				var t := d / maxf(blend, 0.001)
 				var keep := t * t * (3.0 - 2.0 * t)
 				var k := j * n + i
 				layout.terrain[k] = lerpf(y, layout.terrain[k], keep)
-				_tones[k] *= keep
+				if not pad.tones:
+					_tones[k] *= keep
+
+	## The threshing floor the ship comes down on: a round of beaten pale earth, swept in rings.
+	func _threshing_floor() -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var span := _span(Rect2(-18.0, -18.0, 36.0, 36.0))
+		for j in range(span[2], span[3] + 1):
+			var z := j - outer
+			for i in range(span[0], span[1] + 1):
+				var x := i - outer
+				var d := sqrt(x * x + z * z)
+				if d >= 17.0:
+					continue
+				var k := j * n + i
+				var t := d / 3.4
+				t -= floorf(t)
+				var tone := 0.55 - 0.32 * _ease(1.0 - absf(t - 0.5) * 4.0)
+				if d > 12.6:
+					tone = -0.55
+				_tones[k] = lerpf(tone, _tones[k], _ease((d - 14.5) / 2.5))
 
 	## The one furrow the plough cut through a sown field: the way in that wakes nothing.
 	func _plough_furrow(s: Dictionary) -> void:
@@ -577,13 +1190,97 @@ class _Plan:
 		var hi := maxf(mouth, store[axis])
 		var r := Rect2(lo, store.y - 2.0, hi - lo, 4.0) if axis == 0 else Rect2(store.x - 2.0, lo, 4.0, hi - lo)
 		var span := _span(r)
+		var level := layout.terrain[roundi(store.y + outer) * n + roundi(store.x + outer)]
 		for j in range(span[2], span[3] + 1):
 			for i in range(span[0], span[1] + 1):
 				var off := absf(((j - outer) - store.y) if axis == 0 else ((i - outer) - store.x))
 				var k := j * n + i
-				var flat := _swell_at(i - outer, j - outer)
-				layout.terrain[k] = flat - (0.16 if off < 1.5 else 0.0)
+				layout.terrain[k] = level - (0.16 if off < 1.5 else 0.0)
 				_tones[k] = 0.85 if off < 1.5 else -0.5
+
+	# --- What only the look needs ------------------------------------------------------------------------------
+
+	## Where the old burning still shows: broad patches of ash (Layout.craters colour them, nothing is dug).
+	func _burns() -> void:
+		var half := MAP_BLOCKS * BLOCK * 0.5 + 60.0
+		for k in 80:
+			var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+			var r := rng.randf_range(5.0, 15.0)
+			if p.length() < 40.0 + r or sown.any(func(s: Dictionary) -> bool: return p.distance_to(s.store) < 40.0):
+				continue
+			if layout.craters.size() < 34:
+				layout.craters.append(Vector4(p.x, p.y, r, 0.0))
+
+	## What lies in drifts beyond what the pieces brought: along the canal and the gully, by the tracks, round the
+	## stones, and strewn over the open ground.
+	func _drifts() -> void:
+		var done := 0.0
+		for k in CANAL.size() - 1:
+			var a := CANAL[k]
+			var dir := (CANAL[k + 1] - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var length := a.distance_to(CANAL[k + 1])
+			var yaw := atan2(dir.y, dir.x)
+			while done < length:
+				var p := a + dir * done
+				var bed := p + side * rng.randf_range(-3.0, 3.0)
+				drift(bed.x, bed.y, 4.0, 1.0, yaw, REEDS, 16)
+				var bank := p + side * (10.4 if rng.randf() < 0.5 else -10.4)
+				drift(bank.x, bank.y, 4.0, 1.4, yaw, STONES if rng.randf() < 0.5 else WEEDS, 14)
+				done += 11.0
+			done -= length
+		for arm: Array in GULLY:
+			for k in arm.size() - 1:
+				var a: Vector2 = arm[k]
+				var b: Vector2 = arm[k + 1]
+				var dir := (b - a).normalized()
+				var side := Vector2(-dir.y, dir.x)
+				for i in int(a.distance_to(b) / 9.0):
+					var p := a + dir * (i * 9.0 + 4.0) + side * rng.randf_range(-3.0, 3.0)
+					drift(p.x, p.y, 3.0, 1.2, atan2(dir.y, dir.x), STONES, 12)
+					var lip := a + dir * (i * 9.0) + side * (10.0 if i % 2 == 0 else -10.0)
+					drift(lip.x, lip.y, 3.5, 0.9, atan2(dir.y, dir.x), WEEDS, 12)
+		for t: Array in TRACKS:
+			var u: float = t[2]
+			while u < float(t[3]):
+				u += rng.randf_range(9.0, 22.0)
+				var off := float(t[1]) + (TRACK_HALF + 0.8) * (1.0 if rng.randf() < 0.5 else -1.0)
+				var p := Vector2(off, u) if t[0] else Vector2(u, off)
+				drift(p.x, p.y, 2.8, 0.6, PI * 0.5 if t[0] else 0.0, WEEDS, 10)
+		if ring != Vector2.ZERO:
+			for k in 26:
+				var a := rng.randf() * TAU
+				var r := rng.randf_range(16.0, 25.0)
+				drift(ring.x + cos(a) * r, ring.y + sin(a) * r, 3.0, 1.2, a + PI * 0.5, WEEDS if k % 3 else STONES, 14)
+		var half := MAP_BLOCKS * BLOCK * 0.5 + 20.0
+		for k in 520:
+			var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
+			if p.length() < 22.0:
+				continue
+			var roll := rng.randf()
+			var kind := WEEDS if roll < 0.4 else (STRAW if roll < 0.62 else (THISTLE if roll < 0.78 else STONES))
+			drift(p.x, p.y, rng.randf_range(1.4, 4.0), rng.randf_range(0.7, 1.8), rng.randf() * TAU, kind, rng.randi_range(7, 18))
+
+	## The wires from pole to pole, after the poles have their ground.
+	func _wires() -> void:
+		var wires: Array = []
+		for k in range(1, poles.size()):
+			var a: Array = poles[k - 1]
+			var b: Array = poles[k]
+			if a[1] != b[1] or not (a[2] or b[2]):
+				continue
+			var from: Dictionary = a[0]
+			var to: Dictionary = b[0]
+			var p: Vector3 = from.center + Vector3(0.0, float(from.lift) + 7.3, 0.0)
+			var q: Vector3 = to.center + Vector3(0.0, float(to.lift) + 7.3, 0.0)
+			if p.distance_to(q) > 36.0:
+				continue
+			var broken: bool = not (a[2] and b[2])
+			if not a[2]:
+				wires.append([q, Vector3(p.x, float(from.lift) + 0.1, p.z), true])
+			else:
+				wires.append([p, Vector3(q.x, float(to.lift) + 0.1, q.z) if broken else q, broken])
+		layout.notes["bf_wires"] = wires
 
 
 ## PlanetDef.generator.
@@ -606,6 +1303,5 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	plan._make_swell()
 	plan.run()
 	plan.layout.notes["bf_sown"] = plan.sown
-	plan.layout.lowest = -SWELL - 1.5
-	plan.layout.highest = SWELL + 1.0
+	plan.layout.notes["bf_drifts"] = plan.drifts
 	return plan.layout
