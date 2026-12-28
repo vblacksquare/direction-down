@@ -114,23 +114,27 @@ static func swell_at(plan: Dictionary, x: float, z: float) -> float:
 static func _floor(out: Dictionary) -> void:
 	var half := (MAP_BLOCKS + 2 * RING_BLOCKS) * BLOCK * 0.5
 	var n := int(half * 2.0) + 1
-	# The swells on a grid of 2 m, in between by halves: a fifth of the noise to work out.
-	var cn := (n - 1) / 2 + 2
+	# The swells on a grid of 4 m, straight in between: a sixteenth of the noise to work out.
+	var cn := (n - 1) / 4 + 2
 	var coarse := PackedFloat32Array()
 	coarse.resize(cn * cn)
 	for j in cn:
 		for i in cn:
-			coarse[j * cn + i] = swell_at(out, i * 2.0 - half, j * 2.0 - half)
+			coarse[j * cn + i] = swell_at(out, i * 4.0 - half, j * 4.0 - half)
 	var swells := PackedFloat32Array()
 	swells.resize(n * n)
 	for j in n:
-		var cj := j / 2
-		var fj := 0.5 * (j % 2)
+		var cj := j / 4
+		var fj := 0.25 * (j % 4)
+		var left := 0.0
+		var right := 0.0
 		for i in n:
-			var ci := i / 2
-			var fi := 0.5 * (i % 2)
-			var a := cj * cn + ci
-			swells[j * n + i] = lerpf(lerpf(coarse[a], coarse[a + 1], fi), lerpf(coarse[a + cn], coarse[a + cn + 1], fi), fj)
+			var ci := i / 4
+			if i % 4 == 0:
+				var a := cj * cn + ci
+				left = lerpf(coarse[a], coarse[a + cn], fj)
+				right = lerpf(coarse[a + 1], coarse[a + cn + 1], fj)
+			swells[j * n + i] = lerpf(left, right, 0.25 * (i % 4))
 	out.trench = RootsLand.trench(out, out.features)
 	out.floor = RootsLand.floor_grid(n, swells, out.trench, out.features)
 

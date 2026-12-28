@@ -44,10 +44,9 @@ func take(ctx: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "Roots"
 	level.add_child(root)
-	var wood := _Skins.new()
-	var leaves := {"hanging": _Skins.new(), "crown": _Skins.new(), "sprig": _Skins.new()}
-	for r: Dictionary in plan.roots:
-		_draw_root(wood, leaves, plan, r)
+	var grown := _grow_roots(plan)
+	var wood: _Skins = grown[0]
+	var leaves: Dictionary = grown[1]
 	_draw_heart(wood, level.layout, plan)
 	wood.commit(root, _bark, true)
 	(leaves.hanging as _Skins).commit(root, _leaf, true)
@@ -60,6 +59,28 @@ func take(ctx: Dictionary) -> void:
 	_light_hollow(root, plan)
 	RootsFloor.draw(root, level.layout, plan)
 	_draw_runners(root, level.layout, plan)
+
+
+## Every root's meshes, worked out on all the cores (a root shares nothing with another), then put together:
+## [the wood, {"hanging", "crown", "sprig"}].
+func _grow_roots(plan: Dictionary) -> Array:
+	# Made here: the threads only read it.
+	if _ball.is_empty():
+		_ball = _icosphere()
+	var parts: Array = []
+	for k in clampi(OS.get_processor_count() - 2, 1, 8):
+		parts.append([_Skins.new(), {"hanging": _Skins.new(), "crown": _Skins.new(), "sprig": _Skins.new()}])
+	var roots: Array = plan.roots
+	var job := func(k: int) -> void:
+		for i in range(k, roots.size(), parts.size()):
+			_draw_root(parts[k][0], parts[k][1], plan, roots[i])
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(job, parts.size(), -1, true))
+	var first: Array = parts[0]
+	for k in range(1, parts.size()):
+		(first[0] as _Skins).take_in(parts[k][0])
+		for kind: String in first[1]:
+			(first[1][kind] as _Skins).take_in(parts[k][1][kind])
+	return first
 
 
 func _materials() -> void:
@@ -369,8 +390,8 @@ func _lump(leaves: Dictionary, middle: Vector3, radius: float, salt: int, tone: 
 	for face: Vector3i in _ball[1]:
 		mesh.tri(base + face.x, base + face.y, base + face.z, middle)
 	var out := (leaves.sprig as _Skins).at(middle)
-	var size := radius * 0.3
-	for n in int(10.0 + radius * 4.0):
+	var size := radius * 0.38
+	for n in int(5.0 + radius * 2.5):
 		var d := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
 		var at := middle + d * Vector3(1.0, 0.66, 1.0) * radius * rng.randf_range(0.94, 1.18)
 		var across := d.cross(Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))) \
@@ -711,7 +732,8 @@ func _draw_shafts(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary)
 	quad.center_offset = Vector3(0.0, 0.5, 0.0)
 	# Also where the sun comes down on the way to the mother root.
 	var stand: PackedVector2Array = PackedVector2Array(plan.shafts)
-	stand.append_array(plan.light)
+	for i in range(1, plan.light.size(), 3):
+		stand.append(plan.light[i])
 	for at: Vector2 in stand:
 		var foot := Vector3(at.x, layout.terrain_at(at.x, at.y) - 0.5, at.y)
 		for i in rng.randi_range(1, 2):
@@ -770,6 +792,25 @@ class _Skins:
 		if not cells.has(key):
 			cells[key] = _Skin.new()
 		return cells[key]
+
+	## Add what `other` has gathered to these, square by square.
+	func take_in(other: _Skins) -> void:
+		for key: Vector2i in other.cells:
+			if not cells.has(key):
+				cells[key] = other.cells[key]
+				continue
+			var to: _Skin = cells[key]
+			var from: _Skin = other.cells[key]
+			var base := to.verts.size()
+			to.verts.append_array(from.verts)
+			to.normals.append_array(from.normals)
+			to.tangents.append_array(from.tangents)
+			to.uvs.append_array(from.uvs)
+			to.colors.append_array(from.colors)
+			var at := to.indices.size()
+			to.indices.resize(at + from.indices.size())
+			for i in from.indices.size():
+				to.indices[at + i] = from.indices[i] + base
 
 	func commit(root: Node3D, material: Material, shadows: bool) -> void:
 		for key: Vector2i in cells:

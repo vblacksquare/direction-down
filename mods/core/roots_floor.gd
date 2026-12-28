@@ -14,7 +14,7 @@ const MOSS := 0.0
 const LEAVES := 0.5
 const STONE := 1.0
 ## The patches are not drawn past this, metres.
-const SEEN := 130.0
+const SEEN := 90.0
 
 var _layout: LevelGenerator.Layout
 var _plan: Dictionary
