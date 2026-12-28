@@ -183,10 +183,11 @@ Their blows (11 to 24) were within the limits and did not change.
 
 ## For the author
 
-1. **Fight length hangs on how strong heroes really are.** [pace.md](pace.md) finds about 15 units a planet beyond the
-   model's 40; with 55 a planet the fights on 6-minute planets shorten to 28–42 s. `health_per_difficulty` 5 instead
-   of 3.5 would give 40–57 s there and 60–83 s on 8-minute planets (called early: 84–90 s). The bot journeys of 0.6.0
-   also killed late bosses several times faster than this model, with many more chests than now. Measure first.
+1. **Fight length hangs on how strong heroes really are.** With the heroes of [pace.md](pace.md) (the table under
+   "Assumptions") one hero's fights take 47–97 s; only planet 1 of 6 minutes falls under the 60 asked for, 47–50 s.
+   `health_per_difficulty` 5 instead of 3.5 would give 62–66 s there, but 117–138 s on planets 2 to 4 of 8 minutes. A
+   hero who takes every other source fights about a third quicker. The bot journeys of 0.6.0 also killed late bosses
+   several times faster than this model, with many more chests than now. Measure first.
 2. **Groups and harder difficulties can lose a hero to one blow**: with planets of 8 minutes the hardest blow of planet 3
    is 66 for two heroes and 78 for four, 100 and 122 on hard; of planet 4, 111 and 140 even on normal.
 3. At difficulty 1 a boss does about 115 damage a minute to a hero who avoids three attacks in four: armor and health

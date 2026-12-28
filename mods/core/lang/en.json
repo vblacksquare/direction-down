@@ -1691,7 +1691,7 @@
 	"RULE_PRICE_BEND": "share of its first price the curve of chest prices adds at the number of chests where it bends",
 	"RULE_PRICE_BEND_AT": "chests bought at which the curve of prices takes over",
 	"RULE_PRICE_BEND_POWER": "how sharply chest prices bend upwards (1: a straight line)",
-	"RULE_GOLD_PAY_START": "gold paid on the first planet (times the plain sum)",
+	"RULE_GOLD_PAY_START": "gold paid on every planet (times the plain sum, before the planet's step)",
 	"RULE_GOLD_PAY_STEP": "how much more each planet of a run pays, the straight part",
 	"RULE_GOLD_PAY_BEND": "how much more each planet of a run pays, the curved part",
 	"RULE_GOLD_PAY_BEND_POWER": "how sharply pay bends upwards from planet to planet",
