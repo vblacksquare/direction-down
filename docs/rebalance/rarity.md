@@ -22,8 +22,8 @@ bad joke. In weights out of 100:
 | Rare | 8 → 4 | 100 → 200 | 0 | 0 | 200/3 | 100/3 | 10.0 | 20.0 |
 
 A chest costs 39.2 gold on average, was 36.5, and holds 2.09 units, was 1.91: 19 gold a unit. Those are prices of the
-first planet before anything is bought: each planet left behind adds 35% of them, and each chest the player has bought on
-the planet 12% ([pace.md](pace.md)). The growth of the enemies stays as it is there.
+first chest of a run: every chest a player has bought raises them along a curve, and pay climbs by planet along another
+([pace.md](pace.md)). The growth of the enemies stays as it is there.
 
 ## Every other source
 
@@ -33,7 +33,7 @@ the planet 12% ([pace.md](pace.md)). The growth of the enemies stays as it is th
   they leave. These sources give more than before: the altar of challenge 43%, the outpost cache 42%, the salt seal 28%.
 - **A sure legendary card** (one hidden place of a planet): legendary 50, epic 50. It gives 12 units, was 9, and the
   legendary card is twice as rare there too. A text that promises a legendary card says what is true now.
-- **The terminal** asks 30, 95, 190 and 575 gold on the first planet, about 32 a unit as before.
+- **The terminal** asks 30, 95, 190 and 575 gold at first, about 32 a unit as before.
 
 ## Cards
 

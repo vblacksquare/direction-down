@@ -116,10 +116,10 @@ Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and 
 
 | | Start | 6 min: 1 / 2 / 3 / 4 | 8 min: 1 / 2 / 3 / 4 |
 |---|---|---|---|
-| Hardest (32) | 32 | 33 / 39 / 52 / 78 | 34 / 43 / 65 / 109 |
-| Quick (25) | 25 | 26 / 30 / 40 / 61 | 26 / 33 / 50 / 85 |
+| Hardest (32) | 32 | 33 / 37 / 49 / 71 | 33 / 41 / 60 / 98 |
+| Quick (25) | 25 | 26 / 29 / 38 / 55 | 26 / 32 / 47 / 76 |
 
-One hero with no defence lives through any one blow up to the end of planet 4, on planets of 8 minutes of planet 3.
+One hero with no defence lives through any one blow up to the end of planet 4, on planets of 8 minutes too.
 
 ## Summoned enemies
 
@@ -165,8 +165,17 @@ Their blows (11 to 24) were within the limits and did not change.
 
 ## Assumptions
 
-- Heroes grow as the [README](README.md) says: 40 units a planet, whatever the planet takes. The other parts of the
-  rebalance bring them there.
+- The tables of "Fight length" take 40 units a planet. **With the prices of 28 December** a middling hero has about
+  48, 83, 116 and 149 units by the end of planets 1 to 4 (planets of 6 minutes; 50, 87, 120 and 155 of 8), which makes
+  the fights of one hero:
+
+  | | 6 min: planet 1 / 2 / 3 / 4 | 8 min: planet 1 / 2 / 3 / 4 |
+  |---|---|---|
+  | Seconds, one hero | 47–50 / 62–66 / 66–71 / 65–70 | 62–66 / 83–89 / 91–97 / 89–95 |
+
+  All are under 110 s, so no health changed. A hero who takes none of the other sources has 38 to 86 units (6
+  minutes) and fights up to twice as long on planet 4; one who takes all of them is about a third quicker than the
+  first table.
 - A boss has no armor, and a hero is on it 60% of the time, adds included.
 - Damage a minute leaves out arrivals and the blows of a change of phase, which come once.
 - A volley is counted at the nearest distance it is used from. A hero who walks closer during the windup, or two heroes
@@ -179,7 +188,7 @@ Their blows (11 to 24) were within the limits and did not change.
    of 3.5 would give 40–57 s there and 60–83 s on 8-minute planets (called early: 84–90 s). The bot journeys of 0.6.0
    also killed late bosses several times faster than this model, with many more chests than now. Measure first.
 2. **Groups and harder difficulties can lose a hero to one blow**: with planets of 8 minutes the hardest blow of planet 3
-   is 72 for two heroes and 86 for four, 109 and 136 on hard; of planet 4, 124 and 157 even on normal.
+   is 66 for two heroes and 78 for four, 100 and 122 on hard; of planet 4, 111 and 140 even on normal.
 3. At difficulty 1 a boss does about 115 damage a minute to a hero who avoids three attacks in four: armor and health
    have to carry a fight of 60–100 s.
 4. Five bosses leave a yellow item of their own and five leave none (Tree, Sower, Knight, Windborne, Pawnbroker). An
