@@ -15,6 +15,8 @@ const SHORE := 2.5
 ## alone decides where the water ends; a square takes part when some corner of it is less than BANK_LIP over the water.
 const BANK_REACH := 3
 const BANK_LIP := 0.12
+## Metres of height across a square under a vault from which its drawing may be cut the other way (_saws).
+const SAW_STEEP := 1.1
 ## The flow of a river is given to the samples this far past its half width (the mesh under the banks too).
 const FLOW_REACH := 4.0
 
@@ -510,19 +512,33 @@ func _build_chunk_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
+			var across := not v.is_empty() and _saws(t, k, n)
 			# Ground deep in the rock of the vault is not drawn.
-			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + (n if across else n + 1)):
 				indices[f] = a
 				indices[f + 1] = b
-				indices[f + 2] = e
+				indices[f + 2] = c if across else e
 				f += 3
-			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-				indices[f] = a
+			if v.is_empty() or not LevelTerrain.buried(t, v, k + (1 if across else 0), k + n + 1, k + n):
+				indices[f] = b if across else a
 				indices[f + 1] = e
 				indices[f + 2] = c
 				f += 3
 	indices.resize(f)
 	_chunks[idx] = [verts, normals, cols, indices]
+
+
+## Whether the square of heights at `k`, cut as the collision cuts it, would leave a tooth on a wall: it is steep, and
+## its other diagonal runs far nearer the level. Only under a vault, and only the drawing: what is that steep is not
+## walked on.
+static func _saws(h: PackedFloat32Array, k: int, n: int) -> bool:
+	var a := h[k]
+	var b := h[k + 1]
+	var c := h[k + n]
+	var e := h[k + n + 1]
+	if maxf(maxf(a, b), maxf(c, e)) - minf(minf(a, b), minf(c, e)) < SAW_STEEP:
+		return false
+	return absf(b - c) < absf(a - e)
 
 
 ## The arrays of one chunk of the vault (Layout.vault), as of the ground, seen from below. Worker thread.
@@ -568,12 +584,16 @@ func _build_vault_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
-			if v[k] + v[k + 1] + v[k + n + 1] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+			var across := v[k] + v[k + 1] + v[k + n] + v[k + n + 1] < INF and _saws(v, k, n)
+			var third := n if across else n + 1
+			if v[k] + v[k + 1] + v[k + third] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + third):
 				indices.append(a)
-				indices.append(e)
+				indices.append(c if across else e)
 				indices.append(b)
-			if v[k] + v[k + n + 1] + v[k + n] < INF and not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-				indices.append(a)
+			var first := 1 if across else 0
+			if v[k + first] + v[k + n + 1] + v[k + n] < INF \
+					and not LevelTerrain.buried(t, v, k + first, k + n + 1, k + n):
+				indices.append(b if across else a)
 				indices.append(c)
 				indices.append(e)
 	_chunks[idx] = [verts, normals, cols, indices]
