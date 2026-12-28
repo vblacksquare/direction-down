@@ -25,6 +25,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
+import salt_land  # noqa: E402
+import salt_scenes  # noqa: E402
 import stone as st  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/salt_waste"
@@ -33,6 +35,19 @@ DEFAULT_OUT = "mods/core/level/salt_waste"
 # ---------------------------------------------------------------------------------------------------------
 # What the salt does to things (in place of level_blocks.weather: no moss, a pale foot, bands in the rock)
 # ---------------------------------------------------------------------------------------------------------
+
+def facing_down(m):
+    """Per vertex, 0 to 1: how much the faces round it look at the ground."""
+    pos = np.array(m.v, float)
+    normal = np.zeros_like(pos)
+    for face in m.f:
+        a, b, c = (pos[i] for i in face[:3])
+        n = np.cross(b - a, c - a)
+        for i in face:
+            normal[i] += n
+    length = np.maximum(np.linalg.norm(normal, axis=1), 1e-9)
+    return np.clip((-normal[:, 1] / length - 0.15) / 0.65, 0.0, 1.0)
+
 
 def salt_weather(m, ground, seed, moss=0.5):
     """Colour in the vertex colours, which the game multiplies into the materials' textures (values up to 1)."""
@@ -48,6 +63,7 @@ def salt_weather(m, ground, seed, moss=0.5):
     for face, mat in zip(m.f, m.mat):
         for v in face:
             kinds[v].add(mat)
+    down = facing_down(m)
     for i, (x, y, z) in enumerate(m.v):
         rel = y - ground(x, z) + 0.15 * float(fine[i])
         # 1 at the salt, fading out over the first metre: whatever stands here has drunk it up.
@@ -64,6 +80,9 @@ def salt_weather(m, ground, seed, moss=0.5):
             r, g, b = r * 0.35 + 0.65 * 0.62, g * 0.35 + 0.65 * 0.625, b * 0.35 + 0.65 * 0.63
             stain = max(float(broad[i]), 0.0) * 0.22
             r, g, b = r * (1 - stain * 0.5), g * (1 - stain * 0.75), b * (1 - stain)
+        # What looks at the floor stands in its own shade, warm with what the salt throws back up.
+        under = float(down[i]) * (1.0 - near)
+        r, g, b = r * (1 - 0.34 * under), g * (1 - 0.39 * under), b * (1 - 0.44 * under)
         m.col[i] = (min(max(r, 0.0), 1.0), min(max(g, 0.0), 1.0), min(max(b, 0.0), 1.0))
 
 
@@ -125,7 +144,7 @@ def plates_of_crust(p, spots, seed):
         chunk(p.aerial, x, high * 0.36, z, length, 0.22, high * 1.25, yaw, seed * 17 + n, "rock", tilt=lean, chips=2, tint=1.15)
 
 
-def sculpted(m, block, faces, mat, tone=1.0):
+def sculpted(m, block, faces, mat, tone=1.0, at=(0.0, 0.0, 0.0), yaw=0.0, salt=0.0):
     """What was carved in a stone.Block, as triangles of the piece: its worn edges pale, its hollows dark. The Block
     is in Blender's space (z up, its front +y), the piece in Godot's."""
     obj = block.carve(faces)
@@ -135,9 +154,14 @@ def sculpted(m, block, faces, mat, tone=1.0):
     mesh.attributes["edge"].data.foreach_get("value", edge)
     mesh.attributes["hollow"].data.foreach_get("value", hollow)
     ids = []
+    ca, sa = math.cos(yaw), math.sin(yaw)
     for v, e, h in zip(mesh.vertices, edge, hollow):
         k = min(max(tone * (0.84 + 0.2 * float(e) - 0.42 * float(h)), 0.18), 1.0)
-        ids.append(m.vert((v.co.x, v.co.z, -v.co.y), (k, k, k)))
+        x, y, z = v.co.x, v.co.z, -v.co.y
+        # The salt that has crept up from the floor.
+        white = salt * math.exp(-max(y, 0.0) / 0.4)
+        k = k * (1.0 - white) + white
+        ids.append(m.vert((at[0] + x * ca - z * sa, at[1] + y, at[2] + x * sa + z * ca), (k, k, k)))
     for poly in mesh.polygons:
         a, b, c = [ids[i] for i in poly.vertices]
         m.tri(a, b, c, mat)
@@ -147,6 +171,53 @@ def sculpted(m, block, faces, mat, tone=1.0):
 
 def ground_block(low, high, step):
     return st.Block(low, high, step)
+
+
+def carved_stone(m, x, z, sx, sz, high, seed, yaw=0.0, faces=800, broken=True, flat_side=0, salt=0.55):
+    """A dressed stone of the ancients, its edges worn, a band and a few marks cut in it, its top broken. `flat_side`
+    (-1 or 1): the face on that side of x keeps a slot for the game's light and no marks."""
+    own = np.random.RandomState(seed)
+    b = ground_block((-sx / 2 - 0.35, -sz / 2 - 0.35, -0.5), (sx / 2 + 0.35, sz / 2 + 0.35, high + 0.5), 0.055)
+    b.melt([st.slab((0.0, 0.0, (high - 0.4) / 2), (sx / 2, sz / 2, (high + 0.4) / 2), soft=0.1)])
+    # A plinth at the foot and a lip under the top.
+    b.melt([st.slab((0.0, 0.0, 0.12), (sx / 2 + 0.1, sz / 2 + 0.1, 0.22), soft=0.08)], 0.05)
+    for level in (high * 0.72, high * 0.72 + 0.22):
+        for s in (-1.0, 1.0):
+            b.cut([st.slab((0.0, s * sz / 2, level), (sx / 2 + 0.2, 0.07, 0.045), soft=0.02)], 0.02)
+            if s != flat_side:
+                b.cut([st.slab((s * sx / 2, 0.0, level), (0.07, sz / 2 + 0.2, 0.045), soft=0.02)], 0.02)
+    # Marks: short cuts in a column on the faces, as on everything they built.
+    for s in (-1.0, 1.0):
+        level = high * 0.62
+        while level > 0.55:
+            wide = own.uniform(0.16, 0.42) * min(sx, sz)
+            off = own.uniform(-0.1, 0.1) * sx
+            b.cut([st.slab((off, s * sz / 2, level), (wide / 2, 0.06, 0.05), soft=0.01)], 0.015)
+            if own.uniform() < 0.5:
+                b.cut([st.slab((off + wide / 2, s * sz / 2, level - 0.13), (0.05, 0.06, 0.13), soft=0.01)], 0.015)
+            level -= own.uniform(0.3, 0.46)
+    if flat_side:
+        b.cut([st.slab((flat_side * sx / 2, 0.0, 2.35), (0.11, 0.22, 1.95), soft=0.01)], 0.01)
+    if broken:
+        cx, cy = own.uniform(-0.4, 0.4) * sx, own.uniform(-0.4, 0.4) * sz
+        size = min(sx, sz)
+        b.cut([st.rock((cx, cy, high + size * 0.12), (size * 0.62, size * 0.62, size * 0.36), seed + 1)], 0.03)
+    b.chisel(int(26 + high * 14), size=0.5, depth=(0.015, 0.05), seed=seed + 2)
+    b.chips(int(8 + high * 4), (0.08, 0.24), seed=seed + 3)
+    b.d += 0.02 * b.noise(0.35, seed + 4)
+    footing(b, -0.3)
+    sculpted(m, b, faces, "native_stone", at=(x, 0.0, z), yaw=yaw, salt=salt)
+
+
+def crusted(p, x, z, rx, rz, seed, count=7):
+    """Lumps of salt grown round a foot (no collision)."""
+    own = np.random.RandomState(seed)
+    for n in range(count):
+        a = own.uniform(0.0, 2.0 * math.pi)
+        k = own.uniform(0.92, 1.2)
+        size = own.uniform(0.18, 0.5)
+        chunk(p.aerial, x + math.cos(a) * rx * k, size * 0.18, z + math.sin(a) * rz * k, size * own.uniform(1.0, 1.8),
+              size * 0.55, size, own.uniform(0, 3.1), seed * 31 + n, "rock", tilt=own.uniform(-0.3, 0.3), chips=2, tint=1.2)
 
 
 def footing(b, k=-0.6):
@@ -159,17 +230,37 @@ def footing(b, k=-0.6):
 # The bones
 # ---------------------------------------------------------------------------------------------------------
 
-def blade_bone(m, x, z, y0, y1, wide, long, lean, seed, mat="bone"):
-    """The tall process of a vertebra: a flat blade narrowing upwards, leaning along the spine, its tip broken."""
+def blade_bone(m, x, z, y0, y1, wide, long, lean, seed):
+    """The tall process of a vertebra: a blade narrowing upwards, leaning along the spine, split, its tip broken."""
     own = np.random.RandomState(seed)
-    rings = []
-    for t in (0.0, 0.3, 0.65, 1.0):
-        y = y0 + (y1 - y0) * t
-        w, l = wide * (1.0 - 0.55 * t), long * (1.0 - 0.45 * t)
-        oz = z + lean * t * t
-        rings.append(lb.cut_rect(x - w / 2, x + w / 2, oz - l / 2, oz + l / 2, min(w, l) * 0.3, y))
-    faces = lb.chip(lb.prism(rings), own, long * 0.5, 2, up=1.0)
-    lb.add_solid(m, faces, mat, own, own.uniform(0.9, 1.05))
+    high = y1 - y0
+    reach = abs(lean) + long
+    b = ground_block((-wide - 0.4, -reach, y0 - 0.9), (wide + 0.4, reach, y1 + 0.6), 0.09)
+    steps = 6
+    for i in range(steps):
+        t0, t1 = i / steps, (i + 1) / steps
+        # Blender's y is the other way from the piece's z.
+        a = (0.0, -lean * t0 * t0, y0 + high * t0 - 0.35)
+        c = (0.0, -lean * t1 * t1, y0 + high * t1)
+        mid = tuple((a[k] + c[k]) / 2 for k in range(3))
+        slope = math.degrees(math.atan2(c[1] - a[1], c[2] - a[2]))
+        half_long = long * 0.5 * (1.0 - 0.45 * (t0 + t1) / 2)
+        half_wide = wide * 0.5 * (1.0 - 0.5 * (t0 + t1) / 2)
+        length = math.hypot(c[1] - a[1], c[2] - a[2])
+        b.melt([st.slab(mid, (half_wide, half_long, length / 2 + 0.12), (-slope, 0, 0), soft=0.22)], 0.2)
+        # Its thicker front edge.
+        b.melt([st.limb((0.0, a[1] - half_long * 0.82, a[2]), (0.0, c[1] - half_long * 0.82, c[2]), half_wide * 1.25,
+                        half_wide * 1.15)], 0.18)
+    top = (0.0, -lean, y1)
+    for n in range(3):
+        b.cut([st.rock((own.uniform(-wide, wide) * 0.5, top[1] + own.uniform(-0.5, 0.5) * long, top[2] + own.uniform(-0.1, 0.4)),
+                       (wide * 1.6, long * own.uniform(0.18, 0.32), high * own.uniform(0.07, 0.15)), seed + 5 + n)], 0.02)
+    b.crack((0.0, -lean * 0.2, y0 + high * own.uniform(0.35, 0.6)), (0.1, 1.0, own.uniform(0.3, 0.9)), wide=0.07, deep=0.3,
+            wander=0.45, seed=seed + 1, size=0.9)
+    b.chisel(60, size=0.8, depth=(0.02, 0.08), seed=seed + 2)
+    b.chips(26, (0.14, 0.4), seed=seed + 3)
+    b.d += 0.035 * b.noise(0.6, seed + 4)
+    sculpted(m, b, 900, "bone", tone=1.06, at=(x, 0.0, z))
 
 
 def vertebra(p, x, z, s=1.0, seed=1, spike=1.0, sides=True):
@@ -177,20 +268,27 @@ def vertebra(p, x, z, s=1.0, seed=1, spike=1.0, sides=True):
     blade is left."""
     own = np.random.RandomState(seed)
     core(p, x, z, 2.6 * s, 2.6 * s, -0.1, 2.4 * s, "bone")
-    m = p.aerial
-    pts, radii = [], []
-    for t, r in ((-1.75, 1.9), (-1.35, 2.05), (-0.6, 1.5), (0.6, 1.5), (1.35, 2.05), (1.75, 1.9)):
-        pts.append((x, 1.05 * s, z + t * s))
-        radii.append(r * s * own.uniform(0.95, 1.05))
-    lb.sweep(m, pts, radii, 10, "bone", rot=own.uniform(0, 1.0), rng=own)
-    blade_bone(m, x, z - 0.1 * s, 2.4 * s, (2.6 + 5.0 * spike) * s, 0.75 * s, 2.1 * s, -1.6 * s * spike, seed + 3)
-    if not sides:
-        return
-    for side in (-1, 1):
-        reach = own.uniform(3.6, 4.8)
-        path = [(x + side * 1.4 * s, 1.7 * s, z), (x + side * 2.8 * s, 2.45 * s, z - 0.2 * s),
-                (x + side * reach * s, 2.7 * s, z - 0.7 * s)]
-        lb.sweep(m, path, [0.62 * s, 0.42 * s, 0.2 * s], 6, "bone", rng=own)
+    wide = 5.2 if sides else 2.4
+    b = ground_block((-wide * s, -2.6 * s, -0.5), (wide * s, 2.6 * s, 3.9 * s), 0.11)
+    b.melt(st.root([(0.0, -1.55 * s, 1.05 * s, 1.95 * s), (0.0, -0.6 * s, 1.05 * s, 1.55 * s),
+                    (0.0, 0.6 * s, 1.05 * s, 1.55 * s), (0.0, 1.55 * s, 1.05 * s, 1.95 * s)], 4), 0.4)
+    b.melt([st.ball((0.0, 0.0, 2.2 * s), (0.9 * s, 1.2 * s, 0.75 * s))], 0.5)
+    # The dished faces of the drum, where it met its neighbours.
+    for end in (-1.0, 1.0):
+        b.cut([st.ball((0.0, end * 3.0 * s, 1.05 * s), (1.25 * s, 1.4 * s, 1.25 * s))], 0.2)
+    if sides:
+        for side in (-1.0, 1.0):
+            reach = own.uniform(3.6, 4.8)
+            b.melt(st.root([(side * 1.3 * s, 0.0, 1.7 * s, 0.7 * s), (side * 2.8 * s, 0.2 * s, 2.45 * s, 0.46 * s),
+                            (side * reach * s, 0.7 * s, 2.7 * s, 0.24 * s)], 4), 0.45)
+    b.crack((0.3 * s, 0.0, 1.8 * s), (1.0, own.uniform(-0.5, 0.5), 0.4), wide=0.07, deep=0.35, wander=0.45, seed=seed + 1,
+            size=1.0)
+    b.chisel(110, size=0.9, depth=(0.025, 0.1), seed=seed + 2)
+    b.chips(34, (0.18, 0.5), seed=seed + 4)
+    b.d += 0.05 * b.noise(0.55, seed + 5)
+    footing(b, -0.4)
+    sculpted(p.aerial, b, 2400 if sides else 1500, "bone", tone=1.06, at=(x, 0.0, z))
+    blade_bone(p.aerial, x, z - 0.1 * s, 2.4 * s, (2.6 + 5.0 * spike) * s, 0.75 * s, 2.1 * s, -1.6 * s * spike, seed + 3)
 
 
 def rib(p, x0, y0, z, side, reach, rise, seed, whole=1.0, thick=0.7, mat="bone"):
@@ -203,8 +301,8 @@ def rib(p, x0, y0, z, side, reach, rise, seed, whole=1.0, thick=0.7, mat="bone")
         x = x0 + side * reach * math.sin(t * math.pi * 0.5) ** 0.9
         y = y0 * (1.0 - t) - 0.5 * t + rise * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.8 * (1.0 - 0.3 * t)
         path.append((x, y, z + own.uniform(-0.08, 0.08) - 0.9 * t * t))
-        radii.append(thick * (1.0 - 0.45 * t))
-    lb.sweep(p.aerial, path, radii, 6, mat, rng=own)
+        radii.append(thick * (1.0 - 0.45 * t) * own.uniform(0.86, 1.14))
+    lb.sweep(p.aerial, path, radii, 7, mat, rng=own, caps=(True, True))
     if whole >= 1.0:
         fx, fz = path[-2][0], path[-2][2]
         core(p, fx, fz, thick * 1.5, thick * 1.5, -0.1, 1.7, mat)
@@ -526,8 +624,10 @@ def cut_blocks(f, p):
     """Dressed blocks from something that stood here: low cover."""
     for n, (x, z, sx, sz, h) in enumerate(((-1.8, -1.2, 2.8, 1.8, 1.7), (1.6, 1.4, 1.8, 1.8, 1.1), (2.4, -2.2, 1.2, 1.4, 0.55),
                                            (-2.6, 2.6, 1.4, 1.2, 0.8))):
-        p.solid_box(x, z, sx, sz, -0.1, h, "native_stone", bevel=0.14, worn=n != 1)
+        core(p, x, z, sx * 0.85, sz * 0.85, -0.1, h * 0.9, "native_stone", inset=0.05)
+        carved_stone(p.aerial, x, z, sx + 0.08, sz + 0.08, h + 0.04, 462 + n, faces=650, broken=n != 1)
         drift(p.aerial, x, z, sx * 0.95, sz * 0.95, 0.24, 461 + n)
+        crusted(p, x, z, sx * 0.55, sz * 0.55, 470 + n, 5)
     chunk(p.aerial, -0.2, 1.95, -1.4, 1.8, 0.7, 1.2, 0.5, 466, "native_stone", tilt=0.2)
     return np.zeros_like(f.X)
 
@@ -627,10 +727,11 @@ def court(f, p):
         x, z = math.cos(a) * 12.4, math.sin(a) * 12.4
         if i in (2, 9):
             continue
-        high = own.uniform(0.9, 2.6)
-        core(p, x, z, 1.5, 1.5, -0.1, high, "native_stone")
-        chunk(p.aerial, x * 1.01, high + 0.2, z * 1.01, 1.5, 0.5, 1.5, a, 602 + i, "native_stone", tilt=own.uniform(-0.2, 0.2))
+        high = own.uniform(1.1, 3.0)
+        core(p, x, z, 1.3, 1.3, -0.1, high * 0.85, "native_stone", inset=0.05)
+        carved_stone(p.aerial, x, z, 1.6, 1.6, high + 0.1, 602 + i, faces=750)
         drift(p.aerial, x, z, 1.8, 1.8, 0.3, 620 + i)
+        crusted(p, x, z, 1.15, 1.15, 650 + i, 6)
     for i in range(28):
         a = 2 * math.pi * i / 28
         chunk(p.aerial, math.cos(a) * 9.2, 0.02, math.sin(a) * 9.2, 2.0, 0.14, 1.1, a + math.pi / 2, 640 + i, "native_stone", chips=1)
@@ -647,23 +748,26 @@ def plate_site(f, p):
         chunk(p.aerial, math.cos(a) * 3.0, 0.02, math.sin(a) * 3.0, 1.45, 0.14, 0.8, a + math.pi / 2, 680 + i, "native_stone", chips=1)
     for side in (-1, 1):
         # Two standing stones: what their carving shows of the plate is drawn by the game (salt_seal_view.gd).
-        core(p, side * 3.4, 0.0, 0.8, 1.3, -0.1, 4.6, "native_stone", inset=0.08)
-        chunk(p.aerial, side * 3.4, 4.85, 0.0, 1.0, 0.45, 1.6, 0.0, 696 + side, "native_stone", tilt=0.1 * side)
+        core(p, side * 3.4, 0.0, 0.62, 1.1, -0.1, 4.3, "native_stone", inset=0.02)
+        carved_stone(p.aerial, side * 3.4, 0.0, 0.8, 1.3, 4.9, 696 + side, faces=1400, flat_side=-side)
         drift(p.aerial, side * 3.4, 0.0, 1.3, 1.9, 0.22, 690 + side)
+        crusted(p, side * 3.4, 0.0, 0.7, 1.0, 698 + side, 7)
     return np.zeros_like(f.X)
 
 
 def catalogue():
     add = lb.add
-    add("sw_skull", (3, 3), 1.0, ["mega", "salt_skull"], skull)
+    salt_land.register(sys.modules[__name__], add)
+    salt_scenes.register(sys.modules[__name__], add)
+    add("sw_skull", (3, 3), 1.0, ["mega", "salt_skull"], salt_scenes.scaled(skull, 1.25))
     add("sw_spine", (1, 2), 1.0, ["structure", "salt_spine"], spine_piece)
     add("sw_spine_low", (1, 2), 1.0, ["structure", "salt_spine_low"], spine_low)
     add("sw_spine_ribs", (3, 2), 1.0, ["mega", "salt_spine_ribs"], spine_ribs)
     add("sw_ribs", (2, 2), 1.0, ["structure", "salt_ribs"], ribs_fallen)
-    add("sw_colossus", (3, 3), 1.0, ["mega", "salt_work", "salt_colossus"], colossus)
-    add("sw_head", (2, 2), 1.0, ["structure", "salt_work", "salt_head"], head)
-    add("sw_hand", (2, 2), 1.0, ["structure", "salt_work", "salt_hand"], hand)
-    add("sw_ring", (3, 3), 1.0, ["mega", "salt_work", "salt_ring"], great_ring)
+    add("sw_colossus", (4, 4), 1.0, ["mega", "salt_work", "salt_colossus"], salt_scenes.scaled(colossus, 1.6))
+    add("sw_head", (3, 3), 1.0, ["structure", "salt_work", "salt_head"], salt_scenes.scaled(head, 1.45))
+    add("sw_hand", (2, 2), 1.0, ["structure", "salt_work", "salt_hand"], salt_scenes.scaled(hand, 1.55))
+    add("sw_ring", (5, 5), 1.0, ["mega", "salt_work", "salt_ring"], salt_scenes.scaled(great_ring, 1.6))
     add("sw_colonnade", (2, 2), 1.0, ["structure", "salt_colonnade"], colonnade)
     add("sw_steps", (3, 3), 1.0, ["structure", "salt_steps"], steps)
     add("sw_needle", (1, 1), 1.0, ["structure", "salt_needle"], needle)
@@ -819,35 +923,120 @@ VISTA = [
 # ---------------------------------------------------------------------------------------------------------
 
 def prop_shutter():
-    """One leaf of the sealed work: hinged at the origin, rising +y, its outer face at z = 0 and the rest inward."""
+    """One leaf of the sealed work: hinged at the origin, rising +y, its outer face at z = 0 and the rest inward.
+    Carved: a moulding round it, a rib with the socket of an eye, three bands of the ancients' relief."""
     m = lb.Mesh()
     own = np.random.RandomState(801)
+    b = ground_block((-2.0, -0.45, -0.2), (2.0, 0.95, 7.45), 0.045)
+    b.melt([st.slab((0.0, 0.38, 3.6), (1.7, 0.37, 3.6), soft=0.05)])
+    heights = [0.0, 2.3, 4.7, 7.2]
+    halves = [1.7, 1.35, 0.975, 0.55]
+    b.trim(lambda x, y, z: np.abs(x) - np.interp(z, heights, halves))
 
-    def slab(y0, y1, w0, w1, z0, z1, seed, mat="native_stone", chips=2, tint=1.0):
-        r = np.random.RandomState(seed)
-        rings = [[(-w / 2, y, z0), (w / 2, y, z0), (w / 2, y, z1), (-w / 2, y, z1)] for y, w in ((y0, w0), (y1, w1))]
-        lb.add_solid(m, lb.chip(lb.prism(rings), r, 0.22, chips), mat, r, tint)
+    def half(z):
+        return float(np.interp(z, heights, halves))
 
-    # The leaf, narrowing from 3.4 m to 1.1 m over 7.2 m, in three courses with a shadow line between.
-    widths = [(0.0, 3.4), (2.3, 2.7), (4.7, 1.95), (7.2, 1.1)]
-    for i, ((y0, w0), (y1, w1)) in enumerate(zip(widths, widths[1:])):
-        slab(y0, y1 - 0.1, w0, w1 + 0.05, -0.75, 0.0, 802 + i, chips=1, tint=1.0 - 0.04 * i)
-        slab(y1 - 0.14, y1 + 0.02, w1 - 0.2, w1 - 0.2, -0.6, -0.12, 806 + i, chips=0, tint=0.7)
-    # A rib up its middle and the socket of an eye on it.
-    slab(0.2, 6.6, 0.55, 0.28, -0.1, 0.22, 810, chips=2, tint=1.08)
-    ring = [(0.62 * math.cos(2 * math.pi * i / 10), 2.7 + 0.62 * math.sin(2 * math.pi * i / 10), 0.2) for i in range(10)]
-    lb.sweep(m, ring, [0.14] * 10, 6, "native_stone", closed=True, tint=1.1, rng=own)
+    # The moulding round the face; blender's -y is outward.
+    for s in (-1.0, 1.0):
+        for z0, z1 in zip(heights, heights[1:]):
+            b.melt([st.limb((s * (half(z0 + 0.2) - 0.16), 0.0, z0 + 0.2), (s * (half(z1 - 0.2) - 0.16), 0.0, z1 - 0.2), 0.09,
+                            0.09)], 0.03)
+    for z in (0.18, 7.03):
+        b.melt([st.limb((-half(z) + 0.16, 0.0, z), (half(z) - 0.16, 0.0, z), 0.09, 0.09)], 0.03)
+    # The courses, a deep shadow line between.
+    for z in (2.3, 4.7):
+        b.cut([st.slab((0.0, 0.0, z), (2.0, 0.17, 0.07), soft=0.02)], 0.02)
+    # The rib up the middle and the eye's socket on it.
+    b.melt([st.slab((0.0, -0.05, 3.5), (0.2, 0.16, 3.2), soft=0.06)], 0.04)
+    for i in range(14):
+        a0, a1 = 2 * math.pi * i / 14, 2 * math.pi * (i + 1) / 14
+        b.melt([st.limb((0.66 * math.cos(a0), -0.17, 2.7 + 0.66 * math.sin(a0)), (0.66 * math.cos(a1), -0.17,
+                        2.7 + 0.66 * math.sin(a1)), 0.13, 0.13)], 0.05)
+    b.cut([st.ball((0.0, -0.3, 2.7), (0.5, 0.2, 0.5))], 0.03)
+    # Below: figures bowed towards the rib, one over another.
+    for s in (-1.0, 1.0):
+        for n, z in enumerate((0.55, 1.45)):
+            x = s * (0.85 - 0.05 * n)
+            b.melt([st.ball((x - s * 0.12, -0.02, z + 0.56), (0.13, 0.09, 0.14))], 0.02)
+            b.melt([st.limb((x + s * 0.12, -0.0, z), (x - s * 0.08, -0.0, z + 0.4), 0.14, 0.09)], 0.03)
+            b.melt([st.limb((x - s * 0.04, -0.02, z + 0.3), (x - s * 0.42, -0.02, z + 0.14), 0.05, 0.035)], 0.02)
+    # Above: rows of marks, then rays going out from a small ring.
+    for n, z in enumerate((3.55, 3.95, 4.35)):
+        for s in (-1.0, 1.0):
+            x = 0.34
+            while x < half(z) - 0.4:
+                wide = own.uniform(0.08, 0.24)
+                b.cut([st.slab((s * (x + wide / 2), 0.0, z + own.uniform(-0.05, 0.05)), (wide / 2, 0.09, 0.06), soft=0.01)], 0.01)
+                x += wide + 0.1
+    for i in range(9):
+        a = math.pi * (0.06 + 0.88 * i / 8.0)
+        b.cut([st.limb((0.34 * math.cos(a), 0.0, 5.35 + 0.34 * math.sin(a)), (0.6 * math.cos(a), 0.0, 5.35 + 1.15 * math.sin(a)),
+                       0.045, 0.03)], 0.015)
+    b.crack((0.5, 0.0, 5.4), (0.6, 0.2, 1.0), wide=0.06, deep=0.3, wander=0.4, seed=803, size=0.8)
+    b.chisel(130, size=0.6, depth=(0.012, 0.045), seed=805)
+    b.chips(44, (0.09, 0.3), seed=807)
+    b.d += 0.016 * b.noise(0.4, 809)
+    sculpted(m, b, 5200, "native_stone", tone=1.04, salt=0.6)
     lb.sweep(m, [(0.0, 2.7, -0.05), (0.0, 2.7, 0.2)], [0.5, 0.5], 10, "native_metal", rng=own)
     return m
 
 
 def prop_floor():
-    """What the leaves stand on: a low eight-sided slab, a ring cut in it."""
+    """What the leaves stand on: a low eight-sided slab, a ring and spokes cut in it, salt crusted round its rim."""
     m = lb.Mesh()
     rng = np.random.RandomState(821)
     lb.frustum(m, 0, 0, -0.2, 0.14, 4.9, 4.6, 8, "native_stone", rot=math.pi / 8, rng=rng)
     ring = [(2.3 * math.cos(2 * math.pi * i / 16), 0.15, 2.3 * math.sin(2 * math.pi * i / 16)) for i in range(16)]
     lb.sweep(m, ring, [0.09] * 16, 4, "native_metal", closed=True, rng=rng)
+    for i in range(6):
+        a = 2 * math.pi * (i + 0.5) / 6
+        lb.sweep(m, [(math.cos(a) * 2.4, 0.14, math.sin(a) * 2.4), (math.cos(a) * 4.3, 0.14, math.sin(a) * 4.3)], [0.07, 0.05],
+                 4, "native_metal", rng=rng)
+    for n in range(46):
+        a = rng.uniform(0.0, 2.0 * math.pi)
+        r = rng.uniform(4.55, 5.5)
+        size = rng.uniform(0.2, 0.62)
+        chunk(m, math.cos(a) * r, size * 0.12, math.sin(a) * r, size * rng.uniform(1.1, 2.0), size * 0.42, size,
+              rng.uniform(0, 3.1), 900 + n, "rock", tilt=rng.uniform(-0.25, 0.25), tint=1.25)
+    return m
+
+
+def prop_ridge(seed, long=8.0):
+    """A stretch of pressure ridge, along x: slabs of crust shoved up on edge against one another, knee high."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    x = -long / 2
+    n = 0
+    while x < long / 2:
+        wide = rng.uniform(0.7, 1.7)
+        high = rng.uniform(0.18, 0.5) * math.sin(math.pi * min(max((x + long / 2) / long, 0.08), 0.92)) ** 0.5
+        for side in (-1, 1):
+            chunk(m, x + wide / 2, high * 0.34, side * rng.uniform(0.1, 0.34), wide, 0.09, high * 1.9,
+                  rng.uniform(-0.25, 0.25), seed * 41 + n, "scatter", tilt=side * rng.uniform(0.55, 0.95), chips=2,
+                  tint=rng.uniform(0.92, 1.0))
+            n += 1
+        x += wide * rng.uniform(0.75, 1.15)
+    return m
+
+
+def prop_track(seed, long=8.0):
+    """A stretch of an old road, along x: two ruts in the crust, packed dark, broken where the salt has grown over."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for z in (-1.0, 1.0):
+        x = -long / 2
+        while x < long / 2:
+            step = rng.uniform(0.5, 1.4)
+            end = min(x + step, long / 2)
+            if rng.uniform() < 0.86:
+                w = rng.uniform(0.16, 0.28)
+                off = z + rng.uniform(-0.05, 0.05)
+                tone = rng.uniform(0.46, 0.58)
+                pts = [(x, 0.018, off - w), (end, 0.018, off - w * rng.uniform(0.7, 1.2)), (end, 0.018, off + w),
+                       (x, 0.018, off + w * rng.uniform(0.7, 1.2))]
+                ids = [m.vert(p, (tone, tone, tone * 1.05)) for p in pts]
+                m.quad(*ids, "scatter", 1.0, (x, -1.0, off))
+            x = end + rng.uniform(0.0, 0.12)
     return m
 
 
@@ -862,7 +1051,9 @@ def prop_plate():
     return m
 
 
-PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate)]
+PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate),
+         ("ridge_a", lambda: prop_ridge(911)), ("ridge_b", lambda: prop_ridge(912)), ("ridge_c", lambda: prop_ridge(913)),
+         ("track_a", lambda: prop_track(921)), ("track_b", lambda: prop_track(922))]
 
 
 def export_props(out_dir):
@@ -882,7 +1073,7 @@ def main():
     lb.catalogue = catalogue
     lb.weather = salt_weather
     lb.SCATTER = SCATTER
-    lb.VISTA = VISTA
+    lb.VISTA = VISTA + salt_scenes.VISTA
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--out" not in argv:
         sys.argv += (["--"] if "--" not in sys.argv else []) + ["--out", DEFAULT_OUT]
