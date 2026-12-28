@@ -1347,8 +1347,9 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var elite := enemies.elite_of(target.id)
 		if pays:
 			counters.kills += 1
-			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0),
-				Vector3.INF, teams.of_body(killer))
+			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) \
+				/ pow(director.crowd(), Dials.of("kill_gold_crowd_power"))
+			_share_gold(worth, Vector3.INF, teams.of_body(killer))
 			experience.killed(def, elite, teams.of_body(killer))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
 			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
@@ -1426,6 +1427,12 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	return true
 
 
+## What `amount` of gold paid by a kill, a container, a camp or an altar brings the party: the dial "gold" and the rule
+## "gold_income".
+func gold_paid(amount: float) -> float:
+	return amount * Dials.of("gold") * Dials.of("gold_income")
+
+
 ## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be
 ## seen (a container, a camp): those paid are told their share. team: the team that earned it, which alone is paid
 ## (rule "team_gold"); "": everybody.
@@ -1438,7 +1445,7 @@ func _share_gold(amount: float, from: Vector3 = Vector3.INF, team: String = "") 
 		amount = maxf(float(ctx.amount), 0.0)
 	var alive_players: Array = players.values().filter(func(p: Player) -> bool:
 		return p.alive and (team == "" or teams.team_of(p.peer_id) == team))
-	var share := amount * Dials.of("gold") / maxi(alive_players.size(), 1)
+	var share := gold_paid(amount) / maxi(alive_players.size(), 1)
 	for p: Player in alive_players:
 		p.gold += share
 	if from.is_finite() and share > 0.0 and not alive_players.is_empty():
@@ -1915,10 +1922,14 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 		p.reset_status()
 		p.recompute_stats()
 		respawns.place(p, "level", level.player_spawn_point(rng))
+		# Prices count what was bought on this planet only.
+		p.bought = {}
+		send_bought(p)
 	entities.carry()
 	for state: Dictionary in saved_players.values():
 		state.position = level.player_spawn_point(rng)
 		state.velocity = Vector3.ZERO
+		state.bought = {}
 
 
 func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false) -> void:
@@ -2022,6 +2033,7 @@ func _reset_run(choose: bool = true) -> void:
 		if lobby and lobby.members.has(p.peer_id):
 			p.packs_off = lobby.packs_of(p.peer_id).duplicate()
 		respawns.place(p, "start", level.player_spawn_point(rng))
+	objects.fill()
 	experience.new_run()
 	variations.new_run()
 	spectators.reset()
@@ -2185,6 +2197,8 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
 			pname, np.hp, np.mana, np.gold, np.items, np.position])
 	teams.entered(peer, pname)
+	# A larger group finds more chests.
+	objects.fill()
 	spectators.entered(np, returning)
 	if np.alive:
 		_place_new(np, "joined" if _run_begun else "start", np.position)

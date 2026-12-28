@@ -871,9 +871,11 @@ func entity(d: Dictionary) -> EntityDef:
 	return def
 
 
-## Map objects sharing one count, rolled by their weights: {"id", "count"}.
+## Map objects sharing one count, rolled by their weights: {"id", "count", "per_player"}: "per_player" is the share of
+## "count" added for every player after the first (since API 1.32; 0).
 func map_object_group(d: Dictionary) -> void:
-	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)), "mod_id": mod.id}
+	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)),
+		"per_player": float(d.get("per_player", 0.0)), "mod_id": mod.id}
 
 
 ## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,

@@ -18,9 +18,11 @@ const PAST_BODY := 0.6
 const SKIN := 0.1
 ## The most of its health a player can be asked for.
 const HEALTH_SHARE_MAX := 0.9
-## The power of the difficulty that prices and what containers pay grow by (MapObjectDef.price_difficulty): the same as
-## kill gold (rule "kill_gold_exponent"), so that the difficulty alone makes nothing harder to buy.
-const PRICE_POWER := 1.0
+## The power of the difficulty that prices grow by unless an object says otherwise (MapObjectDef.price_difficulty), and
+## that what containers and cards pay grows by: 0, gold does not lose its value with time, as kill gold does not (rule
+## "kill_gold_exponent"). A price is set for a planet (planet_step) and grows with what a player has bought on it
+## (MapObjectDef.price_growth).
+const PRICE_POWER := 0.0
 
 ## While spawn() fills the map; ids added or removed that are about to be sent.
 var _spawning := false
@@ -39,6 +41,8 @@ var last_panel: Array = []
 ## Server: peer -> the first visit under way (_enter), {id (the object's), since (run time), had (seconds of
 ## invulnerability before it), inside, after (MapObjectDef.safe_inside, safe_after)}.
 var _visits: Dictionary = {}
+## Server: group id -> how many of its objects this level has been dealt (fill).
+var _dealt: Dictionary = {}
 
 
 func _init(p_world: World) -> void:
@@ -68,6 +72,19 @@ static func def_of(object: Dictionary) -> MapObjectDef:
 	return Content.map_objects.get(object.kind)
 
 
+## How much dearer things are on this planet, the same from landing to leaving: each planet the run has left behind adds
+## the rule "price_per_planet". 1 on the first and in modes without a journey. The same on both sides.
+func planet_step() -> float:
+	return 1.0 + Dials.of("price_per_planet") * maxi(int(world.level_info().get("stage", 0)), 0)
+
+
+## The price of `base` gold (or currency) as `def` asks for it here: times the planet's step, or, for an object that
+## grows with the difficulty by its own (price_difficulty), by the difficulty instead.
+func price_here(def: MapObjectDef, base: float) -> int:
+	var step := planet_step() if def.price_difficulty == 0.0 else 1.0
+	return price(base * step, world.difficulty, def.price_difficulty)
+
+
 ## How far from its middle a player can use the object, metres.
 static func use_range(object: Dictionary) -> float:
 	var def := def_of(object)
@@ -77,8 +94,7 @@ static func use_range(object: Dictionary) -> float:
 ## The gold (or currency) `object` asks of `p` before hooks; without a player, of one who has bought nothing.
 func cost_of(object: Dictionary, p: Player = null) -> int:
 	var def := def_of(object)
-	return price(def.cost * pow(def.cost_growth, int(object.get("tries", 0))) * growth(def, p), world.difficulty,
-		def.price_difficulty)
+	return price_here(def, def.cost * pow(def.cost_growth, int(object.get("tries", 0))) * growth(def, p))
 
 
 ## The share of its current health (0..1) the next try asks of a player.
@@ -155,6 +171,7 @@ func _drop_body(object: Dictionary, def: MapObjectDef) -> void:
 
 
 func _clear() -> void:
+	_dealt.clear()
 	for id: int in list.keys():
 		_discard(id)
 	_moving.clear()
@@ -179,6 +196,17 @@ func spawn() -> void:
 	_clear()
 	_spawning = true
 	world.objects_rng = world.rng.state
+	fill()
+	for def: MapObjectDef in Content.map_objects.values():
+		if (def.group == "" or not Content.map_object_groups.has(def.group)) and _belongs(def):
+			for i in def.count:
+				_place(def)
+	_spawning = false
+
+
+## Server: deals what the map's groups of objects still lack for those who take part: "count" of a group, and the share
+## "per_player" of it more for every player after the first (ModApi.map_object_group). Asked again as players come.
+func fill() -> void:
 	for group_id: String in Content.map_object_groups:
 		var members: Array[MapObjectDef] = []
 		var total := 0.0
@@ -186,9 +214,13 @@ func spawn() -> void:
 			if def.group == group_id and _belongs(def):
 				members.append(def)
 				total += def.weight
-		if members.is_empty():
+		# Only spawn deals a level its objects: whoever comes to a level without them brings none.
+		if members.is_empty() or not (_spawning or _dealt.has(group_id)):
 			continue
-		for i in int(Content.map_object_groups[group_id].count):
+		var group: Dictionary = Content.map_object_groups[group_id]
+		var more := 1.0 + float(group.get("per_player", 0.0)) * (maxi(world.run_player_count(), 1) - 1)
+		var wanted := roundi(int(group.count) * more)
+		for i in wanted - int(_dealt.get(group_id, 0)):
 			var roll := world.rng.randf() * total
 			var chosen := members[0]
 			for def in members:
@@ -197,11 +229,7 @@ func spawn() -> void:
 					chosen = def
 					break
 			_place(chosen)
-	for def: MapObjectDef in Content.map_objects.values():
-		if (def.group == "" or not Content.map_object_groups.has(def.group)) and _belongs(def):
-			for i in def.count:
-				_place(def)
-	_spawning = false
+		_dealt[group_id] = maxi(wanted, int(_dealt.get(group_id, 0)))
 
 
 ## Whether this level and this mode are among those the object is placed in by itself.

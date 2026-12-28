@@ -198,7 +198,11 @@ static func _now_lines(state: Dictionary) -> PackedStringArray:
 	else:
 		lines.append(Describe.t("THREAT_TIP_NO_ELITE"))
 	lines.append(Describe.t("THREAT_TIP_ITEMS") % Describe.number(snappedf(enemy_items(d), 0.1)))
-	lines.append(Describe.t("THREAT_TIP_PRICES") % [_times(prices(d)), _times(kill_gold(d))])
+	# Gold grows with the difficulty only where a mod asks for it.
+	if MapObjects.PRICE_POWER == 0.0 and Dials.of("kill_gold_exponent") == 0.0:
+		lines.append(Describe.t("THREAT_TIP_PRICES_FLAT"))
+	else:
+		lines.append(Describe.t("THREAT_TIP_PRICES") % [_times(prices(d)), _times(kill_gold(d))])
 	return lines
 
 
@@ -214,7 +218,8 @@ static func _next_lines(state: Dictionary, to: float) -> PackedStringArray:
 		lines.append(Describe.t("THREAT_TIP_ELITE") % "%s → %s" % [_share(elite_chance(d)), _share(elite_chance(to))])
 	lines.append(Describe.t("THREAT_TIP_ITEMS") % "%s → %s" % [Describe.number(snappedf(enemy_items(d), 0.1)),
 		Describe.number(snappedf(enemy_items(to), 0.1))])
-	lines.append(Describe.t("THREAT_TIP_PRICES_NEXT") % "%s → %s" % [_times(prices(d)), _times(prices(to))])
+	if not is_equal_approx(prices(d), prices(to)):
+		lines.append(Describe.t("THREAT_TIP_PRICES_NEXT") % "%s → %s" % [_times(prices(d)), _times(prices(to))])
 	var enemies: PackedStringArray = []
 	for def: EnemyDef in joining(str(state.get("planet", "")), d, to, raised):
 		enemies.append(Describe.enemy_name(def, null))

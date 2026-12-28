@@ -14,6 +14,9 @@ extends RefCounted
 ## Hooks: "director.rate" (ctx.rate), "director.wave" (ctx.wave, ctx.credits), "director.spawn" (ctx.enemy, ctx.elite,
 ## ctx.position, ctx.items, ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
 
+## The least "crowd" counts as.
+const CROWD_LEAST := 0.25
+
 var world: World
 var alarms: Alarms
 var waves: SpawnWaves
@@ -99,6 +102,16 @@ func step(dt: float) -> void:
 		_spawn(def, mod, spawn_pos)
 	_in_burst = false
 	_burst_pool = []
+
+
+## How many times as many enemies come for each hero as a lone one on normal gets in the first wave of a level: the
+## size of the waves now, the dial "spawn_rate" and what more players bring, shared out between them. A kill pays that
+## much less gold (rule "kill_gold_crowd_power").
+func crowd() -> float:
+	var n := maxi(world.alive_player_count(), 1)
+	var out := waves.growth() * Dials.of("spawn_rate") * (1.0 + Dials.of("director_rate_per_player") * (n - 1)) / n
+	# With the director all but off, what still stands on the map must not pay a fortune.
+	return maxf(out, CROWD_LEAST)
 
 
 ## Another level: nothing saved up, and it begins calm.

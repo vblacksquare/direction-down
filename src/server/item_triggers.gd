@@ -156,8 +156,8 @@ class Trigger:
 				out.append({"kind": "player", "id": p.peer_id})
 		return out
 
-	## Gives the owner (a player) gold, as much as `gold` was worth when the run began: it grows with the prices. `from`:
-	## where it is seen to come from, if it is to be seen.
+	## Gives the owner (a player) `gold` gold: the same all run (MapObjects.PRICE_POWER), and neither the dial "gold" nor
+	## the rule "gold_income" touches it. `from`: where it is seen to come from, if it is to be seen.
 	func pay(gold: float, from: Vector3 = Vector3.INF) -> void:
 		if not is_player():
 			return

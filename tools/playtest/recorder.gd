@@ -32,7 +32,7 @@ func _init(p_world: World) -> void:
 	Hooks.on("object.used", _used)
 	Hooks.on("camp.cleared", func(ctx: Dictionary) -> void:
 		data.camps[ctx.camp] = int(data.camps.get(ctx.camp, 0)) + 1)
-	Hooks.on("gold.share", func(ctx: Dictionary) -> void: _minute.gold += float(ctx.amount) * Dials.of("gold"))
+	Hooks.on("gold.share", func(ctx: Dictionary) -> void: _minute.gold += float(ctx.amount) * Dials.of("gold") * Dials.of("gold_income"))
 	# What each hero got, on average.
 	Hooks.on("xp.gain", func(ctx: Dictionary) -> void: _minute.xp += float(ctx.amount) / world.players.size())
 	_new_minute()
