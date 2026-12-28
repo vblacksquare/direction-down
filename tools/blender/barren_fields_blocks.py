@@ -1323,15 +1323,12 @@ def export_store(materials):
 # ---------------------------------------------------------------------------------------------------------
 
 def _grain(m, at, r, long, col):
-    """One seed: a narrow double pyramid hanging along `long`."""
+    """One seed: a narrow flat diamond hanging along `long` (the stalks are drawn from both sides)."""
     x, y, z = at
-    tip = m.vert((x + long[0], y + long[1], z + long[2]), col)
     top = m.vert((x, y, z), col)
-    mid = [m.vert((x + long[0] * 0.45 + r * math.cos(k * 2.1), y + long[1] * 0.45, z + long[2] * 0.45 + r * math.sin(k * 2.1)), col)
-           for k in range(3)]
-    for k in range(3):
-        m.tri(top, mid[(k + 1) % 3], mid[k], "bf_stalk")
-        m.tri(tip, mid[k], mid[(k + 1) % 3], "bf_stalk")
+    tip = m.vert((x + long[0], y + long[1], z + long[2]), col)
+    a, b = (m.vert((x + long[0] * 0.45 + side * r, y + long[1] * 0.45, z + long[2] * 0.45 + side * r * 0.6), col) for side in (-1, 1))
+    m.quad(top, a, tip, b, "bf_stalk")
 
 
 def stalk(seed):
@@ -1349,35 +1346,36 @@ def stalk(seed):
 
     pts = [(0.0, -0.05, 0.0), (lean * 0.4 + rng.uniform(-0.02, 0.02), top * 0.34, rng.uniform(-0.04, 0.0)),
            (lean + rng.uniform(-0.02, 0.02), top * 0.66, rng.uniform(-0.06, -0.02)), (lean * 0.7, top * 0.9, -0.01)]
-    lb.sweep(m, pts, [0.017, 0.012, 0.01, 0.008], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
+    lb.sweep(m, pts, [0.017, 0.012, 0.01, 0.008], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0), caps=(False, False))
 
     def head(base, reach, high, seeds, size):
         """The bow of the head from `base`, its seeds hanging from it."""
         curve = [base]
-        for t in (0.35, 0.7, 1.0):
+        for t in (0.45, 1.0):
             curve.append((base[0], base[1] + high * math.sin(t * 2.3), base[2] + reach * t))
-        lb.sweep(m, curve, [0.008, 0.007, 0.006, 0.004], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 1.0, 0.0))
+        lb.sweep(m, curve, [0.008, 0.007, 0.004], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 1.0, 0.0), caps=(False, False))
         for i in range(seeds):
             t = 0.3 + 0.7 * i / max(seeds - 1, 1)
             at = (base[0] + rng.uniform(-0.025, 0.025), base[1] + high * math.sin(t * 2.3), base[2] + reach * t)
             _grain(m, at, size, (rng.uniform(-0.03, 0.03), -rng.uniform(0.06, 0.1), rng.uniform(0.0, 0.04)), col(1.0, top))
 
     tip = pts[-1]
-    head(tip, (0.17, 0.24, 0.13, 0.16)[shape], (0.11, 0.09, 0.07, 0.12)[shape], (7, 10, 5, 6)[shape], (0.022, 0.027, 0.02, 0.021)[shape])
+    head(tip, (0.17, 0.24, 0.13, 0.16)[shape], (0.11, 0.09, 0.07, 0.12)[shape], (6, 8, 4, 5)[shape], (0.026, 0.032, 0.024, 0.025)[shape])
     if shape == 3:  # a second head from half way
         mid = pts[2]
         branch = (mid[0] - 0.1, mid[1] + 0.22, mid[2] - 0.05)
-        lb.sweep(m, [mid, branch], [0.008, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
-        head(branch, -0.12, 0.08, 4, 0.019)
+        lb.sweep(m, [mid, branch], [0.008, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0),
+                 caps=(False, False))
+        head(branch, -0.12, 0.08, 3, 0.022)
     # Withered leaves: narrow ribbons that leave the stem, turn over and hang.
-    for k in range(3 if shape != 2 else 2):
+    for k in range(2):
         a = rng.uniform(0.0, 6.28) + k * 2.2
         y = top * (0.18 + 0.2 * k)
         out = (math.cos(a), math.sin(a))
         side = (-out[1] * 0.016, out[0] * 0.016)
-        spine = [(0.0, y, 0.0), (0.08 * out[0], y + 0.07, 0.08 * out[1]), (0.17 * out[0], y - 0.01, 0.17 * out[1]),
+        spine = [(0.0, y, 0.0), (0.12 * out[0], y + 0.05, 0.12 * out[1]),
                  (0.18 * out[0] + side[0] * 3.0, y - rng.uniform(0.12, 0.2), 0.18 * out[1] + side[1] * 3.0)]
-        widths = (0.5, 1.0, 0.75, 0.1)
+        widths = (0.5, 1.0, 0.1)
         ids = [[m.vert((p[0] + s_ * side[0] * w, p[1], p[2] + s_ * side[1] * w), col(0.0, p[1])) for s_ in (-1, 1)]
                for p, w in zip(spine, widths)]
         for low, high_ in zip(ids, ids[1:]):
