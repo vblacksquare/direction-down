@@ -591,6 +591,9 @@ of `tools/tests/fight_churn.gd` went up from 400 / 110 / 40 nodes, materials and
 
 ## Ten levels a planet, one number each, 26 December 2026
 
+**Superseded on 28 December** by [the pace of a run](rebalance/pace.md), "Levels": 5 to 8 levels a planet, a steep start
+and a far bend in their price, experience divided by the crowd as gold is, and leftover gold worth a quarter.
+
 The limit is `xp_planet_levels` 10 (15 for a few hours) and a level raises one number of an ability (see
 [Levels](modding.md#levels)). The price of a level grows by itself and is not fitted to the limit: `xp_first` 30, `xp_growth` 0.15, `xp_slowdown` 6 at
 `xp_slowdown_level` 60. `xp_over_share` stays 0.1.
