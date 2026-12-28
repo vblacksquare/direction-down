@@ -108,7 +108,7 @@ func _check_definitions() -> void:
 				var one := def.value(name, 1)
 				var some := def.value(name, 9)
 				better += int(not is_equal_approx(one, some))
-				if name in ["cooldown", "reload", "delay"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+				if name in ["cooldown", "reload", "delay", "mana_cost"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
 					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
 				else:
 					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)

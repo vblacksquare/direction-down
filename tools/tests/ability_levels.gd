@@ -103,9 +103,9 @@ func _check_growth() -> void:
 		for id: String in p.owned_abilities():
 			var def: AbilityDef = Content.abilities[id]
 			for name: String in def.upgrades:
-				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload"])
+				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload", "mana_cost"])
 				_check("%s: %s gets better" % [id, name], better, true)
-				if "damage" not in name and name != "burn":
+				if "damage" not in name and name not in ["burn", "mana_hit", "pierce_bonus", "mark", "barrier", "blast"]:
 					_check("... and stops", def.upgrade(name, FAR), def.upgrade(name, FAR + 1))
 			_check("%s: never at once, however many" % id, Abilities.cooldown_of(def, p.stats, FAR) >= minf(def.cooldown, 0.3), true)
 
@@ -302,8 +302,8 @@ func _check_hex() -> void:
 		_tick(p, ["rail_shot"])
 		_check_near("... the rail is back in", float(p.ability_state.rail_shot[1]), 1.6, 0.03)
 		_run(p, 0.3)
-		_check_near("... it deals", _lost(e), 50.0 + 5.0 * more, 0.01)
-		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), 2.0 + 0.3 * more, 0.1)
+		_check_near("... it deals", _lost(e), 50.0 + 4.5 * more, 0.01)
+		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), minf(2.0 + 0.55 * more, 3.1), 0.1)
 		_world.enemies.clear()
 
 		p.mana = p.stats.max_mana
@@ -322,9 +322,9 @@ func _check_hex() -> void:
 			slowed = maxf(slowed, _effect_time(close, "slow"))
 			if _lost(close) > 0.0:
 				break
-		_check_near("... its shell deals", _lost(close), 30.0 + 4.0 * more, 0.01)
+		_check_near("... its shell deals", _lost(close), 30.0 + 3.5 * more, 0.01)
 		_check("... as far as the level says", _lost(aside) > 0.0, level > 1)
-		_check_near("... and slows for", slowed, 1.2 + 0.15 * more, 0.05)
+		_check_near("... and slows for", slowed, 1.2 + 0.25 * more, 0.05)
 		_world.enemies.clear()
 
 		p = _player("hex", {"hex_leap": level, "hex_overrun": level, "hex_guns": 1})
@@ -338,18 +338,18 @@ func _check_hex() -> void:
 			from = p.position
 			_step(p)
 			gone += from.distance_to(p.position)
-		_check_near("... the lunge goes", gone, 14.4 + 1.2 * more, 1.0)
+		_check_near("... the lunge goes", gone, 14.4 + 1.8 * more, 1.0)
 		_check_near("... and is back in", Abilities.cooldown_of(Content.abilities.wall_leap, {}, p.level_of("wall_leap")), 4.0, 0.001)
 		p = _player("hex", {"hex_overrun": level})
 		p.mana = p.stats.max_mana
 		var by := _enemy(p, 4.0)
 		var off := _enemy(p, 6.5)
 		_tick(p, ["overrun"])
-		_check_near("... the stomp is back in", float(p.ability_state.overrun[1]), 30.0 - 1.0 * more, 0.05)
+		_check_near("... the stomp is back in", float(p.ability_state.overrun[1]), 30.0 - 1.5 * more, 0.05)
 		_run(p, 1.0)
-		_check_near("... it deals", _lost(by), 30.0 + 7.5 * more, 0.01)
+		_check_near("... it deals", _lost(by), 30.0 + 12.5 * more, 0.01)
 		_check("... that far", _lost(off) > 0.0, level > 1)
-		_check_near("... the rotary turret stays", float(p.effects[Effects.index_of("rotary")][0]), 5.0 + 1.0 * more, 1.0)
+		_check_near("... the rotary turret stays", float(p.effects[Effects.index_of("rotary")][0]), 5.0, 1.0)
 		_world.enemies.clear()
 		var shot := _enemy(p, 10.0)
 		_tick(p, ["twin_guns"])
@@ -359,14 +359,36 @@ func _check_hex() -> void:
 		_check_near("... and its rounds hurt as its own level says", rounds, 3.94, 0.05)
 		_world.enemies.clear()
 	var speed := func(level: int) -> float: return _player("hex", {"surface_grip": level}).stats.move_speed_pct
-	_check("the legs run faster", [speed.call(1), speed.call(3)], [20.0, 28.0])
+	_check("the legs run faster", [speed.call(1), speed.call(3)], [20.0, 34.0])
 	var up := _player("hex", {"surface_grip": 3})
 	var hung := SurfaceWalk.fresh()
 	hung[SurfaceWalk.NORMAL] = Vector3.RIGHT
 	up.motor.grip = hung
 	var target := _enemy(up, 10.0)
 	Combat.deal(_world, _ref(up), {"kind": "enemy", "id": target}, 100.0, "pure", 0.0, {})
-	_check_near("... and hit harder from a wall", _lost(target), 110.0, 0.1)
+	_check_near("... and hit harder from a wall", _lost(target), 115.0, 0.1)
+	_world.enemies.clear()
+	_check_hex_new()
+
+
+## What starts at 0: the shot through, the rail's bonus and its mark, the shield of a leap.
+func _check_hex_new() -> void:
+	var p := _player("hex", {"hex_guns": 3, "hex_rail": 3, "hex_leap": 3})
+	var near := _enemy(p, 10.0)
+	var far := _enemy(p, 16.0)
+	_tick(p, ["twin_guns"])
+	_check_near("the guns go through to the one behind", _lost(far), 5.4 * 0.15, 0.01)
+	_world.enemies.hp[near] = 1000.0
+	_world.enemies.hp[far] = 1000.0
+	_tick(p, ["rail_shot"])
+	_run(p, 0.3)
+	_check_near("the rail's second body takes more", _lost(far) - _lost(near), 59.0 * 0.35, 0.01)
+	_world.enemies.hp[near] = 1000.0
+	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": near}, 100.0, "pure", 0.0, {})
+	_check_near("... and the marked take more from everything", _lost(near), 108.0, 0.1)
+	_world.enemies.clear()
+	_tick(p, ["wall_leap"])
+	_check_near("a leap puts up a shield", p.barrier.reduce(func(sum: float, v: float) -> float: return sum + v, 0.0), 10.0, 0.01)
 
 
 ## An ability in the hands of an enemy has its level too.
