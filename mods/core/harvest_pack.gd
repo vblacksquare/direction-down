@@ -67,7 +67,7 @@ static func register(api: ModApi) -> void:
 		{"chance": [15.0, 0.0, "%"], "dps": [10.0, 10.0], "share": [60.0, 60.0, "%"], "radius": [4.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false, "hit_effects": {"bleed": 1}})
 	_card(api, "leech_vines", "epic", {"tick": _vines},
-		{"vines": [1.0, 1.0], "damage": [12.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
+		{"vines": [1.0, 1.0], "damage": [17.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
 			"wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "catalyst", "epic", {"hit": _catalyst},
@@ -88,7 +88,7 @@ static func register(api: ModApi) -> void:
 		{"heal": [5.0, 5.0, "%"], "dps": [11.0, 11.0], "radius": [7.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
 			"wait": [5.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "shared_agony", "red", {"hit": _agony, "tick": _agony_paid},
-		{"share": [135.0, 135.0, "%"], "bound": [6.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+		{"share": [105.0, 105.0, "%"], "bound": [6.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
 			"wait": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	api.stat({"id": TALLY, "group": "body", "default": 0.0, "min": 0.0})
 	api.on("stats.compute", _count_tally)
@@ -270,7 +270,12 @@ static func _vines(t: ItemTriggers.Trigger) -> void:
 	for body in CardKit.nearest(t, at, t.value("reach"), int(t.value("vines"))):
 		t.show("vine", at, {"to": t.world.ref_pos(body), "color": BLOOD})
 		var done := t.deal(body, t.value("damage"))
-		t.heal(float(done.get("amount", 0.0)) * t.value("drain") / 100.0)
+		var drunk := float(done.get("amount", 0.0)) * t.value("drain") / 100.0
+		# What is drunk has the same end a second as lifesteal, and shares it with it.
+		if drunk > 0.0:
+			drunk = Combat.lifesteal_room(t.world, t.owner, drunk)
+		if drunk > 0.0:
+			t.heal(drunk)
 
 
 ## Every kill widens the ring and keeps it; left alone it melts by a metre every tick.

@@ -281,12 +281,14 @@ func _check_brink() -> void:
 	_check("blood_price: a spell costs health", p.hp, 96.0, 0.001)
 	_check("... and bursts", before - _hp(near), 50.0, 0.5)
 
-	_give(p, {"echo_coil": 10})
+	_give(p, {"echo_coil": 1})
+	# Luck enough for the 80% to come true every time.
+	p.stats["luck"] = 100.0
 	var shots: int = _world.counters.shots
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "hand_bolt", "stacks": 1})
 	for i in 200:
 		_world._run_delayed(DT)
-	_check("echo_coil: the spell goes off again, at most four times", _world.counters.shots - shots, 4)
+	_check("echo_coil: the spell goes off again, once", _world.counters.shots - shots, 1)
 	shots = _world.counters.shots
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "spear_throw", "stacks": 1})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})

@@ -1,8 +1,10 @@
 extends RefCounted
 ## The base pack: cards that only raise the standard stats. Balanced after Risk of Rain 2, per copy and
-## stacking linearly: a white card is about +10-25% of one thing, a green one is worth about two whites,
-## an epic one about three. Weights of the rarities are the usual ones.
+## stacking linearly: a white card is about +10-25% of one thing, a green one is worth about three whites,
+## an epic one six and a legendary one eighteen (docs/balance-units.md).
 ## The red (legendary) ones tie one stat to another (LINKS): still only stats, but each asks for a build of its own.
+## Enemies are given none of them, nor any other pack's legendary card: they carry no legendary card at all, and
+## the director's weight of that rarity goes to the others.
 ## Cards nobody notices having, and those that are only another card's stat with a bigger number, are in the archive.
 
 const PACK := "base"
@@ -68,10 +70,11 @@ func _green() -> void:
 
 func _epic() -> void:
 	_card("clear_head", "epic", {"cooldown_pct": -20.0, "mana_cost_pct": -20.0, "mana_regen": 1.3}, false)
-	_card("reaper_optics", "epic", {"crit_chance": 40.0, "lifesteal": 8.0, "spell_lifesteal": 8.0})
+	# Not for enemies: with this many crits a blow of twice the strength takes a whole hero late in a run.
+	_card("reaper_optics", "epic", {"crit_chance": 40.0, "lifesteal": 8.0, "spell_lifesteal": 8.0}, false)
 	_card("executioner_eye", "epic", {"crit_chance": 25.0, "crit_mult": 1.4}, false, false, {"crit_mult": 0.1})
 	# Lifesteal has an end a second (the rule "lifesteal_cap", a share of full health): health and armor come with it.
-	_card("blood_circuit", "epic", {"lifesteal": 10.0, "spell_lifesteal": 10.0, "max_health": 25.0, "armor": 10.0})
+	_card("blood_circuit", "epic", {"lifesteal": 10.0, "spell_lifesteal": 10.0, "max_health": 25.0, "armor": 8.0})
 	_card("fate_core", "epic", {"luck": 1.4}, false)
 
 
@@ -79,7 +82,8 @@ func _red() -> void:
 	_linked(KINETIC, {"move_speed_pct": 40.0}, {"per": [3.8, 0.0, "%"]})
 	_linked(BLOOD, {"max_health": 200.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [5.0, 0.0, "%"]})
 	_linked(NERVES, {"attack_speed_pct": 115.0}, {"per": [1.0, 1.0, "%"]})
-	_linked(FACES, {"damage_pct": 50.0}, {"per": [3.0, 3.0, "%"], "most": [40.0, 0.0]})
+	# Its damage and attack speed multiply each other, so a later copy adds half as much per card.
+	_linked(FACES, {"damage_pct": 20.0}, {"per": [3.0, 1.5, "%"], "most": [40.0, 0.0]})
 
 
 ## Not for enemies: what one of them turns into damage can take a third of a hero with one blow.

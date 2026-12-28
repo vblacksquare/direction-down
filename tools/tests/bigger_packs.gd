@@ -39,12 +39,12 @@ func _check_base() -> void:
 	_check("mirror_nerves: attack speed +115% makes abilities 2.15 times as quick", _stat({"mirror_nerves": 1, "reflex_booster": 0,
 		"overclocked_nerves": 0}, "cooldown_pct"), 100.0 / (1.0 + 1.15 * 1.0) - 100.0, 0.01)
 	_check("... never below the floor", _stat({"mirror_nerves": 40, "heat_sink": 9}, "cooldown_pct"), -75.0, 0.01)
-	_check("hundred_faces: three percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 50.0 + 9.0, 0.01)
+	_check("hundred_faces: three percent for each different card", _stat({"hundred_faces": 1, "ember_round": 5, "arc_coil": 1}, "damage_pct"), 20.0 + 9.0, 0.01)
 	var all := {}
 	for def: ItemDef in Content.items.values():
 		if def.pack == "harvest" or def.pack == "arsenal":
 			all[def.id] = 1
-	_check("... forty at the most", _stat(all.merged({"hundred_faces": 1}), "damage_pct"), 50.0 + 120.0 + 10.0, 0.01)
+	_check("... forty at the most", _stat(all.merged({"hundred_faces": 1}), "damage_pct"), 20.0 + 120.0 + 10.0, 0.01)
 	_check("heat_sink and clear_head: abilities sooner", _stat({"heat_sink": 1, "clear_head": 1}, "cooldown_pct"), -28.0, 0.01)
 
 
@@ -105,7 +105,7 @@ func _check_harvest() -> void:
 	_world.events.clear()
 	var colds := int(_world.counters.effects.get("slow", 0))
 	_wait(1.1)
-	_check("... four kills widen the ring: 4 a beat", before - _hp(foe) >= 7.5 * _resisted(foe), true)
+	_check("... four kills widen the ring: 11 a beat", before - _hp(foe) >= 21.0 * _resisted(foe), true)
 	# The cold is shorter than the beat, so it may be off at this moment: count that it was put.
 	_check("... cold", int(_world.counters.effects.get("slow", 0)) > colds, true)
 	_check("... and it is seen", _sent("frost_ring") > 0, true)
@@ -151,7 +151,7 @@ func _check_harvest() -> void:
 	far_before = _hp(far)
 	_hit(_p, foe, 200.0, 1.0)
 	_wait(1.1)
-	_check("shared_agony: more than half of it to who is bound", before - _hp(bound), 210.0 * 1.35 * _resisted(bound), 8.0)
+	_check("shared_agony: more than half of it to who is bound", before - _hp(bound), 210.0 * 1.05 * _resisted(bound), 8.0)
 	_check("... not to who is far", _hp(far), far_before)
 
 
@@ -252,17 +252,17 @@ func _check_brink() -> void:
 	_give(_p, {})
 	var whole := _struck(_p, foe, 20.0)
 	_give(_p, {"stopped_heart": 1})
-	_check("stopped_heart: 20% of the blow at once", _struck(_p, foe, 20.0) / whole, 0.2, 0.01)
+	_check("stopped_heart: 40% of the blow at once", _struck(_p, foe, 20.0) / whole, 0.4, 0.01)
 	before = _p.hp
 	_wait(3.5)
-	_check("... half of the rest halfway", (before - _p.hp) / whole, 0.4, 0.03)
+	_check("... half of the rest halfway", (before - _p.hp) / whole, 0.3, 0.03)
 	_wait(5.0)
-	_check("... and then all of it, no more", (before - _p.hp) / whole, 0.8, 0.01)
+	_check("... and then all of it, no more", (before - _p.hp) / whole, 0.6, 0.01)
 	_struck(_p, foe, 20.0)
 	before = _p.hp
 	_slay(1, Vector3(0.0, 0.0, 30.0))
 	_wait(6.0)
-	_check("... a kill forgives it", before - _p.hp, maxf(whole * 0.8 - 30.0, 0.0), 0.5)
+	_check("... a kill forgives it", before - _p.hp, maxf(whole * 0.6 - 30.0, 0.0), 0.5)
 	_struck(_p, foe, 60.0)
 	_p.hp = 1.0
 	_wait(6.0)

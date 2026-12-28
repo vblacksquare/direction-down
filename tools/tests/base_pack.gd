@@ -111,12 +111,18 @@ func _check_luck() -> void:
 
 func _check_enemy_rolls() -> void:
 	var pool := Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed)
-	var got := {"white": 0, "green": 0, "epic": 0, "red": 0}
+	# No legendary card is for enemies: its weight goes to the rarities they do have.
+	_check("enemies are given no legendary card", pool.filter(func(d: ItemDef) -> bool: return d.rarity == "red"), [])
+	var got := {"white": 0, "green": 0, "epic": 0}
+	var total := 0.0
+	for id: String in got:
+		total += (Content.rarities[id] as RarityDef).weight
 	for i in ROLLS:
-		got[_world.director._roll_item(pool).rarity] += 1
+		var rarity: String = _world.director._roll_item(pool).rarity
+		got[rarity] = int(got.get(rarity, 0)) + 1
 	for id: String in got:
 		_check("enemies get %s cards by its weight" % id, float(got[id]) / ROLLS,
-			(Content.rarities[id] as RarityDef).weight / 100.0, 0.015)
+			(Content.rarities[id] as RarityDef).weight / total, 0.015)
 
 
 func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:

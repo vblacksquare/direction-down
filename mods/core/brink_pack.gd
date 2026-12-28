@@ -64,8 +64,9 @@ static func register(api: ModApi) -> void:
 		{"damage": [60.0, 60.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "echo_coil", "red", {"ability": _echo},
-		{"chance": [100.0, 100.0, "%"], "most": [4.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]},
-		{"enemy_allowed": false, "stats": {"damage_pct": 40.0, "attack_speed_pct": 40.0}})
+		{"chance": [80.0, 0.0, "%"], "wait": [0.3, 0.0, "UNIT_SECONDS"]},
+		# The echo and the damage multiply each other; a later copy adds damage alone.
+		{"enemy_allowed": false, "stats": {"damage_pct": 55.0}, "growth": {"damage_pct": 100.0}})
 	# Not for enemies: one nearly dead would hit over three times as hard.
 	_card(api, "berserk_core", "epic", {"damage_bonus": _berserk}, {"bonus": [25.0, 25.0, "%"], "step": [10.0, 0.0, "%"]},
 		{"enemy_allowed": false})
@@ -73,8 +74,10 @@ static func register(api: ModApi) -> void:
 		{"health": [18.0, 18.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [480.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "open_throttle", "red", {"kill": _throttle, "tick": _throttled},
-		{"kills": [6.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [12.0, 12.0, "UNIT_SECONDS"], "speed": [150.0, 0.0, "%"],
-			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [25.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+		{"kills": [6.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [12.0, 0.0, "UNIT_SECONDS"], "speed": [150.0, 0.0, "%"],
+			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [25.0, 0.0, "UNIT_SECONDS"]},
+		# A later copy never holds it open longer: it makes the owner quicker all the time.
+		{"enemy_allowed": false, "growth": {"attack_speed_pct": 40.0}})
 	_card(api, "afterburner", "epic", {"ability": _afterburner},
 		{"dashes": [2.0, 0.0], "damage": [240.0, 240.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
@@ -84,8 +87,8 @@ static func register(api: ModApi) -> void:
 			# A longer flight also raises the damage: the jump of a later copy is small.
 			"growth": {"jump_height": 0.2}})
 	_card(api, "stopped_heart", "red", {"guard": _heart_waits, "hurt": _heart_owes, "tick": _heart_pays, "kill": _heart_forgives},
-		{"share": [80.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]},
-		{"enemy_allowed": false, "stats": {"max_health": 125.0}})
+		{"share": [60.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]},
+		{"enemy_allowed": false, "stats": {"max_health": 75.0, "damage_pct": 65.0}})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
@@ -179,16 +182,14 @@ static func _echo(t: ItemTriggers.Trigger) -> void:
 	var def: AbilityDef = Content.abilities.get(t.ability)
 	if def == null or def.movement or not def.use.is_valid() or (def.weapon and def.weapon.kind == "throwing"):
 		return
-	var n := mini(t.times(t.value("chance") / 100.0), int(t.value("most")))
-	if n == 0:
+	if t.times(t.value("chance") / 100.0) == 0:
 		return
 	var world := t.world
 	var owner := t.owner
 	var copies := int(Abilities.owned(world.players[owner.id].items).get(def.id, 1))
-	for k in n:
-		world.after(t.value("wait") * (k + 1), func() -> void:
-			if world.ref_alive(owner):
-				def.use.call(world, owner, copies))
+	world.after(t.value("wait"), func() -> void:
+		if world.ref_alive(owner):
+			def.use.call(world, owner, copies))
 	# A beam pulses ten times a second: its echoes need no sign of their own.
 	if def.weapon == null or def.weapon.kind != "beam":
 		t.show("burst", world.ref_pos(owner), {"color": COLOR})
