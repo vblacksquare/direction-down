@@ -111,7 +111,7 @@ static func _make_way(ctx: Dictionary, planet: String) -> void:
 		var at := Vector2(ctx.position.x, ctx.position.z)
 		if at.distance_to(chest) > KEEP and not Geography.on_wall(layout, at.x, at.y):
 			return
-		ctx.position = world.level.ground_point(world.rng, 1.0)
+		ctx.position = world.level.ground_point(ctx.get("rng", world.rng), 1.0)
 
 
 static func _tick(world: World, delta: float) -> void:

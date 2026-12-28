@@ -358,6 +358,8 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	objects.spawn()
 	camps = Camps.new(self)
 	camps.plan()
+	# A restored group finds the chests it had.
+	objects.fill(int(save.get("party", 1)))
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
 	unlocks = RunUnlocks.new(self)
@@ -1348,7 +1350,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		if pays:
 			counters.kills += 1
 			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) \
-				/ pow(director.crowd(), Dials.of("kill_gold_crowd_power"))
+				* (director.wave_pay() if enemies.paced.has(target.id) else 1.0)
 			_share_gold(worth, Vector3.INF, teams.of_body(killer))
 			experience.killed(def, elite, teams.of_body(killer))
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
@@ -1863,6 +1865,7 @@ func apply_settings(settings: MatchSettings) -> void:
 	if is_server and had_camps != GameModeDef.now().director:
 		objects.spawn()
 		camps.plan()
+		objects.fill()
 	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
 
 
@@ -1917,6 +1920,7 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 	boss_fight.level_changed()
 	objects.spawn()
 	camps.plan()
+	objects.fill()
 	for p: Player in players.values():
 		# Also gives back what lies about in the old level: a thrown spear.
 		p.reset_status()
@@ -2014,6 +2018,7 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	if is_server:
 		camps.plan()
+		objects.fill()
 	builds.new_run()
 	respawns.clear()
 	teams.new_run()

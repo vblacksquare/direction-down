@@ -41,8 +41,13 @@ var last_panel: Array = []
 ## Server: peer -> the first visit under way (_enter), {id (the object's), since (run time), had (seconds of
 ## invulnerability before it), inside, after (MapObjectDef.safe_inside, safe_after)}.
 var _visits: Dictionary = {}
-## Server: group id -> how many of its objects this level has been dealt (fill).
+## Server: group id -> how many players it has been dealt for.
 var _dealt: Dictionary = {}
+## Server: what the extra chests of a larger group keep clear of: where everything stood when they were first asked
+## for, and the extras since. What is added later does not move them, so any order of joining, and a restored save,
+## put them in the same places.
+var _kept: Array = []
+var _kept_taken := false
 
 
 func _init(p_world: World) -> void:
@@ -83,9 +88,15 @@ static func def_of(object: Dictionary) -> MapObjectDef:
 
 
 ## How much dearer things are on this planet, the same from landing to leaving: each planet the run has left behind adds
-## the rule "price_per_planet". 1 on the first and in modes without a journey. The same on both sides.
+## the rule "price_per_planet", and from the sixth planet on the whole also grows by a quarter of it a planet, or the
+## income of endless rounds would leave the prices behind. 1 on the first and in modes without a journey, whatever the
+## level counts. The same on both sides.
 func planet_step() -> float:
-	return 1.0 + Dials.of("price_per_planet") * maxi(int(world.level_info().get("stage", 0)), 0)
+	if not GameModeDef.now().journey:
+		return 1.0
+	var behind := maxi(int(world.level_info().get("stage", 0)), 0)
+	var share := Dials.of("price_per_planet")
+	return (1.0 + share * behind) * (1.0 + share / 4.0 * maxi(behind - 4, 0))
 
 
 ## The price of `base` gold (or currency) as `def` asks for it here: times the planet's step, or, for an object that
@@ -182,6 +193,8 @@ func _drop_body(object: Dictionary, def: MapObjectDef) -> void:
 
 func _clear() -> void:
 	_dealt.clear()
+	_kept.clear()
+	_kept_taken = false
 	for id: int in list.keys():
 		_discard(id)
 	_moving.clear()
@@ -201,45 +214,78 @@ func _discard(id: int) -> void:
 
 # --- Server ------------------------------------------------------------------
 
-## Fills the map anew: first the groups in the order of their registration, then the rest.
+## Fills the map anew: first the groups in the order of their registration, then the rest. A group is dealt its
+## "count", as to one player; `fill` adds the share of the others.
 func spawn() -> void:
 	_clear()
 	_spawning = true
 	world.objects_rng = world.rng.state
-	fill()
+	for group_id: String in Content.map_object_groups:
+		var members := _members(group_id)
+		if members.is_empty():
+			continue
+		for i in int(Content.map_object_groups[group_id].count):
+			_place(_draw(members, world.rng), world.rng)
+		_dealt[group_id] = 1
 	for def: MapObjectDef in Content.map_objects.values():
 		if (def.group == "" or not Content.map_object_groups.has(def.group)) and _belongs(def):
 			for i in def.count:
-				_place(def)
+				_place(def, world.rng)
 	_spawning = false
 
 
-## Server: deals what the map's groups of objects still lack for those who take part: "count" of a group, and the share
-## "per_player" of it more for every player after the first (ModApi.map_object_group). Asked again as players come.
-func fill() -> void:
+## Server: the extra chests of a larger group: the share "per_player" of a group's "count" for every player after the
+## first (ModApi.map_object_group), for `least` players or those who take part, whichever is more. Call it after
+## everything else is placed, and again as players come. Every player's share has a generator of its own, seeded by
+## the level and the player's ordinal: it draws nothing from the world's, and one that finds no free place is left out.
+func fill(least: int = 1) -> void:
+	if not _kept_taken:
+		_kept_taken = true
+		_kept = list.values().map(func(o: Dictionary) -> Dictionary: return {"pos": o.pos, "kind": o.kind})
+	var party := maxi(world.run_player_count(), least)
 	for group_id: String in Content.map_object_groups:
-		var members: Array[MapObjectDef] = []
-		var total := 0.0
-		for def: MapObjectDef in Content.map_objects.values():
-			if def.group == group_id and _belongs(def):
-				members.append(def)
-				total += def.weight
+		var members := _members(group_id)
 		# Only spawn deals a level its objects: whoever comes to a level without them brings none.
-		if members.is_empty() or not (_spawning or _dealt.has(group_id)):
+		if members.is_empty() or not _dealt.has(group_id):
 			continue
 		var group: Dictionary = Content.map_object_groups[group_id]
-		var more := 1.0 + float(group.get("per_player", 0.0)) * (maxi(world.run_player_count(), 1) - 1)
-		var wanted := roundi(int(group.count) * more)
-		for i in wanted - int(_dealt.get(group_id, 0)):
-			var roll := world.rng.randf() * total
-			var chosen := members[0]
-			for def in members:
-				roll -= def.weight
-				if roll <= 0.0:
-					chosen = def
-					break
-			_place(chosen)
-		_dealt[group_id] = maxi(wanted, int(_dealt.get(group_id, 0)))
+		var count := int(group.count)
+		var share := float(group.get("per_player", 0.0))
+		for ordinal in range(int(_dealt[group_id]) + 1, party + 1):
+			var r := RandomNumberGenerator.new()
+			r.seed = hash([world.level.seed, "extra", group_id, ordinal])
+			for i in roundi(count * (1.0 + share * (ordinal - 1))) - roundi(count * (1.0 + share * (ordinal - 2))):
+				_place(_draw(members, r), r, true)
+			_dealt[group_id] = ordinal
+
+
+## Server: how many players the groups of this level have been dealt for.
+func dealt_for() -> int:
+	var out := 1
+	for n: int in _dealt.values():
+		out = maxi(out, n)
+	return out
+
+
+func _members(group_id: String) -> Array[MapObjectDef]:
+	var out: Array[MapObjectDef] = []
+	for def: MapObjectDef in Content.map_objects.values():
+		if def.group == group_id and _belongs(def):
+			out.append(def)
+	return out
+
+
+## One of them, by weight.
+func _draw(members: Array[MapObjectDef], r: RandomNumberGenerator) -> MapObjectDef:
+	var total := 0.0
+	for def in members:
+		total += def.weight
+	var roll := r.randf() * total
+	for def in members:
+		roll -= def.weight
+		if roll <= 0.0:
+			return def
+	return members[0]
 
 
 ## Whether this level and this mode are among those the object is placed in by itself.
@@ -409,37 +455,50 @@ func _count_bought(p: Player, def: MapObjectDef) -> void:
 	world.send_bought(p)
 
 
-func _place(def: MapObjectDef) -> void:
+## `extra`: a chest of a larger group. It keeps clear of `_kept`, and is left out where there is no free place.
+func _place(def: MapObjectDef, r: RandomNumberGenerator, extra: bool = false) -> void:
+	var among: Array = _kept if extra else list.values()
 	var spot: Variant = null
+	var free := false
 	for attempt in PLACE_ATTEMPTS:
-		spot = _spot(def)
-		if spot == null or _free(spot, def):
+		spot = _spot(def, r)
+		if spot == null:
 			break
-	if spot == null:
+		free = _free(spot, def, among)
+		if free:
+			break
+	if spot == null or (extra and not free):
 		return
-	var ctx := {"world": world, "def_id": def.id, "position": spot, "cancel": false}
+	# A handler that moves it must draw from "rng", or it would shift what is drawn after.
+	var ctx := {"world": world, "def_id": def.id, "position": spot, "rng": r, "cancel": false}
 	Hooks.emit("object.spawn", ctx)
-	if not ctx.cancel and Content.map_objects.has(ctx.def_id):
-		add(ctx.def_id, ctx.position)
+	if ctx.cancel or not Content.map_objects.has(ctx.def_id):
+		return
+	if extra:
+		# Something added since the arrival may stand there, or a handler moved it onto another.
+		if not _free(ctx.position, Content.map_objects[ctx.def_id], list.values()):
+			return
+		_kept.append({"pos": ctx.position, "kind": ctx.def_id})
+	add(ctx.def_id, ctx.position)
 
 
-func _spot(def: MapObjectDef) -> Variant:
+func _spot(def: MapObjectDef, r: RandomNumberGenerator) -> Variant:
 	var level := world.level
 	if def.placement is Callable:
-		return (def.placement as Callable).call(level, world.rng)
+		return (def.placement as Callable).call(level, r)
 	match str(def.placement):
 		"high":
-			return level.chest_point(world.rng, 1.0)
+			return level.chest_point(r, 1.0)
 		"mixed":
-			return level.chest_point(world.rng, def.high_share)
-	return level.ground_point(world.rng, def.footprint() if def.upright else 0.0)
+			return level.chest_point(r, def.high_share)
+	return level.ground_point(r, def.footprint() if def.upright else 0.0)
 
 
-func _free(pos: Vector3, def: MapObjectDef) -> bool:
+func _free(pos: Vector3, def: MapObjectDef, among: Array) -> bool:
 	var room := def.footprint() if def.upright else 0.0
 	if Vector2(pos.x, pos.z).length() < START_CLEAR + room:
 		return false
-	for o: Dictionary in list.values():
+	for o: Dictionary in among:
 		var other := def_of(o)
 		var apart := SPACING + room + (other.footprint() if other and other.upright else 0.0)
 		if pos.distance_squared_to(o.pos) < apart * apart:

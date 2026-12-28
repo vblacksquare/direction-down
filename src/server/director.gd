@@ -14,8 +14,9 @@ extends RefCounted
 ## Hooks: "director.rate" (ctx.rate), "director.wave" (ctx.wave, ctx.credits), "director.spawn" (ctx.enemy, ctx.elite,
 ## ctx.position, ctx.items, ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
 
-## The least "crowd" counts as.
-const CROWD_LEAST := 0.25
+## The most and the least the kill of one the waves sent pays, as a share of its plain gold (wave_pay).
+const PAY_MOST := 1.5
+const PAY_LEAST := 0.25
 
 var world: World
 var alarms: Alarms
@@ -99,19 +100,23 @@ func step(dt: float) -> void:
 		_next = null
 		if bench_enemies > 0 and world.enemies.hostile_count() >= bench_enemies:
 			break
-		_spawn(def, mod, spawn_pos)
+		_send(def, mod, spawn_pos)
 	_in_burst = false
 	_burst_pool = []
 
 
-## How many times as many enemies come for each hero as a lone one on normal gets in the first wave of a level: the
-## size of the waves now, the dial "spawn_rate" and what more players bring, shared out between them. A kill pays that
-## much less gold (rule "kill_gold_crowd_power").
+## How big the crowd is that each hero is paid for, 1 for a lone one on normal in the first wave of a level: the size
+## of the waves now, the square root of the dial "spawn_rate" (not all of a bigger crowd falls) and what more players
+## bring, shared out between them.
 func crowd() -> float:
 	var n := maxi(world.alive_player_count(), 1)
-	var out := waves.growth() * Dials.of("spawn_rate") * (1.0 + Dials.of("director_rate_per_player") * (n - 1)) / n
-	# With the director all but off, what still stands on the map must not pay a fortune.
-	return maxf(out, CROWD_LEAST)
+	return waves.growth() * sqrt(maxf(Dials.of("spawn_rate"), 0.0)) \
+		* (1.0 + Dials.of("director_rate_per_player") * (n - 1)) / n
+
+
+## The share of its gold the kill of one the waves sent pays: less the bigger the crowd (rule "kill_gold_crowd_power").
+func wave_pay() -> float:
+	return clampf(pow(maxf(crowd(), 0.001), -Dials.of("kill_gold_crowd_power")), PAY_LEAST, PAY_MOST)
 
 
 ## Another level: nothing saved up, and it begins calm.
@@ -127,7 +132,7 @@ func buy(def: EnemyDef) -> void:
 	var at: Variant = world.pick_enemy_spawn_point()
 	if at != null:
 		credits -= def.cost
-		_spawn(def, null, at)
+		_send(def, null, at)
 
 
 ## Spawns an enemy at a place of the caller's choice, as if it were bought now but for free (camp guards). Returns its
@@ -145,6 +150,14 @@ func call_one(at: Vector3, elite: bool = false) -> int:
 	if def == null or world.enemies.hostile_count() >= max_enemies:
 		return -1
 	return _spawn(def, _any_elite() if elite else null, at)
+
+
+## Spawns one the waves pay for: its kill pays by the crowd (wave_pay). A boss or a mini-boss pays its gold in full,
+## as does whoever comes by other means (bosses, camps, events).
+func _send(def: EnemyDef, mod: EliteDef, at: Vector3) -> void:
+	var slot := _spawn(def, mod, at)
+	if slot >= 0 and world.enemies.defs[world.enemies.etype[slot]].boss.is_empty():
+		world.enemies.paced[slot] = true
 
 
 ## Brings an enemy that has waited on the map up to the present difficulty: its health and its items.

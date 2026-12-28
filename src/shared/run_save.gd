@@ -208,7 +208,9 @@ static func check(raw: Dictionary) -> Dictionary:
 	var r := Reader.new()
 	var save := {"format": FORMAT, "version": VERSION, "run_id": r.text(raw.get("run_id"), 32),
 		"saved_at": r.whole(raw.get("saved_at"), 0, 1 << 52), "seed": r.whole(raw.get("seed"), 0, 1 << 52),
-		"objects_rng": r.text(raw.get("objects_rng"), 24), "time": r.number(raw.get("time")),
+		"objects_rng": r.text(raw.get("objects_rng"), 24),
+		# How many players the map's chests were dealt for; a save from before has none.
+		"party": r.whole(raw.get("party", 1), 1, MAX_PLAYERS), "time": r.number(raw.get("time")),
 		"difficulty": r.number(raw.get("difficulty")), "floor": r.number(raw.get("floor")),
 		"growth": r.number(raw.get("growth"), -1.0e12)}
 	if not str(save.objects_rng).is_valid_int():

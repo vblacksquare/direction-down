@@ -643,7 +643,7 @@ never checked. Private repositories are not supported.
 | `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
-| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count`, and `per_player`, the share of `count` added for every player after the first (since API 1.32; 0) |
+| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count`, and `per_player`, the share of `count` added for every player after the first (since API 1.32; 0). The added ones are placed after everything else on the level, from a generator of their own (a `placement` function is handed it), and one that finds no free place is left out |
 | `api.entity({...})` | A networked thing of your own: a turret, a payload, a totem, see [Entities](#entities) (since API 1.18) |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
@@ -955,8 +955,10 @@ An object may cost it: `api.map_object({..., "cost": 9.0, "currency": "echo"})`.
 * `object.pay` (server) names who pays: change `payers` (`[{peer, amount}]`) to share a price, or cancel.
 
 A price is set for a planet (since API 1.32). It does not follow the difficulty, and neither does any gold the game
-pays. Every planet a run has left behind adds `price_per_planet` of it (0.35: 1, 1.35, 1.7, 2.05, ... times, endless
-rounds included), the same from landing to leaving; a mode without a journey stays at 1. An object with a
+pays. Every planet a run has left behind adds `price_per_planet` of it (0.35: 1, 1.35, 1.7, 2.05, 2.4 times on the
+first five planets), and from the sixth on the whole also grows by a quarter of the rule a planet (about 3.0, 4.2 on
+the eighth, 6.0 on the tenth, 17.7 on the twentieth), the same from landing to leaving; a mode without a journey stays
+at 1. An object with a
 `price_difficulty` above 0 grows by the difficulty to that power instead and takes no step
 (`world.objects.planet_step()` is the step, `price_here(def, base)` the price of `base` gold as the object asks for it).
 
@@ -4336,9 +4338,9 @@ console's stay. A value outside the limits is kept within them.
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
-| `kill_gold_crowd_power` | 1 | 0-3 | A kill's gold is divided by the crowd to this power: how many times as many enemies come for each hero as for a lone one on normal in a level's first wave (the size of the waves, the dial `spawn_rate`, the players); 0: not divided (since API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The gold for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 1.5 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
 | `gold_income` | 1.1 | 0-100 | What kills, containers, camps and altars pay, times this, on top of the dial `gold`; not what a card or a mod hands to a player (since API 1.32) |
-| `price_per_planet` | 0.35 | 0-10 | Prices of each planet of a run are higher by this share of the first's than the one before; 0: the same on every planet (since API 1.32) |
+| `price_per_planet` | 0.35 | 0-10 | Prices of each planet of a run are higher by this share of the first's than the one before, and from the sixth planet on they also grow by a quarter of it a planet on top; 0: the same on every planet (since API 1.32) |
 | `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys on a planet; 0: not at all (since API 1.30) |
 | `gold_to_xp` | 0.5 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
 | `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
@@ -5074,7 +5076,7 @@ during a run unless a handler lowers it.
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
 | `chest.roll` | `world, tier, player` (whom it is for; kind "none" when not known), `packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
-| `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
+| `object.spawn` | `world, def_id, position, rng, cancel`: a map object is about to be placed; change `def_id` or `position`, drawing from `rng` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
 | `item.trigger` | `world, owner, item, trigger, stacks, cancel`: an item's behaviour is about to act (ItemDef.triggers); cancel to stop it |

@@ -66,7 +66,10 @@ func _check_table() -> void:
 	_world.stages.info.stage = 4
 	_check("each planet left behind makes its prices higher", prices.call(1.0, 0), [60, 216, 480])
 	_check("... for the whole of it, and the chests bought on it count on top", prices.call(4.0, 18), [168, 605, 1344])
+	_world.stages.info.stage = 9
+	_check("after the fifth planet they rise faster", prices.call(1.0, 0), [149, 537, 1193])
 	_world.stages.info.stage = stage
+	p.bought = {"chest": 60}
 	_check("the altar of chance follows the chests at its own pace",
 		_world.objects.cost_of({"kind": "altar_chance", "tries": 0}, p), 44)
 	_check("without a player, the price of the first", _world.objects.cost_of({"kind": "chest_small"}), 25)
