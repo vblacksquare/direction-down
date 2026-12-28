@@ -173,6 +173,12 @@ static func item_text(def: ItemDef, stacks: int, by: Dictionary = {}) -> String:
 	var parts: PackedStringArray = []
 	if desc != def.desc_key:
 		parts.append(desc.format(_numbers(def, stacks, by)).format(_rule_numbers()))
+	# A number that starts at 0 has no place in the text: its own line, once a level has raised it.
+	for name: String in def.values:
+		var key := "ITEM_%s_NOW_%s" % [Content.root_of(def.id).to_upper(), name.to_upper()]
+		var at := int(by.get(StatLevels.stat_of(def, name), stacks))
+		if float(def.values[name][0]) == 0.0 and def.value(name, at) > 0.0 and t(key) != key:
+			parts.append(t(key) % value_text(def, name, at))
 	if not def.price.is_empty():
 		parts.append(price(def))
 	return " ".join(parts)
@@ -300,6 +306,8 @@ static func fact_parts(def: AbilityDef, mult: float = 1.0, at_level: int = 1, by
 	for fact in def.facts:
 		var name := str(fact.name)
 		var v := def.at(name, int(by.get(name, at_level)), float(fact.value))
+		if v == 0.0 and def.upgrades.has(name):
+			continue  # what no level has raised yet is not told
 		var text := _damage(v, mult) if bool(fact.get("damage", name == "damage")) else number(snappedf(v, 0.01))
 		var unit := str(fact.get("unit", ""))
 		if unit != "":

@@ -131,6 +131,18 @@ static func stacks(world: World, body: Dictionary, id: String) -> int:
 	return world.enemies.effect_stacks(body.id, e)
 
 
+## The power summed over the stacks of an effect on a body (piled), 0 without it.
+static func power_on(world: World, body: Dictionary, id: String) -> float:
+	if stacks(world, body, id) == 0:
+		return 0.0
+	var e := index_of(id)
+	if body.kind == "player":
+		return float((world.players[body.id] as Player).effects[e][2])
+	if body.kind == "entity":
+		return float(world.entities.effect(body.id, e)[2])
+	return world.enemies.fx_power[int(body.id) * _defs.size() + e]
+
+
 ## [effect index, stacks, ...] of those of a player's effects that change stats, to see when they do.
 static func stat_key(effects: Dictionary) -> Array:
 	var out: Array = []
