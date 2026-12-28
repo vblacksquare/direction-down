@@ -346,7 +346,7 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 				for end in open:
 					h *= LevelNoise.smooth(9.0, 30.0, p.distance_to(end))
 				# The foot of a rise hardly lifts anything, so the water lies right up to where the bank begins.
-				h = h * h / (h + 2.2) * 1.18
+				h = h * h / (h + 3.0) * 1.28
 			row[i] = h
 		rows[j] = row, true)
 	var out := PackedFloat32Array()
