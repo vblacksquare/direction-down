@@ -38,7 +38,20 @@ A card of another rarity is worth several base ones:
 
 Green and epic are as the base pack is built. The nine comes from the chests: with it a unit costs nearly the same in all
 three, 19.2, 18.2 and 20.0 gold (a small chest holds 1.30 units for 25 gold, a large one 2.75 for 50, a rare one 5.00 for
-100). This is what a card of the rarity should be worth. In 0.6.0 two things do not keep to it:
+100). This is what a card of the rarity should be worth.
+
+Two more counts agree with the four numbers:
+
+- **Exactly equal chests.** With 20 gold a unit in all three the chests ask for 1, 1.5, 3.5 and 8. With a green card at 2
+  no exact answer makes sense (an epic one would be worth 1.1), so 1, 2, 3 and 9 are the whole numbers that miss by 5%
+  at most from the middle.
+- **Rarity against value.** Of all the chests on a planet (70% small, 22% large, 8% rare) a card is white in 56.0% of
+  cases, green in 24.1%, epic in 15.3% and legendary in 4.6%. Times their values that is 29, 25, 24 and 22% of the power
+  a hero gets: every rarity brings about a quarter.
+
+A unit from a chest costs about 19 gold at the first prices, so a card is worth 19, 38, 57 and 171 gold.
+
+In 0.6.0 two things did not keep to these values:
 
 - **Stat cards of the base pack** give less: a green one 1.8 on average, an epic one 2.1 and a legendary one 7.3 (Kinetic
   Heart 5.1, Mirror Nerves 6.7, Hundred Faces 7.5 with 16 different cards, Heavy Blood 9.8). Luck and the extra jump are
