@@ -468,6 +468,7 @@ func _check_cards() -> void:
 	_check("... the name with the level it will be", words[1], "КОПЬЁ · УР. 2")
 	_check("... how rare the card is, and the one number that rises", [words[2], words[3].replace("\u00a0", " ")],
 		["ОБЫЧНАЯ", "Урон 60 → 66"])
+	_check("... and the power it adds", words[4], "Сила +0.5")
 	me.stats.damage_pct = 50.0
 	await show_offer.call(1, ["spear", "ghost_grasp", "skill_jump"], 2)
 	_check("... with his damage bonus", _words(cards._rows[0])[3].begins_with("Урон\u00a090"), true)

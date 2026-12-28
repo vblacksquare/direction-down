@@ -217,3 +217,29 @@ The hoard goes on growing, by about 1.2 a minute of fighting.
 
 Rail, mortar and ultimate are paid from the same mana. Each is counted above as if it had the starting mana to itself; the
 mana the guns bring pays for all of them together: 254 in a minute against 255.
+
+## 8. The number the player sees
+
+Every item carries what one copy of it is worth, `ItemDef.power`, and the interface shows it as "Power". It is only
+shown: no rule of the game goes by it.
+
+| What | Where the number is |
+|---|---|
+| A card | the table `POWER` of its pack (`mods/core/*_pack.gd`): the column "After" of [rebalance/cards-1.md](rebalance/cards-1.md) and [cards-2.md](rebalance/cards-2.md) |
+| An inborn ability or passive, at level 1 | `POWER` in `innate_pack.gd`, `ruda.gd` and `hex.gd`: section 7 |
+| What a boss leaves behind | `"power"` at the item in the boss's file |
+| A hero's body | `CharacterDef.power`: 12.1 (Navij, its jump counted in `skill_jump`), 13.5 (Ruda and Hex) |
+| Anything that says nothing | `RarityDef.power` of its rarity; a variation of a dead star, the ability it stands in for plus 4.5 |
+
+A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every inborn item at its first level and half a
+unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
+An ability is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add
+nothing. At the start of a run that is 64.9 for Navij, 66.7 for Ruda and 68.8 for Hex.
+
+A spear's number holds the mana it brings back (11.5 + 4.7), and Ruda's hoard the mana of her first minute only: what she
+gathers later is not added. Combinations are not in it either: cards multiply each other (section 2), so a well matched
+hero is stronger than the number says.
+
+Where the tables of the rebalance give no number, it was counted by this ruler: Jump Implant 1.3 (a jump in the air,
+1.25), Lucky Chip 3 and the Core of Fate 6 (their rarity's), Reprieve 9, the cards put away, what bosses leave behind,
+Hex's second leap 4.5 and the weapons of the characters nobody can pick.
