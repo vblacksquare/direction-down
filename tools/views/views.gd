@@ -45,7 +45,9 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6],
 ], "barren_fields": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["tree", 22, -72, -6, -126, -2], ["elevator", 62, 2, 136, -8, -2],
+	["ancients", -12, 76, 14, 132, -3], ["harvester", -84, 34, -134, 6, -5], ["gully", -108, -48, -142, -74, -9],
+	["terraces", -88, 150, -160, 176, -4], ["road", 66, 45, 150, 45, -6], ["farms", 152, -122, 92, -76, -6],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [
@@ -70,7 +72,8 @@ const WIDE := {"planet1": [
 ], "warm_mire": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "barren_fields": [
-	["wide_spawn", 55, 34, 70, -15, 0, -30],
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_north", -120, 48, -30, -20, 0, -160],
+	["wide_east", 50, 52, 120, 160, 0, -20],
 ]}
 ## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early
 ## enough that the sea is still out.
