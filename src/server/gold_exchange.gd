@@ -1,7 +1,7 @@
 class_name GoldExchange
 ## Server: as the party leaves a planet for the next one (Journey.go_on), each hero's leftover gold becomes that hero's
-## own experience and the purse starts empty on the new planet. It is counted at the price of the planet left: where
-## things cost twice as much, two gold are worth what one was on the first. Where a mod makes kills pay more with the
+## own experience and the purse starts empty on the new planet. It is counted by what the planet left pays: where gold
+## comes twice as fast, two gold are worth what one was on the first. Where a mod makes kills pay more with the
 ## difficulty (rule "kill_gold_exponent"), that is taken back too.
 ##
 ## Rules (Dials): "gold_to_xp", the experience one gold is worth on the first planet (0: nothing is exchanged), and
@@ -36,8 +36,8 @@ static func _deal(world: World, peer: int, pname: String, gold: float, level: in
 	var rate := Dials.of("gold_to_xp")
 	if gold <= 0.0 or rate <= 0.0:
 		return {}
-	# By the price of this planet (MapObjects.planet_step): the same leftover share of a chest early and late.
-	var worth := gold / world.objects.planet_step() / pow(maxf(world.difficulty, 1.0), Dials.of("kill_gold_exponent")) \
+	# By the pay of this planet (MapObjects.pay_step): the same share of its income early and late.
+	var worth := gold / world.objects.pay_step() / pow(maxf(world.difficulty, 1.0), Dials.of("kill_gold_exponent")) \
 		* rate * Dials.of("xp")
 	var most := int(Dials.of("gold_xp_levels"))
 	if most > 0:

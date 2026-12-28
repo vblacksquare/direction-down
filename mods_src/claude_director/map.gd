@@ -62,7 +62,9 @@ func _object(o: Dictionary, def: MapObjectDef) -> Dictionary:
 	if def.uses > 1 and not o.used:
 		out["uses_left"] = def.uses - int(o.get("wins", 0))
 	if not o.used and def.cost > 0.0:
-		out["price"] = world.objects.cost_of(o)
+		# Each player has a price of their own; the first one's is told.
+		var buyer: Player = world.players.values()[0] if not world.players.is_empty() else null
+		out["price"] = world.objects.cost_of(o, buyer)
 		if def.currency != "":
 			out["currency"] = def.currency
 	return out

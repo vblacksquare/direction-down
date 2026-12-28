@@ -240,7 +240,7 @@ func _check_game() -> void:
 	Hooks.on("gold.share", double)
 	_world._share_gold(5.0)
 	Hooks.off("gold.share", double)
-	_check("a hook changes the share", _a.gold, 5.0)
+	_check("a hook changes the share", _a.gold, 3.5)
 	# Armor and the evacuation.
 	_world.set_rule("armor_strength", 0.1)
 	_check("armor", StatBlock.armor_reduction(10.0), 0.5, 0.001)

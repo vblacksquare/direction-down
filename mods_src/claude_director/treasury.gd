@@ -2,7 +2,7 @@ extends RefCounted
 ## What Claude can give the players: gold, health, a card. Gold for nothing comes only out of its pot, which holds what the
 ## players have paid it (deals.gd); a task (tasks.gd) may pay more, up to a limit that grows with the prices of the chests.
 
-## The most gold a task pays each player: so many small chests.
+## The most gold a task pays each player: so many small chests, at the price of the player who has bought the fewest.
 const CHESTS := 2.0
 const HEAL_MOST := 50.0
 const HEAL_REST := 60.0
@@ -20,7 +20,11 @@ func _init(p_world: World) -> void:
 
 
 func most_gold() -> int:
-	return int(world.objects.cost_of({"kind": "chest_small"}) * CHESTS) if Content.map_objects.has("chest_small") else 50
+	if not Content.map_objects.has("chest_small"):
+		return 50
+	var chest := {"kind": "chest_small"}
+	var asked := world.players.values().map(func(p: Player) -> int: return world.objects.cost_of(chest, p))
+	return int((asked.min() if not asked.is_empty() else world.objects.cost_of(chest)) * CHESTS)
 
 
 ## What is wrong with a reward {"gold", "heal_percent", "card"}, "" if nothing.

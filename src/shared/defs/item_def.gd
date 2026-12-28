@@ -40,7 +40,7 @@ var price: Dictionary = {}
 ## {name} in its text, so both always agree.
 var values: Dictionary = {}
 ## The names among `values` that are sums of gold: they stand for the first planet, and the texts show them as they are
-## paid on the planet in hand (MapObjects.card_gold), as Trigger.pay pays them.
+## paid on the planet in hand (MapObjects.card_gold), as Trigger.pay pays them: times the pay step.
 var gold_values: Array = []
 ## Status effects the owner's damage leaves on enemies: effect id -> stacks. Only described, in the tips of this item
 ## and of the owner's abilities that reach enemies (AbilityDef.reach); the mod's code applies them.

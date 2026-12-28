@@ -1429,9 +1429,10 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	return true
 
 
-## What `amount` of gold paid by a kill, a container, a camp or an altar brings the party: times the dial "gold".
+## What `amount` of plain gold paid by a kill, a container, a camp or an altar brings the party: times the rule
+## "gold_pay_start", the pay step of the planet (MapObjects.pay_step) and the dial "gold".
 func gold_paid(amount: float) -> float:
-	return amount * Dials.of("gold")
+	return amount * Dials.of("gold_pay_start") * objects.pay_step() * Dials.of("gold")
 
 
 ## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be
@@ -1925,14 +1926,10 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 		p.reset_status()
 		p.recompute_stats()
 		respawns.place(p, "level", level.player_spawn_point(rng))
-		# Prices count what was bought on this planet only.
-		p.bought = {}
-		send_bought(p)
 	entities.carry()
 	for state: Dictionary in saved_players.values():
 		state.position = level.player_spawn_point(rng)
 		state.velocity = Vector3.ZERO
-		state.bought = {}
 
 
 func _replace_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false) -> void:

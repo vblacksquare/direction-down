@@ -18,16 +18,19 @@ var count := 0
 ## Callable(level: Level, rng: RandomNumberGenerator) -> Variant (Vector3, or null to leave it out).
 var placement: Variant = "ground"
 var high_share := 0.35
-## Price on the first planet (MapObjects.planet_step raises it on later ones), and the currency given, the same on every
-## planet and shared between the living players. Neither grows with the difficulty (MapObjects.PRICE_POWER is 0), a
-## price only where `price_difficulty` says so.
+## The first price, and the currency given, shared between the living players. Neither grows with the difficulty
+## (MapObjects.PRICE_POWER is 0), a price only where `price_difficulty` says so. A price rises only with what its buyer
+## has bought (`price_curve`, `price_growth`); what gold is given grows with the planet (MapObjects.pay_step).
 var cost := 0.0
 ## The power of the difficulty the price grows by (0: it does not); `gold` always grows by MapObjects.PRICE_POWER.
 var price_difficulty := MapObjects.PRICE_POWER
 ## Share of the price added for every object of its group (without a group: of its id) the player has already paid
-## gold for on this planet, times the rule "price_growth_scale". Each player has a count and a price of their own.
+## gold for in this run, times the rule "price_growth_scale". Each player has a count and a price of their own.
 var price_growth := 0.0
-## `price_growth` counts the purchases of this group (or id) instead of its own; "": its own.
+## The price rises by the game's curve instead, as a chest's does (rules "price_*"): slowly at first, then ever faster.
+## `price_growth` is then not read.
+var price_curve := false
+## `price_curve` or `price_growth` counts the purchases of this group (or id) instead of its own; "": its own.
 var price_follows := ""
 ## The currency `cost` is in (CurrencyDef id); "": gold.
 var currency := ""
@@ -143,6 +146,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	cost = float(d.get("cost", 0.0))
 	price_difficulty = float(d.get("price_difficulty", MapObjects.PRICE_POWER))
 	price_growth = float(d.get("price_growth", 0.0))
+	price_curve = bool(d.get("price_curve", false))
 	price_follows = str(d.get("price_follows", ""))
 	currency = str(d.get("currency", ""))
 	planets = d.get("planets", [])
