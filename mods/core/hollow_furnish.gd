@@ -162,6 +162,11 @@ class _Furnisher:
 		var h: RefCounted = plan.halls[id]
 		match h.kind:
 			"mouth":
+				# Blocks of the roof and young stone half way out, between the four ways one first looks.
+				for k in 4:
+					var dir := Vector2.from_angle(PI * 0.25 + PI * 0.5 * k + rng.randf_range(-0.15, 0.15))
+					_put_free(["hw_boulders_a", "hw_teeth_b", "hw_boulders_c", "hw_flowstone"][k],
+						h.at + dir * rng.randf_range(18.5, 20.0), 3.0, _facing(dir))
 				_along_walls(h, "hw_lamp", 3, 1.0, 5.0)
 				_along_walls(h, "hw_boulders_a", 3, 3.6, 3.0)
 				_along_walls(h, "hw_boulders_b", 2, 3.2, 3.0)

@@ -65,6 +65,12 @@ func _check_seed(s: int) -> void:
 		[true, true, true])
 	other.free()
 	_check(tag + "there is a vault", level.has_vault(), true)
+	var once := {}
+	for pl: Dictionary in level.layout.placements:
+		if String(pl.id).begins_with("hw_g_"):
+			once[pl.id] = once.get(pl.id, 0) + 1
+	_check(tag + "the giants stand, each once (%d of them)" % once.size(),
+		[once.size() >= 7, once.values().all(func(n: int) -> bool: return n == 1)], [true, true])
 
 	var plan := Plan.draw(s)
 	var from := level.spawn_rect.get_center()

@@ -14,8 +14,8 @@ const PACE := Vector2(0.07, 0.3)
 const WORST := 7.0
 ## Materials of the pieces (tools/blender/hollow_blocks.py) that beat with the root.
 const BEATING: Array[String] = ["vein", "gill", "yolk"]
-## The materials of the level's textures that would grow moss, which no cave has.
-const DRY: Array[String] = ["native_stone", "native_metal", "bone"]
+## The shader of the level's textured materials (RelicMaterials), which grows moss that no cave has.
+const RELIC := preload("res://src/client/relic.gdshader")
 ## What a mood does to the stone: [its colour, how bright the veins, how wet].
 const MOODS := {
 	"": [Color(0.285, 0.29, 0.305), 0.75, 0.0],
@@ -124,8 +124,10 @@ static func clad(root: Node, mod_dir: String, pale: bool = false) -> void:
 			var material := mi.mesh.surface_get_material(i)
 			if material == null:
 				continue
-			if material.resource_name in DRY:
-				_dry_out(mi, i, material.resource_name)
+			# Found by the shader, not by the name: a merged piece's surface is the textured material itself.
+			var drawn := mi.get_active_material(i) as ShaderMaterial
+			if drawn != null and drawn.shader == RELIC:
+				_dry_out(mi, i, drawn)
 			elif material.resource_name.begins_with("cave"):
 				mi.set_surface_override_material(i, _pale if pale else _bare)
 			elif material.resource_name == "root":
@@ -135,18 +137,22 @@ static func clad(root: Node, mod_dir: String, pale: bool = false) -> void:
 
 
 ## No moss grows down here: the ancients' stone, their metal and old bone are drawn dry.
-static func _dry_out(mi: MeshInstance3D, surface: int, name: String) -> void:
-	var drawn := mi.get_active_material(surface) as ShaderMaterial
-	if drawn == null:
+static func _dry_out(mi: MeshInstance3D, surface: int, drawn: ShaderMaterial) -> void:
+	if drawn.has_meta("is_dry"):
 		return
 	# A new level makes the textured materials anew: the copy is kept with the one it was made from.
 	if not drawn.has_meta("dry"):
 		var dry := drawn.duplicate() as ShaderMaterial
 		dry.set_shader_parameter("moss", 0.0)
 		dry.set_shader_parameter("indoors", 1.0)
-		if name == "bone":
-			dry.set_shader_parameter("tint", Color(1.45, 1.4, 1.28))
-		dry.set_meta("dry", dry)
+		if int(dry.get_shader_parameter("layer")) == LevelTextures.LAYERS.find("bone"):
+			dry.set_shader_parameter("tint", Color(1.2, 1.17, 1.1))
+		else:
+			# Cut stone stands a step lighter than the cave's own, or in the dark it is a black block.
+			dry.set_shader_parameter("tint", (dry.get_shader_parameter("tint") as Color) * 1.6)
+		# No earth climbs its foot: the floor here is bare stone, and the ground's own colours would be a meadow's.
+		dry.set_shader_parameter("ground_size", 0.0)
+		dry.set_meta("is_dry", true)
 		drawn.set_meta("dry", dry)
 	mi.set_surface_override_material(surface, drawn.get_meta("dry"))
 

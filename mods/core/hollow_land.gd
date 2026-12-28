@@ -158,6 +158,11 @@ static func of(plan: RefCounted) -> Array:
 				out.append(_shape(Kind.MOUND, 2.1, 6.5).near(c + across * 21.5, 6.5))
 				out.append(_shape(Kind.MOUND, 1.2, 5.5).near(c - across * 20.0, 5.5))
 				out.append(_shape(Kind.MOUND, 0.9, 5.0).near(c + (across * 0.7 - along).normalized() * 21.0, 5.0))
+				# Humps of it between the four ways one first looks, so that the floor has a middle distance.
+				for corner: Vector2 in [across + along, along - across, -across - along]:
+					var dir := corner.normalized()
+					if _between_doors(plan, id, dir):
+						out.append(_shape(Kind.MOUND, rng.randf_range(2.2, 2.7), 6.5).near(c + dir * 21.5, 6.5))
 			"fork":
 				var away: Vector2 = plan.free_way(id, c - (plan.halls.mouth.at as Vector2), 0.7)
 				if id == "left":
@@ -233,6 +238,14 @@ static func of(plan: RefCounted) -> Array:
 				out.append(_shape(Kind.LOBE, rng.randf_range(3.0, 4.5), wide).near(at, wide))
 	_galleries(out, plan)
 	return out
+
+
+## Whether no way comes into the hall towards `dir`.
+static func _between_doors(plan: RefCounted, id: String, dir: Vector2) -> bool:
+	for door: float in plan.doors(id):
+		if absf(angle_difference(dir.angle(), door)) < 0.45:
+			return false
+	return true
 
 
 ## A slope of broken stone running up to a wall, where no way comes in.
