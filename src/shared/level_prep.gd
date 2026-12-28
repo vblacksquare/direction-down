@@ -48,7 +48,9 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
 	if shape.is_valid():
 		shape.call(layout, pieces, rules, run_seed)
-	layout.land_top = _land_top(layout)
+	# Under a vault there is no land to fly over: the ceiling goes by what is under the flyer, or one would rise through
+	# a hole of the vault and out over it.
+	layout.land_top = -INF if layout.has_vault() else _land_top(layout)
 	laid = true
 	heights = Level.terrain_heights(layout, parallel)
 	chunks = Level.terrain_chunks(layout, parallel)
