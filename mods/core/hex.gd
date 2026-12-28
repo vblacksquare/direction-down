@@ -90,9 +90,9 @@ const SWAP_SPEED_LEVELS := [0.0, 11.0, "%"]
 ## No end of its own would let a cheap shot pay for itself; nor does more than this share of its cost come back.
 const SHOT_MANA_LEVELS := [0.0, 0.5, "", 3.0]
 const SHOT_MANA_MOST := 0.5
-## Percent of speed each further copy of the grip adds, and the most copies there may be.
+## Percent of speed each further copy of the grip adds, and how many of them do: the speed has to have an end.
 const PACE_STEP := 7.0
-const MOST_GRIPS := 21
+const PACE_STEPS := 20
 
 const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)
@@ -182,8 +182,8 @@ func _register_items() -> void:
 		"radius": MORTAR_LEVELS.radius, "slow": [20.0 * MORTAR_SLOW, 0.0, "%"]}})
 	_item("hex_leap", {"ability": "wall_leap", "values": {"distance": LEAP_LEVELS.distance}})
 	_item("surface_grip", {"stats": {"surface_walk": 1.0, "move_speed_pct": PACE},
-		"growth": {"surface_walk": 0.0, "move_speed_pct": PACE_STEP}, "max_copies": MOST_GRIPS,
-		"values": {"speed": [PACE, PACE_STEP, "%"], "damage": HIGH_GROUND_LEVELS, "armor_up": UP_ARMOR_LEVELS,
+		"growth": {"surface_walk": 0.0, "move_speed_pct": PACE_STEP}, "ends": {"move_speed_pct": PACE + PACE_STEP * PACE_STEPS},
+		"values": {"speed": [PACE, PACE_STEP, "%", PACE + PACE_STEP * PACE_STEPS], "damage": HIGH_GROUND_LEVELS, "armor_up": UP_ARMOR_LEVELS,
 			"mana_up": UP_MANA_LEVELS}, "triggers": {"tick": up_there}})
 	_item("hot_swap", {"values": {"haste": HASTE_LEVELS, "time": OVERDRIVE_LEVELS, "speed": SWAP_SPEED_LEVELS,
 		"shot_mana": SHOT_MANA_LEVELS}})

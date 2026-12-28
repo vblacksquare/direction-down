@@ -89,7 +89,6 @@ const FIELD_SLOW := 50.0
 const FIELD_LEVEL := 0.5
 const FIELD_STEP := 0.01
 const FIELD_END := 15.0
-const MOST_FIELD := 17
 ## What a level adds to the slow of the shots and where that ends; and to how much less a shot that ends in the field
 ## deals (the stat "shot_field_less"), which starts at nothing.
 const SLOW_STEP := 2.5
@@ -134,10 +133,10 @@ const DEFILED_LEVELS := {"magic": [DEFILED_MAGIC, 1.0, "%", 18.0], "defiled_slow
 	"defiled_haste": [0.0, 1.0, "%", 8.0], "defiled_damage": [0.0, 1.0, "%", 8.0]}
 const DEFILED_TIME_LEVELS := [DEFILED_TIME, 0.0, "UNIT_SECONDS"]
 const HOARD_LEVELS := [HOARD, 0.125]
-## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
+## What each further copy of the levitation adds. Her speed has to have an end: this much over the first copy, m/s.
 const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.25, "move_speed": 0.35, "flight_climb": 0.0, "armor": 2.0,
 	"max_mana": 6.0}
-const MOST_FLIGHT := 21
+const FLIGHT_ENDS := {"move_speed": 7.0}
 
 ## How she is carried in the air (CharacterDef.lean), how her body answers going, stopping and turning with the "sway_"
 ## clips of her model (CharacterDef.sway) and how her cloak hangs (CharacterDef.swings).
@@ -241,11 +240,11 @@ func _register_items() -> void:
 	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, BEAM_STEP], "mana_share": BEAM_LEVELS.mana_share,
 		"mana_cost": [BEAM_MANA, MANA_STEP, "", MANA_END], "every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
 	_item("ruda_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
-		"max_copies": MOST_FLIGHT,
+		"ends": FLIGHT_ENDS,
 		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "regen": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
 	_item("ruda_defilement", {"values": DEFILED_LEVELS.merged({"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS})})
 	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": KILL_LEVELS.merged({"mana": HOARD_LEVELS})})
-	_item("ruda_field", {"counts": "ruda_hoarded", "max_copies": MOST_FIELD, "stats": {ProjectileWorld.FIELD: FIELD},
+	_item("ruda_field", {"counts": "ruda_hoarded", "stats": {ProjectileWorld.FIELD: FIELD},
 		"growth": {ProjectileWorld.FIELD: FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: SLOW_STEP, ProjectileWorld.FIELD_LESS: LESS_STEP},
 		"ends": {ProjectileWorld.FIELD: FIELD_END, ProjectileWorld.FIELD_SLOW: SLOW_END - FIELD_SLOW,
 			ProjectileWorld.FIELD_LESS: LESS_END},

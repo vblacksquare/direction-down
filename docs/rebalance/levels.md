@@ -21,8 +21,8 @@ card, 1; in the code it is two points, and a point is one copy of the item.
 | Legendary (red) | 5 | 10 | 1% |
 
 Each of the three cards rolls its own, and one card is taken: the better of three is worth 1.02 on average, so a level
-is still worth about one card. So a step in a hero file is **half** of "A level" here, "Ends at" stays as it is, and
-`max_copies` of an item with a limit is `2n - 1` of the levels `n` it had. Odds and points are the rules
+is still worth about one card. So a step in a hero file is **half** of "A level" here and "Ends at" stays as it is. No
+inborn item of the three has a limit of copies: what has to stop has an end of its own. Odds and points are the rules
 `upgrade_<rarity>_weight` and `upgrade_<rarity>_points`. An upgrade is offered in a rarity only if all its points
 count: none past its end, and a whole number moves (a step of half a jump is never a common card from an odd level).
 
@@ -93,7 +93,7 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 | Field | slow of the shots, new | +5% (50) | 75% | 0.90 | a tenth of 9 |
 | Field | damage of the shots, new | -30% (0) | 60% | 0.71, 1.01 | half of the damage comes from shots; as health |
 | Flight | mana regeneration | +0.5/s (3) | none | 1.00 | 30 mana, 2.5 s of the beam |
-| Flight | speed | +0.7 m/s (6) | none | 1.00 | a card |
+| Flight | speed | +0.7 m/s (6) | 13 m/s | 1.00 | a card |
 | Flight | armor, new | +4 (0) | none | 1.00 | a card |
 | Flight | full mana, new | +12 (50) | none | 0.99 | 0.6 as mana, 0.4 in the beam |
 | Sea of blood | burning | +8% (80) | none | 1.01 | 1.26 for 10%, as before |
@@ -131,7 +131,7 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 | Ultimate | round damage | +0.8 (2) | none | 0.96 | as before |
 | Ultimate | cooldown | -3 s (30) | 18 s | 1.03, 1.29, 1.66, 2.21 | more casts |
 | Walls | damage up there | +10% (5) | none | 1.00 | a card, if it is always up there |
-| Walls | speed | +14% (20) | none | 1.00 | a card |
+| Walls | speed | +14% (20) | 160% | 1.00 | a card |
 | Walls | armor up there, new | +4 (0) | none | 1.00 | a card, if it is always up there |
 | Walls | mana up there, new | +0.4/s (0) | none | 1.23 | 24 mana a minute |
 | Overdrive | time | +1.1 s (2) | 3.1 s | 0.99 | 18 heavy shots a minute, 3 cards |

@@ -532,7 +532,9 @@ func _gripper(id: String, pace: float, numbers: Dictionary, triggers: Dictionary
 		hex.up_there(t)
 		if own.is_valid():
 			own.call(t)}, true)
-	Star.passive("surface_grip", id, {"speed": [pace, Hex.PACE_STEP, "%"], "mana_up": Hex.UP_MANA_LEVELS}.merged(numbers), {"max_copies": Hex.MOST_GRIPS, "triggers": all,
+	var most := pace + Hex.PACE_STEP * Hex.PACE_STEPS
+	Star.passive("surface_grip", id, {"speed": [pace, Hex.PACE_STEP, "%", most], "mana_up": Hex.UP_MANA_LEVELS}.merged(numbers), {"triggers": all,
+		"ends": {"move_speed_pct": most},
 		"stats": {"surface_walk": 1.0, "move_speed_pct": pace}.merged(stats), "growth": {"surface_walk": 0.0, "move_speed_pct": Hex.PACE_STEP}.merged(growth)})
 
 

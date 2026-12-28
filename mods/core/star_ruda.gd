@@ -362,25 +362,25 @@ func _sea_eclipse(t: Trigger) -> void:
 
 func _levitation() -> void:
 	var step := Ruda.FLIGHT_STEP
-	var most := {"max_copies": Ruda.MOST_FLIGHT}
 	var flight := {"flight": 1.0, "mana_regen": Ruda.MANA_REGEN}
 	# Crouch, and she comes down like a stone out of the sky.
 	Star.passive("ruda_levitation", "lev_comet", {"damage": [16.0, 2.5], "radius": [5.0, 0.75, "UNIT_METRES", 9.0], "power": [50.0, 0.0, "%"]},
-		most.merged({"stats": flight.merged({"flight_sink": 20.0}), "growth": step.merged({"flight_sink": 10.0}), "triggers": {"tick": _lev_comet}}))
+		{"stats": flight.merged({"flight_sink": 20.0}), "growth": step.merged({"flight_sink": 10.0}),
+			"ends": Ruda.FLIGHT_ENDS.merged({"flight_sink": 220.0}), "triggers": {"tick": _lev_comet}})
 	# High up she is a storm.
 	Star.passive("ruda_levitation", "lev_storm", {"height": [6.0, 0.0, "UNIT_METRES"], "damage": [9.0, 0.75], "radius": [14.0, 0.0, "UNIT_METRES"]},
-		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_storm}}))
+		{"stats": flight, "growth": step, "ends": Ruda.FLIGHT_ENDS.duplicate(), "triggers": {"tick": _lev_storm}})
 	# Never higher than a man, but nobody is faster.
-	Star.passive("ruda_levitation", "lev_ground", {"speed": [55.0, 3.5, "%"], "share": [40.0, 2.5, "%"], "height": [2.0, 0.0, "UNIT_METRES"]},
-		most.merged({"stats": flight.merged({"flight_ceiling": 2.0 - Ruda.BODY.flight_ceiling, "flight_over_land": -1.0, "move_speed_pct": 55.0, "damage_pct": 40.0}),
+	Star.passive("ruda_levitation", "lev_ground", {"speed": [55.0, 3.5, "%", 125.0], "share": [40.0, 2.5, "%"], "height": [2.0, 0.0, "UNIT_METRES"]},
+		{"stats": flight.merged({"flight_ceiling": 2.0 - Ruda.BODY.flight_ceiling, "flight_over_land": -1.0, "move_speed_pct": 55.0, "damage_pct": 40.0}),
 			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "flight_over_land": 0.0, "mana_regen": step.mana_regen, "move_speed_pct": 3.5,
-			"damage_pct": 2.5, "armor": step.armor, "max_mana": step.max_mana}}))
+			"damage_pct": 2.5, "armor": step.armor, "max_mana": step.max_mana}, "ends": {"move_speed_pct": 125.0}})
 	# On and on without a stop, faster and faster, and whom she passes is cut.
 	Star.passive("ruda_levitation", "lev_wings", {"speed": [50.0, 5.0, "%", 130.0], "damage": [8.0, 1.25]},
-		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_wings}}))
+		{"stats": flight, "growth": step, "ends": Ruda.FLIGHT_ENDS.duplicate(), "triggers": {"tick": _lev_wings}})
 	# Hung on one point of the sky she is hard to reach and hits hard.
 	Star.passive("ruda_levitation", "lev_anchor", {"share": [35.0, 6.0, "%"], "barrier": [4.0, 0.75], "haste": [30.0, 6.0, "%"]},
-		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_anchor}}))
+		{"stats": flight, "growth": step, "ends": Ruda.FLIGHT_ENDS.duplicate(), "triggers": {"tick": _lev_anchor}})
 
 
 static func _height(t: Trigger) -> float:
