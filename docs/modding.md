@@ -717,9 +717,9 @@ stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `a
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `extra_rounds` (of the primary attack, see [Abilities](#abilities)), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
 `slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`, `shot_field` (metres
-round a player within which enemy shots fly slower, 15 at most) and `shot_field_slow` (by how much, 50% unless changed,
-90 at most), `size_pct` and `time_pct`
-(how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
+round a player within which enemy shots fly slower, 15 at most), `shot_field_slow` (by how much, 50% unless changed,
+90 at most), `shot_field_less` (how much less a shot that ends in the field deals, %, 0 unless changed), `size_pct` and
+`time_pct` (how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
 
 `luck` helps every chance rolled with `Combat.roll(world, attacker, chance)`, crits included: each point is one
 more try (10% becomes 19%), a fraction counts in part. Roll the chances of your items with it.
@@ -2282,6 +2282,11 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
   limit, `max_copies`, or `"no_growth": ["skill_jump"]` on the character keeps an item out.
 - `growth` is what each further copy adds to a stat, in place of what the first one gives in `stats` or `mana_stats`. A
   stat that is only in `growth` begins with the second copy.
+- `ends` (`{stat: the most}`) stops what all copies add to a stat together. Name the same end in `values`, under the
+  stat's name or with the same two first numbers, so that no card goes past it in part. A value named after a stat is
+  what the card of a level shows for that stat, what the body has without the item included.
+- A number of `values` that a level raises from nothing can have a sentence of its own, shown once it is not 0:
+  `ITEM_<ID>_WITH_<NAME>`, else `WITH_<NAME>`, with the same `{name}` marks as the description.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
   The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,

@@ -32,6 +32,9 @@ var mana_neutral := 0.0
 ## in `stats` or `mana_stats` (gain, mana_gain): {"jump_height": 0.25} of an item that gives a jump of 1.5 metres. A
 ## stat named only here starts to grow with the second copy.
 var growth: Dictionary = {}
+## Where what the copies add to a stat has an end: {stat: the most of all of them together}. Name the end in `values`
+## too, under the stat's name or that of a number with the same two first entries, so that no card goes past it in part.
+var ends: Dictionary = {}
 ## What it takes from its owner in return: {stat: amount}, the same however many copies there are. Counted in `stats`
 ## besides, and told apart from them at the end of the item's text.
 var price: Dictionary = {}
@@ -124,6 +127,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mana_stats = d.get("mana_stats", {})
 	mana_neutral = clampf(float(d.get("mana_neutral", mana_neutral)), 0.0, 0.99)
 	growth = d.get("growth", {})
+	ends = d.get("ends", {})
 	price = d.get("price", {})
 	if not price.is_empty():
 		var own := stats
@@ -195,7 +199,8 @@ func _grown(from: Dictionary, stat_id: String, copies: int, apart: bool) -> floa
 	if copies <= 0:
 		return 0.0
 	var one := float(from.get(stat_id, 0.0))
-	return one + float(growth[stat_id]) * (copies - 1) if apart else one * copies
+	var out := one + float(growth[stat_id]) * (copies - 1) if apart else one * copies
+	return minf(out, float(ends[stat_id])) if ends.has(stat_id) else out
 
 
 ## The stats gain() is about: those of `stats`, then those that only `growth` names.

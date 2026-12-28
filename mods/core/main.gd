@@ -438,6 +438,8 @@ func _register_stats() -> void:
 	# > 0: shots that could hurt the body are slower within so many metres of it (ProjectileWorld.FIELD), by so much.
 	api.stat({"id": "shot_field", "group": "body", "default": 0.0, "min": 0.0, "max": 15.0, "unit": "UNIT_METRES"})
 	api.stat({"id": "shot_field_slow", "group": "body", "default": 50.0, "min": 0.0, "max": 90.0, "percent": true})
+	# By how much less such a shot deals if it ends there (ProjectileWorld.FIELD_LESS).
+	api.stat({"id": "shot_field_less", "group": "body", "default": 0.0, "min": 0.0, "max": 90.0, "percent": true})
 	api.stat({"id": "control_resist", "group": "body", "default": 0.0, "min": 0.0, "max": 100.0, "percent": true})
 	# The body itself: how much bigger it is, to hit and to look at, and how much faster its own time runs.
 	api.stat({"id": "size_pct", "group": "body", "default": 0.0, "min": -90.0, "max": 900.0, "percent": true})
