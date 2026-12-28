@@ -42,7 +42,9 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6],
 ], "warm_mire": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["way", -45, -38, -110, -92, -7], ["islets", 40, 45, 95, 100, -7],
+	["causeway", 3, -55, 5, -125, -6], ["east", 90, -10, 160, -25, -5], ["west", -100, 10, -170, 30, -5],
+	["grove", -58, 92, -92, 150, -6], ["court", 82, -88, 130, -150, -5], ["south", 5, 122, -5, 192, -5],
 ], "barren_fields": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
 	["spawn_west", 0, 0, -60, 0, -6],
@@ -68,7 +70,8 @@ const WIDE := {"planet1": [
 ], "great_roots": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "warm_mire": [
-	["wide_spawn", 55, 34, 70, -15, 0, -30],
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_north", 80, 42, -40, 0, 4, -150],
+	["wide_west", -40, 36, 30, -150, 0, 100],
 ], "barren_fields": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ]}
