@@ -85,7 +85,7 @@ def build_frozen(spec):
             if mat in ("rock", "rock_brown"):
                 mesh.mat[i] = "rock"
                 for v in mesh.f[i]:
-                    mesh.col[v] = (0.4, 0.43, 0.52)
+                    mesh.col[v] = (0.58, 0.62, 0.74)
     snow = lb.Mesh()
     rime(props.solid, snow)
     rime(props.aerial, snow)
@@ -195,10 +195,17 @@ def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5):
 # ---------------------------------------------------------------------------------------------------------
 
 def rocks(seed, spots, amp=0.3, shards=()):
-    """Black rock breaking out of the snow: (cx, cz, sx, sz, sy); shards: (x, z, y1, r, lean x, lean z) of ice."""
+    """Slate breaking out of the snow, all of it leaning the way the wind goes: (cx, cz, sx, sz, sy); shards:
+    (x, z, y1, r, lean x, lean z) of ice."""
     def build(f, p):
-        for spot in spots:
-            p.rock(*spot)
+        from frozen_land import stone  # noqa: PLC0415 (it builds on this module)
+        rng = np.random.RandomState(seed)
+        for cx, cz, sx, sz, sy in spots:
+            p.structure_pad(cx, cz, sx / 2 + 0.3, sz / 2 + 0.3)
+            stone(p, rng, "rock", (cx, sy * 0.4, cz), (sx * 0.85, sy * 1.2, sz * 0.7), rng.uniform(-0.4, 0.4),
+                  rng.uniform(-0.2, 0.2), -rng.uniform(0.14, 0.34), 0.55, 5, min(sx, sz, sy) * 0.5)
+            stone(p, rng, "rock", (cx + sx * 0.28, sy * 0.2, cz + sz * 0.3), (sx * 0.45, sy * 0.7, sz * 0.4),
+                  rng.uniform(-0.6, 0.6), rng.uniform(-0.3, 0.3), -rng.uniform(0.25, 0.5), 0.5, 3, min(sx, sz, sy) * 0.25)
         for n, (x, z, y1, r, lx, lz) in enumerate(shards):
             spike(p, x, z, r, min(1.6, y1 * 0.5), y1, seed * 11 + n, (lx, lz))
         return amp * f.noise(seed, 6.0, 2, 2.0, seed % 180) * f.window(2.0)
@@ -506,6 +513,10 @@ def catalogue():
                 ((2.4, -7.4, 14.0, 1.8, 2.4, -1.6), (-10.0, 5.0, 7.0, 1.1, -1.4, 0.4), (10.2, -4.4, 5.0, 0.9, 1.0, -0.6)),
                 ((8.6, 9.0, 2.6, 2.4, 1.3),)))
 
+    # --- the land, the scenes and what is seen from afar ---
+    import frozen_land  # noqa: PLC0415 (it builds on this module)
+    frozen_land.add_to(piece)
+
 
 # ---------------------------------------------------------------------------------------------------------
 # Scatter: splinters of ice, lumps of snow, black stones, frozen grass
@@ -660,7 +671,8 @@ def main():
     lb.weather = frost_weather
     lb.build_piece = build_frozen
     lb.SCATTER = SCATTER
-    lb.VISTA = VISTA
+    import frozen_land  # noqa: PLC0415
+    lb.VISTA = VISTA + frozen_land.VISTA
     lb.main()
 
 

@@ -121,6 +121,14 @@ func _check_seed(s: int) -> void:
 	_check(tag + "... on flat ice, nothing standing on it (%.2f m)" % (hi - lo), hi - lo < 0.2, true)
 	_check(tag + "... and walked to", _reached(level, seen, Vector3(chest.x, 0.0, chest.y)), true)
 
+	var gap := 0.0
+	for lake: Dictionary in land.lakes:
+		for k in 120:
+			var angle := TAU * k / 120.0
+			var p: Vector2 = lake.at + Vector2.from_angle(angle) * (float(lake.r) * Geography.shore(lake, angle) + 1.2)
+			gap = maxf(gap, float(lake.y) - layout.terrain_at(p.x, p.y))
+	_check(tag + "no lake's ice hangs over its shore (%.2f m)" % gap, gap < 0.5, true)
+
 	var ridge: PackedFloat32Array = layout.get_meta(Geography.RIDGE)
 	var walled := 0
 	for h: float in ridge:

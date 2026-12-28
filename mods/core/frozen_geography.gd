@@ -35,10 +35,12 @@ const DUNE_LEE := 0.78
 ## The lake's ice lies this far under the ground round it.
 const LAKE_DEPTH := 0.9
 ## A lake is laid where the ground varies by no more than this, metres; how steeply its shore climbs, metres per metre.
-const LAKE_FLAT := 3.2
+const LAKE_FLAT := 5.5
 const LAKE_BANK := 0.4
 ## The frozen river: its half width, how deep it lies under the land it cuts, how steeply its banks climb (metres per
 ## metre, walked up), how fast its ice may fall along it, and the metres between its points.
+## A piece whose ground the shaping has moved by more than this is taken out, metres.
+const SUNK := 0.7
 const RIVER_HALF := 7.0
 const RIVER_DEEP := 2.4
 const BANK_SLOPE := 0.45
@@ -67,11 +69,19 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 	var rng := RandomNumberGenerator.new()
 	rng.seed = run_seed ^ 0x46525A4E
 	var wind := Vector2.from_angle(rng.randf() * TAU)
-	var keep := _kept(layout, pieces)
-	var lakes := _lakes(rng, layout, keep)
+	# A lake lies where nothing big stands; what small stood there, or in the river's way, is cleared off it.
+	var lakes := _lakes(rng, layout, _kept(layout, pieces, false))
 	for lake: Dictionary in lakes:
 		lake["y"] = layout.terrain_at(lake.at.x, lake.at.y) - LAKE_DEPTH
 	var river := _river(rng, layout, lakes)
+	_clear(layout, pieces, lakes, river)
+	var keep := _kept(layout, pieces, true)
+	for lake: Dictionary in lakes:
+		lake["y"] = _level(layout, lake, keep)
+	var line := PackedVector2Array()
+	for p in river:
+		line.append(Vector2(p.x, p.z))
+	river = _iced(layout, lakes, line)
 	var segments := _banks(rng, layout, lakes, river) + _walls(rng, layout, lakes, river)
 
 	var lake := _lake_mask(layout, lakes)
@@ -82,15 +92,19 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 		ridge[k] *= 1.0 - keep[k]
 	_open_pockets(layout, ridge)
 
+	var was := layout.terrain.duplicate()
+	var calm := _calm(layout, pieces)
 	# Drifts on the open ground, ice flat in the lakes, the river cut into both, the walls over all.
 	var dunes := _dunes(layout, wind, run_seed)
 	# The drifts die down toward the ice.
 	for k in dunes.size():
-		layout.terrain[k] += dunes[k] * (1.0 - keep[k]) * (1.0 - lake[k])
+		layout.terrain[k] += dunes[k] * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
 	for k in apron.size():
-		layout.terrain[k] += apron[k] * (1.0 - keep[k]) * (1.0 - lake[k])
+		layout.terrain[k] += apron[k] * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
 	_flood(layout, lakes, keep)
 	_carve(layout, river, keep)
+	_hold(layout, lakes)
+	_drop_moved(layout, pieces, was)
 	for k in ridge.size():
 		layout.terrain[k] += ridge[k]
 
@@ -108,31 +122,80 @@ static func _lakes(rng: RandomNumberGenerator, layout: LevelGenerator.Layout, ke
 	var reach := layout.map_half() - 30.0
 	var boss := layout.target_rect.get_center()
 	var away := (-boss).angle() if boss.length() > 1.0 else rng.randf() * TAU
+	# The best of many spots: nothing that keeps its own ground at its middle, as little as may be on its ice, and
+	# ground that is level enough.
+	var best := Vector2.ZERO
+	var best_r := 0.0
+	var least := INF
 	for t in 200:
 		var at := Vector2.from_angle(away + rng.randf_range(-1.9, 1.9)) * rng.randf_range(CHEST_FROM.x, CHEST_FROM.y)
 		var r := rng.randf_range(38.0, 46.0)
-		if absf(at.x) < reach and absf(at.y) < reach and at.distance_to(boss) > r + 45.0 and _free(layout, keep, at) \
-				and (t > 150 or _spread(layout, at, r) < LAKE_FLAT):
-			out.append({"at": at, "r": r, "seed": rng.randi() % 100000})
-			break
-	if out.is_empty():
+		if absf(at.x) >= reach or absf(at.y) >= reach or at.distance_to(boss) <= r + 45.0:
+			continue
+		var cost := (0.0 if _free(layout, keep, at) else 10.0) + _taken(layout, keep, at, r) * 4.0 \
+			+ maxf(_spread(layout, at, r) - LAKE_FLAT, 0.0) * 0.2
+		if cost < least:
+			least = cost
+			best = at
+			best_r = r
+	if least == INF:
 		# Never met: the far side from the boss's site is always inside the map.
-		var at := Vector2.from_angle(away) * CHEST_FROM.x
-		out.append({"at": at.clamp(Vector2(-reach, -reach), Vector2(reach, reach)), "r": 40.0, "seed": rng.randi() % 100000})
+		best = (Vector2.from_angle(away) * CHEST_FROM.x).clamp(Vector2(-reach, -reach), Vector2(reach, reach))
+		best_r = 40.0
+	out.append({"at": best, "r": best_r, "seed": rng.randi() % 100000})
 	var want := rng.randi_range(3, 4)
-	for t in 400:
-		if out.size() > want:
-			break
+	var spots := []  # [cost, order, at, r]
+	for t in 600:
 		var at := Vector2(rng.randf_range(-reach, reach), rng.randf_range(-reach, reach))
 		var r := rng.randf_range(30.0, 52.0)
 		if at.length() < r + SPAWN_CLEAR or at.distance_to(boss) < r + 36.0:
 			continue
+		var cost := _taken(layout, keep, at, r) * 4.0 + maxf(_spread(layout, at, r) - LAKE_FLAT, 0.0) * 0.2
+		if cost < 2.2:
+			spots.append([cost, t, at, r])
+	# The clearest first; the order they were tried in settles a tie.
+	spots.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+	for spot: Array in spots:
+		if out.size() > want:
+			break
+		var at: Vector2 = spot[2]
+		var r: float = spot[3]
 		if out.any(func(o: Dictionary) -> bool: return at.distance_to(o.at) < r + float(o.r) + 30.0):
-			continue
-		if _spread(layout, at, r) > LAKE_FLAT:
 			continue
 		out.append({"at": at, "r": r, "seed": rng.randi() % 100000})
 	return out
+
+
+## The height a lake's ice may stand at: LAKE_DEPTH under the ground in its middle, and lower where something that
+## keeps its ground stands low by its shore, so that the ice nowhere hangs over the land.
+static func _level(layout: LevelGenerator.Layout, lake: Dictionary, keep: PackedFloat32Array) -> float:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var at: Vector2 = lake.at
+	var r: float = lake.r
+	var out: float = lake.y
+	var reach := r * 1.2 + 4.0
+	for j in range(maxi(floori(at.y - reach + half), 0), mini(ceili(at.y + reach + half), n - 1) + 1):
+		for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
+			var k := j * n + i
+			if keep[k] < 0.05 or layout.terrain[k] >= out:
+				continue
+			var away := Vector2(-half + i, -half + j) - at
+			if away.length() < r * shore(lake, away.angle()) + 3.0:
+				out = minf(out, layout.terrain[k] + 0.3 / keep[k])
+	return out
+
+
+## The share of a disc of radius `r` round `at` that keeps its own ground.
+static func _taken(layout: LevelGenerator.Layout, keep: PackedFloat32Array, at: Vector2, r: float) -> float:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var sum := 0.0
+	for k in 16:
+		for share: float in [0.3, 0.55, 0.8]:
+			var p := at + Vector2.from_angle(TAU * k / 16.0) * r * share
+			sum += keep[clampi(roundi(p.y + half), 0, n - 1) * n + clampi(roundi(p.x + half), 0, n - 1)]
+	return sum / 48.0
 
 
 ## How much the ground varies over a disc of radius `r` round `at`, metres.
@@ -204,9 +267,9 @@ static func _walls(rng: RandomNumberGenerator, layout: LevelGenerator.Layout, la
 	var out := []
 	var reach := layout.map_half() + 20.0
 	var base := rng.randf() * PI
-	var off := [-135.0, 20.0, 150.0]
+	var off := [-155.0, -62.0, 55.0, 158.0]
 	for w in off.size():
-		var along := Vector2.from_angle(base + rng.randf_range(-0.25, 0.25) + (PI * 0.5 if w == 1 else 0.0))
+		var along := Vector2.from_angle(base + rng.randf_range(-0.25, 0.25) + (PI * 0.5 if w % 2 == 1 else 0.0))
 		var across := along.orthogonal()
 		var shift := float(off[w]) + rng.randf_range(-22.0, 22.0)
 		var high := rng.randf_range(HEIGHT.x, HEIGHT.y)
@@ -220,11 +283,11 @@ static func _walls(rng: RandomNumberGenerator, layout: LevelGenerator.Layout, la
 			var run := t + reach
 			var in_pass := run > next_gap and run < next_gap + PASS_HALF * 2.0
 			if run >= next_gap + PASS_HALF * 2.0:
-				next_gap += rng.randf_range(62.0, 96.0)
+				next_gap += rng.randf_range(78.0, 122.0)
 			var blocked := in_pass or point.length() < SPAWN_CLEAR + 8.0 \
 				or layout.target_rect.grow(24.0).has_point(point) or absf(point.x) > reach or absf(point.y) > reach \
 				or lakes.any(func(l: Dictionary) -> bool: return point.distance_to(l.at) < float(l.r) + 24.0) \
-				or _near_river(river, point, RIVER_HALF + 9.0)
+				or _near_river(river, point, RIVER_HALF + 7.0)
 			if not blocked and not open:
 				out.append({"a": before, "b": point, "h": high})
 			open = blocked
@@ -289,7 +352,7 @@ static func _iced(layout: LevelGenerator.Layout, lakes: Array, line: PackedVecto
 		height[k] = minf(layout.terrain_at(p.x, p.y), minf(layout.terrain_at(p.x + side.x, p.y + side.y),
 			layout.terrain_at(p.x - side.x, p.y - side.y))) - RIVER_DEEP
 		for lake: Dictionary in lakes:
-			if p.distance_to(lake.at) < float(lake.r) * 1.05:
+			if p.distance_to(lake.at) < float(lake.r) * shore(lake, (p - (lake.at as Vector2)).angle()) + RIVER_STEP + 3.0:
 				height[k] = lake.y
 				fixed[k] = 1
 	var most := RIVER_FALL * RIVER_STEP
@@ -352,28 +415,53 @@ static func _carve(layout: LevelGenerator.Layout, river: PackedVector3Array, kee
 				if d <= RIVER_HALF:
 					ice[o] = 1
 	for k in n * n:
-		if bed[k] < layout.terrain[k] or ice[k] == 1:
+		if ice[k] == 1:
+			layout.terrain[k] = maxf(lerpf(bed[k], layout.terrain[k], keep[k]), bed[k])
+		elif bed[k] < layout.terrain[k]:
 			layout.terrain[k] = lerpf(bed[k], layout.terrain[k], keep[k])
 
 
 # --- Fields ------------------------------------------------------------------------------------------------------
 
 ## Per terrain sample, 0 to 1: how much the ground there must stay as it is, round everything that stands on it.
-static func _kept(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -> PackedFloat32Array:
+static func _kept(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], small: bool) -> PackedFloat32Array:
 	var by_id := {}
 	for piece in pieces:
 		by_id[piece.id] = piece
 	var rects: Array = [[layout.spawn_rect, 6.0, 14.0], [layout.target_rect, 8.0, 12.0]]
 	for pl: Dictionary in layout.placements:
-		if pl.kind != "piece" or not by_id.has(pl.id):
+		if pl.kind != "piece" or not by_id.has(pl.id) or not pl.props:
 			continue
 		var piece: LevelPieceDef = by_id[pl.id]
+		if not small and _is_small(piece):
+			continue
 		var size := Vector2(pl.size) * LevelPieceDef.BLOCK
 		var rect := Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size)
 		if piece.is_structure() or piece.is_mega() or (piece.size.x > 1 and not piece.boxes.is_empty()):
 			rects.append([rect, 2.0, 8.0])
 		elif not piece.boxes.is_empty():
 			rects.append([rect.grow(-3.0), 1.0, 3.0])
+	return _mask(layout, rects)
+
+
+## Round the pieces that shape the land themselves (more than a block of drift, ridge or bluff), 0 to 1: the drifts laid
+## over the whole map stay off them, or their crests would be buried to a line.
+static func _calm(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -> PackedFloat32Array:
+	var by_id := {}
+	for piece in pieces:
+		by_id[piece.id] = piece
+	var rects: Array = []
+	for pl: Dictionary in layout.placements:
+		# The composed scenes too, small as they are: they are there to be seen.
+		if pl.kind != "piece" or not by_id.has(pl.id) or (_is_small(by_id[pl.id]) and not by_id[pl.id].has_tag("scene")):
+			continue
+		var size := Vector2(pl.size) * LevelPieceDef.BLOCK
+		rects.append([Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size), 0.0, 7.0])
+	return _mask(layout, rects)
+
+
+## Per terrain sample the most of what each of `rects` says there: [rect, full out to, then fading over], metres.
+static func _mask(layout: LevelGenerator.Layout, rects: Array) -> PackedFloat32Array:
 	var n := layout.samples()
 	var half := layout.outer_half()
 	var out := PackedFloat32Array()
@@ -398,6 +486,64 @@ static func _kept(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -
 				var k := j * n + i
 				out[k] = maxf(out[k], 1.0 - LevelNoise.smooth(near, far, sqrt(d)))
 	return out
+
+
+static func _is_small(piece: LevelPieceDef) -> bool:
+	return piece.size == Vector2i.ONE and not piece.is_structure()
+
+
+## Takes the small pieces that stood where ice now lies out of the level.
+static func _clear(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], lakes: Array,
+		river: PackedVector3Array) -> void:
+	_remove(layout, pieces, func(piece: LevelPieceDef, rect: Rect2) -> bool:
+		var c := rect.get_center()
+		return _is_small(piece) and (_near_river(river, c, RIVER_HALF + 4.0) or lakes.any(func(l: Dictionary) -> bool:
+			return c.distance_to(l.at) < float(l.r) * shore(l, (c - (l.at as Vector2)).angle()) + 4.0)))
+
+
+## Takes out whatever the lakes, the river and the drifts have moved the ground from (`was`: the ground before them):
+## cut from under it, its model would hang in the air; heaped over what is only drawn, a crest would show as a line.
+static func _drop_moved(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], was: PackedFloat32Array) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	_remove(layout, pieces, func(piece: LevelPieceDef, rect: Rect2) -> bool:
+		if piece.is_structure():
+			return false
+		var inner := rect.grow(-2.0)
+		var buried := piece.boxes.is_empty() and piece.tags.is_empty()
+		for j in range(maxi(floori(inner.position.y + half), 0), mini(ceili(inner.end.y + half), n - 1) + 1, 2):
+			for i in range(maxi(floori(inner.position.x + half), 0), mini(ceili(inner.end.x + half), n - 1) + 1, 2):
+				var k := j * n + i
+				var fell := was[k] - layout.terrain[k]
+				if fell > SUNK or (buried and -fell > SUNK * 1.5):
+					return true
+		return false)
+
+
+## Takes every piece `goes` says so of out of the level: its model and its boxes. Its placement is left without an id:
+## with only `props` off (some already are, before the land is shaped) the level would still draw the piece's decor.
+static func _remove(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], goes: Callable) -> void:
+	var by_id := {}
+	for piece in pieces:
+		by_id[piece.id] = piece
+	var gone := {}  # block -> true
+	var of_block := func(x: float, z: float) -> Vector2i:
+		return Vector2i(floori(x / LevelPieceDef.BLOCK), floori(z / LevelPieceDef.BLOCK))
+	for pl: Dictionary in layout.placements:
+		if pl.kind != "piece" or not by_id.has(pl.id):
+			continue
+		var size := Vector2(pl.size) * LevelPieceDef.BLOCK
+		var rect := Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size)
+		if goes.call(by_id[pl.id], rect):
+			pl.props = false
+			pl.id = ""
+			var from: Vector2i = of_block.call(rect.position.x + 1.0, rect.position.y + 1.0)
+			var to: Vector2i = of_block.call(rect.end.x - 1.0, rect.end.y - 1.0)
+			for j in range(from.y, to.y + 1):
+				for i in range(from.x, to.x + 1):
+					gone[Vector2i(i, j)] = true
+	var left := layout.boxes.filter(func(b: Array) -> bool: return not gone.has(of_block.call(b[0], b[2])))
+	layout.boxes.assign(left)
 
 
 ## How high each wall raises the ground: steep enough that nobody walks up it, with a narrow level crest (a sharp one
@@ -636,6 +782,27 @@ static func _flood(layout: LevelGenerator.Layout, lakes: Array, keep: PackedFloa
 				var k := j * n + i
 				var y := clampf(layout.terrain[k], floor_y - rise, floor_y + rise)
 				layout.terrain[k] = lerpf(y, layout.terrain[k], keep[k])
+				# Nobody stands under the ice: what keeps lower ground there is frozen in up to it.
+				if rise <= 0.0:
+					layout.terrain[k] = maxf(layout.terrain[k], floor_y)
+
+
+## Keeps the shore under each lake's ice where the river's bed, passing by lower down, has cut into it: a bank falls
+## away from the outline at BANK_SLOPE.
+static func _hold(layout: LevelGenerator.Layout, lakes: Array) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	for lake: Dictionary in lakes:
+		var at: Vector2 = lake.at
+		var reach := float(lake.r) * 1.2 + 14.0 / BANK_SLOPE
+		for j in range(maxi(floori(at.y - reach + half), 0), mini(ceili(at.y + reach + half), n - 1) + 1):
+			for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
+				var k := j * n + i
+				if layout.terrain[k] >= float(lake.y) - 0.3:
+					continue
+				var away := Vector2(-half + i, -half + j) - at
+				var out := away.length() - float(lake.r) * shore(lake, away.angle()) - 2.0
+				layout.terrain[k] = maxf(layout.terrain[k], float(lake.y) - 0.3 - maxf(out, 0.0) * BANK_SLOPE)
 
 
 ## Whether a wall stands at (x, z): for who must not put anything there.

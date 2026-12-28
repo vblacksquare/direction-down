@@ -15,7 +15,8 @@ are seen in their own colours.
 - mud    black ice, cracked far down;
 - sand   frozen gravel with rime between the stones;
 - ash    grey-blue snow trodden into the gravel;
-- rock   grey-blue slate with rime on its ledges and ice in its seams.
+- rock   grey-blue slate with rime on its ledges and ice in its seams;
+- relic  what lies where the ancients paved their ways: old ice the wind has glazed, scalloped and finely cracked.
 """
 
 import json
@@ -136,6 +137,26 @@ def set_rock():
     return out
 
 
+def set_glaze():
+    """Old ice the wind has glazed: shallow scallops all run one way, a few fine cracks, snow caught in the hollows."""
+    v = np.arange(N)[:, None] / N
+    u = np.arange(N)[None, :] / N
+    warp = 0.9 * lt.fbm(4, 4, 8801)
+    scallop = 0.5 + 0.5 * np.sin(2.0 * math.pi * (9.0 * v - 3.0 * u + warp + 0.35 * np.sin(2.0 * math.pi * (5.0 * u + warp))))
+    f1, f2, _ = lt.worley(4, 8802)
+    crack = (1.0 - lt.smoothstep(0.003, 0.022, f2 - f1)) * lt.smoothstep(-0.1, 0.4, lt.fbm(5, 3, 8803))
+    fine = grain(8804)
+    h = lt.unit(0.35 * scallop * lt.smoothstep(-0.4, 0.3, lt.fbm(6, 3, 8805)) + 0.55 * lt.blur(lt.fbm(5, 5, 8806), 2) - 0.1 * crack)
+    snow = lt.smoothstep(0.1, 0.45, lt.fbm(5, 5, 8807) - 0.5 * (h - 0.5))
+    c = lt.lerp(lt.col(0.36, 0.45, 0.62), lt.col(0.6, 0.68, 0.82), np.clip(h + 0.25 * lt.fbm(10, 4, 8808), 0, 1))
+    c = lt.lerp(c, lt.col(0.8, 0.83, 0.9), snow)
+    c = lt.lerp(c, lt.col(0.66, 0.76, 0.9), crack * 0.6 * (1.0 - snow)) * (1 + 0.03 * fine)[..., None]
+    rough = np.clip(0.3 + 0.5 * snow + 0.08 * fine, 0.1, 1)
+    out = lt.finish(c, h, rough, 7.0, 0.8, 7)
+    out["height"] = h
+    return out
+
+
 SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "grass": (set_ripples, 4.6, "snow in wind ripples"),
     "straw": (set_crust, 3.8, "old snow, its crust broken"),
@@ -144,6 +165,7 @@ SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "sand": (set_gravel, 2.6, "frozen gravel"),
     "ash": (set_trodden, 3.0, "snow trodden into gravel"),
     "rock": (set_rock, 6.5, "grey-blue slate, rime on its ledges"),
+    "relic": (set_glaze, 5.0, "old ice glazed by the wind"),
 }
 
 

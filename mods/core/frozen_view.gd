@@ -76,6 +76,9 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var icicles := []
 	var slabs := []
+	var ridge: PackedFloat32Array = layout.get_meta(Geography.RIDGE, PackedFloat32Array())
+	var n := layout.samples()
+	var half := layout.outer_half()
 	for chain: PackedVector2Array in _chains(walls):
 		var line := _along(chain, 1.0)
 		var long := line.size()
@@ -89,6 +92,10 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 			# How much of a cornice there is here: it thins to nothing at the ends and into its gaps.
 			var much := LevelNoise.smooth(0.34, 0.66, LevelNoise.value(at.x / 15.0, at.y / 15.0, 7)) \
 				* LevelNoise.smooth(0.0, 6.0, minf(k, long - 1 - k))
+			# Only on a wall that stands: where the land has cut it low a cornice would lie on the ground like a rail.
+			var cell := clampi(roundi(at.y + half), 0, n - 1) * n + clampi(roundi(at.x + half), 0, n - 1)
+			if not ridge.is_empty():
+				much *= LevelNoise.smooth(2.0, 4.5, ridge[cell])
 			var over := 0.15 + 1.5 * much * (0.6 + 0.4 * LevelNoise.value(at.x / 5.0, at.y / 5.0, 11))
 			var thick := 0.34 * LevelNoise.smooth(0.0, 0.5, much)
 			var crest := layout.terrain_at(at.x, at.y)
@@ -114,7 +121,7 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 			var out := (line[end] - line[end + (4 if end == 0 else -4)]).normalized() if long > 4 else Vector2.RIGHT
 			for i in 3:
 				var at := line[end] + out * (Geography.FOOT_WIND + 1.0 + i * 0.9) + out.orthogonal() * rng.randf_range(-2.0, 2.0)
-				slabs.append(_slab(layout, at, wind, rng.randf_range(1.6, 2.2) if i == 0 else rng.randf_range(0.6, 1.2), rng,
+				slabs.append(_slab(layout, at, wind, rng.randf_range(1.4, 1.9) if i == 0 else rng.randf_range(0.5, 1.0), rng,
 					0.4))
 	st.generate_normals()
 	return {"snow": st.commit(), "icicles": icicles, "slabs": slabs}
@@ -152,31 +159,35 @@ static func _band(st: SurfaceTool, from: Array, to: Array) -> void:
 			st.add_vertex(p[0][v])
 
 
-## A slab of rock: a leaning block, broad one way, its top cut aslant and rimed; radius 1, height 1, its foot at 0.
+## A slab of rock: a broken slate, broad one way, its head cut aslant into an uneven edge and rimed; radius 1, height
+## 1, its foot at 0.
 static func slab(seed_value: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var foot: Array[Vector3] = []
-	var top: Array[Vector3] = []
-	for k in 6:
-		var a := TAU * (k + rng.randf_range(-0.2, 0.2)) / 6
-		var p := Vector3(cos(a) * rng.randf_range(0.85, 1.15), -0.2, sin(a) * 0.45 * rng.randf_range(0.8, 1.2))
-		foot.append(p)
-		top.append(Vector3(p.x * 0.72, 0.62 + 0.38 * (cos(a) * 0.5 + 0.5) + rng.randf_range(-0.05, 0.05), p.z * 0.7))
+	var rings: Array[Array] = [[], [], []]
+	for k in 7:
+		var a := TAU * (k + rng.randf_range(-0.3, 0.3)) / 7
+		var out := Vector2(cos(a), sin(a) * 0.42) * rng.randf_range(0.7, 1.25)
+		# The head falls from one end to the other, and no two points of it are level.
+		var head := 0.42 + 0.5 * (cos(a) * 0.5 + 0.5) + rng.randf_range(-0.16, 0.16)
+		rings[0].append(Vector3(out.x, -0.2, out.y))
+		rings[1].append(Vector3(out.x * rng.randf_range(0.7, 0.95), head * rng.randf_range(0.45, 0.7), out.y * 0.85))
+		rings[2].append(Vector3(out.x * rng.randf_range(0.3, 0.62), head, out.y * rng.randf_range(0.2, 0.55)))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0xFFFFFFFF)
 	var middle := Vector3.ZERO
-	for p in top:
-		middle += p / 6.0
-	for k in 6:
-		var next := (k + 1) % 6
-		# Clockwise seen from outside, as Godot has its front faces.
-		for p: Vector3 in [foot[k], foot[next], top[next], foot[k], top[next], top[k]]:
-			st.set_color(Color(0.3, 0.32, 0.39) if p.y > 0.3 else Color(0.18, 0.2, 0.27))
-			st.add_vertex(p)
-		for p: Vector3 in [top[k], top[next], middle]:
-			st.set_color(Color(0.62, 0.66, 0.76))
+	for p: Vector3 in rings[2]:
+		middle += p / 7.0
+	for k in 7:
+		var next := (k + 1) % 7
+		for r in 2:
+			# Clockwise seen from outside, as Godot has its front faces.
+			for p: Vector3 in [rings[r][k], rings[r][next], rings[r + 1][next], rings[r][k], rings[r + 1][next], rings[r + 1][k]]:
+				st.set_color(Color(0.34, 0.37, 0.46) if p.y > 0.25 else Color(0.22, 0.25, 0.33))
+				st.add_vertex(p)
+		for p: Vector3 in [rings[2][k], rings[2][next], middle]:
+			st.set_color(Color(0.66, 0.7, 0.8))
 			st.add_vertex(p)
 	st.generate_normals()
 	return st.commit()
@@ -283,8 +294,8 @@ class _View:
 			_lake.shader = View.LakeShader
 			_river = _lake.duplicate()
 			_river.set_shader_parameter("figures", 0.0)
-			_river.set_shader_parameter("deep_color", Color(0.1, 0.19, 0.3))
-			_river.set_shader_parameter("cloud_color", Color(0.24, 0.4, 0.55))
+			_river.set_shader_parameter("deep_color", Color(0.14, 0.24, 0.36))
+			_river.set_shader_parameter("cloud_color", Color(0.33, 0.48, 0.62))
 			_rock = StandardMaterial3D.new()
 			_rock.albedo_color = Color(0.64, 0.68, 0.78)
 			_rock.roughness = 0.8
@@ -296,8 +307,17 @@ class _View:
 			_drift.vertex_color_use_as_albedo = true
 		View.paint(level, _own)
 		var land: Dictionary = level.layout.get_meta(View.Geography.META, {})
-		for lake: Dictionary in land.get("lakes", []):
-			_sheet(level, "Ice", View.lake_mesh(lake), _lake,
+		var lakes: Array = land.get("lakes", [])
+		for k in lakes.size():
+			var lake: Dictionary = lakes[k]
+			var material := _lake
+			if k == 0:
+				# Under the chest's lake, on the side one comes to it from, lies the one far too large.
+				var to_landing := -(lake.at as Vector2).normalized()
+				var at: Vector2 = lake.at + to_landing * float(lake.r) * 0.45
+				material = _lake.duplicate()
+				material.set_shader_parameter("giant", Vector4(at.x, at.y, to_landing.angle() + 2.2, 6.0))
+			_sheet(level, "Ice", View.lake_mesh(lake), material,
 				Vector3(lake.at.x, float(lake.y) + View.OVER, lake.at.y))
 		var river: PackedVector3Array = land.get("river", PackedVector3Array())
 		if river.size() > 1:
