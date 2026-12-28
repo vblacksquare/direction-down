@@ -25,8 +25,8 @@ const SPEAR_RELOAD := 3.0
 const BOLT_DAMAGE := 40.0
 ## What grows with a level: [at level 1, each further level, unit, where it stops]. Lightning is the same in the hand and
 ## out of a charged spear.
-const BOLT_LEVELS := [BOLT_DAMAGE, 8.0]
-const CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 8.0 * InnatePack.CHAIN_DAMAGE]
+const BOLT_LEVELS := [BOLT_DAMAGE, 4.0]
+const CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 4.0 * InnatePack.CHAIN_DAMAGE]
 ## The spear's chain jumps too seldom for a level of it to be worth anything: no level raises it.
 const SPEAR_CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 0.0]
 const BOLT_RANGE := 80.0
@@ -55,7 +55,7 @@ const GHOSTLY_MIN_DAMAGE := 1.0
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_COOLDOWN := 3.0
-const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 2.0, "UNIT_METRES", 11.4]
+const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 1.0, "UNIT_METRES", 11.4]
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
 
 ## Where the first planet's pieces live, relative to this mod.
@@ -478,7 +478,7 @@ func _register_abilities() -> void:
 	# calls every one of them back (ThrownWeapons). Held back it gathers a charge (_on_spear_hit has what a full one does).
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
-		"upgrades": {"damage": [SPEAR_DAMAGE, 12.0], "reload": [SPEAR_RELOAD, -0.2, "UNIT_SECONDS", 2.0],
+		"upgrades": {"damage": [SPEAR_DAMAGE, 6.0], "reload": [SPEAR_RELOAD, -0.1, "UNIT_SECONDS", 2.0],
 			"charged_damage": BOLT_LEVELS, "chain_damage": SPEAR_CHAIN_LEVELS},
 		# The heaviest blow a hero has: it lifts what it does not kill.
 		"impact": {"force": "heavy", "stop": 0.06, "kick": Vector3(-22.0, -7.0, -9.0)},
@@ -524,7 +524,7 @@ func _register_abilities() -> void:
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
 		"use": _use_grasp, "play": _play_grasp, "preview": "cast",
 		"upgrades": {"radius": InnatePack.GRASP_RADIUS_LEVELS, "time": InnatePack.GRASP_TIME_LEVELS,
-			"cooldown": [GRASP_COOLDOWN, -1.5, "UNIT_SECONDS", 12.5]},
+			"cooldown": [GRASP_COOLDOWN, -0.75, "UNIT_SECONDS", 12.5]},
 		"facts": [{"name": "range", "value": GRASP_REACH, "unit": "UNIT_METRES"},
 			{"name": "radius", "value": InnatePack.GRASP_RADIUS, "unit": "UNIT_METRES"},
 			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"}]})

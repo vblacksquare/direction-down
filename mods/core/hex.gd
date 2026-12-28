@@ -57,21 +57,22 @@ const ULT_MANA := 20.0
 const ULT_COOLDOWN := 30.0
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
-## ability and its card share them. Each level is worth about one card (docs/rebalance/heroes.md). The rail, the mortar
+## ability and its card share them. A step is half a level, what the least card of a level gives (StatLevels.points): a
+## level is worth about one card (docs/rebalance/heroes.md). The rail, the mortar
 ## and the leap have no level of cooldown: their mana runs out before the cooldown matters.
-const GUN_LEVELS := {"damage": [GUN_DAMAGE, 0.4]}
-const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 10.0]}
-const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 8.0], "radius": [MORTAR_RADIUS, 2.0, "UNIT_METRES", 11.0],
-	"slow_time": [MORTAR_SLOW_TIME, 0.3, "UNIT_SECONDS", 4.2]}
-const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 2.4, "UNIT_METRES", 26.4]}
-const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 15.0], "radius": [SLAM_RADIUS, 2.0, "UNIT_METRES", 11.0],
-	"stun_time": [SLAM_STUN, 0.15, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 2.0, "UNIT_SECONDS", 13.0],
-	"round_damage": [ROTARY_DAMAGE, 0.8], "cooldown": [ULT_COOLDOWN, -2.0, "UNIT_SECONDS", 18.0]}
-const HIGH_GROUND_LEVELS := [HIGH_GROUND, 5.0, "%"]
-const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.6, "UNIT_SECONDS", 3.2]
+const GUN_LEVELS := {"damage": [GUN_DAMAGE, 0.2]}
+const RAIL_LEVELS := {"damage": [RAIL_DAMAGE, 5.0]}
+const MORTAR_LEVELS := {"damage": [MORTAR_DAMAGE, 4.0], "radius": [MORTAR_RADIUS, 1.0, "UNIT_METRES", 11.0],
+	"slow_time": [MORTAR_SLOW_TIME, 0.15, "UNIT_SECONDS", 4.2]}
+const LEAP_LEVELS := {"distance": [LEAP_SPEED * LEAP_TIME, 1.2, "UNIT_METRES", 26.4]}
+const SLAM_LEVELS := {"damage": [SLAM_DAMAGE, 7.5], "radius": [SLAM_RADIUS, 1.0, "UNIT_METRES", 11.0],
+	"stun_time": [SLAM_STUN, 0.075, "UNIT_SECONDS", 3.0], "time": [ROTARY_TIME, 1.0, "UNIT_SECONDS", 13.0],
+	"round_damage": [ROTARY_DAMAGE, 0.4], "cooldown": [ULT_COOLDOWN, -1.0, "UNIT_SECONDS", 18.0]}
+const HIGH_GROUND_LEVELS := [HIGH_GROUND, 2.5, "%"]
+const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.3, "UNIT_SECONDS", 3.2]
 ## Percent of speed each further copy of the grip adds, and the most copies there may be.
-const PACE_STEP := 8.0
-const MOST_GRIPS := 11
+const PACE_STEP := 4.0
+const MOST_GRIPS := 21
 
 const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)

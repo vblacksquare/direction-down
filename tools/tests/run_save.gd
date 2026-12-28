@@ -251,7 +251,7 @@ func _check_files() -> void:
 		_store(_path, junk)
 		_check("junk is broken (%s)" % junk.left(12), RunSave.load_file(_path).error, "broken")
 	var next := good.duplicate(true)
-	next.version = 2
+	next.version = RunSave.VERSION + 1
 	_check("another version is said so", _load(next).error, "version")
 	# [what, path into the save, the value put there]
 	for bad: Array in [["a negative gold", ["players", "Anna", "gold"], -1], ["a text for health", ["players", "Anna", "hp"], "full"],

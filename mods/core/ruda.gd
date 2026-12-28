@@ -49,7 +49,7 @@ const REACH_UP := 16.0
 ## Per second, the second a share of her full mana, percent.
 const BEAM_DAMAGE := 50.0
 ## What a level adds to the first of them.
-const BEAM_STEP := 6.0
+const BEAM_STEP := 3.0
 const BEAM_SHARE := 20.0
 const BEAM_MANA := 12.0
 const BEAM_REACH := 30.0
@@ -77,10 +77,10 @@ const HOARD_SEEN := 6
 ## point of hoarded mana make it, and where it ends.
 const FIELD := 9.0
 const FIELD_SLOW := 50.0
-const FIELD_LEVEL := 0.5
+const FIELD_LEVEL := 0.25
 const FIELD_STEP := 0.01
 const FIELD_END := 15.0
-const MOST_FIELD := 9
+const MOST_FIELD := 17
 
 const SEA_RADIUS := 18.0
 const SEA_TIME := 15.0
@@ -94,19 +94,20 @@ const PYRE := 12
 const FRONT_STEPS := 7
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
-## ability and its card share them. "burn": how strong the burning is that the fire leaves, percent.
+## ability and its card share them. A step is half a level (StatLevels.points). "burn": how strong the burning is that
+## the fire leaves, percent.
 ## A step of 0: no level raises it, it would be worth too little (docs/rebalance/heroes.md).
 const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, BEAM_STEP * BEAM_PULSE], "reach": [BEAM_REACH, 0.0, "UNIT_METRES"]}
-const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 2.0], "burn": [20.0, 4.0, "%"], "radius": [FIRE_RADIUS, 4.0, "UNIT_METRES", 18.0],
-	"cooldown": [FIRE_COOLDOWN, -0.25, "UNIT_SECONDS", 2.75]}
-const SEA_LEVELS := {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"], "burn": [80.0, 10.0, "%"],
-	"time": [SEA_TIME, 1.5, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -3.0, "UNIT_SECONDS", 27.0]}
-const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 1.5, "%", 17.5]
+const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 1.0], "burn": [20.0, 2.0, "%"], "radius": [FIRE_RADIUS, 2.0, "UNIT_METRES", 18.0],
+	"cooldown": [FIRE_COOLDOWN, -0.125, "UNIT_SECONDS", 2.75]}
+const SEA_LEVELS := {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"], "burn": [80.0, 5.0, "%"],
+	"time": [SEA_TIME, 0.75, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -1.5, "UNIT_SECONDS", 27.0]}
+const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 0.75, "%", 17.5]
 const DEFILED_TIME_LEVELS := [DEFILED_TIME, 0.0, "UNIT_SECONDS"]
 const HOARD_LEVELS := [HOARD, 0.0]
 ## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
-const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.4, "flight_climb": 0.0}
-const MOST_FLIGHT := 11
+const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.3, "move_speed": 0.2, "flight_climb": 0.0}
+const MOST_FLIGHT := 21
 
 ## How she is carried in the air (CharacterDef.lean), how her body answers going, stopping and turning with the "sway_"
 ## clips of her model (CharacterDef.sway) and how her cloak hangs (CharacterDef.swings).

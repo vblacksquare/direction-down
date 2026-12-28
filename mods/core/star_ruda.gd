@@ -54,19 +54,19 @@ func _below(t: Trigger, radius: float) -> Array[Dictionary]:
 func _beam() -> void:
 	var stream := {"weapon": null, "attack": true, "hold": true, "armed": false, "animation": "ruda_channel", "sound": "", "color": BLOOD}
 	# A narrow spray that hits everyone in it.
-	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.4], "range": [12.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
+	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.2], "range": [12.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
 		stream.merged({"mana_cost": 1.8, "use": _beam_scatter}))
 	# It stays where she leaves it and goes on by itself.
-	Star.ability("ruda_beam", "beam_anchor", {"shot": [3.0, 0.25], "range": [20.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.5, "UNIT_SECONDS", 12.0],
+	Star.ability("ruda_beam", "beam_anchor", {"shot": [3.0, 0.125], "range": [20.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.25, "UNIT_SECONDS", 12.0],
 		"count": [3.0, 0.0], "cooldown": [1.4, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 14.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_anchor}))
 	# Two arteries turn round her like the hands of a clock.
-	Star.ability("ruda_beam", "beam_orbit", {"damage": [22.0, 1.5], "range": [5.5, 0.0, "UNIT_METRES"], "count": [4.0, 0.0, "#"], "time": [4.0, 0.25, "UNIT_SECONDS", 6.0],
+	Star.ability("ruda_beam", "beam_orbit", {"damage": [22.0, 0.75], "range": [5.5, 0.0, "UNIT_METRES"], "count": [4.0, 0.0, "#"], "time": [4.0, 0.125, "UNIT_SECONDS", 6.0],
 		"cooldown": [4.0, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 24.0, "animation": "ruda_burst", "sound": "ruda_fire", "use": _beam_orbit}))
 	# It rains out of nothing where she looks.
-	Star.ability("ruda_beam", "beam_rain", {"damage": [9.0, 0.6], "radius": [3.0, 0.6, "UNIT_METRES", 7.0], "range": [40.0, 0.0, "UNIT_METRES"],
+	Star.ability("ruda_beam", "beam_rain", {"damage": [9.0, 0.3], "radius": [3.0, 0.3, "UNIT_METRES", 7.0], "range": [40.0, 0.0, "UNIT_METRES"],
 		"cooldown": [0.25, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 3.0, "use": _beam_rain}))
 	# All of it in one thrust through everybody.
-	Star.ability("ruda_beam", "beam_lance", {"damage": [Ruda.BEAM_DAMAGE, 4.0], "range": [45.0, 0.0, "UNIT_METRES"], "cooldown": [0.95, 0.0, "UNIT_SECONDS"]},
+	Star.ability("ruda_beam", "beam_lance", {"damage": [Ruda.BEAM_DAMAGE, 2.0], "range": [45.0, 0.0, "UNIT_METRES"], "cooldown": [0.95, 0.0, "UNIT_SECONDS"]},
 		stream.merged({"mana_cost": 11.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_lance, "impact": {"push": 4.0, "force": "heavy"}}))
 
 
@@ -150,20 +150,20 @@ func _beam_lance(t: Trigger) -> void:
 
 func _fire() -> void:
 	# From above, where she looks.
-	Star.ability("ruda_fire", "fire_meteor", {"damage": [30.0, 4.0], "radius": [5.0, 1.0, "UNIT_METRES", 9.0], "power": [40.0, 10.0, "%"],
-		"cooldown": [4.5, -0.2, "UNIT_SECONDS", 2.7]}, {"reach": 45.0, "use": _fire_meteor, "play": _call})
+	Star.ability("ruda_fire", "fire_meteor", {"damage": [30.0, 2.0], "radius": [5.0, 0.5, "UNIT_METRES", 9.0], "power": [40.0, 5.0, "%"],
+		"cooldown": [4.5, -0.1, "UNIT_SECONDS", 2.7]}, {"reach": 45.0, "use": _fire_meteor, "play": _call})
 	# It creeps over the ground from one to the next.
-	Star.ability("ruda_fire", "fire_snake", {"shot": [5.0, 0.6], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [11.0, 0.0, "UNIT_METRES_PER_SECOND"], "power": [25.0, 0.0, "%"],
+	Star.ability("ruda_fire", "fire_snake", {"shot": [5.0, 0.3], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [11.0, 0.0, "UNIT_METRES_PER_SECOND"], "power": [25.0, 0.0, "%"],
 		"cooldown": [5.0, 0.0, "UNIT_SECONDS"]}, {"use": _fire_snake, "play": _call})
 	# Embers that wait in the ground.
-	Star.ability("ruda_fire", "fire_mines", {"blast": [12.0, 1.5], "radius": [3.0, 0.5, "UNIT_METRES", 5.0], "count": [3.0, 0.34, "#", 6.0], "power": [20.0, 0.0, "%"],
-		"cooldown": [3.75, -0.15, "UNIT_SECONDS", 2.2]}, {"reach": 35.0, "use": _fire_mines, "play": _call})
+	Star.ability("ruda_fire", "fire_mines", {"blast": [12.0, 0.75], "radius": [3.0, 0.25, "UNIT_METRES", 5.0], "count": [3.0, 0.17, "#", 6.0], "power": [20.0, 0.0, "%"],
+		"cooldown": [3.75, -0.075, "UNIT_SECONDS", 2.2]}, {"reach": 35.0, "use": _fire_mines, "play": _call})
 	# A ring of fire that goes where she goes.
-	Star.ability("ruda_fire", "fire_shield", {"shot": [2.5, 0.3], "radius": [5.0, 1.5, "UNIT_METRES", 9.0], "time": [4.5, 0.3, "UNIT_SECONDS", 7.0], "barrier": [18.0, 4.0], "power": [10.0, 0.0, "%"],
-		"cooldown": [7.0, -0.25, "UNIT_SECONDS", 4.5]}, {"use": _fire_shield, "play": _call})
+	Star.ability("ruda_fire", "fire_shield", {"shot": [2.5, 0.15], "radius": [5.0, 0.75, "UNIT_METRES", 9.0], "time": [4.5, 0.15, "UNIT_SECONDS", 7.0], "barrier": [18.0, 2.0], "power": [10.0, 0.0, "%"],
+		"cooldown": [7.0, -0.125, "UNIT_SECONDS", 4.5]}, {"use": _fire_shield, "play": _call})
 	# Small ones that know the way.
-	Star.ability("ruda_fire", "fire_spirits", {"damage": [15.0, 1.5], "count": [6.0, 0.67, "#", 14.0], "range": [28.0, 0.0, "UNIT_METRES"], "power": [25.0, 0.0, "%"],
-		"cooldown": [3.5, -0.15, "UNIT_SECONDS", 2.0]}, {"use": _fire_spirits, "play": _call})
+	Star.ability("ruda_fire", "fire_spirits", {"damage": [15.0, 0.75], "count": [6.0, 0.335, "#", 14.0], "range": [28.0, 0.0, "UNIT_METRES"], "power": [25.0, 0.0, "%"],
+		"cooldown": [3.5, -0.075, "UNIT_SECONDS", 2.0]}, {"use": _fire_spirits, "play": _call})
 
 
 ## Fire is called out of the ground, the same for all of them.
@@ -252,21 +252,21 @@ func _fire_spirits(t: Trigger) -> void:
 
 func _sea() -> void:
 	# It goes with her.
-	Star.ability("ruda_sea", "sea_tide", {"shot": [10.0, 0.8], "radius": [12.0, 0.0, "UNIT_METRES"], "time": [12.0, 1.0, "UNIT_SECONDS", 20.0],
-		"cooldown": [40.0, -2.5, "UNIT_SECONDS", 24.0]}, {"color": VEIN, "use": _sea_tide, "play": _open})
+	Star.ability("ruda_sea", "sea_tide", {"shot": [10.0, 0.4], "radius": [12.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.5, "UNIT_SECONDS", 20.0],
+		"cooldown": [40.0, -1.25, "UNIT_SECONDS", 24.0]}, {"color": VEIN, "use": _sea_tide, "play": _open})
 	# A heart is left in the ground, and every beat of it is felt.
-	Star.ability("ruda_sea", "sea_heart", {"damage": [16.0, 2.0], "radius": [15.0, 0.0, "UNIT_METRES"], "heal": [4.0, 2.0], "time": [12.0, 1.0, "UNIT_SECONDS", 20.0],
-		"cooldown": [40.0, -2.5, "UNIT_SECONDS", 24.0]}, {"color": BLOOD, "use": _sea_heart, "play": _open})
+	Star.ability("ruda_sea", "sea_heart", {"damage": [16.0, 1.0], "radius": [15.0, 0.0, "UNIT_METRES"], "heal": [4.0, 1.0], "time": [12.0, 0.5, "UNIT_SECONDS", 20.0],
+		"cooldown": [40.0, -1.25, "UNIT_SECONDS", 24.0]}, {"color": BLOOD, "use": _sea_heart, "play": _open})
 	# While it runs blows on her are weaker, and part of her health comes back at the end.
 	Star.ability("ruda_sea", "sea_rebirth", {"time": [8.0, 0.0, "UNIT_SECONDS"], "share": [40.0, 0.0, "%"], "less": [REBIRTH_LESS, 0.0, "%"],
-		"heal": [40.0, 15.0, "%", 100.0], "blast": [180.0, 24.0], "radius": [10.0, 0.0, "UNIT_METRES"],
-		"cooldown": [50.0, -2.5, "UNIT_SECONDS", 34.0]}, {"color": BLOOD, "use": _sea_rebirth, "play": _open}, {"triggers": {"guard": _rebirth_guard}})
+		"heal": [40.0, 7.5, "%", 100.0], "blast": [180.0, 12.0], "radius": [10.0, 0.0, "UNIT_METRES"],
+		"cooldown": [50.0, -1.25, "UNIT_SECONDS", 34.0]}, {"color": BLOOD, "use": _sea_rebirth, "play": _open}, {"triggers": {"guard": _rebirth_guard}})
 	# Whatever is defiled gives its blood up at once.
-	Star.ability("ruda_sea", "sea_harvest", {"damage": [45.0, 4.0], "range": [35.0, 0.0, "UNIT_METRES"], "heal": [3.0, 2.0], "mana": [3.0, 1.5],
-		"cooldown": [24.0, -1.2, "UNIT_SECONDS", 15.0]}, {"color": VEIN, "use": _sea_harvest, "play": _open})
+	Star.ability("ruda_sea", "sea_harvest", {"damage": [45.0, 2.0], "range": [35.0, 0.0, "UNIT_METRES"], "heal": [3.0, 1.0], "mana": [3.0, 0.75],
+		"cooldown": [24.0, -0.6, "UNIT_SECONDS", 15.0]}, {"color": VEIN, "use": _sea_harvest, "play": _open})
 	# The light goes out, and it burns from above.
-	Star.ability("ruda_sea", "sea_eclipse", {"damage": [12.0, 1.5], "range": [28.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.5, "UNIT_SECONDS", 12.0], "power": [20.0, 0.0, "%"],
-		"cooldown": [42.0, -2.5, "UNIT_SECONDS", 26.0]}, {"color": FIRE, "use": _sea_eclipse, "play": _open})
+	Star.ability("ruda_sea", "sea_eclipse", {"damage": [12.0, 0.75], "range": [28.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.25, "UNIT_SECONDS", 12.0], "power": [20.0, 0.0, "%"],
+		"cooldown": [42.0, -1.25, "UNIT_SECONDS", 26.0]}, {"color": FIRE, "use": _sea_eclipse, "play": _open})
 
 
 func _open(p: Player) -> void:
@@ -353,20 +353,20 @@ func _levitation() -> void:
 	var most := {"max_copies": Ruda.MOST_FLIGHT}
 	var flight := {"flight": 1.0, "mana_regen": Ruda.MANA_REGEN}
 	# Crouch, and she comes down like a stone out of the sky.
-	Star.passive("ruda_levitation", "lev_comet", {"damage": [16.0, 5.0], "radius": [5.0, 1.5, "UNIT_METRES", 9.0], "power": [50.0, 0.0, "%"]},
-		most.merged({"stats": flight.merged({"flight_sink": 20.0}), "growth": step, "triggers": {"tick": _lev_comet}}))
+	Star.passive("ruda_levitation", "lev_comet", {"damage": [16.0, 2.5], "radius": [5.0, 0.75, "UNIT_METRES", 9.0], "power": [50.0, 0.0, "%"]},
+		most.merged({"stats": flight.merged({"flight_sink": 20.0}), "growth": step.merged({"flight_sink": 10.0}), "triggers": {"tick": _lev_comet}}))
 	# High up she is a storm.
-	Star.passive("ruda_levitation", "lev_storm", {"height": [6.0, 0.0, "UNIT_METRES"], "damage": [9.0, 1.5], "radius": [14.0, 0.0, "UNIT_METRES"]},
+	Star.passive("ruda_levitation", "lev_storm", {"height": [6.0, 0.0, "UNIT_METRES"], "damage": [9.0, 0.75], "radius": [14.0, 0.0, "UNIT_METRES"]},
 		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_storm}}))
 	# Never higher than a man, but nobody is faster.
-	Star.passive("ruda_levitation", "lev_ground", {"speed": [55.0, 7.0, "%"], "share": [40.0, 5.0, "%"], "height": [2.0, 0.0, "UNIT_METRES"]},
+	Star.passive("ruda_levitation", "lev_ground", {"speed": [55.0, 3.5, "%"], "share": [40.0, 2.5, "%"], "height": [2.0, 0.0, "UNIT_METRES"]},
 		most.merged({"stats": flight.merged({"flight_ceiling": 2.0 - Ruda.BODY.flight_ceiling, "flight_over_land": -1.0, "move_speed_pct": 55.0, "damage_pct": 40.0}),
-			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "flight_over_land": 0.0, "mana_regen": 0.6, "move_speed_pct": 7.0, "damage_pct": 5.0}}))
+			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "flight_over_land": 0.0, "mana_regen": 0.3, "move_speed_pct": 3.5, "damage_pct": 2.5}}))
 	# On and on without a stop, faster and faster, and whom she passes is cut.
-	Star.passive("ruda_levitation", "lev_wings", {"speed": [50.0, 10.0, "%", 130.0], "damage": [8.0, 2.5]},
+	Star.passive("ruda_levitation", "lev_wings", {"speed": [50.0, 5.0, "%", 130.0], "damage": [8.0, 1.25]},
 		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_wings}}))
 	# Hung on one point of the sky she is hard to reach and hits hard.
-	Star.passive("ruda_levitation", "lev_anchor", {"share": [35.0, 12.0, "%"], "barrier": [4.0, 1.5], "haste": [30.0, 12.0, "%"]},
+	Star.passive("ruda_levitation", "lev_anchor", {"share": [35.0, 6.0, "%"], "barrier": [4.0, 0.75], "haste": [30.0, 6.0, "%"]},
 		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_anchor}}))
 
 
@@ -428,15 +428,15 @@ func _lev_anchor(t: Trigger) -> void:
 
 func _defilement() -> void:
 	# Full to the brim they burst.
-	Star.passive("ruda_defilement", "def_brittle", {"count": [Ruda.DEFILED_STACKS, 0.0], "damage": [90.0, 8.0], "radius": [4.0, 0.75, "UNIT_METRES", 7.0]}, {})
+	Star.passive("ruda_defilement", "def_brittle", {"count": [Ruda.DEFILED_STACKS, 0.0], "damage": [90.0, 4.0], "radius": [4.0, 0.375, "UNIT_METRES", 7.0]}, {})
 	# One blood in all of them: what one feels, all do.
-	Star.passive("ruda_defilement", "def_link", {"share": [100.0, 8.0, "%", 150.0], "radius": [12.0, 0.0, "UNIT_METRES"], "count": [6.0, 0.0]}, {"triggers": {"hit": _link_hit}})
+	Star.passive("ruda_defilement", "def_link", {"share": [100.0, 4.0, "%", 150.0], "radius": [12.0, 0.0, "UNIT_METRES"], "count": [6.0, 0.0]}, {"triggers": {"hit": _link_hit}})
 	# Set on fire, it boils over.
-	Star.passive("ruda_defilement", "def_boil", {"damage": [28.0, 3.5], "delay": [1.5, 0.0, "UNIT_SECONDS"]}, {})
+	Star.passive("ruda_defilement", "def_boil", {"damage": [28.0, 1.75], "delay": [1.5, 0.0, "UNIT_SECONDS"]}, {})
 	# It goes to their heads: they fall on their own.
-	Star.passive("ruda_defilement", "def_rage", {"stacks": [2.0, 0.0], "time": [10.0, 1.0, "UNIT_SECONDS", 15.0], "count": [3.0, 0.0]}, {})
+	Star.passive("ruda_defilement", "def_rage", {"stacks": [2.0, 0.0], "time": [10.0, 0.5, "UNIT_SECONDS", 15.0], "count": [3.0, 0.0]}, {})
 	# Blood wants to be together.
-	Star.passive("ruda_defilement", "def_pull", {"radius": [10.0, 0.0, "UNIT_METRES"], "damage": [50.0, 6.0]}, {})
+	Star.passive("ruda_defilement", "def_pull", {"radius": [10.0, 0.0, "UNIT_METRES"], "damage": [50.0, 3.0]}, {})
 	api.on("effect.apply", _on_effect, 101)
 
 
@@ -504,16 +504,16 @@ func _on_effect(ctx: Dictionary) -> void:
 func _hoard() -> void:
 	api.item({"id": "star_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_health": 1.0}})
 	# Life in place of mana.
-	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.5], "heal": [15.0, 0.0]}, {"triggers": {"kill": _hoard_life}})
+	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.25], "heal": [15.0, 0.0]}, {"triggers": {"kill": _hoard_life}})
 	# Nothing is kept: the next spell takes it all.
-	Star.passive("ruda_hoard", "hoard_spend", {"share": [100.0, 12.0, "%"], "count": [10.0, 0.0]},
+	Star.passive("ruda_hoard", "hoard_spend", {"share": [100.0, 6.0, "%"], "count": [10.0, 0.0]},
 		{"triggers": {"kill": _hoard_spend, "ability": _spend_spell, "damage_bonus": _spend_bonus}})
 	# What is left of them flies at the next.
-	Star.passive("ruda_hoard", "hoard_shard", {"damage": [28.0, 7.0], "count": [2.0, 0.25, "#", 5.0], "radius": [16.0, 0.0, "UNIT_METRES"]}, {"triggers": {"kill": _hoard_shard}})
+	Star.passive("ruda_hoard", "hoard_shard", {"damage": [28.0, 3.5], "count": [2.0, 0.125, "#", 5.0], "radius": [16.0, 0.0, "UNIT_METRES"]}, {"triggers": {"kill": _hoard_shard}})
 	# They get up again and are hers.
-	Star.passive("ruda_hoard", "hoard_servants", {"chance": [30.0, 3.0, "%", 60.0], "time": [12.0, 1.0, "UNIT_SECONDS", 22.0], "count": [4.0, 0.0]}, {"triggers": {"kill": _hoard_servants}})
+	Star.passive("ruda_hoard", "hoard_servants", {"chance": [30.0, 1.5, "%", 60.0], "time": [12.0, 0.5, "UNIT_SECONDS", 22.0], "count": [4.0, 0.0]}, {"triggers": {"kill": _hoard_servants}})
 	# Blood is worth something.
-	Star.passive("ruda_hoard", "hoard_gold", {"gold": [1.0, 0.2]},
+	Star.passive("ruda_hoard", "hoard_gold", {"gold": [1.0, 0.1]},
 		{"triggers": {"kill": _hoard_gold}, "gold_values": ["gold"]})
 
 
@@ -586,16 +586,16 @@ func _field() -> void:
 	var wide := {"stats": {ProjectileWorld.FIELD: Ruda.FIELD}, "growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL}}
 	var radius := [Ruda.FIELD, Ruda.FIELD_LEVEL, "UNIT_METRES", Ruda.FIELD_END]
 	# What was meant for her finds the one who sent it.
-	Star.passive("ruda_field", "field_return", {"radius": radius, "delay": [2.0, 0.0, "UNIT_SECONDS"], "damage": [60.0, 8.0]},
+	Star.passive("ruda_field", "field_return", {"radius": radius, "delay": [2.0, 0.0, "UNIT_SECONDS"], "damage": [60.0, 4.0]},
 		wide.merged({"triggers": {"tick": _field_return}}))
 	# It holds the enemies rather than their shots.
-	Star.passive("ruda_field", "field_mire", {"radius": radius, "less": [25.0, 0.0, "%"], "slow": [20.0, 0.0, "%"], "damage": [5.0, 1.2]},
+	Star.passive("ruda_field", "field_mire", {"radius": radius, "less": [25.0, 0.0, "%"], "slow": [20.0, 0.0, "%"], "damage": [5.0, 0.6]},
 		{"stats": wide.stats.merged({ProjectileWorld.FIELD_SLOW: 25.0 - Ruda.FIELD_SLOW}), "growth": wide.growth.merged({ProjectileWorld.FIELD_SLOW: 0.0}), "triggers": {"tick": _field_mire}})
 	# Whatever flies into it pays.
-	Star.passive("ruda_field", "field_tithe", {"radius": radius, "mana": [6.0, 1.5], "barrier": [15.0, 2.5]},
+	Star.passive("ruda_field", "field_tithe", {"radius": radius, "mana": [6.0, 0.75], "barrier": [15.0, 1.25]},
 		wide.merged({"triggers": {"tick": _field_tithe}}))
 	# The limit: nothing gets any nearer, and it bursts.
-	Star.passive("ruda_field", "field_limit", {"radius": radius, "delay": [7.0, 0.0, "UNIT_SECONDS"], "damage": [30.0, 6.0]},
+	Star.passive("ruda_field", "field_limit", {"radius": radius, "delay": [7.0, 0.0, "UNIT_SECONDS"], "damage": [30.0, 3.0]},
 		wide.merged({"triggers": {"tick": _field_limit}}))
 	# Small, and next to nothing moves in it.
 	Star.passive("ruda_field", "field_close", {"radius": [5.0, Ruda.FIELD_LEVEL, "UNIT_METRES", 9.0], "slow": [90.0, 0.0, "%"]},
