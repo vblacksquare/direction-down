@@ -774,6 +774,7 @@ func _champion(given: Dictionary) -> Dictionary:
 		slot = world.director.put(def.id, purse.place(player, str(given.get("side", "any")), _number(given.get("distance"), 0.0)))
 		if slot < 0:
 			return {"error": "the map is full"}
+		Purse.of_the_crowd(world, slot)
 	purse.money -= price
 	var one := champions.name_it(slot, name, clampi(int(_number(given.get("get_away"), 1.0)), 0, 2))
 	memory.settle(name)

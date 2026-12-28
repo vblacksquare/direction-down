@@ -14,8 +14,9 @@ extends RefCounted
 ## Hooks: "director.rate" (ctx.rate), "director.wave" (ctx.wave, ctx.credits), "director.spawn" (ctx.enemy, ctx.elite,
 ## ctx.position, ctx.items, ctx.hp_mult, ctx.cancel), "level.fauna" (ctx.weights, once a level).
 
-## The most and the least the kill of one the waves sent pays, as a share of its plain gold (wave_pay).
-const PAY_MOST := 1.5
+## The most and the least the kill of one the waves sent pays, as a share of its plain gold (wave_pay). The most leaves
+## room for what eight heroes share out in the first wave (2.9).
+const PAY_MOST := 3.0
 const PAY_LEAST := 0.25
 
 var world: World

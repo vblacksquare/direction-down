@@ -117,7 +117,7 @@ Elites and the boss are large but rare; they were not the cause.
 - **No gold follows the difficulty.** Kills, containers, camps, cards and altars pay the same on every planet.
 - **Gold follows the threat, not the number of bodies.** A kill of an enemy the waves or an alarm sent pays the enemy's
   gold ÷ crowd. The crowd is the size of the waves now × the square root of the dial `spawn_rate` × (1 + 0.25 (n − 1))
-  ÷ n for n living heroes: 1 for a lone hero on normal in a planet's first wave. Such a kill pays at most 1.5 times and
+  ÷ n for n living heroes: 1 for a lone hero on normal in a planet's first wave. Such a kill pays at most 3 times and
   at least a quarter of the plain gold. The square root is there because not all of a bigger crowd falls.
 - **Everything else pays its plain gold:** bosses and mini-bosses, camp cores and guards, altar guards, and whatever a
   boss or an event brings. What a split elite leaves pays as the elite did.
@@ -427,7 +427,7 @@ every chest of the run. On planets of 6 minutes all five give 51 to 57. A planet
 16. Clearing out all 36 is out of reach for a solo hero, so there is now always something left to choose.
 17. Bosses and camps pay plain gold while the waves' kills pay by the crowd, so late in a planet they are the big lumps.
     The richest minute opens three or four chests. If that is too much, lower the outpost's and the boss's `gold`.
-18. The most a kill pays (1.5 times) bites in the first waves of a group of four, whose share would be 2.3: they afford
-    13 chests each on planet 1 of 8 minutes against 14 without the limit (11 against 12 on planets of 6).
+18. A kill pays at most 3 times its gold, which leaves a group its whole share (four heroes 2.3, eight 2.9). The table of
+    groups was counted with a limit of 1.5: without it four heroes afford about one chest more each on planets 1 and 2.
 19. A hero who kills all of a mindless crowd affords up to 28 of 36 chests on planet 5 of 8 minutes.
 20. Planets of 6 minutes give a solo hero 15 chests from the third planet on, and 13 in endless rounds from planet 10.

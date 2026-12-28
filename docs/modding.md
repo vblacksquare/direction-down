@@ -956,7 +956,7 @@ An object may cost it: `api.map_object({..., "cost": 9.0, "currency": "echo"})`.
 
 A price is set for a planet (since API 1.32). It does not follow the difficulty, and neither does any gold the game
 pays. Every planet a run has left behind adds `price_per_planet` of it (0.35: 1, 1.35, 1.7, 2.05, 2.4 times on the
-first five planets), and from the sixth on the whole also grows by a quarter of the rule a planet (about 3.0, 4.2 on
+first five planets), and from the sixth on the whole also grows by a quarter of the rule a planet (about 3.0, 4.4 on
 the eighth, 6.0 on the tenth, 17.7 on the twentieth), the same from landing to leaving; a mode without a journey stays
 at 1. An object with a
 `price_difficulty` above 0 grows by the difficulty to that power instead and takes no step
@@ -4338,7 +4338,7 @@ console's stay. A value outside the limits is kept within them.
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
-| `kill_gold_crowd_power` | 1 | 0-3 | The gold for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 1.5 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The gold for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
 | `price_per_planet` | 0.35 | 0-10 | Prices of each planet of a run are higher by this share of the first's than the one before, and from the sixth planet on they also grow by a quarter of it a planet on top; 0: the same on every planet (since API 1.32) |
 | `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys on a planet; 0: not at all (since API 1.30) |
 | `gold_to_xp` | 0.5 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
