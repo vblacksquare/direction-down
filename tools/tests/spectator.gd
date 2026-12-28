@@ -30,8 +30,6 @@ func _ready() -> void:
 	_world.setup_server(1)
 	# Ticked by hand.
 	_world.set_physics_process(false)
-	# Amounts are checked against the whole of what is paid.
-	Dials.set_rule("gold_income", 1.0, "console")
 
 
 func _physics_process(_delta: float) -> void:

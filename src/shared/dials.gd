@@ -100,9 +100,6 @@ const RULES := {
 	"gold_to_xp": [0.5, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],
 	# Gold for a kill is the enemy's gold times difficulty to this power (0: the same all run).
 	"kill_gold_exponent": [0.0, 0.0, 3.0],
-	# What kills, containers, camps and altars pay, times this, and times the dial "gold" on top
-	# (docs/rebalance/pace.md). Gold that a card or a mod hands to a player directly is not touched.
-	"gold_income": [1.1, 0.0, 100.0],
 	# A kill pays less the more enemies the director sends for each hero (Director.crowd): the gold is divided by that
 	# number to this power, so that gold follows the threat and larger waves do not bring a flood of it; 0: not divided.
 	"kill_gold_crowd_power": [1.0, 0.0, 3.0],

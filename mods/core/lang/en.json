@@ -1685,7 +1685,6 @@
 	"RULE_XP_OVER_SHARE": "the share of a kill's experience that counts beyond that",
 	"RULE_XP_SPLIT": "how a kill's experience is divided in a group (0 whole to each, 1 evenly)",
 	"RULE_KILL_GOLD_EXPONENT": "the power to which difficulty multiplies kill gold",
-	"RULE_GOLD_INCOME": "what kills, containers, camps and altars pay in gold (times)",
 	"RULE_KILL_GOLD_CROWD_POWER": "how much less a kill pays as more enemies come (0: the same)",
 	"RULE_PRICE_GROWTH_SCALE": "how much dearer chests get with each one a player has bought on the planet (times)",
 	"RULE_PRICE_PER_PLANET": "how much dearer things get with each planet of a run",

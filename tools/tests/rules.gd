@@ -234,7 +234,6 @@ func _check_game() -> void:
 	# Gold.
 	_world.difficulty = 4.0
 	_world.set_rule("kill_gold_exponent", 0.5)
-	_world.set_rule("gold_income", 1.0)
 	_a.gold = 0.0
 	_b.gold = 0.0
 	var double := func(ctx: Dictionary) -> void: ctx.amount *= 2.0

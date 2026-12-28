@@ -23,7 +23,7 @@ bad joke. In weights out of 100:
 
 A chest costs 39.2 gold on average, was 36.5, and holds 2.09 units, was 1.91: 19 gold a unit. Those are prices of the
 first planet before anything is bought: each planet left behind adds 35% of them, and each chest the player has bought on
-the planet 10% ([pace.md](pace.md)). The growth of the enemies stays as it is there.
+the planet 12% ([pace.md](pace.md)). The growth of the enemies stays as it is there.
 
 ## Every other source
 

@@ -16,9 +16,8 @@ the same day; what follows is the state after both.
 | Merciless: growth of the threat, enemy damage | 1.7, 2.0 | 1.35, 1.5 |
 | Power of the difficulty in prices and in the gold paid | 1.25 (chests 0.5), kills 1 | none |
 | Prices of each planet of the run | grew with the difficulty | set on landing: +35% a planet, faster after planet 5 |
-| A chest's price per chest the player has bought | +5%, counted over the run | +10%, counted on the planet |
+| A chest's price per chest the player has bought | +5%, counted over the run | +12%, counted on the planet |
 | Gold for a kill | enemy's × difficulty | enemy's ÷ crowd for what the waves send, plain for the rest |
-| What kills, containers, camps and altars pay, times | 1 | 1.1 (`gold_income`) |
 | Gold a card pays, keeps or asks for | grew with the difficulty | the planet's step |
 | Leftover gold into experience | ÷ difficulty × 0.3 | ÷ the planet's step × 0.5 |
 | Chests for each player after the first | none | +60% of 36 |
@@ -111,7 +110,7 @@ Elites and the boss are large but rare; they were not the cause.
 
 ### The rule
 
-- **A price is set for a planet.** `price = base × step × (1 + 0.1 × chests this player bought on this planet)`, where
+- **A price is set for a planet.** `price = base × step × (1 + 0.12 × chests this player bought on this planet)`, where
   `step` is `1 + 0.35 (planet − 1)` on planets 1 to 5 and from planet 6 that times `1 + 0.0875 (planet − 5)` (a quarter
   of the rule a planet: 3.0 on planet 6, 6.0 on planet 10, 17.7 on planet 20). The terminal and the altar of chance take
   the same step and 4.4% a chest. It does not follow the difficulty. The count starts again on every planet.
@@ -122,7 +121,8 @@ Elites and the boss are large but rare; they were not the cause.
   at least a quarter of the plain gold. The square root is there because not all of a bigger crowd falls.
 - **Everything else pays its plain gold:** bosses and mini-bosses, camp cores and guards, altar guards, and whatever a
   boss or an event brings. What a split elite leaves pays as the elite did.
-- What kills, containers, camps and altars pay is times 1.1 (`gold_income`).
+- The game adds no multiplier of its own (the dial `gold` stays for modifiers and mods). An earlier version paid
+  everything 1.1 times; with bosses and camps in full that is not needed.
 - How many enemies come and how strong they are has not changed.
 
 A mode without a journey has no planet step, whatever its levels count. A mod can ask for the old growth again
@@ -137,20 +137,20 @@ A solo hero who kills what comes, the mean of the ten planets' fauna, camps in m
 |---|---|---|---|---|---|---|---|---|---|
 | 1, 8 minutes | 0.6.0 | 87 | 209 | 482 | 303 | 636 | 994 | 544 | 617 |
 | 1, 8 minutes | morning | 86 | 207 | 474 | 298 | 619 | 957 | 531 | 602 |
-| 1, 8 minutes | now | 88 | 181 | 350 | 171 | 338 | 482 | 182 | 183 |
+| 1, 8 minutes | now | 80 | 164 | 318 | 156 | 307 | 438 | 166 | 166 |
 | 3, 8 minutes | 0.6.0 | 631 | 1608 | 2810 | 2297 | 3659 | 5049 | 3640 | 4056 |
 | 3, 8 minutes | morning | 516 | 1490 | 2576 | 2164 | 3395 | 4604 | 3486 | 3895 |
-| 3, 8 minutes | now | 117 | 312 | 480 | 330 | 498 | 644 | 357 | 365 |
+| 3, 8 minutes | now | 106 | 284 | 437 | 300 | 453 | 585 | 324 | 332 |
 | 1, 6 minutes | 0.6.0 | 105 | 230 | 506 | 756 | 668 | 511 | | |
 | 1, 6 minutes | morning | 104 | 227 | 496 | 734 | 647 | 496 | | |
-| 1, 6 minutes | now | 106 | 199 | 368 | 485 | 356 | 204 | | |
+| 1, 6 minutes | now | 96 | 181 | 335 | 441 | 324 | 185 | | |
 | 3, 6 minutes | 0.6.0 | 570 | 1286 | 2272 | 3287 | 2971 | 2540 | | |
 | 3, 6 minutes | morning | 460 | 1170 | 2066 | 2955 | 2732 | 2385 | | |
-| 3, 6 minutes | now | 126 | 295 | 463 | 608 | 481 | 330 | | |
+| 3, 6 minutes | now | 114 | 268 | 421 | 553 | 437 | 300 | | |
 
 The richest ordinary minute now brings 1.4 to 1.8 of what minutes 2 and 3 bring on average (before 1.6 to 2.9); it is
-the minute of the outpost. The largest single lumps are the boss's 242 at the end, the outpost (about 300 with its
-guards and core, 77 of it for clearing), a nest (about 160) and the storm mother (99).
+the minute of the outpost. The largest single lumps are the outpost (about 270 with its guards and core, 70 of it for
+clearing), the boss's 220 at the end, a nest (about 145) and the storm mother (90).
 
 ### Chests
 
@@ -161,23 +161,24 @@ rare one 200. 15% of the income goes elsewhere.
 |---|---|---|---|---|---|
 | By the middle, 8 minutes: 0.6.0 | 15 | 13 | 15 | 17 | 20 |
 | By the middle, 8 minutes: morning | 14 | 8 | 8 | 8 | 9 |
-| By the middle, 8 minutes: now | 11 | 10 | 10 | 11 | 11 |
+| By the middle, 8 minutes: now | 10 | 9 | 9 | 10 | 10 |
 | By the end, 8 minutes: 0.6.0 | 36 | 36 | 36 | 36 | 36 |
 | By the end, 8 minutes: morning | 34 | 25 | 24 | 25 | 26 |
-| By the end, 8 minutes: now | 22 | 21 | 21 | 21 | 22 |
-| By the middle, 6 minutes: now | 10 | 8 | 8 | 8 | 8 |
+| By the end, 8 minutes: now | 20 | 18 | 18 | 19 | 19 |
+| By the middle, 6 minutes: now | 8 | 7 | 7 | 7 | 7 |
 | By the end, 6 minutes: 0.6.0 | 32 | 29 | 31 | 34 | 36 |
 | By the end, 6 minutes: morning | 29 | 20 | 19 | 18 | 19 |
-| By the end, 6 minutes: now | 21 | 18 | 17 | 17 | 17 |
+| By the end, 6 minutes: now | 18 | 16 | 15 | 15 | 15 |
 
-The minute that brings most opens three to five chests after eight, and so does a windfall of a quarter of a planet's
-gold. An earlier version of this file said one to three: the count was wrong. Three times the usual gold opens all 36
-(34 to 36 on planets of 6 minutes). A hero who spends does not hold more than about one chest's price. The fifth chest
-comes about a tenth later than in the morning on the first planet.
+The minute that brings most opens three or four chests after eight, and so does a windfall of a quarter of a planet's
+gold. An earlier version of this file said one to three: the count was wrong. Three times the usual gold opens 35 or 36
+of the 36 on planets of 8 minutes and 30 to 35 on planets of 6. A hero who spends does not hold more than about one
+chest's price. On the first planet the fifth chest comes at 2:05 of 8 minutes and at 1:58 of 6; this morning it came at
+1:56 and 1:45.
 
-**Endless rounds.** With the faster step from planet 6 the chests by the end stay at 21 or 22 up to planet 30 on planets
-of 8 minutes (15 or 16 on 6; four heroes 21 to 24, and 14 to 16). With the old straight step they would have been 27 on
-planet 10 and 36, all of them, on planet 20.
+**Endless rounds.** With the faster step from planet 6 the chests by the end stay at 19 or 20 up to planet 30 on planets
+of 8 minutes (13 to 15 on 6; four heroes 19 to 21, and 13 or 14). With the old straight step they would have been 24 on
+planet 10 and 33 on planet 20.
 
 A small chest (large: 3.6 times, rare: eight times), planets of 8 minutes: the 1st, 10th and 19th of the planet, for a
 hero who bought 19 on each planet before. 0.6.0 and the morning at the planet's starting difficulty.
@@ -186,14 +187,14 @@ hero who bought 19 on each planet before. 0.6.0 and the morning at the planet's 
 |---|---|---|---|---|---|
 | 0.6.0 | 25 / 36 / 48 | 79 / 97 / 116 | 158 / 183 / 207 | 261 / 292 / 322 | 388 / 424 / 460 |
 | Morning | 25 / 34 / 43 | 116 / 140 / 164 | 300 / 343 / 386 | 604 / 670 / 736 | 1054 / 1148 / 1242 |
-| Now | 25 / 48 / 70 | 34 / 64 / 95 | 43 / 81 / 119 | 51 / 97 / 143 | 60 / 114 / 168 |
+| Now | 25 / 52 / 79 | 34 / 70 / 107 | 42 / 88 / 134 | 51 / 107 / 162 | 60 / 125 / 190 |
 
 **What 100 saved gold is worth.** Within a planet a price moves only with what the hero buys. Landing on the second
 planet, 100 gold paid for 1.3 first chests in 0.6.0, 0.9 in the morning, and would pay for 2.9 now. It does not get the
 chance: the purse is emptied into experience on leaving.
 
 **Leftover gold.** 100 gold is 50 experience leaving the first planet and 21 leaving the fifth. A purse of the boss's
-pay is about one level after the first planet and well under half a level later, because later levels cost much more.
+pay is about two levels after the first planet and well under half a level later, because later levels cost much more.
 At most three levels.
 
 **The first two minutes.** The first chest still costs 25, the second 28. 85 chests of 100 are small ones (70 in
@@ -208,25 +209,25 @@ brackets):
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Solo, normal | 22 (21) | 21 (18) | 21 (17) | 21 (17) | 22 (17) |
-| 2 heroes | 18 (16) | 18 (14) | 19 (15) | 20 (15) | 21 (16) |
-| 4 heroes | 15 (13) | 16 (12) | 18 (13) | 19 (13) | 21 (14) |
+| Solo, normal | 20 (18) | 18 (16) | 18 (15) | 19 (15) | 19 (15) |
+| 2 heroes | 16 (14) | 16 (13) | 16 (13) | 17 (13) | 19 (14) |
+| 4 heroes | 13 (11) | 14 (11) | 15 (11) | 17 (12) | 18 (13) |
 
 The difficulties and the two modifiers that change `spawn_rate`, solo. "All": the hero kills all that comes. "As on
 normal": the hero kills no more bodies than on normal.
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Calm, all | 21 (20) | 19 (17) | 18 (15) | 18 (15) | 18 (14) |
-| Calm, as on normal | 24 (22) | 22 (19) | 22 (18) | 23 (18) | 24 (19) |
-| Hard, all | 24 (22) | 23 (19) | 23 (19) | 25 (19) | 26 (20) |
-| Hard, as on normal | 21 (20) | 20 (17) | 19 (16) | 20 (16) | 20 (16) |
-| Merciless, all | 25 (23) | 25 (21) | 26 (21) | 28 (22) | 30 (22) |
-| Merciless, as on normal | 21 (19) | 19 (17) | 18 (15) | 18 (15) | 19 (15) |
-| Swarm, all | 24 (22) | 23 (19) | 23 (19) | 24 (19) | 25 (19) |
-| Swarm, as on normal | 21 (20) | 19 (17) | 19 (16) | 19 (15) | 19 (15) |
-| Mindless, all | 28 (25) | 27 (23) | 28 (23) | 30 (23) | 32 (24) |
-| Mindless, as on normal | 19 (18) | 17 (15) | 16 (14) | 16 (13) | 16 (13) |
+| Calm, all | 19 (18) | 16 (15) | 16 (14) | 16 (13) | 16 (13) |
+| Calm, as on normal | 21 (19) | 19 (17) | 20 (16) | 20 (16) | 21 (16) |
+| Hard, all | 21 (19) | 20 (17) | 21 (17) | 22 (17) | 23 (17) |
+| Hard, as on normal | 19 (18) | 17 (15) | 17 (14) | 17 (14) | 18 (14) |
+| Merciless, all | 22 (20) | 22 (18) | 23 (19) | 25 (19) | 26 (20) |
+| Merciless, as on normal | 18 (17) | 16 (15) | 16 (14) | 16 (13) | 16 (13) |
+| Swarm, all | 21 (19) | 20 (17) | 20 (17) | 21 (17) | 22 (17) |
+| Swarm, as on normal | 18 (17) | 17 (15) | 16 (14) | 17 (14) | 17 (14) |
+| Mindless, all | 25 (22) | 24 (20) | 25 (20) | 26 (20) | 28 (21) |
+| Mindless, as on normal | 17 (16) | 15 (14) | 14 (12) | 14 (12) | 14 (12) |
 
 **The map of a group.** The first 36 chests, the other objects and the camps are placed the same for any number of
 heroes. The extra chests come last, each hero's from a generator seeded by the level and the hero's ordinal, so any
@@ -255,10 +256,10 @@ takes the planet's step the same way.
 
 | Source | Gold a unit | Against a chest, at n = 0 / 10 / 18 |
 |---|---|---|
-| Chest | 19 (18–20) × (1 + 0.1 n) | |
-| Terminal (one of three, chosen) | 30–32 × (1 + 0.044 n) | +65% / +19% / +6% |
-| Altar of chance, first try | 17 × (1 + 0.044 n) | −10% / −35% / −42% |
-| Altar of chance, both cards, on average | 29 × (1 + 0.044 n) | +54% / +11% / −1% |
+| Chest | 19 (18–20) × (1 + 0.12 n) | |
+| Terminal (one of three, chosen) | 30–32 × (1 + 0.044 n) | +65% / +8% / −6% |
+| Altar of chance, first try | 17 × (1 + 0.044 n) | −10% / −41% / −49% |
+| Altar of chance, both cards, on average | 29 × (1 + 0.044 n) | +54% / +1% / −13% |
 | Exchanger | swaps a card for one of its rarity: no new units | unchanged |
 | Altar of blood, altar of challenge, camp caches | health or a fight | unchanged |
 
@@ -377,15 +378,15 @@ takes every use of both altars of blood and buys all four cards of the altars of
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Chests, now | 46.0 | 43.8 | 43.8 | 43.8 | 46.0 |
+| Chests, now | 41.7 | 37.6 | 37.6 | 39.7 | 39.7 |
 | Camps, challenge, blood and chance, now | 19.7 | 19.7 | 19.7 | 19.7 | 19.7 |
 | All, before 28 December | 60.5 | 52.9 | 58.6 | 56.7 | 51.0 |
 | All, rarer cards (morning) | 64.0 | 56.0 | 61.6 | 59.6 | 53.9 |
-| All, now | 65.7 | 63.5 | 63.5 | 63.5 | 65.7 |
-| Change against before 28 December | +9% | +20% | +8% | +12% | +29% |
+| All, now | 61.4 | 57.3 | 57.3 | 59.4 | 59.4 |
+| Change against before 28 December | +2% | +8% | −2% | +5% | +16% |
 
 Planets 2 and 5 give more than before because the price starts again on each planet: late planets no longer pay for
-every chest of the run. On planets of 6 minutes all five give 55 to 64. A planet with a sure legendary card adds 12.
+every chest of the run. On planets of 6 minutes all five give 51 to 57. A planet with a sure legendary card adds 12.
 
 ## Assumptions
 
@@ -403,10 +404,11 @@ every chest of the run. On planets of 6 minutes all five give 55 to 64. A planet
    line up to about difficulty 1.9, then close to the new curve (6.1 against 6.5 at 4.1, 22.4 against 22.8 at 8.8).
    It takes a change of `Dials.enemy_health_growth`, not only of the rules.
 4. Kill speed on planet 5 is 3.7 times the start on planets of 6 minutes (2.8 on 8), a little past the 3 asked for.
-5. **The fifth planet of 8 minutes gives 29% more units than before 28 December.** `price_per_planet` 0.45 instead of
-   0.35 would give 20 chests there instead of 22 (+21%) and 15 instead of 17 on planets of 6 minutes.
-6. The terminal is 65% dearer a unit than a chest at a planet's start and about even by the 19th chest: the price of
-   choosing.
+5. **The fifth planet of 8 minutes gives 16% more units than before 28 December.** `price_per_planet` 0.45 instead of
+   0.35 would give 18 chests there instead of 19 (+12%) and 14 instead of 15 on planets of 6 minutes.
+6. The terminal is 65% dearer a unit than a chest at a planet's start, even with it at about the 12th chest and cheaper
+   after: its price grows 4.4% a chest, the chest's 12%. `price_growth` 0.053 of the terminal and the altar of chance
+   would keep the old relation.
 7. Lifesteal: see its section. Blood Circuit and Blood Debt are under their price while health is low.
 8. A mod's own health rule of 0.5 now means 0.5 (d − 1)^1.5, not 0.5 (d − 1): set the power to 1 for the old line.
 9. The mod API is 1.32 now, for `price_follows`, `per_player` of a group of objects and the new rules. Defaults that
@@ -424,7 +426,8 @@ every chest of the run. On planets of 6 minutes all five give 55 to 64. A planet
 15. Four heroes now see about 100 chests on a map. `per_player` of the group `chest` (0.6) sets how many are added.
 16. Clearing out all 36 is out of reach for a solo hero, so there is now always something left to choose.
 17. Bosses and camps pay plain gold while the waves' kills pay by the crowd, so late in a planet they are the big lumps.
-    The richest minute opens three to five chests. If that is too much, lower the outpost's and the boss's `gold`.
+    The richest minute opens three or four chests. If that is too much, lower the outpost's and the boss's `gold`.
 18. The most a kill pays (1.5 times) bites in the first waves of a group of four, whose share would be 2.3: they afford
-    15 chests each on planet 1 of 8 minutes against 16 without the limit (13 either way on planets of 6).
-19. A hero who kills all of a mindless crowd affords up to 32 of 36 chests on planet 5 of 8 minutes.
+    13 chests each on planet 1 of 8 minutes against 14 without the limit (11 against 12 on planets of 6).
+19. A hero who kills all of a mindless crowd affords up to 28 of 36 chests on planet 5 of 8 minutes.
+20. Planets of 6 minutes give a solo hero 15 chests from the third planet on, and 13 in endless rounds from planet 10.

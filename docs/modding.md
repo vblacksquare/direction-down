@@ -969,7 +969,7 @@ server takes are those of the player looking; a spectator sees the watched playe
 even where `object.pay` lets others pay: what is free, or costs another currency, neither counts nor grows the count.
 `price_follows` (since API 1.32; the id of a group, or of an object without one) counts that one's purchases in place of
 the object's own. `price_difficulty` is the power of the difficulty the price grows by (0 unless said, since API 1.32;
-before it, 1 and more). The game's chests have `price_growth: 0.1`; its terminal and altar of chance have
+before it, 1 and more). The game's chests have `price_growth: 0.12`; its terminal and altar of chance have
 `price_growth: 0.044` and `price_follows: "chest"`; the rule `price_growth_scale` multiplies every `price_growth`
 (0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
 
@@ -3249,7 +3249,7 @@ player now, `{currency, price}`: a price is set for the planet and rises with wh
 | `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
 | `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
 | `cost` | Price on the first planet; times the planet's step (`price_per_planet`), and the difficulty only where `price_difficulty` says so |
-| `gold` | Currency it gives, the same on every planet (since API 1.32), shared between the living players; gold is also multiplied by the rule `gold_income` |
+| `gold` | Currency it gives, the same on every planet (since API 1.32), shared between the living players |
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
 | `sound`, `voice` | Ids of [sounds](#sounds): `sound` when it is used; `voice`, a looping one, heard round it until it is used up, so that it is found by ear (its `max_distance` says from how far; the core structures: 14 m). `""` for silence |
@@ -4339,7 +4339,6 @@ console's stay. A value outside the limits is kept within them.
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
 | `kill_gold_crowd_power` | 1 | 0-3 | The gold for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 1.5 times and at least a quarter of the plain gold. Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
-| `gold_income` | 1.1 | 0-100 | What kills, containers, camps and altars pay, times this, on top of the dial `gold`; not what a card or a mod hands to a player (since API 1.32) |
 | `price_per_planet` | 0.35 | 0-10 | Prices of each planet of a run are higher by this share of the first's than the one before, and from the sixth planet on they also grow by a quarter of it a planet on top; 0: the same on every planet (since API 1.32) |
 | `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys on a planet; 0: not at all (since API 1.30) |
 | `gold_to_xp` | 0.5 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |

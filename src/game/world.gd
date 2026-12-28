@@ -1429,10 +1429,9 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	return true
 
 
-## What `amount` of gold paid by a kill, a container, a camp or an altar brings the party: the dial "gold" and the rule
-## "gold_income".
+## What `amount` of gold paid by a kill, a container, a camp or an altar brings the party: times the dial "gold".
 func gold_paid(amount: float) -> float:
-	return amount * Dials.of("gold") * Dials.of("gold_income")
+	return amount * Dials.of("gold")
 
 
 ## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be

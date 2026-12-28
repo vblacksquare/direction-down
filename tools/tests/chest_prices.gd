@@ -58,14 +58,14 @@ func _check_table() -> void:
 		return ["chest_small", "chest_large", "chest_rare"].map(func(kind: String) -> int:
 			return _world.objects.cost_of({"kind": kind}, p))
 	_check("the first chest of a run costs what it did", prices.call(1.0, 0), [25, 90, 200])
-	_check("the tenth", prices.call(1.0, 9), [48, 171, 380])
-	_check("the thirtieth", prices.call(1.0, 29), [98, 351, 780])
+	_check("the tenth", prices.call(1.0, 9), [52, 187, 416])
+	_check("the thirtieth", prices.call(1.0, 29), [112, 403, 896])
 	_check("the difficulty does not make them dearer", prices.call(4.0, 0), [25, 90, 200])
-	_check("... only what was bought does", prices.call(4.0, 60), [175, 630, 1400])
+	_check("... only what was bought does", prices.call(4.0, 60), [205, 738, 1640])
 	var stage: Variant = _world.stages.info.get("stage", 0)
 	_world.stages.info.stage = 4
 	_check("each planet left behind makes its prices higher", prices.call(1.0, 0), [60, 216, 480])
-	_check("... for the whole of it, and the chests bought on it count on top", prices.call(4.0, 18), [168, 605, 1344])
+	_check("... for the whole of it, and the chests bought on it count on top", prices.call(4.0, 18), [190, 683, 1517])
 	_world.stages.info.stage = 9
 	_check("after the fifth planet they rise faster", prices.call(1.0, 0), [149, 537, 1193])
 	_world.stages.info.stage = stage
@@ -91,7 +91,7 @@ func _check_buying() -> void:
 		_world.objects.use(a, chests[i])
 		_check("chest %d: the server takes the price shown" % (i + 1), [had - a.gold, chests[i].used], [float(asked), true])
 	_check("they are counted for the group", a.bought, {"chest": 2})
-	_check("dearer for the buyer only", [_world.objects.price_of(a, chests[2]).price, _world.objects.price_of(b, chests[2]).price], [30, 25])
+	_check("dearer for the buyer only", [_world.objects.price_of(a, chests[2]).price, _world.objects.price_of(b, chests[2]).price], [31, 25])
 	var short := _object("chest_small", 3)
 	a.gold = 26.0
 	_world.objects.use(a, short)
@@ -143,7 +143,7 @@ func _check_saved() -> void:
 	var state := p.save_state()
 	var back := _player(2)
 	back.restore_state(state)
-	_check("who comes back keeps the count", [back.bought, _world.objects.cost_of({"kind": "chest_small"}, back)], [{"chest": 7}, 43])
+	_check("who comes back keeps the count", [back.bought, _world.objects.cost_of({"kind": "chest_small"}, back)], [{"chest": 7}, 46])
 	var entry := RunKeeper.player_entry(state)
 	var r := RunSave.Reader.new()
 	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
@@ -195,7 +195,7 @@ func _check_network() -> void:
 	var chest := func(world: World, peer_id: int) -> int:
 		return world.objects.price_of(world.players[peer_id], {"kind": "chest_small"}).price
 	await _until(func() -> bool: return not mirror.players[99].bought.is_empty())
-	_check("a late joiner sees the price of one who was here, as a spectator would", [chest.call(mirror, 99), chest.call(host, 99)], [35, 35])
+	_check("a late joiner sees the price of one who was here, as a spectator would", [chest.call(mirror, 99), chest.call(host, 99)], [37, 37])
 	_check("and their own", [chest.call(mirror, joined.peer_id), mirror.local_player.bought], [25, {}])
 	joined.gold = 500.0
 	var own := _object("chest_small", 10)

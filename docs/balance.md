@@ -633,7 +633,7 @@ numbers, has its damage raised less often.
 ## Chests dearer with each one bought, 26 December 2026
 
 **Superseded** by [the pace of a run](rebalance/pace.md), 27 and 28 December: a price is set for a planet, 35% higher
-with each one left behind, a chest adds 10% for each one bought on it (the terminal and the altar of chance 4.4%), and
+with each one left behind, a chest adds 12% for each one bought on it (the terminal and the altar of chance 4.4%), and
 neither prices nor what is paid follow the difficulty. What follows is as it was on 26 December.
 
 A chest's price became `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was

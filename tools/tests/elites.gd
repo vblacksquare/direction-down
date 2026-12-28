@@ -500,7 +500,6 @@ func _check_rewards() -> void:
 	var killed: Array = []
 	var on_kill := func(ctx: Dictionary) -> void: killed.append(ctx.elite)
 	Hooks.on("enemy.killed", on_kill)
-	Dials.set_rule("gold_income", 1.0, "console")
 	Dials.set_rule("kill_gold_crowd_power", 0.0, "console")
 	var before := p.gold
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": i}, 100000.0, "pure", 0.0)
