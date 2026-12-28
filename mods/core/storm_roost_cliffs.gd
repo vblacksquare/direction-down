@@ -1,0 +1,471 @@
+extends RefCounted
+## The faces of the Storm Roost's cliffs, on a client. The ground is a field of heights a metre apart: its cliffs are
+## flat sheets three metres deep with a rim like a saw. Over them lies a skin of rock that follows each cliff's edge as
+## one smooth line: turf hanging over the rim, broad hard beds standing out of thin soft ones, ribs, white streaks
+## under the nests and broken stone at the foot. Looks only: nothing here is solid.
+
+## The heights whose contour lines run along the cliffs: the gullies' walls, then the two climbs between shelves. A
+## line is skinned only where the face does not already reach down past the line before it.
+const LEVELS: Array[float] = [-4.5, 3.5, 10.0]
+## The grid the lines are traced on and the least height of a face worth skinning, metres.
+const CELL := 2
+const LEAST := 3.0
+## How far either side of its line a face is measured, and in what steps, metres.
+const REACH := 4.0
+const STEP := 0.4
+## The skin covers the cliffs inside the border and this far past it, in meshes this wide, metres.
+const PAST := 24.0
+const CHUNK := 96.0
+## The furthest the rock stands out of the ground at its foot and higher up, metres.
+const NEAR_FOOT := 0.55
+const OVERHEAD := 1.5
+## The most a bed may hang out over the one under it, metres.
+const HANG := 0.4
+## Beds: a hard one and a soft one by turns, their thickness and how far they stand out of the ground, metres.
+const HARD := Vector2(1.2, 2.5)
+const SOFT := Vector2(0.3, 0.6)
+const ROCK := Color(0.9, 0.93, 0.97)
+const TURF := Color(0.95, 0.98, 0.9)
+const LIME := Color(1.75, 1.72, 1.6)
+const STRAW: Array[Color] = [Color(0.34, 0.29, 0.17), Color(0.23, 0.22, 0.15), Color(0.29, 0.28, 0.24)]
+
+
+## The slots of a chunk's mesh data: the rock of the faces, the turf of the rim and the hanging straw.
+const FACE := 0
+const TURF_SLOT := 3
+const STRAW_SLOT := 6
+## How much of the meadow grows on what faces up: little on the faces, all of it on the rim.
+const FACE_MOSS := 0.16
+
+
+static func build(layout: LevelGenerator.Layout) -> Node3D:
+	var skin := _Skin.new()
+	skin.layout = layout
+	return skin.make()
+
+
+class _Skin:
+	extends RefCounted
+	var layout: LevelGenerator.Layout
+	## [bottom, top, hard] of every bed, from the floor of the gullies to above the highest shelf.
+	var beds: Array = []
+	## Where nests stand: what runs down the rock under them is white.
+	var nests := PackedVector2Array()
+
+
+	## One line's skin: what its thread alone writes to.
+	class _Line:
+		extends RefCounted
+		## Chunk -> vertices, normals and colours of each slot, nine arrays.
+		var chunks: Dictionary = {}
+		var rng := RandomNumberGenerator.new()
+
+	func make() -> Node3D:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 0x436C6966
+		var y := -10.0
+		var hard := true
+		while y < 17.0:
+			var thick := rng.randf_range(HARD.x, HARD.y) if hard else rng.randf_range(SOFT.x, SOFT.y)
+			beds.append([y, y + thick, hard])
+			y += thick
+			hard = not hard
+		for placement: Dictionary in layout.placements:
+			var id: String = placement.get("id", "")
+			if id.contains("nest") or id.contains("hatchery") or id.contains("column") or id.contains("mother"):
+				var centre: Vector3 = placement["center"]
+				nests.append(Vector2(centre.x, centre.z))
+		var traced: Array = []
+		traced.resize(LEVELS.size())
+		LevelTerrain.each(LEVELS.size(), func(level: int) -> void:
+			traced[level] = _lines(LEVELS[level])
+		, true)
+		var work: Array = []
+		for level in LEVELS.size():
+			for line: PackedVector2Array in traced[level]:
+				work.append([line, level])
+		var skins: Array = []
+		skins.resize(work.size())
+		LevelTerrain.each(work.size(), func(k: int) -> void:
+			var skin := _Line.new()
+			skin.rng.seed = 0x536B696E + k
+			_skin(work[k][0], work[k][1], skin)
+			skins[k] = skin.chunks
+		, true)
+		return _meshes(skins)
+
+	func _height(p: Vector2) -> float:
+		return layout.terrain_at(p.x, p.y)
+
+	## The contour lines of a height, traced over a grid and chained.
+	func _lines(height: float) -> Array:
+		var n := layout.samples()
+		var half := layout.outer_half()
+		var reach := layout.map_half() + PAST
+		var first := maxi(int(half - reach), 0)
+		var cells := int((n - 1 - first * 2) / CELL)
+		var points := {}
+		var links := {}
+		var ground := layout.terrain
+		var corner := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+		for j in cells:
+			var row := (first + j * CELL) * n + first
+			var next := row + CELL * n
+			for i in cells:
+				var a0 := ground[row + i * CELL] - height
+				var a1 := ground[row + i * CELL + CELL] - height
+				var a2 := ground[next + i * CELL + CELL] - height
+				var a3 := ground[next + i * CELL] - height
+				if (a0 > 0.0) == (a1 > 0.0) and (a1 > 0.0) == (a2 > 0.0) and (a2 > 0.0) == (a3 > 0.0):
+					continue
+				corner[0] = a0
+				corner[1] = a1
+				corner[2] = a2
+				corner[3] = a3
+				# The crossed edges of the cell, each with a key that its neighbour shares.
+				var crossed: Array[int] = []
+				for k in 4:
+					var a := corner[k]
+					var b := corner[(k + 1) % 4]
+					if (a > 0.0) == (b > 0.0):
+						continue
+					var x := i + (1 if k == 1 else 0)
+					var z := j + (1 if k == 2 else 0)
+					var key := (z * (cells + 1) + x) * 2 + (k % 2)
+					crossed.append(key)
+					if not points.has(key):
+						var from := Vector2(i + (1 if k == 1 or k == 2 else 0), j + (1 if k >= 2 else 0))
+						var to := Vector2(i + (1 if k == 0 or k == 1 else 0), j + (1 if k == 1 or k == 2 else 0))
+						var p := from.lerp(to, a / (a - b)) * CELL
+						points[key] = p + Vector2(first - half, first - half)
+				for s in range(0, crossed.size() - 1, 2):
+					for pair: Array in [[crossed[s], crossed[s + 1]], [crossed[s + 1], crossed[s]]]:
+						if not links.has(pair[0]):
+							links[pair[0]] = []
+						links[pair[0]].append(pair[1])
+		return _chain(points, links)
+
+	func _chain(points: Dictionary, links: Dictionary) -> Array:
+		var lines: Array = []
+		var used := {}
+		var keys: Array = links.keys()
+		# Open lines from their ends first, then the rings.
+		keys.sort_custom(func(a: int, b: int) -> bool:
+			return links[a].size() < links[b].size() if links[a].size() != links[b].size() else a < b)
+		for start: int in keys:
+			if used.has(start):
+				continue
+			var line := PackedVector2Array()
+			var key := start
+			while key >= 0:
+				used[key] = true
+				line.append(points[key])
+				var next := -1
+				for other: int in links[key]:
+					if not used.has(other):
+						next = other
+						break
+				key = next
+			if line.size() > 2:
+				if links[start].size() > 1 and line[0].distance_to(line[line.size() - 1]) <= CELL * 1.5:
+					line.append(line[0])
+				lines.append(_smoothed(_smoothed(_smoothed(line))))
+		return lines
+
+	func _smoothed(line: PackedVector2Array) -> PackedVector2Array:
+		var out := line.duplicate()
+		for k in range(1, line.size() - 1):
+			out[k] = line[k - 1] * 0.25 + line[k] * 0.5 + line[k + 1] * 0.25
+		return out
+
+	## The skin of one line: for every point of it a profile of the face, then quads between neighbours.
+	func _skin(line: PackedVector2Array, level: int, skin: _Line) -> void:
+		var run: Array = []
+		for k in line.size():
+			var p := line[k]
+			var along := (line[mini(k + 1, line.size() - 1)] - line[maxi(k - 1, 0)]).normalized()
+			var out := Vector2(-along.y, along.x)
+			if _height(p + out * 2.0) > _height(p - out * 2.0):
+				out = -out
+			var profile := _profile(p, out, level)
+			if profile.is_empty():
+				_strip(run, skin)
+				run = []
+			else:
+				run.append(profile)
+		_strip(run, skin)
+
+	## The face at `p`, looking `out` downhill: empty where there is no face of this level.
+	func _profile(p: Vector2, out: Vector2, level: int) -> Dictionary:
+		var ground := PackedFloat32Array()
+		var steps := int(REACH * 2.0 / STEP) + 1
+		ground.resize(steps)
+		for k in steps:
+			ground[k] = _height(p + out * (k * STEP - REACH))
+		var top := -INF
+		var bottom := INF
+		for k in steps:
+			if k < steps / 2:
+				top = maxf(top, ground[k])
+			else:
+				bottom = minf(bottom, ground[k])
+		if top - bottom < LEAST or top < LEVELS[level] + 0.5 or bottom > LEVELS[level] - 0.5:
+			return {}
+		if level > 0 and bottom < LEVELS[level - 1] - 0.5:
+			return {}
+		return {"p": p, "out": out, "ground": ground, "top": top, "bottom": bottom,
+			"crest": _leaves(ground, top - 0.35), "rib": maxf(LevelNoise.fbm(p.x, p.y, 9.0, 2, 71) - 0.47, 0.0) * 6.5}
+
+	## How far out of the line the ground falls below `y`.
+	func _leaves(ground: PackedFloat32Array, y: float) -> float:
+		for k in range(1, ground.size()):
+			if ground[k] <= y:
+				var t := (ground[k - 1] - y) / maxf(ground[k - 1] - ground[k], 0.001)
+				return (k - 1 + clampf(t, 0.0, 1.0)) * STEP - REACH
+		return REACH
+
+	## The points of one profile, from the turf behind the rim down to below the foot. `ends` 1 at an end of a strip:
+	## there the skin goes into the ground.
+	func _points(profile: Dictionary, ends: float) -> PackedVector3Array:
+		var p: Vector2 = profile["p"]
+		var out: Vector2 = profile["out"]
+		var ground: PackedFloat32Array = profile["ground"]
+		var top: float = profile["top"]
+		var bottom: float = profile["bottom"]
+		var crest: float = profile["crest"]
+		var verts := PackedVector3Array()
+		var ragged := LevelNoise.fbm(p.x, p.y, 3.0, 2, 73) - 0.5
+		# Turf behind the rim, its edge hanging out past it.
+		for d: Array in [[-1.9, 0.02], [-0.7, 0.12]]:
+			var q: Vector2 = p + out * (crest + float(d[0]))
+			verts.append(Vector3(q.x, _height(q) + float(d[1]) - ends * 0.3, q.y))
+		var lip := p + out * (crest + (0.45 + ragged * 0.6) * (1.0 - ends) - 0.3 * ends)
+		verts.append(Vector3(lip.x, top - 0.12 - ends * 0.6, lip.y))
+		var under := p + out * (crest + 0.25 - 0.55 * ends)
+		verts.append(Vector3(under.x, top - 0.55 - ends * 0.6, under.y))
+		var y_top := top - 0.55
+		var wobble := (LevelNoise.fbm(p.x, p.y, 17.0, 2, 79) - 0.5) * 1.6
+		var rib: float = profile["rib"]
+		var above := crest
+		for k in range(beds.size() - 1, -1, -1):
+			var bed: Array = beds[k]
+			var hard: bool = bed[2]
+			var edge := (LevelNoise.fbm(p.x, p.y, 4.5, 2, 103 + k) - 0.5) * 1.1
+			var low := clampf(float(bed[0]) + wobble + edge, bottom - 0.6, y_top)
+			var stand := 0.1
+			# Blocks: the joints of a hard bed cut it into pieces a few metres long, each standing a little differently.
+			var block := LevelNoise.fbm(p.x, p.y, 2.6, 1, 131 + k) - 0.5
+			if hard:
+				stand = 0.45 + (LevelNoise.fbm(p.x, p.y, 7.0, 2, 83 + k) - 0.5) * 2.2 + block * 1.3 + rib
+			# Where a hero walks the rock hardly leaves the ground that stops them; over their head it may hang out.
+			var furthest := lerpf(NEAR_FOOT, OVERHEAD, clampf((low - bottom - 1.5) / 3.0, 0.0, 1.0))
+			stand = clampf(stand, 0.08, furthest)
+			# A bed stands upright from where its foot leaves the ground: on a slope the beds make steps.
+			var reach := maxf(_leaves(ground, maxf(low, bottom + 0.25)) + lerpf(stand, -0.35, ends), above - HANG)
+			above = reach
+			var high := clampf(float(bed[1]) + wobble + edge, bottom - 0.6, y_top)
+			var broken := (LevelNoise.fbm(p.x, p.y, 3.4, 1, 151 + k) - 0.5) * (1.1 if hard else 0.0) * (1.0 - ends)
+			# Its head, the break across its middle and its foot.
+			for ring: Array in [[high, -0.16], [lerpf(low, high, 0.5 + block * 0.6), broken], [low, 0.0]]:
+				var q := p + out * (reach + float(ring[1]))
+				verts.append(Vector3(q.x, ring[0], q.y))
+		return verts
+
+	func _strip(run: Array, skin: _Line) -> void:
+		if run.size() < 2:
+			return
+		var before := PackedVector3Array()
+		for k in run.size():
+			var profile: Dictionary = run[k]
+			var ends := 1.0 if k == 0 or k == run.size() - 1 else 0.0
+			var verts := _points(profile, ends)
+			if not before.is_empty():
+				_wall(before, verts, run[k - 1], profile, skin)
+				_hang(before[2], verts[2], profile, skin)
+				if k % 2 == 0:
+					_rubble(profile, skin)
+			before = verts
+
+	func _bucket(at: Vector2, skin: _Line) -> Array:
+		var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
+		if not skin.chunks.has(key):
+			skin.chunks[key] = _empty()
+		return skin.chunks[key]
+
+	func _empty() -> Array:
+		var out: Array = []
+		for slot in 3:
+			out.append(PackedVector3Array())
+			out.append(PackedVector3Array())
+			out.append(PackedColorArray())
+		return out
+
+	## A triangle facing `front`, into a slot of a chunk.
+	func _triangle(bucket: Array, slot: int, a: Vector3, b: Vector3, c: Vector3, front: Vector3, colour: Color) -> void:
+		var normal := (c - a).cross(b - a)
+		if normal.length_squared() < 0.000004:
+			return
+		if normal.dot(front) < 0.0:
+			var held := b
+			b = c
+			c = held
+			normal = -normal
+		normal = normal.normalized()
+		# What is seen from below would get no light at all and stand out as black slits: it is lit like a wall.
+		if normal.y < 0.1:
+			normal = Vector3(normal.x, 0.1, normal.z).normalized()
+		var verts: PackedVector3Array = bucket[slot]
+		var normals: PackedVector3Array = bucket[slot + 1]
+		var colours: PackedColorArray = bucket[slot + 2]
+		verts.append(a)
+		verts.append(b)
+		verts.append(c)
+		for k in 3:
+			normals.append(normal)
+			colours.append(colour)
+		bucket[slot] = verts
+		bucket[slot + 1] = normals
+		bucket[slot + 2] = colours
+
+	func _wall(a: PackedVector3Array, b: PackedVector3Array, from: Dictionary, to: Dictionary, skin: _Line) -> void:
+		var p: Vector2 = to["p"]
+		var out: Vector2 = ((from["out"] as Vector2) + (to["out"] as Vector2)).normalized()
+		var across := Vector3(out.x, 0.0, out.y)
+		var bucket := _bucket(p, skin)
+		var white := 0.0
+		for nest in nests:
+			var away := p.distance_to(nest)
+			if away < 14.0:
+				white = maxf(white, (1.0 - away / 14.0) * 1.8)
+		white = clampf(white + (LevelNoise.fbm(p.x, p.y, 2.2, 2, 89) - 0.66) * 6.0, 0.0, 1.0)
+		var shade := 0.9 + (LevelNoise.fbm(p.x, p.y, 23.0, 2, 97) - 0.5) * 0.55
+		var here := LevelNoise.fbm(p.x, p.y, 2.4, 1, 163) - 0.5
+		var top: float = to["top"]
+		for k in a.size() - 1:
+			var colour := ROCK * shade
+			if k < 2:
+				colour = TURF
+			elif k >= 4:
+				var bed := beds.size() - 1 - (k - 4) / 3
+				var part := (k - 4) % 3
+				if part < 2:
+					var hard: bool = beds[bed][2]
+					var tone := 0.9 + 0.22 * float((bed * 7) % 5) / 4.0 + here * 0.35 * (1.0 if part == 0 else -1.0)
+					colour *= tone if hard else 0.6
+				else:
+					# The shelf of a bed catches the light.
+					colour *= 1.16
+			if k >= 3 and white > 0.0:
+				var high := clampf(1.0 - (top - a[k].y) / 6.0, 0.0, 1.0)
+				colour = colour.lerp(LIME, white * high * (0.7 if k % 2 == 0 else 0.4))
+			colour.a = 1.0
+			# A profile runs from the turf down to the foot: what faces out of it lies left of that way, so that the
+			# underside of an overhang faces down.
+			var way := a[k + 1] - a[k] + b[k + 1] - b[k]
+			var front := across * -way.y + Vector3.UP * way.dot(across)
+			var slot := TURF_SLOT if k < 2 else FACE
+			_triangle(bucket, slot, a[k], b[k], b[k + 1], front, colour)
+			_triangle(bucket, slot, a[k], b[k + 1], a[k + 1], front, colour)
+
+	## Grass that hangs over the rim between two points of its edge.
+	func _hang(from: Vector3, to: Vector3, profile: Dictionary, skin: _Line) -> void:
+		var out: Vector2 = profile["out"]
+		var front := Vector3(out.x, 0.25, out.y)
+		var bucket := _bucket(profile["p"], skin)
+		var rng := skin.rng
+		var along := to - from
+		var tufts := int(along.length() / 0.45) + 1
+		for t in tufts:
+			if rng.randf() < 0.45:
+				continue
+			var root := from.lerp(to, rng.randf()) + Vector3(out.x, 0.0, out.y) * rng.randf_range(-0.05, 0.12)
+			var colour := STRAW[rng.randi() % STRAW.size()]
+			for blade in 3:
+				var side := along.normalized() * rng.randf_range(0.05, 0.12)
+				var tip := root + Vector3(out.x, 0.0, out.y) * rng.randf_range(0.08, 0.35)
+				tip += along.normalized() * rng.randf_range(-0.25, 0.25) + Vector3.DOWN * rng.randf_range(0.25, 0.85)
+				_triangle(bucket, STRAW_SLOT, root - side, root + side, tip, front, colour)
+
+	## A broken stone or two at the foot of the face.
+	func _rubble(profile: Dictionary, skin: _Line) -> void:
+		var rng := skin.rng
+		if rng.randf() < 0.45:
+			return
+		var p: Vector2 = profile["p"]
+		var out: Vector2 = profile["out"]
+		var bottom: float = profile["bottom"]
+		var reach := _leaves(profile["ground"], bottom + 0.3) + rng.randf_range(0.2, 1.1)
+		var q := p + out * reach
+		var centre := Vector3(q.x, _height(q), q.y)
+		var size := rng.randf_range(0.25, 0.75)
+		var bucket := _bucket(q, skin)
+		var ring := PackedVector3Array()
+		var turn := rng.randf() * TAU
+		for k in 5:
+			var a := turn + k * TAU / 5.0 + rng.randf_range(-0.3, 0.3)
+			ring.append(centre + Vector3(cos(a), 0.0, sin(a)) * size * rng.randf_range(0.8, 1.5)
+				+ Vector3.UP * rng.randf_range(-0.1, 0.25) * size)
+		var head := centre + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.7, 1.2), rng.randf_range(-0.4, 0.4)) * size
+		var colour := ROCK * rng.randf_range(0.78, 1.05)
+		colour.a = 1.0
+		for k in 5:
+			var mid := (ring[k] + ring[(k + 1) % 5]) * 0.5
+			_triangle(bucket, FACE, ring[k], ring[(k + 1) % 5], head, mid - centre + Vector3.UP * 0.3, colour)
+
+	func _meshes(skins: Array) -> Node3D:
+		var chunks := {}
+		for part: Dictionary in skins:
+			for key: Vector2i in part:
+				if not chunks.has(key):
+					chunks[key] = _empty()
+				var into: Array = chunks[key]
+				var from: Array = part[key]
+				for k in into.size():
+					into[k].append_array(from[k])
+		var root := Node3D.new()
+		root.name = "RoostCliffs"
+		var rock := StandardMaterial3D.new()
+		rock.resource_name = "rock"
+		rock.vertex_color_use_as_albedo = true
+		rock.albedo_color = Color(0.2, 0.22, 0.27)
+		var straw := StandardMaterial3D.new()
+		straw.vertex_color_use_as_albedo = true
+		straw.vertex_color_is_srgb = true
+		straw.roughness = 1.0
+		straw.metallic_specular = 0.1
+		straw.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var faces: Array[MeshInstance3D] = []
+		for key: Vector2i in chunks:
+			var bucket: Array = chunks[key]
+			for slot: int in [FACE, TURF_SLOT, STRAW_SLOT]:
+				if (bucket[slot] as PackedVector3Array).is_empty():
+					continue
+				var arrays := []
+				arrays.resize(Mesh.ARRAY_MAX)
+				arrays[Mesh.ARRAY_VERTEX] = bucket[slot]
+				arrays[Mesh.ARRAY_NORMAL] = bucket[slot + 1]
+				arrays[Mesh.ARRAY_COLOR] = bucket[slot + 2]
+				var mesh := ArrayMesh.new()
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				mesh.surface_set_material(0, straw if slot == STRAW_SLOT else rock)
+				var mi := MeshInstance3D.new()
+				mi.mesh = mesh
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if slot == STRAW_SLOT:
+					mi.visibility_range_end = 90.0
+				elif slot == FACE:
+					faces.append(mi)
+				root.add_child(mi)
+		RelicMaterials.dress(root)
+		var bare: Material = null
+		for mi in faces:
+			var look := mi.get_surface_override_material(0) as ShaderMaterial
+			if look == null:
+				break
+			if bare == null:
+				bare = look.duplicate()
+				(bare as ShaderMaterial).set_shader_parameter("moss", FACE_MOSS)
+				GroundBlend.register(bare)
+				GroundColors.apply(bare)
+			mi.set_surface_override_material(0, bare)
+		return root

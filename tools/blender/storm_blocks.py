@@ -126,7 +126,7 @@ def nest_ring(p, cx, cz, radius, height, count, thick=0.09, seed=0, gap=None):
              (cx + r2 * math.cos(b), rng.uniform(0.02, 0.1), cz + r2 * math.sin(b)), thick * 0.4, rng, tone=0.8)
 
 
-def feather(m, root, length, yaw, rise, curl, seed, tone=1.0):
+def feather(m, root, length, yaw, rise, curl, seed, tone=0.6):
     """A flight feather: a pale quill from `root`, rising by `rise` (radians), drooping by `curl`, and a vane of
     narrow barbs either side of it with a few splits."""
     rng = np.random.RandomState(seed)
@@ -461,23 +461,18 @@ def column(seed):
     at the floor of the gullies."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        p.monolith(0.0, 0.0, 3.4, 3.0, 15.0, "rock", 7.0, (0.5, -0.3))
-        p.monolith(3.4, 1.8, 1.4, 1.2, 8.0, "rock", 4.0, (0.6, 0.4))
-        p.monolith(-3.0, -2.4, 1.0, 1.1, 5.0, "rock", 3.0, (-0.4, -0.2))
+        storm_land.pillar(p, 0.0, 0.0, 4.2, 3.8, 23.0, seed, 7.0, 0.62, (0.9, -0.5), bed=2.4)
+        storm_land.pillar(p, 4.4, 2.6, 1.8, 1.5, 13.0, seed + 3, 5.0, 0.55, (0.8, 0.5), bed=1.6)
+        storm_land.pillar(p, -4.2, -3.2, 1.3, 1.4, 8.0, seed + 5, 4.0, 0.6, (-0.5, -0.3), bed=1.3)
 
         def crown(f2, h):
             nest = lb.Mesh()
-            nest_ring(nest, 0.0, 0.0, 3.8, 1.5, 340, 0.2, seed)
+            nest_ring(nest, 0.0, 0.0, 4.2, 1.7, 400, 0.22, seed)
             for i in range(11):
                 a = i / 11 * 2 * math.pi + rng.uniform(-0.2, 0.2)
-                feather(nest, (3.6 * math.cos(a), 0.8, 3.6 * math.sin(a)), rng.uniform(2.4, 4.0), a,
-                        rng.uniform(-0.4, 0.4), rng.uniform(0.7, 1.4), seed + i)
-            off = len(p.aerial.v)
-            p.aerial.v += [(x + 0.5, y + 14.4, z - 0.3) for x, y, z in nest.v]
-            p.aerial.col += nest.col
-            p.aerial.f += [(a + off, b + off, c + off) for a, b, c in nest.f]
-            p.aerial.mat += nest.mat
-            p.aerial.tint += nest.tint
+                feather(nest, (4.0 * math.cos(a), 0.8, 4.0 * math.sin(a)), rng.uniform(2.6, 4.4), a, rng.uniform(-0.4, 0.4),
+                        rng.uniform(0.7, 1.4), seed + i)
+            storm_land.move(p.aerial, nest, (0.9, 22.5, -0.5))
 
         p.late.append(crown)
         return flat(seed)(f, p)
@@ -625,13 +620,12 @@ def baked(m):
 
 SCATTER = {
     "flower": [
-        ("down_a", lambda: baked(down_tuft(61, 9, 0.22))),
-        ("down_b", lambda: baked(down_tuft(62, 14, 0.35))),
+        ("down_a", lambda: baked(dimmed(down_tuft(61, 9, 0.22), 0.28))),
         ("tuft_grey", lambda: dry_tuft(63, (0.05, 0.055, 0.06), (0.2, 0.22, 0.24))),
         ("tuft_straw", lambda: dry_tuft(64, (0.09, 0.08, 0.055), (0.36, 0.3, 0.18), 11, 0.42)),
-        ("feather_a", lambda: baked(small_feather(91, 0.55))),
-        ("feather_b", lambda: baked(small_feather(92, 0.38))),
-        ("shell_bits", lambda: baked(dimmed(shard_heap(93, 4), 0.5))),
+        ("feather_a", lambda: baked(dimmed(small_feather(91, 0.55), 0.34))),
+        ("feather_b", lambda: baked(dimmed(small_feather(92, 0.38), 0.24))),
+        ("shell_bits", lambda: baked(dimmed(shard_heap(93, 4), 0.38))),
     ],
     "bush": [
         ("sticks_a", lambda: baked(stick_pile(71, 16, 0.55, 0.3))),

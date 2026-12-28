@@ -4,6 +4,7 @@ extends RefCounted
 ## going round. Looks only: nothing here is the same on two clients, and nothing needs to be.
 
 const Cloud := preload("storm_roost_cloud.gdshader")
+const Cliffs := preload("storm_roost_cliffs.gd")
 
 ## The floor of cloud under the shelves, the sea it rises to past the border of the map and the rags that drift through
 ## the gullies and over the sea, metres. The gullies' floors lie at -9: whoever goes down there wades in cloud.
@@ -28,7 +29,8 @@ static func register(api: ModApi, planet: String) -> void:
 		var sky := _Sky.new()
 		sky.map_half = level.layout.map_half()
 		sky.air_color = level.air.fog_color
-		level.add_child(sky))
+		level.add_child(sky)
+		level.add_child(Cliffs.build(level.layout)))
 
 
 ## Everything the sky of the roost moves.

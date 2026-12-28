@@ -94,19 +94,21 @@ const WEST_WAY: Array = [Vector2(-27, 2), Vector2(-52, -3)]
 const LANDMARKS: Array = [
 	["sr_column_2x2_a", 3.0, -50.0, 0, true],
 	["sr_arch_5x3_a", 66.0, 4.0, 1, false],
-	["sr_carcass_4x4_a", 4.0, 68.0, 0, false],
+	["sr_carcass_4x4_a", 4.0, 60.0, 0, false],
 	["sr_watch_3x3_a", -74.0, -6.0, 0, false],
 	["sr_floor_3x3_a", 0.0, 0.0, 0, false],
 	["sr_scene_trees_2x2_a", -29.0, -15.0, 0, false],
 	["sr_scene_hatchery_2x2_a", 30.0, -18.0, 2, false],
-	["sr_nest_2x2_a", -21.0, 24.0, 1, false],
+	["sr_nest_2x2_a", -9.0, 27.0, 1, false],
 	["sr_shells_1x1_a", 17.0, -17.0, 0, false],
 	["sr_plumes_1x1_a", -16.0, -19.0, 2, false],
 ]
+## No ramp between shelves is cut this near the landing, metres.
+const CLEAR_VIEW := 52.0
 ## Level ground under the landmarks: [rect, height, how wide the way back to the ground round it is].
 const PADS: Array = [
 	[Rect2(48, -22, 36, 52), 0.0, 10.0],
-	[Rect2(-17, 47, 42, 42), 0.0, 10.0],
+	[Rect2(-17, 39, 42, 42), 0.0, 10.0],
 	[Rect2(-90, -22, 32, 32), 7.0, 6.0],
 ]
 ## Regions whose height is fixed and along whose borders no gully runs: [a point of it, which of HEIGHTS].
@@ -316,11 +318,14 @@ class _Plan:
 			run = maxf(run, GULLY_HALF * 2.0 + 12.0)
 		var from := mid - along * run * 0.5
 		var to := mid + along * run * 0.5
-		# A ramp over the chasm near the landing would dam it.
-		for k in 9:
-			var at := from.lerp(to, k / 8.0)
-			if at.y > -100.0 and _chasm(at.x, at.y) < 0.9:
+		# A ramp over the chasm near the landing would dam it, and one across the landing's view would wall it in.
+		for k in 17:
+			var at := from.lerp(to, k / 16.0)
+			if at.length() < CLEAR_VIEW or (at.y > -100.0 and _chasm(at.x, at.y) < 0.9):
 				return
+			for pad: Array in PADS:
+				if (pad[0] as Rect2).grow(RAMP_HALF).has_point(at):
+					return
 		_cut(from, to, _rock_at(from), _rock_at(to), RAMP_HALF + rng.randf_range(0.0, 1.5))
 
 	## A new ramp: the ground along a - b now climbs from ha to hb, and is returned as the samples it changed.
@@ -416,7 +421,13 @@ class _Plan:
 				var x := -half + i
 				var bx := _between(bend_x, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
 				var bz := _between(bend_z, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
-				row[i] = lerpf(FLOOR, _rock(Vector2(x + bx, z + bz)), _chasm(x, z))
+				var shelf := _rock(Vector2(x + bx, z + bz))
+				# No lobe of a higher shelf stands between the landing and what is seen from it, but to the west.
+				var away := sqrt(x * x + z * z)
+				if away < CLEAR_VIEW and x > -22.0:
+					shelf = lerpf(minf(shelf, HEIGHTS[0]), shelf, maxf(LevelNoise.smooth(CLEAR_VIEW - 4.0, CLEAR_VIEW, away),
+						1.0 - LevelNoise.smooth(-22.0, -18.0, x)))
+				row[i] = lerpf(FLOOR, shelf, _chasm(x, z))
 				rock[i] = _between(swell, rough_side, float(i) / ROUGH_GRID, float(j) / ROUGH_GRID) * 0.7
 			rows[j] = row
 			rough_rows[j] = rock

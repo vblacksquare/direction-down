@@ -809,15 +809,16 @@ def floor_litter(sb, seed):
             nest = lb.Mesh()
             sb.nest_ring(nest, 0.0, 0.0, r, 0.14, int(34 * r), 0.045, seed + i, rng.uniform(0, 6.0))
             move(p.decor, nest, (x, 0.0, z))
+        # Feathers all lie the way the wind goes.
         for i in range(8):
             a, r = rng.uniform(0, 2 * math.pi), rng.uniform(4.0, 13.0)
-            sb.feather(p.decor, (r * math.cos(a), 0.05, r * math.sin(a)), rng.uniform(1.4, 3.0), 0.5 + rng.uniform(-0.3, 0.3), 0.05,
-                       0.08, seed + 20 + i, tone=0.85)
+            sb.feather(p.decor, (r * math.cos(a), 0.05, r * math.sin(a)), rng.uniform(0.8, 1.7), 0.5 + rng.uniform(-0.3, 0.3), 0.05,
+                       0.08, seed + 20 + i, tone=0.36)
         for i in range(7):
             a, r = rng.uniform(0, 2 * math.pi), rng.uniform(5.0, 12.0)
             x, z = r * math.cos(a), r * math.sin(a)
             bone(p.decor, (x, 0.07, z), (x + rng.uniform(-1.4, 1.4), 0.09, z + rng.uniform(-1.4, 1.4)), 0.07, rng)
-        skull_of(p.decor, (9.5, -6.0, 0.0) if False else (8.4, 0.0, -7.6), 1.4, 2.4, rng, seed)
+        skull_of(p.decor, (8.4, 0.0, -7.6), 1.4, 2.4, rng, seed)
         return np.zeros_like(f.X)
     return build
 
@@ -1041,9 +1042,9 @@ def tilted(sb, seed):
         for k, (x, z, w, h, tilt) in enumerate(((-4.0, 0.0, 3.4, 4.2, 0.6), (-0.4, 0.8, 4.0, 5.4, 0.72), (3.8, 1.2, 3.0, 3.6, 0.82),
                                                 (1.0, -5.0, 2.4, 2.0, 0.5))):
             p.structure_pad(x, z, 1.6, w * 0.7)
-            for layer, (shift, thick, shade) in enumerate(((-0.5, 0.42, 0.85), (0.1, 0.3, 1.12), (0.55, 0.22, 0.95))):
+            for layer, (shift, thick, shade) in enumerate(((-0.45, 0.3, 0.85), (0.1, 0.24, 1.12), (0.55, 0.18, 0.95))):
                 solid_chunk(p, (x + shift, h * 0.2, z + 0.2 * layer), (thick, h * 0.34 * (1.0 - 0.12 * layer), w * 0.72), rng,
-                            "rock", 0.0, 0.0, -tilt * 0.45, shade, 3)
+                            "rock", 0.0, 0.0, -tilt * 0.2, shade, 3)
                 chunk(p.aerial, (x + shift + h * 0.22 * tilt, h * (0.56 - 0.06 * layer), z), (thick * 0.85, h * 0.4 - 0.2 * layer,
                       w * (0.66 - 0.09 * layer)), rng, "rock", rng.uniform(-0.1, 0.1), rng.uniform(-0.05, 0.05), -tilt,
                       shade + 0.08, 5)
