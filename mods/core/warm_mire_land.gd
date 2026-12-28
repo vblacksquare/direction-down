@@ -307,18 +307,10 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 			if rng.randf() < 0.75 and c.length() > 165.0 and c.distance_to(target) > 75.0:
 				rises.append(rise)
 
-	var raw := PackedFloat32Array()
-	raw.resize(cn * cn)
+	# What ground each rise can reach at all.
+	var reach: Array[Rect2] = []
 	for rise: Array in rises:
-		var foot: float = rise[3] * RISE_FOOT
-		var box := Rect2(rise[0], Vector2.ZERO).expand(rise[1]).expand(rise[2]).grow(foot)
-		for j in range(maxi(floori((box.position.y + half) / CELL), 0), mini(ceili((box.end.y + half) / CELL), cn - 1) + 1):
-			for i in range(maxi(floori((box.position.x + half) / CELL), 0), mini(ceili((box.end.x + half) / CELL), cn - 1) + 1):
-				var p := Vector2(-half + i * CELL, -half + j * CELL)
-				var d := minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, rise[0], rise[1])),
-					p.distance_to(Geometry2D.get_closest_point_to_segment(p, rise[1], rise[2])))
-				var k := j * cn + i
-				raw[k] = maxf(raw[k], rise[3] * LevelNoise.smooth(foot, 0.0, d))
+		reach.append(Rect2(rise[0], Vector2.ZERO).expand(rise[1]).expand(rise[2]).grow(rise[3] * RISE_FOOT))
 
 	var calm: Array[Rect2] = []
 	for pl: Dictionary in layout.placements:
@@ -327,13 +319,29 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 	var site := layout.target_rect
 	# An ambush lies in open water, and stays there.
 	var open := _ambushes(trails)
+	# The rises are broad, so they are worked out at every other point of the grid and drawn out between.
+	var step := CELL * 2
+	var bn := (cn - 1) / 2 + 2
 	var rows: Array = []
-	rows.resize(cn)
-	LevelTerrain.each(cn, func(j: int) -> void:
-		var z := -half + j * CELL
-		var row := raw.slice(j * cn, (j + 1) * cn)
-		for i in cn:
-			var x := -half + i * CELL
+	rows.resize(bn)
+	LevelTerrain.each(bn, func(j: int) -> void:
+		var z := -half + j * step
+		var row := PackedFloat32Array()
+		row.resize(bn)
+		for n in rises.size():
+			var box := reach[n]
+			if z < box.position.y or z > box.end.y:
+				continue
+			var rise: Array = rises[n]
+			var foot: float = rise[3] * RISE_FOOT
+			for i in range(maxi(floori((box.position.x + half) / step), 0), mini(ceili((box.end.x + half) / step), bn - 1) + 1):
+				var p := Vector2(-half + i * step, z)
+				var d := minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, rise[0], rise[1])),
+					p.distance_to(Geometry2D.get_closest_point_to_segment(p, rise[1], rise[2])))
+				if d < foot:
+					row[i] = maxf(row[i], rise[3] * LevelNoise.smooth(foot, 0.0, d))
+		for i in bn:
+			var x := -half + i * step
 			var h := row[i] * (0.7 + 0.6 * LevelNoise.fbm(x, z, 38.0, 2, run_seed + 81))
 			h += maxf(LevelNoise.fbm(x, z, 75.0, 2, run_seed + 83) - 0.59, 0.0) * 9.0
 			if h > 0.0:
@@ -349,8 +357,18 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 				h = h * h / (h + 3.0) * 1.28
 			row[i] = h
 		rows[j] = row, true)
+	var fine: Array = []
+	fine.resize(cn)
+	LevelTerrain.each(cn, func(j: int) -> void:
+		var low: PackedFloat32Array = rows[j / 2]
+		var high: PackedFloat32Array = rows[(j + 1) / 2]
+		var row := PackedFloat32Array()
+		row.resize(cn)
+		for i in cn:
+			row[i] = (low[i / 2] + low[(i + 1) / 2] + high[i / 2] + high[(i + 1) / 2]) * 0.25
+		fine[j] = row, true)
 	var out := PackedFloat32Array()
-	for row: PackedFloat32Array in rows:
+	for row: PackedFloat32Array in fine:
 		out.append_array(row)
 	return out
 
@@ -400,10 +418,22 @@ static func _level_pieces(layout: LevelGenerator.Layout, by_id: Dictionary, rule
 		var rect := _footprint(layout.placements[entry[1]])
 		var level := _at(relief, cn, half, rect.get_center())
 		var around := rect.grow(9.0)
+		# Where the land is flat round a piece there is nothing to level.
+		if level == 0.0 and [around.position, around.end, Vector2(around.end.x, around.position.y),
+				Vector2(around.position.x, around.end.y)].all(func(p: Vector2) -> bool: return _at(relief, cn, half, p) == 0.0):
+			continue
+		var i0 := maxi(floori((around.position.x + half) / CELL), 0)
+		var i1 := mini(ceili((around.end.x + half) / CELL), cn - 1)
 		for j in range(maxi(floori((around.position.y + half) / CELL), 0), mini(ceili((around.end.y + half) / CELL), cn - 1) + 1):
-			for i in range(maxi(floori((around.position.x + half) / CELL), 0), mini(ceili((around.end.x + half) / CELL), cn - 1) + 1):
-				var p := Vector2(-half + i * CELL, -half + j * CELL)
-				var weight := 1.0 - LevelNoise.smooth(1.0, 9.0, p.distance_to(p.clamp(rect.position, rect.end)))
+			var z := -half + j * CELL
+			var dz := maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
+			for i in range(i0, i1 + 1):
+				var x := -half + i * CELL
+				var dx := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
+				var d2 := dx * dx + dz * dz
+				if d2 >= 81.0:
+					continue
+				var weight := 1.0 if d2 <= 1.0 else 1.0 - LevelNoise.smooth(1.0, 9.0, sqrt(d2))
 				var k := j * cn + i
 				relief[k] = lerpf(relief[k], level, weight)
 				added[k] = maxf(added[k], weight)
