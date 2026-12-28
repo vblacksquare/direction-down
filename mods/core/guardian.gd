@@ -258,8 +258,8 @@ func _guardian() -> void:
 						"guardian_erupt", "guardian_vault"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 3.5,
-			"health_difficulty_power": 1.5,
+			"health_per_difficulty": 4.4,
+			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
 				"guardian_fissure": ["guardian_leap", "guardian_hammer"],
