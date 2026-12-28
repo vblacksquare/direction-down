@@ -36,7 +36,7 @@ const MOTHER_AFTER := 4.0
 const MOTHER_HEIGHT := 9.0
 const HEALTH_PER_PLAYER := 0.75
 ## What every living player is thrown when she falls: the rarity weights of one item.
-const REWARD := {"red": 100.0}
+const REWARD := {"epic": 50.0, "red": 50.0}
 
 static var _spots := _Spots.new()
 

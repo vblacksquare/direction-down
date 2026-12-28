@@ -6,7 +6,7 @@ extends RefCounted
 const CHESTS := 2.0
 const HEAL_MOST := 50.0
 const HEAL_REST := 60.0
-const CARDS := {"white": 80.0, "green": 20.0}
+const CARDS := {"white": 260.0 / 3.0, "green": 40.0 / 3.0}
 
 var world: World
 ## Gold the players have paid.

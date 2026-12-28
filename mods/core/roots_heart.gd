@@ -51,7 +51,7 @@ func define(api: ModApi) -> void:
 	api.map_object({"id": HOARD, "count": 1, "planets": [planet], "placement": _inside.bind(6.0),
 		"model": "models/chest.glb", "scale": 1.6, "cost": 0.0, "per_player": true, "mark": "", "sound": "chest_open",
 		"body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.16, 0.24, 0.22), "trim": Color(0.55, 0.6, 0.58),
-		"glow": COLD, "roll_tier": "rare", "rarity": "red", "rarities": {"red": 100.0}})
+		"glow": COLD, "roll_tier": "rare", "rarity": "red", "rarities": {"epic": 50.0, "red": 50.0}})
 	api.map_object({"id": STELE, "count": 1, "planets": [planet], "placement": _inside.bind(10.6),
 		"model": "models/record_stone.glb", "scale": 0.72, "upright": true, "obstacle": true, "bot": false,
 		"mark": "", "sound": "altar_use", "voice": "voice_stone", "body_size": Vector3(4.7, 6.5, 3.1),

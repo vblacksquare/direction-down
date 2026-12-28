@@ -1,8 +1,8 @@
 extends RefCounted
 ## The Well of the Hollow (planet_hollow.gd): a pit in the floor of one hall with a faint gold light at its bottom, a
-## chest that always holds a legendary card. Whoever jumps down cannot climb back. A pack wakes below them; once it is
-## dead, steps of stone come out of the wall. The server alone runs it; the chest is a map object and the steps are
-## solids of the level, so everybody is told and a late joiner sees them.
+## chest that holds a legendary or an epic card, even odds. Whoever jumps down cannot climb back. A pack wakes below
+## them; once it is dead, steps of stone come out of the wall. The server alone runs it; the chest is a map object and
+## the steps are solids of the level, so everybody is told and a late joiner sees them.
 
 const CHEST := "hw_well_chest"
 ## Who lives below: so many of each, and so many more of the first for each player.
@@ -21,7 +21,7 @@ static func register(api: ModApi, planet: String) -> void:
 	api.map_object({"id": CHEST, "name_key": "OBJECT_HW_WELL_CHEST_NAME", "planets": [planet], "count": 1,
 		"placement": _at_the_bottom, "model": "models/chest.glb", "mark": "", "bot": false, "sound": "chest_open",
 		"body_size": Vector3(1.3, 1.05, 0.9), "scale": 1.25, "color": Color(0.36, 0.13, 0.13),
-		"trim": Color(0.62, 0.5, 0.22), "rarity": "red", "rarities": {"red": 100.0}, "roll_tier": "rare",
+		"trim": Color(0.62, 0.5, 0.22), "rarity": "red", "rarities": {"epic": 50.0, "red": 50.0}, "roll_tier": "rare",
 		"glow": Color(1.0, 0.76, 0.24), "lamp": Vector3(0.0, 1.6, 0.0), "lamp_reach": 7.0})
 	api.on("run.tick", func(ctx: Dictionary) -> void: well.tick(ctx.world))
 

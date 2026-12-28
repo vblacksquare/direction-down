@@ -33,10 +33,10 @@ func _register_caches() -> void:
 	var cache := {"model": "models/chest.glb", "mark": "", "sound": "chest_open", "bot": false, "per_player": true,
 		"body_size": Vector3(1.3, 1.05, 0.9), "scale": 1.15, "can_use": _refuse, "hint": _hint, "cost": 0.0}
 	api.map_object(_with(cache, {"id": "nest_cache", "gold": 10.0, "rarity": "green", "roll_tier": "small",
-		"rarities": {"white": 65.0, "green": 24.0, "epic": 10.0, "red": 1.0}, "color": Color(0.22, 0.13, 0.11),
+		"rarities": {"white": 78.5, "green": 16.0, "epic": 5.0, "red": 0.5}, "color": Color(0.22, 0.13, 0.11),
 		"trim": Color(0.5, 0.27, 0.1)}))
 	api.map_object(_with(cache, {"id": "outpost_cache", "gold": 20.0, "rarity": "epic", "roll_tier": "large",
-		"rarities": {"green": 55.0, "epic": 110.0 / 3.0, "red": 25.0 / 3.0}, "color": Color(0.1, 0.085, 0.14),
+		"rarities": {"green": 77.5, "epic": 55.0 / 3.0, "red": 25.0 / 6.0}, "color": Color(0.1, 0.085, 0.14),
 		"trim": Color(0.55, 0.12, 0.3)}))
 
 

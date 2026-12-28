@@ -48,7 +48,7 @@ static func register(api: ModApi, planet: String) -> void:
 	api.map_object({"id": CACHE, "count": 0, "placement": "ground", "model": "models/chest.glb", "mark": "",
 		"sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.17, 0.13, 0.07),
 		"trim": Color(0.5, 0.45, 0.3), "rarity": "green", "per_player": true, "gold": 18.0,
-		"rarities": {"white": 52.0, "green": 40.0, "red": 8.0}, "roll_tier": "chest"})
+		"rarities": {"white": 208.0 / 3.0, "green": 80.0 / 3.0, "red": 4.0}, "roll_tier": "chest"})
 	# A run gone on with from a save starts this way too, on a level built afresh.
 	api.on("run.started", func(ctx: Dictionary) -> void:
 		if is_instance_valid(ctx.world):
