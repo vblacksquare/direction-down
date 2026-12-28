@@ -73,7 +73,7 @@ func _check_cards() -> void:
 					wrong.append("the short text lacks %s" % gain)
 		_check(def.id, wrong, [])
 	_check("the short text of a first copy", Describe.short(Content.items.combat_stimulant, 1),
-		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +15% · Бонус скорости +7%")
+		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +22% · Бонус скорости +11%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
 	_check("cards per rarity", per_rarity, {"white": 8, "green": 6, "epic": 5, "red": 4})
@@ -106,7 +106,7 @@ func _check_luck() -> void:
 	var crits := 0
 	for i in 2000:
 		crits += Combat.deal(_world, {"kind": "player", "id": 1}, target, 1.0, "physical").crits
-	_check("50% crit with 0.7 luck crits 27 times of 40", crits / 2000.0, Combat.lucky_chance(0.5, 0.7), 0.05)
+	_check("50% crit with 1.4 luck crits 81 times of 100", crits / 2000.0, Combat.lucky_chance(0.5, 1.4), 0.05)
 
 
 func _check_enemy_rolls() -> void:

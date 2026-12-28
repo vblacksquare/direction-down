@@ -55,7 +55,7 @@ func _check_more_arsenal() -> void:
 	before = _hp(foe)
 	dealt = _hit(_p, foe, 50.0, 1.0)
 	_wait(1.0)
-	_check("... 45% of a crit more about it", (before - _hp(foe)) / dealt, 1.45, 0.05)
+	_check("... 66% of a crit more about it", (before - _hp(foe)) / dealt, 1.66, 0.07)
 
 	_give(_p, {"sky_battery": 1})
 	_world.events.clear()
@@ -77,7 +77,7 @@ func _check_more_arsenal() -> void:
 	_wait(1.5)
 	_check("doomsday_clock ticks first", [_hp(weak), _hp(tough)], had)
 	_wait(1.0)
-	_check("... for the one with the most health", [_hp(weak) == had[0], snappedf((had[1] - _hp(tough)) / _through(tough), 1.0)], [true, 140.0])
+	_check("... for the one with the most health", [_hp(weak) == had[0], snappedf((had[1] - _hp(tough)) / _through(tough), 1.0)], [true, 280.0])
 	_clear()
 
 

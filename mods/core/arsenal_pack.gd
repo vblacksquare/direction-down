@@ -49,40 +49,40 @@ static func register(api: ModApi) -> void:
 		{"damage": [15.0, 15.0], "stars": [3.0, 0.0], "wait": [6.0, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"]})
 	# --- Green ---
 	_card(api, "shoulder_launcher", "epic", {"hit": _launcher},
-		{"chance": [10.0, 0.0, "%"], "share": [120.0, 120.0, "%"], "radius": [3.0, 0.0, "UNIT_METRES"]})
+		{"chance": [10.0, 0.0, "%"], "share": [240.0, 240.0, "%"], "radius": [3.0, 0.0, "UNIT_METRES"]})
 	_card(api, "salvo_rack", "green", {"ability": _salvo},
-		{"rockets": [2.0, 2.0], "damage": [12.0, 0.0], "reach": [25.0, 0.0, "UNIT_METRES"]})
+		{"rockets": [2.0, 2.0], "damage": [19.0, 0.0], "reach": [25.0, 0.0, "UNIT_METRES"]})
 	_card(api, "shrapnel_jacket", "green", {"hit": _shrapnel},
-		{"chance": [20.0, 0.0, "%"], "share": [100.0, 100.0, "%"], "shards": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
+		{"chance": [20.0, 0.0, "%"], "share": [150.0, 150.0, "%"], "shards": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
 	_card(api, "cluster_charge", "green", {"hit": _cluster},
-		{"charges": [3.0, 0.0], "share": [15.0, 15.0, "%"], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
+		{"charges": [3.0, 0.0], "share": [22.0, 22.0, "%"], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "sky_battery", "green", {"hit": _sky_battery},
-		{"damage": [10.0, 10.0], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
+		{"damage": [16.0, 16.0], "radius": [2.5, 0.0, "UNIT_METRES"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "field_sentry", "epic", {"ability": _sentry},
-		{"damage": [7.0, 7.0], "reach": [18.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+		{"damage": [14.0, 14.0], "reach": [18.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
 			"every": [0.5, 0.0, "UNIT_SECONDS"], "wait": [12.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "magma_lobber", "green", {"hit": _magma},
-		{"chance": [10.0, 0.0, "%"], "lumps": [3.0, 0.0], "share": [20.0, 20.0, "%"], "dps": [2.0, 2.0],
+		{"chance": [10.0, 0.0, "%"], "lumps": [3.0, 0.0], "share": [30.0, 30.0, "%"], "dps": [3.0, 3.0],
 			"radius": [2.5, 0.0, "UNIT_METRES"], "wait": [0.8, 0.0, "UNIT_SECONDS"]}, {"hit_effects": {"burn": 1}})
 	# --- Red ---
 	_card(api, "behemoth_barrel", "red", {"hit": _behemoth},
-		{"share": [30.0, 30.0, "%"], "radius": [4.5, 0.0, "UNIT_METRES"]})
+		{"share": [60.0, 60.0, "%"], "radius": [4.5, 0.0, "UNIT_METRES"]})
 	_card(api, "doomsday_clock", "epic", {"tick": _doomsday},
-		{"damage": [140.0, 140.0], "radius": [6.0, 0.0, "UNIT_METRES"], "reach": [30.0, 0.0, "UNIT_METRES"],
+		{"damage": [280.0, 280.0], "radius": [6.0, 0.0, "UNIT_METRES"], "reach": [30.0, 0.0, "UNIT_METRES"],
 			"fuse": [2.0, 0.0, "UNIT_SECONDS"], "wait": [60.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "swarm_command", "epic", {"hit": _swarm},
-		{"rockets": [5.0, 0.0], "damage": [22.0, 22.0], "reach": [25.0, 0.0, "UNIT_METRES"], "wait": [15.0, 0.0, "UNIT_SECONDS"]})
+		{"rockets": [5.0, 0.0], "damage": [47.0, 47.0], "reach": [25.0, 0.0, "UNIT_METRES"], "wait": [15.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, MOTHER, "red", {"tick": _mother},
-		{"extra": [2.0, 2.0], "most": [6.0, 0.0], "damage": [12.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [28.0, 0.0, "UNIT_METRES"],
+		{"extra": [2.0, 2.0], "most": [6.0, 0.0], "damage": [26.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [28.0, 0.0, "UNIT_METRES"],
 			"wait": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "orbital_lens", "red", {"hit": _orbital},
-		{"chance": [10.0, 0.0, "%"], "per": [10.0, 0.0], "cap": [60.0, 0.0, "%"], "share": [225.0, 225.0, "%"],
+		{"chance": [10.0, 0.0, "%"], "per": [10.0, 0.0], "cap": [60.0, 0.0, "%"], "share": [470.0, 470.0, "%"],
 			"radius": [5.0, 0.0, "UNIT_METRES"], "fuse": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "loyal_drone", "red", {"hit": _drone_told, "tick": _drone},
-		{"damage": [5.0, 5.0], "every": [0.5, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"], "shots": [6.0, 0.0],
-			"rocket": [18.0, 18.0], "radius": [3.0, 0.0, "UNIT_METRES"]})
+		{"damage": [10.0, 10.0], "every": [0.5, 0.0, "UNIT_SECONDS"], "reach": [28.0, 0.0, "UNIT_METRES"], "shots": [6.0, 0.0],
+			"rocket": [35.0, 35.0], "radius": [3.0, 0.0, "UNIT_METRES"]})
 	_card(api, "slow_star", "epic", {"ability": _slow_star},
-		{"damage": [9.0, 9.0], "blast": [110.0, 110.0], "most": [6.0, 0.0], "radius": [7.0, 0.0, "UNIT_METRES"],
+		{"damage": [18.0, 18.0], "blast": [230.0, 230.0], "most": [6.0, 0.0], "radius": [7.0, 0.0, "UNIT_METRES"],
 			"time": [4.0, 0.0, "UNIT_SECONDS"], "wait": [60.0, 0.0, "UNIT_SECONDS"]})
 
 
