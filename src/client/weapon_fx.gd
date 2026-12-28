@@ -46,4 +46,4 @@ static func _release(p: Player, def: AbilityDef) -> float:
 	if w.charge_time <= 0.0 or state.is_empty():
 		return w.throw_time
 	var left := w.leaves_in(state)
-	return left if left > 0.0 else w.let_go_time(float(state[WeaponDef.GAUGE]))
+	return left if left > 0.0 else w.let_go_time(float(state[WeaponDef.GAUGE]), def.charge_at(p.level_of(def.id, "charge_time")))

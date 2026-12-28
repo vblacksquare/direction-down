@@ -138,7 +138,7 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
 		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)),
 			Abilities.more_charges(items, def.id), by), "effects": effect_blocks(inflicted),
-		"cost": Abilities.cost_of(def, hero),
+		"cost": Abilities.cost_of(def, hero, int(by.get("mana_cost", level))),
 		"upgrades": Describe.ability_upgrades(def, items, hero, raised)}
 	for item_id: String in items:
 		var granting: ItemDef = Content.items.get(item_id)
@@ -178,7 +178,7 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictiona
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
 		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)), 0, by) + tip.stats
-		tip["cost"] = Abilities.cost_of(ability, hero)
+		tip["cost"] = Abilities.cost_of(ability, hero, int(by.get("mana_cost", stacks)))
 		if ability.weapon == null:
 			tip["cooldown"] = Abilities.cooldown_of(ability, hero, int(by.get("cooldown", stacks)))
 	return tip
