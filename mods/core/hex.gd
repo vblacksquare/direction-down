@@ -572,13 +572,10 @@ func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, level: i
 func _use_leap(world: World, caster: Dictionary, level: int) -> void:
 	var shield := _number("wall_leap", "barrier", world.stat_level(caster, "wall_leap", "barrier", level))
 	if shield > 0.0:
-		# One leap's shield and no more: the next fills it up and starts its time again.
+		# One leap's shield and no more: the next fills it up. One that finds no room adds nothing and renews nothing.
 		var room := shield - Barriers.amount(world, caster, "any")
-		var p: Player = world.players.get(caster.id)
 		if room > 0.0:
 			Barriers.add(world, caster, room, "any", LEAP_BARRIER_TIME)
-		elif p:
-			p.barrier_time[Barriers.ANY] = maxf(p.barrier_time[Barriers.ANY], LEAP_BARRIER_TIME)
 	var blow := _number("wall_leap", "blast", world.stat_level(caster, "wall_leap", "blast", level))
 	if blow > 0.0:
 		_leaps[caster.id] = int(_leaps.get(caster.id, 0)) + 1

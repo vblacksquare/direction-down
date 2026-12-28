@@ -862,7 +862,8 @@ func _slide() -> void:
 static func _slides(stats: Dictionary = {}) -> Dictionary:
 	return {"stats": {"slide": 1.0, "slide_speed": PlayerMotor.SLIDE_MIN_SPEED}.merged(stats),
 		"growth": {"slide": 0.0, "slide_duration_pct": 35.0, "slide_speed": InnatePack.SLIDE_SPEED_STEP},
-		"ends": {"slide_speed": InnatePack.SLIDE_SPEED_END}}
+		"ends": {"slide_speed": InnatePack.SLIDE_SPEED_END,
+			"slide_duration_pct": InnatePack.SLIDE_LENGTH_END + float(stats.get("slide_duration_pct", 0.0))}}
 
 
 func _down(t: Trigger) -> bool:

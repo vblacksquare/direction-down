@@ -58,14 +58,14 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 | Dash | distance | +3 m (5.4) | 11.4 m | 0.79 | 11 dashes a minute, 0.55 m/s |
 | Dash | mana cost, new | -2 (10) | 4 | 0.93 | 22 mana a minute |
 | Dash | shield, new | +10 for 3 s (0) | none | 0.92 | 110 health a minute, half of it used |
-| Dash | speed after it, new | +35% for 2 s (0) | none | 0.92 | 22 s of the minute |
+| Dash | speed after it, new | +35% for 2 s (0) | +175% | 0.92 | 22 s of the minute |
 | Sprint | speed | +10% (50) | 100% | 1.07 | 0.75 m/s |
 | Sprint | armor on the run, new | +6 (0) | none | 0.90 | running 60% of the time |
 | Sprint | mana on the run, new | +0.8/s (0) | none | 0.96 | running 60% of the time |
 | Jump | height | +1.2 m (1.5) | 6.3 m | 1.00 | 1.2 m is a card |
 | Jump | jump in the air, new | +1 (0) | 2 | 1.25 | 1.5 m once more |
 | Jump | speed in the air, new | +35% (0) | 105% | 1.00 | in the air 40% of the time |
-| Slide | duration | +70% (0) | none | 0.91 | as before, 0.52 for 40% |
+| Slide | duration | +70% (0) | +350% | 0.91 | as before, 0.52 for 40% |
 | Slide | speed, new | +1.5 m/s (9) | 16.5 m/s | 0.89 | 1.2 s of every 2.9 s |
 | Slide | armor in it, new | +10 (0) | none | 1.03 | 1.2 s of every 2.9 s |
 

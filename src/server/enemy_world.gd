@@ -288,6 +288,8 @@ var sides: EnemySides
 var stats: Array[Dictionary] = []
 ## Slot -> source -> {stat id: value}: what mods set on top of the items (World.set_modifier).
 var modifiers: Dictionary = {}
+## Slot -> percent a mod slows by on top of the effects (slow_more).
+var slowed_more: Dictionary = {}
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
 ## arrays are indexed by i * _fx_n + e. The other fx_* arrays cache what the mask adds up to.
@@ -1298,7 +1300,18 @@ func effect_stacks(i: int, e: int) -> int:
 	return fx_stacks[i * _fx_n + e] if fx_mask[i] & (1 << e) != 0 else 0
 
 
+## A mod's own slow, in percent, that is one with the effects' slows: added to them and held by their limit. 0 takes it
+## away.
+func slow_more(i: int, percent: float) -> void:
+	if percent > 0.0:
+		slowed_more[i] = percent
+	elif not slowed_more.erase(i):
+		return
+	_refresh_effects(i)
+
+
 func _clear_effects(i: int) -> void:
+	slowed_more.erase(i)
 	fx_mask[i] = 0
 	fx_speed[i] = 1.0
 	fx_attack[i] = 1.0
@@ -1359,6 +1372,7 @@ func _refresh_effects(i: int) -> void:
 		magic_resist += def.magic_resist * fx_power[i * _fx_n + e]
 		if def.stuns:
 			stun = 1
+	move -= float(slowed_more.get(i, 0.0))
 	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
 	# The attack speed stat (items) and effects add up, as for players.
 	attack += float(stats[i].get("attack_speed_pct", 0.0))

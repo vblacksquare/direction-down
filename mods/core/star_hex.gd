@@ -606,7 +606,7 @@ func _swap() -> void:
 	Star.passive("hot_swap", "swap_double", {"share": [70.0, 5.0, "%", 130.0], "shot_mana": mana}.merged(drive),
 		{"triggers": {"ability": _swap_double}})
 	# One turret cools the others.
-	Star.passive("hot_swap", "swap_cooling", {"shave": [1.2, 0.075, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.5]}.merged(drive), {})
+	Star.passive("hot_swap", "swap_cooling", {"shave": [1.2, 0.075, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.5, "", 8.0]}.merged(drive), {})
 	Star.passive("hot_swap", "swap_shield", {"barrier": [16.0, 2.0], "shot_mana": mana}.merged(drive), {})
 	# What is left in the tubes goes after them.
 	Star.passive("hot_swap", "swap_rain", {"count": [4.0, 0.25, "#", 10.0], "damage": [7.0, 0.5], "shot_mana": mana}.merged(drive), {})
@@ -633,7 +633,9 @@ func swapped(world: World, caster: Dictionary, id: String, shot: String) -> void
 				var s: Array = p.ability_state[ability]
 				if (Content.abilities[ability] as AbilityDef).weapon == null and float(s[1]) > 0.0:
 					s[1] = maxf(float(s[1]) - t.value("shave"), 0.01)
-			world.restore_mana(caster, t.value("mana"))
+			# By the rule of the heavy shot's mana (hex.gd): none for a shot that goes off again, at most half its cost.
+			if not caster.has("share"):
+				world.restore_mana(caster, minf(t.value("mana"), hex._shot_cost(world, caster, shot) * Hex.SHOT_MANA_MOST))
 		"swap_shield":
 			t.barrier(t.value("barrier"), 5.0, t.value("barrier") * 3.0)
 		"swap_rain":

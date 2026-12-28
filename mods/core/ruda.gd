@@ -69,7 +69,8 @@ const DEFILED_TIME := 8.0
 const DEFILED_EVERY := 2.0
 ## How much of a stack's own is left in a variation of it (star_ruda.gd).
 const STAR_FAINT := 0.4
-## The stats a stack takes from an enemy beyond what the effect does by itself, as levels add to it (_bind).
+## The stats a stack takes from an enemy beyond what the effect does by itself, as levels add to it (_bind). The first,
+## the slow, is not set as a stat: it counts with the effects' slows (EnemyWorld.slow_more).
 const BOUND := ["move_speed_pct", "attack_speed_pct", "damage_pct"]
 const BOUND_BY := "core:ruda_defiled"
 
@@ -425,13 +426,12 @@ func _bind(world: World, target: Dictionary, clean: bool, each: Array) -> void:
 	_bound[code] = each
 	var stacks := Effects.stacks(world, target, "defiled")
 	var stats := {}
-	for i in BOUND.size():
+	for i in range(1, BOUND.size()):
 		if each[i] > 0.0:
 			stats[BOUND[i]] = -each[i] * stacks
-	# The effect slows by itself and multiplies with the stat: the stat is what is missing for the two to add up.
-	if each[0] > 0.0:
-		stats[BOUND[0]] /= 1.0 - DEFILED_SLOW * stacks / 100.0
 	world.set_modifier(target, BOUND_BY, stats)
+	# A stat would multiply with the effects' slows: with another one on the enemy the two would pass their limit.
+	world.enemies.slow_more(int(target.id), each[0] * stacks)
 
 
 func _on_expire(ctx: Dictionary) -> void:
@@ -440,6 +440,7 @@ func _on_expire(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	if _bound.erase(world.encode_ref(ctx.target)):
 		world.set_modifier(ctx.target, BOUND_BY, {})
+		world.enemies.slow_more(int(ctx.target.id), 0.0)
 
 
 ## A defiled enemy killed by her fire, by its touch or by the burning, leaves her mana.
@@ -447,7 +448,7 @@ func _on_kill(ctx: Dictionary) -> void:
 	if ctx.attacker.get("kind") != "player":
 		return
 	var world: World = ctx.world
-	var burnt: bool = ctx.tags.get("effect", "") == "burn" or ctx.tags.get("source", "") == "ruda_fire"
+	var burnt: bool = ctx.tags.get("effect", "") == "burn" or Content.root_of(str(ctx.tags.get("source", ""))) == "ruda_fire"
 	var held := world.ref_variation(ctx.attacker, "ruda_hoard")
 	if not burnt or held == "" \
 			or Effects.stacks(world, {"kind": "enemy", "id": ctx.enemy}, "defiled") == 0:

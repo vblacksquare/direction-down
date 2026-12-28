@@ -827,13 +827,10 @@ func _on_ability_used(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var shield := def.at("dash_shield", world.ref_level(ctx.caster, def.id, "dash_shield"), 0.0)
 	if shield > 0.0:
-		# One dash's shield and no more: the next fills it up and starts its time again.
+		# One dash's shield and no more: the next fills it up. One that finds no room adds nothing and renews nothing.
 		var room := shield - Barriers.amount(world, ctx.caster, "any")
-		var p: Player = world.players.get(ctx.caster.id)
 		if room > 0.0:
 			Barriers.add(world, ctx.caster, room, "any", InnatePack.DASH_SHIELD_TIME)
-		elif p:
-			p.barrier_time[Barriers.ANY] = maxf(p.barrier_time[Barriers.ANY], InnatePack.DASH_SHIELD_TIME)
 	var want := roundi(def.at("dash_speed", world.ref_level(ctx.caster, def.id, "dash_speed"), 0.0) / InnatePack.DASH_HASTE_STEP)
 	if want > 0:
 		var more := want - Effects.stacks(world, ctx.caster, "dash_haste")

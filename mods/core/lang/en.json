@@ -1156,7 +1156,7 @@
 	"ITEM_SWAP_DOUBLE_NAME": "Double Tap",
 	"ITEM_SWAP_DOUBLE_DESC": "The rail and the mortar fire once more by themselves, at {share} strength.",
 	"ITEM_SWAP_COOLING_NAME": "Shared Loop",
-	"ITEM_SWAP_COOLING_DESC": "A rail or mortar shot takes {shave} off the other cooldowns and gives {mana} mana.",
+	"ITEM_SWAP_COOLING_DESC": "A rail or mortar shot takes {shave} off the other cooldowns and gives {mana} mana, at most half of its cost.",
 	"ITEM_SWAP_SHIELD_NAME": "Casing",
 	"ITEM_SWAP_SHIELD_DESC": "A rail or mortar shot gives a barrier of {barrier}.",
 	"ITEM_SWAP_RAIN_NAME": "Left in the Tubes",

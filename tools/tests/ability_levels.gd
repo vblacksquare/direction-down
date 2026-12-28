@@ -106,7 +106,7 @@ func _check_growth() -> void:
 				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload", "mana_cost", "charge_time"])
 				_check("%s: %s gets better" % [id, name], better, true)
 				if "damage" not in name and name not in ["burn", "mana_share", "mana_hit", "pierce_bonus", "mark", "barrier", "blast",
-						"crush", "dash_shield", "dash_speed"]:
+						"crush", "dash_shield"]:
 					_check("... and stops", def.upgrade(name, FAR), def.upgrade(name, FAR + 1))
 			_check("%s: never at once, however many" % id, Abilities.cooldown_of(def, p.stats, FAR) >= minf(def.cooldown, 0.3), true)
 
@@ -205,7 +205,7 @@ func _check_passives() -> void:
 	var stat := func(items: Dictionary, id: String) -> float: return _player("navij", items).stats[id]
 	_check("jumps higher", [1, 3].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "jump_height")), [1.5, 2.7])
 	_check("runs faster", [1, 3].map(func(n: int) -> float: return stat.call({"skill_sprint": n}, "sprint_pct")), [0.0, 10.0])
-	_check("slides longer", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_duration_pct")), [0.0, 70.0])
+	_check("slides longer, to an end", [1, 3, 99].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_duration_pct")), [0.0, 70.0, 350.0])
 	_check("... and faster", [1, 3].map(func(n: int) -> float: return stat.call({"skill_slide": n}, "slide_speed")), [9.0, 10.5])
 	_check("a jump in the air takes two copies", [1, 2, 3, 4].map(func(n: int) -> float: return stat.call({"skill_jump": n}, "extra_jumps")), [0.0, 0.0, 1.0, 1.0])
 	_check("each number of a movement skill has its end", [stat.call({"skill_jump": FAR}, "jump_height"),

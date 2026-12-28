@@ -1156,7 +1156,7 @@
 	"ITEM_SWAP_DOUBLE_NAME": "Дубль",
 	"ITEM_SWAP_DOUBLE_DESC": "Рельса и мортира стреляют ещё раз сами, в {share} силы.",
 	"ITEM_SWAP_COOLING_NAME": "Общий контур",
-	"ITEM_SWAP_COOLING_DESC": "Выстрел рельсы или мортиры сокращает остальные перезарядки на {shave} и даёт {mana} маны.",
+	"ITEM_SWAP_COOLING_DESC": "Выстрел рельсы или мортиры сокращает остальные перезарядки на {shave} и даёт {mana} маны, но не больше половины его стоимости.",
 	"ITEM_SWAP_SHIELD_NAME": "Кожух",
 	"ITEM_SWAP_SHIELD_DESC": "Выстрел рельсы или мортиры даёт барьер {barrier}.",
 	"ITEM_SWAP_RAIN_NAME": "Остаток в шахтах",

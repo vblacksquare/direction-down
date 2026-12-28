@@ -48,7 +48,7 @@ const GRASP_TIME_LEVELS := [GRASP_TIME, 0.3, "UNIT_SECONDS", 8.0]
 const GRASP_MANA_LEVELS := [20.0, -4.0, "", 4.0]
 const DASH_MANA_LEVELS := [10.0, -1.0, "", 4.0]
 ## What every strafe can get besides its own: a cheaper use, a barrier and a faster run after it, seconds each.
-const DASH_UPGRADES := {"mana_cost": DASH_MANA_LEVELS, "dash_shield": [0.0, 5.0], "dash_speed": [0.0, 17.5, "%"]}
+const DASH_UPGRADES := {"mana_cost": DASH_MANA_LEVELS, "dash_shield": [0.0, 5.0], "dash_speed": [0.0, 17.5, "%", 175.0]}
 const DASH_SHIELD_TIME := 3.0
 const DASH_SPEED_TIME := 2.0
 ## The run speed a stack of the effect "dash_haste" adds, percent: one copy of "dash_speed".
@@ -63,6 +63,8 @@ const JUMP_GROWTH := {"jump_height": 0.6, "extra_jumps": 0.5, "air_speed_pct": 1
 const JUMP_ENDS := {"extra_jumps": 2.0, "air_speed_pct": 105.0}
 const SLIDE_SPEED_STEP := 0.75
 const SLIDE_SPEED_END := 16.5
+## The slide's length ends this far over what the first copy gives, percent.
+const SLIDE_LENGTH_END := 350.0
 ## What running gets besides speed, and a slide besides length: armor while it lasts, mana a second on the run.
 const RUN_VALUES := {"armor_run": [0.0, 3.0], "mana_run": [0.0, 0.4, "UNIT_PER_SECOND"]}
 const SLIDE_VALUES := {"armor_slide": [0.0, 5.0]}
@@ -89,7 +91,7 @@ func register(dash_distance: Array, chain_damage: Array) -> void:
 		"ends": jump_ends(PlayerMotor.DEFAULT_JUMP_HEIGHT), "whole": ["extra_jumps"]})
 	_skill({"id": "skill_slide", "stats": {"slide": 1.0, "slide_speed": PlayerMotor.SLIDE_MIN_SPEED},
 		"growth": {"slide": 0.0, "slide_duration_pct": 35.0, "slide_speed": SLIDE_SPEED_STEP},
-		"ends": {"slide_speed": SLIDE_SPEED_END}, "values": {
+		"ends": {"slide_speed": SLIDE_SPEED_END, "slide_duration_pct": SLIDE_LENGTH_END}, "values": {
 		"min_speed": [PlayerMotor.SLIDE_MIN_SPEED, SLIDE_SPEED_STEP, "UNIT_METRES_PER_SECOND", SLIDE_SPEED_END]}.merged(SLIDE_VALUES)})
 	_skill({"id": "skill_dash", "ability": "dash", "values": {"distance": dash_distance}})
 	_weapon("spear", "spear_throw", PACK, {}, true)
