@@ -597,10 +597,10 @@ func _grip_magnet(t: Trigger) -> void:
 func _swap() -> void:
 	# The heavy turret does not go down before it has fired again.
 	# Each also drives the guns (attack speed and speed, for "time") and gives mana for a heavy shot, only once raised
-	# (hex.gd).
+	# (hex.gd). No level makes that time longer: until one of the two is raised, its card would give nothing.
 	var haste := [0.0, Hex.HASTE_LEVELS[1], "%"]
 	var mana: Array = Hex.SHOT_MANA_LEVELS
-	var drive := {"haste": haste, "speed": Hex.SWAP_SPEED_LEVELS, "time": Hex.OVERDRIVE_LEVELS}
+	var drive := {"haste": haste, "speed": Hex.SWAP_SPEED_LEVELS, "time": [Hex.OVERDRIVE_TIME, 0.0, "UNIT_SECONDS"]}
 	Star.passive("hot_swap", "swap_double", {"share": [70.0, 5.0, "%", 130.0], "shot_mana": mana}.merged(drive),
 		{"triggers": {"ability": _swap_double}})
 	# One turret cools the others.
