@@ -1,10 +1,10 @@
 # Cards: requiem, bastion, relics, vows
 
 All 92 cards of the four packs, priced by [balance-units.md](../balance-units.md) in the ordinary minute of the
-[README](README.md). Values are in units (1 = one white card = 150 damage a minute), for a first copy. On 28 December 2026
-green, epic and legendary cards went to the new values of [rarity.md](rarity.md): 3, 6 and 18 (within 2.4-3.8, 4.8-7.6
-and 14-22). Everything here is arithmetic on the code: nothing was played, run or measured, and the test expectations that
-were updated were not run either.
+[README](README.md). Values are in units (1 = one white card = 150 damage a minute), for a first copy. On 28 December
+2026 green, epic and legendary cards went to the new values of [rarity.md](rarity.md): 3, 6 and 18 (within 2.4-3.8,
+4.8-7.6 and 14-22). Everything here is arithmetic on the code: nothing was played, run or measured, and the test
+expectations that were updated were not run either.
 
 In the tables of green, epic and legendary cards "Before", "After" and "Change" are of 28 December. In the rows of white
 cards they are of 27 December, when the white cards got their price: they did not move since, the Rusted Key aside.
@@ -15,9 +15,9 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Rarity | Cards | Changed on 28 December | Mean before | Mean after | Outside the tolerance |
 |---|---|---|---|---|---|
 | white | 36 | 1 | 1.03 | 1.02 | as on 27 December |
-| green | 20 | 20 | 1.97 | 3.05 | none |
-| epic | 20 | 19 | 2.98 | 5.99 | none |
-| legendary | 16 | 16 | 8.12 | 17.29 | Vow of the Hollow (8.0) |
+| green | 20 | 20 | 1.97 | 3.03 | none |
+| epic | 20 | 19 | 2.98 | 5.97 | none |
+| legendary | 16 | 16 | 8.12 | 18.12 | none |
 
 ## Requiem
 
@@ -42,8 +42,8 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Open Grave | epic | zones per minute x damage over time x area round a corpse, plus its slow at 2.7 stacks | 2.93 | 6.1 | damage 7 → 24 |
 | Three Knives | epic | 25 kills x 3 knives x damage, 0.8 find somebody | 3.2 | 6.0 | damage 8 → 15 |
 | Death Mask | legendary | risen enemies standing x their DPM (about 800), plus 1 for drawing blows; judgement | 9.0 | 17.8 | chance % 12 → 18; time s 30 → 42 |
-| Borrowed Face | epic | mean of the three faces (10.2, 5.6, 10.5) x share of the minute | 2.68 | 5.9 | time s 14 → 20; burn 8 → 12; face damage % 20 → 30; ward % 30 → 45; face speed % 45 → 70, attack speed % 35 → 55 |
-| Hungry Skulls | legendary | heal from kills (up to 4 u) plus one skull per 10 health healed | 8.3 | 17.9 | damage 110 → 270 |
+| Borrowed Face | epic | mean of the three faces (10.2, the ward counted at 4, 10.5) x share of the minute | 2.68 | 5.5 | time s 14 → 20; burn 8 → 12; face damage % 20 → 30; ward % 30 → 45; face speed % 45 → 70, attack speed % 35 → 55 |
+| Hungry Skulls | legendary | heal from kills (up to 4 u) plus one skull per 10 health healed | 8.3 | 17.9 | damage 110 → 270; a skull's bite steals no life and its kill sets off no card |
 | Life on Loan | legendary | death prevented once a planet or more (9) plus its health and damage | 9.0 | 18.0 | max health 0 → 150; damage % 0 → 30 |
 | Ferryman's Chain | legendary | pulls per minute x its share x the dragged crowd, plus the hold | 8.7 | 17.8 | share % 130 → 420 |
 
@@ -65,7 +65,7 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Cold Welcome | green | blows that meet it rested x area damage, plus its slow | 1.95 | 3.0 | damage 30 → 55 |
 | Proud Shield | green | under a barrier 2/3 of the time, if the hero has a barrier card | 1.67 | 3.0 | bonus % 25 → 45 |
 | Heavy Stance | green | a reduction while standing (20% of the time) | 1.87 | 3.0 | share % 70 → 79; cap 80 → 85 |
-| Oath Banner | epic | bonus to damage and attack speed, half of the time inside | 3.0 | 6.0 | bonus % 30 → 60 |
+| Oath Banner | epic | bonus to damage and attack speed, half of the time inside | 3.0 | 6.0 | bonus % 30 → 60; the oath holds up to 240 stacks (was 200) |
 | Crumbling Wall | epic | its barrier, plus the burst and stun each time it breaks | 3.1 | 6.0 | damage 75 → 170; time s 0.5 → 1; rest between bursts s 1 → 3 |
 | Citadel | legendary | barrier (up to 4 u), a stun on those around, its health and armor | 7.8 | 18.1 | stun s 3 → 4; max health 0 → 150; armor 0 → 12 |
 | Storm Ring | epic | strikes per minute x damage x crowd up to 3 | 3.2 | 6.0 | damage 9 → 17 |
@@ -95,9 +95,9 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Beggar's Crown | green | gold from hits minus gold lost to blows (purse of 30) | 2.02 | 3.0 | chance % 6 → 8 |
 | Lost Parcel | green | its cards x the average card by the parcel's odds (1.81 u), a planet | 1.65 | 3.6 | cards 1 → 2; parcel odds % 60/25/13.33/1.67 → 75.83/16.67/6.67/0.83 |
 | Hollow Ring | epic | rings opened a minute x burst x area, plus gathering counted as a short stun | 3.2 | 6.1 | damage 30 → 150 |
-| Torn Page | legendary | copies x the average card (2.09 u) | 9.5 | 18.8 | copies 5 → 9 |
+| Torn Page | legendary | cards copied by their worth, 18 a planet | 9.5 | 18.0 | copies 5 → worth 18; a card once; cards that give cards are not copied |
 | Rust Mite | epic | damage gained on physical hits (2/3) from stripped armor, 80% ordinary and 20% boss, plus its damage | 2.66 | 6.0 | armor 10 → 20; damage % 0 → 25 |
-| Hungry Moons | legendary | moons x damage x area, 0.9 of the time somebody is in reach (before its meals) | 7.4 | 14.9 | damage 25 → 50 |
+| Hungry Moons | legendary | moons x damage x area, 0.9 of the time in reach; mean of 2 and 4 moons (less the card eaten) on the first planet | 7.4 | 18.9 | damage 25 → 48, a later copy 5 less, down to 25; moons stop at 12; no card is eaten at 12 |
 | Traitor's Ring | legendary | turned enemies standing x their DPM, plus the kills it removes | 9.4 | 18.1 | chance % 6 → 8; time s 25 → 38 |
 | Mad Censer | legendary | 12 spells, mean of its five wonders | 9.1 | 18.4 | damage 40 → 100 |
 | Deep Bloom | epic | cards turned x the step of a rarity (2.96 u) | 3.6 | 5.9 | same |
@@ -121,37 +121,39 @@ enemies, stuns, death prevented, gold, synergies) is less sure than that.
 | Vow of Stillness | epic | bonus for 20% of the time plus its health, minus the move speed it takes | 2.53 | 5.9 | bonus % 180 → 250; max health 0 → 50 |
 | Vow of the Open Wound | green | crit chance minus health paid per crit | 2.25 | 3.0 | crit chance % 25 → 33 |
 | Vow of Poverty | green | bonus half of the time | 2.00 | 3.0 | bonus % 40 → 60 |
-| Vow of Prayer | green | cooldown minus attack speed | 1.75 | 3.0 | cooldown % -30 → -40 |
+| Vow of Prayer | green | cooldown minus attack speed | 1.75 | 2.7 | cooldown % -30 → -37.5 |
 | Vow of the Mountain | epic | health minus move speed | 3.1 | 5.9 | max health 100 → 170 |
 | Dead Man's Die | epic | luck at Fate Core's price (0.7 = 3 u) minus damage | 2.79 | 6.0 | luck 1 → 1.75 |
 | Vow of the Last Day | epic | damage minus health | 3.2 | 6.0 | damage % 50 → 78 |
 | Vow of the Storm | epic | 12 spells x damage x up to 5 enemies, minus armor | 3.0 | 6.0 | damage 35 → 56 |
-| Vow of the Hollow | legendary | barrier (up to 4 u) and armor minus health | 2.00 | 8.0 | armor 0 → 24 |
-| Vow of Challenge | legendary | challenges a planet x cards x the average card (2.09 u), 11 at most | 7.6 | 18.2 | cards 2 → 4; wait s 240 → 220 |
+| Vow of the Hollow | legendary | barrier (up to 4 u), armor and damage minus health | 2.00 | 18.0 | armor 0 → 24; damage +100% |
+| Vow of Challenge | legendary | challenges a planet x cards x the average card (2.09 u), 8 cards a chest at most | 7.6 | 18.2 | cards 2 → 4, two copies 8 (the gift was capped at 5); wait s 240 → 220 |
 | Vow of Ecstasy | legendary | bonus and speed while up, minus the hangover and the health it costs to fight harder | 7.7 | 17.9 | bonus % 140 → 260; time s 7 → 12; speed % 70 → 65 (half a step a stack → a quarter) |
 | Vow of the Arena | legendary | bonus minus enemies' bonus, up 16 of 20 s with the hero inside 4/5 of that: 0.64 | 9.1 | 18.0 | bonus % 200 → 290; time s 12 → 16 |
 
 ## Flat damage
 
 A card's damage goes through `Combat.deal`, which multiplies it by the hero's damage percent and by the cards that add
-damage (`damage_bonus`). Item damage has `proc` 0, so it does not crit and does not set off "hit" cards; attack speed only
-brings what comes from hits more often. A card's flat damage therefore misses two of the three multipliers of a hero's
-damage. By damage percent alone it grows, by the README's growth, about 1, 1.8, 2.7, 3.5, 4.3 over the planets, against
-enemies' health of 1, 2.15, 6.5, 12.9, 22.8 with the pace part of the rebalance (1 to 4.9 in 0.6.0) and a hero's whole
-damage of 1, 4.7, 14, 33, 68. Against the new health a flat card keeps about a fifth of its worth on the last planet.
-Flat heals and barriers do not grow at all. All damage cards are priced on the first planet; the mechanic was left as it
-is.
+damage (`damage_bonus`). Item damage has `proc` 0, so it does not crit and does not set off "hit" cards; attack speed
+only brings what comes from hits more often. A card's flat damage therefore misses two of the three multipliers of a
+hero's damage. By damage percent alone it grows, by the README's growth, about 1, 1.8, 2.7, 3.5, 4.3 over the planets,
+against enemies' health of 1, 2.15, 6.5, 12.9, 22.8 with the pace part of the rebalance (1 to 4.9 in 0.6.0) and a hero's
+whole damage of 1, 4.7, 14, 33, 68. Against the new health a flat card keeps about a fifth of its worth on the last
+planet. Flat heals and barriers do not grow at all. All damage cards are priced on the first planet; the mechanic was
+left as it is.
 
-Cards that deal a share of the hit grow with the hero. Ferryman's Chain and Coin Storm also undo the hit's `proc`, so they
-are worth the same to every hero. Mourner's Lyre and Second Toll do not: their chance, the Toll's answer to a crit too,
-is multiplied by the hit's `proc` and their share is of that hit, and most of Hex's hits are gun shots of 5 with `proc`
-0.125. With Hex the Lyre is worth about four fifths (4.6) and the Second Toll about 2.1 (3.0 in the ordinary minute).
+Cards that deal a share of the hit grow with the hero. Ferryman's Chain and Coin Storm also undo the hit's `proc`, so
+they are worth the same to every hero. Mourner's Lyre and Second Toll do not: their chance, the Toll's answer to a crit
+too, is multiplied by the hit's `proc` and their share is of that hit, and most of Hex's hits are gun shots of 5 with
+`proc` 0.125. With Hex the Lyre is worth about four fifths (4.6) and the Second Toll about 2.1 (3.0 in the ordinary
+minute).
 
 ## The rings and the three heroes
 
-Ring of Ash, Ring of Rime and Hollow Ring open when one enemy takes their `need` within a second. The heroes' part of the
-rebalance brings Hex down (guns 30 a second, rail 50), and a need of 120 would be out of his reach, so it is 50. Only the
-heroes' own attacks count (card damage and burning have `proc` 0). No other card in these packs waits for a size of blow. With the numbers of `feature/rebalance-heroes`:
+Ring of Ash, Ring of Rime and Hollow Ring open when one enemy takes their `need` within a second. The heroes' part of
+the rebalance brings Hex down (guns 30 a second, rail 50), and a need of 120 would be out of his reach, so it is 50.
+Only the heroes' own attacks count (card damage and burning have `proc` 0). No other card in these packs waits for a
+size of blow. With the numbers of `feature/rebalance-heroes`:
 
 | Hero | How it reaches 50 | Chances a minute |
 |---|---|---|
@@ -165,10 +167,10 @@ gives.
 
 ## Burning that stacks
 
-The heroes' part also changes stacking: an application past the cap replaces only as many stacks as it brings, and a weaker
-one no longer prolongs a stronger pile. The cards here are not moved by it: each pile they make has one strength (Borrowed
-Face's embers, Mad Censer's fire, Rust Mite's corrosion, Waxed Cloak's ailments). Where a card burns an enemy Ruda has lit,
-it now takes over one weak stack a hit instead of all five at once.
+The heroes' part also changes stacking: an application past the cap replaces only as many stacks as it brings, and a
+weaker one no longer prolongs a stronger pile. The cards here are not moved by it: each pile they make has one strength
+(Borrowed Face's embers, Mad Censer's fire, Rust Mite's corrosion, Waxed Cloak's ailments). Where a card burns an enemy
+Ruda has lit, it now takes over one weak stack a hit instead of all five at once.
 
 ## Assumptions
 
@@ -179,15 +181,18 @@ it now takes over one weak stack a hit instead of all five at once.
   stacks; Grave Chill: about 1.3 when two kills come close).
 - Only the first copy is priced. Later copies were checked against 1.5 of it, with numbers that grow together counted
   together. Beggar's Crown, Point Defense, Mourning Veil, Riveted Hide, Eggshell and Vow of Precision were changed for
-  it on 27 December; on 28 December no later copy came near the limit (Heavy Stance is the nearest: its second copy adds
-  1.5 u to 3.0).
+  it on 27 December; on 28 December no later copy is over the limit: Heavy Stance adds 1.5 u to 3.0, Vow of Ecstasy
+  19.4 u to 17.9 (its time does not grow), Vow of Challenge 18.2 u to 18.2, Vow of the Hollow about 14 u to 18, Hungry
+  Moons 11.3 u to 14.3, Torn Page 18 u to 18.
 - A card is priced without the other cards it may combine with, except where it is nothing without them (Proud Shield,
   Ill Inheritance, Sorrow Seal).
-- The average card is 2.09 u out of a chest (85, 11 and 4 small, large and rare chests of 100), 1.81 u out of the parcel.
-  A card opened by Deep Bloom goes up 2.96 u: white to green 2, green to epic 3, epic to legendary 12, by the same shares.
+- The average card is 2.09 u out of a chest (85, 11 and 4 small, large and rare chests of 100), 1.81 u out of the
+  parcel. A card opened by Deep Bloom goes up 2.96 u: white to green 2, green to epic 3, epic to legendary 12, by the
+  same shares.
 - A plain stat that a card got is priced by the ruler as it is: 25 health, 4 armor or 10% damage is 1.
 - A death prevented is worth 9 at most, so Life on Loan, Citadel and the Shroud carry the rest in plain stats.
-- A face of Borrowed Face is worth its stats: 10.2 for embers, 5.6 for the ward, 10.5 for haste.
+- A face of Borrowed Face is worth its stats: 10.2 for embers, 4 for the ward (a barrier laid again counts no more),
+  10.5 for haste.
 
 ## Figures added to the ordinary minute
 
@@ -226,32 +231,33 @@ it now takes over one weak stack a hit instead of all five at once.
 
 ## For the author
 
-1. **Vow of the Hollow** (legendary) is worth 8, not 18. Its barrier counts up to 4 u and the health it takes is
-   subtracted. It got 24 armor. To reach 14 it would need another 60% of damage or so: a new card more than a number.
+1. **Vow of the Hollow** (legendary) got 24 armor and +100% damage, so it is worth 18. Two copies still leave 1 health.
 2. **Plain stats carry much of some legendary cards**: Last Bastion (450 health: 550 in all, and the lifesteal cap rises
    with it), Stone Guard (225 health), Citadel (150 health, 12 armor), Life on Loan (150 health, 30% damage).
-3. **Hungry Moons** is 14.9 before its meals and about 20 with the first. Each meal adds two moons, up to 12, that is
-   about 90 u from one card late in a long run. It dealt 17-49% of the spearman's damage in bot journeys before this and
-   the last change; check it there.
-4. **Hungry Skulls** bite for 270. With much health and lifesteal they can feed themselves while enemies are in reach, no
-   faster than 4 skulls a second.
-5. **Torn Page** writes 9 copies a planet, any found card as likely as any other, a legendary one too. With Deep Bloom and
-   the Lost Parcel (2 cards) a bag now grows much faster on each new planet.
+3. **Hungry Moons** by copies, before the meals are taken off: 14.3, 25.6, 33.9, 39.3, 41.7, 44.6 u (2 to 12 moons).
+   Each moon hits weaker the more there are. It dealt 17-49% of the spearman's damage in bot journeys before all this.
+4. **Hungry Skulls** bite for 270. A bite steals no life and its kill sets off no card (a tag of `Combat.deal`,
+   "feeds_nothing"; the "bloodthirst" modifier heeds it too), so no skull calls another. The hero's own kills and
+   lifesteal feed them as before. What the skulls kill is missing from other kill cards.
+5. **Torn Page** copies cards worth 18 a planet, each card once: one legendary, or three epic, or a mix. A bag with less
+   than that of different cards gets less. Lost Parcel, Deep Bloom, Rusted Key, False Bottom, Vow of Challenge and the
+   Page itself are never copied. A bag picked for it gives up to about 30.
 6. **Standing still** is very strong: Vow of Stillness +250% damage, Heavy Stance 79% off blows (85% with two). With the
    armor of Citadel and others, little of a blow is left.
 7. **Dirge** (green) gives +120% damage on an elite or a boss after eight hits, and +240% with two copies.
 8. **Dead Man's Die** gives luck 1.75: a small chance comes about 2.7 times as often. It multiplies every chance card.
 9. **Vow of the Last Day** still takes 45 health: two copies leave a hero 10, three leave 1. Vow of the Mountain or a
    health card is the way out, as before.
-10. **Crumbling Wall** now bursts at most once in 3 s (was 1 s): a small barrier from Brickwork breaks on every blow, and
-    170 damage with a stun every second would hold everybody about for good.
+10. **Crumbling Wall** now bursts at most once in 3 s (was 1 s): a small barrier from Brickwork breaks on every blow,
+    and 170 damage with a stun every second would hold everybody about for good.
 11. **Stone Guard**: a hero who is hurt all the time has three golems standing.
 12. **Vow of Ecstasy** gives +260% damage for 12 of every 16 s of casting, **Vow of the Arena** +290% inside its ring.
-13. **Coin Storm** is very sensitive to how much gold lies spare: with a full purse all the time it is near 12, with none
-    it is nothing.
+13. **Coin Storm** is very sensitive to how much gold lies spare: with a full purse all the time it is near 12, with
+    none it is nothing.
 14. **Grudge Ledger**: later copies only raise a cap that a single copy seldom reaches, so they add nearly nothing.
 15. **Rust Mite**: its `cap` value is only shown in the text, the real limit is the effect's 60 stacks.
-16. **Traitor's Ring** and **Death Mask**: the `bonus` value is read by nothing, both get the +300% of the "risen" effect.
+16. **Traitor's Ring** and **Death Mask**: the `bonus` value is read by nothing, both get the +300% of the "risen"
+    effect.
 17. **Later copies held low.** Mourning Veil, Riveted Hide and Eggshell add less with a later copy than with the first
     (Eggshell's copies only shorten its rest); the test that asks for linear growth lets these three pass. Vow of
     Precision: from the sixth copy on each one takes more than it gives.
