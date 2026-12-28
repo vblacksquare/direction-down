@@ -102,11 +102,16 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 	for k in apron.size():
 		layout.terrain[k] += apron[k] * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
 	_flood(layout, lakes, keep)
-	_carve(layout, river, keep)
+	var bare := _carve(layout, river, keep)
 	_hold(layout, lakes)
 	_drop_moved(layout, pieces, was)
 	for k in ridge.size():
 		layout.terrain[k] += ridge[k]
+	# No grass through the ice.
+	for k in lake.size():
+		if lake[k] >= 1.0:
+			bare[k] = 1
+	layout.set_meta(LevelGenerator.BARE, bare)
 
 	var chest: Vector2 = lakes[0].at
 	layout.set_meta(RIDGE, ridge)
@@ -386,8 +391,8 @@ static func _near_river(river: PackedVector3Array, p: Vector2, within: float) ->
 
 
 ## Cuts the river's bed into the ground: flat under its ice (filled where the ground lay lower), its banks climbing at
-## BANK_SLOPE. What stands there keeps its ground.
-static func _carve(layout: LevelGenerator.Layout, river: PackedVector3Array, keep: PackedFloat32Array) -> void:
+## BANK_SLOPE. What stands there keeps its ground. Returns the samples of its ice, 1 on it.
+static func _carve(layout: LevelGenerator.Layout, river: PackedVector3Array, keep: PackedFloat32Array) -> PackedByteArray:
 	var n := layout.samples()
 	var half := layout.outer_half()
 	var bed := PackedFloat32Array()
@@ -419,6 +424,7 @@ static func _carve(layout: LevelGenerator.Layout, river: PackedVector3Array, kee
 			layout.terrain[k] = maxf(lerpf(bed[k], layout.terrain[k], keep[k]), bed[k])
 		elif bed[k] < layout.terrain[k]:
 			layout.terrain[k] = lerpf(bed[k], layout.terrain[k], keep[k])
+	return ice
 
 
 # --- Fields ------------------------------------------------------------------------------------------------------

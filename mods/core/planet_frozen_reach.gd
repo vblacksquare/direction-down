@@ -99,7 +99,7 @@ const AIR := {
 	"meadow_moss": Color(0.28, 0.33, 0.41),
 	"meadow_dry": Color(0.5, 0.515, 0.55),
 	"soil_color": Color(0.21, 0.23, 0.27),
-	"grass_amount": 0.0,
+	"grass_amount": 0.8,
 	"cloud_depth": 0.55,
 	"clump_depth": 0.0,
 	"paving_stone": Color(0.95, 0.96, 1.02),
