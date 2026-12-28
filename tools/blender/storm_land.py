@@ -883,8 +883,8 @@ def carcass(sb, seed):
         rng = np.random.RandomState(seed)
         p.structure_pad(0.0, -13.0, 4.0, 5.0)
         # The spine along z, the skull at its far end, its beak driven into the ground.
-        spine = [(0.0, 1.0, 16.0), (0.3, 2.2, 11.0), (0.2, 4.6, 5.0), (0.0, 5.4, -1.0), (-0.4, 4.2, -6.5), (0.4, 6.0, -10.0),
-                 (0.6, 3.6, -13.0)]
+        spine = [(0.0, 1.0, 16.0), (0.3, 3.0, 11.0), (0.2, 6.6, 5.0), (0.0, 7.8, -1.0), (-0.4, 6.0, -6.5), (0.4, 9.2, -10.0),
+                 (0.6, 5.4, -13.0)]
         for i in range(len(spine) - 1):
             a, b = np.array(spine[i]), np.array(spine[i + 1])
             for k in range(4):
@@ -907,25 +907,28 @@ def carcass(sb, seed):
                 if (i == 3 and s > 0) or (i == 4 and s < 0):
                     sb.rib(p.decor, (s * 9.0, 0.2, z + 1.0), 2.0, 3.0, 1.2 + s, 0.4, seed + i * 3 + int(s))
                     continue
-                top = 5.6 * size
-                pts = [(s * 0.6, top - 0.4, z), (s * 4.6 * size, top + 1.6 * size, z + 0.3), (s * 7.4 * size, top * 0.6, z + 0.9),
-                       (s * 8.0 * size, -0.3, z + 1.6)]
-                lb.sweep(p.aerial, pts, [0.55 * size, 0.46 * size, 0.34 * size, 0.14], 6, "bone", tint=rng.uniform(0.85, 1.05))
+                # A cage, not a row of legs: out from the spine, down, and in again to the ground.
+                top = 9.0 * size
+                pts = [(s * 0.6, top - 1.2, z), (s * 3.9 * size, top + 0.5, z + 0.4), (s * 6.0 * size, top * 0.68, z + 1.0),
+                       (s * 6.1 * size, top * 0.34, z + 1.5), (s * 4.6 * size, 0.9, z + 1.9), (s * 3.3 * size, -0.3, z + 2.1)]
+                lb.sweep(p.aerial, pts, [0.6 * size, 0.56 * size, 0.5 * size, 0.42 * size, 0.3 * size, 0.14], 6, "bone",
+                         tint=rng.uniform(0.85, 1.05))
                 foot = lb.Mesh()
-                lb.sweep(foot, [(s * 8.0 * size, -0.2, z + 1.6), (s * 7.86 * size, 2.1, z + 1.45)], [0.36, 0.32], 6, "bone")
+                lb.sweep(foot, [(s * 3.5 * size, -0.2, z + 2.08), (s * 4.7 * size, 1.1, z + 1.88),
+                                (s * 5.6 * size, 2.0, z + 1.7)], [0.3, 0.34, 0.36], 6, "bone")
                 hard(p, foot)
-        skull_of(p.aerial, (0.8, 0.1, -13.6), 11.0, -math.pi / 2 - 0.2, rng, seed)
+        skull_of(p.aerial, (0.8, 0.1, -13.6), 14.0, -math.pi / 2 - 0.2, rng, seed)
         solid_chunk(p, (1.0, 0.8, -12.0), (2.0, 1.3, 2.3), rng, "bone", 0.2, 0.1, 0.0, 0.85, 4)
         # The wings, flung out: arm bones arcing over the ground, the long finger bones fanned.
         for s, lift in ((-1.0, 1.0), (1.0, 0.45)):
-            shoulder = np.array((s * 1.0, 5.2, -5.0))
-            elbow = np.array((s * 10.5, 3.0 + 7.0 * lift, -3.0))
-            wrist = np.array((s * 16.5, 0.6 + 3.0 * lift, 2.0))
+            shoulder = np.array((s * 1.0, 7.0, -5.0))
+            elbow = np.array((s * 10.5, 1.4 + 2.4 * lift, -3.0))
+            wrist = np.array((s * 16.0, 0.5 + 0.8 * lift, 2.0))
             lb.sweep(p.aerial, [shoulder, (shoulder + elbow) / 2 + (0, 1.0, 0), elbow], [0.62, 0.44, 0.55], 6, "bone")
             lb.sweep(p.aerial, [elbow, (elbow + wrist) / 2 + (0, 0.6, 0), wrist], [0.5, 0.34, 0.42], 6, "bone", tint=0.95)
             for k in range(4):
                 tip = np.array((s * (19.0 - k * 2.6), 0.0, 5.0 + k * 3.4))
-                lb.sweep(p.aerial, [wrist, (wrist + tip) / 2 + (0, 1.2 - 0.2 * k, 0), tip], [0.26, 0.17, 0.05], 5, "bone", tint=0.92)
+                lb.sweep(p.aerial, [wrist, (wrist + tip) / 2 + (0, 0.25, 0), tip], [0.26, 0.17, 0.05], 5, "bone", tint=0.92)
         for i in range(10):
             a = rng.uniform(0, 2 * math.pi)
             sb.feather(p.decor, (rng.uniform(-10, 10), 0.08, rng.uniform(-6, 14)), rng.uniform(2.6, 5.0), a, 0.05, 0.1,

@@ -300,8 +300,9 @@ class _Skin:
 			out.append(PackedColorArray())
 		return out
 
-	## A triangle facing `front`, into a slot of a chunk.
-	func _triangle(bucket: Array, slot: int, a: Vector3, b: Vector3, c: Vector3, front: Vector3, colour: Color) -> void:
+	## A triangle facing `front`, into a slot of a chunk; lit as if it faced `lit`, or its own way.
+	func _triangle(bucket: Array, slot: int, a: Vector3, b: Vector3, c: Vector3, front: Vector3, colour: Color,
+			lit := Vector3.ZERO) -> void:
 		var normal := (c - a).cross(b - a)
 		if normal.length_squared() < 0.000004:
 			return
@@ -310,7 +311,7 @@ class _Skin:
 			b = c
 			c = held
 			normal = -normal
-		normal = normal.normalized()
+		normal = normal.normalized() if lit == Vector3.ZERO else lit
 		# What is seen from below would get no light at all and stand out as black slits: it is lit like a wall.
 		if normal.y < 0.1:
 			normal = Vector3(normal.x, 0.1, normal.z).normalized()
@@ -364,8 +365,12 @@ class _Skin:
 			var way := a[k + 1] - a[k] + b[k + 1] - b[k]
 			var front := across * -way.y + Vector3.UP * way.dot(across)
 			var slot := TURF_SLOT if k < 2 else FACE
-			_triangle(bucket, slot, a[k], b[k], b[k + 1], front, colour)
-			_triangle(bucket, slot, a[k], b[k + 1], a[k + 1], front, colour)
+			# One light for the whole quad: a twisted one lit by halves shows as a row of dark and pale wedges.
+			var lit := (b[k + 1] - a[k]).cross(a[k + 1] - b[k]).normalized()
+			if lit.dot(front) < 0.0:
+				lit = -lit
+			_triangle(bucket, slot, a[k], b[k], b[k + 1], front, colour, lit)
+			_triangle(bucket, slot, a[k], b[k + 1], a[k + 1], front, colour, lit)
 
 	## Grass that hangs over the rim between two points of its edge.
 	func _hang(from: Vector3, to: Vector3, profile: Dictionary, skin: _Line) -> void:

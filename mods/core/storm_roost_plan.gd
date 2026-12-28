@@ -94,7 +94,7 @@ const WEST_WAY: Array = [Vector2(-27, 2), Vector2(-52, -3)]
 const LANDMARKS: Array = [
 	["sr_column_2x2_a", 3.0, -50.0, 0, true],
 	["sr_arch_5x3_a", 66.0, 4.0, 1, false],
-	["sr_carcass_4x4_a", 4.0, 60.0, 0, false],
+	["sr_carcass_4x4_a", 4.0, 60.0, 1, false],
 	["sr_watch_3x3_a", -74.0, -6.0, 0, false],
 	["sr_floor_3x3_a", 0.0, 0.0, 0, false],
 	["sr_scene_trees_2x2_a", -29.0, -15.0, 0, false],

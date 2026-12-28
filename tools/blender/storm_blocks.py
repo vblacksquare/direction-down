@@ -670,7 +670,123 @@ def vista_pillars(seed, stacks, spread, tall):
     return m
 
 
+def far_nest(m, rng, x, y, z, radius, sticks=60):
+    """A ragged ring of whole tree trunks on a head of rock, seen from a long way off."""
+    for _ in range(sticks):
+        a = rng.uniform(0, 2 * math.pi)
+        r = radius * rng.uniform(0.55, 1.05)
+        a2 = a + rng.uniform(0.5, 1.2)
+        low = y + rng.uniform(-0.1, 0.28) * radius
+        lb.sweep(m, [(x + r * math.cos(a), low, z + r * math.sin(a)),
+                     (x + r * 1.15 * math.cos(a2), low + rng.uniform(-0.3, 0.42) * radius, z + r * 1.15 * math.sin(a2))],
+                 [radius * 0.075, radius * 0.02], 3, "twig", tint=rng.uniform(0.55, 0.85))
+
+
+def vista_arch():
+    """Two stacks that still hold the bridge of rock between them, and a third that has let go of its half."""
+    rng = np.random.RandomState(51)
+    m = lb.Mesh()
+    for x, top, half, seed in ((-105.0, 150.0, 38.0, 511), (105.0, 132.0, 32.0, 512), (268.0, 104.0, 24.0, 513)):
+        storm_land.bedded(m, x, 0.0, -28.0, top, half, half * 0.8, half * 0.72, half * 0.6, seed, 17.0)
+    storm_land.stone_rib(m, [(-92.0, 126.0, 0.0), (-52.0, 158.0, 3.0), (2.0, 170.0, -2.0), (58.0, 154.0, 0.0),
+                             (96.0, 116.0, 0.0)], [24.0, 13.0, 10.0, 12.0, 22.0], [30.0, 24.0, 20.0, 22.0, 28.0], rng)
+    storm_land.stone_rib(m, [(130.0, 108.0, 0.0), (165.0, 130.0, 2.0), (190.0, 132.0, 0.0)], [17.0, 9.0, 3.0],
+                         [22.0, 14.0, 6.0], rng)
+    return m
+
+
+def vista_headland():
+    """A piece of the shelves that the sea has cut off: broad beds, a flat head, towers of rock at one end."""
+    m = lb.Mesh()
+    storm_land.bedded(m, 0.0, 0.0, -28.0, 62.0, 210.0, 105.0, 176.0, 82.0, 521, 15.0)
+    storm_land.bedded(m, -52.0, -6.0, 60.0, 96.0, 104.0, 60.0, 84.0, 46.0, 522, 11.0)
+    storm_land.bedded(m, -96.0, 4.0, 94.0, 148.0, 26.0, 22.0, 15.0, 13.0, 523, 12.0, (6.0, 0.0))
+    storm_land.bedded(m, -48.0, -20.0, 94.0, 124.0, 18.0, 16.0, 11.0, 9.0, 524, 9.0)
+    storm_land.bedded(m, 262.0, 30.0, -28.0, 48.0, 34.0, 28.0, 19.0, 17.0, 525, 14.0, (9.0, -4.0))
+    return m
+
+
+def vista_nest_stacks():
+    """Slender stacks that bend with the wind, each with a nest as wide as a house on its head."""
+    rng = np.random.RandomState(53)
+    m = lb.Mesh()
+    for k, (x, z, top, half) in enumerate(((-130.0, 30.0, 190.0, 21.0), (0.0, -10.0, 262.0, 27.0),
+                                           (96.0, 46.0, 126.0, 17.0), (190.0, -30.0, 82.0, 14.0))):
+        lean = (-top * 0.07, rng.uniform(-6.0, 6.0))
+        storm_land.bedded(m, x, z, -28.0, top * 0.55, half * 1.5, half * 1.4, half * 0.72, half * 0.68, 531 + k, 16.0,
+                          (lean[0] * 0.4, 0.0))
+        storm_land.bedded(m, x + lean[0] * 0.4, z, top * 0.55 - 3.0, top, half * 0.74, half * 0.7, half * 1.05,
+                          half * 0.95, 541 + k, 13.0, (lean[0] * 0.6, lean[1]))
+        if k != 3:
+            far_nest(m, rng, x + lean[0], top + 2.0, z + lean[1], half * 1.6)
+    return m
+
+
+def vista_tower():
+    """A watch tower of the ancients, broken off, standing in the cloud on a stub of rock; a nest has taken its head."""
+    rng = np.random.RandomState(54)
+    m = lb.Mesh()
+    storm_land.bedded(m, 0.0, 0.0, -28.0, 34.0, 70.0, 58.0, 52.0, 44.0, 551, 14.0)
+    y, half = 32.0, 30.0
+    for k in range(6):
+        tall = 34.0 - k * 2.5
+        for part, (h, wide, shade) in enumerate(((tall * 0.86, 1.0, 1.0), (tall * 0.14, 1.16, 1.14))):
+            rings = [[(sx * half * wide * (1.0 - 0.05 * end), y + h * end, sz * half * wide * (1.0 - 0.05 * end))
+                      for sx, sz in ((1, 0.42), (0.42, 1), (-0.42, 1), (-1, 0.42), (-1, -0.42), (-0.42, -1),
+                                     (0.42, -1), (1, -0.42))] for end in (0, 1)]
+            lb.loft(m, rings, "rock", rng, shade)
+            y += h
+        half *= 0.86
+    # What is left of the head: two walls of it, unevenly broken.
+    for x, z, h in ((-half * 0.7, 0.0, 52.0), (half * 0.6, -half * 0.3, 27.0)):
+        storm_land.bedded(m, x, z, y - 2.0, y + h, 6.0, half * 0.75, 2.5, half * 0.3, 552 + int(h), 9.0)
+    far_nest(m, rng, half * 0.15, y + 3.0, half * 0.1, half * 1.5, 80)
+    return m
+
+
+def vista_skerry():
+    """Ribs of something the size of a hill, curving out of the cloud off a low skerry."""
+    rng = np.random.RandomState(55)
+    m = lb.Mesh()
+    storm_land.bedded(m, 0.0, 0.0, -28.0, 18.0, 190.0, 54.0, 160.0, 40.0, 561, 10.0)
+    for i, x in enumerate((-116.0, -62.0, -6.0, 52.0, 108.0)):
+        size = 1.0 - 0.13 * abs(i - 1.6)
+        for side in (-1.0, 1.0):
+            if i == 3 and side > 0:
+                continue
+            lb.sweep(m, [(x, 4.0, side * 38.0), (x - 6.0, 78.0 * size, side * 66.0 * size),
+                         (x - 16.0, 140.0 * size, side * 42.0 * size), (x - 26.0, 158.0 * size, side * 8.0)],
+                     [8.0 * size, 6.5 * size, 4.6 * size, 1.4], 6, "bone", tint=rng.uniform(0.62, 0.82))
+    lb.sweep(m, [(-168.0, 10.0, 0.0), (-60.0, 30.0, 4.0), (60.0, 26.0, -3.0), (170.0, 8.0, 0.0)], [9.0, 14.0, 12.0, 4.0],
+             7, "bone", tint=0.7)
+    return m
+
+
+def vista_causeway():
+    """A road of the ancients over the sea of cloud: piers, a few spans still on them, and the rest gone."""
+    rng = np.random.RandomState(56)
+    m = lb.Mesh()
+    for k in range(8):
+        x = (k - 3.5) * 74.0
+        top = 96.0 if k not in (2, 6) else (52.0 if k == 2 else 30.0)
+        for h0, h1, wide in ((-28.0, top * 0.82, 1.0), (top * 0.82, top, 1.34)):
+            lb.loft(m, [[(x + sx * 9.0 * wide, y, sz * 15.0 * wide) for sx, sz in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
+                        for y in (h0, h1)], "rock", rng, 1.0 if wide == 1.0 else 1.12)
+        if k in (0, 3, 4):
+            storm_land.stone_rib(m, [(x + 6.0, top + 4.0, 0.0), (x + 37.0, top + 10.0, 0.0), (x + 68.0, top + 4.0, 0.0)],
+                                 [8.0, 5.0, 8.0], [14.0, 13.0, 14.0], rng)
+        elif k in (1, 5):
+            storm_land.stone_rib(m, [(x + 6.0, top + 4.0, 0.0), (x + 30.0, top + 6.0, 2.0)], [8.0, 2.0], [14.0, 7.0], rng)
+    return m
+
+
 VISTA = [
+    ("arch", vista_arch, {"min_distance": 520, "max_distance": 1100, "count": [1, 1]}),
+    ("headland", vista_headland, {"min_distance": 620, "max_distance": 1700, "count": [1, 2]}),
+    ("nest_stacks", vista_nest_stacks, {"min_distance": 500, "max_distance": 1200, "count": [1, 2]}),
+    ("tower", vista_tower, {"min_distance": 700, "max_distance": 1600, "count": [1, 1]}),
+    ("skerry_ribs", vista_skerry, {"min_distance": 560, "max_distance": 1400, "count": [1, 1]}),
+    ("causeway", vista_causeway, {"min_distance": 900, "max_distance": 2000, "count": [1, 1]}),
     ("pillar_great", lambda: vista_pillars(41, 1, 260.0, 420.0),
      {"min_distance": 650, "max_distance": 1300, "count": [1, 1]}),
     ("pillars_a", lambda: vista_pillars(42, 4, 110.0, 190.0), {"min_distance": 560, "max_distance": 1500, "count": [3, 4]}),

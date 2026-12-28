@@ -1,6 +1,60 @@
 {
   "models": [
     {
+      "file": "arch.glb",
+      "min_distance": 520,
+      "max_distance": 1100,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "headland.glb",
+      "min_distance": 620,
+      "max_distance": 1700,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "nest_stacks.glb",
+      "min_distance": 500,
+      "max_distance": 1200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "tower.glb",
+      "min_distance": 700,
+      "max_distance": 1600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "skerry_ribs.glb",
+      "min_distance": 560,
+      "max_distance": 1400,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "causeway.glb",
+      "min_distance": 900,
+      "max_distance": 2000,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
       "file": "pillar_great.glb",
       "min_distance": 650,
       "max_distance": 1300,

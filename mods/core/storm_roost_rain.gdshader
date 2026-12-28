@@ -49,17 +49,17 @@ void fragment() {
 	float leaning = along - up * 0.35;
 	float shafts = smoothstep(0.25, 0.8, noise(vec2(leaning / 38.0 + seed, 0.5)) * 0.7 + noise(vec2(leaning / 13.0, seed)) * 0.3);
 	float falling = noise(vec2(leaning / 5.0, (up + TIME * 34.0) / 55.0 + seed));
-	// The cloud it falls from: heaps with a ragged underside, across the upper third.
+	// The cloud it falls from: heaps with a ragged underside, across the upper third, hardly darker than the sky.
 	vec2 drift = vec2(TIME * 2.5, 0.0);
-	float heap = noise((vec2(along, up) + drift) / 55.0 + seed * 7.0) * 0.65 + noise((vec2(along, up) + drift) / 19.0) * 0.35;
-	float head = smoothstep(0.52, 0.8, UV.y + (heap - 0.5) * 0.45) * smoothstep(1.0, 0.8, UV.y + (0.5 - heap) * 0.3);
+	float heap = noise((vec2(along, up * 2.2) + drift) / 90.0 + seed * 7.0) * 0.7 + noise((vec2(along, up * 1.6) + drift) / 31.0) * 0.3;
+	float head = smoothstep(0.45, 0.82, UV.y + (heap - 0.5) * 0.4) * smoothstep(1.0, 0.72, UV.y + (0.5 - heap) * 0.3);
 	float ends = smoothstep(0.0, 0.22, UV.x) * smoothstep(1.0, 0.78, UV.x);
 	float rain = shafts * (0.82 + 0.18 * falling) * (1.0 - smoothstep(0.62, 0.78, UV.y)) * smoothstep(0.0, 0.08, UV.y);
-	float alpha = max(rain * 0.62, head * (0.55 + 0.4 * heap)) * ends;
+	float alpha = max(rain * 0.62, head * (0.22 + 0.45 * heap)) * ends;
 	float far = distance(at.xz, CAMERA_POSITION_WORLD.xz);
 	float lost = 1.0 - exp(-max(far - 250.0, 0.0) / 2600.0);
 	float flash = stroke(flash_a, at.xz, heap) + stroke(flash_b, at.xz, heap) + stroke(flash_c, at.xz, heap);
-	vec3 body = mix(colour, colour * (0.75 + heap * 0.75), head);
+	vec3 body = mix(colour, colour * (0.9 + heap * 0.7), head);
 	ALBEDO = mix(body, haze, lost) + flash_color * flash * mix(0.1, 0.38, head) * (1.0 - lost * 0.5);
 	ALPHA = alpha * (1.0 - lost * 0.45);
 }
