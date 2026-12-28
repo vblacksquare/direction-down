@@ -70,8 +70,8 @@ void vertex() {
 
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 stem = mix(vec3(0.13, 0.11, 0.085), vec3(0.42, 0.39, 0.3), smoothstep(0.05, 0.75, h));
-	vec3 head = vec3(0.62, 0.57, 0.44);
+	vec3 stem = mix(vec3(0.11, 0.092, 0.07), vec3(0.32, 0.285, 0.21), smoothstep(0.05, 0.75, h));
+	vec3 head = vec3(0.5, 0.45, 0.32);
 	colour = mix(stem, head, COLOR.r) * (0.82 + 0.36 * INSTANCE_CUSTOM.y);
 }
 
