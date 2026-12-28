@@ -19,11 +19,13 @@ const LEAVES := 6
 const HINGE := 3.4
 const SHUT := -0.29
 const FALLEN := 1.54
-## The groove: a strip this wide, laid this far above the ground, in pieces this long (metres).
-const GROOVE := 0.42
-const LINE := 0.1
-const LIFT := 0.07
-const PIECE := 2.0
+## The channel from a plate to the work: lengths of its stones (props/channel_*.glb) this long, and the light lying in
+## it, this wide and this far above the ground, following it in steps of PIECE (metres).
+const CHANNEL: Array[String] = ["channel_a", "channel_b", "channel_c", "channel_b", "channel_a", "channel_b", "channel_c"]
+const LENGTH := 2.0
+const LINE := 0.3
+const LIFT := 0.05
+const PIECE := 1.0
 
 
 static func plate(entity: Dictionary) -> Node3D:
@@ -176,7 +178,12 @@ class Work:
 		if _plates.is_empty():
 			_lay()
 		_time += delta
+		var filled := 0.0
 		for p: Dictionary in _plates:
+			filled += float(p.shown) * 0.5
+		for p: Dictionary in _plates:
+			# The fuller the seal, the brighter the light in both channels.
+			(p.line as ShaderMaterial).set_shader_parameter("power", 0.75 + 0.65 * filled)
 			if not _world.entities.list.has(p.id):
 				continue
 			var share := View.share(_world.entities.list[p.id].state, _world.run_time)
@@ -225,18 +232,40 @@ class Work:
 			var line := ShaderMaterial.new()
 			line.shader = View.line_shader()
 			line.set_shader_parameter("light", View.LIGHT * 0.95)
-			add_child(_groove(e.position, View.GROOVE, View.LIFT, View._matte(View.DARK)))
-			add_child(_groove(e.position, View.LINE, View.LIFT + 0.02, line))
+			_channel(e.position)
+			add_child(_groove(e.position, View.LINE, View.LIFT, line))
 			_plates.append({"id": int(e.id), "eye": eye, "line": line, "shown": 0.0})
+
+	## Where the channel from a plate runs: [from, to] on the ground plane, clear of the plate and of the leaves.
+	func _run_of(from: Vector3) -> Array[Vector2]:
+		var a := Vector2(from.x, from.z)
+		var b := Vector2(global_position.x, global_position.z)
+		var way := (b - a) / maxf(a.distance_to(b), 0.01)
+		var start := a + way * 2.2
+		return [start, start + way * maxf(a.distance_to(b) - 2.2 - 4.7, 1.0)]
+
+	## The stones of the channel, each length laid along the ground under it.
+	func _channel(from: Vector3) -> void:
+		var run := _run_of(from)
+		var count := ceili(run[0].distance_to(run[1]) / View.LENGTH)
+		for i in count:
+			var a := run[0].lerp(run[1], float(i) / count)
+			var b := run[0].lerp(run[1], float(i + 1) / count)
+			var low := Vector3(a.x, _world.level.height_at(a.x, a.y), a.y)
+			var high := Vector3(b.x, _world.level.height_at(b.x, b.y), b.y)
+			var stones := View._model(View.CHANNEL[i % View.CHANNEL.size()])
+			var along := high - low
+			stones.basis = Basis.looking_at(along.normalized(), Vector3.UP).scaled_local(
+				Vector3(1.0, 1.0, along.length() / View.LENGTH))
+			stones.position = (low + high) * 0.5 - global_position
+			add_child(stones)
 
 	## A strip over the ground from a plate to the foot of the work; its UV.x is the way along it, 0 at the plate.
 	func _groove(from: Vector3, wide: float, lift: float, material: Material) -> MeshInstance3D:
 		var here := global_position
-		var way := Vector2(here.x - from.x, here.z - from.z)
-		var long := way.length()
-		way /= maxf(long, 0.01)
-		var start := 2.4
-		var length := maxf(long - start - 4.7, 1.0)
+		var run := _run_of(from)
+		var length := run[0].distance_to(run[1])
+		var way := (run[1] - run[0]) / maxf(length, 0.01)
 		var side := Vector2(-way.y, way.x) * wide * 0.5
 		var steps := ceili(length / View.PIECE)
 		var verts := PackedVector3Array()
@@ -245,7 +274,7 @@ class Work:
 		var index := PackedInt32Array()
 		for i in steps + 1:
 			var along := float(i) / steps
-			var at := Vector2(from.x, from.z) + way * (start + length * along)
+			var at := run[0] + way * (length * along)
 			for s: float in [-1.0, 1.0]:
 				var p := at + side * s
 				verts.append(Vector3(p.x, _world.level.height_at(p.x, p.y) + lift, p.y) - here)
@@ -276,6 +305,8 @@ static var _line: Shader
 static func line_shader() -> Shader:
 	if _line == null:
 		_line = Shader.new()
+		# Bright along the middle of the bed and dim against the stones: light lying in a cut, not a painted stripe.
 		_line.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nuniform vec3 light : source_color;\n" \
-			+ "uniform float fill = 0.0;\nvoid fragment() {\n\tif (UV.x > fill) {\n\t\tdiscard;\n\t}\n\tALBEDO = light;\n}\n"
+			+ "uniform float fill = 0.0;\nuniform float power = 1.0;\nvoid fragment() {\n\tif (UV.x > fill) {\n" \
+			+ "\t\tdiscard;\n\t}\n\tfloat off = abs(UV.y - 0.5) * 2.0;\n\tALBEDO = light * power * mix(1.0, 0.22, off * off);\n}\n"
 	return _line

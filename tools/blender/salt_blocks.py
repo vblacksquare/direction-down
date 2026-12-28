@@ -1065,6 +1065,39 @@ def prop_track(seed, long=8.0):
     return m
 
 
+def prop_channel(seed, lumps):
+    """Two metres of the channel the ancients cut from a plate to their work, along z: a row of dressed stones on each
+    side of a dark bed (the game lays its light in it), with `lumps` of salt grown across."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    chunk(m, 0.0, -0.03, 0.0, 0.5, 0.08, 2.02, 0.0, seed, "native_stone", chips=0, tint=0.3)
+    n = 0
+    for side in (-1, 1):
+        z = -1.0
+        while z < 0.7:
+            long = min(rng.uniform(0.55, 1.15), 1.0 - z)
+            if 1.0 - z - long < 0.35:
+                long = 1.0 - z
+            high = rng.uniform(0.17, 0.27)
+            chunk(m, side * (0.4 + rng.uniform(-0.02, 0.03)), high * 0.3, z + long / 2, rng.uniform(0.26, 0.34), high,
+                  long - 0.05, rng.uniform(-0.04, 0.04), seed * 53 + n, "native_stone", tilt=side * rng.uniform(-0.05, 0.1),
+                  chips=2, tint=rng.uniform(0.9, 1.05))
+            z += long
+            n += 1
+    for k in range(lumps):
+        z = rng.uniform(-0.75, 0.75)
+        x = rng.uniform(-0.2, 0.2)
+        for j in range(3):
+            chunk(m, x + rng.uniform(-0.3, 0.3), 0.07, z + rng.uniform(-0.18, 0.18), rng.uniform(0.2, 0.5), rng.uniform(0.09, 0.17),
+                  rng.uniform(0.14, 0.32), rng.uniform(0.0, 3.1), seed * 71 + k * 5 + j, "scatter", tilt=rng.uniform(-0.3, 0.3),
+                  chips=2, tint=rng.uniform(0.92, 1.0))
+    for k in range(5):
+        side = 1 if rng.uniform() < 0.5 else -1
+        chunk(m, side * rng.uniform(0.55, 0.85), 0.03, rng.uniform(-0.9, 0.9), rng.uniform(0.15, 0.36), 0.09,
+              rng.uniform(0.12, 0.3), rng.uniform(0.0, 3.1), seed * 79 + k, "scatter", chips=2, tint=0.96)
+    return m
+
+
 def prop_plate():
     """A pressure plate: a round stone in a collar, rings cut in its face."""
     m = lb.Mesh()
@@ -1078,7 +1111,9 @@ def prop_plate():
 
 PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate),
          ("ridge_a", lambda: prop_ridge(911)), ("ridge_b", lambda: prop_ridge(912)), ("ridge_c", lambda: prop_ridge(913)),
-         ("track_a", lambda: prop_track(921)), ("track_b", lambda: prop_track(922))]
+         ("track_a", lambda: prop_track(921)), ("track_b", lambda: prop_track(922)),
+         ("channel_a", lambda: prop_channel(931, 0)), ("channel_b", lambda: prop_channel(932, 0)),
+         ("channel_c", lambda: prop_channel(933, 2))]
 
 
 def export_props(out_dir):
