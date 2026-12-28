@@ -309,8 +309,8 @@ func _check_rarities() -> void:
 		Dials.set_rule("upgrade_%s_weight" % rarity, 0.0)
 	p.items.spear = 1
 	p.raised.clear()
-	_check("an item without the rarity rolled is passed over", _world.experience._deal(p, ["skill_dash", "spear"]), [1, "red"])
-	_check("... unless no other is left", _world.experience._deal(p, ["skill_dash"]), [0, "epic"])
+	_check("an item without the rarity rolled is passed over", _world.experience._deal(p, ["skill_jump", "spear"]), [1, "red"])
+	_check("... unless no other is left", _world.experience._deal(p, ["skill_jump"]), [0, "epic"])
 	for rarity: String in ["white", "green", "epic"]:
 		Dials.reset_rule("upgrade_%s_weight" % rarity)
 	var slow := ItemDef.new({"id": "t", "levels": true, "values": {"jumps": [2.0, 0.17, "#", 6.0]}}, "test")
