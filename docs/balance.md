@@ -755,5 +755,6 @@ mean over the 12 runs, with the bosses' new health and mind in all of them:
 
 The growth of enemies' health and blows, the director's income and the four difficulties are fitted to the units of
 cards a hero holds by that time: 1.5 of the monsters' on calm, level on normal, two thirds on hard, half on merciless.
+Boss health is `base × (1 + 4.4 (d − 1)^1.3)` since the same day, for a lone fight of 60 to 100 seconds on every planet.
 It is arithmetic only, nothing was run or played. The model, the numbers and `Threat.power` are in
 [rebalance/pace.md](rebalance/pace.md); the tables of difficulties above are of their dates.

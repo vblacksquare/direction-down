@@ -19,7 +19,7 @@ played, measured or run. Each part has its own file here, with every number befo
 | Chests a solo hero can pay for on a planet | 19 of 36 on the first, 11 to 13 on each later one | 16 to 20, then 10 to 14 |
 | Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
 | Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
-| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless | 1.5 / 1.0 / 0.67 / 0.5 | 15%, from the middle of planet 1 |
+| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless | 1.5 / 1.0 / 0.67 / 0.5 | 15% from planet 2 on, on the average minute; planet 1 is a ramp |
 | A boss for one hero, normal difficulty | 60 to 100 s on every planet | |
 
 A combination stronger than its cards one by one is normal and is not a reason to weaken a card. Every hero keeps his
@@ -40,8 +40,8 @@ are damage, 10% health and armor, 9.5% healing and the rest movement, utility an
 |---|---|---|---|---|---|
 | Damage on a lone enemy, planets of 6 minutes | 1 | 5.2 | 13 | 27 | 49 |
 | Toughness, planets of 6 minutes | 1 | 2.2 | 3.5 | 5.1 | 6.9 |
-| Health lost a minute, % of full, planets of 6 minutes | 32 | 30 | 28 | 29 | 30 |
-| Health lost a minute, % of full, planets of 8 minutes | 32 | 32 | 32 | 35 | 37 |
+| Health lost a minute, % of full, planets of 6 minutes | 32 | 30 | 28 | 31 | 34 |
+| Health lost a minute, % of full, planets of 8 minutes | 32 | 32 | 33 | 39 | 43 |
 
 The other parts were counted with 40 units a planet and the model's damage of the time, 1, 4.7, 14, 33 and 68; the
 hero now counted is close to it early and weaker on planets 4 and 5.
@@ -110,7 +110,7 @@ program. No test and no game was run, the changed expectations of the tests incl
 **28 December 2026.** Cards are stronger and rarer ([rarity.md](rarity.md)). Gold has no inflation by difficulty: a
 chest's price climbs a curve with every one bought in the run, pay climbs a curve from planet to planet, always more
 slowly, and a kill pays less the bigger the crowd ([pace.md](pace.md)). Enemies' blows and health grew anew on 29 December, fitted to
-the hero's units ([pace.md](pace.md)). Groups have more chests on a map (58 for two, 101 for four). Again only counted, not
+the hero's units ([pace.md](pace.md)), and boss health with them ([bosses.md](bosses.md)). Groups have more chests on a map (58 for two, 101 for four). Again only counted, not
 run.
 
 Open, for the author to decide (more in each part's "for the author"):
@@ -118,11 +118,15 @@ Open, for the author to decide (more in each part's "for the author"):
 - **Flat damage of cards** does not keep up with a run: such a card is worth about 0.4 of a percentage card on planet 3
   and 0.2 on planet 5. A growth of 1 + 0.1 (d - 1) would need about 1.4 times more enemy health on planet 5.
 - **A player who joins late** opens every chest: a limit is proposed in [pace.md](pace.md).
-- **The end of planet 1**: ordinary enemies have twice the health there that they had in 0.6.0 (3.3 times the start),
+- **The end of planet 1**: ordinary enemies have twice the health there that they had in 0.6.0 (3.2 times the start),
   and hit 29% harder.
-- **Bosses on short planets**: with stronger heroes than the model's a fight can fall to 30 to 40 s;
-  `health_per_difficulty` 5 instead of 3.5 gives 40 to 83 s.
+- **Bosses and strong heroes**: a lone fight is 61 to 97 s with the model's hero, 24 to 53 s for one who takes every
+  source a planet has ([bosses.md](bosses.md)).
+- **Great waves** are not in the number of the threat: at the end of a planet they bring twice the first wave, and a
+  level hero stands at about 0.65 against them ([pace.md](pace.md)).
 - **Two of Hex's gun variations** (the drone and the shotgun) bring him little or no mana.
 - **Life on Loan with Hungry Skulls**: kills by the skulls do not count for the life owed, so they can cost the hero it.
 - **The published Claude Director mod** (1.3.0) pays plain gold for the enemies it sends; the copy here pays as the crowd.
+  Its budget follows the director's income, which now bends below a straight line, so its late gold falls below what was
+  meant.
 - **The published Pawnbroker mod** still has the old health and blows; the copy here has the new ones.
