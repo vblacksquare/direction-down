@@ -296,6 +296,11 @@ func _check_field() -> void:
 	_check("without a field the shot hits", [plain[1], plain[2]], [true, []])
 	_check("in the field it does too: its path is the same", [slowed[1], slowed[2]], [true, [0.5]])
 	_check_near("... half a second later", slowed[0] - plain[0], (Ruda.FIELD - 0.5) / 18.0, 0.08)
+	var whole := float(p.stats.max_health) - p.hp
+	p.stats["shot_field_less"] = Ruda.LESS_END
+	took.call(Ruda.FIELD, foe, aim)
+	_check_near("a field that weakens shots: it deals that much less", float(p.stats.max_health) - p.hp, whole * (1.0 - Ruda.LESS_END / 100.0), 0.05)
+	p.stats["shot_field_less"] = 0.0
 	var past: Array = took.call(Ruda.FIELD, foe, aim + Vector3(8.0, 0.0, 0.0))
 	_check("one that flies past is let go again", past[2], [0.5, 1.0])
 	_check("her side's shots are not slowed", took.call(Ruda.FIELD, _ref(p), aim)[2], [])

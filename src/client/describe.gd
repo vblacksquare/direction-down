@@ -173,12 +173,19 @@ static func item_text(def: ItemDef, stacks: int, by: Dictionary = {}) -> String:
 	var parts: PackedStringArray = []
 	if desc != def.desc_key:
 		parts.append(desc.format(_numbers(def, stacks, by)).format(_rule_numbers()))
-	# A number that starts at 0 has no place in the text: its own line, once a level has raised it.
+	# A number that levels raise from nothing has a sentence of its own, told once there is something to tell:
+	# ITEM_<ID>_WITH_<NAME>, else that of the item it is a variation of, else WITH_<NAME>.
 	for name: String in def.values:
-		var key := "ITEM_%s_NOW_%s" % [Content.root_of(def.id).to_upper(), name.to_upper()]
+		if float(def.values[name][0]) != 0.0:
+			continue
+		var key := "ITEM_%s_WITH_%s" % [def.id.to_upper(), name.to_upper()]
+		if t(key) == key:
+			key = "ITEM_%s_WITH_%s" % [Content.root_of(def.id).to_upper(), name.to_upper()]
+		if t(key) == key:
+			key = "WITH_" + name.to_upper()
 		var at := int(by.get(StatLevels.stat_of(def, name), stacks))
-		if float(def.values[name][0]) == 0.0 and def.value(name, at) > 0.0 and t(key) != key:
-			parts.append(t(key) % value_text(def, name, at))
+		if t(key) != key and def.value(name, at) != 0.0:
+			parts.append(t(key).format(_numbers(def, stacks, by)))
 	if not def.price.is_empty():
 		parts.append(price(def))
 	return " ".join(parts)
@@ -343,7 +350,11 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds
 	var scaled := ""
 	for stat_id: String in w.scaling:
 		var stat: StatDef = Content.stats.get(stat_id)
-		scaled += " " + t("WEAPON_SCALING") % [_damage(float(w.scaling[stat_id]) * times * 100.0, mult),
+		var per := float(w.scaling[stat_id])
+		# Levels of "mana_share" raise what the weapon takes of the stats, in proportion.
+		if def.upgrades.has("mana_share"):
+			per *= def.upgrade("mana_share", int(by.get("mana_share", stacks))) / def.upgrade("mana_share", 1)
+		scaled += " " + t("WEAPON_SCALING") % [_damage(per * times * 100.0, mult),
 			label(stat.name_key, stat_id) if stat else stat_id]
 	match w.kind:
 		"shotgun":
@@ -458,8 +469,10 @@ static func _ability_growth(def: AbilityDef, at: int, step: Array, hero: Diction
 			was = Abilities.cooldown_of(def, hero, from)
 			is_now = Abilities.cooldown_of(def, hero, to)
 		elif name == "mana_cost":
-			was = Abilities.cost_of(def, hero, from)
-			is_now = Abilities.cost_of(def, hero, to)
+			# A beam's pulse says nothing here either.
+			var times := 1.0 / def.weapon.interval if def.weapon and def.weapon.kind == "beam" else 1.0
+			was = Abilities.cost_of(def, hero, from) * times
+			is_now = Abilities.cost_of(def, hero, to) * times
 		elif name == "charge_time" and def.weapon:
 			was = def.charge_at(from)
 			is_now = def.charge_at(to)
@@ -488,8 +501,11 @@ static func _item_growth(def: ItemDef, at: int, step: Array, by: Dictionary, onl
 		var stat: StatDef = Content.stats.get(stat_id)
 		if stat and not stat.flag and only in ["", stat_id]:
 			var held := int(by.get(stat_id, at))
-			out.append([label(stat.name_key, stat_id), def.gain(stat_id, held + int(step[0])),
-				def.gain(stat_id, held + int(step[1])), stat.unit])
+			# A number of `values` named after the stat tells the whole of it, what a body has without the item too.
+			var whole := def.levels and def.values.has(stat_id)
+			out.append([label(stat.name_key, stat_id),
+				def.value(stat_id, held + int(step[0])) if whole else def.gain(stat_id, held + int(step[0])),
+				def.value(stat_id, held + int(step[1])) if whole else def.gain(stat_id, held + int(step[1])), stat.unit])
 	for stat_id: String in def.mana_stats:
 		var stat: StatDef = Content.stats.get(stat_id)
 		if stat and only in ["", stat_id]:

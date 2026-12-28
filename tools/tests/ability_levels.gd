@@ -105,7 +105,7 @@ func _check_growth() -> void:
 			for name: String in def.upgrades:
 				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload", "mana_cost"])
 				_check("%s: %s gets better" % [id, name], better, true)
-				if "damage" not in name and name not in ["burn", "mana_hit", "pierce_bonus", "mark", "barrier", "blast"]:
+				if "damage" not in name and name not in ["burn", "mana_share", "mana_hit", "pierce_bonus", "mark", "barrier", "blast"]:
 					_check("... and stops", def.upgrade(name, FAR), def.upgrade(name, FAR + 1))
 			_check("%s: never at once, however many" % id, Abilities.cooldown_of(def, p.stats, FAR) >= minf(def.cooldown, 0.3), true)
 
@@ -229,7 +229,7 @@ func _check_ruda() -> void:
 	for level: int in [1, 3]:
 		var p := _player("ruda", {"ruda_beam": level, "ruda_fire": level, "ruda_sea": level, "ruda_defilement": level})
 		_world.run_time += 60.0  # the sea of the one before is gone: it would burn too
-		var share := 0.2 * float(p.stats.max_mana)
+		var share := (0.2 + 0.05 * (level - 1)) * float(p.stats.max_mana)
 		var e := _enemy(p, 28.0)
 		var pulse := 0.0  # the first: those after it meet a defiled body
 		for i in 21:
@@ -239,7 +239,9 @@ func _check_ruda() -> void:
 		_check("level %d: the beam at 28 m" % level, pulse > 0.0, true)
 		_check_near("... deals a second", pulse * 10.0, 50.0 + 3.0 * (level - 1) + share, 0.6)
 		_check_near("... defiles for as long", _effect_time(e, "defiled"), 8.0, 0.5)
-		_check_near("... and more", _world.enemies.fx_magic_resist[e], -10.0 - 0.75 * (level - 1), 0.01)
+		_check_near("... and more", _world.enemies.fx_magic_resist[e], -10.0 - 1.0 * (level - 1), 0.01)
+		var bound := ["attack_speed_pct", "damage_pct"].map(func(stat: String) -> float: return float(_world.enemies.stats[e].get(stat, 0.0)))
+		_check("... and it hits more seldom and weaker", bound, [0.0, 0.0] if level == 1 else [-2.0, -2.0])
 		_ground(p)
 		p.mana = p.stats.max_mana
 		_check("... the clients draw it as long", beam.weapon_reach(level), 30.0)
@@ -250,13 +252,13 @@ func _check_ruda() -> void:
 		for i: int in [near, far]:
 			_world.enemies.pos[i] = _on_ground(_world.enemies.pos[i])
 		_tick(p, ["ignition"])
-		_check_near("level %d: the fire is back in" % level, float(p.ability_state.ignition[1]), 3.75 - 0.125 * (level - 1), 0.03)
+		_check_near("level %d: the fire is back in" % level, float(p.ability_state.ignition[1]), 3.75 - 0.2 * (level - 1), 0.03)
 		var first := 0.0
 		for i in 70:
 			_tick(p)
 			if first == 0.0:
 				first = _lost(near)
-		_check_near("... it deals", first, 8.0 + 1.0 * (level - 1), 0.01)
+		_check_near("... it deals", first, 8.0 + 1.25 * (level - 1), 0.01)
 		_check("... that far", _lost(far) > 0.0, level > 1)
 		var burn: int = Effects.index_of("burn")
 		_check_near("... and leaves a burning so strong", _world.enemies.fx_power[near * _world.enemies._fx_n + burn], 5.0 * (0.2 + 0.02 * (level - 1)), 0.01)
@@ -264,27 +266,34 @@ func _check_ruda() -> void:
 		_world.events.clear()
 		_run(p, 1.0)
 		_tick(p, ["blood_sea"])
-		_check_near("level %d: the sea is back in" % level, float(p.ability_state.blood_sea[1]), 45.0 - 1.5 * (level - 1), 0.05)
+		_check_near("level %d: the sea is back in" % level, float(p.ability_state.blood_sea[1]), 45.0 - 2.5 * (level - 1), 0.05)
 		_run(p, 0.7)
 		var sea: Array = _events("vfx").filter(func(v: Array) -> bool: return v[0] == "ruda_sea")[0]
-		_check("... as wide and as long", [sea[2].radius, sea[2].duration], [18.0, 15.0 + 0.75 * (level - 1)])
+		_check("... as wide and as long", [sea[2].radius, sea[2].duration], [18.0, 15.0 + 1.0 * (level - 1)])
+		var wading := _enemy(p, 5.0)
+		_world.enemies.pos[wading] = _on_ground(_world.enemies.pos[wading])
+		_run(p, 0.6)
+		_check("... and whoever wades in it is slowed as the level says", Effects.stacks(_world, {"kind": "enemy", "id": wading}, "sea_drag"), level - 1)
+		_world.enemies.clear()
 		_world.events.clear()
 	var stats := func(level: int) -> Array:
 		var s := _player("ruda", {"ruda_levitation": level}).stats
 		return [s.mana_regen, s.move_speed, s.flight_climb].map(func(v: float) -> float: return snappedf(v, 0.01))
-	_check("levitation: more mana, faster", [stats.call(1), stats.call(3)], [[4.0, 6.0, 7.2], [4.6, 6.4, 7.2]])
+	_check("levitation: more mana, faster", [stats.call(1), stats.call(3)], [[4.0, 6.0, 7.2], [4.5, 6.7, 7.2]])
 
 
 func _check_hoard() -> void:
 	var p := _player("ruda", {"ruda_hoard": 3})
 	var before := float(p.stats.max_mana)
+	p.hp = 1.0
 	for round_of in 2:
 		for i in 3:
 			var e := {"kind": "enemy", "id": _enemy(p, 6.0)}
 			Effects.apply(_world, _ref(p), e, "defiled")
 			Combat.deal(_world, _ref(p), e, 1.0e6, "magical", 0.0, {"source": "ruda_fire"})
 		_run(p, 1.2)
-	_check_near("six burnt at 1.5 each, no level raises it", float(p.stats.max_mana) - before, 9.0, 0.01)
+	_check_near("six burnt at 1.75 each with two levels more", float(p.stats.max_mana) - before, 10.0, 0.01)
+	_check("... and each of them heals", float(p.hp) - 1.0 >= 6 * 4.0 - 0.01, true)
 
 
 # --- The machine -----------------------------------------------------------------
@@ -405,7 +414,7 @@ func _check_offered() -> void:
 	for hero: String in HEROES:
 		var p := _player(hero)
 		var open := func() -> Array: return Content.items.keys().filter(func(id: String) -> bool: return _world.builds.grows(p, Content.items[id]))
-		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return (id != "skill_jump" or hero != "ruda") and id != "ruda_hoard")
+		var mine: Array = p.items.keys().filter(func(id: String) -> bool: return (id != "skill_jump" or hero != "ruda"))
 		var got: Array = open.call()
 		got.sort()
 		mine.sort()

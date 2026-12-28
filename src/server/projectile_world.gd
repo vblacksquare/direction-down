@@ -29,9 +29,11 @@ const INDEX_CELL := 4.0
 const INDEX_ROW := 8192
 
 ## The stats with the radius of a player's field, metres, and with how much slower, %, time runs in it for a shot that
-## could hurt him. It keeps its path, so whoever moves is not where it was aimed at any more.
+## could hurt him. It keeps its path, so whoever moves is not where it was aimed at any more. And with how much less, %,
+## such a shot deals if it ends in the field.
 const FIELD := "shot_field"
 const FIELD_SLOW := "shot_field_slow"
+const FIELD_LESS := "shot_field_less"
 
 var world: World
 var defs: Array[ProjectileDef] = []
@@ -70,7 +72,7 @@ var _next_id := 0
 ## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
 var near: Dictionary = {}
 var _indexed := -1
-## This tick's fields of the living players: [centre, radius squared, pace].
+## This tick's fields of the living players: [centre, radius squared, pace, share of the damage].
 var _fields: Array = []
 
 
@@ -215,7 +217,8 @@ func _find_fields(targets: Array) -> void:
 		var p: Player = world.players.get(t[0])
 		var radius := float(p.stats.get(FIELD, 0.0)) if p else 0.0
 		if radius > 0.0:
-			_fields.append([p.middle(), radius * radius, 1.0 - float(p.stats.get(FIELD_SLOW, 0.0)) / 100.0])
+			_fields.append([p.middle(), radius * radius, 1.0 - float(p.stats.get(FIELD_SLOW, 0.0)) / 100.0,
+				1.0 - float(p.stats.get(FIELD_LESS, 0.0)) / 100.0])
 
 
 ## Slows shot `i` down as it comes into a field and lets it go as it leaves; the clients are told only then.
@@ -228,6 +231,16 @@ func _feel_fields(i: int) -> void:
 	if now != pace[i]:
 		pace[i] = now
 		world.push_event(["ppace", pid[i], now, pos[i], vel[i]])
+
+
+## What shot `i` deals if it ends at `at`: less in a field that weakens shots, by the strongest of them.
+func _damage_at(i: int, at: Vector3) -> float:
+	var share := 1.0
+	if returning[i] == 0 and team[i] != EnemySides.PLAYERS:
+		for field: Array in _fields:
+			if at.distance_squared_to(field[0]) <= field[1]:
+				share = minf(share, field[3])
+	return damage[i] * share
 
 
 ## Whether index i no longer holds projectile `id`: a handler cleared them all.
@@ -311,7 +324,7 @@ func _finish(i: int, reason: String, splash: float = 0.0, hit: Dictionary = {}) 
 	var at := pos[i]
 	var ctx := _context(i, def)
 	ctx.merge({"reason": reason, "target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
-		"position": at, "velocity": vel[i], "damage": damage[i], "comes_back": def.comes_back and returning[i] == 0})
+		"position": at, "velocity": vel[i], "damage": _damage_at(i, at), "comes_back": def.comes_back and returning[i] == 0})
 	Hooks.emit("projectile.end", ctx)
 	if _gone(i, id):
 		return true
@@ -488,7 +501,7 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 		met[i][world.encode_ref(hit)] = true
 	var ctx := _context(i, def)
 	ctx.merge({"target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
-		"position": at, "velocity": vel[i], "damage": damage[i], "splash": float(data[i].get("splash", def.splash_radius)) * scale[i],
+		"position": at, "velocity": vel[i], "damage": _damage_at(i, at), "splash": float(data[i].get("splash", def.splash_radius)) * scale[i],
 		"normal": ProjectileMotion.surface_normal(world.level, from, at) if hit.is_empty() \
 			else ProjectileHooks.body_normal(world, hit, at, vel[i]),
 		"fly_on": returning[i] == 1 or (not hit.is_empty() and _pierces(i))})

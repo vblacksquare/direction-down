@@ -27,7 +27,7 @@ static func ability(of: String, id: String, numbers: Dictionary, d: Dictionary, 
 	own["upgrades"] = numbers
 	own["facts"] = []
 	for name: String in numbers:
-		if name in ["cooldown", "reload", "mana_cost"] or weapon and name in ["damage", "range"]:
+		if name in ["cooldown", "reload", "mana_cost", "mana_share"] or weapon and name in ["damage", "range"]:
 			continue
 		var n: Array = numbers[name]
 		own.facts.append({"name": name, "value": n[0], "unit": n[2] if n.size() > 2 and n[2] != "#" else "", "damage": name in BLOWS})
