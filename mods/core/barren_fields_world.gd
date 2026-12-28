@@ -31,20 +31,20 @@ static func _moods(api: ModApi, planet: String) -> void:
 	api.planet_mood({"id": "barren_overcast", "planet": planet})
 	# A dry wind has lifted the soil: everything further than a field is a brown shape.
 	api.planet_mood({"id": "barren_dust", "planet": planet, "weather": {"bf_dust": 5.0, "storm": 1.0, "clear": 1.0},
-		"air": {"sun_color": Color(1.0, 0.77, 0.54), "sun_energy": 1.25, "ambient_energy": 3.6, "shadow_opacity": 0.4,
-			"fog_color": Color(0.47, 0.35, 0.25), "fog_end": 480.0, "fog_max": 0.96, "mist_color": Color(0.6, 0.47, 0.35),
-			"mist_density": 0.03, "border_color": Color(0.42, 0.31, 0.23), "sky_zenith": Color(0.2, 0.16, 0.13),
-			"sky_horizon": Color(0.56, 0.42, 0.3), "sky_cloud": Color(0.33, 0.25, 0.19), "sky_sun": Color(0.9, 0.62, 0.38),
-			"cloud_cover": 0.98, "tint": Color(1.06, 0.97, 0.88), "saturation": 0.82}})
+		"air": {"sun_color": Color(1.0, 0.86, 0.66), "sun_energy": 1.3, "ambient_energy": 4.0, "shadow_opacity": 0.4,
+			"fog_color": Color(0.46, 0.39, 0.3), "fog_end": 480.0, "fog_max": 0.96, "mist_color": Color(0.6, 0.52, 0.41),
+			"mist_density": 0.03, "border_color": Color(0.43, 0.36, 0.28), "sky_zenith": Color(0.21, 0.18, 0.15),
+			"sky_horizon": Color(0.56, 0.47, 0.35), "sky_cloud": Color(0.34, 0.29, 0.23), "sky_sun": Color(0.9, 0.7, 0.46),
+			"cloud_cover": 0.98, "tint": Color(1.03, 0.99, 0.92), "saturation": 0.82}})
 	# Before night: the sun gets under the lid for a while, and every post throws a shadow across a field.
 	api.planet_mood({"id": "barren_evening", "planet": planet, "weather": {"clear": 6.0, "bf_dust": 1.0, "storm": 0.5},
-		"air": {"sun_pitch": -8.0, "sun_yaw": 76.0, "sun_color": Color(1.0, 0.72, 0.45), "sun_energy": 2.5,
-			"ambient_energy": 2.6, "shadow_opacity": 0.8, "fill_energy": 0.7, "fill_color": Color(0.5, 0.58, 0.78),
-			"fill_pitch": -38.0, "fog_color": Color(0.31, 0.26, 0.26), "mist_color": Color(0.58, 0.46, 0.4),
-			"border_color": Color(0.33, 0.28, 0.28), "sky_zenith": Color(0.09, 0.1, 0.14),
-			"sky_horizon": Color(0.36, 0.3, 0.3), "sky_cloud": Color(0.19, 0.17, 0.19), "sky_sun": Color(1.0, 0.62, 0.3),
-			"cloud_cover": 0.86, "sky_glow": Color(0.95, 0.56, 0.24, 0.85), "sky_glow_height": 0.055,
-			"sky_glow_toward": 0.7}})
+		"air": {"sun_pitch": -9.0, "sun_yaw": 76.0, "sun_color": Color(1.0, 0.82, 0.62), "sun_energy": 2.2,
+			"ambient_energy": 3.2, "shadow_opacity": 0.72, "fill_energy": 0.8, "fill_color": Color(0.5, 0.6, 0.82),
+			"fill_pitch": -38.0, "fog_color": Color(0.32, 0.31, 0.34), "mist_color": Color(0.52, 0.47, 0.45),
+			"border_color": Color(0.33, 0.32, 0.35), "sky_zenith": Color(0.1, 0.12, 0.18),
+			"sky_horizon": Color(0.4, 0.38, 0.4), "sky_cloud": Color(0.2, 0.2, 0.24), "sky_sun": Color(1.0, 0.7, 0.42),
+			"cloud_cover": 0.86, "sky_glow": Color(0.86, 0.6, 0.36, 0.6), "sky_glow_height": 0.04,
+			"sky_glow_toward": 0.75}})
 
 
 static func _sounds(api: ModApi, planet: String) -> void:

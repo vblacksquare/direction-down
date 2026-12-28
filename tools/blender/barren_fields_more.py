@@ -359,19 +359,19 @@ def threshing_floor(p, seed):
     """What lies under the landing: the yard's threshing floor, a ring of flat stones round a floor of beaten earth."""
     rng = np.random.RandomState(seed)
     m = p.decor
-    for r, n, w, h in ((12.6, 58, 1.2, 0.07), (13.9, 40, 0.8, 0.05)):
+    for r, n, w, h in ((12.6, 66, 0.95, 0.06), (13.8, 30, 0.6, 0.04)):
         for k in range(n):
             a = 2 * math.pi * k / n + rng.uniform(-0.02, 0.02)
             if rng.uniform() < (0.08 if r < 13.0 else 0.45):
                 continue
             x, z = (r + rng.uniform(-0.18, 0.18)) * math.cos(a), (r + rng.uniform(-0.18, 0.18)) * math.sin(a)
             box(m, x, -0.02, z, rng.uniform(w * 0.55, w * 0.8), h + rng.uniform(0.0, 0.03), w * rng.uniform(0.8, 1.05), DAUB,
-                rng.uniform(0.3, 0.6), -a, bottom=False)
-    for k in range(70):  # straw trodden into it
-        a, r = rng.uniform(0, 2 * math.pi), rng.uniform(3.0, 12.0)
+                rng.uniform(0.1, 0.3), -a + rng.uniform(-0.25, 0.25), bottom=False)
+    for k in range(36):  # straw trodden into it
+        a, r = rng.uniform(0, 2 * math.pi), rng.uniform(4.0, 12.0)
         x, z, t = r * math.cos(a), r * math.sin(a), a + math.pi / 2 + rng.uniform(-0.4, 0.4)
-        length = rng.uniform(0.3, 0.8)
-        beam(m, (x, 0.015, z), (x + math.cos(t) * length, 0.02, z + math.sin(t) * length), 0.012, STRAW, rng.uniform(0.35, 0.7), 3)
+        length = rng.uniform(0.15, 0.35)
+        beam(m, (x, 0.008, z), (x + math.cos(t) * length, 0.01, z + math.sin(t) * length), 0.008, STRAW, rng.uniform(0.15, 0.35), 3)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -754,14 +754,14 @@ def fence_stone(p, seed):
     p.boxes.append([0.0, 0.5, zc, SPAN * 2, 1.1, 0.72])
     x = -SPAN
     while x < SPAN - 0.1:
-        w = min(rng.uniform(0.55, 1.0), SPAN - x)
+        w = min(rng.uniform(0.34, 0.72), SPAN - x)
         fallen = 0.9 < x < 2.2 and seed % 2 == 0
         y = 0.0
         high = 0.45 if fallen else rng.uniform(0.85, 1.05)
         while y < high - 0.12:
-            s = min(rng.uniform(0.26, 0.4), high - y)
-            box(p.solid, x + w / 2, y - 0.04, zc + rng.uniform(-0.04, 0.04), w - 0.06, s + 0.03,
-                rng.uniform(0.44, 0.56) - y * 0.12, DAUB, rng.uniform(0.28, 0.6), rng.uniform(-0.06, 0.06))
+            s = min(rng.uniform(0.17, 0.34), high - y)
+            box(p.solid, x + w / 2 + rng.uniform(-0.05, 0.05), y - 0.04, zc + rng.uniform(-0.07, 0.07), w - rng.uniform(0.04, 0.12),
+                s + 0.03, rng.uniform(0.4, 0.56) - y * 0.12, DAUB, rng.uniform(0.02, 0.3), rng.uniform(-0.16, 0.16))
             y += s
         if fallen:
             for _ in range(3):

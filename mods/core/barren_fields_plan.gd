@@ -50,16 +50,17 @@ const RIDGES: Array = [
 	[[Vector2(-92, -74), Vector2(-52, -92), Vector2(-28, -96)], 3.6, 22.0],
 	[[Vector2(46, 86), Vector2(78, 102), Vector2(100, 96)], 3.8, 24.0],
 ]
-## The south-western slopes are cut in steps: round this point, metres; each step this high.
-const TERRACE_AT := Vector2(-148, 162)
-const TERRACE_REACH := 104.0
-const TERRACE_STEP := 1.7
+## The terraced hill of the south-west: round this point, metres, this high before it is cut in steps.
+const TERRACE_AT := Vector2(-146, 160)
+const TERRACE_REACH := 96.0
+const TERRACE_HEIGHT := 10.0
+const TERRACE_STEP := 2.0
 ## The dry canal: its line, the half width of its floor, the run of its walls, its depth and its banks, metres. A
 ## causeway crosses it every CROSSING metres and wherever a track meets it.
 const CANAL: Array[Vector2] = [Vector2(36, -320), Vector2(52, -238), Vector2(80, -172), Vector2(88, -112), Vector2(80, -42),
 	Vector2(86, 26), Vector2(128, 74), Vector2(200, 94), Vector2(320, 108)]
 const CANAL_FLOOR := 4.5
-const CANAL_RUN := 3.6
+const CANAL_RUN := 4.6
 const CANAL_DEPTH := 2.1
 const CANAL_BANK := 0.9
 const CROSSING := 58.0
@@ -384,6 +385,11 @@ class _Plan:
 	func _choose_roles() -> void:
 		var order := fields.duplicate()
 		shuffle(order)
+		# Nothing that needs wide level ground lies on the terraced hill: it would cut the steps away.
+		for f: Dictionary in order.duplicate():
+			if TERRACE_AT.distance_to(_middle(f)) < TERRACE_REACH * 0.8:
+				f.role = "fallow"
+				order.erase(f)
 		_choose_target(order)
 		var sown_at: Array[Vector2] = []
 		for k in SOWN:
@@ -391,14 +397,14 @@ class _Plan:
 				_take(order, "sown", 55.0, 45.0, sown_at, 2)
 		var farm_at: Array[Vector2] = []
 		for k in FARMS:
-			if _take(order, "farm", 65.0, 100.0, farm_at, 3).is_empty():
-				_take(order, "farm", 60.0, 60.0, farm_at, 3)
+			if _take(order, "farm", 65.0, 100.0, farm_at, 3).is_empty() and _take(order, "farm", 60.0, 60.0, farm_at, 3).is_empty():
+				_take(order, "farm", 55.0, 45.0, farm_at, 3)
 		for f: Dictionary in order:
 			if f.role == "":
 				var roll := rng.randf()
 				f.role = "ploughed" if roll < 0.5 else ("fallow" if roll < 0.78 else "burnt")
 		# Every field has a tone of its own: the plan of the settlement is read from above.
-		var tones := {"ploughed": -0.22, "fallow": 0.24, "burnt": -0.5, "sown": -0.05, "farm": 0.08, "target": 0.1}
+		var tones := {"ploughed": -0.12, "fallow": 0.22, "burnt": -0.28, "sown": -0.05, "farm": 0.08, "target": 0.1}
 		for f in fields:
 			f.tone = float(tones[f.role]) + rng.randf_range(-0.14, 0.14)
 
@@ -575,6 +581,8 @@ class _Plan:
 				pl["anchor"] = spot
 				var half := Vector2(0.6, 4.2) if line.z else Vector2(4.2, 0.6)
 				pads.append({"rect": Rect2(spot - half, half * 2.0), "y": NAN, "blend": 2.5, "tones": true})
+				if rng.randf() < 0.3:  # stones ploughed up to the edge of the field
+					drift(spot.x + (1.6 if line.z else 0.0), spot.y + (0.0 if line.z else 1.6), 4.0, 0.8, PI * 0.5 if line.z else 0.0, STONES, 9)
 				if rng.randf() < 0.45:
 					var side := Vector2(0.9, 0.0) if line.z else Vector2(0.0, 0.9)
 					side *= 1.0 if rng.randf() < 0.5 else -1.0
@@ -899,26 +907,43 @@ class _Plan:
 				_tones[k] += 0.22 * _ease(1.0 - _dist[k] / (width * 0.45))
 			_forget(touched)
 
-	## The south-western slopes in steps: level strips and short steep faces along the contour.
+	## The terraced hill: level strips and short steep faces along its contours, a dry stone edge at every lip.
 	func _terraces() -> void:
 		var n := layout.samples()
 		var outer := layout.outer_half()
-		var span := _span(Rect2(TERRACE_AT, Vector2.ZERO).grow(TERRACE_REACH))
+		var span := _span(Rect2(TERRACE_AT, Vector2.ZERO).grow(TERRACE_REACH + 12.0))
 		for j in range(span[2], span[3] + 1):
 			var z := j - outer
 			for i in range(span[0], span[1] + 1):
 				var x := i - outer
-				var d := Vector2(x, z).distance_to(TERRACE_AT)
+				var k := j * n + i
+				var d := _terrace_dist(x, z)
 				if d >= TERRACE_REACH:
 					continue
-				var k := j * n + i
-				var h := layout.terrain[k] / TERRACE_STEP
+				var h := _terrace_rise(d) / TERRACE_STEP
 				var base := floorf(h)
-				var face := _ease((h - base - 0.66) / 0.34)
-				var keep := _ease((TERRACE_REACH - d) / 30.0)
+				var face := _ease((h - base - 0.82) / 0.18)
+				var keep := _ease((TERRACE_REACH - d) / 24.0)
 				layout.terrain[k] = lerpf(layout.terrain[k], (base + face) * TERRACE_STEP, keep)
 				# The face of a step is dark earth, the lip above it pale.
-				_tones[k] += keep * (-0.7 * face * (1.0 - face) * 4.0 + (0.3 if h - base < 0.12 else 0.0))
+				_tones[k] += keep * (-0.6 * face * (1.0 - face) * 4.0 + (0.4 if h - base < 0.1 else 0.0))
+		# Stones laid along the lips.
+		for a in 56:
+			var way := Vector2.from_angle(TAU * a / 56.0)
+			var was := -1
+			for step in range(int(TERRACE_REACH) - 16, 8, -1):
+				var at := TERRACE_AT + way * float(step)
+				var level := int(_terrace_rise(_terrace_dist(at.x, at.y)) / TERRACE_STEP)
+				if was >= 0 and level > was:
+					drift(at.x, at.y, step * 0.06, 0.35, way.angle() + PI * 0.5, STONES, int(step * 0.12))
+				was = level
+
+	## How far a spot is from the top of the terraced hill, the circle pushed out of true.
+	func _terrace_dist(x: float, z: float) -> float:
+		return Vector2(x, z).distance_to(TERRACE_AT) + 26.0 * (LevelNoise.fbm(x, z, 70.0, 2, seed + 47) - 0.5)
+
+	func _terrace_rise(d: float) -> float:
+		return TERRACE_HEIGHT * (1.0 - clampf((d - 14.0) / (TERRACE_REACH - 14.0), 0.0, 1.0))
 
 	## The swell of a field and its furrows: straight ones, or the closer rows of a sown field. A headland is left round
 	## every field, and every field has its own tone.
@@ -1203,12 +1228,12 @@ class _Plan:
 	## Where the old burning still shows: broad patches of ash (Layout.craters colour them, nothing is dug).
 	func _burns() -> void:
 		var half := MAP_BLOCKS * BLOCK * 0.5 + 60.0
-		for k in 80:
+		for k in 60:
 			var p := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half))
-			var r := rng.randf_range(5.0, 15.0)
+			var r := rng.randf_range(4.0, 10.0)
 			if p.length() < 40.0 + r or sown.any(func(s: Dictionary) -> bool: return p.distance_to(s.store) < 40.0):
 				continue
-			if layout.craters.size() < 34:
+			if layout.craters.size() < 22:
 				layout.craters.append(Vector4(p.x, p.y, r, 0.0))
 
 	## What lies in drifts beyond what the pieces brought: along the canal and the gully, by the tracks, round the

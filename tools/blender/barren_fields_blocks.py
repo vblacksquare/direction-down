@@ -1149,31 +1149,66 @@ def export_store(materials):
 # What came up: the pale stalk of the sown fields (mods/core/barren_fields_stalks.gd)
 # ---------------------------------------------------------------------------------------------------------
 
+def _grain(m, at, r, long, col):
+    """One seed: a narrow double pyramid hanging along `long`."""
+    x, y, z = at
+    tip = m.vert((x + long[0], y + long[1], z + long[2]), col)
+    top = m.vert((x, y, z), col)
+    mid = [m.vert((x + long[0] * 0.45 + r * math.cos(k * 2.1), y + long[1] * 0.45, z + long[2] * 0.45 + r * math.sin(k * 2.1)), col)
+           for k in range(3)]
+    for k in range(3):
+        m.tri(top, mid[(k + 1) % 3], mid[k], "bf_stalk")
+        m.tri(tip, mid[k], mid[(k + 1) % 3], "bf_stalk")
+
+
 def stalk(seed):
-    """Waist high, pale and jointed, its head hooked over towards +z: it is that hook the eye sees turn. Vertex
-    colour: red is the head (1) or the stem (0), green the height from the foot (0..1)."""
+    """Waist high and thin, its head a string of pale seeds bowed over towards +z (it is that bow the eye sees turn),
+    two or three withered leaves curled along the stem. Vertex colour: red is the head (1) or the stem (0), green the
+    height from the foot (0..1). Four shapes by the seed: an upright one, a heavy one, a low crooked one, a split one."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
-    top = 1.12
+    shape = seed % 4
+    top = (1.18, 1.1, 0.84, 1.3)[shape]
+    lean = (0.0, 0.02, 0.09, -0.03)[shape]
 
     def col(head, y):
-        return (head, min(y / top, 1.0), 0.0)
+        return (head, min(max(y / top, 0.0), 1.0), 0.0)
 
-    pts = [(0.0, -0.06, 0.0), (rng.uniform(-0.04, 0.04), 0.36, rng.uniform(-0.05, 0.02)),
-           (rng.uniform(-0.04, 0.04), 0.74, rng.uniform(-0.07, 0.0)), (0.0, 1.0, 0.0)]
-    lb.sweep(m, pts, [0.03, 0.022, 0.018, 0.017], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
-    hook = [(0.0, 1.0, 0.0), (0.0, top, 0.07), (0.0, top - 0.02, 0.17), (0.0, top - 0.16, 0.21)]
-    lb.sweep(m, hook, [0.02, 0.05, 0.042, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (1.0, 1.0, 0.0))
-    # Two dry blades, thin and hanging.
-    for k in range(2):
-        a = rng.uniform(0.0, 6.28)
-        y = 0.36 + 0.3 * k
+    pts = [(0.0, -0.05, 0.0), (lean * 0.4 + rng.uniform(-0.02, 0.02), top * 0.34, rng.uniform(-0.04, 0.0)),
+           (lean + rng.uniform(-0.02, 0.02), top * 0.66, rng.uniform(-0.06, -0.02)), (lean * 0.7, top * 0.9, -0.01)]
+    lb.sweep(m, pts, [0.017, 0.012, 0.01, 0.008], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
+
+    def head(base, reach, high, seeds, size):
+        """The bow of the head from `base`, its seeds hanging from it."""
+        curve = [base]
+        for t in (0.35, 0.7, 1.0):
+            curve.append((base[0], base[1] + high * math.sin(t * 2.3), base[2] + reach * t))
+        lb.sweep(m, curve, [0.008, 0.007, 0.006, 0.004], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 1.0, 0.0))
+        for i in range(seeds):
+            t = 0.3 + 0.7 * i / max(seeds - 1, 1)
+            at = (base[0] + rng.uniform(-0.025, 0.025), base[1] + high * math.sin(t * 2.3), base[2] + reach * t)
+            _grain(m, at, size, (rng.uniform(-0.03, 0.03), -rng.uniform(0.06, 0.1), rng.uniform(0.0, 0.04)), col(1.0, top))
+
+    tip = pts[-1]
+    head(tip, (0.17, 0.24, 0.13, 0.16)[shape], (0.11, 0.09, 0.07, 0.12)[shape], (7, 10, 5, 6)[shape], (0.022, 0.027, 0.02, 0.021)[shape])
+    if shape == 3:  # a second head from half way
+        mid = pts[2]
+        branch = (mid[0] - 0.1, mid[1] + 0.22, mid[2] - 0.05)
+        lb.sweep(m, [mid, branch], [0.008, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
+        head(branch, -0.12, 0.08, 4, 0.019)
+    # Withered leaves: narrow ribbons that leave the stem, turn over and hang.
+    for k in range(3 if shape != 2 else 2):
+        a = rng.uniform(0.0, 6.28) + k * 2.2
+        y = top * (0.18 + 0.2 * k)
         out = (math.cos(a), math.sin(a))
-        ids = [m.vert((0.0, y - 0.025, 0.0), col(0.0, y)), m.vert((0.0, y + 0.025, 0.0), col(0.0, y)),
-               m.vert((0.11 * out[0], y + 0.05, 0.11 * out[1]), col(0.0, y)),
-               m.vert((0.2 * out[0], y - 0.2, 0.2 * out[1]), col(0.0, y))]
-        m.tri(ids[0], ids[2], ids[1], "bf_stalk")
-        m.tri(ids[0], ids[3], ids[2], "bf_stalk")
+        side = (-out[1] * 0.016, out[0] * 0.016)
+        spine = [(0.0, y, 0.0), (0.08 * out[0], y + 0.07, 0.08 * out[1]), (0.17 * out[0], y - 0.01, 0.17 * out[1]),
+                 (0.18 * out[0] + side[0] * 3.0, y - rng.uniform(0.12, 0.2), 0.18 * out[1] + side[1] * 3.0)]
+        widths = (0.5, 1.0, 0.75, 0.1)
+        ids = [[m.vert((p[0] + s_ * side[0] * w, p[1], p[2] + s_ * side[1] * w), col(0.0, p[1])) for s_ in (-1, 1)]
+               for p, w in zip(spine, widths)]
+        for low, high_ in zip(ids, ids[1:]):
+            m.quad(low[0], low[1], high_[1], high_[0], "bf_stalk")
     for i, v in enumerate(m.v):
         m.col[i] = (m.col[i][0], min(max(v[1] / top, 0.0), 1.0), 0.0)
     return m
@@ -1181,12 +1216,132 @@ def stalk(seed):
 
 def export_stalks(materials):
     materials["bf_stalk"] = lb._material("bf_stalk", (0.5, 0.47, 0.37), 0.0, True)
-    for name, seed in (("stalk_a", 71), ("stalk_b", 72)):
+    for name, seed in (("stalk_a", 72), ("stalk_b", 73), ("stalk_c", 74), ("stalk_d", 75)):
         lb._clear_scene()
         m = stalk(seed)
         path = os.path.join(STORE_OUT, name + ".glb")
         lb.export_objects(path, [lb.mesh_object(name, m, materials)])
         print("[stalk] %s: %d triangles -> %s" % (name, m.tris(), path))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# What lies in drifts (mods/core/barren_fields_ground.gd): dead weeds, reeds, stones, thistles, straw
+# ---------------------------------------------------------------------------------------------------------
+
+BRIER = ((0.03, 0.025, 0.02), (0.085, 0.072, 0.056))
+PALE = ((0.065, 0.055, 0.04), (0.19, 0.165, 0.115))
+
+
+def _twig(m, a, b, r0, r1, c0, c1):
+    """A three-sided stick from a to b, its colour going from c0 to c1."""
+    a, b = np.array(a, float), np.array(b, float)
+    d = b - a
+    d /= max(np.linalg.norm(d), 1e-6)
+    u = np.cross(d, (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (1.0, 0.0, 0.0))
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    rings = []
+    for p, r, c in ((a, r0, c0), (b, r1, c1)):
+        rings.append([m.vert(tuple(p + r * (u * math.cos(k * 2.094) + v * math.sin(k * 2.094))), c) for k in range(3)])
+    for k in range(3):
+        m.quad(rings[0][k], rings[1][k], rings[1][(k + 1) % 3], rings[0][(k + 1) % 3], "scatter", 1.0, tuple((a + b) / 2))
+
+
+def weed(seed, height, stems, spread):
+    """A dead bush of the roadside: stems that fork twice."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(stems):
+        a = rng.uniform(0, 6.28)
+        r = rng.uniform(0.1, 1.0) * spread
+        h = height * rng.uniform(0.5, 1.0)
+        mid = (r * 0.45 * math.cos(a), h * 0.55, r * 0.45 * math.sin(a))
+        end = (r * math.cos(a + 0.4), h, r * math.sin(a + 0.4))
+        _twig(m, (0.0, -0.03, 0.0), mid, 0.012, 0.008, BRIER[0], BRIER[0])
+        _twig(m, mid, end, 0.008, 0.002, BRIER[0], BRIER[1])
+        for k in range(2):
+            b = a + rng.uniform(-1.6, 1.6)
+            _twig(m, mid, (mid[0] + 0.2 * height * math.cos(b), mid[1] + rng.uniform(0.05, 0.3) * height, mid[2] + 0.2 * height * math.sin(b)),
+                  0.005, 0.001, BRIER[0], BRIER[1])
+    return m
+
+
+def reeds(seed):
+    """A stand of dry reeds with pale plumes."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(11):
+        x, z = rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35)
+        h = rng.uniform(0.8, 1.6)
+        bend = (x + rng.uniform(-0.2, 0.2), h, z + rng.uniform(-0.2, 0.2))
+        _twig(m, (x, -0.04, z), bend, 0.01, 0.004, PALE[0], PALE[1])
+        if rng.uniform() < 0.55:
+            _twig(m, bend, (bend[0] + rng.uniform(-0.08, 0.08), h + 0.18, bend[2] + rng.uniform(-0.08, 0.08)), 0.022, 0.002, PALE[1],
+                  PALE[1])
+    return m
+
+
+def thistle(seed):
+    """A tall dead thistle with seed heads."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(3):
+        x, z = rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18)
+        h = rng.uniform(0.55, 1.05)
+        _twig(m, (x, -0.03, z), (x * 1.6, h, z * 1.6), 0.016, 0.007, BRIER[0], BRIER[0])
+        for k in range(4):
+            a = rng.uniform(0, 6.28)
+            y = h * rng.uniform(0.45, 1.0)
+            tip = (x * 1.6 + 0.17 * math.cos(a), y + rng.uniform(0.02, 0.18), z * 1.6 + 0.17 * math.sin(a))
+            _twig(m, (x * 1.4, y, z * 1.4), tip, 0.006, 0.004, BRIER[0], BRIER[0])
+            _twig(m, tip, (tip[0], tip[1] + 0.05, tip[2]), 0.028, 0.004, PALE[0], PALE[0])
+    return m
+
+
+def rocks(seed, count, rmin, rmax):
+    """A few angular stones turned up by the plough."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(count):
+        x, z = rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5)
+        r = rng.uniform(rmin, rmax)
+        h = r * rng.uniform(0.4, 0.75)
+        shade = rng.uniform(0.8, 1.2)
+        low = [m.vert((x + r * math.cos(k * 1.2566 + _) * rng.uniform(0.7, 1.2), -0.03,
+                       z + r * math.sin(k * 1.2566 + _) * rng.uniform(0.7, 1.2)), (0.035 * shade, 0.032 * shade, 0.029 * shade)) for k in range(5)]
+        high = [m.vert((x + r * 0.55 * math.cos(k * 1.2566 + _ + 0.3), h * rng.uniform(0.7, 1.0),
+                        z + r * 0.55 * math.sin(k * 1.2566 + _ + 0.3)), (0.075 * shade, 0.069 * shade, 0.06 * shade)) for k in range(5)]
+        top = m.vert((x, h * 1.05, z), (0.105 * shade, 0.097 * shade, 0.085 * shade))
+        for k in range(5):
+            j = (k + 1) % 5
+            m.quad(low[k], high[k], high[j], low[j], "scatter", 1.0, (x, 0.0, z))
+            m.tri(high[k], top, high[j], "scatter", 1.0, (x, 0.0, z))
+    return m
+
+
+def straw_mat(seed):
+    """Straw gone down flat where it stood."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(22):
+        x, z, a = rng.uniform(-0.45, 0.45), rng.uniform(-0.45, 0.45), rng.uniform(-0.5, 0.5)
+        long = rng.uniform(0.18, 0.42)
+        _twig(m, (x, 0.015, z), (x + long * math.cos(a), rng.uniform(0.02, 0.09), z + long * math.sin(a)), 0.008, 0.003, PALE[0], PALE[1])
+    return m
+
+
+DRIFTS = (("weed_a", lambda: weed(801, 0.7, 7, 0.42)), ("weed_b", lambda: weed(802, 0.42, 9, 0.5)), ("reed", lambda: reeds(803)),
+          ("stone_a", lambda: rocks(804, 5, 0.09, 0.26)), ("stone_b", lambda: rocks(805, 7, 0.05, 0.15)),
+          ("thistle", lambda: thistle(806)), ("straw", lambda: straw_mat(807)))
+
+
+def export_drifts(materials):
+    for name, build in DRIFTS:
+        lb._clear_scene()
+        m = build()
+        path = os.path.join(STORE_OUT, name + ".glb")
+        lb.export_objects(path, [lb.mesh_object(name, m, materials)])
+        print("[drift] %s: %d triangles -> %s" % (name, m.tris(), path))
 
 
 def main():
@@ -1203,6 +1358,7 @@ def main():
     if "--only" not in argv:
         export_store(lb.make_materials())
         export_stalks(lb.make_materials())
+        export_drifts(lb.make_materials())
 
 
 if __name__ == "__main__":
