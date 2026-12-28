@@ -20,9 +20,9 @@ static func register(api: ModApi, planet: String) -> void:
 ## where it is named, which is here.
 static func _weather(api: ModApi) -> void:
 	api.weather({"id": "bf_dust", "weight": 0.0, "min_time": 100.0, "max_time": 190.0, "wind": 2.2, "cover": 0.34,
-		"cover_color": Color(0.17, 0.118, 0.072), "sound": "amb_barren",
+		"cover_color": Color(0.165, 0.135, 0.103), "sound": "amb_barren",
 		"air": {"sun_energy": 0.8, "fog_end": 0.6, "mist_density": 1.6},
-		"fall": {"count": 5500, "color": Color(0.56, 0.42, 0.27, 0.55), "vary": 0.35, "width": 0.022, "length": 0.12,
+		"fall": {"count": 5500, "color": Color(0.53, 0.45, 0.33, 0.55), "vary": 0.35, "width": 0.022, "length": 0.12,
 			"speed": 0.9, "wind": 9.0, "sway": 0.4}})
 
 
@@ -31,11 +31,11 @@ static func _moods(api: ModApi, planet: String) -> void:
 	api.planet_mood({"id": "barren_overcast", "planet": planet})
 	# A dry wind has lifted the soil: everything further than a field is a brown shape.
 	api.planet_mood({"id": "barren_dust", "planet": planet, "weather": {"bf_dust": 5.0, "storm": 1.0, "clear": 1.0},
-		"air": {"sun_color": Color(1.0, 0.86, 0.66), "sun_energy": 1.3, "ambient_energy": 4.0, "shadow_opacity": 0.4,
-			"fog_color": Color(0.46, 0.39, 0.3), "fog_end": 480.0, "fog_max": 0.96, "mist_color": Color(0.6, 0.52, 0.41),
-			"mist_density": 0.03, "border_color": Color(0.43, 0.36, 0.28), "sky_zenith": Color(0.21, 0.18, 0.15),
-			"sky_horizon": Color(0.56, 0.47, 0.35), "sky_cloud": Color(0.34, 0.29, 0.23), "sky_sun": Color(0.9, 0.7, 0.46),
-			"cloud_cover": 0.98, "tint": Color(1.03, 0.99, 0.92), "saturation": 0.82}})
+		"air": {"sun_color": Color(0.97, 0.9, 0.78), "sun_energy": 1.35, "ambient_energy": 4.0, "shadow_opacity": 0.4,
+			"fog_color": Color(0.44, 0.41, 0.35), "fog_end": 480.0, "fog_max": 0.96, "mist_color": Color(0.57, 0.53, 0.45),
+			"mist_density": 0.03, "border_color": Color(0.42, 0.39, 0.33), "sky_zenith": Color(0.2, 0.19, 0.175),
+			"sky_horizon": Color(0.53, 0.49, 0.41), "sky_cloud": Color(0.32, 0.3, 0.265), "sky_sun": Color(0.88, 0.76, 0.57),
+			"cloud_cover": 0.98, "tint": Color(1.01, 0.995, 0.955), "saturation": 0.68}})
 	# Before night: the sun gets under the lid for a while, and every post throws a shadow across a field.
 	api.planet_mood({"id": "barren_evening", "planet": planet, "weather": {"clear": 6.0, "bf_dust": 1.0, "storm": 0.5},
 		"air": {"sun_pitch": -9.0, "sun_yaw": 76.0, "sun_color": Color(1.0, 0.82, 0.62), "sun_energy": 2.2,
