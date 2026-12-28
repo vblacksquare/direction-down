@@ -212,8 +212,8 @@ of a party's chests. See "For the author".
 morning, and would pay for 1.6 chests of the price then. It does not get the chance: the purse is emptied into
 experience on leaving.
 
-**Leftover gold** is worth a quarter of what it was: 100 gold is 12.5 experience leaving the first planet and 1.1 leaving
-the fifth, the same share of a planet's income. What a hero who buys as they go has left (0 to 1900 gold) is 0 to 0.06
+**Leftover gold** is worth a quarter of what it was: 100 gold is 12.5 experience leaving the first planet and 1.1
+leaving the fifth, the same share of a planet's income. What a hero who buys as they go has left (0 to 1900 gold) is 0 to 0.06
 of a level. A purse with a whole planet's gold saved is 156 to 411 experience: three quarters of a level after the first
 planet, half of one after the fifth. At most one level.
 
