@@ -812,7 +812,9 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 `t` (`ItemTriggers.Trigger`) carries `world`, `owner`, `stacks`, `item` and what the trigger is about: `target`,
 `amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite`, `victim` (kill: the enemy's id, since API 1.20);
 `ability`; `air_time` (land); `chain`; since API 1.27 also `dot` (damage_bonus: this is damage over time), `over` and
-`reason` (healing: `heal`, `lifesteal` or a mod's own) and `effect` (afflict). Its calls:
+`reason` (healing: `heal`, `lifesteal` or a mod's own) and `effect` (afflict). A trigger may set `t.feeds_nothing`
+before it deals damage: such a blow steals no life and what it kills sets off no card, for an item whose blows would
+otherwise bring on more of them. Its calls:
 
 | Call | What it does |
 | --- | --- |

@@ -1,8 +1,10 @@
 extends RefCounted
 ## The base pack: cards that only raise the standard stats. Balanced after Risk of Rain 2, per copy and
-## stacking linearly: a white card is about +10-25% of one thing, a green one is worth about two whites,
-## an epic one about three. Weights of the rarities are the usual ones.
+## stacking linearly: a white card is about +10-25% of one thing, a green one is worth about three whites,
+## an epic one six and a legendary one eighteen (docs/balance-units.md).
 ## The red (legendary) ones tie one stat to another (LINKS): still only stats, but each asks for a build of its own.
+## Enemies are given none of them, nor any other pack's legendary card: they carry no legendary card at all, and
+## the director's weight of that rarity goes to the others.
 ## Cards nobody notices having, and those that are only another card's stat with a bigger number, are in the archive.
 
 const PACK := "base"
@@ -54,35 +56,39 @@ func _white() -> void:
 
 
 func _green() -> void:
-	_card("combat_stimulant", "green", {"attack_speed_pct": 15.0, "move_speed_pct": 7.0})
+	_card("combat_stimulant", "green", {"attack_speed_pct": 22.0, "move_speed_pct": 11.0})
 	# One's own clock runs faster: steps, swings and rests alike.
-	_card("quick_pulse", "green", {"time_pct": 7.0}, false)
+	_card("quick_pulse", "green", {"time_pct": 10.0}, false)
 	# The bit of crit chance keeps the first copy from being a dead card.
 	# The crit multiplier is not for enemies: on blows that grow with the difficulty it kills at one stroke.
-	_card("weakness_scanner", "green", {"crit_chance": 10.0, "crit_mult": 1.0}, false, false, {"crit_mult": 0.1})
-	_card("leech_filter", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0})
+	_card("weakness_scanner", "green", {"crit_chance": 15.0, "crit_mult": 1.0}, false, false, {"crit_mult": 0.1})
+	# The armor is there because lifesteal has an end a second (the rule "lifesteal_cap").
+	_card("leech_filter", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0, "armor": 4.0})
 	_card("jump_implant", "green", {"extra_jumps": 1.0}, false)
-	_card("lucky_chip", "green", {"luck": 0.3}, false)
+	_card("lucky_chip", "green", {"luck": 0.45}, false)
 
 
 func _epic() -> void:
-	_card("clear_head", "epic", {"cooldown_pct": -17.0, "mana_cost_pct": -20.0}, false)
-	_card("reaper_optics", "epic", {"crit_chance": 15.0, "lifesteal": 6.0, "spell_lifesteal": 6.0})
-	_card("executioner_eye", "epic", {"crit_chance": 15.0, "crit_mult": 1.0}, false, false, {"crit_mult": 0.1})
-	# Lifesteal has an end a second (the rule "lifesteal_cap", a share of full health), so this one brings health too.
-	_card("blood_circuit", "epic", {"lifesteal": 10.0, "spell_lifesteal": 10.0, "max_health": 20.0})
-	_card("fate_core", "epic", {"luck": 0.7}, false)
+	_card("clear_head", "epic", {"cooldown_pct": -20.0, "mana_cost_pct": -20.0, "mana_regen": 1.3}, false)
+	# Not for enemies: with this many crits a blow of twice the strength takes a whole hero late in a run.
+	_card("reaper_optics", "epic", {"crit_chance": 40.0, "lifesteal": 8.0, "spell_lifesteal": 8.0}, false)
+	_card("executioner_eye", "epic", {"crit_chance": 25.0, "crit_mult": 1.4}, false, false, {"crit_mult": 0.1})
+	# Lifesteal has an end a second (the rule "lifesteal_cap", a share of full health): health and armor come with it.
+	_card("blood_circuit", "epic", {"lifesteal": 10.0, "spell_lifesteal": 10.0, "max_health": 25.0, "armor": 8.0})
+	_card("fate_core", "epic", {"luck": 1.4}, false)
 
 
 func _red() -> void:
-	_linked(KINETIC, {"move_speed_pct": 40.0}, {"per": [1.5, 0.0, "%"]}, true)
-	_linked(BLOOD, {"max_health": 150.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [2.5, 0.0, "%"]})
-	_linked(NERVES, {"attack_speed_pct": 50.0}, {"per": [1.0, 1.0, "%"]})
-	_linked(FACES, {"damage_pct": 10.0}, {"per": [1.5, 1.5, "%"], "most": [40.0, 0.0]})
+	_linked(KINETIC, {"move_speed_pct": 40.0}, {"per": [3.8, 0.0, "%"]})
+	_linked(BLOOD, {"max_health": 200.0, "size_pct": 15.0}, {"step": [10.0, 0.0], "over": [100.0, 0.0], "per": [5.0, 0.0, "%"]})
+	_linked(NERVES, {"attack_speed_pct": 115.0}, {"per": [1.0, 1.0, "%"]})
+	# Its damage and attack speed multiply each other, so a later copy adds half as much per card.
+	_linked(FACES, {"damage_pct": 20.0}, {"per": [3.0, 1.5, "%"], "most": [40.0, 0.0]})
 
 
-func _linked(id: String, stats: Dictionary, values: Dictionary, enemy_allowed := false) -> void:
-	api.item({"id": id, "pack": PACK, "rarity": "red", "stats": stats, "values": values, "enemy_allowed": enemy_allowed})
+## Not for enemies: what one of them turns into damage can take a third of a hero with one blow.
+func _linked(id: String, stats: Dictionary, values: Dictionary) -> void:
+	api.item({"id": id, "pack": PACK, "rarity": "red", "stats": stats, "values": values, "enemy_allowed": false})
 
 
 static func _link(ctx: Dictionary) -> void:

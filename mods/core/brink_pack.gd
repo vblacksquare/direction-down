@@ -23,7 +23,7 @@ static func register(api: ModApi) -> void:
 		"attack_speed_pct": STEP})
 	api.effect({"id": "haste", "color": Color(0.55, 1.0, 0.85), "priority": 1, "duration": 3.0, "max_stacks": 200,
 		"move_speed_pct": STEP})
-	api.effect({"id": "open_throttle", "color": COLOR, "priority": 3, "duration": 5.0, "stats": {"attack_speed_pct": 50.0},
+	api.effect({"id": "open_throttle", "color": COLOR, "priority": 3, "duration": 5.0, "stats": {"attack_speed_pct": 150.0},
 		"buff": true})
 	# --- White ---
 	_card(api, "last_breath", "white", {"damage_bonus": _last_breath},
@@ -43,45 +43,52 @@ static func register(api: ModApi) -> void:
 	_card(api, "high_ground", "white", {"damage_bonus": _high}, {"bonus": [40.0, 40.0, "%"], "above": [2.5, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	# --- Green ---
-	_card(api, "return_spring", "green", {"kill": _spring}, {"cut": [0.4, 0.4, "UNIT_SECONDS"]},
+	_card(api, "return_spring", "green", {"kill": _spring}, {"cut": [0.7, 0.7, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "landing_shock", "green", {"land": _landing},
-		{"damage": [50.0, 50.0], "radius": [4.0, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
-	_card(api, "flywheel", "green", {"damage_bonus": _flywheel}, {"bonus": [35.0, 35.0, "%"]},
+		{"damage": [80.0, 80.0], "radius": [4.0, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
+	_card(api, "flywheel", "green", {"damage_bonus": _flywheel}, {"bonus": [50.0, 50.0, "%"]},
 		{"enemy_allowed": false})
 	# A price for power, all in its stats.
 	api.item({"id": "overload_pact", "pack": PACK, "rarity": "green", "enemy_allowed": false,
-		"stats": {"damage_pct": 25.0, "max_health": -15.0}})
+		"stats": {"damage_pct": 36.0, "max_health": -15.0}})
 	_card(api, "blood_price", "epic", {"ability": _blood_price},
-		{"damage": [30.0, 30.0], "radius": [7.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
+		{"damage": [50.0, 50.0], "radius": [7.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
 	# The same card for every primary attack: a spear more to throw, or a weaker shot that follows by itself.
 	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
-		"stats": {"extra_rounds": 1.0}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
+		"stats": {"extra_rounds": 1.0, "mana_regen": 0.3}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
 	_card(api, "static_soles", "epic", {"tick": _soles, "hit": _discharge},
-		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [25.0, 25.0], "most": [5.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
+		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [45.0, 45.0], "most": [5.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	_card(api, "undertow", "green", {"tick": _undertow},
-		{"damage": [35.0, 35.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+		{"damage": [60.0, 60.0], "reach": [2.8, 0.0, "UNIT_METRES"], "wait": [1.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "echo_coil", "red", {"ability": _echo},
-		{"chance": [90.0, 90.0, "%"], "most": [4.0, 0.0], "wait": [0.3, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
-	_card(api, "berserk_core", "epic", {"damage_bonus": _berserk}, {"bonus": [12.0, 12.0, "%"], "step": [10.0, 0.0, "%"]})
+		{"chance": [80.0, 0.0, "%"], "wait": [0.3, 0.0, "UNIT_SECONDS"]},
+		# The echo and the damage multiply each other; a later copy adds damage alone.
+		{"enemy_allowed": false, "stats": {"damage_pct": 55.0}, "growth": {"damage_pct": 100.0}})
+	# Not for enemies: one nearly dead would hit over three times as hard.
+	_card(api, "berserk_core", "epic", {"damage_bonus": _berserk}, {"bonus": [25.0, 25.0, "%"], "step": [10.0, 0.0, "%"]},
+		{"enemy_allowed": false})
 	_card(api, "last_stand", "epic", {"dying": _last_stand},
 		{"health": [18.0, 18.0], "safe": [1.5, 0.0, "UNIT_SECONDS"], "wait": [480.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "open_throttle", "red", {"kill": _throttle, "tick": _throttled},
-		{"kills": [6.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [7.0, 7.0, "UNIT_SECONDS"], "speed": [50.0, 0.0, "%"],
-			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [20.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+		{"kills": [6.0, 0.0], "within": [6.0, 0.0, "UNIT_SECONDS"], "time": [12.0, 0.0, "UNIT_SECONDS"], "speed": [150.0, 0.0, "%"],
+			"every": [0.75, 0.0, "UNIT_SECONDS"], "wait": [25.0, 0.0, "UNIT_SECONDS"]},
+		# A later copy never holds it open longer: it makes the owner quicker all the time.
+		{"enemy_allowed": false, "growth": {"attack_speed_pct": 40.0}})
 	_card(api, "afterburner", "epic", {"ability": _afterburner},
-		{"dashes": [2.0, 0.0], "damage": [100.0, 100.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
+		{"dashes": [2.0, 0.0], "damage": [240.0, 240.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [6.0, 0.0, "UNIT_SECONDS"]},
 		{"enemy_allowed": false})
 	_card(api, "falling_star", "red", {"land": _star_fell},
-		{"damage": [100.0, 100.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [8.0, 0.0, "UNIT_METRES"]},
+		{"damage": [230.0, 230.0], "most": [3.0, 0.0, "UNIT_SECONDS"], "radius": [8.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false, "stats": {"jump_height": 2.0},
 			# A longer flight also raises the damage: the jump of a later copy is small.
 			"growth": {"jump_height": 0.2}})
 	_card(api, "stopped_heart", "red", {"guard": _heart_waits, "hurt": _heart_owes, "tick": _heart_pays, "kill": _heart_forgives},
-		{"share": [70.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]}, {"enemy_allowed": false})
+		{"share": [60.0, 0.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "forgiven": [30.0, 30.0]},
+		{"enemy_allowed": false, "stats": {"max_health": 75.0, "damage_pct": 65.0}})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
@@ -175,16 +182,14 @@ static func _echo(t: ItemTriggers.Trigger) -> void:
 	var def: AbilityDef = Content.abilities.get(t.ability)
 	if def == null or def.movement or not def.use.is_valid() or (def.weapon and def.weapon.kind == "throwing"):
 		return
-	var n := mini(t.times(t.value("chance") / 100.0), int(t.value("most")))
-	if n == 0:
+	if t.times(t.value("chance") / 100.0) == 0:
 		return
 	var world := t.world
 	var owner := t.owner
 	var copies := int(Abilities.owned(world.players[owner.id].items).get(def.id, 1))
-	for k in n:
-		world.after(t.value("wait") * (k + 1), func() -> void:
-			if world.ref_alive(owner):
-				def.use.call(world, owner, copies))
+	world.after(t.value("wait"), func() -> void:
+		if world.ref_alive(owner):
+			def.use.call(world, owner, copies))
 	# A beam pulses ten times a second: its echoes need no sign of their own.
 	if def.weapon == null or def.weapon.kind != "beam":
 		t.show("burst", world.ref_pos(owner), {"color": COLOR})
@@ -308,7 +313,7 @@ static func _star_fell(t: ItemTriggers.Trigger) -> void:
 			t.world.enemies.knock(body.id, (t.world.ref_pos(body) - p.position).normalized() * 12.0)
 
 
-## Half of the blow is put off; what was put off is owed only once the blow has landed (another card may ward it off).
+## A share of the blow is put off; what was put off is owed only once the blow has landed (another card may ward it off).
 static func _heart_waits(t: ItemTriggers.Trigger) -> float:
 	t.notes()["put_off"] = t.amount * t.value("share") / 100.0
 	return t.value("share") / 100.0

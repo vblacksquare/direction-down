@@ -125,7 +125,7 @@ func _drink(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var attacker: Dictionary = ctx.attacker
 	var p: Player = world.players.get(attacker.id) if attacker.kind == "player" else null
-	if p and p.alive:
+	if p and p.alive and not (ctx.tags as Dictionary).get("feeds_nothing", false):
 		world.ref_heal(attacker, float(p.stats["max_health"]) * KILL_HEAL)
 
 

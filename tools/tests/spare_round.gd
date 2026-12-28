@@ -109,7 +109,7 @@ func _check_limits() -> void:
 func _check_texts() -> void:
 	var def: ItemDef = Content.items.spare_round
 	_check("the short text has the numbers", Describe.short(def, 1),
-		"Ещё одно копьё, а у остальных повторный выстрел на 40% урона.\nЗаряды основной атаки +1")
+		"Ещё одно копьё, а у остальных повторный выстрел на 40% урона.\nЗаряды основной атаки +1 · Регенерация маны +0.3/с")
 	_check("the spear's tip counts it", "Обойма 3" in Describe.ability_stats(Content.abilities.spear_throw, 1, 1.0, 2), true)
 	_check("the guns' tip tells of it", "Повторные выстрелы: 2 по 40% урона"
 		in Describe.ability_stats(Content.abilities.twin_guns, 1, 1.0, 2), true)
