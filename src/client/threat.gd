@@ -137,7 +137,7 @@ static func _units_to_kill(times: float) -> float:
 	var high := 64.0
 	while _damage_of(high) < times and high < 1.0e9:
 		high *= 2.0
-	for step in 40:
+	for i in 40:
 		var middle := (low + high) / 2.0
 		if _damage_of(middle) < times:
 			low = middle
