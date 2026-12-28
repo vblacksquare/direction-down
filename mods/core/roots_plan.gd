@@ -9,6 +9,8 @@ extends RefCounted
 ## Pure: the server and every client run it with the same result (one seeded RandomNumberGenerator, fixed order,
 ## LevelNoise). The plan is kept on the layout (set_meta META) for whoever needs more than the layout says.
 
+const RootsLand := preload("roots_land.gd")
+
 const META := "great_roots"
 const SALT := 0x524F4F54
 const MAP_BLOCKS := 41
@@ -49,7 +51,7 @@ const KNOTS := 3
 
 ## PlanetDef.generator.
 static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictionary) -> LevelGenerator.Layout:
-	var plan := make(run_seed)
+	var plan := make(run_seed, pieces)
 	var layout := LevelGenerator.blank(MAP_BLOCKS, RING_BLOCKS)
 	var target: Vector2 = plan.target
 	layout.target_rect = Rect2(target - Vector2.ONE * 15.0, Vector2.ONE * 30.0)
@@ -62,21 +64,43 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 
 
 ## The plan of `run_seed`, without the level: {"seed", "target", "heart", "facing" (from the heart to its door),
-## "door", "knots", "clearings" ([Vector2, radius]), "lanes" (PackedVector2Array), "roots" ({"pts", "y" (of the
-## middle over the ground), "r", "pillar"}), "veins" ({"pts", "w0", "w1", "glow"}), "shafts" (Vector2)}.
-static func make(run_seed: int) -> Dictionary:
+## "door", "knots", "clearings" ([Vector2, radius]), "lanes" (PackedVector2Array), "features" (RootsLand.choose),
+## "trench" (the sunken way), "floor" (RootsLand.floor_grid), "roots" ({"pts", "y" (of the middle over the ground),
+## "r", "pillar"}), "veins" ({"pts", "w0", "w1", "glow"}), "light" (Vector2: where the sun comes down on the way from
+## the landing to the mother root), "groves" ([Vector2, radius]: shaded), "dead" ([Vector2, radius]: the dead grove),
+## "shafts" (Vector2)}.
+static func make(run_seed: int, pieces: Array = []) -> Dictionary:
 	var p := _Plan.new()
 	p.seed = run_seed
 	p.rng.seed = run_seed ^ SALT
+	p.pieces = pieces
 	p.run()
+	_floor(p.out)
 	return p.out
 
 
-## The height of the forest floor without roots at (x, z): gentle swells, flat round the landing, the boss's site and
-## the mother root.
+## The height of the forest floor without roots at (x, z): the swells, the sunken way and the shapes of land.
 static func floor_at(plan: Dictionary, x: float, z: float) -> float:
+	var grid: PackedFloat32Array = plan.get("floor", PackedFloat32Array())
+	if grid.is_empty():
+		return swell_at(plan, x, z)
+	var half := (MAP_BLOCKS + 2 * RING_BLOCKS) * BLOCK * 0.5
+	var n := int(half * 2.0) + 1
+	var fx := clampf(x + half, 0.0, n - 1.001)
+	var fz := clampf(z + half, 0.0, n - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var a := j * n + i
+	fx -= i
+	fz -= j
+	return lerpf(lerpf(grid[a], grid[a + 1], fx), lerpf(grid[a + n], grid[a + n + 1], fx), fz)
+
+
+## The gentle swells of the floor before anything stands on it, flat round the landing, the boss's site and the mother
+## root.
+static func swell_at(plan: Dictionary, x: float, z: float) -> float:
 	var run_seed: int = plan.seed
-	var h := (LevelNoise.fbm(x, z, 74.0, 2, run_seed + 5) - 0.5) * 6.0 \
+	var h := (LevelNoise.fbm(x, z, 74.0, 2, run_seed + 5) - 0.5) * 8.0 \
 		+ (LevelNoise.fbm(x, z, 23.0, 1, run_seed + 9) - 0.5) * 1.1
 	var at := Vector2(x, z)
 	h *= LevelNoise.smooth(24.0, 52.0, at.length())
@@ -86,22 +110,19 @@ static func floor_at(plan: Dictionary, x: float, z: float) -> float:
 	return lerpf(h, float(plan.heart_floor), near)
 
 
-# --- The ground ---------------------------------------------------------------------------------------------
-
-## The floor, the roots' backs, the pillars and the mother root into the height grid; where the roots stand high,
-## nothing of the run is put down (Layout.barred).
-static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
-	var n := layout.samples()
-	var half := layout.outer_half()
-	var floor_h := PackedFloat32Array()
-	floor_h.resize(n * n)
-	# The floor on a grid of 2 m, in between by halves: a fifth of the noise to work out.
+## The floor, once everything that shapes it is known.
+static func _floor(out: Dictionary) -> void:
+	var half := (MAP_BLOCKS + 2 * RING_BLOCKS) * BLOCK * 0.5
+	var n := int(half * 2.0) + 1
+	# The swells on a grid of 2 m, in between by halves: a fifth of the noise to work out.
 	var cn := (n - 1) / 2 + 2
 	var coarse := PackedFloat32Array()
 	coarse.resize(cn * cn)
 	for j in cn:
 		for i in cn:
-			coarse[j * cn + i] = floor_at(plan, i * 2.0 - half, j * 2.0 - half)
+			coarse[j * cn + i] = swell_at(out, i * 2.0 - half, j * 2.0 - half)
+	var swells := PackedFloat32Array()
+	swells.resize(n * n)
 	for j in n:
 		var cj := j / 2
 		var fj := 0.5 * (j % 2)
@@ -109,7 +130,19 @@ static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 			var ci := i / 2
 			var fi := 0.5 * (i % 2)
 			var a := cj * cn + ci
-			floor_h[j * n + i] = lerpf(lerpf(coarse[a], coarse[a + 1], fi), lerpf(coarse[a + cn], coarse[a + cn + 1], fi), fj)
+			swells[j * n + i] = lerpf(lerpf(coarse[a], coarse[a + 1], fi), lerpf(coarse[a + cn], coarse[a + cn + 1], fi), fj)
+	out.trench = RootsLand.trench(out, out.features)
+	out.floor = RootsLand.floor_grid(n, swells, out.trench, out.features)
+
+
+# --- The ground ---------------------------------------------------------------------------------------------
+
+## The floor, the roots' backs, the pillars and the mother root into the height grid; where the roots stand high,
+## nothing of the run is put down (Layout.barred).
+static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var floor_h: PackedFloat32Array = plan.floor
 	layout.terrain = floor_h.duplicate()
 	for root: Dictionary in plan.roots:
 		_stamp_root(layout, floor_h, root)
@@ -129,9 +162,46 @@ static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	_bar_disc(layout, barred, (plan.door as Vector2) - (plan.facing as Vector2) * HOLLOW_DEPTH * 0.5, 9.0)
 	for knot: Vector2 in plan.knots:
 		_bar_disc(layout, barred, knot, 4.0)
+	# The water of the pools and of the ancients' wells, inside the rim of the piece.
+	for f: Dictionary in plan.features:
+		var piece: LevelPieceDef = f.piece
+		if not piece.has_water():
+			continue
+		var at: Vector2 = f.at
+		var size: Vector2 = f.half
+		for j in range(maxi(int(at.y - size.y + half) + 2, 0), mini(int(at.y + size.y + half) - 2, n - 1) + 1):
+			for i in range(maxi(int(at.x - size.x + half) + 2, 0), mini(int(at.x + size.x + half) - 2, n - 1) + 1):
+				layout.water[j * n + i] = f.base + piece.water_level
 	layout.barred = barred
 	layout.highest = high
 	layout.lowest = low
+	layout.tones = _tones(layout, plan)
+
+
+## Lit clearings and shaded groves by turns, and the patches of sun on the way to the mother root.
+static func _tones(layout: LevelGenerator.Layout, plan: Dictionary) -> PackedFloat32Array:
+	var n := layout.samples()
+	var tones := PackedFloat32Array()
+	tones.resize(n * n)
+	for c: Array in plan.clearings:
+		_tone_disc(layout, tones, c[0], float(c[1]) * 1.5, 0.34)
+	for c: Array in plan.groves:
+		_tone_disc(layout, tones, c[0], float(c[1]) * 1.25, -0.5)
+	for at: Vector2 in plan.light:
+		_tone_disc(layout, tones, at, 7.5, 0.55)
+	return tones
+
+
+static func _tone_disc(layout: LevelGenerator.Layout, tones: PackedFloat32Array, at: Vector2, radius: float,
+		by: float) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	for j in range(maxi(floori(at.y - radius + half), 0), mini(ceili(at.y + radius + half), n - 1) + 1):
+		for i in range(maxi(floori(at.x - radius + half), 0), mini(ceili(at.x + radius + half), n - 1) + 1):
+			var d := Vector2(i - half, j - half).distance_to(at)
+			if d < radius:
+				var k := j * n + i
+				tones[k] = clampf(tones[k] + by * (1.0 - LevelNoise.smooth(radius * 0.35, radius, d)), -1.0, 1.0)
 
 
 static func _bar_disc(layout: LevelGenerator.Layout, barred: PackedByteArray, at: Vector2, radius: float) -> void:
@@ -261,25 +331,21 @@ static func _roofs(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 
 # --- What stands about ---------------------------------------------------------------------------------------
 
-## The pieces of the planet between the roots: by tag, so a piece of a mod with one of these tags and this planet in
-## its `planets` takes its turn. gr_big (2x2), gr_mid (1x1, solid), gr_deco (1x1, nothing solid: also by the lanes),
+## The pieces of the planet: the giants, scenes, pools and shapes of land where the plan has them; then, between the
+## roots, by tag, so a piece of a mod with one of these tags and this planet in its `planets` takes its turn: gr_tree and
+## gr_dead (in groves and alone), gr_big (2x2), gr_mid (1x1, solid), gr_deco (1x1, nothing solid: also by the lanes),
 ## gr_hero (round the landing and in clearings) and gr_far (3x3, beyond the border).
 static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Array[LevelPieceDef]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(plan.seed) ^ 0x50434553
-	var by_tag := {}
-	var sorted := pieces.duplicate()
-	sorted.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool: return a.id < b.id)
-	for piece: LevelPieceDef in sorted:
-		if piece.weight <= 0.0:
-			continue
-		for tag: String in piece.tags:
-			by_tag.get_or_add(tag, []).append(piece)
+	var by_tag := RootsLand.by_tag(pieces)
 	var mid := layout.total / 2
 	for z in range(mid - 1, mid + 2):
 		for x in range(mid - 1, mid + 2):
 			layout.placements.append(_flat_placement(layout, Vector2i(x, z), Vector2i.ONE, "spawn"))
 	layout.placements.append(_flat_placement(layout, layout.target_cell, Vector2i(3, 3), "target"))
+	for f: Dictionary in plan.features:
+		_put(layout, plan, f.piece, f.at, f.rot, f.base)
 	if by_tag.is_empty():
 		return
 	var grid := Open.new(plan.lanes, plan.clearings)
@@ -287,7 +353,8 @@ static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Arr
 	var map_half := layout.map_half()
 	var target: Vector2 = plan.target
 	var heart: Vector2 = plan.heart
-	var keep := func(at: Vector2, size: float, room: float) -> bool:
+	# `over`: whether it may stand on a shape of land.
+	var keep := func(at: Vector2, size: float, room: float, over: bool) -> bool:
 		if at.length() < 30.0 or at.distance_to(target) < 28.0 or at.distance_to(heart) < HEART_RADIUS + 8.0 + size:
 			return false
 		for knot: Vector2 in plan.knots:
@@ -295,20 +362,28 @@ static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Arr
 				return false
 		if grid.at(at) < room:
 			return false
+		for f: Dictionary in plan.features:
+			if (f.kind != "land" or not over) and RootsLand.to_rect(at, f) < size:
+				return false
 		for other: Array in placed:
 			if at.distance_to(other[0]) < size + float(other[1]):
 				return false
-		# Not into a root: the ground under all of it is the bare floor.
+		# Not into a root (the ground under all of it is the bare floor), nor on a steep side.
+		var here := floor_at(plan, at.x, at.y)
 		for j in 5:
 			for i in 5:
 				var p := at + Vector2(i - 2, j - 2) * size * 0.5
-				if absf(layout.terrain_at(p.x, p.y) - floor_at(plan, p.x, p.y)) > 0.6:
+				var under := floor_at(plan, p.x, p.y)
+				if absf(layout.terrain_at(p.x, p.y) - under) > 0.6 or absf(under - here) > 0.45 + size * 0.24:
 					return false
 		return true
-	# [tag, how many, how large (half a side), how far from open ground (below 0: may reach into it), inside the map]
-	for kind: Array in [["gr_big", 22, 7.0, 6.0, true], ["gr_big", 26, 7.0, 4.0, false], ["gr_mid", 150, 3.6, 2.6, true],
-			["gr_mid", 120, 3.6, 2.6, false], ["gr_deco", 420, 2.6, -1.5, true], ["gr_deco", 200, 2.6, -1.5, false],
-			["gr_far", 26, 12.0, 6.0, false]]:
+	_grow_trees(layout, plan, by_tag, keep, placed, rng)
+	# [tag, how many, how large (half a side), how far from open ground (below 0: may reach into it), inside the map,
+	# may stand on a shape of land]
+	for kind: Array in [["gr_big", 16, 7.0, 6.0, true, false], ["gr_big", 20, 7.0, 4.0, false, false],
+			["gr_mid", 150, 3.6, 2.6, true, true], ["gr_mid", 90, 3.6, 2.6, false, true],
+			["gr_deco", 520, 2.4, -1.5, true, true], ["gr_deco", 160, 2.4, -1.5, false, true],
+			["gr_far", 26, 12.0, 6.0, false, false]]:
 		var list: Array = by_tag.get(kind[0], [])
 		if list.is_empty():
 			continue
@@ -321,7 +396,7 @@ static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Arr
 			var at := Vector2(rng.randf_range(-reach, reach), rng.randf_range(-reach, reach))
 			if not kind[4] and maxf(absf(at.x), absf(at.y)) < map_half + 6.0:
 				continue
-			if not keep.call(at, float(kind[2]), float(kind[3])):
+			if not keep.call(at, float(kind[2]), float(kind[3]), kind[5]):
 				continue
 			if deck.is_empty():
 				deck = _deal(list, rng)
@@ -343,6 +418,7 @@ static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Arr
 				var at: Vector2 = spot[0] + Vector2.from_angle(turn + TAU * i / int(spot[2]) + attempt * 0.5) * float(spot[1])
 				if at.distance_to(target) < 28.0 or at.distance_to(heart) < HEART_RADIUS + 12.0 \
 						or placed.any(func(o: Array) -> bool: return at.distance_to(o[0]) < 4.0 + float(o[1])) \
+						or plan.features.any(func(f: Dictionary) -> bool: return RootsLand.to_rect(at, f) < 4.0) \
 						or absf(layout.terrain_at(at.x, at.y) - floor_at(plan, at.x, at.y)) > 0.4:
 					continue
 				if deck.is_empty():
@@ -350,6 +426,65 @@ static func _pieces(layout: LevelGenerator.Layout, plan: Dictionary, pieces: Arr
 				_put(layout, plan, deck.pop_back(), at, rng.randi() % 4)
 				placed.append([at, 4.0])
 				break
+
+
+## The trees: groves of one age (young, broad, old), the dead grove, single ones between and a wood beyond the border.
+static func _grow_trees(layout: LevelGenerator.Layout, plan: Dictionary, by_tag: Dictionary, keep: Callable,
+		placed: Array, rng: RandomNumberGenerator) -> void:
+	var live: Array = by_tag.get("gr_tree", [])
+	var dead: Array = by_tag.get("gr_dead", [])
+	var of := func(list: Array, small: bool, old: bool) -> Array:
+		return list.filter(func(p: LevelPieceDef) -> bool: return p.tags.has("gr_small") == small and p.tags.has("gr_old") == old)
+	var young: Array = of.call(live, true, false)
+	var grown: Array = of.call(live, false, false)
+	var old: Array = of.call(live, false, true)
+	var dead_dome: Array = plan.dead
+	# How much room a tree wants round its foot.
+	var room := func(piece: LevelPieceDef) -> float:
+		return 3.0 if piece.tags.has("gr_small") else (6.5 if piece.tags.has("gr_old") else 4.6)
+	var plant := func(list: Array, at: Vector2, deck: Array) -> bool:
+		if list.is_empty():
+			return false
+		if deck.is_empty():
+			deck.append_array(_deal(list, rng))
+		var piece: LevelPieceDef = deck.back()
+		var size: float = room.call(piece)
+		if not keep.call(at, size, size - 1.0, true):
+			return false
+		deck.pop_back()
+		_put(layout, plan, piece, at, rng.randi() % 4)
+		placed.append([at, size])
+		return true
+	var dead_deck: Array = []
+	for attempt in 500:
+		var at: Vector2 = (dead_dome[0] as Vector2) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(dead_dome[1])
+		plant.call(dead, at, dead_deck)
+	var kinds := [young + grown, grown, old + grown + young, grown.slice(0, 2) + young]
+	for g in plan.groves.size():
+		var grove: Array = plan.groves[g]
+		var list: Array = kinds[g % kinds.size()]
+		var deck: Array = []
+		var made := 0
+		for attempt in 60:
+			if made >= 9:
+				break
+			var at: Vector2 = (grove[0] as Vector2) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * float(grove[1])
+			if plant.call(list, at, deck):
+				made += 1
+	for pass_i: Array in [[90, false], [110, true]]:
+		var deck: Array = []
+		var made := 0
+		for attempt in int(pass_i[0]) * 20:
+			if made >= int(pass_i[0]):
+				break
+			var reach: float = layout.outer_half() - 14.0 if pass_i[1] else layout.map_half() - 4.0
+			var at := Vector2(rng.randf_range(-reach, reach), rng.randf_range(-reach, reach))
+			if pass_i[1] and maxf(absf(at.x), absf(at.y)) < layout.map_half() + 4.0:
+				continue
+			if at.distance_to(dead_dome[0]) < float(dead_dome[1]) + 6.0:
+				continue
+			if plant.call(grown + young + (old.slice(0, 1) if pass_i[1] else []), at, deck):
+				made += 1
 
 
 ## The list repeated by weight and shuffled.
@@ -373,10 +508,12 @@ static func _flat_placement(layout: LevelGenerator.Layout, cell: Vector2i, size:
 		"kind": kind, "lift": 0.0, "props": true}
 
 
-## A piece standing anywhere (its middle at `at`), lifted onto the floor; its props into the level.
-static func _put(layout: LevelGenerator.Layout, plan: Dictionary, piece: LevelPieceDef, at: Vector2, rot: int) -> void:
+## A piece standing anywhere (its middle at `at`), lifted onto the floor (or to `base`, when the floor already has the
+## piece's own ground in it); its props into the level.
+static func _put(layout: LevelGenerator.Layout, plan: Dictionary, piece: LevelPieceDef, at: Vector2, rot: int,
+		base: float = NAN) -> void:
 	var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
-	var lift := floor_at(plan, at.x, at.y)
+	var lift := floor_at(plan, at.x, at.y) if is_nan(base) else base
 	var cell := Vector2i(((at + Vector2.ONE * layout.outer_half()) / BLOCK - Vector2(size) * 0.5).round())
 	var pl := {"id": piece.id, "cell": cell, "rot": rot, "size": size, "center": Vector3(at.x, 0.0, at.y),
 		"kind": "piece", "lift": lift, "props": true}
@@ -440,6 +577,7 @@ class _Plan:
 	## Circles no root enters: [Vector2, radius].
 	var keep: Array = []
 	var grid: Open
+	var pieces: Array = []
 	## The nodes lanes join: [Vector2, radius]; the first is the landing, then the boss's site, the door and the knots.
 	var nodes: Array = []
 	## Index of node -> [[other, lane index]].
@@ -451,8 +589,42 @@ class _Plan:
 		_lanes()
 		out.clearings = nodes.duplicate()
 		grid = Open.new(out.lanes, out.clearings)
+		out.features = RootsLand.choose(out, grid, pieces, seed)
+		# Roots go round what was built here and what holds water.
+		for f: Dictionary in out.features:
+			if f.kind != "land":
+				var size: Vector2 = f.half
+				keep.append([f.at, maxf(size.x, size.y) + (4.0 if f.kind == "giant" else 0.0)])
 		_grow()
 		_veins()
+		_woods()
+
+	## Where the groves are thick, where the dead one is, and where the sun comes down on the way to the mother root.
+	func _woods() -> void:
+		var wood := RandomNumberGenerator.new()
+		wood.seed = seed ^ 0x574F4F44
+		var clear := func(at: Vector2, radius: float) -> bool:
+			return at.length() > 40.0 + radius * 0.6 and at.distance_to(out.target) > 36.0 + radius * 0.5 \
+				and at.distance_to(out.heart) > HEART_RADIUS + 16.0 \
+				and out.features.all(func(f: Dictionary) -> bool: return f.kind != "giant" or RootsLand.to_rect(at, f) > radius * 0.5)
+		var dead: Array = [Vector2(120.0, 0.0), 34.0]
+		for attempt in 200:
+			var at := Vector2.from_angle(wood.randf() * TAU) * wood.randf_range(96.0, 150.0)
+			if clear.call(at, 40.0):
+				dead = [at, 40.0]
+				break
+		out.dead = dead
+		var groves: Array = []
+		for attempt in 900:
+			if groves.size() >= 24:
+				break
+			var at := Vector2(wood.randf_range(-190.0, 190.0), wood.randf_range(-190.0, 190.0))
+			var radius := wood.randf_range(15.0, 24.0)
+			if grid.at(at) < 9.0 or not clear.call(at, radius) or at.distance_to(dead[0]) < float(dead[1]) + radius \
+					or groves.any(func(g: Array) -> bool: return at.distance_to(g[0]) < radius + float(g[1]) + 8.0):
+				continue
+			groves.append([at, radius])
+		out.groves = groves
 
 	func _polar(angle: float, far: float) -> Vector2:
 		return Vector2.from_angle(angle) * far
@@ -829,6 +1001,23 @@ class _Plan:
 					back[b] = [a, j[1]]
 					if not open.has(b):
 						open.append(b)
+		# Patches of sun along the way from the landing to the mother root's door, wide apart.
+		var lit := PackedVector2Array()
+		var walk := 0
+		var gone := 12.0
+		while back.has(walk):
+			var step: Array = back[walk]
+			var lane: PackedVector2Array = (out.lanes[step[1]] as PackedVector2Array).duplicate()
+			if lane[0].distance_squared_to(nodes[walk][0]) > lane[lane.size() - 1].distance_squared_to(nodes[walk][0]):
+				lane.reverse()
+			for i in lane.size() - 1:
+				gone += lane[i].distance_to(lane[i + 1])
+				if gone >= 21.0 and lane[i].length() > 16.0:
+					lit.append(lane[i])
+					gone = 0.0
+			walk = step[0]
+		lit.append(out.door)
+		out.light = lit
 		var used := {}
 		for k in KNOTS:
 			var at := 3 + k

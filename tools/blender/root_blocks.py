@@ -34,6 +34,9 @@ MATERIALS = {
     "bark": ((0.16, 0.135, 0.11), 0.0, False),
     "leaf": ((0.085, 0.2, 0.13), 0.0, True),
     "fungus": ((0.4, 0.4, 0.34), 0.0, False),
+    "crown": ((0.11, 0.19, 0.11), 0.0, True),
+    "sprig": ((0.13, 0.22, 0.12), 0.0, True),
+    "deadwood": ((0.3, 0.29, 0.26), 0.0, False),
 }
 # The colour of broken wood, over the bark.
 HEART = (1.75, 1.5, 1.15)
@@ -752,6 +755,18 @@ VISTA = [
 ]
 
 
+def smooth_crowns():
+    """The masses of the crowns are lit as round bodies, not as the facets they are made of."""
+    flat_shaded = lb.mesh_object
+
+    def shaded(name, m, materials):
+        made = flat_shaded(name, m, materials)
+        made.data.polygons.foreach_set("use_smooth", [mat == "crown" for mat in m.mat])
+        return made
+
+    lb.mesh_object = shaded
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--" not in sys.argv:
@@ -761,11 +776,15 @@ def main():
     sys.argv += ["--no-verify"]
     lb.MATERIALS.update(MATERIALS)
     lb.SPECS.clear()
-    lb.catalogue = catalogue
+    lb.catalogue = lambda: (catalogue(), root_forest.catalogue())
     lb.SCATTER = SCATTER
-    lb.VISTA = VISTA
+    lb.VISTA = VISTA + root_forest.VISTA
+    smooth_crowns()
     lb.main()
 
 
 if __name__ == "__main__":
+    # root_forest takes its parts from this file by name, so it must be one module, not two.
+    sys.modules["root_blocks"] = sys.modules["__main__"]
+    import root_forest
     main()
