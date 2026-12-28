@@ -147,11 +147,6 @@ def _along(f, angle, cx, cz):
     return math.cos(a) * dx + math.sin(a) * dz, -math.sin(a) * dx + math.cos(a) * dz
 
 
-def _xz(angle, cx, cz, u, v):
-    a = math.radians(angle)
-    return cx + math.cos(a) * u - math.sin(a) * v, cz + math.sin(a) * u + math.cos(a) * v
-
-
 def drift(seed, angle, cx, cz, long, lee, wide, high, curve=0.0, rocks=()):
     """A drift: a long slope the wind climbs, a sharp crest and a short lee face. `curve` bends it into a crescent."""
     def build(f, p):
@@ -160,11 +155,6 @@ def drift(seed, angle, cx, cz, long, lee, wide, high, curve=0.0, rocks=()):
         up = lb.smoothstep(np.clip((u + long) / long, 0.0, 1.0))
         down = 1.0 - lb.smoothstep(np.clip(u / lee, 0.0, 1.0))
         side = 1.0 - lb.smoothstep(np.clip((np.abs(v) / wide - 0.3) / 0.7, 0.0, 1.0))
-        points = []
-        for k in range(11):
-            s = (k / 10.0 - 0.5) * 1.5
-            points.append(_xz(angle, cx, cz, curve * long * s * s, s * wide))
-        lip(p, seed, points, 0.12 + 0.07 * high)
         if rocks:
             slabs(p, seed + 1, rocks, 0.5, math.radians(angle) + math.pi / 2)
         return high * np.where(u < 0.0, up, down) * side * f.window(2.5)
@@ -236,8 +226,6 @@ def esker(seed, half, width, high, swing, rocks):
         across = np.clip(1.0 - np.abs(f.Z - line) / width, 0.0, 1.0)
         ends = lb.smoothstep(np.clip((half - np.abs(f.X)) / 7.0, 0.0, 1.0))
         heads = 0.8 + 0.2 * f.noise(seed, 9.0, 2)
-        points = [(x, swing * math.sin(x / 9.0 + seed)) for x in np.linspace(-half + 3.0, half - 3.0, 14)]
-        lip(p, seed, points, 0.3)
         slabs(p, seed + 1, [(x, swing * math.sin(x / 9.0 + seed) + dz, b, t, s) for x, dz, b, t, s in rocks], 0.6, 0.2)
         return high * lb.smoothstep(across) * ends * heads * f.window(2.0)
     return build
@@ -249,9 +237,6 @@ def terraces(seed, rocks):
         h = f.blob(0.0, 0.0, 13.5, 12.0, 15.0, 0.9, flat=0.66, warp=0.08, seed=seed)
         h = h + f.blob(1.5, -1.0, 8.6, 7.6, -20.0, 0.9, flat=0.55, warp=0.08, seed=seed + 1)
         h = h + f.blob(2.6, -2.0, 4.6, 4.0, 40.0, 0.75, flat=0.35, warp=0.06, seed=seed + 2)
-        for n, (cx, cz, rx, rz) in enumerate(((0.0, 0.0, 11.0, 9.8), (1.5, -1.0, 6.6, 5.8))):
-            points = [(cx + rx * math.cos(a), cz + rz * math.sin(a)) for a in np.linspace(2.0 + n, 4.6 + n, 9)]
-            lip(p, seed + n, points, 0.24)
         slabs(p, seed + 5, rocks, 0.5, 0.9)
         return (h + 0.05 * f.noise(seed, 4.0, 2)) * f.window(1.5)
     return build
