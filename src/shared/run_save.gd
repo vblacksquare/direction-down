@@ -9,7 +9,8 @@ class_name RunSave
 ## Written beside the old file and renamed over it: a crash while writing leaves the old one.
 
 const FORMAT := "direction_down_run"
-const VERSION := 1
+## 2: a level of an inborn ability is two copies of its item, not one (StatLevels.points). Older files are read.
+const VERSION := 2
 const DEFAULT_PATH := "user://run_save.json"
 ## A file this big is no save of ours.
 const MAX_BYTES := 4 * 1024 * 1024
@@ -203,7 +204,7 @@ static func check(raw: Dictionary) -> Dictionary:
 	if str(raw.get("format")) != FORMAT:
 		return {"error": "broken", "save": {}}
 	var version: Variant = raw.get("version")
-	if not (version is float or version is int) or int(version) != VERSION:
+	if not (version is float or version is int) or int(version) < 1 or int(version) > VERSION:
 		return {"error": "version", "save": {}}
 	var r := Reader.new()
 	var save := {"format": FORMAT, "version": VERSION, "run_id": r.text(raw.get("run_id"), 32),
@@ -256,7 +257,10 @@ static func check(raw: Dictionary) -> Dictionary:
 	var players := {}
 	var listed := r.table(raw.get("players"), MAX_PLAYERS)
 	for pname: Variant in listed:
-		players[r.text(pname, MAX_NAME)] = _player(r, r.table(listed[pname]))
+		var player := _player(r, r.table(listed[pname]))
+		if int(version) < 2:
+			_to_points(player)
+		players[r.text(pname, MAX_NAME)] = player
 	save["players"] = players
 
 	var stats := {}
@@ -342,6 +346,10 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 			own[r.text(stat)] = r.whole(numbers[stat], 0, 100000)
 		raised[FormerIds.today(r.text(id))] = own
 	out["raised"] = raised
+	# The cards that wait, so that going on with a run deals no other ones. A save from before has none: they are dealt.
+	for key: String in ["offer", "offer_stats", "offer_rarities"]:
+		out[key] = r.list(from.get(key, []), Experience.CHOICES).map(func(v: Variant) -> String: return r.text(v))
+	out["offer"] = (out.offer as Array).map(func(id: String) -> String: return FormerIds.today(id))
 	# Nor what a boss still owes, or a shard's three, before shards were handed out aboard.
 	var owed := {}
 	var due := r.table(from.get("owed", {}))
@@ -361,6 +369,18 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	# Nor what was bought, before chests grew dearer by it.
 	out["bought"] = r.counts(from.get("bought", {}))
 	return out
+
+
+## A player of a version 1 save: what his inborn abilities have gained over the first copy is told in two copies each.
+static func _to_points(player: Dictionary) -> void:
+	var items: Dictionary = player.items
+	for id: String in items:
+		if StatLevels.rated(Content.items.get(id)):
+			items[id] = maxi(int(items[id]) * 2 - 1, 0)
+	for id: String in player.raised:
+		if StatLevels.rated(Content.items.get(id)):
+			for stat: String in player.raised[id]:
+				player.raised[id][stat] = int(player.raised[id][stat]) * 2
 
 
 ## A player's record of the run (RunStats).

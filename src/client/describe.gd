@@ -196,11 +196,12 @@ static func item_lore(def: ItemDef) -> String:
 ## What an item just picked up does, as plain text: its short phrase, then what this copy raised and by how much,
 ## and with more copies than one what all of them give. The numbers come from the definition, so no item lacks
 ## them. Without both, the first line of the full description. Of a further copy of an inborn item: what it has raised;
-## hero: the stats of who took it (ability_upgrades). by and stat: see risen.
-static func short(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "") -> String:
+## hero: the stats of who took it (ability_upgrades). by, stat and copies: see risen.
+static func short(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "",
+		copies: int = 1) -> String:
 	var lines: PackedStringArray = []
 	if def.levels and stacks > 1:
-		return risen(def, stacks, hero, by, stat)
+		return risen(def, stacks, hero, by, stat, copies)
 	var text := t(def.short_key)
 	if text != def.short_key:
 		lines.append(text.format(_numbers(def, stacks)))
@@ -258,7 +259,7 @@ static func value_text(def: ItemDef, name: String, stacks: int) -> String:
 static func ability(def: AbilityDef, stacks: int) -> String:
 	if def.weapon:
 		return weapon(def, stacks)
-	var parts: PackedStringArray = [t("DESC_ABILITY") % [number(def.mana_cost),
+	var parts: PackedStringArray = [t("DESC_ABILITY") % [number(def.at("mana_cost", stacks, def.mana_cost)),
 		amount(Abilities.cooldown_of(def, {}, stacks), "UNIT_SECONDS"), def.max_charges(stacks)]]
 	parts.append_array(fact_parts(def, 1.0, stacks))
 	return " · ".join(parts)
@@ -315,9 +316,10 @@ static func fact_parts(def: AbilityDef, mult: float = 1.0, at_level: int = 1, by
 static func weapon(def: AbilityDef, stacks: int) -> String:
 	var parts := weapon_parts(def, stacks)
 	parts.append_array(fact_parts(def, 1.0, stacks))
-	if def.mana_cost > 0.0:
+	var cost := def.at("mana_cost", stacks, def.mana_cost)
+	if cost > 0.0:
 		var beam := def.weapon.kind == "beam"
-		parts.append(t("WEAPON_MANA_SECOND" if beam else "WEAPON_MANA") % number(def.mana_cost / (def.weapon.interval if beam else 1.0)))
+		parts.append(t("WEAPON_MANA_SECOND" if beam else "WEAPON_MANA") % number(cost / (def.weapon.interval if beam else 1.0)))
 	return " · ".join(parts)
 
 
@@ -353,7 +355,8 @@ static func weapon_parts(def: AbilityDef, stacks: int, mult: float = 1.0, rounds
 			parts.append(t("WEAPON_DRAW") % sec.call(w.draw_time))
 			parts.append(t("WEAPON_THROW") % sec.call(w.throw_time))
 			if w.charge_time > 0.0:
-				parts.append(t("WEAPON_THROW_CHARGE") % [sec.call(w.charge_time), number(w.charge_speed)])
+				parts.append(t("WEAPON_THROW_CHARGE") % [sec.call(def.charge_at(int(by.get("charge_time", stacks)))),
+					number(w.charge_speed)])
 		"shotgun":
 			parts.append(t("WEAPON_INTERVAL") % sec.call(w.interval))
 			parts.append(t("FACT_RANGE") % far)
@@ -401,15 +404,18 @@ static func skill_upgrades(def: ItemDef, stacks: int, by: Dictionary = {}) -> Pa
 	return _upgrade_lines(_item_growth(def, stacks, [0, 1], by))
 
 
-## What the last copy of an inborn item has raised, on one line: "Урон 60 → 72 · Перезарядка 3 → 2.8 с". stacks: the
-## copies with it. by: the levels as they are now; stat: the one that copy raised, "" if it raised them all.
-static func risen(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "") -> String:
-	return _one_line(def, stacks, [-1, 0], hero, by, stat)
+## What the last copies of an inborn item have raised, on one line: "Урон 60 → 72 · Перезарядка 3 → 2.8 с". stacks: the
+## copies with them; copies: how many came at once. by: the levels as they are now; stat: the one they raised, "" if they
+## raised them all.
+static func risen(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "",
+		copies: int = 1) -> String:
+	return _one_line(def, stacks, [-copies, 0], hero, by, stat)
 
 
-## The same before it is taken: what one more copy would raise for who has `stacks` of them, `stat` alone or all.
-static func rise(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "") -> String:
-	return _one_line(def, stacks, [0, 1], hero, by, stat)
+## The same before it is taken: what `copies` more would raise for who has `stacks` of them, `stat` alone or all.
+static func rise(def: ItemDef, stacks: int, hero: Dictionary = {}, by: Dictionary = {}, stat: String = "",
+		copies: int = 1) -> String:
+	return _one_line(def, stacks, [0, copies], hero, by, stat)
 
 
 static func _one_line(def: ItemDef, stacks: int, step: Array, hero: Dictionary, by: Dictionary, stat: String) -> String:
@@ -443,6 +449,12 @@ static func _ability_growth(def: AbilityDef, at: int, step: Array, hero: Diction
 		if name == "cooldown":
 			was = Abilities.cooldown_of(def, hero, from)
 			is_now = Abilities.cooldown_of(def, hero, to)
+		elif name == "mana_cost":
+			was = Abilities.cost_of(def, hero, from)
+			is_now = Abilities.cost_of(def, hero, to)
+		elif name == "charge_time" and def.weapon:
+			was = def.charge_at(from)
+			is_now = def.charge_at(to)
 		elif name in blows:
 			# A beam's pulse says nothing: what it deals in a second does, as in its own line.
 			var times := damage_mult(hero) * (1.0 / def.weapon.interval if name == "damage" and def.weapon and def.weapon.kind == "beam" else 1.0)

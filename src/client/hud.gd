@@ -1072,7 +1072,7 @@ func _emit_update(p: Player) -> void:
 		var s: Array = p.ability_state[id]
 		abilities.append({"id": id, "name": tr(def.name_key), "key": AbilityBinds.tag_text(id), "charges": int(s[0]),
 			"max_charges": int(s[2]), "recharge": float(s[1]), "cooldown": Abilities.cooldown_of(def, p.stats, p.level_of(id, "cooldown")),
-			"mana_cost": Abilities.cost_of(def, p.stats)})
+			"mana_cost": Abilities.cost_of(def, p.stats, p.level_of(id, "mana_cost"))})
 	var effects: Array = []
 	for e: int in p.effects:
 		effects.append({"id": Effects.defs()[e].id, "time": float(p.effects[e][0]), "stacks": int(p.effects[e][1])})
@@ -1359,22 +1359,28 @@ func pickup(def: ItemDef, text: String = "", seconds: float = 3.0) -> void:
 		return
 	var p := world.local_player if world else null
 	var stacks: int = p.items.get(def.id, 1) if p else 1
-	var color := Content.rarity_color(def.rarity)
+	# The card of a level may have been a rarer one than the ability is: then it is told as an item of that rarity.
+	var card := StatLevels.last_taken(p, def) if p else ""
+	var rarity := def.rarity if card in ["", StatLevels.RARITIES[0]] else card
+	var color := Content.rarity_color(rarity)
 	for c in _pickup_icon.get_children():
 		c.queue_free()
 	var icon := HudWidgets.ItemIcon.new(def, 1, HudWidgets.PickupLook.ICON)
+	icon.color = color
+	icon.mark = Content.rarity_mark(rarity)
 	_pickup_icon.add_child(icon)
-	var tier := HudWidgets.PickupLook.tier_of(def.rarity)
-	_pickup_rarity.text = Content.rarity_name(def.rarity).to_upper()
+	var tier := HudWidgets.PickupLook.tier_of(rarity)
+	_pickup_rarity.text = Content.rarity_name(rarity).to_upper()
 	_pickup_rarity.visible = tier > 0
 	_pickup_rarity.add_theme_color_override("font_color", Color(color, 0.85))
 	_pickup_name.text = Describe.label(def.name_key, def.id).to_upper()
 	if def.levels:
 		_pickup_name.text += " · " + Describe.level(stacks).to_upper()
 	_pickup_name.add_theme_color_override("font_color", color)
-	var rose: Array = p.last_raised.get(def.id, [0, ""]) if p else [0, ""]
+	var rose: Array = p.last_raised.get(def.id, [0, "", 1]) if p else [0, "", 1]
 	_pickup_text.text = text if text != "" else Describe.short(def, stacks, p.stats if p else {},
-		LevelCards.levels(def, p) if p and def.levels else {}, rose[1] if rose[0] == stacks else "")
+		LevelCards.levels(def, p) if p and def.levels else {}, rose[1] if rose[0] == stacks else "",
+		rose[2] if rose[0] == stacks else 1)
 	_pickup_text.visible = _pickup_text.text != ""  # _arrange hides it where there is no room
 	var long := _pickup_text.get_theme_font("font").get_string_size(_pickup_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		_pickup_text.get_theme_font_size("font_size")).x > PICKUP_TEXT
@@ -1461,7 +1467,8 @@ func _update_abilities(seen: Player, delta: float) -> void:
 	for id: String in seen.ability_state:
 		var held := (Content.abilities[id] as AbilityDef).weapon
 		if held and held.winding(seen.ability_state[id]):
-			charge = held.charge_of(float(seen.ability_state[id][WeaponDef.GAUGE]))
+			charge = held.charge_of(float(seen.ability_state[id][WeaponDef.GAUGE]),
+				(Content.abilities[id] as AbilityDef).charge_at(seen.level_of(id, "charge_time")))
 	_charge.show_charge(charge, delta)
 	var p := _shown
 	var out := Abilities.weapon_out(p.ability_state)

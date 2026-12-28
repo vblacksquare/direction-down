@@ -67,7 +67,8 @@ func update(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 	_guard = maxf(_guard - delta, 0.0)
 	_pad_left = maxf(_pad_left - delta, 0.0) if visible and Gamepad.active else 0.0
 	# The numbers on the cards are those of the hero as he is now.
-	var now := [world.experience.number, offer, world.experience.offer_stats, p.raised, p.items, p.stats.get("damage_pct", 0.0), p.stats.get("cooldown_pct", 0.0)]
+	var now := [world.experience.number, offer, world.experience.offer_stats, p.raised, p.items, p.stats.get("damage_pct", 0.0),
+		p.stats.get("cooldown_pct", 0.0), world.experience.offer_rarities, p.stats.get("mana_cost_pct", 0.0)]
 	if now != _shown or cramped != _cramped:
 		var fresh: bool = _shown.is_empty() or _shown[0] != now[0]
 		_shown = now.duplicate(true)
@@ -199,13 +200,14 @@ func give(at: int) -> bool:
 	return true
 
 
-## What a card says is raised: "Урон 60 → 72". stat: the one it offers, "" for all a level raises.
-static func raises(def: ItemDef, p: Player, stat: String = "") -> String:
+## What a card says is raised: "Урон 60 → 72". stat: the one it offers, "" for all a level raises; gained: the copies it
+## gives.
+static func raises(def: ItemDef, p: Player, stat: String = "", gained: int = 1) -> String:
 	if not def.levels:
 		return Describe.short(def, 1, p.stats)
 	var copies := int(p.items.get(def.id, 0))
 	# Where a line ends, a number does: each name stays with its own.
-	var parts := Describe.rise(def, copies, p.stats, levels(def, p), stat).split(" · ")
+	var parts := Describe.rise(def, copies, p.stats, levels(def, p), stat, gained).split(" · ")
 	for i in parts.size():
 		if parts[i].length() < 30:
 			parts[i] = parts[i].replace(" ", "\u00a0")
@@ -244,17 +246,19 @@ func _build(p: Player, offer: Array) -> void:
 	for i in offer.size():
 		var def: ItemDef = Content.items.get(offer[i])
 		if def:
-			_add_row(def, p, i, world.experience.offer_stats[i] if i < world.experience.offer_stats.size() else "")
+			_add_row(def, p, i, world.experience.offer_stats[i] if i < world.experience.offer_stats.size() else "",
+				world.experience.offer_rarities[i] if i < world.experience.offer_rarities.size() else "")
 	_add_none("LEVEL_REFUSE")
 
 
-func _add_row(def: ItemDef, p: Player, at: int, stat: String) -> void:
+func _add_row(def: ItemDef, p: Player, at: int, stat: String, rarity: String) -> void:
 	var title := Describe.label(def.name_key, def.id).to_upper()
+	var gained := StatLevels.points(rarity)
 	if def.levels:
-		title += " · " + Describe.level(int(p.items.get(def.id, 0)) + 1).to_upper()
-	var gains := raises(def, p, stat)
+		title += " · " + Describe.level(int(p.items.get(def.id, 0)) + gained).to_upper()
+	var gains := raises(def, p, stat, gained)
 	# A card of one stat says which even where there is little room: it is what the choice is about.
-	_card(def, at, title, gains if not _cramped or stat != "" else "", take)
+	_card(def, at, title, gains if not _cramped or stat != "" else "", take, rarity)
 
 
 ## The card of a shard: the ability, and not a word of what it will be.
@@ -291,7 +295,9 @@ func _add_none(words: String) -> void:
 	_none = row
 
 
-func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable) -> void:
+## rarity: of the card of a level (RarityDef id), "" for none: its colour and mark go on the icon, its name beside the
+## title.
+func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable, rarity: String = "") -> void:
 	var row := InkPanel.make(Vector4(8, 1, 14, 2) if _cramped else Vector4(8, 3, 14, 5), Vector2(8, 8), 11 + at)
 	row.color = Color(UiStyle.ink, 0.84)
 	row.gui_input.connect(func(event: InputEvent) -> void:
@@ -309,6 +315,9 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 	line.add_child(key)
 	var icon := HudWidgets.ItemIcon.new(def, 1, ICON_CRAMPED if _cramped else ICON)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if rarity != "":
+		icon.color = Content.rarity_color(rarity)
+		icon.mark = Content.rarity_mark(rarity)
 	line.add_child(icon)
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -316,10 +325,19 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(words)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 8)
+	words.add_child(head)
 	var name_label := HudStyle.caption(16 if _cramped else 20)
 	name_label.text = title
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	words.add_child(name_label)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	if rarity != "":
+		var tier := HudStyle.caption(11 if _cramped else 14, Content.rarity_color(rarity))
+		tier.text = Content.rarity_name(rarity).to_upper()
+		head.add_child(tier)
 	if under != "":
 		var text := HudStyle.label(13 if _cramped else 15, 400, Color(UiStyle.bone, 0.88))
 		text.text = under

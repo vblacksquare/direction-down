@@ -2216,6 +2216,8 @@ reads these, on the server and in the owner's prediction alike, so they need no 
 | `cooldown` | Seconds a charge takes to come back; the stat `cooldown_pct` is applied to it. Not for a weapon |
 | `radius` | Of the circle an ability with a `zone` is aimed with |
 | `damage`, `reach`, `reload` | Of a `weapon`: its damage, how far it goes, its `reload_time` |
+| `mana_cost` | Mana a use takes, of a held beam one pulse; the stat `mana_cost_pct` is applied to it. Since API 1.32 |
+| `charge_time` | Seconds from the press to a full charge of a `throwing` weapon that has one, never less than its `throw_time`. Since API 1.32 |
 
 `def.at("radius", level, own)` is the number of a level, or `own` if `upgrades` does not name it. A number of `facts` that
 `upgrades` names too is shown at the level the player has.
@@ -2226,18 +2228,44 @@ it is taken. So an ability has no one level any more: each of its numbers has it
 
 - The numbers of an item are its `stats`: the names of `upgrades`, `"charges"`, the stats of `growth`, and the growing
   entries of `values`. A value that repeats the numbers of an upgrade or of a stat (the same pair) goes by that one's name.
-- The level the hero is shown is still the number of copies, all levels together. `world.give_item`, the console and a run
-  saved before this give a copy that raises every number.
+- The level the hero is shown is still the number of copies, all levels together. `world.give_item` and the console give
+  a copy that raises every number.
 - A `use` is still told the shown level. To read a number, ask for its own: `world.stat_level(caster, "leap", "stun",
   level)`, or `world.ref_level(caster, "leap", "stun")`, `world.ref_stacks(ref, item_id, "stun")` of an item,
   `player.level_of("leap", "stun")`. In a `predict`, `Abilities.predicted_level("leap", "distance", level)`. A trigger's
-  `t.value(name)` already reads the right one. The game reads `cooldown`, `radius`, `damage`, `reach`, `reload` and the
-  charges itself.
+  `t.value(name)` already reads the right one. The game reads `cooldown`, `radius`, `damage`, `reach`, `reload`,
+  `mana_cost`, `charge_time` and the charges itself.
 - A mod whose `mod.json` says an API before 1.30 keeps the old way: a level of its items raises every number, so code that
   reads `def.upgrade("stun", level)` stays right. To have its numbers raised one at a time, set `"api": "1.30"` and read
   them as above.
 - A variation takes over what was raised: a stat of the same name keeps its levels, the others are dealt out in turn to
   the stats the new working has.
+
+**Rarities (API 1.32).** Each card of a level comes in one of four rarities of its own, and gives its number more the
+rarer it is:
+
+| Rarity | How often (rule) | Copies it gives (rule) |
+| --- | --- | --- |
+| `white` | 75 (`upgrade_white_weight`) | 1 (`upgrade_white_points`) |
+| `green` | 20 (`upgrade_green_weight`) | 2 (`upgrade_green_points`) |
+| `epic` | 4 (`upgrade_epic_weight`) | 4 (`upgrade_epic_points`) |
+| `red` | 1 (`upgrade_red_weight`) | 10 (`upgrade_red_points`) |
+
+So one copy is half a level's worth, and the better of three cards is about a level's worth on average. Write the steps
+of `upgrades`, `growth` and `values` for one copy, half of what a level should give, and twice the `max_copies`.
+
+- The card's copies all go to its one number, and the shown level rises by as many.
+- A card is only offered in a rarity whose copies all count: none lost past the end of a number (the last bit before an
+  end that is not a whole number of steps is left to the `white` card), and a whole number (`"#"`) moves. So a whole
+  number with a step of 0.5 comes as `green` or rarer every other time, one with a smaller step only as the rarer cards.
+  If no number of the item takes the rarity rolled, the card comes lower, else higher.
+- The rarities are the game's own (`api.rarity`): their colours, marks and names are on the card. One with `announce` is
+  told to all in the chat and sounds as an item of it.
+- A hook `level.offer` sees and may change `ctx.rarities`, in the order of `ctx.items`. A card it adds without one gets
+  one rolled; a rarity the item cannot come in is replaced as above.
+- A mod whose `mod.json` says an API before 1.32 keeps cards without rarity: each gives one copy, as its steps were
+  written. An item that is not an inborn one (`levels`), put there by a hook, gives one copy too.
+- A run saved before this has its levels of the inborn abilities doubled as it is loaded.
 
 **The hero's level.** Since API 1.29 kills give every living hero experience (`xp` of the enemy, `xp_mult` of an elite), and
 enough of it a level of the hero himself. Each such level lets him choose one of three of his inborn items, right in the
@@ -2245,12 +2273,12 @@ fight, and gives a further copy of it. An item takes part with `levels`:
 
 ```gdscript
 api.item({"id": "my_leap", "pack": "innate", "rarity": "innate", "hidden": true, "droppable": false,
-	"ability": "leap", "levels": true, "max_copies": 11})
+	"ability": "leap", "levels": true, "max_copies": 21})
 api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true, "droppable": false,
 	"stats": {"armor": 10.0, "surface_walk": 1.0}, "growth": {"armor": 3.0, "surface_walk": 0.0}, "levels": true})
 ```
 
-- What is offered is drawn from what the hero has and what one more copy would still make better: a number at its
+- What is offered is drawn from what the hero has and what a card would still make better: a number at its
   limit, `max_copies`, or `"no_growth": ["skill_jump"]` on the character keeps an item out.
 - `growth` is what each further copy adds to a stat, in place of what the first one gives in `stats` or `mana_stats`. A
   stat that is only in `growth` begins with the second copy.
@@ -2266,7 +2294,8 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 - A level takes `xp_first × (1 + xp_growth × (level − 1))`, made dearer by a factor that rises smoothly from 1 at the
   first level to `xp_slowdown` at level `xp_slowdown_level` and stays there, so levels come about as fast as ever at the
   start and more and more slowly after.
-- Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too.
+- Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too, and since
+  API 1.32 `rarities` says how rare each card is.
 - Since API 1.30 the gold left in a purse as the party leaves a planet for the next one becomes that hero's experience
   (reason `"gold"` of `xp.gain`), aboard the ship or, with no flight, before the next level. One gold is worth
   `gold_to_xp` experience on the first planet and less where gold pays more (since API 1.32: divided by
@@ -4337,6 +4366,14 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
+| `upgrade_white_weight` | 75 | 0-1000000 | How often a card of a level is `white`, next to the other three (since API 1.32) |
+| `upgrade_green_weight` | 20 | 0-1000000 | ... is `green` (since API 1.32) |
+| `upgrade_epic_weight` | 4 | 0-1000000 | ... is `epic` (since API 1.32) |
+| `upgrade_red_weight` | 1 | 0-1000000 | ... is `red` (since API 1.32) |
+| `upgrade_white_points` | 1 | 1-100 | Copies a `white` card of a level gives its number (since API 1.32) |
+| `upgrade_green_points` | 2 | 1-100 | ... a `green` one (since API 1.32) |
+| `upgrade_epic_points` | 4 | 1-100 | ... an `epic` one (since API 1.32) |
+| `upgrade_red_points` | 10 | 1-100 | ... a `red` one (since API 1.32) |
 | `xp_first` | 21 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
 | `xp_growth` | 0.15 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
 | `xp_slowdown` | 6 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
@@ -5039,7 +5076,7 @@ during a run unless a handler lowers it.
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
 | `xp.gain` | `world, player` (body reference), `amount` (mutable), `reason` ("kill", "give" or a mod's own): a hero is about to get experience, his part of a kill already (since API 1.29) |
 | `level.gained` | `world, player` (body reference), `level` (the new one), `gained` (how many at once): a hero has reached a new level (since API 1.29) |
-| `level.offer` | `world, player` (body reference), `level`, `items` (mutable: up to three item ids): a new level is about to offer these to choose from; an item of any kind may be put there (since API 1.29) |
+| `level.offer` | `world, player` (body reference), `level`, `items` (mutable: up to three item ids), `rarities` (mutable, since API 1.32: the rarity of each card in the same order, `white`, `green`, `epic`, `red`, or nothing for a card without one): a new level is about to offer these to choose from; an item of any kind may be put there (since API 1.29) |
 | `ability.vary` | `world, player` (body reference), `item` (the inborn item or the variation he has), `root` (the inborn one), `pool` (the variations it may become) and mutable `to, cancel`: a shard of a dead star is about to make another variation of an ability (since API 1.29) |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living; `team`: the team that earned it and alone is paid, "" everybody |
 | `entity.spawned` | `world, entity`: an entity (world.entities.spawn) has appeared |

@@ -122,6 +122,8 @@ func grows(p: Player, def: ItemDef) -> bool:
 	var hero: CharacterDef = Content.characters.get(p.character)
 	if hero and def.id in hero.no_growth:
 		return false
+	if StatLevels.rated(def):
+		return not StatLevels.rarities(def, have, p.raised.get(def.id, {}), def.room(p.character, have)).is_empty()
 	if StatLevels.splits(def):
 		return not StatLevels.open(def, have, p.raised.get(def.id, {})).is_empty()
 	var ability: AbilityDef = Content.abilities.get(def.ability)

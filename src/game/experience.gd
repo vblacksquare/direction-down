@@ -1,12 +1,13 @@
 class_name Experience
 extends Node
 ## The hero's own level in a run. Kills give the living experience; enough of it is a level, and a level is a choice of one
-## of three inborn abilities (ItemDef.levels), whose numbers it makes better. The match does not stop for it: what is not
-## chosen yet waits, further levels queue behind it. A child of the World at the same path on both sides: the server counts,
-## offers and takes the choice, the client is told its own offer.
+## of three inborn abilities (ItemDef.levels), whose numbers it makes better, by more the rarer the card. The match does
+## not stop for it: what is not chosen yet waits, further levels queue behind it. A child of the World at the same path on
+## both sides: the server counts, offers and takes the choice, the client is told its own offer.
 ##
 ## Rules (Dials): "xp_first", "xp_growth", "xp_slowdown", "xp_slowdown_level", "xp_split", "xp_planet_levels",
-## "xp_over_share"; the dial "xp" multiplies what is gained. Hooks: "xp.gain", "level.gained", "level.offer".
+## "xp_over_share", "upgrade_<rarity>_weight" and "upgrade_<rarity>_points"; the dial "xp" multiplies what is gained.
+## Hooks: "xp.gain", "level.gained", "level.offer".
 
 ## Client: another offer, or none, stands to be chosen from.
 signal offered
@@ -23,8 +24,9 @@ var world: World
 ## Client: the items to choose from now, [] for none; the number of this offer, which its choice names; and how many
 ## choices wait, this one included.
 var offer: Array = []
-## Client: beside `offer`, the one stat each card raises, "" for all of them.
+## Client: beside `offer`, the one stat each card raises, "" for all of them, and the rarity of each, "" for none.
 var offer_stats: Array = []
+var offer_rarities: Array = []
 var number := 0
 var waiting := 0
 var _limit := RateLimit.new(10.0, 5.0)
@@ -119,33 +121,77 @@ func _held_to_limit(p: Player, amount: float) -> float:
 	return room + (amount - room) * Dials.of("xp_over_share")
 
 
-## The next offer: three of what may still grow, each as likely as the others. With nothing left to raise the choices are
-## gone.
+## The next offer: three of what may still grow, each as likely as the others, and each card of a rarity of its own. With
+## nothing left to raise the choices are gone.
 func _offer(p: Player) -> void:
 	p.offer = []
+	var rarities: Array = []
 	if p.choices > 0:
 		var open: Array = p.items.keys().filter(func(id: String) -> bool:
 			return Content.items.has(id) and world.builds.grows(p, Content.items[id]))
 		for i in mini(CHOICES, open.size()):
 			p.offer.append(open.pop_at(world.rng.randi_range(0, open.size() - 1)))
+		rarities = p.offer.map(func(id: String) -> String: return _fitted(p, id))
 		if Hooks.has_handlers("level.offer"):
-			var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "level": p.hero_level, "items": p.offer}
+			var ctx := {"world": world, "player": {"kind": "player", "id": p.peer_id}, "level": p.hero_level,
+				"items": p.offer, "rarities": rarities}
 			Hooks.emit("level.offer", ctx)
-			p.offer = (ctx.items as Array).filter(func(id: Variant) -> bool: return Content.items.has(id)).slice(0, CHOICES)
+			var items: Array = ctx.items
+			var said: Array = ctx.rarities
+			p.offer = []
+			rarities = []
+			for i in items.size():
+				if p.offer.size() < CHOICES and Content.items.has(items[i]):
+					p.offer.append(items[i])
+					rarities.append(str(said[i]) if i < said.size() else "")
 		if p.offer.is_empty():
 			p.choices = 0
-	p.offer_stats = p.offer.map(func(id: String) -> String: return _drawn(p, id))
+	p.offer_rarities = []
+	p.offer_stats = []
+	for i in p.offer.size():
+		# Again: what a mod has put there or said of it has to be something the card can give.
+		var rarity := _fitted(p, p.offer[i], rarities[i])
+		p.offer_rarities.append(rarity)
+		p.offer_stats.append(_drawn(p, p.offer[i], StatLevels.points(rarity)))
 	p.offer_number += 1
 	send(p)
 
 
-## Which stat of an item a card offers to raise: any of those that still can, each as likely. "" for a card that raises
-## all there is.
-func _drawn(p: Player, item_id: String) -> String:
+## A rarity by the weights of the rules "upgrade_<rarity>_weight".
+func _rolled() -> String:
+	var weights := StatLevels.RARITIES.map(func(rarity: String) -> float: return Dials.of("upgrade_%s_weight" % rarity))
+	var at: float = world.rng.randf() * float(weights.reduce(func(sum: float, weight: float) -> float: return sum + weight, 0.0))
+	for i in weights.size():
+		at -= weights[i]
+		if at < 0.0:
+			return StatLevels.RARITIES[i]
+	return StatLevels.RARITIES[0]
+
+
+## The rarity a card of this item comes in: `wanted`, rolled if that is none, when one of its numbers takes it; else the
+## next lower that one does, else the next higher. "" for a card without a rarity.
+func _fitted(p: Player, item_id: String, wanted: String = "") -> String:
+	var def: ItemDef = Content.items.get(item_id)
+	if not p.items.has(item_id) or not StatLevels.rated(def):
+		return ""
+	var have := int(p.items[item_id])
+	var can := StatLevels.rarities(def, have, p.raised.get(item_id, {}), def.room(p.character, have))
+	if can.is_empty():
+		return ""
+	var at := StatLevels.RARITIES.find(wanted if wanted in StatLevels.RARITIES else _rolled())
+	for i: int in range(at, -1, -1) + range(at + 1, StatLevels.RARITIES.size()):
+		if StatLevels.RARITIES[i] in can:
+			return StatLevels.RARITIES[i]
+	return ""
+
+
+## Which stat of an item a card of `count` points offers to raise: any of those that take them, each as likely. "" for a
+## card that raises all there is.
+func _drawn(p: Player, item_id: String, count: int = 1) -> String:
 	var def: ItemDef = Content.items.get(item_id)
 	if not p.items.has(item_id) or not StatLevels.splits(def):
 		return ""
-	var open := StatLevels.open(def, int(p.items[item_id]), p.raised.get(item_id, {}))
+	var open := StatLevels.open(def, int(p.items[item_id]), p.raised.get(item_id, {}), count)
 	return "" if open.is_empty() else open[world.rng.randi_range(0, open.size() - 1)]
 
 
@@ -166,7 +212,11 @@ func choose(p: Player, of_number: int, at: int) -> bool:
 		_offer(p)
 		return false
 	var id: String = p.offer[at]
-	var terms := world.builds.terms(p, id, 1, "level")
+	var rarity: String = p.offer_rarities[at] if at < p.offer_rarities.size() else ""
+	# A card put there without saying how rare: the least there is.
+	if rarity == "":
+		rarity = _fitted(p, id, StatLevels.RARITIES[0])
+	var terms := world.builds.terms(p, id, StatLevels.points(rarity), "level")
 	if terms.count < 1:
 		# A mod keeps it from him: another offer, not the same one for ever.
 		world.builds.tell(p, terms.why)
@@ -177,14 +227,22 @@ func choose(p: Player, of_number: int, at: int) -> bool:
 	# Cards a hook or a test has put there without saying which number: it is drawn now.
 	var def: ItemDef = Content.items[id]
 	if p.items.has(id) and StatLevels.splits(def) and stat not in StatLevels.stats_of(def):
-		stat = _drawn(p, id)
+		stat = _drawn(p, id, StatLevels.points(rarity))
 	if stat != "":
 		var own: Dictionary = p.raised.get_or_add(id, {})
-		own[stat] = int(own.get(stat, 0)) + 1
-		p.last_raised[id] = [int(p.items.get(id, 0)) + 1, stat]
-	world.builds.add(p, id, 1)
+		own[stat] = int(own.get(stat, 0)) + terms.count
+		p.last_raised[id] = [int(p.items.get(id, 0)) + terms.count, stat, terms.count]
+	world.builds.add(p, id, terms.count)
+	_announce(p, def, rarity)
 	_offer(p)
 	return true
+
+
+## A card of a rarity that is told to all (RarityDef.announce), as an item of it would be.
+func _announce(p: Player, def: ItemDef, rarity: String) -> void:
+	var tier: RarityDef = Content.rarities.get(rarity)
+	if tier and tier.announce and world.chat:
+		world.chat.system("CHAT_UPGRADE", [Chat.clean(p.player_name), {"tr": tier.name_key}, {"tr": def.name_key}])
 
 
 ## What a hero has or is has changed otherwise (another character): an offer of what he cannot raise any more is made anew.
@@ -200,7 +258,15 @@ func _stale(p: Player) -> bool:
 		if def == null or def.levels and not world.builds.grows(p, def):
 			return true
 		var stat: String = p.offer_stats[i] if i < p.offer_stats.size() else ""
-		if stat != "" and not StatLevels.grows(def, stat, p.item_level(def.id, stat)):
+		if stat == "":
+			continue
+		var rarity: String = p.offer_rarities[i] if i < p.offer_rarities.size() else ""
+		var at := p.item_level(def.id, stat)
+		if rarity == "" or not StatLevels.rated(def):
+			if not StatLevels.grows(def, stat, at):
+				return true
+		elif StatLevels.points(rarity) > def.room(p.character, int(p.items.get(def.id, 0))) \
+				or not StatLevels.takes(def, stat, at, StatLevels.points(rarity)):
 			return true
 	return false
 
@@ -213,6 +279,7 @@ func new_run() -> void:
 		p.choices = 0
 		p.offer = []
 		p.offer_stats = []
+		p.offer_rarities = []
 		p.raised.clear()
 		p.planet_levels = 0
 		p.planet_stage = 0
@@ -231,7 +298,7 @@ func entered(p: Player) -> void:
 
 func send(p: Player) -> void:
 	if world.ready_peers.has(p.peer_id) and world._reachable(p.peer_id):
-		_s_offer.rpc_id(p.peer_id, p.offer_number, p.offer, p.choices, p.offer_stats)
+		_s_offer.rpc_id(p.peer_id, p.offer_number, p.offer, p.choices, p.offer_stats, p.offer_rarities)
 
 
 @rpc("any_peer", "reliable")
@@ -258,10 +325,11 @@ func pick(at: int) -> bool:
 
 
 @rpc("authority", "reliable")
-func _s_offer(p_number: int, items: Array, p_waiting: int, stats: Array) -> void:
+func _s_offer(p_number: int, items: Array, p_waiting: int, stats: Array, rarities: Array) -> void:
 	number = p_number
 	offer = items
 	offer_stats = stats
+	offer_rarities = rarities
 	waiting = p_waiting
 	offered.emit()
 	if not offer.is_empty() and (world.is_bot or world.autoplay):

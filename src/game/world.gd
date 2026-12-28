@@ -2405,7 +2405,7 @@ func _s_player_items(peer_id: int, p_items: Dictionary, p_raised: Dictionary = {
 	for id: String in p_raised:
 		for stat: String in p_raised[id]:
 			if int(p_raised[id][stat]) > int(p.raised.get(id, {}).get(stat, 0)):
-				p.last_raised[id] = [int(p_items.get(id, 0)), stat]
+				p.last_raised[id] = [int(p_items.get(id, 0)), stat, int(p_raised[id][stat]) - int(p.raised.get(id, {}).get(stat, 0))]
 	p.raised = p_raised
 	p.items = p_items
 	p.recompute_stats()
@@ -3020,7 +3020,8 @@ func _client_event(e: Array) -> void:
 					hud.pickup(def)
 					var rarity: RarityDef = Content.rarities.get(def.rarity)
 					if def.levels:
-						Sfx.play("level_chosen")
+						var card: RarityDef = Content.rarities.get(StatLevels.last_taken(local_player, def)) if local_player else null
+						Sfx.play(card.pickup_sound if card and card.announce and card.pickup_sound != "" else "level_chosen")
 					elif rarity and rarity.pickup_sound != "":
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:

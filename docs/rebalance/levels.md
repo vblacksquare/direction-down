@@ -8,6 +8,24 @@ The aim: **one upgrade is worth about one white card**, whichever of them comes 
 "new" is an upgrade the ability does not have today. Several values are those of the first, second, third level: a mana
 cost or a cooldown is worth more each time, a radius less, so these end soon.
 
+## Rarities
+
+The system the upgrades go into (built, the upgrades of this page not yet). "A level" in the tables is worth about one
+card, 1; in the code it is two points, and a point is one copy of the item.
+
+| Card | Worth | Points | Odds |
+|---|---|---|---|
+| Common (white) | 0.5 | 1 | 75% |
+| Uncommon (green) | 1 | 2 | 20% |
+| Epic | 2 | 4 | 4% |
+| Legendary (red) | 5 | 10 | 1% |
+
+Each of the three cards rolls its own, and one card is taken: the better of three is worth 1.02 on average, so a level
+is still worth about one card. So a step in a hero file is **half** of "A level" here, "Ends at" stays as it is, and
+`max_copies` of an item with a limit is `2n - 1` of the levels `n` it had. Odds and points are the rules
+`upgrade_<rarity>_weight` and `upgrade_<rarity>_points`. An upgrade is offered in a rarity only if all its points
+count: none past its end, and a whole number moves (a step of half a jump is never a common card from an odd level).
+
 ## Navij
 
 9 abilities, 36 upgrades, 20 of them new. Ten levels are worth 9.3 on average.
