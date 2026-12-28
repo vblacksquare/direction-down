@@ -8,6 +8,8 @@ uniform vec3 deep_color : source_color = vec3(0.02, 0.055, 0.14);
 uniform vec3 cloud_color : source_color = vec3(0.07, 0.24, 0.48);
 uniform vec3 crack_color : source_color = vec3(0.45, 0.68, 0.92);
 uniform vec3 snow_color : source_color = vec3(0.46, 0.53, 0.72);
+// Whether anybody lies under this ice.
+uniform float figures = 1.0;
 
 varying vec3 world;
 
@@ -78,7 +80,7 @@ void fragment() {
 	float shade = 0.0;
 	float halo = 0.0;
 	float eyes = 0.0;
-	if (roll.x < 0.42) {
+	if (roll.x < 0.42 * figures) {
 		float turn = roll.y * 6.2831;
 		vec2 along = vec2(cos(turn), sin(turn));
 		vec2 q = (p - cell - 0.5 - (hash2(cell + 3.0) - 0.5) * 0.25) * 9.0;

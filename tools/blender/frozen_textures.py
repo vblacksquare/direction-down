@@ -15,7 +15,7 @@ are seen in their own colours.
 - mud    black ice, cracked far down;
 - sand   frozen gravel with rime between the stones;
 - ash    grey-blue snow trodden into the gravel;
-- rock   black rock with ice in its seams.
+- rock   grey-blue slate with rime on its ledges and ice in its seams.
 """
 
 import json
@@ -116,20 +116,20 @@ def set_trodden():
 
 
 def set_rock():
-    """Black rock split along slanting faces, ice in the seams."""
+    """Grey-blue slate split along slanting faces, rime on its ledges, ice in the seams."""
     big, edge_b, id_b = lt.facets(5, 8701, 1.0)
     mid, edge_m, id_m = lt.facets(15, 8702, 0.9)
     beds = lt.afbm(11, 3, 3, 8703)
     fine = grain(8704)
     seam = np.clip(lt.smoothstep(0.72, 0.97, edge_b) * lt.smoothstep(-0.2, 0.25, lt.fbm(5, 3, 8706)), 0, 1)
-    h = lt.unit(0.55 * lt.blur(big, 2) + 0.3 * lt.blur(mid, 1) + 0.16 * beds + 0.2 * lt.fbm(20, 5, 8707)
+    h = lt.unit(0.35 * lt.blur(big, 2) + 0.3 * lt.blur(mid, 1) + 0.45 * beds + 0.2 * lt.fbm(20, 5, 8707)
                 + 0.03 * fine - 0.2 * seam)
     ridge = np.clip((h - lt.blur(h, 5)) * 9.0, 0, 1)
     tone = 0.3 + 0.35 * id_b + 0.2 * (id_m - 0.5) + 0.25 * lt.fbm(24, 5, 8708)
-    c = lt.lerp(lt.col(0.035, 0.04, 0.062), lt.col(0.13, 0.145, 0.2), np.clip(tone, 0, 1))
+    c = lt.lerp(lt.col(0.17, 0.19, 0.245), lt.col(0.34, 0.37, 0.45), np.clip(tone, 0, 1))
     c = c * (0.85 + 0.25 * h + 0.1 * fine)[..., None]
-    c = lt.lerp(c, lt.col(0.24, 0.42, 0.66), seam * 0.85)
-    c = lt.lerp(c, lt.col(0.45, 0.54, 0.72), 0.5 * ridge * lt.smoothstep(-0.1, 0.45, lt.fbm(26, 3, 8709)))
+    c = lt.lerp(c, lt.col(0.42, 0.52, 0.68), seam * 0.3)
+    c = lt.lerp(c, lt.col(0.72, 0.77, 0.87), 0.75 * ridge * lt.smoothstep(-0.1, 0.45, lt.fbm(26, 3, 8709)))
     rough = np.clip(0.6 + 0.12 * lt.fbm(24, 4, 8710) - 0.45 * seam, 0.08, 1)
     out = lt.finish(c, h, rough, 30.0, 2.6, 7)
     out["height"] = h
@@ -143,7 +143,7 @@ SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "mud": (set_black_ice, 5.5, "black ice"),
     "sand": (set_gravel, 2.6, "frozen gravel"),
     "ash": (set_trodden, 3.0, "snow trodden into gravel"),
-    "rock": (set_rock, 6.5, "black rock, ice in its seams"),
+    "rock": (set_rock, 6.5, "grey-blue slate, rime on its ledges"),
 }
 
 

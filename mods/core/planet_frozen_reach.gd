@@ -12,8 +12,8 @@ const Air := preload("frozen_air.gd")
 const ID := "frozen_reach"
 const DIR := "level/frozen_reach"
 
-## Wide and open: few buildings, far apart, and the walls of the land itself between them. No water, river or craters:
-## every lake here is ice.
+## Wide and open: few buildings, far apart, and the land itself between them, raised and sunk. No water or craters: the
+## lakes and the river are ice (frozen_geography.gd).
 const RULES := {
 	"structure_min": 6,
 	"structure_max": 8,
@@ -27,7 +27,21 @@ const RULES := {
 	"giant_min": 3,
 	"giant_max": 4,
 	"giant_spacing": 90.0,
-	"macro_amplitude": 0.7,
+	"macro_amplitude": 1.3,
+	"macro_wavelength": 140.0,
+	"relief": true,
+	"relief_flat_chance": 0.0,
+	"relief_scale": 1.4,
+	"relief_stretch": 1.1,
+	"highland_share": 0.34,
+	"highland_height": 8.5,
+	"highland_height_spread": 0.12,
+	"highland_wander": 30.0,
+	"highland_run_min": 18.0,
+	"highland_run_max": 42.0,
+	"highland_ramp_run": 46.0,
+	"highland_ramp_width": 50.0,
+	"highland_ramp_spacing": 86.0,
 	"river": false,
 	"crater_min": 0,
 	"crater_max": 0,
@@ -74,8 +88,8 @@ const AIR := {
 	"planet_light": Color(0.62, 0.65, 0.72),
 	"planet_land": Color(0.38, 0.4, 0.48),
 	"planet_air": Color(0.55, 0.62, 0.78),
-	"rock_color": Color(0.2, 0.22, 0.27),
-	"structure_color": Color(0.2, 0.22, 0.27),
+	"rock_color": Color(0.34, 0.37, 0.44),
+	"structure_color": Color(0.34, 0.37, 0.44),
 	"meadow_green": Color(0.38, 0.415, 0.47),
 	"meadow_moss": Color(0.28, 0.33, 0.41),
 	"meadow_dry": Color(0.5, 0.515, 0.55),
@@ -102,7 +116,10 @@ const WEATHER := {"clear": 3.0, "reach_snow": 4.0, "reach_blizzard": 1.0}
 
 static func register(api: ModApi) -> void:
 	# Out of the journey until it is finished.
-	api.planet({"id": ID, "journey_order": 320, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
+	var rules := RULES.duplicate(true)
+	# The raised land of every run is of this planet's own shape.
+	rules.highland_shapes = {"banks": {"weight": 1.0, "field": Geography.high}}
+	api.planet({"id": ID, "journey_order": 320, "atmosphere": AIR, "rules": rules, "common_pieces": false, "blocks": DIR,
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "weather": WEATHER,
 		"shape": Geography.shape, "picture": "pictures/frozen_reach.webp"})
