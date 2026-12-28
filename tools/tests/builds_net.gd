@@ -184,7 +184,7 @@ func _check_levels() -> void:
 	await _say("killall")
 	await _say("eval world.experience.new_run()")
 	await _until(func() -> bool: return p.hero_level == 1 and experience.offer.is_empty())
-	await _say("xp 70")
+	await _say("xp 121")
 	await _until(func() -> bool: return experience.waiting == 2 and p.hero_level == 3)
 	_check("two levels and what they offer reach the client", [p.hero_level, experience.waiting, experience.offer.size()], [3, 2, 3])
 	_check("... with what is left over", roundi(p.xp), 25)
