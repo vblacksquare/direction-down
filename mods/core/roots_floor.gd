@@ -12,7 +12,6 @@ const RootsLand := preload("res://mods/core/roots_land.gd")
 const CELL := 48.0
 const MOSS := 0.0
 const LEAVES := 0.5
-const STONE := 1.0
 ## The patches are not drawn past this, metres.
 const SEEN := 90.0
 
@@ -20,6 +19,7 @@ var _layout: LevelGenerator.Layout
 var _plan: Dictionary
 var _cells: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+var _stone := SurfaceTool.new()
 
 
 static func draw(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
@@ -31,10 +31,12 @@ func lay(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	_layout = layout
 	_plan = plan
 	_rng.seed = int(plan.seed) ^ 0x464C4F52
+	_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_landing()
 	_clearings()
 	_ways()
 	_woods()
+	_court(root)
 	var material := ShaderMaterial.new()
 	material.shader = load("res://mods/core/root_litter.gdshader")
 	for key: Vector2i in _cells:
@@ -54,6 +56,31 @@ func lay(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.visibility_range_end = SEEN
 		root.add_child(node)
+
+
+## The flags as one mesh, dressed like what else the ancients built.
+func _court(root: Node3D) -> void:
+	var stone := StandardMaterial3D.new()
+	stone.resource_name = "rock"
+	stone.vertex_color_use_as_albedo = true
+	_stone.set_material(stone)
+	var holder := Node3D.new()
+	var node := MeshInstance3D.new()
+	node.mesh = _stone.commit()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(node)
+	root.add_child(holder)
+	RelicMaterials.dress(holder)
+	# Walked on for ages: less moss than on a boulder, and none of the ground's colour, which would swallow so low a thing.
+	var worn := node.get_surface_override_material(0) as ShaderMaterial
+	if worn:
+		worn = worn.duplicate() as ShaderMaterial
+		worn.set_shader_parameter("moss", 0.08)
+		worn.set_shader_parameter("detail", 0.75)
+		worn.set_shader_parameter("normal_strength", 0.6)
+		worn.set_shader_parameter("tint", Color(1.04, 1.0, 0.92))
+		worn.set_shader_parameter("ground_size", 0.0)
+		node.set_surface_override_material(0, worn)
 
 
 ## The landing: an old court of the first expedition the moss has nearly taken, leaves drifted over it.
@@ -78,6 +105,10 @@ func _landing() -> void:
 				Vector2.from_angle(from + 0.14 / outer) * outer,
 				Vector2.from_angle(to - 0.14 / outer) * outer + Vector2.from_angle(_rng.randf() * TAU) * 0.3,
 				Vector2.from_angle(to - gap) * inner]))
+	for n in 26:
+		var on := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(1.0, 9.5)
+		var small := _rng.randf_range(0.35, 1.0)
+		_patch(on, small, small * _rng.randf_range(0.5, 1.0), _rng.randf() * TAU, MOSS)
 	for n in 46:
 		var at := Vector2.from_angle(_rng.randf() * TAU) * sqrt(_rng.randf_range(0.02, 1.0)) * 30.0
 		var moss := _rng.randf() < 0.55
@@ -127,71 +158,54 @@ func _woods() -> void:
 			_patch(at, wide, wide * _rng.randf_range(0.55, 1.0), _rng.randf() * TAU, MOSS if moss else LEAVES)
 
 
-## A flag with these corners (ring-wise, seen from above): a thin slab, one or another corner sunk. Its sides are drawn,
-## so it reads as stone lying in the ground and not as a stain on it.
+## A flag with these corners (ring-wise, seen from above): a thin slab, one or another corner sunk, a groove cut round
+## inside its edge. It is of the stone of the towers (RelicMaterials), which lays the moss on it itself.
 func _slab(corners: PackedVector2Array) -> void:
 	var middle := Vector2.ZERO
 	for corner: Vector2 in corners:
 		middle += corner / corners.size()
 	if _layout.is_water(middle.x, middle.y, 0.1):
 		return
-	var cell := _cell(middle)
-	var verts: PackedVector3Array = cell[0]
-	var normals: PackedVector3Array = cell[1]
-	var uvs: PackedVector2Array = cell[2]
-	var colors: PackedColorArray = cell[3]
-	var indices: PackedInt32Array = cell[4]
-	var color := Color(STONE, _rng.randf(), 0.0)
-	var reach := 0.001
+	var tone := _rng.randf_range(0.6, 0.8)
+	var heights := PackedFloat32Array()
+	var centre := 0.0
 	for corner: Vector2 in corners:
-		reach = maxf(reach, corner.distance_to(middle))
-	var top: Array[Vector3] = []
-	var foot: Array[Vector3] = []
-	for corner: Vector2 in corners:
-		var ground := _layout.terrain_at(corner.x, corner.y)
-		top.append(Vector3(corner.x, ground + _rng.randf_range(0.025, 0.085), corner.y))
-		foot.append(Vector3(corner.x, ground - 0.05, corner.y))
-	# A fan from the middle, whatever the number of corners.
-	var base := verts.size()
-	var height := 0.0
-	for p: Vector3 in top:
-		height += p.y / top.size()
-	verts.append(Vector3(middle.x, maxf(height, _layout.terrain_at(middle.x, middle.y) + 0.03), middle.y))
-	normals.append(Vector3.UP)
-	uvs.append(Vector2(0.5, 0.5))
-	colors.append(color)
-	for k in top.size():
-		verts.append(top[k])
-		normals.append(Vector3.UP)
-		# The corners of a square of UV, or a circle of it for a many-sided one: the groove follows the edge.
-		var way := (corners[k] - middle) / reach
-		uvs.append(Vector2(0.5, 0.5) + way * 0.5 if top.size() > 4 \
-			else Vector2(0.0 if k == 0 or k == 3 else 1.0, 0.0 if k < 2 else 1.0))
-		colors.append(color)
-	for k in top.size():
-		var next := (k + 1) % top.size()
-		_face_up(verts, indices, base, base + 1 + k, base + 1 + next)
-		var first := verts.size()
-		var out := ((corners[k] + corners[next]) * 0.5 - middle).normalized()
-		for p: Vector3 in [top[k], top[next], foot[next], foot[k]]:
-			verts.append(p)
-			normals.append(Vector3(out.x, 0.3, out.y).normalized())
-			uvs.append(Vector2(0.06, 0.5))
-			colors.append(color)
-		indices.append_array([first, first + 2, first + 1, first, first + 3, first + 2])
-	cell[0] = verts
-	cell[1] = normals
-	cell[2] = uvs
-	cell[3] = colors
-	cell[4] = indices
+		heights.append(_layout.terrain_at(corner.x, corner.y) + _rng.randf_range(0.025, 0.085))
+		centre += heights[heights.size() - 1] / corners.size()
+	centre = maxf(centre, _layout.terrain_at(middle.x, middle.y) + 0.035)
+	# Rings from the edge inwards: the edge, both lips of the groove; each with its share of the way to the middle.
+	var rings: Array = [[0.0, tone * 0.82], [0.16, tone], [0.2, tone * 0.62], [0.25, tone]]
+	var n := corners.size()
+	var at := func(k: int, inward: float) -> Vector3:
+		var flat := corners[k % n].lerp(middle, inward)
+		return Vector3(flat.x, lerpf(heights[k % n], centre, inward), flat.y)
+	for r in rings.size() - 1:
+		var from: float = rings[r][0]
+		var to: float = rings[r + 1][0]
+		var shade: float = rings[r + 1][1]
+		for k in n:
+			_quad(at.call(k, from), at.call(k + 1, from), at.call(k + 1, to), at.call(k, to), Vector3.UP, shade)
+	for k in n:
+		_quad(at.call(k, 0.25), at.call(k + 1, 0.25), Vector3(middle.x, centre, middle.y),
+			Vector3(middle.x, centre, middle.y), Vector3.UP, tone)
+		var a: Vector3 = at.call(k, 0.0)
+		var b: Vector3 = at.call(k + 1, 0.0)
+		var out := ((corners[k] + corners[(k + 1) % n]) * 0.5 - middle).normalized()
+		_quad(a, b, b + Vector3.DOWN * 0.14, a + Vector3.DOWN * 0.14, Vector3(out.x, 0.2, out.y).normalized(), tone * 0.7)
 
 
-## A triangle of the ground's cover, wound to be seen from above.
-static func _face_up(verts: PackedVector3Array, indices: PackedInt32Array, a: int, b: int, c: int) -> void:
-	if (verts[b] - verts[a]).cross(verts[c] - verts[a]).y > 0.0:
-		indices.append_array([a, c, b])
-	else:
-		indices.append_array([a, b, c])
+## A flat quad of the flags, wound to be seen from where `normal` points.
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, shade: float) -> void:
+	for tri: Array in [[a, b, c], [a, c, d]]:
+		var cross: Vector3 = ((tri[1] as Vector3) - tri[0]).cross((tri[2] as Vector3) - tri[0])
+		if cross.length_squared() < 0.000001:
+			continue
+		if cross.dot(normal) > 0.0:
+			tri = [tri[0], tri[2], tri[1]]
+		for p: Vector3 in tri:
+			_stone.set_normal(normal)
+			_stone.set_color(Color(shade, shade, shade))
+			_stone.add_vertex(p)
 
 
 func _cell(at: Vector2) -> Array:
@@ -226,7 +240,7 @@ func _patch(at: Vector2, wide: float, deep: float, turn: float, kind: float) -> 
 	var along := clampi(ceili(deep * 2.0 / 0.9), 2, 9)
 	var tone := _rng.randf()
 	# Each a hair above the last, so two that overlap do not flicker.
-	var lift := 0.035 + float(_rng.randi() % 8) * 0.004 + (0.02 if kind == STONE else 0.0)
+	var lift := 0.035 + float(_rng.randi() % 8) * 0.004
 	for j in along + 1:
 		for i in across + 1:
 			var uv := Vector2(float(i) / across, float(j) / along)

@@ -1,14 +1,12 @@
 shader_type spatial;
 // What lies on the floor of the forest of the great roots (roots_view.gd): patches draped on the ground, with ragged
-// edges. UV runs across a patch from 0 to 1; COLOR.r: 0 a cushion of moss, 0.5 a drift of fallen leaves, 1 an old
-// flagstone; COLOR.g: a tone.
+// edges. UV runs across a patch from 0 to 1; COLOR.r: 0 a cushion of moss, 0.5 a drift of fallen leaves; COLOR.g: a tone.
 
 render_mode cull_disabled;
 
 uniform vec3 cushion_color : source_color = vec3(0.2, 0.285, 0.14);
 uniform vec3 leaf_brown : source_color = vec3(0.27, 0.21, 0.13);
 uniform vec3 leaf_pale : source_color = vec3(0.38, 0.33, 0.19);
-uniform vec3 stone_color : source_color = vec3(0.31, 0.3, 0.255);
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
@@ -26,31 +24,20 @@ void fragment() {
 	float far_out = length(UV - 0.5) * 2.0
 			+ (vnoise(world_pos.xz * 0.9) - 0.5) * 0.8 + (vnoise(world_pos.xz * 3.1) - 0.5) * 0.35;
 	vec3 col;
-	if (COLOR.r > 0.75) {
-		// A flag of the ancients: cracked, moss coming in from its sides.
-		vec2 q = abs(UV - 0.5) * 2.0;
-		float rim = max(max(q.x, q.y), (q.x + q.y) * 0.56) + (vnoise(world_pos.xz * 4.0) - 0.5) * 0.08;
-		col = stone_color * mix(0.86, 1.1, COLOR.g) * mix(0.9, 1.06, smoothstep(0.3, 0.7, vnoise(world_pos.xz * 0.9)));
-		float crack = abs(vnoise(world_pos.xz * 0.8 + COLOR.g * 9.0) - 0.5);
-		col *= mix(0.8, 1.0, smoothstep(0.0, 0.022, crack));
-		// Damp has lain on it in broad stains, and grit in its pits.
-		col *= mix(0.82, 1.08, smoothstep(0.3, 0.68, vnoise(world_pos.xz * 1.9 + 31.0)));
-		col *= 0.93 + 0.14 * vnoise(world_pos.xz * 11.0);
-		// The groove cut round inside its edge, as on the stone of the towers.
-		col *= 1.0 - 0.2 * (1.0 - smoothstep(0.015, 0.035, abs(rim - 0.74)));
-		col *= mix(1.0, 0.72, smoothstep(0.86, 0.98, rim));
-		float creeping = smoothstep(0.82, 1.04, rim + (vnoise(world_pos.xz * 0.9) - 0.5) * 1.15
-			+ (vnoise(world_pos.xz * 5.0) - 0.5) * 0.3);
-		col = mix(col, cushion_color, creeping * 0.9);
-	} else if (COLOR.r < 0.25) {
-		if (far_out > 0.85) {
+	if (COLOR.r < 0.25) {
+		// Solid at its heart; toward the edge it breaks into single tufts and ends in none.
+		vec2 turned = vec2(world_pos.x * 0.8 - world_pos.z * 0.6, world_pos.x * 0.6 + world_pos.z * 0.8) * 11.0;
+		vec2 cell = floor(turned);
+		float tuft = length(fract(turned) - 0.5 - (vec2(hash12(cell), hash12(cell + 7.0)) - 0.5) * 0.3);
+		float thick = 1.0 - smoothstep(0.25, 0.95, far_out);
+		if (thick < 0.98 && (hash12(cell + 19.0) > thick || tuft > 0.5)) {
 			discard;
 		}
-		col = cushion_color * mix(0.86, 1.1, smoothstep(0.2, 0.8, vnoise(world_pos.xz * 1.7))) * mix(0.9, 1.1, COLOR.g);
-		// Fine tufts, on a grid turned off the other so neither shows.
-		vec2 turned = vec2(world_pos.x * 0.8 - world_pos.z * 0.6, world_pos.x * 0.6 + world_pos.z * 0.8);
-		col *= 0.93 + 0.14 * vnoise(turned * 9.0);
-		col *= mix(1.0, 0.86, smoothstep(0.55, 0.85, far_out));
+		// Deep green in its hollows, yellowed on its humps.
+		float hump = vnoise(world_pos.xz * 2.3) * 0.65 + vnoise(world_pos.xz * 6.0) * 0.35;
+		col = cushion_color * mix(0.72, 1.0, smoothstep(0.3, 0.45, hump)) * mix(0.9, 1.1, COLOR.g);
+		col = mix(col, cushion_color * vec3(1.45, 1.3, 0.85), smoothstep(0.62, 0.72, hump));
+		col *= 0.9 + 0.2 * hash12(cell + 41.0);
 	} else {
 		// Single leaves, thick in the middle of the drift and scattered toward its edge.
 		vec2 p = world_pos.xz * 8.0;
