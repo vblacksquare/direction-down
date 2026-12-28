@@ -45,17 +45,17 @@ static func register(api: ModApi) -> void:
 		{"bonus": [250.0, 250.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_open_wound", "green", {"crit_chance": 33.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})
 	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [60.0, 60.0, "%"], "price": [40.0, 0.0]})
-	_card(api, "vow_prayer", "green", {"cooldown_pct": -40.0, "attack_speed_pct": -20.0})
+	_card(api, "vow_prayer", "green", {"cooldown_pct": -37.5, "attack_speed_pct": -20.0})
 	_card(api, "vow_mountain", "epic", {"max_health": 170.0, "size_pct": 15.0, "move_speed_pct": -12.0})
 	# --- Red ---
 	_card(api, "vow_luck", "epic", {"luck": 1.75, "damage_pct": -15.0})
 	_card(api, "vow_last_day", "epic", {"damage_pct": 78.0, "max_health": -45.0})
 	_card(api, "vow_storm", "epic", {"armor": -8.0}, {"ability": _storm},
 		{"damage": [56.0, 56.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
-	_card(api, "vow_hollow", "red", {"max_health": -50.0, "armor": 24.0}, {"tick": _hollow, "hurt": _hollow_hurt},
+	_card(api, "vow_hollow", "red", {"max_health": -50.0, "armor": 24.0, "damage_pct": 100.0}, {"tick": _hollow, "hurt": _hollow_hurt},
 		{"barrier": [120.0, 60.0], "calm": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_challenge", "red", {}, {"loot": _challenge, "tick": _challenge_won},
-		{"foes": [3.0, 0.0], "cards": [4.0, 4.0], "wait": [220.0, 0.0, "UNIT_SECONDS"]})
+		{"foes": [3.0, 0.0], "cards": [4.0, 4.0, "", 8.0], "wait": [220.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_ecstasy", "red", {}, {"ability": _rapture, "tick": _sobered},
 		{"bonus": [260.0, 260.0, "%"], "speed": [65.0, 65.0, "%"], "time": [12.0, 0.0, "UNIT_SECONDS"], "price": [30.0, 0.0, "%"],
 			"after": [4.0, 0.0, "UNIT_SECONDS"]})
@@ -173,7 +173,7 @@ static func _challenge_won(t: ItemTriggers.Trigger) -> void:
 			continue
 		called.erase(one)
 		var p := CardKit.player(t)
-		for k in mini(int(t.value("cards")), 5):
+		for k in int(t.value("cards")):
 			var id := t.world.objects.roll_item(one.tier, one.rarities, [], p)
 			if id != "":
 				t.world.pickups.launch(id, one.at, p)

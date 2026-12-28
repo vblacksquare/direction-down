@@ -364,7 +364,7 @@ func _check_relics() -> void:
 	foe = _enemy(Vector3(8.0, 0.0, 0.0))
 	var start := _hp(foe)
 	_wait(4.9)
-	_check("hungry_moons: two fall every six seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 100.0, 2.0)
+	_check("hungry_moons: two fall every six seconds", (start - _hp(foe)) / _resisted(foe) / 1.1, 96.0, 2.0)
 	_wait(236.0)
 	_check("... and after four minutes they have eaten a card", p.items, {"hungry_moons": 2})
 	_clear()

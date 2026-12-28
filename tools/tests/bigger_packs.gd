@@ -621,7 +621,7 @@ func _check_vows() -> void:
 	_p.hp = 20.0
 	_world.ref_heal(_ref(_p), 10.0)
 	_check("... and never less than nothing", _p.hp >= 20.0, true)
-	_check("vow_prayer: both ways", [_stat({"vow_prayer": 1}, "cooldown_pct"), _stat({"vow_prayer": 1}, "attack_speed_pct")], [-40.0, -20.0])
+	_check("vow_prayer: both ways", [_stat({"vow_prayer": 1}, "cooldown_pct"), _stat({"vow_prayer": 1}, "attack_speed_pct")], [-37.5, -20.0])
 	_check("vow_mountain: bigger and slower", [_stat({"vow_mountain": 1}, "move_speed_pct"), _stat({"vow_mountain": 1}, "size_pct")], [-12.0, 15.0])
 
 	_give(_p, {"vow_hollow": 1})

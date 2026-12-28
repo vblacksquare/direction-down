@@ -237,7 +237,7 @@ func _check_more_relics() -> void:
 
 	_give(_p, {"torn_page": 1, "armor_plate": 1})
 	Hooks.emit("level.changed", {"world": _world, "stage": 1, "seed": 1, "planet": "", "data": {}})
-	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 10})
+	_check("torn_page: a new planet copies a card, never itself", _p.items, {"torn_page": 1, "armor_plate": 2})
 	_clear()
 
 

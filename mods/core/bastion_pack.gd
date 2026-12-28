@@ -18,7 +18,7 @@ static func register(api: ModApi) -> void:
 	api.pack({"id": PACK, "color": COLOR})
 	api.effect({"id": "stoneskin", "color": IRON, "priority": 1, "duration": 4.0, "max_stacks": 200, "armor": 1.0, "buff": true})
 	# One stack a percent.
-	api.effect({"id": "oath", "color": GOLD, "priority": 1, "duration": 1.0, "max_stacks": 200,
+	api.effect({"id": "oath", "color": GOLD, "priority": 1, "duration": 1.0, "max_stacks": 240,
 		"stats": {"damage_pct": 1.0, "attack_speed_pct": 1.0}, "buff": true})
 	# --- White ---
 	_card(api, "thorn_plate", "white", {"hurt": _thorns},
@@ -51,7 +51,7 @@ static func register(api: ModApi) -> void:
 	_card(api, "heavy_stance", "green", {"guard": _stance},
 		{"share": [79.0, 79.0, "%"], "cap": [85.0, 0.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "oath_banner", "epic", {"tick": _banner},
-		{"bonus": [60.0, 60.0, "%"], "radius": [8.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"],
+		{"bonus": [60.0, 60.0, "%", 240.0], "radius": [8.0, 0.0, "UNIT_METRES"], "still": [1.0, 0.0, "UNIT_SECONDS"],
 			"time": [15.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "shattering_wall", "epic", {"guard": _wall_seen, "hurt": _wall_broken, "tick": _wall_raised},
 		{"barrier": [22.0, 22.0], "damage": [170.0, 170.0], "radius": [6.0, 0.0, "UNIT_METRES"], "time": [1.0, 0.0, "UNIT_SECONDS"],
