@@ -1100,12 +1100,185 @@ def vista_stones(seed):
     return m
 
 
+def far_slab(m, cx, cz, rx, rz, y0, y1, rng, mat="rock", sides=11):
+    """A flat-topped mass with a ragged outline, its foot a little wider than its brow."""
+    wobble = [rng.uniform(0.75, 1.15) for _ in range(sides)]
+    rings = []
+    for y, grow in ((y0, 1.12), (y1, 1.0)):
+        rings.append([m.vert((cx + rx * grow * wobble[k] * math.cos(2 * math.pi * k / sides), y,
+                              cz + rz * grow * wobble[k] * math.sin(2 * math.pi * k / sides))) for k in range(sides)])
+    for k in range(sides):
+        j = (k + 1) % sides
+        m.quad(rings[0][k], rings[1][k], rings[1][j], rings[0][j], mat, 0.8, (cx, (y0 + y1) / 2, cz))
+    top = m.vert((cx, y1, cz))
+    for k in range(sides):
+        m.tri(rings[1][k], top, rings[1][(k + 1) % sides], mat, 1.0, (cx, y0 - 10.0, cz))
+
+
+def vista_terraced(seed):
+    """A hill cut in steps from foot to crown."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    y = -4.0
+    for k in range(5):
+        far_slab(m, k * 22.0, -k * 6.0, 380.0 - k * 68.0, 160.0 - k * 27.0, y, y + 21.0, rng, sides=15)
+        y += 21.0
+    far_slab(m, -310.0, 60.0, 130.0, 70.0, -4.0, 30.0, rng)
+    return m
+
+
+def vista_escarpment(seed):
+    """A long flat-topped wall of land with two notches in it and fallen ground below."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    rows = []
+    for i in range(29):
+        x = -700.0 + i * 50.0 + rng.uniform(-12, 12)
+        h = 96.0 + rng.uniform(-7, 7)
+        if i in (8, 9, 20):
+            h *= 0.45
+        if i in (0, 28):
+            h = 8.0
+        elif i in (1, 27):
+            h *= 0.6
+        push = rng.uniform(-22, 22)
+        rows.append([m.vert(q) for q in ((x, -4.0, 110.0 + push), (x, h * 0.42, 46.0 + push), (x, h * 0.5, 30.0 + push),
+                                         (x, h, 22.0 + push), (x, h * 0.94, -60.0), (x, -4.0, -130.0))])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(5):
+            m.quad(a[k], a[k + 1], b[k + 1], b[k], "rock", 0.72 if k == 2 else 1.0, (m.v[a[k]][0] + 25.0, -40.0, -20.0))
+    return m
+
+
+def vista_spoil(seed):
+    """Heaps of what was dug out, sharp and bare, one of them slumped."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for k, (x, h) in enumerate(((-150.0, 48.0), (-70.0, 82.0), (10.0, 36.0), (60.0, 64.0), (150.0, 30.0))):
+        lb.frustum(m, x, rng.uniform(-30, 30), -4.0, h, h * 1.05, h * 0.07 if k != 2 else h * 0.6, 9, "rock", rot=rng.uniform(0, 2), rng=rng)
+    return m
+
+
+def vista_poles(seed):
+    """A line of poles going away, leaning, two of them down, their wires hanging."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    tops = []
+    for i in range(13):
+        x, z = -360.0 + i * 60.0, rng.uniform(-6, 6) + i * 3.0
+        down = i in (8, 9)
+        lean = rng.uniform(-3.0, 3.0) if not down else rng.uniform(16.0, 22.0)
+        top = (x + lean, 24.0 if not down else 8.0, z)
+        lb.sweep(m, [(x, -2.0, z), top], [0.9, 0.6], 4, "native_stone")
+        lb.sweep(m, [(top[0], top[1] - 2.0, z - 4.0), (top[0], top[1] - 2.0, z + 4.0)], [0.45, 0.45], 4, "native_stone")
+        tops.append((top, down))
+    for (a, down_a), (b, down_b) in zip(tops, tops[1:]):
+        for off in (-3.5, 3.5):
+            mid = ((a[0] + b[0]) / 2, min(a[1], b[1]) - (8.0 if down_a or down_b else 6.0), (a[2] + b[2]) / 2 + off)
+            lb.sweep(m, [(a[0], a[1] - 2.0, a[2] + off), mid, (b[0], b[1] - 2.0, b[2] + off)], [0.3, 0.3, 0.3], 3, "native_stone")
+    return m
+
+
+def vista_village(seed):
+    """A settlement seen whole: roofs close together, cold chimneys, a tank on legs."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for k in range(11):
+        far_roof(m, -90.0 + k * 17.0 + rng.uniform(-6, 6), rng.uniform(-30, 30), rng.uniform(10, 16), rng.uniform(4, 8), seed + k)
+    far_roof(m, 118.0, 4.0, 40.0, 9.0, seed + 40)
+    for x, z, h in ((-72.0, 6.0, 26.0), (-10.0, -20.0, 19.0), (52.0, 14.0, 31.0)):
+        lb.sq_frustum(m, x, z, 0.0, h, 1.9, 1.4, "native_stone", rng=rng)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lb.sweep(m, [(-128.0 + sx * 7.0, -2.0, sz * 7.0), (-128.0 + sx * 4.0, 25.0, sz * 4.0)], [0.7, 0.6], 4, "native_stone")
+    lb.frustum(m, -128.0, 0.0, 25.0, 36.0, 8.0, 8.0, 10, "native_stone", rng=rng)
+    lb.frustum(m, -128.0, 0.0, 36.0, 41.0, 8.4, 0.8, 10, "native_stone", rng=rng)
+    return m
+
+
+def vista_dead_wood(seed):
+    """A windbreak that died where it was planted."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for i in range(21):
+        x, z = -200.0 + i * 20.0 + rng.uniform(-6, 6), rng.uniform(-18, 18)
+        h = rng.uniform(17.0, 33.0) * (0.35 if i % 7 == 4 else 1.0)
+        lean = rng.uniform(-3.0, 3.0)
+        lb.sweep(m, [(x, -2.0, z), (x + lean * 0.4, h * 0.55, z), (x + lean, h, z)], [1.3, 0.9, 0.25], 4, "native_stone")
+        for k in range(3):
+            y = h * (0.45 + 0.17 * k)
+            side = -1.0 if (i + k) % 2 else 1.0
+            lb.sweep(m, [(x + lean * y / h, y, z), (x + side * rng.uniform(4, 8), y + rng.uniform(4, 9), z + rng.uniform(-3, 3))],
+                     [0.6, 0.15], 3, "native_stone")
+    return m
+
+
+def vista_arch(seed):
+    """Two legs of something the first people raised, the span between them broken."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    lb.sweep(m, [(-120.0, -6.0, 0.0), (-112.0, 80.0, 0.0), (-86.0, 140.0, 0.0), (-44.0, 176.0, 0.0), (-6.0, 188.0, 0.0)],
+             [20.0, 16.0, 13.0, 10.0, 8.0], 4, "native_stone", rot=math.pi / 4)
+    lb.sweep(m, [(120.0, -6.0, 0.0), (113.0, 74.0, 0.0), (92.0, 126.0, 0.0), (66.0, 154.0, 0.0)], [20.0, 16.0, 13.0, 11.0], 4,
+             "native_stone", rot=math.pi / 4)
+    for x, h in ((190.0, 46.0), (232.0, 28.0)):
+        lb.sq_frustum(m, x, rng.uniform(-10, 10), -4.0, h, 11.0, 7.0, "native_stone", rng=rng)
+    return m
+
+
+def vista_elevator(seed):
+    """The grain towers of another settlement: round bins shoulder to shoulder, the head house over them."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for k in range(4):
+        x = k * 19.0 - 30.0
+        lb.frustum(m, x, 0.0, -2.0, 48.0, 9.6, 9.6, 10, "native_stone", rng=rng)
+        lb.frustum(m, x, 0.0, 48.0, 54.0, 10.0, 1.0, 10, "native_stone", rng=rng)
+    lb.sq_frustum(m, -52.0, 0.0, -2.0, 80.0, 9.0, 8.0, "native_stone", rng=rng)
+    far_roof(m, -52.0, 0.0, 18.0, 10.0, seed)
+    lb.box_part(m, [-52.0, 86.0, 0.0, 14.0, 13.0, 12.0], "native_stone", 0.0, rng)
+    lb.sweep(m, [(-52.0, 82.0, 0.0), (30.0, 56.0, 0.0)], [2.6, 2.6], 4, "native_stone")
+    lb.sweep(m, [(64.0, -2.0, 0.0), (-44.0, 74.0, 8.0)], [1.8, 1.8], 4, "native_stone")
+    return m
+
+
+def vista_pivot(seed):
+    """The long arm of a watering machine across a whole field: wheels, trusses, the far end down."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    prev = None
+    for i in range(10):
+        x = -270.0 + i * 60.0
+        down = i >= 8
+        top = 5.0 if down else 22.0
+        for side in (-1.0, 1.0):
+            lb.sweep(m, [(x + side * 9.0, 4.0, 0.0), (x, top, 0.0)], [0.8, 0.7], 3, "native_stone")
+            wheel = [(x + side * 9.0 + 5.0 * math.cos(a * math.pi / 4), 4.0 + 5.0 * math.sin(a * math.pi / 4), 0.0) for a in range(8)]
+            lb.sweep(m, wheel, [0.9] * 8, 3, "native_stone", closed=True, caps=(False, False))
+        if prev is not None:
+            mid = ((prev[0] + x) / 2, (prev[1] + top) / 2 + (6.0 if not down else -3.0), 0.0)
+            lb.sweep(m, [(prev[0], prev[1], 0.0), mid, (x, top, 0.0)], [1.4, 1.4, 1.4], 4, "native_stone")
+            if not down:
+                lb.sweep(m, [(prev[0], prev[1], 0.0), (mid[0], mid[1] - 9.0, 0.0), (x, top, 0.0)], [0.45] * 3, 3, "native_stone")
+        prev = (x, top)
+    return m
+
+
 VISTA = [
     ("hills_low", lambda: vista_hills(51, 2900.0, 120.0, 480.0), {"min_distance": 1300, "max_distance": 3000, "count": [2, 2]}),
     ("hills_long", lambda: vista_hills(52, 2100.0, 75.0, 340.0), {"min_distance": 900, "max_distance": 1900, "count": [2, 2]}),
     ("farm_silo", lambda: vista_farm(53, True), {"min_distance": 520, "max_distance": 1100, "count": [2, 3]}),
     ("farm_pump", lambda: vista_farm(54, False), {"min_distance": 480, "max_distance": 1000, "count": [2, 3]}),
     ("old_stones", lambda: vista_stones(55), {"min_distance": 1500, "max_distance": 3200, "count": [1, 1]}),
+    ("terraced", lambda: vista_terraced(56), {"min_distance": 800, "max_distance": 1700, "count": [1, 1]}),
+    ("escarpment", lambda: vista_escarpment(57), {"min_distance": 1400, "max_distance": 2900, "count": [1, 1]}),
+    ("spoil", lambda: vista_spoil(58), {"min_distance": 650, "max_distance": 1500, "count": [1, 2]}),
+    ("poles", lambda: vista_poles(59), {"min_distance": 420, "max_distance": 800, "count": [1, 2]}),
+    ("village", lambda: vista_village(60), {"min_distance": 600, "max_distance": 1100, "count": [1, 1]}),
+    ("dead_wood", lambda: vista_dead_wood(61), {"min_distance": 420, "max_distance": 850, "count": [1, 2]}),
+    ("broken_arch", lambda: vista_arch(62), {"min_distance": 1300, "max_distance": 2500, "count": [1, 1]}),
+    ("grain_towers", lambda: vista_elevator(63), {"min_distance": 750, "max_distance": 1500, "count": [1, 1]}),
+    ("pivot", lambda: vista_pivot(64), {"min_distance": 480, "max_distance": 950, "count": [1, 1]}),
 ]
 
 
