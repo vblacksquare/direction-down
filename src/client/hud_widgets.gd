@@ -621,6 +621,8 @@ class PassiveIcon:
 
 	## The level the number under it stands at, where levels raised one number alone; 0 for the level shown.
 	var bonus_level := 0
+	## The same of the share of mana at which there is no bonus (ItemDef.mana_share).
+	var neutral_level := 1
 
 	func _init(def: ItemDef, level: int, count: int = 0) -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -639,7 +641,7 @@ class PassiveIcon:
 			return
 		var stat_id: String = _def.mana_stats.keys()[0]
 		var stat: StatDef = Content.stats.get(stat_id)
-		var share := _def.mana_share(full)
+		var share := _def.mana_share(full, neutral_level)
 		if stat == null or (is_equal_approx(share, _share) and _bonus != ""):
 			return
 		_share = share

@@ -99,7 +99,8 @@ static func stats_of(def: ItemDef) -> Array[String]:
 			out.append("charges")
 	for stat_id: String in def.plain_stats() + def.mana_stats.keys():
 		var stat: StatDef = Content.stats.get(stat_id)
-		var rises := not is_equal_approx(def.gain(stat_id, 2), def.gain(stat_id, 1)) if not def.mana_stats.has(stat_id) \
+		# Far on, not at the next copy: a whole one that grows by half a step stands still at first.
+		var rises := not is_equal_approx(def.gain(stat_id, FAR), def.gain(stat_id, 1)) if not def.mana_stats.has(stat_id) \
 			else not is_equal_approx(def.mana_gain(stat_id, 2), def.mana_gain(stat_id, 1))
 		if stat and not stat.flag and rises and stat_id not in out:
 			out.append(stat_id)
@@ -135,6 +136,13 @@ static func takes(def: ItemDef, stat: String, at: int, count: int) -> bool:
 	for name: String in def.values:
 		if stat_of(def, name) == stat:
 			numbers.append(def.values[name])
+	# The end of a stat of the item itself (ItemDef.ends) is kept like that of any number of the same shape.
+	if def.ends.has(stat):
+		var first := float(def.stats.get(stat, 0.0))
+		var shape: Array = [first, float(def.growth.get(stat, first)), "", float(def.ends[stat])]
+		if stat in def.whole:
+			shape.append(true)
+		numbers.append(shape)
 	var any := false
 	for v: Array in numbers:
 		if is_equal_approx(ItemDef.value_at(v, at), ItemDef.value_at(v, at + FAR)):
@@ -148,7 +156,7 @@ static func takes(def: ItemDef, stat: String, at: int, count: int) -> bool:
 		if is_equal_approx(ItemDef.value_at(v, at), ItemDef.value_at(v, at + count)):
 			return false
 		any = true
-	# A stat of the item itself and the charges have neither an end nor a rounding.
+	# The charges have neither an end nor a rounding; a stat of the item may have both (ItemDef.ends, whole).
 	return any or ability != null and stat == "charges" and ability.charges_per_extra_copy > 0 \
 		or stat in def.plain_stats() and not is_equal_approx(def.gain(stat, at), def.gain(stat, at + count)) \
 		or def.mana_stats.has(stat) and not is_equal_approx(def.mana_gain(stat, at), def.mana_gain(stat, at + count))

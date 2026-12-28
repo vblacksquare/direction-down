@@ -187,15 +187,15 @@ func _check_queue() -> void:
 func _check_end() -> void:
 	var p := _player("navij")
 	for id: String in p.items.keys():
-		if id not in ["skill_jump", "skill_dash"]:
+		if id not in ["skill_jump", "ghostliness"]:
 			p.items.erase(id)
 	p.recompute_stats()
 	_gain(p, _to(2))
 	_check("with two left there are two cards", p.offer.size(), 2)
 	p.items.skill_jump = 21
 	_check("one that has reached its end meanwhile is not taken", _world.experience.choose(p, p.offer_number, p.offer.find("skill_jump")), false)
-	_check("... another offer comes instead", [p.offer, p.choices], [["skill_dash"], 1])
-	p.items.skill_dash = 21
+	_check("... another offer comes instead", [p.offer, p.choices], [["ghostliness"], 1])
+	p.items.ghostliness = 21
 	_world.experience.renew(p)
 	_check("nothing left: no choice hangs about", [p.offer, p.choices], [[], 0])
 	_gain(p, Experience.needed(2))
@@ -238,8 +238,10 @@ func _check_saved() -> void:
 func _check_stats() -> void:
 	var p := _player("navij")
 	var def: ItemDef = Content.items.spear
-	_check("the numbers of an inborn item", StatLevels.stats_of(def), ["damage", "reload", "charged_damage"] as Array[String])
-	_check("... a passive's are its stats and values", StatLevels.stats_of(Content.items.ghostliness), ["resist"] as Array[String])
+	_check("the numbers of an inborn item", StatLevels.stats_of(def),
+		["damage", "reload", "charge_time", "charged_damage", "mana_hit"] as Array[String])
+	_check("... a passive's are its stats and values", StatLevels.stats_of(Content.items.ghostliness),
+		["resist", "stacks", "magic", "slow"] as Array[String])
 	_gain(p, _to(2))
 	_check("every card names one that can grow", range(p.offer.size()).all(func(i: int) -> bool:
 		return p.offer_stats[i] in StatLevels.open(Content.items[p.offer[i]], int(p.items[p.offer[i]]), {},
@@ -251,7 +253,7 @@ func _check_stats() -> void:
 		for k in p.offer.size():
 			if p.offer[k] == "spear":
 				seen[p.offer_stats[k]] = true
-	_check("... any of them", seen.size(), 3)
+	_check("... any of them", seen.size(), 5)
 	p.offer = ["spear"]
 	p.offer_stats = ["reload"]
 	p.offer_rarities = ["white"]
@@ -297,9 +299,9 @@ func _check_rarities() -> void:
 	_world.experience.choose(p, p.offer_number, 0)
 	_check("a legendary card gives ten copies, all to its number", [p.items.spear, p.raised.spear, p.level_of("spear_throw", "reload"),
 		p.level_of("spear_throw", "damage")], [11, {"reload": 10}, 11, 1])
-	var dash: ItemDef = Content.items.skill_dash
-	_check("what would be cut by its end is not offered", StatLevels.rarities(dash, 1, {}, 20), ["white", "green", "epic"] as Array[String])
-	_check("... such a card comes a rarity lower", _world.experience._fitted(p, "skill_dash", "red"), "epic")
+	var jump: ItemDef = Content.items.skill_jump
+	_check("what would be cut by its end is not offered", StatLevels.rarities(jump, 1, {}, 20), ["white", "green", "epic"] as Array[String])
+	_check("... such a card comes a rarity lower", _world.experience._fitted(p, "skill_jump", "red"), "epic")
 	var rain: ItemDef = Content.items.swap_rain
 	_check("nor what a whole number would lose in rounding down", [1, 2, 4].map(func(n: int) -> bool:
 		return StatLevels.takes(rain, "count", 1, n)), [false, false, true])

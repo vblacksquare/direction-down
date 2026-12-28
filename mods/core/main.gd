@@ -15,6 +15,7 @@ const KNIFE_ANGLE := 60.0
 const KNIFE_COOLDOWN := 0.45
 ## Each enemy the spear hits gives back this much mana: it feeds the ghost arm.
 const SPEAR_HIT_MANA := 6.0
+const SPEAR_HIT_MANA_LEVELS := [SPEAR_HIT_MANA, 0.625]
 ## Holding the throw back for this many times its ordinary wind-up charges it fully: it flies this many times as fast,
 ## and ghost lightning strikes the first body it hits.
 const SPEAR_THROW_TIME := 0.4
@@ -23,14 +24,16 @@ const SPEAR_CHARGE_SPEED := 2.0
 const SPEAR_DAMAGE := 60.0
 const SPEAR_RELOAD := 3.0
 const BOLT_DAMAGE := 40.0
-## What grows with a level: [at level 1, each further level, unit, where it stops]. Lightning is the same in the hand and
-## out of a charged spear.
-const BOLT_LEVELS := [BOLT_DAMAGE, 4.0]
-const CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 4.0 * InnatePack.CHAIN_DAMAGE]
+## What grows with a level: [at level 1, each further copy, unit, where it stops]. The hand's lightning and that of a
+## charged spear begin the same and grow apart.
+const BOLT_LEVELS := [BOLT_DAMAGE, 3.0]
+const CHARGED_LEVELS := [BOLT_DAMAGE, 5.0]
+const CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 4.0]
 ## The spear's chain jumps too seldom for a level of it to be worth anything: no level raises it.
 const SPEAR_CHAIN_LEVELS := [BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, 0.0]
 const BOLT_RANGE := 80.0
 const BOLT_MANA := 8.0
+const BOLT_MANA_LEVELS := [BOLT_MANA, -0.4, "", 4.8]
 ## Metres beside an enemy at which the bolt still catches it.
 const BOLT_WIDE := 0.4
 const BOLT_COOLDOWN := 0.5
@@ -55,7 +58,7 @@ const GHOSTLY_MIN_DAMAGE := 1.0
 const DASH_SPEED := 30.0
 const DASH_TIME := 0.18
 const DASH_COOLDOWN := 3.0
-const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 1.0, "UNIT_METRES", 11.4]
+const DASH_LEVELS := [DASH_SPEED * DASH_TIME, 1.5, "UNIT_METRES", 11.4]
 const DASH_WINDUP := 0.12  # the push off the right leg before the hero takes off
 
 ## Where the first planet's pieces live, relative to this mod.
@@ -190,6 +193,9 @@ func _mod_init() -> void:
 	api.on("enemy.killed", _on_enemy_killed)
 	api.on("damage.after", _on_damage_after)
 	api.on("projectile.hit", _on_projectile_hit)
+	api.on("ability.used", _on_ability_used)
+	api.on("damage.before", _on_damage_before)
+	api.on("run.tick", _on_run_tick)
 
 
 ## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
@@ -428,6 +434,10 @@ func _register_stats() -> void:
 	api.stat({"id": "flight_sink", "group": "movement", "default": PlayerMotor.FLIGHT_SINK, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
 	# > 0: landing with crouch held turns into a slide (PlayerMotor).
 	api.stat({"id": "slide", "group": "movement", "default": 0.0, "min": 0.0, "flag": true})
+	# What a slide from a standstill reaches, where levels raise it above PlayerMotor.SLIDE_MIN_SPEED; 0 means that.
+	api.stat({"id": "slide_speed", "group": "movement", "default": 0.0, "min": 0.0, "unit": "UNIT_METRES_PER_SECOND"})
+	# The keys carry this much faster off the ground.
+	api.stat({"id": "air_speed_pct", "group": "movement", "default": 0.0, "min": -90.0, "percent": true})
 	# Makes a slide take this much longer to lose its speed.
 	api.stat({"id": "slide_duration_pct", "group": "movement", "default": 0.0, "min": -90.0, "percent": true})
 	# > 0: invulnerable while sliding (PlayerMotor, which also spaces such slides out).
@@ -464,7 +474,17 @@ func _register_effects() -> void:
 		"max_stacks": 5, "armor": -4.0})
 	# Left by the spearman's damage (_on_damage_after). The lowest priority: it lasts long and must not hide the others.
 	api.effect({"id": "ghostly", "color": Color(0.35, 0.75, 0.85), "priority": 5, "duration": InnatePack.GHOSTLY_TIME,
-		"max_stacks": InnatePack.GHOSTLY_STACKS, "physical_resist": -InnatePack.GHOSTLY_RESIST})
+		"max_stacks": InnatePack.GHOSTLY_MOST, "physical_resist": -InnatePack.GHOSTLY_RESIST})
+	# What levels of ghostliness add to it (haunt). Magic resistance: a point per unit of power. Speed: a percent a
+	# stack, so as many stacks as percents.
+	api.effect({"id": "ghostly_magic", "color": Color(0.35, 0.75, 0.85), "priority": 4, "duration": InnatePack.GHOSTLY_TIME,
+		"max_stacks": InnatePack.GHOSTLY_MOST, "magic_resist": -1.0})
+	api.effect({"id": "ghostly_slow", "color": Color(0.35, 0.75, 0.85), "priority": 3, "duration": InnatePack.GHOSTLY_TIME,
+		"max_stacks": InnatePack.GHOSTLY_MOST * int(InnatePack.GHOSTLY_SLOW_LEVELS[3]), "control": true,
+		"move_speed_pct": -1.0})
+	# The run after a strafe whose levels bring one.
+	api.effect({"id": "dash_haste", "color": Color(0.2, 0.95, 1.0), "priority": 2, "duration": InnatePack.DASH_SPEED_TIME,
+		"max_stacks": 255, "move_speed_pct": InnatePack.DASH_HASTE_STEP})
 	# The void fog in the last minute of the evacuation: a stack every 10 seconds, each taking 5% of the full health
 	# in that time and a tenth of the healing. It outlasts the wait for the next stack.
 	api.effect({"id": "void_poison", "sound": "poison", "color": Color(0.5, 0.2, 1.0), "priority": 45, "duration": 12.0,
@@ -480,8 +500,9 @@ func _register_abilities() -> void:
 	# calls every one of them back (ThrownWeapons). Held back it gathers a charge (_on_spear_hit has what a full one does).
 	api.ability({"id": "spear_throw", "swing": true, "bind": "mouse_left", "reach": 25.0,
 		"color": Color(0.95, 0.75, 0.3), "preview": "throw", "sound": "spear_swing",
-		"upgrades": {"damage": [SPEAR_DAMAGE, 6.0], "reload": [SPEAR_RELOAD, -0.1, "UNIT_SECONDS", 2.0],
-			"charged_damage": BOLT_LEVELS, "chain_damage": SPEAR_CHAIN_LEVELS},
+		"upgrades": {"damage": [SPEAR_DAMAGE, 3.0], "reload": [SPEAR_RELOAD, -0.125, "UNIT_SECONDS", 2.0],
+			"charge_time": [SPEAR_THROW_TIME * SPEAR_CHARGE, -0.125, "UNIT_SECONDS", 0.45],
+			"charged_damage": CHARGED_LEVELS, "chain_damage": SPEAR_CHAIN_LEVELS, "mana_hit": SPEAR_HIT_MANA_LEVELS},
 		# The heaviest blow a hero has: it lifts what it does not kill.
 		"impact": {"force": "heavy", "stop": 0.06, "kick": Vector3(-22.0, -7.0, -9.0)},
 		"weapon": {"class": "throwing", "projectile": "spear", "damage": SPEAR_DAMAGE, "knock": 8.0, "lift": 4.5, "magazine": 1, "proc": 2.0,
@@ -514,7 +535,8 @@ func _register_abilities() -> void:
 	api.ability({"id": "hand_bolt", "hold": true, "can_use": _can_bolt, "bind": "mouse_right", "mana_cost": BOLT_MANA,
 		"cooldown": BOLT_COOLDOWN, "reach": BOLT_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_bolt, "play": _play_bolt, "preview": "cast", "sound": "bolt_cast",
-		"upgrades": {"damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS, "chain_reach": InnatePack.CHAIN_REACH_LEVELS},
+		"upgrades": {"damage": BOLT_LEVELS, "chain_damage": CHAIN_LEVELS, "chain_reach": InnatePack.CHAIN_REACH_LEVELS,
+			"jumps": InnatePack.CHAIN_JUMPS_LEVELS, "mana_cost": BOLT_MANA_LEVELS},
 		"facts": [{"name": "damage", "value": BOLT_DAMAGE},
 			{"name": "chain_damage", "value": BOLT_DAMAGE * InnatePack.CHAIN_DAMAGE, "damage": true},
 			{"name": "jumps", "value": InnatePack.CHAIN_JUMPS},
@@ -526,10 +548,12 @@ func _register_abilities() -> void:
 		"effects": {"grasped": 1, "ghostly": InnatePack.GHOSTLY_STACKS},
 		"use": _use_grasp, "play": _play_grasp, "preview": "cast",
 		"upgrades": {"radius": InnatePack.GRASP_RADIUS_LEVELS, "time": InnatePack.GRASP_TIME_LEVELS,
-			"cooldown": [GRASP_COOLDOWN, -0.75, "UNIT_SECONDS", 12.5]},
+			"cooldown": [GRASP_COOLDOWN, -0.75, "UNIT_SECONDS", 12.5], "mana_cost": InnatePack.GRASP_MANA_LEVELS,
+			"crush": [0.0, 6.0]},
 		"facts": [{"name": "range", "value": GRASP_REACH, "unit": "UNIT_METRES"},
 			{"name": "radius", "value": InnatePack.GRASP_RADIUS, "unit": "UNIT_METRES"},
-			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"}]})
+			{"name": "time", "value": InnatePack.GRASP_TIME, "unit": "UNIT_SECONDS"},
+			{"name": "crush", "value": 0.0, "damage": true}]})
 	api.ability({"id": "pistol_shot", "attack": true, "hold": true, "bind": "mouse_left",
 		"cooldown": PISTOL_COOLDOWN, "reach": PISTOL_RANGE, "color": Color(0.2, 0.95, 1.0),
 		"use": _use_pistol, "play": _play_pistol, "preview": "", "sound": "pistol_shot",
@@ -542,9 +566,10 @@ func _register_abilities() -> void:
 		"impact": {"push": 3.0, "force": "normal"}})
 	# The strafe: every character has it (skill_dash).
 	api.ability({"id": "dash", "mana_cost": 10.0, "cooldown": DASH_COOLDOWN, "bind": "Q",
-		"upgrades": {"distance": DASH_LEVELS},
+		"upgrades": {"distance": DASH_LEVELS}.merged(InnatePack.DASH_UPGRADES),
 		"movement": true, "color": Color(0.2, 0.95, 1.0), "predict": _predict_dash,
-		"facts": [{"name": "distance", "value": DASH_SPEED * DASH_TIME, "unit": "UNIT_METRES"}],
+		"facts": [{"name": "distance", "value": DASH_SPEED * DASH_TIME, "unit": "UNIT_METRES"},
+			{"name": "dash_shield", "value": 0.0}, {"name": "dash_speed", "value": 0.0, "unit": "%"}],
 		"play": _play_dash, "sound": "dash"})
 
 
@@ -567,7 +592,7 @@ func _register_rarities() -> void:
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.
 func _register_items() -> void:
 	BasePack.new(api).register()
-	InnatePack.new(api).register(DASH_LEVELS)
+	InnatePack.new(api).register(DASH_LEVELS, CHAIN_LEVELS)
 	_run_options_content = RunOptionsContent.new(api)
 	_run_options_content.register()
 	Threats.register(api)
@@ -757,12 +782,100 @@ func _on_damage_after(ctx: Dictionary) -> void:
 func haunt(world: World, source: Dictionary, target: Dictionary, stacks: int, share := 1.0) -> void:
 	var own := world.ref_variation(source, "ghostliness")
 	if own not in ["", "ghostliness"]:
-		_dead_star.navij.marked(world, source, target, stacks, own)
+		_dead_star.navij.marked(world, source, target, mini(stacks, InnatePack.GHOSTLY_STACKS), own)
 		return
+	var time := _ghostly(world, source, "time")
+	var most := int(_ghostly(world, source, "stacks"))
+	_pile(world, source, target, "ghostly", stacks, most, time, share * _ghostly(world, source, "resist") / InnatePack.GHOSTLY_RESIST)
+	var magic := _ghostly(world, source, "magic")
+	if magic > 0.0:
+		_pile(world, source, target, "ghostly_magic", stacks, most, time, share * magic)
+	var slow := roundi(_ghostly(world, source, "slow") * share)
+	if slow > 0:
+		var want := Effects.stacks(world, target, "ghostly") * slow
+		_pile(world, source, target, "ghostly_slow", want, want, time, 1.0)
+
+
+## A number of the passive "ghostliness" as the levels of `source` have it.
+func _ghostly(world: World, source: Dictionary, name: String) -> float:
 	var def: ItemDef = Content.items.ghostliness
-	Effects.apply(world, source, target, "ghostly", def.value("time", maxi(world.ref_stacks(source, def.id, "time"), 1)),
-		share * def.value("resist", maxi(world.ref_stacks(source, def.id, "resist"), 1)) / InnatePack.GHOSTLY_RESIST, stacks,
-		def.id)
+	return def.value(name, maxi(world.ref_stacks(source, def.id, name), 1))
+
+
+## `stacks` more of an effect of ghostliness, up to the `most` this hero piles. A full pile lasts anew.
+func _pile(world: World, source: Dictionary, target: Dictionary, id: String, stacks: int, most: int, time: float,
+		power: float) -> void:
+	var have := Effects.stacks(world, target, id)
+	if most > have:
+		Effects.apply(world, source, target, id, time, power, mini(stacks, most - have), "ghostliness")
+	elif have > 0 and target.kind == "enemy":
+		# No stack more, but a stronger hand still raises the whole pile (Effects.piled).
+		world.enemies.add_effect(target.id, Effects.index_of(id), time, 0, power, world.encode_ref(source))
+	else:
+		Effects.prolong(world, target, id, time)
+
+
+# --- Levels that work beside an ability ----------------------------------------
+
+## What a strafe of any working leaves behind: the barrier and the faster run its levels bring.
+func _on_ability_used(ctx: Dictionary) -> void:
+	var def: AbilityDef = Content.abilities[ctx.ability]
+	if def.root() != "dash" or ctx.caster.kind != "player":
+		return
+	var world: World = ctx.world
+	var shield := def.at("dash_shield", world.ref_level(ctx.caster, def.id, "dash_shield"), 0.0)
+	if shield > 0.0:
+		Barriers.add(world, ctx.caster, shield, "any", InnatePack.DASH_SHIELD_TIME)
+	var want := roundi(def.at("dash_speed", world.ref_level(ctx.caster, def.id, "dash_speed"), 0.0) / InnatePack.DASH_HASTE_STEP)
+	if want > 0:
+		var more := want - Effects.stacks(world, ctx.caster, "dash_haste")
+		if more > 0:
+			Effects.apply(world, ctx.caster, ctx.caster, "dash_haste", -1.0, 1.0, more, "skill_dash")
+		Effects.prolong(world, ctx.caster, "dash_haste", InnatePack.DASH_SPEED_TIME)
+
+
+## A number of what the player has in place of an inborn skill, at its level; 0 without the skill or the number.
+static func _skill_value(p: Player, root: String, name: String) -> float:
+	var id := p.variation_of(root)
+	if id == "":
+		return 0.0
+	return (Content.items[id] as ItemDef).value(name, maxi(p.item_level(id, name), 1))
+
+
+## Whether the player is at a run: long enough on the move, or with the sprint key.
+static func _on_the_run(p: Player) -> bool:
+	var running := int(p.last_frame[5]) & NetConst.BTN_SPRINT != 0 \
+		or float(p.motor["run_time"]) >= PlayerMotor.tuned(p.stats, "auto_run_delay") - 0.001
+	return running and not bool(p.motor["crouching"]) and Vector2(p.velocity.x, p.velocity.z).length() > 1.0
+
+
+## The armor of a run and of a slide: it takes its share off a blow armor stops, as more armor would.
+func _on_damage_before(ctx: Dictionary) -> void:
+	if ctx.target.kind != "player":
+		return
+	var p: Player = (ctx.world as World).players.get(ctx.target.id)
+	if p == null:
+		return
+	var more := 0.0
+	if _on_the_run(p):
+		more = _skill_value(p, "skill_sprint", "armor_run")
+	if p.motor["slide_vel"] != Vector3.ZERO:
+		more += _skill_value(p, "skill_slide", "armor_slide")
+	var type: DamageTypeDef = Content.damage_types.get(ctx.type)
+	if more <= 0.0 or (type.defence if type else str(ctx.type)) not in ["armor", "physical"]:
+		return
+	var had := float(p.stats.get("armor", 0.0)) + p.armor_from_effects()
+	ctx.amount *= (1.0 - StatBlock.armor_reduction(had + more)) / (1.0 - StatBlock.armor_reduction(had))
+
+
+## The mana a run brings.
+func _on_run_tick(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	for p: Player in world.players.values():
+		if p.alive and _on_the_run(p):
+			var mana := _skill_value(p, "skill_sprint", "mana_run")
+			if mana > 0.0:
+				world.restore_mana({"kind": "player", "id": p.peer_id}, mana * float(ctx.delta), {}, "regen")
 
 
 # --- Weapons -----------------------------------------------------------------
@@ -770,7 +883,8 @@ func haunt(world: World, source: Dictionary, target: Dictionary, stacks: int, sh
 
 func _on_spear_hit(world: World, caster: Dictionary, body: Dictionary, hit: Dictionary) -> void:
 	if body.kind == "enemy":
-		world.restore_mana(caster, SPEAR_HIT_MANA)
+		var spear: AbilityDef = Content.abilities.spear_throw
+		world.restore_mana(caster, spear.upgrade("mana_hit", world.ref_level(caster, spear.id, "mana_hit")))
 	if float(hit.get("charge", 0.0)) >= 1.0 and int(hit.nth) == 0:
 		_strike_spear(world, caster, body, hit.position)
 
@@ -841,15 +955,16 @@ func _use_bolt(world: World, caster: Dictionary, level: int) -> void:
 		world.push_event(["bolt", caster.id, aim.origin, struck])
 		if hit.body.kind == "none":
 			return
-		var chain := world.chain_bodies(caster, struck, bolt.upgrade("chain_reach", world.stat_level(caster, bolt.id, "chain_reach", level)), InnatePack.CHAIN_JUMPS, [hit.body])
+		var jumps := int(bolt.upgrade("jumps", world.stat_level(caster, bolt.id, "jumps", level)))
+		var chain := world.chain_bodies(caster, struck, bolt.upgrade("chain_reach", world.stat_level(caster, bolt.id, "chain_reach", level)), jumps, [hit.body])
 		Combat.deal(world, caster, hit.body, bolt.upgrade("damage", world.stat_level(caster, bolt.id, "damage", level)), "magical", 1.0,
 			{"source": "ghost_hand", "ability": "hand_bolt"})
-		_chain_bolt(world, caster, struck, chain, bolt.upgrade("chain_damage", world.stat_level(caster, bolt.id, "chain_damage", level)), "ghost_hand"))
+		_chain_bolt(world, caster, struck, chain, bolt.upgrade("chain_damage", world.stat_level(caster, bolt.id, "chain_damage", level)), "ghost_hand", jumps))
 
 
-## The bolt on its way through `bodies`: `damage` to each, and effects that fade along the chain.
+## The bolt on its way through `bodies`: `damage` to each, and effects that fade along a chain of `jumps`.
 func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[Dictionary], damage: float,
-		source: String) -> void:
+		source: String, jumps: int = InnatePack.CHAIN_JUMPS) -> void:
 	if bodies.is_empty():
 		return
 	var points: Array = [from]
@@ -859,7 +974,7 @@ func _chain_bolt(world: World, caster: Dictionary, from: Vector3, bodies: Array[
 	for k in bodies.size():
 		Combat.deal(world, caster, bodies[k], damage, "magical", 1.0,
 			{"source": source, "chain": k + 1, "impact": CHAIN_IMPACT,
-				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / InnatePack.CHAIN_JUMPS)})
+				"effect_power": lerpf(1.0, InnatePack.CHAIN_EFFECT, float(k + 1) / jumps)})
 
 
 ## The ghost grasp: the hand falls on the place the caster chose, and whoever is round it when it lands is in its fist.
@@ -868,20 +983,23 @@ func _use_grasp(world: World, caster: Dictionary, level: int) -> void:
 	var at := world.zone_point(caster, GRASP_REACH)
 	var radius := grasp.upgrade("radius", world.stat_level(caster, grasp.id, "radius", level))
 	var time := grasp.upgrade("time", world.stat_level(caster, grasp.id, "time", level))
+	var crush := grasp.upgrade("crush", world.stat_level(caster, grasp.id, "crush", level))
 	world.push_event(["grasp", at, radius, time, at])
-	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at, radius, time))
+	world.after(GhostGrasp.FALL, func() -> void: _seize(world, caster, at, radius, time, crush))
 
 
 ## Everyone round `at` turns as ghostly as can be and is packed into the fist over it. A boss is too big for it, and
-## a nest or a beacon stays where it was built.
-func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, seconds: float) -> void:
+## a nest or a beacon stays where it was built. `crush`: what each of them takes, once, as the fist closes.
+func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, seconds: float, crush := 0.0) -> void:
 	var enemies := world.enemies
 	var caught: Array[int] = []
+	var crushed: Array[int] = []
 	for i in enemies.size:
 		var way := enemies.core_at(i, at.y) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
 		if Vector2(way.x, way.z).length() > radius or absf(way.y) > GRASP_REACH_Y:
 			continue
-		haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_STACKS)
+		haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_MOST)
+		crushed.append(world.encode_ref({"kind": "enemy", "id": i}))
 		if enemies.movable(i):
 			caught.append(i)
 	var time := GhostGrasp.CLOSE + seconds
@@ -896,6 +1014,13 @@ func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, second
 		feet.y = maxf(feet.y, world.level.height_at(feet.x, feet.z))
 		enemies.hold(i, feet, time, GhostGrasp.CLOSE)
 		Effects.apply(world, caster, {"kind": "enemy", "id": i}, "grasped", time, 1.0, 1, "ghost_grasp")
+	if crush > 0.0 and not crushed.is_empty():
+		world.after(GhostGrasp.CLOSE, func() -> void:
+			for code in crushed:
+				var body := world.decode_ref(code)
+				if world.ref_alive(body):
+					Combat.deal(world, caster, body, crush, "magical", 0.0,
+						{"source": "ghost_grasp", "ability": "ghost_grasp", "impact": CHAIN_IMPACT}))
 
 
 ## The spear flies on through whoever is in the fist, to reach them all.

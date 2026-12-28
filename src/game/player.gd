@@ -449,7 +449,8 @@ func _follow_mana() -> void:
 		for entry: Array in _mana_items:
 			var def: ItemDef = entry[1]
 			if def.mana_stats.has(stat_id):
-				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) * def.mana_share(full)
+				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) \
+					* def.mana_share(full, item_level(entry[0], "mana_neutral"))
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 

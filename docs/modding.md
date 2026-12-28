@@ -716,7 +716,8 @@ then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `extra_rounds` (of the primary attack, see [Abilities](#abilities)), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
-`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`, `shot_field` (metres
+`slide_duration_pct`, `slide_invulnerable`, `slide_speed` (what a slide from a standstill reaches where it is above the
+usual, m/s), `jump_height`, `extra_jumps`, `air_speed_pct` (faster off the ground), `control_resist`, `shot_field` (metres
 round a player within which enemy shots fly slower, 15 at most), `shot_field_slow` (by how much, 50% unless changed,
 90 at most), `shot_field_less` (how much less a shot that ends in the field deals, %, 0 unless changed), `size_pct` and
 `time_pct` (how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
@@ -2288,9 +2289,11 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
   limit, `max_copies`, or `"no_growth": ["skill_jump"]` on the character keeps an item out.
 - `growth` is what each further copy adds to a stat, in place of what the first one gives in `stats` or `mana_stats`. A
   stat that is only in `growth` begins with the second copy.
-- `ends` (`{stat: the most}`) stops what all copies add to a stat together. Name the same end in `values`, under the
-  stat's name or with the same two first numbers, so that no card goes past it in part. A value named after a stat is
-  what the card of a level shows for that stat, what the body has without the item included.
+- `ends` (`{stat: the most}`) stops what the copies give a stat, and no card goes past it in part; `whole` (stat ids)
+  rounds a stat down, for what is counted. A value of `values` named after a stat is what the card of a level shows for
+  that stat, what the body has without the item included.
+- An item whose levels move the share of mana its `mana_stats` begin at has it in `values` too, as `mana_neutral` in
+  percent.
 - A number of `values` that begins at 0 can have a sentence of its own after the description, shown once a level has
   raised it: `ITEM_<ID>_WITH_<NAME>`, else that of the item it is a variation of, else `WITH_<NAME>`, with the same
   `{name}` marks as the description. A fact of an ability with an upgrade of its name is left out while it is 0.

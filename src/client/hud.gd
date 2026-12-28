@@ -1457,6 +1457,7 @@ func _add_passives(p: Player) -> void:
 		var icon := HudWidgets.PassiveIcon.new(def, level, int(p.items.get(def.counts, 0)))
 		if not def.mana_stats.is_empty():
 			icon.bonus_level = p.item_level(item_id, def.mana_stats.keys()[0])
+			icon.neutral_level = p.item_level(item_id, "mana_neutral")
 		_passives.add_child(icon)
 		_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level, StatLevels.of_item(def, level, p.raised))
 

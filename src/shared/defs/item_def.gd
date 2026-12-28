@@ -32,9 +32,10 @@ var mana_neutral := 0.0
 ## in `stats` or `mana_stats` (gain, mana_gain): {"jump_height": 0.25} of an item that gives a jump of 1.5 metres. A
 ## stat named only here starts to grow with the second copy.
 var growth: Dictionary = {}
-## Where what the copies add to a stat has an end: {stat: the most of all of them together}. Name the end in `values`
-## too, under the stat's name or that of a number with the same two first entries, so that no card goes past it in part.
+## Where what the copies give a stat has an end: {stat: the most gain() of it gets to}, {"jump_height": 6.3}.
 var ends: Dictionary = {}
+## Stats that are counted, not measured: gain() rounds them down (half a step of one a copy: {"extra_jumps": 0.5}).
+var whole: Array = []
 ## What it takes from its owner in return: {stat: amount}, the same however many copies there are. Counted in `stats`
 ## besides, and told apart from them at the end of the item's text.
 var price: Dictionary = {}
@@ -128,6 +129,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	mana_neutral = clampf(float(d.get("mana_neutral", mana_neutral)), 0.0, 0.99)
 	growth = d.get("growth", {})
 	ends = d.get("ends", {})
+	whole = d.get("whole", [])
 	price = d.get("price", {})
 	if not price.is_empty():
 		var own := stats
@@ -187,7 +189,10 @@ func grows_at(have: int) -> bool:
 
 ## What this many copies add to a stat all the time (`stats` and `growth`).
 func gain(stat_id: String, copies: int) -> float:
-	return _grown(stats, stat_id, copies, growth.has(stat_id) and not mana_stats.has(stat_id))
+	var out := _grown(stats, stat_id, copies, growth.has(stat_id) and not mana_stats.has(stat_id))
+	if ends.has(stat_id):
+		out = minf(out, float(ends[stat_id]))
+	return floorf(out + 0.001) if stat_id in whole else out
 
 
 ## What this many copies add to a stat while the owner's mana is full (`mana_stats` and `growth`).
@@ -199,8 +204,7 @@ func _grown(from: Dictionary, stat_id: String, copies: int, apart: bool) -> floa
 	if copies <= 0:
 		return 0.0
 	var one := float(from.get(stat_id, 0.0))
-	var out := one + float(growth[stat_id]) * (copies - 1) if apart else one * copies
-	return minf(out, float(ends[stat_id])) if ends.has(stat_id) else out
+	return one + float(growth[stat_id]) * (copies - 1) if apart else one * copies
 
 
 ## The stats gain() is about: those of `stats`, then those that only `growth` names.
@@ -211,8 +215,10 @@ func plain_stats() -> Array:
 
 
 ## What part of `mana_stats` the owner gets with this share of his mana left: 1 when full, below 0 under `mana_neutral`.
-func mana_share(full: float) -> float:
-	return (clampf(full, 0.0, 1.0) - mana_neutral) / (1.0 - mana_neutral)
+## An item whose levels move that share has it as a value too, "mana_neutral" (percent): `level` is that of it.
+func mana_share(full: float, level: int = 1) -> float:
+	var neutral := minf(value("mana_neutral", level) / 100.0, 0.99) if values.has("mana_neutral") else mana_neutral
+	return (clampf(full, 0.0, 1.0) - neutral) / (1.0 - neutral)
 
 
 ## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step, up to its end).

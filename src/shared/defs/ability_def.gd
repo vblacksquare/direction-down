@@ -163,7 +163,8 @@ func damages() -> Array[float]:
 	if weapon:
 		out.append(weapon.damage)
 	for fact in facts:
-		if bool(fact.get("damage", fact.name == "damage")) and float(fact.value) > 0.0:  # 0: not raised yet
+		# A blow that only levels bring is none yet.
+		if bool(fact.get("damage", fact.name == "damage")) and float(fact.value) != 0.0:
 			out.append(float(fact.value))
 	return out
 
