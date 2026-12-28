@@ -1,6 +1,10 @@
 extends RefCounted
 ## The layout of the Storm Roost: shelves of rock at three heights, gullies between them and ramps that join them.
 ##
+## The landing is composed: a chasm opens just north of it with a column in it that carries a nest, and each of the
+## other three ways has a landmark of its own (an arch of rock, the bones of a great bird, a tower of the ancients).
+## Over the flat shelves lie the shapes of land the planet's pieces bring (tag "storm_land").
+##
 ## The land is cut into irregular regions around jittered sites. Each region is a shelf at one of HEIGHTS; along some
 ## borders runs a gully, its floor at FLOOR. Shelves are joined by ramps (a way that climbs gently from one to the
 ## other, over a gully or through a cliff), and gullies are left by ramps cut into the shelf beside them. At the end
@@ -36,23 +40,32 @@ const STEP := 0.7
 ## The noise that bends the borders and roughens the rock is read this far apart, metres, and blended in between.
 const BEND_GRID := 4
 const ROUGH_GRID := 2
-## What stands on the shelves: tag of the piece -> how many inside the map and how many beyond its border.
+## What stands on the shelves: tag of the piece -> how many inside the map and how many beyond its border. In the
+## order they are placed: what needs the most room first.
 const FURNITURE := {
 	"storm_mother": [1, 0],
-	"storm_spire": [34, 40],
-	"storm_nest": [18, 0],
-	"storm_bones": [14, 0],
-	"storm_ancient": [14, 0],
-	"storm_rock": [56, 0],
-	"storm_snag": [20, 0],
-	"storm_small": [34, 0],
+	"storm_giant_sisters": [1, 0],
+	"storm_giant_blade": [1, 0],
+	"storm_scene": [18, 0],
+	"storm_stack": [24, 26],
+	"storm_spire": [8, 14],
+	"storm_nest": [16, 0],
+	"storm_bones": [12, 0],
+	"storm_ancient": [12, 0],
+	"storm_floor": [10, 0],
+	"storm_rock": [40, 0],
+	"storm_snag": [18, 0],
+	"storm_small": [28, 0],
 }
+## How many places are weighed for a thing that should stand far from the others (of these the loneliest wins).
+const SPREAD := {"storm_scene": 8, "storm_stack": 3, "storm_floor": 4, "storm_ancient": 3}
 ## Places tried for one piece, the room between two pieces and the most the ground may differ under one, metres.
 const TRIES := 60
 const APART := 9.0
 const EVEN := 0.9
 ## The seed of what stands on the ground, mixed with the ground's.
 const FURNITURE_SALT := 0x4E455354
+const LAND_SALT := 0x4C414E44
 ## Ground level round the landing and past the edge of the boss's site, metres.
 const HOME_RADIUS := 26.0
 const SITE_MARGIN := 8.0
@@ -67,6 +80,41 @@ const SINK_OVER := 52.0
 const REPAIRS := 16
 ## A trapped patch of fewer points of the grid than this is left alone: a cleft between two rocks.
 const CLEFT := 3
+
+## The chasm north of the landing: [a point of its middle line, its half width there]. It bends west or east by the
+## seed, clear of the boss's site, and runs on past the border.
+const CHASM: Array = [[Vector2(2, -36), 14.0], [Vector2(3, -52), 17.0], [Vector2(-7, -82), 11.0],
+	[Vector2(-32, -108), 9.0], [Vector2(-66, -134), 10.0], [Vector2(-90, -176), 9.0], [Vector2(-106, -240), 12.0]]
+## Ways down into the chasm and up again, so that it can be crossed: [from, to, height at from, height at to].
+const CHASM_WAYS: Array = [[Vector2(8, -110), Vector2(-22, -98), 0.0, FLOOR],
+	[Vector2(-24, -101), Vector2(-50, -86), FLOOR, 0.0]]
+## The climb from the landing up to the western shelf.
+const WEST_WAY: Array = [Vector2(-27, 2), Vector2(-52, -3)]
+## What stands round the landing: [piece, x, z, quarter turns]. The chasm's mirroring turns the ones marked so.
+const LANDMARKS: Array = [
+	["sr_column_2x2_a", 3.0, -50.0, 0, true],
+	["sr_arch_5x3_a", 66.0, 4.0, 1, false],
+	["sr_carcass_4x4_a", 4.0, 68.0, 0, false],
+	["sr_watch_3x3_a", -74.0, -6.0, 0, false],
+	["sr_floor_3x3_a", 0.0, 0.0, 0, false],
+	["sr_scene_trees_2x2_a", -29.0, -15.0, 0, false],
+	["sr_scene_hatchery_2x2_a", 30.0, -18.0, 2, false],
+	["sr_nest_2x2_a", -21.0, 24.0, 1, false],
+	["sr_shells_1x1_a", 17.0, -17.0, 0, false],
+	["sr_plumes_1x1_a", -16.0, -19.0, 2, false],
+]
+## Level ground under the landmarks: [rect, height, how wide the way back to the ground round it is].
+const PADS: Array = [
+	[Rect2(48, -22, 36, 52), 0.0, 10.0],
+	[Rect2(-17, 47, 42, 42), 0.0, 10.0],
+	[Rect2(-90, -22, 32, 32), 7.0, 6.0],
+]
+## Regions whose height is fixed and along whose borders no gully runs: [a point of it, which of HEIGHTS].
+const CALM: Array = [[Vector2(0, 0), 0], [Vector2(62, 4), 0], [Vector2(4, 68), 0], [Vector2(-72, -8), 1],
+	[Vector2(32, -46), 0], [Vector2(-36, -46), 0]]
+## Copies of each shape of land laid over the shelves; the smallest ones more often.
+const LAND_COPIES := 3
+const LAND_TRIES := 90
 
 
 class _Plan:
@@ -88,17 +136,26 @@ class _Plan:
 
 	## Where pieces stand: [middle, half the footprint].
 	var taken: Array = []
+	## Regions of CALM -> which of HEIGHTS.
+	var calm: Dictionary = {}
+	## 1 or -1: which way the chasm bends.
+	var bend_way := 1.0
 
-	func make(run_seed: int) -> void:
+	func make(run_seed: int, pieces: Array = []) -> void:
 		seed_value = (run_seed ^ SALT) & 0x7FFFFFFF
 		rng.seed = seed_value
 		layout = LevelGenerator.blank(MAP_BLOCKS, RING_BLOCKS)
+		bend_way = 1.0 if rng.randf() < 0.5 else -1.0
 		_place_sites()
 		_choose_heights()
 		_choose_gullies()
 		_carve()
 		_join_shelves()
 		_leave_gullies()
+		for way: Array in CHASM_WAYS:
+			_cut(_mirrored(way[0]), _mirrored(way[1]), way[2], way[3], 5.0)
+		_cut(WEST_WAY[0], WEST_WAY[1], HEIGHTS[0], HEIGHTS[1], 7.0)
+		_lay_land(pieces)
 		_finish(Rect2i(0, 0, layout.samples(), layout.samples()))
 		_repair()
 		# A way filled can leave a smaller cleft beside it: a second and a third look.
@@ -127,6 +184,33 @@ class _Plan:
 		# The landing has a region of its own in the middle.
 		sites[_region_at(Vector2.ZERO)] = Vector2.ZERO
 
+	func _mirrored(p: Vector2) -> Vector2:
+		return Vector2(p.x * bend_way, p.y)
+
+	## The region whose site is nearest to a point.
+	func _nearest(p: Vector2) -> int:
+		var best := 0
+		for k in sites.size():
+			if p.distance_squared_to(sites[k]) < p.distance_squared_to(sites[best]):
+				best = k
+		return best
+
+	## 0 inside the chasm, 1 outside it, its rims as steep as any cliff's.
+	func _chasm(x: float, z: float) -> float:
+		if z > -18.0 or absf(x) > 140.0:
+			return 1.0
+		var p := Vector2(x * bend_way, z)
+		var best := INF
+		for k in CHASM.size() - 1:
+			var a: Vector2 = CHASM[k][0]
+			var ab: Vector2 = CHASM[k + 1][0] - a
+			var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+			best = minf(best, p.distance_to(a + ab * t) - lerpf(CHASM[k][1], CHASM[k + 1][1], t))
+		if best > 6.0:
+			return 1.0
+		best += (LevelNoise.fbm(x, z, 9.0, 2, seed_value + 67) - 0.5) * 4.0
+		return LevelNoise.smooth(-CLIFF * 0.5, CLIFF * 0.5, best)
+
 	func _region_at(p: Vector2) -> int:
 		var i := clampi(floori((p.x - origin) / REGION), 0, cells - 1)
 		var j := clampi(floori((p.y - origin) / REGION), 0, cells - 1)
@@ -149,6 +233,11 @@ class _Plan:
 			heights[k] = HEIGHTS[1]
 		# The boss's site stands high: it is climbed to.
 		heights[_region_at(target)] = HEIGHTS[1 + rng.randi() % 2]
+		for entry: Array in CALM:
+			var k := _nearest(entry[0])
+			if not calm.has(k):
+				calm[k] = entry[1]
+				heights[k] = HEIGHTS[entry[1]]
 
 	func _neighbours(k: int) -> Array[int]:
 		var out: Array[int] = []
@@ -181,7 +270,8 @@ class _Plan:
 				chance += 0.2
 			if pair.x == home or pair.y == home:
 				chance *= 0.5
-			if rng.randf() < chance and pair.x != target and pair.y != target:
+			if rng.randf() < chance and pair.x != target and pair.y != target and not calm.has(pair.x) \
+					and not calm.has(pair.y):
 				gullies[pair] = true
 
 	## Ramps between shelves: every region joined to the others (a spanning tree, small climbs first), and some more.
@@ -226,6 +316,11 @@ class _Plan:
 			run = maxf(run, GULLY_HALF * 2.0 + 12.0)
 		var from := mid - along * run * 0.5
 		var to := mid + along * run * 0.5
+		# A ramp over the chasm near the landing would dam it.
+		for k in 9:
+			var at := from.lerp(to, k / 8.0)
+			if at.y > -100.0 and _chasm(at.x, at.y) < 0.9:
+				return
 		_cut(from, to, _rock_at(from), _rock_at(to), RAMP_HALF + rng.randf_range(0.0, 1.5))
 
 	## A new ramp: the ground along a - b now climbs from ha to hb, and is returned as the samples it changed.
@@ -321,7 +416,7 @@ class _Plan:
 				var x := -half + i
 				var bx := _between(bend_x, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
 				var bz := _between(bend_z, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
-				row[i] = _rock(Vector2(x + bx, z + bz))
+				row[i] = lerpf(FLOOR, _rock(Vector2(x + bx, z + bz)), _chasm(x, z))
 				rock[i] = _between(swell, rough_side, float(i) / ROUGH_GRID, float(j) / ROUGH_GRID) * 0.7
 			rows[j] = row
 			rough_rows[j] = rock
@@ -403,6 +498,19 @@ class _Plan:
 					var w := LevelNoise.smooth(0.0, 16.0, sqrt(dx * dx + dz * dz))
 					h = lerpf(site_height, h, w)
 					flat = minf(flat, w)
+				# What stands round the landing has level ground under it.
+				for pad: Array in PADS:
+					var rect: Rect2 = pad[0]
+					var px := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
+					var pz := maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
+					if px < pad[2] and pz < pad[2]:
+						var w := LevelNoise.smooth(0.0, pad[2], sqrt(px * px + pz * pz))
+						h = lerpf(pad[1], h, w)
+						flat = minf(flat, w)
+				# The chasm cuts through all of that.
+				var open := _chasm(x, z)
+				if open < 1.0:
+					h = lerpf(raw[j * n + i], h, open)
 				h += rough[j * n + i] * flat
 				if past > SINK_FROM:
 					h = lerpf(h, FLOOR, LevelNoise.smooth(SINK_FROM, SINK_FROM + SINK_OVER, past))
@@ -694,68 +802,97 @@ class _Plan:
 					queue.append(v)
 
 
-	## Puts the pieces on level ground, clear of the landing, the boss's site and every ramp.
-	func furnish(pieces: Array) -> void:
-		var by_tag := {}
-		var sorted := pieces.duplicate()
-		sorted.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool: return a.id < b.id)
-		for piece: LevelPieceDef in sorted:
-			for tag: String in piece.tags:
-				if FURNITURE.has(tag):
-					if not by_tag.has(tag):
-						by_tag[tag] = []
-					by_tag[tag].append(piece)
-		var things := RandomNumberGenerator.new()
-		things.seed = seed_value ^ FURNITURE_SALT
-		var map_half := layout.map_half()
-		for tag: String in FURNITURE:
-			if not by_tag.has(tag):
-				continue
-			var list: Array = by_tag[tag]
-			for beyond in 2:
-				for k in int(FURNITURE[tag][beyond]):
-					var piece: LevelPieceDef = list[things.randi() % list.size()]
-					var rot := things.randi() % 4
-					for attempt in TRIES:
-						var reach := map_half - 8.0 if beyond == 0 else layout.outer_half() - DROP_FROM - 6.0
-						var at := Vector2(things.randf_range(-reach, reach), things.randf_range(-reach, reach))
-						if beyond == 1 and maxf(absf(at.x), absf(at.y)) < map_half + 6.0:
-							continue
-						# The great pillar stands on the highest shelves, or nearly.
-						var least := 6.0 if tag == "storm_mother" and attempt < TRIES * 2 / 3 else -INF
-						if _put(piece, at, rot, least, beyond == 1):
-							break
-
-	## Stands `piece` with its middle at `at` if the ground there is level, free and no lower than `least`. `sunk`: the
-	## ground need not be level, the piece stands as deep as the lowest of it (a stack of rock in the sea of cloud).
-	func _put(piece: LevelPieceDef, at: Vector2, rot: int, least: float, sunk: bool = false) -> bool:
-		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
-		var half := Vector2(size) * LevelPieceDef.BLOCK * 0.5
-		var around := maxf(half.x, half.y)
+	## Whether a footprint may carry a shape of land: a flat shelf, clear of everything that must stay as it is.
+	func _land_fits(at: Vector2, half: Vector2) -> bool:
 		var rect := Rect2(at - half, half * 2.0)
-		if rect.intersects(layout.spawn_rect.grow(4.0)) or rect.intersects(layout.target_rect.grow(SITE_MARGIN)):
+		var around := maxf(half.x, half.y)
+		if rect.intersects(layout.spawn_rect.grow(14.0)) or rect.intersects(layout.target_rect.grow(SITE_MARGIN + 6.0)):
 			return false
+		for pad: Array in PADS:
+			if rect.intersects((pad[0] as Rect2).grow(float(pad[2]))):
+				return false
 		for other: Array in taken:
-			if at.distance_to(other[0]) < around + float(other[1]) + APART - 6.0:
+			if at.distance_to(other[0]) < around + float(other[1]):
 				return false
 		for ramp: Array in ramps:
-			if _from_segment(at, ramp[0], ramp[1]) < around + 3.0:
+			if _from_segment(at, ramp[0], ramp[1]) < around + RAMP_HALF:
 				return false
 		var low := INF
 		var high := -INF
-		var steps := ceili(half.x / 2.5)
-		var rows := ceili(half.y / 2.5)
+		var steps := ceili(half.x / 2.5) + 1
+		var rows := ceili(half.y / 2.5) + 1
 		for j in range(-rows, rows + 1):
 			for i in range(-steps, steps + 1):
-				var h := layout.terrain_at(at.x + half.x * i / steps, at.y + half.y * j / rows)
+				var x := at.x + (half.x + 2.5) * i / steps
+				var z := at.y + (half.y + 2.5) * j / rows
+				var h := _rock_at(Vector2(x, z))
 				low = minf(low, h)
 				high = maxf(high, h)
-				if (high - low > EVEN and not sunk):
+				if high - low > 0.3 or _chasm(x, z) < 1.0:
 					return false
-		if low < least:
-			return false
-		taken.append([at, around])
-		var lift := low - 0.05
+		return true
+
+	## Lays the shapes of land over the flat shelves: their heights join the swell of the rock, so that they stay through
+	## every later change of the ground, and their rocks become boxes and placements.
+	func _lay_land(pieces: Array) -> void:
+		var deck: Array = []
+		for piece: LevelPieceDef in pieces:
+			if not piece.tags.has("storm_land"):
+				continue
+			for copy in LAND_COPIES + (1 if piece.size == Vector2i.ONE else 0):
+				deck.append(piece)
+		# The widest first, while there is room.
+		deck.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool:
+			var wide := a.size.x * a.size.y
+			var other := b.size.x * b.size.y
+			return wide > other if wide != other else a.id < b.id)
+		var land := RandomNumberGenerator.new()
+		land.seed = seed_value ^ LAND_SALT
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var laid: Array = []
+		for piece: LevelPieceDef in deck:
+			var rot := land.randi() % 4
+			var turned: Dictionary = piece.rotated(rot)
+			var size: Vector2i = turned["size"]
+			var half := Vector2(size) * LevelPieceDef.BLOCK * 0.5
+			var reach := layout.map_half() - maxf(half.x, half.y) - 2.0
+			var best := Vector2.ZERO
+			var room := -1.0
+			var found := 0
+			for attempt in LAND_TRIES:
+				var at := Vector2(land.randf_range(-reach, reach), land.randf_range(-reach, reach)).round()
+				if not _land_fits(at, half):
+					continue
+				var lonely := INF
+				for other: Vector2 in laid:
+					lonely = minf(lonely, at.distance_to(other))
+				if lonely > room:
+					room = lonely
+					best = at
+				found += 1
+				if found >= 5:
+					break
+			if found == 0:
+				continue
+			laid.append(best)
+			taken.append([best, maxf(half.x, half.y)])
+			var base := _rock_at(best)
+			var heights_of: PackedFloat32Array = turned["heights"]
+			var columns := size.x * 10 + 1
+			var x0 := int(best.x - half.x + outer)
+			var z0 := int(best.y - half.y + outer)
+			for j in size.y * 10 + 1:
+				for i in columns:
+					var h := heights_of[j * columns + i]
+					var k := (z0 + j) * n + x0 + i
+					rough[k] = h + rough[k] * (1.0 - clampf(absf(h) / 0.6, 0.0, 1.0))
+			_place(piece, best, rot, base)
+
+	## The placement of a piece and the boxes of its props, its level ground at `lift`.
+	func _place(piece: LevelPieceDef, at: Vector2, rot: int, lift: float) -> void:
+		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
+		var half := Vector2(size) * LevelPieceDef.BLOCK * 0.5
 		var outer := layout.outer_half()
 		var placement := {"id": piece.id, "cell": Vector2i(floori((at.x - half.x + outer) / LevelPieceDef.BLOCK),
 			floori((at.y - half.y + outer) / LevelPieceDef.BLOCK)), "rot": rot, "size": size,
@@ -768,7 +905,120 @@ class _Plan:
 			if box.size() > 6:
 				placed.append(box[6])
 			layout.boxes.append(placed)
-		return true
+
+	## Puts the pieces on level ground, clear of the landing, the boss's site and every ramp.
+	func furnish(pieces: Array) -> void:
+		var by_tag := {}
+		var by_id := {}
+		var sorted := pieces.duplicate()
+		sorted.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool: return a.id < b.id)
+		for piece: LevelPieceDef in sorted:
+			by_id[piece.id] = piece
+			for tag: String in piece.tags:
+				if FURNITURE.has(tag):
+					if not by_tag.has(tag):
+						by_tag[tag] = []
+					by_tag[tag].append(piece)
+		for entry: Array in LANDMARKS:
+			if not by_id.has(entry[0]):
+				continue
+			var spot := Vector2(entry[1], entry[2])
+			if entry[4]:
+				spot = _mirrored(spot)
+			var piece: LevelPieceDef = by_id[entry[0]]
+			_place(piece, spot, entry[3], layout.terrain_at(spot.x, spot.y) - 0.05)
+			if not piece.boxes.is_empty():
+				taken.append([spot, maxf(piece.size.x, piece.size.y) * LevelPieceDef.BLOCK * 0.5])
+		var things := RandomNumberGenerator.new()
+		things.seed = seed_value ^ FURNITURE_SALT
+		for tag: String in FURNITURE:
+			if not by_tag.has(tag):
+				continue
+			var list: Array = by_tag[tag]
+			for beyond in 2:
+				# Every one of a kind before any comes again.
+				var order := list.duplicate()
+				for k in int(FURNITURE[tag][beyond]):
+					if k % order.size() == 0:
+						for i in range(order.size() - 1, 0, -1):
+							var j := things.randi() % (i + 1)
+							var held: LevelPieceDef = order[i]
+							order[i] = order[j]
+							order[j] = held
+					_furnish_one(order[k % order.size()], tag, beyond == 1, things)
+
+	func _furnish_one(piece: LevelPieceDef, tag: String, beyond: bool, things: RandomNumberGenerator) -> void:
+		var rot := things.randi() % 4
+		var map_half := layout.map_half()
+		var reach := layout.outer_half() - DROP_FROM - 6.0 if beyond else map_half - 8.0
+		var giant := tag.begins_with("storm_giant") or tag == "storm_mother"
+		var wanted: int = 1 if beyond else SPREAD.get(tag, 1)
+		var best := Vector2.INF
+		var room := -1.0
+		var found := 0
+		for attempt in TRIES * (6 if giant or wanted > 1 else 1):
+			var at := Vector2(things.randf_range(-reach, reach), things.randf_range(-reach, reach))
+			if beyond and maxf(absf(at.x), absf(at.y)) < map_half + 6.0:
+				continue
+			# The great pillar stands on the highest shelves, or nearly.
+			var least := 6.0 if tag == "storm_mother" and attempt < TRIES * 4 else -INF
+			if not _fits(piece, at, rot, least, beyond, tag == "storm_floor"):
+				continue
+			var lonely := INF
+			for other: Array in taken:
+				lonely = minf(lonely, at.distance_to(other[0]) - float(other[1]))
+			if lonely > room:
+				room = lonely
+				best = at
+			found += 1
+			if found >= wanted:
+				break
+		if found == 0:
+			return
+		var half := _half(piece, rot)
+		taken.append([best, maxf(half.x, half.y)])
+		_place(piece, best, rot, _lowest(best, half) - 0.05)
+
+	func _half(piece: LevelPieceDef, rot: int) -> Vector2:
+		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
+		return Vector2(size) * LevelPieceDef.BLOCK * 0.5
+
+	func _lowest(at: Vector2, half: Vector2) -> float:
+		var low := INF
+		var steps := ceili(half.x / 2.5)
+		var rows := ceili(half.y / 2.5)
+		for j in range(-rows, rows + 1):
+			for i in range(-steps, steps + 1):
+				low = minf(low, layout.terrain_at(at.x + half.x * i / steps, at.y + half.y * j / rows))
+		return low
+
+	## Whether `piece` may stand with its middle at `at`: the ground there level, free and no lower than `least`. `sunk`:
+	## the ground need not be level, the piece stands as deep as the lowest of it (a stack of rock in the sea of cloud).
+	## `loose`: it has nothing solid and may lie against anything.
+	func _fits(piece: LevelPieceDef, at: Vector2, rot: int, least: float, sunk: bool, loose: bool) -> bool:
+		var half := _half(piece, rot)
+		var around := maxf(half.x, half.y)
+		var rect := Rect2(at - half, half * 2.0)
+		if rect.intersects(layout.spawn_rect.grow(4.0)) or rect.intersects(layout.target_rect.grow(SITE_MARGIN)):
+			return false
+		for other: Array in taken:
+			if not loose and at.distance_to(other[0]) < around + float(other[1]) + APART - 6.0:
+				return false
+		for ramp: Array in ramps:
+			if not loose and _from_segment(at, ramp[0], ramp[1]) < around + 3.0:
+				return false
+		var low := INF
+		var high := -INF
+		var steps := ceili(half.x / 2.5)
+		var rows := ceili(half.y / 2.5)
+		for j in range(-rows, rows + 1):
+			for i in range(-steps, steps + 1):
+				var h := layout.terrain_at(at.x + half.x * i / steps, at.y + half.y * j / rows)
+				low = minf(low, h)
+				high = maxf(high, h)
+				if (high - low > EVEN and not sunk):
+					return false
+		return low >= least
 
 	func _from_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 		return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
@@ -777,6 +1027,6 @@ class _Plan:
 ## PlanetDef.generator.
 static func generate(run_seed: int, pieces: Array, _rules: Dictionary) -> LevelGenerator.Layout:
 	var plan := _Plan.new()
-	plan.make(run_seed)
+	plan.make(run_seed, pieces)
 	plan.furnish(pieces)
 	return plan.layout
