@@ -52,7 +52,7 @@ func _check_registry() -> void:
 	_check("it has a name and a line", [PlanetDef.title_of(_planet), PlanetDef.line_of(_planet) != ""], ["Соляная Пустошь", true])
 	var own := PlanetDef.pieces_of(_planet)
 	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("sw_")), true)
-	_check("... from twelve to twenty five of them", own.size() >= 12 and own.size() <= 25, true)
+	_check("... fifty of them or more (%d)" % own.size(), own.size() >= 50, true)
 	_check("the first planet has none of them",
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("sw_")), false)
 	PlanetDef.current = _planet
@@ -109,7 +109,9 @@ func _check_seed(s: int) -> void:
 			if not covered.has(Vector2i(x, z)):
 				bare += 1
 	var share := float(bare) / (layout.map_blocks * layout.map_blocks)
-	_check(tag + "most of the floor is bare (%.0f %%), but not all of it" % (share * 100.0), share > 0.7 and share < 0.92, true)
+	_check(tag + "more than half of the floor is bare (%.0f %%), but not all of it" % (share * 100.0),
+		share > 0.55 and share < 0.85, true)
+	_check_framed(layout, tag)
 
 	var target := _target(level)
 	_check(tag + "the boss's site and the landing are level",
@@ -131,6 +133,34 @@ func _check_seed(s: int) -> void:
 	_check(tag + "spots for chests are reached (lost %d, at most 1 in 100)" % lost, lost <= SPOTS / 100, true)
 	print("      built in %d ms, %d placements, %d boxes" % [took, layout.placements.size(), layout.boxes.size()])
 	level.free()
+
+
+## The flat is framed: a giant in every quarter of the sky round the landing, every giant once, the dried shore, and
+## the river's bed with brine in it.
+func _check_framed(layout: LevelGenerator.Layout, tag: String) -> void:
+	var quarters := {}
+	var giants := {}
+	var cliffs := 0
+	for pl: Dictionary in layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or piece == null:
+			continue
+		var at := Vector2(pl.center.x, pl.center.z)
+		cliffs += 1 if piece.has_tag("salt_cliff") else 0
+		for t: String in Plan.GIANTS:
+			if not piece.has_tag(t):
+				continue
+			giants[t] = int(giants.get(t, 0)) + 1
+			if at.length() < 170.0:
+				quarters[(1 if at.x > 0.0 else 3) if absf(at.x) > absf(at.y) else (2 if at.y > 0.0 else 0)] = true
+	_check(tag + "a giant in every quarter round the landing", quarters.size(), 4)
+	_check(tag + "no giant twice, five or more of them", [giants.values().all(func(n: int) -> bool: return n == 1),
+		giants.size() >= 5], [true, true])
+	_check(tag + "the cliffs of a dried shore (%d)" % cliffs, cliffs >= 5, true)
+	var wet := 0
+	for w: float in layout.water:
+		wet += 1 if w > LevelGenerator.WATER_NONE else 0
+	_check(tag + "brine lies on the floor", wet > 200, true)
 
 
 ## How far the ground differs in height within `reach` metres of `at`.
