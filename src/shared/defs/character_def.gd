@@ -11,6 +11,11 @@ var desc_key := ""
 var items: Dictionary = {}
 ## Stat id -> what its body has instead of the stat's default, before any items.
 var stats: Dictionary = {}
+## An ordinary body: 100 health 4.0, 5 m/s 7.1, 1 health a second 1.
+const BODY_POWER := 12.1
+## What its body is worth before any items, in units of the balance ruler (docs/balance-units.md): health, pace and
+## healing by itself. What its abilities are worth is theirs (ItemDef.power). Only shown.
+var power := BODY_POWER
 ## How big its body is next to an ordinary one: drawn, collided with, hit and climbing at this size. Its strength stays:
 ## attacks reach as far as anyone's. The "size_pct" stat, World.set_body and the dial multiply on top (Player.growth).
 var size := 1.0
@@ -74,6 +79,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	items = FormerIds.keys(d.get("items", {}))
 	stats = d.get("stats", {})
+	power = float(d.get("power", power))
 	size = clampf(float(d.get("size", size)), 0.25, 4.0)
 	camera = clampf(float(d.get("camera", camera)), 0.0, 30.0)
 	color = d.get("color", color)

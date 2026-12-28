@@ -7,6 +7,14 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "arsenal"
 const COLOR := Color(1.0, 0.42, 0.3)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-1.md.
+const POWER := {
+	"sticky_charge": 1.2, "chest_salute": 1.0, "opening_shot": 0.9, "tripwire": 0.9, "hot_shell": 1.1,
+	"dead_drop": 0.9, "bounty_fuse": 1.1, "siege_rounds": 1.0, "steel_star": 1.0, "shoulder_launcher": 6.0,
+	"salvo_rack": 3.0, "shrapnel_jacket": 3.1, "cluster_charge": 3.1, "sky_battery": 3.0, "field_sentry": 6.2,
+	"magma_lobber": 3.1, "behemoth_barrel": 17.6, "doomsday_clock": 6.1, "swarm_command": 6.0,
+	"rocket_mother": 18.2, "orbital_lens": 18.1, "loyal_drone": 18.2, "slow_star": 6.0
+}
 
 const FIRE := Color(1.0, 0.5, 0.15)
 const STEEL := Color(0.75, 0.8, 0.86)
@@ -89,7 +97,8 @@ static func register(api: ModApi) -> void:
 ## Not for enemies: a rocket that finds a player by itself is no fun to die by.
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 

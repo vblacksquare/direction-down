@@ -8,6 +8,17 @@ extends RefCounted
 ## Cards nobody notices having, and those that are only another card's stat with a bigger number, are in the archive.
 
 const PACK := "base"
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-1.md.
+## The jump implant, the luck cards and the archived ones have none there: counted by the ruler.
+const POWER := {
+	"reflex_booster": 1.0, "leg_servos": 1.0, "power_cell": 1.0, "targeting_module": 1.0, "vitality_gel": 1.0,
+	"armor_plate": 1.0, "heat_sink": 1.0, "tall_boots": 1.0, "combat_stimulant": 3.0, "quick_pulse": 3.0,
+	"weakness_scanner": 3.0, "leech_filter": 3.0, "jump_implant": 1.3, "lucky_chip": 3.0, "clear_head": 6.0,
+	"reaper_optics": 6.0, "executioner_eye": 6.0, "blood_circuit": 6.0, "fate_core": 6.0, "nanobots": 1.0,
+	"insulation": 1.0, "phase_lining": 1.0, "mana_cell": 1.0, "mana_condenser": 1.0, "overload_coil": 2.0,
+	"living_tissue": 3.1, "star_reactor": 4.0, "titan_heart": 7.0, "kinetic_heart": 18.1, "heavy_blood": 18.0,
+	"mirror_nerves": 18.2, "hundred_faces": 18.3
+}
 
 ## The cards that make one stat out of another. Their numbers are ItemDef.values; _link() applies them on the server and
 ## on every client, to enemies as well.
@@ -38,7 +49,7 @@ func register() -> void:
 func _card(id: String, rarity: String, stats: Dictionary, enemy_allowed := true, archived := false,
 		growth: Dictionary = {}) -> void:
 	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "growth": growth, "enemy_allowed": enemy_allowed,
-		"archived": archived})
+		"archived": archived, "power": POWER.get(id, -1.0)})
 
 
 ## Not for enemies: mana, luck and extra jumps do nothing for them, and flat health made for a hero of 100
@@ -88,7 +99,8 @@ func _red() -> void:
 
 ## Not for enemies: what one of them turns into damage can take a third of a hero with one blow.
 func _linked(id: String, stats: Dictionary, values: Dictionary) -> void:
-	api.item({"id": id, "pack": PACK, "rarity": "red", "stats": stats, "values": values, "enemy_allowed": false})
+	api.item({"id": id, "pack": PACK, "rarity": "red", "stats": stats, "values": values, "enemy_allowed": false,
+		"power": POWER.get(id, -1.0)})
 
 
 static func _link(ctx: Dictionary) -> void:

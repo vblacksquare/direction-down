@@ -20,7 +20,7 @@ var hex: StarHex
 func _init(api: ModApi, core: Object, p_ruda: Object, p_hex: Object) -> void:
 	Star.api = api
 	StarFx.register(api)
-	api.rarity({"id": "star", "color": Star.STAR, "weight": 0.0, "pickup_sound": "pickup_yellow", "mark": "star", "announce": true})
+	api.rarity({"id": "star", "power": 0.0, "color": Star.STAR, "weight": 0.0, "pickup_sound": "pickup_yellow", "mark": "star", "announce": true})
 	api.item({"id": SHARD, "rarity": "star", "reforges": true, "boss_drop": 1, "chest_allowed": false, "enemy_allowed": false,
 		"view": StarFx.shard})
 	# A mark of theirs on a body, whatever a variation counts there or means by it.

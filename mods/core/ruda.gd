@@ -134,6 +134,11 @@ const DEFILED_LEVELS := {"magic": [DEFILED_MAGIC, 1.0, "%", 18.0], "defiled_slow
 	"defiled_haste": [0.0, 1.0, "%", 8.0], "defiled_damage": [0.0, 1.0, "%", 8.0]}
 const DEFILED_TIME_LEVELS := [DEFILED_TIME, 0.0, "UNIT_SECONDS"]
 const HOARD_LEVELS := [HOARD, 0.125]
+## What each of her own is worth at its first level (ItemDef.power), and her body (CharacterDef.power):
+## docs/balance-units.md, section 7.
+const POWER := {"ruda_fire": 8.2, "ruda_beam": 9.7, "ruda_levitation": 9.0, "ruda_defilement": 8.7,
+	"ruda_hoard": 0.6, "ruda_field": 9.0, "ruda_sea": 8.0}
+const BODY_POWER := 13.5
 ## What each further copy of the levitation adds. Her speed has to have an end: this much over the first copy, m/s.
 const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.25, "move_speed": 0.35, "flight_climb": 0.0, "armor": 2.0,
 	"max_mana": 6.0}
@@ -201,7 +206,7 @@ func register() -> void:
 	api.animation({"id": "ruda_hurt", "clip": "hurt", "upper": true})
 	_register_abilities()
 	_register_items()
-	api.character({"id": "ruda", "color": FIRE, "model": "models/ruda.glb", "stats": BODY,
+	api.character({"id": "ruda", "power": BODY_POWER, "color": FIRE, "model": "models/ruda.glb", "stats": BODY,
 		"without": ["skill_sprint", "skill_slide", "skill_dash"], "no_growth": ["skill_jump"],
 		"animations": {"hurt": "ruda_hurt", "cast": "ruda_cast", "attack_heavy": "ruda_burst"}, "lean": LEAN, "sway": SWAY,
 		"swings": [CLOAK],
@@ -254,11 +259,12 @@ func _register_items() -> void:
 		"time": SEA_LEVELS.time, "burn": SEA_LEVELS.burn, "slow": SEA_LEVELS.slow, "stacks": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
 	# pack: nobody is told of it, the hoard's icon shows how many there are.
-	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": 1.0, ProjectileWorld.FIELD: FIELD_STEP}})
+	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "power": 0.0,
+		"stats": {"max_mana": 1.0, ProjectileWorld.FIELD: FIELD_STEP}})
 
 
 func _item(id: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true})
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true, "power": POWER[id]})
 	api.item(d)
 
 

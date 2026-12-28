@@ -93,6 +93,11 @@ const SHOT_MANA_MOST := 0.5
 ## Percent of speed each further copy of the grip adds, and how many of them do: the speed has to have an end.
 const PACE_STEP := 7.0
 const PACE_STEPS := 20
+## What each of its own is worth at its first level (ItemDef.power), and its body without the jump
+## (CharacterDef.power): docs/balance-units.md, section 7.
+const POWER := {"hex_guns": 12.0, "hex_rail": 5.6, "hex_mortar": 6.8, "hex_leap": 9.0, "surface_grip": 9.5,
+	"hot_swap": 1.8, "hex_overrun": 9.3}
+const BODY_POWER := 13.5
 
 const STEEL := Color(0.62, 0.76, 0.88)
 const LIGHT := Color(0.55, 0.88, 1.0)
@@ -127,7 +132,7 @@ func register() -> void:
 	looks.register(api)
 	_register_abilities()
 	_register_items()
-	api.character({"id": "hex", "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "camera": CAMERA, "without": ["skill_sprint", "skill_slide", "skill_dash"],
+	api.character({"id": "hex", "power": BODY_POWER, "color": STEEL, "model": MODEL + ".glb", "size": SIZE, "camera": CAMERA, "without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"hex_guns": 1, "hex_rail": 1, "hex_mortar": 1, "hex_leap": 1, "surface_grip": 1, "hot_swap": 1,
 			"hex_overrun": 1},
 		"vfx": {"tracer": "hex_tracer"},
@@ -193,7 +198,7 @@ func _register_items() -> void:
 
 
 func _item(id: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true})
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true, "power": POWER[id]})
 	api.item(d)
 
 

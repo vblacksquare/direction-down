@@ -216,7 +216,8 @@ func _items() -> void:
 	item.call({"id": "guardian_furnace", "enemy_attacks": ["guardian_gaze", "guardian_crown", "guardian_coals",
 		"guardian_quake", "guardian_erupt", "guardian_vault"], "stats": {"attack_speed_pct": 20.0, "move_speed_pct": 30.0}})
 	# What it leaves behind: the one of its items a player ever holds. The clapper of its great bell.
-	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
+	# "power" by the ruler (docs/balance-units.md): 5 tolls a minute of 70 over 7 m.
+	api.item({"id": DROP, "rarity": "yellow", "power": 8.1, "enemy_allowed": false, "chest_allowed": false,
 		"values": {"hits": [12.0, -1.0, ""], "damage": [70.0, 55.0, ""], "radius": [7.0, 1.0, "UNIT_METRES"]}})
 
 

@@ -122,7 +122,8 @@ func _items() -> void:
 	item.call({"id": "salt_loose", "enemy_attacks": ["salt_swing"],
 		"stats": {"attack_speed_pct": 20.0, "move_speed_pct": 25.0}})
 	# What it leaves behind: the one of its items a player ever holds.
-	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
+	# "power" by the ruler (docs/balance-units.md): 7.2 bursts a minute of 30 over 5 m.
+	api.item({"id": DROP, "rarity": "yellow", "power": 4.4, "enemy_allowed": false, "chest_allowed": false,
 		"values": {"chance": [12.0, 4.0, "%"], "damage": [30.0, 30.0, ""], "radius": [5.0, 0.0, "UNIT_METRES"]}})
 
 

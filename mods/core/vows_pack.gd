@@ -6,6 +6,14 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "vows"
 const COLOR := Color("#b08a6a")
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-2.md.
+const POWER := {
+	"vow_weight": 1.0, "vow_fever": 1.0, "vow_road": 1.0, "vow_silence": 1.0, "vow_hunger": 1.1,
+	"vow_distance": 1.1, "vow_closeness": 1.0, "vow_fasting": 1.0, "vow_precision": 0.8, "vow_glass": 3.0,
+	"vow_blood": 3.1, "vow_stillness": 5.9, "vow_open_wound": 3.0, "vow_poverty": 3.0, "vow_prayer": 2.7,
+	"vow_mountain": 5.9, "vow_luck": 6.0, "vow_last_day": 6.0, "vow_storm": 6.0, "vow_hollow": 18.0,
+	"vow_challenge": 18.2, "vow_ecstasy": 17.9, "vow_arena": 18.0
+}
 const RAPTURE := Color(1.0, 0.45, 0.75)
 const WARD := Color(0.35, 0.7, 1.0)
 const DUST := Color(0.9, 0.6, 0.35)
@@ -69,7 +77,7 @@ static func register(api: ModApi) -> void:
 static func _card(api: ModApi, id: String, rarity: String, stats: Dictionary, triggers: Dictionary = {},
 		values: Dictionary = {}, growth: Dictionary = {}, extra: Dictionary = {}) -> void:
 	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "triggers": triggers, "values": values,
-		"growth": growth, "enemy_allowed": false}.merged(extra))
+		"growth": growth, "enemy_allowed": false, "power": POWER.get(id, -1.0)}.merged(extra))
 
 
 static func _spoke(t: ItemTriggers.Trigger) -> void:

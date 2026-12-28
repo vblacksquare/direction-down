@@ -8,6 +8,14 @@ const HarvestPack := preload("harvest_pack.gd")
 
 const PACK := "requiem"
 const COLOR := Color(0.5, 0.78, 1.0)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-2.md.
+const POWER := {
+	"wake_candle": 1.0, "grave_chill": 1.2, "black_ribbon": 1.0, "bone_whistle": 1.0, "ill_inheritance": 0.8,
+	"long_vigil": 1.1, "restless_spirit": 1.1, "soul_jar": 1.1, "mourning_veil": 1.1, "mourners_lyre": 5.9,
+	"sorrow_seal": 3.0, "second_toll": 3.0, "gravediggers_spade": 3.0, "dirge": 3.0, "shroud": 6.0,
+	"tear_vial": 3.1, "open_grave": 6.1, "three_knives": 6.0, "death_mask": 17.8, "borrowed_face": 5.5,
+	"hungry_skulls": 17.9, "reprieve": 18.0, "ferrymans_chain": 17.8
+}
 
 const SOUL := Color(0.55, 0.85, 1.0)
 const COLD := Color(0.5, 0.85, 1.0)
@@ -97,7 +105,8 @@ static func register(api: ModApi) -> void:
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 

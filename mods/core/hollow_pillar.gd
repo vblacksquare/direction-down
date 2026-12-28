@@ -124,7 +124,8 @@ func _items() -> void:
 	item.call({"id": "pillar_letting_go", "enemy_attacks": ["pillar_smash", "pillar_collapse", "pillar_hurl",
 		"pillar_draw"], "stats": {"attack_speed_pct": 15.0, "move_speed_pct": 20.0}})
 	# What it leaves behind: the one of its items a player ever holds.
-	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
+	# "power" by the ruler (docs/balance-units.md): 6 stones a minute of 60 over 3.5 m.
+	api.item({"id": DROP, "rarity": "yellow", "power": 6.6, "enemy_allowed": false, "chest_allowed": false,
 		"values": {"chance": [10.0, 4.0, "%"], "damage": [60.0, 45.0, ""],
 			"radius": [3.5, 0.0, "UNIT_METRES"]}})
 
