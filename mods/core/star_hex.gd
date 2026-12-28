@@ -605,8 +605,8 @@ func _swap() -> void:
 	var drive := {"haste": haste, "speed": Hex.SWAP_SPEED_LEVELS, "time": [Hex.OVERDRIVE_TIME, 0.0, "UNIT_SECONDS"]}
 	Star.passive("hot_swap", "swap_double", {"share": [70.0, 5.0, "%", 130.0], "shot_mana": mana}.merged(drive),
 		{"triggers": {"ability": _swap_double}})
-	# One turret cools the others.
-	Star.passive("hot_swap", "swap_cooling", {"shave": [1.2, 0.075, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.5, "", 8.0]}.merged(drive), {})
+	# One turret cools the others. Its mana is not raised: it is already half of what a shot of the rail costs.
+	Star.passive("hot_swap", "swap_cooling", {"shave": [1.2, 0.075, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.0]}.merged(drive), {})
 	Star.passive("hot_swap", "swap_shield", {"barrier": [16.0, 2.0], "shot_mana": mana}.merged(drive), {})
 	# What is left in the tubes goes after them.
 	Star.passive("hot_swap", "swap_rain", {"count": [4.0, 0.25, "#", 10.0], "damage": [7.0, 0.5], "shot_mana": mana}.merged(drive), {})

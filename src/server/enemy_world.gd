@@ -1301,7 +1301,7 @@ func effect_stacks(i: int, e: int) -> int:
 
 
 ## A mod's own slow, in percent, that is one with the effects' slows: added to them and held by their limit. 0 takes it
-## away.
+## away. One number for each enemy, the last one set: two mods that both slow this way must share it.
 func slow_more(i: int, percent: float) -> void:
 	if percent > 0.0:
 		slowed_more[i] = percent
