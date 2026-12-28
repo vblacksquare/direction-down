@@ -94,8 +94,8 @@ func _check_seed(s: int) -> void:
 				wet += 1
 			z += 4.0
 		x += 4.0
-	_check(tag + "more bog than path, and paths enough (%d %% wet)" % (wet * 100 / total),
-		wet > total * 4 / 10 and wet < total * 75 / 100, true)
+	_check(tag + "bog enough and land enough (%d %% wet)" % (wet * 100 / total),
+		wet > total * 28 / 100 and wet < total * 6 / 10, true)
 	_check(tag + "the bog is never too deep to wade", Land.LEVEL - lowest <= LevelPieceDef.MAX_WADE, true)
 	_check(tag + "the landing is level and dry", _level_and_dry(level, level.spawn_rect.grow(-2.0)), true)
 	_check(tag + "the boss's site is level and dry", _level_and_dry(level, level.target_rect), true)

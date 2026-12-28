@@ -100,9 +100,9 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], r
 
 	var trails := _trails(layout, field, cn, nodes, rng)
 	_groves(layout, field, cn, by_id, rules, run_seed)
-	var relief := _relief(layout, by_id, rules, cn, run_seed)
+	var relief := _relief(layout, by_id, rules, trails, cn, run_seed)
 	var added := _level_pieces(layout, by_id, rules, relief, cn)
-	_carve(layout, field, flat, relief, added, cn, paths, run_seed)
+	_carve(layout, field, flat, relief, added, cn, paths, trails, run_seed)
 	_stand_pieces(layout, by_id, rules, relief, cn)
 	# Only looks: the ground under them already holds (warm_mire_dress.gd draws them, all of a kind at once).
 	var slabs := _slabs(layout, field, relief, cn, paths, rng)
@@ -245,7 +245,7 @@ static func _keep_boxes(field: PackedFloat32Array, cn: int, half: float, layout:
 			var along := (Vector2(rect.size.x, rect.size.y) - Vector2(short, short)) * 0.5
 			_stamp(field, cn, half, c - along, c + along, short * 0.5 - 1.0)
 		elif piece.has_tag("scene") and not piece.has_tag("wm_wet") and not piece.boxes.is_empty():
-			_stamp(field, cn, half, c, c, 5.5)
+			_stamp(field, cn, half, c, c, 3.5)
 
 
 ## The dead wood stands in groves with open water and bank between them: what the generator strewed evenly is taken
@@ -285,8 +285,8 @@ static func _groves(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn
 
 ## The rises of the land on the coarse grid, metres: long banks and domes, one in each quarter round the landing and
 ## more beyond, with low swells between. None near the landing, the boss's site or a great thing.
-static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dictionary, cn: int,
-		run_seed: int) -> PackedFloat32Array:
+static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dictionary, trails: Array[Dictionary],
+		cn: int, run_seed: int) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, "rises"])
 	var half := layout.outer_half()
@@ -325,6 +325,8 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 		if pl.kind == "piece" and _great(by_id.get(pl.id), rules):
 			calm.append(_footprint(pl))
 	var site := layout.target_rect
+	# An ambush lies in open water, and stays there.
+	var open := _ambushes(trails)
 	var rows: Array = []
 	rows.resize(cn)
 	LevelTerrain.each(cn, func(j: int) -> void:
@@ -333,7 +335,7 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 		for i in cn:
 			var x := -half + i * CELL
 			var h := row[i] * (0.7 + 0.6 * LevelNoise.fbm(x, z, 38.0, 2, run_seed + 81))
-			h += maxf(LevelNoise.fbm(x, z, 75.0, 2, run_seed + 83) - 0.5, 0.0) * 7.0
+			h += maxf(LevelNoise.fbm(x, z, 75.0, 2, run_seed + 83) - 0.59, 0.0) * 9.0
 			if h > 0.0:
 				var p := Vector2(x, z)
 				h *= LevelNoise.smooth(LOW_ROUND_LANDING.x, LOW_ROUND_LANDING.y, p.length())
@@ -341,11 +343,24 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 				h *= LevelNoise.smooth(0.0, 24.0, half - maxf(absf(x), absf(z)))
 				for rect in calm:
 					h *= LevelNoise.smooth(1.0, 30.0, p.distance_to(p.clamp(rect.position, rect.end)))
+				for end in open:
+					h *= LevelNoise.smooth(9.0, 30.0, p.distance_to(end))
+				# The foot of a rise hardly lifts anything, so the water lies right up to where the bank begins.
+				h = h * h / (h + 2.2) * 1.18
 			row[i] = h
 		rows[j] = row, true)
 	var out := PackedFloat32Array()
 	for row: PackedFloat32Array in rows:
 		out.append_array(row)
+	return out
+
+
+## Where the false lights end.
+static func _ambushes(trails: Array[Dictionary]) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for trail: Dictionary in trails:
+		if not trail.honest:
+			out.append(trail.path[trail.path.size() - 1])
 	return out
 
 
@@ -392,6 +407,13 @@ static func _level_pieces(layout: LevelGenerator.Layout, by_id: Dictionary, rule
 				var k := j * cn + i
 				relief[k] = lerpf(relief[k], level, weight)
 				added[k] = maxf(added[k], weight)
+	# What was levelled for a piece does not reach the landing or the boss's site.
+	for clear: Rect2 in [layout.spawn_rect, layout.target_rect]:
+		var around := clear.grow(9.0)
+		for j in range(maxi(floori((around.position.y + half) / CELL), 0), mini(ceili((around.end.y + half) / CELL), cn - 1) + 1):
+			for i in range(maxi(floori((around.position.x + half) / CELL), 0), mini(ceili((around.end.x + half) / CELL), cn - 1) + 1):
+				var p := Vector2(-half + i * CELL, -half + j * CELL)
+				relief[j * cn + i] *= LevelNoise.smooth(2.5, 9.0, p.distance_to(p.clamp(clear.position, clear.end)))
 	return added
 
 
@@ -488,6 +510,9 @@ static func _trails(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn
 				continue
 			if field[roundi((p.y + half) / CELL) * cn + roundi((p.x + half) / CELL)] < need:
 				continue
+			if not honest and [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)].any(
+					func(o: Vector2) -> bool: return layout.terrain_at(p.x + o.x, p.y + o.y) > 0.05):
+				continue
 			end = p
 			break
 		if end == Vector2.INF:
@@ -522,7 +547,8 @@ static func _trails(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn
 ## Lowers the ground of every level sample into the bog by the field, raises it again under the crossings, lets the
 ## pieces that are land stand up out of the water, and lays the rises over all of it.
 static func _carve(layout: LevelGenerator.Layout, field: PackedFloat32Array, flat: PackedFloat32Array,
-		relief: PackedFloat32Array, added: PackedFloat32Array, cn: int, paths: Array[Dictionary], run_seed: int) -> void:
+		relief: PackedFloat32Array, added: PackedFloat32Array, cn: int, paths: Array[Dictionary],
+		trails: Array[Dictionary], run_seed: int) -> void:
 	var half := layout.outer_half()
 	var cross := PackedFloat32Array()
 	cross.resize(cn * cn)
@@ -556,6 +582,7 @@ static func _carve(layout: LevelGenerator.Layout, field: PackedFloat32Array, fla
 		bed.append_array(bed_rows[j])
 		hump.append_array(hump_rows[j])
 
+	var ambushes := _ambushes(trails)
 	var n := layout.samples()
 	var ground := layout.terrain
 	var rows: Array = []
@@ -588,7 +615,12 @@ static func _carve(layout: LevelGenerator.Layout, field: PackedFloat32Array, fla
 				var dry := maxf(h, 0.0)
 				var both := lerpf(maxf(dry, rise) + 0.15 * minf(dry, rise), dry + rise,
 					lerpf(lerpf(added[a], added[a + 1], fi), lerpf(added[a + cn], added[a + cn + 1], fi), fj))
-				h = both + minf(h, 0.0) * (1.0 - LevelNoise.smooth(0.0, 1.6, rise))
+				h = both + minf(h, 0.0) * (1.0 - LevelNoise.smooth(0.3, 2.2, rise))
+			# Whatever stands round it, an ambush lies in open water.
+			for end in ambushes:
+				var from := Vector2(i - half, j - half).distance_squared_to(end)
+				if from < 49.0:
+					h = lerpf(minf(h, deep), h, LevelNoise.smooth(3.0, 7.0, sqrt(from)))
 			row[i] = h
 		rows[j] = row, true)
 	var out := PackedFloat32Array()
