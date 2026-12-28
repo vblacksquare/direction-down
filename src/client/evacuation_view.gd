@@ -190,8 +190,37 @@ func camera_from(own: Transform3D, followed: Player) -> Transform3D:
 	if back == Vector3.ZERO:
 		back = Vector3.BACK
 	var eye: Vector3 = state.center + back * VIEW_BACK + Vector3.UP * VIEW_UP
+	if world.level.has_vault():
+		eye = _eye_under_vault(back)
 	var above := Transform3D(Basis.looking_at(state.center + Vector3.UP * 4.0 - eye), eye)
 	return own.interpolate_with(above, smoothstep(0.0, Evacuation.LIFT, _since_departure()))
+
+
+## Under a vault there is no sky to rise into, and from above the rock nothing of the sector is seen: the camera goes
+## as far back and as high as the cave lets it, turning aside from a wall that stands near.
+func _eye_under_vault(back: Vector3) -> Vector3:
+	var level := world.level
+	var center: Vector3 = state.center
+	var way := back
+	var reach := 0.0
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI]:
+		var aside := back.rotated(Vector3.UP, turn)
+		var far := 0.0
+		while far < VIEW_BACK and level.room(center.x + aside.x * (far + 2.0), center.z + aside.z * (far + 2.0)) > 9.0:
+			far += 2.0
+		# A turn has to be well worth it.
+		if far > reach + 6.0:
+			reach = far
+			way = aside
+	var eye := center + way * reach
+	eye.y = level.height_at(eye.x, eye.z) + minf(level.room(eye.x, eye.z) - 2.5, reach * 0.7 + 4.0)
+	# Nor may the rock between stand before what is looked at.
+	var aim := center.y + 4.0
+	for i in range(3, 11):
+		var share := i / 10.0
+		var between := center.lerp(eye, share)
+		eye.y = minf(eye.y, aim + (level.ceiling(between.x, between.z, 1.0) - 1.0 - aim) / share)
+	return eye
 
 
 ## The void fog is everywhere further than this from the zone's centre; INF without fog.
