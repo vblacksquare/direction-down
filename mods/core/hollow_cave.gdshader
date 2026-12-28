@@ -53,9 +53,9 @@ void fragment() {
 	vec4 sy = texture(stone_tex, uy * TILE);
 	vec4 sz = texture(stone_tex, uz * TILE);
 	vec4 s = sx * share.x + sy * share.y + sz * share.z;
-	// The same again, far coarser, so that no tile is seen to repeat.
-	float wide = texture(stone_tex, uy * 0.021).r * share.y + texture(stone_tex, ux * 0.027).r * share.x
-		+ texture(stone_tex, uz * 0.027).r * share.z;
+	// The same again, far coarser, so that no tile is seen to repeat. From one side only: blended by the face, it
+	// would change tone from one triangle to the next.
+	float wide = texture(stone_tex, (uy + vec2(at.y * 0.8)) * 0.024).r;
 
 	float floored = smoothstep(0.6, 0.86, n.y);
 	float overhead = smoothstep(0.2, 0.7, -n.y);
@@ -95,9 +95,9 @@ void fragment() {
 	// It comes through in places: where it does not, the rock is bare.
 	float near = texture(trail, uy / (trail_half * 2.0) + 0.5).r;
 	float patchy = smoothstep(0.58, 0.72, textureLod(stone_tex, (uy + vec2(at.y)) * 0.011, 2.0).r) * veined * near;
-	float lie = wall * 0.3 + overhead * 0.1 + floored * 0.05;
+	float lie = wall * 0.18 + overhead * 0.1 + floored * 0.05;
 	float thread = dot(vec3(vx.r, vy.r, vz.r), share) * lie * patchy;
-	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall + overhead * 0.3 + floored * 0.2) * smoothstep(0.02, 0.4, patchy);
+	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall * 0.55 + overhead * 0.3 + floored * 0.2) * smoothstep(0.02, 0.4, patchy);
 	float along = dot(vec3(vx.g, vy.g, vz.g), share);
 	// One slow beat for the whole cave, running out along each root.
 	float pulse = pow(max(0.5 + 0.5 * cos(6.28318 * (beat - along * 2.0)), 0.0), 3.0);
