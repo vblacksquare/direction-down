@@ -62,12 +62,12 @@ static func _moods(api: ModApi, planet: String) -> void:
 	# The sun is all but gone: the thread of red on the edge of the sky is the last of it, and the snow keeps the pale
 	# of the sky.
 	api.planet_mood({"id": "reach_dusk", "planet": planet, "weather": {"clear": 3.0, "reach_snow": 2.0},
-		"air": {"sun_pitch": -13.0, "sun_color": Color(0.72, 0.72, 0.86), "sun_energy": 1.0, "ambient_energy": 2.1,
-			"fill_energy": 0.35, "fill_color": Color(0.5, 0.6, 0.88), "shadow_opacity": 0.5,
-			"fog_color": Color(0.3, 0.35, 0.47), "mist_color": Color(0.5, 0.56, 0.72),
-			"border_color": Color(0.32, 0.37, 0.5), "sky_zenith": Color(0.09, 0.12, 0.22),
-			"sky_horizon": Color(0.34, 0.37, 0.49), "sky_cloud": Color(0.24, 0.27, 0.39),
-			"sky_glow": Color(0.62, 0.22, 0.22, 0.6), "sky_glow_height": 0.04}})
+		"air": {"sun_pitch": -13.0, "sun_color": Color(0.78, 0.76, 0.84), "sun_energy": 1.0, "ambient_energy": 2.1,
+			"fill_energy": 0.35, "fill_color": Color(0.6, 0.66, 0.82), "shadow_opacity": 0.5,
+			"fog_color": Color(0.33, 0.36, 0.43), "mist_color": Color(0.52, 0.55, 0.64),
+			"border_color": Color(0.35, 0.38, 0.46), "sky_zenith": Color(0.11, 0.13, 0.2),
+			"sky_horizon": Color(0.37, 0.38, 0.45), "sky_cloud": Color(0.26, 0.28, 0.35),
+			"sky_glow": Color(0.62, 0.22, 0.22, 0.6), "sky_glow_height": 0.04, "saturation": 0.62}})
 	# Ice hangs in the air: a pale cold day in which the far things are only shapes.
 	api.planet_mood({"id": "reach_ice_fog", "planet": planet, "weather": {"clear": 1.0, "reach_snow": 3.0},
 		"air": {"sun_pitch": -24.0, "sun_color": Color(0.96, 0.96, 0.98), "sun_energy": 1.2, "ambient_energy": 2.0,
