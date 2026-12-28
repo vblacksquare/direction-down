@@ -54,25 +54,37 @@ func _below(t: Trigger, radius: float) -> Array[Dictionary]:
 func _beam() -> void:
 	var stream := {"weapon": null, "attack": true, "hold": true, "armed": false, "animation": "ruda_channel", "sound": "", "color": BLOOD}
 	# A narrow spray that hits everyone in it.
-	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.2], "range": [12.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]},
-		stream.merged({"mana_cost": 1.8, "use": _beam_scatter}))
+	Star.ability("ruda_beam", "beam_scatter", {"damage": [5.5, 0.2], "range": [12.0, 0.0, "UNIT_METRES"], "cooldown": [0.15, 0.0, "UNIT_SECONDS"]}
+		.merged(_beam_levels(1.8)), stream.merged({"mana_cost": 1.8, "use": _beam_scatter}))
 	# It stays where she leaves it and goes on by itself.
 	Star.ability("ruda_beam", "beam_anchor", {"shot": [3.0, 0.125], "range": [20.0, 0.0, "UNIT_METRES"], "time": [7.0, 0.25, "UNIT_SECONDS", 12.0],
-		"count": [3.0, 0.0], "cooldown": [1.4, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 14.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_anchor}))
+		"count": [3.0, 0.0], "cooldown": [1.4, 0.0, "UNIT_SECONDS"]}.merged(_beam_levels(14.0)),
+		stream.merged({"mana_cost": 14.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_anchor}))
 	# Two arteries turn round her like the hands of a clock.
 	Star.ability("ruda_beam", "beam_orbit", {"damage": [22.0, 0.75], "range": [5.5, 0.0, "UNIT_METRES"], "count": [4.0, 0.0, "#"], "time": [4.0, 0.125, "UNIT_SECONDS", 6.0],
-		"cooldown": [4.0, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 24.0, "animation": "ruda_burst", "sound": "ruda_fire", "use": _beam_orbit}))
+		"cooldown": [4.0, 0.0, "UNIT_SECONDS"]}.merged(_beam_levels(24.0)),
+		stream.merged({"mana_cost": 24.0, "animation": "ruda_burst", "sound": "ruda_fire", "use": _beam_orbit}))
 	# It rains out of nothing where she looks.
 	Star.ability("ruda_beam", "beam_rain", {"damage": [9.0, 0.3], "radius": [3.0, 0.3, "UNIT_METRES", 7.0], "range": [40.0, 0.0, "UNIT_METRES"],
-		"cooldown": [0.25, 0.0, "UNIT_SECONDS"]}, stream.merged({"mana_cost": 3.0, "use": _beam_rain}))
+		"cooldown": [0.25, 0.0, "UNIT_SECONDS"]}.merged(_beam_levels(3.0)), stream.merged({"mana_cost": 3.0, "use": _beam_rain}))
 	# All of it in one thrust through everybody.
-	Star.ability("ruda_beam", "beam_lance", {"damage": [Ruda.BEAM_DAMAGE, 2.0], "range": [45.0, 0.0, "UNIT_METRES"], "cooldown": [0.95, 0.0, "UNIT_SECONDS"]},
-		stream.merged({"mana_cost": 11.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_lance, "impact": {"push": 4.0, "force": "heavy"}}))
+	Star.ability("ruda_beam", "beam_lance", {"damage": [Ruda.BEAM_DAMAGE, 2.0], "range": [45.0, 0.0, "UNIT_METRES"], "cooldown": [0.95, 0.0, "UNIT_SECONDS"]}
+		.merged(_beam_levels(11.0)), stream.merged({"mana_cost": 11.0, "animation": "ruda_cast", "sound": "ruda_fire", "use": _beam_lance,
+		"impact": {"push": 4.0, "force": "heavy"}}))
+
+
+## What levels raise of the beam itself, in its variations too: what a use costs and the share of full mana.
+static func _beam_levels(cost: float) -> Dictionary:
+	# The same part of the cost a level as the beam's own, and the same end.
+	return {"mana_cost": [cost, cost * Ruda.MANA_STEP / Ruda.BEAM_MANA, "", cost * Ruda.MANA_END / Ruda.BEAM_MANA],
+		"mana_share": Ruda.BEAM_LEVELS.mana_share}
 
 
 ## A number of her blood: stronger with all the mana she has, like the beam's own.
 func _blood(t: Trigger, name: String) -> float:
-	return t.value(name) * (0.75 + 0.005 * float(t.world.ref_stats(t.owner).get("max_mana", 50.0)))
+	# The share of it is raised by levels of the beam's variations; the sea's keep the first.
+	var share := t.value("mana_share") if t.item.variant_of == "ruda_beam" else Ruda.BEAM_SHARE
+	return t.value(name) * (0.75 + 0.00025 * share * float(t.world.ref_stats(t.owner).get("max_mana", 50.0)))
 
 
 func _bleed(t: Trigger, body: Dictionary, name: String, proc: float, share := 1.0) -> void:
@@ -153,10 +165,10 @@ func _fire() -> void:
 	Star.ability("ruda_fire", "fire_meteor", {"damage": [30.0, 2.0], "radius": [5.0, 0.5, "UNIT_METRES", 9.0], "power": [40.0, 5.0, "%"],
 		"cooldown": [4.5, -0.1, "UNIT_SECONDS", 2.7]}, {"reach": 45.0, "use": _fire_meteor, "play": _call})
 	# It creeps over the ground from one to the next.
-	Star.ability("ruda_fire", "fire_snake", {"shot": [5.0, 0.3], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [11.0, 0.0, "UNIT_METRES_PER_SECOND"], "power": [25.0, 0.0, "%"],
-		"cooldown": [5.0, 0.0, "UNIT_SECONDS"]}, {"use": _fire_snake, "play": _call})
+	Star.ability("ruda_fire", "fire_snake", {"shot": [5.0, 0.3], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [11.0, 0.0, "UNIT_METRES_PER_SECOND"], "power": [25.0, 2.0, "%"],
+		"cooldown": [5.0, -0.25, "UNIT_SECONDS", 4.0]}, {"use": _fire_snake, "play": _call})
 	# Embers that wait in the ground.
-	Star.ability("ruda_fire", "fire_mines", {"blast": [12.0, 0.75], "radius": [3.0, 0.25, "UNIT_METRES", 5.0], "count": [3.0, 0.17, "#", 6.0], "power": [20.0, 0.0, "%"],
+	Star.ability("ruda_fire", "fire_mines", {"blast": [12.0, 0.75], "radius": [3.0, 0.25, "UNIT_METRES", 5.0], "count": [3.0, 0.25, "#", 6.0], "power": [20.0, 0.0, "%"],
 		"cooldown": [3.75, -0.075, "UNIT_SECONDS", 2.2]}, {"reach": 35.0, "use": _fire_mines, "play": _call})
 	# A ring of fire that goes where she goes.
 	Star.ability("ruda_fire", "fire_shield", {"shot": [2.5, 0.15], "radius": [5.0, 0.75, "UNIT_METRES", 9.0], "time": [4.5, 0.15, "UNIT_SECONDS", 7.0], "barrier": [18.0, 2.0], "power": [10.0, 0.0, "%"],
@@ -361,7 +373,8 @@ func _levitation() -> void:
 	# Never higher than a man, but nobody is faster.
 	Star.passive("ruda_levitation", "lev_ground", {"speed": [55.0, 3.5, "%"], "share": [40.0, 2.5, "%"], "height": [2.0, 0.0, "UNIT_METRES"]},
 		most.merged({"stats": flight.merged({"flight_ceiling": 2.0 - Ruda.BODY.flight_ceiling, "flight_over_land": -1.0, "move_speed_pct": 55.0, "damage_pct": 40.0}),
-			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "flight_over_land": 0.0, "mana_regen": 0.3, "move_speed_pct": 3.5, "damage_pct": 2.5}}))
+			"growth": {"flight": 0.0, "flight_ceiling": 0.0, "flight_over_land": 0.0, "mana_regen": step.mana_regen, "move_speed_pct": 3.5,
+			"damage_pct": 2.5, "armor": step.armor, "max_mana": step.max_mana}}))
 	# On and on without a stop, faster and faster, and whom she passes is cut.
 	Star.passive("ruda_levitation", "lev_wings", {"speed": [50.0, 5.0, "%", 130.0], "damage": [8.0, 1.25]},
 		most.merged({"stats": flight, "growth": step, "triggers": {"tick": _lev_wings}}))
@@ -427,16 +440,22 @@ func _lev_anchor(t: Trigger) -> void:
 # --- Defilement --------------------------------------------------------------
 
 func _defilement() -> void:
+	# The stack itself grows as hers does, only it begins fainter.
+	var magic: Array = Ruda.DEFILED_LEVELS.magic
+	var faint := Ruda.DEFILED_MAGIC * Ruda.STAR_FAINT
+	var stack := Ruda.DEFILED_LEVELS.merged({"magic": [faint, magic[1], "%", magic[3] - Ruda.DEFILED_MAGIC + faint]}, true)
 	# Full to the brim they burst.
-	Star.passive("ruda_defilement", "def_brittle", {"count": [Ruda.DEFILED_STACKS, 0.0], "damage": [90.0, 4.0], "radius": [4.0, 0.375, "UNIT_METRES", 7.0]}, {})
+	Star.passive("ruda_defilement", "def_brittle", {"count": [Ruda.DEFILED_STACKS, 0.0], "damage": [90.0, 4.0], "radius": [4.0, 0.375, "UNIT_METRES", 7.0]}
+		.merged(stack), {})
 	# One blood in all of them: what one feels, all do.
-	Star.passive("ruda_defilement", "def_link", {"share": [100.0, 4.0, "%", 150.0], "radius": [12.0, 0.0, "UNIT_METRES"], "count": [6.0, 0.0]}, {"triggers": {"hit": _link_hit}})
+	Star.passive("ruda_defilement", "def_link", {"share": [100.0, 4.0, "%", 150.0], "radius": [12.0, 0.0, "UNIT_METRES"], "count": [6.0, 0.0]}
+		.merged(stack), {"triggers": {"hit": _link_hit}})
 	# Set on fire, it boils over.
-	Star.passive("ruda_defilement", "def_boil", {"damage": [28.0, 1.75], "delay": [1.5, 0.0, "UNIT_SECONDS"]}, {})
+	Star.passive("ruda_defilement", "def_boil", {"damage": [28.0, 1.75], "delay": [1.5, 0.0, "UNIT_SECONDS"]}.merged(stack), {})
 	# It goes to their heads: they fall on their own.
-	Star.passive("ruda_defilement", "def_rage", {"stacks": [2.0, 0.0], "time": [10.0, 0.5, "UNIT_SECONDS", 15.0], "count": [3.0, 0.0]}, {})
+	Star.passive("ruda_defilement", "def_rage", {"stacks": [2.0, 0.0], "time": [10.0, 0.5, "UNIT_SECONDS", 15.0], "count": [3.0, 0.0]}.merged(stack), {})
 	# Blood wants to be together.
-	Star.passive("ruda_defilement", "def_pull", {"radius": [10.0, 0.0, "UNIT_METRES"], "damage": [50.0, 3.0]}, {})
+	Star.passive("ruda_defilement", "def_pull", {"radius": [10.0, 0.0, "UNIT_METRES"], "damage": [50.0, 3.0]}.merged(stack), {})
 	api.on("effect.apply", _on_effect, 101)
 
 
@@ -503,17 +522,22 @@ func _on_effect(ctx: Dictionary) -> void:
 
 func _hoard() -> void:
 	api.item({"id": "star_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_health": 1.0}})
+	# What her hoard gives besides for a kill, each of them gives too.
+	var kill := Ruda.KILL_LEVELS
 	# Life in place of mana.
-	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.25], "heal": [15.0, 0.0]}, {"triggers": {"kill": _hoard_life}})
+	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.25], "heal": [15.0, kill.kill_heal[1]], "kill_mana": kill.kill_mana},
+		{"triggers": {"kill": _hoard_life}})
 	# Nothing is kept: the next spell takes it all.
-	Star.passive("ruda_hoard", "hoard_spend", {"share": [100.0, 6.0, "%"], "count": [10.0, 0.0]},
+	Star.passive("ruda_hoard", "hoard_spend", {"share": [100.0, 6.0, "%"], "count": [10.0, 0.0]}.merged(kill),
 		{"triggers": {"kill": _hoard_spend, "ability": _spend_spell, "damage_bonus": _spend_bonus}})
 	# What is left of them flies at the next.
-	Star.passive("ruda_hoard", "hoard_shard", {"damage": [28.0, 3.5], "count": [2.0, 0.125, "#", 5.0], "radius": [16.0, 0.0, "UNIT_METRES"]}, {"triggers": {"kill": _hoard_shard}})
+	Star.passive("ruda_hoard", "hoard_shard", {"damage": [28.0, 3.5], "count": [2.0, 0.25, "#", 5.0], "radius": [16.0, 0.0, "UNIT_METRES"]}.merged(kill),
+		{"triggers": {"kill": _hoard_shard}})
 	# They get up again and are hers.
-	Star.passive("ruda_hoard", "hoard_servants", {"chance": [30.0, 1.5, "%", 60.0], "time": [12.0, 0.5, "UNIT_SECONDS", 22.0], "count": [4.0, 0.0]}, {"triggers": {"kill": _hoard_servants}})
+	Star.passive("ruda_hoard", "hoard_servants", {"chance": [30.0, 1.5, "%", 60.0], "time": [12.0, 0.5, "UNIT_SECONDS", 22.0], "count": [4.0, 0.0]}.merged(kill),
+		{"triggers": {"kill": _hoard_servants}})
 	# Blood is worth something.
-	Star.passive("ruda_hoard", "hoard_gold", {"gold": [1.0, 0.1]},
+	Star.passive("ruda_hoard", "hoard_gold", {"gold": [1.0, 0.1]}.merged(kill),
 		{"triggers": {"kill": _hoard_gold}, "gold_values": ["gold"]})
 
 
@@ -521,10 +545,19 @@ static func _was_defiled(t: Trigger) -> bool:
 	return int(t.victim_effects.get("defiled", 0)) > 0
 
 
+## Health and mana back for a defiled kill, as her hoard itself gives with levels.
+static func _fed(t: Trigger) -> void:
+	if t.value("kill_heal") > 0.0:
+		t.heal(t.value("kill_heal"))
+	if t.value("kill_mana") > 0.0:
+		t.world.restore_mana(t.owner, t.value("kill_mana"), t.owner, "ruda_hoard")
+
+
 func _hoard_life(t: Trigger) -> void:
 	var p := CardKit.player(t)
 	if not _was_defiled(t) or p == null:
 		return
+	_fed(t)
 	t.heal(t.value("heal"))
 	var won := float(t.notes().get("won", 0.0)) + t.value("health")
 	# In whole points and together: a horde dies at once.
@@ -537,6 +570,7 @@ func _hoard_life(t: Trigger) -> void:
 func _hoard_spend(t: Trigger) -> void:
 	if not _was_defiled(t):
 		return
+	_fed(t)
 	var have := mini(int(t.notes().get("have", 0)) + 1, int(t.value("count")))
 	t.notes()["have"] = have
 	_show_hoard(t, have)
@@ -562,6 +596,7 @@ func _spend_bonus(t: Trigger) -> float:
 func _hoard_shard(t: Trigger) -> void:
 	if not _was_defiled(t):
 		return
+	_fed(t)
 	for body in CardKit.nearest(t, t.position, t.value("radius"), int(t.value("count"))):
 		t.seek("seeker_soul", t.position, body, 0.45, func(_at: Vector3, now: Dictionary) -> void:
 			if t.world.ref_alive(now):
@@ -570,12 +605,16 @@ func _hoard_shard(t: Trigger) -> void:
 
 func _hoard_servants(t: Trigger) -> void:
 	var def: EnemyDef = Content.enemies.get(t.victim)
-	if _was_defiled(t) and def and def.boss.is_empty() and def.speed > 0.0 and t.times(t.value("chance") / 100.0) > 0:
+	if not _was_defiled(t):
+		return
+	_fed(t)
+	if def and def.boss.is_empty() and def.speed > 0.0 and t.times(t.value("chance") / 100.0) > 0:
 		Star.raise(t, t.victim, Star.ground(t.world, t.position), t.value("time"), int(t.value("count")))
 
 
 func _hoard_gold(t: Trigger) -> void:
 	if _was_defiled(t):
+		_fed(t)
 		t.pay(t.value("gold"), t.position)
 
 
@@ -583,23 +622,35 @@ func _hoard_gold(t: Trigger) -> void:
 
 ## Each keeps the field; its radius is the stat, so that the hoard widens it as ever.
 func _field() -> void:
-	var wide := {"stats": {ProjectileWorld.FIELD: Ruda.FIELD}, "growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL}}
-	var radius := [Ruda.FIELD, Ruda.FIELD_LEVEL, "UNIT_METRES", Ruda.FIELD_END]
+	var levels := Ruda.FIELD_LEVELS
+	var radius: Array = levels.radius
+	var slow: Array = levels.shot_field_slow
+	var less: Array = levels.shot_field_less
+	var wide := {"stats": {ProjectileWorld.FIELD: Ruda.FIELD},
+		"growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: Ruda.SLOW_STEP, ProjectileWorld.FIELD_LESS: Ruda.LESS_STEP},
+		"ends": {ProjectileWorld.FIELD: Ruda.FIELD_END, ProjectileWorld.FIELD_SLOW: Ruda.SLOW_END - Ruda.FIELD_SLOW,
+			ProjectileWorld.FIELD_LESS: Ruda.LESS_END}}
 	# What was meant for her finds the one who sent it.
-	Star.passive("ruda_field", "field_return", {"radius": radius, "delay": [2.0, 0.0, "UNIT_SECONDS"], "damage": [60.0, 4.0]},
-		wide.merged({"triggers": {"tick": _field_return}}))
-	# It holds the enemies rather than their shots.
-	Star.passive("ruda_field", "field_mire", {"radius": radius, "less": [25.0, 0.0, "%"], "slow": [20.0, 0.0, "%"], "damage": [5.0, 0.6]},
-		{"stats": wide.stats.merged({ProjectileWorld.FIELD_SLOW: 25.0 - Ruda.FIELD_SLOW}), "growth": wide.growth.merged({ProjectileWorld.FIELD_SLOW: 0.0}), "triggers": {"tick": _field_mire}})
+	Star.passive("ruda_field", "field_return", {"radius": radius, "delay": [2.0, 0.0, "UNIT_SECONDS"], "damage": [60.0, 4.0],
+		"shot_field_slow": slow, "shot_field_less": less}, wide.merged({"triggers": {"tick": _field_return}}))
+	# It holds the enemies rather than their shots, and those only half as well to begin with.
+	var held := 25.0 - Ruda.FIELD_SLOW
+	Star.passive("ruda_field", "field_mire", {"radius": radius, "shot_field_slow": [25.0, Ruda.SLOW_STEP, "%", Ruda.FIELD_SLOW],
+		"shot_field_less": less, "slow": [20.0, 0.0, "%"], "damage": [5.0, 0.6]},
+		{"stats": wide.stats.merged({ProjectileWorld.FIELD_SLOW: held}), "growth": wide.growth,
+			"ends": wide.ends.merged({ProjectileWorld.FIELD_SLOW: 0.0}, true), "triggers": {"tick": _field_mire}})
 	# Whatever flies into it pays.
-	Star.passive("ruda_field", "field_tithe", {"radius": radius, "mana": [6.0, 0.75], "barrier": [15.0, 1.25]},
-		wide.merged({"triggers": {"tick": _field_tithe}}))
+	Star.passive("ruda_field", "field_tithe", {"radius": radius, "mana": [6.0, 0.75], "barrier": [15.0, 1.25],
+		"shot_field_slow": slow, "shot_field_less": less}, wide.merged({"triggers": {"tick": _field_tithe}}))
 	# The limit: nothing gets any nearer, and it bursts.
-	Star.passive("ruda_field", "field_limit", {"radius": radius, "delay": [7.0, 0.0, "UNIT_SECONDS"], "damage": [30.0, 3.0]},
-		wide.merged({"triggers": {"tick": _field_limit}}))
-	# Small, and next to nothing moves in it.
-	Star.passive("ruda_field", "field_close", {"radius": [5.0, Ruda.FIELD_LEVEL, "UNIT_METRES", 9.0], "slow": [90.0, 0.0, "%"]},
-		{"stats": {ProjectileWorld.FIELD: 5.0, ProjectileWorld.FIELD_SLOW: 90.0 - Ruda.FIELD_SLOW}, "growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: 0.0}})
+	Star.passive("ruda_field", "field_limit", {"radius": radius, "delay": [7.0, 0.0, "UNIT_SECONDS"], "damage": [30.0, 3.0],
+		"shot_field_slow": slow, "shot_field_less": less}, wide.merged({"triggers": {"tick": _field_limit}}))
+	# Small, and next to nothing moves in it: it can be no slower.
+	Star.passive("ruda_field", "field_close", {"radius": [5.0, Ruda.FIELD_LEVEL, "UNIT_METRES", 9.0], "slow": [90.0, 0.0, "%"],
+		"shot_field_less": less},
+		{"stats": {ProjectileWorld.FIELD: 5.0, ProjectileWorld.FIELD_SLOW: 90.0 - Ruda.FIELD_SLOW},
+			"growth": {ProjectileWorld.FIELD: Ruda.FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: 0.0, ProjectileWorld.FIELD_LESS: Ruda.LESS_STEP},
+			"ends": {ProjectileWorld.FIELD: 9.0, ProjectileWorld.FIELD_LESS: Ruda.LESS_END}})
 
 
 static func _wide(t: Trigger) -> float:
