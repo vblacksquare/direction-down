@@ -20,8 +20,8 @@ const SKIN := 0.1
 const HEALTH_SHARE_MAX := 0.9
 ## The power of the difficulty that prices grow by unless an object says otherwise (MapObjectDef.price_difficulty), and
 ## that what containers and camps pay grows by: 0, gold does not lose its value with time, as kill gold does not (rule
-## "kill_gold_exponent"). A price is set for a planet (planet_step) and grows with what a player has bought on it
-## (MapObjectDef.price_growth); what cards name in gold follows the planet's step too (card_gold).
+## "kill_gold_exponent"). A price grows with what a player has bought in the run (growth), what gold is paid with the
+## planet (pay_step); what cards name in gold follows that step too (card_gold).
 const PRICE_POWER := 0.0
 
 ## While spawn() fills the map; ids added or removed that are about to be sent.
@@ -60,12 +60,11 @@ static func price(base: float, difficulty: float, power: float = PRICE_POWER) ->
 
 
 ## A sum a card pays, keeps or asks for, on the planet `world` stands on (without one: the one in this process; with no
-## match: the first): the card's number times the planet's step, so that it is worth the same share of the prices on
-## every planet. Payments and the texts that name them both read it here (Trigger.pay, ItemDef.gold_values).
+## match: the first): the card's number times the pay step, so that it keeps up with what the planet pays. Payments and the texts that name them both read it here (Trigger.pay, ItemDef.gold_values).
 static func card_gold(base: float, world: World = null) -> float:
 	if world == null:
 		world = ModMessages.world
-	var step := world.objects.planet_step() if is_instance_valid(world) and world.objects else 1.0
+	var step := world.objects.pay_step() if is_instance_valid(world) and world.objects else 1.0
 	return snappedf(base * step, 0.1)
 
 
@@ -74,36 +73,37 @@ static func bought_key(def: MapObjectDef) -> String:
 	return def.group if def.group != "" else def.id
 
 
-## How many times its price is for `p`, by what they have bought of its group, or of the one it follows
-## (MapObjectDef.price_growth, price_follows).
+## How many times its price is for `p`, by what they have bought in the run of its group, or of the one it follows
+## (MapObjectDef.price_curve, price_growth, price_follows).
 static func growth(def: MapObjectDef, p: Player) -> float:
-	if p == null or def.price_growth == 0.0:
+	if p == null or not def.price_curve and def.price_growth == 0.0:
 		return 1.0
 	var counted := def.price_follows if def.price_follows != "" else bought_key(def)
-	return maxf(1.0 + def.price_growth * Dials.of("price_growth_scale") * int(p.bought.get(counted, 0)), 0.0)
+	var n := int(p.bought.get(counted, 0))
+	var rise := price_rise(n) if def.price_curve else def.price_growth * n
+	return maxf(1.0 + rise * Dials.of("price_growth_scale"), 0.0)
+
+
+## The share of its first price added to an object with `price_curve` for a player who has bought `n`: a straight part
+## and a bend (rules "price_*").
+static func price_rise(n: int) -> float:
+	return Dials.of("price_step") * n \
+		+ Dials.of("price_bend") * pow(n / Dials.of("price_bend_at"), Dials.of("price_bend_power"))
 
 
 static func def_of(object: Dictionary) -> MapObjectDef:
 	return Content.map_objects.get(object.kind)
 
 
-## How much dearer things are on this planet, the same from landing to leaving: each planet the run has left behind adds
-## the rule "price_per_planet", and from the sixth planet on the whole also grows by a quarter of it a planet, or the
-## income of endless rounds would leave the prices behind. 1 on the first and in modes without a journey, whatever the
-## level counts. The same on both sides.
-func planet_step() -> float:
+## How many times more a planet pays than the first, the same from landing to leaving (rules "gold_pay_step",
+## "gold_pay_bend", "gold_pay_bend_power"). 1 on the first and in modes without a journey, whatever the level counts.
+## The same on both sides.
+func pay_step() -> float:
 	if not GameModeDef.now().journey:
 		return 1.0
 	var behind := maxi(int(world.level_info().get("stage", 0)), 0)
-	var share := Dials.of("price_per_planet")
-	return (1.0 + share * behind) * (1.0 + share / 4.0 * maxi(behind - 4, 0))
-
-
-## The price of `base` gold (or currency) as `def` asks for it here: times the planet's step, or, for an object that
-## grows with the difficulty by its own (price_difficulty), by the difficulty instead.
-func price_here(def: MapObjectDef, base: float) -> int:
-	var step := planet_step() if def.price_difficulty == 0.0 else 1.0
-	return price(base * step, world.difficulty, def.price_difficulty)
+	return 1.0 + Dials.of("gold_pay_step") * behind \
+		+ Dials.of("gold_pay_bend") * pow(behind, Dials.of("gold_pay_bend_power"))
 
 
 ## How far from its middle a player can use the object, metres.
@@ -115,7 +115,8 @@ static func use_range(object: Dictionary) -> float:
 ## The gold (or currency) `object` asks of `p` before hooks; without a player, of one who has bought nothing.
 func cost_of(object: Dictionary, p: Player = null) -> int:
 	var def := def_of(object)
-	return price_here(def, def.cost * pow(def.cost_growth, int(object.get("tries", 0))) * growth(def, p))
+	var base := def.cost * pow(def.cost_growth, int(object.get("tries", 0))) * growth(def, p)
+	return price(base, world.difficulty, def.price_difficulty)
 
 
 ## The share of its current health (0..1) the next try asks of a player.

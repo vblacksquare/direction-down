@@ -54,7 +54,7 @@ const RULES := {
 	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
 	# 1 to its power, see enemy_health_growth), elites, items.
 	"enemy_health_per_difficulty": [1.0, 0.0, 10.0], "enemy_health_difficulty_power": [1.5, 0.1, 5.0],
-	"enemy_damage_per_difficulty": [0.035, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
+	"enemy_damage_per_difficulty": [0.03, 0.0, 10.0], "enemy_damage_difficulty_power": [2.0, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
@@ -89,12 +89,18 @@ const RULES := {
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
-	# Prices are set for a planet: each one a run has left behind adds this share (MapObjects.planet_step); 0: every
-	# planet asks the same (docs/rebalance/pace.md).
-	"price_per_planet": [0.35, 0.0, 10.0],
-	# How much dearer an object gets with every one of its group a player buys on this planet (MapObjectDef.price_growth),
-	# times this; 0: not at all.
+	# A chest's price rises with every chest its buyer has bought in the run (MapObjectDef.price_curve): the first price
+	# times 1 + price_step * n + price_bend * (n / price_bend_at) ^ price_bend_power, a straight part and then a bend
+	# that takes over at about "price_bend_at" chests (docs/rebalance/pace.md).
+	"price_step": [0.05, 0.0, 100.0], "price_bend": [0.7, 0.0, 1000.0],
+	"price_bend_at": [20.0, 1.0, 100000.0], "price_bend_power": [4.0, 1.0, 10.0],
+	# Every such rise, the straight "price_growth" of an object too, times this; 0: prices do not rise.
 	"price_growth_scale": [1.0, 0.0, 100.0],
+	# What kills, containers, camps and altars pay: the plain gold times "gold_pay_start" times the pay step of the
+	# planet, 1 + gold_pay_step * b + gold_pay_bend * b ^ gold_pay_bend_power with b planets left behind
+	# (MapObjects.pay_step). Cards that name gold take the step alone.
+	"gold_pay_start": [0.7, 0.0, 100.0], "gold_pay_step": [0.2, 0.0, 100.0],
+	"gold_pay_bend": [0.3, 0.0, 100.0], "gold_pay_bend_power": [2.5, 1.0, 10.0],
 	# On the way to the next planet leftover gold becomes experience (GoldExchange): what one gold is worth at
 	# the first planet (0: the gold is kept), and the most levels one exchange brings (0: no limit).
 	"gold_to_xp": [0.5, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],

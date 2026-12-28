@@ -21,6 +21,8 @@ func _ready() -> void:
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
+	# The sums checked here are the plain ones.
+	Dials.set_rule("gold_pay_start", 1.0, "console")
 	# Ticked by hand.
 	_world.set_physics_process(false)
 	_player = _world._join_player(1, "Anna", "")

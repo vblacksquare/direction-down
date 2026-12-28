@@ -262,6 +262,7 @@ Ruda has lit, it now takes over one weak stack a hit instead of all five at once
     (Eggshell's copies only shorten its rest); the test that asks for linear growth lets four pass: these three and
     Hungry Moons, whose later copy adds moons and weakens each. Vow of Precision: from the sixth copy on each one takes
     more than it gives.
-18. **Gold on a card** (Dead Coin, Beggar's Crown, Coin Storm, Vow of Poverty) is the first planet's sum, times the step
-    of prices on later ones, so each is worth the same on every planet ([pace.md](pace.md)). Vow of Poverty's sum does
-    not follow the chests the hero has bought: late on a planet, saving for the next chest takes the bonus away.
+18. **Gold on a card** (Dead Coin, Beggar's Crown, Coin Storm, Vow of Poverty) is the first planet's sum, times the
+    planet's pay step, so each keeps its share of the income on every planet. Prices grow faster than pay, so against a
+    chest it is worth less on later ones ([pace.md](pace.md)). Vow of Poverty's sum does not follow the chests the hero
+    has bought: late in a run it is under half of a small chest.

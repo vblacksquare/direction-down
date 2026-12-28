@@ -64,7 +64,7 @@ func _check_death() -> void:
 		[[2, "died"]])
 	var gold := [a.gold, b.gold, c.gold]
 	_world._share_gold(30.0)
-	_check("gold goes to the living only", [a.gold - gold[0], b.gold - gold[1], c.gold - gold[2]], [15.0, 0.0, 15.0])
+	_check("gold goes to the living only", [a.gold - gold[0], b.gold - gold[1], c.gold - gold[2]], [10.5, 0.0, 10.5])
 
 	_check("a spectator sees the world around the lowest id at first", _world.spectators.viewpoint(b), a)
 	_world.spectators.watch(b, 3)

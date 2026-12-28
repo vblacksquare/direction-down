@@ -632,9 +632,9 @@ numbers, has its damage raised less often.
 
 ## Chests dearer with each one bought, 26 December 2026
 
-**Superseded** by [the pace of a run](rebalance/pace.md), 27 and 28 December: a price is set for a planet, 35% higher
-with each one left behind, a chest adds 12% for each one bought on it (the terminal and the altar of chance 4.4%), and
-neither prices nor what is paid follow the difficulty. What follows is as it was on 26 December.
+**Superseded** by [the pace of a run](rebalance/pace.md), 27 and 28 December: a price rises along a curve with what its
+buyer has bought in the run (× (1 + 0.05 n + 0.7 (n / 20)^4)), pay climbs a curve over the planets (× 0.7 on the first,
+11.4 times that on the fifth) and neither follows the difficulty. What follows is as it was on 26 December.
 
 A chest's price became `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
 `base × difficulty^1.25`. Bases stayed (25, 50, 100). Terminals, exchangers, altars and what containers pay kept
@@ -674,7 +674,7 @@ The first chest of a run costs what it did, the tenth at the same difficulty 1.4
 ## Leftover gold becomes experience, 26 December 2026
 
 **Superseded on 28 December** by [the pace of a run](rebalance/pace.md): the purse is divided by the planet's step of
-prices, not by the difficulty, and the rate is 0.5. What follows is as it was on 26 December.
+pay, not by the difficulty, and the rate is 0.5. What follows is as it was on 26 December.
 
 As the party leaves a planet for the next one, each purse is emptied into its owner's experience: `gold ÷ difficulty ×
 gold_to_xp (0.3)`, at most `gold_xp_levels` (3) levels. Dividing by the difficulty (`difficulty^kill_gold_exponent`, as

@@ -159,7 +159,7 @@ class Trigger:
 				out.append({"kind": "player", "id": p.peer_id})
 		return out
 
-	## Gives the owner (a player) `gold` gold of the first planet, on later ones as much more as prices are
+	## Gives the owner (a player) `gold` gold of the first planet, on later ones as much more as the pay step is
 	## (MapObjects.card_gold); the dial "gold" does not touch it. `from`: where it is seen to come from, if it is to be
 	## seen.
 	func pay(gold: float, from: Vector3 = Vector3.INF) -> void:

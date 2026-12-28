@@ -250,9 +250,6 @@ func restore(save: Dictionary) -> void:
 	world.director.alarms.raised.assign(save.alarms)
 	for pname: String in save.players:
 		var state: Dictionary = save.players[pname].duplicate(true)
-		# The run goes on from an arrival, where nothing is bought yet; a save from before prices were set for a planet
-		# holds the count of the whole run.
-		state.bought = {}
 		state.merge({"position": world.level.player_spawn_point(world.rng), "velocity": Vector3.ZERO, "yaw": 0.0,
 			"pitch": 0.0, "motor": PlayerMotor.new_state()})
 		world.saved_players[pname] = state
