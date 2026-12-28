@@ -429,6 +429,9 @@ func _bind(world: World, target: Dictionary, clean: bool, each: Array) -> void:
 	for i in BOUND.size():
 		if each[i] > 0.0:
 			stats[BOUND[i]] = -each[i] * stacks
+	# The effect slows by itself and multiplies with the stat: the stat is what is missing for the two to add up.
+	if each[0] > 0.0:
+		stats[BOUND[0]] /= 1.0 - DEFILED_SLOW * stacks / 100.0
 	world.set_modifier(target, BOUND_BY, stats)
 
 
@@ -446,38 +449,48 @@ func _on_kill(ctx: Dictionary) -> void:
 		return
 	var world: World = ctx.world
 	var burnt: bool = ctx.tags.get("effect", "") == "burn" or ctx.tags.get("source", "") == "ruda_fire"
-	if not burnt or world.ref_stacks(ctx.attacker, "ruda_hoard") == 0 \
+	var held := world.ref_variation(ctx.attacker, "ruda_hoard")
+	if not burnt or held == "" \
 			or Effects.stacks(world, {"kind": "enemy", "id": ctx.enemy}, "defiled") == 0:
 		return
 	var peer: int = ctx.attacker.id
 	var key := [world.get_instance_id(), peer]
 	_won[key] = int(_won.get(key, 0)) + 1
-	if _won[key] <= HOARD_SEEN:
+	if _won[key] <= HOARD_SEEN and held == "ruda_hoard":
 		world.push_event(["vfx", "ruda_hoard", world.enemies.center_of(ctx.enemy), {"peer": peer}])
 	if _won[key] == 1:
 		world.after(HOARD_EVERY, func() -> void:
 			var won := int(_won.get(key, 0))
 			_won.erase(key)
 			var p: Player = world.players.get(peer)
-			var level := p.item_level("ruda_hoard", "mana") if p else 0
-			if won <= 0 or level <= 0:
+			var id := p.variation_of("ruda_hoard") if p else ""
+			if won <= 0 or id == "":
+				return
+			# What a dead star has made of the hoard feeds her all the same.
+			var hoard: ItemDef = Content.items[id]
+			_feed(world, p, hoard, won)
+			if id != "ruda_hoard":
 				return
 			# In whole points of mana: what is left of one goes into the next.
-			var hoard: ItemDef = Content.items.ruda_hoard
-			var mana := won * hoard.value("mana", level) + float(_left.get(key, 0.0))
+			var mana := won * hoard.value("mana", p.item_level(id, "mana")) + float(_left.get(key, 0.0))
 			var whole := floori(mana + 0.001)
 			_left[key] = mana - whole
 			world.give_item(p, "ruda_hoarded", whole)
-			# Health and mana back for the same kills; a plain heal, not lifesteal.
-			var me := {"kind": "player", "id": peer}
-			var heal := won * hoard.value("kill_heal", p.item_level("ruda_hoard", "kill_heal"))
-			var back := won * hoard.value("kill_mana", p.item_level("ruda_hoard", "kill_mana"))
-			if p.alive and heal > 0.0:
-				world.ref_heal(me, heal, me)
-			if p.alive and back > 0.0:
-				world.restore_mana(me, back, me, "ruda_hoard")
 			api.count(peer, "core:ruda_hoard", whole)
 			world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": float(whole), "important": true}]))
+
+
+## Health and mana back for so many kills the hoard counts; a plain heal, not lifesteal.
+func _feed(world: World, p: Player, hoard: ItemDef, won: int) -> void:
+	if not p.alive:
+		return
+	var me := {"kind": "player", "id": p.peer_id}
+	var heal := won * hoard.value("kill_heal", p.item_level(hoard.id, "kill_heal"))
+	var back := won * hoard.value("kill_mana", p.item_level(hoard.id, "kill_mana"))
+	if heal > 0.0:
+		world.ref_heal(me, heal, me)
+	if back > 0.0:
+		world.restore_mana(me, back, me, "ruda_hoard")
 
 
 ## How much more mana she has now, for her alone.
