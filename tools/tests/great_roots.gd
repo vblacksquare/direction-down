@@ -150,8 +150,8 @@ func _check_device() -> void:
 	p.position = hoard[0].pos
 	_world.objects.use(p, hoard[0])
 	var rewards: Array = _world.pickups.list.values().slice(thrown)
-	_check("the hoard holds a sure reward for each player", rewards.map(func(d: Dictionary) -> String:
-		return Content.items[d.item].rarity), ["red", "red"])
+	_check("the hoard holds a sure reward for each player", [rewards.size(), rewards.all(func(d: Dictionary) -> bool:
+		return Content.items[d.item].rarity in ["epic", "red"])], [2, true])
 	var journal := _world.stats.journal
 	journal._pending.clear()
 	p.position = stele[0].pos

@@ -57,12 +57,12 @@ func _check_table() -> void:
 		p.bought = {"chest": bought}
 		return ["chest_small", "chest_large", "chest_rare"].map(func(kind: String) -> int:
 			return _world.objects.cost_of({"kind": kind}, p))
-	_check("the first chest of a run costs what it did", prices.call(1.0, 0), [25, 50, 100])
-	_check("the tenth", prices.call(1.0, 9), [34, 68, 136])
-	_check("the thirtieth", prices.call(1.0, 29), [54, 108, 216])
-	_check("the difficulty counts in full", prices.call(4.0, 0), [100, 200, 400])
-	_check("... and both together", prices.call(4.0, 60), [340, 680, 1360])
-	_check("the altar of chance follows the chests at half their pace",
+	_check("the first chest of a run costs what it did", prices.call(1.0, 0), [25, 90, 200])
+	_check("the tenth", prices.call(1.0, 9), [35, 126, 281])
+	_check("the thirtieth", prices.call(1.0, 29), [58, 207, 461])
+	_check("the difficulty counts in full", prices.call(4.0, 0), [100, 360, 800])
+	_check("... and both together", prices.call(4.0, 60), [370, 1332, 2960])
+	_check("the altar of chance follows the chests at its own pace",
 		_world.objects.cost_of({"kind": "altar_chance", "tries": 0}, p), 106)
 	_check("without a player, the price of the first", _world.objects.cost_of({"kind": "chest_small"}), 100)
 	_world.difficulty = 1.0
@@ -135,7 +135,7 @@ func _check_saved() -> void:
 	var state := p.save_state()
 	var back := _player(2)
 	back.restore_state(state)
-	_check("who comes back keeps the count", [back.bought, _world.objects.cost_of({"kind": "chest_small"}, back)], [{"chest": 7}, 32])
+	_check("who comes back keeps the count", [back.bought, _world.objects.cost_of({"kind": "chest_small"}, back)], [{"chest": 7}, 33])
 	var entry := RunKeeper.player_entry(state)
 	var r := RunSave.Reader.new()
 	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(entry)))
@@ -187,7 +187,7 @@ func _check_network() -> void:
 	var chest := func(world: World, peer_id: int) -> int:
 		return world.objects.price_of(world.players[peer_id], {"kind": "chest_small"}).price
 	await _until(func() -> bool: return not mirror.players[99].bought.is_empty())
-	_check("a late joiner sees the price of one who was here, as a spectator would", [chest.call(mirror, 99), chest.call(host, 99)], [29, 29])
+	_check("a late joiner sees the price of one who was here, as a spectator would", [chest.call(mirror, 99), chest.call(host, 99)], [30, 30])
 	_check("and their own", [chest.call(mirror, joined.peer_id), mirror.local_player.bought], [25, {}])
 	joined.gold = 500.0
 	var own := _object("chest_small", 10)

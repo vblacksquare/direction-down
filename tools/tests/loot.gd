@@ -60,39 +60,40 @@ func _run() -> void:
 
 
 func _check_definitions() -> void:
-	var want := {"chest_small": [25, 70.0, "small"], "chest_large": [50, 22.0, "large"], "chest_rare": [100, 8.0, "rare"]}
+	var want := {"chest_small": [25, 85.0, "small"], "chest_large": [90, 11.0, "large"], "chest_rare": [200, 4.0, "rare"]}
 	for id: String in want:
 		var def: MapObjectDef = Content.map_objects[id]
 		_check("%s: price, weight, tier" % id, [MapObjects.price(def.cost, 1.0), def.weight, def.roll_tier], want[id])
 		for d: float in [1.7, 3.4]:
-			var mult: float = {"small": 1.0, "large": 2.0, "rare": 4.0}[def.roll_tier]
-			_check("%s: price at difficulty %s" % [id, d], MapObjects.price(def.cost, d), roundi(25.0 * mult * d))
+			var base: float = {"small": 25.0, "large": 90.0, "rare": 200.0}[def.roll_tier]
+			_check("%s: price at difficulty %s" % [id, d], MapObjects.price(def.cost, d), roundi(base * d))
 	_check("chest rarities", [Content.map_objects.chest_small.rarities, Content.map_objects.chest_large.rarities,
-		Content.map_objects.chest_rare.rarities], [{"white": 80.0, "green": 14.0, "epic": 16.0 / 3.0, "red": 2.0 / 3.0},
-		{"green": 65.0, "epic": 85.0 / 3.0, "red": 20.0 / 3.0}, {"epic": 200.0 / 3.0, "red": 100.0 / 3.0}])
+		Content.map_objects.chest_rare.rarities], [{"white": 263.0 / 3.0, "green": 28.0 / 3.0, "epic": 8.0 / 3.0, "red": 1.0 / 3.0},
+		{"green": 68.0, "epic": 26.0, "red": 6.0}, {"epic": 200.0 / 3.0, "red": 100.0 / 3.0}])
 	_check_red_shares()
 	_check("36 chests", Content.map_object_groups.chest.count, 36)
 
 
-## A legendary card falls three times as seldom as it did (the shares of red before epic came: 2, 20, 100, ...).
+## The share of legendary cards in every source, in per cent (docs/rebalance/rarity.md).
 func _check_red_shares() -> void:
-	var old := {"chest_small": 2.0, "chest_large": 20.0, "chest_rare": 100.0, "altar_blood": 2.0, "altar_chance": 4.0,
-		"altar_challenge": 20.0, "nest_cache": 3.0, "outpost_cache": 25.0, "key_cache": 7.0}
+	var want := {"chest_small": 1.0 / 3.0, "chest_large": 6.0, "chest_rare": 100.0 / 3.0, "altar_blood": 1.0 / 3.0,
+		"altar_chance": 2.0 / 3.0, "altar_challenge": 10.0 / 3.0, "nest_cache": 0.5, "outpost_cache": 25.0 / 6.0,
+		"key_cache": 7.0 / 6.0}
 	var wrong: Array = []
-	for id: String in old:
+	for id: String in want:
 		var shares: Dictionary = (Content.map_objects[id] as MapObjectDef).rarities
-		if not is_equal_approx(_red_share(shares), old[id] / 3.0):
+		if not is_equal_approx(_red_share(shares), want[id]):
 			wrong.append([id, _red_share(shares)])
 	var terminal: Dictionary = (Content.map_objects.terminal as MapObjectDef).params.rarities
-	if not is_equal_approx(_red_share(terminal), 5.0 / 3.0):
+	if not is_equal_approx(_red_share(terminal), 5.0 / 6.0):
 		wrong.append(["terminal", _red_share(terminal)])
 	var relics: GDScript = load("res://mods/core/relics_pack.gd")
-	if not is_equal_approx(_red_share(relics.PARCEL_ODDS), 5.0 / 3.0):
+	if not is_equal_approx(_red_share(relics.PARCEL_ODDS), 5.0 / 6.0):
 		wrong.append(["parcel", _red_share(relics.PARCEL_ODDS)])
-	_check("red is a third of what it was, from every source", wrong, [])
+	_check("red as rare as decided, from every source", wrong, [])
 	var weights: Array = ["white", "green", "epic", "red"].map(func(id: String) -> float:
 		return (Content.rarities[id] as RarityDef).weight)
-	_check("... and by the rarities' own weights", weights, [80.0, 14.0, 16.0 / 3.0, 2.0 / 3.0])
+	_check("... and by the rarities' own weights", weights, [263.0 / 3.0, 28.0 / 3.0, 8.0 / 3.0, 1.0 / 3.0])
 	_check("a bloom goes up one rarity at a time", relics.BLOOMS,
 		{"white": "green", "green": "epic", "epic": "red"})
 
@@ -153,7 +154,7 @@ func _check_chests() -> void:
 	Hooks.on("chest.roll", forced)
 	_object("chest_rare", Vector3(0.0, 0.0, -1.0))
 	# One chest is bought already, so the rare one asks more than its first price.
-	a.gold = 200.0
+	a.gold = 210.0
 	_world.player_interact(a)
 	_take_landed(a)
 	_check("chest.roll can force the item", a.items.get("blood_circuit", 0) > 0, true)

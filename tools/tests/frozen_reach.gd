@@ -188,16 +188,16 @@ func _check_chest() -> void:
 	_check("a hero's breath is seen, one cloud at a time", _world.get_child_count() - before, 1)
 	var pickups := _world.pickups.list.size()
 	_world.objects.use(p, chest)
-	_check("one hero alone opens it in time and gets a legendary item", [chest.used, _world.pickups.list.size() - pickups,
-		(Content.items[_world.pickups.list.values()[-1].item] as ItemDef).rarity], [true, 1, "red"])
+	_check("one hero alone opens it in time and gets a legendary or an epic item", [chest.used, _world.pickups.list.size() - pickups,
+		(Content.items[_world.pickups.list.values()[-1].item] as ItemDef).rarity in ["epic", "red"]], [true, 1, true])
 
 	# The same planet again, come to too late.
 	_world.objects.spawn()
 	chest = _object(Chest.CHEST)[0]
 	_at(1000.0)
 	_at(1000.0 + Chest.SPAN + 1.0)
-	_check("late, it has frozen over, with a legendary item inside", [chest.state.get("frozen"),
-		(Content.items[chest.state.item] as ItemDef).rarity, _world.objects.last_note[1]], [true, "red", "FROST_CHEST_FROZE"])
+	_check("late, it has frozen over, with a legendary or an epic item inside", [chest.state.get("frozen"),
+		(Content.items[chest.state.item] as ItemDef).rarity in ["epic", "red"], _world.objects.last_note[1]], [true, true, "FROST_CHEST_FROZE"])
 	_check("... named by the key's line", str(hint.call(_world, p, chest)).contains(
 		Describe.label(Content.items[chest.state.item].name_key, chest.state.item)), true)
 	var had := [_world.pickups.list.size(), p.items.duplicate()]

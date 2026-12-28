@@ -148,7 +148,7 @@ func _check_challenge() -> void:
 	var a := _player(1, Vector3(0.0, 0.1, 0.0))
 	var altar := _object("altar_challenge", Vector3(0.0, 0.0, -1.5))
 	var hint := InteractHint.text(_world, a)
-	_check("the hint tells the guards and the reward", [hint.contains("(3, один из них элитный)"), hint.contains("7%")], [true, true])
+	_check("the hint tells the guards and the reward", [hint.contains("(3, один из них элитный)"), hint.contains("3%")], [true, true])
 	var b := _player(2, Vector3(1.0, 0.1, 0.0))
 	var dead := _player(3, Vector3(30.0, 0.1, 0.0))
 	dead.alive = false
