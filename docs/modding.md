@@ -2297,6 +2297,7 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 - A number of `values` that begins at 0 can have a sentence of its own after the description, shown once a level has
   raised it: `ITEM_<ID>_WITH_<NAME>`, else that of the item it is a variation of, else `WITH_<NAME>`, with the same
   `{name}` marks as the description. A fact of an ability with an upgrade of its name is left out while it is 0.
+- A number that levels bring down to 0 may change the whole description: `ITEM_<ID>_DESC_NO_<NAME>` takes its place.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
   The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,
@@ -4781,7 +4782,9 @@ rules has none, its card shows the description instead.
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
 id counts. `land` (a modifier's, since API 1.30) makes the land rougher where the planet has the
-[relief](level-blocks.md#relief-levelrelief) of the run: `{"rise": 2.0, "often": 1.5}` is twice as high and half as often again. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
+[relief](level-blocks.md#relief-levelrelief) of the run: `{"rise": 2.0, "often": 1.5}` is twice as high and half as often again.
+A modifier's `no_growth` (since API 1.32) lists inborn items whose levels are not offered in such a run, like a
+character's `no_growth`. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
 a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.

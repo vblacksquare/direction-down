@@ -806,13 +806,15 @@ func _ghostly(world: World, source: Dictionary, name: String) -> float:
 func _pile(world: World, source: Dictionary, target: Dictionary, id: String, stacks: int, most: int, time: float,
 		power: float) -> void:
 	var have := Effects.stacks(world, target, id)
+	# What is refreshed goes past apply(), so it is cut down here as an application is.
+	var lasts := Effects.lasting(world, target, id, time)
 	if most > have:
 		Effects.apply(world, source, target, id, time, power, mini(stacks, most - have), "ghostliness")
 	elif have > 0 and target.kind == "enemy":
 		# No stack more, but a stronger hand still raises the whole pile (Effects.piled).
-		world.enemies.add_effect(target.id, Effects.index_of(id), time, 0, power, world.encode_ref(source))
+		world.enemies.add_effect(target.id, Effects.index_of(id), lasts, 0, power, world.encode_ref(source))
 	else:
-		Effects.prolong(world, target, id, time)
+		Effects.prolong(world, target, id, lasts)
 
 
 # --- Levels that work beside an ability ----------------------------------------
@@ -825,7 +827,13 @@ func _on_ability_used(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var shield := def.at("dash_shield", world.ref_level(ctx.caster, def.id, "dash_shield"), 0.0)
 	if shield > 0.0:
-		Barriers.add(world, ctx.caster, shield, "any", InnatePack.DASH_SHIELD_TIME)
+		# One dash's shield and no more: the next fills it up and starts its time again.
+		var room := shield - Barriers.amount(world, ctx.caster, "any")
+		var p: Player = world.players.get(ctx.caster.id)
+		if room > 0.0:
+			Barriers.add(world, ctx.caster, room, "any", InnatePack.DASH_SHIELD_TIME)
+		elif p:
+			p.barrier_time[Barriers.ANY] = maxf(p.barrier_time[Barriers.ANY], InnatePack.DASH_SHIELD_TIME)
 	var want := roundi(def.at("dash_speed", world.ref_level(ctx.caster, def.id, "dash_speed"), 0.0) / InnatePack.DASH_HASTE_STEP)
 	if want > 0:
 		var more := want - Effects.stacks(world, ctx.caster, "dash_haste")

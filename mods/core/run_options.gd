@@ -55,7 +55,7 @@ func register() -> void:
 		"dials": {"spawn_rate": 2.0, "enemy_damage": 1.5, "enemy_health": 1.3, "difficulty_growth": 1.35},
 		"rules": {"revive_health": 0.3}})
 
-	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0},
+	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0}, "no_growth": ["skill_jump"],
 		"hooks": {"stats.compute": _no_jump, "run.tick": _unstick}})
 	api.enemy_attack({"id": "volatile_burst", "shape": "circle", "radius": BURST_RADIUS, "damage": BURST_DAMAGE,
 		"windup": BURST_WINDUP, "recover": 0.0, "knock": 6.0, "knock_up": 4.0})

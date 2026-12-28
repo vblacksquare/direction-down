@@ -651,7 +651,10 @@ static func _again(t: Trigger, body: Dictionary, seconds: float) -> bool:
 ## What levels add to the damage the marked take.
 func _marked_blow(t: Trigger) -> float:
 	var share := t.value("share") / 100.0
-	return share if share > 0.0 and Effects.stacks(t.world, t.target, "star_mark") > 0 else 0.0
+	# The working's own blow (doom's blast) is the number its text tells: no share on top of it.
+	if share <= 0.0 or t.source == t.item.id:
+		return 0.0
+	return share if Effects.stacks(t.world, t.target, "star_mark") > 0 else 0.0
 
 
 func _leak_hit(t: Trigger) -> void:

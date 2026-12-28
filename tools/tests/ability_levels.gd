@@ -461,7 +461,7 @@ func _check_words() -> void:
 		"Время полного заряда" in spear, "Мана за попадание" in spear], [true, true, true, true])
 	_check("... with the damage bonus of who took it", said.call("spear", {"damage_pct": 50.0}).begins_with("Урон 90 → 94.5"), true)
 	_check("... a passive", said.call("ghost_tide"),
-		"Мана 0 → 10 · Бонус скорости 25 → 35% · Бонус скорости атаки 25 → 32.5% · Шанс крита 30 → 37.5% · Мана, нужная для бонуса 30 → 22.5%")
+		"Максимум маны 0 → 10 · Бонус скорости 25 → 35% · Бонус скорости атаки 25 → 32.5% · Шанс крита 30 → 37.5% · Мана, нужная для бонуса 30 → 22.5%")
 	_check("... a movement skill", said.call("skill_jump"), "Высота прыжка 1.5 → 2.1 м · Скорость в воздухе 0 → 17.5%")
 	_check("... its own numbers", said.call("ghostliness"),
 		"Снижение физической защиты 10 → 11.5% · Снижение магической защиты 0 → 1.5% · Замедление за заряд 0 → 2%")

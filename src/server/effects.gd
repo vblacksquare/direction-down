@@ -62,9 +62,7 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	Hooks.emit("effect.apply", ctx)
 	if ctx.cancel:
 		return false
-	var time := float(ctx.duration)
-	if def.control:
-		time *= 1.0 - float(world.ref_stats(target).get("control_resist", 0.0)) / 100.0
+	var time := lasting(world, target, id, float(ctx.duration))
 	if time < 0.05 or int(ctx.stacks) <= 0:
 		return false
 	if target.kind == "player":
@@ -77,6 +75,14 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 		world.enemies.add_effect(target.id, e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source))
 	world.counters.effects[id] = int(world.counters.effects.get(id, 0)) + 1
 	return true
+
+
+## How long `duration` seconds of an effect last on that body: control is cut by its "control_resist".
+static func lasting(world: World, target: Dictionary, id: String, duration: float) -> float:
+	var e := index_of(id)
+	if e >= 0 and _defs[e].control:
+		return duration * (1.0 - float(world.ref_stats(target).get("control_resist", 0.0)) / 100.0)
+	return duration
 
 
 ## The strength summed over a pile of stacks after `stacks` more of `power` each: it had `had` of them with `sum` between

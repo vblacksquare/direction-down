@@ -152,7 +152,7 @@ static func item_stats(def: ItemDef, stacks: int, by: Dictionary = {}) -> Packed
 	for stat_id: String in def.plain_stats():
 		var stat: StatDef = Content.stats.get(stat_id)
 		var at := int(by.get(stat_id, stacks))
-		var given := def.gain(stat_id, at) - float(def.price.get(stat_id, 0.0))
+		var given := _told_gain(def, stat_id, at) - float(def.price.get(stat_id, 0.0))
 		if stat == null or stat.flag or is_zero_approx(given):
 			continue
 		var line := "%s %s" % [label(stat.name_key, stat_id), amount(given, stat.unit, true)]
@@ -167,9 +167,21 @@ static func item_stats(def: ItemDef, stacks: int, by: Dictionary = {}) -> Packed
 	return lines
 
 
+## What an item gives to a stat, as a line tells it: the slide's own speed is in its text, so only what was raised above it.
+static func _told_gain(def: ItemDef, stat_id: String, copies: int) -> float:
+	var own := float(def.stats.get(stat_id, 0.0)) if stat_id == "slide_speed" and def.stats.has("slide") else 0.0
+	return def.gain(stat_id, copies) - own if copies > 0 else 0.0
+
+
 ## What an item does beyond its stats, with its numbers; "" when it says nothing.
 static func item_text(def: ItemDef, stacks: int, by: Dictionary = {}) -> String:
 	var desc := t(def.desc_key)
+	# A number that levels have brought down to nothing may change the whole text: ITEM_<ID>_DESC_NO_<NAME>.
+	for name: String in def.values:
+		var key := "ITEM_%s_DESC_NO_%s" % [def.id.to_upper(), name.to_upper()]
+		var at := int(by.get(StatLevels.stat_of(def, name), stacks))
+		if float(def.values[name][0]) != 0.0 and is_zero_approx(def.value(name, at)) and t(key) != key:
+			desc = t(key)
 	var parts: PackedStringArray = []
 	if desc != def.desc_key:
 		parts.append(desc.format(_numbers(def, stacks, by)).format(_rule_numbers()))
@@ -236,7 +248,7 @@ static func gained(def: ItemDef, stacks: int) -> String:
 	var parts: PackedStringArray = []
 	for stat_id: String in def.plain_stats():
 		var stat: StatDef = Content.stats.get(stat_id)
-		var more := def.gain(stat_id, stacks) - def.gain(stat_id, stacks - 1)
+		var more := _told_gain(def, stat_id, stacks) - _told_gain(def, stat_id, stacks - 1)
 		if stat == null or stat.flag or more == 0.0:
 			continue
 		var part := "%s %s" % [label(stat.name_key, stat_id), amount(more, stat.unit, true)]
@@ -503,7 +515,8 @@ static func _item_growth(def: ItemDef, at: int, step: Array, by: Dictionary, onl
 			var held := int(by.get(stat_id, at))
 			# A number of `values` named after the stat tells the whole of it, what a body has without the item too.
 			var whole := def.levels and def.values.has(stat_id)
-			out.append([label(stat.name_key, stat_id),
+			# A line of levels may call the stat otherwise: UPGRADE_STAT_<ID>.
+			out.append([label("UPGRADE_STAT_" + stat_id.to_upper(), label(stat.name_key, stat_id)),
 				def.value(stat_id, held + int(step[0])) if whole else def.gain(stat_id, held + int(step[0])),
 				def.value(stat_id, held + int(step[1])) if whole else def.gain(stat_id, held + int(step[1])), stat.unit])
 	for stat_id: String in def.mana_stats:
