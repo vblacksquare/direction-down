@@ -32,8 +32,8 @@ DEFAULT_OUT = "mods/core/level/great_roots"
 
 MATERIALS = {
     "bark": ((0.16, 0.135, 0.11), 0.0, False),
-    "leaf": ((0.085, 0.2, 0.13), 0.0, True),
-    "fungus": ((0.4, 0.4, 0.34), 0.0, False),
+    "leaf": ((0.1, 0.16, 0.075), 0.0, True),
+    "fungus": ((0.3, 0.26, 0.19), 0.0, False),
     "crown": ((0.11, 0.19, 0.11), 0.0, True),
     "sprig": ((0.13, 0.22, 0.12), 0.0, True),
     "deadwood": ((0.3, 0.29, 0.26), 0.0, False),

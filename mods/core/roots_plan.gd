@@ -184,11 +184,11 @@ static func _tones(layout: LevelGenerator.Layout, plan: Dictionary) -> PackedFlo
 	var tones := PackedFloat32Array()
 	tones.resize(n * n)
 	for c: Array in plan.clearings:
-		_tone_disc(layout, tones, c[0], float(c[1]) * 1.5, 0.34)
+		_tone_disc(layout, tones, c[0], float(c[1]) * 1.5, 0.16)
 	for c: Array in plan.groves:
 		_tone_disc(layout, tones, c[0], float(c[1]) * 1.25, -0.5)
 	for at: Vector2 in plan.light:
-		_tone_disc(layout, tones, at, 7.5, 0.55)
+		_tone_disc(layout, tones, at, 7.5, 0.42)
 	return tones
 
 
@@ -241,7 +241,10 @@ static func _stamp_root(layout: LevelGenerator.Layout, floor_h: PackedFloat32Arr
 				var t := clampf((at - a).dot(ab) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 				var d2 := at.distance_squared_to(a + ab * t)
 				var r := lerpf(ra, rb, t) * SOLID
-				if d2 >= r * r:
+				# The ground keeps further in under a thick one: its slopes run a metre past what is stamped, and would
+				# stick out from under the skin in teeth.
+				var in_by := r - (0.0 if pillar else 0.7 * LevelNoise.smooth(1.1, 2.6, r))
+				if d2 >= in_by * in_by:
 					continue
 				var k := j * n + i
 				var top := floor_h[k] + (12.0 if pillar else lerpf(ys[s], ys[s + 1], t) + sqrt(r * r - d2))

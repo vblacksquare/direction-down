@@ -15,11 +15,15 @@ const CHUNK := 64.0
 const TILE := Vector2(5.5, 9.0)
 
 var planet := ""
+var _ball: Array = []
 var _bark: ShaderMaterial
 var _vein: ShaderMaterial
 var _shaft: ShaderMaterial
 var _leaf: ShaderMaterial
 var _wood: ShaderMaterial
+var _dead: ShaderMaterial
+var _crown: ShaderMaterial
+var _sprig: ShaderMaterial
 
 
 static func register(api: ModApi, planet_id: String) -> void:
@@ -40,12 +44,14 @@ func take(ctx: Dictionary) -> void:
 	root.name = "Roots"
 	level.add_child(root)
 	var wood := _Skins.new()
-	var leaves := _Skins.new()
+	var leaves := {"hanging": _Skins.new(), "crown": _Skins.new(), "sprig": _Skins.new()}
 	for r: Dictionary in plan.roots:
 		_draw_root(wood, leaves, plan, r)
 	_draw_heart(wood, level.layout, plan)
 	wood.commit(root, _bark, true)
-	leaves.commit(root, _leaf, true)
+	(leaves.hanging as _Skins).commit(root, _leaf, true)
+	(leaves.crown as _Skins).commit(root, _crown, true)
+	(leaves.sprig as _Skins).commit(root, _sprig, false)
 	var veins := _Skins.new()
 	_draw_veins(veins, level.layout, plan)
 	veins.commit(root, _vein, false)
@@ -69,10 +75,20 @@ func _materials() -> void:
 	_leaf.shader = load("res://mods/core/root_leaves.gdshader")
 	_wood = _bark.duplicate()
 	_wood.set_shader_parameter("triplanar", true)
+	# The dead: the same bark gone pale, and no moss on it.
+	_dead = _wood.duplicate()
+	_dead.set_shader_parameter("moss_amount", 0.0)
+	_dead.set_shader_parameter("bark_warm", Vector3(2.1, 2.02, 1.86))
+	_crown = ShaderMaterial.new()
+	_crown.shader = load("res://mods/core/root_crown.gdshader")
+	_sprig = _crown.duplicate()
+	_sprig.set_shader_parameter("sprigs", true)
 
 
-## The wood of the pieces (the material "bark" of their models) is drawn with the bark of the roots.
+## The wood and leaves of the pieces (the materials "bark", "deadwood", "crown" and "sprig" of their models) are drawn
+## with the bark and the leaves of the roots.
 func _bark_pieces(level: Level) -> void:
+	var drawn := {"bark": _wood, "deadwood": _dead, "crown": _crown, "sprig": _sprig}
 	var done := {}
 	for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
@@ -86,8 +102,8 @@ func _bark_pieces(level: Level) -> void:
 		done[mesh] = true
 		for i in mesh.get_surface_count():
 			var material := mesh.surface_get_material(i)
-			if material and material.resource_name == "bark":
-				mesh.surface_set_material(i, _wood)
+			if material and drawn.has(material.resource_name):
+				mesh.surface_set_material(i, drawn[material.resource_name])
 
 
 ## Under the living wood no sky reaches: a cold light of the ancients' work, or nothing in the hollow could be seen.
@@ -215,7 +231,7 @@ func door(part: int, size: Vector3) -> Node3D:
 # --- Roots ----------------------------------------------------------------------------------------------------
 
 ## A root of the plan: its line rounded off, lifted onto the floor and given a skin.
-func _draw_root(into: _Skins, leaves: _Skins, plan: Dictionary, root: Dictionary) -> void:
+func _draw_root(into: _Skins, leaves: Dictionary, plan: Dictionary, root: Dictionary) -> void:
 	var pts: PackedVector2Array = root.pts
 	var ys: PackedFloat32Array = root.y
 	var rs: PackedFloat32Array = root.r
@@ -258,21 +274,77 @@ func _draw_root(into: _Skins, leaves: _Skins, plan: Dictionary, root: Dictionary
 		_draw_crown(leaves, spine[spine.size() - 1], radii[0], salt)
 
 
-## The leaves at the very top of a pillar.
-func _draw_crown(leaves: _Skins, top: Vector3, thick: float, salt: int) -> void:
+## The head at the very top of a pillar: masses of leaves round one another.
+func _draw_crown(leaves: Dictionary, top: Vector3, thick: float, salt: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = salt ^ 0x43524F57
 	var spread := thick * 2.6
-	for c in rng.randi_range(30, 44):
-		var where := top + Vector3(rng.randf_range(-spread, spread), rng.randf_range(-spread * 0.45, spread * 0.4),
-			rng.randf_range(-spread, spread))
-		var wide := rng.randf_range(9.0, 16.0)
-		var turn := Basis.from_euler(Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)))
-		_card(leaves, where, turn.x * wide * 0.5, turn.z * wide * 0.5, Color(rng.randf(), 0.0, 0.0))
+	for c in rng.randi_range(13, 18):
+		var up := rng.randf_range(-0.45, 0.4)
+		var where := top + Vector3(rng.randf_range(-spread, spread), up * spread, rng.randf_range(-spread, spread))
+		_lump(leaves, where, rng.randf_range(3.4, 6.6), rng.randi(), 0.66 + (up + 0.45) * 0.36)
+
+
+## One mass of leaves: a ball beaten out of shape, flatter below, with single leaves standing off it.
+func _lump(leaves: Dictionary, middle: Vector3, radius: float, salt: int, tone: float) -> void:
+	if _ball.is_empty():
+		_ball = _icosphere()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = salt
+	var mesh := (leaves.crown as _Skins).at(middle)
+	var base := mesh.verts.size()
+	var color := Color(tone, 0.0, 0.0)
+	for q: Vector3 in _ball[0]:
+		var k := radius * (1.0 + 0.34 * rng.randf_range(-1.0, 1.0))
+		var p := Vector3(q.x, q.y * (0.66 if q.y > 0.0 else 0.42), q.z) * k
+		mesh.add(middle + p, q, Vector3.RIGHT, 1.0, Vector2.ZERO, color)
+	for face: Vector3i in _ball[1]:
+		mesh.tri(base + face.x, base + face.y, base + face.z, middle)
+	var out := (leaves.sprig as _Skins).at(middle)
+	var size := radius * 0.3
+	for n in int(10.0 + radius * 4.0):
+		var d := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+		var at := middle + d * Vector3(1.0, 0.66, 1.0) * radius * rng.randf_range(0.94, 1.18)
+		var across := d.cross(Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))) \
+			.normalized()
+		var along := (d * 0.7 + d.cross(across) * 0.66 + Vector3(0.0, -0.25, 0.0)).normalized()
+		var s := size * rng.randf_range(0.7, 1.35)
+		var leaf := Color(clampf(tone * rng.randf_range(0.85, 1.2), 0.0, 1.0), 0.0, 0.0)
+		var first := out.verts.size()
+		for p: Vector3 in [at - along * s * 0.3, at + across * s * 0.36 + along * s * 0.25, at + along * s,
+				at - across * s * 0.36 + along * s * 0.25]:
+			out.add(p, d, across, 1.0, Vector2.ZERO, leaf)
+		out.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+
+
+## The corners and faces of an icosahedron split once.
+static func _icosphere() -> Array:
+	var t := (1.0 + sqrt(5.0)) * 0.5
+	var points: Array = []
+	for p: Vector3 in [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t),
+			Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1),
+			Vector3(-t, 0, 1)]:
+		points.append(p.normalized())
+	var faces: Array = []
+	var halves := {}
+	var half := func(a: int, b: int) -> int:
+		var key := Vector2i(mini(a, b), maxi(a, b))
+		if not halves.has(key):
+			halves[key] = points.size()
+			points.append(((points[a] as Vector3) + (points[b] as Vector3)).normalized())
+		return halves[key]
+	for f: Array in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
+			[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10],
+			[8, 6, 7], [9, 8, 1]]:
+		var ab: int = half.call(f[0], f[1])
+		var bc: int = half.call(f[1], f[2])
+		var ca: int = half.call(f[2], f[0])
+		faces.append_array([Vector3i(f[0], ab, ca), Vector3i(f[1], bc, ab), Vector3i(f[2], ca, bc), Vector3i(ab, bc, ca)])
+	return [points, faces]
 
 
 ## Limbs that leave a pillar high up and reach out and upward, with strands hanging from them: the roof of the forest.
-func _draw_limbs(into: _Skins, leaves: _Skins, trunk: PackedVector3Array, radii: PackedFloat32Array, salt: int,
+func _draw_limbs(into: _Skins, leaves: Dictionary, trunk: PackedVector3Array, radii: PackedFloat32Array, salt: int,
 		floor_of: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = salt
@@ -293,21 +365,20 @@ func _draw_limbs(into: _Skins, leaves: _Skins, trunk: PackedVector3Array, radii:
 			spine.append(from + Vector3(bend.x * long * t, rise * t * t + sin(t * PI) * long * 0.12, bend.y * long * t))
 			limb_radii.append(thick * lerpf(1.15, 0.22, t))
 		_tube(into, spine, limb_radii, 8, salt + k * 71 + 3, 0.0, floor_of, 0.0)
-		# The leaves it lifts into the light, in a cloud round its outer half, and moss that hangs below them.
-		for c in rng.randi_range(26, 36):
+		# The leaves it lifts into the light, in masses round its outer half, and moss that hangs below them.
+		for c in rng.randi_range(7, 10):
 			var at := rng.randi_range(steps / 2 - 1, steps)
 			var spread := long * 0.2 + 2.5
-			var where := spine[at] + Vector3(rng.randf_range(-spread, spread), rng.randf_range(-1.0, spread * 0.6),
+			var up := rng.randf_range(-0.15, 0.6)
+			var where := spine[at] + Vector3(rng.randf_range(-spread, spread), spread * up,
 				rng.randf_range(-spread, spread))
-			var wide := rng.randf_range(6.0, 12.0)
-			var turn := Basis.from_euler(Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6)))
-			_card(leaves, where, turn.x * wide * 0.5, turn.z * wide * 0.5, Color(rng.randf(), 0.0, 0.0))
+			_lump(leaves, where, rng.randf_range(2.2, 4.2), rng.randi(), 0.68 + (up + 0.15) * 0.34)
 		for c in rng.randi_range(2, 4):
 			var at := rng.randi_range(3, steps)
 			var drop := rng.randf_range(4.0, 12.0)
 			var yaw := rng.randf() * TAU
 			var half := Vector3(cos(yaw), 0.0, sin(yaw)) * rng.randf_range(1.4, 3.0)
-			_card(leaves, spine[at] - Vector3.UP * (limb_radii[at] * 0.6 + drop * 0.5), half, Vector3.UP * -drop * 0.5,
+			_card(leaves.hanging, spine[at] - Vector3.UP * (limb_radii[at] * 0.6 + drop * 0.5), half, Vector3.UP * -drop * 0.5,
 				Color(rng.randf(), 1.0, 0.0))
 		for h in rng.randi_range(0, 3):
 			var at := rng.randi_range(2, steps - 1)
@@ -371,6 +442,9 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 				+ (LevelNoise.value(s * 0.23, j * 0.77 + phase, 41) - 0.5) * 0.14 \
 				+ (LevelNoise.value(s * 0.09, phase, 43) - 0.5) * 0.12
 			var dir := side * cos(a) + up * sin(a)
+			# Where a thick one lies on the ground it swells a little, so the ground under it never shows past its skin.
+			if dir.y < 0.35 and radii[i] > 1.4 and spine[i].y - radii[i] - low < 1.2:
+				k = maxf(k, 1.07)
 			var p := spine[i] + dir * radii[i] * k
 			if flare > 0.0:
 				var foot := 1.0 - LevelNoise.smooth(0.0, 13.0, p.y - low)
@@ -542,7 +616,7 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			for k in 3:
 				var q := p + across * (k - 1) * half
 				var h := layout.terrain_at(q.x, q.y)
-				var raised := 0.02 + (half * 0.14 if k == 1 else 0.0)
+				var raised := 0.02 + (half * 0.3 if k == 1 else 0.0)
 				# Where a root lies over it, the vein goes under it.
 				var sunk: bool = h - RootsPlan.floor_at(plan, q.x, q.y) > 0.8
 				var lift := -1.0 if sunk or half < 0.02 else raised
