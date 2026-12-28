@@ -5,6 +5,7 @@ extends RefCounted
 ## (the height field, the boxes overhead).
 
 const RootsPlan := preload("res://mods/core/roots_plan.gd")
+const RootsFloor := preload("res://mods/core/roots_floor.gd")
 
 const DIR := "res://mods/core/level/great_roots/bark/"
 ## A root's skin is drawn a little inside of what is walked on (RootsPlan.SOLID), so feet stand on it, not in it.
@@ -57,6 +58,8 @@ func take(ctx: Dictionary) -> void:
 	veins.commit(root, _vein, false)
 	_draw_shafts(root, level.layout, plan)
 	_light_hollow(root, plan)
+	RootsFloor.draw(root, level.layout, plan)
+	_draw_runners(root, level.layout, plan)
 
 
 func _materials() -> void:
@@ -106,6 +109,43 @@ func _bark_pieces(level: Level) -> void:
 				mesh.surface_set_material(i, drawn[material.resource_name])
 
 
+## Thin roots that surface and dive again round the landing and here and there beside the ways.
+func _draw_runners(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(plan.seed) ^ 0x52554E52
+	var into := _Skins.new()
+	var spots: Array = []
+	for i in 11:
+		var a := TAU * i / 11.0 + rng.randf_range(-0.25, 0.25)
+		spots.append([Vector2.from_angle(a) * rng.randf_range(13.0, 24.0), a + rng.randf_range(-1.3, 1.3)])
+	for lane: PackedVector2Array in plan.lanes:
+		for i in range(4, lane.size() - 4, 9):
+			var along := (lane[i + 1] - lane[i - 1]).angle()
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var at := lane[i] + Vector2.from_angle(along + side * PI * 0.5) * rng.randf_range(4.0, 9.0)
+			spots.append([at, along - side * rng.randf_range(0.5, 1.4)])
+	var low := func(_at: Vector3) -> float: return -100.0
+	for n in spots.size():
+		var at: Vector2 = spots[n][0]
+		if maxf(absf(at.x), absf(at.y)) > layout.map_half():
+			continue
+		var heading: float = spots[n][1]
+		var thick := rng.randf_range(0.16, 0.34)
+		var spine := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		var p := at
+		for i in 12:
+			var t := i / 11.0
+			# It comes up out of the earth, lies along it and goes back.
+			var up := sin(t * PI) * thick * 0.9 - thick * 0.55 + sin(t * 9.0 + n) * thick * 0.35
+			spine.append(Vector3(p.x, layout.terrain_at(p.x, p.y) + up, p.y))
+			radii.append(thick * (0.35 + 0.65 * sin(PI * (0.08 + 0.84 * t))))
+			heading += rng.randf_range(-0.34, 0.34)
+			p += Vector2.from_angle(heading) * 0.85
+		_tube(into, spine, radii, 7, n * 37 + 11, 0.0, low, 0.0)
+	into.commit(root, _bark, false)
+
+
 ## Under the living wood no sky reaches: a cold light of the ancients' work, or nothing in the hollow could be seen.
 func _light_hollow(root: Node3D, plan: Dictionary) -> void:
 	var at: Vector2 = (plan.door as Vector2) - (plan.facing as Vector2) * 7.5
@@ -116,6 +156,34 @@ func _light_hollow(root: Node3D, plan: Dictionary) -> void:
 	light.omni_attenuation = 0.7
 	light.position = Vector3(at.x, float(plan.heart_floor) + 4.8, at.y)
 	root.add_child(light)
+	# The sap in the walls gives light of its own: veins of it up both sides, and a second lamp deep in.
+	var deep := light.duplicate() as OmniLight3D
+	var back: Vector2 = (plan.door as Vector2) - (plan.facing as Vector2) * 11.0
+	deep.position = Vector3(back.x, float(plan.heart_floor) + 2.6, back.y)
+	deep.light_energy = 2.5
+	root.add_child(deep)
+	var sap := StandardMaterial3D.new()
+	sap.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sap.albedo_color = Color(0.42, 0.72, 0.86)
+	var facing: Vector2 = plan.facing
+	var side := facing.orthogonal()
+	var into := _Skins.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(plan.seed) ^ 0x534150
+	var low := func(_at: Vector3) -> float: return -100.0
+	for s: float in [-1.0, 1.0]:
+		for n in 5:
+			var from: Vector2 = (plan.door as Vector2) - facing * (1.5 + n * 2.2) + side * s * (RootsPlan.HOLLOW_HALF - 0.12)
+			var spine := PackedVector3Array()
+			var radii := PackedFloat32Array()
+			var tall := rng.randf_range(2.6, 5.6)
+			for i in 8:
+				var t := i / 7.0
+				var sway := facing * sin(t * 4.0 + n) * 0.5
+				spine.append(Vector3(from.x + sway.x, float(plan.heart_floor) - 0.2 + tall * t, from.y + sway.y))
+				radii.append(lerpf(0.09, 0.02, t))
+			_tube(into, spine, radii, 5, n * 7 + int(s), 0.0, low, 0.0)
+	into.commit(root, sap, false)
 
 
 # --- The device -----------------------------------------------------------------------------------------------
@@ -444,7 +512,11 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 			var dir := side * cos(a) + up * sin(a)
 			# Where a thick one lies on the ground it swells a little, so the ground under it never shows past its skin.
 			if dir.y < 0.35 and radii[i] > 1.4 and spine[i].y - radii[i] - low < 1.2:
-				k = maxf(k, 1.07)
+				# Flared at its foot, over the steps of the ground beneath, which run past it.
+				k = maxf(k, 1.08 + 0.2 * clampf((0.35 - dir.y) / 0.55, 0.0, 1.0))
+			elif dir.y >= 0.35:
+				# Never inside what is walked on along its back.
+				k = maxf(k, 0.985)
 			var p := spine[i] + dir * radii[i] * k
 			if flare > 0.0:
 				var foot := 1.0 - LevelNoise.smooth(0.0, 13.0, p.y - low)
@@ -531,7 +603,8 @@ func _draw_heart(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			for k: int in [a, a + 1, a + wide, a + wide + 1]:
 				tall = maxf(tall, mesh.verts[k].y - floor_h)
 			if tall > 0.6:
-				mesh.quad(a, a + 1, a + wide + 1, a + wide, mesh.verts[a] - Vector3.UP * 4.0)
+				# Wound to face up: a point far below says so on the steepest side of the mound too.
+				mesh.quad(a, a + 1, a + wide + 1, a + wide, mesh.verts[a] - Vector3.UP * 1000.0)
 	var flat := func(_at: Vector3) -> float: return floor_h
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(plan.seed) ^ 0x4D4F5448
@@ -599,7 +672,8 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			var across := along.orthogonal()
 			var t := float(i) / (pts.size() - 1)
 			# Thin away to nothing under the landing: it is the ship's, and nothing lies across it.
-			var half: float = lerpf(float(vein.w0), float(vein.w1), t) * 0.5 * smoothstep(9.0, 26.0, p.length())
+			var half: float = lerpf(float(vein.w0), float(vein.w1), t) * 0.4 * smoothstep(9.0, 26.0, p.length()) \
+			* (0.75 + 0.5 * LevelNoise.value(i * 0.37, float(pts.size()), 47))
 			if i > 0:
 				run += p.distance_to(pts[i - 1])
 			if mesh == null or i % 12 == 0:
@@ -616,7 +690,7 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			for k in 3:
 				var q := p + across * (k - 1) * half
 				var h := layout.terrain_at(q.x, q.y)
-				var raised := 0.02 + (half * 0.3 if k == 1 else 0.0)
+				var raised := 0.02 + (half * 0.55 if k == 1 else 0.0)
 				# Where a root lies over it, the vein goes under it.
 				var sunk: bool = h - RootsPlan.floor_at(plan, q.x, q.y) > 0.8
 				var lift := -1.0 if sunk or half < 0.02 else raised
@@ -624,7 +698,7 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 					Vector3.RIGHT, 1.0, Vector2(k * 0.5, run), Color(glow, 0.0, 0.0))
 			if i > 0:
 				for k in 2:
-					mesh.quad(at - 3 + k, at - 3 + k + 1, at + k + 1, at + k, mesh.verts[at + k] - Vector3.UP * 3.0)
+					mesh.quad(at - 3 + k, at - 3 + k + 1, at + k + 1, at + k, mesh.verts[at + k] - Vector3.UP * 1000.0)
 			base = at
 
 
@@ -635,7 +709,10 @@ func _draw_shafts(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.center_offset = Vector3(0.0, 0.5, 0.0)
-	for at: Vector2 in plan.shafts:
+	# Also where the sun comes down on the way to the mother root.
+	var stand: PackedVector2Array = PackedVector2Array(plan.shafts)
+	stand.append_array(plan.light)
+	for at: Vector2 in stand:
 		var foot := Vector3(at.x, layout.terrain_at(at.x, at.y) - 0.5, at.y)
 		for i in rng.randi_range(1, 2):
 			var shaft := MeshInstance3D.new()

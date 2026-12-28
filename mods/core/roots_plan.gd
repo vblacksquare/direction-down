@@ -241,10 +241,7 @@ static func _stamp_root(layout: LevelGenerator.Layout, floor_h: PackedFloat32Arr
 				var t := clampf((at - a).dot(ab) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 				var d2 := at.distance_squared_to(a + ab * t)
 				var r := lerpf(ra, rb, t) * SOLID
-				# The ground keeps further in under a thick one: its slopes run a metre past what is stamped, and would
-				# stick out from under the skin in teeth.
-				var in_by := r - (0.0 if pillar else 0.7 * LevelNoise.smooth(1.1, 2.6, r))
-				if d2 >= in_by * in_by:
+				if d2 >= r * r:
 					continue
 				var k := j * n + i
 				var top := floor_h[k] + (12.0 if pillar else lerpf(ys[s], ys[s + 1], t) + sqrt(r * r - d2))
@@ -315,7 +312,8 @@ static func _roofs(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 			if ys[i] - r <= 1.2 or r < 0.9:
 				continue
 			var y := floor_at(plan, pts[i].x, pts[i].y) + ys[i]
-			layout.add_box(Vector3(pts[i].x, y, pts[i].y), Vector3(r * 1.15, r * 1.05, r * 1.15), wood, false)
+			# No wider than a cube that lies within the skin, or its corners stand out of the root in black points.
+			layout.add_box(Vector3(pts[i].x, y, pts[i].y), Vector3(r * 0.98, r * 0.9, r * 0.98), wood, false)
 	var heart: Vector2 = plan.heart
 	var facing: Vector2 = plan.facing
 	var floor_y := float(plan.heart_floor)

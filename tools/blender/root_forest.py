@@ -122,13 +122,14 @@ def young_tree(seed, height, lean, crowns=3):
             dx, dz = rng.uniform(-1, 1) * lean, rng.uniform(-1, 1) * lean
             top = (x + dx, h, z + dz)
             knotted(p.solid, [(x, -0.3, z), (x + dx * 0.15, h * 0.35, z + dz * 0.15), (x + dx * 0.5, h * 0.68, z + dz * 0.5), top],
-                    [0.34 * h / height, 0.22 * h / height, 0.16 * h / height, 0.06], 7, seed + k, "bark", (0.95, 0.93, 0.86))
+                    [0.56 * h / height, 0.34 * h / height, 0.23 * h / height, 0.08], 8, seed + k, "bark", (1.0, 0.98, 0.9),
+                    ridge=0.12)
             box(p, x, z, 0.55, 0.55, -0.1, 2.6)
             masses = []
             for c in range(crowns):
                 masses.append((top[0] + rng.uniform(-1.2, 1.2), h - c * 1.1 + rng.uniform(-0.3, 0.3),
                                top[2] + rng.uniform(-1.2, 1.2), rng.uniform(1.0, 1.55) * h / height + 0.2))
-            crown(p, masses, seed + 40 + k * 9, 1.0)
+            crown(p, masses, seed + 40 + k * 9, 1.8)
         for k in range(4):
             fern(p.decor, rng.uniform(-3.8, 3.8), rng.uniform(-3.8, 3.8), 0.95, 7, seed + 70 + k)
         return flat(f)

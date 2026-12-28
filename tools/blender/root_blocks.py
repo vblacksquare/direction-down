@@ -477,8 +477,12 @@ def saplings(seed, count):
             mid = (x + rng.uniform(-0.5, 0.5), h * 0.55, z + rng.uniform(-0.5, 0.5))
             top = (x + rng.uniform(-0.8, 0.8), h, z + rng.uniform(-0.8, 0.8))
             knotted(p.decor, [(x, -0.2, z), mid, top], [0.12, 0.08, 0.04], 5, seed + k)
-            leaf_tuft(p.decor, top, rng.uniform(0.7, 1.2), 46, seed + 20 + k)
-            leaf_tuft(p.decor, mid, 0.5, 14, seed + 40 + k)
+            import root_forest
+            radius = rng.uniform(0.55, 0.9)
+            # A young crown: a small mass among many leaves, and a sprig half way up.
+            root_forest.lump(p.decor, top, radius * 0.62, seed + 20 + k, 0.92)
+            root_forest.sprigs(p.decor, top, radius, 90, seed + 30 + k, radius * 0.3)
+            root_forest.sprigs(p.decor, mid, 0.3, 14, seed + 50 + k, 0.2)
         return flat(f)
     return build
 
@@ -559,9 +563,9 @@ def great_trunk(seed, radius, height):
             end = (x + reach * math.cos(a), y + reach * rng.uniform(0.2, 0.55), z + reach * math.sin(a))
             knotted(p.aerial, [(x, y, z), ((x + end[0]) / 2, (y + end[1]) / 2 + reach * 0.16, (z + end[2]) / 2), end],
                     [radius * 0.3, radius * 0.2, radius * 0.06], 8, seed + 10 + k)
-            for c in range(3):
-                leaf_tuft(p.aerial, (end[0] + rng.uniform(-4, 4), end[1] + rng.uniform(-1, 3), end[2] + rng.uniform(-4, 4)),
-                          rng.uniform(3.5, 6.0), 70, seed + 100 + k * 7 + c)
+            import root_forest
+            root_forest.crown(p, [(end[0] + rng.uniform(-4, 4), end[1] + rng.uniform(-1, 3), end[2] + rng.uniform(-4, 4),
+                                   rng.uniform(2.8, 4.6)) for c in range(3)], seed + 100 + k * 7, 0.8)
         return flat(f)
     return build
 

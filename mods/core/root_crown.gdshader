@@ -3,7 +3,8 @@ shader_type spatial;
 // high on the roots) and the single leaves standing off them ("sprig", `sprigs` on). COLOR.r: how light the mass is,
 // darker low down. Three calm greens: the underside, the flank, the top.
 
-render_mode cull_disabled;
+// They take no shadows: the masses of one crown would cut hard-edged facets into each other.
+render_mode cull_disabled, shadows_disabled;
 
 uniform vec3 leaf_dark : source_color = vec3(0.17, 0.235, 0.165);
 uniform vec3 leaf_mid : source_color = vec3(0.27, 0.35, 0.215);
