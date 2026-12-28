@@ -2705,13 +2705,15 @@ sheet. The unit is one white card of the game ([balance-units.md](balance-units.
 shown: no rule goes by it.
 
 - `"power": 3.0` on `api.item` is what one copy is worth; of an inborn item with `levels`, what it is at its first level,
-  and each further copy adds 0.5. Without it an item counts as its rarity's `power` (`api.rarity`; the game's: white 1,
+  and each further copy adds 0.5 (1 in a mod whose `mod.json` says an API before 1.32: its copies are whole levels).
+  Without it an item counts as its rarity's `power` (`api.rarity`; the game's: white 1,
   green 3, epic 6, red 18, yellow 6, innate 9, star 0). A `hidden` item that is neither `innate` nor has `levels` or an
   `ability`, such as the own items of elites, counts for nothing.
 - A variation (`api.variation`) without its own `power` counts as the item it stands in for plus 4.5.
 - `"power"` on `api.character` is its body: 25 health or 0.7 m/s of speed is 1.
 - A hero is its body plus its items times their copies. Copies past `max_copies` or past the end of an item's numbers
-  add nothing, nor does an item in the character's `no_growth`.
+  add nothing, nor does an item in the character's `no_growth`. An item with `levels` ends only where every number its
+  cards raise has an end, after the copies that take them all there.
 
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):

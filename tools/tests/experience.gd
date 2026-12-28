@@ -544,7 +544,8 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	await frames.call([])
 	var made: ItemDef = Content.items[became]
 	_check("then what it has made of it", [cards.visible, cards._rows.size(), cards._made], [true, 1, [was, became] as Array[String]])
-	_check("... with all it does", _words(cards._rows[0]).slice(1), [Describe.label(made.name_key, made.id).to_upper(), Describe.plain(Describe.item_text(made, 1))])
+	_check("... with all it does, and what it is worth", _words(cards._rows[0]).slice(1),
+		[Describe.label(made.name_key, made.id).to_upper(), Describe.plain(Describe.item_text(made, 1)), Describe.power_line(made, 1)])
 	_check("... to take or to leave", [cards._none_key.text, _words(cards._none)[1]], ["4", "ОСТАВИТЬ КАК БЫЛО"])
 	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(960, 540)]:
 		get_window().size = canvas

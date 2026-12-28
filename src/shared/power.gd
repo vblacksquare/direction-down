@@ -28,8 +28,8 @@ static func of_def(def: ItemDef) -> float:
 	return rarity.power if rarity else 1.0
 
 
-## So many copies of an item. Those past the most there may be, or past the end of its numbers, add nothing, nor does
-## any that a character has no use for (CharacterDef.no_growth).
+## So many copies of an item. Those past the most there may be, or past the end of its numbers (of an item of levels:
+## of every one its cards raise), add nothing, nor does any that a character has no use for (CharacterDef.no_growth).
 static func of_item(def: ItemDef, copies: int, character: String = "") -> float:
 	if def == null or copies <= 0:
 		return 0.0
@@ -39,7 +39,7 @@ static func of_item(def: ItemDef, copies: int, character: String = "") -> float:
 	if def.max_copies > 0:
 		copies = mini(copies, def.max_copies)
 	if def.levels:
-		return of_def(def) + (copies - 1) * (POINT if StatLevels.rated(def) else LEVEL)
+		return of_def(def) + (_useful_levels(def, copies) - 1) * (POINT if StatLevels.rated(def) else LEVEL)
 	return of_def(def) * _useful(def, copies)
 
 
@@ -76,6 +76,22 @@ static func _useful(def: ItemDef, copies: int) -> int:
 			if not _rises_past(def, k):
 				return k
 	return copies
+
+
+## The same of an item of levels, going by what its cards raise (StatLevels): the first copy and those that take each
+## stat to its end. All of them where a stat has none.
+static func _useful_levels(def: ItemDef, copies: int) -> int:
+	var stats := StatLevels.stats_of(def)
+	if stats.is_empty() or stats.any(func(stat: String) -> bool:
+			return StatLevels.grows(def, stat, StatLevels.FAR, StatLevels.FAR)):
+		return copies
+	var most := 1
+	for stat in stats:
+		var at := 1
+		while most < copies and StatLevels.grows(def, stat, at, StatLevels.FAR):
+			at += 1
+			most += 1
+	return most
 
 
 static func _rises_past(def: ItemDef, copies: int) -> bool:

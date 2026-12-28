@@ -233,8 +233,9 @@ shown: no rule of the game goes by it.
 
 A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every inborn item at its first level and half a
 unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
-An ability is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add
-nothing. At the start of a run that is 64.9 for Navij, 66.7 for Ruda and 68.8 for Hex.
+An inborn item of a mod written for an API before 1.32 adds a whole unit a copy: its copies are whole levels. An ability
+is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
+of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.7 for Ruda and 68.8 for Hex.
 
 A spear's number holds the mana it brings back (11.5 + 4.7), and Ruda's hoard the mana of her first minute only: what she
 gathers later is not added. Combinations are not in it either: cards multiply each other (section 2), so a well matched

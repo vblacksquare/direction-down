@@ -81,6 +81,7 @@ func _check_power() -> void:
 		_check("%s's power at the start" % hero[0], "%.1f" % Power.of_build(hero[0], items), hero[1])
 	_check("a card counts by its copies", "%.1f" % Power.of_item(Content.items.armor_plate, 3), "3.0")
 	_check("an inborn one by its level", "%.1f" % Power.of_item(Content.items.spear, 3), "17.2")
+	_check("... none past the end of every number", "%.1f" % Power.of_item(Content.items.skill_jump, 1000), "10.3")
 	_check("... and nothing for one of no use to him", Power.of_item(Content.items.skill_jump, 1, "ruda"), 0.0)
 	_check("an ability counts as what gives it", "%.1f" % Power.of_ability("spear_throw", {"spear": 1}), "16.2")
 
