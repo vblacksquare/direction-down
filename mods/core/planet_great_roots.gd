@@ -117,10 +117,10 @@ static func _moods(api: ModApi) -> void:
 			"sky_horizon": Color(0.78, 0.8, 0.78), "sky_cloud": Color(0.82, 0.83, 0.82), "cloud_cover": 0.45,
 			"border_color": Color(0.66, 0.71, 0.71)}})
 	api.planet_mood({"id": "roots_dusk", "planet": ID, "weather": {"clear": 3.0, "rain": 4.0, "storm": 1.0},
-		"air": {"sun_pitch": -54.0, "sun_yaw": 70.0, "sun_color": Color(0.62, 0.76, 1.0), "sun_energy": 1.35,
-			"ambient_color": Color(0.4, 0.52, 0.72, 1.0), "ambient_energy": 1.2, "fill_energy": 0.55,
+		"air": {"sun_pitch": -54.0, "sun_yaw": 70.0, "sun_color": Color(0.62, 0.76, 1.0), "sun_energy": 1.6,
+			"ambient_color": Color(0.46, 0.56, 0.72, 1.0), "ambient_energy": 1.45, "fill_energy": 0.65,
 			"fill_color": Color(0.4, 0.56, 0.78), "fog_color": Color(0.2, 0.3, 0.4), "fog_end": 800.0,
 			"mist_color": Color(0.36, 0.5, 0.62), "low_mist_color": Color(0.24, 0.34, 0.45),
 			"sky_zenith": Color(0.08, 0.14, 0.24), "sky_horizon": Color(0.3, 0.43, 0.55), "sky_cloud": Color(0.3, 0.42, 0.55),
 			"sky_sun": Color(0.5, 0.66, 0.9), "cloud_cover": 0.75, "border_color": Color(0.17, 0.26, 0.36),
-			"saturation": 0.86}})
+			"saturation": 0.74}})
