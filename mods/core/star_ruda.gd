@@ -513,7 +513,8 @@ func _hoard() -> void:
 	# They get up again and are hers.
 	Star.passive("ruda_hoard", "hoard_servants", {"chance": [30.0, 3.0, "%", 60.0], "time": [12.0, 1.0, "UNIT_SECONDS", 22.0], "count": [4.0, 0.0]}, {"triggers": {"kill": _hoard_servants}})
 	# Blood is worth something.
-	Star.passive("ruda_hoard", "hoard_gold", {"gold": [1.0, 0.2]}, {"triggers": {"kill": _hoard_gold}})
+	Star.passive("ruda_hoard", "hoard_gold", {"gold": [1.0, 0.2]},
+		{"triggers": {"kill": _hoard_gold}, "gold_values": ["gold"]})
 
 
 static func _was_defiled(t: Trigger) -> bool:

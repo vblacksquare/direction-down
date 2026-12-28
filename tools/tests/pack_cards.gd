@@ -283,6 +283,12 @@ func _check_vows() -> void:
 	_check("vow_poverty: stronger with an empty purse", _ratio(foe, plain), 1.6, 0.001)
 	_p.gold = 100000
 	_check("... not with a full one", _ratio(foe, plain), 1.0)
+	var stage: Variant = _world.stages.info.get("stage", 0)
+	_world.stages.info.stage = 4
+	_p.gold = 95
+	_check("... the sum grows with the planet's prices (40 × 2.4)", _ratio(foe, plain), 1.6, 0.001)
+	_check("... and its text names it", "96" in Describe.item_text(Content.items["vow_poverty"], 1), true)
+	_world.stages.info.stage = stage
 
 	_give(_p, {"vow_storm": 1})
 	var before := _hp(foe)

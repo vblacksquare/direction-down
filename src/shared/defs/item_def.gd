@@ -39,6 +39,9 @@ var price: Dictionary = {}
 ## may be left out, then it has no end. The mod's code reads them with value() and the description shows them through
 ## {name} in its text, so both always agree.
 var values: Dictionary = {}
+## The names among `values` that are sums of gold: they stand for the first planet, and the texts show them as they are
+## paid on the planet in hand (MapObjects.card_gold), as Trigger.pay pays them.
+var gold_values: Array = []
 ## Status effects the owner's damage leaves on enemies: effect id -> stacks. Only described, in the tips of this item
 ## and of the owner's abilities that reach enemies (AbilityDef.reach); the mod's code applies them.
 var hit_effects: Dictionary = {}
@@ -130,6 +133,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 			growth[stat] = float(growth.get(stat, own.get(stat, 0.0)))
 			stats[stat] = float(own.get(stat, 0.0)) + float(price[stat])
 	values = read_values(d.get("values", {}))
+	gold_values = d.get("gold_values", [])
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))
 	droppable = bool(d.get("droppable", true))

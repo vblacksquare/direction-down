@@ -1,7 +1,8 @@
 extends RefCounted
 ## The great chest of the Frozen Reach and the stone beside the shapes in the ice (planet_frozen_reach.gd).
 ##
-## The chest stands open to whoever comes for SPAN seconds after the landing, costs nothing and gives a legendary item.
+## The chest stands open to whoever comes for SPAN seconds after the landing, costs nothing and gives a legendary or
+## an epic item, even odds.
 ## Then it freezes over for good: a block of ice with an item seen inside, that nobody gets. So a party that hurries to
 ## it leaves other chests behind, and one that does not loses it.
 ##
@@ -29,7 +30,7 @@ static func register(api: ModApi, planet: String) -> void:
 	api.map_object({"id": CHEST, "count": 1, "planets": [planet], "placement": _chest_spot,
 		"model": "models/chest.glb", "scale": SCALE, "body_size": Vector3(1.3, 1.05, 0.9), "upright": true,
 		"obstacle": true, "bot": false, "mark": "chest", "sound": "chest_open", "voice": "frost_chest_voice", "rarity": "red",
-		"roll_tier": CHEST, "rarities": {"red": 100.0}, "color": Color(0.09, 0.12, 0.21),
+		"roll_tier": CHEST, "rarities": {"epic": 50.0, "red": 50.0}, "color": Color(0.09, 0.12, 0.21),
 		"trim": Color(0.36, 0.42, 0.56), "can_use": _refuse, "hint": _hint, "update": View.update})
 	api.map_object({"id": STONE, "count": 1, "planets": [planet], "placement": _stone_spot,
 		"model": "models/record_stone.glb", "body_size": Vector3(4.7, 6.5, 3.1), "scale": 0.7, "upright": true,
@@ -110,7 +111,7 @@ static func _make_way(ctx: Dictionary, planet: String) -> void:
 		var at := Vector2(ctx.position.x, ctx.position.z)
 		if at.distance_to(chest) > KEEP and not Geography.on_wall(layout, at.x, at.y):
 			return
-		ctx.position = world.level.ground_point(world.rng, 1.0)
+		ctx.position = world.level.ground_point(ctx.get("rng", world.rng), 1.0)
 
 
 static func _tick(world: World, delta: float) -> void:

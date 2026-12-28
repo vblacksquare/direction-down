@@ -64,8 +64,8 @@ var stats: Dictionary = {}
 var hp := 100.0
 var mana := 50.0
 var gold := 0.0
-## Object group (or id) -> how many of it this player has paid gold for in this run (MapObjects.bought_key). Kept by the
-## server; the clients are told at every change (World.send_bought).
+## Object group (or id) -> how many of it this player has paid gold for on this planet (MapObjects.bought_key). Kept by
+## the server; the clients are told at every change (World.send_bought).
 var bought: Dictionary = {}
 ## The hero's own level in this run and the experience towards the next one (Experience).
 var hero_level := 1

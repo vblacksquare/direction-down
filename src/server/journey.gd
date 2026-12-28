@@ -202,5 +202,7 @@ func bring_back() -> void:
 	for id: int in world.players:
 		if revives or (world.players[id] as Player).waiting:
 			world.revive_player({"kind": "player", "id": id}, {"kind": "none"}, 1.0)
+	# Those who only watched are part of the group now.
+	world.objects.fill()
 	# The planet has just begun: who joins now plays at once, as at the start of a run.
 	world.spectators.arrived()

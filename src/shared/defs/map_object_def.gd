@@ -18,13 +18,14 @@ var count := 0
 ## Callable(level: Level, rng: RandomNumberGenerator) -> Variant (Vector3, or null to leave it out).
 var placement: Variant = "ground"
 var high_share := 0.35
-## Price and currency at difficulty 1; both grow with difficulty along one curve (MapObjects.price), the price along its
-## own where `price_difficulty` says so. The currency is shared between the living players.
+## Price on the first planet (MapObjects.planet_step raises it on later ones), and the currency given, the same on every
+## planet and shared between the living players. Neither grows with the difficulty (MapObjects.PRICE_POWER is 0), a
+## price only where `price_difficulty` says so.
 var cost := 0.0
-## The power of the difficulty the price grows by; `gold` always grows by MapObjects.PRICE_POWER.
+## The power of the difficulty the price grows by (0: it does not); `gold` always grows by MapObjects.PRICE_POWER.
 var price_difficulty := MapObjects.PRICE_POWER
 ## Share of the price added for every object of its group (without a group: of its id) the player has already paid
-## gold for in this run, times the rule "price_growth_scale". Each player has a count and a price of their own.
+## gold for on this planet, times the rule "price_growth_scale". Each player has a count and a price of their own.
 var price_growth := 0.0
 ## `price_growth` counts the purchases of this group (or id) instead of its own; "": its own.
 var price_follows := ""

@@ -39,7 +39,7 @@ static func register(api: ModApi, planet: String) -> void:
 	_the_pair(api)
 	api.map_object({"id": HOARD, "model": "models/chest.glb", "mark": "dot", "sound": "chest_open", "bot": false,
 		"per_player": true, "body_size": Vector3(1.3, 1.05, 0.9), "scale": 1.5, "cost": 0.0, "gold": 40.0,
-		"rarity": "red", "roll_tier": "large", "rarities": {"green": 70.0, "red": 30.0},
+		"rarity": "red", "roll_tier": "large", "rarities": {"green": 85.0, "red": 15.0},
 		"color": Color(0.5, 0.5, 0.54), "trim": Color(0.35, 0.55, 0.75),
 		"hint": func(_world: World, _player: Player, _object: Dictionary) -> String:
 			return String(TranslationServer.translate("HUD_SALT_HOARD"))})

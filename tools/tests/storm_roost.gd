@@ -2,7 +2,7 @@ extends Node
 ## The Storm Roost: the planet is registered whole; a seed gives the server and a client the same ground; over ten seeds
 ## and more the landing and the boss's site are level, everything can be walked to and nothing walked into can keep
 ## a walker; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
-## mother, whose death leaves every living player a red item. Exits with code 1 if a check fails.
+## mother, whose death leaves every living player a red or an epic item. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/storm_roost.gd
 
@@ -197,8 +197,8 @@ func _check_clutches() -> void:
 	var items := _world.pickups.list.size()
 	_world.on_killed({"kind": "player", "id": 1}, {"kind": "enemy", "id": slot}, {})
 	var thrown: Array = _world.pickups.list.values().slice(items)
-	_check("she leaves every living player a red item", [thrown.size(), thrown.all(func(p: Dictionary) -> bool:
-		return Content.items[p.item].rarity == "red")], [2, true])
+	_check("she leaves every living player a red or an epic item", [thrown.size(), thrown.all(func(p: Dictionary) -> bool:
+		return Content.items[p.item].rarity in ["epic", "red"])], [2, true])
 	_world.enemies_frozen = false
 
 

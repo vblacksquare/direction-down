@@ -72,7 +72,7 @@ var level_pieces: Dictionary = {} # id -> LevelPieceDef
 var vfx: Dictionary = {}        # id -> VfxDef, the mods' visual effects and changes to the game's (Fx)
 var animations: Dictionary = {} # id -> AnimationDef, the mods' hero animations
 var map_objects: Dictionary = {} # id -> MapObjectDef
-var map_object_groups: Dictionary = {} # id -> {"count", "mod_id"}
+var map_object_groups: Dictionary = {} # id -> {"count", "per_player", "mod_id"}
 var entities: Dictionary = {} # id -> EntityDef
 ## Far scenery models the client places beyond the world edge: {"path", "min_distance", "max_distance", "count_min", "count_max"}.
 var level_vista: Array[Dictionary] = []

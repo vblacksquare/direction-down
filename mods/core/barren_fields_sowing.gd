@@ -58,7 +58,7 @@ static func register(api: ModApi, planet: String) -> void:
 	api.map_object({"id": STORE, "count": 0, "cost": 0.0, "mark": "chest", "sound": "chest_open", "bot": false,
 		"model": "models/barren_fields/store.glb", "body_size": Vector3(1.8, 0.95, 1.05), "rarity": "green",
 		"color": Color(0.17, 0.12, 0.08), "trim": Color(0.42, 0.06, 0.035), "roll_tier": "large",
-		"rarities": {"white": 25.0, "green": 60.0, "red": 15.0}})
+		"rarities": {"white": 52.5, "green": 40.0, "red": 7.5}})
 	api.on("run.started", func(ctx: Dictionary) -> void:
 		if is_instance_valid(ctx.world):
 			rules._sow(ctx.world))

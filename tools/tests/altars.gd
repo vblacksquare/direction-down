@@ -126,8 +126,8 @@ func _check_chance() -> void:
 	_check("... told so", _note(), ["ALTAR_CHANCE_LAST", [17]])
 	Hooks.off("object.use", fixed)
 	_world.difficulty = 2.0
-	_check("the price grows with difficulty too", _world.objects.cost_of(_object("altar_chance", Vector3(9.0, 0.0, 0.0))),
-		roundi(12.0 * 2.0))
+	_check("the difficulty does not make it dearer", _world.objects.cost_of(_object("altar_chance", Vector3(9.0, 0.0, 0.0))),
+		12)
 	_world.difficulty = 1.0
 	var cancel := func(ctx: Dictionary) -> void: ctx.cancel = true
 	Hooks.on("object.use", cancel)
@@ -148,7 +148,7 @@ func _check_challenge() -> void:
 	var a := _player(1, Vector3(0.0, 0.1, 0.0))
 	var altar := _object("altar_challenge", Vector3(0.0, 0.0, -1.5))
 	var hint := InteractHint.text(_world, a)
-	_check("the hint tells the guards and the reward", [hint.contains("(3, один из них элитный)"), hint.contains("7%")], [true, true])
+	_check("the hint tells the guards and the reward", [hint.contains("(3, один из них элитный)"), hint.contains("3%")], [true, true])
 	var b := _player(2, Vector3(1.0, 0.1, 0.0))
 	var dead := _player(3, Vector3(30.0, 0.1, 0.0))
 	dead.alive = false

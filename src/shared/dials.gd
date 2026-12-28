@@ -89,14 +89,20 @@ const RULES := {
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
-	# How much dearer an object gets with every one of its group a player buys (MapObjectDef.price_growth), times this;
-	# 0: not at all.
+	# Prices are set for a planet: each one a run has left behind adds this share (MapObjects.planet_step); 0: every
+	# planet asks the same (docs/rebalance/pace.md).
+	"price_per_planet": [0.35, 0.0, 10.0],
+	# How much dearer an object gets with every one of its group a player buys on this planet (MapObjectDef.price_growth),
+	# times this; 0: not at all.
 	"price_growth_scale": [1.0, 0.0, 100.0],
 	# On the way to the next planet leftover gold becomes experience (GoldExchange): what one gold is worth at
-	# difficulty 1 (0: the gold is kept), and the most levels one exchange brings (0: no limit).
-	"gold_to_xp": [0.3, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],
-	# Gold for a kill is the enemy's gold times difficulty to this power.
-	"kill_gold_exponent": [1.0, 0.0, 3.0],
+	# the first planet (0: the gold is kept), and the most levels one exchange brings (0: no limit).
+	"gold_to_xp": [0.5, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],
+	# Gold for a kill is the enemy's gold times difficulty to this power (0: the same all run).
+	"kill_gold_exponent": [0.0, 0.0, 3.0],
+	# A kill pays less the more enemies the director sends for each hero (Director.crowd): the gold is divided by that
+	# number to this power, so that gold follows the threat and larger waves do not bring a flood of it; 0: not divided.
+	"kill_gold_crowd_power": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by
 	# which a kill's worth is divided for every living hero after the first (0: each gets the whole, 1: it is shared out).
 	"xp_first": [21.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],

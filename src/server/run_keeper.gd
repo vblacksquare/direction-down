@@ -80,6 +80,7 @@ func _on_joined(ctx: Dictionary) -> void:
 	if p == null or not p.alive or _arrival.players.has(p.player_name) or _arrival.players.size() >= RunSave.MAX_PLAYERS:
 		return
 	_arrival.players[p.player_name] = player_entry(p.save_state())
+	_arrival.party = maxi(int(_arrival.get("party", 1)), mini(world.objects.dealt_for(), RunSave.MAX_PLAYERS))
 	_arrival.purses.merge(world.currencies.state([p.player_name]), true)
 	_write()
 
@@ -116,7 +117,8 @@ func gather() -> Dictionary:
 		"level": {"seed": int(info.seed), "stage": int(info.stage), "cleared": world.journey.cleared,
 			"planet": str(info.planet), "mood": str(info.get("mood", "")), "data": data.value if data.ok else {}, "mode": str(info.mode),
 			"options": RunOptions.state()},
-		"objects_rng": str(world.objects_rng), "time": world.run_time, "difficulty": world.difficulty,
+		"objects_rng": str(world.objects_rng), "party": mini(world.objects.dealt_for(), RunSave.MAX_PLAYERS),
+		"time": world.run_time, "difficulty": world.difficulty,
 		"floor": world.difficulty_floor, "growth": world.growth_ahead,
 		"settings": {"friendly_fire": world.friendly_fire, "max_players": Net.player_limit if Net.player_limit > 0
 			else MatchSettings.MAX_PLAYERS, "max_enemies": world.director.max_enemies},
@@ -248,6 +250,9 @@ func restore(save: Dictionary) -> void:
 	world.director.alarms.raised.assign(save.alarms)
 	for pname: String in save.players:
 		var state: Dictionary = save.players[pname].duplicate(true)
+		# The run goes on from an arrival, where nothing is bought yet; a save from before prices were set for a planet
+		# holds the count of the whole run.
+		state.bought = {}
 		state.merge({"position": world.level.player_spawn_point(world.rng), "velocity": Vector3.ZERO, "yaw": 0.0,
 			"pitch": 0.0, "motor": PlayerMotor.new_state()})
 		world.saved_players[pname] = state

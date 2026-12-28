@@ -44,7 +44,8 @@ static func register(api: ModApi) -> void:
 	_card(api, "vow_stillness", "epic", {"move_speed_pct": -15.0, "max_health": 50.0}, {"damage_bonus": _still},
 		{"bonus": [250.0, 250.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_open_wound", "green", {"crit_chance": 33.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})
-	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [60.0, 60.0, "%"], "price": [40.0, 0.0]})
+	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [60.0, 60.0, "%"], "price": [40.0, 0.0]},
+		{}, {"gold_values": ["price"]})
 	_card(api, "vow_prayer", "green", {"cooldown_pct": -37.5, "attack_speed_pct": -20.0})
 	_card(api, "vow_mountain", "epic", {"max_health": 170.0, "size_pct": 15.0, "move_speed_pct": -12.0})
 	# --- Red ---
@@ -66,9 +67,9 @@ static func register(api: ModApi) -> void:
 
 ## Not for enemies: what a card takes was weighed against a hero.
 static func _card(api: ModApi, id: String, rarity: String, stats: Dictionary, triggers: Dictionary = {},
-		values: Dictionary = {}, growth: Dictionary = {}) -> void:
+		values: Dictionary = {}, growth: Dictionary = {}, extra: Dictionary = {}) -> void:
 	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "triggers": triggers, "values": values,
-		"growth": growth, "enemy_allowed": false})
+		"growth": growth, "enemy_allowed": false}.merged(extra))
 
 
 static func _spoke(t: ItemTriggers.Trigger) -> void:
@@ -110,7 +111,7 @@ static func _bleed(t: ItemTriggers.Trigger) -> void:
 static func _poor(t: ItemTriggers.Trigger) -> float:
 	if not t.is_player():
 		return 0.0
-	var most := MapObjects.price(t.value("price"), t.world.difficulty)
+	var most := MapObjects.card_gold(t.value("price"), t.world)
 	return t.value("bonus") / 100.0 if (t.world.players[t.owner.id] as Player).gold < most else 0.0
 
 

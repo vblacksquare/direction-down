@@ -113,12 +113,13 @@ func _on_killed(ctx: Dictionary) -> void:
 		var stacks := int(held["split_core"])
 		var health := Dials.enemy_health_growth(world.difficulty) * core.value("health", stacks) / 100.0
 		world.after(0.15, _split.bind(world, str(ctx.def_id), e.pos[slot], int(core.value("count", stacks)), health,
-			core.value("size", stacks) / 100.0))
+			core.value("size", stacks) / 100.0, e.paced.has(slot)))
 	if held.has("bloat_sac"):
 		world.after(0.05, _burst.bind(world, e.pos[slot], e.scale_of(slot)))
 
 
-func _split(world: World, def_id: String, at: Vector3, count: int, health: float, size: float) -> void:
+## `paced`: the one that split was sent by the waves, so its pieces pay as it did.
+func _split(world: World, def_id: String, at: Vector3, count: int, health: float, size: float, paced: bool) -> void:
 	var e := world.enemies
 	var turn := world.rng.randf() * TAU
 	for k in count:
@@ -130,6 +131,8 @@ func _split(world: World, def_id: String, at: Vector3, count: int, health: float
 		if i >= 0:
 			e.set_body(i, size, 1.0)
 			e.hp[i] = e.max_hp[i]
+			if paced:
+				e.paced[i] = true
 
 
 func _burst(world: World, at: Vector3, size: float) -> void:

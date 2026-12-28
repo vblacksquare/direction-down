@@ -272,6 +272,9 @@ var elite := PackedByteArray()
 var elite_size := PackedFloat32Array()
 ## slot -> where a guard that may not fight now goes and stands (Camps). It neither picks a target nor attacks.
 var posts: Dictionary = {}
+## Slots of those the director's waves and alarms sent, and of what a split left of them: they pay by the crowd
+## (Director.wave_pay).
+var paced: Dictionary = {}
 ## What blows do to them besides damage: pushes, lifts, interrupted attacks.
 var shoves: EnemyShoves
 ## How climbers get at a player they cannot walk to.
@@ -797,6 +800,7 @@ func kill(i: int) -> void:
 	_rerank(i, 255)
 	modifiers.erase(i)
 	posts.erase(i)
+	paced.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
 	alive_count -= 1
