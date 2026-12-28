@@ -9,6 +9,22 @@ static func number(v: float) -> String:
 	return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+## A power (Power) as it is shown: whole without a decimal, else with one.
+static func power(v: float) -> String:
+	return number(snappedf(v, 0.1))
+
+
+## "Power: 9 (3 each)" of an item with so many copies, or all it comes to for one that rises by levels; "" for one that
+## counts for nothing.
+static func power_line(def: ItemDef, copies: int, character: String = "") -> String:
+	var all := Power.of_item(def, copies, character)
+	if all <= 0.0:
+		return ""
+	if copies > 1 and not def.levels:
+		return t("POWER_EACH") % [power(all), power(Power.of_def(def))]
+	return t("POWER") % power(all)
+
+
 ## A number with its unit; `unit` is a translation key or plain text.
 static func amount(v: float, unit: String, signed: bool = false) -> String:
 	var text := number(v) + (t(unit) if unit != "" else "")

@@ -257,8 +257,11 @@ func _add_row(def: ItemDef, p: Player, at: int, stat: String, rarity: String) ->
 	if def.levels:
 		title += " · " + Describe.level(int(p.items.get(def.id, 0)) + gained).to_upper()
 	var gains := raises(def, p, stat, gained)
+	var held := int(p.items.get(def.id, 0))
+	var more := Power.of_item(def, held + gained, p.character) - Power.of_item(def, held, p.character)
 	# A card of one stat says which even where there is little room: it is what the choice is about.
-	_card(def, at, title, gains if not _cramped or stat != "" else "", take, rarity)
+	_card(def, at, title, gains if not _cramped or stat != "" else "", take, rarity,
+		tr("POWER_GAIN") % Describe.power(more) if more > 0.0 else "")
 
 
 ## The card of a shard: the ability, and not a word of what it will be.
@@ -269,7 +272,12 @@ func _add_star_row(def: ItemDef, at: int) -> void:
 ## What the shard has made: all it does, at the level the ability has.
 func _add_made_row(p: Player) -> void:
 	var def: ItemDef = Content.items[_made[1]]
-	_card(def, 0, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(Describe.item_text(def, int(p.items.get(_made[0], 1)))), give)
+	var held := int(p.items.get(_made[0], 1))
+	var words := _card(def, 0, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(Describe.item_text(def, held)), give)
+	# All it will be worth, under what it does.
+	var line := Describe.power_line(def, held, p.character)
+	if line != "":
+		words.add_child(_dim(line))
 
 
 ## The line under the cards that wants none of them.
@@ -295,9 +303,18 @@ func _add_none(words: String) -> void:
 	_none = row
 
 
+## The small grey text of a card.
+func _dim(text: String) -> Label:
+	var out := HudStyle.label(12 if _cramped else 14, 400, UiStyle.text_dim)
+	out.text = text
+	return out
+
+
 ## rarity: of the card of a level (RarityDef id), "" for none: its colour and mark go on the icon, its name beside the
-## title.
-func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable, rarity: String = "") -> void:
+## title. power: what it adds, in grey at the end of the line under the title (beside the title with no such line).
+## Returns the column of its texts.
+func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable, rarity: String = "",
+		power: String = "") -> VBoxContainer:
 	var row := InkPanel.make(Vector4(8, 1, 14, 2) if _cramped else Vector4(8, 3, 14, 5), Vector2(8, 8), 11 + at)
 	row.color = Color(UiStyle.ink, 0.84)
 	row.gui_input.connect(func(event: InputEvent) -> void:
@@ -338,6 +355,8 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 		var tier := HudStyle.caption(11 if _cramped else 14, Content.rarity_color(rarity))
 		tier.text = Content.rarity_name(rarity).to_upper()
 		head.add_child(tier)
+	if power != "" and under == "":
+		head.add_child(_dim(power))
 	if under != "":
 		var text := HudStyle.label(13 if _cramped else 15, 400, Color(UiStyle.bone, 0.88))
 		text.text = under
@@ -345,11 +364,27 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 		# A wrapped label is as tall as its width makes it: without one it begins as a tower.
 		text.custom_minimum_size.x = custom_minimum_size.x - KEY - ICON - 40.0
 		text.add_theme_constant_override("line_spacing", -5)
-		text.size.x = text.custom_minimum_size.x
-		words.add_child(text)
+		if power == "":
+			text.size.x = text.custom_minimum_size.x
+			words.add_child(text)
+		else:
+			var line_under := HBoxContainer.new()
+			line_under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line_under.add_theme_constant_override("separation", 8)
+			words.add_child(line_under)
+			var added := _dim(power)
+			added.size_flags_vertical = Control.SIZE_SHRINK_END
+			# Measured by its font: outside the tree the label does not know its size yet.
+			text.custom_minimum_size.x -= HudStyle.font(400).get_string_size(power, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				added.get_theme_font_size("font_size")).x + 8.0
+			text.size.x = text.custom_minimum_size.x
+			text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line_under.add_child(text)
+			line_under.add_child(added)
 	add_child(row)
 	_rows.append(row)
 	_keys.append(key)
+	return words
 
 
 func _input(event: InputEvent) -> void:

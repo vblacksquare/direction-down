@@ -154,6 +154,9 @@ func show_item(id: String) -> void:
 	var kind := HudStyle.label(15, 600, color)
 	kind.text = "%s · %s" % [Content.rarity_name(def.rarity), Content.pack_name(def)]
 	_details.add_child(_wrapped(kind))
+	var power := Describe.power_line(def, 1)
+	if power != "":
+		_details.add_child(_text(power, UiStyle.text_dim))
 	var rule := UiTheme.rule()
 	rule.color = Color(color, 0.7)
 	_details.add_child(rule)

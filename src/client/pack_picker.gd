@@ -224,7 +224,8 @@ func _rarest(cards: Dictionary) -> Control:
 		var card := HBoxContainer.new()
 		# The card under it still takes the press.
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
-		card.tooltip_text = "%s\n%s" % [Describe.label(def.name_key, def.id), Describe.short(def, 1)]
+		card.tooltip_text = "%s\n%s\n%s" % [Describe.label(def.name_key, def.id), Describe.short(def, 1),
+			Describe.power_line(def, 1)]
 		card.add_theme_constant_override("separation", 5)
 		card.add_child(HudWidgets.ItemIcon.new(def, 1, CARD_ICON))
 		var label := HudStyle.label(14, 400, UiStyle.text)
