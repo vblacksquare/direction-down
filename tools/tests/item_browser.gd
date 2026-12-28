@@ -23,6 +23,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	_check_pack()
+	_check_power()
 	_check_sheet()
 	await _check_browser()
 	await _check_mod_pack()
@@ -68,6 +69,21 @@ func _check_pack() -> void:
 	_check("a character nobody can pick is not named", ItemBrowser.sources(Content.items.bow), PackedStringArray())
 	_check("every rarity has a name", Content.rarities.keys().filter(
 		func(id: String) -> bool: return Content.rarity_name(id) == id), [])
+
+
+## Power: what each card says it is worth, and what the heroes come to at the start (docs/balance-units.md, 8).
+func _check_power() -> void:
+	_check("every card and inborn ability says its power", Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.pack != "" and d.variant_of == "" and d.power <= 0.0).map(func(d: ItemDef) -> String: return d.id), [])
+	for hero: Array in [["navij", "64.9"], ["ruda", "66.7"], ["hex", "68.8"]]:
+		var items := Content.innate_items(hero[0])
+		items.merge(Content.character(hero[0]).items)
+		_check("%s's power at the start" % hero[0], "%.1f" % Power.of_build(hero[0], items), hero[1])
+	_check("a card counts by its copies", "%.1f" % Power.of_item(Content.items.armor_plate, 3), "3.0")
+	_check("an inborn one by its level", "%.1f" % Power.of_item(Content.items.spear, 3), "17.2")
+	_check("... none past the end of every number", "%.1f" % Power.of_item(Content.items.skill_jump, 1000), "10.3")
+	_check("... and nothing for one of no use to him", Power.of_item(Content.items.skill_jump, 1, "ruda"), 0.0)
+	_check("an ability counts as what gives it", "%.1f" % Power.of_ability("spear_throw", {"spear": 1}), "16.2")
 
 
 func _check_sheet() -> void:

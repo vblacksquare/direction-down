@@ -292,6 +292,9 @@ func _card(index: int, row: Dictionary) -> Button:
 	if def:
 		# What it will do with one more, or what a copy to be given away does now.
 		var count := maxi(owned, 1) if bool(row.get("gives", false)) else owned + 1
+		var power := Describe.power_line(def, count, world.local_player.character)
+		if power != "":
+			_line(names, power, HudStyle.label(14, 500, UiStyle.text_dim), beside).name = "Power"
 		var text := _line(box, Describe.short(def, count), HudStyle.label(16, 400, UiStyle.text), inside)
 		text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		button.tooltip_text = Describe.item(def, count)

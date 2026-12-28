@@ -18,6 +18,10 @@ var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
+## How strong one copy is, in units of the balance ruler (docs/balance-units.md); of an inborn item, what it is at its
+## first level. Below 0: not said, and Power takes what stands in for it (Power.of_def). It is only shown: no rule of
+## the game goes by it.
+var power := -1.0
 ## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
 ## what only elites and bosses have.
 var pack := ""
@@ -123,6 +127,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
+	power = float(d.get("power", power))
 	pack = str(d.get("pack", ""))
 	stats = d.get("stats", {})
 	mana_stats = d.get("mana_stats", {})

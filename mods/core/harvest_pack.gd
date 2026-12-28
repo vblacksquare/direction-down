@@ -8,6 +8,14 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "harvest"
 const COLOR := Color(1.0, 0.55, 0.25)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-1.md.
+const POWER := {
+	"ember_round": 1.1, "venom_gland": 0.9, "serrated_edge": 1.0, "frost_needle": 1.0, "bone_ward": 1.0,
+	"marrow_tap": 1.2, "carrion_sense": 1.0, "crimson_tally": 1.0, "oil_flask": 0.9, "arc_coil": 3.0,
+	"grave_bloom": 3.1, "wildfire": 2.9, "split_vein": 3.1, "concussion_charge": 3.0, "red_harvest": 6.0,
+	"leech_vines": 5.7, "catalyst": 6.0, "storm_heart": 5.9, "funeral_bell": 5.9, "winter_heart": 18.5,
+	"moon_sickle": 17.9, "corpse_flower": 18.2, "shared_agony": 18.1
+}
 
 ## Damage a second of one stack of the base game's effects, to turn a card's number into Effects.apply's `power`.
 const BURN := 4.0
@@ -96,7 +104,8 @@ static func register(api: ModApi) -> void:
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 

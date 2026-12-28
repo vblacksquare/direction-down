@@ -6,6 +6,14 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "bastion"
 const COLOR := Color(0.45, 0.72, 0.62)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-2.md.
+const POWER := {
+	"thorn_plate": 0.9, "second_breath": 1.1, "deep_roots": 1.0, "quiet_wall": 1.0, "stubborn_stone": 1.0,
+	"rally_drum": 1.1, "iron_rations": 1.1, "rivet_hide": 0.9, "brickwork": 1.0, "safe_shell": 3.0,
+	"grudge_ledger": 3.0, "cold_welcome": 3.0, "proud_shield": 3.0, "heavy_stance": 3.0, "oath_banner": 6.0,
+	"shattering_wall": 6.0, "citadel": 18.1, "storm_ring": 6.0, "last_bastion": 18.1, "overflowing_chalice": 6.2,
+	"point_defense": 18.4, "stone_guard": 18.3, "waxed_cloak": 5.9
+}
 
 const WARD := Color(0.35, 0.7, 1.0)
 const IRON := Color(0.75, 0.72, 0.66)
@@ -79,7 +87,8 @@ static func register(api: ModApi) -> void:
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 

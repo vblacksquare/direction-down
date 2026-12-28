@@ -463,7 +463,7 @@ func _source_row(source: Array, total: float, items: Array) -> Control:
 		if item[0] == source[0]:
 			held = int(item[1])
 	if ability:
-		_point_at(icon, func() -> Dictionary: return HoverTip.of_ability(ability, {source[0]: 1}))
+		_point_at(icon, func() -> Dictionary: return HoverTip.of_ability(ability, {source[0]: 1}, {}, {}, "", false))
 	elif def:
 		_point_at(icon, func() -> Dictionary: return HoverTip.of_item(def, held))
 	var text := VBoxContainer.new()

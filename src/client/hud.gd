@@ -1432,7 +1432,7 @@ func _refresh_abilities(p: Player) -> void:
 		else:
 			_abilities.add_child(slot)
 		_slots[id] = slot
-		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items, p.stats, p.raised)
+		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items, p.stats, p.raised, p.character)
 	_movement.visible = has_movement
 	for c: Node in kept:
 		_abilities.move_child(c, -1)
@@ -1459,7 +1459,8 @@ func _add_passives(p: Player) -> void:
 			icon.bonus_level = p.item_level(item_id, def.mana_stats.keys()[0])
 			icon.neutral_level = p.item_level(item_id, "mana_neutral")
 		_passives.add_child(icon)
-		_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level, StatLevels.of_item(def, level, p.raised))
+		_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level, StatLevels.of_item(def, level, p.raised),
+			p.character)
 
 
 ## `seen`: whose weapon winds up round the crosshair. The bar is of _shown.

@@ -7,6 +7,15 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "brink"
 const COLOR := Color(0.72, 0.48, 1.0)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-1.md.
+## Reprieve ("last_stand") has none there: a death prevented once a planet, 9 by the ruler.
+const POWER := {
+	"last_breath": 1.0, "fever_valve": 1.0, "hunter_step": 1.0, "belly_blade": 1.0, "skyline_sight": 1.0,
+	"dash_ward": 1.0, "mana_siphon": 1.0, "emergency_flask": 1.0, "high_ground": 1.0, "return_spring": 3.2,
+	"landing_shock": 3.0, "flywheel": 3.0, "blood_price": 6.1, "static_soles": 5.9, "undertow": 3.1,
+	"echo_coil": 17.9, "berserk_core": 6.0, "last_stand": 9.0, "open_throttle": 16.3, "afterburner": 6.0,
+	"falling_star": 18.2, "stopped_heart": 17.9, "overload_pact": 3.0, "spare_round": 3.0
+}
 
 ## One stack of the two buffs, percent: what a card adds is so many stacks.
 const STEP := 5.0
@@ -51,11 +60,13 @@ static func register(api: ModApi) -> void:
 		{"enemy_allowed": false})
 	# A price for power, all in its stats.
 	api.item({"id": "overload_pact", "pack": PACK, "rarity": "green", "enemy_allowed": false,
+		"power": POWER.overload_pact,
 		"stats": {"damage_pct": 36.0, "max_health": -15.0}})
 	_card(api, "blood_price", "epic", {"ability": _blood_price},
 		{"damage": [50.0, 50.0], "radius": [7.0, 0.0, "UNIT_METRES"], "cost": [4.0, 0.0, "%"]}, {"enemy_allowed": false})
 	# The same card for every primary attack: a spear more to throw, or a weaker shot that follows by itself.
 	api.item({"id": "spare_round", "pack": PACK, "rarity": "green", "enemy_allowed": false,
+		"power": POWER.spare_round,
 		"stats": {"extra_rounds": 1.0, "mana_regen": 0.3}, "values": {"share": [Abilities.REPEAT_SHARE * 100.0, 0.0, "%"]}})
 	_card(api, "static_soles", "epic", {"tick": _soles, "hit": _discharge},
 		{"way": [20.0, 0.0, "UNIT_METRES"], "damage": [45.0, 45.0], "most": [5.0, 0.0], "reach": [9.0, 0.0, "UNIT_METRES"]},
@@ -93,7 +104,8 @@ static func register(api: ModApi) -> void:
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 

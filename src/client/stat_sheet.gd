@@ -31,6 +31,8 @@ signal cycle_requested(step: int)
 var _panels: Array[Control] = []
 ## Whose sheet this is: the character's name over the numbers.
 var _hero: Label
+## What the hero comes to (Power), beside the name.
+var _power: Label
 ## Over it while there is more than one player: the arrows, the player's name and place, their state and the keys.
 var _switcher: VBoxContainer
 var _arrows: Array[Button] = []
@@ -83,8 +85,17 @@ func _ready() -> void:
 	_switcher = _make_switcher()
 	left.add_child(_switcher)
 	var facts := _list(left, 0)
+	var head := HBoxContainer.new()
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_constant_override("separation", 8)
+	facts.add_child(head)
 	_hero = HudStyle.caption(28, UiStyle.spirit)
-	facts.add_child(_hero)
+	_hero.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_hero)
+	_power = HudStyle.label(14, 400, UiStyle.text_dim)
+	_power.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(_power)
 	facts.add_child(UiTheme.rule())
 	facts.add_child(_gap(6))
 	_headlines = GridContainer.new()
@@ -270,6 +281,7 @@ func refresh(p: Player) -> void:
 	Modal.clear(_effects)
 	var hero: CharacterDef = Content.characters.get(p.character)
 	_hero.text = Describe.label(hero.name_key, hero.id).to_upper() if hero else p.player_name.to_upper()
+	_power.text = tr("POWER_HERO") % Describe.power(Power.of_hero(p))
 	_list_stats(p)
 	_list_items(p)
 	if difficulty_tip.is_valid():

@@ -151,7 +151,8 @@ func _items() -> void:
 	item.call({"id": "keeper_lamp", "enemy_attacks": ["keeper_beacon", "keeper_maelstrom"],
 		"stats": {"attack_speed_pct": 20.0, "move_speed_pct": 25.0}})
 	# What it leaves behind: the one of its items a player ever holds.
-	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
+	# "power" by the ruler (docs/balance-units.md): 7.2 chains a minute of 35 over 6 m.
+	api.item({"id": DROP, "rarity": "yellow", "power": 5.5, "enemy_allowed": false, "chest_allowed": false,
 		"values": {"chance": [12.0, 4.0, "%"], "damage": [35.0, 35.0, ""], "radius": [6.0, 0.0, "UNIT_METRES"]}})
 
 

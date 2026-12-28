@@ -574,19 +574,20 @@ func _register_abilities() -> void:
 
 
 func _register_rarities() -> void:
-	# The weights are how often enemies carry a card of each (docs/rebalance/rarity.md).
-	api.rarity({"id": "white", "color": Color(0.92, 0.92, 0.95), "weight": 263.0 / 3.0, "pickup_sound": "pickup_white",
+	# The weights are how often enemies carry a card of each (docs/rebalance/rarity.md). "power": what a card of the
+	# rarity is worth on the balance ruler, for one that does not say (RarityDef.power).
+	api.rarity({"id": "white", "power": 1.0, "color": Color(0.92, 0.92, 0.95), "weight": 263.0 / 3.0, "pickup_sound": "pickup_white",
 		"mark": "square"})
-	api.rarity({"id": "green", "color": Color(0.35, 1.0, 0.45), "weight": 28.0 / 3.0, "pickup_sound": "pickup_green",
+	api.rarity({"id": "green", "power": 3.0, "color": Color(0.35, 1.0, 0.45), "weight": 28.0 / 3.0, "pickup_sound": "pickup_green",
 		"mark": "triangle", "blind_colors": {"protan": Color("#3d9bff"), "deutan": Color("#3d9bff"), "tritan": Color("#2fbf7a")}})
-	api.rarity({"id": "epic", "color": Color(0.78, 0.36, 0.85), "weight": 8.0 / 3.0, "pickup_sound": "pickup_epic",
+	api.rarity({"id": "epic", "power": 6.0, "color": Color(0.78, 0.36, 0.85), "weight": 8.0 / 3.0, "pickup_sound": "pickup_epic",
 		"mark": "cross", "blind_colors": {"protan": Color("#a03ea8"), "deutan": Color("#a03ea8"), "tritan": Color("#5a46c8")}})
-	api.rarity({"id": "red", "color": Color(1.0, 0.3, 0.35), "weight": 1.0 / 3.0, "pickup_sound": "pickup_red",
+	api.rarity({"id": "red", "power": 18.0, "color": Color(1.0, 0.3, 0.35), "weight": 1.0 / 3.0, "pickup_sound": "pickup_red",
 		"mark": "diamond", "blind_colors": {"protan": Color("#ff8c1a"), "deutan": Color("#ff8c1a")}, "announce": true})
-	api.rarity({"id": "yellow", "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow",
+	api.rarity({"id": "yellow", "power": 6.0, "color": Color(1.0, 0.85, 0.25), "weight": 0.0, "pickup_sound": "pickup_yellow",
 		"mark": "star", "blind_colors": {"protan": Color("#fff27a"), "deutan": Color("#fff27a"), "tritan": Color("#ff9ad5")}})
 	# What a character has from the start: never rolled, so no weight and no pickup sound.
-	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0, "mark": "hexagon"})
+	api.rarity({"id": InnatePack.RARITY, "color": InnatePack.COLOR, "weight": 0.0, "mark": "hexagon", "power": 9.0})
 
 
 ## Stat bonuses describe themselves; texts only explain behaviour, with {name} for each of `values`.
@@ -612,7 +613,9 @@ func _register_items() -> void:
 ## The first one is the default.
 func _register_characters() -> void:
 	api.character({"id": "navij", "items": {"spear": 1, "ghost_hand": 1, "ghost_grasp": 1,
-		"ghost_tide": 1, "ghostliness": 1}, "stats": {"speed_up_time": NAVIJ_SPEED_UP}})
+		"ghost_tide": 1, "ghostliness": 1}, "stats": {"speed_up_time": NAVIJ_SPEED_UP},
+		# The body with its jump counted apart (skill_jump): docs/balance-units.md, section 7.
+		"power": CharacterDef.BODY_POWER})
 	# Not offered for now. To bring them back drop "selectable" here and the empty pack of their weapons (InnatePack).
 	api.character({"id": "cyborg", "selectable": false, "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "selectable": false, "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})

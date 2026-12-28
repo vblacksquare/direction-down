@@ -10,6 +10,16 @@ const PACK := "innate"
 const RARITY := "innate"
 const COLOR := Color(0.45, 0.7, 1.0)
 
+## What each is worth at its first level (ItemDef.power), from the value tables of docs/rebalance/heroes.md and
+## docs/balance-units.md. The spear's 16.2 is the throw itself and the mana it brings back (11.5 + 4.7).
+const POWER := {
+	"skill_sprint": 3.6, "skill_jump": 1.3, "skill_slide": 1.3, "skill_dash": 9.0,
+	"spear": 16.2, "ghost_hand": 4.4, "ghost_grasp": 11.9, "ghost_tide": 2.1, "ghostliness": 3.0,
+	# Those of the characters that can't be picked are in no table: a minute of damage to one enemy with every hit
+	# landing, by their numbers, over 150.
+	"shotgun": 39.5, "bow": 26.1, "heat_ray": 26.7, "pistol": 24.0, "arm_knives": 26.7
+}
+
 ## The spearman's ghostliness: percentage points of physical resistance an enemy loses per stack, the most stacks,
 ## and how long they last, seconds.
 const GHOSTLY_RESIST := 10.0
@@ -113,16 +123,16 @@ func register(dash_distance: Array, chain_damage: Array) -> void:
 
 
 func _skill(d: Dictionary) -> void:
-	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true, "levels": true})
+	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "innate": true, "levels": true, "power": POWER[d.id]})
 	api.item(d)
 
 
 ## Works by itself, for the characters that name it.
 func _passive(d: Dictionary) -> void:
-	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "levels": true})
+	d.merge({"pack": PACK, "rarity": RARITY, "hidden": true, "levels": true, "power": POWER[d.id]})
 	api.item(d)
 
 
 func _weapon(id: String, ability: String, pack := PACK, values := {}, levels := false) -> void:
 	api.item({"id": id, "ability": ability, "pack": pack, "rarity": RARITY, "hidden": true, "values": values,
-		"levels": levels})
+		"levels": levels, "power": POWER[id]})

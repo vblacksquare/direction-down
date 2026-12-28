@@ -422,12 +422,19 @@ func _fill_info() -> void:
 func _fill_items(rows: VBoxContainer, def: CharacterDef) -> void:
 	Modal.clear(rows)
 	var items := LoadoutPicker.start_items(def)
+	# What he starts with besides is everybody's (Content.innate_items).
+	var all := Content.innate_items(def.id)
+	for id: String in items:
+		all[id] = int(all.get(id, 0)) + int(items[id])
+	var total := _text(tr("POWER_HERO") % Describe.power(Power.of_build(def.id, all)), 15, UiStyle.text_dim)
+	total.name = "Power"
+	rows.add_child(total)
 	for item: ItemDef in _shown_items(items):
-		rows.add_child(_item_row(item, int(items[item.id])))
+		rows.add_child(_item_row(item, int(items[item.id]), def.id))
 
 
 ## A starting item: icon, name, key and text. A click on one whose attack can be seen makes the hero do it.
-func _item_row(item: ItemDef, stacks: int) -> Control:
+func _item_row(item: ItemDef, stacks: int, character: String) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var ability: AbilityDef = Content.abilities.get(item.ability)
@@ -445,6 +452,9 @@ func _item_row(item: ItemDef, stacks: int) -> Control:
 		title.text += " ×%d" % stacks
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(title)
+	var power := Describe.power_line(item, stacks, character)
+	if power != "":
+		column.add_child(_text(power, 14, UiStyle.text_dim))
 	if ability:
 		var facts: PackedStringArray = []
 		if ability.mana_cost > 0.0:
