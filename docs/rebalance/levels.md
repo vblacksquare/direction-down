@@ -137,7 +137,7 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 | Overdrive | time | +1.1 s (2) | 3.1 s | 0.99 | 18 heavy shots a minute, 3 cards |
 | Overdrive | attack speed, new | +15% (30) | none | 0.90 | 36 s of the minute |
 | Overdrive | speed, new | +22% (0) | none | 0.94 | 36 s of the minute |
-| Overdrive | mana for a heavy shot, new | +1 (0) | none | 0.92 | 18 mana a minute |
+| Overdrive | mana for a heavy shot, new | +1 (0) | 3, half the shot's cost | 0.92 | 18 mana a minute |
 
 ## Assumptions
 
