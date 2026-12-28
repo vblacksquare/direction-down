@@ -73,6 +73,7 @@ var _other_share := 1.0
 var _reach := 1.0
 ## Where the player was when the layers in range were last told.
 var _detail_at := Vector3.INF
+var _bare := 0.0 # how thickly flowers and bushes stand where no grass grows (atmosphere "bare_growth")
 var _clumps := 0.0
 
 
@@ -85,6 +86,7 @@ func setup(layout: LevelGenerator.Layout, view: TerrainView, run_seed: int, rest
 	_half = layout.outer_half()
 	_cells_per_side = ceili(_half * 2.0 / CHUNK)
 	_read_settings()
+	_bare = GroundColors.bare_growth
 	await _load_meshes(rest)
 
 
@@ -370,6 +372,15 @@ func _blocked(x: float, z: float) -> bool:
 	return _layout.target_rect.size != Vector2.ZERO and _layout.target_rect.grow(0.8).has_point(Vector2(x, z))
 
 
+## How thickly flowers and bushes may stand at (x, z): as the grass does, and on bare ground in patches of its own
+## where the planet asks for that.
+func _growth(x: float, z: float) -> float:
+	var d := _density(x, z)
+	if d < _bare and LevelNoise.fbm(x, z, 23.0, 2, _seed + 9) > 0.53:
+		return _bare
+	return d
+
+
 ## Grass density at (x, z) from the terrain view (nearest sample).
 func _density(x: float, z: float) -> float:
 	var n := _layout.samples()
@@ -451,7 +462,7 @@ func _scatter_flowers(x0: float, z0: float, groups: Dictionary) -> void:
 			var cj := gj + j
 			var x := (ci + _rand(ci, cj, 21)) * FLOWER_CELL
 			var z := (cj + _rand(ci, cj, 22)) * FLOWER_CELL
-			var d := _density(x, z)
+			var d := _growth(x, z)
 			if d < 0.6 or _rand(ci, cj, 23) > d * d * 0.55 or _blocked(x, z):
 				continue
 			# Flowers grow in small clumps of the same colour.
@@ -522,7 +533,7 @@ func _scatter_bushes(x0: float, z0: float, groups: Dictionary) -> void:
 			if x < x0 or x >= x0 + CHUNK or z < z0 or z >= z0 + CHUNK:
 				continue
 			var tone := LevelNoise.fbm(x, z, 29.0, 2, _seed + 7)
-			if tone < 0.5 or _density(x, z) < 0.2 or _blocked(x, z) or _rand(ci, cj, 123) > 0.8:
+			if tone < 0.5 or _growth(x, z) < 0.2 or _blocked(x, z) or _rand(ci, cj, 123) > 0.8:
 				continue
 			var variant := int(_rand(ci, cj, 124) * variants.size())
 			var s := 0.7 + 0.8 * _rand(ci, cj, 125)

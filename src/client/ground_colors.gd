@@ -16,6 +16,7 @@ static var grass_amount := 1.0
 static var cloud_depth := 1.0
 ## How much the near ground of the level shown stands in clumps.
 static var clump_depth := 1.0
+static var bare_growth := 0.0
 ## How hard it rains (0 to 1): a closed sky throws no passing shadows.
 static var _rain := 0.0
 
@@ -28,6 +29,7 @@ static func use(air: Dictionary) -> void:
 	grass_amount = float(air.grass_amount)
 	cloud_depth = float(air.cloud_depth)
 	clump_depth = float(air.clump_depth)
+	bare_growth = float(air.bare_growth)
 	shade()
 	if next != _colors:
 		_colors = next
