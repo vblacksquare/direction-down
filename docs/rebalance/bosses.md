@@ -19,8 +19,8 @@ boss can end any planet (ten planets come on stages 1 to 4 at random), so all ar
 | Guardian's bells | 3 spiders, 2 wisps | 4 spiders |
 | Guardian's gold (and experience) | 320 | 240 |
 | Pawnbroker (this repository's copy): base health, growth | 4500; 1.5, 1.3 | 1450; 3.5, 1.5 |
-| Salt pair: health with the difficulty | does not grow | 1 + (d − 1)^1.5, as any enemy |
-| Storm Mother: health with the difficulty | 1 + 0.5 (d − 1) | 1 + (d − 1)^1.5, as any enemy |
+| Salt pair: health with the difficulty | does not grow | as any enemy ([pace.md](pace.md)) |
+| Storm Mother: health with the difficulty | 1 + 0.5 (d − 1) | as any enemy |
 | Price of the salt warden, the lantern, the mother | 90, 80, 60 | 140, 140, 230 |
 
 Health of a boss: `base × (1 + 3.5 (d − 1)^1.5) × (1 + 0.8 × further players)`.
@@ -116,10 +116,14 @@ Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and 
 
 | | Start | 6 min: 1 / 2 / 3 / 4 | 8 min: 1 / 2 / 3 / 4 |
 |---|---|---|---|
-| Hardest (32) | 32 | 33 / 37 / 49 / 71 | 33 / 41 / 60 / 98 |
-| Quick (25) | 25 | 26 / 29 / 38 / 55 | 26 / 32 / 47 / 76 |
+| Hardest (32) | 32 | 39 / 48 / 57 / 67 | 41 / 52 / 63 / 75 |
+| Quick (25) | 25 | 31 / 38 / 45 / 53 | 32 / 40 / 49 / 59 |
 
-One hero with no defence lives through any one blow up to the end of planet 4, on planets of 8 minutes too.
+On normal one hero with no defence lives through any one blow up to the end of planet 5, on planets of 8 minutes too.
+
+**The difficulties.** A boss's health follows the difficulty and the `enemy_health` dial, so against normal a fight
+takes about 0.62 as long on calm, 1.55 to 1.6 times on hard and 2 times on merciless (planets of 8 minutes, one hero:
+39–60 s, 94–157 s and 118–201 s over planets 1 to 4), as far apart as the targets of the threat.
 
 ## Summoned enemies
 
@@ -127,11 +131,14 @@ Credits of the director a minute of the fight, on normal: what it earns itself, 
 
 | | 6 min: planet 1 / 2 / 3 / 4 | 8 min: planet 1 / 2 / 3 / 4 |
 |---|---|---|
-| The seven without adds (0.25) | 54 / 82 / 116 / 157 | 60 / 95 / 140 / 193 |
+| The seven without adds (0.25) | 55 / 65 / 73 / 81 | 58 / 69 / 78 / 86 |
 | Rotten Tree before (0.25), at most | 110 / 138 / 172 / 213 | 116 / 151 / 196 / 249 |
-| Rotten Tree after (0.15), at most | 70 / 86 / 107 / 131 | 73 / 94 / 121 / 153 |
+| Rotten Tree after (0.15), at most | 71 / 76 / 81 / 85 | 72 / 78 / 84 / 89 |
 | Guardian before (0.2) | 140 / 162 / 190 / 222 | 145 / 173 / 209 / 251 |
-| Guardian after (0.2) | 67 / 88 / 116 / 148 | 71 / 99 / 135 / 177 |
+| Guardian after (0.2) | 68 / 74 / 82 / 87 | 69 / 77 / 86 / 91 |
+
+The "before" rows are of the director's straight line of income; the others of the one that bends
+([pace.md](pace.md)).
 
 On planet 1 the Tree is at most 1.3 times the others (about equal with half its spiders new: its vines take enemies that
 are near before they pull any out of the ground, and what they throw stays alive) and the Guardian 1.25 times; later
@@ -157,9 +164,9 @@ Seconds to kill, one hero, at the difficulties of the bosses above (the salt pai
 | | 6 min: planet 1 / 2 / 3 / 4 | 8 min: planet 1 / 2 / 3 / 4 |
 |---|---|---|
 | Salt pair before | 14 / 5 / 2 / 1 | 14 / 5 / 2 / 1 |
-| Salt pair after | 27 / 22 / 19 / 17 | 33 / 31 / 28 / 25 |
+| Salt pair after | 38 / 30 / 23 / 19 | 46 / 40 / 33 / 26 |
 | Storm Mother before | 19 / 10 / 6 / 4 | 21 / 11 / 7 / 5 |
-| Storm Mother after | 24 / 20 / 18 / 16 | 31 / 28 / 25 / 23 |
+| Storm Mother after | 33 / 27 / 22 / 18 | 44 / 36 / 29 / 24 |
 
 Their blows (11 to 24) were within the limits and did not change.
 
@@ -188,8 +195,9 @@ Their blows (11 to 24) were within the limits and did not change.
    `health_per_difficulty` 5 instead of 3.5 would give 63–67 s there, but 117–141 s on planets 2 to 4 of 8 minutes. A
    hero who takes every other source fights about a third quicker. The bot journeys of 0.6.0 also killed late bosses
    several times faster than this model, with many more chests than now. Measure first.
-2. **Groups and harder difficulties can lose a hero to one blow**: with planets of 8 minutes the hardest blow of planet 3
-   is 66 for two heroes and 78 for four, 100 and 122 on hard; of planet 4, 111 and 140 even on normal.
+2. **Groups and harder difficulties hit hard late**: with planets of 8 minutes the hardest blow at the end of planet 3
+   is 65 for two heroes and 70 for four, 83 and 90 on hard; of planet 4, 79 and 85, on hard 102 and 111, on merciless
+   119 and 130.
 3. At difficulty 1 a boss does about 115 damage a minute to a hero who avoids three attacks in four: armor and health
    have to carry a fight of 60–100 s.
 4. Five bosses leave a yellow item of their own and five leave none (Tree, Sower, Knight, Windborne, Pawnbroker). An

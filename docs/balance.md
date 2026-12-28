@@ -750,3 +750,10 @@ mean over the 12 runs, with the bosses' new health and mind in all of them:
 
 300 is the server's own limit, which the modifier leaves alone. By hero, simple / thinking / 4 times as many: Navij 29 / 44 / 65, Hex 6 /
 5 / 40, Ruda 10 / 31 / 19. So few runs only show the direction. Not played by people yet.
+
+## The threat in units, 29 December 2026
+
+The growth of enemies' health and blows, the director's income and the four difficulties are fitted to the units of
+cards a hero holds by that time: 1.5 of the monsters' on calm, level on normal, two thirds on hard, half on merciless.
+It is arithmetic only, nothing was run or played. The model, the numbers and `Threat.power` are in
+[rebalance/pace.md](rebalance/pace.md); the tables of difficulties above are of their dates.

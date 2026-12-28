@@ -19,6 +19,7 @@ played, measured or run. Each part has its own file here, with every number befo
 | Chests a solo hero can pay for on a planet | 19 of 36 on the first, 11 to 13 on each later one | 16 to 20, then 10 to 14 |
 | Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
 | Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
+| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless | 1.5 / 1.0 / 0.67 / 0.5 | 15%, from the middle of planet 1 |
 | A boss for one hero, normal difficulty | 60 to 100 s on every planet | |
 
 A combination stronger than its cards one by one is normal and is not a reason to weaken a card. Every hero keeps his
@@ -26,27 +27,26 @@ role: Hex the lone target, Ruda the crowd, Navij between them.
 
 ## How a run grows
 
-A middling hero (the chests he can pay for and half of the other sources) lands on planets 2 to 5 with about 50, 85,
-115 and 150 units; 5 to 8 levels a planet add 1 unit each. Planets begin at difficulty 1.0, 2.1, 4.1, 6.2 and 8.8.
-Prices and pay climb curves of their own ([pace.md](pace.md)).
+A hero who takes 70% of what a planet offers lands on planets 2 to 5 of 6 minutes with about 47, 84, 120 and 155 units,
+levels among them. Planets of 6 minutes begin at difficulty 1.0, 2.3, 3.9, 5.9 and 8.3. Enemies are fitted to him: the
+threat counted in the same units (`Threat.power`, [pace.md](pace.md)) keeps level with him on normal. Prices and pay
+climb curves of their own.
 
 **The first model of this rebalance was wrong**: it put 40% of the units on damage and 35% on health and armor, which
 gave a toughness of 1, 7.4, 20, 38 and 62. Counted from the real packs of cards, about 65% of the units a hero picks up
-are damage, 10% health and armor, 9.5% healing and the rest movement, utility and other:
+are damage, 10% health and armor, 9.5% healing and the rest movement, utility and other.
 
-    toughness = (1 + units * 0.10 / 2 * 0.25) * (1 + units * 0.10 / 2 * 0.24)
-
-| Planet | 1 | 2 | 3 | 4 | 5 |
+| Planet, at its start | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Damage on a lone enemy, planets of 6 minutes | 1 | 6.4 | 17 | 34 | 63 |
-| Toughness, planets of 6 minutes | 1 | 2.5 | 4.1 | 5.9 | 8.1 |
-| Health lost a minute, % of full, planets of 6 minutes | 32 | 21 | 28 | 44 | 73 |
-| Health lost a minute, % of full, planets of 8 minutes | 32 | 21 | 30 | 52 | 90 |
+| Damage on a lone enemy, planets of 6 minutes | 1 | 5.2 | 13 | 27 | 49 |
+| Toughness, planets of 6 minutes | 1 | 2.2 | 3.5 | 5.1 | 6.9 |
+| Health lost a minute, % of full, planets of 6 minutes | 32 | 30 | 28 | 29 | 30 |
+| Health lost a minute, % of full, planets of 8 minutes | 32 | 32 | 32 | 35 | 37 |
 
 The other parts were counted with 40 units a planet and the model's damage of the time, 1, 4.7, 14, 33 and 68; the
-hero now counted is close to it, a little stronger on planet 2 and a little weaker on planets 4 and 5.
+hero now counted is close to it early and weaker on planets 4 and 5.
 
-In 0.6.0 enemies' health grows only to 1, 1.55, 2.55, 3.6, 4.9 over the same planets, and their damage not at all.
+In 0.6.0 enemies' health grows only to 1, 1.65, 2.45, 3.45, 4.65 over the same planets, and their damage not at all.
 
 ## The ordinary minute
 
@@ -109,8 +109,8 @@ program. No test and no game was run, the changed expectations of the tests incl
 
 **28 December 2026.** Cards are stronger and rarer ([rarity.md](rarity.md)). Gold has no inflation by difficulty: a
 chest's price climbs a curve with every one bought in the run, pay climbs a curve from planet to planet, always more
-slowly, and a kill pays less the bigger the crowd ([pace.md](pace.md)). Enemies' blows grow a little more slowly (0.03,
-was 0.035 earlier the same day). Groups have more chests on a map (58 for two, 101 for four). Again only counted, not
+slowly, and a kill pays less the bigger the crowd ([pace.md](pace.md)). Enemies' blows and health grew anew on 29 December, fitted to
+the hero's units ([pace.md](pace.md)). Groups have more chests on a map (58 for two, 101 for four). Again only counted, not
 run.
 
 Open, for the author to decide (more in each part's "for the author"):
@@ -118,8 +118,8 @@ Open, for the author to decide (more in each part's "for the author"):
 - **Flat damage of cards** does not keep up with a run: such a card is worth about 0.4 of a percentage card on planet 3
   and 0.2 on planet 5. A growth of 1 + 0.1 (d - 1) would need about 1.4 times more enemy health on planet 5.
 - **A player who joins late** opens every chest: a limit is proposed in [pace.md](pace.md).
-- **The end of planet 1**: ordinary enemies have 45% more health there than in 0.6.0. A softer curve is in
-  [pace.md](pace.md) and gives 19%.
+- **The end of planet 1**: ordinary enemies have twice the health there that they had in 0.6.0 (3.3 times the start),
+  and hit 29% harder.
 - **Bosses on short planets**: with stronger heroes than the model's a fight can fall to 30 to 40 s;
   `health_per_difficulty` 5 instead of 3.5 gives 40 to 83 s.
 - **Two of Hex's gun variations** (the drone and the shotgun) bring him little or no mana.
