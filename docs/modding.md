@@ -643,7 +643,7 @@ never checked. Private repositories are not supported.
 | `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
-| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
+| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count`, and `per_player`, the share of `count` added for every player after the first (since API 1.32; 0) |
 | `api.entity({...})` | A networked thing of your own: a turret, a payload, a totem, see [Entities](#entities) (since API 1.18) |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
@@ -829,7 +829,7 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 | `notes()` | A dictionary the item keeps for this owner until the next level (since API 1.20) |
 | `still_for()` | Seconds the owner has stood on one spot (since API 1.20) |
 | `health_left(body)`, `friends(at, radius)` | The health a body has left, in points; the living players of the owner's side round a point, the owner among them (since API 1.20) |
-| `pay(gold, from)` | Gives the owner gold, growing with the prices; `from`: where it is seen to come from, may be left out (since API 1.20) |
+| `pay(gold, from)` | Gives the owner gold, the same sum all run (since API 1.32; before it grew with the prices); `from`: where it is seen to come from, may be left out (since API 1.20) |
 | `is_player()`, `health_share()`, `health_share_of(body)`, `sliding()`, `airborne()`, `moving_fast()` | About the owner. The last three still hold for 0.6 s after |
 
 `t.triggers.ready(t, seconds)` is a cooldown of the item's for this owner, `t.triggers.count(t)` a number it keeps
@@ -948,15 +948,22 @@ An object may cost it: `api.map_object({..., "cost": 9.0, "currency": "echo"})`.
   what currency (`""`: gold). The price tag and the prompt follow it.
 * `object.pay` (server) names who pays: change `payers` (`[{peer, amount}]`) to share a price, or cancel.
 
+A price is set for a planet (since API 1.32). It does not follow the difficulty, and neither does any gold the game
+pays. Every planet a run has left behind adds `price_per_planet` of it (0.35: 1, 1.35, 1.7, 2.05, ... times, endless
+rounds included), the same from landing to leaving; a mode without a journey stays at 1. An object with a
+`price_difficulty` above 0 grows by the difficulty to that power instead and takes no step
+(`world.objects.planet_step()` is the step, `price_here(def, base)` the price of `base` gold as the object asks for it).
+
 Since API 1.30 a price may also rise with every purchase: an object with `price_growth` asks a player that share of its
-price more for each object of its group (without a group: of its id) they have already paid gold for in this run. The
-count is each player's own, so the price tag, the prompt and what the server takes are those of the player looking; a
-spectator sees the watched player's. Only a paid use counts, the user's even where `object.pay` lets others pay: what
-is free, or costs another currency, neither counts nor grows the count. `price_follows` (since API 1.32; the id of a group, or of an
-object without one) counts that one's purchases in place of the object's own. `price_difficulty` is the power of the
-difficulty the price grows by (1 unless said, like `gold`, which keeps that). The game's chests have
-`price_growth: 0.045`; its terminal and altar of chance have `price_growth: 0.02` and `price_follows: "chest"`; the rule
-`price_growth_scale` multiplies every `price_growth` (0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
+price more for each object of its group (without a group: of its id) they have already paid gold for on this planet
+(since API 1.32; before it, in this run). The count is each player's own, so the price tag, the prompt and what the
+server takes are those of the player looking; a spectator sees the watched player's. Only a paid use counts, the user's
+even where `object.pay` lets others pay: what is free, or costs another currency, neither counts nor grows the count.
+`price_follows` (since API 1.32; the id of a group, or of an object without one) counts that one's purchases in place of
+the object's own. `price_difficulty` is the power of the difficulty the price grows by (0 unless said, since API 1.32;
+before it, 1 and more). The game's chests have `price_growth: 0.1`; its terminal and altar of chance have
+`price_growth: 0.044` and `price_follows: "chest"`; the rule `price_growth_scale` multiplies every `price_growth`
+(0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
 
 ```gdscript
 # A shrine that asks 20 gold, and 2 more for each one this player has used.
@@ -2249,8 +2256,8 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 - Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too.
 - Since API 1.30 the gold left in a purse as the party leaves a planet for the next one becomes that hero's experience
   (reason `"gold"` of `xp.gain`), aboard the ship or, with no flight, before the next level. One gold is worth
-  `gold_to_xp` experience at difficulty 1 and less as kills pay more (`difficulty^kill_gold_exponent`), times the dial
-  `xp`; one exchange brings at most `gold_xp_levels` levels, counted among those of the planet flown to. The dead,
+  `gold_to_xp` experience on the first planet and less where prices are higher (since API 1.32: divided by
+  `world.objects.planet_step()`, and by `difficulty^kill_gold_exponent`), times the dial `xp`; one exchange brings at most `gold_xp_levels` levels, counted among those of the planet flown to. The dead,
   those who watch and those gone for the moment are paid too. The hook `gold.exchange` changes what is taken and what
   it becomes, or cancels.
 - `charges`, `{ability id: number}`, is for an item that gives more charges of an ability without raising its level:
@@ -3224,7 +3231,7 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 The `object` your functions and hooks are given is a dictionary: `id`, `kind` (the id of its `api.map_object`), `pos`
 (`Vector3`), `used`, `tries`, `wins`, `state` (your own plain values). `world.objects.list` holds them all by id,
 `world.objects.add` returns the id of a new one, and `world.objects.price_of(player, object)` is what it costs that
-player now, `{currency, price}`: prices grow with the difficulty.
+player now, `{currency, price}`: a price is set for the planet and rises with what that player bought on it.
 
 | Field | Meaning |
 | --- | --- |
@@ -3233,8 +3240,8 @@ player now, `{currency, price}`: prices grow with the difficulty.
 | `currency` | What `cost` is paid in, see [Currencies and prices](#currencies-and-prices); left out: gold |
 | `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
 | `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
-| `cost` | Price at difficulty 1; grows with the difficulty (`price_difficulty`, 1 unless said) |
-| `gold` | Currency it gives at difficulty 1, growing the same way, shared between the living players |
+| `cost` | Price on the first planet; times the planet's step (`price_per_planet`), and the difficulty only where `price_difficulty` says so |
+| `gold` | Currency it gives, the same on every planet (since API 1.32), shared between the living players; gold is also multiplied by the rule `gold_income` |
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
 | `sound`, `voice` | Ids of [sounds](#sounds): `sound` when it is used; `voice`, a looping one, heard round it until it is used up, so that it is found by ear (its `max_distance` says from how far; the core structures: 14 m). `""` for silence |
@@ -4322,9 +4329,12 @@ console's stay. A value outside the limits is kept within them.
 | `xp_planet_levels` | 10 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
-| `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
-| `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys; 0: not at all (since API 1.30) |
-| `gold_to_xp` | 0.3 | 0-100 | Experience one leftover gold is worth at difficulty 1 as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
+| `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | A kill's gold is divided by the crowd to this power: how many times as many enemies come for each hero as for a lone one on normal in a level's first wave (the size of the waves, the dial `spawn_rate`, the players); 0: not divided (since API 1.32) |
+| `gold_income` | 1.1 | 0-100 | What kills, containers, camps and altars pay, times this, on top of the dial `gold`; not what a card or a mod hands to a player (since API 1.32) |
+| `price_per_planet` | 0.35 | 0-10 | Prices of each planet of a run are higher by this share of the first's than the one before; 0: the same on every planet (since API 1.32) |
+| `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys on a planet; 0: not at all (since API 1.30) |
+| `gold_to_xp` | 0.5 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
 | `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
 | `lifesteal_cap` | 2 | 0-100 | Lifesteal brings a hero, or an ally, at most this percent of full health a second, attacks and the rest together; 0: no end (since API 1.32) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
