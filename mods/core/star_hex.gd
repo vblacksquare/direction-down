@@ -103,8 +103,9 @@ func _guns() -> void:
 	api.projectile({"id": "hex_rocket", "speed": 36.0, "gravity": 0.0, "radius": 0.2, "life": 2.5, "damage_type": "physical", "splash_radius": 2.6,
 		"color": FIRE, "hit_sound": "rocket_blast", "impact_vfx": "blast", "glow": 6.0, "trail_vfx": "hex_shell_trail"})
 	Star.ability("hex_guns", "guns_rocket", {"damage": [11.0, 0.4], "radius": [2.6, 0.1, "UNIT_METRES", 5.0], "cooldown": [0.6, 0.0, "UNIT_SECONDS"],
-		"mana_hit": Hex.GUN_LEVELS.mana_hit},
-		guns.merged({"use": _guns_rocket}))
+		# Three rounds' worth, once for every rocket that hurts somebody (_rocket_hit).
+		"mana_hit": [Hex.GUN_MANA * 3.0, 0.075]},
+		guns.merged({"use": _guns_rocket}), {"triggers": {"hit": _rocket_hit}})
 	# Every round goes on to the next.
 	Star.ability("hex_guns", "guns_ricochet", {"damage": [Hex.GUN_DAMAGE * 1.4, 0.25], "jumps": [2.0, 0.25, "#", 6.0], "chain_reach": [9.0, 0.0, "UNIT_METRES"], "cooldown": [0.2, 0.0, "UNIT_SECONDS"],
 		"mana_hit": Hex.GUN_LEVELS.mana_hit},
@@ -140,7 +141,13 @@ func _guns_rocket(t: Trigger) -> void:
 	t.world.counters.shots += 1
 	t.world.projectiles.spawn("hex_rocket", t.owner, aim.origin, (aim.dir as Vector3) * 36.0, t.value("damage"),
 		{"tags": {"source": t.item.id}, "splash": t.value("radius"), "proc": 0.5})
-	_feed(t, 3.0)
+
+
+func _rocket_hit(t: Trigger) -> void:
+	# Once a rocket, however many its blast takes: they are all hurt in one tick.
+	if t.source == t.item.id and int(t.notes().get("fed", -1)) != t.world.tick:
+		t.notes()["fed"] = t.world.tick
+		_feed(t)
 
 
 func _guns_ricochet(t: Trigger) -> void:
@@ -589,18 +596,20 @@ func _grip_magnet(t: Trigger) -> void:
 
 func _swap() -> void:
 	# The heavy turret does not go down before it has fired again.
-	# Each also drives the guns (attack speed) and gives mana for a heavy shot, both only once raised (hex.gd).
+	# Each also drives the guns (attack speed and speed, for "time") and gives mana for a heavy shot, only once raised
+	# (hex.gd).
 	var haste := [0.0, Hex.HASTE_LEVELS[1], "%"]
 	var mana: Array = Hex.SHOT_MANA_LEVELS
-	Star.passive("hot_swap", "swap_double", {"share": [70.0, 5.0, "%", 130.0], "haste": haste, "shot_mana": mana},
+	var drive := {"haste": haste, "speed": Hex.SWAP_SPEED_LEVELS, "time": Hex.OVERDRIVE_LEVELS}
+	Star.passive("hot_swap", "swap_double", {"share": [70.0, 5.0, "%", 130.0], "shot_mana": mana}.merged(drive),
 		{"triggers": {"ability": _swap_double}})
 	# One turret cools the others.
-	Star.passive("hot_swap", "swap_cooling", {"time": [1.2, 0.075, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.5], "haste": haste}, {})
-	Star.passive("hot_swap", "swap_shield", {"barrier": [16.0, 2.0], "haste": haste, "shot_mana": mana}, {})
+	Star.passive("hot_swap", "swap_cooling", {"shave": [1.2, 0.075, "UNIT_SECONDS", 3.0], "mana": [5.0, 0.5]}.merged(drive), {})
+	Star.passive("hot_swap", "swap_shield", {"barrier": [16.0, 2.0], "shot_mana": mana}.merged(drive), {})
 	# What is left in the tubes goes after them.
-	Star.passive("hot_swap", "swap_rain", {"count": [4.0, 0.25, "#", 10.0], "damage": [7.0, 0.5], "haste": haste, "shot_mana": mana}, {})
+	Star.passive("hot_swap", "swap_rain", {"count": [4.0, 0.25, "#", 10.0], "damage": [7.0, 0.5], "shot_mana": mana}.merged(drive), {})
 	# The guns load the heavy one.
-	Star.passive("hot_swap", "swap_inverse", {"count": [20.0, 0.0], "share": [70.0, 3.5, "%"], "haste": haste, "shot_mana": mana},
+	Star.passive("hot_swap", "swap_inverse", {"count": [20.0, 0.0], "share": [70.0, 3.5, "%"], "shot_mana": mana}.merged(drive),
 		{"triggers": {"hit": _inverse_hit, "damage_bonus": _inverse_bonus}})
 
 
@@ -621,7 +630,7 @@ func swapped(world: World, caster: Dictionary, id: String, shot: String) -> void
 			for ability: String in p.ability_state if p else {}:
 				var s: Array = p.ability_state[ability]
 				if (Content.abilities[ability] as AbilityDef).weapon == null and float(s[1]) > 0.0:
-					s[1] = maxf(float(s[1]) - t.value("time"), 0.01)
+					s[1] = maxf(float(s[1]) - t.value("shave"), 0.01)
 			world.restore_mana(caster, t.value("mana"))
 		"swap_shield":
 			t.barrier(t.value("barrier"), 5.0, t.value("barrier") * 3.0)

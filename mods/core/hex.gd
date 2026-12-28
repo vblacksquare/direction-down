@@ -87,7 +87,9 @@ const OVERDRIVE_LEVELS := [OVERDRIVE_TIME, 0.55, "UNIT_SECONDS", 3.1]
 ## What the hot swap gives while the guns are driven: attack speed, speed; and the mana of a heavy shot.
 const HASTE_LEVELS := [OVERDRIVE, 7.5, "%"]
 const SWAP_SPEED_LEVELS := [0.0, 11.0, "%"]
-const SHOT_MANA_LEVELS := [0.0, 0.5]
+## No end of its own would let a cheap shot pay for itself; nor does more than this share of its cost come back.
+const SHOT_MANA_LEVELS := [0.0, 0.5, "", 3.0]
+const SHOT_MANA_MOST := 0.5
 ## Percent of speed each further copy of the grip adds, and the most copies there may be.
 const PACE_STEP := 7.0
 const MOST_GRIPS := 21
@@ -104,6 +106,8 @@ var star: Object
 var looks := HexFx.new()
 ## Whether any rail of this session has marked a body: until then no blow asks for it.
 var _marks := false
+## The latest leap of each player that owes a blow: a new one in the air takes the place of the old.
+var _leaps := {}
 
 
 func _init(p_api: ModApi) -> void:
@@ -266,16 +270,22 @@ func _swapped(world: World, caster: Dictionary, shot: String) -> void:
 	# A shot that goes off again by itself gives no mana.
 	var mana := _swap_value(world, caster, own, "shot_mana")
 	if mana > 0.0 and not caster.has("share"):
-		world.restore_mana(caster, mana)
-	var time := 0.0
-	if own == "hot_swap":
-		time = _swap_value(world, caster, own, "time")
-	else:
+		world.restore_mana(caster, minf(mana, _shot_cost(world, caster, shot) * SHOT_MANA_MOST))
+	if own != "hot_swap":
 		star.swapped(world, caster, own, shot)
-		if _swap_value(world, caster, own, "haste") > 0.0:
-			time = OVERDRIVE_TIME
-	if time > 0.0:
+	var time := _swap_value(world, caster, own, "time")
+	if time > 0.0 and (_swap_value(world, caster, own, "haste") > 0.0 or _swap_value(world, caster, own, "speed") > 0.0):
 		Effects.apply(world, caster, caster, "overdrive", time, 1.0, 1, own)
+
+
+## What a shot of this heavy turret costs this player.
+func _shot_cost(world: World, caster: Dictionary, shot: String) -> float:
+	var p: Player = world.players.get(caster.id)
+	var item: ItemDef = Content.items.get(p.variation_of(shot)) if p else null
+	if item == null:
+		return 0.0
+	var def: AbilityDef = Content.abilities[item.ability]
+	return Abilities.cost_of(def, p.stats, p.level_of(def.id, "mana_cost"))
 
 
 ## A number of the hot swap in this body's hands, at its level; 0 if it has none of that name.
@@ -562,20 +572,27 @@ func _predict_leap(motor: Dictionary, frame: Array, _stats: Dictionary, level: i
 func _use_leap(world: World, caster: Dictionary, level: int) -> void:
 	var shield := _number("wall_leap", "barrier", world.stat_level(caster, "wall_leap", "barrier", level))
 	if shield > 0.0:
-		Barriers.add(world, caster, shield, "any", LEAP_BARRIER_TIME)
+		# One leap's shield and no more: the next fills it up and starts its time again.
+		var room := shield - Barriers.amount(world, caster, "any")
+		var p: Player = world.players.get(caster.id)
+		if room > 0.0:
+			Barriers.add(world, caster, room, "any", LEAP_BARRIER_TIME)
+		elif p:
+			p.barrier_time[Barriers.ANY] = maxf(p.barrier_time[Barriers.ANY], LEAP_BARRIER_TIME)
 	var blow := _number("wall_leap", "blast", world.stat_level(caster, "wall_leap", "blast", level))
 	if blow > 0.0:
-		_land(world, caster, blow, LAND_WAIT)
+		_leaps[caster.id] = int(_leaps.get(caster.id, 0)) + 1
+		_land(world, caster, blow, LAND_WAIT, _leaps[caster.id])
 
 
-## The blow goes off once, when the leap has come to a surface: a wall, a ceiling or the ground.
-func _land(world: World, caster: Dictionary, damage: float, wait: float) -> void:
+## The blow goes off once, when the leap has come to a surface: a wall, a ceiling or the ground. One blow a landing.
+func _land(world: World, caster: Dictionary, damage: float, wait: float, leap: int) -> void:
 	var p: Player = world.players.get(caster.id)
-	if p == null or not p.alive:
+	if p == null or not p.alive or _leaps.get(caster.id) != leap:
 		return
 	if SurfaceWalk.leaping(p.motor) or not p.motor.grounded and SurfaceWalk.normal(p.motor) == Vector3.ZERO:
 		if wait > 0.0:
-			world.after(LAND_STEP, _land.bind(world, caster, damage, wait - LAND_STEP))
+			world.after(LAND_STEP, _land.bind(world, caster, damage, wait - LAND_STEP, leap))
 		return
 	world.projectiles.explode(caster, true, p.middle(), LEAP_BLOW_RADIUS, damage, "physical", 0.0, STEEL)
 

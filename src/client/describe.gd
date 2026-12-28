@@ -178,7 +178,7 @@ static func item_text(def: ItemDef, stacks: int, by: Dictionary = {}) -> String:
 		var key := "ITEM_%s_NOW_%s" % [Content.root_of(def.id).to_upper(), name.to_upper()]
 		var at := int(by.get(StatLevels.stat_of(def, name), stacks))
 		if float(def.values[name][0]) == 0.0 and def.value(name, at) > 0.0 and t(key) != key:
-			parts.append(t(key) % value_text(def, name, at))
+			parts.append((t(key) % value_text(def, name, at)).format(_numbers(def, stacks, by)))
 	if not def.price.is_empty():
 		parts.append(price(def))
 	return " ".join(parts)
