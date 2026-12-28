@@ -32,10 +32,10 @@ static func register(api: ModApi) -> void:
 	# Those who got up again: they strike hard and do not stay.
 	api.effect({"id": "risen", "color": Color(0.45, 0.8, 1.0), "priority": 90, "duration": 20.0, "stats": {"damage_pct": 300.0},
 		"buff": true})
-	api.effect({"id": "face_ember", "color": Color(1.0, 0.55, 0.05), "priority": 2, "duration": 12.0, "stats": {"damage_pct": 20.0}, "buff": true})
-	api.effect({"id": "face_ward", "color": Color(0.25, 0.55, 1.0), "priority": 2, "duration": 12.0, "stats": {BarrierPulse.STAT: 30.0}, "buff": true})
+	api.effect({"id": "face_ember", "color": Color(1.0, 0.55, 0.05), "priority": 2, "duration": 12.0, "stats": {"damage_pct": 30.0}, "buff": true})
+	api.effect({"id": "face_ward", "color": Color(0.25, 0.55, 1.0), "priority": 2, "duration": 12.0, "stats": {BarrierPulse.STAT: 45.0}, "buff": true})
 	api.effect({"id": "face_haste", "color": Color(0.75, 1.0, 0.2), "priority": 2, "duration": 12.0,
-		"stats": {"move_speed_pct": 45.0, "attack_speed_pct": 35.0}, "buff": true})
+		"stats": {"move_speed_pct": 70.0, "attack_speed_pct": 55.0}, "buff": true})
 	# The kills still owed for the life lent, one stack each.
 	api.effect({"id": "reprieve", "color": SHADE, "priority": 80, "duration": 10.0, "max_stacks": 50, "buff": true})
 	# --- White ---
@@ -60,36 +60,38 @@ static func register(api: ModApi) -> void:
 		{"share": [25.0, 10.0, "%", 55.0], "cap": [55.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
 	_card(api, "mourners_lyre", "epic", {"hit": _lyre},
-		{"chance": [30.0, 0.0, "%"], "share": [80.0, 80.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
-			"reach": [9.0, 0.0, "UNIT_METRES"], "time": [0.6, 0.0, "UNIT_SECONDS"]})
+		{"chance": [30.0, 0.0, "%"], "share": [180.0, 180.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
+			"reach": [9.0, 0.0, "UNIT_METRES"], "time": [1.2, 0.0, "UNIT_SECONDS"]})
 	_card(api, "sorrow_seal", "green", {"damage_bonus": _seal, "hit": _seal_mark},
-		{"bonus": [35.0, 35.0, "%"], "kinds": [3.0, 0.0], "chance": [35.0, 0.0, "%"]},
+		{"bonus": [60.0, 60.0, "%"], "kinds": [3.0, 0.0], "chance": [45.0, 0.0, "%"]},
 		{"hit_effects": {"slow": 1, "bleed": 1, "poison": 1}})
 	_card(api, "second_toll", "green", {"hit": _toll},
-		{"chance": [20.0, 0.0, "%"], "share": [50.0, 50.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
-	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [18.0, 18.0, "%"], "cap": [30.0, 0.0, "%"]})
+		{"chance": [20.0, 0.0, "%"], "share": [80.0, 80.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
+	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [26.0, 26.0, "%"], "cap": [40.0, 0.0, "%"]})
 	_card(api, "dirge", "green", {"damage_bonus": _dirge, "hit": _dirge_on},
-		{"step": [8.0, 8.0, "%"], "cap": [80.0, 80.0, "%"]})
+		{"step": [15.0, 15.0, "%"], "cap": [120.0, 120.0, "%"]})
 	_card(api, "shroud", "epic", {"hurt": _shroud},
-		{"below": [35.0, 0.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [45.0, 45.0, "%"], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
+		{"below": [35.0, 0.0, "%"], "time": [8.0, 0.0, "UNIT_SECONDS"], "speed": [70.0, 70.0, "%"], "wait": [30.0, 0.0, "UNIT_SECONDS"]},
+		{"stats": {"max_health": 65.0}})
 	_card(api, "tear_vial", "green", {"kill": _tears},
-		{"every": [6.0, 0.0], "heal": [30.0, 30.0], "radius": [15.0, 0.0, "UNIT_METRES"]})
+		{"every": [6.0, 0.0], "heal": [44.0, 44.0], "radius": [15.0, 0.0, "UNIT_METRES"]})
 	# --- Red ---
 	_card(api, "open_grave", "epic", {"kill": _grave},
-		{"damage": [7.0, 7.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
+		{"damage": [24.0, 24.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
 			"wait": [18.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "three_knives", "epic", {"kill": _knives},
-		{"knives": [3.0, 0.0], "damage": [8.0, 8.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
+		{"knives": [3.0, 0.0], "damage": [15.0, 15.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
 	_card(api, "death_mask", "red", {"kill": _mask},
-		{"chance": [12.0, 12.0, "%"], "time": [30.0, 0.0, "UNIT_SECONDS"], "bonus": [300.0, 0.0, "%"], "most": [6.0, 0.0]})
+		{"chance": [18.0, 18.0, "%"], "time": [42.0, 0.0, "UNIT_SECONDS"], "bonus": [300.0, 0.0, "%"], "most": [6.0, 0.0]})
 	_card(api, "borrowed_face", "epic", {"kill": _face, "hit": _face_burns},
-		{"time": [14.0, 14.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [8.0, 0.0]})
+		{"time": [20.0, 20.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [12.0, 0.0]})
 	_card(api, "hungry_skulls", "red", {"kill": _skulls_fed, "heal": _skulls},
-		{"need": [10.0, 0.0], "damage": [110.0, 110.0], "heal": [4.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [4.0, 0.0]})
+		{"need": [10.0, 0.0], "damage": [270.0, 270.0], "heal": [4.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [4.0, 0.0]})
 	_card(api, "reprieve", "red", {"dying": _reprieve, "kill": _reprieve_paid, "tick": _reprieve_over},
-		{"time": [15.0, 15.0, "UNIT_SECONDS"], "kills": [4.0, 0.0], "wait": [80.0, 0.0, "UNIT_SECONDS"]})
+		{"time": [15.0, 15.0, "UNIT_SECONDS"], "kills": [4.0, 0.0], "wait": [80.0, 0.0, "UNIT_SECONDS"]},
+		{"stats": {"max_health": 150.0, "damage_pct": 30.0}})
 	_card(api, "ferrymans_chain", "red", {"hit": _chain},
-		{"chance": [35.0, 0.0, "%"], "share": [130.0, 130.0, "%"], "bodies": [7.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
+		{"chance": [35.0, 0.0, "%"], "share": [420.0, 420.0, "%"], "bodies": [7.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
 			"wait": [8.0, 0.0, "UNIT_SECONDS"]})
 
 

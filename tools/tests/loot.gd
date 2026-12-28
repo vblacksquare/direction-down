@@ -77,7 +77,7 @@ func _check_definitions() -> void:
 ## A legendary card falls three times as seldom as it did (the shares of red before epic came: 2, 20, 100, ...).
 func _check_red_shares() -> void:
 	var old := {"chest_small": 2.0, "chest_large": 20.0, "chest_rare": 100.0, "altar_blood": 2.0, "altar_chance": 4.0,
-		"altar_challenge": 20.0, "nest_cache": 3.0, "outpost_cache": 25.0, "key_cache": 7.0}
+		"altar_challenge": 20.0, "nest_cache": 3.0, "outpost_cache": 25.0}
 	var wrong: Array = []
 	for id: String in old:
 		var shares: Dictionary = (Content.map_objects[id] as MapObjectDef).rarities
@@ -87,8 +87,12 @@ func _check_red_shares() -> void:
 	if not is_equal_approx(_red_share(terminal), 5.0 / 3.0):
 		wrong.append(["terminal", _red_share(terminal)])
 	var relics: GDScript = load("res://mods/core/relics_pack.gd")
-	if not is_equal_approx(_red_share(relics.PARCEL_ODDS), 5.0 / 3.0):
+	# The relics' two sources have the odds of docs/rebalance/rarity.md: red is half as frequent again.
+	if not is_equal_approx(_red_share(relics.PARCEL_ODDS), 5.0 / 6.0):
 		wrong.append(["parcel", _red_share(relics.PARCEL_ODDS)])
+	var cache: Dictionary = (Content.map_objects[relics.CACHE] as MapObjectDef).rarities
+	if not is_equal_approx(_red_share(cache), 7.0 / 6.0):
+		wrong.append([relics.CACHE, _red_share(cache)])
 	_check("red is a third of what it was, from every source", wrong, [])
 	var weights: Array = ["white", "green", "epic", "red"].map(func(id: String) -> float:
 		return (Content.rarities[id] as RarityDef).weight)

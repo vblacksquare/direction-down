@@ -26,7 +26,7 @@ const MOST_CACHES := 12
 ## The rings count what one enemy has taken from the owner within so many seconds.
 const RING_WINDOW := 1.0
 ## What the parcel holds, by the rarity's weight, and what a card opens into in the bloom.
-const PARCEL_ODDS := {"white": 60.0, "green": 25.0, "epic": 40.0 / 3.0, "red": 5.0 / 3.0}
+const PARCEL_ODDS := {"white": 455.0 / 6.0, "green": 50.0 / 3.0, "epic": 20.0 / 3.0, "red": 5.0 / 6.0}
 const BLOOMS := {"white": "green", "green": "epic", "epic": "red"}
 ## Seconds the hollow ring stays open.
 const HOLE := 0.7
@@ -52,35 +52,35 @@ static func register(api: ModApi) -> void:
 	_card(api, "seventh_bead", "white", {"damage_bonus": _bead, "hit": _bead_told}, {"bonus": [70.0, 70.0, "%"], "every": [7.0, 0.0]})
 	# --- Green ---
 	_card(api, "ember_ring", "green", {"hit": _ember},
-		{"need": [50.0, 0.0], "damage": [8.0, 8.0], "waves": [3.0, 0.0], "radius": [5.0, 0.0, "UNIT_METRES"],
+		{"need": [50.0, 0.0], "damage": [13.0, 13.0], "waves": [3.0, 0.0], "radius": [5.0, 0.0, "UNIT_METRES"],
 			"wait": [10.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "rime_ring", "green", {"hit": _rime},
-		{"need": [50.0, 0.0], "damage": [15.0, 15.0], "time": [0.5, 0.0, "UNIT_SECONDS"], "radius": [4.0, 0.0, "UNIT_METRES"],
+		{"need": [50.0, 0.0], "damage": [42.0, 42.0], "time": [0.5, 0.0, "UNIT_SECONDS"], "radius": [4.0, 0.0, "UNIT_METRES"],
 			"wait": [30.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "false_bottom", "epic", {"loot": _bottom}, {"chance": [8.0, 8.0, "%"]})
+	_card(api, "false_bottom", "epic", {"loot": _bottom}, {"chance": [14.0, 14.0, "%"]})
 	_card(api, "twin_idol", "green", {"tick": _twins, "damage_bonus": _twinned},
-		{"bonus": [5.0, 5.0, "%"], "most": [12.0, 0.0]})
+		{"bonus": [7.5, 7.5, "%"], "most": [12.0, 0.0]})
 	_card(api, "beggars_crown", "green", {"hit": _alms, "hurt": _spill},
-		{"chance": [6.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [2.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, PARCEL, "green", {}, {"cards": [1.0, 1.0]})
+		{"chance": [8.0, 0.0, "%"], "gold": [2.0, 2.0], "loss": [2.0, 0.0, "%"], "wait": [1.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, PARCEL, "green", {}, {"cards": [2.0, 2.0]})
 	_card(api, "hollow_ring", "epic", {"hit": _hollow},
-		{"need": [50.0, 0.0], "damage": [30.0, 30.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [40.0, 0.0, "UNIT_SECONDS"]})
+		{"need": [50.0, 0.0], "damage": [150.0, 150.0], "radius": [8.0, 0.0, "UNIT_METRES"], "wait": [40.0, 0.0, "UNIT_SECONDS"]})
 	# --- Red ---
-	_card(api, PAGE, "red", {}, {"copies": [5.0, 5.0]})
-	_card(api, "rust_mite", "epic", {"hit": _rust}, {"armor": [10.0, 10.0], "cap": [60.0, 0.0]})
+	_card(api, PAGE, "red", {}, {"copies": [9.0, 9.0]})
+	_card(api, "rust_mite", "epic", {"hit": _rust}, {"armor": [20.0, 20.0], "cap": [60.0, 0.0]}, {"stats": {"damage_pct": 25.0}})
 	_card(api, "hungry_moons", "red", {"tick": _moons},
-		{"moons": [2.0, 2.0], "most": [12.0, 0.0], "damage": [25.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [25.0, 0.0, "UNIT_METRES"],
+		{"moons": [2.0, 2.0], "most": [12.0, 0.0], "damage": [50.0, 0.0], "radius": [3.0, 0.0, "UNIT_METRES"], "reach": [25.0, 0.0, "UNIT_METRES"],
 			"wait": [6.0, 0.0, "UNIT_SECONDS"], "meal": [240.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "traitors_ring", "red", {"hit": _betray},
-		{"chance": [6.0, 6.0, "%"], "time": [25.0, 0.0, "UNIT_SECONDS"], "bonus": [200.0, 0.0, "%"], "most": [5.0, 0.0]})
-	_card(api, "mad_censer", "red", {"ability": _censer}, {"damage": [40.0, 40.0], "gifts": [5.0, 0.0], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
+		{"chance": [8.0, 8.0, "%"], "time": [38.0, 0.0, "UNIT_SECONDS"], "bonus": [200.0, 0.0, "%"], "most": [5.0, 0.0]})
+	_card(api, "mad_censer", "red", {"ability": _censer}, {"damage": [100.0, 100.0], "gifts": [5.0, 0.0], "wait": [0.7, 0.0, "UNIT_SECONDS"]})
 	_card(api, BLOOM, "epic", {}, {"cards": [2.0, 2.0]})
 	_card(api, "coin_storm", "epic", {"hit": _coins, "kill": _coin_back},
-		{"share": [100.0, 100.0, "%"], "cost": [1.0, 1.0], "keep": [25.0, 0.0], "gold": [1.0, 1.0]})
+		{"share": [160.0, 160.0, "%"], "cost": [1.0, 1.0], "keep": [25.0, 0.0], "gold": [1.0, 1.0]})
 	api.map_object({"id": CACHE, "count": 0, "placement": "ground", "model": "models/chest.glb", "mark": "chest",
 		"sound": "chest_open", "body_size": Vector3(1.3, 1.05, 0.9), "color": Color(0.3, 0.2, 0.12),
 		"trim": Color(0.75, 0.58, 0.25), "roll_tier": "key", "rarity": "green",
-		"rarities": {"white": 80.0, "green": 14.0, "epic": 11.0 / 3.0, "red": 7.0 / 3.0}, "can_use": _can_open})
+		"rarities": {"white": 263.0 / 3.0, "green": 28.0 / 3.0, "epic": 11.0 / 6.0, "red": 7.0 / 6.0}, "can_use": _can_open})
 	api.on("level.changed", _hide_caches)
 	api.on("run.started", _hide_caches)
 	api.on("level.changed", _copy_cards)
@@ -88,8 +88,11 @@ static func register(api: ModApi) -> void:
 	api.on("level.changed", _open_blooms)
 
 
-static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary) -> void:
-	api.item({"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false})
+static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
+		extra: Dictionary = {}) -> void:
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false}
+	d.merge(extra)
+	api.item(d)
 
 
 # --- The key -----------------------------------------------------------------
