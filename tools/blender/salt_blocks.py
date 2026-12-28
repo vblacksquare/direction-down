@@ -173,7 +173,7 @@ def ground_block(low, high, step):
     return st.Block(low, high, step)
 
 
-def carved_stone(m, x, z, sx, sz, high, seed, yaw=0.0, faces=800, broken=True, flat_side=0, salt=0.55):
+def carved_stone(m, x, z, sx, sz, high, seed, yaw=0.0, faces=800, broken=True, flat_side=0, salt=0.55, y=0.0):
     """A dressed stone of the ancients, its edges worn, a band and a few marks cut in it, its top broken. `flat_side`
     (-1 or 1): the face on that side of x keeps a slot for the game's light and no marks."""
     own = np.random.RandomState(seed)
@@ -206,7 +206,7 @@ def carved_stone(m, x, z, sx, sz, high, seed, yaw=0.0, faces=800, broken=True, f
     b.chips(int(8 + high * 4), (0.08, 0.24), seed=seed + 3)
     b.d += 0.02 * b.noise(0.35, seed + 4)
     footing(b, -0.3)
-    sculpted(m, b, faces, "native_stone", at=(x, 0.0, z), yaw=yaw, salt=salt)
+    sculpted(m, b, faces, "native_stone", at=(x, y, z), yaw=yaw, salt=salt)
 
 
 def crusted(p, x, z, rx, rz, seed, count=7):
@@ -589,19 +589,44 @@ def colonnade(f, p):
 
 
 def steps(f, p):
-    """A stepped platform, all but its upper courses under the salt: the only height for a long way round."""
+    """A stepped platform, all but its upper courses under the salt: the only height for a long way round. Each
+    course is laid in dressed blocks of uneven length; some have slid off and lie where they fell."""
+    own = np.random.RandomState(439)
     top = 0.0
+    fallen = 0
     for n in range(8):
         half_x, half_z = 11.0 - 1.05 * n, 8.0 - 0.8 * n
-        if half_z < 2.0:
-            break
         top = 0.5 * (n + 1)
-        p.solid_box(0.0, 0.0, half_x * 2, half_z * 2, top - 0.55, top, "native_stone", bevel=0.05, worn=False)
+        core(p, 0.0, 0.0, half_x * 2 - 1.9, half_z * 2 - 1.9, top - 0.55, top, "native_stone", inset=0.02)
+        for side in range(4):
+            along = half_x if side < 2 else half_z - 1.15
+            sign = 1.0 if side % 2 == 0 else -1.0
+            at = -along
+            while at < along - 0.4:
+                wide = min(own.uniform(1.5, 3.6), along - at)
+                if along - at - wide < 0.9:
+                    wide = along - at
+                out = (half_z if side < 2 else half_x) - 0.575 + own.uniform(-0.14, 0.08)
+                mid = at + wide / 2
+                x, z = (mid, sign * out) if side < 2 else (sign * out, mid)
+                sx, sz = (wide - 0.09, 1.15) if side < 2 else (1.15, wide - 0.09)
+                at += wide
+                if n > 0 and own.uniform() < 0.12:
+                    if fallen < 7:
+                        fx, fz = (x * 1.1, sign * (8.9 + own.uniform(0.0, 0.9))) if side < 2 else (sign * (11.9 + own.uniform(0.0, 0.9)), z * 1.2)
+                        chunk(p.aerial, fx, 0.2, fz, min(wide, 2.2), 0.55, 1.0, own.uniform(0.0, 3.1), 4390 + fallen,
+                              "native_stone", tilt=0.25, chips=3)
+                        fallen += 1
+                    continue
+                p.solid_box(x, z, sx, sz, top - 0.55, top, "native_stone", bevel=0.07, tint=own.uniform(0.84, 1.04), worn=True)
     p.lookouts.append((2.2, 0.8, top))
     core(p, 0.0, -0.4, 1.1, 1.1, top - 0.05, top + 3.4, "native_stone")
-    chunk(p.aerial, 0.0, top + 3.9, -0.4, 1.2, 1.4, 1.0, 0.4, 441, "native_stone", tilt=0.2, chips=3)
-    for n, (x, z, rx, rz, h) in enumerate(((-11.0, 2.0, 2.6, 6.0, 0.55), (10.6, -3.0, 2.8, 5.4, 0.5), (2.0, 8.2, 7.0, 2.2, 0.4))):
+    carved_stone(p.aerial, 0.0, -0.4, 1.35, 1.35, 4.2, 441, faces=1100, salt=0.0, y=top - 0.15)
+    for n, (x, z, rx, rz, h) in enumerate(((-11.0, 2.0, 2.6, 6.0, 0.9), (10.6, -3.0, 2.8, 5.4, 0.8), (2.0, 8.2, 7.0, 2.2, 0.75),
+                                           (-6.0, -8.0, 5.0, 1.8, 0.55))):
         drift(p.aerial, x, z, rx, rz, h, 442 + n)
+    crusted(p, -10.0, 7.4, 2.2, 1.6, 447)
+    crusted(p, 10.4, 6.8, 1.6, 2.2, 448)
     return np.zeros_like(f.X)
 
 

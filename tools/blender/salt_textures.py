@@ -67,20 +67,21 @@ def _grain(seed, period=200):
 def set_crust():
     """The floor of the sea: great plates of salt, each edge pushed up where they meet, a dark line in the split."""
     gap, f1, nid = _warped_worley(5, 8101, 0.2)
-    split = 1.0 - lt.smoothstep(0.003, 0.021, gap)
-    rim = np.exp(-((gap - 0.058) / 0.032) ** 2)
+    split = 1.0 - lt.smoothstep(0.002, 0.014, gap)
+    # A low broad lip, not a second line beside the split: seen along the ground two sharp ridges read as a hose.
+    rim = 1.0 - lt.smoothstep(0.012, 0.11, gap)
     small_gap, _, _ = _warped_worley(17, 8105, 0.3)
     hair = (1.0 - lt.smoothstep(0.004, 0.035, small_gap)) * lt.smoothstep(-0.1, 0.45, lt.fbm(4, 3, 8107))
     grain = _grain(8109)
     pits = lt.fbm(48, 4, 8111)
-    h = np.clip(0.48 + 0.2 * rim - 0.34 * split - 0.09 * hair + 0.05 * lt.fbm(5, 4, 8113) + 0.035 * pits
+    h = np.clip(0.5 + 0.075 * rim - 0.24 * split - 0.07 * hair + 0.05 * lt.fbm(5, 4, 8113) + 0.035 * pits
                 + 0.012 * grain + 0.05 * (nid - 0.5), 0.0, 1.0)
     tone = 0.66 + 0.05 * lt.fbm(6, 4, 8115) + 0.09 * (nid - 0.5) + 0.035 * grain + 0.03 * pits
     c = lt.col(1.0, 1.0, 1.0) * np.clip(tone, 0, 1)[..., None]
-    c = lt.lerp(c, lt.col(0.96, 0.955, 0.94), np.clip(rim * 0.85, 0, 1))
+    c = lt.lerp(c, lt.col(0.96, 0.955, 0.94), np.clip(rim * 0.45, 0, 1))
     c = lt.lerp(c, lt.col(0.2, 0.22, 0.27), np.clip(split * 0.92 + hair * 0.38, 0, 1))
     rough = 0.82 - 0.12 * rim + 0.08 * split
-    out = lt.finish(c, lt.blur(h, 1), rough, 11.0, 2.2, 9)
+    out = lt.finish(c, lt.blur(h, 1), rough, 8.0, 2.2, 9)
     out["height"] = h
     return out
 

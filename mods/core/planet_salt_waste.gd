@@ -77,6 +77,7 @@ const AIR := {
 	"water_clarity": 0.5,
 	"water_waves": 0.15,
 	"grass_amount": 0.0,
+	"bare_growth": 0.72,
 	"cloud_depth": 0.0,
 	"clump_depth": 0.0,
 	# Nothing of the ancients' paving lies on the floor of a sea: only their roads, two ruts in the crust.
