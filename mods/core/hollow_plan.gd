@@ -7,6 +7,9 @@ extends RefCounted
 ##
 ## Pure: the server and every client run it with the same result (one seeded RandomNumberGenerator, fixed order).
 
+const Land := preload("hollow_land.gd")
+const Furnish := preload("hollow_furnish.gd")
+
 const BLOCK := LevelPieceDef.BLOCK
 const MAP_BLOCKS := 41
 const RING_BLOCKS := 5
@@ -82,6 +85,8 @@ class Hall:
 
 class Plan:
 	extends RefCounted
+	## The ribbed galleries bear a rib of rock every so many metres.
+	const RIB_EVERY := 9.0
 	var seed := 0
 	var rng := RandomNumberGenerator.new()
 	var halls: Dictionary = {}
@@ -93,6 +98,66 @@ class Plan:
 	var well := Vector2.ZERO
 	## The galleries between halls (not the halls themselves, nor the passages that are lost).
 	var ways: Array = []
+	## "from>to" -> the gallery's middle line, [end, bend, end].
+	var legs: Dictionary = {}
+	## The shapes of the land (hollow_land.gd).
+	var land: Array = []
+
+	## The middle line of a gallery with its ends drawn back to the edges of its halls.
+	func gallery_run(pair: String) -> PackedVector2Array:
+		var line: Array = legs[pair]
+		var ids := pair.split(">")
+		var first: Hall = halls[ids[0]]
+		var last: Hall = halls[ids[1]]
+		return PackedVector2Array([first.at + (line[1] - first.at).normalized() * first.r * 0.9, line[1],
+			last.at + (line[1] - last.at).normalized() * last.r * 0.9])
+
+	## The middle line of the way through these halls, one after another.
+	func route(through: Array) -> PackedVector2Array:
+		var line := PackedVector2Array()
+		for i in through.size() - 1:
+			var leg: Array = legs[through[i] + ">" + through[i + 1]]
+			for point: Vector2 in leg.slice(0 if i == 0 else 1):
+				line.append(point)
+		return line
+
+	## The directions, radians, in which the ways leave hall `id`.
+	func doors(id: String) -> Array:
+		var out: Array = []
+		var middle: Vector2 = (halls[id] as Hall).at
+		for pair: String in legs:
+			var ids := pair.split(">")
+			if ids[0] == id or ids[1] == id:
+				out.append(((legs[pair][1] as Vector2) - middle).angle())
+		if id == "west" or id == "east":
+			# The lost passage runs out beside it.
+			var mirror := signf((halls.west as Hall).at.dot(across))
+			out.append((across * mirror * (1.0 if id == "west" else -1.0)).angle())
+		return out
+
+	## The direction from the middle of hall `id` nearest to `prefer` that is `apart` radians clear of every way in,
+	## or the one clearest of them all.
+	func free_way(id: String, prefer: Vector2, apart: float) -> Vector2:
+		var ways_in := doors(id)
+		var want := prefer.angle()
+		var best := want
+		var best_score := -INF
+		for k in 72:
+			var angle := want + TAU * k / 72.0
+			var clear := PI
+			for door: float in ways_in:
+				clear = minf(clear, absf(angle_difference(angle, door)))
+			var score := cos(angle - want) + (10.0 if clear >= apart else clear * 4.0)
+			if score > best_score:
+				best_score = score
+				best = angle
+		return Vector2.from_angle(best)
+
+	## Where the great root of the stone forest comes down.
+	func heart(id: String) -> Vector2:
+		var h: Hall = halls[id]
+		var dir := (h.at - well).normalized() if id == "low" else free_way(id, across, 0.6)
+		return h.at + dir * (h.r * 0.24)
 
 	func hall(id: String, u: float, v: float, r: float, floor_y: float, high: float, kind: String) -> Hall:
 		var h := Hall.new()
@@ -152,6 +217,7 @@ class Plan:
 		cuts.append(two)
 		ways.append(one)
 		ways.append(two)
+		legs[from + ">" + to] = [a.at, mid, b.at]
 
 	## Metres from `at` to the middle line of the nearest gallery.
 	func from_ways(at: Vector2) -> float:
@@ -237,6 +303,7 @@ static func draw(run_seed: int) -> Plan:
 		if room > best:
 			best = room
 			p.well = at
+	p.land = Land.of(p)
 	return p
 
 
@@ -255,12 +322,20 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	layout.highest = ROCK
 	# For hollow_well.gd: where the Well is, how wide, and the floor round it and at its bottom.
 	layout.notes = {"well": plan.well, "well_radius": WELL_R, "well_top": low.floor_y,
-		"well_bottom": low.floor_y - WELL_DEPTH, "halls": []}
+		"well_bottom": low.floor_y - WELL_DEPTH, "halls": [], "lake": []}
+	for hall: Hall in plan.halls.values():
+		if hall.kind == "lake":
+			layout.notes.lake.append([hall.at, hall.r * LAKE_SHARE, hall.floor_y - LAKE_LEVEL])
+	# For hollow_shapes.gd: the two holes to the sky, [middle, radius, floor], and the two ways down from the mouth to
+	# the deepest hall, which the great roots follow.
+	layout.notes.holes = [[mouth.at, MOUTH_OPEN, mouth.floor_y], [deep.at, BREACH_OPEN, deep.floor_y]]
+	layout.notes.routes = [plan.route(["mouth", "left", "west", "low", "deep"]),
+		plan.route(["mouth", "right", "east", "side", "deep"])]
 	# For hollow_look.gd: the halls, [middle, radius, floor, how high the vault].
 	for id: String in plan.halls:
 		var h: Hall = plan.halls[id]
 		layout.notes.halls.append([h.at, h.r, h.floor_y, h.high])
-	_Furnisher.new(layout, plan, pieces).furnish()
+	Furnish.furnish(layout, plan, pieces)
 	return layout
 
 
@@ -273,11 +348,18 @@ static func _fill_lake(layout: LevelGenerator.Layout, plan: Plan) -> void:
 		var half := layout.outer_half()
 		var reach := hall.r * LAKE_SHARE + 3.0
 		var level := hall.floor_y - LAKE_LEVEL
-		for gz in range(maxi(floori(hall.at.y - reach + half), 0), mini(ceili(hall.at.y + reach + half), n - 1) + 1):
-			for gx in range(maxi(floori(hall.at.x - reach + half), 0), mini(ceili(hall.at.x + reach + half), n - 1) + 1):
-				var k := gz * n + gx
-				if Vector2(gx - half - hall.at.x, gz - half - hall.at.y).length() < reach and layout.terrain[k] < level:
-					layout.water[k] = level
+		_wet(layout, hall.at, reach, level, n, half)
+		for shape: Land.Shape in plan.land:
+			if shape.kind == Land.Kind.BOWL and shape.at.distance_to(hall.at) < hall.r:
+				_wet(layout, shape.at, shape.r + 0.6, hall.floor_y - 0.07, n, half)
+
+
+static func _wet(layout: LevelGenerator.Layout, at: Vector2, reach: float, level: float, n: int, half: float) -> void:
+	for gz in range(maxi(floori(at.y - reach + half), 0), mini(ceili(at.y + reach + half), n - 1) + 1):
+		for gx in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
+			var k := gz * n + gx
+			if Vector2(gx - half - at.x, gz - half - at.y).length() < reach and layout.terrain[k] < level:
+				layout.water[k] = level
 
 
 ## The ground and the vault of every sample, from the spaces cut into the rock. A row at a time and on several
@@ -328,6 +410,8 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 	for index in plan.cuts.size():
 		if gz >= boxes[index][1] and gz <= boxes[index][3]:
 			here.append(index)
+	var shapes: Array = plan.land.filter(func(s: Land.Shape) -> bool:
+		return z >= s.box.position.y and z <= s.box.end.y)
 	# The spaces near one sample: how far into each (negative inside) and how far along it.
 	var far := PackedFloat32Array()
 	var along := PackedFloat32Array()
@@ -378,17 +462,27 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 		# Flat ground where the party arrives and where the last of the cave waits.
 		var flat := maxf(1.0 - LevelNoise.smooth(16.0, 24.0, Vector2(x - mouth.at.x, z - mouth.at.y).length()),
 			1.0 - LevelNoise.smooth(17.0, 26.0, Vector2(x - deep.at.x, z - deep.at.y).length()))
-		var swell := (LevelNoise.fbm(x, z, 23.0, 2, s + 3) - 0.5) * 1.6 * (1.0 - flat)
+		var still := 0.0 if lake == null else 1.0 - LevelNoise.smooth(lake.r * 0.78, lake.r * 0.98,
+			Vector2(x - lake.at.x, z - lake.at.y).length())
+		var swell := (LevelNoise.fbm(x, z, 23.0, 2, s + 3) - 0.5) * 1.6 * (1.0 - maxf(flat, still))
+		# The shapes of the land, and of the vault over it.
+		var lift := 0.0
+		var rise := 0.0
+		for shape: Land.Shape in shapes:
+			if x >= shape.box.position.x and x <= shape.box.end.x:
+				lift += shape.ground(x, z)
+				rise += shape.roof(x, z)
 		var lump := (LevelNoise.fbm(x, z, 9.0, 3, s + 4) - 0.5) * 4.0 + (LevelNoise.value(x * 0.45, z * 0.45, s + 5) - 0.5) * 1.4
-		var ground := floor_y + swell
+		var ground := floor_y + swell + lift
 		var roof := floor_y + high * (EDGE + (1.0 - EDGE) * LevelNoise.smooth(0.0, wide, -d)) + lump
+		roof += rise * LevelNoise.smooth(0.0, 4.0, -d)
 		var wet := 0.0
 		if lake != null:
 			var shore := Vector2(x - lake.at.x, z - lake.at.y).length() + lump * 1.2
 			wet = 1.0 - LevelNoise.smooth(lake.r * LAKE_SHARE * 0.6, lake.r * LAKE_SHARE, shore)
 			ground -= LAKE_BED * wet
 		if d > 0.0:
-			ground = minf(floor_y + d * WALL + swell, ROCK)
+			ground = minf(floor_y + d * WALL + swell + lift, ROCK)
 			roof = floor_y + high * EDGE + lump * (1.0 - LevelNoise.smooth(0.0, 3.0, d)) - d * DIP
 		else:
 			# Rubble banked a little against the walls.
@@ -399,10 +493,9 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 				var fall := 1.0 - LevelNoise.smooth(WELL_R - 0.5, WELL_R + 0.5, from_well)
 				ground = lerpf(ground, plan.halls.low.floor_y - WELL_DEPTH, fall)
 		# The fallen roof of the mouth and the breach over the deepest hall: the sky.
-		# Its rim is broken in broad bites, not in teeth.
-		var bite := (LevelNoise.value(x * 0.16, z * 0.16, s + 9) - 0.5) * 4.0
-		var from_mouth := Vector2(x - mouth.at.x, z - mouth.at.y).length() + bite
-		var from_deep := Vector2(x - deep.at.x, z - deep.at.y).length() + bite
+		# Its rim is a plain ring: the broken rock that hides it hangs inside (hollow_shapes.gd).
+		var from_mouth := Vector2(x - mouth.at.x, z - mouth.at.y).length()
+		var from_deep := Vector2(x - deep.at.x, z - deep.at.y).length()
 		var hole := minf(from_mouth - MOUTH_OPEN, from_deep - BREACH_OPEN)
 		if hole < 0.0:
 			roof = INF
@@ -411,202 +504,7 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 			roof += SHAFT_HIGH
 		elif hole < 10.0 and d < 0.0:
 			# The vault bells up towards it.
-			var lift := 1.0 - (hole - 2.0) / 8.0
-			roof += lift * lift * 6.0
+			var bell := 1.0 - (hole - 2.0) / 8.0
+			roof += bell * bell * 6.0
 		ground_row[gx] = ground
 		vault_row[gx] = roof
-
-
-## Sets the pieces of the planet (tools/blender/hollow_blocks.py) about the halls and passages. What has boxes is kept
-## off the lanes through the passages, off the landing and the boss's site and off each other.
-class _Furnisher:
-	extends RefCounted
-	var layout: LevelGenerator.Layout
-	var plan: Plan
-	var by_id: Dictionary = {}
-	var rng := RandomNumberGenerator.new()
-	## What stands already: Vector3(x, z, radius).
-	var taken: Array[Vector3] = []
-
-	func _init(p_layout: LevelGenerator.Layout, p_plan: Plan, pieces: Array[LevelPieceDef]) -> void:
-		layout = p_layout
-		plan = p_plan
-		rng.seed = plan.seed + 1
-		for piece in pieces:
-			by_id[piece.id] = piece
-
-	func furnish() -> void:
-		var mouth: Hall = plan.halls.mouth
-		var deep: Hall = plan.halls.deep
-		# Kept clear: the landing, the boss's site, the Well.
-		taken.append(Vector3(mouth.at.x, mouth.at.y, 13.0))
-		taken.append(Vector3(deep.at.x, deep.at.y, 20.0))
-		taken.append(Vector3(plan.well.x, plan.well.y, WELL_R + 1.0))
-		for id: String in plan.halls:
-			_hall(plan.halls[id])
-		_passages()
-
-	func _hall(h: Hall) -> void:
-		match h.kind:
-			"mouth":
-				_along_walls(h, "hw_lamp", 3, 1.0, 5.0)
-				_along_walls(h, "hw_boulders_a", 3, 3.6, 3.0)
-				_along_walls(h, "hw_boulders_b", 3, 3.2, 3.0)
-				_along_walls(h, "hw_caps_b", 3, 3.0, 2.5)
-				_hang(h, 7)
-			"fork":
-				_along_walls(h, "hw_lamp", 2, 1.0, 3.0)
-				_along_walls(h, "hw_boulders_c", 3, 3.4, 2.5)
-				_along_walls(h, "hw_teeth_a", 2, 3.2, 2.5)
-				_along_walls(h, "hw_caps_a", 2, 2.4, 2.0)
-				_hang(h, 5)
-			"lake":
-				_scattered(h, "hw_teeth_b", 4, 3.2, 0.55, 0.85)
-				_scattered(h, "hw_pillar_b", 3, 2.6, 0.55, 0.8)
-				_along_walls(h, "hw_caps_tall", 3, 3.0, 3.0)
-				_along_walls(h, "hw_caps_a", 6, 2.4, 2.5)
-				_along_walls(h, "hw_boulders_b", 3, 3.2, 3.0)
-				_hang(h, 14)
-			"quarry":
-				_scattered(h, "hw_winch", 1, 4.5, 0.25, 0.5)
-				_along_walls(h, "hw_woodpile", 3, 3.6, 4.0)
-				_along_walls(h, "hw_cut_a", 3, 3.8, 3.5)
-				_scattered(h, "hw_cut_b", 4, 3.2, 0.35, 0.75)
-				_scattered(h, "hw_cut_a", 2, 3.8, 0.4, 0.8)
-				_scattered(h, "hw_lamp", 4, 1.0, 0.3, 0.8)
-				_scattered(h, "hw_pillar_a", 1, 4.0, 0.55, 0.75)
-				_hang(h, 6)
-			"nest":
-				_scattered(h, "hw_sacs_b", 4, 3.0, 0.3, 0.85)
-				_along_walls(h, "hw_sacs_a", 5, 2.4, 3.0)
-				_along_walls(h, "hw_root_c", 5, 3.6, 3.0)
-				_scattered(h, "hw_root_a", 2, 4.0, 0.45, 0.75)
-				_along_walls(h, "hw_caps_b", 4, 3.0, 2.5)
-				_hang(h, 9)
-			"forest":
-				_scattered(h, "hw_root_b", 6, 2.6, 0.25, 0.85)
-				_scattered(h, "hw_root_a", 4, 4.0, 0.3, 0.85)
-				_scattered(h, "hw_pillar_b", 5, 2.6, 0.3, 0.9)
-				_scattered(h, "hw_pillar_a", 2, 4.0, 0.5, 0.8)
-				_along_walls(h, "hw_caps_a", 4, 2.4, 2.5)
-				_hang(h, 10)
-			"deep":
-				_scattered(h, "hw_pillar_a", 7, 4.0, 0.68, 0.86)
-				_scattered(h, "hw_root_b", 6, 2.6, 0.55, 0.85)
-				_along_walls(h, "hw_root_a", 4, 4.0, 3.5)
-				_scattered(h, "hw_lamp", 5, 1.0, 0.45, 0.62)
-				_along_walls(h, "hw_caps_tall", 4, 3.0, 3.0)
-				_hang(h, 16)
-			"nook":
-				_along_walls(h, "hw_caps_tall", 2, 3.0, 2.5)
-				_along_walls(h, "hw_lamp", 1, 1.0, 2.5)
-				_along_walls(h, "hw_sacs_b", 1, 3.0, 2.5)
-				_hang(h, 3)
-		if h == plan.halls.low:
-			for k in 7:
-				var at := plan.well + Vector2.from_angle(TAU * k / 7.0 + 0.4) * (WELL_R + 2.6)
-				_put("hw_caps_b", at, rng.randi() % 4)
-
-	## Along the passages: arches over some, what grows and lies at their walls, teeth overhead. The deeper, the more
-	## mushrooms; lamps only high up, where the ancients went.
-	func _passages() -> void:
-		var index := 0
-		for c: Cut in plan.ways:
-			var span := c.b - c.a
-			var length := span.length()
-			var way := span / maxf(length, 0.01)
-			var side := way.orthogonal()
-			var run := 9.0
-			var flip := 1.0
-			while run < length - 6.0:
-				var t := run / length
-				var mid := c.a + way * run
-				var floor_y := c.floor_at(t)
-				var deep := clampf(-floor_y / 40.0, 0.0, 1.0)
-				flip = -flip
-				var at := mid + side * flip * (c.r - 2.6)
-				var roll := rng.randf()
-				if roll < 0.22 + 0.4 * deep:
-					_put_free("hw_caps_a" if rng.randf() < 0.5 else "hw_caps_b", at, 1.6)
-				elif roll < 0.62:
-					_put_free("hw_boulders_c" if rng.randf() < 0.6 else "hw_teeth_a", at, 2.6)
-				elif deep < 0.6:
-					_put_free("hw_lamp", at, 0.8)
-				else:
-					_put_free("hw_root_c", at, 3.0)
-				if rng.randf() < 0.55:
-					_put_hung("hw_hang_a" if rng.randf() < 0.5 else "hw_hang_b", mid + side * rng.randf_range(-3.0, 3.0))
-				run += rng.randf_range(10.0, 15.0)
-			index += 1
-			if index % 3 == 0 and length > 30.0:
-				var at := c.a + way * (length * 0.5)
-				# The arch spans along its own x: turned across the way.
-				var rot := 1 if absf(way.x) > absf(way.y) else 0
-				_put("hw_arch", at, rot, c.floor_at(0.5) - 0.3)
-
-	func _along_walls(h: Hall, id: String, count: int, radius: float, inset: float) -> void:
-		var done := 0
-		for attempt in count * 10:
-			if done >= count:
-				break
-			var dir := Vector2.from_angle(rng.randf() * TAU)
-			var far := h.r * 0.5
-			while far < h.r + 8.0 and _open(h.at + dir * (far + 1.0), h.floor_y):
-				far += 1.0
-			if _put_free(id, h.at + dir * (far - inset), radius):
-				done += 1
-
-	func _scattered(h: Hall, id: String, count: int, radius: float, near: float, far: float) -> void:
-		var done := 0
-		for attempt in count * 10:
-			if done >= count:
-				break
-			var at := h.at + Vector2.from_angle(rng.randf() * TAU) * (h.r * rng.randf_range(near, far))
-			if _open(at, h.floor_y) and _put_free(id, at, radius):
-				done += 1
-
-	func _hang(h: Hall, count: int) -> void:
-		for i in count:
-			var at := h.at + Vector2.from_angle(rng.randf() * TAU) * (h.r * sqrt(rng.randf()) * 0.92)
-			_put_hung("hw_hang_a" if rng.randf() < 0.55 else "hw_hang_b", at)
-
-	## Whether the floor at `at` is about that of the space there, with room over it.
-	func _open(at: Vector2, floor_y: float) -> bool:
-		var ground := layout.terrain_at(at.x, at.y)
-		return absf(ground - floor_y) < 1.7 and layout.vault_at(at.x, at.y) - ground > 5.0
-
-	func _put_free(id: String, at: Vector2, radius: float) -> bool:
-		var ground := layout.terrain_at(at.x, at.y)
-		if layout.vault_at(at.x, at.y) - ground < 5.0:
-			return false
-		if not id.begins_with("hw_caps") and plan.from_ways(at) < radius + LANE:
-			return false
-		for t in taken:
-			if at.distance_to(Vector2(t.x, t.y)) < radius + t.z:
-				return false
-		taken.append(Vector3(at.x, at.y, radius))
-		_put(id, at, rng.randi() % 4)
-		return true
-
-	func _put_hung(id: String, at: Vector2) -> void:
-		var over := layout.vault_at(at.x, at.y)
-		if is_inf(over) or over - layout.terrain_at(at.x, at.y) < 8.5:
-			return
-		_put(id, at, rng.randi() % 4, over)
-
-	## `lift`: the height of the piece's origin; NAN: on the ground, sunk to its lowest round about.
-	func _put(id: String, at: Vector2, rot: int, lift: float = NAN) -> void:
-		var piece: LevelPieceDef = by_id.get(id)
-		if piece == null:
-			return
-		if is_nan(lift):
-			lift = layout.terrain_at(at.x, at.y)
-			for off: Vector2 in [Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5)]:
-				lift = maxf(minf(lift, layout.terrain_at(at.x + off.x, at.y + off.y)), layout.terrain_at(at.x, at.y) - 1.2)
-		var half := layout.outer_half()
-		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
-		layout.placements.append({"id": id, "cell": Vector2i(floori((at.x + half) / BLOCK), floori((at.y + half) / BLOCK)),
-			"rot": rot, "size": size, "center": Vector3(at.x, 0.0, at.y), "kind": "piece", "lift": lift, "props": true})
-		for b: Array in piece.rotated_boxes(rot):
-			if b.size() < 7 or bool(b[6]):
-				layout.boxes.append([at.x + float(b[0]), float(b[1]) + lift, at.y + float(b[2]), b[3], b[4], b[5]])
