@@ -42,14 +42,14 @@ Jump Implant and Reprieve did not change (see "Not priced").
 | Jump Implant (`jump_implant`) | green | no base card has a jump in the air | — | — | same |
 | Lucky Chip (`lucky_chip`) | green | worth only what other cards give it, about in line with the luck | — | — | luck 0.3 → 0.45 |
 | Clear Head (`clear_head`) | epic | cooldown, 20% mana cost as 0.9, 0.5 mana a second as 1 | 3.0 | 6.0 | cooldown_pct -17 → -20, mana_regen 0 → 1.3 |
-| Reaper Optics (`reaper_optics`) | epic | crit and lifesteal | 3.0 | 6.0 | crit_chance 15 → 40, lifesteal 6 → 8, spell_lifesteal 6 → 8 |
+| Reaper Optics (`reaper_optics`) | epic | crit and lifesteal | 3.0 | 6.0 | crit_chance 15 → 40, lifesteal 6 → 8, spell_lifesteal 6 → 8; no more given to enemies |
 | Executioner's Eye (`executioner_eye`) | epic | as Flaw Scanner | 3.0 | 6.0 | crit_chance 15 → 25, crit_mult 1 → 1.4 |
-| Blood Circuit (`blood_circuit`) | epic | lifesteal under its end 2.5, health 1, armor 2.5 | 3.2 | 6.0 | max_health 20 → 25, armor 0 → 10 |
+| Blood Circuit (`blood_circuit`) | epic | lifesteal under its end 2.5, health and armor together 3.5 | 3.2 | 6.0 | max_health 20 → 25, armor 0 → 8 |
 | Core of Fate (`fate_core`) | epic | as Lucky Chip | — | — | luck 0.7 → 1.4 |
 | Kinetic Heart (`kinetic_heart`) | red | its own speed and the damage it turns into | 8.9 | 18.1 | per 1.5 → 3.8 (of a later copy still 0); no more given to enemies |
 | Heavy Blood (`heavy_blood`) | red | 200 health and the damage above 100 | 9.8 | 18.0 | max_health 150 → 200, per 2.5 → 5 |
 | Mirror Nerves (`mirror_nerves`) | red | attack speed and the cooldown it turns into | 9.2 | 18.2 | attack_speed_pct 50 → 115 |
-| Hundred Faces (`hundred_faces`) | red | 16 different cards | 7.5 | 18.0 | damage_pct 10 → 50, per 1.5 → 3 |
+| Hundred Faces (`hundred_faces`) | red | 16 different cards: damage times attack speed 14.9, speed 3.4 | 7.5 | 18.3 | damage_pct 10 → 20, per 1.5 → 3 (a later copy's 1.5) |
 
 ## Harvest
 
@@ -70,14 +70,14 @@ Jump Implant and Reprieve did not change (see "Not priced").
 | Opened Vein (`split_vein`) | green | bleeds on crits (10%) and by chance, both by the hit's proc | 2.2 | 3.1 | dps 5 → 7 |
 | Concussion Charge (`concussion_charge`) | green | a stun is 2 however long or often ([balance-units.md](../balance-units.md)), and the damage | 2.0 | 3.0 | damage_pct 0 → 10 |
 | Red Harvest (`red_harvest`) | epic | bleeds, and 8 bleeding corpses bursting | 3.0 | 6.0 | dps 5 → 10, share 30 → 60 |
-| Leech Vines (`leech_vines`) | epic | a vine every 0.5 s with an enemy in reach 37% of the time, and the healing | 2.9 | 5.7 | damage 6 → 12 |
+| Leech Vines (`leech_vines`) | epic | a vine every 0.5 s with an enemy in reach 37% of the time, and the healing under lifesteal's end 0.7 | 2.9 | 5.7 | damage 6 → 17 |
 | Catalyst (`catalyst`) | epic | its ailments, and 10 blasts a minute | 3.1 | 6.0 | damage 8 → 23, wait 0.6 → 2 |
 | Storm Heart (`storm_heart`) | epic | chain to 4 round a corpse | 2.9 | 5.9 | chance 30 → 50, damage 90 → 110 |
 | Funeral Bell (`funeral_bell`) | epic | a stun (2) and 2.5 tolls a minute, both times the area 6 m and the enemy within it 30% | 3.1 | 5.9 | damage 70 → 240 |
 | Heart of Winter (`winter_heart`) | red | ring at 10 m, a beat every 0.5 s, and the slow (before: 3 stacks all the time; after: 1 stack 80% of it), both by area and reach | 9.2 | 18.5 | damage 4 → 11 |
 | Moon Sickle (`moon_sickle`) | red | 7 throws a minute, out and back, a path 4.4 m wide and 22 m long by the piercing rule (factor 2.86) | 9.4 | 17.9 | damage 35 → 67, wait 2 → 4 |
 | Corpse Flower (`corpse_flower`) | red | poison (3 stacks, half the minute) and the healing | 9.3 | 18.2 | dps 5 → 11 |
-| Shared Agony (`shared_agony`) | red | share of all damage on 1 or on 2.45 bound | 8.1 | 18.2 | share 60 → 135 |
+| Shared Agony (`shared_agony`) | red | share of all damage, by rule 6 on 2.45 bound: 10 x share x 1.73 | 8.1 | 18.1 | share 60 → 105 |
 
 ## Brink
 
@@ -103,10 +103,10 @@ Jump Implant and Reprieve did not change (see "Not priced").
 | Berserker Core (`berserk_core`) | epic | 2.4 steps of missing health on average | 2.9 | 6.0 | bonus 12 → 25; no more given to enemies |
 | Reprieve (`last_stand`) | epic | not priced: a death prevented, see "For the author" | — | — | same |
 | Afterburner (`afterburner`) | epic | 6 blasts, and the free charges as 0.5 | 2.8 | 6.0 | damage 100 → 240 |
-| Echo Circuit (`echo_coil`) | red | that share more of all damage, 40% damage and 40% attack speed | 9.0 | 18.0 | chance 90 → 100, damage_pct 0 → 40, attack_speed_pct 0 → 40 |
-| Open Throttle (`open_throttle`) | red | 2 openings a minute: attack speed 40% of the time and about 31 extra casts (estimate) | 7.2 | 16.3 | speed 50 → 150, time 7 → 12, wait 20 → 25 |
+| Echo Circuit (`echo_coil`) | red | (1 + the echo's 80%) x (1 + 55% damage) | 9.0 | 17.9 | chance 90 → 80, damage_pct 0 → 55 (a later copy's 100), no `most` |
+| Open Throttle (`open_throttle`) | red | 2 openings a minute: attack speed 40% of the time and about 31 extra casts (estimate) | 7.2 | 16.3 | speed 50 → 150, time 7 → 12, wait 20 → 25; a later copy adds 40% attack speed and no time |
 | Falling Star (`falling_star`) | red | 10 landings of 1.1 s, enemy in reach 30%, and the jump | 8.7 | 18.2 | damage 100 → 230 |
-| Stopped Heart (`stopped_heart`) | red | 0.8 of the time the put off share is forgiven (12.8 as toughness), and health | 7.5 | 17.8 | share 70 → 80, max_health 0 → 125 |
+| Stopped Heart (`stopped_heart`) | red | health times the put off share mostly forgiven (11.4), and 65% damage | 7.5 | 17.9 | share 70 → 60, max_health 0 → 75, damage_pct 0 → 65 |
 
 ## Arsenal
 
@@ -169,10 +169,11 @@ left as it is.
 | After a blow an enemy is still within 4 m half the time | |
 | The primary attack is 60% of the damage | |
 | 0.5 mana a second is 1 unit (the archived `mana_condenser`); 20% less mana cost is 0.9 | |
-| Lifesteal ends at 2% of full health a second (`lifesteal_cap`, [pace.md](pace.md)): 120 health a minute at 100 health, on damage that flows evenly | a hero who is on a target less of the time gets less |
+| Lifesteal, and what Leech Vines drink, end together at 2% of full health a second (`lifesteal_cap`, [pace.md](pace.md)): 120 health a minute at 100 health, on damage that flows evenly | a hero who is on a target less of the time gets less |
+| Parts of one card that multiply are counted together: echo x damage, damage x attack speed, health x armor, health x damage put off | added, they would be counted below what they do |
 | A card with luck is raised by the same factor as its rarity's value (green 1.5, epic 2) | it is not priced, and what it adds grows about in line with the luck |
 | A damage share over a chance on hit, an ability's echo, is counted as a chance of at most 100% | a chance is at most 100% |
-| Damage put off and forgiven counts as toughness: 0.8 x 4 units x share / (1 - share) | it gives the 7.5 Stopped Heart was priced at on 27 December |
+| Damage put off counts as toughness, 0.8 of the time forgiven: 1 + 0.8 x share / (1 - share) times the health, 4 units a whole health | it gives the 7.5 Stopped Heart was priced at on 27 December |
 | Crit multiplier counts with the card's own crit chance only | as balance-units.md counted the stat cards |
 | A card that answers a crit with a share of it counts 50 damage for it, twice the mean hit | the share is of the blow as dealt |
 
@@ -215,6 +216,9 @@ Whistle strengthens one hit a kill whatever it weighs: the spear gets 2.4 times 
 
 A later copy is no more than 1.5 of the first:
 
+- Echo Circuit's later copy adds 100% damage and no chance: 18 units, the echo stays at 80%.
+- Hundred Faces' later copy adds 20% damage and half as much per card: about 13 units.
+- Open Throttle's later copy adds 40% attack speed, about 4 units, and no time: an opening is 12 s of every 25 at most.
 - Kinetic Heart and Heavy Blood keep the first copy's link and add only stats after it.
 - Falling Star's later copy adds the damage and 0.2 m of jump instead of 2 m: a longer flight raises the damage too.
 - Oil Flask's later copy adds burning and no more bonus to it: the third copy gave 1.8 of the first.
@@ -224,7 +228,7 @@ A later copy is no more than 1.5 of the first:
 The base pack's `_card` got an argument for `ItemDef.growth` for that.
 
 A second Leech Filter brings its armor only, at 100 health: one already reaches the end of lifesteal a second. A second
-Blood Circuit brings about 4 units.
+Blood Circuit brings about 5 units.
 
 ## For the author
 
@@ -232,17 +236,18 @@ Blood Circuit brings about 4 units.
   README that is worth 9, above the epic's 4.8 to 7.6. No number makes it an epic card: it wants to be legendary, or to
   be something else.
 - **Jump Implant** (`jump_implant`, green) is not raised: its one number is a count of jumps.
-- **No longer given to enemies**: Kinetic Heart (+150% damage and +40% speed: a blow of 15 becomes 37) and Berserker
-  Core (up to +225% when nearly dead). Flaw Scanner and Executioner's Eye already were not.
-- Enemies still carry these raised cards: Combat Stimulant, Leech Filter (4 armor), Reaper Optics (40% crits: twice as
-  hard a blow, more than twice as often as before), Blood Circuit (25 health and 10 armor), Arc Coil (the lightning is
-  56% of the blow to another hero), Opened Vein, Catalyst.
-- **Echo Coil** with its 40% damage and 40% attack speed makes Hex's guns about 3.9 times as strong, and does nothing
-  for the spear's echo.
-- **Open Throttle**: one opening is 12 s of every 25 at the most. Three copies are longer than the wait and never close
-  while the kills go on.
-- **Stopped Heart** puts off 80% of every blow. Among small enemies, where kills forgive 30 each, the owner is close to
-  unkillable; against a boss alone all of it is paid.
+- **No longer given to enemies**: Kinetic Heart (+150% damage and +40% speed: a blow of 15 becomes 37), Reaper
+  Optics (a golem's crit at difficulty 8.8 takes a whole hero of 100 health) and Berserker Core (up to +225% when
+  nearly dead). Flaw Scanner and Executioner's Eye already were not.
+- **Enemies carry no legendary card** at all, from any pack: Kinetic Heart was the last one. The director's weight of
+  that rarity goes to the other three.
+- Enemies still carry these raised cards: Combat Stimulant, Leech Filter (4 armor), Blood Circuit (25 health and
+  8 armor), Arc Coil (the lightning is 56% of the blow to another hero), Opened Vein, Catalyst.
+- **Echo Circuit** makes what it repeats about 2.8 times as strong on average, and repeats neither the spear nor a dash.
+- **Leech Vines** drink within lifesteal's end: a hero whose lifesteal already reaches it gets only their damage.
+- **Stopped Heart** puts off 60% of every blow, and its 75 health makes it about 4.4 times as hard to kill among small
+  enemies, where kills forgive 30 each. Against a boss alone all of it is paid.
+- **Shared Agony**'s 8.1 of 27 December was counted below rule 6: by it, it was 10.4.
 - **Kinetic Heart** makes a Leg Servos worth about 5 units more; **Heavy Blood** makes a Vitagel worth 1.25 more.
 - **Flaw Scanner and Executioner's Eye** together give crits of 4.4 times the damage.
 - **Storm Heart** (110) and **Funeral Bell** (240) kill ordinary enemies of the first planet, so their lightning and
