@@ -1070,7 +1070,7 @@ def prop_channel(seed, lumps):
     side of a dark bed (the game lays its light in it), with `lumps` of salt grown across."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
-    chunk(m, 0.0, -0.03, 0.0, 0.5, 0.08, 2.02, 0.0, seed, "native_stone", chips=0, tint=0.3)
+    chunk(m, 0.0, -0.03, 0.0, 0.5, 0.08, 2.02, 0.0, seed, "native_stone", chips=0, tint=0.6)
     n = 0
     for side in (-1, 1):
         z = -1.0
@@ -1081,7 +1081,7 @@ def prop_channel(seed, lumps):
             high = rng.uniform(0.17, 0.27)
             chunk(m, side * (0.4 + rng.uniform(-0.02, 0.03)), high * 0.3, z + long / 2, rng.uniform(0.26, 0.34), high,
                   long - 0.05, rng.uniform(-0.04, 0.04), seed * 53 + n, "native_stone", tilt=side * rng.uniform(-0.05, 0.1),
-                  chips=2, tint=rng.uniform(0.9, 1.05))
+                  chips=2, tint=rng.uniform(1.1, 1.3))
             z += long
             n += 1
     for k in range(lumps):
