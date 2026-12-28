@@ -16,7 +16,7 @@ played, measured or run. Each part has its own file here, with every number befo
 | Green card | 3 | 2.4 to 3.8 |
 | Epic card | 6 | 4.8 to 7.6 |
 | Legendary card | 18 | 14 to 22 |
-| Chests a solo hero can pay for on a planet | 21 of 36, about 40 units | 18 to 24 |
+| Chests a solo hero can pay for on a planet | 19 of 36, about 40 units; 8 to 11 by its middle | 15 to 22 |
 | Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
 | Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
 | A boss for one hero, normal difficulty | 60 to 100 s on every planet | |
@@ -104,6 +104,10 @@ All seven parts are merged into `feature/rebalance` and each was recounted by so
 was counted together twice before the variations came in. Only the syntax of the changed scripts was checked by a
 program. No test and no game was run, the changed expectations of the tests included.
 
+**28 December 2026.** Cards are stronger and rarer ([rarity.md](rarity.md)). Gold has no inflation by difficulty: a chest's
+price is set for a planet and grows by 12% of itself with each one bought there, and a kill pays less the bigger the
+crowd ([pace.md](pace.md)). Groups have more chests on a map (58 for two, 101 for four). Again only counted, not run.
+
 Open, for the author to decide (more in each part's "for the author"):
 
 - **Flat damage of cards** does not keep up with a run: such a card is worth about 0.4 of a percentage card on planet 3
@@ -113,4 +117,6 @@ Open, for the author to decide (more in each part's "for the author"):
 - **Bosses on short planets**: with stronger heroes than the model's a fight can fall to 30 to 40 s;
   `health_per_difficulty` 5 instead of 3.5 gives 40 to 83 s.
 - **Two of Hex's gun variations** (the drone and the shotgun) bring him little or no mana.
+- **Life on Loan with Hungry Skulls**: kills by the skulls do not count for the life owed, so they can cost the hero it.
+- **The published Claude Director mod** (1.3.0) pays plain gold for the enemies it sends; the copy here pays as the crowd.
 - **The published Pawnbroker mod** still has the old health and blows; the copy here has the new ones.
