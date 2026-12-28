@@ -114,7 +114,7 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		world.push_event(event)
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
-	if lifesteal > 0.0 and world.ref_alive(attacker):
+	if lifesteal > 0.0 and world.ref_alive(attacker) and not tags.get("feeds_nothing", false):
 		var back: float = ctx.amount * lifesteal / 100.0
 		# Hits grow far faster than health: what returns to the heroes' side has an end a second.
 		if attacker.kind == "player" or sides.fights_for_players(attacker):

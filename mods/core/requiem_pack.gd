@@ -375,8 +375,8 @@ static func _skulls_fed(t: ItemTriggers.Trigger) -> void:
 	t.heal(t.value("heal"))
 
 
-## Healing feeds them, needed or not; full, they fly. No more than a few a second, or a skull that heals by its bite
-## would call the next one for ever.
+## Healing feeds them, needed or not; full, they fly, no more than a few a second. A skull's own bite feeds nothing
+## (Trigger.feeds_nothing): no life stolen and no card set off by its kill, or one skull would call the next for ever.
 static func _skulls(t: ItemTriggers.Trigger) -> void:
 	var notes := t.notes()
 	var need := t.value("need")
@@ -392,6 +392,7 @@ static func _skulls(t: ItemTriggers.Trigger) -> void:
 	for k in int(notes.fed / need):
 		bodies.append(foes[k % foes.size()])
 	notes["fed"] -= need * bodies.size()
+	t.feeds_nothing = true
 	_souls(t, "seeker_skull", bodies, t.value("damage"))
 
 
