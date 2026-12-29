@@ -295,6 +295,11 @@ func _check_standing() -> void:
 			for w: Vector3 in feet.values():
 				if w.y - float(placement.lift) <= 0.3 and w.y - layout.terrain_at(w.x, w.z) > HOVER:
 					hanging[placement.id] = true
+		# A sheet of litter is tens of metres wide: drawn flat at one height, most of it would be under the ground.
+		var sheets: Array = layout.placements.filter(func(p: Dictionary) -> bool: return p.id == "sr_floor_3x3_a")
+		_check("seed %d: litter is strewn, to be laid over the relief, at places on the map" % s, [not sheets.is_empty(),
+			sheets.all(func(p: Dictionary) -> bool: return p.kind == "litter" and (p.center as Vector3).is_finite())],
+			[true, true])
 		_check("seed %d: every giant stands once" % s, ONCE.filter(func(i: String) -> bool:
 			return int(count.get(i, 0)) != 1), [])
 		_check("seed %d: nothing hangs over the ground" % s, hanging.keys(), [])

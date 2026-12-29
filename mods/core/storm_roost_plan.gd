@@ -1315,6 +1315,9 @@ class _Plan:
 			if entry[4]:
 				spot = _mirrored(spot)
 			var piece: LevelPieceDef = by_id[entry[0]]
+			if piece.has_tag("storm_floor"):
+				_strew(piece, spot, entry[3])
+				continue
 			# As deep as the lowest ground under it, so that no edge of it hangs.
 			var ground := layout.terrain_at(spot.x, spot.y) if entry[0] == IN_THE_CHASM \
 				else _lowest(spot, _half(piece, entry[3]))
@@ -1349,7 +1352,7 @@ class _Plan:
 		var reach := layout.outer_half() - DROP_FROM - 6.0 if beyond else map_half - 8.0
 		var wanted: int = 1 if beyond else SPREAD.get(tag, 1)
 		var best := Vector2.INF
-		var room := -1.0
+		var room := -INF
 		var found := 0
 		for attempt in TRIES * (6 if wanted > 1 else 1):
 			var at := Vector2(things.randf_range(-reach, reach), things.randf_range(-reach, reach))
@@ -1370,7 +1373,16 @@ class _Plan:
 			return
 		var half := _half(piece, rot)
 		taken.append([best, maxf(half.x, half.y)])
-		_place(piece, best, rot, _lowest(best, half) - 0.05)
+		if tag == "storm_floor":
+			_strew(piece, best, rot)
+		else:
+			_place(piece, best, rot, _lowest(best, half) - 0.05)
+
+	## Litter is not a piece to the level: storm_roost_litter.gd lays it over the relief, for one flat sheet this wide
+	## would lie mostly under it.
+	func _strew(piece: LevelPieceDef, at: Vector2, rot: int) -> void:
+		_place(piece, at, rot, 0.0)
+		layout.placements[-1].kind = "litter"
 
 	## A giant stands on the ground kept for it, a little into it where a way or a shape of land has clipped it; where
 	## that is spoilt, on the loneliest place of the finished ground that will carry it.

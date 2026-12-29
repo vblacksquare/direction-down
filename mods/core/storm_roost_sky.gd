@@ -6,6 +6,7 @@ extends RefCounted
 const Cloud := preload("storm_roost_cloud.gdshader")
 const Cliffs := preload("storm_roost_cliffs.gd")
 const Weather := preload("storm_roost_weather.gd")
+const Litter := preload("storm_roost_litter.gd")
 
 ## The floor of cloud under the shelves, the sea it rises to past the border of the map and the rags that drift through
 ## the gullies and over the sea, metres. The gullies' floors lie at -9: whoever goes down there wades in cloud.
@@ -32,6 +33,7 @@ static func register(api: ModApi, planet: String) -> void:
 		sky.air_color = level.air.fog_color
 		level.add_child(sky)
 		level.add_child(Cliffs.build(level.layout))
+		level.add_child(Litter.build(level.layout))
 		level.add_child(Weather.spray(level.layout, level.air.fog_color)))
 
 
