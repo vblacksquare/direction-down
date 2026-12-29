@@ -444,12 +444,8 @@ def mother_pillar(seed):
                 a = rng.uniform(0, 2 * math.pi)
                 feather(nest, (4.4 * math.cos(a), 0.9, 4.4 * math.sin(a)), rng.uniform(3.0, 5.0), a, rng.uniform(-0.2, 0.7),
                         rng.uniform(0.5, 1.2), seed + i)
-            off = len(p.aerial.v)
-            p.aerial.v += [(x + 1.2, y + 29.2, z - 0.6) for x, y, z in nest.v]
-            p.aerial.col += nest.col
-            p.aerial.f += [(a + off, b + off, c + off) for a, b, c in nest.f]
-            p.aerial.mat += nest.mat
-            p.aerial.tint += nest.tint
+            # Not solid: its rim overhangs open ground, and whoever sat on it would be out of every enemy's reach.
+            storm_land.move(p.decor, nest, (1.2, 29.2, -0.6))
 
         p.late.append(crown)
         return flat(seed)(f, p)
@@ -472,7 +468,7 @@ def column(seed):
                 a = i / 11 * 2 * math.pi + rng.uniform(-0.2, 0.2)
                 feather(nest, (4.0 * math.cos(a), 0.8, 4.0 * math.sin(a)), rng.uniform(2.6, 4.4), a, rng.uniform(-0.4, 0.4),
                         rng.uniform(0.7, 1.4), seed + i)
-            storm_land.move(p.aerial, nest, (0.9, 22.5, -0.5))
+            storm_land.move(p.decor, nest, (0.9, 22.5, -0.5))  # not solid, like the mother's
 
         p.late.append(crown)
         return flat(seed)(f, p)
