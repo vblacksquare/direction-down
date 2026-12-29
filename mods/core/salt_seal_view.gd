@@ -35,7 +35,8 @@ const IN_WAY := 0.3
 const ROOM := 0.7
 const GRID := 1.0
 const ROUND := 40.0
-## Under a stone of the channel the ground may fall away this far; over more, two shorter ones are laid.
+## Under a stone of the channel the ground may fall away, or rise into it, this far; over more, two shorter ones are
+## laid.
 const HANG := 0.07
 const SHORTEST := 0.4
 
@@ -220,7 +221,7 @@ static func _stones(level: Level, a: Vector2, b: Vector2, out: Array[Array]) -> 
 	var middle := (a + b) * 0.5
 	if a.distance_to(b) > SHORTEST * 2.0:
 		for share: float in [0.25, 0.5, 0.75]:
-			if lerpf(low, high, share) - floor_of(level, a.lerp(b, share)) > HANG:
+			if absf(lerpf(low, high, share) - floor_of(level, a.lerp(b, share))) > HANG:
 				_stones(level, a, middle, out)
 				_stones(level, middle, b, out)
 				return

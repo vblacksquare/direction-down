@@ -23,6 +23,7 @@ var _channels := 0
 var _turned := 0
 var _buried: Array[String] = []
 var _hang := 0.0
+var _sunk := 0.0
 var _meshes := {}  # piece id -> [faces, Dictionary metre cell -> first vertex of each face over it]
 
 
@@ -115,6 +116,7 @@ func _check_chests() -> void:
 	_check("no channel of the seal goes into stone (%d walked, %d turn)" % [_channels, _turned], _buried,
 			[] as Array[String])
 	_check("... and no stone of one hangs over the ground (%.2f m at most)" % _hang, _hang <= 0.12, true)
+	_check("... or goes under a rise of it (%.2f m at most)" % _sunk, _sunk <= 0.12, true)
 	print("      in stone by piece: %s" % str(where))
 	_check("no seed has more than 2 of %d chest spots inside stone (worst %d)" % [SPOTS, worst], worst <= 2, true)
 	_check("... and a seed has under one on average (%d over %d seeds)" % [total, SEEDS], total < SEEDS, true)
@@ -186,9 +188,11 @@ func _walk_channels(level: Level, stones: Array, s: int) -> void:
 			var a: Vector3 = ends[0]
 			var b: Vector3 = ends[1]
 			var side := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * 0.4
-			for i in 5:
-				var p := a.lerp(b, i / 4.0)
-				_hang = maxf(_hang, p.y - View.floor_of(level, Vector2(p.x, p.z)))
+			for i in 9:
+				var p := a.lerp(b, i / 8.0)
+				var under := p.y - View.floor_of(level, Vector2(p.x, p.z))
+				_hang = maxf(_hang, under)
+				_sunk = maxf(_sunk, -under)
 				for off: Vector3 in [Vector3.ZERO, side, -side]:
 					var point := p + off + Vector3(0.0, 0.35, 0.0)
 					for stone: Array in stones:
@@ -196,7 +200,7 @@ func _walk_channels(level: Level, stones: Array, s: int) -> void:
 							lost += 1
 							break
 		# A sample or two at a corner of a stone's foot is not the channel lost.
-		if lost > 4:
+		if lost > 7:
 			_buried.append("seed %d: %d samples" % [s, lost])
 
 
