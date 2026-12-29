@@ -9,6 +9,8 @@ extends Node3D
 const RADIUS := 0.2
 ## The least height of the eye over the ground, metres.
 const CLEARANCE := 0.35
+## How far to the side of the hero's middle the arm stands, metres (PlayerMotor.aim_origin).
+const SIDE := 0.6
 ## Seconds the view takes to settle here from where another camera left it (come_from).
 const COMING := 1.6
 ## The longest step of it, seconds: a slow frame must not swallow the way.
@@ -58,14 +60,17 @@ func coming() -> bool:
 ## its shake offsets, its own turn and its field of view. `layout` may be null (no ground to keep above); `delta`:
 ## real seconds since the last time.
 func update(layout: LevelGenerator.Layout, delta: float = 0.0) -> void:
-	camera.position = Vector3(0.0, 0.0, _free_length())
+	# Under a vault the shoulder of a hero against a steep wall is inside the rock, where no ray meets it.
+	var inward := _inward() if layout != null and layout.has_vault() else 0.0
+	camera.position = Vector3(-inward, 0.0, _free_length(global_position - global_basis.x * inward))
 	if _coming > 0.0:
 		_come(delta)
 	if layout == null:
 		return
 	# The eye is off the camera by the shake.
 	var eye := camera.global_position + global_basis * Vector3(camera.h_offset, camera.v_offset, 0.0)
-	var low := layout.terrain_at(eye.x, eye.z) + CLEARANCE - eye.y
+	# Never lifted into what is overhead: beside a wall the ground under the eye may be the top of it.
+	var low := minf(layout.terrain_at(eye.x, eye.z) + CLEARANCE, layout.vault_at(eye.x, eye.z) - CLEARANCE) - eye.y
 	if low > 0.0:
 		camera.global_position.y += low
 
@@ -89,11 +94,19 @@ func _come(delta: float) -> void:
 	camera.fov = clampf(camera.fov + _off_fov * left, 1.0, 179.0)
 
 
+## How far the shoulder has to come in towards the hero's middle to be clear of the rock, metres.
+func _inward() -> float:
+	var out := global_basis.x * SIDE
+	_query.transform = Transform3D(Basis.IDENTITY, global_position - out)
+	_query.motion = out
+	return SIDE * (1.0 - get_world_3d().direct_space_state.cast_motion(_query)[0])
+
+
 ## How far back the camera can go before it meets the ground or a wall.
-func _free_length() -> float:
+func _free_length(from: Vector3) -> float:
 	var space := get_world_3d().direct_space_state
 	var back := global_basis.z * length
-	_query.transform = Transform3D(Basis.IDENTITY, global_position)
+	_query.transform = Transform3D(Basis.IDENTITY, from)
 	_query.motion = back
 	if space.intersect_shape(_query, 1).is_empty():
 		var free: float = length * space.cast_motion(_query)[0]
@@ -101,6 +114,6 @@ func _free_length() -> float:
 			return free
 	# The shoulder itself touches a wall, or a ceiling as near over it as the ball is wide (a flyer hard up under one):
 	# along a line then, or the camera would sit in the hero's head.
-	var ray := PhysicsRayQueryParameters3D.create(global_position, global_position + back, 1, _query.exclude)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + back, 1, _query.exclude)
 	var hit := space.intersect_ray(ray)
-	return length if hit.is_empty() else maxf(global_position.distance_to(hit.position) - RADIUS, 0.0)
+	return length if hit.is_empty() else maxf(from.distance_to(hit.position) - RADIUS, 0.0)
