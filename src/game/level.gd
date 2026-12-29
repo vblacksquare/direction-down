@@ -810,20 +810,24 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 				var k := (gz0 + j) * n + gx0 + i
 				var a := Vector3(i, t[k], j)
 				var e := Vector3(i + 1, t[k + n + 1], j + 1)
+				var b := Vector3(i + 1, t[k + 1], j)
+				var c := Vector3(i, t[k + n], j + 1)
+				# Under a vault a steep square may be cut the other way, as it is drawn.
+				var other := not v.is_empty() and LevelTerrain.saws(t, k, n)
 				faces[f] = a
-				faces[f + 1] = Vector3(i + 1, t[k + 1], j)
-				faces[f + 2] = e
-				faces[f + 3] = a
+				faces[f + 1] = b
+				faces[f + 2] = c if other else e
+				faces[f + 3] = b if other else a
 				faces[f + 4] = e
-				faces[f + 5] = Vector3(i, t[k + n], j + 1)
+				faces[f + 5] = c
 				f += 6
 				# Ground deep in the rock of the vault is left out.
 				if not v.is_empty():
-					var first := LevelTerrain.buried(t, v, k, k + 1, k + n + 1)
-					var second := LevelTerrain.buried(t, v, k, k + n + 1, k + n)
+					var first := LevelTerrain.buried(t, v, k, k + 1, k + (n if other else n + 1))
+					var second := LevelTerrain.buried(t, v, k + (1 if other else 0), k + n + 1, k + n)
 					if first and not second:
-						for c in 3:
-							faces[f - 6 + c] = faces[f - 3 + c]
+						for s in 3:
+							faces[f - 6 + s] = faces[f - 3 + s]
 					f -= 3 * (int(first) + int(second))
 		faces.resize(f)
 		out[index] = [gx0, gz0, faces], parallel)
@@ -850,12 +854,16 @@ static func vault_collision(p_layout: LevelGenerator.Layout, parallel: bool) -> 
 				var b := Vector3(i + 1, v[k + 1], j)
 				var e := Vector3(i + 1, v[k + n + 1], j + 1)
 				var c := Vector3(i, v[k + n], j + 1)
-				if a.y + b.y + e.y < INF and not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+				# Cut as it is drawn, facing down.
+				var other := a.y + b.y + c.y + e.y < INF and LevelTerrain.saws(v, k, n)
+				var third := n if other else n + 1
+				if a.y + b.y + (c.y if other else e.y) < INF and not LevelTerrain.buried(t, v, k, k + 1, k + third):
 					faces.append(a)
-					faces.append(e)
+					faces.append(c if other else e)
 					faces.append(b)
-				if a.y + e.y + c.y < INF and not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-					faces.append(a)
+				var from := 1 if other else 0
+				if (b.y if other else a.y) + e.y + c.y < INF and not LevelTerrain.buried(t, v, k + from, k + n + 1, k + n):
+					faces.append(b if other else a)
 					faces.append(c)
 					faces.append(e)
 		out[index] = [gx0, gz0, faces], parallel)

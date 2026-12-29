@@ -15,8 +15,6 @@ const SHORE := 2.5
 ## alone decides where the water ends; a square takes part when some corner of it is less than BANK_LIP over the water.
 const BANK_REACH := 3
 const BANK_LIP := 0.12
-## Metres of height across a square under a vault from which its drawing may be cut the other way (_saws).
-const SAW_STEEP := 1.1
 ## The flow of a river is given to the samples this far past its half width (the mesh under the banks too).
 const FLOW_REACH := 4.0
 
@@ -512,7 +510,7 @@ func _build_chunk_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
-			var across := not v.is_empty() and _saws(t, k, n)
+			var across := not v.is_empty() and LevelTerrain.saws(t, k, n)
 			# Ground deep in the rock of the vault is not drawn.
 			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + (n if across else n + 1)):
 				indices[f] = a
@@ -526,19 +524,6 @@ func _build_chunk_arrays(idx: int) -> void:
 				f += 3
 	indices.resize(f)
 	_chunks[idx] = [verts, normals, cols, indices]
-
-
-## Whether the square of heights at `k`, cut as the collision cuts it, would leave a tooth on a wall: it is steep, and
-## its other diagonal runs far nearer the level. Only under a vault, and only the drawing: what is that steep is not
-## walked on.
-static func _saws(h: PackedFloat32Array, k: int, n: int) -> bool:
-	var a := h[k]
-	var b := h[k + 1]
-	var c := h[k + n]
-	var e := h[k + n + 1]
-	if maxf(maxf(a, b), maxf(c, e)) - minf(minf(a, b), minf(c, e)) < SAW_STEEP:
-		return false
-	return absf(b - c) < absf(a - e)
 
 
 ## The arrays of one chunk of the vault (Layout.vault), as of the ground, seen from below. Worker thread.
@@ -584,7 +569,7 @@ func _build_vault_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
-			var across := v[k] + v[k + 1] + v[k + n] + v[k + n + 1] < INF and _saws(v, k, n)
+			var across := v[k] + v[k + 1] + v[k + n] + v[k + n + 1] < INF and LevelTerrain.saws(v, k, n)
 			var third := n if across else n + 1
 			if v[k] + v[k + 1] + v[k + third] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + third):
 				indices.append(a)
