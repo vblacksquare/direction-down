@@ -522,7 +522,7 @@ func _on_effect(ctx: Dictionary) -> void:
 
 func _hoard() -> void:
 	api.item({"id": "star_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_health": 1.0}})
-	# What her hoard gives besides for a kill by fire, each of them gives too (Ruda._on_kill).
+	# What her hoard gives besides for an enemy dead defiled and burning, each of them gives too (Ruda._on_kill).
 	var kill := Ruda.KILL_LEVELS
 	# Life in place of mana.
 	Star.passive("ruda_hoard", "hoard_life", {"health": [2.0, 0.25], "heal": [15.0, 0.0]}.merged(kill), {"triggers": {"kill": _hoard_life}})
