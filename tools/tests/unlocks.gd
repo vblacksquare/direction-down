@@ -63,8 +63,8 @@ func _run() -> void:
 ## they can be picked from here on.
 func _check_unpickable() -> void:
 	var hidden: Array = Content.characters.values().filter(func(d: CharacterDef) -> bool: return not d.selectable)
-	_check("the cyborg, the archer and the revenant cannot be picked", hidden.map(func(d: CharacterDef) -> String: return d.id),
-		["cyborg", "archer", "revenant"])
+	_check("the cyborg and the archer cannot be picked", hidden.map(func(d: CharacterDef) -> String: return d.id),
+		["cyborg", "archer"])
 	_check("... nor can what only they do be earned", ["win_cyborg", "win_archer", "win_navij"].map(
 		func(id: String) -> bool: return Content.achievements[id] in Achievements.all()), [false, false, true])
 	_check("... nor is their skin promised", Achievements.rewards_text(Content.achievements.win_together), "")

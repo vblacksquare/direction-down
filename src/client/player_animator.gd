@@ -192,8 +192,8 @@ func _init(p_player: AnimationPlayer, character: String = "") -> void:
 
 
 ## Plays a mod's animation (AnimationDef id) once, over the whole body and whatever the arms are doing, or from the waist
-## up (AnimationDef.upper). False if there is none, or he is dead or stunned.
-func play_action(id: String) -> bool:
+## up (AnimationDef.upper), `speed` times as fast as its definition says. False if there is none, or he is dead or stunned.
+func play_action(id: String, speed: float = 1.0) -> bool:
 	var def: AnimationDef = Content.animations.get(id)
 	if def == null or _dead or _stunned:
 		return false
@@ -204,7 +204,7 @@ func play_action(id: String) -> bool:
 		return true
 	if _swing and _swing.swinging():
 		_strike_in = _strike_delay  # the blow it takes over from still lands
-	_perform(def, clip)
+	_perform(def, clip, speed)
 	return true
 
 

@@ -652,6 +652,51 @@ def attack():
     return 1.15, through([(0.0, pose()), (0.11, wind), (0.19, over), (0.25, lands), (0.32, past), (0.44, rest), (0.68, rest), (0.92, back), (1.15, pose())])
 
 
+def attack_back():
+    """From where the first cut ended, low on his left, back across him and up to the right; it lands 0.25 s in."""
+    left = pose(root=(-0.03, 0.08, -0.15), hips=(-8, 0, 30), spine=(-7, 0, 12), chest=(-11, 0, 21), neck=(3, 0, -20), head=(10, 0, -34), G=(-0.17, 0.32, 1.02), B=(-0.60, 0.30, -0.72),
+                E=(0.45, 0.86, 0.05), FR=(0.22, -0.30, 0.18), PR=(-32,), YR=(-12,), FL=(-0.21, 0.29, 0.115), ER=(0.7, 0.4, -0.5), EL=(-0.8, -0.5, 0.0))
+    wind = pose(left, root=(-0.05, 0.04, -0.17), hips=(-8, 0, 38), chest=(-10, 0, 27), neck=(3, 0, -24), head=(10, 0, -38), G=(-0.22, 0.27, 1.06), B=(-0.86, 0.02, -0.50), E=(0.15, 0.95, 0.0))
+    over = pose(left, root=(-0.02, 0.08, -0.13), hips=(-6, 0, 18), spine=(-6, 0, 6), chest=(-9, 0, 9), neck=(2, 0, -10), head=(8, 0, -18), G=(-0.12, 0.43, 1.12), B=(-0.62, 0.77, -0.15),
+                E=(0.76, 0.60, 0.20))
+    lands = pose(root=(0.01, 0.09, -0.11), hips=(-5, 0, 0), spine=(-4, 0, -4), chest=(-7, 0, -8), neck=(0, 0, 6), head=(6, 0, 6), G=(0.05, 0.47, 1.20), B=(0.10, 0.98, 0.10), E=(0.93, -0.06, 0.35),
+                 FR=(0.24, -0.22, 0.13), PR=(-14,), YR=(-24,), FL=(-0.21, 0.31, 0.115), ER=(0.9, 0.0, -0.4), EL=(-0.9, 0.0, -0.4))
+    past = pose(root=(0.03, 0.04, -0.08), hips=(-2, 0, -24), spine=(0, 0, -10), chest=(0, 0, -20), neck=(0, 0, 18), head=(2, 0, 30), G=(0.27, 0.32, 1.36), B=(0.80, 0.18, 0.57), E=(0.25, -0.95, -0.05),
+                FR=(0.26, -0.14, 0.115), YR=(-34,), FL=(-0.21, 0.25, 0.115), ER=(0.9, -0.2, -0.2), EL=(-0.6, 0.5, -0.5))
+    rest = pose(past, hips=(-2, 0, -20), chest=(-1, 0, -17), head=(2, 0, 26), G=(0.26, 0.30, 1.34), B=(0.74, 0.10, 0.66))
+    back = pose(root=(0.01, 0.0, -0.06), hips=(-2, 0, -14), chest=(-4, 0, -8), head=(1, 0, 16), G=(0.20, 0.32, 1.18), B=(0.62, 0.62, -0.10), E=(0.30, 0.40, 0.80))
+    return 1.15, through([(0.0, left), (0.09, wind), (0.18, over), (0.25, lands), (0.33, past), (0.46, rest), (0.68, rest), (0.92, back), (1.15, pose())])
+
+
+def attack_wide():
+    """The finisher: the whole body winds up to his right and takes the sword level round to the left; it is before him 0.32 s in."""
+    coil = pose(root=(0.05, -0.06, -0.14), hips=(-4, 0, -40), spine=(-3, 0, -14), chest=(-4, 0, -26), neck=(0, 0, 24), head=(2, 0, 42), G=(0.31, 0.12, 1.22), B=(0.72, -0.68, 0.10),
+                E=(0.68, 0.72, 0.0), FR=(0.27, -0.24, 0.115), YR=(-48,), FL=(-0.21, 0.18, 0.115), ER=(0.8, -0.5, -0.2), EL=(-0.4, 0.7, -0.5))
+    comes = pose(root=(0.03, 0.05, -0.17), hips=(-6, 0, -16), spine=(-6, 0, -6), chest=(-8, 0, -10), neck=(0, 0, 10), head=(6, 0, 16), G=(0.21, 0.40, 1.16), B=(0.72, 0.69, 0.02),
+                 E=(-0.69, 0.72, 0.0), FR=(0.25, -0.28, 0.15), PR=(-20,), YR=(-34,), FL=(-0.23, 0.34, 0.115), ER=(0.9, 0.0, -0.3), EL=(-0.8, 0.3, -0.5))
+    lands = pose(root=(0.0, 0.12, -0.20), hips=(-8, 0, 12), spine=(-8, 0, 6), chest=(-10, 0, 10), neck=(2, 0, -8), head=(8, 0, -12), G=(0.02, 0.48, 1.13), B=(0.02, 1.0, -0.04), E=(-1.0, 0.02, -0.02),
+                 FR=(0.24, -0.34, 0.20), PR=(-36,), YR=(-20,), FL=(-0.24, 0.38, 0.115), ER=(0.9, 0.0, -0.4), EL=(-0.9, 0.0, -0.4))
+    past = pose(root=(-0.05, 0.11, -0.20), hips=(-8, 0, 42), spine=(-7, 0, 16), chest=(-10, 0, 28), neck=(3, 0, -24), head=(8, 0, -44), G=(-0.25, 0.30, 1.13), B=(-0.95, 0.10, -0.08), E=(-0.10, -0.99, 0.0),
+                FR=(0.22, -0.36, 0.21), PR=(-40,), YR=(-8,), FL=(-0.24, 0.38, 0.115), ER=(0.7, 0.5, -0.4), EL=(-0.8, -0.5, 0.0))
+    round_ = pose(past, root=(-0.06, 0.09, -0.21), hips=(-9, 0, 50), chest=(-11, 0, 34), head=(9, 0, -48), G=(-0.30, 0.19, 1.10), B=(-0.86, -0.42, -0.18), E=(0.42, -0.90, 0.0))
+    back = pose(root=(-0.01, 0.03, -0.11), hips=(-4, 0, 14), chest=(-8, 0, 8), head=(4, 0, -14), G=(0.0, 0.38, 1.06), B=(-0.22, 0.74, -0.60), E=(0.0, 0.62, 0.77))
+    return 1.45, through([(0.0, pose(G=(0.24, 0.30, 1.24), B=(0.62, 0.40, 0.30), E=(0.3, 0.5, 0.75), hips=(-2, 0, -18))), (0.16, coil), (0.26, comes), (0.32, lands), (0.41, past), (0.52, round_), (0.86, round_),
+                          (1.16, back), (1.45, pose())])
+
+
+def chain():
+    """His left hand lets go of the sword, throws the chain out, 0.12 s in, and hauls it back."""
+    side = dict(two=(0,), G=(0.27, 0.20, 1.02), B=(0.40, 0.55, -0.73), E=(0.25, 0.70, 0.66))
+    cocks = pose(side, root=(0.0, -0.03, -0.07), hips=(0, 0, 14), spine=(0, 0, 6), chest=(2, 0, 14), neck=(0, 0, -10), head=(0, 0, -20), SL=(0, 8, 0), LG=(-0.40, 0.02, 1.44), LB=(-0.10, 0.60, 0.79),
+                 LE=(0.2, 0.75, -0.6), GL=(0.8,), EL=(-0.9, -0.3, -0.2))
+    out = pose(side, root=(0.0, 0.10, -0.12), hips=(-6, 0, -18), spine=(-5, 0, -8), chest=(-8, 0, -20), neck=(2, 0, 14), head=(4, 0, 26), SL=(0, 6, 0), LG=(-0.16, 0.62, 1.40), LB=(0.05, 0.99, 0.10),
+               LE=(0.0, 0.10, -0.99), GL=(0.15,), EL=(-0.9, 0.0, -0.4), FL=(-0.21, 0.32, 0.115), FR=(0.24, -0.24, 0.13), PR=(-14,))
+    grips = pose(out, GL=(1,), LG=(-0.17, 0.59, 1.38))
+    hauls = pose(side, root=(0.0, -0.05, -0.15), hips=(-2, 0, 16), spine=(2, 0, 8), chest=(3, 0, 18), neck=(0, 0, -12), head=(2, 0, -26), LG=(-0.42, 0.08, 1.12), LB=(-0.05, 0.95, 0.30),
+                 LE=(0.1, 0.3, -0.95), GL=(1,), EL=(-0.7, -0.7, 0.0), FL=(-0.21, 0.24, 0.115), FR=(0.26, -0.22, 0.115))
+    return 0.90, through([(0.0, pose(two=(0,), LG=(0.05, 0.36, 1.10), GL=(0.6,))), (0.05, cocks), (0.12, out), (0.17, grips), (0.32, hauls), (0.50, hauls), (0.90, pose(two=(0,), LG=(0.06, 0.40, 1.06), GL=(0.8,)))])
+
+
 def attack_heavy():
     """The sword goes all the way up, he hangs under it for a moment, and it comes down with him into the ground, 0.50 s in."""
     coil = pose(root=(0.0, -0.05, -0.14), hips=(-8, 0, -20), spine=(-8, 0, -8), chest=(-10, 0, -14), head=(10, 0, 24), G=(0.21, 0.27, 1.26), B=(0.30, 0.10, 0.95), E=(0.10, 0.95, -0.13),
@@ -743,7 +788,7 @@ def weak_run():
 
 
 CLIPS = {"idle": idle, "stance": stance, "draw": draw, "walk": walk, "run": run, "crouch": crouch, "crouch_walk": crouch_walk, "jump": jump, "air_jump": air_jump, "fall": fall, "land": land,
-         "dash": dash, "slide": slide, "attack": attack, "attack_heavy": attack_heavy, "hurt": hurt, "stunned": stunned, "death": death, "revive": revive, "appear": appear,
+         "dash": dash, "slide": slide, "attack": attack, "attack_back": attack_back, "attack_wide": attack_wide, "chain": chain, "attack_heavy": attack_heavy, "hurt": hurt, "stunned": stunned, "death": death, "revive": revive, "appear": appear,
          "weak_idle": weak_idle, "weak_walk": weak_walk, "weak_run": weak_run}
 
 
