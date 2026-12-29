@@ -910,7 +910,8 @@ def mast(p, seed):
             beam(m, (c[0] * r, y, c[1] * r), (d[0] * r, y, d[1] * r), 0.18, ZINC, 0.5)
             beam(m, (c[0] * r, y + 1.0, c[1] * r), (d[0] * r, y + 1.0, d[1] * r), 0.05, IRON, 0.5)
             beam(m, (c[0] * r, y, c[1] * r), (c[0] * r, y + 1.0, c[1] * r), 0.05, IRON, 0.5)
-            sheet(m, (c[0] * r, y, c[1] * r), (d[0] * r, y, d[1] * r), (d[0] * r * 0.4, y, d[1] * r * 0.4),
+            # The floor is no floor to stand on: nothing under it could bring the enemies up.
+            sheet(p.decor, (c[0] * r, y, c[1] * r), (d[0] * r, y, d[1] * r), (d[0] * r * 0.4, y, d[1] * r * 0.4),
                   (c[0] * r * 0.4, y, c[1] * r * 0.4), RUST, 0.4)
     # The head: arms that carry the calling rods, and the lamp over them.
     beam(m, (0.0, height - 1.0, 0.0), (0.0, height + 11.0, 0.0), 0.3, IRON, 0.55, 6, 0.1)
