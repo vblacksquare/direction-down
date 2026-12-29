@@ -72,7 +72,7 @@ static func shade_pieces(level: Node3D) -> void:
 		if not made.has(look):
 			var own := look.duplicate() as ShaderMaterial
 			own.shader = Rock
-			own.set_shader_parameter("meet", 1.0)
+			own.set_shader_parameter("meet", 0.4)
 			GroundBlend.register(own)
 			GroundColors.apply(own)
 			made[look] = own
