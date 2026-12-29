@@ -40,8 +40,8 @@ Pieces are built by `tools/blender/level_blocks.py` (headless Blender), which wr
 - `weight` - relative chance of the piece being picked among pieces that fit.
 - `tags` - `terrain` for ordinary filler; other tags are for special pieces. `drape` marks loose
   small things that stop nobody (grass, gravel, worn flags): the client lays the model over the ground it stands on,
-  vertex by vertex, so a cluster metres across is nowhere under an uneven floor. Give such a piece no boxes, and
-  end the names of its meshes with `_decor`, or players collide with them.
+  vertex by vertex, so a cluster metres across is nowhere under an uneven floor. Give such a piece no boxes: a piece
+  without boxes collides with nothing.
 - `heights` - the terrain surface, all coordinates in **Godot space** (Y up), metres. A grid of
   `(w*10+1) * (d*10+1)` samples, row-major: sample `(i, j)` is at index `j*(w*10+1) + i`, at
   `x = -w*5 + i`, `z = -d*5 + j`, relative to the piece origin. The value is the surface height above y = 0.

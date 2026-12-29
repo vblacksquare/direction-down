@@ -4460,8 +4460,8 @@ terrain sample (as `layout.terrain`), not 0 where nothing of the run is put down
 
 `layout.solids` is collision for what a generator or a planet's `shape` draws by itself (broken rock, an invisible lid
 over a shaft): an array of `PackedVector3Array`, each a list of triangles, three points each. It is not drawn. It stops
-bodies, cameras and aim; enemies, shots and the ground go by the height map and do not know it, so keep it off the
-floor they walk on.
+players, cameras, aim and instant shots; flying projectiles, enemies and the ground go by the height map and do not know
+it, so keep it off the floor they walk on.
 
 Since API 1.31 `layout.tones`, one number for every sample of `layout.terrain` (empty: nothing), lightens (up to 1) or
 darkens (to -1) the ground there on top of what its form gives it: furrows, a beaten track. What your code wants to know
