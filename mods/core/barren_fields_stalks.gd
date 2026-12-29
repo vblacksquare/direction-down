@@ -6,7 +6,8 @@ extends Node3D
 const Sowing := preload("barren_fields_sowing.gd")
 const StalkShader := preload("barren_fields_stalk.gdshader")
 const MODELS: Array[String] = ["res://mods/core/models/barren_fields/stalk_a.glb",
-	"res://mods/core/models/barren_fields/stalk_b.glb"]
+	"res://mods/core/models/barren_fields/stalk_b.glb", "res://mods/core/models/barren_fields/stalk_c.glb",
+	"res://mods/core/models/barren_fields/stalk_d.glb"]
 ## Stalks along a row, metres apart.
 const SPACING := 0.55
 const SEEN := 170.0
@@ -68,11 +69,14 @@ func _plant() -> void:
 			if LevelNoise.hash2(c, r, seed + 2) < 0.09 or Sowing.in_furrow(_field, at):
 				continue
 			var y := layout.terrain_at(at.x, at.y)
-			var tall := 0.78 + 0.4 * LevelNoise.hash2(c, r, seed + 3)
+			# Not one height: whole stretches of a row came up low, and here and there one lies where it fell.
+			var tall := (0.72 + 0.45 * LevelNoise.hash2(c, r, seed + 3)) * (0.8 + 0.4 * LevelNoise.hash2(c / 7, r, seed + 7))
 			var quarter := (1 if at.x > store.x else 0) + (2 if at.y > store.y else 0)
-			var model := 0 if LevelNoise.hash2(c, r, seed + 4) < 0.5 else 1
-			sheets[quarter * MODELS.size() + model].append([
-				Transform3D(Basis.from_scale(Vector3(tall, tall, tall)), Vector3(at.x - store.x, y - position.y, at.y - store.y)),
+			var model := mini(int(LevelNoise.hash2(c, r, seed + 4) * MODELS.size()), MODELS.size() - 1)
+			var stood := Basis.from_scale(Vector3(tall, tall, tall))
+			if LevelNoise.hash2(c, r, seed + 8) < 0.06:
+				stood = Basis(Vector3.FORWARD, 1.35 + 0.2 * LevelNoise.hash2(c, r, seed + 9)) * stood
+			sheets[quarter * MODELS.size() + model].append([Transform3D(stood, Vector3(at.x - store.x, y - position.y, at.y - store.y)),
 				Color(LevelNoise.hash2(c, r, seed + 5), LevelNoise.hash2(c, r, seed + 6), 0.0)])
 	var meshes: Array[Mesh] = []
 	for path in MODELS:

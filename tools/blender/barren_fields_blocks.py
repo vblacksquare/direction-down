@@ -875,7 +875,7 @@ def gate(p, seed):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# The landmarks: the mast that calls home, the one dead tree, the ring of the ancients
+# The mast that calls home
 # ---------------------------------------------------------------------------------------------------------
 
 def mast(p, seed):
@@ -890,7 +890,8 @@ def mast(p, seed):
 
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
     for sx, sz in corners:
-        solid(p, sx * low, sz * low, 1.5, 1.5, -0.05, 1.3, DAUB, 0.34)
+        # Narrower than a chest is laid on: none stands inside a leg.
+        solid(p, sx * low, sz * low, 1.38, 1.38, -0.05, 1.3, DAUB, 0.1)
     ys = [1.2]
     while ys[-1] < height - 1.0:
         ys.append(min(ys[-1] + max(6.6 - ys[-1] * 0.045, 3.2), height))
@@ -924,7 +925,8 @@ def mast(p, seed):
     for k in range(3):  # the guys and their anchors
         a = 2 * math.pi * k / 3 + 0.5
         ax, az = 12.6 * math.cos(a), 12.6 * math.sin(a)
-        solid(p, ax, az, 2.0, 2.0, -0.05, 1.1, DAUB, 0.3)
+        for half_of in (-0.5, 0.5):  # two stones, so that no chest is laid where the guy comes down
+            solid(p, ax + half_of, az, 1.0, 2.0, -0.05, 1.1, DAUB, 0.3)
         beam(m, (ax, 1.0, az), (ax, 1.6, az), 0.2, IRON)
         for y in (29.0, 57.0, 80.0):
             lb.cable(m, (ax, 1.5, az), (half(y) * math.cos(a), y, half(y) * math.sin(a)), 0.7, 0.05, 7, "native_metal")
@@ -942,81 +944,130 @@ def mast(p, seed):
     cloth(m, -2.4, 29.0, half(29.0) + 1.0, 0.8, 29.0, half(29.0) + 1.0, 4.4, RED, 0.6, 1.0)
 
 
-def dead_tree(p, seed):
-    """The one tree, dead long before the first sowing."""
-    rng = np.random.RandomState(seed)
-    m = p.aerial
-
-    def limb(start, direction, length, radius, depth):
-        pts = [np.array(start, float)]
-        d = np.array(direction, float)
-        d /= np.linalg.norm(d)
-        steps = 4
-        for i in range(steps):
-            d = d + rng.uniform(-0.35, 0.35, 3) + np.array((0.0, 0.08 if depth > 1 else -0.03, 0.0))
-            d /= np.linalg.norm(d)
-            pts.append(pts[-1] + d * length / steps)
-        radii = [radius * (1.0 - 0.55 * i / steps) for i in range(steps + 1)]
-        bent(m, pts, radii, BARK, 0.34 + 0.06 * depth, 7 if depth > 2 else 5)
-        if depth <= 0:
-            return
-        for k in range(3 if depth > 1 else 2):
-            at = pts[2 + (k % 3)] if k < 2 else pts[-1]
-            side = rng.uniform(-1.0, 1.0, 3)
-            side[1] = abs(side[1]) * 0.7 + 0.1
-            limb(at, d * 0.45 + side, length * rng.uniform(0.55, 0.72), radius * 0.45, depth - 1)
-
-    solid(p, 0.0, 0.0, 1.9, 1.9, -0.05, 1.4, BARK, 0.36)
-    trunk = [(0.0, 0.0, 0.0), (0.25, 2.4, 0.1), (-0.2, 4.8, 0.3), (0.15, 6.8, -0.2), (-0.3, 9.0, 0.0)]
-    bent(m, trunk, [1.15, 0.8, 0.66, 0.55, 0.36], BARK, 0.42, 8)
-    for k in range(5):  # roots
-        a = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
-        bent(m, [(0.3 * math.cos(a), 1.0, 0.3 * math.sin(a)), (1.5 * math.cos(a), 0.3, 1.5 * math.sin(a)),
-                 (3.0 * math.cos(a), -0.05, 3.0 * math.sin(a))], [0.45, 0.28, 0.1], BARK, 0.34, 5)
-    limb((0.25, 4.8, 0.2), (0.9, 0.45, 0.2), 4.6, 0.42, 2)
-    limb((-0.1, 6.4, 0.0), (-0.95, 0.5, -0.3), 4.2, 0.38, 2)
-    limb((0.1, 7.6, -0.1), (0.3, 0.8, -0.8), 3.6, 0.3, 2)
-    limb((-0.3, 9.0, 0.0), (-0.2, 1.0, 0.4), 3.8, 0.34, 2)
-    cloth(m, 2.1, 5.8, 0.5, 2.7, 5.9, 0.65, 0.9, RED, 0.5, 1.0)  # somebody tied it there
-
-
-def ruin(p, seed):
-    """A ring of the ancients' stones, older than anything round it. The settlers ploughed round it."""
-    rng = np.random.RandomState(seed)
-    for k in range(9):
-        a = 2 * math.pi * k / 9 + 0.2
-        x, z = 9.6 * math.cos(a), 9.6 * math.sin(a)
-        if k == 6:  # fallen
-            p.structure_pad(x, z, 1.8, 1.8)
-            p.solid_box(x, z, 3.4, 3.0, -0.05, 0.9, "native_stone", bevel=0.12, worn=True)
-            continue
-        h = (6.4, 4.2, 7.6, 3.0, 5.4, 7.0, 0.0, 2.6, 4.8)[k]
-        p.structure_pad(x, z, 1.1, 1.1)
-        p.solid_box(x, z, 1.9, 1.9, -0.05, h, "native_stone", bevel=0.14, worn=k % 2 == 1)
-        if k % 2 == 0:
-            lb.shards(p.aerial, x, z, h - 0.1, h + rng.uniform(1.0, 2.6), 0.75, 0.3, seed + k, glow=False)
-    pts = [(9.6 * math.cos(2 * math.pi * k / 9 + 0.2), 7.0 + 0.5 * math.sin(k), 9.6 * math.sin(2 * math.pi * k / 9 + 0.2))
-           for k in (0, 1, 2)]
-    lb.segmented(p.aerial, [pts[0], ((pts[0][0] + pts[1][0]) / 2, 7.9, (pts[0][2] + pts[1][2]) / 2), pts[1]], [0.55] * 3, "native_stone",
-                 seed + 1)
-    p.structure_pad(0.0, 0.0, 2.6, 2.6)
-    p.solid_box(0.0, 0.0, 4.4, 4.4, -0.05, 0.6, "native_stone", bevel=0.15)
-    p.solid_box(0.0, 0.0, 1.8, 1.8, 0.6, 3.4, "native_stone", bevel=0.12, worn=True)
-    lb.seam_sq(p.aerial, 0.0, 0.0, 0.6, 3.4, 0.9, 0.9, 0, 0.0, 0.12, 0.9, 2.6, push=0.02)
-
-
 # ---------------------------------------------------------------------------------------------------------
 # The catalogue
 # ---------------------------------------------------------------------------------------------------------
 
+## The level's ground is not flat: whatever touches it goes on this far down, so that nothing hangs over a slope.
+DEEP = 1.0
+## What starts this much over the piece's own ground, or less, stands on it.
+TOUCHING = 0.3
+
+
+def deepen(p):
+    """Run after every rock is laid: the feet of what stands on the ground are drawn down into it, and its boxes."""
+
+    def late(f, h):
+        def ground(x, z):
+            i = int(np.clip(round(x - float(f.X[0, 0])), 0, h.shape[1] - 1))
+            j = int(np.clip(round(z - float(f.Z[0, 0])), 0, h.shape[0] - 1))
+            return float(h[j, i])
+
+        for mesh in (p.solid, p.decor, p.aerial):
+            keys = {}
+            up = []
+
+            def find(i):
+                while up[i] != i:
+                    up[i] = up[up[i]]
+                    i = up[i]
+                return i
+
+            ids = []
+            for v in mesh.v:
+                key = tuple(int(round(c * 100.0)) for c in v)
+                if key not in keys:
+                    keys[key] = len(up)
+                    up.append(len(up))
+                ids.append(keys[key])
+            for a, b, c in mesh.f:
+                for other in (b, c):
+                    up[find(ids[other])] = find(ids[a])
+            parts = {}
+            for n in range(len(mesh.v)):
+                parts.setdefault(find(ids[n]), []).append(n)
+            for part in parts.values():
+                low = min(mesh.v[n][1] for n in part)
+                high = max(mesh.v[n][1] for n in part)
+                if high - low < 0.25 or min(mesh.v[n][1] - ground(mesh.v[n][0], mesh.v[n][2]) for n in part) > TOUCHING:
+                    continue
+                for n in part:
+                    x, y, z = mesh.v[n]
+                    if y <= low + 0.02:
+                        mesh.v[n] = (x, y - DEEP, z)
+        for box in p.boxes:
+            bottom = box[1] - box[4] * 0.5
+            if bottom - ground(box[0], box[2]) <= TOUCHING and box[4] >= 0.25:
+                box[1] = round(box[1] - DEEP * 0.5, 3)
+                box[4] = round(box[4] + DEEP, 3)
+
+    p.late.append(late)
+
+
+## The pieces so large or so ragged that their boxes are finished by `cover`.
+COVERED = ("harvester", "great_tree", "elevator", "water_tower", "house_fallen", "barn", "house_long", "hearth", "hives",
+           "yard_cart", "half_wall")
+## The band over the ground a hero or a creature meets, metres, and how far a box may stop short of what is drawn.
+BODY = (0.6, 1.7)
+SHORT = 0.6
+
+
+def cover(p):
+    """Boxes for whatever is drawn at the height of a body and has none near it: nobody walks through a root, a wheel
+    or a brace. The boxes are a metre's squares, joined into rows."""
+    import barren_fields_more as more
+    spots = {}  # square metre -> [the highest point drawn in it, where]
+    solid_boxes = [b for b in p.boxes if len(b) < 7 or b[6]]
+    for mesh in (p.solid, p.decor, p.aerial):
+        for face in mesh.f:
+            a, b, c = (np.array(mesh.v[i]) for i in face)
+            if max(a[1], b[1], c[1]) < BODY[0] or min(a[1], b[1], c[1]) > BODY[1]:
+                continue
+            n = max(1, min(120, int(math.ceil(max(np.linalg.norm(b - a), np.linalg.norm(c - a)) / 0.2))))
+            for i in range(n + 1):
+                for j in range(n + 1 - i):
+                    q = a + (b - a) * (i / n) + (c - a) * (j / n)
+                    if not BODY[0] <= q[1] <= BODY[1]:
+                        continue
+                    near = any(abs(q[0] - bx[0]) <= bx[3] / 2 + SHORT and abs(q[2] - bx[2]) <= bx[5] / 2 + SHORT
+                               and bx[1] + bx[4] / 2 > BODY[0] - 0.3 and bx[1] - bx[4] / 2 < BODY[1] for bx in solid_boxes)
+                    if near:
+                        continue
+                    key = (int(math.floor(q[0])), int(math.floor(q[2])))
+                    held = spots.setdefault(key, [q[1], q, 0])
+                    held[2] += 1
+                    if q[1] > held[0]:
+                        held[0], held[1] = q[1], q
+    # A lone twig or a rope's end is not worth a box.
+    cells = {k: v for k, v in spots.items() if v[2] >= 6}
+    for z in sorted({k[1] for k in cells}):
+        row = sorted(k[0] for k in cells if k[1] == z)
+        start = 0
+        for i in range(1, len(row) + 1):
+            if i < len(row) and row[i] == row[i - 1] + 1:
+                continue
+            run = [cells[(x, z)] for x in row[start:i]]
+            top = max(run, key=lambda v: v[0])
+            more.collider(p, (row[start] + row[i - 1] + 1) / 2.0, z + 0.5, float(row[i - 1] + 1 - row[start]), 1.0,
+                          min(max(float(top[0]), 0.9), BODY[1]), float(top[1][0]), float(top[1][2]))
+            start = i
+
+
 def flat(fn, *args):
     def build(f, p):
         fn(p, *args)
+        if fn.__name__ in COVERED:
+            cover(p)
+        deepen(p)
         return np.zeros_like(f.X)
     return build
 
 
 def catalogue():
+    # The rest of the pieces are made of the parts above, so their file is read only now.
+    sys.modules.setdefault("barren_fields_blocks", sys.modules[__name__])
+    import barren_fields_more
+
     def piece(pid, size, tags, fn, *args):
         lb.add("bf_" + pid, size, 1.0, tags, flat(fn, *args))
 
@@ -1042,8 +1093,7 @@ def catalogue():
     piece("fence_sheet_1x1", (1, 1), ["bf_fence_sheet"], fence_sheet, 4052)
     piece("fence_broken_1x1", (1, 1), ["bf_fence_broken"], fence_broken, 4053)
     piece("gate_1x1", (1, 1), ["bf_gate"], gate, 4054)
-    piece("tree_2x2", (2, 2), ["bf_tree"], dead_tree, 4063)
-    piece("ruin_3x3", (3, 3), ["bf_ruin"], ruin, 4062)
+    barren_fields_more.catalogue()
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1160,12 +1210,185 @@ def vista_stones(seed):
     return m
 
 
+def far_slab(m, cx, cz, rx, rz, y0, y1, rng, mat="rock", sides=11):
+    """A flat-topped mass with a ragged outline, its foot a little wider than its brow."""
+    wobble = [rng.uniform(0.75, 1.15) for _ in range(sides)]
+    rings = []
+    for y, grow in ((y0, 1.12), (y1, 1.0)):
+        rings.append([m.vert((cx + rx * grow * wobble[k] * math.cos(2 * math.pi * k / sides), y,
+                              cz + rz * grow * wobble[k] * math.sin(2 * math.pi * k / sides))) for k in range(sides)])
+    for k in range(sides):
+        j = (k + 1) % sides
+        m.quad(rings[0][k], rings[1][k], rings[1][j], rings[0][j], mat, 0.8, (cx, (y0 + y1) / 2, cz))
+    top = m.vert((cx, y1, cz))
+    for k in range(sides):
+        m.tri(rings[1][k], top, rings[1][(k + 1) % sides], mat, 1.0, (cx, y0 - 10.0, cz))
+
+
+def vista_terraced(seed):
+    """A hill cut in steps from foot to crown."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    y = -4.0
+    for k in range(5):
+        far_slab(m, k * 22.0, -k * 6.0, 380.0 - k * 68.0, 160.0 - k * 27.0, y, y + 21.0, rng, sides=15)
+        y += 21.0
+    far_slab(m, -310.0, 60.0, 130.0, 70.0, -4.0, 30.0, rng)
+    return m
+
+
+def vista_escarpment(seed):
+    """A long flat-topped wall of land with two notches in it and fallen ground below."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    rows = []
+    for i in range(29):
+        x = -700.0 + i * 50.0 + rng.uniform(-12, 12)
+        h = 96.0 + rng.uniform(-7, 7)
+        if i in (8, 9, 20):
+            h *= 0.45
+        if i in (0, 28):
+            h = 8.0
+        elif i in (1, 27):
+            h *= 0.6
+        push = rng.uniform(-22, 22)
+        rows.append([m.vert(q) for q in ((x, -4.0, 110.0 + push), (x, h * 0.42, 46.0 + push), (x, h * 0.5, 30.0 + push),
+                                         (x, h, 22.0 + push), (x, h * 0.94, -60.0), (x, -4.0, -130.0))])
+    for a, b in zip(rows, rows[1:]):
+        for k in range(5):
+            m.quad(a[k], a[k + 1], b[k + 1], b[k], "rock", 0.72 if k == 2 else 1.0, (m.v[a[k]][0] + 25.0, -40.0, -20.0))
+    return m
+
+
+def vista_spoil(seed):
+    """Heaps of what was dug out, sharp and bare, one of them slumped."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for k, (x, h) in enumerate(((-150.0, 48.0), (-70.0, 82.0), (10.0, 36.0), (60.0, 64.0), (150.0, 30.0))):
+        lb.frustum(m, x, rng.uniform(-30, 30), -4.0, h, h * 1.05, h * 0.07 if k != 2 else h * 0.6, 9, "rock", rot=rng.uniform(0, 2), rng=rng)
+    return m
+
+
+def vista_poles(seed):
+    """A line of poles going away, leaning, two of them down, their wires hanging."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    tops = []
+    for i in range(13):
+        x, z = -360.0 + i * 60.0, rng.uniform(-6, 6) + i * 3.0
+        down = i in (8, 9)
+        lean = rng.uniform(-3.0, 3.0) if not down else rng.uniform(16.0, 22.0)
+        top = (x + lean, 24.0 if not down else 8.0, z)
+        lb.sweep(m, [(x, -2.0, z), top], [0.9, 0.6], 4, "native_stone")
+        lb.sweep(m, [(top[0], top[1] - 2.0, z - 4.0), (top[0], top[1] - 2.0, z + 4.0)], [0.45, 0.45], 4, "native_stone")
+        tops.append((top, down))
+    for (a, down_a), (b, down_b) in zip(tops, tops[1:]):
+        for off in (-3.5, 3.5):
+            mid = ((a[0] + b[0]) / 2, min(a[1], b[1]) - (8.0 if down_a or down_b else 6.0), (a[2] + b[2]) / 2 + off)
+            lb.sweep(m, [(a[0], a[1] - 2.0, a[2] + off), mid, (b[0], b[1] - 2.0, b[2] + off)], [0.3, 0.3, 0.3], 3, "native_stone")
+    return m
+
+
+def vista_village(seed):
+    """A settlement seen whole: roofs close together, cold chimneys, a tank on legs."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for k in range(11):
+        far_roof(m, -90.0 + k * 17.0 + rng.uniform(-6, 6), rng.uniform(-30, 30), rng.uniform(10, 16), rng.uniform(4, 8), seed + k)
+    far_roof(m, 118.0, 4.0, 40.0, 9.0, seed + 40)
+    for x, z, h in ((-72.0, 6.0, 26.0), (-10.0, -20.0, 19.0), (52.0, 14.0, 31.0)):
+        lb.sq_frustum(m, x, z, 0.0, h, 1.9, 1.4, "native_stone", rng=rng)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            lb.sweep(m, [(-128.0 + sx * 7.0, -2.0, sz * 7.0), (-128.0 + sx * 4.0, 25.0, sz * 4.0)], [0.7, 0.6], 4, "native_stone")
+    lb.frustum(m, -128.0, 0.0, 25.0, 36.0, 8.0, 8.0, 10, "native_stone", rng=rng)
+    lb.frustum(m, -128.0, 0.0, 36.0, 41.0, 8.4, 0.8, 10, "native_stone", rng=rng)
+    return m
+
+
+def vista_dead_wood(seed):
+    """A windbreak that died where it was planted."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for i in range(21):
+        x, z = -200.0 + i * 20.0 + rng.uniform(-6, 6), rng.uniform(-18, 18)
+        h = rng.uniform(17.0, 33.0) * (0.35 if i % 7 == 4 else 1.0)
+        lean = rng.uniform(-3.0, 3.0)
+        lb.sweep(m, [(x, -2.0, z), (x + lean * 0.4, h * 0.55, z), (x + lean, h, z)], [1.3, 0.9, 0.25], 4, "native_stone")
+        for k in range(3):
+            y = h * (0.45 + 0.17 * k)
+            side = -1.0 if (i + k) % 2 else 1.0
+            lb.sweep(m, [(x + lean * y / h, y, z), (x + side * rng.uniform(4, 8), y + rng.uniform(4, 9), z + rng.uniform(-3, 3))],
+                     [0.6, 0.15], 3, "native_stone")
+    return m
+
+
+def vista_arch(seed):
+    """Two legs of something the first people raised, the span between them broken."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    lb.sweep(m, [(-120.0, -6.0, 0.0), (-112.0, 80.0, 0.0), (-86.0, 140.0, 0.0), (-44.0, 176.0, 0.0), (-6.0, 188.0, 0.0)],
+             [20.0, 16.0, 13.0, 10.0, 8.0], 4, "native_stone", rot=math.pi / 4)
+    lb.sweep(m, [(120.0, -6.0, 0.0), (113.0, 74.0, 0.0), (92.0, 126.0, 0.0), (66.0, 154.0, 0.0)], [20.0, 16.0, 13.0, 11.0], 4,
+             "native_stone", rot=math.pi / 4)
+    for x, h in ((190.0, 46.0), (232.0, 28.0)):
+        lb.sq_frustum(m, x, rng.uniform(-10, 10), -4.0, h, 11.0, 7.0, "native_stone", rng=rng)
+    return m
+
+
+def vista_elevator(seed):
+    """The grain towers of another settlement: round bins shoulder to shoulder, the head house over them."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for k in range(4):
+        x = k * 19.0 - 30.0
+        lb.frustum(m, x, 0.0, -2.0, 48.0, 9.6, 9.6, 10, "native_stone", rng=rng)
+        lb.frustum(m, x, 0.0, 48.0, 54.0, 10.0, 1.0, 10, "native_stone", rng=rng)
+    lb.sq_frustum(m, -52.0, 0.0, -2.0, 80.0, 9.0, 8.0, "native_stone", rng=rng)
+    far_roof(m, -52.0, 0.0, 18.0, 10.0, seed)
+    lb.box_part(m, [-52.0, 86.0, 0.0, 14.0, 13.0, 12.0], "native_stone", 0.0, rng)
+    lb.sweep(m, [(-52.0, 82.0, 0.0), (30.0, 56.0, 0.0)], [2.6, 2.6], 4, "native_stone")
+    lb.sweep(m, [(64.0, -2.0, 0.0), (-44.0, 74.0, 8.0)], [1.8, 1.8], 4, "native_stone")
+    return m
+
+
+def vista_pivot(seed):
+    """The long arm of a watering machine across a whole field: wheels, trusses, the far end down."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    prev = None
+    for i in range(10):
+        x = -270.0 + i * 60.0
+        down = i >= 8
+        top = 5.0 if down else 22.0
+        for side in (-1.0, 1.0):
+            lb.sweep(m, [(x + side * 9.0, 4.0, 0.0), (x, top, 0.0)], [0.8, 0.7], 3, "native_stone")
+            wheel = [(x + side * 9.0 + 5.0 * math.cos(a * math.pi / 4), 4.0 + 5.0 * math.sin(a * math.pi / 4), 0.0) for a in range(8)]
+            lb.sweep(m, wheel, [0.9] * 8, 3, "native_stone", closed=True, caps=(False, False))
+        if prev is not None:
+            mid = ((prev[0] + x) / 2, (prev[1] + top) / 2 + (6.0 if not down else -3.0), 0.0)
+            lb.sweep(m, [(prev[0], prev[1], 0.0), mid, (x, top, 0.0)], [1.4, 1.4, 1.4], 4, "native_stone")
+            if not down:
+                lb.sweep(m, [(prev[0], prev[1], 0.0), (mid[0], mid[1] - 9.0, 0.0), (x, top, 0.0)], [0.45] * 3, 3, "native_stone")
+        prev = (x, top)
+    return m
+
+
 VISTA = [
     ("hills_low", lambda: vista_hills(51, 2900.0, 120.0, 480.0), {"min_distance": 1300, "max_distance": 3000, "count": [2, 2]}),
     ("hills_long", lambda: vista_hills(52, 2100.0, 75.0, 340.0), {"min_distance": 900, "max_distance": 1900, "count": [2, 2]}),
     ("farm_silo", lambda: vista_farm(53, True), {"min_distance": 520, "max_distance": 1100, "count": [2, 3]}),
     ("farm_pump", lambda: vista_farm(54, False), {"min_distance": 480, "max_distance": 1000, "count": [2, 3]}),
     ("old_stones", lambda: vista_stones(55), {"min_distance": 1500, "max_distance": 3200, "count": [1, 1]}),
+    ("terraced", lambda: vista_terraced(56), {"min_distance": 800, "max_distance": 1700, "count": [1, 1]}),
+    ("escarpment", lambda: vista_escarpment(57), {"min_distance": 1400, "max_distance": 2900, "count": [1, 1]}),
+    ("spoil", lambda: vista_spoil(58), {"min_distance": 650, "max_distance": 1500, "count": [1, 2]}),
+    ("poles", lambda: vista_poles(59), {"min_distance": 420, "max_distance": 800, "count": [1, 2]}),
+    ("village", lambda: vista_village(60), {"min_distance": 600, "max_distance": 1100, "count": [1, 1]}),
+    ("dead_wood", lambda: vista_dead_wood(61), {"min_distance": 420, "max_distance": 850, "count": [1, 2]}),
+    ("broken_arch", lambda: vista_arch(62), {"min_distance": 1300, "max_distance": 2500, "count": [1, 1]}),
+    ("grain_towers", lambda: vista_elevator(63), {"min_distance": 750, "max_distance": 1500, "count": [1, 1]}),
+    ("pivot", lambda: vista_pivot(64), {"min_distance": 480, "max_distance": 950, "count": [1, 1]}),
 ]
 
 
@@ -1209,31 +1432,64 @@ def export_store(materials):
 # What came up: the pale stalk of the sown fields (mods/core/barren_fields_stalks.gd)
 # ---------------------------------------------------------------------------------------------------------
 
+def _grain(m, at, r, long, col):
+    """One seed: a narrow flat diamond hanging along `long` (the stalks are drawn from both sides)."""
+    x, y, z = at
+    top = m.vert((x, y, z), col)
+    tip = m.vert((x + long[0], y + long[1], z + long[2]), col)
+    a, b = (m.vert((x + long[0] * 0.45 + side * r, y + long[1] * 0.45, z + long[2] * 0.45 + side * r * 0.6), col) for side in (-1, 1))
+    m.quad(top, a, tip, b, "bf_stalk")
+
+
 def stalk(seed):
-    """Waist high, pale and jointed, its head hooked over towards +z: it is that hook the eye sees turn. Vertex
-    colour: red is the head (1) or the stem (0), green the height from the foot (0..1)."""
+    """Waist high and thin, its head a string of pale seeds bowed over towards +z (it is that bow the eye sees turn),
+    two or three withered leaves curled along the stem. Vertex colour: red is the head (1) or the stem (0), green the
+    height from the foot (0..1). Four shapes by the seed: an upright one, a heavy one, a low crooked one, a split one."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
-    top = 1.12
+    shape = seed % 4
+    top = (1.18, 1.1, 0.84, 1.3)[shape]
+    lean = (0.0, 0.02, 0.09, -0.03)[shape]
 
     def col(head, y):
-        return (head, min(y / top, 1.0), 0.0)
+        return (head, min(max(y / top, 0.0), 1.0), 0.0)
 
-    pts = [(0.0, -0.06, 0.0), (rng.uniform(-0.04, 0.04), 0.36, rng.uniform(-0.05, 0.02)),
-           (rng.uniform(-0.04, 0.04), 0.74, rng.uniform(-0.07, 0.0)), (0.0, 1.0, 0.0)]
-    lb.sweep(m, pts, [0.03, 0.022, 0.018, 0.017], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0))
-    hook = [(0.0, 1.0, 0.0), (0.0, top, 0.07), (0.0, top - 0.02, 0.17), (0.0, top - 0.16, 0.21)]
-    lb.sweep(m, hook, [0.02, 0.05, 0.042, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (1.0, 1.0, 0.0))
-    # Two dry blades, thin and hanging.
+    pts = [(0.0, -0.05, 0.0), (lean * 0.4 + rng.uniform(-0.02, 0.02), top * 0.34, rng.uniform(-0.04, 0.0)),
+           (lean + rng.uniform(-0.02, 0.02), top * 0.66, rng.uniform(-0.06, -0.02)), (lean * 0.7, top * 0.9, -0.01)]
+    lb.sweep(m, pts, [0.017, 0.012, 0.01, 0.008], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0), caps=(False, False))
+
+    def head(base, reach, high, seeds, size):
+        """The bow of the head from `base`, its seeds hanging from it."""
+        curve = [base]
+        for t in (0.45, 1.0):
+            curve.append((base[0], base[1] + high * math.sin(t * 2.3), base[2] + reach * t))
+        lb.sweep(m, curve, [0.008, 0.007, 0.004], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 1.0, 0.0), caps=(False, False))
+        for i in range(seeds):
+            t = 0.3 + 0.7 * i / max(seeds - 1, 1)
+            at = (base[0] + rng.uniform(-0.025, 0.025), base[1] + high * math.sin(t * 2.3), base[2] + reach * t)
+            _grain(m, at, size, (rng.uniform(-0.03, 0.03), -rng.uniform(0.06, 0.1), rng.uniform(0.0, 0.04)), col(1.0, top))
+
+    tip = pts[-1]
+    head(tip, (0.17, 0.24, 0.13, 0.16)[shape], (0.11, 0.09, 0.07, 0.12)[shape], (6, 8, 4, 5)[shape], (0.026, 0.032, 0.024, 0.025)[shape])
+    if shape == 3:  # a second head from half way
+        mid = pts[2]
+        branch = (mid[0] - 0.1, mid[1] + 0.22, mid[2] - 0.05)
+        lb.sweep(m, [mid, branch], [0.008, 0.006], 3, "bf_stalk", col_fn=lambda _u, _v, p=None: (0.0, 0.0, 0.0),
+                 caps=(False, False))
+        head(branch, -0.12, 0.08, 3, 0.022)
+    # Withered leaves: narrow ribbons that leave the stem, turn over and hang.
     for k in range(2):
-        a = rng.uniform(0.0, 6.28)
-        y = 0.36 + 0.3 * k
+        a = rng.uniform(0.0, 6.28) + k * 2.2
+        y = top * (0.18 + 0.2 * k)
         out = (math.cos(a), math.sin(a))
-        ids = [m.vert((0.0, y - 0.025, 0.0), col(0.0, y)), m.vert((0.0, y + 0.025, 0.0), col(0.0, y)),
-               m.vert((0.11 * out[0], y + 0.05, 0.11 * out[1]), col(0.0, y)),
-               m.vert((0.2 * out[0], y - 0.2, 0.2 * out[1]), col(0.0, y))]
-        m.tri(ids[0], ids[2], ids[1], "bf_stalk")
-        m.tri(ids[0], ids[3], ids[2], "bf_stalk")
+        side = (-out[1] * 0.016, out[0] * 0.016)
+        spine = [(0.0, y, 0.0), (0.12 * out[0], y + 0.05, 0.12 * out[1]),
+                 (0.18 * out[0] + side[0] * 3.0, y - rng.uniform(0.12, 0.2), 0.18 * out[1] + side[1] * 3.0)]
+        widths = (0.5, 1.0, 0.1)
+        ids = [[m.vert((p[0] + s_ * side[0] * w, p[1], p[2] + s_ * side[1] * w), col(0.0, p[1])) for s_ in (-1, 1)]
+               for p, w in zip(spine, widths)]
+        for low, high_ in zip(ids, ids[1:]):
+            m.quad(low[0], low[1], high_[1], high_[0], "bf_stalk")
     for i, v in enumerate(m.v):
         m.col[i] = (m.col[i][0], min(max(v[1] / top, 0.0), 1.0), 0.0)
     return m
@@ -1241,12 +1497,132 @@ def stalk(seed):
 
 def export_stalks(materials):
     materials["bf_stalk"] = lb._material("bf_stalk", (0.5, 0.47, 0.37), 0.0, True)
-    for name, seed in (("stalk_a", 71), ("stalk_b", 72)):
+    for name, seed in (("stalk_a", 72), ("stalk_b", 73), ("stalk_c", 74), ("stalk_d", 75)):
         lb._clear_scene()
         m = stalk(seed)
         path = os.path.join(STORE_OUT, name + ".glb")
         lb.export_objects(path, [lb.mesh_object(name, m, materials)])
         print("[stalk] %s: %d triangles -> %s" % (name, m.tris(), path))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# What lies in drifts (mods/core/barren_fields_ground.gd): dead weeds, reeds, stones, thistles, straw
+# ---------------------------------------------------------------------------------------------------------
+
+BRIER = ((0.06, 0.05, 0.038), (0.15, 0.128, 0.094))
+PALE = ((0.065, 0.055, 0.04), (0.19, 0.165, 0.115))
+
+
+def _twig(m, a, b, r0, r1, c0, c1):
+    """A three-sided stick from a to b, its colour going from c0 to c1."""
+    a, b = np.array(a, float), np.array(b, float)
+    d = b - a
+    d /= max(np.linalg.norm(d), 1e-6)
+    u = np.cross(d, (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (1.0, 0.0, 0.0))
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    rings = []
+    for p, r, c in ((a, r0, c0), (b, r1, c1)):
+        rings.append([m.vert(tuple(p + r * (u * math.cos(k * 2.094) + v * math.sin(k * 2.094))), c) for k in range(3)])
+    for k in range(3):
+        m.quad(rings[0][k], rings[1][k], rings[1][(k + 1) % 3], rings[0][(k + 1) % 3], "scatter", 1.0, tuple((a + b) / 2))
+
+
+def weed(seed, height, stems, spread):
+    """A dead bush of the roadside: stems that fork twice."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(stems):
+        a = rng.uniform(0, 6.28)
+        r = rng.uniform(0.1, 1.0) * spread
+        h = height * rng.uniform(0.5, 1.0)
+        mid = (r * 0.45 * math.cos(a), h * 0.55, r * 0.45 * math.sin(a))
+        end = (r * math.cos(a + 0.4), h, r * math.sin(a + 0.4))
+        _twig(m, (0.0, -0.03, 0.0), mid, 0.012, 0.008, BRIER[0], BRIER[0])
+        _twig(m, mid, end, 0.008, 0.002, BRIER[0], BRIER[1])
+        for k in range(2):
+            b = a + rng.uniform(-1.6, 1.6)
+            _twig(m, mid, (mid[0] + 0.2 * height * math.cos(b), mid[1] + rng.uniform(0.05, 0.3) * height, mid[2] + 0.2 * height * math.sin(b)),
+                  0.005, 0.001, BRIER[0], BRIER[1])
+    return m
+
+
+def reeds(seed):
+    """A stand of dry reeds with pale plumes."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(11):
+        x, z = rng.uniform(-0.35, 0.35), rng.uniform(-0.35, 0.35)
+        h = rng.uniform(0.8, 1.6)
+        bend = (x + rng.uniform(-0.2, 0.2), h, z + rng.uniform(-0.2, 0.2))
+        _twig(m, (x, -0.04, z), bend, 0.01, 0.004, PALE[0], PALE[1])
+        if rng.uniform() < 0.55:
+            _twig(m, bend, (bend[0] + rng.uniform(-0.08, 0.08), h + 0.18, bend[2] + rng.uniform(-0.08, 0.08)), 0.022, 0.002, PALE[1],
+                  PALE[1])
+    return m
+
+
+def thistle(seed):
+    """A tall dead thistle with seed heads."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(3):
+        x, z = rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18)
+        h = rng.uniform(0.55, 1.05)
+        _twig(m, (x, -0.03, z), (x * 1.6, h, z * 1.6), 0.016, 0.007, BRIER[0], BRIER[0])
+        for k in range(4):
+            a = rng.uniform(0, 6.28)
+            y = h * rng.uniform(0.45, 1.0)
+            tip = (x * 1.6 + 0.17 * math.cos(a), y + rng.uniform(0.02, 0.18), z * 1.6 + 0.17 * math.sin(a))
+            _twig(m, (x * 1.4, y, z * 1.4), tip, 0.006, 0.004, BRIER[0], BRIER[0])
+            _twig(m, tip, (tip[0], tip[1] + 0.05, tip[2]), 0.028, 0.004, PALE[0], PALE[0])
+    return m
+
+
+def rocks(seed, count, rmin, rmax):
+    """A few angular stones turned up by the plough."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(count):
+        x, z = rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5)
+        r = rng.uniform(rmin, rmax)
+        h = r * rng.uniform(0.4, 0.75)
+        shade = rng.uniform(0.8, 1.2)
+        low = [m.vert((x + r * math.cos(k * 1.2566 + _) * rng.uniform(0.7, 1.2), -0.03,
+                       z + r * math.sin(k * 1.2566 + _) * rng.uniform(0.7, 1.2)), (0.05 * shade, 0.045 * shade, 0.039 * shade)) for k in range(5)]
+        high = [m.vert((x + r * 0.55 * math.cos(k * 1.2566 + _ + 0.3), h * rng.uniform(0.7, 1.0),
+                        z + r * 0.55 * math.sin(k * 1.2566 + _ + 0.3)), (0.11 * shade, 0.1 * shade, 0.086 * shade)) for k in range(5)]
+        top = m.vert((x, h * 1.05, z), (0.155 * shade, 0.142 * shade, 0.12 * shade))
+        for k in range(5):
+            j = (k + 1) % 5
+            m.quad(low[k], high[k], high[j], low[j], "scatter", 1.0, (x, 0.0, z))
+            m.tri(high[k], top, high[j], "scatter", 1.0, (x, 0.0, z))
+    return m
+
+
+def straw_mat(seed):
+    """Straw gone down flat where it stood."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+    for _ in range(22):
+        x, z, a = rng.uniform(-0.45, 0.45), rng.uniform(-0.45, 0.45), rng.uniform(-0.5, 0.5)
+        long = rng.uniform(0.18, 0.42)
+        _twig(m, (x, 0.015, z), (x + long * math.cos(a), rng.uniform(0.02, 0.09), z + long * math.sin(a)), 0.008, 0.003, PALE[0], PALE[1])
+    return m
+
+
+DRIFTS = (("weed_a", lambda: weed(801, 0.7, 7, 0.42)), ("weed_b", lambda: weed(802, 0.42, 9, 0.5)), ("reed", lambda: reeds(803)),
+          ("stone_a", lambda: rocks(804, 5, 0.09, 0.26)), ("stone_b", lambda: rocks(805, 7, 0.05, 0.15)),
+          ("thistle", lambda: thistle(806)), ("straw", lambda: straw_mat(807)))
+
+
+def export_drifts(materials):
+    for name, build in DRIFTS:
+        lb._clear_scene()
+        m = build()
+        path = os.path.join(STORE_OUT, name + ".glb")
+        lb.export_objects(path, [lb.mesh_object(name, m, materials)])
+        print("[drift] %s: %d triangles -> %s" % (name, m.tris(), path))
 
 
 def main():
@@ -1263,6 +1639,7 @@ def main():
     if "--only" not in argv:
         export_store(lb.make_materials())
         export_stalks(lb.make_materials())
+        export_drifts(lb.make_materials())
 
 
 if __name__ == "__main__":

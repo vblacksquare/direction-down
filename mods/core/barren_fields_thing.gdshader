@@ -9,21 +9,21 @@ render_mode cull_disabled;
 #include "res://src/client/painted_light.gdshaderinc"
 
 const vec3 PALETTE[16] = {
-	vec3(0.17, 0.135, 0.105),  // 0 weathered planks
-	vec3(0.085, 0.066, 0.052),  // 1 dark beams
-	vec3(0.26, 0.19, 0.115),  // 2 cut wood
-	vec3(0.23, 0.095, 0.045),  // 3 rusted sheet
+	vec3(0.165, 0.145, 0.125),  // 0 weathered planks
+	vec3(0.085, 0.072, 0.062),  // 1 dark beams
+	vec3(0.25, 0.2, 0.14),  // 2 cut wood
+	vec3(0.175, 0.1, 0.07),  // 3 rusted sheet
 	vec3(0.21, 0.22, 0.225),  // 4 zinc sheet
-	vec3(0.27, 0.225, 0.17),  // 5 daub
-	vec3(0.5, 0.045, 0.028),  // 6 red cloth
+	vec3(0.26, 0.235, 0.2),  // 5 daub
+	vec3(0.42, 0.045, 0.03),  // 6 red cloth
 	vec3(0.3, 0.262, 0.2),  // 7 undyed linen
-	vec3(0.062, 0.062, 0.066),  // 8 iron
-	vec3(0.31, 0.14, 0.075),  // 9 clay
-	vec3(0.38, 0.28, 0.12),  // 10 straw, seed
+	vec3(0.092, 0.088, 0.088),  // 8 iron
+	vec3(0.26, 0.145, 0.095),  // 9 clay
+	vec3(0.33, 0.27, 0.16),  // 10 straw, seed
 	vec3(0.008, 0.006, 0.005),  // 11 a hollow one cannot see into
 	vec3(0.12, 0.098, 0.082),  // 12 dead bark
-	vec3(0.07, 0.046, 0.032),  // 13 soil
-	vec3(0.23, 0.1, 0.065),  // 14 brick
+	vec3(0.085, 0.07, 0.056),  // 13 soil
+	vec3(0.19, 0.11, 0.085),  // 14 brick
 	vec3(0.085, 0.14, 0.19)  // 15 faded blue paint
 };
 
@@ -75,6 +75,19 @@ void fragment() {
 		c = mix(c, PALETTE[3] * 0.85, smoothstep(0.55, 0.75, patches) * 0.75);
 	} else if (kind == 5) {
 		c *= 0.82 + 0.34 * vnoise(world_pos.xz * 3.1 + world_pos.y * 2.3);
+	}
+	// The stones underfoot, the threshing floor's: mottled and gritty, not one colour a stone.
+	if ((kind == 5 || kind == 8 || kind == 12) && nrm.y > 0.7 && abs(world_pos.y) < 0.12) {
+		c *= 0.66 + 0.5 * vnoise(world_pos.xz * 1.9) + mix(0.09, 0.18 * vnoise(world_pos.xz * 13.0), near);
+		// Dressed by hand: each stone's own run of chisel strokes (its shade says which way), and pits.
+		float fine = clamp(1.0 - length(fwidth(world_pos.xz)) * 9.0, 0.0, 1.0);
+		float turn = COLOR.g * 53.0;
+		float stroke = step(0.82, fract(dot(world_pos.xz, vec2(cos(turn), sin(turn))) * 7.0 + 0.2 * vnoise(world_pos.xz * 5.0)));
+		stroke *= step(0.56, vnoise(world_pos.xz * 4.3 + 3.0));  // short, not the grain of a board
+		c *= 1.0 - fine * (0.24 * stroke + 0.3 * step(vnoise(world_pos.xz * 17.0), 0.24));
+		// The wind lays the fields' dust over them again.
+		float silt = 0.7 * vnoise(world_pos.xz * 0.8 + 7.0) + 0.3 * vnoise(world_pos.xz * 5.0);
+		c = mix(c, vec3(0.19, 0.15, 0.095), 0.7 * smoothstep(0.57, 0.8, silt));
 	}
 	ALBEDO = weathered(c, world_pos, nrm.y);
 	ROUGHNESS = mix(0.86, 0.5, weather_wet);

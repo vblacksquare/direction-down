@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://byrh422u5lqe"
-path="res://.godot/imported/bf_ruin_3x3.glb-3972dcc53440dc4cfbee532b5b678c0b.scn"
+uid="uid://cpwcj6ccs0xv6"
+path="res://.godot/imported/broken_arch.glb-5495e78649f8d1cb5317502a01202fd5.scn"
 
 [deps]
 
-source_file="res://mods/core/level/barren_fields/bf_ruin_3x3.glb"
-dest_files=["res://.godot/imported/bf_ruin_3x3.glb-3972dcc53440dc4cfbee532b5b678c0b.scn"]
+source_file="res://mods/core/level/barren_fields/vista/broken_arch.glb"
+dest_files=["res://.godot/imported/broken_arch.glb-5495e78649f8d1cb5317502a01202fd5.scn"]
 
 [params]
 

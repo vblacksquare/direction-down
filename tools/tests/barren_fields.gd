@@ -2,20 +2,41 @@ extends Node
 ## A planet of the base game, the Barren Fields: the planet is registered whole; levels of many seeds hold the yard, the
 ## mast, the farmsteads and the sown fields, can be walked on (the boss's site, every store and every spot a chest may
 ## take are reached from the spawn with the default jump), the landing and the boss's site are level and dry, and the
-## server and a client build the same ground. Exits with code 1 if a check fails.
+## server and a client build the same ground, no part of any model hangs over the land or is buried in it, and no step
+## is cut into it. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/barren_fields.gd
 
 const Sowing := preload("res://mods/core/barren_fields_sowing.gd")
+const Plan := preload("res://mods/core/barren_fields_plan.gd")
+const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const ID := "barren_fields"
 const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5000, 90210, 7, 4096]
 const SPOTS := 200
+## The sharpest the land may climb, metres a metre: the gully's and the canal's sides come to 2.1.
+const STEEPEST := 2.5
+## What stands once in a world, one of each, seen from everywhere.
+const GIANTS := ["bf_mast_3x3", "bf_ancients_5x5", "bf_elevator_3x3", "bf_harvester_3x3", "bf_great_tree_3x3"]
+
+## Of each of the four far things this share of its view is seen from the landing, at the least, and what is seen of
+## it takes this much of the eye, degrees from foot to top.
+const SEEN_SHARE := 0.5
+const SEEN_ANGLE := 7.5
+const PATCH := 0.6
+## No large or ragged piece has more than this much of its model, square metres, at the height of a body and further
+## than a metre from any box: there one would walk through it.
+const BARE := 1.0
+const COVERED := ["bf_harvester_3x3", "bf_great_tree_3x3", "bf_elevator_3x3", "bf_water_tower_2x2", "bf_ancients_5x5",
+	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b",
+	"bf_hearth_1x1", "bf_hives_1x1", "bf_cart_1x1", "bf_half_wall_1x1"]
 
 var _world: World
 var _frames := 0
 var _failed := 0
 var _planet: PlanetDef
+var _parts := {}  # piece id -> its model as loose parts, see _model
+var _surface := {}  # piece id -> points all over its model
 
 
 func _ready() -> void:
@@ -36,6 +57,8 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_registry()
+	_check_boxes()
+	_check_old_tags()
 	var built := 0
 	for s: int in SEEDS:
 		built += _check_seed(s)
@@ -53,7 +76,7 @@ func _check_registry() -> void:
 	_check("it is on the journey", Journey.route().has(_planet.id), true)
 	var own := PlanetDef.pieces_of(_planet)
 	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("bf_")), true)
-	_check("... enough of them", own.size() >= 20, true)
+	_check("... enough of them", own.size() >= 50, true)
 	_check("the first planet has none of them",
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("bf_")), false)
 	PlanetDef.current = _planet
@@ -70,11 +93,31 @@ func _check_seed(s: int) -> int:
 	level.build(s, false, {"planet": ID})
 	var took := Time.get_ticks_msec() - from
 	var layout := level.layout
+	var by_id_all := {}
+	for piece in PlanetDef.pieces_of(_planet):
+		by_id_all[piece.id] = piece
 	var count := {}
 	for pl: Dictionary in layout.placements:
 		count[pl.id] = int(count.get(pl.id, 0)) + 1
-	_check(tag + "one mast and one ring of the ancients", [count.get("bf_mast_3x3", 0), count.get("bf_ruin_3x3", 0)], [1, 1])
-	_check(tag + "one dead tree", count.get("bf_tree_2x2", 0), 1)
+	_check(tag + "one of each giant: mast, ancients, grain tower, harvester, great tree",
+		GIANTS.map(func(id: String) -> int: return count.get(id, 0)), [1, 1, 1, 1, 1])
+	_check(tag + "... each on a side of the landing of its own", _sides(layout), [0, 1, 2, 3])
+	_check(tag + "... each well seen from the landing", _unseen(layout, by_id_all), [])
+	var scenes := 0
+	var shapes := {}
+	var by_id := {}
+	for piece in PlanetDef.pieces_of(_planet):
+		by_id[piece.id] = piece
+	for id: String in count:
+		var piece: LevelPieceDef = by_id.get(id)
+		if piece != null and piece.has_tag("bf_scene"):
+			scenes += int(count[id])
+		if piece != null and (piece.has_tag("bf_land") or piece.has_tag("bf_outcrop") or piece.has_tag("bf_heap")):
+			shapes[id] = true
+	_check(tag + "scenes of people who left stand about", scenes >= 16, true)
+	_check(tag + "... and shapes of land, many kinds", shapes.size() >= 9, true)
+	_check(tag + "weeds and stones lie in drifts, and wires hang from the poles",
+		[layout.notes.get("bf_drifts", []).size() >= 500, layout.notes.get("bf_wires", []).size() >= 16], [true, true])
 	var big := 0
 	for id: String in ["bf_barn_2x2", "bf_house_long_2x2", "bf_silo_2x2"]:
 		big += int(count.get(id, 0))
@@ -117,6 +160,10 @@ func _check_seed(s: int) -> int:
 			lost += 1
 	_check(tag + "spots for chests are reached (lost at most 1 in 100)", lost <= SPOTS / 100, true)
 
+	_check(tag + "no part of anything hangs over the land or is buried in it", _adrift(layout, by_id), [])
+	_check(tag + "no step is cut into the land", _steepest(layout) <= STEEPEST, true)
+	_check(tag + "no wire runs into the land or through a wall", _wires_wrong(layout), 0)
+
 	var again := Level.new()
 	add_child(again)
 	again.build(s, false, {"planet": ID})
@@ -125,6 +172,301 @@ func _check_seed(s: int) -> int:
 	again.free()
 	level.free()
 	return took
+
+
+## The far things that cannot be told from the landing. From a hero's eye behind the landing the model is cut into
+## patches of the view, PATCH degrees a side; a patch is seen if a ray to some point of it passes every other box and
+## the land. Then: the share of the patches seen, and how high what is seen stands in the eye.
+func _unseen(layout: LevelGenerator.Layout, by_id: Dictionary) -> Array:
+	var wrong := []
+	for pl: Dictionary in layout.placements:
+		if not pl.id in GIANTS.slice(1):
+			continue
+		var centre := Vector2(pl.center.x, pl.center.z)
+		var u := centre.normalized()
+		var eye := Vector3(-u.x * 4.0, layout.terrain_at(-u.x * 4.0, -u.y * 4.0) + 3.0, -u.y * 4.0)
+		var own := Vector2(pl.size) * LevelPieceDef.BLOCK * 0.5
+		var others: Array[AABB] = []
+		for b: Array in layout.boxes:
+			var q := Vector2(b[0], b[2])
+			if (absf(q.x - centre.x) > own.x or absf(q.y - centre.y) > own.y) and q.dot(u) > 0.0 \
+					and q.dot(u) < centre.length() + 20.0 and absf(q.dot(u.orthogonal())) < 40.0:
+				others.append(AABB(Vector3(b[0], b[1], b[2]) - Vector3(b[3], b[4], b[5]) * 0.5, Vector3(b[3], b[4], b[5])))
+		var basis := Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER)
+		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
+		var patches := {}  # patch -> [a point of it]
+		for p: Vector3 in _points(by_id[pl.id]):
+			var w := at + basis * p
+			if w.y < layout.terrain_at(w.x, w.z):
+				continue
+			var up := rad_to_deg(atan2(w.y - eye.y, Vector2(w.x - eye.x, w.z - eye.z).length()))
+			var aside := rad_to_deg(Vector2(w.x - eye.x, w.z - eye.z).angle_to(u))
+			(patches.get_or_add(Vector2i(floori(aside / PATCH), floori(up / PATCH)), []) as Array).append(w)
+		var seen := 0
+		var low := INF
+		var high := -INF
+		for key: Vector2i in patches:
+			for w: Vector3 in (patches[key] as Array).slice(0, 3):
+				if _clear(layout, others, eye, w):
+					seen += 1
+					low = minf(low, key.y * PATCH)
+					high = maxf(high, (key.y + 1) * PATCH)
+					break
+		var share := float(seen) / maxi(patches.size(), 1)
+		if share < SEEN_SHARE or high - low < SEEN_ANGLE:
+			wrong.append("%s at %s: %d%% seen, %.1f degrees" % [pl.id, centre, roundi(share * 100.0), maxf(high - low, 0.0)])
+	return wrong
+
+
+func _clear(layout: LevelGenerator.Layout, boxes: Array[AABB], eye: Vector3, to: Vector3) -> bool:
+	var far := eye.distance_to(to)
+	var along := 8.0
+	while along < far - 1.0:
+		var p := eye.lerp(to, along / far)
+		if layout.terrain_at(p.x, p.z) > p.y:
+			return false
+		along += 2.0
+	for box in boxes:
+		if box.intersects_segment(eye, to) != null:
+			return false
+	return true
+
+
+## Points all over the model of a piece, about a metre apart.
+func _points(piece: LevelPieceDef) -> PackedVector3Array:
+	if _surface.has(piece.id):
+		return _surface[piece.id]
+	var faces := _faces(piece)
+	var kept := {}
+	for t in faces.size() / 3:
+		var a := faces[t * 3]
+		var b := faces[t * 3 + 1]
+		var c := faces[t * 3 + 2]
+		var steps := clampi(ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.9), 1, 60)
+		for i in steps + 1:
+			for j in steps + 1 - i:
+				var p := a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps)
+				kept[Vector3i((p / 0.8).floor())] = p
+	_surface[piece.id] = PackedVector3Array(kept.values())
+	return _surface[piece.id]
+
+
+## The spans whose drawn wires go under the land or through a box, away from their poles.
+func _wires_wrong(layout: LevelGenerator.Layout) -> int:
+	var wrong := 0
+	for wire: Array in layout.notes.get("bf_wires", []):
+		var from: Vector3 = wire[0]
+		var to: Vector3 = wire[1]
+		var bad := false
+		for points in Wires.strands(layout, wire):
+			for k in points.size() - 1:
+				for u in 5:
+					var p := points[k].lerp(points[k + 1], u / 5.0)
+					bad = bad or p.y < layout.terrain_at(p.x, p.z) - 0.25
+					if Vector2(p.x - from.x, p.z - from.z).length() > 3.0 and Vector2(p.x - to.x, p.z - to.z).length() > 3.0:
+						bad = bad or layout.boxes.any(func(b: Array) -> bool:
+							return absf(p.x - b[0]) < b[3] * 0.5 and absf(p.y - b[1]) < b[4] * 0.5 and absf(p.z - b[2]) < b[5] * 0.5)
+		wrong += int(bad)
+	return wrong
+
+
+## A mod's piece with one of the tags the planet had before (bf_ruin, bf_tree) is still placed.
+func _check_old_tags() -> void:
+	var pieces := PlanetDef.pieces_of(_planet).duplicate()
+	pieces.append(LevelPieceDef.new({"id": "mod_ruin", "size": [3, 3], "tags": ["bf_ruin"]}))
+	pieces.append(LevelPieceDef.new({"id": "mod_tree", "size": [2, 2], "tags": ["bf_tree"]}))
+	var missed := 0
+	for s: int in SEEDS:
+		var ids := Plan.generate(s, pieces, {}).placements.map(func(pl: Dictionary) -> String: return pl.id)
+		missed += int(not ids.has("mod_ruin")) + int(not ids.has("mod_tree"))
+	_check("a mod's piece tagged bf_ruin or bf_tree still finds a place", missed, 0)
+
+
+## The models against their boxes.
+func _check_boxes() -> void:
+	var wrong := []
+	for piece in PlanetDef.pieces_of(_planet):
+		if piece.id in COVERED:
+			var bare := _bare(piece)
+			if bare > BARE:
+				wrong.append("%s: %.1f m2" % [piece.id, bare])
+	_check("the large pieces are as solid as they are drawn", wrong, [])
+	# The game lays chests on the tops of boxes this wide: in a mast's leg or in the reel one would stand in the lattice.
+	var tops: Array[String] = []
+	for piece in PlanetDef.pieces_of(_planet):
+		for box: Array in piece.boxes:
+			var low: bool = float(box[1]) + float(box[4]) * 0.5 < 2.6
+			if low and minf(box[3], box[5]) >= Level.HIGH_SIZE and (piece.id == "bf_mast_3x3"
+					or (piece.id == "bf_harvester_3x3" and float(box[0]) > 6.0)):
+				tops.append("%s: %s" % [piece.id, box])
+	_check("no chest is laid in the mast or the reel", tops, [])
+
+
+## How much of the model of a flat piece is at the height of a body with no box within a metre, square metres.
+func _bare(piece: LevelPieceDef) -> float:
+	var faces := _faces(piece)
+	var solid := piece.boxes.filter(func(b: Array) -> bool: return (b.size() < 7 or bool(b[6])) \
+		and b[1] + b[4] * 0.5 > 0.3 and b[1] - b[4] * 0.5 < 1.7)
+	var bare := {}
+	for t in faces.size() / 3:
+		var a := faces[t * 3]
+		var b := faces[t * 3 + 1]
+		var c := faces[t * 3 + 2]
+		if maxf(a.y, maxf(b.y, c.y)) < 0.6 or minf(a.y, minf(b.y, c.y)) > 1.7:
+			continue
+		var steps := clampi(ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.25), 1, 100)
+		for i in steps + 1:
+			for j in steps + 1 - i:
+				var p := a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps)
+				var cell := Vector2i(floori(p.x * 4.0), floori(p.z * 4.0))
+				if p.y < 0.6 or p.y > 1.7 or bare.has(cell):
+					continue
+				if not solid.any(func(box: Array) -> bool:
+						return Vector2(maxf(absf(p.x - box[0]) - box[3] * 0.5, 0.0),
+							maxf(absf(p.z - box[2]) - box[5] * 0.5, 0.0)).length() <= 1.0):
+					bare[cell] = true
+	return bare.size() / 16.0
+
+
+## The triangles of a piece's model, in the piece's own space.
+func _faces(piece: LevelPieceDef) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	if piece.glb != "":
+		var scene: PackedScene = load(piece.glb if piece.glb.begins_with("res://")
+			else "res://mods/core/level/barren_fields/" + piece.glb)
+		var root := scene.instantiate()
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh == null or String(mi.name) == "terrain":
+				continue
+			var place := mi.transform
+			var up := mi.get_parent()
+			while up != null and up != root:
+				if up is Node3D:
+					place = (up as Node3D).transform * place
+				up = up.get_parent()
+			faces.append_array(place * mi.mesh.get_faces())
+		root.free()
+	return faces
+
+
+## What stands wrong on the land: a part of a model with air under its sole, or with its top under the ground.
+func _adrift(layout: LevelGenerator.Layout, by_id: Dictionary) -> Array:
+	var wrong := []
+	for pl: Dictionary in layout.placements:
+		if pl.kind != "piece":
+			continue
+		var basis := Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER)
+		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
+		for part: Array in _model(by_id[pl.id]):
+			var box: AABB = part[0]
+			var air := -INF
+			for p: Vector3 in part[1]:
+				var w := at + basis * p
+				air = maxf(air, w.y - layout.terrain_at(w.x, w.z))
+			var over := -INF
+			for p: Vector3 in part[2]:
+				var w := at + basis * p
+				over = maxf(over, w.y - layout.terrain_at(w.x, w.z))
+			if air > 0.25 and box.size.y >= 0.25:
+				wrong.append("%s at %s: %.2f m of air under it" % [pl.id, Vector2(pl.center.x, pl.center.z), air])
+			elif over < 0.02 and box.size.x * box.size.z > 0.2 and box.size.y >= 0.25:
+				wrong.append("%s at %s: buried" % [pl.id, Vector2(pl.center.x, pl.center.z)])
+	return wrong
+
+
+## The most the land climbs from one metre to the next, anywhere.
+func _steepest(layout: LevelGenerator.Layout) -> float:
+	var side := layout.samples()
+	var top := 0.0
+	for j in side - 1:
+		for i in side - 1:
+			var y := layout.terrain[j * side + i]
+			top = maxf(top, maxf(absf(layout.terrain[j * side + i + 1] - y), absf(layout.terrain[(j + 1) * side + i] - y)))
+	return top
+
+
+## The model of a piece as loose parts (triangles that share corners, and parts whose boxes touch, taken as one), each
+## as [its box, points all over its sole, all its corners], in the piece's own space.
+func _model(piece: LevelPieceDef) -> Array:
+	if _parts.has(piece.id):
+		return _parts[piece.id]
+	var faces := _faces(piece)
+	var key := {}
+	var parent: Array[int] = []
+	var find := func(i: int) -> int:
+		while parent[i] != i:
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		return i
+	var ids: Array[int] = []
+	for v in faces:
+		var k := Vector3i((v * 100.0).round())
+		if not key.has(k):
+			key[k] = parent.size()
+			parent.append(parent.size())
+		ids.append(key[k])
+	for t in faces.size() / 3:
+		var a: int = find.call(ids[t * 3])
+		for c in [1, 2]:
+			var b: int = find.call(ids[t * 3 + c])
+			if a != b:
+				parent[b] = a
+	var groups := {}  # root -> [box, triangle numbers]
+	for t in faces.size() / 3:
+		var of: int = find.call(ids[t * 3])
+		if not groups.has(of):
+			groups[of] = [AABB(faces[t * 3], Vector3.ZERO), [] as Array[int]]
+		var g: Array = groups[of]
+		for c in 3:
+			g[0] = (g[0] as AABB).expand(faces[t * 3 + c])
+		(g[1] as Array[int]).append(t)
+	var list: Array = groups.values()
+	var merged := true
+	while merged:
+		merged = false
+		for i in range(list.size() - 1, -1, -1):
+			for j in i:
+				if (list[j][0] as AABB).grow(0.08).intersects(list[i][0]):
+					list[j][0] = (list[j][0] as AABB).merge(list[i][0])
+					(list[j][1] as Array[int]).append_array(list[i][1])
+					list.remove_at(i)
+					merged = true
+					break
+	var out := []
+	for g: Array in list:
+		var low: float = (g[0] as AABB).position.y
+		var sole := PackedVector3Array()
+		var corners := {}
+		for t: int in g[1]:
+			var a := faces[t * 3]
+			var b := faces[t * 3 + 1]
+			var c := faces[t * 3 + 2]
+			for v in [a, b, c]:
+				corners[Vector3i((v * 100.0).round())] = v
+			if maxf(a.y, maxf(b.y, c.y)) <= low + 0.06:
+				var steps := clampi(ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.5), 1, 12)
+				for i in steps + 1:
+					for j in steps + 1 - i:
+						sole.append(a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps))
+		if sole.is_empty():
+			for v: Vector3 in corners.values():
+				if v.y <= low + 0.06:
+					sole.append(v)
+		out.append([g[0], sole, PackedVector3Array(corners.values())])
+	_parts[piece.id] = out
+	return out
+
+
+## The sides of the landing (north, east, south, west) the four far giants stand on, in order.
+func _sides(layout: LevelGenerator.Layout) -> Array:
+	var sides := []
+	for pl: Dictionary in layout.placements:
+		if pl.id in GIANTS.slice(1):
+			var c: Vector3 = pl.center
+			sides.append((1 if c.x > 0.0 else 3) if absf(c.x) > absf(c.z) else (2 if c.z > 0.0 else 0))
+	sides.sort()
+	return sides
 
 
 ## Chests, terminals, the exchanger, altars, nests and outposts find room among the fields.

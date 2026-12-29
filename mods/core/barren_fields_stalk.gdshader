@@ -50,7 +50,10 @@ void vertex() {
 	vec3 p = VERTEX;
 	p.z += h * h * 0.14 * follow * (1.0 - smoothstep(4.0, 12.0, dist));
 	float phase = root.x * 0.73 + root.z * 0.91;
-	p.x += h * h * (0.025 * sin(TIME * 1.1 + phase) + stir * 0.09 * sin(TIME * 17.0 + phase * 3.0));
+	// A slow sway that crosses the field in long waves.
+	float wave = sin(TIME * 0.75 - root.x * 0.11 - root.z * 0.07);
+	p.x += h * h * (0.035 * sin(TIME * 0.9 + phase) + 0.05 * wave + stir * 0.09 * sin(TIME * 17.0 + phase * 3.0));
+	p.z += h * h * 0.03 * wave;
 	// Lain down.
 	p.z += slump * h * h * 0.8;
 	p.y *= 1.0 - slump * 0.72 * h;
@@ -67,8 +70,8 @@ void vertex() {
 
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 stem = mix(vec3(0.14, 0.11, 0.08), vec3(0.4, 0.38, 0.29), smoothstep(0.05, 0.75, h));
-	vec3 head = vec3(0.56, 0.52, 0.44);
+	vec3 stem = mix(vec3(0.11, 0.092, 0.07), vec3(0.32, 0.285, 0.21), smoothstep(0.05, 0.75, h));
+	vec3 head = vec3(0.5, 0.45, 0.32);
 	colour = mix(stem, head, COLOR.r) * (0.82 + 0.36 * INSTANCE_CUSTOM.y);
 }
 
