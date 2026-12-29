@@ -12,6 +12,7 @@ extends RefCounted
 ## traps a player or an enemy. Pure: the same seed gives the same ground on the server and on every client.
 
 const Way := preload("storm_roost_way.gd")
+const Walk := preload("storm_roost_walk.gd")
 
 const MAP_BLOCKS := 41
 const RING_BLOCKS := 6
@@ -472,10 +473,19 @@ class _Plan:
 			rock.resize(n)
 			openness.resize(n)
 			var z := -half + j
+			var bend_row := int(float(j) / BEND_GRID) * bend_side
+			var bend_v := float(j) / BEND_GRID - int(float(j) / BEND_GRID)
+			var rough_row := int(float(j) / ROUGH_GRID) * rough_side
+			var rough_v := float(j) / ROUGH_GRID - int(float(j) / ROUGH_GRID)
 			for i in n:
 				var x := -half + i
-				var bx := _between(bend_x, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
-				var bz := _between(bend_z, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
+				var across := float(i) / BEND_GRID
+				var u := across - int(across)
+				var k := bend_row + int(across)
+				var bx := lerpf(lerpf(bend_x[k], bend_x[k + 1], u), lerpf(bend_x[k + bend_side], bend_x[k + bend_side + 1], u),
+					bend_v) * BEND * 2.6
+				var bz := lerpf(lerpf(bend_z[k], bend_z[k + 1], u), lerpf(bend_z[k + bend_side], bend_z[k + bend_side + 1], u),
+					bend_v) * BEND * 2.6
 				var cell_i := int((x + bx + half + OVER) / FLAT)
 				var cell_j := int((z + bz + half + OVER) / FLAT)
 				var shelf := flats[cell_j * flat_side + cell_i]
@@ -488,7 +498,11 @@ class _Plan:
 						1.0 - LevelNoise.smooth(-22.0, -18.0, x)))
 				openness[i] = _chasm(x, z) if z <= -18.0 else 1.0
 				row[i] = lerpf(FLOOR, shelf, openness[i])
-				rock[i] = _between(swell, rough_side, float(i) / ROUGH_GRID, float(j) / ROUGH_GRID) * 0.7
+				var wide := float(i) / ROUGH_GRID
+				var w := wide - int(wide)
+				var m := rough_row + int(wide)
+				rock[i] = lerpf(lerpf(swell[m], swell[m + 1], w),
+					lerpf(swell[m + rough_side], swell[m + rough_side + 1], w), rough_v) * 0.7
 			rows[j] = row
 			rough_rows[j] = rock
 			open_rows[j] = openness
@@ -524,12 +538,6 @@ class _Plan:
 						return k == k1 or p.distance_squared_to(sites[k]) - own >= need * 2.0 * sites[k1].distance_to(sites[k])):
 					out[j * side + i] = heights[k1]
 		return out
-
-	func _between(grid: PackedFloat32Array, side: int, x: float, z: float) -> float:
-		var i := int(x)
-		var j := int(z)
-		var k := j * side + i
-		return lerpf(lerpf(grid[k], grid[k + 1], x - i), lerpf(grid[k + side], grid[k + side + 1], x - i), z - j)
 
 	## The ground at a point of the bent world, before any ramp.
 	func _rock(p: Vector2) -> float:
@@ -658,73 +666,13 @@ class _Plan:
 			for c in area.size.x:
 				layout.terrain[at + c] = row[c]
 
-	## For each point of the grid, one bit for each of its four neighbours (+x, -x, +z, -z) that can be walked to from it.
-	func _steps(side: int) -> PackedByteArray:
-		var n := layout.samples()
-		var h := layout.terrain
-		var rows: Array = []
-		rows.resize(side)
-		LevelTerrain.each(side, func(j: int) -> void:
-			var row := PackedByteArray()
-			row.resize(side)
-			if j > 0 and j < side - 1:
-				for i in range(1, side - 1):
-					var k := j * GRID * n + i * GRID
-					var bits := 0
-					var d := 0
-					for way: int in [1, -1, n, -n]:
-						var mid := h[k + way]
-						if mid - h[k] <= STEP and h[k + way * 2] - mid <= STEP:
-							bits |= 1 << d
-						d += 1
-					row[i] = bits
-			rows[j] = row
-		, true)
-		var out := PackedByteArray()
-		for row: PackedByteArray in rows:
-			out.append_array(row)
-		return out
-
-	## The points of the grid a walker on the landing can reach (`climb` true) or can walk to the landing from (false).
-	## Only the ground a player can get to (inside the wall).
-	func _walk(steps: PackedByteArray, side: int, first: int, climb: bool) -> PackedByteArray:
-		var seen := PackedByteArray()
-		seen.resize(side * side)
-		var middle := (side / 2) * side + side / 2
-		var queue := PackedInt32Array([middle])
-		seen[middle] = 1
-		var last := side - 1 - first
-		var ways: Array[int] = [1, -1, side, -side]
-		var at := 0
-		while at < queue.size():
-			var u := queue[at]
-			at += 1
-			for d in 4:
-				var v := u + ways[d]
-				if seen[v] != 0:
-					continue
-				# Going out, the step from u to v; coming home, the step from v back to u.
-				if (steps[u] >> d if climb else steps[v] >> (d ^ 1)) & 1 == 0:
-					continue
-				var x := v % side
-				var z := v / side
-				if x < first or x > last or z < first or z > last:
-					continue
-				seen[v] = 1
-				queue.append(v)
-		return seen
-
 	## Marks in `out` the points of the grid one can stand on but not walk to from the landing or back to it.
 	func _traps(out: PackedByteArray) -> int:
 		var n := layout.samples()
 		var h := layout.terrain
 		var side := (n - 1) / GRID + 1
 		var first := _first()
-		var steps := _steps(side)
-		var walks: Array = [null, null]
-		LevelTerrain.each(2, func(way: int) -> void:
-			walks[way] = _walk(steps, side, first, way == 0)
-		, true)
+		var walks := Walk.both_ways(Walk.steps(h, n, side, GRID, STEP), side, first)
 		var there: PackedByteArray = walks[0]
 		var back: PackedByteArray = walks[1]
 		out.resize(side * side)
@@ -733,7 +681,7 @@ class _Plan:
 		for z in range(first, side - first):
 			for x in range(first, side - first):
 				var k := z * side + x
-				if there[k] == 0 or back[k] == 0:
+				if there[k] != 1 or back[k] != 1:
 					var i := z * GRID * n + x * GRID
 					# A point on a cliff face is nowhere to stand.
 					if absf(h[i + 1] - h[i - 1]) < 1.0 and absf(h[i + n] - h[i - n]) < 1.0:
@@ -741,31 +689,14 @@ class _Plan:
 						count += 1
 		return count
 
-	## Fills every slot a metre or two wide that lies more than a step under both its sides: a walker would wedge there.
 	func _fill_slots() -> void:
-		var n := layout.samples()
-		var h := layout.terrain
-		var rows: Array = []
-		rows.resize(n)
-		LevelTerrain.each(n, func(j: int) -> void:
-			var row := h.slice(j * n, (j + 1) * n)
-			if j > 2 and j < n - 3:
-				for i in range(3, n - 3):
-					var k := j * n + i
-					var here := h[k]
-					var rim := here
-					for d: int in [1, n]:
-						var near := minf(h[k - d], h[k + d])
-						var wide := maxf(minf(h[k - d], h[k + 2 * d]), minf(h[k - 2 * d], h[k + d]))
-						rim = maxf(rim, maxf(near, wide))
-					if rim - here > STEP:
-						row[i] = rim
-			rows[j] = row
-		, true)
-		var all := PackedFloat32Array()
-		for row: PackedFloat32Array in rows:
-			all.append_array(row)
-		layout.terrain = all
+		layout.terrain = Walk.fill_slots(layout.terrain, layout.samples(), STEP)
+
+	## Fills what is left too small for the grid to see; returns how many samples were caught.
+	func _fill_clefts() -> int:
+		var made := Walk.fill_clefts(layout.terrain, layout.samples(), int(LevelPieceDef.BLOCK), STEP)
+		layout.terrain = made[0]
+		return made[1]
 
 	## The first point of the grid a way may lie on: the ground past the border of the map is no way out of a gully, so
 	## that nobody has to go into the haze to climb out of one.
@@ -969,9 +900,13 @@ class _Plan:
 		var outer := Vector2.ONE * layout.outer_half()
 		var from := Vector2(a) - outer
 		var to := Vector2(b) - outer
+		var box := Rect2(from, Vector2.ZERO).expand(to)
 		var count := 0
 		for other: Array in taken:
-			if _from_segment(other[0], from, to) < float(other[1]) + RAMP_HALF:
+			var spot: Vector2 = other[0]
+			var reach := float(other[1]) + RAMP_HALF
+			if spot.x > box.position.x - reach and spot.x < box.end.x + reach and spot.y > box.position.y - reach \
+					and spot.y < box.end.y + reach and _from_segment(spot, from, to) < reach:
 				count += 1
 		return count
 
@@ -999,74 +934,6 @@ class _Plan:
 			var at := a + (b - a) * k / 6
 			sum += maxf(raw[at.y * n + at.x] - lerpf(ha, hb, k / 6.0) - 1.0, 0.0)
 		return sum
-
-	## What is left are clefts too small for the grid to see well: nobody may be caught in one. Each is filled until a
-	## walker gets in and out of it.
-	func _fill_clefts() -> int:
-		var n := layout.samples()
-		var h := layout.terrain
-		var rows: Array = []
-		rows.resize(n)
-		LevelTerrain.each(n, func(j: int) -> void:
-			var row := PackedByteArray()
-			row.resize(n)
-			if j > 0 and j < n - 1:
-				for i in range(1, n - 1):
-					var k := j * n + i
-					var here := h[k] + STEP
-					row[i] = int(h[k + 1] <= here) | int(h[k - 1] <= here) << 1 | int(h[k + n] <= here) << 2 \
-						| int(h[k - n] <= here) << 3
-			rows[j] = row
-		, true)
-		var steps := PackedByteArray()
-		for row: PackedByteArray in rows:
-			steps.append_array(row)
-		# As far as a hero may get to, past the border too: a block short of the edge of the world.
-		var first := int(LevelPieceDef.BLOCK)
-		var walks: Array = [null, null]
-		LevelTerrain.each(2, func(way: int) -> void:
-			walks[way] = _walk(steps, n, first, way == 0)
-		, true)
-		var there: PackedByteArray = walks[0]
-		var back: PackedByteArray = walks[1]
-		var open := PackedByteArray()
-		open.resize(n * n)
-		var lost := PackedInt32Array()
-		for z in range(first, n - first):
-			for x in range(first, n - first):
-				var k := z * n + x
-				if there[k] != 0 and back[k] != 0:
-					open[k] = 1
-				# Walked into and not out of: a trap however steep. Never walked to: only where one could stand.
-				elif there[k] != 0 or (absf(h[k + 1] - h[k - 1]) < 1.0 and absf(h[k + n] - h[k - n]) < 1.0):
-					lost.append(k)
-		for k in lost:
-			if open[k] == 0:
-				_reach(k, open)
-		return lost.size()
-
-	## A way from the lost sample to the nearest open one, its ground brought within a step from sample to sample.
-	func _reach(start: int, open: PackedByteArray) -> void:
-		var n := layout.samples()
-		var from := {start: start}
-		var queue := PackedInt32Array([start])
-		var at := 0
-		while at < queue.size():
-			var u := queue[at]
-			at += 1
-			if open[u] != 0:
-				var k := u
-				while k != start:
-					var next: int = from[k]
-					var h := layout.terrain[k]
-					layout.terrain[next] = clampf(layout.terrain[next], h - STEP * 0.8, h + STEP * 0.8)
-					open[next] = 1
-					k = next
-				return
-			for v: int in [u + 1, u - 1, u + n, u - n]:
-				if v >= 0 and v < n * n and not from.has(v):
-					from[v] = u
-					queue.append(v)
 
 
 	## Whether a footprint may carry a shape of land: a flat shelf, clear of everything that must stay as it is.
