@@ -12,6 +12,9 @@ is round, so that the wrist stays as straight as it can. The left fist has the s
 it in the same place. FR, FL: ankles over the floor; YR, YL which way the feet point, PR, PL how far their toes are up,
 degrees. The torso is given in degrees: +X leans back, +Y to his left, +Z turns to his left. Metres: right, ahead, up.
 
+The arms go round the body, not through it: aside() moves a fist out of its way where a pose has it too near, and holds()
+turns the elbow so that the forearm passes by.
+
 The robe is not posed: robe() lays it over the legs, out of their way and on the ground where it is too long, and `cloth`
 lifts it, degrees. The game lets it swing on top of that (CharacterDef.swings).
 """
@@ -23,6 +26,7 @@ import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 FPS = 30
+BODY = {}  # what learn_body() found of his shape
 J = {}  # bone -> its joint at rest; author() fills it, and GRIP
 GRIP = {}
 
@@ -295,7 +299,144 @@ def wrists(side, start, grip, hint, knuckles, tilt, swivel):
     o = extra @ over
     o = o * np.cos(angle) - np.cross(turned, o) * np.sin(angle) + turned * dot(turned, o) * (1 - np.cos(angle))
     bend = np.degrees(turned * angle)
-    return bend @ over, bend @ side0, np.degrees(np.arctan2(o @ side0, o @ over)), np.maximum(long[:, 0] - a - b, 0), out
+    elbow, wrist = np.array(start) + one, np.array(start) + ahead * d
+    return bend @ over, bend @ side0, np.degrees(np.arctan2(o @ side0, o @ over)), np.maximum(long[:, 0] - a - b, 0), out, elbow, wrist
+
+
+# ---------------------------------------------------------------- round the body
+
+SLICE, LOW, HIGH, SECTORS = 0.03, 0.90, 1.36, 24
+# How thick the forearm with its wraps and the hand are, and the places along them that must stay out of the body.
+ALONG, THICK, HAND = (0.15, 0.35, 0.55, 0.75, 0.95), 0.040, 0.042
+
+
+def learn_body(skeleton):
+    """How far his clothes reach from the middle, for each height and way round him, at rest. The arms, and the mantle that
+    goes along with them, are no part of it."""
+    mesh = next(o for o in skeleton.children if o.type == "MESH")
+    names = [g.name for g in mesh.vertex_groups]
+    trunk = {i for i, n in enumerate(names) if n in ("hips", "spine", "chest") or n.startswith("robe_")}
+    turned = skeleton.matrix_world.inverted() @ mesh.matrix_world
+    at = np.array([turned @ v.co for v in mesh.data.vertices if sum(g.weight for g in v.groups if g.group in trunk) > 0.85])
+    layers = round((HIGH - LOW) / SLICE) + 1
+    far = np.full((layers, SECTORS), np.nan)
+    way = np.arctan2(at[:, 1], at[:, 0]) / (2 * math.pi) * SECTORS
+    for z in range(layers):
+        near = np.abs(at[:, 2] - LOW - z * SLICE) < SLICE
+        for a in range(SECTORS):
+            off = np.abs((way - a + SECTORS / 2) % SECTORS - SECTORS / 2) < 0.8
+            if (near & off).any():
+                far[z, a] = np.percentile(np.hypot(at[near & off, 0], at[near & off, 1]), 97)
+        known = ~np.isnan(far[z])
+        far[z] = np.interp(np.arange(SECTORS), np.where(known)[0], far[z][known], period=SECTORS)
+    BODY["far"] = far
+
+
+def skirt(p, whole, at):
+    """How far the robe of a pose reaches from the middle, for heights of SLICE from the floor up and 8 ways round."""
+    top = at["hips"].z
+    heights = np.arange(0, top + SLICE, SLICE)
+    way, far = [], []
+    for path in lower({}, p, whole["hips"], at["hips"]):
+        flat = [np.array((a.x - at["hips"].x, a.y - at["hips"].y)) for a in path]
+        way.append(math.atan2(*(flat[0] + flat[1])[::-1]))
+        # Over his knees it goes ahead before it goes down: what is under it is inside.
+        z = np.minimum.accumulate([a.z for a in path]) - np.arange(4) * 1e-4
+        far.append(np.interp(heights, z[::-1], [np.linalg.norm(a) for a in flat][::-1]))
+    order = np.argsort(way)
+    return np.array(way)[order], np.array(far)[order]
+
+
+def depth(points, whole, at):
+    """How deep points (..., 3) are in the body of a pose, metres; below 0 outside. whole, at: the turns and joints of
+    carried(), and "skirt" of the pose."""
+    points = np.asarray(points, float)
+    ways, reach = whole["skirt"]
+    off = points - np.array(at["hips"])
+    a = np.arctan2(off[..., 1], off[..., 0])
+    n = np.searchsorted(ways, a) % 8
+    span = (ways[n] - ways[n - 1]) % (2 * math.pi)
+    v = ((a - ways[n - 1]) % (2 * math.pi)) / span
+    i = np.clip((points[..., 2] / SLICE).astype(int), 0, reach.shape[1] - 1)
+    out = np.where(off[..., 2] < 0, reach[n - 1, i] * (1 - v) + reach[n, i] * v + 0.01 - np.hypot(off[..., 0], off[..., 1]), -1.0)
+    for name, turned, low, high in (("hips", whole["hips"], 0.95, 1.10), ("spine", whole["spine"], 1.10, 1.25), ("chest", whole["chest"], 1.25, HIGH)):
+        p = (points - np.array(at[name])) @ np.array(turned.to_matrix()) + np.array(J[name])
+        z = np.clip((p[..., 2] - LOW) / SLICE, 0, len(BODY["far"]) - 1.001)
+        a = np.arctan2(p[..., 1], p[..., 0]) / (2 * math.pi) * SECTORS % SECTORS
+        i, k = z.astype(int), a.astype(int) % SECTORS
+        u, v, n = z - i, a % 1.0, (k + 1) % SECTORS
+        far = BODY["far"]
+        edge = (far[i, k] * (1 - v) + far[i, n] * v) * (1 - u) + (far[i + 1, k] * (1 - v) + far[i + 1, n] * v) * u
+        inside = edge - np.hypot(p[..., 0], p[..., 1])
+        beyond = np.maximum(np.maximum(low - 0.02 - p[..., 2], p[..., 2] - high - 0.02), 0)
+        out = np.maximum(out, np.where(beyond > 0, -1.0, inside))
+    return out
+
+
+def pressed(elbow, wrist, point, whole, at):
+    """How deep the forearm and the hand are in the body, with their thickness, metres: the sum over places along them."""
+    places = [elbow + (wrist - elbow) * k for k in ALONG] + [wrist + (point - wrist) * 0.5, np.broadcast_to(point, wrist.shape)]
+    thick = np.array([THICK] * len(ALONG) + [HAND] * 2)
+    return np.maximum(depth(np.stack(places, 1), whole, at) + thick, 0).sum(1)
+
+
+def aside(poses, comes_round):
+    """The poses with the fists where both forearms can pass by the body: moved ahead, out to the side or up, as little as
+    it takes, and smoothly from frame to frame."""
+    rolls, swivels = np.radians(np.arange(0, 360, 40)), np.radians(np.arange(-70, 71, 35))
+    roll, swivel = (g.ravel() for g in np.meshgrid(rolls, swivels, indexing="ij"))
+    level = np.zeros_like(roll)
+    steps = [Vector((x, y, z)) for y in (0, 0.03, 0.06, 0.09, 0.12, 0.16, 0.20) for x in (-0.12, -0.08, -0.04, 0, 0.04, 0.08) for z in (-0.04, 0, 0.05, 0.10, 0.17)]
+    price = np.array([(m.length / 0.10) ** 2 for m in steps])
+
+    def costs(p, side, moves, whole, at, grips):
+        point, way, _ = grips[side]
+        u = np.array(way.orthogonal().normalized())
+        w = np.cross(np.array(way), u)
+        knuckles = u * np.cos(roll)[:, None] + w * np.sin(roll)[:, None]
+        hint = np.array(whole["chest"] @ Vector(p["E" + side[1]]))
+        out = []
+        for m in moves:
+            there = point + whole["chest"] @ m
+            over, askew, about, short, _, elbow, wrist = wrists(side, at["upper_arm" + side], (there, way), hint, knuckles, level, swivel)
+            deep = pressed(elbow, wrist, np.array(there), whole, at)
+            out.append(((over / OVER) ** 2 + (askew / ASIDE) ** 2 + (about / ROUND_ARM) ** 2 + (np.degrees(swivel) / ELBOW) ** 2
+                        ).min() * 0.05 + ((deep / 0.012) ** 2 + (short / 0.01) ** 2 + 0.02 * (over / OVER) ** 4).min())
+        return np.array(out)
+    right, left = [], []
+    every = 2  # half of the frames are enough: the way between them is made smooth anyway
+    for p in poses[::every]:
+        _, whole, at, grips, _ = carried(p)
+        whole["skirt"] = skirt(p, whole, at)
+        loose = 1 - min(max(float(p["hang"][0]), 0.0), 1.0)
+        back = round(float(p["carry"][0])) == 1
+        two = min(max(float(p["two"][0]), 0.0), 1.0)
+        if loose < 0.05:
+            right.append(np.zeros(3)), left.append(np.zeros(3))
+            continue
+        a, b = (costs(p, side, steps, whole, at, grips) for side in (".R", ".L"))
+        one = np.array(steps[int((a + b * two + price).argmin())])
+        # What the left hand does on its own; on the hilt over his shoulder it stays.
+        own = np.zeros(3) if back and p["GL"][0] > 0.9 else np.array(steps[int((b + price).argmin())])
+        right.append(one * loose), left.append((own * (1 - two) + one * two) * loose)
+    out = []
+    ways = [np.stack([np.interp(np.arange(len(poses)), np.arange(len(way)) * every, np.array(way)[:, i]) for i in range(3)], 1) for way in (right, left)]
+    kernel = np.array((1, 4, 7, 8, 7, 4, 1), float)
+    kernel /= kernel.sum()
+    for n, way in enumerate(ways):
+        for _ in range(2):
+            long = np.r_[way[-4:-1], way, way[1:4]] if comes_round else np.r_[way[:1], way[:1], way[:1], way, way[-1:], way[-1:], way[-1:]]
+            way = np.stack([np.convolve(long[:, i], kernel, "valid") for i in range(3)], 1)
+        ways[n] = way
+    for i, p in enumerate(poses):
+        p = dict(p)
+        held = min(max(float(p["held"][0]), 0.0), 1.0)
+        turned = carried(p)[1]["chest"]
+        for key, way in zip(("G", "LG"), ways):
+            # Fists that stay in the room are given in its axes.
+            p[key] = p[key] + way[i] * held + np.array(turned @ Vector(way[i])) * (1 - held)
+        out.append(p)
+    return out
 
 
 # How far each of them goes before it hurts, degrees.
@@ -309,7 +450,10 @@ def holds(poses, comes_round):
     n = len(poses)
     order = list(range(n)) if not comes_round else [i % (n - 1) for i in range(3 * (n - 1) + 1)]
     seen = [carried(p) for p in poses]
+    for p, (_, whole, at, _, _) in zip(poses, seen):
+        whole["skirt"] = skirt(p, whole, at)
     plan = [{} for _ in poses]
+    loose = [1 - min(max(float(p["hang"][0]), 0.0), 1.0) for p in poses]
     for side in (".R", ".L"):
         hints = [np.array(whole["chest"] @ Vector(p["E" + side[1]])) for p, (_, whole, _, _, _) in zip(poses, seen)]
         # Directions square to the handle, carried along with it from frame to frame.
@@ -324,9 +468,10 @@ def holds(poses, comes_round):
             i = order[k]
             u, w = frames[k]
             r = roll[:, None]
-            over, aside, about, short, _ = wrists(side, seen[i][2]["upper_arm" + side], seen[i][3][side], hints[i], u * np.cos(r) + w * np.sin(r), tilt, swivel)
+            over, askew, about, short, _, elbow, wrist = wrists(side, seen[i][2]["upper_arm" + side], seen[i][3][side], hints[i], u * np.cos(r) + w * np.sin(r), tilt, swivel)
             hurts = lambda x: x ** 2 + 0.5 * x ** 6
-            return (hurts(over / OVER) + hurts(aside / ASIDE) + hurts(about / ROUND_ARM) + (np.degrees(swivel) / ELBOW) ** 2 + 0.3 * (np.degrees(tilt) / 20) ** 2
+            return (hurts(over / OVER) + hurts(askew / ASIDE) + hurts(about / ROUND_ARM) + (np.degrees(swivel) / ELBOW) ** 2 + 0.3 * (np.degrees(tilt) / 20) ** 2
+                    + (pressed(elbow, wrist, np.array(seen[i][3][side][0]), seen[i][1], seen[i][2]) / 0.012) ** 2 * loose[i]
                     + (short / 0.01) ** 2 + (np.maximum(np.abs(about) - 105, 0) / 4) ** 2)  # nor does it ever come all the way round
 
         def best(rolls, tilts, swivels, steps):
@@ -380,10 +525,8 @@ def solve(p, hold):
     """bone -> its turn from rest, in the armature's axes, on top of its parent's; "sword" -> its place and turn in the room.
     hold: side -> (knuckles, tilt, elbow) of that arm, from holds()."""
     out, whole, at, grips, sword = carried(p)
-    v = {k: Vector(x) for k, x in p.items() if len(x) == 3}
     base = at["hips"]
     hang = min(max(float(p["hang"][0]), 0.0), 1.0)
-    legs = {}
     for side, m in ((".R", 1), (".L", -1)):
         shoulder, upper, fore, hand = ("shoulder" + side, "upper_arm" + side, "forearm" + side, "hand" + side)
         first, second = J[fore] - J[upper], J[hand] - J[fore]
@@ -406,26 +549,34 @@ def solve(p, hold):
         at[hand] = at[fore] + two_ @ second
         out[shoulder] = whole["chest"].inverted() @ whole[shoulder]
         out[upper] = whole[shoulder].inverted() @ one
-        out["drape" + side] = Quaternion().slerp(out[upper], 0.5)
+        # The mantle goes half of the way with the arm, and more of it the higher the arm is, or the bone would come through.
+        high = min(max((math.degrees(out[upper].angle) - 35) / 45, 0.0), 1.0)
+        out["drape" + side] = Quaternion().slerp(out[upper], 0.5 + 0.4 * high * high * (3 - 2 * high))
         out[fore] = one.inverted() @ two_
         out[hand] = two_.inverted() @ whole[hand]
         fist(out, side, float(p["GR"][0]) if m > 0 else max(float(p["two"][0]), float(p["GL"][0])))
-        thigh, shin, foot, toe = ("thigh" + side, "shin" + side, "foot" + side, "toe" + side)
-        s = "R" if m > 0 else "L"
-        start = base + whole["hips"] @ (J[thigh] - J["hips"])
-        yaw, pitch = math.radians(float(p["Y" + s][0])), float(p["P" + s][0])
-        flat = Quaternion((0, 0, 1), yaw)
-        one, two_ = two_bones(start, J[shin] - J[thigh], J[foot] - J[shin], v["F" + s], flat @ v["K" + s], Vector((-1, 0, 0)))
-        whole[foot] = flat @ q((pitch, 0, 0))
-        out[thigh] = whole["hips"].inverted() @ one
-        out[shin] = one.inverted() @ two_
-        out[foot] = two_.inverted() @ whole[foot]
-        out[toe] = q((max(0.0, -pitch) * 0.6, 0, 0))
-        knee = start + one @ (J[shin] - J[thigh])
-        legs[side] = (start, knee, knee + two_ @ (J[foot] - J[shin]))
-    robe(out, whole["hips"], base, legs, float(p["cloth"][0]))
+    lower(out, p, whole["hips"], base)
     out["sword"] = sword
     return out
+
+
+def lower(out, p, hips, base):
+    """The legs of a pose and the robe over them; gives back what robe() does."""
+    legs = {}
+    for side, s in ((".R", "R"), (".L", "L")):
+        thigh, shin, foot, toe = ("thigh" + side, "shin" + side, "foot" + side, "toe" + side)
+        start = base + hips @ (J[thigh] - J["hips"])
+        pitch = float(p["P" + s][0])
+        flat = Quaternion((0, 0, 1), math.radians(float(p["Y" + s][0])))
+        one, two = two_bones(start, J[shin] - J[thigh], J[foot] - J[shin], Vector(p["F" + s]), flat @ Vector(p["K" + s]), Vector((-1, 0, 0)))
+        turned = flat @ q((pitch, 0, 0))
+        out[thigh] = hips.inverted() @ one
+        out[shin] = one.inverted() @ two
+        out[foot] = two.inverted() @ turned
+        out[toe] = q((max(0.0, -pitch) * 0.6, 0, 0))
+        knee = start + one @ (J[shin] - J[thigh])
+        legs[side] = (start, knee, knee + two @ (J[foot] - J[shin]))
+    return robe(out, hips, base, legs, float(p["cloth"][0]))
 
 
 def soft(a, b, x):
@@ -435,7 +586,7 @@ def soft(a, b, x):
 
 def robe(out, hips, base, legs, lift):
     """The robe hangs from the hips, straight down more than along with them; a leg under it pushes it out, and where it
-    meets the ground it lies down on it."""
+    meets the ground it lies down on it. Gives back the joints of every chain, from the hips to the hem."""
     down = Vector((0, 0, -1))
     points = []
     for start, knee, ankle in legs.values():
@@ -447,7 +598,8 @@ def robe(out, hips, base, legs, lift):
         rest = [J["%s_%d" % (name, i)] for i in range(3)] + [J[name + "_2>"]]
         # Out of the robe here: it is wider than deep.
         way = Vector((rest[2].x / ROUND[0] ** 2, rest[2].y / ROUND[1] ** 2, 0)).normalized()
-        chains.append({"name": name, "rest": rest, "way0": way, "way": level @ way, "at": base + hips @ (rest[0] - J["hips"]), "turned": hips})
+        chains.append({"name": name, "rest": rest, "way0": way, "way": level @ way, "at": base + hips @ (rest[0] - J["hips"]), "turned": hips, "path": []})
+        chains[-1]["path"].append(chains[-1]["at"].copy())
     for i in range(3):
         for c in chains:
             s = c["rest"][i + 1] - c["rest"][i]
@@ -479,6 +631,8 @@ def robe(out, hips, base, legs, lift):
             out["%s_%d" % (c["name"], i)] = c["turned"].inverted() @ now
             c["turned"] = now
             c["at"] = c["at"] + to
+            c["path"].append(c["at"].copy())
+    return [c["path"] for c in chains]
 
 
 # ---------------------------------------------------------------- walking
@@ -533,7 +687,7 @@ TAIL = dict(G=(0.235, 0.075, 1.020), B=(0.42, -0.80, -0.42), E=(0.45, 0.62, -0.6
 KNEELS = dict(root=(0, -0.03, -0.47), hips=(-8, 0, 0), spine=(-9, 0, 0), chest=(-12, 0, 0), neck=(-8, 0, 0), head=(-10, 0, 0),
               FR=(0.20, -0.40, 0.14), PR=(-60,), YR=(-6,), KR=(0.30, 1, -0.2), FL=(-0.20, 0.21, 0.115), YL=(8,), KL=(-0.4, 1, 0.3))
 # The blade stands in the ground ahead of him and he hangs on it.
-PLANTED = dict(held=(0,), G=(0.04, 0.55, 0.88), B=(-0.02, 0.76, -0.65), E=(0.10, 0.65, 0.76), ER=(0.55, -0.45, -0.70), EL=(-0.55, -0.45, -0.70))
+PLANTED = dict(held=(0,), G=(0.04, 0.80, 0.88), B=(-0.02, 0.76, -0.65), E=(0.10, 0.65, 0.76), ER=(0.97, 0.10, -0.20), EL=(-0.97, 0.10, -0.20))
 # As in the concept: the sword on his back, the arms hanging, the head a little down and to his left.
 RESTS = dict(root=(0, 0, 0), hips=(0, 0, 0), spine=(0, 0, 0), chest=(0, 0, 0), neck=(-4, 0, 4), head=(-7, 0, 7), hang=(1,), carry=(1,), two=(0,), GR=(0,), GL=(0.35,),
              G=(0.35, 0.05, 0.86), B=(0, 1, 0), E=(0.2, 0, -1), LG=(-0.35, 0.05, 0.86), LB=(0, 1, 0), LE=(-0.2, 0, -1),
@@ -559,11 +713,13 @@ def drawing(start):
     shoulder, and the right one meets it before his chest."""
     up = pose(root=(0, 0, -0.03), carry=(2,), two=(0,), LG=(-0.36, 0.06, 1.74), LB=(0.30, -0.80, 0.50), LE=(0.55, 0.60, 0.60), GL=(1,), EL=(-0.9, 0.3, 0.0), SL=(0, 12, 0),
               G=(0.22, 0.30, 1.20), B=(-0.2, 0.7, 0.6), E=(0.1, 0.6, -0.7), GR=(0.2,), chest=(5, 0, 10), head=(0, 0, 2), spine=(0, 0, 4), hips=(0, 0, 0))
+    # The hand goes round ahead of the shoulder: close by it the elbow would whip about.
+    ahead = pose(up, root=(0, 0, -0.04), LG=(-0.24, 0.40, 1.66), LB=(0.20, -0.42, 0.88), LE=(0.36, 0.84, 0.32), two=(0.3,), chest=(2, 0, 7), G=(0.10, 0.38, 1.32), GR=(0.6,), EL=(-0.9, 0.0, -0.3))
     meets = pose(root=(0, 0, -0.05), carry=(2,), two=(1,), G=(0.02, 0.44, 1.40), B=(0.10, 0.10, 0.99), E=(0.10, 0.99, -0.10), chest=(0, 0, 4), head=(2, 0, 0), hips=(-2, 0, -4),
                  ER=(0.85, -0.2, -0.4), EL=(-0.85, -0.2, -0.4))
     falls = pose(root=(0.01, 0.01, -0.075), chest=(-10, 0, -5), spine=(-6, 0, -3), G=(0.155, 0.36, 1.02), B=(0.38, 0.72, -0.58))
     taken = pose(reaches(), carry=(2,))
-    return [(start, pose(reaches())), (start + 0.06, taken), (start + 0.30, up), (start + 0.52, meets), (start + 0.60, dict(meets, carry=np.zeros(1))),
+    return [(start, pose(reaches())), (start + 0.06, taken), (start + 0.28, up), (start + 0.41, ahead), (start + 0.54, meets), (start + 0.61, dict(meets, carry=np.zeros(1))),
             (start + 0.80, falls), (start + 1.20, pose())]
 
 
@@ -644,9 +800,9 @@ def attack():
                 E=(-0.45, 0.80, -0.25), FR=(0.24, -0.24, 0.14), PR=(-14,), YR=(-32,), FL=(-0.21, 0.27, 0.115), ER=(0.9, 0.1, -0.3), EL=(-0.8, 0.2, -0.5))
     lands = pose(root=(-0.02, 0.09, -0.14), hips=(-8, 0, 20), spine=(-8, 0, 9), chest=(-12, 0, 14), neck=(2, 0, -14), head=(8, 0, -22), G=(0.01, 0.47, 1.22), B=(0.08, 0.98, -0.08),
                  E=(-0.62, 0.0, -0.78), FR=(0.23, -0.30, 0.18), PR=(-32,), YR=(-18,), FL=(-0.21, 0.31, 0.115), ER=(0.9, 0.0, -0.4), EL=(-0.9, 0.0, -0.4))
-    past = pose(root=(-0.03, 0.10, -0.17), hips=(-10, 0, 34), spine=(-9, 0, 14), chest=(-14, 0, 24), neck=(3, 0, -22), head=(12, 0, -36), G=(-0.18, 0.34, 1.02), B=(-0.66, 0.40, -0.62),
+    past = pose(root=(-0.03, 0.10, -0.17), hips=(-10, 0, 34), spine=(-9, 0, 14), chest=(-14, 0, 24), neck=(3, 0, -22), head=(12, 0, -36), G=(-0.12, 0.37, 1.06), B=(-0.66, 0.40, -0.62),
                 E=(-0.45, -0.86, -0.15), FR=(0.22, -0.32, 0.20), PR=(-38,), YR=(-10,), FL=(-0.21, 0.31, 0.115), ER=(0.7, 0.4, -0.5), EL=(-0.8, -0.5, 0.0))
-    rest = pose(root=(-0.03, 0.08, -0.15), hips=(-8, 0, 30), spine=(-7, 0, 12), chest=(-11, 0, 21), neck=(3, 0, -20), head=(10, 0, -34), G=(-0.17, 0.32, 1.02), B=(-0.60, 0.30, -0.72),
+    rest = pose(root=(-0.03, 0.08, -0.15), hips=(-8, 0, 30), spine=(-7, 0, 12), chest=(-11, 0, 21), neck=(3, 0, -20), head=(10, 0, -34), G=(-0.12, 0.35, 1.06), B=(-0.60, 0.30, -0.72),
                 E=(-0.45, -0.86, -0.05), FR=(0.22, -0.30, 0.18), PR=(-32,), YR=(-12,), FL=(-0.21, 0.29, 0.115), ER=(0.7, 0.4, -0.5), EL=(-0.8, -0.5, 0.0))
     back = pose(root=(-0.01, 0.03, -0.09), hips=(-4, 0, 6), chest=(-8, 0, 6), head=(4, 0, -10), G=(0.02, 0.37, 1.05), B=(-0.08, 0.72, -0.66), E=(0.0, 0.68, 0.73))
     return 1.15, through([(0.0, pose()), (0.11, wind), (0.19, over), (0.25, lands), (0.32, past), (0.44, rest), (0.68, rest), (0.92, back), (1.15, pose())])
@@ -654,9 +810,9 @@ def attack():
 
 def attack_back():
     """From where the first cut ended, low on his left, back across him and up to the right; it lands 0.25 s in."""
-    left = pose(root=(-0.03, 0.08, -0.15), hips=(-8, 0, 30), spine=(-7, 0, 12), chest=(-11, 0, 21), neck=(3, 0, -20), head=(10, 0, -34), G=(-0.17, 0.32, 1.02), B=(-0.60, 0.30, -0.72),
+    left = pose(root=(-0.03, 0.08, -0.15), hips=(-8, 0, 30), spine=(-7, 0, 12), chest=(-11, 0, 21), neck=(3, 0, -20), head=(10, 0, -34), G=(-0.12, 0.35, 1.06), B=(-0.60, 0.30, -0.72),
                 E=(0.45, 0.86, 0.05), FR=(0.22, -0.30, 0.18), PR=(-32,), YR=(-12,), FL=(-0.21, 0.29, 0.115), ER=(0.7, 0.4, -0.5), EL=(-0.8, -0.5, 0.0))
-    wind = pose(left, root=(-0.05, 0.04, -0.17), hips=(-8, 0, 38), chest=(-10, 0, 27), neck=(3, 0, -24), head=(10, 0, -38), G=(-0.22, 0.27, 1.06), B=(-0.86, 0.02, -0.50), E=(0.15, 0.95, 0.0))
+    wind = pose(left, root=(-0.05, 0.04, -0.17), hips=(-8, 0, 38), chest=(-10, 0, 27), neck=(3, 0, -24), head=(10, 0, -38), G=(-0.17, 0.32, 1.10), B=(-0.86, 0.02, -0.50), E=(0.15, 0.95, 0.0))
     over = pose(left, root=(-0.02, 0.08, -0.13), hips=(-6, 0, 18), spine=(-6, 0, 6), chest=(-9, 0, 9), neck=(2, 0, -10), head=(8, 0, -18), G=(-0.12, 0.43, 1.12), B=(-0.62, 0.77, -0.15),
                 E=(0.76, 0.60, 0.20))
     lands = pose(root=(0.01, 0.09, -0.11), hips=(-5, 0, 0), spine=(-4, 0, -4), chest=(-7, 0, -8), neck=(0, 0, 6), head=(6, 0, 6), G=(0.05, 0.47, 1.20), B=(0.10, 0.98, 0.10), E=(0.93, -0.06, 0.35),
@@ -676,9 +832,9 @@ def attack_wide():
                  E=(-0.69, 0.72, 0.0), FR=(0.25, -0.28, 0.15), PR=(-20,), YR=(-34,), FL=(-0.23, 0.34, 0.115), ER=(0.9, 0.0, -0.3), EL=(-0.8, 0.3, -0.5))
     lands = pose(root=(0.0, 0.12, -0.20), hips=(-8, 0, 12), spine=(-8, 0, 6), chest=(-10, 0, 10), neck=(2, 0, -8), head=(8, 0, -12), G=(0.02, 0.48, 1.13), B=(0.02, 1.0, -0.04), E=(-1.0, 0.02, -0.02),
                  FR=(0.24, -0.34, 0.20), PR=(-36,), YR=(-20,), FL=(-0.24, 0.38, 0.115), ER=(0.9, 0.0, -0.4), EL=(-0.9, 0.0, -0.4))
-    past = pose(root=(-0.05, 0.11, -0.20), hips=(-8, 0, 42), spine=(-7, 0, 16), chest=(-10, 0, 28), neck=(3, 0, -24), head=(8, 0, -44), G=(-0.25, 0.30, 1.13), B=(-0.95, 0.10, -0.08), E=(-0.10, -0.99, 0.0),
+    past = pose(root=(-0.05, 0.11, -0.20), hips=(-8, 0, 42), spine=(-7, 0, 16), chest=(-10, 0, 28), neck=(3, 0, -24), head=(8, 0, -44), G=(-0.19, 0.35, 1.15), B=(-0.95, 0.10, -0.08), E=(-0.10, -0.99, 0.0),
                 FR=(0.22, -0.36, 0.21), PR=(-40,), YR=(-8,), FL=(-0.24, 0.38, 0.115), ER=(0.7, 0.5, -0.4), EL=(-0.8, -0.5, 0.0))
-    round_ = pose(past, root=(-0.06, 0.09, -0.21), hips=(-9, 0, 50), chest=(-11, 0, 34), head=(9, 0, -48), G=(-0.30, 0.19, 1.10), B=(-0.86, -0.42, -0.18), E=(0.42, -0.90, 0.0))
+    round_ = pose(past, root=(-0.06, 0.09, -0.21), hips=(-9, 0, 50), chest=(-11, 0, 34), head=(9, 0, -48), G=(-0.22, 0.29, 1.14), B=(-0.86, -0.42, -0.18), E=(0.42, -0.90, 0.0))
     back = pose(root=(-0.01, 0.03, -0.11), hips=(-4, 0, 14), chest=(-8, 0, 8), head=(4, 0, -14), G=(0.0, 0.38, 1.06), B=(-0.22, 0.74, -0.60), E=(0.0, 0.62, 0.77))
     return 1.45, through([(0.0, pose(G=(0.24, 0.30, 1.24), B=(0.62, 0.40, 0.30), E=(0.3, 0.5, 0.75), hips=(-2, 0, -18))), (0.16, coil), (0.26, comes), (0.32, lands), (0.41, past), (0.52, round_), (0.86, round_),
                           (1.16, back), (1.45, pose())])
@@ -705,8 +861,8 @@ def attack_heavy():
                 B=(0.12, -0.72, 0.68), E=(0.0, 0.68, 0.72), FR=(0.24, -0.20, 0.15), PR=(-18,), FL=(-0.21, 0.16, 0.115), ER=(0.8, 0.5, 0.0), EL=(-0.8, 0.5, 0.0), cloth=(1,))
     over = pose(root=(0.0, 0.06, -0.10), hips=(-8, 0, 0), spine=(-8, 0, 0), chest=(-12, 0, 0), head=(8, 0, 0), G=(0.03, 0.46, 1.56), B=(0.03, 0.62, 0.78), E=(0.0, 0.78, -0.62),
                 FR=(0.24, -0.28, 0.17), PR=(-28,), FL=(-0.21, 0.32, 0.115), ER=(0.9, 0.1, -0.3), EL=(-0.9, 0.1, -0.3))
-    lands = pose(root=(0.0, 0.14, -0.32), hips=(-22, 0, 4), spine=(-14, 0, 2), chest=(-18, 0, 4), neck=(10, 0, -2), head=(22, 0, -4), G=(0.02, 0.44, 1.02), B=(0.02, 0.90, -0.36),
-                 E=(0.0, -0.36, -0.93), FR=(0.24, -0.38, 0.21), PR=(-42,), YR=(-12,), FL=(-0.22, 0.42, 0.115), ER=(0.9, 0.0, -0.3), EL=(-0.9, 0.0, -0.3), cloth=(5,))
+    lands = pose(root=(0.0, 0.14, -0.32), hips=(-22, 0, 4), spine=(-14, 0, 2), chest=(-18, 0, 4), neck=(10, 0, -2), head=(22, 0, -4), G=(0.02, 0.43, 1.60), B=(0.02, 0.93, 0.35),
+                 E=(0.0, 0.35, -0.93), FR=(0.24, -0.38, 0.21), PR=(-42,), YR=(-12,), FL=(-0.22, 0.42, 0.115), ER=(0.9, 0.0, -0.3), EL=(-0.9, 0.0, -0.3), cloth=(5,))
     sits = pose(lands, root=(0.0, 0.13, -0.34), head=(18, 0, -4))
     pulls = pose(root=(0.0, 0.03, -0.14), hips=(-8, 0, -4), spine=(-7, 0, 0), chest=(-10, 0, 0), head=(6, 0, 2), G=(0.09, 0.36, 1.08), B=(0.18, 0.84, -0.50), FR=(0.24, -0.20, 0.14), PR=(-12,),
                  FL=(-0.21, 0.24, 0.115))
@@ -734,7 +890,7 @@ def hurt():
 def stunned():
     period = 1.9
     hang = dict(root=(0, 0.0, -0.12), hips=(-6, 0, -6), spine=(-9, 0, 0), chest=(-15, 0, 0), neck=(-12, 0, 0), head=(-18, 0, 0), G=(0.27, 0.26, 0.99), B=(0.22, 0.42, -0.88), E=(0.2, 0.85, 0.45),
-                two=(0,), LG=(-0.38, 0.20, 0.93), LB=(0.3, 0.9, -0.2), LE=(-0.1, -0.2, -1), GL=(0.2,))
+                two=(0,), LG=(-0.47, 0.22, 0.95), LB=(0.3, 0.9, -0.2), LE=(-0.1, -0.2, -1), GL=(0.2,))
     round_ = lambda t: 2 * math.pi * t / period
     f = through([(0.0, pose(hang)), (0.95, pose(hang))], period)
     return period, also(f, root=lambda t: (0.045 * math.sin(round_(t)), 0.03 * math.cos(round_(t)), 0), hips=wave(period, (0, 5, 0)),
@@ -743,13 +899,13 @@ def stunned():
 
 
 SLUMPS = dict(KNEELS, **PLANTED)
-SLUMPS.update(root=(0, 0.03, -0.50), spine=(-11, 0, 0), chest=(-13, 0, 3), neck=(-16, 0, 0), head=(-26, 6, 4), G=(0.05, 0.58, 0.80), B=(-0.02, 0.81, -0.58))
+SLUMPS.update(root=(0, 0.03, -0.50), spine=(-11, 0, 0), chest=(-13, 0, 3), neck=(-16, 0, 0), head=(-26, 6, 4), G=(0.05, 0.83, 0.80), B=(-0.02, 0.81, -0.58))
 
 
 def death():
     """His knees give; he drives the blade into the ground, and on it he stays."""
     reel = pose(root=(0, -0.10, -0.11), hips=(8, 0, 0), spine=(8, 0, 0), chest=(12, 0, -4), neck=(6, 0, 0), head=(16, 0, 0), G=(0.16, 0.34, 1.22), B=(0.35, 0.80, -0.30), FR=(0.24, -0.25, 0.115))
-    raised = pose(KNEELS, root=(0, -0.05, -0.32), held=(0,), G=(0.08, 0.50, 1.16), B=(0.04, 0.70, -0.71), E=(0.10, 0.71, 0.70), ER=(0.6, -0.45, -0.65), EL=(-0.6, -0.45, -0.65), chest=(-2, 0, 0), head=(0, 0, 0))
+    raised = pose(KNEELS, root=(0, -0.05, -0.32), held=(0,), G=(0.08, 0.70, 1.10), B=(0.04, 0.70, -0.71), E=(0.10, 0.71, 0.70), ER=(0.88, -0.25, -0.40), EL=(-0.88, -0.25, -0.40), chest=(-2, 0, 0), head=(0, 0, 0))
     down = pose(KNEELS, PLANTED)
     return 2.4, through([(0.0, pose()), (0.16, reel), (0.42, reel), (0.74, raised), (0.88, down), (1.30, down), (1.75, pose(SLUMPS)), (2.4, pose(SLUMPS))])
 
@@ -824,6 +980,7 @@ def told(name, poses, plan):
 def author(skeleton, only=None):
     bpy.context.scene.render.fps = FPS
     learn(skeleton)
+    learn_body(skeleton)
     bones = skeleton.pose.bones
     for b in bones:
         b.rotation_mode = "QUATERNION"
@@ -837,7 +994,9 @@ def author(skeleton, only=None):
         rows = {b.name: [] for b in bones}
         places = {"root": [], "sword": []}
         poses = [f(length * i / steps) for i in range(steps + 1)]
-        plan = holds(poses, all(np.allclose(poses[0][k], poses[-1][k], atol=1e-6) for k in poses[0]))
+        comes_round = all(np.allclose(poses[0][k], poses[-1][k], atol=1e-6) for k in poses[0])
+        poses = aside(poses, comes_round)
+        plan = holds(poses, comes_round)
         told(name, poses, plan)
         for p, hold in zip(poses, plan):
             turns = solve(p, hold)
