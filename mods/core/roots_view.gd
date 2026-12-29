@@ -769,14 +769,17 @@ func _draw_heart(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			var t := float(i) / steps
 			var at := heart + Vector2.from_angle(angle + turn * t * t) * lerpf(1.5, long, t)
 			var h := maxf(layout.terrain_at(at.x, at.y), floor_h)
-			spine.append(Vector3(at.x, h + thick * lerpf(0.35, -0.5, t * t), at.y))
-			radii.append(thick * lerpf(1.25, 0.35, t))
+			var round_it := thick * lerpf(1.25, 0.35, t)
+			# Off the mound nothing of it is solid, so there it goes down into the floor.
+			var on_it := LevelNoise.smooth(0.0, 1.2, h - floor_h)
+			spine.append(Vector3(at.x, h + lerpf(-0.75 * round_it, thick * lerpf(0.35, -0.5, t * t), on_it), at.y))
+			radii.append(round_it)
 		_tube(into, spine, radii, 9, k * 131 + 7, 0.35 if k % 4 == 0 else 0.0, flat, 0.0)
 	# The door's posts.
 	for s: float in [-1.0, 1.0]:
 		var spine := PackedVector3Array()
 		var radii := PackedFloat32Array()
-		var at := heart + facing * (RootsPlan.DOOR_AT + 0.4) + side * s * (RootsPlan.HOLLOW_HALF + 1.9)
+		var at := heart + facing * (RootsPlan.DOOR_AT - 0.2) + side * s * (RootsPlan.HOLLOW_HALF + 1.9)
 		for i in 9:
 			var t := i / 8.0
 			var p := at - side * s * t * t * 2.4 - facing * t * 1.0
