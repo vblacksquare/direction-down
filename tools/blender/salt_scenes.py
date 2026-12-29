@@ -699,7 +699,8 @@ def vista_mesas(seed, count, spread, high):
         own[rng.randint(0, sides, 3)] *= 0.62
         lean = rng.uniform(-0.12, 0.12, 2) * r
         rings = []
-        for part, wide, rough in ((-0.25, 2.3, 0.3), (0.16, 1.55, 0.24), (0.34, 1.05, 0.14), (0.62, 0.9, 0.1),
+        # The foot runs out far and low: it is what meets the floor through the haze.
+        for part, wide, rough in ((-0.25, 3.4, 0.3), (0.05, 2.4, 0.3), (0.16, 1.55, 0.24), (0.34, 1.05, 0.14), (0.62, 0.9, 0.1),
                                   (0.66, 1.0, 0.12), (0.86, 0.82, 0.16), (1.0, 0.6, 0.24)):
             ring = []
             for k in range(sides):
@@ -707,9 +708,10 @@ def vista_mesas(seed, count, spread, high):
                 out = r * wide * own[k] * (1.0 + rng.uniform(-rough, rough))
                 u, w = out * long * math.cos(a), out / long * 1.3 * math.sin(a)
                 y = -6.0 if part < 0.0 else h * part + (h * rng.uniform(-0.09, 0.09) if part > 0.5 else 0.0)
+                y = max(y, 1.0) if 0.0 <= part < 0.1 else y
                 ring.append((x + u * ca - w * sa + lean[0] * max(part, 0.0), y, z + u * sa + w * ca + lean[1] * max(part, 0.0)))
             rings.append(ring)
-        lb.loft(m, rings, "rock", rng, tones=(1.06, 1.0, 0.9, 1.08, 0.94, 1.02), top=1.12)
+        lb.loft(m, rings, "rock", rng, tones=(0.82, 0.9, 1.0, 0.9, 1.08, 0.94, 1.02), top=1.12)
         # A knob or two that the weather has not had yet.
         for _ in range(rng.randint(1, 4)):
             kx, kz = x + rng.uniform(-0.45, 0.45) * r, z + rng.uniform(-0.3, 0.3) * r
@@ -738,15 +740,23 @@ def vista_causeway(seed, spans, pitch, high):
 
 
 def vista_ring(seed, radius):
-    """A ring like the one near the landing, a hill high, sunk past its middle."""
+    """A ring like the one near the landing, a hill high, sunk past its middle and broken near one foot: both legs
+    stand in heaps of what fell from it, so that nothing of it hangs in the haze."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
-    pts = [(math.cos(a) * radius, math.sin(a) * radius - radius * 0.12, 0.0)
-           for a in [math.pi * (0.04 + 0.92 * i / 22.0) for i in range(23)]]
-    lb.sweep(m, pts[:17], [radius * 0.085] * 17, 8, "native_stone", rng=rng)
-    lb.sweep(m, pts[19:], [radius * 0.085] * len(pts[19:]), 8, "native_stone", rng=rng)
-    for i in range(0, 17, 4):
-        lb.icosphere(m, pts[i], radius * 0.115, "native_stone", rng, 1.0, 0.1)
+    def at(a):
+        return (math.cos(a) * radius, math.sin(a) * radius - radius * 0.12, 0.0)
+
+    for first, last, count in ((0.04, 0.66, 18), (0.76, 0.96, 9)):
+        pts = [at(math.pi * (first + (last - first) * i / (count - 1))) for i in range(count)]
+        lb.sweep(m, pts, [radius * 0.085] * count, 8, "native_stone", rng=rng)
+        for i in range(0, count, 4):
+            lb.icosphere(m, pts[i], radius * 0.115, "native_stone", rng, 1.0, 0.1)
+    for side in (-1, 1):
+        for k in range(5):
+            x = side * radius * rng.uniform(0.82, 1.18)
+            z = rng.uniform(-0.2, 0.2) * radius
+            lb.icosphere(m, (x, 0.0, z), radius * rng.uniform(0.1, 0.16), "native_stone", rng, rng.uniform(0.35, 0.55), 0.2)
     return m
 
 
