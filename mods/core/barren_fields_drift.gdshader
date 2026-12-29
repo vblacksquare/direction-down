@@ -31,12 +31,19 @@ void vertex() {
 }
 
 void fragment() {
-	if (ragged && cover < 0.55 * vnoise(world_pos.xz * 8.0) + 0.45 * vnoise(world_pos.xz * 31.0)) {
-		discard;
+	vec3 laid = colour;
+	if (ragged) {
+		// Grain by grain, and nearer the eye each grain by itself.
+		float grit = fract(sin(dot(floor(world_pos.xz * 34.0), vec2(12.9898, 78.233))) * 43758.5453);
+		grit = mix(0.5, grit, clamp(1.0 - length(fwidth(world_pos.xz)) * 20.0, 0.0, 1.0));
+		if (cover < 0.4 * vnoise(world_pos.xz * 8.0) + 0.2 * vnoise(world_pos.xz * 31.0) + 0.4 * grit) {
+			discard;
+		}
+		laid *= 0.84 + 0.22 * vnoise(world_pos.xz * 3.5) + 0.16 * grit;
 	}
 	vec3 nrm = normalize(world_nrm);
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
-	ALBEDO = weathered(colour, world_pos, nrm.y);
+	ALBEDO = weathered(laid, world_pos, nrm.y);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.1;
 }

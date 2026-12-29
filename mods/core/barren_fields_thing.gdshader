@@ -78,7 +78,16 @@ void fragment() {
 	}
 	// The stones underfoot, the threshing floor's: mottled and gritty, not one colour a stone.
 	if ((kind == 5 || kind == 8 || kind == 12) && nrm.y > 0.7 && abs(world_pos.y) < 0.12) {
-		c *= 0.74 + 0.34 * vnoise(world_pos.xz * 1.9) + mix(0.09, 0.18 * vnoise(world_pos.xz * 13.0), near);
+		c *= 0.66 + 0.5 * vnoise(world_pos.xz * 1.9) + mix(0.09, 0.18 * vnoise(world_pos.xz * 13.0), near);
+		// Dressed by hand: each stone's own run of chisel strokes (its shade says which way), and pits.
+		float fine = clamp(1.0 - length(fwidth(world_pos.xz)) * 9.0, 0.0, 1.0);
+		float turn = COLOR.g * 53.0;
+		float stroke = step(0.82, fract(dot(world_pos.xz, vec2(cos(turn), sin(turn))) * 7.0 + 0.2 * vnoise(world_pos.xz * 5.0)));
+		stroke *= step(0.56, vnoise(world_pos.xz * 4.3 + 3.0));  // short, not the grain of a board
+		c *= 1.0 - fine * (0.24 * stroke + 0.3 * step(vnoise(world_pos.xz * 17.0), 0.24));
+		// The wind lays the fields' dust over them again.
+		float silt = 0.7 * vnoise(world_pos.xz * 0.8 + 7.0) + 0.3 * vnoise(world_pos.xz * 5.0);
+		c = mix(c, vec3(0.19, 0.15, 0.095), 0.7 * smoothstep(0.57, 0.8, silt));
 	}
 	ALBEDO = weathered(c, world_pos, nrm.y);
 	ROUGHNESS = mix(0.86, 0.5, weather_wet);
