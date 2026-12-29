@@ -17,9 +17,12 @@ static func build(level: Level, rock: Material, mod_dir: String) -> ShaderMateri
 	var notes := level.layout.notes
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	# The broken roof stays dry in every mood: wet, its great flat faces shine like glass.
+	var dry := rock.duplicate() as ShaderMaterial
+	dry.set_shader_parameter("wet", 0.0)
 	for hole: Array in notes.get("holes", []):
 		var middle: Vector2 = hole[0]
-		_chimney(level, rock, middle, float(hole[1]), float(hole[2]), rng)
+		_chimney(level, dry, middle, float(hole[1]), float(hole[2]), rng)
 		_daylight(level, middle, float(hole[1]), float(hole[2]))
 	var light := ShaderMaterial.new()
 	light.shader = load(VEIN)
