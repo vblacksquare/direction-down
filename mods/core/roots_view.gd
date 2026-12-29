@@ -817,9 +817,9 @@ func _draw_heart(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	for vein: Dictionary in plan.veins:
 		var pts: PackedVector2Array = vein.pts
-		if pts.size() < 2:
+		# Only the glowing ones, which lead to the mother root: a dead runner that thin reads as a cable or a rail.
+		if pts.size() < 2 or not vein.glow:
 			continue
-		var glow: float = 1.0 if vein.glow else 0.0
 		var run := 0.0
 		var base := -1
 		var mesh: _Skin = null
@@ -851,11 +851,9 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 				var raised := 0.02 + (minf(half * 0.25, 0.14) if k == 1 else 0.0)
 				# Where a root lies over it, the vein goes under it.
 				var sunk: bool = h - RootsPlan.floor_at(plan, q.x, q.y) > 0.8
-				# The dead ones go under the earth and come up again.
-				var dived: bool = not vein.glow and LevelNoise.value(i * 0.19, float(pts.size()), 53) < 0.47
-				var lift := -1.0 if sunk or dived or half < 0.02 else raised
+				var lift := -1.0 if sunk or half < 0.02 else raised
 				mesh.add(Vector3(q.x, h + lift, q.y), (Vector3.UP + Vector3(across.x, 0.0, across.y) * (k - 1) * 0.7).normalized(),
-					Vector3.RIGHT, 1.0, Vector2(k * 0.5, run), Color(glow, 0.0, 0.0))
+					Vector3.RIGHT, 1.0, Vector2(k * 0.5, run), Color(1.0, 0.0, 0.0))
 			if i > 0:
 				for k in 2:
 					mesh.quad(at - 3 + k, at - 3 + k + 1, at + k + 1, at + k, mesh.verts[at + k] - Vector3.UP * 1000.0)
