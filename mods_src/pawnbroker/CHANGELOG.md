@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Needs mod API 1.34.
+
+- No phases: all she can do is there from the first second.
+- A sweep of the axe at whoever stands by her.
+- The graphs slide along their axis after they are plotted.
+- Interest: coins lie where she landed and where hers missed, they grow, she calls them in. Heroes may take them first
+  to pay off Debt, or to pay the next wrong answer.
+- The sums grow harder with the length of the fight and with what a hero owes.
+- The audit is what she does next once it is ready, from the twentieth second of the fight.
+- She leaps less often and stands longer after it.
+
 ## 1.2.0
 
 For the game 0.7.0 and newer (mod API 1.32); on an older game stay with 1.1.1.

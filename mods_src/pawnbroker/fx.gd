@@ -1,13 +1,15 @@
 extends RefCounted
 ## Client: what the Pawnbroker (boss.gd) looks like when she comes, leaps, plots and calls her debts in: promissory notes
 ## that come off her coat and close in on whoever owes, seals of red wax stamped under their feet, blue petals from her
-## bouquet, torn earth where the axe comes down, chalk axes and ink that runs along a graph. Her attacks call here (EnemyAttackDef.warn_view and strike_view); the
-## effects are VfxDefs, so a mod can redraw one (docs/modding.md). Looks only, and nothing here is the danger colour: her
-## wax is dark, and the telegraphs alone are red light.
+## bouquet, torn earth where the axe comes down, chalk axes and ink that runs along a graph, the sweep of the axe and her
+## coins on the ground. Her attacks call here (EnemyAttackDef.warn_view and strike_view); the effects are VfxDefs, so a
+## mod can redraw one (docs/modding.md). Looks only, and nothing here is the danger colour, her wax is dark: red light is
+## for what strikes, the telegraphs and the graphs that slide (they are her own to draw).
 
 ## This script, so the inner classes reach its constants and static functions.
 const Me := preload("fx.gd")
 const Graph := preload("graph.gd")
+const Coins := preload("coins.gd")
 
 const PAPER := Color(0.80, 0.75, 0.64)
 const INK := Color(0.20, 0.17, 0.20)
@@ -32,14 +34,16 @@ static var _note_mesh: ArrayMesh
 static var _seal_mesh: ArrayMesh
 
 
-## Registers the looks. Called by boss.gd.
-static func register(api: ModApi) -> void:
+## Registers the looks. Called by boss.gd with her coins (coins.gd), whose synced state says which lie where.
+static func register(api: ModApi, coins: Coins) -> void:
 	for look: Array in [["pawn_notes", _notes], ["pawn_petals", _petals], ["pawn_break", _break]]:
 		api.vfx({"id": look[0], "play": look[1]})
 	api.vfx({"id": "pawn_paid", "play": _paid, "warmup": false})
 	api.vfx({"id": "pawn_debt", "play": _in_debt, "warmup": false})
+	api.vfx({"id": "pawn_taken", "play": _taken, "warmup": false})
 	api.vfx({"id": "pawn_warm", "play": _warm})
 	api.on("boss.changed", _boss_changed)
+	api.on("client.tick", func(ctx: Dictionary) -> void: _keep_hoard(ctx.world, coins.state))
 
 
 # ---------------------------------------------------------------- what the attacks call
@@ -93,6 +97,73 @@ static func graph(world: World, data: Dictionary) -> void:
 	var wave := InkWave.new()
 	wave.setup(world, data)
 	world.fx_root().add_child(wave)
+
+
+## She takes the axe far back to one side.
+static func sweep_gather(world: World, data: Dictionary, node: Node3D) -> void:
+	var drawn := Drawn.new()
+	drawn.world = world
+	drawn.data = data
+	node.add_child(drawn)
+
+
+## The axe goes round.
+static func sweep(world: World, data: Dictionary) -> void:
+	var swoosh := Swoosh.new()
+	swoosh.setup(world, data)
+	world.fx_root().add_child(swoosh)
+
+
+## The lines of a graph begin to slide.
+static func sliding(world: World, data: Dictionary, node: Node3D) -> void:
+	var slide := Slide.new()
+	slide.setup(world, data)
+	node.add_child(slide)
+
+
+## She holds her hand out for what lies: gold dust goes from every coin towards her.
+static func collect(world: World, data: Dictionary, node: Node3D) -> void:
+	var calling := Calling.new()
+	calling.world = world
+	calling.data = data
+	node.add_child(calling)
+
+
+## The coins fly home.
+static func collected(world: World, data: Dictionary) -> void:
+	var caster: Array = _caster(world, data)
+	var to: Vector3 = (caster[0] as Vector3) + Vector3(0.0, 4.2, 0.0) * float(caster[2])
+	for c: Array in data.values.get("coins", []):
+		var from := _floor(world, Graph.spot(data, float(c[0]), float(c[1]))) + Vector3(0.0, 0.9, 0.0)
+		var fly := Flying.new()
+		fly.setup(world, from, to, float(Coins.SIZE[int(c[2])]))
+		world.fx_root().add_child(fly)
+
+
+## Puts a node under fx_root() that draws the coins that lie, when there are any.
+static func _keep_hoard(world: World, state: SyncedState) -> void:
+	if world == null or state == null or world.fx_root() == null or state.values().is_empty():
+		return
+	var found := world.fx_root().get_node_or_null("PawnHoard")
+	if found == null or found.is_queued_for_deletion():
+		var made := Hoard.new()
+		made.name = "PawnHoard"
+		made.world = world
+		made.state = state
+		world.fx_root().add_child(made)
+
+
+## A hero has taken a coin. args: position, level.
+static func _taken(parent: Node3D, args: Dictionary) -> Node:
+	var at: Vector3 = args.get("position", Vector3.ZERO)
+	var level := int(args.get("level", 0))
+	var motes := FxMotes.of(parent)
+	for i in FxMotes.some(14.0 + 10.0 * level, at):
+		var a := randf() * TAU
+		motes.spark(at + Vector3(0.0, 0.8, 0.0), Vector3(sin(a) * 2.6, randf_range(2.0, 7.0), cos(a) * 2.6), GOLD.lightened(0.25),
+			randf_range(0.3, 0.7), 0.05, 0.07, 9.0, 1.0)
+	Sfx.play_at("pawn_coin", at + Vector3.UP, 4.0)
+	return null
 
 
 ## She calls the debts in.
@@ -255,6 +326,7 @@ static func _warm(parent: Node3D, args: Dictionary) -> Node:
 	wall.mesh = InkWave.wall([Vector3.ZERO, Vector3(1.0, 0.0, 0.0), Vector3(2.0, 0.0, 0.0)])
 	(wall.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("time", 0.2)
 	root.add_child(wall)
+	root.add_child(LyingCoin.new())
 	return root
 
 
@@ -1295,3 +1367,387 @@ class Coin extends Node3D:
 
 	func _process(delta: float) -> void:
 		_disc.rotate_x(TURNS * delta)
+
+
+## The windup of the sweep: sparks off the edge of the axe, which she has taken far back to her right, and dust at her
+## heels as she turns into it.
+class Drawn extends Node3D:
+	var world: World
+	var data: Dictionary
+	var _time := 0.0
+	var _owed := 0.0
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		if _time >= float(data.windup):
+			return
+		var caster: Array = Me._caster(world, data)
+		var at: Vector3 = caster[0]
+		var yaw: float = caster[1]
+		var size: float = caster[2]
+		var right := Me._way(yaw - PI / 2.0)
+		var edge := at + (right * 3.0 - Me._way(yaw) * 0.6 + Vector3(0.0, 3.0, 0.0)) * size
+		var motes := FxMotes.of(world.fx_root())
+		_owed += delta * (8.0 + 40.0 * _time / float(data.windup))
+		while _owed >= 1.0:
+			_owed -= 1.0
+			motes.spark(edge + Vector3(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)),
+				Vector3(randf_range(-1.0, 1.0), randf_range(-0.4, 1.6), randf_range(-1.0, 1.0)), Me.EMBER, randf_range(0.2, 0.5), 0.05, 0.06)
+			if randf() < 0.3:
+				var a := randf() * TAU
+				motes.puff(Me._floor(world, at + Vector3(sin(a), 0.0, cos(a)) * 1.8 * size) + Vector3(0.0, 0.3, 0.0),
+					Vector3(0.0, 0.7, 0.0), Me.PALE_DUST, 1.1, 0.5, 1.4, 2.0, 0.35)
+
+
+## The axe going round: a band of torn air and dust drawn across the whole of its reach from her right to her left, and
+## the ground it throws up.
+class Swoosh extends Node3D:
+	## Seconds the edge takes to cross, and to fade after that.
+	const CROSS := 0.16
+	const FADE := 0.34
+	const STEPS := 24
+
+	var world: World
+	var _data: Dictionary
+	var _from := Vector3.ZERO
+	var _yaw := 0.0
+	var _reach := 8.0
+	var _half := 1.4
+	var _time := 0.0
+	var _done := 0
+	var _mesh := ImmediateMesh.new()
+	var _look := StandardMaterial3D.new()
+
+	func setup(p_world: World, data: Dictionary) -> void:
+		world = p_world
+		_data = data
+		_from = data.points[0]
+		_yaw = float(data.yaw)
+		_reach = float(data.reach)
+		_half = deg_to_rad(float(data.angle))
+		_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_look.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_look.vertex_color_use_as_albedo = true
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = _mesh
+		drawn.material_override = _look
+		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(drawn)
+		Me._shake(world, _from, 0.7, _reach * 2.5)
+
+	## A point `share` of the way across, `out` metres from her and `high` above the ground.
+	func _at(share: float, out: float, high: float) -> Vector3:
+		var p := _from + Me._way(_yaw - lerpf(_half, -_half, share)) * out
+		p.y = world.level.ground_along(_from, p.x, p.z) + high
+		return p
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		if _time >= CROSS + FADE:
+			queue_free()
+			return
+		var front := clampf(_time / CROSS, 0.0, 1.0)
+		var motes := FxMotes.of(world.fx_root())
+		while _done < int(front * STEPS):
+			_done += 1
+			var share := float(_done) / STEPS
+			var out := Me._way(_yaw - lerpf(_half, -_half, share))
+			motes.puff(_at(share, _reach * randf_range(0.6, 0.95), 0.4), out * randf_range(2.0, 6.0) + Vector3(0.0, randf_range(0.6, 2.0), 0.0),
+				Me.DUST, randf_range(1.2, 2.2), 0.7, randf_range(1.8, 3.0), 2.2, 0.4)
+			if _done % 2 == 0:
+				var p := _at(share, _reach * randf_range(0.45, 0.9), 0.1)
+				motes.bit(p, out * randf_range(2.0, 7.0) + Vector3(0.0, randf_range(3.0, 8.0), 0.0), Color(Me.STONE, 0.0),
+					Me._chunk(randf_range(0.08, 0.22)), randf_range(1.0, 1.8), p.y, 17.0, 9.0)
+				motes.spark(_at(share, _reach * 0.92, 1.4), out * randf_range(2.0, 8.0), Me.EMBER, randf_range(0.2, 0.5), 0.05, 0.08)
+		_mesh.clear_surfaces()
+		if _done == 0:
+			return
+		var alpha := clampf(1.0 - (_time - CROSS) / FADE, 0.0, 1.0)
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in _done:
+			var a := float(i) / STEPS
+			var b := float(i + 1) / STEPS
+			# Thin where it began, thick at the edge of the blade.
+			var ka := a / maxf(front, 0.01)
+			var kb := b / maxf(front, 0.01)
+			var quad: Array = [[a, lerpf(0.85, 0.35, ka), ka * 0.3], [a, 1.0, ka], [b, 1.0, kb], [a, lerpf(0.85, 0.35, ka), ka * 0.3],
+				[b, 1.0, kb], [b, lerpf(0.85, 0.35, kb), kb * 0.3]]
+			for v: Array in quad:
+				_mesh.surface_set_color(Color(0.86, 0.82, 0.74, 0.9 * alpha * float(v[2])))
+				_mesh.surface_add_vertex(_at(float(v[0]), _reach * float(v[1]), 1.0))
+			# And an upright edge, so that it shows from the height of a hero's eyes.
+			for v: Array in [[a, 0.35, ka * 0.2], [a, 1.1, ka], [b, 1.1, kb], [a, 0.35, ka * 0.2], [b, 1.1, kb], [b, 0.35, kb * 0.2]]:
+				_mesh.surface_set_color(Color(0.93, 0.90, 0.82, 0.85 * alpha * float(v[2])))
+				_mesh.surface_add_vertex(_at(float(v[0]), _reach * 0.97, float(v[1])))
+		_mesh.surface_end()
+
+
+## The two lines of a graph sliding along their axis, for as long as they strike: a band of the danger colour where each
+## lies now, as wide as it hits, and a low wall of ink on it, no higher than a jump.
+class Slide extends Node3D:
+	## Metres from one corner to the next.
+	const STEP := 1.0
+	const LIFT := 0.14
+	const WALL := 0.5
+	const CREST := 0.08
+	## A step of the ground this high within one piece: it is not drawn there, or it would stand up as a red wall.
+	const LEDGE := 0.5
+
+	var world: World
+	var _data: Dictionary
+	var _time := 0.0
+	var _owed := 0.0
+	var _mesh := ImmediateMesh.new()
+	var _look := StandardMaterial3D.new()
+
+	func setup(p_world: World, data: Dictionary) -> void:
+		world = p_world
+		_data = data
+		top_level = true
+		_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_look.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_look.vertex_color_use_as_albedo = true
+		var drawn := MeshInstance3D.new()
+		drawn.mesh = _mesh
+		drawn.material_override = _look
+		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(drawn)
+
+	## Metres the lines have slid by now.
+	func slid() -> float:
+		var windup := float(_data.windup)
+		# One who joins halfway is told only what is left.
+		var before := float(_data.values.get("total", _data.active)) - float(_data.active)
+		return (before + maxf(_time - windup, 0.0)) * Graph.SPEED
+
+	func _ground(v: Vector2, high: float) -> Vector3:
+		var p := Graph.spot(_data, v.x, v.y)
+		p.y = world.level.ground_along(_data.points[0], p.x, p.z) + high
+		return p
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		var on := _time >= float(_data.windup)
+		var left := float(_data.windup) + float(_data.active) - _time
+		var alpha := clampf(left / 0.3, 0.0, 1.0) * (1.0 if on else 0.45 + 0.25 * sin(_time * 22.0))
+		var red := Palette.DANGER
+		var ink := Color(0.055, 0.045, 0.07)
+		var half := float(_data.width) * 0.5
+		_mesh.clear_surfaces()
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		var motes := FxMotes.of(world.fx_root())
+		_owed += delta * (18.0 if on else 0.0)
+		var lines := {}
+		for fn: String in ["sin", "cos"]:
+			lines[fn] = Graph.line(_data, STEP, slid(), fn)
+		# The bands on the ground first and the walls after: the mesh is painted in the order it is built, and a band
+		# painted later would cover the wall in front of it.
+		for wall: bool in [false, true]:
+			for fn: String in lines:
+				var points: PackedVector2Array = lines[fn]
+				for i in points.size() - 1:
+					var a := points[i]
+					var b := points[i + 1]
+					var sa := Vector2(-(b - a).y, (b - a).x).normalized() * half
+					if absf(_ground(a, 0.0).y - _ground(b, 0.0).y) > LEDGE:
+						continue
+					if wall:
+						if on:
+							_quad(_ground(a, 0.0), _ground(b, 0.0), _ground(b, WALL), _ground(a, WALL), Color(ink, 0.65 * alpha),
+								Color(ink, 0.2 * alpha))
+							_quad(_ground(a, WALL), _ground(b, WALL), _ground(b, WALL + CREST), _ground(a, WALL + CREST),
+								Color(red, 0.9 * alpha), Color(red, 0.9 * alpha))
+						continue
+					# The band on the ground: its middle pale, its rims full.
+					for side: float in [-1.0, 1.0]:
+						if absf(_ground(a, 0.0).y - _ground(a + sa * side, 0.0).y) > LEDGE:
+							continue
+						_quad(_ground(a, LIFT), _ground(b, LIFT), _ground(b + sa * side, LIFT), _ground(a + sa * side, LIFT),
+							Color(red, 0.16 * alpha), Color(red, 0.55 * alpha))
+		for fn: String in lines:
+			var points: PackedVector2Array = lines[fn]
+			while _owed >= 1.0 and fn == "cos":
+				_owed -= 1.0
+				var p := points[randi() % points.size()]
+				motes.puff(_ground(p, 0.3), Vector3(randf_range(-1.0, 1.0), randf_range(0.6, 1.8), randf_range(-1.0, 1.0)), Me.DUST,
+					randf_range(0.8, 1.5), 0.6, randf_range(1.6, 2.6), 2.0, 0.4)
+		_mesh.surface_end()
+
+	## Two corners of one colour and the two across from them of another.
+	func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, near: Color, far: Color) -> void:
+		for v: Array in [[a, near], [b, near], [c, far], [a, near], [c, far], [d, far]]:
+			_mesh.surface_set_color(v[1])
+			_mesh.surface_add_vertex(v[0])
+
+
+## While she calls her coins in: gold dust drawn off each of them towards her.
+class Calling extends Node3D:
+	var world: World
+	var data: Dictionary
+	var _time := 0.0
+	var _owed := 0.0
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		if _time >= float(data.windup):
+			return
+		var coins: Array = data.values.get("coins", [])
+		var caster: Array = Me._caster(world, data)
+		var to: Vector3 = (caster[0] as Vector3) + Vector3(0.0, 3.0, 0.0) * float(caster[2])
+		var motes := FxMotes.of(world.fx_root())
+		_owed += delta * 9.0 * coins.size()
+		while _owed >= 1.0 and not coins.is_empty():
+			_owed -= 1.0
+			var c: Array = coins[randi() % coins.size()]
+			var from := Me._floor(world, Graph.spot(data, float(c[0]), float(c[1]))) + Vector3(0.0, randf_range(0.6, 1.4), 0.0)
+			motes.spark(from, (to - from).normalized() * randf_range(6.0, 12.0), Me.GOLD.lightened(0.3), randf_range(0.35, 0.8), 0.06,
+				0.09, 0.0, 0.2)
+
+
+## A coin on its way back to her.
+class Flying extends Node3D:
+	const TIME := 0.38
+
+	var world: World
+	var _from := Vector3.ZERO
+	var _to := Vector3.ZERO
+	var _time := 0.0
+
+	func setup(p_world: World, from: Vector3, to: Vector3, radius: float) -> void:
+		world = p_world
+		_from = from
+		_to = to
+		position = from
+		add_child(Coin.new(radius / ProjectileView.DRAW_SCALE))
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		var k := _time / TIME
+		if k >= 1.0:
+			Sfx.play_at("pawn_coin", _to, -2.0)
+			queue_free()
+			return
+		position = _from.lerp(_to, k * k) + Vector3(0.0, sin(k * PI) * 2.5, 0.0)
+
+
+## The coins that lie, as the synced state has them: id -> [place, level, called].
+class Hoard extends Node3D:
+	var world: World
+	var state: SyncedState
+
+	func _process(delta: float) -> void:
+		var lying := state.values()
+		for child: Node in get_children():
+			if not lying.has(str(child.name)):
+				remove_child(child)
+				child.queue_free()
+		for id: String in lying:
+			var coin := get_node_or_null(id) as LyingCoin
+			if coin == null:
+				coin = LyingCoin.new()
+				coin.name = id
+				coin.position = lying[id][0]
+				add_child(coin)
+				Sfx.play_at("pawn_coin", coin.position, -3.0)
+			coin.show_as(int(lying[id][1]), bool(lying[id][2]))
+			if not world.paused:
+				coin.turn(delta)
+
+
+## One coin lying in wait: stood on its edge, the percent sign struck on both faces, turning slowly over a pile that
+## grows with it, and over a grown one what it is worth now. One she is calling in shakes and lifts.
+class LyingCoin extends Node3D:
+	var _level := -1
+	var _called := false
+	var _time := 0.0
+	var _face := Node3D.new()
+	var _disc := MeshInstance3D.new()
+	var _pile := Node3D.new()
+	var _worth: Label3D
+
+	func _init() -> void:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 1.0
+		mesh.bottom_radius = 1.0
+		mesh.height = 0.24
+		mesh.radial_segments = 16
+		mesh.rings = 1
+		_disc.mesh = mesh
+		_disc.material_override = Palette.toon(Me.GOLD, false)
+		_disc.material_overlay = Palette.outline(false) if Settings.values.outlines else null
+		_disc.rotation.x = PI / 2.0
+		_face.add_child(_disc)
+		for side: float in [1.0, -1.0]:
+			var mark := _text("%", 0.014)
+			mark.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			mark.double_sided = false
+			mark.modulate = Color(0.24, 0.13, 0.02)
+			mark.outline_size = 0
+			mark.position.z = 0.14 * side
+			mark.rotation.y = 0.0 if side > 0.0 else PI
+			_face.add_child(mark)
+		add_child(_face)
+		add_child(_pile)
+		_worth = _text("", 0.012)
+		_worth.modulate = Color(1.0, 0.84, 0.4)
+		_worth.outline_modulate = Ink.INK
+		add_child(_worth)
+
+	func _text(said: String, size: float) -> Label3D:
+		var label := Label3D.new()
+		label.text = said
+		label.pixel_size = size
+		label.font = HudStyle.display()
+		label.font_size = 90
+		label.outline_size = 16
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		return label
+
+	func show_as(level: int, called: bool) -> void:
+		_called = called
+		if level == _level:
+			return
+		_level = level
+		var radius := float(Coins.SIZE[level])
+		_face.scale = Vector3.ONE * radius
+		_worth.text = "" if level == 0 else str(Coins.VALUE[level])
+		_worth.position.y = radius * 2.0 + 1.1
+		for old: Node in _pile.get_children():
+			old.queue_free()
+		var flat := CylinderMesh.new()
+		flat.top_radius = 0.3
+		flat.bottom_radius = 0.3
+		flat.height = 0.09
+		flat.radial_segments = 10
+		flat.rings = 1
+		var laid := RandomNumberGenerator.new()
+		laid.seed = 7
+		for i in [2, 7, 16][level]:
+			var one := MeshInstance3D.new()
+			one.mesh = flat
+			one.material_override = Palette.toon(Me.GOLD.darkened(0.12), false)
+			var a := laid.randf() * TAU
+			var far := radius * sqrt(laid.randf())
+			one.position = Vector3(sin(a) * far, 0.06 + laid.randf() * 0.12 * level, cos(a) * far)
+			one.rotation = Vector3(laid.randf_range(-0.35, 0.35), laid.randf() * TAU, laid.randf_range(-0.35, 0.35))
+			_pile.add_child(one)
+
+	func turn(delta: float) -> void:
+		_time += delta
+		var radius := float(Coins.SIZE[maxi(_level, 0)])
+		_face.rotation.y += delta * (9.0 if _called else 1.6)
+		_face.position = Vector3(0.0, radius + 0.3 + 0.1 * sin(_time * 2.4), 0.0)
+		if _called:
+			_face.position += Vector3(randf_range(-0.07, 0.07), 0.6 + randf_range(-0.07, 0.07), randf_range(-0.07, 0.07))
