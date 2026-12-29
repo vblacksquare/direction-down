@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+For the game 0.5.0 and newer (mod API 1.30).
+
+- Claude has the whole game, not only the director's seat. `command` runs any command of the game's console, those of other mods too; `commands` says which there are and what ids they take.
+- `place`: enemies, cards and objects anywhere on the map, for nothing.
+- `lobby`: Claude sees who is there, changes the settings and starts the run.
+- `react` can run commands and place things.
+- Two settings of the host. "Claude may do anything in the match" is on; off, Claude is a director with a budget as before. "Claude may run code (eval)" is off: that command reaches beyond the game to the computer.
+- Whoever uses the connector in `connector/` has to download it again.
+
 ## 1.3.0
 
 For the game 0.5.0 and newer (mod API 1.30).

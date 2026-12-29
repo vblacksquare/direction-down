@@ -1,4 +1,8 @@
 {
 	"SETTING_CLAUDE_DIRECTOR_PORT": "Порт для Claude",
-	"SETTING_CLAUDE_DIRECTOR_PORT_DESC": "По этому порту Claude подключается к матчу, только с этого же компьютера"
+	"SETTING_CLAUDE_DIRECTOR_PORT_DESC": "По этому порту Claude подключается к матчу, только с этого же компьютера",
+	"SETTING_CLAUDE_DIRECTOR_FULL_ACCESS": "Claude может всё в матче",
+	"SETTING_CLAUDE_DIRECTOR_FULL_ACCESS_DESC": "Команды консоли, враги, карты и объекты где угодно, лобби. Выключено: Claude только директор, с бюджетом директора",
+	"SETTING_CLAUDE_DIRECTOR_ANY_CODE": "Claude может выполнять код (eval)",
+	"SETTING_CLAUDE_DIRECTOR_ANY_CODE_DESC": "Команда eval выполняет любой код на компьютере хоста, а не только в матче. Не включайте, если играете с незнакомыми"
 }

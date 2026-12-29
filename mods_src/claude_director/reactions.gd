@@ -4,7 +4,8 @@ extends RefCounted
 
 const MOST := 12
 const MOST_STEPS := 5
-const TOOLS: Array[String] = ["spawn", "order", "squad", "truce", "pause", "say", "sky", "task", "deal", "gift", "champion"]
+const TOOLS: Array[String] = ["spawn", "order", "squad", "truce", "pause", "say", "sky", "task", "deal", "gift", "champion",
+	"command", "place"]
 ## Event -> what may narrow it down.
 const EVENTS := {
 	"object_used": ["object", "kind"], "player_near": ["at", "object", "metres", "player"], "player_low": ["percent", "player"],
