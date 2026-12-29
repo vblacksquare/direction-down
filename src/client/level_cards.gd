@@ -313,14 +313,14 @@ func _add_star_head(shard: ItemDef) -> void:
 
 
 ## The card of a variation: which ability it changes, all it does with the levels that one has, and what the ability is
-## worth now and would be then, its levels counted in both.
+## worth now and would be then, its levels and what the items add counted in both.
 func _add_star_row(def: ItemDef, p: Player, at: int) -> void:
 	var has: ItemDef = Content.items[p.variation_of(Content.root_of(def.id))]
 	var then := Variations.moved(p, has.id, def.id)
 	var copies: int = then[0]
 	var instead := tr("STAR_INSTEAD") % Describe.label(has.name_key, has.id)
-	var power := tr("POWER_CHANGE") % [Describe.power(Power.of_item(has, int(p.items[has.id]), p.character)),
-		Describe.power(Power.of_item(def, copies, p.character))]
+	var power := tr("POWER_CHANGE") % [Describe.power(Power.of_grown(has, int(p.items[has.id]), p.items, p.character)),
+		Describe.power(Power.of_grown(def, copies, p.items, p.character))]
 	var text := Describe.item_text(def, copies, StatLevels.of_item(def, copies, {def.id: then[1]}))
 	_card(def, at, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(text), give, "", power, instead)
 

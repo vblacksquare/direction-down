@@ -1424,6 +1424,7 @@ func _refresh_abilities(p: Player) -> void:
 		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.tag_text(id) if p.is_local else "", int(levels.get(id, 1)))
 		slot.owner_player = p
 		slot.reload_level = p.level_of(id, "reload")
+		slot.power = Power.of_ability(id, p.items, p.character)
 		_bar_entries.append(slot)
 		if def.movement:
 			_movement.add_child(slot)
@@ -1465,9 +1466,10 @@ func _add_passives(p: Player) -> void:
 		if not def.mana_stats.is_empty():
 			icon.bonus_level = p.item_level(item_id, def.mana_stats.keys()[0])
 			icon.neutral_level = p.item_level(item_id, "mana_neutral")
+		icon.power = Power.of_grown(def, level, p.items, p.character)
 		_passives.add_child(icon)
 		_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level, StatLevels.of_item(def, level, p.raised),
-			p.character)
+			p.character, p.items)
 
 
 ## `seen`: whose weapon winds up round the crosshair. The bar is of _shown.

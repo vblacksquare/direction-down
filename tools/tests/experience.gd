@@ -543,6 +543,13 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	var by := StatLevels.of_item(rain, 5, {"spear_rain": StatLevels.carried({"damage": 4}, rain)})
 	_check("... and in its numbers, each at its own level", [words[3], words[3] != Describe.plain(Describe.item_text(rain, 5))],
 		[Describe.plain(Describe.item_text(rain, 5, by)), true])
+	me.items["power_cell"] = 3
+	await frames.call([])
+	_check("... and so do the items he has", _words(cards._rows[0])[4], "Сила %s → %s" % [Describe.power(had + 3.0),
+		Describe.power(Power.of_item(rain, 5, "navij") + 3.0)])
+	me.items.erase("power_cell")
+	await frames.call([])
+	words = _words(cards._rows[0])
 	var told: String = words[4]
 	_world.variations.vary(me, "spear", "spear_rain")
 	_check("... which is what he gets", [told.ends_with("→ " + Describe.power(Power.of_item(rain, int(me.items["spear_rain"]), "navij"))),

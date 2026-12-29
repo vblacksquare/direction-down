@@ -16,6 +16,9 @@ var _failed := 0
 
 
 func _ready() -> void:
+	# The keys that the tips of abilities tell are kept in the settings.
+	Net.args["settings"] = "user://item_browser.cfg"
+	Settings.load_file()
 	TranslationServer.set_locale("ru")
 	UiTheme.install()
 	InputSetup.apply()
@@ -86,6 +89,56 @@ func _check_power() -> void:
 	_check("... none past the end of every number", "%.1f" % Power.of_item(Content.items.skill_jump, 1000), "10.3")
 	_check("... and nothing for one of no use to him", Power.of_item(Content.items.skill_jump, 1, "ruda"), 0.0)
 	_check("an ability counts as what gives it", "%.1f" % Power.of_ability("spear_throw", {"spear": 1}), "16.2")
+	_check_boosts()
+
+
+## What the found cards add to each ability, and which of them are named for it.
+func _check_boosts() -> void:
+	var held := {"spear": 1, "ghost_hand": 1, "skill_dash": 1, "skill_jump": 1, "skill_sprint": 1, "power_cell": 2,
+		"reflex_booster": 1, "heat_sink": 1, "tall_boots": 1, "armor_plate": 4, "ember_round": 1, "salvo_rack": 1,
+		"tripwire": 1, "loyal_drone": 1, "oath_banner": 1, "echo_coil": 1}
+	var told := func(id: String) -> Dictionary:
+		var out := {}
+		for boost: Array in Power.boosts(Content.items[id], held):
+			out[boost[0].id] = "%.1f" % boost[2]
+		return out
+	_check("a thrown weapon: damage by its copies, attack speed, hits, both halves of the banner, no echo", told.call("spear"),
+		{"oath_banner": "6.0", "echo_coil": "5.5", "power_cell": "2.0", "ember_round": "1.1", "reflex_booster": "1.0"})
+	_check("a spell: cooldown and what a spell sets off, half of the banner", told.call("ghost_hand"),
+		{"echo_coil": "17.9", "oath_banner": "3.0", "salvo_rack": "3.0", "power_cell": "2.0", "ember_round": "1.1", "heat_sink": "1.0"})
+	_check("a dash that deals no damage", told.call("skill_dash"), {"heat_sink": "1.0", "tripwire": "0.9"})
+	_check("a jump and a sprint share the boots", [told.call("skill_jump"), told.call("skill_sprint")],
+		[{"tall_boots": "0.5"}, {"tall_boots": "0.5"}])
+	_check("more charges are all for the ability they name", [Power.boosts(Content.items.hex_leap, {"hex_second_leap": 1})[0][2],
+		Power.boosts(Content.items.leap_bomb, {"hex_second_leap": 1})[0][2], Power.boosts(Content.items.hex_rail, {"hex_second_leap": 1})],
+		[4.5, 4.5, []])
+	_check("the strongest first", Power.boosts(Content.items.spear, held)[0][0].id, "oath_banner")
+	_check("an ability is worth itself and all that", "%.1f" % Power.of_ability("spear_throw", held), "31.8")
+	_check("... which its tip says, with the items by name", [HoverTip.of_ability(Content.abilities.spear_throw, held).kind.get_slice("\n", 1),
+		Describe.plain(HoverTip.of_ability(Content.abilities.spear_throw, held).boosts)],
+		["Сила: 31.8 (своя 16.2, от предметов 15.6)", ", ".join(Power.boosts(Content.items.spear, held).map(func(b: Array) -> String:
+			return Describe.t(b[0].name_key) + (" ×2" if b[1] == 2 else "") + " +" + Describe.power(b[2])))])
+	var many := {"power_cell": 1, "targeting_module": 1, "reflex_booster": 1, "ember_round": 1, "venom_gland": 1}
+	_check("one too many is named all the same", Describe.boosts_line(Content.items.spear, many, 4).count("[color"), 5)
+	_check("... two are summed", Describe.boosts_line(Content.items.spear, many, 3).ends_with(Describe.t("TIP_BOOSTS_REST") % [2, "1.9"]), true)
+	_check("without them it says its own alone", [HoverTip.of_ability(Content.abilities.spear_throw, {"spear": 1}).kind.get_slice("\n", 1),
+		HoverTip.of_ability(Content.abilities.spear_throw, {"spear": 1}).boosts], ["Сила: 16.2", ""])
+	_check("a passive too", HoverTip.of_skill(Content.items.skill_jump, 1, {}, "navij", held).kind.get_slice("\n", 1),
+		"Сила: 1.8 (своя 1.3, от предметов 0.5)")
+	_check("... none for a hero it is of no use to", HoverTip.of_skill(Content.items.skill_jump, 1, {}, "ruda", held).kind, Describe.t("TIP_PASSIVE"))
+	var over: Array = []
+	var known := ["damage", "attack", "shot", "cooldown", "cast", "movement", "primary", "mana", "paid", "jump", "speed"]
+	for item: ItemDef in Content.items.values():
+		for def: ItemDef in Content.items.values():
+			if def.levels:
+				for boost: Array in Power.boosts(def, {item.id: 1}):
+					if boost[2] > Power.of_def(item) + 0.01:
+						over.append([item.id, def.id])
+		if item.boosts != null:
+			for kind: String in item.boosts:
+				if kind not in known and not Content.items.has(kind):
+					over.append([item.id, kind])
+	_check("no card adds more than it is worth, or to what there is not", over, [])
 
 
 func _check_sheet() -> void:

@@ -25,6 +25,37 @@ static func power_line(def: ItemDef, copies: int, character: String = "") -> Str
 	return t("POWER") % power(all)
 
 
+## "Power: 24.5 (16.2 its own, 8.3 from items)" of an inborn item in the hands of who carries `items`; "" for one that
+## counts for nothing.
+static func grown_line(def: ItemDef, copies: int, items: Dictionary, character: String = "") -> String:
+	var own := Power.of_item(def, copies, character)
+	var all := Power.of_grown(def, copies, items, character)
+	if own <= 0.0:
+		return ""
+	return t("POWER") % power(all) if is_equal_approx(own, all) \
+		else t("POWER_GROWN") % [power(all), power(own), power(all - own)]
+
+
+## The items that make an inborn one stronger and what each adds, on one line with their names in the colours of their
+## rarities; "" for none. The strongest `most` of them by name, the rest, if more than one, in one sum.
+static func boosts_line(def: ItemDef, items: Dictionary, most: int = 8) -> String:
+	var parts: PackedStringArray = []
+	var rest := 0
+	var left := 0.0
+	var boosts := Power.boosts(def, items)
+	for boost: Array in boosts:
+		if parts.size() == most and boosts.size() > most + 1:
+			rest += 1
+			left += float(boost[2])
+			continue
+		var item: ItemDef = boost[0]
+		var called := label(item.name_key, item.id) + (" ×%d" % boost[1] if boost[1] > 1 else "")
+		parts.append("[color=#%s]%s[/color] +%s" % [Content.rarity_color(item.rarity).to_html(false), called.replace("[", "[lb]"), power(boost[2])])
+	if rest > 0:
+		parts.append(t("TIP_BOOSTS_REST") % [rest, power(left)])
+	return ", ".join(parts)
+
+
 ## A number with its unit; `unit` is a translation key or plain text.
 static func amount(v: float, unit: String, signed: bool = false) -> String:
 	var text := number(v) + (t(unit) if unit != "" else "")

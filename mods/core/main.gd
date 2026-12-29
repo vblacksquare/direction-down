@@ -82,6 +82,7 @@ const VowsPack := preload("vows_pack.gd")
 const ChanceryPack := preload("chancery_pack.gd")
 const SideshowPack := preload("sideshow_pack.gd")
 const ClockworkPack := preload("clockwork_pack.gd")
+const CardBoosts := preload("card_boosts.gd")
 const PropLooks := preload("prop_looks.gd")
 const Worn := preload("worn.gd")
 const Seekers := preload("seekers.gd")
@@ -193,6 +194,7 @@ func _mod_init() -> void:
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.
 	JournalContent.new(api).register()
+	CardBoosts.register()
 	PingKinds.register(api)
 	Phrases.register(api)
 	# Knife kills restore a bit of mana.
