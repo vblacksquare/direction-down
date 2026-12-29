@@ -56,12 +56,14 @@ void fragment() {
 	vec4 own = triplanar ? vec4(0.0, 0.0, 0.5, 1.0) : COLOR;
 	vec3 col = mix(mean, alb.rgb, bark_contrast) * bark_warm * mix(0.86, 1.1, big.a)
 			* (triplanar ? COLOR.rgb * 1.3 : vec3(mix(0.9, 1.08, own.b)));
-	float ragged = vnoise(world_pos.xz * 0.85 + world_pos.y * 0.4) * 0.6 + vnoise(world_pos.xz * 3.3) * 0.4 - 0.5;
+	// Noise that changes up a wall as fast as along the ground, or the moss on a side is drawn out into smears.
+	vec2 round_it = world_pos.xz + world_pos.y * vec2(0.83, -0.71);
+	float ragged = vnoise(round_it * 1.1) * 0.6 + vnoise(round_it * 3.7) * 0.4 - 0.5;
 	// Moss: on the backs, in the cracks first; and climbing from the ground.
-	float lie = smoothstep(0.34, 0.66, nrm.y + ragged * 0.75 - height * 0.2 + 0.08);
+	float lie = smoothstep(0.42, 0.62, nrm.y + ragged * 0.62 - height * 0.2 + 0.08);
 	float climbing = smoothstep(0.55, 0.95, own.r + ragged * 0.6) * 0.75;
 	float mossy = clamp(max(lie, climbing), 0.0, 1.0) * moss_amount;
-	vec3 moss = bark_moss * (0.8 + 0.4 * vnoise(world_pos.xz * 1.4 + world_pos.y * 0.9)) * mix(0.9, 1.1, height);
+	vec3 moss = bark_moss * (0.8 + 0.4 * vnoise(round_it * 1.6)) * mix(0.9, 1.1, height);
 	col = mix(col, moss, mossy);
 	col *= 1.0 - 0.22 * smoothstep(0.6, 1.0, own.r);
 
