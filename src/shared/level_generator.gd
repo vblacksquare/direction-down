@@ -22,6 +22,8 @@ const TRIES_PER_TIER := 600
 const TRIES_PER_SPECIAL := 300
 ## Water level value of a sample without water.
 const WATER_NONE := -1000.0
+## Layout meta a planet's shape may set: a PackedByteArray, one per terrain sample, not 0 where no grass grows.
+const BARE := &"bare_ground"
 ## A megastructure this large (blocks) is placed at most once in a world.
 const GIANT_AREA := 16
 ## Landmarks whose id starts with one of these words all look alike: only one of them stands in a world.
@@ -145,6 +147,8 @@ class Layout:
 	extends RefCounted
 	## Blocks on a side of the whole generated square (map and ring).
 	var total := 0
+	## Whether building this level may use the worker threads (see LevelPrep.make): a planet's shape honours it.
+	var parallel := true
 	## Blocks of the playable map and the ring around it.
 	var map_blocks := 0
 	var ring_blocks := 0

@@ -32,12 +32,15 @@ DEFAULT_OUT = "mods/core/level/frozen_reach"
 MATERIALS = {
     "ice": ((0.13, 0.27, 0.48), 0.0, False),
     "ice_dark": ((0.03, 0.08, 0.19), 0.0, False),
+    # Ice too far off for the game's ice to be drawn on it: at a kilometre its frost turns to grain.
+    "ice_far": ((0.13, 0.27, 0.48), 0.0, False),
     "snow": ((0.3, 0.38, 0.57), 0.0, False),
     "shade": ((0.004, 0.006, 0.012), 0.0, False),
     "eye": ((0.5, 0.7, 0.9), 0.9, False),
 }
 
 _BUILD = lb.build_piece
+_JSON = lb.piece_json
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -85,12 +88,92 @@ def build_frozen(spec):
             if mat in ("rock", "rock_brown"):
                 mesh.mat[i] = "rock"
                 for v in mesh.f[i]:
-                    mesh.col[v] = (0.4, 0.43, 0.52)
+                    mesh.col[v] = (0.58, 0.62, 0.74)
     snow = lb.Mesh()
     rime(props.solid, snow)
     rime(props.aerial, snow)
     props.decor = lb.merged(props.decor, snow)
     return f, h, props
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Boxes: only a floor may look like one
+# ---------------------------------------------------------------------------------------------------------
+
+# level.gd puts chests in the middle of a box's top when the box is this wide both ways (Level.HIGH_SIZE).
+HIGH_SIZE = 1.4
+
+
+def _clip(poly, axis, bound, sign):
+    """The part of a convex polygon where sign * (p[axis] - bound) <= 0."""
+    out = []
+    for n, p in enumerate(poly):
+        q = poly[(n + 1) % len(poly)]
+        dp, dq = sign * (p[axis] - bound), sign * (q[axis] - bound)
+        if dp <= 0.0:
+            out.append(p)
+        if dp * dq < 0.0:
+            out.append(tuple(p[i] + (q[i] - p[i]) * dp / (dp - dq) for i in range(3)))
+    return out
+
+
+def _highest(tris, x0, x1, z0, z1, limit):
+    """The highest point of the model within a rectangle that is no higher than `limit`; None over nothing."""
+    best = None
+    for tri in tris:
+        poly = list(tri)
+        for axis, bound, sign in ((0, x0, -1.0), (0, x1, 1.0), (2, z0, -1.0), (2, z1, 1.0), (1, limit, 1.0)):
+            poly = _clip(poly, axis, bound, sign)
+            if not poly:
+                break
+        if poly:
+            high = max(p[1] for p in poly)
+            best = high if best is None else max(best, high)
+    return best
+
+
+def _is_floor(tris, x, z, top):
+    """Is the middle of a box's top level enough, and open enough, for a chest to be set down there?"""
+    for dx in (-0.6, -0.3, 0.0, 0.3, 0.6):
+        for dz in (-0.6, -0.3, 0.0, 0.3, 0.6):
+            high = _highest(tris, x + dx - 0.01, x + dx + 0.01, z + dz - 0.01, z + dz + 0.01, top + 1.6)
+            if high is None or abs(high - top) > 0.3:
+                return False
+    return True
+
+
+def only_floors(props):
+    """The boxes of a piece, those a chest could be set on although their top is no floor (a tipped slate, a broken
+    wall) cut into slices too narrow for one, each as high as the stone in it: nothing is set down inside the stone."""
+    tris = [[props.solid.v[i] for i in face] for face in props.solid.f]
+    out = []
+    for box in props.boxes:
+        x, y, z, sx, sy, sz = box[:6]
+        walkable = len(box) < 7 or box[6]
+        if min(sx, sz) < HIGH_SIZE or not walkable or _is_floor(tris, x, z, y + sy / 2):
+            out.append(box)
+            continue
+        axis = 0 if sx <= sz else 2
+        count = int(box[axis + 3] // (HIGH_SIZE - 0.05)) + 1
+        wide = box[axis + 3] / count
+        for n in range(count):
+            part = list(box)
+            part[axis] = box[axis] - box[axis + 3] / 2 + wide * (n + 0.5)
+            part[axis + 3] = wide
+            high = _highest(tris, part[0] - part[3] / 2, part[0] + part[3] / 2, part[2] - part[5] / 2,
+                            part[2] + part[5] / 2, y + sy / 2)
+            if high is None or high <= y - sy / 2 + 0.05:
+                continue  # no stone here
+            part[1], part[4] = (y - sy / 2 + high) / 2, high - (y - sy / 2)
+            out.append([round(float(v), 3) if i < 6 else v for i, v in enumerate(part)])
+    return out
+
+
+def floors_json(spec, h, props, has_glb):
+    """level_blocks.piece_json with the boxes as the game gets them; the model has been verified against the whole ones."""
+    out = _JSON(spec, h, props, has_glb)
+    out["boxes"] = only_floors(props)
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -176,14 +259,37 @@ def figure(m, x, z, y0, h, face, seed):
         lb.icosphere(m, (ex, head, ez), 0.052 * s, "eye", rng, 0.6, 0.1)
 
 
-def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5):
+def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5, lump=False, heaved=False):
     """A great block of clear ice with its corners broken off; figures: (dx, dz, height, face) standing in it."""
     rng = np.random.RandomState(seed)
     p.structure_pad(cx, cz, sx / 2, sz / 2)
     box = [round(v, 3) for v in (cx, (top - 0.05) / 2, cz, sx, top + 0.05, sz)]
     p.boxes.append(box)
-    faces = lb.prism([[(cx - sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz + sz / 2),
-                       (cx - sx / 2, y, cz + sz / 2)] for y in (-0.05, top)], 1.2)
+    if lump:
+        # A lump the frost broke off, not a box: eight uneven sides, wider at the foot.
+        corners = [(math.cos(a), math.sin(a)) for a in ((k + 0.5) * math.pi / 4 + rng.uniform(-0.2, 0.2) for k in range(8))]
+        rings = []
+        for y, wide in ((-0.05, 1.0), (top * 0.55, rng.uniform(0.9, 0.96)), (top, rng.uniform(0.86, 0.94))):
+            ring = []
+            for u, v in corners:
+                # Out to the square the box has, a little inside it, and never the same twice.
+                out = wide * rng.uniform(0.9, 1.0) / max(abs(u), abs(v), 0.8)
+                ring.append((cx + u * out * sx / 2, y, cz + v * out * sz / 2))
+            rings.append(ring)
+        if heaved:
+            # A plate tipped up: its head stands aslant and uneven, never above what can be stood on.
+            way = rng.uniform(0, 6.28)
+            tip = 0.12  # the box the game stands on stays within a finger of it
+            rings[-1] = [(x, y - tip * (0.5 + 0.5 * math.cos(math.atan2(z - cz, x - cx) - way)) - rng.uniform(0, 0.08), z)
+                         for x, y, z in rings[-1]]
+            # A splinter of the next plate leans on its side.
+            a = way + math.pi
+            crystal(p.decor, cx + math.cos(a) * sx * 0.56, cz + math.sin(a) * sz * 0.56, -0.15, top + 0.55,
+                    min(sx, sz) * 0.2, (-math.cos(a) * 0.7, -math.sin(a) * 0.7), seed * 3 + 1, sides=4)
+    else:
+        rings = [[(cx - sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz + sz / 2),
+                  (cx - sx / 2, y, cz + sz / 2)] for y in (-0.05, top)]
+    faces = lb.prism(rings, 1.2)
     faces = lb.chip(faces, rng, min(sx, sz) * 0.3, cuts, up=0.7)
     lb.add_solid(p.solid, faces, "ice", rng, 1.0)
     for n, (dx, dz, h, face) in enumerate(figures):
@@ -195,10 +301,17 @@ def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5):
 # ---------------------------------------------------------------------------------------------------------
 
 def rocks(seed, spots, amp=0.3, shards=()):
-    """Black rock breaking out of the snow: (cx, cz, sx, sz, sy); shards: (x, z, y1, r, lean x, lean z) of ice."""
+    """Slate breaking out of the snow, all of it leaning the way the wind goes: (cx, cz, sx, sz, sy); shards:
+    (x, z, y1, r, lean x, lean z) of ice."""
     def build(f, p):
-        for spot in spots:
-            p.rock(*spot)
+        from frozen_land import stone  # noqa: PLC0415 (it builds on this module)
+        rng = np.random.RandomState(seed)
+        for cx, cz, sx, sz, sy in spots:
+            p.structure_pad(cx, cz, sx / 2 + 0.3, sz / 2 + 0.3)
+            stone(p, rng, "rock", (cx, sy * 0.4, cz), (sx * 0.85, sy * 1.2, sz * 0.7), rng.uniform(-0.4, 0.4),
+                  rng.uniform(-0.2, 0.2), -rng.uniform(0.14, 0.34), 0.55, 5, min(sx, sz, sy) * 0.5)
+            stone(p, rng, "rock", (cx + sx * 0.28, sy * 0.2, cz + sz * 0.3), (sx * 0.45, sy * 0.7, sz * 0.4),
+                  rng.uniform(-0.6, 0.6), rng.uniform(-0.3, 0.3), -rng.uniform(0.25, 0.5), 0.5, 3, min(sx, sz, sy) * 0.25)
         for n, (x, z, y1, r, lx, lz) in enumerate(shards):
             spike(p, x, z, r, min(1.6, y1 * 0.5), y1, seed * 11 + n, (lx, lz))
         return amp * f.noise(seed, 6.0, 2, 2.0, seed % 180) * f.window(2.0)
@@ -222,8 +335,15 @@ def spikes(seed, spots, amp=0.25):
 def floes(seed, spots):
     """Plates of old ice heaved up: low blocks that can be climbed, (x, z, sx, sz, top)."""
     def build(f, p):
+        rng = p.rng
         for n, (x, z, sx, sz, top) in enumerate(spots):
-            ice_block(p, x, z, sx, sz, top, seed * 17 + n, cuts=3)
+            ice_block(p, x, z, sx, sz, top, seed * 17 + n, cuts=4, lump=True, heaved=True)
+            # What broke off it as it rose: slivers standing and lying about its foot.
+            for k in range(5):
+                a = rng.uniform(0, 6.28)
+                out = rng.uniform(0.55, 0.75)
+                crystal(p.decor, x + math.cos(a) * sx * out, z + math.sin(a) * sz * out, -0.1, rng.uniform(0.25, 0.9),
+                        rng.uniform(0.18, 0.4), (math.cos(a) * 0.6, math.sin(a) * 0.6), seed * 23 + n * 7 + k, sides=4)
         return 0.12 * f.noise(seed, 5.0, 2) * f.window(2.0)
     return build
 
@@ -233,7 +353,7 @@ def held(seed, blocks):
     def build(f, p):
         rng = p.rng
         for n, (cx, cz, sx, sz, top, figures) in enumerate(blocks):
-            ice_block(p, cx, cz, sx, sz, top, seed * 19 + n, figures)
+            ice_block(p, cx, cz, sx, sz, top, seed * 19 + n, figures, lump=True)
             for k in range(4):
                 a = rng.uniform(0, 6.28)
                 crystal(p.decor, cx + math.cos(a) * sx * 0.62, cz + math.sin(a) * sz * 0.62, -0.1,
@@ -451,10 +571,14 @@ def catalogue():
         add("fr_" + pid, size, weight, tags, build, level)
 
     # --- snow and drifts ---
-    for n, (amp, scale) in enumerate(((0.04, 7.0), (0.07, 9.0), (0.09, 5.0))):
-        piece("flat_1x1_%s" % "abc"[n], (1, 1), 9.0 - n, ["terrain"], lb.gentle(3101 + n, amp, scale))
-    for n, (amp, scale, stretch, angle) in enumerate(((0.3, 5.5, 2.6, 25), (0.36, 6.5, 3.0, 40), (0.28, 4.5, 2.4, 10))):
-        piece("drift_1x1_%s" % "abc"[n], (1, 1), 4.0, ["terrain"], lb.gentle(3111 + n, amp, scale, 3, 2.0, stretch, angle))
+    # A block of bare snow still has a shape of its own: hummocks, scoops the wind has dug, its ruts, drifts. Shape
+    # only: the planet lays its dunes over these, and anything set down on them would be left in the air.
+    piece("flat_1x1_a", (1, 1), 9.0, ["terrain"], lb.relief(3101, 6, 0.9, 1.7, 0.15, 0.3, noise=0.04, margin=1.0))
+    piece("flat_1x1_b", (1, 1), 8.0, ["terrain"], lb.relief(3102, 2, 2.2, 3.0, -0.45, -0.3, noise=0.04, margin=0.5))
+    piece("flat_1x1_c", (1, 1), 7.0, ["terrain"], lb.gentle(3103, 0.2, 2.4, 2, 1.5, 4.5, 30))
+    piece("drift_1x1_a", (1, 1), 4.0, ["terrain"], lb.gentle(3111, 0.5, 5.5, 3, 2.0, 2.8, 25))
+    piece("drift_1x1_b", (1, 1), 4.0, ["terrain"], lb.relief(3112, 3, 1.8, 2.8, 0.3, 0.45, noise=0.06, margin=0.8))
+    piece("drift_1x1_c", (1, 1), 4.0, ["terrain"], lb.gentle(3113, 0.4, 3.2, 2, 1.8, 4.0, 12))
     piece("drift_2x2_a", (2, 2), 2.5, ["terrain"], lb.gentle(3121, 0.6, 9.0, 3, 2.5, 2.8, 30))
     piece("field_3x3_a", (3, 3), 0.6, ["terrain"], lb.gentle(3122, 0.55, 11.0, 3, 3.0, 2.4, 120))
 
@@ -506,24 +630,50 @@ def catalogue():
                 ((2.4, -7.4, 14.0, 1.8, 2.4, -1.6), (-10.0, 5.0, 7.0, 1.1, -1.4, 0.4), (10.2, -4.4, 5.0, 0.9, 1.0, -0.6)),
                 ((8.6, 9.0, 2.6, 2.4, 1.3),)))
 
+    # --- the land, the scenes and what is seen from afar ---
+    import frozen_land  # noqa: PLC0415 (it builds on this module)
+    frozen_land.add_to(piece)
+
 
 # ---------------------------------------------------------------------------------------------------------
 # Scatter: splinters of ice, lumps of snow, black stones, frozen grass
 # ---------------------------------------------------------------------------------------------------------
 
 def splinters(seed, count, hmax, colour):
+    """Shards of ice broken off short. The scatter is lit as the ground is, every face alike, so what tells one face
+    from another is painted into its corners."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
+    sun = np.array((-0.55, 0.65, -0.52))
     for n in range(count):
         a, r = rng.uniform(0, 6.28), 0.0 if n == 0 else rng.uniform(0.06, 0.2)
         x, z = r * math.cos(a), r * math.sin(a)
         h = rng.uniform(0.4, 1.0) * hmax * (1.0 if n == 0 else 0.7)
-        w = h * 0.16
-        lean = (math.cos(a) * h * 0.4, math.sin(a) * h * 0.4)
-        base = [m.vert((x + w * math.cos(k * 2.1), 0.0, z + w * math.sin(k * 2.1)), tuple(c * 0.6 for c in colour)) for k in range(3)]
-        tip = m.vert((x + lean[0], h, z + lean[1]), tuple(min(c * 1.4, 1.0) for c in colour))
-        for k in range(3):
-            m.tri(base[k], base[(k + 1) % 3], tip, "scatter", 0.9 + 0.1 * k, (x, h * 0.3, z))
+        w = h * 0.17
+        lean = np.array((math.cos(a) * h * 0.4, 0.0, math.sin(a) * h * 0.4))
+        turn = rng.uniform(0, 6.28)
+        wide = [rng.uniform(0.6, 1.2) for _ in range(4)]
+        foot, shoulder = [], []
+        for k in range(4):
+            u = np.array((math.cos(turn + k * math.pi / 2), 0.0, math.sin(turn + k * math.pi / 2))) * wide[k]
+            foot.append(np.array((x, 0.0, z)) + u * w)
+            shoulder.append(np.array((x, h * rng.uniform(0.5, 0.72), z)) + u * w * 0.75 + lean * 0.6)
+        tip = np.array((x, h, z)) + lean
+
+        def face(points, shades, centre=np.array((x, h * 0.4, z))):
+            normal = np.cross(points[1] - points[0], points[2] - points[0])
+            normal /= max(np.linalg.norm(normal), 1e-6)
+            if np.dot(normal, points[0] - centre) < 0.0:
+                normal = -normal
+            lit = 0.45 + 0.85 * max(float(np.dot(normal, sun)), 0.0)
+            ids = [m.vert(tuple(q), tuple(min(c * lit * t, 1.0) for c in colour)) for q, t in zip(points, shades)]
+            m.tri(ids[0], ids[1], ids[2], "scatter", 1.0, tuple(centre))
+
+        for k in range(4):
+            nxt = (k + 1) % 4
+            face((foot[k], foot[nxt], shoulder[nxt]), (0.5, 0.5, 1.0))
+            face((foot[k], shoulder[nxt], shoulder[k]), (0.5, 1.0, 1.0))
+            face((shoulder[k], shoulder[nxt], tip), (1.0, 1.0, 1.5))
     return m
 
 
@@ -549,8 +699,8 @@ SCATTER = {
         ("rime_tuft_c", lambda: frozen_tuft(64, 12, 0.36)),
     ],
     "bush": [
-        ("splinters_a", lambda: splinters(71, 5, 1.0, (0.16, 0.32, 0.58))),
-        ("splinters_b", lambda: splinters(72, 3, 1.5, (0.12, 0.26, 0.5))),
+        ("splinters_a", lambda: splinters(71, 5, 0.6, (0.13, 0.26, 0.47))),
+        ("splinters_b", lambda: splinters(72, 3, 0.85, (0.1, 0.21, 0.4))),
         ("frozen_thorn", lambda: lb.shrub(73, 14, 0.7, 0.4, 1, (0.1, 0.13, 0.2), (0.3, 0.4, 0.6), bark=(0.02, 0.024, 0.035),
                                           leaf_size=(0.02, 0.05), dead=0.9)),
     ],
@@ -602,10 +752,12 @@ def vista_wave(seed, width, height):
         x = -width / 2 + width * (i + 0.5) / steps
         swell = math.sin(math.pi * (i + 0.6) / (steps + 0.2)) ** 0.8
         top = height * swell * rng.uniform(0.9, 1.05)
-        path = [(x, 0.0, -height * 0.35), (x, top * 0.55, -height * 0.18), (x, top * 0.9, height * 0.05),
-                (x, top, height * 0.32 * swell), (x, top * 0.82, height * 0.52 * swell)]
+        # Each tongue of it stands a little before or behind the next: two faces of two colours in one place flicker.
+        back = height * 0.05 * (i % 2)
+        path = [(x, 0.0, -height * 0.35 - back), (x, top * 0.55, -height * 0.18 - back), (x, top * 0.9, height * 0.05 - back),
+                (x, top, height * 0.32 * swell - back), (x, top * 0.82, height * 0.52 * swell - back)]
         r = width / steps
-        lb.sweep(m, path, [r * 1.15, r * 0.9, r * 0.72, r * 0.45, r * 0.05], 6, "ice_dark" if i % 3 else "ice", rng=rng)
+        lb.sweep(m, path, [r * 1.15, r * 0.9, r * 0.72, r * 0.45, r * 0.05], 6, "ice_dark", rng=rng)
     m.v = [(x, max(y, 0.0), z) for x, y, z in m.v]  # its foot stands on the ground, not under it
     return m
 
@@ -636,7 +788,7 @@ def vista_tower():
         a = k * 2 * math.pi / 7 + 0.3
         h = rng.uniform(140.0, 380.0)
         crystal(m, 1.5 * W * math.cos(a), 1.5 * W * math.sin(a), 0.0, h, W * rng.uniform(0.6, 1.0),
-                (-math.cos(a) * W, -math.sin(a) * W), 300 + k, "ice")
+                (-math.cos(a) * W, -math.sin(a) * W), 300 + k, "ice_far")
     return m
 
 
@@ -659,8 +811,10 @@ def main():
     lb.catalogue = catalogue
     lb.weather = frost_weather
     lb.build_piece = build_frozen
+    lb.piece_json = floors_json
     lb.SCATTER = SCATTER
-    lb.VISTA = VISTA
+    import frozen_land  # noqa: PLC0415
+    lb.VISTA = VISTA + frozen_land.VISTA
     lb.main()
 
 

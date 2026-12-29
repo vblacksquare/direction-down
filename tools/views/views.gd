@@ -33,7 +33,9 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6],
 ], "frozen_reach": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
-	["spawn_west", 0, 0, -60, 0, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["chest_way", -44, -52, -99, -100, -5], ["chest_lake", -84, -89, -97, -104, -9],
+	["north_lake", 14, -112, -6, -160, -12], ["east_lake", 50, 18, 110, 34, -7], ["south_lake", -24, 76, -52, 110, -12],
+	["site", 72, 82, 115, 125, -6], ["gate", 118, -62, 178, -88, -3], ["ridges", -55, 108, -130, 125, -5],
 ], "storm_roost": [
 	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
 	["spawn_west", 0, 0, -60, 0, -6],
@@ -64,7 +66,7 @@ const WIDE := {"planet1": [
 ], "salt_waste": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "frozen_reach": [
-	["wide_spawn", 55, 34, 70, -15, 0, -30],
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_chest", -36, 34, -36, -104, 0, -108], ["wide_south", 110, 38, 70, 30, 0, 165],
 ], "storm_roost": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30],
 ], "great_roots": [

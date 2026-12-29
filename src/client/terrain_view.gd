@@ -461,9 +461,13 @@ func _mean_round(i: int, j: int, r: int) -> float:
 	return (sum + t[up + dw] + t[up + de] + t[down + dw] + t[down + de]) * 0.125
 
 
-## Props are solid: no grass inside their footprint.
+## Props are solid: no grass inside their footprint. Nor where the planet's shape says the ground is bare (LevelGenerator.BARE).
 func _clear_under_props() -> void:
 	var half := _layout.outer_half()
+	var bare: PackedByteArray = _layout.get_meta(LevelGenerator.BARE, PackedByteArray())
+	for k in mini(bare.size(), grass.size()):
+		if bare[k] != 0:
+			grass[k] = 0.0
 	for b: Array in _layout.boxes:
 		var i0 := maxi(floori(b[0] - b[3] * 0.5 + 0.2 + half), 0)
 		var i1 := mini(ceili(b[0] + b[3] * 0.5 - 0.2 + half), _n - 1)
