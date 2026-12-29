@@ -379,8 +379,8 @@ func _check_fence() -> void:
 	var p := _player()
 	var strong := _enemy(p, 5.0)
 	_world.enemies.max_hp[strong] *= 5.0
-	var inside := [_enemy(p, 2.0, Vector3(1.5, 0.0, 0.0)), _enemy(p, -3.0), _enemy(p, 6.0, Vector3(3.0, 2.0, 0.0), false, "wisp")]
-	var outside := _enemy(p, 14.0)
+	var inside := [_enemy(p, 1.0, Vector3(1.5, 0.0, 0.0)), _enemy(p, 0.5, Vector3(-1.5, 0.0, 0.0)), _enemy(p, 3.0, Vector3(1.5, 2.0, 0.0), false, "wisp")]
+	var outside := _enemy(p, 9.0)
 	var stood := _world.enemies.pos[outside]
 	_tick(p, ["toll_duel"])
 	_sail(p, 1.6)
@@ -397,7 +397,7 @@ func _check_fence() -> void:
 	_check("walking back in, one gets to the fence and no further (%.1f m)" % far.call(back), absf(far.call(back) - Toll.DUEL_FIELD) < 0.4, true)
 	_world.enemies.pos[strong] = middle + Vector3(-12.0, 0.0, 0.0)
 	_sail(p, 2.0)
-	_check("the bound one does not get out (%.1f m)" % far.call(strong), far.call(strong) < 5.0, true)
+	_check("the bound one does not get out (%.1f m)" % far.call(strong), far.call(strong) < Toll.DUEL_FIELD, true)
 	_sail(p, 6.0)
 	_world.enemies.pos[back] = middle
 	_sail(p, 0.5)

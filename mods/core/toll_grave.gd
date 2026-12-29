@@ -16,17 +16,17 @@ const DUSK := Color(0.42, 0.36, 0.62)
 ## [piece, degrees round the middle (0: straight ahead of him, to the left), metres from it as a share of the radius, turn of
 ## its own in degrees, size]. The front is open to the eye; behind him only what is low.
 const PLAN := [
-	["gate", 0, 1.10, 0, 1.0], ["mourner", 47, 1.14, -8, 1.08], ["tree", -52, 1.20, 40, 1.12],
-	["fence_a", 20, 1.09, 0, 1.0], ["fence_b", -20, 1.09, 0, 1.0], ["fence_a", 73, 1.09, 0, 1.0], ["fence_b", -78, 1.09, 0, 1.0],
-	["fence_b", 88, 1.09, 0, 1.0], ["fence_a", -93, 1.09, 0, 1.0], ["fence_b", 122, 1.09, 0, 0.92], ["fence_a", -127, 1.09, 0, 0.92],
-	["fence_b", 158, 1.10, 0, 0.8], ["fence_b", -163, 1.10, 0, 0.8],
-	["stone_skull", 31, 0.97, 9, 1.05], ["cross", -34, 1.00, -7, 1.10], ["stone_round", 62, 0.96, -10, 1.0], ["stone_broken", -65, 0.95, 12, 1.0],
-	["tomb", 92, 0.90, 80, 0.95], ["stone_skull", -100, 0.96, 6, 0.92], ["stone_round", 111, 0.98, 14, 0.9], ["cross", 136, 1.02, 10, 0.78],
-	["stone_broken", 146, 0.95, -8, 0.95], ["stone_round", -118, 0.97, -13, 0.95], ["stone_round", -146, 0.98, 8, 0.82], ["stone_broken", 176, 0.99, 5, 0.85],
-	["stone_round", -44, 1.12, 16, 0.88], ["stone_skull", 13, 1.24, -5, 0.95], ["stone_round", -11, 1.26, 9, 1.05],
-	["lantern", 36, 1.05, 100, 1.05], ["lantern", -26, 1.03, -80, 1.05], ["lantern", 150, 1.06, 60, 0.9], ["lantern", -140, 1.06, -60, 0.9],
-	["candles", 28, 0.90, 0, 1.15], ["candles", -36, 0.90, 70, 1.05], ["candles", 58, 0.89, 140, 1.0], ["candles", -70, 0.86, 200, 1.1],
-	["candles", 104, 0.88, 20, 1.0], ["candles", -104, 0.88, 260, 1.0], ["candles", 143, 0.88, 90, 0.95], ["candles", -134, 0.89, 30, 0.95],
+	["gate", 0, 1.22, 0, 1.0], ["mourner", 47, 1.40, -8, 1.15], ["tree", -48, 1.50, 40, 1.0],
+	["fence_a", 32, 1.18, 0, 0.95], ["fence_b", -32, 1.18, 0, 0.95], ["fence_b", 58, 1.18, 0, 0.95], ["fence_a", -58, 1.18, 0, 0.95],
+	["fence_a", 84, 1.18, 0, 0.95], ["fence_b", -84, 1.18, 0, 0.95], ["fence_b", 110, 1.18, 0, 0.9], ["fence_a", -110, 1.18, 0, 0.9],
+	["fence_a", 135, 1.18, 0, 0.8], ["fence_b", -135, 1.18, 0, 0.8], ["fence_b", 160, 1.18, 0, 0.75], ["fence_a", -160, 1.18, 0, 0.75],
+	["stone_skull", 29, 1.02, 9, 1.0], ["cross", -31, 1.04, -7, 1.05], ["stone_round", 56, 1.00, -10, 0.95], ["stone_broken", -60, 1.00, 12, 1.0],
+	["tomb", 92, 1.02, 84, 0.72], ["stone_skull", -90, 1.02, 6, 0.9], ["stone_round", 124, 1.02, 14, 0.8], ["stone_broken", 152, 1.03, -8, 0.85],
+	["stone_round", -120, 1.02, -13, 0.85], ["stone_broken", -150, 1.03, 8, 0.8],
+	["stone_round", -14, 1.70, 9, 1.05], ["stone_skull", 15, 1.75, -5, 1.0], ["cross", 68, 1.50, 10, 1.0], ["stone_round", -76, 1.48, 16, 0.95],
+	["lantern", 20, 1.12, 100, 1.0], ["lantern", -20, 1.12, -80, 1.0], ["lantern", 142, 1.12, 60, 0.85], ["lantern", -140, 1.12, -60, 0.85],
+	["candles", 41, 0.93, 0, 1.0], ["candles", -45, 0.93, 70, 0.95], ["candles", 72, 0.94, 140, 0.9], ["candles", -75, 0.93, 200, 1.0],
+	["candles", 109, 0.95, 20, 0.9], ["candles", -105, 0.94, 260, 0.9], ["candles", -134, 0.95, 30, 0.85],
 ]
 ## Where the flames of the candles and of the lantern stand, and where the bell hangs, in the pieces' own metres (y up, the
 ## face to -Z).
@@ -34,7 +34,7 @@ const CANDLES := [Vector3(0.0, 0.41, -0.02), Vector3(0.13, 0.30, 0.05), Vector3(
 const LANTERN := Vector3(0.38, 1.70, 0.0)
 const BELL := Vector3(0.0, 2.50, 0.0)
 ## How much larger than life it all is, and which of it has a grave before it.
-const LARGER := {"gate": 1.35, "mourner": 1.35, "tree": 1.3, "lantern": 1.25, "candles": 1.3}
+const LARGER := {"gate": 1.05, "mourner": 1.2, "tree": 1.05}
 const GRAVES := ["stone_round", "stone_skull", "stone_broken", "cross"]
 const MOUND := Color(0.25, 0.205, 0.19)
 const DEEP := 0.5  # how far a piece is under the ground at first, besides its own height
@@ -43,7 +43,8 @@ const RISE := 0.42  # seconds one takes to come up
 const SPREAD := 0.75  # ... and from the first to the last
 const SINK := 0.9
 const FLARE := 1.4  # seconds the win shines
-const WISPS := 14
+const WISPS := 9
+const NEAR := 2.4  # metres from the camera within which no piece is drawn
 const SEARCH := 6.0
 
 ## The earth: dead, cracked, with a light in the cracks. Ragged at its border, and open only as far as `grown`.
@@ -87,7 +88,7 @@ void fragment() {
 	vec2 bent = p * 0.95 + vec2(noise(p * 1.7), noise(p * 1.7 + 9.0)) * 0.75;
 	float split = cracks(bent);
 	// Only here and there is the ground split, and a split runs out thin at both its ends.
-	float where = smoothstep(0.46, 0.72, noise(p * 0.42 + 31.0) * 0.75 + noise(p * 1.05 + 5.0) * 0.35);
+	float where = smoothstep(0.46, 0.72, noise(p * 0.7 + 31.0) * 0.75 + noise(p * 1.5 + 5.0) * 0.35);
 	float thin = 0.004 + 0.038 * where;
 	float gap = (1.0 - smoothstep(thin * 0.45, thin, split)) * smoothstep(0.02, 0.2, where);
 	float halo = (1.0 - smoothstep(0.0, 0.26, split)) * where;
@@ -174,7 +175,7 @@ static var _shaders: Dictionary = {}
 static var _earth_mesh: ArrayMesh
 
 var _player: Player
-var _radius := 8.0
+var _radius := 4.0
 var _seconds := 8.0
 var _time := 0.0
 var _seen := false  # that the duel is on
@@ -216,7 +217,7 @@ static func material(code: String) -> ShaderMaterial:
 
 func setup(args: Dictionary) -> void:
 	_warm = args.has("warmup")
-	_radius = float(args.get("radius", 8.0))
+	_radius = float(args.get("radius", 4.0))
 	_seconds = float(args.get("seconds", 8.0))
 	position = args.position
 	rotation.y = float(args.get("yaw", 0.0))
@@ -331,7 +332,7 @@ func _raise() -> void:
 		at.y = _low(at.x, at.z)
 		# Its face to the middle; a fence stands along the border either way.
 		node.rotation = Vector3(0.0, a + PI + deg_to_rad(float(plan[3])), deg_to_rad(randf_range(-4.0, 4.0)) if plan[0] not in ["gate", "lantern", "tomb"] else 0.0)
-		var size := float(plan[4]) * float(LARGER.get(plan[0], 1.45 if plan[0] in GRAVES else 1.15))
+		var size := float(plan[4]) * float(LARGER.get(plan[0], 1.15 if plan[0] in GRAVES else 1.0))
 		node.scale = Vector3.ONE * size
 		if plan[0] == "gate":
 			_bell = _piece("bell")
@@ -343,7 +344,7 @@ func _raise() -> void:
 			"wait": 0.12 + SPREAD * (absf(float(plan[1])) / 180.0 * 0.7 + randf() * 0.3), "kind": plan[0]})
 
 
-		if plan[0] in GRAVES and absf(float(plan[2])) < 1.05:
+		if plan[0] in GRAVES and absf(float(plan[1])) < 95.0 and float(plan[2]) < 1.1:
 			_mound(at, way, a, _pieces[-1].wait)
 
 
@@ -358,10 +359,10 @@ func _mound(at: Vector3, way: Vector3, turn: float, wait: float) -> void:
 	node.mesh = heap
 	node.material_override = Palette.vessel(MOUND, 0.5, 0.4)
 	add_child(node)
-	var spot := at - way * 1.25
+	var spot := at - way * 0.75
 	spot.y = _low(spot.x, spot.z)
 	node.rotation = Vector3(0.0, turn + randf_range(-0.12, 0.12), 0.0)
-	node.scale = Vector3(1.05, 0.85, 1.95) * randf_range(0.9, 1.1)
+	node.scale = Vector3(0.75, 0.6, 1.25) * randf_range(0.9, 1.1)
 	_pieces.append({"node": node, "at": spot, "high": 0.5, "out": true, "wait": maxf(wait - 0.1, 0.05), "kind": "mound"})
 
 
@@ -376,6 +377,9 @@ func _piece(piece: String) -> MeshInstance3D:
 		var paint := Models._surface_name(node.mesh, i)
 		var color: Color = PAINT.get(paint, DARK_STONE if piece in ["gate", "mourner", "cross"] else STONE)
 		node.set_surface_override_material(i, Palette.vessel(color, maxf(high, 0.5), 0.0 if paint != "body" else 0.3))
+	# The camera is often outside the fence: what stands right before it is not drawn.
+	node.visibility_range_begin = NEAR
+	node.visibility_range_begin_margin = 0.3
 	add_child(node)
 	return node
 

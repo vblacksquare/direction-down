@@ -234,7 +234,7 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | takes him to anybody, up into the air as well, for 2 s; ready again at once after a kill in them; no such card | 9 |
 | Debt | no such card | 9 |
-| Duel, 2 a minute | nobody else within 8 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.3 for each: 0.1 of damage and 0.2 of health | 9 |
+| Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.3 for each: 0.1 of damage and 0.2 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
 | **Sum** | | **101.8** |

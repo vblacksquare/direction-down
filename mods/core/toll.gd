@@ -67,13 +67,13 @@ const DEBT_BACK := 10.0
 ## strike over it, and shoot: the graveyard keeps them out, it does not shield him.
 const DUEL_REACH := 25.0
 const DUEL_TIME := 8.0
-const DUEL_FIELD := 8.0
-const DUEL_ROOM := 7.0
+const DUEL_FIELD := 4.0
+const DUEL_ROOM := 3.5
 ## Seconds between two looks at who has got in, m/s of who is thrown out, and how deep inside one has to be for that: less
 ## deep it is only held at the fence.
 const DUEL_LOOK := 0.05
 const DUEL_THROW := 16.0
-const DUEL_DEEP := 1.5
+const DUEL_DEEP := 1.0
 const DUEL_MANA := 20.0
 const DUEL_COOLDOWN := 30.0
 ## Plain damage every blow of the sword has more for each duel he has won: a tenth of a white card, 15 of its 150 damage a
@@ -653,7 +653,9 @@ func _step_duels(world: World, delta: float) -> void:
 		if duel.wait <= 0.0 and world.enemies.movable(slot) and _flat(world.enemies.pos[slot], duel.at) > DUEL_ROOM:
 			# Back before him, or into the middle while he is not there himself.
 			duel.wait = 1.0
-			_bring(world, slot, _before(world, p, world.enemies.pos[slot]) if _flat(p.position, duel.at) < DUEL_ROOM else duel.at)
+			var to: Vector3 = _before(world, p, world.enemies.pos[slot]) if _flat(p.position, duel.at) < DUEL_ROOM else duel.at
+			var off := Vector3(to.x - duel.at.x, 0.0, to.z - duel.at.z).limit_length(DUEL_ROOM - 0.5)
+			_bring(world, slot, Vector3(duel.at.x + off.x, to.y, duel.at.z + off.z))
 
 
 ## All other enemies are thrown out of the graveyard, and held at its fence when they come back. Not a boss, nor what is
