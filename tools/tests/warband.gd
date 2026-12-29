@@ -104,14 +104,14 @@ func _check_data() -> void:
 		_check("... named and told in %s" % locale, [tr("MODIFIER_MINDLESS") != "MODIFIER_MINDLESS",
 			tr("MODIFIER_MINDLESS_DESC") != "MODIFIER_MINDLESS_DESC"], [true, true])
 	TranslationServer.set_locale("ru")
-	for id: String in Bosses.NATURES:
+	for id: String in _natures():
 		_check("%s is a boss of the game" % id, Content.enemies.has(id) and not Content.enemies[id].boss.is_empty(), true)
-		var nature: Dictionary = Bosses.NATURES[id]
-		var named: Array = (nature.extra as Array).duplicate()
-		for from: String in nature.chains:
+		var nature := Bosses._nature(id)
+		var named: Array = (nature.get("extra", []) as Array).duplicate()
+		for from: String in nature.get("chains", {}):
 			named.append(from)
 			named.append_array(nature.chains[from])
-		for hero: String in nature.against:
+		for hero: String in nature.get("against", {}):
 			_check("... knows %s" % hero, Content.characters.has(hero), true)
 			named.append_array((nature.against[hero] as Dictionary).keys())
 		_check("... every attack it is told of exists", named.filter(func(a: String) -> bool:
@@ -120,6 +120,11 @@ func _check_data() -> void:
 		var known: Dictionary = Heroes.KNOWN[hero]
 		var ids: Array = known.answers + known.novas.keys() + known.fields.keys() + ([known.trigger] if known.trigger != "" else [])
 		_check("%s's abilities exist" % hero, ids.filter(func(a: String) -> bool: return not Content.abilities.has(a)), [])
+
+
+## The bosses that say how they fight with a head.
+func _natures() -> Array:
+	return Content.enemies.keys().filter(func(id: String) -> bool: return not Bosses._nature(id).is_empty())
 
 
 func _taught() -> Array:
@@ -673,8 +678,8 @@ func _check_elites() -> void:
 # --- Bosses ----------------------------------------------------------------------------
 
 func _check_boss_choice() -> void:
-	for id: String in Bosses.NATURES:
-		var nature: Dictionary = Bosses.NATURES[id]
+	for id: String in _natures():
+		var nature := Bosses._nature(id)
 		var near := _fight(id, "navij", 9.0, 30.0)
 		_check("%s uses several attacks up close (%s)" % [id, near], near.size() >= 3, true)
 		var high := _fight(id, "ruda", 10.0, 15.0, 12.0)
@@ -682,7 +687,8 @@ func _check_boss_choice() -> void:
 			var def: EnemyAttackDef = Content.enemy_attacks[a]
 			return def.shape != Bosses.HURL and not def.air and def.shape not in ["summon", "beams"])
 		_check("... wastes no blow on the ground on one overhead (%s)" % high, ground, [])
-		_check("... but gets at her", high.has(nature.extra[1]), true)
+		if (nature.get("extra", []) as Array).size() > 1:
+			_check("... but gets at her", high.has(nature.extra[1]), true)
 		var over := _fight(id, "ruda", 2.0, 20.0, 14.0)
 		_check("... with the volley the game gave it as well, also right overhead (%s)" % over, over.keys().any(func(a: String) -> bool:
 			return (Content.enemy_attacks[a] as EnemyAttackDef).shape == "volley"), true)
@@ -690,7 +696,7 @@ func _check_boss_choice() -> void:
 
 func _check_boss_places() -> void:
 	# Straight runs across: how many of the blows would have the hero in them.
-	for id: String in Bosses.NATURES:
+	for id: String in _natures():
 		var hits := [0, 0]
 		for with: int in [0, 1]:
 			var heard := _hits_in_fight(id, with == 1)
@@ -703,7 +709,7 @@ func _check_boss_places() -> void:
 func _check_boss_chain() -> void:
 	_fight("guardian", "navij", 14.0, 60.0)
 	var linked := 0
-	var chains: Dictionary = Bosses.NATURES.guardian.chains
+	var chains: Dictionary = Bosses._nature("guardian").chains
 	for k in range(1, _casts.size()):
 		linked += 1 if _casts[k][0] in chains.get(_casts[k - 1][0], []) else 0
 	_check("the Guardian chains its attacks: %d of %d follow from the last" % [linked, _casts.size()], linked * 4 >= _casts.size(), true)

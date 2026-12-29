@@ -90,8 +90,8 @@ func _check_called() -> void:
 	_check("... each in its first phase", [boss.fight(tree).phase, boss.fight(keeper).phase], [1, 1])
 	_check("... told apart by slot", [boss.fight_of(tree_slot), boss.fight_of(keeper_slot), boss.is_boss(keeper_slot)],
 		[tree, keeper, true])
-	_check("... health for as many as asked", _world.enemies.max_hp[keeper_slot], 1500.0 * 0.5, 1.0)
-	_check("... for the two by default", _world.enemies.max_hp[tree_slot], 1450.0 * 1.8, 1.0)
+	_check("... health for as many as asked", _world.enemies.max_hp[keeper_slot], 4000.0 * 0.5, 1.0)
+	_check("... for the two by default", _world.enemies.max_hp[tree_slot], 3850.0 * 1.8, 1.0)
 	_check("... the director holds back", boss.director_scale(), 0.15)
 	_heard.clear()
 	_world.enemies.hp[keeper_slot] = _world.enemies.max_hp[keeper_slot] * 0.5
@@ -151,7 +151,7 @@ func _check_group() -> void:
 	_cancel_finale = true
 	_kill(boss.fight(one).slot)
 	_check("a twin's death is not the end", [_finales, boss.fight(one).stage], [[], "dead"])
-	_check("... its bar still counts it", [boss.fight(one).hp, boss.fight(one).max_hp], [0.0, 2610.0])
+	_check("... its bar still counts it", [boss.fight(one).hp, boss.fight(one).max_hp], [0.0, 6930.0])
 	_kill(boss.fight(two).slot)
 	_check("the last of the group brings its finale", _finales, [["mine", two]])
 	_check("... and both are gone", [boss.fight(one), boss.fight(two)], [{}, {}])

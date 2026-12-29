@@ -145,13 +145,13 @@ func _hermit() -> void:
 	api.enemy({
 		"id": ID,
 		"faction": Fauna.FACTION,
-		"health": 1500.0,
+		"health": 4000.0,
 		"speed": 3.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
 		"radius": 2.8,
 		"height": 10.0,
-		"stats": {"size_pct": 50.0},
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 220.0,
@@ -170,7 +170,7 @@ func _hermit() -> void:
 				{"below": GUTTED, "items": {"mire_hermit_lamp": 1}, "name_key": "PHASE_MIRE_HERMIT_LIGHT"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

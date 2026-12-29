@@ -159,13 +159,13 @@ func _items() -> void:
 func _keeper() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 1500.0,
+		"health": 4000.0,
 		"speed": 2.6,
 		"behavior": _walk,
 		"attack_range": 6.0,
 		"radius": 2.8,
 		"height": 9.4,
-		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 220.0,
@@ -178,6 +178,14 @@ func _keeper() -> void:
 		"death_sound": "keeper_death",
 		"death_view": KeeperFx.sinking,
 		"boss": {
+			# It drags, and has its claw ready for what it has dragged up.
+			"nature": {"extra": ["warband_cage", "warband_brine"], "stance": 7.0,
+				"chains": {"keeper_anchor": ["keeper_claw", "keeper_maelstrom"], "warband_cage": ["keeper_anchor", "keeper_claw"],
+					"keeper_spout": ["keeper_anchor"], "keeper_surge": ["keeper_spout"], "keeper_claw": ["warband_cage"]},
+				"against": {
+					"navij": {"keeper_beacon": 1.2, "warband_cage": 1.2},
+					"hex": {"keeper_anchor": 1.4, "warband_cage": 1.25},
+					"ruda": {"warband_brine": 1.4, "keeper_surge": 0.7}}},
 			"phases": [
 				{"below": 1.0, "items": {"keeper_claws": 1, "keeper_bilge": 1}, "name_key": "PHASE_KEEPER_EBB",
 					"tide": {"low": true, "seconds": 3.0}},
@@ -187,7 +195,7 @@ func _keeper() -> void:
 					"tide": {"above": DEAD_WATER, "seconds": 5.0}},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

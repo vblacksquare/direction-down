@@ -224,13 +224,13 @@ func _items() -> void:
 func _guardian() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 1400.0,
+		"health": 3700.0,
 		"speed": 2.4,
 		"behavior": _walk,
 		"attack_range": 7.0,
 		"radius": 4.2,
 		"height": 16.4,  # GuardianFx.SCALE times as modelled (guardian.anim.json)
-		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 240.0,
@@ -243,6 +243,16 @@ func _guardian() -> void:
 		"death_sound": "guardian_death",
 		"death_view": GuardianFx.dies,
 		"boss": {
+			# It closes in by leaps and lands on what it has shaken loose.
+			"nature": {"extra": ["warband_trail", "warband_fire"], "stance": 8.0,
+				"chains": {"guardian_fissure": ["guardian_leap", "guardian_hammer"], "guardian_leap": ["guardian_lash", "guardian_hammer"],
+					"guardian_masonry": ["guardian_vault"], "guardian_vault": ["guardian_flail", "guardian_quake", "warband_trail"],
+					"guardian_erupt": ["guardian_vault", "guardian_quake"], "warband_trail": ["guardian_vault", "guardian_leap"],
+					"guardian_quake": ["guardian_erupt"], "guardian_hammer": ["guardian_fissure", "guardian_quake"]},
+				"against": {
+					"navij": {"guardian_leap": 1.2, "guardian_vault": 1.2},
+					"hex": {"guardian_leap": 1.35, "guardian_vault": 1.35, "warband_trail": 1.2},
+					"ruda": {"guardian_crown": 1.5, "guardian_masonry": 1.5, "warband_fire": 1.3, "guardian_gaze": 0.5}}},
 			"planets": [PLANET],
 			# It lies under the point before it is called (guardian_sleep.gd).
 			"sleeps": {"planet": PLANET, "clip": "sleep", "wake": "wake", "every": GuardianSleep.BELL_EVERY},
@@ -259,7 +269,7 @@ func _guardian() -> void:
 						"guardian_erupt", "guardian_vault"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

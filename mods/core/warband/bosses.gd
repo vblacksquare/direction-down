@@ -3,8 +3,11 @@ extends RefCounted
 ## weighs every one it has: whether it would reach this hero where they will be, what it is worth against this very hero,
 ## how often it has hit them so far, and what goes well after the last one.
 ##
-## It knows itself by NATURES (a boss of another mod is weighed by the shapes of its attacks alone) and the hero by
-## Heroes. The attacks are the boss's own, plus one or two of EXTRA_ATTACKS for the game's three.
+## It knows itself by EnemyDef.boss "nature" (a boss without one is weighed by the shapes of its attacks alone) and the
+## hero by Heroes. "nature", all optional:
+## extra: attacks it has only with a head. stance: metres at which one of ordinary size likes to stand (left out: its own
+## behaviour walks it, here too). chains: attack -> what goes well right after it, instead of what "chains" of the boss
+## says of that attack. against: hero -> attack -> how much more (or less) it is worth against them.
 
 const Foe := preload("foe.gd")
 const Kind := preload("kind.gd")
@@ -12,39 +15,6 @@ const Mind := preload("mind.gd")
 const Shots := preload("shots.gd")
 
 const HURL := "warband_hurl"
-
-## extra: attacks it has only here. stance: metres at which one of ordinary size likes to stand. chains: attack -> what goes well right
-## after it, instead of what EnemyDef.boss "chains" says of that attack. against: hero -> attack -> how much more (or less) it is worth against them.
-const NATURES := {
-	# Slow, long arms, and the forest obeys it: it drives the hero together with roots and slams.
-	"rotten_treant": {"extra": ["warband_roots", "warband_boulders"], "stance": 5.0,
-		"chains": {"warband_roots": ["treant_slam", "treant_vines"], "treant_vines": ["warband_roots", "treant_slam"],
-			"treant_slam": ["treant_swipe_left", "treant_swipe_right"], "treant_swipe_right": ["treant_swipe_left", "treant_slam"],
-			"treant_swipe_left": ["treant_slam", "warband_roots"]},
-		"against": {
-			# The thrown ones come between him and his spear.
-			"navij": {"treant_vines": 1.3, "treant_slam": 1.15},
-			"hex": {"warband_roots": 1.35, "warband_boulders": 1.3},
-			"ruda": {"warband_boulders": 1.4, "treant_vines": 0.8}}},
-	# It drags, and has its claw ready for what it has dragged up.
-	"drowned_keeper": {"extra": ["warband_cage", "warband_brine"], "stance": 7.0,
-		"chains": {"keeper_anchor": ["keeper_claw", "keeper_maelstrom"], "warband_cage": ["keeper_anchor", "keeper_claw"],
-			"keeper_spout": ["keeper_anchor"], "keeper_surge": ["keeper_spout"], "keeper_claw": ["warband_cage"]},
-		"against": {
-			"navij": {"keeper_beacon": 1.2, "warband_cage": 1.2},
-			"hex": {"keeper_anchor": 1.4, "warband_cage": 1.25},
-			"ruda": {"warband_brine": 1.4, "keeper_surge": 0.7}}},
-	# It closes in by leaps and lands on what it has shaken loose.
-	"guardian": {"extra": ["warband_trail", "warband_fire"], "stance": 8.0,
-		"chains": {"guardian_fissure": ["guardian_leap", "guardian_hammer"], "guardian_leap": ["guardian_lash", "guardian_hammer"],
-			"guardian_masonry": ["guardian_vault"], "guardian_vault": ["guardian_flail", "guardian_quake", "warband_trail"],
-			"guardian_erupt": ["guardian_vault", "guardian_quake"], "warband_trail": ["guardian_vault", "guardian_leap"],
-			"guardian_quake": ["guardian_erupt"], "guardian_hammer": ["guardian_fissure", "guardian_quake"]},
-		"against": {
-			"navij": {"guardian_leap": 1.2, "guardian_vault": 1.2},
-			"hex": {"guardian_leap": 1.35, "guardian_vault": 1.35, "warband_trail": 1.2},
-			"ruda": {"guardian_crown": 1.5, "guardian_masonry": 1.5, "warband_fire": 1.3, "guardian_gaze": 0.5}}},
-}
 
 ## Beams that hang this high reach somebody high up; so do the attacks that say so themselves (EnemyAttackDef.air).
 const HIGH_BEAM := 3.5
@@ -128,13 +98,13 @@ func act(turn: EnemyTurn) -> bool:
 		turn.target_position = foe.player.position
 		turn.distance = Vector2(foe.at.x - turn.position.x, foe.at.z - turn.position.z).length()
 	var nature := _nature(def.id)
-	if nature.is_empty() or foe == null:
-		# Another mod's boss walks as it was taught to; so does one whose attacks are not ours to choose.
+	if not nature.has("stance") or foe == null:
+		# One without a stance walks as it was taught to; so does one whose attacks are not ours to choose.
 		if kind.own.is_valid() and kind.own.call(turn) != true:
 			return false
 	else:
 		_walk(turn, nature, foe)
-	if foe == null or e.rooted[i] > 0.0:
+	if foe == null or e.rooted[i] > 0.0 or turn.world.enemy_attacks.is_striding(i):
 		return true
 	head.pause = float(head.pause) - turn.delta * (PRESSES if foe.open or foe.kneeling else 1.0)
 	if head.pause > 0.0:
@@ -459,7 +429,8 @@ static func _yaw(from: Vector3, to: Vector3) -> float:
 
 
 static func _nature(id: String) -> Dictionary:
-	return NATURES.get(id, {})
+	var def: EnemyDef = Content.enemies.get(id)
+	return def.boss.get("nature", {}) if def else {}
 
 
 ## What a boss keeps in mind of this fight.

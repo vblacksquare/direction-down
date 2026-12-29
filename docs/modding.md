@@ -3980,6 +3980,12 @@ does. While the nearest target is up in the air, an enemy with several attacks r
 Since API 1.30 `"reach_up"` says how many metres up a blow reaches instead of 3, and `"grows": false` keeps the attack
 its own size whatever the size of the enemy (a ring that drags players in, a mark under where it will step out).
 
+**On the move** (since API 1.34). `"moves": 0.6` lets the enemy walk on at that share of its speed while the attack is under
+way, from the telegraph to the end of `recover`, instead of standing. It is for an enemy whose `behavior` says where it goes
+(a boss's does), and it starts no other attack meanwhile. The telegraph stays where it was shown, so it suits volleys,
+marks under the players and shapes of your own that follow the enemy; a volley's shots leave from where the enemy is by
+then. In code: `world.enemy_attacks.is_striding(slot)`.
+
 **An effect on the hit.** `"effect": "<effect id>"` is left on every player the attack hits and does not dodge, for
 `effect_time` seconds (without it, the effect's own `duration`; since API 1.16). The grabber's `grabbed` slows the legs
 and leaves the jump and the dash.
@@ -4083,6 +4089,16 @@ moment to hit it.
 
 This is a boss that is left out of the [squads](#squads-and-heads), or any in a run with `mindless`. One with a head knows
 the hero as well, remembers what has hit them, rests less and goes on with up to two links whatever its health.
+
+`"nature"` in `boss` (since API 1.34) says how one with a head fights; every key may be left out:
+
+```gdscript
+"nature": {
+	"stance": 6.0,                                  # metres it likes to stand at; left out: its own behavior walks it
+	"extra": ["frost_cage"],                        # attacks it has only with a head
+	"chains": {"frost_cage": ["frost_spear"]},      # instead of what "chains" says of that attack
+	"against": {"ruda": {"frost_volley": 1.4}}},    # hero -> attack -> how much more it is worth against them
+```
 
 The hook `boss.choose` may change what each attack is worth at that moment, or erase one. Both kinds of boss ask it. The `aim` of a shape of your
 own finds the players by `world.enemy_attacks.aims_at()` instead of `world.alive_player_targets()` to be aimed ahead too.
