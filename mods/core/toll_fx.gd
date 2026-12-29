@@ -53,6 +53,20 @@ void fragment() {
 	ALBEDO = steel.rgb;
 	ALPHA = tail * across * brush * ends * 0.5 * (1.0 - smoothstep(0.5, 1.0, age));
 }"
+## The same half ring on its way without him: whole from end to end, hard along its front and torn behind.
+const WAVE := "shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
+uniform vec4 steel : source_color;
+uniform vec4 soul : source_color;
+uniform float age = 0.0;
+void fragment() {
+	float ends = smoothstep(0.0, 0.30, UV.x) * smoothstep(1.0, 0.70, UV.x);
+	float edge = smoothstep(1.0, 0.95, UV.y);
+	float rag = 0.55 + 0.45 * sin(UV.x * 61.0 + 5.0 * sin(UV.x * 17.0) + age * 20.0);
+	float behind = smoothstep(0.35 + 0.35 * rag, 0.97, UV.y);
+	ALBEDO = mix(soul.rgb * 0.8, steel.rgb, smoothstep(0.75, 0.95, UV.y));
+	ALPHA = ends * edge * behind * (0.45 + 0.4 * smoothstep(0.88, 0.95, UV.y)) * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.75, 1.0, age));
+}"
 ## Links seen from the side and from the edge in turn, drawn on a strip. UV.x counts them, UV.y goes across.
 const CHAIN := "shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha;
@@ -118,6 +132,9 @@ static var _shaders: Dictionary = {}
 static func register(api: ModApi) -> void:
 	api.vfx({"id": "toll_slash", "play": _slash})
 	api.vfx({"id": "toll_arc", "play": _arc})
+	api.vfx({"id": "toll_wave", "play": _wave})
+	api.vfx({"id": "toll_echo", "play": _echo})
+	api.vfx({"id": "toll_knell", "play": _knell, "warmup": false})
 	api.vfx({"id": "toll_chain", "play": _chain})
 	api.vfx({"id": "toll_shroud", "play": _shroud})
 	api.vfx({"id": "toll_loose", "play": _loose})
@@ -264,7 +281,8 @@ static func _held(figure: Node, bone: String, name: String) -> BoneAttachment3D:
 	return null
 
 
-static func _arc(parent: Node3D, args: Dictionary) -> Node:
+## Half a ring on the ground's plane, from his right over the front to his left.
+static func _half_ring() -> ArrayMesh:
 	const N := 32
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -275,9 +293,14 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 			var r := lerpf(0.35, 1.0, corner.y)
 			st.set_uv(Vector2((k + corner.x) / N, corner.y))
 			st.add_vertex(Vector3(cos(a) * r, 0.0, -sin(a) * r))
+	return st.commit()
+
+
+## args.player: whom it goes with; without him it stays where it is, turned by args.yaw.
+static func _arc(parent: Node3D, args: Dictionary) -> Node:
 	var mat := _material(ARC)
-	mat.set_shader_parameter("steel", STEEL)
-	var sheet := _sheet(st.commit(), mat)
+	mat.set_shader_parameter("steel", args.get("color", STEEL))
+	var sheet := _sheet(_half_ring(), mat)
 	parent.add_child(sheet)
 	var radius := float(args.get("radius", 5.5))
 	sheet.scale = Vector3(radius, 1.0, radius)
@@ -289,6 +312,7 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 			sheet.rotation.y = player.yaw
 		else:
 			sheet.position = args.position + Vector3.UP * 0.95
+			sheet.rotation.y = float(args.get("yaw", 0.0))
 	place.call()
 	var tween := sheet.create_tween()
 	if not warmup:
@@ -306,6 +330,92 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 	tween.tween_method(func(age: float) -> void: mat.set_shader_parameter("age", age), 0.0, 1.0, 0.34)
 	tween.tween_callback(sheet.queue_free)
 	return sheet
+
+
+## The light of a wide blow goes on without the blade, from args.position to args.to.
+static func _wave(parent: Node3D, args: Dictionary) -> Node:
+	var mat := _material(WAVE)
+	mat.set_shader_parameter("steel", STEEL)
+	mat.set_shader_parameter("soul", args.get("color", SOUL))
+	var sheet := _sheet(_half_ring(), mat)
+	parent.add_child(sheet)
+	var from: Vector3 = args.position
+	var to: Vector3 = args.get("to", from + Vector3.FORWARD * 3.0)
+	var way := to - from
+	var radius := float(args.get("radius", 1.5))
+	sheet.position = from
+	if way.length() > 0.1:
+		sheet.basis = Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.RIGHT)
+	sheet.scale = Vector3.ONE * radius
+	var motes := FxMotes.of(parent)
+	var tween := sheet.create_tween()
+	tween.tween_method(func(age: float) -> void:
+		mat.set_shader_parameter("age", age)
+		# Its front is where it strikes: the ring is behind it.
+		sheet.position = from + way * age - way.normalized() * radius
+		if not args.has("warmup"):
+			motes.puff(sheet.position + sheet.basis.x * randf_range(-0.8, 0.8), Vector3.UP * 0.4, Color(SOUL, 0.16), 0.5, 0.15, 0.6, 2.0, 0.2),
+		0.0, 1.0, maxf(float(args.get("seconds", 0.4)), 0.05))
+	tween.tween_callback(sheet.queue_free)
+	return sheet
+
+
+## Who he was a moment ago: his figure stays as it struck, a ghost, and strikes once more after args.wait seconds.
+static func _echo(parent: Node3D, args: Dictionary) -> Node:
+	var node := Node3D.new()
+	parent.add_child(node)
+	var world: Node = parent
+	while world and not world is World:
+		world = world.get_parent()
+	var p: Player = (world as World).players.get(int(args.get("peer", 0))) if world else null
+	if p and p.visual:
+		_stand_in(node, p.visual)
+	var wait := float(args.get("wait", 0.7))
+	_arc(parent, args.merged({"color": SOUL, "wait": maxf(wait - 0.10, 0.0)}))
+	var at: Vector3 = args.position
+	var tween := node.create_tween()
+	tween.tween_interval(wait + 0.08)
+	tween.tween_callback(func() -> void:
+		var motes := FxMotes.of(parent)
+		for i in FxMotes.some(8.0, at):
+			motes.puff(at + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.6), randf_range(-0.3, 0.3)), Vector3.UP * 0.5, Color(SOUL, 0.2), 0.6, 0.15, 0.6, 2.0, 0.2)
+		node.queue_free())
+	return node
+
+
+## A copy of a figure in the pose it has now, as a ghost.
+static func _stand_in(under: Node3D, figure: Node) -> void:
+	for sk: Skeleton3D in figure.find_children("*", "Skeleton3D", true, false):
+		var painted := sk.find_children("*", "MeshInstance3D", true, false).filter(func(mi: MeshInstance3D) -> bool:
+			return mi.has_meta("painted") and mi.mesh != null and mi.skin != null)
+		if painted.is_empty():
+			continue
+		var bones := Skeleton3D.new()
+		for i in sk.get_bone_count():
+			bones.add_bone(sk.get_bone_name(i))
+			bones.set_bone_parent(i, sk.get_bone_parent(i))
+			bones.set_bone_rest(i, sk.get_bone_rest(i))
+			bones.set_bone_pose(i, sk.get_bone_pose(i))
+		under.add_child(bones)
+		bones.global_transform = sk.global_transform
+		for mi: MeshInstance3D in painted:
+			var copy := MeshInstance3D.new()
+			copy.mesh = mi.mesh
+			copy.skin = mi.skin
+			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bones.add_child(copy)
+			copy.skeleton = NodePath("..")
+			for i in mi.mesh.get_surface_count():
+				# While he is a ghost himself, his own surfaces are ghostly ones: there is no paint to take over.
+				var look := Shroud.ghost_of(mi.mesh.surface_get_material(i) as ShaderMaterial if mi.get_active_material(i) == null else mi.get_active_material(i) as ShaderMaterial)
+				(look.next_pass as ShaderMaterial).set_shader_parameter("thin", 1.0)
+				copy.set_surface_override_material(i, look)
+
+
+## The bell that judges.
+static func _knell(_parent: Node3D, args: Dictionary) -> Node:
+	Sfx.play_at("toll_bell", args.position + Vector3.UP * 2.0)
+	return null
 
 
 ## A duel is won: the graveyard gives up its light. What it brought stands on the icon of the duel.

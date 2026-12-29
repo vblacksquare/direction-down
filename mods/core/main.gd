@@ -149,7 +149,7 @@ func _mod_init() -> void:
 	_hex.register()
 	_ruda = Ruda.new(api)
 	_ruda.register()
-	_dead_star = DeadStar.new(api, self, _ruda, _hex)
+	_dead_star = DeadStar.new(api, self, _ruda, _hex, _toll)
 	_register_map_objects()
 	Altars.register(api)
 	Trade.register(api)

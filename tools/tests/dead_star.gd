@@ -5,11 +5,11 @@ extends Node
 ## leaves the shards is boss_fights.gd's. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/dead_star.gd
-##   [--hero=navij|ruda|hex] [--only=id,id]
+##   [--hero=navij|ruda|hex|toll] [--only=id,id]
 
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
-const HEROES := ["navij", "ruda", "hex"]
+const HEROES := ["navij", "ruda", "hex", "toll"]
 const EACH := 5
 ## Copies no player will ever have: every number with an end has to have reached it.
 const FAR := 200
@@ -79,7 +79,7 @@ func _roots() -> Array[String]:
 
 
 static func _hero_of(root: String) -> String:
-	return "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root in ["surface_grip", "hot_swap"] else "navij")
+	return "toll" if root.begins_with("toll") else "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root in ["surface_grip", "hot_swap"] else "navij")
 
 
 # --- What there is ---------------------------------------------------------------
@@ -88,7 +88,7 @@ func _check_definitions() -> void:
 	_check("the base game has no problems", Mods.problems, [])
 	var roots := _roots()
 	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
-	_check("... 23 of them", roots.size(), 23)
+	_check("... 28 of them", roots.size(), 28)
 	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
 	for root in roots:
 		var own: ItemDef = Content.items[root]
@@ -108,7 +108,7 @@ func _check_definitions() -> void:
 				var one := def.value(name, 1)
 				var some := def.value(name, 9)
 				better += int(not is_equal_approx(one, some))
-				if name in ["cooldown", "reload", "delay", "mana_cost"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+				if name in ["cooldown", "reload", "delay", "mana_cost", "rest"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
 					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
 				else:
 					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)
@@ -121,7 +121,7 @@ func _check_definitions() -> void:
 
 ## Those that say themselves what they give up; the others that work by themselves name a price.
 const PAID := ["tide_blood", "lev_ground", "grip_heavy", "field_mire", "field_close", "def_brittle", "def_link", "def_boil", "def_rage",
-	"def_pull"]
+	"def_pull", "debt_eye"]
 
 
 func _check_prices() -> void:
@@ -307,7 +307,7 @@ func _check_reserve() -> void:
 func _check_told(id: String) -> void:
 	var def: ItemDef = Content.items[id]
 	var told := {}
-	for name: String in ["damage", "blast", "shot"]:
+	for name: String in ["damage", "blast", "shot", "wide_damage"]:
 		if def.values.has(name):
 			told[name] = def.value(name, 2)
 	if told.is_empty() and def.values.has("share"):
@@ -318,6 +318,7 @@ func _check_told(id: String) -> void:
 			var times := amount / v
 			# "The longer the fall, the harder."
 			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, _share(id)) \
+				or id == "debt_eye" and times < 1.0 \
 				or id == "jump_slam" and times > 1.0 and times <= SLAM_MOST)
 		if not known and amount not in wrong:
 			wrong.append(amount)
@@ -343,6 +344,8 @@ func _share(id: String) -> float:
 			return 1.0 + def.value("share", 2) / 100.0
 		"guns_drone":  # a drone's shot goes through, as the guns' own do
 			return def.value("through", 2) / 100.0
+		"blade_echo":  # the ghost he leaves behind strikes for a part of his blow
+			return def.value("share", 2) / 100.0
 	return float(SHARES.get(id, 1.0))
 
 
@@ -451,10 +454,15 @@ func _try(root: String, id: String) -> void:
 		allies += int(_world.enemies.alive[i] == 1 and _world.enemies.sides.is_ally(i))
 	var seen := _world.events.size()
 	var all: float = crowd.reduce(func(sum: float, e: int) -> float: return sum + _lost(e), 0.0)
-	if id != root:  # the dash he was born with carries him and no more
+	if id == root or id in DUELS:  # the dash he was born with carries him and no more
+		pass
+	else:
 		_quiet("%s: does something" % id, best.lost > 0.0 or best.turned > 0 or allies > 0 or best.shielded > 0.0 or best.unseen, true)
 		_quiet("%s: is seen" % id, seen > 0, true)
 		_check_told(id)
+		_draw(id)
+	if id in DUELS:  # what they are for comes with the win: toll_star.gd
+		_quiet("%s: binds the strongest" % id, _events("vfx").any(func(v: Array) -> bool: return v[0] == "toll_grave"), true)
 		_draw(id)
 	print("       %-18s hurt %6.0f, all %6.0f  control %d  allies %d  barrier %3.0f  unseen %s  events %d" % [id, best.lost, all, best.control,
 		maxi(allies, best.turned), best.shielded, best.unseen, seen])
@@ -491,7 +499,10 @@ const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_s
 	"lev_storm", "lev_ground", "lev_wings", "lev_anchor", "def_brittle", "def_link", "def_boil", "def_rage", "def_pull", "hoard_life",
 	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "field_return", "field_mire",
 	"field_tithe", "field_limit", "field_close", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
-	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse"]
+	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse", "run_reap", "run_bell", "run_shroud",
+	"run_ambush", "run_rest", "debt_eye", "debt_pledge", "debt_respite", "debt_collector", "debt_anger"]
+## Those that do no more than the duel itself until it is won.
+const DUELS := ["duel_tourney", "duel_vassal"]
 
 
 func _strike(p: Player, e: int, amount := 20.0, type := "pure", tags: Dictionary = {}, proc := 1.0) -> Dictionary:
@@ -1076,6 +1087,108 @@ func _check_movement() -> void:
 		_quiet("%s: carries about as far as it says (%.1f of %.1f)" % [id, gone, ability.upgrade("distance", 1)],
 			absf(gone - ability.upgrade("distance", 1)) < 0.3 * ability.upgrade("distance", 1) + 0.8, true)
 		_away()
+
+
+## Toll at a run until he is a ghost, and on for so long.
+func _haunt(p: Player, seconds: float) -> void:
+	for i in roundi((2.3 + seconds) / DT):
+		_step(p, [], Vector2(0.0, -1.0), NetConst.BTN_SPRINT)
+
+
+func _try_run_reap(p: Player) -> bool:
+	_haunt(p, 0.0)
+	var e := _enemy(p, 3.0)
+	_haunt(p, -1.0)
+	return _lost(e) >= 25.0
+
+
+func _try_run_bell(p: Player) -> bool:
+	_haunt(p, 0.0)
+	var e := _enemy(p, 3.0)
+	_run(p, 0.4)
+	return _lost(e) >= 35.0 and _marks(e, "stun") > 0
+
+
+func _try_run_shroud(p: Player) -> bool:
+	var before := float(p.stats.move_speed_pct)
+	_haunt(p, 0.5)
+	var on := _hidden(p) and float(p.stats.move_speed_pct) >= before + 40.0
+	_run(p, 0.4)
+	return on and not _hidden(p) and is_equal_approx(float(p.stats.move_speed_pct), before)
+
+
+func _try_run_ambush(p: Player) -> bool:
+	_haunt(p, 0.0)
+	var e := _enemy(p, 3.0)
+	var other := _enemy(p, 3.0, 1.5)
+	_run(p, 0.8, ["toll_blade"])
+	_dealt.clear()
+	var first := _lost(e)
+	_run(p, 2.0, ["toll_blade"])
+	return first > 150.0 and is_equal_approx(first, minf(first, _lost(other))) and _lost(e) - first < 150.0
+
+
+func _try_run_rest(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	p.hp = 20.0
+	_haunt(p, 1.5)
+	return p.hp > 30.0
+
+
+## Hurts Toll and lets him strike once at whoever is before him.
+func _owed(p: Player, e: int, amount := 30.0) -> void:
+	Combat.deal(_world, {"kind": "enemy", "id": e}, _ref(p), amount, "pure", 1.0, {})
+
+
+func _try_debt_eye(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e)
+	var health := p.hp
+	_run(p, 0.6, ["toll_blade"])
+	return absf(_lost(e) - 48.0 - (Content.items.debt_eye as ItemDef).value("damage", 2)) < 0.1 and p.hp < health + 1.0
+
+
+func _try_debt_pledge(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e)
+	var health := p.hp
+	_run(p, 0.6, ["toll_blade"])
+	return p.hp > health + 5.0 and Barriers.amount(_world, _ref(p), "any") > 5.0
+
+
+func _try_debt_respite(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 500.0)
+	var left := p.hp
+	_run(p, 0.1)
+	_owed(p, e, 500.0)
+	var spared := p.alive and is_equal_approx(p.hp, left) and left < float(p.stats.max_health) * 0.3
+	_run(p, 2.5)
+	_owed(p, e, 500.0)
+	return spared and not p.alive
+
+
+func _try_debt_collector(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 60.0)
+	var health := p.hp
+	_strike(p, e, HP * 2.0)
+	_run(p, 0.1)
+	return p.hp > health + 25.0 and not p.effects.has(Effects.index_of("toll_debt"))
+
+
+func _try_debt_anger(p: Player) -> bool:
+	var before := float(p.stats.attack_speed_pct)
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 60.0)
+	_run(p, 0.5)
+	var angry := float(p.stats.attack_speed_pct)
+	_run(p, 3.5)
+	return angry >= before + 50.0 and is_equal_approx(float(p.stats.attack_speed_pct), before)
 
 
 # --- Helpers -----------------------------------------------------------------------

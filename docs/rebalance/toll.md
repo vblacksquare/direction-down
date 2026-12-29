@@ -32,6 +32,6 @@ Enemies see the ghost and go after him; Navij's variation of the sprint hides hi
 
 ## Open
 
-- The variations of a dead star: only his jump has them, so a shard always offers that one alone.
+- The variations of a dead star (`stars.md`, five for each ability) are only counted, like all of this.
 - Places for the cards worn on the body.
 - Whether he hits for about 43% of the time, which is what the advance of two legendary cards is fair at.
