@@ -221,25 +221,25 @@ mana the guns bring pays for all of them together: 254 in a minute against 255.
 ### A hero who fights hand to hand
 
 The ruler counts every second as a second of hitting. A hero with nothing but a blade spends some of them on the way to the
-enemy, so he gets an advance of one legendary card: **18 units are taken off his sum**, and he may be worth that much more.
-At a reach of 25 m by the chain it is fair if he hits for about 63% of the time; two cards would be fair at 43%. That share
-is a guess and has to be looked at in play. The advance is for a hero whose main attack is a melee one, and it is lost with
+enemy, so he gets an advance of two legendary cards: **36 units are taken off his sum**, and he may be worth that much more.
+It is the author's decision of 29 December 2026: fair if he hits for about 43% of the time (one card would be fair at 63%).
+That share is a guess and has to be looked at in play. The advance is for a hero whose main attack is a melee one, and it is lost with
 a strong ranged attack.
 
 The revenant ([rebalance/revenant.md](rebalance/revenant.md)):
 
 | Revenant | How it is counted | Value |
 |---|---|---|
-| Sword, 4.5 m and 5.5 m | 30, 30 and 50 in 2.6 s, 2540 DPM: 16.9 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both 30.5; half a second without harm in every round 1.8 | 32.3 |
+| Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 2.6 s, 4060 DPM: 27.1 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both 48.8; half a second without harm in every round 1.8 | 50.6 |
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | no such card | 9 |
 | Debt | no such card | 9 |
 | Duel, 2 a minute | no such card; what the wins add is counted as it comes, 0.1 for each | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
-| **Sum** | | **85.3** |
-| Advance for the melee | | **-18** |
-| **All** | | **67.3** |
+| **Sum** | | **103.6** |
+| Advance for the melee | | **-36** |
+| **All** | | **67.6** |
 
 ## 8. The number the player sees
 

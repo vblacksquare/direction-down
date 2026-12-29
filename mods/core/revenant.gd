@@ -14,7 +14,7 @@ const SOUL := Color(0.72, 0.86, 0.80)
 
 ## The blows of the combo in their order: two cuts and the wide one.
 enum Blow { CUT, BACK, WIDE }
-const DAMAGE := [30.0, 30.0, 50.0]
+const DAMAGE := [48.0, 48.0, 80.0]
 const REACH := [4.5, 4.5, 5.5]
 ## Half the angle each reaches, degrees.
 const ANGLE := [60.0, 60.0, 90.0]
@@ -65,10 +65,10 @@ const DUEL_COOLDOWN := 30.0
 ## minute, over the 69 blows he deals in one.
 const DUEL_PRIZE := 0.2
 
-## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of one
-## legendary card: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"revenant_blade": 32.3, "revenant_chain": 9.0, "revenant_run": 12.6, "revenant_debt": 9.0, "revenant_duel": 9.0}
-const MELEE_ADVANCE := 18.0
+## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
+## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
+const POWER := {"revenant_blade": 50.6, "revenant_chain": 9.0, "revenant_run": 12.6, "revenant_debt": 9.0, "revenant_duel": 9.0}
+const MELEE_ADVANCE := 36.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
 const BLADE_LEVELS := {"damage": [DAMAGE[Blow.CUT], 1.5], "wide_damage": [DAMAGE[Blow.WIDE], 2.5], "reach": [REACH[Blow.CUT], 0.1, "UNIT_METRES", 6.0]}

@@ -78,7 +78,7 @@ func _check_combo() -> void:
 			dealt.append(snappedf((hp - _world.enemies.hp[slot]) / _armor(slot), 0.1))
 			at.append(steps * DT)
 			hp = _world.enemies.hp[slot]
-	_check("two cuts and the wide blow, over and over", dealt, [30.0, 30.0, 50.0, 30.0, 30.0, 50.0, 30.0] as Array[float])
+	_check("two cuts and the wide blow, over and over", dealt, [48.0, 48.0, 80.0, 48.0, 48.0, 80.0, 48.0] as Array[float])
 	if at.size() == 7:
 		_check_near("a round takes 2.6 s", at[3] - at[0], 2.6, 0.08)
 
@@ -309,12 +309,12 @@ func _check_duel() -> void:
 	var hp: float = _world.enemies.hp[weak]
 	_world.enemies.pos[weak] = p.position + Vector3(0.0, 0.0, -3.0)
 	_blow(p)
-	_check_near("ten wins are two damage a blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 32.0, 0.15)
+	_check_near("ten wins are two damage a blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 50.0, 0.15)
 	_run(p, 2.0)
 	p.stats["damage_pct"] = 100.0
 	hp = _world.enemies.hp[weak]
 	_blow(p)
-	_check_near("... which cards multiply with the rest of the blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 64.0, 0.3)
+	_check_near("... which cards multiply with the rest of the blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 100.0, 0.3)
 	_world_tick()
 	_run(p, 0.1)
 	_check("the duel is over", p.effects.has(Effects.index_of("revenant_duel")), false)

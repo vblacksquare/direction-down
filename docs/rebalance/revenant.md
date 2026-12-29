@@ -7,7 +7,7 @@ The first hero who fights hand to hand (`mods/core/revenant.gd`). A prototype: t
 
 | | |
 |---|---|
-| Sword, left button | Two cuts of 30 before him (4.5 m, 60 degrees to either side), 0.7 s each. If one has met somebody the third is the wide blow: 50 to everybody in the half circle of 5.5 m, 1.2 s, and nothing hurts him for the first 0.5 s of it. Swinging at the air never brings it. After 1.6 s without a blow the combo begins anew |
+| Sword, left button | Two cuts of 48 before him (4.5 m, 60 degrees to either side), 0.7 s each. If one has met somebody the third is the wide blow: 80 to everybody in the half circle of 5.5 m, 1.2 s, and nothing hurts him for the first 0.5 s of it. Swinging at the air never brings it. After 1.6 s without a blow the combo begins anew |
 | Chain, right button | 25 m, 10 damage, 10 mana, every 5 s. A light enemy flies to him, one in the air too; to a heavy one, an elite or a boss he flies himself, at 32 m/s |
 | Ghost run | After 2 s of running nothing hurts him for up to 4 s. A stop, a blow, the chain or a chest ends it. The next one 6 s later; every blow that meets somebody takes 1 s off. Out of the run the wide blow comes at once |
 | Debt | Half of the damage he takes is owed to him for 3 s; a blow that meets somebody brings back up to 10% of his full health of it |
@@ -26,4 +26,4 @@ Enemies see the ghost and go after him; Navij's variation of the sprint hides hi
 
 - The variations of a dead star: only his jump has them, so a shard always offers that one alone.
 - Places for the cards worn on the body.
-- Whether 63% of the time in reach is right, and so the advance.
+- Whether he hits for about 43% of the time, which is what the advance of two legendary cards is fair at.
