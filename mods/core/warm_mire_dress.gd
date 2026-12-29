@@ -4,16 +4,22 @@ extends RefCounted
 ## land (warm_mire_land.gd) holds who walks there.
 
 const Land := preload("warm_mire_land.gd")
+const WATER := preload("warm_mire_water.gdshader")
 
 ## Everything is kept in squares of this side, metres, so that what is far off is not drawn.
 const CHUNK := 48.0
-const REED_STEP := 1.9
+const REED_STEP := 2.2
 const REED_SEEN := 120.0
 const STEAM_STEP := 11.0
 const STEAM_SEEN := 130.0
 const BUBBLE_STEP := 5.5
 const BUBBLE_SEEN := 45.0
 const SLAB_SEEN := 150.0
+const PAD_STEP := 2.6
+const PAD_SEEN := 80.0
+## The stones of the old quay under the landing lie this far apart, and reach this far from its middle.
+const QUAY_STEP := 3.3
+const QUAY_REACH := 21.0
 const ROCK := "res://mods/core/level/warm_mire/textures/rock_albedo.png"
 
 const STEAM_SHADER := "
@@ -116,27 +122,213 @@ static func dress(ctx: Dictionary) -> void:
 	var sun: Variant = ctx.get("sun")
 	if sun is DirectionalLight3D:
 		(sun as DirectionalLight3D).light_specular = 0.06
+	# The planet's own water: warm and shallow, with the sky lying in it (warm_mire_water.gdshader).
+	if ctx.materials.get("water") != null:
+		var water := ShaderMaterial.new()
+		water.shader = WATER
+		ctx.materials.water = water
 	var run_seed: int = level.layout.get_meta("mire").seed
 	var root := Node3D.new()
 	root.name = "MireDress"
 	level.add_child(root)
-	_slabs(root, level.layout.get_meta("mire").slabs)
+	# The dark wet stone of the bog, not the pale stone of the structures.
+	_slabs(root, level.layout.get_meta("mire").slabs, Color(0.62, 0.58, 0.45))
+	_quay(root, level, run_seed)
 	_reeds(root, level, run_seed)
+	_pads(root, level, run_seed)
+	_vents(root, level, run_seed)
 	_steam(root, level, run_seed)
 	_bubbles(root, level, run_seed)
 
 
-## The crossings the ancients laid and the bog took: one batch for each of the three stones in every square.
-static func _slabs(root: Node3D, slabs: Array) -> void:
-	# The dark wet stone of the bog, not the pale stone of the structures.
+## What is left of the quay the landing comes down on: heaved stones, each broken its own way, half grown over, thick
+## in the middle and lost towards the edges. All one mesh, made anew for every world. Looks alone.
+static func _quay(root: Node3D, level: Level, run_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "quay"])
+	var centre := level.spawn_rect.get_center()
+	var turned := rng.randf_range(-0.5, 0.5)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := ceili(QUAY_REACH / QUAY_STEP)
+	for j in range(-steps, steps + 1):
+		for i in range(-steps, steps + 1):
+			var spot := Vector2(i + 0.5 * (j % 2), j).rotated(turned) * QUAY_STEP
+			spot += Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
+			var gone := rng.randf() < smoothstep(0.35, 1.0, spot.length() / QUAY_REACH) + 0.1
+			var at := centre + spot
+			# A slab of its own size, now and then heaved up at a slant, and the bits that broke off it.
+			var reach := rng.randf_range(0.6, 1.75)
+			var slant := 0.06 if rng.randf() < 0.18 else 0.025
+			var bits := rng.randi_range(0, 3)
+			var moss := rng.randf()
+			var tone := Color.WHITE * rng.randf_range(0.68, 1.18)
+			for n in bits + 1:
+				var size := reach if n == 0 else reach * rng.randf_range(0.16, 0.36)
+				var from := at if n == 0 else at + Vector2.from_angle(rng.randf() * TAU) * (reach + size + rng.randf() * 0.5)
+				_broken(tool, level, rng, from, size, slant, tone, moss, gone)
+	var stone := _rock(Color(1.42, 1.44, 1.24))
+	stone.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quay := MeshInstance3D.new()
+	quay.name = "Quay"
+	quay.mesh = tool.commit()
+	quay.material_override = stone
+	quay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quay.visibility_range_end = SLAB_SEEN
+	root.add_child(quay)
+
+
+## A broken stone at `at`: a ragged ring, longer one way, with a bite out of it here and there. What is gone draws
+## the same numbers and lays nothing.
+static func _broken(tool: SurfaceTool, level: Level, rng: RandomNumberGenerator, at: Vector2, reach: float,
+		slant: float, tone: Color, moss: float, gone: bool) -> void:
+	var corners := rng.randi_range(7, 11)
+	var long := Vector2(rng.randf_range(0.8, 1.35), rng.randf_range(0.5, 1.0))
+	var turn := rng.randf() * TAU
+	var ring := PackedVector2Array()
+	for k in corners:
+		var angle := TAU * (k + rng.randf_range(-0.45, 0.45)) / corners
+		var far := rng.randf_range(0.45, 0.65) if rng.randf() < 0.16 else rng.randf_range(0.78, 1.18)
+		ring.append((Vector2.from_angle(angle) * reach * far * long).rotated(turn))
+	var tilt := Vector2(rng.randf_range(-slant, slant), rng.randf_range(-slant, slant))
+	# Some stand proud of the ground, others are all but swallowed by it.
+	var high := rng.randf_range(-0.02, 0.08) + tilt.length() * reach * 0.2
+	var shades: Array[Color] = []
+	for k in corners + 1:
+		var grown := rng.randf() < moss * 0.55
+		shades.append(tone * Color(0.6, 0.76, 0.45) if grown else tone * rng.randf_range(0.85, 1.1))
+	var y := level.layout.terrain_at(at.x, at.y)
+	if not gone and absf(y) < 0.15:
+		_stone(tool, Vector3(at.x, y + high, at.y), ring, tilt, shades)
+
+
+## One stone of the quay: a flat top, a worn edge that catches the light, and a side down into the ground.
+static func _stone(tool: SurfaceTool, middle: Vector3, ring: PackedVector2Array, tilt: Vector2,
+		shades: Array[Color]) -> void:
+	var corner := func(k: int, wide: float, drop: float) -> Vector3:
+		var p := ring[k % ring.size()] * wide
+		return middle + Vector3(p.x, p.x * tilt.x + p.y * tilt.y - drop, p.y)
+	var face := func(points: Array, colors: Array, normal: Vector3) -> void:
+		for n in points.size():
+			tool.set_color(colors[n])
+			tool.set_normal(normal)
+			tool.add_vertex(points[n])
+	var up := Vector3(-tilt.x, 1.0, -tilt.y).normalized()
+	var heart: Color = shades[ring.size()]
+	for k in ring.size():
+		var a: Color = shades[k]
+		var b: Color = shades[(k + 1) % ring.size()]
+		var out := Vector3(ring[k].x + ring[(k + 1) % ring.size()].x, 0.0, ring[k].y + ring[(k + 1) % ring.size()].y)
+		out = out.normalized()
+		var lip_a: Vector3 = corner.call(k, 0.86, 0.0)
+		var lip_b: Vector3 = corner.call(k + 1, 0.86, 0.0)
+		var edge_a: Vector3 = corner.call(k, 1.0, 0.06)
+		var edge_b: Vector3 = corner.call(k + 1, 1.0, 0.06)
+		var foot_a: Vector3 = corner.call(k, 1.04, 0.6)
+		var foot_b: Vector3 = corner.call(k + 1, 1.04, 0.6)
+		face.call([middle, lip_a, lip_b], [heart, a, b], up)
+		var worn := (up + out * 0.6).normalized()
+		face.call([lip_a, edge_a, edge_b, lip_a, edge_b, lip_b], [a, a * 1.18, b * 1.18, a, b * 1.18, b], worn)
+		face.call([edge_a, foot_a, foot_b, edge_a, foot_b, edge_b], [a * 0.7, a * 0.45, b * 0.45, a * 0.7, b * 0.45, b * 0.7],
+			out)
+
+
+## Leaves lying on the water by the banks, in rafts.
+static func _pads(root: Node3D, level: Level, run_seed: int) -> void:
+	var layout := level.layout
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "pads"])
+	var chunks := {}
+	var half := level.map_half
+	var z := -half
+	while z < half:
+		var x := -half
+		while x < half:
+			var at := Vector2(x + rng.randf_range(-1.2, 1.2), z + rng.randf_range(-1.2, 1.2))
+			var turn := rng.randf() * TAU
+			var size := rng.randf_range(0.55, 1.35)
+			var shade := rng.randf_range(0.7, 1.15)
+			x += PAD_STEP
+			var y := layout.terrain_at(at.x, at.y)
+			if y > Land.LEVEL - 0.07 or y < Land.LEVEL - 0.5 \
+					or LevelNoise.fbm(at.x, at.y, 13.0, 2, run_seed + 99) < 0.57:
+				continue
+			# Over the drawn water (water.gdshader lifts its sheet by 8 cm).
+			var basis := Basis(Vector3.UP, turn).scaled(Vector3(size, 1.0, size))
+			_keep(chunks, at, Transform3D(basis, Vector3(at.x, Land.LEVEL + 0.09, at.y)), Color(shade, shade, shade))
+		z += PAD_STEP
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	material.metallic_specular = 0.15
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_plant(root, chunks, _pad_mesh(), material, PAD_SEEN)
+
+
+## A few round leaves, each with its notch, one of them turned up at the rim.
+static func _pad_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for leaf in 5:
+		var around := TAU * leaf / 5.0 + rng.randf_range(-0.4, 0.4)
+		var at := Vector3(cos(around), 0.0, sin(around)) * (rng.randf_range(0.3, 1.0) if leaf > 0 else 0.0)
+		at.y = leaf * 0.004
+		var radius := rng.randf_range(0.2, 0.46)
+		var notch := rng.randf() * TAU
+		var tone := Color(0.13, 0.19, 0.12).lerp(Color(0.22, 0.23, 0.13), rng.randf())
+		var up := 0.09 if leaf == 2 else 0.012
+		for k in 8:
+			var a := notch + 0.3 + (TAU - 0.6) * k / 8.0
+			var b := notch + 0.3 + (TAU - 0.6) * (k + 1) / 8.0
+			for corner: Array in [[at, tone * 0.75], [at + Vector3(cos(b) * radius, up, sin(b) * radius), tone],
+					[at + Vector3(cos(a) * radius, up, sin(a) * radius), tone]]:
+				tool.set_color(Color(corner[1], 1.0))
+				tool.set_normal(Vector3.UP)
+				tool.add_vertex(corner[0])
+	return tool.commit()
+
+
+## Where the warm breath comes up: every mud cone smokes from its mouth.
+static func _vents(root: Node3D, level: Level, run_seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([run_seed, "vents"])
+	var chunks := {}
+	for pl: Dictionary in level.layout.placements:
+		if not str(pl.id).begins_with("wm_land_cone"):
+			continue
+		var at := Vector2(pl.center.x, pl.center.z)
+		var mouth := level.layout.terrain_at(at.x, at.y)
+		for n in 3:
+			var wide := 3.0 + 2.6 * n + rng.randf_range(-0.5, 0.5)
+			var high := 2.6 + 1.6 * n
+			var drift := Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7)) * n
+			var basis := Basis.from_scale(Vector3(wide, high, 1.0))
+			_keep(chunks, at + drift, Transform3D(basis, Vector3(at.x + drift.x, mouth + 1.4 + 2.2 * n, at.y + drift.y)),
+				Color.WHITE)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var material := _material(STEAM_SHADER)
+	material.set_shader_parameter("strength", 0.6)
+	_plant(root, chunks, quad, material, STEAM_SEEN)
+
+
+static func _rock(tone: Color) -> StandardMaterial3D:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_texture = ModFiles.texture(ROCK)
-	stone.albedo_color = Color(0.62, 0.58, 0.45)
+	stone.albedo_color = tone
 	stone.vertex_color_use_as_albedo = true
 	stone.roughness = 0.96
 	stone.uv1_triplanar = true
 	stone.uv1_world_triplanar = true
 	stone.uv1_scale = Vector3.ONE * 0.22
+	return stone
+
+
+## The crossings the ancients laid and the bog took: one batch for each of the three stones in every square.
+static func _slabs(root: Node3D, slabs: Array, tone: Color) -> void:
+	var stone := _rock(tone)
 	for which: int in Land.SLABS.size():
 		var scene := ModFiles.scene(Land.SLAB_DIR + Land.SLABS[which] + ".glb")
 		if scene == null:
@@ -189,38 +381,58 @@ static func _reeds(root: Node3D, level: Level, run_seed: int) -> void:
 	_plant(root, chunks, _reed_mesh(), material, REED_SEEN)
 
 
-## A clump: thin blades leaning every way, a few of them with a brown head.
+## A tussock: fine blades that rise from one root and arch over, and a few stiff stalks with a head.
 static func _reed_mesh() -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5151
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for n in 16:
-		var spot := Vector3(rng.randf_range(-0.55, 0.55), 0.0, rng.randf_range(-0.55, 0.55))
-		var height := rng.randf_range(0.9, 2.1)
-		var lean := Vector3(rng.randf_range(-0.3, 0.3), 0.0, rng.randf_range(-0.3, 0.3))
-		var side := Vector3(1.0, 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU) * 0.035
-		var foot := Color(0.045, 0.035, 0.012)
-		var tip := Color(0.46, 0.35, 0.13) if n % 3 else Color(0.33, 0.31, 0.11)
-		var mid := spot + lean * 0.35 + Vector3(0.0, height * 0.6, 0.0)
-		var top := spot + lean + Vector3(0.0, height, 0.0)
-		var half_tone := foot.lerp(tip, 0.6)
-		for corner: Array in [[spot - side, foot], [spot + side, foot], [mid + side * 0.6, half_tone],
-				[spot - side, foot], [mid + side * 0.6, half_tone], [mid - side * 0.6, half_tone],
-				[mid - side * 0.6, half_tone], [mid + side * 0.6, half_tone], [top, tip]]:
+	var foot := Color(0.05, 0.055, 0.035)
+	for n in 30:
+		var around := rng.randf() * TAU
+		var out := Vector3(cos(around), 0.0, sin(around))
+		var spot := out * rng.randf_range(0.0, 0.32)
+		var height := rng.randf_range(0.55, 1.7)
+		var reach := rng.randf_range(0.18, 0.8)
+		var side := out.cross(Vector3.UP).rotated(Vector3.UP, rng.randf_range(-0.9, 0.9))
+		# Pale straw and grey-green, the two of the bog.
+		var tip := Color(0.32, 0.29, 0.18) if n % 3 else Color(0.19, 0.25, 0.19)
+		tip *= rng.randf_range(0.8, 1.15)
+		tip.a = 1.0
+		# Up and then over: each blade is bent by its own weight, the longest the most.
+		var at: Array[Vector3] = [spot,
+			spot + out * reach * 0.18 + Vector3(0.0, height * 0.58, 0.0),
+			spot + out * reach * 0.55 + Vector3(0.0, height * 0.93, 0.0),
+			spot + out * reach + Vector3(0.0, height * (0.98 - reach * 0.42), 0.0)]
+		var tone: Array[Color] = [foot, foot.lerp(tip, 0.55), foot.lerp(tip, 0.85), tip]
+		var wide: Array[float] = [0.022, 0.019, 0.012, 0.0]
+		for i in 3:
+			var corners: Array = [[at[i] - side * wide[i], tone[i]], [at[i] + side * wide[i], tone[i]],
+				[at[i + 1] + side * wide[i + 1], tone[i + 1]]]
+			if i < 2:
+				corners.append_array([[at[i] - side * wide[i], tone[i]], [at[i + 1] + side * wide[i + 1], tone[i + 1]],
+					[at[i + 1] - side * wide[i + 1], tone[i + 1]]])
+			for corner: Array in corners:
+				tool.set_color(corner[1])
+				tool.add_vertex(corner[0])
+	for n in 2:
+		# A bulrush: a thin stalk, nearly straight, and a short dark spindle near its top.
+		var spot := Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2))
+		var lean := Vector3(rng.randf_range(-0.22, 0.22), 0.0, rng.randf_range(-0.22, 0.22))
+		var top := spot + lean + Vector3(0.0, rng.randf_range(1.5, 2.0), 0.0)
+		var side := Vector3(0.011, 0.0, 0.0).rotated(Vector3.UP, rng.randf() * TAU)
+		for corner: Array in [[spot - side, foot], [spot + side, foot], [top, Color(0.23, 0.24, 0.16)]]:
 			tool.set_color(corner[1])
 			tool.add_vertex(corner[0])
-		if n % 5 == 0:
-			# The head of a bulrush: a short dark spindle just under the tip.
-			var under := spot + lean * 0.76 + Vector3(0.0, height * 0.78, 0.0)
-			var over := spot + lean * 0.95 + Vector3(0.0, height * 0.99, 0.0)
-			var middle := under.lerp(over, 0.5)
-			for k in 3:
-				var a := Vector3(0.036, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
-				var b := Vector3(0.036, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
-				for point: Vector3 in [under, middle + a, middle + b, middle + a, over, middle + b]:
-					tool.set_color(Color(0.07, 0.035, 0.012))
-					tool.add_vertex(point)
+		var under := spot.lerp(top, 0.78)
+		var over := spot.lerp(top, 0.94)
+		var middle := under.lerp(over, 0.5)
+		for k in 3:
+			var a := Vector3(0.03, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 3.0)
+			var b := Vector3(0.03, 0.0, 0.0).rotated(Vector3.UP, TAU * (k + 1) / 3.0)
+			for point: Vector3 in [under, middle + a, middle + b, middle + a, over, middle + b]:
+				tool.set_color(Color(0.085, 0.055, 0.032))
+				tool.add_vertex(point)
 	return tool.commit()
 
 

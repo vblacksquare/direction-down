@@ -53,6 +53,42 @@
         2,
         2
       ]
+    },
+    {
+      "file": "ribs_far.glb",
+      "min_distance": 700,
+      "max_distance": 1500,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "arches_far.glb",
+      "min_distance": 1000,
+      "max_distance": 2200,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "stilts_far.glb",
+      "min_distance": 800,
+      "max_distance": 1800,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "head_far.glb",
+      "min_distance": 1400,
+      "max_distance": 2600,
+      "count": [
+        1,
+        1
+      ]
     }
   ]
 }
