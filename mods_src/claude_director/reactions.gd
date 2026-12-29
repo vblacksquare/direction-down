@@ -80,9 +80,11 @@ func happened(event: String, facts: Dictionary) -> void:
 
 
 func step(delta: float) -> void:
+	var late := false
 	for one: Array in _due:
-		if one[1].any(func(s: Dictionary) -> bool: return s.tool == "command"):
-			# It may end the run or change the level: not in the middle of a tick.
+		# A command may end the run or change the level: not in the middle of a tick. What comes after it waits too.
+		late = late or one[1].any(func(s: Dictionary) -> bool: return s.tool == "command")
+		if late:
 			_do.call_deferred(one[0], one[1], one[2])
 		else:
 			_do(one[0], one[1], one[2])

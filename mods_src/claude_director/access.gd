@@ -93,7 +93,7 @@ static func _me(world: World, player: Variant) -> Player:
 	if player != null:
 		return world.players.get(int(player)) if player is int or player is float else null
 	var host: Player = world.players.get(world.host_peer())
-	return world.players.values()[0] if host == null and world.players.size() == 1 else host
+	return world.players.values()[0] if world.host_peer() == 0 and world.players.size() == 1 else host
 
 
 static func _is_host_meant(def: CommandDef, line: String, world: World, me: Player) -> bool:

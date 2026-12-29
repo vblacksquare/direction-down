@@ -942,6 +942,12 @@ func _check_command_reactions(p: Player) -> void:
 	_check("one step after the other", _world.enemies.hostile_count(), 5)
 	_check("... and what failed in it is told", "nonsense: no such command" in str(_ask("look").since_last_look.events), true)
 	_world.enemies.clear()
+	for one: Array in [["first", "command", {"line": "killall"}], ["second", "place", {"what": "enemy", "id": "spider", "count": 5, "at": [9, 9]}]]:
+		_mod.reactions._due.append([one[0], [{"tool": one[1], "with": one[2]}], 0])
+	_mod.reactions.step(0.2)
+	await get_tree().process_frame
+	_check("one reaction after the other", _world.enemies.hostile_count(), 5)
+	_world.enemies.clear()
 
 
 ## A command meant for the host is not carried out on somebody else.
@@ -952,6 +958,9 @@ func _check_no_stand_in(p: Player, other: Player) -> void:
 	_check("me is the host, a fallen one too", [p.gold, other.gold], [77.0, 1.0])
 	_ask("command", {"line": "revive"})
 	_check("... who can be brought back", p.alive, true)
+	_world.players.erase(1)
+	_check("... and nobody else while the host still loads", [_ask("command", {"line": "gold 77"}).has("error"), other.gold], [true, 1.0])
+	_world.players = {1: p, 2: other}
 	_world.lobby.members[1].host = false
 	_check("no host among several: me is nobody", _ask("command", {"line": "gold 88"}).has("error"), true)
 	_check("... all is all", _ask("command", {"line": "gold 88 all"}).has("results"), true)
