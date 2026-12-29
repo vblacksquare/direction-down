@@ -514,14 +514,15 @@ func _build_chunk_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
+			var across := not v.is_empty() and LevelTerrain.saws(t, k, n)
 			# Ground deep in the rock of the vault is not drawn.
-			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + (n if across else n + 1)):
 				indices[f] = a
 				indices[f + 1] = b
-				indices[f + 2] = e
+				indices[f + 2] = c if across else e
 				f += 3
-			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-				indices[f] = a
+			if v.is_empty() or not LevelTerrain.buried(t, v, k + (1 if across else 0), k + n + 1, k + n):
+				indices[f] = b if across else a
 				indices[f + 1] = e
 				indices[f + 2] = c
 				f += 3
@@ -572,12 +573,16 @@ func _build_vault_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
-			if v[k] + v[k + 1] + v[k + n + 1] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+			var across := v[k] + v[k + 1] + v[k + n] + v[k + n + 1] < INF and LevelTerrain.saws(v, k, n)
+			var third := n if across else n + 1
+			if v[k] + v[k + 1] + v[k + third] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + third):
 				indices.append(a)
-				indices.append(e)
+				indices.append(c if across else e)
 				indices.append(b)
-			if v[k] + v[k + n + 1] + v[k + n] < INF and not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-				indices.append(a)
+			var first := 1 if across else 0
+			if v[k + first] + v[k + n + 1] + v[k + n] < INF \
+					and not LevelTerrain.buried(t, v, k + first, k + n + 1, k + n):
+				indices.append(b if across else a)
 				indices.append(c)
 				indices.append(e)
 	_chunks[idx] = [verts, normals, cols, indices]

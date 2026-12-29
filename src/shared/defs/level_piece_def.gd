@@ -30,6 +30,9 @@ const TAG_SCENE := "scene"
 ## A vista: a composition of two blocks by two, one big subject seen from far off (a dead grove, a broken gate, a
 ## ridge). Placed as scenes are, before them, the first four round the arrival (`vista_count`).
 const TAG_VISTA := "vista"
+## Loose small things that stop nobody (grass, gravel, worn flags): the model is laid over the ground it stands on
+## vertex by vertex (LevelDrape), so that a cluster metres across is nowhere under an uneven floor. No boxes.
+const TAG_DRAPE := "drape"
 ## The bottom of a pond is at most this far below its surface.
 const MAX_WADE := 1.5
 
