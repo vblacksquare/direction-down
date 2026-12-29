@@ -243,10 +243,11 @@ func _check_hoard() -> void:
 		Combat.deal(_world, _ref(p), body, 50.0, "blood" if how[1] == "beam" else "magical", 0.0, tags)
 		_check("%s kills" % how[1], _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	# One and a half for each.
-	_check("four of the ten died with both", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [6, 6.0])
+	# One for each.
+	_check("four of the ten died with both", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [4, 4.0])
 	_check("it is seen flying to her", _drawn("ruda_hoard").size(), 4)
-	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [6.0])
+	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [4.0])
+	_world.give_item(p, "ruda_hoard", 4)  # one and a half a kill
 	_check("her icon counts them", Content.items["ruda_hoard"].counts, "ruda_hoarded")
 	# Burning itself, not only the tags of it.
 	var slot := _enemy(p, 8.0)
@@ -259,7 +260,13 @@ func _check_hoard() -> void:
 			_world.enemies._step_effects(slot, DT)
 	_check("it burns to death", _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	_check("and that counts too, its half kept for the next", int(p.items.get("ruda_hoarded", 0)), 7)
+	_check("and that counts too, the half of it kept for the next", int(p.items.get("ruda_hoarded", 0)), 5)
+	slot = _enemy(p, 8.0)
+	Effects.apply(_world, _ref(p), {"kind": "enemy", "id": slot}, "defiled", -1.0, 1.0, 1, "test")
+	_world.enemies.hp[slot] = 1.0
+	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": slot}, 50.0, "magical", 0.0, {"source": "ruda_fire"})
+	_run(p, Ruda.HOARD_EVERY + 0.1)
+	_check("... and given with it", int(p.items.get("ruda_hoarded", 0)), 7)
 	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 7)
 
 

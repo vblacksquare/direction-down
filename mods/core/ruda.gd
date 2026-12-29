@@ -76,7 +76,7 @@ const BOUND_BY := "core:ruda_defiled"
 
 ## Full mana for every enemy she kills that is defiled and burns. Handed out together this often, seconds: a horde dies at once; of so
 ## many of them the blood is seen flying to her.
-const HOARD := 1.5
+const HOARD := 1.0
 const HOARD_EVERY := 1.0
 const HOARD_SEEN := 6
 ## What a kill the hoard counts gives besides, from nothing: health, and mana back.
@@ -137,7 +137,7 @@ const HOARD_LEVELS := [HOARD, 0.125]
 ## What each of her own is worth at its first level (ItemDef.power), and her body (CharacterDef.power):
 ## docs/balance-units.md, section 7.
 const POWER := {"ruda_fire": 8.2, "ruda_beam": 9.7, "ruda_levitation": 9.0, "ruda_defilement": 8.7,
-	"ruda_hoard": 0.6, "ruda_field": 9.0, "ruda_sea": 8.0}
+	"ruda_hoard": 0.4, "ruda_field": 9.0, "ruda_sea": 8.0}
 const BODY_POWER := 13.5
 ## What each further copy of the levitation adds. Her speed has to have an end: this much over the first copy, m/s.
 const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.25, "move_speed": 0.35, "flight_climb": 0.0, "armor": 2.0,
