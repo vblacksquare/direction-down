@@ -16,6 +16,8 @@ const CHUNK := 64.0
 const TILE := Vector2(5.5, 9.0)
 
 var planet := ""
+## The height of what is solid at (x, z), for the skin of the roots.
+var _solid := Callable()
 var _ball: Array = []
 var _bark: ShaderMaterial
 var _vein: ShaderMaterial
@@ -44,6 +46,7 @@ func take(ctx: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "Roots"
 	level.add_child(root)
+	_solid = level.layout.terrain_at
 	var grown := _grow_roots(plan)
 	var wood: _Skins = grown[0]
 	var leaves: Dictionary = grown[1]
@@ -357,7 +360,7 @@ func _draw_root(into: _Skins, leaves: Dictionary, plan: Dictionary, root: Dictio
 	var sides := clampi(int(thick * 2.6) + 6, 8, 24 if pillar else 18)
 	var floor_of := func(at: Vector3) -> float:
 		return RootsPlan.floor_at(plan, pts[0].x, pts[0].y) if pillar else RootsPlan.floor_at(plan, at.x, at.z)
-	_tube(into, spine, radii, sides, salt, glow, floor_of, 0.25 if pillar else 0.0)
+	_tube(into, spine, radii, sides, salt, glow, floor_of, 0.12 if pillar else 0.0, _solid)
 	if pillar:
 		_draw_limbs(into, leaves, spine, radii, salt, floor_of)
 		_draw_crown(leaves, spine[spine.size() - 1], radii[0], salt)
@@ -499,7 +502,7 @@ func _card(into: _Skins, middle: Vector3, half_u: Vector3, half_v: Vector3, colo
 
 ## A tube along `spine`, ridged and knotted, closed at both ends. `flare` widens its foot into buttresses.
 func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, sides: int, salt: int, glow: float,
-		floor_of: Callable, flare: float) -> void:
+		floor_of: Callable, flare: float, solid: Callable = Callable()) -> void:
 	var rings := spine.size()
 	var phase := float(salt % 1000) * 0.0101
 	var twist := (0.06 + 0.05 * float(salt % 7) / 7.0) * (1.0 if salt % 2 == 0 else -1.0)
@@ -531,18 +534,19 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 				+ (LevelNoise.value(s * 0.23, j * 0.77 + phase, 41) - 0.5) * 0.14 \
 				+ (LevelNoise.value(s * 0.09, phase, 43) - 0.5) * 0.12
 			var dir := side * cos(a) + up * sin(a)
-			# Where a thick one lies on the ground it swells a little, so the ground under it never shows past its skin.
-			if dir.y < 0.35 and radii[i] > 1.4 and spine[i].y - radii[i] - low < 1.2:
-				# Flared at its foot, over the steps of the ground beneath, which run past it.
-				k = maxf(k, 1.08 + 0.2 * clampf((0.35 - dir.y) / 0.55, 0.0, 1.0))
-			elif dir.y >= 0.35:
+			if dir.y >= 0.35:
 				# Never inside what is walked on along its back.
 				k = maxf(k, 0.985)
+			elif dir.y < -0.5 and spine[i].y - radii[i] - low > 0.8:
+				# The belly of an arch hangs no lower than it is solid.
+				k = minf(k, 1.0)
 			var p := spine[i] + dir * radii[i] * k
 			if flare > 0.0:
 				var foot := 1.0 - LevelNoise.smooth(0.0, 13.0, p.y - low)
 				var root_at := spine[i] + dir * radii[i] * flare * foot * maxf(sin(a * 5.0 + phase), 0.0) * 1.6
 				p += root_at - spine[i]
+			if solid.is_valid() and dir.y < 0.35:
+				p = _to_solid(p, Vector2(dir.x, dir.z), Vector2(along.x, along.z), low, radii[i], flare > 0.0, solid)
 			ring.append(p)
 		grid.append(ring)
 	var chunk := 8
@@ -571,6 +575,39 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 				mesh.quad(a, a + 1, b + 1, b, spine[from + i])
 	_cap(into, grid[0], spine[0], spine[0] - spine[1], glow, tone)
 	_cap(into, grid[rings - 1], spine[rings - 1], spine[rings - 1] - spine[rings - 2], glow, tone)
+
+
+## Where a root stands on the ground its skin is put where the solid ends at that height, so that what is seen is what is
+## walked into, and no step of the ground stands out of the wood. `outward` and `along` are flat directions.
+func _to_solid(p: Vector3, outward: Vector2, along: Vector2, low: float, radius: float, pillar: bool,
+		solid: Callable) -> Vector3:
+	var height := p.y - low
+	if height < 0.2 or height > (11.0 if pillar else 4.5) or outward.length_squared() < 0.12:
+		return p
+	var out := outward.normalized()
+	# A pillar is walled 8 m up: its skin covers the top of that wall.
+	var want := low + minf(height, 7.9) - 0.12
+	var reach := -INF
+	var ahead := along.normalized() * 0.5
+	var at := Vector2(p.x, p.z)
+	var most := radius * 0.6 + 1.0 if pillar else 1.4
+	var least := -minf(radius * 0.7, 3.0)
+	for shift: Vector2 in [Vector2.ZERO, ahead, -ahead]:
+		var t := 0.0
+		if float(solid.call(at.x + shift.x, at.y + shift.y)) >= want:
+			while t + 0.3 <= most \
+					and float(solid.call(at.x + shift.x + out.x * (t + 0.3), at.y + shift.y + out.y * (t + 0.3))) >= want:
+				t += 0.3
+		else:
+			t = -0.3
+			while t >= least and float(solid.call(at.x + shift.x + out.x * t, at.y + shift.y + out.y * t)) < want:
+				t -= 0.3
+			if t < least:
+				continue
+		reach = maxf(reach, t)
+	if reach == -INF:
+		return p
+	return p + Vector3(out.x, 0.0, out.y) * (reach + 0.15)
 
 
 ## The blunt end of a root: a cone from its last ring.
