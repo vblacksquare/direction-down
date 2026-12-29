@@ -63,6 +63,8 @@ func _run() -> void:
 	_port = Net.find_free_port()
 	Net.args["no-lobby"] = "true"
 	Net.args["sim-lag"] = str(LAG)
+	# The game with no dial turned: normal makes the blow below harder.
+	Net.args["difficulty"] = "calm"
 	await _check_match()
 	Net.disconnect_from_server()
 	Net.stop_local_server()
