@@ -14,10 +14,14 @@ extends RefCounted
 ## state: {"honest", "path": [points], "phase": seconds}; a true one also {"out": since when it is gone for good}, a
 ## false one {"s": metres along the path at "t0" (run time), "going", "sprung": when (run time)}.
 
+const Land := preload("warm_mire_land.gd")
+
 const WISP := "mire_wisp"
 const CACHE := "mire_cache"
 ## Metres above the ground or the water that the light hangs.
 const HEIGHT := 1.35
+## The way is laid with a point at least this often, metres.
+const STRIDE := 3.0
 ## A true light: how fast it goes, how long it stands over its cache and how long it stays away, seconds.
 const TRUE_SPEED := 2.6
 const LINGER := 9.0
@@ -116,6 +120,28 @@ static func where(state: Dictionary, time: float) -> Dictionary:
 	return {"at": at, "shown": shown}
 
 
+## The way of a light as it flies it: along its trail, at its height over the ground or the water all the way, up
+## the banks and down again. A point every few metres; each takes the highest ground of it and its two neighbours, so
+## that the straight line between two never dips into what lies between, and the climb is gentle.
+static func way(level: Level, points: PackedVector2Array) -> Array:
+	var flat := PackedVector2Array([points[0]])
+	for i in points.size() - 1:
+		var parts := maxi(ceili(points[i].distance_to(points[i + 1]) / STRIDE), 1)
+		for k in range(1, parts + 1):
+			flat.append(points[i].lerp(points[i + 1], float(k) / parts))
+	var ground := PackedFloat32Array()
+	for p in flat:
+		ground.append(maxf(level.layout.terrain_at(p.x, p.y), Land.LEVEL))
+	var high := PackedFloat32Array()
+	for i in flat.size():
+		high.append(maxf(maxf(ground[maxi(i - 1, 0)], ground[i]), ground[mini(i + 1, flat.size() - 1)]))
+	var out: Array = []
+	for i in flat.size():
+		var y := (high[maxi(i - 1, 0)] + high[i] + high[mini(i + 1, flat.size() - 1)]) / 3.0
+		out.append(Vector3(flat[i].x, maxf(y, ground[i]) + HEIGHT, flat[i].y))
+	return out
+
+
 # --- Server ---------------------------------------------------------------------------------------------------------
 
 ## The lights and the caches of the level that has just begun, if it is this planet's.
@@ -127,9 +153,7 @@ static func _kindle(world: World, planet: String) -> void:
 		return
 	var trails: Array = layout.get_meta("mire").trails
 	for trail: Dictionary in trails:
-		var path: Array = []
-		for p: Vector2 in trail.path:
-			path.append(Vector3(p.x, maxf(world.level.height_at(p.x, p.y), -0.35) + HEIGHT, p.y))
+		var path := way(world.level, trail.path)
 		var honest: bool = trail.honest
 		var state := {"honest": honest, "path": path, "phase": trail.phase}
 		if not honest:
