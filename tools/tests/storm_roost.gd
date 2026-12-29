@@ -1,15 +1,29 @@
 extends Node
 ## The Storm Roost: the planet is registered whole; a seed gives the server and a client the same ground; over ten seeds
 ## and more the landing and the boss's site are level, everything can be walked to and nothing walked into can keep
-## a walker; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
+## a walker; on seeds where pieces once hung or went missing, every giant stands once and nothing floats; the rock drawn
+## on the cliffs stands on nothing a walker can cross and hardly reaches past what stops them; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
 ## mother, whose death leaves every living player a red item. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/storm_roost.gd
 
 const Clutches := preload("res://mods/core/storm_clutches.gd")
+const Cliffs := preload("res://mods/core/storm_roost_cliffs.gd")
 
 const ID := "storm_roost"
 const SEEDS := [1, 2, 3, 4, 5, 7, 11, 23, 29, 47, 88, 131]
+## Seeds that once left a shape of land or a scene hanging over lower ground, or a giant out of the map.
+const AWKWARD := [0, 4009, 8894, 10848, 12802, 22572, 24526, 25503, 26480, 34296, 44066, 2147483647]
+## What must stand on every map exactly once.
+const ONCE := ["sr_mother_3x3_a", "sr_sisters_4x4_a", "sr_blade_3x3_a", "sr_arch_5x3_a", "sr_carcass_4x4_a",
+	"sr_watch_3x3_a", "sr_column_2x2_a"]
+## The seeds whose cliffs are looked over, and of the rock at the height of a walker's body the most that may stand
+## where no ground stops them within 3 m, or reach further than 1.2 m past the ground that does.
+const DRAWN := [23, 25503]
+const WALLED := 0.01
+const DEEP := 0.04
+## The most the foot of a model may be above the ground, metres.
+const HOVER := 0.6
 const SPOTS := 200
 ## The most the ground may rise over a metre to be walked up without a jump.
 const FOOT := 0.7
@@ -43,6 +57,8 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_standing()
+	_check_cliffs()
 	_check_clutches()
 	_check_client()
 	print("[test] storm_roost: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -138,6 +154,102 @@ func _check_seed(s: int) -> void:
 		_share(ground, -1.5, 1.5) > 0.02, _share(ground, 5.5, 8.5) > 0.02, _share(ground, 11.5, 14.5) > 0.01],
 		[true, true, true, true])
 	level.free()
+
+
+## On the awkward seeds, by the plan alone: every giant stands once, and no model on the map has its foot in the air.
+func _check_standing() -> void:
+	var pieces := PlanetDef.pieces_of(_planet)
+	var by_id := {}
+	var models := {}
+	for piece: LevelPieceDef in pieces:
+		by_id[piece.id] = piece
+		var points := PackedVector3Array()
+		if piece.glb != "":
+			var model := ModFiles.scene(piece.glb).instantiate()
+			_points(model, Transform3D.IDENTITY, points)
+			model.free()
+		models[piece.id] = points
+	for s: int in AWKWARD:
+		var layout: LevelGenerator.Layout = _planet.generator.call(s, pieces,
+			Level.rules_of(s, {"planet": ID, "stage": 2, "seed": s}))
+		var count := {}
+		var hanging := {}
+		for placement: Dictionary in layout.placements:
+			if placement.kind != "piece" or not by_id.has(placement.id):
+				continue
+			count[placement.id] = int(count.get(placement.id, 0)) + 1
+			# Beyond the border of the map the land goes down under the cloud.
+			if maxf(absf(placement.center.x), absf(placement.center.z)) > layout.map_half():
+				continue
+			var at := Transform3D(Basis(Vector3.UP, int(placement.rot) * LevelPieceDef.QUARTER),
+				placement.center + Vector3(0.0, placement.lift, 0.0))
+			# The underside of the model, metre by metre.
+			var feet := {}
+			for point: Vector3 in models[placement.id]:
+				var w := at * point
+				var cell := Vector2i(floori(w.x), floori(w.z))
+				if not feet.has(cell) or w.y < (feet[cell] as Vector3).y:
+					feet[cell] = w
+			for w: Vector3 in feet.values():
+				if w.y - float(placement.lift) <= 0.3 and w.y - layout.terrain_at(w.x, w.z) > HOVER:
+					hanging[placement.id] = true
+		_check("seed %d: every giant stands once" % s, ONCE.filter(func(i: String) -> bool:
+			return int(count.get(i, 0)) != 1), [])
+		_check("seed %d: nothing hangs over the ground" % s, hanging.keys(), [])
+
+
+func _check_cliffs() -> void:
+	var pieces := PlanetDef.pieces_of(_planet)
+	for s: int in DRAWN:
+		var layout: LevelGenerator.Layout = _planet.generator.call(s, pieces,
+			Level.rules_of(s, {"planet": ID, "stage": 2, "seed": s}))
+		var skin: Node3D = Cliffs.build(layout)
+		var looked := 0
+		var walled := 0
+		var deep := 0
+		for child in skin.get_children():
+			var points: PackedVector3Array = (child as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			# One face in twenty.
+			for k in range(0, points.size() - 2, 60):
+				var p := (points[k] + points[k + 1] + points[k + 2]) / 3.0
+				var ground := layout.terrain_at(p.x, p.z)
+				if p.y - ground < 0.4 or p.y - ground > 1.8:
+					continue
+				looked += 1
+				if not _near(layout, p, 3.0, func(h: float, r: float) -> bool: return absf(h - ground) > r * FOOT):
+					walled += 1
+				if not _near(layout, p, 1.2, func(h: float, _r: float) -> bool: return h >= p.y):
+					deep += 1
+		_check("seed %d: the rock drawn walls off no open ground" % s, walled < looked * WALLED, true)
+		_check("seed %d: ... and hardly reaches past what stops a walker" % s, deep < looked * DEEP, true)
+		print("      of %d faces: %d walled, %d deep" % [looked, walled, deep])
+		skin.free()
+
+
+## Whether the ground somewhere within `reach` of `p` answers `what` (its height, how far out it is).
+func _near(layout: LevelGenerator.Layout, p: Vector3, reach: float, what: Callable) -> bool:
+	for step in 4:
+		var r := reach * (step + 1) / 4.0
+		for d in 16:
+			var q := Vector2.from_angle(d * TAU / 16.0) * r
+			if what.call(layout.terrain_at(p.x + q.x, p.z + q.y), r):
+				return true
+	return false
+
+
+static func _points(node: Node, at: Transform3D, out: PackedVector3Array) -> void:
+	# A shape of land keeps its ground in the model too, which the level takes away.
+	if node.name == "terrain":
+		return
+	if node is Node3D:
+		at = at * (node as Node3D).transform
+	var shown := node as MeshInstance3D
+	if shown and shown.mesh:
+		for surface in shown.mesh.get_surface_count():
+			for point: Vector3 in shown.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				out.append(at * point)
+	for child in node.get_children():
+		_points(child, at, out)
 
 
 ## The device: five on the map, reached, and broken one after another.

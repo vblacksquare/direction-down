@@ -69,6 +69,7 @@ const EVEN := 0.9
 ## The seed of what stands on the ground, mixed with the ground's.
 const FURNITURE_SALT := 0x4E455354
 const LAND_SALT := 0x4C414E44
+const GIANT_SALT := 0x42494721
 ## Ground level round the landing and past the edge of the boss's site, metres.
 const HOME_RADIUS := 26.0
 const SITE_MARGIN := 8.0
@@ -102,18 +103,28 @@ const LANDMARKS: Array = [
 	["sr_carcass_4x4_a", 4.0, 60.0, 1, false],
 	["sr_watch_3x3_a", -74.0, -6.0, 0, false],
 	["sr_floor_3x3_a", 0.0, 0.0, 0, false],
-	["sr_scene_trees_2x2_a", -29.0, -15.0, 0, false],
+	["sr_scene_trees_2x2_a", 26.0, 22.0, 0, false],
 	["sr_scene_hatchery_2x2_a", 30.0, -18.0, 2, false],
 	["sr_nest_2x2_a", -9.0, 27.0, 1, false],
 	["sr_shells_1x1_a", 17.0, -17.0, 0, false],
 	["sr_plumes_1x1_a", -16.0, -19.0, 2, false],
 ]
+## The giants of the furniture, by their tags: ground is kept for them before anything else is laid on the shelves,
+## in this order: the widest first, while there is room for it.
+const GIANTS: Array[String] = ["storm_giant_sisters", "storm_mother", "storm_giant_blade"]
+## Places tried at random for one of them before the whole map is gone through, this far apart, metres.
+const GIANT_TRIES := 300
+const GIANT_STEP := 5.0
+## The most the ground may differ under a giant: it is tall enough to stand this far into it, metres.
+const GIANT_EVEN := 2.7
+## The landmark that stands where the ground is anything but level: in the chasm.
+const IN_THE_CHASM := "sr_column_2x2_a"
 ## No ramp between shelves is cut this near the landing, metres.
 const CLEAR_VIEW := 52.0
 ## Level ground under the landmarks: [rect, height, how wide the way back to the ground round it is].
 const PADS: Array = [
 	[Rect2(48, -22, 36, 52), 0.0, 10.0],
-	[Rect2(-17, 39, 42, 42), 0.0, 10.0],
+	[Rect2(-23, 39, 48, 42), 0.0, 10.0],
 	[Rect2(-90, -22, 32, 32), 7.0, 6.0],
 ]
 ## Regions whose height is fixed and along whose borders no gully runs: [a point of it, which of HEIGHTS].
@@ -145,6 +156,10 @@ class _Plan:
 
 	## Where pieces stand: [middle, half the footprint].
 	var taken: Array = []
+	## Piece id of a giant -> [middle, quarter turns], the ground kept for it.
+	var reserved: Dictionary = {}
+	## The shapes of land laid: what each put into the layout, to take it out again.
+	var laid_land: Array = []
 	## Regions of CALM -> which of HEIGHTS.
 	var calm: Dictionary = {}
 	## 1 or -1: which way the chasm bends.
@@ -164,9 +179,12 @@ class _Plan:
 		for way: Array in CHASM_WAYS:
 			_cut(_mirrored(way[0]), _mirrored(way[1]), way[2], way[3], 5.0)
 		_cut(WEST_WAY[0], WEST_WAY[1], HEIGHTS[0], HEIGHTS[1], 7.0)
+		_keep_landmarks(pieces)
+		_reserve_giants(pieces)
 		_lay_land(pieces)
 		_finish(Rect2i(0, 0, layout.samples(), layout.samples()))
 		_repair()
+		_lift_off()
 		# A way filled can leave a smaller cleft beside it: further looks, while there is more than a handful to find.
 		for turn in 6:
 			_fill_slots()
@@ -786,6 +804,9 @@ class _Plan:
 						var cost := metres + maxf(slope - SLOPE - 0.04, 0.0) * 1000.0
 						if cost < best:
 							cost += _sawn(from * GRID, to * GRID) * 2.0
+						# Nor through what is already laid on a shelf or kept for a giant.
+						if cost < best:
+							cost += _through(from * GRID, to * GRID) * 500.0
 						if cost < best:
 							best = cost
 							best_from = from
@@ -799,6 +820,17 @@ class _Plan:
 			changed.append(_cut(a, b, raw[best_from.y * GRID * n + best_from.x * GRID],
 				raw[best_to.y * GRID * n + best_to.x * GRID], RAMP_HALF))
 		return changed
+
+	## How many things on the shelves a way from `a` to `b` (samples) would cut into.
+	func _through(a: Vector2i, b: Vector2i) -> int:
+		var outer := Vector2.ONE * layout.outer_half()
+		var from := Vector2(a) - outer
+		var to := Vector2(b) - outer
+		var count := 0
+		for other: Array in taken:
+			if _from_segment(other[0], from, to) < float(other[1]) + RAMP_HALF:
+				count += 1
+		return count
 
 	## How much higher than a way from `a` to `b` (samples) the ground stands along it, added over a few points.
 	func _sawn(a: Vector2i, b: Vector2i) -> float:
@@ -910,6 +942,121 @@ class _Plan:
 					return false
 		return true
 
+	## The ground under what stands round the landing is taken from the first, so that no later way is cut into it.
+	func _keep_landmarks(pieces: Array) -> void:
+		for entry: Array in LANDMARKS:
+			if entry[0] == IN_THE_CHASM:
+				continue
+			for piece: LevelPieceDef in pieces:
+				if piece.id == entry[0] and not piece.boxes.is_empty():
+					var half := _half(piece, entry[3])
+					var spot := Vector2(entry[1], entry[2])
+					taken.append([_mirrored(spot) if entry[4] else spot, maxf(half.x, half.y)])
+
+	## A flat place on a shelf for every giant of the furniture, far from the others and from the landmarks.
+	func _reserve_giants(pieces: Array) -> void:
+		var draw := RandomNumberGenerator.new()
+		draw.seed = seed_value ^ GIANT_SALT
+		for tag: String in GIANTS:
+			for piece: LevelPieceDef in pieces:
+				if piece.tags.has(tag):
+					_reserve(piece, tag, draw)
+
+	func _reserve(piece: LevelPieceDef, tag: String, draw: RandomNumberGenerator) -> void:
+		var rot := draw.randi() % 4
+		var half := _half(piece, rot)
+		var around := maxf(half.x, half.y)
+		var reach := layout.map_half() - around - 4.0
+		# The great pillar stands on the highest shelves if there is room on them.
+		var floors: Array = [6.0, -INF] if tag == "storm_mother" else [-INF]
+		var best := Vector2.INF
+		for least: float in floors:
+			var room := -1.0
+			var found := 0
+			for attempt in GIANT_TRIES:
+				var at := Vector2(draw.randf_range(-reach, reach), draw.randf_range(-reach, reach)).round()
+				var lonely := _room(at, around)
+				if lonely <= room or _rock_at(at) < least or not _land_fits(at, half):
+					continue
+				room = lonely
+				best = at
+				found += 1
+				if found >= 4:
+					break
+			if best.is_finite():
+				break
+			var steps := floori(reach * 2.0 / GIANT_STEP)
+			for k in (steps + 1) * (steps + 1):
+				var at := Vector2(k % (steps + 1), k / (steps + 1)) * GIANT_STEP - Vector2(reach, reach)
+				at = at.round()
+				var lonely := _room(at, around)
+				if lonely > room and _rock_at(at) >= least and _land_fits(at, half):
+					room = lonely
+					best = at
+			if best.is_finite():
+				break
+		if best.is_finite():
+			reserved[piece.id] = [best, rot]
+			# The circle round the whole footprint, so that nothing clips its corners.
+			taken.append([best, half.length()])
+			_still(best, half)
+
+	## Takes the swell of the rock out from under a footprint, so that a wide piece finds its ground level there.
+	func _still(at: Vector2, half: Vector2) -> void:
+		var n := layout.samples()
+		var outer := layout.outer_half()
+		var rect := Rect2(at - half, half * 2.0).grow(2.0)
+		var around := rect.grow(6.0)
+		for j in range(floori(around.position.y + outer), ceili(around.end.y + outer) + 1):
+			var z := j - outer
+			var dz := maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
+			for i in range(floori(around.position.x + outer), ceili(around.end.x + outer) + 1):
+				var x := i - outer
+				var dx := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
+				rough[j * n + i] *= LevelNoise.smooth(0.0, 6.0, sqrt(dx * dx + dz * dz))
+
+	## How far a spot lies from the landing, what is taken and the landmarks; below zero if it covers a landmark.
+	func _room(at: Vector2, around: float) -> float:
+		var room := at.length() - around
+		for other: Array in taken:
+			room = minf(room, at.distance_to(other[0]) - float(other[1]))
+		for entry: Array in LANDMARKS:
+			var spot := Vector2(entry[1], entry[2])
+			if entry[4]:
+				spot = _mirrored(spot)
+			if at.distance_to(spot) < around + 20.0:
+				return -INF
+		return room
+
+	## Takes out the shapes of land whose ground was changed after they were laid: their rocks would hang over it.
+	func _lift_off() -> void:
+		var n := layout.samples()
+		# The last first, so that the places of the earlier ones stay true.
+		for k in range(laid_land.size() - 1, -1, -1):
+			var land: Dictionary = laid_land[k]
+			var area: Rect2i = land["area"]
+			var base: float = land["base"]
+			var cut := false
+			for j in area.size.y:
+				for i in area.size.x:
+					var at := (area.position.y + j) * n + area.position.x + i
+					# Cut into, or the ground round the landing drawn down from under it.
+					if absf(raw[at] - base) > 0.3 or absf(layout.terrain[at] - base - rough[at]) > 0.45:
+						cut = true
+						break
+				if cut:
+					break
+			if not cut:
+				continue
+			var before: PackedFloat32Array = land["rough"]
+			for j in area.size.y:
+				for i in area.size.x:
+					rough[(area.position.y + j) * n + area.position.x + i] = before[j * area.size.x + i]
+			layout.placements.remove_at(land["placement"])
+			for box in range(int(land["to"]) - 1, int(land["from"]) - 1, -1):
+				layout.boxes.remove_at(box)
+			_finish(area)
+
 	## Lays the shapes of land over the flat shelves: their heights join the swell of the rock, so that they stay through
 	## every later change of the ground, and their rocks become boxes and placements.
 	func _lay_land(pieces: Array) -> void:
@@ -960,12 +1107,19 @@ class _Plan:
 			var columns := size.x * 10 + 1
 			var x0 := int(best.x - half.x + outer)
 			var z0 := int(best.y - half.y + outer)
+			var area := Rect2i(x0, z0, columns, size.y * 10 + 1)
+			var before := PackedFloat32Array()
+			for j in area.size.y:
+				before.append_array(rough.slice((z0 + j) * n + x0, (z0 + j) * n + x0 + columns))
 			for j in size.y * 10 + 1:
 				for i in columns:
 					var h := heights_of[j * columns + i]
 					var k := (z0 + j) * n + x0 + i
 					rough[k] = h + rough[k] * (1.0 - clampf(absf(h) / 0.6, 0.0, 1.0))
+			var boxes_before := layout.boxes.size()
 			_place(piece, best, rot, base)
+			laid_land.append({"area": area, "base": base, "rough": before, "placement": layout.placements.size() - 1,
+				"from": boxes_before, "to": layout.boxes.size()})
 
 	## The placement of a piece and the boxes of its props, its level ground at `lift`.
 	func _place(piece: LevelPieceDef, at: Vector2, rot: int, lift: float) -> void:
@@ -1004,8 +1158,12 @@ class _Plan:
 			if entry[4]:
 				spot = _mirrored(spot)
 			var piece: LevelPieceDef = by_id[entry[0]]
-			_place(piece, spot, entry[3], layout.terrain_at(spot.x, spot.y) - 0.05)
-			if not piece.boxes.is_empty():
+			# As deep as the lowest ground under it, so that no edge of it hangs.
+			var ground := layout.terrain_at(spot.x, spot.y) if entry[0] == IN_THE_CHASM \
+				else _lowest(spot, _half(piece, entry[3]))
+			_place(piece, spot, entry[3], ground - 0.05)
+			# The others were taken before anything was laid (_keep_landmarks).
+			if entry[0] == IN_THE_CHASM:
 				taken.append([spot, maxf(piece.size.x, piece.size.y) * LevelPieceDef.BLOCK * 0.5])
 		var things := RandomNumberGenerator.new()
 		things.seed = seed_value ^ FURNITURE_SALT
@@ -1027,20 +1185,20 @@ class _Plan:
 
 	func _furnish_one(piece: LevelPieceDef, tag: String, beyond: bool, things: RandomNumberGenerator) -> void:
 		var rot := things.randi() % 4
+		if GIANTS.has(tag):
+			_stand_giant(piece, rot)
+			return
 		var map_half := layout.map_half()
 		var reach := layout.outer_half() - DROP_FROM - 6.0 if beyond else map_half - 8.0
-		var giant := tag.begins_with("storm_giant") or tag == "storm_mother"
 		var wanted: int = 1 if beyond else SPREAD.get(tag, 1)
 		var best := Vector2.INF
 		var room := -1.0
 		var found := 0
-		for attempt in TRIES * (6 if giant or wanted > 1 else 1):
+		for attempt in TRIES * (6 if wanted > 1 else 1):
 			var at := Vector2(things.randf_range(-reach, reach), things.randf_range(-reach, reach))
 			if beyond and maxf(absf(at.x), absf(at.y)) < map_half + 6.0:
 				continue
-			# The great pillar stands on the highest shelves, or nearly.
-			var least := 6.0 if tag == "storm_mother" and attempt < TRIES * 4 else -INF
-			if not _fits(piece, at, rot, least, beyond, tag == "storm_floor"):
+			if not _fits(piece, at, rot, -INF, beyond, tag == "storm_floor"):
 				continue
 			var lonely := INF
 			for other: Array in taken:
@@ -1057,14 +1215,60 @@ class _Plan:
 		taken.append([best, maxf(half.x, half.y)])
 		_place(piece, best, rot, _lowest(best, half) - 0.05)
 
+	## A giant stands on the ground kept for it, a little into it where a way or a shape of land has clipped it; where
+	## that is spoilt, on the loneliest place of the finished ground that will carry it.
+	func _stand_giant(piece: LevelPieceDef, rot: int) -> void:
+		if reserved.has(piece.id):
+			var spot: Vector2 = reserved[piece.id][0]
+			var turned: int = reserved[piece.id][1]
+			if _uneven(spot, _half(piece, turned)) <= GIANT_EVEN:
+				_place(piece, spot, turned, _lowest(spot, _half(piece, turned)) - 0.05)
+				return
+		var half := _half(piece, rot)
+		var around := maxf(half.x, half.y)
+		var reach := layout.map_half() - around - 4.0
+		var steps := floori(reach * 2.0 / GIANT_STEP)
+		var best := Vector2.INF
+		var room := 0.0
+		for k in (steps + 1) * (steps + 1):
+			var at := (Vector2(k % (steps + 1), k / (steps + 1)) * GIANT_STEP - Vector2(reach, reach)).round()
+			var lonely := _room(at, around)
+			if lonely <= room or not _clear(at, half) or _uneven(at, half) > GIANT_EVEN:
+				continue
+			room = lonely
+			best = at
+		if best.is_finite():
+			taken.append([best, half.length()])
+			_place(piece, best, rot, _lowest(best, half) - 0.05)
+
+	## Whether a footprint keeps off the landing, the boss's site and every ramp.
+	func _clear(at: Vector2, half: Vector2) -> bool:
+		var rect := Rect2(at - half, half * 2.0)
+		if rect.intersects(layout.spawn_rect.grow(14.0)) or rect.intersects(layout.target_rect.grow(SITE_MARGIN)):
+			return false
+		for ramp: Array in ramps:
+			if _from_segment(at, ramp[0], ramp[1]) < maxf(half.x, half.y) + 3.0:
+				return false
+		return true
+
+	## How much the ground differs under a footprint.
+	func _uneven(at: Vector2, half: Vector2) -> float:
+		var high := -INF
+		var steps := ceili(half.x / 2.5)
+		var rows := ceili(half.y / 2.5)
+		for j in range(-rows, rows + 1):
+			for i in range(-steps, steps + 1):
+				high = maxf(high, layout.terrain_at(at.x + half.x * i / steps, at.y + half.y * j / rows))
+		return high - _lowest(at, half)
+
 	func _half(piece: LevelPieceDef, rot: int) -> Vector2:
 		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
 		return Vector2(size) * LevelPieceDef.BLOCK * 0.5
 
 	func _lowest(at: Vector2, half: Vector2) -> float:
 		var low := INF
-		var steps := ceili(half.x / 2.5)
-		var rows := ceili(half.y / 2.5)
+		var steps := ceili(half.x)
+		var rows := ceili(half.y)
 		for j in range(-rows, rows + 1):
 			for i in range(-steps, steps + 1):
 				low = minf(low, layout.terrain_at(at.x + half.x * i / steps, at.y + half.y * j / rows))

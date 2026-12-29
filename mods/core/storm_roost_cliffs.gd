@@ -13,6 +13,9 @@ const LEAST := 3.0
 ## How far either side of its line a face is measured, and in what steps, metres.
 const REACH := 4.0
 const STEP := 0.4
+## A face is ground that falls more than SHEER over three steps, this many steps or fewer from its line.
+const SHEER := 1.1
+const SEEK := 5
 ## The skin covers the cliffs inside the border and this far past it, in meshes this wide, metres.
 const PAST := 24.0
 const CHUNK := 96.0
@@ -21,6 +24,11 @@ const STRETCH := 24
 ## The furthest the rock stands out of the ground at its foot and higher up, metres.
 const NEAR_FOOT := 0.55
 const OVERHEAD := 1.5
+## How high a walker's body goes, metres, how far past the ground that stops them the rock may reach at that height
+## (drawn in closer, the ground shows through it), and in how many steps a point of the face in their way is drawn back.
+const BODY := 2.0
+const HELD := 1.0
+const HOLDS := 10
 ## The most a bed may hang out over the one under it, metres.
 const HANG := 0.4
 ## Beds: a hard one and a soft one by turns, their thickness and how far they stand out of the ground, metres.
@@ -235,6 +243,12 @@ class _Skin:
 			return {}
 		if level > 0 and bottom < LEVELS[level - 1] - 0.5:
 			return {}
+		# Only over ground that stops a walker: a way up is as deep from end to end, and no skin may stand across it.
+		var steep := false
+		for k in range(steps / 2 - SEEK, steps / 2 + SEEK):
+			steep = steep or ground[k] - ground[k + 3] > SHEER
+		if not steep:
+			return {}
 		return {"p": p, "out": out, "ground": ground, "top": top, "bottom": bottom,
 			"crest": _leaves(ground, top - 0.35), "rib": maxf(LevelNoise.fbm(p.x, p.y, 9.0, 2, 71) - 0.47, 0.0) * 6.5}
 
@@ -298,7 +312,20 @@ class _Skin:
 			for ring: Array in [[high, -0.16], [lerpf(low, high, 0.5 + block * 0.6), broken], [low, 0.0]]:
 				var q := p + out * (reach + float(ring[1]))
 				verts.append(Vector3(q.x, ring[0], q.y))
+		for k in range(2, verts.size()):
+			verts[k] = _held(verts[k], out)
 		return verts
+
+	## A point of the face drawn back while it hangs at the height of a walker's body further than HELD out past the
+	## ground that stops them: nothing solid is there, and a walker would go into the rock.
+	func _held(point: Vector3, out: Vector2) -> Vector3:
+		var q := Vector2(point.x, point.z)
+		for step in HOLDS:
+			var over := point.y - _height(q)
+			if over < 0.35 or over > BODY or _height(q - out * HELD) >= point.y:
+				break
+			q -= out * 0.25
+		return Vector3(q.x, point.y, q.y)
 
 	func _bucket(at: Vector2, skin: _Line) -> Array:
 		var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
