@@ -54,7 +54,7 @@ The program that installs versions of the game and mods from GitHub is a reposit
 (`tools/try.sh` there) and how it is released.
 
 Some files of the game are copied there: the look of the menus (`src/client/ink*.gd`, `ui_style.gd`, `ui_theme.gd`,
-`hud_style.gd`, `mod_downloader.gd`), the rules of mods (in `src/shared/mods/`: `mod_info.gd`, `mod_requirements.gd`,
+`hud_style.gd`, `mod_downloader.gd`), the logo (`logo_*.gd`, `assets/logo/`), the rules of mods (in `src/shared/mods/`: `mod_info.gd`, `mod_requirements.gd`,
 `mod_set.gd`, `mod_library.gd`, `mod_start.gd`, `modpack.gd`, `pck_reader.gd`), the fonts, the sounds of the menus, the
 texts `MODS_*`, `mod.json` of the base game and the icon. The originals are here. After a change of one of them, in
 the client's repository:
