@@ -46,6 +46,11 @@ func _physics_process(_delta: float) -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
+## A number as the docs write it, not rounded for a player (Describe.number).
+func _exact(v: float) -> String:
+	return String.num(v, 4).trim_suffix(".0")
+
+
 ## Every rule has a description, a default within its limits and a row in the docs.
 func _check_table() -> void:
 	var doc := FileAccess.get_file_as_string("res://docs/modding.md")
@@ -54,8 +59,8 @@ func _check_table() -> void:
 		var r: Array = Dials.RULES[id]
 		var key := Dials.rule_desc_key(id)
 		if TranslationServer.translate(key) == StringName(key) or r[0] < r[1] or r[0] > r[2] or Dials.GAME.has(id) \
-				or not doc.contains("| `%s` | %s | %s-%s |" % [id, Describe.number(r[0]), Describe.number(r[1]),
-				Describe.number(r[2])]):
+				or not doc.contains("| `%s` | %s | %s-%s |" % [id, _exact(r[0]), _exact(r[1]),
+				_exact(r[2])]):
 			bad.append(id)
 	_check("every rule is described", bad, [])
 

@@ -136,3 +136,17 @@ func _passive(d: Dictionary) -> void:
 func _weapon(id: String, ability: String, pack := PACK, values := {}, levels := false) -> void:
 	api.item({"id": id, "ability": ability, "pack": pack, "rarity": RARITY, "hidden": true, "values": values,
 		"levels": levels, "power": POWER[id]})
+
+
+## In the `predict` of a strafe: the faster run its level brings (the effect "dash_haste"), or a client would learn of it
+## a trip later and be set right after every strafe. id: the strafe's own ability.
+static func predict_dash_haste(motor: Dictionary, id: String, level: int) -> void:
+	var def: AbilityDef = Content.abilities[id]
+	var stacks := roundi(def.at("dash_speed", Abilities.predicted_level(id, "dash_speed", level), 0.0) / DASH_HASTE_STEP)
+	if stacks <= 0:
+		return
+	var more := stacks * DASH_HASTE_STEP / 100.0
+	var now := float(motor["slow_mult"]) if float(motor["slow_time"]) > 0.0 else 1.0
+	# What slows him is still on him; a run as fast as this one is only drawn out.
+	motor["slow_mult"] = now + more if now < 1.0 else maxf(now, 1.0 + more)
+	motor["slow_time"] = DASH_SPEED_TIME

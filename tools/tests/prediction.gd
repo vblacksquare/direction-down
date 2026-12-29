@@ -38,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 	_clear()
 	_check_uneven_ticks({"ruda_levitation": 1})
 	_clear()
+	_check_dash_speed()
 	_check_end_screen()
 	print("[test] prediction: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -53,6 +54,11 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 	var client := _player(2, at)
 	for p: Player in [server, client]:
 		p.items.merge(extra)
+		# Only the strafe's way has a level: the faster run after it is an effect, and effects go by the server's ticks,
+		# of which there are fewer than frames here (_check_dash_speed).
+		p.items.erase("test_dash_charge")
+		p.items["skill_dash"] = 2
+		p.raised = {"skill_dash": {"distance": 1}}
 		p.recompute_stats()
 	var frames := _make_frames()
 	if extra.has("ruda_levitation"):
@@ -100,6 +106,29 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 	_check("the server slid in some frames (%d)" % server_slid, server_slid > 10, true)
 	print("         %d frames in %d ticks, %d of them double; %d dashes, %d frames sliding; mana %.3f" % [
 		FRAMES, ticks, double_ticks, _world.counters.abilities.get("dash", 0), server_slid, server.mana])
+
+
+## The faster run a level of the strafe brings is known to the client at once, not when the server has told it.
+func _check_dash_speed() -> void:
+	var at := Vector3(10.0, 0.0, 10.0)
+	at.y = _world.level.height_at(at.x, at.z) + 0.1
+	var server := _player(1, at)
+	var client := _player(2, at)
+	for p: Player in [server, client]:
+		p.items["test_dash_charge"] = 2
+		p.raised = {"test_dash_charge": {"dash_speed": 2}}
+		p.recompute_stats()
+	var frames: Array = []
+	for seq in range(1, 91):
+		frames.append([seq, 0.0, -1.0, 0.0, 0.0, NetConst.BTN_SPRINT, [Abilities.index_of("dash")] if seq == 5 else [], 0])
+	for f: Array in frames:
+		server.receive_input([f])
+		server.server_tick(NetConst.PHYS_DT)
+		client._predict(f, NetConst.PHYS_DT)
+	_check("the strafe's level makes the run faster", server.motor["slow_mult"], 1.35, 0.0001)
+	_check("... for the client too", client.motor["slow_mult"], server.motor["slow_mult"], 0.0001)
+	_check("... and both are at the same place", client.position.distance_to(server.position), 0.0, 0.02)
+	_clear()
 
 
 ## The client's side of the World: its input goes into `wire` instead of to a server, and it sees no enemies.

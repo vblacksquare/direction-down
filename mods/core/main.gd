@@ -1070,6 +1070,7 @@ func _predict_dash(motor: Dictionary, frame: Array, _stats: Dictionary, level: i
 	var speed := (Content.abilities.dash as AbilityDef).upgrade("distance",
 		Abilities.predicted_level("dash", "distance", level)) / DASH_TIME
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), speed, DASH_TIME, true, DASH_WINDUP)
+	InnatePack.predict_dash_haste(motor, "dash", level)
 
 
 func _play_dash(p: Player) -> void:
