@@ -31,6 +31,8 @@ const SINK := 0.16
 const SOLID := 0.9
 ## Metres between two points of a root.
 const STEP := 3.0
+## How far one sample of ground may stand over all the samples round it, metres.
+const SPIKE := 0.5
 ## The last metres of a root, which go into the ground even where the rest of it arches.
 const TIP := 6.0
 ## The grid the distance to open ground is worked out on, metres.
@@ -155,6 +157,7 @@ static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	layout.terrain = floor_h.duplicate()
 	for root: Dictionary in plan.roots:
 		_stamp_root(layout, floor_h, root)
+	_blunt_spikes(layout, floor_h)
 	_stamp_heart(layout, floor_h, plan)
 	var barred := PackedByteArray()
 	barred.resize(n * n)
@@ -308,6 +311,19 @@ static func _bar_disc(layout: LevelGenerator.Layout, barred: PackedByteArray, at
 		for i in range(maxi(floori(at.x - radius + half), 0), mini(ceili(at.x + radius + half), n - 1) + 1):
 			if Vector2(i - half, j - half).distance_to(at) <= radius:
 				barred[j * n + i] = 1
+
+
+## A thin root that touches one sample alone makes a pointed cone of the ground: it is cut down to SPIKE over the
+## samples round it.
+static func _blunt_spikes(layout: LevelGenerator.Layout, floor_h: PackedFloat32Array) -> void:
+	var n := layout.samples()
+	var from := layout.terrain.duplicate()
+	for k in range(n + 1, n * n - n - 1):
+		if from[k] - floor_h[k] <= SPIKE:
+			continue
+		var round_it := maxf(maxf(from[k - 1], from[k + 1]), maxf(from[k - n], from[k + n]))
+		round_it = maxf(round_it, maxf(maxf(from[k - n - 1], from[k - n + 1]), maxf(from[k + n - 1], from[k + n + 1])))
+		layout.terrain[k] = minf(from[k], round_it + SPIKE)
 
 
 ## The back of a root into the ground, wherever its belly touches it.

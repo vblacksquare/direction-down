@@ -91,7 +91,10 @@ func _draw_cliffs(parent: Node3D, layout: LevelGenerator.Layout, plan: Dictionar
 				var b := layout.terrain[square + 1]
 				var c := layout.terrain[square + n]
 				var d := layout.terrain[square + n + 1]
-				if maxf(maxf(a, b), maxf(c, d)) - minf(minf(a, b), minf(c, d)) > 0.9:
+				# Steep and wide enough to be a wall: on a slope or round one high sample a skin stands out as loose chips.
+				var high := int(a - floor_h[square] > 1.2) + int(b - floor_h[square + 1] > 1.2) \
+					+ int(c - floor_h[square + n] > 1.2) + int(d - floor_h[square + n + 1] > 1.2)
+				if high >= 2 and maxf(maxf(a, b), maxf(c, d)) - minf(minf(a, b), minf(c, d)) > 1.5:
 					_cliff_square(into, layout, floor_h, square, Vector2(i - half, j - half))
 		k = layout.barred.find(1, k + 1)
 	into.commit(parent, _wood, false)
