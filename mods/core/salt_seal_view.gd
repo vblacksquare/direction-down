@@ -39,6 +39,40 @@ const ROUND := 40.0
 const HANG := 0.07
 const SHORTEST := 0.4
 
+## The ways of the channels of the level being played, searched once on a worker thread: "from>to" -> {"level": the
+## level's instance id, "task", "way": [] until the task is done, then [the points]}.
+static var _ways := {}
+## How many searches have been made, and how many of them on the main thread, where one costs hundreds of
+## milliseconds of a frame (salt_stone checks both).
+static var searches := 0
+static var searches_in_frame := 0
+static var _count := Mutex.new()
+
+
+## What a channel's way is looked for on: the level's ground and what stands on it, copied, so that a worker thread
+## can read it while the level goes on, or goes away.
+class Ground:
+	extends RefCounted
+	var heights: PackedFloat32Array
+	var side := 0
+	var half := 0.0
+	var wall := 0.0
+	var layout: LevelGenerator.Layout
+
+	func _init(level: Level) -> void:
+		heights = level.heights.duplicate()
+		side = level.cells_on_side()
+		half = level.outer_half
+		wall = level.outer_wall_height()
+		layout = level.layout
+
+	func height_at(x: float, z: float) -> float:
+		var cx := floori((x + half) / Level.HCELL)
+		var cz := floori((z + half) / Level.HCELL)
+		if cx < 0 or cz < 0 or cx >= side or cz >= side:
+			return wall
+		return heights[cz * side + cx]
+
 
 static func plate(entity: Dictionary) -> Node3D:
 	var out := Plate.new()
@@ -62,26 +96,30 @@ static func share(state: Dictionary, time: float) -> float:
 
 ## The ground at `at`, or the brine lying on it, which the channel crosses on top.
 static func floor_of(level: Level, at: Vector2) -> float:
-	return maxf(level.layout.terrain_at(at.x, at.y), level.layout.water_at(at.x, at.y))
+	return _floor(level.layout, at)
 
 
-static func _stone(level: Level, at: Vector2) -> bool:
-	return level.height_at(at.x, at.y) - floor_of(level, at) > IN_WAY
+static func _floor(layout: LevelGenerator.Layout, at: Vector2) -> float:
+	return maxf(layout.terrain_at(at.x, at.y), layout.water_at(at.x, at.y))
 
 
-static func _crowded(level: Level, at: Vector2, room: float) -> bool:
-	return _stone(level, at) or _stone(level, at + Vector2(room, 0.0)) or _stone(level, at - Vector2(room, 0.0)) \
-			or _stone(level, at + Vector2(0.0, room)) or _stone(level, at - Vector2(0.0, room))
+static func _stone(ground: Ground, at: Vector2) -> bool:
+	return ground.height_at(at.x, at.y) - _floor(ground.layout, at) > IN_WAY
+
+
+static func _crowded(ground: Ground, at: Vector2, room: float) -> bool:
+	return _stone(ground, at) or _stone(ground, at + Vector2(room, 0.0)) or _stone(ground, at - Vector2(room, 0.0)) \
+			or _stone(ground, at + Vector2(0.0, room)) or _stone(ground, at - Vector2(0.0, room))
 
 
 ## Whether a channel can run straight from p to q.
-static func _clear(level: Level, p: Vector2, q: Vector2) -> bool:
+static func _clear(ground: Ground, p: Vector2, q: Vector2) -> bool:
 	var steps := maxi(ceili(p.distance_to(q) / 0.5), 1)
 	var side := (q - p).normalized().orthogonal() * ROOM
 	for i in steps + 1:
 		var at := p.lerp(q, float(i) / steps)
 		for share: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
-			if _stone(level, at + side * share):
+			if _stone(ground, at + side * share):
 				return false
 	return true
 
@@ -89,13 +127,18 @@ static func _clear(level: Level, p: Vector2, q: Vector2) -> bool:
 ## The middle line of the channel from a plate at `from` to the work at `to`, as points on the ground plane: straight
 ## where nothing stands between, round the stone where something does. The channel is the one thing that says where a
 ## plate leads, so it is never lost inside a rock.
-static func route(level: Level, from: Vector3, to: Vector3) -> PackedVector2Array:
+static func route(ground: Ground, from: Vector3, to: Vector3) -> PackedVector2Array:
+	_count.lock()
+	searches += 1
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		searches_in_frame += 1
+	_count.unlock()
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	var way := (b - a) / maxf(a.distance_to(b), 0.01)
 	var start := a + way * FROM_PLATE
 	var end := start + way * maxf(a.distance_to(b) - FROM_PLATE - FROM_WORK, 1.0)
-	if _clear(level, start, end):
+	if _clear(ground, start, end):
 		return PackedVector2Array([start, end])
 	var low := Vector2i(((start.min(end) - Vector2.ONE * ROUND) / GRID).floor())
 	var high := Vector2i(((start.max(end) + Vector2.ONE * ROUND) / GRID).ceil())
@@ -107,9 +150,9 @@ static func route(level: Level, from: Vector3, to: Vector3) -> PackedVector2Arra
 	for j in range(low.y, high.y + 1):
 		for i in range(low.x, high.x + 1):
 			var at := Vector2(i, j) * GRID
-			if _crowded(level, at, ROOM):
+			if _crowded(ground, at, ROOM):
 				grid.set_point_solid(Vector2i(i, j))
-			elif _crowded(level, at, ROOM * 2.5):
+			elif _crowded(ground, at, ROOM * 2.5):
 				# A little way off the stone where there is the choice.
 				grid.set_point_weight_scale(Vector2i(i, j), 1.6)
 	var first := Vector2i((start / GRID).round())
@@ -127,11 +170,38 @@ static func route(level: Level, from: Vector3, to: Vector3) -> PackedVector2Arra
 	var at := 0
 	while at < points.size() - 1:
 		var next := points.size() - 1
-		while next > at + 1 and not _clear(level, points[at], points[next]):
+		while next > at + 1 and not _clear(ground, points[at], points[next]):
 			next -= 1
 		out.append(points[next])
 		at = next
 	return out
+
+
+## The way from `from` to `to` on this level, or nothing while it is still being searched for. The search takes a few
+## hundred milliseconds, so it is a worker thread's, made once: the seal that opens asks again and has it at once.
+static func way_of(level: Level, from: Vector3, to: Vector3) -> PackedVector2Array:
+	var id := level.get_instance_id()
+	var key := "%d %s>%s" % [id, Vector2(from.x, from.z), Vector2(to.x, to.z)]
+	if not _ways.has(key):
+		# Those of the levels that are gone.
+		for old: String in _ways.keys():
+			if _ways[old].level != id and _done(_ways[old]):
+				_ways.erase(old)
+		var ground := Ground.new(level)
+		var way: Array[PackedVector2Array] = []
+		_ways[key] = {"level": id, "way": way, "task": WorkerThreadPool.add_task(
+				func() -> void: way.append(route(ground, from, to)), false, "salt seal channel")}
+	var entry: Dictionary = _ways[key]
+	return entry.way[0] if _done(entry) else PackedVector2Array()
+
+
+static func _done(entry: Dictionary) -> bool:
+	if entry.task >= 0:
+		if not WorkerThreadPool.is_task_completed(entry.task):
+			return false
+		WorkerThreadPool.wait_for_task_completion(entry.task)
+		entry.task = -1
+	return true
 
 
 ## The stones of a channel along `line`: [from, to] of each, short where the ground under it is not even.
@@ -256,12 +326,17 @@ class Work:
 	var open := false
 	var _world: World
 	var _hinges: Array[Node3D] = []
-	## Per plate: {"id", "eye": Node3D, "line": ShaderMaterial, "shown": 0..1}.
+	## Per plate: {"id", "eye": Node3D, "line": ShaderMaterial, "shown": 0..1, "from": where it stands, "laid":
+	## whether its channel is there yet}.
 	var _plates: Array[Dictionary] = []
+	## The channel stones' scenes, held: a scene nobody holds is read from the disk again for every stone.
+	var _stone_scenes: Array[PackedScene] = []
 	var _time := 0.0
 
 	func _ready() -> void:
 		_world = View._world_of(self)
+		for name: String in View.CHANNEL:
+			_stone_scenes.append(ModFiles.scene(View.DIR + name + ".glb"))
 		add_child(View._model("floor"))
 		for i in View.LEAVES:
 			var hinge := Node3D.new()
@@ -286,6 +361,7 @@ class Work:
 			return
 		if _plates.is_empty():
 			_lay()
+		_lay_channel()
 		_time += delta
 		var filled := 0.0
 		for p: Dictionary in _plates:
@@ -341,10 +417,20 @@ class Work:
 			var line := ShaderMaterial.new()
 			line.shader = View.line_shader()
 			line.set_shader_parameter("light", View.LIGHT * 0.95)
-			var way := View.route(_world.level, e.position, global_position)
+			_plates.append({"id": int(e.id), "eye": eye, "line": line, "shown": 0.0, "from": e.position, "laid": false})
+
+	## A channel as soon as its way is known, one a frame.
+	func _lay_channel() -> void:
+		for p: Dictionary in _plates:
+			if p.laid:
+				continue
+			var way := View.way_of(_world.level, p.from, global_position)
+			if way.is_empty():
+				continue
+			p.laid = true
 			_channel(way)
-			add_child(_groove(way, View.LINE, View.LIFT, line))
-			_plates.append({"id": int(e.id), "eye": eye, "line": line, "shown": 0.0})
+			add_child(_groove(way, View.LINE, View.LIFT, p.line))
+			return
 
 	## The stones of the channel, each length laid along the ground under it.
 	func _channel(line: PackedVector2Array) -> void:
@@ -352,7 +438,9 @@ class Work:
 		for ends: Array in View.stones_of(_world.level, line):
 			var low: Vector3 = ends[0]
 			var high: Vector3 = ends[1]
-			var stones := View._model(View.CHANNEL[laid % View.CHANNEL.size()])
+			var scene := _stone_scenes[laid % _stone_scenes.size()]
+			var stones: Node3D = scene.instantiate() if scene else Node3D.new()
+			RelicMaterials.dress(stones)
 			laid += 1
 			var along := high - low
 			stones.basis = Basis.looking_at(along.normalized(), Vector3.UP).scaled_local(

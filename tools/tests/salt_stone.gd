@@ -39,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_check_pieces()
 	_check_chests()
+	_check_search()
 	print("[test] salt_stone: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -119,6 +120,56 @@ func _check_chests() -> void:
 	_check("... and a seed has under one on average (%d over %d seeds)" % [total, SEEDS], total < SEEDS, true)
 
 
+## The seal's view as a client has it: the search for its channels is never made in a frame, and only once a level.
+func _check_search() -> void:
+	var level := Level.new()
+	add_child(level)
+	level.build(21, false, {"planet": ID})
+	var courts := Seal.sites(level.layout, Seal.COURT_TAG)
+	var plates := Seal.sites(level.layout, Seal.PLATE_TAG)
+	var world := World.new()
+	world.level = level
+	world.entities = Entities.new(world)
+	var id := 1
+	for plate: Vector3 in [plates[0], plates[1]]:
+		world.entities.list[id] = {"id": id, "def": Seal.PLATE, "position": plate,
+				"state": {"held": false, "until": 0.0, "linger": 10.0, "open": false}}
+		id += 1
+	world.entities.list[id] = {"id": id, "def": Seal.SEAL, "position": courts[0], "state": {"at": 0.0}}
+	var searches: int = View.searches
+	var in_frame: int = View.searches_in_frame
+	var stones: Array[int] = []
+	# Shut first, then the one that takes its place as the seal opens.
+	for open: bool in [false, true]:
+		var work := View.Work.new()
+		work.entity_id = id
+		work.open = open
+		work.position = courts[0]
+		add_child(work)
+		work.set_process(false)
+		work._world = world
+		var had := work.get_child_count()
+		work._process(0.016)
+		# One channel a frame.
+		work._process(0.016)
+		var at_once: bool = work._plates.all(func(p: Dictionary) -> bool: return p.laid)
+		var until := Time.get_ticks_msec() + 60000
+		while not work._plates.all(func(p: Dictionary) -> bool: return p.laid) and Time.get_ticks_msec() < until:
+			OS.delay_msec(10)
+			work._process(0.016)
+		stones.append(work.get_child_count() - had)
+		if open:
+			_check("the seal that opens has its channels within two frames", at_once, true)
+		work.free()
+	_check("both channels are laid, the same ones when it opens (%s)" % str(stones),
+			stones[0] > 20 and stones[0] == stones[1], true)
+	_check("... searched for once a level", View.searches - searches, 2)
+	_check("... and never in a frame", View.searches_in_frame - in_frame, 0)
+	world.entities.free()
+	world.free()
+	level.free()
+
+
 ## Both channels of a level, every half metre of their middle and their two edges, against the models.
 func _walk_channels(level: Level, stones: Array, s: int) -> void:
 	var courts := Seal.sites(level.layout, Seal.COURT_TAG)
@@ -127,7 +178,7 @@ func _walk_channels(level: Level, stones: Array, s: int) -> void:
 		_buried.append("seed %d has no court or no two plates" % s)
 		return
 	for plate: Vector3 in [plates[0], plates[1]]:
-		var line := View.route(level, plate, courts[0])
+		var line := View.route(View.Ground.new(level), plate, courts[0])
 		_channels += 1
 		_turned += 1 if line.size() > 2 else 0
 		var lost := 0
