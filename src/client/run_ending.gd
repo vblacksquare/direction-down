@@ -234,7 +234,7 @@ func _results() -> void:
 		over = OVER_SHIP if picture is EndingShip else OVER_WORLD
 	world.hud.show_run_summary(summary, over)
 	Achievements.toast_fresh(world.hud)
-	Sfx.play("run_won" if summary.won else "run_lost")
+	Music.play_ending(summary.won)
 
 
 ## Everything back as it was: the next run starts, or the match is left.

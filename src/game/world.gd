@@ -2529,7 +2529,7 @@ func _s_run_over(summary: Dictionary) -> void:
 			request_restart()
 	# With an ending the sound of the result comes with the results (RunEnding).
 	if ending == null:
-		Sfx.play("run_won" if summary.won else "run_lost")
+		Music.play_ending(summary.won)
 
 
 ## This player's own record of the run (RunStats.record_for).

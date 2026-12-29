@@ -126,7 +126,7 @@ are unverified for everything here.
 
 | Requirement | Status | Proof |
 |---|---|---|
-| Adaptive layers (progressive rock with guitars) growing with difficulty and nearby enemies | done † | `src/autoload/music.gd`, `t/music`; composed by script, played on sampled instruments |
+| Adaptive layers (Cold Flame: guitars, piano, drum and bass) growing with difficulty and nearby enemies | done † | `src/autoload/music.gd`, `t/music`; composed by script, played on sampled instruments |
 | Separate boss track | done † | `music_boss`, `t/music` |
 | Pistol, knife, hit, crit, death, pickup per rarity, chest, hurt, boss warning | done † | `t/sounds`; made from recordings and by script, levels checked by numbers, never heard in the game |
 | Voice limit and priorities | done † | `src/autoload/sfx.gd`, `t/sounds` |

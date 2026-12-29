@@ -2643,14 +2643,14 @@ api.on("ambient_life.update", func(ctx: Dictionary) -> void:
 
 A music definition is one looping layer of a track. Layers with the same `track` play together, in step,
 so give them one tempo and length; how much is going on decides which are heard. The game plays the tracks
-`menu`, `run`, `boss` and `boss_sea` (the second planet's boss; a boss names its track with `"music"`)
+`menu`, `run`, `ship` (between planets) and `boss` (a boss can name a track of its own with `"music"`)
 (docs/sounds.md, Music, lists the base layers and what raises the intensity).
 
 ```gdscript
 # A new layer for the run, heard when a lot is going on:
-api.music({"id": "my_choir", "track": "run", "file": "sounds/choir.ogg", "bpm": 120, "beats": 64, "intensity": 0.8})
+api.music({"id": "my_choir", "track": "run", "file": "sounds/choir.ogg", "bpm": 81.99058, "beats": 160, "intensity": 0.8})
 # Another loop for the base game's drums:
-api.music({"id": "music_layer_perc", "track": "run", "file": "sounds/drums.ogg", "bpm": 120, "beats": 64, "intensity": 0.65})
+api.music({"id": "music_layer_perc", "track": "run", "file": "sounds/drums.ogg", "bpm": 81.99058, "beats": 160, "intensity": 0.65})
 # Without the base game's arpeggio layer:
 api.music({"id": "music_layer_rhythm", "file": ""})
 ```
@@ -2658,7 +2658,7 @@ api.music({"id": "music_layer_rhythm", "file": ""})
 | Field | What |
 | --- | --- |
 | `id` | Registering an id again replaces that layer, a new id adds one |
-| `track` | `menu`, `run` (default), `boss`, `boss_sea` or one of your own |
+| `track` | `menu`, `run` (default), `ship`, `boss` or one of your own |
 | `file` | OGG or WAV, relative to the mod's folder; `""` removes the layer |
 | `intensity` | 0..1: heard from this much going on; 0 (default) always |
 | `volume_db` | Its volume (the base layers use -6) |

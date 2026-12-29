@@ -103,9 +103,6 @@ func _sounds() -> void:
 	made.call("guardian_burst", 3, -0.5, {"subtitle": "CAPTION_GUARDIAN_BURST", "max_voices": 4, "min_interval": 0.06})
 	made.call("guardian_fire", 1, -1.5, {"subtitle": "CAPTION_GUARDIAN_FIRE", "max_distance": 160.0})
 	made.call("guardian_death", 1, -0.5, {"pitch_random": 0.0, "max_distance": 260.0})
-	# Its own theme (tools/music/compose.py).
-	api.music({"id": "music_boss_guardian", "track": "boss_guardian", "file": "sounds/music/boss_guardian.ogg",
-		"bpm": 90.0, "beats": 256, "volume_db": -6.0})
 
 
 ## Shapes of its own. `aim` runs on the server before the telegraph is shown: it chooses where the blow falls.
@@ -275,7 +272,6 @@ func _guardian() -> void:
 			},
 			"arrival": "guardian_arrival",
 			"roar": "guardian_roar",
-			"music": "boss_guardian",
 			"line_key": "ENEMY_GUARDIAN_LINE",
 			"director_rate": 0.2,
 			"drops": {DROP: 1},

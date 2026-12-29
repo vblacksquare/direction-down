@@ -1,7 +1,7 @@
 extends Node
 ## Adaptive music: the base game's definitions and files, a mod adding, replacing and removing layers,
 ## the intensity and the layers it calls for (with hysteresis and fades), and the switch between the
-## menu, a run and the boss, with the streams really playing on the dummy audio driver.
+## menu, a run, the ship and the boss, with the streams really playing on the dummy audio driver.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/music.gd
@@ -14,12 +14,13 @@ const RUN_LAYERS := ["music_layer_atmo", "music_layer_rhythm", "music_layer_guit
 class FakeWorld extends Node:
 	var run_over := false
 	var paused := false
+	var flying := false
 	var difficulty := 1.0
 	var local_player := Node3D.new()
 	var enemy_view := FakeEnemies.new()
 
 	func in_flight() -> bool:
-		return false
+		return flying
 
 	func _init() -> void:
 		add_child(local_player)
@@ -63,6 +64,7 @@ func _physics_process(_delta: float) -> void:
 	_check_mix()
 	_check_tracks()
 	_check_mods()
+	await _check_cut_ending()
 	print("[test] music: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -71,6 +73,12 @@ func _check_definitions() -> void:
 	_check("the run has its four layers, in order", _ids("run"), RUN_LAYERS)
 	_check("the menu has its track", _ids("menu"), ["music_menu"])
 	_check("the boss has its track", _ids("boss"), ["music_boss"])
+	_check("the ship has its track", _ids("ship"), ["music_ship"])
+	var own: Array = []
+	for def: EnemyDef in Content.enemies.values():
+		if Music.layers(str(def.boss.get("music", Music.BOSS))).is_empty():
+			own.append(def.id)
+	_check("no boss names a track that is not there", own, [])
 	var wrong: Array = []
 	for def: MusicDef in Content.music.values():
 		var stream := load(def.file) as AudioStream
@@ -151,11 +159,30 @@ func _check_tracks() -> void:
 	Music.set_boss(false)
 	_step(0.5)
 	_check("the boss is gone: the run again", Music.track, "run")
+	world.flying = true
+	_step(0.5)
+	_check("aboard the ship: its track", Music.track, "ship")
+	Music.set_boss(true)
+	_step(0.5)
+	_check("... but not while a boss fights there", Music.track, "boss")
+	Music.set_boss(false)
+	world.flying = false
+	_step(0.5)
+	_check("... and the run again after it", Music.track, "run")
 	Music.set_boss(true)
 	world.run_over = true
 	_step(1.0)
 	_check("the run ends: no boss music, ducked", [Music.track, player.volume_db], ["run", Music.RUN_OVER_DB])
+	Music.play_ending(true)
+	_step(3.0)
+	_check("the ending plays alone", player.volume_db, Music.HUSH_DB)
+	_step(Music.ENDING + (Music.RUN_OVER_DB - Music.HUSH_DB) / Music.HUSH_RETURN)
+	_check("... and the music comes back under the results", player.volume_db, Music.RUN_OVER_DB)
+	Music.play_ending(false)
+	_step(3.0)
 	world.run_over = false
+	_step(-Music.HUSH_DB / Music.HUSH_RETURN + 1.0)
+	_check("the next run does not wait for the ending to finish", [player.volume_db, Music._ending], [0.0, null])
 	Music.set_boss(true)
 	_step(0.5)
 	world.free()
@@ -193,6 +220,21 @@ func _check_mods() -> void:
 	Music.reset()
 	Music.enabled = false
 	world.free()
+
+
+## With the sounds on: an ending cut short fades out and gives its voice back.
+func _check_cut_ending() -> void:
+	var was := Sfx.enabled
+	Sfx.enabled = true
+	var before := Sfx._count
+	Music.play_ending(true)
+	var ending: AudioStreamPlayer = Music._ending
+	_check("an ending sounds", [ending != null and ending.playing, Sfx._count], [true, before + 1])
+	Music.follow(null)
+	await get_tree().create_timer(Music.ENDING_OUT + 0.5).timeout
+	_check("... cut short, it is gone and its voice is free",
+		[is_instance_valid(ending), Sfx._count, Sfx._voices["run_won"]], [false, before, []])
+	Sfx.enabled = was
 
 
 func _ids(track: String) -> Array:

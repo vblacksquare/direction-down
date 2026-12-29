@@ -14,7 +14,8 @@ loops and the menus are synthesized here from layers. Without the recordings (fe
 
 A one-shot is built like a real one: a click (the first millisecond), a body (what was struck), a low thump
 (its weight) and a tail (the place). Each variant has its own random seed, so a file is the same on every run
-and changing one recipe leaves the others alone. Notes are in E minor, the key of tools/music/compose.py.
+and changing one recipe leaves the others alone. Notes are in E minor; the endings of a run
+are music and come from tools/music/cold_flame.py.
 Check the result with tools/sounds/measure.py. Needs uv (or Python with numpy and scipy).
 """
 import argparse
@@ -506,35 +507,6 @@ def pause(rng, i):
     x = layers((lowpass(saw(f, s) + saw(f * 1.005, s), 1100) * decay(s, 0.16, 0.008), 0.8), (sine(f * 0.5, s) * decay(s, 0.2, 0.008), 0.7),
         (moving(noise(rng, 0.4), glide(0.4, (0, 4000), (0.4, 300)), 2.0) * decay(0.4, 0.09, 0.005), 0.35))
     return finish(room(rng, x, 0.6, 0.25), 1.2, 45.0)
-
-
-def chord(rng, notes, seconds, cutoff, attack, tau):
-    """A slab of synth: three detuned saws a note, the filter closing."""
-    x = sum(saw(f * d, seconds, rng.uniform()) for f in notes for d in (0.994, 1.0, 1.007))
-    return moving(drive(x / len(notes) / 1.5, 1.4), cutoff, 0.8, "low") * decay(seconds, tau, attack)
-
-
-@sound("hud")
-def run_won(rng, i):
-    parts = [(thump(1.0, 120, 41, 0.06, 0.25, 3.0), 0.8), (thump(1.4, 120, 41, 0.06, 0.4, 3.0), 1.0, 0.75)]
-    for at, notes, s, tau in ((0.0, (E3, B3, G4), 0.5, 0.25), (0.38, (D4 / 2.0, A4 / 2.0, FS4), 0.5, 0.25),
-            (0.75, (E2, E3, B3, E4, G4 * 1.05946, B4), 3.0, 1.0)):
-        parts.append((chord(rng, notes, s, glide(s, (0, 4500), (s, 700)), 0.006, tau), 0.75, at))
-    parts += [(bell(rng, f, 1.6, 0.35, 0.8), 0.35, 0.75 + 0.11 * k) for k, f in enumerate((E5, B5, E6, B6))]
-    parts.append((highpass(noise(rng, 1.6), 3500) * decay(1.6, 0.35, 0.003), 0.22, 0.75))
-    return finish(room(rng, layers(*parts), 2.2, 0.35, 150.0, 7000.0), 1.4, bass=-4.0, presence=3.0)
-
-
-@sound("hud")
-def run_lost(rng, i):
-    parts = [(thump(1.6, 110, 31, 0.08, 0.45, 3.5), 1.0), (thump(1.8, 90, 27, 0.08, 0.5, 3.5), 0.9, 1.15)]
-    parts.append((chord(rng, (E3, G3, B3, E4), 1.3, glide(1.3, (0, 2600), (1.3, 300)), 0.01, 0.6), 0.8))
-    s = 2.6
-    bend = glide(s, (0, 1.0), (0.6, 1.0), (s, 0.84))
-    low = sum(saw(f * d * bend, s, rng.uniform()) for f in (E2, B2, E3 * 1.0595) for d in (0.994, 1.006))
-    parts.append((moving(low, glide(s, (0, 1800), (s, 120)), 0.8, "low") * decay(s, 0.9, 0.01), 0.9, 1.15))
-    parts.append((ghost(rng, [E4, B4, E5], 3.0, 1.2), 0.25, 0.3))
-    return finish(room(rng, layers(*parts), 2.5, 0.4, 100.0, 4000.0), 1.4, 26.0, bass=-4.0, presence=3.0)
 
 
 # --- Menus: short, soft, dry -------------------------------------------------
