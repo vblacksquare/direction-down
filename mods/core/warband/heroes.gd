@@ -51,6 +51,11 @@ const KNOWN := {
 		# has all the room to dodge. The rest let her spend her mana, and those who only bite are of little use.
 		"screen": false, "fan": PI, "front": 5, "jink": 0.9, "patience": 7.0, "volley": 1.2, "soars": 12.0,
 		"sends": {Kind.Role.BITE: 0.5, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.5}},
+	# A sword and nothing else: whoever keeps away from him is safe, so he has to be fought from close by or he would only
+	# run after them. They ring him just outside his blows and go in soon, more of them from behind, where the sword is not.
+	"toll": {"answers": [], "mana": 0.0, "room": 3.0, "ring": 8.0, "keep": 15.0, "behind": 0.7, "novas": {}, "fields": {},
+		"instant": false, "trigger": "", "screen": false, "fan": 1.6, "front": 7, "jink": 0.3, "patience": 2.5, "volley": 1.3,
+		"sends": {Kind.Role.FRONT: 1.2, Kind.Role.SHOOT: 0.8}},
 }
 
 ## A wider blow than this cannot be stood clear of: the warband would have no formation left.

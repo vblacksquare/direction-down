@@ -204,6 +204,8 @@ var _lying := false
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
+## A mod's own look says already that nothing can hurt him: the rings of the ward stay away.
+var ward_hidden := false
 ## What a dash leaves behind it (client only; null without a skeleton).
 var _dash_trail: DashTrail
 var _charge: ThrowCharge  # on the weapon held back for a throw
@@ -1534,7 +1536,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 	if _ward:
 		if rig:  # not a child of a scaled figure
 			_ward.fit(size_scale())
-		_ward.advance(delta, alive and float(motor["invuln_time"]) > 0.0)
+		_ward.advance(delta, alive and not ward_hidden and float(motor["invuln_time"]) > 0.0)
 	if rig:
 		_move_rig(delta)
 	if animator:
