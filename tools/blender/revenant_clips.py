@@ -4,7 +4,8 @@ starts a blow with his feet and hips and lets the blade go where its weight take
 author(skeleton) puts one NLA track per clip on the armature; revenant.py exports them.
 
 A pose says where the sword is, and everything else follows it: `G` is where the right fist holds, `B` which way the blade
-points, `E` which way its edge looks; the arm finds its own way there. The left fist has the same three (LG, LB, LE) and
+points, `E` which way its edge looks; the arm finds its own way there, and holds() turns the hand round the handle, which
+is round, so that the wrist stays as straight as it can. The left fist has the same three (LG, LB, LE) and
 `two`, how far it is on the handle instead, 0 to 1. Fists are carried by the chest, given for him standing straight
 (`held` 1), or stay in the room (0). `hang` 1 lets the arms hang as he was modelled; `GR`, `GL`: how far a fist is closed.
 `carry` says what holds the sword: 0 the right fist, 1 his back, 2 the left fist; a clip changes it where two of them have
@@ -27,6 +28,10 @@ GRIP = {}
 
 # Between the middles of the fists on the handle, metres.
 APART = 0.150
+# Half the handle's thickness, and how thick the bones of a finger are above it, from the knuckle to the tip.
+HANDLE, HALF = 0.0225, (0.0100, 0.0090, 0.0075)
+# The bones of the thumb round the handle: along the hand, to the blade, out of the palm.
+THUMB = ((0.034, 0.022, 0.022), (0.017, 0.006, 0.029), (0.027, -0.005, 0.000))
 # The sword on his back, for the chest at rest: its right fist's place, where the blade points, where its edge looks. The
 # hilt stands over his left shoulder, as in the concept.
 BACK = ((-0.363, -0.212, 1.681), (0.437, -0.040, -0.899), (0.899, 0.0, 0.437))
@@ -139,17 +144,53 @@ def two_bones(start, first, second, target, bend, hinge_rest):
     return turn(first, hinge_rest, one, hinge), turn(second, hinge_rest, two, hinge)
 
 
+FINGERS = ("index", "middle", "ring", "little", "thumb")
+CLOSED = {}  # bone -> its turn when the hand is closed round the handle; learn() fills it
+
+
+def close_hand(side):
+    """Lays every finger round the handle: each of its bones touches it. The thumb goes round from the other side."""
+    middle, y = (Vector(GRIP[k]) for k in ("at", "blade"))
+    if side == ".L":
+        middle.x, y.x = -middle.x, -y.x
+    out_of_palm = middle - J["hand" + side]
+    out_of_palm -= y * out_of_palm.dot(y)
+    for finger in FINGERS:
+        names = [finger + n + side for n in ("", "2", "3")]
+        joints = [J[n] for n in names] + [J[names[2] + ">"]]
+        at, up = joints[0].copy(), Quaternion()
+        for i, name in enumerate(names):
+            bone = joints[i + 1] - joints[i]
+            if finger == "thumb":
+                way = THUMB[i]
+                across = (J["index" + side] - J["hand" + side])
+                across = (across - y * across.dot(y)).normalized()
+                palm = (out_of_palm - across * out_of_palm.dot(across)).normalized()
+                whole = bone.rotation_difference(across * way[0] + y * way[1] + palm * way[2])
+            else:
+                radius = HANDLE + HALF[i]
+                to = middle - at
+                to -= y * to.dot(y)
+                # The tangent from the joint to the circle its bones lie on, on the far side of the handle.
+                off = math.asin(min(1.0, radius / to.length))
+                turned = (J["index" + side] - J["hand" + side]).cross(out_of_palm).dot(y)
+                way = Quaternion(y, -off if turned > 0 else off) @ to.normalized()
+                flat = bone - y * bone.dot(y)
+                whole = flat.rotation_difference(way)
+            CLOSED[name] = up.inverted() @ whole
+            at, up = at + whole @ bone, whole
+
+
 def fist(out, side, closed):
-    """The fingers round a handle; at rest they hang half open."""
-    m = 1 if side == ".R" else -1
-    for bone, y in (("fingers", 46), ("fingers2", 34), ("fingers3", 22)):
-        out[bone + side] = q((0, m * y * closed, 0))
-    out["thumb" + side] = q((-14 * closed, m * 34 * closed, 0))
-    out["thumb2" + side] = q((-6 * closed, -m * 40 * closed, 0))
+    """The fingers round the handle; at rest they hang half open."""
+    for finger in FINGERS:
+        for n in ("", "2", "3"):
+            out[finger + n + side] = Quaternion().slerp(CLOSED[finger + n + side], closed)
 
 
-def solve(p):
-    """bone -> its turn from rest, in the armature's axes, on top of its parent's; "sword" -> its place and turn in the room."""
+def carried(p):
+    """The torso of a pose and what its fists hold: turns, joints, and per side (the middle of the fist, the way of the
+    handle through it, how firmly it holds on, 0 to 1); under "sword" the right fist's place on it, the blade, its edge."""
     out = {}
     v = {k: Vector(x) for k, x in p.items() if len(x) == 3}
     base = J["hips"] + v["root"]
@@ -160,50 +201,195 @@ def solve(p):
         whole[name] = whole[up] @ q(p[name])
         out[name] = q(p[name])
     out["hips"] = whole["hips"]
-    held, hang = float(p["held"][0]), min(max(float(p["hang"][0]), 0.0), 1.0)
+    held = float(p["held"][0])
 
-    def carried(g, b, e):
-        there = at["chest"] + whole["chest"] @ (g - J["chest"])
-        g1 = there.lerp(g, 1 - held)
-        c = Quaternion().slerp(whole["chest"], held)
-        return g1, c @ b, c @ e
-    G, B, E = carried(v["G"], v["B"], v["E"])
+    def there(g, b, e):
+        way = Quaternion().slerp(whole["chest"], held)
+        return (at["chest"] + whole["chest"] @ (g - J["chest"])).lerp(g, 1 - held), way @ b, way @ e
+    G, B, E = there(v["G"], v["B"], v["E"])
     if held > 0.5 and G.z + B.normalized().z * POINT < TOUCH:  # the point drags over the ground, not through it
         B = B.normalized()
         rise = max((TOUCH - G.z) / POINT, -0.95)
         flat = Vector((B.x, B.y, 0)).normalized() * math.sqrt(1 - rise * rise)
         B = Vector((flat.x, flat.y, rise))
     B, E, _ = basis(B, E)
-    LG, LB, LE = carried(v["LG"], v["LB"], v["LE"])
+    LG, LB, LE = there(v["LG"], v["LB"], v["LE"])
     LB, LE, _ = basis(LB, LE)
-    middle, y, d = GRIP["at"], GRIP["blade"], GRIP["edge"]
+    for side in (".R", ".L"):
+        whole["shoulder" + side] = whole["chest"] @ q(p["S" + side[1]])
+        at["shoulder" + side] = at["chest"] + whole["chest"] @ (J["shoulder" + side] - J["chest"])
+        at["upper_arm" + side] = at["shoulder" + side] + whole["shoulder" + side] @ (J["upper_arm" + side] - J["shoulder" + side])
     two = min(max(float(p["two"][0]), 0.0), 1.0)
     if two:  # both arms have to reach: the sword comes as much nearer as the left one is short
-        grips = turn(Vector((-y.x, y.y, y.z)), Vector((-d.x, d.y, d.z)), B, E)
-        wrist = G - B * APART - grips @ (Vector((-middle.x, middle.y, middle.z)) - J["hand.L"])
-        from_ = at["chest"] + whole["chest"] @ (J["shoulder.L"] - J["chest"] + q(p["SL"]) @ (J["upper_arm.L"] - J["shoulder.L"]))
-        short = (wrist - from_).length - 0.985 * ((J["forearm.L"] - J["upper_arm.L"]).length + (J["hand.L"] - J["forearm.L"]).length)
+        way = G - B * APART - at["upper_arm.L"]
+        short = way.length - 0.97 * ((J["forearm.L"] - J["upper_arm.L"]).length + (J["hand.L"] - J["forearm.L"]).length) - 0.7 * (GRIP["at"] - J["hand.R"]).length
         if short > 0:
-            G = G - (wrist - from_).normalized() * short * two
+            G = G - way.normalized() * short * two
+    y, d = GRIP["blade"], GRIP["edge"]
+    alone, along = turn(y, d, LB, LE), turn(y, d, B, E)
+    if alone.dot(along) < 0:
+        along = -along
+    left = alone.slerp(along, two)
+    LG, LB = LG.lerp(G - B * APART, two), left @ y
+    carry = round(float(p["carry"][0]))
+    if carry == 1:
+        g, b, e = (Vector(a) for a in BACK)
+        sword = at["chest"] + whole["chest"] @ (g - J["chest"]), whole["chest"] @ turn(y, d, b, e)
+    elif carry == 2:
+        sword = LG + LB * APART, left
+    else:
+        sword = G, along
+    firm = max(two, min(max((float(p["GL"][0]) - 0.35) / 0.65, 0.0), 1.0))
+    return out, whole, at, {".R": (G, B, float(p["GR"][0])), ".L": (LG, LB, firm)}, sword
+
+
+def arm(side, start, grip, knuckles, tilt, elbow):
+    """An arm from its shoulder to a fist on a handle: turns of the upper arm, the forearm and the hand. The knuckles say
+    how the hand is turned round the handle, tilt how askew the handle lies in the palm, radians, elbow where it points."""
+    m = 1 if side == ".R" else -1
+    flip = lambda a: Vector((m * a.x, a.y, a.z))
+    point, way, _ = grip
+    upper, fore, hand = (J[n + side] for n in ("upper_arm", "forearm", "hand"))
+    across = way.cross(knuckles).normalized()
+    held = Quaternion(across, tilt) @ turn(flip(GRIP["blade"]), flip(GRIP["edge"]), way, knuckles)
+    wrist = point - held @ (flip(GRIP["at"]) - hand)
+    first, second = fore - upper, hand - fore
+    one, two = two_bones(start, first, second, wrist, elbow, first.cross(second))
+    return one, two, held, (wrist - start).length - first.length - second.length
+
+
+def wrists(side, start, grip, hint, knuckles, tilt, swivel):
+    """What arm() makes of many ways to hold a handle, all at once (numpy; knuckles (n, 3), tilt and swivel (n,), radians):
+    how the wrist is bent over or back, how far sideways, how far the hand is turned round the arm, degrees; how much the
+    arm is too short, metres; and where its elbow points."""
+    m = np.array((1 if side == ".R" else -1, 1, 1))
+    unit = lambda a: a / np.linalg.norm(a, axis=-1, keepdims=True)
+    dot = lambda a, b: (a * b).sum(-1, keepdims=True)
+    upper, fore, hand = (np.array(J[n + side]) for n in ("upper_arm", "forearm", "hand"))
+    first, second = fore - upper, hand - fore
+    y0, d0, m0 = (np.array(GRIP[k]) * m for k in ("blade", "edge", "at"))
+    point, way = np.array(grip[0]), np.array(grip[1])
+    across = np.cross(way, knuckles)
+    c, s = np.cos(tilt)[:, None], np.sin(tilt)[:, None]
+    held = np.stack((way * c + np.cross(across, way) * s, knuckles * c + np.cross(across, knuckles) * s, across), 2) @ np.stack((y0, d0, np.cross(y0, d0)))
+    ahead = point - held @ (m0 - hand) - np.array(start)
+    a, b, long = np.linalg.norm(first), np.linalg.norm(second), np.linalg.norm(ahead, axis=1, keepdims=True)
+    ahead, d = ahead / long, np.clip(long, abs(a - b) + 0.03, (a + b) * 0.998)
+    out = unit(hint - ahead * dot(ahead, hint))
+    out = out * np.cos(swivel)[:, None] + np.cross(ahead, out) * np.sin(swivel)[:, None]
+    x = (a * a + d * d - b * b) / (2 * d)
+    one = ahead * x + out * np.sqrt(np.maximum(a * a - x * x, 0))
+    two = ahead * d - one
+    hinge = unit(np.cross(one, two))
+    axis, over = unit(second), unit(y0 - unit(second) * (y0 @ unit(second)))
+    side0, hinge0 = np.cross(axis, over), unit(np.cross(first, second))
+    two = unit(two)
+    fore = np.stack((two, hinge, np.cross(two, hinge)), 2) @ np.stack((axis, hinge0, np.cross(axis, hinge0)))
+    extra = np.swapaxes(fore, 1, 2) @ held
+    along = extra @ axis
+    turned = np.cross(axis, along)
+    sine, cosine = np.linalg.norm(turned, axis=1, keepdims=True), along @ axis
+    angle = np.arctan2(sine[:, 0], cosine)[:, None]
+    turned = turned / np.maximum(sine, 1e-9)
+    # The turn round the arm is what is left when the hand is bent back.
+    o = extra @ over
+    o = o * np.cos(angle) - np.cross(turned, o) * np.sin(angle) + turned * dot(turned, o) * (1 - np.cos(angle))
+    bend = np.degrees(turned * angle)
+    return bend @ over, bend @ side0, np.degrees(np.arctan2(o @ side0, o @ over)), np.maximum(long[:, 0] - a - b, 0), out
+
+
+# How far each of them goes before it hurts, degrees.
+OVER, ASIDE, ROUND_ARM, ELBOW = 45.0, 24.0, 60.0, 40.0
+
+
+def holds(poses, comes_round):
+    """[{side: (knuckles, tilt, elbow)}] for the poses of a clip. A handle is round, so a hand may be turned any way about
+    it, and only few of those ways are good for the wrist. Of all of them this takes the most comfortable one that also goes
+    smoothly from frame to frame; the elbow and how askew the handle lies in the palm (up to 20 degrees) help."""
+    n = len(poses)
+    order = list(range(n)) if not comes_round else [i % (n - 1) for i in range(3 * (n - 1) + 1)]
+    seen = [carried(p) for p in poses]
+    plan = [{} for _ in poses]
+    for side in (".R", ".L"):
+        hints = [np.array(whole["chest"] @ Vector(p["E" + side[1]])) for p, (_, whole, _, _, _) in zip(poses, seen)]
+        # Directions square to the handle, carried along with it from frame to frame.
+        frames, last = [], np.array((0.0, 0.3, -1.0))
+        for i in order:
+            way = np.array(seen[i][3][side][1])
+            last = last - way * (last @ way)
+            last = last / np.linalg.norm(last)
+            frames.append((last, np.cross(way, last)))
+
+        def cost(k, roll, tilt, swivel):
+            i = order[k]
+            u, w = frames[k]
+            r = roll[:, None]
+            over, aside, about, short, _ = wrists(side, seen[i][2]["upper_arm" + side], seen[i][3][side], hints[i], u * np.cos(r) + w * np.sin(r), tilt, swivel)
+            hurts = lambda x: x ** 2 + 0.5 * x ** 6
+            return (hurts(over / OVER) + hurts(aside / ASIDE) + hurts(about / ROUND_ARM) + (np.degrees(swivel) / ELBOW) ** 2 + 0.3 * (np.degrees(tilt) / 20) ** 2
+                    + (short / 0.01) ** 2 + (np.maximum(np.abs(about) - 105, 0) / 4) ** 2)  # nor does it ever come all the way round
+
+        def best(rolls, tilts, swivels, steps):
+            """The cheapest way through the grids, which are given for every frame."""
+            total, came = None, []
+            for k in range(len(order)):
+                grid = np.meshgrid(rolls[k], tilts[k], swivels[k], indexing="ij")
+                here = cost(k, *(g.ravel() for g in grid)).reshape(grid[0].shape)
+                if total is not None:
+                    back = []
+                    for ax, (values, step) in enumerate(zip((rolls, tilts, swivels), steps)):
+                        jump = values[k][:, None] - values[k - 1][None, :]
+                        if ax == 0:
+                            jump = (jump + math.pi) % (2 * math.pi) - math.pi
+                        moved = np.moveaxis(total, ax, 0)
+                        sums = (jump / step).reshape(jump.shape + (1, 1)) ** 2 + moved[None]
+                        pick = sums.argmin(1)
+                        total = np.moveaxis(np.take_along_axis(sums, pick[:, None], 1)[:, 0], 0, ax)
+                        back.append(np.moveaxis(pick, 0, ax))
+                    came.append(back)
+                    total = total + here
+                else:
+                    total = here
+            at = list(np.unravel_index(total.argmin(), total.shape))
+            found = [tuple(at)]
+            for back in reversed(came):
+                for ax in (2, 1, 0):
+                    at[ax] = back[ax][tuple(at)]
+                found.append(tuple(at))
+            found.reverse()
+            return [np.array([values[k][f[ax]] for k, f in enumerate(found)]) for ax, values in enumerate((rolls, tilts, swivels))]
+        steps = [math.radians(x) for x in (14, 6, 10)]
+        turns = lambda *a: np.radians(np.arange(*a, dtype=float))
+        many = len(order)
+        got = best([turns(0, 360, 12)] * many, [turns(-20, 21, 10)] * many, [turns(-75, 76, 15)] * many, steps)
+        got = best([g + turns(-12, 13, 3) for g in got[0]], [np.clip(g + turns(-6, 7, 3), -0.35, 0.35) for g in got[1]], [g + turns(-15, 16, 5) for g in got[2]], steps)
+        got[0] = np.unwrap(got[0])
+        for _ in range(3):  # off the steps of the grid
+            got = [np.r_[g[0], 0.25 * g[:-2] + 0.5 * g[1:-1] + 0.25 * g[2:], g[-1]] for g in got]
+        for i in range(n):
+            k = i if not comes_round else i + n - 1
+            u, w = frames[k]
+            knuckles = u * math.cos(got[0][k]) + w * math.sin(got[0][k])
+            told = wrists(side, seen[i][2]["upper_arm" + side], seen[i][3][side], hints[i], knuckles[None], got[1][k:k + 1], got[2][k:k + 1])
+            plan[i][side] = (Vector(knuckles), float(got[1][k]), Vector(told[4][0]))
+            plan[i]["wrist" + side] = [float(t[0]) for t in told[:4]]
+    return plan
+
+
+def solve(p, hold):
+    """bone -> its turn from rest, in the armature's axes, on top of its parent's; "sword" -> its place and turn in the room.
+    hold: side -> (knuckles, tilt, elbow) of that arm, from holds()."""
+    out, whole, at, grips, sword = carried(p)
+    v = {k: Vector(x) for k, x in p.items() if len(x) == 3}
+    base = at["hips"]
+    hang = min(max(float(p["hang"][0]), 0.0), 1.0)
     legs = {}
     for side, m in ((".R", 1), (".L", -1)):
         shoulder, upper, fore, hand = ("shoulder" + side, "upper_arm" + side, "forearm" + side, "hand" + side)
-        flip = lambda a: Vector((m * a.x, a.y, a.z))
-        whole[shoulder] = whole["chest"] @ q(p["SR" if m > 0 else "SL"])
-        at[shoulder] = at["chest"] + whole["chest"] @ (J[shoulder] - J["chest"])
-        at[upper] = at[shoulder] + whole[shoulder] @ (J[upper] - J[shoulder])
-        y0, d0, m0 = flip(y), flip(d), flip(middle)
-        if m > 0:
-            grip, whole[hand] = G, turn(y0, d0, B, E)
-        else:
-            free, on = turn(y0, d0, LB, LE), turn(y0, d0, B, E)
-            if free.dot(on) < 0:
-                on.negate()
-            grip, whole[hand] = LG.lerp(G - B * APART, two), free.slerp(on, two)
-        wrist = grip - whole[hand] @ (m0 - J[hand])
-        bend = whole["chest"] @ v["ER" if m > 0 else "EL"]
         first, second = J[fore] - J[upper], J[hand] - J[fore]
-        one, two_ = two_bones(at[upper], first, second, wrist, bend, first.cross(second))
+        one, two_, whole[hand], _ = arm(side, at[upper], grips[side], *hold[side])
+        # A hand that holds nothing goes on where the forearm goes.
+        whole[hand] = two_.slerp(whole[hand], grips[side][2])
         # Most of what the wrist turns round the arm, the forearm turns.
         extra, axis = two_.inverted() @ whole[hand], second.normalized()
         if extra.w < 0:
@@ -212,7 +398,9 @@ def solve(p):
         two_ = two_ @ Quaternion().slerp(roll, 0.55)
         if hang:
             loose = whole[shoulder].slerp(Quaternion(), 0.5)
-            one, two_, whole[hand] = one.slerp(loose, hang), two_.slerp(loose, hang), whole[hand].slerp(loose, hang)
+            # The backs of the hands look half ahead, as in the concept.
+            half, full = (loose @ Quaternion(axis, math.radians(-m * a)) for a in (42, 52))
+            one, two_, whole[hand] = one.slerp(loose, hang), two_.slerp(half, hang), whole[hand].slerp(full, hang)
         whole[upper], whole[fore] = one, two_
         at[fore] = at[upper] + one @ first
         at[hand] = at[fore] + two_ @ second
@@ -221,7 +409,7 @@ def solve(p):
         out["drape" + side] = Quaternion().slerp(out[upper], 0.5)
         out[fore] = one.inverted() @ two_
         out[hand] = two_.inverted() @ whole[hand]
-        fist(out, side, float(p["GR"][0]) if m > 0 else max(two, float(p["GL"][0])))
+        fist(out, side, float(p["GR"][0]) if m > 0 else max(float(p["two"][0]), float(p["GL"][0])))
         thigh, shin, foot, toe = ("thigh" + side, "shin" + side, "foot" + side, "toe" + side)
         s = "R" if m > 0 else "L"
         start = base + whole["hips"] @ (J[thigh] - J["hips"])
@@ -236,18 +424,7 @@ def solve(p):
         knee = start + one @ (J[shin] - J[thigh])
         legs[side] = (start, knee, knee + two_ @ (J[foot] - J[shin]))
     robe(out, whole["hips"], base, legs, float(p["cloth"][0]))
-    carry = round(float(p["carry"][0]))
-    if carry == 1:
-        g, b, e = (Vector(a) for a in BACK)
-        out["sword"] = (at["chest"] + whole["chest"] @ (g - J["chest"]), whole["chest"] @ turn(y, d, b, e))
-    elif carry == 2:
-        got = whole["hand.L"]
-        y0, d0, m0 = (Vector((-a.x, a.y, a.z)) for a in (y, d, middle))
-        out["sword"] = (at["hand.L"] + got @ (m0 - J["hand.L"]) + (got @ y0) * APART, turn(y, d, got @ y0, got @ d0))
-    else:
-        got = whole["hand.R"]
-        out["sword"] = (at["hand.R"] + got @ (middle - J["hand.R"]), got.copy())
-    out["miss"] = (at["hand.L"] - (LG.lerp(G - B * APART, two) - whole["hand.L"] @ (Vector((-middle.x, middle.y, middle.z)) - J["hand.L"]))).length * two * (1 - hang)
+    out["sword"] = sword
     return out
 
 
@@ -356,7 +533,7 @@ TAIL = dict(G=(0.235, 0.075, 1.020), B=(0.42, -0.80, -0.42), E=(0.45, 0.62, -0.6
 KNEELS = dict(root=(0, -0.03, -0.47), hips=(-8, 0, 0), spine=(-9, 0, 0), chest=(-12, 0, 0), neck=(-8, 0, 0), head=(-10, 0, 0),
               FR=(0.20, -0.40, 0.14), PR=(-60,), YR=(-6,), KR=(0.30, 1, -0.2), FL=(-0.20, 0.21, 0.115), YL=(8,), KL=(-0.4, 1, 0.3))
 # The blade stands in the ground ahead of him and he hangs on it.
-PLANTED = dict(held=(0,), G=(0.02, 0.44, 1.22), B=(-0.01, 0.08, -1.0), E=(0.10, 1.0, 0.08), ER=(0.9, -0.3, 0.1), EL=(-0.9, -0.3, 0.1))
+PLANTED = dict(held=(0,), G=(0.04, 0.55, 0.88), B=(-0.02, 0.76, -0.65), E=(0.10, 0.65, 0.76), ER=(0.55, -0.45, -0.70), EL=(-0.55, -0.45, -0.70))
 # As in the concept: the sword on his back, the arms hanging, the head a little down and to his left.
 RESTS = dict(root=(0, 0, 0), hips=(0, 0, 0), spine=(0, 0, 0), chest=(0, 0, 0), neck=(-4, 0, 4), head=(-7, 0, 7), hang=(1,), carry=(1,), two=(0,), GR=(0,), GL=(0.35,),
              G=(0.35, 0.05, 0.86), B=(0, 1, 0), E=(0.2, 0, -1), LG=(-0.35, 0.05, 0.86), LB=(0, 1, 0), LE=(-0.2, 0, -1),
@@ -477,7 +654,7 @@ def attack():
 
 def attack_heavy():
     """The sword goes all the way up, he hangs under it for a moment, and it comes down with him into the ground, 0.50 s in."""
-    coil = pose(root=(0.0, -0.05, -0.14), hips=(-8, 0, -20), spine=(-8, 0, -8), chest=(-10, 0, -14), head=(10, 0, 24), G=(0.23, 0.12, 1.02), B=(0.46, -0.60, -0.62), E=(0.45, 0.70, -0.40),
+    coil = pose(root=(0.0, -0.05, -0.14), hips=(-8, 0, -20), spine=(-8, 0, -8), chest=(-10, 0, -14), head=(10, 0, 24), G=(0.21, 0.27, 1.26), B=(0.30, 0.10, 0.95), E=(0.10, 0.95, -0.13),
                 ER=(0.8, -0.5, -0.2), EL=(-0.7, 0.1, -0.6))
     high = pose(root=(0.0, -0.04, 0.0), hips=(6, 0, -6), spine=(7, 0, -2), chest=(13, 0, -4), neck=(4, 0, 2), head=(-6, 0, 6), SR=(0, -14, 0), SL=(0, 14, 0), G=(0.05, 0.20, 1.86),
                 B=(0.12, -0.72, 0.68), E=(0.0, 0.68, 0.72), FR=(0.24, -0.20, 0.15), PR=(-18,), FL=(-0.21, 0.16, 0.115), ER=(0.8, 0.5, 0.0), EL=(-0.8, 0.5, 0.0), cloth=(1,))
@@ -521,13 +698,13 @@ def stunned():
 
 
 SLUMPS = dict(KNEELS, **PLANTED)
-SLUMPS.update(root=(0, 0.03, -0.50), spine=(-16, 0, 0), chest=(-22, 0, 3), neck=(-18, 0, 0), head=(-26, 6, 4), G=(0.02, 0.46, 1.20))
+SLUMPS.update(root=(0, 0.03, -0.50), spine=(-11, 0, 0), chest=(-13, 0, 3), neck=(-16, 0, 0), head=(-26, 6, 4), G=(0.05, 0.58, 0.80), B=(-0.02, 0.81, -0.58))
 
 
 def death():
     """His knees give; he drives the blade into the ground, and on it he stays."""
     reel = pose(root=(0, -0.10, -0.11), hips=(8, 0, 0), spine=(8, 0, 0), chest=(12, 0, -4), neck=(6, 0, 0), head=(16, 0, 0), G=(0.16, 0.34, 1.22), B=(0.35, 0.80, -0.30), FR=(0.24, -0.25, 0.115))
-    raised = pose(KNEELS, root=(0, -0.05, -0.32), held=(0,), G=(0.05, 0.46, 1.50), B=(0.02, 0.10, -1.0), E=(0.10, 1, 0.1), ER=(0.9, -0.2, 0.3), EL=(-0.9, -0.2, 0.3), chest=(-2, 0, 0), head=(0, 0, 0))
+    raised = pose(KNEELS, root=(0, -0.05, -0.32), held=(0,), G=(0.08, 0.50, 1.16), B=(0.04, 0.70, -0.71), E=(0.10, 0.71, 0.70), ER=(0.6, -0.45, -0.65), EL=(-0.6, -0.45, -0.65), chest=(-2, 0, 0), head=(0, 0, 0))
     down = pose(KNEELS, PLANTED)
     return 2.4, through([(0.0, pose()), (0.16, reel), (0.42, reel), (0.74, raised), (0.88, down), (1.30, down), (1.75, pose(SLUMPS)), (2.4, pose(SLUMPS))])
 
@@ -576,11 +753,27 @@ def learn(skeleton):
     """Where the joints are at rest and how the sword lies in the fist."""
     for b in skeleton.data.bones:
         J[b.name], J[b.name + ">"] = b.head_local.copy(), b.tail_local.copy()
+    # A glb keeps no ends of the last bones: the hem goes on the way the chain above it goes, down to where the robe ends.
+    for name in ROBE:
+        knee, low = J[name + "_1"], J[name + "_2"]
+        J[name + "_2>"] = Vector((low.x + (low.x - knee.x) * 0.6, low.y + (low.y - knee.y) * 0.6, low.z - 0.26))
     sword = skeleton.data.bones["sword"]
     GRIP["at"] = sword.head_local.copy()
     GRIP["blade"] = (sword.tail_local - sword.head_local).normalized()
     along = J["hand.R"] - J["forearm.R"]
     GRIP["edge"] = (along - GRIP["blade"] * along.dot(GRIP["blade"])).normalized()
+    for side in (".R", ".L"):
+        close_hand(side)
+
+
+def told(name, poses, plan):
+    """Says where a wrist is bent more than a living one can be, and where a fist does not reach the handle."""
+    for side in (".R", ".L"):
+        rows = np.array([hold["wrist" + side] if carried(p)[3][side][2] > 0.9 and p["hang"][0] < 0.1 else (0, 0, 0, 0) for p, hold in zip(poses, plan)])
+        most = np.abs(rows).max(0)
+        if most[0] > 65 or most[1] > 38 or most[2] > 95 or most[3] > 0.012:
+            print("[revenant] %s%s: wrist %.0f over at %.2f, %.0f aside at %.2f, %.0f round at %.2f; short by %.0f mm" % (
+                name, side, *(x for k in range(3) for x in (most[k], np.abs(rows[:, k]).argmax() / FPS)), most[3] * 1000))
 
 
 def author(skeleton, only=None):
@@ -598,11 +791,11 @@ def author(skeleton, only=None):
         steps = round(length * FPS)
         rows = {b.name: [] for b in bones}
         places = {"root": [], "sword": []}
-        worst = 0.0
-        for i in range(steps + 1):
-            p = f(length * i / steps)
-            turns = solve(p)
-            worst = max(worst, turns.pop("miss"))
+        poses = [f(length * i / steps) for i in range(steps + 1)]
+        plan = holds(poses, all(np.allclose(poses[0][k], poses[-1][k], atol=1e-6) for k in poses[0]))
+        told(name, poses, plan)
+        for p, hold in zip(poses, plan):
+            turns = solve(p, hold)
             turns["root"] = Quaternion((0, 0, 1), math.radians(float(p["yaw"][0])))
             # The sword is a child of the right hand, wherever it is.
             at, way = turns["sword"]
@@ -619,8 +812,6 @@ def author(skeleton, only=None):
                     got.negate()
                 row.append(got)
             places["root"].append(rests["root"].inverted() @ Vector(p["root"]))
-        if worst > 0.012:
-            print("[revenant] %s: the left fist misses the handle by %.0f mm" % (name, worst * 1000))
         action = bpy.data.actions.new(name)
         data.action = action
         for bone in rows:

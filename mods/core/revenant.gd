@@ -9,6 +9,7 @@ const COLOR := Color(0.52, 0.55, 0.47)
 ## picture is only where it is bare steel, for the glint: the wrapped handle has none.
 const LOOK := {
 	"revenant_cloth": {"albedo": Color(1.0, 0.975, 0.9), "brightness": 0.86, "occlusion": 0.6, "relief": 0.45},
+	"revenant_bones": {"albedo": Color(1.0, 0.955, 0.9), "brightness": 0.74, "occlusion": 0.0, "relief": 0.0},
 	"revenant_sword": {"brightness": 1.0, "occlusion": 0.0, "relief": 0.0, "shine": 0.3},
 }
 ## The robe below the thighs (CharacterDef.swings). The clips lay it over his legs; the springs only let it lag behind.
