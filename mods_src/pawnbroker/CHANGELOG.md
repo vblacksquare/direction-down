@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
-Needs mod API 1.34.
+For the game 0.7.2 and newer (mod API 1.34); on 0.7.0 and 0.7.1 stay with 1.2.0.
 
 - No phases: all she can do is there from the first second.
 - A sweep of the axe at whoever stands by her.
