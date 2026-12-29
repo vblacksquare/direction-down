@@ -25,6 +25,10 @@ const ENEMY_DAMAGE := 200.0
 const ENEMY_SHARE := 0.4
 ## Cells of the grid that says which teeth a shot may meet, metres.
 const CELL := 8.0
+## Its root is this wide, half of it, and goes this far into the rock: where the vault climbs faster beside it, one side
+## of the root would hang in the air.
+const ROOT := 2.0
+const ROOT_DEEP := 0.8
 
 
 static func register(api: ModApi, planet: String) -> void:
@@ -67,9 +71,18 @@ class _Teeth:
 		for attempt in 300:
 			var at := spots[rng.randi() % spots.size()]
 			var room := level.room(at.x, at.z)
-			if room >= Teeth.CLEAR and room <= Teeth.TALL and Vector2(at.x, at.z).distance_to(from) >= Teeth.FROM_LANDING:
+			if room >= Teeth.CLEAR and room <= Teeth.TALL and Vector2(at.x, at.z).distance_to(from) >= Teeth.FROM_LANDING \
+					and _rooted(level.layout, Vector2(at.x, at.z)):
 				return Vector3(at.x, level.height_at(at.x, at.z) + room - Teeth.LENGTH, at.z)
 		return null
+
+	func _rooted(layout: LevelGenerator.Layout, at: Vector2) -> bool:
+		var middle := layout.vault_at(at.x, at.y)
+		for k in 8:
+			var rim := at + Vector2.from_angle(TAU * k / 8.0) * Teeth.ROOT
+			if layout.vault_at(rim.x, rim.y) - middle > Teeth.ROOT_DEEP:
+				return false
+		return true
 
 	func tick(world: World) -> void:
 		if PlanetDef.current == null or PlanetDef.current.id != planet or world.level == null:

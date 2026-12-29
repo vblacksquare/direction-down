@@ -10,6 +10,17 @@ extends RefCounted
 ## A way through a gallery is left this wide, half of it, metres.
 const LANE := 4.2
 const VISTA := "res://mods/core/level/hollow/vista/"
+## Where each piece rests, as tools/blender/hollow_blocks.py found it: "foot" and "top", [[x, z, y], ...], "low" and
+## "tall", its ends.
+const FEET := "res://mods/core/level/hollow/feet.json"
+## Metres a piece's lowest foot is left over the ground (below 0: in it), and how far at most it is sunk below its middle's: a scene,
+## loose stone, a giant that must stand.
+const HOVER := -0.05
+const SINK := 1.2
+const LOOSE_SINK := 0.8
+const GIANT_SINK := 2.5
+## A hung cluster is not set where the vault over it differs by more than this: half of it would be lost in the rock.
+const ROOF_UNEVEN := 2.5
 
 
 ## `plan` is the HollowPlan.Plan the ground of `layout` was carved from.
@@ -28,12 +39,14 @@ class _Furnisher:
 	## What stands already: Vector3(x, z, radius).
 	var taken: Array[Vector3] = []
 	var well_r := 7.0
+	var feet: Dictionary = {}
 
 	func begin(p_layout: LevelGenerator.Layout, p_plan: RefCounted, pieces: Array[LevelPieceDef]) -> void:
 		layout = p_layout
 		plan = p_plan
 		rng.seed = plan.seed + 1
 		well_r = layout.notes.well_radius
+		feet = JSON.parse_string(FileAccess.get_file_as_string(FEET))
 		for piece in pieces:
 			by_id[piece.id] = piece
 
@@ -77,7 +90,9 @@ class _Furnisher:
 				_stand("hw_g_skull", _against(h, dir, 7.0), dir, 8.0)
 			"lake":
 				var over := layout.vault_at(h.at.x, h.at.y)
-				_put("hw_g_crown", h.at, rng.randi() % 4, over)
+				var rot := rng.randi() % 4
+				var roof := _roof_over("hw_g_crown", h.at, rot)
+				_put("hw_g_crown", h.at, rot, over if is_inf(roof.y) else roof.y)
 			"deep":
 				# The ribs of something that died holding the roof up, over the far side of the boss's site.
 				_stand("hw_g_arch", h.at + along * 27.0, along, 4.0)
@@ -88,8 +103,25 @@ class _Furnisher:
 	## A piece whose front (+z) looks away from `dir`.
 	func _stand(id: String, at: Vector2, dir: Vector2, radius: float) -> void:
 		var rot := _facing(dir)
-		_put(id, at, rot)
-		taken.append(Vector3(at.x, at.y, radius))
+		# Out of every gallery's way, and where the ground under all of it is nearest to the ground under its middle: it
+		# may step a little aside.
+		var side := dir.orthogonal()
+		var best := at
+		var worst := INF
+		for step: Vector2 in [Vector2.ZERO, -dir * 1.5, -dir * 3.0, side * 2.0, -side * 2.0, -dir * 5.0,
+				side * 4.0 - dir * 2.0, -side * 4.0 - dir * 2.0, -dir * 7.5, side * 7.0, -side * 7.0,
+				side * 7.0 - dir * 5.0, -side * 7.0 - dir * 5.0, side * 10.0, -side * 10.0, dir * 3.0, dir * 6.0,
+				dir * 6.0 + side * 7.0, dir * 6.0 - side * 7.0, dir * 9.0]:
+			var there := at + step
+			var deep := layout.terrain_at(there.x, there.y) - _ground_under(id, there, rot)
+			var bad := maxf(deep - SINK, 0.0) + (100.0 if _narrows(id, there, rot) else 0.0)
+			if bad < worst - 0.2:
+				worst = bad
+				best = there
+			if worst <= 0.0:
+				break
+		_put(id, best, rot, minf(_ground_under(id, best, rot) + HOVER, layout.terrain_at(best.x, best.y)))
+		taken.append(Vector3(best.x, best.y, radius))
 
 	## `inset` metres off the wall of hall `h` towards `dir`.
 	func _against(h: RefCounted, dir: Vector2, inset: float) -> Vector2:
@@ -224,7 +256,7 @@ class _Furnisher:
 		if id == "low":
 			for k in 7:
 				var at: Vector2 = plan.well + Vector2.from_angle(TAU * k / 7.0 + 0.4) * (well_r + 3.4)
-				_put("hw_caps_b", at, rng.randi() % 4)
+				_rest("hw_caps_b", at, rng.randi() % 4, SINK)
 
 	## Along the galleries: the ancients' marks and lamps on the way down, what they left, arches of root over some,
 	## ribs of rock over the ribbed ones, teeth overhead. The deeper, the more mushrooms.
@@ -249,6 +281,8 @@ class _Furnisher:
 			var side := way.orthogonal()
 			var run := 8.0
 			var flip := 1.0
+			if index % 3 == 2 and length > 30.0:
+				_arch(c)
 			while run < length - 5.0:
 				var t := run / length
 				var mid: Vector2 = c.a + way * run
@@ -278,11 +312,24 @@ class _Furnisher:
 					_put_hung("hw_hang_a" if rng.randf() < 0.5 else "hw_hang_b", mid + side * rng.randf_range(-3.0, 3.0))
 				run += rng.randf_range(10.0, 14.0)
 			index += 1
-			if index % 3 == 0 and length > 30.0:
-				var at: Vector2 = c.a + way * (length * 0.5)
-				# The arch spans along its own x: turned across the way.
-				var rot := 1 if absf(way.x) > absf(way.y) else 0
-				_put("hw_arch", at, rot, c.floor_at(0.5) - 0.3)
+
+	## An arch of root over the middle of a gallery, before anything else is set along it: its feet count as things that
+	## stand, so that nothing is put facing them.
+	func _arch(c: RefCounted) -> void:
+		var from: Vector2 = c.a
+		var span: Vector2 = c.b - from
+		var at := from + span * 0.5
+		# The arch spans along its own x: turned across the way.
+		var rot := 1 if absf(span.x) > absf(span.y) else 0
+		var feet_of: Array[Vector3] = []
+		for b: Array in (by_id.hw_arch as LevelPieceDef).rotated_boxes(rot):
+			var foot := at + Vector2(float(b[0]), float(b[2]))
+			var reach := maxf(float(b[3]), float(b[5])) * 0.5
+			if not _free(foot, reach):
+				return
+			feet_of.append(Vector3(foot.x, foot.y, reach))
+		if _rest("hw_arch", at, rot, SINK):
+			taken.append_array(feet_of)
 
 	## Ribs of rock across a ribbed gallery, under the dips of its vault. Seen only: their feet are in the walls.
 	func _ribs(leg: Array) -> void:
@@ -446,7 +493,16 @@ class _Furnisher:
 		var far := _wall(from, dir, h.r)
 		if far < 0.0:
 			return
-		var at := from + dir * (far + 0.6 + up * 0.08)
+		# The wall leans back as it rises: on until the rock stands as high as the thing's foot.
+		var at := from + dir * far
+		var goal: float = h.floor_y + up + sink
+		var on := 0.0
+		while layout.terrain_at(at.x, at.y) < goal and layout.vault_at(at.x, at.y) > goal + 1.0:
+			on += 0.5
+			if on > 10.0:
+				return
+			at += dir * 0.5
+		at += dir * 0.6
 		var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y))
 		_model(what, Transform3D(basis, Vector3(at.x, h.floor_y + up + sink, at.y)))
 
@@ -517,10 +573,9 @@ class _Furnisher:
 		for off: Vector2 in [Vector2(1.8, 0.0), Vector2(-1.8, 0.0), Vector2(0.0, 1.8), Vector2(0.0, -1.8)]:
 			if absf(layout.terrain_at(at.x + off.x, at.y + off.y) - ground) > 1.1:
 				return false
-		if not _free(at, radius):
+		if not _free(at, radius) or not _rest(id, at, rng.randi() % 4 if rot < 0 else rot, SINK):
 			return false
 		taken.append(Vector3(at.x, at.y, radius))
-		_put(id, at, rng.randi() % 4 if rot < 0 else rot)
 		return true
 
 	## Against the wall of a gallery `reach` wide to a side, `out` of its middle: 8 m of way stay clear on the other
@@ -529,17 +584,125 @@ class _Furnisher:
 		var at := mid + out * (reach - radius * 0.5)
 		if layout.vault_at(at.x, at.y) - layout.terrain_at(at.x, at.y) < 4.0:
 			return false
-		if plan.from_ways(at) < radius + maxf(8.0 - reach, 1.0) or not _free(at, radius):
+		if plan.from_ways(at) < radius + maxf(8.0 - reach, 1.0) or not _free(at, radius) or _faced(at, out, radius) \
+				or not _rest(id, at, rng.randi() % 4 if rot < 0 else rot, SINK):
 			return false
 		taken.append(Vector3(at.x, at.y, radius))
-		_put(id, at, rng.randi() % 4 if rot < 0 else rot)
 		return true
 
+	## Whether something that stands faces a thing of `radius` at `at` from `-out`, across a way, with less than 8 m
+	## between them.
+	func _faced(at: Vector2, out: Vector2, radius: float) -> bool:
+		for t in taken:
+			var between := at - Vector2(t.x, t.y)
+			var across := between.dot(out)
+			if across > 0.0 and across - radius - t.z < 8.0 and absf(between.dot(out.orthogonal())) < radius + t.z:
+				return true
+		return false
+
+	## Whether something solid of a piece at `at` leaves a gallery less than 8 m wide on both sides of it.
+	func _narrows(id: String, at: Vector2, rot: int) -> bool:
+		var piece: LevelPieceDef = by_id.get(id)
+		if piece == null:
+			return false
+		for b: Array in piece.rotated_boxes(rot):
+			if b.size() > 6 and not bool(b[6]) or float(b[1]) - float(b[4]) * 0.5 > 3.0:
+				continue
+			var mid := at + Vector2(float(b[0]), float(b[2]))
+			for c: RefCounted in plan.ways:
+				var from: Vector2 = c.a
+				var span: Vector2 = c.b - from
+				var length := span.length()
+				var way := span / maxf(length, 0.01)
+				var along := (mid - from).dot(way)
+				if along < 0.0 or along > length:
+					continue
+				var side := way.orthogonal()
+				var off := (mid - from).dot(side)
+				var half := (absf(side.x) * float(b[3]) + absf(side.y) * float(b[5])) * 0.5
+				var deep := (absf(way.x) * float(b[3]) + absf(way.y) * float(b[5])) * 0.5
+				var r := float(c.r)
+				if absf(off) - half >= r + 3.0:
+					continue
+				for at_along: float in [along - deep, along, along + deep]:
+					var across := from + way * clampf(at_along, 0.0, length)
+					if not _far_from_halls(across, 0.0):
+						continue
+					var floor_of := _breadth(across, side, r)
+					var left := off - half - floor_of.x
+					var right := floor_of.y - off - half
+					var whole := floor_of.y - floor_of.x
+					if off + half > floor_of.x and off - half < floor_of.y and maxf(left, right) < minf(8.0, whole - 0.9):
+						return true
+		return false
+
+	## How far the floor of a gallery runs to either side of `mid`: Vector2(to the left, below 0; to the right).
+	func _breadth(mid: Vector2, side: Vector2, r: float) -> Vector2:
+		var floor_y := layout.terrain_at(mid.x, mid.y)
+		var out := Vector2.ZERO
+		for k in 2:
+			var dir := -1.0 if k == 0 else 1.0
+			var off := 0.0
+			while off < r + 3.0:
+				var p := mid + side * (dir * (off + 0.5))
+				var ground := layout.terrain_at(p.x, p.y)
+				if absf(ground - floor_y) >= 2.5 or layout.vault_at(p.x, p.y) - ground < 3.0:
+					break
+				off += 0.5
+			out[k] = dir * off
+		return out
+
+	## Hung so high that every tooth of it starts in the rock; not at all by a hole to the sky.
 	func _put_hung(id: String, at: Vector2) -> void:
 		var over := layout.vault_at(at.x, at.y)
 		if is_inf(over) or over - layout.terrain_at(at.x, at.y) < 8.5:
 			return
-		_put(id, at, rng.randi() % 4, over)
+		var rot := rng.randi() % 4
+		var roof := _roof_over(id, at, rot)
+		if roof.y - roof.x > ROOF_UNEVEN or roof.y + float(feet[id].low) - layout.terrain_at(at.x, at.y) < 3.5:
+			return
+		_put(id, at, rot, roof.y)
+
+	## A point of a piece's footprint ([x, z, y]) turned `rot` quarter turns and set at `at`, on the map.
+	func _turned(at: Vector2, point: Array, rot: int) -> Vector2:
+		return at + Vector2(float(point[0]), float(point[1])).rotated(-rot * PI * 0.5)
+
+	## The lowest the ground runs under the feet of a piece set at `at`: the height of its origin at which the foot
+	## over the lowest ground just touches it.
+	func _ground_under(id: String, at: Vector2, rot: int) -> float:
+		var low := INF
+		for p: Array in feet[id].foot:
+			var on := _turned(at, p, rot)
+			# A step about it too: at the lip of a ledge the ground falls within a hand of a foot.
+			for near: Vector2 in [Vector2.ZERO, Vector2(0.3, 0.0), Vector2(-0.3, 0.0), Vector2(0.0, 0.3), Vector2(0.0, -0.3)]:
+				low = minf(low, layout.terrain_at(on.x + near.x, on.y + near.y) - float(p[2]))
+		return layout.terrain_at(at.x, at.y) if low == INF else low
+
+	## The least and the most height of its origin at which each top point of a hung piece meets the vault. Under open
+	## sky the most is INF.
+	func _roof_over(id: String, at: Vector2, rot: int) -> Vector2:
+		var out := Vector2(INF, -INF)
+		for p: Array in feet[id].top:
+			var on := _turned(at, p, rot)
+			var origin := layout.vault_at(on.x, on.y) - float(p[2])
+			out = Vector2(minf(out.x, origin), maxf(out.y, origin))
+		return out
+
+	## Sets a standing piece with no foot in the air, sunk at most `sink` below the ground at its middle; a column only
+	## where it reaches the vault. False where it cannot.
+	func _rest(id: String, at: Vector2, rot: int, sink: float) -> bool:
+		if not feet.has(id):
+			return false
+		if _narrows(id, at, rot):
+			return false
+		var middle := layout.terrain_at(at.x, at.y)
+		var lift := minf(_ground_under(id, at, rot) + HOVER, middle)
+		if middle - lift > sink:
+			return false
+		if id.begins_with("hw_pillar") and layout.vault_at(at.x, at.y) > lift + float(feet[id].tall) - 0.4:
+			return false
+		_put(id, at, rot, lift)
+		return true
 
 	## Metres from `from` towards `dir` to where the ground starts up as a wall, or -1 with none within `far`.
 	func _wall(from: Vector2, dir: Vector2, far: float) -> float:
@@ -566,21 +729,13 @@ class _Furnisher:
 		if layout.vault_at(at.x, at.y) - ground < 3.0 or at.distance_to(plan.well) < well_r + 3.5 \
 				or layout.is_water(at.x, at.y, 0.5):
 			return
-		for off: Vector2 in [Vector2(2.0, 0.0), Vector2(-2.0, 0.0), Vector2(0.0, 2.0), Vector2(0.0, -2.0)]:
-			if absf(layout.terrain_at(at.x + off.x, at.y + off.y) - ground) > 1.6:
-				return
-		_put(id, at, rot)
+		_rest(id, at, rot, LOOSE_SINK)
 
-	## `lift`: the height of the piece's origin; NAN: on the ground, sunk to its lowest round about.
-	func _put(id: String, at: Vector2, rot: int, lift: float = NAN) -> void:
+	## `lift`: the height of the piece's origin (_rest, _roof_over).
+	func _put(id: String, at: Vector2, rot: int, lift: float) -> void:
 		var piece: LevelPieceDef = by_id.get(id)
 		if piece == null:
 			return
-		if is_nan(lift):
-			lift = layout.terrain_at(at.x, at.y)
-			var about := 1.5 if piece.size.x * piece.size.y <= 1 else 4.0
-			for off: Vector2 in [Vector2(about, 0.0), Vector2(-about, 0.0), Vector2(0.0, about), Vector2(0.0, -about)]:
-				lift = maxf(minf(lift, layout.terrain_at(at.x + off.x, at.y + off.y)), layout.terrain_at(at.x, at.y) - 1.2)
 		var half := layout.outer_half()
 		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
 		layout.placements.append({"id": id, "cell": Vector2i(floori((at.x + half) / LevelPieceDef.BLOCK),

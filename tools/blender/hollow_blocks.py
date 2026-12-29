@@ -17,6 +17,7 @@ plan (mods/core/hollow_plan.gd) sets each where it belongs, at any height, on th
   in a world (hollow_giants.py, which also makes the far things of the vista folder).
 """
 
+import json
 import math
 import os
 import sys
@@ -1068,6 +1069,26 @@ def catalogue():
         lb.add("hw_" + pid, size, 0.0, ["rocks"], build)
 
 
+def footprint(props):
+    """Where a piece rests, cell by cell, for the furnisher (hollow_furnish.gd): `foot`, the points low enough to
+    stand on the ground, [x, z, y]; `top`, the roots of what hangs, which must be in the rock of the vault; `low` and `tall`, its ends."""
+    low, high = {}, {}
+    for part in (props.solid, props.aerial, props.decor):
+        for x, y, z in part.v:
+            cell = (math.floor(x / 0.5), math.floor(z / 0.5))
+            if cell not in low or y < low[cell][1]:
+                low[cell] = ((x, z), y)
+            if cell not in high or y > high[cell][1]:
+                high[cell] = ((x, z), y)
+
+    def points(cells, keep):
+        return [[round(x, 2), round(z, 2), round(y, 2)] for _, ((x, z), y) in sorted(cells.items()) if keep(y)]
+
+    return {"foot": points(low, lambda y: y <= 0.3), "top": points(high, lambda y: y >= 0.5),
+            "low": round(min([y for _, y in low.values()] + [0.0]), 2),
+            "tall": round(max([y for _, y in high.values()] + [0.0]), 2)}
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--out" not in argv:
@@ -1077,7 +1098,20 @@ def main():
     lb.weather = stain
     # The base planet's scatter and vista are not this cave's: it has far things of its own.
     sys.argv += ["--no-scatter", "--no-vista"]
+    feet = {}
+    build_piece = lb.build_piece
+
+    def noted(spec):
+        built = build_piece(spec)
+        feet[spec["id"]] = footprint(built[2])
+        return built
+
+    lb.build_piece = noted
     lb.main()
+    if "--only" not in sys.argv:
+        with open(os.path.join(sys.argv[sys.argv.index("--out") + 1], "feet.json"), "w") as out:
+            out.write("{\n" + ",\n".join('  %s: %s' % (json.dumps(k), json.dumps(v, separators=(",", ":")))
+                                         for k, v in feet.items()) + "\n}\n")
     if "--only" not in sys.argv:
         giants.export_far(sys.argv[sys.argv.index("--out") + 1])
 
