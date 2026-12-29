@@ -250,7 +250,7 @@ func _register_items() -> void:
 		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "regen": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
 	_item("ruda_defilement", {"values": DEFILED_LEVELS.merged({"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS})})
 	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": KILL_LEVELS.merged({"mana": HOARD_LEVELS})})
-	_item("ruda_field", {"counts": "ruda_hoarded", "stats": {ProjectileWorld.FIELD: FIELD},
+	_item("ruda_field", {"stats": {ProjectileWorld.FIELD: FIELD},
 		"growth": {ProjectileWorld.FIELD: FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: SLOW_STEP, ProjectileWorld.FIELD_LESS: LESS_STEP},
 		"ends": {ProjectileWorld.FIELD: FIELD_END, ProjectileWorld.FIELD_SLOW: SLOW_END - FIELD_SLOW,
 			ProjectileWorld.FIELD_LESS: LESS_END},
