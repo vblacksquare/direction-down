@@ -230,20 +230,23 @@ func _check_defilement() -> void:
 func _check_hoard() -> void:
 	var p := _player()
 	var before: float = p.stats.max_mana
-	for how: Array in [[true, "burn"], [true, "touch"], [true, "steel"], [false, "burn"]]:
+	# What it bears as it dies, and what kills it: both effects count, the blow that kills brings its own.
+	for how: Array in [[["defiled"], "burn"], [["defiled"], "touch"], [["burn"], "beam"], [["defiled", "burn"], "steel"],
+			[["defiled"], "steel"], [["defiled"], "beam"], [["burn"], "steel"], [["burn"], "touch"], [[], "burn"], [[], "beam"]]:
 		var slot := _enemy(p, 8.0)
 		var body := {"kind": "enemy", "id": slot}
 		_world.enemies.hp[slot] = 1.0
-		if how[0]:
-			Effects.apply(_world, _ref(p), body, "defiled", -1.0, 1.0, 1, "test")
-		var tags: Dictionary = {"burn": {"effect": "burn"}, "touch": {"source": "ruda_fire"}, "steel": {}}[how[1]]
-		Combat.deal(_world, _ref(p), body, 50.0, "magical", 0.0, tags)
+		for effect: String in how[0]:
+			Effects.apply(_world, _ref(p), body, effect, -1.0, 1.0, 1, "test")
+		var tags: Dictionary = {"burn": {"effect": "burn"}, "touch": {"source": "ruda_fire"}, "beam": {"source": "artery"},
+			"steel": {}}[how[1]]
+		Combat.deal(_world, _ref(p), body, 50.0, "blood" if how[1] == "beam" else "magical", 0.0, tags)
 		_check("%s kills" % how[1], _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
 	# One and a half for each.
-	_check("two of the four were defiled and killed by fire", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [3, 3.0])
-	_check("it is seen flying to her", _drawn("ruda_hoard").size(), 2)
-	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [3.0])
+	_check("four of the ten died with both", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [6, 6.0])
+	_check("it is seen flying to her", _drawn("ruda_hoard").size(), 4)
+	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [6.0])
 	_check("her icon counts them", Content.items["ruda_hoard"].counts, "ruda_hoarded")
 	# Burning itself, not only the tags of it.
 	var slot := _enemy(p, 8.0)
@@ -256,8 +259,8 @@ func _check_hoard() -> void:
 			_world.enemies._step_effects(slot, DT)
 	_check("it burns to death", _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	_check("and that counts too, its half kept for the next", int(p.items.get("ruda_hoarded", 0)), 4)
-	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 4)
+	_check("and that counts too, its half kept for the next", int(p.items.get("ruda_hoarded", 0)), 7)
+	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 7)
 
 
 ## Her field: an enemy's shot takes twice as long in it and keeps its path, her own do not mind it, and the hoard widens it.
