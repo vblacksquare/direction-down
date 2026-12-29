@@ -12,7 +12,8 @@ const LEVELS := [["", 15], ["", 4], ["", 27], ["ashen_coast", 15], ["ashen_coast
 ## frozen one that leans out. An enemy walks under those and
 ## does not get onto them, on purpose: the grid it moves on has one height to a cell. Of these pieces, what is asked for
 ## is the highest spot on one of their boxes (the lookout of a tower, the ledges of a spire).
-const SPANS := ["mega_", "bones_", "ac_mega", "fr_mega", "fr_spire", "ac_crane", "ac_gate", "nc_gate", "pipe_", "tower_alien"]
+const SPANS := ["mega_", "bones_", "ac_mega", "fr_mega", "fr_spire", "ac_crane", "ac_gate", "nc_gate", "pipe_", "tower_alien",
+	"wm_vista_gate", "wm_vista_tower", "wm_giant_tower"]
 const CROWD := 100
 ## A spot this high over the ground beside it counts, metres.
 const HIGH := 4.0
