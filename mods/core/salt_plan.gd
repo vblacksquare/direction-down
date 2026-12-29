@@ -70,6 +70,8 @@ class _Plan:
 	extends RefCounted
 	var rng := RandomNumberGenerator.new()
 	var layout: LevelGenerator.Layout
+	## _clear_map(), for the shaping of the floor.
+	var clear := PackedFloat64Array()
 	## Tag -> pieces with it, sorted by id.
 	var by_tag: Dictionary = {}
 	## Tag -> those of them not yet taken in turn.
@@ -609,6 +611,25 @@ class _Plan:
 				best = minf(best, sqrt(ox * ox + oz * oz))
 		return best / fade
 
+	## _clear_of(x, z, 3.0) for every sample, made once after the pieces are down: the shaping of the floor asks it
+	## hundreds of thousands of times, and only the samples beside a taken block are under 1.
+	func _clear_map() -> PackedFloat64Array:
+		var n := layout.samples()
+		var half := layout.outer_half()
+		var out := PackedFloat64Array()
+		out.resize(n * n)
+		out.fill(1.0)
+		for cell: Vector2i in taken:
+			var mid := world_of(cell, Vector2i.ONE)
+			var reach := BLOCK * 0.5 + 3.0
+			for j in range(maxi(floori(mid.y - reach + half), 0), mini(ceili(mid.y + reach + half), n - 1) + 1):
+				var oz := maxf(absf(j - half - mid.y) - BLOCK * 0.5, 0.0)
+				for i in range(maxi(floori(mid.x - reach + half), 0), mini(ceili(mid.x + reach + half), n - 1) + 1):
+					var ox := maxf(absf(i - half - mid.x) - BLOCK * 0.5, 0.0)
+					var key := j * n + i
+					out[key] = minf(out[key], sqrt(ox * ox + oz * oz) / 3.0)
+		return out
+
 	## Sample -> distance to a line, for those within `reach` of it.
 	func _round_line(line: PackedVector2Array, reach: float) -> Dictionary:
 		var out := {}
@@ -634,6 +655,7 @@ class _Plan:
 		layout.tones.resize(n * n)
 		layout.tones.fill(0.0)
 		_carve_river(run_seed)
+		clear = _clear_map()
 		_pressure_patches(run_seed)
 		_crust_forms(run_seed)
 		for road: PackedVector2Array in roads:
@@ -714,6 +736,12 @@ class _Plan:
 					var edge := p.distance_to(at) / radius
 					if edge >= 1.0:
 						continue
+					var key := gz * n + gx
+					if layout.terrain[key] < -0.1 or layout.terrain[key] > 0.1:
+						continue
+					var keep := clear[key] * clampf((1.0 - edge) * 3.0, 0.0, 1.0)
+					if keep <= 0.0:
+						continue
 					var ci := floori((p.x - corner.x) / cell)
 					var cj := floori((p.y - corner.y) / cell)
 					var first := INF
@@ -729,12 +757,6 @@ class _Plan:
 								second = d
 					var gap := sqrt(second) - sqrt(first)
 					if gap >= 2.6:
-						continue
-					var key := gz * n + gx
-					if layout.terrain[key] < -0.1 or layout.terrain[key] > 0.1:
-						continue
-					var keep := _clear_of(p.x, p.y, 3.0) * clampf((1.0 - edge) * 3.0, 0.0, 1.0)
-					if keep <= 0.0:
 						continue
 					var rim := (1.0 - gap / 2.6) * keep
 					# Pushed up hard in places, hardly at all in others: a ridge that breaks and goes on.
@@ -817,9 +839,8 @@ class _Plan:
 				var key := j * n + i
 				if layout.terrain[key] < -0.15:
 					continue
-				var keep := _clear_of(p.x, p.y, 3.0)
-				if keep > 0.0:
-					change.call(key, p, keep)
+				if clear[key] > 0.0:
+					change.call(key, p, clear[key])
 
 
 ## PlanetDef.generator.
