@@ -338,7 +338,9 @@ static func _stamp_root(layout: LevelGenerator.Layout, floor_h: PackedFloat32Arr
 				var k := j * n + i
 				var top := floor_h[k] + (12.0 if pillar else lerpf(ys[s], ys[s + 1], t) + sqrt(r * r - d2))
 				if pillar:
-					top = floor_h[k] + 8.0 + sqrt(r * r - d2) * 1.5
+					# A wall 8 m up, higher only deep inside: the trunk is drawn round all of it.
+					var deep := r * 0.4
+					top = floor_h[k] + 8.0 + sqrt(maxf(deep * deep - d2, 0.0))
 				elif lerpf(ys[s], ys[s + 1], t) - lerpf(ra, rb, t) > 1.2:
 					continue
 				layout.terrain[k] = maxf(layout.terrain[k], top)

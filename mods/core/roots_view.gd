@@ -353,6 +353,9 @@ func _draw_root(into: _Skins, leaves: Dictionary, plan: Dictionary, root: Dictio
 		var ground := RootsPlan.floor_at(plan, pts[0].x, pts[0].y) if pillar else RootsPlan.floor_at(plan, p.x, p.y)
 		spine.append(Vector3(p.x, ground + ys[i], p.y))
 	var radii := PackedFloat32Array(rs)
+	if pillar:
+		_swell_foot(spine, radii)
+		count = spine.size()
 	var thick := 0.0
 	for r in radii:
 		thick = maxf(thick, r)
@@ -370,13 +373,13 @@ func _draw_root(into: _Skins, leaves: Dictionary, plan: Dictionary, root: Dictio
 		radii = fine_r
 	for i in radii.size():
 		radii[i] *= SKIN
-	var salt := absi(hash([pts[0], pts[count - 1]]))
+	var salt := absi(hash([pts[0], pts[pts.size() - 1]]))
 	# The great ones carry the light in their cracks.
 	var glow := 0.75 if thick > 4.5 else (0.3 if thick > 2.4 else 0.0)
 	var sides := clampi(int(thick * 2.6) + 6, 8, 24 if pillar else 18)
 	var floor_of := func(at: Vector3) -> float:
 		return RootsPlan.floor_at(plan, pts[0].x, pts[0].y) if pillar else RootsPlan.floor_at(plan, at.x, at.z)
-	_tube(into, spine, radii, sides, salt, glow, floor_of, 0.12 if pillar else 0.0, _solid)
+	_tube(into, spine, radii, sides, salt, glow, floor_of, 0.0, Callable() if pillar else _solid)
 	if pillar:
 		_draw_limbs(into, leaves, spine, radii, salt, floor_of)
 		_draw_crown(leaves, spine[spine.size() - 1], radii[0], salt)
@@ -562,7 +565,7 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 				var root_at := spine[i] + dir * radii[i] * flare * foot * maxf(sin(a * 5.0 + phase), 0.0) * 1.6
 				p += root_at - spine[i]
 			if solid.is_valid() and dir.y < 0.35:
-				p = _to_solid(p, Vector2(dir.x, dir.z), Vector2(along.x, along.z), low, radii[i], flare > 0.0, solid)
+				p = _to_solid(p, Vector2(dir.x, dir.z), Vector2(along.x, along.z), low, radii[i], solid)
 			ring.append(p)
 		grid.append(ring)
 	var chunk := 8
@@ -593,20 +596,45 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 	_cap(into, grid[rings - 1], spine[rings - 1], spine[rings - 1] - spine[rings - 2], glow, tone)
 
 
+## A pillar stands on a wall of ground 8 m high and as wide as its foot (RootsPlan): the trunk is drawn that wide all the
+## way up it, and draws in above.
+func _swell_foot(spine: PackedVector3Array, radii: PackedFloat32Array) -> void:
+	var ground := spine[0].y + 1.0
+	var wide := (radii[0] * RootsPlan.SOLID + 0.9) / SKIN
+	var foot := PackedVector3Array()
+	var foot_radii := PackedFloat32Array()
+	var next := 1
+	for height: float in [-1.0, 1.0, 3.5, 6.0, 8.6, 10.8, 13.5]:
+		while next < spine.size() - 1 and spine[next].y - ground < height:
+			next += 1
+		var t := clampf(inverse_lerp(spine[next - 1].y, spine[next].y, ground + height), 0.0, 1.0)
+		var trunk := spine[next - 1].lerp(spine[next], t)
+		var own := lerpf(radii[next - 1], radii[next], t)
+		var free := LevelNoise.smooth(8.6, 13.5, height)
+		foot.append(Vector3(lerpf(spine[0].x, trunk.x, free), ground + height, lerpf(spine[0].z, trunk.z, free)))
+		foot_radii.append(lerpf(wide * (1.0 + 0.04 * sin(height * 0.9)), own, free))
+	for i in range(1, spine.size()):
+		if spine[i].y - ground > 16.0:
+			foot.append(spine[i])
+			foot_radii.append(radii[i])
+	spine.clear()
+	spine.append_array(foot)
+	radii.clear()
+	radii.append_array(foot_radii)
+
+
 ## Where a root stands on the ground its skin is put where the solid ends at that height, so that what is seen is what is
 ## walked into, and no step of the ground stands out of the wood. `outward` and `along` are flat directions.
-func _to_solid(p: Vector3, outward: Vector2, along: Vector2, low: float, radius: float, pillar: bool,
-		solid: Callable) -> Vector3:
+func _to_solid(p: Vector3, outward: Vector2, along: Vector2, low: float, radius: float, solid: Callable) -> Vector3:
 	var height := p.y - low
-	if height < 0.2 or height > (11.0 if pillar else 4.5) or outward.length_squared() < 0.12:
+	if height < 0.2 or height > 4.5 or outward.length_squared() < 0.12:
 		return p
 	var out := outward.normalized()
-	# A pillar is walled 8 m up: its skin covers the top of that wall.
-	var want := low + minf(height, 7.9) - 0.12
+	var want := p.y - 0.12
 	var reach := -INF
 	var ahead := along.normalized() * 0.5
 	var at := Vector2(p.x, p.z)
-	var most := radius * 0.6 + 1.0 if pillar else 1.4
+	var most := 1.4
 	var least := -minf(radius * 0.7, 3.0)
 	for shift: Vector2 in [Vector2.ZERO, ahead, -ahead]:
 		var t := 0.0
