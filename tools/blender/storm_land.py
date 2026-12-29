@@ -685,6 +685,14 @@ def stele(p, x, z, width, depth, tall, yaw, lean, rng):
     part = lb.Mesh()
     lb.add_solid(part, lb.chip(lb.prism(rings, 1.2), rng, 0.3, 2, up=1.0), "native_stone", rng, rng.uniform(0.9, 1.1))
     hard(p, part)
+    # In two boxes side by side, each too narrow for the game to put a chest on (its high points): a leaning face is far
+    # lower at the middle of one box than the stone's head, and a chest set there stands inside it.
+    cx, cy, cz, sx, sy, sz = p.boxes.pop()
+    for side in (-1, 1):
+        # Each as high as the highest corner of the stone within it.
+        top = max(y for x, y, _ in part.v if (x - cx) * side >= 0)
+        low = cy - sy / 2
+        p.boxes.append((cx + side * sx / 4, (low + top) / 2, cz, sx / 2, top - low, sz))
 
 
 def scene_cairn(sb, seed):

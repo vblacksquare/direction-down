@@ -180,14 +180,22 @@ func _check_seed(s: int) -> void:
 ## over a step and no step inside it, can be pushed all the way.
 func _check_ways() -> void:
 	var shut := []
+	var in_stone := []
 	for s: int in WAYS:
 		var level := Level.new()
 		add_child(level)
 		level.build(s, false, {"planet": ID})
 		if not _wide_way(level):
 			shut.append(s)
+		# A chest set on one of the cairn's leaning stones would stand inside it.
+		for placement: Dictionary in level.layout.placements:
+			if placement.get("id", "") == "sr_scene_cairn_1x1_a":
+				var at := Vector2(placement.center.x, placement.center.z)
+				if level.high_points().any(func(p: Vector3) -> bool: return at.distance_to(Vector2(p.x, p.z)) < 5.0):
+					in_stone.append(s)
 		level.free()
 	_check("a way 8 m wide leads to the boss's site, on each of %d seeds" % WAYS.size(), shut, [])
+	_check("... and no chest is put on a standing stone of a cairn", in_stone, [])
 
 
 func _wide_way(level: Level) -> bool:
