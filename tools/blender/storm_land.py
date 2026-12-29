@@ -927,16 +927,22 @@ def carcass(sb, seed):
                 hard(p, foot)
         skull_of(p.aerial, (0.8, 0.1, -13.6), 14.0, -math.pi / 2 - 0.2, rng, seed)
         solid_chunk(p, (1.0, 0.8, -12.0), (2.0, 1.3, 2.3), rng, "bone", 0.2, 0.1, 0.0, 0.85, 4)
-        # The wings, flung out: arm bones arcing over the ground, the long finger bones fanned.
-        for s, lift in ((-1.0, 1.0), (1.0, 0.45)):
+        # The wings, flung out and lying where they fell: past the boxes a walker goes through them, so there they are
+        # ankle high. Only the upper arm comes down from the shoulder, and its end is solid where it is in the way.
+        for s in (-1.0, 1.0):
             shoulder = np.array((s * 1.0, 7.0, -5.0))
-            elbow = np.array((s * 10.5, 1.4 + 2.4 * lift, -3.0))
-            wrist = np.array((s * 16.0, 0.5 + 0.8 * lift, 2.0))
-            lb.sweep(p.aerial, [shoulder, (shoulder + elbow) / 2 + (0, 1.0, 0), elbow], [0.62, 0.44, 0.55], 6, "bone")
-            lb.sweep(p.aerial, [elbow, (elbow + wrist) / 2 + (0, 0.6, 0), wrist], [0.5, 0.34, 0.42], 6, "bone", tint=0.95)
+            elbow = np.array((s * 10.5, 0.15, -3.0))
+            wrist = np.array((s * 16.0, 0.1, 2.0))
+            low = np.array((s * 9.3, 2.2, -3.4))
+            lb.sweep(p.aerial, [shoulder, (s * 4.6, 6.8, -4.6), (s * 7.6, 4.6, -3.9), low], [0.62, 0.44, 0.46, 0.52], 6,
+                     "bone")
+            foot = lb.Mesh()
+            lb.sweep(foot, [low, elbow], [0.52, 0.6], 6, "bone")
+            hard(p, foot)
+            lb.sweep(p.aerial, [elbow, (elbow + wrist) / 2 + (0, 0.05, 0), wrist], [0.42, 0.26, 0.34], 6, "bone", tint=0.95)
             for k in range(4):
                 tip = np.array((s * (19.0 - k * 2.6), 0.0, 5.0 + k * 3.4))
-                lb.sweep(p.aerial, [wrist, (wrist + tip) / 2 + (0, 0.25, 0), tip], [0.26, 0.17, 0.05], 5, "bone", tint=0.92)
+                lb.sweep(p.aerial, [wrist, (wrist + tip) / 2 + (0, 0.05, 0), tip], [0.24, 0.16, 0.05], 5, "bone", tint=0.92)
         for i in range(10):
             a = rng.uniform(0, 2 * math.pi)
             sb.feather(p.decor, (rng.uniform(-10, 10), 0.08, rng.uniform(-6, 14)), rng.uniform(2.6, 5.0), a, 0.05, 0.1,

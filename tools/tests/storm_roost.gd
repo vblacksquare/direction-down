@@ -271,6 +271,19 @@ func _check_standing() -> void:
 			_points(model, Transform3D.IDENTITY, points)
 			model.free()
 		models[piece.id] = points
+	# Past the footprint of the carcass the wings lie on the ground: what stands as high as a walker's knee to head has
+	# a box, or enemies would walk through bone.
+	var bare := 0
+	for point: Vector3 in models["sr_carcass_4x4_a"]:
+		if absf(point.x) <= 11.0 or point.y <= 0.8 or point.y >= 2.0:
+			continue
+		var held := false
+		for box: Array in by_id["sr_carcass_4x4_a"].boxes:
+			held = held or (absf(point.x - box[0]) < box[3] * 0.5 + 0.3 and absf(point.z - box[2]) < box[5] * 0.5 + 0.3)
+		if not held:
+			bare += 1
+	_check("the carcass's wings have nothing to walk through past its boxes", bare, 0)
+
 	for s: int in AWKWARD:
 		var layout: LevelGenerator.Layout = _planet.generator.call(s, pieces,
 			Level.rules_of(s, {"planet": ID, "stage": 2, "seed": s}))
