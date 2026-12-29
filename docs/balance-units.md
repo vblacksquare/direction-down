@@ -260,6 +260,11 @@ An inborn item of a mod written for an API before 1.32 adds a whole unit a copy:
 is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
 of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 68.8 for Hex.
 
+Each ability is shown with what the hero's cards add to it (`Power.of_grown`): its own number, plus the part of every
+card's value that is of use to it. That part is the card's stats by section 2 and, if its behaviour concerns the ability,
+the rest of its value; the cards where the game cannot tell it by the triggers are in `mods/core/card_boosts.gd`. A card
+that helps several abilities is whole in each, so they add up to more than the hero.
+
 A spear's number holds the mana it brings back (11.5 + 4.7), and Ruda's hoard the mana of her first minute only: what she
 gathers later is not added. Combinations are not in it either: cards multiply each other (section 2), so a well matched
 hero is stronger than the number says.

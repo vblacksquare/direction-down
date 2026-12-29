@@ -164,7 +164,7 @@ func _check_words() -> void:
 
 # --- What a shard does -------------------------------------------------------------
 
-## The way of a shard to its owner: owed at the boss's death, had once the planet is left, three abilities offered.
+## The way of a shard to its owner: owed at the boss's death, had once the planet is left, three variations offered.
 func _check_aboard() -> void:
 	var a := _player("navij")
 	var gone := _player("hex")
@@ -188,8 +188,11 @@ func _check_aboard() -> void:
 		[1, 1, {}])
 	var offer := a.star_offer.duplicate()
 	var open := Variations.open_to(a)
-	_check("three of his own abilities are offered, all different", [offer.size(), offer.all(func(id: String) -> bool:
-		return id in open), offer[0] != offer[1] and offer[1] != offer[2] and offer[0] != offer[2]], [3, true, true])
+	var roots := offer.map(func(id: String) -> String: return Content.root_of(id))
+	_check("three variations are offered, none of them his", [offer.size(), offer.all(func(id: String) -> bool:
+		return Content.root_of(id) != id and not a.items.has(id))], [3, true])
+	_check("... of three abilities he has", [roots.all(func(id: String) -> bool: return id in open),
+		roots[0] != roots[1] and roots[1] != roots[2] and roots[0] != roots[2]], [true, true])
 	_world.variations.refresh(a)
 	_check("... and stay the same until he has chosen", a.star_offer, offer)
 	var back := _player("navij")
@@ -198,18 +201,36 @@ func _check_aboard() -> void:
 	var r := RunSave.Reader.new()
 	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state()))))
 	_check("a saved run keeps them", [r.ok, Array(read.star_offer), read.owed], [true, Array(offer), {}])
-	var other: String = open.filter(func(id: String) -> bool: return id not in offer)[0]
-	_check("one not offered is not to be had", [_world.variations.change(a, other), a.items.get("dead_star_shard")], ["", 1])
+	var other: String = Content.variations(roots[0]).filter(func(id: String) -> bool: return id not in offer)[0]
+	_check("one not offered is not to be had, nor an ability itself", [_world.variations.change(a, other),
+		_world.variations.change(a, roots[0]), a.items.get("dead_star_shard")], ["", "", 1])
+	var old: Dictionary = JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state())))
+	old.items.erase("dead_star_shard")
+	old.star_offer = []
+	old["star_change"] = ["spear", "spear_rain"]
+	_check("a save in which a shard had made something not yet taken gives the shard back",
+		RunSave._player(RunSave.Reader.new(), old).items.get("dead_star_shard"), 1)
+	old = JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state())))
+	old.star_offer = ["spear", "ghost_hand", "skill_jump"]
+	var late := _player("navij")
+	late.star_offer.assign(RunSave._player(RunSave.Reader.new(), old).star_offer)
+	_world.give_item(late, "dead_star_shard", 1)
+	_check("... and abilities offered in an old save make room for variations", [late.star_offer.size(),
+		late.star_offer.all(func(id: String) -> bool: return Content.root_of(id) != id)], [3, true])
 	_world.variations.owe({"dead_star_shard": 1})
 	_world.stages.info = info.merged({"stage": int(info.get("stage", 0)) + 2}, true)
 	_world.variations.deliver_due()
 	_check("another boss, another shard; the offer waits", [a.items.get("dead_star_shard"), a.star_offer], [2, offer])
 	var became := _world.variations.change(a, offer[1])
-	_check("the next shard waits until he has decided", [a.star_offer.size(), a.star_change], [0, [offer[1], became]])
-	_world.variations.settle(a, true)
-	_check("the chosen one changes", [became != "", a.items.has(offer[1]), a.items.get("dead_star_shard")], [true, false, 1])
-	_check("... and the next shard offers three anew", [a.star_offer.size(), a.star_offer.all(func(id: String) -> bool:
-		return a.items.has(id))], [3, true])
+	_check("the chosen one stands in for its ability, the others are as they were", [became, a.items.has(became),
+		roots.map(func(id: String) -> bool: return a.items.has(id)), a.items.get("dead_star_shard")],
+		[offer[1], true, [true, false, true], 1])
+	_check("... and the next shard offers three he has not", [a.star_offer.size(), a.star_offer.any(func(id: String) -> bool:
+		return a.items.has(id))], [3, false])
+	var kept_offer := a.star_offer.duplicate()
+	_world.variations.vary(a, a.variation_of(Content.root_of(kept_offer[0])), kept_offer[0])
+	_check("one he has got another way makes room for another, the rest stay", [a.star_offer.size(),
+		a.star_offer.slice(0, 2), kept_offer[0] in a.star_offer], [3, kept_offer.slice(1), false])
 	for id: String in Variations.open_to(a).slice(2):
 		_world.take_item(a, id, int(a.items[id]))
 	_check("with two abilities two are offered", a.star_offer.size(), 2)
@@ -238,26 +259,20 @@ func _check_change() -> void:
 	_check("a shard opens every ability he has, the passives and the ultimate too", Variations.open_to(p).size(), 9)
 	_check("... but nothing he has not", _world.variations.change(p, "ruda_fire"), "")
 	var order := p.ability_state.keys()
-	p.star_offer.assign(["spear", "ghost_hand", "ghost_grasp"])
-	var became := _world.variations.change(p, "spear")
-	_check("the shard shows what it would be", [p.star_change, p.items.has("spear"), p.items.get("dead_star_shard")], [["spear", became], true, 1])
-	_check("... and nothing else is given meanwhile", [_world.variations.change(p, "spear"), _world.variations.refuse(p)], ["", false])
-	var saved := p.save_state()
-	_check("... it is kept with him", saved.star_change, ["spear", became])
-	_check("he takes it", _world.variations.settle(p, true), true)
-	_check("... once", _world.variations.settle(p, true), false)
-	_check("the spear is another one now: %s" % became, [became != "" and became != "spear", Content.root_of(became), p.items.has("spear")], [true, "spear", false])
+	p.star_offer.assign(["spear_rain", "hand_mine", _of("ghost_grasp")])
+	var became := _world.variations.change(p, "spear_rain")
+	_check("he takes the spear offered", [became, p.items.has("spear")], ["spear_rain", false])
+	_check("... once", _world.variations.change(p, "spear_rain"), "")
 	_check("... of the same level", p.items.get(became), 4)
 	_check("... in the same place", p.ability_state.keys().find(became), order.find("spear_throw"))
 	_check("... for one shard", p.items.get("dead_star_shard"), 1)
 	_check("... and he knows whose it is", p.variation_of("spear"), became)
 	_check("the clients are told", _events("varied").back(), [p.peer_id, became])
-	p.star_offer.assign([became])
-	var again := _world.variations.change(p, became)
-	_check("a second shard makes yet another", again not in ["", became], true)
-	_world.variations.settle(p, false)
-	_check("... which he leaves: all is as it was", [p.items.get(became), p.items.has(again), p.star_change], [4, false, []])
-	_check("... and is gone", p.items.has("dead_star_shard"), false)
+	var again := _of("spear", became)
+	p.star_offer.assign([again])
+	_check("a second shard makes yet another, of the same level", [_world.variations.change(p, again), p.items.get(again),
+		p.items.has(became)], [again, 4, false])
+	_check("... and is gone", [p.items.has("dead_star_shard"), p.star_offer.size()], [false, 0])
 	_world.give_item(p, "dead_star_shard", 1)
 	var held := p.items.duplicate()
 	held.erase("dead_star_shard")
@@ -273,10 +288,18 @@ func _check_change() -> void:
 	var veto := func(ctx: Dictionary) -> void: ctx.cancel = true
 	Hooks.on("ability.vary", veto)
 	_check("a mod can hold it back", _world.variations.vary(p, "ghost_hand"), "")
+	_world.give_item(p, "dead_star_shard", 1)
+	_check("... and then a shard has nothing to offer", p.star_offer.size(), 0)
+	_world.take_item(p, "dead_star_shard")
 	Hooks.off("ability.vary", veto)
 	_check("... and one can be asked for by name", _world.variations.vary(p, "ghost_hand", "hand_mine"), "hand_mine")
 	var ruda := _player("ruda")
 	_check("Ruda has no use for another jump", "skill_jump" in Variations.open_to(ruda), false)
+
+
+## A variation of this ability other than `but`.
+func _of(root: String, but: String = "") -> String:
+	return Content.variations(root).filter(func(id: String) -> bool: return id != but)[0]
 
 
 ## The items keep their order, so the HUD and the keys do.

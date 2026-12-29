@@ -1,10 +1,9 @@
 class_name Variations
 extends Node
-## What a shard of a dead star does. Whoever holds one (ItemDef.reforges) is offered three of his inborn abilities, passive
-## or ultimate alike, and gives it one of them: it is drawn which other of its variations (ItemDef.variant_of) that one
-## would be, and he takes it, with its level and its key, or leaves the ability as it is. The shard is gone either way, so
-## there is no drawing again and again. He may give it nothing at all, too. A second shard makes yet another of it, never
-## the one it was.
+## What a shard of a dead star does. Whoever holds one (ItemDef.reforges) is offered three variations (ItemDef.variant_of),
+## each of another of his inborn abilities, passive or ultimate alike, and takes one in the place of that ability, with
+## its level and its key, or none of them. The shard is gone either way, so there is no drawing again and again. A second
+## shard may make yet another of the same ability, never the one it was.
 ##
 ## What a boss leaves for later (ItemDef.aboard) is owed (Player.owed) until the party has left that planet: aboard the
 ## ship, on the next planet where there is no ship, at once in a mode without a journey.
@@ -12,7 +11,7 @@ extends Node
 ##
 ## Hook: "ability.vary".
 
-## How many of his abilities a shard offers.
+## How many variations a shard offers, each of another ability.
 const CHOICES := 3
 ## What a client's bot takes to choose, seconds.
 const BOT_THINKS := 2.0
@@ -85,26 +84,32 @@ func deliver(p: Player) -> void:
 			world.give_item(p, id, int(due[id]))
 
 
-## The three a player's shard offers, drawn anew only when there is none or one of them cannot change any more.
+## The variations a player's shard offers. They stand until he has chosen: only one that cannot be had any more makes
+## room for another.
 func refresh(p: Player) -> void:
 	if not world.is_server:
 		return
-	if not p.star_change.is_empty():
-		if _stands(p):
-			return  # first this one
-		p.star_change.clear()
-		send(p)
+	var before := p.star_offer.duplicate()
 	var open: Array[String] = []
 	if shard_of(p) != "":
 		open = open_to(p)
-	var keep := p.star_offer.size() == mini(CHOICES, open.size()) \
-		and p.star_offer.all(func(id: String) -> bool: return id in open)
-	if keep:
-		return
-	p.star_offer.clear()
-	for i in mini(CHOICES, open.size()):
-		p.star_offer.append(open.pop_at(world.rng.randi_range(0, open.size() - 1)))
-	send(p)
+	p.star_offer.assign(before.filter(func(id: String) -> bool: return _replaces(p, id) in open))
+	for id: String in p.star_offer:
+		open.erase(_replaces(p, id))
+	while p.star_offer.size() < CHOICES and not open.is_empty():
+		var made := _draw(p, open.pop_at(world.rng.randi_range(0, open.size() - 1)))
+		if made != "":
+			p.star_offer.append(made)
+	if p.star_offer != before:
+		send(p)
+
+
+## The item of a player that the variation `id` would stand in for, "" if he has none or has this very one.
+static func _replaces(p: Player, id: String) -> String:
+	if not Content.items.has(id) or Content.root_of(id) == id:
+		return ""
+	var has := p.variation_of(Content.root_of(id))
+	return has if has != id else ""
 
 
 ## `p` has entered, or come back with what he had.
@@ -118,56 +123,36 @@ func new_run() -> void:
 	for p: Player in world.players.values():
 		p.owed = {}
 		p.star_offer.clear()
-		p.star_change.clear()
 		refresh(p)
 		send(p)
 
 
 func send(p: Player) -> void:
 	if world.ready_peers.has(p.peer_id) and world._reachable(p.peer_id):
-		_s_star.rpc_id(p.peer_id, p.star_offer, p.star_change)
+		_s_star.rpc_id(p.peer_id, p.star_offer)
 
 
-## Whether what a shard has made is still to be had: he has the ability it was made of.
-static func _stands(p: Player) -> bool:
-	return p.star_change.size() == 2 and int(p.items.get(p.star_change[0], 0)) > 0 and Content.items.has(p.star_change[1]) \
-		and Content.root_of(p.star_change[0]) == Content.root_of(p.star_change[1])
-
-
-## A player gives a shard and `item_id` for one of its variations, which he then takes or leaves (settle). Returns its id,
-## "" if nothing came of it: no shard, no such ability, or a mod held it back.
-func change(p: Player, item_id: String) -> String:
+## A player gives a shard for `to`, one of the variations it offers him. Returns its id, "" if nothing came of it: no
+## shard, or not offered.
+func change(p: Player, to: String) -> String:
 	var shard := shard_of(p) if p else ""
-	if shard == "" or not p.alive or world.run_over or not p.star_change.is_empty() or item_id not in p.star_offer or item_id not in open_to(p):
+	if shard == "" or not p.alive or world.run_over or to not in p.star_offer:
 		return ""
-	var became := _draw(p, item_id)
-	if became == "":
+	var has := _replaces(p, to)
+	if has == "":
 		return ""
-	p.star_offer.clear()
-	p.star_change.assign([item_id, became])
-	world.take_item(p, shard)
-	send(p)
-	return became
-
-
-## He takes what the shard has made, or leaves his ability as it is. False if there is nothing to take or leave.
-func settle(p: Player, take: bool) -> bool:
-	if p == null or not p.alive or world.run_over or not _stands(p):
-		return false
-	var made := p.star_change.duplicate()
-	p.star_change.clear()
-	if take:
-		_become(p, made[0], made[1])
 	# The next shard offers three anew.
-	refresh(p)
+	p.star_offer.clear()
+	world.take_item(p, shard)
+	_become(p, has, to)
 	send(p)
-	return true
+	return to
 
 
-## He wants none of the three: the shard is gone. False if he has none, or is still to take or leave what one has made.
+## He wants none of the three: the shard is gone. False if he has none.
 func refuse(p: Player) -> bool:
 	var shard := shard_of(p) if p else ""
-	if shard == "" or not p.alive or world.run_over or p.star_offer.is_empty() or not p.star_change.is_empty():
+	if shard == "" or not p.alive or world.run_over or p.star_offer.is_empty():
 		return false
 	p.star_offer.clear()
 	world.take_item(p, shard)
@@ -204,24 +189,32 @@ func _become(p: Player, item_id: String, to: String) -> void:
 	print("[server] %s: %s became %s" % [p.player_name, item_id, to])
 
 
+## What a player's levels of `item_id` are worth on `to` in its place: [copies, {stat: times}] (Player.items, raised).
+static func moved(p: Player, item_id: String, to: String) -> Array:
+	var copies := int(p.items.get(item_id, 0))
+	var own: Dictionary = p.raised.get(item_id, {})
+	# The variation of an older mod counts a level in one copy, not in two (StatLevels.rated).
+	var halves := StatLevels.rated(Content.items.get(item_id))
+	if Content.items.has(item_id) and halves != StatLevels.rated(Content.items[to]):
+		var over := StatLevels.recounted(copies, own, halves)
+		copies = over[0]
+		own = over[1]
+	return [copies, StatLevels.carried(own, Content.items[to])]
+
+
 ## One item in the place of another, with its copies.
 func put(p: Player, item_id: String, to: String) -> void:
 	var health := p.hp
 	var before := p.items.duplicate()
+	var over := moved(p, item_id, to)
 	p.items.clear()
 	for id: String in before:
 		p.items[to if id == item_id else id] = before[id]
-	var own: Dictionary = p.raised.get(item_id, {})
 	p.raised.erase(item_id)
-	# The variation of an older mod counts a level in one copy, not in two (StatLevels.rated).
-	var halves := StatLevels.rated(Content.items.get(item_id))
-	if p.items.has(to) and Content.items.has(item_id) and halves != StatLevels.rated(Content.items[to]):
-		var over := StatLevels.recounted(int(p.items[to]), own, halves)
+	if p.items.has(to):
 		p.items[to] = over[0]
-		own = over[1]
-	own = StatLevels.carried(own, Content.items[to])
-	if not own.is_empty():
-		p.raised[to] = own
+	if not (over[1] as Dictionary).is_empty():
+		p.raised[to] = over[1]
 	p.recompute_stats()
 	p.hp = minf(health, p.stats["max_health"])
 	world.builds.changed(p, before)
@@ -230,19 +223,8 @@ func put(p: Player, item_id: String, to: String) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _c_change(item_id: String) -> void:
-	if not world.is_server:
-		return
-	var peer := multiplayer.get_remote_sender_id()
-	var p: Player = world.players.get(peer)
-	# Refused: the client has put the cards away already, it gets what stands now.
-	if p and _limit.allow(peer) and change(p, item_id) == "":
-		send(p)
-
-
-@rpc("any_peer", "reliable")
-func _c_settle(take: bool) -> void:
-	_answered(func(p: Player) -> bool: return settle(p, take))
+func _c_change(to: String) -> void:
+	_answered(func(p: Player) -> bool: return change(p, to) != "")
 
 
 @rpc("any_peer", "reliable")
@@ -250,6 +232,7 @@ func _c_refuse() -> void:
 	_answered(refuse)
 
 
+## Refused: the client has put the cards away already, it gets what stands now.
 func _answered(what: Callable) -> void:
 	if not world.is_server:
 		return
@@ -261,20 +244,12 @@ func _answered(what: Callable) -> void:
 
 # --- Client --------------------------------------------------------------------------
 
-## The player gives this ability of his to the shard he holds. The cards are gone at once.
-func give(item_id: String) -> void:
+## The player gives his shard for this one of the variations it offers. The cards are gone at once.
+func give(to: String) -> void:
 	if world.local_player:
 		if not world.is_server:
 			world.local_player.star_offer.clear()
-		_c_change.rpc_id(1, item_id)
-
-
-## He takes what the shard has made of it, or leaves his ability as it is.
-func answer(take: bool) -> void:
-	if world.local_player:
-		if not world.is_server:
-			world.local_player.star_change.clear()
-		_c_settle.rpc_id(1, take)
+		_c_change.rpc_id(1, to)
 
 
 ## None of the three: the shard is thrown away.
@@ -286,16 +261,13 @@ func decline() -> void:
 
 
 @rpc("authority", "reliable")
-func _s_star(items: Array, change_made: Array) -> void:
+func _s_star(offer: Array) -> void:
 	var p := world.local_player
 	if p == null:
 		return
-	p.star_offer.assign(items)
-	p.star_change.assign(change_made)
-	# A bot has no use for a choice: it gives whatever comes.
-	if not (items.is_empty() and change_made.is_empty()) and (world.is_bot or world.autoplay):
+	p.star_offer.assign(offer)
+	# A bot has no use for a choice: it takes whatever comes.
+	if not offer.is_empty() and (world.is_bot or world.autoplay):
 		get_tree().create_timer(BOT_THINKS).timeout.connect(func() -> void:
-			if is_instance_valid(p) and not p.star_change.is_empty():
-				answer(true)
-			elif is_instance_valid(p) and not p.star_offer.is_empty():
+			if is_instance_valid(p) and not p.star_offer.is_empty():
 				give(p.star_offer.pick_random()))

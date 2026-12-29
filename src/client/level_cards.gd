@@ -5,9 +5,9 @@ extends VBoxContainer
 ## gamepad the d-pad's down first turns to the cards, then up, right and down take one and B turns away. Nothing
 ## chosen: they stay. The line under them (key 4, the d-pad's left) wants none of them: the level raises nothing.
 ##
-## With no level to choose for, a shard of a dead star in the bag (Variations) shows here the three abilities it offers to
-## change, under the same keys. What one of them would become is shown then, with all it gives and takes: the first key
-## takes it, the last leaves the ability as it was.
+## With no level to choose for, a shard of a dead star in the bag (Variations) shows here the three variations it offers,
+## each of another ability, with all they give and take, under the same keys. These are wider, on a plate and in the colour
+## of the shard, under its picture and its name: a rare choice that must not be taken for one more level.
 
 const ACTIONS: Array[String] = ["level_1", "level_2", "level_3"]
 const DECLINE := "level_4"
@@ -19,10 +19,15 @@ const GUARD := 0.3
 ## Seconds the gamepad stays turned to the cards.
 const PAD_STAYS := 5.0
 const WIDTH := 410.0
+## With the variations of a shard, which have more to say. Still clear of the crosshair.
+const STAR_WIDTH := 494.0
+const STAR_WIDTH_CRAMPED := 404.0
+## How far the plate of a shard reaches past its cards.
+const PLATE := 10.0
 const ICON := 40.0
 const ICON_CRAMPED := 32.0
 const KEY := 22.0
-## Seconds the abilities a shard can change take no press: what is given away does not come back.
+## Seconds the variations of a shard take no press: the shard does not come back.
 const STAR_GUARD := 0.8
 
 var world: World
@@ -35,10 +40,14 @@ var _guard := 0.0
 var _pad_left := 0.0
 var _revision := -1
 var _cramped := false
-## The abilities a shard offers, as they are shown; empty while a level is chosen for.
+## The variations a shard offers, as they are shown; empty while a level is chosen for.
 var _open: Array[String] = []
-## What a shard has made of the one given to it (Player.star_change), as it is shown; [] for nothing.
-var _made: Array[String] = []
+## What the hero had when they were drawn, [items, raised]: their numbers go by it.
+var _held: Array = []
+## The shard's picture, name and what to do, over its cards in the place of the line of a level; and its colour.
+var _star_head: Control
+var _star_words: Label
+var _star_color := Color.WHITE
 ## The line that wants none of the cards, and its key.
 var _none: Control
 var _none_key: Label
@@ -62,7 +71,6 @@ func update(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 		_update_star(p, quiet, cramped, delta)
 		return
 	_open.clear()
-	_made.clear()
 	visible = not quiet
 	_guard = maxf(_guard - delta, 0.0)
 	_pad_left = maxf(_pad_left - delta, 0.0) if visible and Gamepad.active else 0.0
@@ -111,9 +119,7 @@ func take(at: int) -> bool:
 func refuse() -> bool:
 	if _guard > 0.0 or not visible:
 		return false
-	if not _made.is_empty():
-		world.variations.answer(false)
-	elif not _open.is_empty():
+	if not _open.is_empty():
 		world.variations.decline()
 	elif not world.experience.pick(Experience.NONE):
 		return false
@@ -123,46 +129,42 @@ func refuse() -> bool:
 	return true
 
 
-## The three abilities a shard of a dead star offers, while the player holds one; what it has made of one comes first.
+## The variations a shard of a dead star offers, while the player holds one.
 func _update_star(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 	_shown = []
 	var open: Array[String] = []
-	var made: Array[String] = []
-	if p.alive and p.star_change.size() == 2 and Content.items.has(p.star_change[1]):
-		made = p.star_change.duplicate()
-	elif p.alive and Variations.shard_of(p) != "":
-		open = p.star_offer.filter(func(id: String) -> bool: return p.items.has(id) and Content.items.has(id))
-	visible = not (open.is_empty() and made.is_empty()) and not quiet
+	var shard := Variations.shard_of(p) if p.alive else ""
+	if shard != "":
+		open = p.star_offer.filter(func(id: String) -> bool:
+			return Content.items.has(id) and p.variation_of(Content.root_of(id)) != "")
+	visible = not open.is_empty() and not quiet
 	_guard = maxf(_guard - delta, 0.0)
 	_pad_left = maxf(_pad_left - delta, 0.0) if visible and Gamepad.active else 0.0
-	if open.is_empty() and made.is_empty():
+	if open.is_empty():
 		_open.clear()
-		_made.clear()
 		return
-	if open != _open or made != _made or cramped != _cramped:
-		var fresh := open != _open or made != _made
+	var held := [p.items, p.raised]
+	if open != _open or cramped != _cramped or held != _held:
+		var fresh := open != _open
 		_open = open
-		_made = made
+		_held = held.duplicate(true)
 		_cramped = cramped
 		_clear()
+		_add_star_head(Content.items[shard])
 		for i in open.size():
-			_add_star_row(Content.items[open[i]], i)
-		if not made.is_empty():
-			_add_made_row(p)
-		_add_none("STAR_KEEP" if not made.is_empty() else "STAR_REFUSE")
+			_add_star_row(Content.items[open[i]], p, i)
+		_add_none("STAR_REFUSE")
 		if fresh:
 			_guard = STAR_GUARD
+			UiMotion.appear(_star_head)
 			for i in _rows.size():
-				UiMotion.appear(_rows[i], Vector2.ZERO, 0.05 * i)
+				UiMotion.appear(_rows[i], Vector2.ZERO, 0.1 * (i + 1))
 	if not visible:
 		return
 	var words := tr("STAR_CHOOSE")
-	if not made.is_empty():
-		var was: ItemDef = Content.items.get(made[0])
-		words = tr("STAR_BECOMES") % Describe.label(was.name_key, was.id)
 	if Gamepad.active and _pad_left <= 0.0:
 		words += " · " + PadGlyphs.button(PAD_OPEN)
-	_head.text = words.to_upper()
+	_star_words.text = words
 	_dress_rows()
 	if _listening():
 		if Gamepad.just_pressed(DECLINE):
@@ -172,6 +174,25 @@ func _update_star(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 			if Gamepad.just_pressed(ACTIONS[i]):
 				give(i)
 				return
+
+
+## Whether the cards of a shard lie over this part of the HUD, which then steps aside.
+func covers(other: Control) -> bool:
+	return visible and not _open.is_empty() and get_global_rect().grow(PLATE).intersects(other.get_global_rect())
+
+
+## Where the cards, or the plate under them, begin on the left.
+func left() -> float:
+	return position.x - (0.0 if _open.is_empty() else PLATE)
+
+
+## The plate under a shard's cards.
+func _draw() -> void:
+	if _open.is_empty():
+		return
+	var plate := Rect2(Vector2.ZERO, size).grow(PLATE)
+	Ink.paint_slab(get_canvas_item(), plate.grow(2.0), Color(_star_color, 0.9), Vector2(10, 10), 3.0, 23)
+	Ink.paint_slab(get_canvas_item(), plate, UiStyle.ink.lerp(_star_color, 0.16), Vector2(10, 10), 3.0, 23)
 
 
 ## The keys of the cards, and whether a click reaches them.
@@ -185,15 +206,11 @@ func _dress_rows() -> void:
 		_none.mouse_filter = Control.MOUSE_FILTER_STOP if free else Control.MOUSE_FILTER_IGNORE
 
 
-## Gives the `at`th ability to the shard, or takes what it has made of one. False: there is none, or the cards have only
-## just come.
+## Takes the `at`th variation of the shard. False: there is none, or the cards have only just come.
 func give(at: int) -> bool:
-	if _guard > 0.0 or not visible or at < 0 or at >= _rows.size():
+	if _guard > 0.0 or not visible or at < 0 or at >= _open.size():
 		return false
-	if not _made.is_empty():
-		world.variations.answer(true)
-	else:
-		world.variations.give(_open[at])
+	world.variations.give(_open[at])
 	_guard = STAR_GUARD
 	_pad_left = 0.0
 	visible = false
@@ -235,6 +252,13 @@ func _clear() -> void:
 		row.queue_free()
 	_rows.clear()
 	_keys.clear()
+	_head.visible = _open.is_empty()
+	custom_minimum_size.x = WIDTH if _open.is_empty() else STAR_WIDTH_CRAMPED if _cramped else STAR_WIDTH
+	queue_redraw()
+	if _star_head:
+		remove_child(_star_head)
+		_star_head.queue_free()
+		_star_head = null
 	if _none:
 		remove_child(_none)
 		_none.queue_free()
@@ -264,20 +288,41 @@ func _add_row(def: ItemDef, p: Player, at: int, stat: String, rarity: String) ->
 		tr("POWER_GAIN") % Describe.power(more) if more > 0.0 else "")
 
 
-## The card of a shard: the ability, and not a word of what it will be.
-func _add_star_row(def: ItemDef, at: int) -> void:
-	_card(def, at, Describe.label(def.name_key, def.id).to_upper(), tr("STAR_UNKNOWN"), give)
+## What stands over the cards of a shard: its picture, its name and that one of them is to be chosen.
+func _add_star_head(shard: ItemDef) -> void:
+	_star_color = Content.rarity_color(shard.rarity)
+	var line := HBoxContainer.new()
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", 10)
+	line.add_child(HudWidgets.ItemIcon.new(shard, 1, 30.0 if _cramped else 46.0))
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_theme_constant_override("separation", -6 if _cramped else -4)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(words)
+	var title := HudStyle.caption(17 if _cramped else 26, _star_color)
+	title.text = Describe.label(shard.name_key, shard.id).to_upper()
+	words.add_child(title)
+	_star_words = HudStyle.label(12 if _cramped else 15)
+	words.add_child(_star_words)
+	_star_head = MarginContainer.new()
+	_star_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_star_head.add_theme_constant_override("margin_left", 8)
+	_star_head.add_child(line)
+	add_child(_star_head)
 
 
-## What the shard has made: all it does, at the level the ability has.
-func _add_made_row(p: Player) -> void:
-	var def: ItemDef = Content.items[_made[1]]
-	var held := int(p.items.get(_made[0], 1))
-	var words := _card(def, 0, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(Describe.item_text(def, held)), give)
-	# All it will be worth, under what it does.
-	var line := Describe.power_line(def, held, p.character)
-	if line != "":
-		words.add_child(_dim(line))
+## The card of a variation: which ability it changes, all it does with the levels that one has, and what the ability is
+## worth now and would be then, its levels and what the items add counted in both.
+func _add_star_row(def: ItemDef, p: Player, at: int) -> void:
+	var has: ItemDef = Content.items[p.variation_of(Content.root_of(def.id))]
+	var then := Variations.moved(p, has.id, def.id)
+	var copies: int = then[0]
+	var instead := tr("STAR_INSTEAD") % Describe.label(has.name_key, has.id)
+	var power := tr("POWER_CHANGE") % [Describe.power(Power.of_grown(has, int(p.items[has.id]), p.items, p.character)),
+		Describe.power(Power.of_grown(def, copies, p.items, p.character))]
+	var text := Describe.item_text(def, copies, StatLevels.of_item(def, copies, {def.id: then[1]}))
+	_card(def, at, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(text), give, "", power, instead)
 
 
 ## The line under the cards that wants none of them.
@@ -312,9 +357,9 @@ func _dim(text: String) -> Label:
 
 ## rarity: of the card of a level (RarityDef id), "" for none: its colour and mark go on the icon, its name beside the
 ## title. power: what it adds, in grey at the end of the line under the title (beside the title with no such line).
-## Returns the column of its texts.
+## instead: beside the title of a variation, what it takes the place of.
 func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable, rarity: String = "",
-		power: String = "") -> VBoxContainer:
+		power: String = "", instead: String = "") -> void:
 	var row := InkPanel.make(Vector4(8, 1, 14, 2) if _cramped else Vector4(8, 3, 14, 5), Vector2(8, 8), 11 + at)
 	row.color = Color(UiStyle.ink, 0.84)
 	row.gui_input.connect(func(event: InputEvent) -> void:
@@ -357,6 +402,10 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 		head.add_child(tier)
 	if power != "" and under == "":
 		head.add_child(_dim(power))
+	if instead != "":
+		var before := _dim(instead)
+		before.add_theme_color_override("font_color", _star_color)
+		head.add_child(before)
 	if under != "":
 		var text := HudStyle.label(13 if _cramped else 15, 400, Color(UiStyle.bone, 0.88))
 		text.text = under
@@ -373,6 +422,8 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 			line_under.add_theme_constant_override("separation", 8)
 			words.add_child(line_under)
 			var added := _dim(power)
+			if instead != "":
+				added.add_theme_color_override("font_color", UiStyle.bone)
 			added.size_flags_vertical = Control.SIZE_SHRINK_END
 			# Measured by its font: outside the tree the label does not know its size yet.
 			text.custom_minimum_size.x -= HudStyle.font(400).get_string_size(power, HORIZONTAL_ALIGNMENT_LEFT, -1,
@@ -384,7 +435,6 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 	add_child(row)
 	_rows.append(row)
 	_keys.append(key)
-	return words
 
 
 func _input(event: InputEvent) -> void:
@@ -399,7 +449,7 @@ func _input(event: InputEvent) -> void:
 	elif button == PAD_DECLINE:
 		refuse()
 	elif button in PAD_TAKE:
-		if _open.is_empty() and _made.is_empty():
+		if _open.is_empty():
 			take(PAD_TAKE.find(button))
 		else:
 			give(PAD_TAKE.find(button))
