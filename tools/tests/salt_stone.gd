@@ -1,11 +1,15 @@
 extends Node
 ## The Salt Waste's stone, measured on the models themselves and not on the boxes: wherever a piece's model stands in
-## a walker's way, the height grid enemies walk on has it, and over many seeds no chest is put inside it. Exits with
+## a walker's way, the height grid enemies walk on has it; over many seeds no chest is put inside it, and the channels
+## from the plates to the seal go round it. Exits with
 ## code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/salt_stone.gd
 
 const TIME_LIMIT := 900.0
+
+const View := preload("res://mods/core/salt_seal_view.gd")
+const Seal := preload("res://mods/core/salt_seal.gd")
 
 const ID := "salt_waste"
 const SEEDS := 24
@@ -15,6 +19,10 @@ const AT := 1.0
 
 var _frames := 0
 var _failed := 0
+var _channels := 0
+var _turned := 0
+var _buried: Array[String] = []
+var _hang := 0.0
 var _meshes := {}  # piece id -> [faces, Dictionary metre cell -> first vertex of each face over it]
 
 
@@ -101,10 +109,44 @@ func _check_chests() -> void:
 					break
 		total += inside
 		worst = maxi(worst, inside)
+		_walk_channels(level, stones, s)
 		level.free()
+	_check("no channel of the seal goes into stone (%d walked, %d turn)" % [_channels, _turned], _buried,
+			[] as Array[String])
+	_check("... and no stone of one hangs over the ground (%.2f m at most)" % _hang, _hang <= 0.12, true)
 	print("      in stone by piece: %s" % str(where))
 	_check("no seed has more than 2 of %d chest spots inside stone (worst %d)" % [SPOTS, worst], worst <= 2, true)
 	_check("... and a seed has under one on average (%d over %d seeds)" % [total, SEEDS], total < SEEDS, true)
+
+
+## Both channels of a level, every half metre of their middle and their two edges, against the models.
+func _walk_channels(level: Level, stones: Array, s: int) -> void:
+	var courts := Seal.sites(level.layout, Seal.COURT_TAG)
+	var plates := Seal.sites(level.layout, Seal.PLATE_TAG)
+	if courts.is_empty() or plates.size() < 2:
+		_buried.append("seed %d has no court or no two plates" % s)
+		return
+	for plate: Vector3 in [plates[0], plates[1]]:
+		var line := View.route(level, plate, courts[0])
+		_channels += 1
+		_turned += 1 if line.size() > 2 else 0
+		var lost := 0
+		for ends: Array in View.stones_of(level, line):
+			var a: Vector3 = ends[0]
+			var b: Vector3 = ends[1]
+			var side := Vector3(b.z - a.z, 0.0, a.x - b.x).normalized() * 0.4
+			for i in 5:
+				var p := a.lerp(b, i / 4.0)
+				_hang = maxf(_hang, p.y - View.floor_of(level, Vector2(p.x, p.z)))
+				for off: Vector3 in [Vector3.ZERO, side, -side]:
+					var point := p + off + Vector3(0.0, 0.35, 0.0)
+					for stone: Array in stones:
+						if _inside(stone[1], (stone[0] as Transform3D) * point):
+							lost += 1
+							break
+		# A sample or two at a corner of a stone's foot is not the channel lost.
+		if lost > 4:
+			_buried.append("seed %d: %d samples" % [s, lost])
 
 
 func _mesh(piece: LevelPieceDef, level: Level) -> Array:

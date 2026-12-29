@@ -25,7 +25,19 @@ const CHANNEL: Array[String] = ["channel_a", "channel_b", "channel_c", "channel_
 const LENGTH := 2.0
 const LINE := 0.3
 const LIFT := 0.05
-const PIECE := 1.0
+const PIECE := 0.5
+## The channel begins this far from the middle of a plate and ends this far short of the middle of the work.
+const FROM_PLATE := 2.2
+const FROM_WORK := 4.7
+## The channel goes round whatever stands this high over the ground, keeping this much room from its middle to either
+## side. The way round is looked for on a grid this fine, reaching this far beyond the straight line.
+const IN_WAY := 0.3
+const ROOM := 0.7
+const GRID := 1.0
+const ROUND := 40.0
+## Under a stone of the channel the ground may fall away this far; over more, two shorter ones are laid.
+const HANG := 0.07
+const SHORTEST := 0.4
 
 
 static func plate(entity: Dictionary) -> Node3D:
@@ -46,6 +58,103 @@ static func share(state: Dictionary, time: float) -> float:
 	if bool(state.get("held", false)) or bool(state.get("open", false)):
 		return 1.0
 	return clampf((float(state.get("until", 0.0)) - time) / maxf(float(state.get("linger", 1.0)), 1.0), 0.0, 1.0)
+
+
+## The ground at `at`, or the brine lying on it, which the channel crosses on top.
+static func floor_of(level: Level, at: Vector2) -> float:
+	return maxf(level.layout.terrain_at(at.x, at.y), level.layout.water_at(at.x, at.y))
+
+
+static func _stone(level: Level, at: Vector2) -> bool:
+	return level.height_at(at.x, at.y) - floor_of(level, at) > IN_WAY
+
+
+static func _crowded(level: Level, at: Vector2, room: float) -> bool:
+	return _stone(level, at) or _stone(level, at + Vector2(room, 0.0)) or _stone(level, at - Vector2(room, 0.0)) \
+			or _stone(level, at + Vector2(0.0, room)) or _stone(level, at - Vector2(0.0, room))
+
+
+## Whether a channel can run straight from p to q.
+static func _clear(level: Level, p: Vector2, q: Vector2) -> bool:
+	var steps := maxi(ceili(p.distance_to(q) / 0.5), 1)
+	var side := (q - p).normalized().orthogonal() * ROOM
+	for i in steps + 1:
+		var at := p.lerp(q, float(i) / steps)
+		for share: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			if _stone(level, at + side * share):
+				return false
+	return true
+
+
+## The middle line of the channel from a plate at `from` to the work at `to`, as points on the ground plane: straight
+## where nothing stands between, round the stone where something does. The channel is the one thing that says where a
+## plate leads, so it is never lost inside a rock.
+static func route(level: Level, from: Vector3, to: Vector3) -> PackedVector2Array:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var way := (b - a) / maxf(a.distance_to(b), 0.01)
+	var start := a + way * FROM_PLATE
+	var end := start + way * maxf(a.distance_to(b) - FROM_PLATE - FROM_WORK, 1.0)
+	if _clear(level, start, end):
+		return PackedVector2Array([start, end])
+	var low := Vector2i(((start.min(end) - Vector2.ONE * ROUND) / GRID).floor())
+	var high := Vector2i(((start.max(end) + Vector2.ONE * ROUND) / GRID).ceil())
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(low, high - low + Vector2i.ONE)
+	grid.cell_size = Vector2.ONE * GRID
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for j in range(low.y, high.y + 1):
+		for i in range(low.x, high.x + 1):
+			var at := Vector2(i, j) * GRID
+			if _crowded(level, at, ROOM):
+				grid.set_point_solid(Vector2i(i, j))
+			elif _crowded(level, at, ROOM * 2.5):
+				# A little way off the stone where there is the choice.
+				grid.set_point_weight_scale(Vector2i(i, j), 1.6)
+	var first := Vector2i((start / GRID).round())
+	var last := Vector2i((end / GRID).round())
+	grid.set_point_solid(first, false)
+	grid.set_point_solid(last, false)
+	var path := grid.get_point_path(first, last)
+	if path.is_empty():
+		return PackedVector2Array([start, end])
+	var points := PackedVector2Array([start])
+	points.append_array(path.slice(1, path.size() - 1))
+	points.append(end)
+	# The grid's steps pulled tight: from each corner to the farthest point it sees.
+	var out := PackedVector2Array([start])
+	var at := 0
+	while at < points.size() - 1:
+		var next := points.size() - 1
+		while next > at + 1 and not _clear(level, points[at], points[next]):
+			next -= 1
+		out.append(points[next])
+		at = next
+	return out
+
+
+## The stones of a channel along `line`: [from, to] of each, short where the ground under it is not even.
+static func stones_of(level: Level, line: PackedVector2Array) -> Array[Array]:
+	var out: Array[Array] = []
+	for k in line.size() - 1:
+		var count := ceili(line[k].distance_to(line[k + 1]) / LENGTH)
+		for i in count:
+			_stones(level, line[k].lerp(line[k + 1], float(i) / count), line[k].lerp(line[k + 1], float(i + 1) / count), out)
+	return out
+
+
+static func _stones(level: Level, a: Vector2, b: Vector2, out: Array[Array]) -> void:
+	var low := floor_of(level, a)
+	var high := floor_of(level, b)
+	var middle := (a + b) * 0.5
+	if a.distance_to(b) > SHORTEST * 2.0:
+		for share: float in [0.25, 0.5, 0.75]:
+			if lerpf(low, high, share) - floor_of(level, a.lerp(b, share)) > HANG:
+				_stones(level, a, middle, out)
+				_stones(level, middle, b, out)
+				return
+	out.append([Vector3(a.x, low, a.y), Vector3(b.x, high, b.y)])
 
 
 static func _world_of(node: Node) -> World:
@@ -232,60 +341,53 @@ class Work:
 			var line := ShaderMaterial.new()
 			line.shader = View.line_shader()
 			line.set_shader_parameter("light", View.LIGHT * 0.95)
-			_channel(e.position)
-			add_child(_groove(e.position, View.LINE, View.LIFT, line))
+			var way := View.route(_world.level, e.position, global_position)
+			_channel(way)
+			add_child(_groove(way, View.LINE, View.LIFT, line))
 			_plates.append({"id": int(e.id), "eye": eye, "line": line, "shown": 0.0})
 
-	## Where the channel from a plate runs: [from, to] on the ground plane, clear of the plate and of the leaves.
-	func _run_of(from: Vector3) -> Array[Vector2]:
-		var a := Vector2(from.x, from.z)
-		var b := Vector2(global_position.x, global_position.z)
-		var way := (b - a) / maxf(a.distance_to(b), 0.01)
-		var start := a + way * 2.2
-		return [start, start + way * maxf(a.distance_to(b) - 2.2 - 4.7, 1.0)]
-
-	## The ground itself at `at`, or the brine lying on it, which the channel crosses on top: what stands there stands
-	## over the channel, which never climbs it.
-	func _floor(at: Vector2) -> float:
-		return maxf(_world.level.layout.terrain_at(at.x, at.y), _world.level.layout.water_at(at.x, at.y))
-
 	## The stones of the channel, each length laid along the ground under it.
-	func _channel(from: Vector3) -> void:
-		var run := _run_of(from)
-		var count := ceili(run[0].distance_to(run[1]) / View.LENGTH)
-		for i in count:
-			var a := run[0].lerp(run[1], float(i) / count)
-			var b := run[0].lerp(run[1], float(i + 1) / count)
-			var low := Vector3(a.x, _floor(a), a.y)
-			var high := Vector3(b.x, _floor(b), b.y)
-			var stones := View._model(View.CHANNEL[i % View.CHANNEL.size()])
+	func _channel(line: PackedVector2Array) -> void:
+		var laid := 0
+		for ends: Array in View.stones_of(_world.level, line):
+			var low: Vector3 = ends[0]
+			var high: Vector3 = ends[1]
+			var stones := View._model(View.CHANNEL[laid % View.CHANNEL.size()])
+			laid += 1
 			var along := high - low
 			stones.basis = Basis.looking_at(along.normalized(), Vector3.UP).scaled_local(
 				Vector3(1.0, 1.0, along.length() / View.LENGTH))
 			stones.position = (low + high) * 0.5 - global_position
 			add_child(stones)
 
-	## A strip over the ground from a plate to the foot of the work; its UV.x is the way along it, 0 at the plate.
-	func _groove(from: Vector3, wide: float, lift: float, material: Material) -> MeshInstance3D:
+	## A strip over the ground along the channel; its UV.x is the way along it, 0 at the plate.
+	func _groove(line: PackedVector2Array, wide: float, lift: float, material: Material) -> MeshInstance3D:
 		var here := global_position
-		var run := _run_of(from)
-		var length := run[0].distance_to(run[1])
-		var way := (run[1] - run[0]) / maxf(length, 0.01)
-		var side := Vector2(-way.y, way.x) * wide * 0.5
-		var steps := ceili(length / View.PIECE)
+		var points := PackedVector2Array([line[0]])
+		for k in line.size() - 1:
+			var count := ceili(line[k].distance_to(line[k + 1]) / View.PIECE)
+			for i in count:
+				points.append(line[k].lerp(line[k + 1], float(i + 1) / count))
+		var length := 0.0
+		for i in points.size() - 1:
+			length += points[i].distance_to(points[i + 1])
 		var verts := PackedVector3Array()
 		var normals := PackedVector3Array()
 		var uvs := PackedVector2Array()
 		var index := PackedInt32Array()
-		for i in steps + 1:
-			var along := float(i) / steps
-			var at := run[0] + way * (length * along)
+		var gone := 0.0
+		for i in points.size():
+			if i > 0:
+				gone += points[i - 1].distance_to(points[i])
+			# At a corner, halfway between the ways in and out of it.
+			var way := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+			var side := way.orthogonal() * wide * 0.5
 			for s: float in [-1.0, 1.0]:
-				var p := at + side * s
-				verts.append(Vector3(p.x, _floor(p) + lift, p.y) - here)
+				var p := points[i] - side * s
+				verts.append(Vector3(p.x, View.floor_of(_world.level, p) + lift, p.y) - here)
 				normals.append(Vector3.UP)
-				uvs.append(Vector2(along, s * 0.5 + 0.5))
-		for i in steps:
+				uvs.append(Vector2(gone / maxf(length, 0.01), s * 0.5 + 0.5))
+		for i in points.size() - 1:
 			var k := i * 2
 			index.append_array([k, k + 2, k + 1, k + 1, k + 2, k + 3])
 		var arrays: Array = []
