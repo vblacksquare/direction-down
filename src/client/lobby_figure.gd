@@ -45,7 +45,7 @@ func _init(p_character: String, p_skin: String) -> void:
 ## Builds the body; `forming`: it comes out of ghost light, else it is simply there.
 func build(forming: bool) -> void:
 	var def := Content.character(character)
-	_color = def.color if def else UiStyle.spirit
+	_color = def.color if def else Ink.SPIRIT
 	var path := Models.path_of(def.id) if def else Models.PLAYER
 	_size = def.size if def else 1.0
 	if def and not def.rig.is_empty():
@@ -141,7 +141,7 @@ func _light_column() -> void:
 	tube.cap_bottom = false
 	_column_glow = ShaderMaterial.new()
 	_column_glow.shader = SHAFT
-	_column_glow.set_shader_parameter("tint", UiStyle.spirit)
+	_column_glow.set_shader_parameter("tint", Ink.SPIRIT)
 	_column_glow.set_shader_parameter("tall", SHAFT_TALL)
 	_column = MeshInstance3D.new()
 	_column.mesh = tube

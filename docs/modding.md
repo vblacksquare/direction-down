@@ -5408,10 +5408,11 @@ api.ui_theme({
 | --- | --- |
 | `ink` | slabs, and text on a light slab |
 | `bone` | text, icons, health |
-| `spirit` | what is ready, the focus |
+| `spirit` | the accent: what is chosen, ready or in focus (the logo's yellow) |
 | `blood` | danger |
 | `gold`, `raised` | notices; fields, buttons and cards |
-| `text`, `text_dim`, `dim`, `track`, `hp`, `hp_trail`, `barrier`, `mana` | follow `bone`, `blood` or `spirit` unless set |
+| `text`, `text_dim`, `dim`, `track`, `hp`, `hp_trail` | follow `bone` or `blood` unless set |
+| `barrier`, `mana` | follow `spirit` when a mod sets it, else ghostly teal |
 
 The fonts are `regular`, `semibold`, `bold` (running text) and `display` (headings, buttons, numbers). Of two mods
 that set the same colour the later one wins.
