@@ -8,6 +8,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/barren_fields.gd
 
 const Sowing := preload("res://mods/core/barren_fields_sowing.gd")
+const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const ID := "barren_fields"
 const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5000, 90210, 7, 4096]
@@ -141,6 +142,7 @@ func _check_seed(s: int) -> int:
 
 	_check(tag + "no part of anything hangs over the land or is buried in it", _adrift(layout, by_id), [])
 	_check(tag + "no step is cut into the land", _steepest(layout) <= STEEPEST, true)
+	_check(tag + "no wire runs into the land or through a wall", _wires_wrong(layout), 0)
 
 	var again := Level.new()
 	add_child(again)
@@ -150,6 +152,25 @@ func _check_seed(s: int) -> int:
 	again.free()
 	level.free()
 	return took
+
+
+## The spans whose drawn wires go under the land or through a box, away from their poles.
+func _wires_wrong(layout: LevelGenerator.Layout) -> int:
+	var wrong := 0
+	for wire: Array in layout.notes.get("bf_wires", []):
+		var from: Vector3 = wire[0]
+		var to: Vector3 = wire[1]
+		var bad := false
+		for points in Wires.strands(layout, wire):
+			for k in points.size() - 1:
+				for u in 5:
+					var p := points[k].lerp(points[k + 1], u / 5.0)
+					bad = bad or p.y < layout.terrain_at(p.x, p.z) - 0.25
+					if Vector2(p.x - from.x, p.z - from.z).length() > 3.0 and Vector2(p.x - to.x, p.z - to.z).length() > 3.0:
+						bad = bad or layout.boxes.any(func(b: Array) -> bool:
+							return absf(p.x - b[0]) < b[3] * 0.5 and absf(p.y - b[1]) < b[4] * 0.5 and absf(p.z - b[2]) < b[5] * 0.5)
+		wrong += int(bad)
+	return wrong
 
 
 ## What stands wrong on the land: a part of a model with air under its sole, or with its top under the ground.

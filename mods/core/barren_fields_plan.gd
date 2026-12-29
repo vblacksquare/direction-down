@@ -19,9 +19,10 @@ extends RefCounted
 ## Pure: the server and every client run it with the same result (one seeded RandomNumberGenerator, fixed order,
 ## only + - * / and sqrt in the ground). What the planet's device and its client look need is left in Layout.notes:
 ## "bf_sown", "bf_drifts" (dry weeds, reeds, stones: [x, z, half along, half across, yaw, kind, count]) and
-## "bf_wires" ([from, to, broken]).
+## "bf_wires" ([from, to, broken]; barren_fields_wires.gd makes their points).
 
 const Levelling := preload("res://mods/core/barren_fields_levelling.gd")
+const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const BLOCK := LevelPieceDef.BLOCK
 const MAP_BLOCKS := 41
 const RING_BLOCKS := 10
@@ -1343,7 +1344,8 @@ class _Plan:
 				wires.append([q, Vector3(p.x, float(from.lift) + 0.1, p.z), true])
 			else:
 				wires.append([p, Vector3(q.x, float(to.lift) + 0.1, q.z) if broken else q, broken])
-		layout.notes["bf_wires"] = wires
+		# None runs through a wall: such a span was carried off.
+		layout.notes["bf_wires"] = wires.filter(func(w: Array) -> bool: return not Wires.blocked(layout, w))
 
 
 ## PlanetDef.generator.

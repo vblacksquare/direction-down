@@ -4,6 +4,7 @@ extends RefCounted
 ## wires of the poles. Where each lies the planet's generator tells (Layout.notes "bf_drifts" and "bf_wires",
 ## barren_fields_plan.gd); only the look is here.
 
+const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const Plan := preload("barren_fields_plan.gd")
 const Drift := preload("barren_fields_drift.gdshader")
 const MODELS := "res://mods/core/models/barren_fields/%s.glb"
@@ -32,7 +33,7 @@ static func register(api: ModApi, planet: String) -> void:
 		holder.name = "BarrenGround"
 		level.add_child(holder)
 		_drifts(holder, level)
-		_wires(holder, level.layout.notes.get("bf_wires", [])))
+		_wires(holder, level.layout, level.layout.notes.get("bf_wires", [])))
 
 
 static func _mesh(name: String) -> Mesh:
@@ -99,30 +100,15 @@ static func _drifts(holder: Node3D, level: Level) -> void:
 
 
 ## Two wires from pole to pole, sagging; a broken one runs from its pole to the ground.
-static func _wires(holder: Node3D, wires: Array) -> void:
+static func _wires(holder: Node3D, layout: LevelGenerator.Layout, wires: Array) -> void:
 	if wires.is_empty():
 		return
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w: Array in wires:
-		var from: Vector3 = w[0]
-		var to: Vector3 = w[1]
-		var broken: bool = w[2]
-		var side := Vector3(to.z - from.z, 0.0, from.x - to.x).normalized()
-		var sag := 0.3 if broken else 0.75
-		for off: float in [-0.75, 0.75]:
-			var a := from + side * off
-			var b := to + side * (off * (0.2 if broken else 1.0))
-			var last := a
-			for k in range(1, 9):
-				var t := k / 8.0
-				var p := a.lerp(b, t)
-				p.y -= sin(t * PI) * sag
-				if broken:
-					# It hangs steeply from the pole and lies the last of the way.
-					p.y = lerpf(a.y, b.y, minf(sqrt(t) * 1.15, 1.0))
-				_stick(st, last, p, 0.022)
-				last = p
+		for points: PackedVector3Array in Wires.strands(layout, w):
+			for k in points.size() - 1:
+				_stick(st, points[k], points[k + 1], 0.022)
 	var drawn := MeshInstance3D.new()
 	drawn.mesh = st.commit()
 	var material := StandardMaterial3D.new()
