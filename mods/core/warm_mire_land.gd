@@ -37,6 +37,8 @@ const FALSE_TRAILS := 3
 const HIDDEN := 7.5
 const HIDDEN_GAP := 17.0
 const AMBUSH_GAP := 11.0
+## The open water of an ambush reaches this far from where its light goes out, metres.
+const AMBUSH_POOL := 7.0
 ## The dead wood the generator strews, what grows a grove thicker, and where the noise of the groves puts either.
 const DEAD_WOOD: Array[String] = ["wm_snags_", "wm_drowned_", "wm_scene_snag_"]
 const GROWN: Array[String] = ["wm_scene_snag_b", "wm_scene_snag_c", "wm_drowned_1x1_a", "wm_drowned_1x1_b",
@@ -50,6 +52,20 @@ const RISE_STEP := 120.0
 const RISE_FOOT := 4.4
 ## The ground stays low this far round the landing, and reaches its whole height at the second distance.
 const LOW_ROUND_LANDING := Vector2(30.0, 62.0)
+## The ground climbs or falls no steeper than this away from what was levelled to stand on it, metres a metre.
+const BANK := 0.6
+## Round what stands low the land stays low this far before it climbs, metres: room for water.
+const APRON := 5.0
+## Where the land is held down round a standing thing, its edge wanders this much up and down and its brow is
+## rounded over this much, metres: a bank, not a cut.
+const RAGGED := 2.4
+const BROW := 1.2
+## What grows or lies needs no level ground: it is rooted at the lowest ground round its footing, half buried on the
+## upper side of a bank.
+const ROOTED: Array[String] = ["wm_snags_", "wm_drowned_", "wm_stumps_", "wm_stones_", "wm_posts_", "wm_scene_snag_",
+	"wm_log_", "wm_roots_", "wm_land_bank_", "wm_snag_great_"]
+## Pieces farther apart than this cannot need levels in step: the highest rise is less than BANK times it.
+const BANK_REACH := 40.0
 
 
 ## PlanetDef.shape.
@@ -98,10 +114,10 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], r
 		_stamp_rect(field, flat, cn, half, rect)
 	_keep_boxes(field, cn, half, layout, by_id)
 
-	var trails := _trails(layout, field, cn, nodes, rng)
+	var trails := _trails(layout, field, cn, nodes, rng, by_id)
 	_groves(layout, field, cn, by_id, rules, run_seed)
 	var relief := _relief(layout, by_id, rules, trails, cn, run_seed)
-	var added := _level_pieces(layout, by_id, rules, relief, cn)
+	var added := _level_pieces(layout, by_id, rules, relief, trails, cn, run_seed)
 	_carve(layout, field, flat, relief, added, cn, paths, trails, run_seed)
 	_stand_pieces(layout, by_id, rules, relief, cn)
 	# Only looks: the ground under them already holds (warm_mire_dress.gd draws them, all of a kind at once).
@@ -343,7 +359,7 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 		for i in bn:
 			var x := -half + i * step
 			var h := row[i] * (0.7 + 0.6 * LevelNoise.fbm(x, z, 38.0, 2, run_seed + 81))
-			h += maxf(LevelNoise.fbm(x, z, 75.0, 2, run_seed + 83) - 0.59, 0.0) * 9.0
+			h += maxf(LevelNoise.fbm(x, z, 75.0, 2, run_seed + 83) - 0.62, 0.0) * 9.0
 			if h > 0.0:
 				var p := Vector2(x, z)
 				h *= LevelNoise.smooth(LOW_ROUND_LANDING.x, LOW_ROUND_LANDING.y, p.length())
@@ -398,53 +414,191 @@ static func _at(grid: PackedFloat32Array, cn: int, half: float, p: Vector2) -> f
 	return lerpf(lerpf(grid[k], grid[k + 1], x - i), lerpf(grid[k + cn], grid[k + cn + 1], x - i), z - j)
 
 
-## Makes the rises level under everything solid, the biggest first. Gives back where the rise is added to the
-## ground's own shape (1) and where the higher of the two wins (0).
+## Makes the rises level under everything solid, and lets the ground run down or up to it in banks. Every standing
+## thing takes one level, near enough to its neighbours' that no bank between two is steeper than BANK, so that no step
+## or wall comes of it. Gives back where the rise is added to the ground's own shape (1) and where the higher of the
+## two wins (0).
 static func _level_pieces(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dictionary,
-		relief: PackedFloat32Array, cn: int) -> PackedFloat32Array:
+		relief: PackedFloat32Array, trails: Array[Dictionary], cn: int, run_seed: int) -> PackedFloat32Array:
 	var half := layout.outer_half()
-	var added := PackedFloat32Array()
-	added.resize(cn * cn)
-	var solid: Array = []
-	for n in layout.placements.size():
-		var pl: Dictionary = layout.placements[n]
+	var rects: Array[Rect2] = []
+	var levels := PackedFloat32Array()
+	for pl: Dictionary in layout.placements:
 		if not by_id.has(pl.id) or not pl.props:
 			continue
 		var piece: LevelPieceDef = by_id[pl.id]
-		if not piece.boxes.is_empty() or _great(piece, rules):
-			solid.append([-pl.size.x * pl.size.y, n])
-	solid.sort()
-	for entry: Array in solid:
-		var rect := _footprint(layout.placements[entry[1]])
-		var level := _at(relief, cn, half, rect.get_center())
-		var around := rect.grow(9.0)
-		# Where the land is flat round a piece there is nothing to level.
-		if level == 0.0 and [around.position, around.end, Vector2(around.end.x, around.position.y),
-				Vector2(around.position.x, around.end.y)].all(func(p: Vector2) -> bool: return _at(relief, cn, half, p) == 0.0):
-			continue
-		var i0 := maxi(floori((around.position.x + half) / CELL), 0)
-		var i1 := mini(ceili((around.end.x + half) / CELL), cn - 1)
-		for j in range(maxi(floori((around.position.y + half) / CELL), 0), mini(ceili((around.end.y + half) / CELL), cn - 1) + 1):
-			var z := -half + j * CELL
-			var dz := maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
-			for i in range(i0, i1 + 1):
-				var x := -half + i * CELL
-				var dx := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
-				var d2 := dx * dx + dz * dz
-				if d2 >= 81.0:
-					continue
-				var weight := 1.0 if d2 <= 1.0 else 1.0 - LevelNoise.smooth(1.0, 9.0, sqrt(d2))
-				var k := j * cn + i
-				relief[k] = lerpf(relief[k], level, weight)
-				added[k] = maxf(added[k], weight)
-	# What was levelled for a piece does not reach the landing or the boss's site.
-	for clear: Rect2 in [layout.spawn_rect, layout.target_rect]:
-		var around := clear.grow(9.0)
-		for j in range(maxi(floori((around.position.y + half) / CELL), 0), mini(ceili((around.end.y + half) / CELL), cn - 1) + 1):
-			for i in range(maxi(floori((around.position.x + half) / CELL), 0), mini(ceili((around.end.x + half) / CELL), cn - 1) + 1):
-				var p := Vector2(-half + i * CELL, -half + j * CELL)
-				relief[j * cn + i] *= LevelNoise.smooth(2.5, 9.0, p.distance_to(p.clamp(clear.position, clear.end)))
+		if (not piece.boxes.is_empty() or _great(piece, rules)) and not _rooted(piece):
+			var rect := _footprint(pl)
+			rects.append(rect)
+			levels.append(_at(relief, cn, half, rect.get_center()))
+	# The landing, the boss's site and the water of every ambush stay at the level of the bog.
+	var pins: Array[Rect2] = [layout.spawn_rect, layout.target_rect]
+	for end in _ambushes(trails):
+		pins.append(Rect2(end, Vector2.ZERO).grow(AMBUSH_POOL))
+	var standing := rects.size()
+	for pin in pins:
+		rects.append(pin)
+		levels.append(0.0)
+	_settle(rects, levels, pins.size())
+	# How high the ground may be, how low (negated, so that the same sweep does), and how far the nearest thing is.
+	var sweeps: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	LevelTerrain.each(3, func(which: int) -> void:
+		var grid := PackedFloat32Array()
+		grid.resize(cn * cn)
+		grid.fill(1.0e6)
+		for n in rects.size():
+			var value: float = levels[n] if which == 0 else (-levels[n] if which == 1 else 0.0)
+			# The pins are for the levels alone.
+			if which < 2 or n < standing:
+				_fill(grid, cn, half, rects[n].grow(APRON) if which == 0 else rects[n], value)
+		_spread(grid, cn, CELL * (BANK if which < 2 else 1.0))
+		sweeps[which] = grid, true)
+	var high: PackedFloat32Array = sweeps[0]
+	var low: PackedFloat32Array = sweeps[1]
+	var away: PackedFloat32Array = sweeps[2]
+	var added := PackedFloat32Array()
+	added.resize(cn * cn)
+	var rows: Array = []
+	rows.resize(cn)
+	var plain := relief.duplicate()
+	LevelTerrain.each(cn, func(j: int) -> void:
+		var row := plain.slice(j * cn, (j + 1) * cn)
+		var z := -half + j * CELL
+		for i in cn:
+			var k := j * cn + i
+			var top := high[k]
+			if top < row[i] + BROW:
+				# Never on a footprint, and not down by the level of the bog.
+				var off := LevelNoise.smooth(0.0, 5.0, away[k]) * LevelNoise.smooth(0.0, 1.5, top)
+				top += (LevelNoise.fbm(-half + i * CELL, z, 9.0, 2, run_seed + 101) - 0.5) * RAGGED * off
+				var near := maxf(BROW - absf(row[i] - top), 0.0)
+				row[i] = minf(row[i], top) - near * near / (4.0 * BROW) * off
+			row[i] = maxf(-low[k], row[i])
+		rows[j] = row, true)
+	for j in cn:
+		for i in cn:
+			var k := j * cn + i
+			relief[k] = rows[j][i]
+			added[k] = 1.0 - LevelNoise.smooth(1.0, 9.0, away[k])
+	# Exactly level on the footprints themselves.
+	for n in rects.size():
+		_fill(relief, cn, half, rects[n], levels[n], true)
 	return added
+
+
+## Brings the levels of the things that stand into step: no two differ by more than BANK times the ground between them.
+## A thing only ever sinks: to what its lower neighbours allow, and to the bog near a pin (the last `pins` of the rects,
+## which are level with it). One that was raised to meet its neighbours would heap a plateau out of flat bog.
+static func _settle(rects: Array[Rect2], levels: PackedFloat32Array, pins: int) -> void:
+	var squares := {}
+	for n in rects.size():
+		var c := rects[n].get_center()
+		(squares.get_or_add(Vector2i((c / BANK_REACH).floor()), []) as Array).append(n)
+	var pairs := PackedInt32Array()
+	var room := PackedFloat32Array()
+	for n in rects.size():
+		var a := rects[n]
+		var at := Vector2i((a.get_center() / BANK_REACH).floor())
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				for m: int in squares.get(at + Vector2i(dx, dy), []):
+					if m <= n:
+						continue
+					var d := _apart(a, rects[m])
+					if d < BANK_REACH:
+						pairs.append(n)
+						pairs.append(m)
+						room.append(maxf(d - APRON, 0.0) * BANK)
+	for n in range(rects.size() - pins, rects.size()):
+		levels[n] = 0.0
+	_sink(levels, pairs, room)
+
+
+## Pulls values down until none stands over another by more than their room.
+static func _sink(values: PackedFloat32Array, pairs: PackedInt32Array, room: PackedFloat32Array) -> void:
+	var changed := true
+	while changed:
+		changed = false
+		for p in room.size():
+			var a := pairs[p * 2]
+			var b := pairs[p * 2 + 1]
+			var over := values[a] - values[b]
+			if over > room[p] + 0.001:
+				values[a] = values[b] + room[p]
+				changed = true
+			elif -over > room[p] + 0.001:
+				values[b] = values[a] + room[p]
+				changed = true
+
+
+## The ground between two rects, metres.
+static func _apart(a: Rect2, b: Rect2) -> float:
+	return Vector2(maxf(maxf(a.position.x - b.end.x, b.position.x - a.end.x), 0.0),
+		maxf(maxf(a.position.y - b.end.y, b.position.y - a.end.y), 0.0)).length()
+
+
+## Writes a value into every point of the coarse grid on the rect (its edges too): the least of them, or over what
+## is there.
+static func _fill(grid: PackedFloat32Array, cn: int, half: float, rect: Rect2, value: float, over: bool = false) -> void:
+	for j in range(maxi(ceili((rect.position.y + half) / CELL), 0), mini(floori((rect.end.y + half) / CELL), cn - 1) + 1):
+		for i in range(maxi(ceili((rect.position.x + half) / CELL), 0), mini(floori((rect.end.x + half) / CELL), cn - 1) + 1):
+			var k := j * cn + i
+			grid[k] = value if over else minf(grid[k], value)
+
+
+## Lowers every point of the grid to what any other allows: its value and `step` for each point of the way between
+## (straight and slanting steps, there and back over the grid).
+static func _spread(grid: PackedFloat32Array, cn: int, step: float) -> void:
+	var slant := step * 1.414
+	for j in cn:
+		for i in cn:
+			var k := j * cn + i
+			var v := grid[k]
+			if i > 0:
+				v = minf(v, grid[k - 1] + step)
+			if j > 0:
+				v = minf(v, grid[k - cn] + step)
+				if i > 0:
+					v = minf(v, grid[k - cn - 1] + slant)
+				if i < cn - 1:
+					v = minf(v, grid[k - cn + 1] + slant)
+			grid[k] = v
+	for j in range(cn - 1, -1, -1):
+		for i in range(cn - 1, -1, -1):
+			var k := j * cn + i
+			var v := grid[k]
+			if i < cn - 1:
+				v = minf(v, grid[k + 1] + step)
+			if j < cn - 1:
+				v = minf(v, grid[k + cn] + step)
+				if i < cn - 1:
+					v = minf(v, grid[k + cn + 1] + slant)
+				if i > 0:
+					v = minf(v, grid[k + cn - 1] + slant)
+			grid[k] = v
+
+
+static func _rooted(piece: LevelPieceDef) -> bool:
+	return ROOTED.any(func(prefix: String) -> bool: return piece.id.begins_with(prefix))
+
+
+## The height an upright thing is rooted at: the lowest ground (or water) under its middle and every footing.
+static func _root_at(layout: LevelGenerator.Layout, pl: Dictionary, turned: Array) -> float:
+	# What its model strews round it (roots, broken ends) lies within this of the middle.
+	var at: Array[Vector2] = []
+	for x in [-3.5, 0.0, 3.5]:
+		for z in [-3.5, 0.0, 3.5]:
+			at.append(Vector2(x, z))
+	for b: Array in turned:
+		if float(b[1]) - float(b[4]) * 0.5 > 0.5:
+			continue
+		for o: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+			at.append(Vector2(b[0], b[2]) + o * Vector2(b[3], b[5]) * 0.6)
+	var low := INF
+	for p in at:
+		low = minf(low, layout.terrain_at(pl.center.x + p.x, pl.center.z + p.y))
+	# Over water it keeps the water's own level, as it was made to.
+	return maxf(low, 0.0)
 
 
 ## Lifts every piece onto the rises, lets the small solid ones sink where water lies under them, and lists the props
@@ -462,7 +616,9 @@ static func _stand_pieces(layout: LevelGenerator.Layout, by_id: Dictionary, rule
 		if not pl.props or piece.boxes.is_empty():
 			continue
 		var turned := piece.rotated_boxes(pl.rot)
-		if pl.kind == "piece" and not piece.has_tag("wm_wet") and not piece.has_tag("wm_land") \
+		if _rooted(piece):
+			pl.lift = _root_at(layout, pl, turned)
+		elif pl.kind == "piece" and not piece.has_tag("wm_wet") and not piece.has_tag("wm_land") \
 				and not piece.has_tag("scene") and not _great(piece, rules):
 			var low := INF
 			var high := -INF
@@ -522,7 +678,11 @@ static func _stamp_rect(field: PackedFloat32Array, flat: PackedFloat32Array, cn:
 ## The ways of the wandering lights: {"honest", "path": PackedVector2Array, "phase"}. A true one ends on a hidden islet
 ## (stamped here), a false one over open bog.
 static func _trails(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn: int, nodes: Array[Vector3],
-		rng: RandomNumberGenerator) -> Array[Dictionary]:
+		rng: RandomNumberGenerator, by_id: Dictionary) -> Array[Dictionary]:
+	var solid: Array[Rect2] = []
+	for pl: Dictionary in layout.placements:
+		if pl.props and by_id.has(pl.id) and not (by_id[pl.id] as LevelPieceDef).boxes.is_empty():
+			solid.append(_footprint(pl).grow(1.0))
 	var out: Array[Dictionary] = []
 	var ends: Array[Vector2] = []
 	var half := layout.outer_half()
@@ -542,6 +702,8 @@ static func _trails(layout: LevelGenerator.Layout, field: PackedFloat32Array, cn
 				continue
 			if not honest and [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)].any(
 					func(o: Vector2) -> bool: return layout.terrain_at(p.x + o.x, p.y + o.y) > 0.05):
+				continue
+			if not honest and solid.any(func(r: Rect2) -> bool: return r.has_point(p)):
 				continue
 			end = p
 			break
@@ -643,14 +805,15 @@ static func _carve(layout: LevelGenerator.Layout, field: PackedFloat32Array, fla
 			var rise := lerpf(lerpf(relief[a], relief[a + 1], fi), lerpf(relief[a + cn], relief[a + cn + 1], fi), fj)
 			if rise > 0.0:
 				var dry := maxf(h, 0.0)
-				var both := lerpf(maxf(dry, rise) + 0.15 * minf(dry, rise), dry + rise,
-					lerpf(lerpf(added[a], added[a + 1], fi), lerpf(added[a + cn], added[a + cn + 1], fi), fj))
-				h = both + minf(h, 0.0) * (1.0 - LevelNoise.smooth(0.3, 2.2, rise))
+				var held := lerpf(lerpf(added[a], added[a + 1], fi), lerpf(added[a + cn], added[a + cn + 1], fi), fj)
+				var both := lerpf(maxf(dry, rise) + 0.15 * minf(dry, rise), dry + rise, held)
+				# The bog fills less the higher the land rises, and none of it is left under what was lifted to stand.
+				h = both + minf(h, 0.0) * (1.0 - LevelNoise.smooth(0.3, 2.2, rise)) * (1.0 - LevelNoise.smooth(0.75, 0.95, held) * LevelNoise.smooth(0.0, 0.3, rise))
 			# Whatever stands round it, an ambush lies in open water.
 			for end in ambushes:
 				var from := Vector2(i - half, j - half).distance_squared_to(end)
-				if from < 49.0:
-					h = lerpf(minf(h, deep), h, LevelNoise.smooth(3.0, 7.0, sqrt(from)))
+				if from < AMBUSH_POOL * AMBUSH_POOL:
+					h = lerpf(minf(h, deep), h, LevelNoise.smooth(3.0, AMBUSH_POOL, sqrt(from)))
 			row[i] = h
 		rows[j] = row, true)
 	var out := PackedFloat32Array()
