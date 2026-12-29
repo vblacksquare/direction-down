@@ -16,12 +16,15 @@ var got: Dictionary = {}
 func _mod_init() -> void:
 	api.enemy({"id": "helper_brute", "health": 1000.0, "speed": 0.1, "damage": 0.0, "height": 3.0, "radius": 1.0,
 		"boss": {"mini": true}})
+	# A boss of two phases, to follow one change over.
+	api.enemy({"id": "helper_two", "health": 4000.0, "speed": 0.1, "height": 9.0, "radius": 2.8,
+		"boss": {"planets": ["nowhere"], "phases": [{"below": 1.0, "items": {}}, {"below": 0.65, "items": {}}]}})
 	api.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	api.receive_on_server("before_join", func(ctx: Dictionary) -> void:
 		var world: World = ctx.world
 		var at := world.boss_fight.point()
 		var one := world.boss_fight.call_boss("rotten_treant", at + Vector3(10.0, 0.0, 0.0), {"group": "pair"})
-		var two := world.boss_fight.call_boss("drowned_keeper", at + Vector3(-10.0, 0.0, 0.0), {"group": "pair"})
+		var two := world.boss_fight.call_boss("helper_two", at + Vector3(-10.0, 0.0, 0.0), {"group": "pair"})
 		var brute := world.enemies.spawn("helper_brute", world.level.player_spawn_point(world.rng), {}, 1.0)
 		api.send_to_client(ctx.player.id, "before_join", [one, two, world.boss_fight.fight_of(brute)]))
 	api.receive_on_server("hurt", func(ctx: Dictionary) -> void:
@@ -112,7 +115,7 @@ func _check_match() -> void:
 	var fights: Dictionary = world.boss_view.fights
 	_check("... the main one still waits", world.boss_view.state.stage, "idle")
 	_check("... who they are", [fights[one].def_id, fights[two].def_id, fights[brute].mini], ["rotten_treant",
-		"drowned_keeper", true])
+		"helper_two", true])
 	# What is drawn comes by a way that may lose a packet, so not always with the word of the fight.
 	await _until(func() -> bool: return world.enemy_view.cur.has(fights[one].slot))
 	_check("... and draws them", world.enemy_view.cur.has(fights[one].slot), true)

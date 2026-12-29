@@ -37,6 +37,11 @@ func _ready() -> void:
 	Content.register_enemy(EnemyDef.new({"id": "test_brute", "health": 400.0, "speed": 2.0, "radius": 1.0,
 		"height": 3.0, "cost": 1.0, "boss": {"mini": true, "phases": [{"below": 1.0, "items": {"treant_limbs": 1}},
 			{"below": 0.5, "items": {"armor_plate": 1}}], "drops": {"armor_plate": 1}}}, "test"))
+	# A boss of two phases, which the game's own need not have. It waits on no planet of the game.
+	Content.register_enemy(EnemyDef.new({"id": "test_phased", "health": 4000.0, "speed": 2.6, "radius": 2.8,
+		"height": 9.4, "boss": {"planets": ["nowhere"], "arrival": "keeper_arrival", "health_per_player": 0.8,
+			"phases": [{"below": 1.0, "items": {"keeper_claws": 1}}, {"below": 0.65, "items": {"keeper_horn": 1}}],
+			"drops": {"keeper_chain": 1}}}, "test"))
 
 
 func _physics_process(_delta: float) -> void:
@@ -76,7 +81,7 @@ func _check_called() -> void:
 	var at := boss.point()
 	_check("an unknown boss is not called", boss.call_boss("spider", at), -1)
 	var tree := boss.call_boss("rotten_treant", at + Vector3(14.0, 0.0, 0.0))
-	var keeper := boss.call_boss("drowned_keeper", at + Vector3(-14.0, 0.0, 0.0), {"health_mult": 0.5,
+	var keeper := boss.call_boss("test_phased", at + Vector3(-14.0, 0.0, 0.0), {"health_mult": 0.5,
 		"count_players": false})
 	_check("two fights, each with an id", [tree, keeper, boss.fights()], [1, 2, [1, 2] as Array[int]])
 	_check("... the boss point's still waits", boss.stage, "idle")
@@ -97,7 +102,7 @@ func _check_called() -> void:
 	_world.enemies.hp[keeper_slot] = _world.enemies.max_hp[keeper_slot] * 0.5
 	_tick(0.2)
 	_check("one's phase is its own", [boss.fight(keeper).phase, boss.fight(tree).phase], [2, 1])
-	_check("... and its hook names the fight", _heard, [["boss.phase", keeper, "drowned_keeper"]])
+	_check("... and its hook names the fight", _heard, [["boss.phase", keeper, "test_phased"]])
 	_check("... its attacks too", "keeper_surge" in _world.enemy_attacks.attacks_of(keeper_slot), true)
 	_quiet()
 	_cast("treant_slam", tree_slot)
@@ -106,7 +111,7 @@ func _check_called() -> void:
 	_finales.clear()
 	_kill(keeper_slot)
 	_check("one falls", [boss.fights(), boss.fight(keeper)], [[tree] as Array[int], {}])
-	_check("... heard with its fight", _heard, [["boss.killed", keeper, "drowned_keeper"]])
+	_check("... heard with its fight", _heard, [["boss.killed", keeper, "test_phased"]])
 	_check("... nothing follows a called fight", [_finales, _world.run_over], [[], false])
 	_check("... the other's attack goes on", _world.enemy_attacks.casts.map(func(c: Dictionary) -> String:
 		return c.def.id), ["treant_slam"])
