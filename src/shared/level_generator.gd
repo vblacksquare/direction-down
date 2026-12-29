@@ -212,6 +212,10 @@ class Layout:
 	## [cx, cy, cz, sx, sy, sz, Color, walkable] (see add_box).
 	var models: Array[Dictionary] = []
 	var drawn_boxes: Array = []
+	## Of a generator of a mod: collision that is not drawn here, each entry triangles, three points each: the rock a
+	## generator draws by itself, a lid over a shaft. It stops bodies, cameras and aim; enemies, shots and the ground
+	## go by the height map and do not know it.
+	var solids: Array[PackedVector3Array] = []
 	## Of a generator of a mod: where nothing of the run is put down (chests, structures, camps: Level.ground_point and
 	## open_ground), one byte per terrain sample, not 0 there; empty: everywhere may be used. For ground that stands too
 	## high to be reached, or that something else needs free.

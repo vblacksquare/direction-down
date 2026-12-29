@@ -723,12 +723,28 @@ func _build_props(pieces: Array[LevelPieceDef]) -> void:
 				_roof(middle, size)
 			else:
 				_rasterize(middle, size)
+	for faces: PackedVector3Array in layout.solids:
+		_static_faces(faces)
 	for b: Array in layout.drawn_boxes:
 		_static_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 		if b.size() > 7 and not bool(b[7]):
 			_roof(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
 		else:
 			_rasterize(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
+
+
+## Collision a generator asked for by its triangles (Layout.solids), solid from both sides.
+func _static_faces(faces: PackedVector3Array) -> void:
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
 
 
 func _static_model(solid: PieceSolid, place: Transform3D) -> void:
