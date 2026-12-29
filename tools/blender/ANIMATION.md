@@ -154,7 +154,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
   with the cloak is only what the springs pull it back to. `render_ruda.py --only strip` shows a clip as it is;
   `tools/tests/ruda_motion.gd --dump=<json>` records what the game makes of it, with the lean, the layers and the swinging
   cloak: `--only motion` draws the record as strips, `--only film` as the frames of a film.
-- The revenant's clips are written in `tools/blender/revenant_clips.py` and put on his model by `revenant.py`: the poses say where
+- Toll's clips are written in `tools/blender/toll_clips.py` and put on his model by `toll.py`: the poses say where
   the right fist and the blade are, the arms follow; the robe is laid over the legs in the clip and the springs only let it lag.
 - Telegraphed attacks (`EnemyAttackDef.anim`, `src/shared/cast_anim.gd`): clip `<anim>` holds windup and
   recovery, its first socket marks the strike and is lined up with the telegraph's end (a changed windup

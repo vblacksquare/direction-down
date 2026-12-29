@@ -226,9 +226,9 @@ It is the author's decision of 29 December 2026: fair if he hits for about 43% o
 That share is a guess and has to be looked at in play. The advance is for a hero whose main attack is a melee one, and it is lost with
 a strong ranged attack.
 
-The revenant ([rebalance/revenant.md](rebalance/revenant.md)):
+Toll ([rebalance/toll.md](rebalance/toll.md)):
 
-| Revenant | How it is counted | Value |
+| Toll | How it is counted | Value |
 |---|---|---|
 | Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 2.6 s, 4060 DPM: 27.1 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both 48.8; half a second without harm in every round 1.8 | 50.6 |
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |

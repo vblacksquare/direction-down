@@ -53,7 +53,7 @@ const KNOWN := {
 		"sends": {Kind.Role.BITE: 0.5, Kind.Role.BRUTE: 0.6, Kind.Role.FRONT: 0.5}},
 	# A sword and nothing else: whoever keeps away from him is safe, so he has to be fought from close by or he would only
 	# run after them. They ring him just outside his blows and go in soon, more of them from behind, where the sword is not.
-	"revenant": {"answers": [], "mana": 0.0, "room": 3.0, "ring": 8.0, "keep": 15.0, "behind": 0.7, "novas": {}, "fields": {},
+	"toll": {"answers": [], "mana": 0.0, "room": 3.0, "ring": 8.0, "keep": 15.0, "behind": 0.7, "novas": {}, "fields": {},
 		"instant": false, "trigger": "", "screen": false, "fan": 1.6, "front": 7, "jink": 0.3, "patience": 2.5, "volley": 1.3,
 		"sends": {Kind.Role.FRONT: 1.2, Kind.Role.SHOOT: 0.8}},
 }

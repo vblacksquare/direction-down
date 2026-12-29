@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ba36l1a5s6dnf"
-path="res://.godot/imported/revenant.glb-00e669a259a081c0d15c2f4568cfb035.scn"
+path="res://.godot/imported/toll.glb-67e518a6029e45e7016dd17549adc83c.scn"
 
 [deps]
 
-source_file="res://mods/core/models/revenant.glb"
-dest_files=["res://.godot/imported/revenant.glb-00e669a259a081c0d15c2f4568cfb035.scn"]
+source_file="res://mods/core/models/toll.glb"
+dest_files=["res://.godot/imported/toll.glb-67e518a6029e45e7016dd17549adc83c.scn"]
 
 [params]
 

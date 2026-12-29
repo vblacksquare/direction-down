@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kkyngv8dvd2a"
-path="res://.godot/imported/effect_revenant_duel.svg-31233c14e5eefc405f794e61aa3e6f02.ctex"
+uid="uid://parogxjunr11"
+path="res://.godot/imported/toll_blade.svg-5d8b4affca2b89d9bd6332de6262f9b3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_revenant_duel.svg"
-dest_files=["res://.godot/imported/effect_revenant_duel.svg-31233c14e5eefc405f794e61aa3e6f02.ctex"]
+source_file="res://mods/core/icons/toll_blade.svg"
+dest_files=["res://.godot/imported/toll_blade.svg-5d8b4affca2b89d9bd6332de6262f9b3.ctex"]
 
 [params]
 

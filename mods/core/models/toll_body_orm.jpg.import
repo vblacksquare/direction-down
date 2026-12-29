@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://baqjfqw2cxv0y"
-path="res://.godot/imported/revenant_sword_color.png-a35f06a0e49feefa79e434cb28c9679b.ctex"
+uid="uid://dqu5h5l7rrw5b"
+path="res://.godot/imported/toll_body_orm.jpg-681a17f0bbbe51a78737df757c81b110.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "5fc179c33e7070d7af1cb7659a8891d4"
+"md5": "cacd3792140557da126a051cfacf7f1f"
 }
 
 [deps]
 
-source_file="res://mods/core/models/revenant_sword_color.png"
-dest_files=["res://.godot/imported/revenant_sword_color.png-a35f06a0e49feefa79e434cb28c9679b.ctex"]
+source_file="res://mods/core/models/toll_body_orm.jpg"
+dest_files=["res://.godot/imported/toll_body_orm.jpg-681a17f0bbbe51a78737df757c81b110.ctex"]
 
 [params]
 

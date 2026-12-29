@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5x7opnyimw7q"
-path="res://.godot/imported/effect_revenant_debt.svg-248ca6b455f5e1d914fbcc1bc969dfbc.ctex"
+uid="uid://bxsqwtvwodsxf"
+path="res://.godot/imported/effect_toll_bound.svg-281438bb957529d684a6e9bc6c6ac842.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_revenant_debt.svg"
-dest_files=["res://.godot/imported/effect_revenant_debt.svg-248ca6b455f5e1d914fbcc1bc969dfbc.ctex"]
+source_file="res://mods/core/icons/effect_toll_bound.svg"
+dest_files=["res://.godot/imported/effect_toll_bound.svg-281438bb957529d684a6e9bc6c6ac842.ctex"]
 
 [params]
 

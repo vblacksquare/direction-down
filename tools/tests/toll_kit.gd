@@ -1,14 +1,14 @@
 extends Node
-## The revenant of core (mods/core/revenant.gd): what he starts with, the three blows of his combo and when the wide one
+## Toll of core (mods/core/toll.gd): what he starts with, the three blows of his combo and when the wide one
 ## comes, the half second nothing hurts him, the chain that brings the light ones to him and him to the heavy ones, the run
 ## that makes a ghost of him, and the debt he strikes back. Exits with code 1 if a check fails.
 ##
-## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/revenant_kit.gd
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/toll_kit.gd
 
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const HP := 100000.0
-const Revenant := preload("res://mods/core/revenant.gd")
+const Toll := preload("res://mods/core/toll.gd")
 
 var _world: World
 var _frames := 0
@@ -18,7 +18,7 @@ var _peers := 1
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
-	Net.args["settings"] = "user://revenant_kit.cfg"
+	Net.args["settings"] = "user://toll_kit.cfg"
 	Settings.load_file()
 	Mods.load_all("server")
 	_world = World.new()
@@ -40,29 +40,29 @@ func _physics_process(_delta: float) -> void:
 		_world._delayed.clear()
 		for p: Player in _world.players.values():
 			p.alive = false
-	print("[test] revenant_kit: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	print("[test] toll_kit: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
 func _check_character() -> void:
 	_check("the base game has no problems", Mods.problems, [])
-	var def: CharacterDef = Content.characters.revenant
+	var def: CharacterDef = Content.characters.toll
 	_check("he can be picked", def.selectable, true)
 	var p := _player()
 	_check("he runs and jumps, and neither slides nor dashes", [p.stats.sprint > 0.0, p.items.has("skill_jump"), p.stats.slide, p.ability_state.has("dash")],
 		[true, true, 0.0, false])
 	_check("three abilities on their keys", p.ability_state.keys().map(func(id: String) -> String: return Content.abilities[id].bind),
 		["mouse_left", "mouse_right", "F"])
-	for id: String in ["revenant_blade", "revenant_chain", "revenant_run", "revenant_debt", "revenant_duel"]:
+	for id: String in ["toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_duel"]:
 		_check("%s has an icon and texts" % id, [HudStyle.icon("core", id) != null, tr("ITEM_%s_DESC" % id.to_upper()).begins_with("ITEM_")], [true, false])
 		_check("... with every number in its place", Describe.item_text(Content.items[id], 1).contains("{"), false)
-	for clip: String in Revenant.CLIPS:
+	for clip: String in Toll.CLIPS:
 		_check("%s is a movement he has" % clip, _has_clip(Content.animations[clip].clip), true)
-	_check("the duel is his special: last on the bar", (Content.abilities["revenant_duel"] as AbilityDef).special, true)
+	_check("the duel is his special: last on the bar", (Content.abilities["toll_duel"] as AbilityDef).special, true)
 	var power := 0.0
 	for id: String in p.items:
 		power += Content.items[id].power * p.items[id]
-	print("[test] revenant_kit: his power is %.1f with the advance, %.1f without" % [power + def.power, power + def.power + Revenant.MELEE_ADVANCE])
+	print("[test] toll_kit: his power is %.1f with the advance, %.1f without" % [power + def.power, power + def.power + Toll.MELEE_ADVANCE])
 
 
 func _check_combo() -> void:
@@ -73,7 +73,7 @@ func _check_combo() -> void:
 	var hp := HP
 	var steps := 0
 	while dealt.size() < 7 and steps < 1200:
-		_tick(p, ["revenant_blade"])
+		_tick(p, ["toll_blade"])
 		steps += 1
 		if _world.enemies.hp[slot] < hp:
 			dealt.append(snappedf((hp - _world.enemies.hp[slot]) / _armor(slot), 0.1))
@@ -88,22 +88,22 @@ func _check_miss() -> void:
 	var p := _player()
 	var seen: Array[int] = []
 	for i in roundi(4.0 / DT):
-		_tick(p, ["revenant_blade"])
+		_tick(p, ["toll_blade"])
 		if seen.is_empty() or seen[-1] != int(p.motor.combo):
 			seen.append(int(p.motor.combo))
-	_check("at the air only the two cuts come", seen.has(Revenant.Blow.WIDE), false)
+	_check("at the air only the two cuts come", seen.has(Toll.Blow.WIDE), false)
 	_check("... one after the other", seen.slice(0, 3), [0, 1, 0] as Array[int])
 	_check("... and never make him safe", p.motor.invuln_time, 0.0)
 	var slot := _enemy(p, 3.0)
 	_run(p, 2.5)
-	_run(p, 0.5, ["revenant_blade"])
+	_run(p, 0.5, ["toll_blade"])
 	_run(p, 3.0)
-	_check("a lull is met with the first cut again", [_lost(slot) > 0.0, int(p.motor.combo), p.motor.revenant_ripe], [true, -1, false])
+	_check("a lull is met with the first cut again", [_lost(slot) > 0.0, int(p.motor.combo), p.motor.toll_ripe], [true, -1, false])
 
 
 func _check_reach() -> void:
 	var p := _player()
-	p.motor.revenant_ripe = false
+	p.motor.toll_ripe = false
 	var near := _enemy(p, 3.5)
 	var far := _enemy(p, 7.0)
 	var above := _enemy(p, 1.5, Vector3(0.0, 3.0, 0.0))
@@ -119,13 +119,13 @@ func _check_reach() -> void:
 func _check_safe() -> void:
 	var p := _player()
 	_enemy(p, 3.0)
-	_run(p, 0.1, ["revenant_blade"])
+	_run(p, 0.1, ["toll_blade"])
 	_check("a cut does not make him safe", _world.ref_invulnerable(_ref(p)), false)
 	_next_is_wide(p)
-	p.ability_state.revenant_blade[0] = 1
-	p.ability_state.revenant_blade[1] = 0.0
-	_tick(p, ["revenant_blade"])
-	_check("the wide blow does", [int(p.motor.combo), _world.ref_invulnerable(_ref(p))], [Revenant.Blow.WIDE, true])
+	p.ability_state.toll_blade[0] = 1
+	p.ability_state.toll_blade[1] = 0.0
+	_tick(p, ["toll_blade"])
+	_check("the wide blow does", [int(p.motor.combo), _world.ref_invulnerable(_ref(p))], [Toll.Blow.WIDE, true])
 	var health: float = p.hp
 	Combat.deal(_world, {"kind": "none", "id": 0}, _ref(p), 20.0, "physical", 1.0, {})
 	_check("nothing hurts him through it", p.hp, health)
@@ -140,8 +140,8 @@ func _check_haste() -> void:
 	var p := _player()
 	p.stats["attack_speed_pct"] = 300.0
 	_next_is_wide(p)
-	_tick(p, ["revenant_blade"])
-	_check_near("a faster blow is a shorter one: never safe for good", float(p.motor.invuln_time), Revenant.SAFE / p.attack_speed(), 0.03)
+	_tick(p, ["toll_blade"])
+	_check_near("a faster blow is a shorter one: never safe for good", float(p.motor.invuln_time), Toll.SAFE / p.attack_speed(), 0.03)
 	_check("... and it is faster (%.2f)" % p.attack_speed(), p.attack_speed() > 1.5, true)
 
 
@@ -151,16 +151,16 @@ func _check_pull() -> void:
 		var slot := _enemy(p, 16.0, Vector3(0.0, up, 0.0), false, "wisp" if up == 7.0 else "spider")
 		_check("it is light", _world.enemies.shoves.light(slot), true)
 		_aim(p, slot)
-		_tick(p, ["revenant_chain"])
+		_tick(p, ["toll_chain"])
 		for i in roundi(1.2 / DT):
 			_tick(p, [])
 			if _world.enemies.tossed[slot] != 0:
 				_world.enemies._sail(slot, _world.enemies.defs[_world.enemies.etype[slot]], DT)
 		_check("the chain hurts it", _lost(slot) > 0.0, true)
-		_check("it is drawn for the clients", _events("vfx").any(func(e: Array) -> bool: return e[1] == "revenant_chain"), true)
+		_check("it is drawn for the clients", _events("vfx").any(func(e: Array) -> bool: return e[1] == "toll_chain"), true)
 		var off := _world.enemies.pos[slot] - p.position
-		_check("from %.0f m up it comes before him (%s)" % [up, off], off.length() < Revenant.REACH[0] - 1.0 and off.length() > 1.0, true)
-		_check("he himself stays", float(p.motor.revenant_pull), 0.0)
+		_check("from %.0f m up it comes before him (%s)" % [up, off], off.length() < Toll.REACH[0] - 1.0 and off.length() > 1.0, true)
+		_check("he himself stays", float(p.motor.toll_pull), 0.0)
 		_world.enemies.clear()
 
 
@@ -172,15 +172,15 @@ func _check_flight() -> void:
 	var slot := _enemy(p, 18.0, Vector3.ZERO, true)
 	_aim(p, slot)
 	var from := p.position
-	_step(p, ["revenant_chain"])
+	_step(p, ["toll_chain"])
 	var most := 0.0
 	for i in roundi(1.4 / DT):
 		_step(p, [])
 		most = maxf(most, Vector2(p.velocity.x, p.velocity.z).length())
 	var left := p.position.distance_to(_world.enemies.pos[slot])
 	_check("he flies to the heavy one (%.1f m, %.0f m/s)" % [p.position.distance_to(from), most], p.position.distance_to(from) > 12.0 and most > 25.0, true)
-	_check("... into the reach of his sword (%.1f m)" % left, left < Revenant.REACH[0] + 1.0 and left > 1.0, true)
-	_check("... and stops there", [float(p.motor.revenant_pull), Vector2(p.velocity.x, p.velocity.z).length() < 1.0], [0.0, true])
+	_check("... into the reach of his sword (%.1f m)" % left, left < Toll.REACH[0] + 1.0 and left > 1.0, true)
+	_check("... and stops there", [float(p.motor.toll_pull), Vector2(p.velocity.x, p.velocity.z).length() < 1.0], [0.0, true])
 	ground.free()
 
 
@@ -194,7 +194,7 @@ func _check_ghost() -> void:
 		ran += DT
 	_check_near("two seconds of running make a ghost of him", ran, 2.0, 0.15)
 	_world_tick()
-	_check("everybody sees it", p.effects.has(Effects.index_of("revenant_ghost")), true)
+	_check("everybody sees it", p.effects.has(Effects.index_of("toll_ghost")), true)
 	var held := 0.0
 	while _world.ref_invulnerable(_ref(p)) and held < 9.0:
 		_step(p, [], NetConst.BTN_SPRINT, 1.0)
@@ -202,7 +202,7 @@ func _check_ghost() -> void:
 	_check_near("for four seconds at most", held, 4.0, 0.12)
 	_world_tick()
 	_step(p, [], NetConst.BTN_SPRINT, 1.0)
-	_check("and they see it end", p.effects.has(Effects.index_of("revenant_ghost")), false)
+	_check("and they see it end", p.effects.has(Effects.index_of("toll_ghost")), false)
 	var rest := 0.0
 	while not _world.ref_invulnerable(_ref(p)) and rest < 12.0:
 		_step(p, [], NetConst.BTN_SPRINT, 1.0)
@@ -218,34 +218,34 @@ func _check_ghost_blow() -> void:
 	var ground := _floor(p, p.position.y)
 	_steps(p, 0.2)
 	_steps(p, 2.3, NetConst.BTN_SPRINT, 1.0)
-	_step(p, ["revenant_blade"], NetConst.BTN_SPRINT, 1.0)
-	_check("out of the run comes the wide blow at once", [int(p.motor.combo), float(p.motor.revenant_ghost)], [Revenant.Blow.WIDE, 0.0])
-	_check_near("and the wait for the next ghost begins", float(p.motor.revenant_rest), 6.0, 0.05)
+	_step(p, ["toll_blade"], NetConst.BTN_SPRINT, 1.0)
+	_check("out of the run comes the wide blow at once", [int(p.motor.combo), float(p.motor.toll_ghost)], [Toll.Blow.WIDE, 0.0])
+	_check_near("and the wait for the next ghost begins", float(p.motor.toll_rest), 6.0, 0.05)
 	ground.free()
 
 
 func _check_ghost_ends() -> void:
 	var p := _player()
-	p.motor.revenant_ghost = 3.0
+	p.motor.toll_ghost = 3.0
 	Hooks.emit("object.used", {"world": _world, "player": _ref(p), "id": 0, "def_id": "chest", "position": p.position, "won": true, "item": "", "cost": 0,
 		"spent": true, "gold": 0, "health": 0, "rarities": {}})
-	_check("a chest ends it", float(p.motor.revenant_ghost), 0.0)
-	p.motor.revenant_ghost = 3.0
-	_tick(p, ["revenant_chain"])
-	_check("the chain ends it", float(p.motor.revenant_ghost), 0.0)
+	_check("a chest ends it", float(p.motor.toll_ghost), 0.0)
+	p.motor.toll_ghost = 3.0
+	_tick(p, ["toll_chain"])
+	_check("the chain ends it", float(p.motor.toll_ghost), 0.0)
 
 
 func _check_rest() -> void:
 	var p := _player()
 	_enemy(p, 3.0)
-	p.motor.revenant_rest = 6.0
+	p.motor.toll_rest = 6.0
 	_blow(p)
-	_check_near("a blow that lands takes a second off", float(p.motor.revenant_rest), 6.0 - 1.0 - 0.4, 0.06)
+	_check_near("a blow that lands takes a second off", float(p.motor.toll_rest), 6.0 - 1.0 - 0.4, 0.06)
 	_world.enemies.clear()
 	_run(p, 1.0)
-	p.motor.revenant_rest = 6.0
+	p.motor.toll_rest = 6.0
 	_blow(p)
-	_check_near("one that misses does not", float(p.motor.revenant_rest), 6.0 - 0.4, 0.06)
+	_check_near("one that misses does not", float(p.motor.toll_rest), 6.0 - 0.4, 0.06)
 
 
 func _check_debt() -> void:
@@ -254,14 +254,14 @@ func _check_debt() -> void:
 	_enemy(p, 3.0)
 	Combat.deal(_world, {"kind": "enemy", "id": 0}, _ref(p), 40.0, "physical", 1.0, {})
 	var lost: float = float(p.stats.max_health) - p.hp
-	var e := Effects.index_of("revenant_debt")
+	var e := Effects.index_of("toll_debt")
 	_check("half of what he lost is owed (%.1f lost)" % lost, [lost > 20.0, int(p.effects[e][1]) if p.effects.has(e) else 0], [true, roundi(lost * 0.5)])
 	var health: float = p.hp
 	_blow(p)
 	_check_near("a blow that lands brings a tenth of his health", p.hp - health, 10.0, 1.2)
 	_run(p, 0.5)
 	health = p.hp
-	_run(p, 0.8, ["revenant_blade"])
+	_run(p, 0.8, ["toll_blade"])
 	_check("the next the next part", p.hp - health > 7.0, true)
 
 
@@ -270,7 +270,7 @@ func _check_debt_ends() -> void:
 	p.stats["health_regen"] = 0.0
 	Combat.deal(_world, {"kind": "none", "id": 0}, _ref(p), 40.0, "physical", 1.0, {})
 	_run(p, 3.2)
-	_check("after three seconds it is lost", p.effects.has(Effects.index_of("revenant_debt")), false)
+	_check("after three seconds it is lost", p.effects.has(Effects.index_of("toll_debt")), false)
 	_enemy(p, 3.0)
 	var health: float = p.hp
 	_blow(p)
@@ -285,11 +285,11 @@ func _check_duel() -> void:
 	_world.enemies.max_hp[strong] = _world.enemies.max_hp[weak] * 5.0
 	_enemy(p, 60.0)
 	_world.enemies.max_hp[2] = _world.enemies.max_hp[weak] * 50.0
-	_check("the strongest within reach is found", Revenant.strongest(_world, p.position), strong)
-	_tick(p, ["revenant_duel"])
+	_check("the strongest within reach is found", Toll.strongest(_world, p.position), strong)
+	_tick(p, ["toll_duel"])
 	_run(p, 0.3)
-	_check("both are marked", [p.effects.has(Effects.index_of("revenant_duel")), Effects.stacks(_world, {"kind": "enemy", "id": strong}, "revenant_bound"),
-		Effects.stacks(_world, {"kind": "enemy", "id": weak}, "revenant_bound")], [true, 1, 0])
+	_check("both are marked", [p.effects.has(Effects.index_of("toll_duel")), Effects.stacks(_world, {"kind": "enemy", "id": strong}, "toll_bound"),
+		Effects.stacks(_world, {"kind": "enemy", "id": weak}, "toll_bound")], [true, 1, 0])
 	var lost: Array[float] = []
 	for from: int in [weak, strong]:
 		p.hp = 100.0
@@ -306,9 +306,9 @@ func _check_duel() -> void:
 	_world.enemies.hp[strong] = 1.0
 	var full: float = p.stats["max_health"]
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": strong}, 50.0, "physical", 1.0, {})
-	_check("its death is a win", int(p.items.get("revenant_won", 0)), 1)
+	_check("its death is a win", int(p.items.get("toll_won", 0)), 1)
 	_check("... and five health more", p.stats["max_health"], full + 5.0)
-	p.items["revenant_won"] = 10
+	p.items["toll_won"] = 10
 	var hp: float = _world.enemies.hp[weak]
 	_world.enemies.pos[weak] = p.position + Vector3(0.0, 0.0, -3.0)
 	_blow(p)
@@ -320,41 +320,41 @@ func _check_duel() -> void:
 	_check_near("... which cards multiply with the rest of the blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 100.0, 0.3)
 	_world_tick()
 	_run(p, 0.1)
-	_check("the duel is over", p.effects.has(Effects.index_of("revenant_duel")), false)
+	_check("the duel is over", p.effects.has(Effects.index_of("toll_duel")), false)
 
 
 func _check_duel_lost() -> void:
 	var p := _player()
-	_tick(p, ["revenant_duel"])
+	_tick(p, ["toll_duel"])
 	_run(p, 0.3)
-	_check("with nobody there it costs nothing", [int(p.ability_state.revenant_duel[0]), p.mana >= float(p.stats.max_mana) - 0.5], [1, true])
+	_check("with nobody there it costs nothing", [int(p.ability_state.toll_duel[0]), p.mana >= float(p.stats.max_mana) - 0.5], [1, true])
 	var slot := _enemy(p, 3.0)
 	var other := _enemy(p, 5.0)
 	_world.enemies.max_hp[slot] *= 3.0
-	_tick(p, ["revenant_duel"])
+	_tick(p, ["toll_duel"])
 	_run(p, 0.3)
 	_world.enemies.hp[other] = 1.0
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": other}, 50.0, "physical", 1.0, {})
-	_check("another's death is no win", p.items.has("revenant_won"), false)
+	_check("another's death is no win", p.items.has("toll_won"), false)
 	for i in roundi(8.2 / DT):
 		_tick(p, [])
 		_world_tick()
 	_world.enemies.hp[slot] = 1.0
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": slot}, 50.0, "physical", 1.0, {})
-	_check("nor its own after the eight seconds", p.items.has("revenant_won"), false)
+	_check("nor its own after the eight seconds", p.items.has("toll_won"), false)
 
 
 func _check_levels() -> void:
-	for id: String in Revenant.POWER:
+	for id: String in Toll.POWER:
 		var def: ItemDef = Content.items[id]
 		_check("%s says what a level raises" % id, Describe.item_text(def, 1) != "" and def.power > 0.0, true)
-	_check("a level makes the cut stronger", Revenant._number("revenant_blade", "damage", 5) > Revenant._number("revenant_blade", "damage", 1), true)
+	_check("a level makes the cut stronger", Toll._number("toll_blade", "damage", 5) > Toll._number("toll_blade", "damage", 1), true)
 
 
 # --- Helpers -----------------------------------------------------------------
 
 func _has_clip(clip: String) -> bool:
-	var scene: Node = load("res://mods/core/models/revenant.glb").instantiate()
+	var scene: Node = load("res://mods/core/models/toll.glb").instantiate()
 	var players := scene.find_children("*", "AnimationPlayer", true, false)
 	var has := players.any(func(a: AnimationPlayer) -> bool: return Array(a.get_animation_list()).any(func(n: String) -> bool: return n.get_file() == clip or n == clip))
 	scene.free()
@@ -374,7 +374,7 @@ func _armor(slot: int) -> float:
 func _player() -> Player:
 	_peers += 1
 	var p := _world._create_player(_peers, "T%d" % _peers, false, SKY + Vector3(_peers % 5 * 60.0, 0.0, 0.0))
-	_world.set_character(p, "revenant")
+	_world.set_character(p, "toll")
 	p.recompute_stats()
 	p.stats["crit_chance"] = 0.0
 	p.mana = float(p.stats.max_mana)
@@ -434,22 +434,22 @@ func _events(kind: String) -> Array:
 
 ## One cut and the time it takes to land.
 func _blow(p: Player) -> void:
-	_tick(p, ["revenant_blade"])
+	_tick(p, ["toll_blade"])
 	_run(p, 0.4 - DT)
 
 
 func _wide(p: Player) -> void:
 	_run(p, 1.0)
 	_next_is_wide(p)
-	_tick(p, ["revenant_blade"])
+	_tick(p, ["toll_blade"])
 	_run(p, 0.5)
 
 
 ## Two cuts have come, and one has met somebody.
 func _next_is_wide(p: Player) -> void:
-	p.motor.combo = Revenant.Blow.BACK
-	p.motor.revenant_ripe = true
-	p.motor.revenant_lull = 1.0
+	p.motor.combo = Toll.Blow.BACK
+	p.motor.toll_ripe = true
+	p.motor.toll_lull = 1.0
 
 
 func _world_tick() -> void:

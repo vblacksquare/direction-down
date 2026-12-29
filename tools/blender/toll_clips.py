@@ -1,7 +1,7 @@
-"""How the revenant moves. He is dead, tall and in no hurry: the greatsword is heavy, he lets it hang towards the ground,
+"""How Toll moves. He is dead, tall and in no hurry: the greatsword is heavy, he lets it hang towards the ground,
 starts a blow with his feet and hips and lets the blade go where its weight takes it.
 
-author(skeleton) puts one NLA track per clip on the armature; revenant.py exports them.
+author(skeleton) puts one NLA track per clip on the armature; toll.py exports them.
 
 A pose says where the sword is, and everything else follows it: `G` is where the right fist holds, `B` which way the blade
 points, `E` which way its edge looks; the arm finds its own way there, and holds() turns the hand round the handle, which
@@ -817,7 +817,7 @@ def told(name, poses, plan):
         rows = np.array([hold["wrist" + side] if carried(p)[3][side][2] > 0.9 and p["hang"][0] < 0.1 else (0, 0, 0, 0) for p, hold in zip(poses, plan)])
         most = np.abs(rows).max(0)
         if most[0] > 65 or most[1] > 38 or most[2] > 95 or most[3] > 0.012:
-            print("[revenant] %s%s: wrist %.0f over at %.2f, %.0f aside at %.2f, %.0f round at %.2f; short by %.0f mm" % (
+            print("[toll] %s%s: wrist %.0f over at %.2f, %.0f aside at %.2f, %.0f round at %.2f; short by %.0f mm" % (
                 name, side, *(x for k in range(3) for x in (most[k], np.abs(rows[:, k]).argmax() / FPS)), most[3] * 1000))
 
 

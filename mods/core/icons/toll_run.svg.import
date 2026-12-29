@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dqu5h5l7rrw5b"
-path="res://.godot/imported/revenant_body_orm.jpg-14937aeda2375af25547ee8fad56e088.ctex"
+uid="uid://ccmpfxm36g64x"
+path="res://.godot/imported/toll_run.svg-f4ede03639897c203504ae9aa176ea55.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "cacd3792140557da126a051cfacf7f1f"
 }
 
 [deps]
 
-source_file="res://mods/core/models/revenant_body_orm.jpg"
-dest_files=["res://.godot/imported/revenant_body_orm.jpg-14937aeda2375af25547ee8fad56e088.ctex"]
+source_file="res://mods/core/icons/toll_run.svg"
+dest_files=["res://.godot/imported/toll_run.svg-f4ede03639897c203504ae9aa176ea55.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -44,3 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

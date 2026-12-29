@@ -1,14 +1,14 @@
 extends RefCounted
-## Client: what the revenant's abilities look like (revenant.gd). Grey steel and a pale grave light, no neon: the arc of his
+## Client: what Toll's abilities look like (toll.gd). Grey steel and a pale grave light, no neon: the arc of his
 ## sword, the chain, and the figure that thins out as he runs. Looks only.
 
-const Me := preload("revenant_fx.gd")
+const Me := preload("toll_fx.gd")
 
 const STEEL := Color(0.80, 0.84, 0.80)
 const SOUL := Color(0.72, 0.86, 0.80)
 const IRON := Color(0.34, 0.35, 0.33)
 
-## The part of the blade that leaves the light, metres from the right fist to the point (tools/blender/revenant_clips.py).
+## The part of the blade that leaves the light, metres from the right fist to the point (tools/blender/toll_clips.py).
 const BLADE := Vector2(0.62, 1.33)
 ## Seconds the blade draws its trail before and after it lands: [cut, wide].
 const TRAIL := [Vector2(0.09, 0.10), Vector2(0.13, 0.14)]
@@ -49,11 +49,11 @@ static var _shaders: Dictionary = {}
 
 
 static func register(api: ModApi) -> void:
-	api.vfx({"id": "revenant_slash", "play": _slash})
-	api.vfx({"id": "revenant_arc", "play": _arc})
-	api.vfx({"id": "revenant_chain", "play": _chain})
-	api.vfx({"id": "revenant_shroud", "play": _shroud})
-	api.vfx({"id": "revenant_won", "play": _won, "warmup": false})
+	api.vfx({"id": "toll_slash", "play": _slash})
+	api.vfx({"id": "toll_arc", "play": _arc})
+	api.vfx({"id": "toll_chain", "play": _chain})
+	api.vfx({"id": "toll_shroud", "play": _shroud})
+	api.vfx({"id": "toll_won", "play": _won, "warmup": false})
 
 
 static func _material(code: String) -> ShaderMaterial:
@@ -81,9 +81,9 @@ static func swing(p: Player, wide: bool, reach: float, lands: float, pace: float
 	if parent == null:
 		return
 	var trail: Vector2 = TRAIL[1 if wide else 0] / pace
-	Fx.show("revenant_slash", parent, {"position": p.position, "player": p, "starts": lands - trail.x, "ends": lands + trail.y})
+	Fx.show("toll_slash", parent, {"position": p.position, "player": p, "starts": lands - trail.x, "ends": lands + trail.y})
 	if wide:
-		Fx.show("revenant_arc", parent, {"position": p.position, "player": p, "radius": reach, "wait": maxf(lands - 0.10 / pace, 0.0)})
+		Fx.show("toll_arc", parent, {"position": p.position, "player": p, "radius": reach, "wait": maxf(lands - 0.10 / pace, 0.0)})
 
 
 static func _slash(parent: Node3D, args: Dictionary) -> Node:
@@ -123,7 +123,7 @@ class Slash extends Node3D:
 
 ## The bone of the blade as a node, one for every figure.
 static func blade_of(figure: Node) -> BoneAttachment3D:
-	return _held(figure, "sword", "RevenantBlade")
+	return _held(figure, "sword", "TollBlade")
 
 
 static func _held(figure: Node, bone: String, name: String) -> BoneAttachment3D:
@@ -191,7 +191,7 @@ static func _won(parent: Node3D, args: Dictionary) -> Node:
 	if p == null or not p.is_local:
 		return null
 	return Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.8, "color": STEEL, "duration": 1.9, "size": 1.2,
-		"text": p.tr("REVENANT_WON")})
+		"text": p.tr("TOLL_WON")})
 
 
 ## The chain from his left hand to what it met, there for as long as it pulls. args.slot and seconds: it binds this enemy
@@ -243,7 +243,7 @@ class Chain extends MeshInstance3D:
 		_slot = int(args.get("slot", -1)) if p else -1
 		_seconds = float(args.get("seconds", TIME)) if p else TIME
 		if p and p.visual:
-			_hand = Me._held(p.visual, "hand.L", "RevenantHand")
+			_hand = Me._held(p.visual, "hand.L", "TollHand")
 		_draw()
 
 	func _process(delta: float) -> void:
@@ -307,10 +307,10 @@ class Shroud extends Node3D:
 	func _process(delta: float) -> void:
 		if not is_instance_valid(player):
 			return
-		var ghost: bool = player.alive and player.effects.has(Effects.index_of("revenant_ghost"))
+		var ghost: bool = player.alive and player.effects.has(Effects.index_of("toll_ghost"))
 		var goal := Shroud.GONE if ghost else 0.0
-		if not ghost and player.alive and float(player.motor.get("revenant_rest", 0.0)) <= 0.0:
-			goal = 0.3 * clampf(float(player.motor.get("revenant_run", 0.0)) - 1.0, 0.0, 1.0)
+		if not ghost and player.alive and float(player.motor.get("toll_rest", 0.0)) <= 0.0:
+			goal = 0.3 * clampf(float(player.motor.get("toll_run", 0.0)) - 1.0, 0.0, 1.0)
 		player.ward_hidden = ghost or _thin > 0.35
 		var was := _thin
 		_thin = move_toward(_thin, goal, delta * Shroud.PACE * maxf(absf(goal - _thin), 0.1))

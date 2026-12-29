@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cestx6c31epbq"
-path="res://.godot/imported/revenant_bones_color.png-b51af9501d24e3d4f1df6db94cbea6bb.ctex"
+uid="uid://bh8v6lfiygibe"
+path="res://.godot/imported/toll_debt.svg-7424599335465679b689c0f40ba30b54.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "7851c69386e4d8572cbd8697a82ffa56"
 }
 
 [deps]
 
-source_file="res://mods/core/models/revenant_bones_color.png"
-dest_files=["res://.godot/imported/revenant_bones_color.png-b51af9501d24e3d4f1df6db94cbea6bb.ctex"]
+source_file="res://mods/core/icons/toll_debt.svg"
+dest_files=["res://.godot/imported/toll_debt.svg-7424599335465679b689c0f40ba30b54.ctex"]
 
 [params]
 
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -44,3 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

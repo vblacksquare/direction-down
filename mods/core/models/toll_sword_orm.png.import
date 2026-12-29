@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw74x1wo8k7dn"
-path="res://.godot/imported/effect_revenant_ghost.svg-9a4630fdb09975d1ddafaf1b85b70536.ctex"
+uid="uid://crrdqkh4uf6lu"
+path="res://.godot/imported/toll_sword_orm.png-08aed70dbc3e3698b389a93a01960085.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "6234bf2fcaaf3ced005084982f9c8a0c"
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_revenant_ghost.svg"
-dest_files=["res://.godot/imported/effect_revenant_ghost.svg-9a4630fdb09975d1ddafaf1b85b70536.ctex"]
+source_file="res://mods/core/models/toll_sword_orm.png"
+dest_files=["res://.godot/imported/toll_sword_orm.png-08aed70dbc3e3698b389a93a01960085.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -41,6 +44,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

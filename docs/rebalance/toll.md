@@ -1,6 +1,6 @@
-# The revenant
+# Toll
 
-The first hero who fights hand to hand (`mods/core/revenant.gd`). A prototype: the numbers are counted by the ruler
+The first hero who fights hand to hand (`mods/core/toll.gd`). A prototype: the numbers are counted by the ruler
 ([balance-units.md](../balance-units.md), section 7) and not played yet.
 
 ## What he does
