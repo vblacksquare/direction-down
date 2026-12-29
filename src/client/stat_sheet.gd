@@ -388,6 +388,9 @@ func _update_stats(p: Player) -> void:
 		var change: Label = _changes[def.id]
 		change.visible = not is_equal_approx(v, usual) and not is_zero_approx(usual)
 		change.text = Describe.amount(_rounded(v - usual), def.unit, true)
+		# Four digits of percent push the slab over the other one in the largest interface: how many times it is.
+		if def.unit == "%" and absf(v - usual) >= 1000.0:
+			change.text = "×%d" % roundi(v / usual)
 
 
 ## A stat in large digits, its short name under it and next to that how far it is from the usual, unless that is 0:
