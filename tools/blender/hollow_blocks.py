@@ -534,7 +534,7 @@ def sacs(seed, eggs):
 # Loose things: seen, and walked over
 # ---------------------------------------------------------------------------------------------------------
 
-def lump(m, rng, x, y, z, size, mat="cave", tint=1.0):
+def lump(m, rng, x, y, z, size, mat="cave", tint=1.0, col=(1.0, 1.0, 1.0)):
     """A broken stone, angular: a small block with its corners knocked off."""
     sx, sy, sz = size * rng.uniform(0.8, 1.3), size * rng.uniform(0.45, 0.8), size * rng.uniform(0.7, 1.1)
     turn = rng.uniform(0, math.tau)
@@ -545,7 +545,7 @@ def lump(m, rng, x, y, z, size, mat="cave", tint=1.0):
                 for cx, cz in ((sx, sz * 0.4), (sx * 0.2, sz), (-sx, sz * 0.6), (-sx * 0.8, -sz * 0.7), (sx * 0.5, -sz))]
 
     faces = lb.prism([ring(-sy * 0.3, 0.85), ring(sy * 0.5, 1.0), ring(sy, rng.uniform(0.45, 0.75))])
-    lb.add_solid(m, lb.chip(faces, rng, size * 0.45, 2, 0.7), mat, rng, tint)
+    lb.add_solid(m, lb.chip(faces, rng, size * 0.45, 2, 0.7), mat, rng, tint, col)
 
 
 def scree(seed, count, long, deep):
@@ -654,6 +654,104 @@ def tufts(seed, count, tall):
                          (0.55 * tone, 0.6 * tone, 0.55 * tone), (1.25 * tone, 1.3 * tone, 0.95 * tone))
         for _ in range(14):
             lump(p.decor, rng, rng.uniform(-3.0, 3.0), 0.0, rng.uniform(-3.0, 3.0), rng.uniform(0.06, 0.22))
+        return flat(f)
+
+    return build
+
+
+def sheet(m, rows, col, tone=1.0):
+    """A thin skin over rows of points, each row as long as the others, facing up; many small faces, so that it can
+    be laid over uneven ground."""
+    ids = [[m.vert(p, col) for p in row] for row in rows]
+    for near, far in zip(ids[:-1], ids[1:]):
+        for k in range(len(near) - 1):
+            m.tri(near[k], far[k], far[k + 1], "cave", tone)
+            m.tri(near[k], far[k + 1], near[k + 1], "cave", tone)
+
+
+def rims(seed, pools):
+    """Rimstone: old pools run dry, their lips of pale mineral a hand high, their beds dark."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        for x, z, r in pools:
+            turns = np.linspace(0, math.tau, 19)[:-1]
+            wob = 1.0 + 0.16 * np.sin(turns * 3 + rng.uniform(0, 6)) + 0.1 * rng.uniform(-1, 1, 18)
+            out = [(math.cos(a) * r * w, math.sin(a) * r * w) for a, w in zip(turns, wob)]
+            lip = [(x + cx, 0.03, z + cz) for cx, cz in out]
+            lb.sweep(p.decor, lip, [rng.uniform(0.08, 0.16) for _ in lip], 5, "cave",
+                     col_fn=lambda q, t: (1.6, 1.46, 1.22), closed=True, rng=rng)
+            closed = out + out[:1]
+            sheet(p.decor, [[(x + cx * k, 0.035, z + cz * k) for cx, cz in closed] for k in (1.0, 0.55, 0.05)],
+                  (0.5, 0.6, 0.74), 0.8)
+        for _ in range(12):
+            lump(p.decor, rng, rng.uniform(-3.6, 3.6), 0.0, rng.uniform(-3.6, 3.6), rng.uniform(0.05, 0.14))
+        return flat(f)
+
+    return build
+
+
+def fan(seed, count):
+    """Gravel run out of a crack at a wall's foot (-z): fine at the neck, coarse where it stops."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        swing = np.linspace(-1.0, 1.0, 13)
+        edge = 1.0 + 0.14 * rng.uniform(-1, 1, 13)
+        sheet(p.decor, [[(math.sin(a * 0.9) * far * e, 0.025, -2.8 + math.cos(a * 0.9) * far * e) for a, e in zip(swing, edge)]
+                        for far in np.linspace(5.4, 0.3, 8)], (1.3, 1.2, 1.05), 0.95)
+        for _ in range(count):
+            out = rng.uniform() ** 0.7
+            a = rng.uniform(-1.0, 1.0) * 0.95
+            far = 0.3 + 5.4 * out
+            size = rng.uniform(0.04, 0.09) + 0.16 * out * rng.uniform()
+            tone = rng.uniform(0.8, 1.5)
+            lump(p.decor, rng, math.sin(a) * far + rng.uniform(-0.2, 0.2), 0.0, -2.8 + math.cos(a) * far, size,
+                 tint=tone, col=(1.08, 1.0, 0.94) if rng.uniform() < 0.5 else (0.86, 0.92, 1.04))
+        return flat(f)
+
+    return build
+
+
+def terrace(seed):
+    """Flowstone come down a wall (-z) and set in low steps, each with a scalloped pale lip."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        for front, top, half in ((1.7, 0.09, 4.0), (0.3, 0.2, 3.2), (-1.1, 0.33, 2.4)):
+            xs = np.linspace(-half, half, 17)
+            lip = [front + 0.32 * math.sin(x * 2.4 + seed + top * 9) + rng.uniform(-0.12, 0.12) - 0.8 * (x / half) ** 2
+                   for x in xs]
+            sheet(p.decor, [[(x, top * (0.7 + 0.3 * k), -2.6 + (z + 2.6) * k) for x, z in zip(xs, lip)]
+                            for k in (0.0, 0.34, 0.67, 1.0)], (1.24, 1.14, 0.98), 1.0)
+            sheet(p.decor, [[(x, top, z) for x, z in zip(xs, lip)], [(x, -0.04, z + 0.1) for x, z in zip(xs, lip)]],
+                  (0.62, 0.6, 0.6), 0.75)
+            lb.sweep(p.decor, [(x, top, z) for x, z in zip(xs, lip)], [0.04] + [0.085] * 15 + [0.04], 5, "cave",
+                     col_fn=lambda q, t: (1.62, 1.48, 1.24), rng=rng)
+        for _ in range(16):
+            lump(p.decor, rng, rng.uniform(-3.4, 3.4), 0.0, rng.uniform(1.6, 2.8), rng.uniform(0.05, 0.15))
+        return flat(f)
+
+    return build
+
+
+def heap(seed, slabs_of):
+    """Slabs come off the vault and lying where they broke, one across another. Each: (x, y, z, half width, half depth,
+    thickness, turn, tilt)."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        for x, y, z, w, d, thick, turn, tilt in slabs_of:
+            c, s = math.cos(turn), math.sin(turn)
+            corners = [(-w, -d * 0.7), (-w * 0.4, -d), (w * 0.8, -d * 0.8), (w, d * 0.5), (w * 0.2, d), (-w * 0.9, d * 0.6)]
+            low = [(x + cx * c - cz * s, y + tilt * cx, z + cx * s + cz * c) for cx, cz in corners]
+            high = [(px, py + thick, pz) for px, py, pz in low]
+            faces = lb.chip(lb.prism([low, high]), rng, 0.3, 2, 0.6)
+            lb.add_solid(p.solid, faces, "cave", rng, rng.uniform(1.0, 1.3), (1.1, 1.04, 0.98))
+            pts = [q for poly, _ in faces for q in poly]
+            lo = [min(q[i] for q in pts) for i in range(3)]
+            hi = [max(q[i] for q in pts) for i in range(3)]
+            p.boxes.append([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2,
+                            hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]])
+        for _ in range(34):
+            a, far = rng.uniform(0, math.tau), rng.uniform(1.6, 3.6)
+            lump(p.decor, rng, math.cos(a) * far, 0.0, math.sin(a) * far, rng.uniform(0.07, 0.24), tint=rng.uniform(0.9, 1.3))
         return flat(f)
 
     return build
@@ -1061,6 +1159,16 @@ def catalogue():
     piece("slabs", 0.0, ["rocks", "drape"], slabs(261))
     piece("tuft_a", 0.0, ["rocks", "drape"], tufts(271, 7, 0.55))
     piece("tuft_b", 0.0, ["rocks", "drape"], tufts(272, 4, 0.42))
+    piece("rims_a", 0.0, ["rocks", "drape"], rims(291, ((0.0, 0.0, 1.9), (2.6, 1.5, 1.1), (-2.2, 1.9, 0.9), (1.4, -2.3, 1.2))))
+    piece("rims_b", 0.0, ["rocks", "drape"], rims(292, ((-1.0, -0.6, 1.5), (1.4, 0.8, 1.6), (-1.9, 2.0, 0.8))))
+    piece("fan_a", 0.0, ["rocks", "drape"], fan(301, 110))
+    piece("fan_b", 0.0, ["rocks", "drape"], fan(302, 70))
+    piece("terrace_a", 0.0, ["rocks", "drape"], terrace(311))
+    piece("terrace_b", 0.0, ["rocks", "drape"], terrace(314))
+    piece("heap_a", 0.0, ["rocks"], heap(321, ((0.1, 0.0, 0.0, 1.7, 1.2, 0.42, 0.3, 0.02), (0.5, 0.32, -0.2, 1.2, 0.85, 0.34, 1.4, 0.22),
+                                               (-0.5, 0.6, 0.3, 0.85, 0.6, 0.28, 2.6, -0.3), (-2.2, -0.1, 1.1, 0.8, 0.6, 0.3, 0.9, 0.26))))
+    piece("heap_b", 0.0, ["rocks"], heap(322, ((-0.3, 0.0, 0.2, 1.3, 1.0, 0.36, 2.1, 0.1), (0.9, 0.22, 0.0, 1.1, 0.7, 0.3, 0.2, 0.34),
+                                               (1.9, -0.08, -1.2, 0.75, 0.55, 0.26, 1.7, -0.18))))
     piece("flowstone", 0.0, ["rocks"], flowstone(281))
     piece("bench", 0.0, ["rocks"], bench(282))
     piece("cutface", 0.0, ["rocks"], cutface(283))

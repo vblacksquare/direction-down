@@ -71,6 +71,10 @@ class _Furnisher:
 			_hall(id)
 		_passages()
 		_litter()
+		# Slabs fallen off the vault, to run round and to shelter behind.
+		for id: String in plan.halls:
+			var h: RefCounted = plan.halls[id]
+			_scattered(h, "hw_heap_a" if rng.randf() < 0.5 else "hw_heap_b", 1 + int(float(h.r) / 16.0), 2.6, 0.4, 0.8)
 		_far_things()
 
 	# --- the giants: each stands once in the world ---------------------------------------------------------------
@@ -382,6 +386,12 @@ class _Furnisher:
 				if wall < 0.0:
 					continue
 				_drop("hw_scree_a" if own.randf() < 0.6 else "hw_scree_b", h.at + dir * (wall - 1.2), _facing(dir))
+				if k % 3 == 1:
+					_drop("hw_terrace_a" if own.randf() < 0.5 else "hw_terrace_b", h.at + dir.rotated(-2.0 / h.r) * (wall - 2.6),
+						_facing(dir))
+				elif k % 3 == 2:
+					_drop("hw_fan_a" if own.randf() < 0.6 else "hw_fan_b", h.at + dir.rotated(3.0 / h.r) * (wall - 3.0),
+						_facing(dir))
 				if own.randf() < 0.75:
 					_drop("hw_scree_b", h.at + dir.rotated(5.0 / h.r) * (wall - 1.8), _facing(dir))
 				if own.randf() < 0.65:
@@ -395,6 +405,11 @@ class _Furnisher:
 				var what := "hw_ridge" if roll < 0.4 else ("hw_stubs_b" if roll < 0.65 else ("hw_slabs" if roll < 0.8 \
 					else "hw_scree_b"))
 				_drop(what, at, own.randi() % 4)
+			# Old pools out on the floor.
+			for k in 1 + int(float(h.r) / 12.0):
+				var at: Vector2 = h.at + Vector2.from_angle(own.randf() * TAU) * (h.r * own.randf_range(0.3, 0.7))
+				if not (h.kind in ["mouth", "deep"] and at.distance_to(h.at) < 17.0):
+					_drop("hw_rims_a" if own.randf() < 0.5 else "hw_rims_b", at, own.randi() % 4)
 			if h.kind == "quarry":
 				for k in 12:
 					var at: Vector2 = h.at + Vector2.from_angle(own.randf() * TAU) * (h.r * own.randf_range(0.1, 0.7))
