@@ -172,7 +172,7 @@ def only_floors(props):
 def floors_json(spec, h, props, has_glb):
     """level_blocks.piece_json with the boxes as the game gets them; the model has been verified against the whole ones."""
     out = _JSON(spec, h, props, has_glb)
-    out["boxes"] = only_floors(props)
+    out["boxes"] = only_floors(props) + getattr(props, "climbs", [])  # frozen_land.climb, not checked against the mesh
     return out
 
 

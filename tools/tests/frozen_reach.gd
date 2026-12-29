@@ -52,6 +52,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_registry()
+	_check_climbs()
 	for s: int in SEEDS:
 		_check_seed(s)
 	for s: int in SHAPED:
@@ -90,6 +91,20 @@ func _check_registry() -> void:
 		[true, true])
 	_check("its own scatter and horizon", [str(PlanetDef.dress("scatter").bush[0]).contains("frozen_reach"),
 		str(PlanetDef.dress("vista")[0].path).contains("frozen_reach")], [true, true])
+
+
+## The blade of rock and the two tall pillars are known to the enemies' grid to their tops, which stand on stone that
+## overlaps their boxes: without the boxes of their own the grid stopped under them.
+func _check_climbs() -> void:
+	for entry: Array in [["fr_vista_blade_2x2", Vector2(1.75, 0.25), 18.0], ["fr_vista_pillars_2x2", Vector2(-6.75, 0.25), 18.0],
+			["fr_vista_pillars_2x2", Vector2(-2.25, 0.25), 18.0]]:
+		var piece: LevelPieceDef = Content.level_pieces[entry[0]]
+		var solid := PieceSolid.of(piece, ModFiles.scene(piece.glb))
+		var at: Vector2 = entry[1]
+		var i := floori(at.x / Level.HCELL + solid.columns * 0.5)
+		var j := floori(at.y / Level.HCELL + solid.rows * 0.5)
+		var top := solid.tops[j * solid.columns + i]
+		_check("%s at %s: the grid goes to its top (%.1f m)" % [entry[0], at, top], top >= float(entry[2]), true)
 
 
 func _level(s: int, client: bool) -> Level:

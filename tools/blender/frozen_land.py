@@ -421,6 +421,15 @@ def scene_lantern(f, p):
 # Great things seen from afar (two blocks by two: within 9 m of the middle at the ground)
 # ---------------------------------------------------------------------------------------------------------
 
+def climb(p, x, z, sx, sz, y0, y1):
+    """Stone that goes on up from a box into what has none: a box with no geometry of its own, so that the enemies'
+    grid follows the model to its top (PieceSolid). Narrower than a chest asks for, and only over stone that stands on
+    stone: over open air it would wall the ground beneath."""
+    if not hasattr(p, "climbs"):
+        p.climbs = []
+    p.climbs.append([round(float(v), 3) for v in (x, (y0 + y1) / 2, z, sx, y1 - y0, sz)])
+
+
 def vista_ribs(f, p):
     """Ribs of something very large, black and iced, standing up out of the snow."""
     rng = p.rng
@@ -462,6 +471,8 @@ def vista_pillars(f, p):
         if n > 1:
             block(p.aerial, rng, STONE, (x + 0.1, top + 0.2, 0.0), (1.2, 0.9, 1.3), 0.3, 0.2, 0.3, 0.6, 3, 0.4)
     lb.box_part(p.aerial, [-4.4, 17.7, 0.0, 6.8, 1.5, 2.0], STONE, 0.25, rng)
+    for x in (-6.6, -2.2):
+        climb(p, x, 0.0, 1.0, 1.2, 3.9, 18.5)  # the two that carry the lintel: under it the grid stopped at 4 m
     fb.icicles(p.decor, (-6.0, 16.9, 0.9), (-2.8, 16.9, 0.9), 12, 3.6, 62)
     stone(p, rng, STONE, (3.6, 0.45, 4.6), (5.0, 1.1, 1.4), -0.35, 0.0, 0.04, 1.0, 4, 0.5)
     fb.rubble_at(p, 62, ((-4.2, -4.6, 2.0, 1.6, 0.9), (6.0, -3.4, 1.4, 1.4, 0.6)))
@@ -481,6 +492,8 @@ def vista_fin(f, p):
             stone(p, rng, "rock", (step - 2.0, y, lean), (sx, high, sz), 0.0, 0.0, -0.14, 0.76, 3, sz * 0.3, tint)
         else:
             block(p.aerial, rng, "rock", (step - 2.0, y, lean), (sx, high, sz), 0.08 * n, 0.0, -0.14, 0.76, 4, sz * 0.3, tint)
+    for n in range(5):
+        climb(p, -2.9 + n + 0.5, 0.0, 1.0, 2.0, 6.4, 23.5)  # the upper steps of the blade
     fb.icicles(p.decor, (1.0, 15.2, 1.2), (4.0, 17.0, 1.0), 9, 3.0, 63)
     slabs(p, 63, [(5.6, 2.6, 2.4, 1.0, 3.0), (-7.0, -3.2, 2.0, 0.9, 2.2)], 0.5, 0.4)
     return (0.9 * np.exp(-((f.X + 7.0) / 3.0) ** 2 - (f.Z / 4.0) ** 2) + 0.15 * f.noise(63, 6.0, 2)) * f.window(2.0)
