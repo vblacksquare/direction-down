@@ -43,7 +43,9 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 	layout = own
 	var planet: PlanetDef = Content.planets.get(planet_id)
 	if layout == null and planet and planet.generator_threaded:
-		layout = Level.own_layout(planet, run_seed, pieces, rules)
+		var asked := rules.duplicate()
+		asked["parallel"] = parallel
+		layout = Level.own_layout(planet, run_seed, pieces, asked)
 	if layout == null:
 		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
 	if shape.is_valid():

@@ -312,7 +312,7 @@ static func draw(run_seed: int) -> Plan:
 	return p
 
 
-static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictionary) -> LevelGenerator.Layout:
+static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout:
 	var layout := LevelGenerator.blank(MAP_BLOCKS, RING_BLOCKS)
 	var plan := draw(run_seed)
 	var mouth: Hall = plan.halls.mouth
@@ -320,7 +320,7 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	layout.spawn_rect = Rect2(mouth.at - Vector2(15, 15), Vector2(30, 30))
 	layout.target_rect = Rect2(deep.at - Vector2(15, 15), Vector2(30, 30))
 	layout.target_cell = Vector2i(((layout.target_rect.position + Vector2.ONE * layout.outer_half()) / BLOCK).round())
-	_carve(layout, plan)
+	_carve(layout, plan, bool(rules.get("parallel", true)))
 	_fill_lake(layout, plan)
 	var low: Hall = plan.halls.low
 	layout.lowest = minf(deep.floor_y, low.floor_y - WELL_DEPTH) - 2.0
@@ -377,7 +377,7 @@ static func _wet(layout: LevelGenerator.Layout, at: Vector2, reach: float, level
 
 ## The ground and the vault of every sample, from the spaces cut into the rock. A row at a time and on several
 ## threads: each row only reads the plan and writes its own.
-static func _carve(layout: LevelGenerator.Layout, plan: Plan) -> void:
+static func _carve(layout: LevelGenerator.Layout, plan: Plan, parallel: bool) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
 	# The samples each space can touch: [x from, z from, x to, z to].
@@ -399,7 +399,7 @@ static func _carve(layout: LevelGenerator.Layout, plan: Plan) -> void:
 		_carve_row(plan, boxes, half, gz, ground, vault)
 		ground_rows[gz] = ground
 		vault_rows[gz] = vault
-	LevelTerrain.each(n, row, true)
+	LevelTerrain.each(n, row, parallel)
 	var terrain := PackedFloat32Array()
 	var over := PackedFloat32Array()
 	for gz in n:
