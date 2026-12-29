@@ -15,6 +15,12 @@ const ID := "storm_roost"
 const SEEDS := [1, 2, 3, 4, 5, 7, 11, 23, 29, 47, 88, 131]
 ## Seeds that once left a shape of land or a scene hanging over lower ground, or a giant out of the map.
 const AWKWARD := [0, 4009, 8894, 10848, 12802, 22572, 24526, 25503, 26480, 34296, 44066, 2147483647]
+## The seeds whose way to the boss's site is measured: the review's 48.
+const WAYS := [6, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 100, 101, 102, 103, 104, 105, 106, 107,
+	108, 109, 110, 111, 112, 113, 114, 115, 31337, 77777, 123456, 999999, 7654321, 1234567890, -1, -12345,
+	999999937, 2147483646, 4294967295, 55, 61, 73, 97, 202]
+## What a walker cannot step over or climb in a metre: what closes that way.
+const LEDGE := 0.7
 ## What must stand on every map exactly once.
 const ONCE := ["sr_mother_3x3_a", "sr_sisters_4x4_a", "sr_blade_3x3_a", "sr_arch_5x3_a", "sr_carcass_4x4_a",
 	"sr_watch_3x3_a", "sr_column_2x2_a"]
@@ -69,6 +75,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_ways()
 	_check_standing()
 	_check_cliffs()
 	_check_walk_in()
@@ -167,6 +174,80 @@ func _check_seed(s: int) -> void:
 		_share(ground, -1.5, 1.5) > 0.02, _share(ground, 5.5, 8.5) > 0.02, _share(ground, 11.5, 14.5) > 0.01],
 		[true, true, true, true])
 	level.free()
+
+
+## A way 8 metres wide leads from the landing to the boss's site: a square of that side, with nothing on it that stands
+## over a step and no step inside it, can be pushed all the way.
+func _check_ways() -> void:
+	var shut := []
+	for s: int in WAYS:
+		var level := Level.new()
+		add_child(level)
+		level.build(s, false, {"planet": ID})
+		if not _wide_way(level):
+			shut.append(s)
+		level.free()
+	_check("a way 8 m wide leads to the boss's site, on each of %d seeds" % WAYS.size(), shut, [])
+
+
+func _wide_way(level: Level) -> bool:
+	var side := int(level.map_half * 2.0)
+	var heights := PackedFloat32Array()
+	heights.resize(side * side)
+	var bare := PackedFloat32Array()
+	bare.resize(side * side)
+	for j in side:
+		for i in side:
+			var x := -level.map_half + i + 0.5
+			var z := -level.map_half + j + 0.5
+			heights[j * side + i] = level.height_at(x, z)
+			bare[j * side + i] = level.layout.terrain_at(x, z)
+	# How many places that are in the way lie up to and with each one, counted down each column of the row before.
+	var row := side + 1
+	var sums := PackedInt32Array()
+	sums.resize(row * row)
+	for j in side:
+		var run := 0
+		for i in side:
+			var k := j * side + i
+			var h := heights[k]
+			if h - bare[k] > LEDGE or (i + 1 < side and absf(heights[k + 1] - h) > LEDGE) \
+					or (j + 1 < side and absf(heights[k + side] - h) > LEDGE):
+				run += 1
+			sums[(j + 1) * row + i + 1] = sums[j * row + i + 1] + run
+	# 1 where the square from 3 m before this place to 4 m after it is free.
+	var open := PackedByteArray()
+	open.resize(side * side)
+	for j in range(4, side - 4):
+		for i in range(4, side - 4):
+			var in_it := sums[(j + 5) * row + i + 5] - sums[(j - 3) * row + i + 5] - sums[(j + 5) * row + i - 3] \
+				+ sums[(j - 3) * row + i - 3]
+			open[j * side + i] = 1 if in_it == 0 else 0
+	var seen := PackedByteArray()
+	seen.resize(side * side)
+	var queue := PackedInt32Array()
+	for dj in range(-10, 11):
+		for di in range(-10, 11):
+			var k := (side / 2 + dj) * side + side / 2 + di
+			if open[k] == 1:
+				seen[k] = 1
+				queue.append(k)
+	var at := 0
+	while at < queue.size():
+		var k := queue[at]
+		at += 1
+		for next: int in [k - 1, k + 1, k - side, k + side]:
+			if next >= 0 and next < side * side and seen[next] == 0 and open[next] == 1:
+				seen[next] = 1
+				queue.append(next)
+	var target := level.target_rect.get_center()
+	var ci := int(target.x + level.map_half)
+	var cj := int(target.y + level.map_half)
+	for dj in range(-12, 13):
+		for di in range(-12, 13):
+			if seen[clampi(cj + dj, 0, side - 1) * side + clampi(ci + di, 0, side - 1)] == 1:
+				return true
+	return false
 
 
 ## On the awkward seeds, by the plan alone: every giant stands once, and no model on the map has its foot in the air.

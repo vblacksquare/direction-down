@@ -11,6 +11,8 @@ extends RefCounted
 ## the whole ground is walked from the landing and whatever cannot be walked out of gets a way up, so no run ever
 ## traps a player or an enemy. Pure: the same seed gives the same ground on the server and on every client.
 
+const Way := preload("storm_roost_way.gd")
+
 const MAP_BLOCKS := 41
 const RING_BLOCKS := 6
 const SALT := 0x524F4F53
@@ -37,6 +39,20 @@ const CLIFF := 3.0
 ## of the way rises more than STEP, what an enemy takes (EnemyWorld.STEP_UP).
 const GRID := 2
 const STEP := 0.7
+## The way to the boss's site (storm_roost_way.gd) is sought over cells WAY_CELL grid points apart, a cell being open
+## where the ground WAY_REACH metres round its middle rises no more than WAY_STEP a metre (8 m of walkable ground).
+## Nothing is stood within WAY_CLEAR of it.
+const WAY_CELL := 2
+const WAY_REACH := 4
+const WAY_STEP := 0.65
+const WAY_CLEAR := 5.5
+const WAY_TURNS := 6
+## What a step of the way costs: over open ground, through closed ground, through the chasm near the landing and through
+## what is already laid or kept.
+const COST_OPEN := 1
+const COST_CUT := 12
+const COST_CHASM := 60
+const COST_TAKEN := 300
 ## The noise that bends the borders and roughens the rock is read this far apart, metres, and blended in between.
 const BEND_GRID := 4
 const ROUGH_GRID := 2
@@ -148,6 +164,11 @@ class _Plan:
 	## Gully borders: Vector2i(lower region, higher region) -> true.
 	var gullies: Dictionary = {}
 	var ramps: Array = []
+	## The way to the boss's site, as segments [from, to]: nothing is stood on it.
+	var roads: Array = []
+	## Per sample: the height of the strips laid for that way, and how much of the ground they are (0: none).
+	var paved := PackedFloat32Array()
+	var share := PackedFloat32Array()
 	## Per sample: the ground of the shelves, gullies and ramps, and the swell of the rock on top of it.
 	var raw := PackedFloat32Array()
 	var rough := PackedFloat32Array()
@@ -170,6 +191,8 @@ class _Plan:
 		rng.seed = seed_value
 		layout = LevelGenerator.blank(MAP_BLOCKS, RING_BLOCKS)
 		bend_way = 1.0 if rng.randf() < 0.5 else -1.0
+		paved.resize(layout.samples() * layout.samples())
+		share.resize(paved.size())
 		_place_sites()
 		_choose_heights()
 		_choose_gullies()
@@ -184,6 +207,7 @@ class _Plan:
 		_lay_land(pieces)
 		_finish(Rect2i(0, 0, layout.samples(), layout.samples()))
 		_repair()
+		_keep_way()
 		_lift_off()
 		# A way filled can leave a smaller cleft beside it: further looks, while there is more than a handful to find.
 		for turn in 6:
@@ -571,7 +595,8 @@ class _Plan:
 						shaped = shaped or (x > span.x and x < span.y)
 					# Open shelf: the rock and its swell and nothing else.
 					if not shaped:
-						row[c] = raw[j * n + i] + rough[j * n + i]
+						var k := j * n + i
+						row[c] = lerpf(raw[k] + rough[k], paved[k], share[k])
 						continue
 				var past := maxf(absf(x), absf(z)) - layout.map_half()
 				var h := raw[j * n + i]
@@ -608,6 +633,10 @@ class _Plan:
 				if open < 1.0:
 					h = lerpf(raw[j * n + i], h, open)
 				h += rough[j * n + i] * flat
+				# The way to the boss goes over all that, swell, shapes of land and all, but leaves the landing and the site.
+				if share[j * n + i] > 0.0:
+					h = lerpf(h, paved[j * n + i], share[j * n + i] * LevelNoise.smooth(HOME_RADIUS, HOME_RADIUS + 3.0, home)
+						* LevelNoise.smooth(0.0, 2.0, sqrt(dx * dx + dz * dz)))
 				if past > SINK_FROM:
 					h = lerpf(h, FLOOR, LevelNoise.smooth(SINK_FROM, SINK_FROM + SINK_OVER, past))
 				# The edge of the world, behind the wall.
@@ -808,6 +837,8 @@ class _Plan:
 						if cost < best:
 							cost += _through(from * GRID, to * GRID) * 500.0
 						if cost < best:
+							cost += _across_road(from * GRID, to * GRID) * 200.0
+						if cost < best:
 							best = cost
 							best_from = from
 							best_to = to
@@ -821,6 +852,118 @@ class _Plan:
 				raw[best_to.y * GRID * n + best_to.x * GRID], RAMP_HALF))
 		return changed
 
+	## Sees to it that a wide way leads from the landing to the boss's site on every seed, and keeps it.
+	func _keep_way() -> void:
+		var n := layout.samples()
+		var side := (n - 1) / GRID + 1
+		var across := (side - 1) / WAY_CELL + 1
+		var costs := _way_costs(across)
+		var outer := Vector2.ONE * layout.outer_half()
+		var home := Vector2i((outer / (WAY_CELL * GRID)).round())
+		var goal := Vector2i(((layout.target_rect.get_center() + outer) / (WAY_CELL * GRID)).round())
+		for turn in WAY_TURNS:
+			var open := _open_cells(across)
+			var path := Way.find(across, open, costs, home.y * across + home.x, goal.y * across + goal.x, COST_OPEN,
+				COST_CUT)
+			# It runs from the edge of the landing to the edge of the site: those are level and stay as they are.
+			var site := layout.target_rect.grow(SITE_MARGIN)
+			var from := 0
+			var to := 0
+			for k in path.size():
+				var at := _cell_at(path[k], across)
+				if at.length() <= HOME_RADIUS:
+					from = k
+				to = k
+				if site.has_point(at):
+					break
+			path = path.slice(from, to + 1)
+			# Known to the ways cut out of traps, which then keep off it.
+			roads.clear()
+			for k in range(0, path.size() - 1, 2):
+				roads.append([_cell_at(path[k], across), _cell_at(path[mini(k + 2, path.size() - 1)], across)])
+			var heights_of := PackedFloat32Array()
+			for cell in path:
+				var k := (cell / across) * WAY_CELL * GRID * n + (cell % across) * WAY_CELL * GRID
+				heights_of.append(layout.terrain[k])
+			var closed := Way.stretches(path, open, heights_of, WAY_CELL * GRID)
+			if closed.is_empty():
+				break
+			for stretch in closed:
+				var points := PackedVector2Array()
+				var k := stretch.x
+				while true:
+					points.append(_cell_at(path[k], across) + outer)
+					if k == stretch.y:
+						break
+					k = mini(k + Way.NODE, stretch.y)
+				var laid := Way.lay(raw, paved, share, n, points, heights_of[stretch.x], heights_of[stretch.y])
+				raw = laid[0]
+				paved = laid[1]
+				share = laid[2]
+				_finish(laid[3])
+			_repair()
+
+	func _cell_at(cell: int, across: int) -> Vector2:
+		var outer := layout.outer_half()
+		return Vector2(cell % across, cell / across) * (WAY_CELL * GRID) - Vector2(outer, outer)
+
+	## 1 for each cell that is open, by the ground as it now is: no sample within WAY_REACH metres of its middle rises or
+	## falls more than WAY_STEP to the next.
+	func _open_cells(across: int) -> PackedByteArray:
+		var n := layout.samples()
+		var h := layout.terrain
+		var rows: Array = []
+		rows.resize(n)
+		LevelTerrain.each(n, func(j: int) -> void:
+			# How many of this row's samples up to each one are too steep.
+			var row := PackedInt32Array()
+			row.resize(n + 1)
+			var run := 0
+			for i in n:
+				var k := j * n + i
+				if i < n - 1 and j < n - 1 and (absf(h[k + 1] - h[k]) > WAY_STEP or absf(h[k + n] - h[k]) > WAY_STEP):
+					run += 1
+				row[i + 1] = run
+			rows[j] = row
+		, true)
+		var out := PackedByteArray()
+		out.resize(across * across)
+		for cell in across * across:
+			var x := (cell % across) * WAY_CELL * GRID
+			var z := (cell / across) * WAY_CELL * GRID
+			if x < WAY_REACH or z < WAY_REACH or x >= n - WAY_REACH or z >= n - WAY_REACH:
+				continue
+			out[cell] = 1
+			for dz in range(-WAY_REACH, WAY_REACH + 1):
+				var row: PackedInt32Array = rows[z + dz]
+				if row[x + WAY_REACH + 1] != row[x - WAY_REACH]:
+					out[cell] = 0
+					break
+		return out
+
+	## For each cell, what a step on to it costs over and above the ground: 0, what is near the chasm or what is taken;
+	## -1 past the border of the map.
+	func _way_costs(across: int) -> PackedInt32Array:
+		var n := layout.samples()
+		var out := PackedInt32Array()
+		out.resize(across * across)
+		var inside := layout.map_half() - 6.0
+		for cell in across * across:
+			var at := _cell_at(cell, across)
+			if maxf(absf(at.x), absf(at.y)) > inside:
+				out[cell] = -1
+				continue
+			var k := (cell / across) * WAY_CELL * GRID * n + (cell % across) * WAY_CELL * GRID
+			if at.y > -100.0 and chasm[k] < 0.9:
+				out[cell] = COST_CHASM
+			for other: Array in taken:
+				if at.distance_to(other[0]) < float(other[1]) + WAY_CLEAR:
+					out[cell] = COST_TAKEN
+			for pad: Array in PADS:
+				if (pad[0] as Rect2).grow(WAY_CLEAR).has_point(at):
+					out[cell] = maxi(out[cell], COST_CHASM)
+		return out
+
 	## How many things on the shelves a way from `a` to `b` (samples) would cut into.
 	func _through(a: Vector2i, b: Vector2i) -> int:
 		var outer := Vector2.ONE * layout.outer_half()
@@ -829,6 +972,20 @@ class _Plan:
 		var count := 0
 		for other: Array in taken:
 			if _from_segment(other[0], from, to) < float(other[1]) + RAMP_HALF:
+				count += 1
+		return count
+
+	## At how many of a few points a way from `a` to `b` (samples) would raise or sink the way to the boss.
+	func _across_road(a: Vector2i, b: Vector2i) -> int:
+		var n := layout.samples()
+		var outer := Vector2.ONE * layout.outer_half()
+		var ha := raw[a.y * n + a.x]
+		var hb := raw[b.y * n + b.x]
+		var count := 0
+		for k in range(1, 8):
+			var at := a + (b - a) * k / 8
+			if not _off_road(Vector2(at) - outer, RAMP_HALF - WAY_CLEAR) \
+					and absf(raw[at.y * n + at.x] - lerpf(ha, hb, k / 8.0)) > 1.0:
 				count += 1
 		return count
 
@@ -1249,6 +1406,12 @@ class _Plan:
 		for ramp: Array in ramps:
 			if _from_segment(at, ramp[0], ramp[1]) < maxf(half.x, half.y) + 3.0:
 				return false
+		return _off_road(at, maxf(half.x, half.y))
+
+	func _off_road(at: Vector2, around: float) -> bool:
+		for road: Array in roads:
+			if _from_segment(at, road[0], road[1]) < around + WAY_CLEAR:
+				return false
 		return true
 
 	## How much the ground differs under a footprint.
@@ -1289,6 +1452,8 @@ class _Plan:
 		for ramp: Array in ramps:
 			if not loose and _from_segment(at, ramp[0], ramp[1]) < around + 3.0:
 				return false
+		if not loose and not _off_road(at, around):
+			return false
 		var low := INF
 		var high := -INF
 		var steps := ceili(half.x / 2.5)
