@@ -256,12 +256,12 @@ func _attacks() -> void:
 	# The crown: the blade driven into the ground, thorns burst up under it and in spokes round it, as high as a flyer,
 	# and then once more in the gaps between. Step into a gap, then into where a spoke was.
 	attack.call({"id": CROWN, "anim": "thorns", "shape": SPOKES_SHAPE, "damage": 28.0, "windup": 2.2, "recover": 1.5,
-		"cooldown": 28.0, "max_range": 24.0, "knock": 4.0, "knock_up": 11.0, "reach_up": 14.0,
+		"cooldown": 28.0, "max_range": 24.0, "knock": 4.0, "knock_up": 11.0, "reach_up": 14.0, "air": true,
 		"values": {"radius": CROWN_RADIUS, "inner": CROWN_INNER, "spokes": SPOKES, "disc": true},
 		"warn_sound": "frozen_knight_warn_crown", "hit_sound": "frozen_knight_burst", "strike_view": Looks.crown_burst})
 	# Nobody's, so its size and its 30% are in it.
 	attack.call({"id": ECHO, "shape": SPOKES_SHAPE, "damage": 31.0, "windup": 1.2, "recover": 0.0, "cooldown": 0.0,
-		"knock": 4.0, "knock_up": 11.0, "reach_up": 14.0,
+		"knock": 4.0, "knock_up": 11.0, "reach_up": 14.0, "air": true,
 		"values": {"radius": CROWN_RADIUS * 1.5, "inner": CROWN_INNER * 1.5, "spokes": SPOKES, "disc": false},
 		"warn_sound": "frozen_knight_warn_thorns", "hit_sound": "frozen_knight_burst", "strike_view": Looks.crown_burst})
 
