@@ -1,7 +1,7 @@
 extends Node
 ## Toll of core (mods/core/toll.gd): what he starts with, the three blows of his combo and when the wide one
-## comes, the half second nothing hurts him, the chain that brings the light ones to him and him to the heavy ones, the run
-## that makes a ghost of him, and the debt he strikes back. Exits with code 1 if a check fails.
+## comes, the chain that takes him to anybody and holds him there, the run that makes a ghost of him, the debt he strikes
+## back, and the duel nobody else gets into. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/toll_kit.gd
 
@@ -32,8 +32,9 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for check: Callable in [_check_character, _check_combo, _check_miss, _check_reach, _check_safe, _check_haste, _check_pull, _check_flight,
-			_check_ghost, _check_ghost_blow, _check_ghost_ends, _check_rest, _check_debt, _check_debt_ends, _check_duel, _check_duel_lost, _check_levels]:
+	for check: Callable in [_check_character, _check_combo, _check_miss, _check_reach, _check_unsafe, _check_flight, _check_hang,
+			_check_chain_kill, _check_chain_ends,
+			_check_ghost, _check_ghost_blow, _check_ghost_ends, _check_rest, _check_debt, _check_debt_ends, _check_duel, _check_fence, _check_duel_lost, _check_tally, _check_levels]:
 		check.call()
 		_world.enemies.clear()
 		_world.events.clear()
@@ -116,71 +117,120 @@ func _check_reach() -> void:
 	_check("the wide blow meets who is beside him as well", [_lost(beside) > 0.0, _lost(behind)], [true, 0.0])
 
 
-func _check_safe() -> void:
+func _check_unsafe() -> void:
 	var p := _player()
 	_enemy(p, 3.0)
-	_run(p, 0.1, ["toll_blade"])
-	_check("a cut does not make him safe", _world.ref_invulnerable(_ref(p)), false)
-	_next_is_wide(p)
-	p.ability_state.toll_blade[0] = 1
-	p.ability_state.toll_blade[1] = 0.0
-	_tick(p, ["toll_blade"])
-	_check("the wide blow does", [int(p.motor.combo), _world.ref_invulnerable(_ref(p))], [Toll.Blow.WIDE, true])
-	var health: float = p.hp
-	Combat.deal(_world, {"kind": "none", "id": 0}, _ref(p), 20.0, "physical", 1.0, {})
-	_check("nothing hurts him through it", p.hp, health)
-	var safe := 1
-	while _world.ref_invulnerable(_ref(p)) and safe < 200:
-		_tick(p, [])
-		safe += 1
-	_check_near("for half a second", safe * DT, 0.5, 0.04)
-
-
-func _check_haste() -> void:
-	var p := _player()
-	p.stats["attack_speed_pct"] = 300.0
 	_next_is_wide(p)
 	_tick(p, ["toll_blade"])
-	_check_near("a faster blow is a shorter one: never safe for good", float(p.motor.invuln_time), Toll.SAFE / p.attack_speed(), 0.03)
-	_check("... and it is faster (%.2f)" % p.attack_speed(), p.attack_speed() > 1.5, true)
+	_check("nothing makes him safe while he strikes, the wide blow neither", [int(p.motor.combo), _world.ref_invulnerable(_ref(p))], [Toll.Blow.WIDE, false])
 
 
-func _check_pull() -> void:
-	for up: float in [0.0, 6.0, 7.0]:
-		var p := _player()
-		var slot := _enemy(p, 16.0, Vector3(0.0, up, 0.0), false, "wisp" if up == 7.0 else "spider")
-		_check("it is light", _world.enemies.shoves.light(slot), true)
-		_aim(p, slot)
-		_tick(p, ["toll_chain"])
-		for i in roundi(1.2 / DT):
-			_tick(p, [])
-			if _world.enemies.tossed[slot] != 0:
-				_world.enemies._sail(slot, _world.enemies.defs[_world.enemies.etype[slot]], DT)
-		_check("the chain hurts it", _lost(slot) > 0.0, true)
-		_check("it is drawn for the clients", _events("vfx").any(func(e: Array) -> bool: return e[1] == "toll_chain"), true)
-		var off := _world.enemies.pos[slot] - p.position
-		_check("from %.0f m up it comes before him (%s)" % [up, off], off.length() < Toll.REACH[0] - 1.0 and off.length() > 1.0, true)
-		_check("he himself stays", float(p.motor.toll_pull), 0.0)
-		_world.enemies.clear()
-
-
-## Heavy: he flies to it, stops before it, and is not carried on.
+## Light, heavy or in the air: he flies to it, stops before it, and it stays where it is.
 func _check_flight() -> void:
+	for how: Array in [["light", 0.0, false, "spider"], ["heavy", 0.0, true, ""], ["flying", 7.0, false, "wisp"]]:
+		var p := _player()
+		var ground := _floor(p, p.position.y)
+		_steps(p, 0.3)
+		var slot := _enemy(p, 18.0, Vector3(0.0, how[1], 0.0), how[2], how[3])
+		var stood := _world.enemies.pos[slot]
+		_aim(p, slot)
+		var from := p.position
+		_step(p, ["toll_chain"])
+		var most := 0.0
+		for i in roundi(1.2 / DT):
+			_step(p, [])
+			_world_tick()
+			most = maxf(most, p.velocity.length())
+		var off := _world.enemies.center_of(slot) - p.middle()
+		_check("he flies to the %s one (%.1f m, %.0f m/s)" % [how[0], p.position.distance_to(from), most], p.position.distance_to(from) > 12.0 and most > 25.0, true)
+		_check("... into the reach of his sword (%s)" % off, off.length() < Toll.REACH[0] + 0.5 and off.length() > 1.0, true)
+		_check("... which hurts it and does not move it", [_lost(slot) > 0.0, _world.enemies.pos[slot]], [true, stood])
+		_check("... and it is drawn for the clients", _events("vfx").any(func(e: Array) -> bool: return e[1] == "toll_chain" and e[3].slot == slot), true)
+		var hp := _world.enemies.hp[slot]
+		_steps(p, 0.05)
+		_step(p, ["toll_blade"])
+		_steps(p, 0.4)
+		_check("... and he can strike it from there", _world.enemies.hp[slot] < hp, true)
+		ground.free()
+		_world.enemies.clear()
+		_world.events.clear()
+
+
+## He hangs beside one in the air for two seconds, goes where it goes, and then falls.
+func _check_hang() -> void:
 	var p := _player()
 	var ground := _floor(p, p.position.y)
 	_steps(p, 0.3)
-	var slot := _enemy(p, 18.0, Vector3.ZERO, true)
-	_aim(p, slot)
-	var from := p.position
-	_step(p, ["toll_chain"])
-	var most := 0.0
-	for i in roundi(1.4 / DT):
+	var slot := _hang(p)
+	var high := p.position.y
+	_check("in the air he does not fall (%.1f m up)" % (high - SKY.y), high - SKY.y > 4.0, true)
+	var held := 0.0
+	var worst := 0.0
+	while float(p.motor.toll_hold) > 0.0 and held < 5.0:
+		_world.enemies.pos[slot] += Vector3(5.0, 1.0, 0.0) * DT
 		_step(p, [])
-		most = maxf(most, Vector2(p.velocity.x, p.velocity.z).length())
-	var left := p.position.distance_to(_world.enemies.pos[slot])
-	_check("he flies to the heavy one (%.1f m, %.0f m/s)" % [p.position.distance_to(from), most], p.position.distance_to(from) > 12.0 and most > 25.0, true)
-	_check("... into the reach of his sword (%.1f m)" % left, left < Toll.REACH[0] + 1.0 and left > 1.0, true)
-	_check("... and stops there", [float(p.motor.toll_pull), Vector2(p.velocity.x, p.velocity.z).length() < 1.0], [0.0, true])
+		_world_tick()
+		held += DT
+		worst = maxf(worst, _world.enemies.center_of(slot).distance_to(p.middle()))
+	_check_near("it holds him two seconds from when he is there", held, 2.0, 0.15)
+	_check("... and takes him along (%.1f m at most)" % worst, worst < Toll.REACH[0], true)
+	_steps(p, 0.5)
+	_check("then he falls", p.velocity.y < -3.0, true)
+	ground.free()
+
+
+func _hang(p: Player) -> int:
+	var slot := _enemy(p, 12.0, Vector3(0.0, 7.0, 0.0), false, "wisp")
+	_aim(p, slot)
+	_step(p, ["toll_chain"])
+	for i in 90:
+		_step(p, [])
+		_world_tick()
+		if i > 10 and float(p.motor.toll_pull) <= 0.0:
+			break
+	return slot
+
+
+## Its death by his hand within the two seconds: the chain is ready, has cost nothing, and he has time for the next one.
+func _check_chain_kill() -> void:
+	var p := _player()
+	var ground := _floor(p, p.position.y)
+	_steps(p, 0.3)
+	p.stats["mana_regen"] = 0.0
+	var mana: float = p.mana
+	var slot := _hang(p)
+	_check("the chain has to rest and has cost its mana", [int(p.ability_state.toll_chain[0]), p.mana < mana - 5.0], [0, true])
+	_world.enemies.hp[slot] = 1.0
+	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": slot}, 50.0, "physical", 1.0, {})
+	_check("after the kill it is ready again", [int(p.ability_state.toll_chain[0]), p.mana >= mana - 1.0, float(p.motor.toll_hold)], [1, true, 0.0])
+	_check("... and the clients see it", _events("vfx").any(func(e: Array) -> bool: return e[1] == "toll_loose"), true)
+	var up := p.position.y
+	_steps(p, 0.2)
+	_check("he goes up a little", p.position.y > up, true)
+	_steps(p, 0.8)
+	_check("... and falls slowly (%.1f m/s)" % p.velocity.y, p.velocity.y >= -Toll.FLOAT_FALL - 0.1, true)
+	var next := _enemy(p, 12.0, Vector3(0.0, 4.0, 0.0), false, "wisp")
+	_aim(p, next)
+	_step(p, ["toll_chain"])
+	_steps(p, 0.3)
+	_check("so he can go on to the next", float(p.motor.toll_hold) > 0.0, true)
+	ground.free()
+
+
+func _check_chain_ends() -> void:
+	var p := _player()
+	var ground := _floor(p, p.position.y)
+	_steps(p, 0.3)
+	_hang(p)
+	_step(p, [], NetConst.BTN_JUMP)
+	_check("a jump lets go", [float(p.motor.toll_hold), p.velocity.y > 4.0], [0.0, true])
+	_steps(p, 3.0)
+	p.ability_state.toll_chain[0] = 1
+	var slot := _hang(p)
+	_world.enemies.hp[slot] = 1.0
+	Combat.deal(_world, {"kind": "none", "id": 0}, {"kind": "enemy", "id": slot}, 50.0, "physical", 1.0, {})
+	_world_tick()
+	_check("killed by another, it lets go and stays spent", [float(p.motor.toll_hold), int(p.ability_state.toll_chain[0])], [0.0, 0])
 	ground.free()
 
 
@@ -277,7 +327,7 @@ func _check_debt_ends() -> void:
 	_check("... and a blow brings nothing", p.hp - health < 2.0, true)
 
 
-## The strongest round him is bound, the others hurt him less, and its death makes every blow stronger for good.
+## The strongest round him is bound, and its death makes every blow stronger for good.
 func _check_duel() -> void:
 	var p := _player()
 	var weak := _enemy(p, 3.0)
@@ -290,12 +340,13 @@ func _check_duel() -> void:
 	_run(p, 0.3)
 	_check("both are marked", [p.effects.has(Effects.index_of("toll_duel")), Effects.stacks(_world, {"kind": "enemy", "id": strong}, "toll_bound"),
 		Effects.stacks(_world, {"kind": "enemy", "id": weak}, "toll_bound")], [true, 1, 0])
-	var lost: Array[float] = []
-	for from: int in [weak, strong]:
-		p.hp = 100.0
-		Combat.deal(_world, {"kind": "enemy", "id": from}, _ref(p), 20.0, "physical", 1.0, {})
-		lost.append(100.0 - p.hp)
-	_check_near("all but the bound one hurt him by 70% less", lost[0] / lost[1], 0.3, 0.02)
+	p.hp = 100.0
+	Combat.deal(_world, {"kind": "enemy", "id": weak}, _ref(p), 20.0, "physical", 1.0, {})
+	var lost: float = 100.0 - p.hp
+	p.hp = 100.0
+	Combat.deal(_world, {"kind": "enemy", "id": strong}, _ref(p), 20.0, "physical", 1.0, {})
+	_check_near("it does not shield him from the others", lost, 100.0 - p.hp, 0.01)
+	_check("a graveyard is drawn round them", _events("vfx").any(func(e: Array) -> bool: return e[1] == "toll_grave"), true)
 	_world.enemies.pos[strong] = p.position + Vector3(0.0, 0.0, -20.0)
 	for i in roundi(2.0 / DT):
 		_tick(p, [])
@@ -321,6 +372,62 @@ func _check_duel() -> void:
 	_world_tick()
 	_run(p, 0.1)
 	_check("the duel is over", p.effects.has(Effects.index_of("toll_duel")), false)
+
+
+## Nobody else is on the graveyard: who was there is thrown out, who comes back is held at the fence.
+func _check_fence() -> void:
+	var p := _player()
+	var strong := _enemy(p, 5.0)
+	_world.enemies.max_hp[strong] *= 5.0
+	var inside := [_enemy(p, 1.0, Vector3(1.5, 0.0, 0.0)), _enemy(p, 0.5, Vector3(-1.5, 0.0, 0.0)), _enemy(p, 3.0, Vector3(1.5, 2.0, 0.0), false, "wisp")]
+	var outside := _enemy(p, 9.0)
+	var stood := _world.enemies.pos[outside]
+	_tick(p, ["toll_duel"])
+	_sail(p, 1.6)
+	var middle: Vector3 = _middle_of_duel(p)
+	var far := func(i: int) -> float: return Vector2(_world.enemies.pos[i].x - middle.x, _world.enemies.pos[i].z - middle.z).length()
+	_check("all others are thrown out (%s)" % [inside.map(far)], inside.all(func(i: int) -> bool: return far.call(i) >= Toll.DUEL_FIELD - 0.05), true)
+	_check("... unhurt", inside.map(func(i: int) -> float: return _lost(i)), [0.0, 0.0, 0.0])
+	_check("who is far off is left alone", _world.enemies.pos[outside], stood)
+	_check("the bound one stays (%.1f m)" % far.call(strong), far.call(strong) < 4.0, true)
+	var back: int = inside[0]
+	for i in 60:
+		_world.enemies.pos[back] += ((middle - _world.enemies.pos[back]) * Vector3(1.0, 0.0, 1.0)).normalized() * 4.0 * DT
+		_sail(p, DT)
+	_check("walking back in, one gets to the fence and no further (%.1f m)" % far.call(back), absf(far.call(back) - Toll.DUEL_FIELD) < 0.4, true)
+	_world.enemies.pos[strong] = middle + Vector3(-12.0, 0.0, 0.0)
+	_sail(p, 2.0)
+	_check("the bound one does not get out (%.1f m)" % far.call(strong), far.call(strong) < Toll.DUEL_FIELD, true)
+	_sail(p, 6.0)
+	_world.enemies.pos[back] = middle
+	_sail(p, 0.5)
+	_check("after the duel anybody may come in", far.call(back) < 0.5, true)
+
+
+## The middle of his graveyard, as the clients are told.
+func _middle_of_duel(_p: Player) -> Vector3:
+	for e: Array in _events("vfx"):
+		if e[1] == "toll_grave":
+			return e[2]
+	return Vector3.INF
+
+
+## Ticks in which whoever is thrown flies.
+func _sail(p: Player, seconds: float) -> void:
+	for i in maxi(roundi(seconds / DT), 1):
+		_tick(p, [])
+		_world_tick()
+		for slot in _world.enemies.size:
+			if _world.enemies.alive[slot] == 1 and _world.enemies.tossed[slot] != 0:
+				_world.enemies._sail(slot, _world.enemies.defs[_world.enemies.etype[slot]], DT)
+
+
+func _check_tally() -> void:
+	var p := _player()
+	var def: AbilityDef = Content.abilities.toll_duel
+	_check("no win, nothing over the icon", def.tallied(p), [])
+	p.items["toll_won"] = 6
+	_check("six wins: damage and health", def.tallied(p).map(func(l: Dictionary) -> String: return l.text), ["+1.2 урона", "+30 здоровья"])
 
 
 func _check_duel_lost() -> void:

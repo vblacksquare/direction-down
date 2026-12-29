@@ -13,7 +13,7 @@ percent sign cut through it, and a bouquet she never puts down.
 
 Under half her health she is out of patience: faster, with harder sums and less time for them.
 
-Needs a game with mod API 1.29.
+Needs a game with mod API 1.32.
 
 ## Play it
 
