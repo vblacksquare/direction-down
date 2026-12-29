@@ -221,7 +221,8 @@ func _eye_under_vault(back: Vector3) -> Vector3:
 			reach = far
 			way = aside
 	var eye := center + way * reach
-	eye.y = level.height_at(eye.x, eye.z) + minf(level.room(eye.x, eye.z) - 2.5, reach * 0.7 + 4.0)
+	# Low enough to look in under the broken roof that hangs over a hole, not down on it from above.
+	eye.y = level.height_at(eye.x, eye.z) + minf(level.room(eye.x, eye.z) - 2.5, reach * 0.36 + 3.0)
 	# Nor may the rock between stand before what is looked at.
 	var aim := center.y + 4.0
 	for i in range(3, 11):
