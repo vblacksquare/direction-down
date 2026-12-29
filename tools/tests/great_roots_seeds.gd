@@ -112,7 +112,6 @@ func _wood(level: Level, plan: Dictionary, tag: String) -> void:
 func _models(level: Level, s: int, tag: String) -> void:
 	PlanetDef.current = Content.planets[ID]
 	var half := level.map_half - 1.0
-	var unknown := {}  # 0.5 m square of a piece -> true
 	var wood := {}  # 1 m square -> the points in it
 	var count := 0
 	for pl: Dictionary in level.layout.placements:
