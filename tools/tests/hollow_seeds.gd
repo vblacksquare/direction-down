@@ -1,8 +1,8 @@
 extends Node
 ## What stands in the Hollow, on many seeds, measured on the models themselves: no standing piece has a foot over the
 ## ground, every column reaches the vault, every hung cluster and great tooth starts in the rock, the far things touch
-## it, the four things seen from the landing stand in sight, every hall is walked to and no gallery is shut to less
-## than 8 m. Exits with code 1 if a check fails.
+## it, the four things seen from the landing stand in sight, every hall is walked to, no gallery is shut to less
+## than 8 m and the landing and the boss's site stay flat. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/hollow_seeds.gd
 
@@ -38,7 +38,7 @@ func _physics_process(_delta: float) -> void:
 	walker.free()
 	for what: String in ["a foot over the ground", "a column short of the vault", "a hung cluster clear of the vault",
 			"a great tooth clear of the vault", "a far thing in mid-air", "a landmark out of sight",
-			"a giant missing or twice", "a hall or the boss's site shut off", "a gallery under 8 m"]:
+			"a giant missing or twice", "a hall or the boss's site shut off", "a gallery under 8 m", "the landing or the boss's site not flat"]:
 		var fault: Array = _faults.get(what, [0, 0.0, 0])
 		if fault[0] == 0:
 			print("[test] ok: not %s on %d seeds" % [what, SEEDS])
@@ -165,6 +165,17 @@ func _check_seed(s: int, walker: Node) -> void:
 	if shut > 0:
 		_fault("a hall or the boss's site shut off", shut, s)
 	_check_galleries(level, plan, s)
+	for spot: Vector2 in [mouth, level.target_rect.get_center()]:
+		var low := INF
+		var high := -INF
+		for dz in range(-14, 15):
+			for dx in range(-14, 15):
+				if dx * dx + dz * dz <= 196:
+					var h := level.height_at(spot.x + dx, spot.y + dz)
+					low = minf(low, h)
+					high = maxf(high, h)
+		if high - low >= 0.3:
+			_fault("the landing or the boss's site not flat", high - low, s)
 	level.free()
 
 

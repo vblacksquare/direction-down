@@ -13,14 +13,15 @@ const VISTA := "res://mods/core/level/hollow/vista/"
 ## Where each piece rests, as tools/blender/hollow_blocks.py found it: "foot" and "top", [[x, z, y], ...], "low" and
 ## "tall", its ends.
 const FEET := "res://mods/core/level/hollow/feet.json"
-## Metres a piece's lowest foot is left over the ground (below 0: in it), and how far at most it is sunk below its middle's: a scene,
-## loose stone, a giant that must stand.
+## Metres a piece's lowest foot is left over the ground (below 0: in it), and how far at most it is sunk below the
+## ground at its middle: a scene, loose stone.
 const HOVER := -0.05
 const SINK := 1.2
 const LOOSE_SINK := 0.8
-const GIANT_SINK := 2.5
 ## A hung cluster is not set where the vault over it differs by more than this: half of it would be lost in the rock.
 const ROOF_UNEVEN := 2.5
+## Metres about the landing and the boss's site that nothing solid stands in.
+const FLAT := 15.0
 
 
 ## `plan` is the HollowPlan.Plan the ground of `layout` was carved from.
@@ -114,7 +115,8 @@ class _Furnisher:
 				dir * 6.0 + side * 7.0, dir * 6.0 - side * 7.0, dir * 9.0]:
 			var there := at + step
 			var deep := layout.terrain_at(there.x, there.y) - _ground_under(id, there, rot)
-			var bad := maxf(deep - SINK, 0.0) + (100.0 if _narrows(id, there, rot) else 0.0)
+			var shut := _narrows(id, there, rot) or _on_flat(id, there, rot)
+			var bad := maxf(deep - SINK, 0.0) + (100.0 if shut else 0.0)
 			if bad < worst - 0.2:
 				worst = bad
 				best = there
@@ -600,6 +602,22 @@ class _Furnisher:
 				return true
 		return false
 
+	## Whether something solid of a piece at `at` would stand on the flat of the landing or of the boss's site.
+	func _on_flat(id: String, at: Vector2, rot: int) -> bool:
+		var piece: LevelPieceDef = by_id.get(id)
+		if piece == null:
+			return false
+		for b: Array in piece.rotated_boxes(rot):
+			if b.size() > 6 and not bool(b[6]):
+				continue
+			var mid := at + Vector2(float(b[0]), float(b[2]))
+			var half := Vector2(float(b[3]), float(b[5])) * 0.5
+			for hall: String in ["mouth", "deep"]:
+				var flat: Vector2 = plan.halls[hall].at
+				if flat.distance_to(flat.clamp(mid - half, mid + half)) < FLAT:
+					return true
+		return false
+
 	## Whether something solid of a piece at `at` leaves a gallery less than 8 m wide on both sides of it.
 	func _narrows(id: String, at: Vector2, rot: int) -> bool:
 		var piece: LevelPieceDef = by_id.get(id)
@@ -693,7 +711,7 @@ class _Furnisher:
 	func _rest(id: String, at: Vector2, rot: int, sink: float) -> bool:
 		if not feet.has(id):
 			return false
-		if _narrows(id, at, rot):
+		if _narrows(id, at, rot) or _on_flat(id, at, rot):
 			return false
 		var middle := layout.terrain_at(at.x, at.y)
 		var lift := minf(_ground_under(id, at, rot) + HOVER, middle)
