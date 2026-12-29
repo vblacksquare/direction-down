@@ -1102,24 +1102,6 @@ def prop_floor():
     return m
 
 
-def prop_ridge(seed, long=8.0):
-    """A stretch of pressure ridge, along x: slabs of crust shoved up on edge against one another, knee high."""
-    m = lb.Mesh()
-    rng = np.random.RandomState(seed)
-    x = -long / 2
-    n = 0
-    while x < long / 2:
-        wide = rng.uniform(0.7, 1.7)
-        high = rng.uniform(0.18, 0.5) * math.sin(math.pi * min(max((x + long / 2) / long, 0.08), 0.92)) ** 0.5
-        for side in (-1, 1):
-            chunk(m, x + wide / 2, high * 0.34, side * rng.uniform(0.1, 0.34), wide, 0.09, high * 1.9,
-                  rng.uniform(-0.25, 0.25), seed * 41 + n, "scatter", tilt=side * rng.uniform(0.55, 0.95), chips=2,
-                  tint=rng.uniform(0.92, 1.0))
-            n += 1
-        x += wide * rng.uniform(0.75, 1.15)
-    return m
-
-
 def prop_track(seed, long=8.0):
     """A stretch of an old road, along x: two ruts in the crust, packed dark, broken where the salt has grown over."""
     m = lb.Mesh()
@@ -1186,7 +1168,6 @@ def prop_plate():
 
 
 PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate),
-         ("ridge_a", lambda: prop_ridge(911)), ("ridge_b", lambda: prop_ridge(912)), ("ridge_c", lambda: prop_ridge(913)),
          ("track_a", lambda: prop_track(921)), ("track_b", lambda: prop_track(922)),
          ("channel_a", lambda: prop_channel(931, 0)), ("channel_b", lambda: prop_channel(932, 0)),
          ("channel_c", lambda: prop_channel(933, 2))]

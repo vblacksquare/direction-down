@@ -60,6 +60,8 @@ const BANK := 5.0
 const BED_DEPTH := 1.3
 const BRINE_Y := -1.05
 const SHORE := 0.3
+## The side of the square of open floor that has one large shape of its own, metres.
+const FORM_EVERY := 21.0
 ## How high the low hills far off may stand, as a share of the other planets'.
 const FAR_RISE := 0.12
 
@@ -633,6 +635,7 @@ class _Plan:
 		layout.tones.fill(0.0)
 		_carve_river(run_seed)
 		_pressure_patches(run_seed)
+		_crust_forms(run_seed)
 		for road: PackedVector2Array in roads:
 			var near := _round_line(road, 2.4)
 			for key: int in near:
@@ -690,8 +693,8 @@ class _Plan:
 		var half := layout.outer_half()
 		var reach := MAP_BLOCKS * BLOCK * 0.5 - 40.0
 		var made := 0
-		for attempt in 80:
-			if made >= 9:
+		for attempt in 140:
+			if made >= 16:
 				return
 			var at := Vector2(rng.randf_range(-reach, reach), rng.randf_range(-reach, reach))
 			if at.length() < 46.0 or at.distance_to(target) < 45.0:
@@ -715,22 +718,17 @@ class _Plan:
 					var cj := floori((p.y - corner.y) / cell)
 					var first := INF
 					var second := INF
-					var one := Vector2.ZERO
-					var other := Vector2.ZERO
 					for dj in range(maxi(cj - 1, 0), mini(cj + 2, count)):
 						for di in range(maxi(ci - 1, 0), mini(ci + 2, count)):
 							var s := seeds[dj * count + di]
 							var d := p.distance_squared_to(s)
 							if d < first:
 								second = first
-								other = one
 								first = d
-								one = s
 							elif d < second:
 								second = d
-								other = s
 					var gap := sqrt(second) - sqrt(first)
-					if gap >= 1.6:
+					if gap >= 2.6:
 						continue
 					var key := gz * n + gx
 					if layout.terrain[key] < -0.1 or layout.terrain[key] > 0.1:
@@ -738,12 +736,90 @@ class _Plan:
 					var keep := _clear_of(p.x, p.y, 3.0) * clampf((1.0 - edge) * 3.0, 0.0, 1.0)
 					if keep <= 0.0:
 						continue
-					var rim := (1.0 - gap / 1.6) * keep
-					layout.terrain[key] += 0.24 * rim
-					layout.tones[key] = maxf(layout.tones[key], 0.45 * rim)
-					if gap < 0.45 and keep >= 1.0 and rng.randf() < 0.022:
-						var across := other - one
-						_model(["ridge_a", "ridge_b", "ridge_c"][rng.randi() % 3], p, Vector2(-across.y, across.x), 0.1)
+					var rim := (1.0 - gap / 2.6) * keep
+					# Pushed up hard in places, hardly at all in others: a ridge that breaks and goes on.
+					var push := clampf(LevelNoise.fbm(p.x, p.y, 11.0, 2, run_seed + 11) * 2.4 - 0.7, 0.15, 1.0)
+					layout.terrain[key] += 0.72 * rim * push
+					layout.tones[key] = maxf(layout.tones[key], 0.6 * rim * push)
+
+	## The open floor has larger shapes than its cracks: in many a square of ground where nothing stands, a drift the
+	## wind has drawn out or a pool left in a hollow.
+	func _crust_forms(run_seed: int) -> void:
+		var half := MAP_BLOCKS * BLOCK * 0.5 - 12.0
+		var own := RandomNumberGenerator.new()
+		own.seed = run_seed * 31 + 7
+		# The one wind of this world: every drift lies across it.
+		var wind := Vector2.from_angle(own.randf() * TAU)
+		var x := -half
+		while x < half:
+			var z := -half
+			while z < half:
+				var at := Vector2(x, z) + Vector2(own.randf_range(4.0, FORM_EVERY - 4.0), own.randf_range(4.0, FORM_EVERY - 4.0))
+				z += FORM_EVERY
+				var kind := own.randf()
+				if at.length() < 30.0 or at.distance_to(target) < 34.0 or _clear_of(at.x, at.y, 6.0) < 0.6:
+					continue
+				if kind < 0.5:
+					_drift(at, wind.orthogonal().rotated(own.randf_range(-0.25, 0.25)), wind, own)
+				elif kind < 0.75:
+					_pool(at, own)
+			x += FORM_EVERY
+
+	## A long bank of salt, bowed, its lee side the steeper.
+	func _drift(at: Vector2, way: Vector2, wind: Vector2, own: RandomNumberGenerator) -> void:
+		var long := own.randf_range(7.0, 12.0)
+		var wide := own.randf_range(3.5, 5.0)
+		var high := own.randf_range(0.9, 1.4)
+		var bow := own.randf_range(1.5, 4.0)
+		_shape(at, long + wide + bow, func(key: int, p: Vector2, keep: float) -> void:
+			var t := (p - at).dot(way) / long
+			if absf(t) >= 1.0:
+				return
+			var across := (p - at).dot(wind) + bow * t * t
+			var d := absf(across) / (wide * (0.55 if across > 0.0 else 1.25))
+			if d >= 1.0:
+				return
+			var h := high * (1.0 - t * t) * pow(1.0 - d * d, 2.0) * keep
+			layout.terrain[key] += h
+			layout.tones[key] = maxf(layout.tones[key], 0.8 * h / high))
+
+	## A shallow pan with brine standing in it, its shore as ragged as the ground.
+	func _pool(at: Vector2, own: RandomNumberGenerator) -> void:
+		var radius := own.randf_range(4.0, 8.0)
+		var stretch := own.randf_range(0.55, 1.0)
+		var turn := own.randf() * TAU
+		var seed_ := own.randi() % 100000
+		# Only where the ground is level and dry: a pool never climbs.
+		if absf(layout.terrain_at(at.x, at.y)) > 0.08 or _clear_of(at.x, at.y, 9.0) < 1.0:
+			return
+		_shape(at, radius * 1.7, func(key: int, p: Vector2, keep: float) -> void:
+			if keep < 1.0 or layout.water[key] != LevelGenerator.WATER_NONE or layout.terrain[key] < -0.15:
+				return
+			var q := (p - at).rotated(turn)
+			q.y /= stretch
+			var d := q.length() / (radius * (0.7 + 0.6 * LevelNoise.fbm(p.x, p.y, 7.0, 2, seed_)))
+			if d < 1.0:
+				layout.terrain[key] -= 0.55 * (1.0 - d * d)
+				layout.tones[key] = -0.3
+				layout.water[key] = -0.16
+			elif d < 1.35:
+				layout.terrain[key] += 0.1 * (1.0 - (d - 1.0) / 0.35)
+				layout.tones[key] = maxf(layout.tones[key], 0.4))
+
+	## Runs `change`(sample, its place, how clear of everything it is) over the samples within `reach` of `at`, clear
+	## of pieces and of the river.
+	func _shape(at: Vector2, reach: float, change: Callable) -> void:
+		var n := layout.samples()
+		var half := layout.outer_half()
+		for j in range(maxi(floori(at.y - reach + half), 0), mini(ceili(at.y + reach + half), n - 1) + 1):
+			for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
+				var p := Vector2(i - half, j - half)
+				var key := j * n + i
+				if layout.terrain[key] < -0.15:
+					continue
+				var keep := _clear_of(p.x, p.y, 3.0)
+				if keep > 0.0:
+					change.call(key, p, keep)
 
 
 ## PlanetDef.generator.
