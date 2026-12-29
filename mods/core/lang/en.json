@@ -931,6 +931,8 @@
 	"CHARACTER_CYBORG_DESC": "A shotgun for those who came close, a heat beam for those still coming.",
 	"CHARACTER_ARCHER_NAME": "Archer",
 	"CHARACTER_ARCHER_DESC": "Aims long, shoots rarely. A fully drawn arrow goes through the whole line.",
+	"CHARACTER_REVENANT_NAME": "Revenant",
+	"CHARACTER_REVENANT_DESC": "He was buried with his sword and came back with it. Tall, slow and heavy: one blow of his is worth three.",
 	"ITEM_SPEAR_NAME": "Spear",
 	"ITEM_SPEAR_DESC": "Thrown weapon: goes clean through those it kills and sticks in the first survivor or in the ground. Reloading calls every thrown spear back to the belt. Every enemy touched returns a little mana.",
 	"ITEM_SPEAR_LORE": "The shaft is older than its owner. The head is younger.",
