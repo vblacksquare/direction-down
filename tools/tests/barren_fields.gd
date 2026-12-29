@@ -2,7 +2,8 @@ extends Node
 ## A planet of the base game, the Barren Fields: the planet is registered whole; levels of many seeds hold the yard, the
 ## mast, the farmsteads and the sown fields, can be walked on (the boss's site, every store and every spot a chest may
 ## take are reached from the spawn with the default jump), the landing and the boss's site are level and dry, and the
-## server and a client build the same ground. Exits with code 1 if a check fails.
+## server and a client build the same ground, no part of any model hangs over the land or is buried in it, and no step
+## is cut into it. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/barren_fields.gd
 
@@ -11,6 +12,8 @@ const ID := "barren_fields"
 const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5000, 90210, 7, 4096]
 const SPOTS := 200
+## The sharpest the land may climb, metres a metre: the gully's and the canal's sides come to 2.1.
+const STEEPEST := 2.5
 ## What stands once in a world, one of each, seen from everywhere.
 const GIANTS := ["bf_mast_3x3", "bf_ancients_5x5", "bf_elevator_3x3", "bf_harvester_3x3", "bf_great_tree_3x3"]
 
@@ -18,6 +21,7 @@ var _world: World
 var _frames := 0
 var _failed := 0
 var _planet: PlanetDef
+var _parts := {}  # piece id -> its model as loose parts, see _model
 
 
 func _ready() -> void:
@@ -135,6 +139,9 @@ func _check_seed(s: int) -> int:
 			lost += 1
 	_check(tag + "spots for chests are reached (lost at most 1 in 100)", lost <= SPOTS / 100, true)
 
+	_check(tag + "no part of anything hangs over the land or is buried in it", _adrift(layout, by_id), [])
+	_check(tag + "no step is cut into the land", _steepest(layout) <= STEEPEST, true)
+
 	var again := Level.new()
 	add_child(again)
 	again.build(s, false, {"planet": ID})
@@ -143,6 +150,130 @@ func _check_seed(s: int) -> int:
 	again.free()
 	level.free()
 	return took
+
+
+## What stands wrong on the land: a part of a model with air under its sole, or with its top under the ground.
+func _adrift(layout: LevelGenerator.Layout, by_id: Dictionary) -> Array:
+	var wrong := []
+	for pl: Dictionary in layout.placements:
+		if pl.kind != "piece":
+			continue
+		var basis := Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER)
+		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
+		for part: Array in _model(by_id[pl.id]):
+			var box: AABB = part[0]
+			var air := -INF
+			for p: Vector3 in part[1]:
+				var w := at + basis * p
+				air = maxf(air, w.y - layout.terrain_at(w.x, w.z))
+			var over := -INF
+			for p: Vector3 in part[2]:
+				var w := at + basis * p
+				over = maxf(over, w.y - layout.terrain_at(w.x, w.z))
+			if air > 0.25 and box.size.y >= 0.25:
+				wrong.append("%s at %s: %.2f m of air under it" % [pl.id, Vector2(pl.center.x, pl.center.z), air])
+			elif over < 0.02 and box.size.x * box.size.z > 0.2 and box.size.y >= 0.25:
+				wrong.append("%s at %s: buried" % [pl.id, Vector2(pl.center.x, pl.center.z)])
+	return wrong
+
+
+## The most the land climbs from one metre to the next, anywhere.
+func _steepest(layout: LevelGenerator.Layout) -> float:
+	var side := layout.samples()
+	var top := 0.0
+	for j in side - 1:
+		for i in side - 1:
+			var y := layout.terrain[j * side + i]
+			top = maxf(top, maxf(absf(layout.terrain[j * side + i + 1] - y), absf(layout.terrain[(j + 1) * side + i] - y)))
+	return top
+
+
+## The model of a piece as loose parts (triangles that share corners, and parts whose boxes touch, taken as one), each
+## as [its box, points all over its sole, all its corners], in the piece's own space.
+func _model(piece: LevelPieceDef) -> Array:
+	if _parts.has(piece.id):
+		return _parts[piece.id]
+	var faces := PackedVector3Array()
+	if piece.glb != "":
+		var scene: PackedScene = load(piece.glb if piece.glb.begins_with("res://")
+			else "res://mods/core/level/barren_fields/" + piece.glb)
+		var root := scene.instantiate()
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh == null or String(mi.name) == "terrain":
+				continue
+			var place := mi.transform
+			var up := mi.get_parent()
+			while up != null and up != root:
+				if up is Node3D:
+					place = (up as Node3D).transform * place
+				up = up.get_parent()
+			faces.append_array(place * mi.mesh.get_faces())
+		root.free()
+	var key := {}
+	var parent: Array[int] = []
+	var find := func(i: int) -> int:
+		while parent[i] != i:
+			parent[i] = parent[parent[i]]
+			i = parent[i]
+		return i
+	var ids: Array[int] = []
+	for v in faces:
+		var k := Vector3i((v * 100.0).round())
+		if not key.has(k):
+			key[k] = parent.size()
+			parent.append(parent.size())
+		ids.append(key[k])
+	for t in faces.size() / 3:
+		var a: int = find.call(ids[t * 3])
+		for c in [1, 2]:
+			var b: int = find.call(ids[t * 3 + c])
+			if a != b:
+				parent[b] = a
+	var groups := {}  # root -> [box, triangle numbers]
+	for t in faces.size() / 3:
+		var of: int = find.call(ids[t * 3])
+		if not groups.has(of):
+			groups[of] = [AABB(faces[t * 3], Vector3.ZERO), [] as Array[int]]
+		var g: Array = groups[of]
+		for c in 3:
+			g[0] = (g[0] as AABB).expand(faces[t * 3 + c])
+		(g[1] as Array[int]).append(t)
+	var list: Array = groups.values()
+	var merged := true
+	while merged:
+		merged = false
+		for i in range(list.size() - 1, -1, -1):
+			for j in i:
+				if (list[j][0] as AABB).grow(0.08).intersects(list[i][0]):
+					list[j][0] = (list[j][0] as AABB).merge(list[i][0])
+					(list[j][1] as Array[int]).append_array(list[i][1])
+					list.remove_at(i)
+					merged = true
+					break
+	var out := []
+	for g: Array in list:
+		var low: float = (g[0] as AABB).position.y
+		var sole := PackedVector3Array()
+		var corners := {}
+		for t: int in g[1]:
+			var a := faces[t * 3]
+			var b := faces[t * 3 + 1]
+			var c := faces[t * 3 + 2]
+			for v in [a, b, c]:
+				corners[Vector3i((v * 100.0).round())] = v
+			if maxf(a.y, maxf(b.y, c.y)) <= low + 0.06:
+				var steps := clampi(ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.5), 1, 12)
+				for i in steps + 1:
+					for j in steps + 1 - i:
+						sole.append(a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps))
+		if sole.is_empty():
+			for v: Vector3 in corners.values():
+				if v.y <= low + 0.06:
+					sole.append(v)
+		out.append([g[0], sole, PackedVector3Array(corners.values())])
+	_parts[piece.id] = out
+	return out
 
 
 ## The sides of the landing (north, east, south, west) the four far giants stand on, in order.

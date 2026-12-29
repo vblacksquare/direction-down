@@ -849,7 +849,7 @@ def land_balk(f, p):
     h = f.blob(0.0, 0.0, 9.4, 3.6, 0.0, 1.1, flat=0.3, warp=0.1, seed=41)
     _stones_on(p, 5107, [(-6.0, 0.4, 1.0, 0.7), (-4.9, -0.3, 0.7, 0.45), (5.4, 0.0, 1.2, 0.8)])
     for x in (-7.6, 0.6, 7.6):
-        beam(p.aerial, (x, 0.5, 0.0), (x + 0.1, 2.0, 0.1), 0.08, DARKWOOD, 0.5)
+        beam(p.aerial, (x, -0.1, 0.0), (x + 0.1, 2.0, 0.1), 0.08, DARKWOOD, 0.5)
     bf.cloth(p.aerial, 0.68, 1.95, 0.1, 0.72, 1.85, 0.6, 0.6, RED, 0.55, 1.0)
     return h * f.window(1.0)
 
@@ -980,7 +980,12 @@ def catalogue():
         lb.add("bf_" + pid, size, weight, tags, bf.flat(fn, *args))
 
     def land(pid, size, tags, fn):
-        lb.add("bf_" + pid, size, 1.0, tags, fn)
+        def build(f, p):
+            h = fn(f, p)
+            bf.deepen(p)
+            return h
+
+        lb.add("bf_" + pid, size, 1.0, tags, build)
 
     piece("elevator_3x3", (3, 3), ["bf_elevator"], elevator, 4101)
     piece("ancients_5x5", (5, 5), ["bf_ancients"], ancients, 4102)

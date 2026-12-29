@@ -946,9 +946,66 @@ def mast(p, seed):
 # The catalogue
 # ---------------------------------------------------------------------------------------------------------
 
+## The level's ground is not flat: whatever touches it goes on this far down, so that nothing hangs over a slope.
+DEEP = 1.0
+## What starts this much over the piece's own ground, or less, stands on it.
+TOUCHING = 0.3
+
+
+def deepen(p):
+    """Run after every rock is laid: the feet of what stands on the ground are drawn down into it, and its boxes."""
+
+    def late(f, h):
+        def ground(x, z):
+            i = int(np.clip(round(x - float(f.X[0, 0])), 0, h.shape[1] - 1))
+            j = int(np.clip(round(z - float(f.Z[0, 0])), 0, h.shape[0] - 1))
+            return float(h[j, i])
+
+        for mesh in (p.solid, p.decor, p.aerial):
+            keys = {}
+            up = []
+
+            def find(i):
+                while up[i] != i:
+                    up[i] = up[up[i]]
+                    i = up[i]
+                return i
+
+            ids = []
+            for v in mesh.v:
+                key = tuple(int(round(c * 100.0)) for c in v)
+                if key not in keys:
+                    keys[key] = len(up)
+                    up.append(len(up))
+                ids.append(keys[key])
+            for a, b, c in mesh.f:
+                for other in (b, c):
+                    up[find(ids[other])] = find(ids[a])
+            parts = {}
+            for n in range(len(mesh.v)):
+                parts.setdefault(find(ids[n]), []).append(n)
+            for part in parts.values():
+                low = min(mesh.v[n][1] for n in part)
+                high = max(mesh.v[n][1] for n in part)
+                if high - low < 0.25 or min(mesh.v[n][1] - ground(mesh.v[n][0], mesh.v[n][2]) for n in part) > TOUCHING:
+                    continue
+                for n in part:
+                    x, y, z = mesh.v[n]
+                    if y <= low + 0.02:
+                        mesh.v[n] = (x, y - DEEP, z)
+        for box in p.boxes:
+            bottom = box[1] - box[4] * 0.5
+            if bottom - ground(box[0], box[2]) <= TOUCHING and box[4] >= 0.25:
+                box[1] = round(box[1] - DEEP * 0.5, 3)
+                box[4] = round(box[4] + DEEP, 3)
+
+    p.late.append(late)
+
+
 def flat(fn, *args):
     def build(f, p):
         fn(p, *args)
+        deepen(p)
         return np.zeros_like(f.X)
     return build
 

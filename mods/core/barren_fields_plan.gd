@@ -21,6 +21,7 @@ extends RefCounted
 ## "bf_sown", "bf_drifts" (dry weeds, reeds, stones: [x, z, half along, half across, yaw, kind, count]) and
 ## "bf_wires" ([from, to, broken]).
 
+const Levelling := preload("res://mods/core/barren_fields_levelling.gd")
 const BLOCK := LevelPieceDef.BLOCK
 const MAP_BLOCKS := 41
 const RING_BLOCKS := 10
@@ -877,21 +878,8 @@ class _Plan:
 			_dig_gully(land, GULLY[arm], arm)
 		for road: Array in ROADS:
 			_dig_road(land, road)
-		# Level ground under what stands: the big first, the landing's and the boss's site last.
-		var last: Array[Dictionary] = []
-		for pad in pads:
-			if not pad.tones:
-				last.append(pad)
-		for pad in pads:
-			if pad.tones:
-				_level(pad)
-		# What one blends into another's ground is taken back: under each thing it is level again.
-		for pad in pads:
-			if pad.tones:
-				_level(pad, 0.0)
+		_tones = Levelling.level(layout, pads, _tones)
 		_stamp_land()
-		for pad in last:
-			_level(pad)
 		for s in sown:
 			_plough_furrow(s)
 		_threshing_floor()
@@ -1233,34 +1221,6 @@ class _Plan:
 					layout.terrain[k] += h
 					# A crest is pale dust, a hollow dark.
 					_tones[k] = clampf(_tones[k] * 0.4 + h * 0.22, -1.0, 1.0)
-
-	## Levels the ground of `pad.rect`, climbing back to the land over `pad.blend` metres.
-	func _level(pad: Dictionary, blend_of: float = -1.0) -> void:
-		var n := layout.samples()
-		var outer := layout.outer_half()
-		var r: Rect2 = pad.rect
-		var blend: float = pad.blend if blend_of < 0.0 else blend_of
-		var y: float = pad.y
-		if is_nan(y):
-			var c := r.get_center()
-			y = layout.terrain[clampi(roundi(c.y + outer), 0, n - 1) * n + clampi(roundi(c.x + outer), 0, n - 1)]
-			pad.y = y
-		var span := _span(r.grow(blend))
-		for j in range(span[2], span[3] + 1):
-			var z := j - outer
-			var dz := maxf(maxf(r.position.y - z, z - r.end.y), 0.0)
-			for i in range(span[0], span[1] + 1):
-				var x := i - outer
-				var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
-				var d := sqrt(dx * dx + dz * dz)
-				if d > blend or (d == blend and blend > 0.0):
-					continue
-				var t := d / maxf(blend, 0.001)
-				var keep := t * t * (3.0 - 2.0 * t)
-				var k := j * n + i
-				layout.terrain[k] = lerpf(y, layout.terrain[k], keep)
-				if not pad.tones:
-					_tones[k] *= keep
 
 	## The threshing floor the ship comes down on: a round of beaten pale earth, swept in rings.
 	func _threshing_floor() -> void:
