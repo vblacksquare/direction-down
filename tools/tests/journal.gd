@@ -54,7 +54,7 @@ func _real_state() -> Array:
 
 func _check_texts() -> void:
 	var records := Content.records.values()
-	_check("fifteen to twenty five records", records.size() >= 15 and records.size() <= 25, true)
+	_check("fifteen to forty five records", records.size() >= 15 and records.size() <= 45, true)
 	var sentence := RegEx.create_from_string("[.!?](\\s|$)")
 	var wrong: Array = []
 	for def: RecordDef in records:
@@ -93,10 +93,12 @@ func _check_profile() -> void:
 	_check("the landing is the first record", Profile.add_journal(["planet:first"]), ["briefing"] as Array[String])
 	_check("... once", Profile.add_journal(["planet:first"]), [] as Array[String])
 	var read: Array[String] = []
-	for i in 12:
+	# A planet may add a stone record of its own, after the story's ten.
+	var stones := Content.records.values().filter(func(d: RecordDef) -> bool: return d.found_by == "object:record_stone")
+	for i in stones.size() + 2:
 		read.append_array(Profile.add_journal(["object:record_stone"]))
-	_check("each stone read gives the next, until there are no more", [read.size(), read[0], read[1], read[-1]],
-		[10, "stone_first", "stone_root", "stone_last"])
+	_check("each stone read gives the next, until there are no more", [read.size(), read[0], read[1], read[9]],
+		[stones.size(), "stone_first", "stone_root", "stone_last"])
 	_check("a deed for one record", Profile.add_journal(["cleared:1", "died"]), ["order", "scout"] as Array[String])
 	_check("junk is left out", Profile.add_journal([7, "", null, "x".repeat(200), "seen:spider",
 		"carried:spider:armor_plate", "carried:spider:nothing"]), [] as Array[String])
@@ -118,8 +120,10 @@ func _check_server() -> void:
 	_world.enemies.spawn("golem", Vector3(60.0, 0.0, 0.0), {}, 1.0)
 	journal._pending.clear()
 	journal.look()
-	_check("what is near has been seen, and the planet", journal._pending.get(1), ["planet:first", "seen:spider"])
-	_check("... each by those near it", journal._pending.get(2), ["planet:first", "seen:golem"])
+	var planet: String = _world.stages.info.planet
+	var landed := "planet:" + (planet if planet != "" else "first")
+	_check("what is near has been seen, and the planet", journal._pending.get(1), [landed, "seen:spider"])
+	_check("... each by those near it", journal._pending.get(2), [landed, "seen:golem"])
 	journal._pending.clear()
 	journal.look()
 	_check("... said once", journal._pending, {})

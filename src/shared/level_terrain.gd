@@ -47,6 +47,9 @@ const RIVER_PAST := 50.0
 const RIVER_SLANT := 7.0
 
 
+## Metres of height across a square from which saws() may cut it the other way.
+const SAW_STEEP := 1.1
+
 ## Fills layout.terrain, water, boxes, craters and the river from layout.placements.
 static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rules: Dictionary, run_seed: int,
 		parallel: bool = true) -> void:
@@ -159,6 +162,47 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 				layout.highest = maxf(layout.highest, terrain[j * n + i] + 2.0)
 	layout.terrain = terrain
 	layout.water = water
+
+
+## Whether the ground triangle of the samples a, b, c (terrain `t`, vault `v`) lies wholly inside the rock of the
+## vault: never seen nor touched.
+static func buried(t: PackedFloat32Array, v: PackedFloat32Array, a: int, b: int, c: int) -> bool:
+	return v[a] < t[a] - Level.BURIED and v[b] < t[b] - Level.BURIED and v[c] < t[c] - Level.BURIED
+
+
+## Whether the square of heights at `k` (of `n` samples a side) is cut along its other diagonal under a vault: it is
+## steep, and that one runs far nearer the level, where the usual cut leaves a tooth on the wall. The drawing and the
+## collision both; what is that steep is not walked on, so the height map keeps the usual cut.
+static func saws(h: PackedFloat32Array, k: int, n: int) -> bool:
+	var a := h[k]
+	var b := h[k + 1]
+	var c := h[k + n]
+	var e := h[k + n + 1]
+	if maxf(maxf(a, b), maxf(c, e)) - minf(minf(a, b), minf(c, e)) < SAW_STEEP:
+		return false
+	return absf(b - c) < absf(a - e)
+
+
+## The height over (x, z) of the mesh a vault level draws and collides with, `h` being its ground or its vault and
+## `half` layout.outer_half(): the squares saws() takes are cut the other way, so Layout.terrain_at and vault_at are metres
+## off there. INF beside open sky.
+static func drawn_height(h: PackedFloat32Array, n: int, half: float, x: float, z: float) -> float:
+	var gx := clampf(x + half, 0.0, n - 1.001)
+	var gz := clampf(z + half, 0.0, n - 1.001)
+	var k := int(gz) * n + int(gx)
+	var a := h[k]
+	var b := h[k + 1]
+	var c := h[k + n]
+	var e := h[k + n + 1]
+	if a + b + c + e == INF:
+		return INF
+	var fx := gx - int(gx)
+	var fz := gz - int(gz)
+	if not saws(h, k, n):
+		return LevelGenerator.triangle_height(a, b, c, e, fx, fz)
+	if fx + fz <= 1.0:
+		return a + fx * (b - a) + fz * (c - a)
+	return e + (1.0 - fx) * (c - e) + (1.0 - fz) * (b - e)
 
 
 ## Runs `fn(index)` for every index from 0 until `count`, on the worker threads when `parallel`, and returns when all are

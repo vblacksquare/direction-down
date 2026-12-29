@@ -33,6 +33,8 @@ const DEFAULTS := {
 	"sun_color": Color(0.78, 0.86, 1.0),
 	"sun_energy": 1.6,
 	"ambient_energy": 1.8,
+	# With any alpha this colour lights the shade instead of the sky: for a level under a vault (Layout.vault).
+	"ambient_color": Color(0.0, 0.0, 0.0, 0.0),
 	# Shade that is never black, for a night or a narrow street. shadow_opacity below 1 lets some of the sun into its own
 	# shadows (the cel light of the world shows none of them under 0.3); fill_energy above 0 adds a second light from the
 	# other side of the sky, without shadows.
@@ -94,6 +96,9 @@ const DEFAULTS := {
 	"cloud_depth": 1.0,
 	# How much the near ground stands in clumps: tussocks, moss, bare earth, stones, flowers in drifts (0 to 1).
 	"clump_depth": 1.0,
+	# Where no grass grows, the planet's own flowers and bushes still stand in patches, as if the grass were this thick
+	# (0 none): crystals on salt, dry stalks on stone.
+	"bare_growth": 0.0,
 	# The ancients' paving: what its own stone is multiplied by, how far it takes the colour of the land round it
 	# (0 none, 1 wholly), and how much of its joints is drawn.
 	"paving_stone": Color(0.71, 0.77, 0.87),

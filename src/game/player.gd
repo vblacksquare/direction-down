@@ -64,8 +64,8 @@ var stats: Dictionary = {}
 var hp := 100.0
 var mana := 50.0
 var gold := 0.0
-## Object group (or id) -> how many of it this player has paid gold for in this run (MapObjects.bought_key). Kept by the
-## server; the clients are told at every change (World.send_bought).
+## Object group (or id) -> how many of it this player has paid gold for in this run (MapObjects.bought_key). Kept by
+## the server; the clients are told at every change (World.send_bought).
 var bought: Dictionary = {}
 ## The hero's own level in this run and the experience towards the next one (Experience).
 var hero_level := 1
@@ -81,13 +81,18 @@ var put_aside: Dictionary = {}
 var raised: Dictionary = {}
 ## Server: beside `offer`, the one stat each of its items would raise, "" for all of them.
 var offer_stats: Array = []
-## Item id -> [copies, stat]: the one stat the copy that made that many raised, for the notice that tells of it.
+## Server: beside `offer`, the rarity of each card (StatLevels.RARITIES), "" for none.
+var offer_rarities: Array = []
+## Item id -> [copies, stat, gained]: the one stat the card that made that many raised and the copies it gave, for the
+## notice that tells of it.
 var last_raised: Dictionary = {}
 ## Server: {item id: copies} a boss has left that are not handed out yet (Variations), and the stage they were earned on.
 var owed: Dictionary = {}
 var owed_stage := 0
 ## The abilities a shard of a dead star offers to change, on the server and for the owner.
 var star_offer: Array[String] = []
+## What a shard has made of the one he gave it, until he takes it or leaves it: [the item he has, the variation], or [].
+var star_change: Array[String] = []
 ## The inborn items that are another variation now: root id -> the id he has. Kept by recompute_stats.
 var _varied: Dictionary = {}
 ## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
@@ -199,6 +204,8 @@ var _lying := false
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
+## A mod's own look says already that nothing can hurt him: the rings of the ward stay away.
+var ward_hidden := false
 ## What a dash leaves behind it (client only; null without a skeleton).
 var _dash_trail: DashTrail
 var _charge: ThrowCharge  # on the weapon held back for a throw
@@ -444,7 +451,8 @@ func _follow_mana() -> void:
 		for entry: Array in _mana_items:
 			var def: ItemDef = entry[1]
 			if def.mana_stats.has(stat_id):
-				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) * def.mana_share(full)
+				v += def.mana_gain(stat_id, item_level(entry[0], stat_id)) \
+					* def.mana_share(full, item_level(entry[0], "mana_neutral"))
 		var stat: StatDef = Content.stats.get(stat_id)
 		stats[stat_id] = clampf(v, stat.min_value, stat.max_value) if stat else v
 
@@ -481,8 +489,8 @@ func save_state() -> Dictionary:
 		"own_size": own_size, "own_time": own_time, "modifiers": modifiers.duplicate(true),
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
-		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(),
-		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(),
+		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(), "offer_rarities": offer_rarities.duplicate(),
+		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(), "star_change": star_change.duplicate(),
 		"planet_levels": planet_levels, "planet_stage": planet_stage, "bought": bought.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
@@ -505,9 +513,11 @@ func restore_state(state: Dictionary) -> void:
 	offer = state.get("offer", []).duplicate()
 	put_aside = state.get("put_aside", {}).duplicate()
 	offer_stats = state.get("offer_stats", []).duplicate()
+	offer_rarities = state.get("offer_rarities", []).duplicate()
 	owed = state.get("owed", {}).duplicate()
 	owed_stage = int(state.get("owed_stage", 0))
 	star_offer.assign(state.get("star_offer", []))
+	star_change.assign(state.get("star_change", []))
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])
@@ -838,10 +848,10 @@ func add_effect(e: int, time: float, stacks: int, power: float, source: int) -> 
 	var s: Array = effects.get(e, [0.0, 0, 0.0, 0])
 	if def.hurts() and _dot_timer <= 0.0:
 		_dot_timer = Effects.TICK
-	var added := mini(stacks, def.max_stacks - int(s[1]))
-	s[1] += added
-	s[2] = maxf(s[2] + power * added, power * s[1])
-	s[0] = maxf(s[0], time)
+	if Effects.lasts(def, s[1], s[2], stacks, power):
+		s[0] = maxf(s[0], time)
+	s[2] = Effects.piled(def, s[1], s[2], stacks, power)
+	s[1] += mini(stacks, def.max_stacks - int(s[1]))
 	s[3] = source
 	effects[e] = s
 	_sync_motor_effects()
@@ -1526,7 +1536,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 	if _ward:
 		if rig:  # not a child of a scaled figure
 			_ward.fit(size_scale())
-		_ward.advance(delta, alive and float(motor["invuln_time"]) > 0.0)
+		_ward.advance(delta, alive and not ward_hidden and float(motor["invuln_time"]) > 0.0)
 	if rig:
 		_move_rig(delta)
 	if animator:
@@ -1590,10 +1600,11 @@ func _show_windup(delta: float) -> void:
 	var weapon: WeaponDef = null
 	var now := 0.0
 	for id: String in ability_state:
-		var w := (Content.abilities[id] as AbilityDef).weapon
+		var def: AbilityDef = Content.abilities[id]
+		var w := def.weapon
 		if alive and w and w.winding(ability_state[id]):
 			weapon = w
-			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]))
+			now = w.charge_of(float(ability_state[id][WeaponDef.GAUGE]), def.charge_at(level_of(id, "charge_time")))
 	if weapon:
 		_unwound = 0.0
 		animator.wind_up(weapon.throw_time / attack_speed() / maxf(time_rate(), 0.01), now)

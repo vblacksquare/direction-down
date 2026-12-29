@@ -56,10 +56,12 @@ What `api.after` returns.
 | `var rng` | The server's random numbers |
 | `var run_seed` | Seed of the run; since 1.30 each new run of a match has its own, unless the server was given --seed |
 | `var run_time` | Seconds of the run, without pauses |
+| `var tick` | Since API 1.32: the number of the server's step, for what is to happen once in one |
 | `var run_over` | The run has ended, its result is on screen |
 | `var enemies_frozen` | Server: enemies stand still (the console's `freeze`): a power of yours should too (since 1.30) |
 | `var paused` | The match stands still |
 | `var difficulty` | Grows from 1 (`difficulty.compute`) |
+| `func gold_paid(amount: float) -> float` | Since API 1.32: what an amount of plain gold brings the party on this planet, with the rules and dials |
 | `var friendly_fire` | Players hurt each other |
 | `func shared_packs_off() -> Array` | Server, since 1.24: the card packs every player of the run leaves out; what they all share is drawn without them |
 | `var counters` | Totals of the run, by name |
@@ -321,8 +323,14 @@ Client: visual effects by id, see `api.vfx`.
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
 | `var weather: WeatherClock` | WeatherClock |
-| `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof or another box that is not walkable |
-| `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof over (x, z) begins for a body so tall to stay under; `INF` with none |
+| `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof, another box that is not walkable, or the vault |
+| `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof or vault over (x, z) begins for a body so tall to stay under; `INF` with none |
+| `func has_roofs() -> bool` | Since 1.31: whether anything at all is overhead on this level |
+| `func has_vault() -> bool` | Since 1.31: whether the level lies under a vault, a second height field over the ground |
+| `func room(x: float, z: float) -> float` | Since 1.31: metres between the ground and the vault at (x, z), 0 or less in the rock; `INF` without a vault |
+| `func into_open(p: Vector3, tall: float) -> Vector3` | Since 1.31: `p`, or the nearest place with room for a body so tall under the vault |
+| `func open_spots() -> PackedVector3Array` | Since 1.31: under a vault, the places walked to from the spawn, one every 2 m; else empty |
+| `func is_open(x: float, z: float) -> bool` | Since 1.31: whether (x, z) is walked to from the spawn and back; true without a vault |
 
 ### Hud
 
@@ -526,7 +534,7 @@ Static.
 | --- | --- |
 | `static func held(frame: Array, id: String) -> bool` | Whether an ability's key is down in an input frame |
 | `static func index_of(id: String) -> int` |  |
-| `static func cost_of(def: AbilityDef, stats: Dictionary) -> float` | Since API 1.18: the mana a use costs a body with these stats |
+| `static func cost_of(def: AbilityDef, stats: Dictionary, level: int = 1) -> float` | Since API 1.18: the mana a use costs a body with these stats; since API 1.32 at the `level` of the ability's `mana_cost`, if its `upgrades` name one |
 | `static func cooldown_of(def: AbilityDef, stats: Dictionary, level: int = 1) -> float` | Since API 1.18: the seconds a charge takes to come back to it |
 | `static func recharge_length(s: Array, def: AbilityDef) -> float` | Since API 1.18: how long the recharge of an entry of `ability_state` takes |
 
@@ -594,6 +602,7 @@ Static, on the server.
 | --- | --- |
 | `static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String, proc: float = 1.0, tags: Dictionary = {}) -> Dictionary` | Damage with everything that belongs to it |
 | `static func roll(world: World, attacker: Dictionary, chance: float) -> bool` | Whether a chance comes true, with the body's luck |
+| `static func lifesteal_room(world: World, body: Dictionary, amount: float) -> float` | Since API 1.32: what of an amount of lifesteal the rule "lifesteal_cap" lets a body have now; it is used up |
 
 ### Effects
 
@@ -605,6 +614,10 @@ Static, on the server.
 | `static func stacks(world: World, body: Dictionary, id: String) -> int` |  |
 | `static func prolong(world: World, target: Dictionary, id: String, duration: float) -> void` | Since API 1.27: lets the stacks an effect already has on a body last longer |
 | `static func index_of(id: String) -> int` | Since API 1.27: the number an effect goes by in `Player.effects` |
+| `static func power_on(world: World, body: Dictionary, id: String) -> float` | Since API 1.32: the power summed over the stacks of an effect on a body, 0 without it |
+| `static func lasting(world: World, target: Dictionary, id: String, duration: float) -> float` | Since API 1.32: how long that many seconds of an effect last on a body, its "control_resist" counted |
+| `static func piled(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> float` | Since API 1.32: the power of a pile of stacks after more of them |
+| `static func lasts(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> bool` | Since API 1.32: whether an application makes the pile last from now |
 
 ### Barriers
 

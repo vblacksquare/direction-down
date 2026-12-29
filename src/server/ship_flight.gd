@@ -156,10 +156,11 @@ func _way() -> Dictionary:
 	if done.is_empty() or done[-1] != from:
 		done.append(from)
 	var ahead: Array = []
-	var info := {"stage": int(wanted.get("stage", int(world.stages.info.get("stage", 0)) + 1)), "planet": to}
+	var info := {"stage": int(wanted.get("stage", int(world.stages.info.get("stage", 0)) + 1)), "planet": to,
+		"run": int(world.stages.info.get("run", 0))}
 	while ahead.size() < ROUTE_AHEAD:
 		ahead.append(info.planet)
-		info = {"stage": info.stage + 1, "planet": Journey.planet_after(info)}
+		info = info.merged({"stage": info.stage + 1, "planet": Journey.planet_after(info)}, true)
 	return {"done": done.slice(-ROUTE_BEHIND), "ahead": ahead}
 
 

@@ -57,14 +57,26 @@ func _check_table() -> void:
 		p.bought = {"chest": bought}
 		return ["chest_small", "chest_large", "chest_rare"].map(func(kind: String) -> int:
 			return _world.objects.cost_of({"kind": kind}, p))
-	_check("the first chest of a run costs what it did", prices.call(1.0, 0), [25, 50, 100])
-	_check("the tenth", prices.call(1.0, 9), [36, 73, 145])
-	_check("the thirtieth", prices.call(1.0, 29), [61, 123, 245])
-	_check("the difficulty counts by its root", prices.call(4.0, 0), [50, 100, 200])
-	_check("... and both together", prices.call(4.0, 60), [200, 400, 800])
-	_check("other objects keep their curve", _world.objects.cost_of({"kind": "altar_chance", "tries": 0}, p),
-		MapObjects.price(Content.map_objects.altar_chance.cost, 4.0))
-	_check("without a player, the price of the first", _world.objects.cost_of({"kind": "chest_small"}), 50)
+	_check("the first chest of a run costs what it did", prices.call(1.0, 0), [25, 90, 200])
+	_check("the tenth", prices.call(1.0, 9), [37, 133, 296])
+	_check("the thirtieth", prices.call(1.0, 29), [139, 499, 1109])
+	_check("the difficulty does not make them dearer", prices.call(4.0, 0), [25, 90, 200])
+	_check("... only what was bought does", prices.call(4.0, 59), [1424, 5127, 11393])
+	Dials.set_rule("price_bend", 0.0)
+	_check("without the bend the rise is straight", prices.call(1.0, 20), [50, 180, 400])
+	Dials.reset_rule("price_bend")
+	var stage: Variant = _world.stages.info.get("stage", 0)
+	_world.stages.info.stage = 4
+	_check("a later planet asks the same", prices.call(1.0, 29), [139, 499, 1109])
+	_check("... and pays more", [snappedf(_world.objects.pay_step(), 0.01), snappedf(_world.gold_paid(10.0), 0.01)],
+		[11.4, 79.8])
+	_world.stages.info.stage = stage
+	_check("the first planet pays its plain sum less", [_world.objects.pay_step(), snappedf(_world.gold_paid(10.0), 0.01)],
+		[1.0, 7.0])
+	p.bought = {"chest": 59}
+	_check("the altar of chance follows the chests",
+		_world.objects.cost_of({"kind": "altar_chance", "tries": 0}, p), 684)
+	_check("without a player, the price of the first", _world.objects.cost_of({"kind": "chest_small"}), 25)
 	_world.difficulty = 1.0
 	_remove_player(p)
 
@@ -85,9 +97,9 @@ func _check_buying() -> void:
 	_check("they are counted for the group", a.bought, {"chest": 2})
 	_check("dearer for the buyer only", [_world.objects.price_of(a, chests[2]).price, _world.objects.price_of(b, chests[2]).price], [28, 25])
 	var short := _object("chest_small", 3)
-	a.gold = 27.0
+	a.gold = 26.0
 	_world.objects.use(a, short)
-	_check("who has less than their price is refused", [short.used, a.gold, a.bought.chest], [false, 27.0, 2])
+	_check("who has less than their price is refused", [short.used, a.gold, a.bought.chest], [false, 26.0, 2])
 	_remove_player(a)
 	_remove_player(b)
 

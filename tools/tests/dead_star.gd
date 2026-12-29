@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
-	for check: Callable in [_check_definitions, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_passives,
+	for check: Callable in [_check_definitions, _check_prices, _check_words, _check_aboard, _check_change, _check_order, _check_reserve, _check_abilities, _check_rebirth, _check_passives,
 			_check_movement]:
 		check.call()
 		_world.enemies.clear()
@@ -88,7 +88,7 @@ func _check_definitions() -> void:
 	_check("the base game has no problems", Mods.problems, [])
 	var roots := _roots()
 	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
-	_check("... 22 of them", roots.size(), 22)
+	_check("... 23 of them", roots.size(), 23)
 	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
 	for root in roots:
 		var own: ItemDef = Content.items[root]
@@ -108,7 +108,7 @@ func _check_definitions() -> void:
 				var one := def.value(name, 1)
 				var some := def.value(name, 9)
 				better += int(not is_equal_approx(one, some))
-				if name in ["cooldown", "reload", "delay"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+				if name in ["cooldown", "reload", "delay", "mana_cost"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
 					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
 				else:
 					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)
@@ -117,6 +117,29 @@ func _check_definitions() -> void:
 				if name in ["radius", "range", "cooldown", "reload", "stun_time", "time", "distance"]:
 					_quiet("%s: %s stops" % [id, name], def.value(name, FAR), def.value(name, FAR + 1))
 			_quiet("%s: a level raises something" % id, better > 0 or not def.growth.is_empty(), true)
+
+
+## Those that say themselves what they give up; the others that work by themselves name a price.
+const PAID := ["tide_blood", "lev_ground", "grip_heavy", "field_mire", "field_close", "def_brittle", "def_link", "def_boil", "def_rage",
+	"def_pull"]
+
+
+func _check_prices() -> void:
+	for id: String in PASSIVES:
+		var def: ItemDef = Content.items[id]
+		_quiet("%s: takes something in return" % id, def.price.is_empty(), id in PAID)
+		for stat: String in def.price:
+			_quiet("%s: %s is a loss" % [id, stat], float(def.price[stat]) < 0.0, stat not in ["cooldown_pct", "mana_cost_pct"])
+			_quiet("%s: %s is the same at every level" % [id, stat], def.gain(stat, 9), def.gain(stat, 1))
+			_quiet("%s: %s is told once" % [id, stat], [Describe.price(def) in Describe.item_text(def, 3),
+				" ".join(Describe.item_stats(def, 3)).contains(Describe.label(Content.stats[stat].name_key, stat))], [true, false])
+	var p := _player("navij", {"skill_jump": 1})
+	var health := float(p.stats.max_health)
+	_world.variations.vary(p, "skill_jump", "jump_double")
+	_check("twenty-five health for two more jumps", [float(p.stats.max_health) - health, p.stats.extra_jumps], [-25.0, 2.0])
+	_world.variations.vary(p, "jump_double", "jump_slam")
+	_check("... and back with the next one", float(p.stats.max_health), health)
+	_away()
 
 
 func _check_words() -> void:
@@ -182,6 +205,8 @@ func _check_aboard() -> void:
 	_world.variations.deliver_due()
 	_check("another boss, another shard; the offer waits", [a.items.get("dead_star_shard"), a.star_offer], [2, offer])
 	var became := _world.variations.change(a, offer[1])
+	_check("the next shard waits until he has decided", [a.star_offer.size(), a.star_change], [0, [offer[1], became]])
+	_world.variations.settle(a, true)
 	_check("the chosen one changes", [became != "", a.items.has(offer[1]), a.items.get("dead_star_shard")], [true, false, 1])
 	_check("... and the next shard offers three anew", [a.star_offer.size(), a.star_offer.all(func(id: String) -> bool:
 		return a.items.has(id))], [3, true])
@@ -215,6 +240,12 @@ func _check_change() -> void:
 	var order := p.ability_state.keys()
 	p.star_offer.assign(["spear", "ghost_hand", "ghost_grasp"])
 	var became := _world.variations.change(p, "spear")
+	_check("the shard shows what it would be", [p.star_change, p.items.has("spear"), p.items.get("dead_star_shard")], [["spear", became], true, 1])
+	_check("... and nothing else is given meanwhile", [_world.variations.change(p, "spear"), _world.variations.refuse(p)], ["", false])
+	var saved := p.save_state()
+	_check("... it is kept with him", saved.star_change, ["spear", became])
+	_check("he takes it", _world.variations.settle(p, true), true)
+	_check("... once", _world.variations.settle(p, true), false)
 	_check("the spear is another one now: %s" % became, [became != "" and became != "spear", Content.root_of(became), p.items.has("spear")], [true, "spear", false])
 	_check("... of the same level", p.items.get(became), 4)
 	_check("... in the same place", p.ability_state.keys().find(became), order.find("spear_throw"))
@@ -224,7 +255,14 @@ func _check_change() -> void:
 	p.star_offer.assign([became])
 	var again := _world.variations.change(p, became)
 	_check("a second shard makes yet another", again not in ["", became], true)
+	_world.variations.settle(p, false)
+	_check("... which he leaves: all is as it was", [p.items.get(became), p.items.has(again), p.star_change], [4, false, []])
 	_check("... and is gone", p.items.has("dead_star_shard"), false)
+	_world.give_item(p, "dead_star_shard", 1)
+	var held := p.items.duplicate()
+	held.erase("dead_star_shard")
+	_check("he may want none of the three", [_world.variations.refuse(p), p.items, p.star_offer.size()], [true, held, 0])
+	_check("... with no shard there is nothing to refuse", _world.variations.refuse(p), false)
 	# All of them come up, and never the one he has.
 	var seen := {}
 	for i in 120:
@@ -278,15 +316,60 @@ func _check_told(id: String) -> void:
 	for amount: float in _dealt.get(id, []) + (_dealt.get(def.ability, []) if def.ability not in ["", id] else []):
 		var known: bool = told.values().any(func(v: float) -> bool:
 			var times := amount / v
-			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, float(SHARES.get(id, 1.0))))
+			# "The longer the fall, the harder."
+			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, _share(id)) \
+				or id == "jump_slam" and times > 1.0 and times <= SLAM_MOST)
 		if not known and amount not in wrong:
 			wrong.append(amount)
 	_quiet("%s: every blow is among %s" % [id, told], wrong, [])
 
 
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
-const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
-const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.44, "rail_mark": 1.44, "dash_trail": 0.5, "sea_rebirth": 1.45, "overrun_overload": 1.45}
+const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil"]
+## The most a fall makes of the touchdown's blow.
+const SLAM_MOST := 2.5
+const SHARES := {"guns_ricochet": 0.8, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4,
+	# Ruda's beams at two copies: a quarter of her full mana, not a fifth, so x1.0625 with 50 of it.
+	"beam_scatter": 1.0625, "beam_anchor": 1.0625, "beam_orbit": 1.0625, "beam_rain": 1.0625, "beam_lance": 1.0625}
+
+
+## What part of a number of its own a blow can be, where levels change that part.
+func _share(id: String) -> float:
+	var def: ItemDef = Content.items[id]
+	match id:
+		"hand_leash":  # what one of the bound takes goes on to the others
+			return def.value("share", 2) / 100.0
+		"rail_mark":  # its own shot hits what it has just marked
+			return 1.0 + def.value("share", 2) / 100.0
+		"guns_drone":  # a drone's shot goes through, as the guns' own do
+			return def.value("through", 2) / 100.0
+	return float(SHARES.get(id, 1.0))
+
+
+## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
+func _check_rebirth() -> void:
+	if not _wanted("sea_rebirth"):
+		return
+	var p := _player("ruda", {"ruda_sea": 0, "sea_rebirth": 1})
+	_ground(p)
+	var foe := {"kind": "enemy", "id": _enemy(p, 12.0)}
+	var blow := func(amount: float) -> float:
+		p.hp = p.stats.max_health
+		return float(Combat.deal(_world, foe, _ref(p), amount, "pure", 0.0, {}).amount)
+	_check("before her rebirth a blow is whole", snappedf(blow.call(30.0), 0.01), 30.0)
+	p.mana = p.stats.max_mana
+	_tick(p, ["sea_rebirth"])
+	_run(p, 1.0)
+	_check("... a third weaker while it runs", snappedf(blow.call(30.0), 0.01), 20.1)
+	_run(p, 9.0)
+	_check("... and whole again after it", snappedf(blow.call(30.0), 0.01), 30.0)
+	_run(p, 50.0)
+	p.mana = p.stats.max_mana
+	_tick(p, ["sea_rebirth"])
+	_run(p, 1.0)
+	blow.call(1000.0)
+	_check("... and it does not keep her alive", p.alive, false)
+	_away()
 
 
 ## Draws what the server told the clients of: a wrong argument is an error in the log, which fails the run.
@@ -333,6 +416,11 @@ func _try(root: String, id: String) -> void:
 	# One where he aims, whatever the ground is like.
 	crowd.append(_enemy(p, 5.0))
 	_world.enemies.pos[crowd.back()] = p.eye() + PlayerMotor.aim_dir(p.yaw, p.pitch) * 5.0 + Vector3.DOWN * 0.4
+	# Full Weight strikes where he comes down, past the crowd: one more keeps beside him, on the ground.
+	var under := -1
+	if id == "leap_slam":
+		under = _enemy(p, 0.0, 2.0)
+		crowd.append(under)
 	_world.events.clear()
 	_dealt.clear()
 	var ability: AbilityDef = Content.abilities[(Content.items[id] as ItemDef).ability]
@@ -346,6 +434,8 @@ func _try(root: String, id: String) -> void:
 		# A dash needs its key pressed anew, a cast is held down.
 		var before := float(p.ability_state[ability.id][0]) if ability.weapon == null else 0.0
 		var draws: bool = ability.weapon != null and ability.weapon.charge_time > 0.0  # lets go now and then
+		if under >= 0:
+			_world.enemies.pos[under] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
 		_tick(p, held if (i % 80 < 70 if draws else i % 20 < 10 or ability.hold) else [], Vector2(0.0, -1.0) if ability.movement else Vector2.ZERO, ability.movement and i < 120)
 		if ability.weapon == null and float(p.ability_state[ability.id][0]) < before:
 			used += 1
@@ -399,7 +489,8 @@ const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_s
 	"ghost_plague", "ghost_army", "sprint_rush", "sprint_fire", "sprint_ghost", "sprint_ram", "sprint_battery", "jump_double", "jump_slam",
 	"jump_glide", "jump_rocket", "jump_ghost", "slide_ice", "slide_blades", "slide_shield", "slide_reload", "slide_magnet", "lev_comet",
 	"lev_storm", "lev_ground", "lev_wings", "lev_anchor", "def_brittle", "def_link", "def_boil", "def_rage", "def_pull", "hoard_life",
-	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
+	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "field_return", "field_mire",
+	"field_tithe", "field_limit", "field_close", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
 	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse"]
 
 
@@ -463,7 +554,7 @@ func _try_ghost_doom(p: Player) -> bool:
 		_strike(p, e)
 	var before := _lost(e)
 	_run(p, 0.8)
-	return _lost(e) - before > 90.0 and _marks(e, "ghostly") == 0
+	return _lost(e) - before > 40.0 and _marks(e, "ghostly") == 0
 
 
 func _try_ghost_leak(p: Player) -> bool:
@@ -492,7 +583,7 @@ func _try_ghost_plague(p: Player) -> bool:
 	_strike(p, e)
 	_strike(p, e, HP * 2.0)
 	_run(p, 0.2)
-	return _lost(other) > 30.0 and _marks(other) >= 3
+	return _lost(other) > 18.0 and _marks(other) >= 3
 
 
 func _try_ghost_army(p: Player) -> bool:
@@ -526,7 +617,8 @@ func _pace(p: Player) -> float:
 func _try_sprint_rush(p: Player) -> bool:
 	_sprint(p, 1.0)
 	var first := _pace(p)
-	_sprint(p, 6.0)
+	# Just past the time it takes to the top: a longer run at that speed meets the hills.
+	_sprint(p, 2.5)
 	return _pace(p) > first * 1.3
 
 
@@ -562,7 +654,7 @@ func _try_sprint_ram(p: Player) -> bool:
 	var e := _enemy(p, 2.0)
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	_sprint(p, 0.4)
-	return _lost(e) > 30.0
+	return _lost(e) > 12.0
 
 
 func _try_sprint_battery(p: Player) -> bool:
@@ -594,7 +686,16 @@ func _try_jump_slam(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	_hop(p)
 	_run(p, 0.1)
-	return _lost(e) > 25.0 and _marks(e, "stun") > 0
+	var hit := _lost(e) > 8.0 and _marks(e, "stun") > 0
+	# A long fall beside the same one.
+	p.position.y += 40.0
+	for i in 240:
+		_step(p)
+		if i > 10 and p.motor.grounded:
+			break
+	_run(p, 0.1)
+	var blows: Array = _dealt.get("jump_slam", [])
+	return hit and blows.size() == 2 and blows[1] > blows[0] * 1.3
 
 
 func _try_jump_glide(p: Player) -> bool:
@@ -610,7 +711,7 @@ func _try_jump_rocket(p: Player) -> bool:
 	var e := _enemy(p, 2.0)
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	var top := _hop(p)
-	return _lost(e) > 25.0 and top > 4.0
+	return _lost(e) > 12.0 and top > 4.0
 
 
 func _try_jump_ghost(p: Player) -> bool:
@@ -685,7 +786,7 @@ func _try_lev_comet(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
 	for i in 180:
 		_step(p, [], Vector2.ZERO, NetConst.BTN_CROUCH)
-	return _lost(e) > 60.0
+	return _lost(e) > 18.0
 
 
 func _try_lev_storm(p: Player) -> bool:
@@ -695,7 +796,7 @@ func _try_lev_storm(p: Player) -> bool:
 	var low := _lost(e)
 	p.position.y += 10.0
 	_run(p, 1.2)
-	return low == 0.0 and _lost(e) > 40.0
+	return low == 0.0 and _lost(e) > 15.0
 
 
 func _try_lev_ground(p: Player) -> bool:
@@ -729,7 +830,7 @@ func _defile(p: Player, e: int, times: int) -> void:
 func _try_def_brittle(p: Player) -> bool:
 	var e := _enemy(p, 8.0)
 	_defile(p, e, 5)
-	return _lost(e) > 120.0
+	return _lost(e) > 100.0
 
 
 func _try_def_link(p: Player) -> bool:
@@ -809,6 +910,57 @@ func _try_hoard_gold(p: Player) -> bool:
 	return paid > 0
 
 
+## Enemy shots that hang in the air `off` metres from her, and who fired them.
+func _shots_at(p: Player, off: float, times := 1) -> int:
+	var e := _enemy(p, 8.0)
+	for i in times:
+		_world.projectiles.spawn("fireball", {"kind": "enemy", "id": e}, p.middle() + Vector3(off, 0.5 * i, 0.0), Vector3.UP * 0.01, 10.0)
+	return e
+
+
+func _try_field_return(p: Player) -> bool:
+	var e := _shots_at(p, 5.0, 2)
+	_run(p, 1.0)
+	return _world.projectiles.count == 1 and _lost(e) > 40.0
+
+
+func _try_field_mire(p: Player) -> bool:
+	var e := _shots_at(p, 5.0)
+	_run(p, 1.5)
+	var held := _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.725)
+	_run(p, 2.0)
+	# "... health a second": three of them or four in three and a half.
+	var blows: Array = _dealt.get("field_mire", [])
+	return held and blows.size() in [3, 4] and _lost(e) >= (Content.items["field_mire"] as ItemDef).value("damage", 2) * 3.0
+
+
+func _try_field_tithe(p: Player) -> bool:
+	p.mana = 0.0
+	_run(p, 1.0)
+	var alone := p.mana
+	p.mana = 0.0
+	_shots_at(p, 5.0, 3)
+	_run(p, 1.0)
+	var barrier := Barriers.amount(_world, _ref(p), "any")
+	return p.mana - alone > 19.5 and p.mana - alone < 21.0 and barrier > 48.0 and barrier < 49.5
+
+
+func _try_field_limit(p: Player) -> bool:
+	var e := _shots_at(p, 5.0, 4)
+	_run(p, 0.5)
+	var gone := _world.projectiles.count == 0
+	_shots_at(p, 5.0)
+	_run(p, 1.0)
+	return gone and _world.projectiles.count == 1 and _lost(e) > 30.0
+
+
+func _try_field_close(p: Player) -> bool:
+	_shots_at(p, 4.0)
+	_shots_at(p, 7.0)
+	_run(p, 0.1)
+	return is_equal_approx(_world.projectiles.pace[0], 0.1) and _world.projectiles.pace[1] == 1.0
+
+
 ## Holds on to a wall that is not there.
 func _hang(p: Player) -> void:
 	var g := SurfaceWalk.fresh()
@@ -836,7 +988,7 @@ func _try_grip_web(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(p.position + Vector3(3.0, 0.0, 0.0))
 	p.position.y += 8.0
 	_hanging_run(p, 1.5)
-	return _lost(e) > 20.0 and _marks(e, "slow") > 0
+	return _lost(e) > 4.0 and _marks(e, "slow") > 0
 
 
 func _try_grip_heavy(p: Player) -> bool:
@@ -870,7 +1022,7 @@ func _rail(p: Player, e: int, wait := 1.0) -> float:
 
 
 func _try_swap_double(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0)) > 70.0 * 1.4
+	return _rail(p, _enemy(p, 10.0)) > 50.0 * 1.4
 
 
 func _try_swap_cooling(p: Player) -> bool:
@@ -887,7 +1039,7 @@ func _try_swap_shield(p: Player) -> bool:
 
 
 func _try_swap_rain(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0), 1.5) > 70.0 + 18.0 * 3.0
+	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 7.0 * 3.0
 
 
 func _try_swap_inverse(p: Player) -> bool:
@@ -898,7 +1050,7 @@ func _try_swap_inverse(p: Player) -> bool:
 		_strike(p, e, 1.0, "pure", {"source": "hex_guns"})
 	var loaded := _rail(p, e)
 	_run(p, 1.0)
-	return loaded > plain * 2.0 and is_equal_approx(_rail(p, e), plain)
+	return loaded > plain * 1.6 and is_equal_approx(_rail(p, e), plain)
 
 
 # --- The dashes --------------------------------------------------------------------

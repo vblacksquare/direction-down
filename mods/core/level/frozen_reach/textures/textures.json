@@ -1,0 +1,66 @@
+{
+  "size": 1024,
+  "convention": {
+    "albedo": "sRGB colour; alpha: the height (0..1)",
+    "normal": "tangent space, OpenGL (+Y, green up the image); flat is (128,128,255)",
+    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic"
+  },
+  "sets": {
+    "grass": {
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 4.6,
+      "note": "snow in wind ripples"
+    },
+    "straw": {
+      "albedo": "straw_albedo.png",
+      "normal": "straw_normal.png",
+      "orm": "straw_orm.png",
+      "tile_m": 3.8,
+      "note": "old snow, its crust broken"
+    },
+    "moss": {
+      "albedo": "moss_albedo.png",
+      "normal": "moss_normal.png",
+      "orm": "moss_orm.png",
+      "tile_m": 4.0,
+      "note": "deep soft snow"
+    },
+    "mud": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 5.5,
+      "note": "black ice"
+    },
+    "sand": {
+      "albedo": "sand_albedo.png",
+      "normal": "sand_normal.png",
+      "orm": "sand_orm.png",
+      "tile_m": 2.6,
+      "note": "frozen gravel"
+    },
+    "ash": {
+      "albedo": "ash_albedo.png",
+      "normal": "ash_normal.png",
+      "orm": "ash_orm.png",
+      "tile_m": 3.0,
+      "note": "snow trodden into gravel"
+    },
+    "rock": {
+      "albedo": "rock_albedo.png",
+      "normal": "rock_normal.png",
+      "orm": "rock_orm.png",
+      "tile_m": 6.5,
+      "note": "grey-blue slate, rime on its ledges"
+    },
+    "relic": {
+      "albedo": "relic_albedo.png",
+      "normal": "relic_normal.png",
+      "orm": "relic_orm.png",
+      "tile_m": 7.0,
+      "note": "the ancients' flags under the frost"
+    }
+  }
+}

@@ -8,6 +8,14 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "harvest"
 const COLOR := Color(1.0, 0.55, 0.25)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-1.md.
+const POWER := {
+	"ember_round": 1.1, "venom_gland": 0.9, "serrated_edge": 1.0, "frost_needle": 1.0, "bone_ward": 1.0,
+	"marrow_tap": 1.2, "carrion_sense": 1.0, "crimson_tally": 1.0, "oil_flask": 0.9, "arc_coil": 3.0,
+	"grave_bloom": 3.1, "wildfire": 2.9, "split_vein": 3.1, "concussion_charge": 3.0, "red_harvest": 6.0,
+	"leech_vines": 5.7, "catalyst": 6.0, "storm_heart": 5.9, "funeral_bell": 5.9, "winter_heart": 18.5,
+	"moon_sickle": 17.9, "corpse_flower": 18.2, "shared_agony": 18.1
+}
 
 ## Damage a second of one stack of the base game's effects, to turn a card's number into Effects.apply's `power`.
 const BURN := 4.0
@@ -34,61 +42,61 @@ const AILMENTS: Array[String] = ["burn", "poison", "bleed", "slow", "freeze", "a
 static func register(api: ModApi) -> void:
 	api.pack({"id": PACK, "color": COLOR})
 	# --- White ---
-	_card(api, "ember_round", "white", {"hit": _ember}, {"chance": [30.0, 0.0, "%"], "dps": [6.0, 6.0]},
+	_card(api, "ember_round", "white", {"hit": _ember}, {"chance": [15.0, 0.0, "%"], "dps": [6.0, 6.0]},
 		{"hit_effects": {"burn": 1}})
-	_card(api, "venom_gland", "white", {"hit": _venom}, {"chance": [30.0, 0.0, "%"], "dps": [3.0, 3.0]},
+	_card(api, "venom_gland", "white", {"hit": _venom}, {"chance": [15.0, 0.0, "%"], "dps": [3.0, 3.0]},
 		{"hit_effects": {"poison": 1}})
-	_card(api, "serrated_edge", "white", {"hit": _serrated}, {"chance": [20.0, 0.0, "%"], "dps": [5.0, 5.0]},
+	_card(api, "serrated_edge", "white", {"hit": _serrated}, {"chance": [12.0, 0.0, "%"], "dps": [5.0, 5.0]},
 		{"hit_effects": {"bleed": 1}})
 	_card(api, "frost_needle", "white", {"hit": _frost},
-		{"chance": [20.0, 0.0, "%"], "time": [1.0, 1.0, "UNIT_SECONDS"]}, {"hit_effects": {"slow": 1}})
+		{"chance": [35.0, 0.0, "%"], "time": [1.0, 1.0, "UNIT_SECONDS"]}, {"hit_effects": {"slow": 1}})
 	_card(api, "bone_ward", "white", {"kill": _ward},
-		{"barrier": [4.0, 4.0], "cap": [20.0, 20.0], "time": [5.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+		{"barrier": [2.5, 2.5], "cap": [20.0, 20.0], "time": [5.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "marrow_tap", "white", {"kill": _marrow}, {"heal": [3.0, 3.0]}, {"enemy_allowed": false})
 	_card(api, "carrion_sense", "white", {"damage_bonus": _carrion},
-		{"bonus": [12.0, 12.0, "%"], "below": [40.0, 0.0, "%"]})
+		{"bonus": [25.0, 25.0, "%"], "below": [40.0, 0.0, "%"]})
 	_card(api, TALLY_ITEM, "white", {"kill": _tally}, {"health": [1.0, 0.0], "cap": [25.0, 25.0]}, {"enemy_allowed": false})
 	_card(api, "oil_flask", "white", {"hit": _oil, "damage_bonus": _oiled},
-		{"chance": [10.0, 0.0, "%"], "dps": [6.0, 6.0], "bonus": [25.0, 25.0, "%"]},
+		{"chance": [10.0, 0.0, "%"], "dps": [6.0, 6.0], "bonus": [25.0, 0.0, "%"]},
 		{"enemy_allowed": false, "hit_effects": {"burn": 1}})
 	# --- Green ---
 	_card(api, "arc_coil", "green", {"hit": _arc},
-		{"chance": [20.0, 0.0, "%"], "share": [50.0, 50.0, "%"], "jumps": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
+		{"chance": [35.0, 0.0, "%"], "share": [160.0, 160.0, "%"], "jumps": [3.0, 0.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
 	_card(api, "grave_bloom", "green", {"kill": _bloom},
-		{"damage": [20.0, 20.0], "radius": [3.5, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
+		{"damage": [11.0, 11.0], "radius": [3.5, 0.0, "UNIT_METRES"]}, {"enemy_allowed": false})
 	_card(api, "wildfire", "green", {"hit": _kindle, "kill": _wildfire},
-		{"chance": [10.0, 0.0, "%"], "dps": [6.0, 6.0], "stacks": [2.0, 0.0], "radius": [6.0, 0.0, "UNIT_METRES"]},
-		{"enemy_allowed": false, "hit_effects": {"burn": 2}})
-	_card(api, "split_vein", "green", {"hit": _vein}, {"chance": [20.0, 0.0, "%"], "dps": [10.0, 10.0]},
+		{"chance": [10.0, 0.0, "%"], "dps": [5.0, 5.0], "stacks": [1.0, 0.0], "radius": [6.0, 0.0, "UNIT_METRES"]},
+		{"enemy_allowed": false, "hit_effects": {"burn": 1}})
+	_card(api, "split_vein", "green", {"hit": _vein}, {"chance": [20.0, 0.0, "%"], "dps": [7.0, 7.0]},
 		{"hit_effects": {"bleed": 1}})
 	_card(api, "concussion_charge", "green", {"hit": _concussion},
-		{"chance": [10.0, 0.0, "%"], "time": [0.5, 0.5, "UNIT_SECONDS"]}, {"enemy_allowed": false, "hit_effects": {"stun": 1}})
+		{"chance": [10.0, 0.0, "%"], "time": [0.5, 0.5, "UNIT_SECONDS"]}, {"enemy_allowed": false, "hit_effects": {"stun": 1}, "stats": {"damage_pct": 10.0}})
 	_card(api, "red_harvest", "epic", {"hit": _serrated, "kill": _red_harvest},
-		{"chance": [15.0, 0.0, "%"], "dps": [5.0, 5.0], "share": [18.0, 18.0, "%"], "radius": [4.0, 0.0, "UNIT_METRES"]},
+		{"chance": [15.0, 0.0, "%"], "dps": [10.0, 10.0], "share": [60.0, 60.0, "%"], "radius": [4.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false, "hit_effects": {"bleed": 1}})
 	_card(api, "leech_vines", "epic", {"tick": _vines},
-		{"vines": [1.0, 1.0], "damage": [12.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
+		{"vines": [1.0, 1.0], "damage": [17.0, 0.0], "drain": [25.0, 0.0, "%"], "reach": [8.0, 0.0, "UNIT_METRES"],
 			"wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	# --- Red ---
 	_card(api, "catalyst", "epic", {"hit": _catalyst},
-		{"chance": [35.0, 0.0, "%"], "damage": [45.0, 45.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [0.6, 0.0, "UNIT_SECONDS"]}, {"hit_effects": {"burn": 1, "poison": 1, "bleed": 1}})
+		{"chance": [35.0, 0.0, "%"], "damage": [23.0, 23.0], "radius": [4.0, 0.0, "UNIT_METRES"], "wait": [2.0, 0.0, "UNIT_SECONDS"]}, {"hit_effects": {"burn": 1, "poison": 1, "bleed": 1}})
 	_card(api, "storm_heart", "epic", {"kill": _storm},
-		{"chance": [18.0, 18.0, "%"], "damage": [30.0, 0.0], "jumps": [4.0, 0.0], "reach": [10.0, 0.0, "UNIT_METRES"]},
+		{"chance": [50.0, 50.0, "%"], "damage": [110.0, 0.0], "jumps": [4.0, 0.0], "reach": [10.0, 0.0, "UNIT_METRES"]},
 		{"enemy_allowed": false})
 	_card(api, "funeral_bell", "epic", {"kill": _bell},
-		{"every": [10.0, 0.0], "damage": [70.0, 70.0], "radius": [9.0, 0.0, "UNIT_METRES"],
+		{"every": [10.0, 0.0], "damage": [240.0, 240.0], "radius": [6.0, 0.0, "UNIT_METRES"],
 			"time": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "winter_heart", "red", {"kill": _winter_fed, "tick": _winter},
-		{"damage": [18.0, 18.0], "step": [2.0, 0.0, "UNIT_METRES"], "most": [14.0, 0.0, "UNIT_METRES"],
+		{"damage": [11.0, 11.0], "step": [2.0, 0.0, "UNIT_METRES"], "most": [10.0, 0.0, "UNIT_METRES"],
 			"hold": [6.0, 0.0, "UNIT_SECONDS"], "wait": [0.5, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "moon_sickle", "red", {"kill": _sickle},
-		{"kills": [3.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [170.0, 170.0], "reach": [22.0, 0.0, "UNIT_METRES"],
-			"wait": [2.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
+		{"kills": [3.0, 0.0], "within": [7.0, 0.0, "UNIT_SECONDS"], "damage": [67.0, 67.0], "reach": [22.0, 0.0, "UNIT_METRES"],
+			"wait": [4.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "corpse_flower", "red", {"kill": _flower},
-		{"heal": [5.0, 5.0, "%"], "dps": [20.0, 20.0], "radius": [7.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+		{"heal": [5.0, 5.0, "%"], "dps": [11.0, 11.0], "radius": [7.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
 			"wait": [5.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	_card(api, "shared_agony", "red", {"hit": _agony, "tick": _agony_paid},
-		{"share": [60.0, 60.0, "%"], "bound": [6.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
+		{"share": [105.0, 105.0, "%"], "bound": [6.0, 0.0], "reach": [12.0, 0.0, "UNIT_METRES"], "time": [8.0, 0.0, "UNIT_SECONDS"],
 			"wait": [1.0, 0.0, "UNIT_SECONDS"]}, {"enemy_allowed": false})
 	api.stat({"id": TALLY, "group": "body", "default": 0.0, "min": 0.0})
 	api.on("stats.compute", _count_tally)
@@ -96,7 +104,8 @@ static func register(api: ModApi) -> void:
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 
@@ -183,8 +192,9 @@ static func _wildfire(t: ItemTriggers.Trigger) -> void:
 		t.apply(body, "burn", t.value("dps") / BURN, int(t.value("stacks")))
 
 
+## A crit always cuts, another hit by chance; a quick weak attack as seldom as its proc says.
 static func _vein(t: ItemTriggers.Trigger) -> void:
-	if not t.killed and (t.crits > 0 or _procs(t) > 0):
+	if not t.killed and t.times((1.0 if t.crits > 0 else t.value("chance") / 100.0) * t.coef) > 0:
 		t.apply(t.target, "bleed", t.value("dps") / BLEED)
 
 
@@ -269,7 +279,12 @@ static func _vines(t: ItemTriggers.Trigger) -> void:
 	for body in CardKit.nearest(t, at, t.value("reach"), int(t.value("vines"))):
 		t.show("vine", at, {"to": t.world.ref_pos(body), "color": BLOOD})
 		var done := t.deal(body, t.value("damage"))
-		t.heal(float(done.get("amount", 0.0)) * t.value("drain") / 100.0)
+		var drunk := float(done.get("amount", 0.0)) * t.value("drain") / 100.0
+		# What is drunk has the same end a second as lifesteal, and shares it with it.
+		if drunk > 0.0:
+			drunk = Combat.lifesteal_room(t.world, t.owner, drunk)
+		if drunk > 0.0:
+			t.heal(drunk)
 
 
 ## Every kill widens the ring and keeps it; left alone it melts by a metre every tick.
@@ -293,7 +308,8 @@ static func _winter(t: ItemTriggers.Trigger) -> void:
 	t.show("frost_ring", at, {"important": true, "radius": reach, "peer": t.owner.id, "seconds": t.value("wait") + 0.15, "color": COLD})
 	for body in t.area(at, reach, t.value("damage"), "magical", 24):
 		if t.world.ref_alive(body):
-			Effects.apply(t.world, t.owner, body, "slow", 0.8, 1.0, 1, t.item.id)
+			# Shorter than the beat: one stack of cold holds, never three.
+			Effects.apply(t.world, t.owner, body, "slow", 0.4, 1.0, 1, t.item.id)
 
 
 ## Enough kills in a row throw the sickle where the owner looks: out through everybody and back to the hand.

@@ -18,6 +18,10 @@ var short_key := ""
 var desc_key := ""
 var lore_key := ""
 var rarity := "white"
+## How strong one copy is, in units of the balance ruler (docs/balance-units.md); of an inborn item, what it is at its
+## first level. Below 0: not said, and Power takes what stands in for it (Power.of_def). It is only shown: no rule of
+## the game goes by it.
+var power := -1.0
 ## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
 ## what only elites and bosses have.
 var pack := ""
@@ -32,10 +36,20 @@ var mana_neutral := 0.0
 ## in `stats` or `mana_stats` (gain, mana_gain): {"jump_height": 0.25} of an item that gives a jump of 1.5 metres. A
 ## stat named only here starts to grow with the second copy.
 var growth: Dictionary = {}
+## Where what the copies give a stat has an end: {stat: the most gain() of it gets to}, {"jump_height": 6.3}.
+var ends: Dictionary = {}
+## Stats that are counted, not measured: gain() rounds them down (half a step of one a copy: {"extra_jumps": 0.5}).
+var whole: Array = []
+## What it takes from its owner in return: {stat: amount}, the same however many copies there are. Counted in `stats`
+## besides, and told apart from them at the end of the item's text.
+var price: Dictionary = {}
 ## Numbers of the item's behaviour: name -> [first copy, each further copy, unit, the number it stops at]; the last one
 ## may be left out, then it has no end. The mod's code reads them with value() and the description shows them through
 ## {name} in its text, so both always agree.
 var values: Dictionary = {}
+## The names among `values` that are sums of gold: they stand for the first planet, and the texts show them as they are
+## paid on the planet in hand (MapObjects.card_gold), as Trigger.pay pays them: times the pay step.
+var gold_values: Array = []
 ## Status effects the owner's damage leaves on enemies: effect id -> stacks. Only described, in the tips of this item
 ## and of the owner's abilities that reach enemies (AbilityDef.reach); the mod's code applies them.
 var hit_effects: Dictionary = {}
@@ -113,12 +127,24 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	desc_key = str(d.get("desc_key", key + "_DESC"))
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
+	power = float(d.get("power", power))
 	pack = str(d.get("pack", ""))
 	stats = d.get("stats", {})
 	mana_stats = d.get("mana_stats", {})
 	mana_neutral = clampf(float(d.get("mana_neutral", mana_neutral)), 0.0, 0.99)
 	growth = d.get("growth", {})
+	ends = d.get("ends", {})
+	whole = d.get("whole", [])
+	price = d.get("price", {})
+	if not price.is_empty():
+		var own := stats
+		stats = own.duplicate()
+		growth = growth.duplicate()
+		for stat: String in price:
+			growth[stat] = float(growth.get(stat, own.get(stat, 0.0)))
+			stats[stat] = float(own.get(stat, 0.0)) + float(price[stat])
 	values = read_values(d.get("values", {}))
+	gold_values = d.get("gold_values", [])
 	hidden = bool(d.get("hidden", false))
 	innate = bool(d.get("innate", false))
 	droppable = bool(d.get("droppable", true))
@@ -168,7 +194,10 @@ func grows_at(have: int) -> bool:
 
 ## What this many copies add to a stat all the time (`stats` and `growth`).
 func gain(stat_id: String, copies: int) -> float:
-	return _grown(stats, stat_id, copies, growth.has(stat_id) and not mana_stats.has(stat_id))
+	var out := _grown(stats, stat_id, copies, growth.has(stat_id) and not mana_stats.has(stat_id))
+	if ends.has(stat_id):
+		out = minf(out, float(ends[stat_id]))
+	return floorf(out + 0.001) if stat_id in whole else out
 
 
 ## What this many copies add to a stat while the owner's mana is full (`mana_stats` and `growth`).
@@ -191,8 +220,10 @@ func plain_stats() -> Array:
 
 
 ## What part of `mana_stats` the owner gets with this share of his mana left: 1 when full, below 0 under `mana_neutral`.
-func mana_share(full: float) -> float:
-	return (clampf(full, 0.0, 1.0) - mana_neutral) / (1.0 - mana_neutral)
+## An item whose levels move that share has it as a value too, "mana_neutral" (percent): `level` is that of it.
+func mana_share(full: float, level: int = 1) -> float:
+	var neutral := minf(value("mana_neutral", level) / 100.0, 0.99) if values.has("mana_neutral") else mana_neutral
+	return (clampf(full, 0.0, 1.0) - neutral) / (1.0 - neutral)
 
 
 ## A behaviour number for this many copies (linear: the first copy's value plus the per-copy step, up to its end).

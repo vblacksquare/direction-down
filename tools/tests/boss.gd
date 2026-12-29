@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss.gd
 
+const Heads := preload("res://tools/tests/lib/heads.gd")
 const TestBoss := preload("res://tools/tests/lib/test_boss.gd")
 const DT := 1.0 / 30.0
 const NOBODY := {"kind": "none"}
@@ -35,6 +36,8 @@ func _ready() -> void:
 		_finales.append(ctx.finale)
 		ctx.cancel = _cancel_finale)
 	Hooks.on("enemy.telegraph", func(ctx: Dictionary) -> void: ctx.cancel = _cancel_telegraph)
+	# Each blow is checked where it is meant to land; with their heads bosses lead them (warband.gd).
+	Heads.off()
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)

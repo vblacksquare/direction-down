@@ -34,13 +34,16 @@ const RULES := {
 	# Joining: seconds of the run during which a newcomer still spawns alive.
 	"late_join_grace": [60.0, 0.0, 3600.0],
 	# Difficulty: per minute, and how much faster with every player after the first (a share of that).
-	"difficulty_per_minute": [0.15, 0.0, 10.0], "difficulty_per_player": [0.3, 0.0, 5.0],
+	"difficulty_per_minute": [0.15, 0.0, 10.0], "difficulty_per_player": [0.1, 0.0, 5.0],
 	# On a journey every further planet makes the difficulty this share higher.
 	"difficulty_per_stage": [0.2, 0.0, 5.0],
 	# The director's income a second: base + per difficulty, times 1 + per player after the first; and how many
 	# enemies it may buy in one tick.
 	"director_rate_base": [1.25, 0.0, 100.0], "director_rate_per_difficulty": [1.25, 0.0, 100.0],
-	"director_rate_per_player": [0.35, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	"director_rate_per_player": [0.25, 0.0, 10.0], "spawn_burst": [8.0, 1.0, 64.0],
+	# How the director's income bends with the difficulty (director_rate); 1: a straight line. Below 1 the later
+	# planets bring fewer bodies, each stronger, and a kill pays that much more (director_scarcity).
+	"director_rate_difficulty_power": [0.45, 0.1, 3.0],
 	# The pace of a level (SpawnWaves): the seconds of calm it begins with and the share of the income that comes in
 	# them; then the seconds from wave to wave (0: an even stream), the share of the income that comes in waves, how long
 	# one takes to arrive, how much larger than the first each further one is, and at most.
@@ -51,8 +54,12 @@ const RULES := {
 	# (degrees) that counts as sight.
 	"enemy_spawn_near": [25.0, 0.0, 200.0], "enemy_spawn_far": [40.0, 1.0, 200.0],
 	"enemy_spawn_tries": [12.0, 1.0, 64.0], "enemy_spawn_view_angle": [70.0, 0.0, 180.0],
-	# Enemies as difficulty grows above 1: health, elites, items.
-	"enemy_health_per_difficulty": [0.5, 0.0, 10.0],
+	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
+	# 1 to its power, see enemy_health_growth), elites, items.
+	# Health, blows and the director's income are fitted to the units a hero holds by that time, so that on normal the
+	# threat (Threat.power) keeps level with them (docs/rebalance/pace.md).
+	"enemy_health_per_difficulty": [1.8, 0.0, 10.0], "enemy_health_difficulty_power": [1.15, 0.1, 5.0],
+	"enemy_damage_per_difficulty": [0.25, 0.0, 10.0], "enemy_damage_difficulty_power": [0.8, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
 	"enemy_item_chance_per_difficulty": [0.15, 0.0, 1.0], "enemy_item_chance_max": [0.8, 0.0, 1.0],
 	"enemy_item_rolls_per_difficulty": [1.0, 0.0, 5.0],
@@ -87,23 +94,46 @@ const RULES := {
 	# Enemy attacks: seconds between two, before the first, and before a beam hits the same player again.
 	"enemy_attack_pause": [1.2, 0.0, 30.0], "enemy_attack_first_delay": [1.0, 0.0, 30.0],
 	"enemy_beam_rehit": [0.8, 0.1, 30.0],
-	# How much dearer an object gets with every one of its group a player buys (MapObjectDef.price_growth), times this;
-	# 0: not at all.
+	# A chest's price rises with every chest its buyer has bought in the run (MapObjectDef.price_curve): the first price
+	# times 1 + price_step * n + price_bend * (n / price_bend_at) ^ price_bend_power, a straight part and then a bend
+	# that takes over at about "price_bend_at" chests (docs/rebalance/pace.md).
+	"price_step": [0.05, 0.0, 100.0], "price_bend": [0.7, 0.0, 1000.0],
+	"price_bend_at": [20.0, 1.0, 100000.0], "price_bend_power": [4.0, 1.0, 10.0],
+	# Every such rise, the straight "price_growth" of an object too, times this; 0: prices do not rise.
 	"price_growth_scale": [1.0, 0.0, 100.0],
+	# What kills, containers, camps and altars pay: the plain gold times "gold_pay_start" times the pay step of the
+	# planet, 1 + gold_pay_step * b + gold_pay_bend * b ^ gold_pay_bend_power with b planets left behind
+	# (MapObjects.pay_step). Cards that name gold take the step alone.
+	"gold_pay_start": [0.7, 0.0, 100.0], "gold_pay_step": [0.2, 0.0, 100.0],
+	"gold_pay_bend": [0.3, 0.0, 100.0], "gold_pay_bend_power": [2.5, 1.0, 10.0],
 	# On the way to the next planet leftover gold becomes experience (GoldExchange): what one gold is worth at
-	# difficulty 1 (0: the gold is kept), and the most levels one exchange brings (0: no limit).
-	"gold_to_xp": [0.3, 0.0, 100.0], "gold_xp_levels": [3.0, 0.0, 100.0],
-	# Gold for a kill is the enemy's gold times difficulty to this power.
-	"kill_gold_exponent": [1.0, 0.0, 3.0],
+	# the first planet (0: the gold is kept), and the most levels one exchange brings (0: no limit).
+	"gold_to_xp": [0.125, 0.0, 100.0], "gold_xp_levels": [1.0, 0.0, 100.0],
+	# Gold for a kill is the enemy's gold times difficulty to this power (0: the same all run).
+	"kill_gold_exponent": [0.0, 0.0, 3.0],
+	# A kill pays less the more enemies the director sends for each hero (Director.crowd): the gold is divided by that
+	# number to this power, so that gold follows the threat and larger waves do not bring a flood of it; 0: not divided.
+	"kill_gold_crowd_power": [1.0, 0.0, 3.0],
 	# Experience (Experience): what the first level takes, the share of that each further one takes more, and the part by
 	# which a kill's worth is divided for every living hero after the first (0: each gets the whole, 1: it is shared out).
-	"xp_first": [30.0, 1.0, 1000000.0], "xp_growth": [0.15, 0.0, 10.0], "xp_split": [0.35, 0.0, 1.0],
-	# Levels come slower as they go: how many times as dear a level becomes in the end (1: never dearer than
-	# "xp_growth" makes it) and the level from which it is that dear.
-	"xp_slowdown": [6.0, 1.0, 100.0], "xp_slowdown_level": [60.0, 2.0, 1000.0],
-	# How many levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
-	# that counts from then on, until the next planet.
-	"xp_planet_levels": [10.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
+	"xp_first": [25.0, 1.0, 1000000.0], "xp_growth": [0.0, 0.0, 10.0], "xp_split": [1.0, 0.0, 1.0],
+	# The steep start: how many times as dear the levels get over the first few (1: no steeper than "xp_growth" makes
+	# them) and the level from which they are that dear. A wave or a camp then brings one level, not five.
+	"xp_slowdown": [8.0, 1.0, 100.0], "xp_slowdown_level": [4.0, 2.0, 1000.0],
+	# The bend far up: a level costs 1 + (levels behind it / "xp_bend_at") ^ "xp_bend_power" times as much on top, so
+	# that later planets, whose enemies are worth more, do not bring levels faster. 0 as "xp_bend_at": no bend.
+	"xp_bend_at": [20.0, 0.0, 1000000.0], "xp_bend_power": [2.0, 1.0, 10.0],
+	# The most levels a hero gains on one planet at the full pace (0: no limit) and the share of a kill's experience
+	# that counts from then on, until the next planet: a safety net above the usual 5 to 8.
+	"xp_planet_levels": [12.0, 0.0, 1000.0], "xp_over_share": [0.1, 0.0, 1.0],
+	# The cards of a level (Experience): how often each comes in each rarity, next to the other rarities, and the points
+	# one of that rarity gives its number (StatLevels): a point is half a level, one copy of the item.
+	"upgrade_white_weight": [75.0, 0.0, 1000000.0], "upgrade_green_weight": [20.0, 0.0, 1000000.0],
+	"upgrade_epic_weight": [4.0, 0.0, 1000000.0], "upgrade_red_weight": [1.0, 0.0, 1000000.0],
+	"upgrade_white_points": [1.0, 1.0, 100.0], "upgrade_green_points": [2.0, 1.0, 100.0],
+	"upgrade_epic_points": [4.0, 1.0, 100.0], "upgrade_red_points": [10.0, 1.0, 100.0],
+	# Lifesteal brings a hero, or an ally, at most this share of full health (percent) a second; 0: no end.
+	"lifesteal_cap": [2.0, 0.0, 100.0],
 	# Fighting: how much each point of armor counts, and the periodic barrier of "barrier_pulse_pct".
 	"armor_strength": [0.06, 0.0, 1.0],
 	"barrier_pulse_period": [8.0, 0.5, 120.0], "barrier_pulse_time": [4.0, 0.1, 120.0],
@@ -155,6 +185,34 @@ static func of(id: String) -> float:
 		return value
 	var rule: Variant = RULES.get(id)
 	return 1.0 if rule == null else rule[0]
+
+
+## What the director earns a second for a lone hero at this difficulty, before the waves and the dials (rules
+## "director_rate_*"): "base + per_difficulty" at difficulty 1, then bent by the power.
+static func director_rate(difficulty: float) -> float:
+	return of("director_rate_base") + of("director_rate_per_difficulty") \
+		* (1.0 + pow(maxf(difficulty - 1.0, 0.0), of("director_rate_difficulty_power")))
+
+
+## How many times fewer bodies come at this difficulty than if the income grew in a straight line with it. Gold and
+## experience are counted by that line, so the kill of one the waves sent pays this much more (Director.wave_pay).
+static func director_scarcity(difficulty: float) -> float:
+	var rate := director_rate(difficulty)
+	var straight := of("director_rate_base") + of("director_rate_per_difficulty") * maxf(difficulty, 1.0)
+	return straight / rate if rate > 0.0 else 1.0
+
+
+## The health of an enemy that comes at this difficulty, next to its definition's: 1 at difficulty 1, then ever
+## faster (rules "enemy_health_*"). Everything that makes an enemy, and the threat panel, goes by it.
+static func enemy_health_growth(difficulty: float) -> float:
+	return 1.0 + of("enemy_health_per_difficulty") \
+		* pow(maxf(difficulty - 1.0, 0.0), of("enemy_health_difficulty_power"))
+
+
+## The same for what enemies' blows do (rules "enemy_damage_*"); Combat applies it.
+static func enemy_damage_growth(difficulty: float) -> float:
+	return 1.0 + of("enemy_damage_per_difficulty") \
+		* pow(maxf(difficulty - 1.0, 0.0), of("enemy_damage_difficulty_power"))
 
 
 ## Every dial there is: id -> [least, most].

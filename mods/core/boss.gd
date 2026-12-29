@@ -2,7 +2,7 @@ extends RefCounted
 ## The first planet's boss, the Rotten Tree: a treant four and a half golems tall. Its attacks, the items that carry them (so another
 ## enemy given one fights that way too) and the enemy itself. Registered like any mod's content.
 ## Whatever it hits is flung far away; its own kind too, but that does not hurt them. It has a single phase.
-## Numbers are placeholders until balancing.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const TreantFx := preload("treant_fx.gd")
 
@@ -90,26 +90,26 @@ func _attacks() -> void:
 	# The common blow: an arm swept wide in front of it, the right one or the left.
 	for side: String in ["right", "left"]:
 		attack.call({"id": "treant_swipe_" + side, "anim": "swipe_" + side, "shape": "cone", "reach": 8.5, "angle": 75.0,
-			"damage": 30.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
+			"damage": 25.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
 			"knock_up": 7.0, "hit_sound": "treant_swing", "mark": "", "warn_view": TreantFx.gather,
 			"strike_view": TreantFx.swipe})
 	# Both fists on the ground, and a wave running out from there, to be jumped over.
-	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 40.0,
+	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 32.0,
 		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.35, "recover": 0.7,
 		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_wave",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.slam, "wave_view": TreantFx.ridge})
 	# Vines seize those of its kind that are near, or pull spiders out of the ground, and throw them one by one.
 	attack.call({"id": "treant_vines", "anim": "vines", "shape": "vines", "radius": 24.0, "count": 3, "duration": 1.8,
-		"summon": {"spider": 3}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
+		"summon": {"spider": 2}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
 		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.rooting})
 	# For whoever its arms do not reach, up in the air or far off: three lumps side by side out of its maw, thrown ahead of
 	# one who moves.
 	attack.call({"id": "treant_spit", "anim": "spit", "shape": "volley", "projectile": "treant_clod", "salvos": [3],
-		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 16.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
+		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 10.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
 		"max_range": 70.0, "knock": 11.0, "knock_up": 5.0, "hit_sound": "treant_spit", "mark": "", "shove": false,
 		"warn_sound": "treant_warn_spit", "warn_view": TreantFx.gather})
-	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 26.0, "windup": 0.9, "recover": 0.6,
+	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 8.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 
 
@@ -126,7 +126,7 @@ func _treant() -> void:
 	api.enemy({
 		"id": "rotten_treant",
 		"tracks": "treant_track",
-		"health": 4500.0,
+		"health": 1450.0,
 		"speed": 2.7,
 		"behavior": _walk,
 		"attack_range": 4.0,  # how near it comes
@@ -150,7 +150,7 @@ func _treant() -> void:
 			"default": true,
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
+			"health_per_difficulty": 4.4,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
@@ -162,7 +162,7 @@ func _treant() -> void:
 			"arrival": "treant_arrival",
 			"call": "boss_call",
 			"roar": "treant_roar",
-			"director_rate": 0.25,
+			"director_rate": 0.15,
 			# The numbers of the way off the planet: the rules evacuation_*.
 			"finale": "evacuation",
 		},

@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss_mind.gd
 
+const Heads := preload("res://tools/tests/lib/heads.gd")
 const DT := NetConst.PHYS_DT
 
 var _world: World
@@ -20,6 +21,8 @@ func _ready() -> void:
 	Mods._activate(ModInfo.from_file("res://mods_src/pawnbroker/mod.json"))
 	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	# This is the mind of a boss without a head (warband.gd has the others).
+	Heads.off()
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
@@ -48,7 +51,7 @@ func _physics_process(_delta: float) -> void:
 
 func _check_chains_named() -> void:
 	for def: EnemyDef in Content.enemies.values():
-		if def.boss.is_empty():
+		if def.boss.is_empty() or def.boss.get("mini", false):  # a lesser one has too few attacks for chains
 			continue
 		var chains: Dictionary = def.boss.get("chains", {})
 		var unknown: Array = []
@@ -181,7 +184,10 @@ func _check_every_boss() -> void:
 		if def.boss.is_empty():
 			continue
 		var slot := _boss(def.id)
-		for off: Vector3 in [Vector3(5.0, 0.0, 0.0), Vector3(25.0, 0.0, 0.0), Vector3(20.0, 20.0, 0.0)]:
+		var places := [Vector3(5.0, 0.0, 0.0), Vector3(25.0, 0.0, 0.0), Vector3(20.0, 20.0, 0.0)]
+		if def.boss.get("mini", false):  # a lesser one may have nothing for one so high up
+			places.pop_back()
+		for off: Vector3 in places:
 			_place(_a, off)
 			_send_off(_b)
 			_a.velocity = Vector3(0.0, 0.0, 7.0)
@@ -202,7 +208,7 @@ func _check_health() -> void:
 				break
 		health[hard] = float(_world.boss_fight.fight(fight).max_hp)
 		_world.boss_fight.end_fight(fight)
-	_check("its health at difficulty 5", absf(health[5.0] / health[1.0] - (1.0 + 1.5 * pow(4.0, 1.3))) < 0.01, true)
+	_check("its health at difficulty 5", absf(health[5.0] / health[1.0] - (1.0 + 4.4 * pow(4.0, 1.3))) < 0.01, true)
 
 
 ## What a boss attacks with in so many choices, nothing on its cooldown: id -> times.
@@ -229,7 +235,7 @@ func _boss(id: String) -> int:
 	var slot := _world.enemies.spawn(id, _at)
 	_world.enemies.appearing[slot] = 0.0
 	var phases: Array = (Content.enemies[id] as EnemyDef).boss.phases
-	_world.enemies.add_items(slot, phases[0].items)
+	_world.enemies.add_items(slot, phases[0].get("items", {}))
 	_world.enemy_attacks.watch(slot)
 	return slot
 

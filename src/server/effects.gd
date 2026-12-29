@@ -62,9 +62,7 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 	Hooks.emit("effect.apply", ctx)
 	if ctx.cancel:
 		return false
-	var time := float(ctx.duration)
-	if def.control:
-		time *= 1.0 - float(world.ref_stats(target).get("control_resist", 0.0)) / 100.0
+	var time := lasting(world, target, id, float(ctx.duration))
 	if time < 0.05 or int(ctx.stacks) <= 0:
 		return false
 	if target.kind == "player":
@@ -77,6 +75,38 @@ static func apply(world: World, source: Dictionary, target: Dictionary, id: Stri
 		world.enemies.add_effect(target.id, e, time, int(ctx.stacks), float(ctx.power), world.encode_ref(source))
 	world.counters.effects[id] = int(world.counters.effects.get(id, 0)) + 1
 	return true
+
+
+## How long `duration` seconds of an effect last on that body: control is cut by its "control_resist".
+static func lasting(world: World, target: Dictionary, id: String, duration: float) -> float:
+	var e := index_of(id)
+	if e >= 0 and _defs[e].control:
+		return duration * (1.0 - float(world.ref_stats(target).get("control_resist", 0.0)) / 100.0)
+	return duration
+
+
+## The strength summed over a pile of stacks after `stacks` more of `power` each: it had `had` of them with `sum` between
+## them. A stronger application raises the whole pile; of damage over time it raises only as many stacks as it brings,
+## those that do not fit under the cap taking the place of weaker ones: each adds what it has over their mean.
+static func piled(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> float:
+	var added := mini(stacks, def.max_stacks - had)
+	var now := sum + power * added
+	if not def.hurts():
+		return maxf(now, power * (had + added))
+	var over := stacks - added
+	var mean := sum / had if had > 0 else 0.0
+	if over <= 0 or power <= mean:
+		return now
+	return minf(now + (power - mean) * over, maxf(now, power * (had + added)))
+
+
+## Whether that application makes the pile last from now: of damage over time, one that adds no stack and is weaker than
+## the pile's mean does not. No stacks at all is prolong().
+static func lasts(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> bool:
+	if stacks <= 0 or had < def.max_stacks or not def.hurts():
+		return true
+	var mean := sum / had
+	return power >= mean or is_equal_approx(power, mean)
 
 
 ## Lets the stacks an effect already has on a body last at least `duration` more seconds.
@@ -105,6 +135,18 @@ static func stacks(world: World, body: Dictionary, id: String) -> int:
 		var held := world.entities.effect(body.id, e)
 		return 0 if held.is_empty() else int(held[1])
 	return world.enemies.effect_stacks(body.id, e)
+
+
+## The power summed over the stacks of an effect on a body (piled), 0 without it.
+static func power_on(world: World, body: Dictionary, id: String) -> float:
+	if stacks(world, body, id) == 0:
+		return 0.0
+	var e := index_of(id)
+	if body.kind == "player":
+		return float((world.players[body.id] as Player).effects[e][2])
+	if body.kind == "entity":
+		return float(world.entities.effect(body.id, e)[2])
+	return world.enemies.fx_power[int(body.id) * _defs.size() + e]
 
 
 ## [effect index, stacks, ...] of those of a player's effects that change stats, to see when they do.

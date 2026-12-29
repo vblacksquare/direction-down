@@ -7,7 +7,7 @@ extends RefCounted
 ## content; its bursts of ice are the planet's (frozen_fauna.gd, "frozen_crack_burst").
 ##
 ## It names its planet itself, so it comes nowhere else.
-## Numbers are placeholders until balancing; tools/tests/perf/boss_balance.gd measures bosses against each other.
+## Health and blows are counted in docs/rebalance/bosses.md; tools/tests/perf/boss_balance.gd measures bosses.
 
 const Me := preload("frozen_knight.gd")
 
@@ -98,13 +98,13 @@ func _attacks() -> void:
 		"windup": 3.6, "recover": 1.0, "knock": 12.0, "knock_up": 8.0, "warn_sound": "frozen_knight_call",
 		"hit_sound": "boss_slam", "strike_view": Me._ring_burst})
 	# Low and drawn back, the point level: then all of it down the lane. Step aside.
-	attack.call({"id": "frozen_knight_thrust", "anim": "thrust", "shape": LANE, "damage": 34.0, "windup": 1.1,
+	attack.call({"id": "frozen_knight_thrust", "anim": "thrust", "shape": LANE, "damage": 25.0, "windup": 1.1,
 		"recover": 0.8, "cooldown": 4.5, "max_range": 15.0, "knock": 13.0, "knock_up": 4.0,
 		"values": {"length": LANE_LENGTH, "width": LANE_WIDTH, "from": LANE_FROM},
 		"warn_sound": "frozen_knight_warn_thrust", "hit_sound": "frozen_knight_blade", "strike_view": Me._lane_burst})
 	# The blade drawn far out behind it and carried across everything before it. Back off, or get behind.
 	attack.call({"id": "frozen_knight_sweep", "anim": "sweep", "shape": "cone", "reach": 8.0, "angle": 130.0,
-		"damage": 30.0, "windup": 1.0, "recover": 0.7, "cooldown": 3.5, "max_range": 7.0, "knock": 14.0,
+		"damage": 25.0, "windup": 1.0, "recover": 0.7, "cooldown": 3.5, "max_range": 7.0, "knock": 14.0,
 		"knock_up": 6.0, "warn_sound": "frozen_knight_warn_sweep", "hit_sound": "frozen_knight_blade",
 		"strike_view": Me._sweep_burst})
 	# It goes down into the ice and comes up where its target stood.
@@ -119,7 +119,7 @@ func _attacks() -> void:
 		"hit_sound": "frozen_knight_burst", "strike_view": Me._thorns_burst})
 	# For whoever is up in the air or far off: the thorns of its back, three at a time, each ahead of one who moves.
 	attack.call({"id": "frozen_knight_volley", "anim": "volley", "shape": "volley", "projectile": "frozen_thorn",
-		"salvos": [3, 3, 3], "spread": 9.0, "duration": 1.2, "muzzle": BACK, "damage": 12.0, "windup": 1.2,
+		"salvos": [3, 3, 3], "spread": 9.0, "duration": 1.2, "muzzle": BACK, "damage": 10.0, "windup": 1.2,
 		"recover": 0.6, "cooldown": 7.0, "min_range": 9.0, "max_range": 75.0, "knock": 3.0, "knock_up": 2.0,
 		"shove": false, "warn_sound": "frozen_knight_warn_volley", "hit_sound": "frozen_knight_burst"})
 
@@ -139,7 +139,7 @@ func _items() -> void:
 func _knight() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 4650.0,
+		"health": 1450.0,
 		"speed": 2.8,
 		"behavior": Me._walk,
 		"attack_range": 6.0,  # how near it comes
@@ -165,7 +165,7 @@ func _knight() -> void:
 				{"below": 0.33, "items": {"frozen_knight_crown": 1}, "name_key": "PHASE_FROZEN_KNIGHT_CROWN"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
+			"health_per_difficulty": 4.4,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

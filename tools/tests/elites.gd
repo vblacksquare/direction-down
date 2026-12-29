@@ -500,11 +500,13 @@ func _check_rewards() -> void:
 	var killed: Array = []
 	var on_kill := func(ctx: Dictionary) -> void: killed.append(ctx.elite)
 	Hooks.on("enemy.killed", on_kill)
+	Dials.set_rule("kill_gold_crowd_power", 0.0, "console")
 	var before := p.gold
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": i}, 100000.0, "pure", 0.0)
 	Hooks.off("enemy.killed", on_kill)
 	_check("an elite pays its multiple of gold", p.gold - before,
-		(Content.enemies["golem"] as EnemyDef).gold * 2.0 * (Content.elites["shielded"] as EliteDef).gold_mult, 0.001)
+		(Content.enemies["golem"] as EnemyDef).gold * (Content.elites["shielded"] as EliteDef).gold_mult
+			* Dials.of("gold_pay_start"), 0.001)
 	_check("... and enemy.killed names it", killed, ["shielded"])
 	_reset()
 

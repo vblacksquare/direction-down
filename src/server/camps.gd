@@ -113,7 +113,7 @@ func _spot(def: CampDef, rng: RandomNumberGenerator) -> Variant:
 		if p == null or def.placement.is_valid():
 			return p
 		# Far enough from the boss too: its fight must not wake a camp.
-		if Vector2(p.x, p.z).length() < def.min_from_start or not level.open_ground(p) \
+		if Vector2(p.x, p.z).distance_to(level.spawn_rect.get_center()) < def.min_from_start or not level.open_ground(p) \
 				or level.target_rect.grow(def.wake).has_point(Vector2(p.x, p.z)):
 			continue
 		if list.any(func(c: Dictionary) -> bool: return _flat(c.center, p) < def.spacing):

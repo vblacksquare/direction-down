@@ -45,7 +45,8 @@ func _run() -> void:
 		var middle := Vector3(peak.x * 0.999, 0.0, peak.z * 0.999)
 		var hit := _ray(ALONE + middle + Vector3(0.0, peak.y + 5.0, 0.0), ALONE + middle + Vector3(0.0, low.y - 1.0, 0.0))
 		var met := false
-		for d: Vector2 in [Vector2.ZERO, Vector2(0.03, 0.0), Vector2(-0.03, 0.0), Vector2(0.0, 0.03), Vector2(0.0, -0.03)]:
+		for d: Vector2 in [Vector2.ZERO, Vector2(0.03, 0.0), Vector2(-0.03, 0.0), Vector2(0.0, 0.03), Vector2(0.0, -0.03),
+				Vector2(0.03, 0.03), Vector2(0.03, -0.03), Vector2(-0.03, 0.03), Vector2(-0.03, -0.03)]:
 			var side := Vector3(d.x, 0.0, d.y)
 			hit = _ray(ALONE + middle + side + Vector3(0.0, peak.y + 5.0, 0.0), ALONE + middle + side + Vector3(0.0, low.y - 1.0, 0.0))
 			met = met or (not hit.is_empty() and hit.position.y - ALONE.y > peak.y - 1.0)

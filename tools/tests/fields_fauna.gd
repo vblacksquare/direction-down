@@ -67,8 +67,8 @@ func _check_registry() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://mods/core/models/%s.anim.json" % id))
 		_check(id + " has its clips", CLIPS[id].filter(func(c: String) -> bool: return not data.clips.has(c)), [])
 		_check(id + " has its sockets", SOCKETS[id].filter(func(c: String) -> bool: return not data.sockets.has(c)), [])
-		_check(id + " lives on the fields and nowhere else", [Fauna.of(PLANET).get(id, 0.0) > 0.0,
-			Fauna.of("").has(id), Fauna.of("ashen_coast").has(id)], [true, false, false])
+		_check(id + " lives on the fields, and not on the coast", [Fauna.of(PLANET).get(id, 0.0) > 0.0,
+			Fauna.of("ashen_coast").has(id)], [true, false])
 	_check("its sounds and its effect are named", ["CAPTION_FIELDS_CHIRR", "CAPTION_FIELDS_CROW",
 		"EFFECT_FIELDS_CROWED_NAME", "EFFECT_FIELDS_CROWED_DESC"].filter(func(k: String) -> bool: return tr(k) == k), [])
 

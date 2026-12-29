@@ -52,11 +52,11 @@ func _check_difficulty() -> void:
 	_check("a death keeps the difficulty", _world.difficulty, two)
 	_check("... and the price of a chest", _world.objects.cost_of(chest), price)
 	_world.run_time = 300.0
-	_check("... which grows as for the whole team", snappedf(_world._compute_difficulty(), 0.001), 1.975)
+	_check("... which grows as for the whole team", absf(_world._compute_difficulty() - 1.825) < 0.001, true)
 
 	_leave(2)
 	var alone := _world._compute_difficulty()
-	_check("a player who left does not lower it", alone >= 1.975 - 0.001, true)
+	_check("a player who left does not lower it", alone >= 1.825 - 0.001, true)
 
 	var lower := func(ctx: Dictionary) -> void: ctx.value = 1.0
 	Hooks.on("difficulty.compute", lower)

@@ -1,11 +1,12 @@
 extends ModBase
 ## Claude as the director of the match. The server of the match speaks MCP to this computer (http.gd, mcp.gd): Claude looks
 ## at the fight (report.gd), buys enemies with what the game's director would have earned (purse.gd) and gives them orders
-## (orders.gd).
+## (orders.gd). Beyond that seat it has the whole game: the console's commands and the lobby (access.gd).
 ##
 ## Nothing changes until Claude takes over, and the game's own director is back as soon as Claude lets go, falls silent or
 ## the run ends. The mod is the server's alone: players who join need nothing.
 
+const Access := preload("access.gd")
 const Bosses := preload("bosses.gd")
 const Builds := preload("builds.gd")
 const Champions := preload("champions.gd")
@@ -62,6 +63,7 @@ var reactions: Reactions
 var sky: Skies
 var bosses: Bosses
 var memory := Memory.new()
+var access := Access.new()
 
 var _mcp: Mcp
 var _retry_at := 0
@@ -81,13 +83,17 @@ func _mod_init() -> void:
 		"server": true, "changed": func(_value: Variant) -> void:
 			if http != null:
 				_open()})
+	api.setting({"id": "full_access", "type": "switch", "default": true, "server": true})
+	api.setting({"id": "any_code", "type": "switch", "default": false, "server": true})
+	access.setting = api.setting_value
+	access.write_log = api.log
 	# The server is up, or the run has begun, or the mod was read again: whichever is first.
 	api.on("server.settings", func(_ctx: Dictionary) -> void: _start())
 	api.on("mods.reloaded", func(ctx: Dictionary) -> void:
 		if ctx.id == api.mod.id and ctx.world != null and ctx.world.is_server:
 			_start()
 			_begin(ctx))
-	# Before the Warband and its like, which put their behaviours in place here.
+	# Before the game (mods/core/warband) and other mods, which put their behaviours in place here.
 	api.on("run.started", _begin, -LAST - 100)
 	memory.read = api.server_data
 	memory.write = api.set_server_data
@@ -201,6 +207,7 @@ func _poll() -> void:
 			_open()
 		return
 	http.poll()
+	_mind_lobby()
 	if world != null and pause.watch(world):
 		report.tell("the host has lifted your pause", true)
 	if _waiting.is_empty():
@@ -217,7 +224,7 @@ func _poll() -> void:
 func _begin(ctx: Dictionary) -> void:
 	if not ctx.world.is_server:
 		return
-	_let_go()
+	_leave_run()
 	_start()
 	world = ctx.world
 	orders = Orders.new(world)
@@ -240,10 +247,17 @@ func _begin(ctx: Dictionary) -> void:
 	for one: Object in [tasks, deals, champions, orders]:
 		one.happened = reactions.happened
 	champions.place = func(near: Player) -> Vector3: return purse.place(near, "any", 0.0)
-	reactions.act = _do
+	reactions.act = _react_with
 	reactions.tell = report.tell
 	reactions.place_of = map.place_of
 	report.tell("the run has begun")
+
+
+## The run was left without an end (the commands restart and lobby): what was saved up in it is not for the next one.
+func _leave_run() -> void:
+	if world != null and is_instance_valid(world):
+		purse.forget()
+	_let_go()
 
 
 ## The match is the game's again.
@@ -342,6 +356,7 @@ func _call(tool: String, given: Dictionary, reply: Callable) -> void:
 	_silent = 0.0
 	if world != null and not is_instance_valid(world):
 		world = null
+	_mind_lobby()
 	if tool == "wait":
 		var seconds := clampf(_number(given.get("seconds"), 15.0), WAIT_LEAST, WAIT_MOST)
 		var now := Time.get_ticks_msec()
@@ -361,6 +376,10 @@ func _call(tool: String, given: Dictionary, reply: Callable) -> void:
 	if tool in ["remember", "recall"]:
 		reply.call(_remember(given) if tool == "remember" else _recall(given))
 		return
+	# The lobby is there without a run, and commands say themselves when there is none.
+	if tool in ["command", "commands", "lobby"]:
+		reply.call({"command": access.command, "commands": access.list, "lobby": access.lobby_tool}[tool].call(given))
+		return
 	if world == null:
 		reply.call({"error": "no run is on. The players are in the lobby, or the last run is over; call wait"})
 		return
@@ -374,9 +393,24 @@ func _do(tool: String, given: Dictionary) -> Dictionary:
 		"take_over": _take_over.bind(given), "enemies": _list.bind(given), "squad": _regroup.bind(given), "truce": _truce.bind(given),
 		"pause": _pause.bind(given), "spawn": _spawn.bind(given), "order": _order.bind(given), "task": _task.bind(given),
 		"deal": _deal.bind(given), "gift": _gift.bind(given), "champion": _champion.bind(given), "react": _react.bind(given),
-		"sky": _sky.bind(given), "boss": _boss.bind(given), "say": _say.bind(given),
+		"sky": _sky.bind(given), "boss": _boss.bind(given), "say": _say.bind(given), "place": _place.bind(given),
 	}
 	return hands[tool].call() if hands.has(tool) else {"error": "no tool %s" % tool}
+
+
+## A step of a reaction. The step before it may have ended the run.
+func _react_with(tool: String, given: Dictionary) -> Dictionary:
+	_mind_lobby()
+	if tool == "command":
+		return access.command(given)
+	return {"error": "the run is over"} if world == null else _do(tool, given)
+
+
+## The command `lobby` brings the players back there without an end of the run: it is over for us all the same. The next
+## one is told by "run.started".
+func _mind_lobby() -> void:
+	if world != null and access.is_in_lobby():
+		_leave_run()
 
 
 func _take_over(given: Dictionary) -> Dictionary:
@@ -774,6 +808,7 @@ func _champion(given: Dictionary) -> Dictionary:
 		slot = world.director.put(def.id, purse.place(player, str(given.get("side", "any")), _number(given.get("distance"), 0.0)))
 		if slot < 0:
 			return {"error": "the map is full"}
+		Purse.of_the_crowd(world, slot)
 	purse.money -= price
 	var one := champions.name_it(slot, name, clampi(int(_number(given.get("get_away"), 1.0)), 0, 2))
 	memory.settle(name)
@@ -793,6 +828,26 @@ func _react(given: Dictionary) -> Dictionary:
 
 func _sky(given: Dictionary) -> Dictionary:
 	return sky.turn(str(given.get("weather", "")), _within(given.get("seconds"), Skies.LASTS))
+
+
+func _place(given: Dictionary) -> Dictionary:
+	var name := _squad_name(given.get("squad", "")) if given.get("squad") != null else ""
+	if given.get("squad") != null and (name == "" or str(given.get("what", "")) != "enemy"):
+		return {"error": "squad: only for enemies, a name of 1 to 24 letters, digits, - or _, not \"all\" and not an enemy's id"}
+	if name != "" and not orders.squads.has(name) and orders.squads.size() >= Orders.MOST_SQUADS:
+		return {"error": "no more than %d squads at once" % Orders.MOST_SQUADS}
+	var at: Variant = _spot(given)
+	if at == null and given.get("at") == null and given.get("object") == null:
+		var near := _player(given.get("player"))
+		# On the ground, also under one who flies.
+		at = _ground([near.position.x, near.position.z]) if near != null else null
+	var slots := []
+	var out := access.place(given, world, at, slots)
+	slots = slots.filter(func(i: int) -> bool: return i >= 0 and orders.heeds(i))
+	if name != "" and not slots.is_empty():
+		orders.regroup(name, slots)
+		out["squad"] = name
+	return out
 
 
 func _boss(given: Dictionary) -> Dictionary:

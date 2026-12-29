@@ -8,6 +8,14 @@ const HarvestPack := preload("harvest_pack.gd")
 
 const PACK := "requiem"
 const COLOR := Color(0.5, 0.78, 1.0)
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-2.md.
+const POWER := {
+	"wake_candle": 1.0, "grave_chill": 1.2, "black_ribbon": 1.0, "bone_whistle": 1.0, "ill_inheritance": 0.8,
+	"long_vigil": 1.1, "restless_spirit": 1.1, "soul_jar": 1.1, "mourning_veil": 1.1, "mourners_lyre": 5.9,
+	"sorrow_seal": 3.0, "second_toll": 3.0, "gravediggers_spade": 3.0, "dirge": 3.0, "shroud": 6.0,
+	"tear_vial": 3.1, "open_grave": 6.1, "three_knives": 6.0, "death_mask": 17.8, "borrowed_face": 5.5,
+	"hungry_skulls": 17.9, "reprieve": 18.0, "ferrymans_chain": 17.8
+}
 
 const SOUL := Color(0.55, 0.85, 1.0)
 const COLD := Color(0.5, 0.85, 1.0)
@@ -32,69 +40,73 @@ static func register(api: ModApi) -> void:
 	# Those who got up again: they strike hard and do not stay.
 	api.effect({"id": "risen", "color": Color(0.45, 0.8, 1.0), "priority": 90, "duration": 20.0, "stats": {"damage_pct": 300.0},
 		"buff": true})
-	api.effect({"id": "face_ember", "color": Color(1.0, 0.55, 0.05), "priority": 2, "duration": 12.0, "stats": {"damage_pct": 20.0}, "buff": true})
-	api.effect({"id": "face_ward", "color": Color(0.25, 0.55, 1.0), "priority": 2, "duration": 12.0, "stats": {BarrierPulse.STAT: 30.0}, "buff": true})
+	api.effect({"id": "face_ember", "color": Color(1.0, 0.55, 0.05), "priority": 2, "duration": 12.0, "stats": {"damage_pct": 30.0}, "buff": true})
+	api.effect({"id": "face_ward", "color": Color(0.25, 0.55, 1.0), "priority": 2, "duration": 12.0, "stats": {BarrierPulse.STAT: 45.0}, "buff": true})
 	api.effect({"id": "face_haste", "color": Color(0.75, 1.0, 0.2), "priority": 2, "duration": 12.0,
-		"stats": {"move_speed_pct": 45.0, "attack_speed_pct": 35.0}, "buff": true})
+		"stats": {"move_speed_pct": 70.0, "attack_speed_pct": 55.0}, "buff": true})
 	# The kills still owed for the life lent, one stack each.
 	api.effect({"id": "reprieve", "color": SHADE, "priority": 80, "duration": 10.0, "max_stacks": 50, "buff": true})
 	# --- White ---
 	_card(api, "wake_candle", "white", {"kill": _candle},
-		{"chance": [40.0, 0.0, "%"], "damage": [30.0, 30.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
+		{"chance": [25.0, 0.0, "%"], "damage": [30.0, 30.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
 	_card(api, "grave_chill", "white", {"kill": _chill},
-		{"time": [1.0, 1.0, "UNIT_SECONDS"], "radius": [4.5, 0.0, "UNIT_METRES"]})
+		{"time": [0.6, 0.6, "UNIT_SECONDS"], "radius": [3.0, 0.0, "UNIT_METRES"]})
 	_card(api, "black_ribbon", "white", {"kill": _ribbon},
-		{"bonus": [4.0, 4.0, "%"], "cap": [20.0, 20.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"]})
+		{"bonus": [3.0, 3.0, "%"], "cap": [12.0, 12.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "bone_whistle", "white", {"kill": _whistle, "damage_bonus": _whistled, "hit": _whistle_out},
-		{"bonus": [50.0, 50.0, "%"]})
+		{"bonus": [25.0, 25.0, "%"]})
 	_card(api, "ill_inheritance", "white", {"kill": _inherit},
 		{"heirs": [1.0, 1.0], "reach": [8.0, 0.0, "UNIT_METRES"]})
 	_card(api, "long_vigil", "white", {"kill": _vigil_broken, "damage_bonus": _vigil},
-		{"bonus": [20.0, 20.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
+		{"bonus": [35.0, 35.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "restless_spirit", "white", {"tick": _spirit},
-		{"damage": [35.0, 35.0], "reach": [12.0, 0.0, "UNIT_METRES"], "wait": [4.0, 0.0, "UNIT_SECONDS"]})
+		{"damage": [35.0, 35.0], "reach": [12.0, 0.0, "UNIT_METRES"], "wait": [8.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "soul_jar", "white", {"kill": _jar_filled, "hurt": _jar_opened},
-		{"souls": [6.0, 6.0], "damage": [20.0, 0.0]})
+		{"souls": [2.0, 2.0], "damage": [20.0, 0.0]})
+	# Later copies take off less: what a share kept off is worth grows faster than the share.
 	_card(api, "mourning_veil", "white", {"kill": _veiled, "guard": _veil},
-		{"share": [25.0, 25.0, "%"], "cap": [75.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]})
+		{"share": [25.0, 10.0, "%", 55.0], "cap": [55.0, 0.0, "%"], "time": [4.0, 0.0, "UNIT_SECONDS"]})
 	# --- Green ---
 	_card(api, "mourners_lyre", "epic", {"hit": _lyre},
-		{"chance": [30.0, 0.0, "%"], "share": [35.0, 35.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
-			"reach": [9.0, 0.0, "UNIT_METRES"], "time": [0.6, 0.0, "UNIT_SECONDS"]})
+		{"chance": [30.0, 0.0, "%"], "share": [180.0, 180.0, "%"], "notes": [4.0, 0.0], "swell": [25.0, 0.0, "%"],
+			"reach": [9.0, 0.0, "UNIT_METRES"], "time": [1.2, 0.0, "UNIT_SECONDS"]})
 	_card(api, "sorrow_seal", "green", {"damage_bonus": _seal, "hit": _seal_mark},
-		{"bonus": [35.0, 35.0, "%"], "kinds": [3.0, 0.0], "chance": [15.0, 0.0, "%"]},
+		{"bonus": [60.0, 60.0, "%"], "kinds": [3.0, 0.0], "chance": [45.0, 0.0, "%"]},
 		{"hit_effects": {"slow": 1, "bleed": 1, "poison": 1}})
 	_card(api, "second_toll", "green", {"hit": _toll},
-		{"chance": [20.0, 0.0, "%"], "share": [60.0, 60.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
-	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [6.0, 6.0, "%"], "cap": [30.0, 0.0, "%"]})
+		{"chance": [20.0, 0.0, "%"], "share": [80.0, 80.0, "%"], "wait": [0.8, 0.0, "UNIT_SECONDS"]})
+	_card(api, "gravediggers_spade", "green", {"hit": _spade}, {"below": [26.0, 26.0, "%"], "cap": [40.0, 0.0, "%"]})
 	_card(api, "dirge", "green", {"damage_bonus": _dirge, "hit": _dirge_on},
-		{"step": [4.0, 4.0, "%"], "cap": [40.0, 40.0, "%"]})
+		{"step": [15.0, 15.0, "%"], "cap": [120.0, 120.0, "%"]})
 	_card(api, "shroud", "epic", {"hurt": _shroud},
-		{"below": [35.0, 0.0, "%"], "time": [6.0, 0.0, "UNIT_SECONDS"], "speed": [45.0, 45.0, "%"], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
+		{"below": [35.0, 0.0, "%"], "time": [8.0, 0.0, "UNIT_SECONDS"], "speed": [70.0, 70.0, "%"], "wait": [30.0, 0.0, "UNIT_SECONDS"]},
+		{"stats": {"max_health": 65.0}})
 	_card(api, "tear_vial", "green", {"kill": _tears},
-		{"every": [12.0, 0.0], "heal": [20.0, 20.0], "radius": [15.0, 0.0, "UNIT_METRES"]})
+		{"every": [6.0, 0.0], "heal": [44.0, 44.0], "radius": [15.0, 0.0, "UNIT_METRES"]})
 	# --- Red ---
 	_card(api, "open_grave", "epic", {"kill": _grave},
-		{"damage": [7.0, 7.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
-			"wait": [5.0, 0.0, "UNIT_SECONDS"]})
+		{"damage": [24.0, 24.0], "radius": [5.0, 0.0, "UNIT_METRES"], "time": [4.0, 0.0, "UNIT_SECONDS"],
+			"wait": [18.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "three_knives", "epic", {"kill": _knives},
-		{"knives": [3.0, 0.0], "damage": [32.0, 32.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
+		{"knives": [3.0, 0.0], "damage": [15.0, 15.0], "reach": [16.0, 0.0, "UNIT_METRES"]})
 	_card(api, "death_mask", "red", {"kill": _mask},
-		{"chance": [12.0, 12.0, "%"], "time": [30.0, 0.0, "UNIT_SECONDS"], "bonus": [300.0, 0.0, "%"], "most": [6.0, 0.0]})
+		{"chance": [18.0, 18.0, "%"], "time": [42.0, 0.0, "UNIT_SECONDS"], "bonus": [300.0, 0.0, "%"], "most": [6.0, 0.0]})
 	_card(api, "borrowed_face", "epic", {"kill": _face, "hit": _face_burns},
-		{"time": [8.0, 8.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [8.0, 0.0]})
+		{"time": [20.0, 20.0, "UNIT_SECONDS"], "every": [25.0, 0.0], "dps": [12.0, 0.0]})
 	_card(api, "hungry_skulls", "red", {"kill": _skulls_fed, "heal": _skulls},
-		{"need": [10.0, 0.0], "damage": [110.0, 110.0], "heal": [8.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [4.0, 0.0]})
+		{"need": [10.0, 0.0], "damage": [270.0, 270.0], "heal": [4.0, 0.0], "reach": [22.0, 0.0, "UNIT_METRES"], "most": [4.0, 0.0]})
 	_card(api, "reprieve", "red", {"dying": _reprieve, "kill": _reprieve_paid, "tick": _reprieve_over},
-		{"time": [15.0, 15.0, "UNIT_SECONDS"], "kills": [4.0, 0.0], "wait": [80.0, 0.0, "UNIT_SECONDS"]})
+		{"time": [15.0, 15.0, "UNIT_SECONDS"], "kills": [4.0, 0.0], "wait": [80.0, 0.0, "UNIT_SECONDS"]},
+		{"stats": {"max_health": 150.0, "damage_pct": 30.0}})
 	_card(api, "ferrymans_chain", "red", {"hit": _chain},
-		{"chance": [35.0, 0.0, "%"], "share": [130.0, 130.0, "%"], "bodies": [7.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
-			"wait": [1.2, 0.0, "UNIT_SECONDS"]})
+		{"chance": [35.0, 0.0, "%"], "share": [420.0, 420.0, "%"], "bodies": [7.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"],
+			"wait": [8.0, 0.0, "UNIT_SECONDS"]})
 
 
 static func _card(api: ModApi, id: String, rarity: String, triggers: Dictionary, values: Dictionary,
 		extra: Dictionary = {}) -> void:
-	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false}
+	var d := {"id": id, "pack": PACK, "rarity": rarity, "triggers": triggers, "values": values, "enemy_allowed": false,
+		"power": POWER.get(id, -1.0)}
 	d.merge(extra)
 	api.item(d)
 
@@ -173,8 +185,9 @@ static func _seal_mark(t: ItemTriggers.Trigger) -> void:
 		t.apply(t.target, ["slow", "bleed", "poison"][t.triggers.count(t) % 3])
 
 
+## A crit always echoes, another hit by chance; a quick weak attack as seldom as its proc says.
 static func _toll(t: ItemTriggers.Trigger) -> void:
-	if t.killed or (t.crits == 0 and t.times(t.value("chance") / 100.0 * t.coef) == 0):
+	if t.killed or t.times((1.0 if t.crits > 0 else t.value("chance") / 100.0) * t.coef) == 0:
 		return
 	t.seek("", Vector3.ZERO, t.target, t.value("wait"), func(at: Vector3, body: Dictionary) -> void:
 		if body.kind != "none":
@@ -371,8 +384,8 @@ static func _skulls_fed(t: ItemTriggers.Trigger) -> void:
 	t.heal(t.value("heal"))
 
 
-## Healing feeds them, needed or not; full, they fly. No more than a few a second, or a skull that heals by its bite
-## would call the next one for ever.
+## Healing feeds them, needed or not; full, they fly, no more than a few a second. A skull's own bite feeds nothing
+## (Trigger.feeds_nothing): no life stolen and no card set off by its kill, or one skull would call the next for ever.
 static func _skulls(t: ItemTriggers.Trigger) -> void:
 	var notes := t.notes()
 	var need := t.value("need")
@@ -388,6 +401,7 @@ static func _skulls(t: ItemTriggers.Trigger) -> void:
 	for k in int(notes.fed / need):
 		bodies.append(foes[k % foes.size()])
 	notes["fed"] -= need * bodies.size()
+	t.feeds_nothing = true
 	_souls(t, "seeker_skull", bodies, t.value("damage"))
 
 

@@ -1,0 +1,94 @@
+{
+  "models": [
+    {
+      "file": "tower_leaning.glb",
+      "min_distance": 900,
+      "max_distance": 2600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "sleeper.glb",
+      "min_distance": 1100,
+      "max_distance": 2400,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "grove_a.glb",
+      "min_distance": 520,
+      "max_distance": 1300,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "grove_b.glb",
+      "min_distance": 460,
+      "max_distance": 900,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "tree_great.glb",
+      "min_distance": 1200,
+      "max_distance": 2800,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "ridge_a.glb",
+      "min_distance": 1900,
+      "max_distance": 3800,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "ribs_far.glb",
+      "min_distance": 700,
+      "max_distance": 1500,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "arches_far.glb",
+      "min_distance": 1000,
+      "max_distance": 2200,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "stilts_far.glb",
+      "min_distance": 800,
+      "max_distance": 1800,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "head_far.glb",
+      "min_distance": 1400,
+      "max_distance": 2600,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 class_name GoldExchange
 ## Server: as the party leaves a planet for the next one (Journey.go_on), each hero's leftover gold becomes that hero's
-## own experience and the purse starts empty on the new planet. It is paid at the price of the kills that brought it:
-## at a difficulty where a kill pays three times as much, three gold are worth what one was at the start.
+## own experience and the purse starts empty on the new planet. It is counted by what the planet left pays: where gold
+## comes twice as fast, two gold are worth what one was on the first. Where a mod makes kills pay more with the
+## difficulty (rule "kill_gold_exponent"), that is taken back too.
 ##
-## Rules (Dials): "gold_to_xp", the experience one gold is worth at difficulty 1 (0: nothing is exchanged), and
+## Rules (Dials): "gold_to_xp", the experience one gold is worth on the first planet (0: nothing is exchanged), and
 ## "gold_xp_levels", the most levels one exchange brings (0: no limit). Hook: "gold.exchange".
 
 
@@ -35,7 +36,9 @@ static func _deal(world: World, peer: int, pname: String, gold: float, level: in
 	var rate := Dials.of("gold_to_xp")
 	if gold <= 0.0 or rate <= 0.0:
 		return {}
-	var worth := gold / pow(maxf(world.difficulty, 1.0), Dials.of("kill_gold_exponent")) * rate * Dials.of("xp")
+	# By the pay of this planet (MapObjects.pay_step): the same share of its income early and late.
+	var worth := gold / world.objects.pay_step() / pow(maxf(world.difficulty, 1.0), Dials.of("kill_gold_exponent")) \
+		* rate * Dials.of("xp")
 	var most := int(Dials.of("gold_xp_levels"))
 	if most > 0:
 		# A hair over, so that rounding does not leave the last level a fraction short.

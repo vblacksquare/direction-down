@@ -5,6 +5,7 @@ extends RefCounted
 ## a passive deals of itself is t.deal, which sets off nothing.
 
 const CardKit := preload("card_kit.gd")
+const Prices := preload("star_prices.gd")
 
 const NOBODY := {"kind": "none", "id": 0}
 ## The light of a dead star.
@@ -18,20 +19,24 @@ static var api: ModApi
 
 
 ## A variation of an ability. numbers: name -> [at level 1, each further level, unit, where it stops]; they are its
-## upgrades, its facts and what its text may name. ability: what is different from the original; its `use` is func(t).
+## upgrades, its facts and what its text may name. ability: what is different from the original; its `use` is func(t),
+## its "upgrades" and "facts" come on top of `numbers` (what every working of an ability keeps).
 ## `play` left out: the ring of an ability without a look of its own.
 static func ability(of: String, id: String, numbers: Dictionary, d: Dictionary, item: Dictionary = {}) -> ItemDef:
 	var own := d.duplicate()
 	var weapon: bool = own.get("weapon") is Dictionary
+	var more: Dictionary = own.get("upgrades", {})
 	own["upgrades"] = numbers
 	own["facts"] = []
 	for name: String in numbers:
-		if name in ["cooldown", "reload"] or weapon and name in ["damage", "range"]:
+		if name in ["cooldown", "reload", "mana_cost", "mana_share"] or weapon and name in ["damage", "range"]:
 			continue
 		var n: Array = numbers[name]
 		own.facts.append({"name": name, "value": n[0], "unit": n[2] if n.size() > 2 and n[2] != "#" else "", "damage": name in BLOWS})
 	if numbers.has("cooldown"):
 		own["cooldown"] = numbers.cooldown[0]
+	if numbers.has("mana_cost"):
+		own["mana_cost"] = numbers.mana_cost[0]
 	if numbers.has("range") and not own.has("reach"):
 		own["reach"] = numbers.range[0]
 	if weapon:
@@ -43,16 +48,18 @@ static func ability(of: String, id: String, numbers: Dictionary, d: Dictionary, 
 			own.weapon["reach"] = numbers.range[0]
 			own.upgrades = numbers.merged({"reach": numbers.range})
 			own.upgrades.erase("range")
+	own["upgrades"] = own.upgrades.merged(more)
+	own.facts.append_array(d.get("facts", []))
 	if own.has("use"):
 		var fn: Callable = own.use
 		own["use"] = func(world: World, caster: Dictionary, level: int) -> void: fn.call(world.ref_trigger(caster, id, level))
 	own.merge({"play": Callable(), "predict": Callable(), "effects": {}, "impact": {}, "vfx": {}})
-	return api.variation(of, {"id": id, "ability": own, "values": numbers}.merged(item, true))
+	return api.variation(of, {"id": id, "ability": own, "values": numbers}.merged(item, true).merged(Prices.of(id)))
 
 
 ## A variation of what works by itself.
 static func passive(of: String, id: String, numbers: Dictionary, item: Dictionary) -> ItemDef:
-	return api.variation(of, {"id": id, "values": numbers}.merged(item, true))
+	return api.variation(of, {"id": id, "values": numbers}.merged(item, true).merged(Prices.of(id)))
 
 
 # --- Blows -------------------------------------------------------------------
@@ -92,6 +99,30 @@ static func on_line(t: ItemTriggers.Trigger, from: Vector3, to: Vector3, wide: f
 	for i in e.size:
 		if e.alive[i] == 1 and not e.spared(i) and EnemyBody.along(from, way, far, e.pos[i], e.height_of(i), e.radius_of(i), wide) > 0.0:
 			out.append({"kind": "enemy", "id": i})
+	return out
+
+
+## For `t.foes`: everybody there is, so that nobody is lost in a crowd.
+const ANY := 100000
+
+
+## Who is in a jet from `from` along `dir`, `half` radians to each side and `reach` metres long. A body is measured at its
+## point level with the line of aim and with its thickness, so that an aim at a tall boss meets it. Within 2 m all are in.
+static func in_jet(t: ItemTriggers.Trigger, from: Vector3, dir: Vector3, half: float, reach: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var e := t.world.enemies
+	var level := maxf(Vector2(dir.x, dir.z).length(), 0.01)
+	# (Wider than the jet: foes are found by their feet.)
+	for body in t.foes(from, reach + 8.0, ANY):
+		var at := t.world.ref_pos(body)
+		var thick := 0.0
+		if body.kind == "enemy":
+			at = e.core_at(body.id, from.y + dir.y / level * Vector2(at.x - from.x, at.z - from.z).length())
+			thick = e.radius_of(body.id) * EnemyBody.THICK
+		var way := at - from
+		var far := way.length()
+		if far < 2.0 or (far - thick <= reach and way.angle_to(dir) <= half + asin(minf(thick / far, 1.0))):
+			out.append(body)
 	return out
 
 

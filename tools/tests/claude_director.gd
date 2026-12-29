@@ -19,8 +19,6 @@ var _port := int(OS.get_environment("PORT")) if OS.has_environment("PORT") else 
 
 
 func _register() -> void:
-	for def: EnemyDef in Content.enemies.values():
-		_own[def.id] = [def.behavior, def.behavior_apart]
 	var known := Mods.problems.size()
 	Mods._activate(ModInfo.from_file(SKY.path_join("mod.json")))
 	Mods._activate(ModInfo.from_file(DIR.path_join("mod.json")))
@@ -59,6 +57,7 @@ func _run() -> void:
 	_check_bosses()
 	_check_sky()
 	_check_memory()
+	await _check_access()
 	_check_level()
 	_finish("claude_director")
 
@@ -69,6 +68,9 @@ func _fresh() -> Player:
 	RunOptions.select({})
 	_world.run_over = false
 	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
+	# What the game itself has put there as the run began (mods/core/warband).
+	for def: EnemyDef in Content.enemies.values():
+		_own[def.id] = [def.behavior, def.behavior_apart]
 	var p := _player(Vector3.ZERO)
 	p.yaw = 0.0
 	return p
@@ -164,7 +166,8 @@ func _check_line() -> void:
 		or '"id":7}' in _post('{"jsonrpc":"2.0","id":7,"method":"ping"}'), true)
 	var tools: Array = _rpc("tools/list").result.tools.map(func(t: Dictionary) -> String: return t.name)
 	_check("all the tools are there", tools, ["look", "wait", "bestiary", "spawn", "order", "map", "enemies", "squad", "truce", "pause",
-		"players", "task", "deal", "gift", "champion", "react", "sky", "boss", "remember", "recall", "take_over", "say"])
+		"players", "task", "deal", "gift", "champion", "react", "sky", "boss",
+		"command", "commands", "place", "lobby", "remember", "recall", "take_over", "say"])
 	_check("the prompt is there", _rpc("prompts/list").result.prompts[0].name, "direct_the_match")
 	var seen := _rpc("tools/call", {"name": "look", "arguments": {}})
 	_check("look answers with the match", JSON.parse_string(seen.result.content[0].text).match, "on")
@@ -320,7 +323,7 @@ func _check_shares() -> void:
 	_check("asked by the game's table", _world.enemies.kinds.behaves[_world.enemies.etype[pack[0]]], 1)
 	_ask("order", {"order": "free"})
 	_world.enemies.step(DT, 1)
-	_check("... and not once the order is gone", _world.enemies.kinds.behaves[_world.enemies.etype[pack[0]]], 0)
+	_check("... and not once the order is gone", _world.enemies.kinds.behaviors[_world.enemies.etype[pack[0]]], _own.spider[0])
 
 
 func _check_asleep() -> void:
@@ -563,7 +566,8 @@ func _check_places() -> void:
 	var seen := {}
 	_go(30.0, func() -> void:
 		var x: float = _world.enemies.pos[pack[0]].x
-		if absf(x) > 14.0:
+		# Each turns back beside the point, some metres short of it.
+		if absf(x) > 10.0:
 			seen[signf(x)] = true)
 	_check("a patrol goes to and fro", seen.size(), 2)
 	_ask("order", {"order": "surround", "distance": 18, "seconds": 60})
@@ -837,6 +841,151 @@ func _check_memory() -> void:
 	_check("... and who was never beaten", known.champions_never_beaten[0].name, "Gnaw")
 	_check("what they are made of", _ask("players").players[0].has("cards"), true)
 	_check("all is forgotten if asked", [_ask("remember", {"forget_all": true}).has("done"), kept[0].players], [true, {}])
+
+
+## The whole game: the console's commands, things placed, the lobby, and what stays shut.
+func _check_access() -> void:
+	var p := _fresh()
+	var other := _player(Vector3(10.0, 0.0, 0.0), 2)
+	other.player_name = "Big Bob"
+	_check("no console, no command", _ask("command", {"line": "heal"}).has("error"), true)
+	var main := Node.new()
+	main.name = "Main"
+	get_tree().root.add_child(main)
+	var console := Console.new()
+	main.add_child(console)
+	var members := {1: {"character": p.character, "ready": false, "host": true}, 2: {"character": p.character, "ready": false, "host": false}}
+	var lobby := Lobby.new()
+	main.add_child(lobby)
+	lobby.world = _world
+	lobby.settings = MatchSettings.new()
+	lobby.members = members
+	_world.lobby = lobby
+	var out := _ask("command", {"line": "gold 120; gold 30 \"Big Bob\"; nonsense"})
+	_check("several commands, me is the host", [p.gold, other.gold], [120.0, 30.0])
+	_check("... each with its answer", [out.results.size(), out.results[0].has("answer"), out.results[2].has("error")], [3, true, true])
+	_ask("command", {"line": "gold 7", "player": 2})
+	_check("... or whoever is named", [p.gold, other.gold], [120.0, 7.0])
+	_check("nobody of that id", _ask("command", {"line": "gold 7", "player": 99}).has("error"), true)
+	_ask("command", {"line": "dial enemy_speed 1.5"})
+	_check("a dial turns", Dials.of("enemy_speed"), 1.5, 0.01)
+	_ask("command", {"line": "reset"})
+	_check("... and back", Dials.of("enemy_speed"), 1.0, 0.01)
+	for line: String in ["", "  ", "quit", "set volume 1", "kick T1", "kick all", ";".join(range(30))]:
+		_check("refused: %s" % line, _ask("command", {"line": line}).has("error"), true)
+	for line: String in ["eval 1+1", "EVAL 1+1", "\"eval\" 1+1", " eval 1+1"]:
+		_check("no code: %s" % line, "any_code" in str(_ask("command", {"line": line}).get("error", "")), true)
+	var known: Array = _ask("commands").commands
+	_check("the commands are told, with their arguments", known.any(func(t: String) -> bool: return t.begins_with("give <item> [count=1]")), true)
+	_check("... not those out of reach", known.any(func(t: String) -> bool: return t.begins_with("eval") or t.begins_with("quit")), false)
+	_check("... all of them without a filter", _ask("commands", {"filter": null}).commands.size(), known.size())
+	_check("ids are told", _ask("commands", {"ids_of": "enemy", "filter": "spider"}).ids.size() > 0, true)
+	_check("... of what there is", _ask("commands", {"ids_of": "secrets"}).has("error"), true)
+	_mod.api.set_setting("any_code", true)
+	_check("code, once the host allows it", _ask("command", {"line": "eval 1+1"}).results[0].answer, "2")
+	_mod.api.set_setting("any_code", false)
+	_check_place()
+	await _check_command_reactions(p)
+	_check_no_stand_in(p, other)
+	_check_lobby(lobby)
+	_mod.api.set_setting("full_access", false)
+	for call: Array in [["command", {"line": "heal"}], ["commands", {}], ["place", {"what": "enemy", "id": "spider", "at": [5, 5]}],
+			["place", {"remove": 1}], ["lobby", {}]]:
+		_check("switched off: %s" % call[0], "full_access" in str(_ask(call[0], call[1]).get("error", "")), true)
+	_check("... and still the director", _ask("spawn", {"units": [{"enemy": "spider"}]}).has("units"), true)
+	_mod.api.set_setting("full_access", true)
+	_world.lobby = null
+	get_tree().root.remove_child(main)
+	main.free()
+
+
+func _check_place() -> void:
+	_world.enemies.clear()
+	var out := _ask("place", {"what": "enemy", "id": "spider", "count": 6, "at": [20, -20], "squad": "gift", "health": 2})
+	_check("enemies where they are wanted", [out.get("placed"), _world.enemies.hostile_count(), _mod.orders.squads.gift.members.size()], [6, 6, 6])
+	_check("... round the place", _mean_distance(_mod.orders.squads.gift.members.keys(), Vector3(20.0, 0.0, -20.0)) < 6.0, true)
+	_check("... for nothing", _mod.purse.on, false)
+	var chest: int = _ask("place", {"what": "object", "id": "chest_small", "at": [5, 5]}).objects[0]
+	_check("a chest", _world.objects.list[chest].kind, "chest_small")
+	_ask("place", {"remove": chest})
+	_check("... and gone", _world.objects.list.has(chest), false)
+	var card: String = Content.items.values().filter(func(d: ItemDef) -> bool: return d.pack != "" and not d.hidden)[0].id
+	var before := _world.pickups.list.size()
+	_ask("place", {"what": "card", "id": card, "count": 2, "player": 2})
+	_check("cards at a player's feet", _world.pickups.list.size(), before + 2)
+	_player(Vector3(-20.0, 12.0, -20.0), 3)
+	var under: int = _ask("place", {"what": "object", "id": "chest_small", "player": 3, "elite": null}).objects[0]
+	_check("on the ground under one who flies", _world.objects.list[under].pos.y, _world.level.height_at(-20.0, -20.0), 0.1)
+	_world.objects.remove(under)
+	_world.players[3].queue_free()
+	_world.players.erase(3)
+	for bad: Dictionary in [{}, {"what": "enemy", "id": "dragon", "at": [1, 1]}, {"what": "enemy", "id": "spider", "at": [1]},
+			{"what": "enemy", "id": "spider", "object": 99999}, {"what": "enemy", "id": "spider", "player": 99},
+			{"what": "object", "id": "chest_small", "at": [1, 1], "elite": "fast"}, {"remove": 99999},
+			{"what": "object", "id": "chest_small", "at": [1, 1], "squad": "x"}]:
+		_check("an error: %s" % bad, _ask("place", bad).has("error"), true)
+	_world.enemies.clear()
+
+
+func _check_command_reactions(p: Player) -> void:
+	_check("a reaction may command", _ask("react", {"name": "pay", "when": {"event": "seconds_later", "seconds": 1},
+		"do": [{"tool": "command", "with": {"line": "gold 55"}}, {"tool": "place", "with": {"what": "enemy", "id": "spider", "at": [9, 9]}}]}).has("ready"), true)
+	_mod.reactions.step(0.2)
+	_world.run_time += 2.0
+	_mod.reactions.step(0.2)
+	_mod.reactions.step(0.2)
+	_check("... not in the middle of a tick", [p.gold != 55.0, _world.enemies.hostile_count()], [true, 0])
+	await get_tree().process_frame
+	_check("... but right after it, with what follows", [p.gold, _world.enemies.hostile_count()], [55.0, 1])
+	_ask("look")
+	_mod.reactions._do("order", [{"tool": "command", "with": {"line": "killall; nonsense"}},
+		{"tool": "place", "with": {"what": "enemy", "id": "spider", "count": 5, "at": [9, 9]}}], 0)
+	_check("one step after the other", _world.enemies.hostile_count(), 5)
+	_check("... and what failed in it is told", "nonsense: no such command" in str(_ask("look").since_last_look.events), true)
+	_world.enemies.clear()
+	for one: Array in [["first", "command", {"line": "killall"}], ["second", "place", {"what": "enemy", "id": "spider", "count": 5, "at": [9, 9]}]]:
+		_mod.reactions._due.append([one[0], [{"tool": one[1], "with": one[2]}], 0])
+	_mod.reactions.step(0.2)
+	await get_tree().process_frame
+	_check("one reaction after the other", _world.enemies.hostile_count(), 5)
+	_world.enemies.clear()
+
+
+## A command meant for the host is not carried out on somebody else.
+func _check_no_stand_in(p: Player, other: Player) -> void:
+	p.alive = false
+	other.gold = 1.0
+	_ask("command", {"line": "gold 77"})
+	_check("me is the host, a fallen one too", [p.gold, other.gold], [77.0, 1.0])
+	_ask("command", {"line": "revive"})
+	_check("... who can be brought back", p.alive, true)
+	_world.players.erase(1)
+	_check("... and nobody else while the host still loads", [_ask("command", {"line": "gold 77"}).has("error"), other.gold], [true, 1.0])
+	_world.players = {1: p, 2: other}
+	_world.lobby.members[1].host = false
+	_check("no host among several: me is nobody", _ask("command", {"line": "gold 88"}).has("error"), true)
+	_check("... all is all", _ask("command", {"line": "gold 88 all"}).has("results"), true)
+	_world.lobby.members[1].host = true
+
+
+func _check_lobby(lobby: Lobby) -> void:
+	_check("a run is on: the lobby only tells", [_ask("lobby").in_the_lobby, _ask("lobby", {"start": true}).has("error"),
+		_ask("lobby", {"settings": {"max_players": 3}}).has("error")], [false, true, true])
+	_ask("take_over")
+	_mod.purse.money = 40.0
+	_world.director.credits = 0.0
+	lobby.open = true
+	_check("the lobby is open: no run for us", [_ask("look").has("players"), _mod.world, _world.director.credits], [false, null, 0.0])
+	_check("... nothing to place", _ask("place", {"what": "enemy", "id": "spider", "at": [5, 5]}).has("error"), true)
+	_check("the lobby is open: no commands", _ask("command", {"line": "heal"}).has("error"), true)
+	var said := _ask("lobby", {"settings": {"max_players": 3, "mode": "nowhere"}})
+	_check("settings change", [lobby.settings.max_players, said.settings.max_players], [3, 3])
+	_check("... and what does not is told", said.get("not_taken"), ["mode"])
+	_check("no setting of ours through its options", [_ask("lobby", {"options": {"claude_director.any_code": true}}).get("not_taken"),
+		_mod.api.setting_value("any_code")], [["claude_director.any_code"], false])
+	lobby.open = false
+	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
+	_check("the next run is there again", _ask("look").match, "on")
 
 
 func _check_level() -> void:

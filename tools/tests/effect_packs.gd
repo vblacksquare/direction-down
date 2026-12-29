@@ -72,10 +72,11 @@ func _check_cards() -> void:
 			for trigger: String in def.triggers:
 				if trigger not in ItemDef.TRIGGERS:
 					wrong.append("trigger " + trigger)
-			# A later copy adds as much as the first: every number that grows, grows by its first value.
+			# A later copy adds as much as the first: every number that grows, grows by its first value. Four are held lower:
+			# what the first three keep off the hero is worth more with every copy, and the moons hit weaker the more there are.
 			for name: String in def.values:
 				var v: Array = def.values[name]
-				if v[1] != 0.0 and not is_equal_approx(v[0], v[1]):
+				if v[1] != 0.0 and not is_equal_approx(v[0], v[1]) and def.id not in ["mourning_veil", "rivet_hide", "safe_shell", "hungry_moons"]:
 					wrong.append("%s does not stack linearly" % name)
 			_check(def.id, wrong, [])
 		_check("%s: all the standard rarities" % pack, [rarities.has("white"), rarities.has("green"), rarities.has("epic"), rarities.has("red")],
@@ -101,6 +102,7 @@ func _check_on_hit() -> void:
 	_cure(target)
 	_hit(p, target, 5.0, SURE)
 	_check("three copies burn three times as hard", _power(target, "burn") / _stacks(target, "burn"), 4.5, 0.001)
+	_check_piles(p, target)
 	_cure(target)
 	_hit(p, target, 5.0, 0.0)
 	_check("damage that is no attack sets nothing off", _stacks(target, "burn"), 0)
@@ -114,7 +116,7 @@ func _check_on_hit() -> void:
 	var clean := _hit(p, target, 100.0, 0.0)
 	Effects.apply(_world, _ref(p), target, "poison")
 	var sick := _hit(p, target, 100.0, 0.0)
-	_check("carrion_sense: +12% a copy on the afflicted", sick / clean, 1.24, 0.001)
+	_check("carrion_sense: +25% a copy on the afflicted", sick / clean, 1.5, 0.001)
 
 	var near := _enemy(Vector3(2.0, 0.0, 6.0))
 	var far := _enemy(Vector3(30.0, 0.0, 6.0))
@@ -122,7 +124,7 @@ func _check_on_hit() -> void:
 	var before := _hp(near)
 	var far_before := _hp(far)
 	var dealt := _hit(p, target, 100.0, SURE)
-	_check("arc_coil: the lightning deals half the hit to a neighbour", (before - _hp(near)) / dealt, 0.5, 0.03)
+	_check("arc_coil: the lightning deals 160% of the hit to a neighbour", (before - _hp(near)) / dealt, 1.6, 0.05)
 	_check("... and not far away", _hp(far), far_before)
 
 	_give(p, {"split_vein": 1, "targeting_module": 30})
@@ -138,7 +140,7 @@ func _check_on_hit() -> void:
 	Effects.apply(_world, _ref(p), target, "burn")
 	Effects.apply(_world, _ref(p), target, "poison")
 	_hit(p, target, 5.0, 1.0)
-	_check("... with two it bursts", before - _hp(near), 45.0, 0.5)
+	_check("... with two it bursts", before - _hp(near), 23.0, 0.5)
 	before = _hp(near)
 	_hit(p, target, 5.0, 1.0)
 	_check("... not twice at once", _hp(near), before)
@@ -151,9 +153,9 @@ func _check_on_kill() -> void:
 	p.mana = 10.0
 	_kill(p, _enemy(Vector3(0.0, 0.0, 6.0), 1.0))
 	_tick()
-	_check("bone_ward: a barrier for a kill", Barriers.amount(_world, _ref(p), "any"), 8.0)
+	_check("bone_ward: a barrier for a kill", Barriers.amount(_world, _ref(p), "any"), 5.0)
 	_check("marrow_tap: health for a kill", p.hp, 56.0)
-	_check("mana_siphon: mana for a kill", p.mana, 12.0)
+	_check("mana_siphon: mana for a kill", p.mana, 11.2, 0.001)
 	for i in 20:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 6.0), 1.0))
 		_tick()
@@ -165,7 +167,7 @@ func _check_on_kill() -> void:
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_check("grave_bloom waits for the next tick", _hp(near), before)
 	_tick()
-	_check("... then the corpse bursts: 20 a copy", before - _hp(near), 40.0, 0.01)
+	_check("... then the corpse bursts: 11 a copy", before - _hp(near), 22.0, 0.01)
 
 	_give(p, {"wildfire": 1})
 	var dead := _enemy(Vector3(0.0, 0.0, 8.0), 1.0)
@@ -173,7 +175,7 @@ func _check_on_kill() -> void:
 	_cure(near)
 	_kill(p, dead)
 	_tick()
-	_check("wildfire: a burning corpse sets its neighbours alight", _stacks(near, "burn"), 2)
+	_check("wildfire: a burning corpse sets its neighbours alight", _stacks(near, "burn"), 1)
 	# The fire passes from corpse to corpse a few times and no further.
 	var row: Array[Dictionary] = []
 	for i in 6:
@@ -190,18 +192,19 @@ func _check_on_kill() -> void:
 	before = _hp(near)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
-	_check("storm_heart: lightning from the dead, certain with six", before - _hp(near), 30.0, 0.01)
+	_check("storm_heart: lightning from the dead, certain with six", before - _hp(near), 110.0, 0.01)
 
 	_give(p, {"funeral_bell": 1})
-	before = _hp(near)
+	var under := _enemy(Vector3(0.0, 0.0, 4.0))
+	before = _hp(under)
 	for i in 9:
 		_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("funeral_bell is silent for nine kills", _hp(near), before)
+	_check("funeral_bell is silent for nine kills", _hp(under), before)
 	_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("... and tolls on the tenth", before - _hp(near), 70.0, 0.01)
-	_check("... stunning", _stacks(near, "stun"), 1)
+	_check("... and tolls on the tenth", before - _hp(under), 240.0, 0.01)
+	_check("... stunning", _stacks(under, "stun"), 1)
 	_clear()
 
 
@@ -210,22 +213,22 @@ func _check_brink() -> void:
 	var target := _enemy(Vector3(0.0, 0.0, 6.0))
 	var full := _hit(p, target, 100.0, 0.0)
 	p.hp = p.stats.max_health * 0.4
-	_check("last_breath: +20% a copy under half health", _hit(p, target, 100.0, 0.0) / full, 1.4, 0.001)
+	_check("last_breath: +40% a copy under half health", _hit(p, target, 100.0, 0.0) / full, 1.8, 0.001)
 
 	_give(p, {"berserk_core": 1})
 	p.hp = p.stats.max_health * 0.55
-	_check("berserk_core: +6% per missing 10%", _hit(p, target, 100.0, 0.0) / full, 1.24, 0.001)
+	_check("berserk_core: +25% per missing 10%", _hit(p, target, 100.0, 0.0) / full, 2.0, 0.001)
 
 	_give(p, {"fever_valve": 2})
 	p.hp = p.stats.max_health * 0.4
 	_tick(20)
-	_check("fever_valve: faster attacks while hurt", p.attack_speed(), 1.3, 0.001)
+	_check("fever_valve: faster attacks while hurt", p.attack_speed(), 1.8, 0.001)
 	p.hp = p.stats.max_health
 	_give(p, {"hunter_step": 1})
 	p.effects.clear()
 	_kill(p, _enemy(Vector3(0.0, 0.0, 6.0), 1.0))
 	_tick()
-	_check("hunter_step: a kill speeds up", p.motor["slow_mult"] if p.effects.is_empty() else _move_bonus(p), 10.0, 0.001)
+	_check("hunter_step: a kill speeds up", p.motor["slow_mult"] if p.effects.is_empty() else _move_bonus(p), 20.0, 0.001)
 
 	_give(p, {"belly_blade": 1, "skyline_sight": 1, "flywheel": 1})
 	p.effects.clear()
@@ -235,19 +238,19 @@ func _check_brink() -> void:
 	_check("standing still, the movement cards give nothing", _hit(p, target, 100.0, 0.0), full, 0.01)
 	p.motor["slide_vel"] = Vector3(6.0, 0.0, 0.0)
 	_tick()
-	_check("belly_blade: +30% in a slide", _hit(p, target, 100.0, 0.0) / full, 1.3, 0.001)
+	_check("belly_blade: +120% in a slide", _hit(p, target, 100.0, 0.0) / full, 2.2, 0.001)
 	p.motor["slide_vel"] = Vector3.ZERO
 	_world.run_time += 0.3
-	_check("... and a moment after", _hit(p, target, 100.0, 0.0) / full, 1.3, 0.001)
+	_check("... and a moment after", _hit(p, target, 100.0, 0.0) / full, 2.2, 0.001)
 	_world.run_time += 5.0
 	p.motor["grounded"] = false
 	_tick(20)
-	_check("skyline_sight: +20% in the air", _hit(p, target, 100.0, 0.0) / full, 1.2, 0.001)
+	_check("skyline_sight: +50% in the air", _hit(p, target, 100.0, 0.0) / full, 1.5, 0.001)
 	p.motor["grounded"] = true
 	_world.run_time += 5.0
 	p.velocity = Vector3(12.0, 0.0, 0.0)
 	_tick()
-	_check("flywheel: +20% moving fast", _hit(p, target, 100.0, 0.0) / full, 1.2, 0.001)
+	_check("flywheel: +50% moving fast", _hit(p, target, 100.0, 0.0) / full, 1.5, 0.001)
 	p.velocity = Vector3.ZERO
 
 	_give(p, {"landing_shock": 1})
@@ -263,27 +266,29 @@ func _check_brink() -> void:
 	_give(p, {"dash_ward": 2})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
-	_check("dash_ward: a barrier, not a pile of them", Barriers.amount(_world, _ref(p), "any"), 30.0)
+	_check("dash_ward: a barrier, not a pile of them", Barriers.amount(_world, _ref(p), "any"), 20.0)
 
 	_give(p, {"return_spring": 2})
 	p.ability_state["dash"] = [0, 3.0, 1]
 	_kill(p, _enemy(Vector3(0.0, 0.0, 30.0), 1.0))
 	_tick()
-	_check("return_spring: a kill takes 0.4 s a copy off the cooldown", p.ability_state["dash"][1], 2.2, 0.001)
+	_check("return_spring: a kill takes 0.7 s a copy off the cooldown", p.ability_state["dash"][1], 1.6, 0.001)
 
 	_give(p, {"blood_price": 1})
 	p.hp = 100.0
 	before = _hp(near)
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
 	_check("blood_price: a spell costs health", p.hp, 96.0, 0.001)
-	_check("... and bursts", before - _hp(near), 52.0, 0.5)
+	_check("... and bursts", before - _hp(near), 50.0, 0.5)
 
-	_give(p, {"echo_coil": 10})
+	_give(p, {"echo_coil": 1})
+	# Luck enough for the 80% to come true every time.
+	p.stats["luck"] = 100.0
 	var shots: int = _world.counters.shots
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "hand_bolt", "stacks": 1})
 	for i in 200:
 		_world._run_delayed(DT)
-	_check("echo_coil: the spell goes off again, at most four times", _world.counters.shots - shots, 4)
+	_check("echo_coil: the spell goes off again, once", _world.counters.shots - shots, 1)
 	shots = _world.counters.shots
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "spear_throw", "stacks": 1})
 	Hooks.emit("ability.used", {"world": _world, "caster": _ref(p), "ability": "dash", "stacks": 1})
@@ -299,12 +304,24 @@ func _check_brink() -> void:
 	_check("... and a moment of safety", float(p.motor["invuln_time"]), 1.5)
 	p.motor["invuln_time"] = 0.0
 	Combat.deal(_world, attacker, _ref(p), 1000.0, "pure")
-	_check("... once a minute", p.alive, false)
+	_check("... once a planet", p.alive, false)
 	_revive(p)
 
 	_give(p, {"overload_pact": 2})
-	_check("overload_pact: stronger and frailer", [p.stats.damage_pct, p.stats.max_health], [70.0, 70.0])
+	_check("overload_pact: stronger and frailer", [p.stats.damage_pct, p.stats.max_health], [72.0, 70.0])
 	_clear()
+
+
+## Past the cap a stronger application replaces as many stacks as it brings; a weaker one does not prolong the pile.
+func _check_piles(p: Player, target: Dictionary) -> void:
+	_cure(target)
+	Effects.apply(_world, _ref(p), target, "burn", 3.0, 0.2, 5)
+	Effects.apply(_world, _ref(p), target, "burn", 3.0, 1.5, 1)
+	_check("one strong stack replaces one weak one", _power(target, "burn"), 2.3, 0.001)
+	Effects.apply(_world, _ref(p), target, "burn", 10.0, 0.2, 5)
+	_check("a weaker pile neither adds nor prolongs", [is_equal_approx(_power(target, "burn"), 2.3), _time(target, "burn") <= 3.0], [true, true])
+	Effects.apply(_world, _ref(p), target, "burn", 3.0, 0.8, 5)
+	_check("five stronger replace all five, up to their own strength", _power(target, "burn"), 4.0, 0.001)
 
 
 func _check_enemies() -> void:
@@ -319,7 +336,7 @@ func _check_enemies() -> void:
 	_world.enemies.hp[spider.id] = _world.enemies.max_hp[spider.id] * 0.5
 	var before := p.hp
 	Combat.deal(_world, spider, _ref(p), 10.0, "pure")
-	_check("a hurt enemy with berserk_core hits harder", before - p.hp, 10.0 * (1.0 + 0.06 * 5.0), 0.001)
+	_check("a hurt enemy with berserk_core hits harder", before - p.hp, 10.0 * (1.0 + 0.25 * 5.0), 0.001)
 	var bad := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.enemy_allowed and d.triggers.keys().any(func(k: String) -> bool:
 			return k in ["kill", "ability", "land", "dying"])).map(func(d: ItemDef) -> String: return d.id)
@@ -360,7 +377,7 @@ func _check_credit() -> void:
 	_kill(p, _enemy(Vector3(0.0, 0.0, 8.0), 1.0))
 	_tick()
 	var rec: Dictionary = _world.stats.record_of("T1")
-	_check("a card that deals damage is credited", float(rec.sources.get("grave_bloom", 0.0)) >= 19.0, true)
+	_check("a card that deals damage is credited", float(rec.sources.get("grave_bloom", 0.0)) >= 6.5, true)
 	_check("a card that adds damage gets its share", float(rec.sources.get("last_breath", 0.0)) > 40.0, true)
 	_clear()
 

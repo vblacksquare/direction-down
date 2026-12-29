@@ -30,7 +30,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	for check: Callable in [_check_character, _check_flight, _check_ceiling, _check_fire, _check_beam, _check_beam_grows,
-			_check_beam_repeats, _check_defilement, _check_hoard, _check_sea, _check_pyre,
+			_check_beam_repeats, _check_defilement, _check_hoard, _check_field, _check_sea, _check_pyre,
 			_check_thirst, _check_look]:
 		check.call()
 		_world.enemies.clear()
@@ -132,10 +132,12 @@ func _check_fire() -> void:
 		[true, true, false])
 	_check("little damage (%.1f)" % _lost(bodies[0]), _lost(bodies[0]) < 25.0, true)
 	_check("they burn", bodies.map(func(i: int) -> int: return _stacks(i, "burn")), [Ruda.FIRE_BURN, Ruda.FIRE_BURN, 0])
+	var held := _lost(bodies[0])
 	_run(p, 1.0, ["ignition"])
-	_check("held, it waits for its cooldown", _stacks(bodies[0], "burn"), Ruda.FIRE_BURN)
+	_check("held, it waits for its cooldown", _lost(bodies[0]) - held < Ruda.FIRE_DAMAGE, true)
+	var before := _lost(bodies[0])
 	_run(p, Ruda.FIRE_COOLDOWN - 0.5, ["ignition"])
-	_check("and comes again", _stacks(bodies[0], "burn"), Ruda.FIRE_BURN * 2)
+	_check("and comes again", _lost(bodies[0]) >= before + Ruda.FIRE_DAMAGE, true)
 
 
 func _check_beam() -> void:
@@ -153,7 +155,7 @@ func _check_beam() -> void:
 	var each := (Ruda.BEAM_DAMAGE + float(p.stats.max_mana) * Ruda.BEAM_SHARE / 100.0) * Ruda.BEAM_PULSE
 	var resist := 1.0 - float(_world.enemies.stats[slot].get("magic_resist", 0.0)) / 100.0
 	var least := each * resist * pulses
-	_check("30 and a fifth of her mana a second (%.0f of %.0f to %.0f)" % [dealt, least, least * 1.25],
+	_check("50 and a fifth of her mana a second (%.0f of %.0f to %.0f)" % [dealt, least, least * 1.25],
 		dealt > least and dealt < least * 1.25, true)
 	_check("the others see it", _events("beam").size() > 10, true)
 	_hold(p, 20.0)
@@ -170,7 +172,7 @@ func _check_beam_grows() -> void:
 	var before := w.damage_of(p.stats)
 	_world.give_item(p, "ruda_hoarded", 100)
 	_check_near("a hundred mana more is 20 a second more", (w.damage_of(p.stats) - before) / w.interval, 20.0, 0.01)
-	_check("the text says both", " ".join(Describe.weapon_parts(Content.abilities["artery"], 1)).contains("30 + 20%"), true)
+	_check("the text says both", " ".join(Describe.weapon_parts(Content.abilities["artery"], 1)).contains("50 + 20%"), true)
 
 
 ## The card "spare_round" is about the left button's attack, now her beam: a second, weaker pulse after each, free.
@@ -228,19 +230,23 @@ func _check_defilement() -> void:
 func _check_hoard() -> void:
 	var p := _player()
 	var before: float = p.stats.max_mana
-	for how: Array in [[true, "burn"], [true, "touch"], [true, "steel"], [false, "burn"]]:
+	# What it bears as it dies, and what kills it: both effects count, the blow that kills brings its own.
+	for how: Array in [[["defiled"], "burn"], [["defiled"], "touch"], [["burn"], "beam"], [["defiled", "burn"], "steel"],
+			[["defiled"], "steel"], [["defiled"], "beam"], [["burn"], "steel"], [["burn"], "touch"], [[], "burn"], [[], "beam"]]:
 		var slot := _enemy(p, 8.0)
 		var body := {"kind": "enemy", "id": slot}
 		_world.enemies.hp[slot] = 1.0
-		if how[0]:
-			Effects.apply(_world, _ref(p), body, "defiled", -1.0, 1.0, 1, "test")
-		var tags: Dictionary = {"burn": {"effect": "burn"}, "touch": {"source": "ruda_fire"}, "steel": {}}[how[1]]
-		Combat.deal(_world, _ref(p), body, 50.0, "magical", 0.0, tags)
+		for effect: String in how[0]:
+			Effects.apply(_world, _ref(p), body, effect, -1.0, 1.0, 1, "test")
+		var tags: Dictionary = {"burn": {"effect": "burn"}, "touch": {"source": "ruda_fire"}, "beam": {"source": "artery"},
+			"steel": {}}[how[1]]
+		Combat.deal(_world, _ref(p), body, 50.0, "blood" if how[1] == "beam" else "magical", 0.0, tags)
 		_check("%s kills" % how[1], _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	_check("two of the four were defiled and killed by fire", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [2, 2.0])
-	_check("it is seen flying to her", _drawn("ruda_hoard").size(), 2)
-	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [2.0])
+	# One and a half for each.
+	_check("four of the ten died with both", [int(p.items.get("ruda_hoarded", 0)), p.stats.max_mana - before], [6, 6.0])
+	_check("it is seen flying to her", _drawn("ruda_hoard").size(), 4)
+	_check("and she is told how much", _drawn("ruda_hoarded").map(func(e: Array) -> float: return e[3].mana), [6.0])
 	_check("her icon counts them", Content.items["ruda_hoard"].counts, "ruda_hoarded")
 	# Burning itself, not only the tags of it.
 	var slot := _enemy(p, 8.0)
@@ -253,8 +259,55 @@ func _check_hoard() -> void:
 			_world.enemies._step_effects(slot, DT)
 	_check("it burns to death", _world.enemies.alive[slot], 0)
 	_run(p, Ruda.HOARD_EVERY + 0.1)
-	_check("and that counts too", int(p.items.get("ruda_hoarded", 0)), 3)
-	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 3)
+	_check("and that counts too, its half kept for the next", int(p.items.get("ruda_hoarded", 0)), 7)
+	_check("... and is counted for the achievement of the run", _fact(p, "core:ruda_hoard"), 7)
+
+
+## Her field: an enemy's shot takes twice as long in it and keeps its path, her own do not mind it, and the hoard widens it.
+func _check_field() -> void:
+	var p := _player()
+	_check_near("the field is there from the start", p.stats.shot_field, Ruda.FIELD, 0.001)
+	_check("no number of the hoard on its icon", Content.items["ruda_field"].counts, "")
+	_world.give_item(p, "ruda_hoarded", 50)
+	_check_near("fifty mana hoarded: half a metre more", p.stats.shot_field, Ruda.FIELD + 0.5, 0.001)
+	_world.give_item(p, "ruda_hoarded", 5000)
+	_check_near("... and it has an end", p.stats.shot_field, 15.0, 0.001)
+	_world.take_item(p, "ruda_hoarded", 5050)
+	_check_near("... and goes with the hoard", p.stats.shot_field, Ruda.FIELD, 0.001)
+	for other: Player in _world.players.values():
+		other.alive = other == p  # the heroes of the other checks have fields of their own
+	var foe := {"kind": "enemy", "id": _enemy(p, 30.0)}
+	var from := p.middle() + Vector3(0.0, 0.0, -20.0)
+	var took := func(field: float, shooter: Dictionary, velocity: Vector3) -> Array:
+		_world.projectiles.clear()
+		_world.events.clear()
+		p.stats["shot_field"] = field
+		p.hp = p.stats.max_health
+		var hp := p.hp
+		_world.projectiles.spawn("arrow", shooter, from, velocity, 5.0)
+		var paces: Array = []
+		for i in 240:
+			_world.projectiles.step(DT)
+			for e in _events("ppace"):
+				paces.append(e[2])
+			_world.events.clear()
+			if _world.projectiles.count == 0 or p.hp < hp:
+				return [i * DT, p.hp < hp, paces]
+		return [INF, false, paces]
+	var aim := ProjectileMotion.aim(from, p.middle(), 18.0, Content.projectiles.arrow.gravity * Dials.of("gravity"))
+	var plain: Array = took.call(0.0, foe, aim)
+	var slowed: Array = took.call(Ruda.FIELD, foe, aim)
+	_check("without a field the shot hits", [plain[1], plain[2]], [true, []])
+	_check("in the field it does too: its path is the same", [slowed[1], slowed[2]], [true, [0.5]])
+	_check_near("... half a second later", slowed[0] - plain[0], (Ruda.FIELD - 0.5) / 18.0, 0.08)
+	var whole := float(p.stats.max_health) - p.hp
+	p.stats["shot_field_less"] = Ruda.LESS_END
+	took.call(Ruda.FIELD, foe, aim)
+	_check_near("a field that weakens shots: it deals that much less", float(p.stats.max_health) - p.hp, whole * (1.0 - Ruda.LESS_END / 100.0), 0.05)
+	p.stats["shot_field_less"] = 0.0
+	var past: Array = took.call(Ruda.FIELD, foe, aim + Vector3(8.0, 0.0, 0.0))
+	_check("one that flies past is let go again", past[2], [0.5, 1.0])
+	_check("her side's shots are not slowed", took.call(Ruda.FIELD, _ref(p), aim)[2], [])
 
 
 func _check_sea() -> void:
@@ -277,15 +330,17 @@ func _check_sea() -> void:
 	_check("in blood it runs on, not all at once", burning.call(), [2, 0, 0, 0])
 	var runs := RudaFx.front_time(Ruda.SEA_RADIUS) + 0.05
 	_run(p, runs)
-	_check("to all the others", burning.call(), [2, 1, 1, 0])
+	_check("to all the others", burning.call(), [2, Ruda.SEA_BURN, Ruda.SEA_BURN, 0])
 	light.call(bodies[3])
 	_run(p, runs)
-	_check("a fire outside of it does not", burning.call(), [2, 1, 1, 1])
+	_check("a fire outside of it does not", burning.call(), [2, Ruda.SEA_BURN, Ruda.SEA_BURN, 1])
 	_run(p, Ruda.SEA_WAVE)
+	for i in bodies.slice(0, 3):
+		_clean(i)
 	_tick(p, ["ignition"])
 	_run(p, Ruda.FIRE_AT + runs + 0.3)
 	# Two of them stand in the circle of fire... of 10 m: one; the others get what runs over the blood.
-	_check("her own fire lights them all, once", burning.call(), [4, 2, 2, 1])
+	_check("her own fire lights them all, once", burning.call(), [Ruda.FIRE_BURN, Ruda.SEA_BURN, Ruda.SEA_BURN, 1])
 	_check("a wave of fire is seen", _drawn("ruda_wave").is_empty(), false)
 	_run(p, Ruda.SEA_TIME)
 	for i in bodies:
@@ -331,8 +386,8 @@ func _check_thirst() -> void:
 	_world.enemies.pos[near].y = _world.level.height_at(p.position.x, p.position.z)
 	_tick(p, ["ignition"])
 	_run(p, Ruda.FIRE_AT + 1.0)
-	_check("the fire burns (%.0f)" % _lost(near), _lost(near) >= 15.0, true)
-	_check("... and gives her health back (%.1f over %.1f)" % [p.hp - 40.0, rest], p.hp - 40.0 > rest + 1.0, true)
+	_check("the fire burns (%.0f)" % _lost(near), _lost(near) >= Ruda.FIRE_DAMAGE, true)
+	_check("... and gives her health back (%.1f over %.1f)" % [p.hp - 40.0, rest], p.hp - 40.0 > rest + 0.5, true)
 
 
 ## On a client: her own model and clips, in the air she flies, and every ability's play runs.

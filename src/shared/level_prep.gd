@@ -14,6 +14,11 @@ var layout: LevelGenerator.Layout
 var heights := PackedFloat32Array()
 ## The terrain's collision, chunk by chunk: [gx0, gz0, faces].
 var chunks: Array = []
+## The vault's height per cell of the height map and the triangles of its collision; both empty without one.
+var vault := PackedFloat32Array()
+var vault_chunks: Array = []
+## Under a vault, what a player on foot walks (Level.walked); empty without one.
+var walked: Array = []
 ## The layout is whole and nothing changes it any more; the heights and the collision may still be at work.
 var laid := false
 var _thread: Thread
@@ -38,15 +43,24 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 	layout = own
 	var planet: PlanetDef = Content.planets.get(planet_id)
 	if layout == null and planet and planet.generator_threaded:
-		layout = Level.own_layout(planet, run_seed, pieces, rules)
+		var asked := rules.duplicate()
+		asked["parallel"] = parallel
+		layout = Level.own_layout(planet, run_seed, pieces, asked)
 	if layout == null:
 		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
+	layout.parallel = parallel
 	if shape.is_valid():
 		shape.call(layout, pieces, rules, run_seed)
-	layout.land_top = _land_top(layout)
+	# Under a vault there is no land to fly over: the ceiling goes by what is under the flyer, or one would rise through
+	# a hole of the vault and out over it.
+	layout.land_top = -INF if layout.has_vault() else _land_top(layout)
 	laid = true
 	heights = Level.terrain_heights(layout, parallel)
 	chunks = Level.terrain_chunks(layout, parallel)
+	if layout.has_vault():
+		vault = Level.vault_heights(layout, parallel)
+		vault_chunks = Level.vault_collision(layout, parallel)
+		walked = Level.walked(layout)
 
 
 static func _land_top(of: LevelGenerator.Layout) -> float:

@@ -8,7 +8,7 @@ extends RefCounted
 ## tears rock from its back and flings it. "Cracks": it shakes the ceiling, stones fall into marked circles (one that
 ## lands on the Pillar hurts it too, so standing by it pays) and it draws the hall's air into its mouth, with whoever is
 ## in the way. "Collapse": it lets go and fights with both hands, while the ceiling comes down round the edges of the hall.
-## Numbers are placeholders until balancing.
+## Health and blows are counted in docs/rebalance/bosses.md.
 
 const PillarFx := preload("hollow_pillar_fx.gd")
 
@@ -83,12 +83,12 @@ func _attacks() -> void:
 		"windup": 3.0, "recover": 1.6, "knock": 13.0, "knock_up": 9.0, "warn_sound": "pillar_call",
 		"warn_view": PillarFx.heaving, "strike_view": PillarFx.arrival})
 	# Its free hand flat on the floor, and a wave out of it, to be jumped over.
-	attack.call({"id": "pillar_slam", "anim": "slam", "shape": "wave", "reach": 4.5, "radius": 4.5, "damage": 38.0,
+	attack.call({"id": "pillar_slam", "anim": "slam", "shape": "wave", "reach": 4.5, "radius": 4.5, "damage": 32.0,
 		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.5, "recover": 1.0,
 		"cooldown": 6.0, "max_range": 30.0, "knock": 14.0, "knock_up": 8.0, "strike_view": PillarFx.slam})
 	# Rock torn out of its own back, three times: for whoever is far off or up in the air.
 	var hurl := {"shape": "volley", "projectile": "pillar_boulder", "salvos": [1, 1, 1], "duration": 1.2,
-		"muzzle": THROW_FROM, "damage": 18.0, "windup": 1.2, "recover": 0.9, "cooldown": 6.5, "min_range": 8.0,
+		"muzzle": THROW_FROM, "damage": 10.0, "windup": 1.2, "recover": 0.9, "cooldown": 6.5, "min_range": 8.0,
 		"max_range": 75.0, "knock": 10.0, "knock_up": 5.0, "hit_sound": "golem_throw", "mark": "", "shove": false}
 	attack.call(hurl.merged({"id": "pillar_throw", "anim": "throw"}))
 	# It drives the slab up into the ceiling: stones fall under everybody, and here and there.
@@ -97,12 +97,12 @@ func _attacks() -> void:
 		"values": {"radius": STONE_RADIUS}, "warn_sound": "pillar_crack", "hit_sound": "pillar_fall", "shove": false,
 		"warn_view": PillarFx.falling, "strike_view": PillarFx.fallen})
 	# Its mouth opens wide, draws in, and shuts on what it drew.
-	var draw := {"shape": "cone", "reach": 15.0, "angle": 45.0, "damage": 36.0, "windup": 2.6, "recover": 1.0,
+	var draw := {"shape": "cone", "reach": 15.0, "angle": 45.0, "damage": 32.0, "windup": 2.6, "recover": 1.0,
 		"cooldown": 11.0, "min_range": 3.0, "max_range": 14.0, "knock": -15.0, "knock_up": 5.0, "mark": "",
 		"warn_sound": "pillar_crack", "warn_view": PillarFx.drawing}
 	attack.call(draw.merged({"id": "pillar_inhale", "anim": "inhale"}))
 	# Let go of the vault: both fists, and a longer wave.
-	attack.call({"id": "pillar_smash", "anim": "smash", "shape": "wave", "reach": 4.5, "radius": 6.0, "damage": 46.0,
+	attack.call({"id": "pillar_smash", "anim": "smash", "shape": "wave", "reach": 4.5, "radius": 6.0, "damage": 32.0,
 		"wave_damage": 26.0, "length": 28.0, "width": 1.6, "height": 0.9, "duration": 1.8, "windup": 1.6, "recover": 1.2,
 		"cooldown": 7.0, "max_range": 40.0, "knock": 16.0, "knock_up": 10.0, "strike_view": PillarFx.slam})
 	# The ceiling crumbles round the edges of the hall, and light comes through where it did.
@@ -124,7 +124,8 @@ func _items() -> void:
 	item.call({"id": "pillar_letting_go", "enemy_attacks": ["pillar_smash", "pillar_collapse", "pillar_hurl",
 		"pillar_draw"], "stats": {"attack_speed_pct": 15.0, "move_speed_pct": 20.0}})
 	# What it leaves behind: the one of its items a player ever holds.
-	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
+	# "power" by the ruler (docs/balance-units.md): 6 stones a minute of 60 over 3.5 m.
+	api.item({"id": DROP, "rarity": "yellow", "power": 6.6, "enemy_allowed": false, "chest_allowed": false,
 		"values": {"chance": [10.0, 4.0, "%"], "damage": [60.0, 45.0, ""],
 			"radius": [3.5, 0.0, "UNIT_METRES"]}})
 
@@ -132,7 +133,7 @@ func _items() -> void:
 func _pillar() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 5100.0,
+		"health": 1500.0,
 		"speed": 2.3,
 		"behavior": _walk,
 		"attack_range": 5.0,
@@ -163,7 +164,7 @@ func _pillar() -> void:
 					"attacks": ["pillar_smash", "pillar_collapse", "pillar_hurl", "pillar_draw"]},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
+			"health_per_difficulty": 4.4,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

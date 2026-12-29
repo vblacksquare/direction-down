@@ -319,8 +319,14 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		speed *= float(state["slow_mult"])
 	speed *= float(state.get("aim_mult", 1.0))
 	speed *= float(state.get("ground_mult", 1.0))
+	# What the legs do with no air speed: with no key held, momentum above it is carried, not braked.
+	var legs := speed
+	# "air_speed_pct": off the ground the keys carry this much faster. A wall walker on its wall is on the ground.
+	if not grounded and not flies(stats):
+		speed *= 1.0 + float(stats.get("air_speed_pct", 0.0)) / 100.0
 	if float(state["cap_time"]) > 0.0:
 		speed = minf(speed, float(state["cap_speed"]))
+		legs = minf(legs, float(state["cap_speed"]))
 	var unfogged := speed
 	speed *= fog_share(body.position, aim, map_half, fog_depth)
 	# The walking part of it, slowed down alike.
@@ -352,7 +358,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		push = maxf(push - tuned(stats, "slide_accel") * delta, 0.0)
 		if push <= 0.0 and horizontal.length() <= speed:
 			slide = Vector3.ZERO  # down to the crouching walk
-	elif state["carry"] and horizontal.length() > unfogged:
+	elif state["carry"] and horizontal.length() > (legs if aim == Vector2.ZERO else unfogged):
 		# Above what the legs do without the fog: the fog's share only falls with every metre, so a speed measured
 		# against it would stay "carried" for ever and drift a body with no keys held out to the end of the fog.
 		# The keys steer the carried speed; the air takes it away slowly, the ground faster.
@@ -360,7 +366,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		var goal := aim * fast if aim.length_squared() > 0.0001 else horizontal
 		var drag := tuned(stats, "carry_ground_drag") if grounded else tuned(stats, "carry_drag")
 		horizontal = horizontal.move_toward(goal, (tuned(stats, "ground_accel") if grounded else tuned(stats, "air_accel")) * delta) \
-			.limit_length(maxf(fast - drag * delta, speed))
+			.limit_length(maxf(fast - drag * delta, speed if aim != Vector2.ZERO else minf(speed, legs)))
 	else:
 		if grounded:
 			state["carry"] = false
@@ -551,7 +557,10 @@ static func _slide_start(velocity: Vector3, aim: Vector2, yaw: float, stats: Dic
 ## Speed a slide that starts at `start` has yet to gain: up to the landing speed plus part of the fall.
 static func _slide_push(velocity: Vector3, start: float, fall: float, stats: Dictionary) -> float:
 	var h := Vector2(velocity.x, velocity.z).length()
-	var top := clampf(h + fall * tuned(stats, "slide_fall_gain"), tuned(stats, "slide_min_speed"), maxf(tuned(stats, "slide_max_speed"), h))
+	# "slide_speed": the speed a slide from a standstill reaches with its levels; what a landing makes rises as much.
+	var more := maxf(float(stats.get("slide_speed", SLIDE_MIN_SPEED)) - SLIDE_MIN_SPEED, 0.0)
+	var top := clampf(h + fall * tuned(stats, "slide_fall_gain"), tuned(stats, "slide_min_speed") + more,
+		maxf(tuned(stats, "slide_max_speed") + more, h))
 	return maxf(top - start, 0.0)
 
 

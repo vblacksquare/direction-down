@@ -436,6 +436,10 @@ Without levels, for whoever measures the other side (the same command without th
 
 ## The epic rarity, 26 December 2026
 
+**Odds, prices and values superseded on 28 December** by [rarer and stronger cards](rebalance/rarity.md); the table of
+every source as it is now is in [the pace of a run](rebalance/pace.md#every-source-of-cards). What follows is as it
+was on 26 December.
+
 A rarity `epic` stands between uncommon and legendary. The legendary cards are three times rarer than they were and
 much stronger. "Old → new" below; a number with two parts is the first copy and each further one.
 
@@ -587,6 +591,9 @@ of `tools/tests/fight_churn.gd` went up from 400 / 110 / 40 nodes, materials and
 
 ## Ten levels a planet, one number each, 26 December 2026
 
+**Superseded on 28 December** by [the pace of a run](rebalance/pace.md), "Levels": 5 to 8 levels a planet, a steep start
+and a far bend in their price, experience divided by the crowd as gold is, and leftover gold worth a quarter.
+
 The limit is `xp_planet_levels` 10 (15 for a few hours) and a level raises one number of an ability (see
 [Levels](modding.md#levels)). The price of a level grows by itself and is not fitted to the limit: `xp_first` 30, `xp_growth` 0.15, `xp_slowdown` 6 at
 `xp_slowdown_level` 60. `xp_over_share` stays 0.1.
@@ -628,9 +635,13 @@ numbers, has its damage raised less often.
 
 ## Chests dearer with each one bought, 26 December 2026
 
-A chest's price is now `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
-`base × difficulty^1.25`. Bases are as they were (25, 50, 100). Terminals, exchangers, altars and what containers pay
-keep `difficulty^1.25`. The count is each player's own, so one who buys much makes nothing dearer for the others; free
+**Superseded** by [the pace of a run](rebalance/pace.md), 27 and 28 December: a price rises along a curve with what its
+buyer has bought in the run (× (1 + 0.05 n + 0.7 (n / 20)^4)), pay climbs a curve over the planets (× 0.7 on the first,
+11.4 times that on the fifth) and neither follows the difficulty. What follows is as it was on 26 December.
+
+A chest's price became `base × difficulty^0.5 × (1 + 0.05 × chests the player has bought in this run)`; before it was
+`base × difficulty^1.25`. Bases stayed (25, 50, 100). Terminals, exchangers, altars and what containers pay kept
+`difficulty^1.25`. The count is each player's own, so one who buys much makes nothing dearer for the others; free
 chests, chests paid in another currency and camp caches neither count nor grow. The count has to carry a part of what
 the difficulty did alone: with `difficulty^1.25` still in the price, a few per cent a chest would soon be out of reach.
 
@@ -664,6 +675,9 @@ emptied at each planet (leftover gold turns into experience):
 The first chest of a run costs what it did, the tenth at the same difficulty 1.45 times that, the thirtieth 2.45 times.
 
 ## Leftover gold becomes experience, 26 December 2026
+
+**Superseded on 28 December** by [the pace of a run](rebalance/pace.md): the purse is divided by the planet's step of
+pay, not by the difficulty, and the rate is 0.5. What follows is as it was on 26 December.
 
 As the party leaves a planet for the next one, each purse is emptied into its owner's experience: `gold ÷ difficulty ×
 gold_to_xp (0.3)`, at most `gold_xp_levels` (3) levels. Dividing by the difficulty (`difficulty^kill_gold_exponent`, as
@@ -719,3 +733,28 @@ seeds before and after, the median seconds from the call of the boss to its deat
 First planet passed: solo 5 of 6 before, 4 of 6 now; two heroes 4 of 4 before, 2 of 4 now. So few runs only show the
 direction. The power 1.6 was tried too: solo 100 / 44 / 60 / 27, but two heroes 160 / 159 / 224, too long. Blows that hit a hero in three minutes with each of the nine bosses, all together: running in circles 261 →
 351, to and fro 289 → 347, turning at random 336 → 356, standing 441 → 459. Not played by people yet.
+
+## Thinking enemies are the standard, 26 December 2026
+
+What the mod Warband did is the game's own; the modifier `mindless` brings the simple enemies back in a larger crowd
+(`MINDLESS_CROWD`). `play.gd`, normal, middling bots, solo, seeds 1-4 with each of the three heroes, 6 minutes at most; the
+mean over the 12 runs, with the bosses' new health and mind in all of them:
+
+| Enemies | Damage taken a minute | Kills a minute | Bots that died | Most alive at once |
+|---|---|---|---|---|
+| Simple, as many as before | 15 | 26 | 1 | 100 |
+| Thinking (the standard) | 26 | 25 | 1 | 86 |
+| Simple, 3 times as many | 27 | 69 | 2 | 173 |
+| **Simple, 4 times as many (`mindless`)** | 41 | 79 | 2 | 300 |
+| Simple, 5 times as many | 59 | 95 | 5 | 300 |
+
+300 is the server's own limit, which the modifier leaves alone. By hero, simple / thinking / 4 times as many: Navij 29 / 44 / 65, Hex 6 /
+5 / 40, Ruda 10 / 31 / 19. So few runs only show the direction. Not played by people yet.
+
+## The threat in units, 29 December 2026
+
+The growth of enemies' health and blows, the director's income and the four difficulties are fitted to the units of
+cards a hero holds by that time: 1.5 of the monsters' on calm, level on normal, two thirds on hard, half on merciless.
+Boss health is `base × (1 + 4.4 (d − 1)^1.3)` since the same day, for a lone fight of 60 to 100 seconds on every planet.
+It is arithmetic only, nothing was run or played. The model, the numbers and `Threat.power` are in
+[rebalance/pace.md](rebalance/pace.md); the tables of difficulties above are of their dates.

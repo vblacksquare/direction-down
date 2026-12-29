@@ -36,7 +36,7 @@ const HOVER := Vector2(3.0, 9.0)
 const DT := 1.0 / 60.0
 ## Seconds a person takes to read three cards in a fight.
 const CHOICE_TIME := 3.0
-const VALUE := {"white": 1.0, "green": 3.0, "red": 9.0, "yellow": 9.0}
+const VALUE := {"white": 1.0, "green": 3.0, "epic": 6.0, "red": 18.0, "yellow": 18.0}
 
 var world: World
 var p: Player

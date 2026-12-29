@@ -196,12 +196,24 @@ func variation(of: String, d: Dictionary) -> ItemDef:
 	own.erase("ability")
 	own.merge({"variant_of": of, "lore_key": root.lore_key, "rarity": root.rarity, "pack": root.pack, "hidden": true, "levels": true,
 		"max_copies": root.max_copies})
+	# A level is two copies of an item whose cards come in rarities and one of an older mod's (StatLevels.rated): what
+	# is taken over from the original is counted over (Variations.put does the copies).
+	var halves := mod.builtin or ModRequirements.compare(mod.api, StatLevels.RATED_SINCE) >= 0
+	var recount := halves != StatLevels.rated(root)
+	if recount and root.max_copies > 0 and not d.has("max_copies"):
+		own["max_copies"] = StatLevels.recounted(root.max_copies, {}, not halves)[0]
 	var id := str(own.get("id", ""))
 	var base: AbilityDef = Content.abilities.get(root.ability)
 	if base and d.get("ability") is Dictionary:
 		var changed: Dictionary = (d.ability as Dictionary).duplicate()
 		if changed.get("weapon") is Dictionary and base.raw.get("weapon") is Dictionary:
 			changed.weapon = (changed.weapon as Dictionary).merged(base.raw.weapon)
+		if recount and not changed.has("upgrades") and base.raw.get("upgrades") is Dictionary:
+			var upgrades: Dictionary = (base.raw.upgrades as Dictionary).duplicate(true)
+			for name: String in upgrades:
+				if upgrades[name] is Array and upgrades[name].size() > 1:
+					upgrades[name][1] = float(upgrades[name][1]) * (0.5 if halves else 2.0)
+			changed["upgrades"] = upgrades
 		changed.merge(base.raw)
 		if changed.get("weapon") == null:
 			changed.erase("weapon")
@@ -495,8 +507,8 @@ func fauna(planet_id: String, weights: Dictionary) -> void:
 	into.merge(weights, true)
 
 
-## The planets of the story in order, instead of their own "journey_order": PlanetDef ids, "" for the first planet. The
-## ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
+## The planets of the story in a fixed order, instead of the game's draw among all of them: PlanetDef ids, "" for the
+## first planet. The ship goes round them without end. An id nobody registers is left out. Belongs in a both-side mod.
 func journey(planet_ids: Array) -> void:
 	var route: Array[String] = []
 	for id: Variant in planet_ids:
@@ -871,9 +883,11 @@ func entity(d: Dictionary) -> EntityDef:
 	return def
 
 
-## Map objects sharing one count, rolled by their weights: {"id", "count"}.
+## Map objects sharing one count, rolled by their weights: {"id", "count", "per_player"}: "per_player" is the share of
+## "count" added for every player after the first (since API 1.32; 0).
 func map_object_group(d: Dictionary) -> void:
-	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)), "mod_id": mod.id}
+	Content.map_object_groups[str(d.get("id", ""))] = {"count": int(d.get("count", 0)),
+		"per_player": float(d.get("per_player", 0.0)), "mod_id": mod.id}
 
 
 ## A piece of the level (docs/level-blocks.md): `id`, `size` ([w, d] in blocks), `weight`, `tags`, `glb`,

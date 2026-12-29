@@ -9,7 +9,8 @@ extends Node
 ## --at=x,z,tx,tz,pitch[;...] shoots views of one's own instead of the set.
 
 ## Planet id -> [seed, the stage it is built as]. --mood=ID shows one of its moods (PlanetMoodDef).
-const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2], "native_city": [5, 3]}
+const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2], "native_city": [5, 3],
+	"hollow": [20, 2], "salt_waste": [21, 2], "frozen_reach": [22, 2], "storm_roost": [23, 2], "great_roots": [24, 2], "warm_mire": [25, 2], "barren_fields": [26, 2]}
 ## Points a player could stand on: [name, x, z, looked at x, looked at z, pitch (degrees)].
 const VIEWS := {"planet1": [
 	["spawn_north", 0, 0, -5, -55, -6], ["spawn_east", 0, 0, 80, 10, -6], ["spawn_south", 0, 0, -10, 80, -6],
@@ -23,6 +24,39 @@ const VIEWS := {"planet1": [
 	["causeway", -12, -18, 0, -55, -8], ["light", -68, 148, -92, 192, -2], ["gate", 122, -148, 148, -178, -5],
 ], "native_city": [
 	["spawn_north", 0, 0, 0, -40, -5], ["spawn_east", 0, 0, 40, 0, -4], ["street", 0, 60, 0, 0, -8],
+], "hollow": [
+	["spawn_north", -8, 155, -8, 95, -4], ["spawn_east", -8, 155, 52, 155, -4], ["spawn_south", -8, 155, -8, 215, -2],
+	["spawn_west", -8, 155, -68, 155, -4], ["mouth_up", -8, 172, -8, 140, 28], ["gallery", 17, 130, 56, 92, -6],
+	["lake", 78, 42, 104, 2, -8], ["quarry", -72, 8, -110, -24, -8], ["forest", 52, -40, 56, -80, -5],
+	["well", 61, -53, 76, -70, -14], ["nest", -46, -78, -76, -96, -6], ["deep", 26, -128, 30, -175, 2],
+], "salt_waste": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["ribs", 16, 52, 55, 28, -2], ["skull", 84, 112, 46, 86, -2],
+	["court", -12, -114, -45, -122, -4], ["plate", 44, -114, 20, -100, -8], ["ring", 96, -14, 130, 20, 3],
+	["boss", 108, -28, 150, -42, -3], ["south", -20, 120, -40, 180, -3], ["west", -112, 40, -165, 25, -2],
+], "frozen_reach": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["chest_way", -44, -52, -99, -100, -5], ["chest_lake", -84, -89, -97, -104, -9],
+	["north_lake", 14, -112, -6, -160, -12], ["east_lake", 50, 18, 110, 34, -7], ["south_lake", -24, 76, -52, 110, -12],
+	["site", 72, 82, 115, 125, -6], ["gate", 118, -62, 178, -88, -3], ["ridges", -55, 108, -130, 125, -5],
+], "storm_roost": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6],
+], "great_roots": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["way", -44, 6, -121, 19, -3], ["mother", -80, 14, -121, 19, 2],
+	["knot", -18, -62, -25, -79, -6], ["boss", 105, -62, 140, -80, -5], ["south", 20, 80, 60, 140, -5],
+	["west", -150, -30, -100, -90, -5], ["north", 23, -106, -30, -170, -4], ["east", 103, -15, 175, 40, -5],
+], "warm_mire": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["way", -45, -38, -110, -92, -7], ["islets", 40, 45, 95, 100, -7],
+	["causeway", 3, -55, 5, -125, -6], ["east", 90, -10, 160, -25, -5], ["west", -100, 10, -170, 30, -5],
+	["grove", -58, 92, -92, 150, -6], ["court", 82, -88, 130, -150, -5], ["south", 5, 122, -5, 192, -5],
+], "barren_fields": [
+	["spawn_north", 0, 0, 0, -60, -6], ["spawn_east", 0, 0, 60, 0, -6], ["spawn_south", 0, 0, 0, 60, -6],
+	["spawn_west", 0, 0, -60, 0, -6], ["tree", -6, -52, -6, -130, -2], ["elevator", 56, 8, 136, -8, -2],
+	["ancients", -12, 76, 14, 132, -3], ["harvester", -159, 28, -130, 10, 2], ["gully", -92, -82, -150, -54, -14],
+	["terraces", -104, 109, -146, 160, -2], ["road", 66, 45, 150, 45, -6], ["farms", -36, 14, -90, -12, -4],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [
@@ -31,6 +65,26 @@ const WIDE := {"planet1": [
 	["wide_spawn", 55, 34, 60, -30, 0, -20], ["wide_harbour", -40, 30, -10, -120, 0, 40], ["wide_sea", 120, 40, -20, 200, 0, 70],
 ], "native_city": [
 	["wide_city", 70, 45, 90, -20, 0, -20],
+], "hollow": [
+	# Under the vault: from high in a hall, looking down across it.
+	# [name, x, metres over the ground, z, looked at x, metres over the ground there, z].
+	["wide_quarry", -80, 10, 0, -100, 1, -20], ["wide_deep", 45, 14, -136, 18, 1, -165],
+	["wide_forest", 58, 13, -38, 38, 1, -80],
+], "salt_waste": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_west", -40, 38, 60, -120, 0, -30],
+	["wide_north", 90, 46, -40, -20, 0, -140],
+], "frozen_reach": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_chest", -36, 34, -36, -104, 0, -108], ["wide_south", 110, 38, 70, 30, 0, 165],
+], "storm_roost": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30],
+], "great_roots": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_mother", -35, 42, 85, -121, 6, 19], ["wide_south", 90, 40, 40, 0, 0, 150],
+], "warm_mire": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_north", 80, 42, -40, 0, 4, -150],
+	["wide_west", -40, 36, 30, -150, 0, 100],
+], "barren_fields": [
+	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_north", -120, 48, -30, -20, 0, -160],
+	["wide_east", 50, 52, 120, 160, 0, -20],
 ]}
 ## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early
 ## enough that the sea is still out.
@@ -42,7 +96,14 @@ const FOES := {"planet1": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], [
 	"ashen_coast": [["coast_hopper", 7.0, -3.0], ["coast_spitter", 12.0, 4.0], ["coast_grabber", 17.0, -6.0],
 	["coast_hopper", 24.0, 7.0], ["coast_hopper", 34.0, 2.0]],
 	"native_city": [["spider", 7.0, -3.0], ["army_stinger", 12.0, 4.0], ["golem", 17.0, -6.0],
-	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]]}
+	["army_bulwark", 24.0, 7.0], ["spider", 34.0, 2.0], ["wisp", 10.0, -7.0]],
+	"hollow": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"salt_waste": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"frozen_reach": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"storm_roost": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"great_roots": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"warm_mire": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]],
+	"barren_fields": [["spider", 7.0, -3.0], ["golem", 17.0, -6.0], ["wisp", 10.0, -7.0]]}
 
 var _out := ""
 var _size := Vector2i(1600, 900)
@@ -251,7 +312,7 @@ func _shoot(planet: String, weather: String) -> void:
 		if Net.has_arg("fight") and not entry[2]:
 			_fight(planet, at, -_hero.global_basis.z.normalized())
 		_label.text = "%s  %s" % [entry[0], weather]
-		await _settle(at, TIMES[weather], SETTLE_FRAMES if weather == "clear" else SETTLE_FRAMES * 2)
+		await _settle(at, float(TIMES.get(weather, 16.0)), SETTLE_FRAMES if weather == "clear" else SETTLE_FRAMES * 2)
 		# The arm measures against the bodies of the level, which are there by now.
 		if not entry[2]:
 			_stand(entry[1])
@@ -289,7 +350,7 @@ func _perf(planet: String) -> void:
 	var count := 0
 	for entry: Array in _list(planet):
 		var at := _place_view(entry)
-		await _settle(at, TIMES[weather], 60)
+		await _settle(at, float(TIMES.get(weather, 16.0)), 60)
 		var sum := 0.0
 		for i in 120:
 			await get_tree().process_frame

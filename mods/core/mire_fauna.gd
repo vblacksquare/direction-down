@@ -75,7 +75,7 @@ func register() -> void:
 	_register_enemies()
 	api.on("damage.before", _shell)
 	api.on("damage.before", _tug)
-	api.fauna(PLANET, {TURTLE: 0.35, FISHER: 0.5})
+	api.fauna(PLANET, {TURTLE: 0.35, FISHER: 0.188})
 	_hermit = Hermit.new(api)
 	_hermit.register()
 
@@ -103,7 +103,7 @@ func _register_attacks() -> void:
 		"windup": 1.25, "recover": 1.4, "cooldown": 6.0, "max_range": 4.5, "knock": 6.0, "knock_up": 4.0,
 		"warn_sound": "mire_turtle_warn", "hit_sound": "boulder_impact"})
 	api.attack_shape({"id": HARPOON, "outline": _landing, "hold": _haul})
-	api.enemy_attack({"id": HARPOON, "anim": "throw", "shape": HARPOON, "at": "target", "radius": CIRCLE, "damage": 18.0,
+	api.enemy_attack({"id": HARPOON, "anim": "throw", "shape": HARPOON, "at": "target", "radius": CIRCLE, "damage": 26.0,
 		"windup": 1.25, "recover": 0.8, "duration": 4.5, "cooldown": 7.0, "min_range": THROW_FROM, "max_range": THROW_TO,
 		"warn_sound": "mire_fisher_throw", "hit_sound": "mire_fisher_splash", "warn_view": _show_harpoon})
 
@@ -139,13 +139,13 @@ func _register_enemies() -> void:
 		"faction": Fauna.FACTION,
 		"health": 85.0,
 		"speed": 3.2,
-		"damage": 10.0,
+		"damage": 15.0,
 		"attack_range": 2.6,
 		"attack_cooldown": 1.8,
 		"radius": 0.65,
 		"height": 2.6,
-		"cost": 15.0,
-		"gold": 11.0,
+		"cost": 40.0,
+		"gold": 10.0,
 		"min_difficulty": 1.2,
 		"weight": 0.0,
 		"color": EYES,

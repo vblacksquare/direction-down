@@ -1,0 +1,130 @@
+{
+  "models": [
+    {
+      "file": "hills_low.glb",
+      "min_distance": 1300,
+      "max_distance": 3000,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "hills_long.glb",
+      "min_distance": 900,
+      "max_distance": 1900,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "farm_silo.glb",
+      "min_distance": 520,
+      "max_distance": 1100,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "farm_pump.glb",
+      "min_distance": 480,
+      "max_distance": 1000,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "old_stones.glb",
+      "min_distance": 1500,
+      "max_distance": 3200,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "terraced.glb",
+      "min_distance": 800,
+      "max_distance": 1700,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "escarpment.glb",
+      "min_distance": 1400,
+      "max_distance": 2900,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "spoil.glb",
+      "min_distance": 650,
+      "max_distance": 1500,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "poles.glb",
+      "min_distance": 420,
+      "max_distance": 800,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "village.glb",
+      "min_distance": 600,
+      "max_distance": 1100,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "dead_wood.glb",
+      "min_distance": 420,
+      "max_distance": 850,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "broken_arch.glb",
+      "min_distance": 1300,
+      "max_distance": 2500,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "grain_towers.glb",
+      "min_distance": 750,
+      "max_distance": 1500,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "pivot.glb",
+      "min_distance": 480,
+      "max_distance": 950,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}

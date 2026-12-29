@@ -1,7 +1,7 @@
 extends RefCounted
 ## Ruda, the mage: a faceless metal heroine of fire and blood who floats instead of walking. She has no weapon, no
 ## sprint, slide or strafe. Fire lights everyone round her; a beam of arterial blood runs for as long as it is held and
-## paid for with mana; what her blood hurts is defiled: slow, and weak against magic. What burns to death defiled leaves
+## paid for with mana; what her blood hurts is defiled: slow, and weak against magic. What dies defiled and burning leaves
 ## her mana for the rest of the run, and with it a stronger beam. Her ultimate sinks the ground in venous blood, where one
 ## fire lights all.
 ## Her movement is the "flight" stat (PlayerMotor), her looks tools/blender/ruda.py, the light of her spells RudaFx.
@@ -35,9 +35,11 @@ const BODY := {"move_speed": 6.0, "flight_climb": 7.2, "flight_sink": 9.6, "flig
 ## More mana comes back than others get: she has no weapon that would bring any.
 const MANA_REGEN := 3.0
 
-const FIRE_DAMAGE := 15.0
+const FIRE_DAMAGE := 8.0
 const FIRE_RADIUS := 10.0
-const FIRE_BURN := 2
+## Every fire leaves all the stacks a burning can have, weak ones (FIRE_LEVELS "burn"): a shorter cooldown has no more
+## stacks to pile up, and they do not prolong a stronger burning (Effects.lasts).
+const FIRE_BURN := 5
 const FIRE_COOLDOWN := 3.75
 ## Lights many at once: it sets off what items do on a hit half as often.
 const FIRE_PROC := 0.5
@@ -45,53 +47,102 @@ const FIRE_PROC := 0.5
 const REACH_UP := 16.0
 
 ## Per second, the second a share of her full mana, percent.
-const BEAM_DAMAGE := 30.0
+const BEAM_DAMAGE := 50.0
+## What a level adds to the first of them.
+const BEAM_STEP := 3.0
 const BEAM_SHARE := 20.0
+const SHARE_STEP := 5.0
+## Mana a second, what a level takes off it and where that ends.
 const BEAM_MANA := 12.0
+const MANA_STEP := -0.5
+const MANA_END := 8.0
 const BEAM_REACH := 30.0
 ## Seconds between its pulses.
 const BEAM_PULSE := 0.1
 
 ## Defilement: what a stack does, percent, how many there may be, how long they last and how often her blood adds one to
 ## the same body, seconds.
-const DEFILED_SLOW := 15.0
+const DEFILED_SLOW := 12.0
 const DEFILED_MAGIC := 10.0
 const DEFILED_STACKS := 5
 const DEFILED_TIME := 8.0
 const DEFILED_EVERY := 2.0
 ## How much of a stack's own is left in a variation of it (star_ruda.gd).
 const STAR_FAINT := 0.4
+## The stats a stack takes from an enemy beyond what the effect does by itself, as levels add to it (_bind). The first,
+## the slow, is not set as a stat: it counts with the effects' slows (EnemyWorld.slow_more).
+const BOUND := ["move_speed_pct", "attack_speed_pct", "damage_pct"]
+const BOUND_BY := "core:ruda_defiled"
 
-## Full mana for every defiled enemy her fire kills. Handed out together this often, seconds: a horde dies at once; of so
+## Full mana for every enemy she kills that is defiled and burns. Handed out together this often, seconds: a horde dies at once; of so
 ## many of them the blood is seen flying to her.
-const HOARD := 1.0
+const HOARD := 1.5
 const HOARD_EVERY := 1.0
 const HOARD_SEEN := 6
+## What a kill the hoard counts gives besides, from nothing: health, and mana back.
+const KILL_LEVELS := {"kill_heal": [0.0, 2.0], "kill_mana": [0.0, 1.0]}
+
+## The field round her in which enemy shots fly slower by FIELD_SLOW % (the stats "shot_field" and "shot_field_slow"): its
+## radius, metres, wide enough that one of 18 m/s takes a second from its edge to her; how much wider a level and each
+## point of hoarded mana make it, and where it ends.
+const FIELD := 9.0
+const FIELD_SLOW := 50.0
+const FIELD_LEVEL := 0.5
+const FIELD_STEP := 0.01
+const FIELD_END := 15.0
+## What a level adds to the slow of the shots and where that ends; and to how much less a shot that ends in the field
+## deals (the stat "shot_field_less"), which starts at nothing.
+const SLOW_STEP := 2.5
+const SLOW_END := 75.0
+const LESS_STEP := 15.0
+const LESS_END := 60.0
+## The names are those of the stats, so that a level raises each of them alone.
+const FIELD_LEVELS := {"radius": [FIELD, FIELD_LEVEL, "UNIT_METRES", FIELD_END],
+	"shot_field_slow": [FIELD_SLOW, SLOW_STEP, "%", SLOW_END], "shot_field_less": [0.0, LESS_STEP, "%", LESS_END]}
 
 const SEA_RADIUS := 18.0
 const SEA_TIME := 15.0
 const SEA_COOLDOWN := 45.0
-const SEA_BURN := 1
+const SEA_BURN := 5
 ## Seconds between two waves of fire drawn over the same blood.
 const SEA_WAVE := 0.5
+## Slow in the sea ("slow" in SEA_LEVELS): a stack of "sea_drag" is this much, percent. Whoever wades has as many as the
+## level says, anew this often, seconds, and keeps them this long out of it.
+const DRAG_STACK := 5.0
+const DRAG_EVERY := 0.5
+const DRAG_TIME := 0.7
 ## One fire in the sea that lights this many is a deed (the achievement "ruda_pyre").
 const PYRE := 12
 ## Fire runs outward: it gets to the bodies in so many steps, on time with the front that is seen (RudaFx.wave).
 const FRONT_STEPS := 7
 
 ## What grows with a level of each ability and passive: [at level 1, each further level, unit, where it stops]. The
-## ability and its card share them. "burn": how strong the burning is that the fire leaves, percent.
-const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, 8.0 * BEAM_PULSE], "reach": [BEAM_REACH, 2.0, "UNIT_METRES", 50.0]}
-const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 3.0], "burn": [100.0, 20.0, "%"], "radius": [FIRE_RADIUS, 0.8, "UNIT_METRES", 18.0],
-	"cooldown": [FIRE_COOLDOWN, -0.2, "UNIT_SECONDS", 2.15]}
-const SEA_LEVELS := {"radius": [SEA_RADIUS, 1.5, "UNIT_METRES", 30.0], "burn": [100.0, 25.0, "%"],
-	"time": [SEA_TIME, 1.5, "UNIT_SECONDS", 24.0], "cooldown": [SEA_COOLDOWN, -3.0, "UNIT_SECONDS", 27.0]}
-const DEFILED_MAGIC_LEVELS := [DEFILED_MAGIC, 1.5, "%", 17.5]
-const DEFILED_TIME_LEVELS := [DEFILED_TIME, 1.0, "UNIT_SECONDS", 16.0]
-const HOARD_LEVELS := [HOARD, 0.25]
-## What each further copy of the levitation adds, and the most copies there may be: her speed has to have an end.
-const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.6, "move_speed": 0.25, "flight_climb": 0.4}
-const MOST_FLIGHT := 11
+## ability and its card share them. A step is half a level (StatLevels.points). "burn": how strong the burning is that
+## the fire leaves, percent.
+## A step of 0: no level raises it, it would be worth too little (docs/rebalance/heroes.md).
+## The beam's "damage" and "mana_cost" are those of one pulse.
+const BEAM_LEVELS := {"damage": [BEAM_DAMAGE * BEAM_PULSE, BEAM_STEP * BEAM_PULSE], "reach": [BEAM_REACH, 0.0, "UNIT_METRES"],
+	"mana_cost": [BEAM_MANA * BEAM_PULSE, MANA_STEP * BEAM_PULSE, "", MANA_END * BEAM_PULSE],
+	"mana_share": [BEAM_SHARE, SHARE_STEP, "%"]}
+const FIRE_LEVELS := {"damage": [FIRE_DAMAGE, 1.25], "burn": [20.0, 2.0, "%"], "radius": [FIRE_RADIUS, 2.5, "UNIT_METRES", 20.0],
+	"cooldown": [FIRE_COOLDOWN, -0.2, "UNIT_SECONDS", 2.95]}
+const SEA_LEVELS := {"radius": [SEA_RADIUS, 0.0, "UNIT_METRES"], "burn": [80.0, 4.0, "%"],
+	"time": [SEA_TIME, 1.0, "UNIT_SECONDS", 25.0], "cooldown": [SEA_COOLDOWN, -2.5, "UNIT_SECONDS", 30.0],
+	"slow": [0.0, 5.0, "%", 40.0]}
+## A stack of defilement, percent: the magic damage taken, the slow, and how much more seldom and weaker the enemy hits.
+const DEFILED_LEVELS := {"magic": [DEFILED_MAGIC, 1.0, "%", 18.0], "defiled_slow": [DEFILED_SLOW, 1.5, "%", 18.0],
+	"defiled_haste": [0.0, 1.0, "%", 8.0], "defiled_damage": [0.0, 1.0, "%", 8.0]}
+const DEFILED_TIME_LEVELS := [DEFILED_TIME, 0.0, "UNIT_SECONDS"]
+const HOARD_LEVELS := [HOARD, 0.125]
+## What each of her own is worth at its first level (ItemDef.power), and her body (CharacterDef.power):
+## docs/balance-units.md, section 7.
+const POWER := {"ruda_fire": 8.2, "ruda_beam": 9.7, "ruda_levitation": 9.0, "ruda_defilement": 8.7,
+	"ruda_hoard": 0.6, "ruda_field": 9.0, "ruda_sea": 8.0}
+const BODY_POWER := 13.5
+## What each further copy of the levitation adds. Her speed has to have an end: this much over the first copy, m/s.
+const FLIGHT_STEP := {"flight": 0.0, "mana_regen": 0.25, "move_speed": 0.35, "flight_climb": 0.0, "armor": 2.0,
+	"max_mana": 6.0}
+const FLIGHT_ENDS := {"move_speed": 7.0}
 
 ## How she is carried in the air (CharacterDef.lean), how her body answers going, stopping and turning with the "sway_"
 ## clips of her model (CharacterDef.sway) and how her cloak hangs (CharacterDef.swings).
@@ -116,8 +167,11 @@ var _defiles_at: Dictionary = {}
 var _won: Dictionary = {}
 ## The same keys -> the part of a point of mana that is not handed out yet.
 var _left: Dictionary = {}
+## World.encode_ref of a defiled enemy -> what one stack takes from it, percent, in the order of BOUND: the most of all who
+## defiled it.
+var _bound: Dictionary = {}
 ## The ground sunk in blood: {"world", "at", "radius", "until": run time, "burn": how strong its fire is, "lit": encoded body -> true: set on fire this tick,
-## "drawn": run time of its last wave of fire}.
+## "drawn": run time of its last wave of fire, "drag": stacks of "sea_drag" on who wades in it}.
 var _seas: Array[Dictionary] = []
 ## A front of fire gets to a body now: what it lights sets no blood on fire, its spell has seen to that.
 var _running := false
@@ -132,6 +186,8 @@ func register() -> void:
 	# Not control: what resists control would not be weaker against magic either.
 	api.effect({"id": "defiled", "color": Color(0.52, 0.0, 0.016), "priority": 35, "tint": 0.4, "coils": true, "duration": DEFILED_TIME,
 		"max_stacks": DEFILED_STACKS, "move_speed_pct": -DEFILED_SLOW, "magic_resist": -DEFILED_MAGIC, "mark": "blood"})
+	api.effect({"id": "sea_drag", "color": VEIN, "tint": 0.0, "duration": DRAG_TIME,
+		"max_stacks": roundi(SEA_LEVELS.slow[3] / DRAG_STACK), "move_speed_pct": -DRAG_STACK})
 	api.ground_mark({"id": "blood", "size": 0.7, "color": Color(0.2, 0.006, 0.014, 0.9), "life": 18.0, "dry": 0.5, "wash": 1.5, "count": 256})
 	api.vfx({"id": "ruda_gather", "play": RudaGather.play})
 	api.vfx({"id": "ruda_wave", "play": RudaFx.wave})
@@ -150,14 +206,17 @@ func register() -> void:
 	api.animation({"id": "ruda_hurt", "clip": "hurt", "upper": true})
 	_register_abilities()
 	_register_items()
-	api.character({"id": "ruda", "color": FIRE, "model": "models/ruda.glb", "stats": BODY,
+	api.character({"id": "ruda", "power": BODY_POWER, "color": FIRE, "model": "models/ruda.glb", "stats": BODY,
 		"without": ["skill_sprint", "skill_slide", "skill_dash"], "no_growth": ["skill_jump"],
 		"animations": {"hurt": "ruda_hurt", "cast": "ruda_cast", "attack_heavy": "ruda_burst"}, "lean": LEAN, "sway": SWAY,
 		"swings": [CLOAK],
 		"surfaces": LOOK, "aura": "ruda_wake", "stance": {"clip": "call", "at": 0.5, "then": "ready"},
-		"items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1, "ruda_defilement": 1, "ruda_hoard": 1, "ruda_sea": 1}})
+		"items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1, "ruda_defilement": 1, "ruda_hoard": 1, "ruda_field": 1,
+			"ruda_sea": 1}})
+	api.on("damage.before", _on_damage_before)
 	api.on("damage.after", _on_damage_after)
 	api.on("effect.apply", _on_effect, 100)
+	api.on("effect.expire", _on_expire)
 	api.on("enemy.killed", _on_kill)
 	api.on("run.started", _on_run)
 	api.on("level.changed", _forget)
@@ -183,30 +242,36 @@ func _register_abilities() -> void:
 
 func _register_items() -> void:
 	_item("ruda_fire", {"ability": "ignition", "values": {"damage": FIRE_LEVELS.damage, "radius": FIRE_LEVELS.radius,
-		"burn": FIRE_BURN}})
-	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, 8.0], "share": [BEAM_SHARE, 0.0, "%"], "mana": BEAM_MANA,
-		"every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
+		"burn": FIRE_LEVELS.burn, "stacks": FIRE_BURN}})
+	_item("ruda_beam", {"ability": "artery", "values": {"damage": [BEAM_DAMAGE, BEAM_STEP], "mana_share": BEAM_LEVELS.mana_share,
+		"mana_cost": [BEAM_MANA, MANA_STEP, "", MANA_END], "every": [DEFILED_EVERY, 0.0, "UNIT_SECONDS"]}})
 	_item("ruda_levitation", {"stats": {"flight": 1.0, "mana_regen": MANA_REGEN}, "growth": FLIGHT_STEP,
-		"max_copies": MOST_FLIGHT,
-		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "mana": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
-	_item("ruda_defilement", {"values": {"slow": [DEFILED_SLOW, 0.0, "%"], "magic": DEFILED_MAGIC_LEVELS,
-		"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS}})
-	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": {"mana": HOARD_LEVELS}})
+		"ends": FLIGHT_ENDS,
+		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "regen": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
+	_item("ruda_defilement", {"values": DEFILED_LEVELS.merged({"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS})})
+	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": KILL_LEVELS.merged({"mana": HOARD_LEVELS})})
+	_item("ruda_field", {"stats": {ProjectileWorld.FIELD: FIELD},
+		"growth": {ProjectileWorld.FIELD: FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: SLOW_STEP, ProjectileWorld.FIELD_LESS: LESS_STEP},
+		"ends": {ProjectileWorld.FIELD: FIELD_END, ProjectileWorld.FIELD_SLOW: SLOW_END - FIELD_SLOW,
+			ProjectileWorld.FIELD_LESS: LESS_END},
+		"values": FIELD_LEVELS.merged({"step": [FIELD_STEP * 100.0, 0.0, "UNIT_CENTIMETRES"]})})
 	_item("ruda_sea", {"ability": "blood_sea", "values": {"radius": SEA_LEVELS.radius,
-		"time": SEA_LEVELS.time, "burn": SEA_BURN}})
+		"time": SEA_LEVELS.time, "burn": SEA_LEVELS.burn, "slow": SEA_LEVELS.slow, "stacks": SEA_BURN}})
 	# What the hoard has gathered: an item, so that it is saved with the run and both sides count the same full mana. In no
 	# pack: nobody is told of it, the hoard's icon shows how many there are.
-	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "stats": {"max_mana": HOARD}})
+	api.item({"id": "ruda_hoarded", "rarity": "innate", "hidden": true, "droppable": false, "power": 0.0,
+		"stats": {"max_mana": 1.0, ProjectileWorld.FIELD: FIELD_STEP}})
 
 
 func _item(id: String, d: Dictionary) -> void:
-	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true})
+	d.merge({"id": id, "pack": "innate", "rarity": "innate", "hidden": true, "levels": true, "power": POWER[id]})
 	api.item(d)
 
 
 ## Nothing of the last run or level goes on.
 func _forget(ctx: Dictionary) -> void:
 	_defiles_at.clear()
+	_bound.clear()
 	_seas = _seas.filter(func(sea: Dictionary) -> bool: return is_instance_valid(sea.world) and sea.world != ctx.world)
 
 
@@ -307,6 +372,21 @@ func _play_fire(p: Player) -> void:
 
 # --- Blood -------------------------------------------------------------------
 
+## A level of "mana_share" raises the share of full mana her beam hits with; the weapon's own scaling stays the first.
+func _on_damage_before(ctx: Dictionary) -> void:
+	if ctx.tags.get("source", "") != "artery" or ctx.attacker.kind != "player":
+		return
+	var p: Player = (ctx.world as World).players.get(ctx.attacker.id)
+	if p == null:
+		return
+	var def: AbilityDef = Content.abilities.artery
+	var more := def.upgrade("mana_share", p.level_of(def.id, "mana_share")) / BEAM_SHARE - 1.0
+	if more <= 0.0:
+		return
+	var whole := def.weapon_damage(p.level_of(def.id, "damage"), p.stats)
+	ctx.amount *= 1.0 + more * float(def.weapon.scaling.max_mana) * float(p.stats.max_mana) / whole
+
+
 ## Whatever her blood hurts is defiled, by one stack in DEFILED_EVERY seconds however often it is hit.
 func _on_damage_after(ctx: Dictionary) -> void:
 	if ctx.type != "blood" or ctx.killed or ctx.evaded or ctx.amount <= 0.0:
@@ -317,47 +397,112 @@ func _on_damage_after(ctx: Dictionary) -> void:
 		return
 	var key := [world.encode_ref(ctx.attacker), world.encode_ref(ctx.target)]
 	# A clean body may be another one in the same slot.
-	if Effects.stacks(world, ctx.target, "defiled") > 0 and world.run_time < float(_defiles_at.get(key, 0.0)):
+	var clean := Effects.stacks(world, ctx.target, "defiled") == 0
+	if not clean and world.run_time < float(_defiles_at.get(key, 0.0)):
 		return
 	var def: ItemDef = Content.items.ruda_defilement
-	# What a dead star has made of it is weaker of itself, and does more (star_ruda.gd).
+	# What a dead star has made of it is weaker of itself, and does more (star_ruda.gd): it has numbers of its own, the
+	# same gains on a fainter stack. One of a mod may have none.
 	var changed := own != def.id
-	var power := def.value("magic", world.ref_stacks(ctx.attacker, own, "" if changed else "magic")) / DEFILED_MAGIC * (STAR_FAINT if changed else 1.0)
-	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", def.value("time", world.ref_stacks(ctx.attacker, own, "" if changed else "time")), power, 1, own):
+	var numbers: ItemDef = Content.items[own]
+	var faint := 1.0
+	if not numbers.values.has("magic"):
+		numbers = def
+		faint = STAR_FAINT
+	var told := func(name: String) -> float: return numbers.value(name, world.ref_stacks(ctx.attacker, own, name))
+	var time := def.value("time", world.ref_stacks(ctx.attacker, own, "" if changed else "time"))
+	if Effects.apply(world, ctx.attacker, ctx.target, "defiled", time, told.call("magic") / DEFILED_MAGIC * faint, 1, own):
 		_defiles_at[key] = world.run_time + DEFILED_EVERY
+		if ctx.target.kind == "enemy":
+			_bind(world, ctx.target, clean, [maxf(told.call("defiled_slow") - DEFILED_SLOW, 0.0),
+				told.call("defiled_haste"), told.call("defiled_damage")])
 		if changed:
 			star.defiled(world, ctx.attacker, ctx.target, Effects.stacks(world, ctx.target, "defiled"), own)
 
 
-## A defiled enemy killed by her fire, by its touch or by the burning, leaves her mana.
+## What levels add to a stack that the effect has no numbers for, set on the enemy for as long as it is defiled.
+## each: of one stack, in the order of BOUND.
+func _bind(world: World, target: Dictionary, clean: bool, each: Array) -> void:
+	var code := world.encode_ref(target)
+	var had: Array = [] if clean else _bound.get(code, [])
+	for i in had.size():
+		each[i] = maxf(each[i], had[i])
+	if each.max() <= 0.0:
+		return
+	_bound[code] = each
+	var stacks := Effects.stacks(world, target, "defiled")
+	var stats := {}
+	for i in range(1, BOUND.size()):
+		if each[i] > 0.0:
+			stats[BOUND[i]] = -each[i] * stacks
+	world.set_modifier(target, BOUND_BY, stats)
+	# A stat would multiply with the effects' slows: with another one on the enemy the two would pass their limit.
+	world.enemies.slow_more(int(target.id), each[0] * stacks)
+
+
+func _on_expire(ctx: Dictionary) -> void:
+	if ctx.effect != "defiled" or ctx.target.kind != "enemy" or _bound.is_empty():
+		return
+	var world: World = ctx.world
+	if _bound.erase(world.encode_ref(ctx.target)):
+		world.set_modifier(ctx.target, BOUND_BY, {})
+		world.enemies.slow_more(int(ctx.target.id), 0.0)
+
+
+## An enemy that dies both defiled and burning leaves her mana, whatever killed it. The blow that kills brings its own half:
+## her fire's touch counts as burning, her beam as defilement, for neither lays its effect on the dead.
 func _on_kill(ctx: Dictionary) -> void:
 	if ctx.attacker.get("kind") != "player":
 		return
 	var world: World = ctx.world
-	var burnt: bool = ctx.tags.get("effect", "") == "burn" or ctx.tags.get("source", "") == "ruda_fire"
-	if not burnt or world.ref_stacks(ctx.attacker, "ruda_hoard") == 0 \
-			or Effects.stacks(world, {"kind": "enemy", "id": ctx.enemy}, "defiled") == 0:
+	var held := world.ref_variation(ctx.attacker, "ruda_hoard")
+	if held == "":
+		return
+	var body := {"kind": "enemy", "id": ctx.enemy}
+	var source := str(ctx.tags.get("source", ""))
+	var root := Content.root_of(source)
+	var burnt: bool = ctx.tags.get("effect", "") == "burn" or root == "ruda_fire" or Effects.stacks(world, body, "burn") > 0
+	var defiled := source == "artery" or root == "ruda_beam" or Effects.stacks(world, body, "defiled") > 0
+	if not (burnt and defiled):
 		return
 	var peer: int = ctx.attacker.id
 	var key := [world.get_instance_id(), peer]
 	_won[key] = int(_won.get(key, 0)) + 1
-	if _won[key] <= HOARD_SEEN:
+	if _won[key] <= HOARD_SEEN and held == "ruda_hoard":
 		world.push_event(["vfx", "ruda_hoard", world.enemies.center_of(ctx.enemy), {"peer": peer}])
 	if _won[key] == 1:
 		world.after(HOARD_EVERY, func() -> void:
 			var won := int(_won.get(key, 0))
 			_won.erase(key)
 			var p: Player = world.players.get(peer)
-			var level := p.item_level("ruda_hoard", "mana") if p else 0
-			if won <= 0 or level <= 0:
+			var id := p.variation_of("ruda_hoard") if p else ""
+			if won <= 0 or id == "":
+				return
+			# What a dead star has made of the hoard feeds her all the same.
+			var hoard: ItemDef = Content.items[id]
+			_feed(world, p, hoard, won)
+			if id != "ruda_hoard":
 				return
 			# In whole points of mana: what is left of one goes into the next.
-			var mana := won * (Content.items.ruda_hoard as ItemDef).value("mana", level) + float(_left.get(key, 0.0))
+			var mana := won * hoard.value("mana", p.item_level(id, "mana")) + float(_left.get(key, 0.0))
 			var whole := floori(mana + 0.001)
 			_left[key] = mana - whole
 			world.give_item(p, "ruda_hoarded", whole)
 			api.count(peer, "core:ruda_hoard", whole)
-			world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": whole * HOARD, "important": true}]))
+			world.push_event(["vfx", "ruda_hoarded", p.middle(), {"peer": peer, "mana": float(whole), "important": true}]))
+
+
+## Health and mana back for so many kills the hoard counts; a plain heal, not lifesteal.
+func _feed(world: World, p: Player, hoard: ItemDef, won: int) -> void:
+	if not p.alive:
+		return
+	var me := {"kind": "player", "id": p.peer_id}
+	var heal := won * hoard.value("kill_heal", p.item_level(hoard.id, "kill_heal"))
+	var back := won * hoard.value("kill_mana", p.item_level(hoard.id, "kill_mana"))
+	if heal > 0.0:
+		world.ref_heal(me, heal, me)
+	if back > 0.0:
+		world.restore_mana(me, back, me, "ruda_hoard")
 
 
 ## How much more mana she has now, for her alone.
@@ -378,9 +523,26 @@ func _use_sea(world: World, caster: Dictionary, level: int) -> void:
 	var time := def.upgrade("time", world.stat_level(caster, def.id, "time", level))
 	_cast(world, caster, BURST_AT, func(p: Player) -> void:
 		var at := _under(p)
-		_seas.append({"world": world, "at": at, "radius": radius, "until": world.run_time + time,
-			"burn": def.upgrade("burn", world.stat_level(caster, def.id, "burn", level)) / 100.0, "lit": {}, "drawn": -INF})
+		var sea := {"world": world, "at": at, "radius": radius, "until": world.run_time + time,
+			"burn": def.upgrade("burn", world.stat_level(caster, def.id, "burn", level)) / 100.0, "lit": {}, "drawn": -INF,
+			"drag": roundi(def.upgrade("slow", world.stat_level(caster, def.id, "slow", level)) / DRAG_STACK)}
+		_seas.append(sea)
+		if sea.drag > 0:
+			_drag(world, sea, caster)
 		world.push_event(["vfx", "ruda_sea", at, {"radius": radius, "duration": time, "important": true}]))
+
+
+## Whoever wades in the blood is slowed by it for as long as it lies.
+func _drag(world: World, sea: Dictionary, source: Dictionary) -> void:
+	if not _seas_of(world).any(func(other: Dictionary) -> bool: return is_same(other, sea)):
+		return
+	for body in _around(world, sea.at, sea.radius):
+		var short: int = sea.drag - Effects.stacks(world, body, "sea_drag")
+		if short > 0:
+			Effects.apply(world, source, body, "sea_drag", DRAG_TIME, 1.0, short)
+		else:
+			Effects.prolong(world, body, "sea_drag", DRAG_TIME)
+	world.after(DRAG_EVERY, func() -> void: _drag(world, sea, source))
 
 
 func _play_sea(p: Player) -> void:

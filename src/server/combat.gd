@@ -38,6 +38,9 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		"type": dtype, "proc": proc, "tags": tags,
 		"crits": 0, "evaded": false, "absorbed": 0.0, "killed": false, "cancel": false,
 	}
+	# What enemies' blows gain with the difficulty, before the hooks, which see what is about to land.
+	if proc > 0.0 and _enemy_blow(world, attacker, target, tags):
+		ctx.amount *= Dials.enemy_damage_growth(world.difficulty)
 	if proc > 0.0:
 		var chance := float(a_stats.get("crit_chance", 0.0)) / 100.0
 		var mult := float(a_stats.get("crit_mult", 2.0))
@@ -111,8 +114,13 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 		world.push_event(event)
 
 	var lifesteal := float(a_stats.get("lifesteal" if proc > 0.0 else "spell_lifesteal", 0.0))
-	if lifesteal > 0.0 and world.ref_alive(attacker):
-		world.ref_heal(attacker, ctx.amount * lifesteal / 100.0, attacker, "lifesteal")
+	if lifesteal > 0.0 and world.ref_alive(attacker) and not tags.get("feeds_nothing", false):
+		var back: float = ctx.amount * lifesteal / 100.0
+		# Hits grow far faster than health: what returns to the heroes' side has an end a second.
+		if attacker.kind == "player" or sides.fights_for_players(attacker):
+			back = lifesteal_room(world, attacker, back)
+		if back > 0.0:
+			world.ref_heal(attacker, back, attacker, "lifesteal")
 
 	Hooks.emit("damage.after", ctx)
 	if target.kind == "entity":
@@ -122,9 +130,34 @@ static func deal(world: World, attacker: Dictionary, target: Dictionary, amount:
 	return ctx
 
 
+## What of `amount` the rule "lifesteal_cap" lets `body` have now: a second's worth at once at most, which fills up
+## again as the run goes on. What it lets through is used up: cards that drink from their damage ask it too.
+static func lifesteal_room(world: World, body: Dictionary, amount: float) -> float:
+	var second := world.ref_max_health(body) * Dials.of("lifesteal_cap") / 100.0
+	if second <= 0.0:
+		return amount
+	var key := world.encode_ref(body)
+	var last: Array = world.lifesteal_room.get(key, [second, world.run_time])
+	var room := minf(float(last[0]) + clampf(world.run_time - float(last[1]), 0.0, 1.0) * second, second)
+	var taken := minf(amount, room)
+	world.lifesteal_room[key] = [room - taken, world.run_time]
+	return taken
+
+
 ## What the dials make of the damage of a side. That of nobody is the enemies': of one that is dead by now, mostly.
 static func _dial(kind: String) -> float:
 	return Dials.of("player_damage" if kind == "player" else "enemy_damage")
+
+
+## Whether this is an enemy's own blow at a player or an ally: what grows with the difficulty. What the level, an
+## effect or an item deals is not. The shot or cast of an enemy that is dead by now is nobody's, so its tags tell.
+static func _enemy_blow(world: World, attacker: Dictionary, target: Dictionary, tags: Dictionary) -> bool:
+	var sides := world.enemies.sides
+	if target.kind != "player" and not sides.fights_for_players(target):
+		return false
+	if attacker.kind == "enemy":
+		return not sides.fights_for_players(attacker)
+	return attacker.kind == "none" and (tags.has("enemy_attack") or tags.has("projectile"))
 
 
 ## Whether something of the attacker's with this chance (0..1) happens. Each point of its "luck" stat is one

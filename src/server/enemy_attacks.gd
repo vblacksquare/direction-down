@@ -958,10 +958,11 @@ func _summon(t: Dictionary) -> void:
 
 
 func _summoned_health() -> float:
-	return 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
+	return Dials.enemy_health_growth(world.difficulty)
 
 
 func _on_ground(p: Vector3) -> Vector3:
+	p = world.level.into_open(p, 2.0)
 	return Vector3(p.x, world.level.height_at(p.x, p.z), p.z)
 
 

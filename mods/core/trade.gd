@@ -1,7 +1,8 @@
 extends RefCounted
 ## The trade of the ancients: a terminal that sells one of three cards, and an exchanger that takes a copy of a card
 ## and gives another of the same rarity. Both are map objects whose use opens a panel of choices (MapObjectDef.choices
-## and choose), made with the same calls a mod has (docs/modding.md, Trade). Prices are those at difficulty 1.
+## and choose), made with the same calls a mod has (docs/modding.md, Trade). Prices are the first ones: they rise with
+## every chest a player has bought in the run, as a chest's does (MapObjectDef.price_curve, docs/rebalance/pace.md).
 
 const Altars := preload("altars.gd")
 ## A terminal draws again when it has drawn a card it already shows, at most this often.
@@ -16,14 +17,15 @@ static func register(api: ModApi) -> void:
 	api.map_object(_with(stone, {"id": "terminal", "count": 2, "model": "models/terminal.glb", "voice": "voice_terminal",
 		"body_size": Vector3(4.9, 6.0, 4.8), "glow": Color(0.06, 0.9, 0.72), "lamp": Vector3(-1.05, 1.7, -2.19), "lamp_reach": 0.7,
 		"color": Color(0.43, 0.44, 0.44), "trim": Color(0.55, 0.47, 0.34), "paints": {"steel": Altars.STEEL}, "uses": 3, "roll_tier": "terminal",
-		"params": {"offers": 3, "rarities": {"white": 70.0, "green": 55.0 / 3.0, "epic": 10.0, "red": 5.0 / 3.0},
-			"prices": {"white": 30.0, "green": 65.0, "epic": 100.0, "red": 150.0}},
+		"price_curve": true, "price_follows": "chest",
+		"params": {"offers": 3, "rarities": {"white": 1475.0 / 18.0, "green": 110.0 / 9.0, "epic": 5.0, "red": 5.0 / 6.0},
+			"prices": {"white": 30.0, "green": 95.0, "epic": 190.0, "red": 575.0}},
 		"on_use": _stock, "choices": _terminal_choices, "choose": _buy, "hint": _terminal_hint,
 		"report": _terminal_report}))
 	api.map_object(_with(stone, {"id": "exchanger", "count": 1, "model": "models/exchanger.glb", "voice": "voice_exchanger",
 		"body_size": Vector3(5.9, 6.0, 1.4), "glow": Color(0.42, 1.0, 0.55), "lamp": Vector3(0.02, 2.8, 0.04),
 		"color": Color(0.31, 0.33, 0.35), "trim": Color(0.7, 0.67, 0.6),
-		"paints": {"glass": Color(0.36, 0.56, 0.47, 0.55), "root": Altars.ROOT, "steel": Altars.STEEL}, "uses": 4, "cost": 12.0, "cost_growth": 1.5, "roll_tier": "exchanger",
+		"paints": {"glass": Color(0.36, 0.56, 0.47, 0.55), "root": Altars.ROOT, "steel": Altars.STEEL}, "uses": 4, "cost": 12.0, "cost_growth": 1.5, "price_curve": true, "price_follows": "chest", "roll_tier": "exchanger",
 		"choices": _exchange_choices, "choose": _exchange, "hint": _exchange_hint, "report": _exchange_report}))
 
 
@@ -84,12 +86,18 @@ static func _rarity(world: World, weights: Dictionary) -> String:
 	return str(weights.keys().back())
 
 
+## What a card of the terminal asks of `p` now; `base`: its price before any chest is bought.
+static func _terminal_price(world: World, p: Player, object: Dictionary, base: float) -> int:
+	var def := MapObjects.def_of(object)
+	return MapObjects.price(base * MapObjects.growth(def, p), world.difficulty, def.price_difficulty)
+
+
 static func _terminal_choices(world: World, p: Player, object: Dictionary) -> Array:
 	var rows: Array = []
 	var offers: Array = object.get("state", {}).get("offers", [])
 	for i in offers.size():
 		var offer: Array = offers[i]
-		var price := MapObjects.price(offer[1], world.difficulty)
+		var price := _terminal_price(world, p, object, offer[1])
 		var sold := str(offer[2]) != ""
 		rows.append({"key": i, "item": offer[0], "cost": price, "enabled": not sold and p.gold >= price,
 			"note": Describe.t("TRADE_SOLD") % offer[2] if sold else ""})
@@ -104,7 +112,7 @@ static func _buy(world: World, p: Player, object: Dictionary, key: Variant) -> D
 	var offer: Array = offers[key]
 	if str(offer[2]) != "":
 		return {"error": "HUD_TRADE_GONE"}
-	var price := MapObjects.price(offer[1], world.difficulty)
+	var price := _terminal_price(world, p, object, offer[1])
 	if p.gold < price:
 		return {"error": "HUD_NOT_ENOUGH_GOLD"}
 	var refused := world.take_refusal(p, offer[0])

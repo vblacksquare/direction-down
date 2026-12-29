@@ -128,6 +128,10 @@ var tactics: Variant = {}
 ## to its half of the swarm, "align": how much it goes the way the others go, "wander": its own weaving, "wings": how far
 ## the swarm opens to both sides as it closes in}, each 1 as usual.
 var flock: Variant = false
+## Whether it thinks like the rest of the game's enemies (mods/core/warband): in squads, dodging, leading its shots; a boss
+## chooses its attacks. false: it goes by its own `behavior`, `flock` and `tactics` alone, and nobody counts on it. Unless
+## said, it does if the definition names neither a `flock` nor `tactics`, which would mean nothing to it.
+var warband := true
 ## func(turn: EnemyTurn) -> bool. Server only: decides where the enemy goes and what it does, at every update of it
 ## while a player lives. False leaves this update to the game's own behaviour.
 var behavior := Callable()
@@ -210,6 +214,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	behavior_apart = bool(d.get("behavior_apart", behavior_apart))
 	tactics = d.get("tactics", tactics)
 	flock = d.get("flock", flock)
+	warband = bool(d.get("warband", not d.has("flock") and not d.has("tactics")))
 	faction = str(d.get("faction", faction))
 	side = str(d.get("side", side))
 	water = d.get("water", water)

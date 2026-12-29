@@ -26,17 +26,18 @@ static func register(api: ModApi) -> void:
 	api.map_object(_with(altar, {"id": "altar_blood", "count": 2, "model": "models/altar_blood.glb", "voice": "voice_blood",
 		"body_size": Vector3(5.0, 6.0, 8.0), "glow": Color(0.36, 0.012, 0.012), "color": Color(0.45, 0.45, 0.43),
 		"trim": Color(0.5, 0.49, 0.46), "health_cost": 0.5, "cost_growth": 1.3, "uses": 3, "gold": 25.0,
-		"item_chance": 0.25, "rarities": {"white": 80.0, "green": 14.0, "epic": 16.0 / 3.0, "red": 2.0 / 3.0},
+		"item_chance": 0.25, "rarities": {"white": 263.0 / 3.0, "green": 28.0 / 3.0, "epic": 8.0 / 3.0, "red": 1.0 / 3.0},
 		"hint": _blood_hint, "report": _blood_report}))
 	api.map_object(_with(altar, {"id": "altar_chance", "count": 2, "model": "models/altar_chance.glb", "voice": "voice_chance",
 		"body_size": Vector3(3.1, 8.1, 0.9), "glow": Color(1.0, 0.62, 0.12), "lamp": Vector3(-0.3, 2.0, -0.28),
 		"color": Color(0.45, 0.45, 0.43), "trim": Color(0.4, 0.31, 0.19),
-		"paints": {"root": ROOT, "steel": STEEL, "patina": Color(0.29, 0.35, 0.29)}, "cost": 17.0, "cost_growth": 1.4, "chance": 0.45, "uses": 2,
-		"rarities": {"white": 72.0, "green": 56.0 / 3.0, "epic": 8.0, "red": 4.0 / 3.0}, "hint": _chance_hint, "report": _chance_report}))
+		"paints": {"root": ROOT, "steel": STEEL, "patina": Color(0.29, 0.35, 0.29)}, "cost": 12.0, "cost_growth": 1.2, "chance": 0.45, "uses": 2,
+		"price_curve": true, "price_follows": "chest",
+		"rarities": {"white": 746.0 / 9.0, "green": 112.0 / 9.0, "epic": 4.0, "red": 2.0 / 3.0}, "hint": _chance_hint, "report": _chance_report}))
 	api.map_object(_with(altar, {"id": "altar_challenge", "count": 1, "model": "models/altar_challenge.glb", "voice": "voice_trial",
 		"body_size": Vector3(5.0, 7.4, 2.4), "glow": Color(0.62, 0.3, 1.0), "lamp": Vector3(0.28, 4.1, -0.74), "lamp_reach": 1.1,
 		"color": Color(0.4, 0.41, 0.42), "trim": Color(0.5, 0.49, 0.46), "deferred": true, "per_player": true,
-		"rarities": {"green": 65.0, "epic": 85.0 / 3.0, "red": 20.0 / 3.0}, "params": {"guards": 3, "guards_per_player": 2, "elite": true},
+		"rarities": {"green": 82.5, "epic": 85.0 / 6.0, "red": 10.0 / 3.0}, "params": {"guards": 3, "guards_per_player": 2, "elite": true},
 		"on_use": _awaken, "hint": _challenge_hint, "report": _challenge_report}))
 
 
@@ -64,12 +65,12 @@ static func _blood_hint(world: World, p: Player, object: Dictionary) -> String:
 	var def := MapObjects.def_of(object)
 	var share := MapObjects.health_share(object)
 	return _t("ALTAR_BLOOD_HINT") % [_title(def), int(MapObjects.health_price(p.hp, share)), roundi(share * 100.0),
-		MapObjects.price(def.gold, world.difficulty), roundi(def.item_chance * 100.0), _left(def, object)]
+		roundi(world.gold_paid(MapObjects.price(def.gold, world.difficulty))), roundi(def.item_chance * 100.0), _left(def, object)]
 
 
-static func _blood_report(_world: World, _p: Player, object: Dictionary, result: Dictionary) -> Array:
+static func _blood_report(world: World, _p: Player, object: Dictionary, result: Dictionary) -> Array:
 	var key := "ALTAR_BLOOD_ITEM" if result.item != "" else "ALTAR_BLOOD_PAID"
-	return [key, result.health, result.gold, _left(MapObjects.def_of(object), object)]
+	return [key, result.health, roundi(world.gold_paid(result.gold)), _left(MapObjects.def_of(object), object)]
 
 
 # --- Chance: currency for a chance at an item ---------------------------------
@@ -138,7 +139,7 @@ static func _raise(world: World, object: Dictionary, count: int) -> void:
 		if i == 0 and def.params.elite and not elites.is_empty():
 			elite = (elites[world.rng.randi() % elites.size()] as EliteDef).id
 		var slot := world.enemies.spawn(enemy.id, _guard_spot(world, object.pos), {},
-			1.0 + (world.difficulty - 1.0) * 0.4, elite)
+			Dials.enemy_health_growth(world.difficulty), elite)
 		if slot >= 0:
 			guards.append([slot, world.enemies.gen[slot]])
 	object["guards"] = guards

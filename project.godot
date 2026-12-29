@@ -15,6 +15,9 @@ run/main_scene="res://src/main.tscn"
 config/project_settings_override="user://override.cfg"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
+; The first moment of LogoIntro, which goes on from it (tools/logo_splash.sh draws it).
+boot_splash/bg_color=Color(0.03137255, 0.03529412, 0.047058824, 1)
+boot_splash/image="res://assets/logo/splash.png"
 ; A release keeps what it prints in a buffer: a server redirected to a file said nothing until it ended.
 run/flush_stdout_on_print=true
 

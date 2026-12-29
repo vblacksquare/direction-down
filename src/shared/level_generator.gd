@@ -22,6 +22,8 @@ const TRIES_PER_TIER := 600
 const TRIES_PER_SPECIAL := 300
 ## Water level value of a sample without water.
 const WATER_NONE := -1000.0
+## Layout meta a planet's shape may set: a PackedByteArray, one per terrain sample, not 0 where no grass grows.
+const BARE := &"bare_ground"
 ## A megastructure this large (blocks) is placed at most once in a world.
 const GIANT_AREA := 16
 ## Landmarks whose id starts with one of these words all look alike: only one of them stands in a world.
@@ -145,6 +147,8 @@ class Layout:
 	extends RefCounted
 	## Blocks on a side of the whole generated square (map and ring).
 	var total := 0
+	## Whether building this level may use the worker threads (see LevelPrep.make): a planet's shape honours it.
+	var parallel := true
 	## Blocks of the playable map and the ring around it.
 	var map_blocks := 0
 	var ring_blocks := 0
@@ -156,9 +160,20 @@ class Layout:
 	## Terrain height on a 1 m grid of (total*10+1)^2 samples, row-major, x = -half + i, z = -half + j:
 	## pieces + macro relief + river + craters, spawn and target flattened.
 	var terrain := PackedFloat32Array()
+	## The vault: a second height field on the same samples, the height of its underside, INF where the sky is open.
+	## Empty: no vault at all. Everything at or above it is rock: it collides, stops projectiles and flyers, and nothing
+	## appears there. A wall is the ground rising until it meets it. A generator or a planet's `shape` may fill it
+	## (`roof`).
+	var vault := PackedFloat32Array()
+	## What a generator or a planet's `shape` notes about the level it made, for the planet's own code (where a pit lies):
+	## plain values, the same on the server and every client.
+	var notes: Dictionary = {}
 	## Water surface height per sample, WATER_NONE where there is none (a pond's core, the river's corridor).
 	## Water shows where the terrain is lower.
 	var water := PackedFloat32Array()
+	## Of a generator of a mod: how much lighter (to 1) or darker (to -1) the ground is drawn at each sample, on top of
+	## what its form gives it (TerrainView): furrows, a beaten track. Empty: nothing.
+	var tones := PackedFloat32Array()
 	## Solid props in level coordinates, [cx, cy, cz, sx, sy, sz], lifted onto the relief; props in the way
 	## of the river or a crater are gone.
 	var boxes: Array = []
@@ -192,12 +207,23 @@ class Layout:
 	var spawn_rect := Rect2()
 	## The side of the world (a unit vector in x, z) where the land ends in open sea; zero: land all round (FarGround).
 	var sea := Vector2.ZERO
+	## How high the low hills beyond the edge of the world may stand, as a share of the usual (FarGround); a generator
+	## of a mod lowers it for a land that is flat to the horizon.
+	var far_rise := 1.0
 	## Ground under this height is washed by a tide (Level sets it): TerrainView draws it wet and bare.
 	var wet_below := WATER_NONE
 	## Of a generator of a mod: models without collision, {"path", "transform"}, and the boxes drawn as they are,
 	## [cx, cy, cz, sx, sy, sz, Color, walkable] (see add_box).
 	var models: Array[Dictionary] = []
 	var drawn_boxes: Array = []
+	## Of a generator of a mod: collision that is not drawn here, each entry triangles, three points each: the rock a
+	## generator draws by itself, a lid over a shaft. It stops players, cameras, aim and instant shots; flying
+	## projectiles, enemies and the ground go by the height map and do not know it.
+	var solids: Array[PackedVector3Array] = []
+	## Of a generator of a mod: where nothing of the run is put down (chests, structures, camps: Level.ground_point and
+	## open_ground), one byte per terrain sample, not 0 there; empty: everywhere may be used. For ground that stands too
+	## high to be reached, or that something else needs free.
+	var barred := PackedByteArray()
 
 	## A solid box at `center`, metres: collision, a floor for everybody, and drawn in `color`. With `walkable` false it
 	## is overhead (a roof, a lintel): it collides and is drawn, but is not the ground: enemies walk under it and nothing
@@ -215,12 +241,42 @@ class Layout:
 			for i in n:
 				terrain[j * n + i] = float(height.call(i - outer_half(), j - outer_half()))
 
+	## Sets the vault: height(x, z) in metres (INF: open sky), asked for every metre.
+	func roof(height: Callable) -> void:
+		var n := samples()
+		vault.resize(n * n)
+		for j in n:
+			for i in n:
+				vault[j * n + i] = float(height.call(i - outer_half(), j - outer_half()))
+
+	## Whether there is a vault over any of it.
+	func has_vault() -> bool:
+		return not vault.is_empty()
+
+	## The height of the vault over (x, z): its triangles, cut as the ground's are. INF under open sky, with no vault
+	## and outside the square.
+	func vault_at(x: float, z: float) -> float:
+		var n := samples()
+		var gx := x + outer_half()
+		var gz := z + outer_half()
+		if vault.is_empty() or gx < 0.0 or gz < 0.0 or gx >= n - 1 or gz >= n - 1:
+			return INF
+		var i := int(gx)
+		var j := int(gz)
+		var a := vault[j * n + i]
+		var b := vault[j * n + i + 1]
+		var c := vault[(j + 1) * n + i]
+		var d := vault[(j + 1) * n + i + 1]
+		return INF if a + b + c + d == INF else LevelGenerator.triangle_height(a, b, c, d, gx - i, gz - j)
+
 	## What is missing for a level to be built of it, "" if nothing.
 	func problem() -> String:
 		if total <= 0 or map_blocks <= 0 or total != map_blocks + 2 * ring_blocks:
 			return "no size (map_blocks + 2 * ring_blocks = total)"
 		if terrain.size() != samples() * samples() or water.size() != terrain.size():
 			return "a terrain or water of another size"
+		if not vault.is_empty() and vault.size() != terrain.size():
+			return "a vault of another size"
 		return ""
 
 	## Half the side of the whole generated square, metres.
@@ -253,6 +309,15 @@ class Layout:
 		var j := int(gz)
 		return LevelGenerator.triangle_height(terrain[j * n + i], terrain[j * n + i + 1], terrain[(j + 1) * n + i],
 			terrain[(j + 1) * n + i + 1], gx - i, gz - j)
+
+	## Whether nothing of the run may be put down at (x, z) (see barred).
+	func is_barred(x: float, z: float) -> bool:
+		var n := samples()
+		if barred.size() != n * n:
+			return false
+		var i := clampi(roundi(x + outer_half()), 0, n - 1)
+		var j := clampi(roundi(z + outer_half()), 0, n - 1)
+		return barred[j * n + i] != 0
 
 	## Water surface height at the sample nearest to (x, z), WATER_NONE where there is none.
 	func water_at(x: float, z: float) -> float:

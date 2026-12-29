@@ -23,7 +23,9 @@ godot --headless --path . -- --connect=127.0.0.1:27015 --bot
 ```
 
 Other arguments (after `--`): `--seed=N` (every run of the match on that seed; without it each has its own), `--max-players=N`, `--max-enemies=N`, `--quit-after-sec=N`
-(prints a `[report]` line and exits), `--lang=xx` (the language for this run: `ru`, `en` or one a mod
+(prints a `[report]` line and exits), `--start-planet=ID` (to play a planet at once: every run begins on it, on the
+route or not; for a dedicated server, or for the game whose menu starts the match; `--start-planet=` alone is the
+first planet), `--lang=xx` (the language for this run: `ru`, `en` or one a mod
 brings), `--mods-dir=PATH`, `--test-enemy-item=ITEM_ID` (every enemy gets this item),
 `--test-enemy=ID,ID` (the director spawns only these enemy types),
 `--test-elite=ID` (every enemy the director buys is that elite: `fiery`, `shielded`, `fast`),
@@ -293,7 +295,9 @@ Somewhere on each planet stand two terminals of the ancients, each with three ca
 takes a copy of a card and gives another of the same rarity. Cards come in packs: stat cards, "Жатва"
 (what happens on a hit and on a kill), "На краю" (power for taking risks), "Арсенал" (rockets, mines and shards),
 "Реквием" (souls, songs and the risen dead), "Бастион" (blows put out and given back), "Реликвии" (old things with a
-will of their own) and the vows (each gives one thing and takes another). Cards are common, uncommon, epic or
+will of their own), the vows (each gives one thing and takes another), "Канцелярия" (stamps, files and gold: a war on
+paper), "Балаган" (peels, pianos, luck and size) and "Часовая мастерская" (time: blows that come twice, a beat to strike
+on). Cards are common, uncommon, epic or
 legendary. Each pack has 23 or 24 of them, four legendary and five epic ones: a legendary card is rare and changes how
 one plays. A chest draws the pack first, each with the same chance, then a card inside it.
 In the lobby every player switches packs off for themself: what they open gives no card of those, while enemies and the
@@ -498,7 +502,7 @@ the same run gets their items, gold, health, mana and position back. The server 
 | `src/game/` | `World` (one match, carries the RPCs), `Lobby` (before it, its own RPCs), `Player`, `Level` |
 | `src/client/` | Menu, HUD, enemy rendering (MultiMesh), effects, input bindings |
 | `mods/core/` | The base game, registered as a built-in mod |
-| `mods_src/` | Source of our mods, the Pawnbroker, the Warband and the Claude Director (ignored by Godot, packed with `tools/pack_mod.gd`) |
+| `mods_src/` | Source of our mods, the Pawnbroker and the Claude Director (ignored by Godot, packed with `tools/pack_mod.gd`) |
 | `templates/mod-template/` | Starting point of a mod repository with a release workflow |
 | `tools/` | Pack builder, hook docs generator, music composer (`tools/music/`), tests, CI setup |
 | `addons/` | Editor plugin used by exports |

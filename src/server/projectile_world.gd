@@ -4,7 +4,8 @@ extends RefCounted
 ##
 ## Clients get one "proj" event at launch and fly the projectile themselves (ProjectileMotion),
 ## then a "pend" event where it stopped. In between only what happens to it: "phit" (it hit and
-## flies on), "pback" (it turned back) and "pgone" (caught, or lost on the way back). The path itself is never sent:
+## flies on), "pback" (it turned back), "pgone" (caught, or lost on the way back) and "ppace" (a field slows it, or no
+## longer does). The path itself is never sent:
 ## a bend that should be seen is drawn by the clients ("projectile.draw"), and what is hit is decided here. A projectile hits the opponents of whoever fired it:
 ## players for enemies, enemies for players. Invulnerable players (sliding) are flown through.
 ##
@@ -26,6 +27,13 @@ const RETURN_TIME := 10.0
 const INDEX_FROM := 4
 const INDEX_CELL := 4.0
 const INDEX_ROW := 8192
+
+## The stats with the radius of a player's field, metres, and with how much slower, %, time runs in it for a shot that
+## could hurt him. It keeps its path, so whoever moves is not where it was aimed at any more. And with how much less, %,
+## such a shot deals if it ends in the field.
+const FIELD := "shot_field"
+const FIELD_SLOW := "shot_field_slow"
+const FIELD_LESS := "shot_field_less"
 
 var world: World
 var defs: Array[ProjectileDef] = []
@@ -50,6 +58,8 @@ var life := PackedFloat32Array()
 var scale := PackedFloat32Array()
 ## 1 = on its way back to the shooter.
 var returning := PackedByteArray()
+## How fast its own time runs: 1, or less in a field.
+var pace := PackedFloat32Array()
 ## Hooks' own notes about each shot, `data` in their context.
 var data: Array[Dictionary] = []
 ## World.encode_ref of the bodies each has hit: it goes through them if it flies on.
@@ -62,6 +72,8 @@ var _next_id := 0
 ## Square -> the living enemies in it, and EnemyWorld.born when they were sorted (-1: not this tick).
 var near: Dictionary = {}
 var _indexed := -1
+## This tick's fields of the living players: [centre, radius squared, pace, share of the damage].
+var _fields: Array = []
 
 
 func _init(p_world: World) -> void:
@@ -116,6 +128,7 @@ func spawn(def_id: String, shooter: Dictionary, from: Vector3, velocity: Vector3
 	by_player.append(1 if fired_by_player else 0)
 	team.append(side)
 	returning.append(0)
+	pace.append(1.0)
 	data.append(ctx.data)
 	met.append({})
 	place.append(-1)
@@ -153,6 +166,18 @@ func hostile_near(body: Dictionary, at: Vector3, radius: float, most: int = 1) -
 	return found.slice(0, most)
 
 
+## Whose shot it is, as a body; nobody's if there is no such shot.
+func shooter_of(id: int) -> Dictionary:
+	var i := pid.find(id)
+	return world.decode_ref(owner[i]) if i >= 0 else {"kind": "none", "id": 0}
+
+
+## A shot's own notes (`data` of spawn); empty if there is no such shot.
+func notes_of(id: int) -> Dictionary:
+	var i := pid.find(id)
+	return data[i] if i >= 0 else {}
+
+
 ## Takes a shot out of the air: it hurts nobody. Returns where it was; Vector3.INF if there is no such shot.
 func shoot_down(id: int) -> Vector3:
 	var i := pid.find(id)
@@ -175,6 +200,7 @@ func step(dt: float) -> void:
 	var targets := world.alive_player_targets()
 	var steered := Hooks.has_handlers("projectile.fly")
 	_indexed = -1
+	_find_fields(targets)
 	if steered:
 		ahead.drop()
 	else:
@@ -183,6 +209,38 @@ func step(dt: float) -> void:
 	while i < count:
 		if _fly(i, dt, targets, steered):
 			i += 1
+
+
+func _find_fields(targets: Array) -> void:
+	_fields.clear()
+	for t: Array in targets:
+		var p: Player = world.players.get(t[0])
+		var radius := float(p.stats.get(FIELD, 0.0)) if p else 0.0
+		if radius > 0.0:
+			_fields.append([p.middle(), radius * radius, 1.0 - float(p.stats.get(FIELD_SLOW, 0.0)) / 100.0,
+				1.0 - float(p.stats.get(FIELD_LESS, 0.0)) / 100.0])
+
+
+## Slows shot `i` down as it comes into a field and lets it go as it leaves; the clients are told only then.
+func _feel_fields(i: int) -> void:
+	var now := 1.0
+	if returning[i] == 0 and team[i] != EnemySides.PLAYERS:
+		for field: Array in _fields:
+			if pos[i].distance_squared_to(field[0]) <= field[1]:
+				now = minf(now, field[2])
+	if now != pace[i]:
+		pace[i] = now
+		world.push_event(["ppace", pid[i], now, pos[i], vel[i]])
+
+
+## What shot `i` deals if it ends at `at`: less in a field that weakens shots, by the strongest of them.
+func _damage_at(i: int, at: Vector3) -> float:
+	var share := 1.0
+	if returning[i] == 0 and team[i] != EnemySides.PLAYERS:
+		for field: Array in _fields:
+			if at.distance_squared_to(field[0]) <= field[1]:
+				share = minf(share, field[3])
+	return damage[i] * share
 
 
 ## Whether index i no longer holds projectile `id`: a handler cleared them all.
@@ -194,6 +252,9 @@ func _gone(i: int, id: int) -> bool:
 func _fly(i: int, dt: float, targets: Array, steered: bool) -> bool:
 	var def := defs[ptype[i]]
 	var id := pid[i]
+	if not _fields.is_empty() or pace[i] != 1.0:
+		_feel_fields(i)
+		dt *= pace[i]
 	age[i] += dt
 	if returning[i] == 1:
 		var shooter := world.decode_ref(owner[i])
@@ -211,7 +272,8 @@ func _fly(i: int, dt: float, targets: Array, steered: bool) -> bool:
 		if stopped:
 			return _finish(i, "stopped")
 	var steps := maxi(1, ceili(vel[i].length() * dt / SUBSTEP))
-	if ahead.flies_on(i):
+	# The look ahead was at a whole tick.
+	if pace[i] == 1.0 and ahead.flies_on(i):
 		pos[i] = ahead.at
 		vel[i] = ahead.velocity
 		steps = 0
@@ -262,7 +324,7 @@ func _finish(i: int, reason: String, splash: float = 0.0, hit: Dictionary = {}) 
 	var at := pos[i]
 	var ctx := _context(i, def)
 	ctx.merge({"reason": reason, "target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
-		"position": at, "velocity": vel[i], "damage": damage[i], "comes_back": def.comes_back and returning[i] == 0})
+		"position": at, "velocity": vel[i], "damage": _damage_at(i, at), "comes_back": def.comes_back and returning[i] == 0})
 	Hooks.emit("projectile.end", ctx)
 	if _gone(i, id):
 		return true
@@ -439,7 +501,7 @@ func _impact(i: int, def: ProjectileDef, from: Vector3, hit: Dictionary) -> Dict
 		met[i][world.encode_ref(hit)] = true
 	var ctx := _context(i, def)
 	ctx.merge({"target": hit if not hit.is_empty() else {"kind": "none", "id": 0},
-		"position": at, "velocity": vel[i], "damage": damage[i], "splash": float(data[i].get("splash", def.splash_radius)) * scale[i],
+		"position": at, "velocity": vel[i], "damage": _damage_at(i, at), "splash": float(data[i].get("splash", def.splash_radius)) * scale[i],
 		"normal": ProjectileMotion.surface_normal(world.level, from, at) if hit.is_empty() \
 			else ProjectileHooks.body_normal(world, hit, at, vel[i]),
 		"fly_on": returning[i] == 1 or (not hit.is_empty() and _pierces(i))})
@@ -519,4 +581,4 @@ func _resize(size: int) -> void:
 
 ## Every per-projectile array (packed arrays are references inside a Variant: changing these changes the members).
 func _columns() -> Array:
-	return [ptype, pid, pos, vel, age, damage, gravity, life, scale, owner, by_player, team, returning, data, met, place]
+	return [ptype, pid, pos, vel, age, damage, gravity, life, scale, owner, by_player, team, returning, pace, data, met, place]

@@ -47,7 +47,7 @@ func build(layout: LevelGenerator.Layout) -> void:
 				y = minf(edge, layout.terrain_at(inner.x, inner.y)) - 2.5
 			elif d > 0.0:
 				var hills := LevelNoise.fbm(at.x, at.y, lerpf(140.0, 900.0, LevelNoise.smooth(50.0, 2000.0, d)), 2, SEED)
-				var high := lerpf(HILL_LOW, HILL_HIGH, LevelNoise.smooth(80.0, 1500.0, d))
+				var high := lerpf(HILL_LOW, HILL_HIGH, LevelNoise.smooth(80.0, 1500.0, d)) * layout.far_rise
 				var land := hills * high
 				if layout.sea != Vector2.ZERO:
 					land = lerpf(land, SEA_BED, LevelNoise.smooth(-0.15, 0.45, at.normalized().dot(layout.sea)))

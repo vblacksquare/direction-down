@@ -51,7 +51,7 @@ func register() -> void:
 	_register_looks()
 	_register_attacks()
 	_register_enemies()
-	api.fauna("salt_waste", {"salt_pincer": 0.24, "salt_watcher": 0.1})
+	api.fauna("salt_waste", {"salt_pincer": 0.27, "salt_watcher": 0.1})
 	api.on("damage.after", _hit_done)
 	api.on("run.tick", _watch_on)
 	_colossus = Colossus.new(api)
@@ -118,8 +118,8 @@ func _register_enemies() -> void:
 		"attack_cooldown": 1.5,
 		"radius": 0.85,
 		"height": 2.6,
-		"cost": 17.0,
-		"gold": 13.0,
+		"cost": 15.0,
+		"gold": 11.0,
 		"weight": 0.0,
 		"control_resist": 20.0,
 		"color": AMBER,

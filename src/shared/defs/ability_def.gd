@@ -17,7 +17,8 @@ var charges_per_extra_copy := 0
 ## left out. The level is the number of copies of the items that grant it (Abilities.owned, `stacks` below) and has no
 ## top. The mod's code reads the numbers with upgrade() and the HUD's tip shows them, so both always agree. A fact
 ## (`facts`) of the same name is shown as it is at the player's level. The game itself reads some of them (at): "cooldown"
-## of what is not a weapon, "damage" and "reload" of a `weapon`, "reach" of one that hits at once, "radius" of a `zone`.
+## of what is not a weapon, "mana_cost", "damage" and "reload" of a `weapon`, "charge_time" of a thrown one, "reach" of
+## one that hits at once, "radius" of a `zone`.
 var upgrades: Dictionary = {}
 ## The numbers its tip and the character selection tell, in this order, after those of its weapon:
 ## {"name": String, "value": float, "unit": String = "", "count": int = 1, "damage": bool = name == "damage"}.
@@ -162,7 +163,8 @@ func damages() -> Array[float]:
 	if weapon:
 		out.append(weapon.damage)
 	for fact in facts:
-		if bool(fact.get("damage", fact.name == "damage")):
+		# A blow that only levels bring is none yet.
+		if bool(fact.get("damage", fact.name == "damage")) and float(fact.value) != 0.0:
 			out.append(float(fact.value))
 	return out
 
@@ -191,6 +193,13 @@ func at(name: String, level: int, own: float) -> float:
 ## Radius of its circle on the ground (`zone`) at this level.
 func zone_at(level: int) -> float:
 	return at("radius", level, zone)
+
+
+## Seconds from the press to a full charge of its thrown weapon at this level (WeaponDef.charge_time); 0 stays 0.
+func charge_at(level: int) -> float:
+	if weapon.kind != "throwing" or weapon.charge_time <= 0.0:
+		return weapon.charge_time
+	return maxf(at("charge_time", level, weapon.charge_time), weapon.throw_time + 0.05)
 
 
 ## Its weapon's seconds of reload, its reach, and what one hit deals in the hands of a body with these stats.

@@ -54,7 +54,7 @@ The program that installs versions of the game and mods from GitHub is a reposit
 (`tools/try.sh` there) and how it is released.
 
 Some files of the game are copied there: the look of the menus (`src/client/ink*.gd`, `ui_style.gd`, `ui_theme.gd`,
-`hud_style.gd`, `mod_downloader.gd`), the rules of mods (in `src/shared/mods/`: `mod_info.gd`, `mod_requirements.gd`,
+`hud_style.gd`, `mod_downloader.gd`), the logo (`logo_*.gd`, `assets/logo/`), the rules of mods (in `src/shared/mods/`: `mod_info.gd`, `mod_requirements.gd`,
 `mod_set.gd`, `mod_library.gd`, `mod_start.gd`, `modpack.gd`, `pck_reader.gd`), the fonts, the sounds of the menus, the
 texts `MODS_*`, `mod.json` of the base game and the icon. The originals are here. After a change of one of them, in
 the client's repository:
@@ -191,6 +191,10 @@ NOTES=~/notes.md tools/release.sh make 0.1.0
 ```bash
 GH_REPO=you/direction-down-client tools/release.sh publish 0.1.0
 ```
+
+`SYSTEMS="windows macos"` before `make` leaves the other systems out (of `windows`, `linux`, `macos` and `server`, the
+Linux server). On a system without a build the client lists the version and
+says that there is none for it when it is to be installed.
 
 `make` exports what is committed, not what lies in the folder, and leaves the release in `build/release-0.1.0`: nothing
 is uploaded yet. Run `tools/tests/run_all.sh` and `tools/tests/join_threads.sh` before it. `publish` uploads everything

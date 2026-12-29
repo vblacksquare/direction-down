@@ -28,9 +28,11 @@ var scatter := ""
 var vista := ""
 ## Also built of the pieces that belong to no planet in particular.
 var common_pieces := true
-## Where it stands in the story's journey (Journey.route): after planets with a lower number, the first planet being 0;
-## negative: the story does not come here.
+## Whether the story's journey comes here (Journey.route): 0 or more, it does; negative, it does not. The planets of a run
+## are drawn (Journey.planet_at); only in a mode with a planet of its own they follow by this number, the first planet 0.
 var journey_order := 100
+## Living green land: a run may begin here (Journey.planet_at). The first planet, which has no PlanetDef, always may.
+var green := false
 ## The bosses that wait on it (EnemyDef ids with a `boss`): the boss point brings one of them. Empty: one of those no
 ## planet names. The dictionary's "boss" may be one id or an array of them; [] leaves no boss point at all.
 var bosses: Array[String] = []
@@ -39,7 +41,8 @@ var has_boss := true
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
 ## The generator touches nothing but its arguments: it may run on the level's worker thread, so the loading screen does
-## not stand still for it and a journey makes the level ahead.
+## not stand still for it and a journey makes the level ahead. Its rules then carry `parallel`: false, keep off the
+## worker pool, the level is being made ahead while a match goes on.
 var generator_threaded := false
 ## Clients join the meshes of the pieces that share a material, square by square (LevelMerge): for a level of
 ## hundreds of small pieces. A shader of such a piece reads its place from CUSTOM0.xyz, not from MODEL_MATRIX.
@@ -77,6 +80,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	vista = str(d.get("vista", ""))
 	common_pieces = bool(d.get("common_pieces", true))
 	journey_order = int(d.get("journey_order", journey_order))
+	green = bool(d.get("green", false))
 	var waiting: Variant = d.get("boss")
 	has_boss = not (waiting is Array and (waiting as Array).is_empty())
 	if waiting != null:

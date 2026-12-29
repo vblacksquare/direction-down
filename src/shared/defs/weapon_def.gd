@@ -177,14 +177,15 @@ func winding(s: Array) -> bool:
 
 
 ## Throwing: the charge (0 to 1) of one held for this share of charge_time. The wind-up of an ordinary throw gives none.
-func charge_of(gauge: float) -> float:
-	return clampf((gauge * charge_time - throw_time) / (charge_time - throw_time), 0.0, 1.0) if charge_time > 0.0 else 0.0
+## full: the charge_time at the ability's level (AbilityDef.charge_at), here and below.
+func charge_of(gauge: float, full: float = charge_time) -> float:
+	return clampf((gauge * full - throw_time) / (full - throw_time), 0.0, 1.0) if charge_time > 0.0 else 0.0
 
 
 ## Throwing: seconds from letting go of the button to letting go of the weapon, when it was held for this share of
 ## charge_time: what is left of the wind-up, and at least the swing of the arm.
-func let_go_time(gauge: float) -> float:
-	return maxf(throw_time - gauge * charge_time, throw_time * LET_GO)
+func let_go_time(gauge: float, full: float = charge_time) -> float:
+	return maxf(throw_time - gauge * full, throw_time * LET_GO)
 
 
 ## Throwing: seconds until what is being thrown leaves the hand.
@@ -198,8 +199,8 @@ func speed_mult(charge: float) -> float:
 
 
 ## The attack is made: takes a round, or heats up. gauge: how far a weapon with a charge was drawn.
-func spend(s: Array, gauge: float = 0.0) -> void:
-	s[WAIT] = draw_time + let_go_time(gauge) if kind == "throwing" and charge_time > 0.0 else interval
+func spend(s: Array, gauge: float = 0.0, full: float = charge_time) -> void:
+	s[WAIT] = draw_time + let_go_time(gauge, full) if kind == "throwing" and charge_time > 0.0 else interval
 	if magazine > 0:
 		s[ROUNDS] = int(s[ROUNDS]) - 1
 		s[RELOAD] = 0.0

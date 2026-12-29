@@ -18,7 +18,7 @@ func _run() -> void:
 	var projectile := _player_projectile()
 	_counted = false
 	for stage in stages:
-		var info := _world.stages.choose("next", {"planet": Journey.planet_at(stage + 1), "stage": stage + 1})
+		var info := _world.stages.choose("next", {"planet": Journey.route()[(stage + 1) % Journey.route().size()], "stage": stage + 1})
 		print("  --- stage %d, planet '%s', seed %d" % [info.stage, info.planet, info.seed])
 		var planet: PlanetDef = Content.planets.get(info.planet)
 		PlanetDef.current = planet

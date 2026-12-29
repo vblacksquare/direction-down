@@ -80,6 +80,7 @@ func _on_joined(ctx: Dictionary) -> void:
 	if p == null or not p.alive or _arrival.players.has(p.player_name) or _arrival.players.size() >= RunSave.MAX_PLAYERS:
 		return
 	_arrival.players[p.player_name] = player_entry(p.save_state())
+	_arrival.party = maxi(int(_arrival.get("party", 1)), mini(world.objects.dealt_for(), RunSave.MAX_PLAYERS))
 	_arrival.purses.merge(world.currencies.state([p.player_name]), true)
 	_write()
 
@@ -116,7 +117,8 @@ func gather() -> Dictionary:
 		"level": {"seed": int(info.seed), "stage": int(info.stage), "cleared": world.journey.cleared,
 			"planet": str(info.planet), "mood": str(info.get("mood", "")), "data": data.value if data.ok else {}, "mode": str(info.mode),
 			"options": RunOptions.state()},
-		"objects_rng": str(world.objects_rng), "time": world.run_time, "difficulty": world.difficulty,
+		"objects_rng": str(world.objects_rng), "party": mini(world.objects.dealt_for(), RunSave.MAX_PLAYERS),
+		"time": world.run_time, "difficulty": world.difficulty,
 		"floor": world.difficulty_floor, "growth": world.growth_ahead,
 		"settings": {"friendly_fire": world.friendly_fire, "max_players": Net.player_limit if Net.player_limit > 0
 			else MatchSettings.MAX_PLAYERS, "max_enemies": world.director.max_enemies},
@@ -137,8 +139,11 @@ static func player_entry(state: Dictionary) -> Dictionary:
 		"barrier_time": state.barrier_time.map(above),
 		"packs_off": state.get("packs_off", []).duplicate(), "hero_level": state.get("hero_level", 1),
 		"xp": above.call(state.get("xp", 0.0)), "choices": state.get("choices", 0),
-		"raised": state.get("raised", {}).duplicate(true), "owed": state.get("owed", {}).duplicate(),
+		"raised": state.get("raised", {}).duplicate(true), "offer": state.get("offer", []).duplicate(),
+		"offer_stats": state.get("offer_stats", []).duplicate(),
+		"offer_rarities": state.get("offer_rarities", []).duplicate(), "owed": state.get("owed", {}).duplicate(),
 		"owed_stage": state.get("owed_stage", 0), "star_offer": state.get("star_offer", []).duplicate(),
+		"star_change": state.get("star_change", []).duplicate(),
 		"planet_levels": state.get("planet_levels", 0), "planet_stage": state.get("planet_stage", 0),
 		"bought": state.get("bought", {}).duplicate()}
 
@@ -225,7 +230,7 @@ static func level_info(save: Dictionary) -> Dictionary:
 	var mood := str(level.get("mood", ""))
 	if PlanetMoodDef.named(level.planet, mood) == null:
 		mood = PlanetMoodDef.pick(level.planet, level.seed)
-	return {"n": 1, "seed": level.seed, "stage": level.stage, "cleared": level.cleared, "planet": level.planet, "mood": mood,
+	return {"n": 1, "seed": level.seed, "run": int(save.get("seed", 0)), "stage": level.stage, "cleared": level.cleared, "planet": level.planet, "mood": mood,
 		"data": level.data.duplicate(true), "mode": level.mode, "time": save.time,
 		"options": RunOptions.clean(level.options)}
 

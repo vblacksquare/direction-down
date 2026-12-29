@@ -58,7 +58,7 @@ func _check_cards() -> void:
 		var text := Describe.item(def, 3)
 		for stat_id: String in def.stats:
 			var stat: StatDef = Content.stats[stat_id]
-			for amount: float in [def.stats[stat_id] * 3.0, float(def.stats[stat_id])]:
+			for amount: float in [def.gain(stat_id, 3), def.gain(stat_id, 3) - def.gain(stat_id, 2)]:
 				if not stat.flag and Describe.amount(amount, stat.unit, true) not in text:
 					wrong.append("the text lacks %s %s" % [stat_id, amount])
 		for stacks: int in [1, 3]:
@@ -67,12 +67,13 @@ func _check_cards() -> void:
 				wrong.append("no short phrase")
 			for stat_id: String in def.stats:
 				var stat: StatDef = Content.stats[stat_id]
-				var gain := "%s %s" % [Describe.label(stat.name_key, stat_id), Describe.amount(def.stats[stat_id], stat.unit, true)]
+				var gain := "%s %s" % [Describe.label(stat.name_key, stat_id),
+					Describe.amount(def.gain(stat_id, stacks) - def.gain(stat_id, stacks - 1), stat.unit, true)]
 				if gain not in short:
 					wrong.append("the short text lacks %s" % gain)
 		_check(def.id, wrong, [])
 	_check("the short text of a first copy", Describe.short(Content.items.combat_stimulant, 1),
-		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +20% · Бонус скорости +10%")
+		"Вы быстрее двигаетесь и атакуете.\nБонус скорости атаки +22% · Бонус скорости +11%")
 	_check("... of a third one, with the sum", Describe.short(Content.items.power_cell, 3),
 		"Весь ваш урон выше.\nБонус урона +10% (всего +30%)")
 	_check("cards per rarity", per_rarity, {"white": 8, "green": 6, "epic": 5, "red": 4})
@@ -84,6 +85,9 @@ func _check_cards() -> void:
 	var loose := Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack == "" and (d.chest_allowed or d.enemy_allowed)).map(func(d: ItemDef) -> String: return d.id)
 	_check("no item to be found is outside a pack", loose, [])
+	var sharp := Content.items.values().filter(func(d: ItemDef) -> bool:
+		return d.enemy_allowed and d.stats.has("crit_mult")).map(func(d: ItemDef) -> String: return d.id)
+	_check("enemies are given no crit multiplier", sharp, [])
 	for stat: String in ["max_health", "armor", "damage_pct", "attack_speed_pct", "crit_chance", "crit_mult", "luck", "lifesteal", "move_speed_pct"]:
 		_check("a card raises %s" % stat, raised.has(stat), true)
 	_check("the pack has a name", Content.pack_name(cards[0]), "Базовый пак")
@@ -102,17 +106,23 @@ func _check_luck() -> void:
 	var crits := 0
 	for i in 2000:
 		crits += Combat.deal(_world, {"kind": "player", "id": 1}, target, 1.0, "physical").crits
-	_check("50% crit with 0.7 luck crits 27 times of 40", crits / 2000.0, Combat.lucky_chance(0.5, 0.7), 0.05)
+	_check("50% crit with 1.4 luck crits 81 times of 100", crits / 2000.0, Combat.lucky_chance(0.5, 1.4), 0.05)
 
 
 func _check_enemy_rolls() -> void:
 	var pool := Content.items.values().filter(func(d: ItemDef) -> bool: return d.enemy_allowed)
-	var got := {"white": 0, "green": 0, "epic": 0, "red": 0}
+	# No legendary card is for enemies: its weight goes to the rarities they do have.
+	_check("enemies are given no legendary card", pool.filter(func(d: ItemDef) -> bool: return d.rarity == "red"), [])
+	var got := {"white": 0, "green": 0, "epic": 0}
+	var total := 0.0
+	for id: String in got:
+		total += (Content.rarities[id] as RarityDef).weight
 	for i in ROLLS:
-		got[_world.director._roll_item(pool).rarity] += 1
+		var rarity: String = _world.director._roll_item(pool).rarity
+		got[rarity] = int(got.get(rarity, 0)) + 1
 	for id: String in got:
 		_check("enemies get %s cards by its weight" % id, float(got[id]) / ROLLS,
-			(Content.rarities[id] as RarityDef).weight / 100.0, 0.015)
+			(Content.rarities[id] as RarityDef).weight / total, 0.015)
 
 
 func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:

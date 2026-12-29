@@ -37,6 +37,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Enemies](#enemies)
   - [Coming into the world](#coming-into-the-world)
   - [Enemy behaviour](#enemy-behaviour)
+  - [Squads and heads](#squads-and-heads)
   - [Moods and swarms](#moods-and-swarms)
   - [Swarm minds](#swarm-minds)
   - [Enemy deaths](#enemy-deaths)
@@ -63,6 +64,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
 - [Life and small motion](#life-and-small-motion)
 - [Music](#music)
 - [Characters](#characters)
+  - [Power](#power)
   - [Machines with legs](#machines-with-legs)
   - [Cloaks, tails and bodies that float](#cloaks-tails-and-bodies-that-float)
   - [Textured models](#textured-models)
@@ -91,6 +93,7 @@ A mod is a folder `res://mods/<id>/` with a `mod.json` and an entry script. The 
   - [Healing, mana and the last word on damage](#healing-mana-and-the-last-word-on-damage)
 - [Building during a run](#building-during-a-run)
   - [Roofs](#roofs)
+  - [A vault](#a-vault)
   - [Things to use with the interact key](#things-to-use-with-the-interact-key)
   - [Map objects and items during a run](#map-objects-and-items-during-a-run)
 - [Moving platforms and vehicles](#moving-platforms-and-vehicles)
@@ -177,8 +180,8 @@ godot --path . -- --connect=127.0.0.1 --autoplay --character=my_hero --mod-dev=m
 ```
 
 With the sources, `tools/tests/mods_net.sh <folder of mods_src> <seconds>` runs the server and two bots and fails on a
-script error, and `tools/tests/warband.gd` shows a test of a mod on a server world, run with
-`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/warband.gd`.
+script error, and `tools/tests/claude_director.gd` shows a test of a mod on a server world, run with
+`godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/claude_director.gd`.
 
 An error in a mod's code is reported once, with the mod's name; the other mods and the game go on.
 
@@ -607,11 +610,11 @@ never checked. Private repositories are not supported.
 | --- | --- |
 | `api.stat({...})` | Stat: `id`, `default`, `min`, `max`, `percent`, `unit`, `flag`, `group`, `headline` |
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
-| `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
+| `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `power` (since API 1.32; what one of its items is worth unless it says its own, 1 by default, see [Power](#power)), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with and raise with their levels (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29) and `aboard` (since API 1.30, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `power` (since API 1.32, see [Power](#power)), `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `gold_values` (since API 1.32, the names among `values` that are sums of gold, see [Stats and item texts](#stats-and-item-texts)), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `price` (since API 1.31, see [Variations](#variations)), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29) and `aboard` (since API 1.30, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.variation(of, {...})` | Another working of the inborn ability or passive `of`, one a shard of a dead star may turn it into: the fields of `api.item`, and in `ability` what is different in that one's ability (since API 1.29, see [Variations](#variations)) |
-| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `xp` (experience it gives, as much as its gold unless said; since API 1.29), `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds) |
+| `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `xp` (experience it gives, as much as its gold unless said; since API 1.29), `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds); whether it fights in squads like the game's own: `warband` (since API 1.31), see [Squads and heads](#squads-and-heads) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
 | `api.enemy_attack({...})` | Telegraphed attack of an enemy, see Bosses |
 | `api.fauna(planet_id, {id: weight})` | Who lives on a planet, see [Who lives where](#who-lives-where) |
@@ -641,7 +644,7 @@ never checked. Private repositories are not supported.
 | `api.difficulty({...})`, `api.modifier({...})` | A difficulty of the run, a twist to play it with, see [Difficulty and run modifiers](#difficulty-and-run-modifiers) |
 | `api.action({...})`, `api.movement({...})`, `api.motor_state({...})` | A key, the numbers of the movement, state of a move of your own, see [Movement](#movement) |
 | `api.map_object({...})` | Something on the map that can be used once, see [Map objects](#map-objects) |
-| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count` |
+| `api.map_object_group({...})` | Map objects sharing one count: `id`, `count`, and `per_player`, the share of `count` added for every player after the first (since API 1.32; 0). The added ones are placed after everything else on the level, from a generator of their own (a `placement` function is handed it), and one that finds no free place is left out |
 | `api.entity({...})` | A networked thing of your own: a turret, a payload, a totem, see [Entities](#entities) (since API 1.18) |
 | `api.level_piece({...})`, `api.level_blocks(folder)` | Pieces of the level, see [Level pieces](#level-pieces) |
 | `api.level_scatter(folder)`, `api.level_textures(folder)`, `api.level_vista(folder)` | Small things on the ground, terrain and water textures, far scenery: see [level-blocks.md](level-blocks.md) |
@@ -714,8 +717,11 @@ then each stat's `min`/`max`. Players and enemies use the same
 stats. The base ones: `max_health`, `health_regen`, `max_mana`, `mana_regen`, `armor`, `magic_resist`,
 `evasion`, `damage_pct`, `attack_speed_pct`, `crit_chance`, `crit_mult`, `luck` (see below), `lifesteal` (from attacks),
 `spell_lifesteal` (from everything else), `extra_rounds` (of the primary attack, see [Abilities](#abilities)), `move_speed`, `move_speed_pct`, `sprint`, `slide`,
-`slide_duration_pct`, `slide_invulnerable`, `jump_height`, `extra_jumps`, `control_resist`, `size_pct` and `time_pct`
-(how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
+`slide_duration_pct`, `slide_invulnerable`, `slide_speed` (what a slide from a standstill reaches where it is above the
+usual, m/s), `jump_height`, `extra_jumps`, `air_speed_pct` (faster off the ground), `control_resist`, `shot_field` (metres
+round a player within which enemy shots fly slower, 15 at most), `shot_field_slow` (by how much, 50% unless changed,
+90 at most), `shot_field_less` (how much less a shot that ends in the field deals, %, 0 unless changed), `size_pct` and
+`time_pct` (how much bigger the body is and how much faster its own time runs, see [Dials](#dials)).
 
 `luck` helps every chance rolled with `Combat.roll(world, attacker, chance)`, crits included: each point is one
 more try (10% becomes 19%), a fraction counts in part. Roll the chances of your items with it.
@@ -757,6 +763,10 @@ its tip and those of the owner's abilities with a `reach` describe them (your co
 (since API 1.29) is where the number stops growing. The item's code reads the same numbers,
 so the text and the behaviour cannot drift apart:
 
+A sum of gold among them (what a card pays, keeps or asks for) is named in `gold_values` (since API 1.32): the number is
+that of the first planet, its text shows it times the planet's pay step, and `MapObjects.card_gold(number, world)`
+gives the same sum to your code (`t.pay` takes the number of the first planet and pays that sum itself).
+
 ```gdscript
 api.item({"id": "my_spikes", "rarity": "green", "values": {"chance": [10.0, 5.0, "%"], "damage": [8.0, 0.0]}})
 # lang/ru.json: "ITEM_MY_SPIKES_DESC": "С шансом {chance} попадание наносит ещё {damage} урона."
@@ -776,8 +786,9 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
-`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd` and
-`vows_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` what they leave standing in the world.
+`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd`,
+`vows_pack.gd`, `chancery_pack.gd`, `sideshow_pack.gd` and `clockwork_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` and `prop_looks.gd` what they leave
+standing in the world.
 
 ```gdscript
 api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,
@@ -808,7 +819,9 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 `t` (`ItemTriggers.Trigger`) carries `world`, `owner`, `stacks`, `item` and what the trigger is about: `target`,
 `amount`, `type`, `crits`, `coef`, `killed` (hit); `position`, `victim_health`, `victim_effects`, `elite`, `victim` (kill: the enemy's id, since API 1.20);
 `ability`; `air_time` (land); `chain`; since API 1.27 also `dot` (damage_bonus: this is damage over time), `over` and
-`reason` (healing: `heal`, `lifesteal` or a mod's own) and `effect` (afflict). Its calls:
+`reason` (healing: `heal`, `lifesteal` or a mod's own) and `effect` (afflict). A trigger may set `t.feeds_nothing`
+before it deals damage: such a blow steals no life and what it kills sets off no card, for an item whose blows would
+otherwise bring on more of them. Its calls:
 
 | Call | What it does |
 | --- | --- |
@@ -818,14 +831,14 @@ Give a card with only player triggers `enemy_allowed: false`, or enemies are dea
 | `deal_share(body, share)` | A share of the hit that set it off, without its bonuses counting twice |
 | `foes(at, radius, most, skip)`, `area(at, radius, amount, type, most, skip)` | Who the owner fights round a point; damaging them |
 | `apply(body, effect, power, stacks, duration)` | A status effect of the item's, credited to it. `power` multiplies damage over time |
-| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
+| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed); a larger pile of it is left to run out |
 | `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
 | `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn. `"important": true` in `args` always is (since API 1.27): for what stands there for a while or marks a dangerous place |
 | `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20). With `{}` for a body `look` may name the place in `to` (since API 1.27) |
 | `notes()` | A dictionary the item keeps for this owner until the next level (since API 1.20) |
 | `still_for()` | Seconds the owner has stood on one spot (since API 1.20) |
 | `health_left(body)`, `friends(at, radius)` | The health a body has left, in points; the living players of the owner's side round a point, the owner among them (since API 1.20) |
-| `pay(gold, from)` | Gives the owner gold, growing with the prices; `from`: where it is seen to come from, may be left out (since API 1.20) |
+| `pay(gold, from)` | Gives the owner gold: `gold` on the first planet, times the pay step on later ones (since API 1.32; before it grew with the difficulty); `from`: where it is seen to come from, may be left out (since API 1.20) |
 | `is_player()`, `health_share()`, `health_share_of(body)`, `sliding()`, `airborne()`, `moving_fast()` | About the owner. The last three still hold for 0.6 s after |
 
 `t.triggers.ready(t, seconds)` is a cooldown of the item's for this owner, `t.triggers.count(t)` a number it keeps
@@ -839,7 +852,8 @@ Rules the game keeps for every such card:
   many kills led to it (`chain`), and so do the effects `apply` puts on others after a kill; each link leaves 0.6 of the
   item's strength, and after the third nothing more is dealt or passed on.
 - **Fast weapons.** A hit counts for its attack's `proc`: a chance is multiplied by `t.coef`, the `proc` of the weapon
-  (spear 2, bow 1.5, heat beam 0.25, others 1) times the tag `effect_power` of a weakened hit.
+  (spear 2, bow 1.5, heat beam and Ruda's beam 0.25, Hex's guns 0.125, others 1) times the tag `effect_power` of a
+  weakened hit.
 - **Enemies** hit with their items at the rule `item_proc_enemy_share` (0.35) of the strength.
 - **Load.** Kills are handled 12 a tick, at most 8 effects and 6 damage numbers of items are shown a tick.
 
@@ -860,7 +874,8 @@ place that does something; `ZoneAim.dress(mark, color, radius, strength)` change
 `Combat.deal(world, attacker, target, amount, type, proc, tags)` runs every hit in this order:
 `damage_pct` and crits (attacks only), `damage.before`, evasion (physical attacks only), armor or
 `magic_resist` (`pure` ignores both), barriers, health, lifesteal (`lifesteal` for attacks,
-`spell_lifesteal` for any other damage), `damage.after`.
+`spell_lifesteal` for any other damage), `damage.after`. Since API 1.32 lifesteal brings a hero, or an ally, at most
+`lifesteal_cap` percent of full health a second (2; 0: no end), before `heal.before` sees it.
 
 A barrier soaks up damage before health. Each body has three pools: `physical` and `magical` take only
 their own type, `any` takes every type, pure included; a hit goes to its own pool first, then to `any`.
@@ -942,18 +957,33 @@ An object may cost it: `api.map_object({..., "cost": 9.0, "currency": "echo"})`.
   what currency (`""`: gold). The price tag and the prompt follow it.
 * `object.pay` (server) names who pays: change `payers` (`[{peer, amount}]`) to share a price, or cancel.
 
-Since API 1.30 a price may also rise with every purchase: an object with `price_growth` asks a player that share of its
-price more for each object of its group (without a group: of its id) they have already paid gold for in this run. The
-count is each player's own, so the price tag, the prompt and what the server takes are those of the player looking; a
-spectator sees the watched player's. Only a paid use counts, the user's even where `object.pay` lets others pay: what
-is free, or costs another currency, neither counts nor grows the count. `price_difficulty` is the power of the
-difficulty the price grows by (1.25 unless said, like `gold`, which keeps that). The game's chests have
-`price_growth: 0.05` and `price_difficulty: 0.5`; the rule `price_growth_scale` multiplies every `price_growth`
-(0: none). `world.objects.cost_of(object, player)` is the price before hooks, `price_of(player, object)` after them.
+Since API 1.32 a price rises with what its buyer has bought, and gold is paid by planet. Neither follows the
+difficulty. The count is of the whole run and is each player's own, so the price tag, the prompt and what the server
+takes are those of the player looking; a spectator sees the watched player's. Only a paid use counts, the user's even
+where `object.pay` lets others pay: what is free, or costs another currency, neither counts nor grows the count.
+
+- An object with `price_growth` (since API 1.30) asks a player that share of its first price more for each object of its
+  group (without a group: of its id) they have already paid gold for: a straight line.
+- An object with `price_curve: true` (since API 1.32) rises as the game's chests do instead: times
+  `1 + price_step * n + price_bend * (n / price_bend_at) ^ price_bend_power` (rules: 0.05, 0.7, 20, 4), slowly at first
+  and then ever faster. The game's chests, terminal, altar of chance and exchanger have it.
+- `price_follows` (since API 1.32; the id of a group, or of an object without one) counts that one's purchases in place
+  of the object's own.
+- The rule `price_growth_scale` multiplies every such rise (0: none).
+- `price_difficulty` is the power of the difficulty the price grows by (0 unless said, since API 1.32; before it, 1 and
+  more).
+
+What kills, containers, camps and altars pay is the plain sum times `gold_pay_start` (0.7) and the planet's pay step,
+`1 + gold_pay_step * b + gold_pay_bend * b ^ gold_pay_bend_power` with `b` planets left behind (rules: 0.2, 0.3, 2.5:
+1, 1.5, 3.1, 6.3 and 11.4 on the first five planets), the same from landing to leaving; a mode without a journey stays
+at 1 (`world.objects.pay_step()`). `world.objects.cost_of(object, player)` is the price before hooks,
+`price_of(player, object)` after them.
 
 ```gdscript
 # A shrine that asks 20 gold, and 2 more for each one this player has used.
 api.map_object({"id": "my_shrine", "count": 6, "cost": 20.0, "price_growth": 0.1})
+# One that rises with the chests, along their curve.
+api.map_object({"id": "my_vault", "count": 2, "cost": 60.0, "price_curve": true, "price_follows": "chest"})
 ```
 
 Players can hand each other items with `world.pass_item(from, to, item_id, count)` (server): innate and undroppable items
@@ -1265,8 +1295,8 @@ at once calls `world.enemies.settle(slot)`; `world.enemies.appearing[slot]` is t
 
 ### Enemy behaviour
 
-By default an enemy closes in and strikes, or keeps its distance and shoots, in the manner of its
-[moods and swarm](#moods-and-swarms). `behavior` decides instead, on the server,
+By default an enemy closes in and strikes, or keeps its distance and shoots, as its
+[squad](#squads-and-heads) or its [moods and swarm](#moods-and-swarms) would have it. `behavior` decides instead, on the server,
 each time the enemy is updated while a player lives:
 
 ```gdscript
@@ -1315,9 +1345,58 @@ nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as
 points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
 mana are for players only; clients see the enemy's attack animation and hear the ability's `sound`.
 
+### Squads and heads
+
+Since API 1.31 (before, the mod Warband). In every run the game's enemies think (`mods/core/warband`); only the run modifier
+`mindless` leaves that out, for four times as many of them. Nobody has any more health or damage for it.
+
+| What they do | What it means for the players |
+| --- | --- |
+| **Squads** of up to 12 gather out of reach, close a ring and strike together | A few seconds before every strike, and it can be heard coming |
+| **Waves.** Two squads strike at a time, three while the hero is open; the rest wait behind them, each on its own side | Break one and the next takes its place |
+| **Falling back.** A squad that has lost more than half leaves for 3 s and comes again | Finish it, or it is back |
+| **Dodging.** The light ones sidestep about every other shot from far away, never one from close by | Let them come nearer |
+| **Leading.** Shots and blows on the ground go where the hero will be. The shots are no faster for it | Change direction |
+| **Volleys.** Shooters fire by threes, a volley every 0.8 to 1.3 s | Neither stand still nor run straight |
+| **Learning.** Those who fall in heaps stand up to 60% wider; those shot down while they wait do so up to 70% less; a lead that misses is changed for another | What worked on one planet works less on the next |
+
+They know each hero (`heroes.gd`): how far to stay, what has to be spent before he is open, whom the director sends more of.
+A hero of a mod is judged by their abilities. A boss chooses its attacks instead of drawing them, by what reaches the hero, what has
+hit so far and what it has not used for a while, chains up to three and is then out of breath. The first three bosses have two
+attacks more each for it (`attacks.gd`).
+
+**An enemy of a mod** finds its place by its definition: a shield goes first, a heavy one straight, a light one round, one that
+shoots keeps off. One with a [behaviour](#enemy-behaviour) of its own keeps it and is only held back, sent in and kept out of harm;
+all behaviours run on the main thread then, `behavior_apart` or not. One whose definition names a `flock` or `tactics` is left out:
+it goes by them, as [below](#moods-and-swarms), and no squad counts on it. `"warband": true` or `false` says so whatever else is
+named, for a boss too: a boss that is left out draws its attacks. A single enemy that a mod leads itself leaves its squad while
+`world.enemies.tactics.on[slot]` is 0 (set it back to 1 after); `tactics: "none"` keeps a whole kind at 0.
+
+```gdscript
+api.enemy({"id": "gnat", "flock": true})                            # keeps to its flock
+api.enemy({"id": "guard", "tactics": {"flee": 0.0}, "warband": true})  # thinks; its tactics count under "mindless" only
+Content.enemies["spider"].warband = false                           # an enemy of the game goes by its flock again
+```
+
+The hook `warband.hero` is what they know of a hero, asked once a player and hero:
+
+```gdscript
+api.on("warband.hero", func(ctx: Dictionary) -> void:
+	if ctx.character == "mymod_archer":
+		ctx.profile.answers = ["mymod_volley"]  # while all of these are away, they rush
+		ctx.profile.ring = 15.0                 # metres at which they gather
+		ctx.profile.screen = true)              # the light ones hide behind the broad
+```
+
+A boss with a head weighs its attacks by the hero as well, and by what has hit them so far; the hook `boss.choose` and
+`"chains"` work on it as on any other ([How a boss chooses](#bosses-and-finales)).
+
+The old mod Warband does not run beside this game: it would teach everybody a second time.
+
 ### Moods and swarms
 
-Since API 1.19. An enemy does not walk straight at a player. Alone or in small numbers, each is in a **mood** for a few seconds and then
+Since API 1.19. This is how enemies fight in a run with the modifier `mindless`, and in every run those that are left out of
+the [squads](#squads-and-heads). An enemy does not walk straight at a player. Alone or in small numbers, each is in a **mood** for a few seconds and then
 picks another, each on its own clock: it presses on, circles, follows without striking, hangs back for an angle, a ranged
 one moves between its shots, a flyer drifts and swoops. A player who runs straight at one may send it off for a moment.
 From `enemy_swarm_from` (8) enemies round one player they go by one plan instead: some press, some go round the sides and
@@ -1353,7 +1432,7 @@ api.enemy({"id": "stalker", "tactics": {
 	"bend": 2.0,     # how crooked its paths are; 0: straight
 }})
 api.enemy({"id": "drone", "tactics": "none"})  # straight at its target
-Content.enemies["spider"].tactics = {"roles": {"flank": 1.0}}  # an enemy of the game
+Content.enemies["spider"].tactics = {"roles": {"flank": 1.0}}  # an enemy of the game, with "warband" false or "mindless" on
 ```
 
 Bosses have none. An enemy with a `behavior` has none while the behaviour takes the update (returns `true`), and none is
@@ -1397,7 +1476,8 @@ wave and lull. The rules `enemy_mood_time`, `enemy_flee_chance`, `enemy_swarm_fr
 
 ### Swarm minds
 
-Since API 1.23. Enemies of a **swarming kind** that are near each other and after the same player are one swarm with one mind: one look
+Since API 1.23. Like the moods, this is for a run with the modifier `mindless` and for those left out of the
+[squads](#squads-and-heads). Whoever gives a kind a behaviour in the middle of a match calls `world.enemies.mind.read_kinds()`. Enemies of a **swarming kind** that are near each other and after the same player are one swarm with one mind: one look
 for what is in the way and one decision for all of them, taken a few times a second. The pack animals of the first planet
 (`spider`) and the coast's swarm (`coast_hopper`) are such kinds. From `enemy_flock_from` (8) of them, no further apart
 than `enemy_flock_link` (3.5 m), they move as a flock: each keeps apart from the others, keeps to its half of the swarm
@@ -1835,8 +1915,8 @@ api.effect({"id": "frostbite", "color": Color(0.6, 0.9, 1.0), "duration": 4.0, "
 
 | Field | Meaning (strengths are per stack) |
 | --- | --- |
-| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer. 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
-| `max_stacks` | Stack cap, up to 255 |
+| `duration` | Default duration, seconds. Applying again adds a stack and refreshes the timer (damage over time at the cap: see `max_stacks`). 3600 or more stands for "until something takes it away": the HUD then shows no seconds (since API 1.25) |
+| `max_stacks` | Stack cap, up to 255. A stronger application raises the `power` of all the stacks. Not so with damage over time: there it takes the place of only as many stacks as it brings, adding what it has over their mean `power`, and at the cap a weaker one changes nothing and does not refresh the timer |
 | `control` | Crowd control: the target's `control_resist` stat (percent) shortens it |
 | `damage_per_second`, `damage_type` | Damage over time, ticked twice a second |
 | `damage_percent_per_second` | The same as a share of the body's full health, percent |
@@ -2139,6 +2219,8 @@ reads these, on the server and in the owner's prediction alike, so they need no 
 | `cooldown` | Seconds a charge takes to come back; the stat `cooldown_pct` is applied to it. Not for a weapon |
 | `radius` | Of the circle an ability with a `zone` is aimed with |
 | `damage`, `reach`, `reload` | Of a `weapon`: its damage, how far it goes, its `reload_time` |
+| `mana_cost` | Mana a use takes, of a held beam one pulse; the stat `mana_cost_pct` is applied to it. Since API 1.32 |
+| `charge_time` | Seconds from the press to a full charge of a `throwing` weapon that has one, never less than its `throw_time`. Since API 1.32 |
 
 `def.at("radius", level, own)` is the number of a level, or `own` if `upgrades` does not name it. A number of `facts` that
 `upgrades` names too is shown at the level the player has.
@@ -2149,18 +2231,50 @@ it is taken. So an ability has no one level any more: each of its numbers has it
 
 - The numbers of an item are its `stats`: the names of `upgrades`, `"charges"`, the stats of `growth`, and the growing
   entries of `values`. A value that repeats the numbers of an upgrade or of a stat (the same pair) goes by that one's name.
-- The level the hero is shown is still the number of copies, all levels together. `world.give_item`, the console and a run
-  saved before this give a copy that raises every number.
+- The level the hero is shown is still the number of copies, all levels together. `world.give_item` and the console give
+  a copy that raises every number.
 - A `use` is still told the shown level. To read a number, ask for its own: `world.stat_level(caster, "leap", "stun",
   level)`, or `world.ref_level(caster, "leap", "stun")`, `world.ref_stacks(ref, item_id, "stun")` of an item,
   `player.level_of("leap", "stun")`. In a `predict`, `Abilities.predicted_level("leap", "distance", level)`. A trigger's
-  `t.value(name)` already reads the right one. The game reads `cooldown`, `radius`, `damage`, `reach`, `reload` and the
-  charges itself.
+  `t.value(name)` already reads the right one. The game reads `cooldown`, `radius`, `damage`, `reach`, `reload`,
+  `mana_cost`, `charge_time` and the charges itself.
 - A mod whose `mod.json` says an API before 1.30 keeps the old way: a level of its items raises every number, so code that
   reads `def.upgrade("stun", level)` stays right. To have its numbers raised one at a time, set `"api": "1.30"` and read
   them as above.
 - A variation takes over what was raised: a stat of the same name keeps its levels, the others are dealt out in turn to
   the stats the new working has.
+
+**Rarities (API 1.32).** Each card of a level comes in one of four rarities of its own, and gives its number more the
+rarer it is:
+
+| Rarity | How often (rule) | Copies it gives (rule) |
+| --- | --- | --- |
+| `white` | 75 (`upgrade_white_weight`) | 1 (`upgrade_white_points`) |
+| `green` | 20 (`upgrade_green_weight`) | 2 (`upgrade_green_points`) |
+| `epic` | 4 (`upgrade_epic_weight`) | 4 (`upgrade_epic_points`) |
+| `red` | 1 (`upgrade_red_weight`) | 10 (`upgrade_red_points`) |
+
+So one copy is half a level's worth, and the better of three cards is about a level's worth on average. Write the steps
+of `upgrades`, `growth` and `values` for one copy, half of what a level should give, and twice the `max_copies`.
+
+- The card's copies all go to its one number, and the shown level rises by as many.
+- A card is only offered in a rarity whose copies all count: none lost past the end of a number (the last bit before an
+  end that is not a whole number of steps is left to the `white` card), and a whole number (`"#"`) moves. So a whole
+  number with a step of 0.5 comes as `green` or rarer every other time, one with a smaller step only as the rarer cards.
+  Its last step is taken by the least card that reaches it, even if that one has copies to spare.
+- If no number of an item takes the rarity rolled, the card comes lower. If none lower either, another item is drawn for
+  it; a card comes rarer than rolled only when no item is left that takes the roll or less. A rarity of weight 0 comes
+  only when no other fits.
+- The rarities are the game's own (`api.rarity`): their colours, marks and names are on the card. One with `announce` is
+  told to all in the chat and sounds as an item of it.
+- A hook `level.offer` sees and may change `ctx.rarities`, in the order of `ctx.items`. A card it adds without one gets
+  one rolled; a rarity the item cannot come in is replaced as above.
+- A mod whose `mod.json` says an API before 1.32 keeps cards without rarity: each gives one copy, as its steps were
+  written. An item that is not an inborn one (`levels`), put there by a hook, gives one copy too.
+- A run saved before this has its levels of the inborn abilities doubled as it is loaded.
+- A variation of such a mod counts a level in one copy. A hero who goes over to it from one of the game's has the copies
+  halved, and doubled on the way back, halves rounded up. Its `max_copies`, and the steps of `upgrades` it takes over
+  from the original, are counted over the same way.
 
 **The hero's level.** Since API 1.29 kills give every living hero experience (`xp` of the enemy, `xp_mult` of an elite), and
 enough of it a level of the hero himself. Each such level lets him choose one of three of his inborn items, right in the
@@ -2168,32 +2282,47 @@ fight, and gives a further copy of it. An item takes part with `levels`:
 
 ```gdscript
 api.item({"id": "my_leap", "pack": "innate", "rarity": "innate", "hidden": true, "droppable": false,
-	"ability": "leap", "levels": true, "max_copies": 11})
+	"ability": "leap", "levels": true, "max_copies": 21})
 api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true, "droppable": false,
 	"stats": {"armor": 10.0, "surface_walk": 1.0}, "growth": {"armor": 3.0, "surface_walk": 0.0}, "levels": true})
 ```
 
-- What is offered is drawn from what the hero has and what one more copy would still make better: a number at its
+- What is offered is drawn from what the hero has and what a card would still make better: a number at its
   limit, `max_copies`, or `"no_growth": ["skill_jump"]` on the character keeps an item out.
 - `growth` is what each further copy adds to a stat, in place of what the first one gives in `stats` or `mana_stats`. A
   stat that is only in `growth` begins with the second copy.
+- `ends` (`{stat: the most}`) stops what the copies give a stat, and no card goes past it in part; `whole` (stat ids)
+  rounds a stat down, for what is counted. A value of `values` named after a stat is what the card of a level shows for
+  that stat, what the body has without the item included.
+- An item whose levels move the share of mana its `mana_stats` begin at has it in `values` too, as `mana_neutral` in
+  percent.
+- A number of `values` that begins at 0 can have a sentence of its own after the description, shown once a level has
+  raised it: `ITEM_<ID>_WITH_<NAME>`, else that of the item it is a variation of, else `WITH_<NAME>`, with the same
+  `{name}` marks as the description. A fact of an ability with an upgrade of its name is left out while it is 0.
+- A number that levels bring down to 0 may change the whole description: `ITEM_<ID>_DESC_NO_<NAME>` takes its place.
 - `world.give_item` gives a copy too, `world.experience.gain(player, amount, reason)` experience.
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
-  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_split`, `xp_planet_levels` and
-  `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
+  The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,
+  `xp_planet_levels` and `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
+- Since API 1.32 a kill of an enemy the director's waves or alarms sent gives less experience in a bigger crowd, by the
+  same divisor as its gold (`kill_gold_crowd_power`), a group shares a kill out evenly (`xp_split`), and one kill never
+  brings more than one level.
 - On one planet a hero gains `xp_planet_levels` levels at the full pace. After the last of them only `xp_over_share` of
   a kill's experience counts until the next planet; a kill that goes past the limit is cut only in the part past it.
   Each hero's count is their own, stays with one who drops out and comes back to the same planet, and is saved with the
   run. Only kills are held to it: what `gain` gives for another reason (`"give"`) counts whole, though the levels it
   makes are counted too. The hook `xp.gain` sees the amount already cut.
-- A level takes `xp_first × (1 + xp_growth × (level − 1))`, made dearer by a factor that rises smoothly from 1 at the
-  first level to `xp_slowdown` at level `xp_slowdown_level` and stays there, so levels come about as fast as ever at the
-  start and more and more slowly after.
-- Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too.
+- A level takes `xp_first × (1 + xp_growth × (level − 1))`, times a steep start that rises smoothly from 1 at the first
+  level to `xp_slowdown` at level `xp_slowdown_level`, times a bend far up, `1 + ((level − 1) / xp_bend_at) ^
+  xp_bend_power` (since API 1.32; 0 as `xp_bend_at`: none). With the game's numbers: 25, 71, 156, 204, then slowly up
+  to 380 at level 20 and 1940 at level 60.
+- Hooks: `xp.gain`, `level.gained` and `level.offer`, where `items` may be any items, an ordinary card too, and since
+  API 1.32 `rarities` says how rare each card is.
 - Since API 1.30 the gold left in a purse as the party leaves a planet for the next one becomes that hero's experience
   (reason `"gold"` of `xp.gain`), aboard the ship or, with no flight, before the next level. One gold is worth
-  `gold_to_xp` experience at difficulty 1 and less as kills pay more (`difficulty^kill_gold_exponent`), times the dial
-  `xp`; one exchange brings at most `gold_xp_levels` levels, counted among those of the planet flown to. The dead,
+  `gold_to_xp` experience on the first planet and less where gold pays more (since API 1.32: divided by
+  `world.objects.pay_step()`, and by `difficulty^kill_gold_exponent`), times the dial `xp`; one exchange brings at most
+  `gold_xp_levels` levels, counted among those of the planet flown to. The dead,
   those who watch and those gone for the moment are paid too. The hook `gold.exchange` changes what is taken and what
   it becomes, or cancels.
 - `charges`, `{ability id: number}`, is for an item that gives more charges of an ability without raising its level:
@@ -2228,8 +2357,12 @@ func _use_bounce(world: World, caster: Dictionary, level: int) -> void:
 - `api.variation(of, {...})` takes the fields of `api.item`; `ability` those of `api.ability` that differ. A `weapon` is laid
   over the original's, `null` takes it away. Key, place, colour, sound and the hero's movement stay unless said otherwise.
 - The unit `"#"` is for what is counted: the number is a whole one at every level.
+- `"price": {"move_speed_pct": -10.0}` is what it takes in return (since API 1.31, for any `api.item`): stats, the same at
+  every level. The text names them at its end by itself ("In return: Movement speed -10%"). Those of the base game are in
+  `mods/core/star_prices.gd`.
 - The original is gone while a variation stands for it: `world.ref_stacks(ref, "spear")` is 0. Code that means the ability
   whatever has become of it asks `world.ref_variation(ref, "spear")`, which gives the id of what he has, or "".
+- A shard shows what it has made (`Player.star_change`) before anything changes: the player takes it or keeps what he has.
 - `world.variations.vary(player, item, to)` changes one without a shard (`to` "": any); the hook `ability.vary` picks
   another or holds it back. `Content.variations(id)` lists them.
 - An item with `"reforges": true` is such a shard: whoever gets one, however (`world.give_item` too), is offered three.
@@ -2562,6 +2695,26 @@ it is drawn, collided with, hit and climbing at this size, and the camera comes 
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
 always did. In a mod's ability, take `p.size_scale()` for a place on the body and `p.growth()` for a reach.
+
+`power` (since API 1.32; 12.1) is what the body is worth before any item, see [Power](#power).
+
+### Power
+
+The player is shown how strong things are (since API 1.32): on the tips of items, abilities and passives, on the cards
+of a level, in the item browser, at a terminal, at the choice of a character and, for the whole hero, on the character
+sheet. The unit is one white card of the game ([balance-units.md](balance-units.md): 150 damage a minute). It is only
+shown: no rule goes by it.
+
+- `"power": 3.0` on `api.item` is what one copy is worth; of an inborn item with `levels`, what it is at its first level,
+  and each further copy adds 0.5 (1 in a mod whose `mod.json` says an API before 1.32: its copies are whole levels).
+  Without it an item counts as its rarity's `power` (`api.rarity`; the game's: white 1,
+  green 3, epic 6, red 18, yellow 6, innate 9, star 0). A `hidden` item that is neither `innate` nor has `levels` or an
+  `ability`, such as the own items of elites, counts for nothing.
+- A variation (`api.variation`) without its own `power` counts as the item it stands in for plus 4.5.
+- `"power"` on `api.character` is its body: 25 health or 0.7 m/s of speed is 1.
+- A hero is its body plus its items times their copies. Copies past `max_copies` or past the end of an item's numbers
+  add nothing, nor does an item in the character's `no_growth`. An item with `levels` ends only where every number its
+  cards raise has an end, after the copies that take them all there.
 
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):
@@ -3163,7 +3316,7 @@ api.map_object({"id": "my_chest", "group": "chest", "weight": 10.0, "cost": 60.0
 The `object` your functions and hooks are given is a dictionary: `id`, `kind` (the id of its `api.map_object`), `pos`
 (`Vector3`), `used`, `tries`, `wins`, `state` (your own plain values). `world.objects.list` holds them all by id,
 `world.objects.add` returns the id of a new one, and `world.objects.price_of(player, object)` is what it costs that
-player now, `{currency, price}`: prices grow with the difficulty.
+player now, `{currency, price}`: a price is set for the planet and rises with what that player bought on it.
 
 | Field | Meaning |
 | --- | --- |
@@ -3172,8 +3325,8 @@ player now, `{currency, price}`: prices grow with the difficulty.
 | `currency` | What `cost` is paid in, see [Currencies and prices](#currencies-and-prices); left out: gold |
 | `group`, `weight` | Objects of one group share its count and are rolled by weight (core: group `chest`) |
 | `placement` | `"ground"` (default), `"high"` (on a prop the default jump can reach: platforms, stair steps, tower floors), `"mixed"` (`high_share` of them high, the rest on the ground), or `func(level, rng) -> Variant` (a `Vector3`, or `null` to leave it out) |
-| `cost` | Price at difficulty 1; grows as `difficulty^1.25` |
-| `gold` | Currency it gives at difficulty 1, growing the same way, shared between the living players |
+| `cost` | The first price; it rises with `price_growth` or `price_curve`, and with the difficulty only where `price_difficulty` says so |
+| `gold` | Currency it gives: gold is paid times `gold_pay_start` and the planet's pay step (since API 1.32), shared between the living players |
 | `rarities`, `roll_tier` | Rarity weights of the item it gives, and the `tier` that `chest.roll` handlers see (default: the id; core chests: `small`, `large`, `rare`) |
 | `on_use` | `func(world, player, object)`, server only, for anything else it does |
 | `sound`, `voice` | Ids of [sounds](#sounds): `sound` when it is used; `voice`, a looping one, heard round it until it is used up, so that it is found by ear (its `max_distance` says from how far; the core structures: 14 m). `""` for silence |
@@ -3207,10 +3360,10 @@ The game's rarities, rarest last (since API 1.30 with `epic` between `green` and
 
 | Id | Name | Enemy weight | Common chest | Large chest | Rare chest | Terminal price |
 |---|---|---|---|---|---|---|
-| `white` | Common | 80 | 80 | — | — | 30 |
-| `green` | Uncommon | 14 | 14 | 65 | — | 65 |
-| `epic` | Epic | 5.33 | 5.33 | 28.33 | 66.67 | 100 |
-| `red` | Legendary | 0.67 | 0.67 | 6.67 | 33.33 | 150 |
+| `white` | Common | 87.67 | 87.67 | — | — | 30 |
+| `green` | Uncommon | 9.33 | 9.33 | 68 | — | 95 |
+| `epic` | Epic | 2.67 | 2.67 | 26 | 66.67 | 190 |
+| `red` | Legendary | 0.33 | 0.33 | 6 | 33.33 | 575 |
 
 A table is used as it is written: a mod's chest, camp cache or altar whose `rarities` name no `epic` gives no epic
 card, and its `red` stays as often as the mod said. A mod's pack without an epic card still works in the game's
@@ -3232,6 +3385,8 @@ blood (health for currency, sometimes an item), chance (currency for a chance at
 | `uses` | Times it gives its reward before it is spent (default 1) |
 | `cost_growth` | Every paid try multiplies `cost` and `health_cost` by this |
 | `price_growth`, `price_difficulty` | Since API 1.30. The share of its price added with every one of its group a player has paid gold for, and the power of the difficulty the price grows by (see [Currencies and prices](#currencies-and-prices)) |
+| `price_curve` | Since API 1.32. The price rises along the game's curve, as a chest's does, instead of by `price_growth` |
+| `price_follows` | Since API 1.32. The group (or id) whose purchases `price_growth` or `price_curve` counts; left out: its own |
 | `health_cost` | Price as a share (0..1) of the player's current health, at most 0.9. The last point is never taken |
 | `chance` | Chance a paid try gives anything; a miss takes the price and does not count against `uses` |
 | `item_chance` | Chance the item of `rarities` comes with a successful try |
@@ -3268,7 +3423,8 @@ loaded) or register its id again with every field. `object.use` changes a single
 ### Trade
 
 Core's terminal and exchanger (`mods/core/trade.gd`, since API 1.11) are map objects that offer choices. The
-terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone. The exchanger
+terminal sells three cards, each once: what is bought is the buyer's and everybody sees it is gone (its prices rise with
+the chests the buyer has paid for, see [Currencies and prices](#currencies-and-prices)). The exchanger
 takes a copy of a card that may be passed on and gives a random other card of the same rarity.
 
 A map object with `choose` costs nothing to use: it calls `on_use` to get ready, then the player gets a panel of
@@ -3441,6 +3597,30 @@ layout.add_box(Vector3(0, 4.2, 0), Vector3(10, 0.4, 10), Color(0.3, 0.3, 0.35), 
 ```
 
 A [level piece](level-blocks.md) says it with a seventh element of a box: `[cx, cy, cz, sx, sy, sz, false]`.
+
+### A vault
+
+Since API 1.31. A level may lie under a vault: a second height field over the ground, the height of the underside of
+what is overhead, on the same grid of one metre. Where it is `INF` the sky is open. Everything at and above it is rock,
+so caves are halls and passages left between the two: a wall is the ground rising steeply until it meets the vault. A
+generator or a planet's `shape` fills it; the base game's cave, the Hollow (`mods/core/hollow_plan.gd`), does.
+
+```gdscript
+# In a generator or a planet's `shape`: a long hall 9 m high, rock all round.
+layout.shape(func(x: float, z: float) -> float: return 0.0 if absf(x) < 8.0 else 14.0)
+layout.roof(func(x: float, z: float) -> float: return 9.0)
+```
+
+`layout.vault_at(x, z)` reads it, `layout.has_vault()` asks whether there is one. It is drawn with the material of the
+ground and collides like it; players, hitscan shots, projectiles and thrown bodies stop at it, flyers go round its rock
+by the same paths as walkers, climbers do not climb into it, and no enemy, chest or object is put inside it. A cell with
+less than 2 m between ground and vault is closed to enemies, so make passages at least 8 m wide and 6 m high. The keys
+of the ground's own look apply to it too. A level under a vault has no shadows of the sun, no far ground and no horizon
+pieces (`vista`); the chests and objects are put only where the spawn can be walked from (`world.level.open_spots()`), so
+keep every hall joined to it. A level without a vault behaves as before and pays nothing for it.
+
+`layout.notes` is a dictionary of plain values a generator or a `shape` leaves about the level it made, for the
+planet's own code (where a pit lies): the same on the server and every client.
 
 ### Things to use with the interact key
 
@@ -3900,7 +4080,10 @@ moment to hit it.
 "chains": {"frost_ring": ["frost_spear"], "frost_spear": ["frost_ring", "frost_leap"]},
 ```
 
-The hook `boss.choose` may change what each attack is worth at that moment, or erase one. The `aim` of a shape of your
+This is a boss that is left out of the [squads](#squads-and-heads), or any in a run with `mindless`. One with a head knows
+the hero as well, remembers what has hit them, rests less and goes on with up to two links whatever its health.
+
+The hook `boss.choose` may change what each attack is worth at that moment, or erase one. Both kinds of boss ask it. The `aim` of a shape of your
 own finds the players by `world.enemy_attacks.aims_at()` instead of `world.alive_player_targets()` to be aimed ahead too.
 
 **Which bosses a planet has.** A planet's `"boss": "frost_queen"` (or an array) names them; `"boss": []` leaves no
@@ -4175,13 +4358,14 @@ console's stay. A value outside the limits is kept within them.
 | `revive_health` | 0.5 | 0.01-1 | Share of health a revived player gets (also `world.revive_player` without a share) |
 | `late_join_grace` | 60 | 0-3600 | Second of the run until which a newcomer still spawns alive (`--late-join-grace` overrides it) |
 | `difficulty_per_minute` | 0.15 | 0-10 | Growth of the difficulty; a change counts from now on |
-| `difficulty_per_player` | 0.3 | 0-5 | How much faster it grows with every player after the first, as a share |
+| `difficulty_per_player` | 0.1 | 0-5 | How much faster it grows with every player after the first, as a share |
 | `difficulty_per_stage` | 0.2 | 0-5 | On a [journey](#the-journey) every further planet makes the difficulty this share higher |
 | `chests_on_heights` | 1 | 0-1 | 0: chests never stand on ledges that take a jump |
 | `revival_allowed` | 1 | 0-1 | 0: the fallen cannot be revived, also not by a journey's next planet |
-| `director_rate_base` | 1.25 | 0-100 | The director earns `(base + difficulty × per_difficulty) × (1 + per_player × other players)` a second |
+| `director_rate_base` | 1.25 | 0-100 | The director earns `(base + per_difficulty × (1 + (difficulty - 1) ^ difficulty_power)) × (1 + per_player × other players)` a second |
 | `director_rate_per_difficulty` | 1.25 | 0-100 | See above |
-| `director_rate_per_player` | 0.35 | 0-10 | See above |
+| `director_rate_per_player` | 0.25 | 0-10 | See above |
+| `director_rate_difficulty_power` | 0.45 | 0.1-3 | How the income bends with the difficulty; 1: a straight line, `base + difficulty × per_difficulty`. Below it fewer bodies come later, and the kill of one the waves sent pays as many times more gold and experience as fewer come (since API 1.32) |
 | `spawn_burst` | 8 | 1-64 | Most enemies bought in one tick |
 | `calm_time` | 60 | 0-3600 | Seconds of calm a level begins with, see [The pace of a level](#the-pace-of-a-level) (this and the next six since API 1.26) |
 | `calm_rate` | 0.25 | 0-10 | The share of the director's income that comes during the calm |
@@ -4194,7 +4378,10 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_spawn_far` | 40 | 1-200 | ... the farthest; never less than `near` |
 | `enemy_spawn_tries` | 12 | 1-64 | Tries to find a place nobody sees |
 | `enemy_spawn_view_angle` | 70 | 0-180 | Half of the view cone in degrees that counts as seen |
-| `enemy_health_per_difficulty` | 0.5 | 0-10 | Health of enemies grows by this share for each point of difficulty above 1 (summoned ones too) |
+| `enemy_health_per_difficulty` | 1.8 | 0-10 | Health of enemies (summoned ones too) is `1 + this × (difficulty - 1)` to the power of the next rule, times the definition's (this formula since API 1.32) |
+| `enemy_health_difficulty_power` | 1.15 | 0.1-5 | See above; 1: the same share for each point of difficulty (since API 1.32) |
+| `enemy_damage_per_difficulty` | 0.25 | 0-10 | Grows, the same way, what enemies' blows, shots and casts do to players and allies: also the bursts that dead elites and enemies leave and the city watch's shells; not damage over time, what an item deals by itself or hazards of the level that hurt everybody (since API 1.32) |
+| `enemy_damage_difficulty_power` | 0.8 | 0.1-5 | See above (since API 1.32) |
 | `elite_chance_per_difficulty` | 0.05 | 0-1 | Chance of an elite for each point of difficulty above 1 |
 | `elite_chance_max` | 0.12 | 0-1 | ... at most |
 | `enemy_item_chance_per_difficulty` | 0.15 | 0-1 | Chance of one item roll, for each point of difficulty above 1 |
@@ -4222,17 +4409,37 @@ console's stay. A value outside the limits is kept within them.
 | `enemy_climb_share` | 0.6 | 0-1 | Share of melee climbers that go up after a player on a wall or a height; the rest wait below |
 | `climb_teammates` | 1 | 0-1 | A body that runs on walls can hold on to a teammate (see [Movement](#movement)); 0: it cannot |
 | `enemy_spire_over` | 16 | 0-1000 | A climber goes round, not over, a spire that rises more than this above its target (metres) |
-| `xp_first` | 30 | 1-1000000 | Experience from the first level of a hero to the second (since API 1.29) |
-| `xp_growth` | 0.15 | 0-10 | How much dearer each further level is, as a share of the first (since API 1.29) |
-| `xp_slowdown` | 6 | 1-100 | How many times as dear a level becomes in the end, on top of `xp_growth`; 1: no slowdown (since API 1.30) |
-| `xp_slowdown_level` | 60 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
-| `xp_planet_levels` | 10 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
+| `upgrade_white_weight` | 75 | 0-1000000 | How often a card of a level is `white`, next to the other three (since API 1.32) |
+| `upgrade_green_weight` | 20 | 0-1000000 | ... is `green` (since API 1.32) |
+| `upgrade_epic_weight` | 4 | 0-1000000 | ... is `epic` (since API 1.32) |
+| `upgrade_red_weight` | 1 | 0-1000000 | ... is `red` (since API 1.32) |
+| `upgrade_white_points` | 1 | 1-100 | Copies a `white` card of a level gives its number (since API 1.32) |
+| `upgrade_green_points` | 2 | 1-100 | ... a `green` one (since API 1.32) |
+| `upgrade_epic_points` | 4 | 1-100 | ... an `epic` one (since API 1.32) |
+| `upgrade_red_points` | 10 | 1-100 | ... a `red` one (since API 1.32) |
+| `xp_first` | 25 | 1-1000000 | Experience from the first level of a hero to the second (21 before API 1.32) (since API 1.29) |
+| `xp_growth` | 0 | 0-10 | How much dearer each further level is, as a share of the first (0.15 before API 1.32) (since API 1.29) |
+| `xp_slowdown` | 8 | 1-100 | How many times as dear levels get over the first few, on top of `xp_growth`; 1: no steeper (since API 1.30) |
+| `xp_slowdown_level` | 4 | 2-1000 | The level from which it is that dear; up to it the factor rises smoothly from 1 at the first level (since API 1.30) |
+| `xp_bend_at` | 20 | 0-1000000 | Levels after the first at which the far bend doubles a level's price; 0: no bend (since API 1.32) |
+| `xp_bend_power` | 2 | 1-10 | How sharply the price of a level bends upwards: the power of `(level - 1) / xp_bend_at` (since API 1.32) |
+| `xp_planet_levels` | 12 | 0-1000 | Levels a hero gains on one planet at the full pace; 0: no limit (since API 1.30) |
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
-| `xp_split` | 0.35 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (since API 1.29) |
-| `kill_gold_exponent` | 1 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run |
-| `price_growth_scale` | 1 | 0-100 | Times every `price_growth` of a map object, so how much dearer chests get with each one a player buys; 0: not at all (since API 1.30) |
-| `gold_to_xp` | 0.3 | 0-100 | Experience one leftover gold is worth at difficulty 1 as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
-| `gold_xp_levels` | 3 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (since API 1.30) |
+| `xp_split` | 1 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (0.35 before API 1.32) (since API 1.29) |
+| `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The gold and experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold, and then as many times more as fewer bodies come than a straight line of income would send (rule `director_rate_difficulty_power`, also to this power). Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
+| `price_step` | 0.05 | 0-100 | Share of its first price a chest (or any object with `price_curve`) gets dearer with each one its buyer has bought in the run (since API 1.32) |
+| `price_bend` | 0.7 | 0-1000 | What the bend of that curve adds, as a share of the first price, at `price_bend_at` bought (since API 1.32) |
+| `price_bend_at` | 20 | 1-100000 | The number bought at which the bend takes over (since API 1.32) |
+| `price_bend_power` | 4 | 1-10 | How sharply the curve bends: the power of `n / price_bend_at` (since API 1.32) |
+| `gold_pay_start` | 0.7 | 0-100 | Times the plain gold of a kill, container, camp or altar, on every planet (since API 1.32) |
+| `gold_pay_step` | 0.2 | 0-100 | The straight part of the pay step: added for every planet left behind (since API 1.32) |
+| `gold_pay_bend` | 0.3 | 0-100 | The curved part of the pay step, times the planets left behind to `gold_pay_bend_power` (since API 1.32) |
+| `gold_pay_bend_power` | 2.5 | 1-10 | How sharply pay bends from planet to planet (since API 1.32) |
+| `price_growth_scale` | 1 | 0-100 | Times the rise of every price that grows with purchases, `price_growth` and `price_curve` alike; 0: prices do not rise (since API 1.30) |
+| `gold_to_xp` | 0.125 | 0-100 | Experience one leftover gold is worth on the first planet (0.3 before API 1.32) as the party leaves a planet (see [Levels](#levels)); 0: the gold is kept (since API 1.30) |
+| `gold_xp_levels` | 1 | 0-100 | The most levels one such exchange brings, the rest of the gold is lost; 0: no limit (3 before API 1.32) (since API 1.30) |
+| `lifesteal_cap` | 2 | 0-100 | Lifesteal brings a hero, or an ally, at most this percent of full health a second, attacks and the rest together, what Leech Vines drink too; 0: no end (since API 1.32) |
 | `armor_strength` | 0.06 | 0-1 | Armor blocks `k·armor / (1 + k·|armor|)` of physical damage |
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
@@ -4342,17 +4549,18 @@ api.mode({"id": "expedition", "planet": "ice"})
 | Field | Meaning |
 | --- | --- |
 | `name_key`, `desc_key` | Its name and a line about it, shown as a level begins: `PLANET_<ID>` and `PLANET_<ID>_DESC` unless given. Without a name nothing is shown; the client hook `planet.title` changes it. `<name_key>_BORDER`, if translated, is what the fog past the border of its map says instead of `BORDER_WORDS` (hook `border.words`) |
-| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). `cloud_depth` (0 to 1) is how deep the shadows of passing clouds are, `clump_depth` (0 to 1) how much the near ground stands in clumps, and `paving_stone` (a `Color` the slabs' own colour is multiplied by), `paving_dust` (0 to 1, how far they take the ground's colour), `paving_grey` (0 to 1, how far they are pulled toward grey), `paving_reach` (metres from the eye by which the paving has sunk into the grass, keeping to flat ground; 0: it shows everywhere) and `paving_joints` draw the ancients' paving. For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. The client hook `level.atmosphere` changes them level by level |
+| `atmosphere` | Air, light, sky and colours: the keys of `LevelAtmosphere.DEFAULTS`, the ground's own too (`meadow_green`, `meadow_moss`, `meadow_dry`, `soil_color`, `grass_amount` 0 to 1, and `bare_growth` 0 to 1: how thickly the planet's flowers and bushes stand on ground that grows no grass, in patches of its own, never under a piece or on paving; bushes show there from 0.2, flowers only from 0.6) and the water's: `water_color`, `water_clarity`, `water_waves`, `water_foam`, `water_flow` (1 as made, 0 none; looks only, nothing changes what is wet or deep). `cloud_depth` (0 to 1) is how deep the shadows of passing clouds are, `clump_depth` (0 to 1) how much the near ground stands in clumps, and `paving_stone` (a `Color` the slabs' own colour is multiplied by), `paving_dust` (0 to 1, how far they take the ground's colour), `paving_grey` (0 to 1, how far they are pulled toward grey), `paving_reach` (metres from the eye by which the paving has sunk into the grass, keeping to flat ground; 0: it shows everywhere) and `paving_joints` draw the ancients' paving. For a night or narrow streets, `shadow_opacity` below 1 and a second light on the shaded side (`fill_energy`, `fill_color`, `fill_pitch`) keep the shade from being black. `ambient_color` (since API 1.31) with an alpha above 0 lights the shade with that one colour in place of the sky, for a place without one. The client hook `level.atmosphere` changes them level by level |
 | `rules` | The keys of `LevelGenerator.DEFAULT_RULES`, before `level.rules`. A planet of its own has no [relief](level-blocks.md#relief-levelrelief) unless these say `"relief": true` |
 | `blocks`, `textures`, `scatter`, `vista` | Folders as for `api.level_blocks` and the others, for this planet only. What it lacks comes from the first planet |
 | `common_pieces` | `true`: it is also built of the pieces made for no planet in particular. A piece names its own in `planets` |
 | `weather` | Weather id -> its chance here (`{"rain": 3, "storm": 1}`); what is not named never comes. Without it all kinds come |
 | `fauna` | Enemy id -> its weight here: of the creatures only these live on the planet, see [Who lives where](#who-lives-where) |
 | `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
-| `journey_order` | Where it stands in [the journey](#the-journey) (100); negative: the story does not come here |
+| `journey_order` | 0 or more (100): [the journey](#the-journey) comes here; negative: it does not. The order of a run is drawn; only a mode with a planet of its own goes by this number |
+| `green` | `true`: living green land, a run may begin here (since API 1.31) |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
-| `generator_threaded` | `true`: the generator touches nothing but its arguments, so it may run on the level's worker thread: the loading screen does not wait for it, and a journey makes the level ahead |
+| `generator_threaded` | `true`: the generator touches nothing but its arguments, so it may run on the level's worker thread: the loading screen does not wait for it, and a journey makes the level ahead. Its `rules.parallel` is then `false` while the level is made ahead: keep off the worker pool, a match is going on |
 | `merge_pieces` | `true`: clients join the meshes of the pieces that share a material, one mesh per 80 m square, so that a town of hundreds of pieces costs few draw calls. A shader of such a piece reads the place of its piece from `CUSTOM0.xyz` (zero when not merged), not from `MODEL_MATRIX` |
 | `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
 | `tide` | A sea that comes and goes: see below |
@@ -4361,10 +4569,26 @@ api.mode({"id": "expedition", "planet": "ice"})
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
 start from, with the spawn in the middle and the boss's site near the border (`spawn_rect`, `target_rect`; keep both
-level). `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
+level). `layout.far_rise` (since API 1.31) is how high the low hills beyond the border may stand, as a share of
+the usual (1): 0.1 for a land that is flat to the horizon. `layout.shape(func(x, z) -> height)` makes the ground, `layout.add_box(center, size, color)` a solid thing to
 climb on (with a fourth argument `false`, since API 1.18, a [roof](#roofs) instead), `layout.models` (`{"path", "transform"}`) what is only seen, `layout.water` the height of water. A map made by hand is a
 generator that ignores the seed. It may also call `LevelGenerator.generate` and change the result. One that returns
 something incomplete is reported, and the game's generator steps in.
+
+Chests, structures and camps are put down on any level, dry, free ground the game finds, and it may find the back of
+something tall that nobody can get up on. Since API 1.31 a generator bars such places: `layout.barred` is one byte per
+terrain sample (as `layout.terrain`), not 0 where nothing of the run is put down; empty, everywhere may be used.
+`layout.is_barred(x, z)` asks. Boss, enemies and what a mod puts down itself are not held back by it.
+
+`layout.solids` is collision for what a generator or a planet's `shape` draws by itself (broken rock, an invisible lid
+over a shaft): an array of `PackedVector3Array`, each a list of triangles, three points each. It is not drawn. It stops
+players, cameras, aim and instant shots; flying projectiles, enemies and the ground go by the height map and do not know
+it, so keep it off the floor they walk on.
+
+Since API 1.31 `layout.tones`, one number for every sample of `layout.terrain` (empty: nothing), lightens (up to 1) or
+darkens (to -1) the ground there on top of what its form gives it: furrows, a beaten track. What your code wants to know
+about the level later goes into `layout.notes`: the third sowing of the Barren Fields
+(`mods/core/planet_barren_fields.gd`) finds its fields that way.
 
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
@@ -4440,18 +4664,26 @@ second (whoever presses together with the first one wants the same), "interact" 
 instead; if more than half of those the ship takes have voted so, the run ends there, won. A boss with the finale
 `"victory"` still wins at once.
 
-The route is data. By default it is the first planet (`""`) and then every `api.planet` by its `journey_order` (100;
-equal ones in the order of registration), round and round; `"journey_order": -1` keeps a planet out of it. A mod may
-set the whole route instead:
+The route is data. Since API 1.31 the planets of a run are drawn from its seed: out of the first planet (`""`) and every
+`api.planet` whose `journey_order` is 0 or more (100 by default; `-1` keeps a planet out), four different ones make a
+round, and after a round the next four are drawn. A round begins on a green planet, one with `"green": true` (the first
+planet is one), and never on the planet just left. With fewer than four planets each round has all of them. The players
+see the stages of every round counted from the first again ("Loop 2 · Stage 1"), while `stage` in the hooks, and the
+difficulty with it, goes on: 4 there. The same seed
+and the same planets give the same order, so a run gone on with from a save keeps its route. A mod may set the whole
+route instead, in a fixed order, round and round:
 
 ```gdscript
-api.planet({"id": "ice", "journey_order": 10, ...})       # right after the first planet
+api.planet({"id": "ice", ...})                            # one more planet the draw may take
+api.planet({"id": "meadow", "green": true, ...})          # ... and one a run may begin on
 api.journey(["ice", "", "ashen_coast"])                   # or the whole route; "" is the first planet
 ```
 
-A mode with a `planet` of its own begins its journey there. `level.choose` may still change any stage, and the hook
-`evacuation.end` (`home`, mutable) may send the ship home or on whatever the players voted. A run that stands on another
-planet of the route than its stage has, saved before the route changed or sent there by a hook, goes on from that planet.
+A mode with a `planet` of its own begins its journey there and goes on in a fixed order: by `journey_order`, equal ones in
+the order of registration. `level.choose` may still change any stage, and the hook `evacuation.end` (`home`, mutable) may
+send the ship home or on whatever the players voted. A run that stands on another planet than its stage has (saved before
+the route changed, or sent there by a hook) does not come to it again at once: a fixed route goes on from that planet, a
+drawn one with the planet its stage should have had.
 
 #### The flight
 
@@ -4553,7 +4785,8 @@ list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw 
 (`world.give_item`, starting kits) do not ask.
 
 The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
-`volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted` and `last_life` (all in `mods/core/run_options.gd`). The
+`volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
+`mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings four times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
 the enemies the difficulty and the [alarms](#factions-shields-auras-and-alarms) allow by then, so neither brings the
 army early. A mod adds its own in a both-side mod:
@@ -4577,7 +4810,9 @@ rules has none, its card shows the description instead.
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by
 id counts. `land` (a modifier's, since API 1.30) makes the land rougher where the planet has the
-[relief](level-blocks.md#relief-levelrelief) of the run: `{"rise": 2.0, "often": 1.5}` is twice as high and half as often again. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
+[relief](level-blocks.md#relief-levelrelief) of the run: `{"rise": 2.0, "often": 1.5}` is twice as high and half as often again.
+A modifier's `no_growth` (since API 1.32) lists inborn items whose levels are not offered in such a run, like a
+character's `no_growth`. A modifier's `hooks` run only while it is on, on the server and on every client: a handler that changes what
 a body can do (`stats.compute`, `move.before`) must do the same on both, anything that changes the match belongs to the
 server's hooks. What the run is played with: `RunOptions.difficulty`, `RunOptions.modifiers`, `RunOptions.has(id)`;
 `level.rules` gets it as `options`.
@@ -4594,8 +4829,12 @@ api.threat({"id": "the_end", "from": 8.0, "color": Color(0.9, 0.2, 0.3)})    # a
 ```
 
 The game's (`mods/core/threats.gd`): `quiet` 1.0, `wary` 1.5, `danger` 2.2, `hunt` 3.0, `onslaught` 4.0, `doom` 5.5.
-A stage only names and colours a range of difficulty. The numbers the tip shows are worked out from what the game goes
-by: the rules `enemy_health_per_difficulty`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
+A stage only names and colours a range of difficulty. The tip also says the threat in the unit of the cards,
+`Threat.power(difficulty, players)`: how many cards' worth a hero would need to stand against it as he stood against the
+first planet, by a planet's first wave (the growth of the waves is left out). It goes by the rules and the dials `spawn_rate`,
+`enemy_health` and `enemy_damage`, and counts the cards enemies carry at what the game's own give on average: a mod's
+cards change the game, not this number. The numbers the tip
+shows are worked out from what the game goes by: the rules `enemy_health_*`, `enemy_damage_*`, `director_rate_*`, `elite_chance_*`, `enemy_item_*`, `kill_gold_exponent`,
 `alarm_difficulty_scale`, the dials `enemy_health`, `enemy_damage`, `difficulty_growth`, `EnemyDef.min_difficulty`,
 `EliteDef.min_difficulty`, `Fauna` and `AlarmDef`. What a mod does in a hook (`difficulty.compute`, `director.rate`,
 `level.fauna`) is not in the tip, except that the time to the next stage follows the growth actually seen.
@@ -4893,7 +5132,7 @@ during a run unless a handler lowers it.
 | `revive.compute` | `world, player` (the reviver), `target, time, health` (both mutable): a tick of holding the key at a body; `time` is the seconds it takes as a whole, `health` the share the revived one gets |
 | `xp.gain` | `world, player` (body reference), `amount` (mutable), `reason` ("kill", "give" or a mod's own): a hero is about to get experience, his part of a kill already (since API 1.29) |
 | `level.gained` | `world, player` (body reference), `level` (the new one), `gained` (how many at once): a hero has reached a new level (since API 1.29) |
-| `level.offer` | `world, player` (body reference), `level`, `items` (mutable: up to three item ids): a new level is about to offer these to choose from; an item of any kind may be put there (since API 1.29) |
+| `level.offer` | `world, player` (body reference), `level`, `items` (mutable: up to three item ids), `rarities` (mutable, since API 1.32: the rarity of each card in the same order, `white`, `green`, `epic`, `red`, or nothing for a card without one): a new level is about to offer these to choose from; an item of any kind may be put there (since API 1.29) |
 | `ability.vary` | `world, player` (body reference), `item` (the inborn item or the variation he has), `root` (the inborn one), `pool` (the variations it may become) and mutable `to, cancel`: a shard of a dead star is about to make another variation of an ability (since API 1.29) |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living; `team`: the team that earned it and alone is paid, "" everybody |
 | `entity.spawned` | `world, entity`: an entity (world.entities.spawn) has appeared |
@@ -4943,7 +5182,7 @@ during a run unless a handler lowers it.
 | `director.spawn` | `world, enemy, elite, position, items, hp_mult, cancel`: `elite` is the chosen EliteDef id (empty: ordinary); change it to change the choice (the price is already paid), its items and health come on top of `items` and `hp_mult` |
 | `level.fauna` | `world, planet` (its id, empty: the first), `stage` (0: the first of a run), `weights` (enemy id -> weight, mutable): who the director may buy on this level, made once for it (`api.fauna`, a planet's `fauna`) |
 | `chest.roll` | `world, tier, player` (whom it is for; kind "none" when not known), `packs` and `rarities` (weights, mutable; the pack is drawn first), `item` (set to force) |
-| `object.spawn` | `world, def_id, position, cancel`: a map object is about to be placed; change `def_id` or `position` |
+| `object.spawn` | `world, def_id, position, rng, cancel`: a map object is about to be placed; change `def_id` or `position`, drawing from `rng` |
 | `object.use` | `world, player, id, def_id, position, cancel` and mutable `cost, gold, rarities, health` (share of health), `chance, item_chance`: a player uses a map object |
 | `object.used` | same, plus `won` (false: a paid try that gave nothing) and `item` (the id it threw out, may be empty; whoever takes it fires `item.picked`); for a deferred object, when it is completed |
 | `item.trigger` | `world, owner, item, trigger, stacks, cancel`: an item's behaviour is about to act (ItemDef.triggers); cancel to stop it |
@@ -4979,6 +5218,7 @@ during a run unless a handler lowers it.
 | `enemy.telegraph` | `world, enemy` (slot, -1 for none), `attack` (id), `telegraph` (mutable: what the players are shown and what will be hit), `cancel` |
 | `enemy.guard` | `world, enemy` (the shield bearer's slot), `target` (slot), `attacker, reduction` (mutable), `cancel`: a shield weakens a hit (EnemyDef.guard) |
 | `enemy.aura` | `world, enemy` (slot), `targets` (mutable: the slots it reaches), `cancel`: an aura pulses (EnemyDef.aura) |
+| `warband.hero` | `world, player` (body reference), `character` and mutable `profile`: what the enemies know of a hero (`mods/core/warband/heroes.gd` names every key); asked once a hero (since API 1.31, before in the mod Warband) |
 | `alarm.raise` | `world, alarm` (id), `squad` (mutable: enemy id -> how many come at once), `cancel`: the planet is about to raise an alarm (AlarmDef) |
 | `camp.place` | `world, camp` (id, mutable), `position` (mutable), `cancel`: a camp is about to be put on a new level (CampDef) |
 | `camp.call` | `world, id, camp`, `squad` (mutable: enemy id -> how many), `cancel`: a camp's core is about to call reinforcements |

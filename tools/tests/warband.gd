@@ -1,25 +1,28 @@
 extends "res://tools/tests/lib/enemy_ground.gd"
-## The mod mods_src/warband on a real server-side World: that its modifier leaves the limit of enemies alone and gives everything
-## back when it is off, that squads close a ring before they strike and strike at once at a hero with nothing to answer
+## The heads of the enemies (mods/core/warband) on a real server-side World: that everybody has one unless the modifier
+## "mindless" is on or the definition says no, that squads close a ring before they strike and strike at once at a hero with nothing to answer
 ## with, that shots are led and dodged, that every hero is fought differently, and that bosses choose, chain and place
 ## their attacks by the hero. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/warband.gd
 
-const DIR := "res://mods_src/warband"
-const Kind := preload("res://mods_src/warband/kind.gd")
-const Squad := preload("res://mods_src/warband/squad.gd")
-const Bosses := preload("res://mods_src/warband/bosses.gd")
-const Heroes := preload("res://mods_src/warband/heroes.gd")
-const Lessons := preload("res://mods_src/warband/lessons.gd")
+const MINDLESS := "mindless"
+const Warband := preload("res://mods/core/warband/warband.gd")
+const Kind := preload("res://mods/core/warband/kind.gd")
+const Squad := preload("res://mods/core/warband/squad.gd")
+const Bosses := preload("res://mods/core/warband/bosses.gd")
+const Heroes := preload("res://mods/core/warband/heroes.gd")
+const Lessons := preload("res://mods/core/warband/lessons.gd")
 const AT := Vector3(0.0, 0.0, 0.0)
 ## Half of the ground laid flat round AT, metres.
 const FLAT := 48.0
 
-var _mod: ModBase
+var _mod: Warband
 var _p: Player
-## What the player has been dealt, and by which attacks: [run time, attack id or "", amount].
+## What the player has been dealt, and by which attacks: [run time, attack id or "", amount]; and how many shots have hit, which
+## the fire they leave does not count as.
 var _hits: Array = []
+var _shot_hits := 0
 ## Shots of enemies: [run time, slot]; attacks of bosses: [id, telegraph].
 var _shots: Array = []
 var _casts: Array = []
@@ -29,20 +32,24 @@ var _own := {}
 
 
 func _register() -> void:
+	var api := ModApi.new(ModInfo.from_file("res://mods/core/mod.json"))
+	api.enemy({"id": "t_apart", "weight": 0.0, "health": 40.0, "flock": true})
+	api.enemy({"id": "t_apart_boss", "health": 900.0, "speed": 3.0, "warband": false, "items": {},
+		"boss": {"phases": [{"below": 1.0, "attacks": ["treant_slam", "treant_vines"]}]}})
+	# The boss of a mod fights with a head as well.
+	Mods._activate(ModInfo.from_file("res://mods_src/pawnbroker/mod.json"))
 	for def: EnemyDef in Content.enemies.values():
 		_own[def.id] = [def.behavior, def.behavior_apart]
-	var known := Mods.problems.size()
-	Mods._activate(ModInfo.from_file(DIR.path_join("mod.json")))
-	_mod = Mods._instances.back()
-	_check("the mod registers without a problem", Mods.problems.slice(known), [])
+	_mod = Mods._instances.filter(func(m: ModBase) -> bool: return m.api.mod.id == "core")[0]._warband
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = not _director)
 	Hooks.on("damage.before", func(ctx: Dictionary) -> void:
 		if ctx.target.kind == "player":
 			_hits.append([_world.run_time, str(ctx.tags.get("enemy_attack", "")), ctx.amount])
+			_shot_hits += 1 if ctx.tags.has("projectile") else 0
 			ctx.amount = 0.001)
 	Hooks.on("projectile.launch", func(ctx: Dictionary) -> void:
 		if not ctx.by_player and ctx.owner.get("kind", "") == "enemy":
-			_shots.append([_world.run_time, ctx.owner.id, ctx.projectile]), 1000)
+			_shots.append([_world.run_time, ctx.owner.id, ctx.projectile, ctx.velocity.length()]), 1000)
 	Hooks.on("enemy.telegraph", func(ctx: Dictionary) -> void: _casts.append([str(ctx.attack), ctx.telegraph]), 1000)
 
 
@@ -56,6 +63,9 @@ func _run() -> void:
 	_world.director.enabled = false
 	_check_data()
 	_check_off_and_on()
+	_check_crowd()
+	_check_left_out()
+	_check_old_mod()
 	_check_limit()
 	_check_heroes()
 	_check_foresight()
@@ -69,11 +79,18 @@ func _run() -> void:
 	_check_lead()
 	_check_volley()
 	_check_aloft()
+	_check_soaring()
+	_check_dancer()
+	_check_airburst()
+	_check_under_a_soaring_hero()
+	_check_raised_numbers()
+	_check_elites()
 	_check_variations()
 	_check_boss_choice()
 	_check_boss_places()
 	_check_boss_chain()
 	_check_every_boss()
+	_check_boss_of_a_mod()
 	_check_everybody()
 	_finish("warband")
 
@@ -81,11 +98,11 @@ func _run() -> void:
 # --- The modifier -----------------------------------------------------------------
 
 func _check_data() -> void:
-	_check("the modifier is there", Content.modifiers.has("warband"), true)
+	_check("the modifier is there", Content.modifiers.has(MINDLESS), true)
 	for locale: String in ["ru", "en"]:
 		TranslationServer.set_locale(locale)
-		_check("... named and told in %s" % locale, [tr("MODIFIER_WARBAND") != "MODIFIER_WARBAND",
-			tr("MODIFIER_WARBAND_DESC") != "MODIFIER_WARBAND_DESC"], [true, true])
+		_check("... named and told in %s" % locale, [tr("MODIFIER_MINDLESS") != "MODIFIER_MINDLESS",
+			tr("MODIFIER_MINDLESS_DESC") != "MODIFIER_MINDLESS_DESC"], [true, true])
 	TranslationServer.set_locale("ru")
 	for id: String in Bosses.NATURES:
 		_check("%s is a boss of the game" % id, Content.enemies.has(id) and not Content.enemies[id].boss.is_empty(), true)
@@ -103,7 +120,6 @@ func _check_data() -> void:
 		var known: Dictionary = Heroes.KNOWN[hero]
 		var ids: Array = known.answers + known.novas.keys() + known.fields.keys() + ([known.trigger] if known.trigger != "" else [])
 		_check("%s's abilities exist" % hero, ids.filter(func(a: String) -> bool: return not Content.abilities.has(a)), [])
-	_check("the mods are in order", ModCheck.run([]).filter(func(s: String) -> bool: return "warband" in s), [])
 
 
 func _taught() -> Array:
@@ -112,33 +128,69 @@ func _taught() -> Array:
 
 
 func _begin(on: bool) -> void:
-	RunOptions.select({"modifiers": ["warband"] if on else []})
+	RunOptions.select({"modifiers": [] if on else [MINDLESS]})
 	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
 
 
 func _check_off_and_on() -> void:
 	_world.director.max_enemies = 300
 	_begin(false)
-	_check("without the modifier nobody is taught anything", [_taught().size(), _world.director.max_enemies], [0, 300])
+	_check("with the modifier nobody is taught anything", [_taught().size(), _world.director.max_enemies], [0, 300])
 	_begin(true)
 	var still := _world.enemies.defs.filter(func(d: EnemyDef) -> bool: return Kind.new(d).role == Kind.Role.STILL)
-	_check("with it everybody is, and as many are allowed as before", [_taught().size(), _world.director.max_enemies],
+	_check("without it everybody is, and as many are allowed", [_taught().size(), _world.director.max_enemies],
 		[_world.enemies.defs.size() - still.size(), 300])
 	_check("... on the main thread", _taught().filter(func(d: EnemyDef) -> bool: return d.behavior_apart), [])
 	_begin(true)
-	_check("a second run with it changes nothing", [_taught().size(), _world.director.max_enemies],
-		[_world.enemies.defs.size() - still.size(), 300])
+	_check("a second run like it changes nothing", _taught().size(), _world.enemies.defs.size() - still.size())
+	Hooks.emit("mods.reloaded", {"id": "core", "world": _world})
+	_check("... nor does a mod that is read again", _taught().size(), _world.enemies.defs.size() - still.size())
 	_begin(false)
-	_check("the next run without it has all as it was", [_taught().size(), _world.director.max_enemies], [0, 300])
-	# Runs saved while the Warband had a limit of its own, 100: the server's is kept beside it.
-	for one: Array in [["a run saved with the old limit gets the server's back", 100, 300, 300],
-			["... a limit set anew since then stays", 250, 300, 250], ["... and so does one below the old", 20, 20, 20]]:
-		_world.director.max_enemies = one[1]
-		_begin(true)
-		Hooks.emit("run.load", {"world": _world, "data": {"warband": {"most": one[2]}}})
-		_check(one[0], _world.director.max_enemies, one[3])
+	_check("the next run with the modifier has all as it was", _taught().size(), 0)
+
+
+## With the modifier four times as many come, and they flock as the game has it.
+func _check_crowd() -> void:
+	_begin(true)
+	var usual := Dials.of("spawn_rate")
 	_begin(false)
-	_world.director.max_enemies = 300
+	_check("the modifier brings four times as many", is_equal_approx(Dials.of("spawn_rate"), usual * 4.0), true)
+	for on: bool in [true, false]:
+		_fresh("navij", on)
+		_line("spider", 12, 20.0)
+		_ticks(70)
+		_check("twelve spiders are %s" % ("a squad, no flock" if on else "a flock, no squad"),
+			[_world.enemies.mind.swarms.is_empty(), _squad() != null], [on, on])
+
+
+## A definition may say no, or name a flock or tactics: it keeps to its own ways in every run.
+func _check_left_out() -> void:
+	_fresh("navij")
+	_check("one that names a flock of its own is taught nothing", Content.enemies.t_apart.behavior.is_valid(), false)
+	_check("... every enemy of the game is", Content.enemies.values().filter(func(d: EnemyDef) -> bool:
+		return d.mod_id == "core" and not d.warband and not d.id.begins_with("t_")), [])
+	_line("t_apart", 12, 20.0)
+	_line("spider", 4, 24.0)
+	_ticks(70)
+	var e := _world.enemies
+	var members: Array = []
+	for squad: Squad in _mod.mind.squads:
+		members.append_array(squad.members.keys().map(func(i: int) -> String: return e.def_of(i).id))
+	_check("... it flocks, and no squad counts on it", [e.mind.swarms.is_empty(), members.has("t_apart"), members.has("spider")],
+		[false, false, true])
+	var used := _fight("t_apart_boss", "navij", 12.0, 30.0)
+	_check("a boss that says no still uses the attacks of its phase (%s)" % used, used.is_empty(), false)
+
+
+## The mod this once was would teach everybody a second time.
+func _check_old_mod() -> void:
+	var core := ModInfo.from_file("res://mods/core/mod.json")
+	var old := ModInfo.new()
+	old.id = "warband"
+	old.version = "1.3.1"
+	old.side = "both"
+	_check("the old mod Warband is refused", ModRequirements.problems([core, old], {"core": core, "warband": old}),
+		{"warband": ["MODS_CONFLICT", "core", core.version]})
 
 
 ## The match's own limit is the only one, whatever it is.
@@ -202,8 +254,9 @@ func _check_variations() -> void:
 				var now: String = (Content.items[other] as ItemDef).ability
 				_check("%s with %s has it, and is not open while it is ready" % [hero, other],
 					[_foe().carried(id), _foe().ready_in(id) <= 0.35, _foe().open], [now, true, false])
-				_p.ability_state[now][0] = 0
-				_p.ability_state[now][1] = 9.0
+				for answer: String in _foe().profile.answers:
+					_p.ability_state[_foe().carried(answer)][0] = 0
+					_p.ability_state[_foe().carried(answer)][1] = 9.0
 				_ticks(1)
 				_check("... and is open while it is away", _foe().open, true)
 	_fresh("ruda")
@@ -256,7 +309,10 @@ func _check_open() -> void:
 	_p.ability_state.spear_throw[0] = 0
 	_p.ability_state.spear_throw[1] = 9.0
 	_ticks(12)
-	_check("a hero without his spear is open", _foe().open, true)
+	_check("a hero without his spear still has his lightning", _foe().open, false)
+	_p.mana = 0.0
+	_ticks(12)
+	_check("... and is open once there is no mana for it", _foe().open, true)
 	_check("... and rushed at once", _squad().strikes(), true)
 
 
@@ -352,7 +408,7 @@ func _check_sorts() -> void:
 	_check("... and the most shields where they stop something (%.2f; %.2f, %.2f)" % [share.ruda[front], share.navij[front],
 		share.hex[front]], share.navij[front] > share.ruda[front] * 1.5 and share.hex[front] > share.ruda[front] * 1.5, true)
 	_begin(false)
-	_check("... and the usual ones without the modifier", _mod._fauna, Fauna.of(""))
+	_check("... and the usual ones with the modifier", _mod._fauna, Fauna.of(""))
 
 
 func _check_lessons() -> void:
@@ -394,7 +450,8 @@ func _check_dodge() -> void:
 			# It runs straight at a hero who is open.
 			_ticks(20, func(_n: int) -> void:
 				_p.ability_state.spear_throw[0] = 0
-				_p.ability_state.spear_throw[1] = 9.0)
+				_p.ability_state.spear_throw[1] = 9.0
+				_p.mana = 0.0)
 			var e := _world.enemies
 			var from := _p.position + Vector3(0.0, 1.4, 0.0)
 			var at := e.center_of(i)
@@ -407,7 +464,7 @@ func _check_dodge() -> void:
 			var was := e.hp[i]
 			_ticks(24)
 			hit[with] += 1 if e.alive[i] == 0 or e.hp[i] < was else 0
-	_check("led shots from 20 m that hit a spider: %d of 60, %d without the mod" % [hit[1], hit[0]],
+	_check("led shots from 20 m that hit a spider: %d of 60, %d with the modifier" % [hit[1], hit[0]],
 		hit[1] <= hit[0] * 0.75 and hit[1] >= 10, true)
 
 
@@ -417,16 +474,21 @@ func _check_lead() -> void:
 		_fresh("navij", with == 1)
 		_line("wisp", 6, 18.0)
 		_ticks(60)
-		_hits.clear()
+		_shot_hits = 0
 		_shots.clear()
 		# Round in a wide circle at a run.
 		_ticks(900, func(n: int) -> void:
 			var a := n * DT * 6.5 / 9.0
 			_p.position = Vector3(sin(a), 0.0, cos(a) - 1.0) * 9.0)
-		hits[with] = 100.0 * _hits.size() / maxi(_shots.size(), 1)
-		print("      with %d: %d shots, %d hits" % [with, _shots.size(), _hits.size()])
-	_check("wisps hit a runner with %d%% of their shots, %d%% without the mod" % [hits[1], hits[0]],
+		hits[with] = 100.0 * _shot_hits / maxi(_shots.size(), 1)
+	_check("... whose shots fly as fast as the game's own", _too_fast(), 0)
+	_check("wisps hit a runner with %d%% of their shots, %d%% with the modifier" % [hits[1], hits[0]],
 		hits[1] >= hits[0] * 1.5 and hits[1] >= 15, true)
+
+
+## Of the shots fired since the list was emptied, those faster than their projectile is.
+func _too_fast() -> int:
+	return _shots.filter(func(s: Array) -> bool: return s[3] > (Content.projectiles[s[2]] as ProjectileDef).speed * 1.01).size()
 
 
 func _check_volley() -> void:
@@ -456,6 +518,158 @@ func _check_aloft() -> void:
 	_check("a hero overhead with her fire ready is not stood under (%.1f m)" % least, least > 8.0, true)
 
 
+## High up she is out of everybody's reach: nobody stays in hers, nobody loses her, and those who shoot go on.
+func _check_soaring() -> void:
+	_fresh("ruda")
+	var reach: float = Content.abilities.artery.reach
+	for id: String in ["spider", "golem", "army_bulwark", "wisp"]:
+		_line(id, 3, 12.0)
+	var s := {"in": 0, "all": 0, "far": 0.0}
+	var there := Vector3(0.0, 20.0, 0.0)
+	_ticks(400, func(_n: int) -> void: _p.position = there)
+	_shots.clear()
+	_ticks(300, func(_n: int) -> void:
+		_p.position = there
+		_count_near(s, reach))
+	_check("a hero 20 m up reaches nobody of the warband (%d of %d)" % [s.in, s.all], s.all > 0 and s.in == 0, true)
+	_check("... is shot at all the same (%d shots in 10 s)" % _shots.size(), _shots.size() >= 8, true)
+	_check("... no faster than anybody else", _too_fast(), 0)
+	# She flies off: they come after her.
+	_ticks(600, func(n: int) -> void: _p.position = there + Vector3(0.0, 0.0, -minf(n * DT * 4.0, 30.0)))
+	_count_near(s, reach)
+	_check("... and is followed as she flies on (the farthest %.0f m off)" % s.far, s.far < reach + 8.0, true)
+	_ticks(300, func(_n: int) -> void:
+		_p.position = there + Vector3(0.0, 0.0, -30.0)
+		_p.mana = 0.0)
+	_check("... and without mana everybody comes nearer (%.0f m)" % _nearest_flat(), _nearest_flat() < 16.0, true)
+
+
+func _count_near(s: Dictionary, reach: float) -> void:
+	var e := _world.enemies
+	s.far = 0.0
+	for i in e.size:
+		if e.alive[i] == 1:
+			s.all += 1
+			s.in += 1 if e.center_of(i).distance_to(_p.eye()) < reach else 0
+			s.far = maxf(s.far, Vector2(e.pos[i].x - _p.position.x, e.pos[i].z - _p.position.z).length())
+
+
+func _nearest_flat() -> float:
+	var out := INF
+	for i in _world.enemies.size:
+		if _world.enemies.alive[i] == 1:
+			var off := _world.enemies.pos[i] - _p.position
+			out = minf(out, Vector2(off.x, off.z).length())
+	return out
+
+
+## One who changes direction all the time, as a player does, high up in the air. The game's own wisps rise to her and fire from
+## close by; those of the warband stay out of her reach, and hit her less often for that, but do.
+func _check_dancer() -> void:
+	var hits := [0, 0]
+	var reached := [0, 0]
+	var looked := [0, 0]
+	for with: int in [0, 1]:
+		for seed_of: int in [5, 6, 7, 8]:
+			_fresh("ruda", with == 1)
+			_line("wisp", 7, 18.0)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_of
+			var s := {"left": 0.0, "want": Vector3.ZERO, "v": Vector3.ZERO, "p": Vector3(0.0, 18.0, 0.0)}
+			_ticks(1200, func(n: int) -> void:
+				if n == 300:
+					_shot_hits = 0
+				s.left -= DT
+				if s.left <= 0.0:
+					s.left = rng.randf_range(0.35, 1.1)
+					var home := Vector3(-s.p.x, 0.0, -s.p.z) * 0.06
+					s.want = (Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU) + home).normalized() * 6.3
+					s.want.y = rng.randf_range(-4.0, 4.0)
+				s.v = (s.v as Vector3).move_toward(s.want, 30.0 * DT)
+				s.p += s.v * DT
+				s.p.y = clampf(s.p.y, 16.0, 21.0)
+				_p.position = s.p
+				if n >= 300 and n % 15 == 0:
+					for i in _world.enemies.size:
+						if _world.enemies.alive[i] == 1:
+							looked[with] += 1
+							reached[with] += 1 if _world.enemies.center_of(i).distance_to(_p.eye()) < 30.0 else 0)
+			hits[with] += _shot_hits
+	_check("seven wisps hit one who dances 18 m up %d times in 2 minutes, %d with the modifier" % [hits[1], hits[0]],
+		hits[1] >= 8, true)
+	var share := func(with: int) -> int: return 100 * reached[with] / looked[with]
+	_check("... with %d%% of them in her reach, %d%% with the modifier" % [share.call(1), share.call(0)],
+		share.call(1) <= 15 and share.call(0) >= 80, true)
+
+
+## A boulder that misses a hero in the air bursts beside them, though there is nothing there to burst on.
+func _check_airburst() -> void:
+	_fresh("ruda")
+	_ticks(10, func(_n: int) -> void: _p.position = Vector3(0.0, 6.0, 0.0))
+	_line("golem", 4, 14.0)
+	var high := [0, 0]
+	var ended := func(ctx: Dictionary) -> void:
+		if ctx.target.kind == "none":
+			high[0 if ctx.position.y > 3.0 else 1] += 1
+	Hooks.on("projectile.end", ended)
+	_ticks(900, func(n: int) -> void:
+		var a := n * DT * 6.0 / 5.0
+		_p.position = Vector3(sin(a) * 5.0, 6.0, cos(a) * 5.0))
+	Hooks.off("projectile.end", ended)
+	_check("boulders that miss a hero 6 m up burst in the air (%d, %d on the ground)" % high, high[0] >= 3 and high[0] > high[1], true)
+
+
+## What strikes the ground far below a hero who soars is not even begun.
+func _check_under_a_soaring_hero() -> void:
+	var begun := {}
+	for high: float in [0.0, 20.0]:
+		_fresh("ruda")
+		_line("spider", 1, 12.0)
+		_ticks(10, func(_n: int) -> void: _p.position = Vector3(0.0, high, 0.0))
+		var def: EnemyAttackDef = Content.enemy_attacks["elite_blink"]
+		begun[high] = _world.enemy_attacks.cast(def, 0, Vector3(1.0, 0.0, 0.0))
+	_check("an elite blinks under a hero on the ground, not under one 20 m up", begun, {0.0: true, 20.0: false})
+
+
+## Levels raise the numbers of an ability one by one: the warband goes by the one it asks for.
+func _check_raised_numbers() -> void:
+	var far := {}
+	for stat: String in ["", "damage", "radius"]:
+		_fresh("ruda")
+		if stat != "":
+			_p.items.ruda_fire = 4
+			_p.raised.ruda_fire = {stat: 3}
+		_ticks(2)
+		far[stat] = _foe().nova
+	_check("a fire raised in damage is deadly no farther, one raised in radius is (%s)" % far,
+		far.damage == far[""] and far.radius > far[""] + 5.0, true)
+
+
+## Elites are big: they do not skip aside, the others hide behind them, and the hurt go to the one who mends.
+func _check_elites() -> void:
+	_check("the item of the mending elite exists", Content.items.has(Squad.MENDS), true)
+	_fresh("navij")
+	var big := _world.enemies.spawn("spider", Vector3(0.0, 0.0, 14.0), {}, 1.0, "mending")
+	var hurt := _world.enemies.spawn("spider", Vector3(6.0, 0.0, 22.0), {}, 1.0)
+	_line("spider", 4, 15.0)
+	_ticks(12)
+	_check("an elite spider is broad enough to hide behind (%.2f m)" % _world.enemies.radius_of(big), _squad().covers, [big])
+	_check("... and known to mend", _squad().mender, big)
+	var kind := Kind.new(_world.enemies.def_of(big))
+	var seen := 0
+	for k in 40:
+		seen += 1 if _mod.mind.threats._sees(big, kind, {}) else 0
+	_check("... and does not skip aside", seen, 0)
+	# It stands where it is; one that is hurt runs to it, with nobody in its way.
+	_world.enemies.rooted[big] = 100.0
+	_world.enemies.pos[hurt] = Vector3(6.0, 0.0, 22.0)
+	_world.enemies.hp[hurt] = _world.enemies.max_hp[hurt] * 0.2
+	var from := _world.enemies.pos[hurt].distance_to(_world.enemies.pos[big])
+	_ticks(90, func(_n: int) -> void: _world.enemies.hp[hurt] = _world.enemies.max_hp[hurt] * 0.2)
+	var to := _world.enemies.pos[hurt].distance_to(_world.enemies.pos[big])
+	_check("... and who is hurt goes to it (%.1f m, then %.1f m)" % [from, to], to < 4.5 and to < from, true)
+
+
 # --- Bosses ----------------------------------------------------------------------------
 
 func _check_boss_choice() -> void:
@@ -481,8 +695,8 @@ func _check_boss_places() -> void:
 		for with: int in [0, 1]:
 			var heard := _hits_in_fight(id, with == 1)
 			hits[with] = heard
-		_check("%s hits a hero who runs in circles %d times in a minute, %d without the mod" % [id, hits[1], hits[0]],
-			# Since API 1.31 the game's own bosses lead their blows too: the mod's need not hit more, only as well.
+		_check("%s hits a hero who runs in circles %d times in a minute, %d with the modifier" % [id, hits[1], hits[0]],
+			# Without their heads bosses lead their blows too (BossMind): these need not hit more, only as well.
 			hits[1] >= hits[0] * 0.8, true)
 
 
@@ -498,20 +712,43 @@ func _check_boss_chain() -> void:
 		asked[0] += 1
 		for a: String in ctx.scores:
 			ctx.scores[a] = 1.0 if a == "guardian_hammer" else 0.0
-	Hooks.on("warband.boss", on_boss)
+	Hooks.on("boss.choose", on_boss)
 	var only := _fight("guardian", "navij", 5.0, 12.0)
 	_check("a mod may choose for it (%s)" % only, asked[0] > 0 and only.has("guardian_hammer"), true)
-	Hooks.off("warband.boss", on_boss)
+	Hooks.off("boss.choose", on_boss)
 
 
 ## Every boss of the game, in every phase, against every hero, without a script error or a boss that does nothing.
 func _check_every_boss() -> void:
-	for id: String in BossFight.bosses("") + BossFight.bosses("ashen_coast") + BossFight.bosses("native_city"):
+	var bosses := _world.enemies.defs.filter(func(d: EnemyDef) -> bool: return not d.boss.is_empty() and d.warband and d.id != "pawnbroker")
+	for id: String in bosses.map(func(d: EnemyDef) -> String: return d.id):
+		var def: EnemyDef = Content.enemies[id]
+		var has := {}
+		for phase: Dictionary in def.boss.get("phases", []):
+			for attack: String in phase.get("attacks", []):
+				has[attack] = true
+		# A mini-boss has few, and one of them may be for whoever comes close.
+		var least := mini(2 if def.is_mini() else 3, has.size())
 		for hero: String in ["navij", "hex", "ruda"]:
 			var all := {}
 			for health: float in [1.0, 0.6, 0.25]:
 				all.merge(_fight(id, hero, 9.0, 10.0, 0.0, health))
-			_check("%s against %s (%s)" % [id, hero, ", ".join(all.keys())], all.size() >= 3, true)
+			_check("%s against %s (%s)" % [id, hero, ", ".join(all.keys())], all.size() >= least, true)
+
+
+## The boss of a mod chooses among its own attacks: kept 20 m off, the Pawnbroker draws her curves and throws her coins as well.
+func _check_boss_of_a_mod() -> void:
+	_fresh("navij")
+	var slot := _boss("pawnbroker", 20.0, 1.0)
+	_casts.clear()
+	_ticks(roundi(60.0 / DT), func(_n: int) -> void:
+		_world.enemies.pos[slot] = Vector3(0.0, 0.0, 20.0)
+		_world.enemies.hp[slot] = _world.enemies.max_hp[slot])
+	var used := {}
+	for c: Array in _casts:
+		used[c[0]] = int(used.get(c[0], 0)) + 1
+	_check("the Pawnbroker chooses among all she has (%s)" % used, used.has_all(["pawn_lunge", "pawn_sine", "pawn_cosine", "pawn_coins",
+		"pawn_audit"]), true)
 
 
 ## Every enemy there is at once, a boss among them, against two heroes, one of whom falls and is brought back.
@@ -590,7 +827,7 @@ func _boss(id: String, far: float, health: float) -> int:
 
 # --- The stage -----------------------------------------------------------------------------
 
-## Nobody but one hero, in a run with the modifier or without it.
+## Nobody but one hero, in a run where enemies think or in one where they do not.
 func _fresh(hero: String, on: bool = true) -> void:
 	_world.boss_fight.reset()
 	_world.enemy_attacks.clear()
@@ -623,7 +860,7 @@ func _foe() -> RefCounted:
 
 
 func _squad() -> RefCounted:
-	return _mod.mind.squads[0] if not _mod.mind.squads.is_empty() else null
+	return _mod.mind.squads[0] if _mod.mind != null and not _mod.mind.squads.is_empty() else null
 
 
 func _line(id: String, count: int, far: float) -> void:

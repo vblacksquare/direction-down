@@ -214,6 +214,7 @@ func _place(one: Array) -> void:
 	_elite = one[1]
 	_placing = true
 	var slot := world.director.put(def.id, at)
+	of_the_crowd(world, slot)
 	_placing = false
 	if slot < 0:
 		money += float(one[5])
@@ -241,3 +242,9 @@ func _clear(p: Vector3) -> bool:
 		if Vector2(to.x, to.z).length() < least:
 			return false
 	return true
+
+## One the budget bought is of the crowd, as those the game's own waves send: its kill pays by the size of the crowd
+## (mod API 1.32; older games pay the same for everybody).
+static func of_the_crowd(world: World, slot: int) -> void:
+	if slot >= 0 and "paced" in world.enemies:
+		world.enemies.get("paced")[slot] = true

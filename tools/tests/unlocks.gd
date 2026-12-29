@@ -253,7 +253,8 @@ func _check_heroes() -> void:
 				func(a: String) -> bool: return a != "mortar_shot"), int(p.ability_state.wall_leap[2])], [true, 2])
 		else:
 			_check("... the same spells, no hoard, less health", [p.ability_state.keys(), p.items.has("ruda_hoard"),
-				health - float(p.stats.max_health)], [usual, false, 30.0])
+				health - float(p.stats.max_health)], [usual, false,
+				-float((Content.items.vow_blood as ItemDef).stats.max_health)])
 	_world.unlocks.set_claim(1, {})
 	_world.set_character(p, "navij")
 

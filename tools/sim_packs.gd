@@ -12,7 +12,7 @@ extends Node
 ## --all adds the table of single cards (a few minutes); --why prints what dealt the damage in four heavy fights.
 
 const DT := 1.0 / 60.0
-const ALL_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"]
+const ALL_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "chancery", "sideshow", "clockwork"]
 const SECONDS := 30.0
 const SEEDS := [11, 12, 13, 14, 15, 16, 17, 18]
 const CHARACTERS := ["navij", "cyborg", "archer"]
@@ -183,7 +183,7 @@ func _fight(character: String, minute: int, items: Dictionary, seed_value: int) 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var difficulty := 1.0 + minute * 0.15
-	var hp_mult := 1.0 + (difficulty - 1.0) * 0.4
+	var hp_mult := Dials.enemy_health_growth(difficulty)
 	var crowd := 8 + minute / 2
 	var attack := CADENCE[PRIMARY[character]] as float * 0.5
 	var beam := 0.0

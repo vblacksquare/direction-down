@@ -65,6 +65,8 @@ const WATER_SHADER := preload("res://src/client/water.gdshader")
 ## in craters, on the target site and under props). The scatter reads these.
 var colors := PackedColorArray()
 var grass := PackedFloat32Array()
+## 1 where a prop stands on the sample, on whatever ground; `grass` is 0 there.
+var covered := PackedByteArray()
 ## Scorch of every sample (0..1) from the craters, and how close it is to wet ground (1 in the water, down to 0
 ## SHORE metres away): mud and sand.
 var scorch := PackedFloat32Array()
@@ -144,6 +146,15 @@ func build(layout: LevelGenerator.Layout, sites: Array[Vector3] = [], rest: Call
 		_add_chunk(idx)
 		await _take_rest()
 	_chunks.clear()
+	if layout.has_vault():
+		Perf.step("terrain: vault")
+		_chunks.resize(_chunks_per_side * _chunks_per_side)
+		await _run_parallel(_build_vault_arrays, _chunks.size())
+		Perf.step("terrain: vault meshes")
+		for idx in _chunks.size():
+			_add_chunk(idx, true)
+			await _take_rest()
+		_chunks.clear()
 	await _run_parallel(_water_arrays, 1)
 	Perf.step("terrain: water mesh")
 	_add_water()
@@ -400,7 +411,8 @@ func _colour_row(j: int) -> void:
 			density = 0.0
 		var grass_w := clampf(1.0 - moss - straw - mud - sand - ash - relic, 0.0, 1.0)
 		var o := i * 4
-		var lift := clampf(_relief_tone(i, j, x, z, near) + WAY_LIGHT * way, -1.0, 1.0)
+		var own := _layout.tones[k] if k < _layout.tones.size() else 0.0
+		var lift := clampf(_relief_tone(i, j, x, z, near) + WAY_LIGHT * way + own, -1.0, 1.0)
 		out_b[o + 3] = roundi((lift * 0.5 + 0.5) * 255.0)
 		out_a[o] = roundi(grass_w * 255.0)
 		out_a[o + 1] = roundi(moss * 255.0)
@@ -416,6 +428,9 @@ func _colour_row(j: int) -> void:
 			v *= 1.0 - 0.3 * near
 			c = Color(v * (1.0 + warm) / 1.5, v / 1.5, v * (1.0 - warm) / 1.5)
 		out_c[i] = c
+		# Nothing grows against the rock of a vault.
+		if not _layout.vault.is_empty() and _layout.vault[k] - h < 2.0:
+			density = 0.0
 		out_g[i] = clampf(density, 0.0, 1.0) * GroundColors.grass_amount
 		out_n[i] = Vector3(-gx, 1.0, -gz).normalized()
 	_rows[j] = [out_c, out_g, out_n, out_a, out_b]
@@ -448,9 +463,15 @@ func _mean_round(i: int, j: int, r: int) -> float:
 	return (sum + t[up + dw] + t[up + de] + t[down + dw] + t[down + de]) * 0.125
 
 
-## Props are solid: no grass inside their footprint.
+## Props are solid: no grass inside their footprint. Nor where the planet's shape says the ground is bare (LevelGenerator.BARE).
 func _clear_under_props() -> void:
 	var half := _layout.outer_half()
+	var bare: PackedByteArray = _layout.get_meta(LevelGenerator.BARE, PackedByteArray())
+	for k in mini(bare.size(), grass.size()):
+		if bare[k] != 0:
+			grass[k] = 0.0
+	covered.resize(0)
+	covered.resize(_n * _n)
 	for b: Array in _layout.boxes:
 		var i0 := maxi(floori(b[0] - b[3] * 0.5 + 0.2 + half), 0)
 		var i1 := mini(ceili(b[0] + b[3] * 0.5 - 0.2 + half), _n - 1)
@@ -459,6 +480,7 @@ func _clear_under_props() -> void:
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
 				grass[j * _n + i] = 0.0
+				covered[j * _n + i] = 1
 
 
 # --- Meshes ----------------------------------------------------------------------------
@@ -488,6 +510,7 @@ func _build_chunk_arrays(idx: int) -> void:
 			cols[v] = colors[k]
 	var indices := PackedInt32Array()
 	indices.resize(w * d * 6)
+	var v := _layout.vault
 	var f := 0
 	for j in d:
 		for i in w:
@@ -495,20 +518,87 @@ func _build_chunk_arrays(idx: int) -> void:
 			var b := a + 1
 			var c := a + cols_n
 			var e := c + 1
-			indices[f] = a
-			indices[f + 1] = b
-			indices[f + 2] = e
-			indices[f + 3] = a
-			indices[f + 4] = e
-			indices[f + 5] = c
-			f += 6
+			var k := (gz0 + j) * n + gx0 + i
+			var across := not v.is_empty() and LevelTerrain.saws(t, k, n)
+			# Ground deep in the rock of the vault is not drawn.
+			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + (n if across else n + 1)):
+				indices[f] = a
+				indices[f + 1] = b
+				indices[f + 2] = c if across else e
+				f += 3
+			if v.is_empty() or not LevelTerrain.buried(t, v, k + (1 if across else 0), k + n + 1, k + n):
+				indices[f] = b if across else a
+				indices[f + 1] = e
+				indices[f + 2] = c
+				f += 3
+	indices.resize(f)
 	_chunks[idx] = [verts, normals, cols, indices]
 
 
-func _add_chunk(idx: int) -> void:
+## The arrays of one chunk of the vault (Layout.vault), as of the ground, seen from below. Worker thread.
+func _build_vault_arrays(idx: int) -> void:
+	var n := _n
+	var gx0 := (idx % _chunks_per_side) * CHUNK
+	var gz0 := (idx / _chunks_per_side) * CHUNK
+	var w := mini(CHUNK, n - 1 - gx0)
+	var d := mini(CHUNK, n - 1 - gz0)
+	var t := _layout.terrain
+	var v := _layout.vault
+	var cols_n := w + 1
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var cols := PackedColorArray()
+	verts.resize(cols_n * (d + 1))
+	normals.resize(cols_n * (d + 1))
+	cols.resize(cols_n * (d + 1))
+	for j in d + 1:
+		for i in w + 1:
+			var x := gx0 + i
+			var z := gz0 + j
+			var k := z * n + x
+			var at := j * cols_n + i
+			var h := v[k]
+			verts[at] = Vector3(i, h if h < INF else 0.0, j)
+			var west := v[z * n + maxi(x - 1, 0)]
+			var east := v[z * n + mini(x + 1, n - 1)]
+			var north := v[maxi(z - 1, 0) * n + x]
+			var south := v[mini(z + 1, n - 1) * n + x]
+			var gx := (east - west) * 0.5 if west + east < INF else 0.0
+			var gz := (south - north) * 0.5 if north + south < INF else 0.0
+			normals[at] = Vector3(gx, -1.0, gz).normalized() if h < INF else Vector3.DOWN
+			# The same near-neutral tone as the ground's, a little uneven; without textures, the colour of the rock.
+			var tone := 0.9 + 0.2 * LevelNoise.value(-_layout.outer_half() + x * 0.31, -_layout.outer_half() + z * 0.31, SEED_FINE)
+			var c := ROCK.lerp(ROCK_DARK, 0.5)
+			cols[at] = Color(tone / 1.5, tone / 1.5, tone / 1.5) if _textured else Color(c.r * tone, c.g * tone, c.b * tone)
+	var indices := PackedInt32Array()
+	for j in d:
+		for i in w:
+			var a := j * cols_n + i
+			var b := a + 1
+			var c := a + cols_n
+			var e := c + 1
+			var k := (gz0 + j) * n + gx0 + i
+			var across := v[k] + v[k + 1] + v[k + n] + v[k + n + 1] < INF and LevelTerrain.saws(v, k, n)
+			var third := n if across else n + 1
+			if v[k] + v[k + 1] + v[k + third] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + third):
+				indices.append(a)
+				indices.append(c if across else e)
+				indices.append(b)
+			var first := 1 if across else 0
+			if v[k + first] + v[k + n + 1] + v[k + n] < INF \
+					and not LevelTerrain.buried(t, v, k + first, k + n + 1, k + n):
+				indices.append(b if across else a)
+				indices.append(c)
+				indices.append(e)
+	_chunks[idx] = [verts, normals, cols, indices]
+
+
+func _add_chunk(idx: int, vault: bool = false) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	var data: Array = _chunks[idx]
+	if (data[3] as PackedInt32Array).is_empty():
+		return
 	arrays[Mesh.ARRAY_VERTEX] = data[0]
 	arrays[Mesh.ARRAY_NORMAL] = data[1]
 	arrays[Mesh.ARRAY_COLOR] = data[2]
@@ -518,7 +608,8 @@ func _add_chunk(idx: int) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = _terrain_mat()
-	mi.layers = 1 | DECAL_LAYER
+	# Marks on the ground (decals) do not go onto the vault.
+	mi.layers = 1 if vault else 1 | DECAL_LAYER
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var half := _layout.outer_half()
 	mi.position = Vector3(-half + (idx % _chunks_per_side) * CHUNK, 0.0, -half + (idx / _chunks_per_side) * CHUNK)

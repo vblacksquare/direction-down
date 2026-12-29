@@ -47,7 +47,7 @@ func _run() -> void:
 	_lobby.start_requested.connect(_enter)
 	Net.args["character"] = "navij"
 	_port = Net.find_free_port()
-	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--seed=1", "--quit-after-sec=60"])
+	_spawn(["--server", "--local", "--no-lobby", "--port=%d" % _port, "--seed=1", "--start-planet=", "--quit-after-sec=60"])
 	var connected: bool = await _connect()
 	_check("connected", connected, true)
 	if connected:

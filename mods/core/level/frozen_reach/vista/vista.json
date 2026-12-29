@@ -1,0 +1,85 @@
+{
+  "models": [
+    {
+      "file": "tower_held.glb",
+      "min_distance": 1100,
+      "max_distance": 2600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "wave_great.glb",
+      "min_distance": 1100,
+      "max_distance": 2400,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "glacier_a.glb",
+      "min_distance": 800,
+      "max_distance": 2000,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "glacier_b.glb",
+      "min_distance": 640,
+      "max_distance": 1300,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "needles_a.glb",
+      "min_distance": 700,
+      "max_distance": 2200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "range_black.glb",
+      "min_distance": 2000,
+      "max_distance": 4200,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "berg_great.glb",
+      "min_distance": 900,
+      "max_distance": 2200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "ring_far.glb",
+      "min_distance": 1300,
+      "max_distance": 2800,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "horn_black.glb",
+      "min_distance": 1500,
+      "max_distance": 3400,
+      "count": [
+        1,
+        2
+      ]
+    }
+  ]
+}

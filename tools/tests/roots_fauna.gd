@@ -66,7 +66,7 @@ func _check_registry() -> void:
 			def != null and ResourceLoader.exists(def.model), tr("ENEMY_" + id.to_upper()) != "ENEMY_" + id.to_upper(),
 			tr("ENEMY_%s_LORE" % id.to_upper()) != "ENEMY_%s_LORE" % id.to_upper()], [true, true, true, true])
 	_check("both live on their planet and nowhere by their own weight", [Fauna.of(ID).get("roots_shaggy", 0.0) > 0.0,
-		Fauna.of(ID).get("roots_imp", 0.0) > 0.0, Fauna.of("").has("roots_imp"), Content.enemies["roots_imp"].weight],
+		Fauna.of(ID).get("roots_imp", 0.0) > 0.0, Fauna.of("ashen_coast").has("roots_imp"), Content.enemies["roots_imp"].weight],
 		[true, true, false, 0.0])
 	_check("the hold and the captions have names", ["EFFECT_ROOTS_HELD_NAME", "CAPTION_ROOTS_SWING",
 		"CAPTION_ROOTS_CREAK", "CAPTION_ROOTS_HISS"].filter(func(k: String) -> bool: return tr(k) == k), [])

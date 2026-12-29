@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/spare_round.gd
 
+const Hex := preload("res://mods/core/hex.gd")
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const HEALTH := 100000.0
@@ -58,18 +59,18 @@ func _check_repeat() -> void:
 	_give(p, 1)
 	var target := _enemy(p, 10.0)
 	_tick(p, ["twin_guns"])
-	_check("the first shot is at once", _lost(target), 9.0)
+	_check("the first shot is at once", _lost(target), 5.0)
 	_run(p, 0.12)
-	_check("the second follows before the next could, weaker", is_equal_approx(_lost(target), 12.6), true)
+	_check("the second follows before the next could, weaker", is_equal_approx(_lost(target), 7.0), true)
 	_check("the others see both", _world.events.filter(func(e: Array) -> bool: return e[0] == "shot").size(), 2)
 	var procs := []
-	var count := func(ctx: Dictionary) -> void: procs.append([snappedf(ctx.proc, 0.01), ctx.attacker])
+	var count := func(ctx: Dictionary) -> void: procs.append([snappedf(ctx.proc, 0.001), ctx.attacker])
 	Hooks.on("damage.after", count)
 	_run(p, 0.2)
 	_tick(p, ["twin_guns"])
 	_run(p, 0.12)
 	Hooks.off("damage.after", count)
-	_check("its hit sets off less, and is its owner's like any other", procs, [[1.0, _ref(p)], [0.4, _ref(p)]])
+	_check("its hit sets off less, and is its owner's like any other", procs, [[snappedf(Hex.GUN_PROC, 0.001), _ref(p)], [snappedf(Hex.GUN_PROC * 0.4, 0.001), _ref(p)]])
 	_tick(p, ["rail_shot"])
 	_world.events.clear()
 	_run(p, 1.0)
@@ -80,7 +81,7 @@ func _check_repeat() -> void:
 	_tick(p, ["twin_guns"])
 	Effects.apply(_world, {"kind": "none", "id": 0}, _ref(p), "stun", 1.0)
 	_run(p, 0.12)
-	_check("a stunned hand does not go on", snappedf(_lost(target) - before, 0.1), 9.0)
+	_check("a stunned hand does not go on", snappedf(_lost(target) - before, 0.1), 5.0)
 
 
 ## What a spell throws (the mage's orb is one) carries the share with it.
@@ -108,7 +109,7 @@ func _check_limits() -> void:
 func _check_texts() -> void:
 	var def: ItemDef = Content.items.spare_round
 	_check("the short text has the numbers", Describe.short(def, 1),
-		"Ещё одно копьё, а у остальных повторный выстрел на 40% урона.\nЗаряды основной атаки +1")
+		"Ещё одно копьё, а у остальных повторный выстрел на 40% урона.\nЗаряды основной атаки +1 · Регенерация маны +0.3/с")
 	_check("the spear's tip counts it", "Обойма 3" in Describe.ability_stats(Content.abilities.spear_throw, 1, 1.0, 2), true)
 	_check("the guns' tip tells of it", "Повторные выстрелы: 2 по 40% урона"
 		in Describe.ability_stats(Content.abilities.twin_guns, 1, 1.0, 2), true)

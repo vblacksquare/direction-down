@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/run_save.gd
 
+const DRAWN_START := true
 const NOBODY := {"kind": "none", "id": 0}
 
 var _world: World
@@ -97,7 +98,7 @@ func _check_saving_and_going_on() -> void:
 		[int(save.players.Anna.items.get("dead_star_shard", 0)), Array(save.players.Anna.star_offer), offered.size(),
 		int(save.players.Boris.owed.get("dead_star_shard", 0))], [1, Array(offered), 3, 1])
 	_check("saved on arriving: the second planet", [save.level.stage, save.level.cleared, save.level.planet],
-		[1, 1, "ashen_coast"])
+		[1, 1, Journey.planet_at(1, _world.run_seed)])
 	_check("... with those who are away and the fallen", [save.players.keys(), save.players.Clara.alive,
 		save.players.Boris.hp], [["Anna", "Clara", "Boris"], false, 41.0])
 	_check("... what a mod keeps, and nothing of one that hands over an object", [save.mod_data.has("test_mod"),
@@ -192,7 +193,7 @@ func _check_saving_and_going_on() -> void:
 		third.players.Boris.hp, third.players.Boris["items"]], [2, true, 41.0, save.players.Boris["items"]])
 	var text := RunSave.summary(third)
 	_check("the menu's words name the stage, the planet, the difficulty and the players", ["Этап 3" in text,
-		"Последний Город" in text, "Anna" in text and "Boris" in text, RunOptions.text_of(third.level.options) in text],
+		PlanetDef.title_of(Content.planets.get(Journey.planet_at(2, _world.run_seed))) in text, "Anna" in text and "Boris" in text, RunOptions.text_of(third.level.options) in text],
 		[true, true, true, true])
 
 	# The run ends: nothing to go back to.
@@ -250,7 +251,7 @@ func _check_files() -> void:
 		_store(_path, junk)
 		_check("junk is broken (%s)" % junk.left(12), RunSave.load_file(_path).error, "broken")
 	var next := good.duplicate(true)
-	next.version = 2
+	next.version = RunSave.VERSION + 1
 	_check("another version is said so", _load(next).error, "version")
 	# [what, path into the save, the value put there]
 	for bad: Array in [["a negative gold", ["players", "Anna", "gold"], -1], ["a text for health", ["players", "Anna", "hp"], "full"],

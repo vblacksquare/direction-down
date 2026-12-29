@@ -25,6 +25,9 @@ const GOLD_MELT := 0.02
 ## hunted: seconds between two elites.
 const HUNT_EVERY := 45.0
 
+## mindless: how many times as many enemies come.
+const MINDLESS_CROWD := 4.0
+
 var api: ModApi
 ## no_jump: peer id -> [seconds crouched still, health then].
 var _still: Dictionary = {}
@@ -41,16 +44,19 @@ func _init(p_api: ModApi) -> void:
 func register() -> void:
 	# The story's chapter "story" is registered in main.gd.
 	api.mode({"id": GameModeDef.TRIAL, "tab": "trial", "order": 0, "journey": true})
+	# Each is fitted to how strong a hero is next to the threat (Threat.power), a planet's first wave, on 8-minute planets:
+	# 1.5 times on calm, level on normal, two thirds on hard, half on merciless, within about 15% from the second
+	# planet on. The first planet is a ramp, and calm is well over its number to the end of it (docs/rebalance/pace.md).
 	api.difficulty({"id": "calm", "order": 0, "color": Color("#6cc3a8"), "symbol": "wave",
-		"dials": {"spawn_rate": 0.7, "enemy_damage": 0.7, "difficulty_growth": 0.7}})
+		"dials": {"spawn_rate": 0.85, "enemy_damage": 0.85, "enemy_health": 0.9, "difficulty_growth": 0.75}})
 	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond"})
 	api.difficulty({"id": "hard", "order": 2, "color": Color("#d9a45c"), "symbol": "chevrons",
-		"dials": {"spawn_rate": 1.4, "enemy_damage": 1.4, "enemy_health": 1.15, "difficulty_growth": 1.35}})
+		"dials": {"spawn_rate": 1.2, "enemy_damage": 1.15, "enemy_health": 1.1, "difficulty_growth": 1.3}})
 	api.difficulty({"id": "merciless", "order": 3, "color": Color("#d0566a"), "symbol": "skull",
-		"dials": {"spawn_rate": 2.0, "enemy_damage": 2.0, "enemy_health": 1.3, "difficulty_growth": 1.7},
+		"dials": {"spawn_rate": 1.5, "enemy_damage": 1.3, "enemy_health": 1.15, "difficulty_growth": 1.5},
 		"rules": {"revive_health": 0.3}})
 
-	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0},
+	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0}, "no_growth": ["skill_jump"],
 		"hooks": {"stats.compute": _no_jump, "run.tick": _unstick}})
 	api.enemy_attack({"id": "volatile_burst", "shape": "circle", "radius": BURST_RADIUS, "damage": BURST_DAMAGE,
 		"windup": BURST_WINDUP, "recover": 0.0, "knock": 6.0, "knock_up": 4.0})
@@ -61,6 +67,8 @@ func register() -> void:
 	api.modifier({"id": "hunted", "hooks": {"run.tick": _hunt, "run.started": _reset_hunt}})
 	api.modifier({"id": "last_life", "rules": {"revival_allowed": 0.0}})
 	api.modifier({"id": "rough_land", "land": {"rise": 2.5, "often": 1.6}})
+	# Their heads are left out by whoever gives them: warband/warband.gd.
+	api.modifier({"id": "mindless", "dials": {"spawn_rate": MINDLESS_CROWD}})
 
 
 ## The jump of the inborn ability is gone; a jump implant gives that one back instead of a jump in the air.
@@ -118,7 +126,7 @@ func _drink(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var attacker: Dictionary = ctx.attacker
 	var p: Player = world.players.get(attacker.id) if attacker.kind == "player" else null
-	if p and p.alive:
+	if p and p.alive and not (ctx.tags as Dictionary).get("feeds_nothing", false):
 		world.ref_heal(attacker, float(p.stats["max_health"]) * KILL_HEAL)
 
 
@@ -174,5 +182,4 @@ func _spawn(world: World, at: Vector3, elite: String) -> void:
 	if kinds.is_empty():
 		return
 	var kind: EnemyDef = kinds[world.rng.randi() % kinds.size()]
-	var hp_mult := 1.0 + (world.difficulty - 1.0) * Dials.of("enemy_health_per_difficulty")
-	world.enemies.spawn(kind.id, at, {}, hp_mult, elite)
+	world.enemies.spawn(kind.id, at, {}, Dials.enemy_health_growth(world.difficulty), elite)

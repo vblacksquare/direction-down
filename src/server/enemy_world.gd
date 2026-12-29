@@ -272,6 +272,9 @@ var elite := PackedByteArray()
 var elite_size := PackedFloat32Array()
 ## slot -> where a guard that may not fight now goes and stands (Camps). It neither picks a target nor attacks.
 var posts: Dictionary = {}
+## Slots of those the director's waves and alarms sent, and of what a split left of them: they pay by the crowd
+## (Director.wave_pay).
+var paced: Dictionary = {}
 ## What blows do to them besides damage: pushes, lifts, interrupted attacks.
 var shoves: EnemyShoves
 ## How climbers get at a player they cannot walk to.
@@ -285,6 +288,8 @@ var sides: EnemySides
 var stats: Array[Dictionary] = []
 ## Slot -> source -> {stat id: value}: what mods set on top of the items (World.set_modifier).
 var modifiers: Dictionary = {}
+## Slot -> percent a mod slows by on top of the effects (slow_more).
+var slowed_more: Dictionary = {}
 var items: Array[Dictionary] = []
 ## Status effects. fx_mask has bit e set while effect e is active on the enemy; the per-effect
 ## arrays are indexed by i * _fx_n + e. The other fx_* arrays cache what the mask adds up to.
@@ -549,6 +554,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 		big = m.scale * world.rng.randf_range(m.size_min, m.size_max)
 		at = _roomy(at, def.radius * def.size_scale() * big)
 	elite_size[i] = big
+	# Nobody appears in the rock of a vault.
+	at = world.level.into_open(at, def.height * def.size_scale() * big)
 	at.y = world.level.height_at(at.x, at.z) + def.fly_height
 	at = world.level.under_roof(at, def.height * def.size_scale() * big)
 	pos[i] = at
@@ -795,6 +802,7 @@ func kill(i: int) -> void:
 	_rerank(i, 255)
 	modifiers.erase(i)
 	posts.erase(i)
+	paced.erase(i)
 	_clear_effects(i)
 	_clear_barriers(i)
 	alive_count -= 1
@@ -1106,7 +1114,7 @@ func _take_turn(i: int, edt: float, peer: int, target_pos: Vector3, dist: float,
 ## The way for enemy i to a player: straight, or round what is in the way (flyers rise over it).
 func way_to(i: int, peer: int, target_pos: Vector3) -> Vector3:
 	var def := defs[etype[i]]
-	if def.fly_height <= 0.0 and _look(i, def, pos[i], target_pos, peer):
+	if (def.fly_height <= 0.0 or world.level.has_vault()) and _look(i, def, pos[i], target_pos, peer):
 		var round_it := nav.direction(etype[i], pos[i], peer)
 		if round_it != Vector3.ZERO:
 			return round_it
@@ -1181,7 +1189,8 @@ func _in_the_way(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: i
 	if def.projectile != "" and Vector2(target_pos.x - p.x, target_pos.z - p.z).length() <= def.attack_range:
 		return not _line_clear(center_of(i), target_pos + Vector3(0.0, 1.1 * sides.size_of(peer), 0.0))
 	if def.fly_height > 0.0:
-		return false
+		# Under a vault the rock is in a flyer's way as well.
+		return world.level.has_vault() and nav.walled(p, target_pos)
 	# Whoever thinks for it has looked already.
 	var found := thoughts.straight[i] if i < thoughts.straight.size() else 0
 	return found == 2 if found != 0 else nav.blocked(def, p, target_pos)
@@ -1257,7 +1266,7 @@ func _line_clear(a: Vector3, b: Vector3) -> bool:
 	var level := world.level
 	for k in range(1, n):
 		var q := a.lerp(b, float(k) / n)
-		if level.height_at(q.x, q.z) > q.y or (not level.roofs.is_empty() and level.in_roof(q)):
+		if level.height_at(q.x, q.z) > q.y or (level.has_roofs() and level.in_roof(q)):
 			return false
 	return true
 
@@ -1274,12 +1283,13 @@ func add_effect(i: int, e: int, time: float, stacks: int, power: float, source: 
 		fx_stacks[k] = 0
 		fx_power[k] = 0.0
 		fx_time[k] = 0.0
-	var added := mini(stacks, def.max_stacks - fx_stacks[k])
-	fx_stacks[k] += added
-	# Power is the sum over stacks; at the cap a stronger application still counts.
-	fx_power[k] += power * added
-	fx_power[k] = maxf(fx_power[k], power * fx_stacks[k])
-	fx_time[k] = maxf(fx_time[k], time)
+	var had := fx_stacks[k]
+	var added := mini(stacks, def.max_stacks - had)
+	# Power is the sum over stacks (Effects.piled).
+	if Effects.lasts(def, had, fx_power[k], stacks, power):
+		fx_time[k] = maxf(fx_time[k], time)
+	fx_power[k] = Effects.piled(def, had, fx_power[k], stacks, power)
+	fx_stacks[k] = had + added
 	fx_source[k] = source
 	_refresh_effects(i)
 	if added > 0 and not def.stats.is_empty():
@@ -1290,7 +1300,18 @@ func effect_stacks(i: int, e: int) -> int:
 	return fx_stacks[i * _fx_n + e] if fx_mask[i] & (1 << e) != 0 else 0
 
 
+## A mod's own slow, in percent, that is one with the effects' slows: added to them and held by their limit. 0 takes it
+## away. One number for each enemy, the last one set: two mods that both slow this way must share it.
+func slow_more(i: int, percent: float) -> void:
+	if percent > 0.0:
+		slowed_more[i] = percent
+	elif not slowed_more.erase(i):
+		return
+	_refresh_effects(i)
+
+
 func _clear_effects(i: int) -> void:
+	slowed_more.erase(i)
 	fx_mask[i] = 0
 	fx_speed[i] = 1.0
 	fx_attack[i] = 1.0
@@ -1351,6 +1372,7 @@ func _refresh_effects(i: int) -> void:
 		magic_resist += def.magic_resist * fx_power[i * _fx_n + e]
 		if def.stuns:
 			stun = 1
+	move -= float(slowed_more.get(i, 0.0))
 	fx_speed[i] = clampf(1.0 + move / 100.0, 0.1, 3.0)
 	# The attack speed stat (items) and effects add up, as for players.
 	attack += float(stats[i].get("attack_speed_pct", 0.0))
@@ -1750,6 +1772,12 @@ func _sail(i: int, def: EnemyDef, dt: float) -> void:
 			np = hold_at[i]
 	elif landed:
 		np.y = ground + def.fly_height
+	# Thrown up under a vault, it does not go into the rock.
+	if level.has_vault():
+		var under := level.ceiling(np.x, np.z, height_of(i)) - height_of(i)
+		if np.y > under and under >= level.height_at(np.x, np.z):
+			np.y = under
+			v.y = minf(v.y, 0.0)
 	var blown := tossed[i] == BLOWN
 	if landed:
 		v = Vector3(v.x, 0.0, v.z) * TOSS_SLIDE

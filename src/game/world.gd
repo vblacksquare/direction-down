@@ -112,6 +112,8 @@ var pause_holds: PauseHolds
 ## The chat of this server or connection; null in a world of a test.
 var chat: Chat
 var run_time := 0.0
+## Server: what each body has left of this second's lifesteal (Combat): encode_ref -> [health, run time].
+var lifesteal_room: Dictionary = {}
 var difficulty := 1.0
 ## Server: the highest difficulty of this run before the mods' say: it never falls, whoever leaves.
 var difficulty_floor := 1.0
@@ -356,6 +358,8 @@ func setup_server(p_seed: int, save: Dictionary = {}) -> void:
 	objects.spawn()
 	camps = Camps.new(self)
 	camps.plan()
+	# A restored group finds the chests it had.
+	objects.fill(int(save.get("party", 1)))
 	spectators = Spectators.new(self)
 	revival = Revival.new(self)
 	unlocks = RunUnlocks.new(self)
@@ -983,10 +987,17 @@ func pick_enemy_spawn_point() -> Variant:
 	var fallback: Variant = null
 	var near := Dials.of("enemy_spawn_near")
 	var far := maxf(Dials.of("enemy_spawn_far"), near)
-	for attempt in int(Dials.of("enemy_spawn_tries")):
+	var tries := int(Dials.of("enemy_spawn_tries"))
+	# Under a vault most spots are rock: more tries, and only open ones count.
+	var vaulted := not level.vault.is_empty()
+	if vaulted:
+		tries *= 4
+	for attempt in tries:
 		var angle := rng.randf() * TAU
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
+		if vaulted and (level.room(p.x, p.z) < Level.HEADROOM or not level.is_open(p.x, p.z)):
+			continue
 		p.y = level.height_at(p.x, p.z) + 2.0
 		p = level.under_roof(p, 2.0)
 		# Ground enemies must not appear in the water: another spot.
@@ -997,6 +1008,9 @@ func pick_enemy_spawn_point() -> Variant:
 			return p
 		if fallback == null:
 			fallback = p
+	# With nothing open found round them under a vault, none this time.
+	if vaulted:
+		return fallback
 	return p if fallback == null else fallback
 
 
@@ -1335,9 +1349,11 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var elite := enemies.elite_of(target.id)
 		if pays:
 			counters.kills += 1
-			_share_gold(def.gold * pow(difficulty, Dials.of("kill_gold_exponent")) * (elite.gold_mult if elite else 1.0),
-				Vector3.INF, teams.of_body(killer))
-			experience.killed(def, elite, teams.of_body(killer))
+			# One the waves or an alarm sent pays less, in gold and experience, the bigger the crowd.
+			var share := director.wave_pay() if enemies.paced.has(target.id) else 1.0
+			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) * share
+			_share_gold(worth, Vector3.INF, teams.of_body(killer))
+			experience.killed(def, elite, teams.of_body(killer), share)
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
 			"def_id": def.id, "tags": tags, "position": at, "elite": elite.id if elite else ""})
 		enemies.kill(target.id)
@@ -1414,6 +1430,12 @@ func revive_player(target: Dictionary, by: Dictionary = {"kind": "none"}, health
 	return true
 
 
+## What `amount` of plain gold paid by a kill, a container, a camp or an altar brings the party: times the rule
+## "gold_pay_start", the pay step of the planet (MapObjects.pay_step) and the dial "gold".
+func gold_paid(amount: float) -> float:
+	return amount * Dials.of("gold_pay_start") * objects.pay_step() * Dials.of("gold")
+
+
 ## Currency is personal but every kill pays all living players equally. from: where it was paid, if that is to be
 ## seen (a container, a camp): those paid are told their share. team: the team that earned it, which alone is paid
 ## (rule "team_gold"); "": everybody.
@@ -1426,7 +1448,7 @@ func _share_gold(amount: float, from: Vector3 = Vector3.INF, team: String = "") 
 		amount = maxf(float(ctx.amount), 0.0)
 	var alive_players: Array = players.values().filter(func(p: Player) -> bool:
 		return p.alive and (team == "" or teams.team_of(p.peer_id) == team))
-	var share := amount * Dials.of("gold") / maxi(alive_players.size(), 1)
+	var share := gold_paid(amount) / maxi(alive_players.size(), 1)
 	for p: Player in alive_players:
 		p.gold += share
 	if from.is_finite() and share > 0.0 and not alive_players.is_empty():
@@ -1844,6 +1866,7 @@ func apply_settings(settings: MatchSettings) -> void:
 	if is_server and had_camps != GameModeDef.now().director:
 		objects.spawn()
 		camps.plan()
+		objects.fill()
 	director.max_enemies = maxi(settings.max_enemies, director.bench_enemies)
 
 
@@ -1898,6 +1921,7 @@ func enter_level(info: Dictionary, prep: LevelPrep = null, spread: bool = false)
 	boss_fight.level_changed()
 	objects.spawn()
 	camps.plan()
+	objects.fill()
 	for p: Player in players.values():
 		# Also gives back what lies about in the old level: a thrown spear.
 		p.reset_status()
@@ -1964,6 +1988,7 @@ func _reset_run(choose: bool = true) -> void:
 	pause_holds.player_paused = false
 	pause_holds.awaited.clear()
 	run_time = 0.0
+	lifesteal_room.clear()
 	difficulty = 1.0
 	difficulty_floor = 1.0
 	growth_ahead = 0.0
@@ -1990,6 +2015,7 @@ func _reset_run(choose: bool = true) -> void:
 	objects.spawn()
 	if is_server:
 		camps.plan()
+		objects.fill()
 	builds.new_run()
 	respawns.clear()
 	teams.new_run()
@@ -2009,6 +2035,7 @@ func _reset_run(choose: bool = true) -> void:
 		if lobby and lobby.members.has(p.peer_id):
 			p.packs_off = lobby.packs_of(p.peer_id).duplicate()
 		respawns.place(p, "start", level.player_spawn_point(rng))
+	objects.fill()
 	experience.new_run()
 	variations.new_run()
 	spectators.reset()
@@ -2172,6 +2199,8 @@ func _join_player(peer: int, pname: String, character: String) -> Player:
 		print("[server] restored %s: hp=%.0f mana=%.0f gold=%.0f items=%s at %s" % [
 			pname, np.hp, np.mana, np.gold, np.items, np.position])
 	teams.entered(peer, pname)
+	# A larger group finds more chests.
+	objects.fill()
 	spectators.entered(np, returning)
 	if np.alive:
 		_place_new(np, "joined" if _run_begun else "start", np.position)
@@ -2377,7 +2406,7 @@ func _s_player_items(peer_id: int, p_items: Dictionary, p_raised: Dictionary = {
 	for id: String in p_raised:
 		for stat: String in p_raised[id]:
 			if int(p_raised[id][stat]) > int(p.raised.get(id, {}).get(stat, 0)):
-				p.last_raised[id] = [int(p_items.get(id, 0)), stat]
+				p.last_raised[id] = [int(p_items.get(id, 0)), stat, int(p_raised[id][stat]) - int(p.raised.get(id, {}).get(stat, 0))]
 	p.raised = p_raised
 	p.items = p_items
 	p.recompute_stats()
@@ -2992,7 +3021,8 @@ func _client_event(e: Array) -> void:
 					hud.pickup(def)
 					var rarity: RarityDef = Content.rarities.get(def.rarity)
 					if def.levels:
-						Sfx.play("level_chosen")
+						var card: RarityDef = Content.rarities.get(StatLevels.last_taken(local_player, def)) if local_player else null
+						Sfx.play(card.pickup_sound if card and card.announce and card.pickup_sound != "" else "level_chosen")
 					elif rarity and rarity.pickup_sound != "":
 						Sfx.play(rarity.pickup_sound)
 			if e[1] == me:
@@ -3070,6 +3100,9 @@ func _client_event(e: Array) -> void:
 		"pback":
 			if projectile_view:
 				projectile_view.turn_back(e[1], e[2])
+		"ppace":
+			if projectile_view:
+				projectile_view.slow(e[1], e[2], e[3], e[4])
 		"pgone":
 			if projectile_view:
 				projectile_view.vanish(e[1])

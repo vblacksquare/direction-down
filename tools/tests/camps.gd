@@ -174,7 +174,7 @@ func _check_fight() -> void:
 	_check("... its guards are free to fight", _guards(camp).filter(func(m: Dictionary) -> bool:
 		return _world.enemies.posts.has(m.slot)).size(), 0)
 	var m: Dictionary = _guards(camp)[0]
-	_check("... and as strong as the run is by now", _world.enemies.hp_mults[m.slot], 1.0 + Dials.of("enemy_health_per_difficulty"))
+	_check("... and as strong as the run is by now", _world.enemies.hp_mults[m.slot], Dials.enemy_health_growth(2.0))
 	_step(20.0)
 	var called := _guards(camp).filter(func(g: Dictionary) -> bool: return g.called).size()
 	_check("the clutch calls more, up to its limit", [camp.waves > 0, called > 0 and called <= 6], [true, true])

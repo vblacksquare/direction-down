@@ -1,0 +1,23 @@
+{
+  "flower": [
+    "down_a.glb",
+    "down_b.glb",
+    "tuft_grey.glb",
+    "tuft_straw.glb",
+    "feather_a.glb",
+    "feather_b.glb",
+    "shell_bits.glb"
+  ],
+  "bush": [
+    "sticks_a.glb",
+    "sticks_b.glb",
+    "thorn.glb"
+  ],
+  "pebble": [
+    "stones_a.glb",
+    "stones_b.glb"
+  ],
+  "debris": [
+    "bone_bits.glb"
+  ]
+}

@@ -43,7 +43,7 @@ func _check_stat_block() -> void:
 	_check("crit chance stacks linearly", s.crit_chance, 20.0)
 	_check("evasion is capped", StatBlock.compute({"evasion": 200.0}, {}).evasion, 75.0)
 	_check("magic resist is capped", StatBlock.compute({"magic_resist": 120.0}, {}).magic_resist, 90.0)
-	_check("blood circuit gives both lifesteals", StatBlock.compute({}, {"blood_circuit": 2}).spell_lifesteal, 14.0)
+	_check("blood circuit gives both lifesteals", StatBlock.compute({}, {"blood_circuit": 2}).spell_lifesteal, 20.0)
 
 
 func _check_defences() -> void:
@@ -132,6 +132,7 @@ func _check_lifesteal() -> void:
 	a.hp = 50.0
 	a.stats.lifesteal = 50.0
 	var e := _enemy({})
+	Dials.set_rule("lifesteal_cap", 0.0)
 	Combat.deal(_world, _ref(a), e, 20.0, "physical")
 	_check("lifesteal heals from attacks", a.hp, 60.0, 0.001)
 	Combat.deal(_world, _ref(a), e, 20.0, "magical", 0.0)
@@ -139,6 +140,16 @@ func _check_lifesteal() -> void:
 	a.stats.spell_lifesteal = 25.0
 	Combat.deal(_world, _ref(a), e, 20.0, "magical", 0.0)
 	_check("spell lifesteal heals from other damage", a.hp, 65.0, 0.001)
+	Dials.reset_rule("lifesteal_cap")
+	a.hp = 50.0
+	Combat.deal(_world, _ref(a), e, 20.0, "physical")
+	_check("lifesteal has an end a second", a.hp, 52.0, 0.001)
+	Combat.deal(_world, _ref(a), e, 20.0, "magical", 0.0)
+	_check("... for both kinds together", a.hp, 52.0, 0.001)
+	_world.run_time += 1.0
+	Combat.deal(_world, _ref(a), e, 20.0, "physical")
+	_check("... which fills up again", a.hp, 54.0, 0.001)
+	_world.run_time -= 1.0
 
 
 func _check_attack_speed() -> void:

@@ -1,4 +1,8 @@
 {
 	"SETTING_CLAUDE_DIRECTOR_PORT": "Port for Claude",
-	"SETTING_CLAUDE_DIRECTOR_PORT_DESC": "Claude connects to the match on this port, from this computer only"
+	"SETTING_CLAUDE_DIRECTOR_PORT_DESC": "Claude connects to the match on this port, from this computer only",
+	"SETTING_CLAUDE_DIRECTOR_FULL_ACCESS": "Claude may do anything in the match",
+	"SETTING_CLAUDE_DIRECTOR_FULL_ACCESS_DESC": "Console commands, enemies, cards and objects anywhere, the lobby. Off: Claude only directs, with the director's budget",
+	"SETTING_CLAUDE_DIRECTOR_ANY_CODE": "Claude may run code (eval)",
+	"SETTING_CLAUDE_DIRECTOR_ANY_CODE_DESC": "The eval command runs any code on the host's computer, not only in the match. Leave it off when you play with people you do not know"
 }

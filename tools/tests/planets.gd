@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/planets.gd
 
+const DRAWN_START := true
 const SMALL := {"map_blocks": 15, "ring_blocks": 2, "target_min_distance": 40.0}
 
 var _world: World
@@ -89,7 +90,8 @@ func _check_choice() -> void:
 	_check("the next level stays on the planet", _world.stages.choose("next").planet, "ice")
 	_check("... unless a mod says otherwise", _world.stages.choose("next", {"planet": ""}).planet, "")
 	GameModeDef.select("story")
-	_check("the story is on the first planet", _world.stages.choose("run").planet, "")
+	var first: String = _world.stages.choose("run").planet
+	_check("the story begins on a green planet (%s)" % first, first == "" or (Content.planets[first] as PlanetDef).green, true)
 
 
 func _check_dress() -> void:

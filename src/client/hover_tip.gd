@@ -120,8 +120,10 @@ func _init() -> void:
 	_box.add_child(_foot)
 
 
-## `hero`: the stats of who has it, for the damage with its bonuses; empty for the damage as it is.
-static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}, raised: Dictionary = {}) -> Dictionary:
+## `hero`: the stats of who has it, for the damage with its bonuses; empty for the damage as it is. `character`: whose it
+## is, for its power. `with_power`: false where `items` are not all that stands behind it.
+static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}, raised: Dictionary = {},
+		character: String = "", with_power: bool = true) -> Dictionary:
 	var level := maxi(int(Abilities.owned(items).get(def.id, 1)), 1)
 	var by := StatLevels.of_ability(def, items, raised)
 	var desc := Describe.t(def.desc_key)
@@ -138,7 +140,7 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 		"kind": Describe.t("TIP_KEY") % AbilityBinds.key_text(def.id), "about": desc if desc != def.desc_key else "",
 		"stats": Describe.ability_stats(def, level, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)),
 			Abilities.more_charges(items, def.id), by), "effects": effect_blocks(inflicted),
-		"cost": Abilities.cost_of(def, hero),
+		"cost": Abilities.cost_of(def, hero, int(by.get("mana_cost", level))),
 		"upgrades": Describe.ability_upgrades(def, items, hero, raised)}
 	for item_id: String in items:
 		var granting: ItemDef = Content.items.get(item_id)
@@ -146,17 +148,28 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 			_say_one(tip, granting)
 	if def.weapon == null:
 		tip["cooldown"] = Abilities.cooldown_of(def, hero, int(by.get("cooldown", level)))
+	var power := Power.of_ability(def.id, items, character)
+	if with_power and power > 0.0:
+		tip.kind += "\n" + Describe.t("POWER") % Describe.power(power)
 	return tip
 
 
 ## What works by itself: jump, slide, sprint.
-static func of_skill(def: ItemDef, stacks: int, by: Dictionary = {}) -> Dictionary:
+static func of_skill(def: ItemDef, stacks: int, by: Dictionary = {}, character: String = "") -> Dictionary:
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": stacks, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_PASSIVE"), "about": Describe.item_text(def, stacks, by), "stats": Describe.item_stats(def, stacks, by),
 		"effects": effect_blocks(def.hit_effects), "lore": Describe.item_lore(def),
 		"upgrades": Describe.skill_upgrades(def, stacks, by)}
+	_say_power(tip, def, stacks, character)
 	_say_one(tip, def)
 	return tip
+
+
+## Its power, on a line of its own under what it is.
+static func _say_power(tip: Dictionary, def: ItemDef, stacks: int, character: String = "") -> void:
+	var line := Describe.power_line(def, stacks, character)
+	if line != "":
+		tip.kind += "\n" + line
 
 
 ## Over the list of what a level improves: one of them, where it raises one.
@@ -178,9 +191,10 @@ static func of_item(def: ItemDef, stacks: int, foot: String = "", hero: Dictiona
 	var ability: AbilityDef = Content.abilities.get(def.ability)
 	if ability:
 		tip.stats = Describe.ability_stats(ability, stacks, Describe.damage_mult(hero), int(hero.get("extra_rounds", 0.0)), 0, by) + tip.stats
-		tip["cost"] = Abilities.cost_of(ability, hero)
+		tip["cost"] = Abilities.cost_of(ability, hero, int(by.get("mana_cost", stacks)))
 		if ability.weapon == null:
 			tip["cooldown"] = Abilities.cooldown_of(ability, hero, int(by.get("cooldown", stacks)))
+	_say_power(tip, def, stacks)
 	return tip
 
 

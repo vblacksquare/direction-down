@@ -1,0 +1,130 @@
+{
+  "models": [
+    {
+      "file": "backbone_a.glb",
+      "min_distance": 700,
+      "max_distance": 1800,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "backbone_b.glb",
+      "min_distance": 1600,
+      "max_distance": 3400,
+      "count": [
+        0,
+        1
+      ]
+    },
+    {
+      "file": "waist.glb",
+      "min_distance": 1300,
+      "max_distance": 2900,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "needles_a.glb",
+      "min_distance": 700,
+      "max_distance": 2200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "needles_b.glb",
+      "min_distance": 1400,
+      "max_distance": 3600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "shore_a.glb",
+      "min_distance": 2400,
+      "max_distance": 3900,
+      "count": [
+        2,
+        3
+      ]
+    },
+    {
+      "file": "shore_b.glb",
+      "min_distance": 2000,
+      "max_distance": 3600,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "mesas_a.glb",
+      "min_distance": 650,
+      "max_distance": 1500,
+      "count": [
+        2,
+        2
+      ]
+    },
+    {
+      "file": "mesas_b.glb",
+      "min_distance": 1500,
+      "max_distance": 3200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "causeway.glb",
+      "min_distance": 800,
+      "max_distance": 1900,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "ring.glb",
+      "min_distance": 1100,
+      "max_distance": 2600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "stacks_a.glb",
+      "min_distance": 600,
+      "max_distance": 1500,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "stacks_b.glb",
+      "min_distance": 1800,
+      "max_distance": 3600,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "figure.glb",
+      "min_distance": 1200,
+      "max_distance": 2800,
+      "count": [
+        1,
+        1
+      ]
+    }
+  ]
+}

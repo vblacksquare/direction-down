@@ -64,6 +64,9 @@ var _wind: AudioStreamPlayer
 var _struck := STRIKES + 1
 var _struck_at := 0.0
 var _wind_loud := 1.0
+## Under a vault: where the camera goes up to, and the departure it was chosen for (its "ends_at").
+var _perch := Vector3.ZERO
+var _perch_for := -INF
 
 
 ## `rest`, if given, is awaited between the parts and may let a frame be drawn behind the loading screen: then this
@@ -92,6 +95,7 @@ func setup(p_world: World, rest := Callable()) -> void:
 ## The level has been replaced.
 func level_changed() -> void:
 	deploy = 0.0
+	_perch_for = -INF
 	if sight:
 		sight.position = world.boss_view.point()
 		sight.settle(world.level.height_at, sight.position)
@@ -190,8 +194,47 @@ func camera_from(own: Transform3D, followed: Player) -> Transform3D:
 	if back == Vector3.ZERO:
 		back = Vector3.BACK
 	var eye: Vector3 = state.center + back * VIEW_BACK + Vector3.UP * VIEW_UP
+	if world.level.has_vault():
+		# Chosen once, as the ship leaves: chosen anew with every turn of the view, it leapt from wall to wall.
+		if _perch_for != float(state.ends_at):
+			_perch_for = float(state.ends_at)
+			_perch = _eye_under_vault(back)
+		eye = _perch
 	var above := Transform3D(Basis.looking_at(state.center + Vector3.UP * 4.0 - eye), eye)
 	return own.interpolate_with(above, smoothstep(0.0, Evacuation.LIFT, _since_departure()))
+
+
+## Under a vault there is no sky to rise into, and from above the rock nothing of the sector is seen: the camera goes
+## as far back and as high as the cave lets it, turning aside from a wall that stands near.
+func _eye_under_vault(back: Vector3) -> Vector3:
+	var level := world.level
+	var center: Vector3 = state.center
+	var way := back
+	var reach := 0.0
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, PI]:
+		var aside := back.rotated(Vector3.UP, turn)
+		var far := 0.0
+		while far < VIEW_BACK and level.room(center.x + aside.x * (far + 2.0), center.z + aside.z * (far + 2.0)) > 9.0:
+			far += 2.0
+		# A turn has to be well worth it.
+		if far > reach + 6.0:
+			reach = far
+			way = aside
+	var eye := center + way * reach
+	# Low enough to look in under the broken roof that hangs over a hole, not down on it from above.
+	eye.y = level.height_at(eye.x, eye.z) + minf(level.room(eye.x, eye.z) - 2.5, reach * 0.36 + 3.0)
+	# Nor may the rock between stand before what is looked at.
+	var aim := center.y + 4.0
+	for i in range(3, 11):
+		var share := i / 10.0
+		var between := center.lerp(eye, share)
+		eye.y = minf(eye.y, aim + (level.ceiling(between.x, between.z, 1.0) - 1.0 - aim) / share)
+	# Short of whatever else is in the way: hanging rock, a column.
+	var from := Vector3(center.x, aim, center.z)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, eye, 1))
+	if not hit.is_empty() and from.distance_to(hit.position) > 12.0:
+		eye = (hit.position as Vector3).move_toward(from, 1.0)
+	return eye
 
 
 ## The void fog is everywhere further than this from the zone's centre; INF without fog.

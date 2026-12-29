@@ -1,0 +1,121 @@
+shader_type spatial;
+// The stone of the Hollow: its floor, its walls and the vault overhead are one rock, laid on it from three sides so
+// that a steep wall is not stretched, and the root that grows through it shows as veins of cold light that swell and
+// fade together. Its textures are made by tools/hollow_textures.py.
+render_mode cull_disabled;
+
+uniform sampler2D stone_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D vein_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+
+uniform vec3 rock : source_color = vec3(0.28, 0.275, 0.285);
+uniform vec3 rock_warm : source_color = vec3(0.33, 0.28, 0.25);
+uniform vec3 dust : source_color = vec3(0.3, 0.3, 0.305);
+uniform vec3 root_color : source_color = vec3(0.2, 0.145, 0.12);
+uniform vec3 vein_color : source_color = vec3(0.42, 0.6, 0.76);
+uniform vec3 vein_hot : source_color = vec3(0.95, 0.34, 0.22);
+uniform float vein_energy = 0.75;
+// The little light that comes off the walls of a hall: warm from one side of the cave, cold from the other, so that
+// its shape is read at one look.
+uniform vec3 side_warm : source_color = vec3(0.66, 0.44, 0.28);
+uniform vec3 side_cold : source_color = vec3(0.3, 0.46, 0.66);
+uniform float side_light = 2.6;
+// Where the great roots run, over the map seen from above: the veins of the stone show only near them.
+uniform sampler2D trail : filter_linear, repeat_disable, hint_default_black;
+uniform float trail_half = 256.0;
+// 0: bare stone, as the pieces that stand about are made of.
+uniform float veined = 1.0;
+// 1: the colours of the mesh's corners shade the stone, as the carved pieces have them; the ground has none.
+uniform float painted = 0.0;
+// 0 the run has just begun, 1 it is at its worst: the root beats faster and reddens.
+uniform float threat = 0.0;
+// The beat's phase, in turns, kept by the script so that a change of pace does not make it jump.
+uniform float beat = 0.0;
+// Water runs down the walls and stands on the floor.
+uniform float wet = 0.0;
+
+varying vec3 at;
+varying vec3 facing;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	facing = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 n = normalize(facing) * (FRONT_FACING ? 1.0 : -1.0);
+	// By the face itself, not by the smoothed normal: on a steep face of the ground that lays the picture from above
+	// and draws it out in streaks.
+	vec3 flat_face = normalize(cross(dFdy(at), dFdx(at)));
+	vec3 share = pow(abs(flat_face), vec3(4.0));
+	share /= share.x + share.y + share.z;
+	vec2 ux = vec2(at.z, -at.y);
+	vec2 uy = at.xz;
+	vec2 uz = vec2(at.x, -at.y);
+
+	const float TILE = 1.0 / 7.0;
+	vec4 sx = texture(stone_tex, ux * TILE);
+	vec4 sy = texture(stone_tex, uy * TILE);
+	vec4 sz = texture(stone_tex, uz * TILE);
+	vec4 s = sx * share.x + sy * share.y + sz * share.z;
+	// The same again, far coarser, so that no tile is seen to repeat. From one side only: blended by the face, it
+	// would change tone from one triangle to the next.
+	float wide = texture(stone_tex, (uy + vec2(at.y * 0.8)) * 0.024).r;
+
+	float floored = smoothstep(0.6, 0.86, n.y);
+	float overhead = smoothstep(0.2, 0.7, -n.y);
+	float wall = 1.0 - floored - overhead;
+	// Beds of the rock, level round the walls, broken by the stone.
+	float bed = sin(at.y * 2.1 + s.r * 4.0 + wide * 7.0) * 0.5 + 0.5;
+	vec3 color = mix(rock, rock_warm, smoothstep(0.35, 0.75, wide));
+	color *= 0.62 + 0.55 * s.r + 0.3 * s.g;
+	color *= 1.0 - wall * 0.22 * smoothstep(0.45, 0.95, bed);
+	color *= 1.0 - 0.45 * s.b * (1.0 - 0.75 * floored);
+	color *= 1.0 - 0.22 * overhead;
+	// Grit and dust lie where they can, and water stands where it cannot run off.
+	float grit = floored * smoothstep(0.34, 0.66, texture(stone_tex, uy * 0.09).a + (s.g - 0.5) * 0.4);
+	color = mix(color, dust * (0.7 + 0.6 * s.g), grit * 0.75);
+	// The floor is a step paler than the walls: who stands on it stands out.
+	color *= 1.0 + 0.2 * floored;
+	float pool = floored * smoothstep(0.66, 0.73, texture(stone_tex, uy * 0.031 + 0.37).r + (s.a - 0.5) * 0.12);
+	color *= 1.0 - 0.42 * pool;
+
+	// The bumps, blended as they lie on each side (whiteout).
+	vec3 nx = texture(stone_normal, ux * TILE).xyz * 2.0 - 1.0;
+	vec3 ny = texture(stone_normal, uy * TILE).xyz * 2.0 - 1.0;
+	vec3 nz = texture(stone_normal, uz * TILE).xyz * 2.0 - 1.0;
+	float bump = mix(1.0, 0.45, grit) * (1.0 - pool) * (1.0 - 0.45 * floored);
+	vec3 bent = n
+		+ vec3(0.0, nx.y, nx.x) * share.x * bump
+		+ vec3(ny.x, 0.0, -ny.y) * share.y * bump
+		+ vec3(nz.x, nz.y, 0.0) * share.z * bump;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(bent), 0.0)).xyz);
+
+	// The root: a dark body through the stone with a thread of light in it, thick on the walls and the vault and
+	// hardly there underfoot.
+	const float ROOT = 1.0 / 16.0;
+	vec3 vx = texture(vein_tex, ux * ROOT + 0.13).rgb;
+	vec3 vy = texture(vein_tex, uy * ROOT).rgb;
+	vec3 vz = texture(vein_tex, uz * ROOT + 0.51).rgb;
+	// It comes through in places: where it does not, the rock is bare.
+	float near = texture(trail, uy / (trail_half * 2.0) + 0.5).r;
+	float patchy = smoothstep(0.58, 0.72, textureLod(stone_tex, (uy + vec2(at.y)) * 0.011, 2.0).r) * veined * near;
+	float lie = wall * 0.18 + overhead * 0.1 + floored * 0.05;
+	float thread = dot(vec3(vx.r, vy.r, vz.r), share) * lie * patchy;
+	float body = dot(vec3(vx.b, vy.b, vz.b), share) * (wall * 0.55 + overhead * 0.3 + floored * 0.2) * smoothstep(0.02, 0.4, patchy);
+	float along = dot(vec3(vx.g, vy.g, vz.g), share);
+	// One slow beat for the whole cave, running out along each root.
+	float pulse = pow(max(0.5 + 0.5 * cos(6.28318 * (beat - along * 2.0)), 0.0), 3.0);
+	float life = 0.3 + 0.7 * pulse;
+	vec3 light = mix(vein_color, vein_hot, smoothstep(0.35, 1.0, threat));
+
+	color = mix(color, root_color * (0.7 + 0.6 * s.r), clamp(body, 0.0, 1.0));
+	ALBEDO = color * mix(vec3(1.0), COLOR.rgb, painted);
+	// The body glows faintly from within round the thread.
+	float turned = dot(normalize(bent).xz, vec2(0.8, 0.6));
+	vec3 side = mix(side_cold, side_warm, smoothstep(-0.6, 0.6, turned)) * (wall + overhead * 0.55) * side_light;
+	EMISSION = light * (thread + body * patchy * 0.035) * life * vein_energy + ALBEDO * side * abs(turned);
+	ROUGHNESS = clamp(0.86 - 0.34 * smoothstep(0.55, 0.85, wide) - 0.2 * body - 0.45 * wet * (1.0 - grit), 0.22, 1.0);
+	ROUGHNESS = mix(ROUGHNESS, 0.1, pool);
+	SPECULAR = 0.32 + 0.18 * wet + 0.25 * pool;
+}

@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## The model is tools/blender/mire_hermit.py, its clips mire_hermit_anim.py. A telegraphed attack names a clip as it
 ## is, so each attack has a twin for every look of the house (_dress picks it); standing and walking the game picks by
-## EnemyDef.bearings. Numbers are placeholders until balancing.
+## EnemyDef.bearings. Health and blows are counted in
+## docs/rebalance/bosses.md.
 
 const Looks := preload("mire_hermit_fx.gd")
 
@@ -99,7 +100,7 @@ func _attacks() -> void:
 	attack.call({"id": "mire_hermit_arrival", "anim": "arrival", "shape": "circle", "radius": 8.0, "damage": 26.0,
 		"windup": 3.6, "recover": 1.4, "knock": 13.0, "knock_up": 8.0, "hit_sound": "treant_erupt",
 		"warn_sound": "mire_hermit_call"})
-	attack.call({"id": "mire_hermit_lunge", "anim": "lunge", "shape": "mire_lane", "damage": 30.0, "windup": 1.0,
+	attack.call({"id": "mire_hermit_lunge", "anim": "lunge", "shape": "mire_lane", "damage": 25.0, "windup": 1.0,
 		"recover": 0.9, "duration": 0.6, "cooldown": 6.0, "min_range": 3.0, "max_range": 12.0, "knock": 12.0,
 		"knock_up": 5.0, "hit_sound": "treant_swing", "values": {"length": LANE_LENGTH, "width": LANE_WIDTH}})
 	# Only when somebody is behind it (_walk).
@@ -107,7 +108,7 @@ func _attacks() -> void:
 		"recover": 0.8, "cooldown": 5.0, "knock": 15.0, "knock_up": 5.0, "hit_sound": "treant_swing",
 		"warn_sound": "mire_hermit_warn_tail", "values": {"reach": TAIL_REACH}})
 	attack.call({"id": "mire_hermit_timber", "anim": "timber", "shape": "volley", "projectile": "mire_hermit_log",
-		"salvos": [1, 2, 1], "duration": 0.8, "spread": 9.0, "muzzle": Vector3(2.2, 7.4, -1.5), "damage": 16.0,
+		"salvos": [1, 2, 1], "duration": 0.8, "spread": 9.0, "muzzle": Vector3(2.2, 7.4, -1.5), "damage": 8.0,
 		"windup": 1.2, "recover": 0.9, "cooldown": 7.0, "min_range": 9.0, "max_range": 70.0, "knock": 9.0,
 		"knock_up": 4.0, "shove": false, "warn_sound": "mire_hermit_warn_timber", "hit_sound": "boulder_impact"})
 	attack.call({"id": "mire_hermit_bog", "anim": "bog@2", "shape": "mire_bursts", "values": {"radius": 2.8},
@@ -134,7 +135,8 @@ func _items() -> void:
 	item.call({"id": "mire_hermit_lamp", "enemy_attacks": ["mire_hermit_lights"],
 		"stats": {"attack_speed_pct": 20.0, "move_speed_pct": 15.0}})
 	# What it leaves behind: the light out of its window.
-	api.item({"id": DROP, "rarity": "yellow", "enemy_allowed": false, "chest_allowed": false,
+	# "power" by the ruler (docs/balance-units.md): 7.2 bursts a minute of 40 and a hold, 2, over 4 m.
+	api.item({"id": DROP, "rarity": "yellow", "power": 11.3, "enemy_allowed": false, "chest_allowed": false,
 		"values": {"chance": [12.0, 4.0, "%"], "damage": [40.0, 35.0, ""], "radius": [4.0, 0.0, "UNIT_METRES"]}})
 	api.on("damage.after", _on_hit)
 
@@ -143,7 +145,7 @@ func _hermit() -> void:
 	api.enemy({
 		"id": ID,
 		"faction": Fauna.FACTION,
-		"health": 4800.0,
+		"health": 1500.0,
 		"speed": 3.4,
 		"behavior": _walk,
 		"attack_range": 6.0,
@@ -168,7 +170,7 @@ func _hermit() -> void:
 				{"below": GUTTED, "items": {"mire_hermit_lamp": 1}, "name_key": "PHASE_MIRE_HERMIT_LIGHT"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 1.5,
+			"health_per_difficulty": 4.4,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

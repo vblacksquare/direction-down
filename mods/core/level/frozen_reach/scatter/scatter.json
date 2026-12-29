@@ -1,0 +1,23 @@
+{
+  "flower": [
+    "rime_tuft_a.glb",
+    "rime_tuft_b.glb",
+    "splinter_small.glb",
+    "rime_tuft_c.glb"
+  ],
+  "bush": [
+    "splinters_a.glb",
+    "splinters_b.glb",
+    "frozen_thorn.glb"
+  ],
+  "pebble": [
+    "black_stones_a.glb",
+    "black_stones_b.glb",
+    "snow_lumps.glb"
+  ],
+  "debris": [
+    "ice_chips.glb",
+    "snow_heap.glb",
+    "black_shard.glb"
+  ]
+}

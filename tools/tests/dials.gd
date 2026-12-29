@@ -21,6 +21,8 @@ func _ready() -> void:
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
+	# The sums checked here are the plain ones.
+	Dials.set_rule("gold_pay_start", 1.0, "console")
 	# Ticked by hand.
 	_world.set_physics_process(false)
 	_player = _world._join_player(1, "Anna", "")
@@ -250,6 +252,8 @@ func _check_numbers() -> void:
 	_check("damage of the players", float(dealt.amount), 3.0, 0.001)
 	dealt = Combat.deal(_world, {"kind": "enemy", "id": i}, _me(), 10.0, "pure", 0.0)
 	_check("... of the enemies", float(dealt.get("amount", 0.0)), 0.0)
+	# What kills pay on the first planet is a rule of its own, and the layers above were taken off.
+	Dials.set_rule("gold_pay_start", 1.0, "console")
 	_player.gold = 0.0
 	_world._share_gold(5.0)
 	_check("gold", _player.gold, 10.0)

@@ -37,7 +37,16 @@ func _initialize() -> void:
 		quit(3))
 	# Checks compare the game's Russian texts, whatever language the system speaks.
 	TranslationServer.set_locale("ru")
-	root.add_child.call_deferred(script.new())
+	_begin.call_deferred(script, script.get_script_constant_map().get("DRAWN_START", false))
+
+
+## Every run of a test begins on the first planet, as most of them reckon with its ground and its creatures, and not on
+## whichever green one its seed draws. A test of the draw itself says so (const DRAWN_START := true).
+func _begin(script: Script, drawn: bool) -> void:
+	var args: Dictionary = root.get_node("Net").args
+	if not drawn and not args.has("start-planet"):
+		args["start-planet"] = ""
+	root.add_child(script.new())
 
 
 ## Godot's data folder follows HOME; the account's own home folder does not.

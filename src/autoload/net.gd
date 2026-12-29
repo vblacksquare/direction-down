@@ -8,9 +8,9 @@ extends Node
 ##   --config=/path/server.cfg --mods-cfg=/path/mods.cfg --profile=/path/profile.json --mod-set=id,id --accept-mods
 ##   --mods-api=http://127.0.0.1:8000 (instead of https://api.github.com) --menu=mods
 ##   --no-lobby --lobby-countdown=3 --friendly-fire[=false] --bot-to-lobby --server-name=NAME --no-announce
-##   --servers=/path/servers.cfg
+##   --servers=/path/servers.cfg --start-planet=ID (for developers: runs begin on that planet)
 
-const PROTOCOL := 20
+const PROTOCOL := 21
 const DEFAULT_PORT := 27015
 ## Range scanned for a free UDP port when the menu starts its own server.
 const LOCAL_PORT_FIRST := 27100
@@ -152,7 +152,7 @@ func launch_local_server(port: int, more: PackedStringArray = []) -> bool:
 	a.append("--invulnerable")  # TEMP: players don't die in local games while enemies are being tuned.
 	for key in ["mods-dir", "mods-cfg", "mod-set", ModSet.BROKEN_ARG, "config", "no-lobby", "lobby-countdown", "max-players",
 			"max-enemies", "friendly-fire", "mode", "difficulty", "modifiers", "packs-off", "server-name", "no-announce", "mod-dev",
-			"mod-setting", "run-save", "continue", ModStart.SKIP_ARG]:
+			"mod-setting", "run-save", "continue", "start-planet", ModStart.SKIP_ARG]:
 		if has_arg(key):
 			a.append("--%s=%s" % [key, arg(key)])
 	a.append_array(more)

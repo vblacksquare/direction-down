@@ -6,63 +6,78 @@ const CardKit := preload("card_kit.gd")
 
 const PACK := "vows"
 const COLOR := Color("#b08a6a")
+## What one copy of each card is worth (ItemDef.power), as counted in docs/rebalance/cards-2.md.
+const POWER := {
+	"vow_weight": 1.0, "vow_fever": 1.0, "vow_road": 1.0, "vow_silence": 1.0, "vow_hunger": 1.1,
+	"vow_distance": 1.1, "vow_closeness": 1.0, "vow_fasting": 1.0, "vow_precision": 0.8, "vow_glass": 3.0,
+	"vow_blood": 3.1, "vow_stillness": 5.9, "vow_open_wound": 3.0, "vow_poverty": 3.0, "vow_prayer": 2.7,
+	"vow_mountain": 5.9, "vow_luck": 6.0, "vow_last_day": 6.0, "vow_storm": 6.0, "vow_hollow": 18.0,
+	"vow_challenge": 18.2, "vow_ecstasy": 17.9, "vow_arena": 18.0
+}
 const RAPTURE := Color(1.0, 0.45, 0.75)
 const WARD := Color(0.35, 0.7, 1.0)
 const DUST := Color(0.9, 0.6, 0.35)
+## Damage percent in one stack of Ecstasy and of the Arena: an effect holds 255 stacks at most.
+const STEP := 5.0
 
 
 static func register(api: ModApi) -> void:
 	api.pack({"id": PACK, "color": COLOR})
-	# One stack a percent; the pay comes after.
-	api.effect({"id": "ecstasy", "color": RAPTURE, "priority": 4, "duration": 6.0, "max_stacks": 500,
-		"stats": {"damage_pct": 1.0, "move_speed_pct": 0.5}, "buff": true})
+	# One stack is STEP percent of damage; the pay comes after.
+	api.effect({"id": "ecstasy", "color": RAPTURE, "priority": 4, "duration": 6.0, "max_stacks": 255,
+		"stats": {"damage_pct": STEP, "move_speed_pct": STEP / 4.0}, "buff": true})
 	api.effect({"id": "hangover", "color": Color(0.45, 0.42, 0.5), "priority": 4, "duration": 4.0,
 		"stats": {"damage_pct": -30.0, "move_speed_pct": -20.0}, "buff": false})
-	api.effect({"id": "arena", "color": DUST, "priority": 1, "duration": 1.0, "max_stacks": 500, "stats": {"damage_pct": 1.0}, "buff": true})
+	api.effect({"id": "arena", "color": DUST, "priority": 1, "duration": 1.0, "max_stacks": 255, "stats": {"damage_pct": STEP}, "buff": true})
 	# --- White ---
-	_card(api, "vow_weight", "white", {"armor": 10.0, "move_speed_pct": -10.0})
-	_card(api, "vow_fever", "white", {"attack_speed_pct": 30.0, "max_health": -20.0})
-	_card(api, "vow_road", "white", {"move_speed_pct": 25.0, "armor": -5.0})
+	_card(api, "vow_weight", "white", {"armor": 7.0, "move_speed_pct": -10.0})
+	_card(api, "vow_fever", "white", {"attack_speed_pct": 18.0, "max_health": -20.0})
+	_card(api, "vow_road", "white", {"move_speed_pct": 32.0, "armor": -5.0})
 	_card(api, "vow_silence", "white", {"max_mana": -20.0}, {"damage_bonus": _silent, "ability": _spoke},
-		{"bonus": [25.0, 25.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
-	_card(api, "vow_hunger", "white", {"max_health": -15.0}, {"kill": _feed}, {"heal": [6.0, 6.0]})
+		{"bonus": [60.0, 60.0, "%"], "calm": [6.0, 0.0, "UNIT_SECONDS"]})
+	_card(api, "vow_hunger", "white", {"max_health": -15.0}, {"kill": _feed}, {"heal": [4.0, 4.0]})
 	_card(api, "vow_distance", "white", {"damage_pct": -10.0}, {"damage_bonus": _far},
-		{"bonus": [40.0, 40.0, "%"], "from": [14.0, 0.0, "UNIT_METRES"]})
+		{"bonus": [50.0, 50.0, "%"], "from": [14.0, 0.0, "UNIT_METRES"]})
 	_card(api, "vow_closeness", "white", {"damage_pct": -10.0}, {"damage_bonus": _near},
-		{"bonus": [40.0, 40.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
-	_card(api, "vow_fasting", "white", {"damage_pct": 22.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
-	_card(api, "vow_precision", "white", {"crit_chance": 14.0, "crit_mult": 0.25, "damage_pct": -8.0})
+		{"bonus": [65.0, 65.0, "%"], "within": [6.0, 0.0, "UNIT_METRES"]})
+	_card(api, "vow_fasting", "white", {"damage_pct": 13.0}, {"heal_bonus": _fasting}, {"price": [30.0, 30.0, "%"]})
+	# Crit chance and crit damage multiply, so a later copy brings less crit damage and takes a little less.
+	_card(api, "vow_precision", "white", {"crit_chance": 14.0, "crit_mult": 0.25, "damage_pct": -8.0}, {}, {},
+		{"crit_mult": 0.05, "damage_pct": -7.0})
 	# --- Green ---
-	_card(api, "vow_glass", "green", {"damage_pct": 35.0, "max_health": -25.0})
-	_card(api, "vow_blood", "green", {"lifesteal": 8.0, "spell_lifesteal": 8.0, "max_health": -30.0})
-	_card(api, "vow_stillness", "epic", {"move_speed_pct": -15.0}, {"damage_bonus": _still},
-		{"bonus": [85.0, 85.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
-	_card(api, "vow_open_wound", "green", {"crit_chance": 25.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})
-	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [40.0, 40.0, "%"], "price": [40.0, 0.0]})
-	_card(api, "vow_prayer", "green", {"cooldown_pct": -30.0, "attack_speed_pct": -20.0})
-	_card(api, "vow_mountain", "epic", {"max_health": 130.0, "size_pct": 15.0, "move_speed_pct": -12.0})
+	_card(api, "vow_glass", "green", {"damage_pct": 40.0, "max_health": -25.0})
+	# Less health also lowers the end of lifesteal a second, so the price is small and only a third of it comes again.
+	_card(api, "vow_blood", "green", {"damage_pct": 20.0, "lifesteal": 8.0, "spell_lifesteal": 8.0, "max_health": -15.0},
+		{}, {}, {"max_health": -5.0})
+	_card(api, "vow_stillness", "epic", {"move_speed_pct": -15.0, "max_health": 50.0}, {"damage_bonus": _still},
+		{"bonus": [250.0, 250.0, "%"], "still": [0.7, 0.0, "UNIT_SECONDS"]})
+	_card(api, "vow_open_wound", "green", {"crit_chance": 33.0}, {"hit": _bleed}, {"price": [1.0, 1.0]})
+	_card(api, "vow_poverty", "green", {}, {"damage_bonus": _poor}, {"bonus": [60.0, 60.0, "%"], "price": [40.0, 0.0]},
+		{}, {"gold_values": ["price"]})
+	_card(api, "vow_prayer", "green", {"cooldown_pct": -37.5, "attack_speed_pct": -20.0})
+	_card(api, "vow_mountain", "epic", {"max_health": 170.0, "size_pct": 15.0, "move_speed_pct": -12.0})
 	# --- Red ---
-	_card(api, "vow_luck", "epic", {"luck": 0.7, "damage_pct": -15.0})
-	_card(api, "vow_last_day", "epic", {"damage_pct": 65.0, "max_health": -45.0})
+	_card(api, "vow_luck", "epic", {"luck": 1.75, "damage_pct": -15.0})
+	_card(api, "vow_last_day", "epic", {"damage_pct": 78.0, "max_health": -45.0})
 	_card(api, "vow_storm", "epic", {"armor": -8.0}, {"ability": _storm},
-		{"damage": [55.0, 55.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
-	_card(api, "vow_hollow", "red", {"max_health": -50.0}, {"tick": _hollow, "hurt": _hollow_hurt},
-		{"barrier": [220.0, 220.0], "calm": [2.5, 0.0, "UNIT_SECONDS"]})
+		{"damage": [56.0, 56.0], "most": [5.0, 0.0], "reach": [14.0, 0.0, "UNIT_METRES"]})
+	_card(api, "vow_hollow", "red", {"max_health": -50.0, "armor": 24.0, "damage_pct": 100.0}, {"tick": _hollow, "hurt": _hollow_hurt},
+		{"barrier": [120.0, 60.0], "calm": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_challenge", "red", {}, {"loot": _challenge, "tick": _challenge_won},
-		{"foes": [3.0, 0.0], "cards": [2.0, 2.0], "wait": [30.0, 0.0, "UNIT_SECONDS"]})
+		{"foes": [3.0, 0.0], "cards": [4.0, 4.0, "", 8.0], "wait": [220.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_ecstasy", "red", {}, {"ability": _rapture, "tick": _sobered},
-		{"bonus": [140.0, 140.0, "%"], "speed": [70.0, 70.0, "%"], "time": [7.0, 0.0, "UNIT_SECONDS"], "price": [30.0, 0.0, "%"],
+		{"bonus": [260.0, 260.0, "%"], "speed": [65.0, 65.0, "%"], "time": [12.0, 0.0, "UNIT_SECONDS"], "price": [30.0, 0.0, "%"],
 			"after": [4.0, 0.0, "UNIT_SECONDS"]})
 	_card(api, "vow_arena", "red", {}, {"tick": _arena},
-		{"bonus": [130.0, 130.0, "%"], "price": [35.0, 0.0, "%"], "radius": [11.0, 0.0, "UNIT_METRES"], "time": [12.0, 0.0, "UNIT_SECONDS"],
+		{"bonus": [290.0, 290.0, "%"], "price": [35.0, 0.0, "%"], "radius": [11.0, 0.0, "UNIT_METRES"], "time": [16.0, 0.0, "UNIT_SECONDS"],
 			"wait": [20.0, 0.0, "UNIT_SECONDS"]})
 
 
 ## Not for enemies: what a card takes was weighed against a hero.
 static func _card(api: ModApi, id: String, rarity: String, stats: Dictionary, triggers: Dictionary = {},
-		values: Dictionary = {}) -> void:
+		values: Dictionary = {}, growth: Dictionary = {}, extra: Dictionary = {}) -> void:
 	api.item({"id": id, "pack": PACK, "rarity": rarity, "stats": stats, "triggers": triggers, "values": values,
-		"enemy_allowed": false})
+		"growth": growth, "enemy_allowed": false, "power": POWER.get(id, -1.0)}.merged(extra))
 
 
 static func _spoke(t: ItemTriggers.Trigger) -> void:
@@ -104,7 +119,7 @@ static func _bleed(t: ItemTriggers.Trigger) -> void:
 static func _poor(t: ItemTriggers.Trigger) -> float:
 	if not t.is_player():
 		return 0.0
-	var most := MapObjects.price(t.value("price"), t.world.difficulty)
+	var most := MapObjects.card_gold(t.value("price"), t.world)
 	return t.value("bonus") / 100.0 if (t.world.players[t.owner.id] as Player).gold < most else 0.0
 
 
@@ -167,7 +182,7 @@ static func _challenge_won(t: ItemTriggers.Trigger) -> void:
 			continue
 		called.erase(one)
 		var p := CardKit.player(t)
-		for k in mini(int(t.value("cards")), 5):
+		for k in int(t.value("cards")):
 			var id := t.world.objects.roll_item(one.tier, one.rarities, [], p)
 			if id != "":
 				t.world.pickups.launch(id, one.at, p)
@@ -177,7 +192,7 @@ static func _rapture(t: ItemTriggers.Trigger) -> void:
 	if not CardKit.is_spell(t) or not CardKit.rested(t, "rest", t.value("time") + t.value("after")):
 		return
 	t.notes()["until"] = t.world.run_time + t.value("time")
-	t.buff("ecstasy", roundi(t.value("bonus")), t.value("time"))
+	t.buff("ecstasy", roundi(t.value("bonus") / STEP), t.value("time"))
 	t.show("shockwave", t.world.ref_pos(t.owner), {"radius": 3.5, "color": RAPTURE, "duration": 1.6})
 
 
@@ -202,6 +217,6 @@ static func _arena(t: ItemTriggers.Trigger) -> void:
 		notes["at"] = CardKit.player(t).position
 		t.show("arena", notes.at, {"important": true, "radius": t.value("radius"), "seconds": t.value("time"), "color": DUST})
 	for friend in t.friends(notes.at, t.value("radius")):
-		CardKit.keep(t, friend, "arena", roundi(t.value("bonus")), 0.6)
+		CardKit.keep(t, friend, "arena", roundi(t.value("bonus") / STEP), 0.6)
 	for body in t.foes(notes.at, t.value("radius"), 32):
-		CardKit.keep(t, body, "arena", roundi(t.value("price")), 0.6)
+		CardKit.keep(t, body, "arena", roundi(t.value("price") / STEP), 0.6)
