@@ -14,9 +14,10 @@ const RootsView := preload("res://mods/core/roots_view.gd")
 const TIME_LIMIT := 900.0
 const ID := "great_roots"
 const SEEDS := [1, 2, 5, 13, 21, 24, 42, 700, 1000, 20261229]
-## Places (12 m squares) where a root is drawn more than a metre from anything solid: thin ends and the edges of arches
-## leave a few.
-const LOOSE_PLACES := 8
+## Places (12 m squares) where a root is drawn more than a metre from anything solid. Thin ends of sticks, the edges of
+## arches and knots at the feet of trunks leave up to ten on a seed of 48; skin that stands off the solid wood gives 25
+## and more.
+const LOOSE_PLACES := 12
 ## The narrowest a way may be, metres.
 const WAY := 8
 
