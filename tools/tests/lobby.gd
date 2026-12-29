@@ -514,13 +514,16 @@ func _check_party(screen: LobbyScreen, state: Dictionary) -> void:
 ## others and of the panels. The canvas is the same at 1080p and 720p.
 func _check_everyone_seen(screen: LobbyScreen, state: Dictionary) -> void:
 	var party := screen.party
-	var heroes := ["navij", "ruda", "hex"]
+	var heroes := ["navij", "ruda", "hex", "toll"]
 	var bad: PackedStringArray = []
 	for count in [2, 3, 4]:
-		for choice in int(pow(3, count)):
+		for choice in int(pow(heroes.size(), count)):
 			var order: Array = []
 			for i in count:
-				order.append(heroes[(choice / int(pow(3, i))) % 3])
+				order.append(heroes[(choice / int(pow(heroes.size(), i))) % heroes.size()])
+			# Four with him among them are 175 more orders, too long for every run.
+			if count == 4 and order.has("toll"):
+				continue
 			var joined := state.duplicate(true)
 			joined.countdown = 0.0
 			joined.members = []
