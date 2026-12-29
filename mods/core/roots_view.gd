@@ -126,8 +126,8 @@ func _clear_hollow(wood: _Skins, plan: Dictionary) -> void:
 		var off := Vector2(p.x, p.z) - door
 		var back := -off.dot(facing)
 		return back > 0.6 and back < RootsPlan.HOLLOW_DEPTH - 0.2 \
-			and absf(off.dot(facing.orthogonal())) < RootsPlan.HOLLOW_HALF - 0.35 \
-			and p.y > floor_h - 0.5 and p.y < floor_h + RootsPlan.DOOR_HEIGHT - 0.3
+			and absf(off.dot(facing.orthogonal())) < RootsPlan.HOLLOW_HALF - 0.05 \
+			and p.y > floor_h - 0.5 and p.y < floor_h + RootsPlan.DOOR_HEIGHT - 1.15
 	wood.clear(door - facing * RootsPlan.HOLLOW_DEPTH * 0.5, RootsPlan.HOLLOW_DEPTH + 24.0, inside)
 
 
