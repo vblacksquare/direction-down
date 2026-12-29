@@ -11,7 +11,7 @@ const DT := NetConst.PHYS_DT
 const MODS := ["res://mods_src/pawnbroker"]
 ## Boss -> its volleys.
 const VOLLEYS := {"rotten_treant": ["treant_spit"], "drowned_keeper": ["keeper_flares"],
-	"guardian": ["guardian_hurl", "guardian_coals"], "pawnbroker": ["pawn_coins"],
+	"guardian": ["guardian_hurl"], "pawnbroker": ["pawn_coins"],
 	"hollow_pillar": ["pillar_throw", "pillar_hurl"], "salt_colossus": ["salt_volley"],
 	"storm_windborne": ["storm_scraps", "storm_scraps_torn", "storm_scraps_bare"],
 	"fields_sower": ["fields_seed"], "mire_hermit": ["mire_hermit_timber"],

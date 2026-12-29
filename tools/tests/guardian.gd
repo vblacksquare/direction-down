@@ -1,7 +1,8 @@
 extends Node
-## The third boss, the Guardian of the planet, on a real server-side World: where it waits, how it is called, every
-## attack of its three phases (who it hits, and that there is a way out of each, on the ground and in the air), the slabs
-## against its beams, one player or eight, what it leaves behind. Exits with code 1 if a check fails.
+## The third boss, the Guardian of the planet, on a real server-side World: where it waits, how it is called, the six
+## abilities of its one phase (who each hits, and that there is a way out of each, on the ground and in the air), the
+## chains that stay lying, the slabs against its furnace, what it chooses, one player or eight, what it leaves behind and
+## that nothing of it stays once it is dead. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/guardian.gd
 
@@ -9,6 +10,8 @@ const Heads := preload("res://tools/tests/lib/heads.gd")
 const Guardian := preload("res://mods/core/guardian.gd")
 const DT := NetConst.PHYS_DT
 const NOBODY := {"kind": "none"}
+const ABILITIES: Array[String] = ["guardian_chains", "guardian_furnace", "guardian_hurl", "guardian_lash",
+	"guardian_leap", "guardian_toll"]
 
 var _world: World
 var _players: Array[Player] = []
@@ -42,50 +45,21 @@ func _physics_process(_delta: float) -> void:
 	_b = _player(2)
 	_check_data()
 	_check_arrival()
-	_check_chained()
-	_check_turns()
-	_check_alarm()
+	_check_one_phase()
+	_check_lash()
+	_check_hurl()
+	_check_leap()
+	_check_chains()
+	_check_toll()
 	_check_furnace()
+	_check_walking()
+	_check_mind()
 	_check_crowd()
 	_check_drop_effect()
 	_check_death()
 	_check_wave_stones()
 	print("[test] guardian: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
-
-
-## The client's side of the longest wave: its stones jump up all the way, and a heap that has sunk and gone does not set
-## the wave off from the middle again.
-func _check_wave_stones() -> void:
-	var fx: GDScript = load("res://mods/core/guardian_fx.gd")
-	var def: EnemyAttackDef = Content.enemy_attacks.guardian_quake
-	var middle := Vector3(0.0, _world.level.height_at(0.0, 0.0), 0.0)
-	var data := {"points": [middle], "from": def.radius, "length": def.length, "width": def.width, "height": def.height,
-		"active": def.duration}
-	_world._fx_root = Node3D.new()
-	_world.add_child(_world._fx_root)
-	var wave: GroundWave = fx.paving(_world, data)
-	add_child(wave)
-	wave.setup(_world.level, data)
-	wave.run(def.duration * 0.5)
-	wave.run(def.duration)
-	var heaps := _heaps()
-	var far := 0.0
-	for heap: Node in heaps:
-		for s: Array in heap.get("_slabs"):
-			far = maxf(far, _flat((s[1] as Transform3D).origin - middle))
-	_check("the paving jumps as far as the wave runs", far > def.length - 2.0, true)
-	for heap: Node in heaps:
-		heap.free()
-	wave.run(def.duration)
-	_check("... and not again once it has sunk", _heaps().size(), 0)
-	wave.free()
-	_world._fx_root.free()
-	_world._fx_root = null
-
-
-func _heaps() -> Array:
-	return _world._fx_root.get_children().filter(func(n: Node) -> bool: return n.get("_slabs") != null)
 
 
 func _check_data() -> void:
@@ -96,21 +70,22 @@ func _check_data() -> void:
 	_check("its animations are not loaded where it cannot come", EnemyView.comes_to(def, null), false)
 	_check("its name and line", [tr(def.name_key), tr(def.boss.line_key) != def.boss.line_key], ["Страж", true])
 	_check("it resists control", def.control_resist >= 80.0, true)
-	_check("its body changes where its phases do", def.bearings, [Guardian.SECOND, Guardian.THIRD])
-	_check("three phases", (def.boss.phases as Array).size(), 3)
-	for phase: Dictionary in def.boss.phases:
-		_check("phase %s is named" % phase.name_key, tr(phase.name_key) != phase.name_key, true)
-		_check("... three or four attacks and more", (phase.attacks as Array).size() >= 4, true)
-		for item: String in phase.items:
-			var item_def: ItemDef = Content.items[item]
-			_check("%s is a yellow item of its own" % item, [item_def.rarity, item_def.hidden], ["yellow", true])
-			for id: String in item_def.enemy_attacks:
-				_check("... its attack %s" % id, Content.enemy_attacks.has(id), true)
+	_check("one phase, without a name, a gate or immunity", [(def.boss.phases as Array).size(),
+		["name_key", "gate", "immune", "attacks"].any(func(key: String) -> bool: return def.boss.phases[0].has(key)),
+		def.bearings], [1, false, []])
+	var held: Array = []
+	for item: String in def.boss.phases[0].items:
+		var item_def: ItemDef = Content.items[item]
+		_check("%s is a yellow item of its own that changes no number" % item,
+			[item_def.rarity, item_def.hidden, item_def.stats.is_empty()], ["yellow", true, true])
+		held.append_array(item_def.enemy_attacks)
+	held.sort()
+	_check("its six abilities", held, ABILITIES)
 	var anim := _strikes()
 	for id: String in Content.enemy_attacks:
-		if not id.begins_with("guardian_"):
-			continue
 		var attack: EnemyAttackDef = Content.enemy_attacks[id]
+		if not id.begins_with("guardian_") or attack.anim == "":
+			continue
 		_check("%s has its clip, which strikes as its windup ends" % id,
 			[anim.has(attack.anim), is_equal_approx(float(anim.get(attack.anim, {}).get("time", -1.0)), attack.windup)],
 			[true, true])
@@ -129,77 +104,114 @@ func _check_arrival() -> void:
 	_check("called by name", fight.activate(NOBODY, "guardian"), true)
 	_check("its own boss was called", fight.def_id, "guardian")
 	_tick_for(6.0)
-	_check("it has arrived, chained", [fight.stage, fight.phase], ["fight", 1])
+	_check("it has arrived", [fight.stage, fight.phase], ["fight", 1])
 	_boss = fight.slot
 	_at = _world.enemies.pos[_boss]
 
 
-func _check_chained() -> void:
-	# The chain: an arc in front, and low.
-	_fresh(Vector3(9.0, 0.0, 0.0), Vector3(-9.0, 0.0, 0.0))
-	_cast("guardian_lash")
-	_strike()
-	_check("the chain takes who is in front, not behind", [_hurt(_a), _hurt(_b)], [true, false])
-	_fresh(Vector3(9.0, 0.0, 0.0), Vector3(-9.0, 0.0, 0.0))
-	_cast("guardian_lash")
-	_lift(_a, 2.2)
-	_strike()
-	_check("... and passes under who is above it", _hurt(_a), false)
-	# The fists: round it, then a ring that runs out.
-	_fresh(Vector3(4.0, 0.0, 0.0), Vector3(-20.0, 0.0, 0.0))
-	_cast("guardian_hammer")
-	_strike()
-	_check("the fists take who is close", [_hurt(_a), _hurt(_b)], [true, false])
-	_run_out()
-	_check("... and the ring finds who stands far", _hurt(_b), true)
-	_fresh(Vector3(30.0, 0.0, 0.0), Vector3(-20.0, 0.0, 0.0))
-	_cast("guardian_hammer")
-	_strike()
-	_run_out(_b, 1.6)
-	_check("... and passes under who jumps", _hurt(_b), false)
-	# The cracks: towards every player; a step aside is enough.
-	_fresh(Vector3(16.0, 0.0, 0.0), Vector3(0.0, 0.0, 18.0))
-	_cast("guardian_fissure")
-	var t := _telegraph()
-	_check("cracks run three ways or more", (t.values.angles as Array).size() >= 3, true)
-	_strike()
-	_check("... to both players, who are thrown up", [_hurt(_a), _hurt(_b), _a.velocity.y > 9.0], [true, true, true])
-	_fresh(Vector3(16.0, 0.0, 0.0), Vector3(0.0, 0.0, 18.0))
-	_cast("guardian_fissure")
-	_place(_a, _a.position + Vector3(0.0, 0.0, 3.6))
-	_strike()
-	_check("a few steps off the crack are enough", _hurt(_a), false)
-	# The leap.
-	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0))
-	_cast("guardian_leap")
-	var to: Vector3 = _telegraph().points[0]
-	_check("it leaps at who is far", to.distance_to(_a.position) < 2.0, true)
-	_place(_a, _a.position + Vector3(0.0, 0.0, 10.0))
-	_strike()
-	_check("running out from under it is enough", _hurt(_a), false)
-	_world.enemies.pos[_boss] = _at
-
-
-## Each phase begins with the body changing, and nothing hurts it while it does.
-func _check_turns() -> void:
-	_fresh(Vector3(8.0, 0.0, 0.0), Vector3(-30.0, 0.0, 0.0))
+func _check_one_phase() -> void:
 	var fight := _world.boss_fight
-	_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss] * 0.5
-	fight.step(DT)
-	_check("phase 2, and it tears its chains out", [fight.phase, _telegraph().get("attack", "")], [2, "guardian_unchain"])
-	_check("... unhurt meanwhile", fight.shielded({"kind": "enemy", "id": _boss}), true)
-	_strike()
-	_check("... whoever stands by it is flung", [_hurt(_a), _a.velocity.y > 5.0], [true, true])
-	_tick_for(4.0)
-	_check("... and then it can be hurt again", fight.shielded({"kind": "enemy", "id": _boss}), false)
-	_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss] * 0.2
-	fight.step(DT)
-	_check("phase 3, and the furnace takes it", [fight.phase, _telegraph().get("attack", "")], [3, "guardian_ignite"])
-	_tick_for(4.0)
+	for share: float in [1.0, 0.6, 0.29, 0.05]:
+		_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss] * share
+		fight.step(DT)
+		var has := _world.enemy_attacks.attacks_of(_boss).duplicate()
+		has.sort()
+		_check("at %d%% of its health: the one phase, all six, open to harm" % roundi(share * 100.0),
+			[fight.phase, Array(has), fight.shielded({"kind": "enemy", "id": _boss})], [1, Array(ABILITIES), false])
 	_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss]
 
 
-func _check_alarm() -> void:
+func _check_lash() -> void:
+	_fresh(Vector3(9.0, 0.0, 0.0), Vector3(-12.0, 0.0, 0.0))
+	_cast("guardian_lash")
+	_strike()
+	_check("the chain takes who is in front, not behind", [_hurt(_a), _hurt(_b)], [true, false])
+	_fresh(Vector3(9.0, 0.0, 0.0), Vector3(-12.0, 0.0, 0.0))
+	_cast("guardian_lash")
+	_lift(_a, 1.35)
+	_strike()
+	_check("... and passes under who jumps", _hurt(_a), false)
+
+
+func _check_hurl() -> void:
+	_fresh(Vector3(30.0, 0.0, 0.0), Vector3(-45.0, 0.0, 0.0))
+	_cast("guardian_hurl")
+	_check("... a block that hits who stands", _watch(5.0)[0], true)
+	_fresh(Vector3(30.0, 0.0, 0.0), Vector3(-45.0, 0.0, 0.0))
+	_cast("guardian_hurl")
+	_strike()
+	_place(_a, _a.position + Vector3(0.0, 0.0, 9.0))
+	_check("... and misses who steps away as it leaves", _watch(4.0)[0], false)
+	_fresh(Vector3(26.0, 0.0, 0.0), Vector3(-45.0, 0.0, 0.0))
+	_lift(_a, 12.0)
+	_cast("guardian_hurl")
+	_check("... reaches who hangs 12 m up", _watch(5.0, {_a: 12.0})[0], true)
+
+
+func _check_leap() -> void:
+	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0))
+	_cast("guardian_leap")
+	var to: Vector3 = _telegraph().points[0]
+	_check("it leaps at who is near enough and far", to.distance_to(_a.position) < 2.0, true)
+	_place(_a, _a.position + Vector3(0.0, 0.0, 10.0))
+	_strike()
+	_check("running out from under it is enough", _hurt(_a), false)
+	_check("... and then the paving runs out from where it lands", _telegraph().get("attack", ""), "guardian_ripple")
+	_check("... which passes under who jumps", _watch(2.5, {_a: 1.3})[0], false)
+	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0))
+	_cast("guardian_leap")
+	_strike()
+	_check("who stays under it is struck", _hurt(_a), true)
+	_heal(_a)
+	_check("... and not again by the ring", _watch(2.5)[0], false)
+	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0))
+	_cast("guardian_leap")
+	_place(_a, _a.position + Vector3(0.0, 0.0, 13.0))
+	_strike()
+	_check("... the ring finds who stands off", _watch(2.5)[0], true)
+	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(-40.0, 0.0, 0.0))
+	_cast("guardian_leap")
+	_lift(_a, 12.0)
+	_strike()
+	_check("it swats who hangs 12 m over the spot", _hurt(_a), true)
+	_quiet()
+	_world.enemies.pos[_boss] = _at
+
+
+func _check_chains() -> void:
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 16.0))
+	_cast("guardian_chains")
+	var t := _telegraph()
+	_check("a chain across each hero's way, and two that pen the first in", (t.values.lines as Array).size(), 4)
+	_strike()
+	_check("the fall of them takes who stands in their way", [_hurt(_a), _hurt(_b)], [true, true])
+	_check("... and they stay lying", _telegraph().get("attack", ""), "guardian_strung")
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 16.0))
+	_cast("guardian_chains")
+	_lift(_a, 1.4)
+	_strike()
+	_check("jumping is out of their way", _hurt(_a), false)
+	# Off the chains while they settle, then into one of them.
+	t = _telegraph()
+	var on := _on_chain(t, 0)
+	_place(_a, _at + Vector3(2.0, 0.0, 2.0) * 3.5)
+	_place(_b, _at + Vector3(-22.0, 0.0, -22.0))
+	_watch(1.0)
+	_place(_a, on)
+	_check("who walks into a lying one trips", _watch(0.1)[0], true)
+	_check("... and is slowed", Effects.stacks(_world, _world.enemies.sides.body(1), "guardian_tripped") > 0, true)
+	_heal(_a)
+	_check("... not twice at once", _watch(1.0)[0], false)
+	_check("... but again if they stay", _watch(1.5)[0], true)
+	_heal(_a)
+	_place(_a, _on_chain(t, 1))
+	_lift(_a, 1.2)
+	_check("... who is over it in a jump is not caught", _watch(1.0, {_a: 1.2})[0], false)
+	_watch(10.0)
+	_check("after ten seconds they are gone", _world.enemy_attacks.casts.size(), 0)
+
+
+func _check_toll() -> void:
 	_fresh(Vector3(12.0, 0.0, 0.0), Vector3(-14.0, 0.0, 0.0))
 	var before := _world.enemies.hostile_count()
 	_cast("guardian_toll")
@@ -207,110 +219,75 @@ func _check_alarm() -> void:
 	var came := _world.enemies.hostile_count() - before
 	_check("the bells call crawlers (%d)" % came, came >= 5, true)
 	_clear_others()
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-15.0, 0.0, 0.0))
-	_cast("guardian_masonry")
-	var t := _telegraph()
-	_check("a block over each player, and others", (t.points as Array).size(), 2 + 3 + 1)
-	_lift(_b, 14.0)
-	_strike()
-	_check("... takes who stands, and who flies over", [_hurt(_a), _hurt(_b)], [true, true])
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-15.0, 0.0, 0.0))
-	_cast("guardian_masonry")
-	_step_out(_a, _telegraph(), Guardian.BLOCK_RADIUS)
-	_strike()
-	_check("stepping out of the circle is enough", _hurt(_a), false)
-	_fresh(Vector3(8.0, 0.0, 0.0), Vector3(-22.0, 0.0, 0.0))
-	_cast("guardian_flail")
-	_strike()
-	_check("the chains take who is by it", _hurt(_a), true)
-	_run_out(_b, 1.6)
-	_check("... and their ring passes under who jumps", _hurt(_b), false)
-	_fresh(Vector3(20.0, 0.0, 0.0), Vector3(-6.0, 0.0, 0.0))
-	_cast("guardian_vault")
-	_place(_a, _a.position + Vector3(0.0, 0.0, 11.0))
-	_strike()
-	_check("out from under its leap", _hurt(_a), false)
-	_world.enemies.pos[_boss] = _at
 
 
 func _check_furnace() -> void:
-	ModTimers.advance(20.0)  # any slabs of its own beams, cast since the furnace took it, sink
+	ModTimers.advance(20.0)
 	var solids := _world.solids.list.size()
 	_fresh(Vector3(22.0, 0.0, 0.0), Vector3(-24.0, 0.0, 0.0))
-	_cast("guardian_gaze")
+	_cast("guardian_furnace")
 	var t := _telegraph()
 	var cover: Array = t.get("cover", [])
-	_check("slabs rise against its low beams", [cover.size() >= 4, _world.solids.list.size() - solids == cover.size()],
-		[true, true])
-	# One player hides behind a slab and one stands in the open for the whole of it.
-	var slab: Vector3 = cover[0][0]
-	var away := Vector3(slab.x - _at.x, 0.0, slab.z - _at.z).normalized()
-	var hidden := slab + away * 3.0
-	var open := _at + Vector3(20.0, 0.0, 0.0)
-	for k in 36:
-		open = _at + Vector3(20.0, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 36.0)
-		if cover.all(func(box: Array) -> bool: return _flat(Vector3(box[0]) - open) > 7.0):
-			break
-	_place(_a, hidden)
-	_place(_b, open)
-	var hurt := [false, false]
-	for k in int((float(t.windup) + float(t.active)) / DT):
-		_world.enemy_attacks.step(DT)
-		for i in 2:
-			var p: Player = [_a, _b][i]
-			hurt[i] = hurt[i] or _hurt(p)
-			p.hp = p.stats.max_health
-			p.motor.invuln_time = 0.0
+	_check("slabs rise against it, at least one for each hero and more round", [cover.size() >= 4,
+		_world.solids.list.size() - solids == cover.size()], [true, true])
+	var outline: Array[PackedVector2Array] = (Content.attack_shapes.guardian_furnace as AttackShapeDef).polygons(t)
+	_check("what is shown leaves their shadows out", [outline.size(),
+		Geometry2D.is_point_in_polygon(_local(t, _behind(cover[0])), outline[0]),
+		Geometry2D.is_point_in_polygon(_local(t, _open(cover)), outline[0])], [1, false, true])
+	# One behind the slab by them, one in the open for the whole of it.
+	_place(_a, _behind(cover[0]))
+	_place(_b, _open(cover))
+	_strike()
+	_check("nothing is taken as it opens", [_hurt(_a), _hurt(_b)], [false, false])
+	var hurt := _watch(float(t.active) + 0.2)
 	_check("behind a slab one is safe, in the open not", hurt, [false, true])
-	_tick_for(3.0)
 	ModTimers.advance(20.0)  # no physics frame passes in here
 	_check("the slabs sink after", _world.solids.list.size(), solids)
-	# Jumping clears a low beam too.
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-30.0, 0.0, 0.0))
-	_cast("guardian_gaze")
-	t = _telegraph()
-	_strike()
-	var hit := false
-	for k in int(float(t.active) / DT):
-		_lift(_a, 1.8)
-		_world.enemy_attacks.step(DT)
-		hit = hit or _hurt(_a)
-	_check("the low beams pass under who is up", hit, false)
-	_tick_for(3.0)
-	# The high beams: only when somebody is up there, and only they are hit.
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-14.0, 0.0, 0.0))
-	_cast("guardian_crown")
-	_check("no high beams with nobody up", _world.enemy_attacks.casts.size(), 0)
-	_lift(_a, 4.6)
-	_cast("guardian_crown")
-	_check("... they come for who flies", _world.enemy_attacks.casts.size(), 1)
-	t = _telegraph()
-	_strike()
-	var up := false
-	var down := false
-	for k in int(float(t.active) / DT):
-		_lift(_a, 4.6)
-		_world.enemy_attacks.step(DT)
-		up = up or _hurt(_a)
-		down = down or _hurt(_b)
-	_check("... hit the flier and pass over who walks", [up, down], [true, false])
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-15.0, 0.0, 0.0))
-	_cast("guardian_erupt")
-	t = _telegraph()
-	_check("the ground bursts under all and round it", (t.points as Array).size(), 2 + 5)
-	_step_out(_a, t, Guardian.BURST_RADIUS)
-	_strike()
-	_check("... stepping out is enough, who stays flies", [_hurt(_a), _hurt(_b), _b.velocity.y > 10.0],
-		[false, true, true])
-	_fresh(Vector3(4.0, 0.0, 0.0), Vector3(-25.0, 0.0, 0.0))
-	_cast("guardian_quake")
-	_strike()
-	_check("the quake takes who is close", _hurt(_a), true)
-	_run_out(_b, 1.8)
-	_check("... and passes under who jumps", _hurt(_b), false)
+	for row: Array in [[12.0, "in the air there is no shelter"], [2.6, "... nor for who jumps over the slab"]]:
+		_fresh(Vector3(22.0, 0.0, 0.0), Vector3(-24.0, 0.0, 0.0))
+		_cast("guardian_furnace")
+		t = _telegraph()
+		_place(_a, _behind(t.cover[0]))
+		_lift(_a, row[0])
+		_strike()
+		_check(row[1], _watch(float(t.active) + 0.2, {_a: row[0]})[0], true)
+		ModTimers.advance(20.0)
 
 
-## With eight players the cracks, blocks, bursts and slabs are still right.
+## It walks on in the attacks that let it.
+func _check_walking() -> void:
+	for row: Array in [["guardian_hurl", true], ["guardian_toll", true], ["guardian_lash", false],
+			["guardian_leap", false], ["guardian_chains", false], ["guardian_furnace", false]]:
+		_fresh(Vector3(16.0, 0.0, 0.0), Vector3(-30.0, 0.0, 0.0))
+		_world.enemy_attacks._striding.clear()
+		_cast(row[0])
+		_check("%s: it walks meanwhile" % row[0], _world.enemy_attacks.is_striding(_boss), row[1])
+		ModTimers.advance(20.0)
+	_clear_others()
+
+
+func _check_mind() -> void:
+	_fresh(Vector3(8.0, 0.0, 0.0), Vector3(-30.0, 0.0, 0.0))
+	_check("close by: the sweep is worth more than chains", _worth_of(_a) , [140, 70, 100, 100])
+	_place(_a, _at + Vector3(26.0, 0.0, 0.0))
+	_lift(_a, 9.0)
+	_check("in the air: nothing lying is worth much", _worth_of(_a).slice(0, 2), [20, 20])
+	_place(_a, _at + Vector3(26.0, 0.0, 0.0))
+	_a.velocity = Vector3(0.0, 0.0, 9.0)
+	_check("who runs round it gets chains", _worth_of(_a)[1], 150)
+	var walls := _wall(Vector3(14.0, 0.0, 0.0))
+	_a.velocity = Vector3.ZERO
+	_check("behind cover: it comes over, rather than throws", _worth_of(_a).slice(2, 4), [50, 160])
+	for id: int in walls:
+		_world.solids.remove(id)
+	_world.enemy_attacks.cast(Content.enemy_attacks.guardian_arrival, _boss, _at)
+	_quiet()
+	_check("the furnace stays shut after its arrival", _furnace_worth(), 0.0)
+	_world.run_time += 30.0
+	_check("... for a while", _furnace_worth(), 1.0)
+
+
+## With eight players the chains and slabs are still right.
 func _check_crowd() -> void:
 	_quiet()
 	for i in range(3, 9):
@@ -318,19 +295,17 @@ func _check_crowd() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for p in _players:
-		var away := rng.randf_range(9.0, 24.0)
+		var away := rng.randf_range(12.0, 30.0)
 		var a := rng.randf() * TAU
 		_place(p, _at + Vector3(sin(a) * away, 0.0, cos(a) * away))
-	_cast("guardian_fissure")
-	_check("eight players: at most five cracks", (_telegraph().values.angles as Array).size(), 5)
+	_cast("guardian_chains")
+	_check("eight players: at most five chains", (_telegraph().values.lines as Array).size(), 5)
 	_quiet()
-	_cast("guardian_masonry")
-	_check("... a block for each", (_telegraph().points as Array).size() >= 8 + 7, true)
+	_cast("guardian_furnace")
+	_check("... and more slabs", (_telegraph().cover as Array).size() >= 7, true)
 	_quiet()
-	_cast("guardian_gaze")
-	_check("... and as many slabs", (_telegraph().cover as Array).size() >= 4, true)
-	_quiet()
-	_tick_for(10.0)
+	ModTimers.advance(20.0)
+	_tick_for(1.0)
 	for p in _players.slice(2):
 		p.alive = false
 
@@ -361,10 +336,53 @@ func _check_death() -> void:
 	_b.alive = true
 	_world.pickups.list.clear()
 	_boss = fight.slot
+	# Its chains lying and its slabs up as it dies.
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 16.0))
+	_cast("guardian_chains")
+	_strike()
+	var solids := _world.solids.list.size()
+	_world.enemy_attacks.cast(Content.enemy_attacks.guardian_furnace, _boss, _at)
+	_check("chains lying, slabs up", [_lying("guardian_strung"), _world.solids.list.size() > solids], [true, true])
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _boss}, 1e9, "pure")
 	_check("dead", fight.stage, "dead")
+	_check("... nothing of it stays lying or standing", [_lying("guardian_strung"), _world.solids.list.size()],
+		[false, solids])
 	var drops: Array = _world.pickups.list.values().filter(func(p: Dictionary) -> bool: return p.item == Guardian.DROP)
 	_check("every living player is thrown a clapper", drops.size(), 2)
+
+
+## The client's side of the longest wave: its stones jump up all the way, and a heap that has sunk and gone does not set
+## the wave off from the middle again.
+func _check_wave_stones() -> void:
+	var fx: GDScript = load("res://mods/core/guardian_fx.gd")
+	var def: EnemyAttackDef = Content.enemy_attacks.guardian_ripple
+	var middle := Vector3(0.0, _world.level.height_at(0.0, 0.0), 0.0)
+	var data := {"points": [middle], "from": def.radius, "length": def.length, "width": def.width, "height": def.height,
+		"active": def.duration}
+	_world._fx_root = Node3D.new()
+	_world.add_child(_world._fx_root)
+	var wave: GroundWave = fx.paving(_world, data)
+	add_child(wave)
+	wave.setup(_world.level, data)
+	wave.run(def.duration * 0.5)
+	wave.run(def.duration)
+	var heaps := _heaps()
+	var far := 0.0
+	for heap: Node in heaps:
+		for s: Array in heap.get("_slabs"):
+			far = maxf(far, _flat((s[1] as Transform3D).origin - middle))
+	_check("the paving jumps as far as the wave runs", far > def.length - 2.0, true)
+	for heap: Node in heaps:
+		heap.free()
+	wave.run(def.duration)
+	_check("... and not again once it has sunk", _heaps().size(), 0)
+	wave.free()
+	_world._fx_root.free()
+	_world._fx_root = null
+
+
+func _heaps() -> Array:
+	return _world._fx_root.get_children().filter(func(n: Node) -> bool: return n.get("_slabs") != null)
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -391,9 +409,13 @@ func _place(p: Player, at: Vector3) -> void:
 	p.teleport(at)
 	p.velocity = Vector3.ZERO
 	p.motor.grounded = true
+	p.alive = true
+	_heal(p)
+
+
+func _heal(p: Player) -> void:
 	p.motor.invuln_time = 0.0
 	p.hp = p.stats.max_health
-	p.alive = true
 
 
 ## Holds a player `metres` above the ground.
@@ -404,6 +426,7 @@ func _lift(p: Player, metres: float) -> void:
 ## Both players at these offsets from the boss, whole and standing, and the boss at its place facing the first.
 func _fresh(first: Vector3, second: Vector3) -> void:
 	_quiet()
+	ModTimers.advance(20.0)
 	_world.enemies.pos[_boss] = _at
 	_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss]
 	_place(_a, _at + first)
@@ -413,10 +436,17 @@ func _fresh(first: Vector3, second: Vector3) -> void:
 
 func _cast(id: String) -> void:
 	_world.enemy_attacks.cast(Content.enemy_attacks[id], _boss, _world.enemies.pos[_boss])
+	# A cast sets its next attack of its own after it; the checks want only theirs.
+	for c: Dictionary in _world.enemy_attacks.carriers.values():
+		c.wait = 1000.0
 
 
 func _telegraph() -> Dictionary:
 	return _world.enemy_attacks.casts[0].telegraph if not _world.enemy_attacks.casts.is_empty() else {}
+
+
+func _lying(attack: String) -> bool:
+	return _world.enemy_attacks.casts.any(func(c: Dictionary) -> bool: return c.telegraph.attack == attack)
 
 
 func _strike() -> void:
@@ -425,23 +455,82 @@ func _strike() -> void:
 		_world.enemy_attacks.step(DT)
 
 
-## Steps the attack until it is over, `p` held `metres` up if given.
-func _run_out(p: Player = null, metres: float = 0.0) -> void:
-	for k in int(3.0 / DT):
-		if p:
-			_lift(p, metres)
+## Steps the attacks and the shots for `seconds`, the players of `held` kept that high up. [whether the first was hurt,
+## whether the second was].
+func _watch(seconds: float, held: Dictionary = {}) -> Array:
+	var hurt := [false, false]
+	for k in roundi(seconds / DT):
+		for p: Player in held:
+			_lift(p, held[p])
 		_world.enemy_attacks.step(DT)
+		_world.projectiles.step(DT)
+		for i in 2:
+			var p: Player = [_a, _b][i]
+			if _hurt(p):
+				hurt[i] = true
+				_heal(p)
+	return hurt
 
 
-## Puts `p` out of every circle of a telegraph.
-func _step_out(p: Player, t: Dictionary, radius: float) -> void:
-	for d: float in [4.5, 6.0, 7.5]:
-		for k in 16:
-			var to := p.position + Vector3(0.0, 0.0, d).rotated(Vector3.UP, TAU * k / 16.0)
-			if (t.points as Array).all(func(at: Vector3) -> bool:
-					return Vector2(at.x - to.x, at.z - to.z).length() > radius + 0.6):
-				_place(p, to)
-				return
+## A point in the world of lying chain `i`, a quarter of the way along it.
+func _on_chain(t: Dictionary, i: int) -> Vector3:
+	var line: Array = t.values.lines[i]
+	var at: Vector2 = (line[0] as Vector2).lerp(line[1], 0.25)
+	return (t.points[0] as Vector3) + Basis(Vector3.UP, float(t.yaw)) * Vector3(at.x, 0.0, -at.y)
+
+
+## Where to stand so that a slab is between one and the boss.
+func _behind(box: Array) -> Vector3:
+	var slab: Vector3 = box[0]
+	return slab + Vector3(slab.x - _at.x, 0.0, slab.z - _at.z).normalized() * 1.8
+
+
+## Somewhere 20 m off with no slab anywhere near the line to it.
+func _open(cover: Array) -> Vector3:
+	for k in 72:
+		var way := Vector3(20.0, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 72.0)
+		if cover.all(func(box: Array) -> bool:
+				var to := (box[0] as Vector3) - _at
+				return Vector2(to.x, to.z).angle_to(Vector2(way.x, way.z)) > 0.5 \
+						or Vector2(to.x, to.z).angle_to(Vector2(way.x, way.z)) < -0.5):
+			return _at + way
+	return _at + Vector3(0.0, 0.0, 20.0)
+
+
+## A point of the world in the frame of a telegraph, as its outline has it.
+func _local(t: Dictionary, p: Vector3) -> Vector2:
+	var d := Basis(Vector3.UP, float(t.yaw)).inverse() * (p - (t.points[0] as Vector3))
+	return Vector2(d.x, -d.z)
+
+
+## What its mind makes of [lash, chains, hurl, leap] at `p`, each worth 100 before.
+func _worth_of(p: Player) -> Array:
+	var ids := ["guardian_lash", "guardian_chains", "guardian_hurl", "guardian_leap"]
+	var scores := {}
+	var targets := {}
+	for id: String in ids:
+		scores[id] = 100.0
+		targets[id] = p.peer_id
+	Hooks.emit("boss.choose", {"world": _world, "enemy": _boss, "def_id": "guardian", "last": "", "scores": scores,
+		"targets": targets})
+	return ids.map(func(id: String) -> int: return roundi(scores[id]))
+
+
+func _furnace_worth() -> float:
+	var scores := {"guardian_furnace": 1.0}
+	Hooks.emit("boss.choose", {"world": _world, "enemy": _boss, "def_id": "guardian", "last": "", "scores": scores,
+		"targets": {"guardian_furnace": 1}})
+	return scores.guardian_furnace
+
+
+## A wall across the line from the boss to `off`, tall enough to hide a hero from its chest; its solids.
+func _wall(off: Vector3) -> Array:
+	var out: Array = []
+	var at := _at + off
+	at.y = _world.level.height_at(at.x, at.z)
+	out.append(_world.solids.add({"center": at + Vector3(0.0, 6.0, 0.0), "size": Vector3(1.6, 12.0, 14.0), "yaw": 0.0,
+		"color": Color.GRAY}))
+	return out
 
 
 func _clear_others() -> void:
@@ -453,6 +542,7 @@ func _clear_others() -> void:
 ## Calls off every attack and keeps the boss from starting one of its own.
 func _quiet() -> void:
 	_world.enemy_attacks.end_casts()
+	_world.projectiles.clear()
 	for c: Dictionary in _world.enemy_attacks.carriers.values():
 		c.wait = 1000.0
 

@@ -496,24 +496,13 @@ func _guardian() -> void:
 	await _until(func() -> bool: return view.state.stage == "fight", 30.0)
 	_order("quiet q")
 	await _wait(3.0)
-	# [metres to stand off, attack], phase by phase; the shares of health that begin the next.
-	var phases := [
-		[[10.0, "guardian_lash"], [12.0, "guardian_hammer"], [18.0, "guardian_fissure"], [24.0, "guardian_leap"]],
-		[[16.0, "guardian_toll"], [20.0, "guardian_masonry"], [13.0, "guardian_flail"], [24.0, "guardian_vault"]],
-		[[24.0, "guardian_gaze"], [24.0, "guardian_crown"], [18.0, "guardian_quake"], [20.0, "guardian_erupt"]],
-	]
-	var shares := [0.62, 0.28]
-	for i in phases.size():
-		if i > 0:
-			await _first("city: to phase %d" % (i + 1), _hurt_boss.bind(shares[i - 1]), 6.0)
-			_order("quiet q")
-			await _clear_around()
-		for cast: Array in phases[i]:
-			for round: String in ["", " (again)"]:
-				await _stand_off(cast[0])
-				await _first("city: %s%s" % [cast[1].trim_prefix("guardian_"), round],
-					_order.bind("cast %s" % cast[1]), 6.0, 0.3)
-			await _clear_around()
+	# [metres to stand off, attack].
+	for cast: Array in [[10.0, "guardian_lash"], [24.0, "guardian_hurl"], [24.0, "guardian_leap"], [20.0, "guardian_chains"],
+			[16.0, "guardian_toll"], [24.0, "guardian_furnace"]]:
+		for round: String in ["", " (again)"]:
+			await _stand_off(cast[0])
+			await _first("city: %s%s" % [cast[1].trim_prefix("guardian_"), round], _order.bind("cast %s" % cast[1]), 7.0, 0.3)
+		await _clear_around()
 	await _first("city: boss dies", _cmd.bind("boss kill"), 9.0)
 
 

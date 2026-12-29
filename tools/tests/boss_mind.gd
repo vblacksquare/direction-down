@@ -6,6 +6,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss_mind.gd
 
 const Heads := preload("res://tools/tests/lib/heads.gd")
+const TestBoss := preload("res://tools/tests/lib/test_boss.gd")
 const DT := NetConst.PHYS_DT
 
 var _world: World
@@ -19,6 +20,8 @@ var _failed := 0
 func _ready() -> void:
 	Mods.load_all("server")
 	Mods._activate(ModInfo.from_file("res://mods_src/pawnbroker/mod.json"))
+	# A boss with phases, as a mod may make one: the game's own have one phase each.
+	TestBoss.install(false)
 	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	# This is the mind of a boss without a head (warband.gd has the others).
@@ -52,7 +55,8 @@ func _physics_process(_delta: float) -> void:
 
 func _check_chains_named() -> void:
 	for def: EnemyDef in Content.enemies.values():
-		if def.boss.is_empty() or def.boss.get("mini", false):  # a lesser one has too few attacks for chains
+		# A lesser one has too few attacks for chains, and the one of the tests none.
+		if def.boss.is_empty() or def.boss.get("mini", false) or def.id == "test_boss":
 			continue
 		var chains: Dictionary = def.boss.get("chains", {})
 		var unknown: Array = []
@@ -90,7 +94,10 @@ func _check_moves() -> void:
 
 ## A phase that replaces the attacks takes the old ones away.
 func _check_phase() -> void:
-	var fight := _world.boss_fight.call_boss("guardian", _at)
+	var def: EnemyDef = Content.enemies.test_boss
+	var phases: Array = def.boss.phases.duplicate(true)
+	def.boss.phases[2].attacks = ["test_quake", "test_leap", "test_beams"]
+	var fight := _world.boss_fight.call_boss("test_boss", _at)
 	for k in 1200:
 		_world.boss_fight.step(DT)
 		if _world.boss_fight.fight(fight).get("stage", "") == "fight":
@@ -100,14 +107,16 @@ func _check_phase() -> void:
 	for share: float in [0.5, 0.1]:
 		_world.enemies.hp[slot] = _world.enemies.max_hp[slot] * share
 		_world.boss_fight.step(DT)
-	_check("the Guardian is in its last phase", _world.boss_fight.fight(fight).phase, 3)
+	_check("the boss of the tests is in its last phase", _world.boss_fight.fight(fight).phase, 3)
 	_place(_a, Vector3(13.0, 0.0, 0.0))
 	_place(_b, Vector3(0.0, 0.0, 13.0))
 	var used := _uses(slot, 60)
-	var given := _world.enemy_attacks.attacks_of(slot)
-	_check("... and uses nothing of the first two", used.keys().filter(func(id: String) -> bool: return id not in given), [])
+	var given: Array = def.boss.phases[2].attacks
+	_check("... and uses nothing its list leaves out", used.keys().filter(func(id: String) -> bool: return id not in given), [])
 	_check("... but several of its own", used.size() >= 3, true)
+	_check("... though it still holds what gave the others", _world.enemies.items[slot].has("test_brood"), true)
 	_world.boss_fight.end_fight(fight)
+	def.boss.phases = phases
 
 
 func _check_ahead() -> void:
@@ -207,7 +216,7 @@ func _check_hook() -> void:
 ## Every boss finds something to do near, far off and at one in the air, whatever the target does.
 func _check_every_boss() -> void:
 	for def: EnemyDef in Content.enemies.values():
-		if def.boss.is_empty():
+		if def.boss.is_empty() or def.id == "test_boss":
 			continue
 		var slot := _boss(def.id)
 		var places := [Vector3(5.0, 0.0, 0.0), Vector3(25.0, 0.0, 0.0), Vector3(20.0, 20.0, 0.0)]
