@@ -973,6 +973,7 @@ class _Plan:
 			_dig_road(land, road)
 		_tones = Levelling.level(layout, pads, _tones)
 		_stamp_land()
+		Framing.banks(layout, _tones, aims)
 		for s in sown:
 			_plough_furrow(s)
 		_threshing_floor()

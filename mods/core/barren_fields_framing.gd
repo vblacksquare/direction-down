@@ -25,6 +25,11 @@ const EDGE: Array[float] = [20.0, 60.0, 24.0, 68.0]
 const TERRACE_LIPS: Array[float] = [28.0, 46.0, 66.0]
 ## Where, half width, height.
 const SWELLS: Array[Vector3] = [Vector3(48.0, 17.0, 5.0), Vector3(90.0, 22.0, 7.0)]
+## A side is flat when less than one sample in so many of its middle distance stands this high; it then gets a low
+## bank across it, this far from the landing, this wide either way and this high.
+const FLAT_HIGH := 1.5
+const FLAT_ONE_IN := 12
+const BANK := Vector3(28.0, 8.0, 3.0)
 
 
 static func _ease(t: float) -> float:
@@ -110,6 +115,68 @@ static func raise(high: PackedFloat32Array, tone: PackedFloat32Array, m: int, st
 				var k := j * m + i
 				high[k] += add.x
 				tone[k] = clampf(tone[k] + add.y, -1.0, 1.0)
+
+
+## A farmstead's level ground can take a whole side's swells with it. Such a side gets a bank between the floor and
+## the yard's houses, with a way through on the line to its far thing. Called on the levelled land; it goes round
+## whatever stands there.
+static func banks(layout: LevelGenerator.Layout, tones: PackedFloat32Array, aims: Array[Vector2]) -> void:
+	var n := layout.samples()
+	var outer := layout.outer_half()
+	var stands: Array[Rect2] = []
+	for pl: Dictionary in layout.placements:
+		var c := Vector2(pl.center.x, pl.center.z)
+		if pl.kind == "piece" and absf(c.x) < 80.0 and absf(c.y) < 80.0:
+			var size := Vector2(pl.size) * LevelPieceDef.BLOCK
+			# The threshing floor is under the landing itself: nothing to go round.
+			if c.length() > 1.0:
+				stands.append(Rect2(c - size * 0.5, size))
+	for aim in aims:
+		if aim == Vector2.ZERO or not _flat(layout, aim):
+			continue
+		var u := aim.normalized()
+		var v := Vector2(-u.y, u.x)
+		var box := Rect2(u * (BANK.x - BANK.y) - v * 22.0, Vector2.ZERO)
+		for corner: Vector2 in [u * (BANK.x - BANK.y) + v * 22.0, u * (BANK.x + BANK.y) - v * 22.0,
+				u * (BANK.x + BANK.y) + v * 22.0]:
+			box = box.expand(corner)
+		for j in range(maxi(int(box.position.y + outer), 0), mini(int(box.end.y + outer) + 2, n)):
+			for i in range(maxi(int(box.position.x + outer), 0), mini(int(box.end.x + outer) + 2, n)):
+				var p := Vector2(i - outer, j - outer)
+				var d := p.dot(u)
+				var s := p.dot(v)
+				var across := (d - BANK.x) / BANK.y
+				if absf(across) >= 1.0 or absf(s) >= 22.0:
+					continue
+				var free := 1.0
+				for r in stands:
+					var off := Vector2(maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0),
+							maxf(maxf(r.position.y - p.y, p.y - r.end.y), 0.0)).length()
+					free = minf(free, _ease((off - 1.0) / 4.0))
+				var w := _ease((22.0 - absf(s)) / 8.0) * (1.0 - 0.85 * _ease(1.0 - absf(s) / 7.0)) * free
+				if w <= 0.0:
+					continue
+				var h := _ease(1.0 - absf(across)) * w
+				var k := j * n + i
+				layout.terrain[k] += BANK.z * h
+				# Dark on the face towards the landing, pale along the crest.
+				tones[k] = clampf(tones[k] + 0.6 * _ease(1.0 - absf(across) * 2.8) * w
+						- (0.5 * h * (1.0 - h) * 4.0 if across < 0.0 else 0.0), -1.0, 1.0)
+
+
+static func _flat(layout: LevelGenerator.Layout, aim: Vector2) -> bool:
+	var u := aim.normalized()
+	var v := Vector2(-u.y, u.x)
+	var high := 0
+	var all := 0
+	for i in range(10, 36):
+		var d := i * 2.0
+		for k in range(-10, 11):
+			var p := u * d + v * (d * 0.0577 * k)
+			all += 1
+			if layout.terrain_at(p.x, p.y) >= FLAT_HIGH:
+				high += 1
+	return high * FLAT_ONE_IN < all
 
 
 ## 1 along the shape, falling to 0 at its two ends.
