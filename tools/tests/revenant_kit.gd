@@ -304,8 +304,10 @@ func _check_duel() -> void:
 			_world.enemies._sail(strong, _world.enemies.defs[_world.enemies.etype[strong]], DT)
 	_check("who runs from it is taken back (%.1f m)" % _world.enemies.pos[strong].distance_to(p.position), _world.enemies.pos[strong].distance_to(p.position) < 4.0, true)
 	_world.enemies.hp[strong] = 1.0
+	var full: float = p.stats["max_health"]
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": strong}, 50.0, "physical", 1.0, {})
 	_check("its death is a win", int(p.items.get("revenant_won", 0)), 1)
+	_check("... and five health more", p.stats["max_health"], full + 5.0)
 	p.items["revenant_won"] = 10
 	var hp: float = _world.enemies.hp[weak]
 	_world.enemies.pos[weak] = p.position + Vector3(0.0, 0.0, -3.0)

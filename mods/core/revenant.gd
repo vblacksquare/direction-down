@@ -64,6 +64,8 @@ const DUEL_COOLDOWN := 30.0
 ## Plain damage every blow of the sword has more for each duel he has won: a tenth of a white card, 15 of its 150 damage a
 ## minute, over the 69 blows he deals in one.
 const DUEL_PRIZE := 0.2
+## ... and health: a fifth of a white card, whose worth is 25.
+const DUEL_HEALTH := 5.0
 
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
 ## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
@@ -156,9 +158,10 @@ func _items() -> void:
 	_item("revenant_run", {"stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0}, "ends": {"sprint_pct": 100.0},
 		"values": RUN_LEVELS})
 	_item("revenant_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": _owe}})
-	_item("revenant_duel", {"ability": "revenant_duel", "counts": "revenant_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0]})})
+	_item("revenant_duel", {"ability": "revenant_duel", "counts": "revenant_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0], "health": [DUEL_HEALTH, 0.0]})})
 	# The duels he has won: an item, so that it is saved with the run. In no pack: the icon of the duel shows how many.
-	api.item({"id": "revenant_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.1})
+	api.item({"id": "revenant_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.3,
+		"stats": {"max_health": DUEL_HEALTH}})
 
 
 func _item(id: String, d: Dictionary) -> void:
@@ -522,7 +525,7 @@ func _on_damage(ctx: Dictionary) -> void:
 	ctx.amount *= 1.0 - _value(world.players[ctx.target.id], "revenant_duel", "shield", DUEL_SHIELD) / 100.0
 
 
-## The bound one has fallen by his own hand: from now on every blow of his is a little stronger.
+## The bound one has fallen by his own hand: from now on he and every blow of his are a little stronger.
 func _on_kill(ctx: Dictionary) -> void:
 	if _duels.is_empty() or ctx.attacker.get("kind") != "player":
 		return
