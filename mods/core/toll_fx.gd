@@ -3,6 +3,7 @@ extends RefCounted
 ## sword, the chain, and the figure that thins out as he runs. Looks only.
 
 const Me := preload("toll_fx.gd")
+const TollGrave := preload("toll_grave.gd")
 
 const STEEL := Color(0.80, 0.84, 0.80)
 const SOUL := Color(0.72, 0.86, 0.80)
@@ -11,7 +12,31 @@ const IRON := Color(0.34, 0.35, 0.33)
 ## The part of the blade that leaves the light, metres from the right fist to the point (tools/blender/toll_clips.py).
 const BLADE := Vector2(0.62, 1.33)
 ## Seconds the blade draws its trail before and after it lands: [cut, wide].
-const TRAIL := [Vector2(0.09, 0.10), Vector2(0.13, 0.14)]
+const TRAIL := [Vector2(0.095, 0.11), Vector2(0.13, 0.16)]
+const TRAIL_LIFE := [0.20, 0.30]
+
+## The air the blade has torn: hard and pale along its point, a cold light within, streaks that run after it and the ribbon
+## going to rags from its old end. UV.x: 1 where the blade is, 0 where it ends; UV.y: 0 at the hilt, 1 at the point.
+const TORN := "shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 steel : source_color;
+uniform vec4 soul : source_color;
+uniform float heavy = 0.0;
+float hash1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 23758.54); }
+float noise(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	float streak = noise(vec2(UV.x * 2.5, UV.y * 26.0)) * 0.6 + noise(vec2(UV.x * 6.0, UV.y * 60.0)) * 0.4;
+	float rag = smoothstep(-0.05, 0.30, UV.x - streak * 0.75 * (1.0 - UV.x));
+	float across = smoothstep(0.02, 0.55, UV.y);
+	float point = smoothstep(0.86, 0.96, UV.y) * smoothstep(1.0, 0.985, UV.y);
+	float body = across * rag * UV.x * (0.45 + 0.55 * streak);
+	vec3 c = mix(soul.rgb * 0.72, steel.rgb, smoothstep(0.35, 0.9, UV.x * across + 0.25 * streak));
+	ALBEDO = mix(c, vec3(1.0, 0.99, 0.94), max(point, smoothstep(0.86, 1.0, UV.x) * across) * 0.9);
+	ALPHA = clamp(body * (0.62 + 0.25 * heavy) + point * rag * 0.95, 0.0, 1.0);
+}"
 
 ## The wide blow: half a ring on the ground's plane that runs from one side to the other. UV.x along it, UV.y outward.
 const ARC := "shader_type spatial;
@@ -53,7 +78,9 @@ static func register(api: ModApi) -> void:
 	api.vfx({"id": "toll_arc", "play": _arc})
 	api.vfx({"id": "toll_chain", "play": _chain})
 	api.vfx({"id": "toll_shroud", "play": _shroud})
+	api.vfx({"id": "toll_loose", "play": _loose})
 	api.vfx({"id": "toll_won", "play": _won, "warmup": false})
+	TollGrave.register(api)
 
 
 static func _material(code: String) -> ShaderMaterial:
@@ -81,7 +108,7 @@ static func swing(p: Player, wide: bool, reach: float, lands: float, pace: float
 	if parent == null:
 		return
 	var trail: Vector2 = TRAIL[1 if wide else 0] / pace
-	Fx.show("toll_slash", parent, {"position": p.position, "player": p, "starts": lands - trail.x, "ends": lands + trail.y})
+	Fx.show("toll_slash", parent, {"position": p.position, "player": p, "starts": lands - trail.x, "ends": lands + trail.y, "heavy": wide})
 	if wide:
 		Fx.show("toll_arc", parent, {"position": p.position, "player": p, "radius": reach, "wait": maxf(lands - 0.10 / pace, 0.0)})
 
@@ -100,25 +127,80 @@ class Slash extends Node3D:
 	var _time := 0.0
 	var _trail := BladeTrail.new()
 	var _blade: BoneAttachment3D
+	var _point := Vector3.INF
+	var _stuck := 0.0
+	var _due := 0.0  # time since the light was last drawn
 
 	func setup(args: Dictionary) -> void:
 		_from = float(args.get("starts", 0.0))
 		_until = float(args.get("ends", 0.1))
-		(_trail.material_override as ShaderMaterial).set_shader_parameter("color", Me.STEEL)
+		var look := Me._material(Me.TORN)
+		look.set_shader_parameter("steel", Me.STEEL)
+		look.set_shader_parameter("soul", Me.SOUL)
+		look.set_shader_parameter("heavy", 1.0 if args.get("heavy", false) else 0.0)
+		_trail.material_override = look
+		_trail.life = Me.TRAIL_LIFE[1 if args.get("heavy", false) else 0]
 		add_child(_trail)
 		var player: Player = args.get("player")
 		if player and player.visual:
 			_blade = Me.blade_of(player.visual)
 
+		# Drawn when the figure stands as this frame shows it: the light starts at the blade, not a frame behind it.
+		if _blade:
+			(_blade.get_parent() as Skeleton3D).skeleton_updated.connect(_draw)
+
 	func _process(delta: float) -> void:
+		_due += delta
+		if not is_instance_valid(_blade) or _due > 0.1:
+			_draw()
+		if _time > _until + _trail.life:
+			queue_free()
+
+	func _draw() -> void:
+		if _due <= 0.0:
+			return
+		var delta := _due
+		_due = 0.0
+		var at := _blade.global_transform if is_instance_valid(_blade) else Transform3D.IDENTITY
+		var way := at.basis.y.normalized()
+		var point := at.origin + way * Me.BLADE.y
+		# Held for a moment in what it has met, the blade takes its light on with it afterwards.
+		var stuck := _time >= _from and _time <= _until and _stuck < 0.2 and point.distance_to(_point) < 0.02
+		_point = point
+		if stuck:
+			_stuck += delta
+			return
 		_time += delta
 		_trail.fade(delta)
 		if _time >= _from and _time <= _until and is_instance_valid(_blade):
-			var at := _blade.global_transform
-			var way := at.basis.y.normalized()
-			_trail.push(at.origin + way * Me.BLADE.x, at.origin + way * Me.BLADE.y, _time)
-		elif _time > _until + BladeTrail.LIFE:
-			queue_free()
+			_trail.push(at.origin + way * Me.BLADE.x, point, _time)
+
+
+## Where a blow lands: his foot stamps the dust up, earth and sparks fly the way the blade goes. way: 1 to his right, -1 to his
+## left, 0 for the cut that comes down. met: whether the blade is in somebody.
+static func land(p: Player, wide: bool, way: float, met: bool) -> void:
+	var parent := p.world.fx_root()
+	if parent == null:
+		return
+	var ahead := PlayerMotor.aim_dir(p.yaw, 0.0)
+	var side := Vector3(-ahead.z, 0.0, ahead.x)
+	var motes := FxMotes.of(parent)
+	var blade := blade_of(p.visual) if p.visual else null
+	var tip := blade.global_transform * Vector3(0.0, BLADE.y, 0.0) if blade else p.middle() + ahead * 1.6
+	if bool(p.motor["grounded"]):
+		var foot := p.position + ahead * 0.5 - side * 0.2
+		for i in FxMotes.some(9.0 if wide else 5.0, foot):
+			var a := Vector2.from_angle(randf() * TAU)
+			var out := Vector3(a.x, 0.0, a.y)
+			motes.puff(foot + out * 0.2, out * randf_range(1.5, 3.2) + Vector3.UP * 0.4, Color(0.44, 0.41, 0.36, 0.30), randf_range(0.35, 0.6), 0.16, 0.75, 4.0, 0.25)
+		for i in FxMotes.some(7.0 if wide else 4.0, foot):
+			motes.bit(foot + ahead * randf_range(0.2, 0.9) + side * randf_range(-0.4, 0.4), ahead * randf_range(0.5, 3.0) + side * way * randf_range(0.5, 3.0)
+				+ Vector3.UP * randf_range(1.5, 4.0), Color(0.25, 0.22, 0.18), Vector3.ONE * randf_range(0.02, 0.06), 0.8, p.position.y + 0.02)
+	if met:
+		motes.star(tip.lerp(p.middle() + ahead * 1.4, 0.4), Color(1.0, 0.97, 0.88), 1.5 if wide else 1.0, 0.10)
+		for i in FxMotes.some(16.0 if wide else 9.0, tip):
+			motes.spark(p.middle() + ahead * randf_range(1.0, 2.0) + side * randf_range(-0.4, 0.4), (side * way * randf_range(3.0, 9.0) + ahead * randf_range(1.0, 5.0)
+				+ Vector3.UP * randf_range(-1.0, 4.0)), STEEL.lerp(Color(1.0, 0.8, 0.5), randf()), randf_range(0.15, 0.35), 0.024, 0.04)
 
 
 ## The bone of the blade as a node, one for every figure.
@@ -184,14 +266,37 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 	return sheet
 
 
-## A duel is won: how much stronger his blows are now, for him alone.
+## A duel is won: the graveyard gives up its light, and he alone is told what it brought and what he has of all by now.
 static func _won(parent: Node3D, args: Dictionary) -> Node:
+	var grave := parent.get_node_or_null("TollGrave%d" % int(args.get("peer", 0)))
+	if grave and not grave.is_queued_for_deletion():
+		grave.win()
 	var world := parent.get_parent() as World
 	var p: Player = world.players.get(int(args.get("peer", 0))) if world else null
 	if p == null or not p.is_local:
 		return null
-	return Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.8, "color": STEEL, "duration": 1.9, "size": 1.2,
-		"text": p.tr("TOLL_WON")})
+	var won := int(args.get("won", 1))
+	var prize := float(args.get("prize", 0.0))
+	var health := float(args.get("health", 0.0))
+	if won > 1:
+		Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.45, "color": SOUL, "duration": 2.6, "size": 0.85,
+			"text": p.tr("TOLL_WON_ALL") % [Describe.number(prize * won), Describe.number(health * won)]})
+	return Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.95, "color": STEEL, "duration": 2.4, "size": 1.25,
+		"text": p.tr("TOLL_WON") % [Describe.number(prize), Describe.number(health)]})
+
+
+## Whom the chain held him to is dead: the links burst and are his again.
+static func _loose(parent: Node3D, args: Dictionary) -> Node:
+	var at: Vector3 = args.position
+	var motes := FxMotes.of(parent)
+	motes.star(at, Color(SOUL, 0.8), 1.1, 0.16)
+	for i in FxMotes.some(12.0, at):
+		var way := Vector3(randf_range(-1.0, 1.0), randf_range(-0.2, 1.0), randf_range(-1.0, 1.0))
+		motes.bit(at + way * 0.3, way * 4.0 + Vector3.UP * 1.5, IRON.lightened(0.2), Vector3(0.03, 0.09, 0.05), 0.8, at.y - 1.0)
+		motes.spark(at, way * 7.0, SOUL, randf_range(0.2, 0.45))
+	if not args.has("warmup"):
+		Sfx.play_at("toll_links", at)
+	return null
 
 
 ## The chain from his left hand to what it met, there for as long as it pulls. args.slot and seconds: it binds this enemy
@@ -224,6 +329,7 @@ class Chain extends MeshInstance3D:
 	var _hand: Node3D
 	var _player: Player
 	var _slot := -1
+	var _holds := false
 	var _seconds := TIME
 	var _time := 0.0
 	var _look: ShaderMaterial
@@ -241,7 +347,8 @@ class Chain extends MeshInstance3D:
 		var p: Player = args.get("player")
 		_player = p
 		_slot = int(args.get("slot", -1)) if p else -1
-		_seconds = float(args.get("seconds", TIME)) if p else TIME
+		_holds = p != null and args.get("holds", false)
+		_seconds = float(args.get("seconds", TIME)) + (TIME if _holds else 0.0) if p else TIME
 		if p and p.visual:
 			_hand = Me._held(p.visual, "hand.L", "TollHand")
 		_draw()
@@ -250,7 +357,7 @@ class Chain extends MeshInstance3D:
 		_time += delta
 		if _slot >= 0 and _time < _seconds - TIME:
 			var bound: Dictionary = _player.world.drawn_enemy(_slot) if is_instance_valid(_player) and _player.alive else {}
-			if bound.is_empty() or float(bound.health) <= 0.0:
+			if bound.is_empty() or float(bound.health) <= 0.0 or _holds and _let_go():
 				_seconds = _time + TIME * 0.5  # it is over: the chain falls apart
 			else:
 				to = bound.position + Vector3.UP * 0.7 * float(bound.size)
@@ -258,6 +365,12 @@ class Chain extends MeshInstance3D:
 			queue_free()
 			return
 		_draw()
+
+	## Whether he hangs on it no more: his own client knows, the others see how far he is.
+	func _let_go() -> bool:
+		if _time < 0.3:
+			return false
+		return float(_player.motor.get("toll_hold", 0.0)) <= 0.0 if _player.is_local else _time > 1.0 and _player.position.distance_to(to) > 8.0
 
 	func _draw() -> void:
 		var drawn := mesh as ImmediateMesh

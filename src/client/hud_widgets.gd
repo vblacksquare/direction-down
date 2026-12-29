@@ -430,6 +430,8 @@ class AbilitySlot:
 	const POP := 0.16
 	## Seconds the snap of a ready ability lasts.
 	const SNAP := 0.42
+	## Seconds a line of the tally stands out after it has grown.
+	const GROWN := 0.9
 	## With more charges than this the stroke is in one piece and a number counts them.
 	const MAX_PIECES := 6
 	## Seconds. A shorter cooldown would only flicker.
@@ -460,6 +462,9 @@ class AbilitySlot:
 	var reload_level := 0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
 	var _own_gauge: Dictionary = {}  # AbilityDef.gauge
+	var _tally: Array = []  # AbilityDef.tally
+	## 1 the moment the tally has grown, down to 0.
+	var _grown := 0.0
 
 	func _init(p_def: AbilityDef, key_text: String, level: int = 1) -> void:
 		def = p_def
@@ -492,6 +497,11 @@ class AbilitySlot:
 			var shown: Variant = def.gauge.call(owner_player)
 			if shown is Dictionary:
 				_own_gauge = shown
+		var tally := def.tallied(owner_player)
+		if tally.size() > 0 and str(tally) != str(_tally) and had >= 0:
+			_grown = 1.0
+		_tally = tally
+		_grown = maxf(_grown - delta / GROWN, 0.0)
 		_cost = def.mana_cost if cost < 0.0 else cost
 		_whole = Abilities.recharge_length(state, def)
 		_no_mana = mana < _cost
@@ -541,6 +551,18 @@ class AbilitySlot:
 		if _cost > 0.0:
 			HudWidgets.outlined(_box, Vector2(SIZE - 3.0, 14.0), str(roundi(_cost)), 16, UiStyle.mana, true)
 		_draw_key(usable)
+		_draw_tally()
+
+	## What it has brought so far, a line each over the slot, the last one lowest.
+	func _draw_tally() -> void:
+		var font_size := 15 + roundi(5.0 * _grown * _grown)
+		var y := -7.0
+		for i in range(_tally.size() - 1, -1, -1):
+			var text := str(_tally[i].get("text", ""))
+			var w := HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			var color: Color = _tally[i].get("color", UiStyle.bone)
+			HudWidgets.outlined(_box, Vector2(SIZE - w, y), text, font_size, color.lerp(Color.WHITE, _grown * 0.6))
+			y -= font_size + 2.0
 
 	func _draw_stroke(line: Rect2, usable: bool, brief: bool, done: float) -> void:
 		var item := _box.get_canvas_item()
