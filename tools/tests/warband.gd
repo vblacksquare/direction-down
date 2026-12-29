@@ -128,7 +128,7 @@ func _taught() -> Array:
 
 
 func _begin(on: bool) -> void:
-	RunOptions.select({"modifiers": [] if on else [MINDLESS]})
+	RunOptions.select({"difficulty": "calm", "modifiers": [] if on else [MINDLESS]})
 	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
 
 

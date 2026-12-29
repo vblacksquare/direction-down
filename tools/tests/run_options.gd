@@ -53,8 +53,10 @@ func _check_definitions() -> void:
 			if tr(key) == key:
 				untranslated.append(key)
 	_check("all named and described", untranslated, [])
-	var normal: DifficultyDef = Content.difficulties.normal
-	_check("normal turns nothing", [normal.dials, normal.rules], [{}, {}])
+	var calm: DifficultyDef = Content.difficulties.calm
+	_check("the easiest turns nothing", [calm.dials, calm.rules], [{}, {}])
+	var growth := RunOptions.difficulties().map(func(d: DifficultyDef) -> float: return d.dials.get("difficulty_growth", 1.0))
+	_check("the threat grows faster on each, twice as fast on the last", growth, [1.0, 1.3, 1.5, 3.0])
 
 
 func _check_settings() -> void:
@@ -117,19 +119,19 @@ func _check_story() -> void:
 func _check_numbers() -> void:
 	RunOptions.select({"difficulty": "hard"})
 	_check("hard turns the dials", [Dials.of("spawn_rate"), Dials.of("enemy_damage"), Dials.of("enemy_health"),
-		Dials.of("difficulty_growth")], [1.2, 1.15, 1.1, 1.3])
+		Dials.of("difficulty_growth")], [1.5, 1.3, 1.15, 1.5])
 	Dials.set_value("enemy_damage", 2.0, "mod")
-	_check("another source multiplies it", Dials.of("enemy_damage"), 2.3)
+	_check("another source multiplies it", Dials.of("enemy_damage"), 2.6)
 	Dials.new_run()
-	_check("a new run keeps what was chosen", Dials.of("enemy_damage"), 1.15)
+	_check("a new run keeps what was chosen", Dials.of("enemy_damage"), 1.3)
 	RunOptions.select({"difficulty": "merciless", "modifiers": ["no_jump", "last_life"]})
 	_check("rules of the difficulty and of the modifiers", [Dials.of("revive_health"), Dials.of("chests_on_heights"),
 		Dials.of("revival_allowed")], [0.3, 0.0, 0.0])
 	_check("the card of the hardest says its numbers", LobbyScreen.tier_line(Content.difficulties.merciless),
-		"врагов +50% · урон врагов +30% · их здоровье +15% · рост угрозы +50% · подъём с 30% здоровья")
+		"врагов +50% · урон врагов +30% · их здоровье +15% · рост угрозы +200% · подъём с 30% здоровья")
 	RunOptions.select({})
-	_check("an ordinary run turns nothing", [Dials.of("enemy_damage"), Dials.of("revive_health"),
-		Dials.of("chests_on_heights"), Dials.of("revival_allowed")], [1.0, 0.5, 1.0, 1.0])
+	_check("an ordinary run has the numbers of normal and no more", [Dials.of("enemy_damage"), Dials.of("revive_health"),
+		Dials.of("chests_on_heights"), Dials.of("revival_allowed")], [1.15, 0.5, 1.0, 1.0])
 	_check("... and says nothing", RunOptions.text_of(RunOptions.state()), "")
 
 

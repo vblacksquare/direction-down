@@ -44,16 +44,18 @@ func _init(p_api: ModApi) -> void:
 func register() -> void:
 	# The story's chapter "story" is registered in main.gd.
 	api.mode({"id": GameModeDef.TRIAL, "tab": "trial", "order": 0, "journey": true})
-	# Each is fitted to how strong a hero is next to the threat (Threat.power), a planet's first wave, on 8-minute planets:
-	# 1.5 times on calm, level on normal, two thirds on hard, half on merciless, within about 15% from the second
-	# planet on. The first planet is a ramp, and calm is well over its number to the end of it (docs/rebalance/pace.md).
-	api.difficulty({"id": "calm", "order": 0, "color": Color("#6cc3a8"), "symbol": "wave",
-		"dials": {"spawn_rate": 0.85, "enemy_damage": 0.85, "enemy_health": 0.9, "difficulty_growth": 0.75}})
-	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond"})
-	api.difficulty({"id": "hard", "order": 2, "color": Color("#d9a45c"), "symbol": "chevrons",
+	# How strong a hero is next to the threat (Threat.power), a planet's first wave, on 8-minute planets: level on calm,
+	# which is the game with no dial turned, two thirds on normal, half on hard, a third on merciless, within about 15%
+	# from the second planet on. The first planet is a ramp (docs/rebalance/pace.md).
+	api.difficulty({"id": "calm", "order": 0, "color": Color("#6cc3a8"), "symbol": "wave"})
+	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond",
 		"dials": {"spawn_rate": 1.2, "enemy_damage": 1.15, "enemy_health": 1.1, "difficulty_growth": 1.3}})
-	api.difficulty({"id": "merciless", "order": 3, "color": Color("#d0566a"), "symbol": "skull",
+	api.difficulty({"id": "hard", "order": 2, "color": Color("#d9a45c"), "symbol": "chevrons",
 		"dials": {"spawn_rate": 1.5, "enemy_damage": 1.3, "enemy_health": 1.15, "difficulty_growth": 1.5},
+		"rules": {"revive_health": 0.3}})
+	# As many and as strong as on hard to begin with, but the threat grows twice as fast.
+	api.difficulty({"id": "merciless", "order": 3, "color": Color("#d0566a"), "symbol": "skull",
+		"dials": {"spawn_rate": 1.5, "enemy_damage": 1.3, "enemy_health": 1.15, "difficulty_growth": 3.0},
 		"rules": {"revive_health": 0.3}})
 
 	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0}, "no_growth": ["skill_jump"],

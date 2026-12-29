@@ -755,6 +755,21 @@ mean over the 12 runs, with the bosses' new health and mind in all of them:
 
 The growth of enemies' health and blows, the director's income and the four difficulties are fitted to the units of
 cards a hero holds by that time: 1.5 of the monsters' on calm, level on normal, two thirds on hard, half on merciless.
+(The same day the names moved a step, see the next section.)
 Boss health is `base × (1 + 4.4 (d − 1)^1.3)` since the same day, for a lone fight of 60 to 100 seconds on every planet.
 It is arithmetic only, nothing was run or played. The model, the numbers and `Threat.power` are in
 [rebalance/pace.md](rebalance/pace.md); the tables of difficulties above are of their dates.
+
+## The difficulties moved a step, 29 December 2026
+
+The first planet's boss could be beaten on merciless without a card. What was normal is calm now, hard is normal,
+merciless is hard; the old calm is gone. Merciless has the numbers of hard, and its threat grows twice as fast.
+
+| Difficulty | Enemies | Their damage | Their health | Growth of the threat | The revived rise with |
+|---|---|---|---|---|---|
+| calm | 1 | 1 | 1 | 1 | 50% |
+| normal | 1.2 | 1.15 | 1.1 | 1.3 | 50% |
+| hard | 1.5 | 1.3 | 1.15 | 1.5 | 30% |
+| merciless | 1.5 | 1.3 | 1.15 | 3 | 30% |
+
+Arithmetic only, nothing was run or played: [rebalance/pace.md](rebalance/pace.md#the-names-moved-a-step).
