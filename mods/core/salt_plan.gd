@@ -59,6 +59,7 @@ const BED := 4.0
 const BANK := 5.0
 const BED_DEPTH := 1.3
 const BRINE_Y := -1.05
+const SHORE := 0.3
 ## How high the low hills far off may stand, as a share of the other planets'.
 const FAR_RISE := 0.12
 
@@ -680,8 +681,9 @@ class _Plan:
 				layout.tones[key] = -0.34 * keep
 			elif lip > 0.06:
 				layout.tones[key] = 0.3 * keep
-			# A thread of brine lies in the deeper reaches still.
-			if d < BED and layout.terrain[key] < BRINE_Y:
+			# A thread of brine lies in the deeper reaches still. Its sheet runs on into the banks until the ground comes
+			# up through it, so that the shore is the line of the ground and not the steps of the samples.
+			if layout.terrain[key] < BRINE_Y + SHORE:
 				layout.water[key] = BRINE_Y
 
 	## The crust has grown against itself: patches of polygons of many sizes, a low rim round each.
