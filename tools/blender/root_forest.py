@@ -473,6 +473,92 @@ def bank(seed, length, height, curve):
     return build
 
 
+def whorl(seed):
+    """A round rise wound about by one low ridge, as if the roots under it had turned: walked round and up."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        r = np.hypot(f.X, f.Z)
+        turn = np.arctan2(f.Z, f.X)
+        dome = 2.5 * lb.PROFILE(np.clip(r / 13.0, 0.0, 1.0))
+        ridge_of = 0.36 * np.sin(turn + r * 2.0 * math.pi / 7.5) * np.clip(r / 4.0, 0.0, 1.0)
+        h = dome + ridge_of * np.clip((13.0 - r) / 4.0, 0.0, 1.0)
+        h = _inside(f, np.maximum(h, -0.3), 2.0)
+        pts, radii = [], []
+        for i in range(22):
+            t = i / 21.0
+            a = t * 3.2 * math.pi
+            far = 11.5 - 10.0 * t
+            pts.append((float(far * math.cos(a)), float(far * math.sin(a))))
+            radii.append(0.2 + 0.5 * t)
+        _root_over(p, f, h, pts, radii, seed + 5, 0.15)
+        top = lb.tri_height(h, f.w, f.d, 0.0, 0.0)
+        knotted(p.solid, [(0, top - 0.6, 0), (0.3, top + 1.4, 0.2), (-0.4, top + 3.0, 0.1), (0.2, top + 4.6, -0.4)],
+                [1.1, 0.7, 0.42, 0.05], 9, seed + 7)
+        box(p, 0, 0, 1.7, 1.7, top - 0.6, top + 3.6)
+        _dress(p, f, h, seed + 3, 12, 3, 6)
+        return h
+    return build
+
+
+def rift(seed):
+    """A split in the floor: two lips of earth with a walk between them, roots that reach across over the heads."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        line = 1.6 * np.sin(f.X * 0.16 + 0.7)
+        side = np.abs(f.Z - line)
+        lips = 2.3 * lb.PROFILE(np.clip(np.abs(side - 5.6) / 4.0, 0.0, 1.0))
+        floor = -0.7 * lb.PROFILE(np.clip(side / 3.5, 0.0, 1.0))
+        along = lb.smoothstep(np.clip((14.0 - np.abs(f.X)) / 6.0, 0.0, 1.0))
+        h = _inside(f, (lips + floor) * along, 1.5)
+        for k, x in enumerate((-7.0, 0.5, 7.5)):
+            z = float(1.6 * math.sin(x * 0.16 + 0.7))
+            a, b = z - 5.6, z + 5.6
+            pts = [(x, lb.tri_height(h, f.w, f.d, x, a) - 0.5, a), (x + rng.uniform(-1, 1), 4.6, z - 2.6),
+                   (x + rng.uniform(-1, 1), 5.3, z + 0.5), (x + rng.uniform(-1, 1), 4.5, z + 2.8),
+                   (x, lb.tri_height(h, f.w, f.d, x, b) - 0.5, b)]
+            knotted(p.aerial, pts, [0.75, 0.55, 0.46, 0.55, 0.7], 8, seed + 10 + k)
+            for end in (a, b):
+                box(p, x, end, 1.1, 1.1, -0.2, lb.tri_height(h, f.w, f.d, x, end) + 1.0)
+        for k in range(10):
+            x = rng.uniform(-10.0, 10.0)
+            z = float(1.6 * math.sin(x * 0.16 + 0.7)) + rng.choice((-1.0, 1.0)) * rng.uniform(3.6, 4.6)
+            mossy_rock(p, x, z, rng.uniform(0.6, 1.3), rng.uniform(0.5, 1.0), rng.uniform(0.4, 0.9), seed + 20 + k,
+                       lb.tri_height(h, f.w, f.d, x, z) - 0.2)
+        _dress(p, f, h, seed + 3, 16, 0, 8)
+        return h
+    return build
+
+
+def rootplate(seed):
+    """What a fallen tree tore up: its plate of roots stands on edge like a wall, the pit it came out of behind it."""
+    def build(f, p):
+        rng = np.random.RandomState(seed)
+        pit = f.blob(0, -4.2, 7.5, 5.0, 0, -1.3, flat=0.3, warp=0.16, seed=seed, ease=0.3)
+        heap_of = f.blob(0, 2.6, 6.5, 3.4, 0, 1.1, warp=0.16, seed=seed + 1, ease=0.3)
+        h = _inside(f, pit + heap_of, 2.0)
+        middle = np.array([0.0, 3.0, 0.4])
+        for k in range(17):
+            a = -0.5 + (math.pi + 1.0) * k / 16.0 + rng.uniform(-0.07, 0.07)
+            reach = rng.uniform(4.2, 6.8)
+            tip = middle + (math.cos(a) * reach, math.sin(a) * reach, rng.uniform(-1.2, 0.8))
+            tip[1] = max(tip[1], -0.6)
+            mid = (middle + tip) / 2 + rng.uniform(-0.7, 0.7, 3)
+            knotted(p.aerial, [middle, mid, tip], [1.05, 0.5, 0.06], 7, seed + 10 + k)
+        knotted(p.solid, [(0.0, -0.6, 0.2), (0.1, 1.6, 0.3), (-0.1, 3.4, 0.5), (0.0, 4.6, 0.7)], [2.6, 2.2, 1.6, 0.3], 11,
+                seed + 41)
+        box(p, 0, 0.4, 8.6, 1.6, -1.4, 4.2)
+        # The stump of the trunk, broken off behind it.
+        knotted(p.solid, [(0.0, 2.0, 0.8), (0.4, 1.3, 3.6), (0.2, 0.7, 6.4)], [1.7, 1.45, 1.15], 10, seed + 42)
+        box(p, 0.2, 4.4, 2.6, 5.0, -0.2, 2.0)
+        for k in range(8):
+            x, z = rng.uniform(-6.0, 6.0), rng.uniform(-6.5, -2.0)
+            mossy_rock(p, x, z, rng.uniform(0.5, 1.4), rng.uniform(0.5, 1.1), rng.uniform(0.3, 0.9), seed + 50 + k,
+                       lb.tri_height(h, f.w, f.d, x, z) - 0.2)
+        _dress(p, f, h, seed + 3, 14, 0, 10)
+        return h
+    return build
+
+
 def bowl(seed):
     """A dry hollow in the forest floor, ferns thick in it and a stone at the bottom."""
     def build(f, p):
@@ -1305,6 +1391,9 @@ def catalogue():
     add("gr_terrace_3x3_a", (3, 3), 0.7, land, terraces(4616))
     add("gr_twin_3x3_a", (3, 3), 0.9, land, twin(4617))
     add("gr_heap_2x2_a", (2, 2), 1.0, low, heap(4618))
+    add("gr_whorl_3x3_a", (3, 3), 0.8, land, whorl(4619))
+    add("gr_rift_3x2_a", (3, 2), 0.8, land, rift(4620))
+    add("gr_rootplate_2x2_a", (2, 2), 0.9, low, rootplate(4621))
 
     # Trees. "gr_tree" grows in groves and alone; "gr_dead" in the dead grove.
     add("gr_young_1x1_a", (1, 1), 1.0, ["gr_tree", "gr_small"], young_tree(4701, 8.0, 1.0))
