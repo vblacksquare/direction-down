@@ -18,17 +18,23 @@ const STEEPEST := 2.5
 ## What stands once in a world, one of each, seen from everywhere.
 const GIANTS := ["bf_mast_3x3", "bf_ancients_5x5", "bf_elevator_3x3", "bf_harvester_3x3", "bf_great_tree_3x3"]
 
+## Of each of the four far things this share of its view is seen from the landing, at the least, and what is seen of
+## it takes this much of the eye, degrees from foot to top.
+const SEEN_SHARE := 0.5
+const SEEN_ANGLE := 7.5
+const PATCH := 0.6
 ## No large or ragged piece has more than this much of its model, square metres, at the height of a body and further
 ## than a metre from any box: there one would walk through it.
 const BARE := 1.0
 const COVERED := ["bf_harvester_3x3", "bf_great_tree_3x3", "bf_elevator_3x3", "bf_water_tower_2x2", "bf_ancients_5x5",
-	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3"]
+	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b"]
 
 var _world: World
 var _frames := 0
 var _failed := 0
 var _planet: PlanetDef
 var _parts := {}  # piece id -> its model as loose parts, see _model
+var _surface := {}  # piece id -> points all over its model
 
 
 func _ready() -> void:
@@ -84,12 +90,16 @@ func _check_seed(s: int) -> int:
 	level.build(s, false, {"planet": ID})
 	var took := Time.get_ticks_msec() - from
 	var layout := level.layout
+	var by_id_all := {}
+	for piece in PlanetDef.pieces_of(_planet):
+		by_id_all[piece.id] = piece
 	var count := {}
 	for pl: Dictionary in layout.placements:
 		count[pl.id] = int(count.get(pl.id, 0)) + 1
 	_check(tag + "one of each giant: mast, ancients, grain tower, harvester, great tree",
 		GIANTS.map(func(id: String) -> int: return count.get(id, 0)), [1, 1, 1, 1, 1])
 	_check(tag + "... each on a side of the landing of its own", _sides(layout), [0, 1, 2, 3])
+	_check(tag + "... each well seen from the landing", _unseen(layout, by_id_all), [])
 	var scenes := 0
 	var shapes := {}
 	var by_id := {}
@@ -159,6 +169,83 @@ func _check_seed(s: int) -> int:
 	again.free()
 	level.free()
 	return took
+
+
+## The far things that cannot be told from the landing. From a hero's eye behind the landing the model is cut into
+## patches of the view, PATCH degrees a side; a patch is seen if a ray to some point of it passes every other box and
+## the land. Then: the share of the patches seen, and how high what is seen stands in the eye.
+func _unseen(layout: LevelGenerator.Layout, by_id: Dictionary) -> Array:
+	var wrong := []
+	for pl: Dictionary in layout.placements:
+		if not pl.id in GIANTS.slice(1):
+			continue
+		var centre := Vector2(pl.center.x, pl.center.z)
+		var u := centre.normalized()
+		var eye := Vector3(-u.x * 4.0, layout.terrain_at(-u.x * 4.0, -u.y * 4.0) + 3.0, -u.y * 4.0)
+		var own := Vector2(pl.size) * LevelPieceDef.BLOCK * 0.5
+		var others: Array[AABB] = []
+		for b: Array in layout.boxes:
+			var q := Vector2(b[0], b[2])
+			if (absf(q.x - centre.x) > own.x or absf(q.y - centre.y) > own.y) and q.dot(u) > 0.0 \
+					and q.dot(u) < centre.length() + 20.0 and absf(q.dot(u.orthogonal())) < 40.0:
+				others.append(AABB(Vector3(b[0], b[1], b[2]) - Vector3(b[3], b[4], b[5]) * 0.5, Vector3(b[3], b[4], b[5])))
+		var basis := Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER)
+		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
+		var patches := {}  # patch -> [a point of it]
+		for p: Vector3 in _points(by_id[pl.id]):
+			var w := at + basis * p
+			if w.y < layout.terrain_at(w.x, w.z):
+				continue
+			var up := rad_to_deg(atan2(w.y - eye.y, Vector2(w.x - eye.x, w.z - eye.z).length()))
+			var aside := rad_to_deg(Vector2(w.x - eye.x, w.z - eye.z).angle_to(u))
+			(patches.get_or_add(Vector2i(floori(aside / PATCH), floori(up / PATCH)), []) as Array).append(w)
+		var seen := 0
+		var low := INF
+		var high := -INF
+		for key: Vector2i in patches:
+			for w: Vector3 in (patches[key] as Array).slice(0, 3):
+				if _clear(layout, others, eye, w):
+					seen += 1
+					low = minf(low, key.y * PATCH)
+					high = maxf(high, (key.y + 1) * PATCH)
+					break
+		var share := float(seen) / maxi(patches.size(), 1)
+		if share < SEEN_SHARE or high - low < SEEN_ANGLE:
+			wrong.append("%s at %s: %d%% seen, %.1f degrees" % [pl.id, centre, roundi(share * 100.0), maxf(high - low, 0.0)])
+	return wrong
+
+
+func _clear(layout: LevelGenerator.Layout, boxes: Array[AABB], eye: Vector3, to: Vector3) -> bool:
+	var far := eye.distance_to(to)
+	var along := 8.0
+	while along < far - 1.0:
+		var p := eye.lerp(to, along / far)
+		if layout.terrain_at(p.x, p.z) > p.y:
+			return false
+		along += 2.0
+	for box in boxes:
+		if box.intersects_segment(eye, to) != null:
+			return false
+	return true
+
+
+## Points all over the model of a piece, about a metre apart.
+func _points(piece: LevelPieceDef) -> PackedVector3Array:
+	if _surface.has(piece.id):
+		return _surface[piece.id]
+	var faces := _faces(piece)
+	var kept := {}
+	for t in faces.size() / 3:
+		var a := faces[t * 3]
+		var b := faces[t * 3 + 1]
+		var c := faces[t * 3 + 2]
+		var steps := clampi(ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.9), 1, 60)
+		for i in steps + 1:
+			for j in steps + 1 - i:
+				var p := a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps)
+				kept[Vector3i((p / 0.8).floor())] = p
+	_surface[piece.id] = PackedVector3Array(kept.values())
+	return _surface[piece.id]
 
 
 ## The spans whose drawn wires go under the land or through a box, away from their poles.

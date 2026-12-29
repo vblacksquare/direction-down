@@ -202,68 +202,120 @@ def ancients(p, seed):
 
 
 def harvester(p, seed):
-    """The harvester that stopped half way down its row: the reel out in front, the threshing body, the chimney of
-    its engine cold."""
+    """The harvester that stopped half way down its row, a house on wheels: the reel out in front, the threshing body,
+    the chimney of its engine taller than the mast of a ship, and the straw chute still raised behind. From the
+    landing it has to read against the sky as the other far things do."""
     m = p.aerial
     # the body, on a frame of iron
-    for z in (-2.2, 2.2):
-        beam(m, (-9.0, 1.9, z), (6.2, 1.9, z), 0.32, IRON, 0.5)
-    solid(p, -3.4, 0.0, 8.6, 4.6, 1.7, 5.2, RUST, 0.45)
-    solid(p, -3.4, 0.0, 8.0, 3.8, -0.05, 1.7, HOLLOW, 0.4)
-    for k in range(8):  # the ribs of its sides
-        x = -7.6 + k * 1.2
-        for z in (-2.36, 2.36):
-            box(m, x, 1.8, z, 0.18, 3.3, 0.1, DARKWOOD if k % 3 else ZINC, 0.45)
-    steep_roof(m, -3.4, 0.0, 9.0, 4.4, 5.2, 1.5, ZINC, seed)
-    box(m, -5.4, 2.6, 2.4, 1.8, 1.6, 0.1, HOLLOW)  # a hatch left open, its lid hanging
-    sheet(m, (-6.3, 2.6, 2.45), (-4.5, 2.6, 2.45), (-4.4, 1.2, 3.1), (-6.2, 1.1, 3.0), ZINC, 0.55)
-    # the engine and its chimney
-    solid(p, 2.6, 0.0, 3.2, 3.4, -0.05, 3.4, IRON, 0.55)
-    drum(m, 2.4, -0.6, [(3.4, 1.15), (4.8, 1.15), (5.0, 0.6)], IRON, 10, 0.5)
-    drum(m, 2.4, -0.6, [(5.0, 0.36), (9.2, 0.3), (9.3, 0.5), (9.9, 0.5)], RUST, 9, 0.4, cap=False)
-    # the seat and its rail
-    box(m, 4.7, 3.5, 0.9, 1.6, 0.14, 1.6, WOOD, 0.5)
-    box(m, 4.4, 3.64, 0.9, 0.16, 1.0, 1.2, DARKWOOD, 0.5)
-    for x in (4.0, 5.4):
-        beam(m, (x, 3.5, 1.65), (x, 4.6, 1.65), 0.05, IRON)
-    beam(m, (4.0, 4.6, 1.65), (5.4, 4.6, 1.65), 0.05, IRON)
-    for k in range(7):  # the ladder to it
-        beam(m, (4.3, 0.4 + k * 0.45, 2.5 - k * 0.1), (5.1, 0.4 + k * 0.45, 2.5 - k * 0.1), 0.05, IRON)
-    # the wheels: two great drivers, two small ones ahead
-    for z in (-3.1, 3.1):
-        iron_wheel(m, -5.6, 2.5, z, 2.45, spokes=12, thick=0.22)
-        iron_wheel(m, 3.4, 1.35, z, 1.3, spokes=8, thick=0.16)
-        solid(p, -5.6, z, 3.4, 0.6, -0.05, 2.2, IRON, 0.4)
-        solid(p, 3.4, z, 1.8, 0.5, -0.05, 1.2, IRON, 0.4)
+    for z in (-2.7, 2.7):
+        beam(m, (-9.0, 2.7, z), (6.4, 2.7, z), 0.42, IRON, 0.5)
+    solid(p, -3.2, 0.0, 9.6, 5.6, 2.5, 8.6, RUST, 0.45)
+    solid(p, -3.2, 0.0, 8.8, 4.6, -0.05, 2.5, HOLLOW, 0.4)
+    for k in range(9):  # the ribs of its sides
+        x = -7.8 + k * 1.16
+        for z in (-2.87, 2.87):
+            box(m, x, 2.6, z, 0.24, 5.9, 0.14, DARKWOOD if k % 3 else ZINC, 0.45)
+    steep_roof(m, -3.2, 0.0, 10.2, 6.4, 8.6, 2.2, ZINC, seed)
+    box(m, -1.6, 3.6, 2.9, 2.6, 2.4, 0.12, HOLLOW)  # a hatch left open, its lid hanging
+    sheet(m, (-2.9, 3.6, 2.96), (-0.3, 3.6, 2.96), (-0.2, 1.5, 3.9), (-2.8, 1.4, 3.8), ZINC, 0.55)
+    # the grain tank on its back, and the little roof over it
+    solid(p, -4.6, 0.0, 4.2, 4.4, 8.6, 14.2, ZINC, 0.5)
+    for y in (9.8, 12.0):
+        box(m, -4.6, y, 0.0, 4.5, 0.3, 4.7, RUST, 0.4)
+    steep_roof(m, -4.6, 0.0, 4.8, 5.0, 14.2, 1.9, RUST, seed + 3)
+    # the engine, its boiler and its chimney, stayed with wire
+    solid(p, 3.0, 0.0, 3.4, 4.2, -0.05, 5.4, IRON, 0.55)
+    drum(m, 2.8, -0.7, [(5.4, 1.6), (7.8, 1.6), (8.3, 0.8)], IRON, 10, 0.5)
+    drum(m, 2.8, -0.7, [(8.3, 0.72), (20.6, 0.55), (21.0, 1.15), (22.2, 1.15)], RUST, 9, 0.4, cap=False)
+    drum(m, 2.8, -0.7, [(17.6, 0.72), (18.6, 0.72)], RED, 9, 0.55, cap=False)
+    for x, z in ((6.4, 2.6), (6.4, -2.6), (-2.2, 2.4), (-2.2, -2.4)):
+        beam(m, (2.8, 17.4, -0.7), (x, 5.4 if x > 0 else 9.0, z), 0.05, IRON)
+    bf.cloth(m, 3.3, 20.4, -0.7, 6.1, 20.0, -0.7, 2.2, RED, 0.6, 1.0)
+    # the driver's stand, high, under a sheet on four posts
+    box(m, 5.6, 6.0, 0.9, 2.4, 0.22, 2.6, WOOD, 0.5)
+    box(m, 4.7, 6.2, 0.9, 0.2, 1.3, 1.6, DARKWOOD, 0.5)
+    for x in (4.5, 6.7):
+        for z in (-0.3, 2.1):
+            beam(m, (x, 6.2, z), (x, 9.3, z), 0.09, IRON)
+        beam(m, (x, 7.3, 2.1), (x, 7.3, -0.3), 0.06, IRON)
+    beam(m, (4.5, 7.3, 2.1), (6.7, 7.3, 2.1), 0.06, IRON)
+    sheet(m, (4.2, 9.5, -0.6), (7.0, 9.2, -0.6), (7.0, 9.2, 2.4), (4.2, 9.5, 2.4), LINEN, 0.5)
+    for x in (5.0, 6.0):
+        beam(m, (x, -0.05, 4.2), (x, 6.2, 2.3), 0.09, IRON)
+    for k in range(10):  # the ladder to it
+        beam(m, (5.0, 0.4 + k * 0.58, 4.06 - k * 0.176), (6.0, 0.4 + k * 0.58, 4.06 - k * 0.176), 0.06, IRON)
+    # the straw chute, still raised behind: a long slatted trough on two legs
+    foot, head = (-6.4, 9.2), (-11.3, 19.4)
+    for z in (-1.3, 1.3):
+        lo = [(foot[0], foot[1], z - 0.1), (head[0], head[1], z * 0.75 - 0.1),
+              (head[0], head[1], z * 0.75 + 0.1), (foot[0], foot[1], z + 0.1)]
+        hexa(m, lo, [(q[0] + 0.55, q[1] + 1.0, q[2]) for q in lo], WOOD, 0.45)
+    lo = [(foot[0], foot[1], -1.25), (head[0], head[1], -0.95), (head[0], head[1], 0.95), (foot[0], foot[1], 1.25)]
+    hexa(m, lo, [(q[0], q[1] + 0.14, q[2]) for q in lo], ZINC, 0.4)
+    for k in range(9):
+        t = (k + 0.5) / 9.0
+        x, y, w = foot[0] + (head[0] - foot[0]) * t, foot[1] + (head[1] - foot[1]) * t, 1.3 - 0.32 * t
+        beam(m, (x + 0.55, y + 1.0, -w), (x + 0.55, y + 1.0, w), 0.09, DARKWOOD, 0.45)
+    for z in (-2.4, 2.4):
+        beam(m, (-10.4, -0.05, z), (-9.0, 14.8, z * 0.45), 0.2, DARKWOOD, 0.45)
+        solid(p, -10.4, z, 0.6, 0.6, -0.05, 2.2, DARKWOOD, 0.45)
+        beam(m, (-10.1, 3.0, z * 0.9), (-7.9, 8.4, z * 0.6), 0.1, IRON)
+    bf.cloth(m, -11.3, 19.6, -0.9, -11.3, 19.6, 0.9, 3.4, STRAW, 0.45, 1.0)
+    # the wheels: two great drivers, two smaller ahead
+    for z in (-3.9, 3.9):
+        iron_wheel(m, -5.6, 3.7, z, 3.65, spokes=14, thick=0.34)
+        iron_wheel(m, 3.2, 2.15, z, 2.1, spokes=10, thick=0.26)
+        solid(p, -5.6, z, 5.2, 0.8, -0.05, 3.4, IRON, 0.4)
+        solid(p, 3.2, z, 3.0, 0.7, -0.05, 1.9, IRON, 0.4)
     # the reel: bars round an axle across the row, the knife bar under it
-    cx, cy, r = 9.8, 2.7, 2.35
-    beam(m, (cx, cy, -6.6), (cx, cy, 6.6), 0.2, IRON, 0.55, 6)
-    for z in (-6.5, -2.2, 2.2, 6.5):
+    cx, cy, r = 8.6, 3.7, 3.0
+    beam(m, (cx, cy, -8.6), (cx, cy, 8.6), 0.3, IRON, 0.55, 6)
+    for z in (-8.5, -2.9, 2.9, 8.5):
         for k in range(6):
             a = math.pi / 3 * k + 0.25
-            beam(m, (cx, cy, z), (cx + r * math.cos(a), cy + r * math.sin(a), z), 0.09, RUST, 0.45)
+            beam(m, (cx, cy, z), (cx + r * math.cos(a), cy + r * math.sin(a), z), 0.13, RUST, 0.45)
     for k in range(6):
         a = math.pi / 3 * k + 0.25
-        beam(m, (cx + r * math.cos(a), cy + r * math.sin(a), -6.6), (cx + r * math.cos(a), cy + r * math.sin(a), 6.6), 0.16, CUT, 0.45)
-    beam(m, (cx + 0.9, 0.3, -6.7), (cx + 0.9, 0.3, 6.7), 0.14, IRON, 0.55)
-    for i in range(34):
-        z = -6.5 + i * 0.39
-        tri(m, (cx + 0.9, 0.34, z - 0.14), (cx + 0.9, 0.34, z + 0.14), (cx + 1.6, 0.12, z), ZINC, 0.6)
-    for z in (-6.6, 6.6):
-        solid(p, cx, z, 2.6, 0.5, -0.05, 1.0, DARKWOOD, 0.45)
-        sheet(m, (cx - 2.6, 0.5, z), (cx + 1.4, 0.3, z), (cx + 0.6, 1.9, z), (cx - 2.2, 2.6, z), RUST, 0.5)
-        beam(m, (5.6, 1.9, z * 0.34), (cx, cy, z), 0.18, IRON, 0.5)
+        beam(m, (cx + r * math.cos(a), cy + r * math.sin(a), -8.6), (cx + r * math.cos(a), cy + r * math.sin(a), 8.6),
+             0.24, CUT, 0.45)
+    beam(m, (cx + 1.6, 0.4, -8.7), (cx + 1.6, 0.4, 8.7), 0.2, IRON, 0.55)
+    for i in range(36):
+        z = -8.4 + i * 0.48
+        tri(m, (cx + 1.6, 0.46, z - 0.18), (cx + 1.6, 0.46, z + 0.18), (cx + 2.8, 0.14, z), ZINC, 0.6)
+    for z in (-8.6, 8.6):
+        sheet(m, (cx - 3.2, 0.7, z), (cx + 2.4, 0.4, z), (cx + 1.2, 2.8, z), (cx - 2.6, 3.8, z), RUST, 0.5)
+        beam(m, (5.2, 3.2, z * 0.3), (cx, cy, z), 0.28, IRON, 0.5)
+    # the reel stands in the way whole: what goes into it is stopped
+    collider(p, cx + 0.2, 0.0, 5.0, 17.6, 2.3)
     # the elevator from the knife to the body, and the straw it threw out behind
-    lo = [(6.2, 1.4, -1.4), (8.8, 0.45, -1.4), (8.8, 0.45, 1.4), (6.2, 1.4, 1.4)]
-    hexa(m, lo, [(q[0], q[1] + 0.55, q[2]) for q in lo], WOOD, 0.42)
-    lo = [(-9.4, 3.0, -1.2), (-7.6, 4.6, -1.2), (-7.6, 4.6, 1.2), (-9.4, 3.0, 1.2)]
-    hexa(m, lo, [(q[0], q[1] + 0.5, q[2]) for q in lo], ZINC, 0.45)
-    heap(p.decor, -11.6, 0.6, 2.4, 1.5, STRAW, 0.42, 11, seed)
-    heap(p.decor, -12.2, 4.4, 1.4, 0.6, STRAW, 0.38, 8, seed + 1)
-    bf.cloth(m, -7.4, 5.0, 2.45, -6.2, 5.0, 2.45, 1.6, RED, 0.55, 0.6)
-    bf.lamp(m, 5.6, 4.7, 1.65, 1.3)
-    bf.tool(p.decor, -1.4, 3.4, "fork", (0.1, -0.7))
-    bf.bucket(p.decor, 0.4, 3.9, 0.0, 1.2)
+    lo = [(5.4, 2.2, -1.7), (9.6, 0.5, -1.7), (9.6, 0.5, 1.7), (5.4, 2.2, 1.7)]
+    hexa(m, lo, [(q[0], q[1] + 0.8, q[2]) for q in lo], WOOD, 0.42)
+    heap(p.decor, -10.6, 0.4, 1.4, 3.2, STRAW, 0.42, 11, seed)
+    heap(p.decor, -10.0, 5.4, 1.7, 0.7, STRAW, 0.38, 8, seed + 1)
+    bf.cloth(m, -7.9, 7.6, 3.0, -6.2, 7.6, 3.0, 2.6, RED, 0.55, 0.6)
+    bf.lamp(m, 6.9, 7.6, 2.1, 1.6)
+    bf.tool(p.decor, -1.4, 4.9, "fork", (0.1, -0.7))
+    bf.bucket(p.decor, 0.4, 5.4, 0.0, 1.2)
+
+
+def windbreak(p, seed):
+    """Two trees of a windbreak that was planted and burnt before it grew a crown: bare trunks, a few arms."""
+    rng = np.random.RandomState(seed)
+    m = p.aerial
+    for x, tall in ((-2.0, rng.uniform(7.6, 9.4)), (2.2, rng.uniform(5.6, 8.0))):
+        z = rng.uniform(-0.5, 0.5)
+        pts = [(x, -0.05, z)]
+        for k in range(1, 5):
+            pts.append((x + rng.uniform(-0.28, 0.28) * k, tall * k / 4.0, z + rng.uniform(-0.2, 0.2) * k))
+        bent(m, pts, [0.42, 0.34, 0.26, 0.17, 0.05], BARK, 0.34, 6)
+        for k in range(5):
+            base = pts[1 + k % 3]
+            a = rng.uniform(0.0, 2.0 * math.pi)
+            reach = rng.uniform(1.0, 2.2) * (1.0 - 0.12 * k)
+            mid = (base[0] + math.cos(a) * reach * 0.55, base[1] + reach * 0.7, base[2] + math.sin(a) * reach * 0.55)
+            end = (base[0] + math.cos(a) * reach, base[1] + reach * 1.6, base[2] + math.sin(a) * reach)
+            bent(m, [base, mid, end], [0.13, 0.08, 0.03], BARK, 0.4, 4)
+        collider(p, x, z, 0.8, 0.8, 2.4)
 
 
 def great_tree(p, seed):
@@ -978,6 +1030,9 @@ def land_steps(f, p):
 def catalogue():
     def piece(pid, size, tags, fn, *args, weight=1.0):
         lb.add("bf_" + pid, size, weight, tags, bf.flat(fn, *args))
+
+    piece("windbreak_1x1_a", (1, 1), ["bf_windbreak"], windbreak, 4701)
+    piece("windbreak_1x1_b", (1, 1), ["bf_windbreak"], windbreak, 4702)
 
     def land(pid, size, tags, fn):
         def build(f, p):
