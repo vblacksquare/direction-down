@@ -47,6 +47,8 @@ const JAMB := 4.0
 const JAMB_HEIGHT := 10.0
 
 const KNOTS := 3
+## The highest step a hero climbs between two points of the ground 2 m apart.
+const POCKET_STEP := 1.4
 
 
 ## PlanetDef.generator.
@@ -162,6 +164,8 @@ static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 			barred[k] = 1
 		high = maxf(high, h)
 		low = minf(low, h)
+	# After what is barred is known: the filled hollows are ground like any other.
+	_open_pockets(layout)
 	_bar_disc(layout, barred, plan.door, 9.0)
 	# Nothing of the run inside the hollow either.
 	_bar_disc(layout, barred, (plan.door as Vector2) - (plan.facing as Vector2) * HOLLOW_DEPTH * 0.5, 9.0)
