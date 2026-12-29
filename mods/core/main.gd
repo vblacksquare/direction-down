@@ -824,8 +824,8 @@ func _pile(world: World, source: Dictionary, target: Dictionary, id: String, sta
 
 ## What a strafe of any working leaves behind: the barrier and the faster run its levels bring.
 func _on_ability_used(ctx: Dictionary) -> void:
-	var def: AbilityDef = Content.abilities[ctx.ability]
-	if def.root() != "dash" or ctx.caster.kind != "player":
+	var def: AbilityDef = Content.abilities.get(ctx.ability)
+	if def == null or def.root() != "dash" or ctx.caster.kind != "player":
 		return
 	var world: World = ctx.world
 	var shield := def.at("dash_shield", world.ref_level(ctx.caster, def.id, "dash_shield"), 0.0)
