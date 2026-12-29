@@ -4805,7 +4805,8 @@ everybody shares (the argument since API 1.24; without it only what the server l
 list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw is for. Items given by code
 (`world.give_item`, starting kits) do not ask.
 
-The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
+The difficulties of the game are `calm` (the game with no dial turned), `normal` (what is played unless another is
+chosen), `hard` and `merciless`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
 `mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings four times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from

@@ -59,8 +59,8 @@ func _check_pace() -> void:
 	_check("alone", is_equal_approx(Threat.rule_rate(1, 0), base), true)
 	_check("with three", is_equal_approx(Threat.rule_rate(3, 0), base * 1.2), true)
 	RunOptions.select({"difficulty": "hard"})
-	_check("on a harder difficulty", is_equal_approx(Threat.rule_rate(1, 0), base * 1.3), true)
-	RunOptions.select({})
+	_check("on a harder difficulty", is_equal_approx(Threat.rule_rate(1, 0), base * 1.5), true)
+	RunOptions.select({"difficulty": "calm"})
 	_check("on a later planet", is_equal_approx(Threat.rule_rate(1, 2), base * (1.4 if Journey.on() else 1.0)), true)
 	# What the server works out itself matches it.
 	_world.run_time = 600.0
@@ -129,8 +129,8 @@ func _check_tip() -> void:
 	RunOptions.select({"difficulty": "merciless"})
 	state.options = RunOptions.state()
 	var hard := Threat.tip(state)
-	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +57%")],
-		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +175%", true])
+	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +93%")],
+		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +211%", true])
 	RunOptions.select({})
 	state.difficulty = 9.0
 	_check("past the last there is no next", Threat.tip(state).next_title, "Это последний этап")

@@ -6,6 +6,42 @@ Cards of the higher rarities became rarer and stronger on 28 December ([rarity.m
 the same day: prices and pay now climb curves. On 29 December the growth of enemies and the four difficulties were
 fitted to the units a hero holds ("The threat in units"). What follows is the state after all of it.
 
+## The names moved a step
+
+Later on 29 December the difficulties moved a step, and merciless became new. **The rest of this file, its tables
+included, keeps the names of before**:
+
+| In this file | In the game now | Enemies / damage / health / growth of the threat |
+|---|---|---|
+| Calm | gone | |
+| Normal | `calm` | 1 / 1 / 1 / 1 |
+| Hard | `normal` | 1.2 / 1.15 / 1.1 / 1.3 |
+| Merciless | `hard` | 1.5 / 1.3 / 1.15 / 1.5 |
+| | `merciless` | 2 / 1.6 / 1.3 / 3 |
+
+E is 50 on it at minute 0. The new merciless, one hero, counted as below, with the hero's units of the other difficulties:
+
+| Planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Difficulty at the end, 8 minutes | 4.6 | 9.8 | 16.5 | 24.6 | 34.2 |
+| E at the end, 8 minutes | 193 | 327 | 479 | 661 | 892 |
+| H / E, middle / end, 8 minutes | 0.18 / 0.26 | 0.25 / 0.27 | 0.25 / 0.26 | 0.24 / 0.25 | 0.23 / 0.23 |
+| H / E, middle / end, 6 minutes | 0.19 / 0.28 | 0.27 / 0.30 | 0.29 / 0.31 | 0.29 / 0.29 | 0.27 / 0.27 |
+| Boss of 1450 at the end, 8 minutes, seconds | 389 | 454 | 468 | 425 | 380 |
+| Its hardest blow (32), no armor | 87 | 124 | 166 | 212 | 262 |
+
+From the second planet on a hero with 100 health and no defence dies of a boss's hardest blow. The first boss on
+merciless, by the minute it is called (health of 1450, solo; before is the old merciless, `hard` now):
+
+| Minute | 1 | 2 | 4 | 6 | 8 |
+|---|---|---|---|---|---|
+| Before | 2.7k | 4.3k | 8.1k | 12.5k | 17.4k |
+| After | 4.8k | 9.1k | 19.7k | 32.1k | 45.7k |
+
+A boss called at once is still close to its health at difficulty 1, whatever the growth. Kills the waves send pay by the
+difficulty (`Dials.director_scarcity`), so on merciless a kill also brings more gold and experience: 1.3 times at the end
+of the first planet. That is not in the hero's units above.
+
 ## What changed
 
 | What | Before | After |

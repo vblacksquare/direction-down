@@ -54,7 +54,7 @@ static func arg(name: String, fallback: int) -> int:
 ## --modifiers=a,b: the run is played with these ("mindless": enemies without their heads).
 func _setup_match(enemies: int) -> void:
 	seed(12345)
-	RunOptions.select({"modifiers": Array(Net.arg("modifiers", "").split(",", false))})
+	RunOptions.select({"difficulty": "calm", "modifiers": Array(Net.arg("modifiers", "").split(",", false))})
 	for peer: int in peers:
 		var p := _world._join_player(peer, "P%d" % peer, "")
 		p.set_process(false)

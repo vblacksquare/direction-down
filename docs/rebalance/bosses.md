@@ -122,6 +122,9 @@ Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and 
 
 On normal one hero with no defence lives through any one blow up to the end of planet 5, on planets of 8 minutes too.
 
+(The names below are those before the difficulties [moved a step](pace.md#the-names-moved-a-step): normal is calm now,
+hard is normal, merciless is hard. On the merciless of today a fight takes about 5 times as long as on calm.)
+
 **The difficulties.** A boss's health follows the difficulty and the `enemy_health` dial, so against normal a fight
 takes about 0.65 as long on calm, 1.5 times on hard and 1.85 times on merciless (planets of 8 minutes, one hero: 46–63 s,
 109–146 s and 136–181 s over the five planets; of 6 minutes 39–52, 90–116 and 111–144), as far apart as the targets of
