@@ -17,7 +17,8 @@ const FEET := "res://mods/core/level/hollow/feet.json"
 ## ground at its middle: a scene, loose stone.
 const HOVER := -0.05
 const SINK := 1.2
-const LOOSE_SINK := 0.8
+## How far the ground under a loose thing may run above or below its middle, metres.
+const STEEP_LOOSE := 1.1
 ## A hung cluster is not set where the vault over it differs by more than this: half of it would be lost in the rock.
 const ROOF_UNEVEN := 2.5
 ## Metres about the landing and the boss's site that nothing solid stands in.
@@ -730,12 +731,26 @@ class _Furnisher:
 		if _narrows(id, at, rot) or _on_flat(id, at, rot):
 			return false
 		var middle := layout.terrain_at(at.x, at.y)
+		var piece: LevelPieceDef = by_id.get(id)
+		if piece and piece.has_tag(LevelPieceDef.TAG_DRAPE):
+			# Its model follows the ground (LevelDrape): only not over a bank, up which it would be drawn out.
+			if not _even(id, at, rot, middle):
+				return false
+			_put(id, at, rot, middle)
+			return true
 		var lift := minf(_ground_under(id, at, rot) + HOVER, middle)
 		if middle - lift > sink:
 			return false
 		if id.begins_with("hw_pillar") and layout.vault_at(at.x, at.y) > lift + float(feet[id].tall) - 0.4:
 			return false
 		_put(id, at, rot, lift)
+		return true
+
+	## Whether the ground under a loose thing runs no farther than STEEP_LOOSE from the height at its middle.
+	func _even(id: String, at: Vector2, rot: int, middle: float) -> bool:
+		for p: Vector3 in _soles(id, rot):
+			if absf(layout.terrain_at(at.x + p.x, at.y + p.y) - middle) > STEEP_LOOSE:
+				return false
 		return true
 
 	## Metres from `from` towards `dir` to where the ground starts up as a wall, or -1 with none within `far`.
@@ -763,7 +778,7 @@ class _Furnisher:
 		if layout.vault_at(at.x, at.y) - ground < 3.0 or at.distance_to(plan.well) < well_r + 3.5 \
 				or layout.is_water(at.x, at.y, 0.5):
 			return
-		_rest(id, at, rot, LOOSE_SINK)
+		_rest(id, at, rot, 0.0)
 
 	## `lift`: the height of the piece's origin (_rest, _roof_over).
 	func _put(id: String, at: Vector2, rot: int, lift: float) -> void:

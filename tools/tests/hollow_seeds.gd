@@ -38,7 +38,8 @@ func _physics_process(_delta: float) -> void:
 	walker.free()
 	for what: String in ["a foot over the ground", "a column short of the vault", "a hung cluster clear of the vault",
 			"a great tooth clear of the vault", "a far thing in mid-air", "a landmark out of sight",
-			"a giant missing or twice", "a hall or the boss's site shut off", "a gallery under 8 m", "the landing or the boss's site not flat"]:
+			"a giant missing or twice", "a hall or the boss's site shut off", "a gallery under 8 m", "the landing or the boss's site not flat",
+			"a loose thing under the ground"]:
 		var fault: Array = _faults.get(what, [0, 0.0, 0])
 		if fault[0] == 0:
 			print("[test] ok: not %s on %d seeds" % [what, SEEDS])
@@ -124,6 +125,11 @@ func _check_seed(s: int, walker: Node) -> void:
 			if clear > ROOT_AIR:
 				_fault("a hung cluster clear of the vault", clear, s)
 			continue
+		var piece: LevelPieceDef = Content.level_pieces[pl.id]
+		if piece.boxes.is_empty() and s % 6 == 0:
+			_check_loose(layout, piece, pl, place, s)
+		if piece.has_tag(LevelPieceDef.TAG_DRAPE):
+			continue
 		var top := 0.0
 		var air := 0.0
 		for v: Vector3 in _ends(models[id], -1.0):
@@ -177,6 +183,30 @@ func _check_seed(s: int, walker: Node) -> void:
 		if high - low >= 0.3:
 			_fault("the landing or the boss's site not flat", high - low, s)
 	level.free()
+
+
+## A thing that stops nobody is seen: some of it stands clear of the ground, as the level lays it.
+func _check_loose(layout: LevelGenerator.Layout, piece: LevelPieceDef, pl: Dictionary, place: Transform3D,
+		s: int) -> void:
+	var node := (load(piece.glb) as PackedScene).instantiate() as Node3D
+	node.transform = place
+	if piece.has_tag(LevelPieceDef.TAG_DRAPE):
+		LevelDrape.drape(node, layout)
+	var high := -INF
+	for mi: Node in node.find_children("*", "MeshInstance3D", true, false):
+		var at := (mi as Node3D).transform
+		var up := mi.get_parent() as Node3D
+		while up != null:
+			at = up.transform * at
+			if up == node:
+				break
+			up = up.get_parent() as Node3D
+		for v: Vector3 in (mi as MeshInstance3D).mesh.get_faces():
+			var p := at * v
+			high = maxf(high, p.y - layout.terrain_at(p.x, p.z))
+	node.free()
+	if high < 0.05:
+		_fault("a loose thing under the ground", -high, s)
 
 
 func _in_sight(layout: LevelGenerator.Layout, eye: Vector3, center: Vector3, lift: float, high: float) -> bool:
