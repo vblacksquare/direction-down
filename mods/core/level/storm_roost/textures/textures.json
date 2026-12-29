@@ -54,6 +54,13 @@
       "orm": "mud_orm.png",
       "tile_m": 4.2,
       "note": "wet grit with films of water"
+    },
+    "relic": {
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 3.6,
+      "note": "stone plates crusted with lichen"
     }
   }
 }

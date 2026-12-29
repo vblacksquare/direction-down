@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bmk0cwwla2g6d"
-path="res://.godot/imported/down_b.glb-34a0c6b75d2a2a5f3cc8fcb728854f83.scn"
+uid="uid://bahhvsic5s24w"
+path="res://.godot/imported/sr_tilted_2x2_a.glb-78ea79d904e0b87269b04e3a4106a5ff.scn"
 
 [deps]
 
-source_file="res://mods/core/level/storm_roost/scatter/down_b.glb"
-dest_files=["res://.godot/imported/down_b.glb-34a0c6b75d2a2a5f3cc8fcb728854f83.scn"]
+source_file="res://mods/core/level/storm_roost/sr_tilted_2x2_a.glb"
+dest_files=["res://.godot/imported/sr_tilted_2x2_a.glb-78ea79d904e0b87269b04e3a4106a5ff.scn"]
 
 [params]
 
