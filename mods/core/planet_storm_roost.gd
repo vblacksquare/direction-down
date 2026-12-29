@@ -29,8 +29,8 @@ const AIR := {
 	"sun_color": Color(0.88, 0.9, 0.95),
 	"sun_energy": 2.4,
 	"ambient_energy": 3.1,
-	"fill_energy": 0.85,
-	"fill_color": Color(0.5, 0.57, 0.74),
+	"fill_energy": 1.7,
+	"fill_color": Color(0.53, 0.59, 0.72),
 	"fill_pitch": -34.0,
 	"exposure": 1.14,
 	"saturation": 0.78,
@@ -108,19 +108,19 @@ static func _moods(api: ModApi) -> void:
 	api.planet_mood({"id": "roost_break", "planet": ID, "weather": {"clear": 5.0, "rain": 1.5},
 		"air": {"sun_pitch": -9.0, "sun_color": Color(0.96, 0.86, 0.76), "sun_energy": 2.5, "ambient_energy": 2.9,
 			# The shade stays as blue as under the storm: only what the low sun touches is warm.
-			"fill_color": Color(0.46, 0.57, 0.86), "fill_energy": 1.0, "tint": Color(0.95, 0.98, 1.06),
+			"fill_color": Color(0.5, 0.59, 0.82), "fill_energy": 1.8, "tint": Color(0.95, 0.98, 1.06),
 			"fog_color": Color(0.34, 0.35, 0.43), "mist_color": Color(0.7, 0.66, 0.66), "border_color": Color(0.4, 0.4, 0.48),
 			"sky_zenith": Color(0.1, 0.15, 0.27), "sky_horizon": Color(0.6, 0.56, 0.57), "sky_cloud": Color(0.3, 0.3, 0.39),
 			"sky_sun": Color(1.0, 0.78, 0.52), "cloud_cover": 0.6, "sky_glow": Color(0.95, 0.78, 0.55, 0.85),
 			"sky_glow_height": 0.075, "sky_glow_toward": 0.8, "low_mist_color": Color(0.33, 0.33, 0.42),
 			"saturation": 0.86}})
 	api.planet_mood({"id": "roost_black", "planet": ID, "weather": {"storm": 6.0, "rain": 2.0},
-		"air": {"sun_energy": 1.8, "sun_color": Color(0.64, 0.72, 0.97), "ambient_energy": 4.5, "fill_energy": 1.1,
-			"fill_color": Color(0.4, 0.52, 0.88), "fog_color": Color(0.14, 0.17, 0.27), "fog_end": 1300.0,
+		"air": {"sun_energy": 1.8, "sun_color": Color(0.64, 0.72, 0.97), "ambient_energy": 4.5, "fill_energy": 1.5,
+			"fill_color": Color(0.5, 0.58, 0.82), "fog_color": Color(0.14, 0.17, 0.27), "fog_end": 1300.0,
 			"mist_color": Color(0.34, 0.4, 0.56), "border_color": Color(0.18, 0.22, 0.33),
 			"sky_zenith": Color(0.01, 0.018, 0.045), "sky_horizon": Color(0.19, 0.23, 0.36),
 			"sky_cloud": Color(0.06, 0.08, 0.14), "sky_sun": Color(0.4, 0.46, 0.66), "cloud_cover": 0.97,
-			"low_mist_color": Color(0.11, 0.14, 0.23), "saturation": 0.74}})
+			"low_mist_color": Color(0.11, 0.14, 0.23), "saturation": 0.66}})
 
 
 ## The planet's own layers and life, made of the sounds the game has and of its own feathers.

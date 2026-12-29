@@ -154,7 +154,8 @@ SETS = {  # name in textures.json -> (maker, metres per tile, note)
     "mud": (set_wet_grit, 3.2, "wet grit with films of water"),
     "sand": (set_grit, 2.4, "grit of stone, shell and bone"),
 }
-SHARED = {"ash": ("mud", 4.2)}
+# "relic" is what the game lays down where it paves: here there is no paving, only the same lichened stone.
+SHARED = {"ash": ("mud", 4.2), "relic": ("grass", 3.6)}
 
 
 def main():

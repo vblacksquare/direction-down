@@ -4,6 +4,9 @@ extends RefCounted
 ## going round. Looks only: nothing here is the same on two clients, and nothing needs to be.
 
 const Cloud := preload("storm_roost_cloud.gdshader")
+const Cliffs := preload("storm_roost_cliffs.gd")
+const Weather := preload("storm_roost_weather.gd")
+const Litter := preload("storm_roost_litter.gd")
 
 ## The floor of cloud under the shelves, the sea it rises to past the border of the map and the rags that drift through
 ## the gullies and over the sea, metres. The gullies' floors lie at -9: whoever goes down there wades in cloud.
@@ -28,7 +31,11 @@ static func register(api: ModApi, planet: String) -> void:
 		var sky := _Sky.new()
 		sky.map_half = level.layout.map_half()
 		sky.air_color = level.air.fog_color
-		level.add_child(sky))
+		level.add_child(sky)
+		Cliffs.shade_pieces(level)
+		level.add_child(Cliffs.build(level.layout))
+		level.add_child(Litter.build(level.layout))
+		level.add_child(Weather.spray(level.layout, level.air.fog_color)))
 
 
 ## Everything the sky of the roost moves.
@@ -50,6 +57,8 @@ class _Sky:
 	## Half the side of the map: past it the sea of cloud begins.
 	var map_half := 0.0
 	var _materials: Array[ShaderMaterial] = []
+	## Where the curtains of rain stand, x and z.
+	var _rain := PackedVector2Array()
 	var _strokes: Array[Dictionary] = [{}, {}, {}]
 	var _next_under := 1.0
 	var _next_beside := 6.0
@@ -65,6 +74,7 @@ class _Sky:
 		_add_cloud(0.0, SWELL_REACH, FLOOR_Y, SWELL)
 		_add_cloud(0.0, REACH, FLOOR_Y - 1.0, 0.0)
 		_add_cloud(1.0, REACH, RAGS_Y, 0.0)
+		add_child(Weather.curtains(air_color, _materials, _rain))
 		_build_shape()
 
 	## One sheet of cloud, `reach` metres each way; with a swell it has a corner every 20 m to raise into heaps.
@@ -133,7 +143,11 @@ class _Sky:
 			if _strokes[k].is_empty():
 				var a := _rng.randf() * TAU
 				var far := _rng.randf_range(60.0, 800.0)
-				_strokes[k] = {"age": 0.0, "at": Vector2(eye.x, eye.z) + Vector2.from_angle(a) * far,
+				var at := Vector2(eye.x, eye.z) + Vector2.from_angle(a) * far
+				# Every other one runs in the cloud of a curtain of rain.
+				if _rng.randf() < 0.5 and not _rain.is_empty():
+					at = _rain[_rng.randi() % _rain.size()] + Vector2.from_angle(a) * 60.0
+				_strokes[k] = {"age": 0.0, "at": at,
 					"reach": _rng.randf_range(60.0, 210.0), "power": _rng.randf_range(0.5, 1.3)}
 				return
 
