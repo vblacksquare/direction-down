@@ -16,7 +16,7 @@ const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
 ## Seeds on which the shaping once left square steps or a landing with a landmark short.
 const SHAPED := [1, 4, 9, 11]
 ## Seeds on which chests once stood inside the stone of a model, and decor hung over the land.
-const STONY := [5, 8, 10, 15, 17, 42]
+const STONY := [3, 5, 8, 10, 15, 17, 42]
 ## Where the vistas round the landing stand (LevelGenerator VISTA_WELCOME).
 const WELCOME := [Vector2(-20, -40), Vector2(40, -20), Vector2(20, 40), Vector2(-40, 20)]
 const SPOTS := 300
@@ -249,6 +249,19 @@ func _check_threads() -> void:
 	_check("shaping without the workers keeps to the calling thread", here.count(1.0), 64 * 64)
 
 
+## The planet's second object can be walked to, and it stands on its ice: beside a held shape, or out on a lake.
+func _check_frozen_stone(s: int, world: World) -> void:
+	var layout := world.level.layout
+	var stone: Dictionary = world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == Chest.STONE)[0]
+	var at := Vector2(stone.pos.x, stone.pos.z)
+	var on_ice := (layout.get_meta(Geography.META).lakes as Array).any(func(lake: Dictionary) -> bool:
+		return at.distance_to(lake.at) < float(lake.r) * 0.6 and absf(stone.pos.y - float(lake.y)) < 0.4) \
+		or layout.placements.any(func(pl: Dictionary) -> bool:
+			return str(pl.id).begins_with("fr_held") and at.distance_to(Vector2(pl.center.x, pl.center.z)) < 12.0)
+	_check("seed %d: the frozen stone stands inside the border, on the ice (at %s)" % [s, at],
+		[maxf(absf(at.x), absf(at.y)) < layout.map_half(), on_ice], [true, true])
+
+
 func _object(kind: String) -> Array:
 	return _world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == kind)
 
@@ -357,6 +370,7 @@ func _check_stone(s: int) -> void:
 				inside.append([spot[0], (spot[1] as Vector3).round()])
 				break
 	_check("seed %d: nothing is set down inside stone (%d of %d places)" % [s, inside.size(), spots.size()], inside.slice(0, 4), [])
+	_check_frozen_stone(s, world)
 	_check_decor(s, level)
 	world.free()
 

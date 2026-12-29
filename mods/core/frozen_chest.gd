@@ -26,6 +26,8 @@ const KEEP := 12.0
 const BESIDE := 0.7
 const STEP := 0.4
 const SCALE := 2.4
+## How far inside the border the stone's ice is looked for, metres.
+const INSIDE := 14.0
 
 
 static func register(api: ModApi, planet: String) -> void:
@@ -79,26 +81,41 @@ static func _chest_spot(level: Level, _rng: RandomNumberGenerator) -> Variant:
 	return Vector3(at.x, level.layout.terrain_at(at.x, at.y), at.y)
 
 
-## Beside one of the shapes held in the ice, the farthest of them from the landing and from the chest.
+## Beside one of the shapes held in the ice, the farthest of them from the landing and from the chest, and inside the
+## border: the ice of the outer ring is out of everyone's reach. A land that holds none inside has it out on the ice of
+## a lake.
 static func _stone_spot(level: Level, rng: RandomNumberGenerator) -> Variant:
-	var land: Dictionary = level.layout.get_meta(Geography.META, {})
+	var layout := level.layout
+	var land: Dictionary = layout.get_meta(Geography.META, {})
 	var chest: Vector2 = land.get("chest", Vector2.ZERO)
+	var within := layout.map_half() - INSIDE
 	var best: Variant = null
 	var farthest := 0.0
-	for p: Dictionary in level.layout.placements:
+	for p: Dictionary in layout.placements:
 		var at := Vector2(p.center.x, p.center.z)
 		var score := minf(at.length(), at.distance_to(chest))
-		if str(p.id).begins_with("fr_held") and score > farthest:
+		if str(p.id).begins_with("fr_held") and p.props and maxf(absf(at.x), absf(at.y)) < within and score > farthest:
 			farthest = score
 			best = at
 	if best != null:
 		for i in 24:
 			var at: Vector2 = best + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(5.0, 8.0)
-			if not Geography.on_wall(level.layout, at.x, at.y, 3.0):
-				var ground := level.layout.terrain_at(at.x, at.y)
-				if absf(level.layout.terrain_at(at.x + 2.0, at.y) - ground) < 0.5 \
-						and absf(level.layout.terrain_at(at.x, at.y + 2.0) - ground) < 0.5:
+			if not Geography.on_wall(layout, at.x, at.y, 3.0):
+				var ground := layout.terrain_at(at.x, at.y)
+				if absf(layout.terrain_at(at.x + 2.0, at.y) - ground) < 0.5 \
+						and absf(layout.terrain_at(at.x, at.y + 2.0) - ground) < 0.5:
 					return Vector3(at.x, ground, at.y)
+	farthest = 0.0
+	best = null
+	# The first lake is the chest's.
+	for lake: Dictionary in land.get("lakes", []).slice(1):
+		var at: Vector2 = lake.at
+		var score := minf(at.length(), at.distance_to(chest))
+		if maxf(absf(at.x), absf(at.y)) < within and score > farthest:
+			farthest = score
+			best = at
+	if best != null:
+		return Vector3(best.x, layout.terrain_at(best.x, best.y), best.y)
 	return level.ground_point(rng, 2.0)
 
 
