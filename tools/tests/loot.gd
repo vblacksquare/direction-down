@@ -241,8 +241,19 @@ func _check_packs() -> void:
 	_check("... a second pack by its weight", got.packs.get("test_pack", 0.0), 50.0 / total, 0.015)
 	_check("... items in no pack never", got.packs.has(""), false)
 	_check("... a pack of weight 0 never", got.packs.has("test_never"), false)
-	_check("... rarities inside the base pack", got.base_green, 0.14, 0.015)
-	_check("... a rarity a pack lacks is shared out", got.test_red, (2.0 / 3.0) / (80.0 + 2.0 / 3.0), 0.005)
+	# Shared out among the rarities that have a card to give: the base pack's are those open to this run.
+	var held := {}
+	for d: ItemDef in Content.items.values():
+		if d.pack == "base" and d.chest_allowed and _world.unlocks.allows_item(d.id) and small.has(d.rarity):
+			held[d.rarity] = float(small[d.rarity])
+	var sum := 0.0
+	for weight: float in held.values():
+		sum += weight
+	_check("... rarities inside the base pack", got.base_green, float(held.get("green", 0.0)) / sum, 0.015)
+	_check("... a rarity a pack lacks is shared out", got.test_red,
+		float(small.red) / (float(small.white) + float(small.red)), 0.005)
+	# The chest's own odds of red are too small to show it: with even ones the pack's two halve what the three had.
+	_check("... half and half with even odds", _draws({"white": 1.0, "green": 1.0, "red": 1.0}).test_red, 0.5, 0.06)
 	got = _draws({"green": 100.0})
 	_check("a pack without the chest's rarity is left out", got.packs.has("test_pack"), false)
 	var only := func(ctx: Dictionary) -> void: ctx.packs = {"test_pack": 1.0}

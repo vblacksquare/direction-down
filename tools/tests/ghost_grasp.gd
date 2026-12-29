@@ -222,7 +222,7 @@ func _check_boss() -> void:
 
 func _check_text() -> void:
 	var text := Describe.item(Content.items["ghost_grasp"], 1)
-	for part: String in ["14 м", "5 с", "3 заряда"]:
+	for part: String in ["14 м", "5 с", "все заряды призрачности"]:
 		_check("the card says: " + part, part in text, true)
 
 
