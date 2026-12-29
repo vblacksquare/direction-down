@@ -104,6 +104,17 @@ const REPAIRS := 16
 const CLEFT := 3
 ## Fewer samples than this filled in one look, and there is no need of another.
 const HANDFUL := 8
+## What a hero can stand on, rise over run (CharacterBody3D.floor_max_angle is 45 degrees), with a little to spare.
+const FLOOR_SLOPE := 0.95
+## A way out of a place that holds (storm_roost_walk.gd, held): half its level width, metres, how steep it climbs, how
+## much steeper its sides are cut, and the furthest it is sought.
+const OUT_HALF := 2.0
+const OUT_SLOPE := 0.55
+const OUT_BANK := 2.0
+const OUT_REACH := 80
+## Looks for such places, and places of one patch a way out is tried from.
+const OUT_LOOKS := 16
+const OUT_FROM := 16
 
 ## The chasm north of the landing: [a point of its middle line, its half width there]. It bends west or east by the
 ## seed, clear of the boss's site, and runs on past the border.
@@ -176,6 +187,10 @@ class _Plan:
 	var rough := PackedFloat32Array()
 	## Per sample: 0 inside the chasm, 1 outside it.
 	var chasm := PackedFloat32Array()
+	## Per point of the grid: 1 under what already stands, for the ways cut last (_mark_standing).
+	var stood := PackedByteArray()
+	## Per sample: 1 on the level of a way cut last.
+	var laid_out := PackedByteArray()
 
 	## Where pieces stand: [middle, half the footprint].
 	var taken: Array = []
@@ -211,11 +226,17 @@ class _Plan:
 		_repair()
 		_keep_way()
 		_lift_off()
-		# A way filled can leave a smaller cleft beside it: further looks, while there is more than a handful to find.
 		for turn in 6:
 			_fill_slots()
 			if _fill_clefts() < HANDFUL:
 				break
+		# Last, over the ground as it will be: no slot a hero wedges in, and a way out of every place that holds by the
+		# slope a hero stands on (the looks above go by an enemy's step). A way cut can leave a new one, so again.
+		_mark_standing()
+		for turn in OUT_LOOKS:
+			if _let_out() == 0:
+				break
+			_fill_slots()
 		var low := 0.0
 		var high := 0.0
 		for h in layout.terrain:
@@ -699,6 +720,119 @@ class _Plan:
 		layout.terrain = made[0]
 		return made[1]
 
+	## Cuts a way out of every place a walker can get into and not leave; returns how many there were.
+	func _let_out() -> int:
+		var n := layout.samples()
+		var first := int(LevelPieceDef.BLOCK)
+		var seen := Walk.held(layout.terrain, n, first, FLOOR_SLOPE)
+		var home: PackedByteArray = seen[0]
+		var holding: Array = seen[1]
+		laid_out.resize(n * n)
+		laid_out.fill(0)
+		# The widest first: a smaller one may open along with it.
+		holding.sort_custom(func(a: PackedInt32Array, b: PackedInt32Array) -> bool:
+			return a.size() > b.size() if a.size() != b.size() else a[0] < b[0])
+		for cells: PackedInt32Array in holding:
+			_way_from(cells, home, first)
+		return holding.size()
+
+	## The shortest straight way, not too steep, from a square of a patch to floor that leads home, rather not through
+	## anything that stands.
+	func _way_from(cells: PackedInt32Array, home: PackedByteArray, first: int) -> void:
+		var n := layout.samples()
+		var h := layout.terrain
+		var best := INF
+		var best_from := Vector2i.ZERO
+		var best_to := Vector2i.ZERO
+		var every := maxi(cells.size() / OUT_FROM, 1)
+		for s in range(0, cells.size(), every):
+			var from := Vector2i(cells[s] % n, cells[s] / n)
+			for turn in 24:
+				var d := Vector2.from_angle(turn * TAU / 24.0)
+				for reach in range(3, OUT_REACH, 1):
+					if reach >= best:
+						break
+					var to := from + Vector2i((d * reach).round())
+					if to.x < first or to.y < first or to.x >= n - 1 - first or to.y >= n - 1 - first:
+						break
+					var k := to.y * n + to.x
+					if home[k] == 0 or absf(h[k] + h[k + n + 1] - h[cells[s]] - h[cells[s] + n + 1]) > OUT_SLOPE * 2.0 * (reach - 2):
+						continue
+					var cost := float(reach)
+					cost += _standing(from, to) * 1000.0
+					if cost < best:
+						best = cost
+						best_from = from
+						best_to = to
+					break
+		if best < INF:
+			_carve_way(best_from, best_to)
+
+	## At how many points, a couple of metres apart, a way from `a` to `b` (samples) would cut under something standing.
+	func _standing(a: Vector2i, b: Vector2i) -> int:
+		var side := (layout.samples() - 1) / GRID + 1
+		var steps := maxi(int(Vector2(b - a).length() / GRID), 1)
+		var count := 0
+		for i in steps + 1:
+			var at := Vector2i((Vector2(a).lerp(Vector2(b), float(i) / steps) / GRID).round())
+			count += stood[at.y * side + at.x]
+		return count
+
+	## Marks in `stood`, on the grid, the landing and the ground under landmarks, giants' places and shapes of land.
+	func _mark_standing() -> void:
+		var side := (layout.samples() - 1) / GRID + 1
+		var outer := layout.outer_half()
+		stood.resize(side * side)
+		stood.fill(0)
+		var circles: Array = taken.duplicate()
+		circles.append([Vector2.ZERO, HOME_RADIUS - OUT_HALF])
+		for other: Array in circles:
+			var middle: Vector2 = other[0] + Vector2(outer, outer)
+			var round_it := float(other[1]) + OUT_HALF
+			for z in range(maxi(floori((middle.y - round_it) / GRID), 0), mini(ceili((middle.y + round_it) / GRID), side - 1) + 1):
+				for x in range(maxi(floori((middle.x - round_it) / GRID), 0), mini(ceili((middle.x + round_it) / GRID), side - 1) + 1):
+					if Vector2(x * GRID, z * GRID).distance_to(middle) < round_it:
+						stood[z * side + x] = 1
+		var areas: Array = []
+		for land: Dictionary in laid_land:
+			areas.append((land["area"] as Rect2i).grow(2))
+		for pad: Array in PADS:
+			var rect := (pad[0] as Rect2).grow(OUT_HALF)
+			areas.append(Rect2i(Vector2i(rect.position + Vector2(outer, outer)), Vector2i(rect.size)))
+		for area: Rect2i in areas:
+			for z in range(maxi(area.position.y / GRID, 0), mini(area.end.y / GRID, side - 1) + 1):
+				for x in range(maxi(area.position.x / GRID, 0), mini(area.end.x / GRID, side - 1) + 1):
+					stood[z * side + x] = 1
+
+	## Lays a narrow way on the finished ground from `a` to `b` (samples): level across, climbing evenly, its banks
+	## steep. The way to the boss keeps its own ground.
+	func _carve_way(a: Vector2i, b: Vector2i) -> void:
+		var n := layout.samples()
+		var h := layout.terrain
+		var from := Vector2(a) + Vector2(0.5, 0.5)
+		var to := Vector2(b) + Vector2(0.5, 0.5)
+		var low := (h[a.y * n + a.x] + h[(a.y + 1) * n + a.x + 1]) * 0.5
+		var high := (h[b.y * n + b.x] + h[(b.y + 1) * n + b.x + 1]) * 0.5
+		var span := to - from
+		var length := span.length()
+		var reach := OUT_HALF + 6.0
+		var box := Rect2(from, Vector2.ZERO).expand(to).grow(reach)
+		for z in range(maxi(floori(box.position.y), 3), mini(ceili(box.end.y), n - 4) + 1):
+			for x in range(maxi(floori(box.position.x), 3), mini(ceili(box.end.x), n - 4) + 1):
+				var p := Vector2(x, z)
+				var t := clampf((p - from).dot(span) / (length * length), 0.0, 1.0)
+				var away := p.distance_to(from + span * t)
+				if away >= reach:
+					continue
+				var level := lerpf(low, high, clampf((t * length - 1.0) / maxf(length - 2.0, 1.0), 0.0, 1.0))
+				var bank := maxf(away - OUT_HALF, 0.0) * OUT_BANK
+				var k := z * n + x
+				if laid_out[k] != 0:
+					continue
+				h[k] = lerpf(clampf(h[k], level - bank, level + bank), h[k], share[k])
+				laid_out[k] = int(away <= OUT_HALF)
+		layout.terrain = h
+
 	## The first point of the grid a way may lie on: the ground past the border of the map is no way out of a gully, so
 	## that nobody has to go into the haze to climb out of one.
 	func _first() -> int:
@@ -707,8 +841,15 @@ class _Plan:
 	## Cuts a way into every patch of ground nobody can walk to or from, until there is none worth the name.
 	func _repair() -> void:
 		var trapped := PackedByteArray()
+		var least := 1 << 30
+		var stale := 0
 		for turn in REPAIRS:
-			if _traps(trapped) == 0:
+			var count := _traps(trapped)
+			# What the cuts no longer lessen (under a pad or the boss's site they change nothing) is left to the last
+			# look (_let_out), which works on the finished ground.
+			stale = 0 if count < least else stale + 1
+			least = mini(least, count)
+			if count == 0 or stale >= 2:
 				return
 			var changed := _ways_out(trapped)
 			if changed.is_empty():

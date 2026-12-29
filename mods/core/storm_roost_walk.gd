@@ -94,8 +94,8 @@ static func _walk(open: PackedByteArray, side: int, first: int, climb: bool) -> 
 	return seen
 
 
-## The ground with every slot a metre or two wide filled that lies more than `step` under both its sides: a walker
-## would wedge there.
+## The ground with every slot a metre or two wide filled that lies more than `step` under both its sides (along the
+## grid; across it, more than a hero's own floor angle): a walker would wedge there.
 static func fill_slots(h: PackedFloat32Array, n: int, step: float) -> PackedFloat32Array:
 	var rows: Array = []
 	rows.resize(n)
@@ -113,8 +113,11 @@ static func fill_slots(h: PackedFloat32Array, n: int, step: float) -> PackedFloa
 					maxf(minf(west, h[k + 2]), minf(h[k - 2], east)))
 				rim = maxf(maxf(rim, minf(north, south)),
 					maxf(minf(north, h[k + 2 * n]), minf(h[k - 2 * n], south)))
+				var across := maxf(minf(h[k - n - 1], h[k + n + 1]), minf(h[k - n + 1], h[k + n - 1]))
 				if rim - here > step:
 					row[i] = rim
+				if across - here > step * 2.0:
+					row[i] = maxf(row[i], across)
 		rows[j] = row
 	, true)
 	var out := PackedFloat32Array()
@@ -164,7 +167,8 @@ static func fill_clefts(h: PackedFloat32Array, n: int, first: int, step: float) 
 	return [ground, lost.size()]
 
 
-## A way from the lost sample to the nearest open one, its ground brought within a step from sample to sample.
+## A way from the lost sample to the nearest open one, its ground brought within a step from sample to sample. It is
+## three samples wide: a groove of one would wedge a hero.
 static func _reach(ground: PackedFloat32Array, n: int, start: int, open: PackedByteArray, step: float) -> void:
 	var from := {start: start}
 	var queue := PackedInt32Array([start])
@@ -173,6 +177,7 @@ static func _reach(ground: PackedFloat32Array, n: int, start: int, open: PackedB
 		var u := queue[at]
 		at += 1
 		if open[u] != 0:
+			var way := PackedInt32Array([u])
 			var k := u
 			while k != start:
 				var next: int = from[k]
@@ -180,8 +185,195 @@ static func _reach(ground: PackedFloat32Array, n: int, start: int, open: PackedB
 				ground[next] = clampf(ground[next], h - step * 0.8, h + step * 0.8)
 				open[next] = 1
 				k = next
+				way.append(k)
+			_widen(ground, n, way, step * 0.5)
 			return
 		for v: int in [u + 1, u - 1, u + n, u - n]:
 			if v >= 0 and v < n * n and not from.has(v):
 				from[v] = u
 				queue.append(v)
+
+
+## Brings what lies round a way to within `step` of it.
+static func _widen(ground: PackedFloat32Array, n: int, way: PackedInt32Array, step: float) -> void:
+	var on := {}
+	for k in way:
+		on[k] = true
+	for k in way:
+		var h := ground[k]
+		for v: int in [k + 1, k - 1, k + n, k - n, k + n + 1, k + n - 1, k - n + 1, k - n - 1]:
+			if v >= 0 and v < n * n and not on.has(v):
+				ground[v] = clampf(ground[v], h - step, h + step)
+
+
+## Where a walker can get to and not leave. A square of the ground, named by its sample of least x and z, is floor if
+## neither of its triangles is steeper than `steep` (rise over run): a hero stands on it and walks to the next one that
+## is, either way. The squares joined to the middle of the world are home. From any other patch of floor a walker gets
+## away by going over its edge and sliding down, always to the lowest square beside it, to the next floor. A patch from
+## which no such chain leads home holds whoever gets into it. Nothing nearer than `first` to the edge is looked at.
+## Returns [home per sample (1), the patches that hold, each a list of squares].
+static func held(h: PackedFloat32Array, n: int, first: int, steep: float) -> Array:
+	var rows: Array = []
+	rows.resize(n)
+	var runs: Array = []
+	runs.resize(n)
+	var most := steep * steep
+	LevelTerrain.each(n, func(j: int) -> void:
+		var row := PackedByteArray()
+		row.resize(n)
+		# The runs of floor along this row, as [from, past the last].
+		var run := PackedInt32Array()
+		if j >= first and j < n - 1 - first:
+			var from := -1
+			for i in range(first, n - first):
+				var flat := false
+				if i < n - 1 - first:
+					var k := j * n + i
+					var a := h[k]
+					var b := h[k + 1]
+					var c := h[k + n]
+					var d := h[k + n + 1]
+					flat = (b - a) * (b - a) + (d - b) * (d - b) <= most and (d - c) * (d - c) + (c - a) * (c - a) <= most
+				if flat:
+					row[i] = 1
+					if from < 0:
+						from = i
+				elif from >= 0:
+					run.append(from)
+					run.append(i)
+					from = -1
+		rows[j] = row
+		runs[j] = run
+	, true)
+	var floor_at := PackedByteArray()
+	for row: PackedByteArray in rows:
+		floor_at.append_array(row)
+	# Runs that touch from row to row are one patch.
+	var row_of := PackedInt32Array()
+	var from_of := PackedInt32Array()
+	var to_of := PackedInt32Array()
+	var parent := PackedInt32Array()
+	var before := 0
+	var before_end := 0
+	for j in n:
+		var run: PackedInt32Array = runs[j]
+		var start := parent.size()
+		var above := before
+		for r in run.size() / 2:
+			var from := run[r * 2]
+			var to := run[r * 2 + 1]
+			var id := parent.size()
+			parent.append(id)
+			row_of.append(j)
+			from_of.append(from)
+			to_of.append(to)
+			while above < before_end and to_of[above] <= from:
+				above += 1
+			var other := above
+			while other < before_end and from_of[other] < to:
+				var a := _root(parent, other)
+				var b := _root(parent, id)
+				if a != b:
+					parent[maxi(a, b)] = mini(a, b)
+				other += 1
+		before = start
+		before_end = parent.size()
+	var patch := PackedInt32Array()
+	patch.resize(n * n)
+	patch.fill(-1)
+	var members: Dictionary = {}
+	for id in parent.size():
+		var top := _root(parent, id)
+		parent[id] = top
+		var at := row_of[id] * n
+		for i in range(from_of[id], to_of[id]):
+			patch[at + i] = top
+		if not members.has(top):
+			members[top] = PackedInt32Array()
+		members[top].append(id)
+	var middle := (n / 2) * n + n / 2
+	var home := patch[middle]
+	var home_at := PackedByteArray()
+	home_at.resize(n * n)
+	if home >= 0:
+		for id: int in members[home]:
+			for i in range(from_of[id], to_of[id]):
+				home_at[row_of[id] * n + i] = 1
+	# Which patches slide into which.
+	var into: Dictionary = {}
+	var slid: Dictionary = {}
+	for top: int in members:
+		if top == home:
+			continue
+		for id: int in members[top]:
+			var at := row_of[id] * n
+			for i in range(from_of[id], to_of[id]):
+				var k := at + i
+				var level := h[k] + h[k + n + 1]
+				for v: int in [k - 1, k + 1, k - n, k + n]:
+					if floor_at[v] != 0 or h[v] + h[v + n + 1] >= level:
+						continue
+					var down := _slide(h, n, first, v, patch, slid)
+					if down >= 0 and down != top:
+						if not into.has(down):
+							into[down] = {}
+						into[down][top] = true
+	var out_of := {home: true}
+	var queue: Array = [home]
+	var at := 0
+	while at < queue.size():
+		for top: int in into.get(queue[at], {}):
+			if not out_of.has(top):
+				out_of[top] = true
+				queue.append(top)
+		at += 1
+	var holding: Array = []
+	for top: int in members:
+		if out_of.has(top):
+			continue
+		var cells := PackedInt32Array()
+		for id: int in members[top]:
+			for i in range(from_of[id], to_of[id]):
+				cells.append(row_of[id] * n + i)
+		holding.append(cells)
+	return [home_at, holding]
+
+
+static func _root(parent: PackedInt32Array, id: int) -> int:
+	while parent[id] != id:
+		parent[id] = parent[parent[id]]
+		id = parent[id]
+	return id
+
+
+## The patch of floor a walker comes down to from a steep square, or -1 if it ends in a pit of steep ground.
+static func _slide(h: PackedFloat32Array, n: int, first: int, start: int, patch: PackedInt32Array,
+		slid: Dictionary) -> int:
+	var path := PackedInt32Array()
+	var u := start
+	var found := -1
+	while true:
+		if patch[u] >= 0:
+			found = patch[u]
+			break
+		if slid.has(u):
+			found = slid[u]
+			break
+		path.append(u)
+		var best := u
+		var low := h[u] + h[u + n + 1]
+		for v: int in [u - 1, u + 1, u - n, u + n, u - n - 1, u - n + 1, u + n - 1, u + n + 1]:
+			var x := v % n
+			var z := v / n
+			if x < first or z < first or x >= n - 1 - first or z >= n - 1 - first:
+				continue
+			var here := h[v] + h[v + n + 1]
+			if here < low:
+				low = here
+				best = v
+		if best == u:
+			break
+		u = best
+	for v in path:
+		slid[v] = found
+	return found
