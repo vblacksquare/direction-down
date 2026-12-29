@@ -263,6 +263,9 @@ static func _free_props(layout: LevelGenerator.Layout) -> void:
 	for box: Array in layout.boxes:
 		if box.size() > 6 and not box[6]:
 			continue
+		# A strip one metre wide is only the outline of wood (root_blocks.py, cover): nothing to stand on.
+		if minf(box[3], box[5]) <= 1.01:
+			continue
 		var at := Vector2(box[0], box[2]) + Vector2.ONE * half
 		var wide := Vector2(box[3], box[5]) * 0.5 + Vector2.ONE * 0.5
 		for j in range(maxi(ceili(at.y - wide.y), 0), mini(floori(at.y + wide.y), n - 1) + 1):

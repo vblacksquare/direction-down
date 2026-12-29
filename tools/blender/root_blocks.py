@@ -782,6 +782,112 @@ def smooth_crowns():
     lb.mesh_object = shaded
 
 
+# A model is solid to players as it is drawn, but enemies know only the height grid, which holds the model within
+# the boxes (PieceSolid). So whatever stands at walking height has to be inside one.
+COVER_LOW, COVER_HIGH = 0.45, 1.8  # over the ground: below it is stepped over, above it walked under
+COVER_CELL = 1.0
+COVER_STEP = 0.2  # between the points taken of a face
+# Cells whose tops differ by less share a box: the limit of a box must stay close over what it holds.
+COVER_LEVEL = 0.8
+COVER_GAP = 0.9  # a little under PieceSolid.GAP
+COVER_CLIMB = 1.5  # round the ledges of a piece that is climbed
+COVER_SLACK = 0.05  # how far the limit of a box stands over what it holds
+# The ring along the footprint stays free: pieces have to meet on open ground.
+COVER_RIM = 1.0
+
+
+def cover(spec, h, props):
+    """Adds boxes over every part of the solid meshes that stands at walking height outside them."""
+    if not props.boxes:
+        return  # lies on the ground: nothing of it is solid
+    w, d = spec["size"]
+    ground = lb.ground_fn(h, w, d)
+    cols, rows = int(round((w * 10) / COVER_CELL)), int(round((d * 10) / COVER_CELL))
+    tops = {}
+    own = list(props.boxes)
+    for mesh in (props.solid, props.aerial):
+        verts = np.array(mesh.v, float)
+        for tri in mesh.f:
+            a, b, c = verts[list(tri)]
+            longest = max(np.linalg.norm(a - b), np.linalg.norm(b - c), np.linalg.norm(c - a))
+            n = max(int(math.ceil(longest / COVER_STEP)), 1)
+            for i in range(n + 1):
+                for j in range(n + 1 - i):
+                    x, y, z = a + (b - a) * (i / n) + (c - a) * (j / n)
+                    if abs(x) > w * 5 - COVER_RIM or abs(z) > d * 5 - COVER_RIM:
+                        continue
+                    if not COVER_LOW < y - ground(x, z) < COVER_HIGH:
+                        continue
+                    # The grid goes on up from a box of the piece's own by itself (PieceSolid.GAP): a second box
+                    # over it would lift what that one holds.
+                    if any(abs(x - bx) <= sx / 2 and abs(z - bz) <= sz / 2 and y <= by + sy / 2 + COVER_GAP
+                           for bx, by, bz, sx, sy, sz in own):
+                        continue
+                    k = (int((x + w * 5) / COVER_CELL), int((z + d * 5) / COVER_CELL))
+                    tops[k] = max(tops.get(k, -1e9), y)
+    # A new box lifts whatever of the model is under it to its own limit, a ledge below it too: a cell that reaches
+    # over a box of the piece's own takes no more than that one holds.
+    most = {}
+    for (i, j) in tops:
+        x0, z0 = i * COVER_CELL - w * 5, j * COVER_CELL - d * 5
+        most[(i, j)] = min([by + sy / 2 for bx, by, bz, sx, sy, sz in own
+                            if bx - sx / 2 < x0 + COVER_CELL and bx + sx / 2 > x0
+                            and bz - sz / 2 < z0 + COVER_CELL and bz + sz / 2 > z0] or [1e9])
+    tops = {k: y for k, y in tops.items() if y + COVER_SLACK <= most[k]}
+    # Where a piece is climbed (a ledge in the air, or a block too high to jump onto without a step), the way up is
+    # from the ground beside its ledges and low blocks: nothing is added round those.
+    perches = [(bx, by - sy / 2 - ground(bx, bz), by + sy / 2 - ground(bx, bz), bz, sx, sz)
+               for bx, by, bz, sx, sy, sz in own if min(sx, sz) >= 1.4]
+    if any(low > 0.3 for bx, low, high, bz, sx, sz in perches) or (
+            any(1.7 < high < 3.5 for bx, low, high, bz, sx, sz in perches) and sum(high < 3.5 for _, _, high, _, _, _ in perches) > 1):
+        steps = [(bx, bz, sx / 2 + COVER_CLIMB, sz / 2 + COVER_CLIMB) for bx, low, high, bz, sx, sz in perches
+                 if low > 0.3 or 0.8 < high < 3.5]
+        tops = {(i, j): y for (i, j), y in tops.items()
+                if not any(abs((i + 0.5) * COVER_CELL - w * 5 - bx) < rx and abs((j + 0.5) * COVER_CELL - d * 5 - bz) < rz
+                           for bx, bz, rx, rz in steps)}
+    taken = set()
+    for k in sorted(tops, key=lambda q: (q[1], q[0])):
+        if k in taken:
+            continue
+        i, j = k
+        low = high = tops[k]
+
+        def fits(cells):
+            nonlocal low, high
+            if any(q in taken or q not in tops for q in cells):
+                return False
+            lo = min([low] + [tops[q] for q in cells])
+            hi = max([high] + [tops[q] for q in cells])
+            if hi - lo > COVER_LEVEL or hi + COVER_SLACK > min(most[q] for q in cells + [k]):
+                return False
+            low, high = lo, hi
+            return True
+
+        i1, j1 = i + 1, j + 1
+        # A strip, one cell wide: the top of a box wide both ways is a spot for chests (Level.high_points), and
+        # these are only the outlines of wood.
+        while i1 < cols and fits([(i1, j)]):
+            i1 += 1
+        while i1 == i + 1 and j1 < rows and fits([(i, j1)]):
+            j1 += 1
+        taken.update((q, r) for q in range(i, i1) for r in range(j, j1))
+        x0, x1 = i * COVER_CELL - w * 5, i1 * COVER_CELL - w * 5
+        z0, z1 = j * COVER_CELL - d * 5, j1 * COVER_CELL - d * 5
+        floor = min(ground(x, z) for x in (x0, x1) for z in (z0, z1)) - 0.3
+        box(props, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, floor, high + COVER_SLACK)
+
+
+def cover_models():
+    plain = lb.build_piece
+
+    def built(spec):
+        f, h, props = plain(spec)
+        cover(spec, h, props)
+        return f, h, props
+
+    lb.build_piece = built
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--" not in sys.argv:
@@ -795,6 +901,7 @@ def main():
     lb.SCATTER = SCATTER
     lb.VISTA = VISTA + root_forest.VISTA
     smooth_crowns()
+    cover_models()
     lb.main()
 
 
