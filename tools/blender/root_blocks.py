@@ -201,9 +201,38 @@ def mossy_rock(p, x, z, sx, sz, sy, seed, y=0.0):
 
 
 def burl_ball(p, x, y, z, r, seed, solid=True):
-    """A knot of wood: a lumpy ball."""
+    """A knot of wood: a lumpy ball, round enough not to read as a cut stone."""
     rng = np.random.RandomState(seed)
-    lb.icosphere(p.solid, (x, y, z), r, "bark", rng, 0.82, 0.3)
+    t = (1 + 5 ** 0.5) / 2
+    dirs = [np.array(v, float) / math.sqrt(1 + t * t)
+            for v in [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t),
+                      (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
+             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11),
+             (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(2):
+        mids, finer = {}, []
+
+        def mid(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in mids:
+                v = dirs[a] + dirs[b]
+                mids[key] = len(dirs)
+                dirs.append(v / np.linalg.norm(v))
+            return mids[key]
+
+        for a, b, c in faces:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            finer += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        faces = finer
+    # A few broad swellings, and hardly any roughness of its own.
+    swells = [(rng.normal(0, 1, 3) * 1.6, rng.uniform(0, 2 * math.pi)) for _ in range(4)]
+    ids = []
+    for d in dirs:
+        k = r * (1.0 + 0.07 * sum(math.sin(float(d @ a) + ph) for a, ph in swells) + 0.025 * rng.uniform(-1, 1))
+        ids.append(p.solid.vert((x + d[0] * k, y + d[1] * k * 0.82, z + d[2] * k), (1.0, 1.0, 1.0)))
+    for a, b, c in faces:
+        p.solid.tri(ids[a], ids[b], ids[c], "bark", 1.0 + 0.03 * rng.uniform(-1, 1), (x, y, z))
     if solid:
         box(p, x, z, r * 1.35, r * 1.35, max(y - r * 0.8, -0.1), y + r * 0.68)
 
