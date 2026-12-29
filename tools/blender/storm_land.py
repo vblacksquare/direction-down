@@ -388,8 +388,9 @@ def wheel(m, centre, radius, yaw, tilt, rng):
     lb.sweep(m, [at(0.0, 0.16), at(math.pi, 0.16)], [0.16, 0.16], 6, "native_metal", tint=0.6)
 
 
-def cloth(m, corners, rng, sag=0.25, tone=1.0, cuts=5):
-    """A torn sheet between four corners (a, b along the top, c, d below), hanging slack and ragged."""
+def cloth(m, corners, rng, sag=0.25, tone=1.0, cuts=5, folds=0.0):
+    """A torn sheet between four corners (a, b along the top, c, d below), hanging slack and ragged. With `folds` it
+    hangs in creases that stand that far out and in, each in its own shade, and is darkened with wet towards the foot."""
     a, b, c, d = (np.array(v, float) for v in corners)
     ids = []
     for j in range(cuts):
@@ -401,6 +402,9 @@ def cloth(m, corners, rng, sag=0.25, tone=1.0, cuts=5):
             low = d + (c - d) * u
             at = top + (low - top) * v
             at[1] -= sag * math.sin(math.pi * u) * (0.4 + v)
+            if folds:
+                face = np.cross(b - a, d - a)
+                at += face / np.linalg.norm(face) * folds * (1 if i % 2 else -1) * min(v * 3.0, 1.0)
             if j == cuts - 1:
                 at += (low - top) * rng.uniform(-0.3, 0.05)
             row.append(m.vert(at + rng.uniform(-0.04, 0.04, 3)))
@@ -410,6 +414,8 @@ def cloth(m, corners, rng, sag=0.25, tone=1.0, cuts=5):
             if rng.uniform() < 0.12 and j > 0:
                 continue
             shade = tone * rng.uniform(0.88, 1.08)
+            if folds:
+                shade *= (0.74 if i % 2 else 1.08) * (1.0 - 0.45 * max(j / (cuts - 1) - 0.45, 0.0))
             m.tri(ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], "ash", shade)
             m.tri(ids[j][i], ids[j + 1][i + 1], ids[j + 1][i], "ash", shade)
 
@@ -434,6 +440,15 @@ def crate(p, x, z, size, yaw, seed, broken=False):
     for u in (-h, h):
         for v in (-h, h):
             plank(part, at(u, 0.0, v), at(u, size * 0.86, v), 0.11, 0.11, rng, tone=1.1)
+    # A brace across every side and the boards of a lid, one of them shoved aside.
+    for side in (-1, 1):
+        out = side * (h + 0.06)
+        plank(part, at(-h, 0.08, out), at(h, size * 0.8, out), 0.05, size * 0.12, rng, tone=0.7)
+        plank(part, at(out, 0.08, h), at(out, size * 0.8, -h), 0.05, size * 0.12, rng, tone=0.7)
+    for k, v in enumerate((-0.66, 0.0, 0.66)):
+        slip = size * 0.3 if k == 2 else 0.0
+        plank(part, at(-h, size * 0.88, v * h + slip * 0.3), at(h, size * 0.9, v * h + slip), size * 0.29, 0.06, rng,
+              tone=0.8 + 0.12 * k)
     hard(p, part)
 
 
@@ -722,8 +737,9 @@ def scene_tent(sb, seed):
                      ((-1.9, 0.0, 1.8), (-0.6, 2.4, 0.1)), ((2.4, 0.0, 1.4), (3.3, 0.5, -0.4))):
             lb.sweep(p.decor, [a, b], [0.07, 0.05], 5, "twig", tint=1.5)
         lb.sweep(p.decor, [(-0.4, 2.6, -0.2), (-0.6, 2.4, 0.1), (1.9, 1.0, 0.3)], [0.05, 0.05, 0.05], 5, "twig", tint=1.4)
-        cloth(p.decor, [(-0.4, 2.6, -0.2), (1.9, 1.05, 0.25), (2.6, 0.05, -2.1), (-2.1, 0.05, -2.0)], rng, 0.45, 0.85, 6)
-        cloth(p.decor, [(-0.6, 2.4, 0.1), (0.8, 1.8, 0.25), (1.1, 0.6, 1.6), (-1.6, 0.1, 2.0)], rng, 0.3, 0.7, 5)
+        cloth(p.decor, [(-0.4, 2.6, -0.2), (1.9, 1.05, 0.25), (2.6, 0.05, -2.1), (-2.1, 0.05, -2.0)], rng, 0.45, 0.5, 9,
+              0.13)
+        cloth(p.decor, [(-0.6, 2.4, 0.1), (0.8, 1.8, 0.25), (1.1, 0.6, 1.6), (-1.6, 0.1, 2.0)], rng, 0.3, 0.38, 7, 0.11)
         crate(p, 2.6, 2.4, 1.1, 0.9, seed)
         crate(p, -3.0, 0.6, 0.9, 0.2, seed + 1, True)
         wheel(p.decor, (3.2, 0.12, -2.6), 0.7, 0.3, 1.4, rng)
