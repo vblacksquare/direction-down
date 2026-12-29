@@ -571,10 +571,14 @@ def catalogue():
         add("fr_" + pid, size, weight, tags, build, level)
 
     # --- snow and drifts ---
-    for n, (amp, scale) in enumerate(((0.04, 7.0), (0.07, 9.0), (0.09, 5.0))):
-        piece("flat_1x1_%s" % "abc"[n], (1, 1), 9.0 - n, ["terrain"], lb.gentle(3101 + n, amp, scale))
-    for n, (amp, scale, stretch, angle) in enumerate(((0.3, 5.5, 2.6, 25), (0.36, 6.5, 3.0, 40), (0.28, 4.5, 2.4, 10))):
-        piece("drift_1x1_%s" % "abc"[n], (1, 1), 4.0, ["terrain"], lb.gentle(3111 + n, amp, scale, 3, 2.0, stretch, angle))
+    # A block of bare snow still has a shape of its own: hummocks, scoops the wind has dug, its ruts, drifts. Shape
+    # only: the planet lays its dunes over these, and anything set down on them would be left in the air.
+    piece("flat_1x1_a", (1, 1), 9.0, ["terrain"], lb.relief(3101, 6, 0.9, 1.7, 0.15, 0.3, noise=0.04, margin=1.0))
+    piece("flat_1x1_b", (1, 1), 8.0, ["terrain"], lb.relief(3102, 2, 2.2, 3.0, -0.45, -0.3, noise=0.04, margin=0.5))
+    piece("flat_1x1_c", (1, 1), 7.0, ["terrain"], lb.gentle(3103, 0.2, 2.4, 2, 1.5, 4.5, 30))
+    piece("drift_1x1_a", (1, 1), 4.0, ["terrain"], lb.gentle(3111, 0.5, 5.5, 3, 2.0, 2.8, 25))
+    piece("drift_1x1_b", (1, 1), 4.0, ["terrain"], lb.relief(3112, 3, 1.8, 2.8, 0.3, 0.45, noise=0.06, margin=0.8))
+    piece("drift_1x1_c", (1, 1), 4.0, ["terrain"], lb.gentle(3113, 0.4, 3.2, 2, 1.8, 4.0, 12))
     piece("drift_2x2_a", (2, 2), 2.5, ["terrain"], lb.gentle(3121, 0.6, 9.0, 3, 2.5, 2.8, 30))
     piece("field_3x3_a", (3, 3), 0.6, ["terrain"], lb.gentle(3122, 0.55, 11.0, 3, 3.0, 2.4, 120))
 
