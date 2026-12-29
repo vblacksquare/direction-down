@@ -7,6 +7,8 @@
 #   tools/release.sh publish VERSION         uploads what `make` made to the client's repository
 #
 # NOTES=file     what players read: the title on the first line, an empty line, then Markdown.
+# SYSTEMS="windows macos"  only for these of windows, linux, macos and server (the Linux server); all four by default.
+#                For `make`; `publish` uploads what it made.
 # CLIENT=folder  the client's sources, whose tools make the files (../direction-down-client beside the game).
 # GH_REPO=owner/name  the client's repository, for `publish`, which needs `gh` with write access to it.
 # Needs the export templates of this Godot, and jq.
@@ -23,6 +25,17 @@ main=$(cd "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/.
 client=${CLIENT:-$main/../direction-down-client}
 [ -f "$client/tools/make_release.gd" ] || { echo "release: no client in $client (CLIENT=folder)" >&2; exit 2; }
 client=$(cd "$client" && pwd -P)
+systems=${SYSTEMS:-windows linux macos server}
+for system in $systems; do
+	case "$system" in
+		windows | linux | macos | server) ;;
+		*) echo "release: SYSTEMS names $system, which is none of windows, linux, macos, server" >&2; exit 2 ;;
+	esac
+done
+
+made_for() { # made_for <system>
+	[[ " $systems " == *" $1 "* ]]
+}
 
 make_it() {
 	local commit source exports build
@@ -47,22 +60,26 @@ make_it() {
 		test -s "$2" || { tail -n 20 "$out/export.log" >&2; exit 1; }
 		echo "release: exported $1"
 	}
-	export_preset "Windows" "$exports/windows/direction-down.exe"
-	export_preset "Linux" "$exports/linux/direction-down.x86_64"
-	# (A commit from before the script has a preset that does without it.)
-	[ ! -f "$source/tools/ci/macos_template.py" ] || python3 "$source/tools/ci/macos_template.py"
-	export_preset "macOS" "$exports/macos/direction-down.zip"
-	export_preset "Linux Server" "$exports/server/direction-down-server.x86_64"
+	! made_for windows || export_preset "Windows" "$exports/windows/direction-down.exe"
+	! made_for linux || export_preset "Linux" "$exports/linux/direction-down.x86_64"
+	if made_for macos; then
+		# (A commit from before the script has a preset that does without it.)
+		[ ! -f "$source/tools/ci/macos_template.py" ] || python3 "$source/tools/ci/macos_template.py"
+		export_preset "macOS" "$exports/macos/direction-down.zip"
+	fi
+	! made_for server || export_preset "Linux Server" "$exports/server/direction-down-server.x86_64"
 	# What a mod author needs beside the game.
-	for build in windows linux server macos; do
+	for build in $systems; do
 		mkdir -p "$exports/$build/docs"
 		cp "$source"/docs/{modding,modding-tutorial,stable-api}.md "$exports/$build/docs/"
 	done
-	(cd "$exports/macos" && zip -qr direction-down.zip docs)
-	(cd "$exports/windows" && zip -qr "$out/files/direction-down-$tag-windows.zip" .)
-	tar -C "$exports/linux" -czf "$out/files/direction-down-$tag-linux.tar.gz" .
-	cp "$exports/macos/direction-down.zip" "$out/files/direction-down-$tag-macos.zip"
-	tar -C "$exports/server" -czf "$out/files/direction-down-$tag-linux-server.tar.gz" .
+	if made_for macos; then
+		(cd "$exports/macos" && zip -qr direction-down.zip docs)
+		cp "$exports/macos/direction-down.zip" "$out/files/direction-down-$tag-macos.zip"
+	fi
+	! made_for windows || (cd "$exports/windows" && zip -qr "$out/files/direction-down-$tag-windows.zip" .)
+	! made_for linux || tar -C "$exports/linux" -czf "$out/files/direction-down-$tag-linux.tar.gz" .
+	! made_for server || tar -C "$exports/server" -czf "$out/files/direction-down-$tag-linux-server.tar.gz" .
 	: >"$out/title.txt"
 	: >"$out/notes.md"
 	if [ -n "${NOTES:-}" ]; then
@@ -81,10 +98,14 @@ make_it() {
 files_for_client() {
 	# Classes the client got since it was last opened are unknown to its scripts until it is imported.
 	"$godot" --headless --path "$client" --import >/dev/null 2>&1 || true
+	# By what `make` exported, which `publish` is not told.
+	local exported=()
+	[ ! -d "$out/exports/windows" ] || exported+=("--windows=$out/exports/windows")
+	[ ! -d "$out/exports/linux" ] || exported+=("--linux=$out/exports/linux")
+	[ ! -d "$out/exports/macos" ] || exported+=("--macos=$out/exports/macos/direction-down.zip")
 	"$godot" --headless --path "$client" --script res://tools/make_release.gd -- \
 		--version="$version" --tag="$tag" --out="$out/files" --index="$out/index" \
-		--notes="$out/notes.md" --title="$(cat "$out/title.txt")" \
-		--windows="$out/exports/windows" --linux="$out/exports/linux" --macos="$out/exports/macos/direction-down.zip"
+		--notes="$out/notes.md" --title="$(cat "$out/title.txt")" "${exported[@]}"
 	# A script that fails in Godot can still exit with 0.
 	test -s "$out/files/manifest.json"
 	test -s "$out/index/versions.json"
