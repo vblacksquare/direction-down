@@ -30,6 +30,9 @@ const TAG_SCENE := "scene"
 ## A vista: a composition of two blocks by two, one big subject seen from far off (a dead grove, a broken gate, a
 ## ridge). Placed as scenes are, before them, the first four round the arrival (`vista_count`).
 const TAG_VISTA := "vista"
+## The ancients' paving is laid round it, as round a structure, and it is nothing else of one: no stone on the chart
+## or slab on the loading plan, no sound of ruins (a landing).
+const TAG_PAVED := "paved"
 ## The bottom of a pond is at most this far below its surface.
 const MAX_WADE := 1.5
 

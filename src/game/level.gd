@@ -1200,11 +1200,12 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	_scatter = scatter  # not before: it cannot be asked anything while its meshes are being made
 
 
-## Where the structures stand, for the paving round them: Vector3(x, z, radius in metres).
+## Where the structures and the other paved pieces stand, for the paving round them: Vector3(x, z, radius in metres).
 func _structure_sites(by_id: Dictionary) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for pl: Dictionary in layout.placements:
-		if pl.kind == "piece" and pl.props and by_id.has(pl.id) and by_id[pl.id].has_tag(LevelPieceDef.TAG_STRUCTURE):
+		if pl.kind == "piece" and pl.props and by_id.has(pl.id) and (by_id[pl.id].has_tag(LevelPieceDef.TAG_STRUCTURE)
+				or by_id[pl.id].has_tag(LevelPieceDef.TAG_PAVED)):
 			out.append(Vector3(pl.center.x, pl.center.z, maxi(pl.size.x, pl.size.y) * BLOCK * 0.4))
 	return out
 
