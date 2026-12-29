@@ -32,8 +32,11 @@ DEFAULT_OUT = "mods/core/level/great_roots"
 
 MATERIALS = {
     "bark": ((0.16, 0.135, 0.11), 0.0, False),
-    "leaf": ((0.085, 0.2, 0.13), 0.0, True),
-    "fungus": ((0.4, 0.4, 0.34), 0.0, False),
+    "leaf": ((0.1, 0.16, 0.075), 0.0, True),
+    "fungus": ((0.3, 0.26, 0.19), 0.0, False),
+    "crown": ((0.11, 0.19, 0.11), 0.0, True),
+    "sprig": ((0.13, 0.22, 0.12), 0.0, True),
+    "deadwood": ((0.3, 0.29, 0.26), 0.0, False),
 }
 # The colour of broken wood, over the bark.
 HEART = (1.75, 1.5, 1.15)
@@ -106,7 +109,8 @@ def surface_roots(p, cx, cz, start, count, reach, thick, seed):
             y = thick * (1.4 * (1 - t) ** 3 + 0.35 - 0.8 * t)
             pts.append((cx + math.cos(ang) * r, y, cz + math.sin(ang) * r))
             radii.append(thick * (1.15 - 0.9 * t))
-        knotted(p.solid, pts, radii, 6, seed * 13 + k)
+        # Round enough that the moss on top of one does not read as a flat green wedge.
+        knotted(p.solid, pts, radii, 10, seed * 13 + k, ridge=0.1)
 
 
 def leaf_tuft(m, centre, radius, count, seed, mat="leaf"):
@@ -149,19 +153,29 @@ def fern(m, x, z, length, fronds, seed, lift=0.8):
         for i in range(count):
             t = (i + 0.3) / count
             here, on = at(t), at(t + 0.8 / count)
-            wide = min(long * 0.19, 0.2) * math.sin(math.pi * (0.1 + 0.88 * t))
+            wide = min(long * 0.17, 0.18) * math.sin(math.pi * (0.1 + 0.84 * t))
             tone = 0.65 + 0.6 * t
             col = (tone * 0.95, tone, tone * 0.95)
             a0 = m.vert(here, (0.6, 0.6, 0.6))
-            a1 = m.vert(at(t + 0.42 / count), col)
+            a1 = m.vert(at(t + 0.6 / count), col)
             for s in (-1.0, 1.0):
-                tip = m.vert(here + np.array([px * wide * s, -wide * 0.3, pz * wide * s]) + (on - here) * 0.95, col)
-                m.tri(a0, a1, tip, "leaf")
-        stem = [m.vert(at(t), (0.45, 0.45, 0.4)) for t in (0.0, 0.5)]
-        side = m.vert(at(0.0) + np.array([px * 0.03, 0.0, pz * 0.03]), (0.45, 0.45, 0.4))
-        tip = m.vert(at(1.0), (0.9, 0.9, 0.8))
-        m.tri(stem[0], side, stem[1], "leaf")
-        m.tri(stem[1], side, tip, "leaf")
+                # A leaflet with a round end, cupped up from the rib: a frond has a body, seen from the side too.
+                out = np.array([px * wide * s, wide * 0.28, pz * wide * s])
+                low = m.vert(here + out * 0.7 + (on - here) * 0.25, col)
+                end = m.vert(here + out * np.array([1.0, 0.55, 1.0]) + (on - here) * 0.85, col)
+                high = m.vert(here + out * 0.66 + (on - here) * 1.05, col)
+                m.tri(a0, low, end, "leaf")
+                m.tri(a0, end, a1, "leaf")
+                m.tri(a1, end, high, "leaf")
+        # The rib, in short lengths that follow the bend of the frond.
+        rib = np.array([px * 0.016, 0.0, pz * 0.016])
+        before = [m.vert(at(0.0) + rib * s, (0.45, 0.45, 0.4)) for s in (-1.0, 1.0)]
+        for i in range(1, 6):
+            t = i / 5.0
+            here = [m.vert(at(t) + rib * s * (1.0 - 0.8 * t), (0.45 + 0.4 * t,) * 3) for s in (-1.0, 1.0)]
+            m.tri(before[0], before[1], here[1], "leaf")
+            m.tri(before[0], here[1], here[0], "leaf")
+            before = here
 
 
 def mushroom(m, x, z, height, cap, seed, col=(1.0, 1.0, 1.0), y=0.0):
@@ -187,9 +201,38 @@ def mossy_rock(p, x, z, sx, sz, sy, seed, y=0.0):
 
 
 def burl_ball(p, x, y, z, r, seed, solid=True):
-    """A knot of wood: a lumpy ball."""
+    """A knot of wood: a lumpy ball, round enough not to read as a cut stone."""
     rng = np.random.RandomState(seed)
-    lb.icosphere(p.solid, (x, y, z), r, "bark", rng, 0.82, 0.3)
+    t = (1 + 5 ** 0.5) / 2
+    dirs = [np.array(v, float) / math.sqrt(1 + t * t)
+            for v in [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t),
+                      (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
+             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11),
+             (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(2):
+        mids, finer = {}, []
+
+        def mid(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in mids:
+                v = dirs[a] + dirs[b]
+                mids[key] = len(dirs)
+                dirs.append(v / np.linalg.norm(v))
+            return mids[key]
+
+        for a, b, c in faces:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            finer += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        faces = finer
+    # A few broad swellings, and hardly any roughness of its own.
+    swells = [(rng.normal(0, 1, 3) * 1.6, rng.uniform(0, 2 * math.pi)) for _ in range(4)]
+    ids = []
+    for d in dirs:
+        k = r * (1.0 + 0.07 * sum(math.sin(float(d @ a) + ph) for a, ph in swells) + 0.025 * rng.uniform(-1, 1))
+        ids.append(p.solid.vert((x + d[0] * k, y + d[1] * k * 0.82, z + d[2] * k), (1.0, 1.0, 1.0)))
+    for a, b, c in faces:
+        p.solid.tri(ids[a], ids[b], ids[c], "bark", 1.0 + 0.03 * rng.uniform(-1, 1), (x, y, z))
     if solid:
         box(p, x, z, r * 1.35, r * 1.35, max(y - r * 0.8, -0.1), y + r * 0.68)
 
@@ -474,8 +517,12 @@ def saplings(seed, count):
             mid = (x + rng.uniform(-0.5, 0.5), h * 0.55, z + rng.uniform(-0.5, 0.5))
             top = (x + rng.uniform(-0.8, 0.8), h, z + rng.uniform(-0.8, 0.8))
             knotted(p.decor, [(x, -0.2, z), mid, top], [0.12, 0.08, 0.04], 5, seed + k)
-            leaf_tuft(p.decor, top, rng.uniform(0.7, 1.2), 46, seed + 20 + k)
-            leaf_tuft(p.decor, mid, 0.5, 14, seed + 40 + k)
+            import root_forest
+            radius = rng.uniform(0.55, 0.9)
+            # A young crown: a small mass among many leaves, and a sprig half way up.
+            root_forest.lump(p.decor, top, radius * 0.66, seed + 20 + k, 0.92)
+            root_forest.sprigs(p.decor, top, radius, 130, seed + 30 + k, radius * 0.22)
+            root_forest.sprigs(p.decor, mid, 0.3, 14, seed + 50 + k, 0.2)
         return flat(f)
     return build
 
@@ -556,9 +603,9 @@ def great_trunk(seed, radius, height):
             end = (x + reach * math.cos(a), y + reach * rng.uniform(0.2, 0.55), z + reach * math.sin(a))
             knotted(p.aerial, [(x, y, z), ((x + end[0]) / 2, (y + end[1]) / 2 + reach * 0.16, (z + end[2]) / 2), end],
                     [radius * 0.3, radius * 0.2, radius * 0.06], 8, seed + 10 + k)
-            for c in range(3):
-                leaf_tuft(p.aerial, (end[0] + rng.uniform(-4, 4), end[1] + rng.uniform(-1, 3), end[2] + rng.uniform(-4, 4)),
-                          rng.uniform(3.5, 6.0), 70, seed + 100 + k * 7 + c)
+            import root_forest
+            root_forest.crown(p, [(end[0] + rng.uniform(-4, 4), end[1] + rng.uniform(-1, 3), end[2] + rng.uniform(-4, 4),
+                                   rng.uniform(2.8, 4.6)) for c in range(3)], seed + 100 + k * 7, 0.8)
         return flat(f)
     return build
 
@@ -581,7 +628,7 @@ def catalogue():
     add("gr_stump_1x1_b", (1, 1), 0.6, ["gr_mid"], small_stump(4207, 1.8, 2.3))
 
     add("gr_ferns_1x1_a", (1, 1), 2.0, ["gr_deco"], fern_stand(4301, 9, 1.15))
-    add("gr_ferns_1x1_b", (1, 1), 1.5, ["gr_deco"], fern_stand(4302, 6, 1.5))
+    add("gr_ferns_1x1_b", (1, 1), 1.5, ["gr_deco"], fern_stand(4302, 7, 1.2))
     add("gr_mushrooms_1x1_a", (1, 1), 1.0, ["gr_deco"], mushroom_stand(4303, 22, 1.3))
     add("gr_tangle_1x1_a", (1, 1), 1.2, ["gr_deco"], tangle(4304, 5))
     add("gr_saplings_1x1_a", (1, 1), 1.0, ["gr_deco"], saplings(4305, 4))
@@ -752,6 +799,163 @@ VISTA = [
 ]
 
 
+def smooth_crowns():
+    """The masses of the crowns are lit as round bodies, not as the facets they are made of."""
+    flat_shaded = lb.mesh_object
+
+    def shaded(name, m, materials):
+        made = flat_shaded(name, m, materials)
+        made.data.polygons.foreach_set("use_smooth", [mat == "crown" for mat in m.mat])
+        return made
+
+    lb.mesh_object = shaded
+
+
+# A model is solid to players as it is drawn, but enemies know only the height grid, which holds the model within
+# the boxes (PieceSolid). So whatever stands at walking height has to be inside one.
+COVER_LOW, COVER_HIGH = 0.45, 1.8  # over the ground: below it is stepped over, above it walked under
+COVER_CELL = 1.0
+COVER_STEP = 0.2  # between the points taken of a face
+# Cells whose tops differ by less share a box: the limit of a box must stay close over what it holds.
+COVER_LEVEL = 0.8
+COVER_GAP = 0.9  # a little under PieceSolid.GAP
+COVER_CLIMB = 1.5  # round the ledges of a piece that is climbed
+COVER_SLACK = 0.05  # how far the limit of a box stands over what it holds
+# The ring along the footprint stays free: pieces have to meet on open ground.
+COVER_RIM = 1.0
+
+
+# Leaves are seen and not stood on: they go into a node of their own, "<id>_leaves", which PieceSolid leaves out,
+# or a player would sit on a crown that the enemies' grid knows nothing of.
+FOLIAGE = ("crown", "sprig", "leaf")
+
+
+def part_of(m, faces):
+    """A mesh of these faces of `m`."""
+    out, moved = lb.Mesh(), {}
+    for i in faces:
+        for v in m.f[i]:
+            if v not in moved:
+                moved[v] = out.vert(m.v[v], m.col[v])
+        out.tri(*(moved[v] for v in m.f[i]), m.mat[i], m.tint[i])
+    return out
+
+
+def part_leaves():
+    """Writes the foliage of a piece's props as a node beside them."""
+    plain_object, plain_export = lb.mesh_object, lb.export_objects
+    leaves = []
+
+    def mesh_object(name, m, materials):
+        if not name.endswith("_props"):
+            return plain_object(name, m, materials)
+        green = [i for i, mat in enumerate(m.mat) if mat in FOLIAGE]
+        if not green:
+            return plain_object(name, m, materials)
+        leaves.append(plain_object(name[:-len("_props")] + "_leaves", part_of(m, green), materials))
+        return plain_object(name, part_of(m, [i for i, mat in enumerate(m.mat) if mat not in FOLIAGE]), materials)
+
+    def export_objects(path, objects):
+        plain_export(path, objects + leaves)
+        leaves.clear()
+
+    lb.mesh_object, lb.export_objects = mesh_object, export_objects
+
+
+def cover(spec, h, props):
+    """Adds boxes over every part of the solid meshes that stands at walking height outside them."""
+    if not props.boxes:
+        return  # lies on the ground: nothing of it is solid
+    w, d = spec["size"]
+    ground = lb.ground_fn(h, w, d)
+    cols, rows = int(round((w * 10) / COVER_CELL)), int(round((d * 10) / COVER_CELL))
+    tops = {}
+    own = list(props.boxes)
+    for mesh in (props.solid, props.aerial):
+        verts = np.array(mesh.v, float)
+        for tri, mat in zip(mesh.f, mesh.mat):
+            if mat in FOLIAGE:
+                continue
+            a, b, c = verts[list(tri)]
+            longest = max(np.linalg.norm(a - b), np.linalg.norm(b - c), np.linalg.norm(c - a))
+            n = max(int(math.ceil(longest / COVER_STEP)), 1)
+            for i in range(n + 1):
+                for j in range(n + 1 - i):
+                    x, y, z = a + (b - a) * (i / n) + (c - a) * (j / n)
+                    if abs(x) > w * 5 - COVER_RIM or abs(z) > d * 5 - COVER_RIM:
+                        continue
+                    if not COVER_LOW < y - ground(x, z) < COVER_HIGH:
+                        continue
+                    # The grid goes on up from a box of the piece's own by itself (PieceSolid.GAP): a second box
+                    # over it would lift what that one holds.
+                    if any(abs(x - bx) <= sx / 2 and abs(z - bz) <= sz / 2 and y <= by + sy / 2 + COVER_GAP
+                           for bx, by, bz, sx, sy, sz in own):
+                        continue
+                    k = (int((x + w * 5) / COVER_CELL), int((z + d * 5) / COVER_CELL))
+                    tops[k] = max(tops.get(k, -1e9), y)
+    # A new box lifts whatever of the model is under it to its own limit, a ledge below it too: a cell that reaches
+    # over a box of the piece's own takes no more than that one holds.
+    most = {}
+    for (i, j) in tops:
+        x0, z0 = i * COVER_CELL - w * 5, j * COVER_CELL - d * 5
+        most[(i, j)] = min([by + sy / 2 for bx, by, bz, sx, sy, sz in own
+                            if bx - sx / 2 < x0 + COVER_CELL and bx + sx / 2 > x0
+                            and bz - sz / 2 < z0 + COVER_CELL and bz + sz / 2 > z0] or [1e9])
+    tops = {k: y for k, y in tops.items() if y + COVER_SLACK <= most[k]}
+    # Where a piece is climbed (a ledge in the air, or a block too high to jump onto without a step), the way up is
+    # from the ground beside its ledges and low blocks: nothing is added round those.
+    perches = [(bx, by - sy / 2 - ground(bx, bz), by + sy / 2 - ground(bx, bz), bz, sx, sz)
+               for bx, by, bz, sx, sy, sz in own if min(sx, sz) >= 1.4]
+    if any(low > 0.3 for bx, low, high, bz, sx, sz in perches) or (
+            any(1.7 < high < 3.5 for bx, low, high, bz, sx, sz in perches) and sum(high < 3.5 for _, _, high, _, _, _ in perches) > 1):
+        steps = [(bx, bz, sx / 2 + COVER_CLIMB, sz / 2 + COVER_CLIMB) for bx, low, high, bz, sx, sz in perches
+                 if low > 0.3 or 0.8 < high < 3.5]
+        tops = {(i, j): y for (i, j), y in tops.items()
+                if not any(abs((i + 0.5) * COVER_CELL - w * 5 - bx) < rx and abs((j + 0.5) * COVER_CELL - d * 5 - bz) < rz
+                           for bx, bz, rx, rz in steps)}
+    taken = set()
+    for k in sorted(tops, key=lambda q: (q[1], q[0])):
+        if k in taken:
+            continue
+        i, j = k
+        low = high = tops[k]
+
+        def fits(cells):
+            nonlocal low, high
+            if any(q in taken or q not in tops for q in cells):
+                return False
+            lo = min([low] + [tops[q] for q in cells])
+            hi = max([high] + [tops[q] for q in cells])
+            if hi - lo > COVER_LEVEL or hi + COVER_SLACK > min(most[q] for q in cells + [k]):
+                return False
+            low, high = lo, hi
+            return True
+
+        i1, j1 = i + 1, j + 1
+        # A strip, one cell wide: the top of a box wide both ways is a spot for chests (Level.high_points), and
+        # these are only the outlines of wood.
+        while i1 < cols and fits([(i1, j)]):
+            i1 += 1
+        while i1 == i + 1 and j1 < rows and fits([(i, j1)]):
+            j1 += 1
+        taken.update((q, r) for q in range(i, i1) for r in range(j, j1))
+        x0, x1 = i * COVER_CELL - w * 5, i1 * COVER_CELL - w * 5
+        z0, z1 = j * COVER_CELL - d * 5, j1 * COVER_CELL - d * 5
+        floor = min(ground(x, z) for x in (x0, x1) for z in (z0, z1)) - 0.3
+        box(props, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, floor, high + COVER_SLACK)
+
+
+def cover_models():
+    plain = lb.build_piece
+
+    def built(spec):
+        f, h, props = plain(spec)
+        cover(spec, h, props)
+        return f, h, props
+
+    lb.build_piece = built
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--" not in sys.argv:
@@ -761,11 +965,17 @@ def main():
     sys.argv += ["--no-verify"]
     lb.MATERIALS.update(MATERIALS)
     lb.SPECS.clear()
-    lb.catalogue = catalogue
+    lb.catalogue = lambda: (catalogue(), root_forest.catalogue())
     lb.SCATTER = SCATTER
-    lb.VISTA = VISTA
+    lb.VISTA = VISTA + root_forest.VISTA
+    smooth_crowns()
+    cover_models()
+    part_leaves()
     lb.main()
 
 
 if __name__ == "__main__":
+    # root_forest takes its parts from this file by name, so it must be one module, not two.
+    sys.modules["root_blocks"] = sys.modules["__main__"]
+    import root_forest
     main()

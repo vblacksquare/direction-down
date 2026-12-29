@@ -21,15 +21,15 @@ const RULES := {"map_blocks": HollowPlan.MAP_BLOCKS, "ring_blocks": HollowPlan.R
 ## Dark and close: what light there is comes from the roof's two holes and from the walls; the far end of a hall fades
 ## into a cold haze, against which whatever moves is seen.
 const AIR := {
-	"ambient_color": Color(0.38, 0.43, 0.52),
-	"ambient_energy": 1.8,
+	"ambient_color": Color(0.42, 0.455, 0.52),
+	"ambient_energy": 1.45,
 	"sun_pitch": -74.0,
 	"sun_energy": 0.7,
 	"sun_color": Color(0.7, 0.8, 1.0),
-	"fog_color": Color(0.07, 0.1, 0.15),
-	"fog_begin": 6.0,
-	"fog_end": 170.0,
-	"fog_curve": 0.7,
+	"fog_color": Color(0.092, 0.116, 0.138),
+	"fog_begin": 14.0,
+	"fog_end": 160.0,
+	"fog_curve": 0.85,
 	"fog_max": 0.96,
 	"cloud_depth": 0.0,
 	"clump_depth": 0.0,
@@ -105,10 +105,10 @@ static func _moods(api: ModApi) -> void:
 			"wind": 0.02}})
 	api.planet_mood({"id": "hollow_pulse", "planet": ID})
 	api.planet_mood({"id": "hollow_breath", "planet": ID, "weather": {"hw_updraft": 1.0},
-		"air": {"ambient_color": Color(0.54, 0.4, 0.3), "fog_color": Color(0.17, 0.11, 0.065), "fog_end": 150.0,
+		"air": {"ambient_color": Color(0.5, 0.43, 0.38), "fog_color": Color(0.14, 0.112, 0.092), "fog_end": 150.0,
 			"sun_color": Color(1.0, 0.82, 0.62)}})
 	api.planet_mood({"id": "hollow_damp", "planet": ID, "weather": {"hw_drips": 1.0},
-		"air": {"ambient_color": Color(0.27, 0.38, 0.5), "ambient_energy": 1.25, "fog_color": Color(0.055, 0.095, 0.12),
+		"air": {"ambient_color": Color(0.3, 0.4, 0.5), "ambient_energy": 1.6, "fog_color": Color(0.075, 0.115, 0.135),
 			"fog_end": 140.0, "sun_energy": 0.55}})
 
 

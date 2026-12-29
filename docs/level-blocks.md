@@ -38,7 +38,10 @@ Pieces are built by `tools/blender/level_blocks.py` (headless Blender), which wr
 
 - `size` - footprint in blocks, `[w, d]`: `w` along Godot X, `d` along Godot Z.
 - `weight` - relative chance of the piece being picked among pieces that fit.
-- `tags` - `terrain` for ordinary filler; other tags are for special pieces.
+- `tags` - `terrain` for ordinary filler; other tags are for special pieces. `drape` marks loose
+  small things that stop nobody (grass, gravel, worn flags): the client lays the model over the ground it stands on,
+  vertex by vertex, so a cluster metres across is nowhere under an uneven floor. Give such a piece no boxes: a piece
+  without boxes collides with nothing.
 - `heights` - the terrain surface, all coordinates in **Godot space** (Y up), metres. A grid of
   `(w*10+1) * (d*10+1)` samples, row-major: sample `(i, j)` is at index `j*(w*10+1) + i`, at
   `x = -w*5 + i`, `z = -d*5 + j`, relative to the piece origin. The value is the surface height above y = 0.
@@ -84,7 +87,8 @@ changes the split of work so that the terrain is continuous across blocks:
 ### New keys in blocks.json
 
 - `tags` may combine: `terrain` (ordinary filler), `water` (has a pond or lake), `structure` (a tower, ruins),
-  `rocks`. The generator mixes them by rules (how many water pieces and structures, spacing between them, no two
+  `rocks`, `paved` (the ancients' paving is laid round the piece, as round a structure, with nothing else of one:
+  for a landing). The generator mixes them by rules (how many water pieces and structures, spacing between them, no two
   identical pieces side by side).
 - `water_level` (optional float, below 0): a still water surface over the whole footprint at that height; it
   shows wherever the terrain is lower. The bottom must stay within 1.5 m of the water level everywhere (the hero
@@ -376,7 +380,7 @@ coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), 
 The terrain is cut into 20 m chunks, each one trimesh (`ConcavePolygonShape3D`, not a `HeightMapShape3D`: Jolt
 wants square height maps and the diagonal of its triangles is not ours), built from the final height field.
 Props are `StaticBody3D`s on layer 1: the mesh of the piece's model as it is seen, to its very top (`PieceSolid`;
-`*_decor` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
+`*_decor` and `*_leaves` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
 centre read on the same triangles, and the top of any prop over it: of the mesh within the boxes and of what goes on up
 from there without a break (a spire, a tower, the tip of a rock), so climbers follow a player to its top. What only hangs
 over the boxes (an arch, a lintel, the slab of a tier over open air) is not in it, and enemies pass under. Flyers go by
@@ -529,7 +533,7 @@ threads; scatter never touches the layout. The graphics settings scale the blade
   world, so a mountain range never swallows the playable map.
 * **Props follow their boxes**: a piece's props are one model, so when the river or a crater covers any of its
   boxes the whole piece loses its boxes and its placement gets `props = false`; the client then leaves the
-  `*_props` node out (the `*_decor` node stays).
+  `*_props` and `*_leaves` nodes out (the `*_decor` node stays).
 * **Rocks stand on the ground** (`LevelTerrain._settle`, server and clients alike): where the relief, a river bank or a
   crater took the ground from under the rocks of a piece, they sink with their boxes (at most `SETTLE_MAX`, 0.7 m);
   beyond that the piece loses its props. Structures and ponds are left alone. `level_test.gd` checks that no rock hangs.

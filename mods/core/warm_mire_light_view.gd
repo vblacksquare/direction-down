@@ -1,11 +1,13 @@
 extends RefCounted
-## Client: the looks of the wandering lights (warm_mire_lights.gd). True and false are drawn alike: only what they do
-## tells them apart. A pale, soft flame with no body, a few sparks falling behind it, a weak cold light on what it
-## passes and a thin voice near it.
+## Client: the looks of the wandering lights (warm_mire_lights.gd). A pale, soft flame with no body, a few sparks
+## falling behind it, a weak cold light on what it passes and a thin voice near it, swaying a little as it goes
+## (Lights.where). True and false are alike in all of it but one small thing: a true light lies in the water below it,
+## a false one leaves no reflection.
 
 const Lights := preload("warm_mire_lights.gd")
+const Land := preload("warm_mire_land.gd")
 
-const GLOW_SHADER := "
+const GLOW_SHADER := """
 shader_type spatial;
 render_mode blend_add, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
 // A soft flame: a small heart, a wide faint halo, flickering like breath. It faces the eye.
@@ -29,7 +31,25 @@ void fragment() {
 	ALBEDO = color * (core + halo) * strength;
 	ALPHA = shown;
 }
-"
+"""
+
+
+const REFLECTION_SHADER := """
+shader_type spatial;
+render_mode blend_add, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
+// The light lying in the water: a long soft smear towards the eye, broken by the slow ripple.
+uniform vec3 color : source_color = vec3(0.78, 0.92, 0.94);
+uniform float shown = 1.0;
+
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float sway = sin(UV.y * 21.0 + TIME * 2.1) * 0.22 + sin(UV.y * 47.0 - TIME * 3.4) * 0.12;
+	float body = max(1.0 - length(vec2(q.x * 1.7 + sway, q.y)), 0.0);
+	float breaks = 0.62 + 0.38 * sin(UV.y * 34.0 - TIME * 1.6);
+	ALBEDO = color * body * body * breaks * 1.5;
+	ALPHA = shown;
+}
+"""
 
 
 static func light(entity: Dictionary) -> Node3D:
@@ -43,6 +63,8 @@ class Flame extends Node3D:
 	var _lamp := OmniLight3D.new()
 	var _sparks := CPUParticles3D.new()
 	var _voice: Node
+	## The reflection of a true light in the water; a false one has none.
+	var _below: MeshInstance3D
 
 	func _init(entity: Dictionary) -> void:
 		_entity = entity
@@ -71,6 +93,9 @@ class Flame extends Node3D:
 		_body.add_child(_lamp)
 		_spark_setup()
 		_body.add_child(_sparks)
+		if _entity.state.get("honest", false):
+			_below = _make_reflection()
+			add_child(_below)
 		_process(0.0)
 		_voice = Sfx.loop("mire_wisp", _body)
 
@@ -108,6 +133,42 @@ class Flame extends Node3D:
 		_sparks.color_ramp = ramp
 		_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	func _make_reflection() -> MeshInstance3D:
+		var shader := Shader.new()
+		shader.code = REFLECTION_SHADER
+		var material := ShaderMaterial.new()
+		material.shader = shader
+		# Over the water, which is drawn before everything else that shows through.
+		material.render_priority = Level.WATER_PRIORITY + 1
+		var mesh := PlaneMesh.new()
+		mesh.size = Vector2.ONE
+		var quad := MeshInstance3D.new()
+		quad.mesh = mesh
+		quad.material_override = material
+		quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		quad.top_level = true
+		return quad
+
+	## Where the eye sees it in the water: on the surface between the two, as a mirror would show it. Over land the
+	## ground stands higher and hides it.
+	func _reflect(at: Vector3, shown: float) -> void:
+		var camera := get_viewport().get_camera_3d()
+		var level := Land.LEVEL + 0.11
+		_below.visible = shown > 0.01 and camera != null and camera.global_position.y > level
+		if not _below.visible:
+			return
+		var eye := camera.global_position
+		var high := eye.y - level
+		var share := high / (high + maxf(at.y - level, 0.05))
+		var from := Vector2(eye.x, eye.z)
+		var to := Vector2(at.x, at.z)
+		var spot := from.lerp(to, share)
+		var along := (to - from).normalized()
+		var long := clampf(1.2 + spot.distance_to(from) * 0.14, 1.2, 6.5)
+		var basis := Basis(Vector3.UP, atan2(along.x, along.y)).scaled_local(Vector3(0.9, 1.0, long))
+		_below.global_transform = Transform3D(basis, Vector3(spot.x, level, spot.y))
+		(_below.material_override as ShaderMaterial).set_shader_parameter("shown", shown)
+
 	func _process(_delta: float) -> void:
 		var world := _world()
 		if world == null:
@@ -116,6 +177,8 @@ class Flame extends Node3D:
 		var now := Lights.where(state, world.run_time)
 		var shown: float = now.shown
 		_body.global_position = now.at
+		if _below:
+			_reflect(now.at, shown)
 		_body.visible = shown > 0.01 or _sparks.emitting
 		_glow.set_shader_parameter("shown", shown)
 		_lamp.light_energy = 2.2 * shown
