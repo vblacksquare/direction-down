@@ -7,7 +7,7 @@ extends RefCounted
 const Lights := preload("warm_mire_lights.gd")
 const Land := preload("warm_mire_land.gd")
 
-const GLOW_SHADER := "
+const GLOW_SHADER := """
 shader_type spatial;
 render_mode blend_add, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
 // A soft flame: a small heart, a wide faint halo, flickering like breath. It faces the eye.
@@ -31,10 +31,10 @@ void fragment() {
 	ALBEDO = color * (core + halo) * strength;
 	ALPHA = shown;
 }
-"
+"""
 
 
-const REFLECTION_SHADER := "
+const REFLECTION_SHADER := """
 shader_type spatial;
 render_mode blend_add, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
 // The light lying in the water: a long soft smear towards the eye, broken by the slow ripple.
@@ -49,7 +49,7 @@ void fragment() {
 	ALBEDO = color * body * body * breaks * 1.5;
 	ALPHA = shown;
 }
-"
+"""
 
 
 static func light(entity: Dictionary) -> Node3D:

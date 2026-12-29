@@ -129,7 +129,7 @@ void fragment() {
 		float sheets = vnoise(p * vec2(0.045, 0.06) + TIME * vec2(0.008, 0.005)) * 0.7 + vnoise(p * 0.16 - 7.0) * 0.3;
 		mirror *= 0.55 + 0.9 * smoothstep(0.25, 0.75, sheets);
 		float ndv = clamp(-ray.y, 0.0, 1.0);
-		float mirrored = clamp(0.13 + 0.8 * pow(1.0 - ndv, 3.0), 0.0, 0.8) * mix(0.3, 1.0, deep);
+		float mirrored = clamp(0.13 + 0.8 * pow(max(1.0 - ndv, 0.0), 3.0), 0.0, 0.8) * mix(0.3, 1.0, deep);
 		body = mix(body, mirror, mirrored);
 		body += mirror * crest * 0.55;
 
