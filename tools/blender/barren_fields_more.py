@@ -897,13 +897,46 @@ def chairs(p, seed):
     bf.bowl(p.decor, 1.3, -0.9, 0.0, 0.18)
 
 
+def _fieldstone(m, x, y, z, sx, sy, sz, yaw):
+    """One stone of a dry wall: seven uneven sides, narrower at foot and head, its own shade of its own stone."""
+    look = lb.look_rng(x, y, z)
+    kinds = (DAUB, DAUB, DAUB, CUT, EARTH, BARK)
+    colour = kinds[look.randint(len(kinds))]
+    shade = look.uniform(0.02, 0.3) if colour in (DAUB, CUT) else look.uniform(0.75, 0.95)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    turn = look.uniform(0.0, 0.9)
+
+    def at(a, r, h):
+        u, v = math.cos(a), math.sin(a)
+        # Between an ellipse and a brick: a stone picked to lie on another one.
+        u, v = math.copysign(abs(u) ** 0.4, u) * sx / 2 * r, math.copysign(abs(v) ** 0.4, v) * sz / 2 * r
+        return (x + u * ca + v * sa, y + h, z - u * sa + v * ca)
+
+    angles = [turn + (k + look.uniform(-0.2, 0.2)) * 2 * math.pi / 7 for k in range(7)]
+    rings = []
+    for high, r, rough in ((0.0, 0.93, 0.05), (0.45, 0.97, 0.03), (1.0, 0.86, 0.1)):
+        tone = paint(colour, min(shade + 0.1 * high, 1.0))
+        rings.append([m.vert(at(a, r * look.uniform(1.0 - rough, 1.0 + rough), sy * high + (look.uniform(-0.14, 0.04) * sy if high == 1.0 else 0.0)),
+                             tone) for a in angles])
+    centre = (x, y + sy / 2, z)
+    top = m.vert((x + look.uniform(-0.1, 0.1) * sx, y + sy, z + look.uniform(-0.1, 0.1) * sz), paint(colour, min(shade + 0.14, 1.0)))
+    for k in range(7):
+        n = (k + 1) % 7
+        for low, high in zip(rings, rings[1:]):
+            m.quad(low[k], high[k], high[n], low[n], THING, 1.0, centre)
+        m.tri(rings[-1][k], rings[-1][n], top, THING, 1.0, centre)
+
+
 def stacked(p, x, z, height, along_x, rng):
     """One column of a dry stone wall, its own box round it."""
+    # The small stuff packed inside: the chinks are dark, not daylight.
+    box(p.solid, x, -0.04, z, 0.74 if along_x else 0.2, height * 0.7, 0.2 if along_x else 0.74, EARTH, 0.6)
     y = 0.0
     while y < height - 0.12:
         s = min(rng.uniform(0.3, 0.42), height - y)
-        box(p.solid, x + rng.uniform(-0.03, 0.03), y - 0.03, z + rng.uniform(-0.03, 0.03), 0.72 if along_x else 0.55, s + 0.03,
-            0.55 if along_x else 0.72, DAUB, rng.uniform(0.3, 0.6))
+        jx, jz, turn = rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), rng.uniform(0.3, 0.6)
+        _fieldstone(p.solid, x + jx, y - 0.03, z + jz, 0.72 if along_x else 0.55, s + 0.03, 0.55 if along_x else 0.72,
+                    (turn - 0.45) * 0.7)
         y += s
     p.boxes.append([round(v, 3) for v in (x, (y - 0.03) / 2, z, 0.76 if along_x else 0.6, y + 0.03, 0.6 if along_x else 0.76)])
 
@@ -987,6 +1020,7 @@ def fence_stone(p, seed):
     rng = np.random.RandomState(seed)
     zc = EDGE + 0.2  # thicker than a fence: it stands a little further into its block
     p.boxes.append([0.0, 0.5, zc, SPAN * 2, 1.1, 0.72])
+    box(p.solid, 0.0, -0.05, zc, SPAN * 2 - 0.3, 0.4, 0.18, EARTH, 0.6)  # the small stuff packed inside
     x = -SPAN
     while x < SPAN - 0.1:
         w = min(rng.uniform(0.34, 0.72), SPAN - x)
@@ -995,13 +1029,17 @@ def fence_stone(p, seed):
         high = 0.45 if fallen else rng.uniform(0.85, 1.05)
         while y < high - 0.12:
             s = min(rng.uniform(0.17, 0.34), high - y)
-            box(p.solid, x + w / 2 + rng.uniform(-0.05, 0.05), y - 0.04, zc + rng.uniform(-0.07, 0.07), w - rng.uniform(0.04, 0.12),
-                s + 0.03, rng.uniform(0.4, 0.56) - y * 0.12, EARTH, rng.uniform(0.55, 0.95), rng.uniform(-0.16, 0.16))
+            jx, jz, trim = rng.uniform(-0.05, 0.05), rng.uniform(-0.07, 0.07), rng.uniform(0.04, 0.12)
+            deep, _tone, turn = rng.uniform(0.4, 0.56) - y * 0.12, rng.uniform(0.55, 0.95), rng.uniform(-0.16, 0.16)
+            # Each stone lies over the joint under it, as far as the wall goes.
+            half = (w + 0.14 - trim) / 2
+            at = min(max(x + w / 2 + jx + (0.11 if int(y * 9.0) % 2 else -0.11), -SPAN + half), SPAN - half)
+            _fieldstone(p.solid, at, y - 0.04, zc + jz, half * 2, s + 0.03, deep, turn)
             y += s
         if fallen:
             for _ in range(3):
-                box(p.decor, x + rng.uniform(0, w), 0.0, EDGE + rng.uniform(0.4, 1.0), 0.4, 0.24, 0.32, DAUB, rng.uniform(0.35, 0.55),
-                    rng.uniform(0, 3))
+                fx, fz, _tone, turn = x + rng.uniform(0, w), EDGE + rng.uniform(0.4, 1.0), rng.uniform(0.35, 0.55), rng.uniform(0, 3)
+                _fieldstone(p.decor, fx, -0.04, fz, 0.44, 0.27, 0.34, turn)
         x += w
 
 
