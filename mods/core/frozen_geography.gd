@@ -41,6 +41,8 @@ const LAKE_BANK := 0.4
 ## metre, walked up), how fast its ice may fall along it, and the metres between its points.
 ## A piece whose ground the shaping has moved by more than this is taken out, metres.
 const SUNK := 0.7
+## The angles a lake's outline is worked out at, once, when the lake is laid.
+const OUTLINE := 512
 const RIVER_HALF := 7.0
 const RIVER_DEEP := 2.4
 const BANK_SLOPE := 0.45
@@ -86,7 +88,6 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 
 	var lake := _lake_mask(layout, lakes)
 	var apron := PackedFloat32Array()
-	apron.resize(layout.samples() * layout.samples())
 	var ridge := _raise(layout, segments, wind, run_seed, apron)
 	for k in ridge.size():
 		ridge[k] *= 1.0 - keep[k]
@@ -97,10 +98,14 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 	# Drifts on the open ground, ice flat in the lakes, the river cut into both, the walls over all.
 	var dunes := _dunes(layout, wind, run_seed)
 	# The drifts die down toward the ice.
-	for k in dunes.size():
-		layout.terrain[k] += dunes[k] * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
-	for k in apron.size():
-		layout.terrain[k] += apron[k] * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
+	var bare_ground := layout.terrain
+	var n := layout.samples()
+	layout.terrain = _field(n, func(j: int) -> PackedFloat32Array:
+		var row := bare_ground.slice(j * n, (j + 1) * n)
+		for i in n:
+			var k := j * n + i
+			row[i] += (dunes[k] + apron[k]) * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
+		return row)
 	_flood(layout, lakes, keep)
 	var bare := _carve(layout, river, keep)
 	_hold(layout, lakes)
@@ -147,7 +152,7 @@ static func _lakes(rng: RandomNumberGenerator, layout: LevelGenerator.Layout, ke
 		# Never met: the far side from the boss's site is always inside the map.
 		best = (Vector2.from_angle(away) * CHEST_FROM.x).clamp(Vector2(-reach, -reach), Vector2(reach, reach))
 		best_r = 40.0
-	out.append({"at": best, "r": best_r, "seed": rng.randi() % 100000})
+	out.append(_lake(best, best_r, rng.randi() % 100000))
 	var want := rng.randi_range(3, 4)
 	var spots := []  # [cost, order, at, r]
 	for t in 600:
@@ -167,8 +172,17 @@ static func _lakes(rng: RandomNumberGenerator, layout: LevelGenerator.Layout, ke
 		var r: float = spot[3]
 		if out.any(func(o: Dictionary) -> bool: return at.distance_to(o.at) < r + float(o.r) + 30.0):
 			continue
-		out.append({"at": at, "r": r, "seed": rng.randi() % 100000})
+		out.append(_lake(at, r, rng.randi() % 100000))
 	return out
+
+
+static func _lake(at: Vector2, r: float, seed_value: int) -> Dictionary:
+	var outline := PackedFloat32Array()
+	outline.resize(OUTLINE + 1)
+	for k in OUTLINE + 1:
+		var on := Vector2.from_angle(TAU * k / OUTLINE) * 1.7
+		outline[k] = 0.82 + 0.36 * LevelNoise.fbm(on.x + 4.0, on.y + 4.0, 1.0, 2, seed_value)
+	return {"at": at, "r": r, "seed": seed_value, "outline": outline}
 
 
 ## The height a lake's ice may stand at: LAKE_DEPTH under the ground in its middle, and lower where something that
@@ -395,36 +409,45 @@ static func _near_river(river: PackedVector3Array, p: Vector2, within: float) ->
 static func _carve(layout: LevelGenerator.Layout, river: PackedVector3Array, keep: PackedFloat32Array) -> PackedByteArray:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	var bed := PackedFloat32Array()
-	bed.resize(n * n)
-	bed.fill(INF)
-	var ice := PackedByteArray()
-	ice.resize(n * n)
 	var reach := RIVER_HALF + 10.0 / BANK_SLOPE
-	for k in range(1, river.size()):
-		var a := Vector2(river[k - 1].x, river[k - 1].z)
-		var b := Vector2(river[k].x, river[k].z)
-		var way := b - a
-		var len2 := maxf(way.length_squared(), 0.001)
-		for j in range(maxi(floori(minf(a.y, b.y) - reach + half), 0), mini(ceili(maxf(a.y, b.y) + reach + half), n - 1) + 1):
-			var z := -half + j
+	var near := _by_row(n, half, range(1, river.size()), func(k: int) -> Vector2:
+		return Vector2(minf(river[k - 1].z, river[k].z) - reach, maxf(river[k - 1].z, river[k].z) + reach))
+	var was := layout.terrain
+	var ice_rows := []
+	ice_rows.resize(n)
+	layout.terrain = _field(n, func(row: int) -> PackedFloat32Array:
+		var out := was.slice(row * n, (row + 1) * n)
+		var bed := PackedFloat32Array()
+		bed.resize(n)
+		bed.fill(INF)
+		var ice := PackedByteArray()
+		ice.resize(n)
+		var z := -half + row
+		for k: int in near[row]:
+			var a := Vector2(river[k - 1].x, river[k - 1].z)
+			var b := Vector2(river[k].x, river[k].z)
+			var way := b - a
+			var len2 := maxf(way.length_squared(), 0.001)
 			for i in range(maxi(floori(minf(a.x, b.x) - reach + half), 0), mini(ceili(maxf(a.x, b.x) + reach + half), n - 1) + 1):
 				var p := Vector2(-half + i, z)
 				var u := clampf((p - a).dot(way) / len2, 0.0, 1.0)
 				var d := p.distance_to(a + way * u)
 				if d >= reach:
 					continue
-				var y := lerpf(river[k - 1].y, river[k].y, u) + maxf(d - RIVER_HALF, 0.0) * BANK_SLOPE
-				var o := j * n + i
-				bed[o] = minf(bed[o], y)
+				bed[i] = minf(bed[i], lerpf(river[k - 1].y, river[k].y, u) + maxf(d - RIVER_HALF, 0.0) * BANK_SLOPE)
 				if d <= RIVER_HALF:
-					ice[o] = 1
-	for k in n * n:
-		if ice[k] == 1:
-			layout.terrain[k] = maxf(lerpf(bed[k], layout.terrain[k], keep[k]), bed[k])
-		elif bed[k] < layout.terrain[k]:
-			layout.terrain[k] = lerpf(bed[k], layout.terrain[k], keep[k])
-	return ice
+					ice[i] = 1
+		for i in n:
+			if ice[i] == 1:
+				out[i] = maxf(lerpf(bed[i], out[i], keep[row * n + i]), bed[i])
+			elif bed[i] < out[i]:
+				out[i] = lerpf(bed[i], out[i], keep[row * n + i])
+		ice_rows[row] = ice
+		return out)
+	var all := PackedByteArray()
+	for ice: PackedByteArray in ice_rows:
+		all.append_array(ice)
+	return all
 
 
 # --- Fields ------------------------------------------------------------------------------------------------------
@@ -470,28 +493,53 @@ static func _calm(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -
 static func _mask(layout: LevelGenerator.Layout, rects: Array) -> PackedFloat32Array:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	var out := PackedFloat32Array()
-	out.resize(n * n)
-	for entry: Array in rects:
-		var r: Rect2 = entry[0]
-		var near: float = entry[1]
-		var far: float = near + float(entry[2])
-		var i0 := maxi(floori(r.position.x - far + half), 0)
-		var i1 := mini(ceili(r.end.x + far + half), n - 1)
-		var j0 := maxi(floori(r.position.y - far + half), 0)
-		var j1 := mini(ceili(r.end.y + far + half), n - 1)
-		for j in range(j0, j1 + 1):
-			var z := -half + j
+	var rows := _by_row(n, half, range(rects.size()), func(k: int) -> Vector2:
+		var r: Rect2 = rects[k][0]
+		var far := float(rects[k][1]) + float(rects[k][2])
+		return Vector2(r.position.y - far, r.end.y + far))
+	return _field(n, func(j: int) -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		out.resize(n)
+		var z := -half + j
+		for k: int in rows[j]:
+			var r: Rect2 = rects[k][0]
+			var near: float = rects[k][1]
+			var far: float = near + float(rects[k][2])
 			var dz := maxf(maxf(r.position.y - z, z - r.end.y), 0.0)
-			for i in range(i0, i1 + 1):
+			for i in range(maxi(floori(r.position.x - far + half), 0), mini(ceili(r.end.x + far + half), n - 1) + 1):
+				if out[i] >= 1.0:
+					continue
 				var x := -half + i
 				var dx := maxf(maxf(r.position.x - x, x - r.end.x), 0.0)
 				var d := dx * dx + dz * dz
-				if d >= far * far:
-					continue
-				var k := j * n + i
-				out[k] = maxf(out[k], 1.0 - LevelNoise.smooth(near, far, sqrt(d)))
+				if d < far * far:
+					out[i] = maxf(out[i], 1.0 - LevelNoise.smooth(near, far, sqrt(d)))
+		return out)
+
+
+## One value per terrain sample, made a row at a time on the worker threads: `row_of(j)` returns the `n` values of row
+## j, and must write nothing that another row reads, so the field is the same however many threads there are.
+static func _field(n: int, row_of: Callable) -> PackedFloat32Array:
+	var rows := []
+	rows.resize(n)
+	LevelTerrain.each(n, func(j: int) -> void: rows[j] = row_of.call(j), true)
+	var out := PackedFloat32Array()
+	for row: PackedFloat32Array in rows:
+		out.append_array(row)
 	return out
+
+
+## For each of the `n` rows of samples, those of `things` whose span(thing) -> (from, to) in z takes it in.
+static func _by_row(n: int, half: float, things: Array, span: Callable) -> Array:
+	var rows := []
+	rows.resize(n)
+	for j in n:
+		rows[j] = []
+	for thing: int in things:
+		var z: Vector2 = span.call(thing)
+		for j in range(maxi(floori(z.x + half), 0), mini(ceili(z.y + half), n - 1) + 1):
+			(rows[j] as Array).append(thing)
+	return rows
 
 
 static func _is_small(piece: LevelPieceDef) -> bool:
@@ -553,30 +601,36 @@ static func _remove(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef],
 
 
 ## How high each wall raises the ground: steep enough that nobody walks up it, with a narrow level crest (a sharp one
-## shows the metres of the ground's grid as teeth).
+## shows the metres of the ground's grid as teeth). `apron` is given the long rise of snow on each wall's windward side.
 static func _raise(layout: LevelGenerator.Layout, segments: Array, wind: Vector2, run_seed: int,
 		apron: PackedFloat32Array) -> PackedFloat32Array:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	var out := PackedFloat32Array()
-	out.resize(n * n)
-	var jag := {}  # sample -> the jaggedness there, made once
-	for seg: Dictionary in segments:
-		var a: Vector2 = seg.a
-		var b: Vector2 = seg.b
-		var way := b - a
-		var len2 := maxf(way.length_squared(), 0.001)
-		var high: float = seg.h
-		var lee := way.normalized().orthogonal()
-		if lee.dot(wind) < 0.0:
-			lee = -lee
-		var i0 := maxi(floori(minf(a.x, b.x) - APRON_RUN + half), 0)
-		var i1 := mini(ceili(maxf(a.x, b.x) + APRON_RUN + half), n - 1)
-		var j0 := maxi(floori(minf(a.y, b.y) - APRON_RUN + half), 0)
-		var j1 := mini(ceili(maxf(a.y, b.y) + APRON_RUN + half), n - 1)
-		for j in range(j0, j1 + 1):
-			var z := -half + j
-			for i in range(i0, i1 + 1):
+	var near := _by_row(n, half, range(segments.size()), func(k: int) -> Vector2:
+		var seg: Dictionary = segments[k]
+		return Vector2(minf(seg.a.y, seg.b.y) - APRON_RUN, maxf(seg.a.y, seg.b.y) + APRON_RUN))
+	var aprons := []
+	aprons.resize(n)
+	var out := _field(n, func(j: int) -> PackedFloat32Array:
+		var row := PackedFloat32Array()
+		row.resize(n)
+		var snow := PackedFloat32Array()
+		snow.resize(n)
+		var jag := PackedFloat32Array()  # the jaggedness at each sample, made once; 0 until then
+		jag.resize(n)
+		var z := -half + j
+		for s: int in near[j]:
+			var seg: Dictionary = segments[s]
+			var a: Vector2 = seg.a
+			var b: Vector2 = seg.b
+			var way := b - a
+			var len2 := maxf(way.length_squared(), 0.001)
+			var high: float = seg.h
+			var lee := way.normalized().orthogonal()
+			if lee.dot(wind) < 0.0:
+				lee = -lee
+			for i in range(maxi(floori(minf(a.x, b.x) - APRON_RUN + half), 0),
+					mini(ceili(maxf(a.x, b.x) + APRON_RUN + half), n - 1) + 1):
 				var x := -half + i
 				var p := Vector2(x, z)
 				var u := clampf((p - a).dot(way) / len2, 0.0, 1.0)
@@ -584,20 +638,24 @@ static func _raise(layout: LevelGenerator.Layout, segments: Array, wind: Vector2
 				var d := from.length()
 				if d >= APRON_RUN:
 					continue
-				var k := j * n + i
 				var into := from.dot(lee) < 0.0
 				if into:
 					var t := 1.0 - d / APRON_RUN
-					apron[k] = maxf(apron[k], high * APRON * t * t * t)
+					snow[i] = maxf(snow[i], high * APRON * t * t * t)
 				var foot := FOOT_WIND if into else FOOT
 				if d >= foot:
 					continue
-				if not jag.has(k):
-					jag[k] = 1.0 + (LevelNoise.fbm(x, z, 38.0, 2, run_seed + 61) - 0.5) * 2.0 * HEIGHT_JAG
+				if jag[i] == 0.0:
+					jag[i] = 1.0 + (LevelNoise.fbm(x, z, 38.0, 2, run_seed + 61) - 0.5) * 2.0 * HEIGHT_JAG
 				var rise := minf((1.0 - d / foot) / CREST, 1.0)
 				# A ledge part of the way up, where snow lies.
 				rise = minf(rise, 0.42) + maxf(rise - 0.58, 0.0) * 0.58 / 0.42
-				out[k] = maxf(out[k], high * float(jag[k]) * rise)
+				row[i] = maxf(row[i], high * jag[i] * rise)
+		aprons[j] = snow
+		return row)
+	apron.clear()
+	for snow: PackedFloat32Array in aprons:
+		apron.append_array(snow)
 	return out
 
 
@@ -694,13 +752,12 @@ static func _cut(layout: LevelGenerator.Layout, ridge: PackedFloat32Array, x: in
 static func _dunes(layout: LevelGenerator.Layout, wind: Vector2, run_seed: int) -> PackedFloat32Array:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	var out := PackedFloat32Array()
-	out.resize(n * n)
 	const COARSE := 3
 	var cn := (n - 1) / COARSE + 2
-	var coarse := PackedFloat32Array()
-	coarse.resize(cn * cn)
-	for j in cn:
+	var ground := layout.terrain
+	var coarse := _field(cn, func(j: int) -> PackedFloat32Array:
+		var row := PackedFloat32Array()
+		row.resize(cn)
 		var z := -half + j * COARSE
 		for i in cn:
 			var x := -half + i * COARSE
@@ -711,60 +768,58 @@ static func _dunes(layout: LevelGenerator.Layout, wind: Vector2, run_seed: int) 
 			var wave := LevelNoise.smooth(0.0, DUNE_LEE, t) if t < DUNE_LEE else 1.0 - LevelNoise.smooth(DUNE_LEE, 1.0, t)
 			var strong := LevelNoise.smooth(0.38, 0.66, LevelNoise.fbm(x, z, 130.0, 2, run_seed + 73))
 			# On a hillside the two slopes would add up to a wall.
-			var climb := maxf(absf(layout.terrain_at(x + 4.0, z) - layout.terrain_at(x - 4.0, z)),
-				absf(layout.terrain_at(x, z + 4.0) - layout.terrain_at(x, z - 4.0))) / 8.0
+			# Read from the samples: asking the layout for every height is half the cost of the whole field.
+			var u4 := mini(j * COARSE, n - 1) * n
+			var i4 := mini(i * COARSE, n - 1)
+			var climb := maxf(absf(ground[u4 + mini(i4 + 4, n - 1)] - ground[u4 + maxi(i4 - 4, 0)]),
+				absf(ground[mini(j * COARSE + 4, n - 1) * n + i4] - ground[clampi(j * COARSE - 4, 0, n - 1) * n + i4])) / 8.0
 			strong *= 1.0 - LevelNoise.smooth(0.1, 0.3, climb)
-			coarse[j * cn + i] = DUNE_HIGH * wave * strong
-	for j in n:
-		var cj := j / COARSE
+			row[i] = DUNE_HIGH * wave * strong
+		return row)
+	return _field(n, func(j: int) -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		out.resize(n)
+		var from := j / COARSE * cn
 		var fj := float(j % COARSE) / COARSE
+		var between := PackedFloat32Array()
+		between.resize(cn)
+		for i in cn:
+			between[i] = lerpf(coarse[from + i], coarse[from + cn + i], fj)
 		for i in n:
-			var ci := i / COARSE
-			var fi := float(i % COARSE) / COARSE
-			var a := cj * cn + ci
-			out[j * n + i] = lerpf(lerpf(coarse[a], coarse[a + 1], fi), lerpf(coarse[a + cn], coarse[a + cn + 1], fi), fj)
-	return out
+			out[i] = lerpf(between[i / COARSE], between[i / COARSE + 1], float(i % COARSE) / COARSE)
+		return out)
 
 
-## Per terrain sample: 0 dry land, up to 1 in the ice of a lake; which lake is found again by _flood.
+## Per terrain sample: 0 dry land, 1 in the ice of a lake, falling away up its shore. Its outline is uneven.
 static func _lake_mask(layout: LevelGenerator.Layout, lakes: Array) -> PackedFloat32Array:
 	var n := layout.samples()
-	var out := PackedFloat32Array()
-	out.resize(n * n)
-	for lake: Dictionary in lakes:
-		_each_in_lake(layout, lake, func(k: int, w: float) -> void: out[k] = maxf(out[k], w))
-	return out
-
-
-## Calls fn(sample, 0..1) for every sample of a lake: 1 on its ice, falling away up its shore. Its outline is uneven.
-static func _each_in_lake(layout: LevelGenerator.Layout, lake: Dictionary, fn: Callable) -> void:
-	var n := layout.samples()
 	var half := layout.outer_half()
-	var at: Vector2 = lake.at
-	var r: float = lake.r
-	var reach := r * 1.25 + 6.0
-	var i0 := maxi(floori(at.x - reach + half), 0)
-	var i1 := mini(ceili(at.x + reach + half), n - 1)
-	var j0 := maxi(floori(at.y - reach + half), 0)
-	var j1 := mini(ceili(at.y + reach + half), n - 1)
-	for j in range(j0, j1 + 1):
+	return _field(n, func(j: int) -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		out.resize(n)
 		var z := -half + j
-		for i in range(i0, i1 + 1):
-			var x := -half + i
-			var away := Vector2(x, z) - at
-			var d := away.length()
-			if d >= reach:
+		for lake: Dictionary in lakes:
+			var at: Vector2 = lake.at
+			var r: float = lake.r
+			var reach := r * 1.25 + 6.0
+			if absf(z - at.y) >= reach:
 				continue
-			var edge := r * shore(lake, away.angle())
-			var w := 1.0 - LevelNoise.smooth(edge - 3.0, edge + 4.0, d)
-			if w > 0.0:
-				fn.call(j * n + i, w)
+			for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
+				var away := Vector2(-half + i, z) - at
+				var d := away.length()
+				if d >= reach:
+					continue
+				var edge := r * shore(lake, away.angle())
+				out[i] = maxf(out[i], 1.0 - LevelNoise.smooth(edge - 3.0, edge + 4.0, d))
+		return out)
 
 
 ## The outline of a lake: its radius at `angle`, as a share of its r.
 static func shore(lake: Dictionary, angle: float) -> float:
-	var on := Vector2.from_angle(angle) * 1.7
-	return 0.82 + 0.36 * LevelNoise.fbm(on.x + 4.0, on.y + 4.0, 1.0, 2, int(lake.seed))
+	var outline: PackedFloat32Array = lake.outline
+	var t := fposmod(angle, TAU) / TAU * OUTLINE
+	var k := mini(int(t), OUTLINE - 1)
+	return lerpf(outline[k], outline[k + 1], t - k)
 
 
 ## Sinks every lake to its ice, or raises it: flat inside its outline, and from there the ground comes back no steeper
@@ -772,25 +827,30 @@ static func shore(lake: Dictionary, angle: float) -> float:
 static func _flood(layout: LevelGenerator.Layout, lakes: Array, keep: PackedFloat32Array) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	for lake: Dictionary in lakes:
-		var at: Vector2 = lake.at
-		var r: float = lake.r
-		var floor_y: float = lake.y
-		var reach := r * 1.2 + 14.0 / LAKE_BANK
-		for j in range(maxi(floori(at.y - reach + half), 0), mini(ceili(at.y + reach + half), n - 1) + 1):
-			var z := -half + j
+	var was := layout.terrain
+	layout.terrain = _field(n, func(row: int) -> PackedFloat32Array:
+		var out := was.slice(row * n, (row + 1) * n)
+		var z := -half + row
+		for lake: Dictionary in lakes:
+			var at: Vector2 = lake.at
+			var r: float = lake.r
+			var floor_y: float = lake.y
+			var reach := r * 1.2 + 14.0 / LAKE_BANK
+			if absf(z - at.y) >= reach:
+				continue
+			# No outline reaches further than this.
+			var widest := r * 1.18 + 1.0
 			for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
 				var away := Vector2(-half + i, z) - at
 				var d := away.length()
-				if d >= reach:
+				if d >= reach or (d > widest and absf(out[i] - floor_y) <= (d - widest) * LAKE_BANK):
 					continue
 				var rise := maxf(d - r * shore(lake, away.angle()) - 1.0, 0.0) * LAKE_BANK
-				var k := j * n + i
-				var y := clampf(layout.terrain[k], floor_y - rise, floor_y + rise)
-				layout.terrain[k] = lerpf(y, layout.terrain[k], keep[k])
+				out[i] = lerpf(clampf(out[i], floor_y - rise, floor_y + rise), out[i], keep[row * n + i])
 				# Nobody stands under the ice: what keeps lower ground there is frozen in up to it.
 				if rise <= 0.0:
-					layout.terrain[k] = maxf(layout.terrain[k], floor_y)
+					out[i] = maxf(out[i], floor_y)
+		return out)
 
 
 ## Keeps the shore under each lake's ice where the river's bed, passing by lower down, has cut into it: a bank falls
@@ -798,17 +858,23 @@ static func _flood(layout: LevelGenerator.Layout, lakes: Array, keep: PackedFloa
 static func _hold(layout: LevelGenerator.Layout, lakes: Array) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	for lake: Dictionary in lakes:
-		var at: Vector2 = lake.at
-		var reach := float(lake.r) * 1.2 + 14.0 / BANK_SLOPE
-		for j in range(maxi(floori(at.y - reach + half), 0), mini(ceili(at.y + reach + half), n - 1) + 1):
+	var was := layout.terrain
+	layout.terrain = _field(n, func(row: int) -> PackedFloat32Array:
+		var out := was.slice(row * n, (row + 1) * n)
+		var z := -half + row
+		for lake: Dictionary in lakes:
+			var at: Vector2 = lake.at
+			var reach := float(lake.r) * 1.2 + 14.0 / BANK_SLOPE
+			if absf(z - at.y) >= reach:
+				continue
+			var under := float(lake.y) - 0.3
 			for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
-				var k := j * n + i
-				if layout.terrain[k] >= float(lake.y) - 0.3:
+				if out[i] >= under:
 					continue
-				var away := Vector2(-half + i, -half + j) - at
-				var out := away.length() - float(lake.r) * shore(lake, away.angle()) - 2.0
-				layout.terrain[k] = maxf(layout.terrain[k], float(lake.y) - 0.3 - maxf(out, 0.0) * BANK_SLOPE)
+				var away := Vector2(-half + i, z) - at
+				var past := away.length() - float(lake.r) * shore(lake, away.angle()) - 2.0
+				out[i] = maxf(out[i], under - maxf(past, 0.0) * BANK_SLOPE)
+		return out)
 
 
 ## Whether a wall stands at (x, z): for who must not put anything there.
