@@ -723,7 +723,7 @@ def scene_gate(seed):
         rng = np.random.RandomState(seed)
         for x in (-4.2, 4.2):
             lb.sq_frustum(p.solid, x, 0.0, -0.2, 7.2, 1.05, 0.8, "native_stone", rng=rng)
-            box(p, x, 0.0, 2.2, 2.2, -0.2, 7.2)
+            box(p, x, 0.0, 2.2, 2.2, -0.2, 8.5)  # with the lintel that lies on it: enemies climb that far
         lb.box_part(p.solid, [0.2, 7.85, 0.0, 11.6, 1.3, 1.9], "native_stone", 0.2, rng)
         lb.box_part(p.solid, [1.4, 9.0, 0.0, 4.2, 0.9, 1.6], "native_stone", 0.2, rng)
         for x in (-4.2, 4.2):

@@ -68,6 +68,7 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	_free_props(layout)
 	_roofs(layout, plan)
 	layout.set_meta(META, plan)
+	layout.set_meta(Level.HIGH_ON_MODELS, true)  # ragged wood set down anywhere: chests on height go by the model
 	return layout
 
 

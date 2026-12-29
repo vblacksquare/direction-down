@@ -20,6 +20,11 @@ const WALL_DEPTH := 12.0
 ## A prop's top this much above the ground counts as "on height", if it is at least HIGH_SIZE wide.
 const HIGH_MIN := 0.8
 const HIGH_SIZE := 1.4
+## Set on a Layout (set_meta) whose pieces stand off the cells of the height grid and are ragged on top: a place on
+## height is then a point of the model itself (_note_ledges).
+const HIGH_ON_MODELS := &"high_on_models"
+## ... and it is no place when the model there stands this much over the box, metres.
+const LEDGE_OVER := 0.1
 ## Places tried for something that needs room (ground_point), and how far the ground there may rise or fall, metres.
 const ROOM_TRIES := 60
 const ROOM_STEP := 0.6
@@ -97,6 +102,8 @@ var _high_known := false
 var heights := PackedFloat32Array()
 ## Cell of `heights` -> its height without what a piece stacks above its boxes (PieceSolid.in_boxes), see hover_at.
 var _in_boxes := {}
+## With HIGH_ON_MODELS: 1 m square -> [[middle of a box, the point of the model under it], ...].
+var _ledges := {}
 var _hsize := 0
 ## Overhead solids (boxes that are not walkable): cell of `heights` -> Vector2(bottom, top). Projectiles and enemies'
 ## shots stop in them, flying enemies stay under them; the ground below is what it was. One storey only.
@@ -401,8 +408,14 @@ func high_points() -> Array[Vector3]:
 		var top := Vector3(box[0], box[1] + box[4] * 0.5, box[2])
 		if box[3] < HIGH_SIZE or box[5] < HIGH_SIZE or absf(top.x) > map_half or absf(top.z) > map_half:
 			continue
-		# The box is only an outline: the stone itself may be lower there.
-		top.y = minf(top.y, height_at(top.x, top.z))
+		var ledge: Variant = _ledge(top.x, top.z)
+		if ledge == null:
+			# The box is only an outline: the stone itself may be lower there.
+			top.y = minf(top.y, height_at(top.x, top.z))
+		elif (ledge as Vector3).y > top.y + LEDGE_OVER:
+			continue  # the wood goes on far over the box: what was meant to be stood on is inside it
+		else:
+			top = ledge
 		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
 				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)) or (tide and tide.floods(top)):
 			continue
@@ -697,6 +710,7 @@ func _build_vault(chunks: Array) -> void:
 ## (PieceSolid), or its boxes when it has none. And the boxes a mod's generator put down by itself (Layout.add_box).
 func _build_props(pieces: Array[LevelPieceDef]) -> void:
 	_in_boxes.clear()
+	_ledges.clear()
 	var by_id: Dictionary = {}
 	for p in pieces:
 		by_id[p.id] = p
@@ -710,7 +724,10 @@ func _build_props(pieces: Array[LevelPieceDef]) -> void:
 		var at: Vector3 = pl.center + Vector3(0.0, pl.lift, 0.0)
 		var solid := PieceSolid.of(piece, _scene_of(piece))
 		if solid:
-			_static_model(solid, Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), at))
+			var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), at)
+			_static_model(solid, place)
+			if layout.get_meta(HIGH_ON_MODELS, false):
+				_note_ledges(solid, place, piece.rotated_boxes(pl.rot))
 			for b: Array in piece.rotated_boxes(pl.rot):
 				if b.size() > 6 and not bool(b[6]):
 					_roof(at + Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]))
@@ -745,6 +762,39 @@ func _static_faces(faces: PackedVector3Array) -> void:
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
+
+
+## Where the model is under the middle of each box wide enough for a chest, for high_points(): not the box's own top,
+## which a ragged root is over in one place and under in another. The point is one the grid was made from (the middle of
+## a cell of the model), so the model is there; with no model round the middle the box holds no place (-INF).
+func _note_ledges(solid: PieceSolid, place: Transform3D, boxes: Array) -> void:
+	for b: Array in boxes:
+		if b[3] < HIGH_SIZE or b[5] < HIGH_SIZE:
+			continue
+		var middle := place.origin + Vector3(b[0], b[1], b[2])
+		var local := place.affine_inverse() * middle
+		var at := Vector2i(floori(local.x / HCELL + solid.columns * 0.5), floori(local.z / HCELL + solid.rows * 0.5))
+		var best := Vector3(middle.x, -INF, middle.z)
+		var near := INF
+		for j in range(maxi(at.y - 1, 0), mini(at.y + 2, solid.rows)):
+			for i in range(maxi(at.x - 1, 0), mini(at.x + 2, solid.columns)):
+				var top := solid.tops[j * solid.columns + i]
+				var cell := solid.cell_middle(i, j)
+				var off := cell.distance_squared_to(Vector2(local.x, local.z))
+				if top != PieceSolid.NO_TOP and off < near:
+					near = off
+					best = place * Vector3(cell.x, top, cell.y)
+		_ledges.get_or_add(Vector2i(floori(middle.x), floori(middle.z)), []).append([Vector2(middle.x, middle.z), best])
+
+
+## The point noted for the box with its middle at (x, z), null for a box of no model.
+func _ledge(x: float, z: float) -> Variant:
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for entry: Array in _ledges.get(Vector2i(floori(x) + dx, floori(z) + dz), []):
+				if (entry[0] as Vector2).distance_to(Vector2(x, z)) < 0.01:
+					return entry[1]
+	return null
 
 
 func _static_model(solid: PieceSolid, place: Transform3D) -> void:

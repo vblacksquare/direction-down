@@ -1,6 +1,6 @@
 extends Node
 ## The Great Roots on many seeds, what one seed does not show: the roots are drawn where they are solid, the models of
-## the pieces are in the grid enemies walk by, no wood is left
+## the pieces are in the grid enemies walk by, the places for chests on height are on the wood and not in it, no wood is left
 ## in the air of the mother root's hollow, the ways stay wide, nothing traps a hero who jumps down into it, nothing of
 ## the pieces hangs over the ground, the giants stand once and each side of the landing has something of its own.
 ## Exits with code 1 if a check fails.
@@ -25,6 +25,8 @@ const LOOSE_PLACES := 12
 const UNKNOWN_LIMIT := 150.0
 ## Of 600 chest points of a seed, how many may stand within 0.35 m of such wood.
 const CHESTS_IN_WOOD := 5
+## The fewest places for chests on height a seed may have (57 to 113 of them on the seeds 1-60 and 100-123).
+const HIGH_LEAST := 50
 ## The narrowest a way may be, metres.
 const WAY := 8
 
@@ -41,10 +43,15 @@ func _physics_process(_delta: float) -> void:
 	_frames += 1
 	if _frames != 3:
 		return
+	set_physics_process(false)
+	_run()
+
+
+func _run() -> void:
 	var asked := OS.get_environment("SEEDS")
 	var seeds: Array = SEEDS if asked == "" else Array(asked.split(",")).map(func(t: String) -> int: return int(t))
 	for s: int in seeds:
-		_seed(s)
+		await _seed(s)
 	print("[test] great_roots_seeds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -59,6 +66,9 @@ func _seed(s: int) -> void:
 		_fail(tag + "it has no plan")
 		level.free()
 		return
+	for i in 2:
+		await get_tree().physics_frame  # the bodies are there for rays
+	_high(level, tag)
 	_wood(level, plan, tag)
 	_models(level, s, tag)
 	_ways(level, plan, tag)
@@ -146,6 +156,21 @@ func _models(level: Level, s: int, tag: String) -> void:
 	_check(tag + "the models are in the grid enemies walk by (%d m2 are not)" % roundi(count * 0.25),
 		count * 0.25 <= UNKNOWN_LIMIT)
 	_check(tag + "chests do not stand in wood (%d of 600)" % in_wood, in_wood <= CHESTS_IN_WOOD)
+
+
+## A chest on height stands on wood or stone: not in the air under it, not inside it. Asked of the collision itself.
+func _high(level: Level, tag: String) -> void:
+	var space := level.get_world_3d().direct_space_state
+	var high := level.high_points()
+	var buried: Array = []
+	for p in high:
+		var on := p + Vector3(0.0, 0.02, 0.0)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(on, p - Vector3(0.0, 0.5, 0.0), 1)).is_empty() \
+				and not space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0.0, 30.0, 0.0), on, 1)).is_empty():
+			buried.append(p.snapped(Vector3.ONE * 0.1))
+	_check(tag + "no chest on height inside wood (%d of %d, e.g. %s)" % [buried.size(), high.size(), buried.slice(0, 3)],
+		buried.is_empty())
+	_check(tag + "enough places for chests on height (%d)" % high.size(), high.size() >= HIGH_LEAST)
 
 
 ## Points of a piece's model between 0.6 and 1.7 m over its ground, the lowest of each 0.5 m square.
