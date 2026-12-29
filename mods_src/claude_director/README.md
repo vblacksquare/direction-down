@@ -61,6 +61,10 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `boss` | Which boss comes when the players call it |
 | `remember`, `recall` | Notes, and how each player has fared in earlier matches |
 | `take_over` | Takes the match or hands it back |
+| `command` | Any command of the game's console: players, cards, enemies, effects, the map, the run. Several with `;` |
+| `commands` | Which commands there are, and the ids they take |
+| `place` | Enemies, cards and objects anywhere on the map, for nothing; takes objects away too |
+| `lobby` | Who is there, the settings of the next run, its start |
 
 | Order | |
 | --- | --- |
@@ -73,10 +77,15 @@ Then say "direct the match", or pick the prompt `direct_the_match`. Claude plays
 | `move` | To a place or an object of the map, without fighting |
 | `patrol` | From place to place in a circle, and after whoever comes near |
 
-Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
+The last four are the whole game, past budget and limits: say "give everybody 500 gold", "take us to another planet", "make the
+enemies twice as fast" or "start a trial on hard". Asked only to direct, Claude is told to stay with its budget. It cannot kick
+the host, change its own settings, or reach what is a player's own: their settings, their screen, their keys. `reset` undoes what
+commands have switched on.
+
+As the director Claude earns exactly what the game's director would have earned and pays its prices, so it can be cleverer, not richer. It
 saves up at most two minutes of income. Elites stay rare: no greater a share of the enemies than the game itself allows. Enemies under no order think for themselves; those with a way of their own to
 fight keep it under an order. Camps asleep take none, and bosses only what is said to them by name; a boss draws back for 15 s at
-the most. The players call the boss, never Claude.
+the most. The players call the boss; Claude can too, with the command `boss start`.
 
 A task pays each player no more than two small chests cost at the time. Gifts of gold come out of what the players have paid.
 
@@ -98,6 +107,13 @@ not know direct from a Claude that has no other tools it may use unasked.
 The port is `claude_director.port` (8747): a dedicated server takes it from `mod_settings` of its config, or from
 `--mod-setting=claude_director.port=9000`. Give the connector the same with `--port 9000`. Two matches on one computer
 need two ports.
+
+Two more switches, both the host's:
+
+- `claude_director.full_access` (on): `command`, `commands`, `place` and `lobby`. Off, Claude is only the director, with the
+  director's budget.
+- `claude_director.any_code` (off): the console's command `eval`. It runs any code on the computer of the match, not only in the
+  game, and Claude reads what strangers write in the chat. Switch it on only among people you trust.
 
 Claude plays through your own Claude account and spends its usage. Nobody has to sign in to the match: any program on this computer can direct the match. Web pages and other computers cannot.
 
