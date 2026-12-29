@@ -15,6 +15,11 @@ uniform vec3 root_color : source_color = vec3(0.2, 0.145, 0.12);
 uniform vec3 vein_color : source_color = vec3(0.42, 0.6, 0.76);
 uniform vec3 vein_hot : source_color = vec3(0.95, 0.34, 0.22);
 uniform float vein_energy = 0.75;
+// The little light that comes off the walls of a hall: warm from one side of the cave, cold from the other, so that
+// its shape is read at one look.
+uniform vec3 side_warm : source_color = vec3(0.66, 0.44, 0.28);
+uniform vec3 side_cold : source_color = vec3(0.3, 0.46, 0.66);
+uniform float side_light = 2.6;
 // Where the great roots run, over the map seen from above: the veins of the stone show only near them.
 uniform sampler2D trail : filter_linear, repeat_disable, hint_default_black;
 uniform float trail_half = 256.0;
@@ -107,7 +112,9 @@ void fragment() {
 	color = mix(color, root_color * (0.7 + 0.6 * s.r), clamp(body, 0.0, 1.0));
 	ALBEDO = color * mix(vec3(1.0), COLOR.rgb, painted);
 	// The body glows faintly from within round the thread.
-	EMISSION = light * (thread + body * patchy * 0.035) * life * vein_energy;
+	float turned = dot(normalize(bent).xz, vec2(0.8, 0.6));
+	vec3 side = mix(side_cold, side_warm, smoothstep(-0.6, 0.6, turned)) * (wall + overhead * 0.55) * side_light;
+	EMISSION = light * (thread + body * patchy * 0.035) * life * vein_energy + ALBEDO * side * abs(turned);
 	ROUGHNESS = clamp(0.86 - 0.34 * smoothstep(0.55, 0.85, wide) - 0.2 * body - 0.45 * wet * (1.0 - grit), 0.22, 1.0);
 	ROUGHNESS = mix(ROUGHNESS, 0.1, pool);
 	SPECULAR = 0.32 + 0.18 * wet + 0.25 * pool;
