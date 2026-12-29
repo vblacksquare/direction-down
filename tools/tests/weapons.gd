@@ -53,8 +53,8 @@ func _check_content() -> void:
 		for id: String in Abilities.owned(def.items):
 			var ability: AbilityDef = Content.abilities[id]
 			if not ability.movement:
-				# Farther than the one blade there is; the reach of a blow round the hero (overrun) is its radius.
-				_check("%s: %s is no melee weapon" % [def.id, id], ability.reach > (Content.abilities.knife_combo as AbilityDef).reach, true)
+				# The reach of a blow round the hero (overrun) is its radius, 5 m; no blade gets that far.
+				_check("%s: %s is no melee weapon" % [def.id, id], ability.reach >= 5.0, true)
 			if ability.weapon:
 				held[ability.weapon.kind] = true
 				var text := Describe.ability(ability, 1)
