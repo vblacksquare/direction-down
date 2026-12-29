@@ -1,8 +1,9 @@
 """Animations of the Pillar (hollow_pillar.py), baked by vat.bake_bones.
 
-Until the last third of its health its left hand is up under the brim, holding the slab it tore off the ceiling, and it
-walks and strikes with the right one (idle, walk). Then it lets go and fights with both (idle@3, walk@3). Everything
-about it is heavy: it sinks before it lifts, holds at the top, comes down fast and settles.
+Its left hand is up under the brim, holding the slab it tore off the ceiling, and it walks and strikes with the right
+one (idle, walk). While it lets go of the vault it fights with both (idle@3, walk@3: the game shows these in their place
+for as long as the vault sinks). Everything about it is heavy: it sinks before it lifts, holds at the top, comes down
+fast and settles. Its legs go on stepping as it throws rock, for it walks meanwhile.
 
 Blender space: front +Y, up +Z. A positive turn about X lifts what points forwards.
 """
@@ -162,6 +163,27 @@ def animate(obj, out_dir):
     throw = [(0.0, one), (0.3, held({"bob": -0.3, "twist": 0.1})), (0.8, reach_back), (1.0, cocked), (1.2, flung)]
     hurl_again = [(0.0, flung), (0.22, reach_back), (0.42, cocked), (0.6, flung)]
     throw_end = [(0.0, flung), (0.35, held({"pitch": -0.12, "bob": -0.3, "hz_r": 1.4, "hy_r": 1.6})), (0.9, one)]
+    # Half its walking pace, under whatever the arm does: a leg cycle of 1.2 s, so that the throw and its loop join.
+    pace, step_duty, step_stride = 1.2, 0.65, 0.6
+
+    def stepping(pose, amount):
+        """`pose(t)` with the legs stepping on the spot, `amount(t)` of the full step."""
+        def out(t):
+            own = dict(pose(t))
+            for side, _s in SIDES:
+                y, z = step((t / pace + LEG_PHASE[side]) % 1.0, step_stride, step_duty, 0.45)
+                own["fy_" + side] = own.get("fy_" + side, 0.0) + y * amount(t)
+                own["fz_" + side] = own.get("fz_" + side, 0.0) + z * amount(t)
+            own["sway"] = own.get("sway", 0.0) - 0.12 * amount(t) * math.sin(math.tau * t / pace)
+            return own
+
+        return out
+
+    def throwing(keys):
+        """The three clips of a throw made from its keys: [windup, loop of two throws, end]."""
+        first, again, last = keyed(keys[0]), keyed(keys[1]), keyed(keys[2])
+        return (stepping(first, lambda t: min(t / 0.3, 1.0)), stepping(lambda t: again(t % 0.6), lambda t: 1.0),
+                stepping(last, lambda t: max(1.0 - t / 0.6, 0.0)))
     # The same with both hands its own: the left one stays on the floor and bears it.
     def freed(keys):
         out = []
@@ -173,14 +195,39 @@ def animate(obj, out_dir):
             out.append((t, own))
         return out
 
-    # Both fists thrown up over it, and down: what is left of the ceiling comes with them.
-    flail = {"bob": 0.8, "pitch": 0.36, "nod": 0.24, "gape": 0.8, "hz_r": 7.4, "hz_l": 7.4, "hx_r": 1.4, "hx_l": 1.4,
+    # It takes its hand from the slab, throws both fists up and brings them down on the floor: they are its own now.
+    flail = {"bob": 0.6, "pitch": 0.3, "nod": 0.2, "gape": 0.8, "hz_r": 5.6, "hz_l": 7.4, "hx_r": 1.6, "hx_l": 1.6,
              "curl_r": 1.0, "curl_l": 1.0, "tall": 0.05}
-    stomp = {"bob": -1.1, "pitch": -0.2, "nod": -0.1, "gape": 0.3, "hx_r": 1.0, "hx_l": 1.0, "hy_r": 0.6,
-             "hy_l": 0.6, "wide": 0.04, "tall": -0.04}
-    collapse = [(0.0, rest), (0.5, {"bob": -0.7, "pitch": -0.16, "gape": 0.1}), (1.4, flail),
-                (1.62, _mix(flail, {"bob": 1.0, "pitch": 0.42}, 0.8)), (1.8, stomp), (2.25, _mix(stomp, rest, 0.1)),
-                (2.8, rest)]
+    stomp = {"bob": -1.2, "pitch": -0.24, "nod": -0.1, "gape": 0.4, "hx_r": 1.1, "hx_l": 1.1, "hy_r": 0.7,
+             "hy_l": 0.7, "wide": 0.05, "tall": -0.04}
+    loose = {"bob": -0.2, "pitch": -0.07, "gape": 0.2}
+    letgo = [(0.0, one), (0.45, held({"bob": -0.6, "pitch": -0.14})), (1.1, flail),
+             (1.3, _mix(flail, {"bob": 0.9, "pitch": 0.4}, 0.8)), (1.5, stomp), (1.75, _mix(stomp, loose, 0.15)),
+             (2.2, loose)]
+    # It reaches up and takes the vault on its back again, and its knees give under the weight.
+    under = held({"bob": -0.2, "pitch": 0.08, "nod": 0.1, "gape": 0.55})
+    landed = held({"bob": -1.4, "pitch": -0.24, "nod": -0.3, "gape": 0.1, "tall": -0.05, "wide": 0.03})
+    catch = [(0.0, loose), (0.6, under), (0.75, landed), (1.4, held({"bob": -0.6, "pitch": -0.1})), (2.0, one)]
+    # ... the same when it was made to: down to its knees, and it stays there heaving.
+    knelt = held({"bob": -2.1, "pitch": -0.28, "nod": -0.46, "gape": -0.1, "hz_r": -0.15, "hx_r": 1.5, "hy_r": 0.6,
+                  "fx_l": 0.5, "fx_r": 0.5, "wide": 0.05, "tall": -0.07})
+    heaves = held({"bob": -1.8, "pitch": -0.2, "nod": -0.3, "gape": 0.6, "hz_r": -0.15, "hx_r": 1.5, "hy_r": 0.6,
+                   "fx_l": 0.5, "fx_r": 0.5})
+    caught = [(0.0, loose), (0.6, under), (0.8, knelt), (1.35, heaves), (1.9, knelt), (2.45, heaves),
+              (3.2, one)]
+    # Both hands up to meet what comes down.
+    raised = {"hz_r": 8.4, "hz_l": 8.8, "hx_r": 0.5, "hx_l": 0.3, "hy_r": -0.5, "hy_l": -0.7, "curl_r": 1.0,
+              "curl_l": 0.4, "roll_l": 1.8, "bob": 0.2, "pitch": 0.2, "nod": 0.24, "gape": 0.45}
+    brace = [(0.0, loose), (0.6, {"bob": -0.9, "pitch": -0.18, "gape": 0.2}), (1.4, raised),
+             (2.4, _mix(raised, {"bob": -0.7, "gape": 0.7}, 0.85)), (2.6, raised)]
+    # A stone in its throat: it gags, doubles over and heaves.
+    gagging = held({"pitch": 0.26, "nod": 0.36, "gape": 0.9, "hz_r": 3.2, "hx_r": 0.9, "curl_r": 1.0, "bob": 0.2,
+                    "lunge": -0.3})
+    doubled = held({"bob": -1.5, "pitch": -0.36, "nod": -0.3, "gape": 0.75, "lunge": 0.8, "hz_r": -0.1, "hy_r": 0.8})
+    shut = held({"bob": -0.9, "pitch": -0.18, "nod": -0.1, "gape": -0.4, "lunge": 0.4})
+    choke = [(0.0, held({"bob": -0.55, "nod": 0.3, "gape": 0.8, "wide": 0.06})),
+             (0.3, held({"bob": -0.8, "pitch": -0.26, "gape": -0.4, "lunge": 1.0})), (0.75, gagging), (1.15, doubled),
+             (1.55, shut), (1.95, doubled), (2.45, held({"bob": -0.6, "pitch": -0.1, "gape": 0.2})), (3.0, one)]
     # It rears and drives the slab up into what is left of the ceiling, and shakes it.
     up = held({"bob": 0.7, "pitch": 0.34, "nod": 0.22, "gape": 0.7, "hz_r": 6.2, "hy_r": 0.4, "hx_r": 0.5,
                "curl_r": 1.2, "tall": 0.05, "wide": -0.02})
@@ -219,7 +266,7 @@ def animate(obj, out_dir):
                            "curl_r": 0.7, "tall": 0.04})),
                (3.8, held(reared)), (4.6, one)]
     # The hand that held the slab gives way; it goes to its knees, and the ceiling it carried comes down on it.
-    death = [(0.0, rest),
+    death = [(0.0, one),
              (0.5, {"bob": 0.3, "pitch": 0.22, "nod": 0.2, "gape": 0.7, "hz_r": 2.2, "hz_l": 5.0, "hx_l": 0.6,
                     "roll_l": 1.2}),
              (1.3, {"bob": -0.6, "pitch": 0.0, "roll": 0.1, "tilt": 0.14, "gape": 0.3, "hz_l": 6.2, "hx_l": 0.3,
@@ -245,23 +292,31 @@ def animate(obj, out_dir):
     def socket(name, time, point):
         return vat.Socket(name, name, time, lambda: Vector(point))
 
+    held_throw = throwing((throw, hurl_again, throw_end))
+    free_throw = throwing((freed(throw), freed(hurl_again), freed(throw_end)))
+
     vat.bake_bones(obj, armature, [
         clip("idle", idle_long, idle, loop=True, fps=6.0),
         clip("idle@3", idle_long, idle_free, loop=True, fps=8.0),
         clip("walk", cycle, walk, loop=True, speed=speed, fps=14.0),
         clip("walk@3", cycle, lambda t: gait(t, "lr"), loop=True, speed=speed, fps=14.0),
         clip("slam", 2.5, keyed(slam)),
-        clip("throw", 1.2, keyed(throw)),
-        clip("throw_loop", 0.6, keyed(hurl_again), loop=True, fps=16.0),
-        clip("throw_end", 0.9, keyed(throw_end)),
+        clip("throw", 1.2, held_throw[0]),
+        clip("throw_loop", 1.2, held_throw[1], loop=True, fps=16.0),
+        clip("throw_end", 0.9, held_throw[2]),
         clip("shake", 2.8, keyed(shake, shake=(1.5, 0.8, 0.3))),
         clip("inhale", 3.6, keyed(inhale, shake=(1.3, 1.1, 0.07))),
         clip("smash", 2.8, keyed(smash)),
-        clip("throw_free", 1.2, keyed(freed(throw))),
-        clip("throw_free_loop", 0.6, keyed(freed(hurl_again)), loop=True, fps=16.0),
-        clip("throw_free_end", 0.9, keyed(freed(throw_end))),
+        clip("throw_free", 1.2, free_throw[0]),
+        clip("throw_free_loop", 1.2, free_throw[1], loop=True, fps=16.0),
+        clip("throw_free_end", 0.9, free_throw[2]),
         clip("inhale_free", 3.6, keyed(freed(inhale), shake=(1.3, 1.1, 0.07))),
-        clip("collapse", 2.8, keyed(collapse, shake=(1.8, 0.6, 0.2))),
+        clip("letgo", 2.2, keyed(letgo, shake=(0.5, 0.7, 0.12))),
+        clip("catch", 2.0, keyed(catch, shake=(0.75, 0.8, 0.16))),
+        clip("caught", 3.2, keyed(caught, shake=(0.8, 1.8, 0.16))),
+        clip("brace", 2.6, keyed(brace, shake=(1.5, 1.1, 0.14))),
+        clip("choke", 3.0, keyed(choke, shake=(0.6, 1.8, 0.22))),
+        clip("choke_free", 3.0, keyed(freed(choke), shake=(0.6, 1.8, 0.22))),
         clip("roar", 2.4, keyed(roar, shake=(0.7, 1.1, 0.14))),
         clip("arrival", 4.6, keyed(arrival, shake=(0.2, 2.2, 0.16))),
         clip("death", 4.6, keyed(death, shake=(0.5, 1.6, 0.2))),
@@ -273,7 +328,12 @@ def animate(obj, out_dir):
         socket("smash", 1.6, (0.0, 4.6, 0.2)),
         socket("throw_free", 1.2, (2.6, 3.6, 7.5)),
         socket("inhale_free", 2.6, (0.0, 3.6, 5.5)),
-        socket("collapse", 1.8, (0.0, 3.0, 0.5)),
+        socket("letgo", 1.5, (0.0, 4.6, 0.2)),
+        socket("catch", 0.6, (0.0, 0.0, 12.0)),
+        socket("caught", 0.6, (0.0, 0.0, 12.0)),
+        socket("brace", 2.4, (0.0, 0.0, 12.0)),
+        socket("choke", 0.5, (0.0, 3.6, 5.5)),
+        socket("choke_free", 0.5, (0.0, 3.6, 5.5)),
         socket("arrival", 3.0, (0.0, 2.6, 6.0)),
     ])
     _alias(obj.name, out_dir, "attack", "slam")

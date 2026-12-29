@@ -17,8 +17,9 @@ func _ready() -> void:
 	var dear: Array[EnemyDef] = []
 	var on_foot: Array[EnemyDef] = []
 	for def: EnemyDef in Content.enemies.values():
-		# Bosses are not bought, and the heart of a camp stands where it is.
-		if not def.boss.is_empty() or def.speed <= 0.0:
+		# Bosses are not bought, nor is what only they call (no cost and no weight), and the heart of a camp stands
+		# where it is.
+		if not def.boss.is_empty() or def.speed <= 0.0 or (def.cost <= 0.0 and def.weight <= 0.0):
 			continue
 		if def.fly_height > 0.0 or def.projectile != "" or def.id in BY_MIND:
 			dear.append(def)

@@ -5,11 +5,11 @@ extends Node
 ## leaves the shards is boss_fights.gd's. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/dead_star.gd
-##   [--hero=navij|ruda|hex] [--only=id,id]
+##   [--hero=navij|ruda|hex|toll] [--only=id,id]
 
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
-const HEROES := ["navij", "ruda", "hex"]
+const HEROES := ["navij", "ruda", "hex", "toll"]
 const EACH := 5
 ## Copies no player will ever have: every number with an end has to have reached it.
 const FAR := 200
@@ -79,7 +79,7 @@ func _roots() -> Array[String]:
 
 
 static func _hero_of(root: String) -> String:
-	return "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root in ["surface_grip", "hot_swap"] else "navij")
+	return "toll" if root.begins_with("toll") else "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root in ["surface_grip", "hot_swap"] else "navij")
 
 
 # --- What there is ---------------------------------------------------------------
@@ -88,7 +88,7 @@ func _check_definitions() -> void:
 	_check("the base game has no problems", Mods.problems, [])
 	var roots := _roots()
 	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
-	_check("... 23 of them", roots.size(), 23)
+	_check("... 28 of them", roots.size(), 28)
 	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
 	for root in roots:
 		var own: ItemDef = Content.items[root]
@@ -108,7 +108,7 @@ func _check_definitions() -> void:
 				var one := def.value(name, 1)
 				var some := def.value(name, 9)
 				better += int(not is_equal_approx(one, some))
-				if name in ["cooldown", "reload", "delay", "mana_cost"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+				if name in ["cooldown", "reload", "delay", "mana_cost", "rest"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
 					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
 				else:
 					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)
@@ -121,7 +121,7 @@ func _check_definitions() -> void:
 
 ## Those that say themselves what they give up; the others that work by themselves name a price.
 const PAID := ["tide_blood", "lev_ground", "grip_heavy", "field_mire", "field_close", "def_brittle", "def_link", "def_boil", "def_rage",
-	"def_pull"]
+	"def_pull", "debt_eye"]
 
 
 func _check_prices() -> void:
@@ -164,7 +164,7 @@ func _check_words() -> void:
 
 # --- What a shard does -------------------------------------------------------------
 
-## The way of a shard to its owner: owed at the boss's death, had once the planet is left, three abilities offered.
+## The way of a shard to its owner: owed at the boss's death, had once the planet is left, three variations offered.
 func _check_aboard() -> void:
 	var a := _player("navij")
 	var gone := _player("hex")
@@ -188,8 +188,11 @@ func _check_aboard() -> void:
 		[1, 1, {}])
 	var offer := a.star_offer.duplicate()
 	var open := Variations.open_to(a)
-	_check("three of his own abilities are offered, all different", [offer.size(), offer.all(func(id: String) -> bool:
-		return id in open), offer[0] != offer[1] and offer[1] != offer[2] and offer[0] != offer[2]], [3, true, true])
+	var roots := offer.map(func(id: String) -> String: return Content.root_of(id))
+	_check("three variations are offered, none of them his", [offer.size(), offer.all(func(id: String) -> bool:
+		return Content.root_of(id) != id and not a.items.has(id))], [3, true])
+	_check("... of three abilities he has", [roots.all(func(id: String) -> bool: return id in open),
+		roots[0] != roots[1] and roots[1] != roots[2] and roots[0] != roots[2]], [true, true])
 	_world.variations.refresh(a)
 	_check("... and stay the same until he has chosen", a.star_offer, offer)
 	var back := _player("navij")
@@ -198,18 +201,36 @@ func _check_aboard() -> void:
 	var r := RunSave.Reader.new()
 	var read := RunSave._player(r, JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state()))))
 	_check("a saved run keeps them", [r.ok, Array(read.star_offer), read.owed], [true, Array(offer), {}])
-	var other: String = open.filter(func(id: String) -> bool: return id not in offer)[0]
-	_check("one not offered is not to be had", [_world.variations.change(a, other), a.items.get("dead_star_shard")], ["", 1])
+	var other: String = Content.variations(roots[0]).filter(func(id: String) -> bool: return id not in offer)[0]
+	_check("one not offered is not to be had, nor an ability itself", [_world.variations.change(a, other),
+		_world.variations.change(a, roots[0]), a.items.get("dead_star_shard")], ["", "", 1])
+	var old: Dictionary = JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state())))
+	old.items.erase("dead_star_shard")
+	old.star_offer = []
+	old["star_change"] = ["spear", "spear_rain"]
+	_check("a save in which a shard had made something not yet taken gives the shard back",
+		RunSave._player(RunSave.Reader.new(), old).items.get("dead_star_shard"), 1)
+	old = JSON.parse_string(JSON.stringify(RunKeeper.player_entry(a.save_state())))
+	old.star_offer = ["spear", "ghost_hand", "skill_jump"]
+	var late := _player("navij")
+	late.star_offer.assign(RunSave._player(RunSave.Reader.new(), old).star_offer)
+	_world.give_item(late, "dead_star_shard", 1)
+	_check("... and abilities offered in an old save make room for variations", [late.star_offer.size(),
+		late.star_offer.all(func(id: String) -> bool: return Content.root_of(id) != id)], [3, true])
 	_world.variations.owe({"dead_star_shard": 1})
 	_world.stages.info = info.merged({"stage": int(info.get("stage", 0)) + 2}, true)
 	_world.variations.deliver_due()
 	_check("another boss, another shard; the offer waits", [a.items.get("dead_star_shard"), a.star_offer], [2, offer])
 	var became := _world.variations.change(a, offer[1])
-	_check("the next shard waits until he has decided", [a.star_offer.size(), a.star_change], [0, [offer[1], became]])
-	_world.variations.settle(a, true)
-	_check("the chosen one changes", [became != "", a.items.has(offer[1]), a.items.get("dead_star_shard")], [true, false, 1])
-	_check("... and the next shard offers three anew", [a.star_offer.size(), a.star_offer.all(func(id: String) -> bool:
-		return a.items.has(id))], [3, true])
+	_check("the chosen one stands in for its ability, the others are as they were", [became, a.items.has(became),
+		roots.map(func(id: String) -> bool: return a.items.has(id)), a.items.get("dead_star_shard")],
+		[offer[1], true, [true, false, true], 1])
+	_check("... and the next shard offers three he has not", [a.star_offer.size(), a.star_offer.any(func(id: String) -> bool:
+		return a.items.has(id))], [3, false])
+	var kept_offer := a.star_offer.duplicate()
+	_world.variations.vary(a, a.variation_of(Content.root_of(kept_offer[0])), kept_offer[0])
+	_check("one he has got another way makes room for another, the rest stay", [a.star_offer.size(),
+		a.star_offer.slice(0, 2), kept_offer[0] in a.star_offer], [3, kept_offer.slice(1), false])
 	for id: String in Variations.open_to(a).slice(2):
 		_world.take_item(a, id, int(a.items[id]))
 	_check("with two abilities two are offered", a.star_offer.size(), 2)
@@ -238,26 +259,20 @@ func _check_change() -> void:
 	_check("a shard opens every ability he has, the passives and the ultimate too", Variations.open_to(p).size(), 9)
 	_check("... but nothing he has not", _world.variations.change(p, "ruda_fire"), "")
 	var order := p.ability_state.keys()
-	p.star_offer.assign(["spear", "ghost_hand", "ghost_grasp"])
-	var became := _world.variations.change(p, "spear")
-	_check("the shard shows what it would be", [p.star_change, p.items.has("spear"), p.items.get("dead_star_shard")], [["spear", became], true, 1])
-	_check("... and nothing else is given meanwhile", [_world.variations.change(p, "spear"), _world.variations.refuse(p)], ["", false])
-	var saved := p.save_state()
-	_check("... it is kept with him", saved.star_change, ["spear", became])
-	_check("he takes it", _world.variations.settle(p, true), true)
-	_check("... once", _world.variations.settle(p, true), false)
-	_check("the spear is another one now: %s" % became, [became != "" and became != "spear", Content.root_of(became), p.items.has("spear")], [true, "spear", false])
+	p.star_offer.assign(["spear_rain", "hand_mine", _of("ghost_grasp")])
+	var became := _world.variations.change(p, "spear_rain")
+	_check("he takes the spear offered", [became, p.items.has("spear")], ["spear_rain", false])
+	_check("... once", _world.variations.change(p, "spear_rain"), "")
 	_check("... of the same level", p.items.get(became), 4)
 	_check("... in the same place", p.ability_state.keys().find(became), order.find("spear_throw"))
 	_check("... for one shard", p.items.get("dead_star_shard"), 1)
 	_check("... and he knows whose it is", p.variation_of("spear"), became)
 	_check("the clients are told", _events("varied").back(), [p.peer_id, became])
-	p.star_offer.assign([became])
-	var again := _world.variations.change(p, became)
-	_check("a second shard makes yet another", again not in ["", became], true)
-	_world.variations.settle(p, false)
-	_check("... which he leaves: all is as it was", [p.items.get(became), p.items.has(again), p.star_change], [4, false, []])
-	_check("... and is gone", p.items.has("dead_star_shard"), false)
+	var again := _of("spear", became)
+	p.star_offer.assign([again])
+	_check("a second shard makes yet another, of the same level", [_world.variations.change(p, again), p.items.get(again),
+		p.items.has(became)], [again, 4, false])
+	_check("... and is gone", [p.items.has("dead_star_shard"), p.star_offer.size()], [false, 0])
 	_world.give_item(p, "dead_star_shard", 1)
 	var held := p.items.duplicate()
 	held.erase("dead_star_shard")
@@ -273,10 +288,18 @@ func _check_change() -> void:
 	var veto := func(ctx: Dictionary) -> void: ctx.cancel = true
 	Hooks.on("ability.vary", veto)
 	_check("a mod can hold it back", _world.variations.vary(p, "ghost_hand"), "")
+	_world.give_item(p, "dead_star_shard", 1)
+	_check("... and then a shard has nothing to offer", p.star_offer.size(), 0)
+	_world.take_item(p, "dead_star_shard")
 	Hooks.off("ability.vary", veto)
 	_check("... and one can be asked for by name", _world.variations.vary(p, "ghost_hand", "hand_mine"), "hand_mine")
 	var ruda := _player("ruda")
 	_check("Ruda has no use for another jump", "skill_jump" in Variations.open_to(ruda), false)
+
+
+## A variation of this ability other than `but`.
+func _of(root: String, but: String = "") -> String:
+	return Content.variations(root).filter(func(id: String) -> bool: return id != but)[0]
 
 
 ## The items keep their order, so the HUD and the keys do.
@@ -307,7 +330,7 @@ func _check_reserve() -> void:
 func _check_told(id: String) -> void:
 	var def: ItemDef = Content.items[id]
 	var told := {}
-	for name: String in ["damage", "blast", "shot"]:
+	for name: String in ["damage", "blast", "shot", "wide_damage"]:
 		if def.values.has(name):
 			told[name] = def.value(name, 2)
 	if told.is_empty() and def.values.has("share"):
@@ -318,6 +341,7 @@ func _check_told(id: String) -> void:
 			var times := amount / v
 			# "The longer the fall, the harder."
 			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, _share(id)) \
+				or id == "debt_eye" and times < 1.0 \
 				or id == "jump_slam" and times > 1.0 and times <= SLAM_MOST)
 		if not known and amount not in wrong:
 			wrong.append(amount)
@@ -343,6 +367,8 @@ func _share(id: String) -> float:
 			return 1.0 + def.value("share", 2) / 100.0
 		"guns_drone":  # a drone's shot goes through, as the guns' own do
 			return def.value("through", 2) / 100.0
+		"blade_echo":  # the ghost he leaves behind strikes for a part of his blow
+			return def.value("share", 2) / 100.0
 	return float(SHARES.get(id, 1.0))
 
 
@@ -451,10 +477,15 @@ func _try(root: String, id: String) -> void:
 		allies += int(_world.enemies.alive[i] == 1 and _world.enemies.sides.is_ally(i))
 	var seen := _world.events.size()
 	var all: float = crowd.reduce(func(sum: float, e: int) -> float: return sum + _lost(e), 0.0)
-	if id != root:  # the dash he was born with carries him and no more
+	if id == root or id in DUELS:  # the dash he was born with carries him and no more
+		pass
+	else:
 		_quiet("%s: does something" % id, best.lost > 0.0 or best.turned > 0 or allies > 0 or best.shielded > 0.0 or best.unseen, true)
 		_quiet("%s: is seen" % id, seen > 0, true)
 		_check_told(id)
+		_draw(id)
+	if id in DUELS:  # what they are for comes with the win: toll_star.gd
+		_quiet("%s: binds the strongest" % id, _events("vfx").any(func(v: Array) -> bool: return v[0] == "toll_grave"), true)
 		_draw(id)
 	print("       %-18s hurt %6.0f, all %6.0f  control %d  allies %d  barrier %3.0f  unseen %s  events %d" % [id, best.lost, all, best.control,
 		maxi(allies, best.turned), best.shielded, best.unseen, seen])
@@ -491,7 +522,10 @@ const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_s
 	"lev_storm", "lev_ground", "lev_wings", "lev_anchor", "def_brittle", "def_link", "def_boil", "def_rage", "def_pull", "hoard_life",
 	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "field_return", "field_mire",
 	"field_tithe", "field_limit", "field_close", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
-	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse"]
+	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse", "run_reap", "run_bell", "run_shroud",
+	"run_ambush", "run_rest", "debt_eye", "debt_pledge", "debt_respite", "debt_collector", "debt_anger"]
+## Those that do no more than the duel itself until it is won.
+const DUELS := ["duel_tourney", "duel_vassal"]
 
 
 func _strike(p: Player, e: int, amount := 20.0, type := "pure", tags: Dictionary = {}, proc := 1.0) -> Dictionary:
@@ -1076,6 +1110,108 @@ func _check_movement() -> void:
 		_quiet("%s: carries about as far as it says (%.1f of %.1f)" % [id, gone, ability.upgrade("distance", 1)],
 			absf(gone - ability.upgrade("distance", 1)) < 0.3 * ability.upgrade("distance", 1) + 0.8, true)
 		_away()
+
+
+## Toll at a run until he is a ghost, and on for so long.
+func _haunt(p: Player, seconds: float) -> void:
+	for i in roundi((2.3 + seconds) / DT):
+		_step(p, [], Vector2(0.0, -1.0), NetConst.BTN_SPRINT)
+
+
+func _try_run_reap(p: Player) -> bool:
+	_haunt(p, 0.0)
+	var e := _enemy(p, 3.0)
+	_haunt(p, -1.0)
+	return _lost(e) >= 25.0
+
+
+func _try_run_bell(p: Player) -> bool:
+	_haunt(p, 0.0)
+	var e := _enemy(p, 3.0)
+	_run(p, 0.4)
+	return _lost(e) >= 35.0 and _marks(e, "stun") > 0
+
+
+func _try_run_shroud(p: Player) -> bool:
+	var before := float(p.stats.move_speed_pct)
+	_haunt(p, 0.5)
+	var on := _hidden(p) and float(p.stats.move_speed_pct) >= before + 40.0
+	_run(p, 0.4)
+	return on and not _hidden(p) and is_equal_approx(float(p.stats.move_speed_pct), before)
+
+
+func _try_run_ambush(p: Player) -> bool:
+	_haunt(p, 0.0)
+	var e := _enemy(p, 3.0)
+	var other := _enemy(p, 3.0, 1.5)
+	_run(p, 0.8, ["toll_blade"])
+	_dealt.clear()
+	var first := _lost(e)
+	_run(p, 2.0, ["toll_blade"])
+	return first > 150.0 and is_equal_approx(first, minf(first, _lost(other))) and _lost(e) - first < 150.0
+
+
+func _try_run_rest(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	p.hp = 20.0
+	_haunt(p, 1.5)
+	return p.hp > 30.0
+
+
+## Hurts Toll and lets him strike once at whoever is before him.
+func _owed(p: Player, e: int, amount := 30.0) -> void:
+	Combat.deal(_world, {"kind": "enemy", "id": e}, _ref(p), amount, "pure", 1.0, {})
+
+
+func _try_debt_eye(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e)
+	var health := p.hp
+	_run(p, 0.6, ["toll_blade"])
+	return absf(_lost(e) - 48.0 - (Content.items.debt_eye as ItemDef).value("damage", 2)) < 0.1 and p.hp < health + 1.0
+
+
+func _try_debt_pledge(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e)
+	var health := p.hp
+	_run(p, 0.6, ["toll_blade"])
+	return p.hp > health + 5.0 and Barriers.amount(_world, _ref(p), "any") > 5.0
+
+
+func _try_debt_respite(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 500.0)
+	var left := p.hp
+	_run(p, 0.1)
+	_owed(p, e, 500.0)
+	var spared := p.alive and is_equal_approx(p.hp, left) and left < float(p.stats.max_health) * 0.3
+	_run(p, 2.5)
+	_owed(p, e, 500.0)
+	return spared and not p.alive
+
+
+func _try_debt_collector(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 60.0)
+	var health := p.hp
+	_strike(p, e, HP * 2.0)
+	_run(p, 0.1)
+	return p.hp > health + 25.0 and not p.effects.has(Effects.index_of("toll_debt"))
+
+
+func _try_debt_anger(p: Player) -> bool:
+	var before := float(p.stats.attack_speed_pct)
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 60.0)
+	_run(p, 0.5)
+	var angry := float(p.stats.attack_speed_pct)
+	_run(p, 3.5)
+	return angry >= before + 50.0 and is_equal_approx(float(p.stats.attack_speed_pct), before)
 
 
 # --- Helpers -----------------------------------------------------------------------

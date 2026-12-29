@@ -40,8 +40,10 @@ var world: World
 var carriers: Dictionary = {}
 ## Attacks under way: {"def", "slot" (-1: nobody's), "gen", "time": seconds to the strike, "left": seconds a
 ## beam still burns, "telegraph", "hits": {peer: seconds}, "shoved": {slot: true} by a wave, "flown": the attack is the
-## enemy in "slot" itself, flying}
+## enemy in "slot" itself, flying, "struck": the blow has landed}
 var casts: Array[Dictionary] = []
+## Those who walk on while they attack (EnemyAttackDef.moves): slot -> [gen, seconds left, share of their speed].
+var _striding: Dictionary = {}
 ## What bosses choose by.
 var boss_mind: BossMind
 var _next_id := 0
@@ -133,6 +135,25 @@ func attacks_of(slot: int) -> Array[String]:
 func clear() -> void:
 	end_casts()
 	carriers.clear()
+	_striding.clear()
+
+
+## Whether enemy `slot` is in an attack it walks on in.
+func is_striding(slot: int) -> bool:
+	return _striding.has(slot) and _striding[slot][0] == world.enemies.gen[slot]
+
+
+## The share of its speed enemy `slot` has while it attacks; 1 when it is in no such attack.
+func stride(slot: int) -> float:
+	return _striding[slot][2] if is_striding(slot) else 1.0
+
+
+func _step_striding(dt: float) -> void:
+	var e := world.enemies
+	for slot: int in _striding.keys():
+		_striding[slot][1] -= dt * e.time_of(slot)
+		if _striding[slot][1] <= 0.0 or e.alive[slot] == 0 or not is_striding(slot):
+			_striding.erase(slot)
 
 
 ## The size of the target standing at `feet`.
@@ -145,7 +166,7 @@ func _size_at(feet: Vector3, targets: Array) -> float:
 
 ## Calls off the attacks under way; the enemies keep theirs for later.
 func end_casts() -> void:
-	_end(casts.map(func(c: Dictionary) -> int: return c.telegraph.id))
+	_end(casts)
 	for c in casts:
 		_let_go(c)
 	casts.clear()
@@ -153,18 +174,20 @@ func end_casts() -> void:
 
 ## Calls off the attacks of the enemy in `slot`, or with `id` >= 0 the one telegraph of that id.
 func end_casts_of(slot: int, id: int = -1) -> void:
-	var ids: Array = []
+	var over: Array = []
 	for i in range(casts.size() - 1, -1, -1):
 		var c := casts[i]
 		if (c.telegraph.id == id) if id >= 0 else c.slot == slot:
-			ids.append(c.telegraph.id)
+			over.append(c)
 			casts.remove_at(i)
 			_let_go(c)
-	_end(ids)
+	_end(over)
 
 
 func step(dt: float) -> void:
 	_step_casts(dt)
+	if not _striding.is_empty():
+		_step_striding(dt)
 	var targets := world.alive_player_targets()
 	var e := world.enemies
 	for slot: int in carriers.keys():
@@ -394,7 +417,10 @@ func _begin(def: EnemyAttackDef, slot: int, t: Dictionary, flown: bool = false) 
 			c.busy = busy
 			c.wait = busy + Dials.of("enemy_attack_pause")
 		# One thrown is in the air until it lands: that time does not count for it.
-		e.rooted[slot] = def.recover if flown else busy
+		if def.moves > 0.0 and not flown:
+			_striding[slot] = [gen, busy, def.moves]
+		else:
+			e.rooted[slot] = def.recover if flown else busy
 		e.strike_wait[slot] = -1.0
 		e.attack_cd[slot] = maxf(e.attack_cd[slot], busy)
 		if not flown:
@@ -404,7 +430,7 @@ func _begin(def: EnemyAttackDef, slot: int, t: Dictionary, flown: bool = false) 
 			# Clients play the attack animation.
 			e.attack_count[slot] = (e.attack_count[slot] + 1) % 256
 	casts.append({"def": def, "slot": slot, "gen": gen, "time": float(t.windup), "left": float(t.active),
-		"telegraph": t, "hits": {}, "shoved": {}, "flown": flown, "thrown": 0})
+		"telegraph": t, "hits": {}, "shoved": {}, "flown": flown, "thrown": 0, "struck": false})
 	for rp: int in world.ready_peers:
 		if world._reachable(rp):
 			world._s_telegraph.rpc_id(rp, t)
@@ -442,12 +468,12 @@ func _step_casts(dt: float) -> void:
 		var c: Dictionary = casts[i]
 		var e := world.enemies
 		if c.slot >= 0 and (e.alive[c.slot] == 0 or e.gen[c.slot] != c.gen):
-			done.append(c.telegraph.id)
+			done.append(c)
 			casts.remove_at(i)
 			_let_go(c)
 			continue
 		if c.flown and e.tossed[c.slot] != EnemyWorld.THROWN and c.time > dt * 2.0:
-			done.append(c.telegraph.id)  # caught in the air
+			done.append(c)  # caught in the air
 			casts.remove_at(i)
 			continue
 		var finished := false
@@ -476,7 +502,7 @@ func _step_casts(dt: float) -> void:
 		if i >= casts.size() or casts[i] != c:
 			return
 		if finished:
-			done.append(c.telegraph.id)
+			done.append(c)
 			casts.remove_at(i)
 			_let_go(c)
 		else:
@@ -484,12 +510,17 @@ func _step_casts(dt: float) -> void:
 	_end(done)
 
 
-func _end(ids: Array) -> void:
-	if ids.is_empty():
+## Tells the clients that these casts are over, and which of them had landed their blow: a client whose own clock has
+## not got there yet shows it then. One called off shows none.
+func _end(over: Array) -> void:
+	if over.is_empty():
 		return
+	var ids := over.map(func(c: Dictionary) -> int: return c.telegraph.id)
+	var struck := over.filter(func(c: Dictionary) -> bool: return c.struck).map(
+		func(c: Dictionary) -> int: return c.telegraph.id)
 	for rp: int in world.ready_peers:
 		if world._reachable(rp):
-			world._s_telegraph_end.rpc_id(rp, ids)
+			world._s_telegraph_end.rpc_id(rp, ids, struck)
 
 
 ## Whether an attack goes on after its blow because its shape, a mod's, says so (AttackShapeDef.hold).
@@ -508,6 +539,8 @@ func _hold(c: Dictionary, dt: float) -> void:
 			var e := world.enemies
 			var rest: float = c.def.recover
 			e.rooted[c.slot] = minf(e.rooted[c.slot], rest)
+			if is_striding(c.slot):
+				_striding[c.slot][1] = minf(_striding[c.slot][1], rest)
 			e.attack_cd[c.slot] = minf(e.attack_cd[c.slot], rest)
 			if carriers.has(c.slot):
 				carriers[c.slot].busy = minf(carriers[c.slot].busy, rest)
@@ -530,6 +563,7 @@ func _strike(c: Dictionary) -> bool:
 	Hooks.emit("enemy.strike", ctx)
 	if ctx.cancel:
 		return false
+	c.struck = true  # set before anything below that may end the attack
 	match def.shape:
 		"beams":
 			return true
@@ -840,6 +874,9 @@ func _salvo(c: Dictionary, shots: int) -> void:
 	if shot == null:
 		return
 	var from: Vector3 = c.telegraph.muzzle
+	if def.moves > 0.0 and c.slot >= 0:
+		var e := world.enemies
+		from = e.pos[c.slot] + Basis(Vector3.UP, e.yaw[c.slot]) * def.muzzle * e.scale_of(c.slot)
 	var shooter := {"kind": "enemy", "id": c.slot} if c.slot >= 0 else {"kind": "none", "id": 0}
 	var fired := false
 	for target: Array in world.enemies.sides.aimed(c.slot, world.alive_player_targets()):

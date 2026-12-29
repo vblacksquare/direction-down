@@ -4,7 +4,7 @@
 	"bones": 13,
 	"ids_per_row": 13,
 	"table_rows": 744,
-	"frames": 1783,
+	"frames": 2556,
 	"data": "hollow_pillar.vat",
 	"bounds": {
 		"position": [
@@ -14,7 +14,7 @@
 		],
 		"size": [
 			15.5439,
-			27.6349,
+			27.5429,
 			13.9048
 		]
 	},
@@ -64,90 +64,125 @@
 		},
 		"throw_loop": {
 			"start": 590,
-			"frames": 36,
+			"frames": 72,
 			"fps": 60.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"throw_end": {
-			"start": 626,
+			"start": 662,
 			"frames": 28,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"shake": {
-			"start": 654,
+			"start": 690,
 			"frames": 169,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"inhale": {
-			"start": 823,
+			"start": 859,
 			"frames": 109,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"smash": {
-			"start": 932,
+			"start": 968,
 			"frames": 169,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"throw_free": {
-			"start": 1101,
+			"start": 1137,
 			"frames": 73,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"throw_free_loop": {
-			"start": 1174,
-			"frames": 36,
+			"start": 1210,
+			"frames": 72,
 			"fps": 60.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"throw_free_end": {
-			"start": 1210,
+			"start": 1282,
 			"frames": 28,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"inhale_free": {
-			"start": 1238,
+			"start": 1310,
 			"frames": 109,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
-		"collapse": {
-			"start": 1347,
-			"frames": 85,
-			"fps": 30.000000000000004,
+		"letgo": {
+			"start": 1419,
+			"frames": 133,
+			"fps": 59.99999999999999,
+			"loop": false,
+			"speed": 0.0
+		},
+		"catch": {
+			"start": 1552,
+			"frames": 121,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"caught": {
+			"start": 1673,
+			"frames": 193,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"brace": {
+			"start": 1866,
+			"frames": 157,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"choke": {
+			"start": 2023,
+			"frames": 91,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"choke_free": {
+			"start": 2114,
+			"frames": 91,
+			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roar": {
-			"start": 1432,
+			"start": 2205,
 			"frames": 73,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"arrival": {
-			"start": 1505,
+			"start": 2278,
 			"frames": 139,
 			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1644,
+			"start": 2417,
 			"frames": 139,
 			"fps": 30.000000000000004,
 			"loop": false,
@@ -225,13 +260,58 @@
 				-3.6
 			]
 		},
-		"collapse": {
-			"clip": "collapse",
-			"time": 1.8,
+		"letgo": {
+			"clip": "letgo",
+			"time": 1.5,
 			"position": [
 				0.0,
-				0.5,
-				-3.0
+				0.2,
+				-4.6
+			]
+		},
+		"catch": {
+			"clip": "catch",
+			"time": 0.6,
+			"position": [
+				0.0,
+				12.0,
+				-0.0
+			]
+		},
+		"caught": {
+			"clip": "caught",
+			"time": 0.6,
+			"position": [
+				0.0,
+				12.0,
+				-0.0
+			]
+		},
+		"brace": {
+			"clip": "brace",
+			"time": 2.4,
+			"position": [
+				0.0,
+				12.0,
+				-0.0
+			]
+		},
+		"choke": {
+			"clip": "choke",
+			"time": 0.5,
+			"position": [
+				0.0,
+				5.5,
+				-3.6
+			]
+		},
+		"choke_free": {
+			"clip": "choke_free",
+			"time": 0.5,
+			"position": [
+				0.0,
+				5.5,
+				-3.6
 			]
 		},
 		"arrival": {

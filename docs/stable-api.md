@@ -165,6 +165,9 @@ What `api.after` returns.
 | `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {} |
 | `func boss_state(fight: int = 0) -> Dictionary` | Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {} |
 | `func leave_mark(mark_id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0) -> bool` | Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground |
+| `func vary_enemy_clip(slot: int, suffix: String) -> void` | Client, since 1.34: the clip of the attack an enemy is at goes on as `<clip><suffix>`, of the same length |
+| `func attack_shown(id: int) -> bool` | Client, since 1.34: whether an attack is still shown, by the `id` its views are given |
+| `func in_safe_scene(peer: int) -> bool` | Server, since 1.34: whether a player watches a scene that keeps its watchers safe |
 
 ### Fx
 

@@ -82,6 +82,7 @@ const VowsPack := preload("vows_pack.gd")
 const ChanceryPack := preload("chancery_pack.gd")
 const SideshowPack := preload("sideshow_pack.gd")
 const ClockworkPack := preload("clockwork_pack.gd")
+const CardBoosts := preload("card_boosts.gd")
 const PropLooks := preload("prop_looks.gd")
 const Worn := preload("worn.gd")
 const Seekers := preload("seekers.gd")
@@ -149,7 +150,7 @@ func _mod_init() -> void:
 	_hex.register()
 	_ruda = Ruda.new(api)
 	_ruda.register()
-	_dead_star = DeadStar.new(api, self, _ruda, _hex)
+	_dead_star = DeadStar.new(api, self, _ruda, _hex, _toll)
 	_register_map_objects()
 	Altars.register(api)
 	Trade.register(api)
@@ -193,6 +194,7 @@ func _mod_init() -> void:
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.
 	JournalContent.new(api).register()
+	CardBoosts.register()
 	PingKinds.register(api)
 	Phrases.register(api)
 	# Knife kills restore a bit of mana.
@@ -204,21 +206,23 @@ func _mod_init() -> void:
 	api.on("run.tick", _on_run_tick)
 
 
-## The music, composed by tools/music/compose.py (which has the same tempos and lengths). The run's
-## layers come in one by one as more goes on (Music.intensity).
+## The music, made by tools/music/cold_flame.py (which has the same tempos, 72, 66 and 82, and lengths: a beat there is
+## a whole number of samples, hence the fractions). The run's layers come in one by one as more goes on (Music.intensity).
 func _register_music() -> void:
 	var m := func(id: String, track: String, file: String, bpm: float, beats: int, intensity := 0.0) -> void:
 		api.music({"id": id, "track": track, "file": "sounds/music/%s.ogg" % file, "bpm": bpm, "beats": beats,
 			"intensity": intensity, "volume_db": -6.0})
-	m.call("music_menu", "menu", "menu", 84.0, 96)
-	m.call("music_layer_atmo", "run", "run_atmo", 120.0, 256)
-	m.call("music_layer_rhythm", "run", "run_rhythm", 120.0, 256, 0.12)
-	m.call("music_layer_guitar", "run", "run_guitar", 120.0, 256, 0.4)
-	m.call("music_layer_perc", "run", "run_perc", 120.0, 256, 0.65)
-	m.call("music_boss", "boss", "boss", 150.0, 256)
+	m.call("music_menu", "menu", "menu", 71.99608, 96)
+	m.call("music_layer_atmo", "run", "run_atmo", 81.99058, 160)
+	m.call("music_layer_rhythm", "run", "run_rhythm", 81.99058, 160, 0.12)
+	m.call("music_layer_guitar", "run", "run_guitar", 81.99058, 160, 0.4)
+	m.call("music_layer_perc", "run", "run_perc", 81.99058, 160, 0.65)
+	m.call("music_ship", "ship", "ship", 66.00479, 64)
+	m.call("music_boss", "boss", "boss", 81.99058, 144)
 
 
-## Every sound of the base game, made by tools/sounds/make_sounds.py: id, folder (or folder/name when the files
+## Every sound of the base game, made by tools/sounds/make_sounds.py (run_won and run_lost by
+## tools/music/cold_flame.py): id, folder (or folder/name when the files
 ## are named otherwise), how many variants (0: one file that loops), volume_db. The volumes put each sound
 ## at its place in the mix, from what tools/sounds/measure.py hears in the files (docs/sounds.md, Mix).
 ## Ids the game plays by itself are listed in docs/modding.md; the rest are named by the content below.

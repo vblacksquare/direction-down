@@ -309,7 +309,7 @@ func _check_hoard() -> void:
 			Effects.apply(_world, _ref(p), e, "defiled")
 			Combat.deal(_world, _ref(p), e, 1.0e6, "magical", 0.0, {"source": "ruda_fire"})
 		_run(p, 1.2)
-	_check_near("six burnt at 1.75 each with two levels more", float(p.stats.max_mana) - before, 10.0, 0.01)
+	_check_near("six burnt at 1.25 each with two levels more", float(p.stats.max_mana) - before, 7.0, 0.01)
 	_check("... and each of them heals", float(p.hp) - 1.0 >= 6 * 4.0 - 0.01, true)
 
 

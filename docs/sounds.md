@@ -302,35 +302,38 @@ boss's beams, the start of a run, the difficulty going up, separate chest sounds
 
 ## Music (spec section 12)
 
-Melancholic progressive rock over synths, in the spirit of Risk of Rain, adaptive in layers: two distorted
-rhythm guitars left and right, a singing lead, clean guitars with echo, bass, a full drum kit, cellos, a choir
-and analog-like synths. E minor (the boss: E phrygian).
+"Cold Flame": everything grows out of one guitar idea of Denis's, three rubbing grips (F and A with E on top, E flat
+against the open E, B flat under E and F) and one string pulled from E to F, "ta-ta-ta-taaa". A sampled Les Paul through
+hard amplifiers, a grand piano, an 808 and drum and bass over half-time chords, cellos and a choir. The rubbing seconds
+E-F and E flat-E are meant.
 
-The files in `mods/core/sounds/music/` are written by `uv run tools/music/compose.py`: the notes are in that
-file, `sampler.py` plays them on the sampled instruments of Logic Pro (so Logic and its sound content must be
-installed to make the music again; the game does not need them), and `effects.py` has the guitar amplifier,
-rooms and echo. The sound is the same on every run (the files are not, byte for byte:
-the Ogg stream number is random). `uv run tools/music/measure.py` checks peak and RMS
-levels, the loop seam, lengths and spectrum. Give both a folder to try things out without touching the game.
+The files are written by `uv run tools/music/cold_flame.py`: `band.py` has his notes and how the instruments play them,
+`boss.py` the fight, `cold_flame.py` the other pieces, `compose.py` the instruments and the loop, `sampler.py` plays them
+from the sound library of Logic Pro (so Logic and its content must be installed to make the music again; the game does
+not need them), and `effects.py` has the guitar amplifier, rooms and echo. The sound is the same on every run (the files
+are not, byte for byte: the Ogg stream number is random). The script fails if a note grinds that is not his. `uv run
+tools/music/measure.py` checks peak and RMS levels, the loop seam, lengths and spectrum. Give both a folder to try things
+out without touching the game.
 
 | Id | Track | File | Tempo, length | Heard |
 |---|---|---|---|---|
-| `music_menu` | `menu` | `menu.ogg` | 84 bpm, 69 s | main menu: clean guitar, cellos, the theme from far away |
-| `music_layer_atmo` | `run` | `run_atmo.ogg` | 120 bpm, 128 s | always in a run: clean guitar, cellos, choir, pads |
-| `music_layer_rhythm` | `run` | `run_rhythm.ogg` | 120 bpm, 128 s | intensity ≥ 0.12: bass, a restrained beat, synth arpeggio |
-| `music_layer_guitar` | `run` | `run_guitar.ogg` | 120 bpm, 128 s | intensity ≥ 0.4: distorted riffs and the lead guitar |
-| `music_layer_perc` | `run` | `run_perc.ogg` | 120 bpm, 128 s | intensity ≥ 0.65: the drums at full force |
-| `music_boss` | `boss` | `boss.ogg` | 150 bpm, 102 s | while a boss fights |
-| `music_boss_sea` | `boss_sea` | `boss_sea.ogg` | 108 bpm, 142 s | while the Keeper of the Drowned Harbour fights |
-| `music_boss_guardian` | `boss_guardian` | `boss_guardian.ogg` | 90 bpm, 171 s | while the Guardian fights: a slow march with the city's bells, then the alarm, then fury |
+| `music_menu` | `menu` | `menu.ogg` | 72 bpm, 80 s | main menu: his introduction alone, the grips, the move from far away, a quiet piano |
+| `music_layer_atmo` | `run` | `run_atmo.ogg` | 82 bpm, 117 s | always in a run: slow picking, piano, harmonics, cellos, choir |
+| `music_layer_rhythm` | `run` | `run_rhythm.ogg` | 82 bpm, 117 s | intensity ≥ 0.12: the 808 and a beat at half time |
+| `music_layer_guitar` | `run` | `run_guitar.ogg` | 82 bpm, 117 s | intensity ≥ 0.4: his grips and the moaning string |
+| `music_layer_perc` | `run` | `run_perc.ogg` | 82 bpm, 117 s | intensity ≥ 0.65: drum and bass, the dirty bass, the piano at full weight |
+| `music_ship` | `ship` | `ship.ogg` | 66 bpm, 58 s | aboard the ship between planets: the piano alone with his move |
+| `music_boss` | `boss` | `boss.ogg` | 82 bpm (drums at 164), 105 s | while a boss fights |
 
-The run has four parts of 16 bars: a dark riff over a low E, the theme, a slow wide middle, and the theme again
-with two lead guitars. A layer of a mod stays in step if it is at 120 bpm and 16, 32 or 64 bars long.
+The run has five parts of 8 bars: the grips, the climbing move, a slow wide middle, the move an octave up, and the way
+home. A beat is a whole number of samples, so the exact tempo of the run is 81.99058 bpm: a layer of a mod stays in step
+if it is at that tempo (32272 samples a beat at 44.1 kHz) and 8, 20 or 40 bars long.
 
-The stingers `run_won` / `run_lost` are sounds (HUD above), not music tracks.
+The endings `run_won` / `run_lost` are sounds (HUD above), written by the same script. They are music of 14 s, so the
+track is silent under them (`Music.play_ending`); they fade out if the next run starts sooner.
 
 **Player** (`src/autoload/music.gd`, client only): the layers of a track play through
-`AudioStreamSynchronized`, and menu, run and the boss tracks are clips of one `AudioStreamInteractive` with a
+`AudioStreamSynchronized`, and menu, run, ship and the boss tracks are clips of one `AudioStreamInteractive` with a
 four-beat cross-fade; a track starts from its beginning each time it comes in. It plays on the `Music` bus.
 
 - **Intensity** (0..1) = `0.7 × enemies within 25 m / 30` + `0.5 × (difficulty − 1) / 3`, each part capped
@@ -338,7 +341,7 @@ four-beat cross-fade; a track starts from its beginning each time it comes in. I
   keeps the guitars on even in a quiet moment.
 - A layer fades in over 2 s. It leaves only after the intensity has stayed 0.08 under its threshold for
   6 s, and then fades out over 5 s, so layers don't flicker.
-- **Pause:** the music goes on, 10 dB quieter. At the end of a run it drops 12 dB under the stinger.
+- **Pause:** the music goes on, 10 dB quieter. At the end of a run it is silent under the ending and 12 dB down after it.
 - **Boss:** `Music.set_boss(true, track)` (the boss's `"music"`, `boss` by default) / `Music.set_boss(false)`; it also switches off when the run ends or the
   match is left.
 

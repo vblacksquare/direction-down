@@ -22,6 +22,10 @@ var rarity := "white"
 ## first level. Below 0: not said, and Power takes what stands in for it (Power.of_def). It is only shown: no rule of
 ## the game goes by it.
 var power := -1.0
+## Which of a hero's abilities its behaviour makes stronger, for the power they are shown with (Power.boosts): kinds of
+## Power.kinds or ids of inborn items, each with its share of the behaviour, {"damage": 0.5, "attack": 0.5}; a list
+## gives each the whole of it. null: told by its triggers. Its stats need no word here. Only shown, like `power`.
+var boosts: Variant = null
 ## Id of the pack of cards it belongs to (PackDef). Whatever chests or the director give is in one; "" is for
 ## what only elites and bosses have.
 var pack := ""
@@ -128,6 +132,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	lore_key = str(d.get("lore_key", key + "_LORE"))
 	rarity = str(d.get("rarity", "white"))
 	power = float(d.get("power", power))
+	boosts = d.get("boosts")
 	pack = str(d.get("pack", ""))
 	stats = d.get("stats", {})
 	mana_stats = d.get("mana_stats", {})

@@ -27,16 +27,23 @@ ARRIVAL_END = 1.0
 CLAW = 1.0
 CLAW_END = 0.7
 ANCHOR = 1.4
-ANCHOR_END = 0.8
+ANCHOR_END = 0.3
+ANCHOR_THROW = 12.0  # where the flung anchor lies, ahead of it (Keeper.THROW)
+HAUL = 1.8
+HAUL_END = 1.0
+FLARES = 1.6
+FLARES_CYCLE = 0.8  # one round of its sideways steps
+FLARES_END = 0.6
+SCUTTLE = 0.73  # how far a planted foot goes by: 2.6 m/s and its item's 10 %, at 0.8, half as large again
+SCUTTLE_DUTY = 0.6
 SPOUT = 1.25
 SPOUT_END = 0.5
 SURGE = 3.8
-SURGE_END = 0.9
-BEACON = 1.6
-BEACON_LOOP = 3.6  # half a turn of the lamp: 50 degrees a second, like the beams
-BEACON_END = 0.7
-MAELSTROM = 3.6
-MAELSTROM_END = 1.0
+SURGE_END = 2.0
+BEACON = 2.0
+BEACON_LOOP = 3.6  # half a turn of the lamp: 50 degrees a second, like its beam (Keeper.LIGHT_SPIN)
+BEACON_TIME = 5.0  # how long the beam burns (Keeper.LIGHT_TIME)
+BEACON_END = 1.5
 ROAR = 2.0
 DEATH_TIME = 4.2
 
@@ -266,18 +273,45 @@ def _claw():
                   (CLAW + 0.16, through, "out"), (CLAW + CLAW_END, _rest(), "smooth")])
 
 
+def _flung():
+    """The anchor has bitten into the ground far out, the crane reached after it."""
+    return _pose(yaw=-0.24, pitch=-0.13, offset=(0.0, 0.55, -0.4), boom_p=-0.4, boom_y=-0.15, boom_f=-0.3, throw=1.0,
+                 at=(0.0, ANCHOR_THROW, 0.15), tip=1.45, sway_x=-0.08, jaws=0.4, claw=(0.5, -0.5, 0.2))
+
+
 def _anchor():
-    """The crane swings the anchor up behind and flings it out in front, then drags it home."""
+    """The crane swings the anchor up behind and flings it out in front, where it stays (the haul takes over)."""
     lifted = _pose(yaw=0.14, offset=(-0.08, -0.2, 0.05), boom_p=0.3, boom_y=0.5, boom_f=0.2, sway_y=0.05,
                    throw=0.6, at=(-4.6, 2.4, 2.4), tip=0.5, claw=(0.4, -0.2, 0.3))
     behind = _pose(lifted, yaw=0.26, pitch=0.08, boom_p=0.5, boom_y=0.7, throw=1.0, at=(-4.4, -0.6, 4.4), tip=1.7,
                    sway_x=0.05)
-    flung = _pose(yaw=-0.24, pitch=-0.13, offset=(0.0, 0.55, -0.4), boom_p=-0.4, boom_y=-0.15, boom_f=-0.3, throw=1.0,
-                  at=(-1.6, 9.6, 0.15), tip=1.45, sway_x=-0.08, jaws=0.4, claw=(0.5, -0.5, 0.2))
-    dragged = _pose(flung, yaw=-0.08, offset=(0.0, 0.1, -0.2), at=(-2.6, 6.0, 0.1), boom_p=-0.1, tip=1.3, sway_x=0.03)
     return _keys([(0.0, _rest(), None), (0.5, lifted, "smooth"), (1.0, behind, "out"), (ANCHOR - 0.14, behind, "smooth"),
-                  (ANCHOR, flung, "snap"), (ANCHOR + 0.28, flung, "smooth"), (ANCHOR + 0.55, dragged, "in"),
-                  (ANCHOR + ANCHOR_END, _rest(), "smooth")])
+                  (ANCHOR, _flung(), "snap"), (ANCHOR + ANCHOR_END, _flung(), "smooth")])
+
+
+def _haul():
+    """It sets its legs and heaves at the chain, lower and further back, then tears the anchor out and home."""
+    flung = _flung()
+    set_in = _pose(flung, yaw=0.0, pitch=0.06, offset=(0.0, -0.1, -0.8), spread=0.45, boom_p=-0.15, boom_f=-0.1,
+                   claw=(-0.2, 0.4, -0.5), grip=-0.25, sway_x=0.04, jaws=0.3, droop=0.2)
+    strain = _pose(set_in, pitch=0.24, offset=(0.0, -0.75, -0.7), spread=0.6, boom_p=0.15, boom_f=0.05, sway_x=0.11,
+                   jaws=0.7, droop=-0.2, open=0.5)
+    torn = _pose(pitch=0.3, offset=(0.0, -0.6, 0.1), boom_p=0.55, boom_y=0.45, boom_f=0.25, throw=0.55,
+                 at=(-2.0, 5.0, 3.6), tip=0.7, sway_x=0.1, jaws=0.8, open=0.8, claw=(0.3, -0.4, 0.8))
+    home = _pose(pitch=-0.06, offset=(0.0, 0.1, -0.35), boom_p=-0.15, sway_x=-0.05, jaws=0.3)
+    clip = _keys([(0.0, flung, None), (0.4, set_in, "smooth"), (HAUL - 0.05, strain, "smooth"), (HAUL, strain, "line"),
+                  (HAUL + 0.22, torn, "out"), (HAUL + 0.55, home, "in"), (HAUL + HAUL_END, _rest(), "smooth")])
+
+    def shaking(t):
+        pose = clip(t)
+        if 0.5 < t < HAUL:  # the chain sings, harder and harder
+            shake = math.sin(t * 38.0) * (t - 0.5) / (HAUL - 0.5)
+            pose["offset"] = pose["offset"] + Vector((0.05 * shake, 0.04 * shake, 0.0))
+            pose["sway_y"] += 0.035 * shake
+            pose["boom_p"] += 0.025 * shake
+        return pose
+
+    return shaking
 
 
 def _spout():
@@ -298,8 +332,11 @@ def _surge():
     higher = _pose(high, offset=(0.0, -0.2, 1.35), pitch=0.2, claw=(0.4, -0.4, 3.2), open=1.5, lamp=1.2)
     down = _pose(offset=(0.0, 0.25, -1.15), pitch=-0.1, claw=(-0.4, 0.5, 0.2), curl=0.32, grip=-k.GAPE, boom_p=-0.6,
                  boom_f=-0.25, jaws=0.7, open=0.5, sway_x=-0.12, spread=0.55, lamp=1.2)
+    # It lies spent a while: this is when it can be got at.
+    spent = _pose(down, offset=(0.0, 0.2, -0.95), sway_x=0.05, jaws=0.35, open=0.2, droop=0.7)
     clip = _keys([(0.0, _rest(), None), (0.7, low, "smooth"), (2.0, high, "smooth"), (SURGE - 0.25, higher, "smooth"),
-                  (SURGE, down, "snap"), (SURGE + 0.3, _pose(down, offset=(0.0, 0.2, -0.95), sway_x=0.05), "out"),
+                  (SURGE, down, "snap"), (SURGE + 0.35, spent, "out"),
+                  (SURGE + 1.35, _pose(spent, offset=(0.0, 0.2, -1.05), jaws=0.1), "smooth"),
                   (SURGE + SURGE_END, _rest(), "smooth")])
 
     def shaking(t):
@@ -325,6 +362,42 @@ def _beacon():
                   (BEACON, _lit(), "snap")])
 
 
+def _beacon_end():
+    """The beam goes out; it sags on its legs, hoods still open, before it gathers itself."""
+    lamp = math.pi * BEACON_TIME / BEACON_LOOP  # where the loop left the lamp
+    out = _pose(_lit(), lamp=lamp)
+    sagged = _pose(out, offset=(0.0, 0.1, -0.85), droop=0.7, sway_x=-0.08, open=1.4, jaws=0.35, claw=(0.1, 0.1, -0.8))
+    return _keys([(0.0, out, None), (0.4, sagged, "out"), (0.95, _pose(sagged, jaws=0.15), "smooth"),
+                  (BEACON_END, _pose(lamp=math.tau), "smooth")])
+
+
+def _signal():
+    """Low on its legs, hoods half open, the claw drawn up out of the way: the flares' stance."""
+    return _pose(offset=(0.0, 0.0, -0.3), spread=0.25, open=1.3, claw=(0.3, -0.4, 1.1), curl=0.4, grip=0.15,
+                 boom_p=0.2, boom_y=0.35, sway_x=0.04, jaws=0.2)
+
+
+def _flares():
+    crouched = _pose(offset=(0.0, 0.0, -0.75), spread=0.35, open=0.2, claw=(0.2, -0.3, 0.2), sway_x=-0.05, droop=0.2)
+    return _keys([(0.0, _rest(), None), (0.7, crouched, "smooth"), (FLARES - 0.25, _pose(_signal(), open=0.8), "smooth"),
+                  (FLARES, _pose(_signal(), sway_x=-0.08, open=1.6), "snap")])
+
+
+def _flares_loop(t):
+    """It skitters to its right, three legs at a time, the lamp kicking as it fires."""
+    p = (t / FLARES_CYCLE) % 1.0
+    w = math.tau * p
+    pose = _signal()
+    pose["offset"] = pose["offset"] + Vector((0.0, 0.0, 0.09 * abs(math.sin(w))))
+    pose["roll"] = 0.04 * math.sin(w)
+    pose["sway_x"] = 0.04 - 0.1 * max(0.0, math.sin(2 * w)) ** 3
+    pose["lamp"] = 0.25 * math.sin(w)
+    for leg in LEG_NAMES:
+        step = _step((p if leg in FIRST_TRIPOD else p + 0.5) % 1.0, SCUTTLE, SCUTTLE_DUTY, 0.8)
+        pose["foot_" + leg] = Vector((step.y, 0.0, step.z))  # the creature's right is +X
+    return pose
+
+
 def _beacon_loop(t):
     w = math.tau * t / BEACON_LOOP
     pose = _lit()
@@ -333,41 +406,6 @@ def _beacon_loop(t):
     pose["sway_x"] = 0.02 * math.sin(2 * w)
     pose["sway_y"] = 0.02 * math.sin(w)
     return pose
-
-
-def _whirl(t):
-    """The maelstrom's pose while the water turns: the anchor flies round it, faster and faster."""
-    ramp = min(t / MAELSTROM, 1.0)
-    around = math.tau * (0.55 * t + 0.16 * t * t)
-    pose = _pose(offset=(0.14 * math.cos(around), 0.14 * math.sin(around), -0.75), roll=0.07 * math.sin(around),
-                 pitch=0.07 * math.cos(around), yaw=0.2 * math.sin(around * 0.5), spread=0.55, open=0.9, jaws=0.45,
-                 claw=(0.4 * math.cos(around), 0.4 * math.sin(around) - 0.6, 1.4 + 1.0 * ramp), curl=0.4, grip=0.25,
-                 boom_p=0.45, boom_f=0.15, boom_y=0.55, throw=1.0,
-                 at=(math.cos(around) * 6.0, math.sin(around) * 6.0, 1.0 + 1.6 * ramp), tip=1.4,
-                 sway_x=0.06 * math.sin(around), sway_y=0.06 * math.cos(around), lamp=around)
-    for n, leg in enumerate(LEG_NAMES):
-        kick = max(0.0, math.sin(around * 2.0 + n * 2.4))
-        pose["foot_" + leg] = Vector((0.35 * math.cos(around + n), 0.35 * math.sin(around + n), 0.7 * kick * ramp))
-    return pose
-
-
-def _maelstrom():
-    crash = _pose(offset=(0.0, 0.3, -1.25), pitch=-0.11, claw=(-0.5, 0.6, 0.2), curl=0.32, grip=-k.GAPE, boom_p=-0.6,
-                  boom_f=-0.25, throw=1.0, at=(-1.2, 6.6, 0.0), tip=1.2, spread=0.7, jaws=0.7, open=0.4)
-
-    # The lamp stops on the whole turn nearest to where the whirl leaves it: back to nought would spin it backwards.
-    turns = math.tau * round(_whirl(MAELSTROM)["lamp"] / math.tau)
-    crash["lamp"] = turns
-
-    def clip(t):
-        if t < MAELSTROM - 0.3:
-            return _mix(_rest(), _whirl(t), _smooth(min(t / 0.8, 1.0)))
-        if t < MAELSTROM:
-            return _mix(_whirl(t), crash, ((t - MAELSTROM + 0.3) / 0.3) ** 3)
-        k2 = _smooth(max(0.0, (t - MAELSTROM - 0.35) / (MAELSTROM_END - 0.35)))
-        return _mix(crash, _pose(lamp=turns), k2)
-
-    return clip
 
 
 def _arrival():
@@ -426,12 +464,15 @@ def _clips():
         ("walk", WALK_TIME, _walk, True, round(WALK_STRIDE / (WALK_DUTY * WALK_TIME), 3), 10, None),
         ("claw", CLAW + CLAW_END, _claw(), False, 0.0, 11, CLAW),
         ("anchor", ANCHOR + ANCHOR_END, _anchor(), False, 0.0, 10, ANCHOR),
+        ("haul", HAUL + HAUL_END, _haul(), False, 0.0, 10, HAUL),
+        ("flares", FLARES, _flares(), False, 0.0, 9, FLARES),
+        ("flares_loop", FLARES_CYCLE, _flares_loop, True, 0.0, 12, None),
+        ("flares_end", FLARES_END, _keys([(0.0, _signal(), None), (FLARES_END, _rest(), "smooth")]), False, 0.0, 8, None),
         ("spout", SPOUT + SPOUT_END, _spout(), False, 0.0, 10, SPOUT),
         ("surge", SURGE + SURGE_END, _surge(), False, 0.0, 7, SURGE),
         ("beacon", BEACON, _beacon(), False, 0.0, 9, BEACON),
         ("beacon_loop", 2 * BEACON_LOOP, _beacon_loop, True, 0.0, 6, None),  # a whole turn of the lamp
-        ("beacon_end", BEACON_END, _keys([(0.0, _lit(), None), (BEACON_END, _rest(), "smooth")]), False, 0.0, 8, None),
-        ("maelstrom", MAELSTROM + MAELSTROM_END, _maelstrom(), False, 0.0, 9, MAELSTROM),
+        ("beacon_end", BEACON_END, _beacon_end(), False, 0.0, 8, None),
         ("arrival", ARRIVAL + ARRIVAL_END, _arrival(), False, 0.0, 7, ARRIVAL),
         ("roar", ROAR, _roar(), False, 0.0, 8, None),
         ("death", DEATH_TIME, _death(), False, 0.0, 7, None),

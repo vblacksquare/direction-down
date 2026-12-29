@@ -96,6 +96,10 @@ var reach_up := 3.0
 ## Since API 1.30: whether an attack struck out of the body grows with a bigger one (its radius, reach, length, width,
 ## and the distances it is used at). false: always as said here.
 var grows := true
+## Since API 1.34: the share of its speed at which the enemy goes on walking while this is under way, from the telegraph to
+## the end of `recover`. 0: it stands. Only for one whose behaviour says where it goes, as a boss's does. The telegraph
+## stays where it was shown; the shots of a volley leave from where the enemy is by then.
+var moves := 0.0
 ## Animation of the caster: its model's clips <anim>, <anim>_loop, <anim>_end (CastAnim). "" or a model
 ## without them: the model's "attack" clip.
 var anim := ""
@@ -142,6 +146,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	per_player = float(d.get("per_player", per_player))
 	effect = str(d.get("effect", effect))
 	effect_time = float(d.get("effect_time", effect_time))
+	moves = clampf(float(d.get("moves", moves)), 0.0, 1.0)
 	knock = float(d.get("knock", knock))
 	knock_up = float(d.get("knock_up", knock_up))
 	shove = bool(d.get("shove", shove))

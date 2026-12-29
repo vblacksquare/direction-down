@@ -171,7 +171,7 @@ of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 
 | | Navij | Ruda | Hex |
 |---|---|---|---|
-| **All** | **64.9** | **66.6** | **68.9** |
+| **All** | **64.9** | **66.4** | **68.9** |
 | of it damage | 24.2 | 25.8 | 23.6 |
 | damage on a lone enemy | 13.6 | 11.8 | 17.9 |
 
@@ -197,11 +197,11 @@ of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 | Field that slows shots | the nearest card, `point_defense`, is legendary | 9 |
 | Beam | 290 mana a minute, 12 a second: 24 s of 60 damage, 1450 DPM | 9.7 |
 | Sea of blood, 18 m | nothing on a lone enemy; in a crowd 8 fires a minute, over the fire's own burning 36 damage to 6.66 and 48 to 1.22: 2390 DPM | 8.0 |
-| Hoarded mana | 16 kills in the first minute by 1.5, 12 on average; 20 mana is 1 (the archived `mana_cell`) | 0.6 |
+| Hoarded mana | 16 kills in the first minute by 1 (1.5 until 29 December 2026), 8 on average; 20 mana is 1 (the archived `mana_cell`) | 0.4 |
 | Body | 100 health 4.0, 6 m/s 8.6, 1 health a second 1 | 13.5 |
-| **All** | | **66.6** |
+| **All** | | **66.4** |
 
-The hoard goes on growing, by about 1.2 a minute of fighting.
+The hoard goes on growing, by about 0.8 a minute of fighting.
 
 | Hex | How it is counted | Value |
 |---|---|---|
@@ -230,16 +230,16 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 
 | Toll | How it is counted | Value |
 |---|---|---|
-| Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 2.6 s, 4060 DPM: 27.1 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 48.8 |
+| Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 3.2 s, 3300 DPM: 22.0 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 39.6 |
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | takes him to anybody, up into the air as well, for 2 s; ready again at once after a kill in them; no such card | 9 |
-| Debt | no such card | 9 |
-| Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.3 for each: 0.1 of damage and 0.2 of health | 9 |
+| Debt | up to 5 health a blow, 0.94 blows a second, as long as it lasts: 4.7 health a second | 4.7 |
+| Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.2 for each: 0.1 of damage and 0.1 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
-| **Sum** | | **101.8** |
+| **Sum** | | **88.3** |
 | Advance for the melee | | **-36** |
-| **All** | | **65.8** |
+| **All** | | **52.3** |
 
 ## 8. The number the player sees
 
@@ -258,7 +258,12 @@ A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every 
 unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
 An inborn item of a mod written for an API before 1.32 adds a whole unit a copy: its copies are whole levels. An ability
 is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
-of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.7 for Ruda and 68.8 for Hex.
+of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 68.8 for Hex.
+
+Each ability is shown with what the hero's cards add to it (`Power.of_grown`): its own number, plus the part of every
+card's value that is of use to it. That part is the card's stats by section 2 and, if its behaviour concerns the ability,
+the rest of its value; the cards where the game cannot tell it by the triggers are in `mods/core/card_boosts.gd`. A card
+that helps several abilities is whole in each, so they add up to more than the hero.
 
 A spear's number holds the mana it brings back (11.5 + 4.7), and Ruda's hoard the mana of her first minute only: what she
 gathers later is not added. Combinations are not in it either: cards multiply each other (section 2), so a well matched

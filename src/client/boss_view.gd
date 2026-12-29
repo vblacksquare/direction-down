@@ -34,8 +34,8 @@ var state := IDLE.duplicate()
 var fights: Dictionary = {}
 ## How often the last great fight besides the main one has ended with its boss dead (Soundscape falls silent).
 var fallen := 0
-## id -> {"data": the telegraph, "time": seconds since it appeared, "node": Node3D or null, "fill": Node3D,
-## "beams": Node3D, "wave": GroundWave, "vines": GrabVines, "volley": VolleyView}
+## id -> {"data": the telegraph, "time": seconds since it appeared, "blown": its blow has been shown, "node": Node3D or
+## null, "fill": Node3D, "beams": Node3D, "wave": GroundWave, "vines": GrabVines, "volley": VolleyView}
 var telegraphs: Dictionary = {}
 var _sleeper: EnemyCasts.Figure
 var _sleeper_lost := 0.0
@@ -250,8 +250,9 @@ func add_telegraph(data: Dictionary) -> void:
 	var id: int = data.id
 	if telegraphs.has(id):
 		return
-	var entry := {"data": data, "time": 0.0, "node": null, "fill": null, "beams": null, "wave": null, "vines": null,
-		"volley": null}
+	# No windup left: the blow landed before this player joined, who is not shown it.
+	var entry := {"data": data, "time": 0.0, "blown": float(data.windup) <= 0.0, "node": null, "fill": null,
+		"beams": null, "wave": null, "vines": null, "volley": null}
 	telegraphs[id] = entry
 	if world.is_bot:
 		return
@@ -561,11 +562,14 @@ static func _flat(corners: PackedVector3Array, alpha: float) -> MeshInstance3D:
 	return mi
 
 
-func end_telegraphs(ids: Array) -> void:
+## `struck`: those of `ids` whose blow the server has landed.
+func end_telegraphs(ids: Array, struck: Array = []) -> void:
 	for id: int in ids:
 		var entry: Dictionary = telegraphs.get(id, {})
 		if entry.is_empty():
 			continue
+		if id in struck:
+			_blow(entry)  # the server's word may be here before this clock is at the blow
 		var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
 		if world.enemy_view and def and int(entry.data.get("enemy", -1)) >= 0:
 			world.enemy_view.casts.stop(entry.data.enemy, def.anim)
@@ -582,16 +586,9 @@ func _process(delta: float) -> void:
 	_keep_sleeper(delta)
 	for id: int in telegraphs:
 		var entry: Dictionary = telegraphs[id]
-		var before: float = entry.time
 		entry.time += delta * _rate(int(entry.data.get("enemy", -1)))
-		if before < data_windup(entry) and entry.time >= data_windup(entry) and world.tracks:
-			var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
-			if def:
-				world.tracks.blow(def, entry.data)
-				_jolt(def, entry.data)
-				_burst_lob(def, entry.data)
-				if def.strike_view.is_valid():
-					def.strike_view.call(world, entry.data)
+		if entry.time >= data_windup(entry):
+			_blow(entry)
 		if entry.node == null:
 			continue
 		var data: Dictionary = entry.data
@@ -620,6 +617,21 @@ func _process(delta: float) -> void:
 				beam.scale = Vector3(0.15, 0.5, 1.0) if burning < 0.0 else Vector3.ONE
 			if data.has("cover"):
 				_cut_beams(beams, data)
+
+
+## What is seen of a blow as it lands, once.
+func _blow(entry: Dictionary) -> void:
+	if entry.blown or world.tracks == null:
+		return
+	entry.blown = true
+	var def: EnemyAttackDef = Content.enemy_attacks.get(entry.data.get("attack", ""))
+	if def == null:
+		return
+	world.tracks.blow(def, entry.data)
+	_jolt(def, entry.data)
+	_burst_lob(def, entry.data)
+	if def.strike_view.is_valid():
+		def.strike_view.call(world, entry.data)
 
 
 ## Beams end where cover stops them (EnemyAttacks.beam_reach).

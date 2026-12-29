@@ -612,7 +612,7 @@ never checked. Private repositories are not supported.
 | `api.access_preset({...})` | A ready set of accessibility settings: `id`, `name_key`, `values` (setting → value), offered with the game's own (see [Accessibility](#accessibility), since API 1.16) |
 | `api.rarity({...})` | Rarity: `id` (its name is `RARITY_<ID>` in `lang/ru.json`), `color`, `weight` (how often enemies get its items; chests have their own weights), `power` (since API 1.32; what one of its items is worth unless it says its own, 1 by default, see [Power](#power)), `pickup_sound`, `mark` and `blind_colors` (see [Accessibility](#accessibility)) |
 | `api.pack({...})` | Pack of cards: `id`, `weight` (its chance against the other packs in a chest, default 100, as all of the game's that chests give; 0: never), `always` (since API 1.20: nobody can leave it out of a run, as the game's `base`; false by default), `color` (its accent in the item browser); its picture is `icons/pack_<id>.png`, its name is `PACK_<ID>` in `lang/ru.json`, a description `PACK_<ID>_DESC` is optional. Core has `base`, the cards that only raise stats (`mods/core/base_pack.gd`), `harvest`, on hit and on kill (`mods/core/harvest_pack.gd`), `brink`, risk, movement and abilities (`mods/core/brink_pack.gd`), `arsenal`, rockets and mines, `requiem`, souls and the risen, `bastion`, defence, `relics`, odd old things (`mods/core/<id>_pack.gd`), and `innate`, what characters start with and raise with their levels (`mods/core/innate_pack.gd`). Every pack with items gets a page in the item browser (hook `items.page`) |
-| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `power` (since API 1.32, see [Power](#power)), `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `gold_values` (since API 1.32, the names among `values` that are sums of gold, see [Stats and item texts](#stats-and-item-texts)), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `price` (since API 1.31, see [Variations](#variations)), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29) and `aboard` (since API 1.30, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
+| `api.item({...})` | Item (a card): `id`, `pack` (id of the pack it belongs to; without one neither chests nor the director give it, which is right only for the own items of elites and bosses, made `hidden`), `rarity`, `power` (since API 1.32) and `boosts` (since API 1.34; see [Power](#power)), `stats` (value per copy), `mana_stats` and `mana_neutral` (see [Stats and item texts](#stats-and-item-texts)), `values` (numbers of its behaviour), `gold_values` (since API 1.32, the names among `values` that are sums of gold, see [Stats and item texts](#stats-and-item-texts)), `triggers` (what it does, see [Items that act](#items-that-act)), `enemy_allowed`, `chest_allowed`, `archived` (put away: nothing gives it and no list shows it, but it works for whoever has it; to bring one of the game's back, set `archived` to false and `chest_allowed` to true in an `api.patch`), `droppable` (see Passing items), `ability` (id of the ability it grants), `price` (since API 1.31, see [Variations](#variations)), `growth`, `levels` and `charges` (since API 1.29, see [Levels](#levels)), `reforges` and `boss_drop` (since API 1.29) and `aboard` (since API 1.30, see [Variations](#variations)), `counts` (id of another item whose copies the HUD counts on this passive's icon, "+24": what it has gathered; since API 1.20), `enemy_attacks` (attacks an enemy carrying it uses, see Bosses), `hidden`, `innate` (see Movement), `mounts`, `worn_view`, `worn_files`, `particles`, `particle_color` (see [Accessories](#accessories)) |
 | `api.variation(of, {...})` | Another working of the inborn ability or passive `of`, one a shard of a dead star may turn it into: the fields of `api.item`, and in `ability` what is different in that one's ability (since API 1.29, see [Variations](#variations)) |
 | `api.enemy({...})` | Enemy: `id`, `health`, `speed`, `damage`, `attack_range`, `attack_cooldown`, `radius`, `height`, `cost`, `gold`, `xp` (experience it gives, as much as its gold unless said; since API 1.29), `min_difficulty`, `weight`, `color`, `control_resist`, `mass` (how hard it is to push, see [Weight of blows](#weight-of-blows)), `model` (.glb; an animated one times the attack, see `tools/blender/ANIMATION.md`); ranged: `projectile`, `preferred_range`, `spread` (degrees); flying: `fly_height`; climbing walls of any height and over other enemies (a pressing horde piles up, riders move with what they stand on): `climbs`; how far such a melee climber leaps at a player hanging within it, or down onto one below: `pounce` (metres, 0: never); leaping onto ledges and onto enemies in the way, then running over their backs: `jump_height` (metres); a short scramble over a body in its way, for one that does not leap: `hop` (metres, see [Enemy movement](#enemy-movement)); sounds: `attack_sound`, `death_sound`; how it comes into the world: `appear`, see [Coming into the world](#coming-into-the-world); marks on the ground: `tracks`, `remains`; how its body goes: `death`, `death_view`, see [Enemy deaths](#enemy-deaths); how it holds itself when worn down: `bearings`, see [Worn down and hit hard](#worn-down-and-hit-hard); a boss: `boss`, see Bosses; its own mind: `behavior`, see [Enemy behaviour](#enemy-behaviour); how it comes at players, alone and in a crowd: `tactics` (since API 1.19), see [Moods and swarms](#moods-and-swarms); a swarming kind that shares one mind with those near it: `flock` (since API 1.23), see [Swarm minds](#swarm-minds); whether it fights in squads like the game's own: `warband` (since API 1.31), see [Squads and heads](#squads-and-heads) |
 | `api.mood({...})` | Since API 1.19: a way for a lone enemy to act for a few seconds, see [Moods and swarms](#moods-and-swarms) |
@@ -2332,12 +2332,12 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 
 A boss (not a mini-boss) is good for one shard of a dead star for every player, the dead and the gone too. It is had
 once the party has left that planet: aboard the ship, on the next planet where there is no ship, at once in a mode
-without a journey. Whoever holds one is offered three of his inborn abilities, passive or ultimate alike, drawn by the
-server (fewer if fewer can change), and gives it one of them; it becomes another working of itself, which one nobody
-knows before, and the cards do not say. The level, the key
-and the place on the bar stay; a second shard makes yet another of it, never the one it was. Every inborn ability of the
-base game has five variations (`mods/core/star_navij.gd`, `star_ruda.gd`, `star_hex.gd`). Since API 1.29 a mod adds its own,
-to the game's abilities as well as to those of its own character:
+without a journey. Whoever holds one is offered three variations, each of another of his inborn abilities, passive or
+ultimate alike, drawn by the server (fewer if fewer can change). The cards say all they do; he takes one, which stands
+in the place of its ability from then on, or none of them, and the shard is spent. The level, the key and the place on
+the bar stay; a second shard may make yet another of the same ability, never the one it was. Every inborn ability of the
+base game has five variations (`mods/core/star_navij.gd`, `star_ruda.gd`, `star_hex.gd`). Since API 1.29 a mod adds its
+own, to the game's abilities as well as to those of its own character:
 
 ```gdscript
 # Laid over what "spear" is: only what is different is said. The texts are ITEM_SPEAR_BOUNCE_NAME and _DESC.
@@ -2362,7 +2362,8 @@ func _use_bounce(world: World, caster: Dictionary, level: int) -> void:
   `mods/core/star_prices.gd`.
 - The original is gone while a variation stands for it: `world.ref_stacks(ref, "spear")` is 0. Code that means the ability
   whatever has become of it asks `world.ref_variation(ref, "spear")`, which gives the id of what he has, or "".
-- A shard shows what it has made (`Player.star_change`) before anything changes: the player takes it or keeps what he has.
+- What a shard offers is in `Player.star_offer`: ids of variations. `world.variations.change(player, id)` takes one of them
+  for the shard. (Up to game 0.7.1 it held abilities, and what became of the chosen one was shown after.)
 - `world.variations.vary(player, item, to)` changes one without a shard (`to` "": any); the hook `ability.vary` picks
   another or holds it back. `Content.variations(id)` lists them.
 - An item with `"reforges": true` is such a shard: whoever gets one, however (`world.give_item` too), is offered three.
@@ -2643,14 +2644,14 @@ api.on("ambient_life.update", func(ctx: Dictionary) -> void:
 
 A music definition is one looping layer of a track. Layers with the same `track` play together, in step,
 so give them one tempo and length; how much is going on decides which are heard. The game plays the tracks
-`menu`, `run`, `boss` and `boss_sea` (the second planet's boss; a boss names its track with `"music"`)
+`menu`, `run`, `ship` (between planets) and `boss` (a boss can name a track of its own with `"music"`)
 (docs/sounds.md, Music, lists the base layers and what raises the intensity).
 
 ```gdscript
 # A new layer for the run, heard when a lot is going on:
-api.music({"id": "my_choir", "track": "run", "file": "sounds/choir.ogg", "bpm": 120, "beats": 64, "intensity": 0.8})
+api.music({"id": "my_choir", "track": "run", "file": "sounds/choir.ogg", "bpm": 81.99058, "beats": 160, "intensity": 0.8})
 # Another loop for the base game's drums:
-api.music({"id": "music_layer_perc", "track": "run", "file": "sounds/drums.ogg", "bpm": 120, "beats": 64, "intensity": 0.65})
+api.music({"id": "music_layer_perc", "track": "run", "file": "sounds/drums.ogg", "bpm": 81.99058, "beats": 160, "intensity": 0.65})
 # Without the base game's arpeggio layer:
 api.music({"id": "music_layer_rhythm", "file": ""})
 ```
@@ -2658,7 +2659,7 @@ api.music({"id": "music_layer_rhythm", "file": ""})
 | Field | What |
 | --- | --- |
 | `id` | Registering an id again replaces that layer, a new id adds one |
-| `track` | `menu`, `run` (default), `boss`, `boss_sea` or one of your own |
+| `track` | `menu`, `run` (default), `ship`, `boss` or one of your own |
 | `file` | OGG or WAV, relative to the mod's folder; `""` removes the layer |
 | `intensity` | 0..1: heard from this much going on; 0 (default) always |
 | `volume_db` | Its volume (the base layers use -6) |
@@ -2715,6 +2716,21 @@ shown: no rule goes by it.
 - A hero is its body plus its items times their copies. Copies past `max_copies` or past the end of an item's numbers
   add nothing, nor does an item in the character's `no_growth`. An item with `levels` ends only where every number its
   cards raise has an end, after the copies that take them all there.
+
+An ability, a passive and the cards of a dead star are shown with what the hero's items add (since API 1.34), and the
+tip lists those items. The game tells which ones help by itself:
+
+- The item's stats: damage, crit and luck help what deals damage, `attack_speed_pct` the attacks, `cooldown_pct` everything
+  else that is pressed, `mana_cost_pct` what costs mana, `extra_rounds` the primary attack, `move_speed` sprint, slide and
+  the like, `jump_height` and `extra_jumps` the jump. `charges` help the ability they name.
+- Its behaviour, the rest of its `power`: with the triggers `damage_bonus` and `hit` it helps what deals damage, with
+  `ability` the spells.
+- `"boosts"` on `api.item` says it where the triggers do not or are wrong: a list of what the behaviour helps, or
+  `{what: share}` for a part each, `[]` for nothing. What: `"damage"`, `"attack"`, `"shot"` (an attack that is not thrown),
+  `"cooldown"`, `"cast"` (a spell), `"movement"`, `"primary"`, `"mana"` (costs mana), `"paid"` (the same, no weapon),
+  `"jump"`, `"speed"`, or the id of an inborn item. `"boosts": {"damage": 0.5, "attack": 0.5}` is a banner that gives both.
+
+A card that helps three abilities is counted whole for each of them, so the abilities do not add up to the hero's power.
 
 A weapon swung with the hero's combo gets its weight from three calls (the knives in `mods/core/main.gd` are the
 full example):
@@ -2793,6 +2809,7 @@ child. The clips still pose it: the springs pull it back to that pose.
 | `behind` | `{bone: metres}`: it stays behind the bone, that far back, so no wind blows it through the body |
 | `floor` | How high over the ground it lies down on it, metres; 0: it does not |
 | `fall` | How much it feels of the speed the body drops with, m/s (0: all of it): the cloak of a flyer streams up behind the shoulders in a dive and does not fly over the head. Nothing of a teleport is felt with it set. Not with `centre` |
+| `wind` | Since API 1.34. How hard the air stirs it, in the units of `gravity` (0: not at all). It then moves on a body that stands still, a wave from chain to chain, and flaps on one that runs. About as much as `gravity` is a light rag |
 
 `lean` tilts a body that floats into the way it goes; its legs follow like a pendulum and its head stays level. In degrees:
 `forward`, `back`, `side` at `speed` metres a second, `bank` more in a turn, `climb` more in a dive and as much less in a climb.
@@ -3295,7 +3312,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 server and the owning client for every ability a player has, with whether its key is down: charging, channelling,
 overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
 the ability's slot. `"tally": func(player) -> Array` (since API 1.33) is what the ability has brought its owner by now, a
-line each (`{text, color}`) over its slot and in its tip: the duels Toll has won, the health a skill has saved up.
+line each (`{text, color}`) over its slot and in its tip: the health a skill has saved up. A line with a `"short"` too (since
+API 1.34), a number or so, stands on the icon itself instead: the duels Toll has won.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
 before any item (since API 1.16). For a character the number stands instead of the stat's default; for an enemy it is
@@ -3980,6 +3998,12 @@ does. While the nearest target is up in the air, an enemy with several attacks r
 Since API 1.30 `"reach_up"` says how many metres up a blow reaches instead of 3, and `"grows": false` keeps the attack
 its own size whatever the size of the enemy (a ring that drags players in, a mark under where it will step out).
 
+**On the move** (since API 1.34). `"moves": 0.6` lets the enemy walk on at that share of its speed while the attack is under
+way, from the telegraph to the end of `recover`, instead of standing. It is for an enemy whose `behavior` says where it goes
+(a boss's does), and it starts no other attack meanwhile. The telegraph stays where it was shown, so it suits volleys,
+marks under the players and shapes of your own that follow the enemy; a volley's shots leave from where the enemy is by
+then. In code: `world.enemy_attacks.is_striding(slot)`.
+
 **An effect on the hit.** `"effect": "<effect id>"` is left on every player the attack hits and does not dodge, for
 `effect_time` seconds (without it, the effect's own `duration`; since API 1.16). The grabber's `grabbed` slows the legs
 and leaves the jump and the dash.
@@ -4004,7 +4028,9 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
-- `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands.
+- `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands. It is called once: by the
+  client's own clock, or as the server says the attack is over, whichever comes first; never for an attack called off
+  before its blow.
 - `"warn_view": func(world, telegraph, node)` (since API 1.19): what they see as the telegraph appears. What is added under `node` shows
   the blow coming and goes with the telegraph.
 - A `wave` may draw its own ring (since API 1.19): `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
@@ -4083,6 +4109,16 @@ moment to hit it.
 
 This is a boss that is left out of the [squads](#squads-and-heads), or any in a run with `mindless`. One with a head knows
 the hero as well, remembers what has hit them, rests less and goes on with up to two links whatever its health.
+
+`"nature"` in `boss` (since API 1.34) says how one with a head fights; every key may be left out:
+
+```gdscript
+"nature": {
+	"stance": 6.0,                                  # metres it likes to stand at; left out: its own behavior walks it
+	"extra": ["frost_cage"],                        # attacks it has only with a head
+	"chains": {"frost_cage": ["frost_spear"]},      # instead of what "chains" says of that attack
+	"against": {"ruda": {"frost_volley": 1.4}}},    # hero -> attack -> how much more it is worth against them
+```
 
 The hook `boss.choose` may change what each attack is worth at that moment, or erase one. Both kinds of boss ask it. The `aim` of a shape of your
 own finds the players by `world.enemy_attacks.aims_at()` instead of `world.alive_player_targets()` to be aimed ahead too.
@@ -4785,7 +4821,8 @@ everybody shares (the argument since API 1.24; without it only what the server l
 list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw is for. Items given by code
 (`world.give_item`, starting kits) do not ask.
 
-The difficulties of the game are `calm`, `normal` (the game as it is), `hard` and `merciless`; the modifiers `no_jump`,
+The difficulties of the game are `calm` (the game with no dial turned), `normal` (what is played unless another is
+chosen), `hard` and `merciless`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
 `mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings four times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
@@ -5134,7 +5171,7 @@ during a run unless a handler lowers it.
 | `xp.gain` | `world, player` (body reference), `amount` (mutable), `reason` ("kill", "give" or a mod's own): a hero is about to get experience, his part of a kill already (since API 1.29) |
 | `level.gained` | `world, player` (body reference), `level` (the new one), `gained` (how many at once): a hero has reached a new level (since API 1.29) |
 | `level.offer` | `world, player` (body reference), `level`, `items` (mutable: up to three item ids), `rarities` (mutable, since API 1.32: the rarity of each card in the same order, `white`, `green`, `epic`, `red`, or nothing for a card without one): a new level is about to offer these to choose from; an item of any kind may be put there (since API 1.29) |
-| `ability.vary` | `world, player` (body reference), `item` (the inborn item or the variation he has), `root` (the inborn one), `pool` (the variations it may become) and mutable `to, cancel`: a shard of a dead star is about to make another variation of an ability (since API 1.29) |
+| `ability.vary` | `world, player` (body reference), `item` (the inborn item or the variation he has), `root` (the inborn one), `pool` (the variations it may become) and mutable `to, cancel`: a shard of a dead star is about to offer another variation of an ability, or `variations.vary` to make it one; `cancel` leaves the ability out (since API 1.29) |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living; `team`: the team that earned it and alone is paid, "" everybody |
 | `entity.spawned` | `world, entity`: an entity (world.entities.spawn) has appeared |
 | `entity.hurt` | `world, entity, attacker, amount, type, tags`: an entity has taken damage |
@@ -5406,10 +5443,11 @@ api.ui_theme({
 | --- | --- |
 | `ink` | slabs, and text on a light slab |
 | `bone` | text, icons, health |
-| `spirit` | what is ready, the focus |
+| `spirit` | the accent: what is chosen, ready or in focus (the logo's yellow) |
 | `blood` | danger |
 | `gold`, `raised` | notices; fields, buttons and cards |
-| `text`, `text_dim`, `dim`, `track`, `hp`, `hp_trail`, `barrier`, `mana` | follow `bone`, `blood` or `spirit` unless set |
+| `text`, `text_dim`, `dim`, `track`, `hp`, `hp_trail` | follow `bone` or `blood` unless set |
+| `barrier`, `mana` | follow `spirit` when a mod sets it, else ghostly teal |
 
 The fonts are `regular`, `semibold`, `bold` (running text) and `display` (headings, buttons, numbers). Of two mods
 that set the same colour the later one wins.

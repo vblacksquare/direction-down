@@ -100,7 +100,7 @@ func _check_activation() -> void:
 	_check("... not who was away", _b.hp, _b.stats.max_health, 0.01)
 	_check("the boss is there", fight.stage, "fight")
 	_check("... in its first phase", fight.phase, 1)
-	_check("... with its items", _world.enemies.items[fight.slot], {"guardian_fists": 1})
+	_check("... with its items", _world.enemies.items[fight.slot], {"test_fists": 1})
 	_check("health scales with two players", _world.enemies.max_hp[fight.slot], 3000.0 * 1.8, 100.0)
 	_check("clients are told", fight.state().stage, "fight")
 	_quiet()
@@ -113,13 +113,13 @@ func _check_attacks() -> void:
 	# The cone: towards the nearest player, not behind the boss.
 	_place(_a, at + Vector3(6.0, 0.0, 0.0))
 	_place(_b, at + Vector3(-7.0, 0.0, 0.0))
-	_check_attack("guardian_slam", "the player in front", "the one behind")
+	_check_attack("test_slam", "the player in front", "the one behind")
 	# The shockwave: jumped over.
 	_place(_a, at + Vector3(5.0, 0.0, 0.0))
 	_place(_b, at + Vector3(0.0, 0.0, 5.0))
 	var jumper := _b.position
 	_heal()
-	_cast("guardian_stomp")
+	_cast("test_stomp")
 	_b.position = jumper + Vector3(0.0, 1.4, 0.0)
 	_finish_casts()
 	_check("stomp hits who stands", _hurt(_a), true)
@@ -128,7 +128,7 @@ func _check_attacks() -> void:
 	_place(_a, at + Vector3(20.0, 0.0, 0.0))
 	_place(_b, at + Vector3(0.0, 0.0, 20.0))
 	_heal()
-	_cast("guardian_quake")
+	_cast("test_quake")
 	_place(_b, _b.position + Vector3(6.0, 0.0, 0.0))
 	_finish_casts()
 	_check("quake hits who stays", _hurt(_a), true)
@@ -138,7 +138,7 @@ func _check_attacks() -> void:
 	_place(_b, at + Vector3(-16.0, 0.0, 0.0))
 	_heal()
 	var there := _a.position
-	_cast("guardian_leap")
+	_cast("test_leap")
 	_place(_a, there + Vector3(0.0, 0.0, 8.0))
 	_finish_casts()
 	_check("leap: the boss jumps to the circle", Vector2(_world.enemies.pos[slot].x - there.x,
@@ -146,7 +146,7 @@ func _check_attacks() -> void:
 	_check("... and misses who left it", _hurt(_a), false)
 	_world.enemies.pos[slot] = at
 	_cancel_telegraph = true
-	_check("a hook can cancel a telegraph", _cast("guardian_stomp"), false)
+	_check("a hook can cancel a telegraph", _cast("test_stomp"), false)
 	_cancel_telegraph = false
 
 
@@ -169,10 +169,10 @@ func _check_phases() -> void:
 	_world.enemies.hp[slot] = max_hp * 0.6
 	fight.step(DT)
 	_check("under 65% health: phase 2", fight.phase, 2)
-	_check("... summons", "guardian_brood" in _world.enemy_attacks.attacks_of(slot), true)
+	_check("... summons", "test_brood" in _world.enemy_attacks.attacks_of(slot), true)
 	_place(_a, at + Vector3(20.0, 0.0, 0.0))
 	_place(_b, at + Vector3(-20.0, 0.0, 0.0))
-	_cast("guardian_brood")
+	_cast("test_brood")
 	_finish_casts()
 	var ids: Array = []
 	for i in _world.enemies.size:
@@ -197,7 +197,7 @@ func _check_phases() -> void:
 	_place(_b, at + Vector3(0.0, 0.0, 14.0))
 	_b.position.y += 1.3
 	_heal()
-	_cast("guardian_beams")
+	_cast("test_beams")
 	var cast: Dictionary = _world.enemy_attacks.casts[-1]
 	for i in int(1.7 / DT):
 		_world.enemy_attacks.step(DT)
@@ -220,7 +220,7 @@ func _check_phases() -> void:
 
 
 func _check_reuse() -> void:
-	var golem := _world.enemies.spawn("golem", _point + Vector3(0.0, 0.0, -10.0), {"guardian_eye": 1}, 1.0)
+	var golem := _world.enemies.spawn("golem", _point + Vector3(0.0, 0.0, -10.0), {"test_eye": 1}, 1.0)
 	_check("any enemy with a boss item attacks like it", _world.enemy_attacks.carriers.has(golem), true)
 	for i in int(2.0 / DT):
 		_world.enemy_attacks.step(DT)
@@ -238,7 +238,7 @@ func _check_win() -> void:
 	var data: Dictionary = (Content.enemies["test_boss"] as EnemyDef).boss
 	_check("its finale", data.finale, "evacuation")
 	data.erase("finale")
-	_cast("guardian_stomp")
+	_cast("test_stomp")
 	_ended.clear()
 	_finales.clear()
 	_world.enemies.hp[fight.slot] = 1.0

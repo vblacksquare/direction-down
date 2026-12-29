@@ -218,22 +218,28 @@ func _check_levels() -> void:
 	await _say("resume")
 
 
-## A shard of a dead star: the client is told the three, chooses one and gets another working of it.
+## A shard of a dead star: the client is told the three variations, chooses one and has it in the place of its ability.
 func _check_star() -> void:
 	var p := _world.local_player
 	await _say("eval world.give_item(world.players.values()[0], \"dead_star_shard\", 1)")
 	await _until(func() -> bool: return p.star_offer.size() == 3 and p.items.has("dead_star_shard"))
-	_check("three abilities of his reach the client", [p.star_offer.size(), p.star_offer.all(func(id: String) -> bool:
-		return p.items.has(id))], [3, true])
+	_check("three variations of abilities of his reach the client", [p.star_offer.size(), p.star_offer.all(func(id: String) -> bool:
+		return not p.items.has(id) and p.items.has(Content.root_of(id)))], [3, true])
 	var chosen: String = p.star_offer[1]
 	_world.variations.give(chosen)
 	_check("... gone at once", p.star_offer.size(), 0)
-	await _until(func() -> bool: return p.star_change.size() == 2)
-	_check("what it would be reaches the client, who has it not yet", [p.star_change.size() == 2 and p.star_change[0] == chosen, p.items.has(chosen)], [true, true])
-	_world.variations.answer(true)
-	await _until(func() -> bool: return not p.items.has(chosen))
-	_check("the chosen one is another, the shard used", [p.items.has(chosen), p.items.has("dead_star_shard"),
-		p.variation_of(Content.root_of(chosen)) != ""], [false, false, true])
+	await _until(func() -> bool: return p.items.has(chosen))
+	_check("the chosen one is in the place of its ability, the shard used", [p.items.has(chosen),
+		p.items.has(Content.root_of(chosen)), p.items.has("dead_star_shard"), p.star_offer.size()], [true, false, false, 0])
+	await _say("eval world.give_item(world.players.values()[0], \"dead_star_shard\", 1)")
+	await _until(func() -> bool: return p.star_offer.size() == 3)
+	var offered := p.star_offer.duplicate()
+	_world.variations.give("spear")
+	await _until(func() -> bool: return p.star_offer.size() == 3)
+	_check("what was not offered is refused, and the cards come back", [p.star_offer, p.items.has("dead_star_shard")], [offered, true])
+	_world.variations.decline()
+	await _until(func() -> bool: return not p.items.has("dead_star_shard"))
+	_check("none of them: the shard is gone", [p.star_offer.size(), p.items.has("dead_star_shard")], [0, false])
 
 
 func _check_abilities() -> void:

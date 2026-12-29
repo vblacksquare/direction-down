@@ -48,6 +48,9 @@ var _stats: GridContainer
 var _effects: VBoxContainer
 var _next: Label
 var _lines: RichTextLabel
+## The items that make the ability stronger, under their heading.
+var _boosts_head: Label
+var _boosts: RichTextLabel
 var _price: PriceRow
 var _lore: RichTextLabel
 var _foot: Label
@@ -112,6 +115,10 @@ func _init() -> void:
 	_box.add_child(_next)
 	_lines = _rich(15, UiStyle.text_dim)
 	_box.add_child(_lines)
+	_boosts_head = HudStyle.caption(16, UiStyle.spirit)
+	_box.add_child(_boosts_head)
+	_boosts = _rich(15, UiStyle.text_dim)
+	_box.add_child(_boosts)
 	_price = PriceRow.new()
 	_box.add_child(_price)
 	_lore = _rich(14, Color(UiStyle.text, 0.5))
@@ -142,32 +149,41 @@ static func of_ability(def: AbilityDef, items: Dictionary, hero: Dictionary = {}
 			Abilities.more_charges(items, def.id), by), "effects": effect_blocks(inflicted),
 		"cost": Abilities.cost_of(def, hero, int(by.get("mana_cost", level))),
 		"upgrades": Describe.ability_upgrades(def, items, hero, raised)}
-	for item_id: String in items:
-		var granting: ItemDef = Content.items.get(item_id)
-		if granting and granting.hidden and granting.ability == def.id:
-			_say_one(tip, granting)
 	if def.weapon == null:
 		tip["cooldown"] = Abilities.cooldown_of(def, hero, int(by.get("cooldown", level)))
-	var power := Power.of_ability(def.id, items, character)
-	if with_power and power > 0.0:
-		tip.kind += "\n" + Describe.t("POWER") % Describe.power(power)
+	for item_id: String in items:
+		var granting: ItemDef = Content.items.get(item_id)
+		if granting and granting.ability == def.id:
+			if granting.hidden:
+				_say_one(tip, granting)
+			if with_power:
+				_say_grown(tip, granting, int(items[item_id]), items, character)
 	return tip
 
 
-## What works by itself: jump, slide, sprint.
-static func of_skill(def: ItemDef, stacks: int, by: Dictionary = {}, character: String = "") -> Dictionary:
+## What works by itself: jump, slide, sprint. `items`: all its owner has, for what they add to its power.
+static func of_skill(def: ItemDef, stacks: int, by: Dictionary = {}, character: String = "",
+		items: Dictionary = {}) -> Dictionary:
 	var tip := {"title": Describe.label(def.name_key, def.id), "level": stacks, "icon": HudStyle.icon(def.mod_id, def.id),
 		"kind": Describe.t("TIP_PASSIVE"), "about": Describe.item_text(def, stacks, by), "stats": Describe.item_stats(def, stacks, by),
 		"effects": effect_blocks(def.hit_effects), "lore": Describe.item_lore(def),
 		"upgrades": Describe.skill_upgrades(def, stacks, by)}
-	_say_power(tip, def, stacks, character)
+	_say_grown(tip, def, stacks, items, character)
 	_say_one(tip, def)
 	return tip
 
 
+## The power of an inborn item with what the items add to it, and which of them do.
+static func _say_grown(tip: Dictionary, def: ItemDef, copies: int, items: Dictionary, character: String) -> void:
+	var line := Describe.grown_line(def, copies, items, character)
+	if line != "":
+		tip.kind += "\n" + line
+		tip["boosts"] = Describe.boosts_line(def, items)
+
+
 ## Its power, on a line of its own under what it is.
-static func _say_power(tip: Dictionary, def: ItemDef, stacks: int, character: String = "") -> void:
-	var line := Describe.power_line(def, stacks, character)
+static func _say_power(tip: Dictionary, def: ItemDef, stacks: int) -> void:
+	var line := Describe.power_line(def, stacks)
 	if line != "":
 		tip.kind += "\n" + line
 
@@ -359,6 +375,9 @@ func _build() -> void:
 	_next.text = str(tip.get("next_title", tr("TIP_NEXT_LEVEL"))).to_upper()
 	_next.visible = not upgrades.is_empty()
 	_fill_rich(_lines, "\n".join(upgrades) if _next.visible else tr("TIP_NO_UPGRADES") if tip.has("upgrades") else "", width)
+	_boosts_head.text = tr("TIP_BOOSTS").to_upper()
+	_boosts_head.visible = str(tip.get("boosts", "")) != ""
+	_fill_rich(_boosts, str(tip.get("boosts", "")), width)
 	_price.set_price(float(tip.get("cost", 0.0)), float(tip.get("cooldown", 0.0)))
 	var lore := str(tip.get("lore", "")) if _stage < LAST_STAGE else ""
 	_fill_rich(_lore, "[i]%s[/i]" % lore if lore != "" else "", width)

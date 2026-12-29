@@ -736,7 +736,7 @@ func _bottom_gap(vitals: Control) -> Vector2:
 
 ## The room over the bottom corners: x from, y to. All of it but where the cards of a new level stand.
 func _clear_of_cards() -> Vector2:
-	return Vector2(8.0, _level_cards.position.x - 8.0 if _level_cards.visible else _root.size.x - 8.0)
+	return Vector2(8.0, _level_cards.left() - 8.0 if _level_cards.visible else _root.size.x - 8.0)
 
 
 ## How far off the middle a thing `wide` must stand to be in the gap: no further than it has to.
@@ -1150,7 +1150,7 @@ func _update_sheet(p: Player) -> void:
 	enemy_bars.visible = not sheet
 	# It shows itself every frame, whoever hides it.
 	# Aboard the ship there is no land to show.
-	_minimap.modulate.a = 0.0 if sheet or world.in_flight() else 1.0
+	_minimap.modulate.a = 0.0 if sheet or world.in_flight() or _level_cards.covers(_minimap) else 1.0
 	# Between the panels.
 	_boss_bar.pivot_offset = Vector2(_boss_bar.size.x * 0.5, 0.0)
 	_boss_bar.scale = Vector2.ONE * (BOSS_BAR_SHRUNK if sheet else 1.0)
@@ -1404,7 +1404,8 @@ func pickup(def: ItemDef, text: String = "", seconds: float = 3.0) -> void:
 ## A shard of a dead star has made this of an ability: what it does now, long enough to be read.
 func varied(def: ItemDef) -> void:
 	var p := world.local_player if world else null
-	pickup(def, Describe.plain(Describe.item_text(def, int(p.items.get(def.id, 1)) if p else 1)), 8.0)
+	pickup(def, Describe.plain(Describe.item_text(def, int(p.items.get(def.id, 1)) if p else 1,
+		LevelCards.levels(def, p) if p else {})), 8.0)
 
 
 ## The bar in order: weapons and other abilities, movement skills, what works by itself, the special.
@@ -1423,6 +1424,7 @@ func _refresh_abilities(p: Player) -> void:
 		var slot := HudWidgets.AbilitySlot.new(def, AbilityBinds.tag_text(id) if p.is_local else "", int(levels.get(id, 1)))
 		slot.owner_player = p
 		slot.reload_level = p.level_of(id, "reload")
+		slot.power = Power.of_ability(id, p.items, p.character)
 		_bar_entries.append(slot)
 		if def.movement:
 			_movement.add_child(slot)
@@ -1464,9 +1466,10 @@ func _add_passives(p: Player) -> void:
 		if not def.mana_stats.is_empty():
 			icon.bonus_level = p.item_level(item_id, def.mana_stats.keys()[0])
 			icon.neutral_level = p.item_level(item_id, "mana_neutral")
+		icon.power = Power.of_grown(def, level, p.items, p.character)
 		_passives.add_child(icon)
 		_tips[icon] = func() -> Dictionary: return HoverTip.of_skill(def, level, StatLevels.of_item(def, level, p.raised),
-			p.character)
+			p.character, p.items)
 
 
 ## `seen`: whose weapon winds up round the crosshair. The bar is of _shown.

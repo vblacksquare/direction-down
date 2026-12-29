@@ -1,16 +1,19 @@
 extends Node
 ## The Keeper's model, its animations and what the client draws of it: a clip for everything it does, timed like its
 ## attacks in mods/core/keeper.gd, the telegraphs the server really sends drawn by BossView (the dry circles of the
-## ninth wave, the maelstrom's turning water and its current, the water of each strike), its arrival and its going down.
+## ninth wave, the lamp's beam and the pilings, a whirlpool and its current, the water of each strike), its arrival and
+## its going down.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/keeper_model.gd
 
 const DT := 1.0 / 30.0
 const PLANET := "ashen_coast"
-## Every attack of the Keeper; the beams alone last, so their clip loops and ends.
-const ATTACKS := ["keeper_arrival", "keeper_claw", "keeper_anchor", "keeper_spout", "keeper_surge", "keeper_beacon",
-	"keeper_maelstrom", "keeper_flares"]
+const KeeperFx := preload("res://mods/core/keeper_fx.gd")
+## Every attack of the Keeper with a clip; those of LASTING go on for a while, so their clip loops and ends.
+const ATTACKS := ["keeper_arrival", "keeper_claw", "keeper_anchor", "keeper_haul", "keeper_spout", "keeper_surge",
+	"keeper_lamp", "keeper_flares"]
+const LASTING := ["keeper_lamp", "keeper_flares"]
 
 var _world: World
 var _player: Player
@@ -87,7 +90,7 @@ func _check_timings() -> void:
 			continue
 		_check("... which strikes with the telegraph", _anim.socket_of(attack.anim).get("time", -1.0),
 			attack.windup, 0.001)
-		if attack.shape in ["beams", "volley"]:
+		if id in LASTING:
 			var loop: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_loop")
 			var end: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_end")
 			_check("... loops while active", loop != null and loop.loop, true)
@@ -151,7 +154,7 @@ func _check_views() -> void:
 	_check("activated", fight.try_activate(_player), true)
 	var arrival: Dictionary = _sent[-1]
 	_boss_view.add_telegraph(arrival)
-	var state := {"stage": "arriving", "def_id": _def.id, "slot": -1, "phase": 0, "phases": 3, "hp": 0.0,
+	var state := {"stage": "arriving", "def_id": _def.id, "slot": -1, "phase": 0, "phases": 1, "hp": 0.0,
 		"max_hp": 1.0}
 	_boss_view.apply(state)
 	_check("the Keeper is seen coming up", _view.casts.figures.size(), 1)
@@ -186,29 +189,65 @@ func _check_views() -> void:
 			"keeper_surge":
 				var cut := _meshes().filter(func(m: MeshInstance3D) -> bool: return m.material_override is ShaderMaterial)
 				_check("... its red leaves the dry circles out", [(t.safe as Array).size() >= 3, cut.size() > 0], [true, true])
-			"keeper_maelstrom":
-				var feet := at + Vector3(12.0, 0.0, 0.0)
-				var pull := _boss_view.current_at(feet)
-				_check("... and the client is carried as the server carries", pull.x < -0.5, true)
+			"keeper_lamp":
+				var light := _boss_view.find_child("Searchlight", true, false)
+				_check("... its beam", light != null, true)
+				if light:
+					light.draw_at(0.5)
+					_check("... lies where it will begin, not yet burning", [light._marks.visible, light._shaft.visible],
+						[true, false])
+					light.draw_at(float(t.windup) + 0.5)
+					_check("... then burns", [light._marks.visible, light._shaft.visible], [false, true])
 		var effects := _world.fx_root().get_child_count()
 		_run(float(t.windup))
 		if attack.strike_view.is_valid():
 			_check("... its strike is seen", _world.fx_root().get_child_count() > effects, true)
-		if attack.shape in ["beams", "volley"]:
+		if id in LASTING:
 			_check("... and it loops while it lasts", _clip(slot), _anim.clips[attack.anim + "_loop"])
 		_boss_view.end_telegraphs([t.id])
 		_world.enemy_attacks.end_casts()
 		_run(3.0)
 		_check("... then it stands again", _clip(slot), _anim.idle)
 
+	_check_pool(at)
+	_check_piling()
 	var drawn := _world.fx_root().get_child_count()
 	_view._gone[slot] = _view.cur[slot]
 	_view.cur.erase(slot)
-	_boss_view.apply(state.merged({"stage": "dead", "slot": slot, "phase": 3}, true))
+	_boss_view.apply(state.merged({"stage": "dead", "slot": slot, "phase": 1}, true))
 	_check("dead, its body plays its going down", _view.casts.figures.size(), 1)
 	_check("... and the sea is left to close over it",
 		_def.death_view.call(_world, {"position": at, "def_id": _def.id}), false)
 	_check("... drawn so far", _world.fx_root().get_child_count() >= drawn, true)
+
+
+func _check_pool(at: Vector3) -> void:
+	var before := _meshes().size()
+	var middle := at + Vector3(0.0, 0.0, 14.0)
+	_world.enemy_attacks.cast(Content.enemy_attacks.keeper_pool, -1, middle)
+	var t: Dictionary = _sent[-1]
+	_boss_view.add_telegraph(t)
+	_run(float(t.windup) + 0.1)
+	_check("a whirlpool is drawn", _meshes().size() > before, true)
+	var pull := _boss_view.current_at(middle + Vector3(3.0, 0.0, 0.0))
+	_check("... and the client is carried as the server carries", pull.x < -0.5, true)
+	_boss_view.end_telegraphs([t.id])
+	_world.enemy_attacks.end_casts()
+
+
+## A solid of the Keeper's is drawn as its timbers, any other is left to the game.
+func _check_piling() -> void:
+	var node := Node3D.new()
+	add_child(node)
+	var ctx := {"world": _world, "node": node, "cancel": false,
+		"solid": {"id": 1, "size": Vector3(2.6, 5.0, 2.6), "data": {"keeper": "piling"}}}
+	KeeperFx.draw_piling(ctx)
+	_check("a piling is drawn as timbers", [ctx.cancel, node.find_children("*", "MeshInstance3D", true, false).size() > 5],
+		[true, true])
+	var other := {"world": _world, "node": node, "cancel": false, "solid": {"id": 2, "size": Vector3.ONE, "data": {}}}
+	KeeperFx.draw_piling(other)
+	_check("... and nothing else is taken for one", other.cancel, false)
+	node.free()
 
 
 func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:

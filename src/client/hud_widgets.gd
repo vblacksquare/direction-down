@@ -458,6 +458,8 @@ class AbilitySlot:
 	var _flash := 0.0
 	## 1 the moment a charge comes back, down to 0: the pop and the ring round the slot.
 	var _snap := 0.0
+	## What it is worth with the items that make it stronger (Power.of_ability), 0 for nothing to show.
+	var power := 0.0
 	## The level its weapon reloads at, where levels raised one number alone; 0 for the level shown.
 	var reload_level := 0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
@@ -548,21 +550,38 @@ class AbilitySlot:
 		elif _no_mana:
 			_middle(tr("HUD_NO_MANA").to_upper(), 16, UiStyle.mana)
 		HudWidgets.paint_level(_box, _level_number, _level)
+		if power > 0.0:
+			HudWidgets.outlined(_box, Vector2(3.0, SIZE - 8.0), str(roundi(power)), 14, UiStyle.gold)
 		if _cost > 0.0:
 			HudWidgets.outlined(_box, Vector2(SIZE - 3.0, 14.0), str(roundi(_cost)), 16, UiStyle.mana, true)
 		_draw_key(usable)
 		_draw_tally()
 
-	## What it has brought so far, a line each over the slot, the last one lowest.
+	## What it has brought so far. A line with a "short" stands on the icon itself, in its lower left corner, the last one
+	## lowest; the others are written over the slot, the last one lowest.
 	func _draw_tally() -> void:
 		var font_size := 15 + roundi(5.0 * _grown * _grown)
+		_draw_shorts(_tally.filter(func(l: Dictionary) -> bool: return l.has("short")))
 		var y := -7.0
 		for i in range(_tally.size() - 1, -1, -1):
+			if _tally[i].has("short"):
+				continue
 			var text := str(_tally[i].get("text", ""))
 			var w := HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			var color: Color = _tally[i].get("color", UiStyle.bone)
 			HudWidgets.outlined(_box, Vector2(SIZE - w, y), text, font_size, color.lerp(Color.WHITE, _grown * 0.6))
 			y -= font_size + 2.0
+
+	func _draw_shorts(lines: Array) -> void:
+		var y := SIZE - 9.0
+		for i in range(lines.size() - 1, -1, -1):
+			var text := str(lines[i].short)
+			var font_size := 15 + roundi(4.0 * _grown * _grown)
+			while font_size > 10 and HudStyle.display().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TextScale.px(font_size)).x > SIZE - 6.0:
+				font_size -= 1
+			var color: Color = lines[i].get("color", UiStyle.bone)
+			HudWidgets.outlined(_box, Vector2(4.0, y), text, font_size, color.lerp(Color.WHITE, _grown * 0.6))
+			y -= font_size - 1.0
 
 	func _draw_stroke(line: Rect2, usable: bool, brief: bool, done: float) -> void:
 		var item := _box.get_canvas_item()
@@ -641,6 +660,8 @@ class PassiveIcon:
 	## Copies of ItemDef.counts the player has.
 	var _count := 0
 
+	## What it is worth with the items that make it stronger (Power.of_grown), 0 for nothing to show.
+	var power := 0.0
 	## The level the number under it stands at, where levels raised one number alone; 0 for the level shown.
 	var bonus_level := 0
 	## The same of the share of mana at which there is no bonus (ItemDef.mana_share).
@@ -682,6 +703,9 @@ class PassiveIcon:
 			HudWidgets.outlined(self, Vector2((SIDE - w) * 0.5, SIDE - 7.0), _bonus, 14, color)
 		if _count > 0:
 			HudWidgets.outlined(self, Vector2(SIDE - 2.0, SIDE - 3.0), "+%d" % _count, 14, UiStyle.spirit, true)
+		# In the corner the abilities have it in; what the mana gives now takes the whole of that line.
+		if power > 0.0 and _bonus == "":
+			HudWidgets.outlined(self, Vector2(2.0, SIDE - 3.0), str(roundi(power)), 13, UiStyle.gold)
 		HudWidgets.paint_level(self, _level_number, _level)
 
 

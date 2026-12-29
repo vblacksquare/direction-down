@@ -5,11 +5,11 @@
 	"author": "Direction Down",
 	"repo": "vblacksquare/direction-down-pawnbroker",
 	"picture": "picture.jpg",
-	"api": "1.32",
+	"api": "1.34",
 	"side": "both",
 	"tags": ["boss", "sound"],
 	"entry": "main.gd",
 	"languages": ["ru", "en"],
-	"description": {"ru": "Новый босс первой планеты. Процентщица прыгает с топором, бьёт издали графиками синуса и косинуса, летающих осыпает монетами с процентами, хватает весь отряд и задаёт каждому пример. Кто ошибся, ходит с «Долгом» до конца планеты.",
-		"en": "A new boss of the first planet. The Pawnbroker leaps with an axe, strikes from afar with the graphs of sine and cosine, showers those who fly with coins at interest, seizes the whole squad and sets everyone a sum. Whoever gets it wrong carries Debt until the planet is left behind."}
+	"description": {"ru": "Новый босс первой планеты. Процентщица машет топором и прыгает с ним, чертит графики синуса и косинуса, которые потом ползут по земле, сыплет монетами и взыскивает то, что вы не подобрали, хватает весь отряд и задаёт каждому пример. Кто ошибся, ходит с «Долгом» до конца планеты.",
+		"en": "A new boss of the first planet. The Pawnbroker sweeps and leaps with an axe, plots graphs of sine and cosine that then slide over the ground, showers coins and calls in the ones you leave lying, seizes the whole squad and sets everyone a sum. Whoever gets it wrong carries Debt until the planet is left behind."}
 }

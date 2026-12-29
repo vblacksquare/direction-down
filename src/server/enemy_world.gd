@@ -1091,6 +1091,8 @@ func pace_at(def: EnemyDef, p: Vector3) -> float:
 func _behave(i: int, def: EnemyDef, edt: float, peer: int, target_pos: Vector3, dist: float, targets: Array) -> bool:
 	_take_turn(i, edt, peer, target_pos, dist, targets)
 	var decided: Variant = def.behavior.call(_turn)
+	if world.enemy_attacks.is_striding(i):
+		_turn.direction = _turn.direction.limit_length(1.0) * world.enemy_attacks.stride(i)
 	return decided is bool and decided
 
 
@@ -1143,7 +1145,7 @@ func try_attack(i: int, peer: int, target_pos: Vector3, dist: float, targets: Ar
 
 
 func ready_for(i: int, what: String) -> bool:
-	return rooted[i] <= 0.0 and float(_ready_at[i].get(what, 0.0)) <= _clock
+	return rooted[i] <= 0.0 and not world.enemy_attacks.is_striding(i) and float(_ready_at[i].get(what, 0.0)) <= _clock
 
 
 func cool_down(i: int, what: String, seconds: float) -> void:

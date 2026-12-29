@@ -131,6 +131,9 @@ const LIST := {
 		"drawn_enemy": "Client, since 1.19: an enemy as it is drawn now: `{\"def_id\", \"position\", \"yaw\", \"size\", \"health\"}`, or {}",
 		"boss_state": "Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {}",
 		"leave_mark": "Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground",
+		"vary_enemy_clip": "Client, since 1.34: the clip of the attack an enemy is at goes on as `<clip><suffix>`, of the same length",
+		"attack_shown": "Client, since 1.34: whether an attack is still shown, by the `id` its views are given",
+		"in_safe_scene": "Server, since 1.34: whether a player watches a scene that keeps its watchers safe",
 	}],
 	"Fx": ["res://src/client/fx.gd", "Client: visual effects by id, see `api.vfx`", {
 		"play": "Draws an effect, thinned like the game's", "show": "The same, without the thinning",

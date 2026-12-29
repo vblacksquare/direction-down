@@ -10,8 +10,12 @@ extends SkeletonModifier3D
 const FADE_OUT := 0.2
 ## A clip that begins during another starts from where that one had the body and is clear of it after this.
 const TAKE_OVER := 0.08
+## ... and the hips, the legs and the height he stands at after this: they carry him.
+const STEP_OVER := 0.16
 ## How far the hips come to the clip's own.
 const HIPS := 0.5
+## ... and all the way in a clip that turns him round: from the first angle between the two on, radians, wholly at the second.
+const TURNS := Vector2(1.4, 2.3)
 ## Each one's part of the look up and down; the arms' comes on top of the torso's.
 const AIM := {"spine": 0.22, "chest": 0.26, "shoulder.L": 0.52, "shoulder.R": 0.52, "head": 0.3}
 ## At the first speed (m/s) the legs still do what the clip does, at the second only what they do anyway.
@@ -48,7 +52,7 @@ var _legs := 0.0
 var _stays := 0.0  # how much of the clip the legs follow now
 var _time := -1.0
 var _left := INF  # seconds a held clip still goes on; INF: it plays once
-var _from: Dictionary = {}  # bone -> the pose the clip before this one had it in
+var _from: Dictionary = {}  # bone -> the pose the clip before this one had it in; "at" -> where the hips stood
 var _now: Dictionary = {}
 
 
@@ -150,16 +154,21 @@ func _process_modification() -> void:
 	var out := smoothstep(0.0, FADE_OUT, _left) if _left < INF else 1.0 - smoothstep(_anim.length - FADE_OUT, _anim.length, _time)
 	var weight := (1.0 if not _from.is_empty() else smoothstep(0.0, _fade_in, _time)) * out
 	var wide := _round_the_hip(weight)  # asked while the body still has the pose the movement gave it
-	var hips := _clip_pose(_hips)
+	var hips := _carry(_hips)
 	var above := _sk.get_bone_parent(_hips)
 	var ground := _sk.get_bone_global_pose(above).basis.get_rotation_quaternion() if above >= 0 else Quaternion.IDENTITY
 	var torso := ground * hips * _clip_pose(_spine)
-	_sk.set_bone_pose_rotation(_hips, _sk.get_bone_pose_rotation(_hips).slerp(hips, lerpf(HIPS, 1.0, _stays) * weight))
+	var moved := _sk.get_bone_pose_rotation(_hips)
+	var gives := lerpf(HIPS, 1.0, maxf(_stays, smoothstep(TURNS.x, TURNS.y, moved.angle_to(hips))))
+	_sk.set_bone_pose_rotation(_hips, moved.slerp(hips, gives * weight))
 	if _stays > 0.0:
 		for bone in _lower:
-			_sk.set_bone_pose_rotation(bone, _sk.get_bone_pose_rotation(bone).slerp(_clip_pose(bone), _stays * weight))
+			_sk.set_bone_pose_rotation(bone, _sk.get_bone_pose_rotation(bone).slerp(_carry(bone), _stays * weight))
 		if _heights[_anim] >= 0:
 			var stands := _anim.position_track_interpolate(_heights[_anim], fmod(_time, _anim.length))
+			if _from.has("at") and _time < STEP_OVER:
+				stands = (_from["at"] as Vector3).lerp(stands, smoothstep(0.0, STEP_OVER, _time))
+			_now["at"] = stands
 			_sk.set_bone_pose_position(above, _sk.get_bone_pose_position(above).lerp(stands, _stays * weight))
 	if pushes and _heights[_anim] >= 0:
 		var aside := _anim.position_track_interpolate(_heights[_anim], fmod(_time, _anim.length)) - _sk.get_bone_rest(above).origin
@@ -199,6 +208,15 @@ func _round_the_hip(weight: float) -> Dictionary:
 func _clip_pose(bone: int) -> Quaternion:
 	var track: int = _tracks[_anim].get(bone, -1)
 	return _anim.rotation_track_interpolate(track, fmod(_time, _anim.length)) if track >= 0 else _sk.get_bone_rest(bone).basis.get_rotation_quaternion()
+
+
+## The pose of the hips or of a bone below them, coming out of the one the clip before had.
+func _carry(bone: int) -> Quaternion:
+	var to := _clip_pose(bone)
+	if _from.has(bone) and _time < STEP_OVER:
+		to = (_from[bone] as Quaternion).slerp(to, smoothstep(0.0, STEP_OVER, _time))
+	_now[bone] = to
+	return to
 
 
 ## Turns a bone to its pose in the clip, coming out of the one the clip before it had.

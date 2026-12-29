@@ -89,10 +89,8 @@ var last_raised: Dictionary = {}
 ## Server: {item id: copies} a boss has left that are not handed out yet (Variations), and the stage they were earned on.
 var owed: Dictionary = {}
 var owed_stage := 0
-## The abilities a shard of a dead star offers to change, on the server and for the owner.
+## The variations of his abilities a shard of a dead star offers, on the server and for the owner.
 var star_offer: Array[String] = []
-## What a shard has made of the one he gave it, until he takes it or leaves it: [the item he has, the variation], or [].
-var star_change: Array[String] = []
 ## The inborn items that are another variation now: root id -> the id he has. Kept by recompute_stats.
 var _varied: Dictionary = {}
 ## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
@@ -204,8 +202,9 @@ var _lying := false
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
-## A mod's own look says already that nothing can hurt him: the rings of the ward stay away.
-var ward_hidden := false
+## A mod's own look (CharacterDef.aura) knows by itself that nothing can hurt him now: the ward closes on every screen,
+## not only where his motor is known.
+var warded := false
 ## What a dash leaves behind it (client only; null without a skeleton).
 var _dash_trail: DashTrail
 var _charge: ThrowCharge  # on the weapon held back for a throw
@@ -490,7 +489,7 @@ func save_state() -> Dictionary:
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
 		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(), "offer_rarities": offer_rarities.duplicate(),
-		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(), "star_change": star_change.duplicate(),
+		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(),
 		"planet_levels": planet_levels, "planet_stage": planet_stage, "bought": bought.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
@@ -517,7 +516,6 @@ func restore_state(state: Dictionary) -> void:
 	owed = state.get("owed", {}).duplicate()
 	owed_stage = int(state.get("owed_stage", 0))
 	star_offer.assign(state.get("star_offer", []))
-	star_change.assign(state.get("star_change", []))
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])
@@ -1536,7 +1534,7 @@ func _pose(delta: float = get_process_delta_time()) -> void:
 	if _ward:
 		if rig:  # not a child of a scaled figure
 			_ward.fit(size_scale())
-		_ward.advance(delta, alive and not ward_hidden and float(motor["invuln_time"]) > 0.0)
+		_ward.advance(delta, alive and (warded or float(motor["invuln_time"]) > 0.0), rig == null and burst == "")
 	if rig:
 		_move_rig(delta)
 	if animator:
@@ -1796,6 +1794,12 @@ func set_ghost_presence(presence: float) -> void:
 ## How solid they are drawn now.
 func ghost_presence() -> float:
 	return clampf(_ghost_shown, 0.0, 1.0)
+
+
+## The light of his ward, for a mod's own look.
+func tint_ward(color: Color) -> void:
+	if _ward:
+		_ward.tint(color)
 
 
 ## The ghostly parts of the body are as solid as the mana is full (in percent of max mana); they go out in death.

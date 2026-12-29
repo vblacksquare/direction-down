@@ -51,8 +51,8 @@ var stance: Dictionary = {}
 ## Chains of bones of its model that hang and swing by themselves, a cloak or a braid: [{"chains": the first bone of each,
 ## "stiffness", "drag", "gravity", "radius": half the thickness in metres, "tip": length of the last bone, "centre": a bone
 ## whose own motion does not count, "off": {a bone they stay outside of: its radius}, "behind": {a bone they stay behind of:
-## how far, metres}, "floor": metres over the ground under it at which they lie down on it, 0: they do not}] (Models.SWINGS
-## has the defaults).
+## how far, metres}, "floor": metres over the ground under it at which they lie down on it, 0: they do not, "wind": how hard
+## the air stirs them}] (Models.SWINGS has the defaults).
 var swings: Array = []
 ## How a body that floats leans into the way it goes, in degrees: {"forward": 35.0, "back": 15.0, "side": 20.0, "bank": 14.0}
 ## and more (FlightLean.DEFAULTS). Empty: it does not lean. Not on the hero's skeleton.

@@ -12,7 +12,7 @@ const IRON := Color(0.34, 0.35, 0.33)
 ## The part of the blade that leaves the light, metres from the right fist to the point (tools/blender/toll_clips.py).
 const BLADE := Vector2(0.62, 1.33)
 ## Seconds the blade draws its trail before and after it lands: [cut, wide].
-const TRAIL := [Vector2(0.095, 0.11), Vector2(0.13, 0.16)]
+const TRAIL := [Vector2(0.085, 0.09), Vector2(0.10, 0.10)]
 const TRAIL_LIFE := [0.20, 0.30]
 
 ## The air the blade has torn: hard and pale along its point, a cold light within, streaks that run after it and the ribbon
@@ -53,6 +53,20 @@ void fragment() {
 	ALBEDO = steel.rgb;
 	ALPHA = tail * across * brush * ends * 0.5 * (1.0 - smoothstep(0.5, 1.0, age));
 }"
+## The same half ring on its way without him: whole from end to end, hard along its front and torn behind.
+const WAVE := "shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
+uniform vec4 steel : source_color;
+uniform vec4 soul : source_color;
+uniform float age = 0.0;
+void fragment() {
+	float ends = smoothstep(0.0, 0.30, UV.x) * smoothstep(1.0, 0.70, UV.x);
+	float edge = smoothstep(1.0, 0.95, UV.y);
+	float rag = 0.55 + 0.45 * sin(UV.x * 61.0 + 5.0 * sin(UV.x * 17.0) + age * 20.0);
+	float behind = smoothstep(0.35 + 0.35 * rag, 0.97, UV.y);
+	ALBEDO = mix(soul.rgb * 0.8, steel.rgb, smoothstep(0.75, 0.95, UV.y));
+	ALPHA = ends * edge * behind * (0.45 + 0.4 * smoothstep(0.88, 0.95, UV.y)) * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.75, 1.0, age));
+}"
 ## Links seen from the side and from the edge in turn, drawn on a strip. UV.x counts them, UV.y goes across.
 const CHAIN := "shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha;
@@ -70,12 +84,57 @@ void fragment() {
 	ALPHA = (1.0 - smoothstep(-0.03, 0.03, d)) * (1.0 - smoothstep(0.55, 1.0, age));
 }"
 
+## A ghost in two passes. This one draws nothing and only keeps how near his outside is.
+const OUTSIDE := "shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_always, shadows_disabled, fog_disabled;
+void fragment() {
+	ALBEDO = vec3(0.0);
+	ALPHA = 0.0;
+}"
+## And this one the figure: thin 0 as it was painted, 1 a hollow with a cold edge, in which mist goes up and which has no feet.
+const GHOST := "shader_type spatial;
+render_mode blend_mix, cull_back, depth_draw_never, shadows_disabled;
+#include \"res://src/client/toon_light.gdshaderinc\"
+#include \"res://src/client/hero_space.gdshaderinc\"
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform float brightness = 1.0;
+uniform vec4 soul : source_color = vec4(0.72, 0.86, 0.80, 1.0);
+uniform float thin : hint_range(0.0, 1.0) = 0.0;
+varying vec3 rest;
+void vertex() {
+	rest = CUSTOM0.xyz;
+}
+void fragment() {
+	vec3 painted = texture(albedo_texture, UV).rgb * albedo.rgb * brightness;
+	float edge = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float rim = space_cel(edge, 0.50) * 0.30 + space_cel(edge, 0.74) * 0.70;
+	float mist = space_noise(rest * vec3(9.0, 4.0, 9.0) - vec3(0.0, TIME * 0.8, 0.0)) * 0.67
+			+ space_noise(rest * vec3(19.0, 8.0, 19.0) - vec3(0.0, TIME * 1.3, 0.0)) * 0.33;
+	float wisp = space_cel(mist, 0.56);
+	float feet = smoothstep(0.02, 0.75, rest.y + (mist - 0.5) * 0.5);
+	float grey = dot(painted, vec3(0.3, 0.6, 0.1));
+	float hollow = (0.10 + 0.13 * wisp + 0.30 * grey + 0.62 * rim) * mix(0.12, 1.0, feet);
+	ALBEDO = mix(painted, soul.rgb * (0.25 + grey), thin);
+	EMISSION = soul.rgb * (0.05 + 0.10 * wisp + 0.42 * rim) * thin;
+	ALPHA = mix(1.0, hollow, smoothstep(0.0, 1.0, thin));
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}"
+## The shell round him while nothing can hurt him.
+const WARD := Color(0.45, 0.95, 0.90)
+## As long as this off the ground he still counts as on it (toll.gd AIR_GRACE).
+const AIR_GRACE := 0.1
+
 static var _shaders: Dictionary = {}
 
 
 static func register(api: ModApi) -> void:
 	api.vfx({"id": "toll_slash", "play": _slash})
 	api.vfx({"id": "toll_arc", "play": _arc})
+	api.vfx({"id": "toll_wave", "play": _wave})
+	api.vfx({"id": "toll_echo", "play": _echo})
+	api.vfx({"id": "toll_knell", "play": _knell, "warmup": false})
 	api.vfx({"id": "toll_chain", "play": _chain})
 	api.vfx({"id": "toll_shroud", "play": _shroud})
 	api.vfx({"id": "toll_loose", "play": _loose})
@@ -176,6 +235,94 @@ class Slash extends Node3D:
 			_trail.push(at.origin + way * Me.BLADE.x, point, _time)
 
 
+## The weight of the sword for so many seconds, a blow: its point ploughs the ground where it drags over it, and where it falls
+## into it the earth flies and the view of whoever is near shakes.
+static func drag(p: Player, wide: bool, seconds: float) -> void:
+	var parent := p.world.fx_root()
+	if parent == null or p.visual == null:
+		return
+	var old := parent.get_node_or_null("TollDrag%d" % p.peer_id)
+	if old:
+		old.name = "TollDragOver"
+		old.queue_free()
+	var node := Drag.new()
+	node.name = "TollDrag%d" % p.peer_id
+	node.player = p
+	node.wide = wide
+	node.left = seconds
+	node.blade = blade_of(p.visual)
+	parent.add_child(node)
+
+
+class Drag extends Node:
+	## This near the ground the point is in it, metres; it falls into it out of this height, no slower than that, m/s.
+	const NEAR := 0.22
+	const HIGH := 0.6
+	const FALLS := 5.0
+	## Metres between two clods it turns up.
+	const CLOD := 0.11
+	const EARTH := Color(0.17, 0.145, 0.11, 0.0)  # alpha: how hot it leaves
+	const DUST := Color(0.44, 0.41, 0.36, 0.26)
+
+	var player: Player
+	var blade: BoneAttachment3D
+	var wide := false
+	var left := 1.0
+	var _point := Vector3.INF
+	var _high := false
+	var _gone := 0.0
+
+	func _process(delta: float) -> void:
+		left -= delta
+		if left <= 0.0 or not is_instance_valid(player) or not is_instance_valid(blade) or not player.alive:
+			queue_free()
+			return
+		if delta <= 0.0:
+			return
+		var point := blade.global_transform * Vector3(0.0, Me.BLADE.y, 0.0)
+		var was := _point
+		_point = point
+		if was == Vector3.INF or not bool(player.motor["grounded"]):
+			return
+		var level := player.world.level
+		var ground := maxf(level.height_at(point.x, point.z), player.position.y - 0.4) if level else player.position.y
+		var above := point.y - ground
+		if above > HIGH:
+			_high = true
+		if above > NEAR:
+			return
+		var at := Vector3(point.x, ground, point.z)
+		if _high:
+			_high = false
+			if (was.y - point.y) / delta >= FALLS:
+				_thump(at)
+				return
+		_gone += Vector2(point.x - was.x, point.z - was.z).length()
+		if _gone < CLOD:
+			return
+		_gone = 0.0
+		var way := (point - was).normalized()
+		var motes := FxMotes.of(get_parent())
+		for i in FxMotes.some(1.0, at):
+			motes.puff(at + Vector3.UP * 0.05, way * 0.6 + Vector3.UP * 0.3, DUST, randf_range(0.4, 0.7), 0.08, 0.45, 3.0, 0.2)
+		for i in FxMotes.some(1.6, at):
+			motes.bit(at, way * randf_range(0.5, 2.0) + Vector3(randf_range(-0.8, 0.8), randf_range(0.8, 2.2), randf_range(-0.8, 0.8)), EARTH,
+				Vector3.ONE * randf_range(0.02, 0.045), 0.6, ground + 0.01)
+
+	func _thump(at: Vector3) -> void:
+		var hard := 1.4 if wide else 1.0
+		var motes := FxMotes.of(get_parent())
+		for i in FxMotes.some(10.0 * hard, at):
+			var a := Vector2.from_angle(randf() * TAU)
+			var out := Vector3(a.x, 0.0, a.y)
+			motes.puff(at + out * 0.15, out * randf_range(1.0, 3.4) * hard + Vector3.UP * randf_range(0.3, 1.2), DUST, randf_range(0.5, 0.9), 0.16, 0.95 * hard, 4.0, 0.25)
+		for i in FxMotes.some(14.0 * hard, at):
+			var a := Vector2.from_angle(randf() * TAU) * randf_range(0.4, 2.2)
+			motes.bit(at, Vector3(a.x, randf_range(2.5, 6.0) * hard, a.y), EARTH, Vector3(randf_range(0.02, 0.06), randf_range(0.015, 0.03), randf_range(0.02, 0.05)), 1.1, at.y + 0.01)
+		CombatFeel.quake(player.world, at, 0.6 if wide else 0.45, 9.0)
+		Sfx.play_at("toll_thump", at, 3.0 if wide else 0.0)
+
+
 ## Where a blow lands: his foot stamps the dust up, earth and sparks fly the way the blade goes. way: 1 to his right, -1 to his
 ## left, 0 for the cut that comes down. met: whether the blade is in somebody.
 static func land(p: Player, wide: bool, way: float, met: bool) -> void:
@@ -195,7 +342,7 @@ static func land(p: Player, wide: bool, way: float, met: bool) -> void:
 			motes.puff(foot + out * 0.2, out * randf_range(1.5, 3.2) + Vector3.UP * 0.4, Color(0.44, 0.41, 0.36, 0.30), randf_range(0.35, 0.6), 0.16, 0.75, 4.0, 0.25)
 		for i in FxMotes.some(7.0 if wide else 4.0, foot):
 			motes.bit(foot + ahead * randf_range(0.2, 0.9) + side * randf_range(-0.4, 0.4), ahead * randf_range(0.5, 3.0) + side * way * randf_range(0.5, 3.0)
-				+ Vector3.UP * randf_range(1.5, 4.0), Color(0.25, 0.22, 0.18), Vector3.ONE * randf_range(0.02, 0.06), 0.8, p.position.y + 0.02)
+				+ Vector3.UP * randf_range(1.5, 4.0), Color(0.25, 0.22, 0.18, 0.0), Vector3.ONE * randf_range(0.02, 0.06), 0.8, p.position.y + 0.02)
 	if met:
 		motes.star(tip.lerp(p.middle() + ahead * 1.4, 0.4), Color(1.0, 0.97, 0.88), 1.5 if wide else 1.0, 0.10)
 		for i in FxMotes.some(16.0 if wide else 9.0, tip):
@@ -222,7 +369,8 @@ static func _held(figure: Node, bone: String, name: String) -> BoneAttachment3D:
 	return null
 
 
-static func _arc(parent: Node3D, args: Dictionary) -> Node:
+## Half a ring on the ground's plane, from his right over the front to his left.
+static func _half_ring() -> ArrayMesh:
 	const N := 32
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -233,9 +381,14 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 			var r := lerpf(0.35, 1.0, corner.y)
 			st.set_uv(Vector2((k + corner.x) / N, corner.y))
 			st.add_vertex(Vector3(cos(a) * r, 0.0, -sin(a) * r))
+	return st.commit()
+
+
+## args.player: whom it goes with; without him it stays where it is, turned by args.yaw.
+static func _arc(parent: Node3D, args: Dictionary) -> Node:
 	var mat := _material(ARC)
-	mat.set_shader_parameter("steel", STEEL)
-	var sheet := _sheet(st.commit(), mat)
+	mat.set_shader_parameter("steel", args.get("color", STEEL))
+	var sheet := _sheet(_half_ring(), mat)
 	parent.add_child(sheet)
 	var radius := float(args.get("radius", 5.5))
 	sheet.scale = Vector3(radius, 1.0, radius)
@@ -247,6 +400,7 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 			sheet.rotation.y = player.yaw
 		else:
 			sheet.position = args.position + Vector3.UP * 0.95
+			sheet.rotation.y = float(args.get("yaw", 0.0))
 	place.call()
 	var tween := sheet.create_tween()
 	if not warmup:
@@ -266,23 +420,98 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 	return sheet
 
 
-## A duel is won: the graveyard gives up its light, and he alone is told what it brought and what he has of all by now.
+## The light of a wide blow goes on without the blade, from args.position to args.to.
+static func _wave(parent: Node3D, args: Dictionary) -> Node:
+	var mat := _material(WAVE)
+	mat.set_shader_parameter("steel", STEEL)
+	mat.set_shader_parameter("soul", args.get("color", SOUL))
+	var sheet := _sheet(_half_ring(), mat)
+	parent.add_child(sheet)
+	var from: Vector3 = args.position
+	var to: Vector3 = args.get("to", from + Vector3.FORWARD * 3.0)
+	var way := to - from
+	var radius := float(args.get("radius", 1.5))
+	sheet.position = from
+	if way.length() > 0.1:
+		sheet.basis = Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.98 else Vector3.RIGHT)
+	sheet.scale = Vector3.ONE * radius
+	var motes := FxMotes.of(parent)
+	var tween := sheet.create_tween()
+	tween.tween_method(func(age: float) -> void:
+		mat.set_shader_parameter("age", age)
+		# Its front is where it strikes: the ring is behind it.
+		sheet.position = from + way * age - way.normalized() * radius
+		if not args.has("warmup"):
+			motes.puff(sheet.position + sheet.basis.x * randf_range(-0.8, 0.8), Vector3.UP * 0.4, Color(SOUL, 0.16), 0.5, 0.15, 0.6, 2.0, 0.2),
+		0.0, 1.0, maxf(float(args.get("seconds", 0.4)), 0.05))
+	tween.tween_callback(sheet.queue_free)
+	return sheet
+
+
+## Who he was a moment ago: his figure stays as it struck, a ghost, and strikes once more after args.wait seconds.
+static func _echo(parent: Node3D, args: Dictionary) -> Node:
+	var node := Node3D.new()
+	parent.add_child(node)
+	var world: Node = parent
+	while world and not world is World:
+		world = world.get_parent()
+	var p: Player = (world as World).players.get(int(args.get("peer", 0))) if world else null
+	if p and p.visual:
+		_stand_in(node, p.visual)
+	var wait := float(args.get("wait", 0.7))
+	_arc(parent, args.merged({"color": SOUL, "wait": maxf(wait - 0.10, 0.0)}))
+	var at: Vector3 = args.position
+	var tween := node.create_tween()
+	tween.tween_interval(wait + 0.08)
+	tween.tween_callback(func() -> void:
+		var motes := FxMotes.of(parent)
+		for i in FxMotes.some(8.0, at):
+			motes.puff(at + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.6), randf_range(-0.3, 0.3)), Vector3.UP * 0.5, Color(SOUL, 0.2), 0.6, 0.15, 0.6, 2.0, 0.2)
+		node.queue_free())
+	return node
+
+
+## A copy of a figure in the pose it has now, as a ghost.
+static func _stand_in(under: Node3D, figure: Node) -> void:
+	for sk: Skeleton3D in figure.find_children("*", "Skeleton3D", true, false):
+		var painted := sk.find_children("*", "MeshInstance3D", true, false).filter(func(mi: MeshInstance3D) -> bool:
+			return mi.has_meta("painted") and mi.mesh != null and mi.skin != null)
+		if painted.is_empty():
+			continue
+		var bones := Skeleton3D.new()
+		for i in sk.get_bone_count():
+			bones.add_bone(sk.get_bone_name(i))
+			bones.set_bone_parent(i, sk.get_bone_parent(i))
+			bones.set_bone_rest(i, sk.get_bone_rest(i))
+			bones.set_bone_pose(i, sk.get_bone_pose(i))
+		under.add_child(bones)
+		bones.global_transform = sk.global_transform
+		for mi: MeshInstance3D in painted:
+			var copy := MeshInstance3D.new()
+			copy.mesh = mi.mesh
+			copy.skin = mi.skin
+			copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			bones.add_child(copy)
+			copy.skeleton = NodePath("..")
+			for i in mi.mesh.get_surface_count():
+				# While he is a ghost himself, his own surfaces are ghostly ones: there is no paint to take over.
+				var look := Shroud.ghost_of(mi.mesh.surface_get_material(i) as ShaderMaterial if mi.get_active_material(i) == null else mi.get_active_material(i) as ShaderMaterial)
+				(look.next_pass as ShaderMaterial).set_shader_parameter("thin", 1.0)
+				copy.set_surface_override_material(i, look)
+
+
+## The bell that judges.
+static func _knell(_parent: Node3D, args: Dictionary) -> Node:
+	Sfx.play_at("toll_bell", args.position + Vector3.UP * 2.0)
+	return null
+
+
+## A duel is won: the graveyard gives up its light. What it brought stands on the icon of the duel.
 static func _won(parent: Node3D, args: Dictionary) -> Node:
 	var grave := parent.get_node_or_null("TollGrave%d" % int(args.get("peer", 0)))
 	if grave and not grave.is_queued_for_deletion():
 		grave.win()
-	var world := parent.get_parent() as World
-	var p: Player = world.players.get(int(args.get("peer", 0))) if world else null
-	if p == null or not p.is_local:
-		return null
-	var won := int(args.get("won", 1))
-	var prize := float(args.get("prize", 0.0))
-	var health := float(args.get("health", 0.0))
-	if won > 1:
-		Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.45, "color": SOUL, "duration": 2.6, "size": 0.85,
-			"text": p.tr("TOLL_WON_ALL") % [Describe.number(prize * won), Describe.number(health * won)]})
-	return Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.95, "color": STEEL, "duration": 2.4, "size": 1.25,
-		"text": p.tr("TOLL_WON") % [Describe.number(prize), Describe.number(health)]})
+	return null
 
 
 ## Whom the chain held him to is dead: the links burst and are his again.
@@ -396,8 +625,12 @@ class Chain extends MeshInstance3D:
 
 
 ## Stays with his figure (CharacterDef.aura): it thins out over the last of the two seconds of running, and as a ghost he is
-## hardly there and leaves shreds of light behind.
+## a hollow of pale light that runs off below in shreds, inside the shell that says nothing can hurt him.
 static func _shroud(parent: Node3D, args: Dictionary) -> Node:
+	if args.has("warmup"):
+		var shown := _sheet(SphereMesh.new(), Shroud.ghost_of(null))
+		parent.add_child(shown)
+		return shown
 	var node := Shroud.new()
 	node.player = args.get("player")
 	parent.add_child(node)
@@ -405,37 +638,100 @@ static func _shroud(parent: Node3D, args: Dictionary) -> Node:
 
 
 class Shroud extends Node3D:
-	const GONE := 0.68  # how thin a ghost is
 	const PACE := 7.0
+	const NEARLY := 0.3  # how thin he is just before
+	const WORN := 0.8  # how thin what he wears gets, which has no ghostly look of its own
+	const SHREDS := 22.0  # a second, at a run
 
 	var player: Player
 	var _thin := 0.0
-	var _meshes: Array[GeometryInstance3D] = []
+	var _ghosts: Array[ShaderMaterial] = []
+	var _own: Array = []  # [mesh, surface, the material it had put on]
+	var _worn: Array[GeometryInstance3D] = []
+	var _cast: Array[GeometryInstance3D] = []
 	var _owed := 0.0
+	var _tinted := false
 
-	func _ready() -> void:
-		for mi: MeshInstance3D in get_parent().find_children("*", "MeshInstance3D", true, false):
-			_meshes.append(mi)
+	## The ghostly look of a painted surface: the first pass only says how near the figure is, so that the second shows its
+	## outside and not the folds and bones behind it.
+	static func ghost_of(from: ShaderMaterial) -> ShaderMaterial:
+		var outside := Me._material(Me.OUTSIDE)
+		outside.render_priority = -1
+		var ghost := Me._material(Me.GHOST)
+		ghost.set_shader_parameter("soul", Me.SOUL)
+		if from:
+			for what: String in ["albedo", "albedo_texture", "brightness"]:
+				var value: Variant = from.get_shader_parameter(what)
+				if value != null:
+					ghost.set_shader_parameter(what, value)
+		outside.next_pass = ghost
+		return outside
 
 	func _process(delta: float) -> void:
 		if not is_instance_valid(player):
 			return
+		if not _tinted:
+			_tinted = true
+			player.tint_ward(Me.SOUL.lerp(Me.WARD, 0.6))
 		var ghost: bool = player.alive and player.effects.has(Effects.index_of("toll_ghost"))
-		var goal := Shroud.GONE if ghost else 0.0
-		if not ghost and player.alive and float(player.motor.get("toll_rest", 0.0)) <= 0.0:
-			goal = 0.3 * clampf(float(player.motor.get("toll_run", 0.0)) - 1.0, 0.0, 1.0)
-		player.ward_hidden = ghost or _thin > 0.35
+		if ghost and player.is_local:  # the server's word on a jump comes a moment later
+			ghost = float(player.motor.get("toll_air", 0.0)) <= Me.AIR_GRACE
+		var goal := 1.0 if ghost else 0.0
+		if not ghost and player.alive and float(player.motor.get("toll_rest", 0.0)) <= 0.0 and bool(player.motor["grounded"]):
+			goal = NEARLY * clampf(float(player.motor.get("toll_run", 0.0)) - 1.0, 0.0, 1.0)
+		player.warded = ghost
 		var was := _thin
-		_thin = move_toward(_thin, goal, delta * Shroud.PACE * maxf(absf(goal - _thin), 0.1))
+		_thin = move_toward(_thin, goal, delta * PACE * maxf(absf(goal - _thin), 0.1))
 		if was != _thin:
-			for mi in _meshes:
-				if is_instance_valid(mi):
-					mi.transparency = _thin
+			_show(was)
 		if not ghost or player.world == null or player.world.fx_root() == null:
 			return
-		_owed += delta * 26.0
+		_owed += delta * SHREDS * clampf(player.velocity.length() / 6.0, 0.2, 1.0)
 		var motes := FxMotes.of(player.world.fx_root())
 		while _owed >= 1.0:
 			_owed -= 1.0
-			var at := player.position + Vector3(randf_range(-0.3, 0.3), randf_range(0.2, 1.7), randf_range(-0.3, 0.3))
-			motes.puff(at, -player.velocity * 0.12 + Vector3.UP * 0.3, Color(Me.SOUL, 0.22), 0.7, 0.16, 0.5, 2.0, 0.2)
+			var at := player.position + Vector3(randf_range(-0.28, 0.28), randf_range(0.05, 1.1), randf_range(-0.28, 0.28))
+			motes.puff(at, -player.velocity * 0.10 + Vector3.UP * 0.35, Color(Me.SOUL, 0.13), 0.8, 0.10, 0.42, 2.0, 0.2)
+
+	func _show(was: float) -> void:
+		if was <= 0.0:
+			_put_on()
+		for ghost in _ghosts:
+			ghost.set_shader_parameter("thin", _thin)
+		for thing in _worn:
+			if is_instance_valid(thing):
+				thing.transparency = _thin * WORN
+		for mi in _cast:
+			if is_instance_valid(mi):
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if _thin > 0.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if _thin <= 0.0:
+			_take_off()
+
+	func _put_on() -> void:
+		for mi: MeshInstance3D in get_parent().find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null:
+				continue
+			if mi.has_meta("painted"):
+				for i in mi.mesh.get_surface_count():
+					var had := mi.get_active_material(i) as ShaderMaterial
+					if had == null:
+						continue
+					var outside := ghost_of(had)
+					_own.append([mi, i, mi.get_surface_override_material(i)])
+					_ghosts.append(outside.next_pass as ShaderMaterial)
+					mi.set_surface_override_material(i, outside)
+			elif mi.get_parent() is BoneAttachment3D or mi.has_meta("worn"):
+				_worn.append(mi)
+			else:
+				continue
+			if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+				_cast.append(mi)
+
+	func _take_off() -> void:
+		for had: Array in _own:
+			if is_instance_valid(had[0]):
+				(had[0] as MeshInstance3D).set_surface_override_material(had[1], had[2])
+		_own.clear()
+		_ghosts.clear()
+		_worn.clear()
+		_cast.clear()

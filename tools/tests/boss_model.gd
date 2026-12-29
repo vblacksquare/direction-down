@@ -84,14 +84,14 @@ func _check_timings() -> void:
 			continue
 		_check("... which strikes with the telegraph", _anim.socket_of(attack.anim).get("time", -1.0),
 			attack.windup, 0.001)
-		if attack.duration > 0.0 and attack.shape in ["wave", "vines"]:
+		if attack.duration > 0.0 and attack.shape in ["wave", "vines", "treant_grove"]:
 			var loop: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_loop")
 			var end: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_end")
 			_check("... loops while active", loop != null and loop.loop, true)
 			_check("... and ends in the recovery", end.duration() if end else -1.0, attack.recover, 0.05)
 		else:
 			_check("... and lasts until it has recovered", clip.duration(), attack.windup + attack.recover, 0.05)
-	_check("every attack with a clip checked", seen, 6)
+	_check("every attack with a clip checked", seen, 8)
 
 
 func _check_cast_anim() -> void:

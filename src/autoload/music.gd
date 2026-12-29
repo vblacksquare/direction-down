@@ -3,14 +3,16 @@ extends Node
 ## Client only: in a headless process, a server or a bot it does nothing and loads no file.
 ##
 ## The menu has the "menu" track; a match has "run", whose layers come in as the difficulty and the
-## enemies nearby grow; while a boss fights it is "boss" (set_boss). The layers of a track play in step
-## (AudioStreamSynchronized) and the tracks cross-fade into each other (AudioStreamInteractive).
+## enemies nearby grow; aboard the ship between planets it is "ship"; while a boss fights it is "boss"
+## (set_boss). The layers of a track play in step (AudioStreamSynchronized) and the tracks cross-fade
+## into each other (AudioStreamInteractive).
 ##
 ## A mod steers it through the client hook "music.update".
 
 const MENU := "menu"
 const RUN := "run"
 const BOSS := "boss"
+const SHIP := "ship"
 const BUS := "Music"
 ## Enemies this close to the player count, metres; NEAR_FULL of them weigh the most.
 const NEAR_RADIUS := 25.0
@@ -34,6 +36,10 @@ const SILENT_DB := -60.0
 ## The music under a hush (hush), and how fast it comes back after it, dB a second.
 const HUSH_DB := -45.0
 const HUSH_RETURN := 7.0
+## The endings (run_won, run_lost) are music themselves: how long nothing else plays under them, seconds.
+const ENDING := 14.0
+## It fades this fast, seconds, when the next run starts before it is over.
+const ENDING_OUT := 1.0
 ## How often the enemies are counted, seconds.
 const THINK_TIME := 0.25
 
@@ -89,6 +95,8 @@ var _think := 0.0
 ## Seconds of silence left, and how far down the hush has the music now, dB.
 var _hush_for := 0.0
 var _hush_db := 0.0
+## The ending being heard, or null.
+var _ending: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -107,12 +115,30 @@ func follow(world: Node) -> void:
 	thin = false
 	_boss = false
 	_run_over = false
+	_cut_ending()
 	_think = 0.0
 
 
 ## The music falls silent for `seconds` and comes back slowly: a real silence, as after the boss.
 func hush(seconds: float) -> void:
 	_hush_for = maxf(_hush_for, seconds)
+
+
+## The end of a run is heard, with the track silent under it.
+func play_ending(won: bool) -> void:
+	hush(ENDING)
+	_ending = Sfx.play("run_won" if won else "run_lost")
+
+
+## The run it belonged to is gone: the ending goes, and what it had silenced comes back.
+func _cut_ending() -> void:
+	_hush_for = 0.0
+	if is_instance_valid(_ending) and _ending.playing:
+		var fade := _ending.create_tween()
+		fade.tween_property(_ending, "volume_db", SILENT_DB, ENDING_OUT)
+		# As if it had come to its end: Sfx counts its voice out and frees it.
+		fade.tween_callback(_ending.finished.emit)
+	_ending = null
 
 
 ## The boss fight's music on or off. It also goes off when the run ends or the match is left.
@@ -149,6 +175,8 @@ func step(delta: float) -> void:
 	var over: bool = in_run and _world.run_over
 	if not in_run or (over and not _run_over):
 		_boss = false
+	if _run_over and not over:
+		_cut_ending()
 	_run_over = over
 	_think -= delta
 	if not in_run:
@@ -158,7 +186,7 @@ func step(delta: float) -> void:
 		level = intensity(_near_enemies(), _world.difficulty)
 	var wanted := MENU
 	if in_run:
-		wanted = _boss_track if _boss else RUN
+		wanted = _boss_track if _boss else (SHIP if _world.in_flight() else RUN)
 	var heard := 0.0 if thin else level
 	if Hooks.has_handlers("music.update"):
 		var ctx := Hooks.emit("music.update", {"world": _world if in_run else null, "track": wanted, "intensity": level})

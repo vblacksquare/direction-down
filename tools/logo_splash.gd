@@ -3,7 +3,7 @@ extends Node
 ## the one goes over into the other. Run after a change to LogoMark or to the intro's layout; it needs a renderer.
 ##
 ## Usage: tools/logo_splash.sh [frames dir]
-## With --frames=DIR it also saves the whole intro there, picture by picture, 30 a second.
+## With --frames=DIR it also saves the whole intro there, picture by picture, 30 a second, with its shortest wait.
 
 const SIZE := Vector2i(1920, 1080)
 const PATH := "res://assets/logo/splash.png"
@@ -26,10 +26,11 @@ func _run() -> void:
 	await _save(view, PATH)
 	if Net.has_arg("frames"):
 		DirAccess.make_dir_recursive_absolute(Net.arg("frames"))
-		for i in ceili(LogoIntro.LENGTH * 30.0):
-			intro.time = i / 30.0
-			intro._pose()
+		var i := 0
+		while intro.time < LogoIntro.LENGTH:
 			await _save(view, "%s/%03d.png" % [Net.arg("frames"), i])
+			intro._process(1.0 / 30.0)
+			i += 1
 	get_tree().quit()
 
 
