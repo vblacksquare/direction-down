@@ -1241,6 +1241,8 @@ func _piece_visual(piece: LevelPieceDef, pl: Dictionary) -> Node3D:
 		var ground := node.find_child("terrain", true, false)
 		if ground:
 			ground.free()
+		if piece.has_tag(LevelPieceDef.TAG_DRAPE):
+			LevelDrape.drape(node, layout)
 		if not pl.props:
 			for child in node.get_children():
 				if not String(child.name).ends_with("_decor"):
