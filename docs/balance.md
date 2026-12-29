@@ -763,13 +763,13 @@ It is arithmetic only, nothing was run or played. The model, the numbers and `Th
 ## The difficulties moved a step, 29 December 2026
 
 The first planet's boss could be beaten on merciless without a card. What was normal is calm now, hard is normal,
-merciless is hard; the old calm is gone. Merciless has the numbers of hard, and its threat grows twice as fast.
+merciless is hard; the old calm is gone. Merciless adds twice what hard adds, and its threat grows twice as fast.
 
 | Difficulty | Enemies | Their damage | Their health | Growth of the threat | The revived rise with |
 |---|---|---|---|---|---|
 | calm | 1 | 1 | 1 | 1 | 50% |
 | normal | 1.2 | 1.15 | 1.1 | 1.3 | 50% |
 | hard | 1.5 | 1.3 | 1.15 | 1.5 | 30% |
-| merciless | 1.5 | 1.3 | 1.15 | 3 | 30% |
+| merciless | 2 | 1.6 | 1.3 | 3 | 30% |
 
 Arithmetic only, nothing was run or played: [rebalance/pace.md](rebalance/pace.md#the-names-moved-a-step).

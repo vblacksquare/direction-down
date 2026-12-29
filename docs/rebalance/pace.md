@@ -17,18 +17,18 @@ included, keeps the names of before**:
 | Normal | `calm` | 1 / 1 / 1 / 1 |
 | Hard | `normal` | 1.2 / 1.15 / 1.1 / 1.3 |
 | Merciless | `hard` | 1.5 / 1.3 / 1.15 / 1.5 |
-| | `merciless` | 1.5 / 1.3 / 1.15 / 3 |
+| | `merciless` | 2 / 1.6 / 1.3 / 3 |
 
-The new merciless, one hero, counted as below, with the hero's units of the other difficulties:
+E is 50 on it at minute 0. The new merciless, one hero, counted as below, with the hero's units of the other difficulties:
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
 | Difficulty at the end, 8 minutes | 4.6 | 9.8 | 16.5 | 24.6 | 34.2 |
-| E at the end, 8 minutes | 145 | 255 | 379 | 525 | 711 |
-| H / E, middle / end, 8 minutes | 0.25 / 0.35 | 0.32 / 0.35 | 0.32 / 0.33 | 0.31 / 0.31 | 0.28 / 0.28 |
-| H / E, middle / end, 6 minutes | 0.27 / 0.38 | 0.36 / 0.39 | 0.37 / 0.39 | 0.36 / 0.37 | 0.34 / 0.34 |
-| Boss of 1450 at the end, 8 minutes, seconds | 344 | 401 | 414 | 376 | 336 |
-| Its hardest blow (32), no armor | 71 | 101 | 135 | 172 | 213 |
+| E at the end, 8 minutes | 193 | 327 | 479 | 661 | 892 |
+| H / E, middle / end, 8 minutes | 0.18 / 0.26 | 0.25 / 0.27 | 0.25 / 0.26 | 0.24 / 0.25 | 0.23 / 0.23 |
+| H / E, middle / end, 6 minutes | 0.19 / 0.28 | 0.27 / 0.30 | 0.29 / 0.31 | 0.29 / 0.29 | 0.27 / 0.27 |
+| Boss of 1450 at the end, 8 minutes, seconds | 389 | 454 | 468 | 425 | 380 |
+| Its hardest blow (32), no armor | 87 | 124 | 166 | 212 | 262 |
 
 From the second planet on a hero with 100 health and no defence dies of a boss's hardest blow. The first boss on
 merciless, by the minute it is called (health of 1450, solo; before is the old merciless, `hard` now):
@@ -36,7 +36,7 @@ merciless, by the minute it is called (health of 1450, solo; before is the old m
 | Minute | 1 | 2 | 4 | 6 | 8 |
 |---|---|---|---|---|---|
 | Before | 2.7k | 4.3k | 8.1k | 12.5k | 17.4k |
-| After | 4.3k | 8.1k | 17.4k | 28.4k | 40.5k |
+| After | 4.8k | 9.1k | 19.7k | 32.1k | 45.7k |
 
 A boss called at once is still close to its health at difficulty 1, whatever the growth. Kills the waves send pay by the
 difficulty (`Dials.director_scarcity`), so on merciless a kill also brings more gold and experience: 1.3 times at the end

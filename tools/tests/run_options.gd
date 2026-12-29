@@ -128,7 +128,7 @@ func _check_numbers() -> void:
 	_check("rules of the difficulty and of the modifiers", [Dials.of("revive_health"), Dials.of("chests_on_heights"),
 		Dials.of("revival_allowed")], [0.3, 0.0, 0.0])
 	_check("the card of the hardest says its numbers", LobbyScreen.tier_line(Content.difficulties.merciless),
-		"врагов +50% · урон врагов +30% · их здоровье +15% · рост угрозы +200% · подъём с 30% здоровья")
+		"врагов +100% · урон врагов +60% · их здоровье +30% · рост угрозы +200% · подъём с 30% здоровья")
 	RunOptions.select({})
 	_check("an ordinary run has the numbers of normal and no more", [Dials.of("enemy_damage"), Dials.of("revive_health"),
 		Dials.of("chests_on_heights"), Dials.of("revival_allowed")], [1.15, 0.5, 1.0, 1.0])

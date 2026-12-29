@@ -45,7 +45,7 @@ func register() -> void:
 	# The story's chapter "story" is registered in main.gd.
 	api.mode({"id": GameModeDef.TRIAL, "tab": "trial", "order": 0, "journey": true})
 	# How strong a hero is next to the threat (Threat.power), a planet's first wave, on 8-minute planets: level on calm,
-	# which is the game with no dial turned, two thirds on normal, half on hard, a third on merciless, within about 15%
+	# which is the game with no dial turned, two thirds on normal, half on hard, a quarter on merciless, within about 15%
 	# from the second planet on. The first planet is a ramp (docs/rebalance/pace.md).
 	api.difficulty({"id": "calm", "order": 0, "color": Color("#6cc3a8"), "symbol": "wave"})
 	api.difficulty({"id": RunOptions.NORMAL, "order": 1, "color": Color("#7aa7e8"), "symbol": "diamond",
@@ -53,9 +53,9 @@ func register() -> void:
 	api.difficulty({"id": "hard", "order": 2, "color": Color("#d9a45c"), "symbol": "chevrons",
 		"dials": {"spawn_rate": 1.5, "enemy_damage": 1.3, "enemy_health": 1.15, "difficulty_growth": 1.5},
 		"rules": {"revive_health": 0.3}})
-	# As many and as strong as on hard to begin with, but the threat grows twice as fast.
+	# Twice what hard adds to the enemies, and the threat grows twice as fast as there.
 	api.difficulty({"id": "merciless", "order": 3, "color": Color("#d0566a"), "symbol": "skull",
-		"dials": {"spawn_rate": 1.5, "enemy_damage": 1.3, "enemy_health": 1.15, "difficulty_growth": 3.0},
+		"dials": {"spawn_rate": 2.0, "enemy_damage": 1.6, "enemy_health": 1.3, "difficulty_growth": 3.0},
 		"rules": {"revive_health": 0.3}})
 
 	api.modifier({"id": "no_jump", "rules": {"chests_on_heights": 0.0}, "no_growth": ["skill_jump"],

@@ -129,8 +129,8 @@ func _check_tip() -> void:
 	RunOptions.select({"difficulty": "merciless"})
 	state.options = RunOptions.state()
 	var hard := Threat.tip(state)
-	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +57%")],
-		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +175%", true])
+	_check("a chosen difficulty shows", [hard.kind, hard.stats[0], str(hard.stats[1]).begins_with("Урон врагов: +93%")],
+		["Сложность 1.80 · Беспощадная", "Здоровье врагов: +211%", true])
 	RunOptions.select({})
 	state.difficulty = 9.0
 	_check("past the last there is no next", Threat.tip(state).next_title, "Это последний этап")
