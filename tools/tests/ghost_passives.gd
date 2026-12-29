@@ -5,6 +5,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/ghost_passives.gd
 
 const NOBODY := {"kind": "none", "id": 0}
+const InnatePack := preload("res://mods/core/innate_pack.gd")
 
 var _world: World
 var _frames := 0
@@ -77,12 +78,17 @@ func _check_stacks() -> void:
 
 func _check_resist() -> void:
 	var e := _enemy()
-	for i in 4:
-		_check("physical damage with %d stacks" % i, _hit(e, "physical"), 100.0 + 10.0 * i, 0.01)
+	# Nobody's stacks go to the most the effect has; a hero's own stop at what his passive's level gives.
+	var each := InnatePack.GHOSTLY_RESIST
+	for i in InnatePack.GHOSTLY_MOST + 1:
+		_check("physical damage with %d stacks" % i, _hit(e, "physical"), 100.0 + each * i, 0.01)
 		Effects.apply(_world, NOBODY, e, "ghostly")
+	_check("no more than the most of them", Effects.stacks(_world, e, "ghostly"), InnatePack.GHOSTLY_MOST)
 	_check("magical damage is the same", _hit(e, "magical"), 100.0, 0.01)
 	_world.enemies.stats[e.id].armor = 10.0
-	_check("armor blocks 30 points less", _hit(e, "physical"), 100.0 * (1.0 - 0.375 + 0.3), 0.01)
+	var less := each * InnatePack.GHOSTLY_MOST
+	_check("armor blocks %d points less" % less, _hit(e, "physical"),
+		100.0 * (1.0 - StatBlock.armor_reduction(10.0)) + less, 0.01)
 	var p := _player(5, "archer")
 	Effects.apply(_world, NOBODY, {"kind": "player", "id": 5}, "ghostly", -1.0, 1.0, 2)
 	_check("the effect works on players too", p.resist_from_effects(), -20.0)

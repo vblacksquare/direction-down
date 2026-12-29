@@ -225,7 +225,7 @@ shown: no rule of the game goes by it.
 
 | What | Where the number is |
 |---|---|
-| A card | the table `POWER` of its pack (`mods/core/*_pack.gd`): the column "After" of [rebalance/cards-1.md](rebalance/cards-1.md) and [cards-2.md](rebalance/cards-2.md) |
+| A card | the table `POWER` of its pack (`mods/core/*_pack.gd`): the column "After" of [rebalance/cards-1.md](rebalance/cards-1.md) and [cards-2.md](rebalance/cards-2.md), "Value" of [cards-3.md](rebalance/cards-3.md) |
 | An inborn ability or passive, at level 1 | `POWER` in `innate_pack.gd`, `ruda.gd` and `hex.gd`: section 7 |
 | What a boss leaves behind | `"power"` at the item in the boss's file |
 | A hero's body | `CharacterDef.power`: 12.1 (Navij, its jump counted in `skill_jump`), 13.5 (Ruda and Hex) |

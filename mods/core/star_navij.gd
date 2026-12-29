@@ -448,23 +448,28 @@ static func _far(id: String, level: int) -> float:
 
 func _predict_blink(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), _far("dash_blink", level) / 0.07, 0.07, true)
+	InnatePack.predict_dash_haste(motor, "dash_blink", level)
 
 
 func _predict_back(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 	PlayerMotor.burst(motor, -PlayerMotor.aim_dir(float(frame[3]), 0.0), _far("dash_back", level) / 0.25, 0.25, true)
+	InnatePack.predict_dash_haste(motor, "dash_back", level)
 
 
 func _predict_slam(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), _far("dash_slam", level) / 0.45, 0.45)
+	InnatePack.predict_dash_haste(motor, "dash_slam", level)
 	motor["star_slam"] = 0.45
 
 
 func _predict_charge(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.aim_dir(float(frame[3]), 0.0), _far("dash_charge", level) / 0.45, 0.45)
+	InnatePack.predict_dash_haste(motor, "dash_charge", level)
 
 
 func _predict_trail(motor: Dictionary, frame: Array, _stats: Dictionary, level: int) -> void:
 	PlayerMotor.burst(motor, PlayerMotor.move_direction(frame), _far("dash_trail", level) / 0.2, 0.2, true)
+	InnatePack.predict_dash_haste(motor, "dash_trail", level)
 
 
 func _burst(t: Trigger, at: Vector3, color: Color) -> Array[Dictionary]:

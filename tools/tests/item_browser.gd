@@ -6,6 +6,8 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/item_browser.gd
 
 const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector2i(1152, 864)]
+## The packs chests draw from, in the order of the browser.
+const FOUND_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "chancery", "sideshow", "clockwork"]
 const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness",
 	"hex_guns", "hex_rail", "hex_mortar", "hex_leap", "surface_grip", "hot_swap", "hex_overrun",
 	"ruda_fire", "ruda_beam", "ruda_levitation", "ruda_defilement", "ruda_hoard", "ruda_field", "ruda_sea"]
@@ -59,8 +61,8 @@ func _check_pack() -> void:
 	_check("the sprint says how fast", "50%" in Describe.item(Content.items.skill_sprint, 1), true)
 	_check("the strafe says how far", "5.4 м" in Describe.item(Content.items.skill_dash, 1), true)
 	_check("chests never draw the pack", ItemBrowser.chance("innate"), 0.0)
-	_check("the other packs have the same chance", ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"].map(
-		func(id: String) -> float: return ItemBrowser.chance(id)), [12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5])
+	_check("the other packs have the same chance", FOUND_PACKS.filter(
+		func(id: String) -> bool: return not is_equal_approx(ItemBrowser.chance(id), 100.0 / FOUND_PACKS.size())), [])
 	_check("every pack has a picture", Content.packs.values().filter(func(d: PackDef) -> bool:
 		return HudStyle.icon(d.mod_id, "pack_" + d.id) == null).map(func(d: PackDef) -> String: return d.id), [])
 	_check("every card to be found has one", Content.items.values().filter(func(d: ItemDef) -> bool:
@@ -113,12 +115,13 @@ func _check_browser() -> void:
 	Hooks.on("items.page", note)
 	var page := menu.open_items()
 	await _frames(2)
-	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"])
-	_check("... whose name stays clear of the picture", page._pack_cards.values().filter(func(c: Control) -> bool:
+	_check("a card for each pack", page._pack_cards.keys(), ["base", "innate"] + FOUND_PACKS.slice(1))
+	var drawn: Array = page._pack_cards.values()
+	_check("... whose name stays clear of the picture", drawn.filter(func(c: Control) -> bool:
 		var title: Label = c.find_children("*", "Label", true, false)[0]
 		return title.get_global_rect().position.y < (c.get_node("Picture") as Control).get_global_rect().end.y - 4.0).map(
 			func(c: Control) -> String: return c.pack.id), [])
-	_check("... with its picture", page._pack_cards.values().filter(func(c: Node) -> bool: return not c.has_node("Picture")), [])
+	_check("... with its picture", drawn.filter(func(c: Node) -> bool: return not c.has_node("Picture")), [])
 	_check("the first pack is open", [page._pack, page._item_cards.size()], ["base", 23])
 	var first: String = page._item_cards.keys()[0]
 	_check("... on its first item", page._item, first)
@@ -158,7 +161,7 @@ func _check_mod_pack() -> void:
 	var page := ItemBrowser.new()
 	add_child(page)
 	_check("a mod's pack is there, an empty one is not", page._pack_cards.keys(),
-		["base", "innate", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "test_pack"])
+		["base", "innate"] + FOUND_PACKS.slice(1) + ["test_pack"])
 	_check("... a hand of its cards in place of a picture", page._pack_cards.test_pack.has_node("Picture"), false)
 	page.show_pack("test_pack")
 	await _frames(3)

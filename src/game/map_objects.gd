@@ -254,7 +254,7 @@ func fill(least: int = 1) -> void:
 		var share := float(group.get("per_player", 0.0))
 		for ordinal in range(int(_dealt[group_id]) + 1, party + 1):
 			var r := RandomNumberGenerator.new()
-			r.seed = hash([world.level.seed, "extra", group_id, ordinal])
+			r.seed = hash([int(world.level_info().get("seed", 0)), "extra", group_id, ordinal])
 			for i in roundi(count * (1.0 + share * (ordinal - 1))) - roundi(count * (1.0 + share * (ordinal - 2))):
 				_place(_draw(members, r), r, true)
 			_dealt[group_id] = ordinal
@@ -799,8 +799,8 @@ func roll_item(tier: String, weights: Dictionary, without: Array = [], player: P
 			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
 	if cards.is_empty():
 		return ""
-	var inside: Dictionary = cards[_draw(cards.keys(), ctx.packs)]
-	var pool: Array = inside[_draw(inside.keys(), ctx.rarities)]
+	var inside: Dictionary = cards[_draw_id(cards.keys(), ctx.packs)]
+	var pool: Array = inside[_draw_id(inside.keys(), ctx.rarities)]
 	return (pool[world.rng.randi() % pool.size()] as ItemDef).id
 
 
@@ -812,7 +812,7 @@ func _wanted(def: ItemDef) -> bool:
 
 
 ## One of `ids`, by its weight in `weights`.
-func _draw(ids: Array, weights: Dictionary) -> String:
+func _draw_id(ids: Array, weights: Dictionary) -> String:
 	var total := 0.0
 	for id: String in ids:
 		total += float(weights[id])

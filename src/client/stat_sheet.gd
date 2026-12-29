@@ -153,6 +153,8 @@ func _ready() -> void:
 	_effects.offset_right = 0.0
 	_panels.append(_effects)
 	set_strip_top(TOP)
+	_effects.resized.connect(_fit_strip)
+	resized.connect(_fit_strip)
 
 	_mark = Control.new()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -234,6 +236,14 @@ func tip_at(at: Vector2) -> Dictionary:
 	return (_tips[entry] as Callable).call() if entry else {}
 
 
+## More effects than there is room for under each other, as cards and mods may bring, are drawn smaller.
+func _fit_strip() -> void:
+	var room := size.y - _effects.offset_top - TOP
+	var fits := clampf(room / maxf(_effects.size.y, 1.0), 0.3, 1.0) if room > 0.0 else 1.0
+	_effects.pivot_offset = Vector2(_effects.size.x / 2.0, 0.0)
+	_effects.scale = Vector2(fits, fits)
+
+
 ## Whether an entry is one of the effects at the top, not of the lists at the sides.
 func in_strip(entry: Control) -> bool:
 	return _effects.is_ancestor_of(entry)
@@ -266,6 +276,7 @@ func set_run(gold: String, time: String, difficulty: String, color: Color = UiSt
 func set_strip_top(y: float) -> void:
 	_effects.offset_top = y
 	_effects.offset_bottom = y
+	_fit_strip()
 
 
 ## Builds the sheet anew. What changes by itself (effects, barriers, stats that go by the mana) is in update().
@@ -384,6 +395,9 @@ func _update_stats(p: Player) -> void:
 			value_label.text = Describe.stat_value(def, _rounded(v))
 			continue
 		value_label.text = Describe.amount(_rounded(v), def.unit, is_zero_approx(def.default_value))
+		# Four digits of percent push this slab into the other one in the largest interface: how many times it is.
+		if def.unit == "%" and is_zero_approx(def.default_value) and v >= 1000.0:
+			value_label.text = "×%d" % roundi(1.0 + v / 100.0)
 		var usual: float = _usual[def.id]
 		var change: Label = _changes[def.id]
 		change.visible = not is_equal_approx(v, usual) and not is_zero_approx(usual)

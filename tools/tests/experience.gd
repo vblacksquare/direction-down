@@ -294,11 +294,13 @@ func _check_rarities() -> void:
 	for rarity: String in ["white", "green", "epic"]:
 		Dials.reset_rule("upgrade_%s_weight" % rarity)
 	p.offer = ["spear"]
-	p.offer_stats = ["reload"]
+	p.offer_stats = ["damage"]
 	p.offer_rarities = ["red"]
 	_world.experience.choose(p, p.offer_number, 0)
-	_check("a legendary card gives ten copies, all to its number", [p.items.spear, p.raised.spear, p.level_of("spear_throw", "reload"),
-		p.level_of("spear_throw", "damage")], [11, {"reload": 10}, 11, 1])
+	_check("a legendary card gives ten copies, all to its number", [p.items.spear, p.raised.get("spear", {}),
+		p.level_of("spear_throw", "damage"), p.level_of("spear_throw", "reload")], [11, {"damage": 10}, 11, 1])
+	_check("... the reload ends too soon to take so many", StatLevels.takes(Content.items.spear, "reload", 1,
+		StatLevels.points("red")), false)
 	var jump: ItemDef = Content.items.skill_jump
 	_check("what would be cut by its end is not offered", StatLevels.rarities(jump, 1, {}, 20), ["white", "green", "epic"] as Array[String])
 	_check("... such a card comes a rarity lower", _world.experience._fitted(p, "skill_jump", "red"), "epic")
@@ -466,8 +468,9 @@ func _check_cards() -> void:
 	_check("... their keys", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
 	var words := _words(cards._rows[0])
 	_check("... the name with the level it will be", words[1], "КОПЬЁ · УР. 2")
+	var thrown := Content.abilities.spear_throw as AbilityDef
 	_check("... how rare the card is, and the one number that rises", [words[2], words[3].replace("\u00a0", " ")],
-		["ОБЫЧНАЯ", "Урон 60 → 66"])
+		["ОБЫЧНАЯ", "Урон %d → %d" % [thrown.upgrade("damage", 1), thrown.upgrade("damage", 1 + StatLevels.points("white"))]])
 	_check("... and the power it adds", words[4], "Сила +0.5")
 	me.stats.damage_pct = 50.0
 	await show_offer.call(1, ["spear", "ghost_grasp", "skill_jump"], 2)

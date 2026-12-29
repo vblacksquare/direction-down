@@ -92,7 +92,9 @@ func _check_wall() -> void:
 
 func _check_text() -> void:
 	var text := Describe.item(Content.items["ghost_hand"], 1)
-	for part: String in ["до 3 ближайших", "8 м", "50% урона", "до 50%"]:
+	# The card names the damage a jump does, not its share of the bolt's: levels raise it apart.
+	var jump := (Content.abilities["hand_bolt"] as AbilityDef).upgrade("chain_damage", 1)
+	for part: String in ["до 3 ближайших", "8 м", "%d урона каждому" % jump, "до 50%"]:
 		_check("the card says: " + part, part in text, true)
 
 

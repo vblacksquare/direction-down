@@ -786,8 +786,9 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
-`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd` and
-`vows_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` what they leave standing in the world.
+`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd`,
+`vows_pack.gd`, `chancery_pack.gd`, `sideshow_pack.gd` and `clockwork_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` and `prop_looks.gd` what they leave
+standing in the world.
 
 ```gdscript
 api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,
@@ -830,7 +831,7 @@ otherwise bring on more of them. Its calls:
 | `deal_share(body, share)` | A share of the hit that set it off, without its bonuses counting twice |
 | `foes(at, radius, most, skip)`, `area(at, radius, amount, type, most, skip)` | Who the owner fights round a point; damaging them |
 | `apply(body, effect, power, stacks, duration)` | A status effect of the item's, credited to it. `power` multiplies damage over time |
-| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
+| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed); a larger pile of it is left to run out |
 | `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
 | `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn. `"important": true` in `args` always is (since API 1.27): for what stands there for a while or marks a dangerous place |
 | `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20). With `{}` for a body `look` may name the place in `to` (since API 1.27) |

@@ -89,6 +89,7 @@ parts use these figures, so that two cards counted by two people compare:
 | Heroes and their levels | [heroes.md](heroes.md) | `feature/rebalance-heroes` |
 | Cards: base, harvest, brink, arsenal | [cards-1.md](cards-1.md) | `feature/rebalance-cards-1` |
 | Cards: requiem, bastion, relics, vows | [cards-2.md](cards-2.md) | `feature/rebalance-cards-2` |
+| Cards: chancery, sideshow, clockwork (29 December) | [cards-3.md](cards-3.md) | `feature/absurd-packs` |
 | Ordinary enemies and elites | [enemies.md](enemies.md) | `feature/rebalance-enemies` |
 | Upgrades by level: 92 in four rarities | [levels.md](levels.md) | `feature/upgrade-rarities` |
 | The pace: growth, waves, gold, chests, terminal, altars | [pace.md](pace.md) | `feature/rebalance-pace` |

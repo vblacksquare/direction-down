@@ -12,7 +12,7 @@ extends Node
 ## --all adds the table of single cards (a few minutes); --why prints what dealt the damage in four heavy fights.
 
 const DT := 1.0 / 60.0
-const ALL_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows"]
+const ALL_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "chancery", "sideshow", "clockwork"]
 const SECONDS := 30.0
 const SEEDS := [11, 12, 13, 14, 15, 16, 17, 18]
 const CHARACTERS := ["navij", "cyborg", "archer"]

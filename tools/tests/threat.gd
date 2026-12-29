@@ -90,7 +90,7 @@ func _check_numbers() -> void:
 		Threat.elite_chance(1.0), Threat.enemy_items(1.0), Threat.prices(1.0)], [1.0, 1.0, 0.0, 0.0, 1.0])
 	_check("health as the director gives it", Threat.enemy_health(3.0), Dials.enemy_health_growth(3.0))
 	_check("... 2.8 times after one point of difficulty, ten times after four", [snappedf(Threat.enemy_health(2.0), 0.01),
-		snappedf(Threat.enemy_health(5.0), 0.01)], [2.8, 9.86])
+		snappedf(Threat.enemy_health(5.0), 0.01)], [snappedf(2.8, 0.01), snappedf(9.86, 0.01)])
 	_check("blows grow too", [Threat.enemy_damage(1.0), snappedf(Threat.enemy_damage(3.0), 0.01)], [1.0, 1.44])
 	_check("no threat in units at the start, then it grows", [Threat.power(1.0), roundi(Threat.power(2.0)),
 		roundi(Threat.power(9.0))], [0.0, 38, 170])

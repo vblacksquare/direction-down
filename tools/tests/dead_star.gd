@@ -316,17 +316,34 @@ func _check_told(id: String) -> void:
 	for amount: float in _dealt.get(id, []) + (_dealt.get(def.ability, []) if def.ability not in ["", id] else []):
 		var known: bool = told.values().any(func(v: float) -> bool:
 			var times := amount / v
-			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, float(SHARES.get(id, 1.0))))
+			# "The longer the fall, the harder."
+			return is_equal_approx(times, 1.0) or id in MANY and is_equal_approx(times, roundf(times)) or is_equal_approx(times, _share(id)) \
+				or id == "jump_slam" and times > 1.0 and times <= SLAM_MOST)
 		if not known and amount not in wrong:
 			wrong.append(amount)
 	_quiet("%s: every blow is among %s" % [id, told], wrong, [])
 
 
 ## Where several of a kind meet one body at once, and where the text says what share of the number it can be.
-const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil", "jump_slam"]
-const SHARES := {"guns_ricochet": 0.8, "hand_leash": 0.5, "rail_mark": 1.45, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4,
+const MANY := ["spear_orbit", "guns_shotgun", "sea_harvest", "def_boil"]
+## The most a fall makes of the touchdown's blow.
+const SLAM_MOST := 2.5
+const SHARES := {"guns_ricochet": 0.8, "dash_trail": 0.5, "sea_rebirth": 1.4, "overrun_overload": 1.4,
 	# Ruda's beams at two copies: a quarter of her full mana, not a fifth, so x1.0625 with 50 of it.
 	"beam_scatter": 1.0625, "beam_anchor": 1.0625, "beam_orbit": 1.0625, "beam_rain": 1.0625, "beam_lance": 1.0625}
+
+
+## What part of a number of its own a blow can be, where levels change that part.
+func _share(id: String) -> float:
+	var def: ItemDef = Content.items[id]
+	match id:
+		"hand_leash":  # what one of the bound takes goes on to the others
+			return def.value("share", 2) / 100.0
+		"rail_mark":  # its own shot hits what it has just marked
+			return 1.0 + def.value("share", 2) / 100.0
+		"guns_drone":  # a drone's shot goes through, as the guns' own do
+			return def.value("through", 2) / 100.0
+	return float(SHARES.get(id, 1.0))
 
 
 ## Ruda's rebirth makes blows on her a third weaker for as long as it runs, and she can die of them.
@@ -399,6 +416,11 @@ func _try(root: String, id: String) -> void:
 	# One where he aims, whatever the ground is like.
 	crowd.append(_enemy(p, 5.0))
 	_world.enemies.pos[crowd.back()] = p.eye() + PlayerMotor.aim_dir(p.yaw, p.pitch) * 5.0 + Vector3.DOWN * 0.4
+	# Full Weight strikes where he comes down, past the crowd: one more keeps beside him, on the ground.
+	var under := -1
+	if id == "leap_slam":
+		under = _enemy(p, 0.0, 2.0)
+		crowd.append(under)
 	_world.events.clear()
 	_dealt.clear()
 	var ability: AbilityDef = Content.abilities[(Content.items[id] as ItemDef).ability]
@@ -412,6 +434,8 @@ func _try(root: String, id: String) -> void:
 		# A dash needs its key pressed anew, a cast is held down.
 		var before := float(p.ability_state[ability.id][0]) if ability.weapon == null else 0.0
 		var draws: bool = ability.weapon != null and ability.weapon.charge_time > 0.0  # lets go now and then
+		if under >= 0:
+			_world.enemies.pos[under] = _on_ground(p.position + Vector3(2.0, 0.0, 0.0))
 		_tick(p, held if (i % 80 < 70 if draws else i % 20 < 10 or ability.hold) else [], Vector2(0.0, -1.0) if ability.movement else Vector2.ZERO, ability.movement and i < 120)
 		if ability.weapon == null and float(p.ability_state[ability.id][0]) < before:
 			used += 1
@@ -593,7 +617,8 @@ func _pace(p: Player) -> float:
 func _try_sprint_rush(p: Player) -> bool:
 	_sprint(p, 1.0)
 	var first := _pace(p)
-	_sprint(p, 6.0)
+	# Just past the time it takes to the top: a longer run at that speed meets the hills.
+	_sprint(p, 2.5)
 	return _pace(p) > first * 1.3
 
 
@@ -661,7 +686,16 @@ func _try_jump_slam(p: Player) -> bool:
 	_world.enemies.pos[e] = _on_ground(_world.enemies.pos[e])
 	_hop(p)
 	_run(p, 0.1)
-	return _lost(e) > 8.0 and _marks(e, "stun") > 0
+	var hit := _lost(e) > 8.0 and _marks(e, "stun") > 0
+	# A long fall beside the same one.
+	p.position.y += 40.0
+	for i in 240:
+		_step(p)
+		if i > 10 and p.motor.grounded:
+			break
+	_run(p, 0.1)
+	var blows: Array = _dealt.get("jump_slam", [])
+	return hit and blows.size() == 2 and blows[1] > blows[0] * 1.3
 
 
 func _try_jump_glide(p: Player) -> bool:
@@ -893,7 +927,11 @@ func _try_field_return(p: Player) -> bool:
 func _try_field_mire(p: Player) -> bool:
 	var e := _shots_at(p, 5.0)
 	_run(p, 1.5)
-	return _lost(e) > 8.0 and _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.725)
+	var held := _marks(e, "slow") == 1 and is_equal_approx(_world.projectiles.pace[0], 0.725)
+	_run(p, 2.0)
+	# "... health a second": three of them or four in three and a half.
+	var blows: Array = _dealt.get("field_mire", [])
+	return held and blows.size() in [3, 4] and _lost(e) >= (Content.items["field_mire"] as ItemDef).value("damage", 2) * 3.0
 
 
 func _try_field_tithe(p: Player) -> bool:
