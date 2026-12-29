@@ -1031,6 +1031,18 @@ def giant_fallen(seed):
             y = (y0 + y1) / 2
             if y - r < 1.4:
                 box(p, (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + 0.1, r * 1.5, -0.1, y + r * 0.75)
+        # What it broke from still stands beside it, taller than anything near: seen from far off.
+        foot = np.array([11.0, -0.4, -6.6])
+        knotted(p.solid, [foot, foot + (0.3, 7.0, 0.1), foot + (-0.2, 14.0, 0.4)], [2.5, 1.9, 1.6], 11, seed + 80, caps=False)
+        knotted(p.aerial, [foot + (-0.2, 13.6, 0.4), foot + (-0.7, 19.0, 0.5), foot + (-1.5, 25.0, 0.2)], [1.62, 0.95, 0.06],
+                9, seed + 81, ridge=0.22)
+        for k in range(4):
+            a = 1.6 * k + 0.4
+            side = np.array([math.cos(a), 0.0, math.sin(a)])
+            root = foot + (-0.2, 12.6, 0.4) + side * 1.2
+            knotted(p.aerial, [root, root + side * 0.5 + (0.0, 3.0 + k, 0.0), root + side * 0.6 + (0.0, 6.0 + 1.4 * k, 0.0)],
+                    [0.6, 0.3, 0.03], 6, seed + 82 + k, ridge=0.2)
+        box(p, foot[0], foot[2], 3.4, 3.4, -0.1, 13.0)
         # Its root plate: a fan of roots torn out of the ground, that the trunk still rests on.
         base = np.array([-20.0, 7.6, 0.0])
         for k in range(13):
