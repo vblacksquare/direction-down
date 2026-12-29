@@ -86,7 +86,13 @@ func _draw_cliffs(parent: Node3D, layout: LevelGenerator.Layout, plan: Dictionar
 						or Vector2(i - half, j - half).distance_to(heart) < RootsPlan.HEART_RADIUS * 1.4:
 					continue
 				made[square] = true
-				_cliff_square(into, layout, floor_h, square, Vector2(i - half, j - half))
+				# Only a face: the flat top of a root's ground lies inside the root itself.
+				var a := layout.terrain[square]
+				var b := layout.terrain[square + 1]
+				var c := layout.terrain[square + n]
+				var d := layout.terrain[square + n + 1]
+				if maxf(maxf(a, b), maxf(c, d)) - minf(minf(a, b), minf(c, d)) > 0.9:
+					_cliff_square(into, layout, floor_h, square, Vector2(i - half, j - half))
 		k = layout.barred.find(1, k + 1)
 	into.commit(parent, _wood, false)
 
@@ -100,7 +106,8 @@ func _cliff_square(into: _Skins, layout: LevelGenerator.Layout, floor_h: PackedF
 		var s := square + corner
 		var h := layout.terrain[s]
 		var p := Vector3(at.x + float(corner == 1 or corner == n + 1), h + 0.05, at.y + float(corner >= n))
-		var normal := Vector3(layout.terrain[s - 1] - layout.terrain[s + 1], 2.0,
+		# The face of a wall, whatever its slope: tilted up, moss would take it in green spikes.
+		var normal := Vector3(layout.terrain[s - 1] - layout.terrain[s + 1], 0.3,
 			layout.terrain[s - n] - layout.terrain[s + n]).normalized() if s > n and s < n * (n - 1) - 1 else Vector3.UP
 		# The colour is a tint here (the bark is laid on from three sides): darker down at the ground.
 		var tint := lerpf(0.5, 0.74, LevelNoise.smooth(0.0, 2.6, h - floor_h[s]))
