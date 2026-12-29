@@ -332,7 +332,9 @@ static func _stamp_root(layout: LevelGenerator.Layout, floor_h: PackedFloat32Arr
 				var at := Vector2(i - half, j - half)
 				var t := clampf((at - a).dot(ab) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 				var d2 := at.distance_squared_to(a + ab * t)
-				var r := lerpf(ra, rb, t) * SOLID
+				# The wall of a pillar slopes out by up to a metre over the 1 m samples, so it is stamped a little narrower than
+				# the trunk drawn round it.
+				var r := lerpf(ra, rb, t) * SOLID - (0.25 if pillar else 0.0)
 				if d2 >= r * r:
 					continue
 				var k := j * n + i

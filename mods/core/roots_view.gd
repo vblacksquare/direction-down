@@ -645,7 +645,7 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 ## way up it, and draws in above.
 func _swell_foot(spine: PackedVector3Array, radii: PackedFloat32Array) -> void:
 	var ground := spine[0].y + 1.0
-	var wide := (radii[0] * RootsPlan.SOLID + 0.9) / SKIN
+	var wide := (radii[0] * RootsPlan.SOLID + 0.05) / SKIN
 	var foot := PackedVector3Array()
 	var foot_radii := PackedFloat32Array()
 	var next := 1
@@ -672,15 +672,14 @@ func _swell_foot(spine: PackedVector3Array, radii: PackedFloat32Array) -> void:
 ## walked into, and no step of the ground stands out of the wood. `outward` and `along` are flat directions.
 func _to_solid(p: Vector3, outward: Vector2, along: Vector2, low: float, radius: float, solid: Callable) -> Vector3:
 	var height := p.y - low
-	if height < 0.2 or height > 14.0 or outward.length_squared() < 0.03:
+	if height < 0.2 or height > 4.5 or outward.length_squared() < 0.12:
 		return p
 	var out := outward.normalized()
 	var want := p.y - 0.12
 	var reach := -INF
 	var ahead := along.normalized() * 0.5
 	var at := Vector2(p.x, p.z)
-	# Under the belly the ground stands out as far as the root is wide.
-	var most := maxf(radius, 1.4)
+	var most := 1.4
 	var least := -minf(radius * 0.7, 3.0)
 	for shift: Vector2 in [Vector2.ZERO, ahead, -ahead]:
 		var t := 0.0
