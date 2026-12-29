@@ -31,6 +31,13 @@ STEP = (1.4, 0.9)
 THORNS = (1.4, 0.7)
 VOLLEY = (1.2, 0.6)
 ATTACK = (0.6, 0.9)
+HOLD = (0.4, 0.0)
+CLEAVE = (0.75, 2.0)
+GUARD = (0.45, 0.05)
+# Seconds of the loops of the held blade and of the guard, and of the guard let down.
+HOLD_LOOP = 1.2
+GUARD_LOOP = 2.0
+GUARD_END = 1.6
 # Under the ground with all of it.
 BURIED = -10.2
 
@@ -218,6 +225,69 @@ class Body:
                 (w, down, "line"),
                 (w + 0.3, p(down, twist=0.7, hand_r=(-0.55, 2.0, 3.6)), "out"), (w + r, base, "smooth")]
 
+    # ------------------------------------------------------------ the held blade and the guard
+
+    def raised(self):
+        """Both fists on the grip over its head, the blade back and up: what every held blow waits in."""
+        return self.pose(self.stance(0), bob=0.1, lean=0.16, twist=-0.2, nod=-0.05, hand_r=(0.75, 0.15, 8.15),
+                         blade=(0.18, -0.55, 0.82), hand_l=(0.2, 0.3, 7.9), foot_r=(0.2, 0.45, 0.0),
+                         foot_l=(-0.2, -0.5, 0.0), lift=0.25, lift2=0.3, spread=0.16)
+
+    def hold(self):
+        p, base, up = self.pose, self.stance(0), self.raised()
+        w, _ = HOLD
+        return [(0.0, base, "line"), (w * 0.45, p(up, hand_r=(2.0, 0.6, 6.6), blade=(0.6, -0.2, 0.75)), "smooth"),
+                (w, up, "out")]
+
+    def hold_loop(self, t):
+        """Held still, but for a tremble of the point: it can come down at any moment."""
+        q = dict(self.raised())
+        a = math.tau * t / HOLD_LOOP
+        q["blade"] = q["blade"] + Vector((0.025 * math.sin(a * 7.0), 0.015 * math.sin(a * 5.0), 0.0))
+        q["bob"] += 0.035 * math.sin(a)
+        q["lift2"] += 0.05 * math.sin(a - 1.0)
+        return q
+
+    def cleave(self):
+        """From over its head straight down ahead of it; bent over the blade it stays, open, before it gets up."""
+        p, base, up = self.pose, self.stance(0), self.raised()
+        high = p(up, lean=0.26, hand_r=(0.7, -0.05, 8.3), blade=(0.15, -0.7, 0.72), bob=0.18)
+        down = p(bob=-1.55, lunge=0.9, lean=-0.6, nod=0.35, hand_r=(0.5, 3.4, 3.2), blade=(0.0, 0.82, -0.56),
+                 hand_l=(-0.05, 3.15, 3.35), foot_r=(0.1, 1.25, 0.0), foot_l=(-0.2, -0.75, 0.0), lift=0.7, lift2=0.55,
+                 spread=0.24)
+        spent = p(down, bob=-1.75, nod=0.55, lift=0.15, lift2=0.1, spread=0.05)
+        w, r = CLEAVE
+        return [(0.0, up, "line"), (w * 0.6, high, "smooth"), (w - 0.1, p(high, hand_r=(0.65, 0.8, 8.05),
+                blade=(0.1, 0.1, 0.98)), "in"), (w, down, "line"), (w + 0.3, spent, "out"),
+                (w + r * 0.7, p(spent, bob=-1.6), "smooth"), (w + r, base, "smooth")]
+
+    def guarding(self):
+        """Side on behind its blade: held upright across its front, the free hand open against its back."""
+        return self.pose(self.stance(0), bob=-0.75, lean=-0.08, twist=0.3, nod=0.1, look=-0.2,
+                         hand_r=(-0.55, 2.35, 4.75), blade=(0.34, 0.12, 0.93), hand_l=(-0.35, 2.1, 6.3),
+                         foot_r=(0.25, 0.65, 0.0), foot_l=(-0.3, -0.65, 0.0), lift=0.12, lift2=0.15, spread=0.3)
+
+    def guard(self):
+        base, on = self.stance(0), self.guarding()
+        w, r = GUARD
+        return [(0.0, base, "line"), (w, on, "out"), (w + r, on, "line")]
+
+    def guard_loop(self, t):
+        q = dict(self.guarding())
+        a = math.tau * t / GUARD_LOOP
+        q["bob"] += 0.05 * math.sin(a * 2.0)
+        q["twist"] += 0.05 * math.sin(a)
+        q["spread"] += 0.02 * math.sin(a * 2.0 - 0.6)
+        return q
+
+    def guard_end(self):
+        """Nothing came: the blade sinks to the ground and it stands open over it, before it takes its stance again."""
+        p, base, on = self.pose, self.stance(0), self.guarding()
+        sunk = p(bob=-1.0, lean=-0.42, nod=0.5, hand_r=(1.9, 1.9, 4.0), blade=(0.35, 0.55, -0.75),
+                 hand_l=(-2.3, 0.6, 3.6), foot_r=(0.2, 0.35, 0.0), foot_l=(-0.2, -0.4, 0.0), spread=-0.06)
+        return [(0.0, on, "line"), (0.3, sunk, "in"), (GUARD_END - 0.35, p(sunk, bob=-0.9, nod=0.4), "smooth"),
+                (GUARD_END, base, "smooth")]
+
     # ------------------------------------------------------------ coming, roaring, dying
 
     def arrival(self):
@@ -284,10 +354,14 @@ def animate(obj, out_dir):
     for name, (windup, recover), frames in (("arrival", ARRIVAL, body.arrival()), ("thrust", THRUST, body.thrust()),
                                              ("sweep", SWEEP, body.sweep()), ("step", STEP, body.step_through()),
                                              ("thorns", THORNS, body.thorns()), ("volley", VOLLEY, body.volley()),
-                                             ("attack", ATTACK, body.attack())):
+                                             ("attack", ATTACK, body.attack()), ("hold", HOLD, body.hold()),
+                                             ("cleave", CLEAVE, body.cleave()), ("guard", GUARD, body.guard())):
         clips.append(vat.Clip(name, windup + recover, clip(timed(frames)), loop=False, fps=24.0))
         point = Vector((0.0, -1.3, 6.7)) if name == "volley" else Vector((0.0, 3.5, 2.0))
         sockets.append(vat.Socket(name, name, windup, lambda p=point: p))
+    clips.append(vat.Clip("hold_loop", HOLD_LOOP, clip(body.hold_loop), fps=24.0))
+    clips.append(vat.Clip("guard_loop", GUARD_LOOP, clip(body.guard_loop), fps=15.0))
+    clips.append(vat.Clip("guard_end", GUARD_END, clip(timed(body.guard_end())), loop=False, fps=20.0))
     clips.append(vat.Clip("roar", ROAR, clip(timed(body.roar())), loop=False, fps=20.0))
     clips.append(vat.Clip("death", DEATH, clip(timed(body.death())), loop=False, fps=20.0))
     vat.bake_bones(obj, body.rig.armature, clips, out_dir, sockets=sockets)
