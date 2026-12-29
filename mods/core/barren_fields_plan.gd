@@ -645,6 +645,13 @@ class _Plan:
 		for spot: Vector2 in [Vector2(36, -58), Vector2(62, 30), Vector2(30, 66), Vector2(-40, 62), Vector2(-66, -26),
 				Vector2(-32, -62)]:
 			_scene_at(spot.rotated(turn * 0.3))
+		# Scrub and picked stones round the threshing floor, between the four ways to look: something near before the
+		# far things. Placed by the seed alone, so that nothing else moves for them.
+		for k in 16:
+			var way := TAU * (floorf(k / 4.0) * 0.25 + 0.055 + 0.047 * (k % 4) + 0.02 * LevelNoise.hash2(k, 1, seed + 61))
+			var spot := Vector2.from_angle(way) * (17.0 + 12.0 * LevelNoise.hash2(k, 2, seed + 61))
+			var kind: int = [STONES, WEEDS, THISTLE, WEEDS][int(LevelNoise.hash2(k, 3, seed + 61) * 4.0)]
+			drift(spot.x, spot.y, 2.4, 1.1, way + PI * 0.5, kind, 14)
 
 	## What was left in an open field: stones heaped at its corners, marks, now and then a plough or a cart.
 	func _field_things(f: Dictionary) -> void:

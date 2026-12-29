@@ -862,7 +862,6 @@ def land_claypit(f, p):
     beam(p.decor, (1.4, -1.1, -1.0), (7.4, 0.95, -3.4), 0.18, WOOD, 0.45)
     bf.bucket(p.decor, -1.0, -0.4, -1.25, 1.2)
     bf.tool(p.decor, -2.0, 1.4, "spade", (0.25, -0.1), -1.3)
-    _stones_on(p, 5108, [(-7.0, -3.0, 0.9, 0.5), (5.0, 5.8, 1.1, 0.6)])
     return np.maximum(h, -1.45) * f.window(1.5)
 
 
