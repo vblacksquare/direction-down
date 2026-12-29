@@ -182,6 +182,20 @@ static func _scenes(out: Dictionary, open: Object, tags: Dictionary, rng: Random
 			if _try(out, made, deck[next], at, rng.randi() % 4, "scene", 6.0, 32.0):
 				next += 1
 				break
+	# Those four stand on the edges between the quarters seen from the landing: a quarter that is left without a
+	# landmark of its own gets one in its middle. (Quarter 0 is the mother root's.)
+	for k in range(1, 4):
+		var way := toward + PI * 0.5 * k
+		var marked := made.any(func(f: Dictionary) -> bool:
+			return (f.kind == "giant" or f.kind == "scene") and (f.at as Vector2).length() < 105.0 \
+				and absf(angle_difference((f.at as Vector2).angle(), way)) < PI * 0.23)
+		for attempt in 0 if marked or next >= deck.size() else 240:
+			var at := Vector2.from_angle(way + rng.randf_range(-0.6, 0.6)) * rng.randf_range(46.0, 100.0)
+			if float(open.at(at)) < 7.0:
+				continue
+			if _try(out, made, deck[next], at, rng.randi() % 4, "scene", 6.0, 32.0):
+				next += 1
+				break
 	for attempt in 2600:
 		if next >= deck.size():
 			break
