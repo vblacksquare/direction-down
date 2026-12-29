@@ -39,6 +39,16 @@ VINES_LOOP = 1.2
 VINES_END = 0.7
 SPIT = 1.25
 SPIT_END = 0.95
+# It walks on as it spits (the attack's "moves" in mods/core/boss.gd): its feet keep pace with the ground, in the
+# model's metres (the boss is drawn SPIT_SIZE times as large), over SPIT_STEPS strides.
+SPIT_MOVES = 0.75
+SPIT_SIZE = 1.5
+SPIT_STEPS = 2
+THICKET = 1.4
+THICKET_END = 0.7
+GROVE = 2.4
+GROVE_LOOP = 1.6
+GROVE_END = 1.2
 ROAR_TIME = 2.2
 STAGGER_TIME = 1.1
 DEATH_TIME = 5.2
@@ -850,9 +860,108 @@ def _spit():
         p["nod"] += 0.07 * math.sin(t * 31.0) * choking
         p["jaw"] += 0.12 * math.sin(t * 27.0) * choking
         p["gape"] += 0.08 * math.sin(t * 23.0) * choking
+        # on its roots it comes on the whole time, its claws off the ground so that they drag nothing
+        seconds = SPIT + SPIT_END
+        going = min(_smooth(min(1.0, t / 0.2)), _smooth(min(1.0, max(0.0, seconds - t) / 0.2)))
+        period = seconds / SPIT_STEPS
+        stride = 2.7 * SPIT_MOVES / SPIT_SIZE * WALK_DUTY * period
+        for side, s in SIDES.items():
+            phase = (t / period + (0.0 if side == "r" else 0.5)) % 1.0
+            move, u = _step(phase, stride, WALK_DUTY, 0.7)
+            p["foot_" + side] = p["foot_" + side] + move * going
+            p["roots_" + side] += (math.sin(math.pi * u) ** 1.5 if u >= 0.0 else 0.0) * going
+            p["to_" + side] = p["to_" + side] + Vector((0.0, 0.0, 0.9 * going * (1.0 - _window(t, 0.4, SPIT, SPIT + 0.5))))
+        p["offset"] = p["offset"] + Vector((0.22 * going * math.sin(math.tau * t / period), 0.0,
+                                            -0.16 * going * abs(math.sin(math.tau * t / period))))
         return p
 
     return pose
+
+
+def _thicket():
+    """It throws both arms out as wide as they go, low over the ground, the chest torn open, and sweeps them together in
+    front of it, raking the earth in: the ring of roots comes up where its hero stands."""
+    spread = _pose(bend=-0.12, offset=(0.0, -0.3, -0.75), head=0.15, jaw=0.7, to_r=(7.4, 0.4, 3.4), to_l=(-6.8, 0.4, 3.4),
+                   curl=0.45, fist=-0.45, elbows=0.5, heart=1.5, gape=0.65)
+    wide = _pose(spread, bend=0.1, offset=(0.0, -0.55, -0.55), head=-0.25, jaw=1.3, to_r=(7.6, -0.9, 4.6),
+                 to_l=(-7.0, -0.9, 4.6), heart=2.0, gape=1.0)
+    hit = _pose(bend=-0.52, pitch=-0.08, offset=(0.0, 0.7, -1.3), head=0.3, jaw=1.0, to_r=(0.9, 5.4, 1.5),
+                to_l=(-0.8, 5.2, 1.6), curl=-0.1, fist=0.85, elbows=0.7, heart=1.8, gape=0.9)
+    pull = _pose(hit, bend=-0.34, offset=(0.0, 0.15, -1.15), to_r=(0.8, 3.9, 2.0), to_l=(-0.7, 3.8, 2.1), head=0.1,
+                 jaw=0.5, heart=1.2, gape=0.45)
+    keys = _keys([(0.0, _rest(), None), (0.45, spread, "smooth"), (1.05, wide, "out"), (THICKET - 0.16, wide, "smooth"),
+                  (THICKET, hit, "in"), (THICKET + 0.3, pull, "out"), (THICKET + THICKET_END, _rest(), "heave")])
+
+    def pose(t):
+        p = keys(t)
+        shake = _window(t, 0.6, 1.0, THICKET - 0.1)
+        p["nod"] += 0.06 * math.sin(t * 37.0) * shake
+        p["jaw"] += 0.2 * math.sin(t * 29.0) * shake
+        p["gape"] += 0.08 * math.sin(t * 33.0) * shake
+        p["lean"] += 0.03 * math.sin(t * 43.0) * shake
+        return p
+
+    return pose
+
+
+def _buried():
+    """Both arms in the earth to the elbow, the whole tree bowed over them, open to its heart."""
+    return _pose(_beaten(), bend=-0.82, pitch=-0.18, offset=(0.0, 1.05, -1.75), head=0.35, jaw=1.3, to_r=(2.7, 5.0, 0.5),
+                 to_l=(-2.6, 4.8, 0.6), elbows=0.5, feet=(0.45, 0.0, 0.0), heart=2.3, gape=1.2, eyes=1.8)
+
+
+def _grove():
+    """It calls the whole forest: it rears as tall as it has ever stood, both arms straight up past its antlers, bellows
+    at the sky, and drives them deep into the earth."""
+    gather = _pose(bend=-0.45, offset=(0.0, 0.0, -1.0), head=0.5, jaw=0.2, grip=0.0, hands=(-1.2, 0.8, 0.5), fist=0.9,
+                   heart=0.8, gape=0.05)
+    up = _pose(bend=0.5, pitch=0.16, offset=(0.0, -0.55, 0.35), head=-0.55, jaw=1.6, to_r=(3.6, -0.3, 11.4),
+               to_l=(-3.4, -0.2, 11.0), elbows=0.9, fist=-0.35, curl=0.5, nod=0.1, heart=2.2, eyes=1.8, gape=1.1)
+    bellow = _pose(up, bend=0.6, pitch=0.2, offset=(0.0, -0.75, 0.45), head=-0.75, jaw=1.9, to_r=(5.0, -0.6, 10.8),
+                   to_l=(-4.6, -0.5, 10.4), heart=2.6, gape=1.25)
+    fall = _pose(bellow, bend=-0.2, pitch=-0.04, offset=(0.0, 0.3, -0.6), head=-0.1, to_r=(3.4, 4.4, 7.0),
+                 to_l=(-3.2, 4.2, 6.8), elbows=0.6, fist=0.8)
+    keys = _keys([(0.0, _rest(), None), (0.45, gather, "smooth"), (1.1, up, "out"), (1.85, bellow, "smooth"),
+                  (GROVE - 0.22, fall, "in"), (GROVE, _buried(), "snap")])
+
+    def pose(t):
+        p = keys(t)
+        roar = _window(t, 0.9, 1.3, 2.15)
+        p["look"] += 0.22 * math.sin(t * 17.0) * roar
+        p["nod"] += 0.09 * math.sin(t * 31.0) * roar
+        p["jaw"] += 0.2 * math.sin(t * 23.0) * roar
+        p["gape"] += 0.1 * math.sin(t * 37.0) * roar
+        p["twist"] += 0.06 * math.sin(t * 27.0) * roar
+        return p
+
+    return pose
+
+
+def _grove_loop(t):
+    """It holds on down there and works the roots: its back heaves, its light beats."""
+    w = math.tau * t / GROVE_LOOP
+    jerk = max(0.0, math.sin(2 * w)) ** 3
+    pose = _buried()
+    pose["bend"] += 0.17 * jerk + 0.03 * math.sin(w)
+    pose["offset"] = pose["offset"] + Vector((0.14 * math.sin(w), -0.1 * jerk, 0.2 * jerk))
+    pose["head"] -= 0.2 * jerk
+    pose["jaw"] += 0.3 * jerk - 0.15 * math.sin(w)
+    pose["heart"] += 0.4 * jerk
+    pose["gape"] += 0.1 * jerk
+    pose["twist"] = 0.1 * math.sin(w)
+    pose["look"] = 0.16 * math.sin(w)
+    pose["sway"] = 0.04 * math.sin(2 * w)
+    return pose
+
+
+def _grove_end():
+    """It hauls its arms out of the ground, slowly, spent."""
+    strain = _pose(_buried(), bend=-0.64, pitch=-0.08, offset=(0.0, 0.65, -1.5), head=0.45, jaw=0.7, heart=0.9, gape=0.6)
+    free = _pose(bend=-0.3, offset=(0.0, 0.3, -0.95), head=0.35, jaw=0.6, to_r=(3.4, 3.6, 3.0), to_l=(-3.3, 3.4, 2.8),
+                 fist=0.3, elbows=0.2, heart=0.7, gape=0.4)
+    sag = _pose(bend=-0.14, offset=(0.0, 0.0, -0.45), head=0.15, jaw=0.3, gape=0.25, heart=0.85)
+    return _keys([(0.0, _buried(), None), (0.35, strain, "smooth"), (0.65, free, "in"), (0.92, sag, "out"),
+                  (GROVE_END, _rest(), "smooth")])
 
 
 def _stagger():
@@ -934,6 +1043,10 @@ def _clips():
         ("vines_loop", VINES_LOOP, _vines_loop, True, 0.0, 12, None, ()),
         ("vines_end", VINES_END, _vines_end(), False, 0.0, 10, None, ()),
         ("spit", SPIT + SPIT_END, _spit(), False, 0.0, _fps(SPIT + SPIT_END, SPIT, 14), SPIT, ()),
+        ("thicket", THICKET + THICKET_END, _thicket(), False, 0.0, _fps(THICKET + THICKET_END, THICKET, 14), THICKET, ()),
+        ("grove", GROVE, _grove(), False, 0.0, 12, GROVE, ()),
+        ("grove_loop", GROVE_LOOP, _grove_loop, True, 0.0, 12, None, ()),
+        ("grove_end", GROVE_END, _grove_end(), False, 0.0, 10, None, ()),
         ("roar", ROAR_TIME, _roar(), False, 0.0, 10, None, ()),
         ("stagger", STAGGER_TIME, _stagger(), False, 0.0, 14, None, ()),
         ("death", DEATH_TIME, _death(), False, 0.0, 10, None, BREAKS),
@@ -958,7 +1071,8 @@ def animate(obj, out_dir):
     for name, seconds, pose, loop, speed, fps, strike, breaks in _clips():
         clips.append(vat.Clip(name, seconds, rig.applier(pose, seconds, loop, breaks), loop=loop, speed=speed, fps=fps))
         if strike is not None:
-            point = {"swipe_left": hand("l"), "slam": hand("l", "r"), "spit": maw}.get(name, hand("r"))
+            point = {"swipe_left": hand("l"), "slam": hand("l", "r"), "spit": maw, "thicket": hand("l", "r"),
+                     "grove": hand("l", "r")}.get(name, hand("r"))
             sockets.append(vat.Socket(name, name, strike, point))
     _report(rig)
     vat.bake_bones(obj, rig.bones_of(), clips, out_dir, sockets=sockets)
