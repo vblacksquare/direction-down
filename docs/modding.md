@@ -4004,7 +4004,9 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
-- `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands.
+- `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands. It is called once: by the
+  client's own clock, or as the server says the attack is over, whichever comes first; never for an attack called off
+  before its blow.
 - `"warn_view": func(world, telegraph, node)` (since API 1.19): what they see as the telegraph appears. What is added under `node` shows
   the blow coming and goes with the telegraph.
 - A `wave` may draw its own ring (since API 1.19): `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
