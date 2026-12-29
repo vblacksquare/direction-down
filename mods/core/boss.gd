@@ -542,10 +542,10 @@ static func _call_roots(world: World, slot: int, v: Dictionary) -> void:
 	var e := world.enemies
 	var gen := int(e.gen[slot])
 	for p: Player in _living(world):
-		# Past them, seen from the tree: it comes at them on its way to it.
-		var away := Vector2(p.position.x - e.pos[slot].x, p.position.z - e.pos[slot].z)
-		var way := away.normalized() if away.length_squared() > 0.01 else Vector2.from_angle(world.rng.randf() * TAU)
-		way = way.rotated(world.rng.randf_range(-0.5, 0.5))
+		# Ahead of them as they face the tree, and to one side: it is seen coming.
+		var to := Vector2(e.pos[slot].x - p.position.x, e.pos[slot].z - p.position.z)
+		var way := to.normalized() if to.length_squared() > 0.01 else Vector2.from_angle(world.rng.randf() * TAU)
+		way = way.rotated((1.0 if world.rng.randf() < 0.5 else -1.0) * world.rng.randf_range(0.6, 0.9))
 		var at := p.position + Vector3(way.x, 0.0, way.y) * ROOT_FROM
 		at = world.level.clamp_inside(at)
 		if Vector2(at.x - p.position.x, at.z - p.position.z).length() < ROOT_FROM * 0.5:

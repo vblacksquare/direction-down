@@ -1414,11 +1414,24 @@ class RingWall extends Node3D:
 		var half := float(values.get("half", 0.7))
 		var middle: Vector3 = data.points[0]
 		var up := clampf(_age / 0.2, 0.15, 1.0)
+		# As it draws tight the roots crowd each other: every so many stand, and they stay below the eye.
+		var each := maxi(int(float(values.get("from", 10.0)) * 0.45 / radius), 1)
+		var low := clampf(radius / 4.5, 0.5, 1.0)
+		var camera := get_viewport().get_camera_3d()
 		for i in _angles.size():
+			if (i / ROWS) % each != 0:
+				_roots.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), middle))
+				continue
 			var out := Me._way(_angles[i])
 			var p: Vector3 = Me._floor(world, middle + out * (radius + (-0.3 if i % ROWS == 0 else 0.35)))
 			var lean := Basis(Vector3.UP.cross(-out).normalized(), 0.3 + 0.1 * sin(_age * 6.0 + i * 1.7))
 			var basis := lean * _shapes[i]
+			# those by the camera crouch, so that they never fill the view
+			var near := 1.0
+			if camera:
+				near = clampf((Vector2(p.x - camera.global_position.x, p.z - camera.global_position.z).length() - 1.5) / 4.0,
+					0.18, 1.0)
+			basis = Basis.from_scale(Vector3(lerpf(0.6, 1.0, near), low * near, lerpf(0.6, 1.0, near))) * basis
 			_roots.multimesh.set_instance_transform(i, Transform3D(basis, p - basis.y * (1.0 - up)))
 		_mesh.clear_surfaces()
 		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
