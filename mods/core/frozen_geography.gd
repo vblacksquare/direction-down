@@ -53,9 +53,21 @@ const BANK_MOST := 22.0
 ## How steeply the ground may leave the level something keeps, metres per metre, and how far out that still holds.
 const LEE_SLOPE := 0.6
 const LEE_REACH := 24.0
+## A disc over a square, in halves of its side.
+const ROUND := 1.1
+## How far the ground is bent aside, how long its bends are, how far round a crease is rounded off, and how high and
+## long the drifts along a brow are, metres.
+const WARP := 4.0
+const WARP_LENGTH := 18.0
+const SOFT_STEP := 2
+const ROUND_OFF := 6.0
+const BROW := 0.7
+const BROW_LENGTH := 10.0
 const RIVER_FALL := 0.04
 const RIVER_STEEP := 0.16
 const RIVER_STEP := 6.0
+## Over this many of its last points the river's ice comes up to the land: ending deep, its bed was a square-headed pit.
+const RIVER_TAIL := 6
 ## The great chest's lake: its distance from the landing, metres, and the radius round the chest that stays clear.
 const CHEST_FROM := Vector2(140.0, 180.0)
 const CHEST_CLEAR := 13.0
@@ -127,7 +139,8 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 			row[i] += (dunes[k] + apron[k]) * (1.0 - keep[k]) * (1.0 - lake[k]) * (1.0 - calm[k])
 		return row)
 	_flood(layout, lakes, lee)
-	var bare := _carve(layout, river, lee)
+	var bare := _carve(layout, river, _leeway_round(layout, _held(layout, pieces)))
+	_soften(layout, pieces, run_seed, lake, river)
 	_hold(layout, lakes)
 	_drop_moved(layout, pieces, was)
 	_drop_bare(layout, pieces)
@@ -142,6 +155,66 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 	var chest: Vector2 = lakes[0].at
 	layout.set_meta(RIDGE, ridge)
 	layout.set_meta(META, {"chest": chest, "wind": wind, "lakes": lakes, "walls": segments, "river": river})
+
+
+## The generator lays its raised land and its pads with ruled edges, and a bank cut against what keeps its ground runs
+## along its rect: in the snow each reads as a cut step. Clear of the ice (`lake`, `river`) and of what stands solid,
+## the ground is bent a little aside and its creases are rounded off.
+static func _soften(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], run_seed: int, lake: PackedFloat32Array,
+		river: PackedVector3Array) -> void:
+	var solid: Array = [[layout.spawn_rect, 6.0, 14.0], [layout.target_rect, 8.0, 12.0]]
+	for rect: Rect2 in _standing(layout, pieces):
+		solid.append([rect, 2.0, 8.0])
+	for b: Array in layout.boxes:
+		solid.append([Rect2(b[0] - b[3] * 0.5, b[2] - b[5] * 0.5, b[3], b[5]), 0.5, 5.0])
+	for p in river:
+		solid.append([Rect2(p.x - RIVER_HALF, p.z - RIVER_HALF, RIVER_HALF * 2.0, RIVER_HALF * 2.0), 0.0, 5.0])
+	var hard := _mask(layout, solid)
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var ground := layout.terrain
+	# The bent and rounded ground is worked out for every other metre and read between: a quarter of the work, and it is
+	# smooth either way.
+	var cn := (n - 1) / SOFT_STEP + 2
+	var soft := _field(cn, func(j: int) -> PackedFloat32Array:
+		var row := PackedFloat32Array()
+		row.resize(cn)
+		for i in cn:
+			var u := Vector2(i, j) * SOFT_STEP - Vector2(half, half)
+			var x := i * SOFT_STEP + (LevelNoise.fbm(u.x, u.y, WARP_LENGTH, 2, run_seed + 81) - 0.5) * 2.0 * WARP
+			var z := j * SOFT_STEP + (LevelNoise.fbm(u.x, u.y, WARP_LENGTH, 2, run_seed + 83) - 0.5) * 2.0 * WARP
+			var here := _sample(ground, n, x, z)
+			var mean := (here * 2.0 + _sample(ground, n, x - ROUND_OFF, z) + _sample(ground, n, x + ROUND_OFF, z)
+				+ _sample(ground, n, x, z - ROUND_OFF) + _sample(ground, n, x, z + ROUND_OFF)) / 6.0
+			# Drifts lie along a brow and in the foot of a bank, so neither runs as if ruled.
+			var brow := minf(absf(here - mean) * 2.5, BROW)
+			if brow > 0.05:
+				mean += (LevelNoise.fbm(u.x, u.y, BROW_LENGTH, 2, run_seed + 85) - 0.5) * 4.0 * brow
+			row[i] = mean
+		return row)
+	layout.terrain = _field(n, func(j: int) -> PackedFloat32Array:
+		var row := ground.slice(j * n, (j + 1) * n)
+		var k := j / SOFT_STEP * cn
+		var v := float(j % SOFT_STEP) / SOFT_STEP
+		for i in n:
+			var at := j * n + i
+			var free := (1.0 - hard[at]) * (1.0 - lake[at])
+			if free <= 0.0:
+				continue
+			var c := k + i / SOFT_STEP
+			var u := float(i % SOFT_STEP) / SOFT_STEP
+			row[i] = lerpf(row[i], lerpf(lerpf(soft[c], soft[c + 1], u), lerpf(soft[c + cn], soft[c + cn + 1], u), v), free)
+		return row)
+
+
+## The field of `n` by `n` samples read between its samples, clamped at its edges.
+static func _sample(field: PackedFloat32Array, n: int, x: float, z: float) -> float:
+	var i := clampi(int(x), 0, n - 2)
+	var j := clampi(int(z), 0, n - 2)
+	var u := clampf(x - i, 0.0, 1.0)
+	var v := clampf(z - j, 0.0, 1.0)
+	var k := j * n + i
+	return lerpf(lerpf(field[k], field[k + 1], u), lerpf(field[k + n], field[k + n + 1], u), v)
 
 
 # --- Where things are ----------------------------------------------------------------------------------------------
@@ -412,6 +485,10 @@ static func _iced(layout: LevelGenerator.Layout, lakes: Array, line: PackedVecto
 	for k in range(n - 2, -1, -1):
 		if fixed[k] == 0:
 			height[k] = maxf(height[k], height[k + 1] - steep)
+	for k in range(maxi(n - RIVER_TAIL, 0), n):
+		if fixed[k] == 0:
+			var up := smoothstep(float(n - 1 - RIVER_TAIL), float(n - 1), float(k))
+			height[k] = lerpf(height[k], maxf(layout.terrain_at(line[k].x, line[k].y) - 0.1, height[k]), up)
 	var out := PackedVector3Array()
 	for k in n:
 		out.append(Vector3(line[k].x, height[k], line[k].y))
@@ -555,6 +632,35 @@ static func _calm(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -
 		var size := Vector2(pl.size) * LevelPieceDef.BLOCK
 		rects.append([Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size), 0.0, 7.0])
 	return _mask(layout, rects)
+
+
+## The leeway of the river: what keeps its ground is taken for a disc over it, or a capsule over a long one. Measured
+## from the rect itself, the banks cut against it stood as straight walls in a square pit.
+static func _leeway_round(layout: LevelGenerator.Layout, rects: Array) -> PackedFloat32Array:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var rows := _by_row(n, half, range(rects.size()), func(k: int) -> Vector2:
+		var box: Rect2 = (rects[k][0] as Rect2).grow(float(rects[k][1]) + LEE_REACH + (rects[k][0] as Rect2).size.length())
+		return Vector2(box.position.y, box.end.y))
+	return _field(n, func(j: int) -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		out.resize(n)
+		out.fill(INF)
+		var z := -half + j
+		for k: int in rows[j]:
+			var r: Rect2 = rects[k][0]
+			var near: float = rects[k][1]
+			var core := minf(r.size.x, r.size.y) * 0.5
+			var mid := r.get_center()
+			var inner := r.size * 0.5 - Vector2(core, core)
+			var far := near + LEE_REACH + core * ROUND
+			var dz := maxf(absf(z - mid.y) - inner.y, 0.0)
+			if dz >= far:
+				continue
+			for i in range(maxi(floori(mid.x - inner.x - far + half), 0), mini(ceili(mid.x + inner.x + far + half), n - 1) + 1):
+				var dx := maxf(absf(-half + i - mid.x) - inner.x, 0.0)
+				out[i] = minf(out[i], maxf(sqrt(dx * dx + dz * dz) - core * ROUND - near, 0.0) * LEE_SLOPE)
+		return out)
 
 
 ## Per terrain sample the most of what each of `rects` says there: [rect, full out to, then fading over], metres.

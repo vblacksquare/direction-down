@@ -198,8 +198,41 @@ func _check_shaping(s: int) -> void:
 				if ridge[k] <= 0.3 and ridge[next] <= 0.3 and absf(was[k] - was[next]) < 0.8:
 					steep = maxf(steep, absf(now[k] - now[next]))
 	_check(tag + "no square step left in a slope (%.2f m over a metre)" % steep, steep < 2.0, true)
+	# A square pit is banks and walls that run dead straight along an axis; the generator's own pads are the measure
+	# (with the banks cut along the rects there were three to five times as much).
+	var cut := _ruled(layout, now, ridge)
+	var own := _ruled(layout, was, ridge)
+	_check(tag + "no straight square edge the generator did not draw (%d m of them, %d before)" % [cut, own], cut <= own * 1.5, true)
 	bare.free()
 	level.free()
+
+
+## Metres of steep ground (away from the walls) that runs straight along an axis for eight of them or more.
+func _ruled(layout: LevelGenerator.Layout, ground: PackedFloat32Array, ridge: PackedFloat32Array) -> int:
+	var n := layout.samples()
+	var total := 0
+	for way: Array in [[1, n], [n, 1]]:
+		var across: int = way[0]
+		var along: int = way[1]
+		for i in n - 1:
+			var run := 0
+			var falls := 0.0
+			for j in range(1, n):
+				var steep := 0.0
+				if j < n - 1:
+					var k := i * across + j * along
+					var rise := ground[k + across] - ground[k]
+					if absf(rise) > 0.45 and absf(ground[k + along] - ground[k - along]) < 0.12 \
+							and ridge[k] <= 0.05 and ridge[k + across] <= 0.05:
+						steep = signf(rise)
+				if steep != 0.0 and steep == falls:
+					run += 1
+					continue
+				if falls != 0.0 and run >= 8:
+					total += run
+				falls = steep
+				run = 1
+	return total
 
 
 func _object(kind: String) -> Array:
