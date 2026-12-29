@@ -141,35 +141,96 @@ static func dress(ctx: Dictionary) -> void:
 	_bubbles(root, level, run_seed)
 
 
-## What is left of the quay the landing comes down on: the same stones as the crossings, heaved and half grown over,
-## thick in the middle and lost towards the edges. Looks alone.
+## What is left of the quay the landing comes down on: heaved stones, each broken its own way, half grown over, thick
+## in the middle and lost towards the edges. All one mesh, made anew for every world. Looks alone.
 static func _quay(root: Node3D, level: Level, run_seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, "quay"])
 	var centre := level.spawn_rect.get_center()
 	var turned := rng.randf_range(-0.5, 0.5)
-	var slabs: Array = []
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var steps := ceili(QUAY_REACH / QUAY_STEP)
 	for j in range(-steps, steps + 1):
 		for i in range(-steps, steps + 1):
 			var spot := Vector2(i + 0.5 * (j % 2), j).rotated(turned) * QUAY_STEP
-			spot += Vector2(rng.randf_range(-0.55, 0.55), rng.randf_range(-0.55, 0.55))
-			var size := rng.randf_range(0.7, 1.15)
-			var which := rng.randi() % Land.SLABS.size()
-			var turn := -turned + rng.randf_range(-0.14, 0.14)
-			var sink := rng.randf_range(0.0, 0.07)
-			var tilt := Vector2(rng.randf_range(-0.025, 0.025), rng.randf_range(-0.025, 0.025))
-			var gone := rng.randf() < smoothstep(0.35, 1.0, spot.length() / QUAY_REACH) + 0.08
+			spot += Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
+			var gone := rng.randf() < smoothstep(0.35, 1.0, spot.length() / QUAY_REACH) + 0.1
 			var at := centre + spot
-			if gone:
-				continue
-			var y := level.layout.terrain_at(at.x, at.y)
-			if absf(y) > 0.15:
-				continue
-			var facing := Basis.from_euler(Vector3(tilt.x, turn, tilt.y))
-			slabs.append([which, Transform3D(facing.scaled_local(Vector3(size, 1.0, size)), Vector3(at.x, y + 0.06 - sink, at.y))])
-	# Dry and weathered, paler than the stones that lie in the water.
-	_slabs(root, slabs, Color(1.25, 1.3, 1.12))
+			# A slab of its own size, now and then heaved up at a slant, and the bits that broke off it.
+			var reach := rng.randf_range(0.6, 1.75)
+			var slant := 0.06 if rng.randf() < 0.18 else 0.025
+			var bits := rng.randi_range(0, 3)
+			var moss := rng.randf()
+			var tone := Color.WHITE * rng.randf_range(0.68, 1.18)
+			for n in bits + 1:
+				var size := reach if n == 0 else reach * rng.randf_range(0.16, 0.36)
+				var from := at if n == 0 else at + Vector2.from_angle(rng.randf() * TAU) * (reach + size + rng.randf() * 0.5)
+				_broken(tool, level, rng, from, size, slant, tone, moss, gone)
+	var stone := _rock(Color(1.42, 1.44, 1.24))
+	stone.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quay := MeshInstance3D.new()
+	quay.name = "Quay"
+	quay.mesh = tool.commit()
+	quay.material_override = stone
+	quay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	quay.visibility_range_end = SLAB_SEEN
+	root.add_child(quay)
+
+
+## A broken stone at `at`: a ragged ring, longer one way, with a bite out of it here and there. What is gone draws
+## the same numbers and lays nothing.
+static func _broken(tool: SurfaceTool, level: Level, rng: RandomNumberGenerator, at: Vector2, reach: float,
+		slant: float, tone: Color, moss: float, gone: bool) -> void:
+	var corners := rng.randi_range(7, 11)
+	var long := Vector2(rng.randf_range(0.8, 1.35), rng.randf_range(0.5, 1.0))
+	var turn := rng.randf() * TAU
+	var ring := PackedVector2Array()
+	for k in corners:
+		var angle := TAU * (k + rng.randf_range(-0.45, 0.45)) / corners
+		var far := rng.randf_range(0.45, 0.65) if rng.randf() < 0.16 else rng.randf_range(0.78, 1.18)
+		ring.append((Vector2.from_angle(angle) * reach * far * long).rotated(turn))
+	var tilt := Vector2(rng.randf_range(-slant, slant), rng.randf_range(-slant, slant))
+	# Some stand proud of the ground, others are all but swallowed by it.
+	var high := rng.randf_range(-0.02, 0.08) + tilt.length() * reach * 0.2
+	var shades: Array[Color] = []
+	for k in corners + 1:
+		var grown := rng.randf() < moss * 0.55
+		shades.append(tone * Color(0.6, 0.76, 0.45) if grown else tone * rng.randf_range(0.85, 1.1))
+	var y := level.layout.terrain_at(at.x, at.y)
+	if not gone and absf(y) < 0.15:
+		_stone(tool, Vector3(at.x, y + high, at.y), ring, tilt, shades)
+
+
+## One stone of the quay: a flat top, a worn edge that catches the light, and a side down into the ground.
+static func _stone(tool: SurfaceTool, middle: Vector3, ring: PackedVector2Array, tilt: Vector2,
+		shades: Array[Color]) -> void:
+	var corner := func(k: int, wide: float, drop: float) -> Vector3:
+		var p := ring[k % ring.size()] * wide
+		return middle + Vector3(p.x, p.x * tilt.x + p.y * tilt.y - drop, p.y)
+	var face := func(points: Array, colors: Array, normal: Vector3) -> void:
+		for n in points.size():
+			tool.set_color(colors[n])
+			tool.set_normal(normal)
+			tool.add_vertex(points[n])
+	var up := Vector3(-tilt.x, 1.0, -tilt.y).normalized()
+	var heart: Color = shades[ring.size()]
+	for k in ring.size():
+		var a: Color = shades[k]
+		var b: Color = shades[(k + 1) % ring.size()]
+		var out := Vector3(ring[k].x + ring[(k + 1) % ring.size()].x, 0.0, ring[k].y + ring[(k + 1) % ring.size()].y)
+		out = out.normalized()
+		var lip_a: Vector3 = corner.call(k, 0.86, 0.0)
+		var lip_b: Vector3 = corner.call(k + 1, 0.86, 0.0)
+		var edge_a: Vector3 = corner.call(k, 1.0, 0.06)
+		var edge_b: Vector3 = corner.call(k + 1, 1.0, 0.06)
+		var foot_a: Vector3 = corner.call(k, 1.04, 0.6)
+		var foot_b: Vector3 = corner.call(k + 1, 1.04, 0.6)
+		face.call([middle, lip_a, lip_b], [heart, a, b], up)
+		var worn := (up + out * 0.6).normalized()
+		face.call([lip_a, edge_a, edge_b, lip_a, edge_b, lip_b], [a, a * 1.18, b * 1.18, a, b * 1.18, b], worn)
+		face.call([edge_a, foot_a, foot_b, edge_a, foot_b, edge_b], [a * 0.7, a * 0.45, b * 0.45, a * 0.7, b * 0.45, b * 0.7],
+			out)
 
 
 ## Leaves lying on the water by the banks, in rafts.
@@ -253,8 +314,7 @@ static func _vents(root: Node3D, level: Level, run_seed: int) -> void:
 	_plant(root, chunks, quad, material, STEAM_SEEN)
 
 
-## The crossings the ancients laid and the bog took: one batch for each of the three stones in every square.
-static func _slabs(root: Node3D, slabs: Array, tone: Color) -> void:
+static func _rock(tone: Color) -> StandardMaterial3D:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_texture = ModFiles.texture(ROCK)
 	stone.albedo_color = tone
@@ -263,6 +323,12 @@ static func _slabs(root: Node3D, slabs: Array, tone: Color) -> void:
 	stone.uv1_triplanar = true
 	stone.uv1_world_triplanar = true
 	stone.uv1_scale = Vector3.ONE * 0.22
+	return stone
+
+
+## The crossings the ancients laid and the bog took: one batch for each of the three stones in every square.
+static func _slabs(root: Node3D, slabs: Array, tone: Color) -> void:
+	var stone := _rock(tone)
 	for which: int in Land.SLABS.size():
 		var scene := ModFiles.scene(Land.SLAB_DIR + Land.SLABS[which] + ".glb")
 		if scene == null:
