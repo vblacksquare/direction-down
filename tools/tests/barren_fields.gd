@@ -8,6 +8,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/barren_fields.gd
 
 const Sowing := preload("res://mods/core/barren_fields_sowing.gd")
+const Plan := preload("res://mods/core/barren_fields_plan.gd")
 const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const ID := "barren_fields"
 const DT := 1.0 / 30.0
@@ -56,6 +57,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	_check_registry()
 	_check_boxes()
+	_check_old_tags()
 	var built := 0
 	for s: int in SEEDS:
 		built += _check_seed(s)
@@ -265,6 +267,18 @@ func _wires_wrong(layout: LevelGenerator.Layout) -> int:
 							return absf(p.x - b[0]) < b[3] * 0.5 and absf(p.y - b[1]) < b[4] * 0.5 and absf(p.z - b[2]) < b[5] * 0.5)
 		wrong += int(bad)
 	return wrong
+
+
+## A mod's piece with one of the tags the planet had before (bf_ruin, bf_tree) is still placed.
+func _check_old_tags() -> void:
+	var pieces := PlanetDef.pieces_of(_planet).duplicate()
+	pieces.append(LevelPieceDef.new({"id": "mod_ruin", "size": [3, 3], "tags": ["bf_ruin"]}))
+	pieces.append(LevelPieceDef.new({"id": "mod_tree", "size": [2, 2], "tags": ["bf_tree"]}))
+	var missed := 0
+	for s: int in SEEDS:
+		var ids := Plan.generate(s, pieces, {}).placements.map(func(pl: Dictionary) -> String: return pl.id)
+		missed += int(not ids.has("mod_ruin")) + int(not ids.has("mod_tree"))
+	_check("a mod's piece tagged bf_ruin or bf_tree still finds a place", missed, 0)
 
 
 ## The models against their boxes.

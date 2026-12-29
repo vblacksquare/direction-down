@@ -22,6 +22,7 @@ extends RefCounted
 ## "bf_wires" ([from, to, broken]; barren_fields_wires.gd makes their points).
 ##
 ## The middle distance before the far things, the windbreak (bf_windbreak, 1x1) among it, is barren_fields_framing.gd.
+## bf_ruin (3x3) and bf_tree (2x2) place a mod's piece once; the game has none of its own.
 
 const Levelling := preload("res://mods/core/barren_fields_levelling.gd")
 const Framing := preload("res://mods/core/barren_fields_framing.gd")
@@ -729,6 +730,14 @@ class _Plan:
 		for spot: Vector2 in [Vector2(36, -58), Vector2(62, 30), Vector2(30, 66), Vector2(-40, 62), Vector2(-66, -26),
 				Vector2(-32, -62)]:
 			_scene_at(spot.rotated(turn * 0.3))
+		# A mod's piece with one of the tags of 0.6 still finds a place: the first spot with room.
+		for old: Array in [["bf_ruin", 3], ["bf_tree", 2]]:
+			var piece := pick(old[0], Vector2i.ONE * int(old[1]))
+			for spot: Vector2 in [Vector2(-70, 55), Vector2(70, -55), Vector2(75, 75), Vector2(-75, -75), Vector2(120, 60), Vector2(-60, 120)]:
+				var pl := put_near(piece, spot, 0)
+				if not pl.is_empty():
+					level_under(pl, 1.0, 7.0)
+					break
 		# Scrub and picked stones round the threshing floor, between the four ways to look: something near before the
 		# far things. Placed by the seed alone, so that nothing else moves for them.
 		for k in 16:
