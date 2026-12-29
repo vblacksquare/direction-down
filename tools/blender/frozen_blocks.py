@@ -40,6 +40,7 @@ MATERIALS = {
 }
 
 _BUILD = lb.build_piece
+_JSON = lb.piece_json
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -93,6 +94,86 @@ def build_frozen(spec):
     rime(props.aerial, snow)
     props.decor = lb.merged(props.decor, snow)
     return f, h, props
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Boxes: only a floor may look like one
+# ---------------------------------------------------------------------------------------------------------
+
+# level.gd puts chests in the middle of a box's top when the box is this wide both ways (Level.HIGH_SIZE).
+HIGH_SIZE = 1.4
+
+
+def _clip(poly, axis, bound, sign):
+    """The part of a convex polygon where sign * (p[axis] - bound) <= 0."""
+    out = []
+    for n, p in enumerate(poly):
+        q = poly[(n + 1) % len(poly)]
+        dp, dq = sign * (p[axis] - bound), sign * (q[axis] - bound)
+        if dp <= 0.0:
+            out.append(p)
+        if dp * dq < 0.0:
+            out.append(tuple(p[i] + (q[i] - p[i]) * dp / (dp - dq) for i in range(3)))
+    return out
+
+
+def _highest(tris, x0, x1, z0, z1, limit):
+    """The highest point of the model within a rectangle that is no higher than `limit`; None over nothing."""
+    best = None
+    for tri in tris:
+        poly = list(tri)
+        for axis, bound, sign in ((0, x0, -1.0), (0, x1, 1.0), (2, z0, -1.0), (2, z1, 1.0), (1, limit, 1.0)):
+            poly = _clip(poly, axis, bound, sign)
+            if not poly:
+                break
+        if poly:
+            high = max(p[1] for p in poly)
+            best = high if best is None else max(best, high)
+    return best
+
+
+def _is_floor(tris, x, z, top):
+    """Is the middle of a box's top level enough, and open enough, for a chest to be set down there?"""
+    for dx in (-0.6, -0.3, 0.0, 0.3, 0.6):
+        for dz in (-0.6, -0.3, 0.0, 0.3, 0.6):
+            high = _highest(tris, x + dx - 0.01, x + dx + 0.01, z + dz - 0.01, z + dz + 0.01, top + 1.6)
+            if high is None or abs(high - top) > 0.3:
+                return False
+    return True
+
+
+def only_floors(props):
+    """The boxes of a piece, those a chest could be set on although their top is no floor (a tipped slate, a broken
+    wall) cut into slices too narrow for one, each as high as the stone in it: nothing is set down inside the stone."""
+    tris = [[props.solid.v[i] for i in face] for face in props.solid.f]
+    out = []
+    for box in props.boxes:
+        x, y, z, sx, sy, sz = box[:6]
+        walkable = len(box) < 7 or box[6]
+        if min(sx, sz) < HIGH_SIZE or not walkable or _is_floor(tris, x, z, y + sy / 2):
+            out.append(box)
+            continue
+        axis = 0 if sx <= sz else 2
+        count = int(box[axis + 3] // (HIGH_SIZE - 0.05)) + 1
+        wide = box[axis + 3] / count
+        for n in range(count):
+            part = list(box)
+            part[axis] = box[axis] - box[axis + 3] / 2 + wide * (n + 0.5)
+            part[axis + 3] = wide
+            high = _highest(tris, part[0] - part[3] / 2, part[0] + part[3] / 2, part[2] - part[5] / 2,
+                            part[2] + part[5] / 2, y + sy / 2)
+            if high is None or high <= y - sy / 2 + 0.05:
+                continue  # no stone here
+            part[1], part[4] = (y - sy / 2 + high) / 2, high - (y - sy / 2)
+            out.append([round(float(v), 3) if i < 6 else v for i, v in enumerate(part)])
+    return out
+
+
+def floors_json(spec, h, props, has_glb):
+    """level_blocks.piece_json with the boxes as the game gets them; the model has been verified against the whole ones."""
+    out = _JSON(spec, h, props, has_glb)
+    out["boxes"] = only_floors(props)
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -687,6 +768,7 @@ def main():
     lb.catalogue = catalogue
     lb.weather = frost_weather
     lb.build_piece = build_frozen
+    lb.piece_json = floors_json
     lb.SCATTER = SCATTER
     import frozen_land  # noqa: PLC0415
     lb.VISTA = VISTA + frozen_land.VISTA

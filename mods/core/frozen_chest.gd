@@ -22,6 +22,9 @@ const WARN := 120.0
 const TELL_AT := 20.0
 ## Nothing else is put this near to the chest, metres.
 const KEEP := 12.0
+## How far about a thing no stone may stand higher than STEP over its foot, metres.
+const BESIDE := 0.7
+const STEP := 0.4
 const SCALE := 2.4
 
 
@@ -99,7 +102,8 @@ static func _stone_spot(level: Level, rng: RandomNumberGenerator) -> Variant:
 	return level.ground_point(rng, 2.0)
 
 
-## What the party buys, fights over and reads is not put inside a wall of ice, nor crowded against the chest.
+## What the party buys, fights over and reads is not put inside a wall of ice or against stone, nor crowded against the
+## chest.
 static func _make_way(ctx: Dictionary, planet: String) -> void:
 	var world: World = ctx.world
 	if ctx.def_id == CHEST or PlanetDef.current == null or PlanetDef.current.id != planet:
@@ -108,9 +112,19 @@ static func _make_way(ctx: Dictionary, planet: String) -> void:
 	var chest: Vector2 = layout.get_meta(Geography.META, {}).get("chest", Vector2.INF)
 	for i in 12:
 		var at := Vector2(ctx.position.x, ctx.position.z)
-		if at.distance_to(chest) > KEEP and not Geography.on_wall(layout, at.x, at.y):
+		if at.distance_to(chest) > KEEP and not Geography.on_wall(layout, at.x, at.y) and _open(world.level, ctx.position):
 			return
 		ctx.position = world.level.ground_point(world.rng, 1.0)
+
+
+## Whether nothing stands higher than a step about `at`. The level asks the height of one half metre cell, so a spot by
+## the edge of a tipped slate passes it with the slate over the thing put there.
+static func _open(level: Level, at: Vector3) -> bool:
+	for k in 8:
+		var side := at + Vector3(BESIDE, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 8.0)
+		if level.height_at(side.x, side.z) > at.y + STEP:
+			return false
+	return true
 
 
 static func _tick(world: World, delta: float) -> void:

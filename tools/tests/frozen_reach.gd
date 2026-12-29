@@ -15,6 +15,8 @@ const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
 ## Seeds on which the shaping once left square steps or a landing with a landmark short.
 const SHAPED := [1, 4, 9, 11]
+## Seeds on which chests once stood inside the stone of a model.
+const STONY := [5, 10, 15, 17]
 ## Where the vistas round the landing stand (LevelGenerator VISTA_WELCOME).
 const WELCOME := [Vector2(-20, -40), Vector2(40, -20), Vector2(20, 40), Vector2(-40, 20)]
 const SPOTS := 300
@@ -25,6 +27,9 @@ var _world: World
 var _frames := 0
 var _failed := 0
 var _planet: PlanetDef
+var _seed: int = SEEDS[0]
+## Piece id -> [the faces of its solid, metre square of the piece -> the faces over it].
+var _solids := {}
 
 
 func _ready() -> void:
@@ -33,7 +38,7 @@ func _ready() -> void:
 	_planet = Content.planets[ID]
 	Hooks.on("level.choose", func(ctx: Dictionary) -> void:
 		ctx.planet = ID
-		ctx.seed = SEEDS[0])
+		ctx.seed = _seed)
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(SEEDS[0])
@@ -51,6 +56,8 @@ func _physics_process(_delta: float) -> void:
 		_check_shaping(s)
 	_check_chest()
 	_check_client()
+	for s: int in STONY:
+		_check_stone(s)
 	print("[test] frozen_reach: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -270,6 +277,65 @@ func _check_client() -> void:
 		_check("... in the planet's air", client.air.sun_pitch, float(_planet.atmosphere.sun_pitch))
 		client.free()
 		server.free()
+
+
+## Nothing is set down inside what a model draws: what the party finds on the map, and the high places chests may take.
+func _check_stone(s: int) -> void:
+	_seed = s
+	var world := World.new()
+	add_child(world)
+	world.setup_server(s)
+	world.set_physics_process(false)
+	var level := world.level
+	var stones := []
+	for pl: Dictionary in level.layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind == "piece" and pl.props and piece != null and not piece.boxes.is_empty():
+			var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
+			var half := Vector2(pl.size) * LevelPieceDef.BLOCK * 0.5
+			stones.append([Rect2(Vector2(pl.center.x, pl.center.z) - half, half * 2.0), place.affine_inverse(),
+				_solid(level, piece)])
+	var spots := []
+	for o: Dictionary in world.objects.list.values():
+		spots.append([o.kind, o.pos])
+	for p: Vector3 in level.high_points():
+		spots.append(["a high place", p])
+	var inside := []
+	for spot: Array in spots:
+		var at: Vector3 = spot[1] + Vector3(0.0, 0.5, 0.0)
+		for stone: Array in stones:
+			if (stone[0] as Rect2).has_point(Vector2(at.x, at.z)) and _within(stone[2], stone[1] * at):
+				inside.append([spot[0], (spot[1] as Vector3).round()])
+				break
+	_check("seed %d: nothing is set down inside stone (%d of %d places)" % [s, inside.size(), spots.size()], inside.slice(0, 4), [])
+	world.free()
+
+
+func _solid(level: Level, piece: LevelPieceDef) -> Array:
+	if not _solids.has(piece.id):
+		var scene: PackedScene = level._scene_of(piece)
+		var faces := PackedVector3Array() if scene == null else PieceSolid._faces(scene)
+		var over := {}
+		for f in range(0, faces.size(), 3):
+			var a := faces[f]
+			var b := faces[f + 1]
+			var c := faces[f + 2]
+			for x in range(floori(minf(a.x, minf(b.x, c.x))), floori(maxf(a.x, maxf(b.x, c.x))) + 1):
+				for z in range(floori(minf(a.z, minf(b.z, c.z))), floori(maxf(a.z, maxf(b.z, c.z))) + 1):
+					over.get_or_add(Vector2i(x, z), []).append(f)
+		_solids[piece.id] = [faces, over]
+	return _solids[piece.id]
+
+
+## Is a point of a piece inside its model: an odd number of its faces over it.
+func _within(solid: Array, p: Vector3) -> bool:
+	var faces: PackedVector3Array = solid[0]
+	var from := Vector3(p.x + 0.0014, p.y, p.z + 0.0007)
+	var over := 0
+	for f: int in solid[1].get(Vector2i(floori(p.x), floori(p.z)), []):
+		if Geometry3D.ray_intersects_triangle(from, Vector3.UP, faces[f], faces[f + 1], faces[f + 2]) != null:
+			over += 1
+	return over % 2 == 1
 
 
 ## Cells (1 m) walked to from the spawn: up a slope or, onto what stands on the ground, by a jump; down by anything.
