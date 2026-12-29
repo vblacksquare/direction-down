@@ -68,6 +68,8 @@ const ROOTED: Array[String] = ["wm_snags_", "wm_drowned_", "wm_stumps_", "wm_sto
 	"wm_log_", "wm_roots_", "wm_land_bank_", "wm_snag_great_"]
 ## Of a rooted thing this much stands out of the ground at least, metres.
 const SHOWS := 0.5
+## A fallen trunk is this much wider than its boxes on either side: nothing of the run is put down that near to them.
+const LOG_SIDE := 0.45
 ## Pieces farther apart than this cannot need levels in step: the highest rise is less than BANK times it.
 const BANK_REACH := 40.0
 
@@ -738,10 +740,30 @@ static func _stand_pieces(layout: LevelGenerator.Layout, by_id: Dictionary, rule
 			# As low as the lowest of its footings, but not so low that the one on the bank is buried to its head.
 			if low < LEVEL:
 				pl.lift = minf(maxf(low, high - 0.6), float(pl.lift) + LEVEL)
+		if String(pl.id).begins_with("wm_log_"):
+			_bar(layout, pl.center, turned, LOG_SIDE)
 		for b: Array in turned:
 			if b.size() < 7 or b[6]:
 				layout.boxes.append([pl.center.x + float(b[0]), float(b[1]) + float(pl.lift), pl.center.z + float(b[2]),
 					b[3], b[4], b[5]])
+
+
+## Puts nothing of the run within `side` metres of the boxes of a piece at `center` (Layout.barred). Nothing is walled
+## off: chests, structures and camps are only kept from there.
+static func _bar(layout: LevelGenerator.Layout, center: Vector3, turned: Array, side: float) -> void:
+	var n := layout.samples()
+	if layout.barred.size() != n * n:
+		layout.barred.resize(n * n)
+	var half := layout.outer_half()
+	for b: Array in turned:
+		var x := center.x + float(b[0]) + half
+		var z := center.z + float(b[2]) + half
+		# A place belongs to the sample nearest to it, up to half a metre off.
+		var w := float(b[3]) * 0.5 + side + 0.5
+		var d := float(b[5]) * 0.5 + side + 0.5
+		for j in range(maxi(ceili(z - d), 0), mini(floori(z + d), n - 1) + 1):
+			for i in range(maxi(ceili(x - w), 0), mini(floori(x + w), n - 1) + 1):
+				layout.barred[j * n + i] = 1
 
 
 ## Lowers the field to the distance from the edge of a capsule from a to b (a disc when they are one point).

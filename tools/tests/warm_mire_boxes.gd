@@ -8,7 +8,7 @@ extends Node
 
 const TIME_LIMIT := 900.0
 const ID := "warm_mire"
-const SEEDS := [0, 1, 2, 4, 5, 8, 11, 15, 18, 25, 29, 47, 88, 131, 256, 700, 1234, 4096, 9001, 31337, 314159, 1000000,
+const SEEDS := [0, 1, 2, 3, 4, 5, 8, 11, 15, 18, 25, 29, 47, 88, 131, 256, 700, 1234, 4096, 9001, 31337, 314159, 1000000,
 	123456789, 27]
 ## Scenes that came with the giants and the vista pieces.
 const NEW_SCENES := ["fallen", "jetty", "court", "hand", "cairn", "shrine", "boat", "stilts", "column"]
@@ -18,6 +18,8 @@ const HEAD := 1.7
 ## At those heights a model may stick this far out of its boxes, metres.
 const REACH := 0.6
 const CHESTS := 400
+## A fallen trunk is wider than its boxes: nothing is to be put down inside it either.
+const LOG := "wm_log_"
 ## Chest points inside any model at all, over all seeds: the older pieces had about one in eighty before.
 const INSIDE_SHARE := 0.015
 
@@ -46,7 +48,7 @@ func _physics_process(_delta: float) -> void:
 		var got := _check_chests(s, by_id, new_inside)
 		total += got.x
 		inside += got.y
-	_check("no chest point lies inside a giant, a vista piece or a new scene (%s)" % [new_inside], new_inside.is_empty(), true)
+	_check("no chest point lies inside a giant, a vista piece, a new scene or a fallen log (%s)" % [new_inside], new_inside.is_empty(), true)
 	_check("chest points inside any model (%d of %d)" % [inside, total], inside <= total * INSIDE_SHARE, true)
 	print("[test] warm_mire_boxes: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -120,7 +122,7 @@ func _check_chests(s: int, by_id: Dictionary, new_inside: Dictionary) -> Vector2
 		for solid: Array in solids.get(Vector2i(floori(p.x / 20.0), floori(p.z / 20.0)), []):
 			if _inside(solid[1], (solid[0] as Transform3D) * middle):
 				found += 1
-				if _new(solid[2]):
+				if _new(solid[2]) or String(solid[2]).begins_with(LOG):
 					new_inside[solid[2]] = int(new_inside.get(solid[2], 0)) + 1
 				break
 	level.free()
