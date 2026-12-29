@@ -143,7 +143,7 @@ func _abilities() -> void:
 		"reach": CHAIN_REACH, "color": SOUL, "sound": "ghost_grasp", "preview": "cast", "upgrades": CHAIN_LEVELS, "animation": "revenant_throw",
 		"can_use": _hands_free, "predict": _predict_chain, "use": _use_chain,
 		"facts": [{"name": "damage", "value": CHAIN_DAMAGE}, {"name": "range", "value": CHAIN_REACH, "unit": "UNIT_METRES"}]})
-	api.ability({"id": "revenant_duel", "swing": true, "bind": "F", "mana_cost": DUEL_MANA, "cooldown": DUEL_COOLDOWN, "reach": DUEL_REACH,
+	api.ability({"id": "revenant_duel", "special": true, "swing": true, "bind": "F", "mana_cost": DUEL_MANA, "cooldown": DUEL_COOLDOWN, "reach": DUEL_REACH,
 		"color": SOUL, "sound": "ghost_grasp", "preview": "cast", "upgrades": {"cooldown": DUEL_LEVELS.cooldown}, "animation": "revenant_throw",
 		"can_use": _hands_free, "predict": _predict_chain, "use": _use_duel,
 		"facts": [{"name": "time", "value": DUEL_TIME, "unit": "UNIT_SECONDS"}, {"name": "range", "value": DUEL_REACH, "unit": "UNIT_METRES"}]})

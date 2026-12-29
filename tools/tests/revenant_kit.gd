@@ -58,6 +58,7 @@ func _check_character() -> void:
 		_check("... with every number in its place", Describe.item_text(Content.items[id], 1).contains("{"), false)
 	for clip: String in Revenant.CLIPS:
 		_check("%s is a movement he has" % clip, _has_clip(Content.animations[clip].clip), true)
+	_check("the duel is his special: last on the bar", (Content.abilities["revenant_duel"] as AbilityDef).special, true)
 	var power := 0.0
 	for id: String in p.items:
 		power += Content.items[id].power * p.items[id]
