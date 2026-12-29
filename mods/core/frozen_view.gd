@@ -65,6 +65,9 @@ static func splinter(seed_value: int, sides: int) -> ArrayMesh:
 	return st.commit()
 
 
+## How far the level top of a wall reaches from its line, metres: into the wind, where its foot is wider, further.
+const TOP := 0.9
+const TOP_WIND := 1.6
 ## The walls as the wind has left them: a cornice of snow curling over the lee side of every crest, longer in one place
 ## and gone in another, icicles under it where it hangs furthest, and slabs of rock breaking through in its gaps and at
 ## the ends of a wall, all leaning one way. {"snow": ArrayMesh, "icicles": [Transform3D], "slabs": [Transform3D]}, the
@@ -82,6 +85,7 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 	for chain: PackedVector2Array in _chains(walls):
 		var line := _along(chain, 1.0)
 		var long := line.size()
+		var tops := _tops(layout, line)
 		var before := []
 		for k in long:
 			var at := line[k]
@@ -98,10 +102,14 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 				much *= LevelNoise.smooth(2.0, 4.5, ridge[cell])
 			var over := 0.15 + 1.5 * much * (0.6 + 0.4 * LevelNoise.value(at.x / 5.0, at.y / 5.0, 11))
 			var thick := 0.34 * LevelNoise.smooth(0.0, 0.5, much)
-			var crest := layout.terrain_at(at.x, at.y)
+			var crest := tops[k]
 			var ring := []
-			for edge: Vector2 in [Vector2(-2.6, -0.5), Vector2(-1.3, 0.55), Vector2(0.0, 1.0), Vector2(over * 0.7, 0.85),
-					Vector2(over, 0.05), Vector2(over * 0.75, -0.6), Vector2(0.6, -1.5), Vector2(0.4, -3.0)]:
+			# Into the wind the snow runs down the face, further here and less there: the rock's edge under it is the
+			# ground's grid, a row of small even teeth.
+			var down := 0.4 + 0.9 * LevelNoise.value(at.x / 3.5, at.y / 3.5, 13) + 0.5 * LevelNoise.value(at.x / 9.0, at.y / 9.0, 15)
+			# The lip hangs past the level top of the wall, or its rock would stand up through the snow.
+			for edge: Vector2 in [Vector2(-TOP_WIND - 0.5 - 0.6 * down, -down / 0.34), Vector2(-TOP_WIND, 0.55), Vector2(0.0, 1.0), Vector2(TOP + over * 0.7, 0.85),
+					Vector2(TOP + over, 0.05), Vector2(TOP + over * 0.75, -0.6), Vector2(TOP + 0.3, -1.5), Vector2(0.6, -3.0)]:
 				var p := at + lee * edge.x
 				# Under its lip it goes back into the wall.
 				var y := edge.y * thick + 0.05
@@ -110,7 +118,7 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 				_band(st, before, ring)
 			before = ring
 			if much > 0.55 and k % 2 == 0 and rng.randf() < 0.3:
-				var p := at + lee * (over - 0.25) + way * rng.randf_range(-0.4, 0.4)
+				var p := at + lee * (TOP + over - 0.25) + way * rng.randf_range(-0.4, 0.4)
 				var hang := Basis(Vector3.RIGHT, PI).rotated(Vector3.UP, rng.randf() * TAU)
 				icicles.append(Transform3D(hang.scaled_local(Vector3(0.1, rng.randf_range(0.5, 1.5), 0.1)),
 					Vector3(p.x, crest - 0.6 * thick, p.y)))
@@ -125,6 +133,33 @@ static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2
 					0.4))
 	st.generate_normals()
 	return {"snow": st.commit(), "icicles": icicles, "slabs": slabs}
+
+
+## How high the top of a wall stands at each metre of its line: over its highest points round about, then evened out.
+## Read sample by sample, the ground's grid gave the cornice an edge like a saw, and rock stuck up through its snow.
+static func _tops(layout: LevelGenerator.Layout, line: PackedVector2Array) -> PackedFloat32Array:
+	var peaks := PackedFloat32Array()
+	for k in line.size():
+		var across := (line[mini(k + 1, line.size() - 1)] - line[maxi(k - 1, 0)]).normalized().orthogonal()
+		var high := -INF
+		for off: float in [-0.9, 0.0, 0.9]:
+			high = maxf(high, layout.terrain_at(line[k].x + across.x * off, line[k].y + across.y * off))
+		peaks.append(high)
+	var raised := PackedFloat32Array()
+	for k in peaks.size():
+		var high := -INF
+		for i in range(maxi(k - 2, 0), mini(k + 2, peaks.size() - 1) + 1):
+			high = maxf(high, peaks[i])
+		raised.append(high)
+	var out := PackedFloat32Array()
+	for k in raised.size():
+		var sum := 0.0
+		var from := maxi(k - 3, 0)
+		var to := mini(k + 3, raised.size() - 1)
+		for i in range(from, to + 1):
+			sum += raised[i]
+		out.append(sum / (to - from + 1))
+	return out
 
 
 ## The segments of the walls joined end to end into their lines.

@@ -25,7 +25,11 @@ const APRON_RUN := 13.0
 const HEIGHT := Vector2(6.0, 9.0)
 const HEIGHT_JAG := 0.34
 ## The share of the slope, from the foot, at which the crest is reached.
-const CREST := 0.84
+const CREST := 0.74
+## How far a wall's face is pushed in and out, metres, and over what length: an even face on the ground's grid of
+## metres reads as a row of teeth.
+const WALL_ROUGH := 1.5
+const WALL_ROUGH_LENGTH := 3.5
 ## Half the length of a pass through a bank or a wall, metres, from middle to the ends of the walls beside it.
 const PASS_HALF := 11.5
 ## The drifts: from crest to crest and how high, metres. The wind climbs a long slope and drops off a short steep one.
@@ -901,9 +905,11 @@ static func _raise(layout: LevelGenerator.Layout, segments: Array, wind: Vector2
 					continue
 				if jag[i] == 0.0:
 					jag[i] = 1.0 + (LevelNoise.fbm(x, z, 38.0, 2, run_seed + 61) - 0.5) * 2.0 * HEIGHT_JAG
-				var rise := minf((1.0 - d / foot) / CREST, 1.0)
-				# A ledge part of the way up, where snow lies.
-				rise = minf(rise, 0.42) + maxf(rise - 0.58, 0.0) * 0.58 / 0.42
+				d = maxf(d + (LevelNoise.value(x / WALL_ROUGH_LENGTH, z / WALL_ROUGH_LENGTH, run_seed + 63) - 0.5) * WALL_ROUGH, 0.0)
+				var rise := clampf((1.0 - d / foot) / CREST, 0.0, 1.0)
+				# A ledge part of the way up, where snow lies: here and there, or it would run as ruled as the foot.
+				var ledge := minf(rise, 0.42) + maxf(rise - 0.58, 0.0) * 0.58 / 0.42
+				rise = lerpf(rise, ledge, LevelNoise.smooth(0.45, 0.7, LevelNoise.value(x / 12.0, z / 12.0, run_seed + 65)))
 				row[i] = maxf(row[i], high * jag[i] * rise)
 		aprons[j] = snow
 		return row)
