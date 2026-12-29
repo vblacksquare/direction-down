@@ -70,7 +70,8 @@ void fragment() {
 	// Moss: on the backs, in the cracks first; and climbing from the ground.
 	float lie = smoothstep(0.42, 0.62, nrm.y + ragged * 0.62 - height * 0.2 + 0.08);
 	float climbing = smoothstep(0.55, 0.95, own.r + ragged * 0.6) * 0.75;
-	float mossy = clamp(max(lie, climbing), 0.0, 1.0) * moss_amount;
+	// The grain of the wood shows through the moss, or a small mossy face is a flat green card.
+	float mossy = clamp(max(lie, climbing), 0.0, 1.0) * moss_amount * (triplanar ? 0.65 : 0.84);
 	vec3 moss = bark_moss * (0.8 + 0.4 * vnoise(round_it * 1.6)) * mix(0.9, 1.1, height);
 	col = mix(col, moss, mossy);
 	col *= 1.0 - 0.22 * smoothstep(0.6, 1.0, own.r);

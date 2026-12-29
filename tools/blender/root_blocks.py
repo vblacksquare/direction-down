@@ -109,7 +109,8 @@ def surface_roots(p, cx, cz, start, count, reach, thick, seed):
             y = thick * (1.4 * (1 - t) ** 3 + 0.35 - 0.8 * t)
             pts.append((cx + math.cos(ang) * r, y, cz + math.sin(ang) * r))
             radii.append(thick * (1.15 - 0.9 * t))
-        knotted(p.solid, pts, radii, 6, seed * 13 + k)
+        # Round enough that the moss on top of one does not read as a flat green wedge.
+        knotted(p.solid, pts, radii, 10, seed * 13 + k, ridge=0.1)
 
 
 def leaf_tuft(m, centre, radius, count, seed, mat="leaf"):
