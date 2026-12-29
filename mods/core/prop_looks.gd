@@ -78,7 +78,11 @@ class Piano:
 	func made(args: Dictionary) -> void:
 		_fall = clampf(float(args.get("fall", _fall)), 0.05, seconds)
 		_body = Node3D.new()
-		_body.position = Vector3.UP * PIANO_SKY
+		# The warm-up of a match draws it, and it draws what is in front of its camera: there it is down at once.
+		if silent:
+			_fall = 0.0
+		else:
+			_body.position = Vector3.UP * PIANO_SKY
 		_body.rotation = Vector3(0.25, randf() * TAU, 0.15)
 		add_child(_body)
 		var black := CardLooks.Parts.matte(EBONY)
