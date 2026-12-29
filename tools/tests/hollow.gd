@@ -48,6 +48,7 @@ func _physics_process(_delta: float) -> void:
 	_check_teeth()
 	_check_well()
 	_check_flight()
+	_check_departure()
 	print("[test] hollow: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -297,6 +298,23 @@ func _check_flight() -> void:
 		_check("%.0f m over the floor under the Mouth is too high" % height[0],
 			PlayerMotor._too_high(body, stats, state), height[1])
 	body.free()
+
+
+## The departure camera takes its place once, as the ship leaves, and stays there however the view is turned.
+func _check_departure() -> void:
+	var view := EvacuationView.new()
+	view.world = _world
+	var target := _world.level.target_rect.get_center()
+	view.state.merge({"stage": "burning", "saved": [1], "ends_at": 10.0,
+		"center": Vector3(target.x, _world.level.height_at(target.x, target.y), target.y)}, true)
+	view.clock = view.state.ends_at + Evacuation.LIFT + 1.0
+	var player: Player = _world.players[1]
+	var places := {}
+	for k in 24:
+		var own := Transform3D(Basis(Vector3.UP, TAU * k / 24.0), player.position)
+		places[view.camera_from(own, player).origin.snapped(Vector3.ONE * 0.01)] = true
+	_check("the departure camera stays where it went", places.size(), 1)
+	view.free()
 
 
 func _check_well() -> void:
