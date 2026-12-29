@@ -435,8 +435,8 @@ def weir(f, p):
 
 
 def landing(f, p):
-    """Where the party comes down: the four posts of an old mooring round. The round itself is drawn into the ground
-    (salt_plan.gd): the ground climbs over anything as low as a sunk stone, so stones there would not be seen."""
+    """Where the party comes down: the four posts of an old mooring round. The floor of the round is the ancients'
+    paving, which the game lays round a structure: the ground climbs over anything as low as a sunk stone."""
     for n, (high, lean) in enumerate(((2.6, 0.1), (1.3, -0.05), (3.6, -0.12), (1.9, 0.2))):
         a = math.pi / 4 + math.pi / 2 * n
         x, z = math.cos(a) * 13.0, math.sin(a) * 13.0
@@ -820,7 +820,7 @@ def register(salt_blocks, add):
     add("sw_crystals", (1, 1), 1.0, ["rocks", "salt_mark"], great_crystals)
     add("sw_cairn", (1, 1), 1.0, ["structure", "salt_mark"], cairn)
     add("sw_weir", (2, 2), 1.0, ["structure", "salt_scene"], weir)
-    add("sw_landing", (3, 3), 1.0, ["salt_landing"], landing)
+    add("sw_landing", (3, 3), 1.0, ["structure", "salt_landing"], landing)
     add("sw_beacon", (3, 3), 1.0, ["mega", "salt_great", "salt_beacon"], beacon)
     add("sw_bell", (3, 3), 1.0, ["mega", "salt_great", "salt_bell"], bell)
     add("sw_mooring", (3, 3), 1.0, ["mega", "salt_great", "salt_mooring"], mooring)
