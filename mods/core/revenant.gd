@@ -1,7 +1,8 @@
 extends RefCounted
 ## The revenant: a dead knight in a hooded robe with a two-handed sword, the one hero who has to come close. Two cuts and a
 ## wide blow that nothing hurts him through; a chain that brings the light ones to him and him to the heavy ones; a run that
-## makes a ghost of him; and a debt: half of what a blow took he can strike back out of whoever is near.
+## makes a ghost of him; a debt: half of what a blow took he can strike back out of whoever is near; and a duel with the
+## strongest of them, which leaves its mark on his sword for the rest of the run if he wins it.
 ## His body, his clips and his look are made by tools/blender/revenant.py, what is seen of his abilities is revenant_fx.gd.
 ## The numbers and what they are worth: docs/rebalance/revenant.md.
 
@@ -52,9 +53,21 @@ const DEBT_SHARE := 50.0
 const DEBT_TIME := 3.0
 const DEBT_BACK := 10.0
 
+## The duel: how far it finds the strongest, how long it lasts, how much weaker the blows of all the others are, and how far
+## from him the bound one gets before the chain takes it back.
+const DUEL_REACH := 25.0
+const DUEL_TIME := 8.0
+const DUEL_SHIELD := 70.0
+const DUEL_ROOM := 7.0
+const DUEL_MANA := 20.0
+const DUEL_COOLDOWN := 30.0
+## Plain damage every blow of the sword has more for each duel he has won: a tenth of a white card, 15 of its 150 damage a
+## minute, over the 69 blows he deals in one.
+const DUEL_PRIZE := 0.2
+
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of one
 ## legendary card: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"revenant_blade": 32.3, "revenant_chain": 9.0, "revenant_run": 12.6, "revenant_debt": 9.0}
+const POWER := {"revenant_blade": 32.3, "revenant_chain": 9.0, "revenant_run": 12.6, "revenant_debt": 9.0, "revenant_duel": 9.0}
 const MELEE_ADVANCE := 18.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
@@ -63,6 +76,8 @@ const CHAIN_LEVELS := {"damage": [CHAIN_DAMAGE, 4.0], "reach": [CHAIN_REACH, 1.0
 	"cooldown": [CHAIN_COOLDOWN, -0.2, "UNIT_SECONDS", 2.5]}
 const RUN_LEVELS := {"time": [GHOST_TIME, 0.0, "UNIT_SECONDS"], "rest": [GHOST_REST, -0.2, "UNIT_SECONDS", 4.0], "first": [RUN_FIRST, 0.0, "UNIT_SECONDS"]}
 const DEBT_LEVELS := {"share": [DEBT_SHARE, 1.5, "%", 75.0], "back": [DEBT_BACK, 0.5, "%", 20.0], "time": [DEBT_TIME, 0.0, "UNIT_SECONDS"]}
+const DUEL_LEVELS := {"time": [DUEL_TIME, 0.0, "UNIT_SECONDS"], "reach": [DUEL_REACH, 0.0, "UNIT_METRES"], "shield": [DUEL_SHIELD, 1.0, "%", 85.0],
+	"cooldown": [DUEL_COOLDOWN, -0.75, "UNIT_SECONDS", 20.0]}
 
 ## His cloth, bones and leather and his sword in the game's cel shading (CharacterDef.surfaces). The occlusion in the sword's
 ## picture is only where it is bare steel, for the glint: the wrapped handle has none.
@@ -77,6 +92,8 @@ const ROBE := {"chains": ["robe_f_1", "robe_fr_1", "robe_r_1", "robe_br_1", "rob
 	"off": {"thigh.R": 0.09, "thigh.L": 0.09, "shin.R": 0.075, "shin.L": 0.075}}
 
 var api: ModApi
+## Server: [world, peer] -> {"slot", "gen", "left": seconds, "wait": until the chain may take it back again}.
+var _duels: Dictionary = {}
 
 
 func _init(p_api: ModApi) -> void:
@@ -97,17 +114,21 @@ func register() -> void:
 	api.effect({"id": "revenant_ghost", "color": SOUL, "tint": 0.0, "duration": GHOST_TIME, "max_stacks": 1, "buff": true})
 	api.effect({"id": "revenant_debt", "color": Color(0.72, 0.16, 0.12), "tint": 0.0, "duration": DEBT_TIME, "max_stacks": 255,
 		"buff": true})
+	api.effect({"id": "revenant_duel", "color": STEEL, "tint": 0.0, "duration": DUEL_TIME, "max_stacks": 1, "buff": true})
+	api.effect({"id": "revenant_bound", "color": SOUL, "priority": 55, "tint": 0.35, "duration": DUEL_TIME, "max_stacks": 1})
 	_abilities()
 	_items()
 	api.character({"id": "revenant", "power": BODY_POWER, "color": COLOR, "model": "models/revenant.glb",
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
-		"items": {"revenant_blade": 1, "revenant_chain": 1, "revenant_run": 1, "revenant_debt": 1},
+		"items": {"revenant_blade": 1, "revenant_chain": 1, "revenant_run": 1, "revenant_debt": 1, "revenant_duel": 1},
 		"animations": {"attack": "revenant_cut"}, "aura": "revenant_shroud",
 		"surfaces": LOOK, "swings": [ROBE], "stance": {"clip": "stance"}})
 	api.on("ability.check", _on_check)
 	api.on("move.velocity", _on_velocity)
 	api.on("run.tick", _on_tick)
 	api.on("object.used", _on_object_used)
+	api.on("damage.before", _on_damage)
+	api.on("enemy.killed", _on_kill)
 
 
 func _abilities() -> void:
@@ -122,15 +143,22 @@ func _abilities() -> void:
 		"reach": CHAIN_REACH, "color": SOUL, "sound": "ghost_grasp", "preview": "cast", "upgrades": CHAIN_LEVELS, "animation": "revenant_throw",
 		"can_use": _hands_free, "predict": _predict_chain, "use": _use_chain,
 		"facts": [{"name": "damage", "value": CHAIN_DAMAGE}, {"name": "range", "value": CHAIN_REACH, "unit": "UNIT_METRES"}]})
+	api.ability({"id": "revenant_duel", "swing": true, "bind": "F", "mana_cost": DUEL_MANA, "cooldown": DUEL_COOLDOWN, "reach": DUEL_REACH,
+		"color": SOUL, "sound": "ghost_grasp", "preview": "cast", "upgrades": {"cooldown": DUEL_LEVELS.cooldown}, "animation": "revenant_throw",
+		"can_use": _hands_free, "predict": _predict_chain, "use": _use_duel,
+		"facts": [{"name": "time", "value": DUEL_TIME, "unit": "UNIT_SECONDS"}, {"name": "range", "value": DUEL_REACH, "unit": "UNIT_METRES"}]})
 
 
 func _items() -> void:
 	_item("revenant_blade", {"ability": "revenant_blade", "values": {"damage": BLADE_LEVELS.damage, "wide_damage": BLADE_LEVELS.wide_damage,
 		"safe": [SAFE, 0.0, "UNIT_SECONDS"]}})
-	_item("revenant_chain", {"ability": "revenant_chain", "values": {"range": CHAIN_LEVELS.reach, "damage": CHAIN_LEVELS.damage}})
+	_item("revenant_chain", {"ability": "revenant_chain", "values": {"reach": CHAIN_LEVELS.reach, "damage": CHAIN_LEVELS.damage}})
 	_item("revenant_run", {"stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0}, "ends": {"sprint_pct": 100.0},
 		"values": RUN_LEVELS})
 	_item("revenant_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": _owe}})
+	_item("revenant_duel", {"ability": "revenant_duel", "counts": "revenant_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0]})})
+	# The duels he has won: an item, so that it is saved with the run. In no pack: the icon of the duel shows how many.
+	api.item({"id": "revenant_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.1})
 
 
 func _item(id: String, d: Dictionary) -> void:
@@ -195,7 +223,8 @@ func _use_blow(world: World, caster: Dictionary, level: int) -> void:
 		return
 	var blow := int(p.motor["combo"])
 	var what := "wide_damage" if blow == Blow.WIDE else "damage"
-	var damage := _number("revenant_blade", what, world.stat_level(caster, "revenant_blade", what, level))
+	var damage := _number("revenant_blade", what, world.stat_level(caster, "revenant_blade", what, level)) \
+		+ DUEL_PRIZE * int(p.items.get("revenant_won", 0))
 	var reach := _reach_of(blow, world.stat_level(caster, "revenant_blade", "reach", level))
 	world.after(LANDS[blow] / p.attack_speed(), func() -> void:
 		var now: Player = world.players.get(caster.id)
@@ -263,7 +292,7 @@ func _use_chain(world: World, caster: Dictionary, level: int) -> void:
 		world.push_event(["vfx", "revenant_chain", p.middle(), {"to": at, "peer": p.peer_id, "met": body.kind != "none", "important": true}])
 		if body.kind == "none":
 			return
-		var comes := body.kind == "enemy" and world.enemies.shoves.light(body.id) and world.enemies.movable(body.id)
+		var comes: bool = body.kind == "enemy" and world.enemies.shoves.light(body.id) and world.enemies.movable(body.id)
 		Combat.deal(world, caster, body, damage, "physical", 1.0, {"source": "revenant_chain", "ability": "revenant_chain",
 			"impact": {"push": 0.0, "force": "light"}})
 		if comes:
@@ -281,7 +310,10 @@ func _bring(world: World, p: Player, body: Dictionary) -> void:
 		return
 	var at := p.position + way.normalized() * PULL_ENDS
 	at.y = maxf(world.level.height_at(at.x, at.z), p.position.y)
-	# throw_at brings the feet of one that flies down at its own height over the place: within the sword's reach that is.
+	# throw_at puts one that flies its own height over the place: it has to end before the sword and not above it.
+	var flies: float = world.enemies.defs[world.enemies.etype[body.id]].fly_height
+	if flies > 0.0:
+		at.y += 1.0 - flies
 	world.enemies.throw_at(body.id, at, maxf(from.distance_to(at) / PULL_SPEED, 0.15))
 
 
@@ -362,6 +394,7 @@ func _tick_run(motor: Dictionary, frame: Array, _held: bool, delta: float, p: Pl
 ## Server: everybody sees by an effect that he is a ghost. Put on by hand: nothing is applied to who can't be hurt.
 func _on_tick(ctx: Dictionary) -> void:
 	var world: World = ctx.world
+	_step_duels(world, float(ctx.delta))
 	var e := Effects.index_of("revenant_ghost")
 	for p: Player in world.players.values():
 		if not p.items.has("revenant_run"):
@@ -375,7 +408,7 @@ func _on_tick(ctx: Dictionary) -> void:
 
 ## Server: a ghost opens nothing and stays one.
 func _on_object_used(ctx: Dictionary) -> void:
-	var ref: Dictionary = ctx.player
+	var ref: Dictionary = ctx.get("player", {})
 	var p: Player = (ctx.world as World).players.get(ref.id) if ref.get("kind", "") == "player" else null
 	if p:
 		end_ghost(p.motor, p)
@@ -406,3 +439,98 @@ func _collect(world: World, p: Player) -> void:
 		p.effects[e][0] = minf(float(p.effects[e][0]), 0.001)
 	else:
 		p.effects[e][1] = owed - back
+
+
+# --- The duel ----------------------------------------------------------------
+
+## The strongest enemy round him is chained to him. With nobody there it costs nothing.
+func _use_duel(world: World, caster: Dictionary, _level: int) -> void:
+	world.after(CHAIN_OUT, func() -> void:
+		var p: Player = world.players.get(caster.id)
+		if p == null or not p.alive:
+			return
+		var slot := strongest(world, p.position)
+		if slot < 0:
+			var state: Array = p.ability_state.get("revenant_duel", [])
+			if not state.is_empty():
+				state[0] = 1
+				state[1] = 0.0
+			p.mana = minf(p.mana + DUEL_MANA, float(p.stats["max_mana"]))
+			return
+		_end_duel(world, p)
+		var foe := {"kind": "enemy", "id": slot}
+		_duels[[world.get_instance_id(), p.peer_id]] = {"slot": slot, "gen": world.enemies.gen[slot], "left": DUEL_TIME, "wait": 1.0}
+		p.add_effect(Effects.index_of("revenant_duel"), DUEL_TIME, 1, 1.0, world.encode_ref(caster))
+		Effects.apply(world, caster, foe, "revenant_bound", DUEL_TIME, 1.0, 1, "revenant_duel")
+		world.push_event(["vfx", "revenant_chain", p.middle(), {"to": world.ref_pos(foe), "peer": p.peer_id, "met": true, "slot": slot,
+			"seconds": DUEL_TIME, "important": true}])
+		if world.enemies.movable(slot) and world.enemies.shoves.light(slot):
+			_bring(world, p, foe)
+		else:
+			_go(world, p, foe))
+
+
+## Bosses before all others, then whoever has the most health in full; -1 with nobody within DUEL_REACH.
+static func strongest(world: World, at: Vector3) -> int:
+	var best := -1
+	var most := 0.0
+	for i in world.enemies.size:
+		if world.enemies.alive[i] == 0 or world.enemies.appearing[i] > 0.0 or world.enemies.pos[i].distance_to(at) > DUEL_REACH \
+				or world.enemies.sides.is_ally(i):
+			continue
+		var strength := world.enemies.max_hp[i] * (1.0 if world.enemies.defs[world.enemies.etype[i]].boss.is_empty() else 1000.0)
+		if strength > most:
+			most = strength
+			best = i
+	return best
+
+
+func _step_duels(world: World, delta: float) -> void:
+	for key: Array in _duels.keys():
+		if key[0] != world.get_instance_id():
+			continue
+		var duel: Dictionary = _duels[key]
+		var p: Player = world.players.get(key[1])
+		if p == null:
+			_duels.erase(key)
+			continue
+		var slot: int = duel.slot
+		duel.left -= delta
+		duel.wait -= delta
+		if duel.left <= 0.0 or not p.alive or world.enemies.alive[slot] == 0 or world.enemies.gen[slot] != duel.gen:
+			_end_duel(world, p)
+		elif duel.wait <= 0.0 and world.enemies.movable(slot) and world.enemies.pos[slot].distance_to(p.position) > DUEL_ROOM:
+			duel.wait = 1.0
+			_bring(world, p, {"kind": "enemy", "id": slot})
+
+
+func _end_duel(world: World, p: Player) -> void:
+	_duels.erase([world.get_instance_id(), p.peer_id])
+	var e := Effects.index_of("revenant_duel")
+	if p.effects.has(e):
+		p.effects[e][0] = minf(float(p.effects[e][0]), 0.001)
+
+
+## While it lasts the blows of all other enemies are weaker for him.
+func _on_damage(ctx: Dictionary) -> void:
+	if _duels.is_empty() or ctx.target.get("kind") != "player" or ctx.attacker.get("kind") != "enemy":
+		return
+	var world: World = ctx.world
+	var duel: Dictionary = _duels.get([world.get_instance_id(), ctx.target.id], {})
+	if duel.is_empty() or duel.slot == ctx.attacker.id:
+		return
+	ctx.amount *= 1.0 - _value(world.players[ctx.target.id], "revenant_duel", "shield", DUEL_SHIELD) / 100.0
+
+
+## The bound one has fallen by his own hand: from now on every blow of his is a little stronger.
+func _on_kill(ctx: Dictionary) -> void:
+	if _duels.is_empty() or ctx.attacker.get("kind") != "player":
+		return
+	var world: World = ctx.world
+	var p: Player = world.players.get(ctx.attacker.id)
+	var duel: Dictionary = _duels.get([world.get_instance_id(), ctx.attacker.id], {})
+	if p == null or duel.is_empty() or duel.slot != ctx.enemy:
+		return
+	_end_duel(world, p)
+	world.give_item(p, "revenant_won", 1)
+	world.push_event(["vfx", "revenant_won", p.middle(), {"peer": p.peer_id, "important": true}])

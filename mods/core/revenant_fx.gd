@@ -53,6 +53,7 @@ static func register(api: ModApi) -> void:
 	api.vfx({"id": "revenant_arc", "play": _arc})
 	api.vfx({"id": "revenant_chain", "play": _chain})
 	api.vfx({"id": "revenant_shroud", "play": _shroud})
+	api.vfx({"id": "revenant_won", "play": _won, "warmup": false})
 
 
 static func _material(code: String) -> ShaderMaterial:
@@ -183,7 +184,18 @@ static func _arc(parent: Node3D, args: Dictionary) -> Node:
 	return sheet
 
 
-## The chain from his left hand to what it met, there for as long as it pulls.
+## A duel is won: how much stronger his blows are now, for him alone.
+static func _won(parent: Node3D, args: Dictionary) -> Node:
+	var world := parent.get_parent() as World
+	var p: Player = world.players.get(int(args.get("peer", 0))) if world else null
+	if p == null or not p.is_local:
+		return null
+	return Fx.show("damage_number", parent, {"position": p.middle() + Vector3.UP * 0.8, "color": STEEL, "duration": 1.9, "size": 1.2,
+		"text": p.tr("REVENANT_WON")})
+
+
+## The chain from his left hand to what it met, there for as long as it pulls. args.slot and seconds: it binds this enemy
+## to him for so long.
 static func _chain(parent: Node3D, args: Dictionary) -> Node:
 	var node := Chain.new()
 	# The server names whose it is by his id.
@@ -202,35 +214,47 @@ static func _chain(parent: Node3D, args: Dictionary) -> Node:
 
 
 class Chain extends MeshInstance3D:
-	const LINK := 0.16  # metres of one
-	const WIDE := 0.11
+	const LINK := 0.22  # metres of one
+	const WIDE := 0.15
 	const TIME := 0.5
 	const OUT := 0.08  # seconds until it is all the way out
 
 	var to := Vector3.ZERO
 	var _from := Vector3.ZERO
 	var _hand: Node3D
+	var _player: Player
+	var _slot := -1
+	var _seconds := TIME
 	var _time := 0.0
 	var _look: ShaderMaterial
 
 	func setup(args: Dictionary) -> void:
 		_from = args.position
-		to = args.get("to", _from + Vector3.FORWARD * 3.0)
+		to = args.get("to", _from + Vector3.RIGHT)
 		_look = Me._material(Me.CHAIN)
 		_look.set_shader_parameter("iron", Me.IRON)
 		_look.set_shader_parameter("soul", Me.SOUL)
 		material_override = _look
 		mesh = ImmediateMesh.new()
 		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		top_level = true
+		top_level = not args.has("warmup")  # drawn where the warm-up looks
 		var p: Player = args.get("player")
+		_player = p
+		_slot = int(args.get("slot", -1)) if p else -1
+		_seconds = float(args.get("seconds", TIME)) if p else TIME
 		if p and p.visual:
 			_hand = Me._held(p.visual, "hand.L", "RevenantHand")
 		_draw()
 
 	func _process(delta: float) -> void:
 		_time += delta
-		if _time >= TIME:
+		if _slot >= 0 and _time < _seconds - TIME:
+			var bound: Dictionary = _player.world.drawn_enemy(_slot) if is_instance_valid(_player) and _player.alive else {}
+			if bound.is_empty() or float(bound.health) <= 0.0:
+				_seconds = _time + TIME * 0.5  # it is over: the chain falls apart
+			else:
+				to = bound.position + Vector3.UP * 0.7 * float(bound.size)
+		if _time >= _seconds:
 			queue_free()
 			return
 		_draw()
@@ -244,7 +268,7 @@ class Chain extends MeshInstance3D:
 		var way := end - from
 		if way.length() < 0.3:
 			return
-		_look.set_shader_parameter("age", _time / TIME)
+		_look.set_shader_parameter("age", clampf(1.0 - (_seconds - _time) / TIME, 0.0, 1.0))
 		var side := way.normalized().cross(Vector3.UP)
 		side = (side.normalized() if side.length() > 0.05 else Vector3.RIGHT) * WIDE * 0.5
 		var up := side.cross(way.normalized())
@@ -287,6 +311,7 @@ class Shroud extends Node3D:
 		var goal := Shroud.GONE if ghost else 0.0
 		if not ghost and player.alive and float(player.motor.get("revenant_rest", 0.0)) <= 0.0:
 			goal = 0.3 * clampf(float(player.motor.get("revenant_run", 0.0)) - 1.0, 0.0, 1.0)
+		player.ward_hidden = ghost or _thin > 0.35
 		var was := _thin
 		_thin = move_toward(_thin, goal, delta * Shroud.PACE * maxf(absf(goal - _thin), 0.1))
 		if was != _thin:

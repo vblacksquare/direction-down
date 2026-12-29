@@ -130,6 +130,7 @@ var _coast_fauna: CoastFauna
 var _creatures: Creatures
 var _hex: Hex
 var _ruda: Ruda
+var _revenant: Revenant
 var _dead_star: DeadStar
 
 
@@ -628,7 +629,8 @@ func _register_characters() -> void:
 	# Not offered for now. To bring them back drop "selectable" here and the empty pack of their weapons (InnatePack).
 	api.character({"id": "cyborg", "selectable": false, "color": Color(0.6, 0.5, 1.0), "items": {"shotgun": 1, "heat_ray": 1}})
 	api.character({"id": "archer", "selectable": false, "color": Color(0.45, 0.85, 0.65), "items": {"bow": 1, "ghost_hand": 1}})
-	Revenant.new(api).register()
+	_revenant = Revenant.new(api)
+	_revenant.register()
 
 
 ## Chests, barrels and crates. Prices and currency are those at difficulty 1.

@@ -218,6 +218,29 @@ The hoard goes on growing, by about 1.2 a minute of fighting.
 Rail, mortar and ultimate are paid from the same mana. Each is counted above as if it had the starting mana to itself; the
 mana the guns bring pays for all of them together: 254 in a minute against 255.
 
+### A hero who fights hand to hand
+
+The ruler counts every second as a second of hitting. A hero with nothing but a blade spends some of them on the way to the
+enemy, so he gets an advance of one legendary card: **18 units are taken off his sum**, and he may be worth that much more.
+At a reach of 25 m by the chain it is fair if he hits for about 63% of the time; two cards would be fair at 43%. That share
+is a guess and has to be looked at in play. The advance is for a hero whose main attack is a melee one, and it is lost with
+a strong ranged attack.
+
+The revenant ([rebalance/revenant.md](rebalance/revenant.md)):
+
+| Revenant | How it is counted | Value |
+|---|---|---|
+| Sword, 4.5 m and 5.5 m | 30, 30 and 50 in 2.6 s, 2540 DPM: 16.9 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both 30.5; half a second without harm in every round 1.8 | 32.3 |
+| Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
+| Chain, 25 m | no such card | 9 |
+| Debt | no such card | 9 |
+| Duel, 2 a minute | no such card; what the wins add is counted as it comes, 0.1 for each | 9 |
+| Jump | 1.5 m | 1.3 |
+| Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
+| **Sum** | | **85.3** |
+| Advance for the melee | | **-18** |
+| **All** | | **67.3** |
+
 ## 8. The number the player sees
 
 Every item carries what one copy of it is worth, `ItemDef.power`, and the interface shows it as "Power". It is only
