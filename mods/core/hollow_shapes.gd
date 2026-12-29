@@ -7,8 +7,6 @@ const VEIN := "res://mods/core/hollow_vein.gdshader"
 const SHAFT := "res://mods/core/hollow_shaft.gdshader"
 ## Daylight under a hole to the sky.
 const DAY := Color(0.76, 0.84, 0.95)
-## How high above the floor the broken rock of a hole goes.
-const CHIMNEY := 58.0
 
 
 ## Everything, as children of `level`. `rock` is the cave's bare stone, `bark` the root's colour. Returns the material
@@ -20,9 +18,12 @@ static func build(level: Level, rock: Material, mod_dir: String) -> ShaderMateri
 	# The broken roof stays dry in every mood: wet, its great flat faces shine like glass.
 	var dry := rock.duplicate() as ShaderMaterial
 	dry.set_shader_parameter("wet", 0.0)
-	for hole: Array in notes.get("holes", []):
-		var middle: Vector2 = hole[0]
-		_chimney(level, dry, middle, float(hole[1]), float(hole[2]), rng)
+	var holes: Array = notes.get("holes", [])
+	for i in holes.size():
+		var middle: Vector2 = holes[i][0]
+		_chimney(level, dry, notes.chimneys[i])
+		_hanging_roots(level, middle, float(holes[i][1]), float(holes[i][2]), rng)
+		var hole: Array = holes[i]
 		_daylight(level, middle, float(hole[1]), float(hole[2]))
 	var light := ShaderMaterial.new()
 	light.shader = load(VEIN)
@@ -34,72 +35,14 @@ static func build(level: Level, rock: Material, mod_dir: String) -> ShaderMateri
 	return light
 
 
-## The fallen roof: a ragged tube of rock that hangs inside the hole, from where it meets the vault up to the sky, with
-## slabs broken half off it. It hides the steps of the height field behind it.
-static func _chimney(level: Level, rock: Material, middle: Vector2, radius: float, floor_y: float,
-		rng: RandomNumberGenerator) -> void:
-	const AROUND := 40
-	## [radius beyond the hole's, height above the floor (NAN: just under the vault there)].
-	var rings: Array = [[6.5, NAN], [3.0, NAN], [0.4, NAN], [-1.4, 27.0], [-1.0, 31.0], [-1.3, 39.0], [-0.7, 43.0],
-		[-0.9, 52.0], [1.2, CHIMNEY]]
-	var points: Array[PackedVector3Array] = []
-	var seed_of := rng.randi() % 100000
-	for k in rings.size():
-		var ring := PackedVector3Array()
-		for i in AROUND:
-			# Twisted a little from ring to ring, and broken in two sizes, so that it reads as no stair.
-			var a := TAU * (i + (LevelNoise.value(i * 0.7, k * 1.9, seed_of + 5) - 0.5) * 1.3) / AROUND
-			var dir := Vector2.from_angle(a)
-			var rough := LevelNoise.value(i * 0.55, k * 1.3, seed_of) - 0.5
-			var fine := LevelNoise.value(i * 1.7, k * 2.9, seed_of + 7) - 0.5
-			var r := radius + float(rings[k][0]) + rough * (3.8 if k > 1 else 3.2) + fine * 1.6
-			var at := middle + dir * r
-			var y := floor_y + float(rings[k][1])
-			if is_nan(y):
-				var over := level.layout.vault_at(at.x, at.y)
-				y = floor_y + 24.0 if is_inf(over) else minf(over - 0.5, floor_y + 30.0)
-				# The inner lip hangs a little clear of the vault: a broken edge.
-				if k == 2:
-					y -= 1.0 + 2.5 * LevelNoise.value(i * 0.4, 9.0, seed_of)
-			elif k == rings.size() - 1:
-				y += (LevelNoise.value(i * 0.33, 3.0, seed_of) - 0.5) * 9.0
-			else:
-				y += (LevelNoise.value(i * 0.45, k * 2.1, seed_of + 3) - 0.5) * 7.0
-			ring.append(Vector3(at.x, y, at.y))
-		points.append(ring)
+## The fallen roof (hollow_chimney.gd, which the level also stands against). It hides the steps of the height field
+## behind it.
+static func _chimney(level: Level, rock: Material, faces: PackedVector3Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in rings.size() - 1:
-		for i in AROUND:
-			var j := (i + 1) % AROUND
-			_face(st, points[k][i], points[k][j], points[k + 1][j])
-			_face(st, points[k][i], points[k + 1][j], points[k + 1][i])
-	# Slabs of the roof broken half off, leaning into the hole.
-	for i in 34:
-		var a := rng.randf() * TAU
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		var high := floor_y + rng.randf_range(16.0, 48.0)
-		var far := radius - 0.3 + (1.5 if high < floor_y + 26.0 else 0.0)
-		var at := Vector3(middle.x, high, middle.y) + dir * far
-		# Below the lip it would hang in the open air of the hall.
-		var lip := level.layout.vault_at(at.x, at.z)
-		if not is_inf(lip):
-			at.y = maxf(at.y, minf(lip + 1.0, floor_y + 33.0))
-		var size := Vector3(rng.randf_range(1.4, 3.6), rng.randf_range(0.7, 2.4), rng.randf_range(2.0, 5.2))
-		var turn := Basis(Vector3.UP, atan2(dir.x, dir.z) + rng.randf_range(-0.5, 0.5)) \
-			* Basis(Vector3.RIGHT, rng.randf_range(0.2, 1.0)) * Basis(Vector3.BACK, rng.randf_range(-0.5, 0.5))
-		_lump(st, Transform3D(turn, at), size * 0.5, rng)
-	# What is left of the roof at the very rim: broken teeth of rock against the sky.
-	for i in 11:
-		var a := TAU * i / 11.0 + rng.randf_range(-0.25, 0.25)
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		var at := Vector3(middle.x, floor_y + CHIMNEY - rng.randf_range(1.0, 8.0), middle.y) + dir * (radius + 0.4)
-		var turn := Basis(Vector3.UP, atan2(dir.x, dir.z) + rng.randf_range(-0.4, 0.4)) \
-			* Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.6))
-		_lump(st, Transform3D(turn, at), Vector3(rng.randf_range(0.8, 2.2), rng.randf_range(0.5, 1.6),
-			rng.randf_range(1.8, 4.2)), rng)
+	for i in range(0, faces.size(), 3):
+		_face(st, faces[i], faces[i + 1], faces[i + 2])
 	_add_mesh(level, st, rock)
-	_hanging_roots(level, middle, radius, floor_y, rng)
 
 
 ## Roots the fall tore, hanging from the lip of a hole into the light.
@@ -128,17 +71,6 @@ static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	for p: Vector3 in [a, b, c]:
 		st.set_normal(n)
 		st.add_vertex(p)
-
-
-## A rough block: a box with every corner knocked about.
-static func _lump(st: SurfaceTool, place: Transform3D, half: Vector3, rng: RandomNumberGenerator) -> void:
-	var c: Array[Vector3] = []
-	for i in 8:
-		var corner := Vector3(half.x if i & 1 else -half.x, half.y if i & 2 else -half.y, half.z if i & 4 else -half.z)
-		c.append(place * (corner * Vector3(rng.randf_range(0.45, 1.1), rng.randf_range(0.45, 1.1), rng.randf_range(0.6, 1.1))))
-	for q: Array in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
-		_face(st, c[q[0]], c[q[1]], c[q[2]])
-		_face(st, c[q[0]], c[q[2]], c[q[3]])
 
 
 static func _add_mesh(level: Level, st: SurfaceTool, material: Material) -> MeshInstance3D:

@@ -9,6 +9,7 @@ extends RefCounted
 
 const Land := preload("hollow_land.gd")
 const Furnish := preload("hollow_furnish.gd")
+const Chimney := preload("hollow_chimney.gd")
 
 const BLOCK := LevelPieceDef.BLOCK
 const MAP_BLOCKS := 41
@@ -333,6 +334,13 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	# For hollow_shapes.gd: the two holes to the sky, [middle, radius, floor], and the two ways down from the mouth to
 	# the deepest hall, which the great roots follow.
 	layout.notes.holes = [[mouth.at, MOUTH_OPEN, mouth.floor_y], [deep.at, BREACH_OPEN, deep.floor_y]]
+	# The broken rock of each, drawn and solid, and the lid over it.
+	layout.notes.chimneys = []
+	for i in layout.notes.holes.size():
+		var hole: Array = layout.notes.holes[i]
+		var rock := Chimney.rock(layout, hole[0], hole[1], hole[2], i)
+		layout.notes.chimneys.append(rock)
+		layout.solids.append(rock)
 	layout.notes.routes = [plan.route(["mouth", "left", "west", "low", "deep"]),
 		plan.route(["mouth", "right", "east", "side", "deep"])]
 	# For hollow_look.gd: the halls, [middle, radius, floor, how high the vault, kind].
