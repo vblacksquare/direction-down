@@ -69,10 +69,20 @@ func update(layout: LevelGenerator.Layout, delta: float = 0.0) -> void:
 		return
 	# The eye is off the camera by the shake.
 	var eye := camera.global_position + global_basis * Vector3(camera.h_offset, camera.v_offset, 0.0)
-	# Never lifted into what is overhead: beside a wall the ground under the eye may be the top of it.
-	var low := minf(layout.terrain_at(eye.x, eye.z) + CLEARANCE, layout.vault_at(eye.x, eye.z) - CLEARANCE) - eye.y
+	var low := _floor_under(layout, eye) - eye.y
 	if low > 0.0:
 		camera.global_position.y += low
+
+
+## The least height the eye may have where it is.
+static func _floor_under(layout: LevelGenerator.Layout, eye: Vector3) -> float:
+	if not layout.has_vault():
+		return layout.terrain_at(eye.x, eye.z) + CLEARANCE
+	var n := layout.samples()
+	var half := layout.outer_half()
+	# Never lifted into what is overhead: beside a wall the ground under the eye may be the top of it.
+	return minf(LevelTerrain.drawn_height(layout.terrain, n, half, eye.x, eye.z) + CLEARANCE,
+		LevelTerrain.drawn_height(layout.vault, n, half, eye.x, eye.z) - CLEARANCE)
 
 
 ## Lays what is left of the way over where the camera belongs. Turn and place shrink together, the place as seen from

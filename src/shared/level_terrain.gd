@@ -183,6 +183,28 @@ static func saws(h: PackedFloat32Array, k: int, n: int) -> bool:
 	return absf(b - c) < absf(a - e)
 
 
+## The height over (x, z) of the mesh a vault level draws and collides with, `h` being its ground or its vault and
+## `half` layout.outer_half(): the squares saws() takes are cut the other way, so Layout.terrain_at and vault_at are metres
+## off there. INF beside open sky.
+static func drawn_height(h: PackedFloat32Array, n: int, half: float, x: float, z: float) -> float:
+	var gx := clampf(x + half, 0.0, n - 1.001)
+	var gz := clampf(z + half, 0.0, n - 1.001)
+	var k := int(gz) * n + int(gx)
+	var a := h[k]
+	var b := h[k + 1]
+	var c := h[k + n]
+	var e := h[k + n + 1]
+	if a + b + c + e == INF:
+		return INF
+	var fx := gx - int(gx)
+	var fz := gz - int(gz)
+	if not saws(h, k, n):
+		return LevelGenerator.triangle_height(a, b, c, e, fx, fz)
+	if fx + fz <= 1.0:
+		return a + fx * (b - a) + fz * (c - a)
+	return e + (1.0 - fx) * (c - e) + (1.0 - fz) * (b - e)
+
+
 ## Runs `fn(index)` for every index from 0 until `count`, on the worker threads when `parallel`, and returns when all are
 ## done. What it does must not depend on the order: each index writes its own place in a list made beforehand, so the
 ## result is the same bit for bit however many threads there are.

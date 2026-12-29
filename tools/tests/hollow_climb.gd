@@ -20,6 +20,8 @@ const SLACK := 3.0
 ## camera counts too). Before the arm knew of vaults it was 3 to 4 in a hundred.
 const WALLS := 80
 const LOST := 0.02
+## Squares of rock cut the other way at which the collision is asked for its height.
+const CUTS := 300
 
 var _worlds: Array[World] = []
 var _frames := 0
@@ -44,6 +46,8 @@ func _physics_process(_delta: float) -> void:
 			_open(SEEDS[turn])
 		4:
 			_climb(SEEDS[turn])
+			_cuts(SEEDS[turn])
+			_held(SEEDS[turn])
 			_look(SEEDS[turn])
 		5:
 			_worlds.pop_back().queue_free()
@@ -83,7 +87,79 @@ func _climb(run_seed: int) -> void:
 				_check(label + ": and did climb", highest > 12.0, "%.1f m over the floor" % highest)
 
 
-## Walks a hero into walls and looks from where he stops: along the way he came and to both sides, level and down.
+## LevelTerrain.drawn_height, which the camera's clamp and this test read, against the collision of the steep squares.
+func _cuts(run_seed: int) -> void:
+	var level := _worlds[-1].level
+	var layout := level.layout
+	var space := level.get_world_3d().direct_space_state
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = run_seed
+	var asked := 0
+	var agreed := 0
+	for i in 200000:
+		if asked == CUTS:
+			break
+		var x := rng.randi_range(0, n - 2)
+		var z := rng.randi_range(0, n - 2)
+		var k := z * n + x
+		var high := layout.vault[k] + layout.vault[k + 1] + layout.vault[k + n] + layout.vault[k + n + 1] < INF
+		if absf(x - half) > level.map_half or absf(z - half) > level.map_half or not high \
+				or not LevelTerrain.saws(layout.vault, k, n):
+			continue
+		var at := Vector2(x + 0.3 - half, z + 0.3 - half)
+		var rock := LevelTerrain.drawn_height(layout.vault, n, half, at.x, at.y)
+		if rock - LevelTerrain.drawn_height(layout.terrain, n, half, at.x, at.y) < 1.0:
+			continue
+		asked += 1
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, rock - 0.5, at.y), Vector3(at.x, rock + 0.5, at.y), 1)
+		ray.hit_back_faces = true
+		var hit := space.intersect_ray(ray)
+		agreed += int(not hit.is_empty() and absf((hit.position as Vector3).y - rock) < 0.05)
+	_check("seed %d: the drawn height of the vault is that of its collision" % run_seed,
+		asked == CUTS and agreed >= CUTS * 0.95, "%d of %d squares" % [agreed, asked])
+
+
+## The clamp over the ground reads the same rock: an eye that hangs in the air over a steep square cut the other way
+## is left where it is, though Layout.terrain_at reads metres of rock there.
+func _held(run_seed: int) -> void:
+	var world := _worlds[-1]
+	var layout := world.level.layout
+	var camera := Camera3D.new()
+	var arm := CameraArm.new(camera, 0.0, [])
+	world.add_child(arm)
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var asked := 0
+	var thrown := 0
+	# Every square: the steep ones with room over them are few.
+	for k in (n - 1) * (n - 1):
+		var x := k % (n - 1)
+		var z := k / (n - 1)
+		if absf(x - half) > world.level.map_half or absf(z - half) > world.level.map_half \
+				or not LevelTerrain.saws(layout.terrain, z * n + x, n):
+			continue
+		var at := Vector2(x + 0.3 - half, z + 0.3 - half)
+		var ground := LevelTerrain.drawn_height(layout.terrain, n, half, at.x, at.y)
+		if LevelTerrain.drawn_height(layout.vault, n, half, at.x, at.y) - ground < 2.0 \
+				or layout.terrain_at(at.x, at.y) < ground + 0.5:
+			continue
+		var from := Vector3(at.x, ground + 0.6, at.y)
+		arm.global_transform = Transform3D(Basis.IDENTITY, from)
+		arm.update(layout, 10.0)
+		var eye := camera.global_position
+		# Pulled aside off a wall beside it, the eye is over other ground.
+		if Vector2(eye.x - from.x, eye.z - from.z).length() > 0.01:
+			continue
+		asked += 1
+		thrown += int(eye.y - from.y > 0.05)
+	arm.queue_free()
+	_check("seed %d: the camera is not lifted off rock that is not drawn" % run_seed, asked > 10 and thrown == 0,
+		"%d of %d places lifted" % [thrown, asked])
+
+
+## Walks a hero into walls and looks from where he stops: along the way he came and to both sides, level, down and up.
 func _look(run_seed: int) -> void:
 	var world := _worlds[-1]
 	var level := world.level
@@ -99,6 +175,9 @@ func _look(run_seed: int) -> void:
 	var walls := 0
 	var views := 0
 	var lost := 0
+	var through := 0
+	var n := layout.samples()
+	var half := layout.outer_half()
 	for i in 400:
 		if walls == WALLS:
 			break
@@ -107,24 +186,34 @@ func _look(run_seed: int) -> void:
 		if layout.terrain_at(there.x, there.z) < feet.y + 1.2:
 			continue  # not a wall that stopped him
 		walls += 1
-		for turn: float in [-0.8, -0.4, 0.0, 0.4, 0.8, PI]:
-			for pitch: float in [-0.7, -0.35, 0.0, 0.35]:
-				var yaw := p.yaw + turn
-				arm.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)),
-					PlayerMotor.aim_origin(feet, yaw))
-				arm.update(layout, 10.0)
-				var eye := camera.global_position
-				var ray := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 1.4, eye, 1)
-				ray.hit_back_faces = true
-				views += 1
-				lost += int(eye.y < layout.terrain_at(eye.x, eye.z) - 0.02 or eye.y > layout.vault_at(eye.x, eye.z) + 0.02
-					or not level.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
+		var ground_y := feet.y
+		# Where he stands, and as high up the wall as a flyer goes.
+		for up: float in [0.0, 6.0]:
+			feet.y = ground_y + up
+			if up > 0.0 and layout.vault_at(feet.x, feet.z) - feet.y < 2.0:
+				continue
+			for turn: float in [-0.8, -0.4, 0.0, 0.4, 0.8, PI]:
+				for pitch: float in [-0.7, -0.35, 0.0, 0.35, 0.75, 1.3]:
+					var yaw := p.yaw + turn
+					arm.global_transform = Transform3D(Basis.from_euler(Vector3(pitch, yaw, 0.0)),
+						PlayerMotor.aim_origin(feet, yaw))
+					arm.update(layout, 10.0)
+					var eye := camera.global_position
+					var out: bool = eye.y < LevelTerrain.drawn_height(layout.terrain, n, half, eye.x, eye.z) - 0.02 \
+						or eye.y > LevelTerrain.drawn_height(layout.vault, n, half, eye.x, eye.z) + 0.02
+					through += int(out)
+					var ray := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 1.4, eye, 1)
+					ray.hit_back_faces = true
+					views += 1
+					lost += int(out or not level.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
 	arm.queue_free()
 	world.players.erase(p.peer_id)
 	p.queue_free()
 	_check("seed %d: found walls to walk up to" % run_seed, walls == WALLS, "%d walls" % walls)
 	_check("seed %d: the camera stays out of the rock at a wall" % run_seed, lost <= views * LOST,
 		"%d of %d views in it" % [lost, views])
+	_check("seed %d: the eye is never under the drawn ground or over the drawn vault" % run_seed,
+		through <= views * 0.0005, "%d of %d views" % [through, views])
 
 
 ## Runs `p` forward from `from` until something stops him: where he stands then.
