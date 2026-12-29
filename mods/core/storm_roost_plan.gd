@@ -225,12 +225,14 @@ class _Plan:
 		_repair()
 		_keep_way()
 		_lift_off()
+		layout.terrain = Walk.calm_outside(layout.terrain, rough, layout.samples(), int(layout.outer_half() - layout.map_half()),
+			int(DROP_FROM), Vector3(SINK_FROM, SINK_OVER, FLOOR))
 		for turn in 6:
 			_fill_slots()
 			if _fill_clefts() < HANDFUL:
 				break
-		# Last, over the ground as it will be: no slot a hero wedges in, and a way out of every place that holds by the
-		# slope a hero stands on (the looks above go by an enemy's step). A way cut can leave a new one, so again.
+		# Last: no slot a hero wedges in, and a way out of every place that holds by the slope a hero stands on (the
+		# looks above go by an enemy's step). A way cut can leave a new one, so again.
 		_mark_standing()
 		for turn in OUT_LOOKS:
 			if _let_out() == 0:
@@ -630,8 +632,6 @@ class _Plan:
 				var past := maxf(absf(x), absf(z)) - layout.map_half()
 				var h := raw[j * n + i]
 				if past > 0.0:
-					# Past the border the land only goes on as it stood at the border, outwards and down: nothing
-					# out there can hold anybody.
 					var edge := int(half - layout.map_half())
 					h = raw[clampi(j, edge, n - 1 - edge) * n + clampi(i, edge, n - 1 - edge)]
 				var flat := 1.0
@@ -1486,7 +1486,7 @@ class _Plan:
 				high = maxf(high, h)
 				if (high - low > EVEN and not sunk):
 					return false
-		return low >= least
+		return low >= least and not (sunk and Walk.steep(layout.terrain, layout.samples(), rect.grow(1.0)))
 
 	func _from_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
 		return p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))

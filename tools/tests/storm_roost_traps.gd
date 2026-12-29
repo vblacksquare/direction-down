@@ -1,11 +1,12 @@
 extends Node
-## The Storm Roost holds nobody: on seeds 1-60 and 101-112 there is no place the spearman or the walker on walls can get
-## into and not leave. The ground's height samples are searched for two kinds of place, with a looser rule than the one
-## the planet's plan makes them by: a slot, a sample that stands over 45 degrees under both its sides; and a patch of
-## floor (no steeper than 45 degrees) with no walk back to the landing and no chain of slides down that ends in one.
-## Every place found is then tried with the game's own movement code on the built level: a slot is dropped into, and
-## whoever stays off the floor, or stands in a patch, walks, jumps and dashes to get away. Exits with code 1 if anybody
-## cannot.
+## The Storm Roost holds nobody: on seeds 1-60 and 101-119 there is no place the spearman or the walker on walls can get
+## into and not leave, in the map or out in the fog past its border. The ground's height samples are searched for two
+## kinds of place, with a looser rule than the one the planet's plan makes them by: a slot, a sample that stands over 45
+## degrees under both its sides; and a patch of floor (no steeper than 45 degrees) with no walk back to the landing and no
+## chain of slides down that ends in one, unless it leads deeper into the haze than NEAR. A third kind is the corner
+## between steep ground and a box of a piece. Every place found is then tried with the game's own movement code on the
+## built level: a slot or a corner is dropped into, and whoever stays off the floor, or stands in a patch, walks, jumps
+## and dashes to get away. Exits with code 1 if anybody cannot.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/storm_roost_traps.gd
 ## [--seeds=12,14]
@@ -22,6 +23,9 @@ const STEEP := 1.0
 ## Slots this near each other are one place, metres; patches tried of one seed, the largest first.
 const APART := 2.5
 const PATCHES := 8
+## A way out may not go further past the border than this, or than where it starts, metres: out there the fog slows a
+## hero to a crawl.
+const NEAR := 25.0
 
 var _frames := 0
 var _world: World
@@ -54,7 +58,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _run() -> void:
-	var seeds: Array = range(1, 61) + range(101, 113)
+	var seeds: Array = range(1, 61) + range(101, 120)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = Array(a.get_slice("=", 1).split(",")).map(func(v: String) -> int: return int(v))
@@ -71,8 +75,6 @@ func _run() -> void:
 		var slots := _slots(layout)
 		var held := _patches(layout)
 		var patches: Array = held[0]
-		if slots.is_empty() and patches.is_empty():
-			continue
 		_level = Level.new()
 		_view.add_child(_level)
 		_level.build(s, false, {"planet": ID})
@@ -90,6 +92,13 @@ func _run() -> void:
 				tried += 1
 				if not _leaves(rest, held[1], layout, rng):
 					caught.append("%s wedged at %s" % [body, (rest as Vector3).snapped(Vector3.ONE * 0.1)])
+			for corner: Vector3 in _corners(layout):
+				var rest: Variant = _dropped(corner, rng)
+				if rest == null:
+					continue
+				tried += 1
+				if not _leaves(rest, held[1], layout, rng):
+					caught.append("%s cornered at %s" % [body, (rest as Vector3).snapped(Vector3.ONE * 0.1)])
 			for patch: Dictionary in patches:
 				var from: Vector3 = patch.at
 				_place(from + Vector3.UP * 0.6)
@@ -130,6 +139,50 @@ func _slots(layout: LevelGenerator.Layout) -> Array[Vector3]:
 	return out
 
 
+## Where a piece and steep ground make a corner: places a body's width out from a box that stands on the ground, with
+## ground over 45 degrees within a metre.
+func _corners(layout: LevelGenerator.Layout) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var taken := {}
+	var reach := layout.map_half() + layout.outer_half() * 0.2
+	for box: Array in layout.boxes:
+		var middle := Vector2(box[0], box[2])
+		var half := Vector2(box[3], box[5]) * 0.5 + Vector2(0.45, 0.45)
+		if maxf(absf(middle.x), absf(middle.y)) > reach \
+				or float(box[1]) - float(box[4]) * 0.5 > layout.terrain_at(middle.x, middle.y) + 6.0:
+			continue
+		var across := ceili(half.x * 2.0 / 0.8)
+		var along := ceili(half.y * 2.0 / 0.8)
+		for i in across + 1:
+			for j in along + 1:
+				if i > 0 and i < across and j > 0 and j < along:
+					continue
+				var p := middle - half + Vector2(half.x * 2.0 * i / across, half.y * 2.0 * j / along)
+				var cell := Vector2i((p / APART).floor())
+				if not taken.has(cell) and _steep(layout, p):
+					taken[cell] = true
+					out.append(Vector3(p.x, layout.terrain_at(p.x, p.y), p.y))
+	return out
+
+
+func _steep(layout: LevelGenerator.Layout, at: Vector2) -> bool:
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var x := at.x + dx
+			var z := at.y + dz
+			var here := layout.terrain_at(x, z)
+			if absf(layout.terrain_at(x + 1.0, z) - here) > STEEP or absf(layout.terrain_at(x, z + 1.0) - here) > STEEP:
+				return true
+	return false
+
+
+## How far past the border the square at sample `k` lies, metres.
+func _past(layout: LevelGenerator.Layout, n: int, k: int) -> float:
+	var x := k % n + 0.5 - layout.outer_half()
+	var z := k / n + 0.5 - layout.outer_half()
+	return maxf(maxf(absf(x), absf(z)) - layout.map_half(), 0.0)
+
+
 ## [patches of floor with no way home, each {at: its lowest square, size: square metres}; per square: 1 if it is floor
 ## that walks to the landing].
 func _patches(layout: LevelGenerator.Layout) -> Array:
@@ -161,7 +214,7 @@ func _patches(layout: LevelGenerator.Layout) -> Array:
 		var u := queue[at]
 		at += 1
 		for v: int in [u - 1, u + 1, u - n, u + n]:
-			if floor_at[v] == 1 and home[v] == 0:
+			if floor_at[v] == 1 and home[v] == 0 and _past(layout, n, v) <= NEAR:
 				home[v] = 1
 				queue.append(v)
 	# Backwards from home: who gets to a square that gets home, by a step on floor or by a slide from a steep one.
@@ -170,8 +223,11 @@ func _patches(layout: LevelGenerator.Layout) -> Array:
 	while at < queue.size():
 		var v := queue[at]
 		at += 1
+		var deep := _past(layout, n, v)
 		for u: int in [v - 1, v + 1, v - n, v + n, v - n - 1, v - n + 1, v + n - 1, v + n + 1]:
 			if gets[u] == 1 or u % n < first or u / n < first or u % n >= n - 1 - first or u / n >= n - 1 - first:
+				continue
+			if deep > maxf(NEAR, _past(layout, n, u)):
 				continue
 			var side := absi(u - v) == 1 or absi(u - v) == n
 			var moves := false
@@ -255,7 +311,7 @@ func _dropped(slot: Vector3, rng: RandomNumberGenerator) -> Variant:
 		var by := Vector2.ZERO if t == 0 else Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
 		_place(Vector3(slot.x + by.x, rim + 1.0, slot.z + by.y))
 		# Not to begin inside stone.
-		if _player.test_move(_player.global_transform, Vector3(0.0, 0.001, 0.0), null, 0.001, true):
+		if _shut_in(_player.position + Vector3.UP) or _player.test_move(_player.global_transform, Vector3(0.0, 0.001, 0.0), null, 0.001, true):
 			continue
 		var off := 0
 		for i in 240:
@@ -264,6 +320,17 @@ func _dropped(slot: Vector3, rng: RandomNumberGenerator) -> Variant:
 		if off >= 90:
 			return _player.position
 	return null
+
+
+## Whether there is stone over `at` and to every side of it. A model is a hollow shell that a body inside meets no
+## resistance from, so a drop must not begin in one.
+func _shut_in(at: Vector3) -> bool:
+	var space := _player.get_world_3d().direct_space_state
+	for k in 9:
+		var way := Vector3.UP if k == 8 else Vector3(cos(k * TAU / 8.0), 0.0, sin(k * TAU / 8.0))
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + way * 30.0, 1)).is_empty():
+			return false
+	return true
 
 
 ## Whether the body gets from `at` to floor that walks to the landing: straight runs with jumps and dashes in 16 ways,

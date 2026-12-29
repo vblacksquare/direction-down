@@ -3,6 +3,11 @@ extends RefCounted
 ## nobody could get out of. All of it is run for every sample of the world, so the four neighbours are written out: a
 ## list made for every sample costs more than the sums done with it. Server and clients get the same ground bit for bit.
 
+## Past the border: the steepest the ground runs along it, and over how many metres the border's own ground gives way:
+## so many that the way down from a shelf to the floor of a gully is a slope one walks.
+const CALM_SLOPE := 0.35
+const CALM_OVER := 24.0
+
 
 ## For each point of a grid of `side` points, `grid` samples apart: one bit for each of its four neighbours (+x, -x,
 ## +z, -z) that can be walked to from it, climbing no more than `step` from sample to sample.
@@ -36,6 +41,70 @@ static func steps(h: PackedFloat32Array, n: int, side: int, grid: int, step: flo
 	for row: PackedByteArray in rows:
 		out.append_array(row)
 	return out
+
+
+## Past the border of the map (`edge` samples in from the edge of the world) the ground is made gentle: what lies low at
+## the border runs on out as a wide valley, the higher ground comes down to it, and all of it sinks under the sea of cloud,
+## so that nothing out in the fog can hold anybody. `sink` is [how far past the border it starts down, over how many
+## metres, down to what height]; the last `rim` samples are the fall behind the wall and stay as they are. `swell` is the
+## ground's swell, kept out there.
+static func calm_outside(h: PackedFloat32Array, swell: PackedFloat32Array, n: int, edge: int, rim: int,
+		sink: Vector3) -> PackedFloat32Array:
+	var last := n - 1 - edge
+	var side := last - edge
+	# The border, walked round once, with everything beside a valley in it brought down to a slope one walks.
+	var ring := PackedFloat32Array()
+	ring.resize(side * 4)
+	for i in side:
+		ring[i] = h[edge * n + edge + i]
+		ring[side + i] = h[(edge + i) * n + last]
+		ring[side * 2 + i] = h[last * n + last - i]
+		ring[side * 3 + i] = h[(last - i) * n + edge]
+	for turn in 2:
+		for s in ring.size():
+			ring[s] = minf(ring[s], ring[(s + ring.size() - 1) % ring.size()] + CALM_SLOPE)
+		for s in range(ring.size() - 1, -1, -1):
+			ring[s] = minf(ring[s], ring[(s + 1) % ring.size()] + CALM_SLOPE)
+	var reach := edge - rim
+	var rows: Array = []
+	rows.resize(n)
+	LevelTerrain.each(n, func(j: int) -> void:
+		var row := h.slice(j * n, (j + 1) * n)
+		var cj := clampi(j, edge, last)
+		for i in n:
+			var ci := clampi(i, edge, last)
+			var past := maxi(absi(i - ci), absi(j - cj))
+			if past == 0 or past > reach:
+				continue
+			var s := ci - edge
+			if cj != edge:
+				if ci == last:
+					s = side + cj - edge
+				elif cj == last:
+					s = side * 2 + last - ci
+				else:
+					s = side * 3 + last - cj
+			var top := lerpf(ring[s], sink.z, LevelNoise.smooth(sink.x, sink.x + sink.y, past))
+			var from := cj * n + ci
+			row[i] = lerpf(h[from], top + swell[j * n + i] - swell[from], minf(past / CALM_OVER, 1.0))
+		rows[j] = row
+	, true)
+	var out := PackedFloat32Array()
+	for row: PackedFloat32Array in rows:
+		out.append_array(row)
+	return out
+
+
+## Whether any sample of `area` (metres) stands more than 45 degrees over the next: a piece stood there would make a
+## corner with it that a hero wedges in.
+static func steep(h: PackedFloat32Array, n: int, area: Rect2) -> bool:
+	var outer := (n - 1) * 0.5
+	for z in range(maxi(floori(area.position.y + outer), 0), mini(ceili(area.end.y + outer), n - 2) + 1):
+		for x in range(maxi(floori(area.position.x + outer), 0), mini(ceili(area.end.x + outer), n - 2) + 1):
+			var k := z * n + x
+			if absf(h[k + 1] - h[k]) > 1.0 or absf(h[k + n] - h[k]) > 1.0:
+				return true
+	return false
 
 
 ## The two searches from the middle of the grid, [there, back]: 1 where a walker on the landing gets to, and 1 where it
