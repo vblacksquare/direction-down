@@ -5,8 +5,10 @@ extends "res://tools/tests/lib/enemy_ground.gd"
 ## Usage: tools/tests/run_all.sh enemy_spire_tops [-- --seeds=15,4 --kinds=monolith --all]
 ## --all lists every spot and how long it took. enemy_spire_kinds does the same for every kind of piece by itself.
 
-## Planet "" is the first one.
-const LEVELS := [["", 15], ["", 4], ["", 27], ["ashen_coast", 15], ["ashen_coast", 9]]
+## Planet "" is the first one. A third entry names the only pieces looked at on that level: on the Great Roots the top of
+## most footprints is an arch of a great root of the planet's own, which enemies pass under, as they do under a span.
+const LEVELS := [["", 15], ["", 4], ["", 27], ["ashen_coast", 15], ["ashen_coast", 9],
+	["great_roots", 15, ["gr_scene_gate"]]]
 ## Pieces with parts that hang over open air: the top of an arch, a bridge between pylons, a rib, a beam, the splinter
 ## and horns over an alien tower's lookout, the slabs that stick out of a mega spire, the tip of a
 ## frozen one that leans out. An enemy walks under those and
@@ -20,6 +22,8 @@ const HIGH := 4.0
 
 ## Every piece with somewhere to stand high up counts, up to this many of a kind on a level.
 var _of_a_kind := 1
+## Of the level looked at now; empty: every piece.
+var _only: Array = []
 var _spots := 0
 var _missed := {false: [], true: []}
 
@@ -32,7 +36,11 @@ func _run() -> void:
 			levels.append(["", int(s)])
 	for entry: Array in levels:
 		await _level(entry[0], entry[1])
+		_only = entry[2] if entry.size() > 2 else []
+		var before := _spots
 		_try(entry[0], entry[1])
+		if not _only.is_empty():
+			_check("%s seed %d has somewhere high up to try on %s" % [entry[0], entry[1], _only], _spots > before, true)
 	_check("levels have spires, towers and gates to sit on (spots)", _spots >= 20, true)
 	_verdict("enemy_spire_tops")
 
@@ -87,7 +95,8 @@ func _find() -> Array:
 	for placed: Dictionary in level.layout.placements:
 		var id: String = placed.id
 		if not Content.level_pieces.has(id) or int(of_a_kind.get(id, 0)) >= _of_a_kind \
-				or (not kinds.is_empty() and not kinds.any(func(k: String) -> bool: return id.contains(k))):
+				or (not kinds.is_empty() and not kinds.any(func(k: String) -> bool: return id.contains(k))) \
+				or (not _only.is_empty() and not _only.has(id)):
 			continue
 		var middle: Vector3 = placed.center
 		var half := Vector2(placed.size) * 5.0
