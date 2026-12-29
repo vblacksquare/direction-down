@@ -506,7 +506,7 @@ func _check_cards() -> void:
 	get_window().size = window
 
 
-## What he holds a shard of a dead star for: the list of his abilities, in the place of the cards.
+## What he holds a shard of a dead star for: three variations of his abilities, in the place of the cards.
 func _check_shard(hud: Hud, me: Player) -> void:
 	var cards: LevelCards = hud._level_cards
 	var frames := func(offer: Array) -> void:
@@ -519,21 +519,30 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	await frames.call(["spear", "ghost_grasp", "ghost_tide"])
 	_check("a level comes before a shard", [cards.visible, cards._rows.size(), cards._open], [true, 3, [] as Array[String]])
 	await frames.call([])
-	_check("then the three abilities the shard offers", [cards.visible, cards._rows.size(), Array(cards._open)],
+	_check("then the three variations the shard offers", [cards.visible, cards._rows.size(), Array(cards._open)],
 		[true, 3, Array(offered)])
-	_check("... under its words", cards._head.text, "ОСКОЛОК МЁРТВОЙ ЗВЕЗДЫ: ЧТО ИЗМЕНИТЬ?")
+	_check("... under its name, not in the look of a level", [_words(cards._star_head), cards._head.visible, cards.size.x > LevelCards.WIDTH],
+		[["ОСКОЛОК МЁРТВОЙ ЗВЕЗДЫ", "Выберите одно улучшение: остальные пропадут"], false, true])
 	_check("... each with its key", cards._keys.map(func(l: Label) -> String: return l.text), ["1", "2", "3"])
 	var first: ItemDef = Content.items[offered[0]]
-	_check("... its name, and not a word of what it will be", _words(cards._rows[0]).slice(1),
-		[Describe.label(first.name_key, first.id).to_upper(), "Изменится. Как, покажет до того, как решите."])
+	var has: ItemDef = Content.items[Content.root_of(first.id)]
+	_check("... its name, whose place it takes, all it does and what it is worth", _words(cards._rows[0]).slice(1),
+		[Describe.label(first.name_key, first.id).to_upper(), "вместо «%s»" % Describe.label(has.name_key, has.id),
+		Describe.plain(Describe.item_text(first, 1)), Describe.power_line(first, 1)])
+	# The longest there are, of three abilities.
+	var longest := _longest(me)
 	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:
 		get_window().size = canvas
 		get_window().content_scale_size = canvas
+		me.star_offer.assign(longest)
 		await frames.call([])
-		var mine := cards.get_global_rect()
-		_check("%s: the cards are over the abilities, under the map, inside the screen" % canvas, [mine.end.y <= hud._abilities.get_global_rect().position.y,
-			mine.position.y >= hud._minimap.get_global_rect().end.y, mine.end.x <= hud._root.size.x], [true, true, true])
-		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 40.0, true)
+		var mine := cards.get_global_rect().grow(LevelCards.PLATE)
+		var timer: Rect2 = (hud.part("timer").control as Control).get_global_rect()
+		_check("%s: the cards are over the abilities, under the clock, inside the screen: %s" % [canvas, mine],
+			[mine.end.y <= hud._abilities.get_global_rect().position.y, mine.position.y >= timer.end.y, mine.end.x <= hud._root.size.x], [true, true, true])
+		_check("... clear of the crosshair", mine.position.x > hud._root.size.x * 0.5 + 20.0, true)
+		_check("... the map steps aside if they need its place", hud._minimap.modulate.a,
+			0.0 if mine.intersects(hud._minimap.get_global_rect()) else 1.0)
 		# The plate of the shard just picked up stands beside its cards, not on them.
 		hud.pickup(Content.items["dead_star_shard"])
 		await frames.call([])
@@ -542,33 +551,35 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	get_window().content_scale_size = Vector2i(1152, 648)
 	cards._guard = LevelCards.STAR_GUARD
 	_check("a press meant for something else takes nothing", cards.give(0), false)
-	var was: String = offered[1]
-	var became := _world.variations.change(me, was)
+	_check("the last line wants none of them", [cards._none_key.text, _words(cards._none)[1]], ["4", "ОТКАЗАТЬСЯ, ОСКОЛОК ПРОПАДЁТ"])
+	var became := _world.variations.change(me, longest[1])
 	await frames.call([])
-	var made: ItemDef = Content.items[became]
-	_check("then what it has made of it", [cards.visible, cards._rows.size(), cards._made], [true, 1, [was, became] as Array[String]])
-	_check("... with all it does, and what it is worth", _words(cards._rows[0]).slice(1),
-		[Describe.label(made.name_key, made.id).to_upper(), Describe.plain(Describe.item_text(made, 1)), Describe.power_line(made, 1)])
-	_check("... to take or to leave", [cards._none_key.text, _words(cards._none)[1]], ["4", "ОСТАВИТЬ КАК БЫЛО"])
-	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(960, 540)]:
-		get_window().size = canvas
-		get_window().content_scale_size = canvas
-		await frames.call([])
-		_check("%s: it is on the screen, over the abilities" % canvas, [cards.get_global_rect().position.y >= 0.0,
-			cards.get_global_rect().end.y <= hud._abilities.get_global_rect().position.y], [true, true])
-	get_window().size = Vector2i(1152, 648)
-	get_window().content_scale_size = Vector2i(1152, 648)
-	_world.variations.settle(me, true)
-	await frames.call([])
-	_check("used up, the cards go", [cards.visible, cards._open], [false, [] as Array[String]])
+	_check("used up, the cards go", [became, cards.visible, cards._open], [longest[1], false, [] as Array[String]])
+	await frames.call(["spear", "ghost_grasp", "ghost_tide"])
+	_check("a level looks as ever after them", [cards._head.visible, cards._star_head, cards.size.x], [true, null, LevelCards.WIDTH])
+	var next := Content.variations(Content.root_of(became)).filter(func(id: String) -> bool: return id != became)[0] as String
 	_world.give_item(me, "dead_star_shard", 1)
-	me.star_offer.assign([became])
+	me.star_offer.assign([next])
 	await frames.call([])
-	_check("the next one offers what he has now", _words(cards._rows[0])[1],
-		Describe.label((Content.items[became] as ItemDef).name_key, became).to_upper())
+	_check("the next one names what he has now", _words(cards._rows[0])[2],
+		"вместо «%s»" % Describe.label((Content.items[became] as ItemDef).name_key, became))
 	_check("the shard has a picture", HudStyle.icon("core", "dead_star_shard") != null, true)
 	var icon := HudStyle.icon("core", became)
-	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", was)], [true, true])
+	_check("... with a picture of its own", [icon != null, icon != HudStyle.icon("core", Content.root_of(became))], [true, true])
+
+
+## The variations with the most to say, of three different abilities of his.
+func _longest(p: Player) -> Array:
+	var all: Array = []
+	for has: String in Variations.open_to(p):
+		all.append_array(Content.variations(Content.root_of(has)))
+	all.sort_custom(func(a: String, b: String) -> bool:
+		return Describe.item_text(Content.items[a], 1).length() > Describe.item_text(Content.items[b], 1).length())
+	var out: Array = []
+	for id: String in all:
+		if out.size() < 3 and out.all(func(other: String) -> bool: return Content.root_of(other) != Content.root_of(id)):
+			out.append(id)
+	return out
 
 
 # --- Helpers ---------------------------------------------------------------------------

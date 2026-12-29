@@ -143,7 +143,6 @@ static func player_entry(state: Dictionary) -> Dictionary:
 		"offer_stats": state.get("offer_stats", []).duplicate(),
 		"offer_rarities": state.get("offer_rarities", []).duplicate(), "owed": state.get("owed", {}).duplicate(),
 		"owed_stage": state.get("owed_stage", 0), "star_offer": state.get("star_offer", []).duplicate(),
-		"star_change": state.get("star_change", []).duplicate(),
 		"planet_levels": state.get("planet_levels", 0), "planet_stage": state.get("planet_stage", 0),
 		"bought": state.get("bought", {}).duplicate()}
 

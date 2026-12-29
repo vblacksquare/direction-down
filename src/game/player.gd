@@ -89,10 +89,8 @@ var last_raised: Dictionary = {}
 ## Server: {item id: copies} a boss has left that are not handed out yet (Variations), and the stage they were earned on.
 var owed: Dictionary = {}
 var owed_stage := 0
-## The abilities a shard of a dead star offers to change, on the server and for the owner.
+## The variations of his abilities a shard of a dead star offers, on the server and for the owner.
 var star_offer: Array[String] = []
-## What a shard has made of the one he gave it, until he takes it or leaves it: [the item he has, the variation], or [].
-var star_change: Array[String] = []
 ## The inborn items that are another variation now: root id -> the id he has. Kept by recompute_stats.
 var _varied: Dictionary = {}
 ## Server: the levels gained and not yet used, the items the next of them is chosen from ([] for none), and that offer's
@@ -490,7 +488,7 @@ func save_state() -> Dictionary:
 		"packs_off": packs_off.duplicate(), "picked": picked, "peer": peer_id,
 		"hero_level": hero_level, "xp": xp, "choices": choices, "offer": offer.duplicate(), "put_aside": put_aside.duplicate(),
 		"raised": raised.duplicate(true), "offer_stats": offer_stats.duplicate(), "offer_rarities": offer_rarities.duplicate(),
-		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(), "star_change": star_change.duplicate(),
+		"owed": owed.duplicate(), "owed_stage": owed_stage, "star_offer": star_offer.duplicate(),
 		"planet_levels": planet_levels, "planet_stage": planet_stage, "bought": bought.duplicate(),
 		"looks": world.looks_of({"kind": "player", "id": peer_id})}
 
@@ -517,7 +515,6 @@ func restore_state(state: Dictionary) -> void:
 	owed = state.get("owed", {}).duplicate()
 	owed_stage = int(state.get("owed_stage", 0))
 	star_offer.assign(state.get("star_offer", []))
-	star_change.assign(state.get("star_change", []))
 	alive = state.alive
 	waiting = state.waiting
 	hp = minf(state.hp, stats["max_health"])

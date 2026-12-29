@@ -736,7 +736,7 @@ func _bottom_gap(vitals: Control) -> Vector2:
 
 ## The room over the bottom corners: x from, y to. All of it but where the cards of a new level stand.
 func _clear_of_cards() -> Vector2:
-	return Vector2(8.0, _level_cards.position.x - 8.0 if _level_cards.visible else _root.size.x - 8.0)
+	return Vector2(8.0, _level_cards.left() - 8.0 if _level_cards.visible else _root.size.x - 8.0)
 
 
 ## How far off the middle a thing `wide` must stand to be in the gap: no further than it has to.
@@ -1150,7 +1150,7 @@ func _update_sheet(p: Player) -> void:
 	enemy_bars.visible = not sheet
 	# It shows itself every frame, whoever hides it.
 	# Aboard the ship there is no land to show.
-	_minimap.modulate.a = 0.0 if sheet or world.in_flight() else 1.0
+	_minimap.modulate.a = 0.0 if sheet or world.in_flight() or _level_cards.covers(_minimap) else 1.0
 	# Between the panels.
 	_boss_bar.pivot_offset = Vector2(_boss_bar.size.x * 0.5, 0.0)
 	_boss_bar.scale = Vector2.ONE * (BOSS_BAR_SHRUNK if sheet else 1.0)

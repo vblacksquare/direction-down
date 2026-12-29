@@ -2332,12 +2332,12 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 
 A boss (not a mini-boss) is good for one shard of a dead star for every player, the dead and the gone too. It is had
 once the party has left that planet: aboard the ship, on the next planet where there is no ship, at once in a mode
-without a journey. Whoever holds one is offered three of his inborn abilities, passive or ultimate alike, drawn by the
-server (fewer if fewer can change), and gives it one of them; it becomes another working of itself, which one nobody
-knows before, and the cards do not say. The level, the key
-and the place on the bar stay; a second shard makes yet another of it, never the one it was. Every inborn ability of the
-base game has five variations (`mods/core/star_navij.gd`, `star_ruda.gd`, `star_hex.gd`). Since API 1.29 a mod adds its own,
-to the game's abilities as well as to those of its own character:
+without a journey. Whoever holds one is offered three variations, each of another of his inborn abilities, passive or
+ultimate alike, drawn by the server (fewer if fewer can change). The cards say all they do; he takes one, which stands
+in the place of its ability from then on, or none of them, and the shard is spent. The level, the key and the place on
+the bar stay; a second shard may make yet another of the same ability, never the one it was. Every inborn ability of the
+base game has five variations (`mods/core/star_navij.gd`, `star_ruda.gd`, `star_hex.gd`). Since API 1.29 a mod adds its
+own, to the game's abilities as well as to those of its own character:
 
 ```gdscript
 # Laid over what "spear" is: only what is different is said. The texts are ITEM_SPEAR_BOUNCE_NAME and _DESC.
@@ -2362,7 +2362,8 @@ func _use_bounce(world: World, caster: Dictionary, level: int) -> void:
   `mods/core/star_prices.gd`.
 - The original is gone while a variation stands for it: `world.ref_stacks(ref, "spear")` is 0. Code that means the ability
   whatever has become of it asks `world.ref_variation(ref, "spear")`, which gives the id of what he has, or "".
-- A shard shows what it has made (`Player.star_change`) before anything changes: the player takes it or keeps what he has.
+- What a shard offers is in `Player.star_offer`: ids of variations. `world.variations.change(player, id)` takes one of them
+  for the shard. (Up to game 0.7.1 it held abilities, and what became of the chosen one was shown after.)
 - `world.variations.vary(player, item, to)` changes one without a shard (`to` "": any); the hook `ability.vary` picks
   another or holds it back. `Content.variations(id)` lists them.
 - An item with `"reforges": true` is such a shard: whoever gets one, however (`world.give_item` too), is offered three.
@@ -5134,7 +5135,7 @@ during a run unless a handler lowers it.
 | `xp.gain` | `world, player` (body reference), `amount` (mutable), `reason` ("kill", "give" or a mod's own): a hero is about to get experience, his part of a kill already (since API 1.29) |
 | `level.gained` | `world, player` (body reference), `level` (the new one), `gained` (how many at once): a hero has reached a new level (since API 1.29) |
 | `level.offer` | `world, player` (body reference), `level`, `items` (mutable: up to three item ids), `rarities` (mutable, since API 1.32: the rarity of each card in the same order, `white`, `green`, `epic`, `red`, or nothing for a card without one): a new level is about to offer these to choose from; an item of any kind may be put there (since API 1.29) |
-| `ability.vary` | `world, player` (body reference), `item` (the inborn item or the variation he has), `root` (the inborn one), `pool` (the variations it may become) and mutable `to, cancel`: a shard of a dead star is about to make another variation of an ability (since API 1.29) |
+| `ability.vary` | `world, player` (body reference), `item` (the inborn item or the variation he has), `root` (the inborn one), `pool` (the variations it may become) and mutable `to, cancel`: a shard of a dead star is about to offer another variation of an ability, or `variations.vary` to make it one; `cancel` leaves the ability out (since API 1.29) |
 | `gold.share` | `world, amount` (mutable): gold from a kill or an object is about to be shared among the living; `team`: the team that earned it and alone is paid, "" everybody |
 | `entity.spawned` | `world, entity`: an entity (world.entities.spawn) has appeared |
 | `entity.hurt` | `world, entity, attacker, amount, type, tags`: an entity has taken damage |
