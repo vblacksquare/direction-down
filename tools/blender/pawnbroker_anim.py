@@ -26,7 +26,11 @@ WALK_STRIDE = 2.2
 ARRIVAL = 3.4  # the windups of the attacks in mods_src/pawnbroker/boss.gd, and their recoveries
 ARRIVAL_END = 2.2
 LUNGE = 1.3
-LUNGE_END = 0.9
+LUNGE_END = 1.9  # the axe sticks in the ground and she has to tug it out
+SWEEP = 0.9
+SWEEP_END = 1.0
+COLLECT = 1.6
+COLLECT_END = 0.8
 GRAPH = 0.75  # the first line of a graph, and the second that follows it
 GRAPH_END = 0.6
 GRAPH_BACK = 0.55
@@ -365,11 +369,17 @@ def _lunge():
                  axe_edge=(0.0, -0.66, -0.75), elbow_r=0.3, flowers_at=(-2.05, -0.10, 3.55), flowers_dir=(-0.65, -0.35, 0.70),
                  elbow_l=0.4, flare=0.55, hem=0.45, frown=1.0, smile=0.3)
     settle = _pose(land, offset=(0.0, 0.40, -1.10), flare=0.05, hem=-0.1, bend=0.55)
+    # It will not come out: two heaves with her back, the head of the axe staying where it is.
+    heave = _pose(settle, offset=(0.0, 0.15, -0.65), pitch=0.04, bend=0.18, nod=-0.05, turn=0.12, axe_at=(0.66, 1.62, 3.05),
+                  axe_dir=(-0.10, 0.62, -0.78), flare=0.12, frown=1.0, smile=0.0)
+    slip = _pose(settle, bend=0.60, offset=(0.0, 0.45, -1.15), flare=-0.04, smile=0.0)
+    harder = _pose(heave, offset=(0.0, -0.05, -0.50), bend=0.05, nod=-0.14, axe_at=(0.72, 1.48, 3.30), flare=0.2, hem=0.2)
     up = _pose(None, offset=(0.0, 0.1, -0.3), bend=0.2, axe_at=(1.55, 1.05, 3.45), smile=0.8, foot_r=(0.12, 0.0, 0.0),
                foot_l=(-0.1, 0.3, 0.0))
     return _keys([(0.0, _rest(), None), (0.55, crouch, "smooth"), (LUNGE - 0.32, lower, "smooth"), (LUNGE - 0.14, spring, "in"),
                   (LUNGE - 0.02, high, "out"), (LUNGE + 0.11, land, "snap"), (LUNGE + 0.40, settle, "out"),
-                  (LUNGE + 0.68, up, "smooth"), (LUNGE + LUNGE_END, _rest(), "smooth")])
+                  (LUNGE + 0.80, heave, "smooth"), (LUNGE + 0.95, slip, "snap"), (LUNGE + 1.35, harder, "smooth"),
+                  (LUNGE + 1.60, up, "out"), (LUNGE + LUNGE_END, _rest(), "smooth")])
 
 
 CLEAR = dict(flowers_at=(-1.95, -0.10, 5.10), flowers_dir=(-0.65, -0.20, 0.75), elbow_l=0.35)
@@ -457,6 +467,36 @@ def _audit_loop(t):
 def _audit_end():
     reckoned = _pose(_counting(), bend=0.2, nod=0.05, smile=0.2, frown=0.3, flowers_at=(-1.10, 1.25, 4.5))
     return _keys([(0.0, _counting(), None), (0.45, reckoned, "smooth"), (AUDIT_END, _rest(), "smooth")])
+
+
+def _sweep():
+    """The axe taken far back to her right, long enough to be seen, and swung flat through everything before her."""
+    stance = dict(foot_r=(0.34, -0.40, 0.0), foot_l=(-0.30, 0.50, 0.0), toe_r=0.2)
+    drawn = _pose(None, offset=(0.12, -0.20, -0.40), twist=-0.22, turn=-0.70, bend=0.16, nod=-0.12, look=0.45, frown=0.7, smile=0.4,
+                  axe_at=(1.90, -0.30, 4.30), axe_dir=(0.75, -0.65, 0.10), axe_edge=(0.65, 0.75, 0.0), elbow_r=0.45,
+                  sway=(0.12, 0.0, 0.0), hem=0.10, **stance, **CLEAR)
+    further = _pose(drawn, turn=-0.82, offset=(0.14, -0.24, -0.50), axe_at=(1.95, -0.45, 4.40))
+    through = _pose(drawn, offset=(0.0, 0.30, -0.55), twist=0.0, turn=0.15, bend=0.40, look=0.0, nod=-0.30,
+                    axe_at=(0.70, 1.75, 3.60), axe_dir=(-0.05, 0.98, -0.20), axe_edge=(-1.0, 0.0, 0.0), flare=0.40, hem=0.45,
+                    frown=1.0, sway=(0.0, 0.0, 0.0))
+    ended = _pose(through, offset=(-0.12, 0.15, -0.40), twist=0.24, turn=0.75, bend=0.28, look=-0.50, nod=-0.12,
+                  axe_at=(-0.55, 1.35, 3.90), axe_dir=(-0.90, 0.35, -0.10), axe_edge=(-0.35, -0.90, 0.0), flare=0.15,
+                  sway=(-0.15, 0.0, 0.0))
+    return _keys([(0.0, _rest(), None), (0.45, drawn, "smooth"), (SWEEP - 0.13, further, "smooth"), (SWEEP, through, "in"),
+                  (SWEEP + 0.12, ended, "out"), (SWEEP + 0.45, ended, "line"), (SWEEP + SWEEP_END, _rest(), "smooth")])
+
+
+def _collect():
+    """She holds the flowers out to what lies on the ground, the axe up, and then takes it all back at once: the rap, and
+    the hand to her breast."""
+    raised, struck = _raps()
+    reach = dict(flowers_at=(-1.70, 1.60, 4.20), flowers_dir=(-0.35, 0.60, 0.70), elbow_l=0.1)
+    out = _pose(raised, bend=0.30, nod=-0.20, turn=0.10, smile=0.9, frown=0.0, offset=(0.0, 0.15, -0.20), flare=0.15, **reach)
+    far = _pose(out, bend=0.36, offset=(0.0, 0.22, -0.28), flare=0.30, hem=0.20, smile=0.2, frown=0.6)
+    taken = _pose(struck, bend=0.05, nod=0.0, turn=-0.08, flowers_at=(-0.60, 0.90, 5.00), flowers_dir=(0.05, 0.10, 1.0),
+                  elbow_l=-0.3, flare=0.50, hem=0.40, smile=1.0, frown=0.3)
+    return _keys([(0.0, _rest(), None), (0.55, out, "smooth"), (COLLECT - 0.20, far, "smooth"), (COLLECT, taken, "snap"),
+                  (COLLECT + 0.35, taken, "line"), (COLLECT + COLLECT_END, _rest(), "smooth")])
 
 
 def _raps():
@@ -565,6 +605,8 @@ def _clips():
         ("walk@2", WALK_TIME, _walking(grim, False), True, pace, 24, None),
         ("arrival", ARRIVAL + ARRIVAL_END, _arrival(), False, 0.0, 24, ARRIVAL),
         ("lunge", LUNGE + LUNGE_END, _lunge(), False, 0.0, 30, LUNGE),
+        ("sweep", SWEEP + SWEEP_END, _sweep(), False, 0.0, 30, SWEEP),
+        ("collect", COLLECT + COLLECT_END, _collect(), False, 0.0, 24, COLLECT),
         ("graph", GRAPH + GRAPH_END, _graph(), False, 0.0, 30, GRAPH),
         ("graph_back", GRAPH_BACK + GRAPH_BACK_END, _graph_back(), False, 0.0, 30, GRAPH_BACK),
         ("coins", COINS, _coins(), False, 0.0, 30, COINS),
