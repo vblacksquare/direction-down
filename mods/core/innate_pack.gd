@@ -145,8 +145,16 @@ static func predict_dash_haste(motor: Dictionary, id: String, level: int) -> voi
 	var stacks := roundi(def.at("dash_speed", Abilities.predicted_level(id, "dash_speed", level), 0.0) / DASH_HASTE_STEP)
 	if stacks <= 0:
 		return
-	var more := stacks * DASH_HASTE_STEP / 100.0
-	var now := float(motor["slow_mult"]) if float(motor["slow_time"]) > 0.0 else 1.0
-	# What slows him is still on him; a run as fast as this one is only drawn out.
-	motor["slow_mult"] = now + more if now < 1.0 else maxf(now, 1.0 + more)
-	motor["slow_time"] = DASH_SPEED_TIME
+	# As the server sums it (Player._sync_motor_effects): what is on him stays, a strafe only fills its own stacks up.
+	var move := stacks * DASH_HASTE_STEP
+	var time := DASH_SPEED_TIME
+	var held: Dictionary = Abilities.predicting.effects if Abilities.predicting else {}
+	for e: int in held:
+		var effect := Effects.defs()[e]
+		if effect.id == "dash_haste":
+			move += maxi(int(held[e][1]) - stacks, 0) * DASH_HASTE_STEP
+		elif effect.move_speed_pct != 0.0:
+			move += effect.move_speed_pct * int(held[e][1])
+			time = minf(time, held[e][0])
+	motor["slow_mult"] = clampf(1.0 + move / 100.0, 0.1, 3.0)
+	motor["slow_time"] = time

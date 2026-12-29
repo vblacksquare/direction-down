@@ -110,6 +110,13 @@ func _check_uneven_ticks(extra: Dictionary = {}) -> void:
 
 ## The faster run a level of the strafe brings is known to the client at once, not when the server has told it.
 func _check_dash_speed() -> void:
+	# Effects already on him: id -> stacks; and the pace they leave after the strafe.
+	for case: Array in [[{}, 1.35], [{"haste": 1}, 0.0], [{"dash_haste": 3}, 0.0], [{"slow": 1}, 0.0],
+			[{"dash_haste": 2, "slow": 1}, 1.15], [{"dash_haste": 2, "slow": 3}, 0.75]]:
+		_check_dash_speed_with(case[0], case[1])
+
+
+func _check_dash_speed_with(on_him: Dictionary, pace: float) -> void:
 	var at := Vector3(10.0, 0.0, 10.0)
 	at.y = _world.level.height_at(at.x, at.z) + 0.1
 	var server := _player(1, at)
@@ -118,15 +125,19 @@ func _check_dash_speed() -> void:
 		p.items["test_dash_charge"] = 2
 		p.raised = {"test_dash_charge": {"dash_speed": 2}}
 		p.recompute_stats()
-	var frames: Array = []
-	for seq in range(1, 91):
-		frames.append([seq, 0.0, -1.0, 0.0, 0.0, NetConst.BTN_SPRINT, [Abilities.index_of("dash")] if seq == 5 else [], 0])
-	for f: Array in frames:
+		for id: String in on_him:
+			p.effects[Effects.index_of(id)] = [1.5, on_him[id], 0.0, 0]
+		p._sync_motor_effects()
+	# Nobody tells the client here that an effect is over, so only the strafe alone is followed for longer.
+	for seq in range(1, 91 if on_him.is_empty() else 6):
+		var f := [seq, 0.0, -1.0, 0.0, 0.0, NetConst.BTN_SPRINT, [Abilities.index_of("dash")] if seq == 5 else [], 0]
 		server.receive_input([f])
 		server.server_tick(NetConst.PHYS_DT)
 		client._predict(f, NetConst.PHYS_DT)
-	_check("the strafe's level makes the run faster", server.motor["slow_mult"], 1.35, 0.0001)
-	_check("... for the client too", client.motor["slow_mult"], server.motor["slow_mult"], 0.0001)
+	if pace > 0.0:
+		_check("the strafe's level makes the run faster", server.motor["slow_mult"], pace, 0.0001)
+	_check("a strafe with %s on him: the client foresees the pace" % on_him, client.motor["slow_mult"], server.motor["slow_mult"], 0.0001)
+	_check("... and how long it lasts", client.motor["slow_time"], server.motor["slow_time"], 0.1)
 	_check("... and both are at the same place", client.position.distance_to(server.position), 0.0, 0.02)
 	_clear()
 
