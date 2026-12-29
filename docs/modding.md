@@ -3294,7 +3294,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 **Held keys and a gauge** (since API 1.16). `"tick": func(motor, frame, held, delta, player)` runs every frame on the
 server and the owning client for every ability a player has, with whether its key is down: charging, channelling,
 overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
-the ability's slot.
+the ability's slot. `"tally": func(player) -> Array` (since API 1.33) is what the ability has brought its owner by now, a
+line each (`{text, color}`) over its slot and in its tip: the duels Toll has won, the health a skill has saved up.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
 before any item (since API 1.16). For a character the number stands instead of the stat's default; for an enemy it is

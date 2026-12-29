@@ -1432,7 +1432,13 @@ func _refresh_abilities(p: Player) -> void:
 		else:
 			_abilities.add_child(slot)
 		_slots[id] = slot
-		_tips[slot] = func() -> Dictionary: return HoverTip.of_ability(def, p.items, p.stats, p.raised, p.character)
+		_tips[slot] = func() -> Dictionary:
+			var tip := HoverTip.of_ability(def, p.items, p.stats, p.raised, p.character)
+			var lines: PackedStringArray = tip.stats
+			for line: Dictionary in def.tallied(p):
+				lines.append(str(line.get("text", "")))
+			tip.stats = lines
+			return tip
 	_movement.visible = has_movement
 	for c: Node in kept:
 		_abilities.move_child(c, -1)

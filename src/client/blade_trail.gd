@@ -12,6 +12,8 @@ const SHADER := preload("res://src/client/blade_trail.gdshader")
 ## Oldest first: [base, point, age], in world space.
 var _samples: Array[Array] = []
 var _last_clock := -1.0
+## Seconds a sample of this one lives; a heavy blade may leave its light for longer.
+var life := LIFE
 var _cut := true
 
 
@@ -48,7 +50,7 @@ func fade(delta: float) -> void:
 		return
 	for s in _samples:
 		s[2] += delta
-	while not _samples.is_empty() and _samples[0][2] >= LIFE:
+	while not _samples.is_empty() and _samples[0][2] >= life:
 		_samples.pop_front()
 	_draw()
 
@@ -74,7 +76,7 @@ func _draw() -> void:
 		var after: Array = _samples[mini(i + 2, n - 1)]
 		for k in SMOOTH + (1 if i == n - 2 else 0):
 			var u := float(k) / SMOOTH
-			var left := 1.0 - lerpf(a[2], b[2], u) / LIFE  # 1 new, 0 gone
+			var left := 1.0 - lerpf(a[2], b[2], u) / life  # 1 new, 0 gone
 			for side in 2:
 				im.surface_set_uv(Vector2(clampf(left, 0.0, 1.0), side))
 				im.surface_add_vertex((a[side] as Vector3).cubic_interpolate(b[side], before[side], after[side], u))

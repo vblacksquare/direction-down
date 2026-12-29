@@ -74,6 +74,9 @@ var tick := Callable()
 ## Client: func(player: Player) -> {"value": 0 to 1, "color": Color, "text": String}: what its HUD slot shows filled
 ## along the bottom, like the draw of a bow or the heat of a beam; {} for nothing.
 var gauge := Callable()
+## Client: func(player: Player) -> Array of {"text": String, "color": Color}: what the ability has brought its owner by now
+## (health, damage), a line each over its HUD slot and in its tip; [] for nothing yet.
+var tally := Callable()
 ## func(world: World, caster: Dictionary, stacks: int). Server only: damage, effects, spawns.
 var use := Callable()
 ## func(player: Player). Clients only, looks only: animation, sound, effects. Runs on the owning client the
@@ -136,6 +139,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	predict = d.get("predict", predict)
 	tick = d.get("tick", Callable())
 	gauge = d.get("gauge", Callable())
+	tally = d.get("tally", Callable())
 	use = d.get("use", use)
 	play = d.get("play", play)
 	sound = FormerIds.today(str(d.get("sound", sound)))
@@ -154,6 +158,12 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 			use = func(world: World, caster: Dictionary, stacks: int) -> void: Weapons.use(world, caster, Content.abilities[own], stacks)
 		if not play.is_valid():
 			play = func(p: Player) -> void: WeaponFx.play(p, Content.abilities[own])
+
+
+## The lines of `tally` for this player.
+func tallied(player: Player) -> Array:
+	var found: Variant = tally.call(player) if tally.is_valid() and is_instance_valid(player) else []
+	return found if found is Array else []
 
 
 ## What one blow of it can deal before the hero's bonuses, as its tip lists them: its weapon's damage (of one pellet, of
