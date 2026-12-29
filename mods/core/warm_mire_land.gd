@@ -66,6 +66,8 @@ const BROW := 1.2
 ## upper side of a bank.
 const ROOTED: Array[String] = ["wm_snags_", "wm_drowned_", "wm_stumps_", "wm_stones_", "wm_posts_", "wm_scene_snag_",
 	"wm_log_", "wm_roots_", "wm_land_bank_", "wm_snag_great_"]
+## Of a rooted thing this much stands out of the ground at least, metres.
+const SHOWS := 0.5
 ## Pieces farther apart than this cannot need levels in step: the highest rise is less than BANK times it.
 const BANK_REACH := 40.0
 
@@ -688,7 +690,21 @@ static func _root_at(layout: LevelGenerator.Layout, pl: Dictionary, turned: Arra
 	for p in at:
 		low = minf(low, layout.terrain_at(pl.center.x + p.x, pl.center.z + p.y))
 	# Over water it keeps the water's own level, as it was made to.
-	return maxf(low, 0.0)
+	low = maxf(low, 0.0)
+	# A hollow beside it must not take it wholly under the rise it stands on: up again until something of it shows, as
+	# far as every footing still reaches down into the ground.
+	# Not a fallen log: its ends reach far past its boxes and would be left in the air.
+	if String(pl.id).begins_with("wm_log_"):
+		return low
+	var shows := INF
+	var reaches := INF
+	for b: Array in turned:
+		var ground := layout.terrain_at(pl.center.x + float(b[0]), pl.center.z + float(b[2]))
+		shows = minf(shows, ground + SHOWS - float(b[1]) - float(b[4]) * 0.5)
+		if float(b[1]) - float(b[4]) * 0.5 <= 0.5:
+			reaches = minf(reaches, ground - float(b[1]) + float(b[4]) * 0.5)
+	# (Less a little: a model's parts are not all under its boxes.)
+	return maxf(low, minf(shows, reaches - 0.4))
 
 
 ## Lifts every piece onto the rises, lets the small solid ones sink where water lies under them, and lists the props
