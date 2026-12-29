@@ -1141,88 +1141,6 @@ def prop_track(seed, long=8.0):
     return m
 
 
-def prop_round(seed):
-    """The old mooring round the party comes down on: small dressed stones laid flush, a hub, three rings and the
-    spokes between, some of them gone under the salt. A flat model of its own: the ground climbs over what the
-    pieces hold this low, and nothing would be seen. A stone is a flat face, speckled, and a narrow dark side all
-    round, which is what makes it a stone and not a stain."""
-    m = lb.Mesh()
-    rng = np.random.RandomState(seed)
-
-    def colour(k):
-        return (k, k * 0.93, k * 0.86)
-
-    def stone(point, tone, nu, nv):
-        """`point(u, v)` -> (x, z) over the stone, u and v from 0 to 1."""
-        top = 0.045
-        jitter = [(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)) for _ in range((nu + 1) * (nv + 1))]
-
-        def at(i, j):
-            x, z = point(i / nu, j / nv)
-            if i in (0, nu) or j in (0, nv):
-                dx, dz = jitter[j * (nu + 1) + i]
-                # The corners are knocked off.
-                if i in (0, nu) and j in (0, nv):
-                    cx, cz = point(0.5, 0.5)
-                    x, z = x + (cx - x) * 0.16, z + (cz - z) * 0.16
-                x, z = x + dx, z + dz
-            return (x, z)
-
-        def face(corners, k):
-            ids = [m.vert((x, y, z), colour(k)) for x, y, z in corners]
-            cx = sum(c[0] for c in corners) / 4
-            cz = sum(c[2] for c in corners) / 4
-            m.quad(*ids, "scatter", 1.0, (cx, -1.0, cz))
-
-        # Each cell has corners of its own: one tone to a cell, a grain and no smooth shading from one to the next.
-        for j in range(nv):
-            for i in range(nu):
-                four = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
-                face([(x, top, z) for x, z in four], tone * rng.uniform(0.93, 1.07))
-        rim = [at(i, 0) for i in range(nu)] + [at(nu, j) for j in range(nv)]
-        rim += [at(i, nv) for i in range(nu, 0, -1)] + [at(0, j) for j in range(nv, 0, -1)]
-        cx, cz = point(0.5, 0.5)
-        for n, a in enumerate(rim):
-            b = rim[(n + 1) % len(rim)]
-            reach = 0.07
-            out = [(p[0] + (p[0] - cx) / max(math.hypot(p[0] - cx, p[1] - cz), 0.01) * reach,
-                    p[1] + (p[1] - cz) / max(math.hypot(p[0] - cx, p[1] - cz), 0.01) * reach) for p in (a, b)]
-            face([(a[0], top, a[1]), (b[0], top, b[1]), (out[1][0], 0.004, out[1][1]), (out[0][0], 0.004, out[0][1])],
-                 tone * 0.55)
-
-    def sector(inner, outer, a0, a1):
-        def point(u, v):
-            r, a = inner + (outer - inner) * v, a0 + (a1 - a0) * u
-            return (r * math.cos(a), r * math.sin(a))
-        return point
-
-    def cells(long, wide):
-        return max(int(round(long / 0.3)), 2), max(int(round(wide / 0.3)), 2)
-
-    for inner, outer, count, gone in ((0.42, 1.0, 6, 0.0), (2.75, 3.5, 20, 0.08), (7.2, 8.0, 44, 0.14),
-                                      (10.9, 11.8, 58, 0.3)):
-        for i in range(count):
-            gap = (0.07 / outer)
-            a0, a1 = 2 * math.pi * i / count + gap, 2 * math.pi * (i + 1) / count - gap
-            if rng.uniform() < gone:
-                continue
-            ragged = rng.uniform(-0.08, 0.08)
-            stone(sector(inner, outer + ragged, a0, a1), rng.uniform(0.3, 0.4),
-                  *cells((a1 - a0) * outer, outer - inner))
-    for n in range(12):
-        a = 2 * math.pi * n / 12
-        for r0, r1, gone in ((3.85, 4.9, 0.05), (5.05, 5.9, 0.15), (6.05, 6.9, 0.2), (8.35, 9.3, 0.25), (9.45, 10.5, 0.4)):
-            if rng.uniform() < gone:
-                continue
-
-            def point(u, v, r0=r0, r1=r1, a=a):
-                r, off = r0 + (r1 - r0) * u, (v - 0.5) * 0.42
-                return (r * math.cos(a) - off * math.sin(a), r * math.sin(a) + off * math.cos(a))
-
-            stone(point, rng.uniform(0.3, 0.4), *cells(r1 - r0, 0.42))
-    return m
-
-
 def prop_channel(seed, lumps):
     """Two metres of the channel the ancients cut from a plate to their work, along z: a row of dressed stones on each
     side of a dark bed (the game lays its light in it), with `lumps` of salt grown across."""
@@ -1271,7 +1189,7 @@ PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate)
          ("ridge_a", lambda: prop_ridge(911)), ("ridge_b", lambda: prop_ridge(912)), ("ridge_c", lambda: prop_ridge(913)),
          ("track_a", lambda: prop_track(921)), ("track_b", lambda: prop_track(922)),
          ("channel_a", lambda: prop_channel(931, 0)), ("channel_b", lambda: prop_channel(932, 0)),
-         ("channel_c", lambda: prop_channel(933, 2)), ("round", lambda: prop_round(941))]
+         ("channel_c", lambda: prop_channel(933, 2))]
 
 
 def export_props(out_dir):

@@ -81,8 +81,11 @@ const AIR := {
 	"bare_growth": 0.72,
 	"cloud_depth": 0.0,
 	"clump_depth": 0.0,
-	# Nothing of the ancients' paving lies on the floor of a sea: only their roads, two ruts in the crust.
-	"paving_reach": 0.01,
+	# The ancients' own paving lies worn round the landing and their places, pale with the salt over it.
+	"paving_reach": 90.0,
+	"paving_dust": 0.3,
+	"paving_grey": 0.7,
+	"paving_stone": Color(0.82, 0.86, 0.9),
 }
 
 ## Who lives here: what runs in the open and what strikes from far off.

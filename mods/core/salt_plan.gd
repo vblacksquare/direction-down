@@ -631,8 +631,6 @@ class _Plan:
 		var half := layout.outer_half()
 		layout.tones.resize(n * n)
 		layout.tones.fill(0.0)
-		# The old mooring round under the party's feet.
-		_model("round", Vector2.ZERO, Vector2(1.0, 0.0), 0.0)
 		_carve_river(run_seed)
 		_pressure_patches(run_seed)
 		for road: PackedVector2Array in roads:
