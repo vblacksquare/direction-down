@@ -149,8 +149,10 @@ static func predict_dash_haste(motor: Dictionary, id: String, level: int) -> voi
 	var move := stacks * DASH_HASTE_STEP
 	var time := DASH_SPEED_TIME
 	var held: Dictionary = Abilities.predicting.effects if Abilities.predicting else {}
-	for e: int in held:
-		var effect := Effects.defs()[e]
+	for effect: EffectDef in Content.effects.values():
+		var e := Effects.index_of(effect.id)
+		if not held.has(e):
+			continue
 		if effect.id == "dash_haste":
 			move += maxi(int(held[e][1]) - stacks, 0) * DASH_HASTE_STEP
 		elif effect.move_speed_pct != 0.0:
