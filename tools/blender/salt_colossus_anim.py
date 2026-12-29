@@ -6,7 +6,7 @@ on a chain of links, which are folded away inside its collar until then.
 Blender space: front +Y, up +Z, the creature's right is +X.
 
 The clips of its blows are named after the "anim" of the attack definitions (mods/core/salt_colossus.gd), their windup
-matching the attack's, with a socket where it strikes. "idle@3" and "walk@3" are how it bears itself once its right
+matching the attack's, with a socket where it strikes. "idle@2" and "walk@2" are how it bears itself once its right
 arm has come off the ring (the enemy's `bearings`).
 """
 
@@ -29,10 +29,19 @@ WALK_STRIDE = WALK_SPEED * WALK_DUTY * WALK_TIME
 # The windups and recoveries of the attacks in mods/core/salt_colossus.gd.
 ARRIVAL, ARRIVAL_END = 3.6, 1.0
 STAB, STAB_END = 1.1, 0.8
-ROLL, ROLL_END = 1.5, 1.0
+ROLL, ROLL_END = 1.5, 2.4
+CAUGHT = ROLL + 1.85  # the rolled ring is back and on its shoulder (the game's bow reaches it then)
 BRINE, BRINE_END = 1.4, 0.8
 VOLLEY, VOLLEY_LOOP, VOLLEY_END = 1.4, 2.0, 0.7
-SWING, SWING_END = 1.7, 1.1
+SWING, SWING_END = 1.7, 1.5
+SLUICE, SLUICE_END = 3.0, 2.5
+# The strides it takes while it throws (STRIDES in the game): the seconds into the throw each blade lands, right, left,
+# right; how long a step is in the air; how far the game carries the body with each (7.5 m), in model units; and how far
+# behind a blade is left before it is dragged.
+LANDS = (VOLLEY, 2.25, 3.1)
+IN_AIR = 0.6
+PACE = 5.0
+DRAG = 3.4
 ROAR = 2.2
 DEATH_TIME = 4.6
 FIFTH = math.tau / 5.0  # a ring has five knobs: turned this far it looks the same
@@ -247,10 +256,17 @@ def _roll():
                   out_l=0.35, spin_r=FIFTH * 14, h_yaw=-0.25, foot_r=(0.15, 0.9, 0.0))
     gone = _pose(throw, size_r=0.02, loose_r=0.7, arm_r=0.6, fore_r=0.1, c_pitch=-0.34)
     hanging = _pose(off=(0.0, 0.2, -0.45), c_pitch=-0.12, loose_r=1.0, size_r=0.02, spin_r=FIFTH * 14, out_r=0.15)
+    # Short of a shoulder it waits for the ring, stoops to take it, and reels as it slams home.
+    waiting = _pose(hanging, off=(0.15, -0.1, -0.8), c_yaw=0.18, c_pitch=-0.06, h_pitch=-0.25, out_l=0.5, arm_l=0.4,
+                    foot_r=(0.3, 0.5, 0.0), foot_l=(-0.3, -0.5, 0.0))
+    stoop = _pose(waiting, off=(0.1, 0.4, -1.5), c_yaw=0.3, c_pitch=-0.34, arm_r=0.7)
+    caught = _pose(off=(-0.1, -0.5, -0.9), c_yaw=-0.3, c_pitch=0.2, loose_r=0.35, size_r=1.2, spin_r=FIFTH * 19,
+                   out_r=0.4, out_l=0.3, h_pitch=0.2, foot_r=(0.3, 0.5, 0.0), foot_l=(-0.3, -0.5, 0.0))
     return _keys([(0.0, _rest(), None), (0.65, back, "smooth"), (ROLL - 0.16, held, "in"), (ROLL, throw, "snap"),
-                  (ROLL + 0.1, gone, "out"), (ROLL + 0.45, hanging, "smooth"),
-                  (ROLL + 0.85, _pose(spin_r=FIFTH * 16, loose_r=0.25), "smooth"),
-                  (ROLL + ROLL_END, _pose(spin_r=FIFTH * 15), "smooth")])
+                  (ROLL + 0.1, gone, "out"), (ROLL + 0.45, hanging, "smooth"), (CAUGHT - 0.6, waiting, "smooth"),
+                  (CAUGHT - 0.08, stoop, "smooth"), (CAUGHT, caught, "snap"),
+                  (CAUGHT + 0.15, _pose(caught, c_pitch=0.3, off=(-0.1, -0.7, -0.8), size_r=1.0), "out"),
+                  (ROLL + ROLL_END, _pose(spin_r=FIFTH * 20), "smooth")])
 
 
 def _sunk():
@@ -291,29 +307,125 @@ def _aiming():
                  foot_l=(-0.35, 0.0, 0.0))
 
 
+def _strides(t):
+    """Where the blades stand, against the body the game carries forward, t seconds into the throw."""
+    world, up = {"r": 0.0, "l": 0.0}, {"r": 0.0, "l": 0.0}
+    gone = 0.0
+    for k, land in enumerate(LANDS):
+        share = min(max((t - land + IN_AIR) / IN_AIR, 0.0), 1.0)
+        if share <= 0.0:
+            break
+        side, other = ("r", "l") if k % 2 == 0 else ("l", "r")
+        gone = PACE * (k + _smooth(share))
+        # Each step goes two paces, the last brings the blade under the body.
+        goal = PACE * (k + 1) + (2.0 if k < len(LANDS) - 1 else 0.0)
+        world[side] += (goal - world[side]) * _smooth(share)
+        world[other] = max(world[other], gone - DRAG)
+        up[side] = 2.6 * math.sin(math.pi * share) ** 0.8 if share < 1.0 else 0.0
+    return Vector((0.0, world["r"] - gone, up["r"])), Vector((0.0, world["l"] - gone, up["l"]))
+
+
+def _landing(t):
+    """The jolt of a blade coming down, 0..1."""
+    return max([max(0.0, 1.0 - (t - land) / 0.22) for land in LANDS if t >= land] or [0.0])
+
+
+def _striding(pose, t):
+    """`pose` with the legs of the strides, the hips sunk between blades set far apart."""
+    pose["foot_r"], pose["foot_l"] = _strides(t)
+    started = min(max((t - LANDS[0] + IN_AIR) / IN_AIR, 0.0), 1.0)
+    swaying = 0.3 * (1.0 if pose["foot_l"].z > 0.0 else -1.0 if pose["foot_r"].z > 0.0 else 0.0)
+    pose["off"] = pose["off"] + Vector((swaying * started, 0.0, -0.45 * started - 0.4 * _landing(t)))
+    return pose
+
+
+def _throwing():
+    """The arms spread and the rings turned up, on the move: less arched than a throw stood still."""
+    return _pose(_aiming(), off=(0.0, -0.1, -0.7), c_pitch=0.16, h_pitch=0.12, foot_r=(0.0, 0.0, 0.0),
+                 foot_l=(0.0, 0.0, 0.0))
+
+
 def _volley():
     gathered = _pose(off=(0.0, 0.1, -0.9), c_pitch=-0.3, h_pitch=-0.2, arm_r=1.0, arm_l=1.0, out_r=-0.12, out_l=-0.12,
                      fore_r=0.7, fore_l=0.7, spin_r=FIFTH * 2, spin_l=-FIFTH * 2)
-    return _keys([(0.0, _rest(), None), (0.7, gathered, "smooth"), (VOLLEY - 0.14, _pose(gathered, c_pitch=-0.36,
-                  spin_r=FIFTH * 5, spin_l=-FIFTH * 5), "smooth"), (VOLLEY, _aiming(), "snap")])
+    keys = _keys([(0.0, _rest(), None), (0.7, gathered, "smooth"), (VOLLEY - 0.14, _pose(gathered, c_pitch=-0.36,
+                  spin_r=FIFTH * 5, spin_l=-FIFTH * 5), "smooth"), (VOLLEY, _throwing(), "snap")])
+    return lambda t: _striding(keys(t), t)
 
 
 def _volley_loop(t):
-    """Three throws from the rings, each a kick backwards."""
+    """Three throws from the rings, each a kick backwards, as it strides on."""
     kick = max(0.0, 1.0 - ((t % (VOLLEY_LOOP / 3.0)) / 0.3))
-    pose = _aiming()
+    pose = _throwing()
     pose["c_pitch"] += 0.12 * kick
     pose["off"] = pose["off"] + Vector((0.0, -0.18 * kick, 0.06 * kick))
     pose["out_r"] += 0.14 * kick
     pose["out_l"] += 0.14 * kick
     pose["spin_r"] += FIFTH * 6 * t
     pose["spin_l"] -= FIFTH * 6 * t
-    return pose
+    return _striding(pose, VOLLEY + t)
 
 
 def _volley_end():
+    """The blade left behind is drawn up beside the other."""
     turned = FIFTH * (6 + 6 * VOLLEY_LOOP)
-    return _keys([(0.0, _aiming(), None), (VOLLEY_END, _pose(spin_r=turned, spin_l=-turned), "smooth")])
+    last = _volley_loop(VOLLEY_LOOP)
+    keys = _keys([(0.0, last, None), (VOLLEY_END, _pose(spin_r=turned, spin_l=-turned), "smooth")])
+
+    def drawn(t):
+        pose = keys(t)
+        pose["foot_l"] = pose["foot_l"] + Vector((0.0, 0.0, 1.4 * math.sin(math.pi * min(t / VOLLEY_END, 1.0))))
+        return pose
+
+    return drawn
+
+
+def _open():
+    """The sluice opened: its right arm off the ring and hanging, the blades braced wide, the empty ring swollen and
+    thrust forward."""
+    return _pose(off=(0.0, 0.5, -1.5), c_yaw=0.26, c_pitch=-0.16, m_pitch=-0.05, h_pitch=0.05, h_yaw=0.12,
+                 loose_r=1.7, out_r=0.22, arm_r=-0.35, arm_l=-0.55, out_l=0.85, fore_l=0.5, size_r=1.35,
+                 foot_r=(1.0, 1.1, 0.0), foot_l=(-0.9, -1.7, 0.0))
+
+
+def _sluice():
+    """The arm comes off the right ring, the whole body leans back against what is coming, and throws itself over it."""
+    dropped = _pose(off=(0.0, -0.1, -0.7), loose_r=1.6, out_r=0.2, c_roll=0.1, h_pitch=-0.3, h_yaw=0.45,
+                    spin_r=FIFTH * 3, foot_r=(0.9, 0.6, 0.0), foot_l=(-0.8, -0.9, 0.0))
+    reared = _pose(_open(), off=(0.0, -0.8, -0.9), c_yaw=-0.2, c_pitch=0.34, m_pitch=0.1, h_pitch=0.4, h_yaw=0.0,
+                   size_r=1.15, spin_r=FIFTH * 11, arm_l=0.8, out_l=1.05)
+    strained = _pose(reared, c_pitch=0.42, off=(0.0, -0.95, -1.0), size_r=1.3, spin_r=FIFTH * 20)
+    clip = _keys([(0.0, _rest(), None), (0.6, dropped, "in"), (1.6, reared, "smooth"), (SLUICE - 0.2, strained, "line"),
+                  (SLUICE, _pose(_open(), spin_r=FIFTH * 25), "snap")])
+
+    def shaking(t):
+        pose = clip(t)
+        hard = min(max((t - 1.2) / 1.6, 0.0), 1.0) * (1.0 if t < SLUICE - 0.1 else 0.0)
+        pose["off"] = pose["off"] + Vector((0.07 * math.sin(t * 41.0) * hard, 0.0, 0.0))
+        pose["c_roll"] += 0.03 * math.sin(t * 33.0) * hard
+        return pose
+
+    return shaking
+
+
+def _sluice_loop(t):
+    w = math.tau * t
+    pose = _open()
+    pose["off"] = pose["off"] + Vector((0.04 * math.sin(3 * w), 0.05 * math.sin(2 * w), 0.04 * math.sin(4 * w)))
+    pose["c_roll"] += 0.02 * math.sin(3 * w)
+    pose["size_r"] += 0.04 * math.sin(2 * w)
+    pose["spin_r"] += FIFTH * 25 + FIFTH * 10 * t
+    return pose
+
+
+def _sluice_end():
+    """Spent: it folds over its knees and heaves, open to a blade, before it takes the arm up again."""
+    spent = _pose(off=(0.0, 0.3, -2.1), c_pitch=-0.5, m_pitch=-0.1, h_pitch=-0.35, loose_r=1.7, out_r=0.3, arm_r=0.3,
+                  arm_l=0.5, out_l=0.2, spin_r=FIFTH * 37, foot_r=(0.8, 0.8, 0.0), foot_l=(-0.8, -1.0, 0.0))
+    heave = _pose(spent, off=(0.0, 0.2, -1.75), c_pitch=-0.38, h_pitch=-0.15)
+    return _keys([(0.0, _sluice_loop(0.0), None), (0.45, spent, "out"), (0.95, heave, "smooth"),
+                  (1.45, spent, "smooth"), (1.9, _pose(off=(0.0, 0.0, -0.6), c_pitch=-0.12, loose_r=0.5,
+                  spin_r=FIFTH * 39), "smooth"), (SLUICE_END, _pose(spin_r=FIFTH * 40), "smooth")])
 
 
 def _swing():
@@ -328,7 +440,8 @@ def _swing():
     home = _pose(yaw=math.tau, spin_r=FIFTH * 15)
     return _keys([(0.0, _rest(), None), (0.55, dropped, "in"), (1.15, back, "smooth"), (SWING - 0.22, _pose(
         back, yaw=-1.3, arm_r=-1.15), "smooth"), (SWING, mid, "in"), (SWING + 0.3, round_, "out"),
-        (SWING + 0.55, _pose(round_, yaw=math.tau + 0.12), "smooth"), (SWING + SWING_END, home, "smooth")])
+        (SWING + 0.55, _pose(round_, yaw=math.tau + 0.12), "smooth"), (SWING + 1.0, _pose(home, off=(0.0, 0.2, -1.0),
+        c_pitch=-0.25, h_pitch=-0.25, loose_r=1.2, out_r=0.3), "smooth"), (SWING + SWING_END, home, "smooth")])
 
 
 def _arrival():
@@ -388,8 +501,8 @@ def _clips():
     return [
         ("idle", IDLE_TIME, _idle, True, 0.0, None),
         ("walk", WALK_TIME, _walk, True, WALK_SPEED, None),
-        ("idle@3", IDLE_TIME, _idle_loose, True, 0.0, None),
-        ("walk@3", WALK_TIME, _walk_loose, True, WALK_SPEED, None),
+        ("idle@2", IDLE_TIME, _idle_loose, True, 0.0, None),
+        ("walk@2", WALK_TIME, _walk_loose, True, WALK_SPEED, None),
         ("stab_r", STAB + STAB_END, _stab("r"), False, 0.0, STAB),
         ("stab_l", STAB + STAB_END, _stab("l"), False, 0.0, STAB),
         ("roll", ROLL + ROLL_END, _roll(), False, 0.0, ROLL),
@@ -397,9 +510,12 @@ def _clips():
         ("brine_loop", 1.0, _brine_loop, True, 0.0, None),
         ("brine_end", BRINE_END, _brine_end(), False, 0.0, None),
         ("volley", VOLLEY, _volley(), False, 0.0, VOLLEY),
-        ("volley_loop", VOLLEY_LOOP, _volley_loop, True, 0.0, None),
+        ("volley_loop", VOLLEY_LOOP, _volley_loop, False, 0.0, None),
         ("volley_end", VOLLEY_END, _volley_end(), False, 0.0, None),
         ("swing", SWING + SWING_END, _swing(), False, 0.0, SWING),
+        ("sluice", SLUICE, _sluice(), False, 0.0, SLUICE),
+        ("sluice_loop", 1.0, _sluice_loop, True, 0.0, None),
+        ("sluice_end", SLUICE_END, _sluice_end(), False, 0.0, None),
         ("arrival", ARRIVAL + ARRIVAL_END, _arrival(), False, 0.0, ARRIVAL),
         ("roar", ROAR, _roar(), False, 0.0, None),
         ("death", DEATH_TIME, _death(), False, 0.0, None),
