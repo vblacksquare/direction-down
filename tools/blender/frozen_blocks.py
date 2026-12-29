@@ -259,7 +259,7 @@ def figure(m, x, z, y0, h, face, seed):
         lb.icosphere(m, (ex, head, ez), 0.052 * s, "eye", rng, 0.6, 0.1)
 
 
-def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5, lump=False):
+def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5, lump=False, heaved=False):
     """A great block of clear ice with its corners broken off; figures: (dx, dz, height, face) standing in it."""
     rng = np.random.RandomState(seed)
     p.structure_pad(cx, cz, sx / 2, sz / 2)
@@ -276,6 +276,16 @@ def ice_block(p, cx, cz, sx, sz, top, seed, figures=(), cuts=5, lump=False):
                 out = wide * rng.uniform(0.9, 1.0) / max(abs(u), abs(v), 0.8)
                 ring.append((cx + u * out * sx / 2, y, cz + v * out * sz / 2))
             rings.append(ring)
+        if heaved:
+            # A plate tipped up: its head stands aslant and uneven, never above what can be stood on.
+            way = rng.uniform(0, 6.28)
+            tip = 0.12  # the box the game stands on stays within a finger of it
+            rings[-1] = [(x, y - tip * (0.5 + 0.5 * math.cos(math.atan2(z - cz, x - cx) - way)) - rng.uniform(0, 0.08), z)
+                         for x, y, z in rings[-1]]
+            # A splinter of the next plate leans on its side.
+            a = way + math.pi
+            crystal(p.decor, cx + math.cos(a) * sx * 0.56, cz + math.sin(a) * sz * 0.56, -0.15, top + 0.55,
+                    min(sx, sz) * 0.2, (-math.cos(a) * 0.7, -math.sin(a) * 0.7), seed * 3 + 1, sides=4)
     else:
         rings = [[(cx - sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz - sz / 2), (cx + sx / 2, y, cz + sz / 2),
                   (cx - sx / 2, y, cz + sz / 2)] for y in (-0.05, top)]
@@ -325,8 +335,15 @@ def spikes(seed, spots, amp=0.25):
 def floes(seed, spots):
     """Plates of old ice heaved up: low blocks that can be climbed, (x, z, sx, sz, top)."""
     def build(f, p):
+        rng = p.rng
         for n, (x, z, sx, sz, top) in enumerate(spots):
-            ice_block(p, x, z, sx, sz, top, seed * 17 + n, cuts=3)
+            ice_block(p, x, z, sx, sz, top, seed * 17 + n, cuts=4, lump=True, heaved=True)
+            # What broke off it as it rose: slivers standing and lying about its foot.
+            for k in range(5):
+                a = rng.uniform(0, 6.28)
+                out = rng.uniform(0.55, 0.75)
+                crystal(p.decor, x + math.cos(a) * sx * out, z + math.sin(a) * sz * out, -0.1, rng.uniform(0.25, 0.9),
+                        rng.uniform(0.18, 0.4), (math.cos(a) * 0.6, math.sin(a) * 0.6), seed * 23 + n * 7 + k, sides=4)
         return 0.12 * f.noise(seed, 5.0, 2) * f.window(2.0)
     return build
 

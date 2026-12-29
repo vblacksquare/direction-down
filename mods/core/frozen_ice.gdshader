@@ -64,11 +64,15 @@ void fragment() {
 	// A few long breaks, thin, and only here and there.
 	float crack = (1.0 - smoothstep(0.0, 0.032, broken(world * vec3(0.75, 0.55, 0.75) + noise(world * 1.9) * 0.3)))
 		* smoothstep(0.42, 0.68, noise(world * 0.7 + 5.0));
-	// Rime climbs from the foot, ragged, and lies on whatever looks up.
-	float low = 1.0 - smoothstep(0.1, 1.5, foot - (noise(world * 2.2) - 0.5) * 1.1);
+	// Rime climbs from the foot, ragged, and lies on whatever looks up: low enough that a low plate of ice is still ice.
+	float low = 1.0 - smoothstep(0.0, 0.75, foot - (noise(world * 2.2) - 0.5) * 0.9);
 	float frost = clamp(low + smoothstep(0.55, 0.95, world_normal.y) * smoothstep(0.25, 0.7, noise(world * 1.7 + 3.0)), 0.0, 1.0);
-	vec3 ice = mix(body, rim, clamp(edge * 0.8 + cloud * 0.42 + crack * 0.4, 0.0, 1.0));
-	ALBEDO = mix(ice, rime, frost) * mix(vec3(1.0), COLOR.rgb, 0.5);
+	vec3 ice = mix(body, rim, clamp(edge * 0.7 + cloud * 0.2 + crack * 0.6, 0.0, 1.0));
+	// Frost is grainy and the breaks show through it, or a frosted face is one flat white.
+	vec3 white = rime * (0.78 + 0.22 * noise(world * 3.1 + 11.0)) * (1.0 - 0.25 * crack);
+	// Under an overcast sky every face takes the same light and a block reads as a blank: tell its faces apart.
+	float turned = 0.55 + 0.45 * clamp(dot(world_normal, vec3(-0.55, 0.65, -0.52)) * 0.8 + 0.5, 0.0, 1.0);
+	ALBEDO = mix(ice, white, frost) * mix(vec3(1.0), COLOR.rgb, 0.5) * turned;
 	ALPHA = clamp(clear + edge * 0.4 + cloud * 0.28 + crack * 0.25 + frost, 0.0, 0.97);
 	// No mirror: rough ice keeps the sky from lying on it in one bright blot.
 	ROUGHNESS = mix(0.42, 0.9, max(frost, cloud));
