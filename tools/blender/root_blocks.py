@@ -152,19 +152,29 @@ def fern(m, x, z, length, fronds, seed, lift=0.8):
         for i in range(count):
             t = (i + 0.3) / count
             here, on = at(t), at(t + 0.8 / count)
-            wide = min(long * 0.19, 0.2) * math.sin(math.pi * (0.1 + 0.88 * t))
+            wide = min(long * 0.17, 0.18) * math.sin(math.pi * (0.1 + 0.84 * t))
             tone = 0.65 + 0.6 * t
             col = (tone * 0.95, tone, tone * 0.95)
             a0 = m.vert(here, (0.6, 0.6, 0.6))
-            a1 = m.vert(at(t + 0.42 / count), col)
+            a1 = m.vert(at(t + 0.6 / count), col)
             for s in (-1.0, 1.0):
-                tip = m.vert(here + np.array([px * wide * s, -wide * 0.3, pz * wide * s]) + (on - here) * 0.95, col)
-                m.tri(a0, a1, tip, "leaf")
-        stem = [m.vert(at(t), (0.45, 0.45, 0.4)) for t in (0.0, 0.5)]
-        side = m.vert(at(0.0) + np.array([px * 0.03, 0.0, pz * 0.03]), (0.45, 0.45, 0.4))
-        tip = m.vert(at(1.0), (0.9, 0.9, 0.8))
-        m.tri(stem[0], side, stem[1], "leaf")
-        m.tri(stem[1], side, tip, "leaf")
+                # A leaflet with a round end, cupped up from the rib: a frond has a body, seen from the side too.
+                out = np.array([px * wide * s, wide * 0.28, pz * wide * s])
+                low = m.vert(here + out * 0.7 + (on - here) * 0.25, col)
+                end = m.vert(here + out * np.array([1.0, 0.55, 1.0]) + (on - here) * 0.85, col)
+                high = m.vert(here + out * 0.66 + (on - here) * 1.05, col)
+                m.tri(a0, low, end, "leaf")
+                m.tri(a0, end, a1, "leaf")
+                m.tri(a1, end, high, "leaf")
+        # The rib, in short lengths that follow the bend of the frond.
+        rib = np.array([px * 0.016, 0.0, pz * 0.016])
+        before = [m.vert(at(0.0) + rib * s, (0.45, 0.45, 0.4)) for s in (-1.0, 1.0)]
+        for i in range(1, 6):
+            t = i / 5.0
+            here = [m.vert(at(t) + rib * s * (1.0 - 0.8 * t), (0.45 + 0.4 * t,) * 3) for s in (-1.0, 1.0)]
+            m.tri(before[0], before[1], here[1], "leaf")
+            m.tri(before[0], here[1], here[0], "leaf")
+            before = here
 
 
 def mushroom(m, x, z, height, cap, seed, col=(1.0, 1.0, 1.0), y=0.0):
@@ -480,8 +490,8 @@ def saplings(seed, count):
             import root_forest
             radius = rng.uniform(0.55, 0.9)
             # A young crown: a small mass among many leaves, and a sprig half way up.
-            root_forest.lump(p.decor, top, radius * 0.62, seed + 20 + k, 0.92)
-            root_forest.sprigs(p.decor, top, radius, 90, seed + 30 + k, radius * 0.3)
+            root_forest.lump(p.decor, top, radius * 0.66, seed + 20 + k, 0.92)
+            root_forest.sprigs(p.decor, top, radius, 130, seed + 30 + k, radius * 0.22)
             root_forest.sprigs(p.decor, mid, 0.3, 14, seed + 50 + k, 0.2)
         return flat(f)
     return build
@@ -588,7 +598,7 @@ def catalogue():
     add("gr_stump_1x1_b", (1, 1), 0.6, ["gr_mid"], small_stump(4207, 1.8, 2.3))
 
     add("gr_ferns_1x1_a", (1, 1), 2.0, ["gr_deco"], fern_stand(4301, 9, 1.15))
-    add("gr_ferns_1x1_b", (1, 1), 1.5, ["gr_deco"], fern_stand(4302, 6, 1.5))
+    add("gr_ferns_1x1_b", (1, 1), 1.5, ["gr_deco"], fern_stand(4302, 7, 1.2))
     add("gr_mushrooms_1x1_a", (1, 1), 1.0, ["gr_deco"], mushroom_stand(4303, 22, 1.3))
     add("gr_tangle_1x1_a", (1, 1), 1.2, ["gr_deco"], tangle(4304, 5))
     add("gr_saplings_1x1_a", (1, 1), 1.0, ["gr_deco"], saplings(4305, 4))

@@ -80,23 +80,24 @@ def sprigs(m, centre, radius, count, seed, size=None, tone=1.0, squash=0.72):
         s = size * rng.uniform(0.7, 1.35)
         t = tone * rng.uniform(0.82, 1.2)
         col = (min(t, 1.0),) * 3
-        a = m.vert(at - along * s * 0.3, col)
-        b = m.vert(at + side * s * 0.34 + along * s * 0.25, col)
-        tip = m.vert(at + along * s * 0.95, col)
-        e = m.vert(at - side * s * 0.34 + along * s * 0.25, col)
-        m.tri(a, b, tip, "sprig")
-        m.tri(a, tip, e, "sprig")
+        # A leaf with a round end, folded a little along its middle.
+        fold = d * s * 0.12
+        corners = [m.vert(at + along * s * u + side * s * v - fold * abs(v) * 2.5, col)
+                   for u, v in ((-0.3, 0.0), (0.05, 0.34), (0.55, 0.33), (0.82, 0.0), (0.55, -0.33), (0.05, -0.34))]
+        for a, b, e in ((0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)):
+            m.tri(corners[a], corners[b], corners[e], "sprig")
 
 
-def crown(p, masses, seed, leaves=1.0):
-    """A crown of masses [(x, y, z, radius)], darker low down, with leaves round each."""
+def crown(p, masses, seed, leaves=1.0, leaf=None):
+    """A crown of masses [(x, y, z, radius)], darker low down, with leaves round each, each `leaf` of the mass's radius."""
     top = max(y for _, y, _, _ in masses)
     low = min(y for _, y, _, _ in masses)
     for n, (x, y, z, r) in enumerate(masses):
         h = (y - low) / max(top - low, 1.0)
         tone = 0.68 + 0.28 * h
         lump(p.aerial, (x, y, z), r, seed + n * 7, tone)
-        sprigs(p.aerial, (x, y, z), r, int(26 * leaves), seed + n * 7 + 3, None, min(tone + 0.08, 1.0))
+        sprigs(p.aerial, (x, y, z), r, int(26 * leaves), seed + n * 7 + 3, None if leaf is None else r * leaf,
+               min(tone + 0.08, 1.0))
 
 
 def limb(m, a, b, r0, r1, seed, rise=0.18, mat="bark", col=(1.0, 1.0, 1.0)):
@@ -129,7 +130,8 @@ def young_tree(seed, height, lean, crowns=3):
             for c in range(crowns):
                 masses.append((top[0] + rng.uniform(-1.2, 1.2), h - c * 1.1 + rng.uniform(-0.3, 0.3),
                                top[2] + rng.uniform(-1.2, 1.2), rng.uniform(1.0, 1.55) * h / height + 0.2))
-            crown(p, masses, seed + 40 + k * 9, 1.8)
+            # A young head is at eye height: many small leaves, not few broad ones.
+            crown(p, masses, seed + 40 + k * 9, 3.2, 0.23)
         for k in range(4):
             fern(p.decor, rng.uniform(-3.8, 3.8), rng.uniform(-3.8, 3.8), 0.95, 7, seed + 70 + k)
         return flat(f)
