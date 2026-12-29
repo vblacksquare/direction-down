@@ -56,10 +56,12 @@ What `api.after` returns.
 | `var rng` | The server's random numbers |
 | `var run_seed` | Seed of the run; since 1.30 each new run of a match has its own, unless the server was given --seed |
 | `var run_time` | Seconds of the run, without pauses |
+| `var tick` | Since API 1.32: the number of the server's step, for what is to happen once in one |
 | `var run_over` | The run has ended, its result is on screen |
 | `var enemies_frozen` | Server: enemies stand still (the console's `freeze`): a power of yours should too (since 1.30) |
 | `var paused` | The match stands still |
 | `var difficulty` | Grows from 1 (`difficulty.compute`) |
+| `func gold_paid(amount: float) -> float` | Since API 1.32: what an amount of plain gold brings the party on this planet, with the rules and dials |
 | `var friendly_fire` | Players hurt each other |
 | `func shared_packs_off() -> Array` | Server, since 1.24: the card packs every player of the run leaves out; what they all share is drawn without them |
 | `var counters` | Totals of the run, by name |
@@ -600,6 +602,7 @@ Static, on the server.
 | --- | --- |
 | `static func deal(world: World, attacker: Dictionary, target: Dictionary, amount: float, dtype: String, proc: float = 1.0, tags: Dictionary = {}) -> Dictionary` | Damage with everything that belongs to it |
 | `static func roll(world: World, attacker: Dictionary, chance: float) -> bool` | Whether a chance comes true, with the body's luck |
+| `static func lifesteal_room(world: World, body: Dictionary, amount: float) -> float` | Since API 1.32: what of an amount of lifesteal the rule "lifesteal_cap" lets a body have now; it is used up |
 
 ### Effects
 
@@ -611,6 +614,10 @@ Static, on the server.
 | `static func stacks(world: World, body: Dictionary, id: String) -> int` |  |
 | `static func prolong(world: World, target: Dictionary, id: String, duration: float) -> void` | Since API 1.27: lets the stacks an effect already has on a body last longer |
 | `static func index_of(id: String) -> int` | Since API 1.27: the number an effect goes by in `Player.effects` |
+| `static func power_on(world: World, body: Dictionary, id: String) -> float` | Since API 1.32: the power summed over the stacks of an effect on a body, 0 without it |
+| `static func lasting(world: World, target: Dictionary, id: String, duration: float) -> float` | Since API 1.32: how long that many seconds of an effect last on a body, its "control_resist" counted |
+| `static func piled(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> float` | Since API 1.32: the power of a pile of stacks after more of them |
+| `static func lasts(def: EffectDef, had: int, sum: float, stacks: int, power: float) -> bool` | Since API 1.32: whether an application makes the pile last from now |
 
 ### Barriers
 
