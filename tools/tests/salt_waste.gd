@@ -40,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	_check_many_plans()
 	_check_client()
 	_check_device()
 	_check_gale()
@@ -161,6 +162,47 @@ func _check_framed(layout: LevelGenerator.Layout, tag: String) -> void:
 	for w: float in layout.water:
 		wet += 1 if w > LevelGenerator.WATER_NONE else 0
 	_check(tag + "brine lies on the floor", wet > 200, true)
+
+
+## Over many seeds, the plan alone (no terrain): what only a rare seed gets wrong.
+func _check_many_plans() -> void:
+	var by_tag := {}
+	var sorted := PlanetDef.pieces_of(_planet).duplicate()
+	sorted.sort_custom(func(a: LevelPieceDef, b: LevelPieceDef) -> bool: return a.id < b.id)
+	for p: LevelPieceDef in sorted:
+		for t: String in p.tags:
+			if p.weight > 0.0:
+				by_tag.get_or_add(t, []).append(p)
+	var bare: Array[int] = []
+	var crossed: Array[int] = []
+	for s in 500:
+		var plan := Plan._Plan.new()
+		plan.rng.seed = s ^ Plan.SALT
+		plan.layout = LevelGenerator.blank(Plan.MAP_BLOCKS, Plan.RING_BLOCKS)
+		plan.layout.placements.clear()
+		plan.by_tag = by_tag
+		plan.sites()
+		plan.backbone()
+		plan.court_and_plates()
+		plan.between()
+		var quarters := {}
+		for pl: Dictionary in plan.layout.placements:
+			var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+			var at := Vector2(pl.center.x, pl.center.z)
+			if pl.kind == "piece" and piece != null and at.length() < 170.0 \
+					and Plan.GIANTS.any(func(t: String) -> bool: return piece.has_tag(t)):
+				quarters[(1 if at.x > 0.0 else 3) if absf(at.x) > absf(at.y) else (2 if at.y > 0.0 else 0)] = true
+		if quarters.size() < 4:
+			bare.append(s)
+		var rect: Rect2 = plan.layout.target_rect
+		var sites: Array[Vector2] = [plan.court]
+		sites.append_array(plan.plates)
+		for p: Vector2 in plan.river:
+			if rect.grow(8.0).has_point(p) or sites.any(func(q: Vector2) -> bool: return p.distance_to(q) < 15.0):
+				crossed.append(s)
+				break
+	_check("500 plans: a giant in every quarter of each", bare.slice(0, 5), [])
+	_check("500 plans: the river keeps off the boss's ground, the court and the plates", crossed.slice(0, 5), [])
 
 
 ## How far the ground differs in height within `reach` metres of `at`.

@@ -244,6 +244,10 @@ class Work:
 		var start := a + way * 2.2
 		return [start, start + way * maxf(a.distance_to(b) - 2.2 - 4.7, 1.0)]
 
+	## The ground itself at `at`: what stands on it stands over the channel, which never climbs it.
+	func _floor(at: Vector2) -> float:
+		return _world.level.layout.terrain_at(at.x, at.y)
+
 	## The stones of the channel, each length laid along the ground under it.
 	func _channel(from: Vector3) -> void:
 		var run := _run_of(from)
@@ -251,8 +255,8 @@ class Work:
 		for i in count:
 			var a := run[0].lerp(run[1], float(i) / count)
 			var b := run[0].lerp(run[1], float(i + 1) / count)
-			var low := Vector3(a.x, _world.level.height_at(a.x, a.y), a.y)
-			var high := Vector3(b.x, _world.level.height_at(b.x, b.y), b.y)
+			var low := Vector3(a.x, _floor(a), a.y)
+			var high := Vector3(b.x, _floor(b), b.y)
 			var stones := View._model(View.CHANNEL[i % View.CHANNEL.size()])
 			var along := high - low
 			stones.basis = Basis.looking_at(along.normalized(), Vector3.UP).scaled_local(
@@ -277,7 +281,7 @@ class Work:
 			var at := run[0] + way * (length * along)
 			for s: float in [-1.0, 1.0]:
 				var p := at + side * s
-				verts.append(Vector3(p.x, _world.level.height_at(p.x, p.y) + lift, p.y) - here)
+				verts.append(Vector3(p.x, _floor(p) + lift, p.y) - here)
 				normals.append(Vector3.UP)
 				uvs.append(Vector2(along, s * 0.5 + 0.5))
 		for i in steps:

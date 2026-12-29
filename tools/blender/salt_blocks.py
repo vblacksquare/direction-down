@@ -642,6 +642,7 @@ def steps(f, p):
             along = half_x if side < 2 else half_z - 1.15
             sign = 1.0 if side % 2 == 0 else -1.0
             at = -along
+            run = None  # the stretch of laid blocks that one box stands for
             while at < along - 0.4:
                 wide = min(own.uniform(1.5, 3.6), along - at)
                 if along - at - wide < 0.9:
@@ -657,8 +658,14 @@ def steps(f, p):
                         chunk(p.aerial, fx, 0.2, fz, min(wide, 2.2), 0.55, 1.0, own.uniform(0.0, 3.1), 4390 + fallen,
                               "native_stone", tilt=0.25, chips=3)
                         fallen += 1
+                    if run is not None:
+                        course_box(p, run, side, sign, (half_z if side < 2 else half_x), top)
+                        run = None
                     continue
-                p.solid_box(x, z, sx, sz, top - 0.55, top, "native_stone", bevel=0.07, tint=own.uniform(0.84, 1.04), worn=True)
+                lb.box_part(p.solid, [x, top - 0.275, z, sx, 0.55, sz], "native_stone", 0.07, p.rng, own.uniform(0.84, 1.04), True)
+                run = [mid - wide / 2, mid + wide / 2] if run is None else [run[0], mid + wide / 2]
+            if run is not None:
+                course_box(p, run, side, sign, (half_z if side < 2 else half_x), top)
     p.lookouts.append((2.2, 0.8, top))
     core(p, 0.0, -0.4, 1.1, 1.1, top - 0.05, top + 3.4, "native_stone")
     carved_stone(p.aerial, 0.0, -0.4, 1.35, 1.35, 4.2, 441, faces=1100, salt=0.0, y=top - 0.15)
@@ -668,6 +675,14 @@ def steps(f, p):
     crusted(p, -10.0, 7.4, 2.2, 1.6, 447)
     crusted(p, 10.4, 6.8, 1.6, 2.2, 448)
     return np.zeros_like(f.X)
+
+
+def course_box(p, run, side, sign, half, top):
+    """One collision box for a stretch of a course's blocks: a box for each of them costs the server its tick."""
+    mid, long, out = (run[0] + run[1]) / 2, run[1] - run[0], sign * (half - 0.605)
+    x, z = (mid, out) if side < 2 else (out, mid)
+    sx, sz = (long, 1.37) if side < 2 else (1.37, long)
+    p.boxes.append([round(v, 3) for v in (x, top - 0.275, z, sx, 0.55, sz)])
 
 
 def needle(f, p):
@@ -1105,6 +1120,65 @@ def prop_track(seed, long=8.0):
     return m
 
 
+def prop_round(seed):
+    """The old mooring round the party comes down on: dressed stones laid flush, a hub, two rings and the spokes
+    between, some of them gone under the salt. A flat model of its own: the ground climbs over what the pieces
+    hold this low, and nothing would be seen. Each stone is a small grid: its edge broken and bevelled down into
+    the salt, its face mottled."""
+    m = lb.Mesh()
+    rng = np.random.RandomState(seed)
+
+    def stone(point, tone, nu, nv):
+        """`point(u, v)` -> (x, z) over the stone, u and v from 0 to 1."""
+        ids = []
+        for j in range(nv + 1):
+            row = []
+            for i in range(nu + 1):
+                edge = i in (0, nu) or j in (0, nv)
+                x, z = point(i / nu, j / nv)
+                if edge:
+                    x, z = x + rng.uniform(-0.07, 0.07), z + rng.uniform(-0.07, 0.07)
+                y = 0.004 if edge else 0.034 + rng.uniform(-0.004, 0.004)
+                k = tone * rng.uniform(0.86, 1.12) * (1.18 if edge else 1.0)
+                # Salt lies in patches on the face.
+                if not edge and rng.uniform() < 0.09:
+                    k = tone * 1.6
+                row.append(m.vert((x, y, z), (k, k * 0.95, k * 0.9)))
+            ids.append(row)
+        for j in range(nv):
+            for i in range(nu):
+                four = [ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]]
+                x, z = point((i + 0.5) / nu, (j + 0.5) / nv)
+                m.quad(*four, "scatter", 1.0, (x, -1.0, z))
+
+    def sector(inner, outer, a0, a1):
+        def point(u, v):
+            r, a = inner + (outer - inner) * v, a0 + (a1 - a0) * u
+            return (r * math.cos(a), r * math.sin(a))
+        return point
+
+    for inner, outer, count, gone in ((0.5, 1.5, 6, 0.0), (2.7, 3.9, 14, 0.08), (7.0, 8.2, 30, 0.14), (10.6, 12.2, 40, 0.3)):
+        for i in range(count):
+            gap = 0.14 / count
+            a0, a1 = 2 * math.pi * i / count + gap, 2 * math.pi * (i + 1) / count - gap
+            if rng.uniform() < gone:
+                continue
+            ragged = rng.uniform(-0.12, 0.12)
+            stone(sector(inner, outer + ragged, a0, a1), rng.uniform(0.3, 0.44), 4, 3)
+    for n in range(12):
+        a = 2 * math.pi * n / 12
+        for r0, r1, gone in ((4.15, 5.4, 0.1), (5.5, 6.75, 0.2), (8.45, 10.35, 0.35)):
+            if rng.uniform() < gone:
+                continue
+
+            def point(u, v, r0=r0, r1=r1, a=a):
+                r, off = r0 + (r1 - r0) * u, (v - 0.5) * 0.56
+                return (r * math.cos(a) - off * math.sin(a), r * math.sin(a) + off * math.cos(a))
+
+            stone(point, rng.uniform(0.3, 0.42), 4, 2)
+    return m
+
+
 def prop_channel(seed, lumps):
     """Two metres of the channel the ancients cut from a plate to their work, along z: a row of dressed stones on each
     side of a dark bed (the game lays its light in it), with `lumps` of salt grown across."""
@@ -1153,7 +1227,7 @@ PROPS = [("shutter", prop_shutter), ("floor", prop_floor), ("plate", prop_plate)
          ("ridge_a", lambda: prop_ridge(911)), ("ridge_b", lambda: prop_ridge(912)), ("ridge_c", lambda: prop_ridge(913)),
          ("track_a", lambda: prop_track(921)), ("track_b", lambda: prop_track(922)),
          ("channel_a", lambda: prop_channel(931, 0)), ("channel_b", lambda: prop_channel(932, 0)),
-         ("channel_c", lambda: prop_channel(933, 2))]
+         ("channel_c", lambda: prop_channel(933, 2)), ("round", lambda: prop_round(941))]
 
 
 def export_props(out_dir):

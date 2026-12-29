@@ -39,7 +39,7 @@ const GIANTS: Array[String] = ["salt_colossus", "salt_ring", "salt_beacon", "sal
 	"salt_mooring"]
 const GIANT_FAR := Vector2(72.0, 96.0)
 ## How far out the giant stands in the quarter the backbone lies in, so that it rises behind the bones.
-const GIANT_BEHIND := Vector2(125.0, 150.0)
+const GIANT_BEHIND := Vector2(115.0, 138.0)
 const WORKS: Array[String] = ["salt_head", "salt_hand", "salt_steps", "salt_colonnade", "salt_steps", "salt_colonnade",
 	"salt_hand"]
 ## The large shapes of the land and how many of each.
@@ -309,9 +309,12 @@ class _Plan:
 			var side := Vector2(-way.y, way.x)
 			var tag: String = left.pop_back()
 			var piece := pick(tag)
-			for i in 12:
-				var at := way * rng.randf_range(far.x, far.y) + side * rng.randf_range(-28.0, 28.0)
-				var stood: Variant = put(piece, at, facing(at, Vector2.ZERO), 2, 0)
+			for i in 48:
+				# Where the court or the boss's ground has its place, further out or in and more to one side.
+				var wide := 0.0 if i < 16 else 24.0
+				var out := rng.randf_range(far.x - wide, minf(far.y + wide, 142.0))
+				var at := way * out + side * clampf(rng.randf_range(-28.0 - wide, 28.0 + wide), -0.75 * out, 0.75 * out)
+				var stood: Variant = put(piece, at, facing(at, Vector2.ZERO), 2 if i < 16 else 4, 0)
 				if stood is Vector2:
 					held.append(stood)
 					break
@@ -372,24 +375,16 @@ class _Plan:
 		out.append(knots[knots.size() - 1])
 		return out
 
-	## Where the river ran: across the whole world, past the landing and clear of what stands in its way.
+	## Where the river ran: across the whole world, past the landing, on the other side of it from the backbone. It is
+	## drawn before the giants and the shore, which then stand clear of its bed.
 	func river_bed() -> void:
-		var way := direction()
-		var side := Vector2(-way.y, way.x)
-		var off := rng.randf_range(38.0, 52.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var side := -bones_way
+		var way := Vector2(-side.y, side.x)
+		var off := rng.randf_range(40.0, 54.0)
 		var knots: Array[Vector2] = []
-		var avoid: Array[Vector2] = [target, court]
-		avoid.append_array(plates)
 		for k in range(-6, 7):
-			var p := way * (k * 44.0) + side * (off + rng.randf_range(-24.0, 24.0))
-			for s: Vector2 in avoid:
-				var away := p - s
-				if away.length() < 34.0:
-					p = s + (away.normalized() if away.length() > 0.1 else side) * 34.0
-			if p.length() < 36.0:
-				p = (p.normalized() if p.length() > 0.1 else side) * 36.0
-			knots.append(p)
-		river = wander(knots, 3.0)
+			knots.append(way * (k * 44.0) + side * (off + rng.randf_range(-20.0, 20.0)))
+		river = _bent(wander(knots, 3.0), way, side, off)
 		for p: Vector2 in river:
 			var reach := BED + 3.0
 			var from := cell_at(p - Vector2(reach, reach) + Vector2(BLOCK, BLOCK) * 0.5, Vector2i.ONE)
@@ -397,6 +392,30 @@ class _Plan:
 			for z in range(from.y, to.y + 1):
 				for x in range(from.x, to.x + 1):
 					bed[Vector2i(x, z)] = true
+
+	## The line bent round the landing, the boss's ground, the court and the plates: round each on one side of it.
+	func _bent(line: PackedVector2Array, way: Vector2, side: Vector2, off: float) -> PackedVector2Array:
+		# Where each stands and how near the middle of the bed may come to it. The boss's ground last: it has the last word.
+		var round_: Array = [[Vector2.ZERO, 38.0], [court, 30.0]]
+		for p: Vector2 in plates:
+			round_.append([p, 20.0])
+		round_.append([target, (layout.target_rect.size.x * 0.5 + BLOCK) * 1.3 + BED])
+		for turn in 3:
+			for k in line.size():
+				for stone: Array in round_:
+					var at: Vector2 = stone[0]
+					var keep: float = stone[1]
+					var u := (line[k] - at).dot(way)
+					if absf(u) >= keep:
+						continue
+					var go := 1.0 if at.dot(side) <= off else -1.0
+					var short := sqrt(keep * keep - u * u) - (line[k] - at).dot(side) * go
+					if short > 0.0:
+						line[k] += side * (go * short)
+			if turn < 2:
+				for k in range(1, line.size() - 1):
+					line[k] = (line[k - 1] + line[k] * 2.0 + line[k + 1]) * 0.25
+		return line
 
 	## Roads of the ancients from the landing to what is out there.
 	func old_roads() -> void:
@@ -429,10 +448,10 @@ class _Plan:
 		return out
 
 	## Puts a piece on the spot furthest from all that is held, and takes the spot.
-	func put_apart(piece: LevelPieceDef, free: Array[Vector2], margin: int) -> void:
+	func put_apart(piece: LevelPieceDef, free: Array[Vector2], margin: int, attempts: int = 4) -> void:
 		if piece == null:
 			return
-		for attempt in 4:
+		for attempt in attempts:
 			if free.is_empty():
 				return
 			var best := 0
@@ -479,16 +498,16 @@ class _Plan:
 				held.append(stood)
 
 	func between() -> void:
+		river_bed()
 		var left := landmarks()
 		shore()
-		river_bed()
 		old_roads()
 		foreground()
 		arena()
 		var free := spots()
 		# The other giants first, while there is room to stand them far from the four.
 		for tag: String in left:
-			put_apart(pick(tag), free, 0)
+			put_apart(pick(tag), free, 0, 24)
 		for land: Array in LANDS:
 			for i in int(land[1]):
 				put_apart(next_of(land[0]), free, 0)
@@ -593,6 +612,8 @@ class _Plan:
 		var half := layout.outer_half()
 		layout.tones.resize(n * n)
 		layout.tones.fill(0.0)
+		# The old mooring round under the party's feet.
+		_model("round", Vector2.ZERO, Vector2(1.0, 0.0), 0.0)
 		_carve_river(run_seed)
 		_pressure_patches(run_seed)
 		for road: PackedVector2Array in roads:

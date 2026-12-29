@@ -1,7 +1,7 @@
 extends Node
 ## The Salt Waste's sealed work and its two plates over the network, against a real local server process with two
-## clients on it at once (the second is this same script in a process of its own, `--watch=PORT`), and one who joins
-## after it has opened. Each must see the plate go down and its light run along the channel, the leaves fall, and the
+## clients on it at once (the second is this same script in a process of its own, `--watch=PORT`), and the host leaving and
+## joining again after it has opened. Each must see the plate go down and its light run along the channel, the leaves fall, and the
 ## pair that rises. Three processes while it runs. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/salt_waste_net.gd
@@ -50,7 +50,7 @@ func _run() -> void:
 		await _watch()
 		Net.disconnect_from_server()
 	else:
-		_port = Net.find_free_port()
+		_port = int(OS.get_environment("PORT")) if OS.has_environment("PORT") else Net.find_free_port()
 		await _check_match()
 		Net.disconnect_from_server()
 		Net.stop_local_server()
@@ -111,7 +111,7 @@ func _check_match() -> void:
 	await _join()
 	await _until(func() -> bool: return not _of(Seal.OPENED).is_empty() and _fallen() == 6 and _pair().size() == 2 \
 		and _channel_fill(0) >= 1.0 and _channel_fill(1) >= 1.0)
-	_check("one who joins late finds it open: no shut work, the leaves down, both channels lit, the pair about",
+	_check("one who joins again later finds it open: no shut work, the leaves down, both channels lit, the pair about",
 		[_of(Seal.SEAL).size(), _fallen(), _channel_fill(0), _channel_fill(1), _pair()],
 		[0, 6, 1.0, 1.0, ["salt_lantern", "salt_warden"]])
 

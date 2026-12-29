@@ -435,25 +435,8 @@ def weir(f, p):
 
 
 def landing(f, p):
-    """Where the party comes down: an old mooring round sunk flush in the salt. Nothing of it stands in the way."""
-    own = np.random.RandomState(2801)
-    for radius, count, long, wide in ((3.2, 14, 1.3, 0.55), (8.6, 36, 1.4, 0.8), (11.6, 44, 1.55, 0.6)):
-        for i in range(count):
-            a = 2 * math.pi * (i + 0.5 * (radius > 5)) / count
-            if own.uniform() < (0.06 if radius < 9 else 0.28):
-                continue
-            S.chunk(p.aerial, math.cos(a) * radius, -0.02, math.sin(a) * radius, long * own.uniform(0.85, 1.0), 0.14, wide,
-                    a + math.pi / 2, 2802 + int(radius * 10) * 100 + i, "native_stone", chips=1, tint=own.uniform(0.9, 1.2))
-    for radius in (1.7, 6.0):
-        torus(p.aerial, (0.0, 0.0, 0.0), radius, radius, 0.09, (1, 0, 0), (0, 0, 1), "native_metal", 4, 2803, part=0.93)
-    for n in range(4):
-        a = math.pi / 2 * n
-        for r in range(3):
-            d = 9.6 + r * 0.0
-            off = (r - 1) * 0.55
-            x, z = turn(d, off, a)
-            S.chunk(p.aerial, x + math.cos(a) * 1.6 * (r == 1), 0.0, z + math.sin(a) * 1.6 * (r == 1), 3.4, 0.1, 0.2, a,
-                    2850 + n * 3 + r, "native_metal", chips=0)
+    """Where the party comes down: the four posts of an old mooring round. The round itself is drawn into the ground
+    (salt_plan.gd): the ground climbs over anything as low as a sunk stone, so stones there would not be seen."""
     for n, (high, lean) in enumerate(((2.6, 0.1), (1.3, -0.05), (3.6, -0.12), (1.9, 0.2))):
         a = math.pi / 4 + math.pi / 2 * n
         x, z = math.cos(a) * 13.0, math.sin(a) * 13.0
@@ -699,18 +682,40 @@ def sluice(f, p):
 # ---------------------------------------------------------------------------------------------------------
 
 def vista_mesas(seed, count, spread, high):
-    """Islands of a sea that is gone: flat on top, their sides in beds."""
+    """Islands of a sea that is gone: what the water left of them, ragged in outline, their sides in uneven beds and
+    a skirt of fallen stuff round the foot, so that they sit on the floor through the haze."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
+    sides = 22
     for n in range(count):
         x = (n - (count - 1) / 2) * spread + rng.uniform(-0.2, 0.2) * spread
         z = rng.uniform(-0.4, 0.4) * spread
-        h = high * rng.uniform(0.45, 1.0)
+        h = high * rng.uniform(0.4, 1.0)
         r = spread * rng.uniform(0.3, 0.48)
-        y, k = -6.0, 1.3
-        for part, shrink in ((0.3, 0.92), (0.42, 0.98), (0.72, 0.8), (0.8, 0.86), (1.0, 0.68)):
-            lb.frustum(m, x, z, y, h * part, r * k, r * shrink, 9, "rock", rot=n * 0.7, rng=rng)
-            y, k = h * part, shrink * rng.uniform(0.9, 1.04)
+        long, turn_by = rng.uniform(1.2, 1.9), rng.uniform(0.0, 3.14)
+        ca, sa = math.cos(turn_by), math.sin(turn_by)
+        # The outline it keeps from foot to top: headlands and gullies.
+        own = rng.uniform(0.68, 1.3, sides)
+        own[rng.randint(0, sides, 3)] *= 0.62
+        lean = rng.uniform(-0.12, 0.12, 2) * r
+        rings = []
+        for part, wide, rough in ((-0.25, 2.3, 0.3), (0.16, 1.55, 0.24), (0.34, 1.05, 0.14), (0.62, 0.9, 0.1),
+                                  (0.66, 1.0, 0.12), (0.86, 0.82, 0.16), (1.0, 0.6, 0.24)):
+            ring = []
+            for k in range(sides):
+                a = 2 * math.pi * k / sides
+                out = r * wide * own[k] * (1.0 + rng.uniform(-rough, rough))
+                u, w = out * long * math.cos(a), out / long * 1.3 * math.sin(a)
+                y = -6.0 if part < 0.0 else h * part + (h * rng.uniform(-0.09, 0.09) if part > 0.5 else 0.0)
+                ring.append((x + u * ca - w * sa + lean[0] * max(part, 0.0), y, z + u * sa + w * ca + lean[1] * max(part, 0.0)))
+            rings.append(ring)
+        lb.loft(m, rings, "rock", rng, tones=(1.06, 1.0, 0.9, 1.08, 0.94, 1.02), top=1.12)
+        # A knob or two that the weather has not had yet.
+        for _ in range(rng.randint(1, 4)):
+            kx, kz = x + rng.uniform(-0.45, 0.45) * r, z + rng.uniform(-0.3, 0.3) * r
+            kr = r * rng.uniform(0.1, 0.24)
+            lb.frustum(m, kx, kz, h * 0.85, h * rng.uniform(1.12, 1.42), kr, kr * rng.uniform(0.3, 0.6), 7, "rock",
+                       rot=rng.uniform(0.0, 3.0), rng=rng)
     return m
 
 
