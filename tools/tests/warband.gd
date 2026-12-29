@@ -685,7 +685,9 @@ func _check_boss_choice() -> void:
 		var high := _fight(id, "ruda", 10.0, 15.0, 12.0)
 		var ground := high.keys().filter(func(a: String) -> bool:
 			var def: EnemyAttackDef = Content.enemy_attacks[a]
-			return def.shape != Bosses.HURL and not def.air and def.shape not in ["summon", "beams"])
+			# Not the Sower's choice: what its seed sows as it falls, and the cut that ends a reaping.
+			return a not in ["fields_sprout", "fields_take_root", "fields_harvest"] \
+				and def.shape != Bosses.HURL and not def.air and def.shape not in ["summon", "beams"])
 		_check("... wastes no blow on the ground on one overhead (%s)" % high, ground, [])
 		if (nature.get("extra", []) as Array).size() > 1:
 			_check("... but gets at her", high.has(nature.extra[1]), true)

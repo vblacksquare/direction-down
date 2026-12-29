@@ -23,7 +23,8 @@ SWEEP, SWEEP_END = 1.5, 1.0
 FURROW, FURROW_END = 1.4, 1.0
 ROWS, ROWS_END = 1.8, 1.1
 SEED, SEED_LOOP, SEED_END = 1.3, 0.5, 0.7
-MARCH, MARCH_LOOP, MARCH_END = 2.0, 1.2, 1.0
+MARCH, MARCH_LOOP, MARCH_END = 3.0, 1.2, 1.0
+HARVEST, HARVEST_END = 1.4, 3.0
 ARRIVAL, ARRIVAL_END = 3.6, 1.2
 ROAR = 2.4
 DEATH = 4.6
@@ -242,7 +243,12 @@ def animate(obj, out_dir):
     set_down = dict({"waist": -0.3, "bob": -0.9, "head": 0.3, "foot_y_l": 0.7, "arm_y_r": 0.2},
                     **hand("l", -0.5, 2.7, 3.4), **aim(0.0, 0.84, -0.54))
     bowed = dict(set_down, waist=-0.42, chest=-0.1, bob=-0.85, head=0.55, neck=0.2, arm_x_r=0.7, arm_y_r=-0.9, arm_z_r=0.5)
-    march = keys([(0.0, {}), (0.9, set_down), (MARCH - 0.4, dict(set_down, waist=-0.36)), (MARCH, bowed)])
+    # The long creak first: the beam raised high over the field, so that it is seen coming from anywhere.
+    raised = dict({"waist": 0.3, "chest": 0.25, "bob": 0.15, "head": 0.15, "flare": 0.45, "arm_x_r": 1.6,
+                   "arm_z_r": 1.6, "curl": -0.3},
+                  **hand("l", -1.6, 0.6, 10.4), **aim(-0.2, 0.2, 0.96))
+    march = keys([(0.0, {}), (0.9, raised), (1.6, dict(raised, waist=0.36, tilt=0.12)), (2.3, set_down),
+                  (MARCH - 0.35, dict(set_down, waist=-0.36)), (MARCH, bowed)])
 
     def march_loop(t):
         u = (t / MARCH_LOOP) % 1.0
@@ -257,6 +263,27 @@ def animate(obj, out_dir):
         return out
 
     march_end = keys([(0.0, march_loop(0.0)), (0.35, dict(bowed, waist=-0.2, head=0.1)), (MARCH_END, {})])
+
+    # The last cut of the reaping: the beam drawn back low, then the whole of it goes once round. Then it stands spent,
+    # hung over its beam, a long while.
+    wound = dict({"spin": -1.1, "waist": -0.25, "bob": -1.1, "head": 0.2, "arm_y_r": -0.8, "arm_z_r": 0.6},
+                 **hand("l", 0.6, -1.8, 3.6), **aim(0.9, -0.4, -0.1))
+    cutting = dict({"waist": -0.45, "chest": -0.15, "bob": -1.6, "flare": 0.5, "trail": -0.45, "wide_feet": 0.25,
+                    "arm_y_r": 0.6, "arm_x_r": 1.4, "arm_z_r": 0.8},
+                   **hand("l", -3.4, 1.6, 2.6), **aim(-0.8, 0.6, -0.12))
+    spent = dict({"waist": -0.6, "chest": -0.25, "bob": -1.9, "head": -0.35, "tilt": 0.18, "arm_y_r": -0.2},
+                 **hand("l", -1.6, 2.2, 2.6), **aim(0.0, 0.75, -0.66))
+    harvest_keys = keys([(0.0, {}), (0.95, wound), (HARVEST - 0.25, dict(wound, spin=-1.35, bob=-1.25)),
+                         (HARVEST, cutting), (HARVEST + 0.35, cutting), (HARVEST + 0.9, spent),
+                         (HARVEST + 2.3, dict(spent, bob=-2.05, head=-0.45)), (HARVEST + HARVEST_END, {})])
+
+    def harvest(t):
+        out = harvest_keys(t)
+        # Once round, most of it just as it strikes. A whole turn is the pose it started from.
+        out["spin"] = out.get("spin", 0.0) + math.tau * _smooth((t - HARVEST + 0.22) / 0.55)
+        if t > HARVEST + 0.33:
+            out["spin"] = out["spin"] - math.tau
+        return out
 
     # It comes up out of the furrows folded double, unbends without any hurry, and only then stands up and strikes.
     under = dict({"rise": -10.5, "waist": -1.1, "chest": -0.5, "bob": -2.6, "head": -0.6, "wide_feet": 0.2},
@@ -309,6 +336,7 @@ def animate(obj, out_dir):
     clip("seed", SEED, seed)
     clip("seed_loop", SEED_LOOP, seed_loop, loop=True, fps=24.0)
     clip("seed_end", SEED_END, seed_end)
+    clip("harvest", HARVEST + HARVEST_END, harvest, fps=20.0)
     clip("march", MARCH, march, fps=12.0)
     clip("march_loop", MARCH_LOOP, march_loop, loop=True, fps=20.0)
     clip("march_end", MARCH_END, march_end)
@@ -318,6 +346,6 @@ def animate(obj, out_dir):
     for name, at, point in (("sweep", SWEEP, (0.0, 7.0, 1.2)), ("attack", SWEEP, (0.0, 7.0, 1.2)),
                             ("furrow", FURROW, (-0.6, 7.0, 0.2)), ("rows", ROWS, (0.0, 6.0, 0.2)),
                             ("seed", SEED, tuple(SEED_FROM)), ("march", MARCH, (-0.5, 6.0, 0.2)),
-                            ("arrival", ARRIVAL, (0.0, 5.0, 0.2))):
+                            ("arrival", ARRIVAL, (0.0, 5.0, 0.2)), ("harvest", HARVEST, (0.0, 7.0, 1.2))):
         sockets.append(vat.Socket(name, name, at, lambda p=point: Vector(p)))
     vat.bake_bones(obj, armature, clips, out_dir, sockets=sockets)
