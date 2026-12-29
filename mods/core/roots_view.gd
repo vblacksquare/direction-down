@@ -711,7 +711,7 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 			for k in 3:
 				var q := p + across * (k - 1) * half
 				var h := layout.terrain_at(q.x, q.y)
-				var raised := 0.02 + (half * 0.55 if k == 1 else 0.0)
+				var raised := 0.02 + (minf(half * 0.25, 0.14) if k == 1 else 0.0)
 				# Where a root lies over it, the vein goes under it.
 				var sunk: bool = h - RootsPlan.floor_at(plan, q.x, q.y) > 0.8
 				var lift := -1.0 if sunk or half < 0.02 else raised
