@@ -868,21 +868,41 @@ def catalogue():
 # ---------------------------------------------------------------------------------------------------------
 
 def crystals(seed, count, high, spread):
-    """A tuft of salt crystals."""
+    """A clump of salt crystals on the cushion they grew from: short, thick, six-sided, blunt-pointed, so that each
+    has a lit side and a shaded one from anywhere. None stands above a walker's knee."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
+
+    def ring(x, z, y, r, turn, k):
+        return [m.vert((x + r * math.cos(turn + n * math.pi / 3), y + rng.uniform(-0.01, 0.01),
+                        z + r * math.sin(turn + n * math.pi / 3)), (k, k * 1.01, k * 1.05)) for n in range(6)]
+
+    def band(low, up, axis):
+        for n in range(6):
+            m.quad(low[n], low[(n + 1) % 6], up[(n + 1) % 6], up[n], "scatter", rng.uniform(0.84, 1.0), axis)
+
     for n in range(count):
-        a = rng.uniform(0, 2 * math.pi)
-        off = 0.0 if n == 0 else rng.uniform(0.3, 1.0) * spread
+        a = 2 * math.pi * n / max(count - 1, 1) + rng.uniform(-0.4, 0.4)
+        off = 0.0 if n == 0 else rng.uniform(0.55, 1.0) * spread
         x, z = off * math.cos(a), off * math.sin(a)
-        h = high * (1.0 if n == 0 else rng.uniform(0.35, 0.8))
-        r = h * rng.uniform(0.16, 0.26)
-        lean = rng.uniform(0.1, 0.5) * h
-        tip = m.vert((x + math.cos(a) * lean, h, z + math.sin(a) * lean), (0.93, 0.94, 0.95))
-        foot = [m.vert((x + r * math.cos(k * math.pi / 2 + a), 0.0, z + r * math.sin(k * math.pi / 2 + a)), (0.55, 0.58, 0.63))
-                for k in range(4)]
-        for k in range(4):
-            m.tri(foot[k], foot[(k + 1) % 4], tip, "scatter", rng.uniform(0.86, 1.0), (x, h * 0.3, z))
+        h = high * (1.0 if n == 0 else rng.uniform(0.4, 0.75))
+        r = h * rng.uniform(0.3, 0.42)
+        lean = (0.0 if n == 0 else rng.uniform(0.2, 0.45)) * h
+        sx, sz = x + math.cos(a) * lean, z + math.sin(a) * lean
+        foot = ring(x, z, 0.0, r, a, 0.52)
+        shoulder = ring(sx, sz, h * 0.7, r * 0.82, a, 0.74)
+        band(foot, shoulder, (x, h * 0.3, z))
+        tip = m.vert((sx + math.cos(a) * lean * 0.3 + rng.uniform(-0.3, 0.3) * r, h,
+                      sz + math.sin(a) * lean * 0.3 + rng.uniform(-0.3, 0.3) * r), (0.86, 0.87, 0.9))
+        for k in range(6):
+            m.tri(shoulder[k], shoulder[(k + 1) % 6], tip, "scatter", rng.uniform(0.9, 1.0), (sx, h * 0.5, sz))
+    wide = spread + high * 0.45
+    rim = ring(0.0, 0.0, 0.0, wide, 0.3, 0.6)
+    crown = ring(0.0, 0.0, high * 0.14, wide * 0.6, 0.3, 0.7)
+    band(rim, crown, (0.0, -0.2, 0.0))
+    top = m.vert((0.0, high * 0.17, 0.0), (0.72, 0.73, 0.76))
+    for k in range(6):
+        m.tri(crown[k], crown[(k + 1) % 6], top, "scatter", rng.uniform(0.9, 1.0), (0.0, -0.2, 0.0))
     return m
 
 
@@ -923,8 +943,8 @@ def bone_bits(seed, count, long):
 
 SCATTER = {
     # The names are the game's kinds of scatter; here they are all things of the dead floor.
-    "flower": [("salt_bloom_a", lambda: crystals(701, 7, 0.16, 0.2)), ("salt_bloom_b", lambda: crystals(702, 5, 0.22, 0.14))],
-    "bush": [("salt_tuft_a", lambda: crystals(711, 9, 0.6, 0.34)), ("salt_tuft_b", lambda: crystals(712, 6, 0.85, 0.3))],
+    "flower": [("salt_bloom_a", lambda: crystals(701, 4, 0.1, 0.12)), ("salt_bloom_b", lambda: crystals(702, 3, 0.13, 0.09))],
+    "bush": [("salt_tuft_a", lambda: crystals(711, 8, 0.24, 0.24)), ("salt_tuft_b", lambda: crystals(712, 5, 0.32, 0.18))],
     "pebble": [("salt_shards_a", lambda: shards(721, 3, 0.2)), ("salt_shards_b", lambda: shards(722, 5, 0.13))],
     "debris": [("salt_bones", lambda: bone_bits(731, 3, 0.55)), ("salt_bone_one", lambda: bone_bits(732, 1, 0.9))],
 }
