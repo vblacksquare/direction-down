@@ -31,6 +31,8 @@ const SINK := 0.16
 const SOLID := 0.9
 ## Metres between two points of a root.
 const STEP := 3.0
+## The last metres of a root, which go into the ground even where the rest of it arches.
+const TIP := 6.0
 ## The grid the distance to open ground is worked out on, metres.
 const CELL := 2.0
 
@@ -1028,9 +1030,11 @@ class _Plan:
 			var buried := r * SINK + (LevelNoise.value(i * 0.29, id * 5.1, seed + 13) - 0.5) * r * 0.4
 			# Its thin ends go into the earth.
 			var s := i * STEP
-			var dive := 1.0 - LevelNoise.smooth(0.0, 7.0, minf(long - s, s if not from_heart else long))
+			var to_end := minf(long - s, s if not from_heart else long)
+			var dive := 1.0 - LevelNoise.smooth(0.0, 7.0, to_end)
 			buried -= dive * (r + 0.6)
-			ys[i] = lerpf(buried, r + ARCH, lift[i])
+			# Even over open ground: a thin end left in the air at walking height is wood nothing solid stands for.
+			ys[i] = lerpf(buried, r + ARCH, lift[i] * LevelNoise.smooth(0.0, TIP, to_end))
 		var root := {"pts": pts, "y": ys, "r": rs, "pillar": false}
 		out.roots.append(root)
 		return root
