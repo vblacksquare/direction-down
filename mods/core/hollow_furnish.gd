@@ -728,6 +728,7 @@ class _Furnisher:
 	func _rest(id: String, at: Vector2, rot: int, sink: float) -> bool:
 		if not feet.has(id):
 			return false
+		at = at.snappedf(Level.HCELL)
 		if _narrows(id, at, rot) or _on_flat(id, at, rot):
 			return false
 		var middle := layout.terrain_at(at.x, at.y)
@@ -785,6 +786,8 @@ class _Furnisher:
 		var piece: LevelPieceDef = by_id.get(id)
 		if piece == null:
 			return
+		# On the lattice of the enemies' grid, so that a cell of the model is a cell of the world's.
+		at = at.snappedf(Level.HCELL)
 		var half := layout.outer_half()
 		var size := Vector2i(piece.size.y, piece.size.x) if rot % 2 == 1 else piece.size
 		layout.placements.append({"id": id, "cell": Vector2i(floori((at.x + half) / LevelPieceDef.BLOCK),

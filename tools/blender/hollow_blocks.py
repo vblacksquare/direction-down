@@ -26,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hollow_giants as giants  # noqa: E402
+import grid_boxes  # noqa: E402
 import level_blocks as lb  # noqa: E402
 import stone  # noqa: E402
 
@@ -1113,6 +1114,8 @@ def main():
             out.write("{\n" + ",\n".join('  %s: %s' % (json.dumps(k), json.dumps(v, separators=(",", ":")))
                                          for k, v in feet.items()) + "\n}\n")
     if "--only" not in sys.argv:
+        # What of a model the enemies' grid would not see gets its boxes.
+        grid_boxes.mend(sys.argv[sys.argv.index("--out") + 1])
         giants.export_far(sys.argv[sys.argv.index("--out") + 1])
 
 

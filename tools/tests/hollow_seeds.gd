@@ -16,10 +16,15 @@ const SHORT := 0.3
 const ROOT_AIR := 1.2
 ## The cells a model is measured by, metres.
 const CELL := 0.5
+## Square metres a level of floor that enemies walk and a model stands over, at most.
+const UNSEEN := 8.0
 
 var _frames := 0
 var _failed := 0
 var _shapes := {}
+## Piece id -> for every cell of its footprint that the model stands over, [middle, [[height, up or down], ...]].
+var _columns := {}
+var _unseen := 0.0
 ## Check -> [times it failed, the worst, its seed].
 var _faults := {}
 
@@ -46,6 +51,12 @@ func _physics_process(_delta: float) -> void:
 		else:
 			_failed += 1
 			print("[test] FAILED: %s, %d times, worst %.2f on seed %d" % [what, fault[0], fault[1], fault[2]])
+	var unseen := _unseen / SEEDS
+	if unseen <= UNSEEN:
+		print("[test] ok: %.1f m2 of a level's floor under models the enemies do not know of" % unseen)
+	else:
+		_failed += 1
+		print("[test] FAILED: %.1f m2 of a level's floor under models the enemies do not know of" % unseen)
 	print("[test] hollow_seeds: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -182,6 +193,7 @@ func _check_seed(s: int, walker: Node) -> void:
 					high = maxf(high, h)
 		if high - low >= 0.3:
 			_fault("the landing or the boss's site not flat", high - low, s)
+	_check_grid(level)
 	level.free()
 
 
@@ -207,6 +219,60 @@ func _check_loose(layout: LevelGenerator.Layout, piece: LevelPieceDef, pl: Dicti
 	node.free()
 	if high < 0.05:
 		_fault("a loose thing under the ground", -high, s)
+
+
+## Where a body of an enemy is, a metre over the floor, no model of a solid piece stands that the grid does not
+## hold: they would walk into what a player cannot.
+func _check_grid(level: Level) -> void:
+	var layout := level.layout
+	var cells := {}
+	for pl: Dictionary in layout.placements:
+		if pl.kind != "piece" or not pl.props:
+			continue
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if piece == null or piece.boxes.is_empty():
+			continue
+		var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * PI * 0.5), Vector3(pl.center.x, pl.lift, pl.center.z))
+		for column: Array in _columns_of(level, piece):
+			var at := place * Vector3((column[0] as Vector2).x, 0.0, (column[0] as Vector2).y)
+			var floor_y := layout.terrain_at(at.x, at.z)
+			if level.height_at(at.x, at.z) - floor_y >= 0.5 or layout.vault_at(at.x, at.z) - floor_y <= 2.0:
+				continue
+			var turns := 0
+			for hit: Vector2 in column[1]:
+				if hit.x > floor_y + 1.0 - float(pl.lift):
+					turns += int(hit.y)
+			if turns != 0:
+				cells[Vector2i(floori(at.x / CELL), floori(at.z / CELL))] = true
+	_unseen += cells.size() * CELL * CELL
+
+
+func _columns_of(level: Level, piece: LevelPieceDef) -> Array:
+	if not _columns.has(piece.id):
+		var faces := PieceSolid._faces(level._scene_of(piece))
+		var solid := PieceSolid.of(piece, level._scene_of(piece))
+		var hits := {}
+		for f in range(0, faces.size(), 3):
+			var a := faces[f]
+			var b := faces[f + 1]
+			var c := faces[f + 2]
+			var area := (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+			if absf(area) < 0.000001:
+				continue
+			for j in range(maxi(ceili(minf(a.z, minf(b.z, c.z)) / CELL + solid.rows * 0.5 - 0.5), 0),
+					mini(floori(maxf(a.z, maxf(b.z, c.z)) / CELL + solid.rows * 0.5 - 0.5) + 1, solid.rows)):
+				for i in range(maxi(ceili(minf(a.x, minf(b.x, c.x)) / CELL + solid.columns * 0.5 - 0.5), 0),
+						mini(floori(maxf(a.x, maxf(b.x, c.x)) / CELL + solid.columns * 0.5 - 0.5) + 1, solid.columns)):
+					var p := solid.cell_middle(i, j)
+					var u := ((p.x - a.x) * (c.z - a.z) - (c.x - a.x) * (p.y - a.z)) / area
+					var v := ((b.x - a.x) * (p.y - a.z) - (p.x - a.x) * (b.z - a.z)) / area
+					if u >= -0.0001 and v >= -0.0001 and u + v <= 1.0001:
+						hits.get_or_add(p, []).append(Vector2(a.y + u * (b.y - a.y) + v * (c.y - a.y), signf(area)))
+		var out: Array = []
+		for p: Vector2 in hits:
+			out.append([p, hits[p]])
+		_columns[piece.id] = out
+	return _columns[piece.id]
 
 
 func _in_sight(layout: LevelGenerator.Layout, eye: Vector3, center: Vector3, lift: float, high: float) -> bool:
