@@ -176,7 +176,8 @@ func _check_many_plans() -> void:
 	var bare: Array[int] = []
 	var crossed: Array[int] = []
 	var broken: Array[int] = []
-	for s in 500:
+	# The last four had a giant slid out of its quarter: rarer than one seed in two thousand.
+	for s: int in range(500) + [3893016, 37820759, 63749841, 6848799]:
 		var plan := Plan._Plan.new()
 		plan.rng.seed = s ^ Plan.SALT
 		plan.layout = LevelGenerator.blank(Plan.MAP_BLOCKS, Plan.RING_BLOCKS)

@@ -145,7 +145,9 @@ class _Plan:
 		take(cell, size)
 
 	## Puts `piece` on the free place nearest to `at`, up to `reach` blocks away. Returns where it stands, or null.
-	func put(piece: LevelPieceDef, at: Vector2, rot: int, reach: int = 2, margin: int = 0) -> Variant:
+	## `fits`, where given, says of the middle of a free place whether it will do.
+	func put(piece: LevelPieceDef, at: Vector2, rot: int, reach: int = 2, margin: int = 0,
+			fits := Callable()) -> Variant:
 		if piece == null:
 			return null
 		var size := turned(piece, rot)
@@ -156,7 +158,8 @@ class _Plan:
 					if maxi(absi(x), absi(z)) != r:
 						continue
 					var cell := first + Vector2i(x, z)
-					if in_map(cell, size) and open_at(cell, size, margin):
+					if in_map(cell, size) and open_at(cell, size, margin) \
+							and (not fits.is_valid() or fits.call(world_of(cell, size))):
 						add(piece, cell, rot)
 						return world_of(cell, size)
 		return null
@@ -309,12 +312,14 @@ class _Plan:
 			var side := Vector2(-way.y, way.x)
 			var tag: String = left.pop_back()
 			var piece := pick(tag)
+			# The search round a taken spot may slide it far: it must stay in its quarter, and near enough to be seen.
+			var in_sight := func(p: Vector2) -> bool: return p.dot(way) > absf(p.dot(side)) and p.length() < 168.0
 			for i in 48:
 				# Where the court or the boss's ground has its place, further out or in and more to one side.
 				var wide := 0.0 if i < 16 else 24.0
 				var out := rng.randf_range(far.x - wide, minf(far.y + wide, 142.0))
 				var at := way * out + side * clampf(rng.randf_range(-28.0 - wide, 28.0 + wide), -0.75 * out, 0.75 * out)
-				var stood: Variant = put(piece, at, facing(at, Vector2.ZERO), 2 if i < 16 else 4, 0)
+				var stood: Variant = put(piece, at, facing(at, Vector2.ZERO), 2 if i < 16 else 4, 0, in_sight)
 				if stood is Vector2:
 					held.append(stood)
 					break
