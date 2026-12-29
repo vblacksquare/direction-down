@@ -23,6 +23,8 @@ const STEEP_LOOSE := 1.1
 const ROOF_UNEVEN := 2.5
 ## Metres about the landing and the boss's site that nothing solid stands in.
 const FLAT := 15.0
+## The least share of a root fan on a wall that is seen.
+const FAN_SHOWN := 0.6
 
 
 ## `plan` is the HollowPlan.Plan the ground of `layout` was carved from.
@@ -509,7 +511,25 @@ class _Furnisher:
 			at += dir * 0.5
 		at += dir * 0.6
 		var basis := Basis(Vector3.UP, atan2(-dir.x, -dir.y))
-		_model(what, Transform3D(basis, Vector3(at.x, h.floor_y + up + sink, at.y)))
+		var place := Transform3D(basis, Vector3(at.x, h.floor_y + up + sink, at.y))
+		# Roots lie a hand thick on the wall: sunk as far as the rest, they are wholly in it.
+		if what == "rootfan":
+			var out := 0
+			while _shown(place) < FAN_SHOWN and out < 16:
+				place.origin -= Vector3(dir.x, 0.0, dir.y) * 0.3
+				out += 1
+			if _shown(place) < FAN_SHOWN:
+				return
+		_model(what, place)
+
+	## The share of a root fan set at `place` that stands out of the rock.
+	func _shown(place: Transform3D) -> float:
+		var shown := 0
+		for x: float in [-3.5, -1.75, 0.0, 1.75, 3.5]:
+			for y: float in [2.0, 4.0, 6.0, 8.0]:
+				var p := place * Vector3(x, y, 0.4)
+				shown += int(p.y > layout.terrain_at(p.x, p.z) and p.y < layout.vault_at(p.x, p.z))
+		return shown / 20.0
 
 	## A bridge of rock across hall `h` high under its vault, `aside` of its radius off the middle.
 	func _bridge(h: RefCounted, dir: Vector2, aside: float) -> void:

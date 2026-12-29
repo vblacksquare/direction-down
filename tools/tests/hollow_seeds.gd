@@ -25,6 +25,7 @@ var _shapes := {}
 ## Piece id -> for every cell of its footprint that the model stands over, [middle, [[height, up or down], ...]].
 var _columns := {}
 var _unseen := 0.0
+var _fans := 0
 ## Check -> [times it failed, the worst, its seed].
 var _faults := {}
 
@@ -44,13 +45,15 @@ func _physics_process(_delta: float) -> void:
 	for what: String in ["a foot over the ground", "a column short of the vault", "a hung cluster clear of the vault",
 			"a great tooth clear of the vault", "a far thing in mid-air", "a landmark out of sight",
 			"a giant missing or twice", "a hall or the boss's site shut off", "a gallery under 8 m", "the landing or the boss's site not flat",
-			"a loose thing under the ground"]:
+			"a loose thing under the ground",
+			"a root fan hidden in the rock"]:
 		var fault: Array = _faults.get(what, [0, 0.0, 0])
 		if fault[0] == 0:
 			print("[test] ok: not %s on %d seeds" % [what, SEEDS])
 		else:
 			_failed += 1
 			print("[test] FAILED: %s, %d times, worst %.2f on seed %d" % [what, fault[0], fault[1], fault[2]])
+	print("[test] %.1f root fans on the walls of a level" % (float(_fans) / SEEDS))
 	var unseen := _unseen / SEEDS
 	if unseen <= UNSEEN:
 		print("[test] ok: %.1f m2 of a level's floor under models the enemies do not know of" % unseen)
@@ -173,6 +176,14 @@ func _check_seed(s: int, walker: Node) -> void:
 			nearest = minf(nearest, minf(p.y - layout.terrain_at(p.x, p.z), layout.vault_at(p.x, p.z) - p.y))
 		if nearest > SHORT:
 			_fault("a far thing in mid-air", nearest, s)
+		if String(model.path).ends_with("rootfan.glb"):
+			var shown := 0
+			for v: Vector3 in verts:
+				var p := place * v
+				shown += int(p.y > layout.terrain_at(p.x, p.z) and p.y < layout.vault_at(p.x, p.z))
+			_fans += 1
+			if shown < verts.size() * 0.25:
+				_fault("a root fan hidden in the rock", float(shown) / verts.size(), s)
 	_check_teeth(level, s)
 	var walked: PackedByteArray = walker._walk(level, mouth)
 	var shut := 0
