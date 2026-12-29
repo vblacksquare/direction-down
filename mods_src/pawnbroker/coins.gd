@@ -148,7 +148,7 @@ func _tick(world: World, dt: float) -> void:
 			var feet: Vector3 = hero[1]
 			var size := world.size_of_player(peer)
 			if Vector2(feet.x - c.at.x, feet.z - c.at.z).length() > TAKE * size or absf(feet.y - c.at.y) > HIGH * size \
-					or world.scenes.shields(peer):
+					or world.in_safe_scene(peer):
 				continue
 			var value := int(VALUE[c.level])
 			world.push_event(["vfx", "pawn_taken", c.at, {"level": c.level}])

@@ -580,8 +580,7 @@ class Torrent extends Node3D:
 		if world.paused:
 			return
 		_gone += delta
-		var view: BossView = world.boss_view
-		if _gone > float(data.active) + 0.05 or (view != null and _gone > 0.3 and not view.telegraphs.has(data.id)):
+		if _gone > float(data.active) + 0.05 or (_gone > 0.3 and not world.attack_shown(int(data.id))):
 			queue_free()
 			return
 		var way := float(data.values.way)

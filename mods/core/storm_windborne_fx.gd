@@ -22,15 +22,9 @@ const SWORD_HILT := Vector3(1.96, 10.68, 1.14)
 ## Looks only: its clips "<anim>_torn" and "<anim>_bare" take as long as "<anim>".
 static func worn(world: World, telegraph: Dictionary, _node: Node3D) -> void:
 	var slot := int(telegraph.enemy)
-	if slot < 0 or world.enemy_view == null:
-		return
-	var boss := world.drawn_enemy(slot)
-	var cast: EnemyCasts.Cast = world.enemy_view.casts.casts.get(slot)
-	if boss.is_empty() or cast == null:
-		return
-	var suffix := worn_suffix(float(boss.health))
-	if suffix != "" and not cast.name.ends_with(suffix):
-		cast.name += suffix
+	var boss := world.drawn_enemy(slot) if slot >= 0 else {}
+	if not boss.is_empty():
+		world.vary_enemy_clip(slot, worn_suffix(float(boss.health)))
 
 
 ## The ending of its clips with this share of its health left.

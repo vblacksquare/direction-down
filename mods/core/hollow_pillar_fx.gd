@@ -205,9 +205,8 @@ static func crushed(world: World, data: Dictionary) -> void:
 ## [[middle, radius], ...] of what the sinking vault does not reach now: under the Pillar, and by the fallen stones.
 static func _havens(world: World, data: Dictionary) -> Array:
 	var out: Array = []
-	var slot := int(data.values.slot)
-	var c: Variant = world.enemy_view.cur.get(slot) if world.enemy_view else null
-	out.append([c[2] if c != null else data.points[0], float(data.values.under)])
+	var pillar := world.drawn_enemy(int(data.values.slot))
+	out.append([pillar.get("position", data.points[0]), float(data.values.under)])
 	if world.solids:
 		for s: Dictionary in world.solids.list.values():
 			if (s.data as Dictionary).has("pillar_stone"):

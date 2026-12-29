@@ -110,11 +110,11 @@ class Ward:
 	func _process(delta: float) -> void:
 		grown = minf(grown + delta / seconds, 1.0)
 		scale = Vector3.ONE * maxf(grown, 0.05)
-		var c: Variant = world.enemy_view.cur.get(slot) if world.enemy_view else null
-		if c == null:
+		var knight := world.drawn_enemy(slot)
+		if knight.is_empty():
 			return
-		position = position.lerp(c[2], minf(delta * 12.0, 1.0))
-		rotation.y = lerp_angle(rotation.y, float(c[3]), minf(delta * 10.0, 1.0))
+		position = position.lerp(knight.position, minf(delta * 12.0, 1.0))
+		rotation.y = lerp_angle(rotation.y, float(knight.yaw), minf(delta * 10.0, 1.0))
 
 
 static func ward(world: World, telegraph: Dictionary, node: Node3D) -> void:

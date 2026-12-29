@@ -3328,6 +3328,24 @@ func drawn_enemy(slot: int) -> Dictionary:
 	return enemy_view.drawn(slot) if enemy_view and not is_bot else {}
 
 
+## Client: the clip an enemy plays for the attack it is at now goes on as `<clip><suffix>`, another take of the same length
+## (its body worn, say). Nothing if it plays none, or that one already.
+func vary_enemy_clip(slot: int, suffix: String) -> void:
+	var cast: EnemyCasts.Cast = enemy_view.casts.casts.get(slot) if enemy_view else null
+	if cast != null and suffix != "" and not cast.name.ends_with(suffix):
+		cast.name += suffix
+
+
+## Client: whether an attack is still shown, by the `id` its views are given: false once it is over or called off.
+func attack_shown(id: int) -> bool:
+	return boss_view == null or boss_view.telegraphs.has(id)
+
+
+## Server: whether a player watches a scene that keeps its watchers safe.
+func in_safe_scene(peer: int) -> bool:
+	return scenes.shields(peer)
+
+
 ## Client: what it knows of a boss fight (0: the boss point's): `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`; {} if
 ## there is none.
 func boss_state(fight: int = 0) -> Dictionary:

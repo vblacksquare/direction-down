@@ -672,7 +672,7 @@ func _flare(world: World, data: Dictionary, node: Node3D) -> void:
 	Looks.flare(node, float(data.windup), func() -> Array:
 		# A client has only the boss as it is drawn: it walks on while the window swells.
 		var source := seen_at
-		var drawn: Dictionary = world.enemy_view.drawn(slot) if world.enemy_view else {}
+		var drawn: Dictionary = world.drawn_enemy(slot)
 		if not drawn.is_empty():
 			source = (drawn.position as Vector3) + Basis(Vector3.UP, drawn.yaw) * local * float(drawn.size)
 		var p: Player = world.local_player
