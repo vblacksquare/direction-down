@@ -407,25 +407,204 @@ def water_tower(p, seed):
     bf.lamp(m, 2.6, top + 0.5, 3.0, 1.6)
 
 
+def _slab(m, corners, top, colour, shade, lean):
+    """A flat paving stone: its top within `corners`, its foot a little wider and under the ground."""
+    cx = sum(c[0] for c in corners) / 4.0
+    cz = sum(c[1] for c in corners) / 4.0
+    lo = [(x + (x - cx) * 0.06, -0.03, z + (z - cz) * 0.06) for x, z in corners]
+    hi = [(x - (x - cx) * 0.03, top + (x - cx) * lean[0] + (z - cz) * lean[1], z - (z - cz) * 0.03) for x, z in corners]
+    bf.hexa(m, lo, hi, colour, shade, bottom=False)
+
+
+@near
+def _pebble(m, rng, x, z, w):
+    drum(m, x, z, [(-0.01, w), (w * rng.uniform(0.35, 0.6), w * 0.55)], BARK if rng.uniform() < 0.6 else DAUB, rng.randint(4, 6),
+         rng.uniform(0.1, 0.6), rng.uniform(0.0, 3.0))
+
+
+@near
+def _weed(m, rng, x, z):
+    """A dry tuft between two stones."""
+    for _ in range(rng.randint(5, 10)):
+        a, lean, h = rng.uniform(0, 6.28), rng.uniform(0.03, 0.16), rng.uniform(0.07, 0.22)
+        bx, bz = x + rng.uniform(-0.09, 0.09), z + rng.uniform(-0.09, 0.09)
+        tri(m, (bx - 0.012, 0.0, bz), (bx + 0.012, 0.0, bz), (bx + lean * math.cos(a), h, bz + lean * math.sin(a)), STRAW,
+            rng.uniform(0.0, 0.34))
+
+
+@near
+def _wear(m, rng, pts, top, colour, shade):
+    """A crack that wanders across a stone, and the pits in it."""
+    cx = sum(c[0] for c in pts) / 4.0
+    cz = sum(c[1] for c in pts) / 4.0
+    y = top + 0.014
+    if rng.uniform() < 0.55:
+        k = rng.randint(0, 4)
+        x0, z0 = (pts[k][0] + pts[(k + 1) % 4][0]) / 2, (pts[k][1] + pts[(k + 1) % 4][1]) / 2
+        path = [(x0 + (cx - x0) * t + rng.uniform(-0.09, 0.09), z0 + (cz - z0) * t + rng.uniform(-0.09, 0.09))
+                for t in (0.1, 0.45, 0.8, 1.15)]
+        for (ax, az), (bx, bz) in zip(path, path[1:]):
+            beam(m, (ax, y, az), (bx, y, bz), 0.007, colour, max(shade - 0.34, 0.0), 3)
+    for _ in range(rng.randint(0, 5)):
+        x, z = cx + rng.uniform(-0.4, 0.4), cz + rng.uniform(-0.4, 0.4)
+        w = rng.uniform(0.04, 0.13)
+        box(m, x, y - 0.022, z, w, 0.012, w * rng.uniform(0.4, 0.8), colour, max(shade + rng.uniform(-0.16, 0.12), 0.0), rng.uniform(0.0, 3.1),
+            bottom=False)
+
+
+def _paving(m, rng):
+    """Rings of flat stones round a middle one, worn, cracked and here and there gone; toward one side the dust has
+    taken most of them, and the outer courses are only what is left."""
+    # The middle one has split: what is left is five wedges that no longer meet.
+    turn = 0.3
+    for k in range(5):
+        span = (1.5, 1.05, 1.35, 1.1, 1.283)[k]
+        pts = [(rr * math.cos(t), rr * math.sin(t)) for rr, t in
+               ((0.07, turn + 0.3), (1.19 + rng.uniform(-0.1, 0.06), turn + 0.035), (1.19 + rng.uniform(-0.1, 0.06), turn + span - 0.035),
+                (0.07, turn + span - 0.3))]
+        _slab(m, pts, rng.uniform(0.038, 0.056), BARK if k % 2 else IRON, rng.uniform(0.55, 0.8), (0.0, 0.0))
+        _wear(m, rng, pts, 0.042, BARK if k % 2 else IRON, 0.65)
+        turn += span
+    buried = 2.5  # radians: where the dust lies over them
+    r = 1.3
+    for ring, width in enumerate((1.2, 1.4, 1.3, 1.5, 1.35, 1.45, 0.8, 0.7)):
+        mid = r + width / 2
+        a = rng.uniform(0.0, 6.28)
+        end = a + 2 * math.pi
+        while a < end - 0.05:
+            step = min(rng.uniform(1.05, 1.95) / mid, end - a)
+            if end - a - step < 0.6 / mid:
+                step = end - a
+            middle = a + step / 2
+            off = math.atan2(math.sin(middle - buried), math.cos(middle - buried))
+            gone = 0.03 + max(ring - 2, 0) * 0.055 + (0.55 if abs(off) < 0.62 and ring > 2 else 0.0) + (0.35 if ring >= 6 else 0.0)
+            if rng.uniform() >= gone:
+                g = 0.055 / mid
+                jit = lambda: rng.uniform(-0.075, 0.075)
+                pts = [(rr * math.cos(t) + jit(), rr * math.sin(t) + jit()) for rr, t in
+                       ((r + 0.05, a + g), (r + width - 0.05, a + g), (r + width - 0.05, a + step - g), (r + 0.05, a + step - g))]
+                top = rng.uniform(0.03, 0.058)
+                lean = (rng.uniform(-0.012, 0.012), rng.uniform(-0.012, 0.012))
+                roll = rng.uniform()
+                if roll < 0.66:
+                    colour, shade = BARK, rng.uniform(0.42, 0.72)
+                elif roll < 0.8:
+                    colour, shade = IRON, rng.uniform(0.7, 0.92)
+                else:
+                    colour, shade = DAUB, rng.uniform(0.0, 0.1)
+                if rng.uniform() < 0.13 and step * mid > 1.3:  # broken across
+                    ax, az = (pts[0][0] + pts[3][0]) / 2 + jit(), (pts[0][1] + pts[3][1]) / 2 + jit()
+                    bx, bz = (pts[1][0] + pts[2][0]) / 2 + jit(), (pts[1][1] + pts[2][1]) / 2 + jit()
+                    dx, dz = -math.sin(middle) * 0.035, math.cos(middle) * 0.035
+                    _slab(m, [pts[0], pts[1], (bx - dx, bz - dz), (ax - dx, az - dz)], top, colour, shade, lean)
+                    _slab(m, [(ax + dx, az + dz), (bx + dx, bz + dz), pts[2], pts[3]], top * 0.7, colour, shade - 0.05, lean)
+                else:
+                    _slab(m, pts, top, colour, shade, lean)
+                _wear(m, rng, pts, top, colour, shade)
+            elif rng.uniform() < 0.6:  # where one was lifted, its bed and the rubble of it
+                for _ in range(rng.randint(2, 6)):
+                    rr, t = r + rng.uniform(0.15, width - 0.15), a + rng.uniform(0.0, step)
+                    _pebble(m, rng, rr * math.cos(t), rr * math.sin(t), rng.uniform(0.06, 0.16))
+            if rng.uniform() < 0.3:  # something dry that rooted in the joint
+                rr, t = r + rng.choice((0.02, width - 0.02)), a + rng.uniform(0.0, step)
+                _weed(m, rng, rr * math.cos(t), rr * math.sin(t))
+            for _ in range(rng.randint(0, 3)):  # grit in the joint
+                rr, t = r + rng.uniform(0.0, width), a + rng.uniform(-0.04, 0.04) / mid
+                _pebble(m, rng, rr * math.cos(t), rr * math.sin(t), rng.uniform(0.025, 0.06))
+            a += step
+        r += width
+
+
+def _chaff(m, rng):
+    """Straw trodden into the joints and lying in heaps where it was last forked."""
+    heaps = [(rng.uniform(0, 6.28), rng.uniform(5.0, 11.0)) for _ in range(7)]
+    for k in range(520):
+        if k < 300:
+            a, r = heaps[k % 7]
+            x, z = r * math.cos(a) + rng.normal(0.0, 0.42), r * math.sin(a) + rng.normal(0.0, 0.42)
+            y = 0.06 + rng.uniform(0.0, 0.07)
+        else:
+            a, r = rng.uniform(0, 6.28), rng.uniform(1.6, 12.0)
+            x, z, y = r * math.cos(a), r * math.sin(a), 0.052
+        t = rng.uniform(0, 6.28)
+        length = rng.uniform(0.14, 0.4)
+        beam(m, (x, y, z), (x + math.cos(t) * length, y + rng.uniform(-0.012, 0.02), z + math.sin(t) * length), 0.01, STRAW,
+             rng.uniform(0.32, 0.68), 3)
+
+
+@near
+def _left_on_the_floor(m, rng):
+    """The things of the last threshing, where they were dropped. All lie low: one walks over them."""
+    # A flail: the staff and the swingle on its thong.
+    beam(m, (3.7, 0.09, -3.9), (5.2, 0.09, -3.2), 0.035, WOOD, 0.55, 6)
+    beam(m, (5.34, 0.09, -3.13), (5.62, 0.09, -2.45), 0.052, DARKWOOD, 0.6, 6)
+    bent(m, [(5.2, 0.09, -3.2), (5.33, 0.13, -3.24), (5.34, 0.09, -3.13)], [0.014] * 3, IRON, 0.5, 3)
+    # A wooden rake, teeth down.
+    beam(m, (-4.3, 0.1, -3.4), (-6.0, 0.14, -2.2), 0.03, CUT, 0.45, 6)
+    beam(m, (-6.24, 0.14, -2.54), (-5.76, 0.14, -1.86), 0.042, WOOD, 0.5, 4)
+    for k in range(7):
+        t = k / 6.0
+        x, z = -6.22 + 0.44 * t, -2.51 + 0.62 * t
+        beam(m, (x, 0.13, z), (x - 0.04, 0.02, z - 0.03), 0.016, CUT, 0.4, 3)
+    # A sieve with what was in it.
+    cx, cz = -3.6, 4.3
+    for k in range(16):
+        a, b = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
+        beam(m, (cx + 0.5 * math.cos(a), 0.11, cz + 0.5 * math.sin(a)), (cx + 0.5 * math.cos(b), 0.11, cz + 0.5 * math.sin(b)),
+             0.05, WOOD, 0.62, 4)
+    for k in range(-3, 4):
+        half = math.sqrt(max(0.25 - (k * 0.13) ** 2, 0.0))
+        beam(m, (cx + k * 0.13, 0.07, cz - half), (cx + k * 0.13, 0.07, cz + half), 0.008, STRAW, 0.2, 3)
+        beam(m, (cx - half, 0.078, cz + k * 0.13), (cx + half, 0.078, cz + k * 0.13), 0.008, STRAW, 0.2, 3)
+    # A sack that burst, and the seed out of it.
+    bent(m, [(4.75, 0.08, 3.35), (4.98, 0.15, 3.47), (5.38, 0.2, 3.7), (5.72, 0.13, 3.88), (5.92, 0.07, 3.98)], [0.07, 0.22, 0.27, 0.2, 0.12],
+         LINEN, 0.28, 7)
+    bent(m, [(4.6, 0.05, 3.2), (4.72, 0.1, 3.32), (4.8, 0.09, 3.38)], [0.13, 0.05, 0.08], LINEN, 0.45, 5)
+    beam(m, (4.76, 0.04, 3.44), (4.84, 0.19, 3.3), 0.018, DARKWOOD, 0.4, 4)
+    drum(m, 6.15, 4.05, [(0.0, 0.52), (0.075, 0.28), (0.1, 0.06)], STRAW, 10, 0.5)
+    for k in range(70):
+        x, z = 6.3 + rng.normal(0.0, 0.42), 4.15 + rng.normal(0.0, 0.3)
+        a = rng.uniform(0, 6.28)
+        tri(m, (x, 0.056, z), (x + 0.04 * math.cos(a), 0.056, z + 0.04 * math.sin(a)),
+            (x + 0.04 * math.cos(a + 2.2), 0.066, z + 0.04 * math.sin(a + 2.2)), STRAW, rng.uniform(0.45, 0.8))
+    # A wheel off a cart, flat, two of its spokes gone.
+    cx, cz = 7.6, -5.3
+    for k in range(14):
+        a, b = 2 * math.pi * k / 14, 2 * math.pi * (k + 1) / 14
+        if k == 9:
+            continue
+        beam(m, (cx + 0.72 * math.cos(a), 0.09, cz + 0.72 * math.sin(a)), (cx + 0.72 * math.cos(b), 0.09, cz + 0.72 * math.sin(b)),
+             0.06, DARKWOOD, 0.55, 4)
+    for k in (0, 1, 3, 4, 6, 7):
+        a = 2 * math.pi * k / 8
+        beam(m, (cx, 0.1, cz), (cx + 0.7 * math.cos(a), 0.09, cz + 0.7 * math.sin(a)), 0.033, WOOD, 0.45, 4)
+    drum(m, cx, cz, [(0.0, 0.15), (0.2, 0.12), (0.22, 0.05)], IRON, 8, 0.6)
+    # A threshing board, its flints up, and the rope that drew it.
+    for k in range(3):
+        x = -7.3 + k * 0.3
+        box(m, x, 0.02, 5.4 + k * 0.05, 0.27, 0.07, 1.8, WOOD, 0.35 + 0.08 * k, 0.18)
+    for k in range(30):
+        x, z = -7.3 + rng.uniform(-0.1, 0.72), 5.4 + rng.uniform(-0.75, 0.75)
+        box(m, x, 0.09, z, 0.04, 0.03, 0.07, IRON, 0.7, rng.uniform(0, 3.14), bottom=False)
+    bent(m, [(-7.15, 0.1, 4.55), (-6.6, 0.06, 3.9), (-6.9, 0.05, 3.3), (-6.3, 0.05, 2.9)], [0.022] * 4, LINEN, 0.3, 3)
+    # A yoke and a jar on its side.
+    bent(m, [(1.2, 0.09, 7.3), (1.55, 0.09, 7.62), (2.0, 0.11, 7.55), (2.45, 0.09, 7.75), (2.85, 0.09, 7.45)], [0.055] * 5, WOOD,
+         0.5, 6)
+    for x, z in ((1.62, 7.6), (2.42, 7.73)):
+        bent(m, [(x - 0.14, 0.09, z), (x - 0.1, 0.06, z - 0.42), (x + 0.1, 0.06, z - 0.42), (x + 0.14, 0.09, z)], [0.022] * 4, CUT,
+             0.4, 4)
+    bent(m, [(-2.2, 0.16, -6.4), (-2.45, 0.19, -6.55), (-2.75, 0.17, -6.72), (-2.9, 0.12, -6.8)], [0.13, 0.2, 0.15, 0.07], CLAY, 0.55, 8)
+    bf.drum(m, -2.93, -6.83, [(0.05, 0.09), (0.19, 0.09)], HOLLOW, 8, 0.5)
+
+
 def threshing_floor(p, seed):
-    """What lies under the landing: the yard's threshing floor, a ring of flat stones round a floor of beaten earth."""
+    """What lies under the landing: the yard's threshing floor, paved in rings, with straw in its joints and the things
+    of the last threshing on it. Nothing of it is in the way: it has no boxes."""
     rng = np.random.RandomState(seed)
     m = p.decor
-    for r, n, size, gaps in ((12.7, 58, 0.5, 0.14), (13.9, 26, 0.3, 0.5)):
-        for k in range(n):
-            a = 2 * math.pi * (k + rng.uniform(-0.3, 0.3)) / n
-            # Whole stretches of the ring are gone, not every third stone.
-            if rng.uniform() < gaps or math.sin(a * 3 + seed) > 0.86:
-                continue
-            x, z = (r + rng.uniform(-0.35, 0.35)) * math.cos(a), (r + rng.uniform(-0.35, 0.35)) * math.sin(a)
-            w = size * rng.uniform(0.55, 1.2)
-            drum(m, x, z, [(-0.03, w * 0.62), (rng.uniform(0.06, 0.13), w * 0.45), (0.15, w * 0.1)], DAUB, rng.randint(5, 8),
-                 rng.uniform(0.02, 0.3))
-    for k in range(36):  # straw trodden into it
-        a, r = rng.uniform(0, 2 * math.pi), rng.uniform(4.0, 12.0)
-        x, z, t = r * math.cos(a), r * math.sin(a), a + math.pi / 2 + rng.uniform(-0.4, 0.4)
-        length = rng.uniform(0.15, 0.35)
-        beam(m, (x, 0.008, z), (x + math.cos(t) * length, 0.01, z + math.sin(t) * length), 0.008, STRAW, rng.uniform(0.15, 0.35), 3)
+    _paving(m, rng)
+    _chaff(m, rng)
+    _left_on_the_floor(m, rng)
 
 
 # ---------------------------------------------------------------------------------------------------------

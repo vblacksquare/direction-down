@@ -76,6 +76,10 @@ void fragment() {
 	} else if (kind == 5) {
 		c *= 0.82 + 0.34 * vnoise(world_pos.xz * 3.1 + world_pos.y * 2.3);
 	}
+	// The stones underfoot, the threshing floor's: mottled and gritty, not one colour a stone.
+	if ((kind == 5 || kind == 8 || kind == 12) && nrm.y > 0.7 && abs(world_pos.y) < 0.12) {
+		c *= 0.74 + 0.34 * vnoise(world_pos.xz * 1.9) + mix(0.09, 0.18 * vnoise(world_pos.xz * 13.0), near);
+	}
 	ALBEDO = weathered(c, world_pos, nrm.y);
 	ROUGHNESS = mix(0.86, 0.5, weather_wet);
 	SPECULAR = 0.2 * weather_wet;

@@ -7,6 +7,7 @@ extends RefCounted
 const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const Plan := preload("barren_fields_plan.gd")
 const Drift := preload("barren_fields_drift.gdshader")
+const Tilth := preload("barren_fields_tilth.gd")
 const MODELS := "res://mods/core/models/barren_fields/%s.glb"
 ## The models of every kind, and how far each swings in the wind.
 const KINDS := {
@@ -33,7 +34,8 @@ static func register(api: ModApi, planet: String) -> void:
 		holder.name = "BarrenGround"
 		level.add_child(holder)
 		_drifts(holder, level)
-		_wires(holder, level.layout, level.layout.notes.get("bf_wires", [])))
+		_wires(holder, level.layout, level.layout.notes.get("bf_wires", []))
+		Tilth.build(holder, level, level.layout.notes.get("bf_ways", [])))
 
 
 static func _mesh(name: String) -> Mesh:

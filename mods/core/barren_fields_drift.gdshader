@@ -9,6 +9,10 @@ render_mode cull_disabled;
 
 // How far a metre of it swings.
 uniform float swing = 1.0;
+// Dust has no edge: where the vertex colour's alpha falls, only grains of it are left (barren_fields_tilth.gd).
+uniform bool ragged = false;
+
+varying float cover;
 
 varying vec3 colour;
 varying vec3 world_pos;
@@ -23,9 +27,13 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	colour = COLOR.rgb;
+	cover = COLOR.a;
 }
 
 void fragment() {
+	if (ragged && cover < 0.55 * vnoise(world_pos.xz * 8.0) + 0.45 * vnoise(world_pos.xz * 31.0)) {
+		discard;
+	}
 	vec3 nrm = normalize(world_nrm);
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	ALBEDO = weathered(colour, world_pos, nrm.y);

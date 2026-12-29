@@ -1339,25 +1339,21 @@ class _Plan:
 					# A crest is pale dust, a hollow dark.
 					_tones[k] = clampf(_tones[k] * 0.4 + h * 0.22, -1.0, 1.0)
 
-	## The threshing floor the ship comes down on: a round of beaten pale earth, swept in rings.
+	## Under the threshing floor's stones the earth is dark, so that their joints read; no line rounds it.
 	func _threshing_floor() -> void:
 		var n := layout.samples()
 		var outer := layout.outer_half()
-		var span := _span(Rect2(-18.0, -18.0, 36.0, 36.0))
+		var span := _span(Rect2(-15.0, -15.0, 30.0, 30.0))
 		for j in range(span[2], span[3] + 1):
 			var z := j - outer
 			for i in range(span[0], span[1] + 1):
 				var x := i - outer
-				var d := sqrt(x * x + z * z)
-				if d >= 17.0:
+				var d := sqrt(x * x + z * z) + (LevelNoise.value(x * 0.21, z * 0.21, seed + 83) - 0.5) * 6.0
+				if d >= 14.0:
 					continue
 				var k := j * n + i
-				var t := d / 3.4
-				t -= floorf(t)
-				var tone := 0.55 - 0.32 * _ease(1.0 - absf(t - 0.5) * 4.0)
-				if d > 12.6:
-					tone = -0.55
-				_tones[k] = lerpf(tone, _tones[k], _ease((d - 14.5) / 2.5))
+				var grain := LevelNoise.value(x * 0.5, z * 0.5, seed + 89) - 0.5
+				_tones[k] = lerpf(-0.3 + 0.5 * grain, _tones[k], _ease((d - 9.0) / 5.0))
 
 	## The one furrow the plough cut through a sown field: the way in that wakes nothing.
 	func _plough_furrow(s: Dictionary) -> void:
@@ -1485,4 +1481,5 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	plan.run()
 	plan.layout.notes["bf_sown"] = plan.sown
 	plan.layout.notes["bf_drifts"] = plan.drifts
+	plan.layout.notes["bf_ways"] = plan.ways
 	return plan.layout
