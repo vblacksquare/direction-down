@@ -376,7 +376,8 @@ func _blocked(x: float, z: float) -> bool:
 ## where the planet asks for that.
 func _growth(x: float, z: float) -> float:
 	var d := _density(x, z)
-	if d < _bare and LevelNoise.fbm(x, z, 23.0, 2, _seed + 9) > 0.53 and _view.covered[_sample(x, z)] == 0:
+	var k := _sample(x, z)
+	if d < _bare and LevelNoise.fbm(x, z, 23.0, 2, _seed + 9) > 0.53 and _view.covered[k] == 0 and _view.paving[k] < 0.2:
 		return _bare
 	return d
 
