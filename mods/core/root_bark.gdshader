@@ -20,12 +20,20 @@ uniform float moss_amount = 1.0;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
-#include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying vec3 cloud_tint;
 varying float mist;
+
+// The light of the world (painted_light.gdshaderinc), but what the leaves cast on the wood is only half as dark: in full
+// it lies on a pale trunk as black blotches that read as holes.
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float shadow = LIGHT_IS_DIRECTIONAL ? mix(0.5, 1.0, smoothstep(0.3, 0.7, ATTENUATION)) : ATTENUATION;
+	float band = smoothstep(-0.02, 0.06, ndl) * 0.34 + smoothstep(0.2, 0.3, ndl) * 0.38;
+	DIFFUSE_LIGHT += LIGHT_COLOR * band * shadow / PI;
+}
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
