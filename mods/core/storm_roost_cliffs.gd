@@ -275,10 +275,12 @@ class _Skin:
 		for d: Array in [[-1.9, 0.02], [-0.7, 0.12]]:
 			var q: Vector2 = p + out * (crest + float(d[0]))
 			verts.append(Vector3(q.x, _height(q) + float(d[1]) - ends * 0.3, q.y))
-		var lip := p + out * (crest + (0.45 + ragged * 0.6) * (1.0 - ends) - 0.3 * ends)
-		verts.append(Vector3(lip.x, top - 0.12 - ends * 0.6, lip.y))
-		var under := p + out * (crest + 0.25 - 0.55 * ends)
-		verts.append(Vector3(under.x, top - 0.55 - ends * 0.6, under.y))
+		var lip_y := top - 0.12 - ends * 0.6
+		var lip := p + out * _held(ground, crest + (0.45 + ragged * 0.6) * (1.0 - ends) - 0.3 * ends, lip_y)
+		verts.append(Vector3(lip.x, lip_y, lip.y))
+		var under_y := top - 0.55 - ends * 0.6
+		var under := p + out * _held(ground, crest + 0.25 - 0.55 * ends, under_y)
+		verts.append(Vector3(under.x, under_y, under.y))
 		var y_top := top - 0.55
 		var wobble := (LevelNoise.fbm(p.x, p.y, 17.0, 2, 79) - 0.5) * 1.6
 		var rib: float = profile["rib"]
@@ -310,22 +312,26 @@ class _Skin:
 			var broken := (LevelNoise.fbm(p.x, p.y, 3.4, 1, 151 + k) - 0.5) * (1.1 if hard else 0.0) * (1.0 - ends)
 			# Its head, the break across its middle and its foot.
 			for ring: Array in [[high, -0.16], [lerpf(low, high, 0.5 + block * 0.6), broken], [low, 0.0]]:
-				var q := p + out * (reach + float(ring[1]))
+				var q := p + out * _held(ground, reach + float(ring[1]), ring[0])
 				verts.append(Vector3(q.x, ring[0], q.y))
-		for k in range(2, verts.size()):
-			verts[k] = _held(verts[k], out)
 		return verts
 
-	## A point of the face drawn back while it hangs at the height of a walker's body further than HELD out past the
-	## ground that stops them: nothing solid is there, and a walker would go into the rock.
-	func _held(point: Vector3, out: Vector2) -> Vector3:
-		var q := Vector2(point.x, point.z)
+	## How far out of the line a point of the face at height `y` stands: drawn back while it hangs at the height of a
+	## walker's body further than HELD out past the ground that stops them. Nothing solid is there, and a walker would go
+	## into the rock. `ground` is what the profile measured, so this asks the terrain nothing.
+	func _held(ground: PackedFloat32Array, out: float, y: float) -> float:
 		for step in HOLDS:
-			var over := point.y - _height(q)
-			if over < 0.35 or over > BODY or _height(q - out * HELD) >= point.y:
+			var over := y - _sample(ground, out)
+			if over < 0.35 or over > BODY or _sample(ground, out - HELD) >= y:
 				break
-			q -= out * 0.25
-		return Vector3(q.x, point.y, q.y)
+			out -= 0.25
+		return out
+
+	## The measured ground `out` of the line.
+	func _sample(ground: PackedFloat32Array, out: float) -> float:
+		var t := clampf((out + REACH) / STEP, 0.0, ground.size() - 1.001)
+		var k := int(t)
+		return lerpf(ground[k], ground[k + 1], t - k)
 
 	func _bucket(at: Vector2, skin: _Line) -> Array:
 		var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
