@@ -33,6 +33,7 @@ const SOLID := 0.9
 const STEP := 3.0
 ## How far one sample of ground may stand over all the samples round it, metres.
 const SPIKE := 0.5
+const TALL_SPIKE := 2.4
 ## The last metres of a root, which go into the ground even where the rest of it arches.
 const TIP := 6.0
 ## The grid the distance to open ground is worked out on, metres.
@@ -319,7 +320,8 @@ static func _blunt_spikes(layout: LevelGenerator.Layout, floor_h: PackedFloat32A
 	var n := layout.samples()
 	var from := layout.terrain.duplicate()
 	for k in range(n + 1, n * n - n - 1):
-		if from[k] - floor_h[k] <= SPIKE:
+		# A low one stays: it is all that makes the thin end of a root solid.
+		if from[k] - floor_h[k] <= TALL_SPIKE:
 			continue
 		var round_it := maxf(maxf(from[k - 1], from[k + 1]), maxf(from[k - n], from[k + n]))
 		round_it = maxf(round_it, maxf(maxf(from[k - n - 1], from[k - n + 1]), maxf(from[k + n - 1], from[k + n + 1])))
