@@ -4,18 +4,18 @@
 	"bones": 82,
 	"ids_per_row": 82,
 	"table_rows": 83,
-	"frames": 2033,
+	"frames": 2426,
 	"data": "treant.vat",
 	"bounds": {
 		"position": [
-			-8.7984,
+			-9.3196,
 			-13.0457,
 			-8.2542
 		],
 		"size": [
-			18.9945,
+			19.5157,
 			27.3845,
-			14.7241
+			15.0937
 		]
 	},
 	"height": 10.5892,
@@ -132,22 +132,50 @@
 			"loop": false,
 			"speed": 0.0
 		},
-		"roar": {
+		"thicket": {
 			"start": 1520,
+			"frames": 127,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"grove": {
+			"start": 1647,
+			"frames": 145,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"grove_loop": {
+			"start": 1792,
+			"frames": 48,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"grove_end": {
+			"start": 1840,
+			"frames": 73,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 1913,
 			"frames": 133,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"stagger": {
-			"start": 1653,
+			"start": 2046,
 			"frames": 67,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1720,
+			"start": 2113,
 			"frames": 313,
 			"fps": 60.0,
 			"loop": false,
@@ -211,9 +239,27 @@
 			"clip": "spit",
 			"time": 1.25,
 			"position": [
-				-0.0118,
-				4.6038,
-				-2.8083
+				0.1518,
+				4.4836,
+				-2.8086
+			]
+		},
+		"thicket": {
+			"clip": "thicket",
+			"time": 1.4,
+			"position": [
+				0.012,
+				1.3827,
+				-6.1079
+			]
+		},
+		"grove": {
+			"clip": "grove",
+			"time": 2.4,
+			"position": [
+				-0.0441,
+				0.5155,
+				-5.6449
 			]
 		},
 		"attack": {
