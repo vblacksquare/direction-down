@@ -22,7 +22,7 @@ const QUAY_STEP := 3.3
 const QUAY_REACH := 21.0
 const ROCK := "res://mods/core/level/warm_mire/textures/rock_albedo.png"
 
-const STEAM_SHADER := "
+const STEAM_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, unshaded, shadows_disabled, cull_disabled, fog_disabled;
 // A soft bank of steam over the bog: a billboard whose edge is eaten by slow noise. It fades where it meets the ground,
@@ -75,9 +75,9 @@ void fragment() {
 	ALBEDO = color * (0.85 + 0.25 * UV.y);
 	ALPHA = a;
 }
-"
+"""
 
-const BUBBLE_SHADER := "
+const BUBBLE_SHADER := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, unshaded, shadows_disabled, cull_disabled;
 // A bubble that comes up through the black water, swells and bursts into a widening ring.
@@ -107,7 +107,7 @@ void fragment() {
 	ALBEDO = color;
 	ALPHA = a;
 }
-"
+"""
 
 
 static func dress(ctx: Dictionary) -> void:
