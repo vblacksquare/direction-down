@@ -360,12 +360,21 @@ def cart(p, x, z, yaw=0.0, tipped=0.0, loaded=True, seed=3):
 # Houses
 # ---------------------------------------------------------------------------------------------------------
 
+def on_grid(c, thick):
+    """The middle line of a wall `thick` wide, moved from `c` as little as it takes to lie over the middles of a row of
+    cells of the enemies' height grid (0.5 m, middles at 0.25 + 0.5 k from the piece's origin). A thinner wall that
+    lies between two rows is not on the grid, and walkers go through it. Of two rows as near, the outer one."""
+    mid = math.copysign((math.floor(abs(c) / 0.5) + 0.5) * 0.5, c)
+    reach = thick / 2 - 0.03
+    return mid + min(max(c - mid, -reach), reach)
+
+
 def wall(p, x0, z0, x1, z1, height, colour, shade=0.5, gaps=(), thick=0.24, top=None):
     """A wall along x or z from (x0, z0) to (x1, z1); `gaps` are (from, to, sill, head) along it in metres: a door
     (sill 0) or a window."""
     along_x = abs(z1 - z0) < 1e-6
     a0, a1 = (min(x0, x1), max(x0, x1)) if along_x else (min(z0, z1), max(z0, z1))
-    c = z0 if along_x else x0
+    c = on_grid(z0 if along_x else x0, thick)
 
     def part(u0, u1, y0, y1):
         if u1 - u0 < 0.05 or y1 - y0 < 0.05:
@@ -474,10 +483,11 @@ def house_sheet(p, seed):
     w, d, h = 5.2, 3.6, 2.5
     zc = -1.7
     front = zc + d / 2
-    wall(p, -w / 2, zc - d / 2, w / 2, zc - d / 2, h, RUST, 0.45)
-    wall(p, -w / 2 + 0.12, zc - d / 2, -w / 2 + 0.12, front, h, ZINC, 0.45, gaps=[(zc - 0.5, zc + 0.5, 1.0, 1.8)])
-    wall(p, w / 2 - 0.12, zc - d / 2, w / 2 - 0.12, front, h, RUST, 0.55)
-    wall(p, -w / 2, front, w / 2, front, h, RUST, 0.5, gaps=[(-0.9, 0.7, 0.0, 2.15)])
+    back, end = zc - d / 2 - 0.04, w / 2 - 0.14  # the walls stand on the grid's rows (on_grid): to meet there
+    wall(p, -end, zc - d / 2, end, zc - d / 2, h, RUST, 0.45)
+    wall(p, -w / 2 + 0.12, back, -w / 2 + 0.12, front, h, ZINC, 0.45, gaps=[(zc - 0.5, zc + 0.5, 1.0, 1.8)])
+    wall(p, w / 2 - 0.12, back, w / 2 - 0.12, front, h, RUST, 0.55)
+    wall(p, -end, front, end, front, h, RUST, 0.5, gaps=[(-0.9, 0.7, 0.0, 2.15)])
     open_door(p.aerial, -0.95, front + 0.14, 1.45, 2.1, 2.0, WOOD)
     m = p.aerial
     # one slope, high at the front, over the hut and the porch
@@ -491,9 +501,9 @@ def house_sheet(p, seed):
     for x in (-w / 2, 0.0, w / 2):
         solid(p, x, front + 2.85, 0.18, 0.18, -0.05, 2.35, DARKWOOD, 0.5)
     beam(m, (-w / 2 - 0.2, 2.32, front + 2.85), (w / 2 + 0.2, 2.32, front + 2.85), 0.09, DARKWOOD)
-    table(p, -0.2, front + 1.55, 2.8, 1.0, seed=seed + 3)
-    bench(p, -0.2, front + 0.75, 2.6)
-    bench(p, -0.2, front + 2.4, 2.6)
+    table(p, 0.9, front + 1.55, 2.2, 1.0, seed=seed + 3)  # clear of the door: walkers come to it over the porch
+    bench(p, 0.9, front + 0.75, 2.0)
+    bench(p, 0.9, front + 2.4, 2.0)
     lamp(m, 1.6, 1.8, front + 2.85 - 0.2, 0.9)
     cloth(m, -w / 2 - 0.05, 2.25, front + 0.6, -w / 2 - 0.05, 2.25, front + 2.0, 1.1, RED, 0.5)
     barrel(p.decor, w / 2 - 0.5, front + 0.5, 0.0)
@@ -546,9 +556,9 @@ def house_fallen(p, seed):
     """A house whose roof came down: two walls still stand, the table under the sheets."""
     w, d = 6.0, 5.0
     wall(p, -w / 2, -d / 2, w / 2, -d / 2, 2.6, DAUB, 0.42, gaps=[(-0.6, 0.6, 1.0, 1.85)])
-    wall(p, -w / 2 + 0.12, -d / 2, -w / 2 + 0.12, d / 2, 2.6, DAUB, 0.5)
-    wall(p, w / 2 - 0.12, -d / 2, w / 2 - 0.12, -0.2, 1.7, DAUB, 0.45)
-    wall(p, w / 2 - 0.12, -0.2, w / 2 - 0.12, d / 2, 0.8, DAUB, 0.4)
+    wall(p, -w / 2 + 0.12, -d / 2 - 0.04, -w / 2 + 0.12, d / 2 + 0.04, 2.6, DAUB, 0.5)
+    wall(p, w / 2 - 0.12, -d / 2 - 0.04, w / 2 - 0.12, -0.2, 1.7, DAUB, 0.45)
+    wall(p, w / 2 - 0.12, -0.2, w / 2 - 0.12, d / 2 + 0.04, 0.8, DAUB, 0.4)
     wall(p, -w / 2, d / 2, -0.7, d / 2, 1.6, DAUB, 0.48)
     wall(p, 1.3, d / 2, w / 2, d / 2, 0.7, DAUB, 0.4)
     m = p.aerial
@@ -611,8 +621,9 @@ def shed(p, seed):
     wall(p, -w / 2, -d / 2, w / 2, -d / 2, h, ZINC, 0.45)
     wall(p, -w / 2 + 0.1, -d / 2, -w / 2 + 0.1, d / 2, h, WOOD, 0.42, thick=0.2)
     wall(p, w / 2 - 0.1, -d / 2, w / 2 - 0.1, d / 2, h, WOOD, 0.52, thick=0.2)
-    wall(p, -w / 2, d / 2, w / 2, d / 2, h, WOOD, 0.48, gaps=[(-0.55, 0.55, 0.0, 2.0)], thick=0.2)
-    open_door(p.aerial, 0.55, d / 2 + 0.12, 1.0, 1.95, 1.5, WOOD)
+    # The door holds a whole metre of the walkers' path cells, so it stands a little to one side.
+    wall(p, -w / 2, d / 2, w / 2, d / 2, h, WOOD, 0.48, gaps=[(-0.3, 0.8, 0.0, 2.0)], thick=0.2)
+    open_door(p.aerial, 0.8, d / 2 + 0.12, 1.0, 1.95, 1.5, WOOD)
     m = p.aerial
     lo = [(-w / 2 - 0.3, 2.15, -d / 2 - 0.3), (w / 2 + 0.3, 2.15, -d / 2 - 0.3), (w / 2 + 0.3, 2.75, d / 2 + 0.4),
           (-w / 2 - 0.3, 2.75, d / 2 + 0.4)]
@@ -818,7 +829,7 @@ def stones(p, seed, big):
 
 # A piece's border has to stay walkable, so a fence stands a little inside its block and stops short of its
 # corners: along a field's edge there is a way through every ten metres.
-EDGE = -3.8
+EDGE = -3.75  # over the middles of a row of the enemies' height grid (on_grid)
 SPAN = 3.9
 
 
@@ -910,7 +921,8 @@ def mast(p, seed):
             beam(m, (c[0] * r, y, c[1] * r), (d[0] * r, y, d[1] * r), 0.18, ZINC, 0.5)
             beam(m, (c[0] * r, y + 1.0, c[1] * r), (d[0] * r, y + 1.0, d[1] * r), 0.05, IRON, 0.5)
             beam(m, (c[0] * r, y, c[1] * r), (c[0] * r, y + 1.0, c[1] * r), 0.05, IRON, 0.5)
-            sheet(m, (c[0] * r, y, c[1] * r), (d[0] * r, y, d[1] * r), (d[0] * r * 0.4, y, d[1] * r * 0.4),
+            # The floor is no floor to stand on: nothing under it could bring the enemies up.
+            sheet(p.decor, (c[0] * r, y, c[1] * r), (d[0] * r, y, d[1] * r), (d[0] * r * 0.4, y, d[1] * r * 0.4),
                   (c[0] * r * 0.4, y, c[1] * r * 0.4), RUST, 0.4)
     # The head: arms that carry the calling rods, and the lamp over them.
     beam(m, (0.0, height - 1.0, 0.0), (0.0, height + 11.0, 0.0), 0.3, IRON, 0.55, 6, 0.1)
@@ -931,10 +943,10 @@ def mast(p, seed):
         for y in (29.0, 57.0, 80.0):
             lb.cable(m, (ax, 1.5, az), (half(y) * math.cos(a), y, half(y) * math.sin(a)), 0.7, 0.05, 7, "native_metal")
     # The hut at its foot, where its machine was fed, and the red cloths tied to it.
-    wall(p, -1.6, -1.0, 1.6, -1.0, 2.3, ZINC, 0.45)
-    wall(p, -1.48, -1.0, -1.48, 1.2, 2.3, RUST, 0.45)
-    wall(p, 1.48, -1.0, 1.48, 1.2, 2.3, RUST, 0.55)
-    wall(p, -1.6, 1.2, 1.6, 1.2, 2.3, ZINC, 0.55, gaps=[(-0.6, 0.6, 0.0, 2.0)])
+    wall(p, -1.46, -1.0, 1.46, -1.0, 2.3, ZINC, 0.45)
+    wall(p, -1.48, -1.04, -1.48, 1.2, 2.3, RUST, 0.45)
+    wall(p, 1.48, -1.04, 1.48, 1.2, 2.3, RUST, 0.55)
+    wall(p, -1.46, 1.2, 1.46, 1.2, 2.3, ZINC, 0.55, gaps=[(-0.3, 0.9, 0.0, 2.0)])
     box(m, 0.0, 2.3, 0.1, 3.7, 0.16, 2.7, RUST, 0.45)
     box(p.decor, -0.6, 0.0, -0.5, 1.2, 1.3, 0.6, IRON, 0.55)
     lamp(p.decor, -0.4, 1.3, -0.4, 0.8)

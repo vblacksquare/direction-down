@@ -24,6 +24,7 @@ extends RefCounted
 ## The middle distance before the far things, the windbreak (bf_windbreak, 1x1) among it, is barren_fields_framing.gd.
 ## bf_ruin (3x3) and bf_tree (2x2) place a mod's piece once; the game has none of its own.
 
+const Chests := preload("res://mods/core/barren_fields_chests.gd")
 const Levelling := preload("res://mods/core/barren_fields_levelling.gd")
 const Framing := preload("res://mods/core/barren_fields_framing.gd")
 const Wires := preload("res://mods/core/barren_fields_wires.gd")
@@ -1480,6 +1481,7 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 			plan.by_tag[tag].append(p)
 	plan._make_swell()
 	plan.run()
+	Chests.keep_off_walls(plan.layout, plan.pieces_by_id)
 	plan.layout.notes["bf_sown"] = plan.sown
 	plan.layout.notes["bf_drifts"] = plan.drifts
 	plan.layout.notes["bf_ways"] = plan.ways

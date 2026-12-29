@@ -129,9 +129,13 @@ def elevator(p, seed):
     crib(p, 1.0, -2.0, 8.0, 7.4, 20.0, seed)
     steep_roof(m, 1.0, -2.0, 8.6, 8.0, 20.0, 1.8, RUST, seed)
     box(m, 1.0, 21.0, -2.0, 4.6, 5.0, 4.4, DARKWOOD, 0.62, bottom=False)
-    for k in range(5):
+    # The enemies' grid goes up from the crib only over gaps under a metre (PieceSolid): a sill under the crib's roof
+    # and two floors inside the head's, all hidden, or a climber never gets to a player on top of the head house.
+    for k in range(-1, 5):
         box(m, 1.0, 21.4 + k * 0.95, -2.0, 4.74, 0.16, 4.54, WOOD, 0.45)
     steep_roof(m, 1.0, -2.0, 5.4, 5.0, 26.0, 2.2, RUST, seed + 2)
+    for y, deep in ((26.7, 3.0), (27.4, 1.4)):
+        box(m, 1.0, y, -2.0, 4.6, 0.05, deep, DARKWOOD, 0.45)
     for x, y in ((-1.4, 17.4), (1.0, 17.4), (3.4, 17.4), (1.0, 23.4), (-1.4, 8.6), (3.4, 12.6)):
         z = -2.0 + (3.76 if y < 20.0 else 2.28)
         box(m, x, y, z, 0.9, 1.3, 0.08, HOLLOW)
@@ -228,6 +232,7 @@ def harvester(p, seed):
     drum(m, 2.8, -0.7, [(5.4, 1.6), (7.8, 1.6), (8.3, 0.8)], IRON, 10, 0.5)
     drum(m, 2.8, -0.7, [(8.3, 0.72), (20.6, 0.55), (21.0, 1.15), (22.2, 1.15)], RUST, 9, 0.4, cap=False)
     drum(m, 2.8, -0.7, [(17.6, 0.72), (18.6, 0.72)], RED, 9, 0.55, cap=False)
+    drum(m, 2.8, -0.7, [(22.0, 1.13), (22.1, 1.13)], HOLLOW, 9)  # the soot in its mouth: solid to the top
     for x, z in ((6.4, 2.6), (6.4, -2.6), (-2.2, 2.4), (-2.2, -2.4)):
         beam(m, (2.8, 17.4, -0.7), (x, 5.4 if x > 0 else 9.0, z), 0.05, IRON)
     bf.cloth(m, 3.3, 20.4, -0.7, 6.1, 20.0, -0.7, 2.2, RED, 0.6, 1.0)
@@ -386,7 +391,9 @@ def water_tower(p, seed):
             beam(m, (a[0] * r0, y0, a[1] * r0), (b[0] * r1, y1, b[1] * r1), 0.09, IRON, 0.5)
             beam(m, (b[0] * r0, y0, b[1] * r0), (a[0] * r1, y1, a[1] * r1), 0.09, IRON, 0.5)
             beam(m, (a[0] * r1, y1, a[1] * r1), (b[0] * r1, y1, b[1] * r1), 0.14, DARKWOOD)
-    box(m, 0.0, top, 0.0, 6.6, 0.3, 6.6, DARKWOOD, 0.4)
+    # A round deck no wider than the tank and a roof too steep to stand on: the yard under them is walked, so no
+    # box can lift the enemies up to a player on top.
+    drum(m, 0.0, 0.0, [(top + 0.01, 0.02), (top, 3.25), (top + 0.3, 3.25)], DARKWOOD, 14, 0.4)
     rng = np.random.RandomState(seed)
     for k in range(20):  # the staves of the tank, one gone
         if k == 3:
@@ -398,15 +405,15 @@ def water_tower(p, seed):
         sheet(m, *lo, WOOD, rng.uniform(0.34, 0.6))
     for y in (top + 0.8, top + 2.4, top + 4.2):
         drum(m, 0.0, 0.0, [(y - 0.1, 3.18), (y + 0.1, 3.18)], IRON, 20, 0.45, cap=False)
-    drum(m, 0.0, 0.0, [(top + 4.6, 3.5), (top + 6.4, 0.3), (top + 6.9, 0.25)], RUST, 14, 0.5)
+    drum(m, 0.0, 0.0, [(top + 4.6, 3.5), (top + 8.1, 0.3), (top + 8.6, 0.25)], RUST, 14, 0.5)
     for x in (-0.3, 0.3):
         beam(m, (x, 0.4, 3.35), (x, top + 4.6, 3.15), 0.05, IRON)
     for i in range(40):
         beam(m, (-0.3, 0.7 + i * 0.43, 3.33 - 0.005 * i), (0.3, 0.7 + i * 0.43, 3.33 - 0.005 * i), 0.025, IRON)
     beam(m, (0.0, top, 0.0), (0.0, 0.2, 0.0), 0.22, ZINC, 0.45, 6)
     bent(m, [(0.0, 0.5, 0.0), (1.6, 0.6, 0.6), (4.4, 0.35, 1.0)], [0.18, 0.18, 0.18], ZINC, 0.5, 6)
-    bf.cloth(m, -0.8, top + 0.2, 3.4, 0.9, top + 0.2, 3.4, 2.6, RED, 0.55, 0.8)
-    bf.lamp(m, 2.6, top + 0.5, 3.0, 1.6)
+    bf.cloth(m, -0.8, top + 0.2, 3.22, 0.9, top + 0.2, 3.22, 2.6, RED, 0.55, 0.8)
+    bf.lamp(m, 2.2, top + 0.5, 2.55, 1.6)
 
 
 def _slab(m, corners, top, colour, shade, lean):
@@ -714,7 +721,7 @@ def seedbed(f, p):
     gate. Nothing came up."""
     h = rows_field(f, p)
     rng = np.random.RandomState(4600)
-    side = 7.4
+    side = 7.25  # over the middles of a row of the enemies' height grid (bf.on_grid)
     n = 10
     for i in range(n + 1):
         u = -side + 2 * side * i / n
@@ -831,7 +838,7 @@ def drill(p, seed):
     m = p.aerial
     box(m, 0.0, 1.45, 0.0, 3.4, 0.06, 0.8, STRAW, 0.5)
     sheet(m, (-1.8, 1.45, -0.5), (1.8, 1.45, -0.5), (1.8, 2.3, -1.0), (-1.8, 2.3, -1.0), BLUE, 0.55)
-    for x in (-2.1, 2.1):
+    for x in (-2.25, 2.25):  # over the middles of a row of the enemies' height grid (bf.on_grid)
         iron_wheel(m, x, 0.85, 0.0, 0.85, "x", 8, 0.07)
         collider(p, x, 0.0, 0.3, 1.6, 1.7)
     for k in range(7):
@@ -930,7 +937,8 @@ def _fieldstone(m, x, y, z, sx, sy, sz, yaw):
 def stacked(p, x, z, height, along_x, rng):
     """One column of a dry stone wall, its own box round it."""
     # The small stuff packed inside: the chinks are dark, not daylight.
-    box(p.solid, x, -0.04, z, 0.74 if along_x else 0.2, height * 0.7, 0.2 if along_x else 0.74, EARTH, 0.6)
+    core = max(height * 0.7, min(height - 0.06, 0.82))  # over 0.7 m: a walker steps no higher (the enemies' grid)
+    box(p.solid, x, -0.04, z, 0.86 if along_x else 0.2, core, 0.2 if along_x else 0.86, EARTH, 0.6)
     y = 0.0
     while y < height - 0.12:
         s = min(rng.uniform(0.3, 0.42), height - y)
@@ -954,7 +962,7 @@ def half_wall(p, seed):
             stacked(p, x, z, h, abs(x1 - x0) > abs(z1 - z0), rng)
 
     course(-3.6, -2.8, 3.0, -2.8, lambda t: 1.9 - 0.7 * t)
-    course(-3.6, -2.4, -3.6, 2.4, lambda t: 1.7 - 1.1 * t)
+    course(-3.68, -2.4, -3.68, 2.4, lambda t: 1.7 - 1.1 * t)  # its core on a row of the grid's cells (bf.on_grid)
     course(3.3, -2.6, 3.3, 0.0, lambda t: 0.75)
     for x, z, y in ((-1.9, -0.2, 0.0), (-1.4, 0.35, 0.0), (-1.75, 0.3, 0.34)):
         box(p.decor, x, y, z, 0.65, 0.34, 0.5, DAUB, rng.uniform(0.4, 0.65), rng.uniform(0, 1.5))
@@ -1018,9 +1026,13 @@ def pole_down(p, seed):
 def fence_stone(p, seed):
     """A wall of field stones laid dry, a length of it tumbled."""
     rng = np.random.RandomState(seed)
-    zc = EDGE + 0.2  # thicker than a fence: it stands a little further into its block
-    p.boxes.append([0.0, 0.5, zc, SPAN * 2, 1.1, 0.72])
-    box(p.solid, 0.0, -0.05, zc, SPAN * 2 - 0.3, 0.4, 0.18, EARTH, 0.6)  # the small stuff packed inside
+    zc = EDGE + 0.06  # thicker than a fence: it stands a little further into its block
+    p.boxes.append([0.0, 0.5, zc, SPAN * 2, 1.1, 0.62])
+    # The small stuff packed inside: up to where a walker cannot step over it, but for the tumbled length.
+    for x0, x1 in ((-SPAN + 0.15, 0.9), (2.2, SPAN - 0.15)) if seed % 2 == 0 else ((-SPAN + 0.15, SPAN - 0.15),):
+        box(p.solid, (x0 + x1) / 2, -0.05, zc, x1 - x0, 0.83, 0.18, EARTH, 0.6)
+    if seed % 2 == 0:
+        box(p.solid, 1.55, -0.05, zc, 1.3, 0.4, 0.18, EARTH, 0.6)
     x = -SPAN
     while x < SPAN - 0.1:
         w = min(rng.uniform(0.34, 0.72), SPAN - x)
@@ -1050,6 +1062,8 @@ def fence_wattle(p, seed):
     stakes = [-SPAN + 0.06 + i * (SPAN * 2 - 0.12) / 10 for i in range(11)]
     for x in stakes:
         solid(p, x, EDGE, 0.11, 0.11, -0.05, rng.uniform(1.0, 1.2), DARKWOOD, rng.uniform(0.4, 0.6), collide=False)
+    # A straight rod inside the weave, which is only drawn: it puts the hurdle on the enemies' grid between the stakes.
+    beam(p.aerial, (stakes[0], 0.86, EDGE), (stakes[-1], 0.86, EDGE), 0.035, BARK, 0.45)
     for k in range(7):
         y = 0.16 + k * 0.14
         for i, (a, b) in enumerate(zip(stakes, stakes[1:])):
@@ -1232,7 +1246,7 @@ def land_steps(f, p):
     h = 0.95 * rise * lb.smoothstep((8.4 - np.abs(f.X)) / 3.4) * lb.smoothstep((f.Z + 9.2) / 3.4)
     rng = np.random.RandomState(5119)
     for k in range(16):
-        stacked(p, -6.0 + k * 0.8, -1.8, rng.uniform(0.85, 1.15), True, rng)
+        stacked(p, -6.0 + k * 0.8, -1.75, rng.uniform(0.85, 1.15), True, rng)  # on a row of the grid's cells
     for k in range(7):
         x = -5.4 + k * 1.8
         solid(p, x, -4.6, 0.16, 0.16, 0.85, 1.85, DARKWOOD, 0.45, collide=False)

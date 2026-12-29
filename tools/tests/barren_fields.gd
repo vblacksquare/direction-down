@@ -27,6 +27,20 @@ const PATCH := 0.6
 ## No large or ragged piece has more than this much of its model, square metres, at the height of a body and further
 ## than a metre from any box: there one would walk through it.
 const BARE := 1.0
+## A thin box a body cannot pass is a wall: at most this thick, at least this long, up to the chest or higher.
+const WALL_THICK := 0.8
+const WALL_LONG := 0.6
+const WALL_HIGH := 0.9
+## The heights at which a wall stands in a walker's way, over what it steps on (EnemyWorld.STEP_UP).
+const WALL_BAND := Vector2(0.75, 1.6)
+## A hero is this wide: where a wall's model leaves no gap this wide along it, a hero does not cross.
+const HERO := 0.8
+## The middle of a chest keeps this far from the side of a wall's box: half its depth, and a little.
+const CHEST_CLEAR := 0.55
+## A spot indoors of each piece with a door (and of the mast's hut): a walker comes to it from the piece's edge.
+const INDOORS := {"bf_house_plank_1x1": Vector2(0.5, 0.5), "bf_house_sheet_1x1": Vector2(0.5, -1.5),
+	"bf_house_long_2x2": Vector2(-4.5, -2.5), "bf_barn_2x2": Vector2(0.5, 0.5), "bf_shed_1x1": Vector2(0.5, 0.5),
+	"bf_mast_3x3": Vector2(0.5, 0.5)}
 const COVERED := ["bf_harvester_3x3", "bf_great_tree_3x3", "bf_elevator_3x3", "bf_water_tower_2x2", "bf_ancients_5x5",
 	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b",
 	"bf_hearth_1x1", "bf_hives_1x1", "bf_cart_1x1", "bf_half_wall_1x1"]
@@ -59,6 +73,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	_check_boxes()
 	_check_old_tags()
+	_check_walls()
 	var built := 0
 	for s: int in SEEDS:
 		built += _check_seed(s)
@@ -155,9 +170,17 @@ func _check_seed(s: int) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = s
 	var lost := 0
+	var walled := 0
+	var walls := layout.boxes.filter(_is_wall)
 	for i in SPOTS:
-		if not _reached(level, seen, level.chest_point(rng)):
+		var spot := level.chest_point(rng)
+		if not _reached(level, seen, spot):
 			lost += 1
+		walled += int(walls.any(func(b: Array) -> bool:
+			return b[1] - b[4] * 0.5 < spot.y + 0.5 and b[1] + b[4] * 0.5 > spot.y + 0.3 \
+				and Vector2(maxf(absf(spot.x - b[0]) - b[3] * 0.5, 0.0), maxf(absf(spot.z - b[2]) - b[5] * 0.5, 0.0)).length() \
+					< CHEST_CLEAR))
+	_check(tag + "no chest stands in a wall", walled, 0)
 	_check(tag + "spots for chests are reached (lost at most 1 in 100)", lost <= SPOTS / 100, true)
 
 	_check(tag + "no part of anything hangs over the land or is buried in it", _adrift(layout, by_id), [])
@@ -302,6 +325,104 @@ func _check_boxes() -> void:
 	_check("no chest is laid in the mast or the reel", tops, [])
 
 
+func _is_wall(b: Array) -> bool:
+	return (b.size() < 7 or bool(b[6])) and minf(b[3], b[5]) <= WALL_THICK and maxf(b[3], b[5]) >= WALL_LONG \
+		and maxf(b[3], b[5]) >= minf(b[3], b[5]) * 1.2 and b[1] - b[4] * 0.5 <= 0.1 and b[1] + b[4] * 0.5 >= WALL_HIGH
+
+
+## Walls thinner than the enemies' height grid: where one stands in a hero's way it is on the grid, so that a walker does
+## not go through it, and what has a door is still walked into.
+func _check_walls() -> void:
+	var through := []
+	var shut := []
+	for piece in PlanetDef.pieces_of(_planet):
+		if piece.glb == "" or piece.boxes.is_empty():
+			continue
+		var solid := PieceSolid.of(piece, _scene(piece))
+		if solid == null:
+			continue
+		var faces := solid.shape.get_faces()
+		var open := 0
+		for b: Array in piece.boxes.filter(_is_wall):
+			open += _leaks(solid, faces, b)
+		if open > 0:
+			through.append("%s: %d" % [piece.id, open])
+		if INDOORS.has(piece.id) and not _walked_into(solid, INDOORS[piece.id]):
+			shut.append(piece.id)
+	_check("no walker goes through a wall", through, [])
+	_check("... and every door lets one in", shut, [])
+
+
+## The half metres along a wall's box where the model keeps a hero from crossing and no cell of the grid stops a walker.
+func _leaks(solid: PieceSolid, faces: PackedVector3Array, b: Array) -> int:
+	var along := 0 if float(b[3]) >= float(b[5]) else 2
+	var across := 2 - along
+	var long := float(b[3 + along])
+	var thick := float(b[3 + across])
+	var near: Array[Vector3] = []  # points of the model in the box, at the height of a body
+	for f in range(0, faces.size(), 3):
+		var a := faces[f]
+		var e := faces[f + 1]
+		var c := faces[f + 2]
+		if minf(a.y, minf(e.y, c.y)) > WALL_BAND.y or maxf(a.y, maxf(e.y, c.y)) < WALL_BAND.x \
+				or minf(a[across], minf(e[across], c[across])) > b[across] + thick * 0.5 \
+				or maxf(a[across], maxf(e[across], c[across])) < b[across] - thick * 0.5:
+			continue
+		var steps := clampi(ceili(maxf(a.distance_to(e), a.distance_to(c)) / 0.1), 1, 120)
+		for i in steps + 1:
+			for j in steps + 1 - i:
+				var p := a + (e - a) * (float(i) / steps) + (c - a) * (float(j) / steps)
+				if p.y >= WALL_BAND.x and p.y <= WALL_BAND.y and absf(p[across] - b[across]) <= thick * 0.5 + 0.01:
+					near.append(p)
+	var spots := PackedFloat32Array(near.map(func(p: Vector3) -> float: return p[along]))
+	spots.sort()
+	var count := solid.columns if along == 0 else solid.rows
+	var other := solid.rows if along == 0 else solid.columns
+	var open := 0
+	for i in count:
+		var u := (i + 0.5 - count * 0.5) * Level.HCELL
+		var next := spots.bsearch(u)
+		if absf(u - b[along]) > long * 0.5 or next == 0 or next == spots.size() or spots[next] - spots[next - 1] >= HERO:
+			continue
+		var stopped := false
+		for j in other:
+			var v := (j + 0.5 - other * 0.5) * Level.HCELL
+			if absf(v - b[across]) <= thick * 0.5 + 0.001:
+				var k := j * solid.columns + i if along == 0 else i * solid.columns + j
+				stopped = stopped or solid.tops[k] > EnemyWorld.STEP_UP
+		open += int(not stopped)
+	return open
+
+
+## Whether a walker comes from the piece's edge to `to` over the field its path is found on: one metre cells, each as high
+## as the highest of its four of the height grid (SwarmNav).
+func _walked_into(solid: PieceSolid, to: Vector2) -> bool:
+	var wide := solid.columns / 2
+	var high := func(c: Vector2i) -> bool:
+		for k: int in [0, 1, solid.columns, solid.columns + 1]:
+			if solid.tops[c.y * 2 * solid.columns + c.x * 2 + k] > EnemyWorld.STEP_UP:
+				return true
+		return false
+	var goal := Vector2i(floori(to.x + wide * 0.5), floori(to.y + wide * 0.5))
+	var seen := {Vector2i.ZERO: true}
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	while not queue.is_empty():
+		var at: Vector2i = queue.pop_back()
+		if at == goal:
+			return true
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next := at + step
+			if next.x >= 0 and next.y >= 0 and next.x < wide and next.y < solid.rows / 2 and not seen.has(next) \
+					and not high.call(next):
+				seen[next] = true
+				queue.append(next)
+	return false
+
+
+func _scene(piece: LevelPieceDef) -> PackedScene:
+	return load(piece.glb if piece.glb.begins_with("res://") else "res://mods/core/level/barren_fields/" + piece.glb)
+
+
 ## How much of the model of a flat piece is at the height of a body with no box within a metre, square metres.
 func _bare(piece: LevelPieceDef) -> float:
 	var faces := _faces(piece)
@@ -332,9 +453,7 @@ func _bare(piece: LevelPieceDef) -> float:
 func _faces(piece: LevelPieceDef) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	if piece.glb != "":
-		var scene: PackedScene = load(piece.glb if piece.glb.begins_with("res://")
-			else "res://mods/core/level/barren_fields/" + piece.glb)
-		var root := scene.instantiate()
+		var root := _scene(piece).instantiate()
 		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
 			if mi.mesh == null or String(mi.name) == "terrain":
