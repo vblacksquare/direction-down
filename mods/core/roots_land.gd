@@ -174,7 +174,7 @@ static func _scenes(out: Dictionary, open: Object, tags: Dictionary, rng: Random
 	var toward := (out.heart as Vector2).angle()
 	var next := 0
 	for k in 4:
-		for attempt in 90:
+		for attempt in 90 if next < deck.size() else 0:
 			var at := Vector2.from_angle(toward + PI * (0.25 + 0.5 * k) + rng.randf_range(-0.5, 0.5)) \
 				* rng.randf_range(46.0, 58.0 + attempt * 0.3)
 			if float(open.at(at)) < 7.0:

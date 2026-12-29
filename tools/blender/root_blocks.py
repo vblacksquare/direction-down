@@ -825,6 +825,43 @@ COVER_SLACK = 0.05  # how far the limit of a box stands over what it holds
 COVER_RIM = 1.0
 
 
+# Leaves are seen and not stood on: they go into a node of their own, "<id>_leaves", which PieceSolid leaves out,
+# or a player would sit on a crown that the enemies' grid knows nothing of.
+FOLIAGE = ("crown", "sprig", "leaf")
+
+
+def part_of(m, faces):
+    """A mesh of these faces of `m`."""
+    out, moved = lb.Mesh(), {}
+    for i in faces:
+        for v in m.f[i]:
+            if v not in moved:
+                moved[v] = out.vert(m.v[v], m.col[v])
+        out.tri(*(moved[v] for v in m.f[i]), m.mat[i], m.tint[i])
+    return out
+
+
+def part_leaves():
+    """Writes the foliage of a piece's props as a node beside them."""
+    plain_object, plain_export = lb.mesh_object, lb.export_objects
+    leaves = []
+
+    def mesh_object(name, m, materials):
+        if not name.endswith("_props"):
+            return plain_object(name, m, materials)
+        green = [i for i, mat in enumerate(m.mat) if mat in FOLIAGE]
+        if not green:
+            return plain_object(name, m, materials)
+        leaves.append(plain_object(name[:-len("_props")] + "_leaves", part_of(m, green), materials))
+        return plain_object(name, part_of(m, [i for i, mat in enumerate(m.mat) if mat not in FOLIAGE]), materials)
+
+    def export_objects(path, objects):
+        plain_export(path, objects + leaves)
+        leaves.clear()
+
+    lb.mesh_object, lb.export_objects = mesh_object, export_objects
+
+
 def cover(spec, h, props):
     """Adds boxes over every part of the solid meshes that stands at walking height outside them."""
     if not props.boxes:
@@ -836,7 +873,9 @@ def cover(spec, h, props):
     own = list(props.boxes)
     for mesh in (props.solid, props.aerial):
         verts = np.array(mesh.v, float)
-        for tri in mesh.f:
+        for tri, mat in zip(mesh.f, mesh.mat):
+            if mat in FOLIAGE:
+                continue
             a, b, c = verts[list(tri)]
             longest = max(np.linalg.norm(a - b), np.linalg.norm(b - c), np.linalg.norm(c - a))
             n = max(int(math.ceil(longest / COVER_STEP)), 1)
@@ -931,6 +970,7 @@ def main():
     lb.VISTA = VISTA + root_forest.VISTA
     smooth_crowns()
     cover_models()
+    part_leaves()
     lb.main()
 
 

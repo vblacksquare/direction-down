@@ -376,7 +376,7 @@ coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), 
 The terrain is cut into 20 m chunks, each one trimesh (`ConcavePolygonShape3D`, not a `HeightMapShape3D`: Jolt
 wants square height maps and the diagonal of its triangles is not ours), built from the final height field.
 Props are `StaticBody3D`s on layer 1: the mesh of the piece's model as it is seen, to its very top (`PieceSolid`;
-`*_decor` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
+`*_decor` and `*_leaves` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
 centre read on the same triangles, and the top of any prop over it: of the mesh within the boxes and of what goes on up
 from there without a break (a spire, a tower, the tip of a rock), so climbers follow a player to its top. What only hangs
 over the boxes (an arch, a lintel, the slab of a tier over open air) is not in it, and enemies pass under. Flyers go by
@@ -529,7 +529,7 @@ threads; scatter never touches the layout. The graphics settings scale the blade
   world, so a mountain range never swallows the playable map.
 * **Props follow their boxes**: a piece's props are one model, so when the river or a crater covers any of its
   boxes the whole piece loses its boxes and its placement gets `props = false`; the client then leaves the
-  `*_props` node out (the `*_decor` node stays).
+  `*_props` and `*_leaves` nodes out (the `*_decor` node stays).
 * **Rocks stand on the ground** (`LevelTerrain._settle`, server and clients alike): where the relief, a river bank or a
   crater took the ground from under the rocks of a piece, they sink with their boxes (at most `SETTLE_MAX`, 0.7 m);
   beyond that the piece loses its props. Structures and ponds are left alone. `level_test.gd` checks that no rock hangs.
