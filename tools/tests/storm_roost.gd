@@ -2,7 +2,7 @@ extends Node
 ## The Storm Roost: the planet is registered whole; a seed gives the server and a client the same ground; over ten seeds
 ## and more the landing and the boss's site are level, everything can be walked to and nothing walked into can keep
 ## a walker; on seeds where pieces once hung or went missing, every giant stands once and nothing floats; the rock drawn
-## on the cliffs stands on nothing a walker can cross, hardly reaches into it and takes its light as the face it
+## on the cliffs stands on nothing a walker can cross, lets no walker far into it and takes its light as the face it
 ## stands on; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
 ## mother, whose death leaves every living player a red item. Exits with code 1 if a check fails.
 ##
@@ -27,6 +27,13 @@ const DEEP := 0.04
 ## away from downhill (such faces show as dark squares).
 const INTO := 0.065
 const ASIDE := 0.06
+## The seeds whose cliffs a walker is taken into, from three metres out until the ground rises steeper than 45
+## degrees. Their middle stops some CAPSULE short of that; of the rock at the height of their body, the most that may
+## lie more than 0.3 m, and more than 0.6 m, further in than that.
+const WALKED := [23, 25503, 6, 100, 113, 999999]
+const CAPSULE := 0.25
+const SUNK := 0.012
+const BURIED := 0.0012
 ## The most the foot of a model may be above the ground, metres.
 const HOVER := 0.6
 const SPOTS := 200
@@ -64,6 +71,7 @@ func _physics_process(_delta: float) -> void:
 		_check_seed(s)
 	_check_standing()
 	_check_cliffs()
+	_check_walk_in()
 	_check_clutches()
 	_check_client()
 	print("[test] storm_roost: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -246,6 +254,60 @@ func _check_cliffs() -> void:
 		print("      of %d faces: %d walled, %d deep, %d into; %d of %d turned aside" % [looked, walled, deep, into,
 			aside, sloped])
 		skin.free()
+
+
+func _check_walk_in() -> void:
+	var pieces := PlanetDef.pieces_of(_planet)
+	for s: int in WALKED:
+		var layout: LevelGenerator.Layout = _planet.generator.call(s, pieces,
+			Level.rules_of(s, {"planet": ID, "stage": 2, "seed": s}))
+		var skin: Node3D = Cliffs.build(layout)
+		var looked := 0
+		var sunk := 0
+		var buried := 0
+		for child in skin.get_children():
+			# Not the hanging straw.
+			if (child as MeshInstance3D).visibility_range_end > 0.0:
+				continue
+			var arrays: Array = (child as MeshInstance3D).mesh.surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			# A third of the faces.
+			for k in range(0, points.size() - 2, 9):
+				var p := (points[k] + points[k + 1] + points[k + 2]) / 3.0
+				var out := Vector2(normals[k].x, normals[k].z)
+				if out.length() < 0.6 or maxf(absf(p.x), absf(p.z)) > layout.map_half():
+					continue
+				var deep := _walked_in(layout, p, out.normalized())
+				if deep == -INF:
+					continue
+				looked += 1
+				sunk += 1 if deep > 0.3 else 0
+				buried += 1 if deep > 0.6 else 0
+		_check("seed %d: a walker goes no further than 0.3 m into the rock" % s, sunk < looked * SUNK, true)
+		_check("seed %d: ... and is nowhere buried in it" % s, buried < looked * BURIED, true)
+		print("      of %d faces: %d sunk, %d buried" % [looked, sunk, buried])
+		skin.free()
+
+
+## How far past the rock at `p`, which faces `out`, a walker coming at it gets; -INF where the rock is not at the
+## height of their body.
+func _walked_in(layout: LevelGenerator.Layout, p: Vector3, out: Vector2) -> float:
+	var from := Vector2(p.x, p.z)
+	var at := 3.0
+	var h := layout.terrain_at(from.x + out.x * at, from.y + out.y * at)
+	if h > p.y - 0.3:
+		return -INF
+	while at > -4.0:
+		var next := from + out * (at - 0.2)
+		var rise := layout.terrain_at(next.x, next.y)
+		if rise - h > 0.2:
+			break
+		at -= 0.2
+		h = rise
+	if p.y - h < 0.3 or p.y - h > 1.8:
+		return -INF
+	return -at - CAPSULE
 
 
 ## Whether all the ground half a metre round `p` is as low as under it, so that a walker stands there.

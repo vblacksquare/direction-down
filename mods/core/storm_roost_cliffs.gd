@@ -24,11 +24,17 @@ const STRETCH := 24
 ## The furthest the rock stands out of the ground at its foot and higher up, metres.
 const NEAR_FOOT := 0.3
 const OVERHEAD := 1.5
-## How high a walker's body goes, metres, how far past the ground that stops them the rock may reach at that height
-## (drawn in closer, the ground shows through it), and in how many steps a point of the face in their way is drawn back.
+## A walker climbs ground that rises no steeper than 45 degrees; where it does, they stop. Up to BODY metres over that
+## place the rock stands no further out of it than HELD: their middle stops some 0.25 m short of it and they are 0.4 m
+## across from there, so no more than 0.3 m of them is ever inside the rock.
 const BODY := 2.0
-const HELD := 1.0
-const HOLDS := 10
+const HELD := 0.15
+## The furthest a quad may stand out past the foot half way along it before it is split, and how often it may be.
+const ASTRAY := 0.35
+const SPLITS := 2
+## The fewest points of a closed line that is skinned, and the furthest behind its foot a face may stand, metres.
+const RING := 9
+const BEHIND := 3.5
 ## The most a bed may hang out over the one under it, metres.
 const HANG := 0.4
 ## Beds: a hard one and a soft one by turns, their thickness and how far they stand out of the ground, metres.
@@ -181,6 +187,9 @@ class _Skin:
 			if line.size() > 2:
 				if links[start].size() > 1 and line[0].distance_to(line[line.size() - 1]) <= CELL * 1.5:
 					line.append(line[0])
+				# A loop round a bump a step or two across has no face of its own: skinned, it reaches out past the far side.
+				if line[0] == line[line.size() - 1] and line.size() < RING:
+					continue
 				lines.append(_smoothed(_smoothed(_smoothed(line))))
 		return lines
 
@@ -208,11 +217,32 @@ class _Skin:
 			var ends := 1.0 if profiles[at - 1].is_empty() or profiles[at + 1].is_empty() else 0.0
 			var verts := _points(profile, ends)
 			if not before.is_empty():
-				_wall(before, verts, profiles[at - 1], profile, skin)
-				_hang(before[2], verts[2], profile, skin)
+				_span(before, verts, profiles[at - 1], profile, level, skin, SPLITS)
 				if k % 2 == 0:
 					_rubble(profile, skin)
 			before = verts
+
+	## The skin from one profile to the next. Where they turn a corner or stand at feet far apart, a quad straight across
+	## would hang in open ground: a profile in the middle takes it round, and where there is none the skin breaks off.
+	func _span(a: PackedVector3Array, b: PackedVector3Array, from: Dictionary, to: Dictionary, level: int, skin: _Line,
+			splits: int) -> void:
+		var one: Vector2 = from["p"] + from["out"] * float(from["foot"])
+		var other: Vector2 = to["p"] + to["out"] * float(to["foot"])
+		var turns: bool = (from["out"] as Vector2).dot(to["out"]) < 0.9 or absf(float(from["foot"]) - float(to["foot"])) > 0.5
+		if turns or one.distance_to(other) > 2.5:
+			var out: Vector2 = ((from["out"] as Vector2) + (to["out"] as Vector2)).normalized()
+			var mid := _profile(((from["p"] as Vector2) + (to["p"] as Vector2)) * 0.5, out, level)
+			var astray: bool = mid.is_empty() and one.distance_to(other) > 2.5
+			if not mid.is_empty():
+				astray = ((one + other) * 0.5 - mid["p"] - out * float(mid["foot"])).dot(out) > ASTRAY
+			if astray:
+				if splits > 0 and not mid.is_empty():
+					var verts := _points(mid, 0.0)
+					_span(a, verts, from, mid, level, skin, splits - 1)
+					_span(verts, b, mid, to, level, skin, splits - 1)
+				return
+		_wall(a, b, from, to, skin)
+		_hang(a[2], b[2], to, skin)
 
 	## The profile at a point of a line; empty past either end of it and where there is no face.
 	func _face_at(line: PackedVector2Array, level: int, k: int) -> Dictionary:
@@ -249,7 +279,15 @@ class _Skin:
 			steep = steep or ground[k] - ground[k + 3] > SHEER
 		if not steep:
 			return {}
+		# The outermost step too steep to climb, at the foot of this face.
+		var foot := -1
+		for k in range(steps / 2 - SEEK, mini(steps / 2 + SEEK + 4, steps - 1)):
+			if ground[k] - ground[k + 1] > STEP:
+				foot = k + 1
+		if foot < 0:
+			return {}
 		return {"p": p, "out": out, "ground": ground, "top": top, "bottom": bottom,
+			"foot": foot * STEP - REACH, "foot_y": ground[foot],
 			"crest": _leaves(ground, top - 0.35), "rib": maxf(LevelNoise.fbm(p.x, p.y, 9.0, 2, 71) - 0.47, 0.0) * 6.5}
 
 	## How far out of the line the ground falls below `y`.
@@ -276,10 +314,10 @@ class _Skin:
 			var q: Vector2 = p + out * (crest + float(d[0]))
 			verts.append(Vector3(q.x, _height(q) + float(d[1]) - ends * 0.3, q.y))
 		var lip_y := top - 0.12 - ends * 0.6
-		var lip := p + out * _held(ground, crest + (0.45 + ragged * 0.6) * (1.0 - ends) - 0.3 * ends, lip_y)
+		var lip := p + out * _held(profile, crest + (0.45 + ragged * 0.6) * (1.0 - ends) - 0.3 * ends, lip_y)
 		verts.append(Vector3(lip.x, lip_y, lip.y))
 		var under_y := top - 0.55 - ends * 0.6
-		var under := p + out * _held(ground, crest + 0.25 - 0.55 * ends, under_y)
+		var under := p + out * _held(profile, crest + 0.25 - 0.55 * ends, under_y)
 		verts.append(Vector3(under.x, under_y, under.y))
 		var y_top := top - 0.55
 		var wobble := (LevelNoise.fbm(p.x, p.y, 17.0, 2, 79) - 0.5) * 1.6
@@ -312,26 +350,16 @@ class _Skin:
 			var broken := (LevelNoise.fbm(p.x, p.y, 3.4, 1, 151 + k) - 0.5) * (1.1 if hard else 0.0) * (1.0 - ends)
 			# Its head, the break across its middle and its foot.
 			for ring: Array in [[high, -0.16], [lerpf(low, high, 0.5 + block * 0.6), broken], [low, 0.0]]:
-				var q := p + out * _held(ground, reach + float(ring[1]), ring[0])
+				var q := p + out * _held(profile, reach + float(ring[1]), ring[0])
 				verts.append(Vector3(q.x, ring[0], q.y))
 		return verts
 
-	## How far out of the line a point of the face at height `y` stands: drawn back while it hangs at the height of a
-	## walker's body further than HELD out past the ground that stops them. Nothing solid is there, and a walker would go
-	## into the rock. `ground` is what the profile measured, so this asks the terrain nothing.
-	func _held(ground: PackedFloat32Array, out: float, y: float) -> float:
-		for step in HOLDS:
-			var over := y - _sample(ground, out)
-			if over < 0.35 or over > BODY or _sample(ground, out - HELD) >= y:
-				break
-			out -= 0.25
-		return out
-
-	## The measured ground `out` of the line.
-	func _sample(ground: PackedFloat32Array, out: float) -> float:
-		var t := clampf((out + REACH) / STEP, 0.0, ground.size() - 1.001)
-		var k := int(t)
-		return lerpf(ground[k], ground[k + 1], t - k)
+	## How far out of the line a point of the face at height `y` stands: no further than HELD past the place a walker
+	## stops, as high as their body. Nothing solid is there, and they would go into the rock.
+	func _held(profile: Dictionary, out: float, y: float) -> float:
+		if y <= float(profile["foot_y"]) + BODY:
+			out = minf(out, float(profile["foot"]) + HELD)
+		return maxf(out, float(profile["foot"]) - BEHIND)
 
 	func _bucket(at: Vector2, skin: _Line) -> Array:
 		var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
@@ -450,7 +478,8 @@ class _Skin:
 		var reach := _leaves(profile["ground"], bottom + 0.3) + rng.randf_range(0.2, 1.1)
 		var q := p + out * reach
 		var centre := Vector3(q.x, _height(q), q.y)
-		var size := rng.randf_range(0.25, 0.75)
+		# Ankle high: a walker goes through it.
+		var size := rng.randf_range(0.2, 0.5)
 		var bucket := _bucket(q, skin)
 		var ring := PackedVector3Array()
 		var turn := rng.randf() * TAU
@@ -458,7 +487,7 @@ class _Skin:
 			var a := turn + k * TAU / 5.0 + rng.randf_range(-0.3, 0.3)
 			ring.append(centre + Vector3(cos(a), 0.0, sin(a)) * size * rng.randf_range(0.8, 1.5)
 				+ Vector3.UP * rng.randf_range(-0.1, 0.25) * size)
-		var head := centre + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.7, 1.2), rng.randf_range(-0.4, 0.4)) * size
+		var head := centre + Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.5, 0.75), rng.randf_range(-0.4, 0.4)) * size
 		var colour := ROCK * rng.randf_range(0.78, 1.05)
 		colour.a = 1.0
 		for k in 5:
