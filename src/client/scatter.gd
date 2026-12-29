@@ -376,17 +376,20 @@ func _blocked(x: float, z: float) -> bool:
 ## where the planet asks for that.
 func _growth(x: float, z: float) -> float:
 	var d := _density(x, z)
-	if d < _bare and LevelNoise.fbm(x, z, 23.0, 2, _seed + 9) > 0.53:
+	if d < _bare and LevelNoise.fbm(x, z, 23.0, 2, _seed + 9) > 0.53 and _view.covered[_sample(x, z)] == 0:
 		return _bare
 	return d
 
 
 ## Grass density at (x, z) from the terrain view (nearest sample).
 func _density(x: float, z: float) -> float:
+	return _view.grass[_sample(x, z)]
+
+
+## The terrain sample nearest to (x, z).
+func _sample(x: float, z: float) -> int:
 	var n := _layout.samples()
-	var i := clampi(roundi(x + _half), 0, n - 1)
-	var j := clampi(roundi(z + _half), 0, n - 1)
-	return _view.grass[j * n + i]
+	return clampi(roundi(z + _half), 0, n - 1) * n + clampi(roundi(x + _half), 0, n - 1)
 
 
 func _point(x: float, z: float) -> Vector3:

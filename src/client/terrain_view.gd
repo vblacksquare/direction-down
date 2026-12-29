@@ -65,6 +65,8 @@ const WATER_SHADER := preload("res://src/client/water.gdshader")
 ## in craters, on the target site and under props). The scatter reads these.
 var colors := PackedColorArray()
 var grass := PackedFloat32Array()
+## 1 where a prop stands on the sample, on whatever ground; `grass` is 0 there.
+var covered := PackedByteArray()
 ## Scorch of every sample (0..1) from the craters, and how close it is to wet ground (1 in the water, down to 0
 ## SHORE metres away): mud and sand.
 var scorch := PackedFloat32Array()
@@ -464,6 +466,8 @@ func _mean_round(i: int, j: int, r: int) -> float:
 ## Props are solid: no grass inside their footprint.
 func _clear_under_props() -> void:
 	var half := _layout.outer_half()
+	covered.resize(0)
+	covered.resize(_n * _n)
 	for b: Array in _layout.boxes:
 		var i0 := maxi(floori(b[0] - b[3] * 0.5 + 0.2 + half), 0)
 		var i1 := mini(ceili(b[0] + b[3] * 0.5 - 0.2 + half), _n - 1)
@@ -472,6 +476,7 @@ func _clear_under_props() -> void:
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
 				grass[j * _n + i] = 0.0
+				covered[j * _n + i] = 1
 
 
 # --- Meshes ----------------------------------------------------------------------------
