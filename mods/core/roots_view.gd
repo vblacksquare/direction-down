@@ -815,13 +815,14 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 		var base := -1
 		var mesh: _Skin = null
 		for i in pts.size():
-			var p := pts[i]
 			var along := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
 			var across := along.orthogonal()
+			# A root, not a cable: kinked, now thick and now thin.
+			var p := pts[i] + across * (LevelNoise.value(i * 0.71, float(pts.size()), 51) - 0.5) * 1.5
 			var t := float(i) / (pts.size() - 1)
 			# Thin away to nothing under the landing: it is the ship's, and nothing lies across it.
 			var half: float = lerpf(float(vein.w0), float(vein.w1), t) * 0.4 * smoothstep(9.0, 26.0, p.length()) \
-			* (0.75 + 0.5 * LevelNoise.value(i * 0.37, float(pts.size()), 47))
+			* (0.4 + 1.2 * LevelNoise.value(i * 0.37, float(pts.size()), 47))
 			if i > 0:
 				run += p.distance_to(pts[i - 1])
 			if mesh == null or i % 12 == 0:
@@ -841,7 +842,9 @@ func _draw_veins(into: _Skins, layout: LevelGenerator.Layout, plan: Dictionary) 
 				var raised := 0.02 + (minf(half * 0.25, 0.14) if k == 1 else 0.0)
 				# Where a root lies over it, the vein goes under it.
 				var sunk: bool = h - RootsPlan.floor_at(plan, q.x, q.y) > 0.8
-				var lift := -1.0 if sunk or half < 0.02 else raised
+				# The dead ones go under the earth and come up again.
+				var dived: bool = not vein.glow and LevelNoise.value(i * 0.19, float(pts.size()), 53) < 0.47
+				var lift := -1.0 if sunk or dived or half < 0.02 else raised
 				mesh.add(Vector3(q.x, h + lift, q.y), (Vector3.UP + Vector3(across.x, 0.0, across.y) * (k - 1) * 0.7).normalized(),
 					Vector3.RIGHT, 1.0, Vector2(k * 0.5, run), Color(glow, 0.0, 0.0))
 			if i > 0:
