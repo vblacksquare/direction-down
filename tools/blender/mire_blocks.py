@@ -689,6 +689,73 @@ def export_slabs(out_dir):
     print("[slabs] %d -> %s" % (len(SLABS), folder))
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Boxes under what reaches out of them
+# ---------------------------------------------------------------------------------------------------------
+
+# Models that reach out of the boxes they are built with (a spine along the ground, fallen boards, a deck): more boxes
+# are laid under them in the JSON, so that enemies and chest places know of them. The .glb does not change.
+COVERED = ("wm_giant_", "wm_vista_", "wm_scene_fallen", "wm_scene_jetty", "wm_scene_boat")
+COVER_CELL = 0.5  # a cell of the game's height grid (Level.HCELL)
+COVER_BAND = (0.3, 1.75)  # the heights over the ground that a walker runs into
+
+
+def covers(h, w, d, props):
+    """Boxes under every part of the model at walking height that no box holds. None of them is wider than a metre
+    along z, so none counts as a high place for a chest (Level.HIGH_SIZE)."""
+    cells = {}  # (row, column) of the height grid -> (lowest ground, highest point)
+    for mesh in (props.solid, props.aerial):
+        for face in mesh.f:
+            a, b, c = (np.array(mesh.v[i]) for i in face)
+            steps = max(int(math.ceil(max(np.linalg.norm(a - b), np.linalg.norm(b - c), np.linalg.norm(c - a)) / 0.2)), 1)
+            for i in range(steps + 1):
+                for j in range(steps + 1 - i):
+                    x, y, z = a + (b - a) * (i / steps) + (c - a) * (j / steps)
+                    if abs(x) >= w * 5 or abs(z) >= d * 5:
+                        continue
+                    ground = lb.tri_height(h, w, d, x, z)
+                    if not COVER_BAND[0] <= y - ground <= COVER_BAND[1]:
+                        continue
+                    key = (math.floor(z / COVER_CELL), math.floor(x / COVER_CELL))
+                    # The height grid asks at the middle of a cell, so that is where a box must be.
+                    mz, mx = ((k + 0.5) * COVER_CELL for k in key)
+                    if any(abs(mx - bx) <= sx / 2 and abs(mz - bz) <= sz / 2 for bx, _, bz, sx, _, sz in props.boxes):
+                        continue
+                    low, high = cells.get(key, (ground, y))
+                    cells[key] = (min(low, ground), max(high, y))
+    runs = {}  # (first column, last column) -> the rows that have just this run
+    for row in sorted({key[0] for key in cells}):
+        cols = sorted(key[1] for key in cells if key[0] == row)
+        start = prev = cols[0]
+        for col in cols[1:] + [None]:
+            if col is None or col != prev + 1:
+                runs.setdefault((start, prev), []).append(row)
+                start = col
+            prev = col
+    boxes = []
+    for (first, last), rows in sorted(runs.items()):
+        while rows:
+            take = rows[:2] if len(rows) > 1 and rows[1] == rows[0] + 1 else rows[:1]
+            rows = rows[len(take):]
+            got = [cells[(row, col)] for row in take for col in range(first, last + 1)]
+            low = min(g[0] for g in got) - 0.3
+            high = max(g[1] for g in got)
+            box = ((first + last + 1) * 0.5 * COVER_CELL, (low + high) / 2, (take[0] + take[-1] + 1) * 0.5 * COVER_CELL,
+                   (last - first + 1) * COVER_CELL, high - low, len(take) * COVER_CELL)
+            boxes.append([round(float(v), 3) for v in box])
+    return boxes
+
+
+_piece_json = lb.piece_json
+
+
+def mire_piece_json(spec, h, props, has_glb):
+    out = _piece_json(spec, h, props, has_glb)
+    if spec["id"].startswith(COVERED):
+        out["boxes"] = out["boxes"] + covers(h, spec["size"][0], spec["size"][1], props)
+    return out
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     out = argv[argv.index("--out") + 1] if "--out" in argv else DEFAULT_OUT
@@ -698,6 +765,7 @@ def main():
     lb.SPECS.clear()
     lb.catalogue = catalogue
     lb.weather = mire_weather
+    lb.piece_json = mire_piece_json
     lb.SCATTER = SCATTER
     lb.VISTA = VISTA
     lb.main()

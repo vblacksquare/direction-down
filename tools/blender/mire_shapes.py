@@ -480,8 +480,13 @@ def upturned_boat(wood, seed):
             for y, k in ((0.45, 0.96), (0.95, 0.78)):
                 lb.sweep(p.aerial, [(-3.0, y, side * 1.35 * k), (0.0, y + 0.1, side * 1.75 * k), (2.2, y, side * 1.5 * k)],
                          [0.13, 0.15, 0.12], 4, "bone", col_fn=lambda q, t: tuple(c * 0.8 for c in wood), rng=rng)
-        for x in (-2.4, 0.0, 2.4):
-            p.solid_box(x, 0.0, 2.3, 2.6, -0.3, 1.0, "bone", tint=0.3)
+        # The planking under the ribs: the hull is closed, nothing gets under it. It has no box of its own: the boxes
+        # laid under the whole model (mire_blocks.covers) are all too narrow to count as a high place for a chest.
+        rings = [[(x, -0.2, -half), (x, top * 0.64, -half * 0.8), (x, top, 0.0), (x, top * 0.64, half * 0.8), (x, -0.2, half)]
+                 for x, half, top in ((-3.9, 0.45, 0.35), (-3.0, 0.98, 1.15), (-1.5, 1.45, 1.3), (0.0, 1.6, 1.38),
+                                      (1.5, 1.45, 1.32), (3.0, 0.98, 1.18), (4.0, 0.38, 0.35))]
+        for low, high in zip(rings[:-1], rings[1:]):
+            lb.add_solid(p.aerial, lb.prism([low, high], 1.0), "bone", rng, 1.0, tuple(c * 0.55 for c in wood))
         return 0.0 * f.X
 
     return build
