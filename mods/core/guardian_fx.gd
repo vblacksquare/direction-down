@@ -1,7 +1,7 @@
 extends RefCounted
-## Client: what the Guardian (guardian.gd) looks like when it comes, strikes and turns: the paving of the square heaving
-## and flung, warm light in the cracks under it, blocks out of the sky, its bells seen as rings in the air, smoke from
-## its chimneys and embers from the furnace in its chest. Looks only, and nothing here is the danger colour: the
+## Client: what the Guardian (guardian.gd) looks like when it comes and strikes: the paving of the square heaving and
+## flung, warm light in the cracks under it, its chains lying across the square, its bells seen as rings in the air,
+## smoke from its chimneys, the wall of fire out of the furnace in its chest. Looks only, and nothing here is the danger colour: the
 ## telegraphs alone are. Its attacks call here (EnemyAttackDef.warn_view, strike_view and wave_view); the looks are
 ## VfxDefs, so a mod can redraw them.
 
@@ -27,9 +27,12 @@ const SCALE := 1.29
 const CHIMNEYS: Array[Vector3] = [Vector3(-0.4, 7.9, 2.6) * SCALE, Vector3(0.65, 7.45, 2.0) * SCALE]
 const FURNACE := Vector3(0.0, 2.7, -3.2) * SCALE
 const BELLS: Array[Vector3] = [Vector3(-1.15, 8.7, 1.2) * SCALE, Vector3(1.45, 7.75, 0.55) * SCALE]
-## Where it burns in its last phase: the back, both shoulders, both forearms.
-const FIRES: Array[Vector3] = [Vector3(0.0, 8.0, -1.0) * SCALE, Vector3(-2.7, 7.3, -2.0) * SCALE,
-	Vector3(2.7, 7.3, -2.0) * SCALE, Vector3(-4.2, 3.6, -3.0) * SCALE, Vector3(4.2, 3.6, -3.0) * SCALE]
+## The wall of heat: how high its flames stand, the low part (which the slabs stop) and all of it, metres; how many
+## curtains trail behind its front, and how far apart, radians.
+const WALL_LOW := 2.1
+const WALL_HIGH := 7.0
+const CURTAINS := 5
+const TRAIL := 0.055
 
 const SHADERS := {
 	"ring": """shader_type spatial;
@@ -43,16 +46,19 @@ void fragment() {
 	ALPHA = across * across * fade * 0.55;
 }
 """,
-	"beam": """shader_type spatial;
-// A beam of the furnace: bright down its middle, soft at its sides, with light running along it.
+	"wall": """shader_type spatial;
+// A curtain of flame out of the furnace: thick at the ground, licking and thinning upwards.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 light : source_color;
-uniform float strength = 0.6;
+instance uniform float strength = 0.6;
+instance uniform float long_way = 8.0;
 void fragment() {
-	float middle = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 2.0);
-	float run = 0.8 + 0.2 * sin(UV.y * 60.0 - TIME * 24.0);
-	ALBEDO = light.rgb;
-	ALPHA = middle * run * strength * smoothstep(1.0, 0.85, UV.y);
+	float up = 1.0 - UV.y;
+	float along = UV.x * long_way;
+	float lick = 0.5 * sin(along * 1.7 - TIME * 9.0) + 0.5 * sin(along * 0.61 + TIME * 13.0);
+	float top = 0.74 + 0.26 * lick;
+	ALBEDO = mix(light.rgb, vec3(0.95, 0.7, 0.25), smoothstep(0.45, 0.0, up));
+	ALPHA = smoothstep(top, top * 0.15, up) * strength;
 }
 """,
 }
@@ -60,7 +66,7 @@ void fragment() {
 static var _shaders: Dictionary = {}
 static var _slab_mesh: ArrayMesh
 static var _ring_mesh: ArrayMesh
-static var _shaft_mesh: ArrayMesh
+static var _link_mesh: TorusMesh
 
 
 static func register(api: ModApi) -> void:
@@ -94,15 +100,19 @@ static func _warm(parent: Node3D, _args: Dictionary) -> Node:
 	var ring := Ring.new()
 	ring.setup(Vector3.UP, 1.0, 3.0, 0.3, 0.0)
 	root.add_child(ring)
-	var fall := MeshInstance3D.new()
-	fall.mesh = _slab()
-	fall.material_override = Palette.toon(Color(0.13, 0.12, 0.11), true)
-	root.add_child(fall)
-	var beam := MeshInstance3D.new()
-	beam.mesh = _shaft()
-	beam.material_override = _material("beam")
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(beam)
+	var slab := MeshInstance3D.new()
+	slab.mesh = _slab()
+	slab.material_override = Palette.toon(Color(0.13, 0.12, 0.11), true)
+	root.add_child(slab)
+	var link := MeshInstance3D.new()
+	link.mesh = _link()
+	link.material_override = Palette.toon(IRON)
+	root.add_child(link)
+	var flame := MeshInstance3D.new()
+	flame.mesh = QuadMesh.new()
+	flame.material_override = _material("wall")
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(flame)
 	var cracks := Treant.Cracks.new()
 	root.add_child(cracks)
 	cracks.setup({"position": Vector3.ZERO, "radius": 2.0, "grow": 0.1, "hold": 0.1, "color": GLOW})
@@ -112,23 +122,16 @@ static func _warm(parent: Node3D, _args: Dictionary) -> Node:
 
 # --- Tools --------------------------------------------------------------------------------------------------------------
 
-## A round bar a metre long and two across that runs to -Z from its root, for the beams.
-static func _shaft() -> ArrayMesh:
-	if _shaft_mesh:
-		return _shaft_mesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 10
-	for i in sides:
-		var a := TAU * i / sides
-		var b := TAU * (i + 1) / sides
-		for corner: Array in [[a, 0.0], [b, 0.0], [b, 1.0], [a, 0.0], [b, 1.0], [a, 1.0]]:
-			var out := Vector3(cos(corner[0]), sin(corner[0]), 0.0)
-			st.set_normal(out)
-			st.set_uv(Vector2(0.0, corner[1]))
-			st.add_vertex(out - Vector3(0.0, 0.0, float(corner[1])))
-	_shaft_mesh = st.commit()
-	return _shaft_mesh
+## A link of chain lying flat: long, thick iron.
+static func _link() -> TorusMesh:
+	if _link_mesh:
+		return _link_mesh
+	_link_mesh = TorusMesh.new()
+	_link_mesh.inner_radius = 0.2
+	_link_mesh.outer_radius = 0.44
+	_link_mesh.rings = 10
+	_link_mesh.ring_segments = 6
+	return _link_mesh
 
 
 ## A dressed stone of paving a metre across: bevelled, every face its own shade. Stretched, it is a slab or a block.
@@ -412,6 +415,27 @@ static func arrival(world: World, data: Dictionary) -> void:
 	Sfx.play_at("guardian_slam", at, 3.0)
 	Sfx.play_at("guardian_bell", at, 3.0)
 	_shake(world, at, 1.0, FELT)
+	var later := _later(world)
+	later.after(0.75, func() -> void: _snapped(world, data))
+
+
+## It tears its chains out as it rears: links fly and the bells ring out.
+static func _snapped(world: World, data: Dictionary) -> void:
+	var caster := _caster(world, data)
+	var at: Vector3 = caster[0]
+	_play(world, "guardian_ring", {"position": at + Vector3(0.0, 8.0, 0.0) * float(caster[2]), "radius": 36.0})
+	var clods: Variant = Treant.Clods.of(world.fx_root())
+	var motes := FxMotes.of(world.fx_root())
+	for i in FxMotes.some(70.0, at):
+		var a := randf() * TAU
+		var out := Vector3(sin(a), 0.0, cos(a))
+		var from := at + (out * randf_range(3.0, 6.0) + Vector3(0.0, randf_range(0.5, 6.0), 0.0)) * float(caster[2])
+		clods.fling(from, out * randf_range(5.0, 16.0) + Vector3(0.0, randf_range(3.0, 11.0), 0.0), IRON,
+			Vector3(0.18, 0.14, randf_range(0.5, 0.9)), 2.4, at.y)
+		motes.spark(from, out * randf_range(6.0, 18.0) + Vector3(0.0, randf_range(1.0, 8.0), 0.0), EMBER, 0.7, 0.07, 0.1)
+	Sfx.play_at("guardian_snap", at + Vector3(0.0, 8.0, 0.0), 2.0)
+	Sfx.play_at("guardian_roar", at + Vector3(0.0, 8.0, 0.0), 1.0)
+	_shake(world, at, 1.0, FELT)
 
 
 ## The chain sweeps the arc: stones and dust along it, and the gouge it leaves.
@@ -442,26 +466,6 @@ static func lash(world: World, data: Dictionary) -> void:
 	_shake(world, at + _way(yaw) * reach * 0.6, 0.9, 26.0)
 
 
-## Both fists into the paving.
-static func slam(world: World, data: Dictionary) -> void:
-	var at: Vector3 = data.points[0]
-	var radius: float = data.radius
-	_play(world, "guardian_eruption", {"position": at, "radius": radius, "force": 1.15})
-	_play(world, "guardian_cracks", {"position": at, "radius": radius + 5.0, "grow": 0.2, "hold": 2.0})
-	_play(world, "guardian_dust", {"position": at, "radius": radius * 0.5, "height": 7.0})
-	for i in 5:
-		var a := TAU * i / 5.0 + randf() * 0.5
-		_scorch(world, at + _way(a) * radius * 0.55, radius * 0.8)
-	_shake(world, at, 1.0, 46.0)
-
-
-static func flail(world: World, data: Dictionary) -> void:
-	var at: Vector3 = data.points[0]
-	_play(world, "guardian_eruption", {"position": at, "radius": float(data.radius), "force": 0.9})
-	Sfx.play_at("guardian_chain", at, 2.0)
-	_shake(world, at, 0.9, 36.0)
-
-
 ## Where it comes down after a leap.
 static func landing(world: World, data: Dictionary) -> void:
 	var at: Vector3 = data.points[0]
@@ -474,120 +478,6 @@ static func landing(world: World, data: Dictionary) -> void:
 		_scorch(world, at + _way(a) * radius * 0.6, radius * 0.7)
 	Sfx.play_at("guardian_bell", at, 1.0)
 	_shake(world, at, 1.0, 60.0)
-
-
-## The cracks to come: light gathers in them, one stretch after another towards where they run.
-static func cracking(world: World, data: Dictionary, node: Node3D) -> void:
-	gather(world, data, node)
-	var windup: float = data.windup
-	if data.shape == "guardian_bursts":
-		for p: Vector3 in data.points:
-			_play(world, "guardian_cracks", {"position": p, "radius": float(data.values.radius) * 0.95, "grow": windup,
-				"hold": 0.6})
-		return
-	var from: Vector3 = data.points[0]
-	var size: float = data.size
-	var later := _later(world)
-	for angle: float in data.values.angles:
-		var way := _way(float(data.yaw) - angle)
-		for i in 9:
-			var d := (4.0 + i * 3.6) * size
-			later.after(windup * 0.09 * i, func() -> void:
-				_play(world, "guardian_cracks", {"position": _floor(world, from + way * d), "radius": 2.4 * size, "grow": 0.15,
-					"hold": windup * (1.0 - 0.09 * i)}))
-
-
-## The cracks open one after another from its fist outwards, throwing the paving up.
-static func fissure(world: World, data: Dictionary) -> void:
-	var from: Vector3 = data.points[0]
-	var size: float = data.size
-	var later := _later(world)
-	for angle: float in data.values.angles:
-		var way := _way(float(data.yaw) - angle)
-		for i in 9:
-			var d := (4.0 + i * 3.6) * size
-			later.after(0.025 * i, func() -> void:
-				var p := _floor(world, from + way * d)
-				_play(world, "guardian_eruption", {"position": p, "radius": 1.9 * size, "force": 0.85})
-				_scorch(world, p, 3.6 * size))
-	_play(world, "guardian_eruption", {"position": _floor(world, from + _way(data.yaw) * 4.0 * size),
-		"radius": 3.5 * size, "force": 1.0})
-	Sfx.play_at("guardian_slam", from, 2.0)
-	_shake(world, from, 1.0, 60.0)
-
-
-## The ground bursts under each circle.
-static func bursts(world: World, data: Dictionary) -> void:
-	var radius: float = data.values.radius
-	for i in (data.points as Array).size():
-		var p: Vector3 = data.points[i]
-		_play(world, "guardian_eruption", {"position": p, "radius": radius, "force": 1.1})
-		_play(world, "guardian_dust", {"position": p, "radius": radius * 0.4, "height": 9.0})
-		_scorch(world, p, radius * 1.6)
-		if i < 3:
-			Sfx.play_at("guardian_burst", p)
-	_shake(world, data.points[0], 0.9, 40.0)
-
-
-## It strains against its chains, or takes hold of its own doors: the air shakes and light gathers in it.
-static func straining(world: World, data: Dictionary, node: Node3D) -> void:
-	var build := Gather.new()
-	build.world = world
-	build.data = data
-	build.strength = 2.2
-	node.add_child(build)
-	var caster := _caster(world, data)
-	Sfx.play_at("guardian_chain", caster[0], 2.0)
-	var later := _later(world)
-	for i in 3:
-		later.after(float(data.windup) * (0.25 + 0.25 * i), func() -> void:
-			var c := _caster(world, data)
-			Sfx.play_at("guardian_chain", c[0], 1.0)
-			_play(world, "guardian_eruption", {"position": c[0], "radius": 5.0 * float(c[2]), "force": 0.45})
-			_shake(world, c[0], 0.6, 50.0))
-
-
-## The chains give: links fly, the bells ring out.
-static func unchained(world: World, data: Dictionary) -> void:
-	var caster := _caster(world, data)
-	var at: Vector3 = caster[0]
-	_play(world, "guardian_eruption", {"position": at, "radius": float(data.radius), "force": 1.2})
-	_play(world, "guardian_ring", {"position": at + Vector3(0.0, 8.0, 0.0) * float(caster[2]), "radius": 36.0})
-	Treant._play(world, "treant_roar", {"position": at, "radius": 40.0, "color": GLOW})
-	var clods: Variant = Treant.Clods.of(world.fx_root())
-	var motes := FxMotes.of(world.fx_root())
-	for i in FxMotes.some(70.0, at):
-		var a := randf() * TAU
-		var out := Vector3(sin(a), 0.0, cos(a))
-		var from := at + (out * randf_range(3.0, 6.0) + Vector3(0.0, randf_range(0.5, 6.0), 0.0)) * float(caster[2])
-		clods.fling(from, out * randf_range(5.0, 16.0) + Vector3(0.0, randf_range(3.0, 11.0), 0.0), IRON,
-			Vector3(0.18, 0.14, randf_range(0.5, 0.9)), 2.4, at.y)
-		motes.spark(from, out * randf_range(6.0, 18.0) + Vector3(0.0, randf_range(1.0, 8.0), 0.0), EMBER, 0.7, 0.07, 0.1)
-	Sfx.play_at("guardian_roar", at + Vector3(0.0, 8.0, 0.0), 1.0)
-	Sfx.play("guardian_roar", -8.0)
-	Sfx.play_at("guardian_bell", at, 3.0)
-	_shake(world, at, 1.0, FELT)
-
-
-## The furnace takes it: fire out of its chest.
-static func ignited(world: World, data: Dictionary) -> void:
-	var caster := _caster(world, data)
-	var at: Vector3 = caster[0]
-	var heart := _part(caster, FURNACE)
-	_play(world, "guardian_eruption", {"position": at, "radius": float(data.radius), "force": 1.0})
-	_play(world, "guardian_cracks", {"position": at, "radius": float(data.radius) + 10.0, "grow": 0.4, "hold": 4.0})
-	Treant._play(world, "treant_roar", {"position": at, "radius": 40.0, "color": EMBER})
-	var motes := FxMotes.of(world.fx_root())
-	var ahead := _way(caster[1])
-	for i in FxMotes.some(70.0, heart):
-		var dir := (ahead * 2.0 + Vector3(randf_range(-1.4, 1.4), randf_range(-0.4, 1.3), randf_range(-1.4, 1.4))).normalized()
-		motes.puff(heart, dir * randf_range(6.0, 18.0), Color(EMBER, 0.75) if i % 2 else SMOKE, randf_range(0.7, 1.5), 0.6,
-			randf_range(2.0, 3.6), 2.4, 0.8, 0.9 if i % 2 else 0.0)
-		motes.spark(heart, dir * randf_range(8.0, 24.0), EMBER, randf_range(0.6, 1.4), 0.08, 0.08, 5.0)
-	motes.lamp(heart, EMBER, 12.0, 30.0, 1.2)
-	Sfx.play_at("guardian_roar", at + Vector3(0.0, 8.0, 0.0), 2.0)
-	Sfx.play("guardian_roar", -7.0)
-	_shake(world, at, 1.0, FELT)
 
 
 ## The bells before it calls: rings go out from the towers.
@@ -609,63 +499,61 @@ static func tolled(world: World, data: Dictionary) -> void:
 		_play(world, "guardian_cracks", {"position": p, "radius": 2.2, "grow": 0.15, "hold": 0.8})
 
 
-## Blocks of its back thrown high: each comes down into its circle as the blow lands.
-static func falling(world: World, data: Dictionary, node: Node3D) -> void:
-	for i in (data.points as Array).size():
-		var block := Block.new()
-		block.setup(world, data.points[i], float(data.windup), float(data.values.radius), i)
-		node.add_child(block)
-	_knell(world, data, node)
+## Chains flung across the square: the paving breaks along every line they fall on.
+static func flung(world: World, data: Dictionary) -> void:
+	var clods: Variant = Treant.Clods.of(world.fx_root())
+	var motes := FxMotes.of(world.fx_root())
+	for line: Array in _lines(data):
+		var a: Vector3 = line[0]
+		var b: Vector3 = line[1]
+		var count := maxi(int(a.distance_to(b) / 2.2), 1)
+		for i in count + 1:
+			var p := _floor(world, a.lerp(b, float(i) / count))
+			motes.puff(p + Vector3(0.0, 0.5, 0.0), Vector3(randf_range(-2.0, 2.0), randf_range(1.0, 4.0),
+				randf_range(-2.0, 2.0)), DUST if i % 2 else PALE_DUST, randf_range(1.0, 2.0), 0.8, 2.8, 2.0, 0.4)
+			clods.fling(p + Vector3(0.0, 0.2, 0.0), Vector3(randf_range(-3.0, 3.0), randf_range(3.0, 8.0),
+				randf_range(-3.0, 3.0)), PAVING, Treant._chunk(randf_range(0.14, 0.34)), 1.6, p.y)
+			motes.spark(p + Vector3(0.0, 0.4, 0.0), Vector3(randf_range(-4.0, 4.0), randf_range(2.0, 6.0),
+				randf_range(-4.0, 4.0)), EMBER, 0.5, 0.06, 0.08)
+			if i % 2 == 0:
+				GroundMarks.press(p, 1.6)
+		var along := b - a
+		world.leave_mark("crater", _floor(world, a.lerp(b, 0.5)), Vector2(1.6, along.length()), atan2(along.x, along.z))
+		_play(world, "guardian_cracks", {"position": _floor(world, a.lerp(b, 0.5)), "radius": 3.5, "grow": 0.1,
+			"hold": 1.2})
+		Sfx.play_at("guardian_chain", a.lerp(b, 0.5), 2.0)
+	_shake(world, data.points[0], 0.8, 60.0)
 
 
-static func fallen(world: World, data: Dictionary) -> void:
-	var radius: float = data.values.radius
-	var heave := Heave.new()
-	world.fx_root().add_child(heave)
-	for i in (data.points as Array).size():
-		var p: Vector3 = data.points[i]
-		_play(world, "guardian_eruption", {"position": p, "radius": radius * 0.9, "force": 0.8})
-		_scorch(world, p, radius * 1.5)
-		# the block lies broken where it fell, for a while
-		for k in 4:
-			var a := TAU * k / 4.0 + randf()
-			var out := Vector3(sin(a), 0.0, cos(a))
-			heave.add(_floor(world, p + out * randf_range(0.2, 1.3)), a, Vector3(randf_range(0.7, 1.3),
-				randf_range(0.5, 0.9), randf_range(0.6, 1.1)), out, randf_range(0.2, 0.8), 0.0, 0.05,
-				randf_range(3.0, 4.5), 1.0)
-		if i < 3:
-			Sfx.play_at("guardian_burst", p)
-	_shake(world, data.points[0], 0.7, 30.0)
+## The chains lying: heavy links from stake to stake, there for as long as they trip.
+static func strung(world: World, data: Dictionary, node: Node3D) -> void:
+	var lying := Strung.new()
+	lying.world = world
+	lying.lines = _lines(data)
+	node.add_child(lying)
 
 
-## The low beams: the furnace draws in the light before it lets go.
-static func furnace_beams(world: World, data: Dictionary, node: Node3D) -> void:
+## [start, end] in the world of every chain of a telegraph (values.lines, in its own frame).
+static func _lines(data: Dictionary) -> Array:
+	var turn := Basis(Vector3.UP, float(data.yaw))
+	var from: Vector3 = data.points[0]
+	return (data.values.get("lines", []) as Array).map(func(line: Array) -> Array:
+		return line.map(func(end: Vector2) -> Vector3: return from + turn * Vector3(end.x, 0.0, -end.y)))
+
+
+## The furnace torn open: light drawn into its chest, a first tongue of fire where the wall will start, then the wall,
+## once round the square, stopped near the ground by the slabs.
+static func heat(world: World, data: Dictionary, node: Node3D) -> void:
 	var glow := Glow.new()
 	glow.world = world
 	glow.data = data
 	glow.parts = [FURNACE]
 	node.add_child(glow)
-	_beams(world, data, node)
+	var wall := Wall.new()
+	wall.world = world
+	wall.data = data
+	node.add_child(wall)
 	_knell(world, data, node)
-
-
-## The high beams: its bells gather light.
-static func bell_beams(world: World, data: Dictionary, node: Node3D) -> void:
-	var glow := Glow.new()
-	glow.world = world
-	glow.data = data
-	glow.parts = BELLS
-	node.add_child(glow)
-	_beams(world, data, node)
-	var caster := _caster(world, data)
-	Sfx.play_at("guardian_bell", _part(caster, BELLS[0]), 2.0)
-
-
-static func _beams(world: World, data: Dictionary, node: Node3D) -> void:
-	var beams := Beams.new()
-	beams.world = world
-	beams.data = data
-	node.add_child(beams)
 
 
 ## The wave of its blows: the paving jumps up in a ring that runs out.
@@ -737,38 +625,22 @@ static func _boss_changed(ctx: Dictionary) -> void:
 		world.fx_root().add_child(made)
 
 
-## Its footfalls break the paving; its chimneys smoke; in the last phase the furnace throws embers and lights the
-## square.
+## Its footfalls break the paving; its chimneys smoke, the thicker the more it is worn down.
 class Aura extends Node3D:
 	const STRIDE := 2.9
 	var world: World
 	var fight := 0
-	var _light := OmniLight3D.new()
 	var _last := Vector3.INF
 	var _gone := 0.0
 	var _side := 1.0
 	var _smoke := 0.0
-	var _embers := 0.0
-	var _flames := 0.0
-	var _time := 0.0
-	var _back := OmniLight3D.new()
-
-	func _ready() -> void:
-		for light: OmniLight3D in [_light, _back]:
-			light.light_color = Me.EMBER
-			light.light_energy = 0.0
-			light.omni_range = 16.0
-			add_child(light)
 
 	func _process(delta: float) -> void:
 		if world.paused:
 			return
 		var c := world.drawn_enemy(int(world.boss_state(fight).get("slot", -1)))
 		if c.is_empty():
-			_light.light_energy = 0.0
 			return
-		_time += delta
-		var def: EnemyDef = Content.enemies[c.def_id]
 		var caster: Array = [c.position, float(c.yaw), float(c.size)]
 		var at: Vector3 = c.position
 		if _last != Vector3.INF:
@@ -777,47 +649,14 @@ class Aura extends Node3D:
 		if _gone >= STRIDE * float(c.size):
 			_gone = 0.0
 			_side = -_side
-			var foot := Me._part(caster, Vector3(3.8 * _side, 0.0, -2.6) * Me.SCALE)
-			_footfall(foot)
-			if float(c.health) < float(def.bearings[-1]):  # it leaves the square glowing where it treads
-				Me._play(world, "guardian_cracks", {"position": foot, "radius": 4.0 * float(c.size), "grow": 0.2, "hold": 2.0})
-		var bearing := 1
-		for below: float in def.bearings:
-			if float(c.health) < below:
-				bearing += 1
-		for light: OmniLight3D in [_light, _back]:
-			light.omni_range = 16.0 * float(c.size)
-		_light.global_position = Me._part(caster, Me.FURNACE)
-		_light.light_energy = (3.2 if bearing >= 3 else 0.6 * (bearing - 1)) * (1.0 + 0.25 * sin(_time * 7.0)) \
-			* Access.flash()
+			_footfall(Me._part(caster, Vector3(3.8 * _side, 0.0, -2.6) * Me.SCALE))
 		var motes := FxMotes.of(world.fx_root())
-		_smoke += delta * [1.5, 4.0, 11.0][mini(bearing, 3) - 1]
+		_smoke += delta * lerpf(9.0, 1.5, clampf(float(c.health), 0.0, 1.0))
 		while _smoke >= 1.0:
 			_smoke -= 1.0
 			var from: Vector3 = Me._part(caster, Me.CHIMNEYS[randi() % 2])
 			motes.puff(from, Vector3(randf_range(-0.4, 0.4), randf_range(1.6, 3.4), randf_range(-0.4, 0.4)), Me.SMOKE,
 				randf_range(2.0, 3.4), 0.6 * float(c.size), randf_range(2.2, 3.6) * float(c.size), 1.0, 0.5)
-		if bearing >= 3:
-			_burn(motes, caster, delta)
-			_embers += delta * 26.0
-			while _embers >= 1.0:
-				_embers -= 1.0
-				var from: Vector3 = Me._part(caster, Me.FURNACE + Vector3(randf_range(-0.8, 0.8), randf_range(-0.5, 0.5), 0.0))
-				motes.spark(from, Me._way(caster[1]) * randf_range(1.0, 4.0) + Vector3(randf_range(-1.0, 1.0),
-					randf_range(1.0, 4.0), randf_range(-1.0, 1.0)), Me.EMBER, randf_range(0.7, 1.6), 0.06, 0.12, -0.6)
-
-	## The furnace has taken it: flames stand on its back and arms, so that the last phase is seen from anywhere.
-	func _burn(motes: FxMotes, caster: Array, delta: float) -> void:
-		_flames += delta * 100.0
-		while _flames >= 1.0:
-			_flames -= 1.0
-			var at: Vector3 = Me.FIRES[randi() % Me.FIRES.size()]
-			var from: Vector3 = Me._part(caster, at + Vector3(randf_range(-0.7, 0.7), randf_range(-0.3, 0.3),
-				randf_range(-0.7, 0.7)))
-			motes.puff(from, Vector3(randf_range(-0.5, 0.5), randf_range(2.0, 4.5), randf_range(-0.5, 0.5)),
-				Color(Me.EMBER, 0.7), randf_range(0.6, 1.2), randf_range(1.5, 2.4) * float(caster[2]), 0.2, 1.0, 0.6, 1.0)
-		_back.global_position = Me._part(caster, Me.FIRES[0])
-		_back.light_energy = (3.0 + 0.8 * sin(_time * 11.0)) * Access.flash()
 
 	func _footfall(at: Vector3) -> void:
 		var p: Vector3 = Me._floor(world, at)
@@ -928,7 +767,7 @@ class Coming extends Node3D:
 		Me._shake(world, at, 0.3 + 0.5 * k, Me.FELT)
 
 
-## Light drawn into the parts its beams will come from.
+## Light drawn into the parts its fire will come from.
 class Glow extends Node3D:
 	var world: World
 	var data: Dictionary
@@ -966,107 +805,6 @@ class Glow extends Node3D:
 			var from := at + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).normalized() \
 				* randf_range(2.5, 5.0) * float(caster[2])
 			motes.spark(from, (at - from) * 2.4, Me.EMBER, 0.4, 0.07, 0.08, 0.0, 0.0)
-
-
-## The beams themselves, from the windup's end: light that turns as the server turns them and ends where cover stops
-## it, throwing sparks and smoke off what it meets.
-class Beams extends Node3D:
-	var world: World
-	var data: Dictionary
-	var _shafts: Array = []  # [core, glow] per beam
-	var _time := 0.0
-	var _owed := 0.0
-
-	func _ready() -> void:
-		var thick: float = float(data.width) * 0.5
-		for i in int(data.count):
-			var pair: Array = []
-			for layer: Array in [[0.3, Color(0.98, 0.72, 0.3), 0.95], [0.85, Me.EMBER, 0.42]]:
-				var mesh := MeshInstance3D.new()
-				mesh.mesh = Me._shaft()
-				var look := Me._material("beam")
-				look.set_shader_parameter("light", layer[1])
-				look.set_shader_parameter("strength", layer[2])
-				mesh.material_override = look
-				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mesh.visible = false
-				mesh.set_meta("thick", thick * float(layer[0]))
-				add_child(mesh)
-				pair.append(mesh)
-			_shafts.append(pair)
-
-	func _process(delta: float) -> void:
-		if world.paused:
-			return
-		_time += delta
-		var on := _time - float(data.windup)
-		var live := on >= 0.0 and on <= float(data.active)
-		var origin: Vector3 = data.points[0] + Vector3(0.0, float(data.beam_height), 0.0)
-		_owed += delta * 30.0
-		var spit := int(_owed)
-		_owed -= spit
-		var motes := FxMotes.of(world.fx_root())
-		for i in _shafts.size():
-			var a := float(data.yaw) + float(data.spin) * maxf(on, 0.0) + TAU * i / _shafts.size()
-			var dir := Vector2(-sin(a), -cos(a))
-			var reach := EnemyAttacks.beam_reach(data.get("cover", []), data.points[0], dir, float(data.length),
-				origin.y)
-			var way := Vector3(dir.x, 0.0, dir.y)
-			for mesh: MeshInstance3D in _shafts[i]:
-				mesh.visible = live
-				if live:
-					var thick: float = mesh.get_meta("thick") * (1.0 + 0.12 * sin(_time * 31.0 + i))
-					var turned := Basis.looking_at(way, Vector3.UP).scaled_local(Vector3(thick, thick, reach))
-					mesh.global_transform = Transform3D(turned, origin)
-			if not live:
-				continue
-			var end := origin + way * reach
-			for k in spit:
-				motes.spark(end, -way * randf_range(2.0, 8.0) + Vector3(randf_range(-4.0, 4.0), randf_range(0.0, 6.0),
-					randf_range(-4.0, 4.0)), Me.EMBER, randf_range(0.25, 0.6), 0.07, 0.09)
-				var along := origin + way * randf_range(4.0, maxf(reach, 4.5))
-				motes.puff(along, Vector3(0.0, randf_range(0.4, 1.4), 0.0), Me.SMOKE,
-					randf_range(0.7, 1.4), 0.4, 1.5, 1.0, 0.5)
-
-
-## A block of the city out of the sky: it falls into its circle as the blow lands, turning.
-class Block extends Node3D:
-	const HIGH := 34.0
-	var world: World
-	var _to := Vector3.ZERO
-	var _seconds := 1.0
-	var _time := 0.0
-	var _stone := MeshInstance3D.new()
-	var _spin := Vector3.ZERO
-
-	func setup(p_world: World, to: Vector3, seconds: float, radius: float, index: int) -> void:
-		world = p_world
-		_to = to
-		_seconds = seconds
-		var rng := RandomNumberGenerator.new()
-		rng.seed = index * 977 + int(to.x * 31.0)
-		_stone.mesh = Me._slab()
-		_stone.material_override = Palette.toon(Color(0.13, 0.12, 0.11), true)
-		_stone.scale = Vector3(rng.randf_range(0.65, 0.85), rng.randf_range(0.5, 0.7), rng.randf_range(0.6, 0.8)) * radius
-		_spin = Vector3(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
-		add_child(_stone)
-		_place(0.0)
-
-	func _place(share: float) -> void:
-		# out of sight at first, then it drops faster and faster
-		var fall := clampf((share - 0.25) / 0.75, 0.0, 1.0)
-		_stone.visible = share > 0.25 and share < 1.0
-		_stone.position = _to + Vector3(0.0, HIGH * (1.0 - fall * fall) + 0.6, 0.0)
-		_stone.rotation = _spin * (1.0 - share)
-
-	func _process(delta: float) -> void:
-		if world.paused:
-			return
-		_time += delta
-		_place(_time / _seconds)
-		if _stone.visible and randf() < delta * 14.0:
-			FxMotes.of(world.fx_root()).puff(_stone.position, Vector3(0.0, 2.0, 0.0), Me.DUST, 0.9, 0.8,
-				2.4, 1.0, 0.2)
 
 
 ## Slabs of paving that rise out of the ground on a slant, stand and sink back.
@@ -1130,6 +868,171 @@ class Heave extends MultiMeshInstance3D:
 					- Vector3(0.0, float(s[2]) * (1.0 - up), 0.0)))
 		if not live and not _slabs.is_empty():
 			queue_free()
+
+
+## The chains as they lie: they come down the last metre, and go with the telegraph.
+class Strung extends Node3D:
+	const EVERY := 0.72
+	var world: World
+	var lines: Array = []
+	var _fall := 0.0
+
+	func _ready() -> void:
+		var places: Array[Transform3D] = []
+		var iron := Palette.toon(Me.IRON)
+		for line: Array in lines:
+			var a: Vector3 = line[0]
+			var b: Vector3 = line[1]
+			var along := b - a
+			var turn := Basis(Vector3.UP, atan2(along.x, along.z))
+			var count := maxi(int(along.length() / EVERY), 1)
+			for i in count + 1:
+				var p: Vector3 = Me._floor(world, a.lerp(b, float(i) / count))
+				# one link lies flat, the next stands on its edge through it
+				var tipped := Basis(Vector3.BACK, 0.0 if i % 2 == 0 else PI * 0.42)
+				places.append(Transform3D(turn * tipped * Basis.from_scale(Vector3(0.82, 1.0, 1.35)),
+					p + Vector3(0.0, 0.26 if i % 2 == 0 else 0.4, 0.0)))
+			for end: Vector3 in [a, b]:
+				var stake := MeshInstance3D.new()
+				stake.mesh = Me._slab()
+				stake.material_override = iron
+				stake.basis = Basis(Vector3.UP, atan2(along.x, along.z)).scaled_local(Vector3(0.5, 1.7, 0.5))
+				stake.position = Me._floor(world, end) + Vector3(0.0, 0.7, 0.0)
+				add_child(stake)
+		var links := MultiMeshInstance3D.new()
+		links.multimesh = MultiMesh.new()
+		links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		links.multimesh.mesh = Me._link()
+		links.multimesh.instance_count = places.size()
+		for i in places.size():
+			links.multimesh.set_instance_transform(i, places[i])
+		links.material_override = iron
+		add_child(links)
+		position.y = 1.4
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_fall += delta * 30.0
+		position.y = maxf(position.y - _fall * delta, 0.0)
+
+
+## The wall of fire out of the furnace. It turns as the server turns it (values.start, values.spin), and near the ground
+## ends where a slab stops it (the telegraph's cover).
+class Wall extends Node3D:
+	const PIECE := 8.0
+	var world: World
+	var data: Dictionary
+	var _time := 0.0
+	var _owed := 0.0
+	var _struck := false
+	var _pieces: Array[MeshInstance3D] = []
+	var _lights: Array[OmniLight3D] = []
+	var _used := 0
+
+	func _ready() -> void:
+		# A player who joins in the middle of it gets it with no windup and what is left.
+		if float(data.windup) <= 0.0:
+			_time = float(data.values.get("age", 0.0))
+			_struck = true
+		var quad := QuadMesh.new()
+		var look := Me._material("wall")
+		look.set_shader_parameter("light", Me.EMBER)
+		for i in (Me.CURTAINS * 2) * ceili(float(data.length) / PIECE):
+			var piece := MeshInstance3D.new()
+			piece.mesh = quad
+			piece.material_override = look
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			piece.visible = false
+			add_child(piece)
+			_pieces.append(piece)
+		for i in 2:
+			var light := OmniLight3D.new()
+			light.light_color = Me.EMBER
+			light.omni_range = 18.0
+			light.light_energy = 0.0
+			add_child(light)
+			_lights.append(light)
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		var on := _time - float(data.windup)
+		for i in _used:
+			_pieces[i].visible = false
+		_used = 0
+		var origin: Vector3 = data.points[0]
+		var spin: float = data.values.spin
+		var turned: float = float(data.values.start) + spin * maxf(on, 0.0)
+		for light in _lights:
+			light.light_energy = 0.0
+		if on < 0.0:
+			# A first tongue of it, leaning the way it will go.
+			var near := clampf(on + 1.2, 0.0, 1.2) / 1.2
+			if near > 0.0:
+				_curtain(origin, turned + signf(spin) * 0.16 * near, 0.3 * near)
+			return
+		var last: float = float(data.active) if not _struck else float(data.values.get("age", 0.0)) + float(data.active)
+		if on > last:
+			return
+		if not _struck:
+			_struck = true
+			Sfx.play_at("guardian_roar", origin + Vector3(0.0, 10.0, 0.0), 1.0)
+			Rumble.play("roar")
+			Me._shake(world, origin, 1.0, Me.FELT)
+		var gone := absf(spin) * on
+		for k in Me.CURTAINS:
+			if k * Me.TRAIL > gone:
+				break
+			_curtain(origin, turned - signf(spin) * k * Me.TRAIL, 0.85 * (1.0 - float(k) / Me.CURTAINS))
+		var dir := Vector2(-sin(turned), -cos(turned))
+		var way := Vector3(dir.x, 0.0, dir.y)
+		var length := float(data.length)
+		for i in _lights.size():
+			_lights[i].global_position = origin + way * length * (0.22 + 0.34 * i) + Vector3(0.0, 2.5, 0.0)
+			_lights[i].light_energy = 4.0 * Access.flash()
+		var motes := FxMotes.of(world.fx_root())
+		_owed += delta * 110.0
+		var low := _reach(origin, dir)
+		while _owed >= 1.0:
+			_owed -= 1.0
+			var far := randf_range(5.0, length)
+			var p: Vector3 = Me._floor(world, origin + way * far)
+			if far <= low or randf() < 0.3:
+				motes.puff(p + Vector3(0.0, randf_range(0.3, 4.0) if far <= low else randf_range(2.6, 5.0), 0.0),
+					Vector3(randf_range(-1.0, 1.0), randf_range(1.5, 5.0), randf_range(-1.0, 1.0)),
+					Color(Me.EMBER, 0.6) if randf() < 0.7 else Me.SMOKE, randf_range(0.8, 1.8), 0.5, 2.6, 1.0, 0.4, 0.8)
+			elif low < length and randf() < 0.5:
+				motes.spark(origin + way * low + Vector3(0.0, randf_range(0.2, 2.0), 0.0), -way * randf_range(1.0, 6.0)
+					+ Vector3(randf_range(-4.0, 4.0), randf_range(1.0, 7.0), randf_range(-4.0, 4.0)), Me.EMBER,
+					randf_range(0.3, 0.7), 0.08, 0.1)
+
+	## How far the fire runs along the ground before a slab stops it.
+	func _reach(origin: Vector3, dir: Vector2) -> float:
+		var reach := float(data.length)
+		for box: Array in data.get("cover", []):
+			reach = minf(reach, EnemyAttacks.beam_reach([box], origin, dir, float(data.length), (box[0] as Vector3).y))
+		return reach
+
+	## One curtain at `yaw`: its low part up to the first slab, its high part all the way, over them.
+	func _curtain(origin: Vector3, yaw: float, strength: float) -> void:
+		var dir := Vector2(-sin(yaw), -cos(yaw))
+		var way := Vector3(dir.x, 0.0, dir.y)
+		for layer: Array in [[0.0, Me.WALL_LOW, _reach(origin, dir)], [Me.WALL_LOW, Me.WALL_HIGH, float(data.length)]]:
+			var from := 3.0
+			while from < float(layer[2]) - 0.1 and _used < _pieces.size():
+				var long := minf(PIECE, float(layer[2]) - from)
+				var middle := origin + way * (from + long * 0.5)
+				var tall: float = layer[1] - layer[0]
+				middle.y = world.level.ground_along(origin, middle.x, middle.z) + float(layer[0]) + tall * 0.5
+				var piece := _pieces[_used]
+				_used += 1
+				piece.global_transform = Transform3D(Basis(way * long, Vector3.UP * tall, way.cross(Vector3.UP)), middle)
+				piece.set_instance_shader_parameter("strength", strength * (1.0 if layer[0] == 0.0 else 0.6))
+				piece.set_instance_shader_parameter("long_way", long)
+				piece.visible = true
+				from += long
 
 
 ## A band of light in the air that widens from `from` to `to` metres and dies.

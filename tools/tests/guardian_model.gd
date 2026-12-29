@@ -9,10 +9,9 @@ const Guardian := preload("res://mods/core/guardian.gd")
 const GuardianFx := preload("res://mods/core/guardian_fx.gd")
 
 const DT := 1.0 / 30.0
-## Every attack of the Guardian; the beams last, so their clips loop and end.
-const ATTACKS := ["guardian_arrival", "guardian_lash", "guardian_hammer", "guardian_fissure", "guardian_leap",
-	"guardian_unchain", "guardian_toll", "guardian_masonry", "guardian_flail", "guardian_vault", "guardian_ignite",
-	"guardian_quake", "guardian_erupt", "guardian_gaze", "guardian_crown", "guardian_hurl", "guardian_coals"]
+## Every attack of the Guardian that it plays a clip for; the furnace last, whose clip loops and ends.
+const ATTACKS := ["guardian_arrival", "guardian_lash", "guardian_hurl", "guardian_leap", "guardian_chains",
+	"guardian_toll", "guardian_furnace"]
 
 var _world: World
 var _player: Player
@@ -77,7 +76,7 @@ func _check_timings() -> void:
 			continue
 		_check("... which strikes with the telegraph", _anim.socket_of(attack.anim).get("time", -1.0),
 			attack.windup, 0.001)
-		if attack.shape == "beams" or attack.duration > 0.0 and attack.shape == "volley":
+		if id == "guardian_furnace":  # it lasts after its blow
 			var loop: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_loop")
 			var end: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_end")
 			_check("... loops while active", loop != null and loop.loop, true)
@@ -167,12 +166,7 @@ func _check_views() -> void:
 	for id: String in ATTACKS.slice(1):
 		var attack: EnemyAttackDef = Content.enemy_attacks[id]
 		var before := _meshes()
-		# The high beams come only when somebody is up there.
-		var feet := _player.position
-		if id == "guardian_crown":
-			_player.position.y += 9.0
 		_check("%s is cast" % id, _world.enemy_attacks.cast(attack, slot, at), true)
-		_player.position = feet
 		if _world.enemy_attacks.casts.is_empty():
 			continue
 		var t: Dictionary = _sent[-1]
@@ -187,7 +181,11 @@ func _check_views() -> void:
 		_run(float(t.windup))
 		if attack.strike_view.is_valid():
 			_check("... its strike is seen", _world.fx_root().get_child_count() > effects, true)
-		if attack.shape == "beams" or attack.duration > 0.0 and attack.shape == "volley":
+		if id == "guardian_chains":
+			_check_lying()
+		if id == "guardian_furnace":
+			_check_wall(t)
+		if id == "guardian_furnace":  # it lasts after its blow
 			_check("... and it loops while it lasts", _clip(slot), _anim.clips[attack.anim + "_loop"])
 		_boss_view.end_telegraphs([t.id])
 		_world.enemy_attacks.end_casts()
@@ -201,6 +199,36 @@ func _check_views() -> void:
 	_check("dead, its body plays its going down", _view.casts.figures.size(), 1)
 	_check("... drawn as usual under what its death adds",
 		_def.death_view.call(_world, {"position": at, "def_id": _def.id, "yaw": 0.0}), false)
+
+
+## The chains fall and the server lays them down: links are drawn along them, for as long as they lie.
+func _check_lying() -> void:
+	while _world.enemy_attacks.casts[0].time > 0.0:
+		_world.enemy_attacks.step(NetConst.PHYS_DT)
+	var lying: Dictionary = _sent[-1]
+	_check("... and they are left lying", lying.attack, "guardian_strung")
+	var before := _boss_view.find_children("*", "MultiMeshInstance3D", true, false).size()
+	_boss_view.add_telegraph(lying)
+	_check("... drawn as links of iron", _boss_view.find_children("*", "MultiMeshInstance3D", true, false).size(),
+		before + 1)
+	_boss_view.end_telegraphs([lying.id])
+
+
+## The wall of the furnace stands once its warning is over, and is stopped near the ground by the slabs.
+func _check_wall(t: Dictionary) -> void:
+	var walls := _boss_view.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool:
+		return n.has_method("_curtain"))
+	_check("... a wall of fire with it", walls.size(), 1)
+	if walls.is_empty():
+		return
+	var wall: Node3D = walls[0]
+	wall._process(float(t.windup) + 0.6 - float(wall._time))
+	var standing := wall.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.visible)
+	_check("... standing once it opens (%d pieces)" % standing.size(), standing.size() > 8, true)
+	var box: Array = t.cover[0]
+	var origin: Vector3 = t.points[0]
+	var way := Vector2((box[0] as Vector3).x - origin.x, (box[0] as Vector3).z - origin.z)
+	_check("... low behind a slab it does not come", wall._reach(origin, way.normalized()) < way.length(), true)
 
 
 func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:

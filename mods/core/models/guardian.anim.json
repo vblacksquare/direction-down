@@ -4,18 +4,18 @@
 	"bones": 57,
 	"ids_per_row": 57,
 	"table_rows": 209,
-	"frames": 4173,
+	"frames": 2276,
 	"data": "guardian.vat",
 	"bounds": {
 		"position": [
-			-13.804,
+			-13.9482,
 			-13.2046,
 			-12.6863
 		],
 		"size": [
-			27.6955,
+			27.9653,
 			36.3868,
-			23.1677
+			23.3112
 		]
 	},
 	"height": 12.68,
@@ -29,203 +29,98 @@
 		},
 		"walk": {
 			"start": 120,
-			"frames": 60,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 2.339
-		},
-		"idle@2": {
-			"start": 180,
-			"frames": 120,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 0.0
-		},
-		"walk@2": {
-			"start": 300,
-			"frames": 120,
-			"fps": 60.0,
-			"loop": true,
-			"speed": 2.339
-		},
-		"idle@3": {
-			"start": 420,
-			"frames": 120,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 0.0
-		},
-		"walk@3": {
-			"start": 540,
 			"frames": 120,
 			"fps": 60.0,
 			"loop": true,
 			"speed": 2.339
 		},
 		"arrival": {
-			"start": 660,
+			"start": 240,
 			"frames": 397,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"sleep": {
-			"start": 1057,
+			"start": 637,
 			"frames": 61,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"wake": {
-			"start": 1118,
+			"start": 698,
 			"frames": 193,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"lash": {
-			"start": 1311,
-			"frames": 136,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"hammer": {
-			"start": 1447,
-			"frames": 154,
-			"fps": 60.00000000000001,
-			"loop": false,
-			"speed": 0.0
-		},
-		"fissure": {
-			"start": 1601,
-			"frames": 166,
+			"start": 891,
+			"frames": 112,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"leap": {
-			"start": 1767,
-			"frames": 148,
-			"fps": 59.99999999999999,
-			"loop": false,
-			"speed": 0.0
-		},
-		"hurl": {
-			"start": 1915,
-			"frames": 142,
+			"start": 1003,
+			"frames": 184,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
-		"unchain": {
-			"start": 2057,
-			"frames": 217,
+		"hurl": {
+			"start": 1187,
+			"frames": 124,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
+		"chains": {
+			"start": 1311,
+			"frames": 145,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
 		"toll": {
-			"start": 2274,
+			"start": 1456,
 			"frames": 163,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
-		"heave": {
-			"start": 2437,
-			"frames": 142,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"flail": {
-			"start": 2579,
-			"frames": 136,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"vault": {
-			"start": 2715,
-			"frames": 148,
-			"fps": 59.99999999999999,
-			"loop": false,
-			"speed": 0.0
-		},
-		"ignite": {
-			"start": 2863,
+		"furnace": {
+			"start": 1619,
 			"frames": 193,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
-		"gaze": {
-			"start": 3056,
-			"frames": 103,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"gaze_loop": {
-			"start": 3159,
-			"frames": 60,
+		"furnace_loop": {
+			"start": 1812,
+			"frames": 30,
 			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
-		"gaze_end": {
-			"start": 3219,
-			"frames": 25,
+		"furnace_end": {
+			"start": 1842,
+			"frames": 73,
 			"fps": 30.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"crown": {
-			"start": 3244,
-			"frames": 103,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"crown_loop": {
-			"start": 3347,
-			"frames": 120,
-			"fps": 60.0,
-			"loop": true,
-			"speed": 0.0
-		},
-		"crown_end": {
-			"start": 3467,
-			"frames": 49,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"quake": {
-			"start": 3516,
-			"frames": 154,
-			"fps": 60.00000000000001,
-			"loop": false,
-			"speed": 0.0
-		},
-		"erupt": {
-			"start": 3670,
-			"frames": 142,
-			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 3812,
+			"start": 1915,
 			"frames": 361,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"attack": {
-			"start": 1311,
-			"frames": 136,
+			"start": 891,
+			"frames": 112,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
@@ -243,25 +138,7 @@
 		},
 		"lash": {
 			"clip": "lash",
-			"time": 1.45,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"hammer": {
-			"clip": "hammer",
-			"time": 1.65,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"fissure": {
-			"clip": "fissure",
-			"time": 1.85,
+			"time": 1.35,
 			"position": [
 				0.0,
 				3.0,
@@ -286,9 +163,9 @@
 				-3.5
 			]
 		},
-		"unchain": {
-			"clip": "unchain",
-			"time": 2.4,
+		"chains": {
+			"clip": "chains",
+			"time": 1.7,
 			"position": [
 				0.0,
 				3.0,
@@ -304,72 +181,9 @@
 				-3.5
 			]
 		},
-		"heave": {
-			"clip": "heave",
-			"time": 1.55,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"flail": {
-			"clip": "flail",
-			"time": 1.45,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"vault": {
-			"clip": "vault",
-			"time": 1.55,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"ignite": {
-			"clip": "ignite",
-			"time": 2.2,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"gaze": {
-			"clip": "gaze",
-			"time": 1.7,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"crown": {
-			"clip": "crown",
-			"time": 1.7,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"quake": {
-			"clip": "quake",
-			"time": 1.65,
-			"position": [
-				0.0,
-				3.0,
-				-3.5
-			]
-		},
-		"erupt": {
-			"clip": "erupt",
-			"time": 1.55,
+		"furnace": {
+			"clip": "furnace",
+			"time": 3.2,
 			"position": [
 				0.0,
 				3.0,
@@ -378,7 +192,7 @@
 		},
 		"attack": {
 			"clip": "attack",
-			"time": 1.45,
+			"time": 1.35,
 			"position": [
 				0.0,
 				3.0,

@@ -709,18 +709,20 @@ func _check_boss_places() -> void:
 func _check_boss_chain() -> void:
 	_fight("guardian", "navij", 14.0, 60.0)
 	var linked := 0
-	var chains: Dictionary = Bosses._nature("guardian").chains
-	for k in range(1, _casts.size()):
-		linked += 1 if _casts[k][0] in chains.get(_casts[k - 1][0], []) else 0
-	_check("the Guardian chains its attacks: %d of %d follow from the last" % [linked, _casts.size()], linked * 4 >= _casts.size(), true)
+	var chains: Dictionary = (Content.enemies.guardian as EnemyDef).boss.chains
+	# What lies on after a blow (the ring of its leap, its chains) is not an attack it chose.
+	var chosen := _casts.filter(func(c: Array) -> bool: return c[0] not in ["guardian_ripple", "guardian_strung"])
+	for k in range(1, chosen.size()):
+		linked += 1 if chosen[k][0] in chains.get(chosen[k - 1][0], []) else 0
+	_check("the Guardian chains its attacks: %d of %d follow from the last" % [linked, chosen.size()], linked * 4 >= chosen.size(), true)
 	var asked := [0]
 	var on_boss := func(ctx: Dictionary) -> void:
 		asked[0] += 1
 		for a: String in ctx.scores:
-			ctx.scores[a] = 1.0 if a == "guardian_hammer" else 0.0
+			ctx.scores[a] = 1.0 if a == "guardian_lash" else 0.0
 	Hooks.on("boss.choose", on_boss)
 	var only := _fight("guardian", "navij", 5.0, 12.0)
-	_check("a mod may choose for it (%s)" % only, asked[0] > 0 and only.has("guardian_hammer"), true)
+	_check("a mod may choose for it (%s)" % only, asked[0] > 0 and only.has("guardian_lash"), true)
 	Hooks.off("boss.choose", on_boss)
 
 
