@@ -22,8 +22,11 @@ const ANGLE := [60.0, 60.0, 90.0]
 ## Seconds to the next blow, and from the press to the moment the blade lands, at attack speed 1. The clips are made for it.
 ## Slow to begin, for the sword has to be heaved up; the blow itself is over in a tenth of a second, and then it drags him along.
 const PERIOD := [0.85, 0.85, 1.5]
-const LANDS := [0.45, 0.45, 0.62]
+const LANDS := [0.55, 0.55, 0.75]
 const CLIPS := ["toll_cut", "toll_back", "toll_wide"]
+## The cut out of the wide blow, which has left him on his knee, begun no later than so many seconds after it.
+const FROM_KNEE := "toll_up"
+const KNEELS := 1.8
 ## Which way the blade goes as it lands: 1 to his right, -1 to his left.
 const SWEEP := [-0.4, 1.0, -1.0]
 ## The sword as he was born with it. What a dead star makes of it changes some of this (sword()): "one": there is only the cut,
@@ -150,6 +153,7 @@ func register() -> void:
 	api.motor_state({"toll_ripe": false, "toll_lull": 0.0, "toll_run": 0.0, "toll_ghost": 0.0, "toll_rest": 0.0, "toll_air": 0.0,
 		"toll_pull": 0.0, "toll_hold": 0.0, "toll_float": 0.0, "toll_to": Vector3.ZERO})
 	api.animation({"id": "toll_cut", "clip": "attack", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_up", "clip": "attack_up", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
 	api.animation({"id": "toll_back", "clip": "attack_back", "blend": 0.10, "upper": true, "aim": true, "legs": 1.0})
 	api.animation({"id": "toll_wide", "clip": "attack_wide", "blend": 0.12, "upper": true, "legs": 1.0})
 	api.animation({"id": "toll_throw", "clip": "chain", "blend": 0.05, "upper": true, "aim": true, "legs": 0.6})
@@ -188,6 +192,8 @@ func _sounds() -> void:
 	api.sound({"id": "toll_swing", "files": take.call("weapons/spear_swing", 4), "volume_db": -9.0, "pitch_random": 0.08})
 	# The weight under a blow, and the whole of the wide one.
 	api.sound({"id": "toll_heave", "files": take.call("keeper/keeper_swing", 3), "volume_db": -11.0, "pitch_random": 0.08, "max_distance": 50.0})
+	# The blade in the ground.
+	api.sound({"id": "toll_thump", "files": take.call("guardian/guardian_slam", 3), "volume_db": -13.0, "pitch_random": 0.08, "max_distance": 60.0})
 	api.sound({"id": "toll_bite", "files": take.call("weapons/spear_hit", 4), "volume_db": -7.0, "pitch_random": 0.1})
 	api.sound({"id": "toll_links", "files": take.call("keeper/keeper_chain", 3), "volume_db": -10.0, "pitch_random": 0.08, "max_distance": 60.0})
 	api.sound({"id": "toll_earth", "files": take.call("guardian/guardian_warn_crack", 2), "volume_db": -9.0, "pitch_random": 0.05, "max_distance": 70.0})
@@ -345,8 +351,12 @@ func _play_blow(p: Player, id: String) -> void:
 	var reach := _reach_of(blow, id, p.level_of(id, "reach"))
 	var pace: float = p.attack_speed() * how.pace
 	var lands: float = how.lands[blow] / p.attack_speed()
-	p.animator.play_action(CLIPS[blow], pace)
+	var now := Time.get_ticks_msec() * 0.001
+	var kneels: bool = blow == Blow.CUT and now < float(p.get_meta("toll_kneels", 0.0))
+	p.set_meta("toll_kneels", now + KNEELS / pace if blow == Blow.WIDE else 0.0)
+	p.animator.play_action(FROM_KNEE if kneels else CLIPS[blow], pace)
 	TollFx.swing(p, blow == Blow.WIDE, reach, lands, pace)
+	TollFx.drag(p, blow == Blow.WIDE, how.period[blow] / p.attack_speed())
 	# He is heard as the blade comes round, not while he heaves it up.
 	var heard := p.create_tween()
 	heard.tween_interval(maxf(lands - 0.14 / pace, 0.0))
@@ -372,7 +382,7 @@ func _play_blow(p: Player, id: String) -> void:
 		p.kick_camera(Vector3(-16.0 if blow == Blow.CUT else -7.0, 15.0 * way, 18.0 * way) * power)
 		if hits > 0:
 			Sfx.play_at("toll_bite", p.position, 2.0 if blow == Blow.WIDE else 0.0)
-			p.animator.stop((0.12 if blow == Blow.WIDE else 0.07) * float(Settings.values.hit_stop))
+			p.animator.stop((0.15 if blow == Blow.WIDE else 0.09) * float(Settings.values.hit_stop))
 			p.shake = maxf(p.shake, 0.65 if blow == Blow.WIDE else 0.4))
 
 

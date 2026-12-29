@@ -12,7 +12,7 @@ const IRON := Color(0.34, 0.35, 0.33)
 ## The part of the blade that leaves the light, metres from the right fist to the point (tools/blender/toll_clips.py).
 const BLADE := Vector2(0.62, 1.33)
 ## Seconds the blade draws its trail before and after it lands: [cut, wide].
-const TRAIL := [Vector2(0.095, 0.08), Vector2(0.12, 0.11)]
+const TRAIL := [Vector2(0.085, 0.09), Vector2(0.10, 0.10)]
 const TRAIL_LIFE := [0.20, 0.30]
 
 ## The air the blade has torn: hard and pale along its point, a cold light within, streaks that run after it and the ribbon
@@ -235,6 +235,94 @@ class Slash extends Node3D:
 			_trail.push(at.origin + way * Me.BLADE.x, point, _time)
 
 
+## The weight of the sword for so many seconds, a blow: its point ploughs the ground where it drags over it, and where it falls
+## into it the earth flies and the view of whoever is near shakes.
+static func drag(p: Player, wide: bool, seconds: float) -> void:
+	var parent := p.world.fx_root()
+	if parent == null or p.visual == null:
+		return
+	var old := parent.get_node_or_null("TollDrag%d" % p.peer_id)
+	if old:
+		old.name = "TollDragOver"
+		old.queue_free()
+	var node := Drag.new()
+	node.name = "TollDrag%d" % p.peer_id
+	node.player = p
+	node.wide = wide
+	node.left = seconds
+	node.blade = blade_of(p.visual)
+	parent.add_child(node)
+
+
+class Drag extends Node:
+	## This near the ground the point is in it, metres; it falls into it out of this height, no slower than that, m/s.
+	const NEAR := 0.22
+	const HIGH := 0.6
+	const FALLS := 5.0
+	## Metres between two clods it turns up.
+	const CLOD := 0.11
+	const EARTH := Color(0.17, 0.145, 0.11, 0.0)  # alpha: how hot it leaves
+	const DUST := Color(0.44, 0.41, 0.36, 0.26)
+
+	var player: Player
+	var blade: BoneAttachment3D
+	var wide := false
+	var left := 1.0
+	var _point := Vector3.INF
+	var _high := false
+	var _gone := 0.0
+
+	func _process(delta: float) -> void:
+		left -= delta
+		if left <= 0.0 or not is_instance_valid(player) or not is_instance_valid(blade) or not player.alive:
+			queue_free()
+			return
+		if delta <= 0.0:
+			return
+		var point := blade.global_transform * Vector3(0.0, Me.BLADE.y, 0.0)
+		var was := _point
+		_point = point
+		if was == Vector3.INF or not bool(player.motor["grounded"]):
+			return
+		var level := player.world.level
+		var ground := maxf(level.height_at(point.x, point.z), player.position.y - 0.4) if level else player.position.y
+		var above := point.y - ground
+		if above > HIGH:
+			_high = true
+		if above > NEAR:
+			return
+		var at := Vector3(point.x, ground, point.z)
+		if _high:
+			_high = false
+			if (was.y - point.y) / delta >= FALLS:
+				_thump(at)
+				return
+		_gone += Vector2(point.x - was.x, point.z - was.z).length()
+		if _gone < CLOD:
+			return
+		_gone = 0.0
+		var way := (point - was).normalized()
+		var motes := FxMotes.of(get_parent())
+		for i in FxMotes.some(1.0, at):
+			motes.puff(at + Vector3.UP * 0.05, way * 0.6 + Vector3.UP * 0.3, DUST, randf_range(0.4, 0.7), 0.08, 0.45, 3.0, 0.2)
+		for i in FxMotes.some(1.6, at):
+			motes.bit(at, way * randf_range(0.5, 2.0) + Vector3(randf_range(-0.8, 0.8), randf_range(0.8, 2.2), randf_range(-0.8, 0.8)), EARTH,
+				Vector3.ONE * randf_range(0.02, 0.045), 0.6, ground + 0.01)
+
+	func _thump(at: Vector3) -> void:
+		var hard := 1.4 if wide else 1.0
+		var motes := FxMotes.of(get_parent())
+		for i in FxMotes.some(10.0 * hard, at):
+			var a := Vector2.from_angle(randf() * TAU)
+			var out := Vector3(a.x, 0.0, a.y)
+			motes.puff(at + out * 0.15, out * randf_range(1.0, 3.4) * hard + Vector3.UP * randf_range(0.3, 1.2), DUST, randf_range(0.5, 0.9), 0.16, 0.95 * hard, 4.0, 0.25)
+		for i in FxMotes.some(14.0 * hard, at):
+			var a := Vector2.from_angle(randf() * TAU) * randf_range(0.4, 2.2)
+			motes.bit(at, Vector3(a.x, randf_range(2.5, 6.0) * hard, a.y), EARTH, Vector3(randf_range(0.02, 0.06), randf_range(0.015, 0.03), randf_range(0.02, 0.05)), 1.1, at.y + 0.01)
+		CombatFeel.quake(player.world, at, 0.6 if wide else 0.45, 9.0)
+		Sfx.play_at("toll_thump", at, 3.0 if wide else 0.0)
+
+
 ## Where a blow lands: his foot stamps the dust up, earth and sparks fly the way the blade goes. way: 1 to his right, -1 to his
 ## left, 0 for the cut that comes down. met: whether the blade is in somebody.
 static func land(p: Player, wide: bool, way: float, met: bool) -> void:
@@ -254,7 +342,7 @@ static func land(p: Player, wide: bool, way: float, met: bool) -> void:
 			motes.puff(foot + out * 0.2, out * randf_range(1.5, 3.2) + Vector3.UP * 0.4, Color(0.44, 0.41, 0.36, 0.30), randf_range(0.35, 0.6), 0.16, 0.75, 4.0, 0.25)
 		for i in FxMotes.some(7.0 if wide else 4.0, foot):
 			motes.bit(foot + ahead * randf_range(0.2, 0.9) + side * randf_range(-0.4, 0.4), ahead * randf_range(0.5, 3.0) + side * way * randf_range(0.5, 3.0)
-				+ Vector3.UP * randf_range(1.5, 4.0), Color(0.25, 0.22, 0.18), Vector3.ONE * randf_range(0.02, 0.06), 0.8, p.position.y + 0.02)
+				+ Vector3.UP * randf_range(1.5, 4.0), Color(0.25, 0.22, 0.18, 0.0), Vector3.ONE * randf_range(0.02, 0.06), 0.8, p.position.y + 0.02)
 	if met:
 		motes.star(tip.lerp(p.middle() + ahead * 1.4, 0.4), Color(1.0, 0.97, 0.88), 1.5 if wide else 1.0, 0.10)
 		for i in FxMotes.some(16.0 if wide else 9.0, tip):

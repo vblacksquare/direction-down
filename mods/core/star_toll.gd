@@ -72,7 +72,7 @@ func _sword() -> void:
 		{"steady": true, "landed": _wave})
 	# One blow, from above, into the ground.
 	_blade("blade_slab", {"damage": [75.0, 2.0], "radius": [3.0, 0.05, "UNIT_METRES", 5.0], "stun_time": [0.5, 0.0, "UNIT_SECONDS", 1.5]},
-		{"one": true, "period": [1.9, 1.9, 1.9], "lands": [0.75, 0.75, 0.75], "pace": 0.6, "whom": _under_slab, "landed": _slab})
+		{"one": true, "period": [1.9, 1.9, 1.9], "lands": [0.75, 0.75, 0.75], "pace": Toll.LANDS[Toll.Blow.CUT] / 0.75, "whom": _under_slab, "landed": _slab})
 	# A notched edge: weaker blows that go on hurting after he has gone.
 	_blade("blade_wounds", {"damage": [30.0, 1.0], "wide_damage": [50.0, 1.75], "bleed": [5.4, 0.2]}.merged(reach), {"landed": _wounds})
 	# The sword finds its way itself: a blow that would not reach takes him along.
