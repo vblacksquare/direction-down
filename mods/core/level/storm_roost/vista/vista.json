@@ -1,15 +1,6 @@
 {
   "models": [
     {
-      "file": "arch.glb",
-      "min_distance": 520,
-      "max_distance": 1100,
-      "count": [
-        1,
-        1
-      ]
-    },
-    {
       "file": "headland.glb",
       "min_distance": 620,
       "max_distance": 1700,

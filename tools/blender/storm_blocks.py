@@ -682,19 +682,6 @@ def far_nest(m, rng, x, y, z, radius, sticks=60):
                  [radius * 0.075, radius * 0.02], 3, "twig", tint=rng.uniform(0.55, 0.85))
 
 
-def vista_arch():
-    """Two stacks that still hold the bridge of rock between them, and a third that has let go of its half."""
-    rng = np.random.RandomState(51)
-    m = lb.Mesh()
-    for x, top, half, seed in ((-105.0, 150.0, 38.0, 511), (105.0, 132.0, 32.0, 512), (268.0, 104.0, 24.0, 513)):
-        storm_land.bedded(m, x, 0.0, -28.0, top, half, half * 0.8, half * 0.72, half * 0.6, seed, 17.0)
-    storm_land.stone_rib(m, [(-92.0, 126.0, 0.0), (-52.0, 158.0, 3.0), (2.0, 170.0, -2.0), (58.0, 154.0, 0.0),
-                             (96.0, 116.0, 0.0)], [24.0, 13.0, 10.0, 12.0, 22.0], [30.0, 24.0, 20.0, 22.0, 28.0], rng)
-    storm_land.stone_rib(m, [(130.0, 108.0, 0.0), (165.0, 130.0, 2.0), (190.0, 132.0, 0.0)], [17.0, 9.0, 3.0],
-                         [22.0, 14.0, 6.0], rng)
-    return m
-
-
 def vista_headland():
     """A piece of the shelves that the sea has cut off: broad beds, a flat head, towers of rock at one end."""
     m = lb.Mesh()
@@ -781,7 +768,6 @@ def vista_causeway():
 
 
 VISTA = [
-    ("arch", vista_arch, {"min_distance": 520, "max_distance": 1100, "count": [1, 1]}),
     ("headland", vista_headland, {"min_distance": 620, "max_distance": 1700, "count": [1, 2]}),
     ("nest_stacks", vista_nest_stacks, {"min_distance": 500, "max_distance": 1200, "count": [1, 2]}),
     ("tower", vista_tower, {"min_distance": 700, "max_distance": 1600, "count": [1, 1]}),
