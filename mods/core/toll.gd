@@ -20,8 +20,9 @@ const REACH := [4.5, 4.5, 5.5]
 ## Half the angle each reaches, degrees.
 const ANGLE := [60.0, 60.0, 90.0]
 ## Seconds to the next blow, and from the press to the moment the blade lands, at attack speed 1. The clips are made for it.
-const PERIOD := [0.7, 0.7, 1.2]
-const LANDS := [0.25, 0.25, 0.32]
+## Slow to begin, for the sword has to be heaved up; the blow itself is over in a tenth of a second, and then it drags him along.
+const PERIOD := [0.85, 0.85, 1.5]
+const LANDS := [0.45, 0.45, 0.62]
 const CLIPS := ["toll_cut", "toll_back", "toll_wide"]
 ## Which way the blade goes as it lands: 1 to his right, -1 to his left.
 const SWEEP := [-0.4, 1.0, -1.0]
@@ -50,17 +51,19 @@ const FLOAT_TIME := 1.2
 const FLOAT_FALL := 3.0
 
 ## The ghost run: seconds of running before it, how long it holds, how long until the next, and what a blow that met
-## somebody takes off that.
+## somebody takes off that. In the air he is no ghost: his bones are seen and can be broken, and the time runs on. Off the
+## ground for less than AIR_GRACE seconds, over a step or an edge, is not in the air.
 const RUN_FIRST := 2.0
 const GHOST_TIME := 4.0
 const GHOST_REST := 6.0
 const REST_CUT := 1.0
+const AIR_GRACE := TollFx.AIR_GRACE
 
 ## The debt: the share of a blow's damage that he may win back, for how long, and how much of his full health one blow of
 ## his that met somebody brings at most.
 const DEBT_SHARE := 50.0
 const DEBT_TIME := 3.0
-const DEBT_BACK := 10.0
+const DEBT_BACK := 5.0
 
 ## The duel: how far it finds the strongest, how long it lasts, how far the graveyard reaches, which nobody else gets into,
 ## and how far from its middle the bound one gets before the chain takes it back. Whoever stands at the fence can still
@@ -76,15 +79,15 @@ const DUEL_THROW := 16.0
 const DUEL_DEEP := 1.0
 const DUEL_MANA := 20.0
 const DUEL_COOLDOWN := 30.0
-## Plain damage every blow of the sword has more for each duel he has won: a tenth of a white card, 15 of its 150 damage a
-## minute, over the 69 blows he deals in one.
+## Plain damage every blow of the sword has more for each duel he has won: over the 56 blows he deals in a minute 11 of the
+## 150 damage of a white card.
 const DUEL_PRIZE := 0.2
-## ... and health: a fifth of a white card, whose worth is 25.
-const DUEL_HEALTH := 5.0
+## ... and health: a tenth of a white card, whose worth is 25.
+const DUEL_HEALTH := 2.5
 
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
 ## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"toll_blade": 48.8, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 9.0, "toll_duel": 9.0}
+const POWER := {"toll_blade": 39.6, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 4.7, "toll_duel": 9.0}
 const MELEE_ADVANCE := 36.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
@@ -130,13 +133,13 @@ func _init(p_api: ModApi) -> void:
 
 func register() -> void:
 	TollFx.register(api)
-	# ripe: a cut has met somebody, the wide blow may come. lull: seconds until the combo is forgotten. run, ghost, rest: the seconds of the ghost run. pull: seconds the
-	# chain still draws him to toll_to; hold: seconds it holds him there after that; float: seconds he falls slowly.
-	api.motor_state({"toll_ripe": false, "toll_lull": 0.0, "toll_run": 0.0, "toll_ghost": 0.0, "toll_rest": 0.0,
+	# ripe: a cut has met somebody, the wide blow may come. lull: seconds until the combo is forgotten. run, ghost, rest: the seconds of the ghost run.
+	# air: seconds he has been off the ground. pull: seconds the chain still draws him to toll_to; hold: seconds it holds him there after that; float: seconds he falls slowly.
+	api.motor_state({"toll_ripe": false, "toll_lull": 0.0, "toll_run": 0.0, "toll_ghost": 0.0, "toll_rest": 0.0, "toll_air": 0.0,
 		"toll_pull": 0.0, "toll_hold": 0.0, "toll_float": 0.0, "toll_to": Vector3.ZERO})
-	api.animation({"id": "toll_cut", "clip": "attack", "blend": 0.06, "upper": true, "aim": true, "legs": 1.0})
-	api.animation({"id": "toll_back", "clip": "attack_back", "blend": 0.06, "upper": true, "aim": true, "legs": 1.0})
-	api.animation({"id": "toll_wide", "clip": "attack_wide", "blend": 0.06, "upper": true, "legs": 1.0})
+	api.animation({"id": "toll_cut", "clip": "attack", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_back", "clip": "attack_back", "blend": 0.10, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_wide", "clip": "attack_wide", "blend": 0.12, "upper": true, "legs": 1.0})
 	api.animation({"id": "toll_throw", "clip": "chain", "blend": 0.05, "upper": true, "aim": true, "legs": 0.6})
 	# Both only tell the clients and the player what is with him: what they do is done here.
 	api.effect({"id": "toll_ghost", "color": SOUL, "tint": 0.0, "duration": GHOST_TIME, "max_stacks": 1, "buff": true})
@@ -182,7 +185,7 @@ func _sounds() -> void:
 
 func _abilities() -> void:
 	api.ability({"id": "toll_blade", "attack": true, "swing": true, "hold": true, "bind": "mouse_left", "cooldown": PERIOD[Blow.CUT],
-		"reach": REACH[Blow.CUT], "color": STEEL, "sound": "toll_swing", "preview": "attack", "upgrades": BLADE_LEVELS,
+		"reach": REACH[Blow.CUT], "color": STEEL, "preview": "attack", "upgrades": BLADE_LEVELS,
 		"can_use": _hands_free, "predict": _predict_blow, "tick": _tick_run, "use": _use_blow, "play": _play_blow,
 		"impact": {"push": 3.0, "force": "normal"},
 		"facts": [{"name": "damage", "value": DAMAGE[Blow.CUT]}, {"name": "wide_damage", "value": DAMAGE[Blow.WIDE], "damage": true},
@@ -207,7 +210,7 @@ func _items() -> void:
 	_item("toll_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": _owe}})
 	_item("toll_duel", {"ability": "toll_duel", "counts": "toll_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0], "health": [DUEL_HEALTH, 0.0]})})
 	# The duels he has won: an item, so that it is saved with the run. In no pack: the icon of the duel shows how many.
-	api.item({"id": "toll_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.3,
+	api.item({"id": "toll_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.2,
 		"stats": {"max_health": DUEL_HEALTH}})
 
 
@@ -301,7 +304,13 @@ func _play_blow(p: Player) -> void:
 	var pace := p.attack_speed()
 	p.animator.play_action(CLIPS[blow], pace)
 	TollFx.swing(p, blow == Blow.WIDE, reach, LANDS[blow] / pace, pace)
-	Sfx.play_at("toll_heave", p.position, 0.0 if blow == Blow.WIDE else -7.0)
+	# He is heard as the blade comes round, not while he heaves it up.
+	var heard := p.create_tween()
+	heard.tween_interval(maxf(LANDS[blow] - 0.14, 0.0) / pace)
+	heard.tween_callback(func() -> void:
+		if p.alive:
+			Sfx.play_at("toll_swing", p.position)
+			Sfx.play_at("toll_heave", p.position, 0.0 if blow == Blow.WIDE else -7.0))
 	if not p.is_local:
 		p.create_tween().tween_callback(func() -> void:
 			if p.alive:
@@ -509,6 +518,11 @@ static func running(p: Player, frame: Array) -> bool:
 		and Vector2(p.velocity.x, p.velocity.z).length() > 1.0
 
 
+## Whether he is a ghost this moment: seen through and out of harm's way.
+static func haunts(motor: Dictionary) -> bool:
+	return float(motor["toll_ghost"]) > 0.0 and float(motor["toll_air"]) <= AIR_GRACE
+
+
 ## The ghost is over and the wait for the next begins; the run has to begin anew as well.
 static func end_ghost(motor: Dictionary, p: Player) -> void:
 	motor["toll_run"] = 0.0
@@ -522,6 +536,7 @@ static func end_ghost(motor: Dictionary, p: Player) -> void:
 ## again the moment it is over.
 func _tick_run(motor: Dictionary, frame: Array, _held: bool, delta: float, p: Player) -> void:
 	motor["toll_rest"] = maxf(float(motor["toll_rest"]) - delta, 0.0)
+	motor["toll_air"] = 0.0 if bool(motor["grounded"]) else float(motor["toll_air"]) + delta
 	if float(motor["toll_lull"]) > 0.0:
 		motor["toll_lull"] = maxf(float(motor["toll_lull"]) - delta, 0.0)
 		if float(motor["toll_lull"]) <= 0.0:
@@ -539,9 +554,11 @@ func _tick_run(motor: Dictionary, frame: Array, _held: bool, delta: float, p: Pl
 	else:
 		var first := _value(p, "toll_run", "first", RUN_FIRST)
 		motor["toll_run"] = minf(float(motor["toll_run"]) + delta, first)
-		if float(motor["toll_run"]) < first or float(motor["toll_rest"]) > 0.0:
+		if float(motor["toll_run"]) < first or float(motor["toll_rest"]) > 0.0 or float(motor["toll_air"]) > AIR_GRACE:
 			return
 		motor["toll_ghost"] = _value(p, "toll_run", "time", GHOST_TIME)
+	if not haunts(motor):
+		return
 	# A little more than the frame, for the blows that land between two of them.
 	motor["invuln_time"] = maxf(float(motor["invuln_time"]), delta * 3.0)
 
@@ -555,7 +572,7 @@ func _on_tick(ctx: Dictionary) -> void:
 	for p: Player in world.players.values():
 		if not p.items.has("toll_run"):
 			continue
-		var left := float(p.motor["toll_ghost"]) if p.alive else 0.0
+		var left := float(p.motor["toll_ghost"]) if p.alive and haunts(p.motor) else 0.0
 		if left > 0.0 and not p.effects.has(e):
 			p.add_effect(e, left, 1, 1.0, world.encode_ref({"kind": "player", "id": p.peer_id}))
 		elif left <= 0.0 and p.effects.has(e):
@@ -733,15 +750,19 @@ func _on_kill(ctx: Dictionary) -> void:
 func _win(world: World, p: Player, duel: Dictionary) -> void:
 	_end_duel(world, p)
 	world.give_item(p, "toll_won", 1)
-	world.push_event(["vfx", "toll_won", duel.at, {"peer": p.peer_id, "won": int(p.items.get("toll_won", 0)),
-		"prize": DUEL_PRIZE, "health": DUEL_HEALTH, "important": true}])
+	world.push_event(["vfx", "toll_won", duel.at, {"peer": p.peer_id, "important": true}])
 
 
-## What the duels of this run have brought him, over the icon of the duel.
+## What the duels of this run have brought him, on the icon of the duel and in its tip.
 func _tally_duel(p: Player) -> Array:
 	return winnings(int(p.items.get("toll_won", 0)))
 
 
 static func winnings(won: int) -> Array:
-	return [] if won <= 0 else [{"text": TranslationServer.translate("TOLL_WON_DAMAGE") % Describe.number(DUEL_PRIZE * won), "color": STEEL},
-		{"text": TranslationServer.translate("TOLL_WON_HEALTH") % Describe.number(DUEL_HEALTH * won), "color": Color(0.86, 0.36, 0.30)}]
+	if won <= 0:
+		return []
+	var out := []
+	for gain: Array in [["TOLL_WON_DAMAGE", DUEL_PRIZE, STEEL], ["TOLL_WON_HEALTH", DUEL_HEALTH, Color(0.90, 0.40, 0.33)]]:
+		var number := Describe.number(gain[1] * won)
+		out.append({"text": TranslationServer.translate(gain[0]) % number, "short": "+" + number, "color": gain[2]})
+	return out
