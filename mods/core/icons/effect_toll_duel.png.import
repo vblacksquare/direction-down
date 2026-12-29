@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bh8v6lfiygibe"
-path="res://.godot/imported/toll_debt.svg-7424599335465679b689c0f40ba30b54.ctex"
+uid="uid://fbb1urepm7p8"
+path="res://.godot/imported/effect_toll_duel.png-a254f369ebf63a002073c9c775e32af2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/toll_debt.svg"
-dest_files=["res://.godot/imported/toll_debt.svg-7424599335465679b689c0f40ba30b54.ctex"]
+source_file="res://mods/core/icons/effect_toll_duel.png"
+dest_files=["res://.godot/imported/effect_toll_duel.png-a254f369ebf63a002073c9c775e32af2.ctex"]
 
 [params]
 
@@ -41,6 +41,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false
