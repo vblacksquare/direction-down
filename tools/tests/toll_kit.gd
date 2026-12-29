@@ -8,6 +8,8 @@ extends Node
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const HP := 100000.0
+## The time _blow() takes: a cut has landed by then.
+const BLOW := 0.6
 const Toll := preload("res://mods/core/toll.gd")
 
 var _world: World
@@ -34,7 +36,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	for check: Callable in [_check_character, _check_combo, _check_miss, _check_reach, _check_unsafe, _check_flight, _check_hang,
 			_check_chain_kill, _check_chain_ends,
-			_check_ghost, _check_ghost_blow, _check_ghost_ends, _check_rest, _check_debt, _check_debt_ends, _check_duel, _check_fence, _check_duel_lost, _check_tally, _check_levels]:
+			_check_ghost, _check_ghost_jump, _check_ghost_blow, _check_ghost_ends, _check_rest, _check_debt, _check_debt_ends, _check_duel, _check_fence, _check_duel_lost, _check_tally, _check_levels]:
 		check.call()
 		_world.enemies.clear()
 		_world.events.clear()
@@ -82,7 +84,7 @@ func _check_combo() -> void:
 			hp = _world.enemies.hp[slot]
 	_check("two cuts and the wide blow, over and over", dealt, [48.0, 48.0, 80.0, 48.0, 48.0, 80.0, 48.0] as Array[float])
 	if at.size() == 7:
-		_check_near("a round takes 2.6 s", at[3] - at[0], 2.6, 0.08)
+		_check_near("a round takes 3.2 s", at[3] - at[0], 3.2, 0.08)
 
 
 func _check_miss() -> void:
@@ -149,7 +151,7 @@ func _check_flight() -> void:
 		var hp := _world.enemies.hp[slot]
 		_steps(p, 0.05)
 		_step(p, ["toll_blade"])
-		_steps(p, 0.4)
+		_steps(p, BLOW)
 		_check("... and he can strike it from there", _world.enemies.hp[slot] < hp, true)
 		ground.free()
 		_world.enemies.clear()
@@ -263,6 +265,35 @@ func _check_ghost() -> void:
 	ground.free()
 
 
+## In a jump everybody sees him and can hurt him; the four seconds run on, and what is left of them is his again on the ground.
+func _check_ghost_jump() -> void:
+	var p := _player()
+	var ground := _floor(p, p.position.y)
+	_steps(p, 0.2)
+	_steps(p, 2.3, NetConst.BTN_SPRINT, 1.0)
+	_check("he is a ghost", _world.ref_invulnerable(_ref(p)), true)
+	_step(p, [], NetConst.BTN_SPRINT | NetConst.BTN_JUMP, 1.0)
+	_steps(p, Toll.AIR_GRACE + 0.05, NetConst.BTN_SPRINT, 1.0)
+	_world_tick()
+	_step(p, [], NetConst.BTN_SPRINT, 1.0)
+	_check("in the air he is not, for himself and for everybody", [p.motor.grounded, _world.ref_invulnerable(_ref(p)), p.effects.has(Effects.index_of("toll_ghost"))], [false, false, false])
+	var flew := 0.0
+	while not p.motor.grounded and flew < 3.0:
+		_step(p, [], NetConst.BTN_SPRINT, 1.0)
+		flew += DT
+	_steps(p, 0.05, NetConst.BTN_SPRINT, 1.0)
+	_world_tick()
+	_step(p, [], NetConst.BTN_SPRINT, 1.0)
+	_check("back on the ground he is one again", [_world.ref_invulnerable(_ref(p)), p.effects.has(Effects.index_of("toll_ghost"))], [true, true])
+	p = _player()
+	ground.free()
+	ground = _floor(p, p.position.y - 200.0)
+	p.motor.toll_run = 3.0
+	_steps(p, 0.5, NetConst.BTN_SPRINT, 1.0)
+	_check("nobody becomes one in the air", _world.ref_invulnerable(_ref(p)), false)
+	ground.free()
+
+
 func _check_ghost_blow() -> void:
 	var p := _player()
 	var ground := _floor(p, p.position.y)
@@ -290,12 +321,12 @@ func _check_rest() -> void:
 	_enemy(p, 3.0)
 	p.motor.toll_rest = 6.0
 	_blow(p)
-	_check_near("a blow that lands takes a second off", float(p.motor.toll_rest), 6.0 - 1.0 - 0.4, 0.06)
+	_check_near("a blow that lands takes a second off", float(p.motor.toll_rest), 6.0 - 1.0 - BLOW, 0.06)
 	_world.enemies.clear()
 	_run(p, 1.0)
 	p.motor.toll_rest = 6.0
 	_blow(p)
-	_check_near("one that misses does not", float(p.motor.toll_rest), 6.0 - 0.4, 0.06)
+	_check_near("one that misses does not", float(p.motor.toll_rest), 6.0 - BLOW, 0.06)
 
 
 func _check_debt() -> void:
@@ -308,11 +339,11 @@ func _check_debt() -> void:
 	_check("half of what he lost is owed (%.1f lost)" % lost, [lost > 20.0, int(p.effects[e][1]) if p.effects.has(e) else 0], [true, roundi(lost * 0.5)])
 	var health: float = p.hp
 	_blow(p)
-	_check_near("a blow that lands brings a tenth of his health", p.hp - health, 10.0, 1.2)
+	_check_near("a blow that lands brings a twentieth of his health", p.hp - health, 5.0, 0.7)
 	_run(p, 0.5)
 	health = p.hp
 	_run(p, 0.8, ["toll_blade"])
-	_check("the next the next part", p.hp - health > 7.0, true)
+	_check("the next the next part (%.1f)" % (p.hp - health), p.hp - health > 3.5, true)
 
 
 func _check_debt_ends() -> void:
@@ -358,7 +389,7 @@ func _check_duel() -> void:
 	var full: float = p.stats["max_health"]
 	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": strong}, 50.0, "physical", 1.0, {})
 	_check("its death is a win", int(p.items.get("toll_won", 0)), 1)
-	_check("... and five health more", p.stats["max_health"], full + 5.0)
+	_check("... and two and a half health more", p.stats["max_health"], full + Toll.DUEL_HEALTH)
 	p.items["toll_won"] = 10
 	var hp: float = _world.enemies.hp[weak]
 	_world.enemies.pos[weak] = p.position + Vector3(0.0, 0.0, -3.0)
@@ -425,9 +456,10 @@ func _sail(p: Player, seconds: float) -> void:
 func _check_tally() -> void:
 	var p := _player()
 	var def: AbilityDef = Content.abilities.toll_duel
-	_check("no win, nothing over the icon", def.tallied(p), [])
+	_check("no win, nothing on the icon", def.tallied(p), [])
 	p.items["toll_won"] = 6
-	_check("six wins: damage and health", def.tallied(p).map(func(l: Dictionary) -> String: return l.text), ["+1.2 урона", "+30 здоровья"])
+	_check("six wins: damage and health", def.tallied(p).map(func(l: Dictionary) -> String: return l.text), ["+1.2 урона", "+15 здоровья"])
+	_check("... as short numbers on the icon itself", def.tallied(p).map(func(l: Dictionary) -> String: return l.short), ["+1.2", "+15"])
 
 
 func _check_duel_lost() -> void:
@@ -493,7 +525,7 @@ func _floor(p: Player, height: float) -> StaticBody3D:
 	body.collision_layer = 1
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(120.0, 1.0, 120.0)
+	box.size = Vector3(120.0, 1.0, 400.0)  # room for twelve seconds of running
 	shape.shape = box
 	body.add_child(shape)
 	_world.add_child(body)
@@ -542,14 +574,14 @@ func _events(kind: String) -> Array:
 ## One cut and the time it takes to land.
 func _blow(p: Player) -> void:
 	_tick(p, ["toll_blade"])
-	_run(p, 0.4 - DT)
+	_run(p, BLOW - DT)
 
 
 func _wide(p: Player) -> void:
 	_run(p, 1.0)
 	_next_is_wide(p)
 	_tick(p, ["toll_blade"])
-	_run(p, 0.5)
+	_run(p, Toll.LANDS[Toll.Blow.WIDE] + 0.1)
 
 
 ## Two cuts have come, and one has met somebody.

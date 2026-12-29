@@ -5,7 +5,7 @@ extends RefCounted
 ## out of whoever is near; and a duel with the strongest of them on a graveyard that rises round the two, which leaves its
 ## mark on his sword for the rest of the run if he wins it.
 ## His body, his clips and his look are made by tools/blender/toll.py, what is seen of his abilities is toll_fx.gd.
-## The numbers and what they are worth: docs/rebalance/toll.md.
+## The numbers and what they are worth: docs/rebalance/toll.md. What a dead star makes of his abilities: star_toll.gd.
 
 const TollFx := preload("toll_fx.gd")
 
@@ -20,11 +20,21 @@ const REACH := [4.5, 4.5, 5.5]
 ## Half the angle each reaches, degrees.
 const ANGLE := [60.0, 60.0, 90.0]
 ## Seconds to the next blow, and from the press to the moment the blade lands, at attack speed 1. The clips are made for it.
-const PERIOD := [0.7, 0.7, 1.2]
-const LANDS := [0.25, 0.25, 0.32]
+## Slow to begin, for the sword has to be heaved up; the blow itself is over in a tenth of a second, and then it drags him along.
+const PERIOD := [0.85, 0.85, 1.5]
+const LANDS := [0.55, 0.55, 0.75]
 const CLIPS := ["toll_cut", "toll_back", "toll_wide"]
+## The cut out of the wide blow, which has left him on his knee, begun no later than so many seconds after it.
+const FROM_KNEE := "toll_up"
+const KNEELS := 1.8
 ## Which way the blade goes as it lands: 1 to his right, -1 to his left.
 const SWEEP := [-0.4, 1.0, -1.0]
+## The sword as he was born with it. What a dead star makes of it changes some of this (sword()): "one": there is only the cut,
+## "steady": the wide blow comes after two cuts at the air as well, "pace": how fast the clips go. And, all func(world, p, ...):
+## "whom" (reach) -> whom a blow meets, "before" (reach) shortly before it lands, "landed" (blow, damage, reach, met) as it does.
+const SWORD := {"period": PERIOD, "lands": LANDS, "pace": 1.0, "one": false, "steady": false}
+## Seconds before a blow lands that "before" is called.
+const BEFORE := 0.3
 ## Seconds without a blow after which the combo begins anew.
 const LULL := 1.6
 
@@ -50,17 +60,19 @@ const FLOAT_TIME := 1.2
 const FLOAT_FALL := 3.0
 
 ## The ghost run: seconds of running before it, how long it holds, how long until the next, and what a blow that met
-## somebody takes off that.
+## somebody takes off that. In the air he is no ghost: his bones are seen and can be broken, and the time runs on. Off the
+## ground for less than AIR_GRACE seconds, over a step or an edge, is not in the air.
 const RUN_FIRST := 2.0
 const GHOST_TIME := 4.0
 const GHOST_REST := 6.0
 const REST_CUT := 1.0
+const AIR_GRACE := TollFx.AIR_GRACE
 
 ## The debt: the share of a blow's damage that he may win back, for how long, and how much of his full health one blow of
 ## his that met somebody brings at most.
 const DEBT_SHARE := 50.0
 const DEBT_TIME := 3.0
-const DEBT_BACK := 10.0
+const DEBT_BACK := 5.0
 
 ## The duel: how far it finds the strongest, how long it lasts, how far the graveyard reaches, which nobody else gets into,
 ## and how far from its middle the bound one gets before the chain takes it back. Whoever stands at the fence can still
@@ -76,15 +88,15 @@ const DUEL_THROW := 16.0
 const DUEL_DEEP := 1.0
 const DUEL_MANA := 20.0
 const DUEL_COOLDOWN := 30.0
-## Plain damage every blow of the sword has more for each duel he has won: a tenth of a white card, 15 of its 150 damage a
-## minute, over the 69 blows he deals in one.
+## Plain damage every blow of the sword has more for each duel he has won: over the 56 blows he deals in a minute 11 of the
+## 150 damage of a white card.
 const DUEL_PRIZE := 0.2
-## ... and health: a fifth of a white card, whose worth is 25.
-const DUEL_HEALTH := 5.0
+## ... and health: a tenth of a white card, whose worth is 25.
+const DUEL_HEALTH := 2.5
 
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
 ## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"toll_blade": 48.8, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 9.0, "toll_duel": 9.0}
+const POWER := {"toll_blade": 39.6, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 4.7, "toll_duel": 9.0}
 const MELEE_ADVANCE := 36.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
@@ -103,12 +115,26 @@ const LOOK := {
 	"toll_bones": {"albedo": Color(1.0, 0.955, 0.9), "brightness": 0.74, "occlusion": 0.0, "relief": 0.0},
 	"toll_sword": {"brightness": 1.0, "occlusion": 0.0, "relief": 0.0, "shine": 0.3},
 }
-## The robe below the thighs (CharacterDef.swings). The clips lay it over his legs; the springs only let it lag behind.
+## What hangs on him (CharacterDef.swings): the robe below the thighs, which the clips lay over his legs, and the torn edges
+## of the mantle and of the sleeves, which no clip moves (tools/blender/toll_rags.py). All of it is light and loose: it
+## flies out in a blow or a turn, swings on after it and stirs in the wind while he stands.
 const ROBE := {"chains": ["robe_f_1", "robe_fr_1", "robe_r_1", "robe_br_1", "robe_b_1", "robe_bl_1", "robe_l_1", "robe_fl_1"],
-	"stiffness": 2.6, "drag": 0.35, "gravity": 0.5, "radius": 0.02, "tip": 0.06, "floor": 0.04, "fall": 3.0,
+	"stiffness": 1.3, "drag": 0.16, "gravity": 0.4, "wind": 0.65, "radius": 0.02, "tip": 0.06, "floor": 0.04, "fall": 3.0,
 	"off": {"thigh.R": 0.09, "thigh.L": 0.09, "shin.R": 0.075, "shin.L": 0.075}}
+## How many chains there are of each, and what each keeps clear of.
+const RAGS := {"mantle": 23, "cuff": 8}
+const RAG := {"stiffness": 1.0, "drag": 0.14, "gravity": 0.35, "wind": 0.75, "radius": 0.01, "tip": 0.07, "fall": 3.0}
+const RAG_OFF := {
+	"mantle": {"upper_arm.R": 0.06, "upper_arm.L": 0.06, "spine": 0.12, "chest": 0.12},
+	"cuff": {"upper_arm.R": 0.03, "upper_arm.L": 0.03, "forearm.R": 0.03, "forearm.L": 0.03, "spine": 0.12}}
 
 var api: ModApi
+## Ability id -> how the sword is swung (SWORD), and what is special about the duel (bout()).
+var _swords := {"toll_blade": SWORD}
+var _kinds := {"toll_duel": {}}
+## Item id -> func(world, p, owed, met) -> int: what a blow does with the debt in place of healing him, and how much of it
+## that has used up.
+var debts := {}
 ## Server: [world, peer] -> {"slot", "gen", "at": the middle of the graveyard, "left": seconds, "wait": until the chain may
 ## take it back again, "look": until the next look at who has got in}.
 var _duels: Dictionary = {}
@@ -122,13 +148,14 @@ func _init(p_api: ModApi) -> void:
 
 func register() -> void:
 	TollFx.register(api)
-	# ripe: a cut has met somebody, the wide blow may come. lull: seconds until the combo is forgotten. run, ghost, rest: the seconds of the ghost run. pull: seconds the
-	# chain still draws him to toll_to; hold: seconds it holds him there after that; float: seconds he falls slowly.
-	api.motor_state({"toll_ripe": false, "toll_lull": 0.0, "toll_run": 0.0, "toll_ghost": 0.0, "toll_rest": 0.0,
+	# ripe: a cut has met somebody, the wide blow may come. lull: seconds until the combo is forgotten. run, ghost, rest: the seconds of the ghost run.
+	# air: seconds he has been off the ground. pull: seconds the chain still draws him to toll_to; hold: seconds it holds him there after that; float: seconds he falls slowly.
+	api.motor_state({"toll_ripe": false, "toll_lull": 0.0, "toll_run": 0.0, "toll_ghost": 0.0, "toll_rest": 0.0, "toll_air": 0.0,
 		"toll_pull": 0.0, "toll_hold": 0.0, "toll_float": 0.0, "toll_to": Vector3.ZERO})
-	api.animation({"id": "toll_cut", "clip": "attack", "blend": 0.06, "upper": true, "aim": true, "legs": 1.0})
-	api.animation({"id": "toll_back", "clip": "attack_back", "blend": 0.06, "upper": true, "aim": true, "legs": 1.0})
-	api.animation({"id": "toll_wide", "clip": "attack_wide", "blend": 0.06, "upper": true, "legs": 1.0})
+	api.animation({"id": "toll_cut", "clip": "attack", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_up", "clip": "attack_up", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_back", "clip": "attack_back", "blend": 0.10, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_wide", "clip": "attack_wide", "blend": 0.12, "upper": true, "legs": 1.0})
 	api.animation({"id": "toll_throw", "clip": "chain", "blend": 0.05, "upper": true, "aim": true, "legs": 0.6})
 	# Both only tell the clients and the player what is with him: what they do is done here.
 	api.effect({"id": "toll_ghost", "color": SOUL, "tint": 0.0, "duration": GHOST_TIME, "max_stacks": 1, "buff": true})
@@ -143,12 +170,20 @@ func register() -> void:
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"toll_blade": 1, "toll_chain": 1, "toll_run": 1, "toll_debt": 1, "toll_duel": 1},
 		"animations": {"attack": "toll_cut"}, "aura": "toll_shroud",
-		"surfaces": LOOK, "swings": [ROBE], "stance": {"clip": "stance"}})
+		"surfaces": LOOK, "swings": _swings(), "stance": {"clip": "stance"}})
 	api.on("ability.check", _on_check)
 	api.on("move.velocity", _on_velocity)
 	api.on("run.tick", _on_tick)
 	api.on("object.used", _on_object_used)
 	api.on("enemy.killed", _on_kill)
+
+
+static func _swings() -> Array:
+	var out: Array = [ROBE]
+	for kind: String in RAGS:
+		out.append(RAG.merged({"chains": range(int(RAGS[kind])).map(func(i: int) -> String: return "%s_%d_0" % [kind, i]),
+			"off": RAG_OFF[kind]}))
+	return out
 
 
 func _sounds() -> void:
@@ -157,6 +192,8 @@ func _sounds() -> void:
 	api.sound({"id": "toll_swing", "files": take.call("weapons/spear_swing", 4), "volume_db": -9.0, "pitch_random": 0.08})
 	# The weight under a blow, and the whole of the wide one.
 	api.sound({"id": "toll_heave", "files": take.call("keeper/keeper_swing", 3), "volume_db": -11.0, "pitch_random": 0.08, "max_distance": 50.0})
+	# The blade in the ground.
+	api.sound({"id": "toll_thump", "files": take.call("guardian/guardian_slam", 3), "volume_db": -13.0, "pitch_random": 0.08, "max_distance": 60.0})
 	api.sound({"id": "toll_bite", "files": take.call("weapons/spear_hit", 4), "volume_db": -7.0, "pitch_random": 0.1})
 	api.sound({"id": "toll_links", "files": take.call("keeper/keeper_chain", 3), "volume_db": -10.0, "pitch_random": 0.08, "max_distance": 60.0})
 	api.sound({"id": "toll_earth", "files": take.call("guardian/guardian_warn_crack", 2), "volume_db": -9.0, "pitch_random": 0.05, "max_distance": 70.0})
@@ -166,19 +203,20 @@ func _sounds() -> void:
 
 func _abilities() -> void:
 	api.ability({"id": "toll_blade", "attack": true, "swing": true, "hold": true, "bind": "mouse_left", "cooldown": PERIOD[Blow.CUT],
-		"reach": REACH[Blow.CUT], "color": STEEL, "sound": "toll_swing", "preview": "attack", "upgrades": BLADE_LEVELS,
-		"can_use": _hands_free, "predict": _predict_blow, "tick": _tick_run, "use": _use_blow, "play": _play_blow,
+		"reach": REACH[Blow.CUT], "color": STEEL, "preview": "attack", "upgrades": BLADE_LEVELS,
+		"can_use": _hands_free, "predict": _predict_blow.bind("toll_blade"), "tick": _tick_run, "use": _use_blow.bind("toll_blade"),
+		"play": _play_blow.bind("toll_blade"),
 		"impact": {"push": 3.0, "force": "normal"},
 		"facts": [{"name": "damage", "value": DAMAGE[Blow.CUT]}, {"name": "wide_damage", "value": DAMAGE[Blow.WIDE], "damage": true},
 			{"name": "range", "value": REACH[Blow.CUT], "unit": "UNIT_METRES"}]})
 	api.ability({"id": "toll_chain", "swing": true, "bind": "mouse_right", "mana_cost": CHAIN_MANA, "cooldown": CHAIN_COOLDOWN,
 		"reach": CHAIN_REACH, "color": SOUL, "sound": "toll_links", "preview": "cast", "upgrades": CHAIN_LEVELS, "animation": "toll_throw",
-		"can_use": _hands_free, "predict": _predict_chain, "use": _use_chain, "gauge": _gauge_chain,
+		"can_use": _hands_free, "predict": predict_chain, "use": _use_chain, "play": thrown, "gauge": _gauge_chain,
 		"facts": [{"name": "damage", "value": CHAIN_DAMAGE}, {"name": "range", "value": CHAIN_REACH, "unit": "UNIT_METRES"},
 			{"name": "hold", "value": CHAIN_HOLD, "unit": "UNIT_SECONDS"}]})
 	api.ability({"id": "toll_duel", "special": true, "swing": true, "bind": "F", "mana_cost": DUEL_MANA, "cooldown": DUEL_COOLDOWN, "reach": DUEL_REACH,
 		"color": SOUL, "sound": "toll_links", "preview": "cast", "upgrades": {"cooldown": DUEL_LEVELS.cooldown}, "animation": "toll_throw",
-		"can_use": _hands_free, "predict": _predict_chain, "use": _use_duel, "tally": _tally_duel,
+		"can_use": _hands_free, "predict": predict_chain, "use": use_duel.bind("toll_duel"), "play": thrown, "tally": _tally_duel,
 		"facts": [{"name": "time", "value": DUEL_TIME, "unit": "UNIT_SECONDS"}, {"name": "range", "value": DUEL_REACH, "unit": "UNIT_METRES"}]})
 
 
@@ -188,10 +226,10 @@ func _items() -> void:
 		"hold": [CHAIN_HOLD, 0.0, "UNIT_SECONDS"]}})
 	_item("toll_run", {"stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0}, "ends": {"sprint_pct": 100.0},
 		"values": RUN_LEVELS})
-	_item("toll_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": _owe}})
+	_item("toll_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": owe}})
 	_item("toll_duel", {"ability": "toll_duel", "counts": "toll_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0], "health": [DUEL_HEALTH, 0.0]})})
 	# The duels he has won: an item, so that it is saved with the run. In no pack: the icon of the duel shows how many.
-	api.item({"id": "toll_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.3,
+	api.item({"id": "toll_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.2,
 		"stats": {"max_health": DUEL_HEALTH}})
 
 
@@ -205,9 +243,10 @@ static func _number(ability: String, what: String, level: int) -> float:
 	return (Content.abilities[ability] as AbilityDef).upgrade(what, level)
 
 
-## A number of one of his passives at the level this player has it; `other` without the passive.
-static func _value(p: Player, item: String, what: String, other: float) -> float:
-	return (Content.items[item] as ItemDef).value(what, maxi(p.item_level(item, what), 1)) if p.items.has(item) else other
+## A number of one of his items, or of what a dead star has made of it, at the level this player has it; `other` without it.
+static func _value(p: Player, root: String, what: String, other: float) -> float:
+	var item := p.variation_of(root)
+	return (Content.items[item] as ItemDef).value(what, maxi(p.item_level(item, what), 1)) if item != "" else other
 
 
 # --- The sword ---------------------------------------------------------------
@@ -217,26 +256,36 @@ func _hands_free(p: Player, _stacks: int) -> bool:
 	return float(p.motor.get("toll_pull", 0.0)) <= 0.0
 
 
+## Another sword (star_toll.gd): how it differs from SWORD. What its ability needs of it; `use` is told a Trigger.
+func sword(id: String, how: Dictionary) -> Dictionary:
+	_swords[id] = SWORD.merged(how, true)
+	return {"predict": _predict_blow.bind(id), "play": _play_blow.bind(id), "impact": {"push": 3.0, "force": "normal"},
+		"use": func(t: ItemTriggers.Trigger) -> void: _use_blow(t.world, t.owner, t.stacks, id)}
+
+
 ## The blow that comes next. Out of the ghost run it is the wide one at once; else it takes a cut that has met somebody.
-static func next_blow(motor: Dictionary) -> int:
+static func next_blow(motor: Dictionary, how: Dictionary = SWORD) -> int:
+	if how.one:
+		return Blow.CUT
 	if float(motor["toll_ghost"]) > 0.0:
 		return Blow.WIDE
 	match int(motor["combo"]):
 		Blow.CUT:
 			return Blow.BACK
 		Blow.BACK:
-			return Blow.WIDE if motor["toll_ripe"] else Blow.CUT
+			return Blow.WIDE if motor["toll_ripe"] or how.steady else Blow.CUT
 	return Blow.CUT
 
 
 ## The wide blow takes longer than a cut. Asked before `predict` has counted the blow.
 func _on_check(ctx: Dictionary) -> void:
-	if ctx.ability == "toll_blade":
-		ctx.cooldown *= PERIOD[next_blow((ctx.body as Player).motor)] / PERIOD[Blow.CUT]
+	var how: Dictionary = _swords.get(ctx.ability, {})
+	if not how.is_empty():
+		ctx.cooldown *= how.period[next_blow((ctx.body as Player).motor, how)] / PERIOD[Blow.CUT]
 
 
-func _predict_blow(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
-	var blow := next_blow(motor)
+func _predict_blow(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int, id: String) -> void:
+	var blow := next_blow(motor, _swords[id])
 	motor["combo"] = blow
 	motor["toll_lull"] = LULL
 	end_ghost(motor, Abilities.predicting)
@@ -244,56 +293,85 @@ func _predict_blow(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks
 		motor["toll_ripe"] = false
 
 
-static func _reach_of(blow: int, level: int) -> float:
-	return _number("toll_blade", "reach", level) + REACH[blow] - REACH[Blow.CUT]
+static func _reach_of(blow: int, id: String, level: int) -> float:
+	return (Content.abilities[id] as AbilityDef).at("reach", level, REACH[Blow.CUT]) + REACH[blow] - REACH[Blow.CUT]
 
 
-func _use_blow(world: World, caster: Dictionary, level: int) -> void:
+## The chain itself is what is seen as he throws it, not the ring of an ability that has no look of its own.
+static func thrown(_p: Player) -> void:
+	pass
+
+
+func _use_blow(world: World, caster: Dictionary, level: int, id: String) -> void:
 	var p: Player = world.players.get(caster.id)
 	if p == null:
 		return
 	var blow := int(p.motor["combo"])
 	var what := "wide_damage" if blow == Blow.WIDE else "damage"
-	var damage := _number("toll_blade", what, world.stat_level(caster, "toll_blade", what, level)) \
+	var how: Dictionary = _swords[id]
+	var damage := _number(id, what, world.stat_level(caster, id, what, level)) \
 		+ DUEL_PRIZE * int(p.items.get("toll_won", 0))
-	var reach := _reach_of(blow, world.stat_level(caster, "toll_blade", "reach", level))
-	world.after(LANDS[blow] / p.attack_speed(), func() -> void:
+	var reach := _reach_of(blow, id, world.stat_level(caster, id, "reach", level))
+	if how.has("before"):
+		world.after(maxf(how.lands[blow] / p.attack_speed() - BEFORE, 0.0), func() -> void:
+			if _able(world.players.get(caster.id)):
+				how.before.call(world, world.players[caster.id], reach))
+	world.after(how.lands[blow] / p.attack_speed(), func() -> void:
 		var now: Player = world.players.get(caster.id)
-		if now == null or not now.alive or float(now.motor["stun_time"]) > 0.0 or PlayerMotor.carried(now.motor):
+		if not _able(now):
 			return
-		var met := world.melee_bodies(now, reach, ANGLE[blow])
+		var met: Array[Dictionary] = how.whom.call(world, now, reach) if how.has("whom") else world.melee_bodies(now, reach, ANGLE[blow])
 		for body in met:
-			Combat.deal(world, caster, body, damage, "physical", 1.0, {"melee": true, "source": "toll_blade", "ability": "toll_blade",
+			Combat.deal(world, caster, body, damage, "physical", 1.0, {"melee": true, "source": id, "ability": id,
 				"impact": {"push": 6.0, "force": "heavy"} if blow == Blow.WIDE else {"push": 3.0, "force": "normal"}})
+		if how.has("landed"):
+			how.landed.call(world, now, blow, damage, reach, met)
 		if not met.is_empty():
-			_met(world, now, blow))
+			_met(world, now, blow, met))
+
+
+## Whether he can go on with a blow he has begun.
+static func _able(p: Player) -> bool:
+	return p != null and p.alive and float(p.motor["stun_time"]) <= 0.0 and not PlayerMotor.carried(p.motor)
 
 
 ## A blow has met somebody: the wide one may come, the ghost is nearer, and part of the debt is his again.
-func _met(world: World, p: Player, blow: int) -> void:
+func _met(world: World, p: Player, blow: int, met: Array[Dictionary]) -> void:
 	if blow != Blow.WIDE:
 		p.motor["toll_ripe"] = true
 	p.motor["toll_rest"] = maxf(float(p.motor["toll_rest"]) - REST_CUT, 0.0)
-	_collect(world, p)
+	_collect(world, p, met)
 
 
-func _play_blow(p: Player) -> void:
+func _play_blow(p: Player, id: String) -> void:
 	if p.animator == null:
 		return
 	var blow := int(p.motor["combo"])
-	var reach := _reach_of(blow, p.level_of("toll_blade", "reach"))
-	var pace := p.attack_speed()
-	p.animator.play_action(CLIPS[blow], pace)
-	TollFx.swing(p, blow == Blow.WIDE, reach, LANDS[blow] / pace, pace)
-	Sfx.play_at("toll_heave", p.position, 0.0 if blow == Blow.WIDE else -7.0)
+	var how: Dictionary = _swords[id]
+	var reach := _reach_of(blow, id, p.level_of(id, "reach"))
+	var pace: float = p.attack_speed() * how.pace
+	var lands: float = how.lands[blow] / p.attack_speed()
+	var now := Time.get_ticks_msec() * 0.001
+	var kneels: bool = blow == Blow.CUT and now < float(p.get_meta("toll_kneels", 0.0))
+	p.set_meta("toll_kneels", now + KNEELS / pace if blow == Blow.WIDE else 0.0)
+	p.animator.play_action(FROM_KNEE if kneels else CLIPS[blow], pace)
+	TollFx.swing(p, blow == Blow.WIDE, reach, lands, pace)
+	TollFx.drag(p, blow == Blow.WIDE, how.period[blow] / p.attack_speed())
+	# He is heard as the blade comes round, not while he heaves it up.
+	var heard := p.create_tween()
+	heard.tween_interval(maxf(lands - 0.14 / pace, 0.0))
+	heard.tween_callback(func() -> void:
+		if p.alive:
+			Sfx.play_at("toll_swing", p.position)
+			Sfx.play_at("toll_heave", p.position, 0.0 if blow == Blow.WIDE else -7.0))
 	if not p.is_local:
 		p.create_tween().tween_callback(func() -> void:
 			if p.alive:
-				TollFx.land(p, blow == Blow.WIDE, SWEEP[blow], false)).set_delay(LANDS[blow] / pace)
+				TollFx.land(p, blow == Blow.WIDE, SWEEP[blow], false)).set_delay(lands)
 		return
 	# What the blade meets is felt as it lands: the server's word on it comes a moment later.
 	var wait := p.create_tween()
-	wait.tween_interval(LANDS[blow] / pace)
+	wait.tween_interval(lands)
 	wait.tween_callback(func() -> void:
 		if not p.alive or PlayerMotor.carried(p.motor):
 			return
@@ -304,13 +382,13 @@ func _play_blow(p: Player) -> void:
 		p.kick_camera(Vector3(-16.0 if blow == Blow.CUT else -7.0, 15.0 * way, 18.0 * way) * power)
 		if hits > 0:
 			Sfx.play_at("toll_bite", p.position, 2.0 if blow == Blow.WIDE else 0.0)
-			p.animator.stop((0.12 if blow == Blow.WIDE else 0.07) * float(Settings.values.hit_stop))
+			p.animator.stop((0.15 if blow == Blow.WIDE else 0.09) * float(Settings.values.hit_stop))
 			p.shake = maxf(p.shake, 0.65 if blow == Blow.WIDE else 0.4))
 
 
 # --- The chain ---------------------------------------------------------------
 
-func _predict_chain(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
+func predict_chain(motor: Dictionary, _frame: Array, _stats: Dictionary, _stacks: int) -> void:
 	end_ghost(motor, Abilities.predicting)
 
 
@@ -329,7 +407,7 @@ func _use_chain(world: World, caster: Dictionary, level: int) -> void:
 		var holds: bool = body.kind != "none" and body.kind != "player"
 		var seen := {"to": at, "peer": p.peer_id, "met": body.kind != "none", "important": true}
 		if holds:
-			_hook(world, p, body)  # before the damage: one that dies of it counts
+			hook(world, p, body)  # before the damage: one that dies of it counts
 			seen.merge({"slot": int(body.id) if body.kind == "enemy" else -1, "seconds": float(p.motor["toll_pull"]) + CHAIN_HOLD, "holds": true})
 		world.push_event(["vfx", "toll_chain", p.middle(), seen])
 		if body.kind != "none":
@@ -337,7 +415,7 @@ func _use_chain(world: World, caster: Dictionary, level: int) -> void:
 				"impact": {"push": 0.0, "force": "light"}}))
 
 
-func _hook(world: World, p: Player, body: Dictionary) -> void:
+func hook(world: World, p: Player, body: Dictionary) -> void:
 	var at := world.ref_pos(body)
 	var side := Vector3(p.position.x - at.x, 0.0, p.position.z - at.z)
 	var wide: float = world.enemies.radius_of(body.id) if body.kind == "enemy" else 0.5
@@ -392,13 +470,19 @@ func _unhook(world: World, p: Player) -> void:
 	p.motor["toll_hold"] = 0.0
 	if not bool(p.motor["grounded"]):
 		p.motor["toll_float"] = FLOAT_TIME
-	var state: Array = p.ability_state.get("toll_chain", [])
+	var id := p.variation_of("toll_chain")
+	var state: Array = p.ability_state.get(id, [])
 	if not state.is_empty() and int(state[0]) < int(state[2]):
 		state[0] = int(state[0]) + 1
 		if int(state[0]) >= int(state[2]):
 			state[1] = 0.0
-	p.mana = minf(p.mana + CHAIN_MANA, float(p.stats["max_mana"]))
+	p.mana = minf(p.mana + (Content.abilities[id] as AbilityDef).mana_cost if id != "" else p.mana, float(p.stats["max_mana"]))
 	world.push_event(["vfx", "toll_loose", p.middle(), {"peer": p.peer_id, "important": true}])
+
+
+## Server: whom the chain holds him to, {} for nobody.
+func held_to(world: World, p: Player) -> Dictionary:
+	return _hooked.get([world.get_instance_id(), p.peer_id], {}).get("body", {})
 
 
 func _gauge_chain(p: Player) -> Dictionary:
@@ -407,7 +491,7 @@ func _gauge_chain(p: Player) -> Dictionary:
 
 
 ## A duel's chain takes the light ones off their feet and before him, one that flies too.
-func _bring(world: World, slot: int, at: Vector3) -> void:
+func bring(world: World, slot: int, at: Vector3) -> void:
 	var from := world.enemies.pos[slot]
 	# throw_at puts one that flies its own height over the place: it has to end before the sword and not above it.
 	var flies: float = world.enemies.defs[world.enemies.etype[slot]].fly_height
@@ -417,7 +501,7 @@ func _bring(world: World, slot: int, at: Vector3) -> void:
 
 
 ## The place before him, on the side where `from` is.
-static func _before(world: World, p: Player, from: Vector3) -> Vector3:
+static func before(world: World, p: Player, from: Vector3) -> Vector3:
 	var way := Vector3(from.x - p.position.x, 0.0, from.z - p.position.z)
 	var at := p.position + (way.normalized() if way.length() > 0.1 else PlayerMotor.aim_dir(p.yaw, 0.0)) * minf(PULL_ENDS, maxf(way.length(), 1.0))
 	at.y = maxf(world.level.height_at(at.x, at.z), p.position.y)
@@ -425,7 +509,7 @@ static func _before(world: World, p: Player, from: Vector3) -> Vector3:
 
 
 ## ... and him to all others.
-func _go(world: World, p: Player, body: Dictionary) -> void:
+func go(world: World, p: Player, body: Dictionary) -> void:
 	var at := world.ref_pos(body)
 	var room := PULL_ENDS + (world.enemies.radius_of(body.id) if body.kind == "enemy" else 0.5)
 	var way := Vector3(at.x - p.position.x, 0.0, at.z - p.position.z)
@@ -493,6 +577,11 @@ static func running(p: Player, frame: Array) -> bool:
 		and Vector2(p.velocity.x, p.velocity.z).length() > 1.0
 
 
+## Whether he is a ghost this moment: seen through and out of harm's way.
+static func haunts(motor: Dictionary) -> bool:
+	return float(motor["toll_ghost"]) > 0.0 and float(motor["toll_air"]) <= AIR_GRACE
+
+
 ## The ghost is over and the wait for the next begins; the run has to begin anew as well.
 static func end_ghost(motor: Dictionary, p: Player) -> void:
 	motor["toll_run"] = 0.0
@@ -506,12 +595,13 @@ static func end_ghost(motor: Dictionary, p: Player) -> void:
 ## again the moment it is over.
 func _tick_run(motor: Dictionary, frame: Array, _held: bool, delta: float, p: Player) -> void:
 	motor["toll_rest"] = maxf(float(motor["toll_rest"]) - delta, 0.0)
+	motor["toll_air"] = 0.0 if bool(motor["grounded"]) else float(motor["toll_air"]) + delta
 	if float(motor["toll_lull"]) > 0.0:
 		motor["toll_lull"] = maxf(float(motor["toll_lull"]) - delta, 0.0)
 		if float(motor["toll_lull"]) <= 0.0:
 			motor["toll_ripe"] = false
 			motor["combo"] = -1
-	if not p.items.has("toll_run") or not running(p, frame):
+	if p.variation_of("toll_run") == "" or not running(p, frame):
 		end_ghost(motor, p)
 		return
 	if float(motor["toll_ghost"]) > 0.0:
@@ -523,9 +613,11 @@ func _tick_run(motor: Dictionary, frame: Array, _held: bool, delta: float, p: Pl
 	else:
 		var first := _value(p, "toll_run", "first", RUN_FIRST)
 		motor["toll_run"] = minf(float(motor["toll_run"]) + delta, first)
-		if float(motor["toll_run"]) < first or float(motor["toll_rest"]) > 0.0:
+		if float(motor["toll_run"]) < first or float(motor["toll_rest"]) > 0.0 or float(motor["toll_air"]) > AIR_GRACE:
 			return
 		motor["toll_ghost"] = _value(p, "toll_run", "time", GHOST_TIME)
+	if not haunts(motor):
+		return
 	# A little more than the frame, for the blows that land between two of them.
 	motor["invuln_time"] = maxf(float(motor["invuln_time"]), delta * 3.0)
 
@@ -537,9 +629,9 @@ func _on_tick(ctx: Dictionary) -> void:
 	_step_duels(world, float(ctx.delta))
 	var e := Effects.index_of("toll_ghost")
 	for p: Player in world.players.values():
-		if not p.items.has("toll_run"):
+		if p.variation_of("toll_run") == "":
 			continue
-		var left := float(p.motor["toll_ghost"]) if p.alive else 0.0
+		var left := float(p.motor["toll_ghost"]) if p.alive and haunts(p.motor) else 0.0
 		if left > 0.0 and not p.effects.has(e):
 			p.add_effect(e, left, 1, 1.0, world.encode_ref({"kind": "player", "id": p.peer_id}))
 		elif left <= 0.0 and p.effects.has(e):
@@ -557,7 +649,7 @@ func _on_object_used(ctx: Dictionary) -> void:
 # --- The debt ----------------------------------------------------------------
 
 ## Half of what a blow took is owed to him: the effect's stacks are the health, its time how long.
-func _owe(t: ItemTriggers.Trigger) -> void:
+func owe(t: ItemTriggers.Trigger) -> void:
 	var p: Player = t.world.players.get(t.owner.id)
 	if p == null:
 		return
@@ -567,14 +659,32 @@ func _owe(t: ItemTriggers.Trigger) -> void:
 
 
 ## A blow that met somebody takes back what it can of it.
-func _collect(world: World, p: Player) -> void:
+func _collect(world: World, p: Player, met: Array[Dictionary]) -> void:
 	var e := Effects.index_of("toll_debt")
 	if not p.effects.has(e):
 		return
 	var owed := int(p.effects[e][1])
+	var other: Callable = debts.get(p.variation_of("toll_debt"), Callable())
+	if other.is_valid():
+		settle(p, owed, other.call(world, p, owed, met))
+		return
 	var back := mini(owed, ceili(float(p.stats["max_health"]) * _value(p, "toll_debt", "back", DEBT_BACK) / 100.0))
 	var ref := {"kind": "player", "id": p.peer_id}
 	world.ref_heal(ref, back, ref, "toll_debt")
+	settle(p, owed, back)
+
+
+## The health he is owed now.
+static func owed_to(p: Player) -> int:
+	var e := Effects.index_of("toll_debt")
+	return int(p.effects[e][1]) if p.effects.has(e) else 0
+
+
+## So much of what he was owed is settled.
+static func settle(p: Player, owed: int, back: int) -> void:
+	var e := Effects.index_of("toll_debt")
+	if not p.effects.has(e):
+		return
 	if back >= owed:
 		p.effects[e][0] = minf(float(p.effects[e][0]), 0.001)
 	else:
@@ -584,14 +694,14 @@ func _collect(world: World, p: Player) -> void:
 # --- The duel ----------------------------------------------------------------
 
 ## The strongest enemy round him is chained to him. With nobody there it costs nothing.
-func _use_duel(world: World, caster: Dictionary, _level: int) -> void:
+func use_duel(world: World, caster: Dictionary, _level: int, id: String) -> void:
 	world.after(CHAIN_OUT, func() -> void:
 		var p: Player = world.players.get(caster.id)
 		if p == null or not p.alive:
 			return
 		var slot := strongest(world, p.position)
 		if slot < 0:
-			var state: Array = p.ability_state.get("toll_duel", [])
+			var state: Array = p.ability_state.get(id, [])
 			if not state.is_empty():
 				state[0] = 1
 				state[1] = 0.0
@@ -601,19 +711,34 @@ func _use_duel(world: World, caster: Dictionary, _level: int) -> void:
 		var foe := {"kind": "enemy", "id": slot}
 		# The light ones come to him, to the others he goes: the graveyard is where they meet.
 		var comes := world.enemies.movable(slot) and world.enemies.shoves.light(slot)
-		var before := _before(world, p, world.enemies.pos[slot])
-		var middle := (p.position + before) * 0.5 if comes else world.enemies.pos[slot]
-		_duels[[world.get_instance_id(), p.peer_id]] = {"slot": slot, "gen": world.enemies.gen[slot], "at": middle, "left": DUEL_TIME, "wait": 1.0,
-			"look": 0.0}
-		p.add_effect(Effects.index_of("toll_duel"), DUEL_TIME, 1, 1.0, world.encode_ref(caster))
-		Effects.apply(world, caster, foe, "toll_bound", DUEL_TIME, 1.0, 1, "toll_duel")
+		var spot := before(world, p, world.enemies.pos[slot])
+		var time := _value(p, "toll_duel", "time", DUEL_TIME)
+		var field := _value(p, "toll_duel", "field", DUEL_FIELD)
+		var middle := (p.position + spot) * 0.5 if comes else world.enemies.pos[slot]
+		_duels[[world.get_instance_id(), p.peer_id]] = {"slot": slot, "gen": world.enemies.gen[slot], "at": middle, "left": time, "wait": 1.0,
+			"look": 0.0, "field": field, "how": _kinds[id], "enemy": world.enemies.defs[world.enemies.etype[slot]].id}
+		p.add_effect(Effects.index_of("toll_duel"), time, 1, 1.0, world.encode_ref(caster))
+		Effects.apply(world, caster, foe, "toll_bound", time, 1.0, 1, id)
 		world.push_event(["vfx", "toll_chain", p.middle(), {"to": world.ref_pos(foe), "peer": p.peer_id, "met": true, "slot": slot,
-			"seconds": DUEL_TIME, "important": true}])
-		world.push_event(["vfx", "toll_grave", middle, {"peer": p.peer_id, "seconds": DUEL_TIME, "yaw": p.yaw, "radius": DUEL_FIELD, "important": true}])
+			"seconds": time, "important": true}])
+		world.push_event(["vfx", "toll_grave", middle, {"peer": p.peer_id, "seconds": time, "yaw": p.yaw, "radius": field, "important": true}])
 		if comes:
-			_bring(world, slot, before)
+			bring(world, slot, spot)
 		else:
-			_go(world, p, foe))
+			go(world, p, foe)
+		_tell(world, p, _duels[[world.get_instance_id(), p.peer_id]], "began"))
+
+
+## Another duel (star_toll.gd). how: "open": nobody is kept out; and, each func(world, p, duel): "began", "each" every
+## DUEL_LOOK seconds, "won", "over" when the time is up and the bound one lives.
+func bout(id: String, how: Dictionary) -> Dictionary:
+	_kinds[id] = how
+	return {"predict": predict_chain, "play": thrown, "use": func(t: ItemTriggers.Trigger) -> void: use_duel(t.world, t.owner, t.stacks, id)}
+
+
+static func _tell(world: World, p: Player, duel: Dictionary, what: String) -> void:
+	if duel.how.has(what):
+		duel.how[what].call(world, p, duel)
 
 
 ## Bosses before all others, then whoever has the most health in full; -1 with nobody within DUEL_REACH.
@@ -641,21 +766,28 @@ func _step_duels(world: World, delta: float) -> void:
 			_duels.erase(key)
 			continue
 		var slot: int = duel.slot
+		var room: float = duel.field - DUEL_FIELD + DUEL_ROOM
 		duel.left -= delta
 		duel.wait -= delta
 		if duel.left <= 0.0 or not p.alive or world.enemies.alive[slot] == 0 or world.enemies.gen[slot] != duel.gen:
 			_end_duel(world, p)
+			if p.alive and world.enemies.alive[slot] == 1 and world.enemies.gen[slot] == duel.gen:
+				_tell(world, p, duel, "over")
 			continue
 		duel.look -= delta
 		if duel.look <= 0.0:
 			duel.look = DUEL_LOOK
-			_keep_out(world, duel)
-		if duel.wait <= 0.0 and world.enemies.movable(slot) and _flat(world.enemies.pos[slot], duel.at) > DUEL_ROOM:
+			if not duel.how.get("open", false):
+				_keep_out(world, duel)
+			_tell(world, p, duel, "each")
+			if not _duels.has(key):
+				continue
+		if duel.wait <= 0.0 and world.enemies.movable(slot) and _flat(world.enemies.pos[slot], duel.at) > room:
 			# Back before him, or into the middle while he is not there himself.
 			duel.wait = 1.0
-			var to: Vector3 = _before(world, p, world.enemies.pos[slot]) if _flat(p.position, duel.at) < DUEL_ROOM else duel.at
-			var off := Vector3(to.x - duel.at.x, 0.0, to.z - duel.at.z).limit_length(DUEL_ROOM - 0.5)
-			_bring(world, slot, Vector3(duel.at.x + off.x, to.y, duel.at.z + off.z))
+			var to: Vector3 = before(world, p, world.enemies.pos[slot]) if _flat(p.position, duel.at) < room else duel.at
+			var off := Vector3(to.x - duel.at.x, 0.0, to.z - duel.at.z).limit_length(room - 0.5)
+			bring(world, slot, Vector3(duel.at.x + off.x, to.y, duel.at.z + off.z))
 
 
 ## All other enemies are thrown out of the graveyard, and held at its fence when they come back. Not a boss, nor what is
@@ -663,20 +795,27 @@ func _step_duels(world: World, delta: float) -> void:
 func _keep_out(world: World, duel: Dictionary) -> void:
 	var foes := world.enemies
 	var middle: Vector3 = duel.at
+	var field: float = duel.field
 	for i in foes.size:
-		if foes.alive[i] == 0 or absf(foes.pos[i].x - middle.x) > DUEL_FIELD or absf(foes.pos[i].z - middle.z) > DUEL_FIELD:
+		if foes.alive[i] == 0 or absf(foes.pos[i].x - middle.x) > field or absf(foes.pos[i].z - middle.z) > field:
 			continue
 		var far := _flat(foes.pos[i], middle)
-		if far >= DUEL_FIELD or foes.appearing[i] > 0.0 or foes.tossed[i] != 0 or not foes.movable(i) or foes.sides.is_ally(i) or _bound(world, i):
+		if far >= field or foes.appearing[i] > 0.0 or foes.tossed[i] != 0 or not foes.movable(i) or foes.sides.is_ally(i) or _bound(world, i):
 			continue
 		var out := Vector3(foes.pos[i].x - middle.x, 0.0, foes.pos[i].z - middle.z)
 		out = out / far if far > 0.1 else Vector3.RIGHT.rotated(Vector3.UP, i * 2.4)
-		if DUEL_FIELD - far < DUEL_DEEP:
-			foes.pos[i] += out * (DUEL_FIELD - far)
+		if field - far < DUEL_DEEP:
+			foes.pos[i] += out * (field - far)
 			continue
-		var to := middle + out * (DUEL_FIELD + DUEL_DEEP)
+		var to := middle + out * (field + DUEL_DEEP)
 		to.y = world.level.height_at(to.x, to.z) if world.level else middle.y
-		foes.throw_at(i, to, maxf((DUEL_FIELD + DUEL_DEEP - far) / DUEL_THROW, 0.3))
+		foes.throw_at(i, to, maxf((field + DUEL_DEEP - far) / DUEL_THROW, 0.3))
+
+
+## Whom he has called to a duel, {} for nobody.
+func bound_to(world: World, peer: int) -> Dictionary:
+	var duel: Dictionary = _duels.get([world.get_instance_id(), peer], {})
+	return {"kind": "enemy", "id": duel.slot} if not duel.is_empty() else {}
 
 
 func _bound(world: World, slot: int) -> bool:
@@ -717,15 +856,20 @@ func _on_kill(ctx: Dictionary) -> void:
 func _win(world: World, p: Player, duel: Dictionary) -> void:
 	_end_duel(world, p)
 	world.give_item(p, "toll_won", 1)
-	world.push_event(["vfx", "toll_won", duel.at, {"peer": p.peer_id, "won": int(p.items.get("toll_won", 0)),
-		"prize": DUEL_PRIZE, "health": DUEL_HEALTH, "important": true}])
+	world.push_event(["vfx", "toll_won", duel.at, {"peer": p.peer_id, "important": true}])
+	_tell(world, p, duel, "won")
 
 
-## What the duels of this run have brought him, over the icon of the duel.
+## What the duels of this run have brought him, on the icon of the duel and in its tip.
 func _tally_duel(p: Player) -> Array:
 	return winnings(int(p.items.get("toll_won", 0)))
 
 
 static func winnings(won: int) -> Array:
-	return [] if won <= 0 else [{"text": TranslationServer.translate("TOLL_WON_DAMAGE") % Describe.number(DUEL_PRIZE * won), "color": STEEL},
-		{"text": TranslationServer.translate("TOLL_WON_HEALTH") % Describe.number(DUEL_HEALTH * won), "color": Color(0.86, 0.36, 0.30)}]
+	if won <= 0:
+		return []
+	var out := []
+	for gain: Array in [["TOLL_WON_DAMAGE", DUEL_PRIZE, STEEL], ["TOLL_WON_HEALTH", DUEL_HEALTH, Color(0.90, 0.40, 0.33)]]:
+		var number := Describe.number(gain[1] * won)
+		out.append({"text": TranslationServer.translate(gain[0]) % number, "short": "+" + number, "color": gain[2]})
+	return out

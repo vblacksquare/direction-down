@@ -2793,6 +2793,7 @@ child. The clips still pose it: the springs pull it back to that pose.
 | `behind` | `{bone: metres}`: it stays behind the bone, that far back, so no wind blows it through the body |
 | `floor` | How high over the ground it lies down on it, metres; 0: it does not |
 | `fall` | How much it feels of the speed the body drops with, m/s (0: all of it): the cloak of a flyer streams up behind the shoulders in a dive and does not fly over the head. Nothing of a teleport is felt with it set. Not with `centre` |
+| `wind` | Since API 1.34. How hard the air stirs it, in the units of `gravity` (0: not at all). It then moves on a body that stands still, a wave from chain to chain, and flaps on one that runs. About as much as `gravity` is a light rag |
 
 `lean` tilts a body that floats into the way it goes; its legs follow like a pendulum and its head stays level. In degrees:
 `forward`, `back`, `side` at `speed` metres a second, `bank` more in a turn, `climb` more in a dive and as much less in a climb.
@@ -3295,7 +3296,8 @@ id), `build` (`func(model: Node3D) -> Animation`), or `clip` alone (another clip
 server and the owning client for every ability a player has, with whether its key is down: charging, channelling,
 overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
 the ability's slot. `"tally": func(player) -> Array` (since API 1.33) is what the ability has brought its owner by now, a
-line each (`{text, color}`) over its slot and in its tip: the duels Toll has won, the health a skill has saved up.
+line each (`{text, color}`) over its slot and in its tip: the health a skill has saved up. A line with a `"short"` too (since
+API 1.34), a number or so, stands on the icon itself instead: the duels Toll has won.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
 before any item (since API 1.16). For a character the number stands instead of the stat's default; for an enemy it is

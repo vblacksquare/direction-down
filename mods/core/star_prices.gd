@@ -2,7 +2,7 @@ extends RefCounted
 ## What a variation of an inborn ability (dead_star.gd) takes in return for what it gives: stats of its owner's, the same at
 ## every level (ItemDef.price), told in its text by themselves. Those are not here that give something up already, and say
 ## so: tide_blood is paid for with health, lev_ground cannot rise, grip_heavy is slow, field_mire and field_close hold shots
-## worse or nearer, the defilement of every def_* is weaker. Nor are the abilities that are another weapon, not a better one.
+## worse or nearer, the defilement of every def_* is weaker, debt_eye heals no more. Nor are the abilities that are another weapon, not a better one.
 
 const OF := {
 	# The tide.
@@ -60,6 +60,19 @@ const OF := {
 	"swap_shield": {"attack_speed_pct": -10.0},
 	"swap_rain": {"move_speed_pct": -14.0},
 	"swap_inverse": {"cooldown_pct": 12.0},
+	# Toll's sword that finds its way itself: the blows are those he was born with.
+	"blade_leap": {"armor": -10.0},
+	# His ghost run.
+	"run_reap": {"armor": -10.0},
+	"run_bell": {"attack_speed_pct": -10.0},
+	"run_shroud": {"max_health": -25.0},
+	"run_ambush": {"max_mana": -20.0},
+	"run_rest": {"damage_pct": -10.0},
+	# The debt.
+	"debt_pledge": {"move_speed_pct": -14.0},
+	"debt_respite": {"max_health": -25.0},
+	"debt_collector": {"attack_speed_pct": -10.0},
+	"debt_anger": {"armor": -4.0},
 	# The one ultimate that is nothing but strength.
 	"overrun_overload": {"max_health": -25.0},
 }

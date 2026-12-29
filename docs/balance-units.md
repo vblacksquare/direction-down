@@ -230,16 +230,16 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 
 | Toll | How it is counted | Value |
 |---|---|---|
-| Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 2.6 s, 4060 DPM: 27.1 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 48.8 |
+| Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 3.2 s, 3300 DPM: 22.0 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 39.6 |
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | takes him to anybody, up into the air as well, for 2 s; ready again at once after a kill in them; no such card | 9 |
-| Debt | no such card | 9 |
-| Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.3 for each: 0.1 of damage and 0.2 of health | 9 |
+| Debt | up to 5 health a blow, 0.94 blows a second, as long as it lasts: 4.7 health a second | 4.7 |
+| Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.2 for each: 0.1 of damage and 0.1 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
-| **Sum** | | **101.8** |
+| **Sum** | | **88.3** |
 | Advance for the melee | | **-36** |
-| **All** | | **65.8** |
+| **All** | | **52.3** |
 
 ## 8. The number the player sees
 

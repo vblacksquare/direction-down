@@ -4,7 +4,7 @@ A variation is worth its base ability plus 3 to 6 units, after the price it take
 25% of their mean. Units are those of `docs/balance-units.md`; base values are those of `heroes.md`. All of it is
 arithmetic: nothing was run or played, and the changed expectations in `tools/tests/dead_star.gd` were not run.
 
-115 variations: 97 changed in their numbers, proc or price, 17 only in their levels, 1 left as it was.
+140 variations. Of the 115 of the first three heroes 97 changed in their numbers, proc or price, 17 only in their levels, 1 left as it was.
 "Before" is the old numbers counted by the new ruler. "level" is what one level adds, "end" where levels stop.
 Spread is the farthest variation from the mean.
 
@@ -280,6 +280,65 @@ the crowd.
 | `field_limit` | 16.5 | 13.5 | +10% longer cooldowns | delay level -0.2→0; damage 50→30, level 10→6 |
 | `field_close` | 10.4 | 12.2 | field is small | radius level 0.125→0.5, end 8→9; slow 80→90; growth of the radius 0.125→0.5 |
 
+## Toll
+
+Counted on Dec 29, 2026, after his sword was slowed: base values are those of `toll.md`. They are new, so there is no
+"before". As above it is arithmetic; `tools/tests/toll_star.gd` checks what they do, not what they are worth.
+
+### Blade: base 39.6, target 42.6 to 45.6 (mean 44.1, spread 1%)
+
+| Variation | Worth | Price | What it does |
+|---|---|---|---|
+| `blade_wave` | 44.2 | none (another weapon) | 40 / 70 damage, the third blow always wide; its wave 42 over 14 m |
+| `blade_slab` | 44.2 | none (another weapon) | one blow every 1.9 s: 75 damage within 3 m, stun 0.5 s |
+| `blade_wounds` | 44.2 | none (another weapon) | 30 / 50 damage and 2 wounds a blow, 5 at most, 5.4 a second each |
+| `blade_leap` | 43.6 | -10 armor | the base blows; leaps up to 7 m to whom they would not reach |
+| `blade_echo` | 44.3 | none (another weapon) | 40 / 68 damage; his ghost repeats 30% of it after 0.7 s |
+
+On a lone enemy, against 3300 of the base: wave 3600, slab 2370, wounds 3680.
+
+### Chain: base 9, target 12.0 to 15.0 (mean 13.4, spread 4%)
+
+| Variation | Worth | Price | What it does |
+|---|---|---|---|
+| `chain_net` | 13.0 | none (another weapon) | 20 damage within 3 m, all who are light are brought to him |
+| `chain_hook` | 14.0 | none (another weapon) | 2 charges, holds on to anything; 15 damage within 3 m where he lands |
+| `chain_lash` | 13.3 | none (another weapon) | 38 damage in half a circle of 11 m; cooldown 4 s, 8 mana |
+| `chain_return` | 13.7 | none (another weapon) | 10 damage, then back unhurt, 30 to all in the way |
+| `chain_leech` | 13.2 | none (another weapon) | 4 damage and 1 health every 0.25 s for as long as it holds |
+
+### Ghost run: base 12.6, target 15.6 to 18.6 (mean 16.8, spread 4%)
+
+| Variation | Worth | Price | What it does |
+|---|---|---|---|
+| `run_reap` | 16.5 | -10 armor | 25 damage to whom he runs through, once a second each |
+| `run_bell` | 17.2 | -10% attack speed | 35 damage within 5 m and a stun of 0.7 s as the ghost ends |
+| `run_shroud` | 17.1 | -25 health | ghost of 5 s, unseen, +40% speed |
+| `run_ambush` | 16.9 | -20 mana | +110% for the blow out of the run |
+| `run_rest` | 16.1 | -10% damage | 8 health a second as a ghost, 4.5 s of rest |
+
+### Debt: base 4.7, target 7.7 to 10.7 (mean 8.5, spread 4%)
+
+| Variation | Worth | Price | What it does |
+|---|---|---|---|
+| `debt_eye` | 8.2 | no healing | all of what he took, up to 14 a blow added to its damage |
+| `debt_pledge` | 8.6 | -14% move speed | back 6%, and as much barrier, 30 at most |
+| `debt_respite` | 8.7 | -25 health | a deadly blow leaves 25% health, once in 90 s |
+| `debt_collector` | 8.7 | -10% attack speed | 6 s; a kill gives the whole debt back |
+| `debt_anger` | 8.2 | -4 armor | up to +50% attack speed at a debt of 30 |
+
+### Duel: base 9, target 12.0 to 15.0 (mean 13.2, spread 2%)
+
+| Variation | Worth | Price | What it does |
+|---|---|---|---|
+| `duel_pit` | 13.2 | none (another weapon) | 6 s, 7 m: all around are dragged in and kept, 90 damage each |
+| `duel_verdict` | 13.3 | none (another weapon) | 6 s: +50% damage to the bound one, 250 if it outlives the time, and then no win |
+| `duel_hands` | 13.2 | none (another weapon) | nobody is kept out; 14 damage every 0.5 s and a slow to all on it |
+| `duel_tourney` | 13.0 | none (another weapon) | 7 s; after a win it is ready at once and its mana is back |
+| `duel_vassal` | 13.5 | none (another weapon) | the beaten one serves 20 s, two at most |
+
+A win brings each of them the same prize as the base duel.
+
 ## For the author
 
 - **Hot swap shield** stays 1.2 units over its base, under the 3 asked, and the swap's spread is 44%: the ruler counts a
@@ -306,6 +365,9 @@ the crowd.
   changed.
 - **The field**: `field_mire` and `field_limit` still measure their 9 m from her body, so from about 9 m up they reach
   nobody on the ground; the same holds for the 10 m burst of `sea_rebirth`.
-- **No price**: 59 variations take nothing: all five of the spear, the ghost hand, the grasp, the dash, the guns, the
+- **Toll**: the most uncertain are `debt_respite` (one death spared in 90 s has no unit of its own), `duel_vassal` (it
+  is worth what the strongest one near him is worth) and `run_ambush` (counted as a blow out of every ghost run).
+- **No price**: 73 variations take nothing. Of Toll four of the blade (not `blade_leap`), his chain and his duel; of the
+  others 59: all five of the spear, the ghost hand, the grasp, the dash, the guns, the
   rail, the mortar, the leap, the beam, the fire and the sea, and four of the overrun (not `overrun_overload`). The
   reason is written in `star_prices.gd`: they are "another weapon, not a better one".
