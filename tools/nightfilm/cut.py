@@ -189,13 +189,13 @@ def sound():
     for layer, level in (("run_rhythm", 1.0), ("run_perc", 0.9)):
         play(layer, start, end, [(start, 0.0), (walk - 2.0, 0.0), (walk, level), (ruda - 0.05, level), (ruda + 0.4, 0.0),
              (sea - 0.05, 0.0), (sea, level)], into=0.05, away=0.3)
-    play("boss_sea", *s["coast"], [(0.0, 1.05)], into=0.5)
+    play("boss", *s["coast"], [(0.0, 1.05)], into=0.5)
     start, end = s["escape"]
     for layer, level in (("run_atmo", 1.3), ("run_guitar", 0.9)):
         play(layer, start, end, [(start, level)], offset=32.0, into=0.2)
     start, end = s["city"]
     play("run_atmo", start, end, [(start, 1.25), (end - 1.5, 1.1), (end, 0.5)], offset=64.0, into=0.8, away=0.3)
-    play("boss_guardian", *s["guardian"], [(0.0, 1.0)], into=0.6, away=1.2)
+    play("boss", *s["guardian"], [(0.0, 1.0)], into=0.6, away=1.2)
     start, end = s["home"]
     play("menu", start, end, [(start, 1.2), (end - 2.0, 1.2), (end, 0.0)], into=2.0, away=0.0)
 
