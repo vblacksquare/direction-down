@@ -72,7 +72,7 @@ func _ready() -> void:
 	shader.code = SHADE_SHADER
 	_shade.shader = shader
 	_shade.set_shader_parameter("shade", UiStyle.ink)
-	_shade.set_shader_parameter("rim", UiStyle.spirit.darkened(0.2))
+	_shade.set_shader_parameter("rim", Ink.SPIRIT.darkened(0.2))
 	view.material = _shade
 	add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -104,7 +104,7 @@ func _build_world() -> void:
 	world.environment = env
 	_viewport.add_child(world)
 	# A key light from the front and a cold one from behind, as on the menu's stage.
-	for light: Array in [[Vector3(-35, 30, 0), Color(1.0, 0.94, 0.88), 1.3], [Vector3(-20, -150, 0), UiStyle.spirit, 1.1]]:
+	for light: Array in [[Vector3(-35, 30, 0), Color(1.0, 0.94, 0.88), 1.3], [Vector3(-20, -150, 0), Ink.SPIRIT, 1.1]]:
 		var sun := DirectionalLight3D.new()
 		sun.rotation_degrees = light[0]
 		sun.light_color = light[1]
@@ -126,7 +126,7 @@ func _build_world() -> void:
 	var ring := TorusMesh.new()
 	ring.inner_radius = 0.9
 	ring.outer_radius = 0.93
-	_pedestal.add_child(_mesh(ring, Palette.glow(UiStyle.spirit, 1.4), Vector3(0.0, 0.01, 0.0)))
+	_pedestal.add_child(_mesh(ring, Palette.glow(Ink.SPIRIT, 1.4), Vector3(0.0, 0.01, 0.0)))
 	_pedestal.visible = false
 
 
@@ -145,7 +145,7 @@ func _draw() -> void:
 	# Something for a dark shape to stand against.
 	var reach := minf(size.x, size.y) * 0.46
 	for i in 9:
-		draw_circle(size * 0.5, reach * (1.0 - i * 0.09), Color(UiStyle.spirit, 0.022), true, -1.0, true)
+		draw_circle(size * 0.5, reach * (1.0 - i * 0.09), Color(Ink.SPIRIT, 0.022), true, -1.0, true)
 
 
 # --- What stands on it ----------------------------------------------------------

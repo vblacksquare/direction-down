@@ -80,7 +80,7 @@ func _ready() -> void:
 	_want(Models.PLAYER)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0.0, 3.0, 1.5)
-	_light.light_color = UiStyle.spirit
+	_light.light_color = Ink.SPIRIT
 	_light.omni_range = 9.0
 	_light.light_energy = 0.0
 	add_child(_light)
@@ -433,7 +433,7 @@ func _count(delta: float) -> void:
 	if _wave.visible:
 		var grown := 0.6 + _wave_age * 5.0
 		_wave.scale = Vector3(grown, 1.0, grown)
-		_wave_glow.albedo_color = Color(UiStyle.spirit, 0.7 * (1.0 - _wave_age / 0.9))
+		_wave_glow.albedo_color = Color(Ink.SPIRIT, 0.7 * (1.0 - _wave_age / 0.9))
 
 
 ## The names: at the feet in front, over the head in the rows behind, where feet are hidden. The front rows are
