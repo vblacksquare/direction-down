@@ -952,7 +952,6 @@ class _Plan:
 		_along.resize(layout.terrain.size())
 		_broad_land()
 		_terraces()
-		_tones = Framing.raise(layout, _tones, aims, seed)
 		# The land as it lies, before a plough touched it: what is dug is dug from this.
 		var land := layout.terrain.duplicate()
 		for f in fields:
@@ -1013,12 +1012,18 @@ class _Plan:
 		var tone := PackedFloat32Array()
 		high.resize(m * m)
 		tone.resize(m * m)
+		# Further than this from both axes, no line to a far thing is near (they end a little off the axes).
+		var aside := 34.0
+		for aim in aims:
+			aside = maxf(aside, 34.0 + minf(absf(aim.x), absf(aim.y)))
 		for j in m:
 			for i in m:
 				var x := i * BROAD - outer
 				var z := j * BROAD - outer
 				# The land lies calmer where the way to a far thing runs.
-				var calm := 0.4 + 0.6 * _ease((Framing.off_sight(Vector2(x, z), aims) - 10.0) / 24.0)
+				var calm := 1.0
+				if minf(absf(x), absf(z)) < aside:
+					calm = 0.4 + 0.6 * _ease((Framing.off_sight(Vector2(x, z), aims) - 10.0) / 24.0)
 				high[j * m + i] = _swell_at(x, z) * calm
 		_raise_ridges(high, tone)
 		# No far thing stands in a hollow, and the harvester stands on a knoll.
@@ -1026,10 +1031,13 @@ class _Plan:
 			if aim == Vector2.ZERO:
 				continue
 			var lift := maxf(STAND - _swell_at(aim.x, aim.y) * 0.4, 0.0) + (KNOLL.x if aim == knoll else 0.0)
-			for j in m:
-				for i in m:
+			var first := Vector2i(((aim + Vector2(outer - KNOLL.y, outer - KNOLL.y)) / BROAD).floor()).maxi(0)
+			var last := Vector2i(((aim + Vector2(outer + KNOLL.y, outer + KNOLL.y)) / BROAD).ceil()).mini(m - 1)
+			for j in range(first.y, last.y + 1):
+				for i in range(first.x, last.x + 1):
 					var off := Vector2(i * BROAD - outer, j * BROAD - outer).distance_to(aim)
 					high[j * m + i] += lift * _ease(1.0 - off / KNOLL.y)
+		Framing.raise(high, tone, m, BROAD, outer, aims, seed)
 		var row_high := PackedFloat32Array()
 		var row_tone := PackedFloat32Array()
 		row_high.resize(m)

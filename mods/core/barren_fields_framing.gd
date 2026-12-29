@@ -20,6 +20,11 @@ const SIGHT_FAR := 21.0
 ## The row of the windbreak: this far off the line to the south, one tree-pair every so many metres.
 const ROW_OFF := 15.0
 const ROW_STEP := 10.5
+## Each shape lies within this of its line (by side); the lane widens towards the landing, see `_lane`.
+const EDGE: Array[float] = [20.0, 60.0, 24.0, 68.0]
+const TERRACE_LIPS: Array[float] = [28.0, 46.0, 66.0]
+## Where, half width, height.
+const SWELLS: Array[Vector3] = [Vector3(48.0, 17.0, 5.0), Vector3(90.0, 22.0, 7.0)]
 
 
 static func _ease(t: float) -> float:
@@ -67,10 +72,10 @@ static func row(aim: Vector2) -> Array[Vector2]:
 	return spots
 
 
-## The four shapes of land, added to the terrain and the tones.
-static func raise(layout: LevelGenerator.Layout, tones: PackedFloat32Array, aims: Array[Vector2], seed: int) -> PackedFloat32Array:
-	var n := layout.samples()
-	var outer := layout.outer_half()
+## The four shapes of land, added to a grid of `m` by `m` points `step` metres apart over the whole map (heights and
+## tones). They are broad: the coarse grid the swells are made on holds them, at a twentieth of the cost of metres.
+static func raise(high: PackedFloat32Array, tone: PackedFloat32Array, m: int, step: int, outer: float,
+		aims: Array[Vector2], seed: int) -> void:
 	for side in aims.size():
 		var aim := aims[side]
 		if aim == Vector2.ZERO:
@@ -78,14 +83,19 @@ static func raise(layout: LevelGenerator.Layout, tones: PackedFloat32Array, aims
 		var far := aim.length()
 		var u := aim / far
 		var v := Vector2(-u.y, u.x)
-		var box := Rect2(u * FROM, Vector2.ZERO).expand(u * far).grow(70.0)
-		for j in range(maxi(int(box.position.y + outer), 0), mini(int(box.end.y + outer) + 1, n)):
-			var z := j - outer
-			for i in range(maxi(int(box.position.x + outer), 0), mini(int(box.end.x + outer) + 1, n)):
-				var x := i - outer
+		var half := EDGE[side]
+		if side == NORTH:
+			half += maxf(far - SHORT - FROM, 0.0) * 0.12
+		var box := Rect2(u * FROM - v * half, Vector2.ZERO)
+		for corner: Vector2 in [u * FROM + v * half, u * (far + 24.0) - v * half, u * (far + 24.0) + v * half]:
+			box = box.expand(corner)
+		for j in range(maxi(int((box.position.y + outer) / step), 0), mini(int((box.end.y + outer) / step) + 2, m)):
+			var z := j * step - outer
+			for i in range(maxi(int((box.position.x + outer) / step), 0), mini(int((box.end.x + outer) / step) + 2, m)):
+				var x := i * step - outer
 				var d := x * u.x + z * u.y
 				var s := x * v.x + z * v.y
-				if d <= FROM or d >= far + 24.0 or absf(s) >= 68.0:
+				if d <= FROM or d >= far + 24.0 or absf(s) >= half:
 					continue
 				var add := Vector2.ZERO  # (height, tone)
 				match side:
@@ -97,12 +107,9 @@ static func raise(layout: LevelGenerator.Layout, tones: PackedFloat32Array, aims
 						add = _bank(d, s, far, seed)
 					WEST:
 						add = _swells(d, s, seed)
-				if add == Vector2.ZERO:
-					continue
-				var k := j * n + i
-				layout.terrain[k] += add.x
-				tones[k] = clampf(tones[k] + add.y, -1.0, 1.0)
-	return tones
+				var k := j * m + i
+				high[k] += add.x
+				tone[k] = clampf(tone[k] + add.y, -1.0, 1.0)
 
 
 ## 1 along the shape, falling to 0 at its two ends.
@@ -121,8 +128,7 @@ static func _lane(d: float, s: float, far: float, seed: int) -> Vector2:
 	var bank := _ease(1.0 - off / 10.0) * ends
 	var floor_ := _ease(1.0 - absf(s) / 6.0) * ends
 	var crest := _ease(1.0 - off / 3.5) * ends
-	var rut := _ease(1.0 - absf(absf(s) - 1.6) / 0.9) * ends
-	return Vector2(5.0 * rise * bank - 0.5 * floor_, 0.6 * crest + 0.55 * floor_ - 0.8 * rut - 0.3 * (bank - crest))
+	return Vector2(5.0 * rise * bank - 0.5 * floor_, 0.6 * crest + 0.55 * floor_ - 0.3 * (bank - crest))
 
 
 static func _terraces(d: float, s: float, far: float, seed: int) -> Vector2:
@@ -135,7 +141,7 @@ static func _terraces(d: float, s: float, far: float, seed: int) -> Vector2:
 	var run := 3.0 + 7.0 * mid
 	var keep := _ease((far - 24.0 - d) / 30.0) * wide
 	var out := Vector2.ZERO
-	for lip: float in [28.0, 46.0, 66.0]:
+	for lip: float in TERRACE_LIPS:
 		var t := (bent - lip) / run + 0.5
 		var face := _ease(t)
 		out.x += 2.1 * face * keep * (1.0 - 0.8 * mid)
@@ -164,7 +170,7 @@ static func _swells(d: float, s: float, seed: int) -> Vector2:
 	var bent := d + (LevelNoise.value(s * 0.034, 13.0, seed + 77) - 0.5) * 14.0
 	var notch := 1.0 - 0.7 * _ease(1.0 - absf(s) / 18.0)
 	var out := Vector2.ZERO
-	for swell: Vector3 in [Vector3(48.0, 17.0, 5.0), Vector3(90.0, 22.0, 7.0)]:  # where, half width, height
+	for swell in SWELLS:
 		var at := (bent - swell.x) / swell.y
 		var h := _ease(1.0 - absf(at))
 		out.x += swell.z * h * wide * notch
