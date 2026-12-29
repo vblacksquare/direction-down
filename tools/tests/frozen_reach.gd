@@ -249,6 +249,30 @@ func _check_threads() -> void:
 	_check("shaping without the workers keeps to the calling thread", here.count(1.0), 64 * 64)
 
 
+## What is left standing keeps its boxes: taking a neighbour out of the level takes nothing from it.
+func _check_boxes(s: int, level: Level) -> void:
+	var has := {}  # metre square -> the middles of the boxes in it
+	for box: Array in level.layout.boxes:
+		var at := Vector2(box[0], box[2])
+		has.get_or_add(Vector2i(at.floor()), []).append(at)
+	var lost := []
+	for pl: Dictionary in level.layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or not pl.props or piece == null:
+			continue
+		for b: Array in piece.rotated_boxes(pl.rot):
+			if b.size() > 6 and not bool(b[6]):
+				continue
+			var at := Vector2(pl.center.x + b[0], pl.center.z + b[2])
+			var found := false
+			for k in 9:
+				for other: Vector2 in has.get(Vector2i(at.floor()) + Vector2i(k % 3 - 1, k / 3 - 1), []):
+					found = found or other.distance_to(at) < 0.05
+			if not found:
+				lost.append([pl.id, at.round()])
+	_check("seed %d: every block left standing keeps its boxes (%d lost)" % [s, lost.size()], lost.slice(0, 3), [])
+
+
 ## The planet's second object can be walked to, and it stands on its ice: beside a held shape, or out on a lake.
 func _check_frozen_stone(s: int, world: World) -> void:
 	var layout := world.level.layout
@@ -370,6 +394,7 @@ func _check_stone(s: int) -> void:
 				inside.append([spot[0], (spot[1] as Vector3).round()])
 				break
 	_check("seed %d: nothing is set down inside stone (%d of %d places)" % [s, inside.size(), spots.size()], inside.slice(0, 4), [])
+	_check_boxes(s, level)
 	_check_frozen_stone(s, world)
 	_check_decor(s, level)
 	world.free()

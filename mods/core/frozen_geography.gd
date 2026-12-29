@@ -840,8 +840,11 @@ static func _remove(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef],
 	for piece in pieces:
 		by_id[piece.id] = piece
 	var gone := {}  # block -> true
+	# The blocks of the level's own grid: counted from the middle of the map they lie half a block off it, and the
+	# boxes of the pieces beside what went were lost with it.
+	var half := layout.outer_half()
 	var of_block := func(x: float, z: float) -> Vector2i:
-		return Vector2i(floori(x / LevelPieceDef.BLOCK), floori(z / LevelPieceDef.BLOCK))
+		return Vector2i(floori((x + half) / LevelPieceDef.BLOCK), floori((z + half) / LevelPieceDef.BLOCK))
 	for pl: Dictionary in layout.placements:
 		if pl.kind != "piece" or not by_id.has(pl.id):
 			continue
