@@ -429,8 +429,18 @@ static func _roofs(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 			if ys[i] - r <= 1.2 or r < 0.9:
 				continue
 			var y := floor_at(plan, pts[i].x, pts[i].y) + ys[i]
+			var bottom := y - r * 0.45
+			var top := y + r * 0.45
+			# Over the hollow the wood is taken out of its air (roots_view): a box left there shows as a black block.
+			var off := pts[i] - (plan.door as Vector2)
+			var back := -off.dot(plan.facing)
+			var wide := r * 0.7
+			if back > -wide and back < HOLLOW_DEPTH + wide and absf(off.dot((plan.facing as Vector2).orthogonal())) < HOLLOW_HALF + wide:
+				bottom = maxf(bottom, float(plan.heart_floor) + DOOR_HEIGHT)
+				if top - bottom < 0.3:
+					continue
 			# No wider than a cube that lies within the skin, or its corners stand out of the root in black points.
-			layout.add_box(Vector3(pts[i].x, y, pts[i].y), Vector3(r * 0.98, r * 0.9, r * 0.98), wood, false)
+			layout.add_box(Vector3(pts[i].x, (bottom + top) * 0.5, pts[i].y), Vector3(r * 0.98, top - bottom, r * 0.98), wood, false)
 	var heart: Vector2 = plan.heart
 	var facing: Vector2 = plan.facing
 	var floor_y := float(plan.heart_floor)
