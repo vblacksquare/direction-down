@@ -1,15 +1,27 @@
 extends RefCounted
 ## What is seen of the Pillar's attacks (hollow_pillar.gd): the stones of the ceiling as they fall and lie, the dust of
-## its blows, the air it draws in, and the light that comes through where the vault gives way. Looks only.
+## its blows, the air it draws in, the vault as it sinks and the places it does not reach, and the light that comes
+## through where the vault gives way. Looks only.
 
 const TreantFx := preload("treant_fx.gd")
+const Look := preload("hollow_look.gd")
 
 const STONE := Color(0.2, 0.215, 0.23)
+## The hanging ones are paler: seen from below they are all shadow, and on the dark vault they would be holes.
+const HANGING := Color(0.46, 0.43, 0.42)
 const DUST := Color(0.36, 0.37, 0.38, 0.55)
 ## The pale light of the sky through a hole in the vault, the only time it is seen down here.
 const DAY := Color(0.72, 0.8, 0.9, 0.045)
+## The ring round a place the sinking vault does not reach.
+const SAFE := Color(0.7, 0.86, 1.0, 0.8)
 ## How high the ceiling is for what falls from it, metres.
 const HIGH := 28.0
+## The sinking vault: how high its rocks start and how low they hang before they drop, over the floor.
+const VAULT_FROM := 30.0
+const VAULT_TO := 13.0
+## Its mouth as it draws, metres from its feet: up and ahead, at its full size.
+const MOUTH_UP := 8.2
+const MOUTH_AHEAD := 5.4
 
 
 static func heaving(world: World, data: Dictionary, node: Node3D) -> void:
@@ -58,14 +70,6 @@ static func fallen(world: World, data: Dictionary) -> void:
 	TreantFx._shake(world, data.points[0], 0.8, 45.0)
 
 
-## As fallen(), with the light that comes in where the ceiling went.
-static func opened(world: World, data: Dictionary) -> void:
-	fallen(world, data)
-	for i in (data.points as Array).size():
-		if i % 2 == 0:
-			_shaft(world, data.points[i], 0.8, 2.0)
-
-
 ## Dust runs along the floor into its mouth.
 static func drawing(world: World, data: Dictionary, node: Node3D) -> void:
 	var at: Vector3 = data.points[0]
@@ -75,14 +79,177 @@ static func drawing(world: World, data: Dictionary, node: Node3D) -> void:
 	var later := _later(node)
 	var each := func() -> void:
 		var motes := FxMotes.of(world.fx_root())
-		for k in FxMotes.some(10.0, at):
+		for k in FxMotes.some(14.0, at):
 			var angle := yaw + randf_range(-half, half)
-			var from := at + Vector3(-sin(angle), 0.0, -cos(angle)) * randf_range(reach * 0.35, reach)
+			var from := at + Vector3(-sin(angle), 0.0, -cos(angle)) * randf_range(reach * 0.3, reach)
 			from.y += randf_range(0.2, 2.5)
-			var mouth := at + Vector3(0.0, 5.5, 0.0)
-			motes.spark(from, (mouth - from) * 1.6, DUST, 0.6, 0.12, 0.05, 0.0, 0.0)
+			var mouth := _mouth(at, yaw)
+			motes.spark(from, (mouth - from) * 1.6, Color(DUST, 0.8), 0.6, 0.16, 0.09, 0.0, 0.0)
 	for i in int(float(data.windup) / 0.1):
 		later.after(0.1 * i, each)
+
+
+static func _mouth(at: Vector3, yaw: float) -> Vector3:
+	return at + Vector3(-sin(yaw) * MOUTH_AHEAD, MOUTH_UP, -cos(yaw) * MOUTH_AHEAD)
+
+
+## A stone in its throat: what it drew flies into its mouth, and it coughs up grit.
+static func choking(world: World, data: Dictionary, node: Node3D) -> void:
+	var at: Vector3 = data.points[0]
+	var mouth := _mouth(at, data.yaw)
+	var index := 0
+	for from: Vector3 in data.values.get("stones", []):
+		var stone := _stone(1.6, index * 7 + 3)
+		world.fx_root().add_child(stone)
+		stone.position = from
+		var tween := stone.create_tween()
+		tween.tween_property(stone, "position", mouth, 0.3).set_ease(Tween.EASE_IN)
+		tween.tween_callback(stone.queue_free)
+		index += 1
+	var later := _later(node)
+	for i in 7:
+		later.after(0.3 + 0.35 * i, func() -> void:
+			_dust(world, mouth, 1.6, 8)
+			Sfx.play_at("pillar_fall", mouth, -6.0)
+			TreantFx._shake(world, at, 0.3, 40.0))
+
+
+## A crack runs over the floor from its hand to the stone it means to burst.
+static func cracking(world: World, data: Dictionary, node: Node3D) -> void:
+	var from: Vector3 = data.values.from
+	var to: Vector3 = data.points[0]
+	var later := _later(node)
+	var steps := maxi(ceili(from.distance_to(to) / 1.6), 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = data.id
+	for k in range(1, steps + 1):
+		var p := TreantFx._floor(world, from.lerp(to, float(k) / steps))
+		p += Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.5, 0.5))
+		var lump := _stone(rng.randf_range(0.5, 0.9), data.id * 31 + k)
+		lump.position = p + Vector3(0.0, -0.6, 0.0)
+		lump.rotation = Vector3(PI + rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))
+		node.add_child(lump)
+		lump.visible = false
+		later.after(float(data.windup) * 0.8 * k / steps, func() -> void:
+			if is_instance_valid(lump):
+				lump.visible = true
+				lump.create_tween().tween_property(lump, "position:y", p.y + 0.15, 0.12)
+				_dust(world, p, 0.8, 4))
+
+
+## The stone bursts: its pieces fly on beyond it.
+static func shards(world: World, data: Dictionary) -> void:
+	var at: Vector3 = data.points[0]
+	var yaw: float = data.yaw
+	var ahead := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var side := Vector3(-ahead.z, 0.0, ahead.x)
+	_burst(world, at, 3.0, 16)
+	for i in 14:
+		var piece := _stone(randf_range(0.45, 1.0), i * 13 + data.id)
+		world.fx_root().add_child(piece)
+		piece.position = at + Vector3(0.0, randf_range(0.6, 2.2), 0.0)
+		var end := TreantFx._floor(world, at + ahead * randf_range(3.0, 11.0) + side * randf_range(-4.0, 4.0))
+		var tween := piece.create_tween()
+		tween.set_parallel()
+		tween.tween_property(piece, "position", end, 0.45)
+		tween.tween_property(piece, "rotation", Vector3(randf() * 8.0, randf() * 8.0, randf() * 8.0), 0.45)
+		tween.chain().tween_interval(1.5)
+		tween.chain().tween_property(piece, "scale", Vector3.ZERO, 0.6)
+		tween.chain().tween_callback(piece.queue_free)
+	TreantFx._shake(world, at, 0.6, 40.0)
+
+
+## It takes its hand from the slab: grit pours from everywhere above.
+static func letting_go(world: World, data: Dictionary, node: Node3D) -> void:
+	var at: Vector3 = data.points[0]
+	var later := _later(node)
+	for i in 8:
+		later.after(0.18 * i, func() -> void:
+			var motes := FxMotes.of(world.fx_root())
+			for k in FxMotes.some(16.0, at):
+				var from := at + Vector3(randf_range(-22.0, 22.0), randf_range(14.0, 24.0), randf_range(-22.0, 22.0))
+				motes.puff(from, Vector3(0.0, -9.0, 0.0), DUST, 1.4, 0.4, 2.2, 0.4, 0.0)
+			TreantFx._shake(world, at, 0.3 + 0.05 * i, 80.0))
+
+
+## The vault comes down, slowly: the rocks of the ceiling over everybody, and a ring round each place it will not reach.
+## While it does, the Pillar walks and stands on both its hands.
+static func sinking(world: World, data: Dictionary, node: Node3D) -> void:
+	var vault := SinkingVault.new()
+	vault.setup(world, data)
+	node.add_child(vault)
+	TreantFx._shake(world, data.points[0], 0.5, 120.0)
+
+
+## It is down: rock strikes the floor everywhere but over the sheltered places.
+static func crushed(world: World, data: Dictionary) -> void:
+	var eye: Vector3 = world.local_player.position if world.local_player else data.points[0]
+	var safe := _havens(world, data)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = data.id
+	for i in 70:
+		var at := eye + Vector3(rng.randf_range(-34.0, 34.0), 0.0, rng.randf_range(-34.0, 34.0))
+		at = TreantFx._floor(world, at)
+		if safe.any(func(s: Array) -> bool:
+				return Vector2(at.x - s[0].x, at.z - s[0].z).length() < float(s[1]) + 1.5):
+			continue
+		_dust(world, at, 3.0, 6)
+		if i % 3 == 0:
+			_rubble(world, at, 2.6, i)
+		if i % 9 == 0:
+			Sfx.play_at("pillar_fall", at)
+	Sfx.play("pillar_crack", -2.0)
+	TreantFx._shake(world, eye, 1.0, TreantFx.FELT)
+
+
+## [[middle, radius], ...] of what the sinking vault does not reach now: under the Pillar, and by the fallen stones.
+static func _havens(world: World, data: Dictionary) -> Array:
+	var out: Array = []
+	var slot := int(data.values.slot)
+	var c: Variant = world.enemy_view.cur.get(slot) if world.enemy_view else null
+	out.append([c[2] if c != null else data.points[0], float(data.values.under)])
+	if world.solids:
+		for s: Dictionary in world.solids.list.values():
+			if (s.data as Dictionary).has("pillar_stone"):
+				out.append([s.center, float(data.values.shelter)])
+	return out
+
+
+## It has the vault on its back again: the rocks go back up where they came from.
+static func taken_up(world: World, data: Dictionary, _node: Node3D) -> void:
+	var at: Vector3 = data.points[0]
+	for i in 36:
+		var rock := _stone(randf_range(1.4, 3.0), i * 17 + 5)
+		rock.rotation.x = 0.0
+		world.fx_root().add_child(rock)
+		rock.position = at + Vector3(randf_range(-28.0, 28.0), randf_range(VAULT_TO, VAULT_TO + 8.0),
+			randf_range(-28.0, 28.0))
+		var tween := rock.create_tween()
+		tween.tween_property(rock, "position:y", rock.position.y + 22.0, randf_range(0.6, 1.0)) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_callback(rock.queue_free)
+	Sfx.play_at("pillar_crack", at + Vector3(0.0, 8.0, 0.0), 2.0)
+	_burst(world, at, 8.0, 24)
+	TreantFx._shake(world, at, 0.8, TreantFx.FELT)
+
+
+## A fallen stone (a solid with "pillar_stone"): the great stalactite of the hall lying broken, instead of a box.
+static func draw_stone(ctx: Dictionary, mod_dir: String) -> void:
+	var solid: Dictionary = ctx.solid
+	if not (solid.data as Dictionary).has("pillar_stone"):
+		return
+	var scene := ModFiles.scene(mod_dir + "/level/hollow/hw_fallen.glb")
+	if scene == null:
+		return
+	var model := scene.instantiate() as Node3D
+	# Its own box is 2.4 by 1.6 by 2.4 with its origin on the floor; the node is at the middle of the solid's.
+	var size: Vector3 = solid.size
+	model.scale = Vector3(size.x / 2.4, size.y / 1.6, size.z / 2.4)
+	model.position.y = -size.y * 0.5
+	RelicMaterials.dress(model)
+	Look.clad(model, mod_dir, true)
+	(ctx.node as Node3D).add_child(model)
+	ctx.cancel = true
 
 
 ## The vault comes down with it, and the sky opens over where it lies.
@@ -224,3 +391,162 @@ class Falling extends Node3D:
 		if _time < _seconds * 0.6 and randf() < delta * 5.0:
 			FxMotes.of(world.fx_root()).puff(_to + Vector3(randf_range(-1.0, 1.0), 9.0, randf_range(-1.0, 1.0)),
 				Vector3(0.0, -6.0, 0.0), Color(0.36, 0.37, 0.38, 0.55), 0.25, 0.9, 0.5, 1.0, 0.0)
+
+
+## The vault as it sinks, for as long as its telegraph lasts: hanging rocks all round whoever looks, coming lower; a
+## ring of pale light round each place it will not reach; and the Pillar's stance on both hands in place of the one that
+## holds the slab (its clips "idle@3" and "walk@3").
+class SinkingVault extends Node3D:
+	const Fx := preload("hollow_pillar_fx.gd")
+	const ROCKS := 90
+	## The rocks hang in a square this wide, which goes with whoever looks.
+	const WIDE := 100.0
+	## Its last seconds: the rocks drop.
+	const DROPS := 0.55
+
+	## How many sinking vaults hold the clips swapped.
+	static var _swapped := 0
+	static var _held: Dictionary = {}
+
+	var world: World
+	var data: Dictionary
+	var _time := 0.0
+	var _rocks: Array[MeshInstance3D] = []
+	var _spots: Array[Vector2] = []
+	## Rings, as many as there are havens: under the Pillar first.
+	var _rings: Array[MeshInstance3D] = []
+	var _ring_at: Array = []  # [middle, radius] the ring was last drawn for
+	var _grit := 0.0
+
+	func setup(p_world: World, p_data: Dictionary) -> void:
+		world = p_world
+		data = p_data
+		var rng := RandomNumberGenerator.new()
+		rng.seed = data.id
+		var side := int(ceil(sqrt(float(ROCKS))))
+		for i in ROCKS:
+			var rock := Fx._stone(rng.randf_range(1.6, 4.2), data.id * 97 + i)
+			rock.material_override = Palette.toon(Fx.HANGING)
+			rock.rotation.x = 0.0
+			rock.set_meta("lift", rng.randf_range(0.0, 7.0))
+			add_child(rock)
+			_rocks.append(rock)
+			# Spread evenly, shaken: none straight over another.
+			_spots.append(Vector2((i % side + rng.randf_range(0.1, 0.9)) / side, (i / side + rng.randf_range(0.1, 0.9))
+				/ side) * WIDE)
+
+	func _enter_tree() -> void:
+		var anim := _pillar_anim()
+		if anim == null:
+			return
+		_swapped += 1
+		if _swapped == 1:
+			for state: String in ["idle", "walk"]:
+				if anim.clips.has(state + "@3"):
+					_held[state] = anim.clips[state]
+					anim.clips[state] = anim.clips[state + "@3"]
+
+	func _exit_tree() -> void:
+		var anim := _pillar_anim()
+		if anim == null:
+			return
+		_swapped -= 1
+		if _swapped == 0:
+			for state: String in _held:
+				anim.clips[state] = _held[state]
+			_held.clear()
+
+	static func _pillar_anim() -> EnemyAnim:
+		var def: EnemyDef = Content.enemies.get("hollow_pillar")
+		return EnemyAnim.of(def.model) if def else null
+
+	func _process(delta: float) -> void:
+		if world.paused:
+			return
+		_time += delta
+		var windup: float = maxf(float(data.windup), 0.1)
+		var origin: Vector3 = data.points[0]
+		var eye: Vector3 = world.local_player.position if world.local_player else origin
+		var down := clampf(_time / maxf(windup - DROPS, 0.1), 0.0, 1.0)
+		var drop := clampf((_time - (windup - DROPS)) / DROPS, 0.0, 1.0)
+		var havens := Fx._havens(world, data)
+		for i in _rocks.size():
+			var rock := _rocks[i]
+			var spot := _spots[i]
+			var x := eye.x + fposmod(spot.x - eye.x + WIDE * 0.5, WIDE) - WIDE * 0.5
+			var z := eye.z + fposmod(spot.y - eye.z + WIDE * 0.5, WIDE) - WIDE * 0.5
+			var floor_y := world.level.height_at(x, z)
+			var y := origin.y + lerpf(Fx.VAULT_FROM, Fx.VAULT_TO, down) + float(rock.get_meta("lift"))
+			if drop > 0.0:
+				# Over a haven it stops short.
+				var rest := floor_y
+				for s: Array in havens:
+					if Vector2(x - s[0].x, z - s[0].z).length() < float(s[1]) + 1.5:
+						rest = origin.y + Fx.VAULT_TO
+				y = lerpf(y, rest, drop * drop)
+			rock.position = Vector3(x, y + (rock.mesh as CylinderMesh).height * 0.5, z)
+		_draw_rings(havens)
+		_grit -= delta
+		if _grit <= 0.0:
+			_grit = lerpf(0.2, 0.05, down)
+			var motes := FxMotes.of(world.fx_root())
+			for k in 6:
+				motes.puff(eye + Vector3(randf_range(-24.0, 24.0), randf_range(8.0, 16.0), randf_range(-24.0, 24.0)),
+					Vector3(0.0, -7.0, 0.0), Fx.DUST, 1.2, 0.2, 1.1, 0.3, 0.0)
+			if randf() < 0.12:
+				Sfx.play_at("pillar_groan", origin + Vector3(randf_range(-10.0, 10.0), 14.0, randf_range(-10.0, 10.0)), -4.0)
+			TreantFx._shake(world, eye, 0.08 + 0.2 * down, 100.0)
+
+	func _draw_rings(havens: Array) -> void:
+		while _rings.size() < havens.size():
+			var ring := MeshInstance3D.new()
+			ring.mesh = ImmediateMesh.new()
+			var material := StandardMaterial3D.new()
+			material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+			material.vertex_color_use_as_albedo = true
+			material.albedo_color = Fx.SAFE
+			ring.material_override = material
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(ring)
+			_rings.append(ring)
+			_ring_at.append([])
+		for i in _rings.size():
+			var ring := _rings[i]
+			ring.visible = i < havens.size()
+			if not ring.visible:
+				_ring_at[i] = []
+				continue
+			# Drawn anew only when it has moved: it follows the ground under it.
+			if not (_ring_at[i] as Array).is_empty() and (_ring_at[i][0] as Vector3).distance_to(havens[i][0]) < 0.15:
+				continue
+			_ring_at[i] = havens[i]
+			_lay(ring.mesh as ImmediateMesh, havens[i][0], float(havens[i][1]))
+		var pulse := 0.62 + 0.3 * sin(_time * (3.0 + 6.0 * _time / maxf(float(data.windup), 0.1)))
+		for ring in _rings:
+			(ring.material_override as StandardMaterial3D).albedo_color.a = pulse
+
+	## A band on the floor, and a faint low curtain of light standing on it, so that it is seen from far off and still
+	## seen through.
+	func _lay(mesh: ImmediateMesh, middle: Vector3, radius: float) -> void:
+		var parts := 48
+		var at := func(k: int, r: float, up: float) -> Vector3:
+			var a := TAU * k / parts
+			var p := middle + Vector3(sin(a), 0.0, cos(a)) * r
+			return Vector3(p.x, world.level.height_at(p.x, p.z) + up, p.z)
+		mesh.clear_surfaces()
+		mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for k in parts + 1:
+			mesh.surface_set_color(Color.WHITE)
+			mesh.surface_add_vertex(at.call(k, radius, 0.15))
+			mesh.surface_set_color(Color.WHITE)
+			mesh.surface_add_vertex(at.call(k, radius - 0.45, 0.15))
+		mesh.surface_end()
+		mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for k in parts + 1:
+			mesh.surface_set_color(Color(1.0, 1.0, 1.0, 0.3))
+			mesh.surface_add_vertex(at.call(k, radius, 0.15))
+			mesh.surface_set_color(Color(1.0, 1.0, 1.0, 0.0))
+			mesh.surface_add_vertex(at.call(k, radius, 0.8))
+		mesh.surface_end()
