@@ -151,20 +151,10 @@ static func _siphon(t: ItemTriggers.Trigger) -> void:
 	t.world.restore_mana(t.owner, t.value("mana"))
 
 
-## Takes time off every ability that is coming back (weapons reload by themselves).
 static func _spring(t: ItemTriggers.Trigger) -> void:
-	var p: Player = t.world.players.get(t.owner.id)
-	if p == null:
-		return
-	for id: String in p.ability_state:
-		var def: AbilityDef = Content.abilities[id]
-		var s: Array = p.ability_state[id]
-		if def.weapon or int(s[0]) >= int(s[2]):
-			continue
-		s[1] = float(s[1]) - t.value("cut")
-		if s[1] <= 0.0:
-			s[0] = int(s[0]) + 1
-			s[1] = Abilities.recharge_length(s, def) if s[0] < s[2] else 0.0
+	var p := CardKit.player(t)
+	if p:
+		CardKit.hasten(p, t.value("cut"))
 
 
 static func _landing(t: ItemTriggers.Trigger) -> void:
@@ -192,19 +182,11 @@ static func _blood_price(t: ItemTriggers.Trigger) -> void:
 ## (there is one spear to throw).
 static func _echo(t: ItemTriggers.Trigger) -> void:
 	var def: AbilityDef = Content.abilities.get(t.ability)
-	if def == null or def.movement or not def.use.is_valid() or (def.weapon and def.weapon.kind == "throwing"):
+	if def == null or t.times(t.value("chance") / 100.0) == 0 or not CardKit.again(t, t.value("wait")):
 		return
-	if t.times(t.value("chance") / 100.0) == 0:
-		return
-	var world := t.world
-	var owner := t.owner
-	var copies := int(Abilities.owned(world.players[owner.id].items).get(def.id, 1))
-	world.after(t.value("wait"), func() -> void:
-		if world.ref_alive(owner):
-			def.use.call(world, owner, copies))
 	# A beam pulses ten times a second: its echoes need no sign of their own.
 	if def.weapon == null or def.weapon.kind != "beam":
-		t.show("burst", world.ref_pos(owner), {"color": COLOR})
+		t.show("burst", t.world.ref_pos(t.owner), {"color": COLOR})
 
 
 static func _berserk(t: ItemTriggers.Trigger) -> float:
