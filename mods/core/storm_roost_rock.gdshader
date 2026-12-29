@@ -18,6 +18,8 @@ uniform float moss = 0.5;
 uniform float fill = 0.12;
 // 1: the colour of the ground climbs its foot.
 uniform float meet = 0.0;
+// 1: what is grown over takes the rock's grain, so that the turf of a rim is not one flat ribbon of colour.
+uniform float grain = 0.0;
 uniform float lit_level = 0.72;
 uniform float half_level = 0.34;
 
@@ -87,6 +89,7 @@ void fragment() {
 	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
 
 	col = mix(col, meet_ground(col, world_pos, 0.38, 1.0), meet);
+	col *= mix(1.0, clamp(drawn * (0.85 + 0.3 * vnoise3(world_pos * 0.9)), 0.65, 1.3), grain);
 
 	ALBEDO = weathered(col, world_pos, nrm.y) * cloud_tint;
 	ROUGHNESS = mix(0.8, 0.45, weather_wet);

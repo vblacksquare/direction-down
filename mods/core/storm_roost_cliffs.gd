@@ -567,7 +567,7 @@ class _Skin:
 					rims.append(mi)
 				root.add_child(mi)
 		RelicMaterials.dress(root)
-		# The faces of the rock, and the turf of the rim: the planet's own rock, which no ground climbs.
+		# The faces of the rock, which no ground climbs, and the turf of the rim, the ground's own colour.
 		var made: Array[Material] = [null, null]
 		for mi in faces + rims:
 			var look := mi.get_surface_override_material(0) as ShaderMaterial
@@ -578,6 +578,8 @@ class _Skin:
 				var own := look.duplicate() as ShaderMaterial
 				own.shader = Rock
 				own.set_shader_parameter("moss", 1.0 if turf == 1 else FACE_MOSS)
+				own.set_shader_parameter("meet", float(turf))
+				own.set_shader_parameter("grain", float(turf))
 				GroundColors.apply(own)
 				made[turf] = own
 			mi.set_surface_override_material(0, made[turf])
