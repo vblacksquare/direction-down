@@ -175,6 +175,7 @@ func _check_many_plans() -> void:
 				by_tag.get_or_add(t, []).append(p)
 	var bare: Array[int] = []
 	var crossed: Array[int] = []
+	var broken: Array[int] = []
 	for s in 500:
 		var plan := Plan._Plan.new()
 		plan.rng.seed = s ^ Plan.SALT
@@ -201,8 +202,22 @@ func _check_many_plans() -> void:
 			if rect.grow(8.0).has_point(p) or sites.any(func(q: Vector2) -> bool: return p.distance_to(q) < 15.0):
 				crossed.append(s)
 				break
+		# Nothing stands in its way, and it never jumps.
+		var stood := {}
+		for pl: Dictionary in plan.layout.placements:
+			if pl.kind == "piece":
+				for z in int(pl.size.y):
+					for x in int(pl.size.x):
+						stood[Vector2i(pl.cell) + Vector2i(x, z)] = true
+		for k in range(1, plan.river.size()):
+			var mid: Vector2 = (plan.river[k - 1] + plan.river[k]) * 0.5
+			if plan.river[k - 1].distance_to(plan.river[k]) > 8.0 or (absf(mid.x) < 200.0 and absf(mid.y) < 200.0
+					and stood.has(plan.cell_at(mid, Vector2i.ONE))):
+				broken.append(s)
+				break
 	_check("500 plans: a giant in every quarter of each", bare.slice(0, 5), [])
 	_check("500 plans: the river keeps off the boss's ground, the court and the plates", crossed.slice(0, 5), [])
+	_check("500 plans: the river runs unbroken, nothing put into its bed", broken.slice(0, 5), [])
 
 
 ## How far the ground differs in height within `reach` metres of `at`.

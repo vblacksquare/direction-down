@@ -244,9 +244,10 @@ class Work:
 		var start := a + way * 2.2
 		return [start, start + way * maxf(a.distance_to(b) - 2.2 - 4.7, 1.0)]
 
-	## The ground itself at `at`: what stands on it stands over the channel, which never climbs it.
+	## The ground itself at `at`, or the brine lying on it, which the channel crosses on top: what stands there stands
+	## over the channel, which never climbs it.
 	func _floor(at: Vector2) -> float:
-		return _world.level.layout.terrain_at(at.x, at.y)
+		return maxf(_world.level.layout.terrain_at(at.x, at.y), _world.level.layout.water_at(at.x, at.y))
 
 	## The stones of the channel, each length laid along the ground under it.
 	func _channel(from: Vector3) -> void:

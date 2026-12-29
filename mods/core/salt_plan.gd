@@ -384,7 +384,8 @@ class _Plan:
 		var knots: Array[Vector2] = []
 		for k in range(-6, 7):
 			knots.append(way * (k * 44.0) + side * (off + rng.randf_range(-20.0, 20.0)))
-		river = _bent(wander(knots, 3.0), way, side, off)
+		# No two points of it further apart than a few metres, or something could be put into the gap.
+		river = _filled(_bent(wander(knots, 3.0), way, side, off), 3.0)
 		for p: Vector2 in river:
 			var reach := BED + 3.0
 			var from := cell_at(p - Vector2(reach, reach) + Vector2(BLOCK, BLOCK) * 0.5, Vector2i.ONE)
@@ -393,6 +394,16 @@ class _Plan:
 				for x in range(from.x, to.x + 1):
 					bed[Vector2i(x, z)] = true
 
+	## The line with points put in wherever two stand more than `step` apart.
+	func _filled(line: PackedVector2Array, step: float) -> PackedVector2Array:
+		var out := PackedVector2Array([line[0]])
+		for k in range(1, line.size()):
+			var a := line[k - 1]
+			var count := maxi(ceili(a.distance_to(line[k]) / step), 1)
+			for n in range(1, count + 1):
+				out.append(a.lerp(line[k], float(n) / count))
+		return out
+
 	## The line bent round the landing, the boss's ground, the court and the plates: round each on one side of it.
 	func _bent(line: PackedVector2Array, way: Vector2, side: Vector2, off: float) -> PackedVector2Array:
 		# Where each stands and how near the middle of the bed may come to it. The boss's ground last: it has the last word.
@@ -400,19 +411,21 @@ class _Plan:
 		for p: Vector2 in plates:
 			round_.append([p, 20.0])
 		round_.append([target, (layout.target_rect.size.x * 0.5 + BLOCK) * 1.3 + BED])
-		for turn in 3:
+		for turn in 8:
 			for k in line.size():
 				for stone: Array in round_:
 					var at: Vector2 = stone[0]
 					var keep: float = stone[1]
-					var u := (line[k] - at).dot(way)
-					if absf(u) >= keep:
+					var u := absf((line[k] - at).dot(way))
+					if u >= keep * 2.0:
 						continue
 					var go := 1.0 if at.dot(side) <= off else -1.0
-					var short := sqrt(keep * keep - u * u) - (line[k] - at).dot(side) * go
+					# A long gentle swell round it, never less than the circle itself; it dies out further along.
+					var q := 1.0 - u * u / (4.0 * keep * keep)
+					var short := keep * q * q - (line[k] - at).dot(side) * go
 					if short > 0.0:
-						line[k] += side * (go * short)
-			if turn < 2:
+						line[k] += side * (go * short * clampf((keep * 2.0 - u) / keep, 0.0, 1.0))
+			if turn < 7:
 				for k in range(1, line.size() - 1):
 					line[k] = (line[k - 1] + line[k] * 2.0 + line[k + 1]) * 0.25
 		return line

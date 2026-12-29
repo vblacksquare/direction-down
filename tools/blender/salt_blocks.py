@@ -1121,33 +1121,53 @@ def prop_track(seed, long=8.0):
 
 
 def prop_round(seed):
-    """The old mooring round the party comes down on: dressed stones laid flush, a hub, two rings and the spokes
-    between, some of them gone under the salt. A flat model of its own: the ground climbs over what the pieces
-    hold this low, and nothing would be seen. Each stone is a small grid: its edge broken, paler and bevelled down
-    into the salt."""
+    """The old mooring round the party comes down on: small dressed stones laid flush, a hub, three rings and the
+    spokes between, some of them gone under the salt. A flat model of its own: the ground climbs over what the
+    pieces hold this low, and nothing would be seen. A stone is a flat face, speckled, and a narrow dark side all
+    round, which is what makes it a stone and not a stain."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
 
+    def colour(k):
+        return (k, k * 0.93, k * 0.86)
+
     def stone(point, tone, nu, nv):
         """`point(u, v)` -> (x, z) over the stone, u and v from 0 to 1."""
-        ids = []
-        for j in range(nv + 1):
-            row = []
-            for i in range(nu + 1):
-                edge = i in (0, nu) or j in (0, nv)
-                x, z = point(i / nu, j / nv)
-                if edge:
-                    x, z = x + rng.uniform(-0.07, 0.07), z + rng.uniform(-0.07, 0.07)
-                y = 0.012 if edge else 0.03
-                # One stone, one tone: a colour that changes from corner to corner reads as facets. Salt on its edge.
-                k = tone * (1.3 if edge else 1.0)
-                row.append(m.vert((x, y, z), (k, k * 0.95, k * 0.9)))
-            ids.append(row)
+        top = 0.045
+        jitter = [(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)) for _ in range((nu + 1) * (nv + 1))]
+
+        def at(i, j):
+            x, z = point(i / nu, j / nv)
+            if i in (0, nu) or j in (0, nv):
+                dx, dz = jitter[j * (nu + 1) + i]
+                # The corners are knocked off.
+                if i in (0, nu) and j in (0, nv):
+                    cx, cz = point(0.5, 0.5)
+                    x, z = x + (cx - x) * 0.16, z + (cz - z) * 0.16
+                x, z = x + dx, z + dz
+            return (x, z)
+
+        def face(corners, k):
+            ids = [m.vert((x, y, z), colour(k)) for x, y, z in corners]
+            cx = sum(c[0] for c in corners) / 4
+            cz = sum(c[2] for c in corners) / 4
+            m.quad(*ids, "scatter", 1.0, (cx, -1.0, cz))
+
+        # Each cell has corners of its own: one tone to a cell, a grain and no smooth shading from one to the next.
         for j in range(nv):
             for i in range(nu):
-                four = [ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]]
-                x, z = point((i + 0.5) / nu, (j + 0.5) / nv)
-                m.quad(*four, "scatter", 1.0, (x, -1.0, z))
+                four = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
+                face([(x, top, z) for x, z in four], tone * rng.uniform(0.93, 1.07))
+        rim = [at(i, 0) for i in range(nu)] + [at(nu, j) for j in range(nv)]
+        rim += [at(i, nv) for i in range(nu, 0, -1)] + [at(0, j) for j in range(nv, 0, -1)]
+        cx, cz = point(0.5, 0.5)
+        for n, a in enumerate(rim):
+            b = rim[(n + 1) % len(rim)]
+            reach = 0.07
+            out = [(p[0] + (p[0] - cx) / max(math.hypot(p[0] - cx, p[1] - cz), 0.01) * reach,
+                    p[1] + (p[1] - cz) / max(math.hypot(p[0] - cx, p[1] - cz), 0.01) * reach) for p in (a, b)]
+            face([(a[0], top, a[1]), (b[0], top, b[1]), (out[1][0], 0.004, out[1][1]), (out[0][0], 0.004, out[0][1])],
+                 tone * 0.55)
 
     def sector(inner, outer, a0, a1):
         def point(u, v):
@@ -1155,25 +1175,30 @@ def prop_round(seed):
             return (r * math.cos(a), r * math.sin(a))
         return point
 
-    for inner, outer, count, gone in ((0.5, 1.5, 6, 0.0), (2.7, 3.9, 14, 0.08), (7.0, 8.2, 30, 0.14), (10.6, 12.2, 40, 0.3)):
+    def cells(long, wide):
+        return max(int(round(long / 0.3)), 2), max(int(round(wide / 0.3)), 2)
+
+    for inner, outer, count, gone in ((0.42, 1.0, 6, 0.0), (2.75, 3.5, 20, 0.08), (7.2, 8.0, 44, 0.14),
+                                      (10.9, 11.8, 58, 0.3)):
         for i in range(count):
-            gap = 0.14 / count
+            gap = (0.07 / outer)
             a0, a1 = 2 * math.pi * i / count + gap, 2 * math.pi * (i + 1) / count - gap
             if rng.uniform() < gone:
                 continue
-            ragged = rng.uniform(-0.12, 0.12)
-            stone(sector(inner, outer + ragged, a0, a1), rng.uniform(0.17, 0.25), 6, 5)
+            ragged = rng.uniform(-0.08, 0.08)
+            stone(sector(inner, outer + ragged, a0, a1), rng.uniform(0.3, 0.4),
+                  *cells((a1 - a0) * outer, outer - inner))
     for n in range(12):
         a = 2 * math.pi * n / 12
-        for r0, r1, gone in ((4.15, 5.4, 0.1), (5.5, 6.75, 0.2), (8.45, 10.35, 0.35)):
+        for r0, r1, gone in ((3.85, 4.9, 0.05), (5.05, 5.9, 0.15), (6.05, 6.9, 0.2), (8.35, 9.3, 0.25), (9.45, 10.5, 0.4)):
             if rng.uniform() < gone:
                 continue
 
             def point(u, v, r0=r0, r1=r1, a=a):
-                r, off = r0 + (r1 - r0) * u, (v - 0.5) * 0.56
+                r, off = r0 + (r1 - r0) * u, (v - 0.5) * 0.42
                 return (r * math.cos(a) - off * math.sin(a), r * math.sin(a) + off * math.cos(a))
 
-            stone(point, rng.uniform(0.18, 0.24), 6, 4)
+            stone(point, rng.uniform(0.3, 0.4), *cells(r1 - r0, 0.42))
     return m
 
 
