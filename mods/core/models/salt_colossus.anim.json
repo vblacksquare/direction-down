@@ -4,16 +4,16 @@
 	"bones": 26,
 	"ids_per_row": 26,
 	"table_rows": 400,
-	"frames": 1856,
+	"frames": 2325,
 	"data": "salt_colossus.vat",
 	"bounds": {
 		"position": [
-			-7.3841,
+			-7.684,
 			-13.0171,
 			-7.1429
 		],
 		"size": [
-			14.8704,
+			15.3678,
 			27.1354,
 			15.3296
 		]
@@ -34,14 +34,14 @@
 			"loop": true,
 			"speed": 1.6
 		},
-		"idle@3": {
+		"idle@2": {
 			"start": 107,
 			"frames": 73,
 			"fps": 14.038461538461538,
 			"loop": true,
 			"speed": 0.0
 		},
-		"walk@3": {
+		"walk@2": {
 			"start": 180,
 			"frames": 34,
 			"fps": 14.166666666666668,
@@ -64,76 +64,97 @@
 		},
 		"roll": {
 			"start": 444,
-			"frames": 151,
+			"frames": 235,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"brine": {
-			"start": 595,
+			"start": 679,
 			"frames": 85,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"brine_loop": {
-			"start": 680,
+			"start": 764,
 			"frames": 60,
 			"fps": 60.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"brine_end": {
-			"start": 740,
+			"start": 824,
 			"frames": 12,
 			"fps": 13.75,
 			"loop": false,
 			"speed": 0.0
 		},
 		"volley": {
-			"start": 752,
+			"start": 836,
 			"frames": 85,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"volley_loop": {
-			"start": 837,
-			"frames": 120,
+			"start": 921,
+			"frames": 121,
 			"fps": 60.0,
-			"loop": true,
+			"loop": false,
 			"speed": 0.0
 		},
 		"volley_end": {
-			"start": 957,
-			"frames": 43,
-			"fps": 60.00000000000001,
+			"start": 1042,
+			"frames": 11,
+			"fps": 14.285714285714286,
 			"loop": false,
 			"speed": 0.0
 		},
 		"swing": {
-			"start": 1000,
-			"frames": 169,
-			"fps": 60.00000000000001,
+			"start": 1053,
+			"frames": 193,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sluice": {
+			"start": 1246,
+			"frames": 181,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sluice_loop": {
+			"start": 1427,
+			"frames": 60,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"sluice_end": {
+			"start": 1487,
+			"frames": 151,
+			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"arrival": {
-			"start": 1169,
+			"start": 1638,
 			"frames": 277,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roar": {
-			"start": 1446,
+			"start": 1915,
 			"frames": 133,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1579,
+			"start": 2048,
 			"frames": 277,
 			"fps": 60.00000000000001,
 			"loop": false,
@@ -196,6 +217,15 @@
 		"swing": {
 			"clip": "swing",
 			"time": 1.7,
+			"position": [
+				0.0,
+				1.0,
+				-4.0
+			]
+		},
+		"sluice": {
+			"clip": "sluice",
+			"time": 3.0,
 			"position": [
 				0.0,
 				1.0,
