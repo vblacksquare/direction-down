@@ -88,18 +88,6 @@ def slabs(p, seed, spots, lean=0.5, yaw=0.5, mat="rock"):
     p.late.append(late)
 
 
-def lip(p, seed, points, thick=0.3, mat="snow"):
-    """A sharp edge of snow along a crest: points (x, z), laid on the ground there."""
-    def late(f, h):
-        rng = np.random.RandomState(seed)
-        n = len(points)
-        path = [(x, ground_at(f, h, x, z) - thick * 0.25, z) for x, z in points]
-        radii = [max(thick * math.sin(math.pi * (i + 0.35) / (n - 0.3)) ** 0.7, 0.03) for i in range(n)]
-        lb.sweep(p.decor, path, radii, 5, mat, rng=rng)
-
-    p.late.append(late)
-
-
 def falls(p, seed, top_points, drop, run, thick=0.45):
     """Water that stopped on its way down: strands of ice from each (x, y, z) `drop` metres down, `run` (dx, dz) out."""
     rng = np.random.RandomState(seed)
@@ -257,24 +245,14 @@ def bluff(seed, cx, cz, hx, hz, top, ramp_dir, ramp_len, strands):
     return build
 
 
-def crevasse(seed, half, wide, shards):
-    """A crack across the snow, its lips thrown up and set with ice."""
+def crevasse(seed, half, wide):
+    """A crack across the snow, its lips thrown up."""
     def build(f, p):
-        rng = np.random.RandomState(seed)
         line = 1.8 * np.sin(f.X / 6.0 + seed) + 0.6 * f.noise(seed, 8.0, 2)
         d = np.abs(f.Z - line)
         ends = lb.smoothstep(np.clip((half - np.abs(f.X)) / 6.0, 0.0, 1.0))
         cut = -1.25 * lb.smoothstep(np.clip(1.0 - d / wide, 0.0, 1.0))
         brow = 0.55 * np.exp(-(((d - wide - 1.2) / 1.2) ** 2))
-        for n in range(shards):
-            x = -half + 3.0 + (2.0 * half - 6.0) * n / max(shards - 1, 1)
-            side = 1.0 if n % 2 else -1.0
-            z = 1.8 * math.sin(x / 6.0 + seed) + side * wide * 0.55
-            fb.crystal(p.decor, x, z, -1.2, rng.uniform(0.3, 1.5), rng.uniform(0.35, 0.7), (0.0, -side * rng.uniform(0.3, 0.9)),
-                       seed + n, "ice", 5)
-        for side in (-1.0, 1.0):
-            lip(p, seed + int(side) + 3, [(x, 1.8 * math.sin(x / 6.0 + seed) + side * (wide + 0.1))
-                                           for x in np.linspace(-half + 5.0, half - 5.0, 9)], 0.2)
         return (cut + brow) * ends * f.window(1.5)
     return build
 
@@ -709,7 +687,7 @@ def add_to(piece):
           terraces(8141, ((-8.6, 4.0, 2.2, 0.9, 1.8), (7.4, 5.8, 1.8, 0.8, 1.5), (6.0, -7.6, 2.6, 1.0, 2.0))))
     piece("bluff_2x2_a", (2, 2), 0.35, ["terrain"], bluff(8151, 0.0, -0.4, 2.6, 2.2, 2.3, "+z", 6.5, 4))
     piece("bluff_3x3_a", (3, 3), 0.3, ["terrain"], bluff(8152, 0.0, -1.0, 5.0, 3.6, 3.1, "+z", 9.0, 7))
-    piece("crevasse_3x2_a", (3, 2), 0.25, ["terrain"], crevasse(8161, 14.0, 3.0, 9))
+    piece("crevasse_3x2_a", (3, 2), 0.25, ["terrain"], crevasse(8161, 14.0, 3.0))
     piece("seracs_2x2_a", (2, 2), 0.2, ["rocks"],
           seracs(8171, ((-3.4, -2.2, 3.0, 5.6), (0.4, -3.6, 2.2, 3.4), (2.8, 0.2, 2.8, 6.8), (-0.8, 2.8, 2.4, 4.0), (-5.0, 2.4, 1.6, 2.2))))
 

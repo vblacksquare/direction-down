@@ -13,6 +13,10 @@ const Air := preload("res://mods/core/frozen_air.gd")
 
 const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
+## Seeds on which the shaping once left square steps or a landing with a landmark short.
+const SHAPED := [1, 4, 9, 11]
+## Where the vistas round the landing stand (LevelGenerator VISTA_WELCOME).
+const WELCOME := [Vector2(-20, -40), Vector2(40, -20), Vector2(20, 40), Vector2(-40, 20)]
 const SPOTS := 300
 ## How much the ground may rise over a metre and still be walked up (a slope of 35 degrees), and a wall begins.
 const WALKED := 0.75
@@ -43,6 +47,8 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	for s: int in SEEDS:
 		_check_seed(s)
+	for s: int in SHAPED:
+		_check_shaping(s)
 	_check_chest()
 	_check_client()
 	print("[test] frozen_reach: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -147,6 +153,43 @@ func _check_seed(s: int) -> void:
 				and Reachability.from_ground(level, spot)):
 			lost += 1
 	_check(tag + "spots for chests are walked to (%d of %d lost)" % [lost, SPOTS], lost <= SPOTS / 33, true)
+	level.free()
+
+
+## What the shaping of the land must not leave behind: a landing with a landmark short, and square steps where
+## something keeps its ground (more than 2 m up over a metre, away from the walls, where the ground
+## before the shaping was gentle).
+func _check_shaping(s: int) -> void:
+	var tag := "seed %d: " % s
+	var shape := _planet.shape
+	_planet.shape = Callable()
+	var bare := _level(s, false)
+	_planet.shape = shape
+	var level := _level(s, false)
+	var layout := level.layout
+
+	var marks := []
+	for spot: Vector2 in WELCOME:
+		for pl: Dictionary in layout.placements:
+			if str(pl.id).begins_with("fr_vista") and pl.props and not marks.has(pl.id) \
+					and Vector2(pl.center.x, pl.center.z).distance_to(spot) < 32.0:
+				marks.append(pl.id)
+				break
+	_check(tag + "a landmark of its own each way from the landing", marks.size(), WELCOME.size())
+
+	var ridge: PackedFloat32Array = layout.get_meta(Geography.RIDGE)
+	var n := layout.samples()
+	var steep := 0.0
+	var was := bare.layout.terrain
+	var now := layout.terrain
+	for j in n - 1:
+		for i in n - 1:
+			var k := j * n + i
+			for next: int in [k + 1, k + n]:
+				if ridge[k] <= 0.3 and ridge[next] <= 0.3 and absf(was[k] - was[next]) < 0.8:
+					steep = maxf(steep, absf(now[k] - now[next]))
+	_check(tag + "no square step left in a slope (%.2f m over a metre)" % steep, steep < 2.0, true)
+	bare.free()
 	level.free()
 
 
