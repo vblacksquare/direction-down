@@ -80,7 +80,7 @@ Unchanged: rates, mana, cooldowns, the leap, the stun, three rounds a shot, the 
 | Field | 9 | 9 | a legendary card |
 | Beam | 6.4 | 9.7 | 24 s x 60 a second = 1450 DPM |
 | Sea of blood | 2.5 | 8.0 | 8 fires, a crowd only, so half: see below |
-| Hoarded mana | 0.6 | 0.6 | |
+| Hoarded mana | 0.6 | 0.6 | 1.5 mana a kill; 1 and 0.4 units since 29 December 2026 |
 | Body | 13.5 | 13.5 | |
 | **All** | **66.8** | **66.6** | |
 

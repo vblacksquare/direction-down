@@ -171,7 +171,7 @@ of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 
 | | Navij | Ruda | Hex |
 |---|---|---|---|
-| **All** | **64.9** | **66.6** | **68.9** |
+| **All** | **64.9** | **66.4** | **68.9** |
 | of it damage | 24.2 | 25.8 | 23.6 |
 | damage on a lone enemy | 13.6 | 11.8 | 17.9 |
 
@@ -197,11 +197,11 @@ of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
 | Field that slows shots | the nearest card, `point_defense`, is legendary | 9 |
 | Beam | 290 mana a minute, 12 a second: 24 s of 60 damage, 1450 DPM | 9.7 |
 | Sea of blood, 18 m | nothing on a lone enemy; in a crowd 8 fires a minute, over the fire's own burning 36 damage to 6.66 and 48 to 1.22: 2390 DPM | 8.0 |
-| Hoarded mana | 16 kills in the first minute by 1.5, 12 on average; 20 mana is 1 (the archived `mana_cell`) | 0.6 |
+| Hoarded mana | 16 kills in the first minute by 1 (1.5 until 29 December 2026), 8 on average; 20 mana is 1 (the archived `mana_cell`) | 0.4 |
 | Body | 100 health 4.0, 6 m/s 8.6, 1 health a second 1 | 13.5 |
-| **All** | | **66.6** |
+| **All** | | **66.4** |
 
-The hoard goes on growing, by about 1.2 a minute of fighting.
+The hoard goes on growing, by about 0.8 a minute of fighting.
 
 | Hex | How it is counted | Value |
 |---|---|---|
@@ -258,7 +258,7 @@ A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every 
 unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
 An inborn item of a mod written for an API before 1.32 adds a whole unit a copy: its copies are whole levels. An ability
 is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
-of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.7 for Ruda and 68.8 for Hex.
+of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 68.8 for Hex.
 
 A spear's number holds the mana it brings back (11.5 + 4.7), and Ruda's hoard the mana of her first minute only: what she
 gathers later is not added. Combinations are not in it either: cards multiply each other (section 2), so a well matched

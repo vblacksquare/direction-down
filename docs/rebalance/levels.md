@@ -86,7 +86,7 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 | Defilement | slow, new | +3% a stack (12) | 18% | 1.00 | the same |
 | Defilement | attack speed, new | +2% a stack (0) | 8% | 0.93 | the enemy hits that much more seldom |
 | Defilement | enemy damage, new | -2% a stack (0) | 8% | 0.93 | the enemy hits that much weaker |
-| Hoarded mana | mana for a kill, new | +0.25 (1.5) | none | 0.80 | 16 kills a minute, the mean of a planet of 8 minutes: 16 mana |
+| Hoarded mana | mana for a kill, new | +0.25 (1; 1.5 until 29 December 2026) | none | 0.80 | 16 kills a minute, the mean of a planet of 8 minutes: 16 mana |
 | Hoarded mana | health for a kill, new | +4 (0) | none | 1.07 | 64 health a minute |
 | Hoarded mana | mana back for a kill, new | +2 (0) | none | 1.07 | 32 mana a minute, 2.7 s of the beam |
 | Field | radius | +1 m (9) | 15 m | 1.00 | a ninth of 9 |
