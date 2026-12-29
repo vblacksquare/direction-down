@@ -13,7 +13,7 @@ The planet's generator (mods/core/salt_plan.gd) places the pieces
 by their tags, so every piece has a tag of its own kind (salt_...).
 
 The great carved things (the colossus, the head, the hand, the skull) are sculpted with stone.py and hung on the
-piece without collision; what is solid in them is a plain core inside the carving.
+piece over a plain core; salt_cover.py then boxes whatever of the carving stands on the ground beyond the core.
 """
 
 import math
@@ -25,6 +25,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
+import salt_cover  # noqa: E402
 import salt_land  # noqa: E402
 import salt_scenes  # noqa: E402
 import stone as st  # noqa: E402
@@ -1277,6 +1278,9 @@ def main():
     lb.main()
     argv = sys.argv[sys.argv.index("--") + 1:]
     export_props(argv[argv.index("--out") + 1])
+    # Boxes wherever the carved stone reaches beyond its plain cores, or enemies and chests would not know of it.
+    # Last: it reads the models back, and what it loads would rename the materials of an export after it.
+    salt_cover.cover(argv[argv.index("--out") + 1])
 
 
 if __name__ == "__main__":

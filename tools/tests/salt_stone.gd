@@ -1,0 +1,154 @@
+extends Node
+## The Salt Waste's stone, measured on the models themselves and not on the boxes: wherever a piece's model stands in
+## a walker's way, the height grid enemies walk on has it, and over many seeds no chest is put inside it. Exits with
+## code 1 if a check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/salt_stone.gd
+
+const TIME_LIMIT := 900.0
+
+const ID := "salt_waste"
+const SEEDS := 24
+const SPOTS := 600
+## The height over the ground a point is taken at to be in a walker's way.
+const AT := 1.0
+
+var _frames := 0
+var _failed := 0
+var _meshes := {}  # piece id -> [faces, Dictionary metre cell -> first vertex of each face over it]
+
+
+func _ready() -> void:
+	Mods.load_all("client")
+	Hooks.on("level.choose", func(ctx: Dictionary) -> void:
+		ctx.planet = ID)
+	PlanetDef.current = Content.planets[ID]
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 2:
+		return
+	_check_pieces()
+	_check_chests()
+	print("[test] salt_stone: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## Every solid piece of the planet: the cells where its model is stone at walking height are in its grid.
+func _check_pieces() -> void:
+	var level := Level.new()
+	var checked := 0
+	var bad: Array[String] = []
+	for id: String in Content.level_pieces:
+		var piece: LevelPieceDef = Content.level_pieces[id]
+		if not piece.glb.contains("/%s/" % ID) or piece.boxes.is_empty():
+			continue
+		var solid := PieceSolid.of(piece, level._scene_of(piece))
+		if solid == null:
+			continue
+		checked += 1
+		var mesh := _mesh(piece, level)
+		var cols := piece.size.x * LevelPieceDef.STEPS + 1
+		var missing := 0
+		for j in solid.rows:
+			for i in solid.columns:
+				var at := solid.cell_middle(i, j)
+				var sample_x := clampi(roundi(at.x + piece.size.x * 5.0), 0, cols - 1)
+				var sample_z := clampi(roundi(at.y + piece.size.y * 5.0), 0, piece.size.y * LevelPieceDef.STEPS)
+				var ground: float = piece.heights[sample_z * cols + sample_x]
+				var top := solid.tops[j * solid.columns + i]
+				if (top == PieceSolid.NO_TOP or top < ground + AT - 0.1) and _inside(mesh, Vector3(at.x, ground + AT, at.y)):
+					missing += 1
+		# A cell is a quarter of a square metre.
+		if missing > 4:
+			bad.append("%s %.0f m2" % [id, missing * 0.25])
+	level.free()
+	_check("the planet's solid pieces are measured (%d)" % checked, checked > 30, true)
+	_check("enemies know of the stone that stands in their way", bad, [] as Array[String])
+
+
+## Over many seeds, where chests may lie.
+func _check_chests() -> void:
+	var total := 0
+	var worst := 0
+	var where := {}
+	for k in SEEDS:
+		var s := k * 7919 + 3
+		var level := Level.new()
+		add_child(level)
+		level.build(s, false, {"planet": ID})
+		var stones: Array = []  # [the piece's place turned about, its mesh, id]
+		for pl: Dictionary in level.layout.placements:
+			if pl.kind != "piece" or not pl.props:
+				continue
+			var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+			if piece == null or piece.boxes.is_empty():
+				continue
+			var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER),
+					pl.center + Vector3(0.0, pl.lift, 0.0))
+			stones.append([place.affine_inverse(), _mesh(piece, level), pl.id])
+		var rng := RandomNumberGenerator.new()
+		rng.seed = s
+		var inside := 0
+		for i in SPOTS:
+			var p := level.chest_point(rng)
+			var point := Vector3(p.x, maxf(p.y, level.layout.terrain_at(p.x, p.z)) + 0.5, p.z)
+			for stone: Array in stones:
+				if _inside(stone[1], (stone[0] as Transform3D) * point):
+					inside += 1
+					where[stone[2]] = int(where.get(stone[2], 0)) + 1
+					break
+		total += inside
+		worst = maxi(worst, inside)
+		level.free()
+	print("      in stone by piece: %s" % str(where))
+	_check("no seed has more than 2 of %d chest spots inside stone (worst %d)" % [SPOTS, worst], worst <= 2, true)
+	_check("... and a seed has under one on average (%d over %d seeds)" % [total, SEEDS], total < SEEDS, true)
+
+
+func _mesh(piece: LevelPieceDef, level: Level) -> Array:
+	if not _meshes.has(piece.id):
+		var scene: PackedScene = level._scene_of(piece)
+		var faces := PackedVector3Array() if scene == null else PieceSolid._faces(scene)
+		var cells := {}
+		for f in range(0, faces.size(), 3):
+			var a := faces[f]
+			var b := faces[f + 1]
+			var c := faces[f + 2]
+			for x in range(floori(minf(a.x, minf(b.x, c.x))), floori(maxf(a.x, maxf(b.x, c.x))) + 1):
+				for z in range(floori(minf(a.z, minf(b.z, c.z))), floori(maxf(a.z, maxf(b.z, c.z))) + 1):
+					cells.get_or_add(Vector2i(x, z), []).append(f)
+		_meshes[piece.id] = [faces, cells]
+	return _meshes[piece.id]
+
+
+## Whether a point, in a piece's own space, is in the stone of its model: more of the faces over it are turned up
+## than down.
+func _inside(mesh: Array, p: Vector3) -> bool:
+	var faces: PackedVector3Array = mesh[0]
+	# Off the round numbers, so that the line up from the point does not run along an edge.
+	var x := p.x + 0.00137
+	var z := p.z + 0.00071
+	var turned := 0.0
+	for f: int in (mesh[1] as Dictionary).get(Vector2i(floori(x), floori(z)), []):
+		var a := faces[f]
+		var b := faces[f + 1]
+		var c := faces[f + 2]
+		var area := (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)
+		if absf(area) < 0.000001:
+			continue
+		var u := ((x - a.x) * (c.z - a.z) - (c.x - a.x) * (z - a.z)) / area
+		var v := ((b.x - a.x) * (z - a.z) - (x - a.x) * (b.z - a.z)) / area
+		if u < 0.0 or v < 0.0 or u + v > 1.0:
+			continue
+		if a.y + u * (b.y - a.y) + v * (c.y - a.y) > p.y:
+			turned += signf(area)
+	return turned > 0.0
+
+
+func _check(what: String, got: Variant, want: Variant) -> void:
+	var ok: bool = got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1
