@@ -501,13 +501,13 @@ class Whirl extends Node3D:
 		for i in 7:
 			var out := radius * lerpf(1.1, 0.25, k * k) * (0.7 + 0.3 * fposmod(i * 0.37, 1.0))
 			# High over the spot at first, down on it at the end.
-			var up := lerpf(7.0, 0.8, k * k) * (0.4 + 0.6 * fposmod(i * 0.61, 1.0))
+			var up := lerpf(6.0, 0.6, k * k) * (0.4 + 0.6 * fposmod(i * 0.61, 1.0))
 			var start := TAU * i / 7.0 + _age * (3.0 + 5.0 * k)
 			var points: Array = []
 			for j in 12:
 				var a := start + j * 0.13
 				points.append(at + Vector3(cos(a) * out, up + j * 0.07, sin(a) * out))
-			Me.strip(_mesh, points, 0.4, Vector3.UP, Color(Me.AIR, 0.45 * smoothstep(0.0, 0.25, k)), true)
+			Me.strip(_mesh, points, 0.18, Vector3.UP, Color(Me.AIR, 0.3 * smoothstep(0.0, 0.25, k)), true)
 		_mesh.surface_end()
 
 

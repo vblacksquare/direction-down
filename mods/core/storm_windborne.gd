@@ -430,11 +430,12 @@ static func _snag(world: World, t: Dictionary, _enemy: int, _dt: float) -> bool:
 	var effect := Effects.index_of("storm_snagged")
 	for target: Array in world.alive_player_targets():
 		var feet: Vector3 = target[1]
-		if absf(feet.y - world.level.height_at(feet.x, feet.z)) > SNAG_HOP:
+		var p: Player = world.players.get(target[0])
+		if p == null or absf(feet.y - world.level.height_at(feet.x, feet.z)) > SNAG_HOP:
 			continue
 		for point: Vector3 in t.points:
 			if shape.touches(t, point, feet, 0.3):
-				(world.players[target[0]] as Player).add_effect(effect, 0.3, 1, 1.0, 0)
+				p.add_effect(effect, 0.3, 1, 1.0, 0)
 				break
 	return true
 
