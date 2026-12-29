@@ -503,7 +503,8 @@ func _decoy_bonus(t: Trigger) -> float:
 
 
 func _leap_slam(t: Trigger) -> void:
-	Star.later(t, t.value("distance") / Hex.LEAP_SPEED + 0.05, func() -> void:
+	# Where it comes down, as the wall leap's own blow: at the end of its push it is still metres up.
+	hex.after_leap(t.world, t.owner, func(_p: Player) -> void:
 		var at := Star.me(t)
 		t.show("shockwave", at, Star.SEEN.merged({"radius": t.value("radius"), "color": LIGHT}))
 		for body in Star.blow(t, at, t.value("radius"), t.value("blast"), "physical", 0.6):
