@@ -28,7 +28,8 @@ const PATCH := 0.6
 ## than a metre from any box: there one would walk through it.
 const BARE := 1.0
 const COVERED := ["bf_harvester_3x3", "bf_great_tree_3x3", "bf_elevator_3x3", "bf_water_tower_2x2", "bf_ancients_5x5",
-	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b"]
+	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b",
+	"bf_hearth_1x1", "bf_hives_1x1", "bf_cart_1x1", "bf_half_wall_1x1"]
 
 var _world: World
 var _frames := 0
@@ -290,6 +291,15 @@ func _check_boxes() -> void:
 			if bare > BARE:
 				wrong.append("%s: %.1f m2" % [piece.id, bare])
 	_check("the large pieces are as solid as they are drawn", wrong, [])
+	# The game lays chests on the tops of boxes this wide: in a mast's leg or in the reel one would stand in the lattice.
+	var tops: Array[String] = []
+	for piece in PlanetDef.pieces_of(_planet):
+		for box: Array in piece.boxes:
+			var low: bool = float(box[1]) + float(box[4]) * 0.5 < 2.6
+			if low and minf(box[3], box[5]) >= Level.HIGH_SIZE and (piece.id == "bf_mast_3x3"
+					or (piece.id == "bf_harvester_3x3" and float(box[0]) > 6.0)):
+				tops.append("%s: %s" % [piece.id, box])
+	_check("no chest is laid in the mast or the reel", tops, [])
 
 
 ## How much of the model of a flat piece is at the height of a body with no box within a metre, square metres.

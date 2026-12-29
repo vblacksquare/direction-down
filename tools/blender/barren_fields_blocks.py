@@ -890,7 +890,8 @@ def mast(p, seed):
 
     corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
     for sx, sz in corners:
-        solid(p, sx * low, sz * low, 1.5, 1.5, -0.05, 1.3, DAUB, 0.1)
+        # Narrower than a chest is laid on: none stands inside a leg.
+        solid(p, sx * low, sz * low, 1.38, 1.38, -0.05, 1.3, DAUB, 0.1)
     ys = [1.2]
     while ys[-1] < height - 1.0:
         ys.append(min(ys[-1] + max(6.6 - ys[-1] * 0.045, 3.2), height))
@@ -924,7 +925,8 @@ def mast(p, seed):
     for k in range(3):  # the guys and their anchors
         a = 2 * math.pi * k / 3 + 0.5
         ax, az = 12.6 * math.cos(a), 12.6 * math.sin(a)
-        solid(p, ax, az, 2.0, 2.0, -0.05, 1.1, DAUB, 0.3)
+        for half_of in (-0.5, 0.5):  # two stones, so that no chest is laid where the guy comes down
+            solid(p, ax + half_of, az, 1.0, 2.0, -0.05, 1.1, DAUB, 0.3)
         beam(m, (ax, 1.0, az), (ax, 1.6, az), 0.2, IRON)
         for y in (29.0, 57.0, 80.0):
             lb.cable(m, (ax, 1.5, az), (half(y) * math.cos(a), y, half(y) * math.sin(a)), 0.7, 0.05, 7, "native_metal")
@@ -1003,7 +1005,8 @@ def deepen(p):
 
 
 ## The pieces so large or so ragged that their boxes are finished by `cover`.
-COVERED = ("harvester", "great_tree", "elevator", "water_tower", "house_fallen", "barn", "house_long")
+COVERED = ("harvester", "great_tree", "elevator", "water_tower", "house_fallen", "barn", "house_long", "hearth", "hives",
+           "yard_cart", "half_wall")
 ## The band over the ground a hero or a creature meets, metres, and how far a box may stop short of what is drawn.
 BODY = (0.6, 1.7)
 SHORT = 0.6

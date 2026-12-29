@@ -285,8 +285,10 @@ def harvester(p, seed):
     for z in (-8.6, 8.6):
         sheet(m, (cx - 3.2, 0.7, z), (cx + 2.4, 0.4, z), (cx + 1.2, 2.8, z), (cx - 2.6, 3.8, z), RUST, 0.5)
         beam(m, (5.2, 3.2, z * 0.3), (cx, cy, z), 0.28, IRON, 0.5)
-    # the reel stands in the way whole: what goes into it is stopped
-    collider(p, cx + 0.2, 0.0, 5.0, 17.6, 2.3)
+    # The reel stands in the way whole: what goes into it is stopped. In strips too narrow for the game to lay a chest
+    # on (Level.HIGH_SIZE), each topped by a knot hidden in a bar or an end plate.
+    for x, high, knot_x, knot_z in ((6.925, 2.3, 6.925, 8.6), (8.175, 2.3, 8.21, 2.9), (9.425, 2.3, 9.95, 2.9), (10.675, 1.8, 10.7, 0.0)):
+        collider(p, x, 0.0, 1.25, 17.6, high, knot_x, knot_z)
     # the elevator from the knife to the body, and the straw it threw out behind
     lo = [(5.4, 2.2, -1.7), (9.6, 0.5, -1.7), (9.6, 0.5, 1.7), (5.4, 2.2, 1.7)]
     hexa(m, lo, [(q[0], q[1] + 0.8, q[2]) for q in lo], WOOD, 0.42)
