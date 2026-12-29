@@ -84,7 +84,8 @@ changes the split of work so that the terrain is continuous across blocks:
 ### New keys in blocks.json
 
 - `tags` may combine: `terrain` (ordinary filler), `water` (has a pond or lake), `structure` (a tower, ruins),
-  `rocks`. The generator mixes them by rules (how many water pieces and structures, spacing between them, no two
+  `rocks`, `paved` (the ancients' paving is laid round the piece, as round a structure, with nothing else of one:
+  for a landing). The generator mixes them by rules (how many water pieces and structures, spacing between them, no two
   identical pieces side by side).
 - `water_level` (optional float, below 0): a still water surface over the whole footprint at that height; it
   shows wherever the terrain is lower. The bottom must stay within 1.5 m of the water level everywhere (the hero
