@@ -15,7 +15,7 @@ uniform float normal_strength = 0.45;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float moss = 0.5;
 // The share of the sun's light that reaches what is turned from it, from all over the sky.
-uniform float fill = 0.0;
+uniform float fill = 0.12;
 uniform float lit_level = 0.72;
 uniform float half_level = 0.34;
 
