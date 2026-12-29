@@ -618,13 +618,19 @@ def scene_hatchery(sb, seed):
     return build
 
 
-def skull_of(m, at, length, yaw, rng, seed):
-    """The long skull of something that was carried up here: a dome, two sockets and a long jaw."""
+def skull_of(m, at, length, yaw, rng, seed, piece=None):
+    """The long skull of something that was carried up here: a dome, two sockets and a long jaw. With `piece` its dome
+    and its snout stand in a walker's way."""
     part = lb.Mesh()
-    lb.sweep(part, [(-length * 0.34, length * 0.16, 0.0), (0.0, length * 0.24, 0.0), (length * 0.18, length * 0.16, 0.0)],
-             [length * 0.13, length * 0.19, length * 0.11], 7, "bone", tint=0.95)
-    lb.sweep(part, [(length * 0.14, length * 0.15, 0.0), (length * 0.45, length * 0.1, 0.0), (length * 0.68, length * 0.01, 0.0)],
-             [length * 0.1, length * 0.055, length * 0.012], 6, "bone")
+    # The snout in short lengths, so that the boxes round it hold little open air.
+    path = np.array([(0.14, 0.15), (0.45, 0.1), (0.68, 0.01)])
+    thick = (0.1, 0.055, 0.012)
+    snout = []
+    for k in range(6):
+        ends = [(length * float(np.interp(t, (0, 3, 6), path[:, 0])), length * float(np.interp(t, (0, 3, 6), path[:, 1])),
+                 0.0) for t in (k, k + 1)]
+        snout.append(lb.Mesh())
+        lb.sweep(snout[-1], ends, [length * float(np.interp(t, (0, 3, 6), thick)) for t in (k, k + 1)], 6, "bone")
     for s in (-1.0, 1.0):
         lb.icosphere(part, (length * 0.04, length * 0.24, s * length * 0.15), length * 0.066, "twig", rng, 0.8, 0.05, tint=0.2)
         lb.sweep(part, [(-length * 0.28, length * 0.26, s * length * 0.11), (-length * 0.5, length * 0.4, s * length * 0.2),
@@ -632,7 +638,17 @@ def skull_of(m, at, length, yaw, rng, seed):
                  "bone", tint=0.85)
         lb.sweep(part, [(length * 0.1, length * 0.06, s * length * 0.1), (length * 0.55, -length * 0.01, s * length * 0.03)],
                  [length * 0.035, length * 0.015], 4, "bone", tint=0.8)
+    dome = lb.Mesh()
+    lb.sweep(dome, [(-length * 0.34, length * 0.16, 0.0), (0.0, length * 0.24, 0.0), (length * 0.18, length * 0.16, 0.0)],
+             [length * 0.13, length * 0.19, length * 0.11], 7, "bone", tint=0.95)
     move(m, part, at, yaw)
+    for solid in [dome] + snout:
+        placed = lb.Mesh()
+        move(placed, solid, at, yaw)
+        if piece is None:
+            move(m, placed, (0.0, 0.0, 0.0))
+        else:
+            hard(piece, placed)
 
 
 def bone(m, a, b, thick, rng, tone=1.0):
@@ -941,7 +957,7 @@ def carcass(sb, seed):
                 lb.sweep(foot, [(s * 3.5 * size, -0.2, z + 2.08), (s * 4.7 * size, 1.1, z + 1.88),
                                 (s * 5.6 * size, 2.0, z + 1.7)], [0.3, 0.34, 0.36], 6, "bone")
                 hard(p, foot)
-        skull_of(p.aerial, (0.8, 0.1, -13.6), 14.0, -math.pi / 2 - 0.2, rng, seed)
+        skull_of(p.aerial, (0.8, 0.1, -9.4), 14.0, -math.pi / 2 - 0.2, rng, seed, p)
         solid_chunk(p, (1.0, 0.8, -12.0), (2.0, 1.3, 2.3), rng, "bone", 0.2, 0.1, 0.0, 0.85, 4)
         # The wings, flung out and lying where they fell: past the boxes a walker goes through them, so there they are
         # ankle high. Only the upper arm comes down from the shoulder, and its end is solid where it is in the way.
