@@ -41,6 +41,9 @@ const SOWN := 4
 const FARMS := 5
 ## The swell of the land, metres either way.
 const SWELL := 4.0
+## Nothing in the swell, the ridges or the outline of the terraced hill is sharper than this many metres, so they are
+## worked out on a grid this wide and laid in between straight: a sample a metre took three times as long to build.
+const BROAD := 4
 ## The long low ridges the fields are laid over: [points, height, half width]; every point is moved a little by the seed.
 const RIDGES: Array = [
 	[[Vector2(-250, -30), Vector2(-160, -104), Vector2(-92, -182), Vector2(-60, -262)], 8.0, 46.0],
@@ -788,16 +791,21 @@ class _Plan:
 		return lerpf(a, b, fz)
 
 	## The samples from (x0, z0) to (x1, z1), metres: [first i, last i, first j, last j].
-	func _span(r: Rect2) -> Array[int]:
-		var n := layout.samples()
+	func _span(r: Rect2, step := 1) -> Array[int]:
+		var n := _across(step)
 		var outer := layout.outer_half()
-		return [maxi(int(ceilf(r.position.x + outer)), 0), mini(int(floorf(r.end.x + outer)), n - 1),
-			maxi(int(ceilf(r.position.y + outer)), 0), mini(int(floorf(r.end.y + outer)), n - 1)]
+		return [maxi(int(ceilf((r.position.x + outer) / step)), 0), mini(int(floorf((r.end.x + outer) / step)), n - 1),
+			maxi(int(ceilf((r.position.y + outer) / step)), 0), mini(int(floorf((r.end.y + outer) / step)), n - 1)]
+
+	## Samples along a side of a grid `step` metres wide; a wider one than the layout's reaches past its far edge, so
+	## that every sample of the layout lies between four of it.
+	func _across(step: int) -> int:
+		return layout.samples() if step == 1 else (layout.samples() - 1) / step + 2
 
 	## Every sample within `reach` of the line: its distance into _dist and how far along the line into _along. Returns
 	## the samples touched; _forget must be given them before the next line.
-	func _measure(line: Array, reach: float) -> PackedInt32Array:
-		var n := layout.samples()
+	func _measure(line: Array, reach: float, step := 1) -> PackedInt32Array:
+		var n := _across(step)
 		var outer := layout.outer_half()
 		var touched := PackedInt32Array()
 		var done := 0.0
@@ -806,11 +814,11 @@ class _Plan:
 			var b: Vector2 = line[p + 1]
 			var ab := b - a
 			var length := ab.length()
-			var span := _span(Rect2(a, Vector2.ZERO).expand(b).grow(reach))
+			var span := _span(Rect2(a, Vector2.ZERO).expand(b).grow(reach), step)
 			for j in range(span[2], span[3] + 1):
-				var z := j - outer
+				var z := j * step - outer
 				for i in range(span[0], span[1] + 1):
-					var x := i - outer
+					var x := i * step - outer
 					var t := clampf(((x - a.x) * ab.x + (z - a.y) * ab.y) / (length * length), 0.0, 1.0)
 					var dx := x - a.x - ab.x * t
 					var dz := z - a.y - ab.y * t
@@ -842,11 +850,7 @@ class _Plan:
 		_dist.resize(layout.terrain.size())
 		_dist.fill(INF)
 		_along.resize(layout.terrain.size())
-		for j in n:
-			var z := j - outer
-			for i in n:
-				layout.terrain[j * n + i] = _swell_at(i - outer, z)
-		_raise_ridges()
+		_broad_land()
 		_terraces()
 		# The land as it lies, before a plough touched it: what is dug is dug from this.
 		var land := layout.terrain.duplicate()
@@ -911,21 +915,50 @@ class _Plan:
 				if b.size() < 7 or bool(b[6]):
 					layout.boxes.append([c.x + b[0], float(b[1]) + y, c.z + b[2], b[3], b[4], b[5]])
 
-	func _raise_ridges() -> void:
-		var outer := layout.outer_half()
+	## The swell and the ridges, into the terrain and the tones.
+	func _broad_land() -> void:
 		var n := layout.samples()
+		var outer := layout.outer_half()
+		var m := _across(BROAD)
+		var high := PackedFloat32Array()
+		var tone := PackedFloat32Array()
+		high.resize(m * m)
+		tone.resize(m * m)
+		for j in m:
+			for i in m:
+				high[j * m + i] = _swell_at(i * BROAD - outer, j * BROAD - outer)
+		_raise_ridges(high, tone)
+		var row_high := PackedFloat32Array()
+		var row_tone := PackedFloat32Array()
+		row_high.resize(m)
+		row_tone.resize(m)
+		for j in n:
+			var under := j / BROAD * m
+			var fz := float(j % BROAD) / BROAD
+			for i in m:
+				row_high[i] = lerpf(high[under + i], high[under + m + i], fz)
+				row_tone[i] = lerpf(tone[under + i], tone[under + m + i], fz)
+			for i in n:
+				var c := i / BROAD
+				var fx := float(i % BROAD) / BROAD
+				layout.terrain[j * n + i] = lerpf(row_high[c], row_high[c + 1], fx)
+				_tones[j * n + i] = lerpf(row_tone[c], row_tone[c + 1], fx)
+
+	func _raise_ridges(high: PackedFloat32Array, tone: PackedFloat32Array) -> void:
+		var outer := layout.outer_half()
+		var m := _across(BROAD)
 		for r: Array in ridges:
 			var width: float = r[2]
 			var height: float = r[1]
-			var touched := _measure(r[0], width)
+			var touched := _measure(r[0], width, BROAD)
 			for k in touched:
-				var x := (k % n) - outer
-				var z := (k / n) - outer
+				var x := (k % m) * BROAD - outer
+				var z := (k / m) * BROAD - outer
 				# Its crest rises and falls along it, and it dies away towards the landing.
 				var wave := 0.72 + 0.56 * LevelNoise.value(_along[k] * 0.021, width, seed + 31)
 				var calm := LevelNoise.smooth(48.0, 92.0, sqrt(x * x + z * z))
-				layout.terrain[k] += height * wave * calm * _ease(1.0 - _dist[k] / width)
-				_tones[k] += 0.22 * _ease(1.0 - _dist[k] / (width * 0.45))
+				high[k] += height * wave * calm * _ease(1.0 - _dist[k] / width)
+				tone[k] += 0.22 * _ease(1.0 - _dist[k] / (width * 0.45))
 			_forget(touched)
 
 	## The terraced hill: level strips and short steep faces along its contours, a dry stone edge at every lip.
@@ -933,12 +966,21 @@ class _Plan:
 		var n := layout.samples()
 		var outer := layout.outer_half()
 		var span := _span(Rect2(TERRACE_AT, Vector2.ZERO).grow(TERRACE_REACH + 12.0))
+		var from := Vector2i(span[0], span[2])
+		var m := (span[1] - from.x) / BROAD + 2
+		var far := PackedFloat32Array()
+		far.resize(m * ((span[3] - from.y) / BROAD + 2))
+		for j in (span[3] - from.y) / BROAD + 2:
+			for i in m:
+				far[j * m + i] = _terrace_dist(from.x + i * BROAD - outer, from.y + j * BROAD - outer)
 		for j in range(span[2], span[3] + 1):
-			var z := j - outer
+			var under := (j - from.y) / BROAD * m
+			var fz := float((j - from.y) % BROAD) / BROAD
 			for i in range(span[0], span[1] + 1):
-				var x := i - outer
 				var k := j * n + i
-				var d := _terrace_dist(x, z)
+				var c := under + (i - from.x) / BROAD
+				var fx := float((i - from.x) % BROAD) / BROAD
+				var d := lerpf(lerpf(far[c], far[c + 1], fx), lerpf(far[c + m], far[c + m + 1], fx), fz)
 				if d >= TERRACE_REACH:
 					continue
 				var h := _terrace_rise(d) / TERRACE_STEP
