@@ -75,7 +75,7 @@ func _court(root: Node3D) -> void:
 	var worn := node.get_surface_override_material(0) as ShaderMaterial
 	if worn:
 		worn = worn.duplicate() as ShaderMaterial
-		worn.set_shader_parameter("moss", 0.08)
+		worn.set_shader_parameter("moss", 0.2)
 		worn.set_shader_parameter("detail", 0.75)
 		worn.set_shader_parameter("normal_strength", 0.6)
 		worn.set_shader_parameter("tint", Color(1.04, 1.0, 0.92))
@@ -158,40 +158,67 @@ func _woods() -> void:
 			_patch(at, wide, wide * _rng.randf_range(0.55, 1.0), _rng.randf() * TAU, MOSS if moss else LEAVES)
 
 
-## A flag with these corners (ring-wise, seen from above): a thin slab, one or another corner sunk, a groove cut round
-## inside its edge. It is of the stone of the towers (RelicMaterials), which lays the moss on it itself.
+## A flag with these corners (ring-wise, seen from above): a thick slab of the stone of the towers (RelicMaterials), its
+## edges chipped and worn round. Some lie broken in two, some have sunk on one side; moss fills the joints.
 func _slab(corners: PackedVector2Array) -> void:
+	if corners.size() == 4 and _rng.randf() < 0.3:
+		# Broken across, from one long side to the other.
+		var near := corners[0].lerp(corners[1], _rng.randf_range(0.3, 0.7))
+		var far := corners[3].lerp(corners[2], _rng.randf_range(0.3, 0.7))
+		var apart := (corners[1] - corners[0]).normalized() * 0.07
+		_flag(PackedVector2Array([corners[0], near - apart, far - apart, corners[3]]))
+		_flag(PackedVector2Array([near + apart, corners[1], corners[2], far + apart]))
+	else:
+		_flag(corners)
+	for k in corners.size():
+		if _rng.randf() < 0.45:
+			continue
+		var a := corners[k]
+		var b := corners[(k + 1) % corners.size()]
+		_patch(a.lerp(b, _rng.randf_range(0.3, 0.7)), _rng.randf_range(0.3, 0.75), _rng.randf_range(0.18, 0.32),
+			(b - a).angle(), MOSS)
+
+
+func _flag(corners: PackedVector2Array) -> void:
 	var middle := Vector2.ZERO
 	for corner: Vector2 in corners:
 		middle += corner / corners.size()
 	if _layout.is_water(middle.x, middle.y, 0.1):
 		return
-	var tone := _rng.randf_range(0.6, 0.8)
-	var heights := PackedFloat32Array()
-	var centre := 0.0
-	for corner: Vector2 in corners:
-		heights.append(_layout.terrain_at(corner.x, corner.y) + _rng.randf_range(0.025, 0.085))
-		centre += heights[heights.size() - 1] / corners.size()
-	centre = maxf(centre, _layout.terrain_at(middle.x, middle.y) + 0.035)
-	# Rings from the edge inwards: the edge, both lips of the groove; each with its share of the way to the middle.
-	var rings: Array = [[0.0, tone * 0.82], [0.16, tone], [0.2, tone * 0.62], [0.25, tone]]
+	var tone := _rng.randf_range(0.58, 0.82)
+	# The outline: every corner knocked off, every side nibbled.
+	var rim := PackedVector2Array()
 	var n := corners.size()
-	var at := func(k: int, inward: float) -> Vector3:
-		var flat := corners[k % n].lerp(middle, inward)
-		return Vector3(flat.x, lerpf(heights[k % n], centre, inward), flat.y)
-	for r in rings.size() - 1:
-		var from: float = rings[r][0]
-		var to: float = rings[r + 1][0]
-		var shade: float = rings[r + 1][1]
-		for k in n:
-			_quad(at.call(k, from), at.call(k + 1, from), at.call(k + 1, to), at.call(k, to), Vector3.UP, shade)
 	for k in n:
-		_quad(at.call(k, 0.25), at.call(k + 1, 0.25), Vector3(middle.x, centre, middle.y),
-			Vector3(middle.x, centre, middle.y), Vector3.UP, tone)
-		var a: Vector3 = at.call(k, 0.0)
-		var b: Vector3 = at.call(k + 1, 0.0)
-		var out := ((corners[k] + corners[(k + 1) % n]) * 0.5 - middle).normalized()
-		_quad(a, b, b + Vector3.DOWN * 0.14, a + Vector3.DOWN * 0.14, Vector3(out.x, 0.2, out.y).normalized(), tone * 0.7)
+		var a := corners[k]
+		var b := corners[(k + 1) % n]
+		var long := a.distance_to(b)
+		var chip := minf(_rng.randf_range(0.08, 0.3) / maxf(long, 0.1), 0.3)
+		for t: float in [chip, _rng.randf_range(0.34, 0.45), _rng.randf_range(0.55, 0.68), 1.0 - chip]:
+			var p := a.lerp(b, t)
+			rim.append(p + (middle - p).normalized() * _rng.randf_range(0.0, 0.11))
+	# It lies as it settled: nearly flat, or with one side gone down into the earth.
+	var sunk := _rng.randf() < 0.18
+	var tilt := Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(0.04, 0.07) if sunk
+		else _rng.randf_range(0.0, 0.014))
+	var high := _layout.terrain_at(middle.x, middle.y) + (0.05 if sunk else _rng.randf_range(0.09, 0.15))
+	var top := func(p: Vector2, drop: float) -> Vector3:
+		return Vector3(p.x, maxf(high + tilt.dot(p - middle), _layout.terrain_at(p.x, p.y) - 0.04) - drop, p.y)
+	var heart: Vector3 = top.call(middle, -0.008)
+	var m := rim.size()
+	for k in m:
+		var a := rim[k]
+		var b := rim[(k + 1) % m]
+		var in_a := a.move_toward(middle, 0.13)
+		var in_b := b.move_toward(middle, 0.13)
+		var out := ((a + b) * 0.5 - middle).normalized()
+		var edge_a: Vector3 = top.call(a, 0.05)
+		var edge_b: Vector3 = top.call(b, 0.05)
+		_quad(edge_a, edge_b, top.call(in_b, 0.0), top.call(in_a, 0.0), Vector3(out.x * 0.6, 1.0, out.y * 0.6).normalized(),
+			tone * 0.9)
+		_quad(top.call(in_a, 0.0), top.call(in_b, 0.0), heart, heart, Vector3.UP, tone)
+		_quad(edge_a, edge_b, Vector3(b.x, _layout.terrain_at(b.x, b.y) - 0.08, b.y),
+			Vector3(a.x, _layout.terrain_at(a.x, a.y) - 0.08, a.y), Vector3(out.x, 0.15, out.y).normalized(), tone * 0.55)
 
 
 ## A flat quad of the flags, wound to be seen from where `normal` points.
