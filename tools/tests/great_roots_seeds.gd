@@ -1,5 +1,6 @@
 extends Node
-## The Great Roots on many seeds, what one seed does not show: the roots are drawn where they are solid, no wood is left
+## The Great Roots on many seeds, what one seed does not show: the roots are drawn where they are solid, the models of
+## the pieces are in the grid enemies walk by, no wood is left
 ## in the air of the mother root's hollow, the ways stay wide, nothing traps a hero who jumps down into it, nothing of
 ## the pieces hangs over the ground, the giants stand once and each side of the landing has something of its own.
 ## Exits with code 1 if a check fails.
@@ -13,16 +14,23 @@ const RootsView := preload("res://mods/core/roots_view.gd")
 
 const TIME_LIMIT := 900.0
 const ID := "great_roots"
-const SEEDS := [1, 2, 5, 13, 21, 24, 42, 700, 1000, 20261229]
+const SEEDS := [1, 2, 5, 13, 21, 24, 42, 124, 700, 1000, 20261229]
 ## Places (12 m squares) where a root is drawn more than a metre from anything solid. Thin ends of sticks, the edges of
 ## arches and knots at the feet of trunks leave up to ten on a seed of 48; skin that stands off the solid wood gives 25
 ## and more.
 const LOOSE_PLACES := 12
+## Square metres of a model at walking height that the grid of a seed may not know of (players hit them, enemies walk
+## through). Thin ribs and stems between the cells of the grid leave up to about 80; the planet had 333 before its new
+## pieces and over 1000 with them unboxed.
+const UNKNOWN_LIMIT := 150.0
+## Of 600 chest points of a seed, how many may stand within 0.35 m of such wood.
+const CHESTS_IN_WOOD := 5
 ## The narrowest a way may be, metres.
 const WAY := 8
 
 var _frames := 0
 var _failed := 0
+var _surfaces := {}  # piece id -> points of its model at walking height
 
 
 func _ready() -> void:
@@ -52,6 +60,7 @@ func _seed(s: int) -> void:
 		level.free()
 		return
 	_wood(level, plan, tag)
+	_models(level, s, tag)
 	_ways(level, plan, tag)
 	_traps(level, tag)
 	_hanging(level, plan, tag)
@@ -99,8 +108,76 @@ func _wood(level: Level, plan: Dictionary, tag: String) -> void:
 	_check(tag + "no wood in the air of the hollow (%d points)" % inside, inside == 0)
 
 
+## The models of the pieces as players hit them against the height grid enemies walk by.
+func _models(level: Level, s: int, tag: String) -> void:
+	PlanetDef.current = Content.planets[ID]
+	var half := level.map_half - 1.0
+	var unknown := {}  # 0.5 m square of a piece -> true
+	var wood := {}  # 1 m square -> the points in it
+	var count := 0
+	for pl: Dictionary in level.layout.placements:
+		if pl.kind != "piece" or not pl.props:
+			continue
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if piece == null or piece.boxes.is_empty():
+			continue
+		var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER),
+			(pl.center as Vector3) + Vector3(0.0, pl.lift, 0.0))
+		for q: Vector3 in _surface(level, piece):
+			var w := place * q
+			if maxf(absf(w.x), absf(w.z)) > half:
+				continue
+			var over := w.y - level.layout.terrain_at(w.x, w.z)
+			if over < 0.5 or over > 1.8 or _solid_near(level, w, 0.75):
+				continue
+			count += 1
+			wood.get_or_add(Vector2i(floori(w.x), floori(w.z)), []).append(w)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = s
+	var in_wood := 0
+	for i in 600:
+		var p := level.chest_point(rng)
+		var hit := false
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for w: Vector3 in wood.get(Vector2i(floori(p.x) + dx, floori(p.z) + dz), []):
+					hit = hit or (w.y > p.y + 0.3 and w.y < p.y + 1.5 and Vector2(w.x - p.x, w.z - p.z).length() < 0.35)
+		if hit:
+			in_wood += 1
+	_check(tag + "the models are in the grid enemies walk by (%d m2 are not)" % roundi(count * 0.25),
+		count * 0.25 <= UNKNOWN_LIMIT)
+	_check(tag + "chests do not stand in wood (%d of 600)" % in_wood, in_wood <= CHESTS_IN_WOOD)
+
+
+## Points of a piece's model between 0.6 and 1.7 m over its ground, the lowest of each 0.5 m square.
+func _surface(level: Level, piece: LevelPieceDef) -> Array:
+	if _surfaces.has(piece.id):
+		return _surfaces[piece.id]
+	var faces := PieceSolid._faces(level._scene_of(piece))
+	var cols := piece.size.x * 10 + 1
+	var seen := {}
+	for f in range(0, faces.size(), 3):
+		var a := faces[f]
+		var b := faces[f + 1]
+		var c := faces[f + 2]
+		var n := maxi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(c), c.distance_to(a))) / 0.25), 1)
+		for i in n + 1:
+			for j in n + 1 - i:
+				var q := a + (b - a) * (float(i) / n) + (c - a) * (float(j) / n)
+				var gi := clampi(roundi(q.x + piece.size.x * 5.0), 0, cols - 1)
+				var gj := clampi(roundi(q.z + piece.size.y * 5.0), 0, piece.size.y * 10)
+				var over := q.y - piece.heights[gj * cols + gi]
+				if over > 0.6 and over < 1.7:
+					var k := Vector2i(floori(q.x * 2.0), floori(q.z * 2.0))
+					if not seen.has(k) or q.y < (seen[k] as Vector3).y:
+						seen[k] = q
+	_surfaces[piece.id] = seen.values()
+	return _surfaces[piece.id]
+
+
+## Ground at least as high as `v` within `far` metres of it.
 func _solid_near(level: Level, v: Vector3, far: float) -> bool:
-	for ring: float in [0.5, far]:
+	for ring: float in [0.0, 0.5, far]:
 		for a in 16:
 			var q := Vector2(v.x, v.z) + Vector2.from_angle(TAU * a / 16.0) * ring
 			if level.height_at(q.x, q.y) >= v.y - 0.4:
