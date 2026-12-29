@@ -1,9 +1,15 @@
 extends RefCounted
-## Client: what the Keeper of the Drowned Harbour (keeper.gd) does to the sea, drawn: water bursting up, the chain of
-## its anchor, the swirl of its maelstrom, its rising out of the sea and its going down in it. Looks only, and nothing
-## here is the danger colour: the telegraphs alone are.
+## Client: what the Keeper of the Drowned Harbour (keeper.gd) does, drawn: water bursting up, the chain of its anchor,
+## its whirlpools, the beam of its lamp and the pilings that stop it, its rising out of the sea and its going down in it.
+## Only what is part of a telegraph is the danger colour: the rest is looks.
 
 const FOAM := Color(0.62, 0.74, 0.82)
+## The warm light of its lamp, the old timber of the pilings.
+const GLOW := Color(1.0, 0.66, 0.26)
+const TIMBER := Color(0.34, 0.26, 0.19)
+## Pieces along the arc of the lamp's lit ground, and how far above the ground it lies.
+const ARC := 6
+const LIT := 0.2
 const IRON := Color(0.14, 0.16, 0.19)
 const MIST := Color(0.5, 0.6, 0.68, 0.3)
 
@@ -165,6 +171,12 @@ static func warm(parent: Node3D, args: Dictionary) -> Node:
 	plane.material_override = _material("swirl")
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(plane)
+	for look: StandardMaterial3D in [KeeperLight.ground(), KeeperLight.shaft()]:
+		var lit := MeshInstance3D.new()
+		lit.mesh = BoxMesh.new()
+		lit.material_override = look
+		lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(lit)
 	_drops(root, Vector3.ZERO, 1.0, 1.0)
 	return root
 
@@ -235,26 +247,37 @@ static func surge(world: World, telegraph: Dictionary) -> void:
 	Fx.shockwave(world.fx_root(), _surface(world, at), radius, EffectLoad.shine([at]))
 
 
-static func maelstrom_break(world: World, telegraph: Dictionary) -> void:
-	var at: Vector3 = telegraph.points[0]
+## The anchor lands: the sea thrown up where it bites, and along the way the chain ran.
+static func anchored(world: World, telegraph: Dictionary) -> void:
 	var size: float = telegraph.size
-	spout(world, at, 6.0 * size, 11.0 * size)
-	_ring(world, at, 5.5 * size, 7, 5.0 * size)
-
-
-## The anchor's chain down its lanes, drawn tight and let go.
-static func dragged(world: World, telegraph: Dictionary) -> void:
 	var from: Vector3 = telegraph.points[0]
+	var end := _lane_end(world, telegraph)
+	spout(world, end, 2.6 * size, 4.0 * size)
+	for k in 4:
+		var p := from.lerp(end, (k + 1.5) / 6.0)
+		p.y = world.level.height_at(p.x, p.z)
+		spout(world, p, 0.8 * size, 1.4 * size)
+
+
+## It comes home: the chain is snatched back, throwing up the water as it runs.
+static func hauled(world: World, telegraph: Dictionary) -> void:
 	var size: float = telegraph.size
-	for angle: float in telegraph.values.get("angles", []):
-		var ahead := Basis(Vector3.UP, float(telegraph.yaw)) * Vector3(sin(angle), 0.0, -cos(angle))
-		var end := from + ahead * float(telegraph.values.length)
-		end.y = world.level.height_at(end.x, end.z)
-		_chain(world, _surface(world, from) + Vector3(0.0, 2.2, 0.0) * size, _surface(world, end) + Vector3(0.0, 0.3, 0.0), size)
-		for k in 5:
-			var p := from.lerp(end, (k + 1.0) / 5.5)
-			p.y = world.level.height_at(p.x, p.z)
-			spout(world, p, 0.9 * size, 1.8 * size)
+	var from: Vector3 = telegraph.points[0]
+	var end := _lane_end(world, telegraph)
+	_chain(world, _surface(world, from) + Vector3(0.0, 2.2, 0.0) * size, _surface(world, end) + Vector3(0.0, 0.3, 0.0), size)
+	spout(world, end, 3.0 * size, 5.0 * size)
+	for k in 5:
+		var p := from.lerp(end, (k + 1.0) / 5.5)
+		p.y = world.level.height_at(p.x, p.z)
+		spout(world, p, 1.1 * size, 2.4 * size, (from - end).normalized() * 0.5)
+
+
+## The end of the anchor's lane, on the ground.
+static func _lane_end(world: World, telegraph: Dictionary) -> Vector3:
+	var from: Vector3 = telegraph.points[0]
+	var end := from + Basis(Vector3.UP, float(telegraph.yaw)) * Vector3(0.0, 0.0, -float(telegraph.values.throw))
+	end.y = world.level.height_at(end.x, end.z)
+	return end
 
 
 static func _chain(world: World, from: Vector3, to: Vector3, size: float) -> void:
@@ -282,10 +305,37 @@ static func _chain(world: World, from: Vector3, to: Vector3, size: float) -> voi
 	tween.chain().tween_callback(chain.queue_free)
 
 
-## AttackShapeDef.draw of the maelstrom: the water turning, wider than the blow, as far as it carries.
+## AttackShapeDef.draw of the haul: the chain pulled taut from the Keeper to the anchor, shaking harder as it heaves.
+static func taut(telegraph: Dictionary, node: Node3D) -> void:
+	var view := node.get_parent() as BossView
+	if view == null or view.world == null:
+		return
+	var size: float = telegraph.size
+	var from: Vector3 = telegraph.points[0]
+	var a := _surface(view.world, from) + Vector3(0.0, 2.4, 0.0) * size
+	var b := _surface(view.world, _lane_end(view.world, telegraph)) + Vector3(0.0, 0.6, 0.0) * size
+	var chain := Node3D.new()
+	node.add_child(chain)
+	var way := b - a
+	var count := int(way.length() / (0.42 * size))
+	var basis := Basis.looking_at(way.normalized(), Vector3.UP)
+	for i in count:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _link_mesh()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chain.add_child(mi)
+		var k := (i + 0.5) / count
+		mi.position = a + way * k
+		mi.basis = (basis * Basis(Vector3.FORWARD, PI * 0.5 * (i % 2)) * Basis(Vector3.RIGHT, PI * 0.5)) \
+			.scaled_local(Vector3.ONE * size)
+	var tween := chain.create_tween().set_loops()
+	for shake: float in [0.14, -0.14]:
+		tween.tween_property(chain, "position:y", shake, 0.05)
+
+
+## AttackShapeDef.draw of a whirlpool: the water turning as far as the pool bites.
 static func swirl(telegraph: Dictionary, node: Node3D) -> void:
-	var current: Array = telegraph.get("current", [])
-	var reach := float(current[1]) if not current.is_empty() else float(telegraph.radius) * 2.0
+	var reach := float(telegraph.values.radius) * 1.5
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(reach, reach) * 2.0
 	var mi := MeshInstance3D.new()
@@ -293,7 +343,184 @@ static func swirl(telegraph: Dictionary, node: Node3D) -> void:
 	mi.material_override = _material("swirl")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(mi)
-	mi.position = (telegraph.points[0] as Vector3) + Vector3(0.0, 0.09, 0.0)
+	mi.position = (telegraph.points[0] as Vector3) + Vector3(0.0, 0.12, 0.0)
+
+
+## The beam of the lamp: the ground it lights in the danger colour, with a warm shaft down to it from the lamp. It lies
+## where the blow will begin until the windup is over, with marks of which way it will turn, then turns.
+class Searchlight extends Node3D:
+	var view: BossView
+	var data: Dictionary
+	var time := 0.0
+	var _ground: MeshInstance3D
+	var _shaft: MeshInstance3D
+	var _marks: Node3D
+
+	func setup(p_view: BossView, telegraph: Dictionary) -> void:
+		view = p_view
+		data = telegraph
+		# A joiner hears what is left of it (EnemyAttacks.telegraphs).
+		if float(data.windup) <= 0.0:
+			time = maxf(float(data.values.time) - float(data.get("active", data.values.time)), 0.0)
+		_ground = MeshInstance3D.new()
+		_ground.material_override = KeeperLight.ground()
+		_shaft = MeshInstance3D.new()
+		_shaft.material_override = KeeperLight.shaft()
+		for mi: MeshInstance3D in [_ground, _shaft]:
+			mi.mesh = ImmediateMesh.new()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+		_marks = Node3D.new()
+		add_child(_marks)
+		var from: Vector3 = data.points[0]
+		for k in 3:
+			var yaw := float(data.yaw) + float(data.values.half) * (2.2 + 1.6 * k)
+			var mark := MeshInstance3D.new()
+			var tip := PrismMesh.new()
+			tip.size = Vector3(1.6, 1.8, 0.1)
+			mark.mesh = tip
+			mark.material_override = KeeperLight.mark()
+			mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var away := (float(data.values.dark) + float(data.values.light)) * 0.4
+			mark.position = from + Vector3(-sin(yaw), 0.0, -cos(yaw)) * away + Vector3(0.0, LIT, 0.0)
+			# Flat on the ground, pointing the way the beam will turn.
+			mark.basis = Basis(Vector3.UP, yaw + PI * 0.5) * Basis(Vector3.RIGHT, -PI * 0.5)
+			_marks.add_child(mark)
+		draw_at(time)
+
+	func _process(delta: float) -> void:
+		if view and view.world and not view.world.paused:
+			time += delta
+			draw_at(time)
+
+	## Where the beam is this many seconds after the telegraph appeared.
+	func draw_at(seconds: float) -> void:
+		var burning := seconds - float(data.windup)
+		var from: Vector3 = data.points[0]
+		var yaw := float(data.yaw) + float(data.values.spin) * maxf(burning, 0.0)
+		var half := float(data.values.half) * (1.0 if burning >= 0.0 else clampf(seconds / float(data.windup), 0.15, 1.0))
+		var near := float(data.values.dark)
+		var far := float(data.values.light)
+		var lamp := from + Vector3(0.0, float(data.values.lamp), 0.0)
+		# Where a piling stands in it, it ends there.
+		for box: Array in data.get("cover", []):
+			far = minf(far, EnemyAttacks.beam_reach([box], from, Vector2(-sin(yaw), -cos(yaw)), far, (box[0] as Vector3).y))
+		far = maxf(far, near)
+		var ground := _ground.mesh as ImmediateMesh
+		var shaft := _shaft.mesh as ImmediateMesh
+		ground.clear_surfaces()
+		shaft.clear_surfaces()
+		ground.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		var at := func(k: int, away: float) -> Vector3:
+			var a := yaw - half + 2.0 * half * k / ARC
+			return from + Vector3(-sin(a), 0.0, -cos(a)) * away + Vector3(0.0, LIT, 0.0)
+		for k in ARC:
+			for v: Vector3 in [at.call(k, near), at.call(k, far), at.call(k + 1, far),
+					at.call(k, near), at.call(k + 1, far), at.call(k + 1, near)]:
+				ground.surface_add_vertex(v)
+		ground.surface_end()
+		_marks.visible = burning < 0.0
+		_shaft.visible = burning >= 0.0
+		if burning < 0.0:
+			return
+		shaft.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		var left: Vector3 = at.call(0, far)
+		var right: Vector3 = at.call(ARC, far)
+		var low_left: Vector3 = at.call(0, near)
+		var low_right: Vector3 = at.call(ARC, near)
+		for v: Vector3 in [lamp, left, right, lamp, low_left, left, lamp, right, low_right, lamp, low_right, low_left]:
+			shaft.surface_add_vertex(v)
+		shaft.surface_end()
+
+
+## What the beam is made of (a class within a class has no hand on the statics of this file).
+class KeeperLight:
+	static var _made: Dictionary = {}
+
+	static func ground() -> StandardMaterial3D:
+		return _one("ground", Palette.DANGER, 0.32, false)
+
+	static func mark() -> StandardMaterial3D:
+		return _one("mark", Palette.DANGER, 0.7, false)
+
+	static func shaft() -> StandardMaterial3D:
+		return _one("shaft", GLOW, 0.14, true)
+
+	static func _one(id: String, color: Color, alpha: float, add: bool) -> StandardMaterial3D:
+		if not _made.has(id):
+			var m := StandardMaterial3D.new()
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if add else BaseMaterial3D.BLEND_MODE_MIX
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(color, alpha)
+			_made[id] = m
+		return _made[id]
+
+
+## AttackShapeDef.draw of the lamp's beam.
+static func searchlight(telegraph: Dictionary, node: Node3D) -> void:
+	var view := node.get_parent() as BossView
+	if view == null:
+		return
+	var light := Searchlight.new()
+	light.name = "Searchlight"
+	node.add_child(light)
+	light.setup(view, telegraph)
+
+
+## Hook "solid.draw": a piling torn out of the harbour's bed, three old timbers lashed with iron, coming up.
+static func draw_piling(ctx: Dictionary) -> void:
+	var solid: Dictionary = ctx.solid
+	if (solid.data as Dictionary).get("keeper", "") != "piling":
+		return
+	ctx.cancel = true
+	var size: Vector3 = solid.size
+	var bundle := Node3D.new()
+	(ctx.node as Node3D).add_child(bundle)
+	var wood := Palette.solid(TIMBER)
+	var iron := Palette.solid(IRON)
+	var barnacle := Palette.solid(Color(0.55, 0.56, 0.52))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(solid.id)
+	for spot: Vector2 in [Vector2(-0.24, -0.2), Vector2(0.25, -0.15), Vector2(0.0, 0.25)]:
+		var log := CylinderMesh.new()
+		var tall := size.y * rng.randf_range(0.86, 1.08)
+		log.height = tall
+		log.bottom_radius = size.x * 0.27
+		log.top_radius = size.x * 0.2
+		log.radial_segments = 6
+		var mi := MeshInstance3D.new()
+		mi.mesh = log
+		mi.material_override = wood
+		mi.position = Vector3(spot.x * size.x, -size.y * 0.5 + tall * 0.5, spot.y * size.z)
+		mi.rotation = Vector3(rng.randf_range(-0.05, 0.05), rng.randf() * TAU, rng.randf_range(-0.05, 0.05))
+		bundle.add_child(mi)
+	for height: float in [-0.12, 0.26]:
+		var band := CylinderMesh.new()
+		band.height = 0.22
+		band.top_radius = size.x * 0.5
+		band.bottom_radius = size.x * 0.52
+		band.radial_segments = 6
+		var mi := MeshInstance3D.new()
+		mi.mesh = band
+		mi.material_override = iron
+		mi.position.y = size.y * height
+		bundle.add_child(mi)
+	for i in 9:
+		var knob := SphereMesh.new()
+		knob.radius = rng.randf_range(0.12, 0.24)
+		knob.height = knob.radius * 1.4
+		knob.radial_segments = 5
+		knob.rings = 3
+		var mi := MeshInstance3D.new()
+		mi.mesh = knob
+		mi.material_override = barnacle
+		var a := rng.randf() * TAU
+		mi.position = Vector3(cos(a) * size.x * 0.46, rng.randf_range(-0.45, 0.1) * size.y, sin(a) * size.z * 0.46)
+		bundle.add_child(mi)
+	bundle.position.y = -size.y
+	bundle.create_tween().tween_property(bundle, "position:y", 0.0, 0.7).set_ease(Tween.EASE_OUT)
 
 
 ## EnemyDef.death_view: the sea closes over it, in bursts, as its own death clip lets it down.
