@@ -61,7 +61,7 @@ func take(ctx: Dictionary) -> void:
 	_draw_veins(veins, level.layout, plan)
 	veins.commit(root, _vein, false)
 	_draw_shafts(root, level.layout, plan)
-	_light_hollow(root, plan)
+	_light_hollow(root, level.layout, plan)
 	RootsFloor.draw(root, level.layout, plan)
 	_draw_runners(root, level.layout, plan)
 
@@ -241,7 +241,7 @@ func _draw_runners(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary
 
 
 ## Under the living wood no sky reaches: a cold light of the ancients' work, or nothing in the hollow could be seen.
-func _light_hollow(root: Node3D, plan: Dictionary) -> void:
+func _light_hollow(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	var at: Vector2 = (plan.door as Vector2) - (plan.facing as Vector2) * 7.5
 	var light := OmniLight3D.new()
 	light.light_color = Color(0.45, 0.75, 1.0)
@@ -258,25 +258,43 @@ func _light_hollow(root: Node3D, plan: Dictionary) -> void:
 	root.add_child(deep)
 	var sap := StandardMaterial3D.new()
 	sap.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sap.albedo_color = Color(0.42, 0.72, 0.86)
+	sap.albedo_color = Color(0.3, 0.56, 0.7)
 	var facing: Vector2 = plan.facing
 	var side := facing.orthogonal()
 	var into := _Skins.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(plan.seed) ^ 0x534150
 	var low := func(_at: Vector3) -> float: return -100.0
+	var floor_h := float(plan.heart_floor)
 	for s: float in [-1.0, 1.0]:
+		# A point of a vein, on the face of the wall, which leans and steps with the ground: at one width all the way it
+		# would be mostly buried, and its ends would show as pale slivers.
+		var on_wall := func(mid: Vector2, y: float) -> Vector3:
+			var u := 2.0
+			while u < RootsPlan.HOLLOW_HALF + 1.5:
+				var next := mid + side * s * (u + 0.05)
+				if layout.terrain_at(next.x, next.y) >= maxf(y, floor_h + 0.3):
+					break
+				u += 0.05
+			var on := mid + side * s * u
+			return Vector3(on.x, y, on.y)
 		for n in 5:
-			var from: Vector2 = (plan.door as Vector2) - facing * (1.5 + n * 2.2) + side * s * (RootsPlan.HOLLOW_HALF - 0.12)
-			var spine := PackedVector3Array()
-			var radii := PackedFloat32Array()
+			var from: Vector2 = (plan.door as Vector2) - facing * (1.5 + n * 2.2)
 			var tall := rng.randf_range(2.6, 5.6)
-			for i in 8:
-				var t := i / 7.0
-				var sway := facing * sin(t * 4.0 + n) * 0.5
-				spine.append(Vector3(from.x + sway.x, float(plan.heart_floor) - 0.2 + tall * t, from.y + sway.y))
-				radii.append(lerpf(0.09, 0.02, t))
-			_tube(into, spine, radii, 5, n * 7 + int(s), 0.0, low, 0.0)
+			# The vein, and a fork off its middle.
+			for fork: int in [0, 1]:
+				var spine := PackedVector3Array()
+				var radii := PackedFloat32Array()
+				var steps := 14 if fork == 0 else 7
+				for i in steps + 1:
+					var t := float(i) / steps
+					var high := t if fork == 0 else 0.43 + t * 0.34
+					var along := sin(high * 4.0 + n) * 0.5 + sin(high * 17.0 + n * 2.0) * 0.14
+					if fork == 1:
+						along += t * (0.8 if n % 2 == 0 else -0.8)
+					spine.append(on_wall.call(from + facing * along, floor_h - 0.2 + tall * high))
+					radii.append(lerpf(0.05, 0.012, t) if fork == 0 else lerpf(0.028, 0.008, t))
+				_tube(into, spine, radii, 5, n * 7 + int(s) + fork * 101, 0.0, low, 0.0)
 	into.commit(root, sap, false)
 
 
