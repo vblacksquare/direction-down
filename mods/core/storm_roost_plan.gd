@@ -40,6 +40,9 @@ const STEP := 0.7
 ## The noise that bends the borders and roughens the rock is read this far apart, metres, and blended in between.
 const BEND_GRID := 4
 const ROUGH_GRID := 2
+## The squares the ground is first looked over in, metres, and the furthest the bent borders reach past the world.
+const FLAT := 8.0
+const OVER := 16.0
 ## What stands on the shelves: tag of the piece -> how many inside the map and how many beyond its border. In the
 ## order they are placed: what needs the most room first.
 const FURNITURE := {
@@ -80,6 +83,8 @@ const SINK_OVER := 52.0
 const REPAIRS := 16
 ## A trapped patch of fewer points of the grid than this is left alone: a cleft between two rocks.
 const CLEFT := 3
+## Fewer samples than this filled in one look, and there is no need of another.
+const HANDFUL := 8
 
 ## The chasm north of the landing: [a point of its middle line, its half width there]. It bends west or east by the
 ## seed, clear of the boss's site, and runs on past the border.
@@ -135,6 +140,8 @@ class _Plan:
 	## Per sample: the ground of the shelves, gullies and ramps, and the swell of the rock on top of it.
 	var raw := PackedFloat32Array()
 	var rough := PackedFloat32Array()
+	## Per sample: 0 inside the chasm, 1 outside it.
+	var chasm := PackedFloat32Array()
 
 	## Where pieces stand: [middle, half the footprint].
 	var taken: Array = []
@@ -160,10 +167,10 @@ class _Plan:
 		_lay_land(pieces)
 		_finish(Rect2i(0, 0, layout.samples(), layout.samples()))
 		_repair()
-		# A way filled can leave a smaller cleft beside it: a second and a third look.
+		# A way filled can leave a smaller cleft beside it: further looks, while there is more than a handful to find.
 		for turn in 6:
 			_fill_slots()
-			if _fill_clefts() == 0:
+			if _fill_clefts() < HANDFUL:
 				break
 		var low := 0.0
 		var high := 0.0
@@ -405,36 +412,76 @@ class _Plan:
 		var bend_x := _noise_grid(BEND_GRID, BEND_LENGTH, seed_value + 11)
 		var bend_z := _noise_grid(BEND_GRID, BEND_LENGTH, seed_value + 29)
 		var swell := _noise_grid(ROUGH_GRID, 13.0, seed_value + 41)
+		var flats := _flats()
+		var flat_side := int(sqrt(flats.size()))
 		var bend_side := (n - 1) / BEND_GRID + 2
 		var rough_side := (n - 1) / ROUGH_GRID + 2
 		var rows: Array = []
 		var rough_rows: Array = []
+		var open_rows: Array = []
 		rows.resize(n)
 		rough_rows.resize(n)
+		open_rows.resize(n)
 		LevelTerrain.each(n, func(j: int) -> void:
 			var row := PackedFloat32Array()
 			var rock := PackedFloat32Array()
+			var openness := PackedFloat32Array()
 			row.resize(n)
 			rock.resize(n)
+			openness.resize(n)
 			var z := -half + j
 			for i in n:
 				var x := -half + i
 				var bx := _between(bend_x, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
 				var bz := _between(bend_z, bend_side, float(i) / BEND_GRID, float(j) / BEND_GRID) * BEND * 2.6
-				var shelf := _rock(Vector2(x + bx, z + bz))
+				var cell_i := int((x + bx + half + OVER) / FLAT)
+				var cell_j := int((z + bz + half + OVER) / FLAT)
+				var shelf := flats[cell_j * flat_side + cell_i]
+				if is_nan(shelf):
+					shelf = _rock(Vector2(x + bx, z + bz))
 				# No lobe of a higher shelf stands between the landing and what is seen from it, but to the west.
 				var away := sqrt(x * x + z * z)
 				if away < CLEAR_VIEW and x > -22.0:
 					shelf = lerpf(minf(shelf, HEIGHTS[0]), shelf, maxf(LevelNoise.smooth(CLEAR_VIEW - 4.0, CLEAR_VIEW, away),
 						1.0 - LevelNoise.smooth(-22.0, -18.0, x)))
-				row[i] = lerpf(FLOOR, shelf, _chasm(x, z))
+				openness[i] = _chasm(x, z) if z <= -18.0 else 1.0
+				row[i] = lerpf(FLOOR, shelf, openness[i])
 				rock[i] = _between(swell, rough_side, float(i) / ROUGH_GRID, float(j) / ROUGH_GRID) * 0.7
 			rows[j] = row
 			rough_rows[j] = rock
+			open_rows[j] = openness
 		, true)
 		for j in n:
 			raw.append_array(rows[j])
 			rough.append_array(rough_rows[j])
+			chasm.append_array(open_rows[j])
+
+	## For squares of FLAT metres: the height where the whole square lies far from every border of its shelf, so that
+	## nothing has to be worked out there metre by metre; NAN elsewhere.
+	func _flats() -> PackedFloat32Array:
+		var half := layout.outer_half() + OVER
+		var side := ceili(half * 2.0 / FLAT) + 1
+		var out := PackedFloat32Array()
+		out.resize(side * side)
+		out.fill(NAN)
+		var need := maxf(CLIFF * 0.5, GULLY_HALF + CLIFF) + FLAT * 0.71
+		for j in side:
+			for i in side:
+				var p := Vector2(i + 0.5, j + 0.5) * FLAT - Vector2(half, half)
+				var ci := clampi(floori((p.x - origin) / REGION), 0, cells - 1)
+				var cj := clampi(floori((p.y - origin) / REGION), 0, cells - 1)
+				var near: Array[int] = []
+				var k1 := -1
+				for dj in range(maxi(cj - 1, 0), mini(cj + 2, cells)):
+					for di in range(maxi(ci - 1, 0), mini(ci + 2, cells)):
+						near.append(dj * cells + di)
+						if k1 < 0 or p.distance_squared_to(sites[near[-1]]) < p.distance_squared_to(sites[k1]):
+							k1 = near[-1]
+				var own := p.distance_squared_to(sites[k1])
+				if near.all(func(k: int) -> bool:
+						return k == k1 or p.distance_squared_to(sites[k]) - own >= need * 2.0 * sites[k1].distance_to(sites[k])):
+					out[j * side + i] = heights[k1]
+		return out
 
 	func _between(grid: PackedFloat32Array, side: int, x: float, z: float) -> float:
 		var i := int(x)
@@ -485,9 +532,29 @@ class _Plan:
 			var row := PackedFloat32Array()
 			row.resize(area.size.x)
 			var z := -half + j
+			# Where along this row the landing, the boss's site or a pad shapes the ground.
+			var spans := PackedVector2Array()
+			if absf(z) < HOME_RADIUS + 14.0:
+				var wide := sqrt((HOME_RADIUS + 14.0) * (HOME_RADIUS + 14.0) - z * z)
+				spans.append(Vector2(-wide, wide))
+			if z > site.position.y - 16.0 and z < site.end.y + 16.0:
+				spans.append(Vector2(site.position.x - 16.0, site.end.x + 16.0))
+			for pad: Array in PADS:
+				var rect: Rect2 = pad[0]
+				if z > rect.position.y - float(pad[2]) and z < rect.end.y + float(pad[2]):
+					spans.append(Vector2(rect.position.x - float(pad[2]), rect.end.x + float(pad[2])))
+			var inland := absf(z) <= layout.map_half()
 			for c in area.size.x:
 				var i := area.position.x + c
 				var x := -half + i
+				if inland and absf(x) <= layout.map_half():
+					var shaped := false
+					for span in spans:
+						shaped = shaped or (x > span.x and x < span.y)
+					# Open shelf: the rock and its swell and nothing else.
+					if not shaped:
+						row[c] = raw[j * n + i] + rough[j * n + i]
+						continue
 				var past := maxf(absf(x), absf(z)) - layout.map_half()
 				var h := raw[j * n + i]
 				if past > 0.0:
@@ -519,7 +586,7 @@ class _Plan:
 						h = lerpf(pad[1], h, w)
 						flat = minf(flat, w)
 				# The chasm cuts through all of that.
-				var open := _chasm(x, z)
+				var open := chasm[j * n + i]
 				if open < 1.0:
 					h = lerpf(raw[j * n + i], h, open)
 				h += rough[j * n + i] * flat

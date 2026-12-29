@@ -16,6 +16,8 @@ const STEP := 0.4
 ## The skin covers the cliffs inside the border and this far past it, in meshes this wide, metres.
 const PAST := 24.0
 const CHUNK := 96.0
+## The most points of a line one thread skins at a go.
+const STRETCH := 24
 ## The furthest the rock stands out of the ground at its foot and higher up, metres.
 const NEAR_FOOT := 0.55
 const OVERHEAD := 1.5
@@ -80,16 +82,18 @@ class _Skin:
 		LevelTerrain.each(LEVELS.size(), func(level: int) -> void:
 			traced[level] = _lines(LEVELS[level])
 		, true)
+		# Lines are skinned a stretch at a time, so that one long line does not keep one thread while the rest wait.
 		var work: Array = []
 		for level in LEVELS.size():
 			for line: PackedVector2Array in traced[level]:
-				work.append([line, level])
+				for from in range(0, line.size() - 1, STRETCH):
+					work.append([line, level, from])
 		var skins: Array = []
 		skins.resize(work.size())
 		LevelTerrain.each(work.size(), func(k: int) -> void:
 			var skin := _Line.new()
 			skin.rng.seed = 0x536B696E + k
-			_skin(work[k][0], work[k][1], skin)
+			_skin(work[k][0], work[k][1], work[k][2], skin)
 			skins[k] = skin.chunks
 		, true)
 		return _meshes(skins)
@@ -178,22 +182,40 @@ class _Skin:
 			out[k] = line[k - 1] * 0.25 + line[k] * 0.5 + line[k + 1] * 0.25
 		return out
 
-	## The skin of one line: for every point of it a profile of the face, then quads between neighbours.
-	func _skin(line: PackedVector2Array, level: int, skin: _Line) -> void:
-		var run: Array = []
-		for k in line.size():
-			var p := line[k]
-			var along := (line[mini(k + 1, line.size() - 1)] - line[maxi(k - 1, 0)]).normalized()
-			var out := Vector2(-along.y, along.x)
-			if _height(p + out * 2.0) > _height(p - out * 2.0):
-				out = -out
-			var profile := _profile(p, out, level)
+	## The skin of one stretch of a line: for every point of it a profile of the face, then quads between neighbours.
+	## Where the face stops the skin goes into the ground: a point is such an end if either neighbour has no face.
+	func _skin(line: PackedVector2Array, level: int, from: int, skin: _Line) -> void:
+		var to := mini(from + STRETCH, line.size() - 1)
+		# The stretch and one point more on either side, to know its ends.
+		var profiles: Array[Dictionary] = []
+		for k in range(from - 1, to + 2):
+			profiles.append(_face_at(line, level, k))
+		var before := PackedVector3Array()
+		for k in range(from, to + 1):
+			var at := k - from + 1
+			var profile := profiles[at]
 			if profile.is_empty():
-				_strip(run, skin)
-				run = []
-			else:
-				run.append(profile)
-		_strip(run, skin)
+				before = PackedVector3Array()
+				continue
+			var ends := 1.0 if profiles[at - 1].is_empty() or profiles[at + 1].is_empty() else 0.0
+			var verts := _points(profile, ends)
+			if not before.is_empty():
+				_wall(before, verts, profiles[at - 1], profile, skin)
+				_hang(before[2], verts[2], profile, skin)
+				if k % 2 == 0:
+					_rubble(profile, skin)
+			before = verts
+
+	## The profile at a point of a line; empty past either end of it and where there is no face.
+	func _face_at(line: PackedVector2Array, level: int, k: int) -> Dictionary:
+		if k < 0 or k >= line.size():
+			return {}
+		var p := line[k]
+		var along := (line[mini(k + 1, line.size() - 1)] - line[maxi(k - 1, 0)]).normalized()
+		var out := Vector2(-along.y, along.x)
+		if _height(p + out * 2.0) > _height(p - out * 2.0):
+			out = -out
+		return _profile(p, out, level)
 
 	## The face at `p`, looking `out` downhill: empty where there is no face of this level.
 	func _profile(p: Vector2, out: Vector2, level: int) -> Dictionary:
@@ -249,6 +271,13 @@ class _Skin:
 		var above := crest
 		for k in range(beds.size() - 1, -1, -1):
 			var bed: Array = beds[k]
+			# A bed wholly above or below the face is folded away: its points lie on the one before.
+			if float(bed[0]) + wobble - 0.55 > y_top or float(bed[1]) + wobble + 0.55 < bottom - 0.6:
+				var last := verts[verts.size() - 1]
+				verts.append(last)
+				verts.append(last)
+				verts.append(last)
+				continue
 			var hard: bool = bed[2]
 			var edge := (LevelNoise.fbm(p.x, p.y, 4.5, 2, 103 + k) - 0.5) * 1.1
 			var low := clampf(float(bed[0]) + wobble + edge, bottom - 0.6, y_top)
@@ -270,21 +299,6 @@ class _Skin:
 				var q := p + out * (reach + float(ring[1]))
 				verts.append(Vector3(q.x, ring[0], q.y))
 		return verts
-
-	func _strip(run: Array, skin: _Line) -> void:
-		if run.size() < 2:
-			return
-		var before := PackedVector3Array()
-		for k in run.size():
-			var profile: Dictionary = run[k]
-			var ends := 1.0 if k == 0 or k == run.size() - 1 else 0.0
-			var verts := _points(profile, ends)
-			if not before.is_empty():
-				_wall(before, verts, run[k - 1], profile, skin)
-				_hang(before[2], verts[2], profile, skin)
-				if k % 2 == 0:
-					_rubble(profile, skin)
-			before = verts
 
 	func _bucket(at: Vector2, skin: _Line) -> Array:
 		var key := Vector2i(floori(at.x / CHUNK), floori(at.y / CHUNK))
