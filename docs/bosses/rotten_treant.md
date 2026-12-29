@@ -1,7 +1,7 @@
 # The Rotten Tree
 
 The first planet's boss: the clearest of all to read, yet not beaten by standing still or running in a circle. One phase.
-Code: `mods/core/boss.gd`, looks in `treant_fx.gd`, clips in `tools/blender/treant_anim.py`, test `tools/tests/treant.gd`.
+Code: `mods/core/boss.gd`, looks in `treant_fx.gd` and `treant_roots_fx.gd`, clips in `tools/blender/treant_anim.py`, test `tools/tests/treant.gd`.
 
 Damage is as written in the attack: the boss's own 30% comes on top of it, and is already written into what it does not
 cast itself (the closing ring, the lanes, the marked root), marked \*.

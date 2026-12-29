@@ -5,6 +5,7 @@ extends RefCounted
 ## How it fights, and what answers it: docs/bosses/rotten_treant.md.
 
 const TreantFx := preload("treant_fx.gd")
+const RootsFx := preload("treant_roots_fx.gd")
 
 const ID := "rotten_treant"
 ## The marked root of its signature, an enemy of its own: it crawls at a hero, and can be cut.
@@ -181,24 +182,24 @@ func _attacks() -> void:
 	attack.call({"id": "treant_thicket", "anim": "thicket", "shape": "treant_ring", "radius": RING_FROM, "damage": 22.0,
 		"windup": 1.4, "recover": 0.7, "cooldown": 13.0, "max_range": 45.0, "knock": RING_KNOCK.x, "knock_up": RING_KNOCK.y,
 		"grows": false, "shove": false, "hit_sound": "treant_erupt", "warn_sound": "treant_warn_thicket",
-		"warn_view": TreantFx.gather, "strike_view": TreantFx.thicket})
+		"warn_view": TreantFx.gather, "strike_view": RootsFx.thicket})
 	attack.call({"id": "treant_thicket_ring", "shape": "treant_closing", "damage": RING_DAMAGE, "windup": 0.0,
 		"duration": RING_TIME + RING_STANDS, "knock": RING_KNOCK.x, "knock_up": RING_KNOCK.y, "grows": false, "shove": false,
-		"warn_sound": "", "hit_sound": "", "mark": "", "warn_view": TreantFx.closing})
+		"warn_sound": "", "hit_sound": "", "mark": "", "warn_view": RootsFx.closing})
 	# Its signature: both arms into the earth, and the forest comes at it. A marked root for every hero, to cut or to
 	# outrun, and lanes of roots that run in at the tree, to step out of.
 	attack.call({"id": "treant_grove", "anim": "grove", "shape": "treant_grove", "damage": 0.0, "windup": 2.4,
 		"duration": GROVE_TIME, "recover": 1.2, "cooldown": 32.0, "max_range": 45.0, "grows": false, "shove": false,
 		"knock": 0.0, "knock_up": 0.0, "mark": "", "hit_sound": "treant_erupt", "warn_sound": "treant_warn_grove",
-		"warn_view": TreantFx.grove, "strike_view": TreantFx.rooting})
+		"warn_view": RootsFx.grove, "strike_view": TreantFx.rooting})
 	attack.call({"id": "treant_lane", "shape": "treant_lane", "damage": 29.0, "windup": 1.2, "recover": 0.0, "grows": false,
 		"shove": false, "knock": 6.0, "knock_up": 9.0, "warn_sound": "", "hit_sound": "treant_vines", "mark": "",
-		"warn_view": TreantFx.lane_coming, "strike_view": TreantFx.lane})
+		"warn_view": RootsFx.lane_coming, "strike_view": RootsFx.lane})
 	# What a marked root does once it has crawled up to somebody. Cut down in time, it never does it.
 	attack.call({"id": "treant_root_burst", "shape": "treant_burst", "radius": 2.8, "damage": 29.0, "windup": 0.9,
 		"recover": 0.3, "cooldown": 99.0, "grows": false, "shove": false, "knock": 3.0, "knock_up": 10.0,
-		"warn_sound": "treant_warn_root", "hit_sound": "treant_erupt", "warn_view": TreantFx.swelling,
-		"strike_view": TreantFx.burst})
+		"warn_sound": "treant_warn_root", "hit_sound": "treant_erupt", "warn_view": RootsFx.swelling,
+		"strike_view": RootsFx.burst})
 
 
 func _items() -> void:
@@ -296,10 +297,10 @@ func _root() -> void:
 		"mass": 100.0,
 		"control_resist": 100.0,  # rooted in the earth: nothing holds it up or slows it
 		"color": Color(0.3, 0.72, 0.55),
-		"view": TreantFx.root,
+		"view": RootsFx.root,
 		"view_range": 250.0,
 		"death": "none",
-		"death_view": TreantFx.root_cut,
+		"death_view": RootsFx.root_cut,
 		"appear": {"time": 0.5, "effect": "", "sound": ""},
 	})
 
