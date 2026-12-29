@@ -721,7 +721,7 @@ def seedbed(f, p):
     gate. Nothing came up."""
     h = rows_field(f, p)
     rng = np.random.RandomState(4600)
-    side = 7.4
+    side = 7.25  # over the middles of a row of the enemies' height grid (bf.on_grid)
     n = 10
     for i in range(n + 1):
         u = -side + 2 * side * i / n
@@ -838,7 +838,7 @@ def drill(p, seed):
     m = p.aerial
     box(m, 0.0, 1.45, 0.0, 3.4, 0.06, 0.8, STRAW, 0.5)
     sheet(m, (-1.8, 1.45, -0.5), (1.8, 1.45, -0.5), (1.8, 2.3, -1.0), (-1.8, 2.3, -1.0), BLUE, 0.55)
-    for x in (-2.1, 2.1):
+    for x in (-2.25, 2.25):  # over the middles of a row of the enemies' height grid (bf.on_grid)
         iron_wheel(m, x, 0.85, 0.0, 0.85, "x", 8, 0.07)
         collider(p, x, 0.0, 0.3, 1.6, 1.7)
     for k in range(7):
@@ -937,7 +937,8 @@ def _fieldstone(m, x, y, z, sx, sy, sz, yaw):
 def stacked(p, x, z, height, along_x, rng):
     """One column of a dry stone wall, its own box round it."""
     # The small stuff packed inside: the chinks are dark, not daylight.
-    box(p.solid, x, -0.04, z, 0.74 if along_x else 0.2, height * 0.7, 0.2 if along_x else 0.74, EARTH, 0.6)
+    core = max(height * 0.7, min(height - 0.06, 0.82))  # over 0.7 m: a walker steps no higher (the enemies' grid)
+    box(p.solid, x, -0.04, z, 0.86 if along_x else 0.2, core, 0.2 if along_x else 0.86, EARTH, 0.6)
     y = 0.0
     while y < height - 0.12:
         s = min(rng.uniform(0.3, 0.42), height - y)
@@ -961,7 +962,7 @@ def half_wall(p, seed):
             stacked(p, x, z, h, abs(x1 - x0) > abs(z1 - z0), rng)
 
     course(-3.6, -2.8, 3.0, -2.8, lambda t: 1.9 - 0.7 * t)
-    course(-3.6, -2.4, -3.6, 2.4, lambda t: 1.7 - 1.1 * t)
+    course(-3.68, -2.4, -3.68, 2.4, lambda t: 1.7 - 1.1 * t)  # its core on a row of the grid's cells (bf.on_grid)
     course(3.3, -2.6, 3.3, 0.0, lambda t: 0.75)
     for x, z, y in ((-1.9, -0.2, 0.0), (-1.4, 0.35, 0.0), (-1.75, 0.3, 0.34)):
         box(p.decor, x, y, z, 0.65, 0.34, 0.5, DAUB, rng.uniform(0.4, 0.65), rng.uniform(0, 1.5))
@@ -1025,9 +1026,13 @@ def pole_down(p, seed):
 def fence_stone(p, seed):
     """A wall of field stones laid dry, a length of it tumbled."""
     rng = np.random.RandomState(seed)
-    zc = EDGE + 0.2  # thicker than a fence: it stands a little further into its block
-    p.boxes.append([0.0, 0.5, zc, SPAN * 2, 1.1, 0.72])
-    box(p.solid, 0.0, -0.05, zc, SPAN * 2 - 0.3, 0.4, 0.18, EARTH, 0.6)  # the small stuff packed inside
+    zc = EDGE + 0.06  # thicker than a fence: it stands a little further into its block
+    p.boxes.append([0.0, 0.5, zc, SPAN * 2, 1.1, 0.62])
+    # The small stuff packed inside: up to where a walker cannot step over it, but for the tumbled length.
+    for x0, x1 in ((-SPAN + 0.15, 0.9), (2.2, SPAN - 0.15)) if seed % 2 == 0 else ((-SPAN + 0.15, SPAN - 0.15),):
+        box(p.solid, (x0 + x1) / 2, -0.05, zc, x1 - x0, 0.83, 0.18, EARTH, 0.6)
+    if seed % 2 == 0:
+        box(p.solid, 1.55, -0.05, zc, 1.3, 0.4, 0.18, EARTH, 0.6)
     x = -SPAN
     while x < SPAN - 0.1:
         w = min(rng.uniform(0.34, 0.72), SPAN - x)
@@ -1057,6 +1062,8 @@ def fence_wattle(p, seed):
     stakes = [-SPAN + 0.06 + i * (SPAN * 2 - 0.12) / 10 for i in range(11)]
     for x in stakes:
         solid(p, x, EDGE, 0.11, 0.11, -0.05, rng.uniform(1.0, 1.2), DARKWOOD, rng.uniform(0.4, 0.6), collide=False)
+    # A straight rod inside the weave, which is only drawn: it puts the hurdle on the enemies' grid between the stakes.
+    beam(p.aerial, (stakes[0], 0.86, EDGE), (stakes[-1], 0.86, EDGE), 0.035, BARK, 0.45)
     for k in range(7):
         y = 0.16 + k * 0.14
         for i, (a, b) in enumerate(zip(stakes, stakes[1:])):
@@ -1239,7 +1246,7 @@ def land_steps(f, p):
     h = 0.95 * rise * lb.smoothstep((8.4 - np.abs(f.X)) / 3.4) * lb.smoothstep((f.Z + 9.2) / 3.4)
     rng = np.random.RandomState(5119)
     for k in range(16):
-        stacked(p, -6.0 + k * 0.8, -1.8, rng.uniform(0.85, 1.15), True, rng)
+        stacked(p, -6.0 + k * 0.8, -1.75, rng.uniform(0.85, 1.15), True, rng)  # on a row of the grid's cells
     for k in range(7):
         x = -5.4 + k * 1.8
         solid(p, x, -4.6, 0.16, 0.16, 0.85, 1.85, DARKWOOD, 0.45, collide=False)
