@@ -3,31 +3,32 @@ extends RefCounted
 ## holes to the sky with the daylight falling through them, the great roots that run from the mouth down to the boss's
 ## hall and show the way, and the drag marks in the ancients' quarry. Client only.
 
+const BARK := Color(0.25, 0.185, 0.155)
 const VEIN := "res://mods/core/hollow_vein.gdshader"
 const SHAFT := "res://mods/core/hollow_shaft.gdshader"
 ## Daylight under a hole to the sky.
 const DAY := Color(0.76, 0.84, 0.95)
 
 
-## Everything, as children of `level`. `rock` is the cave's bare stone, `bark` the root's colour. Returns the material
+## Everything, as children of `level`. `rock` is the cave's bare stone. Returns the material
 ## of the roots' light, for the beat.
-static func build(level: Level, rock: Material, mod_dir: String) -> ShaderMaterial:
+static func build(level: Level, rock: ShaderMaterial, mod_dir: String) -> ShaderMaterial:
 	var notes := level.layout.notes
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	# The broken roof stays dry in every mood: wet, its great flat faces shine like glass.
 	var dry := rock.duplicate() as ShaderMaterial
 	dry.set_shader_parameter("wet", 0.0)
+	var bark := _bark(rock)
 	var holes: Array = notes.get("holes", [])
 	for i in holes.size():
 		var middle: Vector2 = holes[i][0]
 		_chimney(level, dry, notes.chimneys[i])
-		_hanging_roots(level, middle, float(holes[i][1]), float(holes[i][2]), rng)
+		_hanging_roots(level, bark, middle, float(holes[i][1]), float(holes[i][2]), rng)
 		var hole: Array = holes[i]
 		_daylight(level, middle, float(hole[1]), float(hole[2]))
 	var light := ShaderMaterial.new()
 	light.shader = load(VEIN)
-	var bark := _bark()
 	var routes: Array = notes.get("routes", [])
 	for i in routes.size():
 		_trunk(level, routes[i], bark, light, 1.0 if i == 0 else -1.0, rng)
@@ -46,9 +47,8 @@ static func _chimney(level: Level, rock: Material, faces: PackedVector3Array) ->
 
 
 ## Roots the fall tore, hanging from the lip of a hole into the light.
-static func _hanging_roots(level: Level, middle: Vector2, radius: float, floor_y: float,
+static func _hanging_roots(level: Level, bark: Material, middle: Vector2, radius: float, floor_y: float,
 		rng: RandomNumberGenerator) -> void:
-	var bark := _bark()
 	for i in 14:
 		var a := TAU * i / 14.0 + rng.randf_range(-0.2, 0.2)
 		var at := middle + Vector2.from_angle(a) * (radius + rng.randf_range(-0.4, 1.4))
@@ -167,14 +167,6 @@ static func _soft_dot() -> GradientTexture2D:
 	return dot
 
 
-static func _bark() -> StandardMaterial3D:
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.2, 0.155, 0.135)
-	bark.roughness = 0.9
-	bark.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return bark
-
-
 ## A great root along a way through the cave, up where wall turns into vault, thicker the deeper it goes, its light
 ## running down it towards the boss's hall.
 static func _trunk(level: Level, line: PackedVector2Array, bark: Material, light: Material, side: float,
@@ -209,9 +201,9 @@ static func _trunk(level: Level, line: PackedVector2Array, bark: Material, light
 	for run: Array in runs:
 		if run.size() < 3:
 			continue
-		_tube(level, run, bark, 7, 1.0, 0.0)
-		# The thread of light lies along its underside.
-		_tube(level, run, light, 4, 0.1, 0.96)
+		_tube(level, run, bark, 11, 1.0, 0.0)
+		# The thread of light lies along its underside, in the folds of the bark.
+		_tube(level, run, light, 4, 0.07, 1.0)
 		# Lesser roots that leave it and go up into the stone.
 		for i in range(4, run.size() - 4, 7):
 			var at: Vector3 = run[i][0]
@@ -225,7 +217,24 @@ static func _trunk(level: Level, line: PackedVector2Array, bark: Material, light
 				1.0, 0.0)
 
 
-## A tube along `run`, [[middle, radius, metres along], ...]; `scale` of the radius, hung `low` of the radius down.
+## The bark of a root: the grain of the cave's stone (`rock`, its material) in the root's own colour.
+static func _bark(rock: ShaderMaterial) -> ShaderMaterial:
+	var bark := rock.duplicate() as ShaderMaterial
+	bark.set_shader_parameter("veined", 0.0)
+	bark.set_shader_parameter("painted", 1.0)
+	for part: String in ["rock", "rock_warm"]:
+		bark.set_shader_parameter(part, BARK)
+	bark.set_shader_parameter("dust", BARK * 1.25)
+	return bark
+
+
+## How far the bark of a root stands out at angle `a` of its round, `along` metres down it: ridges that wind.
+static func _ridged(a: float, along: float) -> float:
+	return 1.0 + 0.17 * sin(a * 3.0 + along * 0.8) + 0.11 * sin(a * 5.0 - along * 1.6) + 0.07 * sin(along * 2.7)
+
+
+## A tube along `run`, [[middle, radius, metres along], ...]; `scale` of the radius, hung `low` of the radius down,
+## as far as the bark stands out there.
 static func _tube(level: Level, run: Array, material: Material, sides: int, scale: float, low: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -240,21 +249,22 @@ static func _tube(level: Level, run: Array, material: Material, sides: int, scal
 			out = Vector3.RIGHT
 		var up := out.cross(way).normalized()
 		var r: float = run[i][1]
-		var middle := here + Vector3(0.0, -r * low, 0.0)
+		var middle := here + Vector3(0.0, -r * low * _ridged(-PI * 0.5, run[i][2]), 0.0)
 		var ring := PackedVector3Array()
 		for k in sides:
 			var a := TAU * k / sides
-			ring.append(middle + (out * cos(a) + up * sin(a)) * r * scale)
+			var far := _ridged(a, run[i][2]) if scale >= 1.0 else 1.0
+			ring.append(middle + (out * cos(a) + up * sin(a)) * r * scale * far)
 		rings.append(ring)
+	# Cut in flat faces, as the carved things are.
+	st.set_smooth_group(-1)
 	for i in run.size() - 1:
 		for k in sides:
 			var j := (k + 1) % sides
 			for v: Array in [[i, k], [i, j], [i + 1, j], [i, k], [i + 1, j], [i + 1, k]]:
-				var p := rings[v[0]][v[1]]
-				var middle: Vector3 = run[v[0]][0] + Vector3(0.0, -float(run[v[0]][1]) * low, 0.0)
 				st.set_uv(Vector2(float(run[v[0]][2]), float(v[1]) / sides))
-				st.set_normal((p - middle).normalized())
-				st.add_vertex(p)
+				st.add_vertex(rings[v[0]][v[1]])
+	st.generate_normals()
 	_add_mesh(level, st, material)
 
 

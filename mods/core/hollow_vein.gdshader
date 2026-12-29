@@ -11,7 +11,9 @@ uniform float beat = 0.0;
 
 void fragment() {
 	float pulse = pow(max(0.5 + 0.5 * cos(6.28318 * (beat - UV.x / 46.0)), 0.0), 3.0);
-	ALBEDO = vec3(0.05);
+	// It comes and goes along the root: nowhere a ruled line.
+	float seen = smoothstep(-0.3, 1.1, sin(UV.x * 0.9) + sin(UV.x * 0.37 + 2.0));
+	ALBEDO = vec3(0.07, 0.05, 0.04);
 	ROUGHNESS = 0.9;
-	EMISSION = mix(vein_color, vein_hot, smoothstep(0.35, 1.0, threat)) * (0.4 + 0.6 * pulse) * vein_energy;
+	EMISSION = mix(vein_color, vein_hot, smoothstep(0.35, 1.0, threat)) * (0.4 + 0.6 * pulse) * vein_energy * seen;
 }
