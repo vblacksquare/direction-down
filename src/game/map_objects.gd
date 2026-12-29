@@ -799,8 +799,8 @@ func roll_item(tier: String, weights: Dictionary, without: Array = [], player: P
 			(of_pack.get_or_add(def.rarity, []) as Array).append(def)
 	if cards.is_empty():
 		return ""
-	var inside: Dictionary = cards[_draw(cards.keys(), ctx.packs)]
-	var pool: Array = inside[_draw(inside.keys(), ctx.rarities)]
+	var inside: Dictionary = cards[_draw_id(cards.keys(), ctx.packs)]
+	var pool: Array = inside[_draw_id(inside.keys(), ctx.rarities)]
 	return (pool[world.rng.randi() % pool.size()] as ItemDef).id
 
 
@@ -812,7 +812,7 @@ func _wanted(def: ItemDef) -> bool:
 
 
 ## One of `ids`, by its weight in `weights`.
-func _draw(ids: Array, weights: Dictionary) -> String:
+func _draw_id(ids: Array, weights: Dictionary) -> String:
 	var total := 0.0
 	for id: String in ids:
 		total += float(weights[id])
