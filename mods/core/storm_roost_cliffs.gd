@@ -6,6 +6,8 @@ extends RefCounted
 
 ## The heights whose contour lines run along the cliffs: the gullies' walls, then the two climbs between shelves. A
 ## line is skinned only where the face does not already reach down past the line before it.
+const Rock := preload("storm_roost_rock.gdshader")
+
 const LEVELS: Array[float] = [-4.5, 3.5, 10.0]
 ## The grid the lines are traced on and the least height of a face worth skinning, metres.
 const CELL := 2
@@ -43,7 +45,7 @@ const SOFT := Vector2(0.3, 0.6)
 const ROCK := Color(0.9, 0.93, 0.97)
 const TURF := Color(0.95, 0.98, 0.9)
 const LIME := Color(1.75, 1.72, 1.6)
-const STRAW: Array[Color] = [Color(0.34, 0.29, 0.17), Color(0.23, 0.22, 0.15), Color(0.29, 0.28, 0.24)]
+const STRAW: Array[Color] = [Color(0.25, 0.23, 0.17), Color(0.19, 0.2, 0.16), Color(0.25, 0.25, 0.23)]
 
 
 ## The slots of a chunk's mesh data: the rock of the faces, the turf of the rim and the hanging straw.
@@ -462,7 +464,7 @@ class _Skin:
 			var root := from.lerp(to, rng.randf()) + Vector3(out.x, 0.0, out.y) * rng.randf_range(-0.05, 0.12)
 			var colour := STRAW[rng.randi() % STRAW.size()]
 			for blade in 3:
-				var side := along.normalized() * rng.randf_range(0.05, 0.12)
+				var side := along.normalized() * rng.randf_range(0.02, 0.055)
 				var tip := root + Vector3(out.x, 0.0, out.y) * rng.randf_range(0.08, 0.35)
 				tip += along.normalized() * rng.randf_range(-0.25, 0.25) + Vector3.DOWN * rng.randf_range(0.25, 0.85)
 				_triangle(bucket, STRAW_SLOT, root - side, root + side, tip, front, colour)
@@ -517,6 +519,7 @@ class _Skin:
 		straw.metallic_specular = 0.1
 		straw.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var faces: Array[MeshInstance3D] = []
+		var rims: Array[MeshInstance3D] = []
 		for key: Vector2i in chunks:
 			var bucket: Array = chunks[key]
 			for slot: int in [FACE, TURF_SLOT, STRAW_SLOT]:
@@ -537,17 +540,22 @@ class _Skin:
 					mi.visibility_range_end = 90.0
 				elif slot == FACE:
 					faces.append(mi)
+				else:
+					rims.append(mi)
 				root.add_child(mi)
 		RelicMaterials.dress(root)
-		var bare: Material = null
-		for mi in faces:
+		# The faces of the rock, and the turf of the rim: the planet's own rock, which no ground climbs.
+		var made: Array[Material] = [null, null]
+		for mi in faces + rims:
 			var look := mi.get_surface_override_material(0) as ShaderMaterial
 			if look == null:
 				break
-			if bare == null:
-				bare = look.duplicate()
-				(bare as ShaderMaterial).set_shader_parameter("moss", FACE_MOSS)
-				GroundBlend.register(bare)
-				GroundColors.apply(bare)
-			mi.set_surface_override_material(0, bare)
+			var turf := 1 if mi in rims else 0
+			if made[turf] == null:
+				var own := look.duplicate() as ShaderMaterial
+				own.shader = Rock
+				own.set_shader_parameter("moss", 1.0 if turf == 1 else FACE_MOSS)
+				GroundColors.apply(own)
+				made[turf] = own
+			mi.set_surface_override_material(0, made[turf])
 		return root

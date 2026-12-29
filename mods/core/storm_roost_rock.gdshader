@@ -1,0 +1,102 @@
+shader_type spatial;
+// The faces of the Storm Roost's cliffs (storm_roost_cliffs.gd): the rock of src/client/relic.gdshader, with two
+// differences. No ground climbs up it: these faces stand over sloping ground, and what meets ground elsewhere would
+// smear its colour up them in ragged patches. And the sky fills their shade: under the low storm light a whole wall
+// turned from the sun would otherwise be one near-black shape.
+
+uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray orm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float layer = 8.0;
+uniform float tile = 7.0;
+uniform float flip_green = -1.0;
+uniform float detail = 0.45;
+uniform float normal_strength = 0.45;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform float moss = 0.5;
+// The share of the sun's light that reaches what is turned from it, from all over the sky.
+uniform float fill = 0.0;
+uniform float lit_level = 0.72;
+uniform float half_level = 0.34;
+
+#include "res://src/client/meadow.gdshaderinc"
+#include "res://src/client/weather_surface.gdshaderinc"
+
+varying vec3 world_pos;
+varying vec3 world_nrm;
+varying vec3 cloud_tint;
+varying float mist;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	cloud_tint = mix(vec3(1.0), cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME), 0.5) * mix(1.0, 1.3, cloud_shade);
+	mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD);
+}
+
+float hash13(vec3 p) {
+	p = fract(p * 0.1031);
+	p += dot(p, p.zyx + 31.32);
+	return fract((p.x + p.y) * p.z);
+}
+
+float vnoise3(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 a = vec4(hash13(i), hash13(i + vec3(1.0, 0.0, 0.0)), hash13(i + vec3(0.0, 1.0, 0.0)), hash13(i + vec3(1.0, 1.0, 0.0)));
+	vec4 b = vec4(hash13(i + vec3(0.0, 0.0, 1.0)), hash13(i + vec3(1.0, 0.0, 1.0)), hash13(i + vec3(0.0, 1.0, 1.0)),
+			hash13(i + vec3(1.0)));
+	vec4 m = mix(a, b, f.z);
+	vec2 n = mix(m.xz, m.yw, f.x);
+	return mix(n.x, n.y, f.y);
+}
+
+void fragment() {
+	vec3 nrm = normalize(world_nrm);
+	vec3 pos = world_pos / tile;
+	vec3 b = pow(abs(nrm), vec3(8.0));
+	b /= b.x + b.y + b.z;
+	vec2 ux = vec2(pos.z, -pos.y);
+	vec2 uy = pos.xz;
+	vec2 uz = vec2(pos.x, -pos.y);
+	vec4 alb = texture(albedo_tex, vec3(ux, layer)) * b.x + texture(albedo_tex, vec3(uy, layer)) * b.y
+			+ texture(albedo_tex, vec3(uz, layer)) * b.z;
+	vec2 orm = texture(orm_tex, vec3(ux, layer)).rg * b.x + texture(orm_tex, vec3(uy, layer)).rg * b.y
+			+ texture(orm_tex, vec3(uz, layer)).rg * b.z;
+	vec2 nx = texture(normal_tex, vec3(ux, layer)).rg * 2.0 - 1.0;
+	vec2 ny = texture(normal_tex, vec3(uy, layer)).rg * 2.0 - 1.0;
+	vec2 nz = texture(normal_tex, vec3(uz, layer)).rg * 2.0 - 1.0;
+	vec3 pert = vec3(0.0, -flip_green * nx.y, nx.x) * b.x + vec3(ny.x, 0.0, flip_green * ny.y) * b.y
+			+ vec3(nz.x, -flip_green * nz.y, 0.0) * b.z;
+
+	vec3 big = pos * 0.19;
+	float broad = dot(texture(albedo_tex, vec3(b.x > b.z ? vec2(big.z, -big.y) : vec2(big.x, -big.y), layer)).rgb, vec3(0.333));
+	vec3 base = textureLod(albedo_tex, vec3(0.5, 0.5, layer), 10.0).rgb;
+	float mean = max(dot(base, vec3(0.333)), 0.001);
+	float stain = clamp(broad / mean, 0.45, 1.6);
+	float drawn = clamp(dot(alb.rgb, vec3(0.333)) / mean, 0.3, 1.8);
+	pert *= normal_strength;
+	vec3 col = base * tint * mix(1.0, drawn, detail) * mix(1.0, stain, 0.4) * COLOR.rgb * 1.35;
+
+	float lie = smoothstep(0.5, 0.62, nrm.y + (vnoise3(world_pos * 0.7) * 0.6 + vnoise3(world_pos * 3.1) * 0.4 - 0.5) * 0.7)
+			* clamp(moss * 1.4, 0.0, 1.0);
+	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
+
+	ALBEDO = weathered(col, world_pos, nrm.y) * cloud_tint;
+	ROUGHNESS = mix(0.8, 0.45, weather_wet);
+	SPECULAR = 0.3 * weather_wet * (1.0 - lie);
+	AO = mix(1.0, orm.r, 0.6);
+	AO_LIGHT_AFFECT = 0.3;
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
+	ALBEDO *= 1.0 - mist;
+	EMISSION = low_mist.rgb * mist;
+}
+
+// The three bands of painted_light.gdshaderinc, none darker than what the sky gives.
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float shadow = LIGHT_IS_DIRECTIONAL ? smoothstep(0.3, 0.7, ATTENUATION) : ATTENUATION;
+	float band = smoothstep(-0.02, 0.06, ndl) * half_level + smoothstep(0.2, 0.3, ndl) * (lit_level - half_level);
+	DIFFUSE_LIGHT += LIGHT_COLOR * max(band * shadow, LIGHT_IS_DIRECTIONAL ? fill : 0.0) / PI;
+}
