@@ -126,7 +126,9 @@ static func _moods(api: ModApi) -> void:
 			"fog_color": Color(0.5, 0.5, 0.64), "mist_color": Color(0.74, 0.7, 0.76), "border_color": Color(0.5, 0.5, 0.64),
 			"sky_zenith": Color(0.05, 0.08, 0.2), "sky_horizon": Color(0.66, 0.54, 0.56), "sky_cloud": Color(0.36, 0.34, 0.5),
 			"sky_sun": Color(1.0, 0.72, 0.48), "sky_glow": Color(0.95, 0.68, 0.5, 0.7), "sky_glow_height": 0.07,
-			"sky_glow_toward": 0.8, "tint": Color(0.94, 0.96, 1.08)}})
+			"sky_glow_toward": 0.8, "tint": Color(0.94, 0.96, 1.08),
+			# The landing lies in a giant's shadow: the slabs take more of what light there is.
+			"paving_stone": Color(1.2, 1.26, 1.34), "paving_dust": 0.45}})
 	# Night under the great world: the floor gives its light back, pale and cold, the hollows blue, and the sky is black.
 	api.planet_mood({"id": "salt_night", "planet": ID,
 		"air": {"sun_pitch": -34.0, "sun_color": Color(0.74, 0.79, 0.9), "sun_energy": 1.15, "ambient_energy": 2.6,
