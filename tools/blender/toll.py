@@ -14,7 +14,8 @@ his body, open the glb in Blender, edit it there and export it with write().
 The skeleton: root, hips, spine, chest, neck, head; per side shoulder, upper_arm, forearm, hand, three bones each of
 index, middle, ring, little and thumb (index, index2, index3), thigh, shin, foot, toe; drape, which takes the mantle
 half of the way with the arm; eight chains of robe_* bones round the hips, three each; sword, a child of the right hand
-that some clips lead away to his back or to his left hand. Under the robe there are only thin legs that carry the boots.
+that some clips lead away to his back or to his left hand; mantle_* and cuff_*, two each, the torn edges of his mantle and
+his sleeves, which toll_rags.py put there and no clip moves. Under the robe there are only thin legs that carry the boots.
 He has no "polearm" bone, so the game plays his own clips instead of the hero's.
 """
 

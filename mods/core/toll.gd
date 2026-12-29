@@ -103,10 +103,18 @@ const LOOK := {
 	"toll_bones": {"albedo": Color(1.0, 0.955, 0.9), "brightness": 0.74, "occlusion": 0.0, "relief": 0.0},
 	"toll_sword": {"brightness": 1.0, "occlusion": 0.0, "relief": 0.0, "shine": 0.3},
 }
-## The robe below the thighs (CharacterDef.swings). The clips lay it over his legs; the springs only let it lag behind.
+## What hangs on him (CharacterDef.swings): the robe below the thighs, which the clips lay over his legs, and the torn edges
+## of the mantle and of the sleeves, which no clip moves (tools/blender/toll_rags.py). All of it is light and loose: it
+## flies out in a blow or a turn, swings on after it and stirs in the wind while he stands.
 const ROBE := {"chains": ["robe_f_1", "robe_fr_1", "robe_r_1", "robe_br_1", "robe_b_1", "robe_bl_1", "robe_l_1", "robe_fl_1"],
-	"stiffness": 2.6, "drag": 0.35, "gravity": 0.5, "radius": 0.02, "tip": 0.06, "floor": 0.04, "fall": 3.0,
+	"stiffness": 1.3, "drag": 0.16, "gravity": 0.4, "wind": 0.65, "radius": 0.02, "tip": 0.06, "floor": 0.04, "fall": 3.0,
 	"off": {"thigh.R": 0.09, "thigh.L": 0.09, "shin.R": 0.075, "shin.L": 0.075}}
+## How many chains there are of each, and what each keeps clear of.
+const RAGS := {"mantle": 23, "cuff": 8}
+const RAG := {"stiffness": 1.0, "drag": 0.14, "gravity": 0.35, "wind": 0.75, "radius": 0.01, "tip": 0.07, "fall": 3.0}
+const RAG_OFF := {
+	"mantle": {"upper_arm.R": 0.06, "upper_arm.L": 0.06, "spine": 0.12, "chest": 0.12},
+	"cuff": {"upper_arm.R": 0.03, "upper_arm.L": 0.03, "forearm.R": 0.03, "forearm.L": 0.03, "spine": 0.12}}
 
 var api: ModApi
 ## Server: [world, peer] -> {"slot", "gen", "at": the middle of the graveyard, "left": seconds, "wait": until the chain may
@@ -143,12 +151,20 @@ func register() -> void:
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"toll_blade": 1, "toll_chain": 1, "toll_run": 1, "toll_debt": 1, "toll_duel": 1},
 		"animations": {"attack": "toll_cut"}, "aura": "toll_shroud",
-		"surfaces": LOOK, "swings": [ROBE], "stance": {"clip": "stance"}})
+		"surfaces": LOOK, "swings": _swings(), "stance": {"clip": "stance"}})
 	api.on("ability.check", _on_check)
 	api.on("move.velocity", _on_velocity)
 	api.on("run.tick", _on_tick)
 	api.on("object.used", _on_object_used)
 	api.on("enemy.killed", _on_kill)
+
+
+static func _swings() -> Array:
+	var out: Array = [ROBE]
+	for kind: String in RAGS:
+		out.append(RAG.merged({"chains": range(int(RAGS[kind])).map(func(i: int) -> String: return "%s_%d_0" % [kind, i]),
+			"off": RAG_OFF[kind]}))
+	return out
 
 
 func _sounds() -> void:

@@ -21,7 +21,7 @@ const HERO_BONES: Array[String] = ["hips", "spine", "chest", "neck", "head", "po
 		"thigh.L", "shin.L", "foot.L", "toe.L", "thigh.R", "shin.R", "foot.R", "toe.R"]
 ## What a chain of CharacterDef.swings does if it does not say: a light cloth.
 const SWINGS := {"stiffness": 1.5, "drag": 0.4, "gravity": 0.6, "radius": 0.02, "tip": 0.1, "centre": "", "off": {},
-	"behind": {}, "floor": 0.0, "fall": 0.0}
+	"behind": {}, "floor": 0.0, "fall": 0.0, "wind": 0.0}
 const TOON_VAT := preload("res://src/client/toon_vat.gdshader")
 
 ## Nodes of a map object's model that move by themselves (MapObjectView), by part().
@@ -580,6 +580,10 @@ static func _hang(root: Node, swings: Array) -> void:
 			var ground := SpringBoneCollisionPlane3D.new()
 			ground.position.y = spec.floor
 			sim.add_child(ground)
+		if spec.wind > 0.0:
+			var air := ClothWind.new()
+			air.setup(sk, sim, first, spec.gravity, spec.wind)
+			sk.add_child(air)
 		sk.add_child(sim)
 		if spec.fall > 0.0 and spec.centre == "":
 			# The chains are simulated round this; PlayerAnimator takes it down with a body that drops fast.

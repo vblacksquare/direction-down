@@ -2793,6 +2793,7 @@ child. The clips still pose it: the springs pull it back to that pose.
 | `behind` | `{bone: metres}`: it stays behind the bone, that far back, so no wind blows it through the body |
 | `floor` | How high over the ground it lies down on it, metres; 0: it does not |
 | `fall` | How much it feels of the speed the body drops with, m/s (0: all of it): the cloak of a flyer streams up behind the shoulders in a dive and does not fly over the head. Nothing of a teleport is felt with it set. Not with `centre` |
+| `wind` | Since API 1.34. How hard the air stirs it, in the units of `gravity` (0: not at all). It then moves on a body that stands still, a wave from chain to chain, and flaps on one that runs. About as much as `gravity` is a light rag |
 
 `lean` tilts a body that floats into the way it goes; its legs follow like a pendulum and its head stays level. In degrees:
 `forward`, `back`, `side` at `speed` metres a second, `bank` more in a turn, `climb` more in a dive and as much less in a climb.
