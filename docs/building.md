@@ -192,6 +192,9 @@ NOTES=~/notes.md tools/release.sh make 0.1.0
 GH_REPO=you/direction-down-client tools/release.sh publish 0.1.0
 ```
 
+`SYSTEMS="windows macos"` before `make` leaves the other systems out (of `windows`, `linux`, `macos` and `server`, the
+Linux server); the client offers a version only where it has a build.
+
 `make` exports what is committed, not what lies in the folder, and leaves the release in `build/release-0.1.0`: nothing
 is uploaded yet. Run `tools/tests/run_all.sh` and `tools/tests/join_threads.sh` before it. `publish` uploads everything
 (1.7 GB) into a draft, shows it to the world when the last file is there, and only then names the version in
