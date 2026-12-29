@@ -58,7 +58,7 @@ float broken(vec3 p) {
 
 void fragment() {
 	float facing = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
-	float edge = pow(1.0 - facing, 2.0);
+	float edge = pow(max(1.0 - facing, 0.0), 2.0);
 	// Milk held in it, drawn out upwards as the water froze.
 	float cloud = smoothstep(0.35, 0.8, noise(world * vec3(1.1, 0.45, 1.1)) * 0.68 + noise(world * vec3(2.7, 1.3, 2.7)) * 0.32);
 	// A few long breaks, thin, and only here and there.
