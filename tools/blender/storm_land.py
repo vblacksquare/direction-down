@@ -1105,7 +1105,7 @@ def rock_pieces(sb, piece):
     piece("stack_1x1_a", (1, 1), 1.0, ["storm_stack"], stack(sb, 6601, 2.6, 9.0, (0.5, -0.3)))
     piece("stack_1x1_b", (1, 1), 1.0, ["storm_stack"], stack(sb, 6611, 2.0, 6.2, (-0.6, 0.4), False))
     piece("tilted_2x2_a", (2, 2), 1.0, ["storm_stack"], tilted(sb, 6621))
-    piece("eye_2x2_a", (2, 2), 1.0, ["storm_stack"], bridge_stone(sb, 6631))
+    piece("eye_2x2_a", (2, 2), 1.0, ["storm_eye"], bridge_stone(sb, 6631))
 
 
 def catalogue(sb, piece):

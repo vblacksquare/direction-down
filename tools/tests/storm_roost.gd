@@ -313,6 +313,8 @@ func _check_standing() -> void:
 		_check("seed %d: litter is strewn, to be laid over the relief, at places on the map" % s, [not sheets.is_empty(),
 			sheets.all(func(p: Dictionary) -> bool: return p.kind == "litter" and (p.center as Vector3).is_finite())],
 			[true, true])
+		# It reads as a small arch: many of them made the great one a common sight.
+		_check("seed %d: the rock eye is a rare sight" % s, int(count.get("sr_eye_2x2_a", 0)) <= 4, true)
 		_check("seed %d: every giant stands once" % s, ONCE.filter(func(i: String) -> bool:
 			return int(count.get(i, 0)) != 1), [])
 		_check("seed %d: nothing hangs over the ground" % s, hanging.keys(), [])

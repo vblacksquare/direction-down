@@ -67,7 +67,8 @@ const FURNITURE := {
 	"storm_giant_sisters": [1, 0],
 	"storm_giant_blade": [1, 0],
 	"storm_scene": [18, 0],
-	"storm_stack": [24, 26],
+	"storm_eye": [2, 2],
+	"storm_stack": [22, 24],
 	"storm_spire": [8, 14],
 	"storm_nest": [16, 0],
 	"storm_bones": [12, 0],
@@ -78,7 +79,7 @@ const FURNITURE := {
 	"storm_small": [28, 0],
 }
 ## How many places are weighed for a thing that should stand far from the others (of these the loneliest wins).
-const SPREAD := {"storm_scene": 8, "storm_stack": 3, "storm_floor": 4, "storm_ancient": 3}
+const SPREAD := {"storm_scene": 8, "storm_eye": 6, "storm_stack": 3, "storm_floor": 4, "storm_ancient": 3}
 ## Places tried for one piece, the room between two pieces and the most the ground may differ under one, metres.
 const TRIES := 60
 const APART := 9.0
