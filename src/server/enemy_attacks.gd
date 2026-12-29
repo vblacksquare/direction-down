@@ -40,7 +40,7 @@ var world: World
 var carriers: Dictionary = {}
 ## Attacks under way: {"def", "slot" (-1: nobody's), "gen", "time": seconds to the strike, "left": seconds a
 ## beam still burns, "telegraph", "hits": {peer: seconds}, "shoved": {slot: true} by a wave, "flown": the attack is the
-## enemy in "slot" itself, flying}
+## enemy in "slot" itself, flying, "struck": the blow has landed}
 var casts: Array[Dictionary] = []
 ## What bosses choose by.
 var boss_mind: BossMind
@@ -145,7 +145,7 @@ func _size_at(feet: Vector3, targets: Array) -> float:
 
 ## Calls off the attacks under way; the enemies keep theirs for later.
 func end_casts() -> void:
-	_end(casts.map(func(c: Dictionary) -> int: return c.telegraph.id))
+	_end(casts)
 	for c in casts:
 		_let_go(c)
 	casts.clear()
@@ -153,14 +153,14 @@ func end_casts() -> void:
 
 ## Calls off the attacks of the enemy in `slot`, or with `id` >= 0 the one telegraph of that id.
 func end_casts_of(slot: int, id: int = -1) -> void:
-	var ids: Array = []
+	var over: Array = []
 	for i in range(casts.size() - 1, -1, -1):
 		var c := casts[i]
 		if (c.telegraph.id == id) if id >= 0 else c.slot == slot:
-			ids.append(c.telegraph.id)
+			over.append(c)
 			casts.remove_at(i)
 			_let_go(c)
-	_end(ids)
+	_end(over)
 
 
 func step(dt: float) -> void:
@@ -404,7 +404,7 @@ func _begin(def: EnemyAttackDef, slot: int, t: Dictionary, flown: bool = false) 
 			# Clients play the attack animation.
 			e.attack_count[slot] = (e.attack_count[slot] + 1) % 256
 	casts.append({"def": def, "slot": slot, "gen": gen, "time": float(t.windup), "left": float(t.active),
-		"telegraph": t, "hits": {}, "shoved": {}, "flown": flown, "thrown": 0})
+		"telegraph": t, "hits": {}, "shoved": {}, "flown": flown, "thrown": 0, "struck": false})
 	for rp: int in world.ready_peers:
 		if world._reachable(rp):
 			world._s_telegraph.rpc_id(rp, t)
@@ -442,12 +442,12 @@ func _step_casts(dt: float) -> void:
 		var c: Dictionary = casts[i]
 		var e := world.enemies
 		if c.slot >= 0 and (e.alive[c.slot] == 0 or e.gen[c.slot] != c.gen):
-			done.append(c.telegraph.id)
+			done.append(c)
 			casts.remove_at(i)
 			_let_go(c)
 			continue
 		if c.flown and e.tossed[c.slot] != EnemyWorld.THROWN and c.time > dt * 2.0:
-			done.append(c.telegraph.id)  # caught in the air
+			done.append(c)  # caught in the air
 			casts.remove_at(i)
 			continue
 		var finished := false
@@ -476,7 +476,7 @@ func _step_casts(dt: float) -> void:
 		if i >= casts.size() or casts[i] != c:
 			return
 		if finished:
-			done.append(c.telegraph.id)
+			done.append(c)
 			casts.remove_at(i)
 			_let_go(c)
 		else:
@@ -484,12 +484,17 @@ func _step_casts(dt: float) -> void:
 	_end(done)
 
 
-func _end(ids: Array) -> void:
-	if ids.is_empty():
+## Tells the clients that these casts are over, and which of them had landed their blow: a client whose own clock has
+## not got there yet shows it then. One called off shows none.
+func _end(over: Array) -> void:
+	if over.is_empty():
 		return
+	var ids := over.map(func(c: Dictionary) -> int: return c.telegraph.id)
+	var struck := over.filter(func(c: Dictionary) -> bool: return c.struck).map(
+		func(c: Dictionary) -> int: return c.telegraph.id)
 	for rp: int in world.ready_peers:
 		if world._reachable(rp):
-			world._s_telegraph_end.rpc_id(rp, ids)
+			world._s_telegraph_end.rpc_id(rp, ids, struck)
 
 
 ## Whether an attack goes on after its blow because its shape, a mod's, says so (AttackShapeDef.hold).
@@ -530,6 +535,7 @@ func _strike(c: Dictionary) -> bool:
 	Hooks.emit("enemy.strike", ctx)
 	if ctx.cancel:
 		return false
+	c.struck = true  # set before anything below that may end the attack
 	match def.shape:
 		"beams":
 			return true

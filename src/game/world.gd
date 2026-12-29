@@ -2862,8 +2862,8 @@ func _s_telegraph(telegraph: Dictionary) -> void:
 
 
 @rpc("authority", "reliable")
-func _s_telegraph_end(ids: Array) -> void:
-	boss_view.end_telegraphs(ids)
+func _s_telegraph_end(ids: Array, struck: Array) -> void:
+	boss_view.end_telegraphs(ids, struck)
 
 
 @rpc("authority", "reliable")
