@@ -4458,6 +4458,11 @@ something tall that nobody can get up on. Since API 1.31 a generator bars such p
 terrain sample (as `layout.terrain`), not 0 where nothing of the run is put down; empty, everywhere may be used.
 `layout.is_barred(x, z)` asks. Boss, enemies and what a mod puts down itself are not held back by it.
 
+`layout.solids` is collision for what a generator or a planet's `shape` draws by itself (broken rock, an invisible lid
+over a shaft): an array of `PackedVector3Array`, each a list of triangles, three points each. It is not drawn. It stops
+bodies, cameras and aim; enemies, shots and the ground go by the height map and do not know it, so keep it off the
+floor they walk on.
+
 Since API 1.31 `layout.tones`, one number for every sample of `layout.terrain` (empty: nothing), lightens (up to 1) or
 darkens (to -1) the ground there on top of what its form gives it: furrows, a beaten track. What your code wants to know
 about the level later goes into `layout.notes`: the third sowing of the Barren Fields
