@@ -85,7 +85,8 @@ func _check_data() -> void:
 	for id: String in _abilities() + ["treant_lane", "treant_root_burst"]:
 		var attack: EnemyAttackDef = Content.enemy_attacks[id]
 		if attack.damage > 0.0 and attack.windup <= 1.1:
-			_check("%s: a quick blow is a light one" % id, attack.damage <= 26.0, true)
+			# (what is not cast by the boss itself has its 30% written in)
+			_check("%s: a quick blow is a light one" % id, attack.damage <= (32.5 if id == "treant_root_burst" else 25.0), true)
 		if attack.damage > 0.0:
 			_check("%s is shown a while" % id, attack.windup >= 0.9, true)
 	_check("a marked root can be outrun", (Content.enemies.treant_root as EnemyDef).speed < 5.0, true)
@@ -503,10 +504,14 @@ func _check_death() -> void:
 	_cast("treant_thicket", 1)
 	_strike()
 	_world.enemy_attacks.step(DT)
-	_check("a ring and roots are about", [_world.enemy_attacks.casts.size() > 0, _roots().size() > 0], [true, true])
+	_world.enemy_attacks.cast(Content.enemy_attacks.treant_grove, _boss, e.pos[_boss], 1.0, 1)
+	for k in int(3.3 / DT):
+		_world.enemy_attacks.step(DT)
+	_check("a ring, roots and a lane are about", [_casts_of("treant_thicket_ring").size(), _roots().size() > 0,
+		_casts_of("treant_lane").size()], [1, true, 1])
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _boss}, 1.0e8, "pure", 0.0)
 	_check("it falls", e.alive[_boss], 0)
-	_check("its roots with it", _roots(), [] as Array[int])
+	_check("its roots with it, and its lanes", [_roots(), _casts_of("treant_lane").size()], [[] as Array[int], 0])
 	_world.enemy_attacks.step(DT)
 	_check("... and its ring", _casts_of("treant_thicket_ring").size(), 0)
 

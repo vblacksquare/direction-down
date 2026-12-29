@@ -24,7 +24,7 @@ const RING_HALF := 0.7
 const RING_HEIGHT := 2.3
 ## What the ring costs who runs into it, its 30% written in (a cast in nobody's name has none), and how it flings them:
 ## out over the wall, so that nobody is left inside with it.
-const RING_DAMAGE := 26.0
+const RING_DAMAGE := 31.0
 const RING_KNOCK := Vector2(9.0, 8.0)
 
 ## The signature (treant_grove): seconds it keeps its arms in the ground.
@@ -178,7 +178,7 @@ func _attacks() -> void:
 	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 8.0, "windup": 0.9, "recover": 0.6,
 		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
 	# Roots come up in a ring round a hero, with one gap, and close on them. The ring is nobody's: the tree goes on.
-	attack.call({"id": "treant_thicket", "anim": "thicket", "shape": "treant_ring", "radius": RING_FROM, "damage": 16.0,
+	attack.call({"id": "treant_thicket", "anim": "thicket", "shape": "treant_ring", "radius": RING_FROM, "damage": 22.0,
 		"windup": 1.4, "recover": 0.7, "cooldown": 13.0, "max_range": 45.0, "knock": RING_KNOCK.x, "knock_up": RING_KNOCK.y,
 		"grows": false, "shove": false, "hit_sound": "treant_erupt", "warn_sound": "treant_warn_thicket",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.thicket})
@@ -191,11 +191,11 @@ func _attacks() -> void:
 		"duration": GROVE_TIME, "recover": 1.2, "cooldown": 32.0, "max_range": 45.0, "grows": false, "shove": false,
 		"knock": 0.0, "knock_up": 0.0, "mark": "", "hit_sound": "treant_erupt", "warn_sound": "treant_warn_grove",
 		"warn_view": TreantFx.grove, "strike_view": TreantFx.rooting})
-	attack.call({"id": "treant_lane", "shape": "treant_lane", "damage": 23.0, "windup": 1.2, "recover": 0.0, "grows": false,
+	attack.call({"id": "treant_lane", "shape": "treant_lane", "damage": 29.0, "windup": 1.2, "recover": 0.0, "grows": false,
 		"shove": false, "knock": 6.0, "knock_up": 9.0, "warn_sound": "", "hit_sound": "treant_vines", "mark": "",
 		"warn_view": TreantFx.lane_coming, "strike_view": TreantFx.lane})
 	# What a marked root does once it has crawled up to somebody. Cut down in time, it never does it.
-	attack.call({"id": "treant_root_burst", "shape": "treant_burst", "radius": 2.8, "damage": 26.0, "windup": 0.9,
+	attack.call({"id": "treant_root_burst", "shape": "treant_burst", "radius": 2.8, "damage": 29.0, "windup": 0.9,
 		"recover": 0.3, "cooldown": 99.0, "grows": false, "shove": false, "knock": 3.0, "knock_up": 10.0,
 		"warn_sound": "treant_warn_root", "hit_sound": "treant_erupt", "warn_view": TreantFx.swelling,
 		"strike_view": TreantFx.burst})
@@ -571,7 +571,8 @@ static func _run_lane(world: World, slot: int, count: int) -> void:
 	var length := clampf(far + LANE_PAST, LANE_LENGTH.x, LANE_LENGTH.y)
 	var from := tree + Vector3(way.x, 0.0, way.y) * length
 	from = world.level.clamp_inside(from)
-	_lane_next = {"yaw": atan2(way.x, way.y), "length": Vector2(from.x - tree.x, from.z - tree.z).length() - 3.0}
+	_lane_next = {"yaw": atan2(way.x, way.y), "length": Vector2(from.x - tree.x, from.z - tree.z).length() - 3.0,
+		"boss": slot, "gen": world.enemies.gen[slot]}
 	if float(_lane_next.length) > 6.0:
 		world.enemy_attacks.cast(Content.enemy_attacks["treant_lane"], -1, from)
 	_lane_next = {}
@@ -581,7 +582,7 @@ static func _aim_lane(_world: World, t: Dictionary) -> void:
 	if _lane_next.is_empty():
 		return
 	t.yaw = _lane_next.yaw
-	t.values.length = _lane_next.length
+	t.values.merge({"length": _lane_next.length, "boss": _lane_next.boss, "gen": _lane_next.gen}, true)
 
 
 static func _lane_outline(telegraph: Dictionary) -> Array:
@@ -640,7 +641,7 @@ static func _root_cut(ctx: Dictionary) -> void:
 		Combat.deal(world, ctx.attacker, {"kind": "enemy", "id": tree}, bled, "pure", 0.0, {"treant_root": true})
 
 
-## With the tree gone, so is what it had crawling about.
+## With the tree gone, so is what it had crawling about, and the lanes that were on their way.
 static func _fallen(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	if str(ctx.get("def_id", "")) != ID:
@@ -651,3 +652,7 @@ static func _fallen(ctx: Dictionary) -> void:
 			var memory: Dictionary = e.memories[i].get("treant_root", {})
 			if not memory.is_empty() and not _lives(world, int(memory.boss), int(memory.gen)):
 				e.kill(i)
+	for c: Dictionary in world.enemy_attacks.casts.duplicate():
+		var values: Dictionary = c.telegraph.values
+		if c.def.id == "treant_lane" and not _lives(world, int(values.boss), int(values.gen)):
+			world.enemy_attacks.end_casts_of(-1, c.telegraph.id)
