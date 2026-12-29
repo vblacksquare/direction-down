@@ -15,8 +15,8 @@ const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
 ## Seeds on which the shaping once left square steps or a landing with a landmark short.
 const SHAPED := [1, 4, 9, 11]
-## Seeds on which chests once stood inside the stone of a model.
-const STONY := [5, 10, 15, 17]
+## Seeds on which chests once stood inside the stone of a model, and decor hung over the land.
+const STONY := [5, 8, 10, 15, 17, 42]
 ## Where the vistas round the landing stand (LevelGenerator VISTA_WELCOME).
 const WELCOME := [Vector2(-20, -40), Vector2(40, -20), Vector2(20, 40), Vector2(-40, 20)]
 const SPOTS := 300
@@ -30,6 +30,8 @@ var _planet: PlanetDef
 var _seed: int = SEEDS[0]
 ## Piece id -> [the faces of its solid, metre square of the piece -> the faces over it].
 var _solids := {}
+## Piece id -> the corners of each part of its decor that stands on the piece's own ground.
+var _decors := {}
 
 
 func _ready() -> void:
@@ -308,7 +310,88 @@ func _check_stone(s: int) -> void:
 				inside.append([spot[0], (spot[1] as Vector3).round()])
 				break
 	_check("seed %d: nothing is set down inside stone (%d of %d places)" % [s, inside.size(), spots.size()], inside.slice(0, 4), [])
+	_check_decor(s, level)
 	world.free()
+
+
+## What is only drawn hangs over nothing either: every part of a piece's decor that stands on the ground in its model
+## stands on the level's, whether or not the piece kept its solid part.
+func _check_decor(s: int, level: Level) -> void:
+	var layout := level.layout
+	var hanging := []
+	for pl: Dictionary in layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or piece == null:
+			continue
+		var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
+		for part: PackedVector3Array in _decor(level, piece):
+			var low := INF
+			var sum := Vector3.ZERO
+			for v in part:
+				var at := place * v
+				low = minf(low, at.y - layout.terrain_at(at.x, at.z))
+				sum += at
+			var middle := sum / part.size()
+			if low > 0.8 and maxf(absf(middle.x), absf(middle.z)) <= level.map_half:
+				hanging.append([pl.id, middle.round(), snappedf(low, 0.1)])
+	_check("seed %d: no decor hangs over the land (%d parts)" % [s, hanging.size()], hanging.slice(0, 3), [])
+
+
+func _decor(level: Level, piece: LevelPieceDef) -> Array:
+	if _decors.has(piece.id):
+		return _decors[piece.id]
+	var out := []
+	var scene: PackedScene = level._scene_of(piece)
+	if scene:
+		var root := scene.instantiate()
+		var ids := {}
+		var up: Array[int] = []
+		var corners := PackedVector3Array()
+		var find := func(i: int) -> int:
+			while up[i] != i:
+				up[i] = up[up[i]]
+				i = up[i]
+			return i
+		for node: Node in root.find_children("*_decor", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			var faces := mi.transform * mi.mesh.get_faces()
+			var of := PackedInt32Array()
+			for v in faces:
+				var key := Vector3i((v * 100.0).round())
+				if not ids.has(key):
+					ids[key] = corners.size()
+					up.append(corners.size())
+					corners.append(v)
+				of.append(ids[key])
+			for t in range(0, of.size(), 3):
+				var a: int = find.call(of[t])
+				up[find.call(of[t + 1])] = a
+				up[find.call(of[t + 2])] = a
+		var parts := {}
+		for i in corners.size():
+			parts.get_or_add(find.call(i), []).append(corners[i])
+		for part: Array in parts.values():
+			var low := INF
+			for v: Vector3 in part:
+				low = minf(low, v.y - _own_ground(piece, v.x, v.z))
+			if low < 0.3:
+				out.append(PackedVector3Array(part))
+		root.free()
+	_decors[piece.id] = out
+	return out
+
+
+## The height of a piece's own ground under a point of its model.
+func _own_ground(piece: LevelPieceDef, x: float, z: float) -> float:
+	var columns := piece.size.x * LevelPieceDef.STEPS + 1
+	var rows := piece.size.y * LevelPieceDef.STEPS + 1
+	var fx := clampf((x / LevelPieceDef.BLOCK + piece.size.x * 0.5) * LevelPieceDef.STEPS, 0.0, columns - 1.001)
+	var fz := clampf((z / LevelPieceDef.BLOCK + piece.size.y * 0.5) * LevelPieceDef.STEPS, 0.0, rows - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var h := piece.heights
+	return lerpf(lerpf(h[j * columns + i], h[j * columns + i + 1], fx - i),
+		lerpf(h[(j + 1) * columns + i], h[(j + 1) * columns + i + 1], fx - i), fz - j)
 
 
 func _solid(level: Level, piece: LevelPieceDef) -> Array:

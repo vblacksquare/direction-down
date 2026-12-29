@@ -130,6 +130,7 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 	var bare := _carve(layout, river, lee)
 	_hold(layout, lakes)
 	_drop_moved(layout, pieces, was)
+	_drop_bare(layout, pieces)
 	for k in ridge.size():
 		layout.terrain[k] += ridge[k]
 	# No grass through the ice.
@@ -689,6 +690,17 @@ static func _standing(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef
 			var size := Vector2(pl.size) * LevelPieceDef.BLOCK
 			out.append(Rect2(Vector2(pl.center.x, pl.center.z) - size * 0.5, size))
 	return out
+
+
+## Takes out what the level left without its solid part: its decor would still be drawn, the snow and the icicles of
+## stone that is not there, at the height it was to stand at.
+static func _drop_bare(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef]) -> void:
+	var ids := {}
+	for piece in pieces:
+		ids[piece.id] = true
+	for pl: Dictionary in layout.placements:
+		if pl.kind == "piece" and not pl.props and ids.has(pl.id):
+			pl.id = ""
 
 
 ## Takes out whatever the lakes, the river and the drifts have moved the ground from (`was`: the ground before them):
