@@ -1002,9 +1002,59 @@ def deepen(p):
     p.late.append(late)
 
 
+## The pieces so large or so ragged that their boxes are finished by `cover`.
+COVERED = ("harvester", "great_tree", "elevator", "water_tower", "house_fallen", "barn", "house_long")
+## The band over the ground a hero or a creature meets, metres, and how far a box may stop short of what is drawn.
+BODY = (0.6, 1.7)
+SHORT = 0.6
+
+
+def cover(p):
+    """Boxes for whatever is drawn at the height of a body and has none near it: nobody walks through a root, a wheel
+    or a brace. The boxes are a metre's squares, joined into rows."""
+    import barren_fields_more as more
+    spots = {}  # square metre -> [the highest point drawn in it, where]
+    solid_boxes = [b for b in p.boxes if len(b) < 7 or b[6]]
+    for mesh in (p.solid, p.decor, p.aerial):
+        for face in mesh.f:
+            a, b, c = (np.array(mesh.v[i]) for i in face)
+            if max(a[1], b[1], c[1]) < BODY[0] or min(a[1], b[1], c[1]) > BODY[1]:
+                continue
+            n = max(1, min(120, int(math.ceil(max(np.linalg.norm(b - a), np.linalg.norm(c - a)) / 0.2))))
+            for i in range(n + 1):
+                for j in range(n + 1 - i):
+                    q = a + (b - a) * (i / n) + (c - a) * (j / n)
+                    if not BODY[0] <= q[1] <= BODY[1]:
+                        continue
+                    near = any(abs(q[0] - bx[0]) <= bx[3] / 2 + SHORT and abs(q[2] - bx[2]) <= bx[5] / 2 + SHORT
+                               and bx[1] + bx[4] / 2 > BODY[0] - 0.3 and bx[1] - bx[4] / 2 < BODY[1] for bx in solid_boxes)
+                    if near:
+                        continue
+                    key = (int(math.floor(q[0])), int(math.floor(q[2])))
+                    held = spots.setdefault(key, [q[1], q, 0])
+                    held[2] += 1
+                    if q[1] > held[0]:
+                        held[0], held[1] = q[1], q
+    # A lone twig or a rope's end is not worth a box.
+    cells = {k: v for k, v in spots.items() if v[2] >= 6}
+    for z in sorted({k[1] for k in cells}):
+        row = sorted(k[0] for k in cells if k[1] == z)
+        start = 0
+        for i in range(1, len(row) + 1):
+            if i < len(row) and row[i] == row[i - 1] + 1:
+                continue
+            run = [cells[(x, z)] for x in row[start:i]]
+            top = max(run, key=lambda v: v[0])
+            more.collider(p, (row[start] + row[i - 1] + 1) / 2.0, z + 0.5, float(row[i - 1] + 1 - row[start]), 1.0,
+                          min(max(float(top[0]), 0.9), BODY[1]), float(top[1][0]), float(top[1][2]))
+            start = i
+
+
 def flat(fn, *args):
     def build(f, p):
         fn(p, *args)
+        if fn.__name__ in COVERED:
+            cover(p)
         deepen(p)
         return np.zeros_like(f.X)
     return build

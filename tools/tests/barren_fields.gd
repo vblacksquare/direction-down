@@ -18,6 +18,12 @@ const STEEPEST := 2.5
 ## What stands once in a world, one of each, seen from everywhere.
 const GIANTS := ["bf_mast_3x3", "bf_ancients_5x5", "bf_elevator_3x3", "bf_harvester_3x3", "bf_great_tree_3x3"]
 
+## No large or ragged piece has more than this much of its model, square metres, at the height of a body and further
+## than a metre from any box: there one would walk through it.
+const BARE := 1.0
+const COVERED := ["bf_harvester_3x3", "bf_great_tree_3x3", "bf_elevator_3x3", "bf_water_tower_2x2", "bf_ancients_5x5",
+	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3"]
+
 var _world: World
 var _frames := 0
 var _failed := 0
@@ -43,6 +49,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_registry()
+	_check_boxes()
 	var built := 0
 	for s: int in SEEDS:
 		built += _check_seed(s)
@@ -173,6 +180,65 @@ func _wires_wrong(layout: LevelGenerator.Layout) -> int:
 	return wrong
 
 
+## The models against their boxes.
+func _check_boxes() -> void:
+	var wrong := []
+	for piece in PlanetDef.pieces_of(_planet):
+		if piece.id in COVERED:
+			var bare := _bare(piece)
+			if bare > BARE:
+				wrong.append("%s: %.1f m2" % [piece.id, bare])
+	_check("the large pieces are as solid as they are drawn", wrong, [])
+
+
+## How much of the model of a flat piece is at the height of a body with no box within a metre, square metres.
+func _bare(piece: LevelPieceDef) -> float:
+	var faces := _faces(piece)
+	var solid := piece.boxes.filter(func(b: Array) -> bool: return (b.size() < 7 or bool(b[6])) \
+		and b[1] + b[4] * 0.5 > 0.3 and b[1] - b[4] * 0.5 < 1.7)
+	var bare := {}
+	for t in faces.size() / 3:
+		var a := faces[t * 3]
+		var b := faces[t * 3 + 1]
+		var c := faces[t * 3 + 2]
+		if maxf(a.y, maxf(b.y, c.y)) < 0.6 or minf(a.y, minf(b.y, c.y)) > 1.7:
+			continue
+		var steps := clampi(ceili(maxf(a.distance_to(b), a.distance_to(c)) / 0.25), 1, 100)
+		for i in steps + 1:
+			for j in steps + 1 - i:
+				var p := a + (b - a) * (float(i) / steps) + (c - a) * (float(j) / steps)
+				var cell := Vector2i(floori(p.x * 4.0), floori(p.z * 4.0))
+				if p.y < 0.6 or p.y > 1.7 or bare.has(cell):
+					continue
+				if not solid.any(func(box: Array) -> bool:
+						return Vector2(maxf(absf(p.x - box[0]) - box[3] * 0.5, 0.0),
+							maxf(absf(p.z - box[2]) - box[5] * 0.5, 0.0)).length() <= 1.0):
+					bare[cell] = true
+	return bare.size() / 16.0
+
+
+## The triangles of a piece's model, in the piece's own space.
+func _faces(piece: LevelPieceDef) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	if piece.glb != "":
+		var scene: PackedScene = load(piece.glb if piece.glb.begins_with("res://")
+			else "res://mods/core/level/barren_fields/" + piece.glb)
+		var root := scene.instantiate()
+		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh == null or String(mi.name) == "terrain":
+				continue
+			var place := mi.transform
+			var up := mi.get_parent()
+			while up != null and up != root:
+				if up is Node3D:
+					place = (up as Node3D).transform * place
+				up = up.get_parent()
+			faces.append_array(place * mi.mesh.get_faces())
+		root.free()
+	return faces
+
+
 ## What stands wrong on the land: a part of a model with air under its sole, or with its top under the ground.
 func _adrift(layout: LevelGenerator.Layout, by_id: Dictionary) -> Array:
 	var wrong := []
@@ -214,23 +280,7 @@ func _steepest(layout: LevelGenerator.Layout) -> float:
 func _model(piece: LevelPieceDef) -> Array:
 	if _parts.has(piece.id):
 		return _parts[piece.id]
-	var faces := PackedVector3Array()
-	if piece.glb != "":
-		var scene: PackedScene = load(piece.glb if piece.glb.begins_with("res://")
-			else "res://mods/core/level/barren_fields/" + piece.glb)
-		var root := scene.instantiate()
-		for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-			var mi := node as MeshInstance3D
-			if mi.mesh == null or String(mi.name) == "terrain":
-				continue
-			var place := mi.transform
-			var up := mi.get_parent()
-			while up != null and up != root:
-				if up is Node3D:
-					place = (up as Node3D).transform * place
-				up = up.get_parent()
-			faces.append_array(place * mi.mesh.get_faces())
-		root.free()
+	var faces := _faces(piece)
 	var key := {}
 	var parent: Array[int] = []
 	var find := func(i: int) -> int:
