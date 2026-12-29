@@ -7,6 +7,7 @@ extends RefCounted
 
 const NOT_ALLOWED := "the host has switched full access off (setting claude_director.full_access)"
 const NO_CODE := "eval runs code on the host's computer: the host has to allow it (setting claude_director.any_code)"
+const NO_RUN := "no run is on, or the level is still being built. In the lobby use the tool lobby"
 const MOST_COMMANDS := 20
 const MOST_AT_ONCE := 200
 ## The console answers with whole tables at times.
@@ -28,10 +29,11 @@ func fault(line: String = "") -> String:
 
 # --- Commands -----------------------------------------------------------------------
 
-## The tool `command`: a line as the console takes it, several separated by ";". `player`: who is "me" in it.
+## The tool `command`: a line as the console takes it, several separated by ";". `player`: who is "me" in it. "failed"
+## says which of several did.
 func command(given: Dictionary) -> Dictionary:
 	var why := fault()
-	var lines := Commands.split(str(given.get("line", "")))
+	var lines := Commands.split(_text(given, "line"))
 	if why == "" and lines.is_empty():
 		why = "line: a command, or several with ; between them. commands says which there are"
 	elif why == "" and lines.size() > MOST_COMMANDS:
@@ -39,21 +41,21 @@ func command(given: Dictionary) -> Dictionary:
 	if why != "":
 		return {"error": why}
 	var out := []
-	var failed := 0
+	var failed: Array[String] = []
 	for line in lines:
 		var one := {"command": line}
 		one.merge(_run(line, given.get("player")))
-		failed += 1 if one.has("error") else 0
+		if one.has("error"):
+			failed.append("%s: %s" % [line, one.error])
 		out.append(one)
-	if failed == lines.size():
-		return {"error": "; ".join(out.map(func(one: Dictionary) -> String: return "%s: %s" % [one.command, one.error]))}
-	return {"results": out}
+	if failed.size() == lines.size():
+		return {"error": "; ".join(failed)}
+	return {"results": out} if failed.is_empty() else {"results": out, "failed": failed}
 
 
 func _run(line: String, player: Variant) -> Dictionary:
 	var world := ModMessages.world
 	var console := _console()
-	var lobby := _lobby()
 	var def := Commands.find(_id(line))
 	var me: Player = null
 	var why := fault(line)
@@ -62,8 +64,8 @@ func _run(line: String, player: Variant) -> Dictionary:
 			why = "no such command; commands says which there are"
 		elif def.side != "server":
 			why = "it runs in a player's own game, which you cannot reach"
-		elif console == null or world == null or (lobby != null and lobby.holds_run()) or world.stages.busy():
-			why = "no run is on, or the level is still being built. In the lobby use the tool lobby"
+		elif console == null or world == null or is_held() or world.stages.busy():
+			why = NO_RUN
 		else:
 			me = _me(world, player)
 			if me == null and player != null:
@@ -85,17 +87,13 @@ static func _id(line: String) -> String:
 	return "" if words.is_empty() else str(words[0][0]).to_lower()
 
 
-## The player named, dead or alive; without one the host, or whoever is there, the living first.
+## The player named, without one the host, dead or alive. On a server without a host only one who is there alone: nobody
+## gets what was meant for another.
 static func _me(world: World, player: Variant) -> Player:
 	if player != null:
 		return world.players.get(int(player)) if player is int or player is float else null
 	var host: Player = world.players.get(world.host_peer())
-	if host != null and host.alive:
-		return host
-	for p: Player in world.players.values():
-		if p.alive:
-			return p
-	return host if host != null or world.players.is_empty() else world.players.values()[0]
+	return world.players.values()[0] if host == null and world.players.size() == 1 else host
 
 
 static func _is_host_meant(def: CommandDef, line: String, world: World, me: Player) -> bool:
@@ -108,7 +106,7 @@ func list(given: Dictionary) -> Dictionary:
 	var why := fault()
 	if why != "":
 		return {"error": why}
-	var filter := str(given.get("filter", "")).to_lower()
+	var filter := _text(given, "filter").to_lower()
 	if given.get("ids_of") != null:
 		return _ids(str(given.ids_of), filter)
 	var out := []
@@ -146,9 +144,9 @@ static func _ids(kind: String, filter: String) -> Dictionary:
 func place(given: Dictionary, world: World, at: Variant, slots: Array = []) -> Dictionary:
 	if given.get("remove") != null:
 		return _remove(given.remove, world)
-	var what := str(given.get("what", ""))
-	var id := str(given.get("id", ""))
-	var elite := str(given.get("elite", ""))
+	var what := _text(given, "what")
+	var id := _text(given, "id")
+	var elite := _text(given, "elite")
 	var count := clampi(_whole(given.get("count"), 1), 1, MOST_AT_ONCE)
 	var known: Dictionary = {"enemy": Content.enemies, "card": Content.items, "object": Content.map_objects}.get(what, {})
 	var why := fault()
@@ -161,7 +159,9 @@ func place(given: Dictionary, world: World, at: Variant, slots: Array = []) -> D
 			why = "at [x, z], an object there is or a living player: where to put it"
 		elif elite != "" and (what != "enemy" or not Content.elites.has(elite)):
 			why = "elite: an id of ids_of elite, only for an enemy"
-		elif world.run_over or world.in_flight() or world.stages.busy():
+		elif is_held() or world.stages.busy():
+			why = NO_RUN
+		elif world.run_over or world.in_flight():
 			why = "nothing can be placed now: the run is over or the players are between planets"
 	if why != "":
 		return {"error": why}
@@ -296,6 +296,22 @@ func _console() -> Console:
 
 func _lobby() -> Lobby:
 	return _node("Lobby") as Lobby
+
+
+## Whether the players are in the lobby.
+func is_in_lobby() -> bool:
+	var lobby := _lobby()
+	return lobby != null and lobby.open
+
+
+func is_held() -> bool:
+	var lobby := _lobby()
+	return lobby != null and lobby.holds_run()
+
+
+## "" for what is left out or null.
+static func _text(given: Dictionary, key: String) -> String:
+	return "" if given.get(key) == null else str(given[key])
 
 
 static func _real(v: Variant, fallback: float) -> float:

@@ -207,6 +207,7 @@ func _poll() -> void:
 			_open()
 		return
 	http.poll()
+	_mind_lobby()
 	if world != null and pause.watch(world):
 		report.tell("the host has lifted your pause", true)
 	if _waiting.is_empty():
@@ -223,7 +224,7 @@ func _poll() -> void:
 func _begin(ctx: Dictionary) -> void:
 	if not ctx.world.is_server:
 		return
-	_let_go()
+	_leave_run()
 	_start()
 	world = ctx.world
 	orders = Orders.new(world)
@@ -250,6 +251,13 @@ func _begin(ctx: Dictionary) -> void:
 	reactions.tell = report.tell
 	reactions.place_of = map.place_of
 	report.tell("the run has begun")
+
+
+## The run was left without an end (the commands restart and lobby): what was saved up in it is not for the next one.
+func _leave_run() -> void:
+	if world != null and is_instance_valid(world):
+		purse.forget()
+	_let_go()
 
 
 ## The match is the game's again.
@@ -348,6 +356,7 @@ func _call(tool: String, given: Dictionary, reply: Callable) -> void:
 	_silent = 0.0
 	if world != null and not is_instance_valid(world):
 		world = null
+	_mind_lobby()
 	if tool == "wait":
 		var seconds := clampf(_number(given.get("seconds"), 15.0), WAIT_LEAST, WAIT_MOST)
 		var now := Time.get_ticks_msec()
@@ -389,18 +398,19 @@ func _do(tool: String, given: Dictionary) -> Dictionary:
 	return hands[tool].call() if hands.has(tool) else {"error": "no tool %s" % tool}
 
 
-## A step of a reaction, in the middle of the match's tick. A command may end the run or change the level, so it waits for
-## the end of the frame, and only a failure is told.
+## A step of a reaction. The step before it may have ended the run.
 func _react_with(tool: String, given: Dictionary) -> Dictionary:
-	if world == null:
-		return {"error": "the run is over"}
-	if tool != "command":
-		return _do(tool, given)
-	(func() -> void:
-		var result := access.command(given)
-		if result.has("error") and world != null:
-			report.tell("a command of your reaction failed: %s" % result.error, true)).call_deferred()
-	return {}
+	_mind_lobby()
+	if tool == "command":
+		return access.command(given)
+	return {"error": "the run is over"} if world == null else _do(tool, given)
+
+
+## The command `lobby` brings the players back there without an end of the run: it is over for us all the same. The next
+## one is told by "run.started".
+func _mind_lobby() -> void:
+	if world != null and access.is_in_lobby():
+		_leave_run()
 
 
 func _take_over(given: Dictionary) -> Dictionary:
@@ -828,7 +838,8 @@ func _place(given: Dictionary) -> Dictionary:
 	var at: Variant = _spot(given)
 	if at == null and given.get("at") == null and given.get("object") == null:
 		var near := _player(given.get("player"))
-		at = near.position if near != null else null
+		# On the ground, also under one who flies.
+		at = _ground([near.position.x, near.position.z]) if near != null else null
 	var slots := []
 	var out := access.place(given, world, at, slots)
 	slots = slots.filter(func(i: int) -> bool: return i >= 0 and orders.heeds(i))

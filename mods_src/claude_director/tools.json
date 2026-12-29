@@ -896,7 +896,7 @@
 					},
 					"player": {
 						"type": "integer",
-						"description": "Id of the player who is \"me\" in it. Left out: the host"
+						"description": "Id of the player who is \"me\" in it. Left out: the host, also a fallen one; on a server without a host one who plays alone"
 					}
 				},
 				"required": [

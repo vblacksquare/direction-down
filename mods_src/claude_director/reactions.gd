@@ -81,7 +81,11 @@ func happened(event: String, facts: Dictionary) -> void:
 
 func step(delta: float) -> void:
 	for one: Array in _due:
-		_do(one[0], one[1], one[2])
+		if one[1].any(func(s: Dictionary) -> bool: return s.tool == "command"):
+			# It may end the run or change the level: not in the middle of a tick.
+			_do.call_deferred(one[0], one[1], one[2])
+		else:
+			_do(one[0], one[1], one[2])
 	_due.clear()
 	_wait -= delta
 	if _wait > 0.0 or list.is_empty():
@@ -140,7 +144,9 @@ func _do(name: String, steps: Array, player: int) -> void:
 				else:
 					given.erase(key)
 		var result: Dictionary = act.call(one.tool, given)
-		said.append("%s: %s" % [one.tool, result.error if result.has("error") else "done"])
+		# Of several commands in one step some may have failed.
+		var wrong: String = result.error if result.has("error") else "; ".join(result.get("failed", []))
+		said.append("%s: %s" % [one.tool, wrong if wrong != "" else "done"])
 	tell.call("your reaction %s went off (%s)" % [name, "; ".join(said)], true)
 
 
