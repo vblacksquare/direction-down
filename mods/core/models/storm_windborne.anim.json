@@ -4,18 +4,18 @@
 	"bones": 76,
 	"ids_per_row": 76,
 	"table_rows": 145,
-	"frames": 1503,
+	"frames": 2625,
 	"data": "storm_windborne.vat",
 	"bounds": {
 		"position": [
-			-9.4752,
+			-9.4696,
 			-4.9517,
-			-11.2469
+			-11.2326
 		],
 		"size": [
-			20.1129,
+			20.1093,
 			33.4449,
-			22.2403
+			22.7349
 		]
 	},
 	"height": 11.5787,
@@ -85,91 +85,154 @@
 		},
 		"sweep": {
 			"start": 561,
-			"frames": 76,
+			"frames": 64,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"sweep_torn": {
-			"start": 637,
-			"frames": 76,
+			"start": 625,
+			"frames": 64,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"sweep_bare": {
-			"start": 713,
-			"frames": 76,
+			"start": 689,
+			"frames": 64,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"lanes": {
-			"start": 789,
-			"frames": 88,
-			"fps": 29.999999999999996,
+			"start": 753,
+			"frames": 85,
+			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"lanes_torn": {
-			"start": 877,
-			"frames": 88,
-			"fps": 29.999999999999996,
+			"start": 838,
+			"frames": 85,
+			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"lanes_bare": {
-			"start": 965,
-			"frames": 88,
-			"fps": 29.999999999999996,
+			"start": 923,
+			"frames": 85,
+			"fps": 30.000000000000004,
 			"loop": false,
 			"speed": 0.0
 		},
 		"fling": {
-			"start": 1053,
+			"start": 1008,
 			"frames": 67,
 			"fps": 29.999999999999996,
 			"loop": false,
 			"speed": 0.0
 		},
 		"fling_torn": {
-			"start": 1120,
+			"start": 1075,
 			"frames": 67,
 			"fps": 29.999999999999996,
 			"loop": false,
 			"speed": 0.0
 		},
 		"fling_bare": {
-			"start": 1187,
+			"start": 1142,
 			"frames": 67,
 			"fps": 29.999999999999996,
 			"loop": false,
 			"speed": 0.0
 		},
+		"gust": {
+			"start": 1209,
+			"frames": 76,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
 		"gust_torn": {
-			"start": 1254,
+			"start": 1285,
 			"frames": 76,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"gust_bare": {
-			"start": 1330,
+			"start": 1361,
 			"frames": 76,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
+		"bolt": {
+			"start": 1437,
+			"frames": 169,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"bolt_torn": {
+			"start": 1606,
+			"frames": 169,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
 		"bolt_bare": {
-			"start": 1406,
-			"frames": 97,
+			"start": 1775,
+			"frames": 169,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stoop": {
+			"start": 1944,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stoop_torn": {
+			"start": 2053,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stoop_bare": {
+			"start": 2162,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"reel": {
+			"start": 2271,
+			"frames": 118,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"reel_torn": {
+			"start": 2389,
+			"frames": 118,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"reel_bare": {
+			"start": 2507,
+			"frames": 118,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"attack": {
 			"start": 561,
-			"frames": 76,
+			"frames": 64,
 			"fps": 30.0,
 			"loop": false,
 			"speed": 0.0
@@ -187,7 +250,7 @@
 		},
 		"sweep": {
 			"clip": "sweep",
-			"time": 1.4,
+			"time": 1.2,
 			"position": [
 				-7.5809,
 				1.0356,
@@ -196,7 +259,7 @@
 		},
 		"sweep_torn": {
 			"clip": "sweep_torn",
-			"time": 1.4,
+			"time": 1.2,
 			"position": [
 				-7.5809,
 				1.0356,
@@ -205,7 +268,7 @@
 		},
 		"sweep_bare": {
 			"clip": "sweep_bare",
-			"time": 1.4,
+			"time": 1.2,
 			"position": [
 				-7.6848,
 				1.318,
@@ -266,36 +329,117 @@
 				-0.1488
 			]
 		},
+		"gust": {
+			"clip": "gust",
+			"time": 1.6,
+			"position": [
+				-4.3112,
+				8.6299,
+				0.2521
+			]
+		},
 		"gust_torn": {
 			"clip": "gust_torn",
-			"time": 1.5,
+			"time": 1.6,
 			"position": [
-				-0.3764,
-				5.2513,
-				-2.7977
+				-4.3112,
+				8.6299,
+				0.2521
 			]
 		},
 		"gust_bare": {
 			"clip": "gust_bare",
-			"time": 1.5,
+			"time": 1.6,
 			"position": [
-				-0.3393,
-				5.2657,
-				-2.7977
+				-4.1606,
+				8.7994,
+				0.2521
+			]
+		},
+		"bolt": {
+			"clip": "bolt",
+			"time": 4.0,
+			"position": [
+				-0.8434,
+				-1.9451,
+				-7.3111
+			]
+		},
+		"bolt_torn": {
+			"clip": "bolt_torn",
+			"time": 4.0,
+			"position": [
+				-0.8434,
+				-1.9451,
+				-7.3111
 			]
 		},
 		"bolt_bare": {
 			"clip": "bolt_bare",
-			"time": 2.0,
+			"time": 4.0,
 			"position": [
 				-1.0825,
 				-1.9065,
 				-7.3111
 			]
 		},
+		"stoop": {
+			"clip": "stoop",
+			"time": 1.8,
+			"position": [
+				0.8837,
+				-4.1798,
+				1.1968
+			]
+		},
+		"stoop_torn": {
+			"clip": "stoop_torn",
+			"time": 1.8,
+			"position": [
+				0.8837,
+				-4.1798,
+				1.1968
+			]
+		},
+		"stoop_bare": {
+			"clip": "stoop_bare",
+			"time": 1.8,
+			"position": [
+				0.5939,
+				-4.2094,
+				1.1968
+			]
+		},
+		"reel": {
+			"clip": "reel",
+			"time": 3.5,
+			"position": [
+				-0.171,
+				7.8603,
+				-0.8759
+			]
+		},
+		"reel_torn": {
+			"clip": "reel_torn",
+			"time": 3.5,
+			"position": [
+				-0.0704,
+				7.5857,
+				-1.2572
+			]
+		},
+		"reel_bare": {
+			"clip": "reel_bare",
+			"time": 3.5,
+			"position": [
+				-0.1669,
+				7.3044,
+				-1.5429
+			]
+		},
 		"attack": {
 			"clip": "attack",
-			"time": 1.4,
+			"time": 1.2,
 			"position": [
 				-7.5809,
 				1.0356,
