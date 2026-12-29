@@ -4,6 +4,31 @@ The part of the [rebalance](README.md) that covers the nine bosses, the Pawnbrok
 mini-bosses. **Everything here is arithmetic on the code: nothing was run, played or measured, and no test was run.** A
 boss can end any planet (ten planets come on stages 1 to 4 at random), so all are equal at the same difficulty.
 
+## Harder by 30%, and grown like the enemies
+
+At Denis's word on 29 December 2026: every boss 30% harder on every difficulty, and growing about as the enemies do, a
+little faster. **The rest of this file is of the numbers before it.**
+
+- Health: `base × (1 + 2.15 (d − 1)^1.3) × (1 + 0.8 × further players)`, base 3700 / 3850 / 4000 (1400 / 1450 / 1500
+  before, with 4.4 for 2.15). An enemy's is `1 + 1.8 (d − 1)^1.15`.
+- Blows: `damage_pct` 30 on the boss itself. **The `damage` of its attacks is written without it**: at most 32, or 25 with
+  a windup of 1.1 s or less, lands as 42 and 32. A cast in nobody's name (slot −1) does not get it.
+
+One hero, planets of 8 minutes, `calm`:
+
+| Planet | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Difficulty at the boss | 2.2 | 4.1 | 6.4 | 9.3 | 12.6 |
+| Health of 3850, against before | 14k, × 1.50 | 40k, × 1.37 | 79k, × 1.33 | 133k, × 1.32 | 204k, × 1.31 |
+| Growth of a boss / of an enemy | 3.7 / 3.2 | 10.3 / 7.6 | 20 / 14 | 35 / 22 | 53 / 31 |
+| Fight, seconds: calm | 122 | 126 | 125 | 111 | 98 |
+| normal | 174 | 186 | 186 | 167 | 148 |
+| hard | 211 | 229 | 231 | 207 | 184 |
+| merciless | 526 | 597 | 611 | 553 | 494 |
+
+Called early it is no longer soft: in the first minute 4.6k on calm (2.0k before) and 8.8k on merciless (4.8k before).
+Counted only; the bosses are being remade one by one ([../bosses/README.md](../bosses/README.md)).
+
 ## What changed
 
 | What | Before | After |

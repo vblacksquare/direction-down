@@ -162,13 +162,13 @@ func _items() -> void:
 func _pawnbroker() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 1450.0,
+		"health": 3850.0,
 		"speed": 2.7,
 		"behavior": _walk,
 		"attack_range": 5.0,
 		"radius": 2.0,
 		"height": 9.8,
-		"stats": {"size_pct": 50.0},  # half as large again, her blows with her
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, her blows with her
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
@@ -190,7 +190,7 @@ func _pawnbroker() -> void:
 				{"below": SECOND, "items": {"pawn_interest": 1}, "name_key": "PHASE_PAWN_OVERDUE"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

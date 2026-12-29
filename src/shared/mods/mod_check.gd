@@ -12,7 +12,7 @@ const SUGGEST := 0.5
 ## The keys of EnemyDef.boss the game reads. A mod may keep its own there: only what looks like a typo is told.
 const BOSS_KEYS := ["phases", "health_per_player", "health_per_difficulty", "health_difficulty_power", "arrival", "director_rate", "finale",
 	"evacuation", "line_key", "arrival_tide", "drops", "planets", "roar", "music", "mini", "sleeps",
-	"call", "default", "chains"]
+	"call", "default", "chains", "nature"]
 
 
 ## subscriptions: [mod id, event] of every api.on().

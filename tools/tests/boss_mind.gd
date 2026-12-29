@@ -42,6 +42,7 @@ func _physics_process(_delta: float) -> void:
 	_check_ahead()
 	_check_whom()
 	_check_rest()
+	_check_moves()
 	_check_hook()
 	_check_every_boss()
 	_check_health()
@@ -60,6 +61,31 @@ func _check_chains_named() -> void:
 				if not Content.enemy_attacks.has(one):
 					unknown.append(one)
 		_check("%s has chains, of attacks there are" % def.id, [chains.is_empty(), unknown], [false, []])
+
+
+## An attack with "moves": the boss walks on at that share of its speed, starts nothing else, and is free after it.
+func _check_moves() -> void:
+	var e := _world.enemies
+	var slot := _boss("rotten_treant")
+	_place(_a, Vector3(30.0, 0.0, 0.0))
+	_send_off(_b)
+	var spit := EnemyAttackDef.new({"id": "treant_spit", "shape": "volley", "projectile": "treant_clod", "windup": 0.5,
+		"duration": 0.5, "recover": 0.5, "max_range": 70.0, "moves": 0.4, "muzzle": Vector3(0.0, 5.0, 0.0)})
+	var go := func() -> float:
+		e._behave(slot, e.defs[e.etype[slot]], DT, 1, _a.position, 30.0, _world.alive_player_targets())
+		return snappedf(e._turn.direction.length(), 0.01)
+	_check("a boss walks at its own pace", go.call(), 1.0)
+	_world.enemy_attacks.cast(spit, slot, e.pos[slot])
+	_check("... slower while it spits, but it does walk", [go.call(), e.rooted[slot] <= 0.0], [0.4, true])
+	_check("... and starts nothing else", e.ready_for(slot, "treant_slam"), false)
+	var from := e.pos[slot]
+	e.pos[slot] += Vector3(4.0, 0.0, 0.0)
+	for k in roundi(1.6 / DT):
+		_world.enemy_attacks.step(DT)
+	_check("after it, at its own pace again", [_world.enemy_attacks.is_striding(slot), go.call()], [false, 1.0])
+	_world.enemy_attacks.end_casts()
+	e.pos[slot] = from
+	e.kill(slot)
 
 
 ## A phase that replaces the attacks takes the old ones away.
@@ -208,7 +234,7 @@ func _check_health() -> void:
 				break
 		health[hard] = float(_world.boss_fight.fight(fight).max_hp)
 		_world.boss_fight.end_fight(fight)
-	_check("its health at difficulty 5", absf(health[5.0] / health[1.0] - (1.0 + 4.4 * pow(4.0, 1.3))) < 0.01, true)
+	_check("its health at difficulty 5", absf(health[5.0] / health[1.0] - (1.0 + 2.15 * pow(4.0, 1.3))) < 0.01, true)
 
 
 ## What a boss attacks with in so many choices, nothing on its cooldown: id -> times.

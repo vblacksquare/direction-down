@@ -126,13 +126,13 @@ func _treant() -> void:
 	api.enemy({
 		"id": "rotten_treant",
 		"tracks": "treant_track",
-		"health": 1450.0,
+		"health": 3850.0,
 		"speed": 2.7,
 		"behavior": _walk,
 		"attack_range": 4.0,  # how near it comes
 		"radius": 2.4,
 		"height": 10.6,
-		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
@@ -146,11 +146,21 @@ func _treant() -> void:
 		"bearings": [0.66, 0.33],
 		"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2},
 		"boss": {
+			# Slow, long arms, and the forest obeys it: it drives the hero together with roots and slams.
+			"nature": {"extra": ["warband_roots", "warband_boulders"], "stance": 5.0,
+				"chains": {"warband_roots": ["treant_slam", "treant_vines"], "treant_vines": ["warband_roots", "treant_slam"],
+					"treant_slam": ["treant_swipe_left", "treant_swipe_right"], "treant_swipe_right": ["treant_swipe_left", "treant_slam"],
+					"treant_swipe_left": ["treant_slam", "warband_roots"]},
+				"against": {
+					# The thrown ones come between him and his spear.
+					"navij": {"treant_vines": 1.3, "treant_slam": 1.15},
+					"hex": {"warband_roots": 1.35, "warband_boulders": 1.3},
+					"ruda": {"warband_boulders": 1.4, "treant_vines": 0.8}}},
 			# It stays the first planet's, though the last city borrows it.
 			"default": true,
 			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1}}],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

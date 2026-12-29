@@ -136,14 +136,14 @@ static func _attacks_of(stage: int) -> Array:
 func _boss() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 1450.0,
+		"health": 3850.0,
 		"speed": 3.0,
 		"behavior": _walk,
 		"attack_range": 4.5,
 		"radius": 2.2,
 		# The top of its highest ribbon: the horn stands at about 10, the claws of its feet hang clear of the ground.
 		"height": 11.0,
-		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 210.0,
@@ -168,7 +168,7 @@ func _boss() -> void:
 					"name_key": "PHASE_STORM_BREAKS"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {

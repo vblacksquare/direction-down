@@ -135,13 +135,13 @@ func _items() -> void:
 func _sower() -> void:
 	api.enemy({
 		"id": ID,
-		"health": 1500.0,
+		"health": 4000.0,
 		"speed": 2.2,
 		"behavior": _walk,
 		"attack_range": 6.0,
 		"radius": 2.6,
 		"height": 10.0,
-		"stats": {"size_pct": 50.0},  # half as large again, its blows with it
+		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, its blows with it
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 220.0,
@@ -162,7 +162,7 @@ func _sower() -> void:
 				{"below": 0.33, "items": {"fields_reaping": 1}, "name_key": "PHASE_FIELDS_REAPING"},
 			],
 			"health_per_player": 0.8,
-			"health_per_difficulty": 4.4,
+			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
 			"chains": {
