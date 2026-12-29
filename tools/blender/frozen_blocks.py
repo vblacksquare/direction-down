@@ -636,18 +636,40 @@ def catalogue():
 # ---------------------------------------------------------------------------------------------------------
 
 def splinters(seed, count, hmax, colour):
+    """Shards of ice broken off short. The scatter is lit as the ground is, every face alike, so what tells one face
+    from another is painted into its corners."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
+    sun = np.array((-0.55, 0.65, -0.52))
     for n in range(count):
         a, r = rng.uniform(0, 6.28), 0.0 if n == 0 else rng.uniform(0.06, 0.2)
         x, z = r * math.cos(a), r * math.sin(a)
         h = rng.uniform(0.4, 1.0) * hmax * (1.0 if n == 0 else 0.7)
-        w = h * 0.16
-        lean = (math.cos(a) * h * 0.4, math.sin(a) * h * 0.4)
-        base = [m.vert((x + w * math.cos(k * 2.1), 0.0, z + w * math.sin(k * 2.1)), tuple(c * 0.6 for c in colour)) for k in range(3)]
-        tip = m.vert((x + lean[0], h, z + lean[1]), tuple(min(c * 1.4, 1.0) for c in colour))
-        for k in range(3):
-            m.tri(base[k], base[(k + 1) % 3], tip, "scatter", 0.9 + 0.1 * k, (x, h * 0.3, z))
+        w = h * 0.17
+        lean = np.array((math.cos(a) * h * 0.4, 0.0, math.sin(a) * h * 0.4))
+        turn = rng.uniform(0, 6.28)
+        wide = [rng.uniform(0.6, 1.2) for _ in range(4)]
+        foot, shoulder = [], []
+        for k in range(4):
+            u = np.array((math.cos(turn + k * math.pi / 2), 0.0, math.sin(turn + k * math.pi / 2))) * wide[k]
+            foot.append(np.array((x, 0.0, z)) + u * w)
+            shoulder.append(np.array((x, h * rng.uniform(0.5, 0.72), z)) + u * w * 0.75 + lean * 0.6)
+        tip = np.array((x, h, z)) + lean
+
+        def face(points, shades, centre=np.array((x, h * 0.4, z))):
+            normal = np.cross(points[1] - points[0], points[2] - points[0])
+            normal /= max(np.linalg.norm(normal), 1e-6)
+            if np.dot(normal, points[0] - centre) < 0.0:
+                normal = -normal
+            lit = 0.45 + 0.85 * max(float(np.dot(normal, sun)), 0.0)
+            ids = [m.vert(tuple(q), tuple(min(c * lit * t, 1.0) for c in colour)) for q, t in zip(points, shades)]
+            m.tri(ids[0], ids[1], ids[2], "scatter", 1.0, tuple(centre))
+
+        for k in range(4):
+            nxt = (k + 1) % 4
+            face((foot[k], foot[nxt], shoulder[nxt]), (0.5, 0.5, 1.0))
+            face((foot[k], shoulder[nxt], shoulder[k]), (0.5, 1.0, 1.0))
+            face((shoulder[k], shoulder[nxt], tip), (1.0, 1.0, 1.5))
     return m
 
 
@@ -673,8 +695,8 @@ SCATTER = {
         ("rime_tuft_c", lambda: frozen_tuft(64, 12, 0.36)),
     ],
     "bush": [
-        ("splinters_a", lambda: splinters(71, 5, 1.0, (0.16, 0.32, 0.58))),
-        ("splinters_b", lambda: splinters(72, 3, 1.5, (0.12, 0.26, 0.5))),
+        ("splinters_a", lambda: splinters(71, 5, 0.6, (0.13, 0.26, 0.47))),
+        ("splinters_b", lambda: splinters(72, 3, 0.85, (0.1, 0.21, 0.4))),
         ("frozen_thorn", lambda: lb.shrub(73, 14, 0.7, 0.4, 1, (0.1, 0.13, 0.2), (0.3, 0.4, 0.6), bark=(0.02, 0.024, 0.035),
                                           leaf_size=(0.02, 0.05), dead=0.9)),
     ],
