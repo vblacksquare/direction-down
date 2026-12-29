@@ -7,6 +7,7 @@ extends RefCounted
 ## The heights whose contour lines run along the cliffs: the gullies' walls, then the two climbs between shelves. A
 ## line is skinned only where the face does not already reach down past the line before it.
 const Rock := preload("storm_roost_rock.gdshader")
+const Relic := preload("res://src/client/relic.gdshader")
 
 const LEVELS: Array[float] = [-4.5, 3.5, 10.0]
 ## The grid the lines are traced on and the least height of a face worth skinning, metres.
@@ -54,6 +55,28 @@ const TURF_SLOT := 3
 const STRAW_SLOT := 6
 ## How much of the meadow grows on what faces up: little on the faces, all of it on the rim.
 const FACE_MOSS := 0.16
+
+
+## The rock of the pieces is shaded like that of the cliffs, on this planet alone: their material is every planet's, so
+## what the level drew with it is given a copy with the planet's own shader.
+static func shade_pieces(level: Node3D) -> void:
+	var rock := float(LevelTextures.LAYERS.find("rock"))
+	var made := {}
+	for node: Node in level.get_children():
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		var look := mi.mesh.surface_get_material(0) as ShaderMaterial
+		if look == null or look.shader != Relic or look.get_shader_parameter("layer") != rock:
+			continue
+		if not made.has(look):
+			var own := look.duplicate() as ShaderMaterial
+			own.shader = Rock
+			own.set_shader_parameter("meet", 1.0)
+			GroundBlend.register(own)
+			GroundColors.apply(own)
+			made[look] = own
+		mi.set_surface_override_material(0, made[look])
 
 
 static func build(layout: LevelGenerator.Layout) -> Node3D:

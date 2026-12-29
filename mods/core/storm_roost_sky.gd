@@ -32,6 +32,7 @@ static func register(api: ModApi, planet: String) -> void:
 		sky.map_half = level.layout.map_half()
 		sky.air_color = level.air.fog_color
 		level.add_child(sky)
+		Cliffs.shade_pieces(level)
 		level.add_child(Cliffs.build(level.layout))
 		level.add_child(Litter.build(level.layout))
 		level.add_child(Weather.spray(level.layout, level.air.fog_color)))

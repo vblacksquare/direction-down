@@ -1,8 +1,8 @@
 shader_type spatial;
-// The faces of the Storm Roost's cliffs (storm_roost_cliffs.gd): the rock of src/client/relic.gdshader, with two
-// differences. No ground climbs up it: these faces stand over sloping ground, and what meets ground elsewhere would
-// smear its colour up them in ragged patches. And the sky fills their shade: under the low storm light a whole wall
-// turned from the sun would otherwise be one near-black shape.
+// The rock of the Storm Roost, its cliffs and its pieces (storm_roost_cliffs.gd): the rock of src/client/relic.gdshader,
+// with two differences. The sky fills its shade: under the low storm light a whole wall turned from the sun would
+// otherwise be one near-black shape. And the ground climbs only up what stands on it (`meet` 1): the cliffs' faces stand
+// over sloping ground, and its colour would run up them in ragged patches.
 
 uniform sampler2DArray albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_tex : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -16,11 +16,14 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float moss = 0.5;
 // The share of the sun's light that reaches what is turned from it, from all over the sky.
 uniform float fill = 0.12;
+// 1: the colour of the ground climbs its foot.
+uniform float meet = 0.0;
 uniform float lit_level = 0.72;
 uniform float half_level = 0.34;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
+#include "res://src/client/ground_blend.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -82,6 +85,8 @@ void fragment() {
 	float lie = smoothstep(0.5, 0.62, nrm.y + (vnoise3(world_pos * 0.7) * 0.6 + vnoise3(world_pos * 3.1) * 0.4 - 0.5) * 0.7)
 			* clamp(moss * 1.4, 0.0, 1.0);
 	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
+
+	col = mix(col, meet_ground(col, world_pos, 0.38, 1.0), meet);
 
 	ALBEDO = weathered(col, world_pos, nrm.y) * cloud_tint;
 	ROUGHNESS = mix(0.8, 0.45, weather_wet);
