@@ -243,12 +243,6 @@ func _check_hover() -> void:
 	for entry: Control in sheet._tips:
 		var tip: Dictionary = sheet._tips[entry].call()
 		_check_text(tip)
-	# These lie on what the heroes of a run strike, never on the heroes: the strip needs no room for them.
-	for id: String in ["ghostly_magic", "ghostly_slow", "hex_mark", "sea_drag"]:
-		me.effects.erase(Effects.index_of(id))
-	hud._process(0.016)
-	await get_tree().process_frame
-	await get_tree().process_frame
 	var screen := hud.get_viewport().get_visible_rect()
 	var parts: Array[Control] = sheet._panels.duplicate()
 	parts.append_array([hud._abilities, hud._own[0]])

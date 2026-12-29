@@ -16,7 +16,7 @@ const TOP := 12.0
 ## Left free under the panels: the health on the left, the abilities on the right.
 const BOTTOM := 146.0
 const BOTTOM_RIGHT := 128.0
-const EFFECTS_WIDTH := 348.0
+const EFFECTS_WIDTH := 340.0
 ## How far the inner side of a panel leans in, and what is left between it and the text where it is nearest.
 const LEAN := 14.0
 const EDGE := 22.0
@@ -153,6 +153,8 @@ func _ready() -> void:
 	_effects.offset_right = 0.0
 	_panels.append(_effects)
 	set_strip_top(TOP)
+	_effects.resized.connect(_fit_strip)
+	resized.connect(_fit_strip)
 
 	_mark = Control.new()
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -234,6 +236,14 @@ func tip_at(at: Vector2) -> Dictionary:
 	return (_tips[entry] as Callable).call() if entry else {}
 
 
+## More effects than there is room for under each other, as cards and mods may bring, are drawn smaller.
+func _fit_strip() -> void:
+	var room := size.y - _effects.offset_top - TOP
+	var fits := clampf(room / maxf(_effects.size.y, 1.0), 0.3, 1.0) if room > 0.0 else 1.0
+	_effects.pivot_offset = Vector2(_effects.size.x / 2.0, 0.0)
+	_effects.scale = Vector2(fits, fits)
+
+
 ## Whether an entry is one of the effects at the top, not of the lists at the sides.
 func in_strip(entry: Control) -> bool:
 	return _effects.is_ancestor_of(entry)
@@ -266,6 +276,7 @@ func set_run(gold: String, time: String, difficulty: String, color: Color = UiSt
 func set_strip_top(y: float) -> void:
 	_effects.offset_top = y
 	_effects.offset_bottom = y
+	_fit_strip()
 
 
 ## Builds the sheet anew. What changes by itself (effects, barriers, stats that go by the mana) is in update().
