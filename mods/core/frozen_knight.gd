@@ -33,6 +33,7 @@ const ECHO := "frozen_knight_echo"
 
 ## Its shapes.
 const LANE := "frozen_knight_lane"
+const ARC := "frozen_knight_arc"
 const SPOKES_SHAPE := "frozen_knight_thorns"
 const STANCE_SHAPE := "frozen_knight_stance"
 const SEEDS_SHAPE := "frozen_knight_seeds"
@@ -173,6 +174,8 @@ func _sounds() -> void:
 ## Shapes of its own. `aim` runs on the server before the telegraph is shown.
 func _shapes() -> void:
 	api.attack_shape({"id": LANE, "outline": Me._lane_outline, "aim": Me._aim_lane, "drape": true})
+	# The game's cone lies flat and sinks into the snow of this planet: the sweeps lie over the ground instead.
+	api.attack_shape({"id": ARC, "outline": Me._arc_outline, "drape": true})
 	api.attack_shape({"id": SPOKES_SHAPE, "outline": Me._spokes_outline, "aim": Me._aim_crown,
 		"strike": Me._echo, "drape": true})
 	# A stance with no blow in it: what the knight does next comes of it.
@@ -203,10 +206,10 @@ func _attacks() -> void:
 
 	# The combination: a sweep, a backhand (not always), the blade raised and held, and down it comes.
 	# Back off, or get behind, and do not answer the held blade until the ground turns red.
-	attack.call({"id": SWEEP, "anim": "sweep", "shape": "cone", "reach": 8.0, "angle": 100.0, "damage": 18.0,
+	attack.call({"id": SWEEP, "anim": "sweep", "shape": ARC, "reach": 8.0, "angle": 100.0, "damage": 18.0,
 		"windup": 1.0, "recover": 0.1, "cooldown": 8.0, "max_range": 7.5, "knock": 7.0, "knock_up": 4.0,
 		"warn_sound": "frozen_knight_warn_sweep", "hit_sound": "frozen_knight_blade", "strike_view": Looks.sweep_burst})
-	attack.call({"id": BACKHAND, "anim": "attack", "shape": "cone", "reach": 8.0, "angle": 100.0, "damage": 18.0,
+	attack.call({"id": BACKHAND, "anim": "attack", "shape": ARC, "reach": 8.0, "angle": 100.0, "damage": 18.0,
 		"windup": 0.75, "recover": 0.1, "cooldown": 0.0, "max_range": 12.0, "knock": 6.0, "knock_up": 3.0,
 		"warn_sound": "frozen_knight_warn_sweep", "hit_sound": "frozen_knight_blade", "strike_view": Looks.sweep_burst})
 	attack.call({"id": HOLD, "anim": "hold", "shape": STANCE_SHAPE, "damage": 0.0, "windup": 0.4, "recover": 0.0,
@@ -521,17 +524,9 @@ static func _shatter(world: World, slot: int, def: EnemyAttackDef, t: Dictionary
 
 
 static func _passes_over(def: EnemyAttackDef, t: Dictionary, at: Vector3, radius: float) -> bool:
-	var own: AttackShapeDef = Content.attack_shapes.get(def.shape)
-	for point: Vector3 in t.points:
-		if own:
-			if own.touches(t, point, at, radius):
-				return true
-		else:
-			var d := Vector2(at.x - point.x, at.z - point.z)
-			var ahead := Vector2(-sin(t.yaw), -cos(t.yaw))
-			if d.length() <= float(t.reach) + radius and (d.length() < radius or absf(ahead.angle_to(d)) <= deg_to_rad(t.angle)):
-				return true
-	return false
+	# Every blow of the blade is a shape of its own, so its outline says what it covers.
+	var own: AttackShapeDef = Content.attack_shapes[def.shape]
+	return (t.points as Array).any(func(point: Vector3) -> bool: return own.touches(t, point, at, radius))
 
 
 ## The thorns it has standing, the oldest first.
@@ -831,6 +826,17 @@ static func _disc_outline(telegraph: Dictionary) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for i in 24:
 		out.append(Vector2.from_angle(TAU * i / 24.0) * radius)
+	return out
+
+
+## The swing of the blade: from its feet out to its reach, so many degrees either side of ahead.
+static func _arc_outline(telegraph: Dictionary) -> PackedVector2Array:
+	var reach := float(telegraph.reach)
+	var half := deg_to_rad(float(telegraph.angle))
+	var out := PackedVector2Array([Vector2.ZERO])
+	var steps := maxi(ceili(half * 2.0 * reach / OUTLINE_STEP), 2)
+	for i in steps + 1:
+		out.append(_on_spoke(lerpf(-half, half, float(i) / steps), reach))
 	return out
 
 

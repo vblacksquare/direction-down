@@ -12,10 +12,12 @@ const RIME := Color(0.82, 0.88, 0.92)
 const SPIKES := 9
 const SPIKE_TALL := 3.2
 const RISE := 0.18
-## The slabs of the ward before its guard, the arc they stand on (half, radians) and how far out, metres.
+## The ward before its guard: its slabs, the arc it stands on (half, radians: the guarded one) and how far out, metres,
+## and the height of the sheet of ice between the slabs.
 const SLABS := 7
-const WARD_HALF := 1.25
+const WARD_HALF := 1.31
 const WARD_OUT := 6.2
+const WARD_TALL := 4.6
 ## The chips that fly off the ward as a blow glances off it.
 const CHIPS := 14.0
 
@@ -123,6 +125,7 @@ static func ward(world: World, telegraph: Dictionary, node: Node3D) -> void:
 	out.position = telegraph.points[0]
 	out.rotation.y = float(telegraph.yaw)
 	node.add_child(out)
+	out.add_child(_sheet())
 	for i in SLABS:
 		var at := lerpf(-WARD_HALF, WARD_HALF, i / float(SLABS - 1))
 		var slab := _piece(ICE if i % 2 else RIME)
@@ -136,6 +139,31 @@ static func ward(world: World, telegraph: Dictionary, node: Node3D) -> void:
 		root.position = slab.position
 		root.basis = Basis(Vector3.UP, -at) * Basis().scaled(Vector3(1.5, -tall * 0.45, 0.3))
 		out.add_child(root)
+
+
+## A curved pane of ice over the whole guarded arc, seen through: which side turns blows shows at any distance.
+static func _sheet() -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 16
+	for i in steps:
+		var a := lerpf(-WARD_HALF, WARD_HALF, float(i) / steps)
+		var b := lerpf(-WARD_HALF, WARD_HALF, float(i + 1) / steps)
+		var low := Vector3(sin(a), 0.0, -cos(a)) * WARD_OUT
+		var next := Vector3(sin(b), 0.0, -cos(b)) * WARD_OUT
+		var up := Vector3(0.0, WARD_TALL, 0.0)
+		for p: Vector3 in [low, next, next + up, low, next + up, low + up]:
+			st.add_vertex(p)
+	var glass := StandardMaterial3D.new()
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.albedo_color = Color(RIME, 0.3)
+	var out := MeshInstance3D.new()
+	out.mesh = st.commit()
+	out.material_override = glass
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
 
 
 ## A blow glances off the ward: chips fly.
