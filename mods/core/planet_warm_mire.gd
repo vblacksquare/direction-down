@@ -29,7 +29,8 @@ const RULES := {
 	"mega_max": 2,
 	"mega_spacing": 130.0,
 	"giant_prefixes": ["wm_giant_", "wm_snag_great"],
-	# Four in the map and up to two in the ring round it, of five great things: none twice on the ground one walks.
+	# Four in the map and up to two in the ring round it, of five great things. The generator may deal one of them
+	# twice: the land takes the second away (warm_mire_land.gd).
 	"giant_min": 4,
 	"giant_max": 4,
 	"giant_spacing": 85.0,

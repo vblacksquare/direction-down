@@ -50,6 +50,8 @@ const GROVE := 0.54
 const NEAR_RISE := Vector2(82.0, 122.0)
 const RISE_STEP := 120.0
 const RISE_FOOT := 4.4
+## The four great things seen from the landing, one to each side.
+const LANDMARKS: Array[String] = ["wm_vista_tower", "wm_vista_grove", "wm_vista_gate", "wm_vista_house"]
 ## The ground stays low this far round the landing, and reaches its whole height at the second distance.
 const LOW_ROUND_LANDING := Vector2(30.0, 62.0)
 ## The ground climbs or falls no steeper than this away from what was levelled to stand on it, metres a metre.
@@ -75,6 +77,7 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], r
 		by_id[piece.id] = piece
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([run_seed, "mire"])
+	_arrange(layout, by_id, rules, run_seed)
 	var half := layout.outer_half()
 	var cn := int(half * 2.0) / CELL + 1
 	var field := PackedFloat32Array()
@@ -123,6 +126,93 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], r
 	# Only looks: the ground under them already holds (warm_mire_dress.gd draws them, all of a kind at once).
 	var slabs := _slabs(layout, field, relief, cn, paths, rng)
 	layout.set_meta("mire", {"seed": run_seed, "nodes": nodes, "paths": paths, "trails": trails, "slabs": slabs})
+
+
+## Puts a landmark on each side of the landing, and takes away the second of a great thing that would stand twice.
+static func _arrange(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dictionary, run_seed: int) -> void:
+	var turn := posmod(hash([run_seed, "landmarks"]), LANDMARKS.size())
+	var chosen: Array = []
+	for side in 4:
+		var id := LANDMARKS[(side + turn) % LANDMARKS.size()]
+		if by_id.has(id):
+			_stand_landmark(layout, by_id, rules, side, id, chosen)
+	# No second of any of them near by: the low ribs stand there instead.
+	for pl: Dictionary in layout.placements:
+		if str(pl.id) in LANDMARKS and (pl.center as Vector3).length() < 100.0 and not chosen.has(pl.cell):
+			pl.id = "wm_vista_ribs"
+	# Kept: the one nearest the landing.
+	var great: Array = layout.placements.filter(func(pl: Dictionary) -> bool:
+		return pl.kind == "piece" and rules.giant_prefixes.any(func(prefix: String) -> bool: return str(pl.id).begins_with(prefix)))
+	great.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a.center as Vector3).length_squared() < (b.center as Vector3).length_squared())
+	var seen := {}
+	for pl: Dictionary in great:
+		var id: String = pl.id
+		var family := "wm_snag_great" if id.begins_with("wm_snag_great") else id
+		if seen.has(family):
+			_replace(layout, [pl], Rect2i(), "", 0)
+		seen[family] = true
+
+
+## The landmark of a side (0 east, 1 south, 2 west, 3 north): in the place of the far-seen piece the generator set
+## there, or else on two by two blocks of plain things that make way for it.
+static func _stand_landmark(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dictionary, side: int,
+		id: String, chosen: Array) -> void:
+	var ahead := Vector2.from_angle(PI * 0.5 * side)
+	var across := Vector2(-ahead.y, ahead.x)
+	var half := layout.total * 0.5
+	var spots: Array[Vector2i] = []
+	for pl: Dictionary in layout.placements:
+		var c := Vector2(pl.center.x, pl.center.z)
+		if pl.kind == "piece" and str(pl.id).begins_with("wm_vista_") and c.length() < 70.0:
+			spots.append(pl.cell)
+	for far: float in [40.0, 50.0, 60.0, 70.0]:
+		for aside: float in [0.0, -10.0, 10.0, -20.0, 20.0, -30.0, 30.0]:
+			var p := ahead * far + across * aside
+			spots.append(Vector2i(roundi(p.x / LevelPieceDef.BLOCK + half - 1.0),
+				roundi(p.y / LevelPieceDef.BLOCK + half - 1.0)))
+	for spot in spots:
+		var rect := Rect2i(spot, Vector2i(2, 2))
+		var ground := Rect2(Vector2(spot) * LevelPieceDef.BLOCK - Vector2(half, half) * LevelPieceDef.BLOCK,
+			Vector2(2, 2) * LevelPieceDef.BLOCK)
+		var mid := ground.get_center()
+		# Clearly on its own side, not on the corner between two.
+		if mid.dot(ahead) <= absf(mid.dot(across)) + 4.0:
+			continue
+		if ground.intersects(layout.spawn_rect) or ground.intersects(layout.target_rect):
+			continue
+		var under: Array = layout.placements.filter(func(pl: Dictionary) -> bool:
+			return Rect2i(pl.cell, pl.size).intersects(rect))
+		if under.all(func(pl: Dictionary) -> bool:
+				return pl.kind == "piece" and not _great(by_id.get(pl.id), rules) and not chosen.has(pl.cell)):
+			_replace(layout, under, rect, id, (side + 1) % 4)
+			chosen.append(rect.position)
+			return
+
+
+## Takes placements away, levels their ground, and puts `id` on `rect` (none when empty); plain ground takes the rest.
+static func _replace(layout: LevelGenerator.Layout, gone: Array, rect: Rect2i, id: String, rot: int) -> void:
+	var half := layout.total * 0.5
+	var n := layout.samples()
+	var spare: Array[Vector2i] = []
+	for pl: Dictionary in gone:
+		var was := Rect2i(pl.cell, pl.size)
+		for z in range(was.position.y * LevelPieceDef.STEPS, was.end.y * LevelPieceDef.STEPS + 1):
+			for x in range(was.position.x * LevelPieceDef.STEPS, was.end.x * LevelPieceDef.STEPS + 1):
+				layout.terrain[z * n + x] = 0.0
+		for z in range(was.position.y, was.end.y):
+			for x in range(was.position.x, was.end.x):
+				if not rect.has_point(Vector2i(x, z)):
+					spare.append(Vector2i(x, z))
+		layout.placements.erase(pl)
+	var put := func(what: String, cell: Vector2i, size: Vector2i, turn: int) -> void:
+		var c := (Vector2(cell) + Vector2(size) * 0.5 - Vector2(half, half)) * LevelPieceDef.BLOCK
+		layout.placements.append({"id": what, "cell": cell, "rot": turn, "size": size, "center": Vector3(c.x, 0.0, c.y),
+			"kind": "piece", "lift": 0.0, "props": true})
+	if id != "":
+		put.call(id, rect.position, rect.size, rot)
+	for cell in spare:
+		put.call("wm_flat_1x1_a", cell, Vector2i.ONE, 0)
 
 
 ## Where the net has its islets: the landing, the boss's site, every great thing of the level, and a shaken grid between
