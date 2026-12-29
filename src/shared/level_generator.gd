@@ -147,6 +147,8 @@ class Layout:
 	extends RefCounted
 	## Blocks on a side of the whole generated square (map and ring).
 	var total := 0
+	## Whether building this level may use the worker threads (see LevelPrep.make): a planet's shape honours it.
+	var parallel := true
 	## Blocks of the playable map and the ring around it.
 	var map_blocks := 0
 	var ring_blocks := 0

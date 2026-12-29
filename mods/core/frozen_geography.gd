@@ -136,7 +136,7 @@ static func shape(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef], _
 	# The drifts die down toward the ice.
 	var bare_ground := layout.terrain
 	var n := layout.samples()
-	layout.terrain = _field(n, func(j: int) -> PackedFloat32Array:
+	layout.terrain = _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var row := bare_ground.slice(j * n, (j + 1) * n)
 		for i in n:
 			var k := j * n + i
@@ -180,7 +180,7 @@ static func _soften(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef],
 	# The bent and rounded ground is worked out for every other metre and read between: a quarter of the work, and it is
 	# smooth either way.
 	var cn := (n - 1) / SOFT_STEP + 2
-	var soft := _field(cn, func(j: int) -> PackedFloat32Array:
+	var soft := _field(layout, cn, func(j: int) -> PackedFloat32Array:
 		var row := PackedFloat32Array()
 		row.resize(cn)
 		for i in cn:
@@ -196,7 +196,7 @@ static func _soften(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef],
 				mean += (LevelNoise.fbm(u.x, u.y, BROW_LENGTH, 2, run_seed + 85) - 0.5) * 4.0 * brow
 			row[i] = mean
 		return row)
-	layout.terrain = _field(n, func(j: int) -> PackedFloat32Array:
+	layout.terrain = _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var row := ground.slice(j * n, (j + 1) * n)
 		var k := j / SOFT_STEP * cn
 		var v := float(j % SOFT_STEP) / SOFT_STEP
@@ -519,7 +519,7 @@ static func _carve(layout: LevelGenerator.Layout, river: PackedVector3Array, lee
 	var was := layout.terrain
 	var ice_rows := []
 	ice_rows.resize(n)
-	layout.terrain = _field(n, func(row: int) -> PackedFloat32Array:
+	layout.terrain = _field(layout, n, func(row: int) -> PackedFloat32Array:
 		var out := was.slice(row * n, (row + 1) * n)
 		var bed := PackedFloat32Array()
 		bed.resize(n)
@@ -597,7 +597,7 @@ static func _leeway(layout: LevelGenerator.Layout, rects: Array) -> PackedFloat3
 		var r: Rect2 = rects[k][0]
 		var far := float(rects[k][1]) + LEE_REACH
 		return Vector2(r.position.y - far, r.end.y + far))
-	return _field(n, func(j: int) -> PackedFloat32Array:
+	return _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var out := PackedFloat32Array()
 		out.resize(n)
 		out.fill(INF)
@@ -646,7 +646,7 @@ static func _leeway_round(layout: LevelGenerator.Layout, rects: Array) -> Packed
 	var rows := _by_row(n, half, range(rects.size()), func(k: int) -> Vector2:
 		var box: Rect2 = (rects[k][0] as Rect2).grow(float(rects[k][1]) + LEE_REACH + (rects[k][0] as Rect2).size.length())
 		return Vector2(box.position.y, box.end.y))
-	return _field(n, func(j: int) -> PackedFloat32Array:
+	return _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var out := PackedFloat32Array()
 		out.resize(n)
 		out.fill(INF)
@@ -675,7 +675,7 @@ static func _mask(layout: LevelGenerator.Layout, rects: Array) -> PackedFloat32A
 		var r: Rect2 = rects[k][0]
 		var far := float(rects[k][1]) + float(rects[k][2])
 		return Vector2(r.position.y - far, r.end.y + far))
-	return _field(n, func(j: int) -> PackedFloat32Array:
+	return _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var out := PackedFloat32Array()
 		out.resize(n)
 		var z := -half + j
@@ -696,11 +696,12 @@ static func _mask(layout: LevelGenerator.Layout, rects: Array) -> PackedFloat32A
 
 
 ## One value per terrain sample, made a row at a time on the worker threads: `row_of(j)` returns the `n` values of row
-## j, and must write nothing that another row reads, so the field is the same however many threads there are.
-static func _field(n: int, row_of: Callable) -> PackedFloat32Array:
+## j, and must write nothing that another row reads, so the field is the same however many threads there are. A level
+## made ahead while a match goes on keeps to the calling thread, or the match would stutter.
+static func _field(layout: LevelGenerator.Layout, n: int, row_of: Callable) -> PackedFloat32Array:
 	var rows := []
 	rows.resize(n)
-	LevelTerrain.each(n, func(j: int) -> void: rows[j] = row_of.call(j), true)
+	LevelTerrain.each(n, func(j: int) -> void: rows[j] = row_of.call(j), layout.parallel)
 	var out := PackedFloat32Array()
 	for row: PackedFloat32Array in rows:
 		out.append_array(row)
@@ -869,7 +870,7 @@ static func _raise(layout: LevelGenerator.Layout, segments: Array, wind: Vector2
 		return Vector2(minf(seg.a.y, seg.b.y) - APRON_RUN, maxf(seg.a.y, seg.b.y) + APRON_RUN))
 	var aprons := []
 	aprons.resize(n)
-	var out := _field(n, func(j: int) -> PackedFloat32Array:
+	var out := _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var row := PackedFloat32Array()
 		row.resize(n)
 		var snow := PackedFloat32Array()
@@ -1015,7 +1016,7 @@ static func _dunes(layout: LevelGenerator.Layout, wind: Vector2, run_seed: int) 
 	const COARSE := 3
 	var cn := (n - 1) / COARSE + 2
 	var ground := layout.terrain
-	var coarse := _field(cn, func(j: int) -> PackedFloat32Array:
+	var coarse := _field(layout, cn, func(j: int) -> PackedFloat32Array:
 		var row := PackedFloat32Array()
 		row.resize(cn)
 		var z := -half + j * COARSE
@@ -1036,7 +1037,7 @@ static func _dunes(layout: LevelGenerator.Layout, wind: Vector2, run_seed: int) 
 			strong *= 1.0 - LevelNoise.smooth(0.1, 0.3, climb)
 			row[i] = DUNE_HIGH * wave * strong
 		return row)
-	return _field(n, func(j: int) -> PackedFloat32Array:
+	return _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var out := PackedFloat32Array()
 		out.resize(n)
 		var from := j / COARSE * cn
@@ -1054,7 +1055,7 @@ static func _dunes(layout: LevelGenerator.Layout, wind: Vector2, run_seed: int) 
 static func _lake_mask(layout: LevelGenerator.Layout, lakes: Array) -> PackedFloat32Array:
 	var n := layout.samples()
 	var half := layout.outer_half()
-	return _field(n, func(j: int) -> PackedFloat32Array:
+	return _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var out := PackedFloat32Array()
 		out.resize(n)
 		var z := -half + j
@@ -1088,7 +1089,7 @@ static func _flood(layout: LevelGenerator.Layout, lakes: Array, lee: PackedFloat
 	var n := layout.samples()
 	var half := layout.outer_half()
 	var was := layout.terrain
-	layout.terrain = _field(n, func(row: int) -> PackedFloat32Array:
+	layout.terrain = _field(layout, n, func(row: int) -> PackedFloat32Array:
 		var out := was.slice(row * n, (row + 1) * n)
 		var z := -half + row
 		for lake: Dictionary in lakes:
@@ -1120,7 +1121,7 @@ static func _hold(layout: LevelGenerator.Layout, lakes: Array) -> void:
 	var n := layout.samples()
 	var half := layout.outer_half()
 	var was := layout.terrain
-	layout.terrain = _field(n, func(row: int) -> PackedFloat32Array:
+	layout.terrain = _field(layout, n, func(row: int) -> PackedFloat32Array:
 		var out := was.slice(row * n, (row + 1) * n)
 		var z := -half + row
 		for lake: Dictionary in lakes:

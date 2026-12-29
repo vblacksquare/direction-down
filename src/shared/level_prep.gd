@@ -46,6 +46,7 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 		layout = Level.own_layout(planet, run_seed, pieces, rules)
 	if layout == null:
 		layout = LevelGenerator.generate(run_seed, pieces, rules, planned, parallel)
+	layout.parallel = parallel
 	if shape.is_valid():
 		shape.call(layout, pieces, rules, run_seed)
 	layout.land_top = _land_top(layout)

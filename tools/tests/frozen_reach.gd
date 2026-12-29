@@ -58,6 +58,7 @@ func _physics_process(_delta: float) -> void:
 		_check_shaping(s)
 	_check_chest()
 	_check_client()
+	_check_threads()
 	for s: int in STONY:
 		_check_stone(s)
 	print("[test] frozen_reach: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -233,6 +234,19 @@ func _ruled(layout: LevelGenerator.Layout, ground: PackedFloat32Array, ridge: Pa
 				falls = steep
 				run = 1
 	return total
+
+
+## A level made ahead while a match goes on (LevelPrep.expect) stays on the thread that makes it.
+func _check_threads() -> void:
+	var layout := LevelGenerator.Layout.new()
+	layout.parallel = false
+	var me := OS.get_thread_caller_id()
+	var here := Geography._field(layout, 64, func(_j: int) -> PackedFloat32Array:
+		var row := PackedFloat32Array()
+		row.resize(64)
+		row.fill(1.0 if OS.get_thread_caller_id() == me else 0.0)
+		return row)
+	_check("shaping without the workers keeps to the calling thread", here.count(1.0), 64 * 64)
 
 
 func _object(kind: String) -> Array:
