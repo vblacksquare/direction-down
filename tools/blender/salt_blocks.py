@@ -1123,8 +1123,8 @@ def prop_track(seed, long=8.0):
 def prop_round(seed):
     """The old mooring round the party comes down on: dressed stones laid flush, a hub, two rings and the spokes
     between, some of them gone under the salt. A flat model of its own: the ground climbs over what the pieces
-    hold this low, and nothing would be seen. Each stone is a small grid: its edge broken and bevelled down into
-    the salt, its face mottled."""
+    hold this low, and nothing would be seen. Each stone is a small grid: its edge broken, paler and bevelled down
+    into the salt."""
     m = lb.Mesh()
     rng = np.random.RandomState(seed)
 
@@ -1138,11 +1138,9 @@ def prop_round(seed):
                 x, z = point(i / nu, j / nv)
                 if edge:
                     x, z = x + rng.uniform(-0.07, 0.07), z + rng.uniform(-0.07, 0.07)
-                y = 0.004 if edge else 0.034 + rng.uniform(-0.004, 0.004)
-                k = tone * rng.uniform(0.86, 1.12) * (1.18 if edge else 1.0)
-                # Salt lies in patches on the face.
-                if not edge and rng.uniform() < 0.09:
-                    k = tone * 1.6
+                y = 0.012 if edge else 0.03
+                # One stone, one tone: a colour that changes from corner to corner reads as facets. Salt on its edge.
+                k = tone * (1.3 if edge else 1.0)
                 row.append(m.vert((x, y, z), (k, k * 0.95, k * 0.9)))
             ids.append(row)
         for j in range(nv):
@@ -1164,7 +1162,7 @@ def prop_round(seed):
             if rng.uniform() < gone:
                 continue
             ragged = rng.uniform(-0.12, 0.12)
-            stone(sector(inner, outer + ragged, a0, a1), rng.uniform(0.3, 0.44), 4, 3)
+            stone(sector(inner, outer + ragged, a0, a1), rng.uniform(0.17, 0.25), 6, 5)
     for n in range(12):
         a = 2 * math.pi * n / 12
         for r0, r1, gone in ((4.15, 5.4, 0.1), (5.5, 6.75, 0.2), (8.45, 10.35, 0.35)):
@@ -1175,7 +1173,7 @@ def prop_round(seed):
                 r, off = r0 + (r1 - r0) * u, (v - 0.5) * 0.56
                 return (r * math.cos(a) - off * math.sin(a), r * math.sin(a) + off * math.cos(a))
 
-            stone(point, rng.uniform(0.3, 0.42), 4, 2)
+            stone(point, rng.uniform(0.18, 0.24), 6, 4)
     return m
 
 
