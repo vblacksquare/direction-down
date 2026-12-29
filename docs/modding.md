@@ -786,8 +786,9 @@ func _on_damage_after(ctx: Dictionary) -> void:
 
 An item that does something names what it reacts to in `triggers` (since API 1.11). The game listens to its own hooks once and calls
 the triggers of the items a body carries, players and enemies alike, so a card is a table of numbers and one function.
-`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd` and
-`vows_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` what they leave standing in the world.
+`mods/core/harvest_pack.gd`, `brink_pack.gd`, `arsenal_pack.gd`, `requiem_pack.gd`, `bastion_pack.gd`, `relics_pack.gd`,
+`vows_pack.gd`, `chancery_pack.gd`, `sideshow_pack.gd` and `clockwork_pack.gd` are the examples, `card_kit.gd` what they share, `card_looks.gd` and `prop_looks.gd` what they leave
+standing in the world.
 
 ```gdscript
 api.item({"id": "my_leech", "pack": "harvest", "rarity": "green", "values": {"heal": [2.0, 2.0]}, "enemy_allowed": false,

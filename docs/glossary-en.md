@@ -72,14 +72,14 @@ Spelling: "armor", "honor" (US); "colour", "harbour", "favourite" (UK) — as th
 
 ## Packs and rarities
 
-Core Pack, Harvest, The Brink, Arsenal, Requiem, Bastion, Relics, Vows. Inborn cards are "Inborn".
+Core Pack, Harvest, The Brink, Arsenal, Requiem, Bastion, Relics, Vows, The Chancery, The Sideshow, The Clockworks. Inborn cards are "Inborn".
 Rarities: Common, Uncommon, Epic, Legendary, Special, Inborn.
 
 ## Effects
 
 Burn, Poison, Void Poison, Bleed, Defilement, Slow, Freeze, Stun, Broken Armor, Grasped, Ghostly (призрачность),
 Hot Swap, Rotary Turret, Rallied, Sea-Fed, In the Claws, Fever (горячка), Surge (порыв), Stoneskin, Grief, Risen,
-Rust. Ghost things start with "Ghost": Ghost Hand, Ghost Grasp, Ghost Tide, Ghost Lightning, ghost liquid.
+Rust, Stamped (оттиск; to stamp, a stamp), Momentum (ход). Ghost things start with "Ghost": Ghost Hand, Ghost Grasp, Ghost Tide, Ghost Lightning, ghost liquid.
 
 ## Abilities
 

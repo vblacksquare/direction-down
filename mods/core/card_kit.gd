@@ -65,6 +65,72 @@ static func give_back(p: Player, one := false) -> bool:
 	return back
 
 
+## Takes `seconds` off every ability that is coming back; weapons reload by themselves.
+static func hasten(p: Player, seconds: float) -> void:
+	for id: String in p.ability_state:
+		var def: AbilityDef = Content.abilities[id]
+		var s: Array = p.ability_state[id]
+		if def.weapon or int(s[0]) >= int(s[2]):
+			continue
+		s[1] = float(s[1]) - seconds
+		if s[1] <= 0.0:
+			s[0] = int(s[0]) + 1
+			s[1] = Abilities.recharge_length(s, def) if s[0] < s[2] else 0.0
+
+
+## The ability that was just used goes off again by itself after `seconds`, free. Whether it could: not a dash (it is the
+## client's own movement) and not a thrown weapon (there is one spear to throw).
+static func again(t: ItemTriggers.Trigger, seconds: float) -> bool:
+	var def: AbilityDef = Content.abilities.get(t.ability)
+	if def == null or def.movement or not def.use.is_valid() or (def.weapon and def.weapon.kind == "throwing"):
+		return false
+	var world := t.world
+	var owner := t.owner
+	var copies := int(Abilities.owned(world.players[owner.id].items).get(def.id, 1))
+	world.after(seconds, func() -> void:
+		if world.ref_alive(owner):
+			def.use.call(world, owner, copies))
+	return true
+
+
+## A share of the hit that set this off, dealt once more after `seconds`: to the same body, or, if it is gone by then, to
+## the nearest foe within `reach` of where it stood.
+static func echo(t: ItemTriggers.Trigger, share: float, seconds: float, reach: float, color: Color) -> void:
+	var code := t.world.encode_ref(t.target)
+	var at := t.world.ref_pos(t.target)
+	t.world.after(seconds, func() -> void:
+		if t.world.ref_alive(t.owner):
+			strike_or_next(t, code, at, share, reach, color))
+
+
+## A share of t.amount to the body of that code, or to the nearest foe within `reach` of `at` if it is gone.
+static func strike_or_next(t: ItemTriggers.Trigger, code: int, at: Vector3, share: float, reach: float, color: Color) -> void:
+	var body := t.world.decode_ref(code)
+	if not t.world.ref_alive(body):
+		var next := nearest(t, at, reach, 1)
+		if next.is_empty():
+			return
+		body = next[0]
+	t.show("burst", t.world.ref_pos(body), {"color": color})
+	t.deal_share(body, share)
+
+
+## Ends an effect on an enemy with its next step.
+static func shake_off(t: ItemTriggers.Trigger, body: Dictionary, effect: String) -> void:
+	if body.kind == "enemy":
+		var e := t.world.enemies
+		e.fx_time[int(body.id) * (e.fx_time.size() / e.size) + Effects.index_of(effect)] = 0.0
+
+
+## Whether a body can do nothing just now: held by an effect, or off its feet.
+static func helpless(t: ItemTriggers.Trigger, body: Dictionary) -> bool:
+	for effect: String in ["stun", "freeze", "grasped"]:
+		if Effects.stacks(t.world, body, effect) > 0:
+			return true
+	var e := t.world.enemies
+	return body.kind == "enemy" and t.world.ref_alive(body) and (e.tossed[body.id] > 0 or e.hold_time[body.id] > 0.0)
+
+
 ## The foes round a point, the nearest first.
 static func nearest(t: ItemTriggers.Trigger, at: Vector3, radius: float, most: int, skip: Array = []) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

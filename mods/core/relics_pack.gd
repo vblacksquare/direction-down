@@ -39,7 +39,7 @@ const BLOOMS := {"white": "green", "green": "epic", "epic": "red"}
 ## What a card of each rarity counts for against the Torn Page's share of a planet; a rarity not here counts as red.
 const WORTH := {"white": 1, "green": 3, "epic": 6, "red": 18}
 ## The cards that give cards, which the Torn Page never copies: copies of them would grow the bag without end.
-const GIVERS := [PAGE, PARCEL, BLOOM, KEY, "false_bottom", "vow_challenge"]
+const GIVERS := [PAGE, PARCEL, BLOOM, KEY, "false_bottom", "vow_challenge", "confiscation"]
 ## Seconds the hollow ring stays open.
 const HOLE := 0.7
 

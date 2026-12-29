@@ -17,7 +17,7 @@ const ENEMIES := [400, 600, 300, 600, 300, 500]
 const DIFFICULTIES := ["normal", "hard", "calm", "merciless", "normal", "hard", "normal"]
 const MODIFIERS := [[], ["volatile", "bloodthirst"], [], ["ambush", "melting_gold", "hunted"], [],
 	["no_jump", "last_life"], [], ["volatile", "ambush", "hunted"]]
-const PACKS_OFF := [[], [], [], ["arsenal", "bastion", "brink"], [], ["harvest", "relics", "requiem", "vows"], []]
+const PACKS_OFF := [[], [], [], ["arsenal", "bastion", "brink"], [], ["harvest", "relics", "requiem", "vows"], ["chancery", "sideshow", "clockwork"]]
 ## How a run ends, and after how many planets.
 const ENDINGS := ["home", "home", "wipe"]
 const STAGES := [3, 3, 2, 3]
