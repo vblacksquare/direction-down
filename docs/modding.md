@@ -831,7 +831,7 @@ otherwise bring on more of them. Its calls:
 | `deal_share(body, share)` | A share of the hit that set it off, without its bonuses counting twice |
 | `foes(at, radius, most, skip)`, `area(at, radius, amount, type, most, skip)` | Who the owner fights round a point; damaging them |
 | `apply(body, effect, power, stacks, duration)` | A status effect of the item's, credited to it. `power` multiplies damage over time |
-| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed) |
+| `buff(effect, stacks, duration)` | Keeps a status on the owner at so many stacks (core's `fervor`, +5% attack speed a stack, and `haste`, +5% speed); a larger pile of it is left to run out |
 | `barrier(amount, duration, cap)`, `heal(amount)` | A barrier that items do not pile up past `cap`; health |
 | `show(vfx, at, args)`, `arcs(from, bodies)` | An effect of `Fx` on every client, lightning to bodies; only a few a tick are drawn. `"important": true` in `args` always is (since API 1.27): for what stands there for a while or marks a dangerous place |
 | `seek(vfx, from, body, seconds, landed, look)` | Sends something after a body: `landed(at, body)` is called when it arrives. Only the launch goes over the network, each client flies the effect by itself (since API 1.20). With `{}` for a body `look` may name the place in `to` (since API 1.27) |

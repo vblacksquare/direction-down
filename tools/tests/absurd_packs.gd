@@ -96,6 +96,15 @@ func _check_filed() -> void:
 	_check("... the sixth is 700% stronger", before - _hp(foe), 80.0, 1.0)
 	_step(0.2)
 	_check("... and the file is gone", _stacks(foe, "filed"), 0)
+	# Another card's stamp in the same blow begins a new file, in either order.
+	for bag: Dictionary in [{"case_closed": 1, "rubber_stamp": 1}, {"rubber_stamp": 1, "case_closed": 1}]:
+		_give(_p, bag)
+		_cure(foe)
+		var strong := 0
+		for i in 12:
+			strong += int(_loss(foe, func() -> void: _hit(_p, foe, 10.0, 1.0)) > 50.0)
+			_step(0.1)
+		_check("... with %s first a file is closed again and again, not at every hit" % bag.keys()[0], strong >= 2 and strong <= 4, true)
 	_clear()
 
 	_give(_p, {"collective_liability": 1})
@@ -157,6 +166,12 @@ func _check_money() -> void:
 	_open_chest(_p)
 	_check("tax_refund: a sure refund leaves the purse as it was, and the card", [roundi(_p.gold), _drops() - drops], [100000, 1])
 
+	_world.item_triggers.clear()
+	_p.gold = 0.0
+	Hooks.emit("object.used", {"world": _world, "player": _ref(_p), "id": 0, "def_id": "altar_chance", "position": _p.position,
+		"cost": 30, "item": "armor_plate", "won": true, "rarities": {}})
+	_check("... an altar gives nothing back", _p.gold, 0.0)
+
 	_give(_p, {"confiscation": 1})
 	_world.pickups.list.clear()
 	_slay(59, Vector3(20.0, 0.0, 20.0))
@@ -172,6 +187,16 @@ func _check_office() -> void:
 	_give(_p, {"queue_ticket": 1})
 	_tick(20)
 	_check("queue_ticket: the nearest only", _hit(_p, foe, 100.0, 0.0) / _hit(_p, far, 100.0, 0.0), 1.22, 0.01)
+
+	_clear()
+	for i in 70:
+		_enemy(Vector3(-20.0 + 0.5 * i, 0.0, 30.0))
+	foe = _enemy(Vector3(0.0, 0.0, 2.0))
+	_give(_p, {"queue_ticket": 1})
+	_tick(20)
+	_check("... behind however many others", _hit(_p, foe, 100.0, 0.0), 122.0, 0.5)
+	_clear()
+	foe = _enemy(Vector3(0.0, 0.0, 4.0))
 
 	_give(_p, {"late_fee": 1})
 	var bare := _hit(_p, foe, 100.0, 1.0)
@@ -385,6 +410,24 @@ func _check_big_top() -> void:
 	_check("ovation: nine kills are too few", _hit(_p, foe, 100.0, 0.0), 100.0, 0.5)
 	_slay(1, Vector3(20.0, 0.0, 20.0))
 	_check("... the tenth brings the house down", [roundi(_hit(_p, foe, 100.0, 0.0)), _own(_p, "fervor")], [240, 12])
+	_give(_p, {"tea_break": 1})
+	_ovation_ends()
+
+
+## A small buff that is renewed all the time does not hold a great one up.
+func _ovation_ends() -> void:
+	Effects.apply(_world, _ref(_p), _ref(_p), "fervor", 3.0, 1.0, 12)
+	for i in 40:
+		_wait(0.2)
+		_p._step_effects(0.2)
+	_check("tea_break: keeps its own 30%, not the ovation's 60%", _own(_p, "fervor"), 6)
+
+
+## What a body loses by `what`.
+func _loss(body: Dictionary, what: Callable) -> float:
+	var before := _hp(body)
+	what.call()
+	return before - _hp(body)
 
 
 # --- Clockwork ---------------------------------------------------------------

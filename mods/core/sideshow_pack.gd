@@ -229,7 +229,7 @@ static func _confetti(t: ItemTriggers.Trigger) -> void:
 		return
 	var at := t.world.ref_pos(t.target)
 	t.show("papers", at, {"color": ROSE, "sheets": 10, "gay": true})
-	for body in t.foes(at, t.value("radius")):
+	for body in t.foes(at, t.value("radius"), 24):
 		t.deal_share(body, t.value("share") / 100.0)
 
 
@@ -240,7 +240,7 @@ static func _piano(t: ItemTriggers.Trigger) -> void:
 	if t.world.run_time < float(t.notes().get("rest", 0.0)):
 		return
 	var best: Dictionary = CardKit.NOBODY
-	for body in t.foes(t.world.ref_pos(t.owner), t.value("reach"), 48):
+	for body in t.foes(t.world.ref_pos(t.owner), t.value("reach"), CardKit.MOST_LOOKED_AT):
 		if best.kind == "none" or t.health_left(body) > t.health_left(best):
 			best = body
 	if best.kind == "none":
@@ -272,7 +272,7 @@ static func _chicken(t: ItemTriggers.Trigger) -> void:
 		var body := t.world.decode_ref(code)
 		var there := t.world.ref_pos(body) if t.world.ref_alive(body) else at
 		t.show("shockwave", there, {"radius": t.value("radius"), "color": BANANA})
-		for other in t.foes(there, t.value("radius")):
+		for other in t.foes(there, t.value("radius"), 24):
 			t.deal_share(other, share))
 
 

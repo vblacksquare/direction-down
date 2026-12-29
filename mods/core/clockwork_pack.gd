@@ -186,7 +186,7 @@ static func _due(t: ItemTriggers.Trigger) -> void:
 	t.type = "magical"
 	notes["pool"] = 0.0
 	t.show("blast", notes.at, {"radius": t.value("radius"), "color": HOUR})
-	for body in t.foes(notes.at, t.value("radius")):
+	for body in t.foes(notes.at, t.value("radius"), 24):
 		t.deal_share(body, t.value("share") / 100.0)
 
 

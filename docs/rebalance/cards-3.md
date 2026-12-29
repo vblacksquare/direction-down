@@ -20,7 +20,7 @@ made for builds, so many cards are worth more beside their kin than the figure s
 | Insurance Policy (`insurance_policy`) | white | three wounds a planet: 15 gold and 90 barrier | 1.0 |
 | Queue Ticket (`queue_ticket`) | white | 22% on 45% of the damage | 1.0 |
 | Counterclaim (`counterclaim`) | white | 4 stuns of 0.4 s a minute, 1.6 s of the 3 that are 2 u; the stamps | 1.1 |
-| Overtime (`overtime`) | white | 3% x 3.5 minutes, the mean of a planet of 8 | 1.1 |
+| Overtime (`overtime`) | white | 3% x 3.5 minutes, the mean of a planet of 8; the minutes begin with the card, and again on each planet | 1.1 |
 | Case Closed (`case_closed`) | green | one hit of six at 700%, for the 28% of hits that go to who lives that long | 3.1 |
 | Gold Reserve (`gold_reserve`) | green | half the cap: 37 gold in the purse | 3.0 |
 | Collective Liability (`collective_liability`) | green | 25 kills x 0.9 of a stamp x 11 x a chain to 4 (2.08), 0.9 of them near | 3.1 |
@@ -112,4 +112,7 @@ made for builds, so many cards are worth more beside their kin than the figure s
 4. **Trade Union** at its 30 copies gives +300% damage and 150 health: about 36 u for who picks white cards alone.
 5. **Midnight** and **Surprise Inspection** strike by themselves when an enemy comes near, at a moment nobody chose.
 6. **Scapegoat** needs somebody within 20 m; alone with a boss, the boss himself pays.
-7. None of them is worn by enemies: `enemy_allowed` is off for all 69.
+7. **Quick weak attacks**: Rubber Duck, Oversized Shoe, Cold Start, Case Closed and Rubber Chicken divide their percent by
+   the proc of the hit, as Seventh Bead does, so that a beam gets the same damage from them as a spear.
+8. **Cotton Candy** of a player who left the match on one planet and came back on another keeps its layers till then.
+9. None of them is worn by enemies: `enemy_allowed` is off for all 69.

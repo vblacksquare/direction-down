@@ -197,9 +197,6 @@ static func _closed(t: ItemTriggers.Trigger) -> void:
 	if Effects.stacks(t.world, t.target, STAMP) < int(t.value("need")):
 		_stamp(t, t.target, t.times(t.coef) * int(t.value("stamps")))
 		return
-	# The file is gone with the next step: until then it is not closed twice.
-	if not CardKit.rested(t, "closed", 0.1):
-		return
 	CardKit.shake_off(t, t.target, STAMP)
 	var at := t.world.ref_pos(t.target)
 	t.show("papers", at, {"color": PAPER, "sheets": 12})
@@ -234,8 +231,11 @@ static func _liable(t: ItemTriggers.Trigger) -> void:
 		t.deal(body, t.value("damage") * stamps)
 
 
-## The price of the chest back, as it was paid.
+## The price of the chest back, as it was paid; of a chest only, and in gold.
 static func _refund(t: ItemTriggers.Trigger) -> void:
+	var def: MapObjectDef = Content.map_objects.get(t.loot.get("def_id", ""))
+	if def == null or def.mark != "chest" or def.currency != "":
+		return
 	var cost := float(t.loot.get("cost", 0.0))
 	if cost <= 0.0 or t.times(t.value("chance") / 100.0) == 0:
 		return

@@ -1,6 +1,8 @@
 extends RefCounted
 ## What cards of several packs ask and do alike. `t` is ItemTriggers.Trigger.
 
+## As many foes as a search for the nearest or the strongest looks at: more than ever stand together.
+const MOST_LOOKED_AT := 1024
 const NOBODY := {"kind": "none", "id": 0}
 
 
@@ -115,11 +117,24 @@ static func strike_or_next(t: ItemTriggers.Trigger, code: int, at: Vector3, shar
 	t.deal_share(body, share)
 
 
-## Ends an effect on an enemy with its next step.
+## Takes an effect off a body at once, stacks and all: one put on it later in the same step begins anew. What it did to
+## the body's stats goes with the next step.
 static func shake_off(t: ItemTriggers.Trigger, body: Dictionary, effect: String) -> void:
+	var index := Effects.index_of(effect)
+	if index < 0 or Effects.stacks(t.world, body, effect) == 0:
+		return
 	if body.kind == "enemy":
 		var e := t.world.enemies
-		e.fx_time[int(body.id) * (e.fx_time.size() / e.size) + Effects.index_of(effect)] = 0.0
+		var k := int(body.id) * (e.fx_time.size() / e.size) + index
+		e.fx_time[k] = 0.0
+		e.fx_stacks[k] = 0
+		e.fx_power[k] = 0.0
+		return
+	# [seconds left, stacks, power, who put it there]
+	var held: Array = t.world.players[body.id].effects[index] if body.kind == "player" else t.world.entities.effect(body.id, index)
+	held[0] = 0.0
+	held[1] = 0
+	held[2] = 0.0
 
 
 ## Whether a body can do nothing just now: held by an effect, or off its feet.
@@ -136,7 +151,12 @@ static func nearest(t: ItemTriggers.Trigger, at: Vector3, radius: float, most: i
 	var out: Array[Dictionary] = []
 	if most <= 0:
 		return out
-	var found := t.foes(at, radius, 48, skip)
+	# foes() takes them as they come, not by distance: look close by first, and there at all of them.
+	var reach := minf(radius, 4.0)
+	var found := t.foes(at, reach, MOST_LOOKED_AT, skip)
+	while found.size() < most and reach < radius:
+		reach = minf(reach * 2.0, radius)
+		found = t.foes(at, reach, MOST_LOOKED_AT, skip)
 	var far := PackedFloat32Array()
 	for body in found:
 		far.append(t.world.ref_pos(body).distance_squared_to(at))

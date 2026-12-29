@@ -305,10 +305,13 @@ class Trigger:
 			triggers.mark(body, chain + 1)
 		return done
 
-	## Keeps a buff on the owner at `p_stacks` stacks for `duration` more seconds.
+	## Keeps a buff on the owner at `p_stacks` stacks for `duration` more seconds. A larger pile, another item's, is left
+	## to run out in its own time: a small buff that is renewed all the time must not keep a great one up for good.
 	func buff(effect: String, p_stacks: int, duration: float) -> void:
 		var have := Effects.stacks(world, owner, effect)
-		if have >= p_stacks:
+		if have > p_stacks:
+			return
+		if have == p_stacks:
 			Effects.prolong(world, owner, effect, duration)
 		else:
 			Effects.apply(world, owner, owner, effect, duration, 1.0, p_stacks - have, item.id)
