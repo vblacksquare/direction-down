@@ -1,11 +1,11 @@
 """Animations of the Hermit of the Mire (mire_hermit.py), baked by vat.py as bones.
 
-The house on its back is what shows how far the fight has gone: its parts are bones of their own, and every clip is
-made for one of three looks of it. Whole (the clips as they are), broken open ("<clip>@2": half the roof, the upper
-logs and the chimney's top are gone) and gutted ("<clip>@3": the roof and the light are out of it, and the light hangs
-before its face). "break2" and "break3" are the moments the pieces are torn off. The game picks "<clip>@n" for
-standing and walking by the boss's health; its attacks name theirs (mods/core/mire_hermit.gd), and their timing matches
-the windups there.
+The house on its back wears down with the boss: its parts are bones of their own, and every clip is made for one of
+three looks of it. Whole (the clips as they are), broken open ("<clip>@2": half the roof, the upper logs and the
+chimney's top are gone) and gutted ("<clip>@3": the roof and the light are out of it, and the light hangs before its
+face). The game picks "<clip>@n" for standing and walking by the boss's health; its attacks name theirs
+(mods/core/mire_hermit.gd), and their timing matches the windups there. A clip an attack holds goes on as
+"<clip>_loop" and ends with "<clip>_end" (of a worn look: "<clip>@n_loop", as the game asks for them).
 
 Blender space: front +Y, up +Z. A positive turn about X lifts what points forwards.
 """
@@ -34,22 +34,22 @@ LUNGE_END = 0.9
 TAIL = 0.85
 TAIL_END = 0.8
 TIMBER = 1.2
-TIMBER_END = 0.9
+TIMBER_END = 0.7
 BOG = 1.4
-BOG_END = 1.0
-LIGHTS = 2.0
-LIGHTS_END = 1.0
-BREAK = 1.6
-BREAK_END = 0.8
+BOG_END = 0.8
+LURE = 1.6
+LURE_END = 0.6
+DIVE = 1.8
+SURFACE = 1.3
+SURFACE_END = 1.8
+CHOKE = 0.6
+CHOKE_LOOP = 1.2  # goes twice into the 2.4 s it chokes
+CHOKE_END = 0.6
 DEATH_TIME = 3.6
 # How deep it lies before it comes: the house alone stands over the bog, its window lit.
 SUNK = 6.8
-# Where the pieces torn off the house fly, metres: out, forwards, up.
-FLIES = {
-    "roof_r": (3.6, -0.5, 1.4), "wall_top": (3.0, -1.6, 0.4), "chimney_top": (1.6, -2.4, 2.2),
-    "roof_l": (-3.6, -0.8, 1.6), "ridge": (0.6, -3.0, 2.6), "wall_front": (-2.6, 1.6, 0.6),
-    "chimney": (2.4, -2.0, 1.0),
-}
+# And how deep it goes when nothing of it is to be seen.
+UNDER = 11.5
 HIDDEN = 0.001
 
 
@@ -138,31 +138,19 @@ def animate(obj, out_dir):
         g = p.get
         lean = (0.0, 0.08, 0.05)[stage - 1]
         hut = torso @ turn(j["hut"], g("hut_pitch", 0.0), g("hut_roll", 0.0) + lean)
-        fling = g("fling", -1.0)  # 0..1: the pieces this break takes, on their way off
         for bone in HUT_BONES:
-            gone = (stage == 2 and bone in GONE_2) or (stage == 3 and bone in GONE_3)
-            torn = bone in FLIES and ((g("breaks", 0) == 2 and bone in GONE_2)
-                                      or (g("breaks", 0) == 3 and bone in GONE_3 and bone not in GONE_2))
-            if torn and fling >= 0.0:
-                u = min(fling, 1.0)
-                out = Vector(FLIES[bone]) * u + Vector((0.0, 0.0, -6.5 * u * u))
-                about = j["hut"] + Vector((0.0, 0.0, 1.8))
-                small = max(HIDDEN, 1.0 - max(0.0, u - 0.7) / 0.3)
-                rig.put(bone, hut @ move(*out) @ turn(about, u * 3.5, u * 2.5 * (1 if out.x > 0 else -1), u * 2.0)
-                        @ scale(about, small))
-            elif gone and not torn:
+            if (stage == 2 and bone in GONE_2) or (stage == 3 and bone in GONE_3):
                 rig.put(bone, hidden())
             elif bone == "glow":
-                # the light in the window: it gutters, and leaves the house for the lantern
+                # the light in the window: it gutters, blazes, or is out of the house
                 low = max(HIDDEN, g("window", 1.0))
                 rig.put(bone, hidden() if stage >= 3 else hut @ scale(j["hut"] + Vector((0.0, 1.35, 1.2)), low, 1.0, low))
             else:
                 rig.put(bone, hut)
 
         # the lantern: out on its pole once the house is gutted
-        out = 1.0 if stage >= 3 else 0.0
-        out = max(out if g("breaks", 0) != 3 else 0.0, g("lantern", 0.0))
-        if out <= 0.0:
+        out = max(1.0 if stage >= 3 else 0.0, g("lantern", 0.0)) * (1.0 - g("snuff", 0.0))
+        if out <= HIDDEN:
             rig.put("lantern", hidden())
         else:
             swing = torso @ turn(j["lantern"], g("lamp_lift", 0.0) * 0.45, g("lamp_swing", 0.0) * 0.4)
@@ -222,6 +210,21 @@ def animate(obj, out_dir):
                   "lamp_swing": 0.2 * math.sin(w), "lamp_lift": 0.06 * math.sin(2 * w), "window": 1.0})
         return p
 
+    def shuffle(p, t):
+        """Short slow steps under whatever else the body does: for the blows it walks through."""
+        period, stride = 2.0, 1.4
+        for side, shift in (("l", 0.0), ("r", 0.5)):
+            q = (t / period + shift) % 1.0
+            if q < DUTY:
+                y, z, heel = stride * (0.5 - q / DUTY), 0.0, 0.0
+            else:
+                a = (q - DUTY) / (1.0 - DUTY)
+                y = stride * (-0.5 + a * a * (3 - 2 * a))
+                z = 0.6 * math.sin(math.pi * a)
+                heel = -0.4 * math.sin(math.pi * a)
+            p.update({"fy_" + side: y, "fz_" + side: z, "heel_" + side: heel, "toe_" + side: heel * 0.6})
+        return p
+
     # ------------------------------------------------------------ the blows
 
     def lunge(t):
@@ -265,7 +268,7 @@ def animate(obj, out_dir):
                       (TIMBER + 0.8, dict(thrown, bend=-0.22)), (TIMBER + 0.8 + TIMBER_END, {})])
         if t >= TIMBER - 0.02:
             p["log"] = 0.0
-        return p
+        return shuffle(p, t)
 
     def bog(t):
         """Raises both hands high and drives them into the bog; it holds them there while the mud boils."""
@@ -282,50 +285,78 @@ def animate(obj, out_dir):
             p["roll"] = p.get("roll", 0.0) + 0.03 * math.sin(t * 40.0)
         return p
 
-    def lights(t):
-        """Lifts its light over its head and shakes the wandering lights out of it."""
-        rise = {"bend": 0.14, "neck": 0.25, "nod": 0.2, "gape": 0.4, "lamp_lift": 0.4, "hz_l": 2.6, "hz_r": 1.0,
-                "hy_l": -0.2, "grasp_l": -0.8, "flare": 0.4, "tail_up": -0.2}
-        high = {"bend": 0.22, "neck": 0.32, "nod": 0.3, "gape": 0.8, "lamp_lift": 0.62, "hz_l": 3.6, "hz_r": 2.0,
-                "hx_l": 0.5, "hx_r": 0.3, "grasp_l": -1.0, "grasp_r": -0.7, "flare": 1.0, "bob": 0.2, "flap": -0.2}
-        cast = {"bend": -0.24, "neck": -0.06, "nod": -0.1, "gape": 0.5, "lamp_lift": -0.25, "hy_l": 1.4, "hz_l": 1.0,
-                "hx_l": 0.6, "hy_r": 0.6, "bob": -0.7, "flare": 1.6, "flap": 0.4}
-        p = _keys(t, [(0.0, {}), (0.8, rise), (LIGHTS - 0.35, high), (LIGHTS, cast), (LIGHTS + 0.35, dict(cast, flare=0.3)),
-                      (LIGHTS + LIGHTS_END, {})])
-        if 0.8 < t < LIGHTS - 0.2:
-            p["lamp_swing"] = 0.25 * math.sin(t * 13.0)
+    def lure(t):
+        """Rears back, arms held wide to whoever is out there, and the window on its back swells until it blazes."""
+        call = {"bend": 0.5, "pitch": 0.2, "lunge": -0.5, "neck": -0.2, "nod": -0.35, "crane": -0.2, "gape": 0.05, "hx_l": 1.9, "hx_r": 1.9,
+                "hz_l": 2.3, "hz_r": 2.3, "hy_l": 0.2, "hy_r": 0.2, "grasp_l": -0.9, "grasp_r": -0.9, "bob": 0.3,
+                "hut_pitch": 0.12, "window": 1.9, "flare": 1.0, "lamp_lift": 0.55, "whisk_lift": 0.5, "flap": -0.15}
+        half = {key: value * 0.6 for key, value in call.items()}
+        half["window"] = 1.2
+        after = {"bend": -0.16, "nod": 0.1, "gape": 0.4, "bob": -0.5, "hy_l": 0.5, "hy_r": 0.5, "window": 0.7}
+        p = _keys(t, [(0.0, {"window": 1.0}), (0.7, half), (LURE - 0.15, call),
+                      (LURE, dict(call, window=2.3, flare=1.7)), (LURE + 0.25, after), (LURE + LURE_END, {"window": 1.0})])
+        if 0.6 < t < LURE:
+            p["window"] = p.get("window", 1.0) + 0.12 * math.sin(t * 30.0)
+        return shuffle(p, t)
+
+    crouch = {"bob": -1.7, "bend": -0.34, "neck": -0.2, "nod": -0.2, "tail_up": 0.3, "plant_l": 1.0, "plant_r": 1.0,
+              "hy_l": 0.8, "hy_r": 0.8, "hz_l": -1.3, "hz_r": -1.3, "flap": 0.3, "hut_pitch": -0.06}
+    gone_under = dict(crouch, sink=UNDER, window=0.0, snuff=1.0)
+
+    def dive(t):
+        """The window gutters and goes out; it hunches and lets the bog have it."""
+        start = {"window": 1.0}
+        dim = {"neck": 0.25, "nod": 0.2, "gape": 0.5, "window": 0.3, "hz_l": 1.2, "hz_r": 1.2, "bend": 0.15}
+        p = _keys(t, [(0.0, start), (0.55, dim), (1.0, dict(crouch, window=0.0, snuff=1.0)),
+                      (DIVE, gone_under)])
+        if t < 0.8:  # guttering
+            p["window"] = p.get("window", 1.0) * (1.0 if math.sin(t * t * 60.0) > -0.3 else 0.15)
+        else:
+            p["window"] = 0.0
+            p["snuff"] = 1.0
         return p
 
-    def shed(t, which):
-        """It throws itself about to be rid of what hangs off it: the house comes apart and the pieces fly."""
-        hunch = {"bob": -1.0, "bend": -0.3, "neck": -0.1, "nod": -0.15, "hz_l": 1.2, "hz_r": 1.2, "hy_l": -0.5,
-                 "hy_r": -0.5, "gape": 0.2, "tail_up": 0.2}
-        burst = {"bob": 0.35, "bend": 0.3, "neck": 0.3, "nod": 0.25, "gape": 0.95, "hx_l": 1.2, "hx_r": 1.2,
-                 "hz_l": 2.2, "hz_r": 2.2, "hy_l": -0.7, "hy_r": -0.7, "tail_up": -0.3, "flap": -0.25, "billow": 0.35,
-                 "whisk_lift": 0.8}
-        p = _keys(t, [(0.0, {}), (0.6, hunch), (BREAK - 0.2, dict(hunch, bob=-1.2)), (BREAK, burst),
-                      (BREAK + 0.3, dict(burst, gape=0.8)), (BREAK + BREAK_END, {})])
-        if 0.5 < t < BREAK:  # shaking
-            shake = math.sin(t * 34.0) * min((t - 0.5) / 0.6, 1.0)
-            p["hut_roll"] = 0.11 * shake
-            p["twist"] = 0.09 * shake
-            p["hut_pitch"] = 0.06 * math.sin(t * 23.0)
-        if t >= BREAK - 0.08:
-            p["fling"] = (t - BREAK + 0.08) / 0.75
-            p["breaks"] = which
-        if which == 3:  # the light leaves the window and takes its place before its face
-            p["breaks"] = which
-            moved = min(max((t - 0.9) / 0.8, 0.0), 1.0)
-            p["lantern"] = moved
-            p["window"] = 1.0 - moved
-            p["flare"] = 1.2 * math.sin(math.pi * moved)
+    def dive_loop(t):
+        return dict(gone_under)
+
+    def surface(t):
+        """Comes up out of the bog jaws first, nose to the sky, snaps them shut and falls back on all it has."""
+        below = {"sink": UNDER, "pitch": 0.45, "bend": 0.3, "neck": 0.35, "nod": 0.3, "gape": 0.9, "window": 0.0,
+                 "snuff": 1.0, "hx_l": 0.9, "hx_r": 0.9, "hz_l": 1.8, "hz_r": 1.8, "tail_up": -0.4}
+        breaking = dict(below, sink=8.0, gape=1.0)
+        leap = dict(below, sink=-3.2, gape=1.15, pitch=0.55, hz_l=2.8, hz_r=2.8, fz_l=0.8, fz_r=0.5, flap=-0.3,
+                    billow=0.3, whisk_lift=0.9)
+        snap = dict(leap, sink=-3.6, gape=-0.08, nod=0.15)
+        slam = {"bob": -1.7, "bend": -0.3, "pitch": -0.12, "nod": -0.1, "gape": 0.25, "plant_l": 1.0, "plant_r": 1.0,
+                "hy_l": 0.9, "hy_r": 0.9, "hz_l": -1.6, "hz_r": -1.6, "flap": 0.4, "hut_pitch": -0.09, "window": 0.0}
+        p = _keys(t, [(0.0, below), (SURFACE - 0.5, below), (SURFACE - 0.25, breaking), (SURFACE, leap),
+                      (SURFACE + 0.16, snap), (SURFACE + 0.5, slam), (SURFACE + 1.0, dict(slam, bob=-1.5, window=0.3)),
+                      (SURFACE + SURFACE_END, {"window": 1.0})])
+        if t < SURFACE + 0.4:
+            p["window"] = 0.0
         return p
 
-    def break2(t):
-        return shed(t, 2)
+    slump = {"bob": -2.1, "bend": -0.3, "pitch": -0.1, "neck": -0.08, "nod": -0.15, "gape": 0.85, "plant_l": 1.0,
+             "plant_r": 1.0, "hx_l": 0.6, "hx_r": 0.6, "hy_l": 1.0, "hy_r": 1.0, "hz_l": -1.7, "hz_r": -1.7,
+             "fy_l": -0.5, "fy_r": -0.8, "heel_l": -0.6, "heel_r": -0.7, "tail_up": 0.2, "hut_roll": 0.22,
+             "window": 0.25, "flap": 0.25, "lamp_drop": 0.0}
 
-    def break3(t):
-        return shed(t, 3)
+    def choke(t):
+        """Comes up sprawled and half drowned, its light all but out."""
+        below = dict(slump, sink=UNDER)
+        return _keys(t, [(0.0, below), (CHOKE - 0.2, dict(slump, sink=-0.5, bob=-1.0, gape=1.0, neck=0.2)),
+                         (CHOKE, slump)])
+
+    def choke_loop(t):
+        w = math.tau * t / CHOKE_LOOP
+        cough = max(0.0, math.sin(2 * w))
+        return dict(slump, nod=slump["nod"] + 0.5 * cough, neck=slump["neck"] + 0.35 * cough,
+                    bob=slump["bob"] + 0.45 * cough, bend=slump["bend"] + 0.16 * cough, gape=0.45 + 0.65 * cough,
+                    neck_yaw=0.3 * math.sin(w), hut_roll=slump["hut_roll"] + 0.07 * math.sin(2 * w),
+                    window=0.22 + 0.12 * math.sin(3 * w), tail=0.3 * math.sin(w))
+
+    def choke_end(t):
+        return _keys(t, [(0.0, slump), (CHOKE_END, {"window": 1.0})])
 
     def arrival(t):
         """A house stands in the bog with its window lit. Then it stands up."""
@@ -364,9 +395,9 @@ def animate(obj, out_dir):
     def clip(pose, stage):
         return lambda t: apply(pose(t), stage)
 
-    def looks(name, seconds, pose, loop, speed, fps, strike, point, stages=(1, 2, 3)):
+    def looks(name, seconds, pose, loop, speed, fps, strike, point, stages=(1, 2, 3), goes=""):
         for stage in stages:
-            called = name if stage == 1 else "%s@%d" % (name, stage)
+            called = (name if stage == 1 else "%s@%d" % (name, stage)) + goes
             clips.append(vat.Clip(called, seconds, clip(pose, stage), loop=loop, speed=speed, fps=fps))
             if strike is not None:
                 sockets.append(vat.Socket(called, called, strike, point))
@@ -387,12 +418,14 @@ def animate(obj, out_dir):
     looks("lunge", LUNGE + LUNGE_END, lunge, False, 0.0, 13, LUNGE, nose)
     looks("tail", TAIL + TAIL_END, tail, False, 0.0, 13, TAIL, of("tail_c", (0.0, -6.0, 1.8)))
     looks("timber", TIMBER + 0.8 + TIMBER_END, timber, False, 0.0, 11, TIMBER, of("hand_r", (2.6, 2.6, 2.3)))
-    looks("bog", BOG + BOG_END, bog, False, 0.0, 11, BOG, of("torso", (0.0, 3.6, 0.6)), stages=(2, 3))
-    looks("lights", LIGHTS + LIGHTS_END, lights, False, 0.0, 10, LIGHTS, of("lantern", LANTERN), stages=(3,))
-    # The moments it is broken: they begin with the look before and end with the next.
-    looks("break2", BREAK + BREAK_END, break2, False, 0.0, 13, BREAK, of("hut", (0.0, -0.7, 8.0)), stages=(1,))
-    clips.append(vat.Clip("break3", BREAK + BREAK_END, lambda t: apply(break3(t), 2), loop=False, fps=13))
-    sockets.append(vat.Socket("break3", "break3", BREAK, of("hut", (0.0, -0.7, 8.0))))
+    looks("bog", BOG + BOG_END, bog, False, 0.0, 11, BOG, of("torso", (0.0, 3.6, 0.6)))
+    looks("lure", LURE + LURE_END, lure, False, 0.0, 12, LURE, of("hut", (0.0, 0.9, 7.6)))
+    looks("dive", DIVE, dive, False, 0.0, 12, DIVE, nose)
+    looks("dive", 1.0, dive_loop, True, 0.0, 2, None, None, goes="_loop")
+    looks("surface", SURFACE + SURFACE_END, surface, False, 0.0, 13, SURFACE, nose)
+    looks("choke", CHOKE, choke, False, 0.0, 13, CHOKE, nose)
+    looks("choke", CHOKE_LOOP, choke_loop, True, 0.0, 10, None, None, goes="_loop")
+    looks("choke", CHOKE_END, choke_end, False, 0.0, 10, None, None, goes="_end")
     looks("arrival", ARRIVAL + ARRIVAL_END, arrival, False, 0.0, 9, ARRIVAL, nose, stages=(1,))
     clips.append(vat.Clip("death", DEATH_TIME, lambda t: apply(death(t), 3), loop=False, fps=10))
 
