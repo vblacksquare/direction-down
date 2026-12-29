@@ -583,20 +583,25 @@ func _use_leap(world: World, caster: Dictionary, level: int) -> void:
 			Barriers.add(world, caster, room, "any", LEAP_BARRIER_TIME)
 	var blow := _number("wall_leap", "blast", world.stat_level(caster, "wall_leap", "blast", level))
 	if blow > 0.0:
-		_leaps[caster.id] = int(_leaps.get(caster.id, 0)) + 1
-		_land(world, caster, blow, LAND_WAIT, _leaps[caster.id])
+		after_leap(world, caster, func(p: Player) -> void:
+			world.projectiles.explode(caster, true, p.middle(), LEAP_BLOW_RADIUS, blow, "physical", 0.0, STEEL))
 
 
-## The blow goes off once, when the leap has come to a surface: a wall, a ceiling or the ground. One blow a landing.
-func _land(world: World, caster: Dictionary, damage: float, wait: float, leap: int) -> void:
+## fn.call(player) once, when the leap has come to a surface: a wall, a ceiling or the ground. One blow a landing.
+func after_leap(world: World, caster: Dictionary, fn: Callable) -> void:
+	_leaps[caster.id] = int(_leaps.get(caster.id, 0)) + 1
+	_land(world, caster, fn, LAND_WAIT, _leaps[caster.id])
+
+
+func _land(world: World, caster: Dictionary, fn: Callable, wait: float, leap: int) -> void:
 	var p: Player = world.players.get(caster.id)
 	if p == null or not p.alive or _leaps.get(caster.id) != leap:
 		return
 	if SurfaceWalk.leaping(p.motor) or not p.motor.grounded and SurfaceWalk.normal(p.motor) == Vector3.ZERO:
 		if wait > 0.0:
-			world.after(LAND_STEP, _land.bind(world, caster, damage, wait - LAND_STEP, leap))
+			world.after(LAND_STEP, _land.bind(world, caster, fn, wait - LAND_STEP, leap))
 		return
-	world.projectiles.explode(caster, true, p.middle(), LEAP_BLOW_RADIUS, damage, "physical", 0.0, STEEL)
+	fn.call(p)
 
 
 ## The legs press down as it goes; the dust, sparks and smear are the rig's to see (src/client/hex_fx.gd).
