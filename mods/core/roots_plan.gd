@@ -58,6 +58,7 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 	layout.target_cell = Vector2i(((layout.target_rect.position + Vector2.ONE * layout.outer_half()) / BLOCK).round())
 	_ground(layout, plan)
 	_pieces(layout, plan, pieces)
+	_free_props(layout)
 	_roofs(layout, plan)
 	layout.set_meta(META, plan)
 	return layout
@@ -180,6 +181,89 @@ static func _ground(layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	layout.highest = high
 	layout.lowest = low
 	layout.tones = _tones(layout, plan)
+
+
+## Where roots close round a hollow of the ground nobody could climb out of, the earth has gathered in it. Worked out on a
+## grid of 2 m: what cannot come home to the landing, stepping up no higher than a jump, is filled to under its lowest rim.
+static func _open_pockets(layout: LevelGenerator.Layout) -> void:
+	var n := layout.samples()
+	var half := int(layout.map_half())
+	var from := int(layout.outer_half()) - half
+	var side := half + 1
+	var h := PackedFloat32Array()
+	h.resize(side * side)
+	for j in side:
+		var row := (from + j * 2) * n + from
+		for i in side:
+			h[j * side + i] = layout.terrain[row + i * 2]
+	var home := PackedByteArray()
+	home.resize(side * side)
+	var queue := PackedInt32Array()
+	queue.resize(side * side)
+	var start := (side / 2) * side + side / 2
+	queue[0] = start
+	home[start] = 1
+	var end := 1
+	var at := 0
+	var around := PackedInt32Array([-1, 1, -side, side])
+	while at < end:
+		var k := queue[at]
+		at += 1
+		var i := k % side
+		var top := h[k] - POCKET_STEP
+		for way in 4:
+			var m := k + around[way]
+			if m < 0 or m >= side * side or home[m] == 1 or (way == 0 and i == 0) or (way == 1 and i == side - 1):
+				continue
+			if h[m] >= top:
+				home[m] = 1
+				queue[end] = m
+				end += 1
+	if end == side * side:
+		return
+	for k in side * side:
+		if home[k] == 1:
+			continue
+		var pocket: Array[int] = [k]
+		home[k] = 1
+		var rim := INF
+		var next := 0
+		while next < pocket.size():
+			var c := pocket[next]
+			next += 1
+			for way in 4:
+				var m := c + around[way]
+				if m < 0 or m >= side * side or (way == 0 and c % side == 0) or (way == 1 and c % side == side - 1):
+					continue
+				if home[m] == 0:
+					home[m] = 1
+					pocket.append(m)
+				elif h[m] - h[c] > POCKET_STEP:
+					rim = minf(rim, h[m])
+		if rim == INF:
+			continue
+		var full := rim - POCKET_STEP * 0.7
+		for c in pocket:
+			var x := from + (c % side) * 2
+			var z := from + (c / side) * 2
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					var s := (z + dz) * n + x + dx
+					layout.terrain[s] = maxf(layout.terrain[s], full)
+
+
+## The top of a prop is above whatever root runs under it: a chest may stand there.
+static func _free_props(layout: LevelGenerator.Layout) -> void:
+	var n := layout.samples()
+	var half := layout.outer_half()
+	for box: Array in layout.boxes:
+		if box.size() > 6 and not box[6]:
+			continue
+		var at := Vector2(box[0], box[2]) + Vector2.ONE * half
+		var wide := Vector2(box[3], box[5]) * 0.5 + Vector2.ONE * 0.5
+		for j in range(maxi(ceili(at.y - wide.y), 0), mini(floori(at.y + wide.y), n - 1) + 1):
+			for i in range(maxi(ceili(at.x - wide.x), 0), mini(floori(at.x + wide.x), n - 1) + 1):
+				layout.barred[j * n + i] = 0
 
 
 ## Lit clearings and shaded groves by turns, and the patches of sun on the way to the mother root.
