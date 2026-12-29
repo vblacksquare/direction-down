@@ -20,11 +20,13 @@ import vat
 
 # When each blow lands, and how long its clip goes on after.
 ARRIVAL, ARRIVAL_END = 2.2, 1.6
-SWEEP, SWEEP_END = 1.4, 1.1
-LANES, LANES_END = 1.8, 1.1
+SWEEP, SWEEP_END = 1.2, 0.9
+LANES, LANES_END = 1.8, 1.0
 FLING, FLING_END = 1.2, 1.0
-GUST, GUST_END = 1.5, 1.0
-BOLT, BOLT_END = 2.0, 1.2
+GUST, GUST_END = 1.6, 0.9
+BOLT, BOLT_END = 4.0, 1.6
+STOOP, STOOP_END = 1.8, 1.8
+REEL, REEL_END = 3.5, 0.4
 IDLE_TIME, WALK_TIME, ROAR_TIME, DEATH_TIME = 4.0, 3.0, 2.4, 4.8
 
 # What a worn one has left: segments of each streaming ribbon, of the one at its sword hand, and the wound ones.
@@ -191,7 +193,7 @@ def _sweep(n):
                    wind=(-0.9, 0.2, 0.05))
     through = _pose(across, twist=0.92, yaw=0.2, to_r=(-0.28, 1.69, 5.42), blade=(-0.98, -0.08, -0.14),
                     offset=(-0.12, 0.3, -0.4), flare=0.5)
-    keys = _keys([(0.0, stand, "smooth"), (0.7, back, "smooth"), (SWEEP - 0.36, hold, "smooth"),
+    keys = _keys([(0.0, stand, "smooth"), (0.6, back, "smooth"), (SWEEP - 0.36, hold, "smooth"),
                   (SWEEP - 0.14, mid, "linear"), (SWEEP, across, "linear"), (SWEEP + 0.24, through, "out"),
                   (SWEEP + 0.55, through, "smooth"), (SWEEP + SWEEP_END, stand, "smooth")])
 
@@ -246,24 +248,23 @@ def _fling(n):
 
 
 def _gust(n):
+    """The squall: curled up round the air it draws in, then thrown wide open to let it go all round."""
     stand = _bearing(n)
-    drawn = _pose(stand, bend=0.36, nod=-0.1, twist=0.45, to_l=(-2.88, -1.28, 5.73), to_r=(3.88, -0.85, 6.09),
-                  offset=(0.0, -0.55, 0.3), wind=(-0.1, -0.98, 0.14), blow=1.3, wave=0.07, flare=0.3, kick_r=0.3,
-                  kick_l=0.45, pole_l=(-1.0, 0.2, 0.7))
-    shove = _pose(stand, pole_l=(-1.0, 0.2, 0.7), bend=-0.34, nod=0.26, twist=-0.4, to_l=(-0.78, 2.78, 6.17), to_r=(3.68, -1.26, 5.69),
-                  offset=(0.0, 0.55, -0.1), wind=(-0.12, 0.99, 0.0), burst=0.35, wave=0.3, stretch=1.25, flare=0.95,
-                  kick_r=-0.55, kick_l=-0.4, knee_r=-0.3, knee_l=-0.2, blade=(-0.45, -0.8, -0.4))
-    keys = _keys([(0.0, stand, "smooth"), (0.85, drawn, "smooth"), (GUST - 0.14, _pose(drawn, twist=0.55, bend=0.42),
-                                                                  "smooth"),
-                  (GUST - 0.09, _mix(_pose(drawn, wind=(-1.0, 0.0, 0.1)), shove, 0.35) | {"wind": Vector((-1.0, 0.0, 0.1))},
-                   "in"),
-                  (GUST + 0.04, shove, "linear"), (GUST + 0.45, _pose(shove, offset=(0.0, 0.35, -0.1)), "smooth"),
-                  (GUST + 0.72, _pose(stand, wind=(-1.0, 0.0, 0.1), offset=(0.0, 0.2, -0.05)), "smooth"),
+    drawn = _pose(stand, bend=-0.4, nod=0.36, to_l=(-0.9, 1.69, 5.9), to_r=(2.6, 1.5, 6.0), offset=(0.0, 0.0, -0.35),
+                  wave=0.07, blow=0.5, flare=0.0, kick_r=0.5, kick_l=0.45, knee_r=-0.9, knee_l=-0.8,
+                  blade=(-0.5, -0.3, -0.81), pole_l=(-1.0, 0.2, -0.5))
+    wide = _pose(stand, bend=0.34, nod=-0.5, to_l=(-4.04, 0.6, 7.62), to_r=(4.28, 0.35, 8.0), pole_l=(-0.4, -0.4, -1.0),
+                 offset=(0.0, 0.0, 0.6), burst=1.0, wave=0.34, flare=1.0, stretch=1.25, kick_r=-0.3, kick_l=-0.2,
+                 knee_r=-0.15, knee_l=-0.1, blade=(0.55, -0.3, -0.78))
+    keys = _keys([(0.0, stand, "smooth"), (0.95, drawn, "smooth"),
+                  (GUST - 0.16, _pose(drawn, twist=0.3, bend=-0.5, offset=(0.0, 0.0, -0.45)), "smooth"),
+                  (GUST, wide, "in"), (GUST + 0.4, _pose(wide, burst=0.7, offset=(0.0, 0.0, 0.7)), "out"),
                   (GUST + GUST_END, stand, "smooth")])
 
     def pose(t):
         p = keys(t)
         p["beat"] += t * 1.2 + 2.0 * _window(t, GUST - 0.2, GUST + 0.2, GUST + GUST_END)
+        p["turn"] += 0.1 * math.sin(t * 25.0) * _window(t, 0.8, 1.1, GUST)
         return p
 
     return pose
@@ -277,8 +278,9 @@ def _bolt(n):
     struck = _pose(stand, bend=-0.6, nod=0.42, twist=0.2, to_r=(1.4, 2.43, 5.96), blade=(-0.08, 0.95, -0.35),
                    flat=(0.0, -0.35, -0.94), pole_r=(1.0, -0.4, 0.2), to_l=(-3.17, -0.78, 5.73), offset=(0.0, 0.35, -0.3),
                    burst=1.0, wave=0.34, flare=1.0, kick_r=0.55, kick_l=0.3, knee_r=-0.95, knee_l=-0.7)
-    keys = _keys([(0.0, stand, "smooth"), (0.95, high, "smooth"),
-                  (BOLT - 0.36, _pose(high, to_r=(2.2, 0.08, 9.82), offset=(0.0, -0.15, 0.85), bend=0.24), "smooth"),
+    keys = _keys([(0.0, stand, "smooth"), (1.0, high, "smooth"),
+                  (BOLT - 1.4, _pose(high, offset=(0.0, 0.0, 1.15), to_l=(-3.2, 0.9, 5.7), flare=0.6, nod=-0.5), "smooth"),
+                  (BOLT - 0.36, _pose(high, to_r=(2.2, 0.08, 9.82), offset=(0.0, -0.15, 1.3), bend=0.24), "smooth"),
                   (BOLT - 0.17, _pose(struck, to_r=(2.07, 2.23, 7.57), blade=(0.0, 1.0, 0.1), flat=(0.0, 0.1, -1.0),
                                       bend=-0.2, offset=(0.0, 0.15, 0.1), burst=0.2), "in"),
                   (BOLT, struck, "linear"), (BOLT + 0.5, _pose(struck, burst=0.6, flare=0.6), "smooth"),
@@ -288,8 +290,65 @@ def _bolt(n):
         p = keys(t)
         p["beat"] += t * 1.5
         # the blade shakes with what runs into it
-        hum = _window(t, 0.9, 1.4, BOLT)
-        p["to_r"] = p["to_r"] + Vector((math.sin(t * 46.0), 0.0, math.sin(t * 37.0))) * 0.035 * hum
+        hum = _window(t, 0.9, BOLT - 0.6, BOLT)
+        p["to_r"] = p["to_r"] + Vector((math.sin(t * 46.0), 0.0, math.sin(t * 37.0))) * 0.07 * hum
+        p["offset"] = p["offset"] + Vector((0.0, 0.0, 0.12 * math.sin(t * 2.6) * _window(t, 0.9, 1.6, BOLT - 0.4)))
+        return p
+
+    return pose
+
+
+def _stoop(n):
+    """It rises on its wind and comes down sword first; the blade sticks in the ground before it pulls it out."""
+    stand = _bearing(n)
+    gather = _pose(stand, bend=-0.4, nod=0.3, offset=(0.0, -0.2, -0.45), knee_r=-0.9, knee_l=-0.85, kick_r=0.4,
+                   kick_l=0.35, to_r=(3.3, -0.2, 5.4), flare=0.0, wave=0.07)
+    top = _pose(stand, bend=0.3, nod=0.35, offset=(0.0, -0.4, 4.2), to_r=(3.2, 2.9, 9.2), blade=(-0.12, 0.3, -0.95),
+                flat=(1.0, 0.0, 0.0), pole_r=(1.0, -0.4, 0.0), to_l=(-3.4, 0.2, 7.4), wind=(-0.2, -0.3, -0.93),
+                blow=1.2, flare=0.7, kick_r=-0.3, kick_l=0.4, knee_r=-0.4, knee_l=-1.0, wave=0.2)
+    down = _pose(stand, bend=-0.75, nod=0.5, offset=(0.0, 0.5, -1.3), to_r=(1.2, 2.9, 4.1), blade=(-0.06, 0.3, -0.95),
+                 flat=(1.0, 0.0, 0.0), pole_r=(1.0, -0.5, 0.1), to_l=(-3.2, -0.6, 4.6), wind=(-0.15, -0.2, 0.97),
+                 blow=1.3, burst=0.8, flare=1.0, kick_r=0.6, kick_l=0.4, knee_r=-1.2, knee_l=-1.0, wave=0.3)
+    stuck = _pose(down, burst=0.0, flare=0.15, wind=stand["wind"], blow=0.8, offset=(0.0, 0.5, -1.45), wave=0.1,
+                  nod=0.62)
+    tug = _pose(stuck, bend=-0.3, offset=(0.0, -0.1, -0.7), nod=0.1, twist=0.35)
+    keys = _keys([(0.0, stand, "smooth"), (0.4, gather, "smooth"), (1.15, top, "out"),
+                  (STOOP - 0.3, _pose(top, offset=(0.0, -0.45, 4.6)), "smooth"), (STOOP, down, "in"),
+                  (STOOP + 0.3, stuck, "out"), (STOOP + 1.0, stuck, "smooth"), (STOOP + 1.3, tug, "smooth"),
+                  (STOOP + STOOP_END, stand, "smooth")])
+
+    def pose(t):
+        p = keys(t)
+        p["beat"] += t * 1.4
+        # it wrenches at the blade
+        wrench = _window(t, STOOP + 0.7, STOOP + 1.0, STOOP + 1.35)
+        p["twist"] += 0.1 * math.sin(t * 24.0) * wrench
+        p["roll"] += 0.04 * math.sin(t * 19.0) * wrench
+        return p
+
+    return pose
+
+
+def _reel(n):
+    """Its lightning gone back into it: thrown open, then hung over its sword until it has its wits again."""
+    stand = _bearing(n)
+    hit = _pose(stand, bend=0.45, nod=-0.55, to_r=(3.9, -0.4, 8.6), to_l=(-3.6, -0.2, 7.6), offset=(0.0, -0.6, 0.5),
+                burst=1.0, flare=1.0, wave=0.34, kick_r=-0.5, kick_l=-0.35, knee_r=-0.5, knee_l=-0.3,
+                blade=(0.3, -0.2, 0.93), flat=(0.0, 1.0, 0.0))
+    sag = _pose(stand, bend=-0.62, nod=0.55, tilt=0.25, offset=(0.0, 0.2, -1.55), slack=0.65, to_r=(2.3, 2.4, 4.3),
+                blade=(-0.2, 0.42, -0.89), to_l=(-1.9, 1.3, 3.9), kick_r=0.55, kick_l=0.3, knee_r=-1.15, knee_l=-0.85,
+                wave=0.05, flare=0.1, blow=0.5)
+    keys = _keys([(0.0, stand, "smooth"), (0.2, hit, "out"), (0.85, sag, "in"),
+                  (1.9, _pose(sag, tilt=-0.2, offset=(0.0, 0.2, -1.4), nod=0.45), "smooth"),
+                  (REEL - 0.7, sag, "smooth"), (REEL, stand, "smooth"), (REEL + REEL_END, stand, "smooth")])
+
+    def pose(t):
+        p = keys(t)
+        p["beat"] += min(t, 1.0) * 1.5
+        # what is left of the lightning goes through it
+        jolt = _window(t, 0.1, 0.3, 1.5)
+        p["turn"] += 0.16 * math.sin(t * 34.0) * jolt
+        p["to_r"] = p["to_r"] + Vector((math.sin(t * 43.0), 0.0, math.sin(t * 31.0))) * 0.09 * jolt
         return p
 
     return pose
@@ -657,15 +716,17 @@ def _clips():
         ("roar", ROAR_TIME, _roar(), False, 20, None, 2),
         ("death", DEATH_TIME, _death(), False, 12, None, 3),
     ]
-    # a blow of each stage, with the ribbons that stage has left
-    for name, seconds, make, strike, stages in (
-            ("sweep", SWEEP + SWEEP_END, _sweep, SWEEP, (1, 2, 3)),
-            ("lanes", LANES + LANES_END, _lanes, LANES, (1, 2, 3)),
-            ("fling", FLING + FLING_END, _fling, FLING, (1, 2, 3)),
-            ("gust", GUST + GUST_END, _gust, GUST, (2, 3)),
-            ("bolt", BOLT + BOLT_END, _bolt, BOLT, (3,))):
-        for n in stages:
-            out.append((name + _suffix(n), seconds, make(n), False, 30, strike, n))
+    # a blow worn to each stage, with the ribbons that stage has left
+    for name, seconds, make, strike, fps in (
+            ("sweep", SWEEP + SWEEP_END, _sweep, SWEEP, 30),
+            ("lanes", LANES + LANES_END, _lanes, LANES, 24),
+            ("fling", FLING + FLING_END, _fling, FLING, 24),
+            ("gust", GUST + GUST_END, _gust, GUST, 24),
+            ("bolt", BOLT + BOLT_END, _bolt, BOLT, 15),
+            ("stoop", STOOP + STOOP_END, _stoop, STOOP, 20),
+            ("reel", REEL + REEL_END, _reel, REEL, 15)):
+        for n in (1, 2, 3):
+            out.append((name + _suffix(n), seconds, make(n), False, fps, strike, n))
     return out
 
 
@@ -686,7 +747,7 @@ def animate(obj, out_dir):
         return lambda: Vector(np.mean([obj.data.vertices[int(i)].co for i in ids], axis=0))
 
     where = {"sweep": vertex(far), "bolt": vertex(far), "lanes": middle("chest"), "fling": middle("head"),
-             "gust": middle("hand_l"), "arrival": middle("hips")}
+             "gust": middle("hand_l"), "arrival": middle("hips"), "stoop": vertex(far), "reel": middle("head")}
     clips, sockets = [], []
     for name, seconds, pose, loop, fps, strike, stage in _clips():
         torn = TORN[stage]
