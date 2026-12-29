@@ -341,6 +341,7 @@ static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictio
 		var rock := Chimney.rock(layout, hole[0], hole[1], hole[2], i)
 		layout.notes.chimneys.append(rock)
 		layout.solids.append(rock)
+		layout.solids.append(Chimney.lid(hole[0], hole[1], hole[2]))
 	layout.notes.routes = [plan.route(["mouth", "left", "west", "low", "deep"]),
 		plan.route(["mouth", "right", "east", "side", "deep"])]
 	# For hollow_look.gd: the halls, [middle, radius, floor, how high the vault, kind].
