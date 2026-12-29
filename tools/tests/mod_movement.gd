@@ -199,6 +199,7 @@ func _frame(seq: int, buttons: int) -> Array:
 func _player(id: int, at: Vector3) -> Player:
 	if _world.players.has(id):
 		_world.players[id].free()
+		_world.players.erase(id)
 	at.y += _world.level.height_at(at.x, at.z) + 0.1
 	var p := _world._create_player(id, "T%d" % id, false, at)
 	p.items = Content.innate_items()
