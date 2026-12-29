@@ -22,6 +22,8 @@ const ROCK := 14.0
 const WALL := 4.6
 ## Metres past the edge over which the floor curves up into the wall, so that no crease runs along its foot.
 const TOE := 2.4
+## Deeper than any pit or swell of the land could bring the wall back down from the height of the rock.
+const SOLID := 16.0
 const EDGE := 0.62
 const DIP := 1.6
 ## How far from the middle of a passage its vault is at its full height, metres.
@@ -466,26 +468,33 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 			1.0 - LevelNoise.smooth(17.0, 26.0, Vector2(x - deep.at.x, z - deep.at.y).length()))
 		var still := 0.0 if lake == null else 1.0 - LevelNoise.smooth(lake.r * 0.78, lake.r * 0.98,
 			Vector2(x - lake.at.x, z - lake.at.y).length())
-		var swell := (LevelNoise.fbm(x, z, 23.0, 2, s + 3) - 0.5) * 1.6 * (1.0 - maxf(flat, still))
+		# Most of the map is rock: what cannot show there is not reckoned. `up` is how high the wall stands over the floor,
+		# and past SOLID over the rock's own height nothing of the land changes it.
+		var up := 0.0 if d <= 0.0 else d * d * WALL / (2.0 * TOE) if d < TOE else (d - TOE * 0.5) * WALL
+		var solid := floor_y + up - SOLID >= ROCK
+		var swell := 0.0 if solid else (LevelNoise.fbm(x, z, 23.0, 2, s + 3) - 0.5) * 1.6 * (1.0 - maxf(flat, still))
 		# The shapes of the land, and of the vault over it.
 		var lift := 0.0
 		var rise := 0.0
-		for shape: Land.Shape in shapes:
-			if x >= shape.box.position.x and x <= shape.box.end.x:
-				lift += shape.ground(x, z)
-				rise += shape.roof(x, z)
-		var lump := (LevelNoise.fbm(x, z, 9.0, 3, s + 4) - 0.5) * 4.0 + (LevelNoise.value(x * 0.45, z * 0.45, s + 5) - 0.5) * 1.4
+		if not solid:
+			for shape: Land.Shape in shapes:
+				if x >= shape.box.position.x and x <= shape.box.end.x:
+					lift += shape.ground(x, z)
+					if d <= 0.0:
+						rise += shape.roof(x, z)
+		var lump := 0.0
+		if d < 3.0:
+			lump = (LevelNoise.fbm(x, z, 9.0, 3, s + 4) - 0.5) * 4.0 + (LevelNoise.value(x * 0.45, z * 0.45, s + 5) - 0.5) * 1.4
 		var ground := floor_y + swell + lift
 		var roof := floor_y + high * (EDGE + (1.0 - EDGE) * LevelNoise.smooth(0.0, wide, -d)) + lump
 		roof += rise * LevelNoise.smooth(0.0, 4.0, -d)
 		var wet := 0.0
-		if lake != null:
+		if lake != null and d <= 0.0:
 			var shore := Vector2(x - lake.at.x, z - lake.at.y).length() + lump * 1.2
 			wet = 1.0 - LevelNoise.smooth(lake.r * LAKE_SHARE * 0.6, lake.r * LAKE_SHARE, shore)
 			ground -= LAKE_BED * wet
 		if d > 0.0:
-			var up := d * d * WALL / (2.0 * TOE) if d < TOE else (d - TOE * 0.5) * WALL
-			ground = minf(floor_y + up + 0.6 * (1.0 - flat) + swell + lift, ROCK)
+			ground = ROCK if solid else minf(floor_y + up + 0.6 * (1.0 - flat) + swell + lift, ROCK)
 			roof = floor_y + high * EDGE + lump * (1.0 - LevelNoise.smooth(0.0, 3.0, d)) - d * DIP
 		else:
 			# Rubble banked a little against the walls.

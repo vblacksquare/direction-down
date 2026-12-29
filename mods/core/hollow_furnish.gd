@@ -41,6 +41,8 @@ class _Furnisher:
 	var taken: Array[Vector3] = []
 	var well_r := 7.0
 	var feet: Dictionary = {}
+	## Piece and turn -> where the ground is felt under it (_soles).
+	var soles := {}
 
 	func begin(p_layout: LevelGenerator.Layout, p_plan: RefCounted, pieces: Array[LevelPieceDef]) -> void:
 		layout = p_layout
@@ -689,12 +691,26 @@ class _Furnisher:
 	## over the lowest ground just touches it.
 	func _ground_under(id: String, at: Vector2, rot: int) -> float:
 		var low := INF
-		for p: Array in feet[id].foot:
-			var on := _turned(at, p, rot)
-			# A step about it too: at the lip of a ledge the ground falls within a hand of a foot.
-			for near: Vector2 in [Vector2.ZERO, Vector2(0.3, 0.0), Vector2(-0.3, 0.0), Vector2(0.0, 0.3), Vector2(0.0, -0.3)]:
-				low = minf(low, layout.terrain_at(on.x + near.x, on.y + near.y) - float(p[2]))
+		for p: Vector3 in _soles(id, rot):
+			low = minf(low, layout.terrain_at(at.x + p.x, at.y + p.y) - p.z)
 		return layout.terrain_at(at.x, at.y) if low == INF else low
+
+	## Where the ground is felt under a piece turned `rot` quarter turns: Vector3(x, z, the foot's height) from its
+	## origin, one to a cell of half a metre, with the highest foot near it. A step about every foot too: at the lip of
+	## a ledge the ground falls within a hand of it.
+	func _soles(id: String, rot: int) -> PackedVector3Array:
+		var key := "%s %d" % [id, rot]
+		if not soles.has(key):
+			var cells := {}
+			for p: Array in feet[id].foot:
+				var on := _turned(Vector2.ZERO, p, rot)
+				for near: Vector2 in [Vector2.ZERO, Vector2(0.3, 0.0), Vector2(-0.3, 0.0), Vector2(0.0, 0.3), Vector2(0.0, -0.3)]:
+					var q := on + near
+					var cell := Vector2i((q * 2.0).round())
+					if not cells.has(cell) or float(p[2]) > (cells[cell] as Vector3).z:
+						cells[cell] = Vector3(q.x, q.y, float(p[2]))
+			soles[key] = PackedVector3Array(cells.values())
+		return soles[key]
 
 	## The least and the most height of its origin at which each top point of a hung piece meets the vault. Under open
 	## sky the most is INF.
