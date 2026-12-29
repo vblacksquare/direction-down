@@ -22,6 +22,8 @@ const TRIES_PER_TIER := 600
 const TRIES_PER_SPECIAL := 300
 ## Water level value of a sample without water.
 const WATER_NONE := -1000.0
+## Layout meta a planet's shape may set: a PackedByteArray, one per terrain sample, not 0 where no grass grows.
+const BARE := &"bare_ground"
 ## A megastructure this large (blocks) is placed at most once in a world.
 const GIANT_AREA := 16
 ## Landmarks whose id starts with one of these words all look alike: only one of them stands in a world.
@@ -145,6 +147,8 @@ class Layout:
 	extends RefCounted
 	## Blocks on a side of the whole generated square (map and ring).
 	var total := 0
+	## Whether building this level may use the worker threads (see LevelPrep.make): a planet's shape honours it.
+	var parallel := true
 	## Blocks of the playable map and the ring around it.
 	var map_blocks := 0
 	var ring_blocks := 0
@@ -212,6 +216,10 @@ class Layout:
 	## [cx, cy, cz, sx, sy, sz, Color, walkable] (see add_box).
 	var models: Array[Dictionary] = []
 	var drawn_boxes: Array = []
+	## Of a generator of a mod: collision that is not drawn here, each entry triangles, three points each: the rock a
+	## generator draws by itself, a lid over a shaft. It stops players, cameras, aim and instant shots; flying
+	## projectiles, enemies and the ground go by the height map and do not know it.
+	var solids: Array[PackedVector3Array] = []
 	## Of a generator of a mod: where nothing of the run is put down (chests, structures, camps: Level.ground_point and
 	## open_ground), one byte per terrain sample, not 0 there; empty: everywhere may be used. For ground that stands too
 	## high to be reached, or that something else needs free.

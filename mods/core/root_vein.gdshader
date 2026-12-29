@@ -21,7 +21,11 @@ void vertex() {
 void fragment() {
 	vec4 alb = texture(bark_albedo, vec2(UV.x * 0.5, UV.y / 6.0));
 	float edge = abs(UV.x - 0.5) * 2.0;
-	vec3 col = alb.rgb * mix(0.6, 0.3, edge);
+	// Ragged at its sides: a root that surfaces, not a strip laid down.
+	if (edge > 0.62 + vnoise(world_pos.xz * 1.7) * 0.55) {
+		discard;
+	}
+	vec3 col = alb.rgb * vec3(1.15, 0.9, 0.66) * mix(0.8, 0.5, edge);
 	ALBEDO = weathered(col, world_pos, 1.0);
 	ROUGHNESS = 0.7;
 	// Only the deep cracks along its middle are alight.

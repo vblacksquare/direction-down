@@ -53,6 +53,33 @@
         2,
         3
       ]
+    },
+    {
+      "file": "berg_great.glb",
+      "min_distance": 900,
+      "max_distance": 2200,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "ring_far.glb",
+      "min_distance": 1300,
+      "max_distance": 2800,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "horn_black.glb",
+      "min_distance": 1500,
+      "max_distance": 3400,
+      "count": [
+        1,
+        2
+      ]
     }
   ]
 }

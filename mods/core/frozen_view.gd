@@ -1,7 +1,7 @@
 extends RefCounted
 ## Client: what the Frozen Reach (planet_frozen_reach.gd) is drawn with beyond its pieces and ground: the ice of its
-## lakes (frozen_lake.gdshader, laid where frozen_geography.gd sank them) and the materials of its own models, by
-## their names: "ice", "snow", "shade" and "eye" (tools/blender/frozen_blocks.py).
+## lakes and of its river (frozen_lake.gdshader, laid where frozen_geography.gd sank them), the cornices and slabs of
+## its walls, and the materials of its own models, by their names: "ice", "snow", "shade" and "eye" (tools/blender/frozen_blocks.py).
 
 const Geography := preload("frozen_geography.gd")
 const IceShader := preload("frozen_ice.gdshader")
@@ -40,7 +40,7 @@ static func materials() -> Dictionary:
 	return {"ice": ice, "snow": snow, "shade": shade, "eye": eye}
 
 
-## A splinter of the wall of jagged rock or ice: a broken pointed mass of radius 1 and height 1, its foot at 0.
+## A splinter of ice: a broken pointed mass of radius 1 and height 1, its foot at 0 (the great chest's crystals).
 static func splinter(seed_value: int, sides: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -65,41 +65,215 @@ static func splinter(seed_value: int, sides: int) -> ArrayMesh:
 	return st.commit()
 
 
-## Where the splinters of the walls stand: crags along every crest and shards of ice on the flanks, the tallest at the
-## ends of a wall, where a way through begins. {"rock": [Transform3D], "ice": [Transform3D]}, the same for a seed.
-static func splinters_of(layout: LevelGenerator.Layout, walls: Array) -> Dictionary:
+## How far the level top of a wall reaches from its line, metres: into the wind, where its foot is wider, further.
+const TOP := 0.9
+const TOP_WIND := 1.6
+## The walls as the wind has left them: a cornice of snow curling over the lee side of every crest, longer in one place
+## and gone in another, icicles under it where it hangs furthest, and slabs of rock breaking through in its gaps and at
+## the ends of a wall, all leaning one way. {"snow": ArrayMesh, "icicles": [Transform3D], "slabs": [Transform3D]}, the
+## same for a seed.
+static func crests_of(layout: LevelGenerator.Layout, walls: Array, wind: Vector2) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = walls.size() * 7919 + 17
-	var out := {"rock": [], "ice": []}
-	for k in walls.size():
-		var a: Vector2 = walls[k].a
-		var b: Vector2 = walls[k].b
-		var side := (b - a).normalized().orthogonal()
-		var along := 0.0
-		while along < a.distance_to(b):
-			var at := a.move_toward(b, along) + side * rng.randf_range(-0.6, 0.6)
-			# Crags come in heads and saddles, not as the teeth of a comb.
-			var head := LevelNoise.smooth(0.3, 0.75, LevelNoise.value(at.x / 11.0, at.y / 11.0, 5))
-			if rng.randf() < 0.25 + 0.7 * head:
-				out.rock.append(_stood(layout, at, rng.randf_range(1.0, 1.8) + head, rng.randf_range(0.5, 1.4) + 3.2 * head,
-					rng.randf() * TAU, 0.22, rng))
-			if rng.randf() < 0.3:
-				var flank := at + side * (2.4 if rng.randf() < 0.5 else -2.4)
-				out.ice.append(_stood(layout, flank, rng.randf_range(0.35, 0.8), rng.randf_range(1.6, 3.8), rng.randf() * TAU, 0.3, rng))
-			along += rng.randf_range(1.8, 3.4)
-		var starts := k == 0 or (walls[k - 1].b as Vector2).distance_to(a) > 0.5
-		var ends := k == walls.size() - 1 or (walls[k + 1].a as Vector2).distance_to(b) > 0.5
-		for end: Array in [[starts, a], [ends, b]]:
-			if end[0]:
-				out.ice.append(_stood(layout, end[1], 1.2, rng.randf_range(4.0, 6.0), rng.randf() * TAU, 0.14, rng))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var icicles := []
+	var slabs := []
+	var ridge: PackedFloat32Array = layout.get_meta(Geography.RIDGE, PackedFloat32Array())
+	var n := layout.samples()
+	var half := layout.outer_half()
+	for chain: PackedVector2Array in _chains(walls):
+		var line := _along(chain, 1.0)
+		var long := line.size()
+		var tops := _tops(layout, line)
+		var before := []
+		for k in long:
+			var at := line[k]
+			var way := (line[mini(k + 3, long - 1)] - line[maxi(k - 3, 0)]).normalized()
+			var lee := way.orthogonal()
+			if lee.dot(wind) < 0.0:
+				lee = -lee
+			# How much of a cornice there is here: it thins to nothing at the ends and into its gaps.
+			var much := LevelNoise.smooth(0.34, 0.66, LevelNoise.value(at.x / 15.0, at.y / 15.0, 7)) \
+				* LevelNoise.smooth(0.0, 6.0, minf(k, long - 1 - k))
+			# Only on a wall that stands: where the land has cut it low a cornice would lie on the ground like a rail.
+			var cell := clampi(roundi(at.y + half), 0, n - 1) * n + clampi(roundi(at.x + half), 0, n - 1)
+			if not ridge.is_empty():
+				much *= LevelNoise.smooth(2.0, 4.5, ridge[cell])
+			var over := 0.15 + 1.5 * much * (0.6 + 0.4 * LevelNoise.value(at.x / 5.0, at.y / 5.0, 11))
+			var thick := 0.34 * LevelNoise.smooth(0.0, 0.5, much)
+			var crest := tops[k]
+			var ring := []
+			# Into the wind the snow runs down the face, further here and less there: the rock's edge under it is the
+			# ground's grid, a row of small even teeth.
+			var down := 0.4 + 0.9 * LevelNoise.value(at.x / 3.5, at.y / 3.5, 13) + 0.5 * LevelNoise.value(at.x / 9.0, at.y / 9.0, 15)
+			# The lip hangs past the level top of the wall, or its rock would stand up through the snow.
+			for edge: Vector2 in [Vector2(-TOP_WIND - 0.5 - 0.6 * down, -down / 0.34), Vector2(-TOP_WIND, 0.55), Vector2(0.0, 1.0), Vector2(TOP + over * 0.7, 0.85),
+					Vector2(TOP + over, 0.05), Vector2(TOP + over * 0.75, -0.6), Vector2(TOP + 0.3, -1.5), Vector2(0.6, -3.0)]:
+				var p := at + lee * edge.x
+				# Under its lip it goes back into the wall.
+				var y := edge.y * thick + 0.05
+				ring.append(Vector3(p.x, crest + y - (1.0 - LevelNoise.smooth(0.0, 0.12, much)) * 0.7, p.y))
+			if not before.is_empty() and much > 0.001:
+				_band(st, before, ring)
+			before = ring
+			if much > 0.55 and k % 2 == 0 and rng.randf() < 0.3:
+				var p := at + lee * (TOP + over - 0.25) + way * rng.randf_range(-0.4, 0.4)
+				var hang := Basis(Vector3.RIGHT, PI).rotated(Vector3.UP, rng.randf() * TAU)
+				icicles.append(Transform3D(hang.scaled_local(Vector3(0.1, rng.randf_range(0.5, 1.5), 0.1)),
+					Vector3(p.x, crest - 0.6 * thick, p.y)))
+			elif much < 0.05 and k % 5 == 0 and rng.randf() < 0.25:
+				slabs.append(_slab(layout, at, wind, rng.randf_range(0.9, 1.6), rng, 0.7))
+		# Where a way through begins, rocks that have broken off lie at the foot of the wall.
+		for end: int in [0, long - 1]:
+			var out := (line[end] - line[end + (4 if end == 0 else -4)]).normalized() if long > 4 else Vector2.RIGHT
+			for i in 3:
+				var at := line[end] + out * (Geography.FOOT_WIND + 1.0 + i * 0.9) + out.orthogonal() * rng.randf_range(-2.0, 2.0)
+				slabs.append(_slab(layout, at, wind, rng.randf_range(1.4, 1.9) if i == 0 else rng.randf_range(0.5, 1.0), rng,
+					0.4))
+	st.generate_normals()
+	return {"snow": st.commit(), "icicles": icicles, "slabs": slabs}
+
+
+## How high the top of a wall stands at each metre of its line: over its highest points round about, then evened out.
+## Read sample by sample, the ground's grid gave the cornice an edge like a saw, and rock stuck up through its snow.
+static func _tops(layout: LevelGenerator.Layout, line: PackedVector2Array) -> PackedFloat32Array:
+	var peaks := PackedFloat32Array()
+	for k in line.size():
+		var across := (line[mini(k + 1, line.size() - 1)] - line[maxi(k - 1, 0)]).normalized().orthogonal()
+		var high := -INF
+		for off: float in [-0.9, 0.0, 0.9]:
+			high = maxf(high, layout.terrain_at(line[k].x + across.x * off, line[k].y + across.y * off))
+		peaks.append(high)
+	var raised := PackedFloat32Array()
+	for k in peaks.size():
+		var high := -INF
+		for i in range(maxi(k - 2, 0), mini(k + 2, peaks.size() - 1) + 1):
+			high = maxf(high, peaks[i])
+		raised.append(high)
+	var out := PackedFloat32Array()
+	for k in raised.size():
+		var sum := 0.0
+		var from := maxi(k - 3, 0)
+		var to := mini(k + 3, raised.size() - 1)
+		for i in range(from, to + 1):
+			sum += raised[i]
+		out.append(sum / (to - from + 1))
 	return out
 
 
-static func _stood(layout: LevelGenerator.Layout, at: Vector2, wide: float, high: float, turn: float, lean: float,
-		rng: RandomNumberGenerator) -> Transform3D:
-	var basis := Basis(Vector3.UP, turn).rotated(Vector3(1, 0, 0), rng.randf_range(-lean, lean)) \
-		.rotated(Vector3(0, 0, 1), rng.randf_range(-lean, lean))
-	return Transform3D(basis.scaled_local(Vector3(wide, high, wide)), Vector3(at.x, layout.terrain_at(at.x, at.y) - 0.5, at.y))
+## The segments of the walls joined end to end into their lines.
+static func _chains(walls: Array) -> Array:
+	var out := []
+	for k in walls.size():
+		var a: Vector2 = walls[k].a
+		if k == 0 or (walls[k - 1].b as Vector2).distance_to(a) > 0.5:
+			out.append(PackedVector2Array([a]))
+		var chain: PackedVector2Array = out[out.size() - 1]
+		chain.append(walls[k].b)
+		out[out.size() - 1] = chain
+	return out
+
+
+## A line cut into points `step` metres apart.
+static func _along(chain: PackedVector2Array, step: float) -> PackedVector2Array:
+	var out := PackedVector2Array([chain[0]])
+	for k in range(1, chain.size()):
+		var parts := maxi(roundi(chain[k - 1].distance_to(chain[k]) / step), 1)
+		for i in range(1, parts + 1):
+			out.append(chain[k - 1].lerp(chain[k], float(i) / parts))
+	return out
+
+
+## The faces between two cuts of a cornice: snow on top, blue ice under its lip.
+static func _band(st: SurfaceTool, from: Array, to: Array) -> void:
+	for i in from.size() - 1:
+		for p: Array in [[from, i], [to, i], [to, i + 1], [from, i], [to, i + 1], [from, i + 1]]:
+			var v: int = p[1]
+			st.set_color(Color(0.98, 0.99, 1.0) if v <= 4 else (Color(0.7, 0.82, 0.97) if v <= 5 else Color(0.6, 0.68, 0.82)))
+			st.add_vertex(p[0][v])
+
+
+## A slab of rock: a broken slate, broad one way, its head cut aslant into an uneven edge and rimed; radius 1, height
+## 1, its foot at 0.
+static func slab(seed_value: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var rings: Array[Array] = [[], [], []]
+	for k in 7:
+		var a := TAU * (k + rng.randf_range(-0.3, 0.3)) / 7
+		var out := Vector2(cos(a), sin(a) * 0.42) * rng.randf_range(0.7, 1.25)
+		# The head falls from one end to the other, and no two points of it are level.
+		var head := 0.42 + 0.5 * (cos(a) * 0.5 + 0.5) + rng.randf_range(-0.16, 0.16)
+		rings[0].append(Vector3(out.x, -0.2, out.y))
+		rings[1].append(Vector3(out.x * rng.randf_range(0.7, 0.95), head * rng.randf_range(0.45, 0.7), out.y * 0.85))
+		rings[2].append(Vector3(out.x * rng.randf_range(0.3, 0.62), head, out.y * rng.randf_range(0.2, 0.55)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0xFFFFFFFF)
+	var middle := Vector3.ZERO
+	for p: Vector3 in rings[2]:
+		middle += p / 7.0
+	for k in 7:
+		var next := (k + 1) % 7
+		for r in 2:
+			# Clockwise seen from outside, as Godot has its front faces.
+			for p: Vector3 in [rings[r][k], rings[r][next], rings[r + 1][next], rings[r][k], rings[r + 1][next], rings[r + 1][k]]:
+				st.set_color(Color(0.34, 0.37, 0.46) if p.y > 0.25 else Color(0.22, 0.25, 0.33))
+				st.add_vertex(p)
+		for p: Vector3 in [rings[2][k], rings[2][next], middle]:
+			st.set_color(Color(0.66, 0.7, 0.8))
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+static func _slab(layout: LevelGenerator.Layout, at: Vector2, wind: Vector2, size: float,
+		rng: RandomNumberGenerator, sunk: float) -> Transform3D:
+	# Broad across the wind, and tipped along it.
+	var turn := -wind.angle() + PI * 0.5 + rng.randf_range(-0.35, 0.35)
+	var lean := Basis(Vector3(-wind.y, 0.0, wind.x).normalized(), -rng.randf_range(0.12, 0.34))
+	var basis := lean * Basis(Vector3.UP, turn)
+	return Transform3D(basis.scaled_local(Vector3(size, size * rng.randf_range(0.9, 1.6), size)),
+		Vector3(at.x, layout.terrain_at(at.x, at.y) - sunk, at.y))
+
+
+## A spike that hangs: radius 1, height 1, its root at 0, pointing up (turn it over).
+static func icicle() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0xFFFFFFFF)
+	for k in 5:
+		var a := Vector3(cos(TAU * k / 5.0), 0.0, sin(TAU * k / 5.0))
+		var b := Vector3(cos(TAU * (k + 1) / 5.0), 0.0, sin(TAU * (k + 1) / 5.0))
+		for p: Vector3 in [a, b, Vector3.UP]:
+			st.set_color(Color.WHITE)
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+## The ice of the river: a ribbon along its line, broken where something that stands there keeps its ground.
+static func river_mesh(layout: LevelGenerator.Layout, river: PackedVector3Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wide := Geography.RIVER_HALF + 1.0
+	var sides: Array[Vector3] = []
+	for k in river.size():
+		var way := river[mini(k + 1, river.size() - 1)] - river[maxi(k - 1, 0)]
+		sides.append(Vector3(-way.z, 0.0, way.x).normalized() * wide)
+	for k in range(1, river.size()):
+		var mid := (river[k - 1] + river[k]) * 0.5
+		if layout.terrain_at(mid.x, mid.z) > mid.y + 0.25:
+			continue
+		var a := river[k - 1] - sides[k - 1]
+		var b := river[k - 1] + sides[k - 1]
+		var c := river[k] + sides[k]
+		var d := river[k] - sides[k]
+		for p: Vector3 in [a, b, c, a, c, d]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p + Vector3(0.0, OVER * 0.5, 0.0))
+	return st.commit()
 
 
 ## Puts the planet's materials on every mesh under `root` that asks for them by name.
@@ -142,7 +316,9 @@ class _View:
 	var planet := ""
 	var _own: Dictionary = {}
 	var _lake: ShaderMaterial
-	var _crag: StandardMaterial3D
+	var _river: ShaderMaterial
+	var _rock: StandardMaterial3D
+	var _drift: StandardMaterial3D
 
 	func dress(level: Level) -> void:
 		if PlanetDef.current == null or PlanetDef.current.id != planet:
@@ -151,23 +327,49 @@ class _View:
 			_own = View.materials()
 			_lake = ShaderMaterial.new()
 			_lake.shader = View.LakeShader
-			_crag = StandardMaterial3D.new()
-			_crag.albedo_color = Color(0.45, 0.55, 0.75)
-			_crag.roughness = 0.75
-			_crag.vertex_color_use_as_albedo = true
+			_river = _lake.duplicate()
+			_river.set_shader_parameter("figures", 0.0)
+			_river.set_shader_parameter("deep_color", Color(0.14, 0.24, 0.36))
+			_river.set_shader_parameter("cloud_color", Color(0.33, 0.48, 0.62))
+			_rock = StandardMaterial3D.new()
+			_rock.albedo_color = Color(0.64, 0.68, 0.78)
+			_rock.roughness = 0.8
+			_rock.vertex_color_use_as_albedo = true
+			_drift = StandardMaterial3D.new()
+			_drift.albedo_color = Color(0.56, 0.61, 0.72)
+			_drift.roughness = 0.85
+			_drift.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_drift.vertex_color_use_as_albedo = true
 		View.paint(level, _own)
 		var land: Dictionary = level.layout.get_meta(View.Geography.META, {})
-		for lake: Dictionary in land.get("lakes", []):
-			var sheet := MeshInstance3D.new()
-			sheet.name = "Ice"
-			sheet.mesh = View.lake_mesh(lake)
-			sheet.material_override = _lake
-			sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			sheet.position = Vector3(lake.at.x, float(lake.y) + View.OVER, lake.at.y)
-			level.add_child(sheet)
-		var stood := View.splinters_of(level.layout, land.get("walls", []))
-		_stand(level, "Crags", View.splinter(3, 6), _crag, stood.rock)
-		_stand(level, "Shards", View.splinter(8, 5), _own.ice, stood.ice)
+		var lakes: Array = land.get("lakes", [])
+		for k in lakes.size():
+			var lake: Dictionary = lakes[k]
+			var material := _lake
+			if k == 0:
+				# Under the chest's lake, on the side one comes to it from, lies the one far too large.
+				var to_landing := -(lake.at as Vector2).normalized()
+				var at: Vector2 = lake.at + to_landing * float(lake.r) * 0.45
+				material = _lake.duplicate()
+				material.set_shader_parameter("giant", Vector4(at.x, at.y, to_landing.angle() + 2.2, 6.0))
+			_sheet(level, "Ice", View.lake_mesh(lake), material,
+				Vector3(lake.at.x, float(lake.y) + View.OVER, lake.at.y))
+		var river: PackedVector3Array = land.get("river", PackedVector3Array())
+		if river.size() > 1:
+			_sheet(level, "River", View.river_mesh(level.layout, river), _river, Vector3.ZERO)
+		var made := View.crests_of(level.layout, land.get("walls", []), land.get("wind", Vector2.RIGHT))
+		_sheet(level, "Cornices", made.snow, _drift, Vector3.ZERO)
+		_stand(level, "Slabs", View.slab(3), _rock, made.slabs)
+		_stand(level, "Icicles", View.icicle(), _own.ice, made.icicles)
+
+	func _sheet(level: Level, called: String, mesh: Mesh, material: Material, at: Vector3) -> void:
+		var node := MeshInstance3D.new()
+		node.name = called
+		node.mesh = mesh
+		node.material_override = material
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.position = at
+		level.add_child(node)
 
 	## One mesh drawn at every one of `spots`.
 	func _stand(level: Level, called: String, mesh: Mesh, material: Material, spots: Array) -> void:

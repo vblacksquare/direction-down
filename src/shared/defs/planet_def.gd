@@ -41,7 +41,8 @@ var has_boss := true
 ## LevelGenerator.generate. The server and every client call it: the same arguments must give the same layout.
 var generator := Callable()
 ## The generator touches nothing but its arguments: it may run on the level's worker thread, so the loading screen does
-## not stand still for it and a journey makes the level ahead.
+## not stand still for it and a journey makes the level ahead. Its rules then carry `parallel`: false, keep off the
+## worker pool, the level is being made ahead while a match goes on.
 var generator_threaded := false
 ## Clients join the meshes of the pieces that share a material, square by square (LevelMerge): for a level of
 ## hundreds of small pieces. A shader of such a piece reads its place from CUSTOM0.xyz, not from MODEL_MATRIX.

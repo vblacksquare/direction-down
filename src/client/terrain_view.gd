@@ -65,6 +65,8 @@ const WATER_SHADER := preload("res://src/client/water.gdshader")
 ## in craters, on the target site and under props). The scatter reads these.
 var colors := PackedColorArray()
 var grass := PackedFloat32Array()
+## 1 where a prop stands on the sample, on whatever ground; `grass` is 0 there.
+var covered := PackedByteArray()
 ## Scorch of every sample (0..1) from the craters, and how close it is to wet ground (1 in the water, down to 0
 ## SHORE metres away): mud and sand.
 var scorch := PackedFloat32Array()
@@ -461,9 +463,15 @@ func _mean_round(i: int, j: int, r: int) -> float:
 	return (sum + t[up + dw] + t[up + de] + t[down + dw] + t[down + de]) * 0.125
 
 
-## Props are solid: no grass inside their footprint.
+## Props are solid: no grass inside their footprint. Nor where the planet's shape says the ground is bare (LevelGenerator.BARE).
 func _clear_under_props() -> void:
 	var half := _layout.outer_half()
+	var bare: PackedByteArray = _layout.get_meta(LevelGenerator.BARE, PackedByteArray())
+	for k in mini(bare.size(), grass.size()):
+		if bare[k] != 0:
+			grass[k] = 0.0
+	covered.resize(0)
+	covered.resize(_n * _n)
 	for b: Array in _layout.boxes:
 		var i0 := maxi(floori(b[0] - b[3] * 0.5 + 0.2 + half), 0)
 		var i1 := mini(ceili(b[0] + b[3] * 0.5 - 0.2 + half), _n - 1)
@@ -472,6 +480,7 @@ func _clear_under_props() -> void:
 		for j in range(j0, j1 + 1):
 			for i in range(i0, i1 + 1):
 				grass[j * _n + i] = 0.0
+				covered[j * _n + i] = 1
 
 
 # --- Meshes ----------------------------------------------------------------------------
@@ -510,14 +519,15 @@ func _build_chunk_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
+			var across := not v.is_empty() and LevelTerrain.saws(t, k, n)
 			# Ground deep in the rock of the vault is not drawn.
-			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + (n if across else n + 1)):
 				indices[f] = a
 				indices[f + 1] = b
-				indices[f + 2] = e
+				indices[f + 2] = c if across else e
 				f += 3
-			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-				indices[f] = a
+			if v.is_empty() or not LevelTerrain.buried(t, v, k + (1 if across else 0), k + n + 1, k + n):
+				indices[f] = b if across else a
 				indices[f + 1] = e
 				indices[f + 2] = c
 				f += 3
@@ -568,12 +578,16 @@ func _build_vault_arrays(idx: int) -> void:
 			var c := a + cols_n
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
-			if v[k] + v[k + 1] + v[k + n + 1] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + n + 1):
+			var across := v[k] + v[k + 1] + v[k + n] + v[k + n + 1] < INF and LevelTerrain.saws(v, k, n)
+			var third := n if across else n + 1
+			if v[k] + v[k + 1] + v[k + third] < INF and not LevelTerrain.buried(t, v, k, k + 1, k + third):
 				indices.append(a)
-				indices.append(e)
+				indices.append(c if across else e)
 				indices.append(b)
-			if v[k] + v[k + n + 1] + v[k + n] < INF and not LevelTerrain.buried(t, v, k, k + n + 1, k + n):
-				indices.append(a)
+			var first := 1 if across else 0
+			if v[k + first] + v[k + n + 1] + v[k + n] < INF \
+					and not LevelTerrain.buried(t, v, k + first, k + n + 1, k + n):
+				indices.append(b if across else a)
 				indices.append(c)
 				indices.append(e)
 	_chunks[idx] = [verts, normals, cols, indices]

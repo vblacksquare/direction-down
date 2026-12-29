@@ -1,7 +1,7 @@
 extends RefCounted
 ## Ruda, the mage: a faceless metal heroine of fire and blood who floats instead of walking. She has no weapon, no
 ## sprint, slide or strafe. Fire lights everyone round her; a beam of arterial blood runs for as long as it is held and
-## paid for with mana; what her blood hurts is defiled: slow, and weak against magic. What burns to death defiled leaves
+## paid for with mana; what her blood hurts is defiled: slow, and weak against magic. What dies defiled and burning leaves
 ## her mana for the rest of the run, and with it a stronger beam. Her ultimate sinks the ground in venous blood, where one
 ## fire lights all.
 ## Her movement is the "flight" stat (PlayerMotor), her looks tools/blender/ruda.py, the light of her spells RudaFx.
@@ -74,7 +74,7 @@ const STAR_FAINT := 0.4
 const BOUND := ["move_speed_pct", "attack_speed_pct", "damage_pct"]
 const BOUND_BY := "core:ruda_defiled"
 
-## Full mana for every defiled enemy her fire kills. Handed out together this often, seconds: a horde dies at once; of so
+## Full mana for every enemy she kills that is defiled and burns. Handed out together this often, seconds: a horde dies at once; of so
 ## many of them the blood is seen flying to her.
 const HOARD := 1.5
 const HOARD_EVERY := 1.0
@@ -250,7 +250,7 @@ func _register_items() -> void:
 		"values": {"height": [BODY.flight_ceiling, 0.0, "UNIT_METRES"], "regen": [MANA_REGEN, FLIGHT_STEP.mana_regen]}})
 	_item("ruda_defilement", {"values": DEFILED_LEVELS.merged({"stacks": DEFILED_STACKS, "time": DEFILED_TIME_LEVELS})})
 	_item("ruda_hoard", {"counts": "ruda_hoarded", "values": KILL_LEVELS.merged({"mana": HOARD_LEVELS})})
-	_item("ruda_field", {"counts": "ruda_hoarded", "stats": {ProjectileWorld.FIELD: FIELD},
+	_item("ruda_field", {"stats": {ProjectileWorld.FIELD: FIELD},
 		"growth": {ProjectileWorld.FIELD: FIELD_LEVEL, ProjectileWorld.FIELD_SLOW: SLOW_STEP, ProjectileWorld.FIELD_LESS: LESS_STEP},
 		"ends": {ProjectileWorld.FIELD: FIELD_END, ProjectileWorld.FIELD_SLOW: SLOW_END - FIELD_SLOW,
 			ProjectileWorld.FIELD_LESS: LESS_END},
@@ -449,15 +449,21 @@ func _on_expire(ctx: Dictionary) -> void:
 		world.enemies.slow_more(int(ctx.target.id), 0.0)
 
 
-## A defiled enemy killed by her fire, by its touch or by the burning, leaves her mana.
+## An enemy that dies both defiled and burning leaves her mana, whatever killed it. The blow that kills brings its own half:
+## her fire's touch counts as burning, her beam as defilement, for neither lays its effect on the dead.
 func _on_kill(ctx: Dictionary) -> void:
 	if ctx.attacker.get("kind") != "player":
 		return
 	var world: World = ctx.world
-	var burnt: bool = ctx.tags.get("effect", "") == "burn" or Content.root_of(str(ctx.tags.get("source", ""))) == "ruda_fire"
 	var held := world.ref_variation(ctx.attacker, "ruda_hoard")
-	if not burnt or held == "" \
-			or Effects.stacks(world, {"kind": "enemy", "id": ctx.enemy}, "defiled") == 0:
+	if held == "":
+		return
+	var body := {"kind": "enemy", "id": ctx.enemy}
+	var source := str(ctx.tags.get("source", ""))
+	var root := Content.root_of(source)
+	var burnt: bool = ctx.tags.get("effect", "") == "burn" or root == "ruda_fire" or Effects.stacks(world, body, "burn") > 0
+	var defiled := source == "artery" or root == "ruda_beam" or Effects.stacks(world, body, "defiled") > 0
+	if not (burnt and defiled):
 		return
 	var peer: int = ctx.attacker.id
 	var key := [world.get_instance_id(), peer]

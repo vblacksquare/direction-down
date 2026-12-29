@@ -9,7 +9,7 @@ Optional: `--preview-dir DIR` also writes a shaded, tiled preview of every set.
 
 The tools are level_textures.py's: everything is procedural, periodic and tiles exactly.
 
-- grass  the peat turf of the paths: matted dead grass over black peat, small cushions of rusty moss;
+- grass  the peat turf of the paths: matted dead grass over black peat, small cushions of grey-green moss;
 - straw  last year's sedge, trodden flat;
 - mud    wet black peat with films of water and rotting stems;
 - sand   the pale silt of the shores, cracked and soft;
@@ -31,40 +31,40 @@ DEFAULT_OUT = "mods/core/level/warm_mire/textures"
 
 def set_turf():
     """The paths: dead grass matted over peat, live shoots few, moss in cushions."""
-    h, c = lt.soil(8101, lt.col(0.07, 0.052, 0.034), lt.col(0.2, 0.15, 0.088))
+    h, c = lt.soil(8101, lt.col(0.066, 0.06, 0.047), lt.col(0.18, 0.165, 0.125))
     f1, _, nid = lt.worley(11, 8102)
     cushion = np.clip(1.0 - f1, 0, 1) ** 0.7 * lt.smoothstep(0.45, 0.75, nid + 0.3 * lt.fbm(6, 3, 8103))
     h = lt.unit(h + 0.55 * cushion)
-    c = lt.lerp(c, lt.col(0.21, 0.165, 0.055), np.clip(cushion * 1.4, 0, 1))
+    c = lt.lerp(c, lt.col(0.165, 0.205, 0.14), np.clip(cushion * 1.4, 0, 1))
     g = lt.Ground(h, c, 0.022)
-    g.stones(120, 8104, (0.002, 0.01), lt.col(0.09, 0.08, 0.065), lt.col(0.23, 0.2, 0.16))
-    g.blades(12000, 8105, (0.035, 0.1), (0.0022, 0.0042), lt.col(0.15, 0.11, 0.055), lt.col(0.49, 0.38, 0.19), 0.12,
+    g.stones(120, 8104, (0.002, 0.01), lt.col(0.085, 0.085, 0.075), lt.col(0.22, 0.215, 0.19))
+    g.blades(12000, 8105, (0.035, 0.1), (0.0022, 0.0042), lt.col(0.13, 0.12, 0.08), lt.col(0.43, 0.4, 0.27), 0.12,
              where=1 - 0.7 * cushion)
-    g.blades(3200, 8106, (0.02, 0.06), (0.0024, 0.0045), lt.col(0.07, 0.075, 0.03), lt.col(0.25, 0.24, 0.09), 0.3, lift=0.002)
+    g.blades(3200, 8106, (0.02, 0.06), (0.0024, 0.0045), lt.col(0.065, 0.082, 0.055), lt.col(0.23, 0.29, 0.19), 0.3, lift=0.002)
     return lt.from_ground(g, 0.9, 0.7)
 
 
 def set_sedge():
     """Last year's sedge, long and flat, lying one way like combed hair."""
-    h, c = lt.soil(8201, lt.col(0.09, 0.068, 0.038), lt.col(0.24, 0.18, 0.095))
+    h, c = lt.soil(8201, lt.col(0.082, 0.076, 0.054), lt.col(0.21, 0.195, 0.14))
     g = lt.Ground(h, c, 0.018)
     rng = np.random.RandomState(8202)
     for n, tone in enumerate((0.75, 0.9, 1.05)):
-        g.blades(2600, 8203 + n, (0.08, 0.2), (0.0025, 0.005), lt.col(0.2 * tone, 0.15 * tone, 0.07 * tone),
-                 lt.col(0.56 * tone, 0.45 * tone, 0.23 * tone), 0.08 + 0.05 * float(rng.uniform()), curl=0.35, lift=0.001 * n)
+        g.blades(2600, 8203 + n, (0.08, 0.2), (0.0025, 0.005), lt.col(0.17 * tone, 0.165 * tone, 0.11 * tone),
+                 lt.col(0.48 * tone, 0.47 * tone, 0.34 * tone), 0.08 + 0.05 * float(rng.uniform()), curl=0.35, lift=0.001 * n)
     return lt.from_ground(g, 0.86, 0.65)
 
 
 def set_peat():
     """Wet black peat the water has only just left: films that mirror, roots and rotting stems."""
-    h, c = lt.soil(8301, lt.col(0.028, 0.022, 0.015), lt.col(0.11, 0.085, 0.052), 16)
+    h, c = lt.soil(8301, lt.col(0.026, 0.024, 0.019), lt.col(0.095, 0.088, 0.068), 16)
     low = 0.5 + 0.5 * lt.fbm(5, 4, 8302)
     wet = lt.smoothstep(0.55, 0.34, low + 0.3 * h - 0.14)
     level = np.where(wet > 0, np.maximum(0.22, h * (1 - wet)), h)
     c = lt.lerp(c, lt.col(0.026, 0.022, 0.016), wet * 0.85)
     g = lt.Ground(level, c, 0.024)
     g.stones(90, 8303, (0.003, 0.012), lt.col(0.06, 0.05, 0.035), lt.col(0.17, 0.14, 0.1), 1 - 0.8 * wet)
-    g.blades(1700, 8304, (0.03, 0.11), (0.003, 0.007), lt.col(0.055, 0.035, 0.018), lt.col(0.25, 0.18, 0.085), 0.04, curl=1.6,
+    g.blades(1700, 8304, (0.03, 0.11), (0.003, 0.007), lt.col(0.048, 0.04, 0.025), lt.col(0.21, 0.19, 0.12), 0.04, curl=1.6,
              where=1 - 0.85 * wet)
     out = lt.from_ground(g, 0.72, 0.65)
     out["orm"][..., 1] = np.clip(0.68 - 0.6 * wet + 0.08 * lt.fbm(30, 2, 8305), 0.06, 1)
@@ -78,12 +78,12 @@ def set_silt():
     soft = lt.smoothstep(-0.2, 0.35, lt.fbm(4, 4, 8402))
     grain = 0.6 * lt.fbm(220, 2, 8403) + 0.4 * np.random.RandomState(8404).uniform(-1, 1, (N, N))
     h = lt.unit(0.55 * lt.fbm(6, 5, 8405) + 0.1 * nid - 0.35 * edge * soft + 0.03 * grain)
-    c = lt.lerp(lt.col(0.17, 0.135, 0.088), lt.col(0.36, 0.3, 0.2), np.clip(h * 0.9 + 0.25 * lt.fbm(9, 4, 8406), 0, 1))
-    c = lt.lerp(c, lt.col(0.07, 0.055, 0.035), np.clip(edge * soft * 0.8, 0, 1))
+    c = lt.lerp(lt.col(0.16, 0.145, 0.11), lt.col(0.34, 0.32, 0.25), np.clip(h * 0.9 + 0.25 * lt.fbm(9, 4, 8406), 0, 1))
+    c = lt.lerp(c, lt.col(0.065, 0.06, 0.045), np.clip(edge * soft * 0.8, 0, 1))
     c = c * (1 + 0.09 * grain)[..., None]
     g = lt.Ground(h, c, 0.012)
     g.stones(900, 8407, (0.0015, 0.005), lt.col(0.1, 0.085, 0.06), lt.col(0.4, 0.35, 0.26), squash=(0.3, 0.6))
-    g.blades(350, 8408, (0.02, 0.06), (0.002, 0.004), lt.col(0.12, 0.085, 0.04), lt.col(0.38, 0.29, 0.14), 0.03)
+    g.blades(350, 8408, (0.02, 0.06), (0.002, 0.004), lt.col(0.11, 0.1, 0.065), lt.col(0.34, 0.31, 0.21), 0.03)
     return lt.from_ground(g, 0.82, 0.6)
 
 
@@ -101,7 +101,7 @@ def set_stone():
     c = lt.lerp(c, lt.col(0.47, 0.44, 0.36), 0.4 * ridge)
     cushion = np.clip(lt.smoothstep(0.02, 0.4, lt.fbm(6, 5, 8508) + 1.3 * hollow - 0.06) * (1 - ridge), 0, 1)
     fur = 0.6 * lt.fbm(150, 2, 8509) + 0.4 * lt.fbm(45, 3, 8510)
-    moss = lt.lerp(lt.col(0.075, 0.072, 0.022), lt.col(0.25, 0.205, 0.062), np.clip(0.5 + fur + 0.25 * lt.fbm(8, 3, 8511), 0, 1))
+    moss = lt.lerp(lt.col(0.055, 0.075, 0.052), lt.col(0.19, 0.235, 0.16), np.clip(0.5 + fur + 0.25 * lt.fbm(8, 3, 8511), 0, 1))
     c = lt.lerp(c, moss, cushion)
     c = lt.lerp(c, lt.col(0.035, 0.03, 0.022), np.clip(0.55 * crack, 0, 1) * (1 - 0.6 * cushion))
     c = c * (0.92 + 0.16 * h + 0.1 * grain)[..., None]

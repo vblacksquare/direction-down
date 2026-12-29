@@ -47,6 +47,8 @@ func _physics_process(_delta: float) -> void:
 	_check_crowd()
 	_check_teeth()
 	_check_well()
+	_check_flight()
+	_check_departure()
 	print("[test] hollow: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -64,6 +66,12 @@ func _check_seed(s: int) -> void:
 		[true, true, true])
 	other.free()
 	_check(tag + "there is a vault", level.has_vault(), true)
+	var once := {}
+	for pl: Dictionary in level.layout.placements:
+		if String(pl.id).begins_with("hw_g_"):
+			once[pl.id] = once.get(pl.id, 0) + 1
+	_check(tag + "the giants stand, each once (%d of them)" % once.size(),
+		[once.size() >= 7, once.values().all(func(n: int) -> bool: return n == 1)], [true, true])
 
 	var plan := Plan.draw(s)
 	var from := level.spawn_rect.get_center()
@@ -276,6 +284,39 @@ func _check_teeth() -> void:
 
 
 ## Down the Well a pack wakes; once it is dead, steps lead out.
+## A hero who flies (Ruda) rises no higher over the floor under the Mouth than over any floor: not out of the cave.
+func _check_flight() -> void:
+	var level := _world.level
+	var middle := level.spawn_rect.get_center()
+	var floor_y := level.height_at(middle.x, middle.y)
+	var body := CharacterBody3D.new()
+	_world.add_child(body)
+	var stats: Dictionary = {"flight_over_land": 1.0, "flight_ceiling": 36.0}
+	var state := {"land_top": level.layout.land_top}
+	for height: Array in [[30.0, false], [40.0, true]]:
+		body.position = Vector3(middle.x, floor_y + float(height[0]), middle.y)
+		_check("%.0f m over the floor under the Mouth is too high" % height[0],
+			PlayerMotor._too_high(body, stats, state), height[1])
+	body.free()
+
+
+## The departure camera takes its place once, as the ship leaves, and stays there however the view is turned.
+func _check_departure() -> void:
+	var view := EvacuationView.new()
+	view.world = _world
+	var target := _world.level.target_rect.get_center()
+	view.state.merge({"stage": "burning", "saved": [1], "ends_at": 10.0,
+		"center": Vector3(target.x, _world.level.height_at(target.x, target.y), target.y)}, true)
+	view.clock = view.state.ends_at + Evacuation.LIFT + 1.0
+	var player: Player = _world.players[1]
+	var places := {}
+	for k in 24:
+		var own := Transform3D(Basis(Vector3.UP, TAU * k / 24.0), player.position)
+		places[view.camera_from(own, player).origin.snapped(Vector3.ONE * 0.01)] = true
+	_check("the departure camera stays where it went", places.size(), 1)
+	view.free()
+
+
 func _check_well() -> void:
 	var chests := _objects("hw_well_chest")
 	_check("the Well has its chest", chests.size(), 1)

@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## The grid holds what stands on the piece's boxes (LevelPieceDef.boxes): the model within them and the rock or metal
 ## that goes on up from there, so that a climber can follow a player to the top of it. What only hangs over them
-## (an arch, a lintel) is left out, and enemies walk under it. Nodes called `*_decor` (reeds) and `terrain` are not solid.
+## (an arch, a lintel) is left out, and enemies walk under it. Nodes called `*_decor` (reeds), `*_leaves` (crowns of
+## trees) and `terrain` are not solid.
 
 const NO_TOP := -INF
 ## The mesh may stick out of its boxes by this much (level_blocks.py, TRIM_REACH), with a margin.
@@ -59,7 +60,8 @@ static func _faces(scene: PackedScene) -> PackedVector3Array:
 	var root := scene.instantiate()
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		if mi.mesh == null or String(mi.name).ends_with("_decor") or String(mi.name) == "terrain":
+		var node_name := String(mi.name)
+		if mi.mesh == null or node_name.ends_with("_decor") or node_name.ends_with("_leaves") or node_name == "terrain":
 			continue
 		var place := mi.transform
 		var up := mi.get_parent()

@@ -58,9 +58,10 @@ func _ready() -> void:
 	_glow = ShaderMaterial.new()
 	_glow.shader = BeamShader
 	var pillar := CylinderMesh.new()
-	pillar.top_radius = 1.7
-	pillar.bottom_radius = 0.8
+	pillar.top_radius = 1.5
+	pillar.bottom_radius = 0.75
 	pillar.height = 1.0
+	pillar.radial_segments = 24
 	pillar.cap_top = false
 	pillar.cap_bottom = false
 	_beam = _mesh(pillar, _glow)
@@ -113,7 +114,7 @@ func _draw() -> void:
 	_beam.position.y = 2.2 + high * 0.5
 	var tint := WARM.lerp(COLD, cold)
 	_glow.set_shader_parameter("color", tint)
-	_glow.set_shader_parameter("strength", 0.35 + 0.95 * alive)
+	_glow.set_shader_parameter("strength", 0.2 + 0.85 * alive)
 	_lamp.light_color = COLD if frozen else tint
 	_lamp.light_energy = 0.0 if _used else (0.5 if frozen else 0.3 + 2.4 * alive)
 	if frozen and not _was_frozen:

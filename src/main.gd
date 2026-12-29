@@ -20,6 +20,8 @@ var console := Console.new()
 var chat: Chat
 var chat_view: ChatView
 var menu: MainMenu
+## The logo over the first menu, null once it is gone.
+var _logo: LogoIntro
 var _address := ""
 var _attempts := 0
 ## While joining: the time (msec) to give up at; 0 otherwise.
@@ -88,7 +90,14 @@ func _ready() -> void:
 	if Net.has_arg("connect"):
 		_connect(Net.arg("connect"))
 	else:
+		# Not over a page of the menu that was asked for.
+		if LogoIntro.wanted() and not Net.has_arg("menu"):
+			_logo = LogoIntro.new()
+			_logo.still = not Settings.values.menu_motion
 		_show_menu()
+		# Last, so that it is the first to hear a key.
+		if _logo:
+			add_child(_logo)
 
 
 ## A match is on screen, not behind the loading screen: DynamicResolution may hold its frame rate.
@@ -307,11 +316,19 @@ func _show_menu() -> void:
 			var offer := AccessOffer.new()
 			offer.closed.connect(func() -> void:
 				if IntroScreen.due():
-					menu.play_intro())
+					_play_opening())
 			menu.add_child(offer)
 		elif IntroScreen.due():
-			menu.play_intro()
+			_play_opening()
 	menu.get_parent().visible = true
+
+
+## The opening before the first run, once the logo no longer hides it.
+func _play_opening() -> void:
+	if is_instance_valid(_logo):
+		_logo.leaving.connect(menu.play_intro)
+	else:
+		menu.play_intro()
 
 
 ## Go on with the saved run. A local server of this game that still runs it (the host left and others play on) is

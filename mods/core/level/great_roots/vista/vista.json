@@ -44,6 +44,60 @@
         1,
         1
       ]
+    },
+    {
+      "file": "canopy_a.glb",
+      "min_distance": 620,
+      "max_distance": 1100,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "canopy_b.glb",
+      "min_distance": 1150,
+      "max_distance": 2000,
+      "count": [
+        3,
+        4
+      ]
+    },
+    {
+      "file": "dead_a.glb",
+      "min_distance": 640,
+      "max_distance": 1500,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "ring_far.glb",
+      "min_distance": 900,
+      "max_distance": 1800,
+      "count": [
+        1,
+        1
+      ]
+    },
+    {
+      "file": "tower_far.glb",
+      "min_distance": 1000,
+      "max_distance": 2000,
+      "count": [
+        1,
+        2
+      ]
+    },
+    {
+      "file": "heap_far.glb",
+      "min_distance": 1300,
+      "max_distance": 2400,
+      "count": [
+        1,
+        1
+      ]
     }
   ]
 }

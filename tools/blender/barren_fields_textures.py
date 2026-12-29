@@ -62,7 +62,7 @@ def dust(seed):
     """What the tracks are beaten into: fine, pale, small grit."""
     grain = 0.5 * lt.fbm(260, 1, seed) + 0.5 * np.random.RandomState(seed + 1).uniform(-1, 1, (N, N))
     h = lt.unit(0.6 * lt.fbm(5, 6, seed + 2) + 0.06 * grain)
-    c = lt.lerp(lt.col(0.2, 0.155, 0.11), lt.col(0.38, 0.31, 0.23), np.clip(h + 0.2 * lt.fbm(12, 3, seed + 3), 0, 1))
+    c = lt.lerp(lt.col(0.23, 0.2, 0.163), lt.col(0.42, 0.377, 0.31), np.clip(h + 0.2 * lt.fbm(12, 3, seed + 3), 0, 1))
     c = c * (1 + 0.1 * grain)[..., None]
     g = lt.Ground(h, c, 0.008)
     g.stones(2400, seed + 4, (0.0015, 0.006), lt.col(0.13, 0.11, 0.09), lt.col(0.42, 0.36, 0.29), squash=(0.35, 0.7))
@@ -70,14 +70,14 @@ def dust(seed):
 
 
 SETS = {  # name in textures.json -> (maker, metres per tile, note)
-    "grass": (lambda: clods(8101, lt.col(0.07, 0.05, 0.036), lt.col(0.23, 0.17, 0.12), 24, 160, 260), 2.8, "tilled soil"),
-    "moss": (lambda: clods(8201, lt.col(0.045, 0.034, 0.028), lt.col(0.15, 0.11, 0.082), 18, 60, 0, 0.022), 3.0,
+    "grass": (lambda: clods(8101, lt.col(0.085, 0.072, 0.06), lt.col(0.235, 0.2, 0.163), 24, 160, 260), 2.8, "tilled soil"),
+    "moss": (lambda: clods(8201, lt.col(0.072, 0.061, 0.052), lt.col(0.18, 0.153, 0.127), 18, 60, 0, 0.022), 3.0,
              "the damp bottom of a furrow"),
-    "straw": (lambda: clods(8301, lt.col(0.1, 0.075, 0.05), lt.col(0.27, 0.21, 0.14), 20, 80, 2600), 2.6,
+    "straw": (lambda: clods(8301, lt.col(0.11, 0.095, 0.076), lt.col(0.29, 0.255, 0.2), 20, 80, 2600), 2.6,
               "chaff and broken stalks"),
-    "mud": (lambda: cracked(8401, lt.col(0.09, 0.064, 0.046), lt.col(0.2, 0.148, 0.105), 7), 3.4, "clay cracked into plates"),
+    "mud": (lambda: cracked(8401, lt.col(0.105, 0.09, 0.075), lt.col(0.22, 0.188, 0.152), 7), 3.4, "clay cracked into plates"),
     "sand": (lambda: dust(8501), 2.4, "the dust of the tracks"),
-    "relic": (lambda: cracked(8601, lt.col(0.11, 0.082, 0.058), lt.col(0.26, 0.195, 0.14), 4), 5.0, "hard bare earth"),
+    "relic": (lambda: cracked(8601, lt.col(0.13, 0.11, 0.09), lt.col(0.28, 0.24, 0.193), 4), 5.0, "hard bare earth"),
     "ash": (lambda: clods(8701, lt.col(0.05, 0.048, 0.046), lt.col(0.2, 0.19, 0.18), 30, 40, 120, 0.012), 3.6,
             "what the burning left"),
 }

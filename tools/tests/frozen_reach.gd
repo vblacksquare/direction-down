@@ -13,6 +13,12 @@ const Air := preload("res://mods/core/frozen_air.gd")
 
 const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
+## Seeds on which the shaping once left square steps or a landing with a landmark short.
+const SHAPED := [1, 3, 4, 5, 9, 11]
+## Seeds on which chests once stood inside the stone of a model, and decor hung over the land.
+const STONY := [3, 5, 8, 10, 15, 17, 42]
+## Where the vistas round the landing stand (LevelGenerator VISTA_WELCOME).
+const WELCOME := [Vector2(-20, -40), Vector2(40, -20), Vector2(20, 40), Vector2(-40, 20)]
 const SPOTS := 300
 ## How much the ground may rise over a metre and still be walked up (a slope of 35 degrees), and a wall begins.
 const WALKED := 0.75
@@ -21,6 +27,11 @@ var _world: World
 var _frames := 0
 var _failed := 0
 var _planet: PlanetDef
+var _seed: int = SEEDS[0]
+## Piece id -> [the faces of its solid, metre square of the piece -> the faces over it].
+var _solids := {}
+## Piece id -> the corners of each part of its decor that stands on the piece's own ground.
+var _decors := {}
 
 
 func _ready() -> void:
@@ -29,7 +40,7 @@ func _ready() -> void:
 	_planet = Content.planets[ID]
 	Hooks.on("level.choose", func(ctx: Dictionary) -> void:
 		ctx.planet = ID
-		ctx.seed = SEEDS[0])
+		ctx.seed = _seed)
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(SEEDS[0])
@@ -41,10 +52,16 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_registry()
+	_check_climbs()
 	for s: int in SEEDS:
 		_check_seed(s)
+	for s: int in SHAPED:
+		_check_shaping(s)
 	_check_chest()
 	_check_client()
+	_check_threads()
+	for s: int in STONY:
+		_check_stone(s)
 	print("[test] frozen_reach: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -74,6 +91,20 @@ func _check_registry() -> void:
 		[true, true])
 	_check("its own scatter and horizon", [str(PlanetDef.dress("scatter").bush[0]).contains("frozen_reach"),
 		str(PlanetDef.dress("vista")[0].path).contains("frozen_reach")], [true, true])
+
+
+## The blade of rock and the two tall pillars are known to the enemies' grid to their tops, which stand on stone that
+## overlaps their boxes: without the boxes of their own the grid stopped under them.
+func _check_climbs() -> void:
+	for entry: Array in [["fr_vista_blade_2x2", Vector2(1.75, 0.25), 18.0], ["fr_vista_pillars_2x2", Vector2(-6.75, 0.25), 18.0],
+			["fr_vista_pillars_2x2", Vector2(-2.25, 0.25), 18.0]]:
+		var piece: LevelPieceDef = Content.level_pieces[entry[0]]
+		var solid := PieceSolid.of(piece, ModFiles.scene(piece.glb))
+		var at: Vector2 = entry[1]
+		var i := floori(at.x / Level.HCELL + solid.columns * 0.5)
+		var j := floori(at.y / Level.HCELL + solid.rows * 0.5)
+		var top := solid.tops[j * solid.columns + i]
+		_check("%s at %s: the grid goes to its top (%.1f m)" % [entry[0], at, top], top >= float(entry[2]), true)
 
 
 func _level(s: int, client: bool) -> Level:
@@ -121,6 +152,14 @@ func _check_seed(s: int) -> void:
 	_check(tag + "... on flat ice, nothing standing on it (%.2f m)" % (hi - lo), hi - lo < 0.2, true)
 	_check(tag + "... and walked to", _reached(level, seen, Vector3(chest.x, 0.0, chest.y)), true)
 
+	var gap := 0.0
+	for lake: Dictionary in land.lakes:
+		for k in 120:
+			var angle := TAU * k / 120.0
+			var p: Vector2 = lake.at + Vector2.from_angle(angle) * (float(lake.r) * Geography.shore(lake, angle) + 1.2)
+			gap = maxf(gap, float(lake.y) - layout.terrain_at(p.x, p.y))
+	_check(tag + "no lake's ice hangs over its shore (%.2f m)" % gap, gap < 0.5, true)
+
 	var ridge: PackedFloat32Array = layout.get_meta(Geography.RIDGE)
 	var walled := 0
 	for h: float in ridge:
@@ -140,6 +179,146 @@ func _check_seed(s: int) -> void:
 			lost += 1
 	_check(tag + "spots for chests are walked to (%d of %d lost)" % [lost, SPOTS], lost <= SPOTS / 33, true)
 	level.free()
+
+
+## What the shaping of the land must not leave behind: a landing with a landmark short, and square steps where
+## something keeps its ground (more than 2 m up over a metre, away from the walls, where the ground
+## before the shaping was gentle).
+func _check_shaping(s: int) -> void:
+	var tag := "seed %d: " % s
+	var shape := _planet.shape
+	_planet.shape = Callable()
+	var bare := _level(s, false)
+	_planet.shape = shape
+	var level := _level(s, false)
+	var layout := level.layout
+
+	var marks := []
+	for spot: Vector2 in WELCOME:
+		for pl: Dictionary in layout.placements:
+			if str(pl.id).begins_with("fr_vista") and pl.props and not marks.has(pl.id) \
+					and Vector2(pl.center.x, pl.center.z).distance_to(spot) < 32.0:
+				marks.append(pl.id)
+				break
+	_check(tag + "a landmark of its own each way from the landing", marks.size(), WELCOME.size())
+
+	var ridge: PackedFloat32Array = layout.get_meta(Geography.RIDGE)
+	var n := layout.samples()
+	var steep := 0.0
+	var was := bare.layout.terrain
+	var now := layout.terrain
+	for j in n - 1:
+		for i in n - 1:
+			var k := j * n + i
+			for next: int in [k + 1, k + n]:
+				if ridge[k] <= 0.3 and ridge[next] <= 0.3 and absf(was[k] - was[next]) < 0.8:
+					steep = maxf(steep, absf(now[k] - now[next]))
+	_check(tag + "no square step left in a slope (%.2f m over a metre)" % steep, steep < 2.0, true)
+	# A square pit is banks and walls that run dead straight along an axis; the generator's own pads are the measure
+	# (with the banks cut along the rects there were three to five times as much).
+	var cut := _ruled(layout, now, ridge)
+	var own := _ruled(layout, was, ridge)
+	_check(tag + "no straight square edge the generator did not draw (%d m of them, %d before)" % [cut, own], cut <= own * 1.5, true)
+	_check_edges_of_decor(tag, level, bare.layout)
+	bare.free()
+	level.free()
+
+
+## The snow a piece draws along a brow lies on the land along all of it: what lay on the ground before the planet
+## shaped it is not left in the air at one side.
+func _check_edges_of_decor(tag: String, level: Level, bare: LevelGenerator.Layout) -> void:
+	var lifted := []
+	for pl: Dictionary in level.layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or not pl.props or piece == null:
+			continue
+		var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
+		for part: PackedVector3Array in _decor(level, piece):
+			for v in part:
+				var at := place * v
+				if at.y - bare.terrain_at(at.x, at.z) <= 0.25 \
+						and at.y - level.layout.terrain_at(at.x, at.z) > 0.75:
+					lifted.append([pl.id, at.round()])
+					break
+	_check(tag + "no edge of decor is lifted off the land (%d parts)" % lifted.size(), lifted.slice(0, 3), [])
+
+
+## Metres of steep ground (away from the walls) that runs straight along an axis for eight of them or more.
+func _ruled(layout: LevelGenerator.Layout, ground: PackedFloat32Array, ridge: PackedFloat32Array) -> int:
+	var n := layout.samples()
+	var total := 0
+	for way: Array in [[1, n], [n, 1]]:
+		var across: int = way[0]
+		var along: int = way[1]
+		for i in n - 1:
+			var run := 0
+			var falls := 0.0
+			for j in range(1, n):
+				var steep := 0.0
+				if j < n - 1:
+					var k := i * across + j * along
+					var rise := ground[k + across] - ground[k]
+					if absf(rise) > 0.45 and absf(ground[k + along] - ground[k - along]) < 0.12 \
+							and ridge[k] <= 0.05 and ridge[k + across] <= 0.05:
+						steep = signf(rise)
+				if steep != 0.0 and steep == falls:
+					run += 1
+					continue
+				if falls != 0.0 and run >= 8:
+					total += run
+				falls = steep
+				run = 1
+	return total
+
+
+## A level made ahead while a match goes on (LevelPrep.expect) stays on the thread that makes it.
+func _check_threads() -> void:
+	var layout := LevelGenerator.Layout.new()
+	layout.parallel = false
+	var me := OS.get_thread_caller_id()
+	var here := Geography._field(layout, 64, func(_j: int) -> PackedFloat32Array:
+		var row := PackedFloat32Array()
+		row.resize(64)
+		row.fill(1.0 if OS.get_thread_caller_id() == me else 0.0)
+		return row)
+	_check("shaping without the workers keeps to the calling thread", here.count(1.0), 64 * 64)
+
+
+## What is left standing keeps its boxes: taking a neighbour out of the level takes nothing from it.
+func _check_boxes(s: int, level: Level) -> void:
+	var has := {}  # metre square -> the middles of the boxes in it
+	for box: Array in level.layout.boxes:
+		var at := Vector2(box[0], box[2])
+		has.get_or_add(Vector2i(at.floor()), []).append(at)
+	var lost := []
+	for pl: Dictionary in level.layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or not pl.props or piece == null:
+			continue
+		for b: Array in piece.rotated_boxes(pl.rot):
+			if b.size() > 6 and not bool(b[6]):
+				continue
+			var at := Vector2(pl.center.x + b[0], pl.center.z + b[2])
+			var found := false
+			for k in 9:
+				for other: Vector2 in has.get(Vector2i(at.floor()) + Vector2i(k % 3 - 1, k / 3 - 1), []):
+					found = found or other.distance_to(at) < 0.05
+			if not found:
+				lost.append([pl.id, at.round()])
+	_check("seed %d: every block left standing keeps its boxes (%d lost)" % [s, lost.size()], lost.slice(0, 3), [])
+
+
+## The planet's second object can be walked to, and it stands on its ice: beside a held shape, or out on a lake.
+func _check_frozen_stone(s: int, world: World) -> void:
+	var layout := world.level.layout
+	var stone: Dictionary = world.objects.list.values().filter(func(o: Dictionary) -> bool: return o.kind == Chest.STONE)[0]
+	var at := Vector2(stone.pos.x, stone.pos.z)
+	var on_ice := (layout.get_meta(Geography.META).lakes as Array).any(func(lake: Dictionary) -> bool:
+		return at.distance_to(lake.at) < float(lake.r) * 0.6 and absf(stone.pos.y - float(lake.y)) < 0.4) \
+		or layout.placements.any(func(pl: Dictionary) -> bool:
+			return str(pl.id).begins_with("fr_held") and at.distance_to(Vector2(pl.center.x, pl.center.z)) < 12.0)
+	_check("seed %d: the frozen stone stands inside the border, on the ice (at %s)" % [s, at],
+		[maxf(absf(at.x), absf(at.y)) < layout.map_half(), on_ice], [true, true])
 
 
 func _object(kind: String) -> Array:
@@ -219,6 +398,148 @@ func _check_client() -> void:
 		_check("... in the planet's air", client.air.sun_pitch, float(_planet.atmosphere.sun_pitch))
 		client.free()
 		server.free()
+
+
+## Nothing is set down inside what a model draws: what the party finds on the map, and the high places chests may take.
+func _check_stone(s: int) -> void:
+	_seed = s
+	var world := World.new()
+	add_child(world)
+	world.setup_server(s)
+	world.set_physics_process(false)
+	var level := world.level
+	var stones := []
+	for pl: Dictionary in level.layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind == "piece" and pl.props and piece != null and not piece.boxes.is_empty():
+			var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
+			var half := Vector2(pl.size) * LevelPieceDef.BLOCK * 0.5
+			stones.append([Rect2(Vector2(pl.center.x, pl.center.z) - half, half * 2.0), place.affine_inverse(),
+				_solid(level, piece)])
+	var spots := []
+	for o: Dictionary in world.objects.list.values():
+		spots.append([o.kind, o.pos])
+	for p: Vector3 in level.high_points():
+		spots.append(["a high place", p])
+	var inside := []
+	for spot: Array in spots:
+		var at: Vector3 = spot[1] + Vector3(0.0, 0.5, 0.0)
+		for stone: Array in stones:
+			if (stone[0] as Rect2).has_point(Vector2(at.x, at.z)) and _within(stone[2], stone[1] * at):
+				inside.append([spot[0], (spot[1] as Vector3).round()])
+				break
+	_check("seed %d: nothing is set down inside stone (%d of %d places)" % [s, inside.size(), spots.size()], inside.slice(0, 4), [])
+	_check_boxes(s, level)
+	_check_frozen_stone(s, world)
+	_check_decor(s, level)
+	world.free()
+
+
+## What is only drawn hangs over nothing either: every part of a piece's decor that stands on the ground in its model
+## stands on the level's, whether or not the piece kept its solid part.
+func _check_decor(s: int, level: Level) -> void:
+	var layout := level.layout
+	var hanging := []
+	for pl: Dictionary in layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or piece == null:
+			continue
+		var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
+		for part: PackedVector3Array in _decor(level, piece):
+			var low := INF
+			var sum := Vector3.ZERO
+			for v in part:
+				var at := place * v
+				low = minf(low, at.y - layout.terrain_at(at.x, at.z))
+				sum += at
+			var middle := sum / part.size()
+			if low > 0.8 and maxf(absf(middle.x), absf(middle.z)) <= level.map_half:
+				hanging.append([pl.id, middle.round(), snappedf(low, 0.1)])
+	_check("seed %d: no decor hangs over the land (%d parts)" % [s, hanging.size()], hanging.slice(0, 3), [])
+
+
+func _decor(level: Level, piece: LevelPieceDef) -> Array:
+	if _decors.has(piece.id):
+		return _decors[piece.id]
+	var out := []
+	var scene: PackedScene = level._scene_of(piece)
+	if scene:
+		var root := scene.instantiate()
+		var ids := {}
+		var up: Array[int] = []
+		var corners := PackedVector3Array()
+		var find := func(i: int) -> int:
+			while up[i] != i:
+				up[i] = up[up[i]]
+				i = up[i]
+			return i
+		for node: Node in root.find_children("*_decor", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			var faces := mi.transform * mi.mesh.get_faces()
+			var of := PackedInt32Array()
+			for v in faces:
+				var key := Vector3i((v * 100.0).round())
+				if not ids.has(key):
+					ids[key] = corners.size()
+					up.append(corners.size())
+					corners.append(v)
+				of.append(ids[key])
+			for t in range(0, of.size(), 3):
+				var a: int = find.call(of[t])
+				up[find.call(of[t + 1])] = a
+				up[find.call(of[t + 2])] = a
+		var parts := {}
+		for i in corners.size():
+			parts.get_or_add(find.call(i), []).append(corners[i])
+		for part: Array in parts.values():
+			var low := INF
+			for v: Vector3 in part:
+				low = minf(low, v.y - _own_ground(piece, v.x, v.z))
+			if low < 0.3:
+				out.append(PackedVector3Array(part))
+		root.free()
+	_decors[piece.id] = out
+	return out
+
+
+## The height of a piece's own ground under a point of its model.
+func _own_ground(piece: LevelPieceDef, x: float, z: float) -> float:
+	var columns := piece.size.x * LevelPieceDef.STEPS + 1
+	var rows := piece.size.y * LevelPieceDef.STEPS + 1
+	var fx := clampf((x / LevelPieceDef.BLOCK + piece.size.x * 0.5) * LevelPieceDef.STEPS, 0.0, columns - 1.001)
+	var fz := clampf((z / LevelPieceDef.BLOCK + piece.size.y * 0.5) * LevelPieceDef.STEPS, 0.0, rows - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var h := piece.heights
+	return lerpf(lerpf(h[j * columns + i], h[j * columns + i + 1], fx - i),
+		lerpf(h[(j + 1) * columns + i], h[(j + 1) * columns + i + 1], fx - i), fz - j)
+
+
+func _solid(level: Level, piece: LevelPieceDef) -> Array:
+	if not _solids.has(piece.id):
+		var scene: PackedScene = level._scene_of(piece)
+		var faces := PackedVector3Array() if scene == null else PieceSolid._faces(scene)
+		var over := {}
+		for f in range(0, faces.size(), 3):
+			var a := faces[f]
+			var b := faces[f + 1]
+			var c := faces[f + 2]
+			for x in range(floori(minf(a.x, minf(b.x, c.x))), floori(maxf(a.x, maxf(b.x, c.x))) + 1):
+				for z in range(floori(minf(a.z, minf(b.z, c.z))), floori(maxf(a.z, maxf(b.z, c.z))) + 1):
+					over.get_or_add(Vector2i(x, z), []).append(f)
+		_solids[piece.id] = [faces, over]
+	return _solids[piece.id]
+
+
+## Is a point of a piece inside its model: an odd number of its faces over it.
+func _within(solid: Array, p: Vector3) -> bool:
+	var faces: PackedVector3Array = solid[0]
+	var from := Vector3(p.x + 0.0014, p.y, p.z + 0.0007)
+	var over := 0
+	for f: int in solid[1].get(Vector2i(floori(p.x), floori(p.z)), []):
+		if Geometry3D.ray_intersects_triangle(from, Vector3.UP, faces[f], faces[f + 1], faces[f + 2]) != null:
+			over += 1
+	return over % 2 == 1
 
 
 ## Cells (1 m) walked to from the spawn: up a slope or, onto what stands on the ground, by a jump; down by anything.
