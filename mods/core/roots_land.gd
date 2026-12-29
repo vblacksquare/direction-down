@@ -27,6 +27,10 @@ static func by_tag(pieces: Array) -> Dictionary:
 	return out
 
 
+## Nothing solid of a piece stands nearer the middle of a way than this.
+const WAY_CLEAR := 4.6
+const WAY_CELL := 16.0
+
 ## Everything of the land that is set down as a piece: [{"piece", "at", "rot", "half" (of its footprint, turned),
 ## "base" (the floor under it), "kind": "giant", "scene", "pool" or "land"}]. `out` is the plan so far (target, heart,
 ## knots, lanes), `open` the distance to open ground.
@@ -72,8 +76,43 @@ static func _try(out: Dictionary, made: Array, piece: LevelPieceDef, at: Vector2
 		var apart: Vector2 = (at - (other.at as Vector2)).abs() - half - (other.half as Vector2)
 		if maxf(apart.x, apart.y) < gap:
 			return false
+	if not _keeps_ways(out, piece, at, rot):
+		return false
 	made.append(f)
 	return true
+
+
+## Whether every way stays wide beside what of `piece` stands solid: a leg, a trunk, a wall.
+static func _keeps_ways(out: Dictionary, piece: LevelPieceDef, at: Vector2, rot: int) -> bool:
+	if not out.has("way_cells"):
+		out["way_cells"] = _way_cells(out.lanes)
+	var cells: Dictionary = out.way_cells
+	for b: Array in piece.rotated_boxes(rot):
+		if (b.size() > 6 and not b[6]) or float(b[1]) - float(b[4]) * 0.5 > 3.0:
+			continue
+		var half := Vector2(float(b[3]), float(b[5])) * 0.5
+		var middle := at + Vector2(float(b[0]), float(b[2]))
+		var from := Vector2i(((middle - half - Vector2.ONE * WAY_CLEAR) / WAY_CELL).floor())
+		var to := Vector2i(((middle + half + Vector2.ONE * WAY_CLEAR) / WAY_CELL).floor())
+		for cy in range(from.y, to.y + 1):
+			for cx in range(from.x, to.x + 1):
+				for p: Vector2 in cells.get(Vector2i(cx, cy), []):
+					var d: Vector2 = (p - middle).abs() - half
+					if Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length() < WAY_CLEAR:
+						return false
+	return true
+
+
+## The middles of the ways, a point every metre or two, by the square they lie in.
+static func _way_cells(lanes: Array) -> Dictionary:
+	var cells := {}
+	for lane: PackedVector2Array in lanes:
+		for i in lane.size() - 1:
+			var parts := ceili(lane[i].distance_to(lane[i + 1]) / 1.5)
+			for k in parts:
+				var p := lane[i].lerp(lane[i + 1], float(k) / parts)
+				(cells.get_or_add(Vector2i((p / WAY_CELL).floor()), []) as Array).append(p)
+	return cells
 
 
 ## The five that stand once: three of them answer the mother root from the landing, a quarter turn apart.
