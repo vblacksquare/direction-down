@@ -53,6 +53,7 @@ func take(ctx: Dictionary) -> void:
 	_draw_heart(wood, level.layout, plan)
 	_clear_hollow(wood, plan)
 	wood.commit(root, _bark, true)
+	_draw_cliffs(root, level.layout, plan)
 	(leaves.hanging as _Skins).commit(root, _leaf, true)
 	(leaves.crown as _Skins).commit(root, _crown, true)
 	(leaves.sprig as _Skins).commit(root, _sprig, false)
@@ -63,6 +64,49 @@ func take(ctx: Dictionary) -> void:
 	_light_hollow(root, plan)
 	RootsFloor.draw(root, level.layout, plan)
 	_draw_runners(root, level.layout, plan)
+
+
+## Where the ground under a root stands higher than its skin reaches down (under the belly, where an arch lifts off),
+## it shows as a cliff: it is skinned as the wood it stands for. Inside a root the skin is not seen.
+func _draw_cliffs(parent: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
+	var into := _Skins.new()
+	var n := layout.samples()
+	var half := layout.outer_half()
+	var floor_h: PackedFloat32Array = plan.floor
+	var heart: Vector2 = plan.heart
+	var made := {}
+	var k := layout.barred.find(1)
+	while k >= 0:
+		# The four squares round a sample that stands high.
+		if layout.terrain[k] - floor_h[k] > 1.2:
+			for square: int in [k, k - 1, k - n, k - n - 1]:
+				var i := square % n
+				var j := square / n
+				if square < 0 or i >= n - 1 or j >= n - 1 or made.has(square) \
+						or Vector2(i - half, j - half).distance_to(heart) < RootsPlan.HEART_RADIUS * 1.4:
+					continue
+				made[square] = true
+				_cliff_square(into, layout, floor_h, square, Vector2(i - half, j - half))
+		k = layout.barred.find(1, k + 1)
+	into.commit(parent, _wood, false)
+
+
+func _cliff_square(into: _Skins, layout: LevelGenerator.Layout, floor_h: PackedFloat32Array, square: int,
+		at: Vector2) -> void:
+	var n := layout.samples()
+	var mesh := into.at(Vector3(at.x, 0.0, at.y))
+	var base := mesh.verts.size()
+	for corner: int in [0, 1, n + 1, n]:
+		var s := square + corner
+		var h := layout.terrain[s]
+		var p := Vector3(at.x + float(corner == 1 or corner == n + 1), h + 0.05, at.y + float(corner >= n))
+		var normal := Vector3(layout.terrain[s - 1] - layout.terrain[s + 1], 2.0,
+			layout.terrain[s - n] - layout.terrain[s + n]).normalized() if s > n and s < n * (n - 1) - 1 else Vector3.UP
+		# The colour is a tint here (the bark is laid on from three sides): darker down at the ground.
+		var tint := lerpf(0.5, 0.74, LevelNoise.smooth(0.0, 2.6, h - floor_h[s]))
+		mesh.add(p, normal, Vector3.RIGHT.slide(normal).normalized(), 1.0, Vector2.ZERO, Color(tint, tint, tint))
+	# Split as the ground itself is.
+	mesh.quad(base, base + 1, base + 2, base + 3, mesh.verts[base] - Vector3.UP * 1000.0)
 
 
 ## Nothing of the wood is left in the air of the mother root's hollow: the great roots start under her and the trunk
@@ -380,6 +424,7 @@ func _draw_root(into: _Skins, leaves: Dictionary, plan: Dictionary, root: Dictio
 	var floor_of := func(at: Vector3) -> float:
 		return RootsPlan.floor_at(plan, pts[0].x, pts[0].y) if pillar else RootsPlan.floor_at(plan, at.x, at.z)
 	_tube(into, spine, radii, sides, salt, glow, floor_of, 0.0, Callable() if pillar else _solid)
+
 	if pillar:
 		_draw_limbs(into, leaves, spine, radii, salt, floor_of)
 		_draw_crown(leaves, spine[spine.size() - 1], radii[0], salt)
@@ -627,14 +672,15 @@ func _swell_foot(spine: PackedVector3Array, radii: PackedFloat32Array) -> void:
 ## walked into, and no step of the ground stands out of the wood. `outward` and `along` are flat directions.
 func _to_solid(p: Vector3, outward: Vector2, along: Vector2, low: float, radius: float, solid: Callable) -> Vector3:
 	var height := p.y - low
-	if height < 0.2 or height > 4.5 or outward.length_squared() < 0.12:
+	if height < 0.2 or height > 14.0 or outward.length_squared() < 0.03:
 		return p
 	var out := outward.normalized()
 	var want := p.y - 0.12
 	var reach := -INF
 	var ahead := along.normalized() * 0.5
 	var at := Vector2(p.x, p.z)
-	var most := 1.4
+	# Under the belly the ground stands out as far as the root is wide.
+	var most := maxf(radius, 1.4)
 	var least := -minf(radius * 0.7, 3.0)
 	for shift: Vector2 in [Vector2.ZERO, ahead, -ahead]:
 		var t := 0.0
