@@ -51,6 +51,7 @@ func take(ctx: Dictionary) -> void:
 	var wood: _Skins = grown[0]
 	var leaves: Dictionary = grown[1]
 	_draw_heart(wood, level.layout, plan)
+	_clear_hollow(wood, plan)
 	wood.commit(root, _bark, true)
 	(leaves.hanging as _Skins).commit(root, _leaf, true)
 	(leaves.crown as _Skins).commit(root, _crown, true)
@@ -62,6 +63,21 @@ func take(ctx: Dictionary) -> void:
 	_light_hollow(root, plan)
 	RootsFloor.draw(root, level.layout, plan)
 	_draw_runners(root, level.layout, plan)
+
+
+## Nothing of the wood is left in the air of the mother root's hollow: the great roots start under her and the trunk
+## stands behind, and both would cross it. Behind what is taken away stand the walls of the mound.
+func _clear_hollow(wood: _Skins, plan: Dictionary) -> void:
+	var door: Vector2 = plan.door
+	var facing: Vector2 = plan.facing
+	var floor_h: float = plan.heart_floor
+	var inside := func(p: Vector3) -> bool:
+		var off := Vector2(p.x, p.z) - door
+		var back := -off.dot(facing)
+		return back > 0.6 and back < RootsPlan.HOLLOW_DEPTH - 0.2 \
+			and absf(off.dot(facing.orthogonal())) < RootsPlan.HOLLOW_HALF - 0.35 \
+			and p.y > floor_h - 0.5 and p.y < floor_h + RootsPlan.DOOR_HEIGHT - 0.3
+	wood.clear(door - facing * RootsPlan.HOLLOW_DEPTH * 0.5, RootsPlan.HOLLOW_DEPTH + 24.0, inside)
 
 
 ## Every root's meshes, worked out on all the cores (a root shares nothing with another), then put together:
@@ -829,6 +845,24 @@ class _Skins:
 		if not cells.has(key):
 			cells[key] = _Skin.new()
 		return cells[key]
+
+	## Take out every triangle that reaches into the space `inside` says yes to, looking only within `reach` of `near`.
+	func clear(near: Vector2, reach: float, inside: Callable) -> void:
+		for key: Vector2i in cells:
+			var middle := (Vector2(key) + Vector2.ONE * 0.5) * CELL
+			if middle.distance_to(near) > reach + CELL:
+				continue
+			var mesh: _Skin = cells[key]
+			var kept := PackedInt32Array()
+			for t in range(0, mesh.indices.size(), 3):
+				var a := mesh.verts[mesh.indices[t]]
+				var b := mesh.verts[mesh.indices[t + 1]]
+				var c := mesh.verts[mesh.indices[t + 2]]
+				if Vector2(a.x, a.z).distance_to(near) < reach \
+						and [a, b, c, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5, (a + b + c) / 3.0].any(inside):
+					continue
+				kept.append_array([mesh.indices[t], mesh.indices[t + 1], mesh.indices[t + 2]])
+			mesh.indices = kept
 
 	## Add what `other` has gathered to these, square by square.
 	func take_in(other: _Skins) -> void:
