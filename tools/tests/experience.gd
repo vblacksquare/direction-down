@@ -528,7 +528,25 @@ func _check_shard(hud: Hud, me: Player) -> void:
 	var has: ItemDef = Content.items[Content.root_of(first.id)]
 	_check("... its name, whose place it takes, all it does and what it is worth", _words(cards._rows[0]).slice(1),
 		[Describe.label(first.name_key, first.id).to_upper(), "вместо «%s»" % Describe.label(has.name_key, has.id),
-		Describe.plain(Describe.item_text(first, 1)), Describe.power_line(first, 1)])
+		Describe.plain(Describe.item_text(first, 1)),
+		"Сила %s → %s" % [Describe.power(Power.of_def(has)), Describe.power(Power.of_def(first))]])
+	# Four points on the damage of the spear, none on anything else.
+	me.items["spear"] = 5
+	me.raised["spear"] = {"damage": 4}
+	me.star_offer.assign(["spear_rain", "jump_double"])
+	await frames.call([])
+	var words := _words(cards._rows[0])
+	var had := Power.of_item(Content.items["spear"], 5, "navij")
+	_check("the levels he has count in both powers", [had > Power.of_def(Content.items["spear"]), words[4]],
+		[true, "Сила %s → %s" % [Describe.power(had), Describe.power(Power.of_item(Content.items["spear_rain"], 5, "navij"))]])
+	var rain: ItemDef = Content.items["spear_rain"]
+	var by := StatLevels.of_item(rain, 5, {"spear_rain": StatLevels.carried({"damage": 4}, rain)})
+	_check("... and in its numbers, each at its own level", [words[3], words[3] != Describe.plain(Describe.item_text(rain, 5))],
+		[Describe.plain(Describe.item_text(rain, 5, by)), true])
+	var told: String = words[4]
+	_world.variations.vary(me, "spear", "spear_rain")
+	_check("... which is what he gets", [told.ends_with("→ " + Describe.power(Power.of_item(rain, int(me.items["spear_rain"]), "navij"))),
+		StatLevels.of_item(rain, int(me.items["spear_rain"]), me.raised)], [true, by])
 	# The longest there are, of three abilities.
 	var longest := _longest(me)
 	for canvas: Vector2i in [Vector2i(1152, 648), Vector2i(1355, 762), Vector2i(960, 540)]:

@@ -42,6 +42,8 @@ var _revision := -1
 var _cramped := false
 ## The variations a shard offers, as they are shown; empty while a level is chosen for.
 var _open: Array[String] = []
+## What the hero had when they were drawn, [items, raised]: their numbers go by it.
+var _held: Array = []
 ## The shard's picture, name and what to do, over its cards in the place of the line of a level; and its colour.
 var _star_head: Control
 var _star_words: Label
@@ -141,9 +143,11 @@ func _update_star(p: Player, quiet: bool, cramped: bool, delta: float) -> void:
 	if open.is_empty():
 		_open.clear()
 		return
-	if open != _open or cramped != _cramped:
+	var held := [p.items, p.raised]
+	if open != _open or cramped != _cramped or held != _held:
 		var fresh := open != _open
 		_open = open
+		_held = held.duplicate(true)
 		_cramped = cramped
 		_clear()
 		_add_star_head(Content.items[shard])
@@ -308,14 +312,17 @@ func _add_star_head(shard: ItemDef) -> void:
 	add_child(_star_head)
 
 
-## The card of a variation: which ability it changes, all it does at the level that one has, and what it is worth.
+## The card of a variation: which ability it changes, all it does with the levels that one has, and what the ability is
+## worth now and would be then, its levels counted in both.
 func _add_star_row(def: ItemDef, p: Player, at: int) -> void:
 	var has: ItemDef = Content.items[p.variation_of(Content.root_of(def.id))]
-	var held := int(p.items.get(has.id, 1))
+	var then := Variations.moved(p, has.id, def.id)
+	var copies: int = then[0]
 	var instead := tr("STAR_INSTEAD") % Describe.label(has.name_key, has.id)
-	var line := Describe.power_line(def, held, p.character)
-	_card(def, at, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(Describe.item_text(def, held)), give, "",
-		"" if _cramped else line, instead)
+	var power := tr("POWER_CHANGE") % [Describe.power(Power.of_item(has, int(p.items[has.id]), p.character)),
+		Describe.power(Power.of_item(def, copies, p.character))]
+	var text := Describe.item_text(def, copies, StatLevels.of_item(def, copies, {def.id: then[1]}))
+	_card(def, at, Describe.label(def.name_key, def.id).to_upper(), Describe.plain(text), give, "", power, instead)
 
 
 ## The line under the cards that wants none of them.
@@ -415,6 +422,8 @@ func _card(def: ItemDef, at: int, title: String, under: String, chosen: Callable
 			line_under.add_theme_constant_override("separation", 8)
 			words.add_child(line_under)
 			var added := _dim(power)
+			if instead != "":
+				added.add_theme_color_override("font_color", UiStyle.bone)
 			added.size_flags_vertical = Control.SIZE_SHRINK_END
 			# Measured by its font: outside the tree the label does not know its size yet.
 			text.custom_minimum_size.x -= HudStyle.font(400).get_string_size(power, HORIZONTAL_ALIGNMENT_LEFT, -1,

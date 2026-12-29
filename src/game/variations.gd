@@ -189,24 +189,32 @@ func _become(p: Player, item_id: String, to: String) -> void:
 	print("[server] %s: %s became %s" % [p.player_name, item_id, to])
 
 
+## What a player's levels of `item_id` are worth on `to` in its place: [copies, {stat: times}] (Player.items, raised).
+static func moved(p: Player, item_id: String, to: String) -> Array:
+	var copies := int(p.items.get(item_id, 0))
+	var own: Dictionary = p.raised.get(item_id, {})
+	# The variation of an older mod counts a level in one copy, not in two (StatLevels.rated).
+	var halves := StatLevels.rated(Content.items.get(item_id))
+	if Content.items.has(item_id) and halves != StatLevels.rated(Content.items[to]):
+		var over := StatLevels.recounted(copies, own, halves)
+		copies = over[0]
+		own = over[1]
+	return [copies, StatLevels.carried(own, Content.items[to])]
+
+
 ## One item in the place of another, with its copies.
 func put(p: Player, item_id: String, to: String) -> void:
 	var health := p.hp
 	var before := p.items.duplicate()
+	var over := moved(p, item_id, to)
 	p.items.clear()
 	for id: String in before:
 		p.items[to if id == item_id else id] = before[id]
-	var own: Dictionary = p.raised.get(item_id, {})
 	p.raised.erase(item_id)
-	# The variation of an older mod counts a level in one copy, not in two (StatLevels.rated).
-	var halves := StatLevels.rated(Content.items.get(item_id))
-	if p.items.has(to) and Content.items.has(item_id) and halves != StatLevels.rated(Content.items[to]):
-		var over := StatLevels.recounted(int(p.items[to]), own, halves)
+	if p.items.has(to):
 		p.items[to] = over[0]
-		own = over[1]
-	own = StatLevels.carried(own, Content.items[to])
-	if not own.is_empty():
-		p.raised[to] = own
+	if not (over[1] as Dictionary).is_empty():
+		p.raised[to] = over[1]
 	p.recompute_stats()
 	p.hp = minf(health, p.stats["max_health"])
 	world.builds.changed(p, before)

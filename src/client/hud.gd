@@ -1404,7 +1404,8 @@ func pickup(def: ItemDef, text: String = "", seconds: float = 3.0) -> void:
 ## A shard of a dead star has made this of an ability: what it does now, long enough to be read.
 func varied(def: ItemDef) -> void:
 	var p := world.local_player if world else null
-	pickup(def, Describe.plain(Describe.item_text(def, int(p.items.get(def.id, 1)) if p else 1)), 8.0)
+	pickup(def, Describe.plain(Describe.item_text(def, int(p.items.get(def.id, 1)) if p else 1,
+		LevelCards.levels(def, p) if p else {})), 8.0)
 
 
 ## The bar in order: weapons and other abilities, movement skills, what works by itself, the special.

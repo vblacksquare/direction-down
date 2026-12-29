@@ -570,6 +570,7 @@
 	"POWER_EACH": "Power: %s (%s each)",
 	"POWER_HERO": "Hero power: %s",
 	"POWER_GAIN": "Power +%s",
+	"POWER_CHANGE": "Power %s → %s",
 	"TIP_KEY": "Ability · [%s]",
 	"TIP_PASSIVE": "Works on its own",
 	"TIP_BUFF": "Buff",
