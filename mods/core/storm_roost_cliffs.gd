@@ -22,7 +22,7 @@ const CHUNK := 96.0
 ## The most points of a line one thread skins at a go.
 const STRETCH := 24
 ## The furthest the rock stands out of the ground at its foot and higher up, metres.
-const NEAR_FOOT := 0.55
+const NEAR_FOOT := 0.3
 const OVERHEAD := 1.5
 ## How high a walker's body goes, metres, how far past the ground that stops them the rock may reach at that height
 ## (drawn in closer, the ground shows through it), and in how many steps a point of the face in their way is drawn back.
@@ -412,10 +412,11 @@ class _Skin:
 			var way := a[k + 1] - a[k] + b[k + 1] - b[k]
 			var front := across * -way.y + Vector3.UP * way.dot(across)
 			var slot := TURF_SLOT if k < 2 else FACE
-			# One light for the whole quad: a twisted one lit by halves shows as a row of dark and pale wedges.
-			var lit := (b[k + 1] - a[k]).cross(a[k + 1] - b[k]).normalized()
-			if lit.dot(front) < 0.0:
-				lit = -lit
+			# One light for the whole quad, from the way the profile runs and never from how deep the next one stands: lit
+			# from its own corners, a quad between two blocks turns aside into shade and the face shows dark squares.
+			var lit := (across * absf(way.y) + Vector3.UP * way.dot(across)).normalized()
+			if lit == Vector3.ZERO:
+				lit = across
 			_triangle(bucket, slot, a[k], b[k], b[k + 1], front, colour, lit)
 			_triangle(bucket, slot, a[k], b[k + 1], a[k + 1], front, colour, lit)
 

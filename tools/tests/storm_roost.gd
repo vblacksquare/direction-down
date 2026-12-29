@@ -2,7 +2,8 @@ extends Node
 ## The Storm Roost: the planet is registered whole; a seed gives the server and a client the same ground; over ten seeds
 ## and more the landing and the boss's site are level, everything can be walked to and nothing walked into can keep
 ## a walker; on seeds where pieces once hung or went missing, every giant stands once and nothing floats; the rock drawn
-## on the cliffs stands on nothing a walker can cross and hardly reaches past what stops them; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
+## on the cliffs stands on nothing a walker can cross, hardly reaches into it and takes its light as the face it
+## stands on; the five clutches lie where they are reached, break one by one, wake those near, and the fifth brings the
 ## mother, whose death leaves every living player a red item. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/storm_roost.gd
@@ -22,6 +23,10 @@ const ONCE := ["sr_mother_3x3_a", "sr_sisters_4x4_a", "sr_blade_3x3_a", "sr_arch
 const DRAWN := [23, 25503]
 const WALLED := 0.01
 const DEEP := 0.04
+## ... and the most that may stand half a metre into ground that walks, or be lit as if turned more than 75 degrees
+## away from downhill (such faces show as dark squares).
+const INTO := 0.065
+const ASIDE := 0.06
 ## The most the foot of a model may be above the ground, metres.
 const HOVER := 0.6
 const SPOTS := 200
@@ -207,23 +212,49 @@ func _check_cliffs() -> void:
 		var looked := 0
 		var walled := 0
 		var deep := 0
+		var into := 0
+		var sloped := 0
+		var aside := 0
 		for child in skin.get_children():
-			var points: PackedVector3Array = (child as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var arrays: Array = (child as MeshInstance3D).mesh.surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			# One face in twenty.
 			for k in range(0, points.size() - 2, 60):
 				var p := (points[k] + points[k + 1] + points[k + 2]) / 3.0
 				var ground := layout.terrain_at(p.x, p.z)
+				var facing := Vector2(normals[k].x, normals[k].z)
+				var down := Vector2(layout.terrain_at(p.x - 3.0, p.z) - layout.terrain_at(p.x + 3.0, p.z),
+					layout.terrain_at(p.x, p.z - 3.0) - layout.terrain_at(p.x, p.z + 3.0))
+				if facing.length() >= 0.6 and down.length() >= 2.0:
+					sloped += 1
+					if absf(facing.angle_to(down)) > deg_to_rad(75.0):
+						aside += 1
 				if p.y - ground < 0.4 or p.y - ground > 1.8:
 					continue
 				looked += 1
+				if _walks(layout, p, ground):
+					into += 1
 				if not _near(layout, p, 3.0, func(h: float, r: float) -> bool: return absf(h - ground) > r * FOOT):
 					walled += 1
 				if not _near(layout, p, 1.2, func(h: float, _r: float) -> bool: return h >= p.y):
 					deep += 1
 		_check("seed %d: the rock drawn walls off no open ground" % s, walled < looked * WALLED, true)
 		_check("seed %d: ... and hardly reaches past what stops a walker" % s, deep < looked * DEEP, true)
-		print("      of %d faces: %d walled, %d deep" % [looked, walled, deep])
+		_check("seed %d: ... nor far into ground that walks" % s, into < looked * INTO, true)
+		_check("seed %d: ... and takes its light as the face it stands on" % s, aside < sloped * ASIDE, true)
+		print("      of %d faces: %d walled, %d deep, %d into; %d of %d turned aside" % [looked, walled, deep, into,
+			aside, sloped])
 		skin.free()
+
+
+## Whether all the ground half a metre round `p` is as low as under it, so that a walker stands there.
+func _walks(layout: LevelGenerator.Layout, p: Vector3, ground: float) -> bool:
+	for d in 8:
+		var q := Vector2.from_angle(d * TAU / 8.0) * 0.5
+		if absf(layout.terrain_at(p.x + q.x, p.z + q.y) - ground) >= 0.5:
+			return false
+	return true
 
 
 ## Whether the ground somewhere within `reach` of `p` answers `what` (its height, how far out it is).
