@@ -67,6 +67,7 @@ const SOFT_STEP := 2
 const ROUND_OFF := 6.0
 const BROW := 0.7
 const BROW_LENGTH := 10.0
+const SOFT_CUT := 0.45
 const RIVER_FALL := 0.04
 const RIVER_STEEP := 0.16
 const RIVER_STEP := 6.0
@@ -207,7 +208,9 @@ static func _soften(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef],
 				continue
 			var c := k + i / SOFT_STEP
 			var u := float(i % SOFT_STEP) / SOFT_STEP
-			row[i] = lerpf(row[i], lerpf(lerpf(soft[c], soft[c + 1], u), lerpf(soft[c + cn], soft[c + cn + 1], u), v), free)
+			var eased := lerpf(lerpf(soft[c], soft[c + 1], u), lerpf(soft[c + cn], soft[c + cn + 1], u), v)
+			# Never far down: the snow and ice a brow draws along its edge stay where the model has them.
+			row[i] = maxf(lerpf(row[i], eased, free), row[i] - SOFT_CUT)
 		return row)
 
 

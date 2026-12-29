@@ -14,7 +14,7 @@ const Air := preload("res://mods/core/frozen_air.gd")
 const ID := "frozen_reach"
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 4321, 9001]
 ## Seeds on which the shaping once left square steps or a landing with a landmark short.
-const SHAPED := [1, 4, 9, 11]
+const SHAPED := [1, 3, 4, 5, 9, 11]
 ## Seeds on which chests once stood inside the stone of a model, and decor hung over the land.
 const STONY := [3, 5, 8, 10, 15, 17, 42]
 ## Where the vistas round the landing stand (LevelGenerator VISTA_WELCOME).
@@ -204,8 +204,28 @@ func _check_shaping(s: int) -> void:
 	var cut := _ruled(layout, now, ridge)
 	var own := _ruled(layout, was, ridge)
 	_check(tag + "no straight square edge the generator did not draw (%d m of them, %d before)" % [cut, own], cut <= own * 1.5, true)
+	_check_edges_of_decor(tag, level, bare.layout)
 	bare.free()
 	level.free()
+
+
+## The snow a piece draws along a brow lies on the land along all of it: what lay on the ground before the planet
+## shaped it is not left in the air at one side.
+func _check_edges_of_decor(tag: String, level: Level, bare: LevelGenerator.Layout) -> void:
+	var lifted := []
+	for pl: Dictionary in level.layout.placements:
+		var piece: LevelPieceDef = Content.level_pieces.get(pl.id)
+		if pl.kind != "piece" or not pl.props or piece == null:
+			continue
+		var place := Transform3D(Basis(Vector3.UP, int(pl.rot) * LevelPieceDef.QUARTER), pl.center + Vector3(0.0, pl.lift, 0.0))
+		for part: PackedVector3Array in _decor(level, piece):
+			for v in part:
+				var at := place * v
+				if at.y - bare.terrain_at(at.x, at.z) <= 0.25 \
+						and at.y - level.layout.terrain_at(at.x, at.z) > 0.75:
+					lifted.append([pl.id, at.round()])
+					break
+	_check(tag + "no edge of decor is lifted off the land (%d parts)" % lifted.size(), lifted.slice(0, 3), [])
 
 
 ## Metres of steep ground (away from the walls) that runs straight along an axis for eight of them or more.
