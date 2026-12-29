@@ -254,7 +254,7 @@ func fill(least: int = 1) -> void:
 		var share := float(group.get("per_player", 0.0))
 		for ordinal in range(int(_dealt[group_id]) + 1, party + 1):
 			var r := RandomNumberGenerator.new()
-			r.seed = hash([world.level.seed, "extra", group_id, ordinal])
+			r.seed = hash([int(world.level_info().get("seed", 0)), "extra", group_id, ordinal])
 			for i in roundi(count * (1.0 + share * (ordinal - 1))) - roundi(count * (1.0 + share * (ordinal - 2))):
 				_place(_draw(members, r), r, true)
 			_dealt[group_id] = ordinal
