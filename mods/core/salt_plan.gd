@@ -59,6 +59,8 @@ const BED := 4.0
 const BANK := 5.0
 const BED_DEPTH := 1.3
 const BRINE_Y := -1.05
+## A drift is at its full height this far from the river's banks, and gone beside them.
+const DRIFT_FADE := 7.5
 const SHORE := 0.3
 ## The side of the square of open floor that has one large shape of its own, metres.
 const FORM_EVERY := 21.0
@@ -772,6 +774,9 @@ class _Plan:
 		own.seed = run_seed * 31 + 7
 		# The one wind of this world: every drift lies across it.
 		var wind := Vector2.from_angle(own.randf() * TAU)
+		# Sample -> how high a drift stands there; and the pools, dug when every drift is down.
+		var drifted := {}
+		var pools: Array[Dictionary] = []
 		var x := -half
 		while x < half:
 			var z := -half
@@ -782,54 +787,70 @@ class _Plan:
 				if at.length() < 30.0 or at.distance_to(target) < 34.0 or _clear_of(at.x, at.y, 6.0) < 0.6:
 					continue
 				if kind < 0.5:
-					_drift(at, wind.orthogonal().rotated(own.randf_range(-0.25, 0.25)), wind, own)
+					_drift(at, wind.orthogonal().rotated(own.randf_range(-0.25, 0.25)), wind, own, drifted)
 				elif kind < 0.75:
-					_pool(at, own)
+					pools.append({"at": at, "radius": own.randf_range(4.0, 8.0), "stretch": own.randf_range(0.55, 1.0),
+							"turn": own.randf() * TAU, "seed": own.randi() % 100000})
 			x += FORM_EVERY
+		for pool: Dictionary in pools:
+			_pool(pool, drifted)
 
-	## A long bank of salt, bowed, its lee side the steeper.
-	func _drift(at: Vector2, way: Vector2, wind: Vector2, own: RandomNumberGenerator) -> void:
+	## A long bank of salt, bowed, its lee side the steeper. It runs out before it reaches the river's bank.
+	func _drift(at: Vector2, way: Vector2, wind: Vector2, own: RandomNumberGenerator, drifted: Dictionary) -> void:
 		var long := own.randf_range(7.0, 12.0)
 		var wide := own.randf_range(3.5, 5.0)
-		var high := own.randf_range(0.9, 1.4)
+		var high := own.randf_range(0.9, 1.2)
 		var bow := own.randf_range(1.5, 4.0)
+		# The stretches of the river it could come near.
+		var banks: Array[PackedVector2Array] = []
+		for k in river.size() - 1:
+			var close := Geometry2D.get_closest_point_to_segment(at, river[k], river[k + 1])
+			if at.distance_to(close) < (long + wide + bow) * 1.5 + BED + BANK + DRIFT_FADE:
+				banks.append(PackedVector2Array([river[k], river[k + 1]]))
 		_shape(at, long + wide + bow, func(key: int, p: Vector2, keep: float) -> void:
 			var t := (p - at).dot(way) / long
 			if absf(t) >= 1.0:
 				return
 			var across := (p - at).dot(wind) + bow * t * t
-			var d := absf(across) / (wide * (0.55 if across > 0.0 else 1.25))
+			var d := absf(across) / (wide * (0.8 if across > 0.0 else 1.25))
 			if d >= 1.0:
 				return
 			var h := high * (1.0 - t * t) * pow(1.0 - d * d, 2.0) * keep
+			for bank in banks:
+				var off := p.distance_to(Geometry2D.get_closest_point_to_segment(p, bank[0], bank[1]))
+				h = minf(h, high * smoothstep(BED + BANK + 1.5, BED + BANK + DRIFT_FADE, off))
+			drifted[key] = float(drifted.get(key, 0.0)) + h
 			layout.terrain[key] += h
 			layout.tones[key] = maxf(layout.tones[key], 0.8 * h / high))
 
-	## A shallow pan with brine standing in it, its shore as ragged as the ground.
-	func _pool(at: Vector2, own: RandomNumberGenerator) -> void:
-		var radius := own.randf_range(4.0, 8.0)
-		var stretch := own.randf_range(0.55, 1.0)
-		var turn := own.randf() * TAU
-		var seed_ := own.randi() % 100000
+	## A shallow pan with brine standing in it, its shore as ragged as the ground. It shallows out where a drift lies
+	## over it: nothing of a drift is cut off at its edge.
+	func _pool(pool: Dictionary, drifted: Dictionary) -> void:
+		var at: Vector2 = pool.at
+		var radius: float = pool.radius
 		# Only where the ground is level and dry: a pool never climbs.
 		if absf(layout.terrain_at(at.x, at.y)) > 0.08 or _clear_of(at.x, at.y, 9.0) < 1.0:
 			return
 		_shape(at, radius * 1.7, func(key: int, p: Vector2, keep: float) -> void:
-			if keep < 1.0 or layout.water[key] != LevelGenerator.WATER_NONE or layout.terrain[key] < -0.15:
+			# Under -0.4 it is the river's bed.
+			if keep < 1.0 or layout.water[key] != LevelGenerator.WATER_NONE or layout.terrain[key] < -0.4:
 				return
-			var q := (p - at).rotated(turn)
-			q.y /= stretch
-			var d := q.length() / (radius * (0.7 + 0.6 * LevelNoise.fbm(p.x, p.y, 7.0, 2, seed_)))
+			var q := (p - at).rotated(float(pool.turn))
+			q.y /= float(pool.stretch)
+			var d := q.length() / (radius * (0.7 + 0.6 * LevelNoise.fbm(p.x, p.y, 7.0, 2, int(pool.seed))))
+			var open := clampf(1.0 - float(drifted.get(key, 0.0)) / 0.35, 0.0, 1.0)
 			if d < 1.0:
-				layout.terrain[key] -= 0.55 * (1.0 - d * d)
-				layout.tones[key] = -0.3
+				layout.terrain[key] -= 0.55 * (1.0 - d * d) * open
 				layout.water[key] = -0.16
+				if open > 0.5:
+					layout.tones[key] = -0.3
 			elif d < 1.35:
-				layout.terrain[key] += 0.1 * (1.0 - (d - 1.0) / 0.35)
-				layout.tones[key] = maxf(layout.tones[key], 0.4))
+				layout.terrain[key] += 0.1 * (1.0 - (d - 1.0) / 0.35) * open
+				layout.tones[key] = maxf(layout.tones[key], 0.4 * open))
 
 	## Runs `change`(sample, its place, how clear of everything it is) over the samples within `reach` of `at`, clear
-	## of pieces and of the river.
+	## of pieces. No sample is left out for its height: much of the open ground lies a little under the zero, and a
+	## cut-off there would chop a form wherever the ground dips.
 	func _shape(at: Vector2, reach: float, change: Callable) -> void:
 		var n := layout.samples()
 		var half := layout.outer_half()
@@ -837,8 +858,6 @@ class _Plan:
 			for i in range(maxi(floori(at.x - reach + half), 0), mini(ceili(at.x + reach + half), n - 1) + 1):
 				var p := Vector2(i - half, j - half)
 				var key := j * n + i
-				if layout.terrain[key] < -0.15:
-					continue
 				if clear[key] > 0.0:
 					change.call(key, p, clear[key])
 
