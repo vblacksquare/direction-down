@@ -38,6 +38,8 @@ const SPLITS := 2
 ## The fewest points of a closed line that is skinned, and the furthest behind its foot a face may stand, metres.
 const RING := 9
 const BEHIND := 3.5
+## No rock is skinned this close to a way cut out of a trap (storm_roost_plan.gd): it would roof over a way 4 m wide.
+const BESIDE := 4.0
 ## The most a bed may hang out over the one under it, metres.
 const HANG := 0.4
 ## Beds: a hard one and a soft one by turns, their thickness and how far they stand out of the ground, metres.
@@ -92,6 +94,8 @@ class _Skin:
 	var beds: Array = []
 	## Where nests stand: what runs down the rock under them is white.
 	var nests := PackedVector2Array()
+	## The ways cut out of traps: the two ends of each.
+	var cuts := PackedVector2Array()
 
 
 	## One line's skin: what its thread alone writes to.
@@ -104,6 +108,7 @@ class _Skin:
 	func make() -> Node3D:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 0x436C6966
+		cuts = layout.get_meta("sr_cuts", cuts)
 		var y := -10.0
 		var hard := true
 		while y < 17.0:
@@ -311,6 +316,10 @@ class _Skin:
 				foot = k + 1
 		if foot < 0:
 			return {}
+		var at := p + out * (foot * STEP - REACH)
+		for k in range(0, cuts.size(), 2):
+			if Geometry2D.get_closest_point_to_segment(at, cuts[k], cuts[k + 1]).distance_to(at) < BESIDE:
+				return {}
 		return {"p": p, "out": out, "ground": ground, "top": top, "bottom": bottom,
 			"foot": foot * STEP - REACH, "foot_y": ground[foot],
 			"crest": _leaves(ground, top - 0.35), "rib": maxf(LevelNoise.fbm(p.x, p.y, 9.0, 2, 71) - 0.47, 0.0) * 6.5}

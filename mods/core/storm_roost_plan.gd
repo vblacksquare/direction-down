@@ -106,8 +106,7 @@ const CLEFT := 3
 const HANDFUL := 8
 ## What a hero can stand on, rise over run (CharacterBody3D.floor_max_angle is 45 degrees), with a little to spare.
 const FLOOR_SLOPE := 0.95
-## A way out of a place that holds (storm_roost_walk.gd, held): half its level width, metres, how steep it climbs, how
-## much steeper its sides are cut, and the furthest it is sought.
+## A way out of a place that holds (storm_roost_walk.gd, held): half its width, metres, slope, side slope, longest.
 const OUT_HALF := 2.0
 const OUT_SLOPE := 0.55
 const OUT_BANK := 2.0
@@ -736,8 +735,7 @@ class _Plan:
 			_way_from(cells, home, first)
 		return holding.size()
 
-	## The shortest straight way, not too steep, from a square of a patch to floor that leads home, rather not through
-	## anything that stands.
+	## The shortest straight way, not too steep, from a patch to floor that leads home, rather round what stands.
 	func _way_from(cells: PackedInt32Array, home: PackedByteArray, first: int) -> void:
 		var n := layout.samples()
 		var h := layout.terrain
@@ -804,8 +802,7 @@ class _Plan:
 				for x in range(maxi(area.position.x / GRID, 0), mini(area.end.x / GRID, side - 1) + 1):
 					stood[z * side + x] = 1
 
-	## Lays a narrow way on the finished ground from `a` to `b` (samples): level across, climbing evenly, its banks
-	## steep. The way to the boss keeps its own ground.
+	## Lays a narrow way from `a` to `b` (samples): level across, climbing evenly, banks steep. The boss's way stays.
 	func _carve_way(a: Vector2i, b: Vector2i) -> void:
 		var n := layout.samples()
 		var h := layout.terrain
@@ -816,6 +813,9 @@ class _Plan:
 		var span := to - from
 		var length := span.length()
 		var reach := OUT_HALF + 6.0
+		# For the cliffs' skin, which keeps off it (storm_roost_cliffs.gd).
+		var ends := PackedVector2Array([from - Vector2.ONE * layout.outer_half(), to - Vector2.ONE * layout.outer_half()])
+		layout.set_meta("sr_cuts", layout.get_meta("sr_cuts", PackedVector2Array()) + ends)
 		var box := Rect2(from, Vector2.ZERO).expand(to).grow(reach)
 		for z in range(maxi(floori(box.position.y), 3), mini(ceili(box.end.y), n - 4) + 1):
 			for x in range(maxi(floori(box.position.x), 3), mini(ceili(box.end.x), n - 4) + 1):
