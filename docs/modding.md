@@ -3270,6 +3270,7 @@ recolours, resizes or redraws it:
 | `hex_push_off`, `hex_landing`, `hex_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
 | `hex_overrun`, `hex_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
 | `hex_vent` | Steam from a vent, smoke off hot barrels | `dir` |
+| `hex_short`, `hex_collapse` | Its death: a short circuit in the hull, and the belly coming down on the ground | `dir, power`; `up` |
 
 The blows that show an area (`radius`) are drawn as wide as the area: keep it so in a redraw.
 

@@ -37,7 +37,7 @@ const SCRIPT := [
 	[1.0, Vector2.ZERO, 0.4, 0.1, 0, "spray"],
 	[0.8, Vector2.ZERO, 0.0, 0.0, 0, "leap"],
 	[0.8, Vector2.ZERO, 0.0, 0.0, 0, "die"],
-	[1.4, Vector2.ZERO, 0.0, 0.0, 0, ""],
+	[2.6, Vector2.ZERO, 0.0, 0.0, 0, ""],
 	[1.4, Vector2.ZERO, 0.0, 0.0, 0, "revive"],
 ]
 
@@ -106,6 +106,7 @@ func _run() -> void:
 	var yaw := 0.0
 	var pitch := 0.0
 	var slid := 0.0
+	var slid_dead := 0.0
 	var missed := 0.0
 	var worst_at := 0.0
 	var steps := 0
@@ -160,7 +161,10 @@ func _run() -> void:
 				var leg := _rig.legs[k]
 				down += 1 if leg.planted else 0
 				if before[k][0] and leg.planted and seq > 1:
-					slid = maxf(slid, leg.at.distance_to(before[k][1]))
+					if _rig.alive:
+						slid = maxf(slid, leg.at.distance_to(before[k][1]))
+					else:
+						slid_dead = maxf(slid_dead, leg.at.distance_to(before[k][1]))
 				if leg.planted and leg.held:
 					steps += 1 if not before[k][0] else 0
 					var off := _toes(leg).distance_to(leg.at)
@@ -185,6 +189,7 @@ func _run() -> void:
 	_check("it was on the floor, walls and a ceiling", [surfaces.has(Vector3.ZERO), surfaces.has(Vector3.BACK),
 		surfaces.has(Vector3.DOWN)], [true, true, true])
 	_check("a foot that is down does not slide (m: %.4f)" % slid, slid < 0.0001, true)
+	_check("... and under a dead one it gives way slowly (most in a frame, m: %.4f)" % slid_dead, slid_dead < 0.02, true)
 	_check("it takes steps (%d)" % steps, steps > 100, true)
 	_check("the toes are where the foot stands, all but some moments (worst %.2f m at %.2f s, %d frames)" % [missed, worst_at, bad],
 		bad < 60, true)
