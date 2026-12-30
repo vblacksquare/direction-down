@@ -4,6 +4,7 @@ extends Node3D
 ## (CharacterDef.aura). Clients only.
 
 const RudaFx := preload("ruda_fx.gd")
+const RudaFarewell := preload("ruda_farewell.gd")
 const TRAIL := preload("ruda_trail.gdshader")
 const SPARKS := preload("ruda_sparks.gdshader")
 const FIELD := preload("ruda_field.gdshader")
@@ -65,6 +66,11 @@ static func play(parent: Node3D, args: Dictionary) -> Node:
 			embers.top_level = false  # drawn where the warm-up looks
 			embers.position = Vector3.ZERO
 		wake.set_process(false)
+	elif wake._player:
+		var farewell := RudaFarewell.new()
+		farewell.name = "RudaFarewell"
+		farewell.player = wake._player
+		parent.add_child(farewell)
 	return wake
 
 

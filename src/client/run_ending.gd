@@ -200,8 +200,12 @@ func _part(last: Player) -> void:
 	if picture is EndingWorld and last and last.farewell and not last.farewell.over():
 		_parting = true
 		(picture as EndingWorld).farewell = last.farewell
-		screen.length = minf(maxf(screen.length, screen.time + last.farewell.length - last.farewell.time + AFTER_FAREWELL),
-			EndingScreen.LONGEST)
+
+
+## What there is to see of the last death, null once it is over.
+func _farewell() -> Farewell:
+	var look := (picture as EndingWorld).farewell if picture is EndingWorld else null
+	return look if look and not look.over() else null
 
 
 ## Whoever was killed in the air is still falling: the picture is of where the body will lie.
@@ -235,15 +239,23 @@ func advance(delta: float) -> void:
 	if screen and is_instance_valid(screen) and not _shown:
 		if not _parting and time < WORD_COMES:
 			_part(_last(screen.facts))
+		# Asked anew: how long it takes is known only once a body killed in the air is down.
+		var look := _farewell()
+		if look:
+			screen.length = minf(maxf(screen.length, screen.time + look.length - look.time + AFTER_FAREWELL),
+				EndingScreen.LONGEST)
 		screen.advance(delta)
 	if picture:
 		if not _opened and time >= EndingScreen.DARKENS:
 			_open()
 		if _opened:
 			picture.call("advance", delta, time)
-	EnemyVeil.look_at(null, 1.0, 0.0)
+	# Neither the grass nor an enemy hides what there is to see.
+	var seen := _farewell()
+	var watched: Variant = seen.at if seen else null
+	EnemyVeil.look_at(watched)
 	if world.enemy_view:
-		world.enemy_view.watch(null)
+		world.enemy_view.watch(watched)
 	if _sink:
 		_sink.volume_db = SUNK_DB * smoothstep(0.0, SINKS, time)
 	if _loop:
