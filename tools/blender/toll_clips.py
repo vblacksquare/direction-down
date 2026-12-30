@@ -744,10 +744,44 @@ def walk():
     return gait(1.06, WALKS, step_cycle(1.06, 0.62, 0.32, -0.33, 0.06, 0.165), 1.0, 0.014, 0.020)
 
 
-# He tows the sword: his right arm is drawn out behind him, the point ploughs the ground, and he leans into it like a horse
-# into its collar. The left arm hangs loose and swings.
-RUNS = dict(root=(-0.02, 0.02, -0.120), hips=(-15, 3, -13), spine=(-10, 2, -5), chest=(-13, 4, -13), neck=(6, 0, 9), head=(15, -3, 20), two=(0,), SR=(0, 8, -8), G=(0.375, -0.100, 1.060),
-            ER=(0.80, -0.50, -0.10), EL=(-0.30, -0.95, -0.05), LB=(0.10, 0.95, -0.25), LE=(-0.20, -0.20, -0.95), GL=(0.35,))
+# He tows the sword: his right arm is drawn out nearly straight behind him (tows()), the point ploughs the ground, and he leans into it like a horse
+# into its collar. The left arm hangs down (hangs()).
+RUNS = dict(root=(-0.02, 0.02, -0.120), hips=(-15, 3, -13), spine=(-10, 2, -5), chest=(-13, 4, -13), neck=(6, 0, 9), head=(15, -3, 20), two=(0,), SR=(0, 8, -8),
+            ER=(0.60, -0.80, 0.0), GL=(0.25,))
+
+
+def tows(f, back, out):
+    """f with the right fist where its arm is nearly straight, however the torso leans: so far behind the shoulder and out
+    to the side, degrees from straight down."""
+    def at(t):
+        p = dict(f(t))
+        _, whole, joints, _, _ = carried(p)
+        upper, fore, hand = (J[n + ".R"] for n in ("upper_arm", "forearm", "hand"))
+        long = 0.965 * ((fore - upper).length + (hand - fore).length) + 0.7 * (GRIP["at"] - hand).length
+        fist = joints["upper_arm.R"] + q((-back, 0, 0)) @ q((0, -out, 0)) @ Vector((0, 0, -long))
+        p["G"] = np.array(J["chest"] + whole["chest"].inverted() @ (fist - joints["chest"]))
+        return p
+    return at
+
+
+def hangs(f, swings):
+    """f with the left arm hanging from its shoulder nearly straight, however the torso leans. swings(t): how far it is
+    ahead and how far out to the side, degrees."""
+    def at(t):
+        p = dict(f(t))
+        _, whole, joints, _, _ = carried(p)
+        ahead, out = swings(t)
+        turned = q((ahead, 0, 0)) @ q((0, out, 0))
+        way, looks = turned @ Vector((0, 1, 0)), turned @ Vector((-0.2, 0, -1))
+        upper, fore, hand = (J[n + ".L"] for n in ("upper_arm", "forearm", "hand"))
+        flip = lambda a: Vector((-a[0], a[1], a[2]))
+        wrist = joints["upper_arm.L"] + turned @ Vector((0, 0, -0.985 * ((fore - upper).length + (hand - fore).length)))
+        fist = wrist + turn(flip(GRIP["blade"]), flip(GRIP["edge"]), way, looks) @ (flip(GRIP["at"]) - hand)
+        chest, back = joints["chest"], whole["chest"].inverted()
+        p["LG"], p["LB"], p["LE"] = (np.array(v) for v in (J["chest"] + back @ (fist - chest), back @ way, back @ looks))
+        p["EL"] = np.array(back @ (turned @ Vector((-0.25, -0.95, 0))))
+        return p
+    return at
 
 
 def run(worn=False):
@@ -783,14 +817,11 @@ def run(worn=False):
         p["neck"] = p["neck"] + np.array((3.0 * nods, 0, 2 * turned))
         p["head"] = p["head"] + np.array((5.0 * nods, 2.0 * side, 4 * turned))
         p["SL"] = p["SL"] + np.array((0, -3.0 * nods, 0))
-        p["G"] = p["G"] + np.array((0.010 * side, 0.020 * turned, -0.015 * nods))
-        # The left arm goes with the right leg, and after it.
-        s = math.cos(a - 0.5)
-        p["LG"] = np.array((-0.335 + 0.060 * s, 0.085 + 0.235 * s, 0.965 + 0.070 * s * s + 0.045 * s))
-        p["LB"] = p["LB"] + np.array((0, 0, 0.45 * s))
         return p
     # The point is on the ground: it only swings a little from side to side behind him.
-    return period, swung(at, [(period * i / 8, -156 + 4 * math.sin(2 * math.pi * (i / 8 - 0.15)), -60, 90) for i in range(9)])
+    towed = swung(tows(at, 24, 12), [(period * i / 8, -156 + 4 * math.sin(2 * math.pi * (i / 8 - 0.15)), -60, 90) for i in range(9)])
+    # The left arm only sways a little with the right leg, and after it.
+    return period, hangs(towed, lambda t: (-3 + 8 * math.cos(2 * math.pi * t / period - 0.7), 5 + 1.5 * math.sin(4 * math.pi * t / period)))
 
 
 CROUCHES = dict(TAIL, root=(0, -0.04, -0.28), hips=(-14, 0, -14), spine=(-10, 0, -4), chest=(-10, 0, -8), neck=(8, 0, 10), head=(15, 0, 14), FR=(0.24, -0.24, 0.135), PR=(-14,),
