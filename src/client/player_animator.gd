@@ -574,6 +574,11 @@ func die() -> void:
 	player.seek(0.0, true)
 
 
+## Dead and not on the ground yet, with the rest of the death still to come (death_land).
+func falling_dead() -> bool:
+	return _falling_dead
+
+
 ## Dead in the air: the ground ends the fall.
 func _fall_dead(grounded: bool) -> void:
 	if not _falling_dead or not grounded:

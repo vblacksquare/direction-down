@@ -260,7 +260,7 @@ static func dust() -> Shader:
 	code = code.replace("	rest = CUSTOM0.xyz;\n", "	rest = CUSTOM0.xyz;\n" + GOING_VERTEX)
 	code = code.replace("void fragment() {\n", "void fragment() {\n" + GOING_FRAGMENT)
 	code = code.replace("	ALBEDO = c;\n", "	ALBEDO = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * 0.42 + 0.03, ashen);\n")
-	code = code.replace("	EMISSION = light * glow_left;\n", "	EMISSION = light * glow_left + vec3(0.30, 0.45, 0.85) * lip * 0.10;\n")
+	code = code.replace("	EMISSION = light * left;\n", "	EMISSION = light * left + vec3(0.30, 0.45, 0.85) * lip * 0.10;\n")
 	return shader(code)
 
 

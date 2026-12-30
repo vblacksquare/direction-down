@@ -4,10 +4,12 @@ extends RefCounted
 ## and moves it on; until it is over the fallen player's own camera, the ending of a lost run (EndingWorld) and the switch to
 ## a living teammate (Spectator) wait for it, and the view glides up to what there is to see.
 
-## Seconds before the camera sets out, and seconds it takes.
+## Seconds before the camera sets out, and seconds it takes, unless a farewell says otherwise.
 const HOLDS := 1.0
 const GLIDES := 2.6
 
+var holds := HOLDS
+var glides := GLIDES
 var time := 0.0
 ## Seconds it lasts in all.
 var length := 0.0
@@ -26,7 +28,7 @@ func over() -> bool:
 
 ## The view on the way there from where the camera would stand without it. `calm`: it is there at once (no menu motion).
 func view(from: Transform3D, calm: bool = false) -> Transform3D:
-	var along := 1.0 if calm else smoothstep(HOLDS, HOLDS + GLIDES, time)
+	var along := 1.0 if calm else smoothstep(holds, holds + glides, time)
 	if along <= 0.0 or eye.is_equal_approx(at):
 		return from
 	var look := Basis.looking_at(at - eye).get_rotation_quaternion()

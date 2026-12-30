@@ -5741,8 +5741,8 @@ No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen
 
 Since API 1.22. Between the end of a run and its table of results each player sees a short ending: a few lines over a
 picture, skipped by any key or button, for that player only. The game has two: `home` (a won journey: the party aboard
-the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall while the
-enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
+the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall, after a few
+seconds beside those whose death is worth a look, while the enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
 who joins after the end gets the results at once.
 
 An ending is data, like the intro. A client or both-side mod adds one, or replaces the game's by giving its id:
