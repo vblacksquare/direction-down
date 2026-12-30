@@ -26,11 +26,11 @@ var _burst_at := INF
 
 
 ## The gas leaves a body for this many seconds. from() says where it comes out, in global space, or null once there is
-## nothing to come out of.
-static func leave(parent: Node, from: Callable, seconds: float) -> GhostGas:
+## nothing to come out of. whole: the body itself, hanging upright with its chest there, turns into it from head to foot.
+static func leave(parent: Node, from: Callable, seconds: float, whole: bool = false) -> GhostGas:
 	var gas := GhostGas.new()
 	gas._source = from
-	var soul := _puffs(56, 2.1, 0.62)
+	var soul := _puffs(72 if whole else 56, 2.1, 0.62)
 	var up := soul.process_material as ParticleProcessMaterial
 	up.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	up.emission_sphere_radius = 0.12
@@ -42,7 +42,7 @@ static func leave(parent: Node, from: Callable, seconds: float) -> GhostGas:
 	up.damping_min = 0.0
 	up.damping_max = 0.2
 	_swirl(up, 0.7, 0.03)
-	var motes := _puffs(26, 2.2, 0.075)
+	var motes := _puffs(90 if whole else 26, 2.2, 0.075)
 	var spark := motes.process_material as ParticleProcessMaterial
 	spark.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	spark.emission_sphere_radius = 0.3
@@ -53,6 +53,11 @@ static func leave(parent: Node, from: Callable, seconds: float) -> GhostGas:
 	spark.gravity = Vector3(0.0, 0.5, 0.0)
 	spark.damping_max = 0.2
 	_swirl(spark, 1.6, 0.05)
+	if whole:
+		for process: ParticleProcessMaterial in [up, spark]:
+			process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			process.emission_box_extents = Vector3(0.24, 0.72, 0.24)
+			process.emission_shape_offset = Vector3(0.0, -0.4, 0.0)
 	gas._emit(soul, 0.0, seconds)
 	gas._emit(motes, 0.0, seconds)
 	gas._shine(seconds * 0.45, 2.2, seconds + 2.3)

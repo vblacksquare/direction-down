@@ -3,7 +3,7 @@ is: no base mesh bundle needed (hero.py builds the whole model from it), as the 
 hero.py's own numbers. The mesh or the skeleton changed: build the whole model with hero.py instead.
 
     Blender -b --factory-startup -P tools/blender/hero_clips.py -- --only dash [--glb mods/core/models/player.glb]
-        [--out <other.glb>] [--check]
+        [--out <other.glb>] [--check] [--drop <clips the hero no longer has>]
 
 --check writes nothing: it tells how far the clips in the file are from what hero_anim.py makes now.
 """
@@ -152,6 +152,12 @@ def replace(doc, blob, clip, tracks):
     return _compact(doc, blob)
 
 
+def drop(doc, blob, clip):
+    """Takes a clip out of the file; returns the blob without its data."""
+    doc["animations"] = [a for a in doc["animations"] if a["name"] != clip]
+    return _compact(doc, blob)
+
+
 def _compact(doc, blob):
     """Drops the accessors and buffer views nothing refers to any more."""
     refs = []  # (container, key) of every place that names an accessor
@@ -192,6 +198,7 @@ def main():
     only = argv[argv.index("--only") + 1].split(",")
     glb = argv[argv.index("--glb") + 1] if "--glb" in argv else "mods/core/models/player.glb"
     out = argv[argv.index("--out") + 1] if "--out" in argv else glb
+    gone = argv[argv.index("--drop") + 1].split(",") if "--drop" in argv else []
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rig, stub = build_rig()
     hero_anim.author(rig, types.SimpleNamespace(**vars(hero)), only)
@@ -208,6 +215,8 @@ def main():
             print("[clips] %s: differs from the file by up to %.4f m, %.2f degrees (%s)" % (
                 (clip,) + difference(channels(doc, blob, clip), tracks)))
         blob = replace(doc, blob, clip, tracks)
+    for clip in gone:
+        blob = drop(doc, blob, clip)
     if "--check" not in argv:
         write(out, doc, blob)
         print("[clips] %s -> %s" % (", ".join(only), out))

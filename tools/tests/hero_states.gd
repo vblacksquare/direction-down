@@ -7,7 +7,7 @@ extends Node
 
 const DT := 1.0 / 60.0
 const NEW := ["air_jump", "takeoff", "fly_up", "fly_down", "hover", "hurt", "hurt_2", "hurt_3", "weak_idle", "weak_walk",
-	"weak_run", "stunned", "death", "death_2", "revive", "appear"]
+	"weak_run", "stunned", "death", "revive", "appear"]
 
 var _failed := 0
 var _frames := 0
@@ -53,10 +53,7 @@ func _check_clips() -> void:
 		_check("the hero has %s" % clip, _animator.player.has_animation(clip), true)
 	for clip: String in ["weak_idle", "weak_walk", "weak_run", "stunned", "hover", "fly_up", "fly_down"]:
 		_check("%s loops" % clip, _animator.player.get_animation(clip).loop_mode, Animation.LOOP_LINEAR)
-	for clip: String in ["death", "death_2"]:
-		var anim := _animator.player.get_animation(clip)
-		var hips := anim.find_track(_track_of(anim, "hips"), Animation.TYPE_POSITION_3D)
-		_check("%s ends on the ground" % clip, anim.position_track_interpolate(hips, anim.length).y < 0.4, true)
+	_check("he has one death", AnimStates.variants("death", _animator.player.get_animation_list()), PackedStringArray(["death"]))
 
 
 func _check_weak() -> void:
@@ -124,11 +121,11 @@ func _check_death() -> void:
 	_check("alive his ghostly parts go by the mana", _animator.ghost_presence(0.3), 0.3, 0.001)
 	for clip: String in PlayerAnimator.LAST_BREATH:
 		_check_last_breath(clip)
+	_check_choking()
 	_animator.die()
-	var clip := String(_animator.player.assigned_animation)
-	_check("he dies", clip in ["death", "death_2"], true)
+	_check("he dies", String(_animator.player.assigned_animation), "death")
 	_run(4.0)
-	_check("... and stays down", [String(_animator.player.assigned_animation), _hips() < 0.4], [clip, true])
+	_check("... and stays so", String(_animator.player.assigned_animation), "death")
 	_animator.hurt()
 	_check("the dead do not flinch", _animator._flinch.playing(), false)
 	_animator.revive()
@@ -140,6 +137,52 @@ func _check_death() -> void:
 	_run(0.3)
 	_check("walking off cuts it short", _run(0.4, 5.0), "run")
 	_run(0.5)
+
+
+## His ghost arm takes him by the throat, lifts him and takes him apart in the air; the polearm stays in the
+## ground, and the ghost hand on it.
+func _check_choking() -> void:
+	var body: MeshInstance3D = _hero.find_children("*", "MeshInstance3D", true, false).filter(
+		func(mi: MeshInstance3D) -> bool: return mi.mesh.has_meta("hero"))[0]
+	var before := range(body.mesh.get_surface_count()).map(func(i: int) -> Material: return body.get_surface_override_material(i))
+	var dissolves: Vector2 = PlayerAnimator.DISSOLVES["death"]
+	var stood := _hips()
+	_animator.die()
+	_run(0.4)
+	_check("the arm blazes whatever mana is left", _animator.ghost_presence(0.0) > 0.95, true)
+	_run(1.4)
+	_check("the ghost hand is at his throat", _place("middle.01.R").distance_to(_place("neck")) < 0.16, true)
+	_check("... and holds him over the ground", [_hips() > stood + 0.3, _place("toe.L").y > 0.1, _place("toe.R").y > 0.1],
+		[true, true, true])
+	var pole := _sk.get_bone_global_pose(_sk.find_bone("polearm"))
+	_check("the polearm stands with its blade in the ground", [(pole * PlayerAnimator.BLADE_TIP).y < 0.0, pole.origin.y > 0.8],
+		[true, true])
+	_check("he is whole till then", [_animator._undone, body.get_instance_shader_parameter("undone")], [0.0, 0.0])
+	_run(dissolves.x - 1.8 + (dissolves.y - dissolves.x) * 0.5)
+	_check("he comes apart", _animator._undone > 0.3 and _animator._undone < 0.7, true)
+	_check("... the arm still there", _animator.ghost_presence(0.3) > 0.9, true)
+	var lowest := INF
+	for i in 120:
+		_run(DT)
+		if is_instance_valid(_animator._left_hand):
+			lowest = minf(lowest, (_animator._left_hand.global_transform * (GhostHand._made.shaft as Transform3D).origin).y)
+	_check("... the hand goes straight to the polearm", lowest > _sk.global_position.y + 1.2, true)
+	_check("... and is gone", [_animator._undone, body.get_instance_shader_parameter("undone")], [1.0, 1.0])
+	var left := _animator._left_pole
+	_check("... the polearm is not", is_instance_valid(left) and left.is_inside_tree() and left.position.distance_to(pole.origin) < 0.02, true)
+	var hand := _animator._left_hand
+	_check("... nor is the ghost hand", hand.find_children("*", "MeshInstance3D", true, false).map(
+		func(mi: MeshInstance3D) -> bool: return mi.is_visible_in_tree()), [true])
+	var palm: Vector3 = _sk.global_transform.affine_inverse() * hand.global_transform * (GhostHand._made.shaft as Transform3D).origin
+	_check("... which holds it", palm.distance_to(pole * Vector3(0.0, PlayerAnimator.HAND_HOLDS, 0.0)) < 0.01, true)
+	_animator.revive()
+	_check("brought back he forms anew", [_animator._undone, _animator._formed, left.is_queued_for_deletion(),
+		hand.is_queued_for_deletion()], [0.0, 0.0, true, true])
+	_run(3.0)
+	_check("... whole, with every material back", range(body.mesh.get_surface_count()).map(
+		func(i: int) -> Material: return body.get_surface_override_material(i)) == before, true)
+	for gas in _sk.find_children("*", "GhostGas", true, false):
+		gas.free()
 
 
 ## What is ghostly in him flares up, leaves as gas once, and is back when he is.
@@ -258,15 +301,12 @@ func _pose_of(bone: int) -> Quaternion:
 	return _sk.get_bone_pose_rotation(bone)
 
 
+func _place(bone: String) -> Vector3:
+	return _sk.get_bone_global_pose(_sk.find_bone(bone)).origin
+
+
 func _hips() -> float:
 	return _sk.get_bone_global_pose(_sk.find_bone("hips")).origin.y
-
-
-func _track_of(anim: Animation, bone: String) -> NodePath:
-	for i in anim.get_track_count():
-		if anim.track_get_path(i).get_concatenated_subnames() == bone:
-			return anim.track_get_path(i)
-	return NodePath()
 
 
 func _check(what: String, got: Variant, want: Variant, tolerance: float = -1.0) -> void:
