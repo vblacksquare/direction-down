@@ -127,7 +127,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 | `hurt` | taking a hit (once) | nothing: the clip playing goes on |
 | `stagger` | reeling from a heavy blow (once; enemies, when they stand) | nothing |
 | `roar` | a new phase of a boss, or a worse bearing (once) | nothing |
-| `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds) | — |
+| `death` | dying (once, holds its last pose); the hero's ghostly parts leave him in it as gas (`PlayerAnimator.LAST_BREATH` has the times, in the clip's own seconds). In the game's own one his ghost arm chokes him in the air and he comes apart there, from the throat outwards, the arm last (`ARM_WAKES`, `DISSOLVES`); the polearm must be at rest on the ground by then, it is what stays | — |
 | `revive` | getting up after it (once; players) | nothing |
 | `appear` | coming into the world (once). Players, as a run begins: the hero hangs curled up while he forms out of a cloud of gas and is flung open when it bursts, `PlayerAnimator.FORMS` has the times. Enemies, as they spawn: the clip's length is how long it takes; it starts with nothing to see (below the origin is under the ground) and ends in idle's first pose, see [Coming into the world](../../docs/modding.md#coming-into-the-world) | nothing |
 | `weak_idle` | standing, nearly dead (loop; players) | — |
@@ -147,7 +147,7 @@ has none. `src/shared/anim_states.gd` (`AnimStates.FALLBACKS`) holds the table:
 - The hero's `dash` is timed to the dash of `mods/core/main.gd`: 0.12 s of push-off, 0.18 s of flight, the left foot
   down at `PlayerAnimator.DASH_LANDS`, then half a cycle of `run`, which the game goes on with from its middle.
 - One clip of the hero is rebuilt without the base mesh by `tools/blender/hero_clips.py` (`--only dash`): it changes that
-  clip in `player.glb` and leaves the rest of the file as it is.
+  clip in `player.glb` and leaves the rest of the file as it is (`--drop <clip>` takes one out of it).
 - The mage's clips are written in `tools/blender/ruda_clips.py` and put on her model by `ruda.py`. `cast`, `cast_2`, `call`,
   `channel` (held with her beam, it repeats) and `hurt` are laid over her flight from the waist up (`AnimationDef.upper`), so their legs are not seen. A spell
   leaves at `RELEASE`, `CALL_AT` or `BURST_AT`, the same numbers in the clips and in `mods/core/ruda.gd`. What a clip does

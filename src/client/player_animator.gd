@@ -69,7 +69,7 @@ const FADES := {
 }
 ## Into these clips the body changes quickly: the clip itself is the blow, the leap.
 const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.08, "air_jump": 0.06, "takeoff": 0.1,
-	"stunned": 0.12, "death": 0.1, "death_2": 0.08}
+	"stunned": 0.12, "death": 0.1}
 ## Seconds a body falling dead (death_fall) takes from its last pose alive, and from there into the blow of the ground.
 const FALL_BLEND := 0.25
 const FALL_ENDS := 0.12
@@ -77,9 +77,20 @@ const FALL_ENDS := 0.12
 const SURGES := {"dash": Vector2(0.09, 0.3), "air_jump": Vector2(0.03, 0.18), "takeoff": Vector2(0.06, 0.24)}
 ## The last breath of the death clips, in the clip's own time: what is ghostly in him leaves as a gas from the first
 ## moment to the second. It blazes up before and is gone soon after.
-const LAST_BREATH := {"death": Vector2(1.4, 2.2), "death_2": Vector2(1.45, 2.05)}
+const LAST_BREATH := {"death": Vector2(2.15, 3.1)}
 const BLAZE_TIME := 0.45
 const GO_OUT_TIME := 0.5
+## The game's own death: his ghost arm turns on him, blazing up at once however little mana he has (from the first moment
+## to the second), chokes him in the air, and the body comes apart there. Only the polearm is left, standing where it fell, and the ghost hand on it.
+const ARM_WAKES := {"death": Vector2(0.08, 0.34)}
+const DISSOLVES := {"death": Vector2(2.15, 3.5)}
+## The hand itself outlives him. Once he has been taken apart so far it leaves his throat, takes so many seconds to the
+## polearm, so far along it from its origin toward the blade (metres), and holds it until he is brought back.
+const HAND_LEAVES := 0.62
+const HAND_FLIES := 0.6
+const HAND_HOLDS := -0.3
+## So many times the size it had on him, to be seen from afar.
+const HAND_GROWS := 2.0
 ## Coming into being, seconds: the cloud gathers alone until the first, the hero is whole at the second. "appear" opens
 ## up then (hero_anim.appear). Getting up from the dead he forms the same way, only quicker.
 const FORMS := {"appear": Vector2(0.3, 1.25), "revive": Vector2(0.18, 0.75)}
@@ -161,6 +172,10 @@ var _surge := 0.0  # how much the ghost leg blazes, 0 to 1
 var _dead := false
 var _falling_dead := false  # not on the ground yet (death_fall)
 var _breathed := false  # the last breath has left him
+var _undone := 0.0  # how far death has taken his body apart, 0 to 1
+var _left_pole: Node3D  # the polearm that stays when the body is gone
+var _left_hand: GhostHand  # the hand that holds it
+var _hand_time := 0.0  # seconds since it left the body
 var _blaze := 0.0  # how far the ghostly parts have flared up for it, 0 to 1
 var _spirit := 1.0  # how much of them is left, 0 to 1
 var _steam: FaceSteam
@@ -576,6 +591,7 @@ func revive() -> void:
 	_falling_dead = false
 	_blaze = 0.0
 	_set_spirit(1.0)
+	_undo(0.0)
 	_last_pos = Vector3.INF  # he may be somewhere else now
 	_velocity = Vector3.ZERO
 	_raw_speed = 0.0
@@ -644,9 +660,57 @@ func _set_formed(formed: float) -> void:
 	_formed = formed
 	var root := player.get_node_or_null(player.root_node)
 	if root:
-		Models.set_formed(root, formed)
+		Models.set_formed(root, formed, _undone)
 	if _steam:
 		_steam.strength = _spirit if formed >= 1.0 else 0.0
+
+
+## Takes his body apart so far, 0 (whole) to 1 (gone).
+func _undo(undone: float) -> void:
+	if undone == _undone:
+		return
+	if _undone == 0.0:
+		_leave_pole()
+	_undone = undone
+	_set_formed(1.0)
+	if undone == 0.0:
+		for left: Node3D in [_left_pole, _left_hand]:
+			if is_instance_valid(left):
+				left.queue_free()
+		_left_pole = null
+		_left_hand = null
+
+
+## The ghost hand lets go of the throat that is no more, flies to the polearm and closes on it. Placed every frame: a body
+## that died in the air comes down with all of this.
+func _hold_left_pole(delta: float) -> void:
+	if _undone < HAND_LEAVES or not is_instance_valid(_left_pole):
+		return
+	var sk := _fade.get_skeleton()
+	if _left_hand == null:
+		_left_hand = GhostHand.new()
+		_left_hand.set_presence(1.0)
+		sk.add_child(_left_hand)
+		_hand_time = 0.0
+	_hand_time += delta
+	var share := smoothstep(0.0, HAND_FLIES, _hand_time)
+	_left_hand.set_shown(smoothstep(0.0, 0.15, _hand_time))
+	_left_hand.set_curl(lerpf(1.0, 0.1, smoothstep(0.0, 0.5, share)) if share < 0.5 else lerpf(0.1, 1.0, smoothstep(0.7, 1.0, share)))
+	var hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand.R"))
+	_left_hand.pass_over(hand, sk.global_transform * _left_pole.transform, HAND_HOLDS, HAND_GROWS, _chest(), share)
+
+
+## The polearm stuck in the ground does not go with him: another one stands in its place, for whoever comes to bring him
+## back.
+func _leave_pole() -> void:
+	var root := player.get_node_or_null(player.root_node)
+	if root == null or (_throw and _throw.empty()) or Models.polearm_hidden(root):
+		return
+	_left_pole = Models.polearm(root)
+	if _left_pole:
+		var sk := _fade.get_skeleton()
+		_left_pole.transform = sk.get_bone_global_pose(sk.find_bone("polearm"))
+		sk.add_child(_left_pole)
 
 
 func _stop_getting_up() -> void:
@@ -783,6 +847,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	if _dead:
 		_fall_dead(grounded)
 		_breathe_last()
+		_hold_left_pole(delta)
 		return
 	_stun(stance == "stunned")
 	var began := burst != "" and (not _bursting or burst != _burst_state)
@@ -886,7 +951,7 @@ func ghost_presence(presence: float) -> float:
 	return lerpf(presence, 1.0, _blaze) * _spirit
 
 
-## Dying: what is ghostly in him leaves the body.
+## Dying: what is ghostly in him leaves the body, or takes it along (DISSOLVES).
 func _breathe_last() -> void:
 	var clip := String(player.assigned_animation)
 	if _fade == null or not LAST_BREATH.has(_state_of(clip)):
@@ -896,14 +961,20 @@ func _breathe_last() -> void:
 		var length := player.get_animation(clip).length
 		breath = Vector2(minf(breath.x, length * 0.6), minf(breath.y, length))
 	var t := player.current_animation_position if player.is_playing() else player.get_animation(clip).length
-	_blaze = smoothstep(breath.x - BLAZE_TIME, breath.x, t)
-	_set_spirit(1.0 - smoothstep(breath.x, breath.y + GO_OUT_TIME, t))
+	var wakes: Vector2 = ARM_WAKES.get(clip, Vector2(breath.x - BLAZE_TIME, breath.x))
+	_blaze = smoothstep(wakes.x, wakes.y, t)
+	if DISSOLVES.has(clip):
+		var span: Vector2 = DISSOLVES[clip]
+		_undo(clampf((t - span.x) / (span.y - span.x), 0.0, 1.0))
+		_set_spirit(1.0 - smoothstep(span.y - GO_OUT_TIME, span.y, t))
+	else:
+		_set_spirit(1.0 - smoothstep(breath.x, breath.y + GO_OUT_TIME, t))
 	if _breathed or t < breath.x:
 		return
 	_breathed = true
 	var sk := _fade.get_skeleton()
 	if t < breath.y and sk.is_inside_tree() and sk.is_visible_in_tree():
-		GhostGas.leave(sk, _chest, breath.y - t)
+		GhostGas.leave(sk, _chest, breath.y - t, DISSOLVES.has(clip))
 
 
 func _set_spirit(left: float) -> void:
