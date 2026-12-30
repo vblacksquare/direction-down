@@ -237,11 +237,11 @@ class Slash extends Node3D:
 			_trail.push(at.origin + way * Me.BLADE.x, point, _time)
 
 
-## The next time the blade falls into the ground it is after a wide blow, or after a cut.
-static func strikes(p: Player, wide: bool) -> void:
+## How hard the blade falls into the ground the next time, 1 as it does by itself.
+static func strikes(p: Player, hard: float) -> void:
 	var drag := p.visual.find_child("TollDrag", true, false) as Drag if p.visual else null
 	if drag:
-		drag.wide = wide
+		drag.hard = hard
 
 
 ## The weight of the sword, for as long as he is there: its point ploughs the ground where it drags over it, and where it
@@ -262,7 +262,7 @@ class Drag extends Node:
 
 	var player: Player
 	var blade: BoneAttachment3D
-	var wide := false
+	var hard := 1.0
 	var _point := Vector3.INF
 	var _high := false
 	var _gone := 0.0
@@ -331,7 +331,6 @@ class Drag extends Node:
 					motes.puff(at + Vector3.UP * 0.04, Vector3(a.x, 0.35, a.y) * randf_range(0.5, 1.3), DUST, randf_range(0.35, 0.6), 0.10, 0.5, 4.0, 0.2)
 
 	func _thump(at: Vector3) -> void:
-		var hard := 1.4 if wide else 1.0
 		var motes := FxMotes.of(player.world.fx_root())
 		for i in FxMotes.some(10.0 * hard, at):
 			var a := Vector2.from_angle(randf() * TAU)
@@ -340,8 +339,8 @@ class Drag extends Node:
 		for i in FxMotes.some(14.0 * hard, at):
 			var a := Vector2.from_angle(randf() * TAU) * randf_range(0.4, 2.2)
 			motes.bit(at, Vector3(a.x, randf_range(2.5, 6.0) * hard, a.y), EARTH, Vector3(randf_range(0.02, 0.06), randf_range(0.015, 0.03), randf_range(0.02, 0.05)), 1.1, at.y + 0.01)
-		CombatFeel.quake(player.world, at, 0.6 if wide else 0.45, 9.0)
-		Sfx.play_at("toll_thump", at, 3.0 if wide else 0.0)
+		CombatFeel.quake(player.world, at, 0.45 + 0.375 * (hard - 1.0), 9.0)
+		Sfx.play_at("toll_thump", at, 7.5 * (hard - 1.0))
 
 
 ## Where a blow lands: his foot stamps the dust up, earth and sparks fly the way the blade goes. way: 1 to his right, -1 to his

@@ -24,6 +24,8 @@ const ANGLE := [60.0, 60.0, 90.0]
 const PERIOD := [0.85, 0.85, 1.5]
 const LANDS := [0.55, 0.55, 0.75]
 const CLIPS := ["toll_cut", "toll_back", "toll_wide"]
+## How hard each falls into the ground: how much earth flies, how the view shakes.
+const STRIKES := [1.4, 1.0, 1.4]
 ## The cut out of the wide blow, which has left him on his knee, begun no later than so many seconds after it.
 const FROM_KNEE := "toll_up"
 const KNEELS := 1.8
@@ -360,7 +362,7 @@ func _play_blow(p: Player, id: String) -> void:
 	p.set_meta("toll_kneels", now + KNEELS / pace if blow == Blow.WIDE else 0.0)
 	p.animator.play_action(FROM_KNEE if kneels else CLIPS[blow], pace)
 	TollFx.swing(p, blow == Blow.WIDE, reach, lands, pace)
-	TollFx.strikes(p, blow == Blow.WIDE)
+	TollFx.strikes(p, STRIKES[blow])
 	# He is heard as the blade comes round, not while he heaves it up.
 	var heard := p.create_tween()
 	heard.tween_interval(maxf(lands - 0.14 / pace, 0.0))
