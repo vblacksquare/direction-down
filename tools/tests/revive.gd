@@ -170,12 +170,17 @@ func _check_from_died_hook(a: Player, b: Player) -> void:
 
 func _check_run_over(a: Player, b: Player) -> void:
 	_kill(a)
+	b.teleport(Vector3(1.5, 6.0, 0.0))
+	b.motor["grounded"] = false
 	_kill(b)
 	_revived.clear()
 	_check("everyone is dead: the run is over", _world.run_over, true)
 	_check("a finished run revives nobody", _world.revive_player(_ref(a)), false)
 	_check("... the player stays dead", a.alive, false)
 	_check("... and no hook", _revived.size(), 0)
+	for i in 120:
+		b.end_screen_tick(NetConst.PHYS_DT)
+	_check("the last one, killed in the air, comes down all the same", b.position.y, a.position.y, 0.1)
 
 
 # --- Helpers -------------------------------------------------------------------

@@ -589,9 +589,7 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO
-			or TeammateHold.holding(motor)
-			or not (motor["ride"] as Array).is_empty()):  # a moving platform takes the body along
+	if _body_falls():
 		_fall(delta)
 	if alive:
 		var healed := float(stats["health_regen"]) * regen_from_effects() * own
@@ -601,6 +599,12 @@ func server_tick(delta: float) -> void:
 		else:
 			hp = minf(hp + healed, stats["max_health"])
 	_keep_past()
+
+
+func _body_falls() -> bool:
+	return not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO
+		or TeammateHold.holding(motor)
+		or not (motor["ride"] as Array).is_empty())  # a moving platform takes the body along
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -620,12 +624,14 @@ func holds_interact() -> bool:
 
 
 ## On the end screen input only moves the body: what was under way when the run ended plays out the way the
-## client predicts it, and nothing is used or touched.
+## client predicts it, and nothing is used or touched. The last to die may have died in the air: that body comes down.
 func end_screen_tick(delta: float) -> void:
 	for i in _steps_due():
 		var frame := _next_frame()
 		if alive:
 			_simulate(frame, delta)
+	if _body_falls():
+		_fall(delta)
 	_keep_past()
 
 

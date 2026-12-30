@@ -15,6 +15,8 @@ const SINK_BUS := "SFX"
 const WIND := "amb_height"
 const HUM := "ship_hum"
 const COMES := 2.5
+## The ground is looked for this far under who fell last, metres.
+const FALLS := 200.0
 
 var world: World
 var summary: Dictionary
@@ -178,9 +180,16 @@ func _ship(facts: Dictionary) -> EndingShip:
 func _fallen(facts: Dictionary) -> Vector3:
 	for p: Player in world.players.values():
 		if p.player_name == facts.last and not p.waiting and p.visual:
-			return p.visual.global_position
+			return _ground_under(p.visual.global_position)
 	var own := world.view_player()
-	return own.visual.global_position if own and own.visual else Vector3.ZERO
+	return _ground_under(own.visual.global_position) if own and own.visual else Vector3.ZERO
+
+
+## Whoever was killed in the air is still falling: the picture is of where the body will lie.
+func _ground_under(at: Vector3) -> Vector3:
+	var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * FALLS, 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(down)
+	return at if hit.is_empty() else hit.position
 
 
 func _open() -> void:
