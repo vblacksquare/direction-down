@@ -18,7 +18,7 @@ const TRAIL_LIFE := [0.20, 0.30]
 
 ## The air the blade has torn: hard and pale along its point, a cold light within, streaks that run after it and the ribbon
 ## going to rags from its old end. UV.x: 1 where the blade is, 0 where it ends; UV.y: 0 at the hilt, 1 at the point.
-const TORN := "shader_type spatial;
+const TORN := """shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 steel : source_color;
 uniform vec4 soul : source_color;
@@ -37,10 +37,10 @@ void fragment() {
 	vec3 c = mix(soul.rgb * 0.72, steel.rgb, smoothstep(0.35, 0.9, UV.x * across + 0.25 * streak));
 	ALBEDO = mix(c, vec3(1.0, 0.99, 0.94), max(point, smoothstep(0.86, 1.0, UV.x) * across) * 0.9);
 	ALPHA = clamp(body * (0.62 + 0.25 * heavy) + point * rag * 0.95, 0.0, 1.0);
-}"
+}"""
 
 ## The wide blow: half a ring on the ground's plane that runs from one side to the other. UV.x along it, UV.y outward.
-const ARC := "shader_type spatial;
+const ARC := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 uniform vec4 steel : source_color;
 uniform float age = 0.0;
@@ -53,9 +53,9 @@ void fragment() {
 	float ends = smoothstep(0.0, 0.08, UV.x) * smoothstep(1.0, 0.92, UV.x);
 	ALBEDO = steel.rgb;
 	ALPHA = tail * across * brush * ends * 0.5 * (1.0 - smoothstep(0.5, 1.0, age));
-}"
+}"""
 ## The same half ring on its way without him: whole from end to end, hard along its front and torn behind.
-const WAVE := "shader_type spatial;
+const WAVE := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix;
 uniform vec4 steel : source_color;
 uniform vec4 soul : source_color;
@@ -67,9 +67,9 @@ void fragment() {
 	float behind = smoothstep(0.35 + 0.35 * rag, 0.97, UV.y);
 	ALBEDO = mix(soul.rgb * 0.8, steel.rgb, smoothstep(0.75, 0.95, UV.y));
 	ALPHA = ends * edge * behind * (0.45 + 0.4 * smoothstep(0.88, 0.95, UV.y)) * smoothstep(0.0, 0.08, age) * (1.0 - smoothstep(0.75, 1.0, age));
-}"
+}"""
 ## Links seen from the side and from the edge in turn, drawn on a strip. UV.x counts them, UV.y goes across.
-const CHAIN := "shader_type spatial;
+const CHAIN := """shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, depth_prepass_alpha;
 uniform vec4 iron : source_color;
 uniform vec4 soul : source_color;
@@ -83,17 +83,17 @@ void fragment() {
 	float shade = 0.75 + 0.5 * (0.5 - UV.y);
 	ALBEDO = mix(iron.rgb * shade, soul.rgb, smoothstep(0.35, 1.0, age) * 0.8);
 	ALPHA = (1.0 - smoothstep(-0.03, 0.03, d)) * (1.0 - smoothstep(0.55, 1.0, age));
-}"
+}"""
 
 ## A ghost in two passes. This one draws nothing and only keeps how near his outside is.
-const OUTSIDE := "shader_type spatial;
+const OUTSIDE := """shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_always, shadows_disabled, fog_disabled;
 void fragment() {
 	ALBEDO = vec3(0.0);
 	ALPHA = 0.0;
-}"
+}"""
 ## And this one the figure: thin 0 as it was painted, 1 a hollow with a cold edge, in which mist goes up and which has no feet.
-const GHOST := "shader_type spatial;
+const GHOST := """shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_never, shadows_disabled;
 #include \"res://src/client/toon_light.gdshaderinc\"
 #include \"res://src/client/hero_space.gdshaderinc\"
@@ -121,7 +121,7 @@ void fragment() {
 	ALPHA = mix(1.0, hollow, smoothstep(0.0, 1.0, thin));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-}"
+}"""
 ## The shell round him while nothing can hurt him.
 const WARD := Color(0.45, 0.95, 0.90)
 ## As long as this off the ground he still counts as on it (toll.gd AIR_GRACE).

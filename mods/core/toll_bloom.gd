@@ -44,7 +44,7 @@ const LIGHT := Color(0.42, 0.60, 1.0)
 
 ## Put into the shader of his own surfaces (toon_textured.gdshader), so that nothing else about them changes: what has gone is
 ## not drawn, what is about to go is ash, stands off and is drawn away by the wind.
-const GOING := "
+const GOING := """
 uniform float gone = 0.0;
 uniform vec3 wind = vec3(0.0);
 float going(vec3 at) {
@@ -52,19 +52,19 @@ float going(vec3 at) {
 	float out_there = clamp(distance(at, vec3(0.0, 1.74, -0.04)) / 1.72, 0.0, 1.0);
 	return gone * 1.16 - (1.0 - out_there) * 0.78 - ragged * 0.30;
 }
-"
-const GOING_VERTEX := "
+"""
+const GOING_VERTEX := """
 	float loose = smoothstep(-0.10, 0.03, going(rest));
 	VERTEX += (wind + NORMAL * 0.25 * space_noise(rest * 23.0)) * loose * loose * 0.16;
-"
-const GOING_FRAGMENT := "
+"""
+const GOING_FRAGMENT := """
 	float passed = going(rest);
 	if (passed > 0.0) { discard; }
 	float ashen = smoothstep(-0.16, -0.02, passed);
 	float lip = smoothstep(-0.022, -0.004, passed);
-"
+"""
 
-const SKULL_LOOK := "shader_type spatial;
+const SKULL_LOOK := """shader_type spatial;
 #include \"res://src/client/toon_light.gdshaderinc\"
 #include \"res://src/client/hero_space.gdshaderinc\"
 uniform vec4 bone : source_color;
@@ -87,21 +87,21 @@ void fragment() {
 	EMISSION = light.rgb * lit * (within * 0.09 + 0.05 * smoothstep(0.3, 0.9, deep));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-}"
+}"""
 
 ## The ground under it, dark where it lies.
-const SHADE := "shader_type spatial;
+const SHADE := """shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
 uniform float amount = 0.0;
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	ALBEDO = vec3(0.004, 0.006, 0.010);
 	ALPHA = amount * 0.85 * (1.0 - smoothstep(0.25, 1.0, r));
-}"
+}"""
 
 ## Petals, stamens and leaves, bent out of flat strips: UV: across, -1 to 1, and along, 0 to 1. UV2: which way it grows
 ## (radians round the axis) and which ring it is of. The stalk is +Y; `open` 0 a bud, 1 a flower.
-const PETALS := "shader_type spatial;
+const PETALS := """shader_type spatial;
 render_mode cull_disabled;
 #include \"res://src/client/toon_light.gdshaderinc\"
 #include \"res://src/client/hero_space.gdshaderinc\"
@@ -116,10 +116,10 @@ varying float ring;
 varying float shown;
 varying float own;
 vec3 bent(vec2 uv, float round_at, float which, float o, float some) {
-	float v = uv.y;
+	float v = max(uv.y, 0.0);
 	float reach; float wide; float a; float b; float cup;
 	if (leaf > 0.5) {
-		reach = 0.115 + 0.035 * some; wide = 0.019 * pow(sin(3.14159 * pow(v, 0.62)), 0.9);
+		reach = 0.115 + 0.035 * some; wide = 0.019 * pow(max(sin(3.14159 * pow(v, 0.62)), 0.0), 0.9);
 		a = mix(0.10, 0.75, o); b = mix(0.05, 1.25 + 0.5 * some, o); cup = 0.35; reach *= mix(0.15, 1.0, o);
 	} else if (which < 1.5) {
 		reach = which < 0.5 ? 0.148 : 0.122;
@@ -182,10 +182,10 @@ void fragment() {
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-}"
+}"""
 
 ## The stem along a bow of four points. UV2.x: how far along it is; it is as long as `grown` says.
-const STEM := "shader_type spatial;
+const STEM := """shader_type spatial;
 #include \"res://src/client/toon_light.gdshaderinc\"
 uniform vec4 deep : source_color;
 uniform vec3 p0; uniform vec3 p1; uniform vec3 p2; uniform vec3 p3;
@@ -204,7 +204,7 @@ void fragment() {
 	ALBEDO = deep.rgb * mix(0.8, 1.2, UV2.x);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-}"
+}"""
 
 static var _shaders: Dictionary = {}
 static var _flower_mesh: ArrayMesh
