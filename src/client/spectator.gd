@@ -43,6 +43,8 @@ func update() -> void:
 	if me == null or me.alive:
 		_set_target(0)
 		return
+	if me.farewell and not me.farewell.over():
+		return
 	var current: Player = world.players.get(target_id)
 	if current == null or not current.alive:
 		_set_target(_neighbour(target_id, 1))
@@ -50,7 +52,10 @@ func update() -> void:
 
 ## To the next living teammate (step 1) or the one before (-1).
 func cycle(step: int) -> void:
-	if active():
+	var me := world.local_player
+	if me and not me.alive and me.farewell and not me.farewell.over():
+		me.farewell.time = me.farewell.length  # seen enough
+	elif active():
 		_set_target(_neighbour(target_id, step))
 
 

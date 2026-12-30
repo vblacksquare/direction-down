@@ -733,39 +733,89 @@ LOOSE = {"root": (0.0, 0.0, 0.06), "hips": (-6, 4, -4), "spine": (6, -4, 0), "ch
          **pair("hand", -4),
          **fingers(".R", 12), **fingers(".L", 16), "thigh.R": (20, -2, 0), "shin.R": (-44, 0, 0), "thigh.L": (-4, 2, 0),
          "shin.L": (-14, 0, 0), **pair("foot", -36)}
-# What held her up is gone: folded at every joint, on her knees.
-FOLDING = {"root": (0, 0, -0.16), "hips": (-6, 2, 0), "spine": (-12, -3, 0), "chest": (-26, -4, 3), "neck": (-22, 0, 0),
-           "head": (-42, -8, 6), "upper_arm.R": (16, -14, 0), "upper_arm.L": (12, 14, 0), **pair("forearm", 16), **pair("hand", -20),
-           **fingers(".R", 30), **fingers(".L", 34), **pair("thigh", 40, -4), **pair("shin", -92), **pair("foot", -38)}
-KNEES = {"root": (0, 0, -0.5), "lies": (1.0, 90.0), "hips": (-4, 0, 0), "spine": (-9, 0, 0), "chest": (-19, 0, 3), "neck": (-14, 0, 0),
-         "head": (-26, 0, 4), "upper_arm.R": (20, -10, 0), "upper_arm.L": (18, 9, 0), **pair("forearm", 10), **pair("hand", -6),
-         **fingers(".R", 22), **fingers(".L", 24), **pair("thigh", 16, -5), **pair("shin", -112), **pair("foot", -42)}
-SWAYS = {**KNEES, "hips": (6, 6, -6), "spine": (2, 6, -4), "chest": (-6, 9, -6), "neck": (-4, 8, 0), "head": (-12, 14, -4), "upper_arm.R": (8, -16, 0)}
-TIPS = {**KNEES, "lies": (1.0, 62.0), "hips": (2, -44, 10), "spine": (-6, -12, 6), "chest": (-10, -12, 10), "neck": (-6, -8, 0), "head": (-10, -14, 8),
-        "upper_arm.R": (52, -6, 0), "forearm.R": (30, 0, 0), "upper_arm.L": (26, 26, 0), "thigh.R": (30, -4, 0), "shin.R": (-96, 0, 0),
-        "thigh.L": (22, 4, 0), "shin.L": (-104, 0, 0)}
-# On her left side, one hand open ahead of her on the ground, the other where it fell.
-LIES = {"root": (0, 0, -0.85), "lies": (1.0, 30.0), "hips": (-12, -82, 16), "spine": (-6, -4, 8), "chest": (-10, -5, 12), "neck": (-8, 0, 0), "head": (-14, -4, 10),
-        "shoulder.R": (0, 0, 8), **hand(".R", (-0.24, 0.41, 0.905), (0.4, 0.1, 1), (0.35, 1, 0.08), (0, 0.05, -1), 7),
-        **hand(".L", (-0.66, 0.34, 0.892), (1, 0.3, 0.02), (-0.75, 0.7, 0), (0.1, 0, 1), 26), "thigh.R": (10, 6, 0), "shin.R": (-20, 0, 0),
-        "thigh.L": (58, -1, 0), "shin.L": (-96, 0, 0), **pair("foot", -36)}
-LANDS = {**LIES, "neck": (-6, -6, 0), "head": (-6, -14, 14), "chest": (-6, -9, 12)}
+# What held her up is gone: she drops seat first, and whatever is light is left behind over her.
+DROPS = {"root": (0, -0.06, -0.42), "hips": (16, 3, 0), "spine": (-6, -3, 0), "chest": (-14, -5, 3), "neck": (-14, 0, 0), "head": (-22, -8, 6),
+         "upper_arm.R": (62, -26, 0), "upper_arm.L": (48, 22, 0), "forearm.R": (34, 0, 0), "forearm.L": (26, 0, 0), **pair("hand", 14),
+         **fingers(".R", 16), **fingers(".L", 20), "thigh.R": (72, -5, 0), "shin.R": (-58, 0, 0), "thigh.L": (56, 4, 0), "shin.L": (-46, 0, 0),
+         **pair("foot", -20)}
+# How high the ground is for hands that lie on it: the wrists are given for hips that have not sunk (reach()).
+FLOOR = 0.895
+
+
+def seated(hips, right, left, splay=(4, 4)):
+    """On the ground. Each leg: thigh, shin and foot as they lie in the world, degrees from hanging down to straight ahead (90)."""
+    (rt, rs, rf), (lt, ls, lf) = right, left
+    return {"root": (0, -0.12, -FLOOR), "lies": (1.0, 90.0), "hips": hips,
+            "thigh.R": (rt - hips[0], -splay[0], 0), "shin.R": (rs - rt, 0, 0), "foot.R": (rf - rs, 0, 0),
+            "thigh.L": (lt - hips[0], splay[1], 0), "shin.L": (ls - lt, 0, 0), "foot.L": (lf - ls, 0, 0)}
+
+
+# The blow of the ground goes through her: bent over it, the hands come down beside her a moment later.
+STRUCK = {**seated((6, 2, 0), (104, 72, 80), (99, 80, 84), (7, 7)), "spine": (-20, -2, 0), "chest": (-30, -4, 2), "neck": (-20, 0, 0),
+          "head": (-26, -6, 4),
+          **hand(".R", (0.33, 0.10, FLOOR + 0.08), (0.8, -0.8, 0.2), (0.5, 0.85, -0.1), (0, 0, -1), 14),
+          **hand(".L", (-0.31, 0.04, FLOOR + 0.08), (-0.8, -0.8, 0.2), (-0.6, 0.8, -0.1), (0, 0, -1), 18)}
+# She sits where she fell, propped on her hands, the head hanging.
+SLUMPS = {**STRUCK, **seated((12, 2, 0), (108, 68, 78), (99, 80, 84), (7, 7)), "spine": (-6, -3, 0), "chest": (-12, -5, 2), "neck": (-18, 0, 0),
+          "head": (-30, -8, 8)}
+# One leg after the other is drawn in, the arms go round them, and she looks up once more.
+DRAWS = {**seated((4, 2, 0), (138, 43, 70), (118, 60, 76)), "spine": (-14, -2, 0), "chest": (-20, -3, 2), "neck": (-8, 0, 0), "head": (-4, -4, 6),
+         **hand(".R", (0.17, 0.30, FLOOR + 0.22), (1, -0.4, 0.1), (-0.5, 0.75, -0.3), (-0.85, -0.3, 0), 10),
+         **hand(".L", (-0.24, 0.20, FLOOR + 0.12), (-1, -0.5, 0.1), (0.1, 0.95, -0.2), (0.6, 0, -0.8), 16)}
+CLASPS = {**hand(".R", (0.09, 0.42, FLOOR + 0.30), (1, -0.35, -0.1), (-0.95, 0.15, -0.2), (0.05, -0.8, -0.6), 22),
+          **hand(".L", (-0.10, 0.46, FLOOR + 0.235), (-1, -0.35, -0.1), (0.95, 0.15, -0.1), (0.05, -0.8, -0.6), 22)}
+LOOKS_UP = {**seated((2, 2, 0), (141, 40, 68), (135, 46, 70), (2, 2)), "spine": (-18, -2, 0), "chest": (-24, -3, 2), "neck": (10, 0, 2),
+            "head": (30, 4, -8), **CLASPS}
+# The head goes down on the knees, the face turned a little aside.
+BOWS = {**LOOKS_UP, **seated((0, 1, 0), (142, 39, 68), (137, 44, 70), (2, 2)), "spine": (-12, -2, 0), "chest": (-22, -2, 3), "neck": (-26, 2, 6),
+        "head": (-14, 8, 16)}
+SINKS = {**BOWS, "chest": (-24, -2, 4), "neck": (-28, 3, 6), "head": (-18, 9, 18)}
+# The last of her: one hand lets go of the shins and lies open on the ground.
+SLIPS = {**SINKS, **hand(".R", (0.27, 0.36, FLOOR + 0.10), (1, -0.5, 0.2), (0.1, 0.9, -0.5), (-0.6, 0.1, 0.5), 16)}
+SITS = {**SINKS, **hand(".R", (0.32, 0.27, FLOOR + 0.035), (1, -0.6, 0.35), (0.35, 0.93, -0.05), (-0.1, 0.05, 1), 20)}
+SITS_ON = {**SITS, "chest": (-25, -2, 4), "head": (-18, 10, 19),
+           **hand(".R", (0.325, 0.27, FLOOR + 0.035), (1, -0.6, 0.35), (0.37, 0.92, -0.05), (-0.1, 0.05, 1), 12)}
+# Falling from a height: seat first, the limbs and the head trailing over her.
+TRAILS = {"root": (0, -0.12, 0.0), "hips": (24, 4, -4), "spine": (-4, -3, 0), "chest": (-6, -6, 4), "neck": (-6, 0, 0), "head": (-10, -10, 8),
+          "upper_arm.R": (92, -30, 0), "upper_arm.L": (72, 30, 0), "forearm.R": (40, 0, 0), "forearm.L": (46, 0, 0), **pair("hand", 18),
+          **fingers(".R", 10), **fingers(".L", 16), "thigh.R": (84, -6, 0), "shin.R": (-52, 0, 0), "thigh.L": (64, 6, 0), "shin.L": (-34, 0, 0),
+          **pair("foot", -16)}
 # The thread takes hold of her breast and draws; everything else hangs off it.
-PULLED = {"root": (0, 0, -0.32), "lies": (1.0, 60.0), "hips": (22, -30, 8), "spine": (18, -6, 0), "chest": (32, -6, 0), "neck": (-18, -8, 0),
+PULLED = {"root": (0, -0.05, -0.36), "lies": (1.0, 90.0), "hips": (18, -6, 4), "spine": (14, -5, 0), "chest": (30, -6, 0), "neck": (-18, -8, 0),
           "head": (-30, -16, 10), "upper_arm.R": (-30, -18, 0), "upper_arm.L": (-28, 20, 0), **pair("forearm", 8), **pair("hand", -8),
-          **fingers(".R", 30), **fingers(".L", 34), "thigh.R": (-10, -3, 0), "shin.R": (-40, 0, 0), "thigh.L": (2, 4, 0), "shin.L": (-58, 0, 0),
+          **fingers(".R", 30), **fingers(".L", 34), "thigh.R": (28, -3, 0), "shin.R": (-66, 0, 0), "thigh.L": (12, 4, 0), "shin.L": (-58, 0, 0),
           **pair("foot", -44)}
 HANGS = {**LOOSE, "root": (0, 0, 0.14), "chest": (30, -6, 3), "spine": (12, -4, 0), "neck": (-16, -4, 0), "head": (-28, -12, 10),
          "upper_arm.R": (-12, -30, 0), "upper_arm.L": (-10, 28, 0)}
 
 
+# Seconds into her death at which she hits the ground: whoever dies in the air falls first, and goes on from there.
+HITS = 0.76
+DEATH = 4.6
+
+
 def cut_keys():
     return [(0.0, {**LOOSE, "chest": (24, -10, 6), "root": (0, 0, 0.10)}), (0.07, {**LOOSE, "head": (-30, -14, 14), "neck": (-18, -6, 0)}),
-            (0.34, FOLDING), (0.58, KNEES), (0.86, SWAYS), (1.16, TIPS), (1.40, LANDS), (1.60, LIES), (2.0, LIES)]
+            (0.26, DROPS), (0.46, STRUCK), (0.80, SLUMPS), (1.10, SLUMPS), (1.55, DRAWS), (2.05, LOOKS_UP), (2.35, LOOKS_UP), (2.95, BOWS),
+            (3.35, SINKS), (3.60, SLIPS), (3.80, SITS), (DEATH, SITS_ON)]
+
+
+def trailing(t):
+    """What the air does to her while she falls: each limb by its own count."""
+    now = dict(TRAILS)
+    for bone, beats, late, size in (("upper_arm.R", 2, 0.0, 7), ("upper_arm.L", 3, 0.3, 6), ("forearm.R", 3, 0.2, 9), ("forearm.L", 2, 0.6, 9),
+                                    ("thigh.R", 2, 0.5, 4), ("thigh.L", 1, 0.1, 5), ("shin.R", 3, 0.4, 7), ("shin.L", 2, 0.8, 8),
+                                    ("hand.R", 4, 0.1, 10), ("hand.L", 3, 0.7, 10), ("head", 2, 0.35, 5), ("chest", 1, 0.0, 3)):
+        x, y, z = now[bone]
+        now[bone] = (x + size * math.sin(2 * math.pi * (beats * t / FALLS - late)), y, z)
+    return hung(now, t, FALLS, back=90.0, flutter=16.0, spread=14.0, beats=2)
+
+
+FALLS = 1.6
 
 
 def drawn_up_keys():
-    return [(0.0, LIES), (0.12, LIES), (0.46, PULLED), (0.82, HANGS), (1.12, {**queen(), "root": (0, 0, 0.16), "head": (-14, 0, 0)}),
+    return [(0.0, SITS_ON), (0.12, SITS_ON), (0.46, PULLED), (0.82, HANGS), (1.12, {**queen(), "root": (0, 0, 0.16), "head": (-14, 0, 0)}),
             (1.55, queen())]
 
 
@@ -799,6 +849,7 @@ def clips():
         ".R", tuple(shape["reach.R"][0] + Vector((0.02, 0.01, 0.04))), tuple(shape["reach.R"][1]), tuple(shape["reach.R"][2]),
         tuple(shape["reach.R"][3]), 6, 28))}) for at, shape in queen_keys()]
     ready = alive(loop(EASE, ready_keys), EASE, 3, 1.0, back=10.0, flutter=5.0, beats=1)
+    dying = clothed(one_after_another(DEATH, CUT, cut_keys()), 4.0)
     out = {
         "idle": (EASE, easing), "ready": (EASE, ready), "hover": (HOVER, hovering),
         "weak_idle": (4.0, alive(loop(4.0, weak_keys(), 0.5), 4.0, 2, 0.7, back=5.0, flutter=3.0)),
@@ -810,7 +861,7 @@ def clips():
                                spread=10.0, beats=4)),
         "takeoff": (0.50, act(still, *takeoff_keys(), lead=0.7)), "land": (0.80, act(still, *land_keys(), lead=0.7)),
         "hurt": (0.34, act(water_base, *hurt_keys(), lead=0.3)),
-        "death": (2.0, clothed(one_after_another(2.0, CUT, cut_keys()), 4.0)),
+        "death": (DEATH, dying), "death_fall": (FALLS, trailing), "death_land": (DEATH - HITS, lambda t: dying(t + HITS)),
         "revive": (1.55, clothed(one_after_another(1.55, PULL, drawn_up_keys()), 4.0)),
         "appear": (1.60, act(still, *appear_keys(), lead=0.8)),
         "cast": (0.90, act(water_base, *cast_keys(), lead=0.8)), "cast_2": (0.90, act(water_base, *cast_2_keys(), lead=0.8)),
@@ -897,10 +948,13 @@ CLIPS = clips()
 
 
 # When she is on the ground, 0 to 1 at the seconds between: her lowest point is laid on it.
-DOWN = {"death": ((0.40, 0.0), (0.56, 1.0), (2.0, 1.0)), "revive": ((0.0, 1.0), (0.14, 1.0), (0.45, 0.0))}
+DOWN = {"death": ((0.40, 0.0), (HITS + 0.08, 1.0), (DEATH, 1.0)), "death_land": ((0.0, 0.8), (0.08, 1.0), (DEATH, 1.0)), "revive": ((0.0, 1.0), (0.14, 1.0), (0.45, 0.0))}
 # How thick she is where a bone begins: what touches the ground.
 THICK = {"hips": 0.105, "spine": 0.085, "chest": 0.10, "head": 0.09, "upper_arm": 0.035, "forearm": 0.035, "hand": 0.03, "fingers": 0.02,
          "fingertips": 0.015, "shin": 0.085, "foot": 0.04, "shoulder": 0.05}
+
+# The bone of a foot goes on past the spike she stands on: how far along it the point is.
+SPIKE = 0.43
 
 # Bones that turn a part of the way with the limb they sit on: the joints of metal and the shawl on her shoulders.
 PARTLY = {"elbow": ("forearm", 0.5), "wrist": ("hand", 0.5), "knee": ("shin", 0.5), "ankle": ("foot", 0.5), "drape": ("upper_arm", 0.75)}
@@ -917,7 +971,8 @@ def lowest(skeleton):
     """Her lowest point as she is posed now, metres over the ground."""
     bpy.context.view_layer.update()
     heights = [b.head.z - THICK[b.name.split(".")[0]] for b in skeleton.pose.bones if b.name.split(".")[0] in THICK]
-    return min(heights + [b.tail.z for b in skeleton.pose.bones if b.name.split(".")[0] in ("foot", "fingertips", "head")])
+    spikes = [b.head.z + (b.tail.z - b.head.z) * SPIKE for b in skeleton.pose.bones if b.name.startswith("foot")]
+    return min(heights + spikes + [b.tail.z for b in skeleton.pose.bones if b.name.split(".")[0] in ("fingertips", "head")])
 
 
 def author(skeleton):

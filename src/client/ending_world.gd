@@ -21,6 +21,8 @@ var camera: Camera3D
 ## Without "menu motion" the camera stands where it would end up.
 var calm := false
 var time := 0.0
+## What there is to see of the last death: the rise waits for it.
+var farewell: Farewell
 var _level: Level
 ## Where the fallen one lies.
 var _body := Vector3.ZERO
@@ -54,6 +56,13 @@ func open() -> void:
 
 
 func advance(delta: float, _ending_time: float) -> void:
+	if farewell and not farewell.over():
+		camera.global_transform = farewell.view(_from, calm)
+		return
+	if farewell:
+		_from = camera.global_transform
+		time = 0.0
+		farewell = null
 	time += delta
 	# Away at once, and ever more gently.
 	var x := 1.0 if calm else clampf(time / RISE, 0.0, 1.0)

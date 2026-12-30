@@ -33,13 +33,16 @@ const FLIGHT := [
 	[1.0, Vector3.ZERO, 2.4, "ruda_call"],
 	[1.0, Vector3(0, 0, -5), 2.4, "glide"],
 	[0.7, Vector3.ZERO, 2.4, "rest"],
-	[2.4, Vector3.ZERO, 2.4, "death"],
+	[5.0, Vector3.ZERO, 2.4, "death"],
 	[1.6, Vector3.ZERO, 2.4, "revive"],
 	[1.6, Vector3(0, 18, 0), 2.4, "soar"],
 	[0.8, Vector3.ZERO, 2.4, "poise"],
 	[1.1, Vector3(0, -30, 0), 2.4, "plunge"],  # as a stun drops her from high up
 	[0.6, Vector3.ZERO, 2.4, "poise"],
 	[0.5, Vector3.ZERO, 2.4, "teleport"],
+	[1.2, Vector3(0, 12, 0), 2.4, "ascend"],
+	[5.6, Vector3(0, -16, 0), 2.4, "death_in_air"],
+	[1.6, Vector3.ZERO, 2.4, "revive_again"],
 ]
 ## Steady flight: how far a knee or a foot may be from the middle of her hips as seen from behind, and how much each foot
 ## and the reaching hand move against the chest in any second of it at the least, metres.
@@ -132,9 +135,9 @@ func _begin(what: String) -> void:
 		_check("she can " + what, _animator.play_action(what), true)
 	elif what == "hurt":
 		_animator.hurt(1.0)
-	elif what == "death":
+	elif what.begins_with("death"):
 		_animator.die()
-	elif what == "revive":
+	elif what.begins_with("revive"):
 		_animator.revive()
 	elif what == "teleport":
 		_model.position += Vector3(25, 0, -10)
@@ -316,7 +319,7 @@ func _check_drop() -> void:
 	_check("a teleport does not fling the cloak", flung < 0.25, true, flung)
 
 
-## Nothing jumps, nothing sinks, and she lies when she is dead.
+## Nothing jumps, nothing sinks.
 func _check_body() -> void:
 	var fastest := 0.0
 	var who := ""
@@ -332,8 +335,28 @@ func _check_body() -> void:
 				lowest = minf(lowest, (_frames[i][0] as Transform3D * now).y)
 	_check("nothing jumps", fastest < 0.6, true, "%.2f m in a frame: %s" % [fastest, who])
 	_check("nothing sinks into the ground", lowest > -0.03, true, lowest)
-	_check("she lies when she is dead", _at(_end("death"), "head").y < 0.3, true, _at(_end("death"), "head"))
 	_check("she is up again", _at(_end("revive"), "head").y > 1.4, true, _at(_end("revive"), "head"))
+
+
+## Dead she sits on the ground, the knees drawn up and the head on them, and her light goes out little by little. Killed
+## in the air she falls first, and all of that comes on the ground.
+func _check_death() -> void:
+	for how: String in ["death", "death_in_air"]:
+		var from := _first(_index(how))
+		var down := from
+		while _at(down, "hips").y + (_frames[down][0] as Transform3D).origin.y > 0.25 and down < _end(how):
+			down += 1
+		_check("%s: she comes down on her seat" % how, down < _end(how) and _frames[down][0].origin.y < 0.05, true, (down - from) / 60.0)
+		var last := _end(how)
+		var knees := (_at(last, "shin.R") + _at(last, "shin.L")) * 0.5
+		_check("... and sits with her knees drawn up", [_at(last, "hips").y < 0.2, knees.y > 0.33], [true, true], [_at(last, "hips"), knees])
+		_check("... her head on them", _at(last, "head").distance_to(knees) < 0.25, true, _at(last, "head"))
+		_check("... one hand on the ground", _at(last, "hand.R").y < 0.12, true, _at(last, "hand.R"))
+		_check("... her light still there as she sits down", _lights[down].y > 0.6, true, _lights[down].y)
+		_check("... and gone in the end", _lights[last].y, 0.0)
+	var falling := _first(_index("death_in_air")) + 20
+	_check("in the air she only falls", (_at(falling, "hand.R").y > _at(falling, "chest").y), true, _at(falling, "hand.R"))
+	_check("alive again she glows", _lights[_end("revive_again")].y > 0.9, true, _lights[_end("revive_again")].y)
 
 
 ## The top of her cloak is no spring's: every clip says where it is. A bone that rests all through a clip loses its
@@ -505,6 +528,7 @@ func _finish() -> void:
 	_check_drop()
 	_check_flinch()
 	_check_body()
+	_check_death()
 	_check_tracks()
 	_check_light()
 	_check_menu()

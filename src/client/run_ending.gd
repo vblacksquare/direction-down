@@ -11,10 +11,15 @@ const OVER_WORLD := 0.55
 const SUNK_DB := -26.0
 const SINKS := 4.0
 const SINK_BUS := "SFX"
+## Seconds the camera still rises after the last look at the fallen (Farewell).
+const AFTER_FAREWELL := 3.0
+const WORD_COMES := 0.8
 ## The wind that is left, and the hum aboard.
 const WIND := "amb_height"
 const HUM := "ship_hum"
 const COMES := 2.5
+## The ground is looked for this far under who fell last, metres.
+const FALLS := 200.0
 
 var world: World
 var summary: Dictionary
@@ -23,6 +28,7 @@ var picture: Node3D
 var time := 0.0
 var _def: EndingDef
 var _opened := false
+var _parting := false
 var _shown := false
 var _loop: AudioStreamPlayer
 var _loud := 1.0
@@ -176,11 +182,37 @@ func _ship(facts: Dictionary) -> EndingShip:
 
 ## Where the one who fell last lies; this player's own body if that cannot be told.
 func _fallen(facts: Dictionary) -> Vector3:
+	var last := _last(facts)
+	return _ground_under(last.visual.global_position) if last else Vector3.ZERO
+
+
+func _last(facts: Dictionary) -> Player:
 	for p: Player in world.players.values():
 		if p.player_name == facts.last and not p.waiting and p.visual:
-			return p.visual.global_position
+			return p
 	var own := world.view_player()
-	return own.visual.global_position if own and own.visual else Vector3.ZERO
+	return own if own and own.visual else null
+
+
+## Whoever fell last may leave something to look at: the camera's rise and the results wait for it. Asked for a while, since
+## word of the end comes before that of the death.
+func _part(last: Player) -> void:
+	if picture is EndingWorld and last and last.farewell and not last.farewell.over():
+		_parting = true
+		(picture as EndingWorld).farewell = last.farewell
+
+
+## What there is to see of the last death, null once it is over.
+func _farewell() -> Farewell:
+	var look := (picture as EndingWorld).farewell if picture is EndingWorld else null
+	return look if look and not look.over() else null
+
+
+## Whoever was killed in the air is still falling: the picture is of where the body will lie.
+func _ground_under(at: Vector3) -> Vector3:
+	var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.5, at + Vector3.DOWN * FALLS, 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(down)
+	return at if hit.is_empty() else hit.position
 
 
 func _open() -> void:
@@ -205,15 +237,25 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	time += delta
 	if screen and is_instance_valid(screen) and not _shown:
+		if not _parting and time < WORD_COMES:
+			_part(_last(screen.facts))
+		# Asked anew: how long it takes is known only once a body killed in the air is down.
+		var look := _farewell()
+		if look:
+			screen.length = minf(maxf(screen.length, screen.time + look.length - look.time + AFTER_FAREWELL),
+				EndingScreen.LONGEST)
 		screen.advance(delta)
 	if picture:
 		if not _opened and time >= EndingScreen.DARKENS:
 			_open()
 		if _opened:
 			picture.call("advance", delta, time)
-	EnemyVeil.look_at(null, 1.0, 0.0)
+	# Neither the grass nor an enemy hides what there is to see.
+	var seen := _farewell()
+	var watched: Variant = seen.at if seen else null
+	EnemyVeil.look_at(watched)
 	if world.enemy_view:
-		world.enemy_view.watch(null)
+		world.enemy_view.watch(watched)
 	if _sink:
 		_sink.volume_db = SUNK_DB * smoothstep(0.0, SINKS, time)
 	if _loop:

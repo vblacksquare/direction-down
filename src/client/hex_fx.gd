@@ -27,6 +27,11 @@ const WAVE_TIME := 0.22
 ## Vents on the body at rest: the pack on its back and the sides of the hull, with the way each blows.
 const VENTS: Array = [[Vector3(0.11, 0.97, 0.66), Vector3(0.2, 1.0, 0.5)], [Vector3(-0.11, 0.97, 0.66), Vector3(-0.2, 1.0, 0.5)],
 	[Vector3(0.56, 0.98, 0.14), Vector3(1.0, 0.6, 0.2)], [Vector3(-0.56, 0.98, 0.14), Vector3(-1.0, 0.6, 0.2)]]
+## Where a wreck shorts out: the hips of the legs, the ring under the turret and the pack, with the way the sparks fly.
+const WIRES: Array = [[Vector3(-0.5, 0.86, -0.52), Vector3(-0.8, 0.3, -0.6)], [Vector3(0.5, 0.86, -0.52), Vector3(0.8, 0.3, -0.6)],
+	[Vector3(-0.68, 0.86, 0.0), Vector3(-1.0, 0.35, 0.0)], [Vector3(0.68, 0.86, 0.0), Vector3(1.0, 0.35, 0.0)],
+	[Vector3(-0.5, 0.86, 0.52), Vector3(-0.8, 0.3, 0.6)], [Vector3(0.5, 0.86, 0.52), Vector3(0.8, 0.3, 0.6)],
+	[Vector3(0.16, 1.2, -0.12), Vector3(0.3, 1.0, -0.3)], [Vector3(-0.1, 1.05, 0.7), Vector3(-0.1, 0.8, 0.7)]]
 
 const SHADERS := {
 	"core": """shader_type spatial;
@@ -269,6 +274,8 @@ func register(api: ModApi) -> void:
 	api.vfx({"id": "hex_overrun", "color": light, "play": _draw_overrun})
 	api.vfx({"id": "hex_overrun_burst", "color": light, "play": _draw_overrun_burst})
 	api.vfx({"id": "hex_vent", "color": STEAM, "play": _draw_vent})
+	api.vfx({"id": "hex_short", "color": COLD, "play": _draw_short})
+	api.vfx({"id": "hex_collapse", "color": DUST, "play": _draw_collapse})
 	api.vfx({"id": "hex_warm", "play": _draw_unmet})
 
 
@@ -1035,15 +1042,61 @@ func _warm_rig_shaders(parent: Node3D, at: Vector3) -> void:
 		mi.position = at
 
 
+# --- Death ---------------------------------------------------------------------
+
+## A short circuit in the wreck: a crack of light, a spray of sparks that fall and a wisp of smoke. args: dir, power (0 to 1).
+func _draw_short(parent: Node3D, args: Dictionary) -> Node:
+	var at: Vector3 = args.position
+	var dir := (args.get("dir", Vector3.UP) as Vector3).normalized()
+	var color: Color = args.color
+	var size := float(args.size)
+	var power := float(args.get("power", 1.0))
+	var motes := FxMotes.of(parent)
+	motes.star(at + dir * 0.04, Color(color, 0.9), (0.18 + 0.4 * power) * size * Access.flash(), 0.05)
+	if power > 0.35:
+		motes.lamp(at + dir * 0.15, color, 2.4 * power * Access.flash(), 3.0, 0.1)
+	for i in FxMotes.some(5.0 + 17.0 * power, at):
+		var way := (dir + _jitter(0.75)).normalized()
+		# Most are hot metal that falls to the ground, the rest snap off white-blue.
+		var hot := randf() < 0.6
+		motes.spark(at, way * randf_range(1.0, 2.6 + 2.6 * power), EMBER if hot else color,
+			randf_range(0.4, 0.85) if hot else randf_range(0.12, 0.3), 0.014, 0.03, 9.0, 1.4, randf() * 0.07)
+	if randf() < 0.3 + 0.5 * power:
+		motes.puff(at, dir * 0.35 + Vector3.UP * 0.4, SMOKE, randf_range(0.8, 1.4), 0.06 * size, (0.35 + 0.35 * power) * size, 2.0, 0.6)
+	return motes
+
+
+## The hull comes down on its belly: dust pressed out from under it all round and sparks where metal meets stone.
+## args: up.
+func _draw_collapse(parent: Node3D, args: Dictionary) -> Node:
+	var at: Vector3 = args.position
+	var up: Vector3 = args.get("up", Vector3.UP)
+	var size := float(args.size)
+	var motes := FxMotes.of(parent)
+	for i in FxMotes.some(14.0, at):
+		var way := _round(up, TAU * (i + randf()) / 14.0)
+		motes.puff(at + (way * 0.55 + up * 0.08) * size, way * randf_range(1.2, 2.2) * size + up * 0.25, args.color,
+			randf_range(0.7, 1.2), 0.14 * size, randf_range(0.5, 0.85) * size, 3.2, 0.12)
+	for i in FxMotes.some(16.0, at):
+		var way := _round(up, randf() * TAU)
+		motes.spark(at + (way * 0.6 + up * 0.05) * size, way * randf_range(1.2, 3.4) + up * randf_range(0.4, 1.8),
+			EMBER if randf() < 0.75 else COLD, randf_range(0.25, 0.6), 0.013, 0.028, 11.0, 1.8)
+	return motes
+
+
 # --- What the machine shows by itself ------------------------------------------
 
-## A child of the rig: take-offs and landings, the smear of a leap, the vents of overdrive and the smoke of hot barrels.
+## A child of the rig: take-offs and landings, the smear of a leap, the vents of overdrive, the smoke of hot barrels and
+## the short circuits of a dead one.
 ## Nothing for a rig no player stands in (the menu's).
 class Gear extends Node:
 	const VENT_EVERY := 0.09
 	const SMOKE_EVERY := 0.11
 	## Seconds of a leap's smear (hex.gd LEAP_TIME).
 	const SMEAR_TIME := 0.45
+	## Seconds between two short circuits as it goes down, and while it lies there: least and most.
+	const SHORT_EVERY := Vector2(0.07, 0.24)
+	const LYING_EVERY := Vector2(1.4, 4.5)
 	var rig: WalkerRig
 	var _player: Player
 	var _vent := 0.0
@@ -1052,11 +1105,14 @@ class Gear extends Node:
 	var _leap := false  # this flight is a leap's
 	var _smear := 0.0
 	var _last: Array = []
+	var _dead := false
+	var _short := 0.0  # seconds until the next short circuit
 
 	func _ready() -> void:
 		rig.took_off.connect(_on_took_off)
 		rig.leapt.connect(_on_leapt)
 		rig.landed.connect(_on_landed)
+		rig.collapsed.connect(_on_collapsed)
 
 	## The player whose figure this is, once there is one; null in the menu and on a bot.
 	func _owner_now() -> Player:
@@ -1114,6 +1170,37 @@ class Gear extends Node:
 		_leap = false
 		_smear = 0.0
 
+	func _on_collapsed() -> void:
+		var p := _owner_now()
+		if p == null or not p.visual.is_visible_in_tree():
+			return
+		_show(p, "hex_collapse", {"position": rig.on_body(Vector3(0.0, 0.6, 0.0)), "up": rig.up(), "size": rig.size_scale()})
+		for i in 2:
+			_spark_out(p, 0.8)
+
+	## The wires of a dead one short out: hard at first, thick and fast as it sinks, then now and again as it lies.
+	func _break_down(p: Player, delta: float) -> void:
+		if not _dead:
+			_dead = true
+			_short = 0.12
+			for i in 3:
+				_spark_out(p, 1.0)
+			return
+		_short -= delta
+		if _short > 0.0:
+			return
+		var lies := rig.fallen() >= 1.0
+		var every := LYING_EVERY if lies else SHORT_EVERY
+		_short = randf_range(every.x, every.y)
+		_spark_out(p, randf_range(0.1, 0.35) if lies else randf_range(0.4, 0.95))
+
+	func _spark_out(p: Player, power: float) -> void:
+		var wire: Array = WIRES.pick_random()
+		var at := rig.on_body(wire[0])
+		rig.short_out(power)
+		_show(p, "hex_short", {"position": at, "dir": rig.on_body(wire[0] + wire[1]) - at, "power": power,
+			"size": rig.size_scale()})
+
 	func _process(delta: float) -> void:
 		var p := _owner_now()
 		if p == null:
@@ -1123,7 +1210,13 @@ class Gear extends Node:
 			_drag(p)
 		var over := Effects.index_of("overdrive")
 		rig.overdriven = p.alive and over >= 0 and p.effects.has(over)
-		if not p.alive or not p.visual.is_visible_in_tree():
+		if p.alive:
+			_dead = false
+		if not p.visual.is_visible_in_tree():
+			return
+		if not p.alive:
+			if not p.world.paused:
+				_break_down(p, delta * p.time_rate())
 			return
 		_vent -= delta
 		if rig.overdriven and _vent <= 0.0:

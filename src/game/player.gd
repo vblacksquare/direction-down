@@ -199,6 +199,10 @@ var _arriving := false
 var _arriving_for := 0.0
 ## A dead body keeps the way it faced when the player died.
 var _lying := false
+## Client: what there is to see of its death, null for nothing special. Looks only.
+var farewell: Farewell
+var _farewell_seen := false
+var _farewell_view := Transform3D.IDENTITY
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
@@ -589,9 +593,7 @@ func server_tick(delta: float) -> void:
 		var frame := _next_frame()
 		if alive:
 			_apply_frame(frame, delta)
-	if not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO
-			or TeammateHold.holding(motor)
-			or not (motor["ride"] as Array).is_empty()):  # a moving platform takes the body along
+	if _body_falls():
 		_fall(delta)
 	if alive:
 		var healed := float(stats["health_regen"]) * regen_from_effects() * own
@@ -601,6 +603,12 @@ func server_tick(delta: float) -> void:
 		else:
 			hp = minf(hp + healed, stats["max_health"])
 	_keep_past()
+
+
+func _body_falls() -> bool:
+	return not alive and not waiting and (not bool(motor["grounded"]) or SurfaceWalk.normal(motor) != Vector3.ZERO
+		or TeammateHold.holding(motor)
+		or not (motor["ride"] as Array).is_empty())  # a moving platform takes the body along
 
 
 ## A body killed in the air comes down, or nobody could reach it to revive it.
@@ -620,12 +628,14 @@ func holds_interact() -> bool:
 
 
 ## On the end screen input only moves the body: what was under way when the run ended plays out the way the
-## client predicts it, and nothing is used or touched.
+## client predicts it, and nothing is used or touched. The last to die may have died in the air: that body comes down.
 func end_screen_tick(delta: float) -> void:
 	for i in _steps_due():
 		var frame := _next_frame()
 		if alive:
 			_simulate(frame, delta)
+	if _body_falls():
+		_fall(delta)
 	_keep_past()
 
 
@@ -1402,7 +1412,15 @@ func _process(delta: float) -> void:
 				camera_rig.global_transform = world.evacuation_view.camera_from(camera_rig.global_transform, world.view_player())
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
+			var parting := farewell != null and not farewell.over()
+			if _farewell_seen and not parting:
+				camera.global_transform = _farewell_view
+				camera_rig.come_from(camera)
 			camera_rig.update(world.level.layout if world.level else null, real_delta)
+			_farewell_seen = parting
+			if parting:
+				_farewell_view = farewell.view(camera.global_transform, not Settings.values.menu_motion)
+				camera.global_transform = _farewell_view
 			# Over everything: a mod's or a cutscene's camera.
 			ViewControl.apply(self, world.view_player() if _spectating() else self, _view)
 			underwater.update(world.level, camera)

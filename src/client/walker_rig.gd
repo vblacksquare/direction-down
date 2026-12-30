@@ -21,6 +21,8 @@ signal took_off()
 signal leapt()
 ## The body meets a surface again. hard: 0 to 1.
 signal landed(hard: float)
+## Dead, its belly meets the ground.
+signal collapsed()
 
 # The gait: two sets of three legs in turn. How far the body goes in one round of all legs, metres, standing start and at
 # FULL_SPEED, and the share of the round a foot stays down.
@@ -77,9 +79,18 @@ const SWAP_TIME := 0.2
 const BACK_TO_FIRST := 1.6
 ## slam(): seconds the front legs are up before they come down.
 const SLAM_AT := 0.38
-## Seconds of folding up in death and of getting up again.
-const FOLD_TIME := 1.1
+## Seconds of sinking onto its belly in death and of getting up again.
+const FALL_TIME := 2.8
 const UNFOLD_TIME := 0.95
+## The legs give out one after another: [share of the fall at which one starts to give and at which it has given, how much
+## of the height goes with it]. The last ones go at once, and it drops the rest of the way.
+const GIVING_OUT: Array = [[0.0, 0.3, 0.17], [0.2, 0.52, 0.2], [0.44, 0.76, 0.23], [0.72, 1.0, 0.4]]
+## How far the hull comes down until its belly lies on the ground, as the model is built, metres.
+const BELLY := 0.57
+## How far a dead leg's foot slides out from under the load, metres: the least and the most, no two legs alike.
+const SPLAY := Vector2(0.24, 0.52)
+## How far such a foot tips over towards the body: it no longer stands on its toes.
+const LIMP := 1.5
 const NEVER := 1.0e9
 ## Barrel heat, 0 to 1, lost in a second.
 const COOLING := 0.22
@@ -125,6 +136,7 @@ class Leg:
 	var aimed := Vector3.ZERO  # the place it last stepped to, before the ground was felt there
 	var felt := false  # it found something right under its toes when it was put down
 	var before := 0.0  # the gait's phase the frame before
+	var slid := 0.0  # how much of its SPLAY it has slid out, dead
 	# In the air: the toes in the body's space, on a spring.
 	var loose := Vector3.ZERO
 	var loose_speed := Vector3.ZERO
@@ -196,7 +208,10 @@ var _phase := 0.0
 var _clock := 0.0
 var _scale := 1.0
 var _fold := 0.0  # 1: folded up, dead
-var _fold_speed := 0.0
+var _dying := 0.0  # 0 to 1 of the fall in death
+var _sprawled := false  # it went down dead: its legs lie about it, not folded under it
+var _spasm := 0.0  # what a short circuit does to its servos, 1 fading to 0
+var _spasm_way := 1.0
 var _light := 1.0
 var _slam := -1.0
 var _fidget := 3.0
@@ -472,7 +487,21 @@ func jolt(way: Vector3, power: float) -> void:
 func arrive() -> void:
 	_fold = 1.0
 	_light = 0.0
+	_sprawled = false
 	_placed = false
+
+
+## A short circuit somewhere in it: its servos jerk and its lights flare up. power: 0 to 1.
+func short_out(power: float) -> void:
+	_spasm = maxf(_spasm, power)
+	_spasm_way = 1.0 if randf() < 0.5 else -1.0
+	if not _sprawled or _dying < 1.0:
+		_lean_speed += (_heading.cross(_up) * randf_range(-1.0, 1.0) + _heading * randf_range(-0.6, 0.6)) * 1.1 * power
+
+
+## How far gone it is, 0 to 1: 1 is dead, lying on its belly.
+func fallen() -> float:
+	return _dying
 
 
 func _shove(power: float) -> void:
@@ -639,13 +668,23 @@ func _steer(delta: float, n: Vector3, leaping: bool) -> void:
 
 
 func _step_state(delta: float) -> void:
-	# Death: it goes down under its own weight; getting up it pushes itself over the mark and settles.
+	# Death: its legs give out one by one and it sinks onto its belly; getting up it pushes itself over the mark and settles.
+	_spasm = move_toward(_spasm, 0.0, delta * 5.0)
 	if alive:
-		_fold_speed = 0.0
+		if _dying > 0.0:
+			for leg in legs:
+				leg.slid = 0.0
+		_dying = 0.0
 		_fold = move_toward(_fold, rest, delta / UNFOLD_TIME)
-	else:
-		_fold_speed += delta * 2.4 / FOLD_TIME
-		_fold = minf(_fold + _fold_speed * delta / FOLD_TIME * 1.6, 1.0)
+		_sprawled = _sprawled and _fold > rest
+	elif _dying < 1.0:
+		_sprawled = true
+		if _grounded:  # in the air there is nothing to sink onto
+			_dying = minf(_dying + delta / FALL_TIME, 1.0)
+			_fold = maxf(_fold, _given(_dying))
+			if _dying >= 1.0:
+				_off_speed += _up * 0.5 * _scale  # it bounces a little
+				collapsed.emit()
 	if _slam >= 0.0:
 		var before := _slam
 		_slam += delta
@@ -673,6 +712,15 @@ func _step_state(delta: float) -> void:
 	_glance = _glance.lerp(_glance_goal, 1.0 - exp(-delta * 7.0))
 
 
+## How much of its height is lost at this share of the fall, 0 to 1.
+static func _given(share: float) -> float:
+	var out := 0.0
+	for leg: Array in GIVING_OUT.slice(0, -1):
+		out += smoothstep(leg[0], leg[1], share) * float(leg[2])
+	var last: Array = GIVING_OUT[-1]
+	return out + pow(clampf(inverse_lerp(last[0], last[1], share), 0.0, 1.0), 2.0) * float(last[2])
+
+
 ## One of the front feet knocks on the ground.
 func _tap() -> void:
 	var fronts := legs.filter(func(l: Leg) -> bool: return l.front > 0.0 and l.planted)
@@ -686,7 +734,7 @@ func _body_place(delta: float) -> Transform3D:
 	var s := _scale
 	var speed := _velocity.length()
 	var run := clampf(speed / (FULL_SPEED * s), 0.0, 1.0)
-	var rise := smoothstep(0.0, 1.0, 1.0 - _fold)
+	var rise := smoothstep(0.0, 1.0, 1.0 - _fold) if alive else 1.0 - _fold
 	var height := sin(_clock * 1.9) * 0.012 * (1.0 - run) - 0.05 * run
 	# Twice a round the weight goes from three legs to the other three: it sinks into them and is pushed up again.
 	if _grounded:
@@ -698,7 +746,9 @@ func _body_place(delta: float) -> Transform3D:
 	height -= 0.24 * braced
 	if alive and _fold > 0.0:  # up past the mark, then down to it
 		height += sin(rise * PI) * 0.16 * smoothstep(0.4, 1.0, rise)
-	height -= 0.6 * (1.0 - rise)
+	height -= (BELLY if _sprawled else 0.6) * (1.0 - rise)
+	if not alive and _dying > 0.0 and _dying < 0.75:  # the servos that are left strain under the weight
+		height += sin(_clock * 31.0) * 0.006
 	var goal := _up * height * s
 	if _grounded:
 		goal += _sway() * 0.6
@@ -718,7 +768,9 @@ func _body_place(delta: float) -> Transform3D:
 	if stunned:
 		lean += (_heading * sin(_clock * 5.0) + _heading.cross(_up) * cos(_clock * 4.1)) * 0.07
 	if not alive:
-		lean += _heading.cross(_up) * 0.24 * _fold + _heading * 0.1 * _fold
+		# Over to the leg that is giving out, now this side, now that; it comes to lie nearly level.
+		var side := sin(_dying * TAU * 1.25) * 0.2 * (1.0 - _dying) + 0.07 * _dying
+		lean += _heading.cross(_up) * side + _heading * (0.12 * sin(_dying * PI) + 0.03 * _dying)
 	lean -= _up * lean.dot(_up)
 	lean = lean.limit_length(0.6)
 	_lean_speed += ((lean - _lean) * LEAN_SPRING.x * LEAN_SPRING.x - _lean_speed * 2.0 * LEAN_SPRING.x * LEAN_SPRING.y) * delta
@@ -770,13 +822,19 @@ func _slope() -> Vector3:
 ## The toes' place in the body's space, as far in as the legs are folded.
 func _home(leg: Leg) -> Vector3:
 	var home := leg.home
-	# Each leg folds in its own time.
-	var fold := smoothstep(0.0, 1.0, clampf(_fold * 1.5 - leg.order * 0.5, 0.0, 1.0))
+	var fold := _folded(leg)
+	if _sprawled:
+		return home + leg.out * lerpf(SPLAY.x, SPLAY.y, leg.order) * fold
 	var tucked := leg.hip * Vector3(1.0, 0.0, 1.0) + leg.out * 0.12
 	home = home.lerp(tucked + Vector3.UP * 0.12, fold * 0.85)
 	if stunned:
 		home += leg.out * 0.14
 	return home
+
+
+## How far folded, or given out, this leg is: each in its own time.
+func _folded(leg: Leg) -> float:
+	return smoothstep(0.0, 1.0, clampf(_fold * 1.5 - leg.order * 0.5, 0.0, 1.0))
 
 
 func _walk(delta: float, place: Transform3D) -> void:
@@ -819,6 +877,8 @@ func _walk(delta: float, place: Transform3D) -> void:
 				var time := clampf((1.0 - duty) / maxf(rate, 0.01), SWING_LEAST * short, SWING_MOST)
 				_begin_step(leg, time if moving else 0.2, lerpf(LIFT_SLOW, LIFT_FAST, run) * (0.55 if weak and leg.order < 0.35 else 1.0))
 				swinging += 1
+			elif not alive:
+				_slide(leg, stands)
 		leg.before = p
 		if leg.planted:
 			continue
@@ -842,6 +902,21 @@ func _walk(delta: float, place: Transform3D) -> void:
 		_swing(leg, place.basis * leg.out)
 		if leg.swing >= 1.0:
 			_set_down(leg, run)
+
+
+## The foot of a leg that gives out slides from under the load, over the ground.
+func _slide(leg: Leg, stands: Transform3D) -> void:
+	var gone := _folded(leg)
+	var by := stands.basis * leg.out * lerpf(SPLAY.x, SPLAY.y, leg.order) * (gone - leg.slid) * _scale
+	if by.length_squared() < 0.0000000001:
+		return
+	leg.slid = gone
+	leg.aimed += by
+	var ground := _feel(stands, leg, leg.at + by)
+	# Not up a wall or over an edge: there it stays where it is.
+	if ground.held and (ground.normal as Vector3).dot(leg.normal) > STEEP and leg.at.distance_to(ground.position) < 0.05 * _scale:
+		leg.at = ground.position
+		leg.normal = ground.normal
 
 
 func _neighbour_steps(leg: Leg) -> bool:
@@ -923,6 +998,7 @@ func _set_down(leg: Leg, run: float) -> void:
 	leg.normal = leg.to_normal
 	leg.peel = Vector3.ZERO
 	leg.felt = _touches(leg)
+	leg.slid = _folded(leg) if _sprawled else 0.0
 	if not leg.held:
 		return
 	var strength := lerpf(0.35, 1.0, run)
@@ -1038,7 +1114,8 @@ func _bend(leg: Leg, place: Transform3D) -> void:
 		toes = hip + (toes - hip).normalized() * full
 	# The foot stands on the ground, tipped towards the hip; the farther it has to reach, the more.
 	var home := (hip - toes).normalized()
-	var stands := (leg.normal * 0.85 + up * 0.35 + home * 0.3 + leg.peel
+	var limp := out * LIMP * _folded(leg) if _sprawled else Vector3.ZERO
+	var stands := (leg.normal * 0.85 + up * 0.35 + home * 0.3 + leg.peel - limp
 		+ (up + out * 0.5) * leg.upright * 2.5).normalized()
 	# Tipped no more than it takes to bring the ankle within reach, and no less: by steps the knee would jump each time
 	# the breathing of the body takes a stretched leg across one.
@@ -1101,7 +1178,8 @@ func _turn_turret(delta: float) -> void:
 		turn += sin(_clock * 7.0) * 0.2
 		tilt = -0.25
 	if not alive:
-		turn = _turn
+		turn = _turn + _spasm * 0.35 * _spasm_way
+		tilt += _spasm * 0.3
 	var steps := _spring_steps(delta)
 	var dt := delta / steps
 	for i in steps:
@@ -1218,16 +1296,17 @@ static func _overshoot(k: float) -> float:
 	return 1.0 + (c + 1.0) * pow(k - 1.0, 3.0) + c * pow(k - 1.0, 2.0)
 
 
-## Its lights: out in death with a last flicker, uneasy when it is badly hurt.
+## Its lights: they gutter out as it goes down dead and flare up with every short circuit; uneasy when it is badly hurt.
 func _shine(delta: float) -> void:
-	var goal := 1.0 if alive else 0.0
-	_light = move_toward(_light, goal, delta / (0.7 if alive else 0.9))
+	_light = move_toward(_light, 1.0 if alive else 0.0, delta / (0.7 if alive else FALL_TIME))
 	var light := _light
 	if not alive and _light > 0.0 or stunned:
 		light *= 0.35 + 0.65 * absf(sin(_clock * 31.0) * sin(_clock * 13.0))
 	elif weak:
 		light *= 0.55 + 0.45 * absf(sin(_clock * 4.0))
 	light += clampf(_kick, 0.0, 0.3) * 1.5 + (_spin / 34.0) * 0.5
+	if not alive:
+		light += _spasm * 0.8
 	var drive := 1.0 if overdriven and alive else 0.0
 	if drive > 0.0 or _drive > 0.0:
 		_drive = move_toward(_drive, drive, delta * (4.0 if drive > 0.0 else 1.4))

@@ -4,6 +4,8 @@ class_name Models
 ## so mods and rarities can recolour the same model.
 
 const PLAYER := "res://mods/core/models/player.glb"
+## What the hero wears is gone once he has been taken apart so far (set_formed).
+const WORN_GOES := 0.3
 ## The hero's surfaces that are ghostly, or turn ghostly at the neck: the skin.
 const GHOSTLY: Array[String] = ["ghost_arm", "ghost", "ghost_hand", "face_liquid", "skin"]
 ## Collision spheres keeping the swinging hair off the head, neck and shoulders: bone -> radius.
@@ -688,17 +690,21 @@ static func set_neon(hero: Node, left: float) -> void:
 				mat.set_shader_parameter("emission_energy", float(mat.get_meta("energy")) * clampf(left, 0.0, 1.0))
 
 
-## How much of the hero is there, 0 to 1, as he comes into being out of gas (hero_forming.gdshaderinc). What he wears
-## shows once he is whole.
-static func set_formed(hero: Node, formed: float) -> void:
-	var whole := formed >= 1.0
+## How much of the hero is there, 0 to 1, as he comes into being out of gas (hero_forming.gdshaderinc), and how far he has
+## been taken apart in the air since, 0 to 1. What he wears shows once he is whole, and goes with the body under it; the
+## ghost hand that outlives him (PlayerAnimator) is not his to hide.
+static func set_formed(hero: Node, formed: float, undone: float = 0.0) -> void:
+	var whole := formed >= 1.0 and undone <= 0.0
 	for mi in _drawn_under(hero):
+		if mi.get_parent().get_parent() is GhostHand:
+			continue
 		if mi.skin and mi.mesh.has_meta("hero"):
 			mi.set_instance_shader_parameter("formed", clampf(formed, 0.0, 1.0))
+			mi.set_instance_shader_parameter("undone", clampf(undone, 0.0, 1.0))
 			if whole == mi.has_meta("forming"):
 				_swap_forming(mi, not whole)
 		elif mi.skin or mi.get_parent() is BoneAttachment3D or mi.has_meta("worn"):
-			mi.visible = whole
+			mi.visible = formed >= 1.0 and undone < WORN_GOES
 
 
 ## The surfaces in the plain cel shading take the shader that can be half there, or get back what they had.
@@ -802,6 +808,11 @@ static func _bind_of(mi: MeshInstance3D, bone_name: String) -> int:
 		if bone == bone_name:
 			return i
 	return -1
+
+
+## Whether the hero's polearm is hidden (hide_polearm): something else is drawn in its place.
+static func polearm_hidden(hero: Node) -> bool:
+	return _drawn_under(hero).any(func(mi: MeshInstance3D) -> bool: return mi.has_meta("whole"))
 
 
 ## Hides or shows again what of the hero's skinned model hangs on the "polearm" bone, for a weapon drawn in its place.

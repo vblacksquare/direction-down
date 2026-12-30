@@ -14,6 +14,8 @@ const TORN := Vector2(0.1, 0.95)
 ## Spread all the way (curl -1), a finger this far beside the middle one (metres) turns away from it by so much.
 const FAN := 1.6
 const FAN_WIDTH := 0.04
+## How far from pointing at its owner the forearm of a hand left on a polearm is turned (pass_over), radians.
+const ASIDE := -1.3
 
 static var _made: Dictionary = {}  # what prepare() took from the model; empty without one
 
@@ -259,7 +261,30 @@ func hang(at: Vector3, turn: float, scale_by: float) -> void:
 func hold(pole: Transform3D, along: float) -> void:
 	if _sk == null:
 		return
-	var shaft: Transform3D = _made.shaft
-	global_transform = pole.orthonormalized().translated_local(Vector3(0.0, along, 0.0)) \
-			* Transform3D(Basis().scaled(Vector3.ONE * SIZE), Vector3.ZERO) * shaft.affine_inverse()
+	global_transform = _holding(pole, along)
+	_turn_to_viewer()
+
+
+func _holding(pole: Transform3D, along: float, size: float = SIZE) -> Transform3D:
+	return pole.orthonormalized().translated_local(Vector3(0.0, along, 0.0)) \
+			* Transform3D(Basis().scaled(Vector3.ONE * size), Vector3.ZERO) * (_made.shaft as Transform3D).affine_inverse()
+
+
+## On its way from the hero's own right hand, which is at `hand` (the bone, global), to a polearm it takes hold of
+## (hold()): share 0 to 1. There it is `size` times the hero's own, and its torn forearm sticks out to the side for
+## whoever looks from `owner`, a point in the world.
+func pass_over(hand: Transform3D, pole: Transform3D, along: float, size: float, owner: Vector3, share: float) -> void:
+	if _sk == null:
+		return
+	var rests: Array[Transform3D] = _made.rests
+	var arm := (_made.shaft as Transform3D).basis.inverse() * (rests[0].origin - rests[1].origin)
+	var way := pole.orthonormalized().affine_inverse() * owner
+	var turned := pole.orthonormalized().rotated_local(Vector3.UP, atan2(way.x, way.z) - atan2(arm.x, arm.z) + ASIDE)
+	var from := hand * rests[1].affine_inverse()
+	var to := _holding(turned, along, size)
+	var at := from.interpolate_with(to, share)
+	# The model's origin is at the hero's feet: it is the palm that goes straight there, not that.
+	var palm: Vector3 = _made.shaft.origin
+	at.origin += (from * palm).lerp(to * palm, share) - at * palm
+	global_transform = at
 	_turn_to_viewer()

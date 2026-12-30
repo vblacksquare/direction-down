@@ -4,6 +4,7 @@ extends RefCounted
 
 const Me := preload("toll_fx.gd")
 const TollGrave := preload("toll_grave.gd")
+const TollBloom := preload("toll_bloom.gd")
 
 const STEEL := Color(0.80, 0.84, 0.80)
 const SOUL := Color(0.72, 0.86, 0.80)
@@ -137,6 +138,7 @@ static func register(api: ModApi) -> void:
 	api.vfx({"id": "toll_knell", "play": _knell, "warmup": false})
 	api.vfx({"id": "toll_chain", "play": _chain})
 	api.vfx({"id": "toll_shroud", "play": _shroud})
+	api.vfx({"id": "toll_bloom", "play": _bloom})
 	api.vfx({"id": "toll_loose", "play": _loose})
 	api.vfx({"id": "toll_won", "play": _won, "warmup": false})
 	TollGrave.register(api)
@@ -235,54 +237,55 @@ class Slash extends Node3D:
 			_trail.push(at.origin + way * Me.BLADE.x, point, _time)
 
 
-## The weight of the sword for so many seconds, a blow: its point ploughs the ground where it drags over it, and where it falls
-## into it the earth flies and the view of whoever is near shakes.
-static func drag(p: Player, wide: bool, seconds: float) -> void:
-	var parent := p.world.fx_root()
-	if parent == null or p.visual == null:
-		return
-	var old := parent.get_node_or_null("TollDrag%d" % p.peer_id)
-	if old:
-		old.name = "TollDragOver"
-		old.queue_free()
-	var node := Drag.new()
-	node.name = "TollDrag%d" % p.peer_id
-	node.player = p
-	node.wide = wide
-	node.left = seconds
-	node.blade = blade_of(p.visual)
-	parent.add_child(node)
+## How hard the blade falls into the ground the next time, 1 as it does by itself.
+static func strikes(p: Player, hard: float) -> void:
+	var drag := p.visual.find_child("TollDrag", true, false) as Drag if p.visual else null
+	if drag:
+		drag.hard = hard
 
 
+## The weight of the sword, for as long as he is there: its point ploughs the ground where it drags over it, and where it
+## falls into it the earth flies and the view of whoever is near shakes. At a run his feet come down hard, too.
 class Drag extends Node:
 	## This near the ground the point is in it, metres; it falls into it out of this height, no slower than that, m/s.
 	const NEAR := 0.22
 	const HIGH := 0.6
 	const FALLS := 5.0
-	## Metres between two clods it turns up.
-	const CLOD := 0.11
+	## Metres between two clods it turns up, and the most it can go in a frame: further he was put elsewhere.
+	const CLOD := 0.13
+	const LEAPS := 3.0
 	const EARTH := Color(0.17, 0.145, 0.11, 0.0)  # alpha: how hot it leaves
 	const DUST := Color(0.44, 0.41, 0.36, 0.26)
+	## From this speed on his steps are heard, m/s; an ankle is up above the first height and down below the second, metres.
+	const RUNS := 4.0
+	const ANKLE := Vector2(0.27, 0.19)
 
 	var player: Player
 	var blade: BoneAttachment3D
-	var wide := false
-	var left := 1.0
+	var hard := 1.0
 	var _point := Vector3.INF
 	var _high := false
 	var _gone := 0.0
+	var _feet: Array[BoneAttachment3D] = []
+	var _up: Array[bool] = [false, false]
 
 	func _process(delta: float) -> void:
-		left -= delta
-		if left <= 0.0 or not is_instance_valid(player) or not is_instance_valid(blade) or not player.alive:
-			queue_free()
+		if delta <= 0.0 or not is_instance_valid(player) or player.world == null or player.world.fx_root() == null:
 			return
-		if delta <= 0.0:
-			return
+		if not is_instance_valid(blade):
+			if player.visual == null:
+				return
+			blade = Me.blade_of(player.visual)
+			_feet = [Me._held(player.visual, "foot.R", "TollFootR"), Me._held(player.visual, "foot.L", "TollFootL")]
+			if blade == null:
+				return
+		var there := player.visual.is_visible_in_tree() and not player.effects.has(Effects.index_of("toll_ghost"))
+		if there and player.alive and bool(player.motor["grounded"]) and Vector2(player.velocity.x, player.velocity.z).length() > RUNS:
+			_walks()
 		var point := blade.global_transform * Vector3(0.0, Me.BLADE.y, 0.0)
 		var was := _point
 		_point = point
-		if was == Vector3.INF or not bool(player.motor["grounded"]):
+		if not there or was == Vector3.INF or was.distance_to(point) > LEAPS or not bool(player.motor["grounded"]):
 			return
 		var level := player.world.level
 		var ground := maxf(level.height_at(point.x, point.z), player.position.y - 0.4) if level else player.position.y
@@ -302,16 +305,33 @@ class Drag extends Node:
 			return
 		_gone = 0.0
 		var way := (point - was).normalized()
-		var motes := FxMotes.of(get_parent())
+		var motes := FxMotes.of(player.world.fx_root())
 		for i in FxMotes.some(1.0, at):
 			motes.puff(at + Vector3.UP * 0.05, way * 0.6 + Vector3.UP * 0.3, DUST, randf_range(0.4, 0.7), 0.08, 0.45, 3.0, 0.2)
 		for i in FxMotes.some(1.6, at):
 			motes.bit(at, way * randf_range(0.5, 2.0) + Vector3(randf_range(-0.8, 0.8), randf_range(0.8, 2.2), randf_range(-0.8, 0.8)), EARTH,
 				Vector3.ONE * randf_range(0.02, 0.045), 0.6, ground + 0.01)
 
+	## The dust and the sound of the foot that has just come down.
+	func _walks() -> void:
+		for i in 2:
+			if _feet[i] == null:
+				continue
+			var at := _feet[i].global_position
+			var above := at.y - player.visual.global_position.y
+			if above > ANKLE.x:
+				_up[i] = true
+			elif above < ANKLE.y and _up[i]:
+				_up[i] = false
+				at.y -= above
+				Sfx.play_at("toll_step", at, 0.0 if i == 0 else -2.5)
+				var motes := FxMotes.of(player.world.fx_root())
+				for n in FxMotes.some(3.0, at):
+					var a := Vector2.from_angle(randf() * TAU)
+					motes.puff(at + Vector3.UP * 0.04, Vector3(a.x, 0.35, a.y) * randf_range(0.5, 1.3), DUST, randf_range(0.35, 0.6), 0.10, 0.5, 4.0, 0.2)
+
 	func _thump(at: Vector3) -> void:
-		var hard := 1.4 if wide else 1.0
-		var motes := FxMotes.of(get_parent())
+		var motes := FxMotes.of(player.world.fx_root())
 		for i in FxMotes.some(10.0 * hard, at):
 			var a := Vector2.from_angle(randf() * TAU)
 			var out := Vector3(a.x, 0.0, a.y)
@@ -319,8 +339,8 @@ class Drag extends Node:
 		for i in FxMotes.some(14.0 * hard, at):
 			var a := Vector2.from_angle(randf() * TAU) * randf_range(0.4, 2.2)
 			motes.bit(at, Vector3(a.x, randf_range(2.5, 6.0) * hard, a.y), EARTH, Vector3(randf_range(0.02, 0.06), randf_range(0.015, 0.03), randf_range(0.02, 0.05)), 1.1, at.y + 0.01)
-		CombatFeel.quake(player.world, at, 0.6 if wide else 0.45, 9.0)
-		Sfx.play_at("toll_thump", at, 3.0 if wide else 0.0)
+		CombatFeel.quake(player.world, at, 0.45 + 0.375 * (hard - 1.0), 9.0)
+		Sfx.play_at("toll_thump", at, 7.5 * (hard - 1.0))
 
 
 ## Where a blow lands: his foot stamps the dust up, earth and sparks fly the way the blade goes. way: 1 to his right, -1 to his
@@ -634,7 +654,22 @@ static func _shroud(parent: Node3D, args: Dictionary) -> Node:
 	var node := Shroud.new()
 	node.player = args.get("player")
 	parent.add_child(node)
+	var drag := Drag.new()
+	drag.name = "TollDrag"
+	drag.player = node.player
+	node.add_child(drag)
+	var bloom: Node3D = TollBloom.new()
+	bloom.name = "TollBloom"
+	bloom.player = node.player
+	parent.add_child(bloom)
 	return node
+
+
+## Only for the warm-up: his death is drawn by the node above.
+static func _bloom(parent: Node3D, _args: Dictionary) -> Node:
+	var shown := TollBloom.shown()
+	parent.add_child(shown)
+	return shown
 
 
 class Shroud extends Node3D:
@@ -673,6 +708,12 @@ class Shroud extends Node3D:
 		if not _tinted:
 			_tinted = true
 			player.tint_ward(Me.SOUL.lerp(Me.WARD, 0.6))
+		if not player.alive:  # the body itself falls to dust now (toll_bloom.gd)
+			if _thin > 0.0:
+				_thin = 0.0
+				_take_off()
+			player.warded = false
+			return
 		var ghost: bool = player.alive and player.effects.has(Effects.index_of("toll_ghost"))
 		if ghost and player.is_local:  # the server's word on a jump comes a moment later
 			ghost = float(player.motor.get("toll_air", 0.0)) <= Me.AIR_GRACE

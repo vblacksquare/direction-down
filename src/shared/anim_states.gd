@@ -47,6 +47,9 @@ const FALLBACKS := {
 	"stagger": [],  # hit hard: it reels
 	"roar": [],
 	"death": [],
+	# Dead in the air, until the ground, and from the blow of the ground on (players; only a model with both has them).
+	"death_fall": ["death"],
+	"death_land": ["death"],
 	"revive": [],
 	"appear": [],
 }

@@ -211,10 +211,42 @@ func _check_look() -> void:
 	var muzzle := p.muzzle(Vector3.ZERO)
 	_check("shots leave the turret (%s)" % (muzzle - p.position), muzzle.distance_to(p.position + Vector3.UP * 1.4) < 1.3, true)
 	p.play_hurt(30.0)
-	p.alive = false
-	for i in 90:
+	_check_death(p)
+
+
+## Dead it does not drop: it sinks slowly, short circuits jerking it, until its belly is on the ground; revived it gets up.
+func _check_death(p: Player) -> void:
+	for i in roundi(1.0 / DT):
 		_draw(p)
-	_check("dead it is folded up and dark", [p.rig._fold, p.rig._light], [1.0, 0.0])
+	var down := [0]
+	p.rig.collapsed.connect(func() -> void: down[0] += 1)
+	var stood := _belly(p)
+	p.alive = false
+	p.motor["grounded"] = true
+	var most := 0.0
+	var last := stood
+	for i in roundi(WalkerRig.FALL_TIME * 0.5 / DT):
+		_draw(p)
+		p.rig.short_out(0.5 if i % 20 == 0 else 0.0)
+		most = maxf(most, last - _belly(p))
+		last = _belly(p)
+	_check("half way through its fall it is still up (m: %.2f of %.2f)" % [last, stood], last > stood * 0.35 and last < stood * 0.9, true)
+	_check("... and has gone down without a drop (most in a frame, m: %.3f)" % most, most < 0.02, true)
+	_check("... and has not come to lie", down[0], 0)
+	for i in roundi((WalkerRig.FALL_TIME * 0.5 + 1.0) / DT):
+		_draw(p)
+	_check("dead it lies dark", [p.rig.fallen(), p.rig._light], [1.0, 0.0])
+	_check("... on its belly (m over the ground: %.3f)" % _belly(p), absf(_belly(p)) < 0.06, true)
+	_check("... and has come down once", down[0], 1)
+	p.alive = true
+	for i in roundi(2.0 / DT):
+		_draw(p)
+	_check("revived it stands again (m: %.2f)" % _belly(p), absf(_belly(p) - stood) < 0.05, true)
+
+
+## How high the middle of its belly is over the ground it stands on.
+func _belly(p: Player) -> float:
+	return p.rig.on_body(Vector3(0.0, 0.6, 0.0)).y - p.position.y
 
 
 ## On the pedestal of the menu it stands on its feet and shows off every turret.

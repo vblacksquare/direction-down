@@ -2872,7 +2872,8 @@ api.animation({"id": "witch_cast", "clip": "cast", "upper": true, "flare": 1.0})
 | `hand` | Where the flare of a spell is hottest, rest pose; the right hand if there is a bone `hand.R` |
 | `half_band`, `rim_strength`, `rim_light` | The light itself: the half-lit band (0.45), the rim in the surface's colour (0.6) and in the light's (0) |
 
-`flare` of an animation, 0 to 1, is how far all that light blazes up while it plays. In death the light goes out by itself.
+`flare` of an animation, 0 to 1, is how far all that light blazes up while it plays. In death the light goes out by itself, for as long as
+the `death` clip plays: the limbs first, `glow_from` last.
 `Models.set_flare(player.visual, flare, left)` sets it from code. A surface drawn this way is one-sided.
 
 `"aura": "my_effect"` (an id of `api.vfx`, since API 1.20) is an effect that stays with the character's figure in a match: its
@@ -2938,7 +2939,8 @@ their colour, and the ones named `body` and `neon` take the game's.
 - *Any figure* with an `AnimationPlayer` plays its clips by name: `idle` (without it nothing moves), `walk`, `run`,
   `jump`, `air_jump`, `fall`, `land`, `crouch`, `crouch_walk`, `dash`, `slide`, `attack`, `attack_heavy`, `draw` (taking the next thing to throw), `hurt`,
   `death`, `revive`, `appear` (entering the world), `stunned`, and `weak_idle`, `weak_walk`, `weak_run` under a quarter of the health. A
-  missing one is played by the nearest it has (`src/shared/anim_states.gd`). `walk` is made for 1 m/s, `run` for 5,
+  missing one is played by the nearest it has (`src/shared/anim_states.gd`). With both `death_fall` (looped) and `death_land`, whoever dies in the
+  air plays the first until the ground and the second from there, instead of `death`. `walk` is made for 1 m/s, `run` for 5,
   `crouch_walk` for 2.5. `play_swing` plays `attack`, and the blow still lands when the server deals it.
 - A body with the `flight` stat flies by itself. A mod that makes players fly in its own way sets `player.stance = "fly"` on
   the clients (`""` to stop): in the air the model then plays `takeoff`, `fly_up`, `fly_down`, `hover` and `fly` instead of jumping and falling. It changes the looks only.
@@ -3270,6 +3272,7 @@ recolours, resizes or redraws it:
 | `hex_push_off`, `hex_landing`, `hex_smear` | The leap: the claws push off, bite in, and the light dragged in the air | `footholds, up`; `footholds, up, hard`; `lines` |
 | `hex_overrun`, `hex_overrun_burst` | The ultimate's blow on the ground; the bodies it throws | `radius, up, dir, claws`; `radius` |
 | `hex_vent` | Steam from a vent, smoke off hot barrels | `dir` |
+| `hex_short`, `hex_collapse` | Its death: a short circuit in the hull, and the belly coming down on the ground | `dir, power`; `up` |
 
 The blows that show an area (`radius`) are drawn as wide as the area: keep it so in a redraw.
 
@@ -5738,8 +5741,8 @@ No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen
 
 Since API 1.22. Between the end of a run and its table of results each player sees a short ending: a few lines over a
 picture, skipped by any key or button, for that player only. The game has two: `home` (a won journey: the party aboard
-the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall while the
-enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
+the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall, after a few
+seconds beside those whose death is worth a look, while the enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
 who joins after the end gets the results at once.
 
 An ending is data, like the intro. A client or both-side mod adds one, or replaces the game's by giving its id:
