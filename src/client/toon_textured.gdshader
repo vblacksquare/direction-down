@@ -28,7 +28,11 @@ uniform float embers_top = 0.62;  // rest height up to which it is charred, metr
 uniform vec3 hand = vec3(0.0, -1000.0, 0.0);  // the hand that casts, rest pose: the flare is hottest there
 
 instance uniform float flare : hint_range(0.0, 1.0) = 0.0;  // Models.set_flare
-instance uniform float glow_left : hint_range(0.0, 1.0) = 1.0;
+instance uniform float glow_left : hint_range(0.0, 1.0) = 1.0;  // less than 1: it goes out, from the limbs to glow_from
+
+// How far from glow_from the light goes out first, metres, and how wide the edge of the dark is, as a part of glow_left.
+const float GOES_FROM = 1.3;
+const float GOES_EDGE = 0.8;
 
 // Brighter than this the glow would only be a white blot under the bloom.
 const float GLOW_MOST = 3.0;
@@ -79,6 +83,9 @@ void fragment() {
 	vec3 picture = texture(albedo_texture, UV).rgb * albedo.rgb;
 	vec3 c = mix(picture, tone.rgb, tone.a) * brightness * mix(1.0, orm.r, occlusion);
 	float lit = dot(texture(glow_texture, UV).rgb, vec3(0.6, 0.3, 0.1));
+	// Dying embers: the light cools as it goes, the limbs first, the breast last.
+	float left = smoothstep(0.0, GOES_EDGE, glow_left * (1.0 + GOES_EDGE) - min(distance(rest, glow_from) / GOES_FROM, 1.0));
+	lit *= left;
 	vec3 light = vec3(0.0);
 	if (embers > 0.0) {
 		float low = 1.0 - smoothstep(embers_top * 0.32, embers_top, rest.y);
@@ -88,7 +95,7 @@ void fragment() {
 				+ smoothstep(0.66, 0.71, fire) * glow_high.rgb * 0.8;
 		// What is painted in warm colours there, runes woven into the hem, lights up in a flare.
 		float woven = smoothstep(0.02, 0.06, picture.r - picture.b) * low;
-		light = light * embers + woven * (0.04 + 1.6 * flare) * glow_mid.rgb;
+		light = light * embers + woven * left * (0.04 + 1.6 * flare) * glow_mid.rgb;
 		c *= 1.0 - 0.6 * low * smoothstep(0.5, 0.55, tongues) * (1.0 - woven);
 	} else if (glow > 0.0) {
 		float away = distance(rest, glow_from) * 0.62 - TIME * 0.8;
@@ -113,7 +120,7 @@ void fragment() {
 		light += glow_mid.rgb * (1.0 - smoothstep(-0.46, -0.42, reflect(-VIEW, n).y)) * metal * 0.015;
 	}
 	ALBEDO = c;
-	EMISSION = light * glow_left;
+	EMISSION = light * left;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
