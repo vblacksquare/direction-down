@@ -22,11 +22,13 @@ const WALK_SPEED := 1.0
 const RUN_SPEED := 5.0
 ## The same for the crouched walk (hero_anim.CROUCH_WALK_SPEED).
 const CROUCH_WALK_SPEED := 2.5
-## Seconds the light on the body takes to flare up for a spell, to die down after it, and to go out in death
-## (CharacterDef.surfaces).
+## Seconds the light on the body takes to flare up for a spell, to die down after it, and to come back with the life
+## (CharacterDef.surfaces). In death it goes out for as long as the death clip plays, and no quicker than it comes back.
 const FLARE_UP := 0.1
 const FLARE_DOWN := 0.45
 const GLOW_OUT := 1.6
+## As much of it is left at the least while a dead body still falls: the rest goes out on the ground.
+const FALL_GLOW := 0.7
 ## Below this the hero stands; above RUN_FROM it runs.
 const MOVE_FROM := 0.3
 const RUN_FROM := 2.0
@@ -68,6 +70,9 @@ const FADES := {
 ## Into these clips the body changes quickly: the clip itself is the blow, the leap.
 const SNAP := {"dash": 0.07, "attack_heavy": 0.08, "jump": 0.15, "slide_in": 0.08, "air_jump": 0.06, "takeoff": 0.1,
 	"stunned": 0.12, "death": 0.1, "death_2": 0.08}
+## Seconds a body falling dead (death_fall) takes from its last pose alive, and from there into the blow of the ground.
+const FALL_BLEND := 0.25
+const FALL_ENDS := 0.12
 ## The ghost leg blazes in these clips, in the clip's own time: the push begins, then the leg lets go.
 const SURGES := {"dash": Vector2(0.09, 0.3), "air_jump": Vector2(0.03, 0.18), "takeoff": Vector2(0.06, 0.24)}
 ## The last breath of the death clips, in the clip's own time: what is ghostly in him leaves as a gas from the first
@@ -95,7 +100,7 @@ const BLADE_TIP := Vector3(0.087, 1.537, 0.002)
 const SWINGS := ["swing_a", "swing_b", "swing_c"]
 const TOSSES := ["toss_a", "toss_b"]
 const LOOPING := ["idle", "walk", "run", "fall", "slide", "slide_left", "slide_right", "crouch", "crouch_walk", "fly_up",
-	"fly_down", "hover", "fly", "weak_idle", "weak_walk", "weak_run", "stunned"]
+	"fly_down", "hover", "fly", "weak_idle", "weak_walk", "weak_run", "stunned", "death_fall"]
 ## What a clip was made to cover on the ground, m/s, so its pace can follow the real speed.
 const PACE := {"walk": WALK_SPEED, "run": RUN_SPEED, "crouch_walk": CROUCH_WALK_SPEED,
 	"weak_walk": WALK_SPEED, "weak_run": RUN_SPEED}
@@ -154,6 +159,7 @@ var _dwell := 0.0  # how long the movement has asked for another clip
 var _raw_speed := 0.0  # the ground speed this frame, unsmoothed
 var _surge := 0.0  # how much the ghost leg blazes, 0 to 1
 var _dead := false
+var _falling_dead := false  # not on the ground yet (death_fall)
 var _breathed := false  # the last breath has left him
 var _blaze := 0.0  # how far the ghostly parts have flared up for it, 0 to 1
 var _spirit := 1.0  # how much of them is left, 0 to 1
@@ -519,7 +525,8 @@ func hurt(strength: float = 1.0) -> void:
 	player.seek(0.0, true)
 
 
-## The hero dies: one of the death clips plays and holds its last pose (idle without one) until revive().
+## The hero dies: one of the death clips plays and holds its last pose (idle without one) until revive(). In the air a
+## model with the clips for it (death_fall, death_land) falls first and does the rest on the ground (_fall_dead).
 func die() -> void:
 	if _dead:
 		return
@@ -542,7 +549,22 @@ func die() -> void:
 	if _over:
 		_over.stop()
 	player.speed_scale = 1.0
-	_play(_own.get("death", AnimStates.pick("death", player.get_animation_list())))
+	var clips := player.get_animation_list()
+	_falling_dead = not _was_grounded and not _own.has("death") and AnimStates.has_own("death_fall", clips) \
+		and AnimStates.has_own("death_land", clips)
+	if _falling_dead:
+		player.play(_clip("death_fall"), FALL_BLEND)
+		return
+	_play(_own.get("death", AnimStates.pick("death", clips)))
+	player.seek(0.0, true)
+
+
+## Dead in the air: the ground ends the fall.
+func _fall_dead(grounded: bool) -> void:
+	if not _falling_dead or not grounded:
+		return
+	_falling_dead = false
+	player.play(_clip("death_land"), FALL_ENDS)
 	player.seek(0.0, true)
 
 
@@ -551,6 +573,7 @@ func revive() -> void:
 	if not _dead:
 		return
 	_dead = false
+	_falling_dead = false
 	_blaze = 0.0
 	_set_spirit(1.0)
 	_last_pos = Vector3.INF  # he may be somewhere else now
@@ -758,6 +781,7 @@ func update(delta: float, pos: Vector3, forward: Vector3, grounded: bool, burst:
 	_advance_forming(delta)
 	_drag(delta, burst == "slide" and not _dead, pos, forward)
 	if _dead:
+		_fall_dead(grounded)
 		_breathe_last()
 		return
 	_stun(stance == "stunned")
@@ -1023,7 +1047,10 @@ func _burn(delta: float) -> void:
 	if _dead:
 		goal = 0.0
 	var flare := move_toward(_flare, goal, delta / (FLARE_UP if goal > _flare else FLARE_DOWN))
-	var left := move_toward(_glow_left, 0.0 if _dead else 1.0, delta / GLOW_OUT)
+	var left := move_toward(_glow_left, 1.0, delta / GLOW_OUT)
+	if _dead:
+		var least := minf(FALL_GLOW, _glow_left) if _falling_dead else 0.0
+		left = move_toward(_glow_left, least, delta / maxf(player.current_animation_length if player.is_playing() else 0.0, GLOW_OUT))
 	if flare == _flare and left == _glow_left:
 		return
 	_flare = flare
