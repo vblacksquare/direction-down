@@ -5,7 +5,7 @@ extends RefCounted
 const CardKit := preload("card_kit.gd")
 const Star := preload("star_tools.gd")
 const Ruda := preload("ruda.gd")
-const Trigger := ItemTriggers.Trigger
+const Trigger := ItemTriggers.Trigger  # gdlint: ignore=constant-name
 
 const FIRE := Ruda.FIRE
 const BLOOD := Ruda.BLOOD

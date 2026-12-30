@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name Hud
 extends CanvasLayer
 ## In-game HUD, built in code. All text goes through tr() keys.

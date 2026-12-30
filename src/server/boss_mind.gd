@@ -184,7 +184,7 @@ func _fit(def: EnemyAttackDef, big: float, dist: float, far: float, feet: Vector
 			return 1.0 if far > 14.0 else 0.75
 		"circle":
 			return 1.25 if def.at != "self" or far <= def.radius * big else 0.0
-	return 1.0
+	return 1.0  # gdlint: ignore=max-returns
 
 
 ## ... one who is up in the air, `rise` metres over the ground.

@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-file-lines, max-public-methods
 class_name Level
 extends Node3D
 ## The level of a run, built from the run seed identically on the server and on clients (docs/level-blocks.md).
