@@ -194,6 +194,10 @@ func _sounds() -> void:
 	api.sound({"id": "toll_heave", "files": take.call("keeper/keeper_swing", 3), "volume_db": -11.0, "pitch_random": 0.08, "max_distance": 50.0})
 	# The blade in the ground.
 	api.sound({"id": "toll_thump", "files": take.call("guardian/guardian_slam", 3), "volume_db": -13.0, "pitch_random": 0.08, "max_distance": 60.0})
+	api.sound({"id": "toll_step", "files": take.call("guardian/guardian_slam", 3), "volume_db": -27.0, "pitch_random": 0.1, "max_distance": 25.0})
+	# His skull as it falls, and the flower as it opens.
+	api.sound({"id": "toll_skull", "files": take.call("weapons/spear_hit", 4), "volume_db": -16.0, "pitch_random": 0.08, "max_distance": 25.0})
+	api.sound({"id": "toll_bloom", "files": take.call("guardian/guardian_bell", 3), "volume_db": -21.0, "pitch_random": 0.02, "max_distance": 30.0})
 	api.sound({"id": "toll_bite", "files": take.call("weapons/spear_hit", 4), "volume_db": -7.0, "pitch_random": 0.1})
 	api.sound({"id": "toll_links", "files": take.call("keeper/keeper_chain", 3), "volume_db": -10.0, "pitch_random": 0.08, "max_distance": 60.0})
 	api.sound({"id": "toll_earth", "files": take.call("guardian/guardian_warn_crack", 2), "volume_db": -9.0, "pitch_random": 0.05, "max_distance": 70.0})
@@ -356,7 +360,7 @@ func _play_blow(p: Player, id: String) -> void:
 	p.set_meta("toll_kneels", now + KNEELS / pace if blow == Blow.WIDE else 0.0)
 	p.animator.play_action(FROM_KNEE if kneels else CLIPS[blow], pace)
 	TollFx.swing(p, blow == Blow.WIDE, reach, lands, pace)
-	TollFx.drag(p, blow == Blow.WIDE, how.period[blow] / p.attack_speed())
+	TollFx.strikes(p, blow == Blow.WIDE)
 	# He is heard as the blade comes round, not while he heaves it up.
 	var heard := p.create_tween()
 	heard.tween_interval(maxf(lands - 0.14 / pace, 0.0))
