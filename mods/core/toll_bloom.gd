@@ -293,7 +293,8 @@ func _process(delta: float) -> void:
 	if _time < 0.0:
 		_die()
 	_time += delta
-	if player.farewell:
+	# Over before its time: the player has seen enough (Spectator), and it stays so.
+	if player.farewell and not player.farewell.over():
 		player.farewell.time = _time
 	_go(clampf((_time - DUST.x) / (DUST.y - DUST.x), 0.0, 1.0), clampf((_time - DUST.x - SWORD_LATE) / (DUST.y - DUST.x), 0.0, 1.0))
 	if _time >= DUST.x and _time < DUST.y + SWORD_LATE:
@@ -456,7 +457,7 @@ func _drop(_delta: float) -> void:
 	(_shade.material_override as ShaderMaterial).set_shader_parameter("amount", clampf(1.0 - y * 2.2, 0.0, 1.0) * minf(t * 4.0, 1.0))
 	if along >= 1.0 and _rested == INF:
 		_rested = _time
-		if player.farewell:
+		if player.farewell and not player.farewell.over():
 			player.farewell.length = _time + LOOK
 	var middle := global_transform * (_skull.transform * Vector3(0.0, 0.20, 0.0))
 	_frame(middle)
