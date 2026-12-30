@@ -43,6 +43,8 @@ TRACKS = {
 }
 # The endings: (bpm, bars, target RMS, peak ceiling).
 ENDINGS = {"won": (82, 5, -18.0, -1.5), "lost": (66, 4, -18.0, -1.5)}
+# The sounds made here and the piece each is, for tools/ci/check_sounds.py.
+MAKES = {"run_won": "won", "run_lost": "lost"}
 # What the cellos and the choir hold over every bass note.
 PAD = {29: (53, 60), 36: (48, 55), 28: (52, 59), 34: (46, 53)}
 # The piano's strokes of the piece being played: (bar, sixteenth, sixteenths long, notes, velocity).
@@ -298,7 +300,8 @@ def make(job):
     name, folder = job
     sound, false = render(name)
     if name in ENDINGS:
-        path = os.path.join(folder, "sounds", "hud", "run_%s_01.wav" % name)
+        sound_id = next(key for key, piece in MAKES.items() if piece == name)
+        path = os.path.join(folder, "sounds", "hud", sound_id + "_01.wav")
         soundfile.write(path, sound.T, SR, subtype="PCM_16")
     else:
         path = os.path.join(folder, "sounds", "music", name + ".ogg")

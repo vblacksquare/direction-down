@@ -4,8 +4,8 @@
     python3 tools/ci/check_sounds.py        (exits with 1 and names them)
 
 A sound has to come from a recipe in tools/sounds/, a function under @sound or a line of a script's MAKES table (the
-recordings are in the public domain, tools/sounds/recordings.tsv), or from the music, which is our own. Mods keep theirs
-in mods_src/.
+recordings are in the public domain, tools/sounds/recordings.tsv), or from the music, which is our own: a piece kept among
+the sounds is in the MAKES table of its script in tools/music/. Mods keep theirs in mods_src/.
 """
 
 import ast
@@ -25,11 +25,11 @@ OWN = (SOUNDS + "music/", "mods_src/")
 def recipes():
     """The names of the sounds that have a recipe."""
     out = set()
-    folder = os.path.join(ROOT, "tools/sounds")
-    for file in sorted(os.listdir(folder)):
-        if not file.endswith(".py"):
+    folders = [os.path.join(ROOT, "tools", x) for x in ("sounds", "music")]
+    for path in sorted(os.path.join(folder, file) for folder in folders for file in os.listdir(folder)):
+        if not path.endswith(".py"):
             continue
-        with open(os.path.join(folder, file), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             body = ast.parse(f.read()).body
         for node in body:
             if isinstance(node, ast.FunctionDef) and any(
