@@ -199,6 +199,10 @@ var _arriving := false
 var _arriving_for := 0.0
 ## A dead body keeps the way it faced when the player died.
 var _lying := false
+## Client: what there is to see of its death, null for nothing special. Looks only.
+var farewell: Farewell
+var _farewell_seen := false
+var _farewell_view := Transform3D.IDENTITY
 var _lies_facing := Basis.IDENTITY
 ## The sign of invulnerability round the hero (client only).
 var _ward: SlideWard
@@ -1402,7 +1406,15 @@ func _process(delta: float) -> void:
 				camera_rig.global_transform = world.evacuation_view.camera_from(camera_rig.global_transform, world.view_player())
 			_update_camera(delta)
 			# While paused too: the camera can be turned then.
+			var parting := farewell != null and not farewell.over()
+			if _farewell_seen and not parting:
+				camera.global_transform = _farewell_view
+				camera_rig.come_from(camera)
 			camera_rig.update(world.level.layout if world.level else null, real_delta)
+			_farewell_seen = parting
+			if parting:
+				_farewell_view = farewell.view(camera.global_transform, not Settings.values.menu_motion)
+				camera.global_transform = _farewell_view
 			# Over everything: a mod's or a cutscene's camera.
 			ViewControl.apply(self, world.view_player() if _spectating() else self, _view)
 			underwater.update(world.level, camera)

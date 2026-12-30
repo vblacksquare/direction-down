@@ -744,11 +744,53 @@ def walk():
     return gait(1.06, WALKS, step_cycle(1.06, 0.62, 0.32, -0.33, 0.06, 0.165), 1.0, 0.014, 0.020)
 
 
-RUNS = dict(TAIL, root=(0, 0, -0.075), hips=(-9, 0, -6), spine=(-7, 0, -4), chest=(-9, 0, -8), neck=(5, 0, 6), head=(12, 0, 10))
+# He tows the sword: his right arm is drawn out behind him, the point ploughs the ground, and he leans into it like a horse
+# into its collar. The left arm hangs loose and swings.
+RUNS = dict(root=(-0.02, 0.02, -0.120), hips=(-15, 3, -13), spine=(-10, 2, -5), chest=(-13, 4, -13), neck=(6, 0, 9), head=(15, -3, 20), two=(0,), SR=(0, 8, -8), G=(0.375, -0.100, 1.060),
+            ER=(0.80, -0.50, -0.10), EL=(-0.30, -0.95, -0.05), LB=(0.10, 0.95, -0.25), LE=(-0.20, -0.20, -0.95), GL=(0.35,))
 
 
-def run():
-    return gait(0.54, RUNS, step_cycle(0.54, 0.31, 0.39, -0.45, 0.135, 0.125, (12, -55)), 1.0, 0.030, 0.035)
+def run(worn=False):
+    """Long strides, as few as they can be: every foot comes down with all of his weight, his knees give, and he has to push
+    himself off again. The step on the side of the sword is the heavier one. worn: he hardly can any more; shorter steps, his
+    head hangs and the leg by the sword gives way."""
+    period, stands = (0.86, 0.24) if worn else (1.0, 0.23)
+    legs = step_cycle(period, stands, 0.46, -0.57, 0.100, 0.130, (14, -56)) if worn else step_cycle(period, stands, 0.52, -0.63, 0.150, 0.120, (16, -62))
+    going = dict(RUNS, root=(-0.02, 0.03, -0.150), hips=(-20, 4, -13), spine=(-14, 2, -5), chest=(-17, 5, -13), neck=(0, 0, 9), head=(6, -5, 18)) if worn else RUNS
+    limps = 0.075 if worn else 0.028
+    # The middle of the first flight; he is at his lowest a moment after a foot has come down.
+    flies = (stands + 0.5) / 2
+
+    def at(t):
+        a = 2 * math.pi * t / period
+        p = dict(pose(going))
+        for s, late in (("R", 0.0), ("L", 0.5)):
+            p["F" + s], p["P" + s] = legs(t, late)
+            if s == "L":
+                p["FL"] = p["FL"] * np.array((-1, 1, 1))
+            p["Y" + s] = np.array((-10.0 if s == "R" else 6.0,))
+        # Up slowly, down at once: k is 1 at the top of a leap and -1 where his knees have given most.
+        u = 2 * (t / period - flies) % 1.0
+        k = math.cos(2 * math.pi * (0.5 * u / 0.36 if u < 0.36 else 0.5 + 0.5 * (u - 0.36) / 0.64))
+        late = 2 * ((t - 0.045) / period - flies) % 1.0
+        nods = math.cos(2 * math.pi * (0.5 * late / 0.36 if late < 0.36 else 0.5 + 0.5 * (late - 0.36) / 0.64))
+        loaded = 0.5 + 0.5 * math.cos(a - 0.9)  # 1 while he stands on the foot by the sword
+        turned, side = math.cos(a), math.sin(a + 0.4)
+        p["root"] = p["root"] + np.array((0.045 * side, 0, 0.060 * k - limps * loaded * (1 - k) * 0.5))
+        p["hips"] = p["hips"] + np.array((2.5 * k, 5.0 * side, 11 * turned))
+        p["spine"] = p["spine"] + np.array((2.0 * k, -2.0 * side, -5 * turned))
+        p["chest"] = p["chest"] + np.array((4.0 * nods, -4.0 * side, -9 * turned))
+        p["neck"] = p["neck"] + np.array((3.0 * nods, 0, 2 * turned))
+        p["head"] = p["head"] + np.array((5.0 * nods, 2.0 * side, 4 * turned))
+        p["SL"] = p["SL"] + np.array((0, -3.0 * nods, 0))
+        p["G"] = p["G"] + np.array((0.010 * side, 0.020 * turned, -0.015 * nods))
+        # The left arm goes with the right leg, and after it.
+        s = math.cos(a - 0.5)
+        p["LG"] = np.array((-0.335 + 0.060 * s, 0.085 + 0.235 * s, 0.965 + 0.070 * s * s + 0.045 * s))
+        p["LB"] = p["LB"] + np.array((0, 0, 0.45 * s))
+        return p
+    # The point is on the ground: it only swings a little from side to side behind him.
+    return period, swung(at, [(period * i / 8, -156 + 4 * math.sin(2 * math.pi * (i / 8 - 0.15)), -60, 90) for i in range(9)])
 
 
 CROUCHES = dict(TAIL, root=(0, -0.04, -0.28), hips=(-14, 0, -14), spine=(-10, 0, -4), chest=(-10, 0, -8), neck=(8, 0, 10), head=(15, 0, 14), FR=(0.24, -0.24, 0.135), PR=(-14,),
@@ -1028,18 +1070,22 @@ SLUMPS = dict(KNEELS, **PLANTED)
 SLUMPS.update(root=(0, 0.03, -0.50), spine=(-11, 0, 0), chest=(-13, 0, 3), neck=(-16, 0, 0), head=(-26, 6, 4), G=(0.05, 0.83, 0.80), B=(-0.02, 0.81, -0.58))
 
 
+# What is left upright of him by the time he is dust (toll_bloom.gd): he sinks together in front of the blade.
+HEAP = dict(SLUMPS, root=(0, 0.02, -0.66), hips=(-20, 0, 0), spine=(-24, 0, 2), chest=(-26, 0, 5), neck=(-14, 0, 0), head=(-6, 8, 8))
+
+
 def death():
-    """His knees give; he drives the blade into the ground, and on it he stays."""
+    """His knees give; he drives the blade into the ground and hangs on it, and as he falls to dust he sinks together."""
     reel = pose(root=(0, -0.10, -0.11), hips=(8, 0, 0), spine=(8, 0, 0), chest=(12, 0, -4), neck=(6, 0, 0), head=(16, 0, 0), G=(0.16, 0.34, 1.22), B=(0.35, 0.80, -0.30), FR=(0.24, -0.25, 0.115))
     raised = pose(KNEELS, root=(0, -0.05, -0.32), held=(0,), G=(0.08, 0.70, 1.10), B=(0.04, 0.70, -0.71), E=(0.10, 0.71, 0.70), ER=(0.88, -0.25, -0.40), EL=(-0.88, -0.25, -0.40), chest=(-2, 0, 0), head=(0, 0, 0))
     down = pose(KNEELS, PLANTED)
-    return 2.4, through([(0.0, pose()), (0.16, reel), (0.42, reel), (0.74, raised), (0.88, down), (1.30, down), (1.75, pose(SLUMPS)), (2.4, pose(SLUMPS))])
+    return 2.7, through([(0.0, pose()), (0.16, reel), (0.42, reel), (0.74, raised), (0.88, down), (1.20, down), (1.60, pose(SLUMPS)), (2.7, pose(HEAP))])
 
 
 def revive():
     wakes = pose(KNEELS, PLANTED, head=(12, 0, 0), chest=(-6, 0, 0))
     up = pose(root=(0, -0.02, -0.15), G=(0.12, 0.38, 1.18), B=(0.26, 0.60, -0.75))
-    return 1.5, through([(0.0, pose(SLUMPS)), (0.20, pose(SLUMPS)), (0.58, wakes), (0.76, wakes), (1.12, up), (1.5, pose())])
+    return 1.5, through([(0.0, pose(HEAP)), (0.15, pose(HEAP)), (0.58, wakes), (0.76, wakes), (1.12, up), (1.5, pose())])
 
 
 def appear():
@@ -1065,8 +1111,7 @@ def weak_walk():
 
 
 def weak_run():
-    going = {**WEARY, "root": (0, 0, -0.11), "hips": (-13, 0, 0), "chest": (-18, 0, 0), "head": (22, 0, 0), "neck": (4, 0, 0), "G": (0.310, 0.060, 1.030), "B": (0.36, -0.78, -0.42), "E": (0.4, 0.6, -0.6)}
-    return gait(0.56, going, step_cycle(0.56, 0.34, 0.36, -0.44, 0.13, 0.14, (10, -50)), 1.1, 0.028, 0.03)
+    return run(worn=True)
 
 
 CLIPS = {"idle": idle, "stance": stance, "draw": draw, "walk": walk, "run": run, "crouch": crouch, "crouch_walk": crouch_walk, "jump": jump, "air_jump": air_jump, "fall": fall, "land": land,

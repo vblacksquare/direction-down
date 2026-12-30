@@ -11,6 +11,9 @@ const OVER_WORLD := 0.55
 const SUNK_DB := -26.0
 const SINKS := 4.0
 const SINK_BUS := "SFX"
+## Seconds the camera still rises after the last look at the fallen (Farewell).
+const AFTER_FAREWELL := 3.0
+const WORD_COMES := 0.8
 ## The wind that is left, and the hum aboard.
 const WIND := "amb_height"
 const HUM := "ship_hum"
@@ -23,6 +26,7 @@ var picture: Node3D
 var time := 0.0
 var _def: EndingDef
 var _opened := false
+var _parting := false
 var _shown := false
 var _loop: AudioStreamPlayer
 var _loud := 1.0
@@ -176,11 +180,26 @@ func _ship(facts: Dictionary) -> EndingShip:
 
 ## Where the one who fell last lies; this player's own body if that cannot be told.
 func _fallen(facts: Dictionary) -> Vector3:
+	var last := _last(facts)
+	return last.visual.global_position if last else Vector3.ZERO
+
+
+func _last(facts: Dictionary) -> Player:
 	for p: Player in world.players.values():
 		if p.player_name == facts.last and not p.waiting and p.visual:
-			return p.visual.global_position
+			return p
 	var own := world.view_player()
-	return own.visual.global_position if own and own.visual else Vector3.ZERO
+	return own if own and own.visual else null
+
+
+## Whoever fell last may leave something to look at: the camera's rise and the results wait for it. Asked for a while, since
+## word of the end comes before that of the death.
+func _part(last: Player) -> void:
+	if picture is EndingWorld and last and last.farewell and not last.farewell.over():
+		_parting = true
+		(picture as EndingWorld).farewell = last.farewell
+		screen.length = minf(maxf(screen.length, screen.time + last.farewell.length - last.farewell.time + AFTER_FAREWELL),
+			EndingScreen.LONGEST)
 
 
 func _open() -> void:
@@ -205,6 +224,8 @@ func _process(delta: float) -> void:
 func advance(delta: float) -> void:
 	time += delta
 	if screen and is_instance_valid(screen) and not _shown:
+		if not _parting and time < WORD_COMES:
+			_part(_last(screen.facts))
 		screen.advance(delta)
 	if picture:
 		if not _opened and time >= EndingScreen.DARKENS:
