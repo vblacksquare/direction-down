@@ -36,6 +36,7 @@ func _ready() -> void:
 	_check_death()
 	_check_raised()
 	_check_raised_early()
+	_check_skipped()
 	_player.free()
 	print("[test] toll_bloom: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -141,6 +142,18 @@ func _check_raised_early() -> void:
 	_player.alive = true
 	_advance(2.0)
 	_check("... and be whole after it", _worn_as_ever(), true)
+
+
+## A press ends the last look for good, also while the skull still falls.
+func _check_skipped() -> void:
+	_player.alive = false
+	_advance(1.0)
+	_player.farewell.time = _player.farewell.length  # as Spectator.cycle does
+	_advance(6.0)
+	_check("skipped, it stays over", _player.farewell.over(), true)
+	_check("... and he dies all the same", _bloom._skull != null and _bloom._skull.visible, true)
+	_player.alive = true
+	_advance(2.0)
 
 
 func _check(what: String, got: Variant, wanted: Variant, seen: Variant = null) -> void:
