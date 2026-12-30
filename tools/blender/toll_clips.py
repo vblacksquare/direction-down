@@ -959,7 +959,21 @@ def feet(turned, at, right, left, up=(0.115, 0.115), toes=(0, 0)):
     return dict(FR=there(*right, up[0]), FL=there(*left, up[1]), YR=(turned - 22,), YL=(turned + 10,), PR=(toes[0],), PL=(toes[1],))
 
 
-# Where the first cut leaves him: folded over the sword that stands in the ground before him, on the knee that gave way.
+# Where the first blow leaves him: turned to his left after the sword, which has gone into the ground there, and hanging on it.
+SPENT_SIDE = dict(root=(-0.12, 0.10, -0.38), hips=(-17, -9, 60), spine=(-12, -6, 20), chest=(-15, -10, 40), neck=(0, 0, -22), head=(2, 6, -40), SR=(0, 8, 0), SL=(0, -6, 0), G=(-0.18, 0.44, 1.06),
+                  FR=(0.24, -0.30, 0.19), PR=(-46,), YR=(2,), FL=(-0.27, 0.44, 0.115), YL=(24,), ER=(0.6, 0.6, -0.5), EL=(-0.8, -0.4, -0.3))
+SINKS_SIDE = dict(root=(-0.12, 0.10, -0.42), chest=(-19, -10, 40), head=(-8, 6, -38))
+
+
+def in_side():
+    """Where the point is in the ground then."""
+    side = swung(lambda t: pose(SPENT_SIDE), [(0.0, 110, -60, 0), (1.0, 110, -60, 0)])(0.0)
+    g, b, _ = carried(side)[3][".R"]
+    point = g + b * POINT
+    return point.x, point.y
+
+
+# Where the blow from above leaves him: folded over the sword that stands in the ground before him, on the knee that gave way.
 SPENT_LEFT = dict(root=(-0.02, 0.17, -0.34), hips=(-22, -2, 20), spine=(-15, -2, 7), chest=(-17, -4, 10), neck=(-6, 0, -8), head=(-14, 5, -10), SR=(0, -8, 0), SL=(0, 8, 0), G=(0.03, 0.44, 1.50),
                   FR=(0.25, -0.34, 0.20), PR=(-48,), YR=(-14,), FL=(-0.23, 0.42, 0.115), YL=(12,), ER=(0.9, 0.0, -0.3), EL=(-0.9, 0.0, -0.3))
 IN_LEFT = (-0.34, 1.72)
@@ -972,15 +986,58 @@ SPENT_RIGHT = dict(root=(0.02, -0.14, -0.26), hips=(-8, 7, -52), spine=(-8, 4, -
                    FR=(0.33, -0.44, 0.115), YR=(-66,), FL=(-0.21, 0.10, 0.115), YL=(-8,), ER=(0.8, -0.5, -0.3), EL=(-0.3, 0.8, -0.5))
 
 
+def goes_round():
+    """What leads the sword round before him from behind his right side: he leans against it, coils, and it moves, comes, and is
+    before him."""
+    leans = pose(root=(-0.02, -0.06, -0.29), hips=(-22, 6, -48), spine=(-16, 4, -18), chest=(-18, 8, -34), neck=(2, 0, 28), head=(12, -4, 48), SR=(0, 16, 0), G=(0.36, 0.10, 1.00),
+                 FR=(0.33, -0.42, 0.13), PR=(-12,), YR=(-58,), FL=(-0.23, 0.22, 0.115), YL=(-4,), ER=(0.7, -0.6, -0.3), EL=(-0.2, 0.9, -0.4))
+    coils = pose(leans, root=(0.04, -0.14, -0.33), hips=(-18, 8, -66), spine=(-13, 5, -22), chest=(-14, 10, -42), neck=(0, 0, 34), head=(8, -5, 60), G=(0.36, 0.05, 1.03), FR=(0.34, -0.42, 0.115), PR=(0,), YR=(-70,), YL=(-10,))
+    moves = pose(leans, root=(0.0, 0.0, -0.30), hips=(-14, 4, -40), spine=(-10, 3, -20), chest=(-12, 6, -42), head=(8, -3, 46), G=(0.37, 0.14, 1.08), FR=(0.32, -0.42, 0.16), PR=(-24,), YR=(-48,), FL=(-0.25, 0.40, 0.115))
+    comes = pose(root=(0.02, 0.10, -0.28), hips=(-12, 0, -4), spine=(-9, 0, -4), chest=(-12, 0, -16), neck=(0, 0, 8), head=(6, 0, 14), G=(0.24, 0.42, 1.14), FR=(0.28, -0.38, 0.17), PR=(-28,), YR=(-34,),
+                 FL=(-0.26, 0.46, 0.115), ER=(0.9, 0.0, -0.3), EL=(-0.8, 0.3, -0.5))
+    lands = pose(root=(0.0, 0.17, -0.27), hips=(-11, 0, 26), spine=(-9, 0, 8), chest=(-12, 0, 8), neck=(2, 0, -8), head=(8, 0, -14), G=(0.03, 0.54, 1.16), FR=(0.25, -0.40, 0.23), PR=(-44,), YR=(-14,),
+                 FL=(-0.26, 0.48, 0.115), ER=(0.9, 0.0, -0.4), EL=(-0.9, 0.0, -0.4))
+    return leans, coils, moves, comes, lands
+
+
 def attack(kneels=False):
+    """Wide, from his right to his left, out of the hold he stands in: his left hand comes to the hilt, he bends to the ground and
+    goes against the sword until it moves; it comes round before him at the height of a chest, 0.55 s in, and goes on to his
+    left, turns him after it and falls into the ground there, and he hangs on it, bent over the foot he has caught himself on.
+    kneels: out of the wide blow, which has left him on his knee and the sword in the ground: he climbs up it first."""
+    _, coils, moves, comes, lands = goes_round()
+    grabs = pose(root=(0.03, -0.09, -0.20), hips=(-13, 4, -42), spine=(-12, 3, -16), chest=(-15, 6, -30), neck=(0, 0, 22), head=(4, 0, 40), SR=(0, 12, 0), G=(0.34, 0.10, 1.00),
+                 FR=(0.28, -0.24, 0.115), YR=(-52,), FL=(-0.22, 0.14, 0.115), ER=(0.7, -0.6, -0.3), EL=(-0.4, 0.7, -0.5))
+    coils = pose(coils, FL=(-0.22, 0.20, 0.115))
+    past = pose(root=(-0.05, 0.20, -0.25), hips=(-6, -8, 56), spine=(-4, -5, 18), chest=(-6, -9, 32), neck=(2, 0, -20), head=(6, 4, -36), SR=(0, 12, 0), SL=(0, -10, 0), G=(-0.10, 0.54, 1.18), FR=(0.24, -0.34, 0.25), PR=(-48,), YR=(4,),
+                FL=(-0.26, 0.46, 0.115), YL=(18,), ER=(0.8, 0.3, -0.4), EL=(-0.9, -0.1, -0.4), cloth=(8,))
+    # It has fallen, he has not stopped.
+    falls = pose(SPENT_SIDE, root=(-0.15, 0.14, -0.44), hips=(-20, -11, 72), chest=(-19, -13, 48), head=(-2, 8, -44), cloth=(5,))
+    spent = pose(SPENT_SIDE)
+    sinks = pose(SPENT_SIDE, **SINKS_SIDE)
+    pulls = pose(root=(-0.03, 0.02, -0.24), hips=(-12, -2, 26), spine=(-9, -1, 9), chest=(-13, -2, 16), neck=(0, 0, -8), head=(2, 0, -12), G=(0.00, 0.44, 1.02), FR=(0.25, -0.22, 0.13), PR=(-14,), YR=(-14,),
+                 FL=(-0.24, 0.34, 0.115), YL=(12,), ER=(0.8, 0.0, -0.6), EL=(-0.8, 0.0, -0.6))
+    back = pose(two=(0.3,), root=(0.01, 0.03, -0.18), hips=(-11, 3, -10), spine=(-9, 2, -4), chest=(-13, 4, -14), head=(2, -3, 4), SR=(0, 12, 0), G=(0.30, 0.26, 0.99), FR=(0.24, -0.18, 0.13), PR=(-14,), YR=(-18,), FL=(-0.22, 0.26, 0.115))
+    begins, sword, stuck = [(0.0, guard()), (0.14, grabs)], [(0.0, *LIES), (0.14, -160, -60, -80)], []
+    if kneels:
+        climbs = pose(root=(-0.03, 0.06, -0.30), hips=(-16, -3, -4), spine=(-12, -2, 0), chest=(-13, -4, -4), neck=(0, 0, 4), head=(2, 3, 6), SR=(0, 4, 0), G=(0.05, 0.50, 1.24), FR=(0.25, -0.26, 0.15), PR=(-24,), YR=(-28,),
+                      FL=(-0.24, 0.34, 0.115), YL=(10,), ER=(0.9, -0.2, -0.4), EL=(-0.9, 0.0, -0.4))
+        begins = [(0.0, pose(KNEELS_ON_IT)), (0.12, climbs), (0.22, pose(grabs, root=(0.01, -0.07, -0.24)))]
+        sword, stuck = [(0.0, 14, -44, 90), (0.09, 12, -50, 60), (0.17, -56, -60, -20), (0.25, -136, -60, -60)], [(0.0, 0.12, IN_WIDE)]
+    f = through(begins + [(0.33, coils), (0.42, pose(coils, root=(0.04, -0.14, -0.36))), (0.475, moves), (0.520, comes), (0.550, lands), (0.605, past), (0.70, falls), (0.84, spent), (1.00, sinks), (1.26, pulls), (1.56, back), (2.00, guard())])
+    f = strains(layered(f, **WHIP), [(0.16, 0.45, 1.2), (0.76, 1.25, 0.8)])
+    return 2.00, swung(f, sword + [(0.34, -172, -60, -20), (0.42, -176, -60, 0), (0.455, -168, -36, 0), (0.492, -126, -8, 0), (0.522, -66, 2, 0), (0.550, 0, 0, 0), (0.590, 74, -4, 0), (0.635, 116, -20, 0), (0.685, 124, -60, 0),
+                                   (0.84, 110, -60, 0), (1.04, 108, -60, 0), (1.26, 44, -60, -30), (1.56, -78, -60, -70), (2.00, *LIES)], stuck + [(0.70, 1.10, in_side())])
+
+
+def attack_down():
     """From where it lies behind him: his left hand comes to the hilt, he throws himself forward against the weight like a horse
     into its collar, heaves it up with his back and his legs until it hangs down behind him and pulls him over backwards, up on
     his toes; then all of it comes over his head and he falls after it into the ground before him. It lands 0.55 s in.
-    kneels: out of the wide blow, which has left him on his knee and the sword in the ground: he climbs up it first."""
+    No blow of the combo: a dead star makes it of them (star_toll.gd, blade_slab)."""
     grabs = pose(root=(0.03, -0.09, -0.20), hips=(-13, 4, -42), spine=(-12, 3, -16), chest=(-15, 6, -30), neck=(0, 0, 22), head=(4, 0, 40), SR=(0, 12, 0), G=(0.34, 0.10, 1.00),
                  FR=(0.28, -0.24, 0.115), YR=(-52,), FL=(-0.22, 0.14, 0.115), ER=(0.7, -0.6, -0.3), EL=(-0.4, 0.7, -0.5))
     leans = pose(grabs, root=(-0.01, 0.10, -0.27), hips=(-24, 2, -32), spine=(-16, 1, -14), chest=(-19, 2, -30), neck=(4, 0, 18), head=(14, 0, 34), G=(0.35, 0.06, 1.10), FR=(0.28, -0.32, 0.13), PR=(-16,), FL=(-0.22, 0.26, 0.115))
-    under = pose(grabs, root=(0.0, -0.07, -0.24), hips=(-10, -2, -50), spine=(-9, -1, -18), chest=(-10, -2, -32), head=(2, 2, 46), G=(0.29, 0.20, 1.12), FR=(0.29, -0.30, 0.115), YR=(-58,))
     heaves = pose(root=(0.04, -0.13, -0.12), hips=(4, 3, -40), spine=(6, 2, -14), chest=(10, 4, -26), neck=(3, 0, 20), head=(2, -3, 36), SR=(0, -14, 0), SL=(0, 8, 0), G=(0.22, 0.18, 1.52),
                   FR=(0.30, -0.34, 0.115), YR=(-58,), FL=(-0.20, 0.16, 0.115), ER=(0.9, 0.0, 0.1), EL=(-0.6, 0.7, -0.2))
     hangs = pose(root=(0.05, -0.20, 0.035), hips=(17, 4, -28), spine=(16, 3, -10), chest=(24, 5, -18), neck=(4, 0, 14), head=(-10, -3, 24), SR=(0, -20, 0), SL=(0, 18, 0), G=(0.12, 0.12, 1.82),
@@ -994,24 +1051,18 @@ def attack(kneels=False):
     spent = pose(SPENT_LEFT)
     sinks = pose(SPENT_LEFT, root=(-0.02, 0.17, -0.37), chest=(-20, -4, 10), head=(-22, 5, -10))
     back = pose(two=(0.3,), root=(0.01, 0.05, -0.18), hips=(-12, 3, -8), spine=(-10, 2, -4), chest=(-14, 4, -14), head=(2, -3, 0), SR=(0, 12, 0), G=(0.30, 0.26, 0.99), FR=(0.24, -0.18, 0.13), PR=(-14,), YR=(-18,), FL=(-0.22, 0.26, 0.115))
-    begins, sword, stuck = [(0.0, guard()), (0.13, grabs), (0.27, leans)], [(0.0, *LIES), (0.13, -158, -60, -90), (0.27, -162, -60, -90)], []
-    if kneels:
-        climbs = pose(root=(-0.03, 0.06, -0.30), hips=(-16, -3, -4), spine=(-12, -2, 0), chest=(-13, -4, -4), neck=(0, 0, 4), head=(2, 3, 6), SR=(0, 4, 0), G=(0.05, 0.50, 1.24), FR=(0.25, -0.26, 0.15), PR=(-24,), YR=(-28,),
-                      FL=(-0.24, 0.34, 0.115), YL=(10,), ER=(0.9, -0.2, -0.4), EL=(-0.9, 0.0, -0.4))
-        begins = [(0.0, pose(KNEELS_ON_IT)), (0.13, climbs), (0.27, under)]
-        sword, stuck = [(0.0, 14, -44, 90), (0.10, 12, -50, 60), (0.19, -56, -60, -20), (0.27, -128, -60, -70)], [(0.0, 0.13, IN_WIDE)]
-    f = through(begins + [(0.38, heaves), (0.475, hangs), (0.520, over), (0.550, lands), (0.60, falls), (0.74, spent), (0.92, sinks), (1.42, back), (1.90, guard())])
+    f = through([(0.0, guard()), (0.13, grabs), (0.27, leans), (0.38, heaves), (0.475, hangs), (0.520, over), (0.550, lands), (0.60, falls), (0.74, spent), (0.92, sinks), (1.42, back), (1.90, guard())])
     f = strains(layered(f, **WHIP), [(0.18, 0.50, 1.0), (0.70, 1.2, 0.7)])
-    return 1.90, swung(f, sword + [(0.38, -160, -52, -90), (0.475, -166, -40, -90), (0.520, -166, 70, -90), (0.550, -166, 178, -90), (0.580, -166, 218, -90),
-                           (1.02, -166, 222, -90), (1.42, -250, 240, 0), (1.90, LIES[0] - 180, 240, LIES[2] + 180)], stuck + [(0.575, 1.05, IN_LEFT)])
+    return 1.90, swung(f, [(0.0, *LIES), (0.13, -158, -60, -90), (0.27, -162, -60, -90), (0.38, -160, -52, -90), (0.475, -166, -40, -90), (0.520, -166, 70, -90), (0.550, -166, 178, -90), (0.580, -166, 218, -90),
+                           (1.02, -166, 222, -90), (1.42, -250, 240, 0), (1.90, LIES[0] - 180, 240, LIES[2] + 180)], [(0.575, 1.05, IN_LEFT)])
 
 
 def attack_back():
-    """The sword is in the ground and does not want to come: he throws himself back against it, it breaks loose, he drags it
-    round to his left and tears it up across him, and it goes over him and takes him along backwards. It lands 0.55 s in."""
-    left = pose(SPENT_LEFT, root=(-0.02, 0.17, -0.37), chest=(-20, -4, 10), head=(-22, 5, -10))
-    pulls = pose(root=(-0.05, -0.10, -0.32), hips=(-12, -3, 26), spine=(-6, -2, 9), chest=(-6, -4, 14), neck=(4, 0, -12), head=(10, 2, -20), SR=(0, 6, 0), SL=(0, -6, 0), G=(0.02, 0.58, 1.26),
-                 FR=(0.27, -0.32, 0.115), YR=(-24,), FL=(-0.25, 0.34, 0.115), PL=(10,), YL=(14,), ER=(0.8, 0.0, -0.6), EL=(-0.8, 0.0, -0.6))
+    """The sword is in the ground on his left and does not want to come: he throws himself back against it, it breaks loose, he
+    gets under it and tears it up across him, and it goes over him and takes him along backwards. It lands 0.55 s in."""
+    left = pose(SPENT_SIDE, **SINKS_SIDE)
+    pulls = pose(root=(0.01, -0.06, -0.31), hips=(-6, 2, 44), spine=(-3, 2, 14), chest=(-3, 3, 24), neck=(4, 0, -16), head=(12, -2, -32), SR=(0, 6, 0), SL=(0, -8, 0), G=(-0.08, 0.52, 1.15),
+                 FR=(0.27, -0.30, 0.115), YR=(-18,), FL=(-0.26, 0.36, 0.115), PL=(10,), YL=(22,), ER=(0.7, 0.3, -0.6), EL=(-0.9, -0.2, -0.4))
     loose = pose(pulls, root=(-0.07, -0.13, -0.30), hips=(-10, -6, 52), spine=(-7, -4, 18), chest=(-8, -8, 36), neck=(3, 0, -26), head=(10, 4, -46), G=(-0.16, 0.44, 1.03), FL=(-0.27, 0.26, 0.115), YL=(26,), PL=(0,),
                  ER=(0.6, 0.6, -0.5), EL=(-0.8, -0.4, -0.3))
     coils = pose(loose, root=(-0.12, -0.08, -0.36), hips=(-14, -8, 62), spine=(-10, -5, 22), chest=(-14, -10, 46), head=(8, 5, -56), G=(-0.24, 0.36, 1.00), FR=(0.24, -0.26, 0.13), PR=(-14,), YR=(-8,))
@@ -1027,8 +1078,8 @@ def attack_back():
     back = pose(two=(0.3,), root=(0.02, -0.03, -0.16), hips=(-8, 3, -28), spine=(-7, 2, -8), chest=(-10, 4, -16), head=(0, -3, 24), SR=(0, 12, 0), G=(0.33, 0.14, 0.98), FR=(0.28, -0.24, 0.115), YR=(-42,), FL=(-0.21, 0.13, 0.115))
     f = through([(0.0, left), (0.15, pulls), (0.27, loose), (0.42, coils), (0.505, comes), (0.550, lands), (0.61, flies), (0.71, reels), (0.84, spent), (0.98, pose(SPENT_RIGHT, root=(0.02, -0.14, -0.29))), (1.30, back), (1.65, guard())])
     f = strains(layered(f, **WHIP), [(0.0, 0.48, 1.1), (0.78, 1.2, 0.7)])
-    return 1.65, swung(f, [(0.0, 14, -42, 90), (0.17, 14, -42, 120), (0.27, 52, -60, 170), (0.42, 112, -60, 180), (0.465, 112, -34, 180), (0.505, 66, -16, 180), (0.550, 0, 6, 180), (0.585, -62, 32, 180), (0.65, -122, 50, 180),
-                           (0.73, -150, 28, 150), (0.80, -160, -50, 100), (1.0, -162, -60, 90), (1.30, -160, -60, 0), (1.65, *LIES)], [(0.0, 0.20, IN_LEFT)])
+    return 1.65, swung(f, [(0.0, 108, -60, 0), (0.17, 104, -60, 90), (0.27, 108, -60, 160), (0.42, 120, -60, 180), (0.465, 114, -34, 180), (0.505, 66, -16, 180), (0.550, 0, 6, 180), (0.585, -62, 32, 180), (0.65, -122, 50, 180),
+                           (0.73, -150, 28, 150), (0.80, -160, -50, 100), (1.0, -162, -60, 90), (1.30, -160, -60, 0), (1.65, *LIES)], [(0.0, 0.20, in_side())])
 
 
 def attack_wide():
@@ -1036,14 +1087,7 @@ def attack_wide():
     then nothing stops it: it goes round before him, on round his back, spins him once about himself and throws him down on his
     knee, and into the ground beside him. It is before him 0.75 s in."""
     begins = pose(SPENT_RIGHT, root=(0.02, -0.14, -0.29))
-    leans = pose(root=(-0.02, -0.06, -0.29), hips=(-22, 6, -48), spine=(-16, 4, -18), chest=(-18, 8, -34), neck=(2, 0, 28), head=(12, -4, 48), SR=(0, 16, 0), G=(0.36, 0.10, 1.00),
-                 FR=(0.33, -0.42, 0.13), PR=(-12,), YR=(-58,), FL=(-0.23, 0.22, 0.115), YL=(-4,), ER=(0.7, -0.6, -0.3), EL=(-0.2, 0.9, -0.4))
-    coils = pose(leans, root=(0.04, -0.14, -0.33), hips=(-18, 8, -66), spine=(-13, 5, -22), chest=(-14, 10, -42), neck=(0, 0, 34), head=(8, -5, 60), G=(0.36, 0.05, 1.03), FR=(0.34, -0.42, 0.115), PR=(0,), YR=(-70,), YL=(-10,))
-    moves = pose(leans, root=(0.0, 0.0, -0.30), hips=(-14, 4, -40), spine=(-10, 3, -20), chest=(-12, 6, -42), head=(8, -3, 46), G=(0.37, 0.14, 1.08), FR=(0.32, -0.42, 0.16), PR=(-24,), YR=(-48,), FL=(-0.25, 0.40, 0.115))
-    comes = pose(root=(0.02, 0.10, -0.28), hips=(-12, 0, -4), spine=(-9, 0, -4), chest=(-12, 0, -16), neck=(0, 0, 8), head=(6, 0, 14), G=(0.24, 0.42, 1.14), FR=(0.28, -0.38, 0.17), PR=(-28,), YR=(-34,),
-                 FL=(-0.26, 0.46, 0.115), ER=(0.9, 0.0, -0.3), EL=(-0.8, 0.3, -0.5))
-    lands = pose(root=(0.0, 0.17, -0.27), hips=(-11, 0, 26), spine=(-9, 0, 8), chest=(-12, 0, 8), neck=(2, 0, -8), head=(8, 0, -14), G=(0.03, 0.54, 1.16), FR=(0.25, -0.40, 0.23), PR=(-44,), YR=(-14,),
-                 FL=(-0.26, 0.48, 0.115), ER=(0.9, 0.0, -0.4), EL=(-0.9, 0.0, -0.4))
+    leans, coils, moves, comes, lands = goes_round()
     # From here on the sword has him: his arms are drawn out after it, the left foot is what he turns on, the right one flies.
     out = dict(spine=(2, -4, 12), chest=(4, -8, 22), neck=(2, 0, -16), head=(6, 3, -30), SR=(0, 12, 0), SL=(0, -10, 0), G=(-0.06, 0.55, 1.22), ER=(0.8, 0.3, -0.4), EL=(-0.9, -0.1, -0.4), cloth=(12,))
     past = pose(out, root=(-0.06, 0.24, -0.22), hips=(-2, -10, 78), **feet(70, (-0.10, 0.36), (0.26, -0.20), (-0.14, 0.08), (0.26, 0.115), (-36, 0)))
@@ -1171,7 +1215,7 @@ def weak_run():
 
 
 CLIPS = {"idle": idle, "stance": stance, "draw": draw, "walk": walk, "run": run, "crouch": crouch, "crouch_walk": crouch_walk, "jump": jump, "air_jump": air_jump, "fall": fall, "land": land,
-         "dash": dash, "slide": slide, "attack": attack, "attack_up": lambda: attack(True), "attack_back": attack_back, "attack_wide": attack_wide, "chain": chain, "attack_heavy": attack_heavy, "hurt": hurt, "stunned": stunned, "death": death, "revive": revive, "appear": appear,
+         "dash": dash, "slide": slide, "attack": attack, "attack_up": lambda: attack(True), "attack_down": attack_down, "attack_back": attack_back, "attack_wide": attack_wide, "chain": chain, "attack_heavy": attack_heavy, "hurt": hurt, "stunned": stunned, "death": death, "revive": revive, "appear": appear,
          "weak_idle": weak_idle, "weak_walk": weak_walk, "weak_run": weak_run}
 
 

@@ -13,7 +13,7 @@ const COLOR := Color(0.52, 0.55, 0.47)
 const STEEL := Color(0.80, 0.84, 0.80)
 const SOUL := Color(0.72, 0.86, 0.80)
 
-## The blows of the combo in their order: two cuts and the wide one.
+## The blows of the combo in their order: a cut to his left, one back to his right and the wide one, which turns him round.
 enum Blow { CUT, BACK, WIDE }
 const DAMAGE := [48.0, 48.0, 80.0]
 const REACH := [4.5, 4.5, 5.5]
@@ -25,16 +25,17 @@ const PERIOD := [0.85, 0.85, 1.5]
 const LANDS := [0.55, 0.55, 0.75]
 const CLIPS := ["toll_cut", "toll_back", "toll_wide"]
 ## How hard each falls into the ground: how much earth flies, how the view shakes.
-const STRIKES := [1.4, 1.0, 1.4]
+const STRIKES := [1.2, 1.0, 1.4]
 ## The cut out of the wide blow, which has left him on his knee, begun no later than so many seconds after it.
 const FROM_KNEE := "toll_up"
 const KNEELS := 1.8
+const FROM_ABOVE := "toll_down"
 ## Which way the blade goes as it lands: 1 to his right, -1 to his left.
-const SWEEP := [-0.4, 1.0, -1.0]
+const SWEEP := [-1.0, 1.0, -1.0]
 ## The sword as he was born with it. What a dead star makes of it changes some of this (sword()): "one": there is only the cut,
-## "steady": the wide blow comes after two cuts at the air as well, "pace": how fast the clips go. And, all func(world, p, ...):
+## "steady": the wide blow comes after two cuts at the air as well, "pace": how fast the clips go, "from_above": the cut comes down over his head. And, all func(world, p, ...):
 ## "whom" (reach) -> whom a blow meets, "before" (reach) shortly before it lands, "landed" (blow, damage, reach, met) as it does.
-const SWORD := {"period": PERIOD, "lands": LANDS, "pace": 1.0, "one": false, "steady": false}
+const SWORD := {"period": PERIOD, "lands": LANDS, "pace": 1.0, "one": false, "steady": false, "from_above": false}
 ## Seconds before a blow lands that "before" is called.
 const BEFORE := 0.3
 ## Seconds without a blow after which the combo begins anew.
@@ -156,6 +157,7 @@ func register() -> void:
 		"toll_pull": 0.0, "toll_hold": 0.0, "toll_float": 0.0, "toll_to": Vector3.ZERO})
 	api.animation({"id": "toll_cut", "clip": "attack", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
 	api.animation({"id": "toll_up", "clip": "attack_up", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
+	api.animation({"id": "toll_down", "clip": "attack_down", "blend": 0.12, "upper": true, "aim": true, "legs": 1.0})
 	api.animation({"id": "toll_back", "clip": "attack_back", "blend": 0.10, "upper": true, "aim": true, "legs": 1.0})
 	api.animation({"id": "toll_wide", "clip": "attack_wide", "blend": 0.12, "upper": true, "legs": 1.0})
 	api.animation({"id": "toll_throw", "clip": "chain", "blend": 0.05, "upper": true, "aim": true, "legs": 0.6})
@@ -360,9 +362,10 @@ func _play_blow(p: Player, id: String) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	var kneels: bool = blow == Blow.CUT and now < float(p.get_meta("toll_kneels", 0.0))
 	p.set_meta("toll_kneels", now + KNEELS / pace if blow == Blow.WIDE else 0.0)
-	p.animator.play_action(FROM_KNEE if kneels else CLIPS[blow], pace)
+	p.animator.play_action(FROM_ABOVE if how.from_above else FROM_KNEE if kneels else CLIPS[blow], pace)
 	TollFx.swing(p, blow == Blow.WIDE, reach, lands, pace)
-	TollFx.strikes(p, STRIKES[blow])
+	TollFx.strikes(p, STRIKES[blow] if not how.from_above else 1.4)
+	var sweep: float = SWEEP[blow] if not how.from_above else -0.4
 	# He is heard as the blade comes round, not while he heaves it up.
 	var heard := p.create_tween()
 	heard.tween_interval(maxf(lands - 0.14 / pace, 0.0))
@@ -373,7 +376,7 @@ func _play_blow(p: Player, id: String) -> void:
 	if not p.is_local:
 		p.create_tween().tween_callback(func() -> void:
 			if p.alive:
-				TollFx.land(p, blow == Blow.WIDE, SWEEP[blow], false)).set_delay(lands)
+				TollFx.land(p, blow == Blow.WIDE, sweep, false)).set_delay(lands)
 		return
 	# What the blade meets is felt as it lands: the server's word on it comes a moment later.
 	var wait := p.create_tween()
@@ -384,8 +387,8 @@ func _play_blow(p: Player, id: String) -> void:
 		var way := 1.0 if blow == Blow.BACK else -1.0
 		var power := 1.5 if blow == Blow.WIDE else 1.0
 		var hits := p.world.fx_melee(p, reach, ANGLE[blow], p.blow_side(0 if blow == Blow.BACK else 1), power, "hit")
-		TollFx.land(p, blow == Blow.WIDE, SWEEP[blow], hits > 0)
-		p.kick_camera(Vector3(-16.0 if blow == Blow.CUT else -7.0, 15.0 * way, 18.0 * way) * power)
+		TollFx.land(p, blow == Blow.WIDE, sweep, hits > 0)
+		p.kick_camera(Vector3(-16.0 if how.from_above else -7.0, 15.0 * way, 18.0 * way) * power)
 		if hits > 0:
 			Sfx.play_at("toll_bite", p.position, 2.0 if blow == Blow.WIDE else 0.0)
 			p.animator.stop((0.15 if blow == Blow.WIDE else 0.09) * float(Settings.values.hit_stop))
