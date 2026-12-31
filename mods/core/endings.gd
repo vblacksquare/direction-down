@@ -15,6 +15,7 @@ static func register(api: ModApi) -> void:
 	api.on("evacuation.view", _swallow)
 	# After whoever may still call the end off.
 	api.on("run.ending", _count.bind(api), 1000)
+	api.on("music.update", _quiet)
 	_chapter(api)
 	api.ending({"id": "home", "won": true, "picture": "ship", "when": {"journey": true, "teams": false}, "lines": [
 		# What was done.
@@ -55,6 +56,13 @@ static func _chapter(api: ModApi) -> void:
 				["END_HOME_LOST_MANY", LAST, {"lost_min": 4}], ["END_RELIEF_HOME", LAST]],
 			[["END_RELIEF_EVENING", LAST]],
 		]})
+
+
+## Once it is over at the Threshold, won or lost, no fight's music comes back under the last lines and the results: the
+## ship's slow track does.
+static func _quiet(ctx: Dictionary) -> void:
+	if ctx.world != null and ctx.world.run_over and PlanetDef.current and PlanetDef.current.id == Site.ID:
+		ctx.track = "ship"
 
 
 static func _nobody_aboard(facts: Dictionary) -> bool:
