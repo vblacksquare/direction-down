@@ -117,6 +117,8 @@ var _settle := Callable()
 var _rests: Array[Holding] = []
 var _stones: Array[ShaderMaterial] = []
 var _chains: Array[ShaderMaterial] = []
+## Those whose fires and lights have been put out, by their place in `heroes`.
+var _stilled: Dictionary = {}
 var _dust: CPUParticles3D
 var _hidden: Array[Node3D] = []
 var _saturation := 1.0
@@ -146,6 +148,7 @@ func open() -> void:
 	_hide_living()
 	camera.make_current()
 	advance(0.0, 0.0)
+	_take_air()
 
 
 ## Every frame once it is open.
@@ -170,7 +173,8 @@ func advance(delta: float, _ending_time: float) -> void:
 		_chains[i].set_shader_parameter("stone", taken)
 		_chains[i].set_shader_parameter("tremble", 1.0 - smoothstep(0.2, 0.8, taken))
 		_chains[i].set_shader_parameter("beat", time)
-		if taken > 0.6:
+		if taken > 0.6 and not _stilled.has(i):
+			_stilled[i] = true
 			_still(heroes[i])
 	var quiet := smoothstep(0.0, 1.0, (time - QUIET_FROM) / QUIET_TIME)
 	if _settle.is_valid():
@@ -189,11 +193,6 @@ func _build() -> void:
 	camera.fov = FOV
 	camera.near = 0.2
 	camera.far = 9000.0
-	var env := _level.surroundings() if _level else null
-	if env:
-		camera.environment = env.duplicate()
-		camera.environment.adjustment_enabled = true
-		_saturation = camera.environment.adjustment_saturation
 	add_child(camera)
 	var right := _toward.cross(Vector3.UP).normalized()
 	var turn := atan2(-_toward.x, -_toward.z)
@@ -207,6 +206,17 @@ func _build() -> void:
 		var spot := _at + right * aside - _toward * aside * aside * BOW
 		_put_hero(i, _floor(spot), turn)
 	_put_dust(right)
+
+
+## The level's air for the camera, to drain of colour. Taken once the planet has been told that the watch holds (the
+## first advance): before that it may still be the air of a station the finale had swallowed.
+func _take_air() -> void:
+	var env := _level.surroundings() if _level else null
+	if env == null or camera.environment != null:
+		return
+	camera.environment = env.duplicate()
+	camera.environment.adjustment_enabled = true
+	_saturation = camera.environment.adjustment_saturation
 
 
 func _put_hero(i: int, at: Vector3, turn: float) -> void:
