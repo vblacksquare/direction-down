@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 extends RefCounted
 ## Client: what the Pawnbroker (boss.gd) looks like when she comes, leaps, plots and calls her debts in: promissory notes
 ## that come off her coat and close in on whoever owes, seals of red wax stamped under their feet, blue petals from her

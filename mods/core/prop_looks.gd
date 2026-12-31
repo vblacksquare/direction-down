@@ -4,7 +4,7 @@ extends RefCounted
 ## whose Standing and Parts they are made with.
 
 const CardLooks := preload("card_looks.gd")
-const Tools := preload("seekers.gd").Tools
+const Seekers := preload("seekers.gd")
 
 const EBONY := Color(0.07, 0.07, 0.08)
 const IVORY := Color(0.88, 0.86, 0.78)
@@ -34,7 +34,7 @@ static func _papers(parent: Node3D, args: Dictionary) -> Node:
 	var at: Vector3 = args.position
 	var gay: bool = args.get("gay", false)
 	for i in FxMotes.some(float(args.get("sheets", 6)) * (2.0 if gay else 1.0), at):
-		var way := Tools.any_way()
+		var way := Seekers.Tools.any_way()
 		way.y = absf(way.y) + 0.6
 		motes.bit(at + way * 0.3, way * randf_range(1.5, 3.5), GAY[randi() % GAY.size()] if gay else args.color,
 			Vector3(0.07, 0.01, 0.07) if gay else Vector3(0.2, 0.01, 0.28), randf_range(1.0, 1.7), at.y - 1.0)

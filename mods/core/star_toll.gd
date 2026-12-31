@@ -6,8 +6,7 @@ extends RefCounted
 const CardKit := preload("card_kit.gd")
 const Star := preload("star_tools.gd")
 const Toll := preload("toll.gd")
-const Trigger := ItemTriggers.Trigger
-const Blow := Toll.Blow
+const Trigger := ItemTriggers.Trigger  # gdlint: ignore=constant-name
 
 const SOUL := Toll.SOUL
 const STEEL := Toll.STEEL
@@ -83,11 +82,11 @@ func _sword() -> void:
 
 
 func _blade(id: String, numbers: Dictionary, how: Dictionary) -> void:
-	Star.ability("toll_blade", id, numbers, {"reach": Toll.REACH[Blow.CUT]}.merged(toll.sword(id, how)))
+	Star.ability("toll_blade", id, numbers, {"reach": Toll.REACH[Toll.Blow.CUT]}.merged(toll.sword(id, how)))
 
 
 func _wave(world: World, p: Player, blow: int, _damage: float, _reach: float, _met: Array[Dictionary]) -> void:
-	if blow != Blow.WIDE:
+	if blow != Toll.Blow.WIDE:
 		return
 	var t := _trigger(world, p, "blade_wave")
 	var from := p.middle()
@@ -110,7 +109,7 @@ static func _slab_at(p: Player) -> Vector3:
 
 
 func _under_slab(world: World, p: Player, reach: float) -> Array[Dictionary]:
-	world.objects.strike_cone(p, reach * p.growth(), Toll.ANGLE[Blow.CUT])
+	world.objects.strike_cone(p, reach * p.growth(), Toll.ANGLE[Toll.Blow.CUT])
 	var t := _trigger(world, p, "blade_slab")
 	return t.foes(_slab_at(p), t.value("radius"), 40)
 

@@ -48,7 +48,7 @@ const NEAR := 2.4  # metres from the camera within which no piece is drawn
 const SEARCH := 6.0
 
 ## The earth: dead, cracked, with a light in the cracks. Ragged at its border, and open only as far as `grown`.
-const EARTH := "shader_type spatial;
+const EARTH := """shader_type spatial;
 render_mode depth_draw_never, blend_mix, cull_back, specular_disabled, shadows_disabled;
 #include \"res://src/client/painted_light.gdshaderinc\"
 uniform float grown = 1.0;
@@ -100,7 +100,7 @@ void fragment() {
 	earth *= 1.0 - 0.5 * (1.0 - smoothstep(thin, thin + 0.06, split)) * where;
 	ALBEDO = mix(earth, vec3(0.02, 0.035, 0.035), gap);
 	// The light runs outward through the cracks with every stroke of the bell.
-	float run = exp(-22.0 * pow(r - beat, 2.0)) * step(0.001, beat);
+	float run = exp(-22.0 * (r - beat) * (r - beat)) * step(0.001, beat);
 	float breath = 0.55 + 0.45 * sin(TIME * 1.7 + broad * 9.0);
 	float inner = smoothstep(1.0, 0.25, r) * 0.55 + 0.45;
 	float glow = gap * (0.42 + 0.40 * breath) * inner + halo * halo * 0.07 * breath + run * (gap * 1.5 + halo * 0.25);
@@ -108,9 +108,9 @@ void fragment() {
 	EMISSION = soul.rgb * (glow * (1.0 + flare * 2.2) + flare * halo * 0.45 + opening * 0.9);
 	ROUGHNESS = 1.0;
 	ALPHA = open * fade * smoothstep(1.0, 0.9, r);
-}"
+}"""
 ## Mist in sheets one over the other, thick between the stones and thin where the two fight, softer where it meets something.
-const MIST := "shader_type spatial;
+const MIST := """shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform vec4 low : source_color;
@@ -136,10 +136,10 @@ void fragment() {
 	float soft = clamp((VERTEX.z - behind.z / behind.w) / 0.35, 0.0, 1.0) * smoothstep(0.6, 2.2, -VERTEX.z);
 	ALBEDO = mix(low.rgb, high.rgb, smoothstep(0.45, 0.8, n));
 	ALPHA = body * soft * amount * (0.72 - 0.26 * lift);
-}"
+}"""
 ## Flames and wandering lights, cards that face the eye. COLOR: its light. INSTANCE_CUSTOM: a number of its own, 0 a flame and 1
 ## a wandering light, how much it is lit, metres it wanders.
-const FLAME := "shader_type spatial;
+const FLAME := """shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 varying vec4 own;
 void vertex() {
@@ -169,7 +169,7 @@ void fragment() {
 	float white = mix(heart, smoothstep(0.17, 0.05, r), own.y);
 	ALBEDO = mix(COLOR.rgb, vec3(1.0, 0.97, 0.9), white * 0.75);
 	ALPHA = clamp(shape, 0.0, 1.0) * COLOR.a * clamp(own.z, 0.0, 1.0);
-}"
+}"""
 
 static var _shaders: Dictionary = {}
 static var _earth_mesh: ArrayMesh

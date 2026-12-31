@@ -6,7 +6,7 @@ const CardKit := preload("card_kit.gd")
 const Star := preload("star_tools.gd")
 const Hex := preload("hex.gd")
 const HexFx := preload("res://src/client/hex_fx.gd")
-const Trigger := ItemTriggers.Trigger
+const Trigger := ItemTriggers.Trigger  # gdlint: ignore=constant-name
 
 const STEEL := Hex.STEEL
 const LIGHT := Hex.LIGHT
