@@ -10,6 +10,6 @@ const DOCK := Vector2(0.0, 150.0)
 const ANCHOR := Vector2(0.0, -130.0)
 const ANCHOR_RADIUS := 46.0
 ## The way from the station to the black hole: past the anchor, a little over the horizon.
-const HOLE_DIR := Vector3(0.0, 0.16, -1.0)
+const HOLE_DIR := Vector3(0.0, 0.29, -1.0)
 ## Half the angle its shadow takes in the sky, radians.
-const HOLE_RADIUS := 0.3
+const HOLE_RADIUS := 0.22

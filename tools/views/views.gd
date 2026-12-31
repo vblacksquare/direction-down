@@ -62,6 +62,8 @@ const VIEWS := {"planet1": [
 	["terraces", -104, 109, -146, 160, -2], ["road", 66, 45, 150, 45, -6], ["farms", -36, 14, -90, -12, -4],
 ], "threshold": [
 	["dock_north", 0, 150, 0, 90, -4], ["dock_south", 0, 150, 0, 210, -4], ["anchor", 0, -92, 0, -150, -2],
+	["hole_dock", 0, 150, 0, 90, 8], ["hole_anchor", 0, -105, 0, -165, 10], ["hole_east", 0, -40, 60, -40, 2],
+	["hole_west", 0, -40, -60, -40, 2], ["hole_down", 30, 40, 90, -40, -38], ["hole_up", 0, -60, 0, -120, 30],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [

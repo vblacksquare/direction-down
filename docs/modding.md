@@ -4770,6 +4770,11 @@ The route's keys are `route` (`false` leaves the gyroscope empty), `route_color`
 The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`, `chart_high`, `chart_water`,
 `chart_landing` (colours) and `chart_rise` (how many times higher than usual the land stands).
 
+Since API 1.35 the same hook shows what is in the glass at the end of the way home: `window` is a shader of your own for
+the surface `ship_window` (it is given the float `dying`, 0 to 1 as the ending goes on, and `glass_color`),
+`window_params` are values for its other uniforms, and the light the window throws on those in the hall goes from
+`ending_light` at `ending_light_from` to `ending_light_to`. Ask `PlanetDef.current` to do it for your planet only.
+
 ### Options on the lobby's card
 
 Since API 1.18. `"options"` names settings of the mod (or `"other_mod.setting"`) that stand on the lobby's card while
@@ -5356,6 +5361,7 @@ mods.
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
 | `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26) |
+| `ending.hold` | `level` and mutable `at` (the middle of the row on the floor), `toward` (the way they face), `edge` (metres from them to the drop), `settle` (func(quiet), 0 as it starts, 1 once all is quiet, below 0 once the picture is gone): the picture of those who stayed to hold is set up (`EndingHold`; since API 1.35) |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -5784,6 +5790,11 @@ A line's words may hold `{names}` (who did not come back), `{planets}` and `{min
 `build` is a `func(screen: EndingScreen)` that draws on the screen over the picture, or all of it with `"picture": ""`.
 `length` sets the seconds; no ending lasts longer than 30. `screen.facts` are the facts above, `screen.time` how far
 it is, `screen.finish()` ends it.
+
+Since API 1.35 the picture of those who stayed behind (`EndingHold`: a row of heroes with chains in their hands, turning
+to stone) is placed by the client hook `ending.hold`: `level`, and, mutable, `at` (the middle of the row, on the floor),
+`toward` (the way they face), `edge` (metres from them to the drop) and `settle`, a `func(quiet: float)` called every
+frame with 0 as the picture starts, 1 once all is quiet and a value below 0 once the picture is gone.
 
 The game's endings are changed and removed like other content:
 `api.patch("ending", "lost", func(def): def.lines = [["MYMOD_LOST", 3.0]])`, `api.remove("ending", "home")`.

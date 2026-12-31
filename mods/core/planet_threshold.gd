@@ -6,6 +6,7 @@ extends RefCounted
 const Site := preload("threshold_site.gd")
 const Hole := preload("threshold_hole.gd")
 const Holder := preload("threshold_holder.gd")
+const Air := preload("threshold_air.gd")
 
 const ID := Site.ID
 const DIR := "level/threshold"
@@ -14,7 +15,7 @@ const DIR := "level/threshold"
 static func register(api: ModApi) -> void:
 	# Out of the draw: the journey comes here by itself, after the planets of a round.
 	api.planet({"id": ID, "journey_order": -1, "generator": _blank, "generator_threaded": true,
-		"boss": Site.BOSS})
+		"boss": Site.BOSS, "atmosphere": Air.AIR})
 	Hole.register(api)
 	Holder.register(api)
 
