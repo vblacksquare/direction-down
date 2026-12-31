@@ -3,17 +3,13 @@ extends Node
 ## picture. The boss falls and the countdown to the dock starts by itself; this player takes the boss point's place, one
 ## bot runs aboard, the other is swallowed. A pause holds the countdown, one who joins late and one who comes back in the
 ## middle of it see it as it is, and the run ends in the relief. A second run, alone and aboard, ends in the last order.
-## The server's boss is the stand-in, given the way off of the chapter's end (the hook's own rules). Exits with code 1 if
-## a check fails.
+## The way off is the one the chapter's boss asks for, on the game's own station. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/chapter_end_net.gd
 
 ## For run.gd: two servers, bots and two countdowns, on a machine that runs other tests besides.
 const TIME_LIMIT := 420.0
 const HOLDER := "threshold_holder"
-## The way off the Holder asks for, with a shorter countdown.
-const RULES := "{\"at\": \"landing\", \"leaves\": true, \"time\": 75.0, \"charge\": 2.0, \"end\": \"swallowed\", " \
-	+ "\"hold_radius\": 6.0}"
 
 var _failed := 0
 var _welcomed: Array = []
@@ -76,7 +72,9 @@ func _begin(name_here: String) -> bool:
 	# A local game lets nobody die, and the end of this one is about who does.
 	await _say("eval world.set(\"invulnerable\", false)")
 	await _say("director off")
-	await _say("eval Content.enemies.get(\"%s\").boss.merge({\"evacuation\": %s}, true)" % [HOLDER, RULES])
+	var own: Dictionary = Content.enemies.get(HOLDER).boss.get("evacuation", {})
+	_check("the chapter's boss asks for this way off", [own.get("at"), own.get("leaves"), own.get("end"),
+		own.get("hold_radius", 0.0) > 0.0], ["landing", true, "swallowed", true])
 	_point = _world.level.target_center()
 	var came := _world.level.spawn_rect.get_center()
 	_check("the boss point is a long way from where the party comes down",
@@ -153,9 +151,10 @@ func _check_relief() -> void:
 	_check("one who joins late sees the countdown and who holds", [s.stage, s.holding.size(), s.end],
 		["leaving", 1, "swallowed"])
 	_check("... and by name", _world.hud._evacuation_bar._course.text, Describe.t("HUD_HOLD_WHO") % "Host")
+	await _until(func() -> bool: return not _world.local_player.alive, 5.0)  # the snapshot that says so
 	_check("... with no gun, as it is", [_world.evacuation_view.gunless(), _world.local_player.alive], [true, false])
 	await _wait(1.0)
-	_check("... and the way off as far as it is", _world.evacuation_view._share > 0.05, true)
+	_check("... and the way off as far as it is", _world.evacuation_view._share > 0.02, true)
 	_check("... no dock to run to and no place to take", [_world.evacuation_view.dock(_world.local_player),
 		_world.evacuation_view.hold_prompt(_world.local_player)], [null, ""])
 

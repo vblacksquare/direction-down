@@ -321,8 +321,6 @@ Client: visual effects by id, see `api.vfx`.
 | `func height_at(x: float, z: float) -> float` | The top of the ground and of what stands on it |
 | `func ground_along(from: Vector3, x: float, z: float) -> float` | Since 1.25: the ground at (x, z) for a line that runs over it from a place: what is too high to step on does not count |
 | `func is_water(x: float, z: float, margin: float = 0.0) -> bool` |  |
-| `func is_void(x: float, z: float) -> bool` | Since 1.35: over a void (`layout.abyss`): no ground there |
-| `func firm_near(p: Vector3, margin: float = 1.5) -> Vector3` | Since 1.35: `p`, or over a void the nearest ground that far in from its edge |
 | `func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3` | A dry free spot; `room` (since 1.19): with as many metres of fairly level open ground round it |
 | `func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3` | ... or, for a share of the calls, up on something |
 | `func high_points() -> Array[Vector3]` | Tops that can be reached by jumping |
