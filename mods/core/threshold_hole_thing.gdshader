@@ -18,14 +18,19 @@ void vertex() {
 	way = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	if (taken > 0.0) {
 		vec3 middle = MODEL_MATRIX[3].xyz;
-		vec3 sink = CAMERA_POSITION_WORLD + hole_dir * 4500.0;
-		vec3 to = normalize(sink - middle);
+		vec3 to = normalize(CAMERA_POSITION_WORLD + hole_dir * 4500.0 - middle);
 		float lead = clamp(dot(world - middle, to) / extent, -1.0, 1.0);
 		float go = clamp(taken * 1.7 - 0.35 + lead * 0.35, 0.0, 1.0);
 		// Each face its own number, so that it comes apart.
 		float own = fract(sin(dot(way + floor(VERTEX * 6.0 / extent), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-		world += way * own * extent * 0.22 * smoothstep(0.02, 0.5, go);
-		world = mix(world, sink, go * go * go);
+		float apart = min(extent * 0.22, length(middle - CAMERA_POSITION_WORLD) * 0.05);
+		world += way * own * apart * smoothstep(0.02, 0.5, go);
+		// Over the top of the sky into the hole, and never nearer than it hung: nothing of this size sweeps the decks.
+		float along = go * go * go;
+		vec3 from = world - CAMERA_POSITION_WORLD;
+		float far = length(from);
+		vec3 dir = normalize(mix(from / far, hole_dir, along) + vec3(0.0, 0.7, 0.0) * sin(along * 3.14159));
+		world = CAMERA_POSITION_WORLD + dir * mix(far, max(far, 4500.0), along);
 	}
 	// (Godot takes POSITION for every vertex once it is written anywhere: it is written always.)
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);

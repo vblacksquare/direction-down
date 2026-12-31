@@ -20,10 +20,10 @@ const PIECES := [
 	["hull", Vector3(190.0, -360.0, -190.0), Vector3(14.0, -54.0, -21.0), 0.85, 130.0, 0.6, 0.9, 3.0],
 	["spire", Vector3(-250.0, -520.0, 40.0), Vector3(-62.0, 12.0, 24.0), 0.7, 200.0, 0.55, 0.88, 3.0],
 	# The chains: from under the decks, dragged north.
-	["chain", Vector3(-34.0, -9.0, -148.0), Vector3(31.0, 8.0, -4.0), 0.62, 150.0, 0.7, 0.95, 0.0],
-	["chain", Vector3(38.0, -9.0, -128.0), Vector3(39.0, -13.0, 6.0), 0.55, 150.0, 0.66, 0.93, 0.0],
+	["chain", Vector3(-34.0, -9.0, -148.0), Vector3(31.0, 8.0, -4.0), 0.62, 150.0, 0.62, 0.86, 0.0],
+	["chain", Vector3(38.0, -9.0, -128.0), Vector3(39.0, -13.0, 6.0), 0.55, 150.0, 0.58, 0.84, 0.0],
 	["chain", Vector3(20.0, -8.0, 4.0), Vector3(17.0, -4.0, 12.0), 0.4, 150.0, 0.5, 0.8, 0.0],
-	["chain", Vector3(-19.0, -8.0, 144.0), Vector3(9.0, 3.0, -9.0), 0.5, 150.0, 0.86, 1.0, 0.0],
+	["chain", Vector3(-19.0, -8.0, 144.0), Vector3(9.0, 3.0, -9.0), 0.5, 150.0, 0.68, 0.9, 0.0],
 ]
 ## The world: where it hangs, its radius, and how far the finale draws it in.
 const WORLD_AT := Vector3(1560.0, 1010.0, -1500.0)
@@ -75,6 +75,9 @@ func show_state(clock: float, share: float, boost: float, calm: float) -> void:
 		node.position = (piece.at as Vector3) + Vector3(0.0, sin(clock * 0.07 + i * 2.1) * drift, 0.0)
 	if _world:
 		_world.position = WORLD_AT.lerp(Site.HOLE_DIR.normalized() * 4200.0, smoothstep(0.1, 1.0, share) * WORLD_DRAWN)
+		var left := 1.0 - smoothstep(0.75, 0.92, share)
+		_world.scale = Vector3.ONE * WORLD_RADIUS * maxf(left, 0.01)
+		_world.visible = left > 0.0
 
 
 ## One model of the vista under its own material, or null when the file is missing.

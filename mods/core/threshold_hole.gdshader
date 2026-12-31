@@ -158,7 +158,7 @@ void fragment() {
 	vec3 up = cross(right, h);
 	vec2 across = vec2(dot(perp, right), dot(perp, up));
 	// The disk lies a little askew; pulling leans it further.
-	float lean = roll - 0.05 * boost;
+	float lean = roll - 0.085 * boost;
 	vec2 e = vec2(across.x * cos(lean) + across.y * sin(lean), -across.x * sin(lean) + across.y * cos(lean));
 
 	// The shadow grows as the station is swallowed, and closes in at the very end.
@@ -197,7 +197,7 @@ void fragment() {
 	off = (x - 1.0) / 0.09;
 	float rim = exp(-off * off) * step(1.0, x);
 	float side = 1.0 - 0.55 * across.x;
-	col += vec3(3.4, 2.4, 1.3) * ring * side * (1.0 + 0.5 * boost) + vec3(0.34, 0.16, 0.05) * rim * side;
+	col += vec3(3.4, 2.4, 1.3) * ring * side * (1.0 + 0.9 * boost) + vec3(0.34, 0.16, 0.05) * rim * side;
 
 	// The disk, where the bent ray passes its plane: nearest first.
 	if (x < REACH) {
@@ -227,7 +227,7 @@ void fragment() {
 			open *= 1.0 - here.a;
 		}
 		float fade = 1.0 - smoothstep(REACH * 0.8, REACH, x);
-		col = col * mix(1.0, open, fade) + lit * fade * (1.0 + 0.65 * boost);
+		col = col * mix(1.0, open, fade) + lit * fade * (1.0 + 0.95 * boost);
 	}
 
 	// Under the decks there is something to be afraid of: far below, what has already been torn off runs north in one

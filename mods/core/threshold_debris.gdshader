@@ -94,7 +94,7 @@ void vertex() {
 		way_out = turned(NORMAL, axis, spin);
 
 		// Drawn out along its way, thinner and thinner; a thread still shows from far off.
-		float drawn = smoothstep(0.5, 0.92, s);
+		float drawn = max(smoothstep(0.5, 0.92, s), boost * 0.3);
 		float along = dot(v, way);
 		vec3 thin = (v - way * along) * mix(1.0, 0.18, drawn);
 		float dist = length(at - CAMERA_POSITION_WORLD);
@@ -104,6 +104,10 @@ void vertex() {
 		world = at + v * grow;
 		heat = smoothstep(0.42, 0.88, s);
 		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
+	}
+	// At the very end nothing is left to stand before the closing ring.
+	if (dusk > 0.96) {
+		POSITION = vec4(0.0, 0.0, -1.0, 1.0);
 	}
 }
 

@@ -7,6 +7,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, shadows_disabl
 uniform bool puffs = false;
 uniform float clock = 0.0;
 uniform float dusk = 0.0;
+uniform float boost = 0.0;
 uniform float calm = 0.0;
 uniform vec3 hole_dir = vec3(0.0, 0.28, -0.96);
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -37,7 +38,8 @@ void vertex() {
 		float wide = mix(2.0, 4.5, own.w);
 		world = middle + right * VERTEX.x * wide + up * VERTEX.y * wide * 0.32;
 	} else {
-		world = middle + long_way * VERTEX.y * mix(0.04, 0.14, own.w) + side * VERTEX.x * 0.008;
+		// Drawn into long streaks as the hole pulls.
+		world = middle + long_way * VERTEX.y * mix(0.04, 0.14, own.w) * (1.0 + 6.0 * boost) + side * VERTEX.x * 0.008;
 	}
 	float edge = 1.0 - smoothstep(0.36, 0.5, max(abs(at.x) / box.x, abs(at.y) / box.z));
 	fade = edge * smoothstep(puffs ? 4.0 : 0.8, puffs ? 12.0 : 3.0, dist);
@@ -60,7 +62,7 @@ void fragment() {
 		// Soft where it meets the floor, and nothing of it hangs in front of the void as a wall.
 		a *= smoothstep(0.0, 1.8, VERTEX.z - seen.z / seen.w);
 	} else {
-		a = (1.0 - abs(p.x)) * (1.0 - p.y * p.y) * 0.3;
+		a = (1.0 - abs(p.x)) * (1.0 - p.y * p.y) * (0.3 + 0.3 * boost);
 	}
 	ALBEDO = tint;
 	ALPHA = a * fade * (1.0 - 0.75 * calm) * (1.0 - smoothstep(0.82, 0.97, dusk));

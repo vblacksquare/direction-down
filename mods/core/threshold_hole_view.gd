@@ -20,8 +20,9 @@ const FALL := 1.6
 const FOLLOW := 2.2
 const FRESH := 1.5
 const LEAP := 0.2
-## The dying ember the light turns to at the end.
-const EMBER := Color(0.85, 0.26, 0.1)
+## What the light turns to at the end: the key to an ember, the shade to ash (a blue shade under a red key is purple).
+const EMBER := Color(0.93, 0.47, 0.16)
+const ASH := Color(0.47, 0.47, 0.47)
 
 ## The match is paused: nothing moves.
 var held := false
@@ -135,13 +136,18 @@ func _light() -> void:
 		return
 	_lit_as_told = still
 	var air := _level.air
-	var out := smoothstep(0.45, 1.0, _shown)
-	var warm := 1.0 + 0.45 * _pulling - 0.35 * calm
+	# The decks stay readable while the fight goes on: the light only goes out with the last of the station.
+	var out := smoothstep(0.72, 1.0, _shown)
+	var spent := smoothstep(0.1, 0.75, _shown)
+	var warm := 1.0 + 0.7 * _pulling - 0.35 * calm
 	_sun.light_energy = air.sun_energy * warm * lerpf(1.0, 0.12, out)
-	_sun.light_color = (air.sun_color as Color).lerp(EMBER, smoothstep(0.1, 0.75, _shown))
+	_sun.light_color = (air.sun_color as Color).lerp(EMBER, spent)
+	_env.ambient_light_color = ASH
+	_env.ambient_light_sky_contribution = 1.0 - 0.7 * spent
 	_env.ambient_light_energy = air.ambient_energy * lerpf(1.0, 0.1, out) * (1.0 - 0.15 * calm)
 	var fill := _level.get_node_or_null("Fill") as DirectionalLight3D
 	if fill:
+		fill.light_color = (air.fill_color as Color).lerp(ASH, spent)
 		fill.light_energy = air.fill_energy * lerpf(1.0, 0.1, out)
 
 
