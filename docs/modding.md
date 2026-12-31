@@ -4029,6 +4029,10 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 
 - `"current": 1.8, "current_radius": 22.0` on an attack: while it is under way, whoever stands that near its first point
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
+- A current's telegraph may shelter and lift (since API 1.35), set in `aim` so that the client predicts the same.
+  `t.lee`, boxes `[centre, size, yaw]`: whoever stands up to `EnemyAttacks.LEE_REACH` (9 m) behind one of them, down the
+  current, is not carried. `t.aloft`, `[height, times]`: whoever is higher than that above the first point is carried
+  that many times as hard. The Holder's pull uses both.
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
 - `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands. It is called once: by the
