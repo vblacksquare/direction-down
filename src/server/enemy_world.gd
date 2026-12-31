@@ -554,7 +554,8 @@ func spawn(def_id: String, at: Vector3, item_stacks: Dictionary = {}, hp_mult: f
 		big = m.scale * world.rng.randf_range(m.size_min, m.size_max)
 		at = _roomy(at, def.radius * def.size_scale() * big)
 	elite_size[i] = big
-	# Nobody appears in the rock of a vault.
+	# Nobody appears in the rock of a vault, or over a void.
+	at = world.level.firm_near(at, def.radius * def.size_scale() * big + 0.5)
 	at = world.level.into_open(at, def.height * def.size_scale() * big)
 	at.y = world.level.height_at(at.x, at.z) + def.fly_height
 	at = world.level.under_roof(at, def.height * def.size_scale() * big)
@@ -870,6 +871,27 @@ func step(dt: float, share: int = -1) -> void:
 	mind.tell()
 	_think(dt, maxi(share, 0), 1 if share < 0 else shares, targets)
 	_move()
+	if first and world.level.layout.has_abyss():
+		_swallow()
+
+
+## Over a void (Layout.abyss): whoever has dropped under it is swallowed. A boss is put back on the nearest ground, an
+## ally dies, an ordinary enemy dies and pays what a kill pays, to nobody's name.
+func _swallow() -> void:
+	var layout := world.level.layout
+	for i in size:
+		if alive[i] == 0 or pos[i].y >= layout.abyss:
+			continue
+		var def := defs[etype[i]]
+		if def.is_mini() or not def.boss.is_empty() or (world.boss_fight and world.boss_fight.is_boss(i)):
+			var back := world.level.firm_near(Vector3(pos[i].x, 0.0, pos[i].z), _radius[i] + 1.0)
+			pos[i] = Vector3(back.x, world.level.height_at(back.x, back.z) + def.fly_height, back.z)
+			vel[i] = Vector3.ZERO
+			tossed[i] = 0
+			hold_time[i] = 0.0
+			shoves.forget(i)
+		else:
+			world.on_killed({"kind": "none", "id": 0}, {"kind": "enemy", "id": i}, {"tags": {"void": 0}})
 
 
 ## The slots first, first + stride and so on make up their minds: first all of them at once, each for itself, on as many
@@ -1767,6 +1789,10 @@ func _sail(i: int, def: EnemyDef, dt: float) -> void:
 		v.z = 0.0
 		ground = level.height_at(p.x, p.z)
 	var landed := v.y <= 0.0 and np.y <= ground + def.fly_height
+	# A flyer over a void has nothing to come down to: it catches itself where its flight turned.
+	if def.fly_height > 0.0 and ground < level.layout.abyss:
+		landed = v.y <= 0.0
+		ground = np.y - def.fly_height
 	if tossed[i] == THROWN:
 		hold_pull[i] -= dt
 		landed = hold_pull[i] <= 0.001

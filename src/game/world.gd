@@ -30,6 +30,10 @@ const RESUME_COUNTDOWN := 3.0
 const DIFFICULTY_PER_MINUTE: float = Dials.RULES.difficulty_per_minute[0]
 ## How far to the side of the reviver a revived player appears.
 const REVIVE_DISTANCE := 1.2
+## Over a void (LevelGenerator.Layout.abyss): the share of its full health a swallowed hero pays, and the seconds
+## nothing hurts them once they stand again.
+const SWALLOW_SHARE := 0.2
+const SWALLOW_GRACE := 1.5
 ## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
 ## match soon, and free its name before the player reconnects.
 const PEER_TIMEOUT_MIN_MS := 3000
@@ -988,15 +992,18 @@ func pick_enemy_spawn_point() -> Variant:
 	var near := Dials.of("enemy_spawn_near")
 	var far := maxf(Dials.of("enemy_spawn_far"), near)
 	var tries := int(Dials.of("enemy_spawn_tries"))
-	# Under a vault most spots are rock: more tries, and only open ones count.
+	# Under a vault most spots are rock and over a void most are nothing: more tries, and only open ones count.
 	var vaulted := not level.vault.is_empty()
-	if vaulted:
+	var holed := level.layout.has_abyss()
+	if vaulted or holed:
 		tries *= 4
 	for attempt in tries:
 		var angle := rng.randf() * TAU
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		if vaulted and (level.room(p.x, p.z) < Level.HEADROOM or not level.is_open(p.x, p.z)):
+			continue
+		if holed and not (level.layout.is_firm(p.x, p.z, Level.EDGE_CLEAR) and level.is_open(p.x, p.z)):
 			continue
 		p.y = level.height_at(p.x, p.z) + 2.0
 		p = level.under_roof(p, 2.0)
@@ -1008,10 +1015,33 @@ func pick_enemy_spawn_point() -> Variant:
 			return p
 		if fallback == null:
 			fallback = p
-	# With nothing open found round them under a vault, none this time.
-	if vaulted:
+	# With nothing open found round them under a vault or over a void, none this time.
+	if vaulted or holed:
 		return fallback
 	return p if fallback == null else fallback
+
+
+## Server: `p` has dropped under the void's line (LevelGenerator.Layout.abyss). They stand again where they last had
+## firm ground under their feet, else where players come in, and pay a share of their full health, which never kills
+## (hook player.swallowed: the place and the share).
+func swallow(p: Player) -> void:
+	var to := p.firm_at if p.firm_level == level.get_instance_id() else level.player_spawn_point(rng)
+	var ctx := {"world": self, "player": {"kind": "player", "id": p.peer_id}, "position": p.position,
+		"to": level.firm_near(to), "share": SWALLOW_SHARE}
+	Hooks.emit("player.swallowed", ctx)
+	if p.alive:
+		var price := float(p.stats["max_health"]) * clampf(float(ctx.share), 0.0, 1.0)
+		p.hp = maxf(p.hp - price, minf(p.hp, 1.0))
+		p.motor["invuln_time"] = maxf(float(p.motor["invuln_time"]), SWALLOW_GRACE)
+	# Whatever carried it over the edge is over.
+	p.motor["burst_time"] = 0.0
+	p.motor["burst_wait"] = 0.0
+	p.motor["burst_vel"] = Vector3.ZERO
+	p.motor["slide_vel"] = Vector3.ZERO
+	p.motor["slide_push"] = 0.0
+	p.motor["carry"] = false
+	p.motor["cap_time"] = 0.0
+	p.teleport(ctx.to)
 
 
 ## Test switch (--test-effects): every effect in turn, on players and on enemies near them.

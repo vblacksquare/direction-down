@@ -149,6 +149,8 @@ var _nav: SwarmNav
 var _level: Level
 ## Whether the level lies under a vault (Level.vault): nobody steps into its rock.
 var _vaulted := false
+## The void's line (LevelGenerator.Layout.abyss), -INF without one.
+var _line := -INF
 ## As they were before anyone moved.
 var _pos_was: PackedVector3Array
 var _vel_was: PackedVector3Array
@@ -245,6 +247,7 @@ func take(e: EnemyWorld) -> void:
 	_nav = e.nav
 	_level = e.world.level
 	_vaulted = _level.has_vault()
+	_line = _level.layout.abyss
 	_pos = e.pos
 	_vel = e.vel
 	_yaw = e.yaw
@@ -475,6 +478,14 @@ func _move(i: int) -> void:
 		_shoved[i] -= edt
 		if facing == Vector3.ZERO:
 			_yaw[i] = faced
+	# However it got there (off a back, carried on one, set back out of a neighbour, in a hop): one that stood over firm
+	# ground and was not shoved does not end its step over a void.
+	if _line > -INF and not flies and _shoved[i] <= 0.0:
+		var end := _pos[i]
+		if _level.height_at(end.x, end.z) < _line and _level.height_at(start.x, start.z) >= _line:
+			_pos[i] = Vector3(start.x, end.y, start.z)
+			_vel[i] = Vector3(0.0, _vel[i].y, 0.0)
+			_carrier[i] = -1
 	_moved[i] = _pos[i] - start
 
 
@@ -717,6 +728,13 @@ func _walk(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, edt
 		np.z = p.z
 		hv = Vector2.ZERO
 		h = _level.height_at(p.x, p.z)
+	# Nobody walks over the edge of a void by itself; one thrown, shoved or in a leap goes over.
+	if h < _line and vy == 0.0 and _shoved[i] <= 0.0 and _level.height_at(p.x, p.z) >= _line:
+		var along := _along_edge(p, np)
+		hv = Vector2(hv.x if along.x != p.x else 0.0, hv.y if along.z != p.z else 0.0)
+		np.x = along.x
+		np.z = along.z
+		h = _level.height_at(np.x, np.z)
 
 	# Ground (for a jumper also the backs of enemies): step up instantly, fall with gravity.
 	var on_back := _foot >= 0 and _top(_foot) > h
@@ -740,6 +758,16 @@ func _walk(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, edt
 		_yaw[i] = atan2(-facing.x, -facing.z)
 	elif hv.length_squared() > 0.01:
 		_yaw[i] = atan2(-hv.x, -hv.y)
+
+
+## The step from p towards `np`, which is over the void: along the edge, by the one axis that stays on ground, else
+## none.
+func _along_edge(p: Vector3, np: Vector3) -> Vector3:
+	if _level.height_at(np.x, p.z) >= _line:
+		return Vector3(np.x, np.y, p.z)
+	if _level.height_at(p.x, np.z) >= _line:
+		return Vector3(p.x, np.y, np.z)
+	return Vector3(p.x, np.y, p.z)
 
 
 ## A jumper's leap (or the hop of one that only hops over bodies, EnemyDef.hop), as a launch velocity (or ZERO
@@ -827,6 +855,13 @@ func _climb(i: int, p: Vector3, np: Vector3, hv: Vector2, v: Vector3, pace: floa
 		hv = Vector2.ZERO
 		ahead = here
 		_follow[i] = 1
+	# Nor climbed down into a void.
+	if ahead < _line and _shoved[i] <= 0.0 and here >= _line and v.y > -1.0:
+		var along := _along_edge(p, np)
+		hv = Vector2(hv.x if along.x != p.x else 0.0, hv.y if along.z != p.z else 0.0)
+		np.x = along.x
+		np.z = along.z
+		ahead = _level.height_at(np.x, np.z)
 	var floor_y := ahead if _foot < 0 else maxf(ahead, _top(_foot))
 	var face := Vector2.ZERO  # where the enemy looks while on a wall
 	var vy := NAN  # set while it drops; otherwise the vertical speed is what it climbed
@@ -919,6 +954,9 @@ func _fly(i: int, t: int, p: Vector3, np: Vector3, hv: Vector2, dt: float, flags
 		# The rock of a vault ahead is no wall to climb over.
 		if not _vaulted or _level.ceiling(ahead.x, ahead.y, _height[i]) - there >= _height[i]:
 			ground = maxf(ground, there)
+	# Over a void a flyer keeps the height it has.
+	if ground < _line:
+		ground = p.y - _fly_height[t]
 	# Rock, under a vault: no way on there.
 	if _vaulted and _level.ceiling(np.x, np.z, _height[i]) - _level.hover_at(np.x, np.z) < _height[i] \
 			and _level.no_room(p, np.x, np.z, _height[i]):
