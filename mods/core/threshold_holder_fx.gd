@@ -123,6 +123,41 @@ static func lashed(world: World, data: Dictionary) -> void:
 	world.fx_root().add_child(wave)
 
 
+## Before the stones are thrown: a ring of the face's light closes on it from far out, which reads from the deck.
+static func gathering(world: World, data: Dictionary, node: Node3D) -> void:
+	var view := world.boss_view
+	if view == null or world.enemy_view == null or view.state.stage != "fight":
+		return
+	var drawn := world.enemy_view.drawn(view.state.slot)
+	if drawn.is_empty():
+		return
+	var def: EnemyDef = Content.enemies[Site.BOSS]
+	var k := def.height / Chain.MODEL_TOP * float(drawn.size)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.45
+	torus.outer_radius = 1.66
+	ring.mesh = torus
+	var amber := StandardMaterial3D.new()
+	amber.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	amber.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	amber.albedo_color = Color(AMBER, 0.0)
+	ring.material_override = amber
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var face := Vector3(0.0, 10.45, -2.75) * k
+	ring.position = drawn.position + Basis(Vector3.UP, drawn.yaw) * face
+	# Stood up, facing where it faces.
+	ring.basis = Basis(Vector3.UP, drawn.yaw) * Basis(Vector3.RIGHT, PI * 0.5)
+	node.add_child(ring)
+	ring.scale = Vector3.ONE * 3.4 * k
+	var windup := float(data.windup)
+	var closing := ring.create_tween().set_parallel()
+	closing.tween_property(ring, "scale", Vector3.ONE * k, windup).set_ease(Tween.EASE_IN) \
+		.set_trans(Tween.TRANS_QUAD)
+	closing.tween_property(amber, "albedo_color:a", 0.95, windup)
+	closing.chain().tween_callback(ring.queue_free)
+
+
 static func pressing(world: World, data: Dictionary, node: Node3D) -> void:
 	var at: Vector3 = data.points[0]
 	var orb := _orb(0.4)
@@ -189,6 +224,14 @@ static func pulling(world: World, data: Dictionary, node: Node3D) -> void:
 	node.add_child(gale)
 	for box: Array in data.get("lee", []):
 		node.add_child(_still(world, box))
+
+
+## Behind a thrown stone: grit, and the amber of the face it circled.
+static func shard_trail(on: Node, params: Dictionary) -> void:
+	var at: Vector3 = params.position
+	var motes := FxMotes.of(on)
+	motes.puff(at, Vector3(0.0, 0.3, 0.0), DUST, 0.7, 0.6, 1.8, 0.5, 0.2)
+	motes.puff(at, Vector3.ZERO, Color(AMBER, 0.75), 0.45, 0.9, 0.2, 0.22, 0.0)
 
 
 ## The still air behind a stone: pale on the deck, fading out where the pull takes hold again.
@@ -420,7 +463,8 @@ class Lash extends Node3D:
 		_links.instance_count = int(_length / LINK) + 1
 		var many := MultiMeshInstance3D.new()
 		many.multimesh = _links
-		many.material_override = Palette.toon(Chain.IRON)
+		# Lighter and thinner than on the arm: it lies at the watcher's feet, between them and the camera.
+		many.material_override = Palette.toon(Chain.IRON.lightened(0.2))
 		add_child(many)
 		_lay()
 
@@ -451,7 +495,7 @@ class Lash extends Node3D:
 			var x := z.cross(Vector3.UP).normalized()
 			var basis := Basis(x, x.cross(z).normalized(), z) * Basis(Vector3(0.0, 0.0, 1.0),
 				0.25 if i % 2 == 0 else PI * 0.5 + 0.25)
-			_links.set_instance_transform(n, Transform3D(basis.scaled_local(Vector3.ONE * 0.9), here))
+			_links.set_instance_transform(n, Transform3D(basis.scaled_local(Vector3.ONE * 0.68), here))
 			n += 1
 		_links.visible_instance_count = n
 
@@ -465,7 +509,7 @@ class Lash extends Node3D:
 			high = HUMP * exp(-d * d / 7.0) + 0.6 * exp(-pow(d + 6.0, 2.0) / 9.0)
 			swing *= clampf((s - _front) / 6.0, 0.0, 1.0)
 		var at := _from + _ahead * s + side * swing
-		at.y = _world.level.height_at(at.x, at.z) + 0.35 + high
+		at.y = _world.level.height_at(at.x, at.z) + 0.22 + high
 		return at
 
 	func _dust(delta: float) -> void:

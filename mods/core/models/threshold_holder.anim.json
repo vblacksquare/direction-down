@@ -1,9 +1,9 @@
 {
 	"version": 2,
-	"vertices": 55489,
+	"vertices": 55498,
 	"bones": 36,
 	"ids_per_row": 55,
-	"table_rows": 1009,
+	"table_rows": 1010,
 	"frames": 3439,
 	"data": "threshold_holder.vat",
 	"bounds": {
@@ -14,7 +14,7 @@
 		],
 		"size": [
 			18.1111,
-			15.6877,
+			15.7901,
 			21.0878
 		]
 	},

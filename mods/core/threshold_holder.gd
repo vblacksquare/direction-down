@@ -126,9 +126,11 @@ func _shapes() -> void:
 
 
 func _attacks() -> void:
-	api.projectile({"id": "holder_shard", "speed": 30.0, "gravity": 4.0, "radius": 0.8, "life": 6.0,
+	# Its trail is what reads at 25 m: a dark stone coming straight at the eye is a dot.
+	api.vfx({"id": "holder_shard_trail", "play": Fx.shard_trail})
+	api.projectile({"id": "holder_shard", "speed": 30.0, "gravity": 4.0, "radius": 1.0, "life": 6.0,
 		"splash_radius": 2.4, "color": Color(0.42, 0.42, 0.47), "shape": "rock", "glow": 0.12,
-		"hit_sound": "holder_stone", "mark": "crater"})
+		"trail_vfx": "holder_shard_trail", "hit_sound": "holder_stone", "mark": "crater"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater", "shove": true})
 		api.enemy_attack(d)
@@ -158,7 +160,7 @@ func _attacks() -> void:
 		"salvos": [1, 1, 1, 1, 1], "duration": 2.0, "muzzle": Vector3(0.0, 12.0, -3.0), "damage": 8.0,
 		"windup": 1.4, "recover": 0.8, "cooldown": 11.0, "min_range": 9.0, "max_range": 90.0, "knock": 8.0,
 		"knock_up": 4.0, "moves": 0.4, "air": true, "lead": 0.8, "hit_sound": "holder_chain", "mark": "",
-		"shove": false})
+		"shove": false, "warn_view": Fx.gathering})
 	# Ground. It presses a point of darkness into the deck.
 	own.call({"id": "holder_press", "anim": "press", "shape": "holder_press", "at": "target", "windup": 1.4,
 		"recover": 0.6, "cooldown": 14.0, "min_range": 4.0, "max_range": 60.0, "air": true,

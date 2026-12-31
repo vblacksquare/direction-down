@@ -363,8 +363,8 @@ def face(parts):
     parts.add(torus(FACE, 1.03, 0.022, tilt, "inner", RING, sides=48, tube=5), "ring")
     for k in range(ORBS):
         at = orbit_point(k)
-        size = 0.34 + 0.11 * ((k * 3) % 4) / 3.0
-        b = block(at - v(0.7, 0.7, 0.7), at + v(0.7, 0.7, 0.7), step=0.05)
+        size = 0.46 + 0.14 * ((k * 3) % 4) / 3.0
+        b = block(at - v(0.9, 0.9, 0.9), at + v(0.9, 0.9, 0.9), step=0.06)
         b.melt([lump(at, (size * 1.15, size, size * 0.9), 70 + k, planes=9)])
         weather(b, 80 + k, chips=0, chisel=8)
         parts.add(b.carve(160, STONE), "orb%d" % k)
