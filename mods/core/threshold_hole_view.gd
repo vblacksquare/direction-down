@@ -8,6 +8,8 @@ signal gone(view: Node)
 
 const Site := preload("threshold_site.gd")
 const Table := preload("threshold_hole_table.gd")
+const Vista := preload("threshold_hole_vista.gd")
+const Debris := preload("threshold_debris.gd")
 const HOLE := "res://mods/core/threshold_hole.gdshader"
 const SKY := "res://mods/core/threshold_hole_sky.gdshader"
 ## Seconds a pull takes to set in, and to let go.
@@ -40,6 +42,8 @@ var _env: Environment
 var _sun: DirectionalLight3D
 var _hole: ShaderMaterial
 var _lit_as_told := true
+var _vista: Vista
+var _debris: Debris
 
 
 func setup(ctx: Dictionary) -> void:
@@ -56,6 +60,10 @@ func setup(ctx: Dictionary) -> void:
 	# The dust glows towards the hole.
 	_env.fog_sun_scatter = 0.35
 	_make_hole()
+	_vista = Vista.new()
+	add_child(_vista)
+	_debris = Debris.new()
+	add_child(_debris)
 	_update()
 	_clear_far_land()
 
@@ -98,7 +106,8 @@ func advance(delta: float) -> void:
 	_pull_left = maxf(_pull_left - delta, 0.0)
 	var target := _pull_to if _pull_left > 0.0 else 0.0
 	_pulling = move_toward(_pulling, target, delta / (RISE if target > _pulling else FALL))
-	clock += delta * (1.0 + 5.0 * _pulling)
+	# Everything runs harder as it pulls and as it swallows, and settles when the watch is relieved.
+	clock += delta * (1.0 + 6.0 * _pulling + 2.5 * _shown) * (1.0 - 0.8 * calm)
 	_shown = lerpf(_shown, _want, 1.0 - exp(-FOLLOW * delta))
 	if absf(_shown - _want) < 0.001:
 		_shown = _want
@@ -113,6 +122,8 @@ func _update() -> void:
 	_hole.set_shader_parameter("dusk", _shown)
 	_hole.set_shader_parameter("calm", calm)
 	_hole.set_shader_parameter("plain", not bool(Settings.values.far_scenery))
+	_vista.show_state(clock, _shown, _pulling, calm)
+	_debris.show_state(clock, _shown, _pulling, calm)
 	_light()
 
 
