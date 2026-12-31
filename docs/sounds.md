@@ -333,8 +333,8 @@ if it is at that tempo (32272 samples a beat at 44.1 kHz) and 8, 20 or 40 bars l
 The endings `run_won` / `run_lost` are sounds (HUD above), written by the same script. They are music of 14 s, so the
 track is silent under them (`Music.play_ending`); they fade out if the next run starts sooner.
 
-**Loudness**, near LUFS (`volume_db` 0): the menu -16, the ship -17, the bosses -13.5; the run -22 with the atmosphere alone,
--19 with the rhythm, -15 with all four layers, which peak at -1.6 dB.
+**Loudness**, near LUFS: the menu -16, the ship -17, the bosses -13.5 (all at `volume_db` 0); the run -20 with the atmosphere
+alone (`volume_db` +2, the other layers 0), -18 with the rhythm, -14 with all four layers, which peak at -0.9 dB.
 
 **Player** (`src/autoload/music.gd`, client only): the layers of a track play through
 `AudioStreamSynchronized`, and menu, run, ship and the boss tracks are clips of one `AudioStreamInteractive` with a
