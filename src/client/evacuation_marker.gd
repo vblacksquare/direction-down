@@ -5,6 +5,8 @@ extends Control
 ## never been here knows where to run. Gone once one stands in the zone.
 
 const RADIUS := 11.0
+## How far from the screen's edge the mark stops, clear of the corner panels and of the countdown.
+const EDGE := 130.0
 ## Over the ground of the zone, metres.
 const OVER := 3.0
 
@@ -34,7 +36,7 @@ func _draw() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if at == null or camera == null:
 		return
-	var spot := PingView.place(camera, at, size)
+	var spot := PingView.place(camera, at, size, EDGE)
 	var point: Vector2 = spot.point
 	PingView.draw_icon(self, point, "ring", Palette.PLAYER_NEON, RADIUS)
 	var viewer := hud.world.view_player()

@@ -136,7 +136,8 @@ func _check_relief() -> void:
 	await _until(func() -> bool: return _state().holding.size() == 1, 10.0)
 	var me := _world.local_player
 	_check("holding the key takes it", [_state().holding, me.motor.holding], [[me.peer_id], true])
-	_check("... the bar says who holds", hud._evacuation_bar._course.text.contains("Host"), true)
+	_check("... the bar tells the holder so, once", [hud._evacuation_bar._about.text.get_slice(" · ", 0),
+		hud._evacuation_bar._course.text], [Describe.t("HUD_COLLAPSE_HOLDING"), ""])
 	_check("... and only letting go is offered", InteractHint.text(_world, me),
 		Describe.t("HUD_HOLD_RELEASE") % Binds.hint("interact"))
 	_check("... no dock to run to any more", view.dock(me), null)
@@ -151,6 +152,7 @@ func _check_relief() -> void:
 	s = _state()
 	_check("one who joins late sees the countdown and who holds", [s.stage, s.holding.size(), s.end],
 		["leaving", 1, "swallowed"])
+	_check("... and by name", _world.hud._evacuation_bar._course.text, Describe.t("HUD_HOLD_WHO") % "Host")
 	_check("... with no gun, as it is", [_world.evacuation_view.gunless(), _world.local_player.alive], [true, false])
 	await _wait(1.0)
 	_check("... and the way off as far as it is", _world.evacuation_view._share > 0.05, true)

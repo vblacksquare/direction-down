@@ -84,7 +84,7 @@ func _update_swallowed(view: EvacuationView, p: Player, stage: String) -> void:
 		"leaving":
 			var kills := Evacuation.fog_kills(view.state, view.clock)
 			var about := "HUD_COLLAPSE_KILLS" if kills else "HUD_COLLAPSE_COMING"
-			if p.motor.get("holding", false):
+			if p == view.world.local_player and p.motor.get("holding", false):
 				about = "HUD_COLLAPSE_HOLDING"
 			elif Evacuation.in_zone(view.state, p.position):
 				about = "HUD_COLLAPSE_ALL_INSIDE" if view.state.hurried else "HUD_COLLAPSE_INSIDE"
@@ -96,13 +96,13 @@ func _update_swallowed(view: EvacuationView, p: Player, stage: String) -> void:
 			_count(view, kills)
 
 
-## Who holds the boss point, by name ("" for nobody).
+## Who holds the boss point, by name ("" for nobody, and for this player alone: the line above says it).
 func _holders(view: EvacuationView) -> String:
-	var names: Array = []
-	for id: int in view.state.get("holding", []):
-		var p: Player = view.world.players.get(id)
-		if p:
-			names.append(p.player_name)
+	var own := view.world.local_player
+	if own and view.state.get("holding", []) == [own.peer_id]:
+		return ""
+	# By the names the server sent: one who has left the game holds it still.
+	var names: Array = view.state.get("holders", [])
 	return Describe.t("HUD_HOLD_WHO") % ", ".join(names) if not names.is_empty() else ""
 
 

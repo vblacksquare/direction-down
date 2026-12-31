@@ -92,7 +92,7 @@ const LIST := {
 		"set_weather": "Server, since API 1.21: brings a weather over the level and keeps it; \"\" gives the level its own back",
 		"current_at": "Metres a second the water and the attacks under way drag whoever stands there",
 		"item_open": "Server: whether a card may be given: not locked, or somebody in the match has earned it",
-		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home; since API 1.35 also where the zone is (`at`), how it ends (`end`), the boss point and who holds it (`hold_at`, `hold_radius`, `holding`)",
+		"evacuation_state": "The evacuation as this side knows it: its stage, landing zone and votes to fly home; since API 1.35 also where the zone is (`at`), how it ends (`end`), the boss point and who holds it (`hold_at`, `hold_radius`, `holding`, `holders`)",
 		"capture_input": "Client: takes the input from the game under an id: `{\"move\", \"look\", \"actions\", \"cursor\"}`",
 		"release_input": "Client: gives it back",
 		"set_pause": "Server: a source holds the match still, or lets it go",

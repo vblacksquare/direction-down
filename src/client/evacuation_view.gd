@@ -53,7 +53,7 @@ var hides_all := false
 var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "leaves_at": 0.0, "ends_at": 0.0,
 	"time": 1.0, "ready_time": 0.0, "hurried": false, "poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "fog_start": 0.0,
 	"burn": 1.0, "saved": [], "at": "boss", "end": "fire", "hold_at": Vector3.ZERO, "hold_radius": 0.0,
-	"holding": [], "span": 1.0}
+	"holding": [], "holders": [], "span": 1.0}
 var sight: OrbitalSight
 var fog: VoidFog
 var fire: Hellfire
@@ -163,7 +163,8 @@ func apply(p_state: Dictionary) -> void:
 				Sfx.play_at("sight_part", state.center)
 				_toast("HUD_EVACUATION_OPEN", Palette.PLAYER_NEON)
 		"leaving":
-			_toast("HUD_EVACUATION_FOG" if gun else title(), FOG_COLOR)
+			if gun:  # without one the bar says what falls, and a toast would only say it twice
+				_toast("HUD_EVACUATION_FOG", FOG_COLOR)
 			Sfx.play("evacuation_alarm")
 			Music.set_boss(true)
 		"burning":
