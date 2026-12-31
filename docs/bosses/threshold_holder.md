@@ -3,7 +3,8 @@
 The last of the station's guards, and the last fight of the chapter. Its left arm is wound in chains that run over the
 edge of the deck into the black hole: with that hand it holds what must not be let go, so it fights with the other.
 The fight turns on the moment it does let go. Code: [threshold_holder.gd](../../mods/core/threshold_holder.gd), looks:
-`threshold_holder_fx.gd`. Keys and limits: [README.md](README.md).
+`threshold_holder_fx.gd` and `threshold_holder_chain.gd`, model `tools/blender/threshold_holder*.py`. Keys and limits:
+[README.md](README.md).
 
 ## Abilities
 
@@ -15,7 +16,7 @@ and the blocks have it written in).
 | Reap | 5 | 1.3 | 20 | the free hand sweeps low before it, 16 m, walking | jump, step out of the wedge |
 | Palm | 8 | 1.5 | 24 | the free hand comes down flat on a hero, 7 m | leave the circle |
 | Chain lash | 10 | 1.6 | 20 | a slack loop jerked: a wave runs 45 m along a lane | jump it, step aside |
-| Stones | 11 | 1.4 | 5 × 8 | the stones of its face, one after another; reaches who flies | walk on, stand behind cover |
+| Stones | 11 | 1.4 | 5 × 8 | a ring of light closes on its face, then its stones fly one after another; reaches who flies | walk on, stand behind cover |
 | Darkness | 14 | 1.4 | 26 | a black point pressed into the deck: draws for 8 s, then falls in | walk out |
 | Haul | 18 | 1.8 | 0 | it hauls on the chain, the deck jolts: all on their feet slide north | jump as it snaps |
 | Let go | 36 | 2.0 | | the hand opens and the hole takes hold | below |
@@ -32,6 +33,9 @@ along marked lanes (18). Answers:
 - Otherwise it hauls the chain home itself at the end: a heavy ring out 36 m (24), to be jumped.
 
 ## The body
+
+A stone colossus (13 m, size 1.5), the free hand huge, a cowl, and a black sphere ringed in amber for a face with five
+stones circling it. The chain runs from the left fist over the deck and the edge into the sky towards the hole.
 
 Before the fight it stands over its point, its back to the party, looking at the hole; it turns its head first. It dies
 on its knees facing the hole, tries to close its hand, and stays there as stone.
