@@ -18,7 +18,7 @@ HOME=/tmp/playtest-home godot --headless --fixed-fps 60 --path . --script res://
 | `--team=a,b,...` | navij | One bot per character named |
 | `--skill=weak\|middling\|good` or `0`..`1` | middling | Reaction, aim, dodging (`SKILLS` in `bot.gd`); a number is between them: 0 weak, 0.5 middling, 1 good |
 | `--reaction=S`, `--aim=DEG` | by skill | The reaction time and the aim error alone |
-| `--difficulty=ID` | normal | calm, normal, hard, merciless, or a mod's |
+| `--difficulty=ID` | normal | calm, normal, hard, merciless, suffering, or a mod's |
 | `--modifiers=a,b` | none | Run modifiers |
 | `--planets=N`, `--minutes=M` | 5, 60 | Where the run is cut off: a journey has no end of its own |
 | `--planet-minutes=M` | 25 | One planet longer than this breaks the run off as `stuck` |
@@ -772,4 +772,22 @@ merciless is hard; the old calm is gone. Merciless adds twice what hard adds, an
 | hard | 1.5 | 1.3 | 1.15 | 1.5 | 30% |
 | merciless | 2 | 1.6 | 1.3 | 3 | 30% |
 
-Arithmetic only, nothing was run or played: [rebalance/pace.md](rebalance/pace.md#the-names-moved-a-step).
+Arithmetic only, nothing was run or played: [rebalance/pace.md](rebalance/pace.md#five-difficulties).
+
+## Five difficulties, 31 December 2026
+
+Normal was heavy, so the whole ladder moved two steps down in one day and got a fifth at the top. They are written in
+the lobby as orders of the Commission. `calm` to `merciless` are each the step below of a ladder that was tried first
+the same day (`calm` 0.75 / 0.75 / 0.85 / 0.6 is new); `suffering` keeps the leap from `merciless` that the step above
+it had: about half the hero's units.
+
+| Id | Shown as | Enemies | Their damage | Their health | Growth of the threat | The revived rise with | Hero's units against the monsters' |
+|---|---|---|---|---|---|---|---|
+| calm | Errand | 0.75 | 0.75 | 0.85 | 0.6 | 50% | 2.25 |
+| normal (default) | Contract | 0.85 | 0.85 | 0.9 | 0.75 | 50% | 1.5 |
+| hard | Rush Contract | 1 | 1 | 1 | 1 | 50% | 1.0 |
+| merciless | No Guarantees | 1.2 | 1.15 | 1.1 | 1.3 | 30% | 0.67 |
+| suffering | One Way | 1.6 | 1.4 | 1.25 | 2.6 | 30% | 0.33 |
+
+The last column is the aim from the second planet on, against a planet's first wave
+([rebalance/pace.md](rebalance/pace.md#five-difficulties)). Arithmetic only, nothing was run or played.

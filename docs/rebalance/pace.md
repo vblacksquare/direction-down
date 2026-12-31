@@ -6,41 +6,30 @@ Cards of the higher rarities became rarer and stronger on 28 December ([rarity.m
 the same day: prices and pay now climb curves. On 29 December the growth of enemies and the four difficulties were
 fitted to the units a hero holds ("The threat in units"). What follows is the state after all of it.
 
-## The names moved a step
+## Five difficulties
 
-Later on 29 December the difficulties moved a step, and merciless became new. **The rest of this file, its tables
-included, keeps the names of before**:
+On 31 December the ladder moved down and got a fifth step. **The rest of this file, its tables included, keeps the names
+of 29 December**:
 
-| In this file | In the game now | Enemies / damage / health / growth of the threat |
+| In the rest of this file | In the game now | Enemies / damage / health / growth of the threat |
 |---|---|---|
-| Calm | gone | |
-| Normal | `calm` | 1 / 1 / 1 / 1 |
-| Hard | `normal` | 1.2 / 1.15 / 1.1 / 1.3 |
-| Merciless | `hard` | 1.5 / 1.3 / 1.15 / 1.5 |
-| | `merciless` | 2 / 1.6 / 1.3 / 3 |
+| | `calm` (Errand) | 0.75 / 0.75 / 0.85 / 0.6 |
+| Calm | `normal` (Contract) | 0.85 / 0.85 / 0.9 / 0.75 |
+| Normal | `hard` (Rush Contract) | 1 / 1 / 1 / 1 |
+| Hard | `merciless` (No Guarantees) | 1.2 / 1.15 / 1.1 / 1.3 |
+| Merciless | gone | |
+| | `suffering` (One Way) | 1.6 / 1.4 / 1.25 / 2.6 |
 
-E is 50 on it at minute 0. The new merciless, one hero, counted as below, with the hero's units of the other difficulties:
+The two new ones, one hero, planets of 8 minutes, counted as below:
 
-| Planet | 1 | 2 | 3 | 4 | 5 |
+| | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| Difficulty at the end, 8 minutes | 4.6 | 9.8 | 16.5 | 24.6 | 34.2 |
-| E at the end, 8 minutes | 193 | 327 | 479 | 661 | 892 |
-| H / E, middle / end, 8 minutes | 0.18 / 0.26 | 0.25 / 0.27 | 0.25 / 0.26 | 0.24 / 0.25 | 0.23 / 0.23 |
-| H / E, middle / end, 6 minutes | 0.19 / 0.28 | 0.27 / 0.30 | 0.29 / 0.31 | 0.29 / 0.29 | 0.27 / 0.27 |
-| Boss of 1450 at the end, 8 minutes, seconds | 389 | 454 | 468 | 425 | 380 |
-| Its hardest blow (32), no armor | 87 | 124 | 166 | 212 | 262 |
+| E at the end, `calm` | 9 | 31 | 55 | 80 | 107 |
+| H / E, middle / end, `calm` | 8.23 / 5.72 | 3.05 / 2.87 | 2.32 / 2.31 | 1.99 / 2.04 | 1.82 / 1.88 |
+| E at the end, `suffering` | 147 | 263 | 381 | 522 | 697 |
+| H / E, middle / end, `suffering` | 0.24 / 0.34 | 0.31 / 0.34 | 0.32 / 0.33 | 0.30 / 0.31 | 0.29 / 0.29 |
 
-From the second planet on a hero with 100 health and no defence dies of a boss's hardest blow. The first boss on
-merciless, by the minute it is called (health of 1450, solo; before is the old merciless, `hard` now):
-
-| Minute | 1 | 2 | 4 | 6 | 8 |
-|---|---|---|---|---|---|
-| Before | 2.7k | 4.3k | 8.1k | 12.5k | 17.4k |
-| After | 4.8k | 9.1k | 19.7k | 32.1k | 45.7k |
-
-A boss called at once is still close to its health at difficulty 1, whatever the growth. Kills the waves send pay by the
-difficulty (`Dials.director_scarcity`), so on merciless a kill also brings more gold and experience: 1.3 times at the end
-of the first planet. That is not in the hero's units above.
+E is 33 on `suffering` at minute 0.
 
 ## What changed
 

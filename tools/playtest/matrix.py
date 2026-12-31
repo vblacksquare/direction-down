@@ -31,7 +31,7 @@ def experiments():
         out["solo_%s" % who] = (["--team=%s" % who], 16)
         for skill in ["weak", "good"]:
             out["skill_%s_%s" % (skill, who)] = (["--team=%s" % who, "--skill=%s" % skill], 8)
-        for difficulty in ["calm", "hard", "merciless"]:
+        for difficulty in ["calm", "hard", "suffering"]:
             out["diff_%s_%s" % (difficulty, who)] = (["--team=%s" % who, "--difficulty=%s" % difficulty], 8)
     out["group_2"] = (["--team=navij,cyborg"], 8)
     out["group_2b"] = (["--team=archer,navij"], 8)

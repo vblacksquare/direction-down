@@ -67,7 +67,8 @@ Spelling: "armor", "honor" (US); "colour", "harbour", "favourite" (UK) — as th
 
 | Russian | English |
 | --- | --- |
-| Затишье, Обычная, Тяжёлая, Беспощадная | Lull, Normal, Harsh, Merciless |
+| Поручение, Контракт, Срочный контракт, Без гарантий, В один конец | Errand, Contract, Rush Contract, No Guarantees, One Way |
+| Задание Комиссии; Списаны | Commission's order; Written off |
 | Тихо, Настороже, Опасность, Охота, Натиск, Расплата | Quiet, Wary, Danger, Hunt, Onslaught, Doom |
 
 ## Packs and rarities

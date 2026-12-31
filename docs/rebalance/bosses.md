@@ -14,19 +14,20 @@ little faster. **The rest of this file is of the numbers before it.**
 - Blows: `damage_pct` 30 on the boss itself. **The `damage` of its attacks is written without it**: at most 32, or 25 with
   a windup of 1.1 s or less, lands as 42 and 32. A cast in nobody's name (slot −1) does not get it.
 
-One hero, planets of 8 minutes, `calm`:
+One hero, planets of 8 minutes, `hard`:
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
 | Difficulty at the boss | 2.2 | 4.1 | 6.4 | 9.3 | 12.6 |
 | Health of 3850, against before | 14k, × 1.50 | 40k, × 1.37 | 79k, × 1.33 | 133k, × 1.32 | 204k, × 1.31 |
 | Growth of a boss / of an enemy | 3.7 / 3.2 | 10.3 / 7.6 | 20 / 14 | 35 / 22 | 53 / 31 |
-| Fight, seconds: calm | 122 | 126 | 125 | 111 | 98 |
-| normal | 174 | 186 | 186 | 167 | 148 |
-| hard | 211 | 229 | 231 | 207 | 184 |
-| merciless | 526 | 597 | 611 | 553 | 494 |
+| Fight, seconds: calm | 67 | 60 | 57 | 50 | 44 |
+| normal | 85 | 81 | 79 | 70 | 61 |
+| hard | 122 | 126 | 125 | 111 | 98 |
+| merciless | 174 | 189 | 191 | 170 | 151 |
+| suffering | 427 | 508 | 522 | 471 | 419 |
 
-Called early it is no longer soft: in the first minute 4.6k on calm (2.0k before) and 8.8k on merciless (4.8k before).
+Called early it is no longer soft: in the first minute 4.6k on hard (2.0k before) and 7.9k on suffering.
 Counted only; the bosses are being remade one by one ([../bosses/README.md](../bosses/README.md)).
 
 ## What changed
@@ -147,8 +148,8 @@ Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and 
 
 On normal one hero with no defence lives through any one blow up to the end of planet 5, on planets of 8 minutes too.
 
-(The names below are those before the difficulties [moved a step](pace.md#the-names-moved-a-step): normal is calm now,
-hard is normal, merciless is hard. On the merciless of today a fight takes about 5 times as long as on calm.)
+(The names below are those of 29 December, see [the five difficulties](pace.md#five-difficulties): calm is `normal` now,
+normal is `hard`, hard is `merciless`. On `suffering` a fight takes about 4 times as long as on `hard`.)
 
 **The difficulties.** A boss's health follows the difficulty and the `enemy_health` dial, so against normal a fight
 takes about 0.65 as long on calm, 1.5 times on hard and 1.85 times on merciless (planets of 8 minutes, one hero: 46–63 s,
