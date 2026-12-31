@@ -25,9 +25,11 @@ const RULES := {"map_blocks": MAP_BLOCKS, "ring_blocks": RING_BLOCKS, "relief": 
 	"river": false, "crater_min": 0, "crater_max": 0}
 
 
-static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout:
+## The station keeps its own size whatever the run's rules say (a mod's "level.rules" may shrink or grow every map):
+## its dock and anchor stand where Site says, and a map of another size would leave them outside it or lost in it.
+static func generate(run_seed: int, pieces: Array[LevelPieceDef], _rules: Dictionary) -> LevelGenerator.Layout:
 	var plan := Plan.new()
-	plan.layout = LevelGenerator.blank(int(rules.map_blocks), int(rules.ring_blocks))
+	plan.layout = LevelGenerator.blank(MAP_BLOCKS, RING_BLOCKS)
 	plan.layout.abyss = ABYSS
 	plan.layout.terrain.fill(VOID)
 	plan.rng.seed = hash([run_seed, "threshold"])
