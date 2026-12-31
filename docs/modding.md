@@ -4516,6 +4516,7 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
+| `boss_health` | 0.85 | 0.01-100 | Share of its health every boss and mini-boss has, a mod's too: times what its definition, the difficulty, the players and `health_mult` make of it |
 | `ally_max` | 40 | 0-500 | The most allies of the players alive at once (since API 1.18, see [sides](#sides-and-allies)) |
 | `entity_max` | 128 | 0-1000 | The most [entities](#entities) of mods at once (since API 1.18) |
 | `team_gold` | 1 | 0-1 | 1: gold is shared by the team that earned it (since API 1.18, see [teams](#teams)) |

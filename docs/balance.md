@@ -773,3 +773,9 @@ merciless is hard; the old calm is gone. Merciless adds twice what hard adds, an
 | merciless | 2 | 1.6 | 1.3 | 3 | 30% |
 
 Arithmetic only, nothing was run or played: [rebalance/pace.md](rebalance/pace.md#the-names-moved-a-step).
+
+## Bosses 15% lighter, 31 December 2026
+
+Bosses were too thick. Every boss and mini-boss has 0.85 of its health on every difficulty: the rule `boss_health`,
+over the definition, the difficulty and the players. Arithmetic only, nothing was run or played:
+[rebalance/bosses.md](rebalance/bosses.md#15-less-health-31-december-2026).

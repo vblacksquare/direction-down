@@ -142,6 +142,9 @@ const RULES := {
 	"chests_on_heights": [1.0, 0.0, 1.0], "revival_allowed": [1.0, 0.0, 1.0],
 	# The boss point: metres from which a player activates it.
 	"boss_activate_range": [4.0, 1.0, 50.0],
+	# The share of its health every boss and mini-boss (EnemyDef.boss) has, a mod's too, on every difficulty: over what
+	# its definition, the difficulty and the players make of it.
+	"boss_health": [0.85, 0.01, 100.0],
 	# The most allies of the players alive at once (EnemyWorld.set_side), apart from the director's limit.
 	"ally_max": [40.0, 0.0, 500.0],
 	# The most networked things of mods at once (Entities).

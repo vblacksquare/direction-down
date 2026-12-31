@@ -101,7 +101,7 @@ func _check_activation() -> void:
 	_check("the boss is there", fight.stage, "fight")
 	_check("... in its first phase", fight.phase, 1)
 	_check("... with its items", _world.enemies.items[fight.slot], {"test_fists": 1})
-	_check("health scales with two players", _world.enemies.max_hp[fight.slot], 3000.0 * 1.8, 100.0)
+	_check("health scales with two players", _world.enemies.max_hp[fight.slot], 3000.0 * 1.8 * Dials.of("boss_health"), 100.0)
 	_check("clients are told", fight.state().stage, "fight")
 	_quiet()
 

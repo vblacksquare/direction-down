@@ -713,6 +713,8 @@ func restat(i: int) -> void:
 func _refresh_body(i: int) -> void:
 	var s := stats[i]
 	max_hp[i] = float(s["max_health"]) * Dials.of("enemy_health")
+	if not defs[etype[i]].boss.is_empty():
+		max_hp[i] *= Dials.of("boss_health")
 	speed[i] = float(s["move_speed"]) * (1.0 + float(s["move_speed_pct"]) / 100.0) * Dials.of("enemy_speed")
 	size_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("size_pct", 0.0)) / 100.0, 0.0) * own_size[i] * elite_size[i])
 	time_code[i] = EnemyCodec.code(maxf(1.0 + float(s.get("time_pct", 0.0)) / 100.0, 0.0) * own_time[i])

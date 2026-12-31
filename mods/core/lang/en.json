@@ -1948,6 +1948,7 @@
 	"RULE_BARRIER_PULSE_PERIOD": "how often the periodic barrier appears, seconds",
 	"RULE_BARRIER_PULSE_TIME": "how long the periodic barrier lasts, seconds",
 	"RULE_BOSS_ACTIVATE_RANGE": "from how far the boss point activates, metres",
+	"RULE_BOSS_HEALTH": "share of their health that bosses have",
 	"RULE_ALLY_MAX": "how many player allies can exist at once",
 	"RULE_ENTITY_MAX": "how many mod objects (turrets, cargo, totems) can exist at once",
 	"RULE_TEAM_GOLD": "whether only the earning team gets gold (1 yes, 0 no)",
