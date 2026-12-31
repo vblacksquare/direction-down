@@ -2700,7 +2700,9 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 
 `size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; Hex is 0.595):
 it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one, unless
-`camera` says how many metres behind the shoulder it hangs (since API 1.30; 3.5 for an ordinary hero, 4.6 for Hex). Its
+`camera` says how many metres behind the shoulder it hangs (since API 1.30; 3.5 for an ordinary hero, 3.73 for Hex).
+`camera_height` hangs it that many metres higher than the size has it (since API 1.36; 0, and 0.3 for Hex); where the
+character aims from (`p.eye()`) goes up with it, so that shots still land under the crosshair. Both grow with it. Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
 always did. In a mod's ability, take `p.size_scale()` for a place on the body and `p.growth()` for a reach.

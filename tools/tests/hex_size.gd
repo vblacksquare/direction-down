@@ -39,9 +39,13 @@ func _run() -> void:
 	var walker := _as("hex")
 	_check("its size", [walker.size, walker.growth], [SIZE, 1.0])
 	_check("... what it collides with", walker.capsule, [0.4 * SIZE, SIZE], 0.001)
-	_check("... where it aims from", walker.eye, 1.6 * SIZE, 0.001)
+	_check("... where it aims from: its camera's height up", walker.eye, 1.6 * SIZE + 0.3, 0.001)
 	_check("... how big it is to what hits it", _world.size_of_player(1), SIZE, 0.0001)
-	_check("... its camera farther off than anyone's", [hero.camera, walker.camera], [3.5, 4.6], 0.01)
+	_check("... its camera farther off than anyone's", [hero.camera, walker.camera], [3.5, 3.73], 0.01)
+	_check("... and only its camera is raised", Content.characters.values().filter(
+		func(c: CharacterDef) -> bool: return c.camera_height != 0.0).map(func(c: CharacterDef) -> String: return c.id), ["hex"])
+	_check("... an ordinary hero aims from where it did", hero.eye, 1.6, 0.001)
+	_check("... and others' cameras hang where they did", ["", "ruda", "navij", "toll"].map(_back), [3.5, 3.5, 3.5, 3.5])
 	var def: CharacterDef = Content.characters["hex"]
 	var own := def.camera
 	def.camera = 0.0
@@ -55,6 +59,7 @@ func _run() -> void:
 	_check("what makes it grow goes on top", [grown.size, grown.growth], [SIZE * 1.5, 1.5], 0.01)
 	_check("... and its reach with it", [walker.reach, grown.reach], [[true, false], [true, true]])
 	_check("... and its camera follows that in full", grown.camera, walker.camera * 1.5, 0.05)
+	_check("... its height too", grown.eye, walker.eye * 1.5, 0.02)
 	_player.stat_overrides = {}
 
 	await _check_drawn()
@@ -88,6 +93,13 @@ func _as(character: String) -> Dictionary:
 func _plain_stats(character: String) -> Dictionary:
 	var def: CharacterDef = Content.characters[character]
 	return StatBlock.compute(def.stats, _player.items)
+
+
+## The camera distance the definition of this character gives, metres.
+func _back(character: String) -> float:
+	_world.set_character(_player, character)
+	_player.recompute_stats()
+	return snappedf(_player.camera_back(), 0.01)
 
 
 ## The model in a match and on the pedestal.
