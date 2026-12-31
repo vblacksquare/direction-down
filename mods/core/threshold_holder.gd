@@ -135,10 +135,10 @@ func _shapes() -> void:
 
 
 func _attacks() -> void:
-	# Its trail is what reads at 25 m: a dark stone coming straight at the eye is a dot.
+	# Its trail and its amber heat are what read at 25 m: a dark stone coming at the eye in the station's light is a dot.
 	api.vfx({"id": "holder_shard_trail", "play": Fx.shard_trail})
 	api.projectile({"id": "holder_shard", "speed": 30.0, "gravity": 4.0, "radius": 1.0, "life": 6.0,
-		"splash_radius": 2.4, "color": Color(0.42, 0.42, 0.47), "shape": "rock", "glow": 0.12,
+		"splash_radius": 2.4, "color": Color(0.54, 0.38, 0.25), "shape": "rock", "glow": 0.3,
 		"trail_vfx": "holder_shard_trail", "hit_sound": "holder_stone", "mark": "crater"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater", "shove": true})
