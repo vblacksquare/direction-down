@@ -125,7 +125,7 @@ func _shapes() -> void:
 
 func _attacks() -> void:
 	api.projectile({"id": "holder_shard", "speed": 30.0, "gravity": 4.0, "radius": 0.8, "life": 6.0,
-		"splash_radius": 2.4, "color": Color(0.14, 0.14, 0.17), "shape": "rock", "glow": 0.0,
+		"splash_radius": 2.4, "color": Color(0.42, 0.42, 0.47), "shape": "rock", "glow": 0.12,
 		"hit_sound": "holder_stone", "mark": "crater"})
 	var attack := func(d: Dictionary) -> void:
 		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater", "shove": true})
@@ -159,7 +159,7 @@ func _attacks() -> void:
 		"shove": false})
 	# Ground. It presses a point of darkness into the deck.
 	own.call({"id": "holder_press", "anim": "press", "shape": "holder_press", "at": "target", "windup": 1.4,
-		"recover": 0.6, "cooldown": 14.0, "min_range": 4.0, "max_range": 60.0, "air": false,
+		"recover": 0.6, "cooldown": 14.0, "min_range": 4.0, "max_range": 60.0, "air": true,
 		"warn_sound": "holder_dark", "warn_view": Fx.pressing})
 	api.enemy_attack({"id": "holder_well", "shape": "circle", "radius": 5.5, "damage": 26.0, "windup": WELL_SECONDS,
 		"current": WELL_PULL, "current_radius": WELL_REACH, "knock_up": 8.0, "air": true, "grows": false,
@@ -170,7 +170,7 @@ func _attacks() -> void:
 		"strike_view": Fx.hauled, "air": false})
 	# The signature: it lets go.
 	own.call({"id": "holder_letgo", "anim": "letgo", "windup": 2.0, "recover": 0.4, "cooldown": 36.0,
-		"warn_sound": "holder_roar", "warn_view": Fx.letting_go})
+		"air": true, "warn_sound": "holder_roar", "warn_view": Fx.letting_go})
 	for i in 3:
 		api.enemy_attack({"id": "holder_pull_%d" % (i + 1), "shape": "holder_pull", "damage": 0.0, "windup": PULL_STEP,
 			"current": [2.0, 3.5, 5.0][i], "current_radius": NORTH * 2.0, "air": true, "grows": false,
@@ -218,7 +218,7 @@ func _holder() -> void:
 		"control_resist": 85.0,
 		"color": Color(0.3, 0.31, 0.34),
 		# tools/blender/threshold_holder.py, made as tall as `height`.
-		"model": "models/hollow_pillar.glb",
+		"model": "models/threshold_holder.glb",
 		"tracks": "treant_track",
 		"death_sound": "boss_death",
 		"death_view": Fx.dies,
@@ -238,8 +238,8 @@ func _holder() -> void:
 				"holder_stones": ["holder_press"],
 				"holder_palm": ["holder_sweep"],
 			},
+			# No stance: the chain's leash walks it (_walk), and no head of its own does.
 			"nature": {
-				"stance": 8.0,
 				"against": {
 					# She flies: what reaches up.
 					"ruda": {"holder_stones": 1.4, "holder_lash": 1.1},
@@ -510,7 +510,7 @@ func _on_death(ctx: Dictionary) -> void:
 		# What is left of it, for who comes later: a mark in the solids, under the deck.
 		var at: Vector3 = ctx.position
 		world.solids.add({"center": at + Vector3(0.0, -30.0, 0.0), "size": Vector3(0.2, 0.2, 0.2), "yaw": 0.0,
-			"walkable": false, "data": {REMNANT_KEY: true, "at": at}})
+			"walkable": false, "data": {REMNANT_KEY: true, "stays": Fx.rest_spot(world.boss_fight.point(), at)}})
 
 
 # --- The darkness -------------------------------------------------------------
