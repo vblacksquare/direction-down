@@ -4214,7 +4214,7 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 
 The chapter's own boss (`threshold_holder`) has `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0`:
 the station falls, the dock is a long way back, and somebody may stay. `World.evacuation_state()` says `at`, `end`,
-`hold_at`, `hold_radius`, `holding` (peer ids) and `span` (the whole countdown in seconds) as well. Who holds is in
+`hold_at`, `hold_radius`, `holding` (peer ids), `holders` (their names, also of one who has left the game) and `span` (the whole countdown in seconds) as well. Who holds is in
 their movement state too (`motor.holding`). The hook `evacuation.hold` (`world, player, holding`) says when a place is
 taken or let go, and the client hook `evacuation.view` (`world, state, time_left, share`), every frame of an evacuation,
 how far the way off has gone: `share` grows to 0.8 with the countdown and to 1 as the ship leaves. Draw what falls

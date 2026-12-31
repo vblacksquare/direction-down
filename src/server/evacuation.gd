@@ -345,7 +345,8 @@ func state() -> Dictionary:
 		"leaves_at": leaves_at, "time": float(rules.time), "ready_time": float(rules.ready_time), "hurried": hurried,
 		"poison_time": float(rules.poison_time), "rush": float(rules.rush), "fog_from": fog_from, "fog_start": fog_start,
 		"burn": float(rules.burn), "saved": saved, "home": homeward.keys(), "at": str(rules.at), "end": str(rules.end),
-		"hold_at": hold_at, "hold_radius": float(rules.hold_radius), "holding": holding.keys(), "span": _span,
+		"hold_at": hold_at, "hold_radius": float(rules.hold_radius), "holding": holding.keys(),
+		"holders": holding.values(), "span": _span,
 		"title": str(rules.title)}
 
 
