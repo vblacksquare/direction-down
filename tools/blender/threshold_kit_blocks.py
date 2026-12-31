@@ -140,8 +140,9 @@ def link(m, centre, long, wide, thick, axis="y", yaw=0.0, mat="th_metal", sides=
     lb.sweep(m, out, [thick / 2] * len(out), sides, mat, closed=broken <= 0.0, rng=rng, tint=tint)
 
 
-def chain(m, a, b, size, mat="th_metal", rng=None, sag=0.0, missing=(), sides=5):
-    """A chain from a to b of links `size` long, every other one turned a quarter."""
+def chain(m, a, b, size, mat="th_metal", rng=None, sag=0.0, missing=(), sides=5, torn=False):
+    """A chain from a to b of links `size` long, every other one turned a quarter. `torn`: its end hangs free, the
+    last link bent open and drawn after the hole (north is -z)."""
     a, b = np.array(a, float), np.array(b, float)
     length = float(np.linalg.norm(b - a))
     n = max(2, int(round(length / (size * 0.72))))
@@ -170,7 +171,48 @@ def chain(m, a, b, size, mat="th_metal", rng=None, sag=0.0, missing=(), sides=5)
         for k in range(5):
             ang = math.pi + math.pi * k / 4
             loop.append(mid + d * (-half + r * math.sin(ang)) + across * (r * math.cos(ang)))
+        if torn and i == n - 1:
+            # Open where it gave way, and pulled aside.
+            loop = [v + np.array((0.0, 0.0, -size * 0.7)) * max(0.0, float(np.dot(v - p, d)) / size) for v in loop[2:9]]
+            lb.sweep(m, loop, [size * 0.09] * len(loop), sides, mat, closed=False, rng=rng)
+            continue
         lb.sweep(m, loop, [size * 0.09] * len(loop), sides, mat, closed=True, rng=rng)
+
+
+def tether(m, start, long, size, rng, sides=5, climb=(0.0, 0.76, -0.65), away=(0.0, 0.27, -1.0), bend=120.0,
+           mat="th_far"):
+    """A great chain that goes to the hole: it leaves `start` steeply, turns north over `bend` metres and runs on
+    until it is lost against the disk. `long` metres of links `size` long at first, and longer the farther they are,
+    so that it stays a chain to the eye."""
+    p = np.array(start, float)
+    a, b = np.array(climb, float), np.array(away, float)
+    a /= np.linalg.norm(a)
+    b /= np.linalg.norm(b)
+    first = size
+    gone, i = 0.0, 0
+    while gone < long:
+        size = first * (1.0 + max(0.0, gone - 180.0) / 420.0)
+        step = size * 0.72
+        t = min(gone / bend, 1.0)
+        t = t * t * (3.0 - 2.0 * t)
+        d = a * (1.0 - t) + b * t
+        d /= np.linalg.norm(d)
+        q = p + d * step
+        mid = (p + q) / 2
+        side = np.cross(d, (1.0, 0.0, 0.0))
+        side /= np.linalg.norm(side)
+        across = side if i % 2 == 0 else np.cross(d, side)
+        half = max(size / 2 - size * 0.3, 0.0)
+        r = size * 0.3
+        loop = []
+        for end, turn_by in ((1.0, 0.0), (-1.0, math.pi)):
+            for k in range(5):
+                ang = turn_by + math.pi * k / 4
+                loop.append(mid + d * (end * half + r * math.sin(ang)) + across * (r * math.cos(ang)))
+        lb.sweep(m, loop, [size * 0.09] * len(loop), sides, mat, closed=True, rng=rng)
+        p = q
+        gone += step
+        i += 1
 
 
 def arc(cx, cy, z, r, a0, a1, n):

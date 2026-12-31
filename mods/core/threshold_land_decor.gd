@@ -8,12 +8,14 @@ const Site := preload("threshold_site.gd")
 ## The far great things: id, place (x mirrored with the plan), the way its face looks.
 const GIANTS := [
 	["giant_ring", Vector3(-150.0, 6.0, -165.0), Vector2(0.45, 1.0)],
-	["giant_chain", Vector3(100.0, 0.0, -200.0), Vector2(-0.3, 1.0)],
+	["giant_chain", Vector3(100.0, 0.0, -200.0), Vector2(0.0, 1.0)],
 	["giant_gate", Vector3(0.0, -4.0, -232.0), Vector2(0.0, 1.0)],
 	["giant_guard", Vector3(182.0, -30.0, 20.0), Vector2(-1.0, 0.25)],
 	["giant_spire", Vector3(-188.0, -12.0, 100.0), Vector2(1.0, 0.0)],
 	["giant_wreck", Vector3(112.0, -34.0, 196.0), Vector2(-0.6, -1.0)],
 ]
+## The pieces that are only marks in a floor.
+const FLAT: PackedStringArray = ["landing_ring", "inlay_ring", "inlay_line", "cracks"]
 ## Decks of these names are great ones: a keel hangs under them.
 const KEELS: PackedStringArray = ["dock", "fork", "anchor", "hall_low", "hall_mid", "hall_high", "yard"]
 
@@ -24,6 +26,8 @@ var _pieces := {}
 var _scenes := {}
 var _rng := RandomNumberGenerator.new()
 var _roots: Array[Node3D] = []
+## What lies flush in a floor: drawn apart, for it casts no shadow (a shadow of a finger's height only flickers).
+var _flat: Array[Node3D] = []
 var _mirror := 1.0
 
 
@@ -44,6 +48,15 @@ static func build(level: Level) -> void:
 	made._floors()
 	made._giants()
 	LevelMerge.merge(level, made._roots)
+	# The merge frees what it empties: what it made is told apart by name, not by its place among the children.
+	var had := {}
+	for child: Node in level.get_children():
+		had[child.get_instance_id()] = true
+	LevelMerge.merge(level, made._flat)
+	for child: Node in level.get_children():
+		var drawn := child as MeshInstance3D
+		if drawn and not had.has(drawn.get_instance_id()):
+			drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A piece's model at `at`, its front turned to `face`.
@@ -61,7 +74,10 @@ func _set_down(id: String, at: Vector3, face: Vector2, scale := 1.0) -> void:
 	node.rotation.y = atan2(face.x, face.y)
 	node.scale = Vector3.ONE * scale
 	_level.add_child(node)
-	_roots.append(node)
+	if id in FLAT:
+		_flat.append(node)
+	else:
+		_roots.append(node)
 
 
 ## Whether there is nothing at (x, z): what hangs there is seen.
@@ -182,5 +198,5 @@ func _giants() -> void:
 		_set_down(str(g[0]), Vector3(at.x * _mirror, at.y, at.z), Vector2(face.x * _mirror, face.y).normalized())
 	for side in [-1.0, 1.0]:
 		var at := Vector3(Site.ANCHOR.x + side * 50.0, -0.5, Site.ANCHOR.y - 14.0)
-		_set_down("chain_rise", at, Vector2.DOWN, 1.6)
+		_set_down("chain_rise", at, Vector2.DOWN)
 		_set_down("under_pylon", at + Vector3(0.0, -0.2, 0.0), Vector2.DOWN, 1.3)

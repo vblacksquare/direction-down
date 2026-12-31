@@ -36,7 +36,8 @@ def great_ring(p, rng):
                       chips=0)
     for a, length in ((2.4, 30.0), (4.3, 18.0), (5.5, 44.0), (0.4, 22.0)):
         x, y = (r - 5.0) * math.cos(a), (r - 5.0) * math.sin(a)
-        kit.chain(m, (x, y, 0.0), (x + rng.uniform(-3, 3), y - length, 0.0), 4.2, rng=rng, sides=5)
+        kit.chain(m, (x, y, 0.0), (x + rng.uniform(-3, 3), y - length, -length * 0.35), 4.2, rng=rng, sides=5,
+                  torn=True)
     for k in range(14):  # what broke off it, drifting by
         a = rng.uniform(0.6, 1.8)
         d = r + rng.uniform(-10, 16)
@@ -54,8 +55,8 @@ def great_guard(p, rng):
                               (-26.0, -14.0, 9.0, "th_dark"), (-42.0, -26.0, 5.5, "th_stone"),
                               (-58.0, -42.0, 2.6, "th_dark")):
         kit.stone(m, rng, -half, half, y0, y1, -half * 0.85, half * 0.85, mat, bevel=1.4, chips=5)
-    kit.chain(m, hand, (-46.0, -30.0, 22.0), 6.5, sag=9.0, rng=rng)
-    kit.chain(m, hand, (30.0, -46.0, 12.0), 6.5, sag=4.0, rng=rng)
+    kit.chain(m, hand, (-46.0, -30.0, 22.0), 6.5, sag=9.0, rng=rng, torn=True)
+    kit.chain(m, hand, (30.0, -46.0, -12.0), 6.5, sag=4.0, rng=rng, torn=True)
     for x, z in ((-15.0, 12.0), (14.0, 13.0), (15.5, -11.0)):
         kit.drum(m, rng, x, z, 0.0, rng.uniform(5.0, 13.0), 1.9, 9, "th_stone", flute=0.14, bevel=0.5)
 
@@ -106,6 +107,9 @@ def great_chain(p, rng):
         kit.link(m, tuple(mid), long, long * 0.6, long * 0.17, yaw=(step % 2) * math.pi / 2 + 0.3, rng=rng, sides=8,
                  broken=0.22 if step == 9 else 0.0)
         step += 1
+    # And on to what it holds: no end of it can be seen.
+    kit.tether(m, tuple(pts[-1]), 1100.0, 15.0, rng, sides=6, climb=tuple(pts[-1] - pts[-2]), away=(0.0, 0.18, -1.0),
+               bend=240.0)
     kit.stone(m, rng, -9.0, 9.0, -60.0, -48.0, -9.0, 9.0, "th_dark", bevel=2.0, chips=5)
 
 
