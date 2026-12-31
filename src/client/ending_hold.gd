@@ -6,6 +6,7 @@ extends Node3D
 ## way they face and what grows quiet as they turn to stone is the planet's to say (hook "ending.hold").
 
 const STONE := "res://src/client/ending_hold.gdshader"
+const CHAIN := "res://src/client/ending_hold_chain.gdshader"
 const MOST := 12
 ## Metres between those in the row, and how far its ends are drawn back, by the square of the metres from its middle.
 const APART := 2.3
@@ -29,27 +30,37 @@ const QUIET_TIME := 16.0
 ## The share of the picture's colour that is left.
 const COLOUR_LEFT := 0.7
 ## The links of the chains, metres: half the width of one, the thickness of its iron, how long to how wide, and from the
-## middle of one to the middle of the next.
+## middle of one to the middle of the next. Far out they are made larger, so that they still read as links.
 const LINK_WIDE := 0.12
 const LINK_IRON := 0.046
 const LINK_LONG := 1.7
 const LINK_STEP := 0.29
-## On their feet, leaning back against the pull, the head up, both hands before them on the chain.
-const HOLD := {"height": 0.9, "bones": {
-	"spine": Vector3(0.0, 0.99, 0.1), "chest": Vector3(0.0, 0.98, 0.18), "neck": Vector3(0.0, 0.97, -0.22),
-	"head": Vector3(0.0, 0.98, -0.2),
-	"thigh.L": Vector3(-0.11, -0.9, -0.42), "shin.L": Vector3(-0.03, -0.99, 0.12),
-	"thigh.R": Vector3(0.13, -0.96, 0.24), "shin.R": Vector3(0.02, -0.94, 0.34),
-	"upper_arm.L": Vector3(-0.1, -0.82, -0.56), "forearm.L": Vector3(0.3, -0.2, -0.93), "hand.L": Vector3(0.2, -0.3, -0.93),
-	"upper_arm.R": Vector3(0.18, -0.9, -0.38), "forearm.R": Vector3(-0.28, -0.25, -0.93), "hand.R": Vector3(-0.2, -0.3, -0.93)},
+const LINK_NEAR := 18.0
+## The chains run this far out, metres, and hang this much in the middle of their first reach of SAG_SPAN metres.
+const CHAIN_LONG := 700.0
+## Metres the far end of a chain stands aside for every metre its holder does: they go into the dark apart.
+const FAN := 7.0
+const SAG := 0.3
+const SAG_SPAN := 34.0
+## Radians those with hands stand turned from the pull, the right side drawn back: the chain passes them in full view.
+const TURNED := -0.6
+## On their feet, side on and leaning back against the pull, the left hand forward on the chain and the right drawn back.
+const HOLD := {"height": 0.89, "bones": {
+	"spine": Vector3(0.0, 0.98, 0.18), "chest": Vector3(0.0, 0.96, 0.27), "neck": Vector3(-0.08, 0.98, -0.16),
+	"head": Vector3(-0.12, 0.98, -0.14),
+	"thigh.L": Vector3(-0.2, -0.86, -0.47), "shin.L": Vector3(-0.04, -0.99, 0.1),
+	"thigh.R": Vector3(0.2, -0.94, 0.28), "shin.R": Vector3(0.05, -0.92, 0.39),
+	"upper_arm.L": Vector3(-0.05, -0.6, -0.8), "forearm.L": Vector3(0.12, 0.12, -0.99), "hand.L": Vector3(0.0, 0.1, -1.0),
+	"upper_arm.R": Vector3(0.62, -0.66, 0.42), "forearm.R": Vector3(-0.2, 0.12, -0.97), "hand.R": Vector3(-0.35, 0.1, -0.93)},
 	"weapon": {"at": Vector3(-0.66, 0.04, 0.1), "yaw": 0.15}}
 ## The mage holds hanging a little over the floor, as she does everything.
 const HOLD_RUDA := {"height": 1.12, "clip": "hover", "bones": {
-	"neck": Vector3(0.0, 0.98, -0.18), "head": Vector3(0.0, 0.98, -0.18),
-	"upper_arm.L": Vector3(-0.2, -0.82, -0.53), "forearm.L": Vector3(0.3, -0.2, -0.93), "hand.L": Vector3(0.2, -0.3, -0.93),
-	"upper_arm.R": Vector3(0.2, -0.82, -0.53), "forearm.R": Vector3(-0.3, -0.2, -0.93), "hand.R": Vector3(-0.2, -0.3, -0.93),
-	"thigh.L": Vector3(-0.03, -0.99, -0.12), "shin.L": Vector3(0.0, -0.96, 0.28),
-	"thigh.R": Vector3(0.03, -0.93, -0.36), "shin.R": Vector3(0.0, -0.85, 0.53)},
+	"spine": Vector3(0.0, 0.98, 0.14), "chest": Vector3(0.0, 0.97, 0.2), "neck": Vector3(-0.08, 0.98, -0.16),
+	"head": Vector3(-0.12, 0.98, -0.14),
+	"upper_arm.L": Vector3(-0.08, -0.62, -0.78), "forearm.L": Vector3(0.12, 0.12, -0.99), "hand.L": Vector3(0.0, 0.1, -1.0),
+	"upper_arm.R": Vector3(0.6, -0.68, 0.42), "forearm.R": Vector3(-0.2, 0.1, -0.97), "hand.R": Vector3(-0.35, 0.1, -0.93),
+	"thigh.L": Vector3(-0.05, -0.97, -0.22), "shin.L": Vector3(0.0, -0.96, 0.28),
+	"thigh.R": Vector3(0.05, -0.93, 0.36), "shin.R": Vector3(0.0, -0.8, 0.6)},
 	"float": 0.02}
 
 
@@ -67,16 +78,22 @@ class Holding extends HeroRest:
 				_player.pause()
 			_bend(_pose)
 
-	## Where the hands are, or the front of a body without any.
-	func grip() -> Vector3:
-		if _skeleton:
-			var left := _skeleton.find_bone("hand.L")
-			var right := _skeleton.find_bone("hand.R")
-			if left >= 0 and right >= 0:
-				var at := _skeleton.get_bone_global_pose(left).origin.lerp(_skeleton.get_bone_global_pose(right).origin, 0.5)
-				return _skeleton.global_transform * at
+	func has_hands() -> bool:
+		return _skeleton != null and _skeleton.find_bone("hand.L") >= 0 and _skeleton.find_bone("hand.R") >= 0 \
+				and _skeleton.find_bone("forearm.L") >= 0 and _skeleton.find_bone("forearm.R") >= 0
+
+	## Where the palms are (two points), or one at the front of a body without any.
+	func grip() -> PackedVector3Array:
+		var out := PackedVector3Array()
+		if has_hands():
+			for side: String in ["L", "R"]:
+				var wrist := _skeleton.get_bone_global_pose(_skeleton.find_bone("hand." + side)).origin
+				var elbow := _skeleton.get_bone_global_pose(_skeleton.find_bone("forearm." + side)).origin
+				out.append(_skeleton.global_transform * (wrist + (wrist - elbow).normalized() * 0.07))
+			return out
 		var place := (model.get_parent() as Node3D).global_transform
-		return place.origin - place.basis.z * 0.9 + Vector3.UP * 0.7
+		out.append(place.origin - place.basis.z * 0.9 + Vector3.UP * 0.7)
+		return out
 
 
 var camera: Camera3D
@@ -92,12 +109,14 @@ var _level: Level
 ## The middle of the row on the floor, the way it faces (flat), metres from it to the drop.
 var _at := Vector3.ZERO
 var _toward := Vector3.FORWARD
+## The way the chains run: the way they face, rising to what pulls.
+var _pull := Vector3.FORWARD
 var _edge := 4.0
 ## func(quiet: float): 0 as it starts, 1 once all is quiet, below 0 once the picture is gone.
 var _settle := Callable()
 var _rests: Array[Holding] = []
 var _stones: Array[ShaderMaterial] = []
-var _chains: Array[MultiMeshInstance3D] = []
+var _chains: Array[ShaderMaterial] = []
 var _dust: CPUParticles3D
 var _hidden: Array[Node3D] = []
 var _saturation := 1.0
@@ -116,6 +135,7 @@ func _init(level: Level, p_party: Array) -> void:
 	var flat: Vector3 = ctx.toward
 	flat.y = 0.0
 	_toward = flat.normalized() if flat.length_squared() > 0.001 else Vector3.FORWARD
+	_pull = (ctx.toward as Vector3).normalized() if flat.length_squared() > 0.001 else _toward
 	_edge = float(ctx.edge)
 	_settle = ctx.settle
 
@@ -147,6 +167,9 @@ func advance(delta: float, _ending_time: float) -> void:
 		# Stone does not breathe.
 		breathing = 1.0 - smoothstep(0.3, 0.9, taken)
 		_rests[i].advance(time * breathing + i, delta * breathing)
+		_chains[i].set_shader_parameter("stone", taken)
+		_chains[i].set_shader_parameter("tremble", 1.0 - smoothstep(0.2, 0.8, taken))
+		_chains[i].set_shader_parameter("beat", time)
 		if taken > 0.6:
 			_still(heroes[i])
 	var quiet := smoothstep(0.0, 1.0, (time - QUIET_FROM) / QUIET_TIME)
@@ -209,6 +232,8 @@ func _put_hero(i: int, at: Vector3, turn: float) -> void:
 		model.scale = Vector3.ONE * def.size
 	var rest := Holding.new(model, def.rig if def else {}, i)
 	_rests.append(rest)
+	if rest.has_hands():
+		place.rotation.y = turn + TURNED
 	var stone := ShaderMaterial.new()
 	stone.shader = load(STONE)
 	# Over what glows of them as well.
@@ -218,7 +243,7 @@ func _put_hero(i: int, at: Vector3, turn: float) -> void:
 	for mesh: Node in model.find_children("*", "GeometryInstance3D", true, false):
 		if not mesh is GPUParticles3D and not mesh is CPUParticles3D:
 			(mesh as GeometryInstance3D).material_overlay = stone
-	_put_chain(rest.grip(), at, stone)
+	_put_chain(rest.grip(), at)
 
 
 ## Out of what is stone, nothing burns or steams any more.
@@ -228,51 +253,84 @@ func _still(model: Node3D) -> void:
 			(node as Node3D).visible = false
 
 
-## A chain from a pair of hands to the edge and over it, taut, out towards what pulls: the chains fan apart as they go.
-func _put_chain(grip: Vector3, feet: Vector3, stone: ShaderMaterial) -> void:
+## A chain out of a pair of hands, drawn tight to what pulls; what is left of it behind the rear hand lies on the floor.
+func _put_chain(grip: PackedVector3Array, feet: Vector3) -> void:
+	var front := grip[0]
+	var rear := grip[grip.size() - 1]
+	if rear.dot(_toward) > front.dot(_toward):
+		front = grip[grip.size() - 1]
+		rear = grip[0]
 	var right := _toward.cross(Vector3.UP).normalized()
-	var off := right * (grip - _at).dot(right)
-	var brink := feet + right * (grip - feet).dot(right) + _toward * _edge + Vector3.UP * 0.28
-	var way := Curve3D.new()
-	way.add_point(grip, Vector3.ZERO, _toward * 0.8 + Vector3.DOWN * 0.35)
-	way.add_point(brink, -_toward * 1.0 + Vector3.UP * 0.16, _toward * 1.6 + Vector3.DOWN * 0.12)
-	way.add_point(brink + _toward * 16.0 + off * 0.9 + Vector3.DOWN * 0.9, -_toward * 6.0 + Vector3.UP * 0.1, _toward * 14.0 + Vector3.DOWN * 0.2)
-	# Further out what pulls has lifted them: they run up and away to it.
-	way.add_point(brink + _toward * 70.0 + off * 3.4 + Vector3.UP * 1.5, -_toward * 18.0 + Vector3.DOWN * 2.0,
-		_toward * 40.0 + Vector3.UP * 5.0)
-	way.add_point(brink + _toward * 210.0 + off * 7.0 + Vector3.UP * 34.0, -_toward * 45.0 + Vector3.DOWN * 10.0)
+	var links: Array[Transform3D] = []
+	var data: Array[Color] = []
+	# The tail: down from the rear hand and back along the floor.
+	if grip.size() > 1:
+		var down := Vector3(rear.x, feet.y + 0.05, rear.z) - _toward * 0.3 + right * 0.12
+		var tail := Curve3D.new()
+		tail.add_point(rear, Vector3.ZERO, -_pull * 0.3)
+		tail.add_point(down, Vector3.UP * 0.55, -_toward * 0.3)
+		tail.add_point(down - _toward * 1.3 + right * 0.45, _toward * 0.5 - right * 0.1)
+		var length := tail.get_baked_length()
+		for k in range(1, int(length / LINK_STEP)):
+			_link(links, data, tail.sample_baked(k * LINK_STEP, true), tail.sample_baked((k + 1) * LINK_STEP, true),
+					0.0, 1.0)
+	# The taut length: from the rear hand through the front one and on, straight but for its own weight.
+	var held := rear.distance_to(front)
+	var way := (_pull * CHAIN_LONG + right * (rear - _at).dot(right) * FAN).normalized()
+	var out := 0.0
+	while out < CHAIN_LONG:
+		var size := maxf(pow((out + 14.0) / LINK_NEAR, 0.85), 1.0)
+		var next := out + LINK_STEP * size
+		var from := _taut(rear, front, held, way, out)
+		_link(links, data, from, _taut(rear, front, held, way, next), maxf(out - held, 0.0), size)
+		out = next
 	var link := TorusMesh.new()
 	link.outer_radius = LINK_WIDE
 	link.inner_radius = LINK_WIDE - LINK_IRON
 	link.rings = 8
 	link.ring_segments = 5
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color(0.24, 0.23, 0.22)
-	iron.metallic = 0.6
-	iron.roughness = 0.4
+	var iron := ShaderMaterial.new()
+	iron.shader = load(CHAIN)
+	iron.set_shader_parameter("side", right)
+	iron.set_shader_parameter("phase", _chains.size() * 2.3)
 	link.material = iron
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
 	many.mesh = link
-	var length := way.get_baked_length()
-	many.instance_count = int(length / LINK_STEP)
-	for k in many.instance_count:
-		var from := way.sample_baked(k * LINK_STEP, true)
-		var to := way.sample_baked(minf((k + 1) * LINK_STEP, length), true)
-		var ahead := (to - from).normalized()
-		var flat := ahead.cross(Vector3.UP).normalized()
-		if flat.length_squared() < 0.5:
-			flat = right
-		var up := flat.cross(ahead)
-		# Each link stands across the one before it. The torus lies in its own x-z: z runs along the chain.
-		var across := flat if k % 2 == 0 else up
-		var basis := Basis(across, ahead.cross(across), ahead * LINK_LONG)
-		many.set_instance_transform(k, Transform3D(basis, from))
+	many.instance_count = links.size()
+	for k in links.size():
+		many.set_instance_transform(k, links[k])
+		many.set_instance_custom_data(k, data[k])
 	var chain := MultiMeshInstance3D.new()
 	chain.multimesh = many
-	chain.material_overlay = stone
 	add_child(chain)
-	_chains.append(chain)
+	_chains.append(iron)
+
+
+## The point of a taut chain `out` metres along it from the rear hand, the front one `held` metres along, going `way`
+## past it.
+func _taut(rear: Vector3, front: Vector3, held: float, way: Vector3, out: float) -> Vector3:
+	if out < held:
+		return rear.lerp(front, out / held)
+	var past := out - held
+	return front + way * past + Vector3.DOWN * SAG * sin(PI * clampf(past / SAG_SPAN, 0.0, 1.0))
+
+
+## One link between two points of a chain, `along` metres from the hands, `size` times the one in the hand. Each
+## stands across the one before it.
+func _link(links: Array[Transform3D], data: Array[Color], from: Vector3, to: Vector3, along: float, size: float) -> void:
+	var ahead := (to - from).normalized()
+	if ahead.length_squared() < 0.5:
+		return
+	var flat := ahead.cross(Vector3.UP).normalized()
+	if flat.length_squared() < 0.5:
+		flat = _toward.cross(Vector3.UP).normalized()
+	# The torus lies in its own x-z: z runs along the chain.
+	var across := flat if links.size() % 2 == 0 else flat.cross(ahead)
+	var basis := Basis(across * size, ahead.cross(across) * size, ahead * LINK_LONG * size)
+	links.append(Transform3D(basis, from))
+	data.append(Color(along, size, 0.0, 0.0))
 
 
 ## Dust that sifts down over the row once they begin to turn.
