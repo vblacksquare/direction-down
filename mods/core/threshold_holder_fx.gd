@@ -171,7 +171,7 @@ static func pressing(world: World, data: Dictionary, node: Node3D) -> void:
 static func well(world: World, data: Dictionary, node: Node3D) -> void:
 	var at: Vector3 = data.points[0]
 	var dark := Well.new()
-	dark.setup(world, at, float(data.windup), _orb(0.6))
+	dark.setup(world, at, float(data.windup), _orb(0.45))
 	node.add_child(dark)
 	Sfx.play_at("holder_dark", at)
 
