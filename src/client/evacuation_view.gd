@@ -48,6 +48,8 @@ const SHARE_SPEED := 0.12
 
 var world: World
 ## As Evacuation.state().
+## Nobody is seen at all: the picture of an ending has the place to itself (RunEnding).
+var hides_all := false
 var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "leaves_at": 0.0, "ends_at": 0.0,
 	"time": 1.0, "ready_time": 0.0, "hurried": false, "poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "fog_start": 0.0,
 	"burn": 1.0, "saved": [], "at": "boss", "end": "fire", "hold_at": Vector3.ZERO, "hold_radius": 0.0,
@@ -299,7 +301,7 @@ func course() -> String:
 
 ## Whether this player has left the planet: nobody sees them any more.
 func took(p: Player) -> bool:
-	return state.stage in ["burning", "over"] and state.saved.has(p.peer_id) and _since_departure() > GONE_AFTER
+	return hides_all or state.stage in ["burning", "over"] and state.saved.has(p.peer_id) and _since_departure() > GONE_AFTER
 
 
 ## The camera of whoever left (or watches one who did) rises from `own` and looks down at the burning sector.

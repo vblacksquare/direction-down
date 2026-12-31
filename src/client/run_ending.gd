@@ -62,15 +62,18 @@ static func facts_of(p_world: World, p_summary: Dictionary) -> Dictionary:
 		"teams": str(p_summary.get("winner_team", "")) != "" or p_summary.has("winners"),
 		"mode": str(p_summary.get("mode", "")), "planet": str(told.get("planet", "")),
 		"burned": told.get("burned", []), "planets": int(p_summary.get("planets", 0)), "lost": told.get("lost", []),
+		"held": told.get("held", []),
 		"players": int(told.get("players", (p_summary.get("players", []) as Array).size())),
 		"last": str(told.get("last", "")), "time": float(p_summary.get("time", 0.0))}
 
 
-## Client: the ship has fired and is bound for home: the compartment is built ahead of the end, a part a frame.
+## Client: the ship has fired and is bound for home, or has left the end of the journey with nobody staying behind: the
+## compartment is built ahead of the end, a part a frame.
 static func foresee(p_world: World, state: Dictionary) -> void:
 	if p_world.is_bot or p_world.ending or p_world.ending_ahead or state.get("stage") != "burning" \
-			or not Journey.on() or p_world.level == null \
-			or not Evacuation.goes_home(state.get("home", []), state.get("saved", [])):
+			or not Journey.on() or p_world.level == null or not (state.get("holding", []) as Array).is_empty() \
+			or (state.get("saved", []) as Array).is_empty() \
+			or (Journey.goes_on(p_world.level_info()) and not Evacuation.goes_home(state.get("home", []), state.saved)):
 		return
 	var party := party_of(p_world, state.get("saved", []))
 	var ship := EndingShip.new(p_world.level, party, str(p_world.level_info().get("planet", "")))
@@ -140,6 +143,10 @@ func _begin(p_world: World, p_summary: Dictionary, def: EndingDef, facts: Dictio
 			# The compartment of a flight is up already if a mod ends the run aboard.
 			if not world.in_flight() and world.level:
 				picture = _ship(facts)
+		"hold":
+			if world.level:
+				picture = EndingHold.new(world.level, _party(facts, true))
+				add_child(picture)
 		"world":
 			var view := get_viewport().get_camera_3d()
 			if view and world.level:
@@ -149,7 +156,7 @@ func _begin(p_world: World, p_summary: Dictionary, def: EndingDef, facts: Dictio
 	if picture:
 		picture.set("calm", not Settings.values.menu_motion)
 		# The old picture stays while the screen goes dark.
-		if def.picture != "ship":
+		if def.picture not in ["ship", "hold"]:
 			_open()
 	screen.picture = picture
 	Music.thin = true
@@ -165,8 +172,15 @@ func aboard() -> bool:
 	return picture is EndingShip
 
 
+## The living of the party, those who stayed to hold (`held`) or those who did not.
+func _party(facts: Dictionary, held: bool) -> Array:
+	return party_of(world, []).filter(func(h: Dictionary) -> bool:
+		var p: Player = world.players[h.peer]
+		return (facts.get("held", []) as Array).has(p.player_name) == held)
+
+
 func _ship(facts: Dictionary) -> EndingShip:
-	var party := party_of(world, [])
+	var party := _party(facts, false)
 	var ready := world.ending_ahead as EndingShip
 	if ready and ready.peers() == party.map(func(h: Dictionary) -> int: return h.peer):
 		world.ending_ahead = null
@@ -223,8 +237,21 @@ func _open() -> void:
 		world.level.visible = false
 		if world.evacuation_view:
 			world.evacuation_view.visible = false
+	elif picture is EndingHold:
+		(picture as EndingHold).open()
+		# The place as it was left, without whoever ran about it.
+		_clear_stage(true)
 	else:
 		(picture as EndingWorld).open()
+
+
+## The players, the enemies and the way off are out of the picture of those who hold, or back.
+func _clear_stage(clear: bool) -> void:
+	if world.evacuation_view:
+		world.evacuation_view.visible = not clear
+		world.evacuation_view.hides_all = clear
+	if world.enemy_view:
+		world.enemy_view.visible = not clear
 
 
 func _process(delta: float) -> void:
@@ -294,6 +321,12 @@ func dismiss() -> void:
 		w.level.visible = true
 		if w.evacuation_view:
 			w.evacuation_view.visible = true
+	elif picture is EndingHold and _opened:
+		if w.evacuation_view:
+			w.evacuation_view.visible = true
+			w.evacuation_view.hides_all = false
+		if w.enemy_view:
+			w.enemy_view.visible = true
 	if _opened and is_instance_valid(w.local_player) and w.local_player.camera:
 		w.local_player.camera.make_current()
 	if w.hud:

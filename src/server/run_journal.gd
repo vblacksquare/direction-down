@@ -2,7 +2,9 @@ class_name RunJournal
 extends RefCounted
 ## Server: tells each player what it has come across, for its journal. A "deed" is a short string: "planet:<id>"
 ## ("planet:first" the first one), "seen:<enemy>", "carried:<enemy>:<item>", "object:<map object>", "camp:<camp>",
-## "boss:<boss>", "cleared:<how many in the run>", "died", "revived", "won". A mod tells its own with add().
+## "boss:<boss>", "cleared:<how many in the run>", "died", "revived", "won"; won where the journey is over (PlanetDef
+## journey_end), "chapter:<planet>", and "held:<planet>" or "left:<planet>" by whether somebody stayed to hold the boss
+## point. A mod tells its own with add().
 ## The client keeps them in its profile (Profile.add_journal); nothing here changes play.
 
 ## The mod id the messages go under (ModMessages).
@@ -137,4 +139,9 @@ func _on_revived(ctx: Dictionary) -> void:
 func _on_ended(ctx: Dictionary) -> void:
 	if ctx.world == world and ctx.won:
 		add_all("won")
+		# Where the journey is over: the chapter, and whether somebody stayed there or everybody left.
+		if Journey.over_at(world.stages.info):
+			var planet := str(world.stages.info.planet)
+			add_all("chapter:%s" % planet)
+			add_all(("held:%s" if not world.evacuation.holding.is_empty() else "left:%s") % planet)
 		send()

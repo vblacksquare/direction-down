@@ -31,6 +31,7 @@ func _ready() -> void:
 	_check_without_end()
 	_check_other_ends()
 	_check_fixed_routes()
+	_check_endings()
 	print("[test] chapter_end: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -197,6 +198,42 @@ func _check_fixed_routes() -> void:
 		range(8).any(func(stage: int) -> bool: return Journey.planet_at(stage, 1) == END)], [false, false])
 	GameModeDef.current = story
 	Content.modes.erase("from_here")
+
+
+## The two victories and the Threshold's own loss, chosen by the facts of the run.
+func _check_endings() -> void:
+	var facts := {"won": true, "journey": true, "teams": false, "mode": "story", "planet": END, "burned": [],
+		"planets": 4, "lost": [], "held": [], "players": 4, "time": 1500.0}
+	var order := _ending(facts)
+	_check("won with nobody left behind: the last order, aboard", [order.id, order.picture], ["last_order", "ship"])
+	_check("... four lines", order.said(facts).map(func(l: Array) -> String: return l[0]),
+		["END_ORDER_DONE", "END_ORDER_CHAIN", "END_ORDER_NOBODY", "END_ORDER_EVENING"])
+	var alone := facts.merged({"players": 1}, true)
+	var short := facts.merged({"lost": ["b", "c"]}, true)
+	_check("... told alone, and with some who did not make it", [order.said(alone)[2][0], order.said(short)[2][0],
+		EndingDef.worded("{names}", short)], ["END_ORDER_ALONE", "END_ORDER_LOST", "b, c"])
+	var stayed := facts.merged({"held": ["a"]}, true)
+	var relief := _ending(stayed)
+	_check("won with somebody left on watch: the relief, in the hold", [relief.id, relief.picture], ["relief", "hold"])
+	_check("... who stayed is named", EndingDef.worded("{held}", stayed), "a")
+	_check("... the others fly home", relief.said(stayed)[2][0], "END_RELIEF_HOME")
+	_check("... or nobody does", relief.said(facts.merged({"held": ["a"], "lost": ["b", "c", "d"]}, true))[2][0],
+		"END_RELIEF_EMPTY")
+	_check("... or somebody did not make it", relief.said(facts.merged({"held": ["a"], "lost": ["b"]}, true))[2][0],
+		"END_ORDER_LOST")
+	_check("both end at home on the same evening", [order.said(facts)[3][0], relief.said(stayed)[3][0]],
+		["END_ORDER_EVENING", "END_RELIEF_EVENING"])
+	_check("both fit their picture's time", [order.length <= EndingScreen.HOLD_TAKES.y,
+		float(order.said(facts).size()) * 4.6 + EndingScreen.SHIP_LEAD + EndingScreen.TAIL <= order.length],
+		[true, true])
+	var lost := facts.merged({"won": false}, true)
+	_check("lost there: its own line", _ending(lost).said(lost)[0][0], "END_LOST_THRESHOLD")
+	_check("flown home from a planet on the way: the way home as ever", _ending(facts.merged({"planet": ""}, true)).id,
+		"home")
+
+
+static func _ending(facts: Dictionary) -> EndingDef:
+	return EndingDef.choose(Content.endings.values(), facts)
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

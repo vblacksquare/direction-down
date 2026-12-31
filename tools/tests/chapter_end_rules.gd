@@ -71,6 +71,8 @@ func _physics_process(_delta: float) -> void:
 func _begin(rules: Dictionary = RULES) -> void:
 	_world.run_over = false
 	_world.run_time = 100.0
+	_world.stats.facts.clear()
+	_world.stats.journal.clear()
 	_evac.reset()
 	_held.clear()
 	_ended.clear()
@@ -194,6 +196,15 @@ func _check_departure() -> void:
 	_check("... and nothing burns: the enemies are where they were", _world.enemies.alive_count, 1)
 	_skip(float(_evac.rules.burn))
 	_check("the run is won, with one aboard and one left to hold", [_world.run_over, _ended], [true, [true]])
+	var told: Dictionary = _world.run_summary.ending
+	_check("the end tells who stayed to hold and who was lost", [told.held, told.lost, told.players, told.planet],
+		[["p3"], ["p1"], 3, "threshold"])
+	_check("... it is told as the relief", _ending_of(told).id, "relief")
+	_check("... the title says the chapter is finished", RunSummaryScreen.finished_chapter(_world.run_summary),
+		Describe.t("RUN_CHAPTER_WON") % Describe.t("MODE_STORY"))
+	_check("... the achievement is counted for everybody", [_counted("core:relief"), _counted("core:last_order")],
+		[["p1", "p2", "p3"], []])
+	_check("... and the journal is told how it ended", _deeds(1), ["chapter:threshold", "held:threshold"])
 	_world.enemies.clear()
 
 
@@ -215,6 +226,11 @@ func _check_only_holding() -> void:
 	_world.run_time = _evac.ends_at - 0.05
 	_skip(Evacuation.LIFT + float(_evac.rules.burn) + 0.3)
 	_check("nobody aboard and nobody holding: lost", _ended, [false])
+	var told: Dictionary = _world.run_summary.ending
+	_check("... told in the Threshold's own words", _ending_of(told, false).said({"won": false, "planet": told.planet,
+		"players": 3})[0][0], "END_LOST_THRESHOLD")
+	_check("... no chapter finished, nothing counted", [RunSummaryScreen.finished_chapter(_world.run_summary),
+		_counted("core:relief"), _counted("core:last_order"), _deeds(1)], ["", [], [], []])
 
 
 func _check_alone() -> void:
@@ -232,6 +248,9 @@ func _check_alone() -> void:
 	_at(_c, _land)
 	_skip(3.2 + Evacuation.LIFT + float(_evac.rules.burn) + 0.3)
 	_check("alone and aboard: won, nobody holds", [_ended, _evac.saved, _evac.holding.size()], [[true], [3], 0])
+	var told: Dictionary = _world.run_summary.ending
+	_check("... that is the last order", [_ending_of(told).id, told.held, _counted("core:last_order"), _deeds(3)],
+		["last_order", [], ["p3"], ["chapter:threshold", "left:threshold"]])
 	for p: Player in [_a, _b]:
 		_world.players[p.peer_id] = p
 
@@ -260,6 +279,26 @@ func _check_reset_and_refusal() -> void:
 	_at(_c, _point)
 	_skip(3.0)
 	_check("... nobody starts it and nobody can stay behind", [_evac.stage, _evac.holding.size()], ["open", 0])
+
+
+## The ending a client would show for a run that ended so.
+func _ending_of(told: Dictionary, won: bool = true) -> EndingDef:
+	var summary := {"won": won, "mode": "story", "planets": 4, "time": 1500.0, "ending": told}
+	return EndingDef.choose(Content.endings.values(), RunEnding.facts_of(_world, summary))
+
+
+## Who has this fact counted, by name.
+func _counted(fact: String) -> Array:
+	var names: Array = _world.stats.facts.state().keys().filter(func(who: String) -> bool:
+		return _world.stats.facts.state()[who].has(fact))
+	names.sort()
+	return names
+
+
+## What the journal was told of the chapter's end.
+func _deeds(peer: int) -> Array:
+	return (_world.stats.journal._pending.get(peer, []) as Array).filter(func(d: String) -> bool:
+		return d.get_slice(":", 0) in ["chapter", "held", "left"])
 
 
 func _player(peer: int) -> Player:

@@ -138,6 +138,9 @@ func _achievements() -> void:
 	_achievement("win_twisted", "win_modifiers", 2, [["modifier", "swarm"]], {"per_run": true})
 	_achievement("win_deathless", "deathless_win", 1, [])
 	_achievement("win_together", "team_win", 1, [["skin", "rust"]])
+	# The two ends of the chapter, counted in endings.gd.
+	_achievement("last_order", "core:last_order", 1, [], {"needs": {"planets": ["threshold"]}})
+	_achievement("relief", "core:relief", 1, [], {"needs": {"planets": ["threshold"]}})
 	_achievement("revive", "revives", 1, [["modifier", "thin_air"]])
 	_achievement("revive_many", "revives", 15, [])
 	_achievement("elite_hunter", "elites", 25, [])
