@@ -4828,8 +4828,9 @@ The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`
 Since API 1.35 the same hook shows what is in the glass at the end of the way home: `window` is a shader of your own for
 the surface `ship_window` (it is given the float `dying`, 0 to 1 as the ending goes on, and `glass_color`),
 `window_params` are values for its other uniforms, and the light the window throws on those in the hall goes from
-`ending_light` at `ending_light_from` to `ending_light_to`. Ask `PlanetDef.current` and an empty `ctx.to` to do it for
-your planet only.
+`ending_light` at `ending_light_from` to `ending_light_to`. Ask for `ctx.from`, the id of the planet that is left, and
+an empty `ctx.to` to do it for your planet only. The hook is also asked about every planet as a match loads, so that no
+window's shader is compiled as a flight begins.
 
 The flight to your planet (since API 1.35) is told apart by `ctx.to`, its id (`ctx.from` is the planet that burns). Put
 something ahead in the glass with a shader of your own that includes `res://src/client/ship_window.gdshaderinc`: it has
