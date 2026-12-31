@@ -1957,6 +1957,7 @@
 	"RULE_EVACUATION_HEIGHT": "how far above or below the zone's ground a player is still in it, metres",
 	"RULE_EVACUATION_TIME": "count until departure, seconds",
 	"RULE_EVACUATION_READY_TIME": "... how many of them are left once every living player is in the drop zone",
+	"RULE_EVACUATION_HOLD_READY_TIME": "... the same while somebody holds the boss's place",
 	"RULE_EVACUATION_POISON_TIME": "how many last seconds of the count the void fog poisons",
 	"RULE_EVACUATION_POISON_EVERY": "how often the fog adds poison, seconds",
 	"RULE_EVACUATION_BURN": "how many seconds the sector burns after the orbital shot",

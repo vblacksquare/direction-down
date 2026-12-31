@@ -124,6 +124,8 @@ func _fight() -> void:
 	print("-- the next level")
 	await _go({"planet": "", "stage": 1, "seed": 5})
 	_check("has nothing of it", [_remnants().size(), _chain_shown()], [0, false])
+	# Else the next Holder would have none while it sleeps and wakes: the chain would still hang from the dead one.
+	_check("... and its chain has forgotten the dead one", [_run_out(), _chain_of_dead()], [0.0, false])
 	print("-- and the station once more")
 	await _station(4)
 
@@ -150,6 +152,11 @@ func _chain_shown() -> bool:
 ## Metres of the chain that have run out from its hand.
 func _run_out() -> float:
 	return float(_chain().get("_gone")) if _chain() != null else 0.0
+
+
+## Whether the chain still hangs from a Holder that has died.
+func _chain_of_dead() -> bool:
+	return _chain() != null and not (_chain().get("_fallen") as Array).is_empty()
 
 
 func _remnants() -> Array:
