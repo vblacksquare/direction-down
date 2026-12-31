@@ -63,12 +63,16 @@ class Made:
 				layout.boxes.append([at.x + float(b[0]), float(b[1]) + ground, at.y + float(b[2]), b[3], b[4], b[5]])
 		return true
 
-	## Whether every corner and the middle of a box's foot is on the deck.
+	## Whether every corner and the middle of a box's foot is on the deck, none of them hanging over lower ground (on a
+	## slope a thing may sink into the higher side, never stand with air under the lower).
 	func _stands(mid: Vector2, size: Vector2, ground: float) -> bool:
 		var half := size * 0.5 - Vector2.ONE * 0.1
 		for off: Vector2 in [Vector2.ZERO, half, -half, Vector2(half.x, -half.y), Vector2(-half.x, half.y)]:
 			var p := mid + off
-			if not layout.is_firm(p.x, p.y) or absf(layout.terrain_at(p.x, p.y) - ground) > 1.2:
+			if not layout.is_firm(p.x, p.y):
+				return false
+			var rise := layout.terrain_at(p.x, p.y) - ground
+			if rise < -0.3 or rise > 1.2:
 				return false
 		return true
 

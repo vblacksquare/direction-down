@@ -45,6 +45,8 @@ var hop := 0.0
 var height := Vector2(0.3, 1.5)
 ## Swarms: how far a thing floats up before it starts again from below, metres; 0 stays at its height.
 var rise := 0.0
+## A drift: which way it is carried (a length of about 1; since API 1.35).
+var way := Vector3(0.8, -0.32, 0.45)
 ## How much of it is gone once the planet is spent, 0 to 1; below 0 that much is missing at first and comes with time.
 var fades := 0.8
 var mod_id := ""
@@ -70,6 +72,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	hop = float(d.get("hop", hop))
 	height = d.get("height", height)
 	rise = maxf(float(d.get("rise", rise)), 0.0)
+	way = d.get("way", way)
 	fades = clampf(float(d.get("fades", fades)), -1.0, 1.0)
 	mod_id = p_mod_id
 

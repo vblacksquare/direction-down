@@ -1549,6 +1549,12 @@ func _pop(world: World, death: Dictionary) -> bool:
 
 For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
 
+**A body that stays** (since API 1.35). `world.lay_body(def_id, clip, at, yaw, since = 0.0)`, on a client, lays the model
+of an enemy type where you say as a body of no enemy: it plays `clip` once and holds its end, neither burns nor is pushed
+out by the other dead, and goes with the level. Move it by the `at` and `yaw` of what it returns; `world.body_lies(body)`
+says whether it is still there. Null means the model is not loaded yet: ask again on a later frame. The Holder kneels as
+stone this way (its `death_view` returns true).
+
 ### Who lives where
 
 Each planet has its own creatures. `"fauna"` of a planet names them with their weights, as `"weather"` names its
@@ -2629,6 +2635,7 @@ api.planet({"id": "ice", "ambient_life": ["snail", "ash"]})
 | `places` | As for a sound of the place: how many there are follows how much of these there is around |
 | `weather`, `not_weather`, `planets`, `min_difficulty`, `max_difficulty` | As for a sound of the place |
 | `speed`, `flee` | Metres a second (drift: how hard the wind takes it); how near a body frightens a crawler or a flyer |
+| `way` | Drift: the `Vector3` the flakes are carried along, about 1 long (since API 1.35; default `Vector3(0.8, -0.32, 0.45)`) |
 | `hop`, `height`, `rise` | Crawler: height of a hop; flyer, swarm, flock, drift: `Vector2` of height above the ground; swarm: how far a mote floats up before starting again |
 | `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 that much is missing at first |
 
@@ -4029,6 +4036,10 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 
 - `"current": 1.8, "current_radius": 22.0` on an attack: while it is under way, whoever stands that near its first point
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
+- A current's telegraph may shelter and lift (since API 1.35), set in `aim` so that the client predicts the same.
+  `t.lee`, boxes `[centre, size, yaw]`: whoever stands up to `EnemyAttacks.LEE_REACH` (9 m) behind one of them, down the
+  current, is not carried. `t.aloft`, `[height, times]`: whoever is higher than that above the first point is carried
+  that many times as hard. The Holder's pull uses both.
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
 - `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands. It is called once: by the
@@ -4209,7 +4220,7 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 
 The chapter's own boss (`threshold_holder`) has `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0`:
 the station falls, the dock is a long way back, and somebody may stay. `World.evacuation_state()` says `at`, `end`,
-`hold_at`, `hold_radius`, `holding` (peer ids) and `span` (the whole countdown in seconds) as well. Who holds is in
+`hold_at`, `hold_radius`, `holding` (peer ids), `holders` (their names, also of one who has left the game) and `span` (the whole countdown in seconds) as well. Who holds is in
 their movement state too (`motor.holding`). The hook `evacuation.hold` (`world, player, holding`) says when a place is
 taken or let go, and the client hook `evacuation.view` (`world, state, time_left, share`), every frame of an evacuation,
 how far the way off has gone: `share` grows to 0.8 with the countdown and to 1 as the ship leaves. Draw what falls
@@ -4644,6 +4655,22 @@ Since API 1.31 `layout.tones`, one number for every sample of `layout.terrain` (
 darkens (to -1) the ground there on top of what its form gives it: furrows, a beaten track. What your code wants to know
 about the level later goes into `layout.notes`: the third sowing of the Barren Fields
 (`mods/core/planet_barren_fields.gd`) finds its fields that way.
+
+**A void** (since API 1.35). A level may hang over nothing: a station, islands in the air, a chasm with no floor. Set
+`layout.abyss` to a height, in metres: ground lower than it is no ground at all. Nothing is drawn or collides there, no
+far land or border fog is laid round the level, and `layout.is_void(x, z)` (also `world.level.is_void`) asks. Fill the
+terrain of the empty places well below the line (the base game's station, `mods/core/threshold_plan.gd`, uses the line
+less `LevelGenerator.VOID_DROP`), so that no triangle of the ground reaches into them. The edges are walls of nothing:
+
+- A player who drops under the line is put back where they last had firm ground under their feet and pays a fifth of
+  their full health, which never kills (the hook `player.swallowed` may change the place and the share).
+- An ordinary enemy that drops dies and counts as killed; a boss is put back on the ground.
+- Nobody on foot walks over the edge by itself; whoever is thrown, shoved or leaping goes over. Flyers keep their height
+  over the void.
+- Items land on the nearest ground; chests, structures, camps and enemies are never put over the void or on its very
+  edge (`layout.is_firm(x, z, margin)` asks, `world.level.firm_near(p, margin)` finds the nearest ground).
+
+A level without `abyss` (`-INF`, the usual) is as it always was.
 
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the

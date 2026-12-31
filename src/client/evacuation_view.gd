@@ -53,7 +53,7 @@ var hides_all := false
 var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "leaves_at": 0.0, "ends_at": 0.0,
 	"time": 1.0, "ready_time": 0.0, "hurried": false, "poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "fog_start": 0.0,
 	"burn": 1.0, "saved": [], "at": "boss", "end": "fire", "hold_at": Vector3.ZERO, "hold_radius": 0.0,
-	"holding": [], "span": 1.0}
+	"holding": [], "holders": [], "span": 1.0}
 var sight: OrbitalSight
 var fog: VoidFog
 var fire: Hellfire
@@ -163,9 +163,10 @@ func apply(p_state: Dictionary) -> void:
 				Sfx.play_at("sight_part", state.center)
 				_toast("HUD_EVACUATION_OPEN", Palette.PLAYER_NEON)
 		"leaving":
-			_toast("HUD_EVACUATION_FOG" if gun else title(), FOG_COLOR)
+			if gun:  # without one the bar says what falls, and a toast would only say it twice
+				_toast("HUD_EVACUATION_FOG", FOG_COLOR)
 			Sfx.play("evacuation_alarm")
-			Music.set_boss(true)
+			Music.set_boss(true, _track())
 		"burning":
 			_toast("HUD_EVACUATION_BURN" if gun else "HUD_COLLAPSE_END", Palette.DANGER)
 			if before == "leaving" and not state.saved.is_empty():
@@ -179,11 +180,28 @@ func apply(p_state: Dictionary) -> void:
 func gunless() -> bool:
 	if state.stage != "none":
 		return str(state.get("end", "fire")) == "swallowed"
-	var here := str(world.boss_view.state.def_id)
-	var bosses: Array = [here] if here != "" else BossFight.bosses(PlanetDef.current.id if PlanetDef.current else "")
+	var bosses := _bosses()
 	return not bosses.is_empty() and bosses.all(func(id: String) -> bool:
 		var def: EnemyDef = Content.enemies.get(id)
 		return def != null and str(def.boss.get("evacuation", {}).get("end", "fire")) == "swallowed")
+
+
+## The boss of this planet's fight, or all that may stand here while nobody has woken one.
+func _bosses() -> Array:
+	var here := str(world.boss_view.state.def_id)
+	return [here] if here != "" else BossFight.bosses(PlanetDef.current.id if PlanetDef.current else "")
+
+
+## What plays through the countdown: the fight's own track goes on where the fight itself made the way off (without a
+## gun), the common one elsewhere.
+func _track() -> String:
+	if gunless():
+		for id: String in _bosses():
+			var def: EnemyDef = Content.enemies.get(id)
+			var own := str(def.boss.get("music", "")) if def else ""
+			if own != "":
+				return own
+	return Music.BOSS
 
 
 ## The translation key of what the HUD calls a way off without a gun (rule "title").
@@ -220,7 +238,7 @@ func _count_press(delta: float) -> void:
 		_was_holding = holds
 		_press_spent = true
 		_pressed = 0.0
-	if p == null or not p.holds_interact():
+	if p == null or not p.presses_interact():
 		_press_spent = false
 		_pressed = 0.0
 	elif _press_spent or hold_prompt(p) == "" or world.paused:

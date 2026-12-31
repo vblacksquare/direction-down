@@ -43,6 +43,7 @@ lb.MATERIALS.update({
     "th_ember": ((1.0, 0.45, 0.13), 2.2, False),
     "th_slit": ((0.9, 0.5, 0.24), 0.9, False),
     "th_line": ((0.36, 0.29, 0.22), 0.0, False),  # old gilt let into the floor
+    "th_far": ((0.13, 0.117, 0.11), 0.0, False),  # a tether: the game fades it out towards the hole
 })
 
 
@@ -189,8 +190,11 @@ def parapet(broken):
                 tall = 1.15 if not broken else (1.0 if k == 0 else 0.6)
                 kit.stone(m, rng, x - 1.15, x + 1.15, 0.0, tall - 0.3, -0.34, 0.34, "th_stone", bevel=0.1, chips=2)
                 if not broken or k == 0:
-                    kit.stone(m, rng, x - 1.25, x + 1.25, tall - 0.3, tall, -0.45, 0.45, "th_pale", bevel=0.09,
-                              chips=1)
+                    # A coping of two stones, neither as pale nor as level as the other: a single slab reads as a bench.
+                    cut = x + rng.uniform(-0.5, 0.5)
+                    for x0, x1 in ((x - 1.25, cut - 0.05), (cut + 0.05, x + 1.25)):
+                        kit.stone(m, rng, x0, x1, tall - 0.3, tall - rng.uniform(0.0, 0.09), -0.45, 0.45,
+                                  "th_pale", bevel=0.11, chips=3, tint=rng.uniform(0.68, 0.86))
         if broken:
             kit.rubble(p.decor, rng, 0.2, 0.3, 5, 1.6, 0.7, "th_stone")
     return piece(build)
@@ -281,8 +285,8 @@ def gate_arch(p, rng):
     # The arch over them, one stretch fallen out of it.
     kit.voussoirs(p.aerial, rng, 0.0, 9.2, 6.4, 8.3, -0.9, 0.9, 0.0, 180.0, 15, "th_stone", skip=(9, 10))
     kit.voussoirs(p.aerial, rng, 0.0, 9.2, 8.3, 8.8, -1.1, 1.1, 0.0, 180.0, 15, "th_pale", skip=(8, 9, 10, 11))
-    kit.chain(p.decor, (-4.6, 13.6, 0.0), (-4.2, 7.4, 0.3), 0.8, rng=rng)
-    kit.chain(p.decor, (5.6, 12.0, 0.2), (5.9, 8.8, 0.2), 0.8, rng=rng)
+    kit.chain(p.decor, (-4.6, 13.6, 0.0), (-4.2, 7.4, 0.3), 0.8, rng=rng, torn=True)
+    kit.chain(p.decor, (5.6, 12.0, 0.2), (5.9, 8.8, 0.2), 0.8, rng=rng, torn=True)
 
 
 def column(p, rng):
@@ -608,16 +612,12 @@ def chain_anchor(p, rng):
 
 
 def chain_rise(p, rng):
-    """A chain still taut from a ring in the deck up into the sky, leaning north."""
+    """A chain still taut from a ring in the deck to the hole itself."""
     with kit.Mass(p) as m:
-        kit.stone(m, rng, -2.4, 2.4, 0.0, 1.1, -2.4, 2.4, "th_stone", bevel=0.24, chips=4)
-        kit.stone(m, rng, -1.6, 1.6, 1.1, 1.8, -1.6, 1.6, "th_pale", bevel=0.18, chips=2)
-        kit.link(m, (0.0, 2.6, 0.0), 3.2, 2.4, 0.7, rng=rng, sides=7)
-    y, z = 3.6, -0.4
-    for k in range(15):
-        kit.link(p.aerial, (0.0, y + 1.7, z - 0.9), 4.2, 2.4, 0.7, yaw=(k % 2) * math.pi / 2, rng=rng, sides=6)
-        y += 3.0
-        z -= 1.55
+        kit.stone(m, rng, -3.8, 3.8, 0.0, 1.8, -3.8, 3.8, "th_stone", bevel=0.36, chips=4)
+        kit.stone(m, rng, -2.6, 2.6, 1.8, 2.9, -2.6, 2.6, "th_pale", bevel=0.28, chips=2)
+        kit.link(m, (0.0, 4.2, 0.0), 5.1, 3.8, 1.1, rng=rng, sides=7)
+    kit.tether(p.decor, (0.0, 4.6, -0.4), 1200.0, 6.6, rng)
 
 
 def winch(p, rng):
@@ -699,9 +699,9 @@ def landing_ring(p, rng):
     for k in range(4):
         a = TAU * k / 4 + math.pi / 4
         c, s = math.cos(a), math.sin(a)
-        quad = [m.vert((r * c - w * s, 0.055, r * s + w * c)) for r, w in ((5.0, -0.7), (7.6, -0.12), (7.6, 0.12),
-                                                                              (5.0, 0.7))]
-        m.quad(quad[0], quad[1], quad[2], quad[3], "th_line", 1.0, (0.0, -10.0, 0.0))
+        quad = [m.vert((r * c - w * s, 0.055, r * s + w * c)) for r, w in ((5.0, -0.32), (7.6, -0.07), (7.6, 0.07),
+                                                                              (5.0, 0.32))]
+        m.quad(quad[0], quad[1], quad[2], quad[3], "th_pale", 0.85, (0.0, -10.0, 0.0))
 
 
 def pier_mast(p, rng):
@@ -714,7 +714,7 @@ def pier_mast(p, rng):
     lb.sweep(p.aerial, [(0.0, 12.6, 0.0), (0.0, 13.4, 4.6)], [0.3, 0.2], 5, "th_metal", rng=rng)
     lb.sweep(p.aerial, [(0.0, 9.8, 0.0), (0.0, 13.2, 3.6)], [0.14, 0.14], 4, "th_rust", rng=rng)
     lb.icosphere(p.aerial, (0.0, 14.8, 0.0), 0.42, "th_ember", rng, jitter=0.2)
-    kit.chain(p.decor, (0.0, 13.3, 4.4), (0.3, 6.2, 4.8), 0.75, rng=rng)
+    kit.chain(p.decor, (0.0, 13.3, 4.4), (0.3, 6.2, 4.8), 0.75, rng=rng, torn=True)
 
 
 def gatehouse(p, rng):
@@ -735,7 +735,7 @@ def gatehouse(p, rng):
     kit.courses(p.aerial, rng, -7.4, -2.0, 10.4, 12.4, -1.5, 1.5, "th_stone", run=2.0, rise=1.0, jut=0.16)
     kit.courses(p.aerial, rng, 3.4, 7.4, 10.4, 12.4, -1.5, 1.5, "th_stone", run=2.0, rise=1.0, jut=0.16)
     kit.voussoirs(p.aerial, rng, 0.0, 10.0, 7.4, 9.4, -1.0, 1.0, 20.0, 160.0, 11, "th_pale", skip=(3, 4))
-    kit.chain(p.decor, (-2.0, 10.6, 0.4), (-1.2, 6.8, 0.6), 0.9, rng=rng)
+    kit.chain(p.decor, (-2.0, 10.6, 0.4), (-1.2, 6.8, 0.6), 0.9, rng=rng, torn=True)
 
 
 def catalogue():

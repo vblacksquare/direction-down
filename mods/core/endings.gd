@@ -14,7 +14,7 @@ static func register(api: ModApi) -> void:
 	# The station goes down by the finale's own clock: the hole over the Threshold takes it as the ship leaves.
 	api.on("evacuation.view", _swallow)
 	# After whoever may still call the end off.
-	api.on("run.ending", _count, 1000)
+	api.on("run.ending", _count.bind(api), 1000)
 	_chapter(api)
 	api.ending({"id": "home", "won": true, "picture": "ship", "when": {"journey": true, "teams": false}, "lines": [
 		# What was done.
@@ -62,14 +62,14 @@ static func _nobody_aboard(facts: Dictionary) -> bool:
 
 
 ## What an achievement counts of the two ends, for everybody who played.
-static func _count(ctx: Dictionary) -> void:
+static func _count(ctx: Dictionary, api: ModApi) -> void:
 	var world: World = ctx.world
 	if ctx.cancel or not ctx.won or str(world.stages.info.get("planet", "")) != Site.ID:
 		return
 	var fact := "core:relief" if not world.evacuation.holding.is_empty() else "core:last_order"
 	for p: Player in world.players.values():
 		if not p.waiting:
-			world.stats.facts.add(p.peer_id, fact)
+			api.count(p.peer_id, fact)
 
 
 static func _swallow(ctx: Dictionary) -> void:

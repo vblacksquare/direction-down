@@ -11,6 +11,8 @@ uniform float glow = 0.0;
 // Swarms: how quick they circle and how far they float up. Drift: how hard the wind takes it.
 uniform float speed = 1.0;
 uniform float rise = 0.0;
+// Drift: which way the flakes are carried.
+uniform vec3 drift_way = vec3(0.8, -0.32, 0.45);
 // Drift: the box of flakes that goes with the player.
 uniform vec3 focus;
 uniform vec3 box = vec3(36.0, 10.0, 36.0);
@@ -46,7 +48,7 @@ void vertex() {
 		}
 		VERTEX = VERTEX * size + (off + vec3(0.0, up * rise, 0.0)) / scale;
 	} else {
-		vec3 carried = vec3(0.8, -0.32, 0.45) * TIME * speed * (0.6 + 0.8 * weather_wind)
+		vec3 carried = drift_way * TIME * speed * (0.6 + 0.8 * weather_wind)
 			+ vec3(sin(TIME * 0.7 + phase), 0.25 * sin(TIME * 1.1 + phase * 2.0), cos(TIME * 0.6 + phase)) * 0.7;
 		vec3 centre = focus + vec3(0.0, box.y * 0.5 - 1.0, 0.0);
 		vec3 at = mod(INSTANCE_CUSTOM.xyz * box + carried - centre + box * 0.5, box) - box * 0.5;
