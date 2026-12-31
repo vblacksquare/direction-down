@@ -210,12 +210,14 @@ func _mod_init() -> void:
 
 ## The music, made by tools/music/cold_flame.py (which has the same tempos, 72, 66 and 82, and lengths: a beat there is
 ## a whole number of samples, hence the fractions). The run's layers come in one by one as more goes on (Music.intensity).
+## They play as loud as they were mastered, but the run's atmosphere, which is heard alone in its quiet part and is raised
+## by 2 dB for that: all four layers of the run together peak at -0.9 dB.
 func _register_music() -> void:
-	var m := func(id: String, track: String, file: String, bpm: float, beats: int, intensity := 0.0) -> void:
+	var m := func(id: String, track: String, file: String, bpm: float, beats: int, intensity := 0.0, db := 0.0) -> void:
 		api.music({"id": id, "track": track, "file": "sounds/music/%s.ogg" % file, "bpm": bpm, "beats": beats,
-			"intensity": intensity, "volume_db": -6.0})
+			"intensity": intensity, "volume_db": db})
 	m.call("music_menu", "menu", "menu", 71.99608, 96)
-	m.call("music_layer_atmo", "run", "run_atmo", 81.99058, 160)
+	m.call("music_layer_atmo", "run", "run_atmo", 81.99058, 160, 0.0, 2.0)
 	m.call("music_layer_rhythm", "run", "run_rhythm", 81.99058, 160, 0.12)
 	m.call("music_layer_guitar", "run", "run_guitar", 81.99058, 160, 0.4)
 	m.call("music_layer_perc", "run", "run_perc", 81.99058, 160, 0.65)

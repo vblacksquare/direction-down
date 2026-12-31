@@ -525,7 +525,7 @@ func _check_clutches() -> void:
 	if slot < 0:
 		return
 	_check("... as a mini-boss fight", _world.boss_fight.fight_of(slot) >= 0, true)
-	_check("... stronger for two players", _world.enemies.max_hp[slot] > Content.enemies[Clutches.MOTHER].health * 1.5, true)
+	_check("... stronger for two players", _world.enemies.max_hp[slot] > Content.enemies[Clutches.MOTHER].health * 1.5 * Dials.of("boss_health"), true)
 	var items := _world.pickups.list.size()
 	_world.on_killed({"kind": "player", "id": 1}, {"kind": "enemy", "id": slot}, {})
 	var thrown: Array = _world.pickups.list.values().slice(items)

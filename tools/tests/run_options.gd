@@ -42,8 +42,8 @@ func _run() -> void:
 
 
 func _check_definitions() -> void:
-	_check("four difficulties, easiest first", RunOptions.difficulties().map(func(d: DifficultyDef) -> String: return d.id),
-		["calm", "normal", "hard", "merciless"])
+	_check("five difficulties, easiest first", RunOptions.difficulties().map(func(d: DifficultyDef) -> String: return d.id),
+		["calm", "normal", "hard", "merciless", "suffering"])
 	var ids := Content.modifiers.keys()
 	ids.sort()
 	_check("the modifiers", ids, MODIFIERS)
@@ -53,10 +53,10 @@ func _check_definitions() -> void:
 			if tr(key) == key:
 				untranslated.append(key)
 	_check("all named and described", untranslated, [])
-	var calm: DifficultyDef = Content.difficulties.calm
-	_check("the easiest turns nothing", [calm.dials, calm.rules], [{}, {}])
+	var plain: DifficultyDef = Content.difficulties.hard
+	_check("hard turns nothing", [plain.dials, plain.rules], [{}, {}])
 	var growth := RunOptions.difficulties().map(func(d: DifficultyDef) -> float: return d.dials.get("difficulty_growth", 1.0))
-	_check("the threat grows faster on each, twice as fast on the last", growth, [1.0, 1.3, 1.5, 3.0])
+	_check("the threat grows faster on each, twice as fast on the last", growth, [0.6, 0.75, 1.0, 1.3, 2.6])
 
 
 func _check_settings() -> void:
@@ -117,21 +117,21 @@ func _check_story() -> void:
 
 
 func _check_numbers() -> void:
-	RunOptions.select({"difficulty": "hard"})
-	_check("hard turns the dials", [Dials.of("spawn_rate"), Dials.of("enemy_damage"), Dials.of("enemy_health"),
-		Dials.of("difficulty_growth")], [1.5, 1.3, 1.15, 1.5])
+	RunOptions.select({"difficulty": "merciless"})
+	_check("merciless turns the dials", [Dials.of("spawn_rate"), Dials.of("enemy_damage"), Dials.of("enemy_health"),
+		Dials.of("difficulty_growth")], [1.2, 1.15, 1.1, 1.3])
 	Dials.set_value("enemy_damage", 2.0, "mod")
-	_check("another source multiplies it", Dials.of("enemy_damage"), 2.6)
+	_check("another source multiplies it", Dials.of("enemy_damage"), 2.3)
 	Dials.new_run()
-	_check("a new run keeps what was chosen", Dials.of("enemy_damage"), 1.3)
-	RunOptions.select({"difficulty": "merciless", "modifiers": ["no_jump", "last_life"]})
+	_check("a new run keeps what was chosen", Dials.of("enemy_damage"), 1.15)
+	RunOptions.select({"difficulty": "suffering", "modifiers": ["no_jump", "last_life"]})
 	_check("rules of the difficulty and of the modifiers", [Dials.of("revive_health"), Dials.of("chests_on_heights"),
 		Dials.of("revival_allowed")], [0.3, 0.0, 0.0])
-	_check("the card of the hardest says its numbers", LobbyScreen.tier_line(Content.difficulties.merciless),
-		"врагов +100% · урон врагов +60% · их здоровье +30% · рост угрозы +200% · подъём с 30% здоровья")
+	_check("the card of the hardest says its numbers", LobbyScreen.tier_line(Content.difficulties.suffering),
+		"врагов +60% · урон врагов +40% · их здоровье +25% · рост угрозы +160% · подъём с 30% здоровья")
 	RunOptions.select({})
 	_check("an ordinary run has the numbers of normal and no more", [Dials.of("enemy_damage"), Dials.of("revive_health"),
-		Dials.of("chests_on_heights"), Dials.of("revival_allowed")], [1.15, 0.5, 1.0, 1.0])
+		Dials.of("chests_on_heights"), Dials.of("revival_allowed")], [0.85, 0.5, 1.0, 1.0])
 	_check("... and says nothing", RunOptions.text_of(RunOptions.state()), "")
 
 
@@ -400,7 +400,7 @@ func _check_mod() -> void:
 	var api := ModApi.new(info)
 	var seen: Array = []
 	api.declare("test.bell", "nothing")
-	api.difficulty({"id": "nightmare", "order": 4, "dials": {"enemy_damage": 2.0}, "rules": {"revive_time": 9.0}})
+	api.difficulty({"id": "nightmare", "order": 5, "dials": {"enemy_damage": 2.0}, "rules": {"revive_time": 9.0}})
 	api.modifier({"id": "moon", "dials": {"gravity": 0.4, "enemy_damage": 0.5},
 		"hooks": {"test.bell": func(_ctx: Dictionary) -> void: seen.append(true)}})
 	Hooks.emit("test.bell", {})

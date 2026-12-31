@@ -2700,7 +2700,9 @@ api.character({"id": "berserker", "items": {"axe": 1, "armor_plate": 2}})
 
 `size` is how big the character's body is next to an ordinary one, 1 by default (since API 1.19; Hex is 0.595):
 it is drawn, collided with, hit and climbing at this size, and the camera comes a little closer to a small one, unless
-`camera` says how many metres behind the shoulder it hangs (since API 1.30; 3.5 for an ordinary hero, 4.6 for Hex). Its
+`camera` says how many metres behind the shoulder it hangs (since API 1.30; 3.5 for an ordinary hero, 3.73 for Hex).
+`camera_height` hangs it that many metres higher than the size has it (since API 1.36; 0, and 0.3 for Hex); where the
+character aims from (`p.eye()`) goes up with it, so that shots still land under the crosshair. Both grow with it. Its
 strength is not touched: its attacks reach as far as anyone's, and speed, jumps and health are its stats. The stat
 `size_pct`, `world.set_body` and the `player_size` dial multiply on top, and these grow the reach of attacks as they
 always did. In a mod's ability, take `p.size_scale()` for a place on the body and `p.growth()` for a reach.
@@ -2888,6 +2890,10 @@ the `death` clip plays: the limbs first, `glow_from` last.
 `play` runs once as the figure is built, with the figure's node as the parent and the player in `args.player`, and goes with
 it. `mods/core/ruda_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
 (`args.warmup`) there is no player: show what the effect is made of and stand still.
+
+The game plays `step` for whoever plays a character, once every 1.7 m, which fits the hero's stride. A model with a stride
+of its own sets `"own_steps": true` (since API 1.36) and says itself when a foot is down, from its aura: `Drag` in
+`mods/core/toll_fx.gd` is an example. A walker (`rig`) needs none of it.
 
 ### Weapon classes
 
@@ -3324,7 +3330,8 @@ server and the owning client for every ability a player has, with whether its ke
 overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
 the ability's slot. `"tally": func(player) -> Array` (since API 1.33) is what the ability has brought its owner by now, a
 line each (`{text, color}`) over its slot and in its tip: the health a skill has saved up. A line with a `"short"` too (since
-API 1.34), a number or so, stands on the icon itself instead: the duels Toll has won.
+API 1.34), a number or so, stands on the icon itself instead. One with `"tip": true` (since API 1.36) is only in the tip and the
+slot shows nothing: what Toll has won in his duels.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
 before any item (since API 1.16). For a character the number stands instead of the stat's default; for an enemy it is
@@ -4511,6 +4518,7 @@ console's stay. A value outside the limits is kept within them.
 | `barrier_pulse_period` | 8 | 0.5-120 | Seconds between the barriers of the stat `barrier_pulse_pct` |
 | `barrier_pulse_time` | 4 | 0.1-120 | ... how long each lasts |
 | `boss_activate_range` | 4 | 1-50 | Metres from which a player activates the boss point |
+| `boss_health` | 0.85 | 0.01-100 | Share of its health every boss and mini-boss has, a mod's too: times what its definition, the difficulty, the players and `health_mult` make of it |
 | `ally_max` | 40 | 0-500 | The most allies of the players alive at once (since API 1.18, see [sides](#sides-and-allies)) |
 | `entity_max` | 128 | 0-1000 | The most [entities](#entities) of mods at once (since API 1.18) |
 | `team_gold` | 1 | 0-1 | 1: gold is shared by the team that earned it (since API 1.18, see [teams](#teams)) |
@@ -4907,8 +4915,8 @@ everybody shares (the argument since API 1.24; without it only what the server l
 list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw is for. Items given by code
 (`world.give_item`, starting kits) do not ask.
 
-The difficulties of the game are `calm` (the game with no dial turned), `normal` (what is played unless another is
-chosen), `hard` and `merciless`; the modifiers `no_jump`,
+The difficulties of the game are `calm`, `normal` (what is played unless another is chosen), `hard` (the game with no
+dial turned), `merciless` and `suffering`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
 `mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings four times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
@@ -4916,20 +4924,22 @@ the enemies the difficulty and the [alarms](#factions-shields-auras-and-alarms) 
 army early. A mod adds its own in a both-side mod:
 
 ```gdscript
-# "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
-api.difficulty({"id": "nightmare", "order": 4, "color": Color(0.6, 0.45, 0.85), "symbol": "skull",
+# "order" places it in the list: calm 0, normal 1, hard 2, merciless 3, suffering 4.
+api.difficulty({"id": "nightmare", "order": 5, "color": Color(0.6, 0.45, 0.85), "symbol": "skull",
     "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
 
 api.modifier({"id": "moon", "dials": {"gravity": 0.4},
     "hooks": {"run.started": func(ctx: Dictionary) -> void: print("low gravity")}})
 ```
 
-The lobby shows each difficulty as a card. `color` is its colour, `symbol` its sign: `"wave"`, `"diamond"` (the
-default), `"chevrons"`, `"skull"`, or the name of a picture in the mod's `icons` folder. The line on the card is made of
+The lobby shows each difficulty as a card, one under another. Since API 1.36 the text `DIFFICULTY_<ID>_MOTTO` is
+written under its name, `DIFFICULTY_<ID>_STAMP` is stamped across it, and `grave = true` makes it a black card with a
+mourning band; all three may be left out. `color` is its colour, `symbol` its sign: `"wave"`, `"diamond"` (the
+default), `"chevrons"`, `"skull"`, `"note"`, `"seal"`, `"hourglass"`, `"torn"` (the last four since API 1.36), or the name of a picture in the mod's `icons` folder. The line under the cards, about the chosen one, is made of
 the numbers themselves, «урон врагов +50% · рост угрозы +70%»: a dial's words are the text `TIER_<ID>` with `%s` for the
 change, a rule's `TIER_RULE_<ID>` with `%s` for the value (one between 0 and 1 is written as a percentage). The game has
 words for `spawn_rate`, `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
-rules has none, its card shows the description instead.
+rules has none, that line is the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by

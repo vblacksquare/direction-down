@@ -19,8 +19,8 @@ played, measured or run. Each part has its own file here, with every number befo
 | Chests a solo hero can pay for on a planet | 19 of 36 on the first, 11 to 13 on each later one | 16 to 20, then 10 to 14 |
 | Killing an ordinary enemy, against the start of the run | 1.5 to 3 times faster on planets 2 to 5, never more | |
 | Health a middling hero loses a minute, in shares of his full health | no less on planet 5 than on planet 1 | |
-| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless | 1.0 / 0.67 / 0.5 / 0.25 (since the names moved a step; "normal" elsewhere in these files is calm now) | 15% from planet 2 on, against a planet's first wave, planets of 8 minutes; planet 1 is a ramp |
-| A boss for one hero, normal difficulty | 60 to 100 s on every planet | |
+| Hero's units against the monsters' ([pace.md](pace.md)): calm / normal / hard / merciless / suffering | 2.25 / 1.5 / 1.0 / 0.67 / 0.33 | 15% from planet 2 on, against a planet's first wave, planets of 8 minutes; planet 1 is a ramp |
+| A boss for one hero, the difficulty with no dial turned (`hard` now) | 60 to 100 s on every planet | |
 
 A combination stronger than its cards one by one is normal and is not a reason to weaken a card. Every hero keeps his
 role: Hex the lone target, Ruda the crowd, Navij between them.
@@ -29,7 +29,7 @@ role: Hex the lone target, Ruda the crowd, Navij between them.
 
 A hero who takes 70% of what a planet offers lands on planets 2 to 5 of 6 minutes with about 47, 84, 120 and 155 units,
 levels among them. Planets of 6 minutes begin at difficulty 1.0, 2.3, 3.9, 5.9 and 8.3. Enemies are fitted to him: the
-threat counted in the same units (`Threat.power`, [pace.md](pace.md)) keeps level with him on normal. Prices and pay
+threat counted in the same units (`Threat.power`, [pace.md](pace.md)) keeps level with him on the difficulty with no dial turned (`hard` now). Prices and pay
 climb curves of their own.
 
 **The first model of this rebalance was wrong**: it put 40% of the units on damage and 35% on health and armor, which
@@ -98,7 +98,7 @@ parts use these figures, so that two cards counted by two people compare:
 | Variations of the dead star | [stars.md](stars.md) | `feature/rebalance-stars` |
 
 Decisions of the author that stand: ranged and flying enemies cost the director more than any on foot, and when a price
-changes the weight changes the other way; calm first minute, then growing waves; merciless is very hard; at most twelve
+changes the weight changes the other way; calm first minute, then growing waves; the hardest difficulty (`suffering` now) is very hard; at most twelve
 levels a planet, each raising one number; a variation of the star that only strengthens its owner takes something too,
 and one that is another weapon gives up the base one; the attack speed card gives 10%.
 

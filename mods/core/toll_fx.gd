@@ -256,9 +256,17 @@ class Drag extends Node:
 	const LEAPS := 3.0
 	const EARTH := Color(0.17, 0.145, 0.11, 0.0)  # alpha: how hot it leaves
 	const DUST := Color(0.44, 0.41, 0.36, 0.26)
-	## From this speed on his steps are heard, m/s; an ankle is up above the first height and down below the second, metres.
+	## Slower than that he only shifts his feet, and from that speed on he runs and they raise the dust, m/s.
+	const WALKS := 0.5
 	const RUNS := 4.0
-	const ANKLE := Vector2(0.27, 0.19)
+	## A foot has come down when its ankle is below the first height again after it was above the second, metres of an unscaled
+	## figure (standing it is at 0.115). Not GroundTracks.Walker: in his run the right foot hangs a moment at 0.17 on its way
+	## down, which that one takes for the step.
+	const PLANTED := 0.125
+	const LIFTED := 0.15
+	## Shorter ways of a foot are no step, metres. At a walk he comes down so much more softly, dB.
+	const LEAST := 0.3
+	const SOFTLY := -5.0
 
 	var player: Player
 	var blade: BoneAttachment3D
@@ -268,6 +276,7 @@ class Drag extends Node:
 	var _gone := 0.0
 	var _feet: Array[BoneAttachment3D] = []
 	var _up: Array[bool] = [false, false]
+	var _stepped: Array[Vector3] = [Vector3.INF, Vector3.INF]  # where each foot came down the last time
 
 	func _process(delta: float) -> void:
 		if delta <= 0.0 or not is_instance_valid(player) or player.world == null or player.world.fx_root() == null:
@@ -279,9 +288,10 @@ class Drag extends Node:
 			_feet = [Me._held(player.visual, "foot.R", "TollFootR"), Me._held(player.visual, "foot.L", "TollFootL")]
 			if blade == null:
 				return
-		var there := player.visual.is_visible_in_tree() and not player.effects.has(Effects.index_of("toll_ghost"))
-		if there and player.alive and bool(player.motor["grounded"]) and Vector2(player.velocity.x, player.velocity.z).length() > RUNS:
-			_walks()
+		var ghost := player.effects.has(Effects.index_of("toll_ghost"))
+		if player.visual.is_visible_in_tree():
+			_walks(Vector2(player.velocity.x, player.velocity.z).length(), ghost)
+		var there := player.visual.is_visible_in_tree() and not ghost
 		var point := blade.global_transform * Vector3(0.0, Me.BLADE.y, 0.0)
 		var was := _point
 		_point = point
@@ -312,19 +322,34 @@ class Drag extends Node:
 			motes.bit(at, way * randf_range(0.5, 2.0) + Vector3(randf_range(-0.8, 0.8), randf_range(0.8, 2.2), randf_range(-0.8, 0.8)), EARTH,
 				Vector3.ONE * randf_range(0.02, 0.045), 0.6, ground + 0.01)
 
-	## The dust and the sound of the foot that has just come down.
-	func _walks() -> void:
+	## The sound of the foot that has just come down, at the moment it is seen to; at a run the dust as well, but a ghost
+	## raises none. The game's own steps, one every so many metres, are off for him (CharacterDef.own_steps).
+	func _walks(speed: float, ghost: bool) -> void:
+		var goes: bool = player.alive and bool(player.motor["grounded"]) and speed > WALKS
 		for i in 2:
 			if _feet[i] == null:
 				continue
 			var at := _feet[i].global_position
 			var above := at.y - player.visual.global_position.y
-			if above > ANKLE.x:
+			var height := above / player.visual.global_basis.get_scale().y
+			# Followed every frame, also in the air: whether the foot was up.
+			if height > LIFTED:
 				_up[i] = true
-			elif above < ANKLE.y and _up[i]:
-				_up[i] = false
-				at.y -= above
-				Sfx.play_at("toll_step", at, 0.0 if i == 0 else -2.5)
+			if not _up[i] or height > PLANTED:
+				continue
+			_up[i] = false
+			if not goes:
+				continue
+			at.y -= above
+			if Vector2(at.x - _stepped[i].x, at.z - _stepped[i].z).length() < LEAST:
+				continue
+			_stepped[i] = at
+			# The foot by the sword is the heavier one.
+			var loud := (0.0 if i == 0 else -2.5) + (0.0 if speed > RUNS else SOFTLY)
+			Sfx.play_at("toll_step", at, loud)
+			if player.is_local:
+				Sfx.play("step", loud)
+			if speed > RUNS and not ghost:
 				var motes := FxMotes.of(player.world.fx_root())
 				for n in FxMotes.some(3.0, at):
 					var a := Vector2.from_angle(randf() * TAU)

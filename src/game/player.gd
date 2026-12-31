@@ -417,7 +417,9 @@ func growth() -> float:
 ## Where it aims from: the shoulder the camera turns round. It leaves a wall or ceiling the body runs on. at, toward: of
 ## the body and the view, where they are drawn; by default where they are.
 func eye(at: Vector3 = position, toward: float = yaw) -> Vector3:
-	return SurfaceWalk.eye(at, toward, size_scale(), motor)
+	var hero: CharacterDef = Content.characters.get(character)
+	var lift := hero.camera_height * growth() if hero else 0.0
+	return SurfaceWalk.eye(at, toward, size_scale(), motor, lift)
 
 
 ## The middle of the body.

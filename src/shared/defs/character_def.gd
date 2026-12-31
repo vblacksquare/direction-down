@@ -21,6 +21,9 @@ var power := BODY_POWER
 var size := 1.0
 ## How far behind the shoulder its camera hangs, metres, while it is not grown; 0: as its size has it (Player.camera_back).
 var camera := 0.0
+## How much higher its camera hangs than its size has it, metres, while it is not grown. Where it aims from goes up
+## with the camera (Player.eye): the shots stay on the crosshair.
+var camera_height := 0.0
 ## Its colour in the character selection: the card, the pedestal and the light behind it.
 var color := Color(0.2, 0.95, 1.0)
 ## .glb of its own, relative to the mod's folder; "" is the game's hero. Any figure will do, a skinned one with
@@ -66,6 +69,9 @@ var sway: Dictionary = {}
 var surfaces: Dictionary = {}
 ## An effect (VfxDef) that stays with its figure in a match: played once as that is built, with the player as args.player.
 var aura := ""
+## True: the player of it does not hear the game's own steps, one every so many metres, because its figure says itself when
+## a foot comes down (its aura, say). A walker's (rig) always does.
+var own_steps := false
 var mod_id := ""
 
 const SURFACE_KEYS := ["albedo", "tone", "brightness", "occlusion", "relief", "shine", "glow", "pulse", "glow_from", "glow_low",
@@ -82,6 +88,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	power = float(d.get("power", power))
 	size = clampf(float(d.get("size", size)), 0.25, 4.0)
 	camera = clampf(float(d.get("camera", camera)), 0.0, 30.0)
+	camera_height = clampf(float(d.get("camera_height", camera_height)), 0.0, 5.0)
 	color = d.get("color", color)
 	model = str(d.get("model", model))
 	animations = d.get("animations", animations)
@@ -96,4 +103,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	sway = d.get("sway", sway)
 	surfaces = FormerIds.keys(d.get("surfaces", surfaces))
 	aura = str(d.get("aura", aura))
+	own_steps = bool(d.get("own_steps", own_steps))
 	mod_id = p_mod_id

@@ -9,7 +9,7 @@ const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector
 ## The packs chests draw from, in the order of the browser.
 const FOUND_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "chancery", "sideshow", "clockwork"]
 const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness",
-	"toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_duel", "hex_guns", "hex_rail", "hex_mortar", "hex_leap", "surface_grip", "hot_swap", "hex_overrun",
+	"toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_levy", "toll_duel", "hex_guns", "hex_rail", "hex_mortar", "hex_leap", "surface_grip", "hot_swap", "hex_overrun",
 	"ruda_fire", "ruda_beam", "ruda_levitation", "ruda_defilement", "ruda_hoard", "ruda_field", "ruda_sea"]
 
 var _failed := 0

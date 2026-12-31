@@ -56,8 +56,8 @@ const RULES := {
 	"enemy_spawn_tries": [12.0, 1.0, 64.0], "enemy_spawn_view_angle": [70.0, 0.0, 180.0],
 	# Enemies as difficulty grows above 1: health and what their blows do (each 1 + per_difficulty * the points above
 	# 1 to its power, see enemy_health_growth), elites, items.
-	# Health, blows and the director's income are fitted to the units a hero holds by that time, so that on normal the
-	# threat (Threat.power) keeps level with them (docs/rebalance/pace.md).
+	# Health, blows and the director's income are fitted to the units a hero holds by that time, so that with no dial turned
+	# the threat (Threat.power) keeps level with them (docs/rebalance/pace.md).
 	"enemy_health_per_difficulty": [1.8, 0.0, 10.0], "enemy_health_difficulty_power": [1.15, 0.1, 5.0],
 	"enemy_damage_per_difficulty": [0.25, 0.0, 10.0], "enemy_damage_difficulty_power": [0.8, 0.1, 5.0],
 	"elite_chance_per_difficulty": [0.05, 0.0, 1.0], "elite_chance_max": [0.12, 0.0, 1.0],
@@ -142,6 +142,9 @@ const RULES := {
 	"chests_on_heights": [1.0, 0.0, 1.0], "revival_allowed": [1.0, 0.0, 1.0],
 	# The boss point: metres from which a player activates it.
 	"boss_activate_range": [4.0, 1.0, 50.0],
+	# The share of its health every boss and mini-boss (EnemyDef.boss) has, a mod's too, on every difficulty: over what
+	# its definition, the difficulty and the players make of it.
+	"boss_health": [0.85, 0.01, 100.0],
 	# The most allies of the players alive at once (EnemyWorld.set_side), apart from the director's limit.
 	"ally_max": [40.0, 0.0, 500.0],
 	# The most networked things of mods at once (Entities).

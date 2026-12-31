@@ -4,29 +4,69 @@ The part of the [rebalance](README.md) that covers the nine bosses, the Pawnbrok
 mini-bosses. **Everything here is arithmetic on the code: nothing was run, played or measured, and no test was run.** A
 boss can end any planet (ten planets come on stages 1 to 4 at random), so all are equal at the same difficulty.
 
+## 15% less health, 31 December 2026
+
+At Denis's word: the bosses are too thick. Every boss and mini-boss has **0.85 of the health** the rest of this file
+and the definitions give, at any minute, on any planet, with any number of heroes and on any difficulty. It is the rule
+`boss_health` (0.85, `Dials.RULES`), read in one place (`EnemyWorld._refresh_body`) for whatever has `EnemyDef.boss`,
+a mod's boss too, the published Pawnbroker among them. The definitions, their growth and the difficulties are as they
+were. What is a share of a boss's health (phases, stakes, stalks, the lamp, falling stones, a forced catch, the health
+a cut root takes) stays that share. A boss that would take 100 s now takes 85 s. Arithmetic only.
+
+One hero, planets of 8 minutes, `calm`, health before → after:
+
+| Base | Bosses | Early | Planet 1 / 2 / 3 / 4 / 5 |
+|---|---|---|---|
+| 3700 | Guardian | 5.4k → 4.6k | 14k → 12k / 38k → 33k / 75k → 64k / 128k → 109k / 196k → 167k |
+| 3850 | Rotten Tree, Rime Knight, Windborne, Pawnbroker | 5.6k → 4.7k | 14k → 12k / 40k → 34k / 78k → 66k / 133k → 113k / 204k → 174k |
+| 4000 | Keeper, Sower, Pillar, Hermit, Salt Colossus | 5.8k → 4.9k | 15k → 13k / 41k → 35k / 81k → 69k / 139k → 118k / 212k → 180k |
+| 5200 | The Holder (stage 5 only) | | planet 5: 276k → 234k |
+
+Fight length now, seconds:
+
+| Bosses | | Planet 1 / 2 / 3 / 4 / 5 |
+|---|---|---|
+| Guardian | calm | 100 / 103 / 102 / 91 / 80 |
+| | normal | 142 / 152 / 152 / 136 / 121 |
+| | hard | 172 / 187 / 189 / 169 / 150 |
+| | merciless | 430 / 488 / 499 / 452 / 404 |
+| Base 3850 | calm | 104 / 107 / 106 / 94 / 83 |
+| | normal | 148 / 158 / 158 / 142 / 126 |
+| | hard | 179 / 195 / 196 / 176 / 156 |
+| | merciless | 447 / 507 / 519 / 470 / 420 |
+| Base 4000 | calm | 108 / 111 / 110 / 98 / 87 |
+| | normal | 154 / 164 / 164 / 147 / 131 |
+| | hard | 186 / 202 / 204 / 183 / 162 |
+| | merciless | 465 / 527 / 540 / 488 / 436 |
+| The Holder | calm / normal / hard / merciless | planet 5: 113 / 170 / 211 / 567 |
+
+The mini-bosses take 0.85 of the seconds of [their table](#mini-bosses); their health at difficulty 1: salt warden
+900 → 765, salt lantern 520 → 442, Storm Mother 1300 → 1105.
+
 ## Harder by 30%, and grown like the enemies
 
 At Denis's word on 29 December 2026: every boss 30% harder on every difficulty, and growing about as the enemies do, a
-little faster. **The rest of this file is of the numbers before it.**
+little faster. **What follows in this file is of the numbers before it.**
 
 - Health: `base × (1 + 2.15 (d − 1)^1.3) × (1 + 0.8 × further players)`, base 3700 / 3850 / 4000 (1400 / 1450 / 1500
   before, with 4.4 for 2.15). An enemy's is `1 + 1.8 (d − 1)^1.15`.
 - Blows: `damage_pct` 30 on the boss itself. **The `damage` of its attacks is written without it**: at most 32, or 25 with
   a windup of 1.1 s or less, lands as 42 and 32. A cast in nobody's name (slot −1) does not get it.
 
-One hero, planets of 8 minutes, `calm`:
+One hero, planets of 8 minutes, `hard`:
 
 | Planet | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
 | Difficulty at the boss | 2.2 | 4.1 | 6.4 | 9.3 | 12.6 |
 | Health of 3850, against before | 14k, × 1.50 | 40k, × 1.37 | 79k, × 1.33 | 133k, × 1.32 | 204k, × 1.31 |
 | Growth of a boss / of an enemy | 3.7 / 3.2 | 10.3 / 7.6 | 20 / 14 | 35 / 22 | 53 / 31 |
-| Fight, seconds: calm | 122 | 126 | 125 | 111 | 98 |
-| normal | 174 | 186 | 186 | 167 | 148 |
-| hard | 211 | 229 | 231 | 207 | 184 |
-| merciless | 526 | 597 | 611 | 553 | 494 |
+| Fight, seconds: calm | 67 | 60 | 57 | 50 | 44 |
+| normal | 85 | 81 | 79 | 70 | 61 |
+| hard | 122 | 126 | 125 | 111 | 98 |
+| merciless | 174 | 189 | 191 | 170 | 151 |
+| suffering | 427 | 508 | 522 | 471 | 419 |
 
-Called early it is no longer soft: in the first minute 4.6k on calm (2.0k before) and 8.8k on merciless (4.8k before).
+Called early it is no longer soft: in the first minute 4.6k on hard (2.0k before) and 7.9k on suffering.
 Counted only; the bosses are being remade one by one ([../bosses/README.md](../bosses/README.md)).
 
 ## What changed
@@ -147,8 +187,8 @@ Blows as the difficulty grows them ([pace.md](pace.md)), against 100 health and 
 
 On normal one hero with no defence lives through any one blow up to the end of planet 5, on planets of 8 minutes too.
 
-(The names below are those before the difficulties [moved a step](pace.md#the-names-moved-a-step): normal is calm now,
-hard is normal, merciless is hard. On the merciless of today a fight takes about 5 times as long as on calm.)
+(The names below are those of 29 December, see [the five difficulties](pace.md#five-difficulties): calm is `normal` now,
+normal is `hard`, hard is `merciless`. On `suffering` a fight takes about 4 times as long as on `hard`.)
 
 **The difficulties.** A boss's health follows the difficulty and the `enemy_health` dial, so against normal a fight
 takes about 0.65 as long on calm, 1.5 times on hard and 1.85 times on merciless (planets of 8 minutes, one hero: 46–63 s,
