@@ -73,6 +73,12 @@ const OF := {
 	"debt_respite": {"max_health": -25.0},
 	"debt_collector": {"attack_speed_pct": -10.0},
 	"debt_anger": {"armor": -4.0},
+	"debt_usury": {"max_health": -25.0},
+	"debt_install": {"armor": -4.0},
+	"debt_ash": {"move_speed_pct": -14.0},
+	# The levy.
+	"levy_chalice": {"damage_pct": -10.0},
+	"levy_toll": {"attack_speed_pct": -10.0},
 	# The one ultimate that is nothing but strength.
 	"overrun_overload": {"max_health": -25.0},
 }

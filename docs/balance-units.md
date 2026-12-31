@@ -233,7 +233,8 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 | Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 3.2 s, 3300 DPM: 22.0 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 39.6 |
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | takes him to anybody, up into the air as well, for 2 s; ready again at once after a kill in them; no such card | 9 |
-| Debt | counted when a blow brought up to 5 health; since then it is 5% of the health he lacks, about half of that: 0.94 blows a second, as long as it lasts: 4.7 health a second | 4.7 |
+| Debt | 5% of the debt on top of other healing, at most once a second; a round figure | 1 |
+| Levy | 10% of the debt a blow that lands, 5 health at a debt of 50; 0.94 blows a second: 4.7 health a second | 4.7 |
 | Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.2 for each: 0.1 of damage and 0.1 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |

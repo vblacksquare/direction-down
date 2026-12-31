@@ -56,7 +56,7 @@ func _check_character() -> void:
 		[true, true, 0.0, false])
 	_check("three abilities on their keys", p.ability_state.keys().map(func(id: String) -> String: return Content.abilities[id].bind),
 		["mouse_left", "mouse_right", "F"])
-	for id: String in ["toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_duel"]:
+	for id: String in ["toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_levy", "toll_duel"]:
 		_check("%s has an icon and texts" % id, [HudStyle.icon("core", id) != null, tr("ITEM_%s_DESC" % id.to_upper()).begins_with("ITEM_")], [true, false])
 		_check("... with every number in its place", Describe.item_text(Content.items[id], 1).contains("{"), false)
 	for clip: String in Toll.CLIPS:
@@ -337,29 +337,42 @@ func _check_debt() -> void:
 	var lost: float = float(p.stats.max_health) - p.hp
 	var e := Effects.index_of("toll_debt")
 	_check("half of what he lost is owed (%.1f lost)" % lost, [lost > 20.0, int(p.effects[e][1]) if p.effects.has(e) else 0], [true, roundi(lost * 0.5)])
+	var owed := Toll.owed_to(p)
 	var health: float = p.hp
 	_blow(p)
-	_check_near("a blow that lands brings a twentieth of what he lacks", p.hp - health, ceilf(lost * 0.05), 0.01)
-	_run(p, 0.5)
-	p.hp = 10.0
-	_run(p, 0.8, ["toll_blade"])
-	_check_near("the less he has left, the more", p.hp - 10.0, 5.0, 0.01)
-	p.hp = float(p.stats.max_health) - 30.0
-	_check("never more than he is owed", Toll.won_back(p, 1, 20.0), 1)
-	p.hp = float(p.stats.max_health)
-	_check("... and nothing to a whole one", Toll.won_back(p, 20, 20.0), 0)
+	_check_near("a blow that lands levies a tenth of the debt", p.hp - health, ceilf(owed * 0.1), 0.01)
+	_check("... and as much leaves it", Toll.owed_to(p), owed - ceili(owed * 0.1))
+	owed = Toll.owed_to(p)
+	health = p.hp
+	_world.ref_heal(_ref(p), 6.0, _ref(p))
+	var more := ceili(owed * 0.05)
+	_check_near("any other healing brings a twentieth of the debt on top", p.hp - health, 6.0 + more, 0.01)
+	_check("... out of the debt", Toll.owed_to(p), owed - more)
+	health = p.hp
+	_world.ref_heal(_ref(p), 6.0, _ref(p))
+	_check_near("... not twice within a second", p.hp - health, 6.0, 0.01)
 
 
 func _check_debt_ends() -> void:
 	var p := _player()
+	var e := _enemy(p, 30.0)
 	p.stats["health_regen"] = 0.0
-	Combat.deal(_world, {"kind": "none", "id": 0}, _ref(p), 40.0, "physical", 1.0, {})
-	_run(p, 3.2)
-	_check("after three seconds it is lost", p.effects.has(Effects.index_of("toll_debt")), false)
-	_enemy(p, 3.0)
-	var health: float = p.hp
-	_blow(p)
-	_check("... and a blow brings nothing", p.hp - health < 2.0, true)
+	p.hp = float(p.stats.max_health)
+	Combat.deal(_world, {"kind": "enemy", "id": e}, _ref(p), 60.0, "physical", 1.0, {})
+	var owed := Toll.owed_to(p)
+	for i in 5:
+		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
+	_check_near("it burns down evenly, a twentieth of his health a second (%d)" % owed, owed - Toll.owed_to(p), float(p.stats.max_health) * 0.05, 1.01)
+	var full := float(p.stats.max_health)
+	p.stats["max_health"] = 600.0
+	for i in 3:
+		p.hp = 600.0
+		Combat.deal(_world, {"kind": "enemy", "id": e}, _ref(p), 590.0, "physical", 1.0, {})
+		if i == 0:
+			_check("more than an effect piles up by itself (%d)" % Toll.owed_to(p), Toll.owed_to(p) > 255, true)
+	_check("never more than his health in full", Toll.owed_to(p), 600)
+	p.stats["max_health"] = full
+	p.effects.clear()
 
 
 ## The strongest round him is bound, and its death makes every blow stronger for good.
