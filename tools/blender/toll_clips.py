@@ -886,7 +886,16 @@ def fall():
 def land():
     """His knees give, and the sword comes down behind him where the guard has it."""
     down = guard(root=(0, -0.02, -0.25), hips=(-14, 0, -10), spine=(-10, 0, -2), chest=(-14, 0, -4), neck=(4, 0, 4), head=(12, 0, 8), cloth=(6,), FR=(0.27, -0.10, 0.115), FL=(-0.25, 0.15, 0.115))
-    return 0.55, through([(0.0, pose(FALLS, FR=(0.25, -0.10, 0.15), FL=(-0.23, 0.14, 0.15), PR=(-14,), PL=(-8,))), (0.10, down), (0.20, down), (0.55, guard())])
+    touches = pose(FALLS, FR=(0.25, -0.10, 0.15), FL=(-0.23, 0.14, 0.15), PR=(-14,), PL=(-8,))
+    body = through([(0.0, touches), (0.10, down), (0.20, down), (0.55, guard())])
+    # The knees take the blow at once; the arms are heavier and only then go down into the guard, or the sword and the left
+    # hand would jump there. Meanwhile the blade is turned down as far as he bends over, so that its point never comes up.
+    arms = through([(0.0, touches), (0.11, pose(touches, B=(0.44, -0.34, -0.84))), (0.42, guard()), (0.55, guard())])
+
+    def at(t):
+        a = arms(t)
+        return dict(body(t), **{k: a[k] for k in ("G", "B", "E", "ER", "EL", "LG", "LB", "LE", "GR", "GL", "two")})
+    return 0.55, at
 
 
 def layered(f, **late):
