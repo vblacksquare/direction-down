@@ -8,6 +8,7 @@ extends RefCounted
 ## The numbers and what they are worth: docs/rebalance/toll.md. What a dead star makes of his abilities: star_toll.gd.
 
 const TollFx := preload("toll_fx.gd")
+const TollDebtBar := preload("toll_debt_bar.gd")
 
 const COLOR := Color(0.52, 0.55, 0.47)
 const STEEL := Color(0.80, 0.84, 0.80)
@@ -71,11 +72,16 @@ const GHOST_REST := 6.0
 const REST_CUT := 1.0
 const AIR_GRACE := TollFx.AIR_GRACE
 
-## The debt: the share of a blow's damage that he may win back, for how long, and how much of his full health one blow of
-## his that met somebody brings at most.
+## The debt: the share of a blow's damage that is written into it, never more than his full health; how much of his full
+## health burns off it every second; and the share of it that any healing but the levy's brings on top, once in a while.
 const DEBT_SHARE := 50.0
-const DEBT_TIME := 3.0
-const DEBT_BACK := 5.0
+const DEBT_BURN := 5.0
+const DEBT_AMP := 5.0
+const AMP_EVERY := 1.0
+## The levy: the share of the debt that one blow of his that met somebody heals.
+const LEVY_BACK := 10.0
+## How long a full debt takes to burn: what the effect's stroke is measured against.
+const DEBT_TIME := 100.0 / DEBT_BURN
 
 ## The duel: how far it finds the strongest, how long it lasts, how far the graveyard reaches, which nobody else gets into,
 ## and how far from its middle the bound one gets before the chain takes it back. Whoever stands at the fence can still
@@ -99,7 +105,7 @@ const DUEL_HEALTH := 2.5
 
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
 ## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"toll_blade": 39.6, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 4.7, "toll_duel": 9.0}
+const POWER := {"toll_blade": 39.6, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 1.0, "toll_levy": 4.7, "toll_duel": 9.0}
 const MELEE_ADVANCE := 36.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
@@ -107,7 +113,8 @@ const BLADE_LEVELS := {"damage": [DAMAGE[Blow.CUT], 1.5], "wide_damage": [DAMAGE
 const CHAIN_LEVELS := {"damage": [CHAIN_DAMAGE, 4.0], "reach": [CHAIN_REACH, 1.0, "UNIT_METRES", 40.0],
 	"cooldown": [CHAIN_COOLDOWN, -0.2, "UNIT_SECONDS", 2.5]}
 const RUN_LEVELS := {"time": [GHOST_TIME, 0.0, "UNIT_SECONDS"], "rest": [GHOST_REST, -0.2, "UNIT_SECONDS", 4.0], "first": [RUN_FIRST, 0.0, "UNIT_SECONDS"]}
-const DEBT_LEVELS := {"share": [DEBT_SHARE, 1.5, "%", 75.0], "back": [DEBT_BACK, 0.5, "%", 20.0], "time": [DEBT_TIME, 0.0, "UNIT_SECONDS"]}
+const DEBT_LEVELS := {"share": [DEBT_SHARE, 1.5, "%", 75.0], "amp": [DEBT_AMP, 0.5, "%", 20.0], "burn": [DEBT_BURN, 0.0, "%"]}
+const LEVY_LEVELS := {"back": [LEVY_BACK, 1.0, "%", 40.0]}
 const DUEL_LEVELS := {"time": [DUEL_TIME, 0.0, "UNIT_SECONDS"], "reach": [DUEL_REACH, 0.0, "UNIT_METRES"], "field": [DUEL_FIELD, 0.0, "UNIT_METRES"],
 	"cooldown": [DUEL_COOLDOWN, -0.75, "UNIT_SECONDS", 20.0]}
 
@@ -135,9 +142,12 @@ var api: ModApi
 ## Ability id -> how the sword is swung (SWORD), and what is special about the duel (bout()).
 var _swords := {"toll_blade": SWORD}
 var _kinds := {"toll_duel": {}}
-## Item id -> func(world, p, owed, met) -> int: what a blow does with the debt in place of healing him, and how much of it
-## that has used up.
+## Item id -> func(world, p, owed, met): what a blow does with the debt in place of healing him.
 var debts := {}
+## Server: player id -> the part of a health that has left his debt and is not yet a whole one.
+var _loose := {}
+## Server: player id -> the seconds until healing brings part of the debt with it again.
+var _amp_rest := {}
 ## Server: [world, peer] -> {"slot", "gen", "at": the middle of the graveyard, "left": seconds, "wait": until the chain may
 ## take it back again, "look": until the next look at who has got in}.
 var _duels: Dictionary = {}
@@ -163,7 +173,7 @@ func register() -> void:
 	api.animation({"id": "toll_throw", "clip": "chain", "blend": 0.05, "upper": true, "aim": true, "legs": 0.6})
 	# Both only tell the clients and the player what is with him: what they do is done here.
 	api.effect({"id": "toll_ghost", "color": SOUL, "tint": 0.0, "duration": GHOST_TIME, "max_stacks": 1, "buff": true})
-	api.effect({"id": "toll_debt", "color": Color(0.72, 0.16, 0.12), "tint": 0.0, "duration": DEBT_TIME, "max_stacks": 255,
+	api.effect({"id": "toll_debt", "color": Color(0.72, 0.16, 0.12), "tint": 0.0, "duration": DEBT_TIME, "max_stacks": 1,
 		"buff": true})
 	api.effect({"id": "toll_duel", "color": STEEL, "tint": 0.0, "duration": DUEL_TIME, "max_stacks": 1, "buff": true})
 	api.effect({"id": "toll_bound", "color": SOUL, "priority": 55, "tint": 0.35, "duration": DUEL_TIME, "max_stacks": 1})
@@ -172,7 +182,7 @@ func register() -> void:
 	_items()
 	api.character({"id": "toll", "power": BODY_POWER, "color": COLOR, "model": "models/toll.glb",
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
-		"items": {"toll_blade": 1, "toll_chain": 1, "toll_run": 1, "toll_debt": 1, "toll_duel": 1},
+		"items": {"toll_blade": 1, "toll_chain": 1, "toll_run": 1, "toll_debt": 1, "toll_levy": 1, "toll_duel": 1},
 		"animations": {"attack": "toll_cut"}, "aura": "toll_shroud", "own_steps": true,
 		"surfaces": LOOK, "swings": _swings(), "stance": {"clip": "stance"}})
 	api.on("ability.check", _on_check)
@@ -180,6 +190,8 @@ func register() -> void:
 	api.on("run.tick", _on_tick)
 	api.on("object.used", _on_object_used)
 	api.on("enemy.killed", _on_kill)
+	api.on("heal.before", _on_heal)
+	api.on("hud.update", TollDebtBar.update)
 
 
 static func _swings() -> Array:
@@ -235,6 +247,7 @@ func _items() -> void:
 	_item("toll_run", {"stats": {"sprint": 1.0}, "growth": {"sprint": 0.0, "sprint_pct": 5.0}, "ends": {"sprint_pct": 100.0},
 		"values": RUN_LEVELS})
 	_item("toll_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": owe}})
+	_item("toll_levy", {"values": LEVY_LEVELS})
 	_item("toll_duel", {"ability": "toll_duel", "counts": "toll_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0], "health": [DUEL_HEALTH, 0.0]})})
 	# The duels he has won: an item, so that it is saved with the run. In no pack: the tip of the duel tells what they brought.
 	api.item({"id": "toll_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.2,
@@ -636,6 +649,7 @@ func _on_tick(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	_step_hooked(world)
 	_step_duels(world, float(ctx.delta))
+	_burn_debts(world, float(ctx.delta))
 	var e := Effects.index_of("toll_ghost")
 	for p: Player in world.players.values():
 		if p.variation_of("toll_run") == "":
@@ -657,47 +671,105 @@ func _on_object_used(ctx: Dictionary) -> void:
 
 # --- The debt ----------------------------------------------------------------
 
-## Half of what a blow took is owed to him: the effect's stacks are the health, its time how long.
+## Half of what a blow took is written into his debt: the effect's stacks are the health, its time until it has burnt.
 func owe(t: ItemTriggers.Trigger) -> void:
 	var p: Player = t.world.players.get(t.owner.id)
 	if p == null:
 		return
 	var more := roundi(t.amount * t.value("share") / 100.0)
 	if more > 0:
-		p.add_effect(Effects.index_of("toll_debt"), t.value("time"), mini(more, 255), 1.0, t.world.encode_ref(t.owner))
+		_set_debt(t.world, p, mini(owed_to(p) + more, floori(float(p.stats["max_health"]))))
 
 
-## A blow that met somebody takes back what it can of it.
+## The levy: a blow that met somebody takes back part of the debt as health.
 func _collect(world: World, p: Player, met: Array[Dictionary]) -> void:
-	var e := Effects.index_of("toll_debt")
-	if not p.effects.has(e):
+	var owed := owed_to(p)
+	if owed <= 0 or p.variation_of("toll_levy") == "":
 		return
-	var owed := int(p.effects[e][1])
-	var other: Callable = debts.get(p.variation_of("toll_debt"), Callable())
+	var other: Callable = debts.get(p.variation_of("toll_levy"), Callable())
 	if other.is_valid():
-		settle(p, owed, other.call(world, p, owed, met))
+		other.call(world, p, owed, met)
 		return
-	var back := mini(owed, ceili(float(p.stats["max_health"]) * _value(p, "toll_debt", "back", DEBT_BACK) / 100.0))
+	levy(world, p, won_back(owed, _value(p, "toll_levy", "back", LEVY_BACK)))
+
+
+## Heals out of the debt: what it gives him is no longer owed. Returns what there was room for.
+func levy(world: World, p: Player, amount: int) -> float:
+	var healed := clampf(float(p.stats["max_health"]) - p.hp, 0.0, amount)
 	var ref := {"kind": "player", "id": p.peer_id}
-	world.ref_heal(ref, back, ref, "toll_debt")
-	settle(p, owed, back)
+	world.ref_heal(ref, amount, ref, "toll_levy")
+	write_off(world, p, healed)
+	return healed
+
+
+## What one blow brings back of a debt: `share` percent of it.
+static func won_back(owed: int, share: float) -> int:
+	return mini(owed, ceili(owed * share / 100.0))
+
+
+## Server: whatever else heals him brings part of the debt on top, and that much is no longer owed.
+func _on_heal(ctx: Dictionary) -> void:
+	var target: Dictionary = ctx.target
+	if ctx.cancel or ctx.reason == "toll_levy" or float(ctx.amount) <= 0.0 or target.get("kind", "") != "player":
+		return
+	var p: Player = (ctx.world as World).players.get(target.id)
+	if p == null or owed_to(p) <= 0 or float(_amp_rest.get(p.peer_id, 0.0)) > 0.0:
+		return
+	var room := floori(float(p.stats["max_health"]) - p.hp - float(ctx.amount))
+	var more := mini(ceili(owed_to(p) * _value(p, "toll_debt", "amp", DEBT_AMP) / 100.0), room)
+	if more <= 0:
+		return
+	_amp_rest[p.peer_id] = AMP_EVERY
+	ctx.amount = float(ctx.amount) + more
+	write_off(ctx.world, p, more)
+
+
+## Server: the debt burns down evenly.
+func _burn_debts(world: World, delta: float) -> void:
+	for id: int in _amp_rest:
+		_amp_rest[id] = float(_amp_rest[id]) - delta
+	for p: Player in world.players.values():
+		if owed_to(p) > 0:
+			write_off(world, p, _burn_rate(p) * delta)
+
+
+## Health a second that burns off his debt.
+func _burn_rate(p: Player) -> float:
+	return maxf(float(p.stats["max_health"]) * _value(p, "toll_debt", "burn", DEBT_BURN) / 100.0, 0.01)
+
+
+## So much of what he is owed is gone: healed, spent or burnt.
+func write_off(world: World, p: Player, amount: float) -> void:
+	var owed := owed_to(p)
+	if owed <= 0 or amount <= 0.0:
+		return
+	var gone: float = float(_loose.get(p.peer_id, 0.0)) + amount
+	_loose[p.peer_id] = gone - floorf(gone)
+	if gone >= 1.0:
+		_set_debt(world, p, owed - floori(gone))
+
+
+func _set_debt(world: World, p: Player, owed: int) -> void:
+	var e := Effects.index_of("toll_debt")
+	if owed <= 0:
+		_loose.erase(p.peer_id)
+		if p.effects.has(e):
+			p.effects[e][0] = 0.001
+			p.effects[e][1] = 0
+		return
+	var time := owed / _burn_rate(p)
+	if not p.effects.has(e):
+		_loose.erase(p.peer_id)
+		p.add_effect(e, time, 1, 1.0, world.encode_ref({"kind": "player", "id": p.peer_id}))
+	# Set here and not by add_effect: a debt as large as his health is more than an effect may pile up.
+	p.effects[e][0] = time
+	p.effects[e][1] = owed
 
 
 ## The health he is owed now.
 static func owed_to(p: Player) -> int:
 	var e := Effects.index_of("toll_debt")
 	return int(p.effects[e][1]) if p.effects.has(e) else 0
-
-
-## So much of what he was owed is settled.
-static func settle(p: Player, owed: int, back: int) -> void:
-	var e := Effects.index_of("toll_debt")
-	if not p.effects.has(e):
-		return
-	if back >= owed:
-		p.effects[e][0] = minf(float(p.effects[e][0]), 0.001)
-	else:
-		p.effects[e][1] = owed - back
 
 
 # --- The duel ----------------------------------------------------------------

@@ -7,6 +7,7 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/dead_star.gd
 ##   [--hero=navij|ruda|hex|toll] [--only=id,id]
 
+const Toll := preload("res://mods/core/toll.gd")
 const SKY := Vector3(0.0, 300.0, 0.0)
 const DT := 1.0 / 60.0
 const HEROES := ["navij", "ruda", "hex", "toll"]
@@ -88,7 +89,7 @@ func _check_definitions() -> void:
 	_check("the base game has no problems", Mods.problems, [])
 	var roots := _roots()
 	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
-	_check("... 28 of them", roots.size(), 28)
+	_check("... 29 of them", roots.size(), 29)
 	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
 	for root in roots:
 		var own: ItemDef = Content.items[root]
@@ -523,7 +524,8 @@ const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_s
 	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "field_return", "field_mire",
 	"field_tithe", "field_limit", "field_close", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
 	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse", "run_reap", "run_bell", "run_shroud",
-	"run_ambush", "run_rest", "debt_eye", "debt_pledge", "debt_respite", "debt_collector", "debt_anger"]
+	"run_ambush", "run_rest", "debt_eye", "debt_pledge", "debt_respite", "debt_collector", "debt_anger",
+	"debt_usury", "debt_install", "debt_ash", "levy_chalice", "levy_toll"]
 ## Those that do no more than the duel itself until it is won.
 const DUELS := ["duel_tourney", "duel_vassal"]
 
@@ -1166,7 +1168,7 @@ func _owed(p: Player, e: int, amount := 30.0) -> void:
 func _try_debt_eye(p: Player) -> bool:
 	p.stats["health_regen"] = 0.0
 	var e := _enemy(p, 3.0)
-	_owed(p, e)
+	_owed(p, e, 60.0)
 	var health := p.hp
 	_run(p, 0.6, ["toll_blade"])
 	return absf(_lost(e) - 48.0 - (Content.items.debt_eye as ItemDef).value("damage", 2)) < 0.1 and p.hp < health + 1.0
@@ -1175,7 +1177,7 @@ func _try_debt_eye(p: Player) -> bool:
 func _try_debt_pledge(p: Player) -> bool:
 	p.stats["health_regen"] = 0.0
 	var e := _enemy(p, 3.0)
-	_owed(p, e)
+	_owed(p, e, 95.0)
 	var health := p.hp
 	_run(p, 0.6, ["toll_blade"])
 	return p.hp > health + 5.0 and Barriers.amount(_world, _ref(p), "any") > 5.0
@@ -1201,17 +1203,67 @@ func _try_debt_collector(p: Player) -> bool:
 	var health := p.hp
 	_strike(p, e, HP * 2.0)
 	_run(p, 0.1)
-	return p.hp > health + 25.0 and not p.effects.has(Effects.index_of("toll_debt"))
+	return p.hp > health + 25.0 and Toll.owed_to(p) == 0
 
 
 func _try_debt_anger(p: Player) -> bool:
 	var before := float(p.stats.attack_speed_pct)
 	var e := _enemy(p, 8.0)
-	_owed(p, e, 60.0)
+	_owed(p, e, 90.0)
 	_run(p, 0.5)
 	var angry := float(p.stats.attack_speed_pct)
-	_run(p, 3.5)
+	for i in 60:
+		_tick(p)
+		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
 	return angry >= before + 50.0 and is_equal_approx(float(p.stats.attack_speed_pct), before)
+
+
+func _try_debt_usury(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 8.0)
+	var health := p.hp
+	_owed(p, e, 60.0)
+	return Toll.owed_to(p) > roundi((health - p.hp) * 0.7)
+
+
+func _try_debt_install(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 8.0)
+	_owed(p, e, 60.0)
+	var owed := Toll.owed_to(p)
+	for i in 10:
+		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
+	return owed - Toll.owed_to(p) <= ceili(float(p.stats.max_health) * 0.05) + 1
+
+
+func _try_debt_ash(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e)
+	_run(p, 0.5)
+	return _lost(e) > 0.0
+
+
+func _try_levy_chalice(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e, 60.0)
+	var friend := _player("navij")
+	friend.position = p.position + Vector3(2.0, 0.0, 0.0)
+	friend.stats["health_regen"] = 0.0
+	friend.hp = 50.0
+	_run(p, 0.6, ["toll_blade"])
+	return friend.hp > 51.0
+
+
+func _try_levy_toll(p: Player) -> bool:
+	p.stats["health_regen"] = 0.0
+	p.stats["mana_regen"] = 0.0
+	var e := _enemy(p, 3.0)
+	_owed(p, e, 60.0)
+	p.mana = 0.0
+	_run(p, 0.8, ["toll_blade"])
+	return p.mana > 1.0
 
 
 # --- Helpers -----------------------------------------------------------------------
