@@ -76,7 +76,7 @@ func _check_registry() -> void:
 		"EFFECT_HOLDER_UNBOUND_DESC"].filter(func(k: String) -> bool: return not _said(k)), [])
 	var rules: Dictionary = def.boss.evacuation
 	_check("it ends the chapter's way: an evacuation to the landing", [def.boss.finale, rules.at, rules.leaves,
-		rules.time, rules.charge, rules.end, rules.hold_radius], ["evacuation", "landing", true, 75.0, 5.0,
+		rules.time, rules.charge, rules.end, rules.hold_radius], ["evacuation", "landing", true, 75.0, 8.0,
 		"swallowed", 6.0])
 	_check("it is the boss of the Threshold and no other", [def.boss.planets, BossFight.bosses("threshold")],
 		[["threshold"], [ID]])
@@ -349,7 +349,7 @@ func _check_death() -> void:
 	_fresh()
 	_let_go()
 	_cast("holder_press")
-	_world.enemy_attacks.cast(Content.enemy_attacks["holder_well"], -1, _at + Vector3(0.0, 0.0, -20.0))
+	Holder._cast_for(_world, "holder_well", _slot, _at + Vector3(0.0, 0.0, -20.0))
 	_run(0.3)
 	var alive_pull := _casting("holder_pull_1") and _casting("holder_well")
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _slot}, 1.0e9, "pure")

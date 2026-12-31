@@ -27,6 +27,7 @@ const SAFE: Array[Vector2] = [Vector2(9.0, 22.0), Vector2(-9.0, 22.0), Vector2(1
 	Vector2(0.0, 30.0)]
 ## The key of the solid that keeps what is left of it, for who joins after it fell.
 const REMNANT_KEY := "holder_remnant"
+const HERE_KEY := "holder_here"
 
 ## The chain lash: how fast its wave runs, how much of the lane it takes at once, how high a jump clears it.
 const LASH_SPEED := 34.0
@@ -88,6 +89,7 @@ func _register() -> void:
 	api.effect({"id": UNBOUND, "color": AMBER, "tint": 0.0, "duration": 1.0, "buff": true,
 		"stats": {"damage_pct": 15.0}})
 	_holder()
+	api.on("enemy.spawned", _marked)
 	api.on("boss.spawned", _spawned)
 	api.on("boss.choose", _choose)
 	api.on("enemy.strike", _striking)
@@ -196,7 +198,7 @@ func _attacks() -> void:
 		"warn_view": Fx.caught})
 	# It hauls the chain home itself.
 	attack.call({"id": "holder_haulback", "anim": "haulback", "shape": "wave", "reach": 0.0, "radius": 4.0,
-		"damage": 24.0, "length": 36.0, "width": 1.8, "height": 1.0, "duration": 2.0, "windup": 1.7,
+		"damage": 24.0, "length": 24.0, "width": 1.8, "height": 1.0, "duration": 2.0, "windup": 1.7,
 		"recover": 1.5, "max_range": 300.0, "knock": 14.0, "knock_up": 9.0, "air": true, "warn_sound": "holder_chain",
 		"warn_view": Fx.hauling_back, "strike_view": Fx.hauled_back})
 
@@ -274,7 +276,7 @@ func _holder() -> void:
 			"music": "holder",
 			"drops": {DROP: 1},
 			"finale": "evacuation",
-			"evacuation": {"at": "landing", "leaves": true, "time": 75.0, "charge": 5.0, "end": "swallowed",
+			"evacuation": {"at": "landing", "leaves": true, "time": 75.0, "charge": 8.0, "end": "swallowed",
 				"hold_radius": 6.0},
 		},
 	})
@@ -439,7 +441,7 @@ func _striking(ctx: Dictionary) -> void:
 	if slot < 0 or world.enemies.alive[slot] == 0:
 		return
 	if ctx.attack == "holder_press":
-		world.enemy_attacks.cast(Content.enemy_attacks["holder_well"], -1, ctx.telegraph.points[0])
+		_cast_for(world, "holder_well", slot, ctx.telegraph.points[0])
 	elif ctx.attack == "holder_letgo":
 		_let_go(world, slot)
 
@@ -463,34 +465,54 @@ func _let_go(world: World, slot: int) -> void:
 	var memory := e.memories[slot]
 	_raise_stumps(world, memory.get("holder_home", e.pos[slot]))
 	memory.holder_pull = {"gone": 0.0, "hp": e.hp[slot], "step": 0, "blocks": 0}
-	# A fall off the edge takes a moment: the last of them arrive after the pull has stopped.
-	memory.holder_over = world.run_time + PULL_SECONDS + 4.0
+	memory.holder_over = world.run_time + 4.0
 	_pull_step(world, slot, 0)
 
 
 func _pull_step(world: World, slot: int, step: int) -> void:
-	_tell = {"from": world.enemies.pos[slot]}
-	world.enemy_attacks.cast(Content.enemy_attacks["holder_pull_%d" % (step + 1)], -1, world.enemies.pos[slot])
+	var at: Vector3 = world.enemies.pos[slot]
+	_tell = {"from": at, "home": world.enemies.memories[slot].get("holder_home", at)}
+	_cast_for(world, "holder_pull_%d" % (step + 1), slot, at)
 	_tell = {}
+
+
+## A cast in nobody's name that is one Holder's all the same: that Holder ends it (_call_off).
+static func _cast_for(world: World, id: String, slot: int, from: Vector3) -> void:
+	if world.enemy_attacks.cast(Content.enemy_attacks[id], -1, from):
+		(world.enemy_attacks.casts[-1].telegraph.values as Dictionary)["holder"] = slot
+
+
+## The cast of the step `step` of this Holder's pull, if it is under way, else {}.
+static func _step_cast(world: World, slot: int, step: int) -> Dictionary:
+	var id := "holder_pull_%d" % (step + 1)
+	for c: Dictionary in world.enemy_attacks.casts:
+		if c.def.id == id and c.telegraph.values.get("holder", -1) == slot:
+			return c
+	return {}
 
 
 func _keep_pull(world: World, slot: int, dt: float) -> void:
 	var e := world.enemies
 	var memory := e.memories[slot]
 	var pull: Dictionary = memory.holder_pull
-	pull.gone += dt
+	# One clock, its steps' own: what slows or speeds the blows does so to the whole of the pull.
+	var live := _step_cast(world, slot, int(pull.step))
+	var into := PULL_STEP - maxf(float(live.time), 0.0) if not live.is_empty() else PULL_STEP
+	pull.gone = float(pull.step) * PULL_STEP + into
+	# A fall off the edge takes a moment: the last of them arrive after the pull has stopped.
+	memory.holder_over = world.run_time + 4.0
 	var me := {"kind": "enemy", "id": slot}
 	Effects.apply(world, me, me, UNBOUND, 0.3)
 	if float(pull.hp) - e.hp[slot] >= e.max_hp[slot] * FORCE_SHARE:
 		# It hurts enough to take hold again.
 		memory.erase("holder_pull")
-		_call_off(world, false)
+		_call_off(world, slot, false)
 		world.enemy_attacks.end_casts_of(slot)
 		world.enemy_attacks.cast(Content.enemy_attacks["holder_catch"], slot, e.pos[slot])
 		return
 	if float(pull.gone) >= PULL_SECONDS:
 		memory.erase("holder_pull")
-		_call_off(world, false)
+		_call_off(world, slot, false)
 		world.enemy_attacks.end_casts_of(slot)
 		world.enemy_attacks.cast(Content.enemy_attacks["holder_haulback"], slot, e.pos[slot])
 		return
@@ -500,30 +522,38 @@ func _keep_pull(world: World, slot: int, dt: float) -> void:
 		_pull_step(world, slot, step)
 	if int(pull.blocks) < BLOCKS.size() and float(pull.gone) >= BLOCKS[int(pull.blocks)]:
 		pull.blocks += 1
-		var targets := world.alive_player_targets()
+		var home: Vector3 = memory.get("holder_home", e.pos[slot])
+		var targets := world.alive_player_targets().filter(func(t: Array) -> bool: return _near(home, t[1]))
 		if not targets.is_empty():
-			_tell = {"at": targets[world.rng.randi() % targets.size()][1]}
-			world.enemy_attacks.cast(Content.enemy_attacks["holder_block"], -1, e.pos[slot])
+			_tell = {"at": targets[world.rng.randi() % targets.size()][1], "home": home}
+			_cast_for(world, "holder_block", slot, e.pos[slot])
 			_tell = {}
-	_drag_enemies(world, dt, 2.0 + 1.5 * step)
+	_drag_enemies(world, slot, dt, 2.0 + 1.5 * step)
+
+
+## Whether `at` is where the pull of a Holder at `home` reaches: its own deck and the way to it.
+static func _near(home: Vector3, at: Vector3) -> bool:
+	return Vector2(at.x - home.x, at.z - home.z).length() <= REACH
 
 
 ## The pull takes the small creatures on the deck too.
-func _drag_enemies(world: World, dt: float, speed: float) -> void:
+func _drag_enemies(world: World, slot: int, dt: float, speed: float) -> void:
 	var e := world.enemies
 	var lee := lee_boxes(world)
+	var home: Vector3 = e.memories[slot].get("holder_home", e.pos[slot])
 	for i in e.size:
 		if e.alive[i] == 1 and e.appearing[i] <= 0.0 and e.defs[e.etype[i]].boss.is_empty():
 			var feet: Vector3 = e.pos[i]
-			if not in_lee(lee, feet):
+			if _near(home, feet) and not in_lee(lee, feet):
 				e.pos[i] = world.level.clamp_inside(feet + Vector3(0.0, 0.0, -speed * 0.6 * dt))
 
 
-## Everything that is cast in nobody's name stops: the pull and its blocks, and with `all` the darkness too.
-static func _call_off(world: World, all: bool) -> void:
+## Everything the Holder in `slot` has cast in nobody's name stops: its pull and blocks, and with `all` its darkness.
+static func _call_off(world: World, slot: int, all: bool) -> void:
 	for c: Dictionary in world.enemy_attacks.casts.duplicate():
 		var id: String = c.def.id
-		if id.begins_with("holder_pull") or id == "holder_block" or (all and id == "holder_well"):
+		if c.telegraph.values.get("holder", -1) == slot \
+				and (id.begins_with("holder_pull") or id == "holder_block" or (all and id == "holder_well")):
 			world.enemy_attacks.end_casts_of(c.slot, c.telegraph.id)
 
 
@@ -531,15 +561,32 @@ func _on_death(ctx: Dictionary) -> void:
 	if ctx.def_id != ID:
 		return
 	var world: World = ctx.world
-	_call_off(world, true)
+	_call_off(world, ctx.enemy, true)
 	if world.solids != null:
 		# What is left of it, for who comes later: a mark in the solids, under the deck.
 		var at: Vector3 = ctx.position
+		at.y = world.level.height_at(at.x, at.z)  # its feet: the hook tells the middle of it
 		var size := world.enemies.scale_of(ctx.enemy)
 		var stays := Fx.rest_spot(world.boss_fight.point(), at, Fx.land_stumps(world.level),
 			size / Content.enemies[ID].size_scale())
-		world.solids.add({"center": at + Vector3(0.0, -30.0, 0.0), "size": Vector3(0.2, 0.2, 0.2), "yaw": 0.0,
-			"walkable": false, "data": {REMNANT_KEY: true, "stays": stays, "size": size}})
+		# Who has the mark of the living one saw it: they are shown it die. Who comes later has this alone.
+		var mark := int(world.enemies.memories[ctx.enemy].get("holder_mark", -1))
+		world.solids.remove(mark)
+		_mark(world, at, {REMNANT_KEY: true, "mark": mark, "from": at, "yaw": world.enemies.yaw[ctx.enemy],
+			"stays": stays, "size": size})
+
+
+## A word to the clients that stays for who joins later: a solid nobody meets, under the deck. Returns its id.
+static func _mark(world: World, at: Vector3, data: Dictionary) -> int:
+	return world.solids.add({"center": at + Vector3(0.0, -30.0, 0.0), "size": Vector3(0.2, 0.2, 0.2), "yaw": 0.0,
+		"walkable": false, "players": false, "data": data})
+
+
+## While it lives it has a mark: its chain is hung by it, for who comes in the middle of the fight too.
+func _marked(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	if world.is_server and world.solids != null and world.enemies.defs[world.enemies.etype[ctx.enemy]].id == ID:
+		world.enemies.memories[ctx.enemy]["holder_mark"] = _mark(world, world.enemies.pos[ctx.enemy], {HERE_KEY: true})
 
 
 # --- The darkness -------------------------------------------------------------
@@ -619,6 +666,9 @@ func _aim_told(_world: World, t: Dictionary) -> void:
 ## One direction for all: north, far beyond the edge; and the stones that shelter from it.
 func _aim_pull(world: World, t: Dictionary) -> void:
 	var from: Vector3 = _tell.get("from", t.points[0])
+	t.within = [_tell.get("home", from), REACH]
+	# Two Holders do not pull twice as hard.
+	t.current_kind = "holder_pull"
 	_tell = {}
 	t.points = [Vector3(from.x, from.y, from.z - NORTH)]
 	t.yaw = 0.0
@@ -629,9 +679,14 @@ func _aim_pull(world: World, t: Dictionary) -> void:
 ## A lane from south to north through where a hero stands.
 func _aim_block(world: World, t: Dictionary) -> void:
 	var at: Vector3 = _tell.get("at", t.points[0])
+	var home: Vector3 = _tell.get("home", at)
 	_tell = {}
+	# It flies at the height of the deck under whom it is aimed at, though its lane may begin over the void.
+	var ground := world.level.height_at(at.x, at.z)
+	if ground < home.y - 20.0:
+		ground = home.y
 	at += Vector3(world.rng.randf_range(-1.5, 1.5), 0.0, 22.0)
-	at.y = world.level.height_at(at.x, at.z)
+	at.y = ground
 	t.points = [at]
 	t.yaw = 0.0
 

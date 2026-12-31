@@ -734,6 +734,11 @@ static func current_of(t: Dictionary, feet: Vector3) -> Vector3:
 	if away > float(current[1]) or away < 1.0:
 		return Vector3.ZERO
 	var way := flat / away
+	# "within": [middle, radius]: it carries nobody farther than that from the middle.
+	var within: Array = t.get("within", [])
+	if not within.is_empty() and Vector2(feet.x - (within[0] as Vector3).x,
+			feet.z - (within[0] as Vector3).z).length() > float(within[1]):
+		return Vector3.ZERO
 	# "lee": boxes [centre, size, yaw] that shelter whoever stands just behind one of them, down the current.
 	var lee: Array = t.get("lee", [])
 	if not lee.is_empty() \
@@ -748,9 +753,24 @@ static func current_of(t: Dictionary, feet: Vector3) -> Vector3:
 ## The currents of the attacks under way at `feet`.
 func current_at(feet: Vector3) -> Vector3:
 	var out := Vector3.ZERO
+	var kinds := {}
 	for c: Dictionary in casts:
-		out += current_of(c.telegraph, feet)
+		out += current_share(c.telegraph, feet, kinds)
 	return out
+
+
+## What the current of `t` adds to those counted already. The currents of one "current_kind" do not add up: the
+## strongest of them counts, and `kinds` holds it. Server and clients.
+static func current_share(t: Dictionary, feet: Vector3, kinds: Dictionary) -> Vector3:
+	var one := current_of(t, feet)
+	var kind: String = t.get("current_kind", "")
+	if kind == "":
+		return one
+	var strongest: Vector3 = kinds.get(kind, Vector3.ZERO)
+	if one.length_squared() <= strongest.length_squared():
+		return Vector3.ZERO
+	kinds[kind] = one
+	return one - strongest
 
 
 ## How far from its middle a wave is `seconds` after the blow. Server and clients.

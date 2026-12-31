@@ -47,7 +47,12 @@ static func draw_solid(ctx: Dictionary, _dir: String) -> void:
 	elif data.has("holder_remnant"):
 		ctx.cancel = true
 		if world and world.fx_root():
-			Remnant.of(world).stays(data.stays, float(data.get("size", 0.0)))
+			Remnant.seen(world, int(ctx.solid.id), data)
+		return
+	elif data.has("holder_here"):
+		ctx.cancel = true
+		if world and world.fx_root():
+			Chain.of(world).marked(int(ctx.solid.id))
 		return
 	else:
 		return
@@ -359,7 +364,7 @@ static func dies(world: World, death: Dictionary) -> bool:
 	var def: EnemyDef = Content.enemies[Site.BOSS]
 	var size := float(death.get("scale", def.size_scale()))
 	var rest := rest_spot(Chain.point(world), at, land_stumps(world.level), size / def.size_scale())
-	return Remnant.of(world).dies(at, float(death.yaw), rest, size)
+	return Remnant.killed(world, at, float(death.yaw), rest, size)
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -762,7 +767,9 @@ class Remnant extends Node3D:
 	const KNEES_AT := 2.0
 	## How high the chain takes it off the deck to set it down: over the head and the camera of whoever stands there.
 	const LIFT := 9.0
-	const FINGERS := [4.1, 4.45, 4.8, 5.15]
+	const FINGERS := [4.2, 4.6, 5.0, 5.4]
+	## Where the hand it has left is as its fingers come away, from its feet in the model's metres, facing north.
+	const HAND := Vector3(-5.2, 10.4, -5.0)
 	const LONG := 6.6
 
 	var world: World
@@ -773,16 +780,51 @@ class Remnant extends Node3D:
 	var _size := 0.0  # times its model, as it died
 	var _time := 0.0
 	var _done := 0
+	## The id of the mark it left, -1 while word of that has not come. One body to each Holder.
+	var _solid := -1
 
-	static func of(p_world: World) -> Remnant:
-		var found := p_world.fx_root().get_node_or_null(NAME)
-		if found and not found.is_queued_for_deletion():
-			return found
+	## The blow that killed it: what the game calls its death view with, more than once for one death. It and the mark
+	## come in either order, and either may be all there is.
+	static func killed(p_world: World, at: Vector3, yaw: float, to: Vector3, size: float) -> bool:
+		if _near(p_world, at, func(r: Remnant) -> bool: return r._time < LONG):
+			return true  # it is dying already
+		return _new(p_world).dies(at, yaw, to, size)
+
+	## The mark it left (threshold_holder.gd, _on_death), `id` of it: told again whenever the level's solids are. Who
+	## saw it alive sees it die, who comes later finds it as it was left.
+	static func seen(p_world: World, id: int, data: Dictionary) -> void:
+		var from: Vector3 = data.from
+		var size := float(data.get("size", 0.0))
+		for node: Node in p_world.fx_root().get_children():
+			if node is Remnant and not node.is_queued_for_deletion() and (node as Remnant)._solid == id:
+				return
+		var end := _near(p_world, from, func(r: Remnant) -> bool: return r._solid < 0)
+		if end:  # the blow came first
+			end._solid = id
+			end._to = data.stays
+			return
+		end = _new(p_world)
+		end._solid = id
+		if Chain.of(p_world).knows(int(data.get("mark", -1))):
+			end.dies(from, float(data.yaw), data.stays, size)
+		else:
+			end.stays(data.stays, size)
+
+	static func _new(p_world: World) -> Remnant:
 		var end := Remnant.new()
 		end.name = NAME
 		end.world = p_world
-		p_world.fx_root().add_child(end)
+		p_world.fx_root().add_child(end, true)
 		return end
+
+	## One that fell about `at` and that `open` accepts, or null.
+	static func _near(p_world: World, at: Vector3, open: Callable) -> Remnant:
+		for node: Node in p_world.fx_root().get_children():
+			var end := node as Remnant
+			if end and not end.is_queued_for_deletion() and open.call(end) \
+					and Vector2(end._from.x - at.x, end._from.z - at.z).length() < 6.0:
+				return end
+		return null
 
 	## It dies here and now. False when it cannot be drawn: the game's own death is shown then.
 	func dies(at: Vector3, yaw: float, to: Vector3, size: float) -> bool:
@@ -852,17 +894,20 @@ class Remnant extends Node3D:
 			TreantFx._shake(world, at, 1.0, TreantFx.FELT)
 		if _done == 1 and _time >= CHAIN_AT:
 			_done = 2
-			chain.run_out(2.0)
+			chain.drag(3.0)
 			Sfx.play_at("holder_chain", at, 5.0)
 		while _done >= 2 and _done < 2 + FINGERS.size() and _time >= FINGERS[_done - 2]:
 			_done += 1
-			# A finger comes away from what it held: grit falls from the hand.
-			var hand := at + Vector3(-3.5, 10.0, -7.0)
+			# A finger comes away from what it held: a last spark of the chain, and grit falling from the hand.
+			var def: EnemyDef = Content.enemies[Site.BOSS]
+			var k := def.height / Chain.MODEL_TOP * _size
+			var hand := at + Basis(Vector3.UP, _figure.yaw) * (HAND * k)
 			var motes := FxMotes.of(world.fx_root())
-			for i in 6:
-				motes.puff(hand + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 0.5), randf_range(-1.0, 1.0)),
-					Vector3(0.0, randf_range(-4.0, -1.0), 0.0), DUST, 0.5, 1.0, 2.2, 1.2, 0.4)
-			Sfx.play_at("holder_stone", hand, -4.0)
+			for i in 7:
+				var out := Vector3(randf_range(-1.0, 1.0), randf_range(-0.6, 1.0), randf_range(-1.0, 1.0))
+				motes.spark(hand + out * 0.6, out * randf_range(4.0, 9.0), AMBER, 0.8, 0.16, 0.14, 6.0, 1.0)
+				motes.puff(hand + out * 1.2, Vector3(0.0, randf_range(-5.0, -2.0), 0.0), DUST, 0.7, 1.0, 2.6, 1.4, 0.4)
+			Sfx.play_at("holder_stone", hand, 1.0)
 		if _done < 100 and _time >= LONG:
 			_done = 100
 			chain.run_out(0.1)
