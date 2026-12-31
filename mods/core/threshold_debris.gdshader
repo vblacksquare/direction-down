@@ -35,7 +35,7 @@ void thread_vertex(vec3 eye, vec3 v, vec3 normal, float first, float second, flo
 	vec3 way = thread_from * on * on + thread_bend * 2.0 * on * t + sink_dir * t * t;
 	vec3 next = 2.0 * (on * (thread_bend - thread_from) + t * (sink_dir - thread_bend));
 	vec3 dir = normalize(way);
-	vec3 along = normalize(next - dir * dot(next, dir));
+	vec3 along = normalize(next - dir * dot(next, dir) + vec3(0.0, 0.00001, 0.0));
 	vec3 side = cross(dir, along);
 	// The strands of it: broad where it starts, one bright line where it joins.
 	float strand = (h.x - 0.5) * (h.y - 0.5) * 4.0;
@@ -81,7 +81,7 @@ void vertex() {
 		vec3 sink = CAMERA_POSITION_WORLD + sink_dir * (1500.0 + 700.0 * second);
 		float t = pow(s, 2.7);
 		vec3 way = normalize(sink - from);
-		vec3 aside = normalize(cross(way, vec3(0.0, 1.0, 0.0)));
+		vec3 aside = normalize(cross(way, vec3(0.0, 1.0, 0.0)) + vec3(0.00001, 0.0, 0.0));
 		vec3 over = cross(aside, way);
 		float round_it = t * 8.0 + third * 6.283;
 		vec3 at = mix(from, sink, t) + (aside * cos(round_it) + over * sin(round_it)) * 90.0 * third * sin(t * 3.14159);

@@ -20,15 +20,60 @@ const ACROSS := 192
 static var _lens: ImageTexture
 static var _streaks: ImageTexture
 static var _cloud: ImageTexture3D
+## The pictures of the three before they are textures: "lens", "streaks" and "cloud" (its slices).
+static var _made: Dictionary = {}
+## The task of the worker thread that is making them, -1 for none.
+static var _task := -1
+
+
+## Works the tables out on a worker thread: a tenth of a second that the first sight of the hole would else stand still
+## for. Whoever asks for a table before it is done waits for the rest of it.
+static func prepare() -> void:
+	if _task < 0 and _made.is_empty():
+		_task = WorkerThreadPool.add_task(_make, false, "threshold hole tables")
+
+
+static func _images() -> Dictionary:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	if _made.is_empty():
+		_make()
+	return _made
+
+
+static func _make() -> void:
+	_made = {"lens": _lens_image(), "streaks": _streaks_image(), "cloud": _cloud_slices()}
+
+
+## See _lens_image.
+static func lens() -> ImageTexture:
+	if _lens == null:
+		_lens = ImageTexture.create_from_image(_images().lens)
+	return _lens
+
+
+## See _streaks_image.
+static func streaks() -> ImageTexture:
+	if _streaks == null:
+		_streaks = ImageTexture.create_from_image(_images().streaks)
+	return _streaks
+
+
+## A block of soft noise that wraps on all three sides: the faint cloud behind the hole, and what drifts under the deck.
+static func cloud() -> ImageTexture3D:
+	if _cloud == null:
+		var slices: Array[Image] = _images().cloud
+		_cloud = ImageTexture3D.new()
+		_cloud.create(slices[0].get_format(), 48, 48, 48, false, slices)
+	return _cloud
 
 
 ## Red: 1 / (radius, in horizon radii) of the ray aimed at column x after it has come row phi round; 1 once swallowed,
 ## at or below 0 once it has left. Green: by how much such a ray was bent in all, radians.
 ## Columns crowd towards the edge of the shadow, where the paths differ most: x = 1 - t^2 inside, 1 + t^2 (REACH - 1)
 ## outside, t from -1 to 1.
-static func lens() -> ImageTexture:
-	if _lens:
-		return _lens
+static func _lens_image() -> Image:
 	var image := Image.create_empty(AIMS, STEPS, false, Image.FORMAT_RGF)
 	var h := TURNS / float(STEPS - 1) / SUBSTEPS
 	for i in AIMS:
@@ -72,14 +117,11 @@ static func lens() -> ImageTexture:
 		for j in STEPS:
 			image.set_pixel(i, j, Color(path[j], bent, 0.0))
 	image.convert(Image.FORMAT_RGH)
-	_lens = ImageTexture.create_from_image(image)
-	return _lens
+	return image
 
 
 ## Red: long thin streaks, drawn out round the disk. Green: broad rings across it. Blue: clots. It wraps round.
-static func streaks() -> ImageTexture:
-	if _streaks:
-		return _streaks
+static func _streaks_image() -> Image:
 	var fine := _noise(11, 1.0, 2)
 	var wide := _noise(23, 1.0, 2)
 	var clots := _noise(31, 1.0, 3)
@@ -96,19 +138,11 @@ static func streaks() -> ImageTexture:
 			image.set_pixel(i, j, Color(clampf(0.5 + streak * 1.15, 0.0, 1.0), ring,
 					clampf(0.5 + clot * 1.1, 0.0, 1.0)))
 	image.generate_mipmaps()
-	_streaks = ImageTexture.create_from_image(image)
-	return _streaks
+	return image
 
 
-## A block of soft noise that wraps on all three sides: the faint cloud behind the hole, and what drifts under the deck.
-static func cloud() -> ImageTexture3D:
-	if _cloud:
-		return _cloud
-	var noise := _noise(5, 0.085, 4)
-	var slices := noise.get_seamless_image_3d(48, 48, 48)
-	_cloud = ImageTexture3D.new()
-	_cloud.create(slices[0].get_format(), 48, 48, 48, false, slices)
-	return _cloud
+static func _cloud_slices() -> Array[Image]:
+	return _noise(5, 0.085, 4).get_seamless_image_3d(48, 48, 48)
 
 
 static func _noise(number: int, frequency: float, octaves: int) -> FastNoiseLite:

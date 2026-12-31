@@ -72,6 +72,8 @@ var environment: Environment
 var boards: Array[FlightBoard] = []
 var _look: Dictionary
 var _pane: ShaderMaterial
+## What has the surface that shows space.
+var _glass: Array[MeshInstance3D] = []
 var _hatch_glow: StandardMaterial3D
 var _seams: StandardMaterial3D
 var _doors: Array[Node3D] = []
@@ -98,7 +100,7 @@ var _time := 0.0
 func setup(level: Level, state: Dictionary, own: String, next: Dictionary = {}) -> void:
 	name = "ShipBayView"
 	position = ShipBay.ORIGIN
-	_look = LOOK.duplicate()
+	_look = LOOK.duplicate(true)
 	_look.merge(_planet_colors(level.air), true)
 	_ask_mods(str(state.get("from", "")), str(state.get("to", "")))
 	environment = _surroundings(level.surroundings())
@@ -127,16 +129,44 @@ func looks() -> Dictionary:
 ## For EffectWarmup, in place of setup(): the room with its window and lamps and one empty board, so that the flight
 ## does not begin by building them.
 func sample() -> void:
-	_look = LOOK.duplicate()
+	_look = LOOK.duplicate(true)
 	_ask_mods("", "")
 	_put_window(0)
 	_put_up(str(_look.model))
+	_sample_windows()
 	_put_lights()
 	_put_route({"done": ["", ""], "ahead": ["", ""]})
 	_entries = [{}]
 	_hang_boards(false)
 	if _frame:
 		_frame.show()  # hidden in the room, where only its copies hang
+
+
+## Every other window the glass may be given, for a flight to a planet or home from one, drawn once over the usual one:
+## no shader of a mod's is compiled as a flight begins.
+func _sample_windows() -> void:
+	var usual := _look
+	var usual_pane := _pane
+	var seen := {str(usual.window): true}
+	for id: String in Content.planets:
+		for way: Array in [["", id], [id, ""]]:
+			_look = LOOK.duplicate(true)
+			_ask_mods(way[0], way[1])
+			if seen.has(str(_look.window)):
+				continue
+			seen[str(_look.window)] = true
+			_put_window(0)
+			for glass in _glass:
+				var copy := MeshInstance3D.new()
+				copy.mesh = glass.mesh
+				copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				for i in glass.mesh.get_surface_count():
+					if glass.get_surface_override_material(i) == usual_pane:
+						copy.set_surface_override_material(i, _pane)
+				glass.add_sibling(copy)
+				copy.transform = glass.transform
+	_look = usual
+	_pane = usual_pane
 
 
 ## The chart table of the sample, after sample(): much new to draw, so the warm-up gives it a frame of its own.
@@ -255,6 +285,8 @@ func _put_up(path: String) -> void:
 					mi.set_surface_override_material(i, _hatch_glow)
 				"ship_window":
 					mi.set_surface_override_material(i, _pane)
+					if not _glass.has(mi):
+						_glass.append(mi)
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	while true:
 		var blade := model.find_child("blade_%d" % _doors.size(), true, false) as Node3D

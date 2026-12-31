@@ -12,6 +12,9 @@ const Vista := preload("threshold_hole_vista.gd")
 const Debris := preload("threshold_debris.gd")
 const HOLE := "res://mods/core/threshold_hole.gdshader"
 const SKY := "res://mods/core/threshold_hole_sky.gdshader"
+## Every shader the view and what hangs round it draw with (threshold_hole.gd warms them up); the sky's own lights the
+## land and is made with the level.
+const SHADERS := [HOLE, Debris.DEBRIS, Debris.DUST, Vista.SHADER]
 ## Seconds a pull takes to set in, and to let go.
 const RISE := 0.45
 const FALL := 1.6
