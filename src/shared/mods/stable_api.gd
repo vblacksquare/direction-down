@@ -130,6 +130,8 @@ const LIST := {
 		"fx_root": "Client: the node effects hang on, for `Fx.play`",
 		"drawn_enemy": "Client, since 1.19: an enemy as it is drawn now: `{\"def_id\", \"position\", \"yaw\", \"size\", \"health\"}`, or {}",
 		"boss_state": "Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {}",
+		"lay_body": "Client, since 1.35: the model of an enemy type laid in the world as a body of no enemy (what stays where something fell): it plays `clip` once, from `since` seconds into it, and holds its end until the level or the fight's state is gone. Move it by its `at` and `yaw`. Null while the model is not loaded: ask again on a later frame",
+		"body_lies": "Client, since 1.35: whether a body of `lay_body` is still there",
 		"leave_mark": "Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground",
 		"vary_enemy_clip": "Client, since 1.34: the clip of the attack an enemy is at goes on as `<clip><suffix>`, of the same length",
 		"attack_shown": "Client, since 1.34: whether an attack is still shown, by the `id` its views are given",

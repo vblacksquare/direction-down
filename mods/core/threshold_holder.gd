@@ -18,6 +18,15 @@ const STUMPS: Array[Vector2] = [Vector2(-22.0, 13.0), Vector2(-11.0, 25.0), Vect
 	Vector2(-28.0, -6.0), Vector2(28.0, -6.0)]
 const STUMP_SIZE := Vector3(4.0, 4.6, 3.0)
 const STUMP_KEY := "holder_stump"
+## The pieces of cover the station has on the Holder's deck by itself (threshold_land_dress.gd).
+const LAND_STUMP := "th_anchor_stump"
+## Its fight reaches this far round its point, metres: the deck, and the gate before it. The pull and the haul take
+## nobody who is further.
+const REACH := 66.0
+## Where who went over the edge in the pull is put instead of back at the edge, from its point: inboard, so far that
+## what is left of the pull cannot take them over again. The first that no stone stands on.
+const SAFE: Array[Vector2] = [Vector2(9.0, 22.0), Vector2(-9.0, 22.0), Vector2(17.0, 14.0), Vector2(-17.0, 14.0),
+	Vector2(0.0, 30.0)]
 ## The key of the solid that keeps what is left of it, for who joins after it fell.
 const REMNANT_KEY := "holder_remnant"
 
@@ -87,6 +96,7 @@ func _register() -> void:
 	api.on("enemy.killed", _on_death)
 	api.on("run.tick", _on_tick)
 	api.on("damage.after", _on_hit)
+	api.on("player.swallowed", _swallowed)
 	api.on("boss.activate", _rise)
 	api.on("solid.draw", Fx.draw_solid.bind(api.mod.dir))
 
@@ -177,7 +187,7 @@ func _attacks() -> void:
 		"air": true, "warn_sound": "holder_roar", "warn_view": Fx.letting_go})
 	for i in 3:
 		api.enemy_attack({"id": "holder_pull_%d" % (i + 1), "shape": "holder_pull", "damage": 0.0, "windup": PULL_STEP,
-			"current": [2.0, 3.5, 5.0][i], "current_radius": NORTH * 2.0, "air": true, "grows": false,
+			"current": [2.0, 3.5, 5.0][i], "current_radius": NORTH + REACH, "air": true, "grows": false,
 			"warn_view": Fx.pulling})
 	api.enemy_attack({"id": "holder_block", "shape": "holder_block", "length": 44.0, "width": 4.5, "height": 1.7,
 		"damage": 18.0, "windup": 1.6, "knock": 9.0, "knock_up": 6.0, "grows": false, "warn_sound": "holder_stone",
@@ -301,8 +311,9 @@ func _spawned(ctx: Dictionary) -> void:
 	_raise_stumps(world, home)
 
 
+## Where the level has no cover of its own (any planet but the Threshold, by the console or a test), it raises some.
 func _raise_stumps(world: World, home: Vector3) -> void:
-	if world.solids == null or not stumps(world).is_empty():
+	if world.solids == null or not stumps(world).is_empty() or not land_stumps(world).is_empty():
 		return
 	for i in STUMPS.size():
 		var at := home + Vector3(STUMPS[i].x, 0.0, STUMPS[i].y)
@@ -321,9 +332,24 @@ static func stumps(world: World) -> Array:
 	return world.solids.list.values().filter(func(s: Dictionary) -> bool: return (s.data as Dictionary).has(STUMP_KEY))
 
 
+## The stumps the station has on its deck, as boxes [centre, size, yaw].
+static func land_stumps(world: World) -> Array:
+	var layout := world.level.layout
+	var out: Array = []
+	for piece: Dictionary in layout.placements:
+		if not str(piece.id).begins_with(LAND_STUMP):
+			continue
+		for b: Array in layout.boxes:
+			if absf(float(b[0]) - piece.center.x) < 0.5 and absf(float(b[2]) - piece.center.z) < 0.5:
+				out.append([Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), 0.0])
+				break
+	return out
+
+
 ## The boxes that shelter from the pull.
 static func lee_boxes(world: World) -> Array:
-	return stumps(world).map(func(s: Dictionary) -> Array: return [s.center, s.size, float(s.yaw)])
+	return land_stumps(world) + stumps(world).map(
+		func(s: Dictionary) -> Array: return [s.center, s.size, float(s.yaw)])
 
 
 ## Whether a body with its feet at `feet` stands in the lee of a stone: the hole does not see it.
@@ -513,8 +539,13 @@ func _on_death(ctx: Dictionary) -> void:
 	if world.solids != null:
 		# What is left of it, for who comes later: a mark in the solids, under the deck.
 		var at: Vector3 = ctx.position
+		# Where it comes to kneel: not inside one of the stones.
+		var rest := Fx.rest_spot(world.boss_fight.point(), at)
+		var by: Array = [Vector3.ZERO, Vector3(7.0, 0.0, 0.0), Vector3(-7.0, 0.0, 0.0), Vector3(13.0, 0.0, 0.0),
+			Vector3(-13.0, 0.0, 0.0)]
+		var stays := clear_of(lee_boxes(world), by.map(func(off: Vector3) -> Vector3: return rest + off), 6.5)
 		world.solids.add({"center": at + Vector3(0.0, -30.0, 0.0), "size": Vector3(0.2, 0.2, 0.2), "yaw": 0.0,
-			"walkable": false, "data": {REMNANT_KEY: true, "stays": Fx.rest_spot(world.boss_fight.point(), at)}})
+			"walkable": false, "data": {REMNANT_KEY: true, "stays": stays}})
 
 
 # --- The darkness -------------------------------------------------------------
@@ -672,10 +703,11 @@ static func _wound(world: World, slot: int, peer: int, def: EnemyAttackDef, way:
 
 
 ## The whole deck jolts: all who stand on it slide north, and so do the small creatures.
-func _haul(world: World, _t: Dictionary, _enemy: int) -> void:
+func _haul(world: World, _t: Dictionary, enemy: int) -> void:
+	var home: Vector3 = world.enemies.memories[enemy].get("holder_home", world.enemies.pos[enemy])
 	for target: Array in world.alive_player_targets():
 		var p: Player = world.players.get(target[0])
-		if p == null:
+		if p == null or Vector2(p.position.x - home.x, p.position.z - home.z).length() > REACH:
 			continue
 		if p.position.y - world.level.height_at(p.position.x, p.position.z) <= HAUL_GROUNDED:
 			p.knock(HAUL)
@@ -684,6 +716,36 @@ func _haul(world: World, _t: Dictionary, _enemy: int) -> void:
 		if e.alive[i] == 1 and e.appearing[i] <= 0.0 and e.defs[e.etype[i]].boss.is_empty() \
 				and e.defs[e.etype[i]].fly_height <= 0.0:
 			e.toss(i, HAUL * 0.6)
+
+
+# --- The edge -----------------------------------------------------------------
+
+## Who goes over while the pull is on would be set back at the edge and drawn over it again, and again: they are set
+## inboard of the Holder, so that doing nothing costs the fall once.
+func _swallowed(ctx: Dictionary) -> void:
+	var world: World = ctx.world
+	var e := world.enemies
+	for slot in e.size:
+		if e.alive[slot] != 1 or e.defs[e.etype[slot]].id != ID or not e.memories[slot].has("holder_pull"):
+			continue
+		var home: Vector3 = e.memories[slot].get("holder_home", e.pos[slot])
+		var fell: Vector3 = ctx.position
+		if Vector2(fell.x - home.x, fell.z - home.z).length() > REACH + 20.0:
+			continue
+		var at := clear_of(lee_boxes(world), SAFE.map(
+			func(off: Vector2) -> Vector3: return home + Vector3(off.x, 0.0, off.y)))
+		at.y = world.level.height_at(at.x, at.z)
+		ctx.to = at
+		return
+
+
+## The first of `spots` with no stone of `boxes` within `room` metres of it, else the first of them.
+static func clear_of(boxes: Array, spots: Array, room: float = 4.0) -> Vector3:
+	for spot: Vector3 in spots:
+		if boxes.all(func(b: Array) -> bool:
+				return Vector2(spot.x - (b[0] as Vector3).x, spot.z - (b[0] as Vector3).z).length() > room):
+			return spot
+	return spots[0]
 
 
 # --- The Last Link ------------------------------------------------------------

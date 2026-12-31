@@ -3361,6 +3361,18 @@ func drawn_enemy(slot: int) -> Dictionary:
 	return enemy_view.drawn(slot) if enemy_view and not is_bot else {}
 
 
+## Client: a body of an enemy type that is no enemy: `clip` once (from `since` seconds into it), then its end, for as
+## long as the level and the fight's state are. Its `at` and `yaw` may be moved. Null while the type's model is not
+## loaded.
+func lay_body(def_id: String, clip: String, at: Vector3, yaw: float, since: float = 0.0) -> EnemyCasts.Figure:
+	return enemy_view.lay_body(def_id, clip, at, yaw, since) if enemy_view and not is_bot else null
+
+
+## Client: whether a body of lay_body is still there.
+func body_lies(body: EnemyCasts.Figure) -> bool:
+	return enemy_view != null and body != null and body in enemy_view.casts.figures
+
+
 ## Client: the clip an enemy plays for the attack it is at now goes on as `<clip><suffix>`, another take of the same length
 ## (its body worn, say). Nothing if it plays none, or that one already.
 func vary_enemy_clip(slot: int, suffix: String) -> void:

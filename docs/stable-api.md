@@ -164,6 +164,8 @@ What `api.after` returns.
 | `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
 | `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {} |
 | `func boss_state(fight: int = 0) -> Dictionary` | Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {} |
+| `func lay_body(def_id: String, clip: String, at: Vector3, yaw: float, since: float = 0.0) -> EnemyCasts.Figure` | Client, since 1.35: the model of an enemy type laid in the world as a body of no enemy (what stays where something fell): it plays `clip` once, from `since` seconds into it, and holds its end until the level or the fight's state is gone. Move it by its `at` and `yaw`. Null while the model is not loaded: ask again on a later frame |
+| `func body_lies(body: EnemyCasts.Figure) -> bool` | Client, since 1.35: whether a body of `lay_body` is still there |
 | `func leave_mark(mark_id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0) -> bool` | Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground |
 | `func vary_enemy_clip(slot: int, suffix: String) -> void` | Client, since 1.34: the clip of the attack an enemy is at goes on as `<clip><suffix>`, of the same length |
 | `func attack_shown(id: int) -> bool` | Client, since 1.34: whether an attack is still shown, by the `id` its views are given |
