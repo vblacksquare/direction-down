@@ -231,8 +231,10 @@ def figure(m, rng, cx, cz, base, height, yaw=0.0, mat="th_stone", kneel=False, h
     if not headless:
         if hood:
             rings = []
-            for y, r, deep in ((neck - 0.02, 0.085, 0.0), (head_y - 0.03, 0.105, 0.01), (head_y + 0.04, 0.095, 0.02),
-                               (head_y + 0.095, 0.06, 0.0), (head_y + 0.115, 0.02, -0.02)):
+            # A cowl that lies on the shoulders and rises to a point, hanging back.
+            for y, r, deep in ((neck - 0.05, 0.15, -0.02), (neck + 0.01, 0.1, 0.0), (head_y - 0.02, 0.108, 0.012),
+                               (head_y + 0.05, 0.092, 0.018), (head_y + 0.11, 0.055, -0.005),
+                               (head_y + 0.17, 0.008, -0.05)):
                 rings.append([place(r * s * math.cos(TAU * k / 10), y * s, (fwd + deep + r * math.sin(TAU * k / 10)) * s)
                               for k in range(10)])
             lb.loft(m, rings, mat, rng, bottom=True, tint=1.04)
@@ -242,6 +244,10 @@ def figure(m, rng, cx, cz, base, height, yaw=0.0, mat="th_stone", kneel=False, h
             rings.append([place(r * s * math.cos(TAU * k / 8), (head_y - 0.005 + r * 1.3 * math.sin(TAU * k / 8)) * s,
                                 (fwd + depth) * s) for k in range(8)])
         lb.add_solid(m, lb.prism(rings), "th_void", rng)
+    # A cloak that falls from the shoulders to the ground behind: one great shape, seen before any limb.
+    back = [(0.0, 0.29, 0.1, -0.16), (0.16, 0.22, 0.075, -0.14), (shoulder - 0.2, 0.19, 0.07, fwd * 0.4 - 0.1),
+            (shoulder - 0.02, 0.22, 0.085, fwd - 0.07), (shoulder + 0.05, 0.13, 0.07, fwd - 0.04)]
+    body(back)
     # Arms: from the shoulders forward to the hands held together before them.
     hand = (0.0, shoulder - (0.22 if kneel else 0.2), fwd + (0.2 if kneel else 0.14))
     for side in (-1.0, 1.0):

@@ -9,6 +9,8 @@ uniform vec3 stone : source_color = vec3(0.34, 0.355, 0.39);
 uniform vec3 stone_warm : source_color = vec3(0.37, 0.345, 0.33);
 uniform vec3 seam : source_color = vec3(0.13, 0.135, 0.165);
 uniform vec3 dust : source_color = vec3(0.45, 0.435, 0.42);
+uniform vec3 iron : source_color = vec3(0.185, 0.185, 0.205);
+uniform vec3 rust : source_color = vec3(0.23, 0.19, 0.175);
 
 varying vec3 at;
 varying vec3 up;
@@ -55,7 +57,21 @@ void fragment() {
 	}
 	float broad = noise2(at.xz * 0.055);
 	vec3 c = mix(stone, stone_warm, smoothstep(0.55, 0.8, noise2(at.xz * 0.021 + 7.0)));
-	c *= 0.82 + 0.26 * tone + 0.14 * (broad - 0.5) + 0.07 * noise2(at.xz * 1.3);
+	c *= 0.74 + 0.4 * tone + 0.16 * (broad - 0.5) + 0.07 * noise2(at.xz * 1.3);
+	// Where the stone gave out, whole slabs are the old dark metal of what is under it, ribbed and riveted.
+	float mended = step(0.72, noise2(vec2(column, row) * 0.37 + 19.0)) * step(0.42, hash2(vec2(column + 5.0, row)));
+	if (mended > 0.5) {
+		vec3 plate = mix(iron, rust, smoothstep(0.62, 0.9, noise2(at.xz * 0.33 + 3.0)));
+		plate *= 0.86 + 0.28 * tone + 0.1 * noise2(at.xz * 2.1);
+		float rib = line_at(abs(fract(at.x / 0.62) - 0.5) * 0.62, 0.035);
+		plate *= 1.0 - 0.3 * rib;
+		vec2 stud = min(in_slab, vec2(wide, DEEP) - in_slab) - vec2(0.24);
+		plate *= 1.0 + 0.55 * (1.0 - smoothstep(0.04, 0.08, length(stud)));
+		c = plate;
+	}
+	// A channel of iron runs east and west under every fifth row.
+	float channel = step(mod(row, 5.0), 0.5) * line_at(abs(in_slab.y - DEEP * 0.5), 0.24);
+	c = mix(c, iron * (0.8 + 0.3 * step(0.5, fract(at.x / 0.45))), channel);
 	// The worn edge of a slab catches the light, the seam between two is dark.
 	c *= 1.0 + 0.11 * smoothstep(0.26, 0.09, edge);
 	float gap = line_at(edge, 0.045);

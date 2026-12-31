@@ -64,7 +64,7 @@ const VIEWS := {"planet1": [
 	["dock_north", 0, 150, 0, 90, -4], ["dock_south", 0, 150, 0, 210, -4], ["anchor", 0, -92, 0, -150, -2],
 	# The station (seed 27 sets the ring on the +x side of the way).
 	["dock_east", 4, 150, 80, 140, -2], ["dock_west", -4, 150, -80, 140, -2], ["fork", 2, 104, 0, 40, -4],
-	["ring", 70, 46, 72, -20, -5], ["hall", -40, 68, -62, 40, -3], ["colonnade", -52, 32, -52, -10, -2],
+	["ring", 68, 58, 73, 10, -5], ["hall", -40, 68, -62, 40, -3], ["colonnade", -52, 32, -52, -10, -2],
 	["yard", 4, -56, 0, -100, 1], ["crossing", 14, 30, -50, 26, -6], ["anchor_back", 0, -146, 0, -60, 1],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
@@ -96,7 +96,7 @@ const WIDE := {"planet1": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_north", -120, 48, -30, -20, 0, -160],
 	["wide_east", 50, 52, 120, 160, 0, -20],
 ], "threshold": [
-	["wide_station", 150, 200, 210, -10, 132, 0], ["wide_hole", 10, 34, -40, 0, 148, -240],
+	["wide_station", 150, 200, 210, -10, 132, 0], ["wide_hole", 0, 30, -62, 0, 148, -200],
 	["wide_under", 170, 112, 40, 20, 134, 20],
 ]}
 ## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early

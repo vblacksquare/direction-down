@@ -36,8 +36,8 @@ TAU = math.tau
 lb.MATERIALS.update({
     "th_stone": ((0.17, 0.185, 0.22), 0.0, False),
     "th_pale": ((0.29, 0.295, 0.315), 0.0, False),
-    "th_dark": ((0.082, 0.088, 0.11), 0.0, False),
-    "th_metal": ((0.085, 0.078, 0.076), 0.0, False),
+    "th_dark": ((0.105, 0.112, 0.14), 0.0, False),
+    "th_metal": ((0.13, 0.117, 0.11), 0.0, False),
     "th_rust": ((0.15, 0.095, 0.07), 0.0, False),
     "th_void": ((0.012, 0.012, 0.018), 0.0, False),
     "th_ember": ((1.0, 0.45, 0.13), 2.2, False),
