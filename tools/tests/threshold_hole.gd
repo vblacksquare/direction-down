@@ -43,6 +43,7 @@ func _physics_process(_delta: float) -> void:
 	_check_bodies()
 	_check_late_pull()
 	_check_glass()
+	_check_front()
 	print("[test] threshold_hole: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -319,3 +320,49 @@ func _check_glass() -> void:
 	Fx.show("threshold_sky", stage, {})
 	_check("... which is drawn for nothing else", stage.get_child_count(), 0)
 	stage.free()
+
+
+## Where the way off has no gun the front is drawn by SwallowFront, at the server's own circle; other ends keep VoidFog.
+func _check_front() -> void:
+	var client := World.new()
+	add_child(client)
+	client.set_physics_process(false)
+	client.set_process(false)
+	client.level.build(1, false)
+	client.boss_view = BossView.new()
+	client.add_child(client.boss_view)
+	client.boss_view.world = client
+	var view := EvacuationView.new()
+	client.add_child(view)
+	view.setup(client)
+	view.set_process(false)
+	view._show_fog()
+	_check("an end by fire keeps the void fog", [view.fog is VoidFog, view.fog is SwallowFront], [true, false])
+	client.run_time = 100.0
+	view.clock = 100.0
+	view.state.merge({"stage": "leaving", "end": "swallowed", "center": Vector3.ZERO, "radius": 9.0,
+		"fog_start": 200.0, "rush": 1.6, "time": 80.0, "ends_at": 140.0, "leaves_at": 60.0, "poison_time": 20.0}, true)
+	view._show_fog()
+	var front := view.fog as SwallowFront
+	_check("an end that swallows has a front of its own", [front != null, front != null and front.visible], [true, true])
+	_check("... where the server has it, within half a metre",
+		absf(front._front - Evacuation.fog_radius(view.state, client.run_time)) < 0.5, true)
+	front.watch(Vector3(front._front - 2.0, 0.0, 0.0), 1.0)
+	_check("nothing for who is inside it", front.beyond, 0.0)
+	front.watch(Vector3(front._front + 2.0, 0.0, 0.0), 1.0)
+	_check("the screen closes on who is past it", front.beyond, 1.0)
+	front.watch(Vector3(front._front + 2.0, 0.0, 0.0), 1.0, false)
+	_check("... not on who holds the boss's place", front.beyond, 0.0)
+	front.advance(0.1)
+	view.state.ends_at = 130.0
+	view._show_fog()
+	front.advance(1.0)
+	_check("it knows how fast the front comes, and keeps its own time", [front._speed > 1.0, front.clock > 1.0],
+		[true, true])
+	view.state.stage = "open"
+	view._show_fog()
+	_check("no front before the countdown", [view.fog is SwallowFront, view.fog.visible], [true, false])
+	view.state.end = "fire"
+	view._show_fog()
+	_check("and the fog is back for another end", [view.fog is VoidFog, view.fog.visible], [true, false])
+	client.free()
