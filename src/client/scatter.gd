@@ -363,13 +363,22 @@ func _put(groups: Dictionary, group: String, mesh: Mesh, kind: String, p: Vector
 	groups[group][1] = buf
 
 
-## True where nothing may be scattered: water, the target site, outside the terrain.
+## True where nothing may be scattered: water, the target site, outside the terrain, a void and its edge.
 func _blocked(x: float, z: float) -> bool:
 	if absf(x) >= _half - 1.0 or absf(z) >= _half - 1.0:
 		return true
-	if _layout.is_water(x, z, 0.4):
+	if _layout.is_water(x, z, 0.4) or not _layout.is_firm(x, z, 0.6):
+		return true
+	# Over a void, what a level calls bare is stone to the last pebble.
+	if _layout.has_abyss() and _is_bare(x, z):
 		return true
 	return _layout.target_rect.size != Vector2.ZERO and _layout.target_rect.grow(0.8).has_point(Vector2(x, z))
+
+
+func _is_bare(x: float, z: float) -> bool:
+	var bare: PackedByteArray = _layout.get_meta(LevelGenerator.BARE, PackedByteArray())
+	var k := _sample(x, z)
+	return k < bare.size() and bare[k] != 0
 
 
 ## How thickly flowers and bushes may stand at (x, z): as the grass does, and on bare ground in patches of its own

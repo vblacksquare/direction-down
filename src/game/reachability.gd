@@ -11,6 +11,8 @@ const GROUND_EPSILON := 0.1
 
 
 static func from_ground(level: Level, spot: Vector3) -> bool:
+	if level.layout.is_void(spot.x, spot.z):
+		return false
 	var cell := Level.HCELL
 	var start := Vector2i(floori(spot.x / cell), floori(spot.z / cell))
 	# Something stands on top of the spot.

@@ -17,7 +17,7 @@ var chunks: Array = []
 ## The vault's height per cell of the height map and the triangles of its collision; both empty without one.
 var vault := PackedFloat32Array()
 var vault_chunks: Array = []
-## Under a vault, what a player on foot walks (Level.walked); empty without one.
+## Under a vault or over a void, what a player on foot walks (Level.walked); empty without either.
 var walked: Array = []
 ## The layout is whole and nothing changes it any more; the heights and the collision may still be at work.
 var laid := false
@@ -60,6 +60,7 @@ func make(pieces: Array[LevelPieceDef], shape: Callable, parallel: bool, planned
 	if layout.has_vault():
 		vault = Level.vault_heights(layout, parallel)
 		vault_chunks = Level.vault_collision(layout, parallel)
+	if layout.has_vault() or layout.has_abyss():
 		walked = Level.walked(layout)
 
 

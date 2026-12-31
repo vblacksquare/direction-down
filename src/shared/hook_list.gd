@@ -124,6 +124,7 @@ static func declare_all() -> void:
 	Hooks.declare("player.left", "`world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there")
 	Hooks.declare("player.dying", "`world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1)")
 	Hooks.declare("player.died", '`world, player, attacker`')
+	Hooks.declare("player.swallowed", "`world, player, position` (where they were) and mutable `to, share`: a player has dropped into a level's void (Layout.abyss); they are put at `to`, and pay `share` of their full health (0.2), which never kills (since API 1.35)")
 	Hooks.declare("player.revived", "`world, player, by` (the reviver, may be `none`)")
 	Hooks.declare("player.killed", "`world, player, attacker` (the other player who brought them down, or whose ally did), `tags` (of the blow; `ally`: the slot), `effects` (id -> stacks they died with): after `player.died` (since API 1.18)")
 	Hooks.declare("player.place", "`world, player, reason` (\"start\": a run begins, \"respawn\", \"level\": the next level, \"flight\": aboard the ship between two planets, \"joined\": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18)")

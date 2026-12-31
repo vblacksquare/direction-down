@@ -137,6 +137,8 @@ func place(item_id: String, at: Vector3) -> int:
 	var def: ItemDef = Content.items.get(item_id)
 	if not world.is_server or def == null or def.hidden or not at.is_finite():
 		return -1
+	# Nothing is put down over a void: it lands on the nearest ground.
+	at = world.level.firm_near(at, 0.5)
 	var entry := {"id": _next_id, "item": item_id, "pos": at, "fresh": true}
 	_next_id += 1
 	list[entry.id] = entry
@@ -218,7 +220,7 @@ func _landing(p: Player) -> Vector3:
 		spot = floor_hit.position if not floor_hit.is_empty() else Vector3(to.x, p.position.y, to.z)
 		if not _crowded(spot):
 			break
-	return spot
+	return world.level.firm_near(spot, 0.5)
 
 
 ## Where an item thrown out of a container lands: any side of it, in plain reach: no wall between, about as high
@@ -230,7 +232,8 @@ func _throw_spot(from: Vector3, opener: Player, clear: float) -> Vector3:
 		var angle := world.rng.randf() * TAU
 		var to := above + Vector3(cos(angle), 0.0, sin(angle)) \
 			* maxf(lerpf(THROW_FAR, THROW_NEAR, float(i) / (THROW_TRIES - 1)), 0.0 if clear <= 0.0 else clear + i % 3 * 0.4)
-		if world.level.is_water(to.x, to.z) or world.level.distance_outside(to) > 0.0:
+		if world.level.is_water(to.x, to.z) or world.level.distance_outside(to) > 0.0 \
+				or not world.level.layout.is_firm(to.x, to.z, 0.5):
 			continue
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(above, to, 1)).is_empty():
 			continue
