@@ -8,6 +8,7 @@ const Hole := preload("threshold_hole.gd")
 const Holder := preload("threshold_holder.gd")
 const Plan := preload("threshold_plan.gd")
 const Look := preload("threshold_look.gd")
+const Sounds := preload("threshold_sounds.gd")
 
 const ID := Site.ID
 const DIR := "level/threshold"
@@ -20,8 +21,10 @@ static func register(api: ModApi) -> void:
 	# Out of the draw: the journey comes here by itself, after the planets of a round.
 	api.planet({"id": ID, "journey_order": -1, "rules": Plan.RULES, "common_pieces": false, "blocks": DIR,
 		"merge_pieces": true, "generator": Plan.generate, "generator_threaded": true, "fauna": FAUNA,
-		"weather": {"clear": 1.0}, "weather_change": 0.0, "boss": Site.BOSS})
+		"weather": {"clear": 1.0}, "weather_change": 0.0, "boss": Site.BOSS,
+		"ambience": Sounds.AMBIENCE, "ambient_life": Sounds.LIFE})
 	_caches(api)
+	Sounds.register(api)
 	Look.register(api)
 	Hole.register(api)
 	Holder.register(api)
