@@ -101,10 +101,11 @@ static func leaping(motor: Dictionary) -> bool:
 
 
 ## The point the camera turns round and shots start from, off the surface the body is on.
-static func eye(pos: Vector3, yaw: float, size: float, motor: Dictionary) -> Vector3:
+static func eye(pos: Vector3, yaw: float, size: float, motor: Dictionary, lift := 0.0) -> Vector3:
 	var u := up(motor)
 	var out := (u + Vector3.UP * (1.0 - maxf(-u.y, 0.0))).normalized()
-	return pos + (Vector3.UP * RIDE + out * SHOULDER + Basis(Vector3.UP, yaw) * Vector3(SHOULDER_SIDE, 0.0, 0.0)) * size
+	return pos + (Vector3.UP * RIDE + out * SHOULDER + Basis(Vector3.UP, yaw) * Vector3(SHOULDER_SIDE, 0.0, 0.0)) * size \
+		+ out * lift
 
 
 ## Lets go of the surface (a blow, death).
