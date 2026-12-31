@@ -49,6 +49,10 @@ func _run() -> void:
 	await _check_relief()
 	_stop()
 	await _wait(2.0)
+	await _leave()
+	await _check_host_gone()
+	_stop()
+	await _wait(2.0)
 	await _check_last_order()
 	_stop()
 	DirAccess.remove_absolute(Settings.path)
@@ -183,6 +187,47 @@ func _check_relief() -> void:
 	await _check_ending("relief", ["Host"], ["Bot2"])
 	if _world.ending:
 		_check("... in the hold", _world.ending.picture is EndingHold, true)
+
+
+## The host holds the place and leaves for good, and then the only other one dies: one who joined late sees the run go
+## on to its end, the relief, told with nobody left to stand in the hold.
+func _check_host_gone() -> void:
+	if not await _begin("Host"):
+		return
+	_bots.append(_spawn(["--connect=127.0.0.1:%d" % _port, "--bot", "--name=Bot1", "--quit-after-sec=180"]))
+	await _until(func() -> bool: return _world.players.size() == 2, 60.0)
+	var bot: Player = _named("Bot1")
+	if bot == null:
+		return
+	var bot_id := bot.peer_id
+	await _fell_boss()
+	# Up by the boss point and held there: somebody to wait for, who will not reach the dock.
+	await _say("effect stun 600 1 Bot1")
+	await _say("eval world.players[%d].teleport(Vector3(%f, world.level.height_at(%f, %f) + 0.3, %f))"
+		% [bot_id, _point.x - 12.0, _point.x - 12.0, _point.z, _point.z])
+	await _press_long()
+	await _say("eval world.spectators.set(\"late_join_grace\", 0.0)")
+	await _leave()
+	Net.player_name = "Late"
+	_check("one connects after the host is gone", await _connect(), true)
+	await _join()
+	await _until(func() -> bool: return _state().stage == "leaving", 20.0)
+	if _world.paused:
+		_console.submit("resume")
+		await _until(func() -> bool: return not _world.paused, 10.0)
+	_check("... the countdown goes on, the place held by who is gone", [_state().stage, _state().holders,
+		_state().hurried], ["leaving", ["Host"], false])
+	await _say("kill Bot1")
+	await _wait(1.0)
+	_check("nobody is left alive: the run is not over", _world.run_over, false)
+	_check("... the last ten seconds run", [_state().hurried, _world.evacuation_view.time_left() <= 10.0,
+		_world.evacuation_view.time_left() > 3.0], [true, true, true])
+	await _until(func() -> bool: return _world.run_over, 30.0)
+	await _until(func() -> bool: return _world.ending != null, 10.0)
+	await _check_ending("relief", ["Host"], ["Bot1"])
+	if _world.ending:
+		var picture := _world.ending.picture as EndingHold
+		_check("... the hold with nobody in it", picture != null and picture.heroes.is_empty(), true)
 
 
 ## Alone, and aboard: nobody holds, the order is carried out.

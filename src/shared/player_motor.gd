@@ -414,7 +414,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		going = going * share if bursting else going.limit_length(FOG_MAX_SPEED * share)
 		v.x = going.x
 		v.z = going.y
-	if hooked and Hooks.has_handlers("move.velocity"):
+	if hooked and not held and Hooks.has_handlers("move.velocity"):
 		v = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
 			"velocity": v, "time": state.get("time", 0.0)}).velocity
 	var fall := -v.y

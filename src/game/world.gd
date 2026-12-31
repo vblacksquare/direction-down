@@ -803,10 +803,11 @@ func _reachable(peer: int) -> bool:
 	return peer in multiplayer.get_peers() and enet.get_peer(peer).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
-## A player who left or came back dead can leave a run with no one to carry it on.
+## A player who left or came back dead can leave a run with no one to carry it on. Not while somebody holds the boss
+## point (Evacuation.holding, connected or not): the countdown runs out and the run is won.
 func _end_run_if_nobody_alive() -> void:
 	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead \
-			and not respawns.waiting():
+			and not respawns.waiting() and evacuation.holding.is_empty():
 		_end_run(false)
 
 
@@ -1023,13 +1024,17 @@ func pick_enemy_spawn_point() -> Variant:
 
 ## Server: `p` has dropped under the void's line (LevelGenerator.Layout.abyss). They stand again where they last had
 ## firm ground under their feet, else where players come in, and pay a share of their full health, which never kills
-## (hook player.swallowed: the place and the share).
+## (hook player.swallowed: the place and the share). Nothing hurts who holds the boss point (Evacuation): one who took
+## the place in the air over the void is set down at the point and pays nothing.
 func swallow(p: Player) -> void:
+	var holds: bool = evacuation.holding.has(p.peer_id)
 	var to := p.firm_at if p.firm_level == level.get_instance_id() else level.player_spawn_point(rng)
+	if holds:
+		to = evacuation.hold_at
 	var ctx := {"world": self, "player": {"kind": "player", "id": p.peer_id}, "position": p.position,
-		"to": level.firm_near(to), "share": SWALLOW_SHARE}
+		"to": level.firm_near(to), "share": 0.0 if holds else SWALLOW_SHARE}
 	Hooks.emit("player.swallowed", ctx)
-	if p.alive:
+	if p.alive and not holds:
 		var price := float(p.stats["max_health"]) * clampf(float(ctx.share), 0.0, 1.0)
 		p.hp = maxf(p.hp - price, minf(p.hp, 1.0))
 		p.motor["invuln_time"] = maxf(float(p.motor["invuln_time"]), SWALLOW_GRACE)
@@ -1410,6 +1415,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		p.hp = 0.0
 		p.effects.clear()
 		p.clear_barriers()
+		evacuation.let_go(p)  # before the hook: a handler may revive the player at once
 		# Announced before the hook: a handler may revive the player at once.
 		push_event(["died", p.player_name, killer.player_name, teams.team_of(p.peer_id), teams.team_of(killer.peer_id)]
 			if killer else ["died", p.player_name])

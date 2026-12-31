@@ -4215,7 +4215,8 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 | `at` | `"boss"` | Since API 1.35. Where the zone opens: at the boss point, or `"landing"`, where the party came down. With `landing` the void fog starts some 70 m beyond the boss point, so that it follows whoever runs from there |
 | `leaves` | `false` | Since API 1.35. `true`: the countdown starts by itself as the zone opens (`evacuation.leave` is told with `player` `{"kind": "none"}`, and may refuse it: the zone then waits for a player) |
 | `end` | `"fire"` | Since API 1.35. What becomes of those who stay behind: `"fire"`, the ship burns the sector, or `"swallowed"`, there is no sight, no gun and no fire: the ship only comes for the party, and whoever is neither aboard nor holding at the end dies |
-| `hold_radius` | 0 | Since API 1.35. Above 0: within this many metres of the boss point a living player may take the boss's place by holding "interact" for a second and a half, and let go of it the same way. Who holds it cannot walk or fight, nothing hurts them (fog and void included), they count as much as those aboard, and everybody is told who it is. The run is won if anybody left or anybody stayed |
+| `hold_radius` | 0 | Since API 1.35. Above 0: within this many metres of the boss point a living player may take the boss's place by holding "interact" for a second and a half, and let go of it the same way. Who holds it cannot walk or fight, and `move.before` and `move.velocity` are not run for them; nothing hurts them (the fog, and the void too: who took the place in the air over it is set down at the boss point and pays nothing); they count as much as those aboard, and everybody is told who it is. A death lets go of the place (a command's, a mod's, also one undone at once). Who loses the connection holds it still: while somebody holds, the run is not lost by nobody being alive, the countdown runs on (and is cut short, with nobody to wait for). The run is won if anybody left or anybody stayed |
+| `hold_ready_time` | 10 | Since API 1.35. `ready_time` while somebody holds the boss point: the choice ends the run for them, and there is time to take it back |
 | `title` | `""` | Since API 1.35. With `end` `"swallowed"`, a translation key: what the HUD calls the countdown (the game's: "The Threshold is falling") |
 
 The chapter's own boss (`threshold_holder`) has `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0`:
@@ -4519,6 +4520,7 @@ console's stay. A value outside the limits is kept within them.
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
 | `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
 | `evacuation_ready_time` | 3 | 0-3600 | ... how many are left once every living player is in the zone; as many as `evacuation_time` or more: never cut short (since API 1.20) |
+| `evacuation_hold_ready_time` | 10 | 0-3600 | ... the same with somebody holding the boss point (rule `hold_radius`; since API 1.35) |
 | `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
@@ -5285,7 +5287,7 @@ during a run unless a handler lowers it.
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
 | `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
 | `player.died` | `world, player, attacker` |
-| `player.swallowed` | `world, player, position` (where they were) and mutable `to, share`: a player has dropped into a level's void (Layout.abyss); they are put at `to`, and pay `share` of their full health (0.2), which never kills (since API 1.35) |
+| `player.swallowed` | `world, player, position` (where they were) and mutable `to, share`: a player has dropped into a level's void (Layout.abyss); they are put at `to`, and pay `share` of their full health (0.2), which never kills (since API 1.35). Who holds a boss point is put at it with a `share` of 0, and whatever `share` says pays nothing |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.killed` | `world, player, attacker` (the other player who brought them down, or whose ally did), `tags` (of the blow; `ally`: the slot), `effects` (id -> stacks they died with): after `player.died` (since API 1.18) |
 | `player.place` | `world, player, reason` ("start": a run begins, "respawn", "level": the next level, "flight": aboard the ship between two planets, "joined": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18) |
