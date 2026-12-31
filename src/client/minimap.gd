@@ -327,6 +327,10 @@ func _marks() -> Array:
 				"item": item.id, "rarity": item.rarity, "size": 3.5, "inset": 8.0})
 	if world.level.target_rect.has_area() and BossFight.has_point():
 		var target := world.level.target_rect.get_center()
+		# Once the ship waits somewhere, that is what the mark is for.
+		if world.evacuation_view and world.evacuation_view.state.stage in ["charge", "open", "leaving"]:
+			var zone: Vector3 = world.evacuation_view.state.center
+			target = Vector2(zone.x, zone.z)
 		out.append({"kind": "target", "position": Vector3(target.x, 0.0, target.y), "color": _target_color(),
 			"inset": 9.0, "edge": true})
 	if world.boss_view:

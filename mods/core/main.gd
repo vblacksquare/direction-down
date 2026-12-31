@@ -221,6 +221,8 @@ func _register_music() -> void:
 	m.call("music_layer_perc", "run", "run_perc", 81.99058, 160, 0.65)
 	m.call("music_ship", "ship", "ship", 66.00479, 64)
 	m.call("music_boss", "boss", "boss", 81.99058, 144)
+	# The last boss of the chapter has a track of its own, from his second riff.
+	m.call("music_holder", "holder", "holder", 89.00700, 160)
 
 
 ## Every sound of the base game, made by tools/sounds/make_sounds.py (run_won and run_lost by

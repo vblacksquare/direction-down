@@ -324,6 +324,7 @@ out without touching the game.
 | `music_layer_perc` | `run` | `run_perc.ogg` | 82 bpm, 117 s | intensity ≥ 0.65: drum and bass, the dirty bass, the piano at full weight |
 | `music_ship` | `ship` | `ship.ogg` | 66 bpm, 58 s | aboard the ship between planets: the piano alone with his move |
 | `music_boss` | `boss` | `boss.ogg` | 82 bpm (drums at 164), 105 s | while a boss fights |
+| `music_holder` | `holder` | `holder.ogg` | 89 bpm, 108 s | while the Holder, the last boss of the chapter, fights: the owner's second riff, "Track 2 v17", mixed outside the repository; its guitar is to be recorded anew |
 
 The run has five parts of 8 bars: the grips, the climbing move, a slow wide middle, the move an octave up, and the way
 home. A beat is a whole number of samples, so the exact tempo of the run is 81.99058 bpm: a layer of a mod stays in step

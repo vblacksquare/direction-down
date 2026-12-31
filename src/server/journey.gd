@@ -4,8 +4,12 @@ extends RefCounted
 ## on to the next planet instead of ending, unless most of them voted to go home. A mode says whether it does that
 ## (GameModeDef.journey). Which planets come is data: every planet with a PlanetDef.journey_order of 0 or more, and the
 ## order is drawn for each run from its seed, a round of ROUND planets after another, each beginning on a green one. A
-## route a mod sets with ModApi.journey, and a mode with a planet of its own, go in a fixed order instead. The journey
-## goes on without end; every further stage is harder (rule "difficulty_per_stage").
+## route a mod sets with ModApi.journey, and a mode with a planet of its own, go in a fixed order instead. Every further
+## stage is harder (rule "difficulty_per_stage").
+##
+## A planet with PlanetDef.journey_end is where a drawn journey is over: it follows the ROUND planets of the first round,
+## always, and nothing is flown to from it. With several, the run's seed draws one. Without any, round follows round
+## without end.
 ##
 ## Between two planets the players are aboard the ship (ShipFlight).
 ##
@@ -43,7 +47,7 @@ static func route() -> Array[String]:
 	var sorted: Array = [[0, -1, ""]]
 	var n := 0
 	for def: PlanetDef in Content.planets.values():
-		if def.journey_order >= 0:
+		if def.journey_order >= 0 and not def.journey_end:
 			sorted.append([def.journey_order, n, def.id])
 		n += 1
 	sorted.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
@@ -60,6 +64,35 @@ static func _mod_route() -> Array[String]:
 	return out
 
 
+## The planets a drawn journey may end on (PlanetDef.journey_end), by id: the same order on every side.
+static func ends() -> Array[String]:
+	var out: Array[String] = []
+	for def: PlanetDef in Content.planets.values():
+		if def.journey_end:
+			out.append(def.id)
+	out.sort()
+	return out
+
+
+## Whether the level `info` (Stages.info) is where the journey is over: nothing is flown to from it, and nobody is asked
+## where to fly.
+static func over_at(info: Dictionary) -> bool:
+	var planet: PlanetDef = Content.planets.get(str(info.get("planet", "")))
+	return planet != null and planet.journey_end and drawn()
+
+
+## Whether the ship flies on from the level `info`, once its boss is dealt with.
+static func goes_on(info: Dictionary) -> bool:
+	return on() and not over_at(info)
+
+
+## Whether the ship flies from the level `info` to where the journey is over.
+static func next_is_end(info: Dictionary) -> bool:
+	if not goes_on(info):
+		return false
+	return over_at(info.merged({"planet": planet_after(info)}, true))
+
+
 ## Whether the planets are drawn: unless a mod has set the route, or the mode begins on a planet of its own.
 static func drawn(mode: GameModeDef = null) -> bool:
 	return (mode if mode else GameModeDef.now()).planet == "" and _mod_route().is_empty()
@@ -67,9 +100,9 @@ static func drawn(mode: GameModeDef = null) -> bool:
 
 ## Where stage `stage` (0: the first of a run) stands for the players: x the round, y the stage within it, both from 0.
 ## After the last planet of a round they are on the first stage again; the difficulty goes on by `stage` itself. A fixed
-## route has no rounds.
+## route has no rounds, and neither has a journey with an end.
 static func place_of(stage: int, mode: GameModeDef = null) -> Vector2i:
-	if not drawn(mode):
+	if not drawn(mode) or not ends().is_empty():
 		return Vector2i(0, stage)
 	var size := mini(ROUND, route().size())
 	return Vector2i(stage / size, stage % size)
@@ -79,6 +112,12 @@ static func place_of(stage: int, mode: GameModeDef = null) -> Vector2i:
 ## of its own starts there.
 static func planet_at(stage: int, run_seed: int) -> String:
 	if drawn():
+		# The end follows the planets of the first round. A run saved further on, under the old rounds, flies there next.
+		var last := ends()
+		if not last.is_empty() and stage >= mini(ROUND, route().size()):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash([run_seed, "journey", "end"])
+			return last[rng.randi() % last.size()]
 		return _draw(stage, run_seed)
 	var ids := route()
 	var start := GameModeDef.now().planet
@@ -124,6 +163,9 @@ static func planet_after(info: Dictionary) -> String:
 	var here := str(info.get("planet", ""))
 	var run_seed := int(info.get("run", 0))
 	if drawn():
+		# Nothing follows the end: whoever still asks stays there.
+		if over_at(info):
+			return here
 		var next := planet_at(stage + 1, run_seed)
 		return planet_at(stage, run_seed) if next == here else next
 	var ids := route()
@@ -154,8 +196,9 @@ func clear_planet() -> void:
 func all_burned() -> Array[String]:
 	var out := burned.duplicate()
 	var run_seed := int(world.stages.info.get("run", 0))
+	# Not planet_at: a planet burned earlier was never the end, however far a run saved under the old rounds had got.
 	for stage in range(cleared - burned.size() - 1, -1, -1):
-		out.push_front(planet_at(stage, run_seed))
+		out.push_front(_draw(stage, run_seed) if drawn() else planet_at(stage, run_seed))
 	return out
 
 

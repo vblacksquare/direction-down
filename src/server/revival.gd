@@ -45,7 +45,8 @@ func step(delta: float) -> void:
 	var pairs := {}
 	var helped := {}  # fallen peer id -> the reviver it is credited to
 	for p: Player in world.players.values():
-		if not p.holds_interact():
+		# Whoever holds a place of the finale does not leave it for this.
+		if not p.holds_interact() or p.motor.get("holding", false):
 			continue
 		var fallen: Player = world.players.get(_pairs.get(p.peer_id, 0))
 		if fallen == null or not in_reach(p, fallen):

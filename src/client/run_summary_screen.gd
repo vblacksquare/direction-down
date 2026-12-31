@@ -206,6 +206,15 @@ func over_picture(alpha: float) -> void:
 		create_tween().tween_property(_shade, "modulate:a", 1.0, 0.8)
 
 
+## What the title says of a chapter of the story that this run has finished, "" for any other run.
+static func finished_chapter(summary: Dictionary) -> String:
+	var mode: GameModeDef = Content.modes.get(str(summary.get("mode", "")))
+	var planet: PlanetDef = Content.planets.get(str((summary.get("ending", {}) as Dictionary).get("planet", "")))
+	if not summary.get("won", false) or mode == null or mode.tab != "story" or planet == null or not planet.journey_end:
+		return ""
+	return Describe.t("RUN_CHAPTER_WON") % Describe.t(mode.name_key)
+
+
 ## `local_name` marks this player's own card.
 func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	_summary = summary
@@ -213,6 +222,10 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	# A mode or a mod may say it otherwise ("run.summary").
 	var title := str(summary.get("title", ""))
 	_title.text = tr(title if title != "" else ("RUN_WON" if summary.won else "RUN_LOST")).to_upper()
+	# Won where the journey is over: it is the chapter that is finished, not a planet.
+	var chapter := finished_chapter(summary)
+	if title == "" and chapter != "":
+		_title.text = chapter.to_upper()
 	_title.add_theme_color_override("font_color", UiStyle.spirit if summary.won else UiStyle.blood)
 	# One team of several has won: everybody reads which.
 	var winner: TeamDef = Content.teams.get(summary.get("winner_team", ""))
