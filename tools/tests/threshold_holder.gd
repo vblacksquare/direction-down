@@ -76,7 +76,7 @@ func _check_registry() -> void:
 		"EFFECT_HOLDER_UNBOUND_DESC"].filter(func(k: String) -> bool: return not _said(k)), [])
 	var rules: Dictionary = def.boss.evacuation
 	_check("it ends the chapter's way: an evacuation to the landing", [def.boss.finale, rules.at, rules.leaves,
-		rules.time, rules.charge, rules.end, rules.hold_radius], ["evacuation", "landing", true, 75.0, 5.0,
+		rules.time, rules.charge, rules.end, rules.hold_radius], ["evacuation", "landing", true, 75.0, 8.0,
 		"swallowed", 6.0])
 	_check("it is the boss of the Threshold and no other", [def.boss.planets, BossFight.bosses("threshold")],
 		[["threshold"], [ID]])

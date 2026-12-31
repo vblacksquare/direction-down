@@ -43,7 +43,9 @@ stones circling it. The chain runs from the left fist over the deck and the edge
 
 Before the fight it stands over its point, its back to the party, looking at the hole; it turns its head first. Dying,
 it is taken off its feet by its chain, over the heads of whoever stands there, and set on its knees 20 m north of its
-point, facing the hole: it tries to close its hand, and stays there as stone, clear of the place one takes over.
+point, facing the hole. The chain is dragged away into it; the hand raised after it shuts on nothing, its fingers come
+away one by one, the light of its face goes out, and it stays there as stone, clear of the place one takes over. The
+countdown waits 8 s after its death: the last of them is quiet.
 
 Made bigger (a mutation, a mod), its blows grow with it (reap, palm, lash, the ring, its arrival), drawn as they hit,
 and it kneels as much farther; the darkness, the pull, the blocks, the haul and the stones stay as they are.

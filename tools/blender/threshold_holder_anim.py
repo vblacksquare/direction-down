@@ -110,24 +110,40 @@ def animate(obj, bones, out_dir):
                                        Vector((-1.0, -0.45, 0.25)), root)
         for k in range(body.FINGERS):
             knuckle = body.left_finger_line(k)[0]
-            opened = max(min(p.get("open%d" % k, 0.0) + p.get("open", 0.0), 1.0), -0.2)
-            put("fl%d" % k, root @ hand_l @ _turn(knuckle, 0.0, 0.0, -1.3 * opened))
+            opened = max(min(p.get("open%d" % k, 0.0) + p.get("open", 0.0), 1.5), -0.2)
+            # An open hand fans its fingers, long and apart: each can be counted against what is behind it.
+            wide = max(opened, 0.0)
+            put("fl%d" % k, root @ hand_l @ _turn(knuckle, 0.0, (1.0 - 0.5 * k) * wide, -1.3 * opened)
+                @ _scaled(knuckle, 1.0 + 0.55 * wide))
         put("thumb_l", root @ hand_l @ _turn(Vector((-5.6, -2.95, 6.2)), -0.9 * max(min(p.get("open", 0.0), 1.0), 0.0),
                                              0.0, 0.0))
         # The chains on the arm: gone once it has let go.
-        if p.get("bare", 0.0) > 0.5:
+        if p.get("bare", 0.0) > 0.5 or p.get("slip", 0.0) > 0.97:
             for name in ("coil_u", "coil_f", "coil_h", "loop", "tail"):
                 put(name, GONE)
         else:
             shoulder2 = chest @ body.SHOULDER_L
-            put("coil_u", root @ _bone(body.SHOULDER_L, body.ELBOW_L, shoulder2, elbow_l))
-            put("coil_f", root @ _bone(body.ELBOW_L, body.WRIST_L, elbow_l, wrist_l))
-            put("coil_h", root @ hand_l)
+            # "slip": 0 to 1, the turns coming off the arm and running to where the chain lies behind it.
+            slip = max(min(p.get("slip", 0.0), 1.0), 0.0)
+
+            def slid(matrix, middle):
+                if slip <= 0.0:
+                    return matrix
+                on_arm = matrix @ middle
+                return Matrix.Translation(on_arm.lerp(body.TAIL, slip * slip)) @ Matrix.Diagonal(
+                    (1.0 - 0.85 * slip,) * 3 + (1.0,)) @ Matrix.Translation(-on_arm) @ matrix
+
+            put("coil_u", root @ slid(_bone(body.SHOULDER_L, body.ELBOW_L, shoulder2, elbow_l),
+                                      body.SHOULDER_L.lerp(body.ELBOW_L, 0.5)))
+            put("coil_f", root @ slid(_bone(body.ELBOW_L, body.WRIST_L, elbow_l, wrist_l),
+                                      body.ELBOW_L.lerp(body.WRIST_L, 0.5)))
+            put("coil_h", root @ slid(hand_l, body.WRIST_L))
             # The run of chain from the fist to the deck: its far end stays where the game's chain begins.
-            put("tail", root @ _stretch(body.GRIP, body.TAIL, hand_l @ body.GRIP, body.TAIL))
+            fist = (hand_l @ body.GRIP).lerp(body.TAIL, slip * 0.96)
+            put("tail", root @ _stretch(body.GRIP, body.TAIL, fist, body.TAIL))
             # What has slipped off hangs from the elbow and swings.
-            put("loop", root @ Matrix.Translation(elbow_l - body.ELBOW_L)
-                @ _turn(body.ELBOW_L, p.get("swing", 0.0), p.get("swing", 0.0) * 0.5, 0.0))
+            put("loop", root @ slid(Matrix.Translation(elbow_l - body.ELBOW_L)
+                @ _turn(body.ELBOW_L, p.get("swing", 0.0), p.get("swing", 0.0) * 0.5, 0.0), body.ELBOW_L))
         for side, s in (("l", -1.0), ("r", 1.0)):
             hip, knee, ankle = (body.mirror(j, s) for j in (body.HIP, body.KNEE, body.ANKLE))
             step = Vector((s * p.get("fx" + side, 0.0), p.get("fy" + side, 0.0), p.get("fz" + side, 0.0)))
@@ -351,18 +367,21 @@ def animate(obj, bones, out_dir):
               "orbit": 2.6, "ly": 1.0, "lz": -0.4}
     kneel = {"bob": -2.55, "pitch": -0.04, "cpitch": 0.04, "nod": 0.06, "rx": -0.6, "ry": 2.4, "rz": -2.3,
              "rpitch": 0.35, "rfollow": 0.0, "curl": 0.55, "fyl": -1.7, "fyr": 0.9, "ringsize": 0.0, "orbit": 3.4}
-    reaching = dict(kneel, lx=3.4, ly=7.6, lz=1.4, lfollow=0.6, open=0.45, bare=1.0, cpitch=0.04, nod=0.12,
+    # The hand it has left goes up before the hole, where it can be seen from anywhere behind it, shuts on nothing, and
+    # then its fingers come away one by one.
+    reaching = dict(kneel, lx=0.4, ly=6.8, lz=4.8, lfollow=0.6, open=0.6, slip=1.0, cpitch=0.06, nod=0.2,
                     ctwist=-0.18, orbfall=0.15, orbit=4.0)
-    closing = dict(reaching, open=0.1, lz=1.7, nod=0.16, orbfall=0.3)
-    letting = dict(reaching, open=0.1, orbfall=0.55)
-    gone = dict(kneel, lx=3.2, ly=6.6, lz=-2.7, lfollow=0.5, bare=1.0, open=0.0, open0=1.0, open1=1.0, open2=1.0,
-                open3=1.0, nod=-0.3, cpitch=-0.1, orbfall=1.0, ringsize=-0.96, orbit=4.6)
-    death_keys = [(0.0, rest), (0.45, hurt), (1.2, buckle), (2.0, kneel), (2.15, dict(kneel, bare=1.0, ly=1.6)),
-                  (2.9, reaching), (3.45, closing), (3.8, letting), (4.1, dict(letting, open0=0.9)),
-                  (4.45, dict(letting, open0=0.9, open1=0.9)), (4.8, dict(letting, open0=0.9, open1=0.9, open2=0.9)),
-                  (5.15, dict(letting, open0=0.9, open1=0.9, open2=0.9, open3=0.9)),
-                  (5.6, _mix(dict(letting, open0=0.9, open1=0.9, open2=0.9, open3=0.9), {"ringsize": -0.1}, 0.1)),
-                  (6.4, gone)]
+    closing = dict(reaching, open=0.0, lz=5.1, nod=0.24, orbfall=0.3)
+    one = dict(closing, open0=1.45, orbfall=0.45)
+    two = dict(one, open1=1.45, orbfall=0.55)
+    three = dict(two, open2=1.45, lz=4.7)
+    four = dict(three, open3=1.45, lz=4.3, nod=0.1)
+    gone = dict(kneel, lx=3.2, ly=6.6, lz=-2.7, lfollow=0.5, slip=1.0, bare=1.0, open=0.0, open0=1.0, open1=1.0,
+                open2=1.0, open3=1.0, nod=-0.3, cpitch=-0.1, orbfall=1.0, ringsize=-0.96, orbit=4.6)
+    death_keys = [(0.0, rest), (0.45, hurt), (1.2, buckle), (2.0, kneel), (2.15, dict(kneel, ly=1.6)),
+                  (2.6, dict(_mix(kneel, reaching, 0.6), slip=0.6)), (3.0, reaching), (3.6, closing), (4.05, closing),
+                  (4.2, one), (4.45, one), (4.6, two), (4.85, two), (5.0, three), (5.25, three), (5.4, four),
+                  (5.75, _mix(four, {"ringsize": -0.1}, 0.1)), (6.4, gone)]
     death = keyed(death_keys, shake=(3.0, 1.0, 0.05))
 
     # What it does with both arms free: the blow of its right hand as ever, the left flung wide of it, no chain.

@@ -95,7 +95,7 @@ func _fight() -> void:
 	_check("its death plays all the same: one body, going down", [_remnants().size(), _playing()], [1, true])
 	_check("... with its chain still on its hand", [_chain_shown(), _run_out() < 1.0], [true, true])
 	await _wait(2.4)
-	_check("... the knees come down and then the chain runs out", [_beat() >= 2, _run_out() > 20.0], [true, true])
+	_check("... the knees come down and then the chain runs out", [_beat() >= 2, _run_out() > 8.0], [true, true])
 	await _wait(5.0)
 	_check("... and it ends as stone, the chain gone", [_beat(), _chain_shown()], [100, false])
 	def.death_view = death_view
@@ -118,7 +118,7 @@ func _fight() -> void:
 	await _wait(1.5)
 	_check("told of the blow and the mark both, it dies once", [_remnants().size(), _playing()], [1, true])
 	await _wait(2.4)
-	_check("... and its chain runs out", _run_out() > 20.0, true)
+	_check("... and its chain runs out", _run_out() > 8.0, true)
 
 	# The same client goes on: what was left of it stays behind.
 	print("-- the next level")

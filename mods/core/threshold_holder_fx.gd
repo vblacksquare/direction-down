@@ -767,7 +767,9 @@ class Remnant extends Node3D:
 	const KNEES_AT := 2.0
 	## How high the chain takes it off the deck to set it down: over the head and the camera of whoever stands there.
 	const LIFT := 9.0
-	const FINGERS := [4.1, 4.45, 4.8, 5.15]
+	const FINGERS := [4.2, 4.6, 5.0, 5.4]
+	## Where the hand it has left is as its fingers come away, from its feet in the model's metres, facing north.
+	const HAND := Vector3(-5.2, 10.4, -5.0)
 	const LONG := 6.6
 
 	var world: World
@@ -892,17 +894,20 @@ class Remnant extends Node3D:
 			TreantFx._shake(world, at, 1.0, TreantFx.FELT)
 		if _done == 1 and _time >= CHAIN_AT:
 			_done = 2
-			chain.run_out(2.0)
+			chain.drag(3.0)
 			Sfx.play_at("holder_chain", at, 5.0)
 		while _done >= 2 and _done < 2 + FINGERS.size() and _time >= FINGERS[_done - 2]:
 			_done += 1
-			# A finger comes away from what it held: grit falls from the hand.
-			var hand := at + Vector3(-3.5, 10.0, -7.0)
+			# A finger comes away from what it held: a last spark of the chain, and grit falling from the hand.
+			var def: EnemyDef = Content.enemies[Site.BOSS]
+			var k := def.height / Chain.MODEL_TOP * _size
+			var hand := at + Basis(Vector3.UP, _figure.yaw) * (HAND * k)
 			var motes := FxMotes.of(world.fx_root())
-			for i in 6:
-				motes.puff(hand + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 0.5), randf_range(-1.0, 1.0)),
-					Vector3(0.0, randf_range(-4.0, -1.0), 0.0), DUST, 0.5, 1.0, 2.2, 1.2, 0.4)
-			Sfx.play_at("holder_stone", hand, -4.0)
+			for i in 7:
+				var out := Vector3(randf_range(-1.0, 1.0), randf_range(-0.6, 1.0), randf_range(-1.0, 1.0))
+				motes.spark(hand + out * 0.6, out * randf_range(4.0, 9.0), AMBER, 0.8, 0.16, 0.14, 6.0, 1.0)
+				motes.puff(hand + out * 1.2, Vector3(0.0, randf_range(-5.0, -2.0), 0.0), DUST, 0.7, 1.0, 2.6, 1.4, 0.4)
+			Sfx.play_at("holder_stone", hand, 1.0)
 		if _done < 100 and _time >= LONG:
 			_done = 100
 			chain.run_out(0.1)
