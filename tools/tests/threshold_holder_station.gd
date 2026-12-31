@@ -7,12 +7,18 @@ extends Node
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/threshold_holder_station.gd
 
 const Holder := preload("res://mods/core/threshold_holder.gd")
+const Fx := preload("res://mods/core/threshold_holder_fx.gd")
 const Site := preload("res://mods/core/threshold_site.gd")
 
 const DT := NetConst.PHYS_DT
 const ID := "threshold_holder"
 const SEEDS := 20
 const SEED := 11
+## The kneeling stone, about where it kneels, metres at its size: each side, north and south (measured off the model).
+const BODY := Vector3(8.5, 9.5, 5.9)
+## Where one takes over, and how far behind a hero their camera may be.
+const PLACE := 6.0
+const CAMERA := 6.0
 ## Its body's radius at its size, metres.
 const GIRTH := 5.1
 
@@ -57,7 +63,7 @@ func _run() -> void:
 
 ## The geometry of the fight on every station.
 func _check_seeds() -> void:
-	var bad := {"cover": [], "clash": [], "floor": [], "safe": [], "far": []}
+	var bad := {"cover": [], "clash": [], "floor": [], "safe": [], "far": [], "place": [], "rest": [], "through": []}
 	var worst := 0.0
 	var fewest := 99
 	for i in SEEDS:
@@ -67,7 +73,7 @@ func _check_seeds() -> void:
 		level.build(run_seed, false, {"planet": Site.ID, "stage": 4, "seed": run_seed})
 		var home := level.target_center()
 		home.y = level.height_at(home.x, home.z)
-		var stumps := Holder.land_stumps(level)
+		var stumps := Fx.land_stumps(level)
 		fewest = mini(fewest, stumps.size())
 		if stumps.size() < 5:
 			bad.cover.append(run_seed)
@@ -103,6 +109,7 @@ func _check_seeds() -> void:
 					near = minf(near, off.length())
 				far = maxf(far, near)
 		worst = maxf(worst, far)
+		_check_rest(level, home, stumps, run_seed, bad)
 		if far > 34.0:
 			bad.far.append(run_seed)
 		level.free()
@@ -112,11 +119,40 @@ func _check_seeds() -> void:
 	_check("... there is deck under all the Holder may walk", bad.floor, [])
 	_check("... there is a clear place to set the fallen", bad.safe, [])
 	_check("... still air is never too far to run to", bad.far, [])
+	_check("... wherever it dies, the place and the cameras round it stay clear of the stone", bad.place, [])
+	_check("... which kneels on the deck and in no stump", bad.rest, [])
+	_check("... and is never carried through whoever stands at the place", bad.through, [])
+
+
+## Every spot it can die on (its point, its leash and a step over it, a little farther still).
+func _check_rest(level: Level, home: Vector3, stumps: Array, run_seed: int, bad: Dictionary) -> void:
+	for ring: float in [0.0, 3.0, 7.0, 10.0, 14.0, 17.0, 24.0]:
+		for k in 24:
+			var at := home + Vector3(cos(TAU * k / 24.0), 0.0, sin(TAU * k / 24.0)) * ring
+			var rest := Fx.rest_spot(home, at, stumps)
+			var nearest := Vector2(maxf(absf(home.x - rest.x) - BODY.x, 0.0),
+				maxf(maxf(rest.z - BODY.y - home.z, home.z - rest.z - BODY.z), 0.0)).length()
+			if nearest < PLACE + CAMERA and not run_seed in bad.place:
+				bad.place.append(run_seed)
+			var on := level.layout.is_firm(rest.x, rest.z, GIRTH) and absf(level.height_at(rest.x, rest.z) - home.y) < 1.0
+			if (not on or stumps.any(func(s: Array) -> bool: return Fx.kneels_into(rest, s))) \
+					and not run_seed in bad.rest:
+				bad.rest.append(run_seed)
+			# While it is carried: over the place only when it is over heads there.
+			var far := Vector2(rest.x - at.x, rest.z - at.z).length()
+			for i in 60:
+				var way := Fx.Remnant.carried(i * 0.05, far)
+				var there := at.lerp(rest, way.x)
+				var body := Vector2(there.x - home.x, there.z - home.z).length()
+				# Over the place in mid-way (it died or comes to rest there at the ends), low enough to hit a head.
+				if way.x > 0.02 and way.x < 0.98 and body < PLACE and way.y < 4.0 and ring > PLACE \
+						and not run_seed in bad.through:
+					bad.through.append(run_seed)
 
 
 func _check_pull() -> void:
 	var home := _world.boss_fight.point()
-	var lee := Holder.land_stumps(_world.level)
+	var lee := Fx.land_stumps(_world.level)
 	_slot = _spawn(home)
 	# Three heroes who do nothing: one near the far edge, one at the boss point, one behind a stone, and one at the dock.
 	var edge := _player(1, home + Vector3(-6.0, 0.0, -34.0))
@@ -226,7 +262,7 @@ func _check_death() -> void:
 		func(s: Dictionary) -> bool: return (s.data as Dictionary).has(Holder.REMNANT_KEY))
 	var stays: Vector3 = marks[0].data.stays if marks.size() == 1 else Vector3.ZERO
 	_check("it kneels on the deck, clear of its point and of the stumps", [_world.level.layout.is_firm(stays.x,
-		stays.z, GIRTH), home.z - stays.z >= 13.9, Holder.land_stumps(_world.level).all(
+		stays.z, GIRTH), home.z - stays.z >= 19.9, Fx.land_stumps(_world.level).all(
 		func(s: Array) -> bool: return Vector2(stays.x - s[0].x, stays.z - s[0].z).length() > 5.0)],
 		[true, true, true])
 
