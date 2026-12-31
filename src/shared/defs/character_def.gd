@@ -66,6 +66,9 @@ var sway: Dictionary = {}
 var surfaces: Dictionary = {}
 ## An effect (VfxDef) that stays with its figure in a match: played once as that is built, with the player as args.player.
 var aura := ""
+## True: the player of it does not hear the game's own steps, one every so many metres, because its figure says itself when
+## a foot comes down (its aura, say). A walker's (rig) always does.
+var own_steps := false
 var mod_id := ""
 
 const SURFACE_KEYS := ["albedo", "tone", "brightness", "occlusion", "relief", "shine", "glow", "pulse", "glow_from", "glow_low",
@@ -96,4 +99,5 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	sway = d.get("sway", sway)
 	surfaces = FormerIds.keys(d.get("surfaces", surfaces))
 	aura = str(d.get("aura", aura))
+	own_steps = bool(d.get("own_steps", own_steps))
 	mod_id = p_mod_id

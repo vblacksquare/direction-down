@@ -132,6 +132,7 @@ Hex is steel and hydraulics (all from recordings):
 | `barrier_gain`, `barrier_hit`, `barrier_break` | the barrier grows, shrinks, is gone | glass and energy | 1, 3, 1 |
 | `player_died`, `player_revived` | the player dies; anybody comes back, or the player appears as a run begins | a fall and a power-down; a rising chord | 1 each |
 | `step`, `jump`, `jump_double`, `land` | movement | boots on gravel; a thruster for the air jump | 8, 3, 2, 4 |
+| `toll_step` | each foot of Toll as it comes down, by itself for others, over `step` for who plays him | the Guardian's slam, far down | 3 |
 | `water_splash` | any player falls into water (`WaterEntry`), quieter from a low drop; it covers `land` | a slap on the surface, water raining back, bubbles closing | 4 |
 | `blood_debt` | Blood Debt has given back 4 health beyond what returns by itself, at most every 3 s (`PlayerSounds`) | something wet drawn back in, one low breath | 2 |
 
