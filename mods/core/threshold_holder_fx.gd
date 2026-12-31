@@ -751,7 +751,13 @@ class Remnant extends Node3D:
 			Sfx.play_at("holder_chain", at, 5.0)
 		while _done >= 2 and _done < 2 + FINGERS.size() and _time >= FINGERS[_done - 2]:
 			_done += 1
-			Sfx.play_at("holder_stone", at + Vector3(0.0, 4.0, -6.0), -4.0)
+			# A finger comes away from what it held: grit falls from the hand.
+			var hand := at + Vector3(-3.5, 10.0, -7.0)
+			var motes := FxMotes.of(world.fx_root())
+			for i in 6:
+				motes.puff(hand + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 0.5), randf_range(-1.0, 1.0)),
+					Vector3(0.0, randf_range(-4.0, -1.0), 0.0), DUST, 0.5, 1.0, 2.2, 1.2, 0.4)
+			Sfx.play_at("holder_stone", hand, -4.0)
 		if _done < 100 and _time >= LONG:
 			_done = 100
 			chain.run_out(0.1)

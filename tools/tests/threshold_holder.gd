@@ -54,7 +54,7 @@ func _physics_process(_delta: float) -> void:
 	_check_let_go()
 	_check_choice()
 	_check_death()
-	_check_client()
+	await _check_client()
 	_check_drop()
 	print("[test] threshold_holder: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -371,7 +371,47 @@ func _check_client() -> void:
 			unseen.append("the wave of the lash")
 		view.end_telegraphs([telegraph.id], [telegraph.id])
 	_check("a client draws the warning and the blow of every attack", unseen, [])
+	await _check_looks(view)
 	view.queue_free()
+
+
+## What a client sees only while something of its stands.
+func _check_looks(view: BossView) -> void:
+	_fresh()
+	_place(_a, Vector3(0.0, 0.0, -14.0))
+	_cast("holder_well")
+	var well: Dictionary = _world.enemy_attacks.casts[-1].telegraph
+	await get_tree().process_frame
+	var before := Hooks.has_handlers("projectile.draw")
+	view.add_telegraph(well.duplicate(true))
+	var during := Hooks.has_handlers("projectile.draw")
+	view.end_telegraphs([well.id])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("the shots a client draws curve into the darkness, and only while one stands",
+		[before, during, Hooks.has_handlers("projectile.draw")], [false, true, false])
+	_fresh()
+	_let_go()
+	var pull: Dictionary = _world.enemy_attacks.casts.filter(
+		func(c: Dictionary) -> bool: return c.def.id == "holder_pull_1")[0].telegraph
+	var anim := EnemyAnim.of((Content.enemies[ID] as EnemyDef).model)
+	var chained: EnemyAnim.Clip = anim.clips.idle
+	view.add_telegraph(pull.duplicate(true))
+	var shown: Node3D = view.telegraphs[pull.id].node
+	var free_now: bool = anim.clips.idle == anim.clips["idle@3"] and anim.clips.sweep == anim.clips["sweep@3"]
+	var parts := shown.get_child_count()
+	var chain := _world.fx_root().get_node_or_null("HolderChain")
+	view.end_telegraphs([pull.id])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("while it has let go its arms are drawn free of the chain, and chained again after",
+		[free_now, anim.clips.idle == chained], [true, true])
+	_check("... its chain is there to run out, and each stone shows its still air",
+		[chain != null, parts > Holder.STUMPS.size()], [true, true])
+	var point := _world.boss_fight.point()
+	var near: Vector3 = Holder.Fx.rest_spot(point, point + Vector3(2.0, 0.0, 3.0))
+	_check("dead, it kneels clear of its point, the way to the hole",
+		[point.z - near.z >= 13.9, Holder.Fx.rest_spot(point, point + Vector3(0.0, 0.0, -30.0)).z - point.z], [true, -30.0])
 
 
 func _check_drop() -> void:

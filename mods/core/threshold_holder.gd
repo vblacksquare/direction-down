@@ -60,6 +60,8 @@ var _tell: Dictionary = {}
 ## Server: "projectile.fly" is listened to only while a darkness stands: a handler slows every shot of the game.
 var _bending := false
 var _wells: Array = []
+## The client's side of them: node of the point's telegraph -> where it stands.
+var _seen: Dictionary = {}
 
 
 static func register(p_api: ModApi) -> void:
@@ -163,7 +165,7 @@ func _attacks() -> void:
 		"warn_sound": "holder_dark", "warn_view": Fx.pressing})
 	api.enemy_attack({"id": "holder_well", "shape": "circle", "radius": 5.5, "damage": 26.0, "windup": WELL_SECONDS,
 		"current": WELL_PULL, "current_radius": WELL_REACH, "knock_up": 8.0, "air": true, "grows": false,
-		"hit_sound": "holder_stone", "mark": "crater", "warn_view": Fx.well, "strike_view": Fx.well_falls})
+		"hit_sound": "holder_stone", "mark": "crater", "warn_view": _well_seen, "strike_view": Fx.well_falls})
 	# Closing the distance: the whole deck jolts towards the edge.
 	own.call({"id": "holder_haul", "anim": "haul", "shape": "holder_haul", "windup": 1.8, "recover": 1.0,
 		"cooldown": 18.0, "warn_sound": "holder_chain", "hit_sound": "holder_chain", "warn_view": Fx.hauling,
@@ -548,6 +550,23 @@ func _keep_wells(world: World, dt: float) -> void:
 
 func _bend(ctx: Dictionary) -> void:
 	ctx.velocity = bent(_wells, ctx.position, ctx.velocity, ctx.dt)
+
+
+## A client sees a point of darkness: the shots it draws must curve into it as the server's do. Only while one stands:
+## a handler of "projectile.draw" takes every shot off the graphics card.
+func _well_seen(world: World, data: Dictionary, node: Node3D) -> void:
+	Fx.well(world, data, node)
+	if _seen.is_empty():
+		api.on("projectile.draw", _bend_seen)
+	_seen[node] = data.points[0]
+	node.tree_exiting.connect(func() -> void:
+		_seen.erase(node)
+		if _seen.is_empty():
+			api.off("projectile.draw", _bend_seen), CONNECT_ONE_SHOT)
+
+
+func _bend_seen(ctx: Dictionary) -> void:
+	ctx.velocity = bent(_seen.values(), ctx.position, ctx.velocity, ctx.dt)
 
 
 ## A shot's velocity, turned towards the darkness it passes; as fast as it was.
