@@ -32,6 +32,7 @@ func _ready() -> void:
 	_check_other_ends()
 	_check_fixed_routes()
 	_check_endings()
+	_check_music()
 	print("[test] chapter_end: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -234,6 +235,21 @@ func _check_endings() -> void:
 
 static func _ending(facts: Dictionary) -> EndingDef:
 	return EndingDef.choose(Content.endings.values(), facts)
+
+
+## Under the last lines and the results the ship's slow track, not the run's; only there and only once it is over.
+func _check_music() -> void:
+	var here := PlanetDef.current
+	var track := func(planet: String, over: bool) -> String:
+		PlanetDef.current = Content.planets.get(planet)
+		_world.run_over = over
+		return str(Hooks.emit("music.update", {"world": _world, "track": "run", "intensity": 0.5}).track)
+	_check("the end of the chapter is quiet", [track.call(END, true), track.call(END, false),
+		track.call("ashen_coast", true)], ["ship", "run", "run"])
+	_check("... and the menu's music is left alone",
+		Hooks.emit("music.update", {"world": null, "track": "menu", "intensity": 0.0}).track, "menu")
+	_world.run_over = false
+	PlanetDef.current = here
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

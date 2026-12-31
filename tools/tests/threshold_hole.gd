@@ -359,6 +359,26 @@ func _check_front() -> void:
 	front.advance(1.0)
 	_check("it knows how fast the front comes, and keeps its own time", [front._speed > 1.0, front.clock > 1.0],
 		[true, true])
+	var told := front.clock
+	client.paused = true
+	front._process(0.5)
+	_check("it stands still while the game is paused", front.clock, told)
+	client.paused = false
+	front._process(0.5)
+	_check("... and goes on after it", front.clock > told, true)
+	# The ship is away: nothing of the front stays in the pictures of the end.
+	var left: Dictionary = view.state.duplicate(true)
+	view.state.merge({"stage": "burning", "ends_at": 100.0}, true)
+	view._show_fog()
+	_check("the ship leaves: the front is still there", view.fog.visible, true)
+	view.clock = 100.0 + Evacuation.LIFT + 0.1
+	view._show_fog()
+	_check("... and gone once it has lifted off", view.fog.visible, false)
+	view.state.stage = "over"
+	view._show_fog()
+	_check("... for good", view.fog.visible, false)
+	view.state = left
+	view.clock = 100.0
 	view.state.stage = "open"
 	view._show_fog()
 	_check("no front before the countdown", [view.fog is SwallowFront, view.fog.visible], [true, false])

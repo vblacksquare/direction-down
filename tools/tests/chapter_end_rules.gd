@@ -394,6 +394,24 @@ func _check_left_holding() -> void:
 		_world.pause_holds.release_all()
 		_world.paused = false
 		_c = _player(3)
+	# A mod refuses the countdown: won at once, and told as the same relief.
+	var rules := RULES.duplicate()
+	rules.leaves = false
+	_begin(rules)
+	_skip(1.1)
+	_hold_place(_c)
+	_refuse = true
+	_world._on_peer_left(3, "p3")
+	for id: int in [1, 2]:
+		_world.on_killed({"kind": "none", "id": 0}, {"kind": "player", "id": id}, {})
+	_skip(0.2)
+	_refuse = false
+	var told: Dictionary = _world.run_summary.ending
+	_check("the holder gone, the rest dead and the countdown refused: won, as the relief too",
+		[_ended, _ending_of(told).id, told.held, told.lost.size()], [[true], "relief", ["p3"], 2])
+	_world.pause_holds.release_all()
+	_world.paused = false
+	_c = _player(3)
 
 
 ## The ending a client would show for a run that ended so.

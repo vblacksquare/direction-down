@@ -166,6 +166,8 @@ func step(dt: float) -> void:
 	_watch_holds(dt)
 	# Who holds is all that is left and nobody has asked to leave: no one is there to, so the countdown starts.
 	if stage == "open" and _only_held() and not _set_off({"kind": "none", "id": 0}):
+		# Over before the run is: its ending is told by who holds.
+		stage = "over"
 		world.finish_run(true)
 	if stage == "burning":
 		_burn()

@@ -276,7 +276,7 @@ func _holder() -> void:
 			"music": "holder",
 			"drops": {DROP: 1},
 			"finale": "evacuation",
-			"evacuation": {"at": "landing", "leaves": true, "time": 80.0, "charge": 5.0, "end": "swallowed",
+			"evacuation": {"at": "landing", "leaves": true, "time": 75.0, "charge": 5.0, "end": "swallowed",
 				"hold_radius": 6.0},
 		},
 	})
