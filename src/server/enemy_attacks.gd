@@ -34,6 +34,8 @@ const THROW_AT := 0.25
 const VOLLEY_SLACK := 1.25
 ## Volley: how high on a body its shots are aimed, metres for one of ordinary size.
 const CHEST := 1.0
+## How far behind a box of a telegraph's "lee" its current does not reach, metres.
+const LEE_REACH := 9.0
 
 var world: World
 ## slot -> {"gen", "cooldowns": {attack id: seconds}, "abilities": {ability id: seconds}, "wait": seconds, "busy": seconds}
@@ -731,7 +733,16 @@ static func current_of(t: Dictionary, feet: Vector3) -> Vector3:
 	# Nothing right at the middle, so nobody shakes about there.
 	if away > float(current[1]) or away < 1.0:
 		return Vector3.ZERO
-	return flat / away * float(current[0])
+	var way := flat / away
+	# "lee": boxes [centre, size, yaw] that shelter whoever stands just behind one of them, down the current.
+	var lee: Array = t.get("lee", [])
+	if not lee.is_empty() \
+			and beam_reach(lee, feet, Vector2(way.x, way.z), LEE_REACH, feet.y + 1.0) < LEE_REACH:
+		return Vector3.ZERO
+	# "aloft": [height, times]: that much harder on whoever is so high above where it leads.
+	var aloft: Array = t.get("aloft", [])
+	var high := not aloft.is_empty() and feet.y - (t.points[0] as Vector3).y > float(aloft[0])
+	return way * float(current[0]) * (float(aloft[1]) if high else 1.0)
 
 
 ## The currents of the attacks under way at `feet`.

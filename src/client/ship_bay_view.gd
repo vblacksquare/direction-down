@@ -17,6 +17,13 @@ const LOOK := {
 	"window": "res://src/client/ship_window.gdshader",
 	## What else the window's shader is given: uniform name -> value.
 	"window_params": {},
+	## What of the window changes as the ship comes to where it flies: uniform name -> [as the flight begins, once there],
+	## numbers, vectors or colours. About two thirds of the way are gone after "approach_time" seconds: a flight lasts as
+	## long as its players like.
+	"window_approach": {}, "approach_time": 35.0,
+	## A second light through the glass, from what lies ahead, which comes up late in the flight and spreads over the
+	## floor: none with no energy. "ahead_dir" is the way it comes from (ahead is -z).
+	"ahead_color": Color.WHITE, "ahead_energy": 0.0, "ahead_dir": Vector3(0.0, 0.45, -1.0),
 	## The way home (EndingShip): the light from the glass on the backs of those going, as it starts and once what was
 	## left is far behind.
 	"ending_light": Color(0.46, 0.64, 1.0), "ending_light_from": 2.2, "ending_light_to": 4.2,
@@ -79,6 +86,7 @@ var _opening := false
 var _open := 0.0
 var _fire: SpotLight3D
 var _core_light: OmniLight3D
+var _ahead: SpotLight3D
 var _entries: Array = []
 var _own := ""
 var _page := 0
@@ -92,8 +100,7 @@ func setup(level: Level, state: Dictionary, own: String, next: Dictionary = {}) 
 	position = ShipBay.ORIGIN
 	_look = LOOK.duplicate()
 	_look.merge(_planet_colors(level.air), true)
-	if Hooks.has_handlers("flight.look"):
-		_look = Hooks.emit("flight.look", {"look": _look}).look
+	_ask_mods(str(state.get("from", "")), str(state.get("to", "")))
 	environment = _surroundings(level.surroundings())
 	_put_window(hash(str(state.from)))
 	_put_up(str(_look.model))
@@ -121,8 +128,7 @@ func looks() -> Dictionary:
 ## does not begin by building them.
 func sample() -> void:
 	_look = LOOK.duplicate()
-	if Hooks.has_handlers("flight.look"):
-		_look = Hooks.emit("flight.look", {"look": _look}).look
+	_ask_mods("", "")
 	_put_window(0)
 	_put_up(str(_look.model))
 	_put_lights()
@@ -141,6 +147,12 @@ func sample_chart() -> void:
 		chart.sample(_look)
 
 
+## The looks, as mods would have them for the flight from the planet `from` to the planet `to` ("" for the way home).
+func _ask_mods(from: String, to: String) -> void:
+	if Hooks.has_handlers("flight.look"):
+		_look = Hooks.emit("flight.look", {"look": _look, "from": from, "to": to}).look
+
+
 ## The hatch slides open.
 func open_hatch() -> void:
 	_opening = true
@@ -151,6 +163,7 @@ func advance(age: float, left: float, delta: float) -> void:
 	_time += delta
 	_pane.set_shader_parameter("burnt", BURNS_FROM + (BURNS_TO - BURNS_FROM) * (1.0 - exp(-maxf(age, 0.0) / BURN_TIME)))
 	_pane.set_shader_parameter("clock", _time)
+	_approach(1.0 - exp(-maxf(age, 0.0) / maxf(float(_look.approach_time), 1.0)))
 	# The fire outside is a slow, uneven light.
 	_fire.light_energy = FIRE_ENERGY * (0.86 + 0.09 * sin(_time * 0.9) + 0.05 * sin(_time * 2.7 + 1.3))
 	var glow: Color = _look.light_color
@@ -172,6 +185,17 @@ func advance(age: float, left: float, delta: float) -> void:
 	if _entries.size() > ShipBay.BOARDS.size() and int(_time / PAGE_TIME) != _page:
 		_page = int(_time / PAGE_TIME)
 		_fill_boards()
+
+
+## `come`: how much of the way to where it flies is behind, 0 to 1.
+func _approach(come: float) -> void:
+	var changing: Dictionary = _look.window_approach
+	for key: String in changing:
+		_pane.set_shader_parameter(key, lerp(changing[key][0], changing[key][1], come))
+	if _ahead:
+		var late := smoothstep(0.3, 0.92, come)
+		_ahead.light_energy = float(_look.ahead_energy) * late
+		_ahead.spot_angle = lerpf(9.0, 25.0, late)
 
 
 ## On the way home (EndingShip): the burned planet goes out and falls behind, and its light in the room with it.
@@ -268,15 +292,24 @@ func _put_lights() -> void:
 	for degrees: float in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]:
 		_lamp(_on_wall(degrees, 9.3, 5.0), LAMP_ENERGY, 9.5)
 	_core_light = _lamp(ShipBay.HATCH + Vector3(0.0, 1.3, 0.0), 1.1, 6.5)
-	_fire = SpotLight3D.new()
-	_fire.light_color = _look.fire_color
-	_fire.spot_range = FIRE_AWAY * 2.0
-	_fire.spot_angle = 24.0
-	_fire.spot_attenuation = 0.0
-	_fire.shadow_enabled = Graphics.full_renderer()
-	add_child(_fire)
-	_fire.position = Vector3(0.0, 2.0, 0.0) + FIRE_DIR.normalized() * FIRE_AWAY
-	_fire.basis = Basis.looking_at(-FIRE_DIR)
+	_fire = _through_glass(FIRE_DIR, _look.fire_color)
+	if float(_look.ahead_energy) > 0.0:
+		_ahead = _through_glass(_look.ahead_dir, _look.ahead_color)
+		_ahead.light_energy = 0.0
+
+
+## A light from far off beyond the dome, cut up by its ribs.
+func _through_glass(from: Vector3, color: Color) -> SpotLight3D:
+	var light := SpotLight3D.new()
+	light.light_color = color
+	light.spot_range = FIRE_AWAY * 2.0
+	light.spot_angle = 24.0
+	light.spot_attenuation = 0.0
+	light.shadow_enabled = Graphics.full_renderer()
+	add_child(light)
+	light.position = Vector3(0.0, 2.0, 0.0) + from.normalized() * FIRE_AWAY
+	light.basis = Basis.looking_at(-from)
+	return light
 
 
 func _lamp(at: Vector3, energy: float, reach: float) -> OmniLight3D:

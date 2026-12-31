@@ -650,6 +650,12 @@ func holds_interact() -> bool:
 	return alive and int(last_frame[5]) & NetConst.BTN_INTERACT_HELD != 0 and float(motor["stun_time"]) <= 0.0
 
 
+## Client: the interact key is down in the last frame sent (holds_interact reads what has reached the server).
+func presses_interact() -> bool:
+	return alive and not history.is_empty() and int(history.back()[5]) & NetConst.BTN_INTERACT_HELD != 0 \
+		and float(motor["stun_time"]) <= 0.0
+
+
 ## On the end screen input only moves the body: what was under way when the run ended plays out the way the
 ## client predicts it, and nothing is used or touched. The last to die may have died in the air: that body comes down.
 func end_screen_tick(delta: float) -> void:

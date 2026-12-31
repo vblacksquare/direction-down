@@ -165,6 +165,18 @@ func _check_endings() -> void:
 		[Hole.WINDOW, true])
 	_check("... and its light goes out on their backs", look.ending_light_to < look.ending_light_from, true)
 
+	# The way here: told apart by where the ship flies, whatever planet it leaves.
+	var there := ShipBayView.LOOK.duplicate()
+	Hooks.emit("flight.look", {"look": there, "from": "green", "to": Site.ID})
+	_check("on the way here the hole is ahead", [there.window, load(str(there.window)) is Shader],
+		[Hole.APPROACH, true])
+	var growth: Array = there.window_approach.radius
+	_check("... and grows as the ship comes near", float(growth[0]) < float(growth[1]), true)
+	_check("... with a light of its own", float(there.ahead_energy) > 0.0, true)
+	var other := ShipBayView.LOOK.duplicate()
+	Hooks.emit("flight.look", {"look": other, "from": "green", "to": "ice"})
+	_check("no other flight is touched", other, ShipBayView.LOOK)
+
 	var party := [{"peer": 1, "character": "main", "skin": null, "items": {}},
 		{"peer": 2, "character": "hex_guns", "skin": null, "items": {}},
 		{"peer": 3, "character": "ruda_fire", "skin": null, "items": {}}]
