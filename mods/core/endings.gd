@@ -3,9 +3,13 @@ extends RefCounted
 ## home, and the world going on without the party when a run is lost.
 
 const WHAT := 4.2
+const Site := preload("threshold_site.gd")
+const Hole := preload("threshold_hole.gd")
 
 
 static func register(api: ModApi) -> void:
+	# The station goes down by the finale's own clock: the hole over the Threshold takes it as the ship leaves.
+	api.on("evacuation.view", _swallow)
 	api.ending({"id": "home", "won": true, "picture": "ship", "when": {"journey": true, "teams": false}, "lines": [
 		# What was done.
 		[["END_HOME_CITY", WHAT, {"burned": "native_city"}], ["END_HOME_ONE", WHAT, {"planets_max": 1}],
@@ -23,3 +27,8 @@ static func register(api: ModApi) -> void:
 			["END_LOST_ALONE", 3.6, {"planet": "", "players_max": 1}], ["END_LOST_PLAINS", 3.6, {"planet": ""}],
 			["END_LOST_ANYWHERE", 3.6]],
 	]})
+
+
+static func _swallow(ctx: Dictionary) -> void:
+	if str(ctx.world.level_info().get("planet", "")) == Site.ID:
+		Hole.swallow(float(ctx.share))

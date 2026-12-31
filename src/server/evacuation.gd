@@ -121,6 +121,8 @@ static func defaults() -> Dictionary:
 		"end": "fire",
 		# "interact", held within this many metres of the boss point, takes its place; 0: there is none to take.
 		"hold_radius": 0.0,
+		# A translation key: what the HUD calls the countdown of a way off without a gun; "": "The Threshold is falling".
+		"title": "",
 	}
 
 
@@ -343,7 +345,8 @@ func state() -> Dictionary:
 		"leaves_at": leaves_at, "time": float(rules.time), "ready_time": float(rules.ready_time), "hurried": hurried,
 		"poison_time": float(rules.poison_time), "rush": float(rules.rush), "fog_from": fog_from, "fog_start": fog_start,
 		"burn": float(rules.burn), "saved": saved, "home": homeward.keys(), "at": str(rules.at), "end": str(rules.end),
-		"hold_at": hold_at, "hold_radius": float(rules.hold_radius), "holding": holding.keys(), "span": _span}
+		"hold_at": hold_at, "hold_radius": float(rules.hold_radius), "holding": holding.keys(), "span": _span,
+		"title": str(rules.title)}
 
 
 ## A player is back under a new peer id: still gone with the ship if it had left, still to burn if not.
