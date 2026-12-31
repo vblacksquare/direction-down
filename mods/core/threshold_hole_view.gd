@@ -15,6 +15,8 @@ const SKY := "res://mods/core/threshold_hole_sky.gdshader"
 ## Seconds a pull takes to set in, and to let go.
 const RISE := 0.45
 const FALL := 1.6
+## Metres from the camera the hole's light throws shadows: the station is long.
+const SHADOW_REACH := 430.0
 ## How fast what is shown follows what was said, a second; a view younger than FRESH seconds, or told of a jump of more
 ## than LEAP, is there at once (a late joiner).
 const FOLLOW := 2.2
@@ -60,8 +62,9 @@ func setup(ctx: Dictionary) -> void:
 	_env.background_mode = Environment.BG_COLOR
 	_env.background_color = Color.BLACK
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	# The dust glows towards the hole.
-	_env.fog_sun_scatter = 0.35
+	# The haze is warm only towards the hole, and does not pool under the decks as a meadow's does.
+	_env.fog_sun_scatter = 0.1
+	_env.fog_height_density = 0.0
 	_make_hole()
 	_vista = Vista.new()
 	add_child(_vista)
@@ -107,8 +110,24 @@ func _clear_far_land() -> void:
 			land.visible = false
 
 
+## The station seen from its far end has its long shadows too: without them it is one flat colour, every top of it
+## lit. (The graphics settings put the game's own reach back as they are applied.)
+func _reach_shadows() -> void:
+	if int(Settings.values.shadows) <= Graphics.SHADOWS_LOW or _sun.directional_shadow_max_distance == SHADOW_REACH:
+		return
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.directional_shadow_max_distance = SHADOW_REACH
+	# Near the camera the splits stay as fine as the game's own reach makes them.
+	_sun.directional_shadow_split_1 = 14.0 / SHADOW_REACH
+	_sun.directional_shadow_split_2 = 40.0 / SHADOW_REACH
+	_sun.directional_shadow_split_3 = 130.0 / SHADOW_REACH
+
+
 func _process(delta: float) -> void:
 	_clear_far_land()
+	_reach_shadows()
+	# No mist in this air (threshold_air.gd), so none is worked out; the graphics settings turn it back on as applied.
+	_env.volumetric_fog_enabled = false
 	if not held:
 		advance(delta)
 
