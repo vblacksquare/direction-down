@@ -80,19 +80,19 @@ static func lens() -> ImageTexture:
 static func streaks() -> ImageTexture:
 	if _streaks:
 		return _streaks
-	var fine := _noise(11, 1.0, 3)
+	var fine := _noise(11, 1.0, 2)
 	var wide := _noise(23, 1.0, 2)
 	var clots := _noise(31, 1.0, 3)
 	var image := Image.create_empty(ROUND, ACROSS, false, Image.FORMAT_RGB8)
 	for j in ACROSS:
 		var across := float(j) / ACROSS
-		var ring := clampf(0.5 + wide.get_noise_2d(across * 17.0, 3.1) * 0.9
-				+ wide.get_noise_2d(across * 43.0, 9.7) * 0.5, 0.0, 1.0)
+		var ring := clampf(0.5 + wide.get_noise_2d(across * 14.0, 3.1) * 0.95
+				+ wide.get_noise_2d(across * 33.0, 9.7) * 0.38, 0.0, 1.0)
 		for i in ROUND:
 			var a := float(i) / ROUND * TAU
 			# Round a cylinder, so that it has no seam; far fewer features round it than across it.
-			var streak := fine.get_noise_3d(cos(a) * 2.4, sin(a) * 2.4, across * 38.0)
-			var clot := clots.get_noise_3d(cos(a) * 4.0, sin(a) * 4.0, across * 9.0)
+			var streak := fine.get_noise_3d(cos(a) * 1.25, sin(a) * 1.25, across * 26.0)
+			var clot := clots.get_noise_3d(cos(a) * 2.6, sin(a) * 2.6, across * 9.0)
 			image.set_pixel(i, j, Color(clampf(0.5 + streak * 1.15, 0.0, 1.0), ring,
 					clampf(0.5 + clot * 1.1, 0.0, 1.0)))
 	image.generate_mipmaps()

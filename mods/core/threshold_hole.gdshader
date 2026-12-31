@@ -32,6 +32,9 @@ const float CRITICAL = 2.598076;
 // The disk, in radii of the horizon.
 const float INNER = 2.55;
 const float OUTER = 13.0;
+// The river far under the station: the middle it winds into (x, z) and how far below the decks it turns, metres.
+const vec2 DRAIN = vec2(0.0, -3000.0);
+const float DRAIN_DEPTH = 700.0;
 // Seconds after which a layer of grain has wound too tight and starts anew (the other one covers it).
 const float WIND = 26.0;
 
@@ -124,11 +127,13 @@ vec4 disk(float rad, float az, float toward, vec2 blur) {
 		grain = vec3(0.5) + ((grain - vec3(0.5)) * w1 + (other - vec3(0.5)) * w2) * keep;
 	}
 	float ring = textureGrad(streaks, vec2(0.25, across), dx, dy).g;
+	// Great slow lumps round it, so that the rings are not the grooves of a record.
+	float lump = textureGrad(streaks, vec2(u - turn * clock * 0.04 + across * 0.35, across * 0.3), dx, dy * 0.3).b;
 	float streak = smoothstep(0.18, 0.86, grain.r);
 	float clot = smoothstep(0.3, 0.85, grain.b);
 	// Calm broad rings with dark lanes between them, fine streaks over them.
 	float rings = 0.5 + 1.0 * smoothstep(0.24, 0.72, ring);
-	float lit = rings * (0.68 + 0.52 * streak) * (0.82 + 0.36 * clot);
+	float lit = rings * (0.68 + 0.52 * streak) * (0.82 + 0.36 * clot) * (0.62 + 0.76 * smoothstep(0.25, 0.75, lump));
 	// The side whose matter flies at us is brighter and paler, the other duller and redder.
 	float speed = sqrt(0.5 / max(rad - 1.0, 0.6));
 	float shift = sqrt(1.0 - speed * speed) / (1.0 - speed * toward * 0.92);
@@ -192,7 +197,7 @@ void fragment() {
 	off = (x - 1.0) / 0.09;
 	float rim = exp(-off * off) * step(1.0, x);
 	float side = 1.0 - 0.55 * across.x;
-	col += vec3(2.5, 1.75, 0.95) * ring * side * (1.0 + 0.5 * boost) + vec3(0.34, 0.16, 0.05) * rim * side;
+	col += vec3(3.4, 2.4, 1.3) * ring * side * (1.0 + 0.5 * boost) + vec3(0.34, 0.16, 0.05) * rim * side;
 
 	// The disk, where the bent ray passes its plane: nearest first.
 	if (x < REACH) {
@@ -220,44 +225,32 @@ void fragment() {
 			here.rgb *= k == 0 ? 1.0 : (k == 1 ? 0.8 : 0.6);
 			lit += open * here.a * here.rgb;
 			open *= 1.0 - here.a;
-			// The thread of what is being torn off the station, winding into the outer edge.
-			if (k == 0 && rad > 4.5) {
-				float arm = log(rad / 8.0) * 2.6 - az + clock * 0.05;
-				float near = abs(fract(arm / (2.0 * PI_F)) - 0.5) * 2.0;
-				float soft = max(fwidth(near) * 2.0, 0.09);
-				float thread = smoothstep(1.0 - soft, 1.0, near) * smoothstep(4.5, 7.5, rad)
-						* (1.0 - smoothstep(10.0, OUTER, rad));
-				lit += vec3(0.75, 0.3, 0.075) * thread * (1.0 + boost);
-			}
 		}
 		float fade = 1.0 - smoothstep(REACH * 0.8, REACH, x);
 		col = col * mix(1.0, open, fade) + lit * fade * (1.0 + 0.65 * boost);
 	}
 
-	// Under the decks there is something to be afraid of: far below, what has already been torn off glows as it streams
-	// north into the hole, and the dark goes down past it.
+	// Under the decks there is something to be afraid of: far below, what has already been torn off runs north in one
+	// great ember river that winds down and in under the hole.
 	if (dir.y < -0.01 && !plain) {
 		float deep = smoothstep(0.01, 0.2, -dir.y);
 		vec3 eye = CAMERA_POSITION_WORLD;
-		for (int layer = 0; layer < 2; layer++) {
-			float under = layer == 0 ? 420.0 : 1100.0;
-			float reach = (eye.y + under) / max(-dir.y, 0.03);
-			vec2 p = (eye.xz + dir.xz * reach) / (layer == 0 ? 900.0 : 2400.0);
-			// Drawn out northwards, and swirling about a way that leads north.
-			p.x += sin(p.y * 2.1) * 0.22;
-			float flow = clock * (layer == 0 ? 0.006 : 0.003);
-			float a = textureLod(cloud, vec3(p.x * 1.6, p.y * 0.55 + flow, 0.3 + float(layer) * 0.4), 0.0).r;
-			float b = textureLod(cloud, vec3(p.x * 4.1, p.y * 1.5 + flow * 2.6, 0.7), 0.0).r;
-			float wisp = smoothstep(0.52, 0.8, a * 0.68 + b * 0.32);
-			float glow = smoothstep(0.62, 0.86, a * 0.5 + b * 0.5);
-			float north = smoothstep(-0.9, 0.9, -dir.z);
-			vec3 stuff = mix(vec3(0.028, 0.026, 0.040), vec3(0.20, 0.062, 0.018), north) * wisp
-					+ vec3(0.55, 0.17, 0.035) * glow * north * north;
-			float seen = deep * exp(-reach / (layer == 0 ? 3200.0 : 7000.0));
-			col = mix(col, col * (1.0 - wisp * 0.45) + stuff, seen);
-		}
-		// Straight down, the depth takes it all.
-		col = mix(col, col * 0.35, smoothstep(0.55, 1.0, -dir.y));
+		float reach = (eye.y + DRAIN_DEPTH) / max(-dir.y, 0.03);
+		vec2 p = eye.xz + dir.xz * reach - DRAIN;
+		float far_off = max(length(p), 1.0);
+		float l = log(far_off / 1200.0);
+		float a = atan(p.y, p.x) + l * 2.1 - clock * 0.016;
+		vec2 round_it = vec2(cos(a), sin(a));
+		float big = textureLod(cloud, vec3(round_it * 0.66, l * 0.6 - clock * 0.004), 0.0).r;
+		float small = textureLod(cloud, vec3(round_it * 2.0, l * 1.7 - clock * 0.009 + 0.4), 0.0).r;
+		float wisp = smoothstep(0.5, 0.82, big * 0.66 + small * 0.34);
+		float near = exp(-far_off / 2200.0);
+		vec3 stuff = mix(vec3(0.022, 0.026, 0.046), vec3(0.24, 0.074, 0.017), smoothstep(0.1, 0.75, near)) * wisp;
+		stuff += vec3(0.62, 0.21, 0.04) * smoothstep(0.64, 0.86, big * 0.5 + small * 0.5) * near * near;
+		// The middle is too far down to be seen: a dull breath of heat, no edge to it.
+		stuff += vec3(0.16, 0.05, 0.012) * exp(-far_off / 500.0);
+		float seen = deep * exp(-reach / 6500.0);
+		col = mix(col, col * (0.62 - 0.3 * wisp) + stuff, seen);
 	}
 
 	// The watch relieved: the hole goes quiet, cooler and dimmer.
