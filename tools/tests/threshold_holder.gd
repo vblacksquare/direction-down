@@ -432,9 +432,10 @@ func _check_looks(view: BossView) -> void:
 	_check("... its chain is there to run out, and each stone shows its still air",
 		[chain != null, parts > Holder.STUMPS.size()], [true, true])
 	var point := _world.boss_fight.point()
-	var near: Vector3 = Holder.Fx.rest_spot(point, point + Vector3(2.0, 0.0, 3.0))
+	var near: Vector3 = Holder.Fx.rest_spot(point, point + Vector3(2.0, 0.0, 3.0), [])
 	_check("dead, it kneels clear of its point, the way to the hole",
-		[point.z - near.z >= 13.9, Holder.Fx.rest_spot(point, point + Vector3(0.0, 0.0, -30.0)).z - point.z], [true, -30.0])
+		[point.z - near.z >= 19.9, Holder.Fx.rest_spot(point, point + Vector3(0.0, 0.0, -35.0), []).z - point.z],
+		[true, -35.0])
 
 
 func _check_drop() -> void:

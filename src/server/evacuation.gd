@@ -105,6 +105,8 @@ static func defaults() -> Dictionary:
 		"time": Dials.of("evacuation_time"),
 		# ... and how many are left of them once every living player is in the zone.
 		"ready_time": Dials.of("evacuation_ready_time"),
+		# ... or with somebody holding the boss point: the choice ends the run for them, and there is time to take it back.
+		"hold_ready_time": Dials.of("evacuation_hold_ready_time"),
 		"poison_time": Dials.of("evacuation_poison_time"),
 		# Every so many seconds in the fog a player gets one more stack of this effect.
 		"poison_every": Dials.of("evacuation_poison_every"),
@@ -162,6 +164,9 @@ func step(dt: float) -> void:
 		if rules.leaves and _set_off({"kind": "none", "id": 0}):
 			print("[server] evacuation: the countdown starts by itself, %.0fs left" % rules.time)
 	_watch_holds(dt)
+	# Who holds is all that is left and nobody has asked to leave: no one is there to, so the countdown starts.
+	if stage == "open" and _only_held() and not _set_off({"kind": "none", "id": 0}):
+		world.finish_run(true)
 	if stage == "burning":
 		_burn()
 	if stage != "leaving":
@@ -208,7 +213,8 @@ func _set_off(who: Dictionary) -> bool:
 func _watch_holds(dt: float) -> void:
 	for id: int in holding.keys():
 		var held: Player = world.players.get(id)
-		if held and not held.alive:
+		# Death lets go at once (let_go); this is for what a mod does to the body with no death about it.
+		if held and (not held.alive or not held.motor.get("holding", false)):
 			_hold(held, false)
 	if stage not in ["open", "leaving"] or float(rules.hold_radius) <= 0.0 or world.run_over:
 		return
@@ -232,6 +238,22 @@ func _watch_holds(dt: float) -> void:
 			_hold(p, not holding.has(p.peer_id))
 
 
+## `p` holds no more, if it did: a death lets go of the place, also one that is undone at once.
+func let_go(p: Player) -> void:
+	if holding.has(p.peer_id):
+		_hold(p, false)
+
+
+## Whether somebody holds the boss point and nobody at all is alive beside: one who holds with the connection gone.
+func _only_held() -> bool:
+	return not holding.is_empty() and world.alive_player_count() == 0 and not world.respawns.waiting()
+
+
+## How many seconds are left of the countdown once there is nobody to wait for.
+func _ready_time() -> float:
+	return maxf(float(rules.ready_time if holding.is_empty() else rules.hold_ready_time), 0.0)
+
+
 func _hold(p: Player, takes: bool) -> void:
 	if takes:
 		holding[p.peer_id] = p.player_name
@@ -240,6 +262,9 @@ func _hold(p: Player, takes: bool) -> void:
 	else:
 		holding.erase(p.peer_id)
 	p.motor["holding"] = takes
+	# Taken in the last seconds: they are as long as they are for a place held.
+	if takes and hurried:
+		_cut()
 	print("[server] evacuation: %s %s" % [p.player_name, "holds the boss point" if takes else "lets go of it"])
 	_send(world.ready_peers.keys())
 	Hooks.emit("evacuation.hold", {"world": world, "player": {"kind": "player", "id": p.peer_id}, "holding": takes})
@@ -259,7 +284,7 @@ func _watch_crew(dt: float) -> void:
 	var s := state()
 	# Whoever is on the way back to life is somebody to wait for as well.
 	var waiting := world.respawns.waiting()
-	var all_in := not waiting and all_in_zone(s, world.players.values())
+	var all_in := not waiting and (all_in_zone(s, world.players.values()) or _only_held())
 	var left := time_left(s, world.run_time)
 	if hurried:
 		# Nobody left alive is nobody to wait for.
@@ -273,7 +298,7 @@ func _watch_crew(dt: float) -> void:
 		_settle = SETTLE if not _whole.is_empty() else 0.0
 		return
 	_settle = maxf(_settle - dt, 0.0)
-	if _settle > 0.0 or left <= maxf(float(rules.ready_time), 0.0):
+	if _settle > 0.0 or left <= _ready_time():
 		return
 	_whole = {"ends_at": ends_at, "time": rules.time, "poison_time": rules.poison_time}
 	hurried = true
@@ -289,7 +314,7 @@ func _watch_crew(dt: float) -> void:
 ## The last seconds from now on, the fog coming from where it stands.
 func _cut() -> void:
 	fog_start = fog_radius(state(), world.run_time)
-	ends_at = minf(world.run_time + maxf(float(rules.ready_time), 0.0), _whole.ends_at)
+	ends_at = minf(world.run_time + _ready_time(), _whole.ends_at)
 	rules.time = ends_at - world.run_time
 
 
@@ -342,7 +367,7 @@ func reset() -> void:
 ## What the clients know of it; the static functions below take it on both sides.
 func state() -> Dictionary:
 	return {"stage": stage, "center": center, "radius": float(rules.radius), "opens_at": opens_at, "ends_at": ends_at,
-		"leaves_at": leaves_at, "time": float(rules.time), "ready_time": float(rules.ready_time), "hurried": hurried,
+		"leaves_at": leaves_at, "time": float(rules.time), "ready_time": _ready_time(), "hurried": hurried,
 		"poison_time": float(rules.poison_time), "rush": float(rules.rush), "fog_from": fog_from, "fog_start": fog_start,
 		"burn": float(rules.burn), "saved": saved, "home": homeward.keys(), "at": str(rules.at), "end": str(rules.end),
 		"hold_at": hold_at, "hold_radius": float(rules.hold_radius), "holding": holding.keys(),

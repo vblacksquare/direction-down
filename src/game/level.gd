@@ -837,7 +837,12 @@ func _static_model(solid: PieceSolid, place: Transform3D) -> void:
 				continue
 			var middle := solid.cell_middle(i, j)
 			var p := place * Vector3(middle.x, top, middle.y)
-			var k := floori((p.z + outer_half) / HCELL) * _hsize + floori((p.x + outer_half) / HCELL)
+			var gx := floori((p.x + outer_half) / HCELL)
+			var gz := floori((p.z + outer_half) / HCELL)
+			# A generator of a mod's may stand something past the edge of its own map.
+			if gx < 0 or gz < 0 or gx >= _hsize or gz >= _hsize:
+				continue
+			var k := gz * _hsize + gx
 			var cell := j * solid.columns + i
 			if solid.in_boxes.has(cell):
 				var low: float = p.y - (top - float(solid.in_boxes[cell]))
@@ -1174,7 +1179,8 @@ static func walked(p_layout: LevelGenerator.Layout) -> Array:
 	var n := p_layout.samples()
 	var half := p_layout.outer_half()
 	var from := p_layout.spawn_rect.get_center()
-	var first := int(from.y + half) * n + int(from.x + half)
+	# Inside the map, whatever a generator of a mod's says.
+	var first := clampi(int(from.y + half), 0, n - 1) * n + clampi(int(from.x + half), 0, n - 1)
 	var mark := PackedByteArray()
 	mark.resize(n * n)
 	# There, then back again within what was got to.

@@ -268,7 +268,7 @@ static func _glide(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: V
 	var v := Vector3(body.velocity.x, 0.0, body.velocity.z)
 	v = v.move_toward(wish * speed, PlayerMotor.tuned(stats, "ground_accel") * delta)
 	var rise := body.velocity.y if g[CARRIED] else 0.0
-	if hooked and Hooks.has_handlers("move.velocity"):
+	if hooked and not state.get("holding", false) and Hooks.has_handlers("move.velocity"):
 		var changed: Vector3 = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state,
 			"delta": delta, "velocity": v, "time": state.get("time", 0.0)}).velocity
 		if changed.y > 0.5:
@@ -471,7 +471,7 @@ static func _walk(body: CharacterBody3D, space: PhysicsDirectSpaceState3D, c: Ve
 			state["coyote_time"] = 0.0
 			state["carry"] = true
 			return
-	if hooked and Hooks.has_handlers("move.velocity"):
+	if hooked and not state.get("holding", false) and Hooks.has_handlers("move.velocity"):
 		v = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
 			"velocity": v, "time": state.get("time", 0.0)}).velocity
 	var was := n

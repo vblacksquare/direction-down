@@ -18,8 +18,6 @@ const STUMPS: Array[Vector2] = [Vector2(-22.0, 13.0), Vector2(-11.0, 25.0), Vect
 	Vector2(-28.0, -6.0), Vector2(28.0, -6.0)]
 const STUMP_SIZE := Vector3(4.0, 4.6, 3.0)
 const STUMP_KEY := "holder_stump"
-## The pieces of cover the station has on the Holder's deck by itself (threshold_land_dress.gd).
-const LAND_STUMP := "th_anchor_stump"
 ## Its fight reaches this far round its point, metres: the deck, and the gate before it. The pull and the haul take
 ## nobody who is further.
 const REACH := 66.0
@@ -98,6 +96,7 @@ func _register() -> void:
 	api.on("damage.after", _on_hit)
 	api.on("player.swallowed", _swallowed)
 	api.on("boss.activate", _rise)
+	api.on("level.choose", _coming)
 	api.on("solid.draw", Fx.draw_solid.bind(api.mod.dir))
 
 
@@ -313,7 +312,7 @@ func _spawned(ctx: Dictionary) -> void:
 
 ## Where the level has no cover of its own (any planet but the Threshold, by the console or a test), it raises some.
 func _raise_stumps(world: World, home: Vector3) -> void:
-	if world.solids == null or not stumps(world).is_empty() or not land_stumps(world).is_empty():
+	if world.solids == null or not stumps(world).is_empty() or not Fx.land_stumps(world.level).is_empty():
 		return
 	for i in STUMPS.size():
 		var at := home + Vector3(STUMPS[i].x, 0.0, STUMPS[i].y)
@@ -332,23 +331,9 @@ static func stumps(world: World) -> Array:
 	return world.solids.list.values().filter(func(s: Dictionary) -> bool: return (s.data as Dictionary).has(STUMP_KEY))
 
 
-## The stumps the station has on its deck, as boxes [centre, size, yaw].
-static func land_stumps(world: World) -> Array:
-	var layout := world.level.layout
-	var out: Array = []
-	for piece: Dictionary in layout.placements:
-		if not str(piece.id).begins_with(LAND_STUMP):
-			continue
-		for b: Array in layout.boxes:
-			if absf(float(b[0]) - piece.center.x) < 0.5 and absf(float(b[2]) - piece.center.z) < 0.5:
-				out.append([Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), 0.0])
-				break
-	return out
-
-
 ## The boxes that shelter from the pull.
 static func lee_boxes(world: World) -> Array:
-	return land_stumps(world) + stumps(world).map(
+	return Fx.land_stumps(world.level) + stumps(world).map(
 		func(s: Dictionary) -> Array: return [s.center, s.size, float(s.yaw)])
 
 
@@ -367,6 +352,15 @@ func _rise(ctx: Dictionary) -> void:
 	for s: Dictionary in world.solids.list.values():
 		if (s.data as Dictionary).has("sleeper") and str(s.data.sleeper) == ID:
 			world.solids.remove(s.id)
+
+
+## It stands on the station from the moment the level is there, before anybody has joined: the first to join is told of it
+## with the rest of the level.
+func _coming(ctx: Dictionary) -> void:
+	var world: Variant = ctx.get("world")
+	# Only a server that has nobody yet: later levels are cleared and built after this, and every tick keeps it up.
+	if world is World and (world as World).is_server and (world as World).players.is_empty():
+		_keep_sleeper.call_deferred(world)
 
 
 ## While nobody has woken it, it stands on the Threshold: a solid says so to the clients, who draw it (BossView).
@@ -469,6 +463,8 @@ func _let_go(world: World, slot: int) -> void:
 	var memory := e.memories[slot]
 	_raise_stumps(world, memory.get("holder_home", e.pos[slot]))
 	memory.holder_pull = {"gone": 0.0, "hp": e.hp[slot], "step": 0, "blocks": 0}
+	# A fall off the edge takes a moment: the last of them arrive after the pull has stopped.
+	memory.holder_over = world.run_time + PULL_SECONDS + 4.0
 	_pull_step(world, slot, 0)
 
 
@@ -539,13 +535,11 @@ func _on_death(ctx: Dictionary) -> void:
 	if world.solids != null:
 		# What is left of it, for who comes later: a mark in the solids, under the deck.
 		var at: Vector3 = ctx.position
-		# Where it comes to kneel: not inside one of the stones.
-		var rest := Fx.rest_spot(world.boss_fight.point(), at)
-		var by: Array = [Vector3.ZERO, Vector3(7.0, 0.0, 0.0), Vector3(-7.0, 0.0, 0.0), Vector3(13.0, 0.0, 0.0),
-			Vector3(-13.0, 0.0, 0.0)]
-		var stays := clear_of(lee_boxes(world), by.map(func(off: Vector3) -> Vector3: return rest + off), 6.5)
+		var size := world.enemies.scale_of(ctx.enemy)
+		var stays := Fx.rest_spot(world.boss_fight.point(), at, Fx.land_stumps(world.level),
+			size / Content.enemies[ID].size_scale())
 		world.solids.add({"center": at + Vector3(0.0, -30.0, 0.0), "size": Vector3(0.2, 0.2, 0.2), "yaw": 0.0,
-			"walkable": false, "data": {REMNANT_KEY: true, "stays": stays}})
+			"walkable": false, "data": {REMNANT_KEY: true, "stays": stays, "size": size}})
 
 
 # --- The darkness -------------------------------------------------------------
@@ -726,7 +720,8 @@ func _swallowed(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var e := world.enemies
 	for slot in e.size:
-		if e.alive[slot] != 1 or e.defs[e.etype[slot]].id != ID or not e.memories[slot].has("holder_pull"):
+		if e.alive[slot] != 1 or e.defs[e.etype[slot]].id != ID \
+				or world.run_time > float(e.memories[slot].get("holder_over", -1.0)):
 			continue
 		var home: Vector3 = e.memories[slot].get("holder_home", e.pos[slot])
 		var fell: Vector3 = ctx.position

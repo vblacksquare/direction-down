@@ -27,18 +27,26 @@ and the blocks have it written in).
 again for whoever is high in the air. With both hands free it strikes harder, and blocks of the station fly past low
 along marked lanes (18). Answers:
 
-- **The lee of a stone**: the pull does not reach behind cover. It raises six stumps as the fight begins.
+- **The lee of a stone**: the pull does not reach behind cover: the station's stumps (elsewhere it raises six itself).
 - **Run against it**, or dash.
 - **Make it catch the chain**: 4% of its health in those seconds. It drops to a knee, open for 3 s.
 - Otherwise it hauls the chain home itself at the end: a heavy ring out 36 m (24), to be jumped.
+
+Doing nothing costs at most one fall: a fifth of the health. Who stands within 31 m of the edge goes over, 5 to 12 s
+after it lets go, and is set back inboard of it, out of the pull's reach of the edge. Farther in, one is only dragged.
+The pull and the haul take nobody more than 66 m from its point.
 
 ## The body
 
 A stone colossus (13 m, size 1.5), the free hand huge, a cowl, and a black sphere ringed in amber for a face with five
 stones circling it. The chain runs from the left fist over the deck and the edge into the sky towards the hole.
 
-Before the fight it stands over its point, its back to the party, looking at the hole; it turns its head first. It dies
-on its knees facing the hole, tries to close its hand, and stays there as stone.
+Before the fight it stands over its point, its back to the party, looking at the hole; it turns its head first. Dying,
+it is taken off its feet by its chain, over the heads of whoever stands there, and set on its knees 20 m north of its
+point, facing the hole: it tries to close its hand, and stays there as stone, clear of the place one takes over.
+
+Made bigger (a mutation, a mod), its blows grow with it (reap, palm, lash, the ring, its arrival), drawn as they hit,
+and it kneels as much farther; the darkness, the pull, the blocks, the haul and the stones stay as they are.
 
 It never goes far from its point (14 m): the chain holds it.
 

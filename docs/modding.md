@@ -1549,11 +1549,12 @@ func _pop(world: World, death: Dictionary) -> bool:
 
 For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
 
-**A body that stays** (since API 1.35). `world.lay_body(def_id, clip, at, yaw, since = 0.0)`, on a client, lays the model
-of an enemy type where you say as a body of no enemy: it plays `clip` once and holds its end, neither burns nor is pushed
-out by the other dead, and goes with the level. Move it by the `at` and `yaw` of what it returns; `world.body_lies(body)`
-says whether it is still there. Null means the model is not loaded yet: ask again on a later frame. The Holder kneels as
-stone this way (its `death_view` returns true).
+**A body that stays** (since API 1.35). `world.lay_body(def_id, clip, at, yaw, since = 0.0, size = 0.0)`, on a client,
+lays the model of an enemy type where you say as a body of no enemy: it plays `clip` once and holds its end, neither
+burns nor is pushed out by the other dead, and goes with the level. `size` is times its model, 0 for the definition's own:
+a death view passes its `death.scale`, so that a boss that died bigger lies bigger. Move it by the `at` and `yaw` of what
+it returns; `world.body_lies(body)` says whether it is still there. Null means the model is not loaded yet: ask again on
+a later frame. The Holder kneels as stone this way (its `death_view` returns true).
 
 ### Who lives where
 
@@ -4215,7 +4216,8 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 | `at` | `"boss"` | Since API 1.35. Where the zone opens: at the boss point, or `"landing"`, where the party came down. With `landing` the void fog starts some 70 m beyond the boss point, so that it follows whoever runs from there |
 | `leaves` | `false` | Since API 1.35. `true`: the countdown starts by itself as the zone opens (`evacuation.leave` is told with `player` `{"kind": "none"}`, and may refuse it: the zone then waits for a player) |
 | `end` | `"fire"` | Since API 1.35. What becomes of those who stay behind: `"fire"`, the ship burns the sector, or `"swallowed"`, there is no sight, no gun and no fire: the ship only comes for the party, and whoever is neither aboard nor holding at the end dies. No fog closes in either: the ground past the front goes black, cracks and lifts off towards where the planet's sun stands, and the sky stays clear |
-| `hold_radius` | 0 | Since API 1.35. Above 0: within this many metres of the boss point a living player may take the boss's place by holding "interact" for a second and a half, and let go of it the same way. Who holds it cannot walk or fight, nothing hurts them (fog and void included), they count as much as those aboard, and everybody is told who it is. The run is won if anybody left or anybody stayed |
+| `hold_radius` | 0 | Since API 1.35. Above 0: within this many metres of the boss point a living player may take the boss's place by holding "interact" for a second and a half, and let go of it the same way. Who holds it cannot walk or fight, and `move.before` and `move.velocity` are not run for them; nothing hurts them (the fog, and the void too: who took the place in the air over it is set down at the boss point and pays nothing); they count as much as those aboard, and everybody is told who it is. A death lets go of the place (a command's, a mod's, also one undone at once). Who loses the connection holds it still: while somebody holds, the run is not lost by nobody being alive, the countdown runs on (and is cut short, with nobody to wait for). The run is won if anybody left or anybody stayed |
+| `hold_ready_time` | 10 | Since API 1.35. `ready_time` while somebody holds the boss point: the choice ends the run for them, and there is time to take it back |
 | `title` | `""` | Since API 1.35. With `end` `"swallowed"`, a translation key: what the HUD calls the countdown (the game's: "The Threshold is falling") |
 
 The chapter's own boss (`threshold_holder`) has `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0`:
@@ -4519,6 +4521,7 @@ console's stay. A value outside the limits is kept within them.
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
 | `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
 | `evacuation_ready_time` | 3 | 0-3600 | ... how many are left once every living player is in the zone; as many as `evacuation_time` or more: never cut short (since API 1.20) |
+| `evacuation_hold_ready_time` | 10 | 0-3600 | ... the same with somebody holding the boss point (rule `hold_radius`; since API 1.35) |
 | `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |

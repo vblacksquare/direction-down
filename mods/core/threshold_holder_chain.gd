@@ -31,6 +31,7 @@ var _speed := 200.0
 ## Seconds since it began to get up, or -1.
 var _waking := -1.0
 var _woke_at := Vector3.ZERO
+var _fallen: Array = []
 var _links: MultiMeshInstance3D
 var _path := PackedVector3Array()
 var _ran := PackedFloat32Array()
@@ -77,6 +78,12 @@ func take(seconds: float = 0.5) -> void:
 	_speed = maxf(_gone, 1.0) / maxf(seconds, 0.05)
 
 
+## Dead, the chain is still on its hand while it is taken to where it kneels: its feet, yaw and size (times its
+## model), told every frame.
+func fallen(at: Vector3, yaw: float, size: float) -> void:
+	_fallen = [at, yaw, size]
+
+
 ## It has begun to get up from where it stood at `at`.
 func wake(at: Vector3) -> void:
 	_woke_at = at
@@ -109,6 +116,8 @@ func _holder(delta: float) -> Array:
 			_waking = -1.0
 			# (Its drawn size holds the size of its definition already.)
 			return [drawn.position, drawn.yaw, def.height / MODEL_TOP * float(drawn.size)]
+	if not _fallen.is_empty():
+		return [_fallen[0], _fallen[1], def.height / MODEL_TOP * float(_fallen[2])]
 	if _waking >= 0.0:
 		_waking += delta
 		# The way the "wake" clip turns it and brings it back onto its point.
