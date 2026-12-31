@@ -91,6 +91,21 @@ class Thing:
         self.paint(faces, color)
         return faces
 
+    def rock(self, at, size, color, glow=0.0, rough=0.34, detail=1):
+        """A broken lump: an icosphere drawn out unevenly and pushed about, turned any way."""
+        rng = self.rng
+        made = bmesh.ops.create_icosphere(self.bm, subdivisions=detail, radius=0.5)
+        stretch = Vector((rng.uniform(0.75, 1.5), rng.uniform(0.6, 1.0), rng.uniform(0.35, 0.95)))
+        turn = Matrix.Rotation(rng.uniform(0, math.tau), 3, "Z") @ Matrix.Rotation(rng.uniform(0, math.tau), 3, "X") \
+            @ Matrix.Rotation(rng.uniform(0, math.tau), 3, "Y")
+        faces = set()
+        for v in made["verts"]:
+            faces.update(v.link_faces)
+        for v in made["verts"]:
+            k = 1.0 + rng.uniform(-rough, rough)
+            v.co = Vector(at) + turn @ Vector((v.co.x * stretch.x, v.co.y * stretch.y, v.co.z * stretch.z)) * size * k
+        self.paint(list(faces), color, glow, 0.12)
+
     def finish(self):
         mesh = bpy.data.meshes.new(self.name)
         bmesh.ops.triangulate(self.bm, faces=self.bm.faces[:])
@@ -270,6 +285,52 @@ def hull():
 
 # --- The world being swallowed ----------------------------------------------
 
+def pulled_off(t):
+    """What has been torn off the world and is on its way out, from its wound along +X: a few great lumps and slabs of
+    its crust, more of the small, and dust, ever finer the further it has gone."""
+    rng = t.rng
+
+    def place(away, spread):
+        narrow = spread * (1.0 - away * 0.65)
+        return Vector((0.75 + away * 3.0, rng.gauss(0, narrow), rng.gauss(0, narrow)))
+
+    def tint(k):
+        return (ROCK, ROCK_PALE, ROCK, (0.2, 0.18, 0.165))[k % 4]
+
+    # The great ones, near the wound: lumps, and slabs of crust with the heat still under them.
+    for k in range(3):
+        t.rock(place(0.04 + 0.13 * k, 0.26), rng.uniform(0.17, 0.25) * (1.0 - 0.18 * k), tint(k), rough=0.4, detail=2)
+    for k in range(3):
+        at = place(0.1 + 0.15 * k, 0.34)
+        turn = Matrix.Rotation(rng.uniform(0, math.tau), 3, "Z") @ Matrix.Rotation(rng.uniform(0.4, 2.6), 3, "X")
+        r = rng.uniform(0.07, 0.11)
+        t.prism(at, 5 + k % 3, -r * 0.24, r * 0.2, r, r * 0.74, ROCK_PALE, turn, jag=r * 0.24)
+        t.prism(at + turn @ Vector((0, 0, -r * 0.3)), 5 + k % 3, -r * 0.1, r * 0.06, r * 0.7, r * 0.86, HEART, turn,
+                jag=r * 0.1)
+    # Lumps and splinters.
+    for k in range(46):
+        away = rng.uniform(0.0, 1.0) ** 1.3
+        size = (0.022 + rng.uniform(0.0, 1.0) ** 2.5 * 0.075) * (1.0 - away * 0.6)
+        at = place(away, 0.34)
+        glow = 0.4 if rng.random() < 0.12 else 0.0
+        if k % 5 == 0:
+            reach = Vector((rng.uniform(0.5, 2.0), rng.gauss(0, 0.7), rng.gauss(0, 0.7))).normalized() * size * 1.1
+            t.beam(at - reach, at + reach, size * 0.62, tint(k), taper=0.32, glow=glow)
+        else:
+            t.rock(at, size * 1.25, tint(k), glow, rough=0.42)
+    # Dust and grit, thick at the wound and strung out thin.
+    for k in range(260):
+        away = rng.uniform(0.0, 1.0) ** 1.6
+        size = rng.uniform(0.006, 0.019) * (1.0 - away * 0.55)
+        at = place(away, 0.4)
+        corners = [t.bm.verts.new(at + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1))) * size)
+                   for _ in range(4)]
+        faces = [t.bm.faces.new([corners[a], corners[b], corners[c]])
+                 for a, b, c in ((0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2))]
+        bmesh.ops.recalc_face_normals(t.bm, faces=faces)
+        t.paint(faces, tint(k), 0.55 if rng.random() < 0.06 else 0.0)
+
+
 def world():
     """A small world half eaten: one side still a ball of rock, the other torn open down to a heart that glows. The
     torn side faces +X. Radius 1; the game scales it."""
@@ -310,15 +371,7 @@ def world():
             # A few seams of heat run round from the wound.
             glow = 0.55 if (crack < 0.018 and c.x > -0.15) else 0.0
             t.paint([face], tint, glow, 0.07)
-    # What has been pulled off it, on its way out.
-    rng = t.rng
-    for k in range(120):
-        away = rng.uniform(0.0, 1.0) ** 1.4
-        at = Vector((0.7 + away * 3.0, rng.gauss(0, 0.3) * (1.0 - away * 0.7), rng.gauss(0, 0.3) * (1.0 - away * 0.7)))
-        size = rng.uniform(0.012, 0.1) * (1.0 - away * 0.75)
-        t.box(at, (size * rng.uniform(1.2, 3.4), size, size * rng.uniform(0.5, 1.0)), ROCK if k % 3 else ROCK_PALE,
-              Matrix.Rotation(rng.uniform(-0.25, 0.25), 3, "Y") @ Matrix.Rotation(rng.uniform(-0.3, 0.3), 3, "Z"),
-              jag=size * 0.3, taper=0.6, glow=0.45 if rng.random() < 0.14 else 0.0)
+    pulled_off(t)
     return t.finish()
 
 

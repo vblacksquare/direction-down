@@ -166,7 +166,7 @@ func apply(p_state: Dictionary) -> void:
 			if gun:  # without one the bar says what falls, and a toast would only say it twice
 				_toast("HUD_EVACUATION_FOG", FOG_COLOR)
 			Sfx.play("evacuation_alarm")
-			Music.set_boss(true)
+			Music.set_boss(true, _track())
 		"burning":
 			_toast("HUD_EVACUATION_BURN" if gun else "HUD_COLLAPSE_END", Palette.DANGER)
 			if before == "leaving" and not state.saved.is_empty():
@@ -180,11 +180,28 @@ func apply(p_state: Dictionary) -> void:
 func gunless() -> bool:
 	if state.stage != "none":
 		return str(state.get("end", "fire")) == "swallowed"
-	var here := str(world.boss_view.state.def_id)
-	var bosses: Array = [here] if here != "" else BossFight.bosses(PlanetDef.current.id if PlanetDef.current else "")
+	var bosses := _bosses()
 	return not bosses.is_empty() and bosses.all(func(id: String) -> bool:
 		var def: EnemyDef = Content.enemies.get(id)
 		return def != null and str(def.boss.get("evacuation", {}).get("end", "fire")) == "swallowed")
+
+
+## The boss of this planet's fight, or all that may stand here while nobody has woken one.
+func _bosses() -> Array:
+	var here := str(world.boss_view.state.def_id)
+	return [here] if here != "" else BossFight.bosses(PlanetDef.current.id if PlanetDef.current else "")
+
+
+## What plays through the countdown: the fight's own track goes on where the fight itself made the way off (without a
+## gun), the common one elsewhere.
+func _track() -> String:
+	if gunless():
+		for id: String in _bosses():
+			var def: EnemyDef = Content.enemies.get(id)
+			var own := str(def.boss.get("music", "")) if def else ""
+			if own != "":
+				return own
+	return Music.BOSS
 
 
 ## The translation key of what the HUD calls a way off without a gun (rule "title").

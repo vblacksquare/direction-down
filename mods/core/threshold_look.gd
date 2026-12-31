@@ -8,6 +8,8 @@ const Decor := preload("threshold_land_decor.gd")
 
 ## The models' materials that are drawn with the stone's shader, and whether each is metal.
 const WEATHERED := {"th_stone": 0.0, "th_pale": 0.0, "th_dark": 0.0, "th_metal": 1.0, "th_rust": 1.0, "th_line": 0.6}
+## The material of the chains that run to the hole.
+const FAR := "th_far"
 ## The line of light on the decks' edges: what the hole sends up past them.
 const RIM_LIGHT := Color(1.0, 0.6, 0.32)
 
@@ -49,6 +51,12 @@ class _Look:
 		_light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_light.albedo_color = RIM_LIGHT * 0.85
 
+	func _far(albedo: Color) -> ShaderMaterial:
+		var m := ShaderMaterial.new()
+		m.shader = load(dir.path_join("threshold_tether.gdshader"))
+		m.set_shader_parameter("albedo", albedo)
+		return m
+
 	func _stone(albedo: Color, metal: float) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = load(dir.path_join("threshold_stone.gdshader"))
@@ -64,8 +72,9 @@ class _Look:
 				continue
 			for i in mi.mesh.get_surface_count():
 				var was := mi.get_active_material(i) as BaseMaterial3D
-				if was == null or not WEATHERED.has(was.resource_name):
+				if was == null or not (WEATHERED.has(was.resource_name) or was.resource_name == FAR):
 					continue
 				if not _made.has(was.resource_name):
-					_made[was.resource_name] = _stone(was.albedo_color, WEATHERED[was.resource_name])
+					_made[was.resource_name] = _far(was.albedo_color) if was.resource_name == FAR else \
+						_stone(was.albedo_color, WEATHERED[was.resource_name])
 				mi.set_surface_override_material(i, _made[was.resource_name])

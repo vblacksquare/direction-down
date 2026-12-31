@@ -322,6 +322,7 @@ static func _drawer(def: LifeDef, mesh: Mesh, count: int) -> MultiMeshInstance3D
 		material.set_shader_parameter("glow", def.glow)
 		material.set_shader_parameter("speed", def.speed)
 		material.set_shader_parameter("rise", def.rise)
+		material.set_shader_parameter("way", def.way)
 		material.set_shader_parameter("box", Vector3(DRIFT_BOX.x, maxf(def.height.y, 1.0), DRIFT_BOX.z))
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
