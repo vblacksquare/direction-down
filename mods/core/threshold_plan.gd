@@ -25,7 +25,7 @@ const RULES := {"map_blocks": MAP_BLOCKS, "ring_blocks": RING_BLOCKS, "relief": 
 	"river": false, "crater_min": 0, "crater_max": 0}
 
 
-static func generate(run_seed: int, _pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout:
+static func generate(run_seed: int, pieces: Array[LevelPieceDef], rules: Dictionary) -> LevelGenerator.Layout:
 	var plan := Plan.new()
 	plan.layout = LevelGenerator.blank(int(rules.map_blocks), int(rules.ring_blocks))
 	plan.layout.abyss = ABYSS
@@ -34,7 +34,12 @@ static func generate(run_seed: int, _pieces: Array[LevelPieceDef], rules: Dictio
 	plan.mirror = 1.0 if plan.rng.randf() < 0.5 else -1.0
 	plan.draw()
 	plan.places()
-	Dress.dress(plan)
+	# Nothing grows on a station, whatever the air of it says.
+	var bare := PackedByteArray()
+	bare.resize(plan.layout.terrain.size())
+	bare.fill(1)
+	plan.layout.set_meta(LevelGenerator.BARE, bare)
+	Dress.dress(plan, pieces)
 	return plan.layout
 
 
@@ -76,7 +81,7 @@ class Plan:
 		oct("causeway", 0.0, 120.0, 9.0 + rng.randf_range(0.0, 2.0), 16.0, 2.0, 0.0)
 		oct("fork", 0.0, 94.0, 23.0, 21.0, 10.0, 0.0)
 		oct("yard", 0.0, -68.0, 32.0, 14.0, 6.0, 0.0)
-		oct("gatehouse", 0.0, -84.0, 12.0, 7.0, 2.0, 0.0)
+		oct("gatehouse", 0.0, -84.0, 16.0, 8.0, 2.0, 0.0)
 		disc("anchor", Site.ANCHOR.x, Site.ANCHOR.y, Site.ANCHOR_RADIUS, 0.0)
 		# The ways are laid after the decks they lead between: a stair goes by how far it is from each.
 		ring()

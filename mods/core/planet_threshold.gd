@@ -7,6 +7,7 @@ const Site := preload("threshold_site.gd")
 const Hole := preload("threshold_hole.gd")
 const Holder := preload("threshold_holder.gd")
 const Plan := preload("threshold_plan.gd")
+const Look := preload("threshold_look.gd")
 
 const ID := Site.ID
 const DIR := "level/threshold"
@@ -21,6 +22,7 @@ static func register(api: ModApi) -> void:
 		"merge_pieces": true, "generator": Plan.generate, "generator_threaded": true, "fauna": FAUNA,
 		"weather": {"clear": 1.0}, "weather_change": 0.0, "boss": Site.BOSS})
 	_caches(api)
+	Look.register(api)
 	Hole.register(api)
 	Holder.register(api)
 
