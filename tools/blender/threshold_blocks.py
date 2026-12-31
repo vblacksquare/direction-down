@@ -190,8 +190,11 @@ def parapet(broken):
                 tall = 1.15 if not broken else (1.0 if k == 0 else 0.6)
                 kit.stone(m, rng, x - 1.15, x + 1.15, 0.0, tall - 0.3, -0.34, 0.34, "th_stone", bevel=0.1, chips=2)
                 if not broken or k == 0:
-                    kit.stone(m, rng, x - 1.25, x + 1.25, tall - 0.3, tall, -0.45, 0.45, "th_pale", bevel=0.09,
-                              chips=1)
+                    # A coping of two stones, neither as pale nor as level as the other: a single slab reads as a bench.
+                    cut = x + rng.uniform(-0.5, 0.5)
+                    for x0, x1 in ((x - 1.25, cut - 0.05), (cut + 0.05, x + 1.25)):
+                        kit.stone(m, rng, x0, x1, tall - 0.3, tall - rng.uniform(0.0, 0.09), -0.45, 0.45,
+                                  "th_pale", bevel=0.11, chips=3, tint=rng.uniform(0.68, 0.86))
         if broken:
             kit.rubble(p.decor, rng, 0.2, 0.3, 5, 1.6, 0.7, "th_stone")
     return piece(build)
@@ -696,9 +699,9 @@ def landing_ring(p, rng):
     for k in range(4):
         a = TAU * k / 4 + math.pi / 4
         c, s = math.cos(a), math.sin(a)
-        quad = [m.vert((r * c - w * s, 0.055, r * s + w * c)) for r, w in ((5.0, -0.7), (7.6, -0.12), (7.6, 0.12),
-                                                                              (5.0, 0.7))]
-        m.quad(quad[0], quad[1], quad[2], quad[3], "th_line", 1.0, (0.0, -10.0, 0.0))
+        quad = [m.vert((r * c - w * s, 0.055, r * s + w * c)) for r, w in ((5.0, -0.32), (7.6, -0.07), (7.6, 0.07),
+                                                                              (5.0, 0.32))]
+        m.quad(quad[0], quad[1], quad[2], quad[3], "th_pale", 0.85, (0.0, -10.0, 0.0))
 
 
 def pier_mast(p, rng):

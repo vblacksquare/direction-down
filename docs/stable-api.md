@@ -126,7 +126,7 @@ What `api.after` returns.
 | `func set_weather(id: String) -> bool` | Server, since API 1.21: brings a weather over the level and keeps it; "" gives the level its own back |
 | `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func item_open(id: String) -> bool` | Server: whether a card may be given: not locked, or somebody in the match has earned it |
-| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home; since API 1.35 also where the zone is (`at`), how it ends (`end`), the boss point and who holds it (`hold_at`, `hold_radius`, `holding`) |
+| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home; since API 1.35 also where the zone is (`at`), how it ends (`end`), the boss point and who holds it (`hold_at`, `hold_radius`, `holding`, `holders`) |
 | `func capture_input(id: String, what: Dictionary) -> void` | Client: takes the input from the game under an id: `{"move", "look", "actions", "cursor"}` |
 | `func release_input(id: String) -> void` | Client: gives it back |
 | `func set_pause(source: String, on: bool, reason_key: String = "") -> bool` | Server: a source holds the match still, or lets it go |
@@ -321,6 +321,8 @@ Client: visual effects by id, see `api.vfx`.
 | `func height_at(x: float, z: float) -> float` | The top of the ground and of what stands on it |
 | `func ground_along(from: Vector3, x: float, z: float) -> float` | Since 1.25: the ground at (x, z) for a line that runs over it from a place: what is too high to step on does not count |
 | `func is_water(x: float, z: float, margin: float = 0.0) -> bool` |  |
+| `func is_void(x: float, z: float) -> bool` | Since 1.35: over a void (`layout.abyss`): no ground there |
+| `func firm_near(p: Vector3, margin: float = 1.5) -> Vector3` | Since 1.35: `p`, or over a void the nearest ground that far in from its edge |
 | `func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3` | A dry free spot; `room` (since 1.19): with as many metres of fairly level open ground round it |
 | `func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3` | ... or, for a share of the calls, up on something |
 | `func high_points() -> Array[Vector3]` | Tops that can be reached by jumping |

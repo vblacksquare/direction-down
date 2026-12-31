@@ -4220,7 +4220,7 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 
 The chapter's own boss (`threshold_holder`) has `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0`:
 the station falls, the dock is a long way back, and somebody may stay. `World.evacuation_state()` says `at`, `end`,
-`hold_at`, `hold_radius`, `holding` (peer ids) and `span` (the whole countdown in seconds) as well. Who holds is in
+`hold_at`, `hold_radius`, `holding` (peer ids), `holders` (their names, also of one who has left the game) and `span` (the whole countdown in seconds) as well. Who holds is in
 their movement state too (`motor.holding`). The hook `evacuation.hold` (`world, player, holding`) says when a place is
 taken or let go, and the client hook `evacuation.view` (`world, state, time_left, share`), every frame of an evacuation,
 how far the way off has gone: `share` grows to 0.8 with the countdown and to 1 as the ship leaves. Draw what falls
@@ -4656,6 +4656,22 @@ darkens (to -1) the ground there on top of what its form gives it: furrows, a be
 about the level later goes into `layout.notes`: the third sowing of the Barren Fields
 (`mods/core/planet_barren_fields.gd`) finds its fields that way.
 
+**A void** (since API 1.35). A level may hang over nothing: a station, islands in the air, a chasm with no floor. Set
+`layout.abyss` to a height, in metres: ground lower than it is no ground at all. Nothing is drawn or collides there, no
+far land or border fog is laid round the level, and `layout.is_void(x, z)` (also `world.level.is_void`) asks. Fill the
+terrain of the empty places well below the line (the base game's station, `mods/core/threshold_plan.gd`, uses the line
+less `LevelGenerator.VOID_DROP`), so that no triangle of the ground reaches into them. The edges are walls of nothing:
+
+- A player who drops under the line is put back where they last had firm ground under their feet and pays a fifth of
+  their full health, which never kills (the hook `player.swallowed` may change the place and the share).
+- An ordinary enemy that drops dies and counts as killed; a boss is put back on the ground.
+- Nobody on foot walks over the edge by itself; whoever is thrown, shoved or leaping goes over. Flyers keep their height
+  over the void.
+- Items land on the nearest ground; chests, structures, camps and enemies are never put over the void or on its very
+  edge (`layout.is_firm(x, z, margin)` asks, `world.level.firm_near(p, margin)` finds the nearest ground).
+
+A level without `abyss` (`-INF`, the usual) is as it always was.
+
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
 run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.
@@ -4812,7 +4828,26 @@ The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`
 Since API 1.35 the same hook shows what is in the glass at the end of the way home: `window` is a shader of your own for
 the surface `ship_window` (it is given the float `dying`, 0 to 1 as the ending goes on, and `glass_color`),
 `window_params` are values for its other uniforms, and the light the window throws on those in the hall goes from
-`ending_light` at `ending_light_from` to `ending_light_to`. Ask `PlanetDef.current` to do it for your planet only.
+`ending_light` at `ending_light_from` to `ending_light_to`. Ask `PlanetDef.current` and an empty `ctx.to` to do it for
+your planet only.
+
+The flight to your planet (since API 1.35) is told apart by `ctx.to`, its id (`ctx.from` is the planet that burns). Put
+something ahead in the glass with a shader of your own that includes `res://src/client/ship_window.gdshaderinc`: it has
+the ship's stars (`ship_sky(dir)`) and the burning planet with the panes over whatever you give as the far sky
+(`ship_glass(dir, behind, aslant)`, `aslant` 0 to 1 how aslant the pane is seen); `ship_window.gdshader` is the three
+lines to copy. `window_approach` changes uniforms of your window as the ship comes near (uniform name -> [at the start,
+once there]; about two thirds of the way are gone after `approach_time` seconds), and `ahead_color`, `ahead_energy` and
+`ahead_dir` are a second light through the glass that comes up late in the flight.
+
+```gdscript
+api.on("flight.look", func(ctx):
+	if ctx.to != "my_planet":
+		return
+	ctx.look.window = "res://mods/my_mod/ahead.gdshader"
+	ctx.look.window_approach = {"moon_radius": [0.02, 0.3]}
+	ctx.look.ahead_color = Color(0.4, 0.8, 1.0)
+	ctx.look.ahead_energy = 4.0)
+```
 
 ### Options on the lobby's card
 
@@ -5402,8 +5437,8 @@ mods.
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
-| `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26) |
-| `ending.hold` | `level` and mutable `at` (the middle of the row on the floor), `toward` (the way they face), `edge` (metres from them to the drop), `settle` (func(quiet), 0 as it starts, 1 once all is quiet, below 0 once the picture is gone): the picture of those who stayed to hold is set up (`EndingHold`; since API 1.35) |
+| `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26). `from`, `to` (since API 1.35): the planet that burns and the one flown to, `to` "" on the way home |
+| `ending.hold` | `level` and mutable `at` (the middle of the row on the floor), `toward` (the way they face; what they hold runs that way, and up as far as it points up), `edge` (metres from them to the drop), `settle` (func(quiet), 0 as it starts, 1 once all is quiet, below 0 once the picture is gone): the picture of those who stayed to hold is set up (`EndingHold`; since API 1.35) |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -5842,7 +5877,7 @@ it is, `screen.finish()` ends it.
 
 Since API 1.35 the picture of those who stayed behind (`EndingHold`: a row of heroes with chains in their hands, turning
 to stone) is placed by the client hook `ending.hold`: `level`, and, mutable, `at` (the middle of the row, on the floor),
-`toward` (the way they face), `edge` (metres from them to the drop) and `settle`, a `func(quiet: float)` called every
+`toward` (the way they face; the chains run that way, and up as far as it points up), `edge` (metres from them to the drop) and `settle`, a `func(quiet: float)` called every
 frame with 0 as the picture starts, 1 once all is quiet and a value below 0 once the picture is gone.
 
 The game's endings are changed and removed like other content:
