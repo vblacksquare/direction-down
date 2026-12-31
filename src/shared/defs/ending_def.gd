@@ -6,14 +6,15 @@ extends RefCounted
 ##
 ## "Facts" of the run, what conditions are about and what {..} in a line may name:
 ## {won, journey, teams, mode, planet (the one the run ended on, "" the first), burned (planet ids in the order burned),
-##  planets (how many), lost (names of those who did not come back), players (the size of the party), time (seconds)}.
+##  planets (how many), lost (names of those who did not come back), held (names of those who stayed to hold the boss
+##  point, Evacuation; they are not among the lost), players (the size of the party), time (seconds)}.
 
 ## A picture: aboard the ship with the planet going dark (EndingShip), over the fallen with the camera rising
-## (EndingWorld), or none but what `build` draws.
-const PICTURES := ["ship", "world", ""]
+## (EndingWorld), where somebody stayed to hold (EndingHold), or none but what `build` draws.
+const PICTURES := ["ship", "world", "hold", ""]
 ## The keys of a condition, see holds().
 const CONDITIONS := ["journey", "teams", "mode", "planet", "burned", "planets_min", "planets_max", "lost_min",
-	"lost_max", "players_min", "players_max", "time_min", "time_max"]
+	"lost_max", "held_min", "held_max", "players_min", "players_max", "time_min", "time_max"]
 
 var id := ""
 ## Whether it is for a run that was won or one that was lost.
@@ -55,8 +56,8 @@ static func holds(condition: Variant, facts: Dictionary) -> bool:
 		var bound := key.ends_with("_min") or key.ends_with("_max")
 		var fact := key.left(-4) if bound else key
 		var got: Variant = facts.get(fact)
-		if fact == "lost":
-			got = (facts.get("lost", []) as Array).size()
+		if fact in ["lost", "held"]:
+			got = (facts.get(fact, []) as Array).size()
 		if key.ends_with("_min"):
 			if float(got if got != null else 0.0) < float(wanted):
 				return false
@@ -96,9 +97,10 @@ func said(facts: Dictionary) -> Array:
 	return out
 
 
-## The text of a line with what it names of the run filled in: {names}, {planets}, {minutes}.
+## The text of a line with what it names of the run filled in: {names} (of the lost), {held}, {planets}, {minutes}.
 static func worded(text: String, facts: Dictionary) -> String:
 	return text.format({"names": ", ".join(PackedStringArray(facts.get("lost", []))),
+		"held": ", ".join(PackedStringArray(facts.get("held", []))),
 		"planets": int(facts.get("planets", 0)), "minutes": roundi(float(facts.get("time", 0.0)) / 60.0)})
 
 

@@ -126,7 +126,7 @@ What `api.after` returns.
 | `func set_weather(id: String) -> bool` | Server, since API 1.21: brings a weather over the level and keeps it; "" gives the level its own back |
 | `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func item_open(id: String) -> bool` | Server: whether a card may be given: not locked, or somebody in the match has earned it |
-| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home |
+| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home; since API 1.35 also where the zone is (`at`), how it ends (`end`), the boss point and who holds it (`hold_at`, `hold_radius`, `holding`) |
 | `func capture_input(id: String, what: Dictionary) -> void` | Client: takes the input from the game under an id: `{"move", "look", "actions", "cursor"}` |
 | `func release_input(id: String) -> void` | Client: gives it back |
 | `func set_pause(source: String, on: bool, reason_key: String = "") -> bool` | Server: a source holds the match still, or lets it go |

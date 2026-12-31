@@ -230,7 +230,8 @@ static func held(frame: Array, id: String) -> bool:
 static func activate(p: Player, frame: Array) -> Array[String]:
 	var used: Array[String] = []
 	var wanted: Array = frame[NetConst.F_ABILITIES]
-	var stunned := float(p.motor.get("stun_time", 0.0)) > 0.0
+	# Holding a place of the finale the hands are as busy as a stun makes them (Evacuation).
+	var stunned: bool = float(p.motor.get("stun_time", 0.0)) > 0.0 or p.motor.get("holding", false)
 	# Crouched, the weapons stay quiet (the polearm is carried at the side).
 	var crouched := PlayerMotor.crouching(p.motor, frame, p.stats)
 	_tend_weapons(p, frame, stunned or crouched, used)

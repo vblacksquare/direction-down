@@ -4,6 +4,9 @@ extends Node3D
 ## the health the boss has lost (BossView.state) and locks on; then come the landing zone, the void fog, the departure and
 ## the shot that burns the sector, all by the run's clock from what the server sent once (Evacuation.state()). Nothing
 ## here hits or poisons.
+## Where the way off has no gun (rule "end": "swallowed") neither sight nor fire is shown, and where the zone is not at
+## the boss point (rule "at") it is drawn by itself over there. Every frame the hook "evacuation.view" tells a mod how
+## far it has gone, for what it draws round it.
 ## A test bot keeps the state and draws nothing.
 
 ## How much of the sight unfolds in a second, at most: a big hit plays out as a movement too. Faster once the boss is dead.
@@ -38,12 +41,19 @@ const WIND_REACH := 45.0
 ## Seconds the clock may be off before it jumps instead of gliding.
 const CLOCK_JUMP := 0.5
 const FOG_COLOR := Color(0.62, 0.38, 1.0)
+## How much of "share" (hook "evacuation.view") the countdown takes; the rest goes while the ship leaves.
+const SHARE_COUNTDOWN := 0.8
+## The most the share grows in a second: a countdown cut short runs on as a movement, not a jump.
+const SHARE_SPEED := 0.12
 
 var world: World
 ## As Evacuation.state().
+## Nobody is seen at all: the picture of an ending has the place to itself (RunEnding).
+var hides_all := false
 var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at": 0.0, "leaves_at": 0.0, "ends_at": 0.0,
 	"time": 1.0, "ready_time": 0.0, "hurried": false, "poison_time": 0.0, "rush": 1.0, "fog_from": 0.0, "fog_start": 0.0,
-	"burn": 1.0, "saved": []}
+	"burn": 1.0, "saved": [], "at": "boss", "end": "fire", "hold_at": Vector3.ZERO, "hold_radius": 0.0,
+	"holding": [], "span": 1.0}
 var sight: OrbitalSight
 var fog: VoidFog
 var fire: Hellfire
@@ -67,6 +77,17 @@ var _wind_loud := 1.0
 ## Under a vault: where the camera goes up to, and the departure it was chosen for (its "ends_at").
 var _perch := Vector3.ZERO
 var _perch_for := -INF
+## Draws the landing zone where that is not at the boss point; null until it is needed.
+var _pad: OrbitalSight
+## As the hook "evacuation.view" was last told it, and whether it was told anything since the last evacuation.
+var _share := 0.0
+var _told := false
+## How far the local player has held "interact" towards taking or letting go of the boss point, 0 to 1. Its own count:
+## the server decides.
+var hold_ratio := 0.0
+var _pressed := 0.0
+var _press_spent := false
+var _was_holding := false
 
 
 ## `rest`, if given, is awaited between the parts and may let a frame be drawn behind the loading screen: then this
@@ -96,6 +117,9 @@ func setup(p_world: World, rest := Callable()) -> void:
 func level_changed() -> void:
 	deploy = 0.0
 	_perch_for = -INF
+	if _pad:
+		_pad.queue_free()
+		_pad = null
 	if sight:
 		sight.position = world.boss_view.point()
 		sight.settle(world.level.height_at, sight.position)
@@ -106,6 +130,7 @@ func apply(p_state: Dictionary) -> void:
 	var before: String = state.stage
 	var voters: Array = state.get("home", [])
 	var front := fog_radius()
+	var holders: int = (state.get("holding", []) as Array).size()
 	var turned: bool = before == "leaving" and p_state.stage == "leaving" \
 		and bool(state.get("hurried", false)) != bool(p_state.get("hurried", false))
 	state = p_state
@@ -116,6 +141,8 @@ func apply(p_state: Dictionary) -> void:
 		_ebb = 0.0
 	if state.get("home", []).size() > voters.size():
 		_toast("HUD_EVACUATION_VOTED", Palette.PLAYER_NEON)
+	if (state.get("holding", []) as Array).size() > holders and not world.is_bot:
+		Sfx.play_at("sight_part", state.hold_at)
 	if state.stage == before:
 		return
 	clock = world.run_time
@@ -124,22 +151,108 @@ func apply(p_state: Dictionary) -> void:
 	print("[client] evacuation: %s" % state.stage)
 	if world.is_bot:
 		return
+	var gun := not gunless()
 	match state.stage:
 		"charge":
-			Sfx.play_at("sight_part", state.center)
+			if gun:
+				Sfx.play_at("sight_part", state.center)
+			else:
+				Sfx.play("evacuation_alarm")
 		"open":
-			Sfx.play_at("sight_part", state.center)
-			_toast("HUD_EVACUATION_OPEN", Palette.PLAYER_NEON)
+			if gun:
+				Sfx.play_at("sight_part", state.center)
+				_toast("HUD_EVACUATION_OPEN", Palette.PLAYER_NEON)
 		"leaving":
-			_toast("HUD_EVACUATION_FOG", FOG_COLOR)
+			_toast("HUD_EVACUATION_FOG" if gun else title(), FOG_COLOR)
 			Sfx.play("evacuation_alarm")
 			Music.set_boss(true)
 		"burning":
-			_toast("HUD_EVACUATION_BURN", Palette.DANGER)
+			_toast("HUD_EVACUATION_BURN" if gun else "HUD_COLLAPSE_END", Palette.DANGER)
 			if before == "leaving" and not state.saved.is_empty():
 				Sfx.play("ship_liftoff")
 	if before == "leaving":
 		Music.set_boss(false)
+
+
+## Whether the way off has no gun: nothing is aimed and nothing is fired. Before the boss is dead, by what the boss that
+## may stand here asks for.
+func gunless() -> bool:
+	if state.stage != "none":
+		return str(state.get("end", "fire")) == "swallowed"
+	var here := str(world.boss_view.state.def_id)
+	var bosses: Array = [here] if here != "" else BossFight.bosses(PlanetDef.current.id if PlanetDef.current else "")
+	return not bosses.is_empty() and bosses.all(func(id: String) -> bool:
+		var def: EnemyDef = Content.enemies.get(id)
+		return def != null and str(def.boss.get("evacuation", {}).get("end", "fire")) == "swallowed")
+
+
+## The translation key of what the HUD calls a way off without a gun (rule "title").
+func title() -> String:
+	var named := str(state.get("title", ""))
+	return named if named != "" else "HUD_COLLAPSE_FALLING"
+
+
+## Where the ship waits when that is not where the fight was, for the HUD's mark over it, or null. `p`: whose screen.
+func dock(p: Player) -> Variant:
+	if state.stage not in ["charge", "open", "leaving"] or str(state.get("at", "boss")) != "landing" \
+			or world.run_over or p == null or not p.alive or p.motor.get("holding", false) \
+			or Evacuation.in_zone(state, p.position):
+		return null
+	return state.center
+
+
+## What a player at the boss point is told of its place ("" for nothing).
+func hold_prompt(p: Player) -> String:
+	if world.run_over or state.stage not in ["open", "leaving"] or not p.alive:
+		return ""
+	if p.motor.get("holding", false):
+		return Describe.t("HUD_HOLD_RELEASE") % Binds.hint("interact")
+	if not Evacuation.can_hold(state, p) or Revival.nearest(world, p) != null:
+		return ""
+	return Describe.t("HUD_HOLD_TAKE") % Binds.hint("interact")
+
+
+## Follows the local player's key towards their taking or letting go of the place.
+func _count_press(delta: float) -> void:
+	var p := world.local_player
+	var holds: bool = p != null and bool(p.motor.get("holding", false))
+	if holds != _was_holding:
+		_was_holding = holds
+		_press_spent = true
+		_pressed = 0.0
+	if p == null or not p.holds_interact():
+		_press_spent = false
+		_pressed = 0.0
+	elif _press_spent or hold_prompt(p) == "" or world.paused:
+		_pressed = 0.0
+	else:
+		_pressed += delta
+	hold_ratio = clampf(_pressed / Evacuation.HOLD_TIME, 0.0, 1.0)
+
+
+## How far the way off has gone, 0 to 1: with the countdown to SHARE_COUNTDOWN, the rest as the ship leaves.
+func _progress() -> float:
+	match str(state.stage):
+		"leaving":
+			return SHARE_COUNTDOWN * clampf((clock - float(state.leaves_at)) / maxf(float(state.get("span", 1.0)), 0.01),
+				0.0, 1.0)
+		"burning", "over":
+			var whole := maxf(Evacuation.LIFT + float(state.burn), 0.01)
+			return lerpf(SHARE_COUNTDOWN, 1.0, clampf(_since_departure() / whole, 0.0, 1.0))
+	return 0.0
+
+
+## Tells whoever draws round the way off how far it has gone, and once that it is gone.
+func _tell(delta: float) -> void:
+	var on: bool = state.stage != "none"
+	if not on and not _told:
+		return
+	var goal := _progress()
+	# Who comes in the middle of it sees it as far as it is.
+	_share = goal if not _told or not on else clampf(move_toward(_share, goal, SHARE_SPEED * delta), 0.0, 1.0)
+	_told = on
+	if Hooks.has_handlers("evacuation.view"):
+		Hooks.emit("evacuation.view", {"world": world, "state": state, "time_left": time_left(), "share": _share})
 
 
 ## What the player in the zone is told ("" for nothing).
@@ -147,7 +260,8 @@ func prompt(p: Player) -> String:
 	if world.run_over:
 		return ""
 	var key := Binds.hint("interact")
-	if Journey.on() and state.stage == "leaving" and p.alive and Evacuation.in_zone(state, p.position):
+	var goes := Journey.goes_on(world.level_info())
+	if goes and state.stage == "leaving" and p.alive and Evacuation.in_zone(state, p.position):
 		# Nothing is offered while a press would not count as a vote yet.
 		if world.run_time - float(state.leaves_at) < Evacuation.SAME_WISH:
 			return ""
@@ -159,13 +273,16 @@ func prompt(p: Player) -> String:
 	var time := float(state.time)
 	if Evacuation.all_in_zone(state, world.players.values()):
 		time = minf(time, state.ready_time)
-	return Describe.t("HUD_EVACUATION_LEAVE_NEXT" if Journey.on() else "HUD_EVACUATION_LEAVE") % [key, time_text(time)]
+	var words := "HUD_EVACUATION_LEAVE"
+	if goes:
+		words = "HUD_EVACUATION_LEAVE_LAST" if Journey.next_is_end(world.level_info()) else "HUD_EVACUATION_LEAVE_NEXT"
+	return Describe.t(words) % [key, time_text(time)]
 
 
 ## Where the ship is bound, as the HUD words it ("" without a journey or before the countdown): the vote of those in
 ## the zone, which are those it would take now.
 func course() -> String:
-	if not Journey.on() or state.stage not in ["leaving", "burning"]:
+	if not Journey.goes_on(world.level_info()) or state.stage not in ["leaving", "burning"]:
 		return ""
 	var aboard: Array = state.get("saved", [])
 	if state.stage == "leaving":
@@ -176,14 +293,15 @@ func course() -> String:
 	var voters: Array = state.get("home", [])
 	var votes := aboard.filter(func(id: int) -> bool: return id in voters).size()
 	var home := Evacuation.goes_home(voters, aboard)
+	var way := "HOME" if home else "LAST" if Journey.next_is_end(world.level_info()) else "NEXT"
 	if state.stage == "burning":
-		return Describe.t("HUD_EVACUATION_BOUND_HOME" if home else "HUD_EVACUATION_BOUND_NEXT")
-	return Describe.t("HUD_EVACUATION_COURSE_HOME" if home else "HUD_EVACUATION_COURSE_NEXT") % [votes, aboard.size()]
+		return Describe.t("HUD_EVACUATION_BOUND_" + way)
+	return Describe.t("HUD_EVACUATION_COURSE_" + way) % [votes, aboard.size()]
 
 
 ## Whether this player has left the planet: nobody sees them any more.
 func took(p: Player) -> bool:
-	return state.stage in ["burning", "over"] and state.saved.has(p.peer_id) and _since_departure() > GONE_AFTER
+	return hides_all or state.stage in ["burning", "over"] and state.saved.has(p.peer_id) and _since_departure() > GONE_AFTER
 
 
 ## The camera of whoever left (or watches one who did) rises from `own` and looks down at the burning sector.
@@ -191,6 +309,13 @@ func camera_from(own: Transform3D, followed: Player) -> Transform3D:
 	if state.stage not in ["burning", "over"] or not state.saved.has(followed.peer_id):
 		return own
 	var back := Vector3(own.basis.z.x, 0.0, own.basis.z.z).normalized()
+	var look: Vector3 = state.center + Vector3.UP * 4.0
+	if str(state.get("end", "fire")) == "swallowed":
+		# What is left behind is seen from beyond the dock: the boss point, and what swallows it.
+		var away: Vector3 = state.center - state.hold_at
+		if Vector2(away.x, away.z).length() > 1.0:
+			back = Vector3(away.x, 0.0, away.z).normalized()
+			look = state.center.lerp(state.hold_at, 0.5) + Vector3.UP * 4.0
 	if back == Vector3.ZERO:
 		back = Vector3.BACK
 	var eye: Vector3 = state.center + back * VIEW_BACK + Vector3.UP * VIEW_UP
@@ -200,7 +325,7 @@ func camera_from(own: Transform3D, followed: Player) -> Transform3D:
 			_perch_for = float(state.ends_at)
 			_perch = _eye_under_vault(back)
 		eye = _perch
-	var above := Transform3D(Basis.looking_at(state.center + Vector3.UP * 4.0 - eye), eye)
+	var above := Transform3D(Basis.looking_at(look - eye), eye)
 	return own.interpolate_with(above, smoothstep(0.0, Evacuation.LIFT, _since_departure()))
 
 
@@ -267,7 +392,11 @@ func _process(delta: float) -> void:
 	_ebb *= exp(-EBB_RATE * delta)
 	if world.is_bot:
 		return
+	_count_press(delta)
+	_tell(delta)
 	sight.advance(delta)
+	if _pad:
+		_pad.advance(delta)
 	_show_sight(delta)
 	_show_fog()
 	_show_fire()
@@ -297,8 +426,9 @@ func _since_departure() -> float:
 
 func _show_sight(delta: float) -> void:
 	var stage: String = world.boss_view.state.stage
+	var gun := not gunless()
 	var before := deploy
-	deploy = move_toward(deploy, wanted(), delta * _deploy_speed())
+	deploy = move_toward(deploy, wanted() if gun else 0.0, delta * _deploy_speed())
 	for part in PARTS:
 		if before < part and deploy >= part:
 			Sfx.play_at("sight_part", sight.position)
@@ -310,20 +440,48 @@ func _show_sight(delta: float) -> void:
 	elif state.stage != "none":
 		lock_on = 1.0
 	# Before the fight only the mark is there, and only where a boss will come.
-	var mark := 1.0 if deploy > 0.0 or (stage == "idle" and BossFight.has_point()) else 0.0
+	var mark := 1.0 if gun and (deploy > 0.0 or (stage == "idle" and BossFight.has_point())) else 0.0
 	var left := 1.0 - smoothstep(0.0, SIGHT_FADE, shot)
 	# A breath before the shot: the light dies down, then it falls.
 	var hush := smoothstep(-HUSH, -HUSH * 0.4, shot) if shot < 0.0 else 0.0
-	sight.show_sight(deploy, lock_on, mark * left, smoothstep(-ALARM_TIME, 0.0, shot), hush)
-	sight.show_shot(shot)
+	sight.show_sight(deploy, lock_on if gun else 0.0, mark * left, smoothstep(-ALARM_TIME, 0.0, shot) if gun else 0.0,
+		hush if gun else 0.0)
+	sight.show_shot(shot if gun else -1.0)
 	var zone := smoothstep(0.0, ZONE_TIME, opened) if state.stage in ["open", "leaving", "burning", "over"] else 0.0
-	sight.show_zone(zone * left, state.radius, smoothstep(0.0, Evacuation.LIFT * 0.6, _since_departure()))
+	# Without a shot to hide behind, the zone stays while the ship takes off with it.
+	if not gun:
+		left = 1.0 - smoothstep(Evacuation.LIFT, Evacuation.LIFT + 2.0, _since_departure())
+	var pad := _zone_sight()
+	pad.show_zone(zone * left, state.radius, smoothstep(0.0, Evacuation.LIFT * 0.6, _since_departure()))
+	if pad != sight:
+		sight.show_zone(0.0, state.radius)
+
+
+## What draws the landing zone: the sight, or where the zone is elsewhere (rule "at") one of its own over there, of which
+## nothing but the zone is shown.
+func _zone_sight() -> OrbitalSight:
+	var at: Vector3 = state.center
+	if state.stage == "none" or at.distance_to(sight.position) < 0.5:
+		if _pad:
+			_pad.show_zone(0.0, state.radius)
+		return sight
+	if _pad == null:
+		_pad = OrbitalSight.new()
+		add_child(_pad)
+	if _pad.position != at:
+		_pad.position = at
+		_pad.settle(world.level.height_at, at)
+	return _pad
 
 
 ## The gun winds up, the shot lands, the fire runs over the sector.
 func _show_fire() -> void:
 	var before := _since
 	_since = _since_departure()
+	if gunless():
+		fire.show_fire(state.center, 0.0, -1.0, 1.0)
+		world.level.show_burning(fire.air())
+		return
 	var windup := Evacuation.LIFT - WINDUP
 	if before < windup and _since >= windup and before > -INF:
 		Sfx.play_at("orbital_charge", state.center)

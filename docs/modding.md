@@ -4201,6 +4201,19 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 | `poison`, `poison_every` | `void_poison`, 10 | The effect, and the seconds between its stacks |
 | `rush` | 1.6 | 1: the fog comes evenly; more: fast at first, slower near the zone |
 | `burn` | 5 | Seconds the sector burns after the shot, until the run ends |
+| `at` | `"boss"` | Since API 1.35. Where the zone opens: at the boss point, or `"landing"`, where the party came down. With `landing` the void fog starts some 70 m beyond the boss point, so that it follows whoever runs from there |
+| `leaves` | `false` | Since API 1.35. `true`: the countdown starts by itself as the zone opens (`evacuation.leave` is told with `player` `{"kind": "none"}`, and may refuse it: the zone then waits for a player) |
+| `end` | `"fire"` | Since API 1.35. What becomes of those who stay behind: `"fire"`, the ship burns the sector, or `"swallowed"`, there is no sight, no gun and no fire: the ship only comes for the party, and whoever is neither aboard nor holding at the end dies |
+| `hold_radius` | 0 | Since API 1.35. Above 0: within this many metres of the boss point a living player may take the boss's place by holding "interact" for a second and a half, and let go of it the same way. Who holds it cannot walk or fight, nothing hurts them (fog and void included), they count as much as those aboard, and everybody is told who it is. The run is won if anybody left or anybody stayed |
+| `title` | `""` | Since API 1.35. With `end` `"swallowed"`, a translation key: what the HUD calls the countdown (the game's: "The Threshold is falling") |
+
+The chapter's own boss (`threshold_holder`) has `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0`:
+the station falls, the dock is a long way back, and somebody may stay. `World.evacuation_state()` says `at`, `end`,
+`hold_at`, `hold_radius`, `holding` (peer ids) and `span` (the whole countdown in seconds) as well. Who holds is in
+their movement state too (`motor.holding`). The hook `evacuation.hold` (`world, player, holding`) says when a place is
+taken or let go, and the client hook `evacuation.view` (`world, state, time_left, share`), every frame of an evacuation,
+how far the way off has gone: `share` grows to 0.8 with the countdown and to 1 as the ship leaves. Draw what falls
+apart by it.
 
 To stage an
 ending of your own, cancel it and call `world.finish_run(true)` when it is over:
@@ -4227,7 +4240,7 @@ position is put on the ground. Options, all optional:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `finale` | `""` | What the death leads to: `""` nothing but the reward (gold, `drops`), `"victory"`, `"evacuation"` (its landing zone is at the boss point) or a word of your own for `finale.start` |
+| `finale` | `""` | What the death leads to: `""` nothing but the reward (gold, `drops`), `"victory"`, `"evacuation"` (its landing zone is at the boss point unless its rules say otherwise) or a word of your own for `finale.start` |
 | `health_mult` | 1 | Times the health the definition and the difficulty give |
 | `count_players` | `true` | `health_per_player` counts the players of the run; `false`: as for one; a number: as for that many |
 | `music` | the boss's | A music track; `""` leaves the music as it is |
@@ -4520,6 +4533,7 @@ In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset`
 A match is played by a mode. The lobby shows the chosen one as a card with a picture, which opens a page with two tabs,
 the story's chapters and the trials, and a card for every mode; the host chooses (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`). The
 game has one chapter, «Начало» (`story`, the default), and one trial (`trial`): the same journey, with run modifiers.
+Both end on the Threshold after four drawn planets ([the journey](#the-journey)).
 A mod adds its own of either kind.
 
 ```gdscript
@@ -4597,6 +4611,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `fauna` | Enemy id -> its weight here: of the creatures only these live on the planet, see [Who lives where](#who-lives-where) |
 | `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
 | `journey_order` | 0 or more (100): [the journey](#the-journey) comes here; negative: it does not. The order of a run is drawn; only a mode with a planet of its own goes by this number |
+| `journey_end` | `true` (since API 1.35): a drawn journey ends here: it comes after the planets of a round, always, and nowhere from here ([the journey](#the-journey)) |
 | `green` | `true`: living green land, a run may begin here (since API 1.31) |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
@@ -4717,6 +4732,19 @@ route instead, in a fixed order, round and round:
 api.planet({"id": "ice", ...})                            # one more planet the draw may take
 api.planet({"id": "meadow", "green": true, ...})          # ... and one a run may begin on
 api.journey(["ice", "", "ashen_coast"])                   # or the whole route; "" is the first planet
+```
+
+**The end of the journey** (since API 1.35). A planet with `"journey_end": true` is where a drawn journey is over. It
+follows the four planets of the first round, always (fewer planets: all of them), and nothing is flown to from it: no
+next planet, no second round, no vote to fly home in its evacuation. The game's own is `threshold`, a station over a
+black hole, which is out of the draw whatever its `journey_order`. With several such planets the run's seed draws one, so
+a mod may bring an end of its own beside the game's, or take the game's out (`api.remove("planet", "threshold")`) and
+round follows round without end, as before. Stages are then counted on ("Stage 5", no "Loop 2"). A run saved further on,
+under the old rounds, flies to the end after the planet it stands on. A mod's fixed route (`api.journey`) and a mode with
+a `planet` of its own are not touched.
+
+```gdscript
+api.planet({"id": "last_door", "journey_end": true, "boss": "keeper_of_the_door", ...})
 ```
 
 A mode with a `planet` of its own begins its journey there and goes on in a fixed order: by `journey_order`, equal ones in
@@ -5254,6 +5282,8 @@ during a run unless a handler lowers it.
 | `boss.killed` | `world, enemy, def_id, fight` |
 | `finale.start` | `world, finale` (the boss's, default `victory`; empty: nothing follows but the reward), `def_id, fight, cancel`: the boss fell, and with it all of its group; `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
+| `evacuation.hold` | `world, player, holding` (since API 1.35): somebody took the boss point's place (rule `hold_radius`), or let go of it |
+| `evacuation.view` | clients, every frame of an evacuation (since API 1.35): `world, state, time_left, share` (0 to 1: how far the way off has gone), once more with `share` 0 when it is gone |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
 | `evacuation.vote` | `world, player, home`: on a journey, a player in the zone gave their vote to fly home (`home` true) or took it back |
@@ -5746,7 +5776,9 @@ No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen
 ## The endings
 
 Since API 1.22. Between the end of a run and its table of results each player sees a short ending: a few lines over a
-picture, skipped by any key or button, for that player only. The game has two: `home` (a won journey: the party aboard
+picture, skipped by any key or button, for that player only. The chapter's two victories on the Threshold (since API
+1.35) are `last_order` (nobody held the boss point; aboard the ship) and `relief` (somebody did; the picture `"hold"`),
+both with priority 10. Besides them the game has `home` (a won journey: the party aboard
 the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall, after a few
 seconds beside those whose death is worth a look, while the enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
 who joins after the end gets the results at once.
@@ -5756,7 +5788,7 @@ An ending is data, like the intro. A client or both-side mod adds one, or replac
 ```gdscript
 api.ending({"id": "home_alone", "won": true, "priority": 1,
     "when": {"journey": true, "players_max": 1},
-    "picture": "ship",  # "ship", "world" or "" for none of the game's
+    "picture": "ship",  # "ship", "world", "hold" or "" for none of the game's
     "lines": [["MYMOD_END_1", 4.0], ["MYMOD_END_2", 4.0]]})
 ```
 
@@ -5772,6 +5804,7 @@ of two equals. None: the results come at once.
 | `burned` | that planet was burned on the way |
 | `planets_min`, `planets_max` | so many planets were cleared |
 | `lost_min`, `lost_max` | so many of the party did not come back |
+| `held_min`, `held_max` | since API 1.35: so many stayed to hold the boss point (they are not among the lost) |
 | `players_min`, `players_max` | so many set out |
 | `time_min`, `time_max` | the run took so many seconds |
 
@@ -5785,7 +5818,11 @@ whose `when` holds, so that one ending speaks of many runs:
 ]
 ```
 
-A line's words may hold `{names}` (who did not come back), `{planets}` and `{minutes}`.
+A line's words may hold `{names}` (who did not come back), `{held}` (who stayed to hold, since API 1.35), `{planets}`
+and `{minutes}`.
+
+`"picture"` may also be `"hold"` (since API 1.35): the place as it was left, with those who stayed to hold it (the class
+`EndingHold`), shown after the screen has gone dark. An ending of `"ship"` or `"hold"` may take up to 30 s.
 
 `build` is a `func(screen: EndingScreen)` that draws on the screen over the picture, or all of it with `"picture": ""`.
 `length` sets the seconds; no ending lasts longer than 30. `screen.facts` are the facts above, `screen.time` how far

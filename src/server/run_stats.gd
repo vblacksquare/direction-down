@@ -324,19 +324,27 @@ func _ending_facts() -> Dictionary:
 	var lost: Array = []
 	var party := 0
 	var away: Array = world.evacuation.saved if world.evacuation.stage == "over" else []
+	# Whoever holds the boss point as the ship leaves, connected or not: neither aboard nor lost.
+	var holding: Dictionary = world.evacuation.holding if world.evacuation.stage == "over" else {}
+	var held: Array = []
 	for p: Player in world.players.values():
 		if p.waiting:
 			continue
 		party += 1
-		if not p.alive or (not away.is_empty() and p.peer_id not in away):
+		if holding.has(p.peer_id):
+			held.append(p.player_name)
+		elif not p.alive or (not away.is_empty() and p.peer_id not in away):
 			lost.append(p.player_name)
 	for pname: String in world.saved_players:
 		var state: Dictionary = world.saved_players[pname]
-		if not state.waiting and not state.alive and _players.get(pname, {}).get("played", false):
+		if pname in holding.values():
+			party += 1
+			held.append(pname)
+		elif not state.waiting and not state.alive and _players.get(pname, {}).get("played", false):
 			party += 1
 			lost.append(pname)
 	return {"planet": str(world.stages.info.get("planet", "")), "burned": world.journey.all_burned(),
-		"lost": lost.slice(0, MAX_PLAYERS), "players": party, "last": _last_fallen}
+		"lost": lost.slice(0, MAX_PLAYERS), "held": held.slice(0, MAX_PLAYERS), "players": party, "last": _last_fallen}
 
 
 ## What the walls of the ship show of those in the match (ShipFlight): the entries of a summary's "players", the one with

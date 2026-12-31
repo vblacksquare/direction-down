@@ -31,6 +31,9 @@ var common_pieces := true
 ## Whether the story's journey comes here (Journey.route): 0 or more, it does; negative, it does not. The planets of a run
 ## are drawn (Journey.planet_at); only in a mode with a planet of its own they follow by this number, the first planet 0.
 var journey_order := 100
+## The journey is over here (Journey): a drawn run flies here after the planets of its round, always, and nowhere from
+## here. Such a planet is not drawn among the others, whatever its journey_order.
+var journey_end := false
 ## Living green land: a run may begin here (Journey.planet_at). The first planet, which has no PlanetDef, always may.
 var green := false
 ## The bosses that wait on it (EnemyDef ids with a `boss`): the boss point brings one of them. Empty: one of those no
@@ -80,6 +83,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	vista = str(d.get("vista", ""))
 	common_pieces = bool(d.get("common_pieces", true))
 	journey_order = int(d.get("journey_order", journey_order))
+	journey_end = bool(d.get("journey_end", false))
 	green = bool(d.get("green", false))
 	var waiting: Variant = d.get("boss")
 	has_boss = not (waiting is Array and (waiting as Array).is_empty())

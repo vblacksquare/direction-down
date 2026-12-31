@@ -5,6 +5,17 @@ class_name InteractHint
 
 
 static func text(world: World, p: Player) -> String:
+	var view := world.evacuation_view
+	var place := view.hold_prompt(p) if view else ""
+	# Whoever holds the boss point can do nothing but let go of it.
+	if p.motor.get("holding", false):
+		return place
+	var other := _other(world, p)
+	return other + "\n" + place if other != "" and place != "" else other + place
+
+
+## What a press of the key would do, apart from the boss point's place, which takes a long one.
+static func _other(world: World, p: Player) -> String:
 	var key := Binds.hint("interact")
 	var fallen := Revival.nearest(world, p)
 	if fallen:

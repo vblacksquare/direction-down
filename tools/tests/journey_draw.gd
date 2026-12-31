@@ -2,7 +2,8 @@ extends Node
 ## The planets of a run are drawn from its seed (Journey.planet_at), over a thousand seeds: four different ones a round,
 ## the first of each a green one, none twice in a row, every planet of the story comes; the same seed gives the same route
 ## on the server, on a client and in a run gone on with from a save. With the planets the game has, with ten, with
-## one and two, and --start-planet=ID. Exits with code 1 if a check fails.
+## one and two, and --start-planet=ID. All of it without a planet where the journey ends (PlanetDef.journey_end): that
+## is how a game without one goes on; with one, see chapter_end.gd. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/journey_draw.gd
 
@@ -24,6 +25,11 @@ func _ready() -> void:
 	add_child(_world)
 	_world.setup_server(1)
 	_world.set_physics_process(false)
+	# The game's end is taken out: rounds are what the draw does without one.
+	var ends := Journey.ends()
+	_check("the game has an end to take out", ends.is_empty(), false)
+	for id in ends:
+		Content.planets.erase(id)
 	var real: Dictionary = Content.planets.duplicate()
 	_check_seeds("the game's own planets", Journey.route(), GREEN)
 	_check_order_of_registration()

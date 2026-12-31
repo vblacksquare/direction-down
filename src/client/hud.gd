@@ -194,6 +194,9 @@ func _ready() -> void:
 	var marks := PingView.new()
 	marks.hud = self
 	root.add_child(marks)
+	var dock := EvacuationMarker.new()
+	dock.hud = self
+	root.add_child(dock)
 
 	_hit = HudWidgets.HitIndicator.new()
 	root.add_child(_hit)
@@ -904,9 +907,12 @@ func _update(delta: float) -> void:
 	if _hint.visible:
 		_hint_label.text = use_text.to_upper()
 	var fallen := Revival.nearest(world, me)
-	_hint_bar.visible = fallen != null and fallen.revive_progress > 0.0
+	var taking := world.evacuation_view.hold_ratio if world.evacuation_view and fallen == null else 0.0
+	_hint_bar.visible = (fallen != null and fallen.revive_progress > 0.0) or taking > 0.0
 	if fallen:
 		_hint_bar.set_ratio(fallen.revive_progress)
+	elif taking > 0.0:
+		_hint_bar.set_ratio(taking)
 	var boss_prompt := world.boss_view.prompt(me) if world.boss_view and fallen == null else ""
 	if boss_prompt != "":
 		_hint.visible = true

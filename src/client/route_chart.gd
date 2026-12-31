@@ -16,6 +16,9 @@ const BURNING := 0.28
 const NEXT := 0.34
 const LATER := 0.11
 const LINE := 0.03
+## Where the journey is over (PlanetDef.journey_end) there is no planet but a hole: this dark, and how wide its ring is.
+const HOLE_DARK := Color(0.004, 0.005, 0.012)
+const HOLE_RING := 0.035
 ## Seconds for about two thirds of the way to the next planet: nobody knows how long a flight is.
 const FLY_TIME := 45.0
 ## The whole chain sways this far to either side, radians, and seconds one sway takes: it stays broad to who comes in.
@@ -66,6 +69,10 @@ static func _point(i: int) -> Vector3:
 
 func _put_planet(i: int, id: String) -> void:
 	var land := float(posmod(hash(id), 97))
+	var def: PlanetDef = Content.planets.get(id)
+	if def and def.journey_end:
+		_put_hole(i)
+		return
 	var material: ShaderMaterial
 	var size := LATER
 	if i < 0:
@@ -97,6 +104,30 @@ func _put_planet(i: int, id: String) -> void:
 			ring.position = _point(i)
 			ring.rotation = Vector3(tilt, 0.0, 0.3)
 			add_child(ring)
+
+
+## The end of the way, at place `i`: a black ball with a thin ring of light lying round it.
+func _put_hole(i: int) -> void:
+	var size := NEXT if i == 1 else BURNING if i <= 0 else LATER * 1.6
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = HOLE_DARK
+	_ball(size, dark).position = _point(i)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = size * 1.25
+	torus.outer_radius = size * 1.25 + HOLE_RING
+	torus.rings = 40
+	torus.ring_segments = 4
+	ring.mesh = torus
+	var light := _light(_look.route_color, 1.2 if i >= 0 else 0.6, 0.0)
+	ring.material_override = light
+	if i == 1:
+		_next = light
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = _point(i)
+	ring.rotation = Vector3(0.45, 0.0, 0.25)
+	add_child(ring)
 
 
 ## From planet `i` to the one after it, short of both.

@@ -19,7 +19,7 @@ const FAUNA := {"golem": 0.2, "wisp": 0.2, "spider": 0.5, "hollow_listener": 0.2
 
 static func register(api: ModApi) -> void:
 	# Out of the draw: the journey comes here by itself, after the planets of a round.
-	api.planet({"id": ID, "journey_order": -1, "rules": Plan.RULES, "common_pieces": false, "blocks": DIR,
+	api.planet({"id": ID, "journey_order": -1, "journey_end": true, "rules": Plan.RULES, "common_pieces": false, "blocks": DIR,
 		"merge_pieces": true, "generator": Plan.generate, "generator_threaded": true, "fauna": FAUNA,
 		"weather": {"clear": 1.0}, "weather_change": 0.0, "boss": Site.BOSS,
 		"atmosphere": Air.AIR})
