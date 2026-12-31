@@ -262,7 +262,7 @@ func _holder() -> void:
 			"sleeps": {"planet": Site.ID, "clip": "wait", "wake": "wake", "every": 14.0},
 			"director_rate": 0.2,
 			# A track of its own may replace this one.
-			"music": "boss",
+			"music": "holder",
 			"drops": {DROP: 1},
 			"finale": "evacuation",
 			"evacuation": {"at": "landing", "leaves": true, "time": 80.0, "charge": 5.0, "end": "swallowed",

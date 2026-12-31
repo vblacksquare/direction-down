@@ -5244,6 +5244,7 @@ during a run unless a handler lowers it.
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
 | `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
 | `player.died` | `world, player, attacker` |
+| `player.swallowed` | `world, player, position` (where they were) and mutable `to, share`: a player has dropped into a level's void (Layout.abyss); they are put at `to`, and pay `share` of their full health (0.2), which never kills (since API 1.35) |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.killed` | `world, player, attacker` (the other player who brought them down, or whose ally did), `tags` (of the blow; `ally`: the slot), `effects` (id -> stacks they died with): after `player.died` (since API 1.18) |
 | `player.place` | `world, player, reason` ("start": a run begins, "respawn", "level": the next level, "flight": aboard the ship between two planets, "joined": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18) |
@@ -5286,9 +5287,9 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `fight` and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id, fight` |
 | `finale.start` | `world, finale` (the boss's, default `victory`; empty: nothing follows but the reward), `def_id, fight, cancel`: the boss fell, and with it all of its group; `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `evacuation.hold` | `world, player, holding`: somebody took the boss point's place (rule `hold_radius`), or let go of it |
+| `evacuation.view` | clients, every frame of an evacuation: `world, state` (`World.evacuation_state()`), `time_left, share` (0 to 1: how far the way off has gone, to 0.8 with the countdown, to 1 as the ship leaves); once more with share 0 when it is gone |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
-| `evacuation.hold` | `world, player, holding` (since API 1.35): somebody took the boss point's place (rule `hold_radius`), or let go of it |
-| `evacuation.view` | clients, every frame of an evacuation (since API 1.35): `world, state, time_left, share` (0 to 1: how far the way off has gone), once more with `share` 0 when it is gone |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
 | `evacuation.vote` | `world, player, home`: on a journey, a player in the zone gave their vote to fly home (`home` true) or took it back |
