@@ -15,6 +15,11 @@ const LOOK := {
 	## through "ship_window" one sees space.
 	"model": "res://mods/core/models/ship_bay.glb",
 	"window": "res://src/client/ship_window.gdshader",
+	## What else the window's shader is given: uniform name -> value.
+	"window_params": {},
+	## The way home (EndingShip): the light from the glass on the backs of those going, as it starts and once what was
+	## left is far behind.
+	"ending_light": Color(0.46, 0.64, 1.0), "ending_light_from": 2.2, "ending_light_to": 4.2,
 	## The small lights and the lamps, the hatch while it counts down, what comes in from the fire.
 	"light_color": Color(0.6, 0.84, 0.96),
 	"hatch_color": Color(1.0, 0.5, 0.1),
@@ -105,6 +110,11 @@ func setup(level: Level, state: Dictionary, own: String, next: Dictionary = {}) 
 		add_child(chart)
 		chart.setup(_look, next)
 	advance(0.0, -1.0, 0.0)
+
+
+## The looks it was made with: LOOK as "flight.look" left it.
+func looks() -> Dictionary:
+	return _look
 
 
 ## For EffectWarmup, in place of setup(): the room with its window and lamps and one empty board, so that the flight
@@ -248,6 +258,9 @@ func _put_window(planet_seed: int) -> void:
 	_pane.set_shader_parameter("shape", float(posmod(planet_seed, 97)))
 	_pane.set_shader_parameter("planet_dir", PLANET_DIR)
 	_pane.set_shader_parameter("planet_radius", PLANET_RADIUS)
+	var own: Dictionary = _look.get("window_params", {})
+	for key: String in own:
+		_pane.set_shader_parameter(key, own[key])
 
 
 func _put_lights() -> void:

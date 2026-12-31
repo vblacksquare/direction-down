@@ -4,6 +4,11 @@ extends RefCounted
 
 const Site := preload("threshold_site.gd")
 const View := preload("threshold_hole_view.gd")
+const Table := preload("threshold_hole_table.gd")
+
+## What the glass of the ship shows as it leaves the station, and the way to it from the back of the hall.
+const WINDOW := "res://mods/core/threshold_hole_window.gdshader"
+const WINDOW_WAY := Vector3(0.43, 0.27, -1.0)
 
 ## How many times its angle the hole has grown to when the station is gone.
 const GROWN := 3.0
@@ -19,6 +24,7 @@ static func register(api: ModApi) -> void:
 	api.on("level.dressed", func(ctx: Dictionary) -> void: _dress(ctx))
 	api.on("client.tick", func(ctx: Dictionary) -> void: _hold(ctx))
 	api.on("client.run_started", func(ctx: Dictionary) -> void: _begin(ctx))
+	api.on("flight.look", func(ctx: Dictionary) -> void: _window(ctx.look))
 
 
 ## For `seconds` the hole draws harder, up to `amount` (0 to 1): the Holder lets the chains run out.
@@ -71,6 +77,19 @@ static func _dress(ctx: Dictionary) -> void:
 	(ctx.level as Level).add_child(view)
 	view.setup(ctx)
 	view.swallow(_swallow)
+
+
+## The way home from here (EndingShip): the hole in the glass, and its light on their backs, gold going out.
+static func _window(look: Dictionary) -> void:
+	if PlanetDef.current == null or PlanetDef.current.id != Site.ID:
+		return
+	look.window = WINDOW
+	look.window_params = {"lens": Table.lens(), "streaks": Table.streaks(), "cloud": Table.cloud(),
+		"hole_dir": WINDOW_WAY.normalized(), "radius": 0.125}
+	look.fire_color = Color(1.0, 0.7, 0.34)
+	look.ending_light = Color(1.0, 0.68, 0.32)
+	look.ending_light_from = 4.0
+	look.ending_light_to = 0.25
 
 
 static func _hold(ctx: Dictionary) -> void:

@@ -30,8 +30,8 @@ const CREEP := 0.012
 const DARK_FROM := 2.0
 const DARK_TIME := 13.0
 const AWAY_TIME := 22.0
-## The cold light that comes in at the window, as the fire's dies.
-const WINDOW_COLOR := Color(0.46, 0.64, 1.0)
+## The cold light on their backs.
+const BACK_COLOR := Color(0.46, 0.64, 1.0)
 
 var bay: ShipBayView
 var camera: Camera3D
@@ -98,7 +98,8 @@ func advance(delta: float, _ending_time: float) -> void:
 	var gone := smoothstep(0.0, 1.0, (time - DARK_FROM) / DARK_TIME)
 	bay.advance(30.0 + time, -1.0, delta)
 	bay.die_out(gone, 0.3 if calm else clampf(time / AWAY_TIME, 0.0, 1.0))
-	_window.light_energy = lerpf(2.2, 4.2, gone)
+	var looks := bay.looks()
+	_window.light_energy = lerpf(float(looks.ending_light_from), float(looks.ending_light_to), gone)
 	for rest in _rests:
 		rest.advance(time, delta)
 
@@ -122,7 +123,7 @@ func _put_bay(planet: String) -> void:
 
 func _put_lights() -> void:
 	_window = SpotLight3D.new()
-	_window.light_color = WINDOW_COLOR
+	_window.light_color = bay.looks().ending_light
 	_window.spot_range = 34.0
 	_window.spot_angle = 40.0
 	_window.spot_attenuation = 0.6
@@ -132,7 +133,7 @@ func _put_lights() -> void:
 	_window.shadow_enabled = Graphics.full_renderer()
 	# Just enough on their backs that who they are can be told.
 	_fill = OmniLight3D.new()
-	_fill.light_color = WINDOW_COLOR
+	_fill.light_color = BACK_COLOR
 	_fill.light_energy = 0.55
 	_fill.omni_range = 7.0
 	add_child(_fill)
