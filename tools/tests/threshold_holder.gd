@@ -268,7 +268,8 @@ func _check_let_go() -> void:
 		_world.current_at(open)], [true, Vector3.ZERO])
 	_fresh()
 	_let_go()
-	_world.enemies.hp[_slot] -= _world.enemies.max_hp[_slot] * (Holder.FORCE_SHARE - 0.01)
+	# About 4% of its health is meant (the design's figure, said here on its own).
+	_world.enemies.hp[_slot] -= _world.enemies.max_hp[_slot] * 0.03
 	_run(0.2)
 	_check("... a little damage does not stop it", _casting("holder_pull_1"), true)
 	_world.enemies.hp[_slot] -= _world.enemies.max_hp[_slot] * 0.02
