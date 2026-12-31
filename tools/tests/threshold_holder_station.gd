@@ -56,6 +56,8 @@ func _run() -> void:
 	_check_seeds()
 	_check_pull()
 	_check_stays()
+	_check_reach()
+	_check_two()
 	_check_death()
 	print("[test] threshold_holder_station: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -235,6 +237,129 @@ func _check_stays() -> void:
 	_check("it walks after its target, and never past its chain or off the deck", [out > 8.0, out < 18.0, over],
 		[true, true, 0])
 	_leave(far)
+
+
+## The pull ends where its deck does, its blocks fly at the deck's height, and one clock times the whole of it.
+func _check_reach() -> void:
+	var home := _world.boss_fight.point()
+	var lee := Fx.land_stumps(_world.level)
+	var open := _open(lee, home + Vector3(0.0, 0.0, 20.0))
+	# A spot of the deck whose block would start over the void: its lane begins 22 m south of the hero.
+	var brink := Vector3.ZERO
+	for x in range(-44, 45, 2):
+		for z in range(int(home.z) - 20, int(home.z) + 30, 2):
+			if brink == Vector3.ZERO and not _world.level.is_void(x, z) and _world.level.is_void(x, z + 22.0) \
+					and Vector2(x - home.x, z - home.z).length() < 55.0:
+				brink = Vector3(x, _world.level.height_at(x, z), z)
+	_check("(there is a spot whose block starts over the void)", brink != Vector3.ZERO, true)
+	var p := _player(1, brink)
+	var sides: Array[Vector3] = []
+	for at: Vector3 in [Vector3(83.0, 0.0, -90.0), Vector3(68.0, 0.0, -99.0), Vector3(-73.0, 0.0, -96.0),
+			Vector3(-71.0, 0.0, -109.0)]:
+		if Vector2(at.x - home.x, at.z - home.z).length() > Holder.REACH and not _world.level.is_void(at.x, at.z):
+			sides.append(Vector3(at.x, _world.level.height_at(at.x, at.z), at.z))
+	_check("(there are decks beyond its reach)", sides.size() > 0, true)
+	_cast("holder_letgo")
+	var beside := 0.0
+	var near := 0.0
+	var lanes: Array = []
+	for k in roundi(13.0 / DT):
+		p.hp = p.stats["max_health"]
+		p.teleport(brink + Vector3(0.0, 0.1, 0.0))
+		_tick()
+		near = maxf(near, _world.current_at(open).length())
+		for at: Vector3 in sides:
+			beside = maxf(beside, _world.current_at(at).length())
+		for c: Dictionary in _world.enemy_attacks.casts:
+			if c.def.id == "holder_block" and not lanes.has(c.telegraph):
+				lanes.append(c.telegraph)
+	_check("\"Let go\" draws who stands by it, and nobody on the side decks", [near > 4.0, beside], [true, 0.0])
+	_check("a block over the void flies at the deck's height all the same", [lanes.size(),
+		lanes.all(func(t: Dictionary) -> bool: return absf(t.points[0].y - brink.y) < 1.0)], [3, true])
+	_world.enemy_attacks.end_casts()
+
+	p.teleport(open + Vector3(0.0, 0.1, 0.0))
+	for dial: float in [0.5, 2.0]:
+		_world.set_dial("enemy_time", dial, "test")
+		_world.enemies.hp[_slot] = _world.enemies.max_hp[_slot]
+		_cast("holder_letgo")
+		var first := -1
+		var last := -1
+		var felt := 0
+		var most := 0.0
+		for k in roundi(26.0 / DT):
+			p.hp = p.stats["max_health"]
+			p.teleport(open + Vector3(0.0, 0.1, 0.0))
+			_tick()
+			var strength := _world.current_at(open).length()
+			most = maxf(most, strength)
+			if strength > 0.1:
+				felt += 1
+				last = k
+				if first < 0:
+					first = k
+		_check("with the dial at %.1f the pull lasts as long as its blows do, unbroken and never doubled" % dial,
+			[absf((last - first) * DT - 9.0 / dial) < 0.6, felt >= (last - first) - 12, most < 5.1], [true, true, true])
+		_world.enemy_attacks.end_casts()
+		_world.enemies.memories[_slot].erase("holder_pull")
+	_world.set_dial("enemy_time", 1.0, "test")
+
+	_world.enemies.hp[_slot] = _world.enemies.max_hp[_slot]
+	_hush()
+	_world.enemy_attacks.cast(Content.enemy_attacks["holder_haulback"], _slot, _world.enemies.pos[_slot])
+	_check("its haul comes home with a ring as long as the docs say",
+		absf(_world.enemy_attacks.casts[-1].telegraph.length - 36.0) < 1.0, true)
+	_world.enemy_attacks.end_casts()
+	_leave(p)
+
+
+## Two of them on one station: they do not pull twice as hard, each ends its own pull, and each leaves its own stone.
+func _check_two() -> void:
+	var home := _world.boss_fight.point()
+	var open := _open(Fx.land_stumps(_world.level), home + Vector3(0.0, 0.0, 20.0))
+	var first := _slot
+	var second := _spawn(home + Vector3(8.0, 0.0, 0.0))
+	var p := _player(1, open)
+	_world.enemies.hp[first] = _world.enemies.max_hp[first]
+	_cast("holder_letgo")
+	_world.enemy_attacks.cast(Content.enemy_attacks["holder_letgo"], second, _world.enemies.pos[second])
+	var most := 0.0
+	for k in roundi(2.8 / DT):
+		p.hp = p.stats["max_health"]
+		p.teleport(open + Vector3(0.0, 0.1, 0.0))
+		_tick()
+		most = maxf(most, _world.current_at(open).length())
+	_check("two Holders pull no harder than one", snappedf(most, 0.1), 2.0)
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": second}, 1.0e9, "pure")
+	_tick()
+	_check("the death of one leaves the other's pull", [snappedf(_world.current_at(open).length(), 0.1),
+		_world.enemy_attacks.casts.filter(func(c: Dictionary) -> bool: return c.def.id.begins_with("holder_pull"))
+		.size()], [2.0, 1])
+	_world.enemy_attacks.end_casts()
+	_world.enemies.memories[first].erase("holder_pull")
+	_slot = first
+	_leave(p)
+
+	# Each body is told of by its blow and its mark: twelve metres apart, they stay two, whichever comes first.
+	var a := home + Vector3(-6.0, 0.0, 0.0)
+	var b := home + Vector3(6.0, 0.0, 0.0)
+	# Both were seen alive here.
+	var chain: Node3D = Fx.Chain.of(_world)
+	chain.marked(7001)
+	chain.marked(7002)
+	Fx.Remnant.seen(_world, 9001, {"mark": 7001, "from": a, "yaw": 0.0, "stays": a + Vector3(-9.0, 0.0, -20.0)})
+	Fx.Remnant.killed(_world, b, 0.0, b + Vector3(9.0, 0.0, -20.0), 1.0)
+	Fx.Remnant.killed(_world, a, 0.0, a, 1.0)
+	Fx.Remnant.seen(_world, 9002, {"mark": 7002, "from": b, "yaw": 0.0, "stays": b + Vector3(9.0, 0.0, -20.0)})
+	Fx.Remnant.seen(_world, 9001, {"mark": 7001, "from": a, "yaw": 0.0, "stays": a + Vector3(-9.0, 0.0, -20.0)})
+	var bodies: Array = _world.fx_root().get_children().filter(
+		func(n: Node) -> bool: return n.get_script() == Fx.Remnant)
+	_check("two that fall leave two bodies, each where it belongs", bodies.map(
+		func(n: Node) -> int: return signi(int(n.get("_to").x - home.x))), [-1, 1])
+	for n: Node in bodies:
+		n.free()
+	chain.free()
+	_world.solids.clear()
 
 
 func _check_death() -> void:

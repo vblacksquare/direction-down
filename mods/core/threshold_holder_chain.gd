@@ -32,6 +32,10 @@ var _speed := 200.0
 var _waking := -1.0
 var _woke_at := Vector3.ZERO
 var _fallen: Array = []
+## The level it was last drawn on, and the marks of the Holders seen alive: the newest of them, and all of them.
+var _level_n := 0
+var _mark := -1
+var _marks: Dictionary = {}
 var _links: MultiMeshInstance3D
 var _path := PackedVector3Array()
 var _ran := PackedFloat32Array()
@@ -48,6 +52,7 @@ static func of(p_world: World) -> Node3D:
 	var chain: Node3D = (load("res://mods/core/threshold_holder_chain.gd") as Script).new()
 	chain.name = NAME
 	chain.world = p_world
+	chain._level_n = int(p_world.level_info().get("n", 0))
 	p_world.fx_root().add_child(chain)
 	return chain
 
@@ -64,6 +69,28 @@ func _ready() -> void:
 	# It lies from the deck to the sky: never culled by where the node is.
 	_links.custom_aabb = AABB(Vector3(-600.0, -100.0, -600.0), Vector3(1200.0, 400.0, 1200.0))
 	add_child(_links)
+
+
+## A Holder is alive (the mark `id` of it): a new one's chain is whole, whatever became of the last.
+func marked(id: int) -> void:
+	if _mark >= 0 and id != _mark:
+		_reset()
+	_mark = id
+	_marks[id] = true
+
+
+## Whether that one was seen alive here.
+func knows(id: int) -> bool:
+	return _marks.has(id)
+
+
+## The chain of nobody: what was left of the last Holder's is gone.
+func _reset() -> void:
+	_fallen = []
+	_waking = -1.0
+	_gone = 0.0
+	_goal = 0.0
+	_drawn_for = []
 
 
 ## It lets go: the whole of it runs out over the edge.
@@ -139,6 +166,10 @@ func _holder(delta: float) -> Array:
 func _process(delta: float) -> void:
 	if world == null or world.level == null or _links == null:
 		return
+	var n := int(world.level_info().get("n", 0))
+	if n != _level_n:
+		_level_n = n
+		_reset()
 	var holder := _holder(delta)
 	var moving := not is_equal_approx(_gone, _goal)
 	if not world.paused:

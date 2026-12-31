@@ -34,7 +34,7 @@ along marked lanes (18). Answers:
 
 Doing nothing costs at most one fall: a fifth of the health. Who stands within 31 m of the edge goes over, 5 to 12 s
 after it lets go, and is set back inboard of it, out of the pull's reach of the edge. Farther in, one is only dragged.
-The pull and the haul take nobody more than 66 m from its point.
+The pull, its blocks and the haul take nobody more than 66 m from its point. Two Holders pull no harder than one.
 
 ## The body
 

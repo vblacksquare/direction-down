@@ -349,7 +349,7 @@ func _check_death() -> void:
 	_fresh()
 	_let_go()
 	_cast("holder_press")
-	_world.enemy_attacks.cast(Content.enemy_attacks["holder_well"], -1, _at + Vector3(0.0, 0.0, -20.0))
+	Holder._cast_for(_world, "holder_well", _slot, _at + Vector3(0.0, 0.0, -20.0))
 	_run(0.3)
 	var alive_pull := _casting("holder_pull_1") and _casting("holder_well")
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _slot}, 1.0e9, "pure")

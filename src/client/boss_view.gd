@@ -213,8 +213,9 @@ func prompt(p: Player) -> String:
 ## The currents of the attacks under way at `feet`, m/s: what the server carries a body with (EnemyAttacks).
 func current_at(feet: Vector3) -> Vector3:
 	var out := Vector3.ZERO
+	var kinds := {}
 	for entry: Dictionary in telegraphs.values():
-		out += EnemyAttacks.current_of(entry.data, feet)
+		out += EnemyAttacks.current_share(entry.data, feet, kinds)
 	return out
 
 
