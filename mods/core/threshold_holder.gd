@@ -313,7 +313,7 @@ func _spawned(ctx: Dictionary) -> void:
 
 ## Where the level has no cover of its own (any planet but the Threshold, by the console or a test), it raises some.
 func _raise_stumps(world: World, home: Vector3) -> void:
-	if world.solids == null or not stumps(world).is_empty() or not land_stumps(world).is_empty():
+	if world.solids == null or not stumps(world).is_empty() or not land_stumps(world.level).is_empty():
 		return
 	for i in STUMPS.size():
 		var at := home + Vector3(STUMPS[i].x, 0.0, STUMPS[i].y)
@@ -333,8 +333,8 @@ static func stumps(world: World) -> Array:
 
 
 ## The stumps the station has on its deck, as boxes [centre, size, yaw].
-static func land_stumps(world: World) -> Array:
-	var layout := world.level.layout
+static func land_stumps(level: Level) -> Array:
+	var layout := level.layout
 	var out: Array = []
 	for piece: Dictionary in layout.placements:
 		if not str(piece.id).begins_with(LAND_STUMP):
@@ -348,7 +348,7 @@ static func land_stumps(world: World) -> Array:
 
 ## The boxes that shelter from the pull.
 static func lee_boxes(world: World) -> Array:
-	return land_stumps(world) + stumps(world).map(
+	return land_stumps(world.level) + stumps(world).map(
 		func(s: Dictionary) -> Array: return [s.center, s.size, float(s.yaw)])
 
 
@@ -469,6 +469,8 @@ func _let_go(world: World, slot: int) -> void:
 	var memory := e.memories[slot]
 	_raise_stumps(world, memory.get("holder_home", e.pos[slot]))
 	memory.holder_pull = {"gone": 0.0, "hp": e.hp[slot], "step": 0, "blocks": 0}
+	# A fall off the edge takes a moment: the last of them arrive after the pull has stopped.
+	memory.holder_over = world.run_time + PULL_SECONDS + 4.0
 	_pull_step(world, slot, 0)
 
 
@@ -726,7 +728,8 @@ func _swallowed(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	var e := world.enemies
 	for slot in e.size:
-		if e.alive[slot] != 1 or e.defs[e.etype[slot]].id != ID or not e.memories[slot].has("holder_pull"):
+		if e.alive[slot] != 1 or e.defs[e.etype[slot]].id != ID \
+				or world.run_time > float(e.memories[slot].get("holder_over", -1.0)):
 			continue
 		var home: Vector3 = e.memories[slot].get("holder_home", e.pos[slot])
 		var fell: Vector3 = ctx.position
