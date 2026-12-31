@@ -125,10 +125,10 @@ static func lashed(world: World, data: Dictionary) -> void:
 
 ## Before the stones are thrown: a ring of the face's light closes on it from far out, which reads from the deck.
 static func gathering(world: World, data: Dictionary, node: Node3D) -> void:
-	var view := world.boss_view
-	if view == null or world.enemy_view == null or view.state.stage != "fight":
+	var state := world.boss_state()
+	if state.get("stage", "") != "fight":
 		return
-	var drawn := world.enemy_view.drawn(view.state.slot)
+	var drawn := world.drawn_enemy(int(state.slot))
 	if drawn.is_empty():
 		return
 	var def: EnemyDef = Content.enemies[Site.BOSS]
@@ -300,11 +300,11 @@ static func hauled_back(world: World, data: Dictionary) -> void:
 
 
 static func dies(world: World, death: Dictionary) -> bool:
-	if world.enemy_view == null or world.fx_root() == null:
+	if world.fx_root() == null:
 		return false
 	var at: Vector3 = death.position
 	var end := Remnant.of(world)
-	return end.dies(at, float(death.yaw), rest_spot(world.boss_view.point(), at))
+	return end.dies(at, float(death.yaw), rest_spot(Chain.point(world), at))
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -747,23 +747,15 @@ class Remnant extends Node3D:
 			_done = 100
 
 	func _lay(time: float) -> bool:
-		if _figure and _figure in world.enemy_view.casts.figures:
+		if _figure and world.body_lies(_figure):
 			return true
-		var figure := world.enemy_view.lie(Site.BOSS, "death", _from, _yaw)
-		if figure == null:
-			return false
-		# A body, not a sleeper: nothing wakes it and no arrival takes it for its own.
-		figure.dormant = false
-		figure.corpse = true
-		figure.burn_from = INF
-		figure.cast = EnemyCasts.make("death", 1e9, 0.0, time)
-		_figure = figure
-		return true
+		_figure = world.lay_body(Site.BOSS, "death", _from, _yaw, time)
+		return _figure != null
 
 	func _process(delta: float) -> void:
-		if world.enemy_view == null or world.paused:
+		if world.paused:
 			return
-		if _figure and _figure not in world.enemy_view.casts.figures:
+		if _figure and not world.body_lies(_figure):
 			queue_free()  # the level it lay on is gone
 			return
 		if _figure == null and not _lay(minf(_time, LONG)):

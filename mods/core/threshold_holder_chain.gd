@@ -83,16 +83,28 @@ func wake(at: Vector3) -> void:
 	_waking = 0.0
 
 
+## The boss point of the level, on its ground.
+static func point(p_world: World) -> Vector3:
+	var at := p_world.level.target_center()
+	at.y = p_world.level.height_at(at.x, at.z)
+	return at
+
+
+## As a sleeper is laid: facing the middle of the map.
+static func _lair_yaw(at: Vector3) -> float:
+	return atan2(at.x, at.z)
+
+
 ## [position of its feet, yaw, model scale], or [] when there is no Holder to hang from.
 func _holder(delta: float) -> Array:
-	var view := world.boss_view
 	var def: EnemyDef = Content.enemies.get(Site.BOSS)
-	if def == null or view == null:
+	if def == null:
 		return []
 	var k := def.height / MODEL_TOP * def.size_scale()
-	var state: Dictionary = view.state
-	if state.stage == "fight" and str(state.def_id) == Site.BOSS and world.enemy_view:
-		var drawn := world.enemy_view.drawn(state.slot)
+	var state := world.boss_state()
+	var stage: String = state.get("stage", "")
+	if stage == "fight" and str(state.def_id) == Site.BOSS:
+		var drawn := world.drawn_enemy(int(state.slot))
 		if not drawn.is_empty():
 			_waking = -1.0
 			# (Its drawn size holds the size of its definition already.)
@@ -101,14 +113,14 @@ func _holder(delta: float) -> Array:
 		_waking += delta
 		# The way the "wake" clip turns it and brings it back onto its point.
 		var turned := clampf((_waking - 1.6) / 1.4, 0.0, 1.0)
-		var yaw := BossFight.lair_yaw(_woke_at)
+		var yaw := _lair_yaw(_woke_at)
 		var back := Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, STOOD * (1.0 - turned) * k)
 		return [_woke_at + back, yaw + PI * (1.0 - turned), k]
-	if state.stage == "idle" and world.solids:
+	if stage == "idle" and world.solids:
 		for solid: Dictionary in world.solids.list.values():
 			if str(solid.data.get("sleeper", "")) == Site.BOSS:
 				var at: Vector3 = solid.data.at
-				var yaw := BossFight.lair_yaw(at)
+				var yaw := _lair_yaw(at)
 				_gone = 0.0
 				_goal = 0.0
 				return [at + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, STOOD * k), yaw + PI, k]
@@ -142,7 +154,7 @@ func _process(delta: float) -> void:
 func _lay(at: Vector3, yaw: float, k: float) -> void:
 	var turn := Basis(Vector3.UP, yaw)
 	var tail := at + turn * (TAIL * k)
-	var home := world.boss_view.point()
+	var home := point(world)
 	var edge := Vector3(home.x - 4.0, home.y, home.z - Site.ANCHOR_RADIUS)
 	var control: Array[Vector3] = [tail]
 	# Turned away from the hole, its chain goes round it and not through it.
