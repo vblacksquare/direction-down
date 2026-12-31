@@ -65,7 +65,7 @@ func _run() -> void:
 func _fresh() -> Player:
 	_clear()
 	_world.projectiles.clear()  # shots of the dead of earlier checks
-	RunOptions.select({"difficulty": "calm"})  # no dial turned
+	RunOptions.select({"difficulty": "hard"})  # no dial turned
 	_world.run_over = false
 	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": false})
 	# What the game itself has put there as the run began (mods/core/warband).

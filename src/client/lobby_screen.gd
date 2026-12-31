@@ -91,7 +91,6 @@ var _side: ScrollContainer
 var _bottom: VBoxContainer
 var _heading: Label
 var _address_label: Label
-var _grid: GridContainer
 ## What the chosen difficulty changes, under the cards of all of them.
 var _tier_line: Label
 ## Pages open over the lobby.
@@ -440,11 +439,9 @@ func _arrange() -> void:
 	_bottom.offset_top = -margin * (0.5 if low else 1.0)
 	_bottom.offset_bottom = _bottom.offset_top
 	_status.custom_minimum_size.x = wide
-	# A low canvas keeps its height for the players; a narrow card has no room for two difficulties in a row.
+	# A low canvas keeps its height for the players.
 	_address_label.visible = not low
 	_column.add_theme_constant_override("separation", 4 if low else 8)
-	if _grid:
-		_grid.columns = 1 if tight else 2
 	_side.offset_top = margin * 0.4
 	_side.offset_bottom = -margin * 0.4
 
@@ -659,33 +656,36 @@ func _show_mode_options(edits: bool) -> void:
 		_options.add_child(row)
 
 
-## A card for every difficulty, in its colour, with its sign and what it changes.
+## Every difficulty as an order, one under another: its sign, name and word in its colour. What the chosen one changes
+## is said once, under them.
 func _build_difficulty(box: VBoxContainer) -> void:
 	var tiers := RunOptions.difficulties()
 	if tiers.size() < 2:
 		return
 	box.add_child(_text(tr("LOBBY_DIFFICULTY"), 15, UiStyle.text))
-	# Two side by side; what the chosen one changes is said once, under them.
-	var grid := GridContainer.new()
-	grid.name = "Difficulties"
-	_grid = grid
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	box.add_child(grid)
+	var list := VBoxContainer.new()
+	list.name = "Difficulties"
+	list.add_theme_constant_override("separation", 4)
+	box.add_child(list)
 	for def: DifficultyDef in tiers:
-		var card := ChoiceCard.make(tr(def.name_key), tier_line(def), def.color, def.symbol, def.mod_id)
+		var motto := _text_or_none(def.name_key + "_MOTTO")
+		var card := ChoiceCard.make(tr(def.name_key), motto, def.color, def.symbol, def.mod_id)
 		card.name = "Difficulty_" + def.id
 		var desc := tr(def.desc_key)
 		card.tooltip_text = tier_line(def) + ("\n" + desc if desc != def.desc_key else "")
 		card.disabled = true
 		card.pressed.connect(func() -> void: settings_changed.emit({"difficulty": def.id}))
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.hush()
-		grid.add_child(card)
+		card.order(_text_or_none(def.name_key + "_STAMP"), def.grave)
+		list.add_child(card)
 		difficulty_cards[def.id] = card
 	_tier_line = _text("", 13, UiStyle.text_dim)
 	box.add_child(_tier_line)
+
+
+## The text of `key`, "" when there is none.
+func _text_or_none(key: String) -> String:
+	var text := tr(key)
+	return "" if text == key else text
 
 
 ## What a difficulty changes, short, out of its own numbers: "урон врагов +50% · рост угрозы +70%". A dial's words are
@@ -807,7 +807,7 @@ func _show_options(host: bool) -> void:
 		card.chosen = id == _settings.get("difficulty", RunOptions.NORMAL)
 		card.disabled = not host
 		if card.chosen and _tier_line:
-			_tier_line.text = card.words()[1]
+			_tier_line.text = tier_line(Content.difficulties[id])
 	if _modifiers == null:
 		return
 	var chosen: Array = _settings.get("modifiers", [])

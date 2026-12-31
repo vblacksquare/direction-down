@@ -4915,8 +4915,8 @@ everybody shares (the argument since API 1.24; without it only what the server l
 list itself. The hook `chest.roll` gets in `packs` the weights of whom the draw is for. Items given by code
 (`world.give_item`, starting kits) do not ask.
 
-The difficulties of the game are `calm` (the game with no dial turned), `normal` (what is played unless another is
-chosen), `hard` and `merciless`; the modifiers `no_jump`,
+The difficulties of the game are `calm`, `normal` (what is played unless another is chosen), `hard` (the game with no
+dial turned), `merciless` and `suffering`; the modifiers `no_jump`,
 `volatile`, `bloodthirst`, `ambush`, `melting_gold`, `hunted`, `last_life`, `rough_land` and `mindless` (all in
 `mods/core/run_options.gd`; `mindless` takes the enemies' [heads](#squads-and-heads) away and brings four times as many). The
 end screen shows them and the profile counts runs and wins by each. What `ambush` and `hunted` call in is picked from
@@ -4924,20 +4924,22 @@ the enemies the difficulty and the [alarms](#factions-shields-auras-and-alarms) 
 army early. A mod adds its own in a both-side mod:
 
 ```gdscript
-# "order" places it in the list: calm 0, normal 1, hard 2, merciless 3.
-api.difficulty({"id": "nightmare", "order": 4, "color": Color(0.6, 0.45, 0.85), "symbol": "skull",
+# "order" places it in the list: calm 0, normal 1, hard 2, merciless 3, suffering 4.
+api.difficulty({"id": "nightmare", "order": 5, "color": Color(0.6, 0.45, 0.85), "symbol": "skull",
     "dials": {"enemy_damage": 2.0}, "rules": {"elite_chance_max": 0.6}})
 
 api.modifier({"id": "moon", "dials": {"gravity": 0.4},
     "hooks": {"run.started": func(ctx: Dictionary) -> void: print("low gravity")}})
 ```
 
-The lobby shows each difficulty as a card. `color` is its colour, `symbol` its sign: `"wave"`, `"diamond"` (the
-default), `"chevrons"`, `"skull"`, or the name of a picture in the mod's `icons` folder. The line on the card is made of
+The lobby shows each difficulty as a card, one under another. Since API 1.36 the text `DIFFICULTY_<ID>_MOTTO` is
+written under its name, `DIFFICULTY_<ID>_STAMP` is stamped across it, and `grave = true` makes it a black card with a
+mourning band; all three may be left out. `color` is its colour, `symbol` its sign: `"wave"`, `"diamond"` (the
+default), `"chevrons"`, `"skull"`, `"note"`, `"seal"`, `"hourglass"`, `"torn"` (the last four since API 1.36), or the name of a picture in the mod's `icons` folder. The line under the cards, about the chosen one, is made of
 the numbers themselves, «урон врагов +50% · рост угрозы +70%»: a dial's words are the text `TIER_<ID>` with `%s` for the
 change, a rule's `TIER_RULE_<ID>` with `%s` for the value (one between 0 and 1 is written as a percentage). The game has
 words for `spawn_rate`, `enemy_damage`, `enemy_health`, `difficulty_growth` and `revive_health`; when one of a difficulty's dials or
-rules has none, its card shows the description instead.
+rules has none, that line is the description instead.
 
 Their names are `DIFFICULTY_<ID>` and `MODIFIER_<ID>`, their descriptions the same with `_DESC` (say what changes, with
 the numbers). `dials` and `rules` are as for a mode; several that turn one dial are multiplied, of one rule the last by

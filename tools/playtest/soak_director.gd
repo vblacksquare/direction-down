@@ -14,7 +14,7 @@ const DIR := "res://tools/playtest/"
 ## A run takes its settings from these in turn (the run's number modulo the length).
 const PLAYERS := [4, 8, 1, 8, 4, 8]
 const ENEMIES := [400, 600, 300, 600, 300, 500]
-const DIFFICULTIES := ["normal", "hard", "calm", "merciless", "normal", "hard", "normal"]
+const DIFFICULTIES := ["normal", "hard", "calm", "merciless", "suffering", "hard", "normal"]
 const MODIFIERS := [[], ["volatile", "bloodthirst"], [], ["ambush", "melting_gold", "hunted"], [],
 	["no_jump", "last_life"], [], ["volatile", "ambush", "hunted"]]
 const PACKS_OFF := [[], [], [], ["arsenal", "bastion", "brink"], [], ["harvest", "relics", "requiem", "vows"], ["chancery", "sideshow", "clockwork"]]

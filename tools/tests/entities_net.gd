@@ -64,7 +64,7 @@ func _run() -> void:
 	Net.args["no-lobby"] = "true"
 	Net.args["sim-lag"] = str(LAG)
 	# The game with no dial turned: normal makes the blow below harder.
-	Net.args["difficulty"] = "calm"
+	Net.args["difficulty"] = "hard"
 	await _check_match()
 	Net.disconnect_from_server()
 	Net.stop_local_server()
