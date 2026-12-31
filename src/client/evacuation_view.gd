@@ -155,10 +155,8 @@ func apply(p_state: Dictionary) -> void:
 	var gun := not gunless()
 	match state.stage:
 		"charge":
-			if gun:
+			if gun:  # without one it stays quiet: the boss is still dying, the alarm comes with the countdown
 				Sfx.play_at("sight_part", state.center)
-			else:
-				Sfx.play("evacuation_alarm")
 		"open":
 			if gun:
 				Sfx.play_at("sight_part", state.center)
