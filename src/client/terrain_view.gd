@@ -308,6 +308,7 @@ func _colour_row(j: int) -> void:
 	out_b.resize(n * 4)
 	var z := -half + j
 	var target := _layout.target_rect
+	var abyss := _layout.abyss
 	for i in n:
 		var x := -half + i
 		var k := j * n + i
@@ -316,6 +317,12 @@ func _colour_row(j: int) -> void:
 		var h_e := t[j * n + mini(i + 1, n - 1)]
 		var h_n := t[maxi(j - 1, 0) * n + i]
 		var h_s := t[mini(j + 1, n - 1) * n + i]
+		# The void is no slope: ground at its edge lies as flat as it is.
+		if minf(minf(h_w, h_e), minf(h_n, h_s)) < abyss:
+			h_w = h if h_w < abyss else h_w
+			h_e = h if h_e < abyss else h_e
+			h_n = h if h_n < abyss else h_n
+			h_s = h if h_s < abyss else h_s
 		var gx := (h_e - h_w) * 0.5
 		var gz := (h_s - h_n) * 0.5
 		var ny := 1.0 / sqrt(1.0 + gx * gx + gz * gz)
@@ -441,7 +448,9 @@ func _colour_row(j: int) -> void:
 ## one tone, so that the land reads as large calm shapes and not as one flat sheet. Worker thread.
 func _relief_tone(i: int, j: int, x: float, z: float, near: float) -> float:
 	var h := _layout.terrain[j * _n + i]
-	var form := (h - _mean_round(i, j, FORM_NEAR)) * FORM_NEAR_GAIN + (h - _mean_round(i, j, FORM_FAR)) * FORM_FAR_GAIN
+	# Round a void the heights about a sample say nothing of its form.
+	var form := 0.0 if _layout.has_abyss() else (h - _mean_round(i, j, FORM_NEAR)) * FORM_NEAR_GAIN \
+		+ (h - _mean_round(i, j, FORM_FAR)) * FORM_FAR_GAIN
 	var f := LevelNoise.fbm(x - 510.0, z + 270.0, FIELD_SIZE, 2, SEED_FIELD)
 	var field := LevelNoise.smooth(0.52, 0.57, f) - LevelNoise.smooth(0.46, 0.41, f)
 	# A little above nothing on the whole: the hollows must not make the land darker than it was.
@@ -520,6 +529,21 @@ func _build_chunk_arrays(idx: int) -> void:
 			var e := c + 1
 			var k := (gz0 + j) * n + gx0 + i
 			var across := not v.is_empty() and LevelTerrain.saws(t, k, n)
+			# Over a void only the triangles that are ground (LevelGenerator.ground_halves).
+			if _layout.abyss > -INF:
+				var halves := LevelGenerator.ground_halves(t[k], t[k + 1], t[k + n], t[k + n + 1], _layout.abyss)
+				across = halves & 4 != 0
+				if halves & 1 != 0:
+					indices[f] = a
+					indices[f + 1] = b
+					indices[f + 2] = c if across else e
+					f += 3
+				if halves & 2 != 0:
+					indices[f] = b if across else a
+					indices[f + 1] = e
+					indices[f + 2] = c
+					f += 3
+				continue
 			# Ground deep in the rock of the vault is not drawn.
 			if v.is_empty() or not LevelTerrain.buried(t, v, k, k + 1, k + (n if across else n + 1)):
 				indices[f] = a

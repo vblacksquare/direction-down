@@ -363,11 +363,11 @@ func _put(groups: Dictionary, group: String, mesh: Mesh, kind: String, p: Vector
 	groups[group][1] = buf
 
 
-## True where nothing may be scattered: water, the target site, outside the terrain.
+## True where nothing may be scattered: water, the target site, outside the terrain, a void and its edge.
 func _blocked(x: float, z: float) -> bool:
 	if absf(x) >= _half - 1.0 or absf(z) >= _half - 1.0:
 		return true
-	if _layout.is_water(x, z, 0.4):
+	if _layout.is_water(x, z, 0.4) or not _layout.is_firm(x, z, 0.6):
 		return true
 	return _layout.target_rect.size != Vector2.ZERO and _layout.target_rect.grow(0.8).has_point(Vector2(x, z))
 

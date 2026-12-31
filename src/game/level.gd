@@ -42,6 +42,8 @@ const BURIED := 1.0
 const HEADROOM := 3.0
 ## Under a vault: with less than this between floor and vault a cell is rock to whoever looks for a way.
 const PASSAGE := 2.0
+## Over a void (Layout.abyss): what is put on the level keeps this far from the edge, metres.
+const EDGE_CLEAR := 1.5
 
 ## What marks the cannon target site (OrbitalSight draws it).
 const TARGET_COLOR := Color(1.0, 0.72, 0.15)
@@ -370,6 +372,25 @@ func chest_point(r: RandomNumberGenerator, high_share: float = 0.35) -> Vector3:
 	return ground_point(r)
 
 
+## Whether (x, z) is over the void (Layout.abyss); false on a level without one.
+func is_void(x: float, z: float) -> bool:
+	return layout.is_void(x, z)
+
+
+## `p`, or, over the void or within `margin` metres of its edge, the nearest ground that far in from the edge, at the
+## ground's height there. p itself with no void, and if there is none within 120 m.
+func firm_near(p: Vector3, margin: float = EDGE_CLEAR) -> Vector3:
+	if layout.is_firm(p.x, p.z, margin):
+		return p
+	for ring in range(1, 121):
+		var around := maxi(8, ring * 4)
+		for k in around:
+			var at := p + Vector3(ring, 0.0, 0.0).rotated(Vector3.UP, TAU * k / around)
+			if layout.is_firm(at.x, at.z, margin) and distance_outside(at) == 0.0:
+				return Vector3(at.x, layout.terrain_at(at.x, at.z), at.z)
+	return p
+
+
 ## `room`: metres round the point that must be free and close to level too, for something that big.
 func ground_point(r: RandomNumberGenerator, room: float = 0.0) -> Vector3:
 	if room > 0.0:
@@ -416,7 +437,8 @@ func high_points() -> Array[Vector3]:
 			continue  # the wood goes on far over the box: what was meant to be stood on is inside it
 		else:
 			top = ledge
-		if top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN or layout.is_water(top.x, top.z, 1.0) \
+		if layout.is_void(top.x, top.z) or top.y - layout.terrain_at(top.x, top.z) < HIGH_MIN \
+				or layout.is_water(top.x, top.z, 1.0) \
 				or target_rect.grow(3.0).has_point(Vector2(top.x, top.z)) or (tide and tide.floods(top)):
 			continue
 		if room(top.x, top.z) < HEADROOM:
@@ -654,6 +676,8 @@ func open_ground(p: Vector3) -> bool:
 func _chest_spot_ok(p: Vector3) -> bool:
 	if target_rect.grow(3.0).has_point(Vector2(p.x, p.z)) or layout.is_barred(p.x, p.z):
 		return false
+	if not layout.is_firm(p.x, p.z, EDGE_CLEAR):
+		return false
 	if height_at(p.x, p.z) > p.y + 0.05 or layout.is_water(p.x, p.z, 1.0) or (tide and tide.floods(p)):
 		return false
 	if not vault.is_empty() and room(p.x, p.z) < HEADROOM:
@@ -845,6 +869,7 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 	var across := ceili(float(quads) / CHUNK)
 	var t := p_layout.terrain
 	var v := p_layout.vault
+	var abyss := p_layout.abyss
 	var out: Array = []
 	out.resize(across * across)
 	LevelTerrain.each(out.size(), func(index: int) -> void:
@@ -864,6 +889,13 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 				var c := Vector3(i, t[k + n], j + 1)
 				# Under a vault a steep square may be cut the other way, as it is drawn.
 				var other := not v.is_empty() and LevelTerrain.saws(t, k, n)
+				# Over a void only the triangles that are ground.
+				var halves := 3
+				if abyss > -INF:
+					halves = LevelGenerator.ground_halves(t[k], t[k + 1], t[k + n], t[k + n + 1], abyss)
+					if halves == 0:
+						continue
+					other = halves & 4 != 0
 				faces[f] = a
 				faces[f + 1] = b
 				faces[f + 2] = c if other else e
@@ -871,8 +903,13 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 				faces[f + 4] = e
 				faces[f + 5] = c
 				f += 6
+				if halves & 3 != 3:
+					if halves & 1 == 0:
+						for s in 3:
+							faces[f - 6 + s] = faces[f - 3 + s]
+					f -= 3
 				# Ground deep in the rock of the vault is left out.
-				if not v.is_empty():
+				elif not v.is_empty():
 					var first := LevelTerrain.buried(t, v, k, k + 1, k + (n if other else n + 1))
 					var second := LevelTerrain.buried(t, v, k + (1 if other else 0), k + n + 1, k + n)
 					if first and not second:
@@ -972,6 +1009,7 @@ static func terrain_heights(p_layout: LevelGenerator.Layout, parallel: bool) -> 
 	var n := p_layout.samples()
 	var per := int(1.0 / HCELL)
 	var hsize := int(p_layout.outer_half() * 2.0 / HCELL)
+	var abyss := p_layout.abyss
 	# One metre of rows of cells to an index.
 	var strips: Array = []
 	strips.resize(n - 1)
@@ -984,11 +1022,13 @@ static func terrain_heights(p_layout: LevelGenerator.Layout, parallel: bool) -> 
 			var h10 := t[k + 1]
 			var h01 := t[k + n]
 			var h11 := t[k + n + 1]
+			var holed := abyss > -INF and minf(minf(h00, h10), minf(h01, h11)) < abyss
 			for dz in per:
 				var fz := (dz + 0.5) / per
 				var row := dz * hsize + i * per
 				for dx in per:
-					strip[row + dx] = LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
+					strip[row + dx] = LevelGenerator.firm_height(h00, h10, h01, h11, (dx + 0.5) / per, fz, abyss) if holed \
+						else LevelGenerator.triangle_height(h00, h10, h01, h11, (dx + 0.5) / per, fz)
 		strips[j] = strip, parallel)
 	var out := PackedFloat32Array()
 	for strip: PackedFloat32Array in strips:
@@ -1128,7 +1168,7 @@ func is_open(x: float, z: float) -> bool:
 	return i >= 0 and j >= 0 and i < n and j < n and _open[j * n + i] == 2
 
 
-## For LevelPrep, of a layout with a vault: [the spots of open_spots, a mark for every sample of the terrain, 2 where a
+## For LevelPrep, of a layout with a vault or a void: [the spots of open_spots, a mark for every sample of the terrain, 2 where a
 ## player gets from the spawn and back]. A pit that can be dropped into and not climbed out of is not walked.
 static func walked(p_layout: LevelGenerator.Layout) -> Array:
 	var n := p_layout.samples()
@@ -1148,7 +1188,7 @@ static func walked(p_layout: LevelGenerator.Layout) -> Array:
 		if absf(z) >= inside:
 			continue
 		for i in range(0, n, 2):
-			if mark[j * n + i] == 2 and absf(i - half) < inside:
+			if mark[j * n + i] == 2 and absf(i - half) < inside and p_layout.is_firm(i - half, z, EDGE_CLEAR):
 				spots.append(Vector3(i - half, t[j * n + i], z))
 	return [spots, mark]
 
@@ -1168,9 +1208,9 @@ static func _flood(p_layout: LevelGenerator.Layout, first: int, mark: PackedByte
 		head += 1
 		for d in around:
 			var o := k + d
-			if o < 0 or o >= n * n or mark[o] != over:
+			if o < 0 or o >= n * n or mark[o] != over or t[o] < p_layout.abyss:
 				continue
-			if (t[k] - t[o] if back else t[o] - t[k]) > climb or v[o] - maxf(t[o], t[k]) < HEADROOM:
+			if (t[k] - t[o] if back else t[o] - t[k]) > climb or (not v.is_empty() and v[o] - maxf(t[o], t[k]) < HEADROOM):
 				continue
 			mark[o] = over + 1
 			queue.append(o)
@@ -1235,8 +1275,8 @@ func _build_visuals(pieces: Array[LevelPieceDef], run_seed: int) -> void:
 	await _begin_step(0.97)
 	Perf.step("level: ground blend")
 	GroundBlend.use(layout, _view)
-	# Under a vault there is no far off to see.
-	if not layout.has_vault():
+	# Under a vault there is no far off to see, and round a void there is no far land.
+	if not layout.has_vault() and not layout.has_abyss():
 		Perf.step("level: far ground")
 		var land := FarGround.new()
 		land.build(layout)
@@ -1464,6 +1504,8 @@ func _border_fog() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The shader puts it before the camera: always in view.
 	mi.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
+	# Round a void the far things are seen past the border: no bank of fog stands before them.
+	mi.visible = not layout.has_abyss()
 	add_child(mi)
 
 

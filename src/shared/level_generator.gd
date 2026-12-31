@@ -22,6 +22,8 @@ const TRIES_PER_TIER := 600
 const TRIES_PER_SPECIAL := 300
 ## Water level value of a sample without water.
 const WATER_NONE := -1000.0
+## Over a void (Layout.abyss) the height of a place with no ground in it is this far under the void's line.
+const VOID_DROP := 100.0
 ## Layout meta a planet's shape may set: a PackedByteArray, one per terrain sample, not 0 where no grass grows.
 const BARE := &"bare_ground"
 ## A megastructure this large (blocks) is placed at most once in a world.
@@ -160,6 +162,12 @@ class Layout:
 	## Terrain height on a 1 m grid of (total*10+1)^2 samples, row-major, x = -half + i, z = -half + j:
 	## pieces + macro relief + river + craters, spawn and target flattened.
 	var terrain := PackedFloat32Array()
+	## The void (since API 1.35): ground lower than this is no ground at all. -INF: there is none. Only a square of the
+	## grid whose corners are all above it is ground, or three of them (the triangle they make): nothing is drawn or
+	## collides anywhere else. Whoever drops under this height is swallowed (a player is put back on firm ground at a
+	## price, an enemy dies, a boss is put back), nobody on foot walks over the edge by itself, and nothing is put down
+	## there.
+	var abyss := -INF
 	## The vault: a second height field on the same samples, the height of its underside, INF where the sky is open.
 	## Empty: no vault at all. Everything at or above it is rock: it collides, stops projectiles and flyers, and nothing
 	## appears there. A wall is the ground rising until it meets it. A generator or a planet's `shape` may fill it
@@ -297,6 +305,28 @@ class Layout:
 		var swell := macro_amplitude * (LevelNoise.fbm(x, z, macro_wavelength, 2, macro_seed) - 0.5) * 4.0
 		return swell + relief.at(x, z) - relief.base if relief else swell
 
+	## Whether there is a void anywhere in it (abyss).
+	func has_abyss() -> bool:
+		return abyss > -INF
+
+	## Whether (x, z) is over the void: no ground there.
+	func is_void(x: float, z: float) -> bool:
+		return abyss > -INF and terrain_at(x, z) < abyss
+
+	## Whether (x, z) and everything `margin` metres round it is ground.
+	func is_firm(x: float, z: float, margin: float = 0.0) -> bool:
+		if abyss == -INF:
+			return true
+		if terrain_at(x, z) < abyss:
+			return false
+		if margin > 0.0:
+			var across := margin * 0.7071
+			for at: Vector2 in [Vector2(margin, 0.0), Vector2(-margin, 0.0), Vector2(0.0, margin), Vector2(0.0, -margin),
+					Vector2(across, across), Vector2(-across, across), Vector2(across, -across), Vector2(-across, -across)]:
+				if terrain_at(x + at.x, z + at.y) < abyss:
+					return false
+		return true
+
 	## Terrain height under (x, z): the surface of the triangles the collision and the mesh use
 	## (each metre square is cut along its (x0, z0) - (x1, z1) diagonal). 0 outside the square.
 	func terrain_at(x: float, z: float) -> float:
@@ -307,8 +337,12 @@ class Layout:
 			return 0.0
 		var i := int(gx)
 		var j := int(gz)
-		return LevelGenerator.triangle_height(terrain[j * n + i], terrain[j * n + i + 1], terrain[(j + 1) * n + i],
-			terrain[(j + 1) * n + i + 1], gx - i, gz - j)
+		var k := j * n + i
+		if abyss > -INF:
+			return LevelGenerator.firm_height(terrain[k], terrain[k + 1], terrain[k + n], terrain[k + n + 1], gx - i,
+				gz - j, abyss)
+		return LevelGenerator.triangle_height(terrain[k], terrain[k + 1], terrain[k + n], terrain[k + n + 1], gx - i,
+			gz - j)
 
 	## Whether nothing of the run may be put down at (x, z) (see barred).
 	func is_barred(x: float, z: float) -> bool:
@@ -337,6 +371,41 @@ class Layout:
 	func water_depth(x: float, z: float) -> float:
 		var w := water_at(x, z)
 		return maxf(w - terrain_at(x, z), 0.0) if w > LevelGenerator.WATER_NONE else 0.0
+
+## Which halves of a square over a void are ground, its corners h00 (x0, z0), h10, h01 and h11 and the void's line
+## `abyss`: 1 the first triangle, 2 the second, with 4 the square is cut along its other diagonal. Usually the first
+## is (00, 10, 11) and the second (00, 11, 01); cut the other way they are (00, 10, 01) and (10, 11, 01). A square with
+## one corner in the void keeps the triangle of the other three, whichever way that cuts it.
+static func ground_halves(h00: float, h10: float, h01: float, h11: float, abyss: float) -> int:
+	var void00 := h00 < abyss
+	var void10 := h10 < abyss
+	var void01 := h01 < abyss
+	var void11 := h11 < abyss
+	match int(void00) + int(void10) + int(void01) + int(void11):
+		0:
+			return 3
+		1:
+			if void00:
+				return 6
+			if void11:
+				return 5
+			return 2 if void10 else 1
+	return 0
+
+
+## The height at (fx, fz) of a square over a void (both 0 to 1), by the triangles ground_halves keeps; VOID_DROP under
+## `abyss` where it keeps none.
+static func firm_height(h00: float, h10: float, h01: float, h11: float, fx: float, fz: float, abyss: float) -> float:
+	var halves := ground_halves(h00, h10, h01, h11, abyss)
+	if halves == 3:
+		return triangle_height(h00, h10, h01, h11, fx, fz)
+	if halves == 6 and fx + fz >= 1.0:
+		return h11 + (h01 - h11) * (1.0 - fx) + (h10 - h11) * (1.0 - fz)
+	if halves == 5 and fx + fz <= 1.0:
+		return h00 + (h10 - h00) * fx + (h01 - h00) * fz
+	if (halves == 2 and fz >= fx) or (halves == 1 and fx >= fz):
+		return triangle_height(h00, h10, h01, h11, fx, fz)
+	return abyss - VOID_DROP
 
 
 ## Height inside one metre square from its corner heights (h00 at the lowest x and z, h10 one step along

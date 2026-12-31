@@ -92,7 +92,8 @@ static func read_rows(layout: LevelGenerator.Layout, into: PackedFloat32Array, f
 		for i in CELLS + 1:
 			var x := lerpf(-half, half, float(i) / CELLS)
 			var k := row + clampi(roundi(x + outer), 0, n - 1)
-			var y := terrain[k]
+			# A void is shown as a low floor at its line, so that what stands over it still has its relief.
+			var y := maxf(terrain[k], layout.abyss)
 			var wet := water[k] > LevelGenerator.WATER_NONE and y < water[k]
 			if sea != Vector2.ZERO and x * sea.x + z * sea.y > coast * 0.99:
 				wet = true
