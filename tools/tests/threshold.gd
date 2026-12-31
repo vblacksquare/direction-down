@@ -37,6 +37,7 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	_check_same_level()
+	_check_other_rules()
 	var mirrors := {}
 	var shapes := {}
 	for i in SEEDS:
@@ -82,6 +83,22 @@ func _check_same_level() -> void:
 	_check("... and as high everywhere a body may stand", off, 0)
 	server.free()
 	client.free()
+
+
+## A mod's "level.rules" shrinks or grows every map: the station keeps its own size, on the server and on a client.
+func _check_other_rules() -> void:
+	var as_it_is := _build(77, false)
+	for asked: Dictionary in [{"map_blocks": 15, "ring_blocks": 2}, {"map_blocks": 71, "ring_blocks": 14}]:
+		var shrink := func(ctx: Dictionary) -> void: ctx.rules.merge(asked, true)
+		Hooks.on("level.rules", shrink)
+		for with_visuals: bool in [false, true]:
+			var level := _build(77, with_visuals)
+			_check("with %s the %s's station is as it is" % [asked, "client" if with_visuals else "server"],
+				[level.layout.terrain == as_it_is.layout.terrain, level.map_half == as_it_is.map_half,
+				level.spawn_rect == as_it_is.spawn_rect, level.open_spots().size() > 1000], [true, true, true, true])
+			level.free()
+		Hooks.off("level.rules", shrink)
+	as_it_is.free()
 
 
 ## Notes a failure of a check made once a seed, to be told once.

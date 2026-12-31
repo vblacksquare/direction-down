@@ -61,6 +61,7 @@ func _run() -> void:
 	_check_things()
 	_check_nobody_walks_in()
 	_check_other_levels()
+	_check_past_the_edge()
 	DirAccess.remove_absolute(Settings.path)
 	print("[test] abyss: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -249,6 +250,14 @@ func _check_other_levels() -> void:
 	var p := Vector3(3.0, 40.0, 4.0)
 	_check("... and no point of it is moved", level.firm_near(p), p)
 	level.queue_free()
+
+
+## A generator of a mod's with its spawn past the edge of its own map: the walk out starts inside it all the same.
+func _check_past_the_edge() -> void:
+	var odd := LevelGenerator.blank(6, 1)
+	odd.abyss = -30.0
+	odd.spawn_rect = Rect2(500.0, 500.0, 8.0, 8.0)
+	_check("a spawn past the edge of the map breaks nothing", Level.walked(odd).size(), 2)
 
 
 func _deck(p_name: String) -> Dictionary:
