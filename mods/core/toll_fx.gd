@@ -259,6 +259,11 @@ class Drag extends Node:
 	## Slower than that he only shifts his feet, and from that speed on he runs and they raise the dust, m/s.
 	const WALKS := 0.5
 	const RUNS := 4.0
+	## A foot has come down when its ankle is below the first height again after it was above the second, metres of an unscaled
+	## figure (standing it is at 0.115). Not GroundTracks.Walker: in his run the right foot hangs a moment at 0.17 on its way
+	## down, which that one takes for the step.
+	const PLANTED := 0.125
+	const LIFTED := 0.15
 	## Shorter ways of a foot are no step, metres. At a walk he comes down so much more softly, dB.
 	const LEAST := 0.3
 	const SOFTLY := -5.0
@@ -270,7 +275,8 @@ class Drag extends Node:
 	var _high := false
 	var _gone := 0.0
 	var _feet: Array[BoneAttachment3D] = []
-	var _walker := GroundTracks.Walker.new()  # knows when a foot is down, whatever the clip and the ground
+	var _up: Array[bool] = [false, false]
+	var _stepped: Array[Vector3] = [Vector3.INF, Vector3.INF]  # where each foot came down the last time
 
 	func _process(delta: float) -> void:
 		if delta <= 0.0 or not is_instance_valid(player) or player.world == null or player.world.fx_root() == null:
@@ -325,13 +331,19 @@ class Drag extends Node:
 				continue
 			var at := _feet[i].global_position
 			var above := at.y - player.visual.global_position.y
-			# Asked every frame, also in the air: it has to know how high the foot was.
-			if not _walker.lands(i, above) or not goes:
+			var height := above / player.visual.global_basis.get_scale().y
+			# Followed every frame, also in the air: whether the foot was up.
+			if height > LIFTED:
+				_up[i] = true
+			if not _up[i] or height > PLANTED:
+				continue
+			_up[i] = false
+			if not goes:
 				continue
 			at.y -= above
-			if Vector2(at.x - _walker.printed[i].x, at.z - _walker.printed[i].z).length() < LEAST:
+			if Vector2(at.x - _stepped[i].x, at.z - _stepped[i].z).length() < LEAST:
 				continue
-			_walker.printed[i] = at
+			_stepped[i] = at
 			# The foot by the sword is the heavier one.
 			var loud := (0.0 if i == 0 else -2.5) + (0.0 if speed > RUNS else SOFTLY)
 			Sfx.play_at("toll_step", at, loud)

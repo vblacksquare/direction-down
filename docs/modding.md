@@ -2891,7 +2891,7 @@ it. `mods/core/ruda_wake.gd`, the embers and ribbons behind the mage in flight, 
 
 The game plays `step` for whoever plays a character, once every 1.7 m, which fits the hero's stride. A model with a stride
 of its own sets `"own_steps": true` (since API 1.36) and says itself when a foot is down, from its aura: `Drag` in
-`mods/core/toll_fx.gd` is an example (`GroundTracks.Walker` knows when a foot lands). A walker (`rig`) needs none of it.
+`mods/core/toll_fx.gd` is an example. A walker (`rig`) needs none of it.
 
 ### Weapon classes
 
