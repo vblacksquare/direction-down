@@ -57,7 +57,7 @@ void fragment() {
 		float lump = sin(p.x * 3.1 + seed * 20.0 + clock * 0.21) * sin(p.y * 2.3 - seed * 11.0 + clock * 0.17);
 		a = smoothstep(1.0, 0.0, length(p) + lump * 0.25);
 		a = a * a * 0.085;
-		float depth = texture(depth_tex, SCREEN_UV).r;
+		float depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 		vec4 seen = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 		// Soft where it meets the floor, and nothing of it hangs in front of the void as a wall.
 		a *= smoothstep(0.0, 1.8, VERTEX.z - seen.z / seen.w);
