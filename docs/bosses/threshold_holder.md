@@ -56,6 +56,12 @@ It never goes far from its point (14 m): the chain holds it.
 - **Ruda**: the waves pass under her, the stones and the pull do not: come down behind a stump.
 - **Toll**: close as Navij; its knee after a forced catch is his time.
 
+## Damage a minute
+
+By the count of [../rebalance/bosses.md](../rebalance/bosses.md) (one attack in four hits, further shots at half,
+0.7 s between two, `damage_pct` in): about 116 a minute, the goal being 114. Health 5200 against 3700-4000 of the
+others, their growth with difficulty and heroes. Counted, not simulated or played.
+
 ## The drop
 
 **The Last Link** (yellow): armor, and a chance on a blow to chain the target in place.
