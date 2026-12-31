@@ -212,7 +212,7 @@ func _check_projectiles() -> void:
 func _check_attacks() -> void:
 	var id := ""
 	for def: EnemyAttackDef in Content.enemy_attacks.values():
-		if def.shape == "circle" and def.at != "players":
+		if def.shape == "circle" and def.at != "players" and def.grows:
 			id = def.id
 	if id == "":
 		_api_attack()

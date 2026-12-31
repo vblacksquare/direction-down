@@ -2042,9 +2042,12 @@ func lie(def_id: String, anim_name: String, at: Vector3, yaw: float) -> EnemyCas
 
 ## A body that is no enemy and stays: `anim_name` once from `since` seconds into it, then its end (World.lay_body).
 ## Null until the type's animation is loaded.
-func lay_body(def_id: String, anim_name: String, at: Vector3, yaw: float, since: float) -> EnemyCasts.Figure:
+func lay_body(def_id: String, anim_name: String, at: Vector3, yaw: float, since: float,
+		size: float) -> EnemyCasts.Figure:
 	var figure := lie(def_id, anim_name, at, yaw)
 	if figure:
+		if size > 0.0:
+			figure.size = size
 		figure.dormant = false
 		figure.corpse = true
 		# It neither burns nor makes way for the next dead.

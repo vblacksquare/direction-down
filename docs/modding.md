@@ -1549,11 +1549,12 @@ func _pop(world: World, death: Dictionary) -> bool:
 
 For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
 
-**A body that stays** (since API 1.35). `world.lay_body(def_id, clip, at, yaw, since = 0.0)`, on a client, lays the model
-of an enemy type where you say as a body of no enemy: it plays `clip` once and holds its end, neither burns nor is pushed
-out by the other dead, and goes with the level. Move it by the `at` and `yaw` of what it returns; `world.body_lies(body)`
-says whether it is still there. Null means the model is not loaded yet: ask again on a later frame. The Holder kneels as
-stone this way (its `death_view` returns true).
+**A body that stays** (since API 1.35). `world.lay_body(def_id, clip, at, yaw, since = 0.0, size = 0.0)`, on a client,
+lays the model of an enemy type where you say as a body of no enemy: it plays `clip` once and holds its end, neither
+burns nor is pushed out by the other dead, and goes with the level. `size` is times its model, 0 for the definition's own:
+a death view passes its `death.scale`, so that a boss that died bigger lies bigger. Move it by the `at` and `yaw` of what
+it returns; `world.body_lies(body)` says whether it is still there. Null means the model is not loaded yet: ask again on
+a later frame. The Holder kneels as stone this way (its `death_view` returns true).
 
 ### Who lives where
 
