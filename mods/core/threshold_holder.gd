@@ -96,6 +96,7 @@ func _register() -> void:
 	api.on("damage.after", _on_hit)
 	api.on("player.swallowed", _swallowed)
 	api.on("boss.activate", _rise)
+	api.on("level.choose", _coming)
 	api.on("solid.draw", Fx.draw_solid.bind(api.mod.dir))
 
 
@@ -351,6 +352,15 @@ func _rise(ctx: Dictionary) -> void:
 	for s: Dictionary in world.solids.list.values():
 		if (s.data as Dictionary).has("sleeper") and str(s.data.sleeper) == ID:
 			world.solids.remove(s.id)
+
+
+## It stands on the station from the moment the level is there, before anybody has joined: the first to join is told of it
+## with the rest of the level.
+func _coming(ctx: Dictionary) -> void:
+	var world: Variant = ctx.get("world")
+	# Only a server that has nobody yet: later levels are cleared and built after this, and every tick keeps it up.
+	if world is World and (world as World).is_server and (world as World).players.is_empty():
+		_keep_sleeper.call_deferred(world)
 
 
 ## While nobody has woken it, it stands on the Threshold: a solid says so to the clients, who draw it (BossView).
