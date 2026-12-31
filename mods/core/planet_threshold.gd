@@ -13,7 +13,7 @@ const DIR := "level/threshold"
 
 static func register(api: ModApi) -> void:
 	# Out of the draw: the journey comes here by itself, after the planets of a round.
-	api.planet({"id": ID, "journey_order": -1, "generator": _blank, "generator_threaded": true,
+	api.planet({"id": ID, "journey_order": -1, "journey_end": true, "generator": _blank, "generator_threaded": true,
 		"boss": Site.BOSS})
 	Hole.register(api)
 	Holder.register(api)

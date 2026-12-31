@@ -2750,7 +2750,7 @@ func _s_level_ready() -> void:
 ## The way off the planet (Evacuation.state()); on join and on every change.
 @rpc("authority", "reliable")
 func _s_evacuation(state: Dictionary) -> void:
-	if state.get("stage", "") == "leaving" and Journey.on():
+	if state.get("stage", "") == "leaving" and Journey.goes_on(_level_info):
 		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
 	RunEnding.foresee(self, evacuation_view.state)

@@ -134,7 +134,7 @@ func step(dt: float) -> void:
 
 ## A player pressed "interact": the countdown starts if they stand in the open zone, and while it runs it is their vote.
 func try_leave(p: Player) -> bool:
-	if stage == "leaving" and Journey.on():
+	if stage == "leaving" and Journey.goes_on(world.stages.info):
 		return world.run_time - leaves_at < SAME_WISH or _vote(p)
 	if not can_leave(state(), p) or world.run_over:
 		return false
@@ -150,7 +150,7 @@ func try_leave(p: Player) -> bool:
 	_whole = {}
 	_settle = 0.0
 	# The next planet is made ready while the zone is held (only when somebody is there to be kept waiting).
-	if Journey.on() and not world.ready_peers.is_empty():
+	if Journey.goes_on(world.stages.info) and not world.ready_peers.is_empty():
 		LevelPrep.expect(Stages.after(world.stages.info))
 	print("[server] evacuation: %s wants to leave, %.0fs left" % [p.player_name, rules.time])
 	_send(world.ready_peers.keys())
@@ -341,7 +341,7 @@ func _depart() -> void:
 	print("[server] evacuation: %d left the planet, %d stayed behind" % [saved.size(), _lost.size()])
 	_send(world.ready_peers.keys())
 	var ctx := {"world": world, "saved": saved.duplicate(), "lost": _lost.duplicate(),
-		"home": not Journey.on() or goes_home(homeward.keys(), saved)}
+		"home": not Journey.goes_on(world.stages.info) or goes_home(homeward.keys(), saved)}
 	Hooks.emit("evacuation.end", ctx)
 	_home = bool(ctx.home)
 
@@ -367,7 +367,7 @@ func _burn() -> void:
 		return
 	stage = "over"
 	_send(world.ready_peers.keys())
-	if saved.is_empty() or not Journey.on():
+	if saved.is_empty() or not Journey.goes_on(world.stages.info):
 		world.finish_run(not saved.is_empty())
 	else:
 		world.journey.depart(_home)
