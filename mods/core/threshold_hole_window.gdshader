@@ -214,9 +214,7 @@ void fragment() {
 	vec3 perp = dir - hole_dir * dot(dir, hole_dir);
 	vec3 right = normalize(cross(hole_dir, vec3(0.0, 1.0, 0.0)));
 	vec2 q = vec2(dot(perp, right), dot(perp, cross(right, hole_dir))) / max(length(perp), 1e-4) * theta / radius;
-	// Through the glass the far cloud would pass for violet beside the gold: it is greyed.
-	float luma = dot(col, vec3(0.3, 0.55, 0.15));
-	col = mix(col, luma * vec3(0.8, 0.98, 1.18), 0.6 * (1.0 - smoothstep(0.03, 0.2, luma)));
+	col = through_dome(col);
 	col = wreck(col, q, size / radius, max(fwidth(theta) / radius, 0.004));
 	float aslant = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 	col += glass_color * (0.012 + 0.16 * aslant * aslant * aslant);
