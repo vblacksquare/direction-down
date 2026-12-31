@@ -236,7 +236,7 @@ func _items() -> void:
 		"values": RUN_LEVELS})
 	_item("toll_debt", {"values": DEBT_LEVELS, "triggers": {"hurt": owe}})
 	_item("toll_duel", {"ability": "toll_duel", "counts": "toll_won", "values": DUEL_LEVELS.merged({"prize": [DUEL_PRIZE, 0.0], "health": [DUEL_HEALTH, 0.0]})})
-	# The duels he has won: an item, so that it is saved with the run. In no pack: the icon of the duel shows how many.
+	# The duels he has won: an item, so that it is saved with the run. In no pack: the tip of the duel tells what they brought.
 	api.item({"id": "toll_won", "rarity": "innate", "hidden": true, "droppable": false, "enemy_allowed": false, "power": 0.2,
 		"stats": {"max_health": DUEL_HEALTH}})
 
@@ -869,7 +869,7 @@ func _win(world: World, p: Player, duel: Dictionary) -> void:
 	_tell(world, p, duel, "won")
 
 
-## What the duels of this run have brought him, on the icon of the duel and in its tip.
+## What the duels of this run have brought him, in the tip of the duel.
 func _tally_duel(p: Player) -> Array:
 	return winnings(int(p.items.get("toll_won", 0)))
 
@@ -880,5 +880,5 @@ static func winnings(won: int) -> Array:
 	var out := []
 	for gain: Array in [["TOLL_WON_DAMAGE", DUEL_PRIZE, STEEL], ["TOLL_WON_HEALTH", DUEL_HEALTH, Color(0.90, 0.40, 0.33)]]:
 		var number := Describe.number(gain[1] * won)
-		out.append({"text": TranslationServer.translate(gain[0]) % number, "short": "+" + number, "color": gain[2]})
+		out.append({"text": TranslationServer.translate(gain[0]) % number, "tip": true, "color": gain[2]})
 	return out

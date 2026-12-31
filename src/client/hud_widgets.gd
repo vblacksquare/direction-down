@@ -464,7 +464,7 @@ class AbilitySlot:
 	var reload_level := 0
 	var _gauge := 0.0  # of a weapon: how far a bow is drawn, how hot a beam is
 	var _own_gauge: Dictionary = {}  # AbilityDef.gauge
-	var _tally: Array = []  # AbilityDef.tally
+	var _tally: Array = []  # AbilityDef.tally, without what only the tip has
 	## 1 the moment the tally has grown, down to 0.
 	var _grown := 0.0
 
@@ -499,7 +499,7 @@ class AbilitySlot:
 			var shown: Variant = def.gauge.call(owner_player)
 			if shown is Dictionary:
 				_own_gauge = shown
-		var tally := def.tallied(owner_player)
+		var tally := def.tallied(owner_player).filter(func(l: Dictionary) -> bool: return not l.get("tip", false))
 		if tally.size() > 0 and str(tally) != str(_tally) and had >= 0:
 			_grown = 1.0
 		_tally = tally

@@ -76,7 +76,7 @@ var tick := Callable()
 var gauge := Callable()
 ## Client: func(player: Player) -> Array of {"text": String, "color": Color}: what the ability has brought its owner by now
 ## (health, damage), a line each over its HUD slot and in its tip; [] for nothing yet. "short" with it: that stands on the
-## icon itself instead of the line over it.
+## icon itself instead of the line over it. "tip": true with it: only the tip has it, the slot shows nothing.
 var tally := Callable()
 ## func(world: World, caster: Dictionary, stacks: int). Server only: damage, effects, spawns.
 var use := Callable()

@@ -456,10 +456,17 @@ func _sail(p: Player, seconds: float) -> void:
 func _check_tally() -> void:
 	var p := _player()
 	var def: AbilityDef = Content.abilities.toll_duel
-	_check("no win, nothing on the icon", def.tallied(p), [])
+	_check("no win, nothing to tell", def.tallied(p), [])
 	p.items["toll_won"] = 6
-	_check("six wins: damage and health", def.tallied(p).map(func(l: Dictionary) -> String: return l.text), ["+1.2 урона", "+15 здоровья"])
-	_check("... as short numbers on the icon itself", def.tallied(p).map(func(l: Dictionary) -> String: return l.short), ["+1.2", "+15"])
+	_check("six wins: damage and health", def.tallied(p).map(func(l: Dictionary) -> String: return l.text), ["Выиграно в дуэлях: +1.2 урона меча", "Выиграно в дуэлях: +15 здоровья"])
+	for id: String in ["toll_duel", "duel_pit", "duel_verdict", "duel_hands", "duel_tourney", "duel_vassal"]:
+		var one: AbilityDef = Content.abilities[id]
+		_check("%s tells it in its tip" % id, one.tallied(p).size(), 2)
+		var slot := HudWidgets.AbilitySlot.new(one, "F")
+		slot.owner_player = p
+		slot.update([1, 0.0, 1], 100.0, DT)
+		_check("... and its icon shows none of it", slot._tally, [])
+		slot.free()
 
 
 func _check_duel_lost() -> void:
