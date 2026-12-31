@@ -55,7 +55,8 @@ var state := {"stage": "none", "center": Vector3.ZERO, "radius": 9.0, "opens_at"
 	"burn": 1.0, "saved": [], "at": "boss", "end": "fire", "hold_at": Vector3.ZERO, "hold_radius": 0.0,
 	"holding": [], "holders": [], "span": 1.0}
 var sight: OrbitalSight
-var fog: VoidFog
+## What closes in: VoidFog, or SwallowFront where the way off has no gun.
+var fog: Node3D
 var fire: Hellfire
 ## How much of the sight is unfolded, 0 to 1.
 var deploy := 0.0
@@ -535,7 +536,18 @@ func _deploy_speed() -> float:
 	return DEPLOY_SPEED if world.boss_view.state.stage in ["arriving", "fight"] else FOLD_SPEED
 
 
+## The front that is drawn for this way off: by what becomes of those who stay.
+func _choose_front() -> void:
+	var swallowed := str(state.get("end", "fire")) == "swallowed"
+	if swallowed == fog is SwallowFront:
+		return
+	fog.queue_free()
+	fog = SwallowFront.new(world) if swallowed else VoidFog.new()
+	add_child(fog)
+
+
 func _show_fog() -> void:
+	_choose_front()
 	var front := fog_radius()
 	if state.stage == "burning":
 		# The fog goes before the fire comes.

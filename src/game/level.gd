@@ -1377,6 +1377,11 @@ func _scene_of(piece: LevelPieceDef) -> PackedScene:
 	return _scenes[piece.glb]
 
 
+## Where the level's key light comes from, a unit vector.
+func sun_toward() -> Vector3:
+	return _sun.basis.z if _sun else Vector3.UP
+
+
 ## The air of the planet. The first one: a pale hazy overcast sky with a world hanging in it, a low cold sun, depth haze, muted colour
 ## grading, soft lighting (what the settings switch off is in apply_graphics).
 func _environment() -> void:
