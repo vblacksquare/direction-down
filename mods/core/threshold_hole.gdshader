@@ -68,7 +68,7 @@ vec3 stars(vec3 dir, float scale, float share, float size, float spread) {
 	float bright = h.y * h.y * h.y;
 	vec3 tint = mix(vec3(0.62, 0.74, 1.0), vec3(1.0, 0.82, 0.6), smoothstep(0.55, 0.95, h.z));
 	// Drawn out over more pixels than it has, a star dims; not all the way, or the arcs would not be seen.
-	float kept = clamp(pow(size / r, 0.9), 0.0, 1.0);
+	float kept = clamp(pow(max(size / r, 0.0), 0.9), 0.0, 1.0);
 	float soft = 1.0 - d;
 	return tint * soft * soft * (0.18 + 2.4 * bright) * kept;
 }
@@ -137,7 +137,7 @@ vec4 disk(float rad, float az, float toward, vec2 blur) {
 	// The side whose matter flies at us is brighter and paler, the other duller and redder.
 	float speed = sqrt(0.5 / max(rad - 1.0, 0.6));
 	float shift = sqrt(1.0 - speed * speed) / (1.0 - speed * toward * 0.92);
-	float beam = pow(shift, 2.1) * sqrt(1.0 - 1.0 / rad) * 1.12;
+	float beam = pow(max(shift, 0.0), 2.1) * sqrt(1.0 - 1.0 / rad) * 1.12;
 	vec3 col = heat(l) * lit * beam;
 	col *= mix(vec3(1.0, 0.78, 0.6), vec3(0.98, 1.0, 1.08), smoothstep(0.72, 1.32, shift));
 	float cover = smoothstep(0.0, 0.045, l) * (1.0 - smoothstep(0.62, 1.0, l));

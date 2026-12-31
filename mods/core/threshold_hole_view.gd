@@ -101,6 +101,11 @@ func _process(delta: float) -> void:
 		advance(delta)
 
 
+## How hard it pulls on screen now, 0 to 1.
+func pulling() -> float:
+	return _pulling
+
+
 ## Moves the picture on by `delta` seconds (also for tools and tests).
 func advance(delta: float) -> void:
 	_age += delta
