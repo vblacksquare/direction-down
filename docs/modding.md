@@ -3324,7 +3324,8 @@ server and the owning client for every ability a player has, with whether its ke
 overheating. Keep its state in `motor`. `"gauge": func(player) -> Dictionary` (`{value: 0..1, color, text}`) is drawn in
 the ability's slot. `"tally": func(player) -> Array` (since API 1.33) is what the ability has brought its owner by now, a
 line each (`{text, color}`) over its slot and in its tip: the health a skill has saved up. A line with a `"short"` too (since
-API 1.34), a number or so, stands on the icon itself instead: the duels Toll has won.
+API 1.34), a number or so, stands on the icon itself instead. One with `"tip": true` (since API 1.36) is only in the tip and the
+slot shows nothing: what Toll has won in his duels.
 
 **Stats in a definition.** `api.character` and `api.enemy` take `"stats": {"frost_resist": 50.0}`: what the body has
 before any item (since API 1.16). For a character the number stands instead of the stat's default; for an enemy it is
